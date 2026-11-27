@@ -2097,6 +2097,10 @@
     {
       "path": "Assets/wiki_theme/wood.png",
       "maxSize": 1024
+    },
+    {
+      "path": "Assets/Items/zhurong_flamethrower.png",
+      "maxSize": 512
     }
   ],
   "legacyTextures": [

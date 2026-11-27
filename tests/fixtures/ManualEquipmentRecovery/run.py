@@ -57,7 +57,10 @@ def main():
     generated += 'static partial class CustomItemRuntimeStateHelper {\n'
     generated += member(restore, 'private sealed class RuntimeConfigEntry') + '\n'
     generated += 'private static readonly Dictionary<int, RuntimeConfigEntry> runtimeConfigEntries = new Dictionary<int, RuntimeConfigEntry>();\n'
+    # 祝融喷火器走枪械登记：真实的枪械判据与关键属性表一起编进来
+    generated += member(restore, 'private static readonly string[] CriticalGunStatKeys') + ';\n'
     for signature in ('public static void RegisterRuntimeConfiguredItem(', 'public static void RegisterMeleeRuntimeConfiguredItem(',
+                      'public static void RegisterGunRuntimeConfiguredItem(', 'public static bool NeedsGunRuntimeConfig(',
                       'public static bool IsRuntimeConfiguredType(', 'public static bool EnsureCustomItemConfigured(',
                       'public static bool RestoreRuntimeState(', 'public static bool NeedsMeleeRuntimeConfig('):
         generated += member(restore, signature) + '\n'

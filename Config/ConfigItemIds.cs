@@ -152,5 +152,7 @@ namespace BossRush
         public const int CollectionBook = 500219;
         /// <summary>止语钟罩：无声钟守好感 5 级的回充式护罩图腾（玩家许愿第 10 项）。</summary>
         public const int SilenceBell = 500220;
+        /// <summary>祝融喷火器：双能量弹口径的喷火器（捐赠物品），配置在 Integration/NewWeapons/Zhurong/。</summary>
+        public const int ZhurongFlamethrower = 500221;
     }
 }

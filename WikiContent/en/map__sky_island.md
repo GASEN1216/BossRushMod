@@ -144,7 +144,7 @@ Four of them offer a practical service; the other two are story branches:
 - **Qinghe (Windchime Market; her garden is on the Green Terraces) · Homecoming meal** — once you've returned her planting record, ask for one free meal per raid: higher maximum health and movement speed for that run. The health the raised cap adds is filled in, but actual wounds still need Miantai. If Qinghe herself is away from the island (after marrying her, for instance), the **terrace garden plot** serves the same meal.
 - **Zheling / the Silent Bell Keeper** — story branches: peace or a fight.
 
-At affinity Lv.3, Fuzhou's Departure Supplies (at Fuzhou or the Cloudrise Dock workbench, even after marriage) sells **Headmaster's Roll-Call Ledger** (20,000, stock 1). From affinity Lv.5, the **Silent Bell Keeper** (or the Bell Court device / at base after marriage) also exchanges backpack seashells for **Bell Keeper's Metronome** (20 shells) and **Hushbell Ward** (30 shells).
+At affinity Lv.3, Fuzhou's Departure Supplies (at Fuzhou or the Cloudrise Dock workbench, even after marriage) sells **Headmaster's Roll-Call Ledger** (20,000, stock 1). From affinity Lv.5, the **Silent Bell Keeper** (or the Bell Court device / at base after marriage) also exchanges backpack seashells for **Bell Keeper's Metronome** (20 shells) and **Hushbell Ward** (30 shells). From Zheling affinity Lv.5, **Zheling's Weapon Rack** (it follows him home after marriage) exchanges 60 backpack seashells for the **Zhurong Flamethrower**.
 
 ### Lane contracts
 

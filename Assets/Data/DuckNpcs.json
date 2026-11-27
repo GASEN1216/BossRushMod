@@ -1077,6 +1077,15 @@
             ]
           }
         ],
+        "shop": {
+          "nameCn": "折翎的兵器架",
+          "nameEn": "Zheling's Weapon Rack",
+          "unlockLevel": 5,
+          "discountsByLevel": { "5": 0.10, "8": 0.15, "10": 0.20 },
+          "items": [
+            { "typeId": 500221, "requiredLevel": 5, "maxStock": 1 }
+          ]
+        },
         "dailyChatAffinity": 30,
         "positiveTags": [
           "Weapon"

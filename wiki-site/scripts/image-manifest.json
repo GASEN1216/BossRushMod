@@ -1017,6 +1017,12 @@
       "en": ""
     },
     {
+      "key": "it-zhurong-flamethrower",
+      "src": "/images/items/it-zhurong-flamethrower.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
       "key": "it-empty-magazine-mine",
       "src": "/images/items/it-empty-magazine-mine.webp",
       "zh": "",
@@ -2027,6 +2033,12 @@
       "src": "/images/scenes/sc-residual-sun.webp",
       "zh": "残日盾片",
       "en": "Residual Sun Shield Shard"
+    },
+    {
+      "key": "sc-zhurong-flamethrower",
+      "src": "/images/scenes/sc-zhurong-flamethrower.webp",
+      "zh": "祝融喷火器",
+      "en": "Zhurong Flamethrower"
     },
     {
       "key": "sc-reload-metronome",

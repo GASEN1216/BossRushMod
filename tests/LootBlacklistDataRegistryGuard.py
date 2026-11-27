@@ -21,6 +21,7 @@ CONSTANT_SOURCES = {
     "BossRushItemIds.PassTheBomb": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.ResidualSunShield": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.SilenceBell": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.ZhurongFlamethrower": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.TidegateHandwheel": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.TidegateTideWatch": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.TidegateDryBag": Path("Config/ConfigItemIds.cs"),

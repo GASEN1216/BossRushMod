@@ -1125,6 +1125,15 @@ echo(Integration\NewWeapons\SilenceBell\SilenceBellRuntime.cs
 echo(Integration\NewWeapons\SilenceBell\SilenceBellFx.cs
 echo(Integration\NewWeapons\SilenceBell\SilenceBellWeaponConfig.cs
 echo(Integration\NewWeapons\SilenceBell\SilenceBellShop.cs
+echo(Integration\Items\DonorItems.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongConfig.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongWeaponConfig.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongFlameProjectile.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongCombat.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongPatches.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongFlameFx.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongRuntime.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongShop.cs
 echo(Integration\FlightTotem\FlightConfig.cs
 echo(Integration\FlightTotem\FlightTotemFactory.cs
 echo(Integration\FlightTotem\FlightTotemBootstrap.cs

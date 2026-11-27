@@ -246,6 +246,18 @@
         "ViperDagger_Melee_Model"
       ]
     },
+    "Assets/Equipment/zhurong_equipment": {
+      "sha256": "b1c9de3a8c7e59ae5a0c7ee805e4668dc4fd3943303b617119f212fce7501197",
+      "items": [
+        [
+          500221,
+          "Zhurong_Gun_Item"
+        ]
+      ],
+      "models": [
+        "Zhurong_Gun_Model"
+      ]
+    },
     "Assets/Items/achievement_medal": {
       "sha256": "7d3587b6220a71e152767df580e7e0bad1554aa1a8c2a41503d0b135ea19bf26",
       "items": [

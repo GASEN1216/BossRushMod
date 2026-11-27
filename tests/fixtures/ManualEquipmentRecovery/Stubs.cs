@@ -28,11 +28,13 @@ namespace ItemStatsSystem
         public bool useSpriteForPickup;
         public float MaxDurability, Durability, DurabilityLoss, SavedReforgeBonus;
         public int ConfigureCalls, RestoreCalls;
-        public bool ReforgeRestored, HasSetting, HasAgent;
+        public bool ReforgeRestored, HasSetting, HasAgent, HasGunSetting;
+        public object Inventory;
         public Stats Stats;
         public TagCollection Tags = new TagCollection();
         public T GetComponent<T>() where T : class
         {
+            if (typeof(T) == typeof(ItemSetting_Gun) && HasGunSetting) return new ItemSetting_Gun() as T;
             if (typeof(T) == typeof(ItemSetting_MeleeWeapon) && HasSetting) return new ItemSetting_MeleeWeapon() as T;
             if (typeof(T) == typeof(ItemAgent_MeleeWeapon) && HasAgent) return new ItemAgent_MeleeWeapon() as T;
             return null;
@@ -114,6 +116,29 @@ namespace BossRush
         public static void PrepareRuntimeHoldAgentVisual(GameObject holdAgent) { }
     }
     static class SummonStaffConfig { public const float TotalActionDuration = 1.2f; }
+    static class ZhurongConfig
+    {
+        public const int TypeId = BossRushItemIds.ZhurongFlamethrower;
+        public const string BaseName = "Zhurong_Gun";
+    }
+    static class ZhurongWeaponConfig
+    {
+        public static int AmmoRefreshCalls;
+        public static bool RefreshSawRestoredBonus;
+        public static bool TryConfigure(Item item, string name)
+        {
+            ConfigAdapter.Configure(item, name, ZhurongConfig.BaseName);
+            item.HasGunSetting = true;
+            if (item.Value <= 0) item.Value = 36000;
+            return true;
+        }
+        // 生产版按已装的弹重算股数；这里记录调用次数，并确认它排在重铸恢复之后
+        public static void RefreshAmmoProfileAfterRestore(Item item)
+        {
+            AmmoRefreshCalls++;
+            RefreshSawRestoredBonus = item.ReforgeRestored && item.Stats != null && item.Stats.Damage.BaseValue == 135f;
+        }
+    }
     class ActionBase
     {
         public bool Running, isActiveAndEnabled = true;

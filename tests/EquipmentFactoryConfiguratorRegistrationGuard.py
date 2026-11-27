@@ -27,6 +27,7 @@ CONFIGS = (
     ("Integration/EclipseBloom/ResidualSunShieldWeaponConfig.cs", "ResidualSunShieldWeaponConfig", "RegisterConfigurator"),
     ("Integration/NewWeapons/SilenceBell/SilenceBellWeaponConfig.cs", "SilenceBellWeaponConfig", "RegisterConfigurator"),
     ("Integration/PhantomWitch/PhantomWitchScytheWeaponConfig.cs", "PhantomWitchScytheWeaponConfig", "RegisterConfigurator"),
+    ("Integration/NewWeapons/Zhurong/ZhurongWeaponConfig.cs", "ZhurongWeaponConfig", "RegisterGunConfigurator"),
 )
 
 

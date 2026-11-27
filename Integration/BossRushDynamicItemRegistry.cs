@@ -380,6 +380,7 @@ namespace BossRush
             Add(plans, SplitWeaponPlan("frostmourne_model", "frostmourne_item",
                 FrostmourneIds.ModelBaseName, true), FrostmourneIds.WeaponTypeId);
             Add(plans, EquipmentOnly("phantom_scythe"), PhantomWitchScytheIds.WeaponTypeId);
+            Add(plans, EquipmentOnly(ZhurongConfig.BundleName), ZhurongConfig.TypeId);
 
             Add(plans, ItemOnly(AwenCourierTokenConfig.BUNDLE_NAME), AwenCourierTokenConfig.TYPE_ID);
             Add(plans, ItemOnly(ColdQuenchFluidConfig.BUNDLE_NAME), ColdQuenchFluidConfig.TYPE_ID);

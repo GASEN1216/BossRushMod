@@ -44,6 +44,7 @@ DECLARATIONS = {
     "PhantomWitchScytheIds": ["Integration/PhantomWitch/PhantomWitchScytheIds.cs"],
     "RespawnItemConfig": ["ModeE/RespawnItemConfig.cs"],
     "SkyIslandBossRules": ["SkyIsland/SkyIslandBossRules.cs"],
+    "ZhurongConfig": ["Integration/NewWeapons/Zhurong/ZhurongConfig.cs"],
     "BossRushItemIds": [
         "Config/ConfigItemIds.cs", "Config/ConfigAffixForge.cs", "Config/ConfigCodex.cs",
         "Config/ConfigPetNest.cs", "Integration/BackMountain/BackMountainItems.cs",

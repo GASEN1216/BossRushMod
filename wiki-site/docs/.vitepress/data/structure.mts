@@ -404,6 +404,16 @@ export const CATEGORIES: WikiCategory[] = [
         tagEn: 'Gun',
       },
       {
+        path: '/equipment/zhurong-flamethrower',
+        zh: '祝融喷火器',
+        en: 'Zhurong Flamethrower',
+        icon: 'it-zhurong-flamethrower',
+        blurbZh: '吃两种能量弹的喷火器，腰射铺火、瞄准远喷',
+        blurbEn: 'Runs on both energy cells: fan fire from the hip, jet it far when aimed',
+        tagZh: '枪械',
+        tagEn: 'Gun',
+      },
+      {
         path: '/equipment/frostmourne',
         zh: '霜之哀伤',
         en: 'Frostmourne',
@@ -797,6 +807,14 @@ export const CATEGORIES: WikiCategory[] = [
         icon: 'sys-loot',
         blurbZh: '箱底翻出的老物件：登记、凑套、送人',
         blurbEn: 'Old odds and ends from crates: log them, complete sets, give them away',
+      },
+      {
+        path: '/systems/donor-items',
+        zh: '捐赠物品',
+        en: 'Donor Items',
+        icon: 'sys-fountain',
+        blurbZh: '玩家的构想做成的正式内容，写明献给谁',
+        blurbEn: 'Player ideas made into real content, with who each one is for',
       },
       {
         path: '/systems/campaign',

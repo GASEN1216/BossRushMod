@@ -17,7 +17,7 @@ Custom NPCs follow vanilla visibility rules: names appear in dialogue, shops, an
 - **Qinglan Archipelago (six residents)** — Qinghe, Weibai, Fuzhou, Miantai, Zheling, and the Silent Bell Keeper all support chat, gifts, Lv.10 affinity, the Wedding Chapel, and single-spouse marriage (see Sky Islands · Qinglan Archipelago).
   - **Fuzhou** (Cloudrise Dock) — Affinity Lv.3 unlocks Fuzhou's Departure Supplies, selling **Headmaster's Roll-Call Ledger** (20,000) and **License to Pass the Buck** (18,000; still available after marriage and at the dock workbench)
   - **Silent Bell Keeper** (Homecoming Bell Court) — Affinity Lv.5 trades seashells for **Bell Keeper's Metronome** and **Hushbell Ward** (also at base after marriage)
-  - **Zheling** — Rests for the rest of that raid after a challenge; resumes next trip
+  - **Zheling** (Mirrorwater Temple) — Rests for the rest of that raid after a challenge; resumes next trip. Affinity Lv.5 opens **Zheling's Weapon Rack**, trading 60 seashells for the **Zhurong Flamethrower** (also at base after marriage)
 - **Tidegate · Old Zha** — The old gatekeeper of Tidegate; supports daily chat, gifts, Lv.10 affinity, and marriage (see Tidegate)
 - **Last Shift Yard · Yu Xiang** — Platform ticket inspector at Hidden Warehouse who advances the yard's timetable story (see Last Shift Yard)
 

@@ -121,6 +121,7 @@ namespace BossRush
                 BossRushItemIds.PassTheBomb,
                 BossRushItemIds.ResidualSunShield,
                 BossRushItemIds.SilenceBell,
+                BossRushItemIds.ZhurongFlamethrower,
                 500053, 500054, 500055, 500056,
 
                 FactionFlagConfig.RANDOM_FLAG_TYPE_ID,

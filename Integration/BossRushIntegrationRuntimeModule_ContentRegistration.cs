@@ -81,6 +81,7 @@ namespace BossRush
             PassTheBombWeaponConfig.InjectLocalization();
             ResidualSunShieldWeaponConfig.InjectLocalization();
             SilenceBellWeaponConfig.InjectLocalization();
+            ZhurongWeaponConfig.InjectLocalization();
             EclipseBloomLocalization.Inject();
             _owner.InjectReverseScaleLocalizationFromRuntimeModule();
             LocalizationInjector.InjectWeddingBuildingLocalization();

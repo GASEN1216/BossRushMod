@@ -4,6 +4,19 @@
 
 **2026-11-20 · COMPAT · L1/L2**　玩家反馈退出重进后武器消失、仓库物品变问号。修复冷启动注册、分包手持模型绑定、部分失败重试和克隆/异步资源归属。角色和仓库合成档往返、重复 TypeID 与真实包来源已纳入自动回归。故障证据与玩家侧验证边界见 [CR-2026-11-20-001 至 003](CODE_REVIEW_FINDINGS.md)。随 v2.6.1 发版：`info.ini` 升 2.6.1，WikiContent 新增中英 `changelog__v2_6_1` 并补总览，工坊简介同步；L3 待玩家侧确认。
 
+## 2026-11-27 捐赠物品机制 + 祝融喷火器 500221（COMPAT；新 TypeID；2026-11-28 合入 main；L2 + 正式真编译；L3 待 owner）
+
+- 依据：QQ 玩家「想要成为成都市传说」打赏并提出喷火器构想；owner「按照灾厄那种做法……wiki 和 wikicontent 里加上专页，物品说明里有一行暗红色的「- Donor Item -」……也列出每件物品献给谁、为什么」「可以给它署名」。不写金额，实装后对方随意打赏。
+- 捐赠物品：登记表 `Integration/Items/DonorItems.cs`（献给谁 + 中英理由），说明末行经 `WithTagCN/EN` 接暗红标签 #B84A3E；WikiContent 与 wiki-site 中英「捐赠物品」专页 `system__donor_items`。
+- 祝融喷火器（`Integration/NewWeapons/Zhurong/` 8 个文件，已登记编译清单）：小 / 强化小能量弹每发 3 股、7 米，大型能量弹 5 股、10 米；每股伤害与穿甲相同（650 / 918 按小能量弹系数，1162 用自身）；腰射扇面 34°、瞄准减半且射程 ×1.45；四个配件槽；点燃 35%、穿透 2。股数随弹种写 `ShotCount` 基础值，射程在逐股结算时缩放，不冲掉重铸值；加弹效果平分伤害。数值理由：小弹好找但射程短、大弹稀有给更多股与射程，总伤靠股数拉开（每秒 9 发 × 3 / 5 股 × 8），射程短的短板靠点燃与穿透补群伤；未与官方枪做实测对比。
+- 来路：折翎好感 5 级「折翎的兵器架」60 枚背包贝壳（与钟守匣子共用贝壳事务），婚后基地同样可换；不进叮当商店、随机奖池，进掉落黑名单。TypeID 台账三处更新到 500221。
+- 资源：Tripo 13 个候选（495 积分）存 `ArtSource/Zhurong/`；`tools/zhurong_gun_import.py` 切火焰片、导 FBX 与 512 图标；作者工程 `Assets/Editor/ZhurongBundleBuilder.cs` 打 `zhurong_equipment`（作者工程未提交）；`tools/gen_zhurong_sfx.py` 合成三段火声。图标进生产图标包，资源与物品包清单同步。
+- 守卫：新增 `ZhurongWiringGuard`、`DonorItemsGuard`，反向 8 处（说明去标签、专页去署名、写入金额、标签改字、大弹改 4 股、英文页数字、漏退订、去平分伤害）均转红并按 SHA-256 还原；`GameplayCoverage.json` 登记 `EQ_ZHURONG` 与 5 条人工用例。主工作区全量守卫 802 条全过（当时含另一会话的未提交改动）。
+- 编译与回归：隔离与正式构建均 0 错误 0 警告；全量回归 169 / 5，`DynamicItemInitialization`、`ManualEquipmentRecovery`（新增喷火器读档恢复用例，去掉恢复回调后转红）、`PermanentDuckNpcDialogue`（折翎商店）三个夹具补上后通过，`SkyIslandCombatRuntime` 补 `BOSSRUSH_HARMONY_DLL` / `BOSSRUSH_GAME_MANAGED` 后通过，`EntryAndReforgeCompatibility` 红在另一会话未完成的重铸改动。Wiki 站点构建与导航检查通过。
+- 合入：owner 先要求「先不实装到2.7.1」，代码单独提交在分支 `zhurong-flamethrower`，本地资源暂时挪出 `Assets/`、500221 在台账预留；2026-11-28 owner「可以合并到主分支了」，变基到 main `0f9447fe`（无冲突）后快进合入。资源放回 `Assets/`；图标包沿用当时含喷火器的那份（`1fd68e0f…`，其间图标源与清单未变）；ID 表的预留改回已登记。没有写进 v2.7.1 更新日志，也没改版本号。
+- 文档：Wiki 装备页、捐赠物品页、装备 / NPC 总览、天空岛页中英同步；repowiki 新增「祝融喷火器（Zhurong）」并登记到自定义武器系统总览。
+- 实机清单见 `Assets/Data/GameplayCoverage.json` 的 `M_EQ_ZHURONG_01`～`05`：兑换门槛与扣贝壳、两种弹的股数与射程、腰射与瞄准、火焰与火声观感（声音没人耳听过）、配件 / 换弹 / 读档、性能。不合格条件写在各条 expected。
+
 ## 2026-11-27 重铸降价 + 保底按投入累计 + 冷淬液 / 回火液补货（并入 v2.7.1；COMPAT；L2 + 隔离正式真编译；L3 待验）
 
 - 依据：玩家反馈「几千万都重铸不出满配」「400 手续费的武器幅度 45% 拉到 50% 就是天文数字」「冷淬液、回火液希望无限买」；owner「其实还是不太希望轻易刷出最高词条，但是如果花了足够的钱还是可以刷的」「尽快，赶着上线」。改动并进还没上线的 v2.7.1。

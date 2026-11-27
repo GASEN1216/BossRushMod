@@ -253,6 +253,14 @@ namespace BossRush
                     (ReloadMetronomeShopInteractable component) => component.NpcId = npcId);
             }
 
+            if (_shopInteractable == null && npcId == ZhurongConfig.VendorNpcId)
+            {
+                // 折翎的兵器架：祝融喷火器（捐赠物品），贝壳兑换；占折翎的商店位，不再挂通用商店。
+                _shopInteractable = NPCInteractionGroupHelper.AddSubInteractable(
+                    transform, "ShopOption", groupList,
+                    (ZhurongShopInteractable component) => component.NpcId = npcId);
+            }
+
             if (_wardShopInteractable == null && npcId == SilenceBellConfig.VendorNpcId)
             {
                 // 钟守的第二只匣子：止语钟罩。与旧物匣同一好感门槛、同一条贝壳兑换。

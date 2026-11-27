@@ -25,6 +25,7 @@ namespace BossRush
             ResidualSunShieldWeaponConfig.RegisterEquipmentConfigurator();
             SilenceBellWeaponConfig.RegisterEquipmentConfigurator();
             PhantomWitchScytheWeaponConfig.RegisterEquipmentConfigurator();
+            ZhurongWeaponConfig.RegisterEquipmentConfigurator();
         }
     }
 }

@@ -41,6 +41,15 @@ static class Program
         Check(astral.Durability == 17f && AffixForgeSystem.CanAffixForge(astral)
             && astral.ConfigureCalls == 1 && astral.RestoreCalls == 1,
             "Astral Staff repeated restoration neither repairs nor stacks");
+        // 2026-11-27 祝融喷火器：读档补配走枪械判据，先补配、再恢复重铸差值、最后按已装的弹刷新股数；补好之后不再重复。
+        Check(CustomItemRuntimeStateHelper.IsRuntimeConfiguredType(BossRushItemIds.ZhurongFlamethrower), "Zhurong restore registration survives integration");
+        var zhurong = new Item { TypeID = BossRushItemIds.ZhurongFlamethrower, SavedReforgeBonus = 35f };
+        Check(CustomItemRuntimeStateHelper.RestoreRuntimeState(zhurong) && zhurong.ConfigureCalls == 1 && zhurong.RestoreCalls == 1
+            && zhurong.Stats.Damage.BaseValue == 135f && ZhurongWeaponConfig.AmmoRefreshCalls == 1 && ZhurongWeaponConfig.RefreshSawRestoredBonus,
+            "Zhurong restore configures, reapplies reforge, then refreshes streams");
+        Check(!CustomItemRuntimeStateHelper.RestoreRuntimeState(zhurong) && zhurong.ConfigureCalls == 1 && zhurong.RestoreCalls == 1
+            && ZhurongWeaponConfig.AmmoRefreshCalls == 1,
+            "configured Zhurong is neither reconfigured nor refreshed again");
         var armor = new Item { TypeID = 500054, Quality = 6 }; armor.Tags.Add("Armor");
         Check(AffixForgeSystem.CanAffixForge(armor), "armor remains forgeable without melee registration");
 

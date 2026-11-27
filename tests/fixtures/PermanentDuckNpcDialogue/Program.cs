@@ -362,6 +362,27 @@ internal static class Program
                       "闸伯商店名随语言切换");
                 continue;
             }
+            // 2026-11-27：折翎的兵器架，好感 5 级用贝壳换祝融喷火器（捐赠物品），一次一件；折扣照钟守 5/8/10 级。
+            if (id == "sky_zheling")
+            {
+                shops++;
+                Check(config.ShopEnabled && config.ShopUnlockLevel == 5, "折翎的兵器架在好感 5 级解锁");
+                var rack = config.GetShopItems();
+                Check(rack.Count == 1 && rack[0].TypeID == BossRushItemIds.ZhurongFlamethrower
+                      && rack[0].TypeID != BossRushItemIds.RollCallLedger,
+                      "折翎只提供祝融喷火器，不能与点名册共用 TypeID");
+                Check(rack[0].RequiredLevel == 5 && rack[0].MaxStock == 1, "祝融喷火器 5 级解锁、单件兑换");
+                Check(config.GetDiscountForLevel(4) == 0f && config.GetDiscountForLevel(5) == 0.10f
+                      && config.GetDiscountForLevel(9) == 0.15f && config.GetDiscountForLevel(10) == 0.20f,
+                      "折翎的好感折扣按蓝图 5/8/10 级取档");
+                L10n.Chinese = true;
+                Check(config.ShopName == "折翎的兵器架" && config.UnlocksByLevel[5][0] == "折翎的兵器架",
+                      "折翎中文解锁名来自蓝图");
+                L10n.Chinese = false;
+                Check(config.ShopName == "Zheling's Weapon Rack" && config.UnlocksByLevel[5][0] == "Zheling's Weapon Rack",
+                      "折翎商店与解锁提示随语言切换");
+                continue;
+            }
             if (id != "sky_fuzhou")
             {
                 Check(!config.ShopEnabled && config.GetShopItems().Count == 0, id + " 未配置商店不能取得点名册库存");
@@ -398,7 +419,7 @@ internal static class Program
                   "开店后原婚后台词仍可用");
         }
         L10n.Chinese = true;
-        Check(shops == 3, "真实蓝图保留浮舟两件图腾、钟守节拍器与闸伯防水货，其他居民不开店");
+        Check(shops == 4, "真实蓝图保留浮舟两件图腾、钟守节拍器、折翎兵器架与闸伯防水货，其他居民不开店");
     }
 
     // ---- 2026-10-17 好感剧情 storyEvents（SCHEMA+）：坏条目逐条跳过、旧蓝图缺省为空 ----

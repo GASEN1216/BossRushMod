@@ -1,0 +1,133 @@
+// ============================================================================
+// ZhurongConfig.cs - 祝融喷火器（500221，捐赠物品）的数值、弹种档、来路与双语说明
+// ============================================================================
+// 构想来自捐赠者（见 Integration/Items/DonorItems.cs）：
+//   - 小能量弹（官方 650，口径 PWS）与大型能量弹（官方 918，口径 PWL）都能装，强化小能量弹（1162）按小能量弹算；
+//   - 两种弹每股火伤害、穿甲相同（都按小能量弹的弹药系数），区别在每发喷几股火与射程；
+//   - 腰射是大面积短射程，瞄准收成小面积长射程（官方 ShotAngle 在瞄准时减半，射程倍数由本模块补）。
+// 「每发喷几股」就是官方 ShotCount：官方把一发的伤害平分到每股上，本模块在出弹后改回「每股都是完整伤害」，
+// 所以面板上的「伤害」就是每股火的伤害。
+// 来路：天空岛折翎（sky_zheling）好感 5 级的「折翎的兵器架」，用随身贝壳兑换；婚后基地同样可换。
+// ============================================================================
+
+namespace BossRush
+{
+    /// <summary>祝融喷火器的一档弹种参数。</summary>
+    internal struct ZhurongAmmoProfile
+    {
+        /// <summary>每发喷几股火（官方 ShotCount）。</summary>
+        public int Streams;
+        /// <summary>腰射射程（米）。瞄准时再乘 <see cref="ZhurongConfig.AdsRangeMultiplier"/>。</summary>
+        public float Range;
+        /// <summary>火焰特效：true 为大型能量弹的熔金烈焰，false 为小能量弹的朱砂火舌。</summary>
+        public bool Molten;
+
+        public ZhurongAmmoProfile(int streams, float range, bool molten)
+        {
+            Streams = streams;
+            Range = range;
+            Molten = molten;
+        }
+    }
+
+    /// <summary>祝融喷火器的常量。</summary>
+    public static class ZhurongConfig
+    {
+        public const int TypeId = BossRushItemIds.ZhurongFlamethrower;
+        /// <summary>EquipmentFactory 命名规则的基名：包里是 Zhurong_Gun_Item 与 Zhurong_Gun_Model。</summary>
+        public const string BaseName = "Zhurong_Gun";
+        public const string BundleName = "zhurong_equipment";
+        public const string LogPrefix = "[Zhurong]";
+        public const string NameKey = "BossRush_Zhurong";
+        public const string DisplayNameCN = "祝融喷火器";
+        public const string DisplayNameEN = "Zhurong Flamethrower";
+
+        public const int ItemQuality = 6;
+        public const int ItemValue = 36000;
+        public const float ItemWeight = 3.2f;
+        public const float MaxDurability = 100f;
+        public const float RepairLossRatio = 0.2f;
+
+        // ---------------- 弹种 ----------------
+        /// <summary>官方小能量弹。</summary>
+        public const int SmallCellTypeId = 650;
+        /// <summary>官方强化小能量弹（穿甲更高）。</summary>
+        public const int EnhancedSmallCellTypeId = 1162;
+        /// <summary>官方大型能量弹。</summary>
+        public const int LargeCellTypeId = 918;
+        public const string SmallCaliber = "PWS";
+        public const string LargeCaliber = "PWL";
+
+        internal static readonly ZhurongAmmoProfile SmallProfile = new ZhurongAmmoProfile(3, 7f, false);
+        internal static readonly ZhurongAmmoProfile LargeProfile = new ZhurongAmmoProfile(5, 10f, true);
+
+        /// <summary>瞄准时射程倍数（官方 ShotAngle 已在瞄准时减半，面积自然收窄）。</summary>
+        public const float AdsRangeMultiplier = 1.45f;
+
+        /// <summary>每股火的伤害（面板「伤害」）。</summary>
+        public const float DamagePerStream = 8f;
+        public const float ShotsPerSecond = 9f;
+        public const int Capacity = 45;
+        public const float ReloadSeconds = 3.4f;
+        /// <summary>腰射扇面总角度（度）；瞄准时官方减半。</summary>
+        public const float HipSprayAngle = 34f;
+        /// <summary>火焰飞行速度（米/秒）。慢一些，火舌看得见在往前推。</summary>
+        public const float FlameSpeed = 24f;
+        /// <summary>每股火最多再穿过几个敌人。</summary>
+        public const float Penetrate = 2f;
+        /// <summary>命中点燃几率（官方 BuffChance，借官方燃烧弹的燃烧效果）。</summary>
+        public const float IgniteChance = 0.35f;
+
+        /// <summary>官方带火 AK-47：燃烧效果与燃烧弹从它身上借。</summary>
+        internal const int FireAk47TypeId = 862;
+
+        // ---------------- 来路 ----------------
+        internal const string VendorNpcId = "sky_zheling";
+        internal const int ShellCost = 60;
+
+        internal static ZhurongAmmoProfile ProfileFor(int bulletTypeId)
+        {
+            return bulletTypeId == LargeCellTypeId ? LargeProfile : SmallProfile;
+        }
+
+        internal static bool IsAcceptedCaliber(string caliber)
+        {
+            return string.Equals(caliber, SmallCaliber, System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(caliber, LargeCaliber, System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static string DescriptionCN
+        {
+            get
+            {
+                return DonorItems.WithTagCN(
+                    "折翎说这是航路上缴下来的家伙。他只用刀，留着它占地方，看你像是用得上。" +
+                    "\n<color=#E8A25A>【双芯】</color>小能量弹和大型能量弹都能装，强化小能量弹也行。小能量弹每发喷 " + SmallProfile.Streams +
+                    " 股火、射程 " + SmallProfile.Range.ToString("0") + " 米；大型能量弹每发喷 " + LargeProfile.Streams + " 股、射程 " +
+                    LargeProfile.Range.ToString("0") + " 米。每股火伤害相同，能再穿过 " + Penetrate.ToString("0") + " 个敌人。" +
+                    "\n<color=#F0C27A>【收束】</color>腰射时火舌铺开，贴脸烧一片；瞄准时收成一道，射程远 " +
+                    ((AdsRangeMultiplier - 1f) * 100f).ToString("0") + "%。" +
+                    "\n<color=#D9785B>【余烬】</color>火属性，每股火有 " + (IgniteChance * 100f).ToString("0") + "% 几率点燃。" +
+                    "\n<color=#BBBBBB>来源：天空岛折翎好感 5 级的「折翎的兵器架」，" + ShellCost + " 枚随身贝壳兑换；婚后基地同样可换。</color>");
+            }
+        }
+
+        public static string DescriptionEN
+        {
+            get
+            {
+                return DonorItems.WithTagEN(
+                    "Zheling says it was seized on the sky lanes. He only uses a blade, so it just takes up space. You look like you could use it." +
+                    "\n<color=#E8A25A>[Twin Cells]</color> Takes small energy cells and large energy cells; enhanced small cells work too. Small cells spray " +
+                    SmallProfile.Streams + " streams per shot out to " + SmallProfile.Range.ToString("0") + " m; large cells spray " + LargeProfile.Streams +
+                    " streams out to " + LargeProfile.Range.ToString("0") + " m. Every stream deals the same damage and can pass through " +
+                    Penetrate.ToString("0") + " more enemies." +
+                    "\n<color=#F0C27A>[Focus]</color> From the hip the flames fan out and burn everything up close; aimed, they narrow into one jet that reaches " +
+                    ((AdsRangeMultiplier - 1f) * 100f).ToString("0") + "% farther." +
+                    "\n<color=#D9785B>[Embers]</color> Fire damage. Each stream has a " + (IgniteChance * 100f).ToString("0") + "% chance to set the target alight." +
+                    "\n<color=#BBBBBB>Source: Zheling's Weapon Rack on Sky Island at affinity Lv.5, for " + ShellCost +
+                    " seashells from your backpack; also available at home after marriage.</color>");
+            }
+        }
+    }
+}

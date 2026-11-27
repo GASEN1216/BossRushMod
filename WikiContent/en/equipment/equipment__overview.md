@@ -1,6 +1,6 @@
 ## Equipment Overview
 
-There are **44 obtainable custom equipment pieces** (sets counted piece by piece): 27 regular pieces plus 17 Sky Islands wearable pieces. Regular gear drops from custom Bosses, official Boss extra drops, and NPC shops; island gear mainly comes from island lords and chiefs (and the prelude Warden can drop a Galebreaker Hood).
+There are **45 obtainable custom equipment pieces** (sets counted piece by piece): 28 regular pieces plus 17 Sky Islands wearable pieces. Regular gear drops from custom Bosses, official Boss extra drops, and NPC shops; island gear mainly comes from island lords and chiefs (and the prelude Warden can drop a Galebreaker Hood).
 
 ### Full List
 
@@ -18,6 +18,7 @@ There are **44 obtainable custom equipment pieces** (sets counted piece by piece
 - **Inferno Emperor's Realm-Breaking Halberd** — Fire melee with 3-hit combo (Dragon Lord)
 - **Dragon's Breath** — Fire gun with burn DOT (Dragon Descendant)
 - **Skyburner Dragon Cannon** — 17 selectable ammo types (Dragon Lord, 1%)
+- **Zhurong Flamethrower** — Donor item; trade 60 seashells at Zheling affinity Lv.5. Small cells spray 3 streams, large cells 5; fans out from the hip and jets far when aimed (still traded at base after marriage)
 - **Soulreaper's Requiem** — Ghost scythe with curse (Phantom Witch, 50%)
 - **Frostmourne** — Ice melee with undead summon (vanilla "???" Boss, 50%)
 
