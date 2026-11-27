@@ -13,7 +13,7 @@
 - 资源：Tripo 13 个候选（495 积分）存 `ArtSource/Zhurong/`；`tools/zhurong_gun_import.py` 切火焰片、导 FBX 与 512 图标；作者工程 `Assets/Editor/ZhurongBundleBuilder.cs` 打 `zhurong_equipment`（作者工程未提交）；`tools/gen_zhurong_sfx.py` 合成三段火声。图标进生产图标包，资源与物品包清单同步。
 - 守卫：新增 `ZhurongWiringGuard`、`DonorItemsGuard`，反向 8 处（说明去标签、专页去署名、写入金额、标签改字、大弹改 4 股、英文页数字、漏退订、去平分伤害）均转红并按 SHA-256 还原；`GameplayCoverage.json` 登记 `EQ_ZHURONG` 与 5 条人工用例。主工作区全量守卫 802 条全过（当时含另一会话的未提交改动）。
 - 编译与回归：隔离与正式构建均 0 错误 0 警告；全量回归 169 / 5，`DynamicItemInitialization`、`ManualEquipmentRecovery`（新增喷火器读档恢复用例，去掉恢复回调后转红）、`PermanentDuckNpcDialogue`（折翎商店）三个夹具补上后通过，`SkyIslandCombatRuntime` 补 `BOSSRUSH_HARMONY_DLL` / `BOSSRUSH_GAME_MANAGED` 后通过，`EntryAndReforgeCompatibility` 红在另一会话未完成的重铸改动。Wiki 站点构建与导航检查通过。
-- 合入：owner 先要求「先不实装到2.7.1」，代码单独提交在分支 `zhurong-flamethrower`，本地资源暂时挪出 `Assets/`、500221 在台账预留；2026-11-28 owner「可以合并到主分支了」，变基到 main `0f9447fe`（无冲突）后快进合入。资源放回 `Assets/`；图标包沿用当时含喷火器的那份（`1fd68e0f…`，其间图标源与清单未变）；ID 表的预留改回已登记。没有写进 v2.7.1 更新日志，也没改版本号。
+- 合入：owner 先要求「先不实装到2.7.1」，代码单独提交在分支 `zhurong-flamethrower`，本地资源暂时挪出 `Assets/`、500221 在台账预留；2026-11-28 owner「可以合并到主分支了」，变基到 main `0f9447fe`（无冲突）后快进合入。资源放回 `Assets/`；图标包沿用当时含喷火器的那份（`1fd68e0f…`，其间图标源与清单未变）；ID 表的预留改回已登记。没有写进 v2.7.1 更新日志，也没改版本号。合入后主工作区复核：全量守卫 802 条全过；执行回归 174 / 0（`AuditCombatSeptember` 需设 `GAME_PATH` 指向游戏程序集拷贝）；Wiki 站点构建通过；正式真编译 0 错误 0 警告并部署，游戏目录的 DLL、装备包、火声、图标与图标包（`compile_official.bat` 不部署图标包，手动拷）、数据 JSON、百科页按 SHA-256 与主工作区一致。
 - 文档：Wiki 装备页、捐赠物品页、装备 / NPC 总览、天空岛页中英同步；repowiki 新增「祝融喷火器（Zhurong）」并登记到自定义武器系统总览。
 - 实机清单见 `Assets/Data/GameplayCoverage.json` 的 `M_EQ_ZHURONG_01`～`05`：兑换门槛与扣贝壳、两种弹的股数与射程、腰射与瞄准、火焰与火声观感（声音没人耳听过）、配件 / 换弹 / 读档、性能。不合格条件写在各条 expected。
 
