@@ -186,6 +186,22 @@ namespace BossRush
                     return;
                 }
 
+                // 本波 Boss 的尸体箱统一补 BossRush 标记，阿稳扫箱令和垃圾桶清箱才认得它。
+                // 走随机奖励箱漏斗的 Boss 箱子在漏斗里已标记，这里重复处理是幂等的；
+                // 要补的是官方尸体箱：花冠、冠军之影刻意不接漏斗（专属掉落在官方建箱前入箱），
+                // 以及关掉随机掉落时的原版箱。箱子在死亡同帧由官方建出，标记请求排到下一帧并带重试。
+                try
+                {
+                    if (bossMain.transform != null)
+                    {
+                        owner.StartCoroutine(BossRushLootboxUtility.DecorateLootboxesNearPosition(owner, bossMain.transform.position, false));
+                    }
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog("[BossRush] [WARNING] HandleBossDeath 标记尸体箱失败: " + e.Message);
+                }
+
                 // 无间炼狱：先累加现金池
                 if (InfiniteHellMode)
                 {

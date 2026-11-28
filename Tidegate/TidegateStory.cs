@@ -561,7 +561,11 @@ namespace BossRush
             return null;
         }
 
-        internal static bool Has(CharacterMainControl player, int typeId) { return Find(player, typeId) != null; }
+        /// <summary>
+        /// 「带在身上」（防水袋、鸭蹼脚掌）：口径同怀表、手轮，整棵物品树都算，塞进收纳容器里也认。
+        /// 游泳每 0.5 秒查一次：背包最外层先找、不分配；找不到才整树遍历。
+        /// </summary>
+        internal static bool Has(CharacterMainControl player, int typeId) { return Find(player, typeId) != null || Carries(player, typeId); }
 
         /// <summary>主角整棵物品树里（装备、背包、背包里的容器）有没有这件。整树遍历会分配列表，只在低频路径用。</summary>
         internal static bool Carries(CharacterMainControl player, int typeId)
