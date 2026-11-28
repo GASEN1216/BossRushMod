@@ -154,5 +154,7 @@ namespace BossRush
         public const int SilenceBell = 500220;
         /// <summary>祝融喷火器：双能量弹口径的喷火器（捐赠物品），配置在 Integration/NewWeapons/Zhurong/。</summary>
         public const int ZhurongFlamethrower = 500221;
+        /// <summary>蓝图：祝融喷火器。小明任务 590218 的奖励，工作台登记后能做祝融喷火器；交过任务后小明处可补买。</summary>
+        public const int ZhurongBlueprint = 500222;
     }
 }

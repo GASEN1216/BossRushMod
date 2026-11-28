@@ -141,7 +141,8 @@ namespace BossRush
             LocalizationHelper.InjectLocalization(ZhurongConfig.NameKey + "_Desc", desc);
             LocalizationHelper.InjectLocalization("Item_" + ZhurongConfig.TypeId, name);
             LocalizationHelper.InjectLocalization("Item_" + ZhurongConfig.TypeId + "_Desc", desc);
-            ZhurongShopInteractable.InjectNameLocalization();
+            ZhurongBlueprint.InjectLocalization();
+            ZhurongMingQuest.InjectLocalizations();
         }
 
         /// <summary>面板「口径」一栏的显示：两种口径都写出来，玩家一眼看到能装什么。</summary>

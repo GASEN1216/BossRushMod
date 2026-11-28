@@ -1,10 +1,11 @@
 # 祝融喷火器（Zhurong）
 
-2026-11-27，COMPAT。TypeID 500221，第一件**捐赠物品**（照泰拉瑞亚灾厄 Mod 的 Dedicated content）：献给「卢敖」，构想出自他。不新增存档字段或配置键。
+2026-11-27，COMPAT。TypeID 500221，第一件**捐赠物品**（照泰拉瑞亚灾厄 Mod 的 Dedicated content）：献给「卢敖」，构想出自这位捐赠者。
+2026-11-28 来路改版（SCHEMA+）：撤掉折翎的兵器架，改为小明的官方任务 590218 加工作台蓝图 500222，新增槽位键 `BossRush_Zhurong_Acquisition_v1`；火焰改用游戏里现成的火，手持与陈列挂焚天龙铳同一套枪身火效。不新增配置键。
 
 ## 玩家路径
 
-折翎（`sky_zheling`）好感 5 级 → 永久 NPC 交互组里占他「商店」位的「折翎的兵器架」→ `ZhurongShopInteractable` → 共享 `BossRushConfirmDialog` → 60 枚背包贝壳。兑换与钟守两只匣子共用 `ReloadMetronomeTrade.TryExchangeForShells`（预留贝壳 → 背包交付 → 提交，失败释放预留），门槛共用 `ReloadMetronomeTrade.CanTradeAt`。兵器架挂在永久 NPC 身上，天空岛与婚后基地都在；折翎被挑战后本趟休整，下次出击回镜水寺，没有另挂岛上装置。`DuckNpcs.json` 的折翎蓝图登记 `500221` 5 级、库存 1，不登记好感折扣（贝壳按固定枚数，与钟守一致）。来路靠折翎自己说：问候气泡 0–4 级会提到架上那把龙头枪是封路那年从硬闯航路的人手里缴的，5 级起会说夜里的蚋刀砍不着、火燎得着，拿贝壳来换；天空岛页「夜里的云蚋」的对策清单也列了它。不进叮当商店、随机奖池，登记掉落黑名单。
+至少击败过一次焚天龙皇（`AchievementTracker.TotalDragonKingKills > 0`，全局累计，旧档打过的直接可接）→ 基地小明（`QuestGiverID.Ming`）的官方任务 590218「龙鳞里的火」→ 交身上一枚逆鳞 → 发祝融喷火器一把与蓝图 500222 一张（背包放不下进仓库）。任务每槽一次，没有局内目标，死亡不撤销接取。蓝图拿到工作台「配方录入」录入后，工作台的武器配方里多出祝融喷火器：1 逆鳞 + 4 赤核碎片（309）+ 4 高级武器零件（663），不花钱，标签 `WorkBenchAdvanced` 与官方武器配方相同。交过任务、还没录入时，小明的货架补一张蓝图（单价 20,000、库存 1），手滑卖掉了能买回来；录入后撤下。蓝图卖给商人按官方 0.5 回收，只值 500。来路靠物品说明与任务文本：枪的说明写「小明照着画了好几年的图纸做的，火芯是一枚龙皇的逆鳞」，小明的任务描述只讲见闻和来由，不报数值；天空岛页「夜里的云蚋」的对策清单也列了它。折翎回到不开店；`DuckNpcs.json` 里折翎的蓝图不再登记商店与 500221。不进叮当商店、随机奖池，枪与蓝图都登记掉落黑名单。
 
 ## 生产调用链
 
@@ -13,9 +14,11 @@
 - [结算](file://Integration/NewWeapons/Zhurong/ZhurongCombat.cs)：`ApplyAmmoProfile` 只改 `ShotCount` 基础值，射程不动基础值（重铸过的射程不会被弹种切换冲掉）；`AdjustStream` 在官方 `Projectile.Init` 之前按引用改好每股火的 `ProjectileContext`（伤害、穿甲、点燃几率与射程）：`ShootOneBullet` 前置在官方两个早退条件之外才登记这一股（`BeginStream`），`Projectile.Init(ProjectileContext)` 前置消费登记、核对武器编号与枪设置后结算一次（`AdjustPendingStream`），后置清登记。放在 Init 之前，丧尸模式的穿甲 / 元素奖励、云蚋弹道预判和半掩体修复这些 Init 后置看到的都是最终值，叠的加成不会被覆盖。股数超过弹种档位（丧尸模式等加弹）时平分伤害，射程按「弹种档位 / 小能量弹档位」缩放、瞄准再乘 1.45。650 与 918 都按官方小能量弹预制体的伤害系数与穿甲加成，1162 用它自己的。点燃几率：官方按弹药 `buffChanceMultiplier` 打折（650 为 0.6，918、1162 为 1.0），这里只往上补到枪面板的 35%，不压低别处加的。
 - [补丁](file://Integration/NewWeapons/Zhurong/ZhurongPatches.cs)：`ItemSetting_Gun.IsValidBullet / AutoSetTypeInInventory / GetBulletTypesInInventory` 让两种口径（PWS、PWL）都能装、换弹时在两种弹之间切；`ItemAgent_Gun.TransToFire` 换弹种后刷新股数，`ShootOneBullet` 前后置登记 / 清登记，`Projectile.Init(ProjectileContext)` 前置逐股结算（没有登记时第一行返回）；`InventoryEntry.ShouldHighlight` 后置在背包选中祝融时把 PWL 弹也补亮（官方按口径字符串相等高亮）；`PostShootSound` 在循环火声可用时静音逐发枪声；`ItemVariableEntry.Refresh` 让面板「口径」一栏写出两种口径。
 - [火焰弹](file://Integration/NewWeapons/Zhurong/ZhurongFlameProjectile.cs)：官方默认子弹的隐形副本作模板：伤害、穿透、燃烧、半掩体与命中判定全交给官方 `Projectile`，只关掉网格、拖尾与粒子。`hitFx` 不能清空（为空时官方撞墙退回金属弹的 `BulletHitObsticleFx`，喷火时每秒几十份），换成挂 `ZhurongFlameImpact` 的转发体：官方撞墙按 `LookRotation(normal)` 实例化它，它在 Awake 里把撞墙点交给 `ZhurongRuntime.OnFlameImpact` 后销毁自己。转发体模板挂在失活常驻父物体下，自己的 Awake 不跑。两个模板 `HideAndDontSave` 常驻、懒建一次，`ResetStaticCaches` 在卸载路径销毁。
-- [表现](file://Integration/NewWeapons/Zhurong/ZhurongFlameFx.cs)：喷口引火、白热火芯外裹火焰、尾端黑烟与火星；小能量弹朱砂色、大型能量弹熔金色。开火时沿瞄准方向对墙层射线截短喷流（不穿墙），撞墙处顺墙溅火（限频 0.06 秒），喷流末端向下打地面 / 墙层射线落地火（约每秒 26 簇，打不到地就不画），暖光随火势起伏并顺火流前探到 0.35 倍可见射程。火焰锥的半角按实时的 `(ShotAngle + CurrentScatter) / 2` 画，与判定铺开的范围一致。开喷火球、松手残烟、命中火舌与火星（限频 0.07 秒）、撞墙溅火、落地火都由四个常驻世界空间发射器 `EmitParams` 发粒子，不逐次建物体。喷流朝向与官方 `TransToFire` 一样朝瞄准点。粒子走 `BossRushFxKit` 共享材质，新增的程序化形状 `BossRushParticleShape.Flame`（128 尺寸，`PetNestAuraTextures` 枚举镜像同步），不新建材质或着色器。撤掉时停发射、灯淡出，已喷出的粒子走完寿命再销毁。
+- [表现](file://Integration/NewWeapons/Zhurong/ZhurongFlameFx.cs)：火用游戏里现成的火（`ZhurongOfficialFire`，编号写死带火 AK-47 862）：火芯、火身、开喷火球与引火苗用它枪口火 `muzzleFxPfb` 的子物体「Fire」材质（燃烧弹那团 8×8 火球序列帧，叠加）；翻滚火团、命中燎火、撞墙溅火、落地余火用它燃烧效果 `gun.buff` 私有字段 `buffFxPfb` 根渲染器的材质（角色被点着时那团 8×8 火）；火星用同一燃烧效果子物体「Spark」的材质。官方材质每层按 8×8 整张序列帧播一遍；哪一样读不到（官方改了预制体），那一层退回 `BossRushFxKit` 的程序化形状材质，不会整枪没火。喷流五层：火芯（白黄→橙）、火身（橙→深红，扇面跟官方 `ShotAngle`）、翻滚火团（燃烧火焰、慢、往上飘，后半段一团团滚开）、余烟（前三成透明、后段浮出暗褐烟）、火星（拉伸光点、带重力）；小能量弹朱砂色、大型能量弹熔金色、火星多一倍。开火时沿瞄准方向对墙层射线截短喷流（不穿墙），撞墙处顺墙溅火（限频 0.06 秒），喷流末端向下打地面 / 墙层射线落地火（约每秒 26 簇，打不到地就不画），暖光随火势起伏并顺火流前探到 0.35 倍可见射程。火焰锥的半角按实时的 `(ShotAngle + CurrentScatter) / 2` 画，与判定铺开的范围一致。一次性的火都由常驻世界空间发射器 `EmitParams` 发粒子，不逐次建物体。撤掉时停发射、灯淡出，已喷出的粒子走完寿命再销毁；`ZhurongOfficialFire.ResetStaticCaches` 在 `NewWeaponRuntime` 卸载路径清缓存。枪身的烟、火星与暖光和焚天龙铳同一套：`ZhurongRuntime.Bind` 调 `DragonBreathWeaponConfig.TryAddFireEffectsToGraphic(gun.gameObject)`（按实例幂等，随枪模型销毁），陈列柜经 `ReforgeDataPersistence.ShowcaseWeaponEffects` 同样挂上。
 - [运行时](file://Integration/NewWeapons/Zhurong/ZhurongRuntime.cs)：唯一 owner。私有布尔幂等订阅手持变化、死亡、切图与关卡初始化事件；只在主角实际手持时 `Bind`，挂 `ZhurongFlameDriver`、订阅枪的开火与命中事件；离手、死亡、切图、宿主清理统一 `Deactivate`。火声 `zhurong_ignite / zhurong_roar_loop / zhurong_tail.wav` 在绑定时查一次文件，缺失时退回官方枪声。
-- [兑换](file://Integration/NewWeapons/Zhurong/ZhurongShop.cs)：确认框只写架子上的这把枪和「只收背包里的贝壳」，不讲机制；交互名 `BossRush_ZhurongShop` 随语言重注入。
+- [小明的任务](file://Integration/NewWeapons/Zhurong/ZhurongMingQuest.cs)：`BossRushRuntimeModuleBase` + `IOfficialQuestClient`，登记共享 `OfficialQuestProjection`（`ExplorationRuntimeRegistration` 里注册一次）。可接条件按顺序：事实可读、可写、没接、没交、累计击败过龙皇、在基地、主角活着。提交物走核心自动生成的「身上 x/1」目标，交付事务 `BeginDelivery` 接住核心给的资产采集器。基地里每 2 秒按「交过且没录入」同步小明货架；`OnDestroy` 退订、撤掉注入的配方、释放持久化。
+- [分槽事实](file://Integration/NewWeapons/Zhurong/ZhurongAcquisitionPersistence.cs)：`BossRush_Zhurong_Acquisition_v1`，`accepted` / `completed` / `formulaUnlocked` 三个布尔，`accepted && completed` 整份拒收。复用 `BossRushSlotJsonStore` 与 `BossRushSaveCoordinatorEngine`；资产采集器留到物理保存成功才放下，「已交」与背包里少了逆鳞、多了枪和蓝图同批落盘（口径同征程的 `_questAssetCollector`）。
+- [蓝图与配方](file://Integration/NewWeapons/Zhurong/ZhurongBlueprint.cs)：蓝图克隆官方「蓝图：AK-47」（286），零新增 bundle，`ItemSetting_Formula.formulaID = BossRush_Zhurong`，品质 5、价值 1000，图标与官方蓝图同一张图。配方经反射插进 `CraftingFormulaCollection` 的私有 `list`，幂等，`Remove` 在卸载时撤掉。配方解锁事实以 Mod 为准，不写官方配方存档键：`CraftingManager.UnlockFormula` 前置拦下本配方号、改写进分槽事实；`IsFormulaUnlocked`（internal）后置按事实回答；`FormulasRegisterView.OnSubmitButtonClicked` 前置在事实写不进时提示「这张蓝图这会儿登记不上」并拦下，官方不会先把蓝图收走。小明货架补货 `ZhurongBlueprintShop.Sync` 只碰 `Merchant_Ming` 且非忙碌的 `StockShop`，在 `entries` 头插一条（`forceUnlock`、单价系数 20、库存 1，写法同收藏册上架），不需要时撤下。
 - [捐赠物品登记](file://Integration/Items/DonorItems.cs)：献给谁、为什么只登记在这一处，游戏内百科与在线 Wiki 的「捐赠物品」专页逐条对应，不写金额。
 
 ## 资源
@@ -24,8 +27,8 @@
 
 ## 生命周期与接线
 
-`NewWeaponRuntime` 统一订阅、换场景、配置已加载物品、退订与五个类型的缓存清理。接线：`BossRushItemIds.ZhurongFlamethrower`、ItemFactory 与装备配置器（`EquipmentFactoryConfiguratorRegistrationGuard` 登记）、`BossRushDynamicItemRegistry`、`ModItemIcons`、本地化、掉落黑名单数据与 fallback、编译清单、TypeID 台账三处、`GameplayCoverage.json` 的 `EQ_ZHURONG`。
+`NewWeaponRuntime` 统一订阅、换场景、配置已加载物品、退订与五个类型的缓存清理。接线：`BossRushItemIds.ZhurongFlamethrower` / `ZhurongBlueprint`、ItemFactory 与装备配置器（`EquipmentFactoryConfiguratorRegistrationGuard` 登记）、`BossRushDynamicItemRegistry`（蓝图走 `RuntimeItemFallback` 克隆）、`ModItemIcons`（蓝图图标 `zhurong_blueprint`，登记 `production_icon_manifest`，进图标包前要重打 `production_icons`）、本地化（枪、蓝图与任务文本都随 `ZhurongWeaponConfig.InjectLocalization` 重注入）、掉落黑名单数据与 fallback、编译清单、TypeID 台账三处、官方任务例外清单（AGENTS.md §10）、`GameplayCoverage.json` 的 `EQ_ZHURONG`。
 
 ## 验证边界
 
-守卫 `tests/ZhurongWiringGuard.py`（数值、结算、生命周期、来路，中英 Wiki 数字与配置一致）与 `tests/DonorItemsGuard.py`（登记表、说明标签、两处专页与物品页、不写金额），均已做反向验证。这些属于 L1/L2；股数与射程的手感、火焰与火声观感、配件与换弹、读档恢复和性能需要实机，人工清单见 `Assets/Data/GameplayCoverage.json` 的 `EQ_ZHURONG`。
+守卫 `tests/ZhurongWiringGuard.py`（数值、结算、生命周期、官方火材质读取顺序与枪身火效、任务可接条件 / 提交物 / 奖励、分槽事实、蓝图配方与三个补丁、兵器架已撤，中英 Wiki 数字与配置一致）与 `tests/DonorItemsGuard.py`（登记表、说明标签、两处专页与物品页、不写金额），均已做反向验证。这些属于 L1/L2；股数与射程的手感、官方火焰材质是否读到与观感、火声、配件与换弹、小明任务接交、工作台录入与制作、货架补货、读档恢复和性能需要实机，人工清单见 `Assets/Data/GameplayCoverage.json` 的 `EQ_ZHURONG`。

@@ -307,6 +307,7 @@ namespace BossRush
                 ZhurongCombat.ResetStaticCaches();
                 ZhurongWeaponConfig.ResetStaticCaches();
                 ZhurongFlameProjectile.ResetStaticCaches();
+                ZhurongOfficialFire.ResetStaticCaches();
                 PassTheBombFx.ResetStaticCaches();
                 NewWeaponFx.ResetStaticCaches();
                 NewWeaponMeleeFx.ResetStaticCaches();

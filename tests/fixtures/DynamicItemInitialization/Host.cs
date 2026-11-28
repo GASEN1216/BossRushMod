@@ -577,6 +577,7 @@ namespace BossRush
     internal static class SkyIslandBossGearConfig { internal static bool EnsureRegistered(int id) { return false; } }
     internal static class CollectibleItems { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static class CollectionBookItem { internal static bool EnsureRuntimeRegistration() { return false; } }
+    internal static class ZhurongBlueprint { internal static bool EnsureRuntimeRegistration() { return false; } }
     internal static class TemperingSolventConfig { internal static bool EnsureRuntimeRegistration() { return false; } }
     internal static class AstralStaffWeaponConfig { internal static bool EnsureRuntimeRegistration() { return false; } }
     internal static class NewWeaponPlaceholderRegistry { internal static bool EnsureRegistered(int id) { return false; } }

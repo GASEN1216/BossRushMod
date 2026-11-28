@@ -18,7 +18,7 @@ There are **45 obtainable custom equipment pieces** (sets counted piece by piece
 - **Inferno Emperor's Realm-Breaking Halberd** — Fire melee with 3-hit combo (Dragon Lord)
 - **Dragon's Breath** — Fire gun with burn DOT (Dragon Descendant)
 - **Skyburner Dragon Cannon** — 17 selectable ammo types (Dragon Lord, 1%)
-- **Zhurong Flamethrower** — Donor item; trade 60 seashells at Zheling affinity Lv.5. Small cells spray 3 streams, large cells 5; fans out from the hip and jets far when aimed (still traded at base after marriage)
+- **Zhurong Flamethrower** — Donor item; after you beat the Dragon Lord, Xiaoming's quest trades a Reverse Scale for the gun and its blueprint, and the registered blueprint lets the Workbench build more. Small cells spray 3 streams, large cells 5; fans out from the hip and jets far when aimed
 - **Soulreaper's Requiem** — Ghost scythe with curse (Phantom Witch, 50%)
 - **Frostmourne** — Ice melee with undead summon (vanilla "???" Boss, 50%)
 

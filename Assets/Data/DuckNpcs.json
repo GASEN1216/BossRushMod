@@ -1077,14 +1077,6 @@
             ]
           }
         ],
-        "shop": {
-          "nameCn": "折翎的兵器架",
-          "nameEn": "Zheling's Weapon Rack",
-          "unlockLevel": 5,
-          "items": [
-            { "typeId": 500221, "requiredLevel": 5, "maxStock": 1 }
-          ]
-        },
         "dailyChatAffinity": 30,
         "positiveTags": [
           "Weapon"
@@ -1119,10 +1111,6 @@
                 {
                   "cn": "路归路，人归人。你肯坐下，我也能听。热饭和趁手的兵器，我都珍惜。",
                   "en": "The road is one matter; you are another. Sit down and I will listen. I value a hot meal and a dependable weapon."
-                },
-                {
-                  "cn": "架上那把龙头枪，是封路那年从硬闯的人手里缴的。我只用刀，它就一直空挂着。",
-                  "en": "The dragon-headed gun on my rack came off someone who tried to force the road the year I sealed it. I only use a blade, so it just hangs there."
                 }
               ]
             },
@@ -1132,10 +1120,6 @@
                 {
                   "cn": "脚步我认得，不用再报名字。",
                   "en": "I know your footsteps. No need to give your name."
-                },
-                {
-                  "cn": "夜里那些蚋，刀砍不着，火燎得着。架上那把枪，你拿贝壳来换就是。",
-                  "en": "The gnats at night are too small for a blade. Fire reaches them. Bring shells, and the gun on the rack is yours."
                 }
               ]
             },

@@ -12,6 +12,7 @@ namespace BossRush
             host.Register(new DangerousPrototypeCommission());
             host.Register(new DangerousPrototypeRuntimeModule());
             host.Register(new CollectiblesRuntimeModule());
+            host.Register(new ZhurongMingQuest());
         }
     }
 }

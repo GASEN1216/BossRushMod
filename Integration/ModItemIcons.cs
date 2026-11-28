@@ -36,6 +36,8 @@ namespace BossRush
                 case DragonDescendantConfig.DRAGON_ARMOR_TYPE_ID: return "dragon_armor";
                 case DragonBreathConfig.WEAPON_TYPE_ID: return "dragon_breath";
                 case ZhurongConfig.TypeId: return "zhurong_flamethrower";
+                // 与官方蓝图同一张图（从官方 Blueprint 图标导出），一眼认得是蓝图
+                case BossRushItemIds.ZhurongBlueprint: return "zhurong_blueprint";
                 case BossRushItemIds.AdventureJournal: return "adventure_journal";
                 case AwenCourierTokenConfig.TYPE_ID: return "awen_courier_token";
                 case FlightConfig.TotemTypeIdBase: return "flight_totem";

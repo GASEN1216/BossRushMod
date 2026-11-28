@@ -8,7 +8,8 @@
 //   - 几股火在扇面里等距排开，每股再在自己那一格里随机摆动，连续喷火时整片扇面都烧得到，和画面一致。
 // 「每发喷几股」就是官方 ShotCount：官方把一发的伤害平分到每股上，本模块在每股火初始化前改回「每股都是完整伤害」，
 // 所以面板上的「伤害」就是每股火的伤害。
-// 来路：天空岛折翎（sky_zheling）好感 5 级的「折翎的兵器架」，用随身贝壳兑换；婚后基地同样可换。
+// 来路：击败龙皇后，小明的任务 590218「龙鳞里的火」交一枚逆鳞，换枪和蓝图（ZhurongMingQuest）；
+// 蓝图在工作台登记后可自制，配方与小明的补货见 ZhurongBlueprint。
 // ============================================================================
 
 namespace BossRush
@@ -97,10 +98,6 @@ namespace BossRush
         /// <summary>官方带火 AK-47：燃烧效果与燃烧弹从它身上借。</summary>
         internal const int FireAk47TypeId = 862;
 
-        // ---------------- 来路 ----------------
-        internal const string VendorNpcId = "sky_zheling";
-        internal const int ShellCost = 60;
-
         internal static ZhurongAmmoProfile ProfileFor(int bulletTypeId)
         {
             return bulletTypeId == LargeCellTypeId ? LargeProfile : SmallProfile;
@@ -117,14 +114,14 @@ namespace BossRush
             get
             {
                 return DonorItems.WithTagCN(
-                    "折翎说这是航路上缴下来的家伙。他只用刀，留着它占地方，看你像是用得上。" +
+                    "小明照着画了好几年的图纸做的，火芯是一枚龙皇的逆鳞。" +
                     "\n<color=#E8A25A>【双芯】</color>小能量弹和大型能量弹都能装，强化小能量弹也行。小能量弹每发喷 " + SmallProfile.Streams +
                     " 股火、射程 " + SmallProfile.Range.ToString("0") + " 米；大型能量弹每发喷 " + LargeProfile.Streams + " 股、射程 " +
                     LargeProfile.Range.ToString("0") + " 米。每股火伤害相同，能再穿过 " + Penetrate.ToString("0") + " 个敌人。" +
                     "\n<color=#F0C27A>【收束】</color>腰射时火舌铺开，贴脸烧一片；瞄准时收成一道，射程远 " +
                     ((AdsRangeMultiplier - 1f) * 100f).ToString("0") + "%。" +
                     "\n<color=#D9785B>【余烬】</color>火属性，每股火有 " + (IgniteChance * 100f).ToString("0") + "% 几率点燃。" +
-                    "\n<color=#BBBBBB>来源：天空岛折翎好感 5 级的「折翎的兵器架」，" + ShellCost + " 枚随身贝壳兑换；婚后基地同样可换。</color>");
+                    "\n<color=#BBBBBB>来源：击败龙皇后，小明的任务「龙鳞里的火」，交一枚逆鳞换枪和蓝图；蓝图在工作台登记后可以自己做。</color>");
             }
         }
 
@@ -133,7 +130,7 @@ namespace BossRush
             get
             {
                 return DonorItems.WithTagEN(
-                    "Zheling says it was seized on the sky lanes. He only uses a blade, so it just takes up space. You look like you could use it." +
+                    "Xiaoming built it from plans he had been drawing for years. The fuel core is a reverse scale from the Dragon Lord." +
                     "\n<color=#E8A25A>[Twin Cells]</color> Takes small energy cells and large energy cells; enhanced small cells work too. Small cells spray " +
                     SmallProfile.Streams + " streams per shot out to " + SmallProfile.Range.ToString("0") + " m; large cells spray " + LargeProfile.Streams +
                     " streams out to " + LargeProfile.Range.ToString("0") + " m. Every stream deals the same damage and can pass through " +
@@ -141,8 +138,8 @@ namespace BossRush
                     "\n<color=#F0C27A>[Focus]</color> From the hip the flames fan out and burn everything up close; aimed, they narrow into one jet that reaches " +
                     ((AdsRangeMultiplier - 1f) * 100f).ToString("0") + "% farther." +
                     "\n<color=#D9785B>[Embers]</color> Fire damage. Each stream has a " + (IgniteChance * 100f).ToString("0") + "% chance to set the target alight." +
-                    "\n<color=#BBBBBB>Source: Zheling's Weapon Rack on Sky Island at affinity Lv.5, for " + ShellCost +
-                    " seashells from your backpack; also available at home after marriage.</color>");
+                    "\n<color=#BBBBBB>Source: after you defeat the Dragon Lord, Xiaoming's quest \"Fire in the Scale\" trades a Reverse Scale " +
+                    "for the gun and its blueprint. Register the blueprint at the workbench to build more.</color>");
             }
         }
     }

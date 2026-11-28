@@ -528,6 +528,12 @@ namespace BossRush
                 FallbackLoader = delegate(int typeId) { return TemperingSolventConfig.EnsureRuntimeRegistration(); }
             }, BossRushItemIds.TemperingSolvent);
 
+            // 祝融喷火器的蓝图：克隆官方「蓝图：AK-47」，零新增 bundle；小明任务的奖励与补货，漏登记时背包里的蓝图重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return ZhurongBlueprint.EnsureRuntimeRegistration(); }
+            }, BossRushItemIds.ZhurongBlueprint);
+
             // 星阙：纯代码光棍，没有任何 bundle，只走克隆兜底。
             Add(plans, new RegistrationPlan
             {

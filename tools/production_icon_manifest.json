@@ -2101,6 +2101,10 @@
     {
       "path": "Assets/Items/zhurong_flamethrower.png",
       "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/zhurong_blueprint.png",
+      "maxSize": 256
     }
   ],
   "legacyTextures": [

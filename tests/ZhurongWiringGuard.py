@@ -2,7 +2,7 @@
 """ZhurongWiringGuard — 祝融喷火器（500221，第一件捐赠物品）的接线不变式。
 
 1. 数值只在 ZhurongConfig：小能量弹 3 股 / 7 米、大型能量弹 5 股 / 10 米，瞄准射程 ×1.45，每股 8 伤害、每秒 9 发、
-   弹匣 45、换弹 3.4 秒、穿透 2、点燃 35%；折翎好感 5 级、60 枚贝壳。中英 Wiki 页写的数字与这里一致。
+   弹匣 45、换弹 3.4 秒、穿透 2、点燃 35%。中英 Wiki 页写的数字与这里一致。
 2. 结算：ApplyAmmoProfile 只改 ShotCount 基础值（射程不动基础值，重铸过的射程不被冲掉）；AdjustStream 里
    多出来的股数平分伤害（丧尸模式加弹不翻倍）、射程按弹种与瞄准缩放；650 / 918 都按官方小能量弹系数，1162 用它自己的；
    点燃几率统一按枪面板（官方 650 的 buffChanceMultiplier 只有 0.6），只往上补。
@@ -10,12 +10,17 @@
    否则丧尸模式挂在 Init 后置上的穿甲奖励会被覆盖、云蚋预判读到的是没放大的射程。
 3. 生命周期（AGENTS 4.6 / 4.12）：唯一 owner 是 ZhurongRuntime，私有布尔幂等订阅、Unsubscribe 全部退订；
    只在主角实际手持时绑定；NewWeaponRuntime 统一订阅 / 换场景 / 退订 / 清缓存，并登记重铸恢复后的弹种刷新。
-4. 来路：折翎本人身上的「折翎的兵器架」，与钟守两只匣子共用 ReloadMetronomeTrade 的贝壳事务；
-   DuckNpcs.json 里 sky_zheling 的商店登记同一件物品与 5 级门槛；不进叮当商店、进掉落黑名单。
+4. 来路（owner 2026-11-28 改）：击败过龙皇后小明的官方任务 590218 交一枚逆鳞，奖励枪 + 蓝图 500222；
+   交付事务里 Mod 事实与背包、仓库同批落盘（资产采集器留到物理保存成功）；蓝图克隆官方 286、配方号改成本 Mod 的，
+   工作台配方运行时追加、解锁事实记在 Mod 分槽存档（UnlockFormula 前置接走、IsFormulaUnlocked 后置回答、
+   登记按钮在事实写不进时拦下）；交过任务、没登记时小明货架补一张蓝图。折翎的兵器架已撤，DuckNpcs.json 里折翎不开店。
+   不进叮当商店，枪和蓝图都进掉落黑名单。
 5. 撞墙：火焰弹模板的 hitFx 是撞墙转发体（不能清成 null，否则官方退回金属弹的 BulletHitObsticleFx），转发后自毁。
 6. 判定覆盖画面：官方把几股火等距排在 ShotAngle 里，每股再按官方逐发散布摆动；ShotAngle 取「画面扇面 − 摆动」、
    散布默认与上限都取「摆动 ÷ 散布倍数」，画面半角按实时的 ShotAngle + CurrentScatter 画，股与股之间不留烧不到的缝。
-7. 贝壳兑换不打折：折翎与钟守按固定贝壳数结算，蓝图不登记 discountsByLevel，升级横幅与好感页签不写兑现不了的折扣。
+7. 贝壳兑换不打折：钟守按固定贝壳数结算，蓝图不登记 discountsByLevel，升级横幅与好感页签不写兑现不了的折扣。
+8. 画面对齐焚天龙铳（owner 2026-11-28）：喷流借游戏里现成的火（带火 AK-47 的枪口火球、燃烧效果的火焰与火星），
+   手持时枪身挂与焚天龙铳同一套烟、火星与暖光（DragonBreathWeaponConfig.TryAddFireEffectsToGraphic），陈列柜上同样挂。
 """
 import io
 import json
@@ -60,6 +65,10 @@ def body_of(source, signature):
     return ""
 
 
+def runtime_src():
+    return read(BASE + "ZhurongRuntime.cs")
+
+
 def ordered(text, tokens):
     at = 0
     for token in tokens:
@@ -78,7 +87,8 @@ def main():
             errors.append(message)
 
     names = ("ZhurongConfig.cs", "ZhurongWeaponConfig.cs", "ZhurongFlameProjectile.cs", "ZhurongCombat.cs",
-             "ZhurongPatches.cs", "ZhurongFlameFx.cs", "ZhurongRuntime.cs", "ZhurongShop.cs")
+             "ZhurongPatches.cs", "ZhurongFlameFx.cs", "ZhurongRuntime.cs", "ZhurongBlueprint.cs",
+             "ZhurongAcquisitionPersistence.cs", "ZhurongMingQuest.cs")
     files = dict((n, read(BASE + n)) for n in names)
     missing = [n for n, v in files.items() if v is None]
     if missing:
@@ -105,9 +115,7 @@ def main():
             ("publicconstfloatIgniteChance=0.35f;", "点燃 35%"),
             ("publicconstintSmallCellTypeId=650;", "小能量弹 650"),
             ("publicconstintEnhancedSmallCellTypeId=1162;", "强化小能量弹 1162"),
-            ("publicconstintLargeCellTypeId=918;", "大型能量弹 918"),
-            ('internalconststringVendorNpcId="sky_zheling";', "卖家是折翎"),
-            ("internalconstintShellCost=60;", "60 枚贝壳")):
+            ("publicconstintLargeCellTypeId=918;", "大型能量弹 918")):
         require(token in config, "[数值] " + message)
     for token, message in (
             ("publicconstfloatHipStreamJitter=12f;", "每股摆动 12°"),
@@ -132,17 +140,22 @@ def main():
     require("returnbulletTypeId==LargeCellTypeId?LargeProfile:SmallProfile;"
             in body_of(files["ZhurongConfig.cs"], "internal static ZhurongAmmoProfile ProfileFor(int bulletTypeId)"),
             "[数值] 只有大型能量弹走 5 股，其余（含强化小能量弹）按小能量弹")
-    require("publicconstintZhurongFlamethrower=500221;" in compact(read("Config/ConfigItemIds.cs")), "[TypeID] ZhurongFlamethrower = 500221")
+    item_ids = compact(read("Config/ConfigItemIds.cs"))
+    require("publicconstintZhurongFlamethrower=500221;" in item_ids, "[TypeID] ZhurongFlamethrower = 500221")
+    require("publicconstintZhurongBlueprint=500222;" in item_ids, "[TypeID] ZhurongBlueprint = 500222")
+    require("VendorNpcId" not in config and "ShellCost" not in config, "[来路] 折翎兵器架的常量已撤")
 
     # Wiki 写的数字与配置一致（中英页都钉）
     wiki = {
         "WikiContent/zh/equipment/equipment__zhurong_flamethrower.md": ["**3 股**", "**7 米**", "**5 股**", "**10 米**", "**45%**",
                                                                         "**35%**", "**2 个**", "**9 发**", "**45**", "**3.4 秒**",
-                                                                        "**5 级**", "**60 枚贝壳**", "约 34°"],
+                                                                        "约 34°", "**龙鳞里的火**", "**1 枚逆鳞**", "**4 个赤核碎片**",
+                                                                        "**4 个高级武器零件**", "**20,000**"],
         "WikiContent/en/equipment/equipment__zhurong_flamethrower.md": ["**3 streams**", "**7 m**", "**5 streams**", "**10 m**",
                                                                         "**45%**", "**35%**", "**2**", "**9 shots**", "**45**",
-                                                                        "**3.4 s**", "**affinity level 5**", "**60 seashells**",
-                                                                        "about 34°"],
+                                                                        "**3.4 s**", "about 34°", "**Fire in the Scale**",
+                                                                        "**1 Reverse Scale**", "**4 Crimson Core Fragments**",
+                                                                        "**4 Advanced Weapon Parts**", "**20,000**"],
     }
     for path, tokens in wiki.items():
         text = read(path)
@@ -227,6 +240,7 @@ def main():
                            ("ZhurongPatches.ResetStaticCaches();", "补丁清缓存"), ("ZhurongCombat.ResetStaticCaches();", "结算清缓存"),
                            ("ZhurongWeaponConfig.ResetStaticCaches();", "配置清缓存"),
                            ("ZhurongFlameProjectile.ResetStaticCaches();", "火焰弹清缓存"),
+                           ("ZhurongOfficialFire.ResetStaticCaches();", "官方火焰材质清引用"),
                            ("TryConfigureLoaded(ZhurongConfig.TypeId,ZhurongConfig.BaseName,ZhurongWeaponConfig.TryConfigure)", "已加载物品补配置")):
         require(token in host, "[生命周期] NewWeaponRuntime " + message)
     require('RegisterGunRuntimeConfiguredItem(ZhurongConfig.TypeId,item=>ZhurongWeaponConfig.TryConfigure(item,ZhurongConfig.BaseName),"祝融喷火器",ZhurongWeaponConfig.RefreshAmmoProfileAfterRestore);'
@@ -235,41 +249,110 @@ def main():
             "[工厂] 枪械配置器在装备工厂处理前登记")
     require("ZhurongWeaponConfig.InjectLocalization();" in compact(read("Integration/BossRushIntegrationRuntimeModule_ContentRegistration.cs")),
             "[本地化] 内容注册时注入中英名与说明")
-    require("ZhurongShopInteractable.InjectNameLocalization();" in body_of(files["ZhurongWeaponConfig.cs"], "public static void InjectLocalization()"),
-            "[本地化] 兵器架交互名随语言重注入")
+    localization = body_of(files["ZhurongWeaponConfig.cs"], "public static void InjectLocalization()")
+    require("ZhurongBlueprint.InjectLocalization();" in localization and "ZhurongMingQuest.InjectLocalizations();" in localization,
+            "[本地化] 蓝图名称说明与小明任务文案随语言重注入")
 
-    npc = read("Integration/NPCs/DuckNpc/Permanent/PermanentDuckNpcInteractable.cs")
-    group = body_of(npc, "private void EnsureGroupedInteractionOptions()")
-    require("npcId==ZhurongConfig.VendorNpcId" in group and "(ZhurongShopInteractablecomponent)=>component.NpcId=npcId);" in group,
-            "[来路] 折翎本人身上挂兵器架")
-    shop = files["ZhurongShop.cs"]
-    require("ReloadMetronomeTrade.TryExchangeForShells(player,()=>CanTrade(player),BossRushItemIds.ZhurongFlamethrower,ZhurongConfig.ShellCost,"
-            in body_of(shop, "private void Exchange(CharacterMainControl player)"), "[来路] 与钟守匣子共用同一条贝壳事务")
-    require("returnReloadMetronomeTrade.CanTradeAt(this,npcId,ZhurongConfig.VendorNpcId,player);"
-            in body_of(shop, "private bool CanTrade(CharacterMainControl player)"), "[来路] 好感门槛与在场判定走共用入口")
-    require(ordered(body_of(shop, "protected override void DoInteract(CharacterMainControl character)"),
-                    ["if(!CanTrade(character))return;", "BossRushConfirmDialog.Show("]),
-            "[来路] 先判门槛，再弹共享确认框")
+    # 画面对齐焚天龙铳：喷流借官方火，手持与陈列柜挂同一套枪身火
+    fx = files["ZhurongFlameFx.cs"]
+    require("ZhurongOfficialFire.Resolve();" in body_of(fx, "private void Build(Transform parent)"), "[画面] 建喷流前先借官方火焰材质")
+    resolve = body_of(fx, "internal static void Resolve()")
+    require(ordered(resolve, ["ItemAssetsCollection.GetPrefab(ZhurongConfig.FireAk47TypeId);", "Fireball=ChildMaterial(gun.muzzleFxPfb,FireChild);",
+                              "Buffburn=gun.buff;", "BurnFlame=renderer!=null?renderer.sharedMaterial:null;", "Spark=ChildMaterial(burnFx,SparkChild);"]),
+            "[画面] 火球取带火 AK-47 枪口火，火焰与火星取它的燃烧效果")
+    require("DragonBreathWeaponConfig.TryAddFireEffectsToGraphic(gun.gameObject);" in body_of(runtime_src(), "private static void Bind(CharacterMainControl player, ItemAgent_Gun gun)"),
+            "[画面] 手持时枪身挂焚天龙铳同款烟、火星与暖光")
+    require("newShowcaseWeaponEffectEntry(ZhurongConfig.TypeId,DragonBreathWeaponConfig.TryAddFireEffectsToGraphic)"
+            in compact(read("Integration/Reforge/ReforgeDataPersistence.cs")), "[画面] 陈列柜上同样挂枪身火")
+
+    # 来路：小明的任务 590218
+    quest = files["ZhurongMingQuest.cs"]
+    quest_compact = compact(quest)
+    require("internalconstintQuestId=590218;" in quest_compact and "GiverId=(int)QuestGiverID.Ming," in quest_compact,
+            "[来路] 任务 590218 挂在小明身上")
+    require(ordered(body_of(quest, "private bool CanOffer()"), ["!data.Accepted&&!data.Completed", "AchievementTracker.TotalDragonKingKills>0", "InBase()"]),
+            "[来路] 击败过龙皇、本槽没接没交、在基地才可接")
+    require("TypeIds=new[]{ReverseScaleConfig.TotemTypeId},Count=1," in quest_compact, "[来路] 提交一枚逆鳞")
+    require(ordered(quest_compact, ["RewardItems=new[]",
+                                    "newOfficialQuestItemStack(ZhurongConfig.TypeId,1)", "newOfficialQuestItemStack(ZhurongBlueprint.TypeId,1)"]),
+            "[来路] 奖励枪一把、蓝图一张")
+    require("!persistence.BeginDelivery(collectAssets)" in body_of(quest, "private bool BeginDelivery(Func<bool> collectAssets, out string message)"),
+            "[来路] 交付事务接住资产采集器")
+    require(ordered(body_of(quest, "public override void OnUpdate(float deltaTime, float unscaledDeltaTime)"),
+                    ["if(!InBase()||!EnsureData())return;", "ZhurongBlueprintShop.Sync(data.Completed&&!data.FormulaUnlocked);"]),
+            "[来路] 交过任务、没登记时小明货架补蓝图，登记后撤下")
+    require("ZhurongFormula.Remove();" in body_of(quest, "public override void OnDestroy()"), "[生命周期] 模块销毁时撤回配方")
+    persistence = files["ZhurongAcquisitionPersistence.cs"]
+    persistence_compact = compact(persistence)
+    require('internalconststringStorageKey="BossRush_Zhurong_Acquisition_v1";' in persistence_compact, "[存档] 分槽键名")
+    require("boolIBossRushSaveBatchSource.HasSnapshotObligation{get{returnassetCollector!=null;}}" in persistence_compact
+            and "voidIBossRushSaveBatchSource.OnPhysicalSaveSucceeded(){assetCollector=null;}" in persistence_compact,
+            "[存档] 采集义务留到物理保存成功")
+    require(ordered(body_of(persistence, "internal void EndDelivery(bool committed)"), ["if(!committed)assetCollector=null;", "RequestFlush();"]),
+            "[存档] 交付没成才放下采集器")
+    registration = compact(read("Integration/FieldAdventures/ExplorationRuntimeRegistration.cs"))
+    require(registration.count("host.Register(newZhurongMingQuest());") == 1, "[生命周期] 小明的任务模块唯一登记")
+
+    # 蓝图与配方
+    blueprint = files["ZhurongBlueprint.cs"]
+    blueprint_compact = compact(blueprint)
+    require("internalconstintOfficialBlueprintTypeId=286;" in blueprint_compact, "[蓝图] 克隆官方「蓝图：AK-47」")
+    require("if(formula!=null)formula.formulaID=FormulaId;" in body_of(blueprint, "private static void Configure(Item item)"),
+            "[蓝图] 配方号改成本 Mod 的")
+    build = body_of(blueprint, "internal static CraftingFormula Build()")
+    for token, message in (("formula.result=newCraftingFormula.ItemEntry{id=ZhurongConfig.TypeId,amount=1};", "产出一把喷火器"),
+                           ("formula.tags=new[]{WorkbenchTag};", "工作台武器配方标签"), ("money=0L,", "不要钱"),
+                           ("newCost.ItemEntry{id=ReverseScaleConfig.TotemTypeId,amount=ReverseScaleCount}", "要一枚逆鳞"),
+                           ("formula.unlockByDefault=false;", "默认不解锁")):
+        require(token in build, "[配方] " + message)
+    for token, message in (('internalconststringWorkbenchTag="WorkBenchAdvanced";', "工作台标签"),
+                           ("internalconstintReverseScaleCount=1;", "逆鳞 1"), ("internalconstintFlamingCoreCount=4;", "赤核碎片 4"),
+                           ("internalconstintWeaponPartsCount=4;", "高级武器零件 4"),
+                           ("internalconstfloatShopPriceFactor=20f;", "补货价 = 价值 × 20"), ("internalconstintItemValue=1000;", "蓝图价值 1000"),
+                           ('internalconststringMingMerchantId="Merchant_Ming";', "补货只挂小明")):
+        require(token in blueprint_compact, "[配方] " + message)
+    for target, message in (('[HarmonyPatch(typeof(CraftingManager),"UnlockFormula")]', "解锁前置挂在官方 UnlockFormula"),
+                            ('[HarmonyPatch(typeof(CraftingManager),"IsFormulaUnlocked")]', "解锁查询后置挂在官方 IsFormulaUnlocked"),
+                            ('[HarmonyPatch(typeof(FormulasRegisterView),"OnSubmitButtonClicked")]', "登记前置挂在官方登记按钮")):
+        require(target in blueprint_compact, "[配方] " + message)
+    require(ordered(body_of(blueprint, "private static bool Prefix(string formulaID)"),
+                    ["if(formulaID!=ZhurongBlueprint.FormulaId)returntrue;", "ZhurongMingQuest.TryUnlockFormula();", "returnfalse;"]),
+            "[配方] 本配方的解锁不进官方 Crafting/UnlockedFormulaIDs")
+    require(ordered(body_of(blueprint, "private static void Postfix(string value, ref bool __result)"),
+                    ["if(__result||value!=ZhurongBlueprint.FormulaId)return;", "ZhurongMingQuest.FormulaUnlocked;"]),
+            "[配方] 解锁状态按 Mod 事实回答")
+    require(ordered(body_of(blueprint, "private static bool Prefix(FormulasRegisterView __instance)"),
+                    ["ZhurongMingQuest.CanUnlockFormulaNow)returntrue;", "returnfalse;"]),
+            "[配方] 事实写不进时登记按钮拦下，蓝图不被收走")
+    plans = compact(read("Integration/BossRushDynamicItemRegistry.cs"))
+    require("returnZhurongBlueprint.EnsureRuntimeRegistration();}},BossRushItemIds.ZhurongBlueprint);" in plans,
+            "[蓝图] 进注册计划（重启后背包里的蓝图不退化）")
+
+    # 折翎的兵器架已撤
+    require(read(BASE + "ZhurongShop.cs") is None and "ZhurongShop.cs" not in compile_list, "[来路] 兵器架源码已删")
+    require("Zhurong" not in compact(read("Integration/NPCs/DuckNpc/Permanent/PermanentDuckNpcInteractable.cs")),
+            "[来路] 折翎的交互组不再挂兵器架")
 
     try:
         with io.open(os.path.join(ROOT, "Assets", "Data", "DuckNpcs.json"), "r", encoding="utf-8-sig") as fh:
             data = json.load(fh)
         npcs = data.get("npcs", data) if isinstance(data, dict) else data
         zheling = next((n for n in npcs if n.get("id") == "sky_zheling"), None)
-        shop_data = ((zheling or {}).get("permanent") or {}).get("shop") or {}
-        items = shop_data.get("items") or []
-        require(shop_data.get("unlockLevel") == 5, "[来路] DuckNpcs.json sky_zheling 商店 5 级解锁")
-        require(any(i.get("typeId") == 500221 and i.get("requiredLevel") == 5 for i in items),
-                "[来路] DuckNpcs.json sky_zheling 商店登记 500221（5 级）")
-        for shell_npc in ("sky_zheling", "sky_bellkeeper"):
+        require(zheling is not None and not ((zheling.get("permanent") or {}).get("shop")),
+                "[来路] DuckNpcs.json sky_zheling 不开店（兵器架已撤）")
+        require("500221" not in json.dumps(zheling or {}), "[来路] 折翎的蓝图里不再提这把枪")
+        for shell_npc in ("sky_bellkeeper",):
             row = next((n for n in npcs if n.get("id") == shell_npc), None)
             shell_shop = ((row or {}).get("permanent") or {}).get("shop") or {}
             require(row is not None and not shell_shop.get("discountsByLevel"),
                     "[来路] " + shell_npc + " 只收贝壳、按固定枚数结算，不能登记 discountsByLevel")
     except (OSError, ValueError) as exc:
         errors.append("[来路] DuckNpcs.json 读不出: " + str(exc))
-    require("500221" in (read("Assets/Data/LootBlacklist.json") or ""), "[来路] 进掉落黑名单，不进随机奖池")
-    require("BossRushItemIds.ZhurongFlamethrower" in compact(read("Config/LootBlacklistRegistry.cs")), "[来路] 黑名单硬编码 fallback 同步")
+    blacklist = read("Assets/Data/LootBlacklist.json") or ""
+    require("500221" in blacklist and "500222" in blacklist, "[来路] 枪和蓝图进掉落黑名单，不进随机奖池")
+    fallback = compact(read("Config/LootBlacklistRegistry.cs"))
+    require("BossRushItemIds.ZhurongFlamethrower" in fallback and "BossRushItemIds.ZhurongBlueprint" in fallback,
+            "[来路] 黑名单硬编码 fallback 同步")
 
     if errors:
         print("FAIL ZhurongWiringGuard")

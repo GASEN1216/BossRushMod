@@ -1,28 +1,37 @@
 // ============================================================================
-// ZhurongFlameFx.cs - 祝融喷火器的火焰表现：引火苗、喷流（白芯 / 火身 / 余烟 / 火星）、撞墙溅火、落地余火、枪口火光、命中燎火
+// ZhurongFlameFx.cs - 祝融喷火器的火焰表现：引火苗、喷流（火芯 / 火身 / 翻滚火团 / 余烟 / 火星）、撞墙溅火、落地余火、命中燎火
 // ============================================================================
 // 只管画面，不碰伤害（伤害在官方 Projectile + ZhurongCombat）。全部由 ZhurongRuntime 持有：
 // 主角拿在手上才建，离手 / 死亡 / 切图 / 宿主清理时 Release（发射器停发、已喷出的火走完寿命、灯淡出后整棵销毁）。
 //
-// 喷流分四层，各管一件事（廉价火焰的根因是「一层贴图又平又齐」）：
-//   1. 白芯：加色热档、火舌形、尺寸小、出口白黄→橙，随机自转，看得出「喷口压着一股高温」；
-//   2. 火身：加色亮档、更大、橙→深红，扇面跟着官方 ShotAngle（瞄准时官方减半，火舌自然收成一道）；
-//   3. 余烟：普通混合、烟缕形，前三成透明、后段才浮出暗褐烟，向上飘，给火焰一个「烧完」的去处；
-//   4. 火星：加色热档、拉伸光点，带重力往下落，只在喷的时候出。
+// 火用的是游戏里现成的火（ZhurongOfficialFire，2026-11-28 owner：复用游戏内已有的火焰粒子）：
+//   - 火芯、火身、开喷火球、引火苗：带火 AK-47 枪口火的材质，也就是燃烧弹落地那团火（8×8 火球序列帧，叠加）；
+//   - 翻滚火团、命中燎火、撞墙溅火、落地余火：官方燃烧效果的火焰材质，也就是角色被点着时身上那团火（8×8 序列帧）；
+//   - 火星：官方燃烧效果里的火星材质。
+//   哪一样读不到（官方改了预制体），那一层退回 Mod 自己的程序化火焰材质，不会整枪没火。
+// 喷流分五层，各管一件事：
+//   1. 火芯：火球序列帧、尺寸小、出口白黄→橙，看得出「喷口压着一股高温」；
+//   2. 火身：同一套火球、更大、橙→深红，扇面跟着官方 ShotAngle（瞄准时官方减半，火舌自然收成一道）；
+//   3. 翻滚火团：燃烧火焰、慢一些、往上飘，喷流后半段一团团滚开，火有体积；
+//   4. 余烟：普通混合、烟缕形，前三成透明、后段才浮出暗褐烟，给火一个「烧完」的去处；
+//   5. 火星：拉伸光点，带重力往下落，只在喷的时候出。
 // 粒子按「出口速度 + 阻力」走：寿命固定，出口速度由射程反推，火在射程末端正好减速散开，和判定的射程对得上。
 // 火有落点：
-//   - 每帧沿准星方向朝墙层打一条射线：前面有墙就把喷流收到墙面（火不穿墙），墙上溅开一簇顺墙铺的火舌；
+//   - 每帧沿准星方向朝墙层打一条射线：前面有墙就把喷流收到墙面（火不穿墙），墙上溅开一簇顺墙铺的火；
 //     官方火焰弹真打到墙时（ZhurongFlameProjectile 的撞墙转发体）也在那一点溅火，两路共用一个限频；
 //   - 喷流尽头的地面上一直冒一小片余火，扫过去会在地上留一道很快熄掉的火痕。
 // 灯跟着火走：开喷时从龙口往前推到火流三分之一处（不越过墙），照亮火下面的地，松手退回龙口。
 // 一次性的火（开喷火球、松手残烟、命中燎火、撞墙溅火、落地余火）都由常驻的世界空间发射器 Emit，不逐次新建物体。
 // 大型能量弹（熔金）换一套更白更金的配色、多一倍火星；瞄准时射程变长，出口速度跟着变快。
-// 不喷的时候喷口只留一朵蓝芯引火苗和一盏很暗的灯：拿在手上就知道「它是活的」。
+// 不喷的时候喷口只留一朵小火苗；枪身上的烟、火星和暖光与焚天龙铳同一套（ZhurongRuntime 绑定时复制带火 AK-47 的枪身特效）。
 // 物理查询只在开喷时做：每帧至多两条射线（前方墙、落点地面）。
 // ============================================================================
 
 using System;
+using System.Reflection;
+using Duckov.Buffs;
 using Duckov.Utilities;
+using ItemStatsSystem;
 using UnityEngine;
 
 namespace BossRush
@@ -45,6 +54,7 @@ namespace BossRush
         {
             public Color CoreBirth, CoreMid, CoreEnd;
             public Color BodyBirth, BodyMid, BodyEnd;
+            public Color BillowMid, BillowEnd;
             public Color Ember, EmberEnd;
             public Color Light;
             public float LightIntensity;
@@ -52,18 +62,21 @@ namespace BossRush
             public int HitSparks;
         }
 
+        // 火球序列帧本身带色（HDR 橙黄），这里的颜色是乘上去的：出口偏白、往后压成橙红再淡掉。
         private static readonly Palette Cinnabar = new Palette
         {
-            CoreBirth = new Color(1f, 0.95f, 0.8f, 1f), CoreMid = new Color(1f, 0.62f, 0.2f, 0.9f), CoreEnd = new Color(0.9f, 0.22f, 0.05f, 0f),
-            BodyBirth = new Color(1f, 0.55f, 0.16f, 0.85f), BodyMid = new Color(0.92f, 0.3f, 0.07f, 0.7f), BodyEnd = new Color(0.45f, 0.08f, 0.03f, 0f),
+            CoreBirth = new Color(1f, 0.95f, 0.85f, 0.8f), CoreMid = new Color(1f, 0.72f, 0.45f, 0.7f), CoreEnd = new Color(1f, 0.38f, 0.16f, 0f),
+            BodyBirth = new Color(1f, 0.7f, 0.45f, 0.65f), BodyMid = new Color(1f, 0.48f, 0.24f, 0.55f), BodyEnd = new Color(0.55f, 0.12f, 0.05f, 0f),
+            BillowMid = new Color(1f, 0.55f, 0.24f, 0.9f), BillowEnd = new Color(0.35f, 0.08f, 0.02f, 0f),
             Ember = new Color(1f, 0.78f, 0.35f, 1f), EmberEnd = new Color(1f, 0.3f, 0.05f, 0f),
             Light = new Color(1f, 0.55f, 0.22f), LightIntensity = 2.6f, EmberRate = 26f, HitSparks = 5
         };
 
         private static readonly Palette Molten = new Palette
         {
-            CoreBirth = new Color(1f, 0.98f, 0.9f, 1f), CoreMid = new Color(1f, 0.76f, 0.3f, 0.95f), CoreEnd = new Color(0.95f, 0.3f, 0.06f, 0f),
-            BodyBirth = new Color(1f, 0.68f, 0.24f, 0.9f), BodyMid = new Color(0.95f, 0.36f, 0.08f, 0.75f), BodyEnd = new Color(0.55f, 0.07f, 0.04f, 0f),
+            CoreBirth = new Color(1f, 1f, 0.95f, 0.85f), CoreMid = new Color(1f, 0.86f, 0.58f, 0.75f), CoreEnd = new Color(1f, 0.48f, 0.2f, 0f),
+            BodyBirth = new Color(1f, 0.82f, 0.55f, 0.7f), BodyMid = new Color(1f, 0.58f, 0.28f, 0.6f), BodyEnd = new Color(0.6f, 0.14f, 0.05f, 0f),
+            BillowMid = new Color(1f, 0.68f, 0.3f, 0.9f), BillowEnd = new Color(0.4f, 0.1f, 0.03f, 0f),
             Ember = new Color(1f, 0.9f, 0.55f, 1f), EmberEnd = new Color(1f, 0.42f, 0.08f, 0f),
             Light = new Color(1f, 0.66f, 0.3f), LightIntensity = 3.4f, EmberRate = 52f, HitSparks = 8
         };
@@ -72,6 +85,7 @@ namespace BossRush
         private Transform jetRoot;
         private ParticleSystem core;
         private ParticleSystem body;
+        private ParticleSystem billow;
         private ParticleSystem smoke;
         private ParticleSystem embers;
         private ParticleSystem pilot;
@@ -115,46 +129,52 @@ namespace BossRush
             jetRoot = new GameObject("Jet").transform;
             jetRoot.SetParent(root.transform, false);
             ResolveMasks();
+            ZhurongOfficialFire.Resolve();
 
-            core = CreateJetLayer("Core", BossRushParticleShape.Flame, BossRushFxBlend.Additive, BossRushFxKit.GainHot, 90);
-            body = CreateJetLayer("Body", BossRushParticleShape.Flame, BossRushFxBlend.Additive, BossRushFxKit.GainBright, 70);
-            smoke = CreateJetLayer("Smoke", BossRushParticleShape.Wisp, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 60);
-            embers = CreateJetLayer("Embers", BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainHot, 70);
+            Material fireball = FireballMaterial(BossRushFxKit.GainHot);
+            Material burn = BurnMaterial(BossRushFxKit.GainBright);
+            core = CreateJetLayer("Core", fireball, 110);
+            body = CreateJetLayer("Body", FireballMaterial(BossRushFxKit.GainBright), 90);
+            billow = CreateJetLayer("Billow", burn, 60);
+            smoke = CreateJetLayer("Smoke", BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Wisp, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft), 50);
+            embers = CreateJetLayer("Embers", SparkMaterial(), 70);
             ConfigureCore();
             ConfigureBody();
+            ConfigureBillow();
             ConfigureSmoke();
             ConfigureEmbers();
 
-            Material pilotMaterial = BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Flame, BossRushFxBlend.Additive, BossRushFxKit.GainBright);
-            pilot = BossRushFxKit.CreateEmitter("Pilot", jetRoot, Vector3.zero, pilotMaterial, 12, false);
+            pilot = BossRushFxKit.CreateEmitter("Pilot", jetRoot, Vector3.zero, FireballMaterial(BossRushFxKit.GainBright), 12, false);
             ConfigurePilot();
 
             // 一次性的火挂在 root 下（root 不转），全部世界空间，位置与速度逐颗给
-            ignite = CreateOneShotLayer("Ignite", BossRushParticleShape.Flame, BossRushFxBlend.Additive, BossRushFxKit.GainHot, 27, 4f, 0f, 240f,
+            ignite = CreateOneShotLayer("Ignite", fireball, 27, 4f, 0f, 240f,
                 new AnimationCurve(new Keyframe(0f, 1f, 0f, 3.1f), new Keyframe(1f, 2.2f, 0f, 0f)));
-            puff = CreateOneShotLayer("Puff", BossRushParticleShape.Wisp, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 15, 2f, -0.2f, 60f,
-                AnimationCurve.EaseInOut(0f, 1f, 1f, 2.6f));
-            licks = CreateOneShotLayer("Licks", BossRushParticleShape.Flame, BossRushFxBlend.Additive, BossRushFxKit.GainBright, 120, 2.5f, -0.3f, 160f,
-                AnimationCurve.EaseInOut(0f, 1f, 1f, 1.6f));
-            sparks = CreateOneShotLayer("Sparks", BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainHot, 72, 6f, 0.6f, 0f,
-                AnimationCurve.EaseInOut(0f, 1f, 1f, 0.4f));
-            if (sparks != null)
-            {
-                ParticleSystemRenderer renderer = sparks.GetComponent<ParticleSystemRenderer>();
-                if (renderer != null)
-                {
-                    renderer.renderMode = ParticleSystemRenderMode.Stretch;
-                    renderer.velocityScale = 0.04f;
-                    renderer.lengthScale = 1f;
-                    renderer.cameraVelocityScale = 0f;
-                }
-            }
+            puff = CreateOneShotLayer("Puff", BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Wisp, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft),
+                15, 2f, -0.2f, 60f, AnimationCurve.EaseInOut(0f, 1f, 1f, 2.6f));
+            // 燎火照官方燃烧效果的形态：不自转、往上飘、长大一点再收
+            licks = CreateOneShotLayer("Licks", burn, 120, 2.5f, -0.3f, 0f, AnimationCurve.EaseInOut(0f, 0.8f, 1f, 1.5f));
+            sparks = CreateOneShotLayer("Sparks", SparkMaterial(), 72, 6f, 0.6f, 0f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.4f));
+            SetStretch(sparks, 0.04f);
             if (puff != null)
             {
                 ParticleSystem.ColorOverLifetimeModule color = puff.colorOverLifetime;
                 color.enabled = true;
                 color.color = BossRushFxKit.FadeGradient(new Color(0.32f, 0.28f, 0.25f, 0f), new Color(0.24f, 0.21f, 0.19f, 0.4f),
                     new Color(0.15f, 0.14f, 0.13f, 0f), 0.2f);
+            }
+            // 官方火的两张贴图都是 8×8 序列帧；退回程序化材质时不开（那几张是单帧）
+            if (ZhurongOfficialFire.Fireball != null)
+            {
+                SetSheet(core);
+                SetSheet(body);
+                SetSheet(pilot);
+                SetSheet(ignite);
+            }
+            if (ZhurongOfficialFire.BurnFlame != null)
+            {
+                SetSheet(billow);
+                SetSheet(licks);
             }
 
             GameObject lightGo = new GameObject("Glow");
@@ -170,6 +190,24 @@ namespace BossRush
             ApplyPalette(false);
             SetEmitting(false);
             if (pilot != null) pilot.Play(true);
+        }
+
+        private static Material FireballMaterial(float fallbackGain)
+        {
+            return ZhurongOfficialFire.Fireball != null ? ZhurongOfficialFire.Fireball
+                : BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Flame, BossRushFxBlend.Additive, fallbackGain);
+        }
+
+        private static Material BurnMaterial(float fallbackGain)
+        {
+            return ZhurongOfficialFire.BurnFlame != null ? ZhurongOfficialFire.BurnFlame
+                : BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Flame, BossRushFxBlend.Additive, fallbackGain);
+        }
+
+        private static Material SparkMaterial()
+        {
+            return ZhurongOfficialFire.Spark != null ? ZhurongOfficialFire.Spark
+                : BossRushFxKit.GetShapeMaterial(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainHot);
         }
 
         /// <summary>官方墙层 / 地面层；读不到时两者为 0，射线整段跳过（火照旧按射程喷，只是不收墙）。</summary>
@@ -188,9 +226,8 @@ namespace BossRush
             }
         }
 
-        private ParticleSystem CreateJetLayer(string name, BossRushParticleShape shape, BossRushFxBlend blend, float gain, int maxParticles)
+        private ParticleSystem CreateJetLayer(string name, Material material, int maxParticles)
         {
-            Material material = BossRushFxKit.GetShapeMaterial(shape, blend, gain);
             ParticleSystem ps = BossRushFxKit.CreateEmitter(name, jetRoot, Vector3.zero, material, maxParticles, true);
             if (ps == null) return null;
             ParticleSystem.ShapeModule shapeModule = ps.shape;
@@ -203,10 +240,9 @@ namespace BossRush
         }
 
         /// <summary>按需 Emit 的世界空间发射器：零速率，寿命 / 尺寸 / 速度在 Emit 时逐颗给；阻力、重力、自转、尺寸曲线在这里定。</summary>
-        private ParticleSystem CreateOneShotLayer(string name, BossRushParticleShape shape, BossRushFxBlend blend, float gain, int maxParticles,
+        private ParticleSystem CreateOneShotLayer(string name, Material material, int maxParticles,
             float drag, float gravity, float spinDegrees, AnimationCurve growth)
         {
-            Material material = BossRushFxKit.GetShapeMaterial(shape, blend, gain);
             ParticleSystem ps = BossRushFxKit.CreateEmitter(name, root.transform, Vector3.zero, material, maxParticles, true);
             if (ps == null) return null;
             ParticleSystem.MainModule main = ps.main;
@@ -246,14 +282,39 @@ namespace BossRush
             size.size = new ParticleSystem.MinMaxCurve(1f, curve);
         }
 
+        /// <summary>官方火的 8×8 序列帧：一颗粒子的一生正好播完整张（和官方燃烧弹、燃烧效果同一种播法）。</summary>
+        private static void SetSheet(ParticleSystem ps)
+        {
+            if (ps == null) return;
+            ParticleSystem.TextureSheetAnimationModule sheet = ps.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.mode = ParticleSystemAnimationMode.Grid;
+            sheet.numTilesX = ZhurongOfficialFire.SheetTiles;
+            sheet.numTilesY = ZhurongOfficialFire.SheetTiles;
+            sheet.animation = ParticleSystemAnimationType.WholeSheet;
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+            sheet.cycleCount = 1;
+        }
+
+        private static void SetStretch(ParticleSystem ps, float velocityScale)
+        {
+            if (ps == null) return;
+            ParticleSystemRenderer renderer = ps.GetComponent<ParticleSystemRenderer>();
+            if (renderer == null) return;
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.velocityScale = velocityScale;
+            renderer.lengthScale = 1f;
+            renderer.cameraVelocityScale = 0f;
+        }
+
         private void ConfigureCore()
         {
             if (core == null) return;
             ParticleSystem.MainModule main = core.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(JetLife * 0.7f, JetLife * 0.85f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.34f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.42f);
             SetSpin(core, 220f);
-            SetGrowth(core, new AnimationCurve(new Keyframe(0f, 0.6f, 0f, 3.2f), new Keyframe(1f, 2.4f, 0f, 0f)));
+            SetGrowth(core, new AnimationCurve(new Keyframe(0f, 0.55f, 0f, 3.2f), new Keyframe(1f, 2.5f, 0f, 0f)));
         }
 
         private void ConfigureBody()
@@ -261,9 +322,21 @@ namespace BossRush
             if (body == null) return;
             ParticleSystem.MainModule main = body.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(JetLife * 0.9f, JetLife * 1.05f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.36f, 0.56f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 0.65f);
             SetSpin(body, 160f);
-            SetGrowth(body, new AnimationCurve(new Keyframe(0f, 0.5f, 0f, 3.6f), new Keyframe(1f, 3.1f, 0f, 0f)));
+            SetGrowth(body, new AnimationCurve(new Keyframe(0f, 0.5f, 0f, 3.6f), new Keyframe(1f, 3.2f, 0f, 0f)));
+        }
+
+        /// <summary>翻滚火团：比火身慢、活得久、往上飘，喷流后半段一团团滚开（官方燃烧火焰本来就往上飘）。</summary>
+        private void ConfigureBillow()
+        {
+            if (billow == null) return;
+            ParticleSystem.MainModule main = billow.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(JetLife * 1.15f, JetLife * 1.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.6f, 0.85f);
+            main.gravityModifier = -0.25f;
+            SetSpin(billow, 60f);
+            SetGrowth(billow, new AnimationCurve(new Keyframe(0f, 0.6f, 0f, 3f), new Keyframe(1f, 3.4f, 0f, 0f)));
         }
 
         private void ConfigureSmoke()
@@ -280,7 +353,7 @@ namespace BossRush
             Gradient gradient = new Gradient();
             gradient.SetKeys(
                 new[] { new GradientColorKey(new Color(0.3f, 0.2f, 0.14f), 0f), new GradientColorKey(new Color(0.16f, 0.13f, 0.11f), 0.6f), new GradientColorKey(new Color(0.12f, 0.11f, 0.1f), 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0f, 0.32f), new GradientAlphaKey(0.42f, 0.55f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0f, 0.36f), new GradientAlphaKey(0.4f, 0.6f), new GradientAlphaKey(0f, 1f) });
             color.color = new ParticleSystem.MinMaxGradient(gradient);
         }
 
@@ -291,34 +364,26 @@ namespace BossRush
             main.startLifetime = new ParticleSystem.MinMaxCurve(JetLife * 0.9f, JetLife * 1.4f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.09f);
             main.gravityModifier = 0.35f;
-            ParticleSystemRenderer renderer = embers.GetComponent<ParticleSystemRenderer>();
-            if (renderer != null)
-            {
-                renderer.renderMode = ParticleSystemRenderMode.Stretch;
-                renderer.velocityScale = 0.05f;
-                renderer.lengthScale = 1f;
-                renderer.cameraVelocityScale = 0f;
-            }
+            SetStretch(embers, 0.05f);
         }
 
         private void ConfigurePilot()
         {
             if (pilot == null) return;
             ParticleSystem.MainModule main = pilot.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.3f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.1f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.35f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.1f, 0.14f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.4f);
             ParticleSystem.ShapeModule shape = pilot.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 8f;
             shape.radius = 0.01f;
             ParticleSystem.EmissionModule emission = pilot.emission;
-            emission.rateOverTime = 22f;
-            SetGrowth(pilot, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.4f));
+            emission.rateOverTime = 20f;
+            SetGrowth(pilot, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.5f));
             ParticleSystem.ColorOverLifetimeModule color = pilot.colorOverLifetime;
             color.enabled = true;
-            // 蓝白的根、橙色的尖：引火苗一眼就和喷出来的火分开
-            color.color = BossRushFxKit.FadeGradient(new Color(0.6f, 0.78f, 1f, 0.9f), new Color(1f, 0.7f, 0.35f, 0.8f), new Color(1f, 0.35f, 0.1f, 0f), 0.15f);
+            color.color = BossRushFxKit.FadeGradient(new Color(1f, 0.95f, 0.85f, 0.75f), new Color(1f, 0.65f, 0.35f, 0.6f), new Color(1f, 0.35f, 0.1f, 0f), 0.15f);
         }
 
         private void ApplyPalette(bool useMolten)
@@ -326,9 +391,11 @@ namespace BossRush
             Palette p = useMolten ? Molten : Cinnabar;
             SetGradient(core, BossRushFxKit.FadeGradient(p.CoreBirth, p.CoreMid, p.CoreEnd, 0f));
             SetGradient(body, BossRushFxKit.FadeGradient(p.BodyBirth, p.BodyMid, p.BodyEnd, 0.08f));
+            // 照官方燃烧效果：先淡入、中段最亮、后段压暗淡出
+            SetGradient(billow, BossRushFxKit.FadeGradient(p.BillowMid, p.BillowMid, p.BillowEnd, 0.22f));
             SetGradient(embers, BossRushFxKit.FadeGradient(p.Ember, p.Ember, p.EmberEnd, 0f));
             SetGradient(ignite, BossRushFxKit.FadeGradient(p.CoreBirth, p.CoreMid, p.CoreEnd, 0f));
-            SetGradient(licks, BossRushFxKit.FadeGradient(p.CoreBirth, p.BodyBirth, p.BodyEnd, 0.1f));
+            SetGradient(licks, BossRushFxKit.FadeGradient(p.BillowMid, p.BillowMid, p.BillowEnd, 0.2f));
             SetGradient(sparks, BossRushFxKit.FadeGradient(Color.white, new Color(p.Ember.r, p.Ember.g, p.Ember.b, 0.9f),
                 new Color(p.Ember.r * 0.6f, p.Ember.g * 0.6f, p.Ember.b * 0.6f, 0f), 0f));
             if (glow != null) glow.color = p.Light;
@@ -369,6 +436,7 @@ namespace BossRush
             float cone = Mathf.Clamp(halfAngle, 3f, 30f);
             SetJet(core, speed, cone * 0.6f);
             SetJet(body, speed * 0.92f, cone);
+            SetJet(billow, speed * 0.78f, cone * 1.1f);
             SetJet(smoke, speed * 0.72f, cone * 1.1f);
             SetJet(embers, speed * 1.05f, cone * 1.3f);
 
@@ -403,12 +471,13 @@ namespace BossRush
         {
             firing = on;
             Palette p = molten ? Molten : Cinnabar;
-            SetRate(core, on ? 75f : 0f);
-            SetRate(body, on ? 48f : 0f);
-            SetRate(smoke, on ? 22f : 0f);
+            SetRate(core, on ? 70f : 0f);
+            SetRate(body, on ? 46f : 0f);
+            SetRate(billow, on ? 20f : 0f);
+            SetRate(smoke, on ? 16f : 0f);
             SetRate(embers, on ? p.EmberRate : 0f);
             // 喷的时候引火苗被火吞掉，不另画
-            SetRate(pilot, on ? 0f : 22f);
+            SetRate(pilot, on ? 0f : 20f);
         }
 
         private static void SetRate(ParticleSystem ps, float rate)
@@ -430,7 +499,7 @@ namespace BossRush
             for (int i = 0; i < 9; i++)
             {
                 Emit(ignite, muzzle + UnityEngine.Random.insideUnitSphere * 0.05f, RandomInCone(axis, 24f) * UnityEngine.Random.Range(2.5f, 5.5f),
-                    UnityEngine.Random.Range(0.3f, 0.5f), UnityEngine.Random.Range(0.18f, 0.3f));
+                    UnityEngine.Random.Range(0.4f, 0.65f), UnityEngine.Random.Range(0.22f, 0.34f));
             }
         }
 
@@ -446,7 +515,7 @@ namespace BossRush
             }
         }
 
-        /// <summary>火打在敌人身上：几条往上舔的火舌和一撮火星。限频，五股火一起命中也只画一次。</summary>
+        /// <summary>火打在敌人身上：几团往上蹿的燎火和一撮火星。限频，五股火一起命中也只画一次。</summary>
         internal void PlayHit(Vector3 point)
         {
             float now = Time.time;
@@ -458,13 +527,13 @@ namespace BossRush
                 Vector3 offset = UnityEngine.Random.insideUnitSphere * 0.18f;
                 offset.y = Mathf.Abs(offset.y);
                 Vector3 velocity = UnityEngine.Random.insideUnitSphere * 0.4f + Vector3.up * UnityEngine.Random.Range(0.6f, 1.5f);
-                Emit(licks, point + offset, velocity, UnityEngine.Random.Range(0.3f, 0.5f), UnityEngine.Random.Range(0.3f, 0.5f));
+                Emit(licks, point + offset, velocity, UnityEngine.Random.Range(0.45f, 0.7f), UnityEngine.Random.Range(0.4f, 0.6f));
             }
             EmitSparks(point, Vector3.zero, p.HitSparks);
         }
 
         /// <summary>
-        /// 火撞在墙上：火舌顺着墙面往两边、往上铺开，迸几颗火星。射线收墙与官方火焰弹真撞墙（转发体）共用一个限频。
+        /// 火撞在墙上：火团顺着墙面往两边、往上铺开，迸几颗火星。射线收墙与官方火焰弹真撞墙（转发体）共用一个限频。
         /// </summary>
         internal void PlaySplash(Vector3 point, Vector3 normal)
         {
@@ -481,7 +550,7 @@ namespace BossRush
                 float along = UnityEngine.Random.Range(-1f, 1f);
                 Vector3 velocity = side * (along * UnityEngine.Random.Range(1.2f, 2.6f)) + Vector3.up * UnityEngine.Random.Range(0.3f, 1.2f)
                     + n * UnityEngine.Random.Range(0.15f, 0.5f);
-                Emit(licks, origin + side * (along * 0.15f), velocity, UnityEngine.Random.Range(0.32f, 0.55f), UnityEngine.Random.Range(0.28f, 0.45f));
+                Emit(licks, origin + side * (along * 0.15f), velocity, UnityEngine.Random.Range(0.42f, 0.66f), UnityEngine.Random.Range(0.36f, 0.6f));
             }
             EmitSparks(origin, n, 3);
         }
@@ -508,9 +577,9 @@ namespace BossRush
             for (int i = 0; i < count; i++)
             {
                 Vector2 spread = UnityEngine.Random.insideUnitCircle * 0.55f;
-                Vector3 position = new Vector3(end.x + spread.x, y + 0.08f, end.z + spread.y);
+                Vector3 position = new Vector3(end.x + spread.x, y + 0.12f, end.z + spread.y);
                 Vector3 velocity = new Vector3(spread.x * 0.5f, UnityEngine.Random.Range(0.4f, 0.95f), spread.y * 0.5f);
-                Emit(licks, position, velocity, UnityEngine.Random.Range(0.22f, 0.4f), UnityEngine.Random.Range(0.35f, 0.6f));
+                Emit(licks, position, velocity, UnityEngine.Random.Range(0.35f, 0.6f), UnityEngine.Random.Range(0.4f, 0.7f));
             }
         }
 
@@ -554,11 +623,90 @@ namespace BossRush
         {
             GameObject old = root;
             root = null;
-            core = body = smoke = embers = pilot = null;
+            core = body = billow = smoke = embers = pilot = null;
             ignite = puff = licks = sparks = null;
             glow = null;
             glowFade = null;
             if (old != null) BossRushFxKit.Release(old, 0.25f, 2f, true);
+        }
+    }
+
+    /// <summary>
+    /// 借游戏里现成的火（只借材质，不改官方材质，不新建贴图）。官方编号写死，不按名字遍历物品表：
+    ///   - 带火 AK-47（862）的枪口特效 muzzleFxPfb 下的 Fire：燃烧弹同款火球（FireGrenadeFire，8×8 序列帧，叠加）；
+    ///   - 它的燃烧效果 buff 的 buffFxPfb（角色着火时身上那团火）：根上的火焰（Buff_Burn，8×8 序列帧）与子物体 Spark 的火星。
+    /// 2026-11-28 离线读官方资源核对过层级（resources.assets：MuzzleFlash_Fire / BuffFx_Burn）。
+    /// 进程内只解析一次；读不到的那一样留空，由 ZhurongFlameFx 退回程序化材质。卸载路径 ResetStaticCaches 清引用。
+    /// </summary>
+    internal static class ZhurongOfficialFire
+    {
+        internal const int SheetTiles = 8;
+        private const string FireChild = "Fire";
+        private const string SparkChild = "Spark";
+
+        private static bool resolved;
+        internal static Material Fireball;
+        internal static Material BurnFlame;
+        internal static Material Spark;
+
+        internal static void Resolve()
+        {
+            if (resolved) return;
+            resolved = true;
+            try
+            {
+                Item fireAk = ItemAssetsCollection.GetPrefab(ZhurongConfig.FireAk47TypeId);
+                ItemSetting_Gun gun = fireAk != null ? fireAk.GetComponent<ItemSetting_Gun>() : null;
+                if (gun == null) return;
+                Fireball = ChildMaterial(gun.muzzleFxPfb, FireChild);
+                Buff burn = gun.buff;
+                FieldInfo fxField = typeof(Buff).GetField("buffFxPfb", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                GameObject burnFx = burn != null && fxField != null ? fxField.GetValue(burn) as GameObject : null;
+                if (burnFx != null)
+                {
+                    ParticleSystemRenderer renderer = burnFx.GetComponent<ParticleSystemRenderer>();
+                    BurnFlame = renderer != null ? renderer.sharedMaterial : null;
+                    Spark = ChildMaterial(burnFx, SparkChild);
+                }
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " 借官方火焰材质失败（退回程序化火焰）: " + e.Message);
+            }
+            finally
+            {
+                if (Fireball == null || BurnFlame == null || Spark == null)
+                    ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " [WARNING] 官方火焰材质缺项（火球 " + (Fireball != null)
+                        + "，燃烧 " + (BurnFlame != null) + "，火星 " + (Spark != null) + "），缺的那层用程序化材质");
+            }
+        }
+
+        private static Material ChildMaterial(GameObject prefab, string childName)
+        {
+            if (prefab == null) return null;
+            Transform child = FindChild(prefab.transform, childName);
+            ParticleSystemRenderer renderer = child != null ? child.GetComponent<ParticleSystemRenderer>() : null;
+            return renderer != null ? renderer.sharedMaterial : null;
+        }
+
+        private static Transform FindChild(Transform parent, string childName)
+        {
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child.name == childName) return child;
+                Transform nested = FindChild(child, childName);
+                if (nested != null) return nested;
+            }
+            return null;
+        }
+
+        internal static void ResetStaticCaches()
+        {
+            resolved = false;
+            Fireball = null;
+            BurnFlame = null;
+            Spark = null;
         }
     }
 }

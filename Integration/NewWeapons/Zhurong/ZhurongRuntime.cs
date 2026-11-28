@@ -145,6 +145,8 @@ namespace BossRush
             GameObject go = new GameObject("Zhurong_Runtime");
             driver = go.AddComponent<ZhurongFlameDriver>();
             fx = ZhurongFlameFx.Create(go.transform);
+            // 手持外观和焚天龙铳同一套：枪身挂带火 AK-47 的烟、火星与暖光（按实例幂等，枪模型随枪销毁）
+            DragonBreathWeaponConfig.TryAddFireEffectsToGraphic(gun.gameObject);
             // 只在绑定时查一次文件：逐发枪声的静音判断每秒要问 9 次，不能每次都碰磁盘
             soundReady = BossRushOfficialAudio.HasPostCustomSfx && File.Exists(SoundPath(RoarLoopSound));
             ApplyAmmoProfileNow();

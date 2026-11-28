@@ -1104,6 +1104,9 @@ namespace BossRush
                 DragonBreathWeaponConfig.WEAPON_TYPE_ID, DragonBreathWeaponConfig.TryAddFireEffectsToGraphic),
             new ShowcaseWeaponEffectEntry(
                 FrostmourneIds.WeaponTypeId, FrostmourneWeaponConfig.TryAddIceEffectsToGraphic),
+            // 祝融喷火器手持时挂的就是焚天龙铳这套枪身火（ZhurongRuntime.Bind），陈列柜上同样挂
+            new ShowcaseWeaponEffectEntry(
+                ZhurongConfig.TypeId, DragonBreathWeaponConfig.TryAddFireEffectsToGraphic),
         };
 
         /// <summary>查分派表；没有登记的 TypeID 返回 null。</summary>

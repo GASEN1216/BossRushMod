@@ -1,14 +1,20 @@
 ## Zhurong Flamethrower
 
-Zheling took it off someone who tried to force the sky lanes the year he sealed them; its muzzle is cast as a dragon's head. He only uses a blade, so it just takes up space, and you look like you could use it. It runs on energy cells: from the hip it fans out a sheet of fire, and aimed it narrows into a long jet.
+Xiaoming built it from plans he had been drawing for years. The fuel core is a reverse scale from the Dragon Lord, and the muzzle is cast as a dragon's head. It runs on energy cells: from the hip it fans out a sheet of fire, and aimed it narrows into a long jet.
 
 This is the first **Donor Item**, dedicated to 「卢敖」, who also came up with the idea (see Donor Items).
 
 ### Where to get it
 
-Reach **affinity level 5** with Zheling on Sky Island, then select **Zheling's Weapon Rack** from his interaction group. Exchange **60 seashells** for one flamethrower. Only shells in your backpack count; take stored shells out first. Failed item delivery returns the shells.
+1. Defeat the **Skyburner Dragon Lord** at least once. Back at base, Xiaoming then offers the quest "**Fire in the Scale**". If you have beaten the Dragon Lord before, you can take it right away.
+2. Bring **1 Reverse Scale** to Xiaoming and hand it in. Only a scale you carry counts; take stored ones out first.
+3. You get the **Zhurong Flamethrower** and its **blueprint**; whatever does not fit in your backpack goes to storage. Each save can do the quest once.
 
-After marriage the rack follows Zheling home, with the same item and price. Each exchange delivers one item; reopen the rack to trade again. It is not sold by Dingdang, is excluded from random reward pools and is never dropped by enemies.
+**Build your own:** take the blueprint to the base **Workbench** and register it with Recipe Registration. The Workbench can then build the flamethrower from **1 Reverse Scale**, **4 Crimson Core Fragments** and **4 Advanced Weapon Parts**.
+
+**Lost the blueprint:** after the quest, while the blueprint is still unregistered, Xiaoming stocks a replacement blueprint for **20,000**. Once you register it, that shelf copy is gone.
+
+It is not sold by Dingdang, is excluded from random reward pools and is never dropped by enemies.
 
 ### How to use it
 
@@ -17,10 +23,10 @@ After marriage the rack follows Zheling home, with the same item and price. Each
 3. **Aimed**: the spread halves and the reach grows by **45%**, narrowing into one pushing jet.
 
 **Visual & audio cues:**
-- **Held, not firing**: a small pilot flame sits in the dragon's mouth, blue at the root and orange at the tip
-- **Firing**: a low whump lights it, then the flames join into one stream: a white-hot core wrapped in fire, curling into black smoke and sparks at the tail, with a warm glow that rises and falls with the flames and reaches forward along the stream; a steady roar replaces per-shot gunfire
+- **In hand**: like the Skyburner Dragon Cannon, the gun smokes, sheds embers and carries a warm glow; a small pilot flame sits in the dragon's mouth
+- **Firing**: a low whump lights it, then the flames join into one stream. It is the game's own fire: a white-yellow core at the nozzle, rolling fireballs like an incendiary grenade's around it, flame billows tumbling upward along the back half, and black smoke and sparks at the tail; a warm glow rises and falls with the flames and reaches forward along the stream; a steady roar replaces per-shot gunfire
 - **Two cells**: small cells burn as vermilion tongues, large cells as molten-gold flames with more sparks
-- **Hits**: tongues of fire and sparks burst where the flames land
+- **Hits**: a burst of flame and sparks catches where the stream lands
 - **Against a wall**: the stream stops at the wall and splashes out along it instead of passing through
 - **On the ground**: low flames lick up where the stream comes down
 - **Release or reload**: the roar dies down and the dragon's mouth puffs out a last breath of smoke
@@ -45,6 +51,6 @@ After marriage the rack follows Zheling home, with the same item and price. Each
 - **Type**: Gun (flamethrower)
 - **Rarity**: 6
 - **Weight**: 3.2
-- **Base value**: 36,000 (item valuation; the exchange price is 60 seashells)
+- **Base value**: 36,000 (item valuation)
 
 [tip] Use hip fire to clear what is next to you and aim to reach enemies farther out. Large cells reach farther with more streams, small cells are easier to find; switch based on what you have. Sky Island's night gnats dodge single shots, but the streams keep coming and they cannot dodge them all.

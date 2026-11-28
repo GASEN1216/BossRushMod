@@ -1133,7 +1133,9 @@ echo(Integration\NewWeapons\Zhurong\ZhurongCombat.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongPatches.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongFlameFx.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongRuntime.cs
-echo(Integration\NewWeapons\Zhurong\ZhurongShop.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongBlueprint.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongAcquisitionPersistence.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongMingQuest.cs
 echo(Integration\FlightTotem\FlightConfig.cs
 echo(Integration\FlightTotem\FlightTotemFactory.cs
 echo(Integration\FlightTotem\FlightTotemBootstrap.cs

@@ -4,6 +4,21 @@
 
 **2026-11-20 · COMPAT · L1/L2**　玩家反馈退出重进后武器消失、仓库物品变问号。修复冷启动注册、分包手持模型绑定、部分失败重试和克隆/异步资源归属。角色和仓库合成档往返、重复 TypeID 与真实包来源已纳入自动回归。故障证据与玩家侧验证边界见 [CR-2026-11-20-001 至 003](CODE_REVIEW_FINDINGS.md)。随 v2.6.1 发版：`info.ini` 升 2.6.1，WikiContent 新增中英 `changelog__v2_6_1` 并补总览，工坊简介同步；L3 待玩家侧确认。
 
+## 2026-11-28 祝融喷火器来路改小明任务 590218 + 蓝图 500222，火焰改用游戏里现成的火（COMPAT / SCHEMA+；新 TypeID、新官方任务；L2 + 正式真编译部署；L3 待 owner）
+
+- 依据：owner「第一次击杀龙皇之后小明那会刷一个任务，要求上交一个逆鳞，任务奖励是武器本体和蓝图，同时小明那会开放蓝图购买」；看完方案「同意」（授权官方任务 590218、撤掉折翎的兵器架），并要求特效与图标向焚天龙铳对齐、复用游戏内已有的火焰粒子。
+- 来路（`ZhurongMingQuest` / `ZhurongAcquisitionPersistence`，新增）：小明（`QuestGiverID.Ming`）任务「龙鳞里的火」登记共享 `OfficialQuestProjection`；可接 = 本槽没接没交、在基地、主角活着、`AchievementTracker.TotalDragonKingKills > 0`（全局累计，旧档打过直接可接）。提交身上一枚逆鳞，奖励枪 500221 + 蓝图 500222。事实写新槽位键 `BossRush_Zhurong_Acquisition_v1`（`accepted` / `completed` / `formulaUnlocked`），交付事务把核心的资产采集器留到物理保存成功，「已交」与背包变化同批落盘。没有局内目标，死亡不撤销接取。
+- 蓝图与配方（`ZhurongBlueprint`，新增）：蓝图克隆官方「蓝图：AK-47」286，零新增 bundle，`formulaID = BossRush_Zhurong`，品质 5、价值 1000，图标用官方蓝图同一张图（`Assets/Items/zhurong_blueprint.png`，`production_icons` 已重打 526 Sprite）。配方反射追加进 `CraftingFormulaCollection.list`：1 逆鳞 + 4 赤核碎片 309 + 4 高级武器零件 663、不花钱、标签 `WorkBenchAdvanced`。解锁事实不写官方 `Crafting/UnlockedFormulaIDs`：`UnlockFormula` 前置接走本配方、`IsFormulaUnlocked` 后置按 Mod 事实回答（官方工作台列表经它过滤），`FormulasRegisterView.OnSubmitButtonClicked` 前置在事实写不进时拦下、蓝图不被收走。交过任务、未录入时小明 `Merchant_Ming` 货架头插一张蓝图（20,000、库存 1，写法同收藏册上架，库存随官方商店存档写下），录入后撤下；卖给商人回 500。
+- 撤兵器架：删 `ZhurongShop.cs`（编译清单同步）、`PermanentDuckNpcInteractable` 的祝融分支、`ZhurongConfig.VendorNpcId / ShellCost`；`DuckNpcs.json` 折翎不开店、去掉两句龙头枪问候；物品说明来路句与来源行改成小明。`PermanentDuckNpcDialogue` 夹具改为 3 家开店。
+- 表现（`ZhurongFlameFx` / `ZhurongRuntime` / `ReforgeDataPersistence`）：新增 `ZhurongOfficialFire` 从带火 AK-47 862 借材质：火芯 / 火身 / 开喷火球 / 引火苗用枪口火子物体「Fire」（燃烧弹火球 8×8 序列帧），新增翻滚火团层与命中燎火 / 溅火 / 落地火用燃烧效果 `buffFxPfb` 的火焰材质，火星用其「Spark」；读不到的层退回程序化材质并打 Dev 日志。手持时 `Bind` 调 `DragonBreathWeaponConfig.TryAddFireEffectsToGraphic`，枪身烟、火星与暖光和焚天龙铳同一套；陈列柜 `ShowcaseWeaponEffects` 同样登记。卸载路径清 `ZhurongOfficialFire` 缓存。
+- 图标：枪的图标按焚天龙铳画风写了重画说明 `docs/guides/images/zhurong-icon/重画说明.md`（附参考图），交生图师，现用图未换。
+- 接线：`BossRushItemIds.ZhurongBlueprint = 500222`、动态注册计划（`RuntimeItemFallback` 克隆）、`ModItemIcons`、`production_icon_manifest`、掉落黑名单数据与 fallback、本地化随 `ZhurongWeaponConfig.InjectLocalization` 重注入、`ExplorationRuntimeRegistration` 注册模块一次。台账：AGENTS.md §4.3（500001-500222，下一可用 500223）与 §10 例外清单、`docs/contracts.md` §1 / 槽位键 / 任务表、物品 ID 表。
+- 文档：WikiContent 与 wiki-site 中英喷火器页重写来路与视觉反馈（图集折翎立绘换焚天龙皇），装备 / NPC 总览、天空岛页（商店段与云蚋对策）、捐赠物品页同步，英文捐赠页「His weapon idea」改中性写法；临时目录跑 sync 与手改页逐字一致（只差行尾）。repowiki「祝融喷火器（Zhurong）」与「自定义武器系统」索引改来路、表现、新文件链接。`GameplayCoverage.json` 的 `M_EQ_ZHURONG_01` 改为任务 / 蓝图 / 工作台 / 货架流程，`03` 补官方火材质与手持火效判据。
+- 守卫：`ZhurongWiringGuard` 改写来路段并新增官方火材质读取顺序、手持与陈列火效、任务可接顺序 / 提交物 / 奖励、采集义务、配方常量与三个补丁目标、注册计划、兵器架已撤、中英 Wiki 配方与补货价；反向 9 处（去手持火效、去陈列火效、不借官方火、可接不看龙皇、赤核碎片改 5、补货倍数改 25、补丁目标改名、采集义务恒假、Wiki 价格写错）均转红并按 SHA-256 还原。补丁目标那一处首轮没转红，补了三条 `[HarmonyPatch]` 目标断言后转红。`DynamicItemInitialization` 夹具补 `ZhurongBlueprint` 桩。
+- 验证：全量守卫 802 条全过；全量执行回归 171 / 3，三条红里 `DynamicItemInitialization` 是缺桩（补后通过），`AuditCombatSeptember`、`SkyIslandCombatRuntime` 是本次 shell 没设官方 DLL 环境变量（设 `GAME_PATH` / `BOSSRUSH_GAME_MANAGED` / `BOSSRUSH_HARMONY_DLL` 后单跑通过），合计 174 / 0；隔离与正式两次真编译均 `Build succeeded!`；Wiki `vitepress build` 通过、导航 80 条通过。正式构建已部署，游戏目录 `BossRush.dll`、`Assets/ui/production_icons`（手动拷）、蓝图图标、`DuckNpcs.json`、`LootBlacklist.json`、WikiContent 按 SHA-256 与仓库一致；旧图标包留在 `Build/icons-zhurong-blueprint-20261128/previous_production_icons`。
+- L3 待 owner（清单见 `M_EQ_ZHURONG_01`、`03`）：①打过龙皇后小明有任务、没打过没有；②交付收走逆鳞、给枪和蓝图，读档不丢不重；③卖掉蓝图后小明货架 20,000 有一张，录入后撤下；④工作台录入后配方出现、材料对、能做出枪——`IsFormulaUnlocked` 是很小的官方方法，若被调用方内联则补丁不生效，不合格 = 录入提示成功但工作台没有配方；⑤喷出来的火看得出序列帧在动、手持和陈列时枪身冒烟带火星，Dev 日志出现「官方火焰材质缺项」即不合格；⑥折翎不再有兵器架。性能未采样。
+- 下一版更新日志要写：祝融喷火器与捐赠物品、来路是小明任务与蓝图、折翎 / 钟守贝壳兑换去掉不生效的折扣。
+
 ## 2026-11-28 玩家反馈两项：阿稳不收花冠 / 冠军之影的箱子；潮闸镇防水袋不加负重上限（COMPAT；L2 + 隔离正式真编译；L3 待 owner）
 
 - 阿稳扫箱：扫箱令、付费扫箱、垃圾桶清箱只认带 `BossRushLootboxMarker` 的箱子。BossRush 竞技场里只有走随机奖励箱漏斗的 Boss 箱和 Mode E/F 的箱子带标记；蚀日花冠、冠军之影刻意不接漏斗（专属掉落在官方建箱前入箱，见两个 `*PoolAdapter.cs`），官方尸体箱从没被标记，关掉随机掉落时所有原版箱也一样。改为 `WavesArenaRuntimeModule.HandleBossDeath` 过了本波成员校验后，给死亡点 3 米内的尸体箱补标记（排到下一帧、带 15 帧重试；漏斗箱重复处理是幂等的）。不改两只 Boss 的控制器与夹具。未覆盖：两只 Boss 作为非本波乱入实例出现时的箱子。

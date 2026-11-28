@@ -1402,7 +1402,7 @@
       { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sky-portrait-bellkeeper"] }
     ],
     "equipment__zhurong_flamethrower": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-zhurong-flamethrower", "sky-portrait-zheling"] }
+      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-zhurong-flamethrower", "boss_dragonking"] }
     ],
     "equipment__summon_staff": [
       { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-summon-staff"] }
