@@ -326,9 +326,10 @@ internal static class Program
                 Check(keepsakes[0].RequiredLevel == 5 && keepsakes[0].MaxStock == 1
                       && keepsakes[1].RequiredLevel == 5 && keepsakes[1].MaxStock == 1,
                       "节拍器与止语钟罩解锁等级和单件兑换保持一致");
-                Check(config.GetDiscountForLevel(4) == 0f && config.GetDiscountForLevel(5) == 0.10f
-                      && config.GetDiscountForLevel(9) == 0.15f && config.GetDiscountForLevel(10) == 0.20f,
-                      "钟守的好感折扣按蓝图 5/8/10 级取档");
+                // 2026-11-28：两只匣子都收贝壳、按固定枚数结算，不读好感折扣；蓝图不再登记折扣档，免得升级横幅与好感页签写出兑现不了的折扣。
+                Check(config.GetDiscountForLevel(5) == 0f && config.GetDiscountForLevel(10) == 0f
+                      && (config.DiscountsByLevel == null || config.DiscountsByLevel.Count == 0),
+                      "钟守的贝壳兑换不登记好感折扣");
                 L10n.Chinese = true;
                 Check(config.ShopName == "钟守的旧物匣" && config.UnlocksByLevel[5][0] == "钟守的旧物匣",
                       "钟守中文解锁名来自蓝图");
@@ -362,7 +363,7 @@ internal static class Program
                       "闸伯商店名随语言切换");
                 continue;
             }
-            // 2026-11-27：折翎的兵器架，好感 5 级用贝壳换祝融喷火器（捐赠物品），一次一件；折扣照钟守 5/8/10 级。
+            // 2026-11-27：折翎的兵器架，好感 5 级用贝壳换祝融喷火器（捐赠物品），一次一件；与钟守一样按固定贝壳数，不登记折扣（2026-11-28）。
             if (id == "sky_zheling")
             {
                 shops++;
@@ -372,9 +373,9 @@ internal static class Program
                       && rack[0].TypeID != BossRushItemIds.RollCallLedger,
                       "折翎只提供祝融喷火器，不能与点名册共用 TypeID");
                 Check(rack[0].RequiredLevel == 5 && rack[0].MaxStock == 1, "祝融喷火器 5 级解锁、单件兑换");
-                Check(config.GetDiscountForLevel(4) == 0f && config.GetDiscountForLevel(5) == 0.10f
-                      && config.GetDiscountForLevel(9) == 0.15f && config.GetDiscountForLevel(10) == 0.20f,
-                      "折翎的好感折扣按蓝图 5/8/10 级取档");
+                Check(config.GetDiscountForLevel(5) == 0f && config.GetDiscountForLevel(10) == 0f
+                      && (config.DiscountsByLevel == null || config.DiscountsByLevel.Count == 0),
+                      "折翎的贝壳兑换不登记好感折扣");
                 L10n.Chinese = true;
                 Check(config.ShopName == "折翎的兵器架" && config.UnlocksByLevel[5][0] == "折翎的兵器架",
                       "折翎中文解锁名来自蓝图");

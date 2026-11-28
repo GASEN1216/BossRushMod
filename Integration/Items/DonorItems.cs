@@ -41,7 +41,7 @@ namespace BossRush
 
         internal static readonly DonorItemEntry[] Entries =
         {
-            new DonorItemEntry(BossRushItemIds.ZhurongFlamethrower, "想要成为成都市传说",
+            new DonorItemEntry(BossRushItemIds.ZhurongFlamethrower, "卢敖",
                 "捐赠者提出的武器构想：一把吃两种能量弹、腰射与瞄准两种喷法的喷火器。",
                 "A weapon idea from the donor: a flamethrower that takes both energy cells and sprays two ways, from the hip and aimed."),
         };

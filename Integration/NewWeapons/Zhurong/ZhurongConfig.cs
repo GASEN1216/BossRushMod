@@ -4,8 +4,9 @@
 // 构想来自捐赠者（见 Integration/Items/DonorItems.cs）：
 //   - 小能量弹（官方 650，口径 PWS）与大型能量弹（官方 918，口径 PWL）都能装，强化小能量弹（1162）按小能量弹算；
 //   - 两种弹每股火伤害、穿甲相同（都按小能量弹的弹药系数），区别在每发喷几股火与射程；
-//   - 腰射是大面积短射程，瞄准收成小面积长射程（官方 ShotAngle 在瞄准时减半，射程倍数由本模块补）。
-// 「每发喷几股」就是官方 ShotCount：官方把一发的伤害平分到每股上，本模块在出弹后改回「每股都是完整伤害」，
+//   - 腰射是大面积短射程，瞄准收成小面积长射程（官方 ShotAngle 在瞄准时减半，射程倍数由本模块补）；
+//   - 几股火在扇面里等距排开，每股再在自己那一格里随机摆动，连续喷火时整片扇面都烧得到，和画面一致。
+// 「每发喷几股」就是官方 ShotCount：官方把一发的伤害平分到每股上，本模块在每股火初始化前改回「每股都是完整伤害」，
 // 所以面板上的「伤害」就是每股火的伤害。
 // 来路：天空岛折翎（sky_zheling）好感 5 级的「折翎的兵器架」，用随身贝壳兑换；婚后基地同样可换。
 // ============================================================================
@@ -69,8 +70,23 @@ namespace BossRush
         public const float ShotsPerSecond = 9f;
         public const int Capacity = 45;
         public const float ReloadSeconds = 3.4f;
-        /// <summary>腰射扇面总角度（度）；瞄准时官方减半。</summary>
+        /// <summary>腰射扇面总角度（度）：画面上火铺开的范围，也是判定实际烧得到的范围；瞄准时官方减半。</summary>
         public const float HipSprayAngle = 34f;
+        /// <summary>
+        /// 每股火在自己那一格里的随机摆动（度，官方逐发散布，左右各一半）。官方把几股火等距排在 ShotAngle 里，
+        /// 不摆动时股与股之间是固定的缝（小能量弹 7 米处约 2 米），站在缝里的敌人烧不到，画面上却是满的。
+        /// 取 12°：小能量弹三股各管 12°，连起来正好铺满 34°；大型能量弹五股互相重叠。
+        /// </summary>
+        public const float HipStreamJitter = 12f;
+        /// <summary>官方 ShotAngle 只排每股的中心线：中心线扇面 + 摆动 = 画面扇面。</summary>
+        public const float HipStreamSpan = HipSprayAngle - HipStreamJitter;
+        /// <summary>腰射 / 瞄准的散布倍数（官方 ScatterFactor / ScatterFactorADS，面板上显示）。</summary>
+        public const float HipScatterFactor = 6f;
+        public const float AdsScatterFactor = 3f;
+        /// <summary>官方散布值 = 散布基础值 × 散布倍数。基础值的默认与上限取同一个数，连续喷火时摆动幅度不涨不落。</summary>
+        public const float HipScatterBase = HipStreamJitter / HipScatterFactor;
+        /// <summary>瞄准时扇面减半，摆动也减半，覆盖范围仍是画面扇面的一半。</summary>
+        public const float AdsScatterBase = HipStreamJitter * 0.5f / AdsScatterFactor;
         /// <summary>火焰飞行速度（米/秒）。慢一些，火舌看得见在往前推。</summary>
         public const float FlameSpeed = 24f;
         /// <summary>每股火最多再穿过几个敌人。</summary>

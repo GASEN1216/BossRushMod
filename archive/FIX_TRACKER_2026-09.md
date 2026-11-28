@@ -8815,3 +8815,48 @@ owner 决定继续用洛克王国原曲，只改显示名：`BgmTracks.json` 点
 **工作区提醒**：同一时段另一会话在做「去掉 ——」的文案整理（`DebugAndTools/SkyIsland/*` 十余个文件、`WikiContent/*` 五十余篇），不属本轮；本轮部署的 DLL 编于 10:33，不含那些 10:38 之后的改动。提交时按文件分开暂存。
 
 <!-- END AESTHETIC AUDIT 2026-09-23 -->
+
+## 2026-09-25 鸭王杯选人与押注、遗种成长、后山变身及 Jeff 引导（COMPAT / SCHEMA+ / WIRE+ / OPERATIONAL）
+
+**授权与范围**：owner 的 16 项需求；在本轮开始时已有的未提交实现上核对、修复和补齐，不提交 Git。官方 Wiki 生物页抓取为 `docs/reference/官方Wiki_Boss预制体_2026-09-25.json`（51 个 Boss 原始对象），当前鸭王杯候选查表见 `docs/reference/ModeH官方Boss预制体属性.md`。
+
+**完成**：
+- 鸭王杯：两步选首发/接力、三次刷新锁定首发；选人去下注、地图选择去横幅；候选逐帧预备全槽装备和兼容弹药，首发、接力、敌方与增援共用预览/实装计划。赛前左右双栏显示八项属性条、数字和装备，下方下注；背包、穿戴、任务、零估值与整件容器均可押。奖励图标加右下数量；揭晓动画完成才生成开战；观战投降/退出、终局返基地。
+- 场地：每局按 seed 从已登记地图点随机选择，使用官方 AI 的 A* 图核对可走节点、完整路径、绕行与胶囊净空；看台/隔离点同步，续赛按原 seed 重建；没有安全组合中止，不用未经检查的固定点兜底。
+- 遗种：蓝/白/绿炫彩配方与层次，三个自定义血脉的对应装备；新枪先核兼容弹药与弹匣再替换，另尝试补充 300 发备用弹药。提高初始体型，按来源 Boss 与等级重定伤害/生命/经验，升级保留生命比例。
+- 后山：收成果实优先进包，满包沿官方仓库/快递；缺产物资源不清作物。龙息果/焚心椒/幽影蘑菇分别即时变成龙裔/龙皇/女巫 30 秒，保留玩家当前和最大生命与真实装备，结束/死亡/过图清理；旧档已预备餐食仍按原表兑现。
+- Jeff：14 条一次性内容引导（590201–590214）覆盖 D–H、丧尸、遗种、随机事件、天空岛装备、菜地、陈列、词缀锻造、重铸、日报。沿唯一官方任务投影，基地接/交，Mod 三态权威，官方快照过滤，不额外发钱。中英文百科与相关 repowiki 同步。
+
+**取舍与回退**：赔率保留五档与原抽水/样本校准，档位改由装备后战力分差决定，接力权重 0.8、旧公开条件最多修正 ±8；更强的我方不提高回报，不以押注金额反推赔率。公开 preset 随机 stat 区间取中点，预览与实装同值，保留 AI/技能/动态 buff；不是已测真实胜率。崽保持 Lv10/每级 100 经验；初始体型普通 0.62/龙王 0.64，每级初始体型 +5%；伤害来源倍率×0.20 后钳 0.12–0.28，每级 +8%、生命每级 +6%；归巢 20（重伤也计入）、击杀 4–16、每局击杀最多 80。三种变身分别主打前方龙息、贴身清群、机动斩击，参数及回退详见总报告。回退可调常量/接回原餐食入口，但保留已有 key、等级经验和旧餐食兑现；押钱账本 v3 的可选 prizeItems、引导三态可选字段必须兼容读取，不删除玩家数据。
+
+**最终验证（L2）**：Windows 正式构建 `Build succeeded!`（唯一既有 RuntimeGate CS0649）；全量守卫 669 PASS / 0 FAIL / 0 KNOWN-RED，执行回归 64 PASS / 0 FAIL（私有 SDK 10 + 官方/Harmony DLL，未改目标框架）。新增 Morph 887、遗种成长 40、装备预案 17 条断言；赔率单调、A* 完整路径和女巫受击胶囊等反向验证按预期红、按字节还原绿。Wiki 构建、80 项导航、237 页 / 39,137 引用链接检查通过。正式部署 DLL 与 Build SHA-256 均为 `8d4ddfc72102e5f93275b4b5e51f71373ab89ade3e8152da3cba5001b6a0a189`；14 个 Dev 专用标识全部 absent（同轮 Dev 探针 present 也通过），72 包发布 SHA-256 一致。`git diff --check` 通过。全量日志与编译源哈希清单在 `Build/delivery-20260925/`，逐项交付见总报告。
+
+**追补（同日，提交前复核）**：
+- 结算页「选手 · 名声 N」只在名声大于 0 时显示（第 7 条「少放文字」的尾巴）。
+- 第 2 条「进鸭王杯地图选择器时的横幅也去掉」：上面只去了地图卡右侧的预览大图，交互进入时 `ModeHInteractable.ShowRiskNotice` 推的风险提示横幅还在，一并删除；§22.1 的风险披露保留在选人页页脚（`CompactRiskNotice`），`ModeHLocalizationGuard` 的引用清单同步改为 UIPages + Localization 两处。回退：恢复 `OpenEntryFlow` 里的调用与守卫清单。
+- 已修（第二轮追补，SCHEMA+）：选人页刷新次数原来只在内存里，退出重进走恢复后又给满 3 次（候选名单已落盘，等于无限重抽）。新增独立 key `BossRush_ModeHDraftRefresh_v1`（`ModeH/ModeHDraftRefreshLedger.cs`，共享 `BossRushSlotJsonStore`，按 runId 记已用次数，旧档读作 0；先记次数再落赛季；模块销毁退订）。回退：删掉三处调用，key 留着无害。
+- 已修（同轮）：首发一旦选中就不能取消；若他和其余四人都凑不出六场且刷新用完，玩家会卡死在选人页。现在再点首发即取消重选；接力被拒时若五席里任意一对都排不满赛季且刷新已用完，挂出原有「退出本赛季」（`HasAnyViableDraftPair`，同一条签约 / 分流 / 六场可行性门）。`ModeHPrematchPresentationGuard` 补对应断言与 6 个变异探针（均按预期转红）。
+- 验证（L2）：全量守卫 669 PASS / 0 FAIL；执行回归 64 PASS / 0 FAIL（需私有 .NET 10 SDK 与 `BOSSRUSH_HARMONY_DLL`，缺环境时会有 5 个夹具报 NETSDK1045 / 缺 Harmony，不是代码失败）；正式构建通过，14 个 Dev 标识 absent，`git diff --check` 通过；部署 DLL 与 Build SHA-256 均为 `cd7bc505a88a783e0b6ea917c017a4597436cd1c942b54bb4a3a2da9e86cae41`（第二轮追补后重建，取代上面的哈希）。
+
+**L3 未做**：未启动游戏、读取玩家存档或实机截图；没有实测帧耗时。逐项操作及不合格判据见总报告与三个专项报告。owner 重点验证：锁首发后可刷新三次并自行选接力；赛前全槽属性与实装相符；动画结束才开战；穿戴押品按身份结算；随机场地可走、投降/退出和终局回基地；三色崽外观与装备/成长；三种收成果实 30 秒变身、生命不跳变、结束/过图恢复；Jeff 接取/体验/交付分别持久化。
+
+## 2026-09-25 F3 实机报告红项修复 + F3 逐图进场（COMPAT / SAFE / OPERATIONAL）
+
+**授权与范围**：owner 读完 F3 报告（runId `20260925_044506_391`，`51d2f0e6` Dev 构建）后说「全部修复确保没问题就提交」「云蚋能看到不用调」「拓展 F3 在所有地图选择器里的地图进行测试」。三个待拍板项按推荐方案定：夜长随官方缩到约 8 分钟；苇白前后矛盾的催单顺手修；手记改成「烧一块来「引风」」。回退：`SkyIslandNight` 三个常量、两段台词各一处，改回即可，不涉及存档。
+
+**报告结论**：基地与模式 1–7 阶段 182 项全过（含当日鸭王杯押物品、日报、丧尸邀请函修复）；测试档剧情 / 环境 / 物品 / 金钱还原 PASS；`Player.log` 没有 BossRush 异常（DuckMarket 16、MoveBlackMarket 8、官方 `GamingConsole.Load` 1）。9 条红全在天空岛，逐条定性见 `CODE_REVIEW_FINDINGS.md` 同日 CR-2026-09-25-006 至 013。
+
+**完成**：
+- 生产：判夜 19–5 → 22–6（官方 prefab 运行时值）；天空岛导航图关 `enableNavmeshCutting`，门封锁丢失的重封计数 + 10 秒限频日志；苇白「灯亮未接单」只说先接；浮舟十盏灯英文合回两屏；手记措辞。
+- 验收数据 / 判据：镰爪瞬移偏移改 `9:5`；云蚋改刷在瞄准方向 ±15°（表现与门槛不动）；剧情阶段补齐序章与三条岛上任务的接 / 交，苇白情报断言挪到第 4 句；两处手记断言跟文案；`SKY_NIGHT_BOUNDARY_OFFICIAL` 补记 `official_dawn`。
+- 新守卫口径：`SkyIslandAutotestTableGuard` 按几何表碰撞盒离线复算瞬移落点（+1 条反向检查）；`SkyIslandGateNavigationPropertyTest` 钉住关切割那一行；SkyIslandMarriageTextRegression 加「未接单不催交」。
+- **F3 逐图进场**（新）：主套件 6/7 之后按地图选择器清单（9 张，含两个子场景）逐张从基地进场 → 核对 → 回基地，用例 `MAP_TOUR_<场景>` + `MAP_TOUR_ALL`，登记进 `GameplayCoverage.json` 的 ENTRY；判据 `F3GameplayValidationMapTourJudges.cs` + 执行回归 `F3MapTourJudges`（40 条，反向验证：删掉导航判定即红，还原后 SHA-256 一致）。M_ENTRY_02 人工项只留移动、打怪手感与画面。
+- 测试基建：`tests/fixtures/Directory.Build.props` 排除夹具本地 `obj/`、`bin/`（编辑器设计时构建生成的 `obj/Debug` 让整组回归 CS0579）；原有 20 个未跟踪的夹具 `obj/` 目录没删，挪到会话 scratchpad 备份。
+
+**验证**：
+- 全量守卫 663 PASS；2 红是 `BaseBuildingResourcePropertyTest` / `DailyReportArtPropertyTest` 在本机 Python 3.13 缺 `UnityPy`（导入即失败，与本轮无关，09-22 同类环境缺口）。
+- 执行回归 61 / 61 PASS（其中 5 个用 09-25 留下的私有 .NET 10 SDK 与 `BOSSRUSH_HARMONY_DLL` / `BOSSRUSH_GAME_MANAGED` 跑）。
+- Dev 构建与正式构建均 `Build succeeded!`（唯一警告是原有 CS0649）；`check_dll_identifiers --expect absent` PASS；游戏目录已换回**正式构建**，DLL SHA-256 `6E741FF4…22C7` 与 `Build/` 一致。Wiki 构建、237 页链接检查、Wiki 守卫通过。
+- 离线逐屏复算（临时探针，已删）：苇白英文结局 + 七灯阶段 7 屏、情报在第 4 屏；浮舟第 6 屏是星工装备。
+
+**L3 未做**：本轮没有启动游戏。owner 说不必再跑一轮；下次跑 F3 时看这几项：`SKY_GATE_REACHABILITY` 应 `gate_locked_blocked=1/1` 且 `Player.log` 无 `lost and re-applied`；`SKY_NIGHT_BOUNDARY_OFFICIAL` PASS 并读 `official_dawn`；`MAP_TOUR_*` 九张的 `points / grounded / nav` 与 `player_to_spawn_m`——导航阈值 3 m、传送阈值 4 m 是按生产逻辑定的，没实机标定，首轮若有个别刷新点红，先看 reason 里列出的点号再决定改数据还是改阈值。

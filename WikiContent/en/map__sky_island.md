@@ -268,7 +268,7 @@ At night (game time 22:00 to 06:00) swarms of **cloud gnats** come out on the is
 
 - **Bites**: when its moment comes, a gnat dives at your neck for **1 health** (difficulty does not scale it), roughly one bite every 1.5–2.5 seconds each, and several never bite in the same instant. **Below about 35% health they only circle**; cloud gnats cannot kill you.
 - **Itching**: about six bites in quick succession start an itch (-12% stamina recovery) that fades once the biting stops; captions mark when it starts and ends.
-- **Dodging bullets**: they watch your muzzle. At a distance a gnat flashes (the wind-up) and darts up to 3 m aside, so **long-range shots rarely land**; but a few dodges in a row wear it out, and **point-blank shots, shotguns and explosions all hit**. One to three hits kill one, leaving a small splat. **They drop nothing**. The ones your wind lantern lights up are dazzled: they neither dodge nor bite.
+- **Dodging bullets**: they watch your muzzle. At a distance a gnat flashes (the wind-up) and darts up to 3 m aside, so **long-range shots rarely land**; but a few dodges in a row wear it out, and **point-blank shots, shotguns, explosions and the flamethrower all hit**. One to three hits kill one, leaving a small splat. **They drop nothing**. The ones your wind lantern lights up are dazzled: they neither dodge nor bite.
 - The buzzing only plays while a gnat is within 15 m.
 
 **Counters** each have their own job:
@@ -277,6 +277,7 @@ At night (game time 22:00 to 06:00) swarms of **cloud gnats** come out on the is
 - **Wind Lantern** — Where: dock workbench; What it does: **trades a crowd for quiet**: more come while it burns, but those within 6 m in its light only circle the flame and neither bite nor dodge; the moment it goes out they are back on your neck (with 20 s left you are told how many are still circling)
 - **Cloudmoss Veil** — Where: Qinghe · garden stove; What it does: works from your pack: gnats can only circle about 1 m off and bite about three times less often
 - **Remedy-Smoke Fan** — Where: Miantai · moss mortar; What it does: the swarm on your face: knocks down gnats in a cone within about 3.4 m in front of you and blows those within 6 m back 2.5 m, dazed for 1.2 s; wait a second between sweeps; **not consumed**
+- **Zhurong Flamethrower** — Where: Zheling · weapon rack (affinity Lv.5, 60 seashells); What it does: three to five streams per hip-fire shot; a gnat that dodges one stream runs into the next, so a swarm closing in burns fastest
 - **Windcrystal Gnat Zapper** — Where: Fuzhou · dock workbench (once two windcrystal lamps are lit on the isles; two per batch); What it does: holds an area: set on the ground for about 5 minutes, its hum draws gnats in from 12 m and zaps one within 3.2 m about every 0.7 s; up to two at once
 - **Weibai's “Thin the gnats” contract** — Where: Weibai / the Windchime Market noticeboard (at night); What it does: turns killing them into income: `12` per contract, paid at the same tier as the other three
 - **Starmoss Salve** — Where: Miantai · moss mortar; What it does: stops the itch, and for about 90 seconds after it goes on new bites will not itch; **applying it before you set out counts**

@@ -14,7 +14,7 @@ The last line of the item description reads **- Donor Item -** in dark red (「�
 
 ## Item list
 
-- **Zhurong Flamethrower** — Dedicated to 「想要成为成都市传说」 (roughly "Wants to Become a Chengdu Legend"). His weapon idea: a flamethrower that takes both energy cells and sprays two ways, from the hip and aimed. Source: Zheling's Weapon Rack on Sky Island at affinity Lv.5, for 60 seashells.
+- **Zhurong Flamethrower** — Dedicated to 「卢敖」 (Lu Ao). His weapon idea: a flamethrower that takes both energy cells and sprays two ways, from the hip and aimed. Source: Zheling's Weapon Rack on Sky Island at affinity Lv.5, for 60 seashells.
 
 <div class="brs-icon">
 

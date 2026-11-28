@@ -1,12 +1,16 @@
 // ============================================================================
-// ZhurongPatches.cs - 祝融喷火器的 Harmony 补丁：双口径装弹、每股火结算、持续火声、面板口径
+// ZhurongPatches.cs - 祝融喷火器的 Harmony 补丁：双口径装弹、每股火结算、持续火声、面板口径与背包高亮
 // ============================================================================
 // 官方只在 ItemSetting_Gun 的三处比对口径（IsValidBullet / AutoSetTypeInInventory / GetBulletTypesInInventory），
 // 本文件对祝融把这三处换成「PWS 或 PWL 都算」，其余枪一行 TypeID 比较后原样放行。
+// 背包里选中一把枪时，官方按「口径字符串相等」高亮能装的弹（InventoryEntry.ShouldHighlight）；祝融的口径常量是 PWS，
+// 这里把大型能量弹也补亮，玩家一眼看到两种弹都能装。
 // 出弹：
 //   - TransToFire 前置：按装着的弹改 ShotCount，官方扇面循环每轮都读它，必须在循环开始前改好；
-//   - ShootOneBullet 前置只判「这一股会不会真的打出去」（与官方开头的两个早退条件一致），
-//     后置拿官方刚 Init 完的 projInst，交给 ZhurongCombat 改成每股完整伤害、统一弹药系数、放大射程。
+//   - ShootOneBullet 前置只判「这一股会不会真的打出去」（与官方开头的两个早退条件一致），是就登记，后置清登记；
+//   - Projectile.Init 前置按引用改好这一股的 context（ZhurongCombat.AdjustPendingStream）：每股完整伤害、统一弹药系数
+//     与点燃几率、放大射程。放在 Init 之前而不是 ShootOneBullet 之后，是因为丧尸模式奖励、云蚋预判、半掩体修复
+//     都挂在 Init 后置上：先改好，它们叠的加成留得住、读到的射程也是真的。
 // 声音：ZhurongRuntime 的持续火声在响时，官方逐发枪声不再播；没响（文件缺失、非主角持有）时照常播官方枪声。
 // 补丁类由 AlwaysOnRuntimeHooks 逐类挂载，HarmonyBindingSelfCheck 启动期核对。
 // ============================================================================
@@ -138,25 +142,61 @@ namespace BossRush
         private static class ShootOneBulletPatch
         {
             [HarmonyPrefix]
-            private static void Prefix(ItemAgent_Gun __instance, out bool __state)
+            private static void Prefix(ItemAgent_Gun __instance)
             {
-                // 与官方 ShootOneBullet 开头的两个早退条件一致：只有真打出去的那一股才改。
-                __state = __instance != null && ZhurongCombat.IsZhurong(__instance.Item)
+                // 与官方 ShootOneBullet 开头的两个早退条件一致：只有真打出去的那一股才登记。
+                if (__instance != null && ZhurongCombat.IsZhurong(__instance.Item)
                     && __instance.GunItemSetting != null && !__instance.GunItemSetting.LoadingBullets
-                    && !(__instance.Holder != null && __instance.BulletItem == null);
+                    && !(__instance.Holder != null && __instance.BulletItem == null))
+                {
+                    ZhurongCombat.BeginStream(__instance);
+                }
             }
 
             [HarmonyPostfix]
-            private static void Postfix(ItemAgent_Gun __instance, bool __state, Projectile ___projInst)
+            private static void Postfix()
             {
-                if (!__state) return;
+                ZhurongCombat.EndStream();
+            }
+        }
+
+        [HarmonyPatch(typeof(Projectile), "Init", new Type[] { typeof(ProjectileContext) })]
+        private static class ProjectileInitPatch
+        {
+            // Projectile 有两个 Init 重载，必须点名带 ProjectileContext 的那个（见 ProjectileHalfObstaclePatch）。
+            // 全游戏每发子弹都会经过这里：没有祝融登记时第一行就返回。
+            [HarmonyPrefix]
+            private static void Prefix(ref ProjectileContext _context)
+            {
+                if (!ZhurongCombat.HasPendingStream) return;
                 try
                 {
-                    ZhurongCombat.AdjustStream(__instance, ___projInst);
+                    ZhurongCombat.AdjustPendingStream(ref _context);
                 }
                 catch (Exception e)
                 {
+                    ZhurongCombat.EndStream();
                     ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " 结算这股火失败（按官方平分伤害）: " + e.Message);
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(InventoryEntry), "ShouldHighlight", MethodType.Getter)]
+        private static class AmmoHighlightPatch
+        {
+            [HarmonyPostfix]
+            private static void Postfix(InventoryEntry __instance, ref bool __result)
+            {
+                // 官方已经亮了，或背包里根本没选中枪：不做任何事（打开背包时每格都会问一次）
+                if (__result || !ItemUIUtilities.IsGunSelected || __instance == null) return;
+                try
+                {
+                    if (!ZhurongCombat.IsZhurong(ItemUIUtilities.SelectedItem) || !__instance.Editable) return;
+                    if (ZhurongCombat.IsCompatibleBullet(__instance.Content)) __result = true;
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " 背包弹药高亮失败: " + e.Message);
                 }
             }
         }
