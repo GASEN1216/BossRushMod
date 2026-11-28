@@ -2,6 +2,15 @@
 
 更早记录见 `archive/`；月度归档索引保留在本文件正文。
 
+## 2026-11-28 性能审查：正式构建白跑的宿主 OnGUI、出征令全量重挂属性修饰（001–002 Fixed L1/L2；Dev 与正式真编译通过，L3 待 owner）
+
+范围：owner 要全面找性能优化点，前提是功能不变、玩家体感不出来，重点出征令。其余看过但不改的项与理由见 FIX_TRACKER 同日节。
+
+| ID / 状态 | 可复现条件与影响 | 修复与证据 |
+| --- | --- | --- |
+| CR-2026-11-28-001 · P3 / COMPAT · Fixed L1/L2 | 宿主 `ModBehaviour.OnGUI` 只转发三个都要 DevMode 的调试面板，正式构建里什么也不画；但组件定义了 OnGUI，Unity 每帧都要在所有场景对它跑 IMGUI 事件。 | 整段 `#if BOSSRUSH_DEV`；`ArchitectureStructureGuard` 钉住（反向 2 处转红）；正式 DLL 反射确认已无 `OnGUI`。 |
+| CR-2026-11-28-002 · P3 / COMPAT · Fixed L1/L2 | `ArenaTrials` 每次置脏把玩家与每个敌人的战规修饰全摘再挂；开波收波、换天象、冰封进出、狂暴、护卫来去都对全体敌人整轮重挂，没变的也重新分配 Modifier、属性置脏两次。 | 先合成，同人、同角色 Item、逐字段相等就跳过（玩家照样夹血），快照随修饰一起丢；等价依据见 FIX_TRACKER；`ArenaTrialsGuard` [StatRefresh] 钉住（反向 4 处转红）。L3 见 [L3-PERF-01]。 |
+
 ## 2026-11-27 玩家反馈：重铸后再也出不了 Max（004–008 Fixed L1/L2；正式真编译通过，L3 待验）
 
 | ID / 状态 | 可复现条件与影响 | 修复与证据 |

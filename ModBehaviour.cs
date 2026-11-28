@@ -336,6 +336,8 @@ namespace BossRush
             BossRushStartupGuard.CompleteAwake(this);
         }
 
+#if BOSSRUSH_DEV
+        // 只转发调试面板（F2 物品生成器 / 婚姻测试 / FPS，都要 DevMode；Boss 池与变异词条早已走 uGUI）。正式构建不编入：定义了 OnGUI 的组件 Unity 每帧都要跑 IMGUI 事件，正式版这里什么也不画。
         void OnGUI()
         {
             if (!CanRunGameplayThisFrame())
@@ -343,10 +345,9 @@ namespace BossRush
                 return;
             }
 
-            // Boss 池配置窗口与变异词条 UI 现在都走 Unity UI Canvas，不再需要 OnGUI
-
             DrawDebugToolsRuntimeGui();
         }
+#endif
 
         private bool CanRunGameplayThisFrame()
         {

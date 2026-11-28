@@ -876,6 +876,15 @@ def main() -> int:
     ]:
         if forbidden in on_gui_body:
             return fail("ArchitectureStructureGuard: ModBehaviour.OnGUI still directly calls debug gui token: " + forbidden)
+    # 正式构建不编入宿主 OnGUI：它只转发要 DevMode 的调试面板，而定义了 OnGUI 的组件 Unity 每帧都要跑 IMGUI 事件。
+    on_gui_at = mod_text.find("void OnGUI()")
+    dev_if_at = mod_text.rfind("#if BOSSRUSH_DEV", 0, on_gui_at)
+    on_gui_end = mod_text.find(on_gui_body, on_gui_at) + len(on_gui_body)
+    if (dev_if_at < 0
+            or re.search(r"^[ \t]*#", mod_text[dev_if_at + 1:on_gui_at], re.M)
+            or not re.match(r"\s*#endif\b", mod_text[on_gui_end:])
+            or len(re.findall(r"\bvoid\s+OnGUI\s*\(", mod_text)) != 1):
+        return fail("ArchitectureStructureGuard: ModBehaviour.OnGUI must compile only in Dev builds (#if BOSSRUSH_DEV ... #endif, no #else)")
     for forbidden in [
         "private void DrawMarriageTestUI()",
         "private void DrawMarriageTestWindow(int windowId)",

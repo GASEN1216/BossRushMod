@@ -34,6 +34,8 @@
    只在燃起之后、退去之前烧人，只烧玩家、按跳结算、进出圈不清计时、火伤翻滚躲不掉、只经 HurtNeutral；
    收波退去时摘 M 图标记与热浪，Shutdown 全收；不放碰撞体、不 new 材质；火舌只在看得见的那段弧上发、地面射线有每帧上限；
    燃起结束那帧补画整圈；火头按秒发粒子；灯关前亮度清零；收紧横扫演不出来时只擂鼓、下回再写。
+12. 属性刷新去重（2026-11-28 性能）：先合成，同一个人 / 同一件角色 Item / 逐字段相同的数才跳过摘挂（SameAs 要比全字段），
+   玩家跳过照样夹血；挂完才记快照，摘修饰的地方（敌人倒下、销毁、收尾、玩家不在）同步丢快照。
 
 文本守卫防不住「保留 token、杀掉执行路径」，行为正确性仍要靠 L3 实机清单。
 """
@@ -615,6 +617,49 @@ def check_fire_ring(errors):
             "[FireRing] 热浪在色调层的同一个 Update 里推进（跟着 HUD 显隐与暂停双门），角标收起时归零")
 
 
+def check_stat_refresh(errors):
+    trials = read(*TRIALS, "ArenaTrials.cs")
+    if trials is None:
+        errors.append("[StatRefresh] 缺少 WavesArena/Trials/ArenaTrials.cs")
+        return
+    for struct in ("ArenaTrialPlayerStats", "ArenaTrialFoeStats"):
+        body = body_of(trials, "internal struct " + struct)
+        fields = []
+        for decl in re.findall(r"public\s+float\s+([^;]+);", body or ""):
+            fields.extend(name.strip() for name in decl.split(","))
+        same = compact(body_of(body, "internal bool SameAs(" + struct + " o)"))
+        require(errors, fields and all(("%s==o.%s" % (f, f)) in same for f in fields),
+                "[StatRefresh] %s.SameAs 必须逐字段比全（漏比的字段变了，修饰不会重挂）" % struct)
+
+    player = compact(body_of(trials, "private void ApplyPlayerStats()"))
+    contribute_at = player.find("parts[i].ContributePlayer(refstats);")
+    skip = "if(appliedPlayer==player&&appliedPlayerItem==player.CharacterItem&&stats.SameAs(appliedPlayerStats)){ClampPlayerHealth(player);return;}"
+    skip_at = player.find(skip)
+    require(errors, 0 <= contribute_at < skip_at < player.find('RuntimeStatModifierTracker.RemoveAll(playerRecords,"ArenaTrialsplayerrefresh");', skip_at),
+            "[StatRefresh] 玩家只在同一个人、同一件角色 Item、合成出同样的数时跳过摘挂，跳过照样夹血；合成在前、摘挂在后")
+    absent = 'if(player==null||player.CharacterItem==null){RuntimeStatModifierTracker.RemoveAll(playerRecords,"ArenaTrialsplayerrefresh");appliedPlayer=null;return;}'
+    require(errors, "RemoveAll(" not in player[:max(skip_at, 0)].replace(absent, "", 1),
+            "[StatRefresh] 玩家在跳过判断之前不得摘修饰（只有人不在的分支可以）")
+    require(errors, absent in player
+            and player.endswith("appliedPlayer=player;appliedPlayerItem=player.CharacterItem;appliedPlayerStats=stats;ClampPlayerHealth(player);"),
+            "[StatRefresh] 玩家修饰摘掉时丢快照、挂完才记快照")
+
+    foe = compact(body_of(trials, "private void ApplyFoeStats(CharacterMainControl foe)"))
+    foe_skip_at = foe.find("elseif(appliedFoeStats.TryGetValue(foe,outapplied)&&applied.Item==foe.CharacterItem&&stats.SameAs(applied.Stats)){return;}")
+    require(errors, 0 <= foe.find("parts[i].ContributeFoe(foe,refstats);") < foe_skip_at < foe.find('RuntimeStatModifierTracker.RemoveAll(records,"ArenaTrialsfoerefresh");')
+            and foe.endswith("Multiply(foe,ElementFactorStats[i],taken,records);appliedFoeStats[foe]=newAppliedFoeStats{Item=foe.CharacterItem,Stats=stats};"),
+            "[StatRefresh] 敌人只在同一件角色 Item、合成出同样的数时跳过摘挂；挂完才记快照")
+    require(errors, "RemoveAll(" not in foe[:max(foe_skip_at, 0)],
+            "[StatRefresh] 敌人在跳过判断之前不得摘修饰")
+
+    prune = compact(body_of(trials, "private void PruneFoes()"))
+    shutdown = compact(body_of(trials, "private void Shutdown()"))
+    require(errors, "foeRecords.Remove(foe);appliedFoeStats.Remove(foe);" in prune
+            and "foeRecords.Remove(stale[i]);appliedFoeStats.Remove(stale[i]);" in prune
+            and "foeRecords.Clear();appliedFoeStats.Clear();appliedPlayer=null;" in shutdown,
+            "[StatRefresh] 摘掉修饰的地方（敌人倒下、销毁、收尾）必须同步丢掉快照，否则重新登记时会误判「已挂好」")
+
+
 def check_registration(errors):
     bat = io.open(os.path.join(ROOT, "compile_official.bat"), "r", encoding="utf-8", errors="ignore").read()
     for name in sorted(os.listdir(os.path.join(ROOT, *TRIALS))):
@@ -633,6 +678,7 @@ def main():
     check_hazards(errors)
     check_affixes(errors)
     check_fire_ring(errors)
+    check_stat_refresh(errors)
     check_registration(errors)
     if errors:
         print("ArenaTrialsGuard: FAIL (%d errors)" % len(errors))

@@ -4,6 +4,36 @@
 
 **2026-11-20 · COMPAT · L1/L2**　玩家反馈退出重进后武器消失、仓库物品变问号。修复冷启动注册、分包手持模型绑定、部分失败重试和克隆/异步资源归属。角色和仓库合成档往返、重复 TypeID 与真实包来源已纳入自动回归。故障证据与玩家侧验证边界见 [CR-2026-11-20-001 至 003](CODE_REVIEW_FINDINGS.md)。随 v2.6.1 发版：`info.ini` 升 2.6.1，WikiContent 新增中英 `changelog__v2_6_1` 并补总览，工坊简介同步；L3 待玩家侧确认。
 
+## 2026-11-28 性能审查：宿主 OnGUI 只进 Dev 构建、出征令属性刷新去重（COMPAT，不改存档与数值；L1/L2 + Dev 与正式真编译部署；L3 待 owner，性能未采样）
+
+- 依据：owner「全面查看我们的项目代码，看看有没有哪里可以优化性能的地方？前提是所有功能都要能用不能修改游戏内实际表现……尤其是出征令」。
+- 范围：编译清单里全部 Update / LateUpdate / FixedUpdate / OnGUI、常驻协程循环、FindObjects* 调用点与 Harmony 补丁的早返；出征令 `WavesArena/Trials/` 全部部件、角标 HUD、标题幕、悬赏令面板与竞技场模块的 Tick / 登记表 / 掉落模板。热路径大多已有按帧缓存门控、零分配受伤回调、节流扫描与 O(1) 早返；出征令不开的局不建 `ArenaTrials`，各补丁第一句早返。能零表现差收掉的只有下面两处，见 [CR-2026-11-28-001、002](CODE_REVIEW_FINDINGS.md)。
+- 宿主 OnGUI（`ModBehaviour.cs`）：只转发 F2 物品生成器、婚姻测试、FPS 三个调试面板，三者都要 DevMode，正式构建 `DevModeEnabled` 是常量 false（F2 开关同样要 DevMode）。Unity 每帧都要对定义了 OnGUI 的组件跑 IMGUI 事件，正式版里这一份白跑。改为整段 `#if BOSSRUSH_DEV`，Dev 构建照旧。对正式 `Build\BossRush.dll` 做反射：`ModBehaviour` 已无 `OnGUI`，`Update` 照在。`InventoryInspector` 的 OnGUI 只在 DevMode 下挂组件，不动。代价：只改源码常量 `HardcodedDevModeEnabled = true`、不注入 `BOSSRUSH_DEV` 的调试方式不再画这三个面板（源码注释本来就要求走 `BOSSRUSH_DEV`）。原来那行历史注释并进新注释，净增 1 行，宿主 partial 预算用满 19659 行。
+- 出征令属性刷新（`WavesArena/Trials/ArenaTrials.cs`）：原来每次置脏都把玩家和每个敌人身上的战规修饰全摘再挂（敌人每人最多 11 条、玩家最多 16 条，每条重新分配 Modifier 与记录、属性置脏两次）；开波收波、换天象、冰封集合变化、狂暴、护卫来去都对全体敌人整轮重挂。改为先合成，同一个人（敌人）、同一件角色 Item、逐字段精确相等时跳过摘挂，玩家跳过分支照样 `ClampPlayerHealth`。
+  - 等价依据：各部件的 `ContributePlayer / ContributeFoe` 只读自身状态、不读角色属性，先合成后摘与原先先摘后合成算出同一组数。
+  - 官方 `Stat.OnSetDirty` 只有 UI（`ItemStatEntry`、`MainCharacterStatValueDisplay`）订阅，`Health.OnMaxHealthChange` 只有血条订阅。
+  - 官方按来源整批摘修饰只摘自己的来源（`Item` 的 endowment、`AICharacterController`），战规修饰只有本类会摘。
+  - 唯一差别：原先重挂会把修饰挪到列表末尾，`Stat.Recalculate` 是不稳定排序，同类乘法先后可能变，结果最后一位浮点会抖；去重后不再抖。
+  - 快照随修饰一起丢：敌人倒下、销毁（stale 扫描）、收尾、玩家不在。
+- 守卫：
+  - `ArchitectureStructureGuard` 新增：宿主 OnGUI 必须在 `#if BOSSRUSH_DEV … #endif` 里、不带 `#else`、全文件只有一个。反向 2 处（去掉 `#if`、补 `#else` 空 OnGUI）转红，并按 SHA-256 还原。
+  - `ArenaTrialsGuard` 新增第 12 条 [StatRefresh]，钉住六点：两个 `SameAs` 逐字段比全、先合成后摘挂、跳过判断之前不摘、玩家跳过照样夹血、挂完才记快照、三处摘修饰同步丢快照。反向 4 处（SameAs 漏比 Taken、敌人倒下不丢快照、跳过不夹血、跳过判断前多摘一次）均转红并还原。第 4 处首轮没转红，补「跳过前不得摘」两条后转红。
+  - `PersistentHudVisibilityGuard` 的 OnGUI 登记说明补「只在 Dev 构建编入」。
+- 验证：
+  - 全量守卫 802 条全过（台账与 repowiki 之前跑），写完台账后台账与 repowiki 相关守卫复跑通过。
+  - 执行回归 `ArenaHostRemainder`、`AuditModeLifecycle`、`ModuleOwnerCleanup`、`EntryAndReforgeCompatibility` 4 / 0。没有夹具直接编进 `ArenaTrials.cs`，去重的执行正确性只有 L1 静态推断与 L2 结构守卫。
+  - Dev 构建与正式构建都 0 错误 0 警告。正式构建最后跑并部署，游戏目录 `BossRush.dll` 与 `Build\` 按 SHA-256 一致（`73E09B48…`）。
+  - repowiki「标准 BossRush 模式」「调试菜单系统」已同步。
+- 看过但不改（理由）：
+  - `BossRushFxKit.PlayBurst` 每次新建粒子物体：换对象池要动可见表现的生命周期，只在事件时发，也没有采样证据。
+  - `BossRushInkSkin.PlaySfxAt` 每次拼路径加 `File.Exists`：只在 UI 事件时调，收益极小，资源入口另有统一守卫。
+  - `BossRushUI.IsOfficialHudHidden` 反射读 `hideTokens`：每帧一次字段读取，可忽略。
+  - `TryCleanNonBossRushDaXingXing` 按名字扫描：每 0.5 秒一次，已节流。
+  - 血债逐条属性比对：整体比对已覆盖大头。
+- L3 待 owner（性能没采样，不宣称有可感提升）：
+  - [L3-PERF-01] 正式构建进困难或噩梦出征令，打到有冰封天灾、狂暴或护驾词缀的波次。冰封减速进出即生效、狂暴后首领加速加伤、护卫在时首领减伤，换天象后视野随之变化，血债每挨一下生命上限少一格。不合格：出冰封后速度不恢复、狂暴后敌人不变快、护卫全倒后首领仍减伤、血债扣上限不跟着挨打变。
+  - [L3-PERF-02] Dev 构建按 F2 仍弹出物品生成器，FPS 计数照常显示。不合格：不弹或不显示。
+
 ## 2026-11-28 祝融喷火器来路改小明任务 590218 + 蓝图 500222，火焰改用游戏里现成的火（COMPAT / SCHEMA+；新 TypeID、新官方任务；L2 + 正式真编译部署；L3 待 owner）
 
 - 依据：owner「第一次击杀龙皇之后小明那会刷一个任务，要求上交一个逆鳞，任务奖励是武器本体和蓝图，同时小明那会开放蓝图购买」；看完方案「同意」（授权官方任务 590218、撤掉折翎的兵器架），并要求特效与图标向焚天龙铳对齐、复用游戏内已有的火焰粒子。
@@ -1088,42 +1118,9 @@ L3 验收：Z1，单弹枪选三叉/散射后对同种敌人比较全中伤害�
 
 候选 `a8d4c694` / 作者 `8bda2f38` 当前不能整体生产验收通过。CR-2026-09-30-002～012 为 3 项 P1、8 项 P2：主菜单/死亡/撤离的资产结算边界，两居民配偶跟随，婚后衰减，加载异常恢复，长帧漏采，警示恢复，总状态漏红、Shader 默认路径和音频异常停止。完整发现、资源核对、两个生产逻辑 L2 反例及 PROD-SKY-01～09 清单见 [审查报告](docs/reports/sky-island/2026-09-30-天空岛整体生产标准审查.md)。本轮只审查，未改生产代码或运行游戏；L3 待验，旧 F3 PASS 不作为当前候选通过证据。
 
-## 2026-09-29 Mode H 实机反馈九项 + 十四项复核（COMPAT / SCHEMA+）
-
-**Mode H 运行时**：
-- 第三方 `BattlefieldTypeKillNotice` 在 `Health.OnDead` 里读空 `fromCharacter`，吞掉后续死亡回调，造成「剩一个敌人」和 update 阶段 NRE、观战镜头丢失。改动：
-  - 危险边伤害隔离（`ModeHMatchRules.HurtAtEdge`）；
-  - update 失败改为静默重打本场（`HandleUpdateFailure`）；
-  - 每帧剔除死 / 销毁 / 失活敌人（`ModeHCombatTelemetry`）；
-  - 全灭先于超时判定。
-- 兼容外部 Mod 枪（owner 要求）：预选配装按模板弹匣判据（有容器且容量 > 0）把关；实例弹匣仍不可用时，冻结弹量全放背包，不再判 `kit_apply_magazine_missing` 重开。
-- 技术故障不弹「恢复」页，恢复页只在 Dev 保留且可关。
-- 删掉拍铃「持有者不在场上」门，AI 超出视距 80% 时向目标靠近。
-- 押钱结算挪到战报落盘之后，防止同一场重结。
-- `startIndex` 刷屏来自官方 `CustomData.GetInt/GetBool` 的空数据，非本 Mod 字符串。
-
-**Mode H 界面**：
-- 删除选人 / 赔率 / 押注页的说明与警告文字。
-- 配装页合为左右两列、列出全部装备；穿戴偏好存新键 `BossRush_ModeHKitPreference_v1`（SCHEMA+，旧档为空）。
-- 地图选择器预览图与 BossRush 同源。
-- 新增结束总结页 `ModeHSessionSummary`，回基地前展示本趟得失。
-- `BuildHallOfFameRecord` 原样从 CombatFlow 移到 SettlementFlow，满足 1200 行预算。
-
-**其他**：
-- 丧尸刷怪点改用 A* 连通判定（`SpawnPositionHelper.TryResolveReachableFrom`），修复所有地图收集为 0。
-- 失败回基地改为等官方 `AfterInit`，修复 InitLevel NRE。
-- 静听耳罩：听力 +1 与听声辨位 +1 可见。
-- 宿命回响入场页加「×」关闭。
-- 杰夫目标改为直接动作，另加两条守卫。
-
-**验证**：
-- 守卫：全量 706 / 717 通过。剩余 11 条都由工作区 9-22 残留的未跟踪旧源码引起；在「HEAD + 本次改动」的干净 worktree 中，这 11 条连同行数预算全部通过。
-- 执行回归：ModeH 11 / 11、Zombie 6 / 6、Campaign 1 / 1 通过。
-- 构建：Windows 正式构建通过，部署 SHA-256 `C98BCF1F11D746C841DAF96BE567234684C672AFE57B2F7ABADA43F1C8A88F1F` 与 Build 一致。
-- 证据止于 L2；L3 实机待验，未提交。
-
 ## 归档索引
 
+- 2026-09-29 Mode H 实机反馈九项 + 十四项复核（COMPAT / SCHEMA+）（2026-11-28 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
 - 2026-09-25 鸭王杯选人与押注、遗种成长、后山变身及 Jeff 引导（COMPAT / SCHEMA+ / WIRE+ / OPERATIONAL）（2026-11-28 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
 - 2026-09-25 F3 实机报告红项修复 + F3 逐图进场（COMPAT / SAFE / OPERATIONAL）（2026-11-28 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
 - 2026-09-23 全 Mod UI / 交互 / 特效「塑料感」审查与修复（COMPAT / OPERATIONAL，少量 WIRE+）（2026-11-27 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`

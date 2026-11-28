@@ -43,6 +43,14 @@ namespace BossRush
                 return s;
             }
         }
+
+        /// <summary>逐字段精确相等：合成结果没变，挂着的修饰就原样留着（ArenaTrials.ApplyPlayerStats）。加字段要一并比。</summary>
+        internal bool SameAs(ArenaTrialPlayerStats o)
+        {
+            return ViewDistance == o.ViewDistance && ViewAngle == o.ViewAngle && SenseRange == o.SenseRange && Move == o.Move
+                && ReloadGain == o.ReloadGain && Stamina == o.Stamina && Scatter == o.Scatter && MaxHealth == o.MaxHealth
+                && Taken == o.Taken;
+        }
     }
 
     /// <summary>敌人身上各条战规想要的属性倍数。Taken 是受到的伤害倍数（护驾减伤），落在官方各元素系数上。</summary>
@@ -60,6 +68,12 @@ namespace BossRush
                 s.Move = s.Damage = s.Taken = 1f;
                 return s;
             }
+        }
+
+        /// <summary>逐字段精确相等（ArenaTrials.ApplyFoeStats）。加字段要一并比。</summary>
+        internal bool SameAs(ArenaTrialFoeStats o)
+        {
+            return Move == o.Move && Damage == o.Damage && Taken == o.Taken;
         }
     }
 
@@ -116,6 +130,12 @@ namespace BossRush
         private readonly List<BossRushStatModifierRecord> playerRecords = new List<BossRushStatModifierRecord>(12);
         private readonly Dictionary<CharacterMainControl, List<BossRushStatModifierRecord>> foeRecords =
             new Dictionary<CharacterMainControl, List<BossRushStatModifierRecord>>();
+        // 上次挂上去时的合成值：再合成出一模一样的数就不摘了重挂（摘挂一轮每条修饰重新分配、每条属性置脏两次）
+        private CharacterMainControl appliedPlayer;
+        private ItemStatsSystem.Item appliedPlayerItem;
+        private ArenaTrialPlayerStats appliedPlayerStats;
+        private readonly Dictionary<CharacterMainControl, AppliedFoeStats> appliedFoeStats =
+            new Dictionary<CharacterMainControl, AppliedFoeStats>();
         private bool playerStatsDirty = true;
         private bool foeStatsDirty;
         private CharacterMainControl statPlayer;
@@ -212,6 +232,8 @@ namespace BossRush
                 RuntimeStatModifierTracker.RemoveAll(pair.Value, "ArenaTrials foe");
             }
             foeRecords.Clear();
+            appliedFoeStats.Clear();
+            appliedPlayer = null;
             foes.Clear();
             waveBosses.Clear();
             ArenaExpeditionHud.SetTrialLines(string.Empty, string.Empty, false);
@@ -372,6 +394,7 @@ namespace BossRush
                 {
                     RuntimeStatModifierTracker.RemoveAll(records, "ArenaTrials foe gone");
                     foeRecords.Remove(foe);
+                    appliedFoeStats.Remove(foe);
                 }
             }
             // 已销毁的键（foe == null）字典里查不到，统一扫一遍
@@ -389,7 +412,11 @@ namespace BossRush
                 }
                 if (stale != null)
                 {
-                    for (int i = 0; i < stale.Count; i++) foeRecords.Remove(stale[i]);
+                    for (int i = 0; i < stale.Count; i++)
+                    {
+                        foeRecords.Remove(stale[i]);
+                        appliedFoeStats.Remove(stale[i]);
+                    }
                 }
             }
         }
@@ -428,16 +455,28 @@ namespace BossRush
         private void ApplyPlayerStats()
         {
             playerStatsDirty = false;
-            RuntimeStatModifierTracker.RemoveAll(playerRecords, "ArenaTrials player refresh");
             CharacterMainControl player = CharacterMainControl.Main;
-            if (player == null || player.CharacterItem == null) return;
+            if (player == null || player.CharacterItem == null)
+            {
+                RuntimeStatModifierTracker.RemoveAll(playerRecords, "ArenaTrials player refresh");
+                appliedPlayer = null;
+                return;
+            }
 
+            // 各部分的 ContributePlayer 只读自己的状态、不读角色属性，先合成、再决定摘不摘与原先先摘后合成等价
             ArenaTrialPlayerStats stats = ArenaTrialPlayerStats.Identity;
             for (int i = 0; i < parts.Length; i++)
             {
                 try { parts[i].ContributePlayer(ref stats); }
                 catch (Exception e) { ModBehaviour.DevLog(LogPrefix + "[WARNING] 玩家属性合成失败: " + e.Message); }
             }
+            if (appliedPlayer == player && appliedPlayerItem == player.CharacterItem && stats.SameAs(appliedPlayerStats))
+            {
+                // 同一个人、同一件角色 Item、同样的数：挂着的修饰就是要挂的那些
+                ClampPlayerHealth(player);
+                return;
+            }
+            RuntimeStatModifierTracker.RemoveAll(playerRecords, "ArenaTrials player refresh");
 
             float floor = ArenaTrialsTuning.VisionFloor;
             Multiply(player, "ViewDistance", Mathf.Max(floor, stats.ViewDistance), playerRecords);
@@ -455,6 +494,9 @@ namespace BossRush
                 RuntimeStatModifierTracker.TryAdd(player, ZombieModeStatNames.ReloadSpeedGain, stats.ReloadGain, this,
                     playerRecords, "ArenaTrials reload", ModifierType.Add);
             }
+            appliedPlayer = player;
+            appliedPlayerItem = player.CharacterItem;
+            appliedPlayerStats = stats;
             ClampPlayerHealth(player);
         }
 
@@ -467,25 +509,38 @@ namespace BossRush
         private void ApplyFoeStats(CharacterMainControl foe)
         {
             if (foe == null || foe.CharacterItem == null) return;
-            List<BossRushStatModifierRecord> records;
-            if (!foeRecords.TryGetValue(foe, out records))
-            {
-                records = new List<BossRushStatModifierRecord>(4);
-                foeRecords[foe] = records;
-            }
-            RuntimeStatModifierTracker.RemoveAll(records, "ArenaTrials foe refresh");
             ArenaTrialFoeStats stats = ArenaTrialFoeStats.Identity;
             for (int i = 0; i < parts.Length; i++)
             {
                 try { parts[i].ContributeFoe(foe, ref stats); }
                 catch (Exception e) { ModBehaviour.DevLog(LogPrefix + "[WARNING] 敌人属性合成失败: " + e.Message); }
             }
+            List<BossRushStatModifierRecord> records;
+            AppliedFoeStats applied;
+            if (!foeRecords.TryGetValue(foe, out records))
+            {
+                records = new List<BossRushStatModifierRecord>(4);
+                foeRecords[foe] = records;
+            }
+            else if (appliedFoeStats.TryGetValue(foe, out applied) && applied.Item == foe.CharacterItem && stats.SameAs(applied.Stats))
+            {
+                // 全体重算时（开波收波、换天象、冰封进出、狂暴、护卫来去）只有数变了的那几个敌人重挂，其余原样留着
+                return;
+            }
+            RuntimeStatModifierTracker.RemoveAll(records, "ArenaTrials foe refresh");
             Multiply(foe, ZombieModeStatNames.WalkSpeed, Mathf.Max(0.2f, stats.Move), records);
             Multiply(foe, ZombieModeStatNames.RunSpeed, Mathf.Max(0.2f, stats.Move), records);
             Multiply(foe, ZombieModeStatNames.GunDamageMultiplier, Mathf.Max(0.1f, stats.Damage), records);
             Multiply(foe, ZombieModeStatNames.MeleeDamageMultiplier, Mathf.Max(0.1f, stats.Damage), records);
             float taken = Mathf.Clamp(stats.Taken, 0.05f, 1f);
             for (int i = 0; i < ElementFactorStats.Length; i++) Multiply(foe, ElementFactorStats[i], taken, records);
+            appliedFoeStats[foe] = new AppliedFoeStats { Item = foe.CharacterItem, Stats = stats };
+        }
+
+        private struct AppliedFoeStats
+        {
+            internal ItemStatsSystem.Item Item;
+            internal ArenaTrialFoeStats Stats;
         }
 
         /// <summary>官方 Health.ElementFactor 读的七个元素系数（物理 / 火 / 毒 / 电 / 空间 / 幽灵 / 冰）：受伤倍数要七个一起乘。</summary>

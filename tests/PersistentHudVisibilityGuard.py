@@ -195,7 +195,7 @@ MODAL = {
 
 # 写了 OnGUI 的生产文件。IMGUI 画在所有 uGUI 画布之上，常驻内容走这里同样会压住官方界面。
 ONGUI = {
-    "ModBehaviour.cs": "只转发调试工具的 DrawDebugToolsRuntimeGui：F2–F12 调试面板，玩家主动开关",
+    "ModBehaviour.cs": "只转发调试工具的 DrawDebugToolsRuntimeGui：F2–F12 调试面板，玩家主动开关；只在 Dev 构建编入",
     "DebugAndTools/InventoryInspector.cs": "背包检查器调试窗：调试工具，玩家主动开关",
 }
 
