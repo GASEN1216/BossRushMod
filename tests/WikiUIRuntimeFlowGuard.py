@@ -36,13 +36,15 @@ def main() -> int:
     with CATALOG.open("r", encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
 
+    # 同一篇可以挂在几个类目下（捐赠物品类会再列一次各件物品的装备页），
+    # 界面切篇只认当前类目；但同一类目里重复列一篇就是抄错了。
     seen = set()
     for row in rows:
         entry_id = row["entryId"].strip()
         category_id = row["categoryId"].strip()
-        if entry_id in seen:
-            return fail("duplicate catalog entry: " + entry_id)
-        seen.add(entry_id)
+        if (category_id, entry_id) in seen:
+            return fail("duplicate catalog entry in category " + category_id + ": " + entry_id)
+        seen.add((category_id, entry_id))
 
         if category_id == EXTERNAL_CATEGORY:
             continue

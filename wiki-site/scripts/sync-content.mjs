@@ -246,10 +246,16 @@ function tableizeLists(content, entryId, lang) {
 // 所以纯数据与纯函数不能留在这里。加页面时改那边的 ENTRY_TO_PATH。
 
 // ── 查找 WikiContent 源文件（先找子目录，再找根目录）─────
+// 子目录先按条目 id 前缀找（与游戏内 WikiContentManager.LoadEntryContent 一致），再按类目找：
+// 同一篇可以在 catalog.tsv 里再挂到别的类目下（捐赠物品类会再列一次祝融喷火器），文件仍在原目录。
 function findSourceFile(wikiDir, entryId, categoryId) {
   const fileName = `${entryId}.md`;
-  const subDir = join(wikiDir, categoryId, fileName);
-  if (existsSync(subDir)) return subDir;
+  const sep = entryId.indexOf('__');
+  for (const dir of [sep > 0 ? entryId.slice(0, sep) : '', categoryId]) {
+    if (!dir) continue;
+    const subDir = join(wikiDir, dir, fileName);
+    if (existsSync(subDir)) return subDir;
+  }
   const rootLevel = join(wikiDir, fileName);
   if (existsSync(rootLevel)) return rootLevel;
   return null;

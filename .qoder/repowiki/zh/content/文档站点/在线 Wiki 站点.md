@@ -222,6 +222,8 @@ H["head/favicon"] --> I["站点图标"]
 - 首页（WikiHome.vue）
   - 刊头、数据速览、三步上手、门户宫格和最近更新；搜索入口在标签行 WikiHeadSearch。模式 / 竞技场 Boss / 装备指南数来自 structure.mts，成就与竞技场地图数由 stats.data.mts 从 WikiContent 正文统计。
   - 2026-11-29 起「捐赠物品」是独立类目 `donor-items`（owner 要求首页单独一格、不挂在「系统」下）：专页在顶层 `/donor-items`（entry-map 映射到 `donor-items.md`，sync 的 CONTENT_FILES 负责清理），面包屑只到首页；类目第二条起列每件捐赠物品本身，页面仍属装备类目，所以面包屑跟装备走、页尾分类栏两边都列。旧地址 `/systems/donor-items` 已不再生成。
+  - sync-content.mjs 找源文件先按条目 id 前缀的子目录、再按类目子目录、最后根目录（与游戏内读法一致），catalog.tsv 里同一篇挂在别的类目下时不会报「源缺失」。
+  - 配图块（.brs-gallery / .brs-figure / .brs-icon）只清左浮动：清两边时，紧跟短导语的配图会被推到整个速查框下面，空出几百像素。提示框靠左和正文对齐；图注里实体链接的小图标不套配图框。
 - 样式
   - css/tokens.css：全部 --theme-* / --layout-* 令牌；:root 是默认皮肤 Overworld（深色），html.theme-Snow 是浅色。加皮肤只改这里加 data/themes.mts 加内联脚本三处。
   - css/layout.css / content.css / widgets.css / mainpage.css / responsive.css / print.css：骨架、正文、构件、首页、七档媒体查询与打印。

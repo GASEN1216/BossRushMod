@@ -188,6 +188,11 @@ def main():
                         if text.split("\n", 1)[0].strip() == "## " + item:
                             pages.append((os.path.relpath(full, ROOT).replace("\\", "/"), text))
             require(len(pages) == 1, "[Wiki] " + lang + " 应恰有一页以「## " + item + "」开头，实际 " + str(len(pages)))
+            if lang == "zh" and len(pages) == 1:
+                # 冒险家日志的「捐赠物品」类下也要列出这件物品自己的那一篇（owner 2026-11-29）。
+                page_id = os.path.splitext(os.path.basename(pages[0][0]))[0]
+                require(re.search(r"^donor\t" + re.escape(page_id) + r"\t", catalog, re.M) is not None,
+                        "[Wiki] catalog.tsv 的 donor 类目没有列出 " + page_id)
             for rel, text in pages:
                 require("「" + donor + "」" in text, "[Wiki] " + rel + " 没写献给「" + donor + "」")
                 require(link in text, "[Wiki] " + rel + " 没有指回「" + link + "」")

@@ -348,7 +348,8 @@
   align-items: center;
   width: fit-content;
   max-width: 100%;
-  margin: 1px auto var(--layout-gap);
+  /* 靠左和正文对齐：居中时导语、提示框、配图三样各占一条线，旁边又是速查框，看着散 */
+  margin: 1px 0 var(--layout-gap);
   border: 1px solid var(--theme-box-border-color);
   border-radius: var(--theme-box-border-radius);
   background: var(--theme-box-background);
@@ -503,12 +504,14 @@ table.wikitable > * > tr > th {
    这里给它们套 MediaWiki .thumb 的皮。
    ⚠ .brs-icon / .brs-figure 的规则块必须顶格单独成块并保留 max-width：
    WikiSiteThemeWiringGuard 用正则读这两个数，与 build_wiki_images.py 的
-   ICON_MAX / POSTER_MAX 对账，确保产物不小于展示尺寸（小了浏览器会拉大，就是糊）。 */
+   ICON_MAX / POSTER_MAX 对账，确保产物不小于展示尺寸（小了浏览器会拉大，就是糊）。
+   不清右浮动：配图紧跟短导语时，clear: both 会把它推到整个速查框下面，中间空出几百像素；
+   flow-root / flex 自成格式化上下文，排在速查框左边不会和它叠。 */
 .brs-gallery,
 .brs-figure,
 .brs-icon {
   display: flow-root;
-  clear: both;
+  clear: left;
   margin: var(--layout-gap-l) 0;
 }
 
@@ -544,6 +547,21 @@ table.wikitable > * > tr > th {
   border-radius: var(--theme-box-border-radius);
   background: var(--theme-box-background);
   box-sizing: border-box;
+}
+
+/* 图注里自动换成链接的名字会带一枚小图标，它不吃上面那套配图框
+   （否则图注上方多出一个带边框的空方块），回到行内小图标的样子 */
+.mw-parser-output .brs-gallery em img,
+.mw-parser-output .brs-figure em img,
+.mw-parser-output .brs-icon em img {
+  display: inline-block;
+  max-height: 20px;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  vertical-align: middle;
 }
 
 .brs-gallery em,
