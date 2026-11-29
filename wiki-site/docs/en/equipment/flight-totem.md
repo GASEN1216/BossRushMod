@@ -10,11 +10,11 @@
 
 ## At a Glance
 
-Equip this totem and **you can fly**. Actual flight. Ascend, glide, and hop over ground attacks.
+Equip this totem and **you can fly**: hold Dash to rise, release to glide.
 
 - **Type**: Totem / **Quality**: 6 (Epic)
 - **Drop**: Dragon Lord (15%)
-- **On death**: Protected from death drops while equipped in its slot; not protected merely by being in the backpack
+- **On death**: Kept while equipped in its slot; not if it's just in the backpack
 
 ## Controls
 
@@ -36,17 +36,15 @@ Flying replaces your normal dash: with this totem equipped, the Dash key lifts y
 - Takeoff: 5 / Flying: 50/sec / Gliding: 30/sec
 
 ::: tip
-Out of stamina = auto-glide (slow descent). You won't freefall, but you can't fly back up.
+Out of stamina = auto-glide (slow descent), no freefall, but you can't climb again.
 :::
 
 ## Use Cases
 
-- Scout large maps from above
-- Gain height advantage in complex terrain
+- Fast travel and scouting on large maps
+- Height advantage in complex terrain
 - **Dodge ground Boss attacks** by flying over them
-- Aerial overview in Faction War to track faction positions
-
-Cloud and mist effects appear beneath your feet while flying.
+- Overview of the battlefield in Faction War
 
 ## Related Achievement
 - **Wind Rider** — First flight ($50K)

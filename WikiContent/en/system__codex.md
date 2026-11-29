@@ -2,62 +2,52 @@
 
 ### What it helps you do
 
-The Codex records defeated bosses so you can choose an opponent you have not beaten, or revisit a familiar fight to improve your time. A first kill unlocks an entry; repeat kills update its count and best time. Completing the collection does not require repeatedly farming the same boss.
+Records bosses you've defeated: a first kill unlocks the entry, later kills add to the count and best time. Use it to find bosses you haven't beaten or to chase faster kills.
 
 ### Opening the book
 
-- Buy a **Duckov Codex** from the normal base merchant. Its base price is **4,000**, with **one copy per restock**.
-- Right-click it in your inventory. Reading consumes neither the book nor durability.
-- The book opens the viewer. **Kills and achievements are recorded without owning it**, so you can start collecting first.
-- If you lose it, wait for the shop's normal restock to buy another. Progress belongs to your save slot, not the book.
+- Buy a **Duckov Codex** from the normal base merchant: base price **4,000**, **one copy per restock**. Right-click to read; nothing is consumed.
+- **Kills and achievements are recorded without owning it**; progress belongs to the save slot, so a lost book can be rebought.
 
 ### Choosing your next opponent
 
-- The top bar shows collected entries and the current catalog size, with marks at 10, 20 and completion.
-- Switch views with the **All / Missing** segments at the top: Missing lists only undefeated bosses and shows how many are left; All restores the full list. This display filter does not change achievement requirements.
-- The whole catalog is laid out **in one pass** - there are no page buttons, just scroll. Recorded cards show names, kills and best times; unrecorded ones show only a silhouette and the name.
-- Click a card for its **category, total kills, fastest kill, first-seen date and first-seen location**. Locked cards still show names and category; unrecorded stats show a dash.
-- ESC closes the details first, then the Codex. Changing the game language updates the interface and boss names that have a current translation.
-
-Pick a missing entry, make sure it is enabled in the Boss Filter, then head into the arena and return after the fight to check your record. Revisit familiar opponents when you want to improve your time.
+- The top bar shows collected / total with marks at 10, 20 and completion; **All / Missing** switches views (Missing lists undefeated bosses only).
+- One scrolling page. Click a card for category, total kills, fastest kill, first-seen date and location.
+- ESC closes details, then the Codex.
+- Workflow: pick a missing boss, make sure it's enabled in the Boss Filter, head into the arena.
 
 ### Which bosses appear
 
-- **Official bosses**: every official boss has a slot. Even one you disabled in the Boss Filter, or one you have never met, stays in the book as a locked card so you can see what is still missing. Re-enable it in the Boss Filter before hunting it; Arena and Infinite Hell pick from the enabled pool randomly, so a boss is never guaranteed in the next wave.
-- **Official elites**: high-health opponents the game does not mark as bosses (the red and blue captains, Ultraman, the Ghost and so on). They are not part of the official boss roster; their detail page reads "Official elite".
-- **Three custom bosses**: Dragon Descendant, Skyburner Dragon Lord and Phantom Witch. These always remain in the catalog. Re-enable them in the Boss Filter if you disabled them.
-- **Five zombie bosses**: Titan, Hunter, Splitter, Shielder and Corruptor. Zombie Mode has a boss wave every five waves, with kinds rotating as you advance.
-- **Additional defeated bosses**: qualifying kills outside the catalog are kept as historical records, such as the campaign's final Champion's Shadow. Undiscovered hidden opponents do not add locked entries in advance.
+- **Official bosses**: every one has a slot, even if disabled in the Boss Filter or never met. Arena and Infinite Hell pick randomly from the enabled pool, so nothing is guaranteed next wave.
+- **Official elites**: high-health opponents not marked as bosses (red and blue captains, Ultraman, the Ghost, etc.), shown as "Official elite".
+- **Three custom bosses**: Dragon Descendant, Skyburner Dragon Lord, Phantom Witch.
+- **Five zombie bosses**: Titan, Hunter, Splitter, Shielder, Corruptor (Zombie Mode has a boss wave every five waves, rotating kinds).
+- **Additional defeated bosses**: qualifying kills outside the catalog are kept as records, such as the campaign's Champion's Shadow.
 
-Filtering out a collected boss never removes its record. Names use the current translation when available, otherwise the historical name.
+Disabling a boss never removes its record.
 
 ### Kill credit and timing
 
-- The **fatal blow must be attributed to the main player**. Ordinary pets, Relic Nest companions and environmental finishing blows do not count. Player deaths, friendly targets and base demonstration characters are excluded.
-- **Faction War exception**: that mode attributes kills by your hired bosses to you, so those kills can count.
-- **The Black Market Duck Cup is excluded throughout**. Qualifying kills in other modes and vanilla raids can count.
-- **Best time** measures from your first observed damaging hit until death, using game time. Pausing adds no time; dodging, reloading and healing during the fight do.
-- A one-hit kill or missing starting observation records the kill without inventing a duration, shown as **—**. A valid starting hit and kill observed within the same frame display **<0.1s**.
-- First-kill date and mode are set once. All modes share one best-time record per boss; this is not a leaderboard for equal difficulty.
+- The **fatal blow must be attributed to the main player**; pets, Relic Nest companions and environmental finishing blows don't count.
+- **Faction War exception**: kills by your hired bosses count as yours.
+- **The Black Market Duck Cup is excluded throughout**; other modes and vanilla raids count.
+- **Best time** runs from your first observed damaging hit to death, in game time (pauses excluded). No observed first hit (e.g. one-shots) shows **—**; same-frame hit and kill shows **<0.1s**.
+- One best time per boss across all modes.
 
 ### Milestone rewards
 
-The existing achievement system unlocks and pays these once per save slot. Owning or carrying the book is unnecessary:
+Paid through achievements, once per save slot, no book needed:
 
 - First entry → **50,000**
 - 10 different entries → **150,000**
 - 20 different entries → **400,000**
 - Complete the current catalog → **1,000,000**
-- **Inside Ten Seconds**: one boss kill with a valid measured time of 10 seconds or less → **200,000**
+- **Inside Ten Seconds**: one boss kill with a valid time of 10 seconds or less → **200,000**
 
-Completion requires defeating every boss in the current catalog. Extra historical entries cannot substitute for a missing boss. The official portion is **every official boss** and does not shrink when you disable some in the Boss Filter - disabling only stops them spawning this run, the slot stays in the book. The three custom bosses and five zombie kinds remain required. Expanding the catalog does not revoke achievements already earned.
+Completion needs every boss in the current catalog (extra records don't substitute); the official part is **every official boss**, filtered-out ones included, plus the custom and zombie bosses. Expanding the catalog doesn't revoke earned achievements.
 
-[tip] The ten-second achievement needs an observed starting hit. Prepare ammunition and burst damage against a familiar opponent; a one-hit kill alone does not create a timing record.
+[tip] The ten-second kill needs an observed first hit: bring burst damage against a familiar boss; a one-shot alone records no time.
 
 ### Saving and portraits
 
-The Codex is enabled by default, with separate progress for each save slot. Kills first enter the save queue; returning to base and the normal save flow write them to disk. Forcing the process to close can lose records that have not yet been saved.
-
-If the panel reports that recording is unavailable, reload and check again. Rejected updates do not appear as earned progress, and unreadable saved data is not overwritten with an empty collection.
-
-If a dedicated portrait is missing, a card uses an official icon or a name initial. Names, category, collection and rewards remain available.
+Progress is per save slot and written on the normal save when you return to base; force-closing can lose unsaved kills. If recording is reported unavailable, reload. Missing portraits fall back to an official icon or the name's initial.

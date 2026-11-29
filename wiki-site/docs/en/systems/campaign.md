@@ -10,67 +10,36 @@
 </div>
 
 
-- The mod's first story campaign: six quests, each with a story beat, a line in the ledger, and a payout.
-- It **does not add a new mode**. You keep playing the modes you already play; there's just one
-  extra layer of "and while I'm in here, do this too."
-- The quests come from **Jeff**, the game's own NPC at your base, and sit on his quest page next to
-  his vanilla quests. The full loop: see Jeff at base and accept → go into the mode the quest names
-  and complete its objectives (two chapters also ask for one thing at base) → come back and hand it
-  in on Jeff's quest page → hear Jeff out → collect the cash and the clue, and for the first three
-  chapters, unlock something out at the **Arena Backyard**.
-- The story is simple. Jeff is tired of the arena paying the bunker like drifters, so he wants its
-  name in the arena's ledger. The six chapters are the six lines the bookkeeper wants, and every
-  line Jeff turns into something you can actually use at base. The last line is the gatekeeping
-  bout: the one holding the ring wears the old champions' armor, the ledger only prints a
-  silhouette for him, and you have to go through him to sign.
+- The mod's first story campaign: six quests, no new mode; you do the objectives inside modes you already play.
+- **Jeff** at your base hands them out on his quest page next to his vanilla quests: accept → play the named mode (two chapters also want something at base) → hand in at Jeff → cash and a clue; the first three chapters each unlock something at the **Arena Backyard**.
 
 ## Getting started
 
 ### 1. See Jeff at base
 
-- Walk up to Jeff at your base and open his quest page. Chapter 1 is under "Available".
-- The title, description, objective lines and reward all show on the official quest page, like any vanilla quest.
-- Locked chapters don't appear at all. The next one shows up only after you hand in the current one.
+- Open Jeff's quest page; Chapter 1 is under "Available". The next chapter appears only after you hand in the current one.
 
 ### 2. Take a quest
 
-- Press "Accept" and it's on. **Only one campaign quest at a time.**
-- The official quest page has no "abandon" button. Take it and finish it; if a run goes wrong, just
-  start another one, nothing is lost.
+- **Only one campaign quest at a time.** There's no abandon button; if a run fails, start another, nothing is lost.
 
 ### 3. Go play that mode, normally
 
-- In-run objectives track themselves. There's nothing extra to press.
-- Once you're in, a tracker strip appears in the **top-right** of the screen, one line per
-  objective: `·` in progress, `√` done, `×` failed for this run. Counted objectives show your
-  current tally.
-- Playing a **different** mode won't confuse it. Tracking only starts when you enter the mode that
-  chapter names, and nothing that happens anywhere else counts.
-- Objective lines starting with "Base:" are base-side objectives (build the garden, put a trophy on
-  display). Do them at base whenever you like; they don't need to happen in the same run.
+- Objectives **track themselves** in the **top-right** tracker: `·` in progress, `√` done, `×` failed this run.
+- Tracking only runs in the mode the chapter names; "Base:" lines are base-side, do them any time.
 
 ### 4. Come back and hand it in to Jeff
 
-- When every in-run objective is met you'll get a prompt telling you to head back.
-- Open Jeff's quest page at base and press "Complete" under "In progress". That's when the cash,
-  the clue and the story arrive. Skip it and you get nothing, but the completed state is saved,
-  so you can go do something else and hand it in later.
-- Handing in shows the official completion panel first, then Jeff says a few words, then a notice
-  tells you what this chapter unlocked and where to use it.
-
-::: tip
-Forgot what the chapter wants? Check the top-right tracker in a run, or open Jeff's quest page at base; the active quest lists the objectives and your current progress.
-:::
+- Press "Complete" under "In progress" on Jeff's page to get the rewards. Completion is saved, so you can hand in later.
 
 ## What each chapter asks for
 
-In-run objectives must be met **in the same run**; base-side objectives can be done any time. The payout lands when you hand in.
+In-run objectives must all happen **in the same run** (otherwise start over); each chapter hands in once.
 
 ### Chapter 1 · Sign Us Up
-- Go to **Standard BossRush** (the quest calls it "Standard Arena")
-- Clear one run
-- Take zero damage through wave 2. If your filtered run has fewer than two waves, finish the whole run without damage.
-- Reward **20,000** + BossRush Ticket x2. Handing in opens the base's **garden site** for you.
+- Clear one run of **Standard BossRush** (the quest says "Standard Arena")
+- No damage through wave 2 (whole run if your filtered run has fewer than two waves)
+- **20,000** + BossRush Ticket x2; opens the base **garden site**
 
 <div class="brs-figure">
 
@@ -81,12 +50,11 @@ In-run objectives must be met **in the same run**; base-side objectives can be d
 
 
 ### Chapter 2 · The Fighter With a Garden
-- Base: build the backyard garden (pay at the site to start construction)
-- Base: give Jeff 2 backyard harvests (Dragonbreath Fruit, Emberheart Chili or Umbral Mushroom, any mix). Carry them in your backpack; they are taken when you hand in. Crops need watering and ripen in about 20 minutes.
-- Go to **From Scratch**
-- Enter with only a ticket, including an empty pet bag, and reach wave 5. Equip anything you find during the run.
-- Kill 5 with a melee weapon. While this quest is active, the starter kit includes a melee weapon.
-- Reward **35,000** + Dragon Seed, Ember Seed and Phantom Spore x2 each. Handing in unlocks the **display bonus**.
+- Base: build the backyard garden
+- Base: give Jeff 2 harvests (Dragonbreath Fruit, Emberheart Chili, Umbral Mushroom, any mix) from your backpack; crops need watering, ripen in about 20 minutes
+- **From Scratch**: enter with only a ticket (pet bag empty too), reach wave 5; gear found in the run can be worn
+- Kill 5 with a melee weapon; the starter kit includes one while the quest is active
+- **35,000** + Dragon Seed, Ember Seed, Phantom Spore x2 each; unlocks the **display bonus**
 
 <div class="brs-figure">
 
@@ -97,10 +65,9 @@ In-run objectives must be met **in the same run**; base-side objectives can be d
 
 
 ### Chapter 3 · A Proper Front
-- Go to **Faction War**
-- Defeat 8 hostile bosses. Allies and neutral characters do not count; hand in as soon as the tally is met.
-- Base: put 1 Boss trophy on a weapon display rack or a dummy
-- Reward **50,000** + Affix Forge Stone x2. Handing in unlocks the **jukebox tracks**.
+- **Faction War**: defeat 8 hostile bosses (allies and neutrals don't count)
+- Base: put 1 Boss trophy on a weapon display rack or dummy
+- **50,000** + Affix Forge Stone x2; unlocks **jukebox tracks**
 
 <div class="brs-figure">
 
@@ -111,10 +78,8 @@ In-run objectives must be met **in the same run**; base-side objectives can be d
 
 
 ### Chapter 4 · Collect and Leave
-- Go to **Blood Hunt**
-- Kill 3 targets carrying a bounty mark
-- Extract successfully once
-- Reward **75,000** + Cold Quench Fluid x2 + Bloodhunt Transponder x1
+- **Blood Hunt**: kill 3 bounty-marked targets, extract once
+- **75,000** + Cold Quench Fluid x2 + Bloodhunt Transponder x1
 
 <div class="brs-figure">
 
@@ -125,10 +90,8 @@ In-run objectives must be met **in the same run**; base-side objectives can be d
 
 
 ### Chapter 5 · The Match Nobody Takes
-- Go to **Zombie Mode**
-- Hold the tide to wave 5
-- Extract successfully once (the extraction opens once the wave 5 Boss is down)
-- Reward **100,000** + Zombie Tide Invitation x1 + Portable Safe-Zone Device x1
+- **Zombie Mode**: hold to wave 5 and extract (extraction opens after the wave 5 Boss)
+- **100,000** + Zombie Tide Invitation x1 + Portable Safe-Zone Device x1
 
 <div class="brs-figure">
 
@@ -140,7 +103,7 @@ In-run objectives must be met **in the same run**; base-side objectives can be d
 
 ### Chapter 6 · The One Holding the Ring
 - Beat the **Shadow of the Champion** in the arena
-- Reward **200,000** + Relic Egg x2 + Affix Forge Stone x3
+- **200,000** + Relic Egg x2 + Affix Forge Stone x3
 
 <div class="brs-figure">
 
@@ -160,11 +123,11 @@ In-run objectives must be met **in the same run**; base-side objectives can be d
 </div>
 
 
-- With Chapter 6 active, enter the arena **without starting any other mode at the signpost**, and hold the **sign-up stone** beside you to challenge the **Shadow of the Champion** (sandstorm spirit with amber eyes).
-- **Phase 1 (100%–50%) & Phase 2 (<50%)**: alternates 3–5 wall-free movement dashes with breakable sand bubbles (21 / 31) and **twin tornado seeds** (`3.4m` small tornadoes or `5.6m` large cyclones; walls block traveling rings cleanly). Stay mobile when dash lines lock in — dashes lead your movement!
-- **Below 15% HP (Sandstorm Ambush)**: fades into the storm with glowing eyes visible, weaving **wall-piercing 1/2/3-dash chains** between sand funnels and circling bubbles.
-- **Sand-Spirit Guards & Projectiles**: guards wield Astral Staffs using sweep, two-beat spin, and leaping slam telegraphs; tornado sharks and bubbles can both be shot or swung down to clear space.
-- **Bounds & Rewards**: stay inside the stone's arena ring to avoid enraging it. Victory guarantees the **Astral Staff** (if you lose, just interact with the sign-up stone to retry free anytime). Starting another mode cleanly aborts an active bout.
+- With Chapter 6 active, enter the arena, **don't start a mode at the signpost**, and hold the **sign-up stone** to challenge the **Shadow of the Champion**. Starting another mode aborts the bout.
+- **Phase 1 (100%–50%) & Phase 2 (<50%)**: 5-dash / fast 3-dash chains, breakable sand bubbles (21 / 31) and **twin tornado seeds** (`3.4m` small, `5.6m` large; walls stop travelling rings, ground warning before pillars form). Dash lines lock just before release; roll on the lock.
+- **Below 15% HP (Sandstorm Ambush)**: only glowing eyes visible; **wall-piercing 1/2/3-dash chains**, twin tornadoes and the big sandstorm.
+- **Sand-Spirit Guards & Projectiles**: guards with Astral Staffs sweep, spin-pull and leap-slam (warm orange cone / ring warnings, walls block). Tornadoes spit sand sharks. Bubbles and sharks are breakable; guards drop no gear.
+- **Bounds & Rewards**: leaving the stone's ring enrages it. Victory guarantees the **Astral Staff**; lose and just use the stone again.
 
 ## What you walk away with
 
@@ -176,40 +139,28 @@ In-run objectives must be met **in the same run**; base-side objectives can be d
 </div>
 
 
-- **Cash**: **480,000** across all six chapters. Each chapter also pays an item reward (see above), delivered to your backpack first, then storage.
-- **Clues**: one per chapter, written into the game's own **notes**. They are the six lines of the
-  ledger. Unlocked entries stay readable forever.
+- **Cash**: **480,000** total; items go to backpack, then storage.
+- **Clues**: one per chapter, in the game's **notes**.
 - **Arena Backyard**, one per chapter for the first three:
-  - Chapter 1 → **the garden**: the base's garden site opens; pay Shovel ×1 and Poop ×9 to build it. You get a starter pack of seeds, the base vendor sells more and the three mod Bosses drop them; eat the harvest during combat for 30 seconds in its matching Boss form
-  - Chapter 2 → **the display bonus**: put Boss trophies on the weapon display rack or on a dummy, each one raises your max health
-  - Chapter 3 → **jukebox battle tracks**: the base jukebox picks up the mod's own music
-  - Chapters 4 through 6 unlock no backyard facility; they pay in cash, clues and ending
+  - Chapter 1 → **the garden**: pay Shovel ×1 and Poop ×9 to build; starter seeds included, more from the base vendor and the three mod Bosses; harvests give 30 seconds in the matching Boss form in combat
+  - Chapter 2 → **the display bonus**: each Boss trophy on a rack or dummy adds max health
+  - Chapter 3 → **jukebox battle tracks**: mod music on the base jukebox
+  - Chapters 4 through 6: cash, clues and the ending only
 
 ## Questions you might have
 
-- **Does progress carry between runs?** In-run objectives don't. Miss one and the progress resets
-  for the next attempt. The quest itself never drops, so retry as often as you want. Base-side
-  objectives (garden, display) stay done once done.
-- **Do the garden and display objectives have to happen in the same run?** No. Do them at base any time, then hand in to Jeff.
-- **Do kills by others count?** Usually only fatal blows attributed to the main player count. Ordinary companions, pets and environmental finishing blows do not. **In Faction War, kills by a Boss you hired are attributed to you**, subject to the entry's other mode and target requirements.
-- **I broke the no-damage objective. Should I finish the run?** The tracker marks it `×`. That
-  objective is done for this run and the others can't make up for it. Restarting is faster.
-- **Does Infinite Hell count as a Chapter 1 clear?** No. Chapter 1 only accepts the standard tiers.
-- **Do the Chapter 2 melee kills have to be Bosses?** No, regular enemies count too. The weapon in
-  your hands just has to be an actual **melee weapon**. Bashing with a gun doesn't count; that's
-  still a gun.
-- **What's a "bounty mark"?** The marked bounty targets in Blood Hunt. Only kills on marked targets
-  are counted.
-- **Can I farm the same chapter's reward?** No. Each chapter can be handed in once.
-- **What happens across save slots?** Campaign progress follows the **save slot**, so each save runs its own campaign.
+- **Do kills by others count?** Only fatal blows attributed to you; companions, pets and the environment don't count. **In Faction War, kills by a Boss you hired are attributed to you.**
+- **Does Infinite Hell count as a Chapter 1 clear?** No, standard tiers only.
+- **Do the Chapter 2 melee kills have to be Bosses?** No, any enemy; gun bashes don't count.
+- **What's a "bounty mark"?** The marked bounty targets in Blood Hunt.
+- **What happens across save slots?** Each **save slot** has its own campaign.
 
 ## Jeff's new-content introductions
 
-Alongside the six main chapters, Jeff hands out **14 one-time introductory quests** one by one, paying **74,000 cash total** plus entry items for upcoming systems (backpack first, then storage).
+**14 one-time introductory quests**, one after another, **74,000 cash total**; each reward usually covers the next one's ticket or materials.
 
-- **Garden, Display, and Sky Island gear introductions** wait for Campaign Ch.1, Ch.2, and *Coordinates Above the Clouds* respectively without blocking anything else
-- Existing hatchlings, built facilities, or matching forged gear already qualify — simply claim at Jeff
-- Handing in one unlocks the next; accepted and completed progress persists across reloads
+- **Garden, Display, and Sky Island gear introductions** wait for the garden, the display and the Qinglan route respectively, without blocking anything else
+- Existing hatchlings, facilities and qualifying gear count right away; progress survives reloads
 
 - **Bring Your Own Gear (Fate Echo)** — 3,000 + BossRush Ticket x2
 - **Your Turn in the Stands (Black Market Duck Cup)** — 3,000 + Relic Egg x1
@@ -228,12 +179,12 @@ Alongside the six main chapters, Jeff hands out **14 one-time introductory quest
 
 What each one asks for:
 
-- **Modes**: From Scratch, Faction War, Blood Hunt, Fate Echo, Black Market Duck Cup and Zombie Mode. Each quest explains the entry items and preparation; starting a real run is enough, with no first-try victory required.
-- **Relic Nest and random events**: hatch or deploy a hatchling, or experience a random event in a supported mode.
-- **Sky Island gear**: obtain exclusive gear from an island boss and bring it to base in your backpack or wear it. Visiting the island alone does not count. You also hand Jeff 5 Brass Scrap (mined from the island's brass veins). The route still follows Coordinates Above the Clouds.
-- **Base facilities**: finish the garden, display a Boss trophy, and open the daily report to sign in once.
-- **Equipment growth**: return with gear carrying a real affix or a reforge record. The quests point you to the goblin.
+- **Modes**: From Scratch, Faction War, Blood Hunt, Fate Echo, Black Market Duck Cup, Zombie Mode. Starting a real run is enough; no clear needed.
+- **Relic Nest and random events**: hatch or deploy a hatchling; see one random event in a supported mode.
+- **Sky Island gear**: bring an island boss's exclusive gear to base or wear it (visiting alone doesn't count), plus 5 Brass Scrap from the island's brass veins. The route still follows Coordinates Above the Clouds.
+- **Base facilities**: finish the garden, display a Boss trophy, open the daily report and sign in once.
+- **Equipment growth**: come back with gear carrying a real affix or a reforge record; the quest points you to the goblin.
 
 ::: tip
-A finished trial stays in your active quests until you return to Jeff at base and press Complete. Existing hatchlings, built facilities and qualifying gear count; you do not have to start them over.
+A finished introduction stays in active quests until you press Complete at Jeff; the next one comes after that.
 :::

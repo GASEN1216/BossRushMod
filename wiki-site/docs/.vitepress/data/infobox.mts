@@ -411,7 +411,7 @@ export const INFOBOX: Record<string, Infobox> = {
     rows: [
       // 品质来自 Assets/Equipment/dragon_equipment 预制体（Config 不设 Quality，随预制体走）
       { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
-      { zh: '部件', en: 'Pieces', vz: '赤龙首（头盔）/ 焰鳞甲（护甲）', ve: 'Dragon Helm / Flamescale Armor' },
+      { zh: '部件', en: 'Pieces', vz: '赤龙首（头盔）/ 焰鳞甲（护甲）', ve: 'Crimson Dragon Helm / Flame Scale Armor' },
       { zh: '护甲 / 耐久', en: 'Armor / Durability', vz: '7 / 200（每件）', ve: '7 / 200 each' },
       { zh: '套装效果', en: 'Set bonus', vz: '挨的火焰伤害下一帧补回 80%（不是免伤）', ve: '80% of the fire damage you take is healed back the next frame (not immunity)' },
       { zh: '冲刺', en: 'Dash', vz: '3 米 / 冷却 1.5 秒', ve: '3 m / 1.5 s cooldown' },
@@ -427,7 +427,7 @@ export const INFOBOX: Record<string, Infobox> = {
     rows: [
       // 品质来自 Assets/Equipment/dragonking_equipment 预制体（Config 不设 Quality，随预制体走）
       { zh: '品质', en: 'Rarity', vz: '8', tier: 8 },
-      { zh: '部件', en: 'Pieces', vz: '龙王之冕（头盔）/ 龙王鳞铠（护甲）', ve: 'Dragon Crown / Dragon Scale Mail' },
+      { zh: '部件', en: 'Pieces', vz: '龙王之冕（头盔）/ 龙王鳞铠（护甲）', ve: "Dragon King's Crown / Dragon King's Scale Mail" },
       { zh: '护甲 / 耐久', en: 'Armor / Durability', vz: '7 / 200（每件）', ve: '7 / 200 each' },
       { zh: '套装效果', en: 'Set bonus', vz: '挨的火焰伤害下一帧补回 80%（不是免伤）', ve: '80% of the fire damage you take is healed back the next frame (not immunity)' },
       { zh: '冲刺', en: 'Dash', vz: '6 米 + 3 米二段 / 冷却 0.5 秒', ve: '6 m + 3 m second dash / 0.5 s cooldown' },
@@ -444,7 +444,7 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
       { zh: '部件', en: 'Pieces', vz: '霜冠（头盔）/ 寒冰铠甲（护甲）', ve: 'Frost Crown / Ice Armor' },
       { zh: '耐久', en: 'Durability', vz: '100' },
-      { zh: '套装效果', en: 'Set bonus', vz: '冰伤回补；每3次直接击杀触发3米/8冰伤/最多3敌冻结，6秒冷却；受击冻结', ve: 'Ice healing; every 3 direct kills: 3m nova, 8 damage, up to 3 frozen foes, 6s cooldown; freezing riposte' },
+      { zh: '套装效果', en: 'Set bonus', vz: '冰伤 50% 回补；普攻 +5 冰伤、35% 冻结（1.1 秒冷却）；5 米内受击 30% 冻结对方（5 秒冷却）', ve: 'Ice damage 50% healed; basic hits +5 ice damage, 35% freeze (1.1 s cooldown); 30% to freeze attackers within 5 m (5 s cooldown)' },
       { zh: '获取', en: 'Availability', vz: '「???」Boss 掉落（每件 20%，原版地图也算）/ 叮当商店好感 6 级', ve: "\"???\" boss drop (20% per piece, vanilla raids too) / Dingdang's shop at affinity 6" },
       { zh: '物品 ID', en: 'Internal ID', vz: '500053 / 500054' },
     ],
@@ -455,9 +455,9 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowEn: 'Armor set · 2 pieces',
     rows: [
       { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
-      { zh: '部件', en: 'Pieces', vz: '雷神之角（头盔）/ 雷霆战甲（护甲）', ve: 'Thunder Horns / Storm Plate' },
+      { zh: '部件', en: 'Pieces', vz: '雷神之角（头盔）/ 雷霆战甲（护甲）', ve: 'Thunder Horn / Thunder Armor' },
       { zh: '耐久', en: 'Durability', vz: '100' },
-      { zh: '套装效果', en: 'Set bonus', vz: '电伤回补；每3次直接击杀触发4米/12电伤/最多2敌单跳，5秒冷却；反震3米/12电伤/5秒', ve: 'Shock healing; every 3 direct kills: 4m discharge, 12 damage, 2 foes, 5s cooldown; counter: 3m/12 damage/5s' },
+      { zh: '套装效果', en: 'Set bonus', vz: '电伤 50% 回补；普攻向 4 米内最多 2 敌各放 7 电伤电弧（1.4 秒冷却）；6 米内受击 25% 反震 3 米 / 12 电伤（5 秒冷却）', ve: 'Shock damage 50% healed; basic hits arc to up to 2 foes within 4 m for 7 damage each (1.4 s cooldown); 25% counter-shock when hit within 6 m, 3 m / 12 damage (5 s cooldown)' },
       { zh: '获取', en: 'Availability', vz: '风暴区 Boss 掉落（每件 20%，原版地图也算）/ 叮当商店好感 6 级', ve: "Storm Zone boss drop (20% per piece, vanilla raids too) / Dingdang's shop at affinity 6" },
       { zh: '物品 ID', en: 'Internal ID', vz: '500055 / 500056' },
     ],

@@ -2,13 +2,13 @@
 
 ### Who Is She?
 
-A nurse who came out of J-Lab, with the marks of its experiments still on her legs. After the lab blew up she ran to Duckov and opened a field clinic. **Your healer and debuff cleaner**, with her own Affinity storyline.
+A nurse out of J-Lab who runs a field clinic in Duckov. **Your healer and debuff cleaner**; cheaper as affinity grows.
 
 ### Services
 
-- **Chat** (from start) — Daily chat, Affinity +30/day
+- **Chat** (from start) — once a day, Affinity +30
 - **Gift** (from start) — 1 gift/day
-- **Healing** (from start) — Restores full HP + removes treatable debuffs. Cost drops with Affinity
+- **Healing** (from start) — full HP + treatable debuffs removed; cost drops with Affinity
 
 ### Affinity Rewards
 
@@ -24,19 +24,17 @@ A nurse who came out of J-Lab, with the marks of its experiments still on her le
 
 ### Gifts
 
-- **Likes**: Diamond and consumable/medical items (+80); Birthday Cake (+150)
+- **Likes**: Diamond, consumable/medical items (+80); Birthday Cake (+150)
 - **Loves**: Diamond Ring and Crown (+500)
 - **Neutral**: Other items (+20)
-- **Dislikes**: Brick Stone, which reminds her of the lab (-60)
+- **Dislikes**: Brick Stone (-60)
 
 ### Marriage
 
-Affinity Lv.10 + Diamond Ring = wedding. She moves to the Wedding Chapel with marriage-exclusive dialogue.
-
-See Affinity and Marriage for details.
+Lv.10 + Diamond Ring. She moves to the Wedding Chapel with marriage-only dialogue and gives Calming Drops on daily chats. See Affinity and Marriage.
 
 ### Tips
 
-- 40% healing discount at max Affinity — **worth the investment**
-- Calming Drops and nurse healing remove treatable debuffs such as bleeding, fractures and poison, but not the Phantom Witch's **Ghost Curse**; Ghost Curse alone does not allow Calming Drops to be used
-- Peace Charm is passive. Keep it in your inventory: when you get hit below half health, it has a 10% chance to heal you to full, at most once per map
+- Healing discount tops out at **40%** (Lv.9)
+- Calming Drops and healing remove bleeding, fractures, poison and similar, but not the Phantom Witch's **Ghost Curse**; with only Ghost Curse, Calming Drops can't be used
+- Peace Charm works from your inventory: when hit below half health, 10% chance to heal to full, at most once per map

@@ -10,11 +10,11 @@
 
 ## Role
 
-An **ice-element spear** with the longest attack range of all the new weapons. Every hit applies a guaranteed vanilla Cold slow. Steady mid-range damage, low crits. Built for fighting at arm's length.
+An **ice spear** with the longest reach of all new weapons; every hit applies vanilla Cold. Steady damage, low crits, built for arm's-length fighting.
 
 - **Type**: Melee / **Quality**: 5 / **Element**: Ice
 - **Drop**: 20% from Big Ice (works on vanilla maps too) / Dingdang's Shop (Affinity 5, stock 1)
-- Protected from death drops while equipped in its slot; not protected merely by being in the backpack
+- Kept on death while equipped in its slot; not if it's just in the backpack
 
 ## Stats
 
@@ -23,20 +23,20 @@ An **ice-element spear** with the longest attack range of all the new weapons. E
 
 ## Frost Thrust (Passive)
 
-- Every melee hit deals **ice damage** and **100% applies** the vanilla Cold status (lower movement, fire rate and ice resistance)
-- Grants **Cold Protection +1** (better resistance in cold environments)
+- Every melee hit deals **ice damage** and **100% applies** vanilla Cold (lower movement, fire rate and ice resistance)
+- Grants **Cold Protection +1**
 
 ## What It Looks Like
 
-Thrusts leave an **ice-blue trail**, and each hit drops a small frost ring at the target's feet. The ring is deliberately smaller than the other weapons' effects: it fires on every hit, so it must not dominate the screen. Limited to once per target every 0.35s.
+Thrusts leave an ice-blue trail; hits drop a small frost ring at the target's feet (once per target every 0.35s).
 
 ## Tips
 
-- 2.4m reach lets you keep your distance from bosses while still hitting them
-- Guaranteed Cold on every hit makes kiting viable
-- Lowest crit stats (3% / 1.2x) of all new weapons; skip crit-stacking builds
-- No right-click ability; simple to use and requires no resource management
+- 2.4m reach keeps you out of bosses' faces
+- Cold slows, it doesn't freeze targets in place
+- Lowest crit stats (3% / 1.2x) of the new weapons; skip crit builds
+- No right-click ability; easy to pick up
 
 ::: tip
-In Zombie Mode, slowing Sprinters and Harassers on first contact is very strong. 2.4m of reach lets you slow them before they close the gap.
+In Zombie Mode, Cold shuts down Sprinters and Harassers before they reach you.
 :::

@@ -10,28 +10,28 @@
 
 ## At a Glance
 
-A palm-sized dragon scale that grows against the grain, warm as a held-back temper. **A one-time lifesaver totem**: it triggers when you're about to die, heals you, fires counterattack bolts, then shatters.
+**A one-time lifesaver totem**: when you're about to die it heals you, fires counterattack bolts, then shatters.
 
-- **Type**: Totem / **Quality**: 6 (Epic) / **Drop**: Dragon Lord (39%) / Protected from death drops while equipped in its slot; not protected merely by being in the backpack
+- **Type**: Totem / **Quality**: 6 (Epic) / **Drop**: Dragon Lord (39%) / Kept on death while equipped in its slot; not if it's just in the backpack
 
 ## How It Works
 
 - **Trigger**: HP drops to 1 or below
 - **Heal**: 50% of max HP
-- **Counterattack**: 8 Prismatic Bolts in all directions, auto-tracking nearest enemy within 15m (15 dmg each, 2.5s tracking + 5s lifetime)
-- **Protection**: gains a brief **0.5s invincibility** window after activation
+- **Counterattack**: 8 Prismatic Bolts in all directions, tracking the nearest enemy within 15m (15 dmg each, 2.5s tracking + 5s lifetime)
+- **Protection**: **0.5s invincibility** after activation
 - **Then**: Totem shatters, removed from slot
 
 ::: warning
-When it triggers, a speech bubble above your head reads "The Reverse Scale shattered...". You nearly died, and that save is used up.
+A bubble reading "The Reverse Scale shattered..." means you nearly died and that save is used up.
 :::
 
 ## Tips
 
-- Pure insurance. Save it for high-risk moments (first Dragon Lord attempt, deep Infinite Hell, Blood Hunt)
+- Insurance for high-risk moments: first Dragon Lord attempt, deep Infinite Hell, Blood Hunt
 - **Single use.** Get a new one after it triggers
-- Bolt tracking works best in close-range multi-enemy scenarios
-- Swap with Cloud Soar I: fly during safe periods, equip Reverse Scale for danger
+- Bolts do best with several enemies up close
+- Wear Cloud Soar I in safe periods, swap in Reverse Scale for danger
 
 ## Achievement
 

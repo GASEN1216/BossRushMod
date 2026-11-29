@@ -4,8 +4,7 @@
 - 2026-02-25
 
 ### Summary
-- The repository only shows an `EquipmentFactory` update plus the version marker for this node.
+- One equipment factory code update; no player-facing changes.
 
 ### Source Commit Subjects
-- Update EquipmentFactory.cs
 - Version commit: 2.1.15

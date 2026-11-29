@@ -4,12 +4,8 @@
 - 2025-12-17
 
 ### Summary
-- English support added.
-- Birthday cake removed from shop rotation.
-- Dev-mode logging synchronized.
+- English support added; birthday cake no longer sold.
 
 ### Source Commit Subjects
-- Add English support
-- Remove Birthday Cake from shop rotation
-- Sync dev-mode log output
-- Version commit: 1.7.4
+- Add English support.
+- Remove Birthday Cake from shop rotation.

@@ -22,7 +22,7 @@
 
 ## Faction War — Tactical Consumables
 
-Purchasable from Mystery Merchant "Other" shop. **Faction War only.**
+**Faction War only.** Sold in the Mystery Merchant's "Other" shop.
 
 - **Taunt Smoke** (Blue) — Spawn Bosses at 10 nearest points
 - **Chaos Detonator** (Purple) — Spawn Bosses at ALL points. **Instant mayhem**
@@ -31,13 +31,11 @@ Purchasable from Mystery Merchant "Other" shop. **Faction War only.**
 
 Every 10 Boss kills auto-grants 1 Taunt Smoke. Flags: see Entry & Utility Items.
 
-Taunt Smoke and Chaos Detonator are no longer blocked by an active-Boss population cap. The former always attempts the nearest 10 spawn points, while the latter attempts every point on the map. A new call cannot start until the current respawn task finishes.
-
----
+Taunt Smoke and Chaos Detonator ignore the active-Boss cap; a new call waits until the current one finishes.
 
 ## Blood Hunt — Fortifications
 
-**Blood Hunt only.** From Boss kills or Mystery Merchant.
+**Blood Hunt only.** From Boss kills or the Mystery Merchant.
 
 - **Foldable Cover Pack** (Green, stack 10) — Light cover, 250 HP
 - **Barbed Wire Pack** (Blue, stack 5) — Slows enemies, 200 HP
@@ -55,29 +53,25 @@ Taunt Smoke and Chaos Detonator are no longer blocked by an active-Boss populati
 
 Start with 1 free Cover Pack. Transponder: see Entry & Utility Items.
 
----
-
 ## Fate Echo Exclusive
 
 ### Fate Echo Relic
 
-The entry relic for Fate Echo. See Entry & Utility Items for the item details. It is consumed after confirmation and returned only after a wave-9 victory.
+Fate Echo's entry relic (see Entry & Utility Items). Consumed on confirmation, returned only after a wave-9 victory.
 
-- Bring your own loadout, a BossRush Ticket, and the Relic
-- Choose one of two Fate Contracts after the map loads
-- A failed run does not return the consumed Relic
-
----
+- Bring your own loadout, a BossRush Ticket and the Relic
+- Pick one of two Fate Contracts after the map loads
+- Failed runs don't return it
 
 ## Zombie Mode Exclusive
 
 ### Portable Safe-Zone Device
 
-**Portable Safe-Zone Device** (Purple, stack 1) — a Zombie Mode wave reward, single-use, only works inside a Zombie Mode run.
+**Portable Safe-Zone Device** (Purple, stack 1) — a Zombie Mode wave reward, single-use, Zombie Mode runs only.
 
-- **Use in combat** — moves the safe zone to your current position; it disappears with the end-of-wave cleanup, and a normal safe zone with the merchant is regenerated
-- **Use during preparation** — deploys an extra safe zone without a merchant terminal, coexisting with the normal one until the next wave starts
-- On deployment it instantly clears normal/special/elite zombies inside (no kill credit, no drops, no purification points); Bosses are only pushed outside the exclusion boundary
-- Directly damaging a zombie with guns or melee while inside a safe zone cancels the whole zone; thrown items and reward projectiles do not trigger this
+- **Use in combat** — moves the safe zone to you; it goes with the end-of-wave cleanup and a normal safe zone with the merchant returns
+- **Use during preparation** — adds a safe zone without a merchant terminal, alongside the normal one until the next wave
+- On deployment it clears normal/special/elite zombies inside (no kill credit, drops or purification points); Bosses are only pushed outside the boundary
+- Hitting a zombie with guns or melee from inside cancels the whole zone; thrown items and reward projectiles don't
 
-See the Zombie Mode page for full safe-zone rules.
+See the Zombie Mode page.

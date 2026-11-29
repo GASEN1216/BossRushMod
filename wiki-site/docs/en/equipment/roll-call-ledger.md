@@ -1,6 +1,6 @@
 # Headmaster's Roll-Call Ledger
 
-The back row needs calling on, too. Equip this totem and hit three different enemies in turn to stamp them all with bonus damage.
+Totem: hit three different enemies within five seconds and they all take bonus damage.
 
 <div class="brs-icon">
 
@@ -12,26 +12,25 @@ The back row needs calling on, too. Equip this totem and hit three different ene
 
 ## Where to get it
 
-Find Fuzhou at Cloudrise Dock in the Sky Islands. At affinity Lv.3, buy the ledger from Fuzhou's Departure Supplies, with one in stock for 20,000. You can still buy it from Fuzhou after marriage. The dock workbench also has a Shop interaction with the same affinity Lv.3 requirement, even when Fuzhou is away from the island.
+Fuzhou at Cloudrise Dock, Sky Islands: at affinity Lv.3, Fuzhou's Departure Supplies, one in stock, 20,000. Still sold after marriage. The dock workbench's Shop has the same Lv.3 requirement and works while Fuzhou is away.
 
-The ledger is excluded from general random loot pools.
+Excluded from general random loot pools.
 
 ## Everyone present!
 
-Starting with the first target, directly hit three different enemies with your weapons within five seconds. A brief 1, 2 or 3 appears over each newly marked enemy. The third name triggers “Everyone present!” and bonus physical damage on all surviving marked enemies.
+From the first target, directly hit three different enemies with weapons within five seconds. A 1, 2 or 3 appears over each; the third triggers “Everyone present!” and bonus physical damage on all surviving marked enemies.
 
-- Each target receives 20 + 25% of the actual damage of its own marking hit, before defenses are applied to the bonus damage.
-- Each enemy counts once per sequence. Later, stronger hits do not replace the recorded damage.
-- Killing blows count as marks, but dead targets receive no bonus damage.
-- Damage over time, equipment effects, summons and allies do not count. The bonus damage cannot start another sequence.
-- Triggering starts a six-second cooldown. An incomplete sequence expires after five seconds; the next eligible hit starts a new one.
+- Each target takes 20 + 25% of the actual damage of its own marking hit, before defenses.
+- Each enemy counts once per sequence; later, stronger hits don't replace it.
+- Killing blows count as marks, but dead targets take no bonus.
+- Damage over time, equipment effects, summons and allies don't count; the bonus can't start another sequence.
+- Six-second cooldown after triggering. An incomplete sequence expires after five seconds; the next hit starts fresh.
 
 ## Equipment rules
 
-Rarity 5, weight 0.3, no durability, non-stackable. Works only while equipped in a totem slot, never from a backpack or storage. Inactive in the base.
-
-Unequipping cancels marks and pending damage without resetting an active cooldown. Death, scene changes and player replacement clear the sequence. Switching weapons lets you continue calling names.
+- Rarity 5, weight 0.3, no durability, non-stackable. Works only equipped in a totem slot, never from backpack or storage; inactive in the base.
+- Unequipping cancels marks and pending damage without resetting an active cooldown. Death, scene changes and player replacement clear the sequence. Switching weapons is fine.
 
 ::: tip
-Tap two lesser enemies, then turn back to the boss. Each target uses its own marking hit, so a powerful third hit does not copy its damage to the first two. A single enemy cannot trigger the ledger; bring it to group fights.
+Tap two lesser enemies, then turn to the boss. Each target uses its own hit, so a big third hit isn't copied to the first two. Useless against a single enemy; bring it to group fights.
 :::

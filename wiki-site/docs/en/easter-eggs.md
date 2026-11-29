@@ -1,67 +1,44 @@
 # Easter Eggs
 
-Some things the Mod never tells you about. These are the ones that have been dug up so far.
+Things the Mod never tells you, dug up so far:
 
 ## "My child, protect me!"
 
-When the Skyburner Dragon Lord's health bottoms out, it doesn't fall over. It rises into the air
-and shouts: **"My child, protect me!"**
-
-And a Dragon Descendant drops in front of it and answers with one word: **"Father!"**
-
-The first custom Boss you ever learned to fight turns out to be the final Boss's kid. Nothing warns
-you about this. You find out at the moment it happens.
+When the Skyburner Dragon Lord's health bottoms out it doesn't fall; it rises and shouts **"My child, protect me!"** A Dragon Descendant drops in and answers: **"Father!"** The first custom Boss is the final Boss's kid, and nothing warns you.
 
 ## That drawing — never give it back
 
-Max out Dingdang's affinity and he hands you a doodle he says took him days.
-Use it to view the picture full-screen.
-
-**Do not gift it back to him.** Affinity drops by **300** on the spot; nothing else in this Mod
-punishes you that hard. It's not about a cheap present. He spent days on that drawing for you,
-and you handed it back.
+Max out Dingdang's affinity and he gives you a doodle; use it to view it full-screen. **Don't gift it back**: affinity **-300**, the harshest penalty in the Mod.
 
 ## One fake diamond, two different wounds
 
-A Brick Stone glitters convincingly. It is a rock.
+A Brick Stone is just a rock:
 
-- **Give it to Dingdang** — he sees through it instantly. Affinity **-40**. A craftsman's pride.
-- **Give it to Yu Zhi** — **-60**, worse than Dingdang. What it brings back for her is J-Lab.
-
-Same worthless rock; it hurts them in different places.
+- **Give it to Dingdang** — he sees through it. Affinity **-40**.
+- **Give it to Yu Zhi** — **-60**; it reminds her of J-Lab.
 
 ## Wolves don't eat carrots
 
-Switch the mount to the wolf model in the config and you really do get a wolf. It also
-**eats dumplings now**. Carrots won't do it.
+Switch the mount to the wolf model in the config and it **eats dumplings**; carrots won't do.
 
 ## The ammo vendor has opinions
 
-Buy one particular ammo type **10 times** during a single visit to the arena ammo shop and a banner pops up:
+Buy one particular ammo type **10 times** in a single visit to the arena ammo shop and you get:
 
 > Hey, are you here to stock up?
 
 ## The three hidden achievements
 
-**3** achievements in the panel show only `???` until you unlock them:
+**3** achievements show `???` until unlocked:
 
-- **Iron Man** — clear 10 waves of Infinite Hell without using a single healing item
-- **Instant Kill** — clear Standard BossRush or complete wave 10 of Infinite Hell / From Scratch inside 1 minute
-- **A Name on the Stone** — carve the first name into the Relic Nest memorial
-
-The first two are hardcore challenges. The last one… requires sending a hatchling off to die first.
+- **Iron Man** — clear 10 waves of Infinite Hell without any healing item
+- **Instant Kill** — clear Standard BossRush, or reach wave 10 of Infinite Hell / From Scratch, within 1 minute
+- **A Name on the Stone** — carve the first name into the Relic Nest memorial (a hatchling has to die first)
 
 ## Dingdang and Yu Zhi already knew each other
 
-Push both affinity lines up and the story dialogue slowly assembles one fact:
-
-Yu Zhi came out of **J-Lab**, and Dingdang is what that lab created.
-
-When the other goblins bullied him, she was the only one who slipped him food and patched up
-his wounds.
-
-So finding the two of them in the same base is not a coincidence.
+Push both affinity lines and the story pieces it together: Yu Zhi came out of **J-Lab**, the lab that created Dingdang; when other goblins bullied him, she was the one who slipped him food and patched him up.
 
 ::: tip
-There are more that aren't written down here. Whatever you find is yours.
+There are more not written here. Whatever you find is yours.
 :::

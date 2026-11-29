@@ -2,34 +2,34 @@
 
 ### What Is BossRush · Qinglan Archipelago?
 
-A massive content expansion for Escape from Duckov (Steam Workshop). What started as a Boss arena grew into a full content pack: 8 modes, arena Bosses, the Sky Islands, NPC companions, gear progression, and an achievement system.
+A big Escape from Duckov mod that turns the game into a Boss arena; subscribe on the Workshop and play. Beyond Boss fights: more modes, custom Bosses, three standalone raid maps, NPCs and gear progression.
 
 ### At a Glance
 
 - **8 Game Modes** — Standard, Infinite Hell, From Scratch, Faction War, Blood Hunt, Fate Echo, Black Market Duck Cup (watch and bet), Zombie Mode
-- **9 Arena Maps + 3 Raid Maps** — Arena battles across the map pool, plus separate expeditions to the Qinglan Archipelago, Tidegate and Last Shift Yard
-- **3 Custom Arena Bosses** — Dragon Descendant, Skyburner Dragon Lord, Phantom Witch (unique skills + exclusive drops)
-- **3 Regular NPC Companions** — Dingdang (Smith), Yu Zhi (Nurse), Awen (Courier)
-- **44 Custom Equipment Pieces** (sets counted piece by piece) — 27 regular weapons, totems and armor pieces, plus 17 Sky Islands wearable pieces; see Equipment Overview for sources
-- **Sky Islands Residents & Adventures** — Island quests, per-expedition commissions, lords and chiefs, gathering and crafting, and affinity and marriage with all six residents
-- **Custom Items** — Consumables, mode-exclusive props, functional items, forge stones, relic eggs, raid meals
-- **A Story Campaign** — Duck King Campaign: six chapters from Jeff that string the existing modes into one arena registration book, one line per chapter
+- **9 Arena Maps + 3 Raid Maps** — arenas from snow to the Maze; raid maps: Qinglan Archipelago, Tidegate, Last Shift Yard
+- **3 Custom Arena Bosses** — Dragon Descendant (revives), Skyburner Dragon Lord (summons guards), Phantom Witch (stealth blinks)
+- **3 Regular NPC Companions** — Dingdang (Smith, reforging), Yu Zhi (Nurse), Awen (Courier)
+- **44 Custom Equipment Pieces** (sets counted piece by piece) — 27 regular weapons, totems and armor + 17 Sky Islands pieces; sources in Equipment Overview
+- **Sky Islands Residents & Adventures** — quests, commissions, lords and chiefs, gathering and crafting, affinity and marriage with six residents
+- **Custom Items** — tickets, banners, fortifications, consumables, forge stones, relic eggs, raid meals
+- **A Story Campaign** — Duck King Campaign: six chapters from Jeff
 - **Base Buildings** — Wedding Chapel, Dust-Covered StarWish Fountain, Relic Nest, Daily mailbox; the garden, weapon rack and jukebox are vanilla buildings
-- **Reforge System** — Stat rerolling + Cold Quench Fluid to lock affixes
-- **Affix Forging** — Reforge changes numbers, affixes change behaviour: kill explosions, hit lifesteal, armor thorns
-- **Duckov Codex** — a Boss collection book that keeps its own ledger as you kill them
+- **Reforge System** — reroll stats + lock them with Cold Quench Fluid
+- **Affix Forging** — changes gear behaviour: kill explosions, hit lifesteal, armor thorns
+- **Duckov Codex** — records every Boss you kill
 - **In-Run Random Events** — airdrops, blood moons, golden duck rain, an uninvited Boss
-- **Affinity & Marriage** — NPC relationship progression, gifting, weddings
-- **46 Achievements** — Completion, no-hit, speedrun, collection, taming, codex, and more
-- **In-Game Encyclopedia** — Adventurer's Journal item
-- **Config System** — Wave intervals, Boss count, difficulty multipliers, etc.
+- **Affinity & Marriage** — chat, gifts, proposals, spouse perks
+- **46 Achievements** — completion, no-hit, speedrun, kills, collection, taming, codex
+- **In-Game Encyclopedia** — this book
+- **Config System** — wave intervals, Boss count, difficulty multipliers
 
 ### Languages
 
-Full Chinese + English support: items, NPC dialogue, UI, encyclopedia.
+Full Chinese + English: items, dialogue, UI, encyclopedia.
 
 ### Compatibility
 
-- Steam Workshop subscription, one-click install
-- No original game files modified (Mod loader + Harmony patches)
-- Check compatibility after game updates; see the release notes
+- Steam Workshop one-click install
+- No game files modified (Harmony patches)
+- After game updates, check the release notes for compatibility

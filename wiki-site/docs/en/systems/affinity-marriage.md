@@ -2,7 +2,7 @@
 
 ## Affinity System
 
-10 levels for Dingdang, Yu Zhi, the six Sky Islands residents, and Old Zha. Chat when you drop by, give a gift when you find something they like, and unlock services, discounts, or story lines. No need to show up every day.
+10 levels for Dingdang, Yu Zhi, the six Sky Islands residents and Old Zha. Chat and give gifts to unlock services, discounts and stories. No need to show up every day.
 
 ### Level Thresholds
 
@@ -13,35 +13,33 @@
 
 - **Daily chat**: Dingdang +40 / Yu Zhi, Sky Islands residents & Old Zha +30 (once/day)
 - **Liked gift**: +80 / **Neutral gift**: +20 / **Disliked**: -40 (Yu Zhi -60 for Brick Stone)
-- **Gift allowance**: each NPC takes at most 2 gifts a week, on any days, one per day. Open an NPC in the affinity tab to see "Gifts this week: n/2" and, once full, how many days until the next one. A week is 7 in-game days.
-- **Diamond Ring or Crown**: +500 (a Diamond Ring doesn't use up the weekly gift allowance) / **Birthday Cake**: +150
+- **Gift allowance**: 2 gifts a week per NPC, any days, one per day. The affinity tab shows "Gifts this week: n/2" and days until the next. A week is 7 in-game days.
+- **Diamond Ring or Crown**: +500 (the ring doesn't use the weekly allowance) / **Birthday Cake**: +150
 
 ### Gift Notes
 
-Every NPC in the affinity tab has a "Gift notes" section with a Likes line and a Dislikes line. Both start as "not figured out yet", and each gift that hits a preference adds it:
+Each NPC's "Gift notes" in the affinity tab has Likes and Dislikes lines, starting as "not figured out yet". A gift that hits a preference records it:
 
-- a specific item the NPC loves or hates is recorded as that item;
-- an item from a category the NPC likes (recipes, consumables, medicine and so on) is recorded as that category;
-- a collectible whose card says who likes it is recorded as that item when you give it to the right person;
+- a specific loved or hated item → that item;
+- an item from a liked category (recipes, consumables, medicine, etc.) → that category;
+- a collectible whose card names who likes it, given to that person → that item;
 - neutral gifts record nothing.
 
-The first time you learn something, a small paper slip reading "Gift notes updated" sticks to the affinity popup. Entries you haven't found only show how many remain, never what they are, and discovered notes save alongside affinity.
+A first discovery sticks a "Gift notes updated" slip on the popup. Unfound entries only show how many remain; notes save with affinity.
 
-Walk up to Dingdang, Yu Zhi, the courier or the residents of Sky Island and Tidegate and their name floats above their head: it fades in within 8 m and fades out beyond 10 m. Nothing shows from afar, and names hide with the game HUD or when paused.
+Names float above Dingdang, Yu Zhi, the courier and the Sky Island and Tidegate residents: fade in within 8 m, out beyond 10 m; hidden with the game HUD or when paused.
 
 ### Decay
 
-Slow and quiet. A day with no chat or gift costs **-2 Affinity** the next day; one chat makes it back, and nothing pops up to nag you.
+A day with no chat or gift costs **-2 Affinity** the next day; one chat makes it back. No nag popups.
 
 - **Max level (Lv.10) never decays**
-- Never drops below the highest affinity story you have already seen
+- Never drops below the highest affinity story you've seen
 - A spouse never drops below the follow threshold
 
 ### Per-Level Unlocks
 
-See individual Dingdang and Yu Zhi pages.
-
----
+See the Dingdang and Yu Zhi pages.
 
 ## Marriage
 
@@ -68,29 +66,29 @@ See individual Dingdang and Yu Zhi pages.
 ### Wedding
 
 - Give the Ring → proposal accepted
-- Full-screen cutscene plays (fallback dialogue if animation missing)
-- Heart bubble + anniversary date appear
+- Full-screen cutscene (dialogue fallback if missing)
+- Heart bubble + anniversary date
 - NPC moves to the Wedding Chapel
 
 ### After Marriage
 
 - **Location**: Wedding Chapel
-- **Dialogue**: Marriage-exclusive lines
-- **Follow / Home**: Ask your spouse to follow you from the chapel, or send them home
+- **Dialogue**: Marriage-only lines
+- **Follow / Home**: From the chapel, have your spouse follow you or send them home
 - Follow state persists across scene changes
-- If Affinity drops below Lv.10, spouse auto-returns home with a warning
-- **Dingdang perk**: Free Cold Quench Fluid during daily chat
-- **Yu Zhi perk**: Free Calming Drops during daily chat
-- Wedding cutscene can be replayed at the chapel
+- Below Lv.10 while following, the spouse goes home with a warning
+- **Dingdang perk**: Free Cold Quench Fluid on daily chat
+- **Yu Zhi perk**: Free Calming Drops on daily chat
+- Replay the wedding cutscene at the chapel
 
 ### Rules
 
 - **Monogamy** — one spouse at a time
 - **Re-proposal**: Refused if already married; ring not consumed
-- **Cheating**: Give a ring to someone else while married = ring consumed, that NPC loses 120 Affinity, and your spouse scolds you next chat. From the second time on your spouse loses Affinity too, 40 more each time (-40 the second time, -80 the third...)
+- **Cheating**: Ring to someone else while married = ring consumed, that NPC -120 Affinity, spouse scolds you next chat. From the second time your spouse loses 40 more each time (-40, -80...)
 
 ### Divorce
 
-- Talk to spouse at the chapel → select "Divorce"
+- Talk to your spouse at the chapel → "Divorce"
 - Affinity resets to zero
-- NPC returns to original location
+- NPC returns to the original location

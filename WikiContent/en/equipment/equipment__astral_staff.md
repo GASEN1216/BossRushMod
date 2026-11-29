@@ -1,30 +1,28 @@
 ## Astral Staff
 
-A light staff dropped by the Shadow of the Champion. Obtain it from the Chapter 6 Campaign encounter or by defeating the Champion in standard BossRush, Infinite Hell, Mode D, or a random encounter. The staff itself stays out of random item reward pools.
+The Shadow of the Champion's light staff. Get it from the Chapter 6 Campaign encounter or by beating the Champion in standard BossRush, Infinite Hell, Mode D or a random encounter; never in random item reward pools.
 
-Summoned sand guards also wield Astral Staffs of light, but drop no items when defeated.
+Sand guards wield it too, but drop nothing.
 
-The weapon and its strikes are crafted out of animated light: a champagne-gold core with twin spiral filaments and pale cyan afterimages, trailing arcs on swings and contracting light rings while charging.
+- **Hits & kills**: kills come with a long hitstop; misses and invulnerable targets give no hitstop or shake
+- **Escalating heavy visuals**: one point Meteor Sweep, two Twin Dragon Spin, three Starfall; see below
 
-- **Hits & kills**: real hits trigger a star flash, shock ring, sparks, and bespoke impact audio, while kills scatter stars with an extended hitstop (misses and invulnerable targets trigger neither)
-- **Escalating heavy visuals**: Meteor Sweep flings meteor streaks off a golden blade arc; Twin Dragon Spin alternates gold and cyan sweeps wrapped in rising dragon spirals; Starfall drops a falling meteor into a two-stage light pillar and outward star shards
-
-Heavy attacks can break the champion's bubbles and sand sharks. These projectiles do not grant Focus.
+Heavy attacks break the champion's bubbles and sand sharks. Those projectiles don't grant Focus.
 
 ### Focus and controls
 
-- Left-click for light attacks. Every two successful swings grant one Focus point, and the third hit of a combo counts twice, up to three points. Hitting several targets in one swing only counts once.
-- Hold right-click to charge one point every 0.45 seconds. Release to spend your Focus on a heavy attack. With no Focus or too little stamina, a hint appears above your head and your Focus is kept.
-- One point, Meteor Sweep: a broad golden arc in front with knockback.
-- Two points, Twin Dragon Spin: two successive gold and cyan sweeps; the second pulls nearby enemies in.
-- Three points, Starfall: surge forward and slam a giant staff of light, hitting a forward line and the impact circle once per target.
-- Unequipping, death, or changing scenes clears Focus and cancels charging.
+- Left-click light attacks: every two successful swings give one Focus, the combo's third hit counts twice, max three. One swing hitting several targets counts once.
+- Hold right-click to charge one point every 0.45s; release to spend Focus on a heavy. With no Focus or too little stamina a hint shows above your head and Focus is kept.
+- One point, Meteor Sweep: broad arc in front with knockback.
+- Two points, Twin Dragon Spin: two sweeps; the second pulls enemies in.
+- Three points, Starfall: surge forward and slam a giant staff, hitting the forward line and impact circle once per target.
+- Unequipping, death or changing scenes clears Focus and cancels charging.
 
 ### Stats and acquisition
 
-- Quality 6, base damage 42, attack speed 1.45, light attack range 2.3.
-- Durability 100; supports repair and reforging. Base value 78000.
-- Light attacks cost 4 stamina each; heavy attacks cost 4, 7, or 11. Insufficient stamina prevents release.
-- Accept Chapter 6, enter the arena, and interact with the sign-up stone while no other mode is running.
+- Quality 6, base damage 42, attack speed 1.45, light range 2.3.
+- Durability 100; repairable and reforgeable. Base value 78000.
+- Light attacks cost 4 stamina; heavies cost 4 / 7 / 11. Not enough stamina, no release.
+- Accept Chapter 6, enter the arena, and use the sign-up stone while no other mode is running.
 
-[tip] One point is quick, two points work when surrounded, and three points reward careful aim and timing. Saving for three is not always the best choice.
+[tip] One point is quick, two works when surrounded, three needs aim and timing; saving for three isn't always best.

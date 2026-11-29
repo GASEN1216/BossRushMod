@@ -1,10 +1,10 @@
 # NPC Overview
 
-Three regular NPC companions have their own services and personality, alongside the Sky Islands residents.
+Three regular companions with their own services and affinity stories, plus the Sky Islands residents.
 
 ## Names and Vision
 
-Custom NPCs follow vanilla visibility rules: names appear in dialogue, shops, and interaction prompts, and on raid maps their models follow your line of sight instead of showing through walls (disabled at base).
+Vanilla rules: names show in dialogue, shops and interactions; on raid maps they follow your line of sight (not at base).
 
 ## The Cast
 
@@ -22,37 +22,35 @@ Custom NPCs follow vanilla visibility rules: names appear in dialogue, shops, an
 </div>
 
 
-- **Dingdang** (Goblin Smith) — Reforge, affix forging, shop, daily chat
-- **Yu Zhi** (Nurse) — Healing, debuff removal
+- **Dingdang** (Goblin Smith) — Reforge, affix forging, shop
+- **Yu Zhi** (Nurse) — Healing, debuff removal, cheaper with affinity
 - **Awen** (Courier) — Item storage & retrieval
 
 ## Sky Islands & Raid-Map Residents
 
-- **Qinglan Archipelago (six residents)** — Qinghe, Weibai, Fuzhou, Miantai, Zheling, and the Silent Bell Keeper all support chat, gifts, Lv.10 affinity, the Wedding Chapel, and single-spouse marriage (see Sky Islands · Qinglan Archipelago).
-  - **Fuzhou** (Cloudrise Dock) — Affinity Lv.3 unlocks Fuzhou's Departure Supplies, selling **Headmaster's Roll-Call Ledger** (20,000) and **License to Pass the Buck** (18,000; still available after marriage and at the dock workbench)
-  - **Silent Bell Keeper** (Homecoming Bell Court) — Affinity Lv.5 trades seashells for **Bell Keeper's Metronome** and **Hushbell Ward** (also at base after marriage)
-  - **Zheling** (Mirrorwater Temple) — Rests for the rest of that raid after a challenge; resumes next trip
-- **Tidegate · Old Zha** — The old gatekeeper of Tidegate; supports daily chat, gifts, Lv.10 affinity, and marriage (see Tidegate)
-- **Last Shift Yard · Yu Xiang** — Platform ticket inspector at Hidden Warehouse who advances the yard's timetable story (see Last Shift Yard)
+- **Qinglan Archipelago (six residents)** — Qinghe, Weibai, Fuzhou, Miantai, Zheling and the Silent Bell Keeper: chat, gifts, Lv.10 affinity, Wedding Chapel, single-spouse marriage (see Sky Islands · Qinglan Archipelago).
+  - **Fuzhou** (Cloudrise Dock) — Lv.3 opens Fuzhou's Departure Supplies: **Headmaster's Roll-Call Ledger** 20,000, **License to Pass the Buck** 18,000 (still sold after marriage and at the dock workbench)
+  - **Silent Bell Keeper** (Homecoming Bell Court) — Lv.5 trades seashells for **Bell Keeper's Metronome** and **Hushbell Ward** (at base after marriage)
+  - **Zheling** (Mirrorwater Temple) — rests for the rest of the raid after a challenge
+- **Tidegate · Old Zha** — chat, gifts, Lv.10 affinity, marriage (see Tidegate)
+- **Last Shift Yard · Yu Xiang** — Hidden Warehouse ticket inspector who drives the yard's story (see Last Shift Yard)
 
-The spawn table below covers Dingdang, Yu Zhi, and Awen.
+The spawn table below covers Dingdang, Yu Zhi and Awen.
 
 ## Affinity System
 
-Dingdang, Yu Zhi, the six Sky Islands residents, and Old Zha all have a full Affinity system (Awen doesn't — he's all business):
+Dingdang, Yu Zhi, the six island residents and Old Zha (not Awen):
 
-- 10 levels, raised through chats + gifts (each NPC takes 2 gifts a week)
-- Each level unlocks services, discounts, or rewards
+- 10 levels from chats + gifts (2 gifts a week per NPC)
+- Each level unlocks services, discounts or stories
 - Max Affinity = propose with a Diamond Ring
-- Days apart cost a little Affinity (-2 a day, none at max level). **Drop by when you can**
+- -2 per idle day, none at max level
 
 See Affinity and Marriage for details.
 
 ## Where Do They Show Up?
 
-- **Normal Maps** — All three √
-- **Wedding Chapel** — Your spouse √ (after marriage)
-- **Standard / From Scratch** — Awen √ + one of Dingdang or Yu Zhi (random; married NPCs excluded)
-- **Faction War / Blood Hunt** — All three √
-
-Faction War and Blood Hunt also spawn a **Mystery Merchant** with categorized shops.
+- **Normal Maps** — All three
+- **Wedding Chapel** — Your spouse (not Awen)
+- **Standard / From Scratch** — Awen + one of Dingdang or Yu Zhi (random; married NPCs excluded)
+- **Faction War / Blood Hunt** — All three, plus a **Mystery Merchant** with categorized shops

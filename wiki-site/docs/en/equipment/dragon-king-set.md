@@ -2,7 +2,7 @@
 
 ## At a Glance
 
-The Dragon Set, but **better in every way**. Dropped by Skyburner Dragon Lord. Keeps the fire refund, massively upgrades the dash, and removes the poison/FOV downsides. **Replace your Dragon Set immediately.**
+The Dragon Set, **better in every way**. Dropped by Skyburner Dragon Lord. Same fire refund, much better dash, no poison/FOV downsides. **Replace your Dragon Set right away.**
 
 ## Pieces
 
@@ -20,21 +20,17 @@ The Dragon Set, but **better in every way**. Dropped by Skyburner Dragon Lord. K
 ### Dragon King's Crown
 Armor 7 / Durability 200 / Physical damage taken -15% / Storm +1 / Cold +1 / Gun Crit Dmg **+15%** / Fire damage taken -20% / Shock damage taken -20%
 - Drop: Dragon Lord (15%)
-- vs Crimson Dragon Helm: better crit, **no poison vuln, no FOV loss**
 
 ### Dragon King's Scale Mail
 Armor 7 / Durability 200 / Physical damage taken -25% / Storm +1 / Cold +1 / Fire damage taken -25% / Shock damage taken -25%
 - Drop: Dragon Lord (15%)
-- vs Flame Scale Armor: **no poison vuln**
 
 ## Set Effect (Both Equipped)
 
-- **Fire refund** — Fire damage still hits first; a frame later you get back 80% of the fire portion as healing. Burning itself isn't removed
-- **Dragon Eye** — Red breathing glow
-- **Dragon King Dash** — 6m first dash, 0.5s cooldown
-- **Chain Dash** — Press direction within 0.15s after first dash → 3m bonus dash
-- **Magma Trail** — Dash path burns enemies (5 dmg/0.5s, 3s duration)
-- **Golden-orange afterimage** (distinct from Dragon Set's orange-red)
+- **Fire refund** — Fire damage hits first; a frame later 80% of the fire portion comes back as healing. Burning itself isn't removed
+- **Dragon King Dash** — 6m dash, 0.5s cooldown
+- **Chain Dash** — Press a direction within 0.15s after the first dash for a 3m bonus dash
+- **Magma Trail** — Dash path burns enemies (5 dmg/0.5s, 3s)
 
 ## Dragon Set → Dragon King Set
 
@@ -46,5 +42,5 @@ Armor 7 / Durability 200 / Physical damage taken -25% / Storm +1 / Cold +1 / Fir
 - Crit: +10% → **+15%**
 
 ::: tip
-This is a full upgrade. No reason to keep the Dragon Set once you have this.
+Full upgrade; no reason to keep the Dragon Set.
 :::

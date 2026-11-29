@@ -4,8 +4,7 @@
 - 2026-02-16
 
 ### Summary
-- Mode E spawn points and player start points were added and aligned.
+- Mode E enemy spawn points and player start points added.
 
 ### Source Commit Subjects
-- Mode E enemy spawn points and player start points
 - Version commit: 2.1.10

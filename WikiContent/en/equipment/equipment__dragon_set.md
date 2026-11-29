@@ -2,7 +2,7 @@
 
 ### At a Glance
 
-Your first custom set. Dropped by Dragon Descendant. Equip both pieces and fire damage bites you, then refunds most of it a moment later, plus you get a dash. Yes, the stats have downsides, **but the survivability is worth it.**
+Your first custom set, from Dragon Descendant. With both pieces, fire damage bites first and most of it comes back a moment later, plus a dash. The stats have downsides, **but the survivability is worth it.**
 
 ### Pieces
 
@@ -17,18 +17,17 @@ Armor 7 / Durability 200 / Physical damage taken -20% / Storm +1 / Cold +1 / Fir
 ### Set Effect (Both Equipped)
 
 #### Passive: Fire Refund
-- **Fire refund** — Fire damage still hits you first; a frame later you get back 80% of the fire portion as healing. Net loss is roughly 20%, not zero
-- Burning (the DoT debuff) is untouched by this: if you're on fire, you're still on fire
-- **Dragon Eye** — Red breathing glow on your head (cosmetic)
+- **Fire refund** — Fire damage hits first; a frame later 80% of the fire portion heals back. Net loss about 20%, not zero
+- Burning (the DoT debuff) is untouched: on fire is still on fire
 
 #### Active: Dragon Dash
-- **Dash** — Double-tap direction key, 3m distance, 1.5s cooldown, orange-red afterimage. Pure repositioning, no invincibility frames: you can still get hit mid-dash
+- **Dash** — Double-tap a direction, 3m, 1.5s cooldown. No invincibility frames: you can be hit mid-dash
 
 [tip] Dash can be disabled in config (`enableDragonDash`).
 
 ### Tips
 
-- Fire refund takes the sting out of Dragon Descendant's fire attacks, it doesn't erase it
-- Poison vulnerability and FOV loss are the real downsides; watch out for poison enemies
-- Use the dash to get out of the way before an attack lands, not to tank one
-- Once you get the Dragon King Set, **replace this one**; it's a straight upgrade
+- Fire refund softens Dragon Descendant's fire attacks, doesn't erase them
+- Poison vulnerability and FOV loss are the real downsides; careful around poison enemies
+- Dash out before an attack lands, don't tank it
+- Once you have the Dragon King Set, **replace this one**

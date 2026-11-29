@@ -4,15 +4,9 @@
 - 2026-02-11
 
 ### Summary
-- Wild Horn and wolf-model work arrived.
-- Dragon King audio and set effects were further polished.
+- Wild Horn and the wolf model arrive; Dragon Lord audio and set effects polished.
 
 ### Source Commit Subjects
-- Wolf model
-- Wild Horn
-- Dragon Lord audio
-- Dragon King Set effect
-- Fix Dragon Lord phase 3 movement issue
-- Deduct player cash at ammo shop
-- Change color to gold
-- Version commit: 2.1.1
+- New Wild Horn and wolf model.
+- Dragon Lord audio and set effect; fixed Dragon Lord phase 3 movement.
+- Deduct player cash at ammo shop.

@@ -4,11 +4,9 @@
 - 2026-03-18
 
 ### Main Themes
-- **NPC Display Improvements**: NPC names are now displayed more clearly.
-- **Reforge System Optimization**: reforge display improved with `Max/Min` labels for maximum/minimum values.
-- **Dragon King Weapon Adjustments**: Fenhuang Halberd attack range is now modifiable.
+- **NPC Display Improvements**, **Reforge System Optimization**, **Dragon King Weapon Adjustments**.
 
 ### Detailed Update Log
-- NPC names are now displayed more clearly.
-- Reforge display optimization: maximum/minimum values now show `Max/Min` labels.
-- Fenhuang Halberd attack range is now modifiable.
+- Clearer NPC names.
+- Reforge max / min values show `Max/Min` labels.
+- Fenhuang Halberd attack range can now be modified.

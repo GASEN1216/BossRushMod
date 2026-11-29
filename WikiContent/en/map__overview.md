@@ -1,20 +1,13 @@
 ## Map Overview
 
-This mod supports 9 arena maps plus three separate raid maps: the Sky Islands · Qinglan journey from the base boat, Tidegate by raft from the bunker sewer, and Last Shift Yard, entered from the official Hidden Warehouse map.
+9 arena maps, plus three separate raid maps: Sky Islands · Qinglan by the base boat, Tidegate by raft from the bunker sewer, and Last Shift Yard from the official Hidden Warehouse map.
 
-**Standard BossRush, Infinite Hell, From Scratch, Faction War, Blood Hunt and Fate Echo** can
-all be played on any of the 9.
-
-**The Black Market Duck Cup**'s map screen only lists maps that can fit an arena: DEMO Ultimate Challenge's
-arena and stands are hand-tuned, the rest get one built from their existing boss spawn points. On twisty maps
-like the Maze, when no roomy spot turns up, the arena settles for more walking around corners and stands behind a wall.
-
-Zombie Mode uses its own entry flow and doesn't read this map list.
+**Standard BossRush, Infinite Hell, From Scratch, Faction War, Blood Hunt and Fate Echo** run on any of the 9. **The Black Market Duck Cup** only lists maps that fit an arena: DEMO Ultimate Challenge's arena and stands are hand-tuned, the rest are built from existing boss spawn points; on twisty maps like the Maze, with no roomy spot, expect more walking around corners and stands behind a wall. Zombie Mode has its own entry flow and doesn't use this list.
 
 ### Map List
 
-- **DEMO Ultimate Challenge**: Default map, simple and open layout, beginner-friendly
-- **Zero Challenge**: Snow map, cold-weather gear is automatically issued upon entry
+- **DEMO Ultimate Challenge**: Default map, open, beginner-friendly
+- **Zero Challenge**: Snow map, cold-weather gear issued on entry
 - **Ground Zero**
 - **Hidden Warehouse**
 - **Farm Town**
@@ -25,19 +18,17 @@ Zombie Mode uses its own entry flow and doesn't read this map list.
 
 ### How to Select a Map
 
-- 1. Have a BossRush Ticket in your inventory
-- 2. Open the map selection screen
-- 3. Choose the target map to enter
+Have a BossRush Ticket, open the map selection screen, pick a map.
 
 ### Snow Map Special Rules
 
-On cold maps such as Zero Challenge, the From Scratch, Faction War, and Blood Hunt modes will additionally issue cold-weather gear (helmet + armor) to prevent players from dying of cold.
+On cold maps such as Zero Challenge, From Scratch, Faction War and Blood Hunt also issue cold-weather gear (helmet + armor) so you don't freeze.
 
 ### Map Recommendations
 
-- **Beginners**: DEMO Ultimate Challenge. Open, no blind corners, and you can see where the Boss is coming from
-- **Boss fight practice**: open maps (DEMO, Farm Town) - room to move is room to survive
+- **Beginners**: DEMO Ultimate Challenge. Open, no blind corners, you see the Boss coming
+- **Boss fight practice**: open maps (DEMO, Farm Town); room to move is room to survive
 - **Faction War brawls**: maps with many spread-out spawn points, so the three-way actually happens
-- **Blood Hunt**: maps with cover and complex terrain. You're bleeding out; breaking line of sight saves health
-- **Speedrun achievements**: whichever small map you know best. Speedrunning is route memory, not luck
-- **Black Market Duck Cup**: open maps for the big brawl; two crowds of bosses jammed into the Maze corridors is a different kind of chaos
+- **Blood Hunt**: maps with cover and complex terrain; breaking line of sight saves health
+- **Speedrun achievements**: the small map you know best; it's route memory, not luck
+- **Black Market Duck Cup**: open maps for the big brawl; the Maze corridors are a different kind of chaos

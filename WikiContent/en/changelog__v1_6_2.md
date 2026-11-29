@@ -4,12 +4,9 @@
 - 2025-12-11
 
 ### Summary
-- Early Mode D resource work.
-- Merchant and pet-type exclusions for Mode D.
-- Fix for empty loot slot issues.
+- Mode D adds arrows and excludes merchants and pets; empty loot slots fixed.
 
 ### Source Commit Subjects
-- Mode D adds arrows
-- Mode D excludes merchants and pet types
-- Fix empty loot slot issue
-- Initial commit
+- Mode D adds arrows.
+- Mode D excludes merchants and pet types.
+- Fix empty loot slot issue.

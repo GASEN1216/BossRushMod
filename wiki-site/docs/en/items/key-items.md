@@ -25,172 +25,138 @@
 
 ## BossRush Ticket
 
-The entry item for ticket-based arena modes. Faction War uses a Flag, Zombie Mode uses an invitation, and the unlocked Sky Islands route is free.
+Entry item for ticket-based arena modes. Faction War uses a Flag, Zombie Mode an invitation, and the unlocked Sky Islands route is free.
 
 - **Name in the shop**: `BossRush Ticket`
 - **Source**: Base merchant / **Stock**: 10
 - Required for: Standard, Infinite Hell, From Scratch, Blood Hunt, Fate Echo and the Black Market Duck Cup
 
----
-
 ## Adventurer's Journal
 
-In-game Wiki. Use it to browse all mod content. Supports CN/EN, updated each version.
+In-game Wiki (this book). CN/EN, updated each version.
 
 - **Source**: Base merchant / **Stock**: 1 / Reusable
 
----
-
 ## Duckov Codex
 
-A Boss collection book that keeps its own ledger. Right-click to open the codex panel and see
-which Bosses you've personally put down.
+A Boss collection book; right-click to see which Bosses you've personally put down.
 
 - **Source**: base merchant, **one per restock**, priced at **4000**
-- **Use**: reusable, never consumed; does not stack
+- **Use**: reusable; does not stack
 
-**The book is not what starts the ledger.** The codex has been logging since the day you installed
-the Mod - buying late costs you nothing. The first-entry achievement awards 50,000
-regardless of whether you own the book.
-
-See the Duckov Codex page.
-
----
+**The ledger doesn't need the book.** It has logged since you installed the Mod; buying late costs nothing. The first-entry achievement awards 50,000 either way. See the Duckov Codex page.
 
 ## Affix Forge Stone
 
-The material for rolling affixes onto gear. Spent when you pick "Affix Forging" at Dingdang.
+Spent when you pick "Affix Forging" at Dingdang.
 
-- **Source**: Dingdang's shop (unlocks at affinity **Lv.10**, up to 5 per restock); about **8%** from arena Bosses,
-  landing wherever that Boss's normal loot lands: the loot crate in standard arena and From Scratch,
-  the ground in Infinite Hell, the body itself in Faction War and Blood Hunt
-- **Cost**: **1** stone per unlocked slot on a re-roll, **2** to lock a slot (unlocking costs nothing, but lock stones are not refunded)
+- **Source**: Dingdang's shop (affinity **Lv.10**, up to 5 per restock); about **8%** from arena Bosses, landing with that Boss's normal loot: loot crate in standard arena and From Scratch, the ground in Infinite Hell, the body in Faction War and Blood Hunt
+- **Cost**: **1** per unlocked slot on a re-roll, **2** to lock a slot (unlocking is free; lock stones aren't refunded)
 - **Stack**: up to 20
 
 See the Affix Forging page.
 
----
-
 ## Relic Egg
 
-An egg of one Boss bloodline. Take it to the Relic Nest to hatch a hatchling that fights alongside you.
+An egg of one Boss bloodline; hatch it at the Relic Nest into a fighting hatchling.
 
-- **Source**: about **4%** direct drop from arena Bosses (lands under the same rule as forge stones,
-  so it varies by mode); or condense one at the Relic Nest for **240** relic souls of that bloodline
+- **Source**: about **4%** from arena Bosses (lands like forge stones); or condense one at the Relic Nest for **240** relic souls of that bloodline
 - **Use**: consumed on hatching
-- **Stack**: **does not stack** - each egg carries its own bloodline, and stacking would lose that
-- **Expedition source**: after surviving a successful Desperate expedition, there is a further **20%** chance of an egg from that hatchling's bloodline; see Relic Nest.
+- **Stack**: **does not stack** - each egg keeps its bloodline
+- **Expedition source**: surviving a successful Desperate expedition adds a **20%** chance of an egg of that bloodline; see Relic Nest.
 
 ::: tip
-Keep eggs in the outer layer of your bag or stash. The hatch page can now find eggs tucked inside containers too, but the outer layer is easier to count.
+Eggs in the outer layer of your bag or stash are easiest to count; the hatch page also finds them inside containers.
 :::
 
 See the Relic Nest page.
 
----
-
 ## Achievement Medal
 
-Opens the achievement panel (or press **L** directly). Free from the base merchant.
+Opens the achievement panel (or press **L**). Free from the base merchant.
 
 - **Stock**: 1 / Reusable
 
----
-
 ## Bloodhunt Transponder
 
-Entry key for Blood Hunt. Carried naked + ticket to trigger the mode.
+Blood Hunt entry key. Carry it naked + ticket.
 
 - **Source**: Base merchant / **Stock**: 5 / **Quality**: Epic / Consumed on entry
 
----
-
 ## Fate Echo Relic
 
-The dedicated key for Fate Echo. Win wave 9 and you get one back, so you can go again.
+Fate Echo's key. Win wave 9 and you get one back.
 
 - **Source**: Base merchant / **Stock**: 5
 - **Price**: 20,000
 - **Consumed**: after confirming Fate Echo entry
 - **Returned**: after a wave-9 victory
 
-Bring your current loadout, a Ticket, and the Relic into BossRush map selection. The Fate Contract confirmation appears after the scene loads. Canceling costs nothing; death, defeat, and an aborted run do not return the consumed Relic. See Fate Echo for full rules.
-
----
+Bring your loadout, a Ticket and the Relic into BossRush map selection; the Fate Contract choice appears after loading. Canceling costs nothing; death, defeat or quitting doesn't return it. See Fate Echo.
 
 ## Zombie Tide Invitation
 
-The **admission ticket** for Zombie Mode: a sealed red invitation with a biohazard mark on the corner.
+Zombie Mode's **admission ticket**.
 
 - **Source**: Base merchant / **Stock**: 5 / **Price**: 20,000
-- **Consumed**: 1 on entering Zombie Mode; refunded if the mode fails to start, not refunded if you fail to extract
+- **Consumed**: 1 on entering Zombie Mode; refunded if the mode fails to start, not if you fail to extract
 - **Stack**: does not stack
 
-See Zombie Mode for full rules.
-
----
+See Zombie Mode.
 
 ## Faction Flag (7 variants)
 
-Determines your faction in Faction War. Consumed on entry.
+Sets your faction in Faction War. Consumed on entry.
 
 - **Random** → 1 of 5 NPC factions / **Scav / USEC / BEAR / Lab / Wolf Pack** → corresponding faction / **Lone Wolf Flag** → Lone Wolf (hostile to all)
 - **Source**: Base merchant / **Stock**: 5 per type
 
-See Faction War for details.
-
----
+See Faction War.
 
 ## Wind-Vane Compass
 
-Fuzhou's old compass, its needle replaced with a tiny wind vane. Right-click on the Sky Islands to read a bearing and rough distance in priority order:
+Right-click on the Sky Islands for a bearing and rough distance, in priority order:
 
-1. While carrying frogspawn: points first to **Frogsong Pool**
-2. Active progression: uncollected **carrier pigeons** -> nearest **current objective** -> post-ending **side paths**
-3. Cleanup phase: **unlit windcrystal lamps** (if carrying a Qinglan Windcrystal), or **unharvested wind crystal clusters**
+1. Carrying frogspawn: **Frogsong Pool** first
+2. Progression: uncollected **carrier pigeons** -> nearest **current objective** -> post-ending **side paths**
+3. Cleanup: **unlit windcrystal lamps** (with a Qinglan Windcrystal), else **unharvested wind crystal clusters**
 
-- **Source**: arrives with your first kept pigeon letter, or rarely in Starworks crates; craft replacements at Fuzhou's dock workbench (Brass Scrap ×4 + Windcrystal Shard ×2) after receiving your first one
-- **Use**: reusable, never stacked; anywhere else it only spins idly
+- **Source**: arrives with your first kept pigeon letter, rarely in Starworks crates; replace it at Fuzhou's dock workbench (Brass Scrap ×4 + Windcrystal Shard ×2)
+- **Use**: reusable, doesn't stack; just spins off the islands
 
 See Sky Islands · Qinglan Archipelago.
-
----
 
 ## Qinglan Homecoming Badge / Windeater Core
 
-The Sky Islands' two keepsakes, one of each per save, sent straight to base storage when granted. **They only do something when carried in your pack on the islands**, and if you fall there they stay behind with the rest of your pack.
+Two Sky Islands keepsakes, one each per save, sent to base storage. **They only work carried in your pack on the islands**, and stay behind with your pack if you fall there.
 
-- **Qinglan Homecoming Badge**: granted when you ring the Homecoming Bell. Carried: Fuzhou's dock refit and Miantai's moss remedy cost **half** (the islanders know it); used on the islands: **pull the line back to Cloudrise Dock** (once per raid, not with enemies nearby, not consumed)
-- **Windeater Core**: granted when you defeat the Windeater. Carried: on night bridges and on the boardwalk before the storm, **a gale only counts as a breeze for you**; after the ending it is also the key for "Call the wind" on Windsong Boardwalk (burn a Qinglan Windcrystal for the Windeater's echo, once per raid; the core is not used up)
-- **Other**: do not stack; they can be sold, but then that use is gone
+- **Qinglan Homecoming Badge**: for ringing the Homecoming Bell. Carried: Fuzhou's dock refit and Miantai's moss remedy at **half** price; used: **pull the line back to Cloudrise Dock** (once per raid, not near enemies, not consumed)
+- **Windeater Core**: for defeating the Windeater. Carried: on night bridges and the pre-storm boardwalk, **a gale only counts as a breeze**; after the ending it's the key for "Call the wind" on Windsong Boardwalk (burn a Qinglan Windcrystal for the Windeater's echo, once per raid; core not used up)
+- **Other**: don't stack; sellable, but then that use is gone
 
 See Sky Islands · Qinglan Archipelago.
 
----
-
 ## Cloudmoss Veil / Remedy-Smoke Fan
 
-Two things for the night's cloud gnats; neither is used up.
+For the night's cloud gnats; neither is used up.
 
-- **Cloudmoss Veil**: a veil Qinghe weaves from cloudmoss with a pinch of stardust. Woven at Qinghe's stove from Cloudmoss Fiber ×3 + Stardust ×1. **Works from your pack on the islands**: gnats can only circle about 1 m off and bite about three times less often. No use button; does not stack
-- **Remedy-Smoke Fan**: the cattail fan Miantai uses on her remedy fire, soaked through with moss smoke. Made at Miantai's mortar from Greenear Sheaf ×3 + Driftwood ×1. Use it on the Qinglan isles (0.3 s): gnats in a cone within about 3.4 m in front of you are knocked down, and those within 6 m are blown back 2.5 m and dazed for 1.2 s; wait a second between sweeps. **Not consumed**; greyed out away from the isles
-- Both can be sold, but then that use is gone
+- **Cloudmoss Veil**: woven at Qinghe's stove from Cloudmoss Fiber ×3 + Stardust ×1. **Works from your pack on the islands**: gnats circle about 1 m off and bite about three times less often. No use button; doesn't stack
+- **Remedy-Smoke Fan**: made at Miantai's mortar from Greenear Sheaf ×3 + Driftwood ×1. Use on the Qinglan isles (0.3 s): gnats in a cone within about 3.4 m are knocked down, those within 6 m are blown back 2.5 m and dazed 1.2 s; 1 s between sweeps. **Not consumed**; greyed out off the isles
+- Both sellable, but then that use is gone
 
 See "Cloud gnats at night" on Sky Islands · Qinglan Archipelago.
 
----
-
 ## Island materials / Qinglan Windcrystal
 
-Materials for the Sky Islands' gathering spots, crafting stations and windcrystal lamps. All of them stack and can be sold; none can be used directly. Each one has somewhere to go on the islands:
+All stack, can be sold, and can't be used directly:
 
-- **Cloudmoss Fiber**: wind lanterns, windward incense, starmoss salve, cloudmoss veils; the boardwalk and post hut lamps; wrapping a clutch of frogspawn at Mirrorwater Temple by night. Hanging Root Wood patches yield 1 more once the wind beacon is calibrated
-- **Greenear Sheaf**: homecoming bentos, windward incense, remedy-smoke fans. Terrace tufts yield 1 more once Qinghe has her planting record back
-- **Driftwood**: wind lanterns, bento firewood, the fan's handle; the boardwalk, temple, post hut and grotto lamps
-- **Brass Scrap**: Qinglan charms, wind-vane compasses, the gnat zapper's cage; the workshop, Bell Court and grotto lamps. Workshop veins yield 1 more once the star lamp is repaired
-- **Windcrystal Shard**: gathered from wind crystal clusters, and now and then from the deeper brass veins; charms, salves and compasses need them; five fuse into a whole **Qinglan Windcrystal** at Fuzhou's dock workbench once the Fallen Star Workshop's star lamp is lit. Boardwalk clusters yield 1 more once the Windeater is gone
-- **Stardust**: an occasional extra from wind crystal clusters from the boardwalk onward, more often at night (22:00–06:00) and at the overlook once the telescope is calibrated; Qinglan charms, cloudmoss veils and the Starfall Overlook lamp need it
-- **Qinglan Windcrystal**: **the wick of the seven windcrystal lamps**. Seven devices are each missing one, and each lamp is something a letter asked for; once lit, the night wind cannot reach you beside it and it burns on every later trip; with ten lights on the isles (the three hearths count as three) the nights stop blowing. Once two lamps are lit, the dock workbench also turns one into a pair of gnat zappers
-- Gathered materials go into your pack and drop at your feet if it is full, never to base storage; crafting and lighting lamps count only what is in your pack
+- **Cloudmoss Fiber**: wind lanterns, windward incense, starmoss salve, cloudmoss veils; boardwalk and post hut lamps; wrapping frogspawn at Mirrorwater Temple by night. Hanging Root Wood patches give 1 more once the wind beacon is calibrated
+- **Greenear Sheaf**: homecoming bentos, windward incense, remedy-smoke fans. Terrace tufts give 1 more once Qinghe has her planting record back
+- **Driftwood**: wind lanterns, bento firewood, the fan's handle; boardwalk, temple, post hut and grotto lamps
+- **Brass Scrap**: Qinglan charms, wind-vane compasses, the gnat zapper's cage; workshop, Bell Court and grotto lamps. Workshop veins give 1 more once the star lamp is repaired
+- **Windcrystal Shard**: from wind crystal clusters, sometimes deeper brass veins; for charms, salves and compasses; five fuse into a **Qinglan Windcrystal** at Fuzhou's dock workbench once the Fallen Star Workshop's star lamp is lit. Boardwalk clusters give 1 more once the Windeater is gone
+- **Stardust**: occasional extra from clusters from the boardwalk on, more at night (22:00–06:00) and at the overlook once the telescope is calibrated; for Qinglan charms, cloudmoss veils and the Starfall Overlook lamp
+- **Qinglan Windcrystal**: **the wick of the seven windcrystal lamps**. Seven devices each lack one, each asked for in a letter; a lit lamp keeps the night wind off nearby and stays lit on later trips; with ten lights on the isles (the three hearths count as three) the nights stop blowing. After two lamps, the dock workbench turns one into a pair of gnat zappers
+- Gathered materials go into your pack, or drop at your feet if full, never to base storage; crafting and lamps count only your pack
 
 See "Gathering, crafting, the isles' lights and the night wind" on Sky Islands · Qinglan Archipelago.

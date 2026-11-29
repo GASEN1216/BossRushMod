@@ -1,7 +1,9 @@
 ## Achievement List
 
 ### Overview
-This mod currently contains 46 achievements across 9 categories. Completing achievements grants cash rewards. Press L (default, configurable) to open the achievement panel and check your progress.
+The mod contains 46 achievements in 9 categories, each paying cash. Press L (default, configurable) for the achievement panel.
+
+[tip] Hidden achievements don't appear in the panel until unlocked.
 
 ### Basic Completion
 - First Steps: Clear a Full Campaign for the first time (Standard+). Reward `$5,000`, difficulty `★`
@@ -15,7 +17,7 @@ This mod currently contains 46 achievements across 9 categories. Completing achi
 - Hell Wave 100: Survive 100 waves in Infinite Hell (Standard+). Reward `$800,000`, difficulty `★★★★★`
 - Hell Wave 200: Survive 200 waves in Infinite Hell (Standard+). Reward `$2,000,000`, difficulty `★★★★★`
 
-[tip] In the arena's War Writ, picking the Relaxed challenge or a Short or Long March means clear, flawless, speedrun and cumulative clear achievements don't count. On Infinite Hell, the Relaxed challenge doesn't count toward Hell wave achievements.
+[tip] War Writ on the Relaxed challenge or a Short / Long March doesn't count for clear, flawless, speedrun or cumulative clear achievements; Relaxed Infinite Hell doesn't count for Hell wave achievements.
 
 ### Cumulative
 - Regular: Clear 10 Full Campaigns in total (Standard+). Reward `$50,000`, difficulty `★★`
@@ -38,8 +40,6 @@ This mod currently contains 46 achievements across 9 categories. Completing achi
 - Time Assassin: Within 2 minutes, clear a Full Campaign or reach Infinite Hell wave 10 (Standard+), or clear From Scratch. Reward `$400,000`, difficulty `★★★★★`
 - Instant Kill (Hidden): Within 1 minute, clear a Full Campaign or reach Infinite Hell wave 10 (Standard+), or clear From Scratch. Reward `$800,000`, difficulty `★★★★★`
 
-[tip] "Instant Kill" is a hidden achievement and will not appear in the achievement panel until unlocked.
-
 ### Boss Kill
 - Dragon Slayer: Defeat the Dragon Descendant for the first time. Reward `$30,000`, difficulty `★★`
 - Perfect Dragon Hunt: Defeat the Dragon Descendant without taking damage. Reward `$200,000`, difficulty `★★★★`
@@ -54,16 +54,12 @@ This mod currently contains 46 achievements across 9 categories. Completing achi
 - Wind Rider: Take flight for the first time using Cloud Soar I. Reward `$50,000`, difficulty `★`
 - Dragon's Wrath: Trigger the Reverse Scale totem effect for the first time. Reward `$80,000`, difficulty `★★`
 
-[tip] "Iron Man" is a hidden achievement and will not appear in the achievement panel until unlocked.
-
 ### Taming (Relic Nest)
 - First Hatch: Hatch your first hatchling at the Relic Nest. Reward `$60,000`, difficulty `★`
 - Bloodline Collector: Unlock 10 bloodline entries. Reward `$200,000`, difficulty `★★★`
 - Every Last One: Unlock 30 bloodline entries. Reward `$600,000`, difficulty `★★★★`
 - The Pale Purple One: Hatch a shiny hatchling. Reward `$300,000`, difficulty `★★★★`
 - A Name on the Stone (Hidden): Carve the first name into the memorial. Reward `$120,000`, difficulty `★★`
-
-[tip] "A Name on the Stone" is a hidden achievement and will not appear in the achievement panel until unlocked.
 
 ### Codex (Duckov Codex)
 - First Entry: Log your first boss in the codex. Reward `$50,000`, difficulty `★`

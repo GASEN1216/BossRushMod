@@ -4,8 +4,8 @@
 - 2026-04-08
 
 ### Main Theme
-- **Mode E Growth Rework**: newly spawned Bosses in Faction War now calculate growth separately, and players now gain their own stacking growth bonus.
+- **Mode E Growth Rework**: new Bosses scale separately, and players get their own growth.
 
 ### Detailed Update Log
-- In Mode E Faction War, newly spawned Bosses now calculate growth separately.
-- Added player growth: each Boss kill grants +0.1% health and damage.
+- Newly spawned Faction War Bosses calculate growth separately.
+- Each Boss kill gives you +0.1% health and damage.

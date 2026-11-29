@@ -2,36 +2,33 @@
 
 ### Release Date
 - 2026-10-15
-- This update adds three new totems (the Headmaster's Roll-Call Ledger, the Bell Keeper's Metronome and the License to Pass the Buck) plus the Tempering Solvent for reforging. Cubs gain behaviors, feeding and petting, NPC affinity is visible as soon as you walk up, and a batch of player-reported issues is fixed, including From Scratch entry, the Duck Cup and the trophy display bonus in the sewer.
+- Three new totems and Tempering Solvent, cub feeding and petting, affinity shown on approach, plus feedback fixes.
 
 ### New
 
-- **Headmaster's Roll-Call Ledger (500106)**: totem. Hit 3 different enemies with weapons within 5 seconds for "Everyone present!": each marked enemy still alive takes bonus damage (20 + 25% of the hit that marked it). 6-second cooldown. Sold by Fuzhou at Cloudrise Dock on the Sky Islands at affinity level 3 for 20000.
-- **Bell Keeper's Metronome (500107)**: totem. During a full-magazine reload a beat bar appears under the crosshair; press reload again while the needle is in the gold window to finish the reload early. Missing the window just reloads at normal speed. 20% bonus drop from the vanilla boss Speedy, or exchange 20 seashells with the Silent Bell Keeper at affinity level 5.
-- **License to Pass the Buck (500109)**: totem. Enemies you hit get a 5-second bomb overhead; whoever the carrier hits next takes the bomb (that can be you). Passing it does not reset the fuse. 12-second cooldown. Sold by Fuzhou at affinity level 3 for 18000.
-- **Tempering Solvent (500108)**: double-click a locked stat in the Reforge screen to spend one bottle and unlock it; the value stays. Sold in Dingdang's shop from affinity level 4; Dingdang gives 2 bottles once at level 6, and players already past level 6 receive them the next time they chat.
-- **Cub behaviors, feeding and petting**:
-  - Switch between Follow, Aggressive and Evasive. Follow (the default) never starts a fight, joins once you or it gets hit, and breaks off 10 seconds after combat. Evasive never fights, takes no damage and regularly clears its negative effects.
-  - Feed picks the cheapest food in your pack for +20 experience and 10% health, once every 10 minutes per cub. Pet gets a line based on its personality.
-  - Kills you make within 30 m of your cub also give it experience. The HUD shows its level, experience progress and behavior.
+- **Headmaster's Roll-Call Ledger (500106)**: totem. Hit 3 different enemies within 5 seconds for "Everyone present!": each surviving marked enemy takes 20 + 25% of the marking hit. 6 s cooldown. Fuzhou at Cloudrise Dock, affinity 3, 20000.
+- **Bell Keeper's Metronome (500107)**: totem. On a full-magazine reload, press reload again while the needle is in the gold window to finish early; missing just reloads normally. 20% bonus drop from Speedy, or 20 seashells from the Silent Bell Keeper at affinity 5.
+- **License to Pass the Buck (500109)**: totem. Enemies you hit get a 5 s bomb; the carrier passes it to whoever it hits next (maybe you), fuse not reset. 12 s cooldown. Fuzhou, affinity 3, 18000.
+- **Tempering Solvent (500108)**: double-click a locked stat in Reforge to spend one and unlock it, value kept. Dingdang sells it from affinity 4 and gives 2 once at level 6 (players past 6 get them next chat).
+- **Cub behaviors, feeding and petting**: Follow (default; joins when hit, stops 10 s after combat) / Aggressive / Evasive (never fights, takes no damage, clears debuffs). Feed picks your cheapest food: +20 XP, 10% health, once per 10 minutes per cub. Your kills within 30 m also give it XP.
 
 ### Improved
 
-- **NPC affinity is always visible**: walk up to a custom duck NPC, Yu Zhi or Dingdang and the Chat option shows the current affinity, for example "Chat (Affinity Lv.3 · 120/300)", or MAX at the top level.
-- **From Scratch explains why you did not get in**: if something is still in your pack, your dog's pack or your deployed cub's pack, or you are still wearing a mask, headset or totem, a message names the item. A ticket kept in the dog's pack is now allowed.
-- **PetNest expeditions**: the Rough tier can no longer kill your cub; only Desperate can. Cards list the cash, souls and loot of a successful trip. Cub damage now scales smoothly with the source Boss instead of capping strong bloodlines at one value.
-- **Viper Dagger**: the five-stack poison burst adds 5% of the target's max health (up to 400 per burst).
+- **NPC affinity is always visible**: the Chat option on custom duck NPCs, Yu Zhi and Dingdang shows affinity, e.g. "Chat (Affinity Lv.3 · 120/300)".
+- **From Scratch explains why you did not get in**: names the blocking item (dog pack, cub pack, mask, headset, totem included); a ticket in the dog's pack is allowed.
+- **PetNest expeditions**: Rough can no longer kill your cub, only Desperate; cards list the rewards; cub damage scales smoothly with the source Boss.
+- **Viper Dagger**: the five-stack poison burst adds 5% of the target's max health (up to 400).
 
 ### Fixed
 
-- Fixed From Scratch falling back to a normal challenge after your first run: items kept in the dog's pack between runs were silently blocking entry, and a failed starter weapon left the mode half-started. The starter weapon now retries with another gun if delivery fails.
-- Fixed Boss Intrusion appearing early in From Scratch; it now waits until wave 6.
-- Fixed the trophy display max-health bonus being wiped when entering the sewer, which also left runs started from the sewer without it.
-- Fixed the Boss order not actually being shuffled (Dragon Descendant, Skyburner Dragon Lord and Phantom Witch always came last); strong Bosses still stay out of the first 20 waves.
-- Fixed Infinite Hell losing the Dragon Lord / Dragon Descendant signature gear, and per-wave cash being truncated or losing remainders.
-- Fixed the Dragon Lord's "My child, protect me!" and its second phase starting together, and Dragon Descendants spamming errors after death.
-- Fixed the Duck Cup sometimes stalling 30 seconds and aborting at start, refund messages not matching the actual result, and arena Bosses idling after their target died.
-- Fixed the Sky Islands refusing entry alongside "no drop on death" mods, and the navigation instrument occasionally being deleted after going into a box or your pack.
-- Fixed the Shadow of the Champion's dashes misbehaving during pause, photo mode or low frame rates, and the sand guards' heavy-attack ground warnings timing incorrectly.
-- Fixed reforging, gifts, refunds and feeding possibly eating items when something went wrong; the items are now returned.
-- After extracting from the Sky Islands, the base ambient lighting is recalculated once, in response to reports of the base turning dark. If it still happens, please send the author the Player.log from the game folder.
+- From Scratch no longer falls back to a normal challenge on your second run; a failed starter weapon retries with another gun.
+- No Boss Intrusion in From Scratch before wave 6.
+- The trophy display max-health bonus survives entering the sewer.
+- The Boss order is actually shuffled (strong Bosses still stay out of the first 20 waves).
+- Infinite Hell no longer loses Dragon Lord / Descendant gear or per-wave cash remainders.
+- The Dragon Lord's "My child, protect me!" no longer fires with its second phase; Dragon Descendants stop spamming errors after death.
+- The Duck Cup no longer stalls 30 s and aborts; refund messages match; arena Bosses no longer idle.
+- Sky Islands entry works with "no drop on death" mods, and the navigation instrument is no longer deleted.
+- Shadow of the Champion dashes behave during pause, photo mode and low frame rates; sand guard heavy-attack warnings are timed right.
+- Reforging, gifts, refunds and feeding return items if something goes wrong.
+- Base ambient lighting is recalculated after extracting from the Sky Islands (for dark-base reports); if it still happens, send the author your Player.log.

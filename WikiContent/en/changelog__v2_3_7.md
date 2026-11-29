@@ -2,21 +2,20 @@
 
 ### Release Date
 - 2026-10-21
-- This update fixes several Zombie Mode issues: waves getting stuck at full kill progress outside the safe zone, the beacon starting a wave twice, Trident and Spread dealing too little damage, and problems cashing out at extraction. Custom NPCs no longer have names permanently hanging over their heads, and Bosses, NPCs and gear now hide outside your vision like their vanilla counterparts.
+- Zombie Mode fixes; custom NPC names tucked away; Bosses, NPCs and gear hide outside your vision.
 
 ### Improved
 
-- **Zombie Mode**: cleaned up lingering purification stars and added recovery for enemies with invalid positions or hit colliders. Recovered enemies keep their remaining health.
-- **Starting ammo description**: the wiki now lists what you actually receive: one stack of normal ammo, with at least 4 rounds for heavy ammo that has a small stack limit or does not stack.
+- **Zombie Mode**: lingering purification stars are cleaned up, and enemies with broken positions or hit colliders recover (keeping their health).
+- **Starting ammo description**: the wiki now lists what you get: one stack of normal ammo, at least 4 rounds of heavy ammo with a small or no stack.
 
 ### Fixed
 
-- Fixed Dingdang, Yu Zhi, Awen and other custom NPC names staying on screen all the time. Names now appear in dialogue, shops and interactions, as in vanilla. This applies to top-down, first-person and third-person views.
-- Fixed custom Bosses, NPCs and gear being visible through walls or fog. The Dragon Lord's and Dragon Descendant's weapons and armor, along with the Sandstorm Champion's clouds and eye lights, hide with them.
-- Fixed the Phantom Witch appearing through fog when her stealth ended.
-- Fixed Zombie Mode waves sometimes refusing to end after reaching the kill target outside the safe zone.
-- Fixed the Zombie Tide Beacon starting a wave twice or interfering with the next use if the wave changed while you were channeling it.
-- Fixed Trident and Spread reducing gun damage an extra time. The rewards keep their original gun-damage penalties.
-- Fixed Zombie extraction sending you back to base when cashing out failed, and sometimes paying you twice after a successful exchange.
-- Fixed some Boss and special-enemy attacks doing no damage when their warning ended, including during frame drops.
-- Fixed harassment projectiles passing through you without hitting, or continuing past their original target point.
+- Dingdang, Yu Zhi, Awen and other custom NPC names no longer stay on screen; like vanilla, they show in dialogue, shops and interactions.
+- Custom Bosses, NPCs and gear (including Dragon Lord / Descendant weapons and the Sandstorm Champion's clouds and eye lights) no longer show through walls or fog; the Phantom Witch no longer shows through fog after stealth.
+- Zombie Mode waves end properly after hitting the kill target outside the safe zone.
+- The Zombie Tide Beacon no longer starts a wave twice if the wave changes mid-channel.
+- Trident and Spread no longer cut gun damage twice (original penalties kept).
+- Zombie extraction no longer sends you home on a failed cash-out or pays twice on success.
+- Some Boss and special-enemy attacks now deal damage when their warning ends, even during frame drops.
+- Harassment projectiles no longer pass through you or fly past their target point.

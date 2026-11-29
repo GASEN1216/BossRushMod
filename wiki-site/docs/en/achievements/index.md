@@ -1,7 +1,11 @@
 # Achievement List
 
 ## Overview
-This mod currently contains 46 achievements across 9 categories. Completing achievements grants cash rewards. Press L (default, configurable) to open the achievement panel and check your progress.
+The mod contains 46 achievements in 9 categories, each paying cash. Press L (default, configurable) for the achievement panel.
+
+::: tip
+Hidden achievements don't appear in the panel until unlocked.
+:::
 
 ## Basic Completion
 | Achievement | Requirement | Reward | Difficulty |
@@ -18,7 +22,7 @@ This mod currently contains 46 achievements across 9 categories. Completing achi
 | Hell Wave 200 | Survive 200 waves in Infinite Hell (Standard+) | $2,000,000 | ★★★★★ |
 
 ::: tip
-In the arena's War Writ, picking the Relaxed challenge or a Short or Long March means clear, flawless, speedrun and cumulative clear achievements don't count. On Infinite Hell, the Relaxed challenge doesn't count toward Hell wave achievements.
+War Writ on the Relaxed challenge or a Short / Long March doesn't count for clear, flawless, speedrun or cumulative clear achievements; Relaxed Infinite Hell doesn't count for Hell wave achievements.
 :::
 
 ## Cumulative
@@ -48,10 +52,6 @@ In the arena's War Writ, picking the Relaxed challenge or a Short or Long March 
 | Time Assassin | Within 2 minutes, clear a Full Campaign or reach Infinite Hell wave 10 (Standard+), or clear From Scratch | $400,000 | ★★★★★ |
 | Instant Kill (Hidden) | Within 1 minute, clear a Full Campaign or reach Infinite Hell wave 10 (Standard+), or clear From Scratch | $800,000 | ★★★★★ |
 
-::: tip
-"Instant Kill" is a hidden achievement and will not appear in the achievement panel until unlocked.
-:::
-
 ## Boss Kill
 | Achievement | Requirement | Reward | Difficulty |
 | --- | --- | --- | --- |
@@ -70,10 +70,6 @@ In the arena's War Writ, picking the Relaxed challenge or a Short or Long March 
 | Wind Rider | Take flight for the first time using Cloud Soar I | $50,000 | ★ |
 | Dragon's Wrath | Trigger the Reverse Scale totem effect for the first time | $80,000 | ★★ |
 
-::: tip
-"Iron Man" is a hidden achievement and will not appear in the achievement panel until unlocked.
-:::
-
 ## Taming (Relic Nest)
 | Achievement | Requirement | Reward | Difficulty |
 | --- | --- | --- | --- |
@@ -82,10 +78,6 @@ In the arena's War Writ, picking the Relaxed challenge or a Short or Long March 
 | Every Last One | Unlock 30 bloodline entries | $600,000 | ★★★★ |
 | The Pale Purple One | Hatch a shiny hatchling | $300,000 | ★★★★ |
 | A Name on the Stone (Hidden) | Carve the first name into the memorial | $120,000 | ★★ |
-
-::: tip
-"A Name on the Stone" is a hidden achievement and will not appear in the achievement panel until unlocked.
-:::
 
 ## Codex (Duckov Codex)
 | Achievement | Requirement | Reward | Difficulty |

@@ -4,96 +4,22 @@
 - 2026-02-10
 
 ### Summary
-- This is one of the major historical milestones of the project.
-- The Dragon King line, flight, reverse scale, achievements, reforging, goblin affinity, gifts, and many persistence systems all became real in this period.
-- This is the point where the mod clearly turned into a combat-plus-progression content pack.
+- A major milestone: the Dragon King line, flight, Reverse Scale, achievements, reforging and goblin affinity all landed here, turning the mod into a combat-plus-progression pack.
 
 ### Main Themes
 - **Dragon King line**: boss, set, drops, sound, phases, flight totem, dash effects.
-- **Reforge line**: Cold Quench Fluid, stat locking, pity logic, persistence, UI, Stat and Variable support.
-- **Achievement line**: system, medal, popup flow, UI work.
+- **Reforge line**: Cold Quench Fluid, stat locking, pity, UI.
+- **Achievement line**: system, medal, popups, page.
 - **Affinity line**: goblin affinity, gift UI, Diamond / Brick Stone, Dingdang Drawing, decay.
 
 ### Source Commit Subjects
-- Set bonus descriptions
-- Fix gun model creation and lookup after game update
-- Fix Boss prefab lookup issues
-- Fix map teleport UI issue
-- Update LocalizationInjector.cs
-- Inject Brick Stone into vending machine
-- Remove redundancy
-- Update DragonKingBoss.cs
-- Singleton achievement asset bucket
-- Achievement Medal
-- Only Float types count as numeric stats
-- Diamond item
-- Update DragonKingSetConfig.cs
-- Persist Lv.5 / Lv.10 long dialogues
-- Spawn hearts on every chat above Affinity Lv.8
-- Custom serializer and deserializer
-- Clamp armor reforge range
-- Save via vanilla Saves.SavesSystem
-- Revise Reverse Scale description
-- Dingdang liked and disliked items
-- NPC gifting UI system
-- Affinity decay
-- Restrict Dingdang's Doodle to Dingdang's affinity gift
-- Dingdang's Doodle
-- Initial Dingdang's Doodle implementation
-- feat(affinity): Optimize goblin affinity discounts
-- Update .gitignore
-- feat(affinity): Implement NPC affinity system
-- Fix sudden-stop bug
-- Heartbreak animation
-- Summon goblin with Brick Stone
-- Goblin spawn scene rules
-- Fixed reforge stats code and cleanup
-- Item factory and Cold Quench Fluid item
-- Only modify visible stat attributes
-- Reforge stat pity safety net
-- Reforge mechanic
-- Prevent nested saves; overwrite reforge
-- Optimize reforge code
-- Support Stat and Variable attributes
-- Dragon Lord BGM + goblin sound effects
-- Goblin idle animations
-- Reforge service UI
-- Persist reforged attributes
-- Reforge system
-- Finalize achievement system
-- Update SteamAchievementPopup.cs
-- Achievement system demo complete
-- Polish achievement page UI
-- Achievement system
-- Dragon King Set dash effect
-- Dragon Lord logic and drops
-- Reverse Scale totem
-- Expand totem slot count
-- Equip Dragon Lord with its armor set
-- Restrict red-eye VFX scope for custom extension
-- Add set effect to Dragon King Set
-- Exclude Dragon King gear from random loot search
-- Dragon King Set
-- Auto-add DuckovItemAgent in EquipmentFactory
-- Drop all gear on death during BossRush
-- Share unified loot blacklist in Mode D
-- Add Dragon Lord exclusive drops
-- Dragon Lord phase 3
-- Refine cloud mist particles; update totem equipment visuals
-- Extract loot blacklist abstraction; add flight totem
-- Merge branch 'dragonKing'
-- Dragon Lord sound effects
-- Fine-tune drop rates
-- Allow shooting while flying
-- Project brief notes
-- Cloud Soar I localization
-- Flight tier 1 Unity assets
-- Add cloud mist VFX to flight
-- Dragon Lord code polish 2
-- Dragon Lord code polish
-- Update .gitignore
-- Initial Dragon Lord code complete
-- Flight system and Cloud Soar I
-- Bullet penetration
-- Test Dragon Lord Solar Dance skill
-- Version commit: 2.1.0
+- New Dragon Lord Boss: three phases, Solar Dance, BGM and sound, wears the Dragon King Set, exclusive drops.
+- New Dragon King Set with a dash set effect; Dragon King gear never appears in random loot.
+- New flight totem Cloud Soar I: cloud mist VFX, shooting allowed while flying.
+- New Reverse Scale totem; more totem slots.
+- New Reforge: Dingdang's service, Cold Quench Fluid locks stats, per-stat pity; armor range clamped; only visible stats change.
+- New achievement system and Achievement Medal.
+- New NPC affinity: goblin discounts, gift UI, Dingdang's likes and dislikes, decay, heartbreak animation; hearts on every chat above Lv.8; Lv.5 / Lv.10 long dialogues play once.
+- New Dingdang's Doodle (affinity gift only) and Diamond; Brick Stone in the vending machine summons the goblin.
+- Dying during BossRush drops all gear; Mode D shares the loot blacklist.
+- Bullet penetration; fixed sudden stops, gun model and Boss prefab lookup after game updates, and the map teleport UI.
