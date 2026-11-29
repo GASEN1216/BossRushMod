@@ -12,6 +12,8 @@
 //     与点燃几率、放大射程。放在 Init 之前而不是 ShootOneBullet 之后，是因为丧尸模式奖励、云蚋预判、半掩体修复
 //     都挂在 Init 后置上：先改好，它们叠的加成留得住、读到的射程也是真的。
 // 声音：ZhurongRuntime 的持续火声在响时，官方逐发枪声不再播；没响（文件缺失、非主角持有）时照常播官方枪声。
+// 镜头：TransToFire 前置记下「主角手上的祝融这一帧出弹」，CameraShaker.Shake 前置跳过这一帧的后坐类冲击
+//   （官方逐发 0.07 的顿挫），由 ZhurongRuntime 开喷期间的持续低震代替；按帧号判断，前置之后哪里抛异常也只影响这一帧。
 // 补丁类由 AlwaysOnRuntimeHooks 逐类挂载，HarmonyBindingSelfCheck 启动期核对。
 // ============================================================================
 
@@ -127,6 +129,7 @@ namespace BossRush
             private static void Prefix(ItemAgent_Gun __instance)
             {
                 if (__instance == null || !ZhurongCombat.IsZhurong(__instance.Item)) return;
+                ZhurongRuntime.MarkShot(__instance);
                 try
                 {
                     ZhurongCombat.ApplyAmmoProfile(__instance.Item, ZhurongCombat.ResolveLoadedBulletType(__instance.GunItemSetting));
@@ -135,6 +138,17 @@ namespace BossRush
                 {
                     ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " 开火前切弹种档失败: " + e.Message);
                 }
+            }
+        }
+
+        [HarmonyPatch(typeof(CameraShaker), "Shake")]
+        private static class ShotShakePatch
+        {
+            // 全游戏每次镜头冲击都会经过这里：不是后坐类、或这一帧祝融没出弹，第一行就放行。
+            [HarmonyPrefix]
+            private static bool Prefix(CameraShaker.CameraShakeTypes shakeType)
+            {
+                return shakeType != CameraShaker.CameraShakeTypes.recoil || !ZhurongRuntime.SuppressesShotShake;
             }
         }
 

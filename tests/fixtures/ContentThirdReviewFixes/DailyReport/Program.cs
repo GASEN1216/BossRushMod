@@ -149,10 +149,11 @@ partial class Program
         Reload();
         DailyReportRewards.Reject = false;
         DailyReportService.TryRedeliverPendingMilestones();
-        Check(DailyReportRewards.DailyDelivered.Count == 1
+        Check(DailyReportRewards.DailyDelivered.Count == 2
             && DailyReportRewards.DailyDelivered[0] == "2/99/1/1"
+            && DailyReportRewards.DailyDelivered[1] == "2/99/2/2"
             && DailyReportPersistence.Current.PeriodClaimedMask == 0,
-            "daily debt survives a missed day with its original identity and never marks milestone claims");
+            "daily debt survives a missed day with its original identity, the missed day is auto-signed with its own gift, and neither marks milestone claims");
 
         Reset(1, 6, 6, 7);
         DailyReportService.SignInAndClaim();
@@ -167,6 +168,172 @@ partial class Program
             "missing daily gift watermark retains the legacy default");
     }
 
+    // 2026-11-29 照星露谷：签过一次后漏签的那天由报童代签，不再清零；奖品攒在报箱里，下次打开报纸才寄出。
+    static void AutoSign()
+    {
+        Reset(1, 0, 0, 1);
+        DailyReportService.DebugAdvanceGameSeconds(DailyReportTuning.GameSecondsPerDay);
+        Check(DailyReportPersistence.Current.DayIndex == 2 && DailyReportPersistence.Current.PeriodSignedCount == 0
+            && DailyReportPersistence.Current.LastSignedDayIndex == 0 && DailyReportPersistence.Current.PendingMilestones.Count == 0,
+            "a save that never signed is not auto-signed");
+
+        Reset(1, 1, 1, 2);
+        for (int i = 0; i < 10; i++) DailyReportService.DebugAdvanceGameSeconds(DailyReportTuning.GameSecondsPerDay);
+        var current = DailyReportPersistence.Current;
+        Check(current.DayIndex == 12 && current.PeriodSignedCount == 11 && current.LastSignedDayIndex == 11 && current.TotalSignedDays == 10,
+            "ten unattended days are each auto-signed in order");
+        Check(current.PendingMilestones.FindAll(debt => debt.IsDaily).Count == DailyReportTuning.MaxMailboxDailyGifts
+            && current.PendingMilestones.FindAll(debt => !debt.IsDaily).Count == 1,
+            "mailbox holds at most seven daily gifts while the milestone still queues");
+        Check(DailyReportRewards.DailyAttempts == 0 && DailyReportRewards.Attempts == 0, "auto-sign only queues; nothing ships until the paper is opened");
+        Reload();
+        DailyReportService.TryRedeliverPendingMilestones();
+        Check(DailyReportRewards.DailyDelivered.Count == DailyReportTuning.MaxMailboxDailyGifts
+            && DailyReportRewards.DailyDelivered[0] == "2/99/2/2"
+            && DailyReportRewards.Delivered.Count == 1 && DailyReportRewards.Delivered[0] == "5/99/7/7"
+            && DailyReportService.IsMilestoneClaimed(DailyReportPersistence.Current, 7)
+            && DailyReportPersistence.Current.PendingMilestones.Count == 0,
+            "opening the paper ships the queued gifts and the auto-signed milestone with its own sign day");
+        DailyReportService.DebugAdvanceGameSeconds(DailyReportTuning.GameSecondsPerDay);
+        Check(DailyReportPersistence.Current.PendingMilestones.FindAll(debt => debt.IsDaily).Count == 1,
+            "an emptied mailbox takes daily gifts again");
+
+        Reset(1, 30, 30, 31, (1 << 6) | (1 << 14) | (1 << 23) | (1 << 29));
+        DailyReportService.DebugAdvanceGameSeconds(DailyReportTuning.GameSecondsPerDay);
+        Check(DailyReportPersistence.Current.PeriodIndex == 2 && DailyReportPersistence.Current.PeriodSignedCount == 1
+            && DailyReportPersistence.Current.PeriodClaimedMask == 0,
+            "auto-sign on a full wall turns the page like a manual check-in");
+        MailboxCap();
+        LimitedRedelivery();
+        FairRedeliveryAndCurrentSignIn();
+    }
+
+    static int PendingDaily() { return DailyReportPersistence.Current.PendingMilestones.FindAll(debt => debt.IsDaily).Count; }
+    static int PendingMilestone() { return DailyReportPersistence.Current.PendingMilestones.FindAll(debt => !debt.IsDaily).Count; }
+
+    // CR-2026-11-29-009 复审：报箱上限 7 份只管代签；玩家亲手签到那天的小礼一定入队，投递一直失败也不吞。
+    static void MailboxCap()
+    {
+        Reset(1, 0, 0, 1);
+        DailyReportRewards.Reject = true;
+        for (int day = 1; day <= 9; day++)
+        {
+            var signed = DailyReportService.SignInAndClaim();
+            Check(signed.Outcome == DailyReportSignInOutcome.Success
+                && DailyReportPersistence.Current.PendingMilestones.Exists(debt => debt.IsDaily && debt.SignDayIndex == day),
+                "manual check-in on day " + day + " always queues its own gift");
+            DailyReportService.DebugAdvanceGameSeconds(DailyReportTuning.GameSecondsPerDay);
+        }
+        var current = DailyReportPersistence.Current;
+        Check(PendingDaily() == 9 && PendingMilestone() == 1 && current.TotalSignedDays == 9 && current.LastDailyRewardDayIndex == 9,
+            "failed deliveries never swallow a manual daily gift, even past seven; the milestone still queues");
+        DailyReportService.DebugAdvanceGameSeconds(DailyReportTuning.GameSecondsPerDay);
+        Check(PendingDaily() == 9 && DailyReportPersistence.Current.TotalSignedDays == 10
+            && DailyReportPersistence.Current.LastDailyRewardDayIndex == 10,
+            "an auto-signed day on top of a full mailbox still respects the seven-gift cap");
+        Reload();
+        DailyReportRewards.Reject = false;
+        DailyReportService.TryRedeliverPendingMilestones();
+        Check(DailyReportRewards.DailyDelivered.Count == 9
+            && DailyReportRewards.DailyDelivered[0] == "2/99/1/1" && DailyReportRewards.DailyDelivered[8] == "2/99/9/9"
+            && DailyReportRewards.Delivered.Count == 1 && DailyReportRewards.Delivered[0] == "5/99/7/7"
+            && DailyReportPersistence.Current.PendingMilestones.Count == 0,
+            "the kept manual gifts ship once with their own sign days");
+        var after = DailyReportService.SignInAndClaim();
+        Check(after.Outcome == DailyReportSignInOutcome.Success && DailyReportRewards.DailyDelivered.Count == 10,
+            "the next manual gift ships straight away");
+    }
+
+    // CR-2026-11-29-009 及复审：一次打开最多试寄 MaxDeliveriesPerOpen 件（按尝试算，全失败也只试这么多）；没轮到的留在欠奖里下次接着寄，不丢不重。
+    static void LimitedRedelivery()
+    {
+        Check(DailyReportTuning.MaxDeliveriesPerOpen == 12, "one open tries at most twelve debts");
+        Reset(1, 1, 1, 2);
+        for (int i = 0; i < 60; i++) DailyReportService.DebugAdvanceGameSeconds(DailyReportTuning.GameSecondsPerDay);
+        Check(PendingDaily() == DailyReportTuning.MaxMailboxDailyGifts && PendingMilestone() == 8
+            && DailyReportPersistence.Current.PeriodIndex == 3,
+            "two unattended periods queue seven gifts and eight milestones");
+        Reload();
+        DailyReportRewards.Reject = true;
+        int before = DailyReportRewards.Attempts + DailyReportRewards.DailyAttempts;
+        DailyReportService.TryRedeliverPendingMilestones();
+        Check(DailyReportRewards.Attempts + DailyReportRewards.DailyAttempts - before == DailyReportTuning.MaxDeliveriesPerOpen
+            && DailyReportPersistence.Current.PendingMilestones.Count == 15,
+            "when every delivery fails, one open still tries only twelve debts and keeps them all");
+        DailyReportRewards.Reject = false;
+        Reload();
+        DailyReportRewards.RejectQuality = 5;
+        int rejectedInWindow = 0;
+        var queue = DailyReportPersistence.Current.PendingMilestones;
+        for (int i = 0; i < DailyReportTuning.MaxDeliveriesPerOpen && i < queue.Count; i++) if (queue[i].Quality == 5) rejectedInWindow++;
+        DailyReportService.TryRedeliverPendingMilestones();
+        int firstOpen = DailyReportRewards.DailyDelivered.Count + DailyReportRewards.Delivered.Count;
+        Check(rejectedInWindow > 0 && firstOpen == DailyReportTuning.MaxDeliveriesPerOpen - rejectedInWindow
+            && DailyReportPersistence.Current.PendingMilestones.Count == 15 - firstOpen
+            && DailyReportPersistence.Current.PendingMilestones.Exists(debt => debt.Quality == 5),
+            "the first open stops after twelve tries; an undeliverable debt costs one try and stays queued");
+        Reload();
+        DailyReportRewards.RejectQuality = 0;
+        DailyReportService.TryRedeliverPendingMilestones();
+        var shipped = new HashSet<string>(DailyReportRewards.DailyDelivered);
+        shipped.UnionWith(DailyReportRewards.Delivered);
+        Check(DailyReportRewards.DailyDelivered.Count == DailyReportTuning.MaxMailboxDailyGifts
+            && DailyReportRewards.Delivered.Count == 8 && shipped.Count == 15
+            && DailyReportPersistence.Current.PendingMilestones.Count == 0,
+            "the next open ships the rest: every debt arrives exactly once across reloads");
+        int attempts = DailyReportRewards.Attempts + DailyReportRewards.DailyAttempts;
+        DailyReportService.TryRedeliverPendingMilestones();
+        Check(DailyReportRewards.Attempts + DailyReportRewards.DailyAttempts == attempts,
+            "a drained mailbox sends nothing more");
+    }
+
+    static void FairRedeliveryAndCurrentSignIn()
+    {
+        Reset(4, 6, 96, 97);
+        DailyReportData data = DailyReportPersistence.Current;
+        for (int day = 1; day <= 12; day++)
+        {
+            data.PendingMilestones.Add(new DailyReportMilestoneDebt
+            {
+                PeriodIndex = 1, Slot = day, SignDayIndex = day, Quality = DailyReportTuning.DailyGiftQuality,
+                Seed = 99, IsDaily = true,
+            });
+        }
+        data.PendingMilestones.Add(new DailyReportMilestoneDebt
+        {
+            PeriodIndex = 2, Slot = 7, SignDayIndex = 37, Quality = 8, Seed = 99,
+        });
+        Reload();
+        DailyReportRewards.RejectQuality = DailyReportTuning.DailyGiftQuality;
+        DailyReportService.TryRedeliverPendingMilestones();
+        Check(DailyReportRewards.DailyAttempts == 12 && DailyReportRewards.Attempts == 0
+            && DailyReportPersistence.Current.PendingMilestones.Count == 13,
+            "an entire failed first batch consumes its budget while preserving all debts");
+
+        DailyReportService.TryRedeliverPendingMilestones();
+        Check(DailyReportRewards.DailyAttempts == 23 && DailyReportRewards.Attempts == 1
+            && DailyReportRewards.Delivered.Count == 1 && DailyReportRewards.Delivered[0] == "8/99/37/7"
+            && PendingDaily() == 12,
+            "the next open reaches the ready tail without dropping a failed head debt");
+
+        int attemptsBeforeSigning = DailyReportRewards.Attempts + DailyReportRewards.DailyAttempts;
+        DailyReportSignInResult result = DailyReportService.SignInAndClaim();
+        Check(result.Outcome == DailyReportSignInOutcome.Success && result.HitMilestone
+            && result.MilestoneQuality == 8 && !result.MilestonePending && result.DailyGiftPending
+            && DailyReportRewards.Delivered.Count == 2 && DailyReportRewards.Delivered[1] == "8/99/97/7"
+            && DailyReportPersistence.Current.PendingMilestones.Exists(debt => debt.IsDaily && debt.SignDayIndex == 97)
+            && DailyReportRewards.Attempts + DailyReportRewards.DailyAttempts - attemptsBeforeSigning == 12,
+            "manual check-in tries today's milestone and gift first within the same budget and reports each outcome");
+
+        Reload();
+        DailyReportRewards.RejectQuality = 0;
+        DailyReportService.TryRedeliverPendingMilestones();
+        DailyReportService.TryRedeliverPendingMilestones();
+        Check(DailyReportPersistence.Current.PendingMilestones.Count == 0
+            && DailyReportRewards.DailyDelivered.Count == 13 && DailyReportRewards.Delivered.Count == 2,
+            "recovery delivers every remaining gift once across reloads");
+    }
+
     static void Main()
     {
         Reset(1, 7, 7, 8);
@@ -175,8 +342,9 @@ partial class Program
         Check(DailyReportRewards.Attempts == 1 && DailyReportPersistence.Current.PendingMilestones.FindAll(debt => !debt.IsDaily).Count == 1,
             "legacy unpaid milestone becomes an independent persisted debt");
         DailyReportService.DebugAdvanceGameSeconds(DailyReportTuning.GameSecondsPerDay);
-        Check(DailyReportPersistence.Current.DayIndex == 9 && DailyReportPersistence.Current.PeriodSignedCount == 0
-            && DailyReportPersistence.Current.PendingMilestones.FindAll(debt => !debt.IsDaily).Count == 1, "streak reset preserves the earned reward");
+        Check(DailyReportPersistence.Current.DayIndex == 9 && DailyReportPersistence.Current.PeriodSignedCount == 8
+            && DailyReportPersistence.Current.LastSignedDayIndex == 8
+            && DailyReportPersistence.Current.PendingMilestones.FindAll(debt => !debt.IsDaily).Count == 1, "missed day is auto-signed (no reset) and keeps the earned reward");
         Reload();
         DailyReportRewards.Reject = false;
         DailyReportService.TryRedeliverPendingMilestones();
@@ -281,6 +449,7 @@ partial class Program
         Check(DailyReportCodec.Decode("{\"schemaVersion\":1,\"pendingMilestoneCount\":2147483647}") == null,
             "unbounded declared debt count fails closed before iteration");
         DailyGifts();
+        AutoSign();
         Playability();
         PresentationAndMailbox();
         Console.WriteLine("DailyReport regression checks=" + checks);

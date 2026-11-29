@@ -24,6 +24,9 @@ namespace BossRush
             bool filterDontDropOnDead,
             InteractableLootbox __result)
         {
+            // BossRush 本波 Boss 的官方尸体箱按源 Item 精确配对标记（扫箱令 / 垃圾桶认得它，旁边的箱子不受牵连）
+            BossRushLootboxUtility.NoteCorpseLootboxCreated(item, __result);
+
             ModBehaviour inst = ModBehaviour.Instance;
             if (inst == null || __result == null)
             {

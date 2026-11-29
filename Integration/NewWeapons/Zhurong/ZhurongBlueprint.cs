@@ -14,11 +14,14 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Duckov;
 using Duckov.Economy;
+using Duckov.Economy.UI;
 using Duckov.UI;
 using HarmonyLib;
 using ItemStatsSystem;
 using ItemStatsSystem.Items;
+using SodaCraft.StringUtilities;
 using UnityEngine;
 
 namespace BossRush
@@ -188,51 +191,74 @@ namespace BossRush
         }
     }
 
-    /// <summary>
-    /// 小明（Merchant_Ming）货架上的补货：交过任务、配方还没登记时摆一张蓝图，登记后撤下。
-    /// 条目只在内存里追加（口径同售货机上的收藏册）；官方商店存档会顺带记下它的库存，没装 Mod 时官方按 TypeID 对不上、直接忽略。
-    /// </summary>
+    /// <summary>打开小明货架时按本槽事实补一张蓝图，沿用官方库存刷新与商店 UI。</summary>
     internal static class ZhurongBlueprintShop
     {
         internal const string MingMerchantId = "Merchant_Ming";
         internal const int MaxStock = 1;
 
-        /// <summary>小明的模块每 2 秒在基地调一次。</summary>
-        internal static void Sync(bool wanted)
+        private static StockShop mingShop;
+
+        private static void SyncOpeningShop(StockShop shop)
         {
-            StockShop[] shops = ObjectCache.GetStockShops();
-            if (shops == null) return;
-            for (int i = 0; i < shops.Length; i++)
+            if (mingShop != shop)
             {
-                StockShop shop = shops[i];
-                if (shop == null || shop.entries == null || shop.Busy || shop.MerchantID != MingMerchantId) continue;
-                try
-                {
-                    int index = shop.entries.FindIndex(e => e != null && e.ItemTypeID == ZhurongBlueprint.TypeId);
-                    if (!wanted)
-                    {
-                        if (index >= 0) shop.entries.RemoveAt(index);
-                        continue;
-                    }
-                    // 商店按 TypeID 取 prefab 算价、实例化：没注册的号挂上去是空条目。
-                    if (index >= 0 || !ZhurongBlueprint.EnsureRuntimeRegistration()) continue;
-                    StockShopDatabase.ItemEntry itemEntry = new StockShopDatabase.ItemEntry();
-                    itemEntry.typeID = ZhurongBlueprint.TypeId;
-                    itemEntry.maxStock = MaxStock;
-                    itemEntry.forceUnlock = true;
-                    itemEntry.priceFactor = ZhurongBlueprint.ShopPriceFactor;
-                    itemEntry.possibility = 1f;
-                    itemEntry.lockInDemo = false;
-                    StockShop.Entry wrapped = new StockShop.Entry(itemEntry);
-                    wrapped.CurrentStock = MaxStock;
-                    wrapped.Show = true;
-                    shop.entries.Insert(0, wrapped);
-                }
-                catch (Exception e)
-                {
-                    ModBehaviour.DevLog(ZhurongBlueprint.LogPrefix + "[WARNING] 小明货架补货失败: " + e.Message);
-                }
+                ResetStaticCaches();
+                mingShop = shop;
             }
+            if (shop.entries == null) return;
+
+            int index = shop.entries.FindIndex(e => e != null && e.ItemTypeID == ZhurongBlueprint.TypeId);
+            if (!ZhurongMingQuest.WantsBlueprintRestock)
+            {
+                if (index >= 0) shop.entries.RemoveAt(index);
+                return;
+            }
+            if (index >= 0 || !ZhurongBlueprint.EnsureRuntimeRegistration()) return;
+
+            var itemEntry = new StockShopDatabase.ItemEntry
+            {
+                typeID = ZhurongBlueprint.TypeId,
+                maxStock = MaxStock,
+                forceUnlock = true,
+                priceFactor = ZhurongBlueprint.ShopPriceFactor,
+                possibility = 1f,
+                lockInDemo = false
+            };
+            var entry = new StockShop.Entry(itemEntry);
+            entry.CurrentStock = MaxStock;
+            entry.Show = true;
+            shop.entries.Insert(0, entry);
+        }
+
+        [HarmonyPatch(typeof(StockShop), "ShowUI")]
+        private static class MingShopOpenPatch
+        {
+            [HarmonyPrefix]
+            private static void Prefix(StockShop __instance)
+            {
+                if (__instance == null || __instance.MerchantID != MingMerchantId) return;
+                try { SyncOpeningShop(__instance); }
+                catch (Exception e) { ModBehaviour.DevLog(ZhurongBlueprint.LogPrefix + " 小明开店同步失败：" + e.Message); }
+            }
+        }
+
+        /// <summary>解除配方补货、切图、切槽和卸载均摘除条目，买卖持有的原 Entry 引用仍可完成。</summary>
+        internal static void ResetStaticCaches()
+        {
+            StockShop shop = mingShop;
+            mingShop = null;
+            if (shop == null || shop.entries == null) return;
+            int index = shop.entries.FindIndex(e => e != null && e.ItemTypeID == ZhurongBlueprint.TypeId);
+            if (index < 0) return;
+            shop.entries.RemoveAt(index);
+
+            try
+            {
+                StockShopView view = StockShopView.Instance;
+                if (view != null && view.Target == shop) view.Close();
+            }
+            catch (Exception e) { ModBehaviour.DevLog(ZhurongBlueprint.LogPrefix + " 小明货架关闭失败：" + e.Message); }
         }
     }
 
@@ -249,8 +275,9 @@ namespace BossRush
             private static bool Prefix(string formulaID)
             {
                 if (formulaID != ZhurongBlueprint.FormulaId) return true;
-                // 不进官方 Crafting/UnlockedFormulaIDs；也不广播 OnFormulaUnlocked（唯一订阅者是官方数据上报）。
-                if (CraftingManager.Instance != null) ZhurongMingQuest.TryUnlockFormula();
+                // 工作台登记按钮由自己的资产事务处理；保留其它调用方直接解锁的兼容入口。
+                if (CraftingManager.Instance != null && !ZhurongMingQuest.TryUnlockFormula())
+                    Debug.LogWarning(ZhurongBlueprint.LogPrefix + "配方登记没写进本槽存档，喷火器配方仍未解锁；交过任务的话小明货架会补一张蓝图");
                 return false;
             }
         }
@@ -266,29 +293,55 @@ namespace BossRush
             }
         }
 
-        /// <summary>官方登记按钮先解锁、再无条件销毁蓝图：Mod 事实写不进去时先拦下，蓝图留在槽里。</summary>
+        /// <summary>只接管祝融蓝图的提交。原件保存成功后消费，成功反馈沿用官方登记界面。</summary>
         [HarmonyPatch(typeof(FormulasRegisterView), "OnSubmitButtonClicked")]
         private static class RegisterBlueprintPatch
         {
             private static readonly PropertyInfo SubmitSlotProperty = AccessTools.Property(typeof(FormulasRegisterView), "SubmitItemSlot");
+            private static readonly PropertyInfo NotificationFormatProperty = AccessTools.Property(typeof(FormulasRegisterView), "FormulaUnlockedNotificationFormat");
+            private static readonly MethodInfo IndicateSuccessMethod = AccessTools.Method(typeof(FormulasRegisterView), "IndicateSuccess");
 
             [HarmonyPrefix]
             private static bool Prefix(FormulasRegisterView __instance)
             {
+                Slot slot;
+                Item blueprint;
                 try
                 {
-                    Slot slot = SubmitSlotProperty != null ? SubmitSlotProperty.GetValue(__instance, null) as Slot : null;
-                    Item content = slot != null ? slot.Content : null;
-                    if (content == null || FormulasRegisterView.GetFormulaID(content) != ZhurongBlueprint.FormulaId) return true;
-                    if (ZhurongMingQuest.FormulaUnlocked || ZhurongMingQuest.CanUnlockFormulaNow) return true;
-                    NotificationText.Push(L10n.T("这张蓝图这会儿登记不上，过一会儿再试。", "This blueprint can't be registered right now. Try again in a moment."));
-                    return false;
+                    slot = SubmitSlotProperty != null ? SubmitSlotProperty.GetValue(__instance, null) as Slot : null;
+                    blueprint = slot != null ? slot.Content : null;
+                    if (blueprint == null || blueprint.TypeID != ZhurongBlueprint.TypeId) return true;
                 }
                 catch (Exception e)
                 {
-                    ModBehaviour.DevLog(ZhurongBlueprint.LogPrefix + "登记前检查失败: " + e.Message);
+                    ModBehaviour.DevLog(ZhurongBlueprint.LogPrefix + " 登记槽读取失败：" + e.Message);
                     return true;
                 }
+
+                try
+                {
+                    if (ZhurongMingQuest.FormulaUnlocked) return false;
+                    ZhurongFormula.EnsureInjected();
+                    if (ZhurongFormula.IsInjected && ZhurongMingQuest.TryRegisterBlueprint(__instance, slot, blueprint))
+                    {
+                        ShowSuccess(__instance);
+                        return false;
+                    }
+
+                    NotificationText.Push(L10n.T("这张蓝图这会儿登记不上，过一会儿再试。", "This blueprint can't be registered right now. Try again in a moment."));
+                }
+                catch (Exception e) { Debug.LogWarning(ZhurongBlueprint.LogPrefix + " 蓝图登记通知失败：" + e.Message); }
+                return false;
+            }
+
+            private static void ShowSuccess(FormulasRegisterView view)
+            {
+                if (IndicateSuccessMethod != null) IndicateSuccessMethod.Invoke(view, null);
+                string format = NotificationFormatProperty != null ? NotificationFormatProperty.GetValue(view, null) as string : null;
+                if (string.IsNullOrEmpty(format)) return;
+                ItemMetaData data = ItemAssetsCollection.GetMetaData(ZhurongConfig.TypeId);
+                string message = StringExtensions.Format(format, new { itemDisplayName = data.DisplayName });
+                StrongNotification.Push(new StrongNotificationContent(message, "", data.icon));
             }
         }
     }

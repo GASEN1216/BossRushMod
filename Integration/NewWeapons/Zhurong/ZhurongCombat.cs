@@ -83,7 +83,30 @@ namespace BossRush
             if (!IsZhurong(gunItem) || gunItem.Stats == null || bulletTypeId <= 0) return;
             Stat shotCount = gunItem.Stats.GetStat("ShotCount");
             float streams = ZhurongConfig.ProfileFor(bulletTypeId).Streams;
-            if (shotCount != null && !Mathf.Approximately(shotCount.BaseValue, streams)) shotCount.BaseValue = streams;
+            if (shotCount == null || Mathf.Approximately(shotCount.BaseValue, streams)) return;
+            shotCount.BaseValue = streams;
+            // 丧尸散射卡按「目标股数 − 当时的股数」固化了增量；基础股数一变（换弹 3 ↔ 5）就请它按现有入口重算，
+            // 否则小弹领卡换大弹会变 7 股、大弹领卡换小弹只剩 3 股（CR-2026-11-29-004）
+            ZombieModeRuntimeModule.RequestProjectileSpreadRebuild(gunItem);
+        }
+
+        /// <summary>官方 ShootOneBullet 给主角的每股射程是 BulletDistance + 0.4 米（ItemAgent_Gun，主角不乘 1.05）。</summary>
+        internal const float OfficialPlayerDistancePadding = 0.4f;
+
+        /// <summary>弹种与瞄准对射程的放大倍数（小弹腰射为 1）。判定（AdjustStream）与画面（StreamReach）共用。</summary>
+        internal static float RangeScale(ZhurongAmmoProfile profile, bool inAds)
+        {
+            float rangeScale = profile.Range / ZhurongConfig.SmallProfile.Range;
+            if (inAds) rangeScale *= ZhurongConfig.AdsRangeMultiplier;
+            return rangeScale;
+        }
+
+        /// <summary>每股火实际飞多远：与官方 ShootOneBullet + AdjustStream 拼出的 context.distance 一致，画面按它画火头（CR-2026-11-29-005）。</summary>
+        internal static float StreamReach(ItemAgent_Gun agent, ZhurongAmmoProfile profile)
+        {
+            float distance = agent.BulletDistance + OfficialPlayerDistancePadding;
+            float rangeScale = RangeScale(profile, agent.IsInAds);
+            return rangeScale > 1.001f ? distance * rangeScale : distance;
         }
 
         /// <summary>当前该按哪种弹显示与结算：优先已装进弹仓的弹，其次目标弹种。</summary>
@@ -117,8 +140,7 @@ namespace BossRush
             float igniteChance = agent.BuffChance;
             if (context.buff != null && context.buffChance > 0f && context.buffChance < igniteChance) context.buffChance = igniteChance;
 
-            float rangeScale = profile.Range / ZhurongConfig.SmallProfile.Range;
-            if (agent.IsInAds) rangeScale *= ZhurongConfig.AdsRangeMultiplier;
+            float rangeScale = RangeScale(profile, agent.IsInAds);
             if (rangeScale > 1.001f)
             {
                 context.distance *= rangeScale;

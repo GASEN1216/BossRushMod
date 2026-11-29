@@ -2,7 +2,7 @@
 
 ### Affinity System
 
-10 levels for Dingdang, Yu Zhi, the six Sky Islands residents, and Old Zha. Chat daily, give gifts, and unlock services, discounts, or story lines.
+10 levels for Dingdang, Yu Zhi, the six Sky Islands residents, and Old Zha. Chat when you drop by, give a gift when you find something they like, and unlock services, discounts, or story lines. No need to show up every day.
 
 #### Level Thresholds
 
@@ -13,7 +13,8 @@
 
 - **Daily chat**: Dingdang +40 / Yu Zhi, Sky Islands residents & Old Zha +30 (once/day)
 - **Liked gift**: +80 / **Neutral gift**: +20 / **Disliked**: -40 (Yu Zhi -60 for Brick Stone)
-- **Diamond Ring or Crown**: +500 / **Birthday Cake**: +150
+- **Gift allowance**: each NPC takes at most 2 gifts a week, on any days, one per day. Open an NPC in the affinity tab to see "Gifts this week: n/2" and, once full, how many days until the next one. A week is 7 in-game days.
+- **Diamond Ring or Crown**: +500 (a Diamond Ring doesn't use up the weekly gift allowance) / **Birthday Cake**: +150
 
 #### Gift Notes
 
@@ -30,7 +31,11 @@ Walk up to Dingdang, Yu Zhi, the courier or the residents of Sky Island and Tide
 
 #### Decay
 
-Skip a day (no chat or gift) = **-15 Affinity** next day. Don't neglect your NPCs.
+Slow and quiet. A day with no chat or gift costs **-2 Affinity** the next day; one chat makes it back, and nothing pops up to nag you.
+
+- **Max level (Lv.10) never decays**
+- Never drops below the highest affinity story you have already seen
+- A spouse never drops below the follow threshold
 
 #### Per-Level Unlocks
 

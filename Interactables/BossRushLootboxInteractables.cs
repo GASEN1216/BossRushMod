@@ -62,7 +62,7 @@ namespace BossRush
         }
     }
 
-    internal static class BossRushLootboxUtility
+    internal static partial class BossRushLootboxUtility
     {
         private static readonly List<BossRushLootboxMarker> MarkedLootboxMarkers = new List<BossRushLootboxMarker>();
         private static readonly Collider[] NearbyLootboxHits = new Collider[128];

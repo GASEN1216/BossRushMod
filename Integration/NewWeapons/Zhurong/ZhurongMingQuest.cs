@@ -12,6 +12,10 @@
 
 using System;
 using Duckov.Quests;
+using Duckov.UI;
+using Duckov.Utilities;
+using ItemStatsSystem;
+using ItemStatsSystem.Items;
 using Saves;
 using UnityEngine;
 
@@ -23,7 +27,6 @@ namespace BossRush
         private const string NameKey = "BossRush_Zhurong_MingQuest_Name";
         private const string DescriptionKey = "BossRush_Zhurong_MingQuest_Description";
         private const string LogTag = "[ZhurongMingQuest]";
-        private const float ShopSyncInterval = 2f;
         private const float FormulaRetryInterval = 2f;
 
         private static ZhurongMingQuest current;
@@ -33,7 +36,7 @@ namespace BossRush
         private QuestGiver ming;
         private int openedSlot = -1;
         private bool committing, deliveryActive;
-        private float nextMingAttempt, nextShopSync, nextFormulaAttempt;
+        private float nextMingAttempt, nextFormulaAttempt;
 
         public override string ModuleName { get { return "ZhurongMingQuest"; } }
 
@@ -41,6 +44,12 @@ namespace BossRush
         internal static bool FormulaUnlocked
         {
             get { return current != null && current.EnsureData() && current.data.FormulaUnlocked; }
+        }
+
+        /// <summary>交过任务、蓝图还没登记：打开小明的商店时摆一张补货蓝图。</summary>
+        internal static bool WantsBlueprintRestock
+        {
+            get { return current != null && current.EnsureData() && current.data.Completed && !current.data.FormulaUnlocked; }
         }
 
         /// <summary>此刻能不能把「配方已登记」写进本槽：写不进去时登记按钮先拦下，蓝图不被官方收走。</summary>
@@ -168,17 +177,77 @@ namespace BossRush
             if (!stored) return false;
             data = value;
             if (projection != null) projection.NotifyProgressChanged(this);
-            nextShopSync = 0f;
             return true;
         }
 
-        /// <summary>工作台登记了蓝图（UnlockFormula 前置调）：写进本槽事实，小明的补货随之撤下。</summary>
+        /// <summary>
+        /// 按工作台槽里的确切物品预留整张蓝图。同步保存成功才消费原件，失败归还同一件物品。
+        /// </summary>
+        internal static bool TryRegisterBlueprint(FormulasRegisterView view, Slot submitSlot, Item blueprint)
+        {
+            ZhurongMingQuest value = current;
+            if (!CanUnlockFormulaNow || !InBase() || !PlayerAlive() || !value.persistence.CanRegisterBlueprint
+                || value.data.FormulaUnlocked || view == null || blueprint == null || submitSlot == null || submitSlot.Content != blueprint
+                || blueprint.TypeID != ZhurongBlueprint.TypeId || !OfficialQuestItems.CanCollectAssets(false)) return false;
+
+            int slot = value.openedSlot;
+            Func<bool> collectAssets = OfficialQuestItems.AssetCollector(false);
+            ZhurongAcquisitionData registered = value.data.With(value.data.Accepted, value.data.Completed, true);
+            bool saved = false;
+            value.committing = true;
+            try
+            {
+                // 官方先移除槽内容，后通知 UI。通知抛错时仍以物品实际归属判断。
+                try { submitSlot.Unplug(); }
+                catch (Exception e) { ModBehaviour.DevLog(LogTag + " 蓝图脱槽通知失败：" + e.Message); }
+                if (submitSlot.Content == blueprint || SkyIslandInventoryTransaction.HasOwner(blueprint)
+                    || blueprint == null || blueprint.IsBeingDestroyed || slot != SavesSystem.CurrentSlot
+                    || current != value || value.persistence == null || !InBase() || !PlayerAlive()) return false;
+
+                saved = value.persistence.TryCommitBlueprint(registered, collectAssets);
+                if (!saved) return false;
+                value.data = registered;
+                SkyIslandInventoryTransaction.DestroyUnowned(blueprint);
+            }
+            finally
+            {
+                if (!saved) RestoreBlueprint(view, submitSlot, blueprint, slot);
+                value.committing = false;
+            }
+
+            ZhurongBlueprintShop.ResetStaticCaches();
+            try { if (value.projection != null) value.projection.NotifyProgressChanged(value); }
+            catch (Exception e) { ModBehaviour.DevLog(LogTag + " 蓝图登记后标记刷新失败：" + e.Message); }
+            return true;
+        }
+
+        private static void RestoreBlueprint(FormulasRegisterView view, Slot submitSlot, Item blueprint, int slot)
+        {
+            if (slot != SavesSystem.CurrentSlot || blueprint == null || blueprint.IsBeingDestroyed
+                || submitSlot.Content == blueprint || SkyIslandInventoryTransaction.HasOwner(blueprint)) return;
+            try
+            {
+                if (View.ActiveView == view && submitSlot.Content == null)
+                {
+                    Item displaced;
+                    submitSlot.Plug(blueprint, out displaced);
+                }
+            }
+            catch (Exception e) { ModBehaviour.DevLog(LogTag + " 蓝图回槽通知失败：" + e.Message); }
+            if (submitSlot.Content == blueprint || SkyIslandInventoryTransaction.HasOwner(blueprint) || slot != SavesSystem.CurrentSlot) return;
+            try { ItemUtilities.SendToPlayer(blueprint, false, true); }
+            catch (Exception e) { Debug.LogWarning(LogTag + " 归还原蓝图失败：" + e.Message); }
+        }
+
+        /// <summary>绕开登记按钮的 UnlockFormula 调用方（别的 Mod、官方以后的新入口）：写进本槽事实，小明的补货随之撤下。</summary>
         internal static bool TryUnlockFormula()
         {
             ZhurongMingQuest value = current;
             if (!CanUnlockFormulaNow) return false;
             if (value.data.FormulaUnlocked) return true;
-            return value.Commit(value.data.With(value.data.Accepted, value.data.Completed, true));
+            if (!value.Commit(value.data.With(value.data.Accepted, value.data.Completed, true))) return false;
+            ZhurongBlueprintShop.ResetStaticCaches();
+            return true;
         }
 
         private bool EnsureData()
@@ -203,14 +272,14 @@ namespace BossRush
             deliveryActive = false;
             ming = null;
             nextMingAttempt = 0f;
-            nextShopSync = 0f;
+            ZhurongBlueprintShop.ResetStaticCaches();
         }
 
         public override void OnSceneLoaded(SceneRuntimeContext context)
         {
             ming = null;
             nextMingAttempt = 0f;
-            nextShopSync = 0f;
+            ZhurongBlueprintShop.ResetStaticCaches();
         }
 
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
@@ -228,11 +297,6 @@ namespace BossRush
                 nextMingAttempt = now + 1f;
                 if (OfficialQuestGiverLocator.TryFind(QuestGiverID.Ming, out ming) && projection != null) projection.PrepareGiver(ming);
             }
-            if (now >= nextShopSync && !deliveryActive)
-            {
-                nextShopSync = now + ShopSyncInterval;
-                ZhurongBlueprintShop.Sync(data.Completed && !data.FormulaUnlocked);
-            }
         }
 
         string IOfficialQuestClient.LogTag { get { return LogTag; } }
@@ -245,6 +309,7 @@ namespace BossRush
         public override void OnDestroy()
         {
             if (projection != null) projection.UnregisterClient(this);
+            ZhurongBlueprintShop.ResetStaticCaches();
             ZhurongFormula.Remove();
             if (persistence != null) persistence.Dispose();
             persistence = null;

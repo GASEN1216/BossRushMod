@@ -76,8 +76,11 @@ namespace BossRush
         public static void ShowAffinityChange(string npcId, int delta)
         {
             if (delta == 0) return;
+            // 每日衰减是静默的（2026-11-29 星露谷式）：AffinityManager 在发事件前后挂标记，这里见标记不弹。
+            // 只看锚点挡不住它：NPC 刚刷出、控制器还找不到时锚点为空，浮字会落到屏幕中上方的退路位置。
+            if (AffinityManager.IsSilentAffinityChange(npcId)) return;
 
-            // 创建变化浮字（UD-41）：挂在 NPC 头侧；NPC 不在画面里（例如刷出时结算的每日衰减）就不弹。
+            // 创建变化浮字（UD-41）：挂在 NPC 头侧；NPC 在场但不在画面里就不弹。
             try
             {
                 INPCController controller = ResolveController(npcId);

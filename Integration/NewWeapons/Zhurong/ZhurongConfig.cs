@@ -66,8 +66,17 @@ namespace BossRush
         /// <summary>瞄准时射程倍数（官方 ShotAngle 已在瞄准时减半，面积自然收窄）。</summary>
         public const float AdsRangeMultiplier = 1.45f;
 
-        /// <summary>每股火的伤害（面板「伤害」）。</summary>
-        public const float DamagePerStream = 8f;
+        /// <summary>
+        /// 每股火的伤害（面板「伤害」）。2026-11-29 由 8 调到 10：扇面把几股火铺开，单个敌人只吃得到其中一部分
+        /// （腰射 3 米处约 1 股、瞄准 3 米处约 2 股），8 点时贴脸的秒伤还不如一把 AK-47（16 × 每秒 10 发）。
+        /// 10 点让瞄准 3～5 米单挑追平 AK、大型能量弹略超，腰射清群靠股数与穿透；最贴脸全股命中时小 / 大能量弹每秒 270 / 450。
+        /// </summary>
+        public const float DamagePerStream = 10f;
+        /// <summary>
+        /// 超出一半射程后的伤害系数（官方 DmgOverDistance；枪上没有这条属性时官方按 0.5 结算）。
+        /// 火流本来就只有 7～15 米，再在一半处减半，画面上火最旺的后半段只剩一半伤害，所以整段都按完整伤害。
+        /// </summary>
+        public const float FarDamageFactor = 1f;
         public const float ShotsPerSecond = 9f;
         public const int Capacity = 45;
         public const float ReloadSeconds = 3.4f;

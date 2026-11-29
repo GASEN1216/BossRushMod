@@ -56,7 +56,7 @@ Breaking:
 - `BossRush_EclipseBloom_Introduction_v1` — `EclipseBloomIntroductionPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-10-22，`SCHEMA+`）。`accepted` / `defeated` / `completed` 均为布尔；缺 key 默认为未接取，未知 schema 或矛盾状态拒绝覆盖。死亡清空接取与击败事实并自动放弃官方任务，回基地可重新接取；交付完成后普通 37 号探索仍可每次出击刷新一只。只保存 Mod 事实，官方任务快照由共享投影核心过滤。
 - `BossRush_Tidegate_Story_v1` — `TidegateStoryPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-05，`SCHEMA+`）。`letterDelivered` / `letterRead` / `watchDelivered` 为布尔，`pages` 为 0–15 的位掩码（闸工日志第 1–4 页）；缺 key 默认为全未发生，未知 schema、越界页码或矛盾态（读过信却没送达）拒绝覆盖。送达后没读、信又哪儿都找不到时每个官方游戏日最多补寄一次，不加字段。信、日志与收尾镜像进官方笔记图鉴（键前缀 `BossRushTidegate_`，见 §7.1 的 NoteIndex 例外）；没有官方任务。
 - `BossRush_LastShiftYard_Story_v1` — `LastShiftStoryPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-11，`SCHEMA+`）。`runs` 为安全撤离次数（≥ 0，大于 0 即回访、跳过首班教学），`notes` 为 0–7 的位掩码（打孔钳 / 旧录音 / 退件簿），`journal` 为票根已交给余响，`records` 为站台记录位掩码（下标见 `LastShiftStory.RecordIds`，只能往后加），`notice` 为基地告示已贴（只贴一次），`jeffAccepted` / `met` / `jeffDone` 为杰夫引导 590216 的接取、见过余响（对话或剪票上车）、交付，`told` 为余响已对哪几条带出的线索说过话（0–7 位掩码）（均 2026-11-11 同 schema 追加，缺键按 false / 0 读，`SCHEMA+`）；缺 key 默认为全未发生，未知 schema 或越界拒绝覆盖。本趟线索与记录只在编组站撤离读条完成时并入，阵亡不写。押运钢印与末班票根是真实物品，不进这个键。线索与收尾镜像进官方笔记图鉴（键前缀 `BossRushLastShift_`，见 §7.1 的 NoteIndex 例外）；仅已有 owner 授权的 Jeff 官方引导 590216，剧情事实仍以本 Mod 状态为准，不由此扩展其它官方任务。
-- `BossRush_Zhurong_Acquisition_v1` — `ZhurongAcquisitionPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-28，`SCHEMA+`）。`accepted` / `completed` 为小明任务 590218 的接取与交付，`formulaUnlocked` 为祝融喷火器配方已在工作台录入；三键缺一或 `accepted && completed` 同真整份拒收，未知 schema 只读不覆盖。交付时任务核心的资产采集器留到物理保存成功，「已交」与背包里少了逆鳞、多了枪和蓝图同批落盘；录入写不进本键时登记按钮拦下，蓝图不被官方收走。官方 `CraftingManager` 的配方解锁表不写这把枪，`IsFormulaUnlocked` 后置按本键回答。
+- `BossRush_Zhurong_Acquisition_v1` — `ZhurongAcquisitionPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-28，`SCHEMA+`）。`accepted` / `completed` 为小明任务 590218 的接取与交付，`formulaUnlocked` 为祝融喷火器配方已在工作台录入；三键缺一或 `accepted && completed` 同真整份拒收，未知 schema 只读不覆盖。任务交付通过共享资产采集器把状态与实物变化同批保存。工作台 500222 登记保留脱槽原件，沿用同一资产采集器与保存协调器，将扣除与解锁同批落盘。保存成功才销毁原件和提示成功，失败恢复缓存及待写状态后归还原件。`IsFormulaUnlocked` 后置按 Mod 分槽事实回答，官方配方解锁表不纳入这把枪。
 - `BossRush_CollectionBook_v1` — `CollectionBookPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-19，`SCHEMA+`）。`registered` 为已登记的收集品 TypeID 升序数组（只收 500119-500218，越界或重复整份拒收），`paidSeries` 为已发过集齐奖励的系列下标数组（`CollectibleSeries` 枚举值，只能在末尾追加，未知值整份拒收），`fullPaid` 为 11 个系列全集大奖已发，`jeffAccepted` / `jeffDone` 为杰夫引导 590217 的接取与交付；缺键按全未发生读，未知 schema 只读不覆盖。登记即销毁物品：先写这份事实、写成功才发奖金和收物品；系列加成是运行时 Modifier，不进存档。
   寄信、交表与 Dev 专用槽重置涉及物品。当前槽的主角物品、仓库、待取快递及剧情须同批进入缓存；确认谢礼已有归属、剧情写入并回读成功后才消耗怀表。缓存发布失败恢复旧缓存与物品；物理写盘失败保留完整的新状态等待重试，切槽不转移待办。重置只移除指定剧情物品，容器内的普通物品仍可领取；不改变 schema。
 
@@ -154,6 +154,9 @@ NPC 好感 key（早于 `BossRush_` 前缀约定，冻结不改名）：
   婚礼教堂（`story_10` / `hasTriggeredStory10`）与好感衰减下限读它；捏脸 NPC 另记 `story_seen_N` 表示「剧情真的播完了」
   （旧档的 `story_N` 是当年只打横幅时打上的，缺 `story_seen_N` 时下次聊天补播）；剧情奖励领取记在 `claimedRewardKeys` 的 `duck_story_reward_N`。
   `ResetStoryTriggers` 按 `story_` 前缀清除时连 `story_seen_N` 一并清掉。剧情文案在 `Assets/Data/DuckNpcs.json` 的可选 `permanent.storyEvents`。
+  2026-11-29 `SCHEMA+`（每周送礼配额）：每条追加可选整数 `giftWeekIndex`（缺省 -1，周号 = `GameClock.Day / 7`）与 `giftsThisWeek`（缺省 0），
+  字段在但不是整数时整份拒收（与其它整数字段同一规则）。旧档缺这两个字段时，`lastGiftDay` 落在本周按已送 1 件推断；
+  `SetLastGiftDay(-1)` 与离婚同时清零。旧版本读新档会忽略这两个字段，只按 `lastGiftDay` 判一天一件。
 - NPC 商店（`NPCShopSystem`）开店时摘掉官方 `StockShop.Awake` 挂的 `SavesSystem.OnCollectSaveData += Save` 与 `OnSetFile += Load`
   （2026-10-18，CR-2026-10-18-012），不再写 `StockShop_BossRushNpc_<npcId>`；旧档里已写过的这条键 Mod 从不读，留着无害。
   反射找不到 `Save` / `Load` 时只记 DevLog，退回旧行为（merchantID 仍是 Mod 命名空间，不碰官方 Albert 的库存键）。
@@ -614,6 +617,8 @@ Breaking：
 
 普通签到每天赠送一件品质 2 奖品，复用快递欠奖队列。v1 新增可选 `lastDailyRewardDayIndex`（默认 0）及债务字段 `m{n}_isDaily`（默认 false），不改变既有 key/schemaVersion；日常债务不占里程碑掩码。升级当日已签到但未领普通礼可补一次，不追溯没有记录的历史普通日。
 
+仅代签受待寄每日小礼上限约束。亲手签到的小礼与里程碑奖品始终按原身份冻结，暂时无法发货时保留欠账。每次开报或签到的补发预算按尝试次数扣减，失败也占预算。续点只保存在当前会话中，打开报纸时接着检查未处理的欠账，存档格式沿用 v1。
+
 **存档面（SCHEMA+）。** 新增**一个**槽级 key `BossRush_DailyReport_v1`，
 `SavesSystem.Save<string>` 整存扁平 JSON，顶层带 `schemaVersion`。
 不用 typed `Save<T>`：ES3 会把 assembly-qualified 类型名写进存档，
@@ -641,8 +646,8 @@ mod 程序集改名/重构就会让老档读不回来。
 **里程碑欠奖（2026-09-06，SCHEMA+）。** `schemaVersion=1` 与旧字段保留；
 追加可选 `pendingMilestoneCount`，以及每笔 `m{n}_periodIndex` / `m{n}_slot` /
 `m{n}_signDayIndex` / `m{n}_quality` / `m{n}_seed` 扁平字段，`n` 从 0 开始。
-它们冻结已经赚取但未送达的奖励身份，独立于当前签到墙；断签和翻期只重置原进度，
-不能清除欠账。旧档缺少追加字段时，先从尚存的已签格位与未领掩码补建，再允许重置；
+它们冻结已经赚取但未送达的奖励身份，独立于当前签到墙；翻期（以及从没签过的存档断签）只重置原进度，
+不能清除欠账；2026-11-29 起签过一次的存档漏签由 `AutoSignMissedDay` 代签，不清零，代签同样先冻结欠账。旧档缺少追加字段时，先从尚存的已签格位与未领掩码补建，再允许重置；
 历史版本已经丢失的信息不猜测回填。计数、身份或种子损坏时整体拒绝解码，不能静默删债或重抽。
 实际发物前必须确认存储层未故障且无写屏障；发后才删除对应欠账并标记匹配的当前格位。
 一次送达后恰逢写失败仍保留至少一次恢复语义，已知永久故障之后则不得反复送出同一奖励。

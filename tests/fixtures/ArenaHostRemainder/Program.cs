@@ -33,6 +33,7 @@ namespace BossRush
         private static void Reset()
         {
             UnityEngine.Object.All.Clear();UnityEngine.Object.SceneScans=0;UnityEngine.Object.ResourceScans=0;Probe.Events.Clear();
+            BossRushLootboxUtility.ResetCorpseLootboxPairings();
             SceneManager.Name="arena";ModBehaviour.Map=null;
             WavesArenaRuntimeModule.CharacterCache.Clear();WavesArenaRuntimeModule.PrepareSceneCharacterCacheForLoad();
             WavesArenaRuntimeModule.CachedLootBoxTemplateWithLoader=null;WavesArenaRuntimeModule.CachedDifficultyRewardLootBoxTemplate=null;
@@ -71,8 +72,12 @@ namespace BossRush
             Reset();owner=new Owner();enemy=new CharacterMainControl("late");preset=Preset("late",enemy);var gate=new TaskCompletionSource<CharacterMainControl>();preset.Factory=()=>gate.Task;ObjectCache.Presets=new[]{preset};
             bool active=true;var pending=owner.Runtime.SpawnEnemyAtPositionAsync(Info("late"),Vector3.zero,()=>active).AsTask();
             Check(!pending.IsCompleted&&preset.Calls==1,"official factory remains asynchronously awaited");
+            BossRushLootboxUtility.DecorateCorpseLootboxOf(owner.Host, enemy);
             active=false;owner.Runtime.OnDestroy();UnityEngine.Object.Destroy(owner.Host.gameObject);gate.SetResult(enemy);
             Check(string.Join(",",Probe.Events.Where(e=>e.StartsWith("expedition")||e=="panel-reset"))=="expedition-end,expedition-reset,panel-reset","real OnDestroy ends the expedition run and resets its static state");
+            var detachedCorpse = new InteractableLootbox("after-destroy");
+            BossRushLootboxUtility.NoteCorpseLootboxCreated(enemy.CharacterItem, detachedCorpse);
+            Check(!detachedCorpse.DecoratedForBossRush,"real OnDestroy drops the boss corpse lootbox pairings");
             Check(await pending==null&&enemy==null&&!Probe.Events.Contains("active"),"late factory result after real module teardown is destroyed before postprocessing");
             Check(await owner.Runtime.SpawnEnemyAtPositionAsync(Info("late"),Vector3.zero,()=>false)==null&&preset.Calls==1,"inactive request returns before factory work");
 
@@ -106,6 +111,8 @@ namespace BossRush
             owner.HasConfig=true;owner.BlocksBullets=true;owner.Runtime.ApplyLootBoxCoverSetting(fallback);Check(!col.isTrigger,"enabled cover preserves colliders");
             owner.Runtime.ApplyLootBoxCoverSetting(fallback,true);Check(col.isTrigger&&child.isTrigger,"forced cover policy updates self and child colliders");
             TestCampaignFinalBossPreclear();
+            TestCorpseLootboxPairing();
+            ArenaTrials.TestLateStatAttachment(Check);
             TestRegeneration();
             Console.WriteLine("ArenaHostRemainder: PASS "+assertions+" assertions");
         }
@@ -116,6 +123,37 @@ namespace BossRush
             actor.characterPreset.team=team;
             actor.Team=team;
             return actor;
+        }
+        private static void TestCorpseLootboxPairing()
+        {
+            Reset();
+            var owner = new Owner();
+            var first = new CharacterMainControl("first");
+            var second = new CharacterMainControl("second");
+            var unrelated = new InteractableLootbox("unrelated");
+            var boxFirst = new InteractableLootbox("box-first");
+            var deathFirst = new InteractableLootbox("death-first");
+            Time.frameCount = 10;
+            BossRushLootboxUtility.NoteCorpseLootboxCreated(first.CharacterItem, boxFirst);
+            BossRushLootboxUtility.DecorateCorpseLootboxOf(owner.Host, first);
+            BossRushLootboxUtility.DecorateCorpseLootboxOf(owner.Host, second);
+            BossRushLootboxUtility.NoteCorpseLootboxCreated(new ItemStatsSystem.Item(), unrelated);
+            BossRushLootboxUtility.NoteCorpseLootboxCreated(second.CharacterItem, deathFirst);
+            Check(boxFirst.DecoratedForBossRush && deathFirst.DecoratedForBossRush && !unrelated.DecoratedForBossRush,
+                "both event orders pair only with the exact boss item");
+
+            var expiredPending = new InteractableLootbox("expired-pending");
+            BossRushLootboxUtility.DecorateCorpseLootboxOf(owner.Host, first);
+            Time.frameCount += 3;
+            BossRushLootboxUtility.NoteCorpseLootboxCreated(first.CharacterItem, expiredPending);
+            Check(!expiredPending.DecoratedForBossRush, "matching source cannot revive an expired request");
+
+            Time.frameCount += 3;
+            BossRushLootboxUtility.DecorateCorpseLootboxOf(owner.Host, first);
+            var current = new InteractableLootbox("current");
+            BossRushLootboxUtility.NoteCorpseLootboxCreated(first.CharacterItem, current);
+            Check(!expiredPending.DecoratedForBossRush && current.DecoratedForBossRush,
+                "an expired recorded box cannot suppress the current request for the same source");
         }
         private static void TestCampaignFinalBossPreclear()
         {

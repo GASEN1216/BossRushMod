@@ -607,6 +607,9 @@ namespace BossRush
                 case "gift_already_fallback":
                     return L10n.T("今天的已经收过了，明天再来。",
                         "I've already got today's. Come back tomorrow.");
+                case "gift_week_full":
+                    return L10n.T("这几天你送得够多了。好东西留着自己用，过些日子再说。",
+                        "You've given me plenty these past few days. Keep the good stuff for yourself. We'll see in a while.");
                 case "heal_success_married":
                     return GetRandomDialogue(new string[]
                     {

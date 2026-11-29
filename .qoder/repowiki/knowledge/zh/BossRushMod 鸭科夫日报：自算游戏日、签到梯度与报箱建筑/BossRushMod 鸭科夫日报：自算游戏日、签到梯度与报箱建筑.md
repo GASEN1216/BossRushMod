@@ -79,7 +79,7 @@ dormant 退订与清理路径仍保留供卸载和故障回落。
 `while (carry >= 86300)` 循环（单帧增量至多约 120 游戏秒，实际不可能一帧跨多天，循环仅兜底）：
 
 1. 悬赏结算（**必须在 `Today` 被重置之前**，进度源就是今日统计）
-2. 断签判定：刚结束那天没签 → `Streak` / `PeriodSignedCount` / `PeriodClaimedMask` 清零，**`PeriodIndex` 保留**
+2. 漏签处理：刚结束那天没签 → 签过至少一次的存档由 `AutoSignMissedDay` 代签（2026-11-29 起，见文末同日一节）；从没签过的才走旧的 `Streak` / `PeriodSignedCount` / `PeriodClaimedMask` 清零，**`PeriodIndex` 保留**
 3. `Today` 快照转存为 `Yesterday`，`Today` 清零
 4. `DayIndex++`
 5. `Store` 接受候选后立即消费这一天的计时，再请求协调器物理保存；Store 拒绝则保留计时并退避
@@ -104,7 +104,7 @@ dormant 退订与清理路径仍保留供卸载和故障回落。
 
 发奖顺序是**先发后标记**：`TryGrantMilestone` 成功才 `MarkMilestoneClaimed` 置掩码，宁可极端情况下重发也不吞奖励。发放失败时保留未领状态，下次打开面板由 `TryRedeliverPendingMilestones` 补发。
 
-抽奖序列的「天」这一维必须是**签到当日**而不是补发当日，否则跨天补发会抽到另一件，破坏「同一 `(seed, 签到当日, slot)` 得到同一件」的确定性承诺。签到当日**不占存档**，由 `ResolveMilestoneSignDayIndex` 从既有字段推导：断签会把 `PeriodSignedCount` 清零，因此 `1..PeriodSignedCount` 必然是连续签下来的，第 `slot` 格 = `LastSignedDayIndex - (PeriodSignedCount - slot)`。
+抽奖序列的「天」这一维必须是**签到当日**而不是补发当日，否则跨天补发会抽到另一件，破坏「同一 `(seed, 签到当日, slot)` 得到同一件」的确定性承诺。签到当日**不占存档**，由 `ResolveMilestoneSignDayIndex` 从既有字段推导：漏签要么代签（2026-11-29 起）、要么把 `PeriodSignedCount` 清零，因此 `1..PeriodSignedCount` 必然是连续签下来的，第 `slot` 格 = `LastSignedDayIndex - (PeriodSignedCount - slot)`。
 
 ### 3.5 悬赏
 
@@ -266,3 +266,15 @@ Dev F3 在专用测试档真实执行签到、跨日、物理保存、清缓存�
 ## 2026-11-25 古宣水墨邸报 UI 重构（COMPAT）
 
 为消除浅色烤图报纸与全项目水墨主题的混搭，`DailyReportUI.cs` 与 `DailyReportUI_Dashboard.cs` 全面重制为深墨古宣邸报：沿用 `DailyReportLayoutTable` 与 `DailyReportBackground` 运行时图标/吉祥物坐标，运行时以 `BossRushInkSkin.ApplyInkPanel` 绘制外盘与四张墨纸卡、双端卷轴杆装饰、古宣标题「邸报」朱砂印、暗朱铜横向毛笔标题底衬、墨金描边签到格与朱砂主操作按钮；签到成功播放「阅」字印章落地与金墨波纹（`PlaySignedStamp`）。所有状态机、存档、悬赏、里程碑欠奖、滚轮/ESC/三档字号规范不变，`DailyReportArtPropertyTest` 原有资产契约保持完整，`DailyReportPresentationGuard` 同步更新水墨对比度与构造校验。
+
+## 2026-11-29 漏签自动代签（COMPAT，L1/L2，未实机）
+
+玩家反馈签到「像上班」。照星露谷「不来也不罚」改成：签过至少一次的存档（`LastSignedDayIndex > 0`），跨天结算时刚结束那天没签就由 `DailyReportService.AutoSignMissedDay` 代签，签到墙不再清零。从没签过的新档不代签，仍按原逻辑处理。
+
+- 代签走和手动签到同一套顺序：先 `StagePendingMilestones` 冻结已挣的格子，满 30 格先翻期，再推进 `PeriodSignedCount` / `Streak` / `TotalSignedDays` 与 `LastSignedDayIndex`，最后再冻结一次，新到的里程碑格当场记成欠奖。所以 `ResolveMilestoneSignDayIndex` 依赖的「本期每一格连续签下来」仍然成立，欠奖身份 `(期号, 格位, 签到日)` 不重复不漏。
+- 代签不发东西，只记账；奖励等玩家下次打开报纸时一起补发。每日签到小礼最多积 7 份（`DailyReportTuning.MaxMailboxDailyGifts`），积满后那天直接把 `LastDailyRewardDayIndex` 记成当天，不再新增；里程碑每期最多 4 份，不受这条限制。封顶判断在 `StagePendingMilestones` 的每日小礼分支里，只管代签：`AutoSignMissedDay` 调 `StagePendingMilestones(data, autoSigned: true)` 才看上限，玩家亲手签到不带这个参数，当天小礼一定入队，投递一直失败也不会出现「签了却没有小礼」（CR-2026-11-29-009 复审）。
+- 打开报纸或签到每次最多试寄 `DailyReportTuning.MaxDeliveriesPerOpen` = 12 件，失败也占用预算。手签优先尝试当天奖品；同一档会话的轮转位置继续处理后面的积压，让暂时投递失败的旧债不挡住整份队列。横幅按补发后的真实状态显示已寄出或待补发。
+- 界面：状态行由「连续 N 天」改为「累计签到 N 天」；`Streak` 字段保留，代签后与 `PeriodSignedCount` 一起递增。
+- 经济面：代签让每位签过一次的玩家都拿到天天签到的里程碑速率，报箱小礼封顶 7 份。
+
+验证：`ContentThirdReviewFixes/DailyReport` 原「断签清零」用例改为「漏签代签、不清零」，新增 `AutoSign`（新档不代签、连续 10 天无人代签按顺序记账、报箱封顶 7 + 1 份里程碑、打开报纸前不发、打开后补发且 `5/99/7/7` 一类欠奖认领、清空报箱后再收、签满一期翻到第 2 期）。反向探针：关掉代签、关掉报箱封顶各自转红。实机清单 `Assets/Data/GameplayCoverage.json` 的 `M_DAILY_03`。

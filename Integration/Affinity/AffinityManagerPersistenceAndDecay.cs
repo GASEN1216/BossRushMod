@@ -103,40 +103,30 @@ namespace BossRush
 
             // 应用衰减：不跌破下限（已看过的最高剧情里程碑；配偶另锁在跟随门槛）。
             // 已经在下限以下（花心惩罚等扣分造成）时不再衰减，也不会被抬回下限。
+            int oldPoints = data.points;
             if (totalDecay > 0)
             {
-                int oldPoints = data.points;
                 int floorPoints = GetDecayFloorPoints(data);
                 data.points = oldPoints <= floorPoints ? oldPoints : Math.Max(floorPoints, oldPoints - totalDecay);
                 totalDecay = oldPoints - data.points;
 
                 ModBehaviour.DevLog("[Affinity] " + npcId + " 好感度累积衰减: " + oldPoints + " -> " + data.points +
                     " (衰减" + totalDecay + "点, " + daysWithoutInteraction + "天未互动, 下限" + floorPoints + ")");
-
-                if (totalDecay > 0)
-                {
-                    // 玩家还没来聊天又衰减了一轮：累加，提示写的是从上次见面以来一共掉了多少
-                    DecayNotice notice;
-                    int noticeDays = daysWithoutInteraction;
-                    int noticePoints = totalDecay;
-                    if (pendingDecayNotices.TryGetValue(npcId, out notice))
-                    {
-                        noticeDays += notice.Days;
-                        noticePoints += notice.Points;
-                    }
-                    pendingDecayNotices[npcId] = new DecayNotice { Days = noticeDays, Points = noticePoints };
-                    // 触发事件
-                    OnAffinityChanged?.Invoke(npcId, oldPoints, data.points);
-                }
             }
             else
             {
                 ModBehaviour.DevLog("[Affinity] " + npcId + " 无需衰减 (检查范围: 第" + startDay + "天~第" + endDay + "天)");
             }
 
-            // 更新检查日期
+            // 先登记检查日期；事件订阅者同步触发衰减检查时，同一段日期不能再扣一次。
             data.lastDecayCheckDay = currentDay;
             MarkDirty();
+
+            // 衰减照常通知商店折扣和配偶跟随，仅这一次变化的浮字静默。
+            if (totalDecay > 0)
+            {
+                NotifyAffinityChanged(npcId, oldPoints, data.points, silent: true);
+            }
 
             return totalDecay;
         }
@@ -144,23 +134,41 @@ namespace BossRush
         /// <summary>衰减下限参照的剧情里程碑（与各 NPC 的里程碑剧情等级一致）。</summary>
         private static readonly int[] DecayFloorMilestones = { 3, 5, 8, 10 };
 
-        /// <summary>一次衰减的结果，等玩家下次和这位 NPC 聊天时提示一次；只在内存里，不存档。</summary>
-        internal struct DecayNotice
+        /// <summary>
+        /// 正在静默改好感的 NPC（每日衰减）：只在 CheckAndApplyDailyDecay 调好感事件的这一次同步调用里有值。
+        /// 好感浮字（AffinityUIManager.ShowAffinityChange）见到就不弹，其余订阅者不看它。
+        /// </summary>
+        private static string silentChangeNpcId;
+
+        /// <summary>静默范围只属于本次通知。订阅者发起的普通增减应照常显示浮字。</summary>
+        private static void NotifyAffinityChanged(string npcId, int oldPoints, int newPoints, bool silent = false)
         {
-            public int Days;
-            public int Points;
+            string previousSilent = silentChangeNpcId;
+            silentChangeNpcId = silent ? npcId : null;
+            try
+            {
+                OnAffinityChanged?.Invoke(npcId, oldPoints, newPoints);
+            }
+            finally
+            {
+                silentChangeNpcId = previousSilent;
+            }
         }
 
-        private static readonly System.Collections.Generic.Dictionary<string, DecayNotice> pendingDecayNotices =
-            new System.Collections.Generic.Dictionary<string, DecayNotice>();
+        /// <summary>这次好感变化是不是静默的（每日衰减）；是则不弹浮字。</summary>
+        internal static bool IsSilentAffinityChange(string npcId)
+        {
+            return silentChangeNpcId != null && string.Equals(silentChangeNpcId, npcId, StringComparison.Ordinal);
+        }
 
         /// <summary>
         /// 衰减下限点数：已触发过的最高剧情里程碑所在等级的门槛（看过 Lv.5 剧情就不会掉回 Lv.4）；
-        /// 配偶至少保住跟随门槛，避免只因几天没聊天就被送回家。
+        /// 满级不掉（照星露谷：好感满了就不再衰减）；配偶至少保住跟随门槛，避免只因几天没聊天就被送回家。
         /// </summary>
         internal static int GetDecayFloorPoints(AffinityData data)
         {
             if (data == null) return 0;
+            if (data.points >= UNIFIED_MAX_POINTS) return UNIFIED_MAX_POINTS;
 
             int floorLevel = 1;
             for (int i = 0; i < DecayFloorMilestones.Length; i++)
@@ -173,15 +181,6 @@ namespace BossRush
                 floorLevel = SPOUSE_FOLLOW_REQUIRED_LEVEL;
             }
             return GetPointsRequiredForLevel(floorLevel);
-        }
-
-        /// <summary>取走这位 NPC 待提示的衰减（取一次就清掉）。</summary>
-        internal static bool TryConsumeDecayNotice(string npcId, out DecayNotice notice)
-        {
-            notice = default(DecayNotice);
-            if (string.IsNullOrEmpty(npcId) || !pendingDecayNotices.TryGetValue(npcId, out notice)) return false;
-            pendingDecayNotices.Remove(npcId);
-            return true;
         }
 
         /// <summary>
@@ -354,7 +353,6 @@ namespace BossRush
         {
             // 先清空数据，确保存档隔离
             npcDataMap.Clear();
-            pendingDecayNotices.Clear();
             isDirty = false;
             loadWriteBlocked = true;
 

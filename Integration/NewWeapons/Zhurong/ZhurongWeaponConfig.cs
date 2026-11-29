@@ -23,6 +23,7 @@ namespace BossRush
         private static readonly Dictionary<string, float> WeaponStats = new Dictionary<string, float>
         {
             { "Damage", ZhurongConfig.DamagePerStream },
+            { "DmgOverDistance", ZhurongConfig.FarDamageFactor },
             { "ShootSpeed", ZhurongConfig.ShotsPerSecond },
             { "ShootSpeedGainEachShoot", 0f },
             { "ShootSpeedGainByShootMax", 0f },
@@ -71,7 +72,7 @@ namespace BossRush
 
         private static readonly HashSet<string> DisplayStats = new HashSet<string>
         {
-            "Damage", "ShootSpeed", "Capacity", "ReloadTime", "BulletDistance", "ShotCount",
+            "Damage", "DmgOverDistance", "ShootSpeed", "Capacity", "ReloadTime", "BulletDistance", "ShotCount",
             "ADSTime", "MoveSpeedMultiplier", "AdsWalkSpeedMultiplier", "ScatterFactor", "ScatterFactorADS"
         };
 

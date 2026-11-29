@@ -103,6 +103,21 @@ def main():
     water = read("Tidegate/TidegateWater.cs")
     need(water, "水体与游泳", 'LayerMask.NameToLayer("Water")', "box.isTrigger = true", '"CanSwim"')
     need(body(water, "public void Dispose()"), "游泳修饰清理", "RuntimeStatModifierTracker.RemoveAll(swimRecords")
+    # CR-2026-11-29-008：防水袋与鸭蹼每 0.5 秒共用一次不分配的整树遍历，不再各走一遍官方 GetAllChildren
+    swim = body(water, "private void ApplySwim()")
+    need(swim, "游泳随身物品一次遍历",
+         "TidegateInventory.CarriesEach(player, BossRushItemIds.TidegateDryBag, BossRushItemIds.TidegateFlippers, out dryBag, out flippers);",
+         "hasDryBag = dryBag;", "ApplyFlippers(player.Swimming && flippers);")
+    if swim and ("TidegateInventory.Has(" in swim or "GetAllChildren" in swim):
+        errors.append("游泳每 0.5 秒的查询不得再走整树分配遍历")
+    each = body(read("Tidegate/TidegateStory.cs"),
+                "internal static void CarriesEach(CharacterMainControl player, int firstTypeId, int secondTypeId, out bool hasFirst, out bool hasSecond)")
+    need(each, "随身物品一次遍历不分配", "CarryWalk.Push(root);", "if (hasFirst && hasSecond) break;",
+         "Item child = slot != null ? slot.Content : null;", "Item child = content[i];")
+    if each.count("if (child != null && child != root) CarryWalk.Push(child);") != 2:
+        errors.append("CarriesEach 的槽位和背包边都须跳过指回角色根物品的引用")
+    if each and ("GetAllChildren" in each or "new " in each):
+        errors.append("CarriesEach 不得分配（复用 CarryWalk 栈）")
     need(session, "会话清理", "water.Dispose()", "devices.Dispose()", "loot.Dispose()", "enemies.Dispose()", "tide.Dispose()")
     # 机关读条：官方私有字段，AddComponent 出来恒为 0（contracts §7.1），写进去再读回。
     need(read("Tidegate/TidegateDevices.cs"), "机关读条", 'SetHiddenMember(this, "interactTime", seconds)', "InteractTime - seconds")

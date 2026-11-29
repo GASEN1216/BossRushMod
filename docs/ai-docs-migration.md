@@ -517,3 +517,7 @@ owner 实机反馈「很多地方一直在闪；进屋 / 头顶有屋顶没隐�
 - 2026-11-25：水墨主题改为全项目统一。`Common/UI/AGENTS.md` 的「水墨主题」一条改写为「`BossRushInkTheme` 接管共享库入口，调用方不用改」，补接管点清单、`AddTitleStroke` 用法与新守卫 `BossRushInkThemeGuard`；「质感层」一条注明水墨主题下投影与顶边高光换成按角色的墨笔边。`docs/architecture/UI制作共识.md` 第 12 节加「全局接管」表与遗种巢、确认框的旗舰改法。依据：owner 看过出征令后要求「项目已有的 UI……都改成出征令这种 UI……统一一下我们项目的风格……极简化，但是已有的功能都要有」。
 
 - 2026-11-25：`Common/UI/AGENTS.md`「复用官方 prefab」一条补滚动列表例外。依据：水墨主题改动把成就、Boss 池、图鉴、鸭王杯的滚动容器从官方 `UIPrefabs.ScrollRect` 换成共享库自建 `ScrollRect` + `ConfigureScrollRect`（代码为准），旧条文与代码冲突（UI 审查 CR-2026-11-25 顺带项）。
+
+## 2026-11-29 Utilities/AGENTS.md：百兽志保留官方距离休眠
+
+`Utilities/AGENTS.md` 的「解除官方距离休眠」一条后补一句：百兽志只换官方刷怪根的 preset 表、角色仍由官方刷怪器创建，算原版 spawner 角色，保留官方 100 m 距离休眠，只保留敌对性安全网；由 `BestiarySpawnBudgetGuard` 守。改动在分支 `bestiary`（工作树 `D:\code\ykf\BossRushMod-bestiary`），未合并。

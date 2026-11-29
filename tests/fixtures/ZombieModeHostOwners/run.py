@@ -45,6 +45,10 @@ def main():
     for field in ["private ModBehaviour owner;", "private ZombieModeRunState runState;", "private ZombieModeEntryTransaction entryTransaction;", "private Dictionary<string, int[]> rewardCandidateCache;", "private List<int> rewardCandidateScratch;", "private HashSet<int> opaqueFilterLogIds;", "private bool pendingEntry;", "private static int nextRunId;"]:
         assert source.count(field) == 1
         generated += field + "\n"
+    # OnAwake / OnDestroy 登记、放下散射重算入口（CR-2026-11-29-004 复审）：字段在散射分部里，同样逐字抽取。
+    spread_owner = "private static ZombieModeRuntimeModule projectileSpreadOwner;"
+    assert (ROOT / "ZombieMode/ZombieModeRewardProjectileSpread.cs").read_text(encoding="utf-8-sig").count(spread_owner) == 1
+    generated += spread_owner + "\n"
     generated += "\n".join(member(module, signature) for signature in [
         "public override void OnAwake(", "public override void OnDestroy()", "internal void AdoptHostState(",
         "internal ZombieModeRunState RunState", "internal ZombieModeEntryTransaction EntryTransaction",

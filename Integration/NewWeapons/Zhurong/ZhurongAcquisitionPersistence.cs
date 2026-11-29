@@ -9,6 +9,7 @@
 
 using System;
 using Saves;
+using UnityEngine;
 
 namespace BossRush
 {
@@ -33,6 +34,9 @@ namespace BossRush
         private readonly Action slotChanged;
         private Func<bool> assetCollector;
         private bool deliveryActive;
+        private bool registeringBlueprint;
+        private BossRushSaveCacheCheckpoint failedRegistrationRollback;
+        private float nextRegistrationRecoveryAt;
 
         internal ZhurongAcquisitionPersistence(Action onSlotChanged)
         {
@@ -44,20 +48,75 @@ namespace BossRush
                 Encode = Encode, Decode = Decode, ReadSchemaVersion = ReadSchemaVersion,
                 CreateDefault = () => new ZhurongAcquisitionData(),
                 NotifySlotChanged = OnSlotChanged,
-                BeforeCollectSaveData = () => !deliveryActive,
+                BeforeCollectSaveData = () => !deliveryActive && !registeringBlueprint && RestoreRegistrationCache(),
                 AfterPendingWriteFlushed = coordinator.NotifyPendingWriteFlushed
             });
             store.EnsureSubscribed();
         }
 
         internal bool HasWriteBarrier { get { return store.HasWriteBarrier; } }
-        internal bool Writable { get { return !store.HasWriteBarrier && !store.IsStoreFaulted; } }
+        internal bool Writable { get { return failedRegistrationRollback == null && !store.HasWriteBarrier && !store.IsStoreFaulted; } }
+        internal bool CanRegisterBlueprint
+        {
+            get { return Writable && !deliveryActive && !registeringBlueprint && assetCollector == null
+                && !store.HasPendingWrite && !coordinator.HasDeferredFlush && !SavesSystem.IsSaving; }
+        }
         internal ZhurongAcquisitionData Load() { return store.LoadOrInit(); }
 
         internal bool Store(ZhurongAcquisitionData value)
         {
             if (!store.Store(value)) return false;
             if (!deliveryActive) RequestFlush();
+            return true;
+        }
+
+        /// <summary>蓝图已脱槽且可归还时，同一批保存角色资产与解锁事实。失败撤销缓存和 pending，让调用方归还原件。</summary>
+        internal bool TryCommitBlueprint(ZhurongAcquisitionData value, Func<bool> collectAssets)
+        {
+            if (!CanRegisterBlueprint || collectAssets == null) return false;
+            BossRushSaveCacheCheckpoint checkpoint;
+            try { checkpoint = new BossRushSaveCacheCheckpoint(StorageKey, Prefix); }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(Prefix + "登记蓝图前无法读取保存缓存：" + e.Message);
+                return false;
+            }
+
+            registeringBlueprint = true;
+            assetCollector = collectAssets;
+            bool saved = false;
+            try
+            {
+                string error;
+                // 预留原件的同步事务须等物理提交才销毁原件。普通任务交付仍照旧走每帧节流和延后落盘。
+                saved = store.Store(value) && coordinator.RequestFlush(out error, true);
+                return saved;
+            }
+            finally
+            {
+                if (!saved)
+                {
+                    assetCollector = null;
+                    coordinator.Reset();
+                    failedRegistrationRollback = checkpoint;
+                    RestoreRegistrationCache();
+                    // 上面的事务已撤销，不能二次发送候选事实，也不能永久阻止对新事务的正常重试。
+                    store.ResetAll();
+                    store.EnsureSubscribed();
+                }
+                registeringBlueprint = false;
+            }
+        }
+
+        private bool RestoreRegistrationCache()
+        {
+            if (failedRegistrationRollback == null) return true;
+            if (!failedRegistrationRollback.Restore())
+            {
+                nextRegistrationRecoveryAt = Time.unscaledTime + 1f;
+                return false;
+            }
+            failedRegistrationRollback = null;
             return true;
         }
 
@@ -85,23 +144,30 @@ namespace BossRush
             coordinator.RequestFlush(out error);
         }
 
-        internal void Tick() { coordinator.Tick(); }
+        internal void Tick()
+        {
+            if (registeringBlueprint) return;
+            if (failedRegistrationRollback != null && (Time.unscaledTime < nextRegistrationRecoveryAt || !RestoreRegistrationCache())) return;
+            coordinator.Tick();
+        }
 
         private void OnSlotChanged()
         {
             deliveryActive = false;
             assetCollector = null;
+            failedRegistrationRollback = null;
             coordinator.NotifySlotChanged();
             if (slotChanged != null) slotChanged();
         }
 
         public void Dispose()
         {
-            coordinator.TryFlushOnHostDestroy();
+            if (!registeringBlueprint && RestoreRegistrationCache()) coordinator.TryFlushOnHostDestroy();
             store.ShutdownSubscription();
             store.ResetAll();
             coordinator.Reset();
             deliveryActive = false;
+            registeringBlueprint = false;
             assetCollector = null;
         }
 

@@ -13,7 +13,7 @@
 //
 //   这里只保留游戏里确认存在的两条路：
 //     1. `Universal Render Pipeline/Particles/Unlit`（resources.assets，保留了 _SURFACE_TYPE_TRANSPARENT 变体）：
-//        透明面（_Surface=1），按 Alpha / Additive 设混合，关 ZWrite。
+//        透明面（_Surface=1），按 Alpha / Additive / Premultiplied 设混合，关 ZWrite。
 //     2. 兜底 `Legacy Shaders/Particles/Alpha Blended`，`_TintColor` = 0.5 灰（中性，1×）——加色也只能退成半透明。
 //   两条都找不到时返回 null，调用方不画（owner 口径：资源不对就硬失败，不做降级的「看起来差不多」）。
 //
@@ -35,7 +35,13 @@ namespace BossRush
         /// <summary>普通半透明：烟、雾、面片、预警填充。</summary>
         Alpha = 0,
         /// <summary>加色：火花、光点、能量线、闪光核心。只有 URP 粒子着色器可用时才真的是加色。</summary>
-        Additive = 1
+        Additive = 1,
+        /// <summary>
+        /// 预乘：贴图 RGB 是「发出的光」、A 是「挡住背后多少」，结果 = 源色 + 背景 ×（1 − A）。
+        /// 同一颗粒子能既发光又挡光：火的亮芯（RGB 高、A 低）是光，焦黑的火边与烟（RGB 低、A 高）是挡，
+        /// 顶点色把 RGB 压到 0 就从火变成烟（祝融喷火器的火流）。贴图必须是预乘过的；URP 粒子着色器不可用时退成普通半透明。
+        /// </summary>
+        Premultiplied = 2
     }
 
     internal static class BossRushFxMaterials
@@ -83,9 +89,11 @@ namespace BossRush
                 material = new Material(urpShader);
                 material.name = "BossRushFx_" + blend + "_URP";
                 bool additive = blend == BossRushFxBlend.Additive;
+                bool premultiplied = blend == BossRushFxBlend.Premultiplied;
                 SetFloatIfPresent(material, "_Surface", 1f);                 // Transparent
-                SetFloatIfPresent(material, "_Blend", additive ? 2f : 0f);   // 0 Alpha / 2 Additive
-                SetFloatIfPresent(material, "_SrcBlend", (float)BlendMode.SrcAlpha);
+                SetFloatIfPresent(material, "_Blend", additive ? 2f : premultiplied ? 1f : 0f);   // 0 Alpha / 1 Premultiply / 2 Additive
+                // 预乘只靠混合状态（One, OneMinusSrcAlpha）；不开 _ALPHAPREMULTIPLY_ON——那个关键字会再乘一次 alpha，把「低 A 的亮芯」压没
+                SetFloatIfPresent(material, "_SrcBlend", (float)(premultiplied ? BlendMode.One : BlendMode.SrcAlpha));
                 SetFloatIfPresent(material, "_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
                 SetFloatIfPresent(material, "_ZWrite", 0f);
                 SetFloatIfPresent(material, "_Cull", (float)CullMode.Off);   // 面片两面都看得见

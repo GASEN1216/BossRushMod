@@ -56,9 +56,7 @@ namespace BossRush
         Pearl = 12,
         /// <summary>水面涟漪：主细环 + 一圈更淡的回波，亮度沿圆周不均匀。</summary>
         Ripple = 13,
-        /// <summary>火舌：一条主舌两条副舌、舌尖朝上，边缘越往上越碎，根部偏下一团热芯（喷火、燃烧）。</summary>
-        Flame = 14,
-        Count = 15,
+        Count = 14,
     }
 
     /// <summary>程序化粒子形状画师 + 全 Mod 共享的懒加载贴图缓存。</summary>
@@ -70,8 +68,6 @@ namespace BossRush
         internal static int SizeOf(BossRushParticleShape kind)
         {
             if (kind == BossRushParticleShape.RuneOuter) return 128;
-            // 火舌贴在大粒子上，64 px 近看会糊成一团
-            if (kind == BossRushParticleShape.Flame) return 128;
             if (kind == BossRushParticleShape.TrailStrip) return 32;
             return 64;
         }
@@ -162,7 +158,6 @@ namespace BossRush
                 case BossRushParticleShape.TrailStrip: return TrailStrip(y);
                 case BossRushParticleShape.Pearl: return Pearl(x, y, r);
                 case BossRushParticleShape.Ripple: return Ripple(x, y, r);
-                case BossRushParticleShape.Flame: return Flame(x, y);
                 default: return 0f;
             }
         }
@@ -316,37 +311,6 @@ namespace BossRush
                 + 0.4f * ValueNoise(x * 4.9f + 2.3f, y * 4.9f + 8.9f);
             float body = Mathf.Pow(1f - r, 1.4f);
             return body * (0.4f + 0.8f * n);
-        }
-
-        private static float Flame(float x, float y)
-        {
-            // 三条舌头取最大值：主舌居中最高，两条副舌偏左右、矮一些；同一股低频噪声让舌身一起往一边摆。
-            float sway = (ValueNoise(x * 1.7f + 7.3f, y * 1.9f + 3.9f) - 0.5f) * 0.34f;
-            float lean = sway * Mathf.Clamp01((y + 0.8f) / 1.7f);
-            float body = FlameTongue(x + lean, y, 0f, -0.86f, 0.95f, 0.5f);
-            body = Mathf.Max(body, FlameTongue(x + lean * 0.6f, y, -0.3f, -0.74f, 0.4f, 0.3f));
-            body = Mathf.Max(body, FlameTongue(x + lean * 0.6f, y, 0.29f, -0.76f, 0.5f, 0.3f));
-            if (body <= 0f) return 0f;
-            // 边缘被细噪声啃碎，越往舌尖越碎：整齐的水滴形正是「塑料火」的来源。
-            // 乘 (1.2 - body) 只啃边、不在舌身中间挖洞（挖洞在加色下是一块脏灰斑）。
-            float t = Mathf.Clamp01((y + 0.86f) / 1.81f);
-            float n = ValueNoise(x * 6.1f + 1.3f, y * 4.7f + 6.2f) - 0.5f;
-            float eroded = Mathf.Clamp01(body - Mathf.Clamp01(0.5f - n * 1.6f) * (0.3f + 0.7f * t) * (1.2f - body));
-            // 舌身一层很淡的明暗起伏，根部偏下一团热芯（加色时就是白黄的亮心）
-            float grain = 0.78f + 0.22f * ValueNoise(x * 3.3f + 4.1f, y * 2.6f + 9.7f);
-            float core = Mathf.Exp(-(Sq(x / 0.24f) + Sq((y + 0.4f) / 0.3f)));
-            return eroded * grain + 0.6f * core * eroded;
-        }
-
-        /// <summary>一条舌头：根部圆、最宽处在下四分之一、往上收成尖；横向软边。</summary>
-        private static float FlameTongue(float x, float y, float centerX, float bottom, float top, float halfWidth)
-        {
-            float t = (y - bottom) / (top - bottom);
-            if (t <= 0f || t >= 1f) return 0f;
-            float width = halfWidth * Mathf.Sqrt(Mathf.Min(t / 0.25f, 1f)) * Mathf.Pow(1f - t, 0.9f) / 0.772f;
-            if (width <= 0.0001f) return 0f;
-            float d = Mathf.Abs(x - centerX) / width;
-            return Mathf.Clamp01((1f - d) / 0.45f);
         }
 
         private static float Bolt(float x, float y)

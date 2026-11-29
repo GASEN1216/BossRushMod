@@ -433,8 +433,11 @@ def check_affixes(errors):
     require(errors, update.endswith("if(Affixes!=null&&Affixes.ConsumeWaveRelease()&&arena!=null)arena.ExpeditionReleaseHeldWave();"),
             "[Affix] 压着的收波只能在 ArenaTrials.Update 最后一句交回模块（推波可能当帧通关、收掉战规）")
     foe = compact(body_of(trials, "private void ApplyFoeStats(CharacterMainControl foe)"))
-    require(errors, "for(inti=0;i<ElementFactorStats.Length;i++)Multiply(foe,ElementFactorStats[i],taken,records);" in foe,
-            "[Affix] 护驾减伤必须乘在官方元素系数上")
+    elements = compact(body_of(trials, "private void MultiplyElementFactors("))
+    require(errors, "MultiplyElementFactors(foe,Mathf.Clamp(stats.Taken,0.05f,1f),records,refmissingStats);" in foe
+            and "for(inti=0;i<ElementFactorStats.Length;i++){"
+                "ApplyStatModifier(character,ElementFactorStats[i],factor-1f,ModifierType.PercentageMultiply,records,refmissingStats);}" in elements,
+            "[Affix] 护驾减伤必须乘在官方元素系数上（七个一起乘，缺失的条目记入待补挂列表）")
     stats = re.findall(r'"(ElementFactor_\w+)"', trials or "")
     require(errors, sorted(set(stats)) == sorted(["ElementFactor_Physics", "ElementFactor_Fire", "ElementFactor_Poison",
                                                 "ElementFactor_Electricity", "ElementFactor_Space", "ElementFactor_Ghost", "ElementFactor_Ice"]),
@@ -633,7 +636,9 @@ def check_stat_refresh(errors):
 
     player = compact(body_of(trials, "private void ApplyPlayerStats()"))
     contribute_at = player.find("parts[i].ContributePlayer(refstats);")
-    skip = "if(appliedPlayer==player&&appliedPlayerItem==player.CharacterItem&&stats.SameAs(appliedPlayerStats)){ClampPlayerHealth(player);return;}"
+    # CR-2026-11-29-012：原地出现的缺失属性单独补挂；已挂的同值修饰继续保留。
+    skip = ("if(appliedPlayer==player&&appliedPlayerItem==player.CharacterItem&&stats.SameAs(appliedPlayerStats)"
+            "){RetryMissingStats(player,playerRecords,appliedPlayerMissingStats);ClampPlayerHealth(player);return;}")
     skip_at = player.find(skip)
     require(errors, 0 <= contribute_at < skip_at < player.find('RuntimeStatModifierTracker.RemoveAll(playerRecords,"ArenaTrialsplayerrefresh");', skip_at),
             "[StatRefresh] 玩家只在同一个人、同一件角色 Item、合成出同样的数时跳过摘挂，跳过照样夹血；合成在前、摘挂在后")
@@ -641,14 +646,29 @@ def check_stat_refresh(errors):
     require(errors, "RemoveAll(" not in player[:max(skip_at, 0)].replace(absent, "", 1),
             "[StatRefresh] 玩家在跳过判断之前不得摘修饰（只有人不在的分支可以）")
     require(errors, absent in player
-            and player.endswith("appliedPlayer=player;appliedPlayerItem=player.CharacterItem;appliedPlayerStats=stats;ClampPlayerHealth(player);"),
+            and player.endswith("appliedPlayer=player;appliedPlayerItem=player.CharacterItem;appliedPlayerStats=stats;"
+                                "appliedPlayerMissingStats=missingStats;ClampPlayerHealth(player);"),
             "[StatRefresh] 玩家修饰摘掉时丢快照、挂完才记快照")
 
     foe = compact(body_of(trials, "private void ApplyFoeStats(CharacterMainControl foe)"))
-    foe_skip_at = foe.find("elseif(appliedFoeStats.TryGetValue(foe,outapplied)&&applied.Item==foe.CharacterItem&&stats.SameAs(applied.Stats)){return;}")
+    foe_skip_at = foe.find("elseif(hasApplied&&applied.Item==foe.CharacterItem&&stats.SameAs(applied.Stats))"
+                           "{RetryMissingStats(foe,records,applied.MissingStats);return;}")
     require(errors, 0 <= foe.find("parts[i].ContributeFoe(foe,refstats);") < foe_skip_at < foe.find('RuntimeStatModifierTracker.RemoveAll(records,"ArenaTrialsfoerefresh");')
-            and foe.endswith("Multiply(foe,ElementFactorStats[i],taken,records);appliedFoeStats[foe]=newAppliedFoeStats{Item=foe.CharacterItem,Stats=stats};"),
-            "[StatRefresh] 敌人只在同一件角色 Item、合成出同样的数时跳过摘挂；挂完才记快照")
+            and foe.endswith("MultiplyElementFactors(foe,Mathf.Clamp(stats.Taken,0.05f,1f),records,refmissingStats);"
+                             "appliedFoeStats[foe]=newAppliedFoeStats{Item=foe.CharacterItem,Stats=stats,MissingStats=missingStats};"),
+            "[StatRefresh] 敌人同一角色 Item 同值时只补挂缺失条目，正常摘挂后才记快照")
+    apply = compact(body_of(trials, "private void ApplyStatModifier("))
+    retry = compact(body_of(trials, "private void RetryMissingStats("))
+    require(errors, "type,outstatMissing);if(!statMissing)return;" in apply
+            and "missingStats.Add(newPendingStatModifier{Name=name,Amount=amount,Type=type});" in apply
+            and retry.startswith("if(missingStats==null)return;")
+            and "pending.Type,outstatMissing);if(!statMissing)missingStats.RemoveAt(i);" in retry
+            and "RemoveAll(" not in retry and "new" not in retry,
+            "[StatRefresh] 仅查询上次缺失的属性，出现后只补挂该条；同值分支不重挂已有修饰")
+    tracker = compact(body_of(read("Common", "Stats", "RuntimeStatModifierTracker.cs"), "private static bool TryAddCore("))
+    require(errors, "if(stat==null){statMissing=true;returnfalse;}" in tracker
+            and "if(recordBeforeAttach)records.Add(record);stat.AddModifier(modifier);" in tracker,
+            "[StatRefresh] 官方先入表再通知，出征令须在通知前保留撤销凭据")
     require(errors, "RemoveAll(" not in foe[:max(foe_skip_at, 0)],
             "[StatRefresh] 敌人在跳过判断之前不得摘修饰")
 

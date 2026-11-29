@@ -30,7 +30,7 @@ Fortunes and gossip are flavor text. They grant no hidden stats and do not unloc
   Time does not accrue while paused or sitting in the main menu.
 - Sleeping and "Continue" jumps do **not** burn an issue - the Daily tracks your actual
   play time rather than following the world clock.
-- Quitting the game never counts as a missed day: the timer only moves while you play.
+- Quitting the game never burns a day: the timer only moves while you play.
 - The top of the paper shows today's progress as a percentage, so you always know how far
   the next issue is.
 
@@ -81,7 +81,7 @@ Check the paper before you head out and line the bounty up with whatever you wer
 
 ## Check-in and rewards
 
-Open the paper and hit `Check in` once a day. One per day, 30 slots to a period.
+Open the paper and hit `Check in` once a day. Each period has 30 slots. After your first check-in, the paperboy fills in any day you miss when the day rolls over. If `7` daily gifts are already waiting to ship, the paperboy skips the gift for that day. You still earn the gift for each day you check in yourself, and all milestone prizes are saved for delivery. Opening the paper or checking in makes up to `12` delivery attempts, including unsuccessful ones. Reopen the paper to continue through the backlog.
 
 **Every check-in sends one random quality `2` gift** to your delivery point. Reaching a milestone below sends its reward in addition. Both daily gifts and milestone prizes remain pending if delivery fails.
 
@@ -98,12 +98,12 @@ After updating, reopening the paper grants one daily gift if you already checked
 reward at slot `7 / 14 / 21 / 28` of each period, **always at quality `8`**. All of these days are game days, not calendar days.
 
 - Milestone slots are gold on the wall and marked with `★` - impossible to miss.
-- **Missing a day clears the current period**: skip a check-in and the period resets to zero at
-  the day boundary. But **periods you already completed are not taken back** - you never drop
+- **The wall never resets**: days you miss are checked in for you, so the current period keeps
+  moving. And **periods you already completed are not taken back** - you never drop
   from period 2 back to period 1, so reward quality never regresses.
 
 ::: warning
-Missing a game day resets this period's check-in progress. Your period number and earned prizes remain. Offline time and pauses do not advance the Daily; there is no calendar-day login requirement.
+No need to log in every day: after your first check-in, missed days are checked in for you and their prizes wait in the mailbox. Offline time and pauses do not advance the Daily.
 :::
 
 ## Where the rewards go
@@ -116,7 +116,7 @@ Missing a game day resets this period's check-in progress. Your period number an
   it is **not** also queued at the delivery point, so an empty pending list doesn't mean the reward
   was lost. Check your bag and the floor first.
 - Only if both routes fail is it counted as a failed delivery, and then it is re-sent
-  automatically the next time you open the paper. Missed check-ins and period rollover never erase earned prizes.
+  automatically the next time you open the paper. Auto check-ins and period rollover never erase earned prizes.
 - If the promised item quality is temporarily unavailable, the reward stays pending instead of being downgraded.
 - The paper and check-in wall scroll, while the close button stays at the bottom. The check-in area shows the next reward quality or the number of pending prizes.
 

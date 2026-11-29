@@ -127,8 +127,11 @@ namespace BossRush
         {
             Item item = player.CharacterItem;
             if (item == null) return;
-            hasDryBag = TidegateInventory.Has(player, BossRushItemIds.TidegateDryBag);
-            ApplyFlippers(player.Swimming && TidegateInventory.Has(player, BossRushItemIds.TidegateFlippers));
+            // 防水袋与鸭蹼共用一次不分配的整树遍历（原先每 0.5 秒各走一遍官方 GetAllChildren，每次分配列表与栈）
+            bool dryBag, flippers;
+            TidegateInventory.CarriesEach(player, BossRushItemIds.TidegateDryBag, BossRushItemIds.TidegateFlippers, out dryBag, out flippers);
+            hasDryBag = dryBag;
+            ApplyFlippers(player.Swimming && flippers);
             ApplyStealth(player.Swimming);
             bool light = item.TotalWeight <= WeightLimit;
 #if BOSSRUSH_DEV

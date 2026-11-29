@@ -28,6 +28,10 @@ namespace BossRush
         // 旧档没有这两个字段，按「什么都还没摸清」处理。
         public string knownLikes = "";
         public string knownDislikes = "";
+        // 每周送礼配额（2026-11-29 照星露谷：每周 2 次、同一天 1 次）。giftWeekIndex = GameClock.Day / 7，
+        // 旧档没有这两个字段：读成 -1 / 0，再按 lastGiftDay 是否落在本周推算（AffinityManager.GetGiftsThisWeek）。
+        public int giftWeekIndex = -1;
+        public int giftsThisWeek = 0;
 
         public AffinityData()
         {
@@ -61,7 +65,9 @@ namespace BossRush
                 lastDecayCheckDay = this.lastDecayCheckDay,
                 shopStockTokens = this.shopStockTokens,
                 knownLikes = this.knownLikes,
-                knownDislikes = this.knownDislikes
+                knownDislikes = this.knownDislikes,
+                giftWeekIndex = this.giftWeekIndex,
+                giftsThisWeek = this.giftsThisWeek
             };
         }
     }

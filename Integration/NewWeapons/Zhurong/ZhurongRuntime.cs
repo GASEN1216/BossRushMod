@@ -9,10 +9,17 @@
 //   枪上的两个实例事件（ItemAgent_Gun.OnShootEvent、ItemSetting_Gun.onHurtEnemyEvent）在绑定 / 解绑时成对挂退。
 // 声音：开喷放一声点火 + 循环火声，松手停循环、放一声收尾。循环火声在响时，官方逐发枪声由 ZhurongPatches 静音；
 // 音效文件缺失或官方音频入口不可用时 VoicesShots 返回 false，官方枪声照常响，不会变成哑枪。
+// 手感（2026-11-29，喷火器不该有「哒哒哒」的枪感）：
+//   - 官方每发一枪把枪模往后缩 0.2 米再弹回，每秒 9 发时喷口一直前后跳 10～20 厘米，火从一个抖动的位置喷出：
+//     绑定时把这把枪的枪模后缩距离设成 0（只改这一件枪的实例，官方字段 _recoilDistance）；
+//   - 官方每发一枪给镜头一下后坐冲击：ZhurongPatches 在这把枪出弹的那一帧跳过后坐类镜头冲击，
+//     改由这里在开喷期间每隔 RumbleInterval 给一下方向随机的轻微冲击，是一层持续的低震而不是逐发的顿挫。
+//   准星的后坐（官方 AddRecoil，每发一两个像素）是枪械数值，不在这里动。
 // ============================================================================
 
 using System;
 using System.IO;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -27,6 +34,17 @@ namespace BossRush
         private const float AmmoPollInterval = 0.25f;
         /// <summary>最后一发之后火还接着喷多久：射速 9 发/秒，两发间隔 0.11 秒，留一点余量不让火一闪一闪。</summary>
         private const float FiringGrace = 0.2f;
+        /// <summary>开喷期间的持续低震：每隔多久给一下、每下多大（官方逐发后坐冲击是 0.07）。</summary>
+        private const float RumbleInterval = 0.06f;
+        private const float RumbleStrength = 0.02f;
+        private const string RecoilDistanceField = "_recoilDistance";
+
+        private static FieldInfo recoilDistanceField;
+        private static bool recoilDistanceFieldResolved;
+        /// <summary>这把枪最近一次出弹的帧号：这一帧里的后坐类镜头冲击由持续低震代替。</summary>
+        private static int shotShakeFrame = -1;
+        private static bool rumbling;
+        private static float nextRumbleTime;
 
         private static readonly Action shotHandler = OnShot;
         private static readonly UnityAction<DamageReceiver, DamageInfo> hurtHandler = OnHurtEnemy;
@@ -42,6 +60,7 @@ namespace BossRush
         private static bool firing;
         private static float nextAmmoPoll;
         private static object roarInstance;
+        private static string roarSoundPath;
         private static bool soundReady;
         private static bool soundBroken;
 
@@ -79,8 +98,13 @@ namespace BossRush
         {
             Deactivate();
             levelInitializing = false;
+            roarSoundPath = null;
             soundReady = false;
             soundBroken = false;
+            recoilDistanceField = null;
+            recoilDistanceFieldResolved = false;
+            shotShakeFrame = -1;
+            rumbling = false;
         }
 
         internal static void SetupForScene()
@@ -90,10 +114,31 @@ namespace BossRush
             RefreshContext();
         }
 
-        /// <summary>这把枪的逐发枪声是否由持续火声代替（ZhurongPatches 的 PostShootSound 前置用）。</summary>
+        /// <summary>
+        /// 这把枪的逐发枪声是否由持续火声代替（ZhurongPatches 的 PostShootSound 前置用）。
+        /// 官方 TransToFire 先 PostShootSound、后发 OnShootEvent：开喷第一发在这里先把持续火声起起来，
+        /// 拿到有效播放句柄才压官方枪声；起不来（空句柄、入口出错）这一发起就让官方枪声照响（CR-2026-11-29-006 复审）。
+        /// </summary>
         internal static bool VoicesShots(ItemAgent_Gun gun)
         {
-            return gun != null && agent != null && ReferenceEquals(gun, agent) && driver != null && soundReady && !soundBroken;
+            if (gun == null || agent == null || !ReferenceEquals(gun, agent) || driver == null || !soundReady || soundBroken) return false;
+            if (roarInstance == null && gun.muzzle != null) driver.transform.position = gun.muzzle.position;
+            StartRoar();
+            // 官方这次已经出弹；即使后续表现回调抛错，火声也能在宽限期耗尽时收掉。
+            if (roarInstance != null) lastShotTime = Time.time;
+            return roarInstance != null;
+        }
+
+        /// <summary>TransToFire 前置：主角手上这把祝融这一帧要出弹，这一帧的后坐类镜头冲击不给（由持续低震代替）。</summary>
+        internal static void MarkShot(ItemAgent_Gun gun)
+        {
+            if (gun != null && driver != null && ReferenceEquals(gun, agent)) shotShakeFrame = Time.frameCount;
+        }
+
+        /// <summary>CameraShaker.Shake 前置用：这一帧祝融出过弹、而且这一下不是持续低震自己发的。</summary>
+        internal static bool SuppressesShotShake
+        {
+            get { return !rumbling && shotShakeFrame == Time.frameCount && driver != null; }
         }
 
         private static string SoundPath(string file)
@@ -147,9 +192,38 @@ namespace BossRush
             fx = ZhurongFlameFx.Create(go.transform);
             // 手持外观和焚天龙铳同一套：枪身挂带火 AK-47 的烟、火星与暖光（按实例幂等，枪模型随枪销毁）
             DragonBreathWeaponConfig.TryAddFireEffectsToGraphic(gun.gameObject);
+            DisableVisualRecoil(gun);
             // 只在绑定时查一次文件：逐发枪声的静音判断每秒要问 9 次，不能每次都碰磁盘
-            soundReady = BossRushOfficialAudio.HasPostCustomSfx && File.Exists(SoundPath(RoarLoopSound));
+            roarSoundPath = SoundPath(RoarLoopSound);
+            soundReady = BossRushOfficialAudio.HasPostCustomSfx && File.Exists(roarSoundPath);
+            soundBroken = false;
             ApplyAmmoProfileNow();
+        }
+
+        /// <summary>
+        /// 枪模不再逐发后缩：官方 ItemAgent_Gun._recoilDistance（默认 0.2 米）只影响枪模的本地位移，改的是这一件枪的手持实例。
+        /// 读不到字段（官方改名）就保持原样，只是喷口还会跟着抖。
+        /// </summary>
+        private static void DisableVisualRecoil(ItemAgent_Gun gun)
+        {
+            try
+            {
+                if (!recoilDistanceFieldResolved)
+                {
+                    recoilDistanceFieldResolved = true;
+                    recoilDistanceField = typeof(ItemAgent_Gun).GetField(RecoilDistanceField, BindingFlags.Instance | BindingFlags.NonPublic);
+                    if (recoilDistanceField == null || recoilDistanceField.FieldType != typeof(float))
+                    {
+                        recoilDistanceField = null;
+                        ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " [WARNING] 找不到官方枪模后缩字段，喷口会跟着逐发后缩");
+                    }
+                }
+                if (recoilDistanceField != null && gun != null) recoilDistanceField.SetValue(gun, 0f);
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " [WARNING] 关枪模后缩失败: " + e.Message);
+            }
         }
 
         private static void Deactivate()
@@ -218,7 +292,6 @@ namespace BossRush
                 Vector3 muzzle;
                 Vector3 aim;
                 if (ReadMuzzle(out muzzle, out aim) && fx != null) fx.PlayIgnite(muzzle, aim);
-                StartRoar();
             }
             catch (Exception e)
             {
@@ -272,7 +345,7 @@ namespace BossRush
                 Vector3 muzzle;
                 Vector3 aim;
                 bool hasMuzzle = ReadMuzzle(out muzzle, out aim);
-                if (firing && (now - lastShotTime > FiringGrace || agent.IsReloading()))
+                if ((firing || roarInstance != null) && (now - lastShotTime > FiringGrace || agent.IsReloading()))
                 {
                     firing = false;
                     StopRoar(hasMuzzle);
@@ -283,17 +356,41 @@ namespace BossRush
                 driver.transform.position = muzzle;
                 if (fx == null) return;
                 ZhurongAmmoProfile profile = ZhurongConfig.ProfileFor(agent.BulletItem != null ? agent.BulletItem.TypeID : 0);
-                // 与 ZhurongCombat.AdjustStream 同一套射程：画面喷多远，判定就打多远
-                float range = agent.BulletDistance * profile.Range / ZhurongConfig.SmallProfile.Range;
-                if (agent.IsInAds) range *= ZhurongConfig.AdsRangeMultiplier;
+                // 与 ZhurongCombat.AdjustStream 同一套射程（含官方给主角加的 0.4 米）：画面喷多远，判定就打多远
+                float range = ZhurongCombat.StreamReach(agent, profile);
                 // 判定铺开的范围 = 官方排股的中心线扇面 + 每股的随机摆动（官方逐发散布），画面按同一个范围画，读实时值，重铸散布后也对得上
                 float halfAngle = (agent.ShotAngle + agent.CurrentScatter) * 0.5f;
-                fx.Update(muzzle, aim, firing, profile.Molten, range, halfAngle, owner.transform.position.y);
+                // 判定子弹的实际弹速（官方 ShootOneBullet 同一取法：枪的弹速 × 持枪人的弹速倍数），火头按它算到达时间
+                float flameSpeed = agent.BulletSpeed * owner.GunBulletSpeedMultiplier;
+                fx.Update(muzzle, aim, firing, profile.Molten, range, halfAngle, owner.transform.position.y, flameSpeed);
+                if (firing) Rumble(now, aim);
             }
             catch (Exception e)
             {
                 Deactivate();
                 ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " 每帧更新失败: " + e.Message);
+            }
+        }
+
+        /// <summary>开喷期间的持续低震：方向随机、略偏向后方，比官方逐发后坐冲击轻得多、密得多。</summary>
+        private static void Rumble(float now, Vector3 aim)
+        {
+            if (now < nextRumbleTime) return;
+            nextRumbleTime = now + RumbleInterval;
+            Vector2 jitter = UnityEngine.Random.insideUnitCircle;
+            Vector3 kick = (new Vector3(jitter.x, 0f, jitter.y) - aim * 0.5f) * RumbleStrength;
+            rumbling = true;
+            try
+            {
+                CameraShaker.Shake(kick, CameraShaker.CameraShakeTypes.recoil);
+            }
+            catch
+            {
+                // 宿主防崩：镜头冲击失败不能连累火焰表现（Tick 的 catch 会整个撤驱动）
+            }
+            finally
+            {
+                rumbling = false;
             }
         }
 
@@ -336,18 +433,23 @@ namespace BossRush
 
         private static void StartRoar()
         {
-            if (soundBroken || driver == null || roarInstance != null) return;
+            if (!soundReady || soundBroken || driver == null || roarInstance != null) return;
             try
             {
-                PlayOneShot(IgniteSound);
-                string path = SoundPath(RoarLoopSound);
-                if (!File.Exists(path)) return;
                 object instance;
                 Exception error;
-                if (!BossRushOfficialAudio.TryPostCustomSfx(path, driver.gameObject, true, out instance, out error))
+                if (!BossRushOfficialAudio.TryPostCustomSfx(roarSoundPath, driver.gameObject, true, out instance, out error))
                 {
                     if (error != null) throw error;
                     soundBroken = true;
+                    return;
+                }
+                // 官方 PostCustomSFX 在 AudioManager 没就绪、发声体失活或建不出循环事件时正常返回空句柄：
+                // 这时火声没起来，逐发枪声也不能再压，改回官方枪声（CR-2026-11-29-006）
+                if (instance == null)
+                {
+                    soundBroken = true;
+                    ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " [WARNING] 火声没有播放句柄，改用官方枪声");
                     return;
                 }
                 roarInstance = instance;
@@ -357,7 +459,10 @@ namespace BossRush
                 soundBroken = true;
                 roarInstance = null;
                 ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " [WARNING] 火声不可用，改用官方枪声: " + e.Message);
+                return;
             }
+            try { PlayOneShot(IgniteSound); }
+            catch (Exception e) { ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " [WARNING] 点火声音不可用: " + e.Message); }
         }
 
         private static void StopRoar(bool playTail)

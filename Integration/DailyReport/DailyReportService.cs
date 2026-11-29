@@ -18,8 +18,8 @@
 //
 // 3) 签到状态机：
 //    - 一天只能签一次（LastSignedDayIndex == DayIndex 即已签）；
-//    - 跨天时若刚结束的那天没签 -> 断签：streak / periodSignedCount /
-//      periodClaimedMask 全部清零，**periodIndex 保留**（owner 决策：清回本期第 0 格）；
+//    - 跨天时若刚结束的那天没签：签过一次的档由报童代签（2026-11-29 owner 定照星露谷改，
+//      不再断签清零），奖品进欠奖队列等下次打开报纸；从没签过的档不代签；
 //    - 本期签满 DaysPerPeriod 后不立刻翻期，而是在**下一次签到时**先翻期再签，
 //      这样 UI 上"第 30 格已签"的状态能停留一整天（owner 决策：满 30 下一天变第 2 期）。
 //
@@ -58,6 +58,9 @@ namespace BossRush
         /// <summary>签到后的期号。</summary>
         internal int PeriodIndex;
 
+        /// <summary>本次签到的游戏内天号，用于判断这两份奖的实际发放状态。</summary>
+        internal int SignDayIndex;
+
         /// <summary>UI 展示用的累计天号（第 2 期第 1 格 = 31）。</summary>
         internal int DisplayDayNumber;
 
@@ -66,6 +69,10 @@ namespace BossRush
 
         /// <summary>里程碑对应的物品品质（未踩中为 0）。</summary>
         internal int MilestoneQuality;
+
+        /// <summary>对应奖励尚在欠奖队列，等下次开报重试。</summary>
+        internal bool DailyGiftPending;
+        internal bool MilestonePending;
     }
 
     /// <summary>日报核心状态机。静态单例，无 MonoBehaviour。</summary>
@@ -92,6 +99,11 @@ namespace BossRush
 
         /// <summary>本进程内累计跨天次数（诊断用）。</summary>
         private static int _rolloverCount;
+
+        // 下次从这笔尚未轮到的欠奖接着试。按身份重找：发奖会克隆并缩短列表。
+        private static DailyReportMilestoneDebt _nextRewardToDeliver;
+        private static bool _deliveringRewards;
+        private static int _rewardDeliveryGeneration;
 
         #endregion
 
@@ -313,7 +325,7 @@ namespace BossRush
             }
         }
 
-        /// <summary>结算一天：断签判定 -> 快照转存 -> 天号推进。</summary>
+        /// <summary>结算一天：漏签代签 -> 快照转存 -> 天号推进。</summary>
         private static void SettleOneDay(DailyReportData data)
         {
             // 幂等安全网：同一天不重复结算。正常路径下 DayIndex 每次都自增，不会命中。
@@ -327,8 +339,14 @@ namespace BossRush
             StageBountySettlement(data);
             StagePendingMilestones(data);
 
-            // 1) 断签：刚结束的这天没签到 -> 清回本期第 0 格（期号保留）
-            if (data.LastSignedDayIndex != data.DayIndex)
+            // 1) 漏签：签过一次以后，刚结束的这天没签就由报童代签（2026-11-29 照星露谷改：不罚缺勤，
+            //    奖品攒在报箱里等下次打开报纸）。每个游玩日都签上，已签格位仍是连续的天，
+            //    ResolveMilestoneSignDayIndex 的推导照旧成立。从没签过的档不代签，下面的清零对它是空操作。
+            if (data.LastSignedDayIndex != data.DayIndex && data.LastSignedDayIndex > 0)
+            {
+                AutoSignMissedDay(data);
+            }
+            else if (data.LastSignedDayIndex != data.DayIndex)
             {
                 if (data.Streak != 0 || data.PeriodSignedCount != 0 || data.PeriodClaimedMask != 0)
                 {
@@ -350,6 +368,48 @@ namespace BossRush
             // 3) 天号推进
             data.LastSettledDayIndex = data.DayIndex;
             data.DayIndex++;
+        }
+
+        /// <summary>
+        /// 跨天代签刚结束的这一天：与手动签到同一套推进（满期先翻期），奖品只入欠奖队列，
+        /// 等下次打开报纸时由 TryRedeliverPendingMilestones 寄出。报箱里的每日小礼攒满
+        /// MaxMailboxDailyGifts 份时，这天只推进格位，里程碑照常入队。
+        /// </summary>
+        private static void AutoSignMissedDay(DailyReportData data)
+        {
+            AdvanceSignIn(data);
+            StagePendingMilestones(data, autoSigned: true);
+            ModBehaviour.DevLog(DailyReportTuning.LogPrefix + "第 " + data.DayIndex + " 天没来签到，已代签到第 "
+                + data.PeriodIndex + " 期第 " + data.PeriodSignedCount + " 格");
+        }
+
+        private static void AdvanceSignIn(DailyReportData data)
+        {
+            // 本期已签满：下一次签到先翻期，再从新一期第 1 格开始。
+            if (data.PeriodSignedCount >= DailyReportTuning.DaysPerPeriod)
+            {
+                data.PeriodIndex++;
+                data.PeriodSignedCount = 0;
+                data.PeriodClaimedMask = 0;
+                ModBehaviour.DevLog(DailyReportTuning.LogPrefix + "签到墙翻页，进入第 "
+                    + data.PeriodIndex + " 期");
+            }
+
+            data.PeriodSignedCount++;
+            data.Streak++;
+            data.TotalSignedDays++;
+            data.LastSignedDayIndex = data.DayIndex;
+        }
+
+        private static int CountPendingDailyGifts(DailyReportData data)
+        {
+            int count = 0;
+            if (data.PendingMilestones == null) return 0;
+            for (int i = 0; i < data.PendingMilestones.Count; i++)
+            {
+                if (data.PendingMilestones[i].IsDaily) count++;
+            }
+            return count;
         }
 
         #endregion
@@ -532,8 +592,7 @@ namespace BossRush
 
         /// <summary>
         /// 今日签到。一天只受理一次；本期签满后在这里先翻期再签。
-        /// 不在这里发奖：奖励由调用方按 result.MilestoneQuality 发放，
-        /// 发放成功后再调 MarkMilestoneClaimed（先发后标记，宁可重发不吞奖）。
+        /// 签到时冻结欠奖，物品投递由 SignInAndClaim 或下次打开报纸处理。
         /// </summary>
         internal static bool TrySignInToday(out DailyReportSignInResult result)
         {
@@ -565,21 +624,7 @@ namespace BossRush
                 DailyReportData data = current.Clone();
                 StagePendingMilestones(data);
 
-                // 本期已签满：下一次签到先翻期，再从新一期第 1 格开始。
-                if (data.PeriodSignedCount >= DailyReportTuning.DaysPerPeriod)
-                {
-                    data.PeriodIndex++;
-                    data.PeriodSignedCount = 0;
-                    data.PeriodClaimedMask = 0;
-                    ModBehaviour.DevLog(DailyReportTuning.LogPrefix + "签到墙翻页，进入第 "
-                        + data.PeriodIndex + " 期");
-                }
-
-                data.PeriodSignedCount++;
-                data.Streak++;
-                data.TotalSignedDays++;
-                data.LastSignedDayIndex = data.DayIndex;
-
+                AdvanceSignIn(data);
                 int slot = data.PeriodSignedCount;
                 int quality = GetMilestoneQuality(data.PeriodIndex, slot);
                 StagePendingMilestones(data);
@@ -593,9 +638,12 @@ namespace BossRush
                 result.Outcome = DailyReportSignInOutcome.Success;
                 result.PeriodSlot = slot;
                 result.PeriodIndex = data.PeriodIndex;
+                result.SignDayIndex = data.LastSignedDayIndex;
                 result.DisplayDayNumber = ToDisplayDayNumber(data.PeriodIndex, slot);
                 result.HitMilestone = quality > 0 && !IsMilestoneClaimed(data, slot);
                 result.MilestoneQuality = result.HitMilestone ? quality : 0;
+                result.DailyGiftPending = true;
+                result.MilestonePending = result.HitMilestone;
                 return true;
             }
             catch (Exception e)
@@ -614,20 +662,15 @@ namespace BossRush
         {
             DailyReportSignInResult result;
             if (!TrySignInToday(out result)) return result;
-            TryRedeliverPendingMilestones();
-            if (!result.HitMilestone || result.MilestoneQuality <= 0) return result;
+            TryRedeliverPendingMilestones(prioritizeToday: true);
 
             try
             {
                 DailyReportData data = DailyReportPersistence.Current;
-                if (!IsMilestoneClaimed(data, result.PeriodSlot))
-                {
-                    // 没发出去就不置掩码：下次开面板时 TryRedeliverPendingMilestone 会补。
-                    result.HitMilestone = false;
-                    result.MilestoneQuality = 0;
-                    ModBehaviour.DevLog(DailyReportTuning.LogPrefix
-                        + "[WARNING] 里程碑奖励未完成发放，保留欠奖待补发");
-                }
+                if (data == null || data.LastSignedDayIndex != result.SignDayIndex || data.PeriodIndex != result.PeriodIndex)
+                    return result;
+                result.DailyGiftPending = data.PendingMilestones.Exists(debt => debt.IsDaily && IsCurrentSignInDebt(data, debt));
+                result.MilestonePending = result.HitMilestone && !IsMilestoneClaimed(data, result.PeriodSlot);
             }
             catch (Exception e)
             {
@@ -637,26 +680,53 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 补发所有已挣得的里程碑奖励，包括断签前与旧期债务（打开面板时调用）。
+        /// 补发已挣得的里程碑奖励与小礼，包括断签前与旧期债务（打开面板、签到时调用）。
         /// 发奖前先入队欠奖并复查故障；已知无法标记时不得继续发送实物。
+        /// 每次尝试都占预算。下次打开从未尝试的欠奖继续，失败的旧债也会轮到重试。
         /// </summary>
-        internal static void TryRedeliverPendingMilestones()
+        internal static void TryRedeliverPendingMilestones(bool prioritizeToday = false)
         {
+            if (_deliveringRewards) return;
+            _deliveringRewards = true;
             try
             {
                 DailyReportData data = DailyReportPersistence.Current;
                 if (data == null || !CanDeliverMilestone()) return;
+                int generation = _rewardDeliveryGeneration;
                 DailyReportData candidate = data.Clone();
                 StagePendingMilestones(candidate);
-                if (candidate.PendingMilestones.Count == 0) return;
-                if (!Persist(candidate) || !CanDeliverMilestone()) return;
+                List<DailyReportMilestoneDebt> debts = candidate.PendingMilestones;
+                if (debts.Count == 0)
+                {
+                    _nextRewardToDeliver = null;
+                    return;
+                }
+                if (!Persist(candidate) || generation != _rewardDeliveryGeneration) return;
 
                 // 使用快照迭代；每次成功标记都替换持久层缓存，不能修改被枚举的列表。
-                for (int i = 0; i < candidate.PendingMilestones.Count; i++)
+                int remaining = DailyReportTuning.MaxDeliveriesPerOpen;
+                if (prioritizeToday)
                 {
-                    if (!CanDeliverMilestone()) break;
+                    foreach (DailyReportMilestoneDebt debt in debts)
+                    {
+                        if (!IsCurrentSignInDebt(candidate, debt)) continue;
+                        remaining--;
+                        bool persistenceBlocked;
+                        TryDeliverMilestone(debt, out persistenceBlocked);
+                        if (persistenceBlocked || remaining == 0) return;
+                    }
+                }
+
+                int index = _nextRewardToDeliver == null ? 0 : Math.Max(0, debts.FindIndex(_nextRewardToDeliver.SameIdentity));
+                for (int visited = 0; visited < debts.Count && remaining > 0; visited++)
+                {
+                    DailyReportMilestoneDebt debt = debts[index];
+                    index = (index + 1) % debts.Count;
+                    _nextRewardToDeliver = debts[index];
+                    if (prioritizeToday && IsCurrentSignInDebt(candidate, debt)) continue;
+                    remaining--;
                     bool persistenceBlocked;
-                    TryDeliverMilestone(candidate.PendingMilestones[i], out persistenceBlocked);
+                    TryDeliverMilestone(debt, out persistenceBlocked);
                     if (persistenceBlocked) break;
                 }
             }
@@ -664,6 +734,16 @@ namespace BossRush
             {
                 ModBehaviour.DevLog(DailyReportTuning.LogPrefix + "[WARNING] 里程碑补发异常: " + e.Message);
             }
+            finally
+            {
+                _deliveringRewards = false;
+            }
+        }
+
+        private static bool IsCurrentSignInDebt(DailyReportData data, DailyReportMilestoneDebt debt)
+        {
+            return debt.SignDayIndex == data.LastSignedDayIndex && debt.PeriodIndex == data.PeriodIndex
+                && debt.Slot == data.PeriodSignedCount;
         }
 
         private static bool CanDeliverMilestone()
@@ -671,8 +751,11 @@ namespace BossRush
             return !DailyReportPersistence.IsStoreFaulted && !DailyReportPersistence.HasWriteBarrier;
         }
 
-        /// <summary>从当前未领格位补齐债务；必须在断签/翻期改变原身份前调用。</summary>
-        private static void StagePendingMilestones(DailyReportData data)
+        /// <summary>
+        /// 从当前未领格位补齐债务；必须在断签/翻期改变原身份前调用。
+        /// 只在本次代签时限制小礼入队；手签与旧档当天的补建保留原有权益。
+        /// </summary>
+        private static void StagePendingMilestones(DailyReportData data, bool autoSigned = false)
         {
             if (data.PendingMilestones == null)
                 data.PendingMilestones = new List<DailyReportMilestoneDebt>();
@@ -691,18 +774,23 @@ namespace BossRush
                 });
             }
             // 旧档仅补当天已签的小礼；过去没有记录的普通日不猜测回填。
+            // 代签的日子：报箱里没寄出的小礼已攒满 MaxMailboxDailyGifts 份时，这天只登记、不再新增。
+            // 玩家亲手签到的那天不受上限：签到权益不因投递失败被吞掉，欠奖留着等快递恢复（CR-2026-11-29-009 复审）。
             if (data.PeriodSignedCount > 0 && data.LastSignedDayIndex == data.DayIndex
                 && data.LastDailyRewardDayIndex < data.LastSignedDayIndex)
             {
-                data.PendingMilestones.Add(new DailyReportMilestoneDebt
+                if (!autoSigned || CountPendingDailyGifts(data) < DailyReportTuning.MaxMailboxDailyGifts)
                 {
-                    PeriodIndex = data.PeriodIndex,
-                    Slot = data.PeriodSignedCount,
-                    SignDayIndex = data.LastSignedDayIndex,
-                    Quality = DailyReportTuning.DailyGiftQuality,
-                    Seed = EnsureBountySeedInCandidate(data),
-                    IsDaily = true,
-                });
+                    data.PendingMilestones.Add(new DailyReportMilestoneDebt
+                    {
+                        PeriodIndex = data.PeriodIndex,
+                        Slot = data.PeriodSignedCount,
+                        SignDayIndex = data.LastSignedDayIndex,
+                        Quality = DailyReportTuning.DailyGiftQuality,
+                        Seed = EnsureBountySeedInCandidate(data),
+                        IsDaily = true,
+                    });
+                }
                 data.LastDailyRewardDayIndex = data.LastSignedDayIndex;
             }
         }
@@ -720,22 +808,23 @@ namespace BossRush
             return null;
         }
 
-        private static bool TryDeliverMilestone(DailyReportMilestoneDebt debt, out bool persistenceBlocked)
+        private static void TryDeliverMilestone(DailyReportMilestoneDebt debt, out bool persistenceBlocked)
         {
             persistenceBlocked = !CanDeliverMilestone();
-            if (debt == null || persistenceBlocked) return false;
+            if (debt == null || persistenceBlocked) return;
+            int generation = _rewardDeliveryGeneration;
             string reason;
-            if (!DailyReportRewards.TryGrantMilestone(debt.Quality, debt.Seed,
-                debt.SignDayIndex, debt.Slot, out reason)) return false;
+            bool granted = DailyReportRewards.TryGrantMilestone(debt.Quality, debt.Seed, debt.SignDayIndex, debt.Slot, out reason);
+            persistenceBlocked = generation != _rewardDeliveryGeneration || !CanDeliverMilestone();
+            if (!granted || persistenceBlocked) return;
             // 保留先发后标记的至少一次语义；失败不吞债务，故障后本会话停止发物。
             bool marked = MarkMilestoneClaimed(debt);
-            persistenceBlocked = !marked || !CanDeliverMilestone();
-            return marked;
+            persistenceBlocked = !marked || generation != _rewardDeliveryGeneration || !CanDeliverMilestone();
         }
 
         /// <summary>
         /// 推导本期第 slot 格是在第几天签到的。**不占存档**：
-        /// 断签会把 PeriodSignedCount 清零（SettleOneDay 第 1 步），因此
+        /// 签过一次后每个游玩日都会签上（手动或 SettleOneDay 第 1 步代签），旧档断签时清过零，因此
         /// 1..PeriodSignedCount 这些格必然是**连续**签下来的，
         /// 第 slot 格的天号 = LastSignedDayIndex - (PeriodSignedCount - slot)。
         ///
@@ -950,6 +1039,8 @@ namespace BossRush
             }
             _pendingIssueBanner = false;
             _settleRetryAfterRealtime = 0f;
+            _nextRewardToDeliver = null;
+            _rewardDeliveryGeneration++;
         }
 
         /// <summary>提示已发出，清挂起标志。</summary>
@@ -1005,14 +1096,8 @@ namespace BossRush
         /// <summary>静态缓存重置（Mod 卸载 / 宿主重建）。</summary>
         internal static void ResetStaticCaches()
         {
-            lock (_lock)
-            {
-                _carrySeconds = 0d;
-                _initialized = false;
-            }
-            _pendingIssueBanner = false;
+            NotifySlotChanged();
             _rolloverCount = 0;
-            _settleRetryAfterRealtime = 0f;
         }
 
         #endregion

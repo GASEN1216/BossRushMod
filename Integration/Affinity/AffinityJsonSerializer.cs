@@ -61,6 +61,8 @@ namespace BossRush
             SimpleJsonHelper.AppendInt(sb, "lastDecayCheckDay", data.lastDecayCheckDay);
             SimpleJsonHelper.AppendString(sb, "knownLikes", data.knownLikes ?? string.Empty);
             SimpleJsonHelper.AppendString(sb, "knownDislikes", data.knownDislikes ?? string.Empty);
+            SimpleJsonHelper.AppendInt(sb, "giftWeekIndex", data.giftWeekIndex);
+            SimpleJsonHelper.AppendInt(sb, "giftsThisWeek", data.giftsThisWeek);
             SimpleJsonHelper.AppendString(sb, "shopStockTokens", data.shopStockTokens ?? string.Empty, addComma: false);
             sb.Append('}');
         }
@@ -69,7 +71,7 @@ namespace BossRush
         {
             if (entry == null || entry.Kind != BossRushJsonKind.Object) return null;
             // 可选旧字段保持默认值；已声明却损坏的字段拒收整份记录。
-            foreach (string key in new[] { "points", "lastGiftDay", "lastGiftReaction", "lastChatDay", "cheatingIncidentCount", "lastDecayCheckDay" })
+            foreach (string key in new[] { "points", "lastGiftDay", "lastGiftReaction", "lastChatDay", "cheatingIncidentCount", "lastDecayCheckDay", "giftWeekIndex", "giftsThisWeek" })
             {
                 int value;
                 if (entry.GetProperty(key) != null && !entry.TryGetInt(key, out value)) return null;
@@ -105,7 +107,9 @@ namespace BossRush
                 lastDecayCheckDay = entry.GetInt("lastDecayCheckDay", -1),
                 shopStockTokens = entry.GetString("shopStockTokens", string.Empty),
                 knownLikes = entry.GetString("knownLikes", string.Empty),
-                knownDislikes = entry.GetString("knownDislikes", string.Empty)
+                knownDislikes = entry.GetString("knownDislikes", string.Empty),
+                giftWeekIndex = entry.GetInt("giftWeekIndex", -1),
+                giftsThisWeek = entry.GetInt("giftsThisWeek", 0)
             };
         }
     }

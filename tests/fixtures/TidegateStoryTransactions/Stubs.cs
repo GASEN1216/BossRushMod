@@ -116,8 +116,16 @@ namespace ItemStatsSystem.Items
     public sealed class Slot
     {
         public Item Content;
+        public Action AfterUnplug;
         public bool Plug(Item item, out Item displaced)
         { displaced = Content; item.Detach(); Content = item; item.PluggedIntoSlot = this; return true; }
+        public Item Unplug()
+        {
+            Item item = Content;
+            if (item != null) item.Detach();
+            AfterUnplug?.Invoke();
+            return item;
+        }
     }
 }
 namespace ItemStatsSystem

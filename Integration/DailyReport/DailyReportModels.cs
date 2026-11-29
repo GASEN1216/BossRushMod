@@ -139,7 +139,7 @@ namespace BossRush
         /// <summary>当前期号（1-based）。满 DaysPerPeriod 翻期，断签不回退期号。</summary>
         internal int PeriodIndex;
 
-        /// <summary>本期已签到格数（0 ~ DaysPerPeriod）。断签清 0。</summary>
+        /// <summary>本期已签到格数（0 ~ DaysPerPeriod）。签过一次后漏签由报童代签，不再清 0（旧档断签时清过）。</summary>
         internal int PeriodSignedCount;
 
         /// <summary>
@@ -151,10 +151,10 @@ namespace BossRush
         /// <summary>跨断签/翻期保留的未发奖励。旧档缺字段时由当前未领格位补建。</summary>
         internal List<DailyReportMilestoneDebt> PendingMilestones;
 
-        /// <summary>当前连续签到天数（展示用；断签清 0）。</summary>
+        /// <summary>连续签到天数（报纸已不展示，改看累计；签过一次后有代签，不再断）。</summary>
         internal int Streak;
 
-        /// <summary>最后一次签到对应的天号（0 = 从未签到）。跨天时据此判断是否断签。</summary>
+        /// <summary>最后一次签到对应的天号（0 = 从未签到）。跨天时据此判断要不要代签。</summary>
         internal int LastSignedDayIndex;
 
         /// <summary>已登记每日小礼的最后签到日；0 兼容旧档，欠奖由同一队列保留。</summary>

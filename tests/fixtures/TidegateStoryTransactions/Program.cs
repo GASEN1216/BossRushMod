@@ -266,10 +266,35 @@ internal static class Program
         Check(ReferenceEquals(before, field.GetValue(persistence)), "Dispose retains original failed rollback baseline");
         SavesSystem.AfterWriteFailure = null; SavesSystem.PersistentFailWrite = null;
     }
+    // 下水每帧查防水袋与脚蹼走 CarriesEach（CR-2026-11-29-008）：不分配，但要和 FindCarried 一样走整棵树。
+    private static void CarriesEachWalksNestedTree()
+    {
+        Setup(); Item root = CharacterMainControl.Main.CharacterItem; Item displaced; bool bag, fins;
+        int Fins = BossRushItemIds.TidegateFlippers;
+        Item backpack = Item(9100, true); var back = new ItemStatsSystem.Items.Slot(); back.Plug(backpack, out displaced); root.Slots.Add(back);
+        Item pouch = Item(9101, true); backpack.Inventory.AddItem(pouch); pouch.Inventory.AddItem(Item(Bag));
+        TidegateInventory.CarriesEach(CharacterMainControl.Main, Bag, Fins, out bag, out fins);
+        Check(bag && !fins, "CarriesEach finds a dry bag in a pouch inside a slotted backpack");
+        Check(bag == TidegateInventory.Carries(CharacterMainControl.Main, Bag) && fins == TidegateInventory.Carries(CharacterMainControl.Main, Fins), "CarriesEach agrees with Carries");
+        Item flippers = Item(Fins); var feet = new ItemStatsSystem.Items.Slot(); feet.Plug(flippers, out displaced); root.Slots.Add(feet);
+        TidegateInventory.CarriesEach(CharacterMainControl.Main, Bag, Fins, out bag, out fins);
+        Check(bag && fins, "CarriesEach finds slotted flippers alongside the nested dry bag");
+        UnityEngine.Object.Destroy(flippers);
+        TidegateInventory.CarriesEach(CharacterMainControl.Main, Bag, Fins, out bag, out fins);
+        Check(bag && !fins, "CarriesEach skips items being destroyed");
+        // 模拟损坏旧档的槽位和背包边，直接注入引用绕过官方插槽防回环校验。
+        pouch.Slots.Add(new ItemStatsSystem.Items.Slot { Content = root });
+        pouch.Inventory.Content.Add(root);
+        TidegateInventory.CarriesEach(CharacterMainControl.Main, Bag, Fins, out bag, out fins);
+        Check(bag && !fins, "CarriesEach skips both back-edges to the original root and resumes the walk");
+        TidegateInventory.CarriesEach(null, Bag, Fins, out bag, out fins);
+        Check(!bag && !fins, "CarriesEach with no player finds nothing");
+    }
     private static int Main()
     {
-        MirrorBarriers(); DeliveryFailuresAndRetry(); SlotDriftBeforeCollect(); ResetPreservesOtherTrees(); PersistentFailureWithOfficialCollectors(); DisposeKeepsFailedRollback();
+        MirrorBarriers(); DeliveryFailuresAndRetry(); SlotDriftBeforeCollect(); ResetPreservesOtherTrees(); PersistentFailureWithOfficialCollectors(); DisposeKeepsFailedRollback(); CarriesEachWalksNestedTree();
         TidegateDevices.TestHandwheel(Check);
+        ZhurongBlueprintCases.Verify(Check);
         Console.WriteLine("PASS TidegateStoryTransactions: " + checks + " assertions");
         return 0;
     }

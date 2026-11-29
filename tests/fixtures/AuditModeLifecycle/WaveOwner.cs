@@ -20,6 +20,7 @@ namespace BossRush {
  // 出征令快照与面板（WavesArenaRuntimeModule_Expedition.cs 等）由 ArenaExpeditionOrderGuard / ArenaHostRemainder 守；这里只记清理次数。
  internal static class ArenaExpeditionState { internal static int Resets; internal static void ResetStaticCaches() { Resets++; } }
  internal static class ArenaExpeditionOrderPanel { internal static int Resets; internal static void ResetStaticCaches() { Resets++; } }
+ internal static class BossRushLootboxUtility { internal static int PairingResets; internal static void ResetCorpseLootboxPairings() { PairingResets++; } }
  public class EnemyPresetInfo { public string name; }
  internal sealed class ModeDItemPool {}
  internal sealed partial class ModeDRuntimeModule {
@@ -54,12 +55,14 @@ namespace BossRush {
    host.IsActive=false;Check(!old(),"ended run rejected");host.IsActive=true;
    var current=WavesArenaRuntimeModule.CaptureValidity(host,true,true);Check(!old()&&current(),"new wave rejects old result");
    module.OnSceneLoaded(new SceneRuntimeContext());Check(!current(),"same scene reload invalidates generation");Check(WavesArenaRuntimeModule.ExpeditionEnds==1,"scene load ends the expedition run");
+   Check(BossRushLootboxUtility.PairingResets==1,"scene load clears pending corpse pairing state");
    current=WavesArenaRuntimeModule.CaptureValidity(host,true,true);
    CharacterMainControl.Main.Health.IsDead=true;Check(!current(),"death invalidates spawn");
    CharacterMainControl.Main=new CharacterMainControl();Check(!current(),"replacement player cannot receive old result");
    host.IsActive=false;var victory=WavesArenaRuntimeModule.CaptureValidity(host,false,false);Check(victory(),"victory continuation allowed with inactive combat");
    UnityEngine.SceneManagement.SceneManager.Handle++;Check(!victory(),"victory rejected after scene change");
    victory=WavesArenaRuntimeModule.CaptureValidity(host,false,false);module.OnDestroy();Check(!victory(),"host cleanup invalidates continuation");Check(WavesArenaRuntimeModule.ExpeditionEnds==2&&ArenaExpeditionState.Resets==1&&ArenaExpeditionOrderPanel.Resets==1,"host cleanup ends the run and resets expedition caches");
+   Check(BossRushLootboxUtility.PairingResets==2,"host cleanup also clears pending corpse pairing state");
    var modeD=new ModeDRuntimeModule();modeD.OnAwake(host);modeD.modeDActive=true;modeD.modeDWaveIndex=1;
    host.IsModeDActive=false;host.ModeDWaveIndex=99;
    var oldD=ModeDRuntimeModule.CaptureValidity(host,true);Check(oldD(),"Mode D current dispatch accepted");

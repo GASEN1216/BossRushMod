@@ -2,6 +2,54 @@
 
 更早记录见 `archive/`；月度归档索引保留在本文件正文。
 
+## 2026-11-29 v2.7.1 上线后全量代码复审（001–014 Fixed L1/L2；首版修复后经「本轮追加修复」替换 002、003、005、007、009、012 的做法，以现码为准；L3 待 owner）
+
+范围为上线基线 `0f9447fea` 至 `main` 的 `6e171748`，另审当前未提交及未跟踪的生产源码与守卫。`29130376e` 是发版准备点，重铸 200 倍保底与冷淬液库存 9999 随 2.7.1 上线，祝融合入在后。登记时生产代码未改；owner 同日要求「全部修掉」，修复写在第三列，原建议改法与复验要求并进 `GameplayCoverage.json` 的实机条目。
+
+| ID / 状态 | 条件与影响 | 首版修复（约 20:10；002、003、005、007、009、012 已被下方「本轮追加修复」换掉，这几行只作沿革） |
+| --- | --- | --- |
+| CR-2026-11-29-001 · Fixed · P1 / COMPAT | `WavesArenaRuntimeModule_WaveDeaths.cs:189` 对本波每次 Boss 死亡执行 3 米搜箱。`BossRushLootboxInteractables.cs:547` 会把范围内的普通原版箱或其它尸体箱也标成 BossRush 箱，纳入阿稳扫箱与清箱。即使无间炼狱未生成该 Boss 的尸体箱也执行。 | `HandleBossDeath` 不再按范围搜箱，改调 `DecorateCorpseLootboxOf`，只认官方 `CreateFromItem` 用这只 Boss 的 `CharacterItem` 建出的箱子（`TombLootboxPatch` 后置交给 `NoteCorpseLootboxCreated`，两头谁先到都能配上，记录 2 帧有效、待配对上限 8）。复核后：建箱时先清过期再认同源；竞技场模块 `OnSceneLoaded` / `OnDestroy` 经 `ResetCorpseLootboxPairings` 清空。配对代码原样拆到 `Interactables/BossRushCorpseLootboxPairing.cs`（大文件预算）。守卫 `BossCorpseLootboxPairingGuard`，回归 `ArenaHostRemainder`、`AwenLootSweepRuntime`。 |
+| CR-2026-11-29-002 · Fixed · P1 / COMPAT | `ZhurongBlueprint.cs:275,302` 只在提交前预查可写，实际登记写入失败只告警。官方 `FormulasRegisterView.cs:143,155` 仍销毁蓝图并显示成功。 | 登记按钮前置经 `ZhurongMingQuest.BeginFormulaUnlock()` 开交付事务（`BeginDelivery` 接住共享资产采集器，事务期间不单独落盘），开成了才放行官方；终结器看槽里那张蓝图是否被收走：收走则 `EndFormulaUnlock(true)`，「已登记」与背包少了蓝图同批落盘；没收走（官方早退或抛异常）则退回交付前事实再结束事务。不可写、正在交付或拿不到采集器时提示并拦下，蓝图留在槽里；提交期间 `UnlockFormula` 前置直接放过。守卫 `ZhurongWiringGuard` 002 段。没有可执行回归，止于 L1/L2；写盘失败与读回一致性待 L3。 |
+| CR-2026-11-29-003 · Fixed · P1 / COMPAT | `ZhurongFlameFx.cs:228,733` 首发可走 `Build(0f)`，取消贴图分帧预算。冷枪同帧最多生成 327,680 像素，约 354 万次梯度噪声采样，再上传两张贴图并创建发射器。隔离链接生产贴图生成，在 .NET 8 替换 Unity 上传，六次重复生成 102–114 ms、各分配约 1.25 MiB。实际游戏峰值待采样。 | 贴图从不当帧补完：不喷时每帧 3 ms 按行推进，开喷 / 命中 / 溅火时当帧预算提到 6 ms，同帧几处共用一份预算；贴图好之前火流与一次性的火不画（首发约 0.3 秒可能还没火）。守卫 `ZhurongFlameStreamGuard`。上传、建层的主线程峰值与 GC 未采样，留 `M_EQ_ZHURONG_03` / `05`。 |
+| CR-2026-11-29-004 · Fixed · P2 / COMPAT | `ZhurongCombat.cs:81` 原地切换基础股数 3 / 5。`ZombieModeRewardProjectileSpread.cs:137` 在领卡或持枪时固化股数增量，连续持枪换弹后实际可变成 7 股或 3 股，偏离卡片的 5 股保底。 | `ApplyAmmoProfile` 只在基础股数真变了才调 `RequestProjectileSpreadRebuild()`；复核后改为当场同步重算（经 `projectileSpreadOwner`，丧尸模块 `OnAwake` 登记、`OnDestroy` 放下），换弹后第一发即按新基础值。守卫 `ZhurongWiringGuard` 004 段，回归 `ZombieModeHostOwners` 等丧尸 10 项。 |
+| CR-2026-11-29-005 · Fixed · P2 / COMPAT | `ZhurongRuntime.cs:347` 的特效距离少算官方 `ItemAgent_Gun.cs:1442` 的 +0.4 米再乘弹种与瞄准倍率，大弹瞄准约差 0.83 米。`ZhurongFlameFx.cs:611,796` 以中心射线裁整扇，且远端地火可早于伤害到达。 | 特效射程与官方同一算式（+0.4 米再乘弹种与瞄准倍率）；收墙溅火与落地余火等火头匀速推进到那里才冒；复核后每 0.02 秒把喷口、朝向、撞墙点记进环形缓冲（不分配），远端效果取火头飞到那里时的那次瞄准，停喷清空。中心射线截整扇保留：判定逐股精确，侧股真撞墙另有官方火焰弹转发体溅火；逐股截寿命要逐股发射器或粒子碰撞，开销换来的只是少数画面角落。守卫 `ZhurongFlameStreamGuard`；贴墙分配未采样。 |
+| CR-2026-11-29-006 · Fixed · P2 / COMPAT | `ZhurongRuntime.cs:117,428` 只凭音效文件和方法可用就跳过官方声音。官方 FMOD 调用可以正常返回空句柄，此时自定义循环音未启动，官方声也被压掉。 | `VoicesShots` 先 `StartRoar()`，拿到非空句柄才静音官方枪声；文件缺失、声音坏掉、空句柄都退回官方枪声。官方 `TransToFire` 先 `PostShootSound` 后发 `OnShootEvent`，复核指出的首发顺序随之解决。守卫 `ZhurongWiringGuard` 006 段。 |
+| CR-2026-11-29-007 · Fixed · P2 / COMPAT | `ZhurongMingQuest.cs:232,246` 与 `ZhurongBlueprint.cs:205,245,256` 在小明货架找不到时可每两秒全场扫描。卸载只清引用，仍活着的原版商店可能留下已撤销动态物品的条目。 | 补货记住小明那家商店：先在他自己的层级里找，找不到才全场按商人号找，每场景最多 5 次；卸载先 `Sync(false, null)` 摘条目再清引用。复核后加 `StockShop.ShowUI` 前置，小明的商店打开前先同步一次；`Busy` 时不改列表，要撤先藏（`Show = false`、库存 0）。守卫 `ZhurongWiringGuard` 007 段。 |
+| CR-2026-11-29-008 · Fixed · P2 / COMPAT | `TidegateStory.cs:568` 扩展到整棵随身物品树之后，`TidegateWater.cs:120` 仍每 0.5 秒查。游泳且两件都没带时做两次完整遍历，每次分配列表与栈。 | `TidegateStory.CarriesEach` 一次遍历整棵随身物品树同时回答两件，两件都找到就提前退出、复用缓冲，`TidegateWater` 改调它。回归 `TidegateStoryTransactions`（新增嵌套树用例）、`TidegateWater` 等潮闸镇 12 项。 |
+| CR-2026-11-29-009 · Fixed · P2 / COMPAT | `DailyReportService.cs:333,688,800` 代签可累计不限量里程碑，开报纸时同步逐件投递，逐件复制、序列化剩余欠奖和快递缓存，积压越多成本增长越快。投递失败时手动签到能把每日欠奖从 7 推到 8，存档解码仍为 8，隔离夹具复现（L2）。 | 亲手签到（`StagePendingMilestones(data, true)`）当天小礼一定入队，7 份上限只管代签；补寄按尝试次数算，每次打开最多试 12 件，投递全失败也只试 12 件，没轮到的下次接着寄；`DailyGiftMailboxFull` 提示删掉。复核指出的「手签当日小礼被永久跳过」「同帧试遍所有失败欠账」随之消失。回归 `ContentThirdReviewFixes`（MailboxCap / LimitedRedelivery 重写）、`DailyReportHostUI`。 |
+| CR-2026-11-29-010 · Fixed · P2 / COMPAT | `AffinityManagerPersistenceAndDecay.cs:116` 的衰减仍经 `AffinityRuntimeHooks.cs:116` 发出可见扣分浮字。F3 将事件置空，无法覆盖真实 UI 链。 | 衰减扣分期间置静默标记（`silentChangeNpcId` / `IsSilentAffinityChange`），只挡浮字，同一事件照常刷新商店与配偶。回归 `NpcAuditFixes`。 |
+| CR-2026-11-29-011 · Fixed · P2 / COMPAT | `NPCGiftSystem.cs:88,137,256,458` 让钻石戒指绕过周门槛却仍累计周额度，可显示 `3/2`，也可能提前用掉普通礼物名额。当天刚送满会提示明天来，即使明天仍在同一周。 | 戒指只受「同一天一次」限制，`RecordGiftGiven(..., false)` 不计周额度；周额度用完时换不说日子的 `gift_week_full` 台词，只有明天就换周时才说「明天再来」。回归 `NpcAuditFixes`、`BirthdayCakeGift`。 |
+| CR-2026-11-29-012 · Fixed · P2 / COMPAT | `ArenaTrials.cs:473,494,525,537` 缓存的是尝试挂载的合成值。`RuntimeStatModifierTracker.cs:78` 遇到属性缺失或抛错会返回失败，原本下次置脏可重试，同物品和数值下新逻辑会跳过。原版自然出现的频率待实测。 | 复核后由「不成立」改判并修复：官方 `ReapplyModifier` 会当场补建缺的属性，七个元素系数里当时缺的记进掩码（玩家 `appliedPlayerMissingElements`、敌人 `AppliedFoeStats.MissingElements`），去重时任何一个出现了就照常重挂；缺的照旧不乘。守卫 `ArenaTrialsGuard`。默认角色能否触发待实机。 |
+| CR-2026-11-29-013 · Fixed · P2 / COMPAT（Dev） | `F3GameplayValidationReviewFixes.cs:411,420` 从第 6 天开始运行，但把合成互动日设为当天减 20，导致第 6–19 天触发 `AffinityManager.cs:712` 的无有效互动早返并误判衰减。 | 合成的上次聊天日改为当天前 6 天（用例随星露谷式衰减改名 `AFFINITY_DECAY_GENTLE`）。第 6、19、20 天待 F3 实跑。 |
+| CR-2026-11-29-014 · Fixed · P2 / SAFE | `wiki-site/docs/.vitepress/data/infobox.mts:281,288` 中英文速查仍显示每股 8 点、折翎兑换，当前为每股 10 点与小明任务。 | 两行速查改为每股 10 点、小明任务；Wiki 构建通过。 |
+
+审查原文（登记时）：可直接裁减的代码包括无生产调用的 `BossRushParticleShape.Flame` 及遗种巢镜像枚举，还有好感列表未被调用的 `BuildRowStatus` 新分支。正式宿主 `OnGUI` 只去掉 Dev 转发，重铸沿用现有付款和 `RF_PITY_*` 进度格式。全量守卫 803 / 0，定向执行回归 12 / 0，另有 `AwenLootSweepRuntime`、`ContentThirdReviewFixes`、`DailyReportHostUI`、`ArenaHostRemainder`、`F3ValidationExecution` 通过。全量执行回归遇到 `EclipseBloomParticles` 的 Unity Editor 许可证客户端 IPC 阻塞。Windows 正式与 Dev 隔离真编译、DLL 标识检查、Wiki 隔离同步和构建及 80 项导航检查通过。游戏内运行、帧时间和 GC 待验。
+
+裁减已做：删 `BossRushParticleShape.Flame` 与遗种巢镜像枚举里的同值项、好感列表未被调用的 `BuildRowStatus` 分支。原文提到的宿主 `OnGUI` 与重铸付款是对已有改动的核对结论，不需要再改。
+
+### 本轮追加修复（COMPAT；下方为修复前记录）
+
+- 002、007：工作台仅接管 500222。脱槽后仍保留原件，角色资产与解锁由既有协调器同批落盘。写入、回读、资产或物理保存失败时撤回候选、恢复缓存并归还原件；槽位和工作台归属变化也受校验。小明的货架只在 `StockShop.ShowUI` 同步，卸载等清理路径在忙碌时也撤下条目。`TidegateStoryTransactions` 含相应的故障、重试、重读和商店用例。
+- 003–006：冷枪先显示共享轻量火流，后续将贴图生成、每张上传和各组粒子配置分帧完成。三段视觉扇区分别收墙，溅火由实际命中点驱动，地火、烟和火光按各自样本的飞行时序推进。换弹首发只同步刷新当前持枪的散射奖励；有效循环音句柄出现前保留官方枪声。守卫及隔离探针覆盖同步冷路径、横扫时序、空句柄及两种换弹方向。
+- 001、008、012：尸体箱两种先后顺序都检查有效期，过期记录不挡当前事件，场景和卸载清表。潮闸镇同时查询防水袋与鸭蹼，保留根物品回边保护。出征令只补挂后来出现的属性，添加修饰后订阅者抛错时仍保留清理记录，避免重复叠加。`ArenaHostRemainder` 和潮闸镇夹具覆盖这几种边界。
+- 009–011、013、014：日报每次最多尝试 12 件，失败也占预算，同槽下一轮继续检查后续欠账。手签保留并先试当天两类奖励，提示分别按真实寄出结果更新。好感衰减先记账再通知，同时保留嵌套普通通知与旧 `CanGiftToday` 入口。F3 使用有效互动日，Wiki 速查已同步。旧存档格式和 TypeID 保留。
+- 最终验证：真实 Windows 正式／Dev 隔离编译与 DLL 标识通过。全量 804 条守卫中的旧日报断言更新后通过，新增断言均按隔离变异验证。定向回归 13 / 0，`AuditModeLifecycle` 更新宿主替身后通过。全量执行回归合计 171 / 174，剩余 `EclipseBloomParticles`、`FieldAdventureVisuals` 为 Unity 许可证 IPC 失败，`TidegateExportOrigin` 为本地回环权限 `WinError 10013`，单跑仍失败。Wiki 构建、80 项导航与 246 条手测覆盖结构通过。游戏内 L3 待验。
+
+### 同日复核旧快照（L1/L2，当时蓝图仍为发版阻塞）
+
+- 001 核心闭环：已按源 Item 精确配对，取消附近搜箱。待配对在验过期前接受同一源，最近记录与待配对尚无场景／卸载清理。003 同步整套贴图计算已移除，首发可先于贴图就绪，上传与粒子建层仍待实机采样。008 已一次遍历，两个早期编译红项在工作区补齐夹具后重跑均通过。
+- 002 仍 Open P1：`ZhurongAcquisitionPersistence.cs:55` 的 `Store` 丢掉 `RequestFlush` 返回结果，而 `ZhurongBlueprint.cs:342` 随后放行官方销毁。隔离链接生产存档链注入同槽写入异常，得到 `accepted=True, writable=False, unlockOnDisk=False`。成功路径中先保存新标记与旧资产快照，再由官方收蓝图，隔离快照也复现解锁且仍保留 500222。蓝图资产采集与解锁应共用小明任务已有事务。
+- 004–007 部分完成：丧尸散射下一次 Tick 才重算，换弹后立刻开火仍可能使用旧增量。火焰射程口径已合并，中心射线裁整扇及横扫时提前出现远端效果仍在。声效首次空句柄前已经屏蔽官方枪声。小明搜商店已封顶，立即开店可能早于同步，忙碌时卸载仍会跳过撤条目。
+- 009 部分完成：只数投递成功会在同一帧尝试所有失败欠账，隔离验证 39 笔可尝试 39 次。积压七份时手签会永久跳过当日小礼，隔离复现快递恢复后旧欠账归零但今日未寄，界面仍说压着七份。应保留手动签到权益并限制尝试量，或沿现有生命周期分帧续投。
+- 010、011、013、014 已核对生产调用或展示入口。012 本轮只改注释，官方确实先挂 Modifier 再通知，异常不能一律盲重试。官方装备也能原地补建缺失 Stat，同 Item 缓存在该情况仍会跳过，默认角色实机能否触发待确认。游戏内验收仍待完成。
+- 验证：全量守卫先过 803 条，唯一红项是尸体箱源文件超行数预算。拆分为 `BossRushCorpseLootboxPairing.cs` 后，文件预算、尸体箱配对和编译清单守卫均重跑通过。12 项定向执行回归通过（潮闸镇两项以夹具修正后重跑为准），正式与 Dev 隔离真编译、Wiki 构建与 80 项导航检查通过。
+
+### 复核意见闭环（同日，L1/L2；首版，部分做法已被上方追加修复取代）
+
+上一小节由另一位复核者写入，逐条对照现码核实均成立，已按表格第三列修完：001 过期次序与场景清理；002 改为与小明任务共用交付事务，蓝图仍为 L3 重点；004 同步重算；005 瞄准历史（中心射线截整扇按表中理由保留）；006 先起火吼再静音；007 开店前同步、忙碌先藏；009 手签不受上限、按尝试次数限量；012 缺失元素掩码。
+
+首版验证（针对首版代码，不代表现码）：全量守卫 804 / 0，文档收尾后 changed-only 481 / 0；守卫改动均做反向验证（人为破坏转红、按字节还原）。执行回归通过：F3ValidationExecution、F3AutotestJudges、BirthdayCakeGift、DeathBroadcastIsolation、DeathWraithPersistence、JeffQuestFlow、丧尸 10 项、潮闸镇 12 项、DragonBreathZombieRuntime、ArenaHostRemainder、HostMapArenaOwners、LegacyArenaEntry、WavesArenaPresetWeight、AwenLootSweepRuntime、ContentThirdReviewFixes、DailyReportHostUI、NpcAuditFixes。Windows Dev 与正式真编译均退出 0，最后一次为正式构建，`Build/BossRush.dll` SHA-256 `fa72d6f24b2e6e03c1c641c6a0a844d2df18a7c3e2d844dda603c24e6f3961c8`，部署目标按字节核对一致，`BOSSRUSH_DEV_BUILD` 未设。Wiki `vitepress build` 通过。未启动游戏、未访问存档；L3 清单见 `FIX_TRACKER.md` 同日一节。
+
 ## 2026-11-28 性能审查：正式构建白跑的宿主 OnGUI、出征令全量重挂属性修饰（001–002 Fixed L1/L2；Dev 与正式真编译通过，L3 待 owner）
 
 范围：owner 要全面找性能优化点，前提是功能不变、玩家体感不出来，重点出征令。其余看过但不改的项与理由见 FIX_TRACKER 同日节。
@@ -436,71 +484,6 @@ owner「全部审核一遍，确保没问题把代码提交了」。按三块分
 
 4 项已在 L1/L2 修复，完整原文移至 [2026-10 月归档](archive/CODE_REVIEW_FINDINGS_2026-10.md)。实机验收事项继续有效，归档不等于实机通过。
 
-## 2026-10-29 最新代码审核与遗种崽反馈（COMPAT；L1/L2 修复，L3 待验）
-
-本轮从干净工作区、HEAD `f9ef9fd4` 开始，审查 `41360aa4..HEAD` 的最新变更及直接影响面，并沿玩家反馈回查遗种巢、共享持久层和旧物理保存入口。三位子代理均为 gpt-6.1-sol / xhigh。覆盖宿主生命周期、存档与本地化、Mode D–H / 标准竞技场 / 丧尸 / 征程 / 天空岛 / 随机事件的相关状态路径、Integration 野外趣事与装备、F3 录制；未改动的大模块做重点链路抽查与全量已有回归，不声称全部源码逐行或状态组合穷举。
-
-以下七项均已修复，兼容分类 COMPAT，证据为 L1 生产调用链与 L2 执行回归；未发现新增 P0，未取得游戏内 L3：
-
-- **CR-2026-10-29-001，P1：已有崽的默认名泄漏 Cname key。** `PetNest/PetNestService.cs:428` 原来在血脉被当前 Boss 筛选器排除、目录尚未建成时直接返回 `lineageKey`；`PetNest/PetNestLineageCatalog.cs:33` 又缓存构建当时的本地化结果，官方缺词条的 `*Cname_*` 也被当作有效名字。现按取用时的语言解析，即使目录缺项仍查询名字；没有词条时显示双语“未知血脉”，保留稳定血脉 ID 与玩家自定义昵称。`PetNestLineageNames` 14 条断言覆盖语言晚就绪、切语言、筛选缺项、目录未建与昵称；两项隔离反向探针均在预期断言失败。玩家入口与报告吻合，但实际玩家包和日志尚未取得。
-- **CR-2026-10-29-002，P1：部分 Mod 保存入口失败后可把全局保存状态永久留在忙碌。** `ModeG/ModeGPersistenceFlushCoordinator.cs`、`ModeG/ModeGProfilePersistence.cs`、`ModeG/ModeGNemesisPersistence.cs` 的三个物理入口，以及 `Integration/Affinity/AffinityManager.cs:151` 的关停保存，原来直接调用官方 `SaveFile`。官方 `SavesSystem` 先置 `saving=true` 再备份/写文件，异常时没有 finally；后续遗种崽背包、共享存档等都被 `IsSaving` 拦截，可能贯穿基地与出击。现四处复用既有 `BossRushSaveFileThrottle.RunSaveFile`，只复位本调用留下的闩，保留原异常、已有缓存及各模块原有故障语义，不重入或释放他方保存。`ModeGPersistenceRecovery` 14 个独立进程场景 / 86 条断言、`NpcAuditFixes` 关停失败回归先红后绿；三个 Mode G 旧调用反向探针和相关守卫反向验证均通过。该缺陷需要先发生物理保存异常，不能仅凭玩家提示认定本次报告就是此因。
-- **CR-2026-10-29-003，P2：崽包把隐藏的官方宠物容器也当作必须就绪的转移来源。** `PetNest/PetNestSaveCoordinator.cs:79`、`:116` 原无条件检查 `PetProxy.PetInventory.Loading`，与官方 `LootView.OnOpen` 只在 `LevelConfig.SavePet=true` 展示该容器不一致。现前置与采集共同采用官方可见条件；显示中的官方宠物包仍须加载完成并同批采集。`PetNestCare` 51 条断言及恢复旧门控的隔离反向探针通过。此为条件性缺陷，正常关卡隐藏容器默认不加载，不把它说成玩家“基地和出击都持续报错”的充分根因。`PetNestBackpack.cs:373` 另按原因变化记录一次 Warning，区分保存中、槽位、主角、角色物品、官方宠物包；用户提示仍经原本地化前缀解析。
-- **CR-2026-10-29-004，P2：宝箱投喂未遵守“选最便宜”承诺。** `Integration/FieldAdventures/Mimic/GreedyMimicInventory.cs:49` 原先按品质优先，低品质高价和高品质低价同类食物同时存在时会吃掉更贵者。现价格优先，同价才用品质排序。真实生产 Rules 夹具修前失败、修后 1417 条断言通过，12 项隔离负探针包含恢复旧品质排序；仍保留锁槽、装备、配件和非空容器保护。L3 核对不同品质/价格食物的实际消耗。
-- **CR-2026-10-29-005，P2：宝箱炮弹可在同帧隔墙扣血。** `Integration/FieldAdventures/Mimic/GreedyMimicEncounter.cs:432` 原先先判玩家命中，再以 else-if 查墙；本帧弹道同时越过墙和墙后玩家时墙判定完全不执行。现 `GreedyMimicTerrain.cs:41` 返回最近墙点，先截短有效弹道，再判墙前玩家，并阻止命中半径跨过墙面。`FieldAdventureMimicRuntime` 生产逻辑与官方伤害组件隔离执行：修前墙后玩家仍受伤，修后 271 条断言、3 项隔离负探针通过，含墙前/墙后/同面和半径边缘。真正场景的 PhysX 墙层仍需 L3。
-- **CR-2026-10-29-006，P2：Dev 录制的迟到角色生成越过结束和场景边界。** `DebugAndTools/PromoRecording/PromoRecordingDirector.cs` 的靶子 await 后原无 owner 校验，花冠旧回调还能重写清理后的静态引用。现绑定请求代数、原主角与普通出击场景，开始/换步骤/结束/销毁取消在途请求，花冠生成期间预留，拒绝并回收迟到角色；已提交的拍摄角色仍按原场景生命周期运行。`PromoRecordingLifecycle` 完整生产文件 65 条断言、旧生产及四项隔离变异均在预期断言转红。仅影响 Dev，正式构建不含该录制实现。
-- **CR-2026-10-29-007，P1：无奖励的基地维护留下仓库保存义务，阻塞之后的崽包转移。** `PetNest/PetNestExpeditionService.cs:572` 原先在检查欠奖、重试间隔和事务可用性之前调用 `RequireAssetSnapshot`。空扫描没有资产变化，也不请求物理保存，却遗留必须采集基地仓库的标志；进入没有 `PlayerStorage` 的出击图后，崽包转移落盘被该标志拦住。现只有真实欠奖、已过重试间隔且取得事务时才建立义务。`PetNestHatchService.cs:128` 同类失败分支也已修复：先核对蛋的归属，未摘取或确认完整回滚时凭本次 owner 撤销新建义务；已有真实欠账、重入中新建的义务和不完整回滚均保留，回滚不得覆盖原槽新物品。`ContentTransactions` 旧实现先红、修后通过，覆盖基地空扫描后出击实际崽包快照落盘、退避、拒绝事务、旧债、部分发奖及孵化回滚。真正开始外部到账后不凭奖励游标未变就清除义务，避免宿主通知抛异常后漏存已改变的资产。无 L3，不据此认定玩家在基地的持续阻塞已完全解释。
-
-CR-2026-10-29-002 同因入口已继续补齐：`DebugAndTools/F3GameplayValidationRunner.cs` 四处、`F3GameplayValidationAutotestStory.cs` 两处、`F3GameplayValidationEconomy.cs` 与 `F3GameplayValidationPersistence.cs` 各一处，均复用同一保护器，保持回读和快照回滚顺序。新增 `AuditModeLifecycle/f3_save_latch` 执行八个生产方法与真实保护器，50 条断言通过；八次执行反向验证及八次守卫反向验证均准确转红并还原（`Build/F3SaveLatch-negative/results.json`）。这八条为 Dev 验收入口，不将它们推断为玩家运行正式版时的原因。
-
-玩家反馈的归因边界：名字有明确的本 Mod 展示缺陷；背包已确认三类可阻塞路径，007 在正常基地维护到出击的链路中已离线复现。玩家补充“基地和出击地图都会出现”，仍需实际运行包和日志确认完整归因。本机只有 2026-10-24 的旧 Player.log，未含对应错误，且不是玩家日志。需要修复包复现后的 `[PetNest] 背包暂不可用: asset_save_not_ready:<原因>` 及其前置异常判断实际命中哪个条件；不为消除提示强行清宿主保存状态或跳过资产采集。
-
-完整验证、构建产物和哈希见 `FIX_TRACKER.md` 同日记录。人工验收记录建议文件名 `BossRush_Audit_20261029_smoke.txt`，以下为手工 ID，不是新增 F3 自动步骤：
-
-- `AUDIT-29-01`：重进游戏，在遗种巢列表、出战 HUD、改名框核对默认名；改变 Boss 筛选并切换中英后重开面板。出现 Cname / 星号 key、旧语种锁死或玩家昵称变化即不合格。
-- `AUDIT-29-02`：没有远征奖励待领取时在基地停留至少 5 秒，基地闲逛崽和随后出击的随从各按 F 打开背包，存入/取出一件普通物品，关闭后重开并正常切图。持续“准备中”、丢失/重复物品或正常就绪仍不能开启即不合格；复现时提交 Player.log 中上述新诊断及前面的保存/物品加载异常。
-- `AUDIT-29-03`：向贪吃宝箱投喂两种同类、品质与价格高低相反的食物，观察背包消耗；未选择低价者即不合格。
-- `AUDIT-29-04`：分别站在宝箱炮弹与实体墙之间、墙后，观察血量；墙前正常命中，墙后隔墙扣血即不合格。
-- `AUDIT-29-05`：Dev 按 F3 开始录制，在刷靶/花冠慢创建期间结束录制或返基地；加载后出现迟到敌人、重复花冠即不合格。正常结束录制已在场的拍摄对象不应被误删。
-
-本轮未启动游戏、未访问玩家存档或部署；修复按 owner 要求纳入本地提交。未采集帧耗时；离线通过不代表玩家实机故障全部消失。
-
-## 2026-10-23 CR-008 补充：吞咽动画受击外沿修复（COMPAT；Fixed at L1/L2，L3 待验）
-
-CR-2026-10-23-008 的动画外沿遗漏已补齐。`GreedyMimicVisual.cs:66、165、207` 缓存主箱身和两块箱盖网格包络，每帧变换 24 个角点；`GreedyMimicEncounter.cs:69、156、194` 在成长回调及动画后更新唯一 BoxCollider，通过 kinematic Rigidbody 发布姿态，保留胸口基点与一次成长缩放。吞咽正负相、呼吸、跳动与开盖均覆盖；不逐帧重建碰撞体或全局 SyncTransforms。官方爆炸和近战不为 simpleHealth 多 Collider 去重，因此保持单盒。
-
-真实 Unity 原生基线 5,754,526 项检查通过，486,373 次实际主网格射线、1,459,119 次球扫全部命中，吞咽外沿漏判为 0，四次官方爆炸均只扣一次血；成长当刻、回血打断、收缩拒收、暂停和销毁均覆盖。六项原生变异、15 项结构变异、独立旧盒变异及原有两项伤害变异共 24 项反向验证均实跑预期转红并恢复字节/SHA。独立复审另有 129,702 项检查通过，旧盒 875 条射线漏判准确转红；三位子代理均 gpt-6.1-sol / xhigh，未发现最终候选新增 confirmed issue。
-
-533 项相关守卫、六组 FieldAdventure 中央回归与共享迷雾回归通过；Windows 正式隔离构建通过，DLL SHA-256 `B1DD5331ABDEBD4E2C1F172EE2A658631544CC93826F0288625F8648082B65A2`，14 个 Dev 标识缺席、77 个资源包 SHA 校验通过，仅两条既有 ModeH CS0649。真实游戏 DLL SHA 未变，其他任务改动保留；未提交、真实部署、启动游戏或访问存档。单盒为当前主箱体的保守包络，包含开口空隙，曲面边缘不逐三角形贴合；L3 与实际帧耗仍待验。完整证据与人工清单见 [吞咽受击修复报告](Build/mimic-swallow-collision-fix-20261023/修复与验证.md)。
-
-## 2026-10-23 CR-008 / 009 修复与交叉复审（COMPAT；Fixed at L1/L2，L3 待验）
-
-- **CR-2026-10-23-008，P2 / COMPAT / Fixed at L1/L2。** `Integration/FieldAdventures/Mimic/GreedyMimicVisual.cs:48、174` 新增单位缩放 Facing，由它统一朝向；`GreedyMimicEncounter.cs:48` 的受击体挂同节点。Body 保留原成长、呼吸、吞咽、跳动，受击尺寸/中心仅乘一次 Rules.Scale，世界预警与长舌仍挂 Root。当前 Encounter + Visual + 官方 HealthSimpleBase / DamageReceiver 的真实 Unity 装配通过 456 条断言：0～3 餐、8 朝向、左右边缘 64 组网格/射线/0.1 米球扫均中；隔离恢复固定 Root 后 16 组横向射线与球扫在预期断言转红，按字节恢复。成长、锁向、第三餐即时受击与清理均覆盖。该轮仅闭环稳定朝向；吞咽动画外沿的后续补充修复见上节。
-
-- **CR-2026-10-23-009，P2 / COMPAT / Fixed at L1/L2。** `Integration/FieldAdventures/Delivery/OddParcelRuntimeModule.cs:200` 用 CanInteract(Offer) 同步阿稳组员；变更前保留选中对象，变更后通过官方索引切换保留服务或收敛到阿稳主项。`OddParcelInteractable.cs:88` 定向调用当前官方 HUD 的内容/选择刷新，保留选中事件幂等并同步索引缓存；隐藏祖先、池中 inactive 行同样处理。ClearWorld 先退组清引用再结束订单，旧 generation 对话不能修改新 owner。永久夹具实际执行官方 F 动作、分组和 HUD，3300 条通过，覆盖订单全流程、LIFO 池复用、持续/重开菜单、跨代次挂起对话；19 项隔离负探针全部在预期断言转红并恢复。局部新增官方 HUD 私有成员兼容调用属于 WIRE+，目标已对照当前官方实现与独立执行核实。
-
-最终 533 项相关守卫、6 组 FieldAdventure 中央回归、共享迷雾回归与 Windows 正式隔离构建通过；7 项结构守卫负探针、1 项原生固定受击盒负探针、19 项快递负探针、2 项独立选择负探针及原有 2 项宝箱伤害负探针通过。三个子代理均 gpt-6.1-sol / xhigh；互相复审与独立 77 条完整官方交互探针未发现新增 confirmed issue。DLL SHA-256 `458722F995D2B9B7BBE3239591754D0150ADC900411453062DEC8C1330C46EA5`，无 Dev 标识，仅两条既有 ModeH CS0649。
-
-证据和人工验收见 [本轮交付报告](Build/field-adventures-fixes-008-009-20261023/修复与验证.md)。只改 4 份既有生产文件及配套回归/守卫/专题文档，保留其它任务改动；无提交、真实游戏部署、游戏启动或存档访问。L3、游戏 PhysX 帧序及实际性能仍待验；未重跑全量守卫。
-
-## 2026-10-23 野外趣事初始独立审核（SAFE；008、009 初始复现，后续修复见上节）
-
-本轮重新对照当前生产、官方源码与资源，三个子代理统一 gpt-6.1-sol / xhigh。确认两个 P2，未发现 P0/P1；均在上一轮六项修复前存在。CR-2026-10-23-002～007 维持 Fixed at L1/L2，尚无 L3。本轮只审核，未修生产。
-
-- **CR-2026-10-23-008，P2 / COMPAT / Fixed at L1/L2（修复见上节；以下为初始复现）。** `Integration/FieldAdventures/Mimic/GreedyMimicEncounter.cs:48、52` 将矩形受击盒挂在固定 Root，`GreedyMimicVisual.cs:171` 只转 Body。玩家绕到 90/270 度后射击主木质箱体边缘，真实网格命中但受击盒漏判，可能同时影响回血打断。真实 Unity 装配当前 Encounter、Visual 与官方 HealthSimpleBase / DamageReceiver：0～3 餐、四朝向共 16 组网格均命中，其中横向 8 组 BoxCollider 射线与 0.1 米 SphereCast 均漏，正反向 8 组正常。建议同步稳定 yaw 并避免重复成长缩放；修后补斜向、成长、实际子弹及 L3 四侧射击。原生 42 条生命周期/装配断言通过包含缺陷特征复现，不代表已修复。
-
-- **CR-2026-10-23-009，P2 / COMPAT / Fixed at L1/L2（修复见上节；以下为初始复现）。** `Integration/FieldAdventures/Delivery/OddParcelRuntimeModule.cs:185、231、461` 把快递子项持续留在阿稳组中；已有订单或两单额度耗尽时仅拒绝动作。官方 GetInteractableList 不检查子项可用性，HUD 仍建可选行。生产挂组、接单与取消，结合完整官方 HUD / CA_Interact / CharacterActionBase，复现两状态均 `visible=true、selected=true、StartActionByCharacter=false`，F 无反馈。建议按订单/额度同步成员并刷新列表、按对象保留选择；验证首单前中后、第二单用尽、持续打开菜单与重新靠近。3048 条隔离断言包含该坏行为的特征复现。
-
-新增真实 PhysX 40 个胸口在墙外的射击组合均挡住墙后伤害；另 8 个胸口在墙内/表面的构造有穿墙伤害，尚未证明合法角色位置可达，记 UNVERIFIED。官方 HUD 真实资源父链、FOW.dll 启停 IL 已核实；性能无实机采样。
-
-本轮 533 项 changed-only 守卫、6 组 FieldAdventure 回归、共享迷雾回归与 Windows 正式隔离构建通过；未重跑上轮全部 20 项负探针及全量守卫。旧丧尸文件仍 1239 行。详细触发、锚点、替身边界、证据与 FA-A01～A08 实机清单见 [独立审核报告](Build/field-adventures-independent-audit-20261023/审核报告.md)。没有真实部署、游戏启动、存档访问或提交；其他任务原字节保留。
-
-## 2026-10-22 Demo 丧尸入场与旧传送防护（COMPAT，CR-001/002 Fixed at L1/L2；未部署）
-
-- CR-2026-10-22-001，P2 / COMPAT / Fixed at L1/L2，Needs runtime smoke：custom 请求现归 IntegrationRuntimeModule，绑定实际目标 Scene 与官方 AfterInit 后的 Main；新入场、切图、卸载、角色替换 / 死亡、销毁及 H / 丧尸接管取消。写位置前复核归属，加载计入超时，GroundZero、持续清场与 Mode E 验证共用取消范围；正常与跨局路径由真实驱动隔离回归覆盖。
-- CR-2026-10-22-002，P2 / COMPAT / Fixed at L1/L2，Needs runtime smoke：目标图等待绑定本次入场身份，超时后完整复核场景 handle、loader、LevelInited 与 AfterInit；未就绪走原失败 / 退款协议，旧等待不清理或退款新局。真实等待、Begin / Initialize 与失败退款门覆盖 12 组场景，包含最终 yield 才 ready 和同图重新入场。
-
-461 项 changed-only 守卫、153 项 ZombieMode 守卫与 11 组相关执行回归通过；12 个隔离变异均在预期处转红并逐字还原。Windows 正式隔离编译通过、游戏 DLL 哈希未变，未部署 / 启动游戏 / 访问存档。官方资源与 DLL 未发现 Demo 自动回起点规则，玩家第 17 波现场原因仍 UNVERIFIED。产物与验证见 `Build/teleport-safety-20261022/`，原调查见 `Build/reviews/2026-10-22-zombie-demo-teleport/investigation.txt`；验收步骤见 FIX_TRACKER 同名条目。
-
 ## 2026-10-21 丧尸模式专项审查（COMPAT，L1/L2；未部署、L3 待验）
 
 - CR-2026-10-21-004，P1：撤离付款失败仍被共享撤离工厂送回基地。原工厂不读取丧尸结算结果，`OnSucceed` 返回后无条件通知撤离并返程，导致显示保留的净化点在退局清理中丢失。`Utilities/ModeExtractionPointFactory.cs::ConfigureEvents` 增加可选成功回执，丧尸 `CompleteZombieModeExtractionSuccess` 返回明确结果；失败留场并允许原区域重试，成功保持幂等与原 Mode F 行为。生产事件装配→结算→递归回调→清理回归确认，实机仍需验证付款失败留场和正常撤离。
@@ -555,6 +538,11 @@ UNVERIFIED 不计入上述六项：嵌套 Sticky 押品需要 `AcceptSticky=true
 
 ## 归档索引
 
+- 2026-10-29 最新代码审核与遗种崽反馈（COMPAT；L1/L2 修复，L3 待验）（2026-11-29 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
+- 2026-10-23 CR-008 补充：吞咽动画受击外沿修复（COMPAT；Fixed at L1/L2，L3 待验）（2026-11-29 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
+- 2026-10-23 CR-008 / 009 修复与交叉复审（COMPAT；Fixed at L1/L2，L3 待验）（2026-11-29 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
+- 2026-10-23 野外趣事初始独立审核（SAFE；008、009 初始复现，后续修复见上节）（2026-11-29 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
+- 2026-10-22 Demo 丧尸入场与旧传送防护（COMPAT，CR-001/002 Fixed at L1/L2；未部署）（2026-11-29 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-25 全模块重点链路审查（COMPAT；L1/L2 修复，L3 待验）（2026-11-25 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-24 龙息丧尸伤害修复（COMPAT / WIRE+；Fixed at L1/L2，L3 待验）（2026-11-25 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-23 野外趣事六项修复与交叉复审（COMPAT；002～007 Fixed at L1/L2，L3 待验）（2026-11-25 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`

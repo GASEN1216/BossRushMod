@@ -197,6 +197,7 @@ namespace BossRush
             waveGeneration++;
             milestoneDelivery = null;
             EndExpeditionRun();
+            BossRushLootboxUtility.ResetCorpseLootboxPairings();
         }
 
         public override string ModuleName
@@ -217,6 +218,7 @@ namespace BossRush
             EndExpeditionRun();
             ArenaExpeditionState.ResetStaticCaches();
             ArenaExpeditionOrderPanel.ResetStaticCaches();
+            BossRushLootboxUtility.ResetCorpseLootboxPairings();
             if (current == this) current = null;
             milestoneDelivery = null;
             owner = null;

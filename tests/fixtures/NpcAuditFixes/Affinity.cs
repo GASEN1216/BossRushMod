@@ -40,6 +40,7 @@ class Program {
   Saves.SavesSystem.Reset(null);AffinityManager.Initialize();AffinityManager.SetPoints("new",50);Saves.SavesSystem.Collect();Check(Saves.SavesSystem.Writes==1,"missing key is a fresh writable slot");
   Saves.SavesSystem.Reset("bad");AffinityManager.Initialize();Saves.SavesSystem.Raw=legacy;AffinityManager.Load();Check(AffinityManager.CanWrite && AffinityManager.GetPoints("npc")==2300,"successful reload lifts barrier");
   DecayFloor();
+  GiftAllowance();
   ShopStock();
   ShutdownSaveFailure();
   Console.WriteLine("Affinity "+checks+" PASS");
@@ -56,29 +57,87 @@ class Program {
   Check(Saves.SavesSystem.PhysicalWrites==0 && Saves.SavesSystem.IsSaving,"shutdown must not reenter or release an already running external save");
  }
  static string Npc(string id,int points,string extra){return "{\"npcId\":\""+id+"\",\"points\":"+points+",\"lastChatDay\":80,\"lastDecayCheckDay\":90"+extra+"}";}
- // P1-2（2026-10-17）：衰减不跌破已看过的最高剧情里程碑；配偶保住 Lv.10；扣分只提示一次。
+ // P1-2（2026-10-17）：衰减不跌破已看过的最高剧情里程碑；配偶保住 Lv.10。
+ // 2026-11-29 照星露谷：每天只掉 2 点、满级不掉、不再留「好久不见」提示。
  static void DecayFloor(){
   GameClock.Day=100;
-  string raw="{\"npcDataList\":["+Npc("plain",300,"")+","+Npc("story5",560,",\"triggeredEventKeys\":\"story_5\"")+","+Npc("legacy5",510,",\"hasTriggeredStory5\":true")+","
-   +Npc("spouse",2300,",\"isMarriedToPlayer\":true")+","+Npc("hurt",2000,",\"isMarriedToPlayer\":true")+"]}";
+  string raw="{\"npcDataList\":["+Npc("plain",300,"")+","+Npc("story5",515,",\"triggeredEventKeys\":\"story_5\"")+","+Npc("legacy5",505,",\"hasTriggeredStory5\":true")+","
+   +Npc("spouse",2300,",\"isMarriedToPlayer\":true")+","+Npc("hurt",2000,",\"isMarriedToPlayer\":true")+","+Npc("maxed",2300,"")+"]}";
   Saves.SavesSystem.Reset(raw);AffinityManager.Initialize();
-  Check(AffinityConfig.DAILY_DECAY_AMOUNT==10,"daily decay is 10 per idle day");
-  Check(AffinityManager.CheckAndApplyDailyDecay("plain")==100 && AffinityManager.GetPoints("plain")==200,"no milestone: ten idle days cost 100");
-  AffinityManager.DecayNotice notice;
-  Check(AffinityManager.TryConsumeDecayNotice("plain",out notice) && notice.Days==10 && notice.Points==100,"decay leaves one notice with days and points");
-  Check(!AffinityManager.TryConsumeDecayNotice("plain",out notice),"notice is consumed once");
-  Check(AffinityManager.CheckAndApplyDailyDecay("story5")==60 && AffinityManager.GetLevel("story5")==5 && AffinityManager.GetPoints("story5")==500,"seen Lv.5 story floors decay at the Lv.5 threshold");
-  Check(AffinityManager.CheckAndApplyDailyDecay("legacy5")==10 && AffinityManager.GetPoints("legacy5")==500,"legacy hasTriggeredStory5 flag also sets the floor");
-  Check(AffinityManager.CheckAndApplyDailyDecay("spouse")==0 && AffinityManager.GetPoints("spouse")==2300 && !AffinityManager.TryConsumeDecayNotice("spouse",out notice),"spouse at Lv.10 does not decay or notify");
+  Check(AffinityConfig.DAILY_DECAY_AMOUNT==2,"daily decay is 2 per idle day");
+  Check(AffinityManager.CheckAndApplyDailyDecay("plain")==20 && AffinityManager.GetPoints("plain")==280,"no milestone: ten idle days cost 20");
+  Check(AffinityManager.CheckAndApplyDailyDecay("story5")==15 && AffinityManager.GetLevel("story5")==5 && AffinityManager.GetPoints("story5")==500,"seen Lv.5 story floors decay at the Lv.5 threshold");
+  Check(AffinityManager.CheckAndApplyDailyDecay("legacy5")==5 && AffinityManager.GetPoints("legacy5")==500,"legacy hasTriggeredStory5 flag also sets the floor");
+  Check(AffinityManager.CheckAndApplyDailyDecay("spouse")==0 && AffinityManager.GetPoints("spouse")==2300,"spouse at Lv.10 does not decay");
   Check(AffinityManager.CheckAndApplyDailyDecay("hurt")==0 && AffinityManager.GetPoints("hurt")==2000,"points already below the floor are neither decayed nor raised");
+  Check(AffinityManager.CheckAndApplyDailyDecay("maxed")==0 && AffinityManager.GetPoints("maxed")==2300,"max level does not decay even when unmarried");
   Check(AffinityManager.CheckAndApplyDailyDecay("plain")==0,"same-day recheck is idempotent");
-  // CR-2026-10-18-011：玩家没来聊天又衰减一轮时提示要累加，不能被后一次覆盖。
-  GameClock.Day=103;Check(AffinityManager.CheckAndApplyDailyDecay("plain")==30,"second idle stretch decays again");
-  GameClock.Day=105;Check(AffinityManager.CheckAndApplyDailyDecay("plain")==20,"third idle stretch decays again");
-  Check(AffinityManager.TryConsumeDecayNotice("plain",out notice) && notice.Days==5 && notice.Points==50,"unread decay notices accumulate days and points");
+  GameClock.Day=103;Check(AffinityManager.CheckAndApplyDailyDecay("plain")==6,"second idle stretch decays again");
+  GameClock.Day=105;Check(AffinityManager.CheckAndApplyDailyDecay("plain")==4,"third idle stretch decays again");
+  // CR-2026-11-29-010：衰减照发好感事件（商店 / 配偶跟随照常刷新），事件期间只给这位 NPC 挂静默标记，浮字见标记不弹
+  int events=0;bool silentDuring=false,silentOther=true;
+  Action<string,int,int> probe=(id,o,n)=>{events++;silentDuring=AffinityManager.IsSilentAffinityChange(id);silentOther=AffinityManager.IsSilentAffinityChange("story5");};
+  AffinityManager.OnAffinityChanged+=probe;
+  GameClock.Day=108;
+  Check(AffinityManager.CheckAndApplyDailyDecay("plain")==6 && events==1 && silentDuring && !silentOther,"decay still raises the change event, flagged silent for that NPC only");
+  Check(!AffinityManager.IsSilentAffinityChange("plain"),"silent flag is cleared once the decay event returns");
+  AffinityManager.AddPoints("plain",5);
+  Check(events==2 && !silentDuring,"ordinary affinity changes are not silent");
+  AffinityManager.OnAffinityChanged-=probe;
+  int repeatDecay=-1;
+  bool nestedOrdinarySilent=true, outerStillSilent=false;
+  Action<string,int,int> reentrant=(id,o,n)=>{
+   if(n>o){nestedOrdinarySilent=AffinityManager.IsSilentAffinityChange(id);return;}
+   if(repeatDecay!=-1)return;
+   repeatDecay=-2;
+   repeatDecay=AffinityManager.CheckAndApplyDailyDecay(id);
+   AffinityManager.AddPoints(id,3);
+   outerStillSilent=AffinityManager.IsSilentAffinityChange(id);
+  };
+  AffinityManager.OnAffinityChanged+=reentrant;
+  GameClock.Day=109;
+  Check(AffinityManager.CheckAndApplyDailyDecay("plain")==2 && repeatDecay==0,"a subscriber cannot apply the same day's decay twice");
+  Check(!nestedOrdinarySilent && outerStillSilent && !AffinityManager.IsSilentAffinityChange("plain"),"a nested ordinary change is visible, then the original silent scope is restored");
+  AffinityManager.OnAffinityChanged-=reentrant;
   GameClock.Day=100;
-  AffinityManager.Load();Check(!AffinityManager.TryConsumeDecayNotice("story5",out notice),"reload clears pending notices");
-  GameClock.Day=100;
+ }
+ // 2026-11-29 照星露谷：每位 NPC 每周（7 个游戏日）最多收 2 次礼，哪几天送都行；随好感存档往返，旧档按 lastGiftDay 推算。
+ static void GiftAllowance(){
+  Saves.SavesSystem.Reset(null);AffinityManager.Initialize();
+  Check(AffinityConfig.GIFTS_PER_WEEK==2 && AffinityConfig.DAYS_PER_WEEK==7,"two gifts per seven-day week");
+  Check(AffinityManager.GetGiftsThisWeek("g",100)==0,"no gifts recorded yet");
+  AffinityManager.RecordGiftGiven("g",100);
+  Check(AffinityManager.GetGiftsThisWeek("g",100)==1 && AffinityManager.GetLastGiftDay("g")==100,"first gift counts once and stamps the day");
+  AffinityManager.RecordGiftGiven("g",102);
+  Check(AffinityManager.GetGiftsThisWeek("g",104)==2,"second gift on another day of the same week");
+  Check(AffinityManager.GetGiftsThisWeek("g",105)==0,"next week starts fresh");
+  Check(AffinityManager.GetDaysUntilGiftWeekReset(104)==1 && AffinityManager.GetDaysUntilGiftWeekReset(98)==7,"days until the week resets");
+  AffinityManager.RecordGiftGiven("g",105);
+  Check(AffinityManager.GetGiftsThisWeek("g",105)==1,"week rollover restarts the count from one");
+  Saves.SavesSystem.Collect();
+  Check(Saves.SavesSystem.Raw.Contains("\"giftWeekIndex\":15") && Saves.SavesSystem.Raw.Contains("\"giftsThisWeek\":1"),"allowance rides the affinity save");
+  AffinityManager.Load();Check(AffinityManager.GetGiftsThisWeek("g",106)==1,"allowance survives reload");
+  AffinityManager.SetLastGiftDay("g",-1);Check(AffinityManager.GetGiftsThisWeek("g",105)==0,"debug gift reset clears this week's count too");
+  const string legacyGift="{\"npcDataList\":[{\"npcId\":\"old\",\"points\":100,\"lastGiftDay\":99}]}";
+  Saves.SavesSystem.Reset(legacyGift);AffinityManager.Initialize();
+  Check(AffinityManager.GetGiftsThisWeek("old",100)==1 && AffinityManager.GetGiftsThisWeek("old",105)==0,"legacy save infers this week's count from lastGiftDay");
+  var clone=new AffinityData("c"){giftWeekIndex=3,giftsThisWeek=2}.Clone();
+  Check(clone.giftWeekIndex==3 && clone.giftsThisWeek==2,"clone carries the allowance");
+  var map=new Dictionary<string,AffinityData>();
+  Check(!AffinityJsonSerializer.Deserialize("{\"npcDataList\":[{\"npcId\":\"npc\",\"giftsThisWeek\":\"two\"}]}",map) && map.Count==0,"a corrupt allowance field rejects the whole record set");
+  // CR-2026-11-29-011：钻石戒指（求婚 / 花心）只记送礼日与互动，不占每周额度，不会显示「本周 3/2」
+  Saves.SavesSystem.Reset(null);AffinityManager.Initialize();
+  AffinityManager.RecordGiftGiven("ring",100);AffinityManager.RecordGiftGiven("ring",101);
+  AffinityManager.RecordGiftGiven("ring",102,false);AffinityManager.RecordGiftGiven("ring",102,false);
+  Check(AffinityManager.GetGiftsThisWeek("ring",102)==2 && AffinityManager.GetLastGiftDay("ring")==102,"rings stamp the gift day but never push the week past 2/2");
+  AffinityManager.RecordGiftGiven("solo",100,false);
+  Check(AffinityManager.GetGiftsThisWeek("solo",100)==0 && AffinityManager.GetLastGiftDay("solo")==100,"a proposal ring alone leaves the whole weekly allowance");
+  AffinityManager.RecordGiftGiven("solo",101);
+  Check(AffinityManager.GetGiftsThisWeek("solo",101)==1,"the first ordinary gift after a ring counts as one");
+  const string legacyRing="{\"npcDataList\":[{\"npcId\":\"oldring\",\"points\":2300,\"lastGiftDay\":90}]}";
+  Saves.SavesSystem.Reset(legacyRing);AffinityManager.Initialize();
+  AffinityManager.RecordGiftGiven("oldring",100,false);
+  Check(AffinityManager.GetGiftsThisWeek("oldring",100)==0 && AffinityManager.GetLastGiftDay("oldring")==100,"a ring on a legacy record is not inferred as this week's gift");
  }
  // P1-1（2026-10-17）：库存跟着好感存档；按游戏日补货，0 = 终身限量。
  static void ShopStock(){

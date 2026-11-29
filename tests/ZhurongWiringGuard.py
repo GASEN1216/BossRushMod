@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """ZhurongWiringGuard — 祝融喷火器（500221，第一件捐赠物品）的接线不变式。
 
-1. 数值只在 ZhurongConfig：小能量弹 3 股 / 7 米、大型能量弹 5 股 / 10 米，瞄准射程 ×1.45，每股 8 伤害、每秒 9 发、
-   弹匣 45、换弹 3.4 秒、穿透 2、点燃 35%。中英 Wiki 页写的数字与这里一致。
+1. 数值只在 ZhurongConfig：小能量弹 3 股 / 7 米、大型能量弹 5 股 / 10 米，瞄准射程 ×1.45，每股 10 伤害、每秒 9 发、
+   弹匣 45、换弹 3.4 秒、穿透 2、点燃 35%；超距离伤害系数 1（官方缺这条属性时过半射程按 0.5 结算，火流整段不减半），
+   由 ZhurongWeaponConfig 写进 DmgOverDistance。中英 Wiki 页写的数字与这里一致。
 2. 结算：ApplyAmmoProfile 只改 ShotCount 基础值（射程不动基础值，重铸过的射程不被冲掉）；AdjustStream 里
    多出来的股数平分伤害（丧尸模式加弹不翻倍）、射程按弹种与瞄准缩放；650 / 918 都按官方小能量弹系数，1162 用它自己的；
    点燃几率统一按枪面板（官方 650 的 buffChanceMultiplier 只有 0.6），只往上补。
@@ -19,8 +20,8 @@
 6. 判定覆盖画面：官方把几股火等距排在 ShotAngle 里，每股再按官方逐发散布摆动；ShotAngle 取「画面扇面 − 摆动」、
    散布默认与上限都取「摆动 ÷ 散布倍数」，画面半角按实时的 ShotAngle + CurrentScatter 画，股与股之间不留烧不到的缝。
 7. 贝壳兑换不打折：钟守按固定贝壳数结算，蓝图不登记 discountsByLevel，升级横幅与好感页签不写兑现不了的折扣。
-8. 画面对齐焚天龙铳（owner 2026-11-28）：喷流借游戏里现成的火（带火 AK-47 的枪口火球、燃烧效果的火焰与火星），
-   手持时枪身挂与焚天龙铳同一套烟、火星与暖光（DragonBreathWeaponConfig.TryAddFireEffectsToGraphic），陈列柜上同样挂。
+8. 画面：喷流用 Mod 自己的程序化火焰 / 烟团序列帧（ZhurongFlameTextures；2026-11-29 owner：不依赖游戏已有的火焰粒子），
+   不再借官方火焰材质；手持时枪身挂与焚天龙铳同一套烟、火星与暖光（DragonBreathWeaponConfig.TryAddFireEffectsToGraphic），陈列柜上同样挂。
 """
 import io
 import json
@@ -106,7 +107,8 @@ def main():
             ("internalstaticreadonlyZhurongAmmoProfileSmallProfile=newZhurongAmmoProfile(3,7f,false);", "小能量弹 3 股 / 7 米"),
             ("internalstaticreadonlyZhurongAmmoProfileLargeProfile=newZhurongAmmoProfile(5,10f,true);", "大型能量弹 5 股 / 10 米"),
             ("publicconstfloatAdsRangeMultiplier=1.45f;", "瞄准射程 ×1.45"),
-            ("publicconstfloatDamagePerStream=8f;", "每股 8 伤害"),
+            ("publicconstfloatDamagePerStream=10f;", "每股 10 伤害"),
+            ("publicconstfloatFarDamageFactor=1f;", "超距离伤害系数 1（整段射程不减半）"),
             ("publicconstfloatShotsPerSecond=9f;", "每秒 9 发"),
             ("publicconstintCapacity=45;", "弹匣 45"),
             ("publicconstfloatReloadSeconds=3.4f;", "换弹 3.4 秒"),
@@ -133,6 +135,8 @@ def main():
             ('{"DefaultScatterADS",ZhurongConfig.AdsScatterBase}', "瞄准散布默认值"),
             ('{"MaxScatterADS",ZhurongConfig.AdsScatterBase}', "瞄准散布上限与默认相同")):
         require(token in weapon, "[判定] " + message)
+    require('{"Damage",ZhurongConfig.DamagePerStream}' in weapon and '{"DmgOverDistance",ZhurongConfig.FarDamageFactor}' in weapon,
+            "[数值] 伤害与超距离伤害系数写进枪属性（缺 DmgOverDistance 时官方过半射程按 0.5 结算）")
     require(ordered(compact(files["ZhurongRuntime.cs"]),
                     ["floathalfAngle=(agent.ShotAngle+agent.CurrentScatter)*0.5f;",
                      "fx.Update(muzzle,aim,firing,profile.Molten,range,halfAngle,"]),
@@ -150,12 +154,12 @@ def main():
         "WikiContent/zh/equipment/equipment__zhurong_flamethrower.md": ["**3 股**", "**7 米**", "**5 股**", "**10 米**", "**45%**",
                                                                         "**35%**", "**2 个**", "**9 发**", "**45**", "**3.4 秒**",
                                                                         "约 34°", "**龙鳞里的火**", "**1 枚逆鳞**", "**4 个赤核碎片**",
-                                                                        "**4 个高级武器零件**", "**20,000**"],
+                                                                        "**4 个高级武器零件**", "**20,000**", "**技术中心**", "**10 点**"],
         "WikiContent/en/equipment/equipment__zhurong_flamethrower.md": ["**3 streams**", "**7 m**", "**5 streams**", "**10 m**",
                                                                         "**45%**", "**35%**", "**2**", "**9 shots**", "**45**",
                                                                         "**3.4 s**", "about 34°", "**Fire in the Scale**",
                                                                         "**1 Reverse Scale**", "**4 Crimson Core Fragments**",
-                                                                        "**4 Advanced Weapon Parts**", "**20,000**"],
+                                                                        "**4 Advanced Weapon Parts**", "**20,000**", "**Tech Center**", "**10 damage**"],
     }
     for path, tokens in wiki.items():
         text = read(path)
@@ -168,12 +172,47 @@ def main():
     require('gunItem.Stats.GetStat("ShotCount");' in apply and "shotCount.BaseValue=streams;" in apply,
             "[结算] ApplyAmmoProfile 按弹种写 ShotCount 基础值")
     require("Range" not in apply.replace("ProfileFor", ""), "[结算] ApplyAmmoProfile 不碰射程基础值（重铸过的射程不能被冲掉）")
+    # CR-2026-11-29-004：基础股数一变就请丧尸散射卡按新基础值当场重算（在官方 TransToFire 前置里，换弹后第一发就对）
+    require(ordered(apply, ["if(shotCount==null||Mathf.Approximately(shotCount.BaseValue,streams))return;",
+                            "shotCount.BaseValue=streams;", "ZombieModeRuntimeModule.RequestProjectileSpreadRebuild(gunItem);"]),
+            "[结算] 换弹改了基础股数才请丧尸散射卡重算")
+    spread = compact(read("ZombieMode/ZombieModeRewardProjectileSpread.cs"))
+    request = body_of(spread, "internalstaticvoidRequestProjectileSpreadRebuild(ItemchangedItem)")
+    require(ordered(request, ["ZombieModeRuntimeModulemodule=projectileSpreadOwner;", "if(module==null||module.runState==null",
+                              "ProjectileShotgunSprayStacks<=0)", "if(held==null||!object.ReferenceEquals(held.Item,changedItem))return;",
+                              "module.RebuildZombieModeProjectileSpreadState();"]),
+            "[结算] 只给局内主玩家正在拿着的同一件枪当场重算散射，有奖励才执行")
+    require("projectileSpreadRebuildRequested" not in spread, "[结算] 丧尸散射不再推迟到下一帧重算（换弹后第一发会用旧增量）")
+    runtime = compact(read("ZombieMode/ZombieModeRuntimeModule.cs"))
+    require("ZombieModeEntryDebt.Attach();projectileSpreadOwner=this;" in runtime
+            and "if(ReferenceEquals(projectileSpreadOwner,this))projectileSpreadOwner=null;" in runtime,
+            "[结算] 丧尸散射重算入口随模块 OnAwake 登记、OnDestroy 放下")
     adjust = body_of(combat, "internal static void AdjustStream(ItemAgent_Gun agent, ref ProjectileContext context)")
     require(ordered(adjust, ["intstreams=agent.ShotCount;", "floatshare=streams>profile.Streams?(float)profile.Streams/streams:1f;",
                              "agent.Damage*damageMultiplier*agent.CharacterDamageMultiplier*share;"]),
             "[结算] 多出来的股数平分伤害（加弹效果不翻倍）")
-    require(ordered(adjust, ["floatrangeScale=profile.Range/ZhurongConfig.SmallProfile.Range;",
-                             "if(agent.IsInAds)rangeScale*=ZhurongConfig.AdsRangeMultiplier;", "context.distance*=rangeScale;"]),
+    scale = body_of(combat, "internal static float RangeScale(ZhurongAmmoProfile profile, bool inAds)")
+    require(ordered(scale, ["floatrangeScale=profile.Range/ZhurongConfig.SmallProfile.Range;",
+                            "if(inAds)rangeScale*=ZhurongConfig.AdsRangeMultiplier;", "returnrangeScale;"]),
+            "[结算] 弹种与瞄准的射程倍数只算在一处")
+    # CR-2026-11-29-005：画面射程与判定同一算法，含官方给主角加的 0.4 米
+    reach = body_of(combat, "internal static float StreamReach(ItemAgent_Gun agent, ZhurongAmmoProfile profile)")
+    require(ordered(reach, ["floatdistance=agent.BulletDistance+OfficialPlayerDistancePadding;",
+                            "floatrangeScale=RangeScale(profile,agent.IsInAds);", "returnrangeScale>1.001f?distance*rangeScale:distance;"])
+            and "internalconstfloatOfficialPlayerDistancePadding=0.4f;" in compact(combat),
+            "[画面] 火头射程 = (BulletDistance + 0.4) × 弹种 / 瞄准倍数，与判定同一算法")
+    require("floatrange=ZhurongCombat.StreamReach(agent,profile);" in compact(files["ZhurongRuntime.cs"]),
+            "[画面] 每帧画面射程走 StreamReach")
+    # CR-2026-11-29-006：官方先 PostShootSound 后发 OnShootEvent——压官方枪声前先起持续火声，拿到句柄才压；空句柄改回官方枪声
+    voices = body_of(files["ZhurongRuntime.cs"], "internal static bool VoicesShots(ItemAgent_Gun gun)")
+    require(ordered(voices, ["||!soundReady||soundBroken)returnfalse;", "StartRoar();", "returnroarInstance!=null;"]),
+            "[声音] 先起持续火声，拿到有效播放句柄才压官方逐发枪声")
+    roar = body_of(files["ZhurongRuntime.cs"], "private static void StartRoar()")
+    require(ordered(roar, ["if(!soundReady||soundBroken||driver==null||roarInstance!=null)return;",
+                           "BossRushOfficialAudio.TryPostCustomSfx(roarSoundPath,driver.gameObject,true,outinstance,outerror)",
+                           "if(instance==null){soundBroken=true;", "return;}", "roarInstance=instance;"]),
+            "[声音] 用绑定时找到的循环音效，官方返回空句柄时本发和后续发都走原版")
+    require(ordered(adjust, ["floatrangeScale=RangeScale(profile,agent.IsInAds);", "context.distance*=rangeScale;"]),
             "[结算] 射程按弹种缩放、瞄准再拉长")
     require(ordered(adjust, ["floatigniteChance=agent.BuffChance;",
                              "if(context.buff!=null&&context.buffChance>0f&&context.buffChance<igniteChance)context.buffChance=igniteChance;"]),
@@ -240,7 +279,7 @@ def main():
                            ("ZhurongPatches.ResetStaticCaches();", "补丁清缓存"), ("ZhurongCombat.ResetStaticCaches();", "结算清缓存"),
                            ("ZhurongWeaponConfig.ResetStaticCaches();", "配置清缓存"),
                            ("ZhurongFlameProjectile.ResetStaticCaches();", "火焰弹清缓存"),
-                           ("ZhurongOfficialFire.ResetStaticCaches();", "官方火焰材质清引用"),
+                           ("ZhurongFlameTextures.ResetStaticCaches();", "程序化火焰贴图销毁"),
                            ("TryConfigureLoaded(ZhurongConfig.TypeId,ZhurongConfig.BaseName,ZhurongWeaponConfig.TryConfigure)", "已加载物品补配置")):
         require(token in host, "[生命周期] NewWeaponRuntime " + message)
     require('RegisterGunRuntimeConfiguredItem(ZhurongConfig.TypeId,item=>ZhurongWeaponConfig.TryConfigure(item,ZhurongConfig.BaseName),"祝融喷火器",ZhurongWeaponConfig.RefreshAmmoProfileAfterRestore);'
@@ -253,13 +292,15 @@ def main():
     require("ZhurongBlueprint.InjectLocalization();" in localization and "ZhurongMingQuest.InjectLocalizations();" in localization,
             "[本地化] 蓝图名称说明与小明任务文案随语言重注入")
 
-    # 画面对齐焚天龙铳：喷流借官方火，手持与陈列柜挂同一套枪身火
+    # 画面：喷流用 Mod 自己的程序化火（不借官方火焰材质），手持与陈列柜挂焚天龙铳同一套枪身火
     fx = files["ZhurongFlameFx.cs"]
-    require("ZhurongOfficialFire.Resolve();" in body_of(fx, "private void Build(Transform parent)"), "[画面] 建喷流前先借官方火焰材质")
-    resolve = body_of(fx, "internal static void Resolve()")
-    require(ordered(resolve, ["ItemAssetsCollection.GetPrefab(ZhurongConfig.FireAk47TypeId);", "Fireball=ChildMaterial(gun.muzzleFxPfb,FireChild);",
-                              "Buffburn=gun.buff;", "BurnFlame=renderer!=null?renderer.sharedMaterial:null;", "Spark=ChildMaterial(burnFx,SparkChild);"]),
-            "[画面] 火球取带火 AK-47 枪口火，火焰与火星取它的燃烧效果")
+    require("ZhurongOfficialFire" not in compact(fx) and "ItemAssetsCollection" not in compact(fx), "[画面] 喷流不再借官方火焰材质")
+    warm_layers = body_of(fx, "private void WarmLayers(bool urgent)")
+    build_layers = body_of(fx, "private bool BuildLayers(int stage)")
+    require(ordered(warm_layers, ["if(!ZhurongFlameTextures.Ready)", "ZhurongFlameTextures.Build(", "return;", "BuildLayers(layerStage++)"])
+            and "Texture2DflameSheet=ZhurongFlameTextures.Flame;" in build_layers
+            and "Texture2DsmokeSheet=ZhurongFlameTextures.Smoke;" in build_layers,
+            "[画面] 程序化火烟贴图就绪后分帧装配，主喷流仍使用自制序列帧")
     require("DragonBreathWeaponConfig.TryAddFireEffectsToGraphic(gun.gameObject);" in body_of(runtime_src(), "private static void Bind(CharacterMainControl player, ItemAgent_Gun gun)"),
             "[画面] 手持时枪身挂焚天龙铳同款烟、火星与暖光")
     require("newShowcaseWeaponEffectEntry(ZhurongConfig.TypeId,DragonBreathWeaponConfig.TryAddFireEffectsToGraphic)"
@@ -278,8 +319,7 @@ def main():
             "[来路] 奖励枪一把、蓝图一张")
     require("!persistence.BeginDelivery(collectAssets)" in body_of(quest, "private bool BeginDelivery(Func<bool> collectAssets, out string message)"),
             "[来路] 交付事务接住资产采集器")
-    require(ordered(body_of(quest, "public override void OnUpdate(float deltaTime, float unscaledDeltaTime)"),
-                    ["if(!InBase()||!EnsureData())return;", "ZhurongBlueprintShop.Sync(data.Completed&&!data.FormulaUnlocked);"]),
+    require("current.data.Completed&&!current.data.FormulaUnlocked" in quest_compact,
             "[来路] 交过任务、没登记时小明货架补蓝图，登记后撤下")
     require("ZhurongFormula.Remove();" in body_of(quest, "public override void OnDestroy()"), "[生命周期] 模块销毁时撤回配方")
     persistence = files["ZhurongAcquisitionPersistence.cs"]
@@ -316,14 +356,46 @@ def main():
                             ('[HarmonyPatch(typeof(FormulasRegisterView),"OnSubmitButtonClicked")]', "登记前置挂在官方登记按钮")):
         require(target in blueprint_compact, "[配方] " + message)
     require(ordered(body_of(blueprint, "private static bool Prefix(string formulaID)"),
-                    ["if(formulaID!=ZhurongBlueprint.FormulaId)returntrue;", "ZhurongMingQuest.TryUnlockFormula();", "returnfalse;"]),
-            "[配方] 本配方的解锁不进官方 Crafting/UnlockedFormulaIDs")
+                    ["if(formulaID!=ZhurongBlueprint.FormulaId)returntrue;",
+                     "!ZhurongMingQuest.TryUnlockFormula())Debug.LogWarning(", "returnfalse;"]),
+            "[配方] 本配方只写 Mod 分槽事实，其他配方原样放行")
     require(ordered(body_of(blueprint, "private static void Postfix(string value, ref bool __result)"),
                     ["if(__result||value!=ZhurongBlueprint.FormulaId)return;", "ZhurongMingQuest.FormulaUnlocked;"]),
-            "[配方] 解锁状态按 Mod 事实回答")
-    require(ordered(body_of(blueprint, "private static bool Prefix(FormulasRegisterView __instance)"),
-                    ["ZhurongMingQuest.CanUnlockFormulaNow)returntrue;", "returnfalse;"]),
-            "[配方] 事实写不进时登记按钮拦下，蓝图不被收走")
+            "[配方] 解锁状态按 Mod 已提交事实回答")
+    prefix = body_of(blueprint, "private static bool Prefix(FormulasRegisterView __instance)")
+    require(ordered(prefix, ["if(blueprint==null||blueprint.TypeID!=ZhurongBlueprint.TypeId)returntrue;",
+                             "if(ZhurongMingQuest.FormulaUnlocked)returnfalse;",
+                             "ZhurongMingQuest.TryRegisterBlueprint(__instance,slot,blueprint)", "ShowSuccess(__instance);", "returnfalse;"])
+            and prefix.endswith("returnfalse;"),
+            "[配方] 官方登记只拦本蓝图，保存成功才调用官方反馈")
+    register = body_of(quest, "internal static bool TryRegisterBlueprint(FormulasRegisterView view, Slot submitSlot, Item blueprint)")
+    require(ordered(register, ["OfficialQuestItems.AssetCollector(false);", "submitSlot.Unplug();",
+                               "value.persistence.TryCommitBlueprint(registered,collectAssets);", "if(!saved)returnfalse;",
+                               "value.data=registered;", "SkyIslandInventoryTransaction.DestroyUnowned(blueprint);",
+                               "if(!saved)RestoreBlueprint(view,submitSlot,blueprint,slot);"]),
+            "[配方] 预留原件、共用资产采集、物理提交后销毁，失败归还原件")
+    save = body_of(persistence, "internal bool TryCommitBlueprint(ZhurongAcquisitionData value, Func<bool> collectAssets)")
+    require(ordered(save, ["newBossRushSaveCacheCheckpoint(StorageKey,Prefix);",
+                          "assetCollector=collectAssets;", "store.Store(value)&&coordinator.RequestFlush(outerror,true);",
+                          "if(!saved)", "coordinator.Reset();", "RestoreRegistrationCache();", "store.ResetAll();"]),
+            "[存档] 回滚能撤回整份缓存和暂存事实，提交复用共享保存引擎")
+    require(ordered(blueprint_compact, ['[HarmonyPatch(typeof(StockShop),"ShowUI")]', "privatestaticclassMingShopOpenPatch",
+                                        "if(__instance==null||__instance.MerchantID!=MingMerchantId)return;",
+                                        "SyncOpeningShop(__instance);"])
+            and "FindObjectsOfType<StockShop>" not in blueprint_compact and "FindMingShop(" not in blueprint_compact,
+            "[来路] 只在官方打开小明商店时同步，无场景查询")
+    sync = body_of(blueprint, "private static void SyncOpeningShop(StockShop shop)")
+    require(ordered(sync, ["if(!ZhurongMingQuest.WantsBlueprintRestock)", "shop.entries.RemoveAt(index);",
+                           "!ZhurongBlueprint.EnsureRuntimeRegistration()", "shop.entries.Insert(0,entry);"]),
+            "[来路] 按本槽事实摘除旧条目或补充库存")
+    reset = body_of(blueprint, "internal static void ResetStaticCaches()")
+    require(ordered(reset, ["StockShopshop=mingShop;", "mingShop=null;", "shop.entries.RemoveAt(index);",
+                            "if(view!=null&&view.Target==shop)view.Close();"]) and "shop.Busy" not in reset,
+            "[生命周期] 商店忙时也撤回本条目并关闭受影响的官方视图")
+    for signature in ("private void OnSlotChanged()", "public override void OnSceneLoaded(SceneRuntimeContext context)",
+                      "public override void OnDestroy()"):
+        require("ZhurongBlueprintShop.ResetStaticCaches();" in body_of(quest, signature),
+                "[生命周期] " + signature.split("(")[0].split()[-1] + " 撤回小明货架条目")
     plans = compact(read("Integration/BossRushDynamicItemRegistry.cs"))
     require("returnZhurongBlueprint.EnsureRuntimeRegistration();}},BossRushItemIds.ZhurongBlueprint);" in plans,
             "[蓝图] 进注册计划（重启后背包里的蓝图不退化）")

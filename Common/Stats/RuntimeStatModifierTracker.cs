@@ -64,6 +64,24 @@ namespace BossRush
             List<BossRushStatModifierRecord> records, string context, ModifierType modifierType,
             System.Action<string, System.Exception> onFailure)
         {
+            bool statMissing;
+            return TryAddCore(character, statName, percent, source, records, context, modifierType, onFailure, false, out statMissing);
+        }
+
+        /// <summary>向需要稍后补挂的调用方报告缺失属性，并提前登记撤销凭据。</summary>
+        internal static bool TryAdd(
+            CharacterMainControl character, string statName, float percent, object source,
+            List<BossRushStatModifierRecord> records, string context, ModifierType modifierType, out bool statMissing)
+        {
+            return TryAddCore(character, statName, percent, source, records, context, modifierType, null, true, out statMissing);
+        }
+
+        private static bool TryAddCore(
+            CharacterMainControl character, string statName, float percent, object source,
+            List<BossRushStatModifierRecord> records, string context, ModifierType modifierType,
+            System.Action<string, System.Exception> onFailure, bool recordBeforeAttach, out bool statMissing)
+        {
+            statMissing = false;
             if (character == null || character.CharacterItem == null ||
                 string.IsNullOrEmpty(statName) || records == null || source == null)
             {
@@ -77,21 +95,25 @@ namespace BossRush
 
             try
             {
-                Stat stat = character.CharacterItem.GetStat(statName);
+                Item item = character.CharacterItem;
+                Stat stat = item.GetStat(statName);
                 if (stat == null)
                 {
+                    statMissing = true;
                     return false;
                 }
 
                 Modifier modifier = new Modifier(modifierType, percent, source);
-                stat.AddModifier(modifier);
-
                 BossRushStatModifierRecord record = new BossRushStatModifierRecord();
-                record.CharacterItem = character.CharacterItem;
+                record.CharacterItem = item;
                 record.Stat = stat;
                 record.Modifier = modifier;
                 record.StatName = statName;
-                records.Add(record);
+
+                // 官方先入表再通知；订阅者抛异常时仍需能定位并移除这条修饰。
+                if (recordBeforeAttach) records.Add(record);
+                stat.AddModifier(modifier);
+                if (!recordBeforeAttach) records.Add(record);
                 return true;
             }
             catch (System.Exception e)

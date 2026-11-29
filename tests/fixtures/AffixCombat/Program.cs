@@ -254,6 +254,18 @@ internal static class Program
         RuntimeStatModifierTracker.RemoveAll(ownerB, "other");
         Check(ownerB.Count == 0 && stat.Modifiers.Count == 0,
             "second owner removes its remaining modifier");
+
+        bool statMissing;
+        Check(!RuntimeStatModifierTracker.TryAdd(character, "__missing__", 1f, sourceA,
+            ownerA, "late stat", ModifierType.Add, out statMissing) && statMissing && ownerA.Count == 0,
+            "late-stat caller distinguishes a missing stat from failure to attach");
+        stat.AfterAdd = () => { throw new InvalidOperationException("dirty subscriber"); };
+        Check(!RuntimeStatModifierTracker.TryAdd(character, "BodyArmor", 0.25f, sourceA,
+            ownerA, "late stat", ModifierType.Add, out statMissing) && !statMissing
+            && ownerA.Count == 1 && stat.Modifiers.Count == 1,
+            "late-stat caller retains cleanup record when subscriber throws after attachment");
+        RuntimeStatModifierTracker.RemoveAll(ownerA, "late stat");
+        Check(ownerA.Count == 0 && stat.Modifiers.Count == 0, "cleanup removes the modifier from the throwing add");
     }
 
     // VA-24: lifesteal/overcharge feedback fires after the effect resolves and reports the real heal.

@@ -7,7 +7,7 @@
 // 基地阶段（RunSuite 2/7）十条同步用例，竞技场阶段一条丧尸用例：
 //   AFFINITY_RING_RESTOCK_MARRIAGE    叮当的戒指：已婚不补、单身满 3 天补、当天卖完不补（CR-004）
 //   AFFINITY_TAB_NURSE_DISCOUNT       好感页羽织写「治疗折扣」，叮当的折扣与开店价同一入口（CR-005）
-//   AFFINITY_DECAY_NOTICE_ACCUMULATE  没来聊天期间两轮衰减，提示的天数与扣分累加（CR-011）
+//   AFFINITY_DECAY_GENTLE             星露谷式衰减：离开 5 天只掉 5×2 点，满级不掉（2026-11-29 取代 CR-011 的提示累加）
 //   NPC_SHOP_OFFICIAL_SAVE_HOOKS      临时官方商店：Awake 挂上的存档 / 读档回调被摘掉（CR-012）
 //   PETNEST_HATCH_ALL_PLAN            「全部孵化（N 枚）」N 与巢空位、可识别的蛋一致（CR-006 / 019 的入口侧）
 //   PETNEST_DETAIL_ACTIVE_EXPEDITION  刚归来未揭晓又派出：巢页显示本趟剩余时间（CR-007）
@@ -39,7 +39,7 @@ namespace BossRush
         {
             RunSyncCase("AFFINITY_RING_RESTOCK_MARRIAGE", AffinityManager.ValidationRingRestockMarriage);
             RunSyncCase("AFFINITY_TAB_NURSE_DISCOUNT", ValidateAffinityTabNurseDiscount);
-            RunSyncCase("AFFINITY_DECAY_NOTICE_ACCUMULATE", AffinityManager.ValidationDecayNoticeAccumulates);
+            RunSyncCase("AFFINITY_DECAY_GENTLE", AffinityManager.ValidationDecayGentle);
             RunSyncCase("NPC_SHOP_OFFICIAL_SAVE_HOOKS", ValidateShopOfficialSaveHooks);
             RunSyncCase("PETNEST_HATCH_ALL_PLAN", PetNestUIPages.ValidationHatchAllPlan);
             RunSyncCase("PETNEST_DETAIL_ACTIVE_EXPEDITION", PetNestUIPages.ValidationDetailActiveExpedition);
@@ -397,10 +397,14 @@ namespace BossRush
         }
 
         /// <summary>
-        /// CR-011：一位临时假 NPC 先离开 5 天、又离开 3 天，玩家没来聊天时提示要写 8 天 / 80 点。
-        /// 跑生产的 CheckAndApplyDailyDecay / TryConsumeDecayNotice；期间摘掉好感变化事件（免得弹飘字），finally 全部还原。
+        /// 2026-11-29 星露谷式衰减：一位临时假 NPC 离开 5 天只掉 5 × 2 点；满级（2300、未婚）离开再久也不掉。
+        /// 跑生产的 CheckAndApplyDailyDecay；期间摘掉好感变化事件（假 NPC 不该惊动商店、配偶跟随这些订阅者；
+        /// 浮字另有衰减的静默标记挡住），finally 全部还原。
+        /// 合成的上次聊天日写在当天前 6 天：早于 5 天的衰减窗口、又从第 6 天起就不为负，
+        /// 负数会被当成「从没互动过」直接早返（CR-2026-11-29-013 修正前写的是当天前 20 天，第 6–19 天必红）。
+        /// （旧用例 AFFINITY_DECAY_NOTICE_ACCUMULATE 核对的「好久不见」提示已随本次改动删除。）
         /// </summary>
-        internal static bool ValidationDecayNoticeAccumulates(out string metrics, out string reason)
+        internal static bool ValidationDecayGentle(out string metrics, out string reason)
         {
             metrics = string.Empty;
             reason = null;
@@ -412,30 +416,29 @@ namespace BossRush
 
             bool dirtyBefore = isDirty;
             Action<string, int, int> changed = OnAffinityChanged;
-            int first = -1, second = -1;
-            DecayNotice notice = default(DecayNotice);
-            bool consumed = false;
+            int idle = -1, maxed = -1, maxedPoints = -1;
             try
             {
                 OnAffinityChanged = null;
-                AffinityData data = new AffinityData(ValidationProbeDecayId) { points = 300, lastChatDay = today - 20, lastDecayCheckDay = today - 5 };
+                AffinityData data = new AffinityData(ValidationProbeDecayId) { points = 300, lastChatDay = today - 6, lastDecayCheckDay = today - 5 };
                 npcDataMap[ValidationProbeDecayId] = data;
-                first = CheckAndApplyDailyDecay(ValidationProbeDecayId);
-                data.lastDecayCheckDay = today - 3;
-                second = CheckAndApplyDailyDecay(ValidationProbeDecayId);
-                consumed = TryConsumeDecayNotice(ValidationProbeDecayId, out notice);
+                idle = CheckAndApplyDailyDecay(ValidationProbeDecayId);
+                data.points = UNIFIED_MAX_POINTS;
+                data.lastDecayCheckDay = today - 5;
+                maxed = CheckAndApplyDailyDecay(ValidationProbeDecayId);
+                maxedPoints = data.points;
             }
             finally
             {
                 npcDataMap.Remove(ValidationProbeDecayId);
-                pendingDecayNotices.Remove(ValidationProbeDecayId);
                 OnAffinityChanged = changed;
                 isDirty = dirtyBefore;
             }
             int step = AffinityConfig.DAILY_DECAY_AMOUNT;
-            metrics = "day=" + today + ",first=" + first + ",second=" + second + ",notice=" + (consumed ? notice.Days + "d/" + notice.Points : "none");
-            if (first != 5 * step || second != 3 * step) reason = "decay_amount_unexpected";
-            else if (!consumed || notice.Days != 8 || notice.Points != 8 * step) reason = "decay_notice_not_accumulated";
+            metrics = "day=" + today + ",step=" + step + ",idle=" + idle + ",maxed=" + maxed + ",maxedPoints=" + maxedPoints;
+            if (step != 2) reason = "decay_step_not_gentle";
+            else if (idle != 5 * step) reason = "decay_amount_unexpected";
+            else if (maxed != 0 || maxedPoints != UNIFIED_MAX_POINTS) reason = "max_level_decayed";
             return reason == null;
         }
     }

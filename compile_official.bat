@@ -143,6 +143,7 @@ echo(Common\Lifecycle\ArchitectureSentinelRuntimeModule.cs
 echo(ModBehaviourRuntimeModules.cs
 echo(Common\Lifecycle\BossRushSaveFileThrottle.cs
 echo(Common\Lifecycle\BossRushSaveCoordinatorEngine.cs
+echo(Common\Lifecycle\BossRushSaveCacheCheckpoint.cs
 echo(Common\Lifecycle\BossRushSlotJsonStore.cs
 echo(Common\Events\BossRushEventBus.cs
 echo(Common\Infrastructure\BossRushEagerReflectionCache.cs
@@ -664,6 +665,7 @@ echo(Interactables\BossRushBuildingInteractableBase.cs
 echo(Interactables\BossRushInteractables.cs
 echo(Interactables\BossRushSignOptionInteractables.cs
 echo(Interactables\BossRushLootboxInteractables.cs
+echo(Interactables\BossRushCorpseLootboxPairing.cs
 echo(Interactables\BossRushReturnInteractable.cs
 echo(ModeD\ModeD.cs
 echo(ModeD\ModeDItemPool.cs
@@ -1132,6 +1134,7 @@ echo(Integration\NewWeapons\Zhurong\ZhurongFlameProjectile.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongCombat.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongPatches.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongFlameFx.cs
+echo(Integration\NewWeapons\Zhurong\ZhurongFlameTextures.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongRuntime.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongBlueprint.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongAcquisitionPersistence.cs

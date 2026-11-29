@@ -178,7 +178,7 @@ namespace BossRush
         internal static bool TryAdd(CharacterMainControl c,string s,float v,object source,List<BossRushStatModifierRecord> records,string tag,ItemStatsSystem.Stats.ModifierType mode=ItemStatsSystem.Stats.ModifierType.Add) { return true; }
         internal static void RemoveAll(List<BossRushStatModifierRecord> records,string tag) { records.Clear(); }
     }
-    internal static class TidegateInventory { internal static bool Has(CharacterMainControl p,int id) { return false; } }
+    internal static class TidegateInventory { internal static void CarriesEach(CharacterMainControl p,int a,int b,out bool hasA,out bool hasB) { hasA = false; hasB = false; } }
     internal static class BossRushItemIds { internal const int TidegateDryBag = 500113, TidegateFlippers = 500114; }
 }
 

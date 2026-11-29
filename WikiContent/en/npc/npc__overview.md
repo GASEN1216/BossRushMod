@@ -27,10 +27,10 @@ The spawn table below covers Dingdang, Yu Zhi, and Awen.
 
 Dingdang, Yu Zhi, the six Sky Islands residents, and Old Zha all have a full Affinity system (Awen doesn't — he's all business):
 
-- 10 levels, raised through daily chat + gifts
+- 10 levels, raised through chats + gifts (each NPC takes 2 gifts a week)
 - Each level unlocks services, discounts, or rewards
 - Max Affinity = propose with a Diamond Ring
-- Skip a day = Affinity decays. **Don't ghost them**
+- Days apart cost a little Affinity (-2 a day, none at max level). **Drop by when you can**
 
 See Affinity and Marriage for details.
 

@@ -6,6 +6,8 @@ Unity 对象、官方角色工厂、异步任务桥、Stats/AI/资源查找是�
 
 同时链接完整 MutatorBossRegenRuntime，验证 Arena 与 D/E/F 分支顺序、原 deltaTime 取用和已销毁角色跳过。
 
+尸体箱配对直接链接完整生产代码。用替身箱标记器核对两种事件顺序、过期、同源新请求和真实模块卸载。战规属性从生产文件抽取应用、同值缓存和补挂方法，并链接生产修饰跟踪器。Stat 替身先挂上修饰再模拟订阅者抛错，随后在同一 Item 上补建视角属性，验证已有修饰保留、缺项补上、下一次正常重挂无重复。
+
 2026-10-07：直接驱动真实 `ContinuousClearEnemiesUntilWaveStart` 的 IEnumerator，从普通待机清场启动，再于报名石启动对话／异步生成时将宿主的 `IsCampaignFinalBossActive` 置 true。创建没有 CurrentBoss、波次或 owned 登记的敌方 ghost，验证它不被删除；终章进行期间连续驱动 605 次，场景扫描和 spawner 停用次数均不增加，暂停不耗尽普通清场循环预算。直接 `ClearEnemiesForBossRush` 同样在刷新脏缓存前尊重终章 owner。结束或失败释放 owner 后，原协程恢复清理普通敌人，主角、遗种巢随从、官方宠物、中立角色和范围外角色仍按既有规则保留，普通波次开始仍会结束协程。
 
 宿主的终章状态、官方 spawner 停用和等待对象是明确替身；清场、缓存刷新、角色筛选和协程执行都来自完整生产文件，销毁真实触发替身 GameObject 与所有所挂组件的 Unity 假 null 语义。没有用测试再实现一套清场判据，也不证明实际女巫工厂、粒子、对白或游戏调度。旧实现在未认领 ghost 存活断言实跑转红，前后日志分别保留于 `Build/runtime-regressions/ArenaHostRemainder-campaign-preclear-before.log` 和 `Build/runtime-regressions/ArenaHostRemainder-campaign-preclear-after.log`。

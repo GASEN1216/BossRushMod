@@ -55,9 +55,7 @@ namespace BossRush
         Pearl = 12,
         /// <summary>水面涟漪（主细环 + 淡回波）。</summary>
         Ripple = 13,
-        /// <summary>三条火舌的火焰（祝融喷火器的火流；遗种巢没用它，只为与共享枚举逐项同值）。</summary>
-        Flame = 14,
-        Count = 15,
+        Count = 14,
     }
 
     /// <summary>

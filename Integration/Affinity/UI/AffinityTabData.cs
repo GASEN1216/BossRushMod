@@ -37,6 +37,10 @@ namespace BossRush
         public string MarriageDate;
         public bool ChattedToday;
         public bool GiftedToday;
+        /// <summary>本周已送礼次数与每周上限（星露谷式配额），以及离换周还有几天。</summary>
+        public int GiftsThisWeek;
+        public int GiftsPerWeek;
+        public int DaysUntilGiftReset;
         /// <summary>当前折扣（0–1）；没有商店 / 治疗服务或没到折扣档为 0。</summary>
         public float Discount;
         /// <summary>折扣是治疗折扣（羽织不开商店，DiscountsByLevel 用在治疗上）。</summary>
@@ -107,6 +111,9 @@ namespace BossRush
                 int lastGift = AffinityManager.GetLastGiftDay(npcId);
                 entry.ChattedToday = today >= 0 && lastChat == today;
                 entry.GiftedToday = today >= 0 && lastGift == today;
+                entry.GiftsPerWeek = AffinityConfig.GIFTS_PER_WEEK;
+                entry.GiftsThisWeek = today >= 0 ? AffinityManager.GetGiftsThisWeek(npcId, today) : 0;
+                entry.DaysUntilGiftReset = AffinityManager.GetDaysUntilGiftWeekReset(today);
                 entry.Married = AffinityManager.IsMarriedToPlayer(npcId);
                 entry.MarriageDate = entry.Married ? AffinityManager.GetMarriageDateText(npcId) : null;
                 entry.Met = entry.Points > 0 || lastChat >= 0 || lastGift >= 0 || entry.Married;
@@ -284,6 +291,23 @@ namespace BossRush
                 : "Lv." + entry.Level;
             if (entry.ChattedToday) text += L10n.T(" · 今天聊过", " · Chatted today");
             if (entry.GiftedToday) text += L10n.T(" · 送过礼", " · Gifted today");
+            return text;
+        }
+
+        /// <summary>详情页的送礼一行：「礼物：本周 1/2，今天送过了」「礼物：本周 2/2，3 天后能再送」。</summary>
+        internal static string BuildGiftLine(AffinityTabEntry entry)
+        {
+            if (entry == null) return string.Empty;
+            string text = L10n.T("礼物：本周 ", "Gifts this week: ") + entry.GiftsThisWeek + "/" + entry.GiftsPerWeek;
+            if (entry.GiftsPerWeek > 0 && entry.GiftsThisWeek >= entry.GiftsPerWeek)
+            {
+                text += L10n.T("，" + entry.DaysUntilGiftReset + " 天后能再送",
+                    ", more in " + entry.DaysUntilGiftReset + (entry.DaysUntilGiftReset == 1 ? " day" : " days"));
+            }
+            else if (entry.GiftedToday)
+            {
+                text += L10n.T("，今天送过了", ", one given today");
+            }
             return text;
         }
 

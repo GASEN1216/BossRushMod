@@ -1,14 +1,15 @@
 """Structural invariants for CR-2026-09-06-009/010/015; behavioral fixture is separate."""
 from pathlib import Path
-import re
 import sys
+
+from cs_source_util import clean_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def read(path):
     text = (ROOT / path).read_text(encoding="utf-8-sig")
-    return re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
+    return clean_source(text)
 
 
 def method(text, signature):
@@ -28,11 +29,21 @@ def main():
     catalog = read("Integration/Codex/CodexBossCatalog.cs")
     collector = read("Integration/Codex/CodexKillCollector.cs")
     milestones = read("Integration/Codex/CodexMilestones.cs")
-    for signature in ("void SettleOneDay(", "bool TrySignInToday("):
-        body = method(service, signature)
-        assert body.index("StagePendingMilestones(data)") < body.index("data.PeriodSignedCount = 0"), \
-            "DailyReport must freeze outstanding milestones before resetting progress"
-    deliver = method(service, "bool TryDeliverMilestone(")
+    settle = method(service, "void SettleOneDay(")
+    freeze = "StagePendingMilestones(data)"
+    advance_call = "AdvanceSignIn(data)"
+    assert settle.index(freeze) < min(settle.index("AutoSignMissedDay(data)"), settle.index("data.PeriodSignedCount = 0")), \
+        "Day settlement must freeze existing debt before auto-sign or resetting progress"
+    manual = method(service, "bool TrySignInToday(")
+    assert manual.index(freeze) < manual.index(advance_call) < manual.rindex(freeze), \
+        "Manual signing must freeze old debt before advancing and current debt after"
+    auto = method(service, "void AutoSignMissedDay(")
+    assert auto.index(advance_call) < auto.index("StagePendingMilestones(data, autoSigned: true)"), \
+        "Auto-sign must freeze earned debt after advancing, with its own daily-gift cap"
+    advance = method(service, "void AdvanceSignIn(")
+    assert advance.index("data.PeriodSignedCount = 0") < advance.index("data.PeriodSignedCount++"), \
+        "The shared sign-in path must roll the period before advancing progress"
+    deliver = method(service, "void TryDeliverMilestone(")
     assert deliver.index("CanDeliverMilestone()") < deliver.index("TryGrantMilestone"), "Known storage fault must block grants"
     assert deliver.index("TryGrantMilestone") < deliver.index("MarkMilestoneClaimed"), "Keep grant-before-marker recovery semantics"
     assert "debt.SignDayIndex" in deliver and "debt.Seed" in deliver and "debt.Quality" in deliver, \

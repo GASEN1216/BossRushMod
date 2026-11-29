@@ -394,8 +394,8 @@ namespace BossRush
                 tr.offsetMax = new Vector2(-(heartsWidth + RowHeartInset + 12f), 0f);
             }
             SetActiveByPath(rowTransform, skeleton.RowIndexPath, false);
-            // 官方红点 = 「有新东西」：打过交道、今天还没聊过的人亮一颗
-            SetActiveByPath(rowTransform, skeleton.RowDotPath, entry.Met && !entry.ChattedToday);
+            // 官方红点 = 「有新东西」。2026-11-29 照星露谷去掉「今天还没聊」的红点：聊不聊是玩家自己的事，不催打卡
+            SetActiveByPath(rowTransform, skeleton.RowDotPath, false);
 
             Transform highlight = AffinityTabOfficialSkin.FindByPath(rowTransform, skeleton.RowHighlightPath);
             rowHighlights.Add(highlight != null ? highlight.gameObject : null);
@@ -491,13 +491,11 @@ namespace BossRush
             string soft = Hex(OfficialTextSoft, true);
             string head = Hex(OfficialTitle, false);
 
-            string text = Section(L10n.T("今天", "Today"), head);
+            string text = Section(L10n.T("来往", "Keeping in touch"), head);
             text += (entry.ChattedToday
-                ? L10n.T("聊天：聊过了", "Chat: done")
-                : L10n.T("聊天：还没聊", "Chat: not yet")) + "\n";
-            text += entry.GiftedToday
-                ? L10n.T("礼物：送过了", "Gift: given")
-                : L10n.T("礼物：还没送", "Gift: not yet");
+                ? L10n.T("聊天：今天聊过了", "Chat: done today")
+                : L10n.T("聊天：今天还没聊", "Chat: not yet today")) + "\n";
+            text += AffinityTabData.BuildGiftLine(entry);
 
             if (entry.Married)
             {

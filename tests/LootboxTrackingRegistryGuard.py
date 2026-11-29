@@ -28,7 +28,7 @@ FULL_SCAN_PATTERN = re.compile(
 )
 CLASS_PATTERN = re.compile(
     r"^\s*(?:public|internal|private|protected(?:\s+internal)?|private\s+protected)?"
-    r"\s*(?:static\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)\b",
+    r"\s*(?:static\s+)?(?:partial\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)\b",
     re.MULTILINE,
 )
 STATIC_METHOD_PATTERN = re.compile(

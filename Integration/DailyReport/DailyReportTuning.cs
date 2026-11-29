@@ -44,6 +44,19 @@ namespace BossRush
         /// <summary>每次签到的小礼品质；里程碑奖励仍另外发放。</summary>
         internal const int DailyGiftQuality = 2;
 
+        /// <summary>
+        /// 代签（2026-11-29，照星露谷「不罚缺勤」）：签过一次后，没来得及签的那天在跨天时由报童代签，
+        /// 奖品攒在报箱里，下次打开报纸寄出。未寄小礼到达这个上限时，代签只推进签到墙。
+        /// 玩家手动签到的小礼和里程碑奖品照常入队。
+        /// </summary>
+        internal const int MaxMailboxDailyGifts = 7;
+
+        /// <summary>
+        /// 打开一次报纸或签到一次最多尝试投递几份欠奖，寄不出的也占一次。下次从未轮到的欠奖继续。
+        /// 12 份盖住报箱的 7 份小礼加一期 4 个里程碑，手动签到先试当天的奖励。
+        /// </summary>
+        internal const int MaxDeliveriesPerOpen = 12;
+
         /// <summary>第 1 期的里程碑格位（1-based），与 MilestoneQualitiesFirstPeriod 一一对应。</summary>
         internal static readonly int[] MilestoneSlotsFirstPeriod = { 7, 15, 24, 30 };
 

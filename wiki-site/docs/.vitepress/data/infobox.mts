@@ -278,17 +278,17 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowEn: 'Gun · Fire · Donor Item',
     rows: [
       { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
-      { zh: '每股伤害', en: 'Damage per stream', vz: '8' },
+      { zh: '每股伤害', en: 'Damage per stream', vz: '10' },
       { zh: '射速 / 弹匣', en: 'Fire rate / Mag', vz: '9 / 45' },
       { zh: '装填', en: 'Reload', vz: '3.4 秒', ve: '3.4 s' },
       { zh: '小能量弹', en: 'Small cell', vz: '3 股 · 7 米', ve: '3 streams · 7 m' },
       { zh: '大型能量弹', en: 'Large cell', vz: '5 股 · 10 米', ve: '5 streams · 10 m' },
       { zh: '瞄准', en: 'Aimed', vz: '扇面减半，射程 +45%', ve: 'Half the spread, +45% range' },
       { zh: '点燃', en: 'Ignite', vz: '每股 35%', ve: '35% per stream' },
-      { zh: '来源', en: 'Source', vz: '折翎的兵器架（折翎好感 5 级，60 贝壳）', ve: "Zheling's Weapon Rack (Zheling, affinity Lv.5, 60 seashells)" },
+      { zh: '来源', en: 'Source', vz: '小明的任务「龙鳞里的火」（击败过焚天龙皇，交 1 枚逆鳞）', ve: "Xiaoming's quest Fire in the Scale (beat the Skyburner Dragon Lord, hand in 1 Reverse Scale)" },
       { zh: '物品 ID', en: 'Internal ID', vz: '500221' },
     ],
-    links: ['/systems/donor-items', '/equipment/dragon-breath', '/systems/affinity-marriage'],
+    links: ['/systems/donor-items', '/equipment/dragon-breath', '/bosses/dragon-king'],
   },
 
   // ── 图腾 ────────────────────────────────────────────────

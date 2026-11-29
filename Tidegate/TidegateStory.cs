@@ -37,7 +37,7 @@ namespace BossRush
         private bool assetSnapshotRequired, assetMutationActive;
         private int assetSlot = int.MinValue;
         private Func<bool> assetCollector;
-        private CacheRollback publicationRollback;
+        private BossRushSaveCacheCheckpoint publicationRollback;
         private TidegateStoryData assetBefore;
         private bool assetStateStaged;
         private TidegateStoryData recoveryAccepted;
@@ -85,7 +85,7 @@ namespace BossRush
         {
             if (!Writable || !OfficialQuestItems.CanCollectAssets(false)) return false;
             if (!RestorePublication()) return false;
-            try { publicationRollback = new CacheRollback(); }
+            try { publicationRollback = new BossRushSaveCacheCheckpoint(StorageKey, "[TidegateStory] "); }
             catch (Exception e) { ModBehaviour.DevLog("[TidegateStory] 资产缓存不可读：" + e.Message); return false; }
             assetBefore = store.Current.Copy();
             assetStateStaged = false;
@@ -154,7 +154,7 @@ namespace BossRush
             if (assetMutationActive) { error = "asset_mutation_active"; return false; }
             if (!assetSnapshotRequired) return true;
             if (assetSlot != SavesSystem.CurrentSlot) { error = "asset_slot_changed"; return false; }
-            try { publicationRollback = new CacheRollback(); }
+            try { publicationRollback = new BossRushSaveCacheCheckpoint(StorageKey, "[TidegateStory] "); }
             catch (Exception e) { error = "asset_cache_capture_failed:" + e.GetType().Name; return false; }
             // 共用官方交付的带槽号资产采集器；SaveFile(false) 本身不触发采集。
             if (assetCollector == null || !assetCollector())
@@ -173,52 +173,11 @@ namespace BossRush
 
         private bool RestorePublication()
         {
-            CacheRollback rollback = publicationRollback;
+            BossRushSaveCacheCheckpoint rollback = publicationRollback;
             if (rollback == null) return true;
             if (!rollback.Restore()) return false;
             publicationRollback = null;
             return true;
-        }
-
-        /// <summary>失败不得把半笔数据留在全局 ES3 缓存，其他模块可能在下一帧重试前先 SaveFile。</summary>
-        private sealed class CacheRollback
-        {
-            private readonly int slot = SavesSystem.CurrentSlot;
-            private readonly List<Action> restore = new List<Action>();
-
-            internal CacheRollback()
-            {
-                Capture<ItemTreeData>("Item/MainCharacterItemData");
-                Capture<float>("MainCharacterHealth");
-                Capture<InventoryData>("Inventory/PlayerStorage");
-                Capture<List<ItemTreeData>>("PlayerStorage_Buffer");
-                Capture<string>(StorageKey);
-            }
-
-            private void Capture<T>(string key)
-            {
-                bool exists = SavesSystem.KeyExisits(key);
-                T value = exists ? SavesSystem.Load<T>(key) : default(T);
-                restore.Add(delegate
-                {
-                    if (exists)
-                    {
-                        if (!SavesSystem.KeyExisits(key) || !EqualityComparer<T>.Default.Equals(SavesSystem.Load<T>(key), value))
-                            SavesSystem.Save<T>(key, value);
-                    }
-                    else if (SavesSystem.KeyExisits(key)) ES3.DeleteKey(key, new ES3Settings(SavesSystem.CurrentFilePath, ES3.Location.Cache));
-                });
-            }
-
-            internal bool Restore()
-            {
-                if (slot != SavesSystem.CurrentSlot) return true;
-                bool success = true;
-                foreach (Action action in restore)
-                    try { action(); }
-                    catch (Exception e) { success = false; Debug.LogWarning("[TidegateStory] 恢复保存缓存失败：" + e.Message); }
-                return success;
-            }
         }
 
         private void OnPendingWriteFlushed() { coordinator.NotifyPendingWriteFlushed(); }
@@ -549,7 +508,7 @@ namespace BossRush
         internal static void Tick() { if (persistence != null) persistence.Tick(); }
     }
 
-    /// <summary>潮闸镇剧情与物品行为用的背包小工具：只看主角背包顶层格子。</summary>
+    /// <summary>潮闸镇剧情与物品行为用的随身物品查询。</summary>
     internal static class TidegateInventory
     {
         internal static Item Find(CharacterMainControl player, int typeId)
@@ -561,11 +520,49 @@ namespace BossRush
             return null;
         }
 
+        private static readonly Stack<Item> CarryWalk = new Stack<Item>(32);
+
         /// <summary>
         /// 「带在身上」（防水袋、鸭蹼脚掌）：口径同怀表、手轮，整棵物品树都算，塞进收纳容器里也认。
-        /// 游泳每 0.5 秒查一次：背包最外层先找、不分配；找不到才整树遍历。
+        /// 一次走完主角整棵物品树（装备槽、背包、背包里的容器），同时看两件带没带：游泳每 0.5 秒查防水袋与鸭蹼共用这一次。
+        /// 复用栈，两件都找到就提前停。沿用官方整树查询的根回边保护，正在销毁的不算。只在主线程用（CR-2026-11-29-008）。
         /// </summary>
-        internal static bool Has(CharacterMainControl player, int typeId) { return Find(player, typeId) != null || Carries(player, typeId); }
+        internal static void CarriesEach(CharacterMainControl player, int firstTypeId, int secondTypeId, out bool hasFirst, out bool hasSecond)
+        {
+            hasFirst = false;
+            hasSecond = false;
+            Item root = player != null ? player.CharacterItem : null;
+            if (root == null) return;
+            CarryWalk.Clear();
+            CarryWalk.Push(root);
+            while (CarryWalk.Count > 0)
+            {
+                Item item = CarryWalk.Pop();
+                if (item == null || item.IsBeingDestroyed) continue;
+                if (item.TypeID == firstTypeId) hasFirst = true;
+                if (item.TypeID == secondTypeId) hasSecond = true;
+                if (hasFirst && hasSecond) break;
+                var slots = item.Slots;
+                if (slots != null)
+                {
+                    for (int i = 0; i < slots.Count; i++)
+                    {
+                        Slot slot = slots[i];
+                        Item child = slot != null ? slot.Content : null;
+                        if (child != null && child != root) CarryWalk.Push(child);
+                    }
+                }
+                Inventory inventory = item.Inventory;
+                if (inventory == null || inventory.Content == null) continue;
+                List<Item> content = inventory.Content;
+                for (int i = 0; i < content.Count; i++)
+                {
+                    Item child = content[i];
+                    if (child != null && child != root) CarryWalk.Push(child);
+                }
+            }
+            CarryWalk.Clear();
+        }
 
         /// <summary>主角整棵物品树里（装备、背包、背包里的容器）有没有这件。整树遍历会分配列表，只在低频路径用。</summary>
         internal static bool Carries(CharacterMainControl player, int typeId)

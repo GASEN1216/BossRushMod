@@ -61,8 +61,13 @@ namespace UnityEngine
         public static Vector3 operator -(Vector3 a,Vector3 b) { return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z); }
         public static Vector3 operator /(Vector3 a,float b) { return new Vector3(a.x/b,a.y/b,a.z/b); }
     }
-    public static class Mathf { public static float Max(float a,float b) { return Math.Max(a,b); } }
-    public static class Time { public static float time,deltaTime; }
+    public static class Mathf
+    {
+        public static float Max(float a,float b) { return Math.Max(a,b); }
+        public static float Abs(float a) { return Math.Abs(a); }
+        public static float Clamp(float value, float min, float max) { return Math.Clamp(value, min, max); }
+    }
+    public static class Time { public static float time,deltaTime; public static int frameCount; }
     public static class Resources
     { public static T[] FindObjectsOfTypeAll<T>() where T : Object { Object.ResourceScans++; return Object.All.OfType<T>().Where(x => x != null).ToArray(); } }
 }
@@ -72,7 +77,33 @@ namespace UnityEngine.SceneManagement
     public static class SceneManager
     { public static string Name="arena"; public static Scene GetActiveScene() { return new Scene { buildIndex=17,name=Name }; } }
 }
-namespace ItemStatsSystem { public class Stat { public float BaseValue=100; } }
+namespace ItemStatsSystem
+{
+    using Stats;
+    public sealed class Stat
+    {
+        public float BaseValue = 100;
+        public readonly List<Modifier> Modifiers = new List<Modifier>();
+        internal Action AfterAdd;
+        public void AddModifier(Modifier modifier) { Modifiers.Add(modifier); AfterAdd?.Invoke(); }
+        public void RemoveModifier(Modifier modifier) { Modifiers.Remove(modifier); }
+    }
+    public sealed class Item
+    {
+        public object Inventory=new object();
+        public readonly Dictionary<string,Stat> Stats=new Dictionary<string,Stat>();
+        public Stat GetStat(string key) { Stat value; return Stats.TryGetValue(key,out value)?value:null; }
+    }
+}
+namespace ItemStatsSystem.Stats
+{
+    public enum ModifierType { Add, PercentageAdd, PercentageMultiply }
+    public sealed class Modifier
+    {
+        public readonly float Value;
+        public Modifier(ModifierType type, float value, object source) { Value = value; }
+    }
+}
 namespace Duckov { }
 namespace Duckov.Utilities { public class LootBoxLoader : UnityEngine.Component { } }
 namespace BossRush
@@ -111,16 +142,10 @@ namespace BossRush
             Calls++; Probe.Events.Add("factory"); return new UniTask<CharacterMainControl>(Factory());
         }
     }
-    public sealed class CharacterItem
-    {
-        public object Inventory=new object();
-        public readonly Dictionary<string,ItemStatsSystem.Stat> Stats=new Dictionary<string,ItemStatsSystem.Stat>();
-        public ItemStatsSystem.Stat GetStat(string key) { ItemStatsSystem.Stat value; return Stats.TryGetValue(key,out value)?value:null; }
-    }
     public sealed class Health
     {
         public float CurrentHealth=30;
-        public CharacterItem Item;
+        public ItemStatsSystem.Item Item;
         public float MaxHealth { get { return Item.GetStat("MaxHealth").BaseValue; } }
         public bool IsDead { get { return CurrentHealth <= 0f; } }
         public void SetHealth(float value) { CurrentHealth=value; }
@@ -135,7 +160,7 @@ namespace BossRush
         public CharacterRandomPreset characterPreset;
         public bool Companion, ModeGOwned, ModeEOwned, DeathWraith;
         public Teams Team=Teams.middle;
-        public readonly CharacterItem CharacterItem=new CharacterItem();
+        public readonly ItemStatsSystem.Item CharacterItem=new ItemStatsSystem.Item();
         public readonly Health Health=new Health();
         public readonly DamageReceiver mainDamageReceiver=new DamageReceiver();
         public CharacterMainControl(string label)
@@ -171,7 +196,10 @@ namespace BossRush
         { if(delta!=Time.deltaTime)throw new Exception("regen time changed");RegenCalls.Add(bosses.ToArray()); }
     }
     public class InteractableLootbox : MonoBehaviour
-    { public InteractableLootbox(string label) { name=label;new GameObject{name=label}.Add(this); } }
+    {
+        internal bool DecoratedForBossRush;
+        public InteractableLootbox(string label) { name=label;new GameObject{name=label}.Add(this); }
+    }
     public sealed class BossRushMapConfig { public Vector3? defaultSignPos,customSpawnPos;public Vector3[] spawnPoints; }
     public class ModBehaviour : MonoBehaviour
     {
@@ -221,4 +249,9 @@ namespace BossRush
     }
     internal static class ArenaExpeditionState { internal static void ResetStaticCaches() { Probe.Events.Add("expedition-reset"); } }
     internal static class ArenaExpeditionOrderPanel { internal static void ResetStaticCaches() { Probe.Events.Add("panel-reset"); } }
+    internal static partial class BossRushLootboxUtility
+    {
+        private static void DecorateLootbox(InteractableLootbox box, ModBehaviour owner, bool track)
+        { box.DecoratedForBossRush = true; }
+    }
 }

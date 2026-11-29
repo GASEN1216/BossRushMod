@@ -30,19 +30,42 @@ namespace BossRush
         // ============================================================================
         
         /// <summary>
-        /// 检查指定NPC今日是否可以赠送礼物
+        /// 能不能打开送礼界面：配额还在就能开；已婚玩家照旧能开（送戒指的花心 / 重复分支）；
+        /// 单身玩家对 Lv.10 的 NPC 当天没送过礼时也能开，好让求婚的戒指不被每周配额挡住。
         /// </summary>
         public static bool CanOpenGiftSelection(string npcId)
         {
-            return AffinityManager.CanWrite && (CanGiftToday(npcId) || !string.IsNullOrEmpty(AffinityManager.GetCurrentSpouseNpcId()));
+            if (!AffinityManager.CanWrite) return false;
+            if (CanGiftNow(npcId) || !string.IsNullOrEmpty(AffinityManager.GetCurrentSpouseNpcId())) return true;
+            return !HasGiftedToday(npcId) && AffinityManager.GetLevel(npcId) >= DiamondRingConfig.GIFT_REQUIRED_LEVEL;
         }
 
-        public static bool CanGiftToday(string npcId)
+        /// <summary>
+        /// 星露谷式送礼配额（2026-11-29）：同一天只收一次，每周（7 个游戏日）最多 AffinityConfig.GIFTS_PER_WEEK 次，
+        /// 哪几天送都行。这样不用天天去送，隔几天去一趟也不亏。
+        /// </summary>
+        public static bool CanGiftNow(string npcId)
         {
             if (!AffinityManager.CanWrite) return false;
-            int currentDay = GetCurrentGameDay();
-            int lastGiftDay = AffinityManager.GetLastGiftDay(npcId);
-            return currentDay != lastGiftDay;
+            return !HasGiftedToday(npcId) && !IsWeeklyGiftAllowanceUsed(npcId);
+        }
+
+        /// <summary>保留既有送礼查询入口，与普通礼物当前的送礼配额判定一致。</summary>
+        public static bool CanGiftToday(string npcId)
+        {
+            return CanGiftNow(npcId);
+        }
+
+        /// <summary>今天是否已经给这位 NPC 送过礼。</summary>
+        public static bool HasGiftedToday(string npcId)
+        {
+            return AffinityManager.GetLastGiftDay(npcId) == GetCurrentGameDay();
+        }
+
+        /// <summary>这一周的送礼次数是否已经用完。</summary>
+        public static bool IsWeeklyGiftAllowanceUsed(string npcId)
+        {
+            return AffinityManager.GetGiftsThisWeek(npcId, GetCurrentGameDay()) >= AffinityConfig.GIFTS_PER_WEEK;
         }
         
         /// <summary>
@@ -68,15 +91,24 @@ namespace BossRush
             bool isDiamondRingGift = (itemTypeId == DiamondRingConfig.TYPE_ID);
             string spouseNpcId = AffinityManager.GetCurrentSpouseNpcId();
 
-            // 已婚状态下的“戒指特殊分支”不受每日赠礼限制：
+            // 已婚状态下的“戒指特殊分支”不受送礼配额限制：
             // - 同配偶重复送戒指：拒绝且返还
             // - 向其他NPC送戒指：每次都触发花心惩罚并消耗戒指
-            bool shouldBypassDailyGiftLimit = isDiamondRingGift && !string.IsNullOrEmpty(spouseNpcId);
+            // 单身求婚的戒指只受「同一天一次」限制，不受每周配额挡（星露谷的求婚信物也不看礼物次数）。
+            bool shouldBypassGiftLimit = isDiamondRingGift
+                && (!string.IsNullOrEmpty(spouseNpcId) || !HasGiftedToday(npcId));
 
-            // 检查今日是否已赠送
-            if (!shouldBypassDailyGiftLimit && !CanGiftToday(npcId))
+            // 检查送礼配额（同一天一次、每周 GIFTS_PER_WEEK 次）
+            if (!shouldBypassGiftLimit && !CanGiftNow(npcId))
             {
-                ModBehaviour.DevLog("[NPCGift] 赠送失败：今日已赠送");
+                ModBehaviour.DevLog("[NPCGift] 赠送失败：今天已送过或本周配额用完");
+                if (npcTransform != null)
+                {
+                    // 容器等 false 才返还已经取出的物品；拒礼台词异常不能阻断返还。
+                    NPCExceptionHandler.TryExecute(
+                        () => NPCDialogueSystem.ShowDialogue(npcId, npcTransform, GetAlreadyGiftedDialogue(npcId)),
+                        "NPCGiftSystem.GiftAllowanceDialogue");
+                }
                 return false;
             }
 
@@ -110,8 +142,9 @@ namespace BossRush
                     int penalty = DiamondRingConfig.CHEATER_PENALTY_AFFINITY;
                     AffinityManager.AddPoints(npcId, -penalty);
 
+                    // 戒指不占每周送礼额度，只记送礼日与互动（CR-2026-11-29-011）
                     int currentDay = GetCurrentGameDay();
-                    AffinityManager.SetLastGiftDay(npcId, currentDay);
+                    AffinityManager.RecordGiftGiven(npcId, currentDay, false);
                     AffinityManager.SetLastGiftReaction(npcId, (int)GiftReactionType.Negative);
 
                     if (npcTransform != null)
@@ -181,7 +214,7 @@ namespace BossRush
                 
                 // 更新上次赠送日期和反应类型（负面反应）
                 int currentDay = GetCurrentGameDay();
-                AffinityManager.SetLastGiftDay(npcId, currentDay);
+                AffinityManager.RecordGiftGiven(npcId, currentDay);
                 AffinityManager.SetLastGiftReaction(npcId, (int)GiftReactionType.Negative);
                 
                 // 显示特殊伤心对话
@@ -228,9 +261,9 @@ namespace BossRush
                 AffinityUIManager.NoteGiftJournalEntry(null);
             }
             
-            // 更新上次赠送日期和反应类型
+            // 更新上次赠送日期和反应类型；求婚的戒指绕过了每周额度，也不占额度（CR-2026-11-29-011）
             int currentDay2 = GetCurrentGameDay();
-            AffinityManager.SetLastGiftDay(npcId, currentDay2);
+            AffinityManager.RecordGiftGiven(npcId, currentDay2, !isDiamondRingGift);
             AffinityManager.SetLastGiftReaction(npcId, (int)reactionType);
             
             // 显示反应气泡
@@ -431,9 +464,19 @@ namespace BossRush
         /// </summary>
         public static string GetAlreadyGiftedDialogue(string npcId)
         {
+            // 这周的次数已经用完：原有台词都是「今天收过了，明天再来」，这里换一句不说日子的。
+            // 今天送的正是这周最后一件时也一样，除非明天就换周、「明天再来」是实话（CR-2026-11-29-011）。
+            if (IsWeeklyGiftAllowanceUsed(npcId)
+                && (!HasGiftedToday(npcId) || AffinityManager.GetDaysUntilGiftWeekReset(GetCurrentGameDay()) > 1))
+            {
+                return NPCDialogueSystem.GetPersonaLineOrDefault(npcId, "gift_week_full",
+                    "这几天收你的东西够多了，过些日子再说吧。",
+                    "You've given me plenty these past few days. Let's leave it for a while.");
+            }
+
             var config = AffinityManager.GetNPCConfig(npcId);
             var giftConfig = config as INPCGiftConfig;
-            
+
             if (giftConfig == null)
             {
                 return NPCDialogueSystem.GetPersonaLineOrDefault(npcId, "gift_already_fallback", "今天已经收到礼物了~", "Already received a gift today~");

@@ -366,7 +366,7 @@ namespace BossRush
             // 触发事件
             if (newPoints != oldPoints)
             {
-                OnAffinityChanged?.Invoke(npcId, oldPoints, newPoints);
+                NotifyAffinityChanged(npcId, oldPoints, newPoints);
 
                 // 检查等级提升
                 int newLevel = GetLevel(npcId);
@@ -407,7 +407,7 @@ namespace BossRush
             // 触发事件
             if (newPoints != oldPoints)
             {
-                OnAffinityChanged?.Invoke(npcId, oldPoints, newPoints);
+                NotifyAffinityChanged(npcId, oldPoints, newPoints);
 
                 // 检查等级提升
                 int newLevel = GetLevel(npcId);
@@ -526,7 +526,59 @@ namespace BossRush
             }
 
             npcDataMap[npcId].lastGiftDay = day;
+            if (day < 0)
+            {
+                // -1 = 调试「重置送礼」：本周配额一起清掉，否则重置后仍提示本周已送满。
+                npcDataMap[npcId].giftWeekIndex = -1;
+                npcDataMap[npcId].giftsThisWeek = 0;
+            }
             RecordInteractionDay(npcDataMap[npcId], day);
+            MarkDirty();
+        }
+
+        /// <summary>某个游戏日所在的周号（星露谷式送礼配额按周计）。</summary>
+        public static int GetGiftWeekIndex(int day)
+        {
+            return day < 0 ? -1 : day / AffinityConfig.DAYS_PER_WEEK;
+        }
+
+        /// <summary>离下一周还有几天（含今天之后的第一天，取值 1..DAYS_PER_WEEK）。</summary>
+        public static int GetDaysUntilGiftWeekReset(int day)
+        {
+            if (day < 0) return AffinityConfig.DAYS_PER_WEEK;
+            return AffinityConfig.DAYS_PER_WEEK - (day % AffinityConfig.DAYS_PER_WEEK);
+        }
+
+        /// <summary>
+        /// 这位 NPC 在 day 所在的这一周已经收过几次礼。旧档没有周计数时按 lastGiftDay 推算（落在本周算 1 次）。
+        /// </summary>
+        public static int GetGiftsThisWeek(string npcId, int day)
+        {
+            AffinityData data;
+            if (string.IsNullOrEmpty(npcId) || !npcDataMap.TryGetValue(npcId, out data) || data == null) return 0;
+            int week = GetGiftWeekIndex(day);
+            if (week < 0) return 0;
+            if (data.giftWeekIndex == week) return Math.Max(0, data.giftsThisWeek);
+            if (data.giftWeekIndex < 0 && data.lastGiftDay >= 0 && GetGiftWeekIndex(data.lastGiftDay) == week) return 1;
+            return 0;
+        }
+
+        /// <summary>
+        /// 记一次送礼：写上次送礼日，并把本周计数加一（换周时从 1 重新数）。
+        /// countsTowardWeek = false 给钻石戒指（求婚 / 花心，CR-2026-11-29-011）：只记送礼日与互动、不占每周额度；
+        /// 周号照样写上、计数保持原值，免得旧档推算（lastGiftDay 落在本周算 1 次）把戒指当成一次普通礼物。
+        /// </summary>
+        public static void RecordGiftGiven(string npcId, int day, bool countsTowardWeek = true)
+        {
+            if (!CanWrite) return;
+            if (string.IsNullOrEmpty(npcId) || day < 0) return;
+
+            int before = GetGiftsThisWeek(npcId, day);
+            AffinityData data = GetOrCreateAffinityData(npcId);
+            data.lastGiftDay = day;
+            data.giftWeekIndex = GetGiftWeekIndex(day);
+            data.giftsThisWeek = countsTowardWeek ? before + 1 : before;
+            RecordInteractionDay(data, day);
             MarkDirty();
         }
 
@@ -907,6 +959,8 @@ namespace BossRush
             data.hasPendingCheatingRebuke = false;
             data.lastGiftDay = -1;
             data.lastGiftReaction = 0;
+            data.giftWeekIndex = -1;
+            data.giftsThisWeek = 0;
             data.lastChatDay = -1;
             data.interactionHistoryDays = string.Empty;
 

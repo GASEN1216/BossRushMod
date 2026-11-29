@@ -32,7 +32,7 @@ def main():
     partial = member(raw, "internal static partial class TidegateStory")
     shared = ROOT / "Utilities/OfficialQuests/OfficialQuestItems.cs"
     source = clean_source(shared.read_text(encoding="utf-8-sig"))
-    extracted = "using System; using System.Collections.Generic; using ItemStatsSystem; using ItemStatsSystem.Data; using Saves; using UnityEngine; namespace BossRush {\n"
+    extracted = "using System; using System.Collections.Generic; using Duckov.Economy; using Duckov.Economy.UI; using Duckov.UI; using HarmonyLib; using ItemStatsSystem; using ItemStatsSystem.Data; using ItemStatsSystem.Items; using Saves; using UnityEngine; namespace BossRush {\n"
     extracted += partial + "\ninternal static class OfficialQuestItems {\n"
     for signature in ("internal static bool CanCollectAssets(bool inboxOnly)", "internal static Func<bool> AssetCollector(bool inboxOnly)"):
         extracted += member(source, signature) + "\n"
@@ -41,15 +41,26 @@ def main():
     device_source = devices.read_text(encoding="utf-8-sig")
     for signature in ("internal int OpenValves", "private void TurnValve(int index)", "private bool DevBypassHandwheel()", "private static string ValveName(int index)"):
         extracted += member(device_source, signature) + "\n"
-    extracted += "}}\n"
+    extracted += "}\n"
+    quest = ROOT / "Integration/NewWeapons/Zhurong/ZhurongMingQuest.cs"
+    quest_source = clean_source(quest.read_text(encoding="utf-8-sig"))
+    extracted += "internal sealed partial class ZhurongMingQuest {\n"
+    for signature in ("internal static bool TryRegisterBlueprint(FormulasRegisterView view, Slot submitSlot, Item blueprint)",
+                      "private static void RestoreBlueprint(FormulasRegisterView view, Slot submitSlot, Item blueprint, int slot)"):
+        extracted += member(quest_source, signature) + "\n"
+    extracted += "}\n"
+    shop = ROOT / "Integration/NewWeapons/Zhurong/ZhurongBlueprint.cs"
+    extracted += member(clean_source(shop.read_text(encoding="utf-8-sig")), "internal static class ZhurongBlueprintShop") + "\n}\n"
     generated = OUT / "Extracted.cs"
     generated.write_text(extracted, encoding="utf-8")
     paths = [ROOT / p for p in (
         "Tidegate/TidegateStory.cs", "Tidegate/TidegateNoteBridge.cs",
         "Common/Lifecycle/BossRushSlotJsonStore.cs", "Common/Lifecycle/BossRushSaveCoordinatorEngine.cs",
-        "Common/Lifecycle/BossRushSaveFileThrottle.cs", "Common/Data/BossRushJsonValue.cs",
-        "Utilities/SimpleJsonHelper.cs", "Config/ConfigItemIds.cs")]
-    linked = paths + [generated, HERE / "Program.cs", HERE / "Stubs.cs", HERE / "ValveCases.cs"]
+        "Common/Lifecycle/BossRushSaveFileThrottle.cs", "Common/Lifecycle/BossRushSaveCacheCheckpoint.cs",
+        "Common/Data/BossRushJsonValue.cs",
+        "Utilities/SimpleJsonHelper.cs", "Config/ConfigItemIds.cs",
+        "Integration/NewWeapons/Zhurong/ZhurongAcquisitionPersistence.cs")]
+    linked = paths + [generated, HERE / "Program.cs", HERE / "Stubs.cs", HERE / "ValveCases.cs", HERE / "ZhurongBlueprintCases.cs"]
     project = OUT / "TidegateStoryTransactions.csproj"
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
         '<TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion>'
@@ -57,7 +68,7 @@ def main():
         '</PropertyGroup><ItemGroup>' + ''.join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '"/>' for p in linked)
         + '</ItemGroup></Project>', encoding="utf-8")
     (OUT / "production-sha256.json").write_text(json.dumps({str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in paths + [hooks, shared, devices]}, indent=2) + "\n", encoding="utf-8")
+        for p in paths + [hooks, shared, devices, quest, shop]}, indent=2) + "\n", encoding="utf-8")
     sys.path.insert(0, str(ROOT / "tools"))
     from run_runtime_regressions import run_project_fixture
     code, output = run_project_fixture(project, OUT, ROOT)

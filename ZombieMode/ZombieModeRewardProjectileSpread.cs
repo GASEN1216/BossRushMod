@@ -15,6 +15,33 @@ namespace BossRush
 {
     internal sealed partial class ZombieModeRuntimeModule
     {
+        // 手上的枪在运行时改了 ShotCount 基础值（祝融在官方 TransToFire 前置里按弹种切 3 / 5 股）：散射卡固化的增量要按新基础值重算。
+        // 当场重算，换弹后第一发就按新基础值出股（CR-2026-11-29-004）；没有散射卡或不在局内时直接返回，平时 O(1)。
+        // 模块实例在 OnAwake 登记、OnDestroy 放下。
+        private static ZombieModeRuntimeModule projectileSpreadOwner;
+
+        internal static void RequestProjectileSpreadRebuild(Item changedItem)
+        {
+            ZombieModeRuntimeModule module = projectileSpreadOwner;
+            if (module == null || module.runState == null || module.runState.OptionRuntime == null ||
+                !ZombieModePhaseGuards.IsRunActive(module.runState.LifecyclePhase))
+            {
+                return;
+            }
+
+            if (module.runState.OptionRuntime.ProjectileTridentStacks <= 0 &&
+                module.runState.OptionRuntime.ProjectileShotgunSprayStacks <= 0)
+            {
+                return;
+            }
+
+            CharacterMainControl player = CharacterMainControl.Main;
+            DuckovItemAgent held = player != null ? player.CurrentHoldItemAgent : null;
+            if (held == null || !object.ReferenceEquals(held.Item, changedItem)) return;
+
+            module.RebuildZombieModeProjectileSpreadState();
+        }
+
         private void RebuildZombieModeProjectileSpreadState()
         {
             EnsureZombieModeProjectileSpreadListener();

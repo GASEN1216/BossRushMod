@@ -9,3 +9,5 @@
 入口：`python tools/run_runtime_regressions.py --filter TidegateStoryTransactions`。属于 L2 隔离证据，官方 UI 和真实游戏行为仍需 L3。
 
 2026-11-13 补充：从 TidegateDevices 提取实际 TurnValve 与规则帮助方法，使用生产 TidegateInventory.Reservation；覆盖缺手轮、移除前抛错、移除后会话关闭、重入及移除后回调抛错。成功只消耗原手轮一次，取消恢复原实例和格位，漏 Commit 的生产变异必须令用例转红。
+
+2026-11-29 补充：链接完整的祝融配方存档与共享缓存检查点，抽取生产登记、归还及小明货架方法。在同一批保存替身上注入 typed 写入／回读、资产采集及物理保存故障，检查精确原件归还、外部保存、模拟重载、显式重试，以及关闭登记页时归还给玩家。商店替身保留官方买卖跨等待时实际持有的 Entry 引用，验证忙碌卸载也摘除本条目。Harmony 绑定、界面特效与真实游戏文件 I/O 留待实机。

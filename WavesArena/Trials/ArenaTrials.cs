@@ -134,6 +134,7 @@ namespace BossRush
         private CharacterMainControl appliedPlayer;
         private ItemStatsSystem.Item appliedPlayerItem;
         private ArenaTrialPlayerStats appliedPlayerStats;
+        private List<PendingStatModifier> appliedPlayerMissingStats;
         private readonly Dictionary<CharacterMainControl, AppliedFoeStats> appliedFoeStats =
             new Dictionary<CharacterMainControl, AppliedFoeStats>();
         private bool playerStatsDirty = true;
@@ -472,31 +473,32 @@ namespace BossRush
             }
             if (appliedPlayer == player && appliedPlayerItem == player.CharacterItem && stats.SameAs(appliedPlayerStats))
             {
-                // 同一个人、同一件角色 Item、同样的数：挂着的修饰就是要挂的那些
+                RetryMissingStats(player, playerRecords, appliedPlayerMissingStats);
                 ClampPlayerHealth(player);
                 return;
             }
             RuntimeStatModifierTracker.RemoveAll(playerRecords, "ArenaTrials player refresh");
 
+            List<PendingStatModifier> missingStats = appliedPlayerMissingStats;
+            missingStats?.Clear();
             float floor = ArenaTrialsTuning.VisionFloor;
-            Multiply(player, "ViewDistance", Mathf.Max(floor, stats.ViewDistance), playerRecords);
-            Multiply(player, "ViewAngle", Mathf.Max(floor, stats.ViewAngle), playerRecords);
-            Multiply(player, "SenseRange", Mathf.Max(floor, stats.SenseRange), playerRecords);
-            Multiply(player, ZombieModeStatNames.WalkSpeed, Mathf.Max(0.2f, stats.Move), playerRecords);
-            Multiply(player, ZombieModeStatNames.RunSpeed, Mathf.Max(0.2f, stats.Move), playerRecords);
-            Multiply(player, ZombieModeStatNames.StaminaRecoverRate, Mathf.Max(0.05f, stats.Stamina), playerRecords);
-            Multiply(player, "GunScatterMultiplier", Mathf.Max(0.1f, stats.Scatter), playerRecords);
-            Multiply(player, ZombieModeStatNames.MaxHealth, Mathf.Clamp(stats.MaxHealth, 0.3f, 1f), playerRecords);
-            float taken = Mathf.Clamp(stats.Taken, 1f, 2f);
-            for (int i = 0; i < ElementFactorStats.Length; i++) Multiply(player, ElementFactorStats[i], taken, playerRecords);
+            Multiply(player, "ViewDistance", Mathf.Max(floor, stats.ViewDistance), playerRecords, ref missingStats);
+            Multiply(player, "ViewAngle", Mathf.Max(floor, stats.ViewAngle), playerRecords, ref missingStats);
+            Multiply(player, "SenseRange", Mathf.Max(floor, stats.SenseRange), playerRecords, ref missingStats);
+            Multiply(player, ZombieModeStatNames.WalkSpeed, Mathf.Max(0.2f, stats.Move), playerRecords, ref missingStats);
+            Multiply(player, ZombieModeStatNames.RunSpeed, Mathf.Max(0.2f, stats.Move), playerRecords, ref missingStats);
+            Multiply(player, ZombieModeStatNames.StaminaRecoverRate, Mathf.Max(0.05f, stats.Stamina), playerRecords, ref missingStats);
+            Multiply(player, "GunScatterMultiplier", Mathf.Max(0.1f, stats.Scatter), playerRecords, ref missingStats);
+            Multiply(player, ZombieModeStatNames.MaxHealth, Mathf.Clamp(stats.MaxHealth, 0.3f, 1f), playerRecords, ref missingStats);
+            MultiplyElementFactors(player, Mathf.Clamp(stats.Taken, 1f, 2f), playerRecords, ref missingStats);
             if (Mathf.Abs(stats.ReloadGain) > 0.0001f)
             {
-                RuntimeStatModifierTracker.TryAdd(player, ZombieModeStatNames.ReloadSpeedGain, stats.ReloadGain, this,
-                    playerRecords, "ArenaTrials reload", ModifierType.Add);
+                ApplyStatModifier(player, ZombieModeStatNames.ReloadSpeedGain, stats.ReloadGain, ModifierType.Add, playerRecords, ref missingStats);
             }
             appliedPlayer = player;
             appliedPlayerItem = player.CharacterItem;
             appliedPlayerStats = stats;
+            appliedPlayerMissingStats = missingStats;
             ClampPlayerHealth(player);
         }
 
@@ -517,30 +519,74 @@ namespace BossRush
             }
             List<BossRushStatModifierRecord> records;
             AppliedFoeStats applied;
+            bool hasApplied = appliedFoeStats.TryGetValue(foe, out applied);
             if (!foeRecords.TryGetValue(foe, out records))
             {
                 records = new List<BossRushStatModifierRecord>(4);
                 foeRecords[foe] = records;
             }
-            else if (appliedFoeStats.TryGetValue(foe, out applied) && applied.Item == foe.CharacterItem && stats.SameAs(applied.Stats))
+            else if (hasApplied && applied.Item == foe.CharacterItem && stats.SameAs(applied.Stats))
             {
-                // 全体重算时（开波收波、换天象、冰封进出、狂暴、护卫来去）只有数变了的那几个敌人重挂，其余原样留着
+                RetryMissingStats(foe, records, applied.MissingStats);
                 return;
             }
             RuntimeStatModifierTracker.RemoveAll(records, "ArenaTrials foe refresh");
-            Multiply(foe, ZombieModeStatNames.WalkSpeed, Mathf.Max(0.2f, stats.Move), records);
-            Multiply(foe, ZombieModeStatNames.RunSpeed, Mathf.Max(0.2f, stats.Move), records);
-            Multiply(foe, ZombieModeStatNames.GunDamageMultiplier, Mathf.Max(0.1f, stats.Damage), records);
-            Multiply(foe, ZombieModeStatNames.MeleeDamageMultiplier, Mathf.Max(0.1f, stats.Damage), records);
-            float taken = Mathf.Clamp(stats.Taken, 0.05f, 1f);
-            for (int i = 0; i < ElementFactorStats.Length; i++) Multiply(foe, ElementFactorStats[i], taken, records);
-            appliedFoeStats[foe] = new AppliedFoeStats { Item = foe.CharacterItem, Stats = stats };
+            List<PendingStatModifier> missingStats = applied.MissingStats;
+            missingStats?.Clear();
+            Multiply(foe, ZombieModeStatNames.WalkSpeed, Mathf.Max(0.2f, stats.Move), records, ref missingStats);
+            Multiply(foe, ZombieModeStatNames.RunSpeed, Mathf.Max(0.2f, stats.Move), records, ref missingStats);
+            Multiply(foe, ZombieModeStatNames.GunDamageMultiplier, Mathf.Max(0.1f, stats.Damage), records, ref missingStats);
+            Multiply(foe, ZombieModeStatNames.MeleeDamageMultiplier, Mathf.Max(0.1f, stats.Damage), records, ref missingStats);
+            MultiplyElementFactors(foe, Mathf.Clamp(stats.Taken, 0.05f, 1f), records, ref missingStats);
+            appliedFoeStats[foe] = new AppliedFoeStats { Item = foe.CharacterItem, Stats = stats, MissingStats = missingStats };
         }
 
         private struct AppliedFoeStats
         {
             internal ItemStatsSystem.Item Item;
             internal ArenaTrialFoeStats Stats;
+            internal List<PendingStatModifier> MissingStats;
+        }
+
+        private struct PendingStatModifier
+        {
+            internal string Name;
+            internal float Amount;
+            internal ModifierType Type;
+        }
+
+        private void MultiplyElementFactors(CharacterMainControl character, float factor, List<BossRushStatModifierRecord> records,
+            ref List<PendingStatModifier> missingStats)
+        {
+            if (Mathf.Abs(factor - 1f) < 0.0001f) return;
+            for (int i = 0; i < ElementFactorStats.Length; i++)
+            {
+                ApplyStatModifier(character, ElementFactorStats[i], factor - 1f, ModifierType.PercentageMultiply, records, ref missingStats);
+            }
+        }
+
+        private void ApplyStatModifier(CharacterMainControl character, string name, float amount, ModifierType type,
+            List<BossRushStatModifierRecord> records, ref List<PendingStatModifier> missingStats)
+        {
+            bool statMissing;
+            RuntimeStatModifierTracker.TryAdd(character, name, amount, this, records, "ArenaTrials", type, out statMissing);
+            if (!statMissing) return;
+            if (missingStats == null) missingStats = new List<PendingStatModifier>();
+            missingStats.Add(new PendingStatModifier { Name = name, Amount = amount, Type = type });
+        }
+
+        // 官方装备可能在同一件角色物品上补建属性。仅补挂上次确实缺失的条目，已挂条目继续原样保留。
+        private void RetryMissingStats(CharacterMainControl character, List<BossRushStatModifierRecord> records,
+            List<PendingStatModifier> missingStats)
+        {
+            if (missingStats == null) return;
+            for (int i = missingStats.Count - 1; i >= 0; i--)
+            {
+                PendingStatModifier pending = missingStats[i];
+                bool statMissing;
+                RuntimeStatModifierTracker.TryAdd(character, pending.Name, pending.Amount, this, records, "ArenaTrials", pending.Type, out statMissing);
+                if (!statMissing) missingStats.RemoveAt(i);
+            }
         }
 
         /// <summary>官方 Health.ElementFactor 读的七个元素系数（物理 / 火 / 毒 / 电 / 空间 / 幽灵 / 冰）：受伤倍数要七个一起乘。</summary>
@@ -550,11 +596,11 @@ namespace BossRush
             "ElementFactor_Space", "ElementFactor_Ghost", "ElementFactor_Ice",
         };
 
-        private void Multiply(CharacterMainControl character, string stat, float factor, List<BossRushStatModifierRecord> records)
+        private void Multiply(CharacterMainControl character, string stat, float factor, List<BossRushStatModifierRecord> records,
+            ref List<PendingStatModifier> missingStats)
         {
             if (Mathf.Abs(factor - 1f) < 0.0001f) return;
-            RuntimeStatModifierTracker.TryAdd(character, stat, factor - 1f, this, records, "ArenaTrials " + stat,
-                ModifierType.PercentageMultiply);
+            ApplyStatModifier(character, stat, factor - 1f, ModifierType.PercentageMultiply, records, ref missingStats);
         }
 
         private static void ClampPlayerHealth(CharacterMainControl player)

@@ -102,7 +102,8 @@ namespace ItemStatsSystem.Stats
     public sealed class Stat
     {
         internal readonly List<Modifier> Modifiers = new List<Modifier>();
-        public void AddModifier(Modifier m) { Modifiers.Add(m); }
+        internal Action AfterAdd;
+        public void AddModifier(Modifier m) { Modifiers.Add(m); AfterAdd?.Invoke(); }
         public void RemoveModifier(Modifier m) { Modifiers.Remove(m); }
     }
 }

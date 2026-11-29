@@ -416,11 +416,11 @@ namespace BossRush
 
             SetText(signInStatusText, failureLine + L10n.T(
                 "第 " + data.PeriodIndex + " 期　" + data.PeriodSignedCount + "/"
-                    + DailyReportTuning.DaysPerPeriod + "\n连续签到 " + data.Streak
-                    + " 天　累计 " + data.TotalSignedDays + " 天\n" + milestoneLine,
+                    + DailyReportTuning.DaysPerPeriod + "\n累计签到 " + data.TotalSignedDays
+                    + " 天\n" + milestoneLine,
                 "Period " + data.PeriodIndex + "  " + data.PeriodSignedCount + "/"
-                    + DailyReportTuning.DaysPerPeriod + "\nStreak " + data.Streak
-                    + "  Total " + data.TotalSignedDays + "\n" + milestoneLine));
+                    + DailyReportTuning.DaysPerPeriod + "\nTotal check-ins " + data.TotalSignedDays
+                    + "\n" + milestoneLine));
         }
 
         /// <summary>本期下一个尚未抵达的里程碑格位；没有则返回 0。</summary>
@@ -526,21 +526,19 @@ namespace BossRush
                 switch (result.Outcome)
                 {
                     case DailyReportSignInOutcome.Success:
+                        string message = result.DailyGiftPending
+                            ? L10n.T("签到成功，小礼待补发", "Checked in; daily gift pending")
+                            : L10n.T("签到成功，小礼已寄往快递站", "Checked in! Daily gift sent to your delivery point");
                         if (result.HitMilestone && result.MilestoneQuality > 0)
                         {
                             string quality = QualityName(result.MilestoneQuality);
-                            ShowBanner(L10n.T(
-                                "签到成功！一件" + quality + "奖品已寄往快递站",
-                                "Checked in! " + quality + " reward sent to your delivery point"));
+                            message += result.MilestonePending
+                                ? L10n.T("。" + quality + "奖品待补发", ". " + quality + " reward pending")
+                                : L10n.T("。" + quality + "奖品已寄往快递站", ". " + quality + " reward sent to your delivery point");
                         }
-                        else
-                        {
-                            ShowBanner(L10n.T(
-                                DailyReportService.Data.PendingMilestones.Exists(debt => debt.IsDaily && debt.SignDayIndex == DailyReportService.Data.DayIndex)
-                                    ? "签到成功，小礼待补发；再次打开报纸重试" : "签到成功，小礼已寄往快递站",
-                                DailyReportService.Data.PendingMilestones.Exists(debt => debt.IsDaily && debt.SignDayIndex == DailyReportService.Data.DayIndex)
-                                    ? "Checked in; daily gift pending. Reopen to retry." : "Checked in! Daily gift sent to your delivery point."));
-                        }
+                        if (result.DailyGiftPending || result.MilestonePending)
+                            message += L10n.T("。再打开报纸可补发。", ". Reopen the paper to retry.");
+                        ShowBanner(message);
                         break;
 
                     // 没受理的原因写进签到状态行（A-14），不再只走可能被报纸盖住的官方横幅

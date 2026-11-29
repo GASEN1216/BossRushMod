@@ -36,6 +36,9 @@ namespace BossRush
                 case "ring_spouse_repeat":
                     return L10n.T("一枚就够了，叮当收着呢。",
                         "One is enough. Dingdang's keeping it safe.");
+                case "gift_week_full":
+                    return L10n.T("这几天你送的，叮当的宝贝盒子都快合不上盖了！过些日子再送嘛。",
+                        "Dingdang's treasure box can barely close with everything you've brought lately! Save the next one for a few days.");
                 default:
                     return null;
             }

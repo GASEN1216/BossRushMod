@@ -4,6 +4,96 @@
 
 **2026-11-20 · COMPAT · L1/L2**　玩家反馈退出重进后武器消失、仓库物品变问号。修复冷启动注册、分包手持模型绑定、部分失败重试和克隆/异步资源归属。角色和仓库合成档往返、重复 TypeID 与真实包来源已纳入自动回归。故障证据与玩家侧验证边界见 [CR-2026-11-20-001 至 003](CODE_REVIEW_FINDINGS.md)。随 v2.6.1 发版：`info.ini` 升 2.6.1，WikiContent 新增中英 `changelog__v2_6_1` 并补总览，工坊简介同步；L3 待玩家侧确认。
 
+## 2026-11-29 v2.7.2 发版准备：中英更新日志、版本号、工坊简介（SAFE / OPERATIONAL；L2 + 正式真编译部署；未提交、未推送）
+
+- 范围：v2.7.1（`0f9447fea`，已上工坊）之后的全部改动——已提交的 `f8c08a4f`～`76f0cb82`，加工作区未提交的祝融火流改版与复核、签到与好感星露谷减负、复审 CR-2026-11-29-001～014 的修复与追加修复。
+- 更新日志：新增 `WikiContent/zh|en/changelog__v2_7_2.md`（祝融喷火器、捐赠物品、小明任务与蓝图来路；代签、每周两件礼、衰减 2 点；重铸拉满 1 倍价值、保底 80 倍；阿稳尸体箱、潮闸镇防水袋与鸭蹼、无声钟守折扣三项修复；出征令与宿主 OnGUI 两处性能），`catalog.tsv` 插在总览之后、其余日志顺序各 +1，中英总览补 2.7.x 主线、v2.7.2 段与「最新」提示。未发布版本内部的回归（复审 001、004～007 等）不写进日志。
+- Wiki 站点：整站 sync 前给 `wiki-site/docs` 做字节快照，sync 后只差行尾的 8 页按快照还原，只留新日志两页与两份总览；`vitepress build` 通过、RSS 61 个版本，导航 80 条通过。
+- 版本号：`info.ini` 2.7.1 → 2.7.2（不进 git），已拷进游戏 `Mods/BossRush/`，SHA-256 一致。
+- 工坊简介：`D:\code\ykf\a.md` / `b.md` 的 v2.7.1 段换成 v2.7.2、Wiki 链接指向 v2.7.2（预算只够放一个版本段）；`workshop_description_budget.py` 两份 OK（7699 / 7697，上限 7700）。
+- 验证：全量守卫 804 / 0；全量执行回归 174 / 0（`AuditCombatSeptember` 补 `GAME_PATH` 后单跑通过，`EclipseBloomParticles` 单跑通过）；PowerShell 正式真编译 `Build succeeded!`，未设 `BOSSRUSH_DEV_BUILD`，`check_dll_identifiers --expect absent` 30 个 Dev 标识全无；`Build/BossRush.dll` 与游戏目录同为 `23A573BA92EF0917A5EE1CF8349ED61C9F82C9A888C2A43B663D42B1FAD19E36`，资源发布 82 个包 SHA-256 校验通过，`production_icons`（`9d7a244b…`）与 `zhurong_equipment`（`b1c9de3a…`）与仓库一致，WikiContent 已随构建部署。
+- 未做：提交与推送、工坊上传（owner 自己贴简介）。本版新内容的 L3 仍未实机：祝融 `M_EQ_ZHURONG_01`～`06`、签到好感 [L3-STARDEW-01..05]、重铸 [L3-REFORGE-PRICE-04..06]，以及本日复审一节的 12 条清单。
+
+## 2026-11-29 复审追加修复（CR-2026-11-29-001～014；COMPAT；L3 待验）
+
+- 本轮关闭余下的登记写入、欠奖轮转、祝融冷首发／墙面／换弹／声音及运行时清理边界。蓝图登记保留原件直到提交成功，沿用 `BossRushSaveCoordinatorEngine` 与小明任务资产采集；抽出潮闸镇的同槽缓存回滚实现供两处复用。原版其它蓝图仍走官方流程。
+- 日报保留手签权益，逐次尝试有上限，失败不阻塞后续队列；尸体箱、潮闸镇、出征令和好感修正见 [复审台账](CODE_REVIEW_FINDINGS.md)。本批代码保留存档 schema、TypeID 和玩法数值。
+- 最新工作区正式／Dev 隔离真编译与标识检查通过。全量 804 条守卫含更新后复跑，13 项定向回归通过。全量回归合计 171 / 174，另三项受 Unity 许可证或本地回环权限阻塞。Wiki 构建和 80 项导航通过。此批构建在隔离环境执行。
+- 游戏内验收使用 `GameplayCoverage.json` 的 `M_EQ_ZHURONG_01/03/05/06`、`M_DAILY_03` 和扫箱用例。工作台登记后读档应只保留配方；首发应立即有火流，换弹后第一发股数正确，侧墙溅火随实际撞点。次序、故障和资源释放由本批隔离验证覆盖，声音、帧时与 GC 需实机采样。
+
+## 2026-11-29 v2.7.1 上线后全量复审 14 项全修 + 同日复核意见闭环（CR-2026-11-29-001～014；COMPAT，不改存档 schema / TypeID / 配置键；L1/L2；首版部分做法已被上一节追加修复替换；L3 待 owner；未提交）
+
+- 状态：本节记的是约 20:10 的首版。002 蓝图登记、003 冷首发、005 远端火效与收墙、007 小明货架同步、009 补寄轮转、012 缺失属性补挂的做法已被上一节「复审追加修复」换掉，以那一节与现码为准；下面的 L3 清单已按现码改过，仍然有效。
+- 依据：owner 贴来外部审查「当前版本不建议发版」（`0f9447fea` → `6e171748` 加未提交，14 项、3 项发版阻塞），核实后 13 项成立、012 当时判不成立；owner「全部修掉」。修复期间 `CODE_REVIEW_FINDINGS.md` 多出另一位复核者写的「同日复核最新修订」，逐条对照现码都成立，一并修完（012 改判成立）。逐项改法见审查台账同日一节第三列。
+- 尸体箱（001）：按源 `CharacterItem` 精确配对，过期先清，竞技场模块切场景 / 销毁清空；配对代码拆到 `Interactables/BossRushCorpseLootboxPairing.cs`，登记编译清单。
+- 祝融（002–007）：蓝图登记与小明任务共用交付事务（`BeginFormulaUnlock` / `EndFormulaUnlock` + 终结器回滚）；贴图分帧、从不当帧补完；丧尸散射经 `projectileSpreadOwner` 同步重算；远端火效用瞄准历史；`VoicesShots` 先起火吼再静音；小明商店开店前同步、忙碌先藏。
+- 潮闸镇（008）：`CarriesEach` 一次遍历、提前退出。日报（009）：亲手签到不受 7 份上限，每次开报纸最多试寄 12 件。好感（010、011、013）：衰减静默浮字、戒指不计周额度与 `gift_week_full`、F3 合成聊天日改为前 6 天。出征令（012）：缺失元素系数掩码。Wiki（014）：速查改每股 10 点、小明任务。
+- 裁减：`BossRushParticleShape.Flame` 与遗种巢镜像同值项、好感列表 `BuildRowStatus` 死分支。
+- 守卫（均反向验证）：`BossCorpseLootboxPairingGuard`、`LootboxTrackingRegistryGuard`（类声明可带 partial）、`ZhurongWiringGuard` 002 / 004 / 006 / 007 段、`ZhurongFlameStreamGuard`（瞄准历史）、`ArenaTrialsGuard`（缺失掩码）。夹具：`TidegateStoryTransactions` 新增嵌套树用例，`TidegateWater` / `ArenaHostRemainder` 替身补齐，`ZombieModeHostOwners` 抽取 owner 字段，`ContentThirdReviewFixes` 的 MailboxCap / LimitedRedelivery 重写。
+- 文档：中英 Wiki 日报与好感各四份、`infobox.mts` 速查；repowiki 日报知识页、好感框架核心、阿稳、祝融、标准 BossRush 模式；`GameplayCoverage.json` 的 `M_DAILY_03`、`M_EQ_ZHURONG_01/03/05/06`。
+- 首版验证（针对首版代码）：全量守卫 804 / 0，文档收尾后 changed-only 481 / 0；执行回归 F3ValidationExecution、F3AutotestJudges、BirthdayCakeGift、DeathBroadcastIsolation、DeathWraithPersistence、JeffQuestFlow、丧尸 10 项、潮闸镇 12 项、DragonBreathZombieRuntime、ArenaHostRemainder、HostMapArenaOwners、LegacyArenaEntry、WavesArenaPresetWeight、AwenLootSweepRuntime、ContentThirdReviewFixes、DailyReportHostUI、NpcAuditFixes 全过；Windows Dev 与正式真编译退出 0，最后一次为正式，`Build/BossRush.dll` SHA-256 `fa72d6f24b2e6e03c1c641c6a0a844d2df18a7c3e2d844dda603c24e6f3961c8`，部署目标按字节一致，`BOSSRUSH_DEV_BUILD` 未设；Wiki `vitepress build` 通过。蓝图事务没有可执行回归，止于 L1/L2。未启动游戏、未访问存档，帧时间与 GC 未采样。
+- 台账：两本台账将超上限，先逐字归档——审查台账 10-29、10-23 三节、10-22 共五节 → `archive/CODE_REVIEW_FINDINGS_2026-10.md`；修复流水 11-19 四节 → `archive/FIX_TRACKER_2026-11.md`，与 HEAD 原文逐行比对无差异。
+- L3 人工清单（专用测试档；步骤 → 不合格条件）：
+  1. BossRush 竞技场让本波 Boss 倒在原版箱、别的尸体箱或开局难度奖励箱 1–2 米内，用阿稳扫箱，再用垃圾桶「清空所有箱子」→ 旁边的箱子被扫或被清空，或这只 Boss 自己的尸体箱没被认到。
+  2. 交「龙鳞里的火」后到工作台录入蓝图，成功后立刻存档退出再读档 → 配方在而蓝图又回到背包，或蓝图没了配方却不在。写盘失败、回读失败与归还原件由 `TidegateStoryTransactions` 的蓝图用例覆盖（L2），普通游玩触发不到。
+  3. 重启游戏，第一次拿起祝融立刻开火；另一次拿到手 2 秒后再开火，两次同站位对比帧时间（正式构建拿不到分项计数器）→ 冷首发明显卡一下、第一发没有火流，或轻量出膛火流换成完整火流时跳一下；Dev 日志出现「火焰粒子层创建失败」。
+  4. 丧尸局领散射卡后，小能量弹与大型能量弹来回换、全程不切枪，每次换完立刻开第一枪数股数（股数以 `M_EQ_ZHURONG_06` 为准）→ 出现 7 股或 3 股。
+  5. 平地与贴墙各横扫喷 3 秒，再斜对墙边喷（一侧被挡、一侧空着）→ 落地余火或撞墙溅火落在火还没飞到的地方、早于火头出现，或被挡那侧没收短、空着那侧也被截断。
+  6. 拿起祝融的第一发 → 没有火吼，或火吼与官方逐发枪声叠在一起。
+  7. 交任务后不离开基地直接打开小明的商店；在工作台录入后再开一次 → 第一次货架上没有 20,000 的蓝图，或录入后蓝图还在。
+  8. 离开超过 12 个游戏日（局内连续代签）后回基地，连开两次报纸；另找一天亲手签到 → 第一次寄出超过 12 件、第二次没接着寄、有件数丢失或重复，或亲手签到那天没有小礼。
+  9. NPC 在场时跨过衰减日 → 弹出扣分浮字，或商店 / 配偶跟随不刷新。
+  10. 这周已送满两件礼后对 Lv.10 的 NPC 送钻戒求婚；周额度用完时再送普通礼 → 戒指送不出、周计数显示 3/2，或拒绝台词说「明天再来」而明天并不换周。
+  11. Dev 构建在游戏第 6、19、20 天各跑一次 F3 `AFFINITY_DECAY_GENTLE` → 任何一天转红。
+  12. 出征令困难 / 噩梦局里换上、脱下带元素抗性的护甲 → 七个元素系数里有一项不再被战规乘到（「破绽」下受伤没有变大）。
+
+## 2026-11-29 祝融喷火器复核：配件全部生效、每股伤害 8 → 10 且整段射程不减半；「瞄准时开不了枪」本 Mod 代码里查无原因（COMPAT，改数值；L2 + 正式真编译部署；L3 待 owner）
+
+- 依据：owner「全面审核一下要求达到了没有，那些配件装上去是否有用？伤害是否平衡？并且核查为什么我现在右键瞄准时开不了枪（所有枪都是）」。
+- 瞄准开不了枪：按游戏 11-08 当前版本的 IL 逐个核了官方开火链（`CharacterInputControl` 输入 → `InputManager.SetTrigger` → `CharacterMainControl.Trigger` / `CanUseHand` → `ItemAgentHolder.SetTrigger` → `ItemAgent_Gun.UpdateStates` / `TransToFire` / `ShootOneBullet`），没有任何读瞄准状态的开火门槛；本 Mod 编译清单里全部 Harmony 补丁、`DisableInput` 租约、读右键的五个武器能力管理器（都只在手持自己的武器时动、只关瞄准不关扳机）、`Trigger(false)` 调用（全是 Boss / NPC）都排除了；另外 13 个已启用工坊 Mod 声明的补丁里没有碰开火或瞄准的。剩下没法静态排除的是三角鸭拓展包（TriangleDuckAttachmentExpansion 3.5.4，代码混淆、大量反射改枪的 `triggerMode` 等字段，自带开火模式与按键系统）。Player.log 两份都没有开火相关异常。未修改代码，排查步骤见本节 L3。
+- 配件：四个槽只要求官方类别标签（Scope / Grip / Stock / Magazine），步枪专用配件也插得上；祝融的判定与画面都读枪的实时属性，配件全部生效。按官方 Wiki 抽查：扩容弹匣 +50%、快速弹匣换弹 −20%、快速枪托与快速弹匣加快瞄准、垂直握把附带射速 +5%、红点暴击伤害 +0.1（准星压头时每股都暴击）、4 倍镜射程 +5% 都有用；减后坐几乎没用（祝融后坐 6 / 8，AK-47 49.5 / 54），腰射散布握把把扇面收窄、画面跟着收。
+- 伤害：原来每股 8、过半射程按官方默认减半，单个敌人只吃得到扇面里的一部分股，小能量弹腰射 3 米每秒约 72、5 米约 22，低于 AK-47 的 160（16 × 10）。改为 `ZhurongConfig.DamagePerStream = 10`、新增 `FarDamageFactor = 1` 写进官方 `DmgOverDistance`（面板显示）：小能量弹瞄准 3 / 5 米约 180 / 110，大型能量弹瞄准 3 / 5 / 7 米约 300 / 180 / 130，最贴脸全股命中 270 / 450；焚天龙铳 299（28 米）。能量弹自带穿甲 +3（离线读官方表：650 / 918 为 +3、1162 为 +4.5，伤害系数都是 1）。估算按目标宽 0.6 米、未计点燃与暴击，未实测。理由：好玩（喷火器贴脸要烧得过步枪）、改动小（两个常量）、可回退。
+- 文档：中英游戏内百科与在线 Wiki 祝融页改掉过期的「火用的是游戏里现成的火」，补每股 10 伤害整段不减半与配件怎么挑；repowiki 祝融页补平衡与配件复核；`GameplayCoverage.json` 的 `M_EQ_ZHURONG_02` / `04` 补伤害与配件判据。这四份 Wiki 文件里其它会话的未提交改动原样保留。
+- 守卫：`ZhurongWiringGuard` 改钉每股 10、`FarDamageFactor = 1`、枪属性写进 `DmgOverDistance`、中英 Wiki「**10 点**」/「**10 damage**」；反向验证 5 处人为破坏均转红、按 SHA 还原。
+- 图标返修（owner「图标你换了吗？怎么感觉画风不是很像？」）：上一版以旧 Tripo 渲染图为主参照、保留原配色，细碎鳞片铆钉、暗褐锈色和发光燃料罐都带了过来，和现有图标的厚实圆润、深红配金铜、不发光不一致。改以九个现有图标拼的画风样张为第一参照、旧图只给构图，造型用文字写死（深红漆枪身、黄铜箍、铜色圆筒燃料罐、小号铜龙头，和焚天龙铳大金龙头的短火铳从轮廓上区分），四张候选选 A1，主轴转到 45°、主体占比与焚天龙铳一致；重打 `production_icons`（`9d7a244b…`，UnityPy 抽回比对不透明像素色差 1.5）并部署到游戏目录，三处 SHA-256 一致；在线 Wiki 物品图同步重转。上一版图与图标包备份在 `Build/icons-zhurong-flame-20261129/gateway_v1_*`。ZR-ICON-1：物品格、详情页与工作台配方里的图标是新图，和焚天龙铳、星阙法杖并排色调一致。
+- **L3 待 owner**：ZR-BAL-1 详情面板伤害 10、超距离伤害系数 1，敌人站在射程后半段时伤害数字不减半；ZR-BAL-2 装扩容弹匣约 67 发、垂直握把射速约 9.45、快速枪托瞄准变快，读数与配件一致；ZR-BAL-3 瞄准 3～5 米对单个普通敌人，击杀速度不慢于 AK-47，贴脸腰射明显更快。ZR-ADS-1 进一局，手持任意官方枪按住右键再按左键：①有没有枪声、弹匣数有没有减少（区分「扳机没到枪」和「子弹出去了看不见」）；②在 Mod 管理里只关三角鸭拓展包重进再试，③只关 BossRush 再试；④游戏设置里看「开火」「瞄准」两个键位，恢复默认再试；⑤关掉鼠标驱动的宏或按键组合（如左右键同按的手势）再试。哪一步之后恢复，原因就在那一步；试完把 Player.log 留着。
+
+## 2026-11-29 祝融喷火器火流改版两轮：火全部换成 Mod 自己的程序化火、火头对齐判定、去枪感，图标按现有画风重画（COMPAT，只改表现、手感与图标；L2 + 正式真编译部署；L3 待 owner）
+
+- 依据：第一轮 owner「喷火器不应该是一连串的火吗？你现在射出来的有子弹又有不连续的火焰」→「按 1–6 改」「要最顶级的」；第二轮实机截图「火焰视觉看到了但是实际上没打到敌人」「不依赖游戏已有的火焰粒子特效，做的更像喷火器，我要最像的」；图标「和我们现有的风格一致，可以拿现有的去重新生成」「不要做的太像龙铳的图标」。
+- 没打到的根因：第一轮画面按「出口速度 + 阻力」走、按指数衰减反推寿命，但 Unity 限速模块关掉两个倍数后的阻力不是指数衰减，火实际飞出射程四成多；火团 1.5～2.9 米、往上飘、带噪声，看着比判定远一截、宽一截。
+- 改动：
+  - 新增 `ZhurongFlameTextures.cs`（已登记编译清单）：程序化火团 512²、烟团 256²，各 4×4 共 16 帧首尾相接；域扭曲 fBm 梯度噪声 + 温度色表，预乘 RGBA、sRGB 存色，与离线 numpy 原型逐式一致；拿在手上后每帧 3 毫秒按行生成，开喷 / 命中 / 溅火时没好就当帧补完；`NewWeaponRuntime` 卸载路径改调 `ZhurongFlameTextures.ResetStaticCaches` 销毁。
+  - `BossRushFxMaterials.cs`：新增 `BossRushFxBlend.Premultiplied`（One / OneMinusSrcAlpha，不开 `_ALPHAPREMULTIPLY_ON`），Alpha / Additive 行为不变；游戏 Unity 雾是关的，预乘粒子不会被雾染出方框。
+  - `ZhurongFlameFx.cs` 重写：删掉借官方火的 `ZhurongOfficialFire`、两条带状火芯与翻滚火团层；喷流 = 火身（每秒 320 颗、扇面 0.66 倍、走 0.9 倍射程）+ 火芯（280 颗、0.18 倍、0.5 倍）+ 余烟，全部贴程序化序列帧、预乘；速度由限速模块（dampen = 1）压在 S(τ) = 0.06 + 0.94(1 − τ)² 上，火身寿命 = 判定飞行时间 ÷ 0.634，判定子弹到射程那一刻火身中心在 0.81 倍射程；收墙按比例截寿命、最短 0.6 米；火身 / 火芯不加噪声、不受重力、不自转，竖直方向压扁成扇；燎火、开喷火球、残烟、引火苗也换成程序化火 / 烟，火星与火花用 Mod 的 GlowDot。
+  - 第一轮留下的：火星从火流后半段飘散（向前 ≤ 4.5 米 / 秒、拉伸 0.012）；`ZhurongRuntime` 绑定时把官方 `_recoilDistance` 置 0、开喷期间每 0.06 秒一次 0.02 的持续低震；`ZhurongPatches` 跳过出弹那一帧的后坐类镜头冲击，准星后坐不动。第一轮加的共享贴图 `FlameStream` 已退回（`BossRushParticleTextures.cs`、`PetNestAuraTextures.cs` 与 HEAD 一致）。
+  - 图标：以旧图标为底、配一张非龙铳的现有图标样张，经生图网关高保真参照重画、保留枪的原配色；`Assets/Items/zhurong_flamethrower.png` sha256 `4db503e1…`（旧 `892bc716…`），重打 `Assets/ui/production_icons`（`895b9ea8…`，上一版留在 `Build/icons-zhurong-flame-20261129/previous_production_icons`）；蓝图仍用官方蓝图图。
+- 不变：伤害、射程、扇面、股数、点燃、弹药、TypeID、存档、配置均未改。离线原型（同一套速度曲线、贴图与包络，俯视 55° 渲染）在 7 米腰射、14.5 米瞄准、来回扫射三种情况下火头都落在射程刻度上，图只在会话临时目录、未入库。
+- 守卫：`tests/ZhurongFlameStreamGuard.py` 按第二轮重写（不借官方火、预乘材质、贴图预算与当帧补完、sRGB 与噪声哈希、限速曲线 / 曲线面积 / FrontTau、火身中心 ≤ 0.85 倍射程、扇面窄于判定、无噪声无重力不自转、收墙截寿命、自带发射率与循环序列帧、火星、去枪感）；`ZhurongWiringGuard.py` 只改画面与清理两处，其它会话的未提交改动原样保留。反向验证 7 处人为破坏均转红，按 SHA 还原。`run_guards --changed-only` 396 PASS、0 新红；`ManualEquipmentRecovery` 回归 PASS。
+- 编译与部署：PowerShell 正式真编译成功（退出码 0，无 [DEV]），`Build/BossRush.dll` 与游戏 `Mods/BossRush/BossRush.dll` SHA-256 同为 `137a3123…de8ca8`；图标与图标包已部署、哈希一致。这份 DLL 同时带着其它会话未提交的改动。repowiki `祝融喷火器（Zhurong）.md` 与 `GameplayCoverage.json` 的 `EQ_ZHURONG` 已同步。
+- **L3 待 owner**（装上祝融，空地、靠墙、敌人刚好在火头处各喷一次）：ZR-FX-1 火流从喷口到火头连成一道扁扇，串珠或断档不合格；ZR-FX-2 喷口白黄、往前越来越红、尾端发暗成黑烟，整片纯白、方框硬边或尾端没烟不合格；ZR-FX-3（关键）敌人站在火刚好够到处会掉血并冒燎火，看着烧到却不掉血不合格；ZR-FX-4 火团纹理在翻动、相邻不同步，静止圆斑或整串同闪不合格；ZR-FX-5 拉长的火团顺着喷射方向，横着或斜着拉不合格；ZR-FX-6 火星向上飘、慢，像曳光弹不合格；ZR-FX-7 贴墙喷在墙面截住、顺墙溅开，穿墙不合格；ZR-FX-8 枪身不逐发后坐、镜头只有轻微持续震动；ZR-FX-9 拿到手一两秒后开火无卡顿，大型能量弹更亮更金。
+- 待 owner 定：会持续伤害的地面火池未做。
+
+## 2026-11-29 签到与好感照星露谷减负：漏签自动代签、每周两件礼、衰减每天 2 点不提示（玩家反馈「像网游上班」；COMPAT / SCHEMA+；L2 + 隔离正式与 Dev 真编译；L3 待 owner）
+
+- 依据：玩家「希望签到和好感优化一下，整得跟像网游似的上班一样挺累的」；owner「你按照星露谷来设计吧」。取星露谷两条：不来不罚、送礼按周不按天。
+- 签到（`DailyReportService`）：签过至少一次的存档，跨天时刚结束那天没签就由 `AutoSignMissedDay` 代签，签到墙不再清零；从没签过的新档仍走旧逻辑。代签与手动签到同一顺序（先冻结欠奖、满 30 格先翻期、推进计数、再冻结），`ResolveMilestoneSignDayIndex` 依赖的「本期连续签下来」照旧成立，欠奖身份不重不漏。代签只记账，奖励等下次打开报纸补发；每日小礼最多积 7 份（`DailyReportTuning.MaxMailboxDailyGifts`），里程碑每期 4 份不受限。状态行「连续 N 天」改为「累计签到 N 天」。
+- 好感：
+  - 送礼：同一位 NPC 同一天仍只收一件，另外每周最多 2 件（`AffinityConfig.GIFTS_PER_WEEK = 2`，周号 = `GameClock.Day / 7`），记账统一走 `AffinityManager.RecordGiftGiven`。`AffinityData` 追加 `giftWeekIndex`（缺省 -1）与 `giftsThisWeek`（缺省 0），旧档按 `lastGiftDay` 落在本周推断已送 1 件，`SetLastGiftDay(-1)` 与离婚一并清零。周额满了说新人设句 `gift_week_full`（叮当、羽织各一句，其余用通用句），今天送过的仍是原「明天再来」那批。钻石戒指不受周额限制，Lv.10 以上周额满时仍能打开选礼求婚。
+  - 衰减：`DAILY_DECAY_AMOUNT` 10 → 2，满级不掉，剧情里程碑下限与配偶 Lv.10 保护不变；撤掉「好久不见（N 天没来往，好感 -M）」提示与它的内存记账。
+  - 好感页签：列表行写「本周礼物 n/2」，红点不再亮；详情「今天」一节改名「来往」，满额时写几天后能再送。
+  - 节奏代价：天天送喜欢礼物的人原先一周 7 件、现在 2 件；只靠聊天 +30/天加每周两件 +80，Lv.1→Lv.10 约 43 个游戏日（原先每天送礼约 21 天）。经济面：代签让签过一次的玩家都拿到天天签的里程碑速率。
+- 回归：`ContentThirdReviewFixes/DailyReport` 原「断签清零」用例改为代签不清零，新增 `AutoSign`（新档不代签、无人值守 10 天按序记账、报箱封顶 7 + 1 份里程碑、打开报纸前不发、打开后补发并认领欠奖、清空报箱后再收、签满翻到第 2 期）；`NpcAuditFixes` 新增 `GiftAllowance`（跨周、存档往返、旧档推断、坏字段拒收、调试重置、克隆），`DecayFloor` 改每天 2 点并加满级不掉。反向：关代签、关报箱封顶、衰减改回 10、去满级下限、周计数卡住、关旧档推断，夹具六处均转红，按 SHA-256 还原。
+- F3 / 覆盖表：只读用例 `AFFINITY_DECAY_NOTICE_ACCUMULATE` 换成 `AFFINITY_DECAY_GENTLE`（300 点闲置 5 天扣 10、满级不扣）；`GameplayCoverage.json` 改 `M_RELATIONSHIP_01`、新增 `M_DAILY_03`。
+- 文档：中英 Wiki（日报、好感与婚姻、NPC 总览、新手第一步、总览，WikiContent 与 wiki-site 手改；在只含本次改动的隔离签出跑 sync，生成页与手改逐字一致，只差行尾）；repowiki 好感度框架核心、日报知识库各加 2026-11-29 一节；`docs/contracts.md` 记 `NPCAffinity` 两个新字段的 SCHEMA+ 与日报欠奖一句。更新日志没动，留给下一版。
+- 验证：全量守卫 802 条全过；全量执行回归 171 / 3，三项都是环境：`AuditCombatSeptember`、`SkyIslandCombatRuntime` 没设官方 DLL 环境变量（按 `tests/AGENTS.md` 设 `GAME_PATH` / `BOSSRUSH_GAME_MANAGED` / `BOSSRUSH_HARMONY_DLL` 后单跑通过），`FieldAdventureVisuals` 撞上另一会话同时开着同一个 Unity 工程（`HandleProjectAlreadyOpenInAnotherInstance` 与 Library 缓存搬移报错），等那个进程退出后单跑通过，合计 174 / 0。只含本次改动的隔离签出（HEAD `6e171748` + 本次 38 个文件，`GAME_PATH` 指 Managed 拷贝）正式真编译 0 错误 0 警告，产物含 `AutoSignMissedDay` / `RecordGiftGiven` / `BuildGiftLine`、不含 `TryConsumeDecayNotice` / `CanGiftToday`；Dev 真编译 0 错误，含 `AFFINITY_DECAY_GENTLE`。Wiki `vitepress build` 通过（共用工作区没跑整站同步）。本会话没有部署；09:43 另一会话从主工作区正式构建并部署过一次，游戏目录 DLL 因此已含本次与那个会话的未提交改动。
+- 实机清单（L3 待 owner）：
+  - [L3-STARDEW-01] 签过一次后，在基地或局内连着过一整个游戏日不开报箱，再打开：签到墙多签了一格、没有清零，漏的那天的签到小礼在报箱里。不合格：本期格子回到 0 或少一格。
+  - [L3-STARDEW-02] 连续很多天不开报箱再打开：报箱里每日小礼最多 7 份，碰到的里程碑格也在。不合格：小礼超过 7 份，或里程碑奖励丢了 / 重复发。
+  - [L3-STARDEW-03] 给叮当送一件喜欢的，隔天再送一件，第三天再送：第三次说「宝贝盒子都快合不上盖了」一类周满台词，好感页写「本周礼物 2/2，N 天后能再送」。不合格：第三件照收，或说的是「明天再来」。
+  - [L3-STARDEW-04] Lv.10 未婚、本周礼物已满时对叮当或羽织送钻石戒指：能打开选礼并求婚。不合格：被周额挡住。
+  - [L3-STARDEW-05] 不聊天过几天：好感只少几点，聊天时不弹「好久不见」；Lv.10 的 NPC 不掉。好感页列表不再亮红点。不合格：一天掉 10 点以上、仍弹提示、满级掉分或红点还亮。
+
 ## 2026-11-29 重铸幅度拉满改为 1 倍价值、保底 80 倍必中（玩家价格建议，owner 选乙档；COMPAT；L2 + 隔离正式真编译；L3 待 owner）
 
 - 依据：玩家建议「重铸幅度+词条倾向加起来, 差不多等同于原价或原价2倍就好」「一个最低级102的包包重铸拉满都会变天文数字」，并认为 ±50% 上下限已经平衡、唯一离谱的是价钱；owner 看完甲 / 乙 / 丙三档对比后「按乙档改」。
@@ -35,6 +125,16 @@
   - [L3-REFORGE-PRICE-05] 价值约 4 万的武器两个滑块都拉满连续重铸：每次扣约 6 万，单条没固定的属性平均约 20 次出金色 Max，最慢第 80 次必出。不合格：每次扣款明显高于 1.5 倍价值，或 80 次还不出。
   - [L3-REFORGE-PRICE-06] 拉满重铸一次后不关界面接着洗：滑块停在拉满、上限不变。不合格：滑块跳回最低或上限变了。
   - 11-27 一节的 [L3-REFORGE-PRICE-01]（幅度 50% 约 2 万、拉满约 91 万）与 [L3-REFORGE-PRICE-02]（每次投 10 倍价值）已被本节取代，不再适用。
+
+## 2026-11-28 祝融喷火器对照官方源码审核全修：小明货架自己找商店、登记写失败留警告、Wiki 补技术中心（COMPAT；L1/L2 + 正式真编译部署；L3 待 owner）
+
+- 依据：owner「请你结合鸭科夫源码文件夹全面审核一遍」，审完「全部修复」。
+- 货架（`ZhurongBlueprintShop`）：小明的商店挂在 `Building_Merchant_Ming/Func/Spawner_Ming` 异步刷出的他本人身上（离线读包：不按时段、`whenToSpawn=0`、不消失），比进基地时共享 `ObjectCache.GetStockShops()` 那一轮扫描（`InjectAchievementMedalIntoShops` 等）晚，缓存只在空或有死对象时重扫，补货大概率永远看不到他。改为自己记住小明的商店：需要补货又没找到时随 2 秒同步 `FindObjectsOfType<StockShop>()` 按 `Merchant_Ming` 找，不需要补货又没找到过时直接返回；`ZhurongMingQuest.OnSceneLoaded` / `OnDestroy` 清引用。
+- 登记：`UnlockFormula` 前置改看 `TryUnlockFormula()` 返回值，写失败打 `Debug.LogWarning`（官方仍会收走蓝图，交过任务的由货架补回）。
+- Wiki：中英喷火器页（WikiContent 与 wiki-site）补「小明在基地建筑技术中心 / Tech Center，没建先建」（官方建筑 `Merchant_Ming`，前置官方任务 916）；临时目录跑 sync 与手改页逐字一致（只差行尾）。repowiki「祝融喷火器（Zhurong）」同步。
+- 核对无问题：官方给予者任务列表是惰性查询、投影每拍自同步，小明晚刷不影响接任务；带火 AK-47 的 `muzzleFxPfb = MuzzleFlash_Fire`（`Fire` / `Spark`）、`buff = 1121_Buff_Burn`（`BuffFx_Burn` / `Spark`），与 `ZhurongOfficialFire` 读取一致；蓝图克隆只改副本；黑市排除 `Formula` / `Formula_Blueprint`；买价 20,000、卖价 500。官方 `GetAllTypeIds` 含动态物品、蓝图必须保留两个蓝图标签，但官方按标签随机的掉落都不抽这两个标签：95 个关卡场景里的 5630 个 `LootBoxLoader` 与 388 个 `LootSpawner`、23 个预制体箱都不引用（离线读包，原始字节也搜过），黑市把两者列在排除里，蓝图不会从官方随机掉落里出来。`IsFormulaUnlocked` IL 42 字节、无强制内联标记，超过 Mono 默认内联上限，补丁被内联绕过的风险低（仍留 L3 ④）。
+- 守卫：`ZhurongWiringGuard` 新增补货不走共享缓存、按商人号现找、两处清引用、写失败警告、中英 Wiki「技术中心」；反向 7 处均转红并按 SHA-256 还原，上一轮 9 处仍转红。
+- 验证：全量守卫 802 条全过；全量执行回归 173 / 1，唯一红项 `TidegateExportOrigin` 与本次无关（夹具里的本地 HTTP 服务回 403 时连接被 Windows 中止，WinError 10053），随后经 runner 单跑 3 次、直跑 3 次均通过，判为偶发，合计 174 / 0；隔离与正式真编译均 `Build succeeded!`；Wiki `vitepress build` 通过、导航 80 条通过；正式构建已部署，游戏目录 `BossRush.dll` 与两份 WikiContent 喷火器页按 SHA-256 与仓库一致。L3 待 owner：交过任务后卖掉蓝图、重进基地，技术中心的小明货架上有一张 20,000 的蓝图（`M_EQ_ZHURONG_01` ③），不合格 = 货架上没有。
 
 ## 2026-11-28 性能审查：宿主 OnGUI 只进 Dev 构建、出征令属性刷新去重（COMPAT，不改存档与数值；L1/L2 + Dev 与正式真编译部署；L3 待 owner，性能未采样）
 
@@ -858,79 +958,6 @@
 - **发版准备**：`info.ini` 升 2.6.2 并拷进游戏目录（SHA-256 一致）；WikiContent 新增中英 `changelog__v2_6_2`，补总览与 catalog；收藏册、许愿台 Wiki 中英同步；工坊简介 `../a.md` / `../b.md` 换成 v2.6.2，超预算按规则删掉 v2.6.1 段（7587 / 7648 ≤ 7700）；repowiki 收集品、许愿台、遗种巢、UI 系统集成四篇同步。
 - **验证**：全量守卫 778 PASS；Windows 正式编译 0 错误（2 条既有 CS0649），游戏目录 DLL SHA-256 与 `Build/BossRush.dll` 一致；全量执行回归 167/170，补设游戏程序集环境变量后 `AuditCombatSeptember`、`SkyIslandCombatRuntime` PASS，`FieldAdventureVisuals` 因本机 Unity 批处理没有许可证（No ULF license）产不出报告，它不编译本次改动的任何文件，记为未验证；Wiki 站点构建通过。没有启动游戏，也没有读写玩家存档，四项都待 L3。
 
-## 2026-11-19 v2.6.0 发版收口（COMPAT；L1/L2/L3）
-
-- **内容**：26da41b4 加入 6–8 档收集品陈列柜与地面特效（`CollectibleShowcaseFx.cs`），收集品页与 v2.6.0 更新日志按「点登记才登记、关上只退回」改写并补齐陈列柜、格框、特效、近战体力下调、图标重画与焚天龙皇射击声；5d6dd583 改写实机清单 `M_COLLECTIBLES_03`。
-- **验证**：全量守卫 777 PASS；全量执行回归首跑 166/170，配游戏程序集环境变量后 `AuditCombatSeptember`、`SkyIslandCombatRuntime` PASS，`NpcAuditFixes` 另修（见下条），`FieldAdventureVisuals` 因作者工程被另一 Unity 实例占用未跑成；Wiki 构建通过；工坊简介 a.md 7675、b.md 7671 字节（b.md 原本超 121，压缩英文玩法细节）。owner 2026-11-19 回复已完成实机验收（`M_COLLECTIBLES_01`–`08`）并换回正式构建；游戏目录 DLL 与 `Build/BossRush.dll` SHA-256 一致（`4816af54dbda7ca1…`），`info.ini` 2.6.0 一致。
-
-## 2026-11-19 执行回归 NpcAuditFixes 恢复（SAFE；L2）
-
-- **起因**：v2.5.0（f97177e7a，2026-11-13）删掉了 `tests/fixtures/SkyIslandDialogue/Stubs.cs` 里的 UniTask 替身；`NpcAuditFixes/run.py` 一直截取那份文件 `namespace UnityEngine` 之前的一段当异步宿主，于是 Transactions 组从那天起编不过（CS0246 找不到 `Cysharp` / `UniTask<>`），全量回归恒红一项。生产代码无关。
-- **改动**：替身原样搬进本夹具自带的 `tests/fixtures/NpcAuditFixes/AsyncHost.cs`（内容取自 f97177e7a 之前那份），`run.py` 改读它，不再跨夹具借用；README 的「net10 要临时改 net8」过期说明同步改掉。
-- **验证**：`NpcAuditFixes` 5 组全绿（Affinity 44、Daily 12、Presentation 11、Transactions 22、Reforge 21）。反向探针：把替身 `UniTaskBuilder<T>.SetResult` 改成写默认值，Transactions 转红（「stable identity removes exactly the delivered record」），按字节还原（SHA-256 前缀 `1262bf00d4423fd6` 一致）后转绿。
-
-## 2026-11-19 主角枪械暴击率加成改为爆头伤害（COMPAT；L1/L2/L3，已部署，owner 2026-11-19 实机确认）
-
-- **起因**：owner 提醒「这游戏只有爆头才有暴击伤害」。官方 `ItemAgent_Gun.cs:1459-1463` 按 `CritRate × (1 + GunCritRateGain + 子弹加成)` 算完暴击率后，只要持枪的是主角，就改成 `AimingEnemyHead ? 1 : 0`。挂在主角身上的 `GunCritRateGain` 因此完全无效。近战暴击率 `MeleeCritRateGain` 官方没有改写，照常有效。
-- **改动**（枪械那一半一律换成爆头伤害 `GunCritDamageGain`，基础值 0，用 Add；近战部分不动）：
-  - 词缀鹰目：4 / 7 / 11% 的数值不变。文案改为「近战暴击率与爆头伤害各 +{0}」。词缀 id 与存档 KV 都没变。
-  - 变异百步穿杨：改成「爆头伤害 +25%，枪械散射 -15%」。原来的「爆头伤害 +30%」只会是致命一击（暴伤 +50%）的弱化版，所以换成准头加爆头的组合，和致命一击、稳定瞄准（散射 -30%）各有分工。
-  - 变异幸运星：改为「近战暴击率与爆头伤害各 +20%」。
-  - 丧尸暴击专注：常量 `ZombieModeStatNames.GunCritRateGain` 改为 `GunCritDamageGain`。文案改为「爆头伤害 +15%，最多45%」，代价不变。
-  - 收藏册竞技场系列已在上一条改过。
-- **不动的**：
-  - 鸭王杯机器人（`ModeHRuntimeModule_PreparedLoadouts.cs`）、宠物、天空岛和沙暴冠军的敌人。这些不是主角，官方的改写碰不到它们。
-  - 武器自身的 `CritRate` 属性。和官方枪一样照常显示。
-  - 焚天龙铳的自定义弹道（`DragonKingBossGunRuntime_ProjectilesAndPatches.cs:649-656`）：主角不瞄头时保留身体暴击，和官方不同。owner 拍板保留，作为这把枪的特色，代码处已加注释说明不要「修正」。
-- **守卫**：
-  - 新增 `tests/PlayerGunCritRateBonusGuard.py`：生产代码剥注释后出现 `"GunCritRateGain"` 字面量就判红，只放行作用于非主角的白名单；这几处已改的玩家加成必须继续用 `GunCritDamageGain`。
-  - `ZombieModeRewardStatNameGuard`、`ZombieModeRewardPlainTextGuard` 同步到新属性名和新文案。
-  - 反向验证：改回旧属性名、旧文案共 6 处，全部转红，按字节还原后哈希一致。
-- **验证**：Windows 正式编译通过并部署。`Build/` 与游戏目录 `BossRush.dll` 的 SHA-256 都是 `4a5a7dbad24a137276289e6948a134d53b4b580a1293c3b0509a440c36bf85ad`，没有 Dev 标识。repowiki 词缀锻造页已同步。Wiki 三处文字（鹰目、百步穿杨、幸运星，中英各一）已交给 Wiki 会话，要等它改完再部署一次。
-- **回归与台账**：
-  - 回归：AffixCombat、ZombieModeRewardRuntime、IntegrationThirdReviewFixes、ZombieModeHostOwners、ZombieModeSafeZoneRuntime、ZombieModeWaveRuntime、CollectibleLoot 共 7 组，全部 PASS；
-  - 守卫：changed-only 483 个，全部 PASS；
-  - 台账：本条写完后超过 1500 行，把 2026-10-07 的 4 节原样移到 `archive/FIX_TRACKER_2026-10.md`，块 SHA-256 `c2127adc…04a2`，正文留了索引。
-- **Wiki 与再部署**（同日稍后）：
-  - Wiki 会话 `local_73a5bbd6` 改完了两批 Wiki，中英都有：收藏册的奖金、加成、剪影措辞和新件优先，以及鹰目、百步穿杨、幸运星和 v2.6.0 更新日志；站点构建通过。
-  - 本会话逐条核对过文字。随后重新正式构建并部署：`Build/` 与游戏目录 DLL 均为 `9f99ee1e83a8fc8baf6fa0bb3dc5a1e182097d78100387a5bdcf10913eda0d80`，取代本条与下一条记的旧哈希；WikiContent 277 个文件和游戏目录逐字节一致；没有 Dev 标识。
-- **待实机**：
-  - 带鹰目或变异「百步穿杨 / 幸运星」爆头，伤害数字应明显高于不带时；打身体不暴击，和原来一样。
-  - 丧尸模式拿「暴击专注」后，爆头伤害随层数上升。
-
-## 2026-11-19 收集品与收藏册审核七条全修（COMPAT；L1/L2/L3，已部署，owner 2026-11-19 实机确认）
-
-owner 看过审核清单后说「全部修复」，修的是 CR-2026-11-19-001～007，审核报告见 `docs/reports/reviews/2026-11-19-收集品与收藏册审核.md`。仍未提交。
-
-- **001 光晕**：两处 `ConfigureItem` 按档次写 `DisplayQuality`（`CollectibleTuning.DisplayQualityOf`，1–8 档对应官方 White…Q8），不再沿用克隆源的红光晕。
-- **002 登记事务**：新增纯函数 `CollectionRegistration.Apply`，先写存档，写成功才逐个 try 跑后续三步：发奖金、提示、刷新杰夫任务。一旦提交，物品必定收走。
-- **003 部署**：关游戏后重跑正式构建并部署。`Build/` 与游戏目录 `BossRush.dll` 的 SHA-256 都是 `c2f65247bdd6b634d854194e8517b30c8cb82c7e61ee93abb05ae5beaefc1b6a`，按字节查不到 Dev 标识，81 个资源包 SHA-256 校验通过。
-- **004 售货机**：`TryInjectIntoShop` 改为「现在卖不卖」，刚挂上或本来就在都算；`TickShop` 真挂上才收工，否则每 2 秒再试。
-- **005 文案文档**：
-  - 挖沙船船铃的英文改用 "The Dredge Boss"，道岔扳手改 "driver's cab"；
-  - 杰夫按册子实际去处说话（背包 / 仓库 / 去售货机拿）；
-  - ID 表表头范围改到 500219，补了 11-19 的变更记录；
-  - 英文工坊简介 `b.md` 补上功能条目，现在 7675 字节。
-  - Wiki 的措辞、奖金与加成数字已发给 Wiki 会话（`local_73a5bbd6`）去改，本会话没碰 `WikiContent/`、`wiki-site/`。
-- **006 测试**：
-  - TidegateCargo 新增 `CollectibleHook`：淹着不交、首开交一次、重开不交，水下上限 4、陆地 8；
-  - LastShiftCargoRuntime 断言封签柜、铅封侧柜不交；
-  - CollectibleLoot 新增登记事务故障注入、新件优先、显示品质、奖金不低于卖价四组断言。
-- **007 平衡**（owner 授权，按好玩优先定）：
-  - 集齐奖金不低于整套卖价：地图系列 2 万 → 3 万，全图系列 6 万 → 15 万，全集大奖 50 万不变；
-  - 新件优先：抽中品质后，一半机会只在还没登记的件里挑。出现率、品质分布和 7、8 档每箱概率都不变；凑齐全图系列的中位数从约 400 件降到约 250 件，地图系列从 32 件降到 28 件；
-  - 主角枪械只有爆头才算暴击（官方 `ItemAgent_Gun.cs:1460-1463` 对主角改成瞄头 = 1、否则 = 0），所以竞技场系列的加成从「枪械暴击率 +1%」改为「爆头伤害 +5%」（`GunCritDamageGain`）。
-- **线索加固**：
-  - 官方开箱判定另按箱子所在场景排除 Mod 图（`buildIndex < 0`），不再依赖活动场景；
-  - 登记容器根对象 DontDestroyOnLoad，容器开着时一开始读条就先登记、退回；
-  - 过图时收起收藏册（口径同图鉴）。
-- **验证**：
-  - 回归：CollectibleLoot（2,482,008 条断言）、TidegateCargo、LastShiftCargoRuntime 都通过；
-  - 守卫：`CollectiblesCatalogGuard` 同步到新结构。反向验证改坏 8 处（显示品质、售货机置位、DDOL、Apply 的 try、全图奖金、新件优先、编组站排除、潮闸水下上限），全部转红，按字节还原后哈希一致；
-  - Windows 正式编译通过。
-- **待实机**：`M_COLLECTIBLES_01`～`05` 已补光晕颜色、奖金 30,000、背包满时送册的预期。
-- **后续**：词缀锻造、变异词条、丧尸模式里同样无效的枪械暴击率，已在上一条「主角枪械暴击率加成改为爆头伤害」里改完。
-
 ## 2026-11-17 潮闸镇背向门前区：门背对镜头时站到门前也收起本栋上部（COMPAT；L1/L2，L3 待 owner）
 
 - **起因**（owner「玩家是俯视角，潮闸镇有些门是上面被建筑挡住了，导致玩家需要蹭门才知道在哪里有门」）：官方默认机位俯仰 55°、偏航 −30°，从东南往西北看，北墙、西墙整面背对镜头，门外紧贴墙那几米地也被楼体挡住。布局 27 扇门里 11 扇背向：海员旅馆西门、仓房、镇卫生所、民居 h10、杂货铺、镇区泵站两扇、三号仓库北门、潮位站、船舱、沉没的储蓄所。
@@ -1039,49 +1066,6 @@ L3 待 owner：进潮闸镇看普通拾荒者与守卫的耐打和还手速度�
 
 owner 新 L3 日志 `20261107_170000_978` 已确认上一版码头/镇区 P95 38.22/39.29 ms 通过，游泳禁翻滚通过；整套峰值 154.94 ms，不能扩展为全程无卡顿。此次未启动游戏或读写存档，新捏脸的装备遮挡、穿模和帧耗待实机。
 
-## 2026-11-07 潮闸镇室内切顶与水下品质概率（COMPAT；L1/L2，L3 待复测）
-
-对应复开的 `CR-2026-11-07-007` 与新增 `012`。owner 新图证实上一轮只隐藏瓦面仍留下高层外墙与太阳能设备。本轮按官方实际 Fade 分组包含上层外墙/设备的事实，重新划分全部 23 栋建筑：隐藏上部外壳及附着物，结构保留到本图设计的 0.9 m，地板与完整家具按语义保留；入室限定本栋，室外与邻屋完整。作者民居、五金店预览已目检；实际包逐面、面积/材质及反向验证通过，10 组栏杆碰撞逐值保持。
-
-水下以 owner 明确的 Quality ≥ 5 为高档阈值；每趟 80% 分配一件 Q5–6 随机奖，其余水下随机物资最高 Q4，船长柜、金库与滩涂货单共用预算。固定怀表按 owner 确认继续保留并豁免统计。10,000 个生产抽签种子命中 80.05%；2,048 趟实际建箱命中 80.18%，每趟最多一件，基础标价 −53.75%、格数不变。陆地无货单 256 种子及含货单 64 种子逐件指纹与旧生产一致；货单在旧路线抽签结束后独立调整水下货，避免共享随机流带动陆地变化。
-
-全量守卫 757 PASS，潮闸镇隔离回归 12 PASS，Windows Dev/正式真编译通过，正式版已部署并核对 DLL/地图哈希。覆盖包和预览在 `Build/TidegateRound5/`；完整证据见 `docs/reports/testing/潮闸镇_2026-11-07_室内切顶与水下红品概率.md`。本轮未启动游戏、未读写存档；建筑 renderer 增加 41 个，新版帧时间与最终视野仍待 L3，不关闭原性能待验证项。
-
-## 2026-11-07 潮闸镇建筑、通行与第三份实机反馈（COMPAT / WIRE+；L1/L2，新版 L3 待复测）
-
-对应 `CR-2026-11-07-007` 至 `011`。屋顶改为脚点进入本栋才调用官方 `ShadowOnly`，资源端分离真实屋顶；取消室外视线裁切与墙体虚化。桥头增加实际可见引坡和连续碰撞面，地形在甲板下让位，实际栏杆网格生成实体碰撞。游泳翻滚在官方动作入口拒绝，翻滚入水时终止并清冲量。
-
-人形全部优先用官方 Scav；11 类岗位外观与双语名，猎犬保留普通狼。实际常驻 27→31（+14.8%），海堤增援另计。官方目录 256 种子×78箱：基础标价均值 +5.91%，普通街区 +5.74%；埋货与沉船单点抽样分别 +8.77% / +8.90%。容量与品质上下限不动。
-
-最新报告 `20261107_024811_443` 为 16 PASS、2 FAIL、2 WARN，码头/镇区 P95 105.75/134.91 ms。消融中远处角色停用收益明显，新增 55/65 m 滞回、0.35 秒节拍的整角色挂起；返回保留同一血量与装备，死亡不重刷。战斗/调查、淘沙帮、海堤增援与 Boss 保持运行；灯塔先唤醒再发声。性能窗口补充挂起数；新版 P95 尚未取得，不宣称已达标。
-
-首轮全量守卫 757 PASS、最终相关守卫 109 PASS、潮闸镇执行回归 12 PASS；隔离反向验证覆盖屋顶范围、专名/装备/密度、滞回/旧路径/死亡/游泳门。Windows Dev/正式编译、实际包屋顶逐面与着色器验证通过；四路线 574 个通行采样及 10 组栏杆双侧物理射线通过。正式版已部署并核对 DLL 和地图 SHA-256；`Build/TidegateRound4/` 留有 Dev/正式覆盖包。最终资源与部署记录见 `docs/reports/testing/潮闸镇_2026-11-07_建筑桥梁敌人与性能修复.md`。本次不改 TypeID 或存档 schema，未启动游戏或读写玩家存档。
-
-## 2026-11-07 潮闸镇第二份实机报告修复（COMPAT；L1/L2，L3 待复测）
-
-对应 `CODE_REVIEW_FINDINGS.md` 的 `CR-2026-11-07-001` 至 `006`。实机报告 `BossRushValidation_20261106_154008_887`（Dev MVID `c7f3c516`，即游戏目录 17:38 的 Dev 构建，潮闸镇代码与 `b64628aa` 相同）：12 PASS、3 FAIL、2 WARN。存档键、schema、TypeID 均未变。
-
-- **001 演练误报**：领班柜拿钥匙前故意关着，四相判据只按淹没判断。改为纯判据 `TidegateDrillLootStateOk`（淹没与水深一致、没淹也没锁才可交互、埋货模型随淹没显隐），埋货按 0.12 m 泥面口径。新增 `TIDE_DRILL_SHIFT_KEY_LEAD`：到场上锁 → 走生产取钥匙一步 → 开锁、金圈、目标行 → 还原重锁；响铊测深只指未搜埋货。
-- **002 卷走观测不到**：官方寻路会把人拉回可走面，演练瞬移一次留不住（`left_deep=True`、`deep_s=0`）。改为 Dev 钩子在生产 `TickTide` 查水深前把一名淘沙帮按在深水点上，由生产规则自己卷走；用例 finally 与还原都释放。
-- **003 开闸增援被白白卷走**：开闸后泻湖跟着外海涨落，增援等泻湖涨过 −0.9 m 才撤，金库地面先淹（实机 `TidegateExtraSpawn_28`）。增援去金库改为同时要求淘沙帮的「下滩」窗口（涨潮前 20 秒撤）。卷走规则本身不变：增援也是淘沙帮。
-- **004 箱子又公式化**：同一趟 7 只渔篓开头全是褐沙丁鱼，10 只工具柜 6 只是螺栓加螺母（写死的两套班次单）。改为工具柜 / 渔篓 / 药柜头两格按官方标签从同类别同品质带的小池加权不放回发牌，进图按标记名排序一次排好；渔篓只放 1–2 档小鱼。`TidegateTreasure` 256 种子全图：同类箱开头重复 2290/4841 → 0、对题率 84% → 100%、渔篓开头 42 种杂物 → 9 种小鱼都会出现；普通区箱均总标价 68,218 → 71,702（+5.1%），全图 367,565 → 378,893（+3.1%），单件价值上限未改。
-- **005 精品撞车**：所长柜与船长柜同趟开出同一件 12009。同一趟的精品（含惊喜格与沙老大私货）去重，最多重抽 6 次；两柜共享 6 档以上物品的局 18/256 → 2/256（剩下的是金库随机格偶合）。
-- **006 响铊重复与沙老大辨识**：带着响铊再打倒沙老大，尸体换成一件品质 5–6 私货（`TidegateLoot.RollBossSpare`，目录缺货仍给响铊）；模型放大 1.2 倍与同底模的风猎看守区分；血量 1000 取天空岛头目保底，理由写进代码（离线拿不到官方武器伤害，击杀用时待 `M_TIDEGATE_12` 实测）。轮班钥匙拿到后 HUD 目标行与 M 图金圈指向领班柜，开柜后撤掉。
-- **性能（未修）**：码头 / 老镇 P95 58.90 / 61.50 ms，基线 29.56 ms（场上 12 名）→ 窗口时 26–27 名、批次 567 → 约 900；显卡约 7 ms、等待显示 0、潮闸镇 owner 合计 < 0.2 ms、官方 AI Update 加行为树 < 1 ms；渲染线程 / 物理 / 脚本更新 / GC 计数在正式游戏进程中不可用。新增 `TIDE_PERF_ABLATION`：老镇同一站位依次关远处敌人、敌人 AI、敌人模型、全部敌人、建筑属性块、阴影、装饰、建筑，各 5 秒报 P95 与降幅，首尾全开看漂移，测完即恢复。拿到这份数据前不改人数、不削特效。
-- **验证**：反向探针 5 处（钥匙金圈、成套发牌、精品去重、私货替换、锁柜判据）均转红并按字节还原；用旧版 `TidegateLoot` 跑新断言转红。相关守卫与 Windows Dev / 正式真编译通过（各两条既有 Mode H CS0649），正式 DLL 已部署并核对 SHA-256，23 个 Dev 标识正式版全无、Dev 版齐全。Dev 复测 DLL 在 `Build/TidegateRound3/`。未启动游戏、未读写存档。
-- **另**：生成全彩赛璐璐信纸样张 `ArtSource/Tidegate/journal/samples/`（与现行三色版画风并排），未替换游戏内插画，待 owner 选。
-
-## 2026-11-06 死亡广播逐订阅者隔离 + 丧尸 Boss 死亡兜底（COMPAT；L1/L2，L3 待验）
-
-玩家反馈「末日丧尸第 10 波 Boss 不见了，卡关」→ owner「确保以后所有模式都不会出现类似问题，并且不会有性能问题」。根因（读码确认，玩家那局的具体抛异常者 UNVERIFIED，需 `Player.log`）：官方 `Health.Hurt` 致死时依次发 `OnDeadEvent` → `Health.OnDead` → `SetActive(false)` → `OnHurtEvent` → `Health.OnHurt`，全程无 try；前面的订阅者抛异常（击杀提示类 Mod 不判空攻击者，流血 / 毒区必抛）就截断后面的所有订阅者，而 `DestroyOnDelay` 已启动，尸体照常消失。丧尸 Boss 波只靠死亡回调扣 `CurrentWaveBossesRemaining`，于是永远不结束；10-16 只给宿命回响和标准竞技场补过轮询兜底。
-
-- **全模式根治**：新增 `Patches/Combat/DeathBroadcastIsolationPatch.cs`，两个独立 transpiler 把 `Health.Hurt` 的 `OnDeadEvent` / `Health.OnDead` / `Health.OnHurt` 与 `CharacterMainControl.OnDead` 的 `BeforeCharacterSpawnLootOnDead` 原地换成逐订阅者 try/catch 的等价调用，顺序与参数不变，异常 5 秒节流记 `Debug.LogWarning`（带抛异常的程序集与方法名）。各模式订阅写法不用改，官方、第三方与本 Mod 订阅者一并受益，以后新写的死亡订阅自动受保护。不改伤害、准入与返回值；`OnHurtEvent` 每击都发，不做反射隔离。
-- **性能**：静态多播按委托引用缓存调用列表，稳态零分配；`OnDeadEvent` 只在死亡时走一次反射（`PrepareInvoke` + 逐监听器 `Invoke(object[])`），每次死亡几个小对象；丧尸兜底 0.25 秒扫本波几只 Boss，战斗外 O(1) 早返。未实机采样，上述为静态预期。
-- **丧尸 Boss 兜底**：`ZombieModeRuntimeModule_BossSilentDeathSweep.cs`，已死未结案的 Boss 走同一条死亡路由（`DeathSettled` 去重），已销毁或登记丢失的按本波扣除、注销、不发奖励箱，扣完推进本波结算。补丁因官方 IL 变化没装上时也能兜住。
-- **守卫与回归**：新守卫 `DeathBroadcastIsolationGuard`（三个探针反向验证转红、按字节还原）；`ModeGSpawnTransactionGuard` 按精确路径 / 类名登记新 Hurt 补丁；新执行回归 `DeathBroadcastIsolation`（官方方法体 + 真实 Harmony，复现截断后验证隔离；现装 DLL 上 IL 各命中一次、真实 `UnityEvent` 逐监听器送达）；`ZombieModeWaveRuntime` 加第 10 波双 Boss 截断 / 销毁场景（83 场景 293 断言）。
-- **验证**：全量守卫 755/755；Windows 正式编译 0 错误、2 条既有 CS0649（隔离 worktree，`GAME_PATH` 指 Managed 拷贝，游戏目录 DLL 哈希不变）；全量执行回归 152/152（首轮 150/2，两条红是未设 `GAME_PATH` / `BOSSRUSH_HARMONY_DLL` 的环境缺失，设好后 `AuditCombatSeptember`、`SkyIslandCombatRuntime` 单跑通过）。
-- **L3 待验**：ZB-A 末日丧尸打到第 10 波，让 Boss 流血 / 毒死（装着击杀提示类 Mod 更好），Boss 倒下后 1 秒内本波不结算即不合格；`Player.log` 搜「订阅者抛异常，已隔离」核对抛异常者。WG-A 游戏加载日志出现「Health.Hurt 广播隔离只命中部分调用点」或「掉落广播隔离未命中」即补丁失配。
-
 ## 2026-10-21 丧尸模式专项审查与修复（COMPAT，L1/L2，未部署）
 
 本轮修复五项新发现与一项既有问题：CR-2026-10-21-004 撤离工厂接受结算回执后才返程；005 现金到账先提交点数、异常时核对官方余额，通知故障不重复发钱；006 开波回收已销毁星点登记，即使实体掉落列表为空也执行；007 三种预警自然过期补结算，避免低帧率漏触发；008 骚扰弹按帧轨迹检测并停在原目标点；CR-2026-10-20-001 三叉/散射移除二次削伤，保留选卡代价。Mode F 未提供新回执时沿用既有工厂行为，新增字段为可选、无存档格式变化。
@@ -1115,6 +1099,14 @@ L3 验收：Z1，单弹枪选三叉/散射后对同种敌人比较全中伤害�
 
 ## 归档索引
 
+- 2026-11-19 v2.6.0 发版收口（COMPAT；L1/L2/L3）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-19 执行回归 NpcAuditFixes 恢复（SAFE；L2）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-19 主角枪械暴击率加成改为爆头伤害（COMPAT；L1/L2/L3，已部署，owner 2026-11-19 实机确认）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-19 收集品与收藏册审核七条全修（COMPAT；L1/L2/L3，已部署，owner 2026-11-19 实机确认）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-07 潮闸镇室内切顶与水下品质概率（COMPAT；L1/L2，L3 待复测）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-07 潮闸镇建筑、通行与第三份实机反馈（COMPAT / WIRE+；L1/L2，新版 L3 待复测）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-07 潮闸镇第二份实机报告修复（COMPAT；L1/L2，L3 待复测）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-06 死亡广播逐订阅者隔离 + 丧尸 Boss 死亡兜底（COMPAT；L1/L2，L3 待验）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-13 v2.5.0 发版：末班编组站快节奏改版、每班一场仗、审查六条与卡口站位（COMPAT；L2，部分 L3）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-13 仓库入口、官方对话与重进修复（COMPAT / SAFE；L3 待验）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-13 后续实机地面与曝光反馈（COMPAT / SAFE；新画面待 L3）（2026-11-29 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
