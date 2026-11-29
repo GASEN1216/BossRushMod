@@ -36,7 +36,7 @@ This is a **Donor Item**, dedicated to 「卢敖」, who also came up with the i
 
 - **Small energy cell**: **3 streams** per shot, **7 m** from the hip (about 10 m aimed).
 - **Large energy cell**: **5 streams** per shot, **10 m** from the hip (about 14.5 m aimed).
-- Each stream deals **10 damage**; the panel's Damage is one stream. Full damage over the whole range.
+- Each stream deals **7 damage**; the panel's Damage is one stream. Full damage over the whole range.
 - Enhanced small cells have higher armor piercing.
 
 ## Rules

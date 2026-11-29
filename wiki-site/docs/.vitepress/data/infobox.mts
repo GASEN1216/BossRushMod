@@ -279,7 +279,7 @@ export const INFOBOX: Record<string, Infobox> = {
     rows: [
       { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
       { zh: '献给', en: 'Dedicated to', vz: '「卢敖」', ve: '「卢敖」 (Lu Ao)' },
-      { zh: '每股伤害', en: 'Damage per stream', vz: '10' },
+      { zh: '每股伤害', en: 'Damage per stream', vz: '7' },
       { zh: '射速 / 弹匣', en: 'Fire rate / Mag', vz: '9 / 45' },
       { zh: '装填', en: 'Reload', vz: '3.4 秒', ve: '3.4 s' },
       { zh: '小能量弹', en: 'Small cell', vz: '3 股 · 7 米', ve: '3 streams · 7 m' },
