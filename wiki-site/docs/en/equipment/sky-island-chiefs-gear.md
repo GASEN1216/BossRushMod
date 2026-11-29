@@ -1,17 +1,8 @@
 # Island Chief Gear
 
-::: tip
-From seven Sky Islands chiefs plus the Galebreaker Warden in Jeff's prelude: the Waylayer, Rain Listener, Gnat Piper and Mirror Guest each wear one piece and leave it 30% of the time; the three Galebreakers each wear one Galebreaker piece and leave it 40% of the time. It takes one loot-box slot; the rest is what the chief carried.
-:::
-
 ## At a Glance
 
-**Single signature pieces worn by seven Sky Islands chiefs:**
-- **The Waylayer** (Upturned Post Hut) -> **Old Mailbag** / **Rain Listener** (Rainlisten Grotto) -> **Rainhush Earmuffs**
-- **Gnat Piper** (Frogsong Pool, night) -> **Mossgauze Mask** / **Mirror Guest** (Mirrorwater Temple, night) -> **Mirrorgrain Plate**
-- **Galebreaker Chaser / Stalker / Warden** (K1 / K2 / K3 relay platforms) -> **Galebreaker Mantle / Pack / Hood**
-
-Island uses: extra pigeon letter, longer boss telegraphs, non-dodging gnats, reconciling with Zheling directly, +12% speed on bridges/platforms with 2 Galebreaker pieces. The lens helm is on the **Starworks Gear** page.
+- Seven Sky Islands chiefs each wear one piece and may leave it when beaten; each piece has its own use on the isles. The lens helm is on the **Starworks Gear** page.
 
 ## The Seven Pieces
 
@@ -48,71 +39,40 @@ Island uses: extra pigeon letter, longer boss telegraphs, non-dodging gnats, rec
 - **Galebreaker Hood** (helmet): quality 4, Head Armor +2, durability 50, item ID 500100
 - **Galebreaker Mantle** (body armor): quality 4, Body Armor +2, durability 70, item ID 500101
 - **Galebreaker Pack** (backpack): quality 4, pack capacity +5, item ID 500102
-- Repairable: the five with durability can be fixed at the workbench (Old Mailbag and Galebreaker Pack have none)
-- On death: not bound; they stay behind with the rest of your gear
+- The five with durability can be repaired at the workbench; not bound, so they stay behind with your gear if you fall.
 
 ## How to Get It
 
-- **The Waylayer** (chief, Upturned Post Hut): Old Mailbag **30%**.
-- **Rain Listener** (chief, Rainlisten Grotto): Rainhush Earmuffs **30%**.
-- **Gnat Piper** (chief, Frogsong Pool, **night only**): Mossgauze Mask **30%**.
-- **Mirror Guest** (chief, Mirrorwater Temple, **night only**): Mirrorgrain Plate **30%**.
-- **Galebreaker Chaser / Stalker / Warden** (chiefs, return relay platforms K1 Hanging Root Wood, K2 Fallen Star Workshop, K3 Windsong Boardwalk): Chaser wears the Mantle, Stalker the Pack, Warden the Hood; each leaves its piece **40%** of the time. The full set means beating all three.
-- **Jeff's prelude (Ground Zero)**: the Galebreaker Warden guarding the lost navigation instrument uses the same profile, **40%** Galebreaker Hood.
-- "Night" is 22:00 to 06:00 game time: by day Frogsong Pool and Mirrorwater Temple have only followers; the chief comes out when you approach at night.
-- The dropped piece is at **full durability**.
-- Never in any random pool (island crates, Wish Fountain, daily sign-in, boss loot crates).
+- **The Waylayer** (Upturned Post Hut): Old Mailbag **30%**.
+- **Rain Listener** (Rainlisten Grotto): Rainhush Earmuffs **30%**.
+- **Gnat Piper** (Frogsong Pool, **night only**): Mossgauze Mask **30%**.
+- **Mirror Guest** (Mirrorwater Temple, **night only**): Mirrorgrain Plate **30%**.
+- **Galebreaker Chaser / Stalker / Warden** (relay platforms K1 Hanging Root Wood, K2 Fallen Star Workshop, K3 Windsong Boardwalk): Mantle / Pack / Hood, **40%** each.
+- **Jeff's prelude (Ground Zero)**: the Galebreaker Warden guarding the lost navigation instrument also drops the Hood **40%** of the time.
+- "Night" is 22:00 to 06:00 game time; by day those two spots have only followers.
+- Drops come at full durability and never appear in any random pool.
 
 ## Uses on the Isles
 
-**Old Mailbag** (in the backpack slot):
-- While letters remain unreceived, **the pigeons bring one extra letter that raid** (once per raid).
-
-**Rainhush Earmuffs** (in the headset slot):
-- Every chief's and island lord's warnings (ground rings, lunge lines, a tripwire pulling taut, the flute) **stay lit longer**: 1.25 times.
-- The Rain Listener needs **16 of your shots** at the cave mouth to drop rocks (8 without them).
-
-**Mossgauze Mask** (in the face-mask slot):
-- Nearby cloud gnats **stop dodging your shots**.
-
-**Mirrorgrain Plate** (in the armor slot):
-- Wear it to see Zheling: **you can reconcile without the old letter or the route chart**. Only what you wear when you see him counts.
-
-**Galebreaker pair** (any two of Galebreaker Hood / Galebreaker Mantle / Galebreaker Pack worn at once):
-- **12% faster** walking and running on **bridges and relay platforms**; gone when you step off.
+- **Old Mailbag**: while letters remain unreceived, the pigeons bring one extra letter each raid.
+- **Rainhush Earmuffs**: every chief's and lord's warnings stay lit 1.25 times as long; the Rain Listener needs 16 shots to drop rocks (8 without).
+- **Mossgauze Mask**: nearby cloud gnats stop dodging your shots.
+- **Mirrorgrain Plate**: wear it when you meet Zheling to reconcile without the old letter or the route chart.
+- **Galebreaker pair**: any two pieces make you 12% faster on bridges and relay platforms.
 
 ## Tips
 
-**The Waylayer:**
-- Within **2.5 m** while you carry island consumables, a ring lights at its feet and it reaches for **0.8 seconds**; still within 2.9 m when it finishes and it snatches **your most valuable island consumable** (bento, salve, lantern, incense, charm, veil, gnat zapper or fan; one from the stack; keepsakes, materials and the game's own items are safe). Then it flicks to the far end of the hut, **30% faster for 6 seconds**.
-- Back off while the ring is lit and it grabs nothing. At most two snatches per fight.
-- If it snatches something, run it down: the item lands in its loot box when it falls.
-- Below **40% health** it drops what it took and stops snatching.
-
-**Rain Listener:**
-- It counts your shots **around the cave mouth (within 26 m of the cave rock)**, one per trigger pull (a shotgun blast counts once); every **8 shots** it drops **2 rocks** beside you (2.4 m radius, about 1.4 seconds of warning).
-- Fire less at the mouth, go melee, or draw it out first, and the count stops.
-- Once its Rainhush Earmuffs are crit through it can't hear gunfire or drop rocks.
-
-**Gnat Piper:**
-- Within 30 m it stands and **plays its flute for 1 second** with a harmless ring at its feet; then **for 8 seconds every gnat on the map comes at you**, gnat zappers or not. About every 9 seconds.
-- Deal **8 damage** during that second to break the tune.
-- Once its Mossgauze Mask is crit through it can't play.
-
-**Mirror Guest:**
-- **Near the mirror pool (within 45 m)**, about every 8 seconds it lights a ring (1.8 m radius) **behind you**, at its position mirrored across you, flips there **1.1 seconds** later and slams down, leaving a **reflection** where it stood (20 health, fades after 6 seconds).
-- Turn and step out when a ring lights at your back. **Shatter the reflection first** and it reels for **3 seconds** without flipping.
-- More than 45 m from the pool, it stops flipping.
-- With its Mirrorgrain Plate at zero durability it still flips but leaves no reflection.
-
-**The Galebreakers (all three):**
-- Stay inside 6 m for about **2.5 seconds** with its lunge ready and it backs off toward 9 m to lunge again; hugging can't shut the move down.
-- At **6–28 m**, a **lunge line** runs from its feet to just in front of you with a ring (1.8 m radius) at the landing spot; when fully lit it dashes in, slams, then **staggers for 1.2 seconds**. **Sidestep** as soon as the line lights.
-- They're **no friend of the scavengers** and fight them on sight; lead one over.
-- **Chaser (K1)**: two lunges, the first to just in front of you, the second re-aimed to land just **behind** you; sidestep both. Line lit about 0.9 seconds, twice as long once its Galebreaker Mantle is at zero durability.
-- **Stalker (K2)**: one lunge, then flicks back to shoot from the platform edge. Don't chase it into a gunfight; wait for the next lunge. Below half health its pack comes apart and it stops flicking back.
-- **Warden (K3)**: one lunge with the longest line (about 1.2 seconds), the easiest to read; learn on it first. Twice as long once its Galebreaker Hood is shot through.
-
-::: tip
-All show a boss health bar and name and return every raid; your own first kills are recorded in the archipelago journal under "About the isles → This run · journey progress". Fuzhou, Weibai, Qinghe or Miantai will tell you where unbeaten chiefs are and how to handle them.
-:::
+- **The Waylayer**: within 2.5 m a ring lights at its feet as it reaches; back off and it grabs nothing. It takes your most valuable island consumable, at most twice a fight.
+- If it snatches something, run it down: the item goes into its loot box. Below 40% health it drops what it took.
+- **Rain Listener**: every 8 shots within 26 m of the cave mouth drops 2 rocks beside you; shoot less, go melee or draw it out.
+- Once its earmuffs are crit through it can't drop rocks.
+- **Gnat Piper**: within 30 m it stops and plays for 1 second, then every gnat on the map chases you for 8 seconds; deal 8 damage during the tune to break it.
+- Once its mask is crit through it can't play.
+- **Mirror Guest**: within 45 m of the mirror pool, about every 8 seconds it lights a ring behind you, flips there 1.1 seconds later and leaves a reflection; step out when a ring lights at your back.
+- Shatter the reflection (20 health) and it reels for 3 seconds; beyond 45 m of the pool it stops flipping.
+- **Galebreakers**: at 6–28 m a lunge line runs to you; when fully lit it dashes in, slams, then staggers for 1.2 seconds. Sidestep as soon as the line lights.
+- Hugging it won't stop the lunge; they fight scavengers on sight, so lead one over.
+- **Chaser (K1)**: two lunges, the second landing behind you; sidestep both.
+- **Stalker (K2)**: one lunge, then flicks back to shoot from the platform edge; don't chase it. Below half health it stops flicking back.
+- **Warden (K3)**: one lunge with the longest line, the easiest to learn on.
+- They all return every raid; Fuzhou, Weibai, Qinghe or Miantai will tell you where the unbeaten ones are.

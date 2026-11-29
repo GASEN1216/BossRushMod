@@ -1,12 +1,13 @@
 ## v2.1.1
 
-### Release Date
+### Release date
 - 2026-02-11
 
-### Summary
-- Wild Horn and the wolf model arrive; Dragon Lord audio and set effects polished.
+### New
+- **Wild Horn**: blow it to summon a mount; settings can turn the mount into a wolf.
 
-### Source Commit Subjects
-- New Wild Horn and wolf model.
-- Dragon Lord audio and set effect; fixed Dragon Lord phase 3 movement.
-- Deduct player cash at ammo shop.
+### Changes
+- The Skyburner Dragon Lord gets new sounds, and the Dragon King Set effect is filled out.
+
+### Fixes
+- The Dragon Lord moves properly in phase 3; the ammo shop now actually charges you.

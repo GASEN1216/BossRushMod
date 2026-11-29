@@ -1,13 +1,11 @@
 ## v2.0.3
 
-### Release Date
+### Release date
 - 2026-01-11
 
-### Summary
-- Dragon Set dash fixes and a config toggle for it.
+### Changes
+- The Dragon Set dash can now be turned off in settings.
+- The double-tap for a dash must be quicker, so fewer accidental dashes; it also works with remapped keys.
 
-### Source Commit Subjects
-- Fixed dash clipping into walls.
-- Config toggle for the Dragon Set dash effect.
-- Dash input window 0.3s -> 0.15s to curb misfires; no more hardcoded WASD.
-- Fixed Dragon Set stutter with other character models.
+### Fixes
+- Dashing no longer clips into walls; the set no longer stutters with other character models.

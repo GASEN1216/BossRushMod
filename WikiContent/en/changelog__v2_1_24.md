@@ -1,12 +1,9 @@
 ## v2.1.24
 
-### Release Date
+### Release date
 - 2026-03-18
 
-### Main Themes
-- **NPC Display Improvements**, **Reforge System Optimization**, **Dragon King Weapon Adjustments**.
-
-### Detailed Update Log
-- Clearer NPC names.
-- Reforge max / min values show `Max/Min` labels.
-- Fenhuang Halberd attack range can now be modified.
+### Changes
+- NPC names are easier to read.
+- Reforge marks a stat with Max / Min when it rolls the top or bottom value.
+- The halberd's attack range can now be changed by bonuses.

@@ -28,7 +28,7 @@
 Real diamond. Use it to summon Dingdang (+5 Affinity), or gift it (+80 to either NPC).
 
 - **Source**: Dingdang shop (Lv.2+) / Affinity level-up reward
-- Without Dingdang present: consumed, "Nothing seems to happen..."
+- Consumed even when Dingdang isn't around
 
 ## Brick Stone
 
@@ -96,7 +96,7 @@ Awen sweeps existing lootboxes nearest-to-farthest. Works in standard BossRush, 
 - **Source**: 1 per 20 Boss deaths in Faction War and Blood Hunt
 - Stack 1 / Use time 1s / Requires Awen present + lootboxes on field
 - Can't reuse while Awen is sweeping
-- **Note**: consumable version; Awen also offers a permanent **`Sweep Loot`** interaction
+- Without a token, Awen still sweeps on request for a per-crate fee
 
 ## Dingdang's Doodle
 
@@ -113,4 +113,4 @@ Gift it back to him = **-300 Affinity**. Don't.
 Blow to summon a mount (3s cooldown); blow again to call it over.
 
 - **Source**: Normal Wish Fountain reward pool / Durability 999
-- Wolf model enabled in config → mount becomes a wolf (eats dumplings instead of carrots)
+- With the wolf model turned on in the settings, the mount becomes a wolf (eats dumplings instead of carrots)

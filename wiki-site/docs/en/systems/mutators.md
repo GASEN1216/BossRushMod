@@ -2,7 +2,9 @@
 
 ## Overview
 
-Each run draws mutators from a pool of 28, active all run. **How many is fixed**: `mutatorCount`, **3** by default (1-10). They can buff enemies, buff you, or change the rules. Zombie Mode uses its own in-run buff system instead.
+- Each run draws mutators from a pool of 28, active all run; they can buff enemies, buff you, or change the rules.
+- **How many is fixed**: **3** by default, adjustable 1-10 with "Run Mutator Count" in the settings.
+- "Run Mutators" in the settings turns the whole system off; it's on by default.
 
 ## Applicable Modes
 
@@ -13,25 +15,18 @@ Each run draws mutators from a pool of 28, active all run. **How many is fixed**
 - **Blood Hunt** — Rolls mutators?: √
 - **Fate Echo** — Rolls mutators?: × (fixed nine-wave schedule)
 - **Black Market Duck Cup** — Rolls mutators?: × (both Boss teams are set before the match)
-- **Zombie Mode** — Rolls mutators?: × (separate system)
+- **Zombie Mode** — Rolls mutators?: × (has its own in-run buffs)
 
 ## How to See Active Mutators
 
-- **ACTIVE MUTATORS** list at the top left (below the random-event badge and Relic Nest card); each row is labeled **Enemy / Boon / Rule**.
-- Hover for full descriptions; the panel scrolls when long.
-
-## Configuration
-
-- **Toggle**: `enableMutators` (default: `true`)
-- **Count**: `mutatorCount`, range 1–10, default **3** per run
-- ModConfig UI or config file
+- Check the **ACTIVE MUTATORS** list at the top left after the run starts; hover for full descriptions.
 
 ## Mutator Pool (28 Total)
 
 ### ◆ Enemy Buffs (9)
 
 - **Swift Storm** — Effect: All enemies movement speed **+30%**
-- **Iron Fortress** — Effect: All enemies max HP **+50%** (existing enemies gain HP immediately)
+- **Iron Fortress** — Effect: All enemies max HP **+50%** (enemies already on the field too)
 - **Bullet Rain** — Effect: All enemies fire rate **+25%**
 - **Giants** — Effect: All enemies size **×1.4**, HP **+40%**
 - **Ratswarm** — Effect: All enemies size **×0.75**, speed **+30%**; Note: half as likely as other entries, never with Giants
@@ -60,21 +55,15 @@ Each run draws mutators from a pool of 28, active all run. **How many is fixed**
 - **Festering Wounds** — Effect: All healing effectiveness **-40%**
 - **Regenerating Bosses** — Effect: Bosses regenerate **5% HP every 10 seconds**
 - **Glass Cannon** — Effect: Player gun and melee damage **+50%**, but armor is zeroed
-- **Blitz** — Effect: Player move speed **+40%**, max HP **-20%** (current HP clamped)
+- **Blitz** — Effect: Player move speed **+40%**, max HP **-20%**
 - **Bloodlust** — Effect: Killing an enemy restores **8% max HP**
 - **Blood Pact** — Effect: Direct player kills restore **16% max HP**, healing **-30%**
 - **Volatile Remains** — Effect: Enemies explode on death (3m radius, 40 fire damage); Note: **Can injure you**
 
 ## FAQ
 
-**Q: Are player boon mutators equally likely?**  
-Mode-eligible entries are drawn without repeats, good or bad. Ratswarm is half as likely; Giants and Ratswarm never roll together; Field Medic, Festering Wounds, Bloodlust and Blood Pact give at most one; Giants and Glass Cannon can share a run. War Writ arena runs roll none; Relaxed's Field Medic is listed on the notice, not the mutator list. Hard and Nightmare rules are on the Standard BossRush page.
-
-**Q: Can I reroll or choose mutators?**  
-No.
-
-**Q: Do mutators carry over between runs?**  
-No; any run end clears them.
-
-**Q: Does Volatile Remains chain-explode?**  
-No. It can hurt you, so keep distance; only your own kills explode, and kills by the explosion don't trigger more.
+- Mode-eligible entries are drawn without repeats, good or bad; you can't pick or reroll them.
+- Ratswarm is half as likely; Giants and Ratswarm never roll together.
+- Field Medic, Festering Wounds, Bloodlust and Blood Pact give at most one; Giants and Glass Cannon can share a run.
+- Clearing, dying or extracting wipes them; nothing carries over.
+- Volatile Remains can hurt you, so keep distance; only your own kills explode, and kills by the blast don't chain.

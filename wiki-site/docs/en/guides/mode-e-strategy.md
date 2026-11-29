@@ -2,7 +2,7 @@
 
 ## Core Concept
 
-Sandbox free-for-all with no win/loss condition: help your faction dominate, profit from the chaos, or go Lone Wolf against everyone.
+- Sandbox free-for-all with no win/loss condition: help your faction, profit from the chaos, or go Lone Wolf against **the whole map**.
 
 ## Picking a Faction
 
@@ -21,24 +21,23 @@ Sandbox free-for-all with no win/loss condition: help your faction dominate, pro
 
 ## Economy
 
-- Category shops use run-only Shells: original cash value ÷ 2,500, rounded up; selling still pays account cash
-- Direct hostile-Boss kills pay full Shells; being within 8 meters at its death pays half. Friendly-faction deaths pay no Shells and no hostile loot crate
-- Spend the first Shells on a main weapon, ammo and survival gear; ammo purchases deliver a full stack
-- Category lottery costs the category's median price and leans toward higher quality over time. Roll when flexible; buy directly when you need a specific piece
+- Category shops use run-only Shells: original cash value ÷ 2,500, rounded up; selling still pays account cash.
+- Hostile-Boss kills pay full Shells, being within 8m at its death pays half; friendly-faction deaths pay nothing and drop no crate.
+- Spend the first Shells on a main weapon, ammo and survival gear; ammo purchases deliver a full stack.
+- Category lottery costs the category's median price and leans higher-quality over time; buy directly when you need a specific piece.
 
 ## Hiring Order
 
-- Base cost follows Boss max health, and every living hire doubles the next offer; no hard cap
-- A cheap Boss that follows and deals steady damage makes a good first recruit
-- Hired-Boss kills count as yours for player growth, but a hired Boss pays no Shells when it dies
+- Base cost follows Boss max health, and every living hire doubles the next offer; no cap.
+- A cheap Boss that follows and deals steady damage makes a good first recruit.
+- Hired-Boss kills count as yours for player growth, but a hired Boss pays no Shells when it dies.
 
 ## Growth System
 
-- **Boss growth**: Per Boss, +5% HP/firearm/melee per same-faction death after it spawned; new spawns start fresh
-- **Player growth**: Each killing blow on an enemy Boss → +0.1% HP/firearm/melee per stack, accumulating; a bubble shows each gain
+- **Boss growth**: per Boss, +5% HP/firearm/melee per same-faction death after it spawned; new spawns start fresh.
+- **Player growth**: each killing blow on an enemy Boss gives a stack of +0.1% HP/firearm/melee, accumulating.
 
 ## Lone Wolf Tips
 
-- No allies, all 5 factions hostile, extra starting supplies
-- **Let Bosses fight each other**, then clean up; a Bloodhunt Beacon pulls the whole map together
-- Only attempt with solid gear
+- No allies, all 5 factions hostile, extra starting supplies; the hardest variant, come with solid gear.
+- **Let Bosses fight each other**, then clean up; a Bloodhunt Beacon pulls the whole map together.

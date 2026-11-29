@@ -1,22 +1,15 @@
 ## v2.1.27
 
-### Release Date
+### Release date
 - 2026-03-23
 
-### Main Themes
-- **Boss-pool and Reforge Cleanup**.
-- **Courier, Marriage, and Interaction QoL**.
-- **Mode E / F Display and Shop Sync**.
+### Changes
+- The Boss Filter no longer lists Faction War or Blood Hunt minions.
+- One-click courier or storage now leaves items in locked slots alone.
+- A spouse who heads home after dropping below Affinity Lv.10 now tells you with a speech bubble.
+- The Faction War / Blood Hunt mystery merchant's face-wear section sells headsets too.
+- Blood Hunt bounty bonus drops and extraction rewards now come from the high-quality pool.
 
-### Detailed Update Log
-#### 2026-03-21
-- The Boss Filter no longer lists Faction War / Blood Hunt runtime minions; Dragon Descendant / Dragon King presets are kept.
-- Reforge no longer rolls melee hit-timing stats; old invalid reforge data resets to defaults on load.
-- Goblin, nurse, courier and wedding chapel multi-option interactions are more reliable.
-
-#### 2026-03-23
-- One-click store / deposit skips locked slots.
-- A spouse auto-returning home after dropping below Affinity Lv.10 now shows a bubble prompt.
-- The Faction War / Blood Hunt mystery merchant's face-wear shop sells headsets.
-- Blood Hunt bounty bonus drops and extraction rewards use the shared high-quality pool.
-- More Mode E / F health-bar name, bounty display and fortification cleanup.
+### Fixes
+- Reforge no longer rolls melee stats it shouldn't, and stats broken that way are restored.
+- Options when talking to Dingdang, Yu Zhi, Awen or the Wedding Chapel are more reliable.

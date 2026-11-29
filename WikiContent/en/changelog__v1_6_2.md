@@ -1,12 +1,10 @@
 ## v1.6.2
 
-### Release Date
+### Release date
 - 2025-12-11
 
-### Summary
-- Mode D adds arrows and excludes merchants and pets; empty loot slots fixed.
+### Changes
+- From Scratch adds arrows, and merchants and pets no longer show up as enemies.
 
-### Source Commit Subjects
-- Mode D adds arrows.
-- Mode D excludes merchants and pet types.
-- Fix empty loot slot issue.
+### Fixes
+- Loot no longer has empty slots.

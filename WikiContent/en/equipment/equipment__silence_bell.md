@@ -4,7 +4,8 @@ Totem: a self-refilling bronze bell ward that takes enemy blows before your heal
 
 ### Where to get it
 
-- At **affinity level 5** with the Silent Bell Keeper, pick **Bell Keeper's Bronze Ward** (beside Bell Keeper's Keepsakes) in the interaction group: **30 seashells** each. Only backpack shells count; if delivery fails the shells come back.
+- At **affinity level 5** with the Silent Bell Keeper, pick **Bell Keeper's Bronze Ward** (beside Bell Keeper's Keepsakes): **30 seashells** each.
+- Only shells in your backpack count; if delivery fails the shells come back.
 - The bell-court device has the same box (same requirement and price), even when he's away; after marriage it follows him home, unchanged. One per exchange, repeatable.
 - Not sold by Dingdang, not in random reward pools, never dropped by enemies.
 

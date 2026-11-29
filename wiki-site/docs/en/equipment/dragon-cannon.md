@@ -10,11 +10,10 @@
 
 ## Role
 
-The Skyburner Dragon Lord's own gun. Takes 17 ammo types, picked through the normal ammo-type UI; each becomes a different dragonfire barrage.
+The Skyburner Dragon Lord's own gun. Takes 17 ammo types, each firing a different dragonfire barrage.
 
 - **Type**: Firearm / **Element**: Fire
 - **Drop**: Skyburner Dragon Lord (**1%**)
-- **Player-obtainable**: Yes
 
 ## Base Stats
 
@@ -28,7 +27,7 @@ The loaded ammo type rewrites damage, fire rate, magazine, reload, range and pro
 
 ## 17 Selectable Ammo Types
 
-Compatible ammo in your inventory shows in the ammo-type list; select it and reload.
+- Pick any compatible ammo in your pack from the ammo-type list when reloading.
 
 ### High Damage
 - **Sniper** — 4 pierce, ROF ×0.12, ×4 damage, range 36.
@@ -50,12 +49,14 @@ Compatible ammo in your inventory shows in the ammo-type list; select it and rel
 - **Firework** — Horizontal helix, airbursts at about 70% range into **12** secondaries; the main round's first target isn't focused again by them.
 
 ### Elemental Oddities
-- **Snow** — Ice, low base damage, ultra-slow 5s roll that grows and gains damage; the main snowball splits into 4 small ones on hit or expiry (brief spawn protection, 2s roll, keep growing). Only the main one leaves a 1s ice zone.
+- **Snow** — Ice; a slow 5s roll that grows and hits harder; splits into 4 small snowballs on hit or expiry, and the main one leaves a 1s ice zone.
 - **Poop** — Poison, high arc, ×3.2 damage, 4s poison pool on landing, range 60.
 
 ### Elemental Control
-- **Large Energy Bullet (Void Singularity)** — Space element. One slow oversized orb that passes through every enemy; at the crosshair (or a wall, or max range) it becomes a singularity pulling enemies within 3.2m to its center for **1.3s** (bosses aren't pulled), damage every 0.3s, then implodes. ×2.4 damage, ROF ×0.12, mag 4.
-- **Water Balloon (Spirit Skipper)** — Psionic. Lobs 3 low-arc balloons that skip **3** more times; each bounce bursts a 1.3m splash applying vanilla Soaked (more Electric damage taken, less Fire), the last leaves a 3s spirit puddle. ×1.6 damage split across 3, mag 12.
+- **Large Energy Bullet (Void Singularity)** — Space element; a slow big orb passes through enemies and collapses into a singularity at the crosshair.
+- The singularity pulls enemies within 3.2m to its center for **1.3s** (bosses aren't pulled), then bursts. ×2.4 damage, ROF ×0.12, mag 4.
+- **Water Balloon (Spirit Skipper)** — Psionic; lobs 3 balloons that skip **3** more times, each splash applying Soaked (more Electric damage taken, less Fire).
+- The last leaves a 3s puddle. ×1.6 damage split across 3, mag 12.
 
 ::: tip
 Soak a group with Water Balloons, then switch to Energy (Electric) rounds. Soaked targets shrug off fire, so don't switch straight back to dragonfire.

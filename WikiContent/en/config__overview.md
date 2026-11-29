@@ -1,87 +1,52 @@
 ## Configuration Options
 
 ### Overview
-- Everything below is tunable; format: default · range · effect.
+- Everything you can tune in the settings, named as in the in-game Mod settings; format: default, range, effect.
 
 ### Configuration Methods
-- **Config file**: `StreamingAssets/BossRushModConfig.txt` (JSON), created on first run.
-- **In-game settings**: with ModConfig UI, change options in Mod settings; they apply immediately and save to the config file.
+- **In-game settings**: with ModConfig installed, change options in the Mod settings; they apply right away and save automatically.
+- **Config file**: BossRushModConfig.txt under StreamingAssets in the game folder, created on first run.
 
 ### Configuration Reference
 
-#### waveIntervalSeconds
-- 15 · 2-60 · countdown seconds between waves
+#### Waves and pacing
+- **Wave Interval (seconds)**: default 15 (2-60), the countdown between waves.
+- **Milestone rest bonus (seconds)**: default 30 (0-120), extra rest every 5 waves; 0 turns it off.
+- **Start the next wave manually at the signpost**: off by default.
+- **Infinite Hell: bosses per wave**: default 3 (1-10).
+- **From Scratch: enemies per wave**: default 3 (1-10).
 
-#### enableRandomBossLoot
-- true · true/false · BossRush random Boss loot: tougher Bosses and faster kills roll better quality; off hands Boss drops back to vanilla
+#### Boss strength
+- **Boss stat multiplier**: default 1.0 (0.1-10), scales Boss health, damage and reaction; damage caps at 3x.
+- **Boss HP**: default 100% (10-200), health only, for newly spawned Bosses; multiplies with the stat multiplier.
+- **Disabled Bosses and Infinite Hell weights**: set in the Boss Filter (Ctrl+F10).
+- Infinite Hell weights come in five levels: 0.2 / 0.5 / 1.0 / 1.5 / 2.0.
 
-#### useLegacyBossLootProbabilities
-- true · true/false · `true` Legacy Probability (per-quality odds; a Boss over 250 max HP with no Q5+ in its crate adds one), `false` Simplified (no guarantee)
-- Applies to Standard BossRush crates and extra enemy backpack drops in From Scratch, Faction War and Blood Hunt; never changes drop counts, equipped gear, chambered ammo or Blood Hunt bounty/extraction payouts
+#### Loot
+- **Random Boss loot**: on by default; tougher Bosses and faster kills roll better quality, off returns to vanilla drops.
+- **Vanilla loot quality odds**: on by default; a Boss over 250 max HP with no Q5+ in its crate adds one, off removes the guarantee.
+- That option changes quality only, never counts, for Standard BossRush crates and the extra drops in From Scratch, Faction War and Blood Hunt.
+- **Boss loot box blocks bullets**: off by default; on, crates work as cover but also block your own shots.
 
-#### useInteractBetweenWaves
-- false · true/false · start the next wave manually at the signpost
+[tip] With many crates piling up in long modes, cover changes arena tactics a lot.
 
-#### lootBoxBlocksBullets
-- false · true/false · loot crates block bullets
+#### Game systems
+- **Run Mutators**: on by default; off skips the mutator roll (Zombie Mode never rolls them).
+- **Run Mutator Count**: default 3 (1-10).
+- **Duck's Uncertainty: random events**: on by default; off ends the current event and its effects.
+- **Duck's Uncertainty: events per run**: default level 2; level 1 = 2 events, 2 = 3, 3 = 5; fireworks and parades don't count.
+- **Death Wraith System**: on by default; off stops spawning wraiths and clears the saved wraith record.
+- **Dragon Set: Double-tap Dash**: on by default.
+- **Wild Horn: Use Wolf Model**: on by default.
 
-[tip] When on, crates work as cover but also block your shots; with many crates in long modes it changes arena tactics a lot.
-
-#### infiniteHellBossesPerWave
-- 3 · 1-10 · Bosses per wave in Infinite Hell
-
-#### bossStatMultiplier
-- 1.0 · 0.1-10 · global Boss stats (health, damage, reaction speed; damage caps at 3x)
-
-#### bossHealthPercent
-- 100 · 10-200 (%) · Boss max health only, for newly spawned Bosses; multiplies with bossStatMultiplier
-
-#### milestoneRestBonusSeconds
-- 30 · 0-120 · extra rest every 5 waves; 0 disables it
-
-#### modeDEnemiesPerWave
-- 3 · 1-10 · enemies per wave in From Scratch
-
-#### disabledBosses
-- [] · Boss name list · disabled Bosses (also set via the Boss Filter UI)
-
-#### bossInfiniteHellFactors
-- {} · Boss:multiplier · Infinite Hell weight per Boss; the Boss Filter's "Hell Factors" levels are 0.2 / 0.5 / 1.0 / 1.5 / 2.0
-
-#### enableDragonDash
-- true · true/false · dash for the Dragon Descendant / Skyburner Dragon Lord sets
-
-#### achievementHotkey
-- L · ModConfig dropdown: L / K / J / H / G / Y / U / O / P / F5 / F6 / F7 / F8 / None; the config file stores the `KeyCode` integer
-- Achievement panel hotkey; "None" stores `0` (right-click the Achievement Medal instead)
-
-#### useWolfModelForWildHorn
-- true · true/false · Wild Horn mount uses the wolf model
-
-#### enableDeathWraithSystem
-- true · true/false · Death Wraith system; off stops recording/spawning and clears the saved wraith record
-
-#### enableMutators
-- true · true/false · per-run mutators; off skips the roll (Zombie Mode is never affected)
-
-#### mutatorCount
-- 3 · 1-10 · mutators drawn per run
-
-#### randomEventsEnabled
-- true · true/false · Duckov Chance master switch; off ends the current event and its effects, on restarts the timer
-
-#### randomEventsFrequency
-- 2 · 1-3 (low / mid / high) · max events per run: `2` / `3` / `5`; fireworks and parades don't count
-- Only the cap changes; the `45-75` second gap and one-event-at-a-time rule stay
-
-#### modeGAbandonHotkey
-- K · same keys as the achievement hotkey · abandon a Fate Echo run; "None" stores `0`
-
+#### Hotkeys
+- **Achievement panel hotkey**: default L; choose L / K / J / H / G / Y / U / O / P / F5-F8 or None.
+- With no hotkey, right-click the Achievement Medal to open the panel.
+- **Fate Echo: abandon hotkey**: default K, same choices.
 
 ### Recommended Adjustments
-- Faster pace: `waveIntervalSeconds` to `5-8`.
-- Harder: `bossStatMultiplier` to `1.5-2.0`.
-- Manual pacing: enable `useInteractBetweenWaves`.
-- From Scratch too easy: `modeDEnemiesPerWave` to `5-8`.
-- Infinite Hell too crowded: `infiniteHellBossesPerWave` to `1-2`.
-- No extra rest every 5 waves: `milestoneRestBonusSeconds` to `0`.
+- Faster pace: Wave Interval to 5-8 seconds.
+- Harder: Boss stat multiplier to 1.5-2.0.
+- Manual pacing: turn on "Start the next wave manually at the signpost".
+- From Scratch too easy: enemies per wave to 5-8.
+- Infinite Hell too crowded: bosses per wave to 1-2.

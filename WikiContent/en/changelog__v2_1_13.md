@@ -1,10 +1,7 @@
 ## v2.1.13
 
-### Release Date
+### Release date
 - 2026-02-23
 
-### Summary
-- Mode E spawns Courier Awen at the start area.
-
-### Source Commit Subjects
-- Version commit: 2.1.13
+### New
+- Courier Awen now appears at the Faction War start area.

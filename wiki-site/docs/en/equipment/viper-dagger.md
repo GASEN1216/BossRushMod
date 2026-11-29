@@ -10,7 +10,9 @@
 
 ## Role
 
-A **poison short blade**: 5 consecutive hits detonate venom stacks for a share of those hits' damage plus a cut of the target's max HP (up to 400), so a stronger dagger and a tougher target mean a bigger burst. Close-quarters rapid strikes.
+A **poison short blade**: 5 consecutive hits detonate venom for 20% of those hits' damage plus 5% of the target's max HP (up to 400).
+
+A stronger dagger and a tougher target mean a bigger burst; built for fast close-range strikes.
 
 - **Type**: Melee / **Quality**: 5 / **Element**: Poison
 - **Drop**: 20% from the Warden (works on vanilla maps too) / Dingdang's Shop (Affinity 5, stock 1)

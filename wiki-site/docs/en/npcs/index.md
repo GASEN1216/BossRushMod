@@ -4,7 +4,7 @@ Three regular companions with their own services and affinity stories, plus the 
 
 ## Names and Vision
 
-Vanilla rules: names show in dialogue, shops and interactions; on raid maps they follow your line of sight (not at base).
+- Same as vanilla: on raid maps they fade in and out with your line of sight (not at base).
 
 ## The Cast
 
@@ -28,29 +28,22 @@ Vanilla rules: names show in dialogue, shops and interactions; on raid maps they
 
 ## Sky Islands & Raid-Map Residents
 
-- **Qinglan Archipelago (six residents)** — Qinghe, Weibai, Fuzhou, Miantai, Zheling and the Silent Bell Keeper: chat, gifts, Lv.10 affinity, Wedding Chapel, single-spouse marriage (see Sky Islands · Qinglan Archipelago).
-  - **Fuzhou** (Cloudrise Dock) — Lv.3 opens Fuzhou's Departure Supplies: **Headmaster's Roll-Call Ledger** 20,000, **License to Pass the Buck** 18,000 (still sold after marriage and at the dock workbench)
+- **Qinglan Archipelago (six residents)** — Qinghe, Weibai, Fuzhou, Miantai, Zheling and the Silent Bell Keeper: chat, gifts, marriage (see Sky Islands · Qinglan Archipelago).
+  - **Fuzhou** (Cloudrise Dock) — Lv.3 sells **Headmaster's Roll-Call Ledger** 20,000 and **License to Pass the Buck** 18,000; same shop at the dock workbench
   - **Silent Bell Keeper** (Homecoming Bell Court) — Lv.5 trades seashells for **Bell Keeper's Metronome** and **Hushbell Ward** (at base after marriage)
   - **Zheling** (Mirrorwater Temple) — rests for the rest of the raid after a challenge
 - **Tidegate · Old Zha** — chat, gifts, Lv.10 affinity, marriage (see Tidegate)
 - **Last Shift Yard · Yu Xiang** — Hidden Warehouse ticket inspector who drives the yard's story (see Last Shift Yard)
 
-The spawn table below covers Dingdang, Yu Zhi and Awen.
-
 ## Affinity System
 
-Dingdang, Yu Zhi, the six island residents and Old Zha (not Awen):
-
-- 10 levels from chats + gifts (2 gifts a week per NPC)
-- Each level unlocks services, discounts or stories
-- Max Affinity = propose with a Diamond Ring
-- -2 per idle day, none at max level
-
-See Affinity and Marriage for details.
+- Dingdang, Yu Zhi, the six island residents and Old Zha have affinity: 10 levels from chats and gifts, 2 gifts a week per NPC.
+- Each level unlocks services, discounts or stories; at max, propose with a Diamond Ring.
+- -2 per idle day, none at max level. See Affinity and Marriage.
 
 ## Where Do They Show Up?
 
-- **Normal Maps** — All three
+- **Normal Maps** — Dingdang, Yu Zhi and Awen
 - **Wedding Chapel** — Your spouse (not Awen)
 - **Standard / From Scratch** — Awen + one of Dingdang or Yu Zhi (random; married NPCs excluded)
 - **Faction War / Blood Hunt** — All three, plus a **Mystery Merchant** with categorized shops

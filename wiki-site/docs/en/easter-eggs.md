@@ -4,7 +4,8 @@ Things the Mod never tells you, dug up so far:
 
 ## "My child, protect me!"
 
-When the Skyburner Dragon Lord's health bottoms out it doesn't fall; it rises and shouts **"My child, protect me!"** A Dragon Descendant drops in and answers: **"Father!"** The first custom Boss is the final Boss's kid, and nothing warns you.
+- When the Skyburner Dragon Lord's health bottoms out it doesn't fall; it rises and shouts **"My child, protect me!"**
+- A Dragon Descendant drops in and answers: **"Father!"** The first custom Boss is the final Boss's kid.
 
 ## That drawing — never give it back
 
@@ -37,7 +38,8 @@ Buy one particular ammo type **10 times** in a single visit to the arena ammo sh
 
 ## Dingdang and Yu Zhi already knew each other
 
-Push both affinity lines and the story pieces it together: Yu Zhi came out of **J-Lab**, the lab that created Dingdang; when other goblins bullied him, she was the one who slipped him food and patched him up.
+- Push both affinity lines and the story pieces it together: Yu Zhi came out of **J-Lab**, the lab that created Dingdang.
+- When other goblins bullied him, she was the one who slipped him food and patched him up.
 
 ::: tip
 There are more not written here. Whatever you find is yours.

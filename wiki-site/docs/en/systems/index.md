@@ -35,7 +35,7 @@ What happens after the arena: loot, gear, hatchlings, story. Grouped by **what y
 ## Tuning the mod
 
 - **Boss Filter** — Ctrl+F10 to ban a boss or tune its Infinite Hell weight
-- **Configuration** — Every tunable knob and hot-reload
+- **Configuration** — Every tunable setting; changes apply right away
 
 ::: tip
 New here? Start with "Loot & Rewards" and the "Mutator System". Base systems can wait until your first relic souls and eggs drop.

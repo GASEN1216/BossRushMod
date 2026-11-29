@@ -1,16 +1,18 @@
 ## v1.9.7
 
-### Release Date
+### Release date
 - 2025-12-28
 
-### Summary
-- Courier Awen and the courier service take shape; Dragon Descendant and the Dragon Set arrive; localization, boss-pool UI, transport UI and loot detection improve.
+### New
+- **Courier Awen**: a new NPC with a courier service; he quacks when you open it.
+- **Dragon Descendant**: a new Boss with a second phase that always throws incendiaries at your feet.
+- **Dragon Set**: protects against cold and drops at full durability.
+- "Zero Challenge" added to the map transport screen.
 
-### Source Commit Subjects
-- New Courier Awen and courier service: quacks when opened; closing without Send no longer loses items.
-- New Dragon Descendant Boss (phase 2 counters and audio; incendiaries always land at enemy feet).
-- New Dragon Set: cold protection, drops at full durability.
-- "Zero Challenge" added to the map transport UI; overlap fixed.
-- Crown drop rate lowered to match vanilla.
-- Localization switched to the official API.
-- Banner shows the filtered Boss count; Boss Pool UI improved; loot detection no longer stutters.
+### Changes
+- The Crown drop rate is lowered to match vanilla.
+- After filtering the Boss pool, the banner shows the right Boss count.
+
+### Fixes
+- Closing the courier screen without pressing Send no longer loses your items.
+- The transport screen no longer overlaps, and Boss drops no longer cause stutter.

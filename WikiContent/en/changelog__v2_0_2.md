@@ -1,11 +1,10 @@
 ## v2.0.2
 
-### Release Date
+### Release date
 - 2026-01-06
 
-### Summary
-- Spawner cleanup no longer removes lights; Awen roams official maps.
+### New
+- Courier Awen now shows up on official maps and wanders around.
 
-### Source Commit Subjects
-- Destroying a spawner no longer clears scene lights.
-- Courier Awen spawns and wanders on official maps.
+### Fixes
+- Clearing spawners no longer turns off the scene's lights.

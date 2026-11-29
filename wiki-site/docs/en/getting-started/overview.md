@@ -48,5 +48,5 @@ Full Chinese + English: items, dialogue, UI, encyclopedia.
 ## Compatibility
 
 - Steam Workshop one-click install
-- No game files modified (Harmony patches)
+- No game files modified
 - After game updates, check the release notes for compatibility

@@ -4,7 +4,9 @@ Totem: enemies you hit get a ticking bomb overhead, and it moves to whoever the 
 
 ### Where to get it
 
-Fuzhou at Cloudrise Dock, Sky Islands, affinity Lv.3: Fuzhou's Departure Supplies, 18,000, one in stock per shop session. Still sold at base after marriage; when Fuzhou is away, the dock workbench's Shop sells it with the same requirement.
+Fuzhou at Cloudrise Dock, Sky Islands, affinity Lv.3: Fuzhou's Departure Supplies, 18,000, one in stock per visit.
+
+Still sold at base after marriage; when Fuzhou is away, the dock workbench's Shop sells it with the same requirement.
 
 Excluded from general random loot pools.
 

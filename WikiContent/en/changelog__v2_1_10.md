@@ -1,10 +1,7 @@
 ## v2.1.10
 
-### Release Date
+### Release date
 - 2026-02-16
 
-### Summary
-- Mode E enemy spawn points and player start points added.
-
-### Source Commit Subjects
-- Version commit: 2.1.10
+### Changes
+- Faction War gets its own enemy spawn points and player start points.

@@ -14,34 +14,23 @@ The endless version of Standard: Bosses get stronger every wave. **No end, no cl
 
 ## Entry
 
-- **BossRush Ticket** + open the **War Writ** at the arena signpost and pick the "Infinite Hell" lineup
+- Bring a **BossRush Ticket** into the arena and pick the "Infinite Hell" lineup in the **War Writ** at the signpost.
 
 ## Core Rules
 
-- **Bosses/wave**: 3 (adjustable 1-10 in config)
-- **Waves**: unlimited, until you fall
-- **Clear condition**: none
-- **Boss scaling**: +2% HP and damage per wave, linear: 1.00× on wave 1, 1.98× on wave 50, 2.98× on wave 100
-- **Loot crates**: none; cash only
-- **Cash pool**: Boss kills add to a total shown on the signpost
-
-## Cash Pool & Rewards
-
-Every Boss kill adds its value to the cash pool. Cash pickups within 2m fly to you; farther ones you walk over to.
+- **3 Bosses per wave** (adjustable 1-10 in settings), **unlimited waves** until you fall.
+- **+2% Boss HP and damage per wave**, linear: 1.98× on wave 50, 2.98× on wave 100.
+- **No loot crates**: every Boss kill adds its value to the cash pool, shown on the signpost.
+- Cash within 2m flies to you, farther cash you walk over to; the signpost adds an ammo shop.
 
 ### Milestone Rewards
 
 - **Every 5 waves** — 1 high-quality item (Q5+, prefers value ≥ 10,000)
-- **Every 100 waves** — Crown(s) + cash, growing exponentially:
-  - Wave 100: 1 Crown + 10M cash
-  - Wave 200: 2 Crowns + 20M cash
-  - Wave 300: 4 Crowns + 40M cash
-  - Wave 400: 8 Crowns + 80M cash
-  - Then Crowns ×2, cash ×2 each time
-
-## Signpost Features
-
-Adds an ammo shop, the current cash pool total and the current wave.
+- **Every 100 waves** — Crown(s) + cash, doubling each time:
+- **Wave 100** — 1 Crown + 10M cash
+- **Wave 200** — 2 Crowns + 20M cash
+- **Wave 300** — 4 Crowns + 40M cash
+- **Wave 400** — 8 Crowns + 80M cash, then doubling on
 
 ## Achievements
 
@@ -52,10 +41,10 @@ Adds an ammo shop, the current cash pool total and the current wave.
 
 ## Tips
 
-- +2% per wave **adds up**: 2.98× by wave 100, so keep your kill pace early
-- No loot crates: **come fully geared**; milestone rewards are the only upgrades
-- Use the Boss Filter to tune out the Bosses you hate most
-- Timed random events roll here: a Blood Moon buffs every enemy for a while, so play safe; Golden Duck Rain is free cash, and cash flies to you here. See the "Random Events" page
+- Keep your kill pace early; Bosses only get tankier.
+- No loot crates: **come fully geared**; milestone rewards are the only upgrades.
+- Use the Boss Filter to tune out the Bosses you hate most.
+- Timed random events roll here: hide from a Blood Moon, and Golden Duck Rain cash flies straight to you.
 
 ::: tip
 See the Infinite Hell & From Scratch strategy guide for detailed tips.

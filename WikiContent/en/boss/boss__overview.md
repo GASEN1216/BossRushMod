@@ -4,35 +4,38 @@ Custom Bosses have their own skills, phases and exclusive loot. For the Sky Isla
 
 ### Fog of War and Stealth
 
-On raid maps, custom Bosses (including the Sandstorm Champion's sand clouds and eye lights) show and hide with your vision; entering vision doesn't end a Phantom Witch stealth skill early.
+- On raid maps, custom Bosses show and hide with your vision; entering vision doesn't break a Phantom Witch's stealth.
 
 ### The Roster
 
-- **Dragon Descendant** — 500 HP, mid difficulty. Drops: Crimson Dragon Helm, Flame Scale Armor, Dragon's Breath
-- **Skyburner Dragon Lord** — 800 HP, **highest difficulty**. Drops: Dragon King's Crown, Dragon King's Scale Mail, Cloud Soar I, Reverse Scale, Inferno Emperor's Realm-Breaking Halberd, Skyburner Dragon Cannon
-- **Phantom Witch** — 1000 HP, high difficulty. Blink + scythe + Curse Realm + summoning. Drops: Soulreaper's Requiem
+- **Dragon Descendant** (500 HP): entry boss; the first lethal hit locks it at 1 HP, then it revives at 50% enraged. Drops Crimson Dragon Helm, Flame Scale Armor, Dragon's Breath.
+- **Skyburner Dragon Lord** (800 HP): final boss, 7 skills, two phases, summons a Descendant at 1 HP.
+- Dragon Lord drops: Dragon King's Crown, Dragon King's Scale Mail, Cloud Soar I, Reverse Scale, Inferno Emperor's Realm-Breaking Halberd, Skyburner Dragon Cannon.
+- **Phantom Witch** (1000 HP): stealth blinks, scythe, Curse Realm, summons. Drops Soulreaper's Requiem.
 
 ### Official Map and Boss Pool: Eclipse Bloom
 
-- **Eclipse Bloom** (7,500 base HP) — Follow Jeff's quest to Experimental Area 37 (guaranteed while active, ~30% per raid afterwards; dying abandons the intro, re-accept anytime) or meet it in compatible Boss pools.
-- Break its four petals with guns or melee to open safe gaps; at 60% HP the crown rotates, at 25% the core attacks directly. Every kill awards 1 **Residual Sun Shield Shard**.
+- **Eclipse Bloom** (7,500 base HP): follow Jeff's quest to Experimental Area 37, guaranteed while active, ~30% per raid afterwards; also in compatible wave-mode Boss pools.
+- Break its four petals to open safe gaps; from 60% HP the crown rotates, at 25% the core attacks directly. Every kill awards 1 **Residual Sun Shield Shard**.
 
 ### Resistances and Weak Spots
 
-Multipliers are in each boss page's Base Stats: 1 is normal, below 1 resisted, above 1 extra. Two traps: fire on the Dragon Descendant and Skyburner Dragon Lord is healed back the next frame, so fire weapons do nothing; the Phantom Witch is built on the vanilla ghost, so physical barely scratches her, fire and poison do nothing, ice and Psionic land in full.
+- Multipliers are in each boss page's Base Stats: 1 is normal, below 1 resisted, above 1 extra.
+- Fire on the Dragon Descendant and Skyburner Dragon Lord heals right back, so fire weapons do nothing.
+- Physical barely scratches the Phantom Witch, fire and poison do nothing, ice and Psionic land in full.
 
 ### When Do Wave Bosses Appear?
 
-- **Standard** — At the start it tries to place the Four Horsemen, Koko Koko, Dragon Descendant and Skyburner Dragon Lord beyond the first 20 candidate positions; short pools, too few ordinary Bosses or filtering can defeat this. The Phantom Witch is not excluded
-- **Infinite Hell** — Weighted draws from enabled Bosses from wave 1, no 20-wave exclusion
-- **From Scratch** — No Bosses for waves 1-5; waves 6-10 exclude heavy hitters (the Phantom Witch isn't on that list); full pool from wave 11
-- **Faction War** — Dragon Descendant max 1/session, Dragon Lord doesn't appear, Phantom Witch in normal draw
-- **Blood Hunt** — Same as Faction War; dead Bosses auto-replaced
-- **Black Market Duck Cup** — All three in the pool, at most one each per team: Dragon Descendant 1500 power, Phantom Witch 500, Skyburner Dragon Lord 2000 (triple health). You watch from the stands while they fight the other team's bosses
+- **Standard**: the Four Horsemen, Koko Koko, Dragon Descendant and Skyburner Dragon Lord are pushed past position 20 when possible; short pools or filtering can defeat this. The Phantom Witch is not excluded.
+- **Infinite Hell**: weighted draws from enabled Bosses from wave 1.
+- **From Scratch**: no Bosses for waves 1-5; waves 6-10 exclude heavy hitters (not the Phantom Witch); full pool from wave 11.
+- **Faction War**: Dragon Descendant max 1/session, Dragon Lord doesn't appear, Phantom Witch in normal draw.
+- **Blood Hunt**: same as Faction War; dead Bosses are auto-replaced.
+- **Black Market Duck Cup**: all three in the pool, at most one each per team; power Dragon Descendant 1500, Phantom Witch 500, Skyburner Dragon Lord 2000 (triple health).
 
 ### Boss Filter
 
-**Ctrl+F10** opens the Boss Filter: disable specific Bosses, or adjust their Infinite Hell spawn weights.
+- **Ctrl+F10** opens the Boss Filter: disable specific Bosses, or adjust their Infinite Hell spawn weights.
 
 ### Achievements
 

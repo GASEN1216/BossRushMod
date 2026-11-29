@@ -10,7 +10,9 @@
 
 ## Role
 
-A **summoner melee staff** with modest personal damage; right-click drops 3 soul warriors into the enemy pack **6m ahead of your aim**. They soak fire and detonate when they fade or fall. The skill is where and when you throw them.
+A **summoner melee staff** with modest personal damage; right-click drops 3 soul warriors **6m ahead of your aim**.
+
+They soak fire and detonate when they fade or fall, so where and when you throw them matters.
 
 - **Type**: Melee / **Quality**: 5
 - **Drop**: 20% from Big Xing (works on vanilla maps too) / Dingdang's Shop (Affinity 5, stock 1)

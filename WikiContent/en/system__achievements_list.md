@@ -1,7 +1,8 @@
 ## Achievement List
 
 ### Overview
-The mod contains 46 achievements in 9 categories, each paying cash. Press L (default, configurable) for the achievement panel.
+- The mod contains 46 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
+- (Standard+) means a War Writ challenge of Standard or higher.
 
 [tip] Hidden achievements don't appear in the panel until unlocked.
 
