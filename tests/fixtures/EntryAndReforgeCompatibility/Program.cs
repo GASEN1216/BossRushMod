@@ -101,6 +101,7 @@ internal static class Program
         }
         BoundSnap();
         Pity();
+        FullMagnitudePrice();
     }
     private static int FindSeed(float lo, float hi, double pityDrawMin = 0.01)
     {
@@ -167,20 +168,35 @@ internal static class Program
         var entry = item.Variables.GetEntry(ReforgeSystem.GetPityKey(key, type));
         return entry == null ? -1f : entry.Value;
     }
-    // 夹具物品价值恒为 100：投 200 = 100 × 200 / (200 × 100)，保底进度每次正好 +1
-    private static ReforgeResult ReforgeOnce(Item item, float chance, int money = 200)
+    // 夹具物品价值恒为 100：投 80 = 100 × 80 / (80 × 100)，保底进度每次正好 +1
+    private static ReforgeResult ReforgeOnce(Item item, float chance, int money = 80)
     {
         var result = ReforgeSystem.Reforge(item, money, "test", chance);
         Check(result.Success, "reforge succeeds");
         return result;
     }
+    private static void FullMagnitudePrice()
+    {
+        // 2026-11-29 幅度拉满固定为 1 倍物品价值，所有物品一样，不低于手续费；投入按占拉满的比例补齐
+        Check(ReforgeSystem.FULL_MAGNITUDE_VALUE_MULTIPLIER == 1f, "full magnitude costs 1x value");
+        Check(ReforgeSystem.GetFullMagnitudeCost(40000f) == 40000 && ReforgeSystem.GetFullMagnitudeCost(10200f) == 10200, "full magnitude equals item value");
+        Check(ReforgeSystem.GetFullMagnitudeCost(500000f) == 500000, "expensive gear is not marked up");
+        Check(ReforgeSystem.GetFullMagnitudeCost(50f) == ReforgeSystem.MIN_REFORGE_COST, "full magnitude never drops below the bench fee");
+        Check(ReforgeSystem.GetFullMagnitudeCost(0f) == 10000 && ReforgeSystem.GetFullMagnitudeCost(float.NaN) == 10000 && ReforgeSystem.GetFullMagnitudeCost(-3f) == 10000, "invalid value falls back to the 10000 baseline");
+        Check(Math.Abs(ReforgeSystem.MagnitudeFill(400, 40000f) - 0.01f) < 1e-6f, "bench fee fills 1%");
+        Check(Math.Abs(ReforgeSystem.MagnitudeFill(20000, 40000f) - 0.5f) < 1e-6f, "half the value fills half");
+        Check(ReforgeSystem.MagnitudeFill(40000, 40000f) == 1f && ReforgeSystem.MagnitudeFill(1000000, 40000f) == 1f, "full and over-full both fill 100%");
+        Check(ReforgeSystem.MagnitudeFill(0, 40000f) == 0f && ReforgeSystem.MagnitudeFill(-5, 40000f) == 0f, "no investment fills nothing");
+        Check(ReforgeSystem.MagnitudeFill(100, 50f) == 1f, "cheap gear is full at the bench fee");
+    }
     private static void Pity()
     {
-        // 2026-11-27 顶格保底：进度按幅度投入推进（累计满物品价值 200 倍必中、单次最多 25），推进后为 x 时额外 (x/100)^2
-        Check(ReforgeSystem.PITY_GUARANTEE_PROGRESS == 100f && ReforgeSystem.PITY_GUARANTEE_VALUE_MULTIPLIER == 200f && ReforgeSystem.PITY_MAX_STEP == 25f, "pity constants");
-        Check(Math.Abs(ReforgeSystem.GetPityStep(400, 40000f) - 0.005f) < 1e-7f, "minimum price (1/100 of value) barely moves pity");
-        Check(Math.Abs(ReforgeSystem.GetPityStep(40000, 40000f) - 0.5f) < 1e-5f, "investing 1x value adds 0.5");
-        Check(Math.Abs(ReforgeSystem.GetPityStep(400000, 40000f) - 5f) < 1e-4f, "investing 10x value adds 5");
+        // 2026-11-27 顶格保底：进度按幅度投入推进，推进后为 x 时额外 (x/100)^2；2026-11-29 起累计满物品价值 80 倍必中
+        // （幅度拉满 1 倍价值，连洗 80 次），单次封顶 25 只在超额投入时生效
+        Check(ReforgeSystem.PITY_GUARANTEE_PROGRESS == 100f && ReforgeSystem.PITY_GUARANTEE_VALUE_MULTIPLIER == 80f && ReforgeSystem.PITY_MAX_STEP == 25f, "pity constants");
+        Check(Math.Abs(ReforgeSystem.GetPityStep(400, 40000f) - 0.0125f) < 1e-6f, "minimum price (1/100 of value) barely moves pity");
+        Check(Math.Abs(ReforgeSystem.GetPityStep(40000, 40000f) - 1.25f) < 1e-5f, "full magnitude (1x value) adds 1.25, so 80 full reforges guarantee it");
+        Check(Math.Abs(ReforgeSystem.GetPityStep(400000, 40000f) - 12.5f) < 1e-4f, "investing 10x value adds 12.5");
         Check(ReforgeSystem.GetPityStep(2000000, 40000f) == 25f && ReforgeSystem.GetPityStep(20000000, 40000f) == 25f, "step caps at 25 (at least 4 reforges)");
         Check(ReforgeSystem.GetPityStep(0, 40000f) == 0f && ReforgeSystem.GetPityStep(-5, 40000f) == 0f, "no investment, no progress");
         Check(ReforgeSystem.GetPityStep(100, 0f) == 0f && ReforgeSystem.GetPityStep(100, float.NaN) == 0f, "invalid item value adds nothing");
@@ -241,15 +257,15 @@ internal static class Program
                 Check(PityValue(item, "Damage", type) == 0, "pity hit resets the counter");
                 Check(ReforgeUIManager.Reveal("Damage", 10f, 15f, 5f)[1], "pity Max gets the same best-bound reveal");
 
-                // 钱花够：单次投满物品价值 50 倍推进 25，进度 75 时这一次必中；最低价只涨 0.005
+                // 超额投入（界面拉满只到 1 倍价值，这里直接传）：单次投 20 倍价值推进到封顶 25，进度 75 时这一次必中；最低价只涨 0.0125
                 var rich = Make("Damage", 10f, type); rich.Prefab = Make("Damage", 10f, type);
                 rich.SetFloat(ReforgeSystem.GetPityKey("Damage", type), 75f);
-                Check(Math.Abs(ReforgeOnce(rich, 0f, 5000).ModifiedStats[0].NewValue - 15f) < 0.0001f, "big investment fills pity in 4 reforges");
+                Check(Math.Abs(ReforgeOnce(rich, 0f, 2000).ModifiedStats[0].NewValue - 15f) < 0.0001f, "big investment fills pity in 4 reforges");
                 Check(PityValue(rich, "Damage", type) == 0, "big-investment pity hit resets");
                 ReforgeOnce(rich, 1f, 1);
-                Check(Math.Abs(PityValue(rich, "Damage", type) - 0.005f) < 1e-7f, "minimum investment adds only 0.005: " + PityValue(rich, "Damage", type));
+                Check(Math.Abs(PityValue(rich, "Damage", type) - 0.0125f) < 1e-6f, "minimum investment adds only 0.0125: " + PityValue(rich, "Damage", type));
                 rich.SetFloat(ReforgeSystem.GetPityKey("Damage", type), 50f);
-                ReforgeOnce(rich, 1f, 2500);
+                ReforgeOnce(rich, 1f, 1000);
                 Check(PityValue(rich, "Damage", type) == 62.5f, "mid investment adds proportionally");
 
                 // 后坐力越低越好：保底给 Min

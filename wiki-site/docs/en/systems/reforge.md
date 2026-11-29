@@ -36,18 +36,12 @@ Dingdang also runs a separate service called **Affix Forging**: reforging change
 
 ## How much money to invest
 
-On top of the bench fee you can **invest extra money** to favor larger changes. The
-curve scales with **multiples of the item's value**, not with an absolute amount:
+On top of the bench fee you can **invest extra money** to favor larger changes. The magnitude slider tops out at **1x the item's value** for every item, and at the top the magnitude factor is always **100%**. Below that it scales in proportion: invest 0.5x and you close half the gap to 100%.
 
-- Invest **1x** the item's value → roughly **+10%** to the magnitude factor
-- Invest **10x** → roughly **+30%**
-- Invest **100x** → roughly **+100%**
-
-So the returns fall off fast: going from 1x to 10x costs ten times the money and buys twenty
-percentage points. The money you put in also builds pity progress, see "Stat Change Range" below.
+Pushing benefit tendency all the way costs another **0.5x** the item's value, so with both sliders maxed one Reforge costs at most **1.5x** the item's value. Money put into magnitude also builds pity progress (tendency money doesn't), see "Stat Change Range" below.
 
 ::: tip
-In practice: to farm Max, put in 1x-5x the item's value each time with benefit tendency maxed, and a stat hits its best limit in about three to eight Reforges. Paying only the bench fee can still roll Max, but that is mostly luck and takes many tries.
+In practice: to farm Max, max the magnitude slider. A stat hits its best limit in about twenty Reforges on average and by the 80th at the latest. For a weapon worth 40,000 with both sliders maxed, all 6 stats take about 32 Reforges and 1.9 million, plus the Cold Quench Fluid to lock them. Paying only the bench fee can still roll Max, but that is mostly luck and takes many tries.
 :::
 
 ## Reforge Results
@@ -63,7 +57,7 @@ In practice: to farm Max, put in 1x-5x the item's value each time with benefit t
 - Each stat stays within **50%-150%** of its original value. Stats that start at 0 stay within **±0.25**; armor stays within **±1** of its original value.
 - When a roll lands in the top magnitude band (the top 1%), the stat goes straight to its cap or floor and shows a "Max" or "Min" tag. The more money you invest, the more often that happens, but luck alone rarely maxes a stat; pity below does most of the work.
 - The numbers in the Reforge panel, the bracketed change and the Max / Min tags only look at the item itself. Bonuses or penalties from attachments on a gun are left out; the item details in your inventory still show the real value with attachments.
-- **Pity**: each stat builds its own pity progress while it misses its best limit (Max where higher is better, Min for stats like recoil where lower is better). Progress comes from the money you invest: once a stat's total reaches **200x** the item's value, it lands on its best limit. One Reforge adds at most a quarter, so it takes at least 4; paying only the bench fee barely moves it. The higher the progress, the better the odds the next Reforge lands right on it, about 25% at the halfway mark. Progress resets once it lands; locked stats are skipped and their progress stays put. Pity always gives the good end, whatever your benefit tendency. Gear reforged before this update starts from 0 and keeps its current values.
+- **Pity**: each stat builds its own pity progress while it misses its best limit (Max where higher is better, Min for stats like recoil where lower is better). Progress comes from the money you put into magnitude: once a stat's total reaches **80x** the item's value, it lands on its best limit, which is 80 Reforges in a row with the magnitude slider maxed; paying only the bench fee barely moves it. The higher the progress, the better the odds the next Reforge lands right on it, about 25% at the halfway mark. Progress resets once it lands; locked stats are skipped and their progress stays put. Pity always gives the good end, whatever your benefit tendency. Gear reforged before this update starts from 0 and keeps its current values.
 - Lock a value you like with Cold Quench Fluid, or the next Reforge will roll it again.
 
 ## Cold Quench Fluid Lock
@@ -94,7 +88,7 @@ In practice: to farm Max, put in 1x-5x the item's value each time with benefit t
 ## Unlocking with Tempering Solvent
 - Locked the wrong stat? Carry **Tempering Solvent** and locked stats turn from gold to **blue** in the Reforge screen. Click one twice (the second click confirms) to spend 1 bottle and unlock it. The value stays and the stat can be reforged again.
 - One bottle per stat; if the bottle can't be taken, the stat is locked again so nothing is wasted.
-- Source: Dingdang's shop from Affinity Lv.4 (stock 3, refreshed each visit); Dingdang gives **2 bottles once at Affinity Lv.6**, and players already past Lv.6 receive them the next time they chat with him.
+- Source: Dingdang's shop from Affinity Lv.4 (restocked to 10 bottles each in-game day); Dingdang gives **2 bottles once at Affinity Lv.6**, and players already past Lv.6 receive them the next time they chat with him.
 
 ## Reforge Data Persistence
 - Reforge results are permanently saved on the equipment.
@@ -104,6 +98,7 @@ In practice: to farm Max, put in 1x-5x the item's value each time with benefit t
 ## Tips
 - Don't waste Reforge resources on temporary equipment. First decide which equipment you'll use long-term.
 - Reforge multiple times to find core stats first, then lock them with Cold Quench Fluid.
-- Think in **multiples**, not absolute cash: stop at 100x on valuable gear and spend the rest on more attempts.
+- To max a piece in fewer tries, max the magnitude slider: at half, pity builds half as fast and all 6 stats take about 60% more Reforges.
+- Tendency money doesn't build pity. If all you want is maxed stats, leaving tendency in the middle saves some money; maxing it means the stats that haven't capped yet mostly move the right way.
 - Affinity discounts cut long-term Reforge costs a lot, so build Affinity first. Note the same discount **also applies to affix forging**.
 - Settle the stats before you forge affixes. The other order works too, but fixing the numbers first makes it easier to judge whether a piece is worth investing in.

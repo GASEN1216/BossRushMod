@@ -98,16 +98,29 @@ def main():
         assert found, name
         return float(found.group(1))
     assert pity_const("PITY_GUARANTEE_PROGRESS") == 100, "进度满 100 必中"
-    assert pity_const("PITY_GUARANTEE_VALUE_MULTIPLIER") == 200, "累计投满物品价值 200 倍必中"
+    assert pity_const("PITY_GUARANTEE_VALUE_MULTIPLIER") == 80, "累计投满物品价值 80 倍必中（幅度拉满连洗 80 次）"
     assert pity_const("PITY_MAX_STEP") == 25, "单次最多推进 1/4，至少洗 4 次"
     step_body = method(pity_file, "public static float GetPityStep(")
     assert "PITY_GUARANTEE_PROGRESS * moneyInvested / (PITY_GUARANTEE_VALUE_MULTIPLIER * itemValue)" in step_body, "步长按投入占物品价值的比例算"
     assert "Math.Min(step, PITY_MAX_STEP)" in step_body, "单次推进要封顶"
     assert "return ratio * ratio;" in method(pity_file, "public static float GetPityChance("), "保底概率按进度平方增长"
     assert "GetPityChance(progress + step)" in method(pity_file, "public static bool RollPity("), "抽签要算上本次推进，进度满 100 的这一次必中"
-    # 2026-11-27 价格曲线降到 1 / 10 / 100 倍物品价值（原 10 / 100 / 1000）
-    tiers = [re.search(r"public const float MONEY_BONUS_TIER%d_MULTIPLIER = ([0-9.]+)f;" % i, read("Integration/Reforge/ReforgeSystem.cs")) for i in (1, 2, 3)]
-    assert all(tiers) and [float(t.group(1)) for t in tiers] == [1, 10, 100], "幅度投入分段是 1 / 10 / 100 倍物品价值"
+    # 2026-11-29 幅度拉满固定为 1 倍物品价值（owner 选乙档；原为 1 / 10 / 100 倍价值的对数分段，拉满要 10~61 倍）：
+    # 概率按投入占拉满的比例补到 100%，界面滑块上限与核心读同一个拉满价
+    core_file = "Integration/Reforge/ReforgeSystem.cs"
+    core = read(core_file)
+    full_const = re.search(r"public const float FULL_MAGNITUDE_VALUE_MULTIPLIER = ([0-9.]+)f;", core)
+    assert full_const and float(full_const.group(1)) == 1, "幅度拉满是 1 倍物品价值"
+    assert "MONEY_BONUS_TIER" not in core and "MoneyBonus(" not in core, "旧的对数分段不能留着"
+    assert "float p = pItem + (1f - pItem) * MagnitudeFill(moneyInvested, itemValue);" in method(core_file, "public static float FinalProbability("), "拉满时概率恰为 100%"
+    assert "return Mathf.Clamp01((float)money / GetFullMagnitudeCost(itemValue));" in method(core_file, "public static float MagnitudeFill("), "投入按占拉满的比例算"
+    full_cost = method(core_file, "public static int GetFullMagnitudeCost(")
+    assert "Mathf.RoundToInt(itemValue * FULL_MAGNITUDE_VALUE_MULTIPLIER)" in full_cost and "Mathf.Max(GetBaseCost(itemValue), fullCost)" in full_cost, "拉满价按价值倍数算、不低于手续费"
+    ui_file = "Integration/Reforge/ReforgeUIManager_ComparisonAndState.cs"
+    slider_max = "optimalMagMaxSliderValue = Mathf.Max(baseCost, ReforgeSystem.GetFullMagnitudeCost(ReforgeSystem.GetItemValue(selectedItem)));"
+    for signature in ("private static void ResetUIState(", "private static void UpdateUIStateKeepSlider("):
+        assert slider_max in method(ui_file, signature), signature + " 滑块上限要读拉满价"
+    assert "CalculateMoneyForBonus" not in read(ui_file), "界面不能再按旧曲线逆算拉满"
     prefixes = re.findall(r'public const string PITY_\w+_PREFIX = "([^"]+)";', pity_src)
     assert len(prefixes) == 3, "三类属性各有计数前缀"
     tracking = method("Integration/Reforge/ReforgeSystem.cs", "public static bool IsRuntimeTrackingVariableKey(")

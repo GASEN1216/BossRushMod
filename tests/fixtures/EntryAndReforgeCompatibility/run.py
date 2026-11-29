@@ -33,12 +33,14 @@ def main():
     maps = "MapSelection/BossRushMapSelectionHelper.cs"
     code = ["using System; using System.Collections.Generic; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.Scenes; using Duckov.UI; using Duckov.Economy; using UnityEngine.EventSystems; using ItemStatsSystem; using ItemStatsSystem.Stats; namespace BossRush { public static partial class ReforgeSystem {"]
     source = (ROOT / core).read_text(encoding="utf-8-sig")
-    code += re.findall(r"(?:public|private) const float \w+ = [^;]+;", source)
+    code += re.findall(r"(?:public|private) const (?:int|float) \w+ = [^;]+;", source)
     code += [extract(core, sig) for sig in (
         "public static ReforgeResult Reforge(", "private static bool IsIntegerProperty(",
         "public static void GetPropertyValueBounds(", "public static float ClampToReforgeBounds(", "public static int RollSign(",
         "public static float RollMagnitude(", "public static bool IsValueAtUpperBound(",
-        "public static bool IsValueAtLowerBound(", "public static bool IsRuntimeTrackingVariableKey(")]
+        "public static bool IsValueAtLowerBound(", "public static bool IsRuntimeTrackingVariableKey(",
+        # 幅度拉满价（2026-11-29）：滑块上限与概率补齐都读它
+        "public static int GetBaseCost(float itemValue)", "public static int GetFullMagnitudeCost(", "public static float MagnitudeFill(")]
     # 顶格保底（2026-11-27）：常量与计数读写原样抽取
     pity = "Integration/Reforge/ReforgeSystem_Pity.cs"
     pity_source = (ROOT / pity).read_text(encoding="utf-8-sig")

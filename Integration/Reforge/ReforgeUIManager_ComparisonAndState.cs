@@ -15,68 +15,19 @@ namespace BossRush
 {
     public static partial class ReforgeUIManager
     {
-        private static int CalculateMoneyForBonus(float targetBonus, float itemValue)
-        {
-            if (targetBonus <= 0) return 0;
-            if (targetBonus >= 1.0f) return Mathf.RoundToInt(itemValue * ReforgeSystem.MONEY_BONUS_TIER3_MULTIPLIER);
-
-            float tier1 = itemValue * ReforgeSystem.MONEY_BONUS_TIER1_MULTIPLIER;
-            float tier2 = itemValue * ReforgeSystem.MONEY_BONUS_TIER2_MULTIPLIER;
-            float tier3 = itemValue * ReforgeSystem.MONEY_BONUS_TIER3_MULTIPLIER;
-
-            if (targetBonus <= 0.10f)
-            {
-                // B = 0.10 * (m / tier1) => m = B * tier1 / 0.10
-                return Mathf.RoundToInt(targetBonus * tier1 / 0.10f);
-            }
-            else if (targetBonus <= 0.30f)
-            {
-                // B = 0.10 + 0.20 * (logM - logT1) / (logT2 - logT1)
-                // (B - 0.10) / 0.20 = (logM - logT1) / (logT2 - logT1)
-                float t = (targetBonus - 0.10f) / 0.20f;
-                float logT1 = Mathf.Log10(tier1);
-                float logT2 = Mathf.Log10(tier2);
-                float logM = logT1 + t * (logT2 - logT1);
-                return Mathf.RoundToInt(Mathf.Pow(10f, logM));
-            }
-            else
-            {
-                // B = 0.30 + 0.70 * (logM - logT2) / (logT3 - logT2)
-                float t = (targetBonus - 0.30f) / 0.70f;
-                float logT2 = Mathf.Log10(tier2);
-                float logT3 = Mathf.Log10(tier3);
-                float logM = logT2 + t * (logT3 - logT2);
-                return Mathf.RoundToInt(Mathf.Pow(10f, logM));
-            }
-        }
-
         /// <summary>
         /// 重置UI状态（滑块、按钮、概率显示）
         /// </summary>
         private static void ResetUIState(long maxMoney)
         {
-            // 计算基础费用（物品价值的1/10，应用哥布林好感度折扣）
+            // 计算基础费用（物品价值的1/100，应用哥布林好感度折扣）
             int baseCost = selectedItem != null ? ReforgeSystem.GetDiscountedCost(selectedItem) : ReforgeSystem.MIN_REFORGE_COST;
 
             long optimalMagMaxSliderValue = maxMoney;
             if (selectedItem != null)
             {
-                float itemValue = ReforgeSystem.GetItemValue(selectedItem);
-                int rarity = selectedItem.Quality;
-                // 计算当前物品不用投钱时的原始概率
-                float pItem = ReforgeSystem.BASE_PROBABILITY * ReforgeSystem.RarityFactor(rarity) * ReforgeSystem.ValueFactor(itemValue);
-                // 需要的金钱加成才能达到100% (即1.0)
-                float requiredBonusToMax = 1.0f - pItem;
-
-                if (requiredBonusToMax <= 0)
-                {
-                    optimalMagMaxSliderValue = baseCost;
-                }
-                else
-                {
-                    int requiredMoney = CalculateMoneyForBonus(requiredBonusToMax, itemValue);
-                    optimalMagMaxSliderValue = Mathf.Max(baseCost, requiredMoney);
-                }
+                // 幅度拉满固定为物品价值的 FULL_MAGNITUDE_VALUE_MULTIPLIER 倍，不随品质与价值浮动（2026-11-29）
+                optimalMagMaxSliderValue = Mathf.Max(baseCost, ReforgeSystem.GetFullMagnitudeCost(ReforgeSystem.GetItemValue(selectedItem)));
             }
 
             // 重置滑块
@@ -104,28 +55,14 @@ namespace BossRush
         /// </summary>
         private static void UpdateUIStateKeepSlider(long maxMoney)
         {
-            // 计算基础费用（物品价值的1/10，应用哥布林好感度折扣）
+            // 计算基础费用（物品价值的1/100，应用哥布林好感度折扣）
             int baseCost = selectedItem != null ? ReforgeSystem.GetDiscountedCost(selectedItem) : ReforgeSystem.MIN_REFORGE_COST;
 
             long optimalMagMaxSliderValue = maxMoney;
             if (selectedItem != null)
             {
-                float itemValue = ReforgeSystem.GetItemValue(selectedItem);
-                int rarity = selectedItem.Quality;
-                // 计算当前物品不用投钱时的原始概率
-                float pItem = ReforgeSystem.BASE_PROBABILITY * ReforgeSystem.RarityFactor(rarity) * ReforgeSystem.ValueFactor(itemValue);
-                // 需要的金钱加成才能达到100% (即1.0)
-                float requiredBonusToMax = 1.0f - pItem;
-
-                if (requiredBonusToMax <= 0)
-                {
-                    optimalMagMaxSliderValue = baseCost;
-                }
-                else
-                {
-                    int requiredMoney = CalculateMoneyForBonus(requiredBonusToMax, itemValue);
-                    optimalMagMaxSliderValue = Mathf.Max(baseCost, requiredMoney);
-                }
+                // 幅度拉满固定为物品价值的 FULL_MAGNITUDE_VALUE_MULTIPLIER 倍，不随品质与价值浮动（2026-11-29）
+                optimalMagMaxSliderValue = Mathf.Max(baseCost, ReforgeSystem.GetFullMagnitudeCost(ReforgeSystem.GetItemValue(selectedItem)));
             }
 
             if (moneySlider != null)

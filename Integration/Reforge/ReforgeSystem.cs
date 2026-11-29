@@ -5,7 +5,7 @@
 //   管理装备重铸的核心算法，包括：
 //   - 概率p同时影响：是否修改 + 幅度大小
 //   - 基础概率由稀有度和物品价值决定（基准r=8,v=10000时p=0.20）
-//   - 金钱增益：基于物品价值的倍数（1倍+10%，10倍+30%，100倍+100%）
+//   - 幅度投入：从手续费到物品价值 1 倍（FULL_MAGNITUDE_VALUE_MULTIPLIER）按比例把 p 补到 100%，所有物品拉满都是这个价
 //   - 幅度抽取：u^expo（p越大expo越小，幅度越大）
 //   - 正负号由倾向滑块决定（0=必定负，1=必定正，0.5=各50%）
 //   - 每次从预制体原值重抽：一般属性 ±50%，原值为0时 ±0.25，护甲 ±1（GetPropertyValueBounds）
@@ -13,8 +13,8 @@
 //   - 整数属性（|值|≥2）保持整数
 //   - 每次重铸改动全部未固定的可重铸属性（概率p只决定幅度，不决定改不改）
 //   - 基础重铸费用为物品价值的1/100（最低 MIN_REFORGE_COST，再按哥布林好感度打折）
-//   - 顶格保底（ReforgeSystem_Pity.cs）：每条属性记一份进度，按幅度投入推进（累计满物品价值 200 倍必中，
-//     单次最多 1/4），推进后为 x 时额外有 (x/100)^2 概率直接取有利边界；顶格清零，固定的属性进度冻结
+//   - 顶格保底（ReforgeSystem_Pity.cs）：每条属性记一份进度，按幅度投入推进（累计满物品价值 80 倍必中，
+//     即幅度拉满连洗 80 次），推进后为 x 时额外有 (x/100)^2 概率直接取有利边界；顶格清零，固定的属性进度冻结
 // ============================================================================
 
 using System;
@@ -210,14 +210,12 @@ namespace BossRush
         private const float BASE_ITEM_VALUE = 10000f;
 
         /// <summary>
-        /// 金钱增益分段阈值（基于物品价值的倍数）
-        /// 原始曲线阈值为 0.1 / 1 / 10，2026-03 整体放大 100 倍到 10 / 100 / 1000（当时重铸在当前值上累加）。
-        /// 2026-11-27 降到 1 / 10 / 100：改成从出厂值重抽后，幅度 45% 拉到 50% 要投 5 倍物品价值、
-        /// 拉满要 200 多倍，玩家反馈几千万都洗不满。形状不变，同一加成所需投入为原来的 1/10。
+        /// 幅度拉满（p 补到 100%）所需投入：物品价值的这么多倍，所有物品一样；手续费到拉满之间按比例补。
+        /// 2026-11-27 之前是 1 / 10 / 100 倍价值的对数分段（更早是 10 / 100 / 1000），拉满要 10~61 倍价值，
+        /// 本身概率低的低档物品倍数反而最高：手续费 102 的包拉满约 40 万。2026-11-29 按玩家建议改成拉满 1 倍价值，
+        /// 加上倾向拉满（0.5 倍）一次最多 1.5 倍价值；顶格靠 ReforgeSystem_Pity.cs 的保底，拉满连洗 80 次必中。
         /// </summary>
-        public const float MONEY_BONUS_TIER1_MULTIPLIER = 1f;
-        public const float MONEY_BONUS_TIER2_MULTIPLIER = 10f;
-        public const float MONEY_BONUS_TIER3_MULTIPLIER = 100f;
+        public const float FULL_MAGNITUDE_VALUE_MULTIPLIER = 1f;
 
         /// <summary>
         /// 护甲类（FORCE_ABSOLUTE_RANGE_KEYS）每次重铸的最大绝对改变量：预制体值 ±1 档
@@ -325,55 +323,23 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 计算金钱增益：基于物品价值的倍数
-        /// 1倍物品价值 → +10%
-        /// 10倍物品价值 → +30%
-        /// 100倍物品价值 → +100%
+        /// 幅度拉满所需投入：物品价值 × FULL_MAGNITUDE_VALUE_MULTIPLIER，不低于手续费。
+        /// 重铸界面的幅度滑块上限与 MagnitudeFill 都读这里。
         /// </summary>
-        /// <param name="money">投入的金钱</param>
-        /// <param name="itemValue">物品价值（用于计算动态阈值）</param>
-        public static float MoneyBonus(int money, float itemValue)
+        public static int GetFullMagnitudeCost(float itemValue)
+        {
+            if (itemValue <= 0f || float.IsNaN(itemValue) || float.IsInfinity(itemValue)) itemValue = BASE_ITEM_VALUE;
+            int fullCost = Mathf.RoundToInt(itemValue * FULL_MAGNITUDE_VALUE_MULTIPLIER);
+            return Mathf.Max(GetBaseCost(itemValue), fullCost);
+        }
+
+        /// <summary>
+        /// 幅度投入占拉满的比例（0~1）：投一半钱就把剩下的概率补一半。
+        /// </summary>
+        public static float MagnitudeFill(int money, float itemValue)
         {
             if (money <= 0) return 0f;
-            if (itemValue <= 0) itemValue = BASE_ITEM_VALUE;
-
-            float m = (float)money;
-            float B;
-
-            // 动态阈值：基于物品价值的倍数
-            float tier1 = itemValue * MONEY_BONUS_TIER1_MULTIPLIER;  // 1倍物品价值
-            float tier2 = itemValue * MONEY_BONUS_TIER2_MULTIPLIER;  // 10倍物品价值
-            float tier3 = itemValue * MONEY_BONUS_TIER3_MULTIPLIER;  // 100倍物品价值
-
-            // 计算log阈值（用于分段计算）
-            float logTier1 = Mathf.Log10(tier1);
-            float logTier2 = Mathf.Log10(tier2);
-            float logTier3 = Mathf.Log10(tier3);
-
-            if (m <= tier1)
-            {
-                // 0 ~ 1倍物品价值：线性 0 → 0.10
-                B = 0.10f * (m / tier1);
-            }
-            else if (m <= tier2)
-            {
-                // 1倍 ~ 10倍物品价值：log分段 0.10 → 0.30
-                float logM = Mathf.Log10(m);
-                B = 0.10f + 0.20f * (logM - logTier1) / (logTier2 - logTier1);
-            }
-            else if (m <= tier3)
-            {
-                // 10倍 ~ 100倍物品价值：log分段 0.30 → 1.00
-                float logM = Mathf.Log10(m);
-                B = 0.30f + 0.70f * (logM - logTier2) / (logTier3 - logTier2);
-            }
-            else
-            {
-                // 超过100倍物品价值：上限1.00
-                B = 1.00f;
-            }
-
-            return Mathf.Clamp01(B);
+            return Mathf.Clamp01((float)money / GetFullMagnitudeCost(itemValue));
         }
 
         /// <summary>
@@ -417,12 +383,12 @@ namespace BossRush
 
         /// <summary>
         /// 计算最终概率p（用于判定是否修改 + 幅度抽取）
-        /// p = clamp(0, 1, p_item + B(m, itemValue))
+        /// p = clamp(0, 1, p_item + (1 - p_item) × 投入占拉满的比例)，拉满时 p 恰为 1
         /// </summary>
         public static float FinalProbability(int rarity, float itemValue, int moneyInvested)
         {
             float pItem = BASE_PROBABILITY * RarityFactor(rarity) * ValueFactor(itemValue);
-            float p = pItem + MoneyBonus(moneyInvested, itemValue);
+            float p = pItem + (1f - pItem) * MagnitudeFill(moneyInvested, itemValue);
             return Mathf.Clamp01(p);
         }
 
@@ -742,7 +708,7 @@ namespace BossRush
             float fr = RarityFactor(rarity);
             float fv = ValueFactor(itemValue);
             float pItem = BASE_PROBABILITY * fr * fv;
-            float bonus = MoneyBonus(moneyInvested, itemValue);
+            float bonus = (1f - pItem) * MagnitudeFill(moneyInvested, itemValue);
             float p = FinalProbability(rarity, itemValue, moneyInvested);
 
             // 格式：基础(稀有度×价值) + 金钱增益 = 最终概率

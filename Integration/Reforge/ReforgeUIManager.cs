@@ -1422,9 +1422,5 @@ namespace BossRush
             yield return null;
             AddPropertyLockIcons();
         }
-
-        /// <summary>
-        /// 计算达到指定金钱加成所需的金钱量（MoneyBonus的逆向计算）
-        /// </summary>
     }
 }

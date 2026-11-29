@@ -37,6 +37,10 @@ namespace UnityEngine
         public static float Floor(float v) { return (float)Math.Floor(v); }
         public static float Pow(float a, float b) { return (float)Math.Pow(a, b); }
         public static float Max(float a, float b) { return Math.Max(a, b); }
+        // 拉满价（2026-11-29）用到：与 Unity 同口径，RoundToInt 为 (int)Math.Round（四舍六入五成双）
+        public static int Max(int a, int b) { return Math.Max(a, b); }
+        public static int RoundToInt(float v) { return (int)Math.Round(v); }
+        public static float Clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
         public static float Clamp(float v, float a, float b) { return Math.Max(a, Math.Min(v, b)); }
         public static bool Approximately(float a, float b) { return Math.Abs(a - b) < 0.00001f; }
     }
