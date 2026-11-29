@@ -294,9 +294,5 @@ const firstSteps = computed(() => [
         </div>
       </section>
     </div>
-
-    <div class="footer">
-      <div>{{ ui.attribution }}</div>
-    </div>
   </div>
 </template>

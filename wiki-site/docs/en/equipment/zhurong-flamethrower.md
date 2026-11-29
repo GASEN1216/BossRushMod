@@ -2,7 +2,9 @@
 
 Xiaoming's flamethrower, fed with energy cells: a sheet of fire from the hip, a long jet when aimed.
 
-The first **Donor Item**, dedicated to 「卢敖」, who also came up with the idea (see Donor Items).
+::: tip
+This is a **Donor Item**, dedicated to 「卢敖」, who also came up with the idea.
+:::
 
 <div class="brs-gallery">
 

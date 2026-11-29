@@ -398,6 +398,7 @@ namespace BossRush
                 case "config": return "司律";
                 case "tips": return "要诀";
                 case "easter": return "逸闻";
+                case "donor": return "鸣谢";
                 case "changelog": return "纪年";
                 default: return "秘录";
             }

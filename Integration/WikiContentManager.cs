@@ -614,6 +614,9 @@ namespace BossRush
                     return isChinese ? "杂项" : "Misc";
                 case "easter":
                     return isChinese ? "彩蛋" : "Easter Egg";
+                case "donor":
+                    // 捐赠物品单独成类，目录里排在更新日志上面一格（owner 2026-11-29）
+                    return isChinese ? "捐赠物品" : "Donor Items";
                 case "changelog":
                     return isChinese ? "更新日志" : "Changelog";
                 case "boss":

@@ -92,7 +92,6 @@ export const ENTRY_TO_PATH = {
   'system__random_events':            'systems/random-events.md',
   'system__field_adventures':         'systems/field-adventures.md',
   'system__collectibles':             'systems/collectibles.md',
-  'system__donor_items':              'systems/donor-items.md',
   'system__affix_forge':              'systems/affix-forge.md',
   'system__campaign':                 'systems/campaign.md',
   'system__back_mountain':            'systems/arena-backyard.md',
@@ -104,6 +103,7 @@ export const ENTRY_TO_PATH = {
   'tips__mode_f_strategy':      'guides/mode-f-strategy.md',
   'tips__mode_g_strategy':      'guides/mode-g-strategy.md',
   'easter__kunkun':             'easter-eggs.md',
+  'system__donor_items':        'donor-items.md',
   'changelog__highlights':      'changelog/index.md',
   'changelog__legacy_archive':  'changelog/legacy-archive.md',
 };

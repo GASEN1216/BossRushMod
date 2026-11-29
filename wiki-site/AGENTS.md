@@ -410,14 +410,10 @@ npm --prefix wiki-site run preview           # 看构建产物（版式改动要
 
 ## 8. 版式与皮肤
 
-站点版式参照 **Official Terraria Wiki**（`terraria.wiki.gg`，MediaWiki 的 Vector-legacy
-皮肤 + 它自己那套主题系统）的公开呈现，逐值测量之后**净室重写**：`theme/css/` 里没有
-一行来自它的样式表，Logo、纹理、徽标全部自制，未使用任何 Re-Logic 素材。
-它的 Wiki 内容以 CC BY-NC-SA 4.0 授权、游戏美术版权归 Re-Logic，本站均未收录。
+`theme/css/` 的样式、Logo、纹理、徽标全部自制。
 界面图标按 Tabler Icons（MIT）的线条口径自绘，内联成 data URI 当 CSS mask 用。
 
-页脚那行归属声明（文案在 `theme/composables/useUiText.ts` 的 `attribution`）是这件事
-的唯一对外说明，`tests/WikiThemeSwitchGuard.py` 守着它。
+owner 2026-11-29 要求：站点、代码注释和文档里都不写「版式参照某站 / 净室重写 / 不含某方素材」这类声明。
 
 DOM 的 id 与 class 一律沿用 MediaWiki 的原名（`#mw-panel` / `#mw-head` / `#content` /
 `.mw-parser-output` / `.infobox` / `.navbox` / `.toc` / `.catlinks` / `table.terraria` /

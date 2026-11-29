@@ -272,19 +272,3 @@
   font-size: var(--font-size-s);
   color: var(--theme-text-color-note);
 }
-
-/* 页尾的一小块说明 */
-#mainpage-wrapper > .footer {
-  margin: 0.75em 2px 0;
-  text-align: center;
-}
-#mainpage-wrapper > .footer > div {
-  max-width: 25em;
-  margin: auto;
-  padding: 0.5em;
-  border: 1px solid var(--theme-box-border-color);
-  border-radius: var(--theme-box-border-radius);
-  background: var(--theme-highlight-background);
-  color: var(--theme-text-color-note);
-  font-size: var(--font-size-s);
-}

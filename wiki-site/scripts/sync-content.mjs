@@ -41,7 +41,7 @@ const CONTENT_DIRS = [
   'items', 'npcs', 'maps', 'systems', 'achievements',
   'guides', 'changelog',
 ];
-const CONTENT_FILES = ['easter-eggs.md'];
+const CONTENT_FILES = ['easter-eggs.md', 'donor-items.md'];
 
 // ── 配图 ────────────────────────────────────────────────
 // 清单由 tools/build_wiki_images.py 生成；缺文件时降级为「不配图」，不阻断同步。

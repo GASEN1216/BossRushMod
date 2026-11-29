@@ -34,8 +34,7 @@
 > 2026-11-19 同步：正文里提到物品、装备部件、人物、敌人时自动带游戏图标与链接（登记表 `wiki-site/scripts/wiki-entities.json`，物品图标由 `build_wiki_images.py --only items` 从 `Assets/Items` 转出）；新增敌人抗性表——`tools/build_wiki_enemy_stats.py` 从代码常量与官方生物图鉴快照算出生命、七种承伤倍率与免疫异常，写成 `enemy-stats.json`，抗性表、Boss 速查框与 Boss 页「基础数据」都只读它，`WikiEnemyStatsGuard` / `WikiEntityRegistryGuard` 守着。细节见 wiki-site/AGENTS.md §4.5、§4.12、§5。
 >
 > 2026-09-07 同步：站点做了一次**整站换皮**——不再继承 VitePress 默认主题，版式改为
-> 参照 Official Terraria Wiki（terraria.wiki.gg，MediaWiki Vector-legacy 皮肤）逐值测量后
-> 净室重写的自绘骨架：网络顶栏 + Logo 带 + 左侧门户框 + 标签行 + 内容面板 + 分类栏 + 页脚，
+> 自绘骨架：网络顶栏 + Logo 带 + 左侧门户框 + 标签行 + 内容面板 + 分类栏 + 页脚，
 > 另有 Overworld（深）/ Snow（浅）两套可切换皮肤。样式拆成 `theme/css/` 九层，
 > `style.css` / `extras.css` 已删除。细节以 wiki-site/AGENTS.md §8、§9 为准。
 >
@@ -222,6 +221,7 @@ H["head/favicon"] --> I["站点图标"]
   - 按速查框眉标首段分组（装备拆成近战 / 套装 / 图腾 / 枪械），列 = 组内至少两个条目共有的标签，「获取 / 来源」「基础伤害 / 伤害」按别名合并，「物品 ID」行不进对比表；点表头按数字、★ 数或字符串排序，缺值行沉底。数据只读 infobox.mts，无独立清单。
 - 首页（WikiHome.vue）
   - 刊头、数据速览、三步上手、门户宫格和最近更新；搜索入口在标签行 WikiHeadSearch。模式 / 竞技场 Boss / 装备指南数来自 structure.mts，成就与竞技场地图数由 stats.data.mts 从 WikiContent 正文统计。
+  - 2026-11-29 起「捐赠物品」是独立类目 `donor-items`（owner 要求首页单独一格、不挂在「系统」下）：专页在顶层 `/donor-items`（entry-map 映射到 `donor-items.md`，sync 的 CONTENT_FILES 负责清理），面包屑只到首页；类目第二条起列每件捐赠物品本身，页面仍属装备类目，所以面包屑跟装备走、页尾分类栏两边都列。旧地址 `/systems/donor-items` 已不再生成。
 - 样式
   - css/tokens.css：全部 --theme-* / --layout-* 令牌；:root 是默认皮肤 Overworld（深色），html.theme-Snow 是浅色。加皮肤只改这里加 data/themes.mts 加内联脚本三处。
   - css/layout.css / content.css / widgets.css / mainpage.css / responsive.css / print.css：骨架、正文、构件、首页、七档媒体查询与打印。

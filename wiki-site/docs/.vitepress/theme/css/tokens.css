@@ -1,11 +1,7 @@
 /* ══════════════════════════════════════════════════════════════
    BossRush Wiki — 设计令牌
 
-   版式参照 Official Terraria Wiki（terraria.wiki.gg，MediaWiki Vector-legacy
-   皮肤 + 其自定义主题系统）的公开呈现逐值测量后**净室重写**：本文件与 css/ 下
-   其余文件没有一行来自其样式表，贴图与 Logo 全部自制，未使用任何 Re-Logic 素材。
-
-   变量名沿用它那套 --theme-* / --layout-* 口径，日后加主题只要照抄一段
+   变量名用 --theme-* / --layout-* 口径，日后加主题只要照抄一段
    html.theme-<Name> 覆盖块（见 wiki-site/AGENTS.md §9）。
 
    默认主题 Overworld 是**深色**（与目标站一致），浅色主题是 Snow。
@@ -36,8 +32,8 @@
   --layout-dropdown-item-padding-y: 6px;
 
   /* ── 字族与字号 ─────────────────────────────────────── */
-  /* 不加载任何网络字体：正文 Helvetica、标题 Verdana，中文由系统字体回退
-     （与 terraria.wiki.gg/zh 的实际渲染同一口径）。顶栏那条用 Nunito，装了就用。 */
+  /* 不加载任何网络字体：正文 Helvetica、标题 Verdana，中文由系统字体回退。
+     顶栏那条用 Nunito，装了就用。 */
   --font-family: Helvetica, Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-family-heading: Verdana, Helvetica, Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-family-netbar: Nunito, Helvetica, Arial, sans-serif;

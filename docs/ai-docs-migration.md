@@ -521,3 +521,8 @@ owner 实机反馈「很多地方一直在闪；进屋 / 头顶有屋顶没隐�
 ## 2026-11-29 Utilities/AGENTS.md：百兽志保留官方距离休眠
 
 `Utilities/AGENTS.md` 的「解除官方距离休眠」一条后补一句：百兽志只换官方刷怪根的 preset 表、角色仍由官方刷怪器创建，算原版 spawner 角色，保留官方 100 m 距离休眠，只保留敌对性安全网；由 `BestiarySpawnBudgetGuard` 守。改动在分支 `bestiary`（工作树 `D:\code\ykf\BossRushMod-bestiary`），未合并。
+
+
+## 2026-11-29 wiki-site/AGENTS.md：去掉版式参照声明
+
+`wiki-site/AGENTS.md` §8 删去「版式参照某站 / 净室重写 / 不含某方素材」那段要求，改为：样式、Logo、纹理、徽标全部自制，站点、代码注释和文档都不写这类声明（owner 2026-11-29 原话「凡是有这种话的都删掉」）。`WikiThemeSwitchGuard` 同步去掉对署名文案的检查。

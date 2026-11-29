@@ -60,8 +60,6 @@ const TEXT = {
     themeSnow: '雪原（浅色）',
     // 页脚
     lastEdited: (d: string) => `此页面最后编辑于 ${d}。`,
-    attribution:
-      '版式参照 Official Terraria Wiki（terraria.wiki.gg）净室重写，不含任何 Re-Logic 素材。',
     about: '关于本站',
     sourceRepo: 'GitHub 仓库',
     modName: 'BossRush · 晴岚群岛',
@@ -115,8 +113,6 @@ const TEXT = {
     themeOverworld: 'Overworld (dark)',
     themeSnow: 'Snow (light)',
     lastEdited: (d: string) => `This page was last edited on ${d}.`,
-    attribution:
-      'Layout inspired by the Official Terraria Wiki (terraria.wiki.gg); clean-room CSS, no Re-Logic assets.',
     about: 'About',
     sourceRepo: 'GitHub repository',
     modName: 'BossRush · Qinglan Archipelago',

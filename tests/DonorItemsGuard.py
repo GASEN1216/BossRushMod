@@ -6,7 +6,8 @@
 2. 物品说明：每件登记物品的 Config（引用该常量、声明 DisplayNameCN / DisplayNameEN 的那份）的中英说明
    都经 DonorItems.WithTagCN / WithTagEN 包裹，标签落在说明最后一行。
 3. Wiki：游戏内 WikiContent 与在线 wiki-site 的「捐赠物品」专页（中英各一）逐条列出物品名与献给对象，条数与登记表一致；
-   catalog.tsv 与 entry-map.mjs 登记了专页；每件物品自己的装备页写明献给对象并指回专页。
+   catalog.tsv 把专页登记在独立的 donor 类目（owner 2026-11-29：冒险者日志里单独一类、排在更新日志上面一格），
+   entry-map.mjs 把它映射到站点顶层 donor-items.md；每件物品自己的装备页写明献给对象并指回专页。
 4. 不写金额（owner 2026-11-27 拍板，同灾厄）：专页与物品页里不得出现「数字 + 元 / 块 / RMB」或「¥ / $ + 数字」一类金额。
 """
 import io
@@ -19,8 +20,8 @@ from cs_source_util import clean_source
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRY = "Integration/Items/DonorItems.cs"
 PAGES = {
-    "zh": ["WikiContent/zh/system__donor_items.md", "wiki-site/docs/systems/donor-items.md"],
-    "en": ["WikiContent/en/system__donor_items.md", "wiki-site/docs/en/systems/donor-items.md"],
+    "zh": ["WikiContent/zh/system__donor_items.md", "wiki-site/docs/donor-items.md"],
+    "en": ["WikiContent/en/system__donor_items.md", "wiki-site/docs/en/donor-items.md"],
 }
 LIST_HEADING = {"zh": "物品清单", "en": "Item list"}
 DEDICATED = {"zh": "献给「{donor}」", "en": "Dedicated to 「{donor}」"}
@@ -161,10 +162,18 @@ def main():
                     require(DEDICATED[lang].format(donor=donor) in line, "[Wiki] " + path + " 的 " + item + " 没写献给「" + donor + "」")
 
     catalog = read("WikiContent/catalog.tsv", clean=False) or ""
-    require(re.search(r"^system\tsystem__donor_items\t捐赠物品\tDonor Items\t\d+\r?$", catalog, re.M) is not None,
-            "[Wiki] catalog.tsv 缺少 system__donor_items 行")
-    require("'system__donor_items':" in (read("wiki-site/scripts/entry-map.mjs", clean=False) or ""),
-            "[Wiki] entry-map.mjs 缺少 system__donor_items 路径")
+    require(re.search(r"^donor\tsystem__donor_items\t捐赠物品\tDonor Items\t\d+\r?$", catalog, re.M) is not None,
+            "[Wiki] catalog.tsv 缺少 donor 类目的 system__donor_items 行")
+    # 冒险者日志的类目按 catalog.tsv 里首次出现的顺序排：donor 必须紧挨在 changelog 前面。
+    cats = []
+    for row in catalog.splitlines()[1:]:
+        cat = row.split("\t", 1)[0].strip()
+        if cat and (not cats or cats[-1] != cat):
+            cats.append(cat)
+    require(cats.count("donor") == 1 and "changelog" in cats and cats.index("donor") + 1 == cats.index("changelog"),
+            "[Wiki] catalog.tsv 里 donor 类目要连成一段、紧挨在 changelog 前面")
+    require(re.search(r"'system__donor_items':\s*'donor-items\.md'", read("wiki-site/scripts/entry-map.mjs", clean=False) or "") is not None,
+            "[Wiki] entry-map.mjs 要把 system__donor_items 映射到站点顶层 donor-items.md")
 
     # 物品自己的页：首行标题是物品名，正文写明献给谁、指回专页，也不写金额。
     for const_name, donor, name_cn, name_en in resolved:

@@ -10,10 +10,6 @@
  * 「最后编辑于」的日期在 onMounted 之后才格式化。page.lastUpdated 是个时间戳，
  * 服务端与浏览器所在时区不一定相同，直接在 SSR 里格式化会与 hydration 后的结果
  * 对不上，Vue 会整块重画并在控制台报 mismatch。
- *
- * 归属声明（Terraria Wiki / wiki.gg）是**必须留着**的一行：本站的版式是照它
- * 逐值量出来重写的，CSS 与素材全部自制，但出处该说清楚。
- * tests/WikiThemeSwitchGuard.py 会检查这行还在。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
@@ -66,7 +62,6 @@ const footerText = computed(() => theme.value.footer ?? {})
       <li id="footer-info-copyright">
         {{ footerText.message }} · {{ footerText.copyright }}
       </li>
-      <li id="footer-info-attrib">{{ ui.attribution }}</li>
     </ul>
 
     <ul id="footer-places">

@@ -809,14 +809,6 @@ export const CATEGORIES: WikiCategory[] = [
         blurbEn: 'Old odds and ends from crates: log them, complete sets, give them away',
       },
       {
-        path: '/systems/donor-items',
-        zh: '捐赠物品',
-        en: 'Donor Items',
-        icon: 'sys-fountain',
-        blurbZh: '玩家的构想做成的正式内容，写明献给谁',
-        blurbEn: 'Player ideas made into real content, with who each one is for',
-      },
-      {
         path: '/systems/campaign',
         zh: '鸭王征程',
         en: 'Duck King Campaign',
@@ -956,6 +948,37 @@ export const CATEGORIES: WikiCategory[] = [
       },
     ],
   },
+  {
+    // owner 2026-11-29：捐赠物品单独成类、首页单独一格，不挂在「系统」下。
+    // 第二条起列每件捐赠物品本身（页面仍在装备类目，面包屑跟装备走，页尾分类栏两边都列）。
+    id: 'donor-items',
+    path: '/donor-items',
+    zh: '捐赠物品',
+    en: 'Donor Items',
+    icon: 'sys-fountain',
+    blurbZh: '献给捐赠者的物品',
+    blurbEn: 'Items dedicated to donors',
+    entries: [
+      {
+        path: '/donor-items',
+        zh: '捐赠物品',
+        en: 'Donor Items',
+        icon: 'sys-fountain',
+        blurbZh: '每件捐赠物品和献给谁',
+        blurbEn: 'Every donor item and who it is for',
+      },
+      {
+        path: '/equipment/zhurong-flamethrower',
+        zh: '祝融喷火器',
+        en: 'Zhurong Flamethrower',
+        icon: 'it-zhurong-flamethrower',
+        blurbZh: '献给「卢敖」',
+        blurbEn: 'Dedicated to 「卢敖」',
+        tagZh: '枪械',
+        tagEn: 'Gun',
+      },
+    ],
+  },
 ]
 
 /** 更新日志不进 CATEGORIES（条目太多且按版本号自动排序），但门户与面包屑要认得它。 */
@@ -972,13 +995,13 @@ export const CHANGELOG_CATEGORY = {
 /**
  * 门户栏（#mw-panel）与窄屏横条里类目的排布。
  *
- * 宽屏每个类目一枚独立门户框；<=1366px 折成横条之后放不下十三枚，
+ * 宽屏每个类目一枚独立门户框；<=1366px 折成横条之后放不下十几枚，
  * 于是只留 NAV_PRIMARY 这五个高频类目，其余收进「更多」下拉。
  * 从前这两份清单写在 config.mts 里给 VitePress 的 nav 用，现在导航由
  * WikiPanel.vue 直接读 structure.mts，清单也跟着挪到唯一事实源这边来。
  */
 export const NAV_PRIMARY = ['getting-started', 'game-modes', 'bosses', 'equipment', 'guides']
-export const NAV_MORE = ['items', 'npcs', 'maps', 'systems', 'achievements', 'easter-eggs']
+export const NAV_MORE = ['items', 'npcs', 'maps', 'systems', 'achievements', 'easter-eggs', 'donor-items']
 
 // ── 查询辅助 ─────────────────────────────────────────────
 

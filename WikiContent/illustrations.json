@@ -1294,7 +1294,7 @@
       { "at": 4, "mode": "after-heading", "kind": "gallery", "keys": ["sc-rare-king-egg", "sc-rare-star-core", "sc-rare-dragon-pearl"] }
     ],
     "system__donor_items": [
-      { "at": 3, "mode": "section-end", "kind": "icon", "keys": ["sc-zhurong-flamethrower"] }
+      { "at": 2, "mode": "section-end", "kind": "icon", "keys": ["sc-zhurong-flamethrower"] }
     ],
     "system__boss_filter_and_wiki": [
       { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-adventure-journal", "codex-book"] }

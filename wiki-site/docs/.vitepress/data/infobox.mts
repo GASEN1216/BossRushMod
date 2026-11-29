@@ -278,6 +278,7 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowEn: 'Gun · Fire · Donor Item',
     rows: [
       { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
+      { zh: '献给', en: 'Dedicated to', vz: '「卢敖」', ve: '「卢敖」 (Lu Ao)' },
       { zh: '每股伤害', en: 'Damage per stream', vz: '10' },
       { zh: '射速 / 弹匣', en: 'Fire rate / Mag', vz: '9 / 45' },
       { zh: '装填', en: 'Reload', vz: '3.4 秒', ve: '3.4 s' },
@@ -288,7 +289,7 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '来源', en: 'Source', vz: '小明的任务「龙鳞里的火」（击败过焚天龙皇，交 1 枚逆鳞）', ve: "Xiaoming's quest Fire in the Scale (beat the Skyburner Dragon Lord, hand in 1 Reverse Scale)" },
       { zh: '物品 ID', en: 'Internal ID', vz: '500221' },
     ],
-    links: ['/systems/donor-items', '/equipment/dragon-breath', '/bosses/dragon-king'],
+    links: ['/donor-items', '/equipment/dragon-breath', '/bosses/dragon-king'],
   },
 
   // ── 图腾 ────────────────────────────────────────────────

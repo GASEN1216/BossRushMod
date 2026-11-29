@@ -27,7 +27,7 @@
 - [小明的任务](file://Integration/NewWeapons/Zhurong/ZhurongMingQuest.cs) 实现 `IOfficialQuestClient`，继续由共享投影显示与提交。人在基地、主角存活、累计击败过龙皇且本槽可写时才能接取。任务交付复用共享资产采集器，提交物只查随身物品。小明商店在官方 `ShowUI` 打开前按当前槽位同步，卸载、换档或登记配方时撤下蓝图条目。
 - [分槽事实](file://Integration/NewWeapons/Zhurong/ZhurongAcquisitionPersistence.cs) 保留 `BossRush_Zhurong_Acquisition_v1` 及 `accepted`、`completed`、`formulaUnlocked`。复用 `BossRushSlotJsonStore`、`BossRushSaveCoordinatorEngine` 和官方资产采集。工作台临时将原蓝图脱槽，角色资产与解锁标记同批保存。写入或回读失败时恢复对应缓存与待写状态并归还蓝图，物理保存成功后才销毁原件与显示成功。
 - [蓝图与配方](file://Integration/NewWeapons/Zhurong/ZhurongBlueprint.cs) 克隆官方「蓝图：AK-47」286，品质 5、价值 1000，配方号为 `BossRush_Zhurong`。工作台提交补丁只处理 500222，保留官方成功动画和通知。配方解锁走 Mod 分槽状态，原版配方查询和提交沿用官方流程。小明商店按 `Merchant_Ming` 识别，交过任务且未解锁时补一张 20,000 的蓝图。撤货时清理 Mod 条目，已有买卖处理持有自己的条目引用。
-- [捐赠物品登记](file://Integration/Items/DonorItems.cs)：献给谁、为什么只登记在这一处，游戏内百科与在线 Wiki 的「捐赠物品」专页逐条对应，不写金额。
+- [捐赠物品登记](file://Integration/Items/DonorItems.cs)：献给谁、为什么只登记在这一处，游戏内百科与在线 Wiki 的「捐赠物品」专页逐条对应，不写金额。2026-11-29 起专页单独成类：冒险家日志里排在更新日志上面一格，在线 Wiki 在顶层 `/donor-items`、首页单独一格；祝融页开头用提示框写明「这是捐赠物品，献给「卢敖」」，在线速查框多一行「献给」。
 
 ## 资源
 

@@ -18,9 +18,7 @@
     所以不能引用任何 import。写着写着改成引用外部常量，构建照样过，
     浏览器里直接抛错、类一个都挂不上。
 
-    最后一条与代码无关但同样重要：本站版式是照 Official Terraria Wiki
-    （terraria.wiki.gg）逐值量出来净室重写的，CSS 与素材全部自制。
-    页脚那行归属声明是这件事的唯一对外说明，删掉就成了默不作声地照搬。
+    页脚与首页原有的版式归属声明已按 owner 2026-11-29 要求删除，本守卫不再检查它。
 
 判据：
     1. config.mts 有 appearance: false（否则 VitePress 自带的 check-dark-mode
@@ -29,8 +27,8 @@
        （含 'skin-theme'、view-、dark；不含 import / require( / from '），且短；
     3. 脚本里的主题表、themes.mts 的 THEMES、tokens.css 的 html.theme-* 三者一致
        （默认皮肤写在 :root，tokens.css 里没有它的块）；
-    4. themes.mts 的 DEFAULT_THEME 在主题表里，且 SKIN_THEME_KEY 与脚本用的键一致；
-    5. 页脚组件里仍有指向 terraria.wiki.gg 的归属声明。
+    4. themes.mts 的 DEFAULT_THEME 在主题表里，且 SKIN_THEME_KEY 与脚本用的键一致，
+       每套皮肤在 useUiText.ts 词表里都有名字。
 """
 import os
 import re
@@ -152,15 +150,8 @@ def main():
             return fail("data/themes.mts 用了词表键 %s，但 useUiText.ts 里没有它："
                         "「外观」菜单会显示成空白项" % label)
 
-    # 5. 版式归属声明
-    footer_src = read(FOOTER)
-    if "terraria.wiki.gg" not in ui_src or "attribution" not in footer_src:
-        return fail("页脚的版式归属声明不见了。本站版式是照 Official Terraria Wiki"
-                    "（terraria.wiki.gg）逐值测量后净室重写的，这行是唯一的对外说明，"
-                    "文案在 useUiText.ts 的 attribution、渲染在 WikiFooter.vue")
-
     print("WikiThemeSwitchGuard: PASS - %d 套皮肤在内联脚本 / themes.mts / tokens.css "
-          "三处一致，默认 %s，归属声明在位" % (len(declared), default))
+          "三处一致，默认 %s" % (len(declared), default))
     return 0
 
 
