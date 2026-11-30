@@ -133,6 +133,10 @@ PERSISTENT = (
     ("WavesArena/ArenaExpeditionHud.cs", None, "private void Update()",
      "canvas.enabled = visible;", ("unity", r"class ArenaExpeditionHud\s*:\s*MonoBehaviour"),
      "出征令战帖角标"),
+    # 2026-11-30 百兽志验收引导（Dev 专用）：画布由 DevStepOverlay 建，显隐在引导自己的 Update 里
+    ("DebugAndTools/BestiaryTestGuide.cs", None, "private void Update()",
+     "canvas.enabled = visible;", ("unity", r"class BestiaryTestGuide\s*:\s*MonoBehaviour"),
+     "百兽志验收引导提示条"),
     # 2026-11-24 友好 NPC 名牌（2026-11-25 起恒为走近显示、无配置项）：友好 NPC 头上的一行名字
     ("Integration/Utils/FriendlyNpcNameplates.cs", None, "private void Update()",
      "canvas.enabled = visible;", ("unity", r"class FriendlyNpcNameplates\s*:\s*MonoBehaviour"),
@@ -145,8 +149,9 @@ EXCLUDED = {
         "许愿台是玩家主动打开的界面，只借 HudOverlay 当宿主层（HOST_TOPMOST_SORTING_ORDER）",
     "SkyIsland/SkyIslandGates.cs":
         "桥口木牌：世界空间文字（WorldOverlay）",
-    "DebugAndTools/PromoRecording/PromoRecordingDirector.cs":
-        "Dev 专用录制提示条：只在 Dev 构建、owner 从 F3 主动开启录制时出现，End / 结束录制即销毁；贴屏幕最右 180 px，剪辑时裁掉",
+    "DebugAndTools/DevStepOverlay.cs":
+        "Dev 专用逐项提示条的画布构造（2026-11-30 从录制模式原样提出）：只在 Dev 构建、owner 从 F3 主动开启时出现。"
+        "录制模式（PromoRecordingDirector）的提示条常显，贴屏幕最右、剪辑时裁掉；百兽志验收引导（BestiaryTestGuide）已在常驻清单",
     "DebugAndTools/ArenaPrototype/ArenaPrototypeControls.cs":
         "Dev 专用自建试验场的状态行：只在 Dev 构建出现，本轮只登记不改（见报告第三节待办）",
     "ModeF/ModeFUI.cs":

@@ -1566,6 +1566,44 @@
       ]
     },
     {
+      "id": "bestiary",
+      "title": "鸭科夫百兽志（官方出击图的群系敌怪：玩家周围环带刷怪、家族克隆 preset、图鉴与岚潮外溢）",
+      "kind": "content",
+      "paths": [
+        "Bestiary/**/*.cs",
+        "Localization/BestiaryLocalization.cs",
+        "DebugAndTools/BestiaryDebugControls.cs",
+        "DebugAndTools/BestiaryTestGuide.cs",
+        "DebugAndTools/BestiaryTestGuideJudges.cs"
+      ],
+      "entry": "Bestiary/BestiaryRuntimeModule.cs",
+      "state_owner": "BestiaryRuntimeModule",
+      "public_api": [
+        "BestiaryRuntimeModule",
+        "BestiaryData"
+      ],
+      "data": [
+        "Assets/Data/Bestiary.json"
+      ],
+      "tests": [
+        "tests/Bestiary*",
+        "tests/fixtures/BestiaryRules"
+      ],
+      "docs": [],
+      "rules": [
+        "AGENTS.md",
+        "Utilities/AGENTS.md",
+        "Patches/AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "common",
+        "utilities",
+        "collectibles"
+      ]
+    },
+    {
       "id": "mutators",
       "title": "变异词条",
       "kind": "system",

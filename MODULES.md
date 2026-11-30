@@ -57,5 +57,6 @@
 | `sky-items` | 天空岛物品 | `Integration/SkyIsland/SkyIslandBossGearConfig.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `field-adventures` | 野外趣事：贪吃宝箱、怪件快递与危险试用品 | `Integration/FieldAdventures/ExplorationRuntimeRegistration.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `collectibles` | 收集品与收藏册（开箱额外一格、系列集齐、杰夫引导 590217） | `Integration/Collectibles/CollectiblesRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Common/UI/AGENTS.md` |
+| `bestiary` | 鸭科夫百兽志（官方出击图的群系敌怪：玩家周围环带刷怪、家族克隆 preset、图鉴与岚潮外溢） | `Bestiary/BestiaryRuntimeModule.cs` | `AGENTS.md`、`Utilities/AGENTS.md`、`Patches/AGENTS.md`、`Integration/AGENTS.md` |
 | `mutators` | 变异词条 | `Integration/Mutators/MutatorDefinitions.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 <!-- END GENERATED MODULES -->

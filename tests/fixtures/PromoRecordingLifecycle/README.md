@@ -1,6 +1,6 @@
 # PromoRecordingLifecycle
 
-直接编译完整生产文件 `DebugAndTools/PromoRecording/PromoRecordingDirector.cs`，开启 `BOSSRUSH_DEV`。从 `SpawnTargets`、`SpawnBloom`、`Begin`、`StartStep`、`End`、实际 `Update` 和 `OnDestroy` 驱动输入、生成与取消，不复制生产判据。
+直接编译完整生产文件 `DebugAndTools/PromoRecording/PromoRecordingDirector.cs` 与它的提示卡 / 热键门控 `DebugAndTools/DevStepOverlay.cs`（2026-11-30 从录制模式原样提出、与百兽志验收引导共用），开启 `BOSSRUSH_DEV`。从 `SpawnTargets`、`SpawnBloom`、`Begin`、`StartStep`、`End`、实际 `Update` 和 `OnDestroy` 驱动输入、生成与取消，不复制生产判据。
 
 替身边界：Unity 组件销毁连带语义、可变场景加载状态、`FieldAdventureSupport.TryGetRaid` 的外部观测面，以及可控延迟的官方角色工厂 / 花冠工厂。工厂刻意忽略取消并交回迟到对象，验证生产侧最终提交仍拒绝它。按键、暂停、官方输入许可、共享模态租约及 EventSystem 文本焦点均为可控的外部观测值；不重写其官方状态机。UI、物品发放、实际导航和花冠战斗表现只是可编译替身，不能据此证明实机行为。
 

@@ -165,50 +165,10 @@ namespace BossRush
             ApplyFace(character, post);
         }
 
-        // Plug 成功才销毁旧件；失败仍保留官方配装，不把没穿上的新装备塞进背包变成额外掉落。
+        // 换穿官方装备的写法与核过的官方名称表在 Utilities/EnemyOutfitKit.cs（2026-11-29 与末班编组站、百兽志合并成一处，行为不变）。
         private static void Equip(CharacterMainControl character, string slotName, int typeId)
         {
-            Slot slot = SkyIslandBossForge.FindSlot(character.CharacterItem, slotName);
-            if (slot == null) throw new InvalidOperationException("缺少装备槽 " + slotName);
-            if (typeId == 0)
-            {
-                Item previous = slot.Content;
-                if (previous != null) { previous.Detach(); previous.DestroyTree(); }
-                slot.ForceInvokeSlotContentChangedEvent();
-                return;
-            }
-            Item prefab = ItemAssetsCollection.GetPrefab(typeId);
-            if (prefab == null || prefab.DisplayNameRaw != OfficialKey(typeId)) throw new InvalidOperationException("官方岗位装备不可用 " + typeId);
-            Item piece = null;
-            try
-            {
-                piece = ItemAssetsCollection.InstantiateSync(typeId);
-                if (piece == null || !slot.CanPlug(piece)) throw new InvalidOperationException("岗位装备不适配 " + slotName);
-                if (piece.UseDurability) piece.Durability = piece.MaxDurability * .65f;
-                Item previous;
-                if (!slot.Plug(piece, out previous)) throw new InvalidOperationException("岗位装备未插入 " + slotName);
-                piece = null;
-                if (previous != null) previous.DestroyTree();
-                slot.ForceInvokeSlotContentChangedEvent();
-            }
-            finally { if (piece != null) piece.DestroyTree(); }
-        }
-
-        private static string OfficialKey(int typeId)
-        {
-            switch (typeId)
-            {
-                case 2: return "Item_ArmorLV3";
-                case 27: return "Item_Goggle";
-                case 32: return "Item_ArmorLV1";
-                case 33: return "Item_ArmorLV2";
-                case 43: return "Item_HelmatLV3";
-                case 104: return "Item_Hat";
-                case 138: return "Item_HeadLantern";
-                case 741: return "Item_Glass";
-                case 1144: return "Item_HelmatLV2_2";
-                default: throw new InvalidOperationException("未登记的岗位装备 " + typeId);
-            }
+            EnemyOutfitKit.Equip(character, slotName, typeId);
         }
 
         private static void ApplyFace(CharacterMainControl character, LastShiftPost post)

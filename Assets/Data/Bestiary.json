@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "_comment": "鸭科夫百兽志的群系与家族表（AGENTS.md §4.8 第 3 层）。改这里必须同步 Bestiary/BestiaryCatalog.cs 的 BuiltIn() 兜底，回归 BestiaryRules 逐字段比对两边。官方刷怪根一律不碰：ambient 是群系的环带刷怪规则（玩家周围、屏幕外实时刷），没有 ambient 的群系还没接入。aliveCap 同时存活上限、nearbyHostileCap 玩家 40 m 内敌对角色达到这个数就不刷、spawnInterval 两只之间至少隔几秒、firstDelay 进图后先等几秒、ringMin / ringMax 刷怪环（米，ringMin 不小于官方刷怪根的 25 m）、recallDistance 没交手的跑出这么远就收回（不超过官方 100 m 距离休眠）、lootBudget 每趟前几只照官方掉尸体箱。另有一条不进数据表的性能上限写死在 BestiaryRules：官方加百兽志醒着的角色数，不超过原版这一趟最挤的地方同时醒着的数（BestiaryCeiling）。bases 是家族的官方底模（官方 preset 资源名），每刷一只按散列挑一个；同一家族的底模必须同一种模样（全是鸭形，或全是同一种野兽），可选范围由守卫 BestiaryDataRegistryGuard 钉住。outfit 的 TypeID 必须在 Utilities/EnemyOutfitKit.cs 的官方对照表里，0 表示清空这个槽。",
+  "biomes": [
+    { "id": "GroundZero", "scene": "Level_GroundZero_Main", "order": 1, "tier": 1, "official": true, "cn": "零号区 · 荒草坡", "en": "Ground Zero · Grass Slope",
+      "ambient": { "aliveCap": 6, "nearbyHostileCap": 10, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 80, "lootBudget": 12 } },
+    { "id": "Warehouse", "scene": "Level_HiddenWarehouse_Main", "order": 2, "tier": 2, "official": true, "cn": "仓库区 · 货架迷城", "en": "Warehouse · Shelf Maze" },
+    { "id": "LastShift", "scene": "LastShiftYard", "order": 3, "tier": 2, "official": false, "cn": "末班编组站 · 铁轨尽头", "en": "Last Shift Yard · End of the Line" },
+    { "id": "Farm", "scene": "Level_Farm_Main", "order": 4, "tier": 3, "official": true, "cn": "农场镇 · 麦浪坡", "en": "Farm Town · Wheat Hills" },
+    { "id": "Tidegate", "scene": "BossRush_Tidegate", "order": 5, "tier": 3, "official": false, "cn": "潮闸镇 · 潮间带", "en": "Tidegate · Tideflats" },
+    { "id": "JLab", "scene": "Level_JLab_Main", "order": 6, "tier": 4, "official": true, "cn": "J-Lab · 废弃实验层", "en": "J-Lab · Abandoned Wards" },
+    { "id": "TestArea37", "scene": "Level_SnowMilitaryBase_Main", "order": 7, "tier": 4, "official": true, "cn": "37 号实验区 · 雪原基地", "en": "Test Area 37 · Snowfield Base" },
+    { "id": "StormZone", "scene": "Level_StormZone_Main", "order": 8, "tier": 5, "official": true, "cn": "风暴区 · 雷暴荒原", "en": "Storm Zone · Thunder Wastes" },
+    { "id": "SkyIsland", "scene": "BossRush_SkyIsland", "order": 9, "tier": 5, "official": false, "cn": "天空岛 · 晴岚群岛", "en": "Sky Islands · Clearwind Isles" }
+  ],
+  "families": [
+    {
+      "id": "gz_scav_duckling", "biome": "GroundZero", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74", "EnemyPreset_Scav_Melee"],
+      "team": "scav", "weight": 5,
+      "cn": "拾荒雏鸭", "en": "Scavenger Duckling",
+      "health": 0.6, "damage": 0.7, "speed": 1.1, "sight": 0.9, "gunDistance": 1, "scale": 0.82,
+      "outfit": { "Helmat": 59, "Armor": 0, "FaceMask": 0 }
+    },
+    {
+      "id": "gz_grass_pup", "biome": "GroundZero", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 3,
+      "cn": "草狼崽", "en": "Grass Wolf Pup",
+      "health": 0.7, "damage": 0.75, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 0.78,
+      "outfit": {}
+    },
+    {
+      "id": "gz_slingshot_brat", "biome": "GroundZero", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74"],
+      "team": "scav", "weight": 3,
+      "cn": "弹弓顽童", "en": "Slingshot Brat",
+      "health": 0.75, "damage": 0.85, "speed": 1, "sight": 1.25, "gunDistance": 1.15, "scale": 0.88,
+      "outfit": { "Helmat": 104, "Armor": 0, "FaceMask": 27 }
+    }
+  ]
+}

@@ -39,7 +39,8 @@ namespace BossRush
                 TidegateEnemyIdentity.Dress(actor, (string)c[0], (string)c[1], (TidegateEnemyRole)c[2]);
                 Check(actor.CharacterItem.Mounts["Helmat"].Content.TypeID == (int)c[4] &&
                     actor.CharacterItem.Mounts["Armor"].Content.TypeID == (int)c[5], "role did not equip its official silhouette");
-                Check(old.Destroyed && actor.CharacterItem.Mounts["Helmat"].Refreshes == 1, "old equipment leaked or model not refreshed");
+                // 官方 Plug 自己触发一次外观刷新；再手动刷就会给同一件装备建两个外观代理（2026-11-30 百兽志实机）。
+                Check(old.Destroyed && actor.CharacterItem.Mounts["Helmat"].Refreshes == 1, "old equipment leaked or model not rebuilt exactly once");
                 var face = actor.characterModel.CustomFace.ConvertToSaveData();
                 Check(actor.characterModel.Loads == 1 && face.mouthID == (int)c[6] && face.eyeID == (int)c[7]
                     && Rgb(face.headSetting.mainColor) == (int)c[8], "Dress did not apply the role's actual face/feather combination");
@@ -217,7 +218,8 @@ namespace ItemStatsSystem.Items
         internal bool Reject;
         internal int Refreshes;
         internal bool CanPlug(Item item) { return !Reject; }
-        internal bool Plug(Item item, out Item previous) { previous = Content; if (Reject) return false; Content = item; return true; }
+        // 与官方一致：插上成功就触发 onSlotContentChanged（装备外观随之重建一次）。
+        internal bool Plug(Item item, out Item previous) { previous = Content; if (Reject) return false; Content = item; Refreshes++; return true; }
         internal void ForceInvokeSlotContentChangedEvent() { Refreshes++; }
     }
 }

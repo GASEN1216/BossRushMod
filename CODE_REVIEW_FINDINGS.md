@@ -2,6 +2,28 @@
 
 更早记录见 `archive/`；月度归档索引保留在本文件正文。
 
+## 2026-11-29 鸭科夫百兽志打样审查（分支 bestiary；B01–B13 Fixed L1/L2；隔离 Dev 与正式真编译通过；11-30 合入 v2.7.4 后 Dev 构建已部署，L3 待 owner F3 验收引导）
+
+范围：owner「先审核一遍」后「全部修复」。编号用 B 系列，避开主工作区同日的 001–014。逐条对照官方源码、IL 与离线拆包结论；共用证据与反向验证见 FIX_TRACKER 同日节。
+
+| ID / 状态 | 可复现条件与影响 | 修复与证据 |
+| --- | --- | --- |
+| CR-2026-11-29-B01 · P1 / COMPAT · Fixed L1/L2 | 从 BossRush 地图选择以自定义落点进零号区时，竞技场标志要等关卡初始化后的设置协程才立起来，刷怪根开刷那一刻 `OtherModeActive` 全是假，竞技场里会接管官方根、刷出家族怪。 | 新增只读 `BossRushMapSelectionHelper.HasPendingEntryFlow`；`ModeTookMap` 同时看两者，建立出击状态时否决，建立后每个根再查一次，占了就 `Freeze`，记 Mode 判据。 |
+| CR-2026-11-29-B02 · P1 / COMPAT · Fixed L1/L2 | 接管不看底模：零号区刷怪根里的神秘商人（`Merchant_Myst0`，阵营 all）、蘑菇、风暴生物、攀爬怪、机器蛛、USEC 都可能被换掉；沿用 `@root` 的鸭形家族接到狼根会顶着狼的模型出来。 | 群系加可接管名单 `replace`（preset → duck / beast），名单外判 Unlisted；`@root` 家族不接有野兽的根，只剩它时判 NoFamily。名单可选范围由 `BestiaryDataRegistryGuard` 钉成离线核过的 20 条官方普通敌人（UnityPy 读本机 156 条 preset），接管比例 > 0 的官方群系名单不能空。 |
+| CR-2026-11-29-B03 · P2 / COMPAT · Fixed L1/L2 | `needToOverrideTeam` 的根由官方在创建后改队伍，接管后家族阵营会盖掉它，可能连着剧情或阵营安排。 | 新判据 Override，不接管。 |
+| CR-2026-11-29-B04 · P2 / COMPAT · Fixed L1/L2 | `isStaticTarget` 的根会被官方定成运动学刚体的静止靶，接管后家族怪原地不动。 | 新判据 Static，不接管。 |
+| CR-2026-11-29-B05 · P2 / COMPAT · Fixed L1/L2 | 上限只按根的最大数量计，家族 Extra 不算，整图 40 / 子场景 14 会被超出。 | `Decide` 按「最大数量 + 家族 Extra」判 Cap，计入的数量同口径。 |
+| CR-2026-11-29-B06 · P2 / COMPAT · Fixed L1/L2 | 任务避让用官方 `SceneRequirementSatisfied`，它只看那个场景此刻加载没有；开局时还没加载的子场景（零号区洞穴）的击杀任务被漏掉，目标根被接管后 nameKey 变了，任务不涨。 | 读私有 `requireSceneID`，和本图主场景加全部 `SubScenes` 比；场景表读不出时限定场景的任务一律避让。 |
+| CR-2026-11-29-B07 · P2 / COMPAT · Fixed L1/L2 | 克隆改名丢了「(Clone)」，BossRush Boss 池扫描与死亡亡魂靠它跳过运行时克隆，克隆会被当成官方 preset 参与扫描。 | 名字改为 `<官方名>(Clone) BossRush_Bestiary_<家族>`；`OnSceneLoaded` 也关闭上一趟，赶在下一张图扫描之前销毁克隆。 |
+| CR-2026-11-29-B08 · P3 / COMPAT · Fixed L1/L2 | 底模在官方总表里找不到时静默一只不刷。 | 记 `CriticalLog`（正式构建也有），家族判 NoBase。 |
+| CR-2026-11-29-B09 · P3 / COMPAT · Fixed L1/L2 | 模组在出击中途卸载时 `OnDestroy` 销毁克隆，场上角色还引用着它们。 | `Dispose(destroyClones)`：只有关卡已经没了才销毁，否则只清引用。 |
+| CR-2026-11-29-B10 · P3 / SAFE · Fixed | 夹具缺 README（`tests/AGENTS.md` 要求写清真实逻辑与替身边界），新子系统缺 repowiki 专题（§4.13）。 | 补 `tests/fixtures/BestiaryRules/README.md` 与 `.qoder/repowiki/zh/content/高级功能/鸭科夫百兽志.md`，挂进高级功能索引。 |
+| CR-2026-11-29-B11 · P3 / COMPAT（只在 Dev 构建） · Fixed L1 | F3 状态里的判据名直接打枚举名，没有中英文。 | `VerdictLabel` 双语。 |
+| CR-2026-11-29-B12 · P3 / SAFE · Fixed | `EnemyOutfitKit.IsKnown` 没有调用方。 | 删除。 |
+| CR-2026-11-29-B13 · P3 / SAFE · Fixed L2 | 修复后跑全量守卫才发现：`GameplayValidationCoverageGuard` 报 `Bestiary` 模块没有功能测试映射（打样实现时漏登记）。 | `GameplayCoverage.json` 新增 BESTIARY，带 4 条人工用例 `M_BESTIARY_01`–`04`。 |
+
+实机清单（L3，未执行；没有启动游戏、没有读写存档）：见 `Assets/Data/GameplayCoverage.json` 的 `M_BESTIARY_01`–`04`（正常出击刷出三个家族与名字、商人与蘑菇不被换、BossRush 竞技场里不接管、击杀任务避让）。
+
 ## 2026-11-29 v2.7.1 上线后全量代码复审（001–014 Fixed L1/L2；首版修复后经「本轮追加修复」替换 002、003、005、007、009、012 的做法，以现码为准；L3 待 owner）
 
 范围为上线基线 `0f9447fea` 至 `main` 的 `6e171748`，另审当前未提交及未跟踪的生产源码与守卫。`29130376e` 是发版准备点，重铸 200 倍保底与冷淬液库存 9999 随 2.7.1 上线，祝融合入在后。登记时生产代码未改；owner 同日要求「全部修掉」，修复写在第三列，原建议改法与复验要求并进 `GameplayCoverage.json` 的实机条目。

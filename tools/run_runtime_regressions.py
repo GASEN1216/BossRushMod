@@ -67,6 +67,7 @@ PROJECT_FIXTURES = {
     "EmptyMagazineMine": "EmptyMagazineMine.csproj",
     "RollCallLedger": "RollCallLedger.csproj",
     "CollectibleLoot": "CollectibleLoot.csproj",
+    "BestiaryRules": "BestiaryRules.csproj",
     "ReloadMetronome": "ReloadMetronome.csproj",
     "ModeHCombatRelease": "ModeHCombatRelease.csproj",
     "ReviewSeptember": "ReviewSeptember.csproj",

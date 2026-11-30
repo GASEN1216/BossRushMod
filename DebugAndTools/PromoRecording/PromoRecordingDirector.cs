@@ -127,30 +127,15 @@ namespace BossRush
 
         private void HandleKeys()
         {
-            // F3 直接暂停时间并禁用官方输入；模态框与文本编辑也不能消费录制热键。
+            // F3 直接暂停时间并禁用官方输入；模态框与文本编辑也不能消费录制热键（门控与验收引导共用 DevStepOverlay）。
             // paused 只暂停录制计时，不参与此门控，Home / 小键盘 7 仍可恢复计时。
-            if (BossRushUI.IsGamePaused() || Time.timeScale <= 0f ||
-                BossRushUIKit.IsModalInputPaused || !InputManager.InputActived) return;
+            if (!DevStepOverlay.HotkeysAllowed()) return;
 
-            GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            if (selected != null)
-            {
-                InputField input = selected.GetComponent<InputField>();
-                if (input != null && input.isFocused) return;
-                TMP_InputField tmpInput = selected.GetComponent<TMP_InputField>();
-                if (tmpInput != null && tmpInput.isFocused) return;
-            }
-
-            if (Pressed(KeyCode.PageDown, KeyCode.Keypad3)) Next();
-            else if (Pressed(KeyCode.PageUp, KeyCode.Keypad9)) { if (index >= 0 && index < steps.Count) StartStep(index); }
-            else if (Pressed(KeyCode.Home, KeyCode.Keypad7)) { paused = !paused; Refresh(); }
-            else if (Pressed(KeyCode.Insert, KeyCode.Keypad0)) lastError = PromoRecordingKit.SpawnTargets(host, 3) ?? string.Empty;
-            else if (Pressed(KeyCode.End, KeyCode.Keypad1)) Destroy(this);
-        }
-
-        private static bool Pressed(KeyCode key, KeyCode keypad)
-        {
-            return Input.GetKeyDown(key) || Input.GetKeyDown(keypad);
+            if (DevStepOverlay.Pressed(KeyCode.PageDown, KeyCode.Keypad3)) Next();
+            else if (DevStepOverlay.Pressed(KeyCode.PageUp, KeyCode.Keypad9)) { if (index >= 0 && index < steps.Count) StartStep(index); }
+            else if (DevStepOverlay.Pressed(KeyCode.Home, KeyCode.Keypad7)) { paused = !paused; Refresh(); }
+            else if (DevStepOverlay.Pressed(KeyCode.Insert, KeyCode.Keypad0)) lastError = PromoRecordingKit.SpawnTargets(host, 3) ?? string.Empty;
+            else if (DevStepOverlay.Pressed(KeyCode.End, KeyCode.Keypad1)) Destroy(this);
         }
 
         internal void Next()
@@ -233,41 +218,9 @@ namespace BossRush
         private void EnsureOverlay()
         {
             if (overlayRoot != null) return;
-            overlayRoot = new GameObject("BossRush_PromoRecordingOverlay", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            DontDestroyOnLoad(overlayRoot);
-            Canvas canvas = overlayRoot.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = BossRushUILayers.Hud;
-            ZombieModeUIHelper.ConfigureCanvasScaler(overlayRoot.GetComponent<CanvasScaler>());
-
             // 贴屏幕最右缘、从上往下 150 px 起：避开右上「操作说明」，整条落在宣传片裁切区（x > 1730）之外。
-            GameObject panel = new GameObject("Panel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            panel.transform.SetParent(overlayRoot.transform, false);
-            RectTransform rect = panel.GetComponent<RectTransform>();
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
-            rect.anchoredPosition = new Vector2(-4f, -150f);
-            rect.sizeDelta = new Vector2(PanelWidth, 0f);
-            Image image = panel.GetComponent<Image>();
-            image.color = new Color(BossRushUIColors.Surface.r, BossRushUIColors.Surface.g, BossRushUIColors.Surface.b, 0.82f);
-            image.raycastTarget = false;
-            BossRushUI.ApplyPanelSkin(image, 8, BossRushUISkinPart.Card);
-            VerticalLayoutGroup layout = panel.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(10, 10, 8, 10);
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandHeight = false;
-            panel.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            GameObject label = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-            label.transform.SetParent(panel.transform, false);
-            overlayText = label.GetComponent<TextMeshProUGUI>();
-            BossRush.BossRushUI.ApplyGameFont(overlayText);
-            overlayText.fontSize = 15f;
-            overlayText.lineSpacing = -4f;
-            overlayText.color = BossRushUIColors.TextPrimary;
-            overlayText.enableWordWrapping = true;
-            overlayText.raycastTarget = false;
-            BossRushUIKit.ApplyWorldTextOutline(overlayText);
+            Canvas canvas;
+            overlayText = DevStepOverlay.Create("BossRush_PromoRecordingOverlay", PanelWidth, 150f, out overlayRoot, out canvas);
         }
 
         private void OnDestroy()

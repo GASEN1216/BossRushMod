@@ -13,6 +13,7 @@ F3 玩法验收只在 Dev 构建里存在（`BOSSRUSH_DEV_BUILD=1`），目标�
   - AI 审阅结果时只读文字：`tools/autotest_review.py` 产出的 `review.md` / `review.json`、`summary.md`、`manifest.json` 里的断言与 metrics，以及 `Player.log` 里的 `[AUTOTEST]` 行。`shots/`、`thumbs/`、`sheets/` 里的图，owner 没有明确要求就一张都不读。
   - 每次请 owner 跑 F3 时，同时给一份**看图清单**：步骤 id、截图或拼图的文件名、画面里看哪个位置、什么算不合格。清单按本轮改过的画面来列；跑完后如果有文字判断不了的红项或结果翻转，再补几条。owner 看完回报，结论的证据来源写「owner 目检」。
   - 同一类视觉项反复要人看时，就改成进程内像素探针，把结论变成 manifest 里的数值（例：撤离环按环带覆盖率判定）。
+- **人工验收引导**：要 owner 实机一步步做的清单，可以做成「F3 一个按钮 + 右上提示条」（先例：百兽志 `BestiaryTestGuide`）：逐项写做什么、预期什么，定时只读取数交给纯判据，自动结论防抖后记、要亲眼看的判「等你确认」由 owner 按键记，不自动翻页；热键用主键区的键（owner 的键盘没有小键盘和 PgUp / PgDn），先核对不和官方默认键位、Mod 其它热键冲突；每次记录与结束汇总写 `Player.log`，AI 只读这些文字。剧本用例号对上 `GameplayCoverage.json` 的人工步骤。提示卡画布与热键门控复用 `DevStepOverlay`（录制模式同用），提示条登记常驻 HUD；引导只读，临时改的 Dev 开关在销毁时还原。
 - **SKIP 不能吞缺陷**：先查「缺了会让这条用例永远 SKIP」的前提（资源在不在、补丁装没装、皮肤注入没有），再按场景条件（白天、场上没有目标）记 SKIP。
 - **用例 id 写字面量交给外壳**：`RunSyncCase` / `RunSkyIslandSync` / `RunSkyIslandCase` 一类外壳的第一个参数写字面量；新增外壳登记进 `tools/gameplay_coverage.py` 的 `CASE_RUNNERS`，用例登记进 `Assets/Data/GameplayCoverage.json`（`GameplayCoverageCaseRunnerGuard`）。要在基地看的（官方图鉴镜像、出击残留）挂主套件 `RunSuite`，不塞进岛内套件。
 - **常驻 HUD**（进局就一直在、不是玩家主动打开的）每帧入口同时经过 `BossRushUI.IsOfficialHudHidden()` 与 `BossRushUI.IsGamePaused()`，并登记进 `tests/PersistentHudVisibilityGuard.py`（它按语义核对判定与宿主驱动，不只查子串）。引用任何 UI 层级常量的文件都要在那里归类（常驻 / 排除 / 模态，写明理由）；画布层级不写字面量；`OnGUI` 同样登记。

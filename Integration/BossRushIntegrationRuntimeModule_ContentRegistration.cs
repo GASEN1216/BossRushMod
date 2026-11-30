@@ -58,6 +58,8 @@ namespace BossRush
             LastShiftItems.InjectLocalization();
             // 收集品 100 件与收藏册的 DisplayNameRaw、杰夫引导 590217 与登记容器标题（AGENTS.md 4.4）
             CollectiblesLocalization.Inject(); CollectionJeffIntro.InjectLocalizations(); CollectionRegisterContainer.InjectLocalization();
+            // 鸭科夫百兽志：家族 nameKey（官方血条与击杀记录按它显示名字），名字写在 Assets/Data/Bestiary.json
+            BestiaryLocalization.Inject();
             SkyIslandSearchPoint.InjectLocalizations();
             // 搜刮箱交互名「搜集 / Search」（官方 displayNameKey 按 key 查表，切语言时随这条链重注入）
             SkyIslandRewardCrate.InjectLocalizations();

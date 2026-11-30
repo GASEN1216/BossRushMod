@@ -367,6 +367,15 @@ namespace BossRush
                 || pendingModeHSlot == Saves.SavesSystem.CurrentSlot);
         }
 
+        /// <summary>
+        /// 有一次 BossRush 入场流程（地图选择 UI 或直接传送）还没走完：每条入场与设置路径结束时都会 ClearPendingEntryFlowState。
+        /// 只读，给需要在关卡初始化那一刻就判断「这是不是 BossRush 入场」的系统用（百兽志：自定义落点进图时竞技场标志要等设置协程才立起来）。
+        /// </summary>
+        internal static bool HasPendingEntryFlow
+        {
+            get { return pendingEntryFlowSource != BossRushEntryFlowSource.None; }
+        }
+
         public static bool HasPendingModeGEntryIntent()
         {
             return pendingEntryKind == BossRushPendingEntryKind.ModeG;

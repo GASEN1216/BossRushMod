@@ -11,5 +11,6 @@
     <Compile Include="Program.cs" />
     <Compile Include="Stubs.cs" />
     <Compile Include="../../../DebugAndTools/PromoRecording/PromoRecordingDirector.cs" />
+    <Compile Include="../../../DebugAndTools/DevStepOverlay.cs" />
   </ItemGroup>
 </Project>
