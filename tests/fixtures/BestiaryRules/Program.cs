@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using BossRush;
 
-internal static class Program
+internal static partial class Program
 {
     private static int checks;
 
@@ -17,6 +17,7 @@ internal static class Program
     {
         DataFileMatchesBuiltIn();
         ParserRejectsBrokenTables();
+        SlotRulesRejectBrokenFamilies();
         SpawnGateOrder();
         CeilingBookkeeping();
         CapsHoldUnderRandomWalk();
@@ -29,6 +30,8 @@ internal static class Program
         UnseenFamiliesFirst();
         BasePick();
         TimeOfDayGate();
+        SlotPickRules();
+        FollowerRules();
         GuideJudgesEveryStep();
         GuideSpawnAndFamilies();
         GuideLooksKillAndNames();
@@ -36,6 +39,9 @@ internal static class Program
         GuideArenaAndResume();
         GuideBlockedReasons();
         GuideSettleAndMarks();
+        EcologyRulesTests();
+        GuideScenarioTests();
+        AbilityRulesTests();
         Console.WriteLine("PASS: " + checks + " production-linked BestiaryRules assertions");
     }
 
@@ -84,11 +90,30 @@ internal static class Program
             && gz.RingMin == 35f && gz.RingMax == 60f && gz.RecallDistance == 80f && gz.LootBudget == 12, "零号区环带规则是方案默认值");
         Check(parsed.BiomeForScene("Base") == null, "基地不是群系");
         Check(parsed.Biomes.Count == 9, "9 个群系");
+        int wired = 0;
         foreach (BestiaryBiome biome in parsed.Biomes)
-            if (biome.Id != "GroundZero") Check(!biome.Wired, "打样阶段只有零号区接入: " + biome.Id);
+        {
+            Check(biome.Wired == biome.Official, "官方图都接入、Mod 图都不接入（Mod 图走各自的刷怪器）: " + biome.Id);
+            if (!biome.Wired) continue;
+            wired++;
+            var roster = new List<BestiaryFamily>();
+            parsed.FamiliesOf(biome.Id, roster);
+            var slots = new int[(int)BestiarySlot.Lair + 1];
+            foreach (BestiaryFamily f in roster) slots[(int)f.Slot]++;
+            Check(roster.Count == 7 && slots[(int)BestiarySlot.Common] == 3 && slots[(int)BestiarySlot.Night] == 1
+                && slots[(int)BestiarySlot.Weather] == 1 && slots[(int)BestiarySlot.Rare] == 1 && slots[(int)BestiarySlot.Elite] == 1,
+                "每张官方图 3 种普通 + 夜行、天气、稀有、精英各 1: " + biome.Id);
+            foreach (BestiaryFamily f in roster)
+            {
+                if (f.Slot == BestiarySlot.Rare) Check(f.Has(BestiaryTrait.Flee) && f.Exp > 1f, "稀有家族见人就逃、经验加倍: " + f.Id);
+                if (f.Slot == BestiarySlot.Elite) Check(f.PackMax + 1 <= biome.AliveCap && f.Exp > 1f, "精英带满手下放得下、经验加倍: " + f.Id);
+            }
+        }
+        Check(wired == 6, "六张官方图都接入");
+        Check(parsed.Families.Count == 42, "42 个家族");
         var families = new List<BestiaryFamily>();
         parsed.FamiliesOf("GroundZero", families);
-        Check(families.Count == 3, "零号区打样 3 个家族");
+        Check(families.Count == 7, "零号区 7 个家族");
         foreach (BestiaryFamily f in families)
         {
             Check(f.NameKey.StartsWith(BestiaryCatalog.NameKeyPrefix, StringComparison.Ordinal) && f.NameKey.Length > BestiaryCatalog.NameKeyPrefix.Length,
@@ -139,9 +164,6 @@ internal static class Program
         Check(json.Contains("\"en\": \"Tidegate · Tideflats\" }"), "探针锚点：潮闸镇群系在数据表里");
         Check(!BestiaryCatalog.TryParse(json.Replace("\"en\": \"Tidegate · Tideflats\" }", "\"en\": \"Tidegate · Tideflats\", " + AmbientLine + " }"),
             out parsed, out error), "Mod 图写环带规则拒收（Mod 图走各自的刷怪器）");
-        Check(json.Contains("\"en\": \"Warehouse · Shelf Maze\" }"), "探针锚点：仓库区群系在数据表里");
-        Check(BestiaryCatalog.TryParse(json.Replace("\"en\": \"Warehouse · Shelf Maze\" }", "\"en\": \"Warehouse · Shelf Maze\", " + AmbientLine + " }"),
-            out parsed, out error) && parsed.Biomes[1].Wired, "别的官方图写同样的环带规则通过（以后按图铺开）");
 
         const string pupBases = "\"bases\": [\"EnemyPreset_Animal_Wolf\"]";
         Check(json.Contains(pupBases), "探针锚点：草狼崽的底模在数据表里");
@@ -160,6 +182,76 @@ internal static class Program
         Check(!BestiaryCatalog.TryParse(json.Replace("\"health\": 0.6", "\"health\": 0"), out parsed, out error), "倍率为 0 拒收");
         Check(!BestiaryCatalog.TryParse(json.Replace("\"weight\": 3", "\"weight\": 0"), out parsed, out error), "权重为 0 拒收");
         Check(!BestiaryCatalog.TryParse("{ not json", out parsed, out error), "坏 JSON 拒收");
+
+        // 2026-11-30 新字段：解析层就拒收的（拼写错、重复、手下没写家族）。
+        Check(json.Contains("\"weather\": \"wet\""), "探针锚点：天气家族在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"weather\": \"wet\"", "\"weather\": \"fog\""), out parsed, out error), "未知天气拒收");
+        Check(json.Contains("\"traits\": [\"flee\"]"), "探针锚点：逃跑习性在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"traits\": [\"flee\"]", "\"traits\": [\"fly\"]"), out parsed, out error), "未知习性拒收");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"traits\": [\"flee\"]", "\"traits\": [\"flee\", \"flee\"]"), out parsed, out error), "习性重复拒收");
+        Check(json.Contains("\"pack\": { \"family\": \"gz_scav_duckling\""), "探针锚点：零号区精英的手下在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"pack\": { \"family\": \"gz_scav_duckling\"", "\"pack\": { \"family\": \"\""), out parsed, out error),
+            "手下没写家族拒收");
+        Check(json.Contains("\"chance\": 0.35, "), "探针锚点：稀有概率在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"chance\": 0.35, ", ""), out parsed, out error), "稀有家族没写 chance 拒收");
+        Check(BestiaryCatalog.TryParse(json, out parsed, out error) && parsed.Family("jl_static_mutant").Indoor && parsed.Family("gz_puddle_duck").Weather == BestiaryWeather.Wet
+            && parsed.Family("gz_golden_duck").Chance == 0.35f && parsed.Family("gz_golden_duck").Exp == 3f
+            && parsed.Family("gz_scav_duckling").Traits == (BestiaryTrait.Skittish | BestiaryTrait.Scavenger)
+            && parsed.Family("gz_grass_pup").Prey.Count == 2 && parsed.Family("gz_duckling_foreman").PackFamily == "gz_scav_duckling"
+            && parsed.Family("gz_duckling_foreman").PackMin == 2 && parsed.Family("gz_duckling_foreman").PackMax == 3
+            && parsed.Family("gz_slingshot_brat").Exp == 1f && parsed.Family("gz_slingshot_brat").Weather == BestiaryWeather.Any,
+            "新字段解析到位，没写的取默认值");
+    }
+
+    /// <summary>在兜底上改一处再做结构校验（不经 JSON）。</summary>
+    private static string Broken(Action<BestiaryCatalogData> mutate)
+    {
+        BestiaryCatalogData d = BestiaryCatalog.BuiltIn();
+        mutate(d);
+        return BestiaryCatalog.Validate(d);
+    }
+
+    private static void SlotRulesRejectBrokenFamilies()
+    {
+        Check(Broken(d => { }) == null, "兜底原样通过");
+        Check(Broken(d => d.Family("gz_lantern_duck").When = BestiaryWhen.Any) != null, "夜行家族不写 night 拒收");
+        Check(Broken(d => d.Family("gz_puddle_duck").Weather = BestiaryWeather.Any) != null, "天气家族不写天气拒收");
+        Check(Broken(d => d.Family("gz_scav_duckling").Weather = BestiaryWeather.Wet) != null, "普通家族写天气拒收");
+        Check(Broken(d => d.Family("gz_golden_duck").Weather = BestiaryWeather.Clear) == null, "稀有家族可以写天气");
+        Check(Broken(d => d.Family("gz_scav_duckling").Indoor = true) != null, "没写天气却写 indoor 拒收");
+        Check(Broken(d => d.Family("gz_puddle_duck").Indoor = true) == null, "天气家族可以写 indoor");
+        Check(Broken(d => d.Family("gz_golden_duck").Chance = 0f) != null, "稀有家族 chance 为 0 拒收");
+        Check(Broken(d => d.Family("gz_golden_duck").Chance = 1.01f) != null, "chance 超过 1 拒收");
+        Check(Broken(d => d.Family("gz_golden_duck").Chance = 1f) == null, "chance 1 通过");
+        Check(Broken(d => d.Family("gz_scav_duckling").Chance = 0.5f) != null, "普通家族写 chance 拒收");
+        Check(Broken(d => d.Family("gz_golden_duck").Exp = 0f) != null, "exp 0 拒收");
+        Check(Broken(d => d.Family("gz_golden_duck").Exp = BestiaryCatalog.MaxExp + 0.01f) != null, "exp 超过上限拒收");
+        Check(Broken(d => d.Family("gz_golden_duck").Exp = BestiaryCatalog.MaxExp) == null, "exp 上限通过");
+        Check(Broken(d => d.Family("gz_golden_duck").Traits |= BestiaryTrait.Caller) != null, "flee 加 caller 拒收");
+        Check(Broken(d => d.Family("gz_golden_duck").Traits |= BestiaryTrait.Skittish) != null, "flee 加 skittish 拒收");
+        Check(Broken(d => d.Family("gz_golden_duck").Traits |= BestiaryTrait.Scavenger) == null, "flee 加 scavenger 通过");
+        Check(Broken(d => d.Family("gz_grass_pup").Prey.Clear()) != null, "hunter 没写 prey 拒收");
+        Check(Broken(d => d.Family("gz_scav_duckling").Prey.Add("gz_grass_pup")) != null, "不是 hunter 却写 prey 拒收");
+        Check(Broken(d => d.Family("gz_grass_pup").Prey.Add("gz_grass_pup")) != null, "猎物是自己拒收");
+        Check(Broken(d => d.Family("gz_grass_pup").Prey.Add("gz_scav_duckling")) != null, "猎物重复拒收");
+        Check(Broken(d => d.Family("gz_grass_pup").Prey.Add("wh_tally_duck")) != null, "猎物在别的群系拒收");
+        Check(Broken(d => d.Family("gz_grass_pup").Prey.Add("nobody")) != null, "猎物不存在拒收");
+        Check(Broken(d => d.Family("gz_grass_pup").Team = "scav") != null, "猎物与自己同阵营拒收（官方按阵营判敌我，打不疼）");
+        Check(Broken(d => d.Family("gz_duckling_foreman").PackFamily = null) != null, "精英没写手下拒收");
+        Check(Broken(d => { BestiaryFamily f = d.Family("gz_slingshot_brat"); f.PackFamily = "gz_scav_duckling"; f.PackMin = 1; f.PackMax = 1; }) != null, "普通家族带手下拒收");
+        Check(Broken(d => d.Family("gz_duckling_foreman").PackFamily = "gz_lantern_duck") != null, "手下不是普通家族拒收");
+        Check(Broken(d => d.Family("gz_duckling_foreman").PackFamily = "gz_grass_pup") != null, "手下与精英不同阵营拒收");
+        Check(Broken(d => d.Family("gz_duckling_foreman").PackFamily = "wh_tally_duck") != null, "手下在别的群系拒收");
+        Check(Broken(d => d.Family("gz_duckling_foreman").PackMax = BestiaryCatalog.MaxPack + 1) != null, "手下超过 3 只拒收");
+        Check(Broken(d => d.Family("gz_duckling_foreman").PackMin = 0) != null, "手下最少 0 只拒收");
+        Check(Broken(d => { BestiaryFamily f = d.Family("gz_duckling_foreman"); f.PackMin = 3; f.PackMax = 2; }) != null, "手下最少多于最多拒收");
+        Check(Broken(d => d.Family("gz_slingshot_brat").PackMin = 1) != null, "没写手下家族却写只数拒收");
+        Check(Broken(d => d.BiomeForScene("Level_GroundZero_Main").AliveCap = 3) != null, "精英加满编手下超过存活上限拒收");
+        Check(Broken(d => d.BiomeForScene("Level_GroundZero_Main").AliveCap = 4) == null, "精英加满编手下正好等于存活上限通过");
+        Check(Broken(d => d.Family("gz_slingshot_brat").Slot = BestiarySlot.Lair) != null, "巢穴主还没接入，拒收");
+        Check(Broken(d => d.Families.RemoveAll(f => f.Biome == "Warehouse")) != null, "接入的群系没有普通家族拒收");
+        Check(Broken(d => { d.Families.RemoveAll(f => f.Biome == "Warehouse"); d.BiomeForScene("Level_HiddenWarehouse_Main").AliveCap = 0; }) == null,
+            "没接入的群系可以没有家族");
     }
 
     // ---------------- 刷不刷 ----------------
@@ -480,6 +572,16 @@ internal static class Program
         return f;
     }
 
+    private static BestiaryPickContext Ctx(bool atNight = false)
+    {
+        return new BestiaryPickContext { AtNight = atNight, Weather = BestiaryWeather.Clear, Room = 6, SinceOpen = 100f };
+    }
+
+    private static int Pick(IList<BestiaryFamily> fams, int[] w, IList<int> spawned, bool atNight, int seed, int salt)
+    {
+        return BestiaryRules.PickFamily(fams, w, spawned, null, Ctx(atNight), seed, salt);
+    }
+
     private static void FamilyPickFollowsWeights()
     {
         var weights = new List<int> { 5, 3, 0, 3 };
@@ -503,17 +605,17 @@ internal static class Program
         int day = 0, night = 0;
         for (int salt = 0; salt < 4000; salt++)
         {
-            int pick = BestiaryRules.PickFamily(fams, w, null, false, 9, salt);
+            int pick = Pick(fams, w, null, false, 9, salt);
             Check(pick == 0 || pick == 1, "白天不出夜行家族");
             if (pick == 0) day++;
-            pick = BestiaryRules.PickFamily(fams, w, null, true, 9, salt);
+            pick = Pick(fams, w, null, true, 9, salt);
             Check(pick == 1 || pick == 2, "夜里不出日行家族");
             if (pick == 2) night++;
         }
         Check(day > 0 && night > 0, "日行、夜行家族在各自时段都挑得到（候选在刷的那一刻算，入夜当场换怪）");
         var nightOnly = new List<BestiaryFamily> { Fam("night", 4, BestiaryWhen.Night) };
-        Check(BestiaryRules.PickFamily(nightOnly, new int[1], null, false, 1, 1) == -1, "这个时段一个都出不了时不挑");
-        Check(BestiaryRules.PickFamily(new List<BestiaryFamily>(), new int[0], null, false, 1, 1) == -1, "没有家族时不挑");
+        Check(Pick(nightOnly, new int[1], null, false, 1, 1) == -1, "这个时段一个都出不了时不挑");
+        Check(Pick(new List<BestiaryFamily>(), new int[0], null, false, 1, 1) == -1, "没有家族时不挑");
     }
 
     private static void UnseenFamiliesFirst()
@@ -524,15 +626,15 @@ internal static class Program
         int seenPup = 0, seenBrat = 0;
         for (int salt = 0; salt < 4000; salt++)
         {
-            int pick = BestiaryRules.PickFamily(fams, w, new[] { 1, 0, 0 }, false, 3, salt);
+            int pick = Pick(fams, w, new[] { 1, 0, 0 }, false, 3, salt);
             Check(pick == 1 || pick == 2, "还有没露面的家族时不再挑出过的");
             if (pick == 1) seenPup++; else seenBrat++;
-            Check(BestiaryRules.PickFamily(fams, w, new[] { 2, 1, 1 }, false, 3, salt) == BestiaryRules.PickWeighted(plain, 3, salt), "都出过之后照权重挑");
-            Check(BestiaryRules.PickFamily(fams, w, null, false, 3, salt) == BestiaryRules.PickWeighted(plain, 3, salt), "不记本趟时照权重挑");
+            Check(Pick(fams, w, new[] { 2, 1, 1 }, false, 3, salt) == BestiaryRules.PickWeighted(plain, 3, salt), "都出过之后照权重挑");
+            Check(Pick(fams, w, null, false, 3, salt) == BestiaryRules.PickWeighted(plain, 3, salt), "不记本趟时照权重挑");
         }
         Check(seenPup > 0 && seenBrat > 0, "没露面的几个家族之间仍按权重分");
         var timed = new List<BestiaryFamily> { Fam("duck", 5), Fam("owl", 3, BestiaryWhen.Night) };
-        Check(BestiaryRules.PickFamily(timed, new int[2], new[] { 1, 0 }, false, 3, 7) == 0, "没露面的家族这个时段出不了时，不挡能出的家族");
+        Check(Pick(timed, new int[2], new[] { 1, 0 }, false, 3, 7) == 0, "没露面的家族这个时段出不了时，不挡能出的家族");
         // 第一轮实机回放（2026-11-30 Player.log 两趟出击的种子与开头三次抽取的盐）：三个家族各出一次；只按权重的对照组没有弹弓顽童。
         int[] salts = { 803284413, -960808157, -1675756503 };
         foreach (int seed in new[] { -677764273, -669105565 })
@@ -541,8 +643,8 @@ internal static class Program
             var plainSpawned = new int[fams.Count];
             foreach (int salt in salts)
             {
-                spawned[BestiaryRules.PickFamily(fams, w, spawned, false, seed, salt)]++;
-                plainSpawned[BestiaryRules.PickFamily(fams, w, null, false, seed, salt)]++;
+                spawned[Pick(fams, w, spawned, false, seed, salt)]++;
+                plainSpawned[Pick(fams, w, null, false, seed, salt)]++;
             }
             Check(spawned[0] == 1 && spawned[1] == 1 && spawned[2] == 1, "实机回放：开头三只三个家族各一只（种子 " + seed + "）");
             Check(plainSpawned[2] == 0, "对照：只按权重时开头三只没有弹弓顽童（实机缺的就是它，种子 " + seed + "）");
@@ -551,7 +653,7 @@ internal static class Program
         for (int seed = 0; seed < 500; seed++)
         {
             var spawned = new int[fams.Count];
-            for (int attempt = 1; attempt <= fams.Count; attempt++) spawned[BestiaryRules.PickFamily(fams, w, spawned, false, seed, attempt)]++;
+            for (int attempt = 1; attempt <= fams.Count; attempt++) spawned[Pick(fams, w, spawned, false, seed, attempt)]++;
             Check(spawned[0] == 1 && spawned[1] == 1 && spawned[2] == 1, "前 3 只三个家族各一只（种子 " + seed + "）");
         }
     }
@@ -575,6 +677,150 @@ internal static class Program
         Check(BestiaryRules.ActiveNow(BestiaryWhen.Any, true) && BestiaryRules.ActiveNow(BestiaryWhen.Any, false), "不限时段");
         Check(BestiaryRules.ActiveNow(BestiaryWhen.Night, true) && !BestiaryRules.ActiveNow(BestiaryWhen.Night, false), "夜行只在夜里");
         Check(!BestiaryRules.ActiveNow(BestiaryWhen.Day, true) && BestiaryRules.ActiveNow(BestiaryWhen.Day, false), "日行只在白天");
+    }
+
+    private static void SlotPickRules()
+    {
+        Check(BestiaryRules.WeatherOf(0) == BestiaryWeather.Clear && BestiaryRules.WeatherOf(1) == BestiaryWeather.Clear, "晴、多云算晴");
+        Check(BestiaryRules.WeatherOf(2) == BestiaryWeather.Wet && BestiaryRules.WeatherOf(22) == BestiaryWeather.Wet, "雨、雪算雨雪");
+        Check(BestiaryRules.WeatherOf(3) == BestiaryWeather.Storm && BestiaryRules.WeatherOf(4) == BestiaryWeather.Storm, "两档暴风算暴风");
+        Check(BestiaryRules.WeatherOf(99) == BestiaryWeather.Any, "不认识的天气不算任何一种");
+
+        BestiaryCatalogData d = BestiaryCatalog.BuiltIn();
+        BestiaryFamily puddle = d.Family("gz_puddle_duck"), mutant = d.Family("jl_static_mutant"), golden = d.Family("gz_golden_duck");
+        BestiaryFamily foreman = d.Family("gz_duckling_foreman"), lantern = d.Family("gz_lantern_duck"), duckling = d.Family("gz_scav_duckling");
+        BestiaryPickContext c = Ctx();
+        Check(BestiaryRules.Eligible(duckling, c, false), "普通家族白天晴天能出");
+        c.Room = 0;
+        Check(!BestiaryRules.Eligible(duckling, c, false), "放不下时谁都不出");
+        c = Ctx();
+        Check(!BestiaryRules.Eligible(lantern, c, false) && BestiaryRules.Eligible(lantern, Ctx(true), false), "夜行家族只在夜里");
+        Check(!BestiaryRules.Eligible(puddle, c, false), "晴天不出雨雪家族");
+        c.Weather = BestiaryWeather.Wet;
+        Check(BestiaryRules.Eligible(puddle, c, false), "雨雪天户外出雨雪家族");
+        c.Indoor = true;
+        Check(!BestiaryRules.Eligible(puddle, c, false), "雨雪天室内不出（只在户外刷）");
+        c.Weather = BestiaryWeather.Storm;
+        Check(BestiaryRules.Eligible(mutant, c, false), "写了 indoor 的暴风家族室内也出");
+        c.Weather = BestiaryWeather.Any;
+        Check(!BestiaryRules.Eligible(mutant, c, false) && BestiaryRules.Eligible(duckling, c, false), "天气读不到时写了天气的不出，普通照出");
+        c = Ctx();
+        Check(!BestiaryRules.Eligible(golden, c, false) && BestiaryRules.Eligible(golden, c, true), "稀有家族要本趟掷中");
+        c.RareSpawned = BestiaryRules.RarePerRaid;
+        Check(!BestiaryRules.Eligible(golden, c, true), "一趟最多一只稀有");
+        c = Ctx(); c.RareAlways = true;
+        Check(BestiaryRules.Eligible(golden, c, false), "Dev：稀有不看掷骰");
+        c = Ctx(); c.SinceOpen = BestiaryRules.EliteAfterSeconds - 0.1f;
+        Check(!BestiaryRules.Eligible(foreman, c, false), "进图不到 90 秒不出精英");
+        c.SinceOpen = BestiaryRules.EliteAfterSeconds;
+        Check(BestiaryRules.Eligible(foreman, c, false), "进图满 90 秒出精英（边界）");
+        c.EliteSpawned = BestiaryRules.ElitePerRaid;
+        Check(!BestiaryRules.Eligible(foreman, c, false), "一趟最多两只精英");
+        c.EliteSpawned = 0; c.Room = foreman.PackMin;
+        Check(!BestiaryRules.Eligible(foreman, c, false), "放不下领队加最少的手下时不出精英");
+        c.Room = foreman.PackMin + 1;
+        Check(BestiaryRules.Eligible(foreman, c, false), "放得下领队加最少的手下时出精英（边界）");
+
+        // 用真实的零号区家族表挑：白天晴天户外、稀有没掷中时只出普通与精英；普通里没露面的优先，精英不受这条影响。
+        var gz = new List<BestiaryFamily>();
+        d.FamiliesOf("GroundZero", gz);
+        var w = new int[gz.Count];
+        var none = new int[gz.Count];
+        var notRolled = new bool[gz.Count];
+        int elites = 0;
+        for (int salt = 0; salt < 4000; salt++)
+        {
+            int pick = BestiaryRules.PickFamily(gz, w, none, notRolled, Ctx(), 5, salt);
+            Check(pick >= 0 && (gz[pick].Slot == BestiarySlot.Common || gz[pick].Slot == BestiarySlot.Elite), "白天晴天只出普通与精英");
+            if (gz[pick].Slot == BestiarySlot.Elite) elites++;
+        }
+        Check(elites > 0, "精英不受「没露面的优先」影响，开局也轮得到");
+        var seen = new int[gz.Count];
+        var rolled = new bool[gz.Count];
+        for (int i = 0; i < gz.Count; i++) { if (gz[i].Slot == BestiarySlot.Common) seen[i] = 1; rolled[i] = true; }
+        int rares = 0, commons = 0, n = 14000;
+        for (int salt = 0; salt < n; salt++)
+        {
+            int pick = BestiaryRules.PickFamily(gz, w, seen, rolled, Ctx(), 5, salt);
+            if (gz[pick].Slot == BestiarySlot.Rare) rares++;
+            if (gz[pick].Slot == BestiarySlot.Common) commons++;
+        }
+        double rareShare = rares / (double)n;
+        Check(commons > 0 && rareShare > 0.05 && rareShare < 0.095, "普通都露过面后稀有只按自己的权重出（约 1/14）: " + rareShare.ToString("0.000"));
+
+#if BOSSRUSH_DEV
+        // Dev 场景：只改百兽志挑家族时看的环境。
+        BestiaryPickContext dev = Ctx();
+        BestiaryRules.ApplyDevScenario(ref dev, BestiaryDevScenario.Night, gz);
+        for (int salt = 0; salt < 200; salt++) Check(gz[BestiaryRules.PickFamily(gz, w, none, notRolled, dev, 5, salt)] == lantern, "Dev 夜里：只出夜行家族");
+        dev = Ctx(); dev.Indoor = true;
+        BestiaryRules.ApplyDevScenario(ref dev, BestiaryDevScenario.Weather, gz);
+        Check(dev.Weather == BestiaryWeather.Wet && !dev.Indoor, "Dev 天气：按零号区天气家族要的雨雪、当户外");
+        for (int salt = 0; salt < 200; salt++) Check(gz[BestiaryRules.PickFamily(gz, w, none, notRolled, dev, 5, salt)] == puddle, "Dev 天气：只出天气家族");
+        dev = Ctx();
+        BestiaryRules.ApplyDevScenario(ref dev, BestiaryDevScenario.Rare, gz);
+        for (int salt = 0; salt < 200; salt++) Check(gz[BestiaryRules.PickFamily(gz, w, none, notRolled, dev, 5, salt)] == golden, "Dev 稀有：没掷中也只出稀有");
+        dev.RareSpawned = 1;
+        Check(gz[BestiaryRules.PickFamily(gz, w, none, notRolled, dev, 5, 1)].Slot != BestiarySlot.Rare, "Dev 稀有：一趟的稀有出过后回到平常的挑法");
+        dev = Ctx(); dev.SinceOpen = 0f;
+        BestiaryRules.ApplyDevScenario(ref dev, BestiaryDevScenario.Elite, gz);
+        for (int salt = 0; salt < 200; salt++) Check(gz[BestiaryRules.PickFamily(gz, w, none, notRolled, dev, 5, salt)] == foreman, "Dev 精英：开局也只出精英");
+        dev.Room = 2;
+        Check(gz[BestiaryRules.PickFamily(gz, w, none, notRolled, dev, 5, 1)].Slot == BestiarySlot.Common, "Dev 精英：放不下手下时回到普通");
+        var ta = new List<BestiaryFamily>();
+        d.FamiliesOf("TestArea37", ta);
+        dev = Ctx(); dev.Weather = BestiaryWeather.Wet;
+        BestiaryRules.ApplyDevScenario(ref dev, BestiaryDevScenario.Rare, ta);
+        Check(dev.AtNight && dev.Weather == BestiaryWeather.Clear && ta[BestiaryRules.PickFamily(ta, new int[ta.Count], null, null, dev, 5, 1)].Id == "ta_aurora_duck",
+            "Dev 稀有：极光鸭要的夜里加晴天一起满足");
+        dev = Ctx();
+        BestiaryRules.ApplyDevScenario(ref dev, BestiaryDevScenario.None, gz);
+        Check(!dev.Forced && !dev.AtNight && !dev.RareAlways, "Dev 无场景：什么都不改");
+#endif
+
+        int hits = 0, trials = 20000;
+        for (int seed = 0; seed < trials; seed++) if (BestiaryRules.RareRolled(seed, 5, 0.35f)) hits++;
+        double share = hits / (double)trials;
+        Check(share > 0.33 && share < 0.37, "稀有掷骰约 35%: " + share.ToString("0.000"));
+        Check(BestiaryRules.RareRolled(42, 5, 0.35f) == BestiaryRules.RareRolled(42, 5, 0.35f), "同一趟掷骰结果固定");
+        Check(BestiaryRules.RareRolled(42, 5, 1f) && !BestiaryRules.RareRolled(42, 5, 0f), "概率 1 必中、0 必不中");
+    }
+
+    private static void FollowerRules()
+    {
+        var c = new BestiaryCensus { OfficialActive = 4, OfficialCeiling = 10, Alive = 2, Active = 2, NearbyHostiles = 99 };
+        Check(BestiaryRules.CanSpawnFollower(6, c, false) == BestiarySpawnBlock.None, "手下不看附近敌人数");
+        Check(BestiaryRules.CanSpawnFollower(6, c, true) == BestiarySpawnBlock.Frozen, "冻结后手下也不补");
+        c.InFlight = 1;
+        Check(BestiaryRules.CanSpawnFollower(6, c, false) == BestiarySpawnBlock.InFlight, "手下也一次只造一只");
+        c.InFlight = 0; c.Alive = 6;
+        Check(BestiaryRules.CanSpawnFollower(6, c, false) == BestiarySpawnBlock.AliveCap, "存活上限照样挡手下");
+        c.Alive = 2; c.OfficialActive = 8;
+        Check(BestiaryRules.CanSpawnFollower(6, c, false) == BestiarySpawnBlock.OfficialActive, "性能上限照样挡手下");
+        c = new BestiaryCensus { OfficialActive = 4, OfficialCeiling = 10, Alive = 3, Active = 3 };
+        Check(BestiaryRules.RoomOf(6, c) == 3, "存活上限剩 3、性能上限剩 3：放得下 3 只");
+        c.OfficialActive = 6;
+        Check(BestiaryRules.RoomOf(6, c) == 1, "性能上限剩得少时按它");
+        c.OfficialActive = 9;
+        Check(BestiaryRules.RoomOf(6, c) == 0, "已超过时放得下 0 只（不为负）");
+        bool two = false, three = false;
+        for (int salt = 0; salt < 400; salt++)
+        {
+            int n = BestiaryRules.PackSize(9, salt, 2, 3, 10);
+            Check(n == 2 || n == 3, "手下只数在 2–3");
+            two |= n == 2; three |= n == 3;
+            Check(BestiaryRules.PackSize(9, salt, 2, 3, 3) == 2, "只放得下领队加 2 只时带 2 只");
+        }
+        Check(two && three, "2 只、3 只都会出现");
+        Check(BestiaryRules.PackSize(9, 1, 2, 3, 2) == -1, "放不下领队加最少的手下时为 -1");
+        Check(BestiaryRules.PackSize(9, 1, 2, 2, 10) == 2, "最少等于最多时就是它");
+        for (int k = 0; k < 400; k++)
+        {
+            float dx, dz;
+            BestiaryRules.FollowerOffset(3, 7, k, out dx, out dz);
+            double r = Math.Sqrt(dx * dx + dz * dz);
+            Check(r >= BestiaryRules.FollowerRadiusMin - 0.001 && r <= BestiaryRules.FollowerRadiusMax + 0.001, "手下刷在领队身边 2.5–5 m: " + r.ToString("0.00"));
+        }
     }
 
     // ---------------- F3 验收引导的纯判据（DebugAndTools/BestiaryTestGuideJudges.cs，Dev 构建） ----------------
@@ -614,7 +860,7 @@ internal static class Program
         Check(BestiaryGuideJudges.GuideLootBudget == 2, "剧本里写的「前 2 只掉箱」与引导的掉落预算一致");
         Check(BestiaryGuideJudges.PerfWatchSeconds == 60f && BestiaryGuideJudges.PerfWatchSpawns == 3, "提示里写的「60 秒、3 只」与判据常量一致");
         Check(BestiaryGuideJudges.FirstSpawnSeconds == 60f, "提示里写的「进图 60 秒还没刷出就判不通过」与判据常量一致");
-        Check(Enum.GetValues(typeof(BestiaryGuideStep)).Length == 11, "剧本 11 项");
+        Check(Enum.GetValues(typeof(BestiaryGuideStep)).Length == 21, "剧本 21 项（01a–06 共 11 项、07a–07i 共 9 项、08）");
         BestiaryGuideSnapshot spawned = Gz();
         spawned.Spawned = 4; spawned.Alive = 2; spawned.LastSpawnDistance = 40f; spawned.SecondsInLevel = 90f;
         var shapes = new[] { new BestiaryGuideSnapshot(), Gz(), spawned };

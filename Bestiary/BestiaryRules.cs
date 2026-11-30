@@ -19,6 +19,11 @@
 // 其它门槛：进图先等 firstDelay；同时存活上限；玩家附近敌对角色太多不刷（泰拉瑞亚也是附近怪多就少刷）。
 // 收回：不在玩家所在子场景、或离玩家超过官方 100 m 休眠距离、或满血（没交手）且超过收回距离，连续 RecallHoldSeconds 秒就收回；
 //   收回直接销毁，不掉东西、不算击杀，占用的掉落预算退回。
+// 刷什么（2026-11-30 铺到六张官方图）：每次刷之前取一份 BestiaryPickContext（时段、天气、室内外、本趟稀有掷骰、已刷的稀有与精英、
+//   这一秒还放得下几只），Eligible 判每个家族能不能出，再按权重挑。普通、夜行、天气三种「本趟还没露面的优先」；稀有与精英不参与这条，
+//   免得一趟里早早就把稀有逼出来。稀有每趟开图时按 chance 掷一次、一趟最多 RarePerRaid 只；精英进图 EliteAfterSeconds 后才出、
+//   一趟最多 ElitePerRaid 只，并且要放得下自己加最少的手下。手下跟着领队一只一只补（CanSpawnFollower：不看间隔、预热与附近敌人数，
+//   存活上限与性能上限照样挡），刷在领队身边 FollowerRadiusMin–Max 米、离玩家不近于官方 25 m。
 // ============================================================================
 
 using System.Collections.Generic;
@@ -42,6 +47,33 @@ namespace BossRush
         NoFamily,
         /// <summary>玩家这个子场景的刷怪环里没有可用、可达的官方出生点。</summary>
         NoPoint,
+    }
+
+#if BOSSRUSH_DEV
+    /// <summary>F3 引导让百兽志按哪个场景挑家族：只改百兽志自己挑家族时看的时段、天气与槽位，不碰官方时间与天气（BestiaryRules.ApplyDevScenario）。</summary>
+    internal enum BestiaryDevScenario { None, Night, Weather, Rare, Elite }
+#endif
+
+    /// <summary>挑家族时看的环境（BestiaryRaid 每次刷之前取一份；Dev 构建可被 ApplyDevScenario 覆盖）。</summary>
+    internal struct BestiaryPickContext
+    {
+        internal bool AtNight, Indoor;
+        /// <summary>官方天气换算后的条件（BestiaryRules.WeatherOf）；读不到为 Any，写了天气的家族都不出。</summary>
+        internal BestiaryWeather Weather;
+        /// <summary>进图后过了多少秒（精英要等 EliteAfterSeconds）。</summary>
+        internal float SinceOpen;
+        /// <summary>本趟已刷出的稀有、精英只数（手下不算）。</summary>
+        internal int RareSpawned, EliteSpawned;
+        /// <summary>这一秒还放得下几只：存活上限与性能上限里剩得少的那个。</summary>
+        internal int Room;
+        // 下面三个只由 Dev 场景覆盖 ApplyDevScenario（#if BOSSRUSH_DEV）写；正式构建里恒为默认值、挑家族照常，CS0649 是有意的。
+#pragma warning disable 0649
+        /// <summary>Dev：稀有不看本趟掷骰。</summary>
+        internal bool RareAlways;
+        /// <summary>Dev：这个槽位里有能出的家族时只挑它们。</summary>
+        internal bool Forced;
+        internal BestiarySlot ForcedSlot;
+#pragma warning restore 0649
     }
 
     /// <summary>一秒一次的点数（取数在 BestiaryRaid.Tick）。</summary>
@@ -84,6 +116,17 @@ namespace BossRush
         internal const int MaxSamplesPerTick = 2;
         /// <summary>一趟最多记这么多刷点（关卡设计的点位加兜底取到的），线性去重不分配。</summary>
         internal const int MaxPoints = 512;
+        /// <summary>一趟最多几只稀有、几只精英（手下另算）。</summary>
+        internal const int RarePerRaid = 1;
+        internal const int ElitePerRaid = 2;
+        /// <summary>进图多久之后才出精英：开局先让普通家族铺开。</summary>
+        internal const float EliteAfterSeconds = 90f;
+        /// <summary>手下刷在领队身边多远（米）。</summary>
+        internal const float FollowerRadiusMin = 2.5f, FollowerRadiusMax = 5f;
+        /// <summary>每一秒最多试几个手下刷点。</summary>
+        internal const int MaxFollowerTries = 3;
+        /// <summary>领队刷出后这么久手下还没补齐，就不补了（领队已经走远或一直没空位）。</summary>
+        internal const float PackGiveUpSeconds = 12f;
 
         // ---------------- 刷不刷 ----------------
 
@@ -115,6 +158,26 @@ namespace BossRush
             return c.Active > 0 && c.OfficialActive + c.Active > c.OfficialCeiling;
         }
 
+        /// <summary>
+        /// 精英手下这一秒能不能补：冻结、在途、存活上限、性能上限照样挡；不看进图等待、两只间隔与附近敌人数（手下和领队是一起到的）。
+        /// </summary>
+        internal static BestiarySpawnBlock CanSpawnFollower(int aliveCap, BestiaryCensus c, bool frozen)
+        {
+            if (frozen) return BestiarySpawnBlock.Frozen;
+            if (c.InFlight > 0) return BestiarySpawnBlock.InFlight;
+            if (c.Alive >= aliveCap) return BestiarySpawnBlock.AliveCap;
+            if (c.OfficialActive + c.Active >= c.OfficialCeiling) return BestiarySpawnBlock.OfficialActive;
+            return BestiarySpawnBlock.None;
+        }
+
+        /// <summary>这一秒还放得下几只：存活上限与性能上限里剩得少的那个，不小于 0。</summary>
+        internal static int RoomOf(int aliveCap, BestiaryCensus c)
+        {
+            int byAlive = aliveCap - c.Alive, byCeiling = c.OfficialCeiling - c.OfficialActive - c.Active;
+            int room = byAlive < byCeiling ? byAlive : byCeiling;
+            return room > 0 ? room : 0;
+        }
+
         // ---------------- 刷在哪 ----------------
 
         internal static bool InRing(BestiaryBiome b, float distSqr)
@@ -141,6 +204,24 @@ namespace BossRush
             double radius = outer > inner ? inner + ((h >> 16) & 0xFFFF) / 65535.0 * (outer - inner) : (ringMin + ringMax) * 0.5;
             dx = (float)(System.Math.Cos(angle) * radius);
             dz = (float)(System.Math.Sin(angle) * radius);
+        }
+
+        /// <summary>手下的第 k 个候选刷点相对领队的水平偏移：角度按散列铺满一圈，半径在 FollowerRadiusMin–Max。</summary>
+        internal static void FollowerOffset(int seed, int salt, int k, out float dx, out float dz)
+        {
+            uint h = Mix(seed ^ 0x61C88647, salt * 17 + k);
+            double angle = (h & 0xFFFF) / 65536.0 * 2.0 * System.Math.PI;
+            double radius = FollowerRadiusMin + ((h >> 16) & 0xFFFF) / 65535.0 * (FollowerRadiusMax - FollowerRadiusMin);
+            dx = (float)(System.Math.Cos(angle) * radius);
+            dz = (float)(System.Math.Sin(angle) * radius);
+        }
+
+        /// <summary>精英这次带几个手下：min–max 里按散列挑，再压到放得下（room 含领队自己）。room 不够 min + 1 时返回 -1（这一只精英本不该挑中）。</summary>
+        internal static int PackSize(int seed, int salt, int min, int max, int room)
+        {
+            if (min < 1 || max < min || room < min + 1) return -1;
+            int n = min + (int)(Mix(seed ^ 0x7FEB352D, salt) % (uint)(max - min + 1));
+            return n + 1 <= room ? n : room - 1;
         }
 
         /// <summary>真算路没通过过的点什么时候能再试。</summary>
@@ -183,16 +264,104 @@ namespace BossRush
         // ---------------- 刷什么 ----------------
 
         /// <summary>
-        /// 挑家族：这个时段能出的、本趟还没刷过的优先，再照权重。weights 是调用方持有的暂存数组（长度不小于家族数），避免每次分配。
-        /// spawnedByFamily 与 families 同下标，null 表示不记、只按权重。返回 -1 表示一个都挑不出。
+        /// 挑家族：Eligible 的才参与；Dev 强制槽位里有能出的就只挑它们；普通 / 夜行 / 天气里本趟还没露面的优先，再照权重。
+        /// weights 是调用方持有的暂存数组（长度不小于家族数），避免每次分配。spawnedByFamily 与 families 同下标，null 表示不记、只按权重。
+        /// rareRolled 与 families 同下标，是开图时每个稀有家族的掷骰结果，null 表示都掷中。返回 -1 表示一个都挑不出。
         /// </summary>
-        internal static int PickFamily(IList<BestiaryFamily> families, int[] weights, IList<int> spawnedByFamily, bool atNight, int seed, int salt)
+        internal static int PickFamily(IList<BestiaryFamily> families, int[] weights, IList<int> spawnedByFamily, IList<bool> rareRolled,
+            BestiaryPickContext ctx, int seed, int salt)
         {
             int count = families.Count < weights.Length ? families.Count : weights.Length;
-            for (int i = 0; i < count; i++) weights[i] = ActiveNow(families[i].When, atNight) ? families[i].Weight : 0;
-            PreferUnseen(weights, count, spawnedByFamily);
+            bool forcedAny = false;
+            for (int i = 0; i < count; i++)
+            {
+                bool rolled = rareRolled == null || (i < rareRolled.Count && rareRolled[i]);
+                weights[i] = Eligible(families[i], ctx, rolled) ? families[i].Weight : 0;
+                if (ctx.Forced && weights[i] > 0 && families[i].Slot == ctx.ForcedSlot) forcedAny = true;
+            }
+            if (forcedAny)
+                for (int i = 0; i < count; i++) if (families[i].Slot != ctx.ForcedSlot) weights[i] = 0;
+            PreferUnseen(families, weights, count, spawnedByFamily);
             return PickWeighted(weights, count, seed, salt);
         }
+
+        /// <summary>
+        /// 这个家族此刻能不能出：时段对、写了天气的天气对（室内只有 indoor 的才出）；稀有要本趟掷中、没到一趟上限；
+        /// 精英要进图满 EliteAfterSeconds、没到一趟上限、放得下自己加最少的手下；巢穴主还没接入。
+        /// </summary>
+        internal static bool Eligible(BestiaryFamily f, BestiaryPickContext ctx, bool rareRolled)
+        {
+            if (ctx.Room < 1 || !ActiveNow(f.When, ctx.AtNight)) return false;
+            if (f.Weather != BestiaryWeather.Any && (f.Weather != ctx.Weather || (ctx.Indoor && !f.Indoor))) return false;
+            switch (f.Slot)
+            {
+                case BestiarySlot.Common:
+                case BestiarySlot.Night:
+                case BestiarySlot.Weather:
+                    return true;
+                case BestiarySlot.Rare:
+                    return (rareRolled || ctx.RareAlways) && ctx.RareSpawned < RarePerRaid;
+                case BestiarySlot.Elite:
+                    return ctx.SinceOpen >= EliteAfterSeconds && ctx.EliteSpawned < ElitePerRaid && ctx.Room >= f.PackMin + 1;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>稀有家族本趟在不在这张图：开图时按 chance 掷一次，同一趟结果固定。</summary>
+        internal static bool RareRolled(int seed, int familyIndex, float chance)
+        {
+            if (chance <= 0f) return false;
+            if (chance >= 1f) return true;
+            uint h = Mix(seed ^ 0x2545F491, familyIndex);
+            return (h & 0xFFFFFF) / 16777216.0 < chance;
+        }
+
+        /// <summary>官方天气（Duckov.Weathers.Weather 的数值）→ 家族的天气条件：晴、多云算 Clear，雨、雪算 Wet，两档暴风算 Storm；不认识的为 Any。</summary>
+        internal static BestiaryWeather WeatherOf(int official)
+        {
+            switch (official)
+            {
+                case 0: case 1: return BestiaryWeather.Clear;
+                case 2: case 22: return BestiaryWeather.Wet;
+                case 3: case 4: return BestiaryWeather.Storm;
+                default: return BestiaryWeather.Any;
+            }
+        }
+
+#if BOSSRUSH_DEV
+        /// <summary>
+        /// Dev 场景覆盖：让这个场景对应槽位的第一个家族此刻能出（夜里、它要的天气、当户外、稀有不看掷骰、精英不等预热），并强制只挑这个槽位。
+        /// 只改这份挑家族用的环境，不碰官方时间与天气。
+        /// </summary>
+        internal static void ApplyDevScenario(ref BestiaryPickContext ctx, BestiaryDevScenario scenario, IList<BestiaryFamily> families)
+        {
+            BestiarySlot slot;
+            switch (scenario)
+            {
+                case BestiaryDevScenario.Night: slot = BestiarySlot.Night; break;
+                case BestiaryDevScenario.Weather: slot = BestiarySlot.Weather; break;
+                case BestiaryDevScenario.Rare: slot = BestiarySlot.Rare; ctx.RareAlways = true; break;
+                case BestiaryDevScenario.Elite: slot = BestiarySlot.Elite; if (ctx.SinceOpen < EliteAfterSeconds) ctx.SinceOpen = EliteAfterSeconds; break;
+                default: return;
+            }
+            ctx.Forced = true;
+            ctx.ForcedSlot = slot;
+            for (int i = 0; i < families.Count; i++)
+            {
+                BestiaryFamily f = families[i];
+                if (f.Slot != slot) continue;
+                if (f.When == BestiaryWhen.Night) ctx.AtNight = true;
+                else if (f.When == BestiaryWhen.Day) ctx.AtNight = false;
+                if (f.Weather != BestiaryWeather.Any)
+                {
+                    ctx.Weather = f.Weather;
+                    if (!f.Indoor) ctx.Indoor = false;
+                }
+                return;
+            }
+        }
+#endif
 
         /// <summary>家族的底模里挑哪一个。count ≤ 0 返回 -1。</summary>
         internal static int PickBase(int seed, int salt, int count)
@@ -202,16 +371,23 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 本趟还有没刷过、这个时段又能出的家族时，只在它们里面按权重挑；都出过了再照权重。
+        /// 普通、夜行、天气家族里本趟还有没刷过、此刻又能出的时，这三种里只在没露面的里面挑；都出过了再照权重。
+        /// 稀有与精英不受这条影响（照自己的权重），不然一趟里普通家族都露过面之后稀有会被逼着马上出来。
         /// 2026-11-30 第一轮实机：纯按权重时权重低的弹弓顽童一整趟一只没出。
         /// </summary>
-        internal static void PreferUnseen(int[] weights, int count, IList<int> spawnedByFamily)
+        internal static void PreferUnseen(IList<BestiaryFamily> families, int[] weights, int count, IList<int> spawnedByFamily)
         {
             if (spawnedByFamily == null) return;
             bool unseen = false;
-            for (int i = 0; i < count && !unseen; i++) unseen = weights[i] > 0 && !Seen(spawnedByFamily, i);
+            for (int i = 0; i < count && !unseen; i++) unseen = Regular(families[i]) && weights[i] > 0 && !Seen(spawnedByFamily, i);
             if (!unseen) return;
-            for (int i = 0; i < count; i++) if (Seen(spawnedByFamily, i)) weights[i] = 0;
+            for (int i = 0; i < count; i++) if (Regular(families[i]) && Seen(spawnedByFamily, i)) weights[i] = 0;
+        }
+
+        /// <summary>普通、夜行、天气：一趟里常见、参与「没露面的优先」的槽位。</summary>
+        internal static bool Regular(BestiaryFamily f)
+        {
+            return f.Slot == BestiarySlot.Common || f.Slot == BestiarySlot.Night || f.Slot == BestiarySlot.Weather;
         }
 
         private static bool Seen(IList<int> spawnedByFamily, int index)

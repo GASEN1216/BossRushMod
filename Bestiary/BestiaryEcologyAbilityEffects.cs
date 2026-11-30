@@ -1,0 +1,341 @@
+// ============================================================================
+// BestiaryEcologyAbilityEffects.cs - 专属招式的另一半：打到人怎么结算、减速与加成怎么挂摘、正面减伤 / 护盾、关闭与小工具
+// ============================================================================
+// 与 BestiaryEcologyAbilities.cs（放招、预警、抛物、区域、扑击、伏击、每帧）同属 BestiaryEcology 的 partial，
+//   2026-11-30 因单文件行数预算拆开，行为不变；文件头里的范围、公平性与还原约定见 BestiaryEcologyAbilities.cs。
+// 打到谁：Tick 交来的玩家与登记的成员，按官方 Team.IsEnemy 判敌我；伤害只经 BestiaryAbilityRules.DamageFor 算、只在 Hurt 里交给官方 Health.Hurt。
+// 减速与加成挂在受害者 / 成员自己的 CharacterItem 上（官方运行时修饰，不进存档），到点、注销与关闭时摘掉。
+// ============================================================================
+
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BossRush
+{
+    internal sealed partial class BestiaryEcology
+    {
+        // ---------------- 结算 ----------------
+
+        /// <summary>center 周围 radius（水平）、高度差 VerticalReach 内与 team 敌对的玩家与成员各结算一次。返回打到几个。</summary>
+        private int HitArea(BestiaryAbility a, Teams team, CharacterMainControl source, float familyDamage, Vector3 center, float radius, bool dodgeable, float now)
+        {
+            float r2 = radius * radius;
+            int hits = 0;
+            CharacterMainControl p = player;
+            if (p != null && Hittable(p, team, center, r2) && HitOne(a, p, true, source, familyDamage, center, dodgeable, now)) hits++;
+            for (int i = 0; i < members.Count; i++)
+            {
+                BestiaryMember o = members[i];
+                if (o == null || o.Down || o.Dormant) continue;
+                CharacterMainControl c = o.Character;
+                if (c == null || ReferenceEquals(c, p) || ReferenceEquals(c, source) || !c.gameObject.activeInHierarchy) continue;
+                if (Hittable(c, team, center, r2) && HitOne(a, c, false, source, familyDamage, center, dodgeable, now)) hits++;
+            }
+            return hits;
+        }
+
+        private static bool Hittable(CharacterMainControl c, Teams team, Vector3 center, float r2)
+        {
+            Health h = c.Health;
+            if (h == null || h.IsDead || !Team.IsEnemy(team, c.Team)) return false;
+            Vector3 at = c.transform.position;
+            return HorizontalD2(at, center) <= r2 && Mathf.Abs(at.y - center.y) <= VerticalReach;
+        }
+
+        /// <summary>打一个人：伤害按 DamageFor（0 的只附带状态），减速按 MergeSlow；翻滚中的躲得过可躲的招。</summary>
+        private bool HitOne(BestiaryAbility a, CharacterMainControl victim, bool isPlayer, CharacterMainControl source, float familyDamage, Vector3 from,
+            bool dodgeable, float now)
+        {
+            Health h = victim.Health;
+            if (h == null || h.IsDead) return false;
+            if (dodgeable && victim.Dashing) return false;
+            float damage = BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, familyDamage, isPlayer);
+            if (damage > 0f) Hurt(h, victim, damage, a, source, from);
+            else if (a.Buff != BestiaryAbilityBuff.None && UnityEngine.Random.value < a.BuffChance) AddBuff(victim, a.Buff, source);
+            if (a.Slow > 0f) ApplySlow(victim, a.Slow, now + a.SlowSeconds, now);
+            return true;
+        }
+
+        /// <summary>同 ArenaTrials.HurtNeutral 的写法：无视护甲、算难度、按元素结算、标成效果伤害（不触发挨打型招式的连锁）。</summary>
+        private static void Hurt(Health h, CharacterMainControl victim, float damage, BestiaryAbility a, CharacterMainControl source, Vector3 from)
+        {
+            DamageInfo info = new DamageInfo(source != null ? source : null);
+            info.damageValue = damage;
+            info.ignoreArmor = true;
+            info.isFromBuffOrEffect = true;
+            info.fromWeaponItemID = 0;
+            if (a.Element != BestiaryAbilityElement.Physics && info.elementFactors != null) info.elementFactors.Add(new ElementFactor(ElementOf(a.Element), 1f));
+            if (a.Buff == BestiaryAbilityBuff.Bleed) info.bleedChance = a.BuffChance;
+            else if (a.Buff != BestiaryAbilityBuff.None)
+            {
+                info.buff = BuffOf(a.Buff);
+                info.buffChance = info.buff != null ? a.BuffChance : 0f;
+            }
+            Vector3 at = victim.transform.position + Vector3.up * 0.6f;
+            info.damagePoint = at;
+            Vector3 normal = at - from;
+            normal.y = 0f;
+            info.damageNormal = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.forward;
+            h.Hurt(info);
+        }
+
+        private static void AddBuff(CharacterMainControl victim, BestiaryAbilityBuff buff, CharacterMainControl source)
+        {
+            Duckov.Buffs.Buff prefab = buff == BestiaryAbilityBuff.Bleed ? Duckov.Utilities.GameplayDataSettings.Buffs.BleedSBuff : BuffOf(buff);
+            if (prefab != null) victim.AddBuff(prefab, source != null ? source : null, 0);
+        }
+
+        private static Duckov.Buffs.Buff BuffOf(BestiaryAbilityBuff buff)
+        {
+            switch (buff)
+            {
+                case BestiaryAbilityBuff.Burn: return Duckov.Utilities.GameplayDataSettings.Buffs.Burn;
+                case BestiaryAbilityBuff.Poison: return Duckov.Utilities.GameplayDataSettings.Buffs.Poison;
+                case BestiaryAbilityBuff.Electric: return Duckov.Utilities.GameplayDataSettings.Buffs.Electric;
+                case BestiaryAbilityBuff.Bleed: return Duckov.Utilities.GameplayDataSettings.Buffs.BleedSBuff;
+            }
+            return null;
+        }
+
+        private static ElementTypes ElementOf(BestiaryAbilityElement element)
+        {
+            switch (element)
+            {
+                case BestiaryAbilityElement.Fire: return ElementTypes.fire;
+                case BestiaryAbilityElement.Poison: return ElementTypes.poison;
+                case BestiaryAbilityElement.Electric: return ElementTypes.electricity;
+            }
+            return ElementTypes.physics;
+        }
+
+        // ---------------- 减速与加成 ----------------
+
+        /// <summary>同一个人只挂一份减速：取更强的比例、更晚的截止（MergeSlow）；比例变了才摘掉重挂。池子满了不减速。</summary>
+        private void ApplySlow(CharacterMainControl who, float amount, float until, float now)
+        {
+            if (who == null || !(amount > 0f)) return;
+            BestiarySlowed s = null, free = null;
+            for (int i = 0; i < slows.Length; i++)
+            {
+                BestiarySlowed e = slows[i];
+                if (ReferenceEquals(e.Who, who)) { s = e; break; }
+                if (free == null && ReferenceEquals(e.Who, null)) free = e;
+            }
+            if (s == null)
+            {
+                if (free == null) return;
+                s = free;
+                s.Who = who;
+                s.Amount = 0f;
+                s.Until = 0f;
+                liveSlows++;
+            }
+            float merged, mergedUntil;
+            if (BestiaryAbilityRules.MergeSlow(s.Amount, s.Until, now, amount, until, out merged, out mergedUntil))
+            {
+                RuntimeStatModifierTracker.RemoveAll(s.Records, ModifierContext);
+                RuntimeStatModifierTracker.TryAdd(who, StatWalk, -merged, this, s.Records, ModifierContext);
+                RuntimeStatModifierTracker.TryAdd(who, StatRun, -merged, this, s.Records, ModifierContext);
+                s.Amount = merged;
+            }
+            s.Until = mergedUntil;
+        }
+
+        private static void ClearSlow(BestiarySlowed s)
+        {
+            RuntimeStatModifierTracker.RemoveAll(s.Records, ModifierContext);
+            s.Who = null;
+            s.Amount = 0f;
+            s.Until = 0f;
+        }
+
+        private static bool SameBoost(BestiaryMember m, float speed, float power)
+        {
+            return Mathf.Abs(m.BoostSpeed - speed) < 1e-4f && Mathf.Abs(m.BoostPower - power) < 1e-4f;
+        }
+
+        /// <summary>成员自己的移速 / 伤害加成（负的移速是蓄力定身）：同样的加成只续时长，不同的先摘掉旧的再挂。</summary>
+        private void ApplyBoost(BestiaryMember m, float speed, float power, float until)
+        {
+            if (m.Boosted && SameBoost(m, speed, power))
+            {
+                if (until > m.BoostUntil) m.BoostUntil = until;
+                if (until < float.MaxValue) frameMembers = true;
+                return;
+            }
+            EndBoost(m);
+            CharacterMainControl c = m.Character;
+            if (c == null) return;
+            if (m.BoostRecords == null) m.BoostRecords = new List<BossRushStatModifierRecord>(4);
+            if (speed != 0f)
+            {
+                RuntimeStatModifierTracker.TryAdd(c, StatWalk, speed, this, m.BoostRecords, ModifierContext);
+                RuntimeStatModifierTracker.TryAdd(c, StatRun, speed, this, m.BoostRecords, ModifierContext);
+            }
+            if (power > 0f)
+            {
+                RuntimeStatModifierTracker.TryAdd(c, StatGun, power, this, m.BoostRecords, ModifierContext);
+                RuntimeStatModifierTracker.TryAdd(c, StatMelee, power, this, m.BoostRecords, ModifierContext);
+            }
+            m.Boosted = true;
+            m.BoostSpeed = speed;
+            m.BoostPower = power;
+            m.BoostUntil = until;
+            if (until < float.MaxValue) frameMembers = true;
+        }
+
+        private static void EndBoost(BestiaryMember m)
+        {
+            if (!m.Boosted) return;
+            m.Boosted = false;
+            m.BoostSpeed = 0f;
+            m.BoostPower = 0f;
+            RuntimeStatModifierTracker.RemoveAll(m.BoostRecords, ModifierContext);
+        }
+
+        // ---------------- 正面减伤 / 护盾 ----------------
+
+        private static void RegisterGuard(BestiaryMember m)
+        {
+            DamageReceiver r = m.Character != null ? m.Character.mainDamageReceiver : null;
+            if (r == null || !ReferenceEquals(m.GuardReceiver, null)) return;
+            ReceiverDamageScaling.Register(r, m.GuardScaler);
+            m.GuardReceiver = r;
+        }
+
+        private static void UnregisterGuard(BestiaryMember m)
+        {
+            DamageReceiver r = m.GuardReceiver;
+            m.GuardReceiver = null;
+            if (!ReferenceEquals(r, null)) ReceiverDamageScaling.Unregister(r);
+        }
+
+        /// <summary>BestiaryMember 登记的减伤倍率（DamageReceiver.Hurt 前缀里调）：正面（货箱）或护盾开着时按招式倍率，挡下时闪一下。</summary>
+        internal float GuardMultiplier(BestiaryMember m, DamageInfo info)
+        {
+            if (disposed || m.Down) return 1f;
+            BestiaryAbility a = m.Ability;
+            CharacterMainControl c = m.Character;
+            if (a == null || c == null) return 1f;
+            float now = Time.time;
+            bool shieldUp = m.ShieldUntil > now;
+            bool front = false;
+            if (a.Kind == BestiaryAbilityKind.Guard)
+            {
+                Vector3 pos = c.transform.position;
+                Vector3 from = info.fromCharacter != null ? info.fromCharacter.transform.position : info.damagePoint;
+                Vector3 forward = FacingOf(c);
+                front = BestiaryAbilityRules.InFront(forward.x, forward.z, from.x - pos.x, from.z - pos.z, a.GuardHalfAngle);
+            }
+            float scale = BestiaryAbilityRules.GuardScale(a, front, shieldUp);
+            if (scale < 1f && now >= m.GuardFlashAt)
+            {
+                m.GuardFlashAt = now + BestiaryAbilityRules.GuardFlashGap;
+                if (shieldUp && m.ShieldFx != null) m.ShieldFx.Hit(info.damagePoint);
+                else BestiaryAbilityFx.HitPuff(info.damagePoint, a.Style);
+            }
+            return scale;
+        }
+
+        // ---------------- 关闭 ----------------
+
+        /// <summary>Dispose 一开始调：取消预警与抛物、收掉区域、摘掉所有减速与加成、升回模型、撤销减伤、退订玩家挨打。</summary>
+        private void AbilityDispose()
+        {
+            for (int i = 0; i < casts.Length; i++) if (casts[i].Live) CancelCast(casts[i]);
+            for (int i = 0; i < areas.Length; i++) if (areas[i].Live) RetireArea(areas[i], 0.3f);
+            for (int i = 0; i < slows.Length; i++) if (!ReferenceEquals(slows[i].Who, null)) ClearSlow(slows[i]);
+            for (int i = 0; i < members.Count; i++)
+            {
+                BestiaryMember m = members[i];
+                if (m == null) continue;
+                try { AbilityRelease(m, false); }
+                catch (Exception e) { WarnOnce("关闭招式", e); }
+            }
+            liveCasts = liveAreas = liveSlows = 0;
+            frameMembers = false;
+            UnwatchPlayer();
+        }
+
+        // ---------------- 小工具 ----------------
+
+        /// <summary>成员的目标：官方 AI 盯着的、活着、敌对的角色（engaged）；没有就退回敌对的玩家（不算 engaged）。</summary>
+        private CharacterMainControl TargetOf(BestiaryMember m, AICharacterController ai, out bool engaged)
+        {
+            engaged = false;
+            DamageReceiver r = ai.searchedEnemy;
+            if (r != null && r.health != null)
+            {
+                CharacterMainControl t = r.health.TryGetCharacter();
+                if (t != null && !ReferenceEquals(t, m.Character) && t.Health != null && !t.Health.IsDead && Team.IsEnemy(m.Team, t.Team))
+                {
+                    engaged = true;
+                    return t;
+                }
+            }
+            CharacterMainControl p = player;
+            if (p != null && p.Health != null && !p.Health.IsDead && Team.IsEnemy(m.Team, p.Team)) return p;
+            return null;
+        }
+
+        private BestiaryMember MemberOf(CharacterMainControl c)
+        {
+            for (int i = 0; i < members.Count; i++)
+            {
+                BestiaryMember m = members[i];
+                if (m != null && ReferenceEquals(m.Character, c)) return m;
+            }
+            return null;
+        }
+
+        private static float HorizontalD2(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x, dz = a.z - b.z;
+            return dx * dx + dz * dz;
+        }
+
+        /// <summary>从 from 指向 to 的水平单位向量；两点重合时用角色朝向。</summary>
+        private static Vector3 FlatDirection(Vector3 from, Vector3 to, CharacterMainControl c)
+        {
+            Vector3 d = to - from;
+            d.y = 0f;
+            if (d.sqrMagnitude > 1e-4f) return d.normalized;
+            return FacingOf(c);
+        }
+
+        /// <summary>角色水平朝向：官方瞄准方向，读不到用模型朝向。</summary>
+        private static Vector3 FacingOf(CharacterMainControl c)
+        {
+            if (c == null) return Vector3.forward;
+            Vector3 aim = c.CurrentAimDirection;
+            aim.y = 0f;
+            if (aim.sqrMagnitude > 1e-4f) return aim.normalized;
+            Vector3 f = c.characterModel != null ? c.characterModel.transform.forward : c.transform.forward;
+            f.y = 0f;
+            return f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.forward;
+        }
+
+        private void Used(BestiaryMember m, BestiaryAbility a)
+        {
+            abilityUses[(int)a.Kind]++;
+            ModBehaviour.DevLog(BestiaryData.LogPrefix + "招式：" + families[m.FamilyIndex].Id + " " + a.Id);
+        }
+
+#if BOSSRUSH_DEV
+        /// <summary>只读：本趟放过几种类别的招式（返回值）、一共几次（uses）。DevObserve 填快照用。</summary>
+        private int DevAbilityKinds(out int uses)
+        {
+            int kinds = 0;
+            uses = 0;
+            for (int i = 1; i < abilityUses.Length; i++)
+            {
+                if (abilityUses[i] <= 0) continue;
+                kinds++;
+                uses += abilityUses[i];
+            }
+            return kinds;
+        }
+#endif
+    }
+}

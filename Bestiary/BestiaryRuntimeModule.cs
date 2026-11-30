@@ -8,7 +8,8 @@
 //   LevelManager 记成否决，之后每秒一次引用比较就返回。
 // 模式门控另看收集品的 OtherModeActive 与「BossRush 入场流程还没走完」（审查 B1：自定义落点进竞技场时模式标志要等设置协程才立起来）；
 //   出击状态建立后每秒复查，一旦有模式占了地图就冻结：不再刷，没交手的陆续收回，交过手的留到出图。
-// 每帧成本：一次 Unity 判空与一次计时器递减；每秒一次 Tick（§4.12）。计时用游戏时间，暂停时不跑。
+// 每帧成本：一次 Unity 判空、一次计时器递减与出击的 Frame（专属招式没有在跑的预警 / 抛物 / 区域 / 冲撞时只做几次整数判断）；
+//   每秒一次 Tick（§4.12）。计时用游戏时间，暂停时不跑。
 // 总开关恒开（§4.8）；刷不刷、刷多少由数据表决定。
 // ============================================================================
 
@@ -68,6 +69,7 @@ namespace BossRush
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
             if (raid != null && raid.Level == null) CloseRaid();
+            if (raid != null) raid.Frame(Time.time);
             tickTimer -= deltaTime;
             if (tickTimer > 0f) return;
             tickTimer = BestiaryRules.TickSeconds;
@@ -119,7 +121,8 @@ namespace BossRush
                     return null;
                 }
                 Debug.Log(BestiaryData.LogPrefix + "RAID_OPEN biome=" + biome.Id + " seed=" + seed + " officials=" + roster.Officials.Count
-                    + " ceiling=" + roster.Ceiling.Value + " points=" + roster.Points.Count + " loot=" + lootBudget + " fallback=" + BestiaryData.UsingFallback);
+                    + " ceiling=" + roster.Ceiling.Value + " points=" + roster.Points.Count + " loot=" + lootBudget + " families=" + opened.FamilyCount
+                    + " rare=" + opened.RareHere + " fallback=" + BestiaryData.UsingFallback);
                 return opened;
             }
             catch (Exception e)
@@ -158,11 +161,14 @@ namespace BossRush
         /// <summary>F3：下一趟起的掉落预算（负数表示按数据表）。只改本次运行的内存，不写存档。</summary>
         internal static int DevLootBudget = -1;
 
+        /// <summary>F3：百兽志挑家族时按哪个场景（立即生效、只影响百兽志自己的挑选）。引导按步骤设、结束时还原。</summary>
+        internal static BestiaryDevScenario DevScenario = BestiaryDevScenario.None;
+
         internal string DevDescribe()
         {
             BestiaryRaid current = Raid;
             if (current == null)
-                return L10n.T("不在正常官方出击里，或这张图还没接入百兽志（打样阶段只有零号区）。", "Not in a regular official raid, or this map isn't wired into the Bestiary yet (the prototype covers Ground Zero only).");
+                return L10n.T("不在正常官方出击里，或这张图没有接入百兽志（六张官方图接入，Mod 图走各自的刷怪器）。", "Not in a regular official raid, or this map isn't wired into the Bestiary (the six official maps are; Mod maps use their own spawners).");
             return current.Describe();
         }
 #endif

@@ -15,6 +15,11 @@
 //   （传点的子场景，角色归到那个子场景下，玩家离开子场景时随官方一起隐藏）→ 解除距离休眠（契约 §7.1）→ 定阵营与 §4.5 安全网
 //   → 换装、体型、身份标记 → 克隆交给身份标记持有，跟着角色销毁。异步回来时出击已关、模式占了地图、或玩家已走到 25 m 内，就当场销毁。
 // 克隆名保留「(Clone)」：BossRush 的 Boss 池扫描（WavesArenaRuntimeModule.IsRuntimeCharacterPresetClone）靠它跳过运行时克隆。
+// 2026-11-30 铺到六张官方图：挑家族前取一份环境（时段、官方天气、室内外、本趟稀有掷骰、这一秒放得下几只），判据在 BestiaryRules.Eligible；
+//   稀有每个家族开图时掷一次。精英刷出后，手下一秒一只补在领队身边（BestiaryRules.CanSpawnFollower / FollowerOffset），
+//   补的那几秒普通刷怪让位；领队倒下或 PackGiveUpSeconds 内没补齐就不补了。
+// 习性（逃跑、拾尸、捕猎、呼救、溃散）归 BestiaryEcology：这里每秒在点数之后调一次它的 Tick，刷出时登记、收回前注销；
+//   官方角色倒下时把它最后见到的位置报给它当尸体（官方 DestroyOnDead 0.5 秒就销毁，每秒一次的点数常常只见得到上一秒的位置）。
 // ============================================================================
 
 using System;
@@ -36,6 +41,9 @@ namespace BossRush
             internal float FarSince;
         }
 
+        /// <summary>官方角色还没见过位置时的占位（不报尸体）。</summary>
+        private static readonly Vector3 UnknownPosition = new Vector3(float.NaN, 0f, 0f);
+
         internal readonly LevelManager Level;
         internal readonly BestiaryBiome Biome;
         internal readonly int Seed;
@@ -51,9 +59,23 @@ namespace BossRush
         private readonly int[] spawnedByFamily;
         private readonly int[] downByFamily;
         private readonly int[] recalledByFamily;
+        /// <summary>稀有家族这一趟掷中没有（其它槽位为 false）；精英带的手下家族在 families 里的下标（找不到底模为 -1，精英就单独来）。</summary>
+        private readonly bool[] rareRolled;
+        private readonly int[] packIndex;
+        /// <summary>各槽位刷出的只数（手下不算，单记 followersSpawned）。</summary>
+        private readonly int[] slotSpawned = new int[(int)BestiarySlot.Lair + 1];
+        private readonly BestiaryEcology ecology;
         private readonly List<Live> live = new List<Live>();
+        /// <summary>与 roster.Officials 同下标：上一秒见到的位置（倒下后被销毁时报尸体用）。</summary>
+        private readonly List<Vector3> officialLastSeen = new List<Vector3>();
         private readonly List<int> candidates = new List<int>();
         private BestiaryCensus census;
+        private BestiaryPickContext context;
+        /// <summary>正在补手下的精英：领队、手下家族、还差几只、子场景、补到什么时候为止。</summary>
+        private BestiaryMember packLeader;
+        private int packFamily = -1, packLeft, packScene;
+        private float packUntil;
+        private int followersSpawned;
         private BestiarySpawnBlock lastBlock = BestiarySpawnBlock.Warmup;
         private int inFlight, attempts, spawned, lootUsed, noLootSpawned, overTicks, unreachable;
         /// <summary>倒下的：掉箱的几只、不掉箱的几只（按刷出时定的掉落预算分；收回的不算倒下）。</summary>
@@ -63,6 +85,16 @@ namespace BossRush
         private bool frozen, disposed, warned;
 
         internal int FamilyCount { get { return families.Count; } }
+
+        /// <summary>本趟有没有掷中的稀有家族。</summary>
+        internal bool RareHere
+        {
+            get
+            {
+                for (int i = 0; i < rareRolled.Length; i++) if (rareRolled[i]) return true;
+                return false;
+            }
+        }
 
         internal BestiaryRaid(LevelManager level, BestiaryBiome biome, BestiaryCatalogData catalog, BestiaryRoster roster, int seed, float now, int lootBudget)
         {
@@ -85,8 +117,8 @@ namespace BossRush
             catalog.FamiliesOf(biome.Id, all);
             foreach (BestiaryFamily family in all)
             {
-                // 打样阶段只铺普通家族；夜行、天气、稀有、精英与巢穴主各有自己的出没规则，后续步骤接入。
-                if (family.Slot != BestiarySlot.Common) continue;
+                // 巢穴主（招牌怪物）还没接入；其它槽位的出没规则在 BestiaryRules.Eligible。
+                if (family.Slot == BestiarySlot.Lair) continue;
                 var bases = new List<CharacterRandomPreset>();
                 foreach (string name in family.Bases)
                 {
@@ -102,6 +134,18 @@ namespace BossRush
             spawnedByFamily = new int[families.Count];
             downByFamily = new int[families.Count];
             recalledByFamily = new int[families.Count];
+            rareRolled = new bool[families.Count];
+            packIndex = new int[families.Count];
+            for (int i = 0; i < families.Count; i++)
+            {
+                BestiaryFamily family = families[i];
+                rareRolled[i] = family.Slot == BestiarySlot.Rare && BestiaryRules.RareRolled(seed, i, family.Chance);
+                packIndex[i] = -1;
+                if (family.PackFamily == null) continue;
+                for (int k = 0; k < families.Count; k++)
+                    if (string.Equals(families[k].Id, family.PackFamily, StringComparison.Ordinal)) { packIndex[i] = k; break; }
+            }
+            ecology = new BestiaryEcology(families, seed, biome.Tier);
         }
 
         /// <summary>本趟有 BossRush 模式占了地图：之后不再刷，没交手的陆续收回，交过手的留到出图。</summary>
@@ -130,36 +174,58 @@ namespace BossRush
             }
             Vector3 at = player.transform.position;
             census = new BestiaryCensus();
-            CountOfficials(at);
+            CountOfficials(at, now);
             CountMembers(at, playerScene, now);
             census.OfficialCeiling = roster.Ceiling.Value;
             census.InFlight = inFlight;
             // 玩家走进原版营地、官方补刷让醒着的超过上限：先收回没交手的；收不回（都在交手）才记一秒超出。
             while (BestiaryRules.OverCeiling(census) && RecallOneForCeiling(at, playerScene)) { }
             if (BestiaryRules.OverCeiling(census)) overTicks++;
+            // 入夜狂暴读上一秒挑家族用的时段（含 Dev 场景覆盖）。
+            ecology.AtNight = context.AtNight;
+            ecology.Tick(player, now);
             if (frozen)
             {
                 RecallUnengaged(player, playerScene);
                 lastBlock = BestiarySpawnBlock.Frozen;
                 return;
             }
+            context = PickContext(now);
+            if (ContinuePack(player, now)) return;
             lastBlock = BestiaryRules.CanSpawn(Biome, aliveCap, census, now - openedAt, now - lastSpawnAt, frozen);
             if (lastBlock == BestiarySpawnBlock.None) TrySpawn(player, playerScene, now);
         }
 
-        private void CountOfficials(Vector3 at)
+        /// <summary>每帧（BestiaryRuntimeModule.OnUpdate）：专属招式的预警、抛物、区域、冲撞与到期；没有在跑的时只做几次整数判断。</summary>
+        internal void Frame(float now)
+        {
+            if (!disposed) ecology.Frame(now);
+        }
+
+        private void CountOfficials(Vector3 at, float now)
         {
             List<CharacterMainControl> officials = roster.Officials;
             List<int> slots = roster.Slots;
             float near = BestiaryRules.NearbyRadius * BestiaryRules.NearbyRadius;
             float sleep = BestiaryRoster.SleepRadius();
+            // 最后见到的位置与官方列表同下标：只读后置在两秒之间追加的新角色先补上一格。
+            if (officialLastSeen.Count > officials.Count) officialLastSeen.RemoveRange(officials.Count, officialLastSeen.Count - officials.Count);
+            while (officialLastSeen.Count < officials.Count) officialLastSeen.Add(UnknownPosition);
             int kept = 0;
             for (int i = 0; i < officials.Count; i++)
             {
                 CharacterMainControl c = officials[i];
                 // 倒下与被销毁的不会再起来：就地压掉，列表只剩活着的；性能上限的记账里它也不再算进别人的格。
-                if (c == null || c.Health == null || c.Health.IsDead) { roster.Ceiling.MarkDead(slots[i], sleep); continue; }
+                // 倒下处报给习性层当尸体（已被销毁的用上一秒见到的位置）。
+                if (c == null || c.Health == null || c.Health.IsDead)
+                {
+                    Vector3 last = c != null ? c.transform.position : officialLastSeen[i];
+                    if (!float.IsNaN(last.x)) ecology.OnCorpse(last, now);
+                    roster.Ceiling.MarkDead(slots[i], sleep);
+                    continue;
+                }
                 slots[kept] = slots[i];
+                officialLastSeen[kept] = c.transform.position;
                 officials[kept++] = c;
                 census.OfficialAlive++;
                 if (!c.gameObject.activeInHierarchy) continue;
@@ -170,6 +236,7 @@ namespace BossRush
             {
                 officials.RemoveRange(kept, officials.Count - kept);
                 slots.RemoveRange(kept, slots.Count - kept);
+                officialLastSeen.RemoveRange(kept, officialLastSeen.Count - kept);
             }
         }
 
@@ -240,6 +307,7 @@ namespace BossRush
             live.RemoveAt(index);
             recalledByFamily[m.Family]++;
             if (m.Loot) lootUsed--;
+            ecology.Forget(m.Member);
             GameObject go = m.Member.Character.gameObject;
             go.SetActive(false);
             UnityEngine.Object.Destroy(go);
@@ -276,18 +344,91 @@ namespace BossRush
         private void TrySpawn(CharacterMainControl player, int playerScene, float now)
         {
             attempts++;
-            int pick = BestiaryRules.PickFamily(families, pickWeights, spawnedByFamily, AtNight(), Seed, attempts);
+            int pick = BestiaryRules.PickFamily(families, pickWeights, spawnedByFamily, rareRolled, context, Seed, attempts);
             if (pick < 0) { lastBlock = BestiarySpawnBlock.NoFamily; return; }
+            BestiaryFamily family = families[pick];
+            int packSize = 0;
+            if (family.Slot == BestiarySlot.Elite && packIndex[pick] >= 0)
+            {
+                packSize = BestiaryRules.PackSize(Seed, attempts, family.PackMin, family.PackMax, context.Room);
+                if (packSize < 0) { lastBlock = BestiarySpawnBlock.AliveCap; return; }
+            }
             Vector3 at = player.transform.position, position;
             int scene;
             if (!TryPickPoint(at, playerScene, now, out position, out scene)) { lastBlock = BestiarySpawnBlock.NoPoint; return; }
-            List<CharacterRandomPreset> bases = basesByFamily[pick];
-            CharacterRandomPreset source = bases[BestiaryRules.PickBase(Seed, attempts, bases.Count)];
-            Vector3 facing = at - position;
-            facing.y = 0f;
-            facing = facing.sqrMagnitude > 0.01f ? facing.normalized : Vector3.forward;
             lastSpawnAt = now;
-            Spawn(pick, source, position, scene, facing);
+            Spawn(pick, PickSource(pick), position, scene, Facing(at, position), null, packSize);
+        }
+
+        private CharacterRandomPreset PickSource(int familyIndex)
+        {
+            List<CharacterRandomPreset> bases = basesByFamily[familyIndex];
+            return bases[BestiaryRules.PickBase(Seed, attempts, bases.Count)];
+        }
+
+        private static Vector3 Facing(Vector3 toward, Vector3 from)
+        {
+            Vector3 facing = toward - from;
+            facing.y = 0f;
+            return facing.sqrMagnitude > 0.01f ? facing.normalized : Vector3.forward;
+        }
+
+        /// <summary>
+        /// 精英的手下：领队刷出后一秒补一只在它身边。返回真表示这一秒归手下（补了一只，或还在等空位），普通刷怪让位。
+        /// 领队倒下、被收回或 PackGiveUpSeconds 内没补齐就不补了。
+        /// </summary>
+        private bool ContinuePack(CharacterMainControl player, float now)
+        {
+            if (packLeft <= 0) return false;
+            BestiaryMember leader = packLeader;
+            if (leader == null || !leader.Alive || now > packUntil)
+            {
+                EndPack();
+                return false;
+            }
+            lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);
+            if (lastBlock != BestiarySpawnBlock.None) return true;
+            Vector3 at = player.transform.position, leaderAt = leader.Character.transform.position, position;
+            attempts++;
+            if (!TryFollowerPoint(leaderAt, at, out position))
+            {
+                lastBlock = BestiarySpawnBlock.NoPoint;
+                return true;
+            }
+            packLeft--;
+            lastSpawnAt = now;
+            Spawn(packFamily, PickSource(packFamily), position, packScene, Facing(at, position), leader, 0);
+            if (packLeft <= 0) EndPack();
+            return true;
+        }
+
+        private void EndPack()
+        {
+            packLeader = null;
+            packFamily = -1;
+            packLeft = 0;
+        }
+
+        /// <summary>手下刷点：领队身边散列取几个方向，吸到可走面并与领队连通，离玩家不近于官方 25 m（领队那一点已经真算过路）。</summary>
+        private bool TryFollowerPoint(Vector3 leaderAt, Vector3 playerAt, out Vector3 position)
+        {
+            position = Vector3.zero;
+            float min = BestiaryRules.OfficialMinSpawnDistance * BestiaryRules.OfficialMinSpawnDistance;
+            for (int k = 0; k < BestiaryRules.MaxFollowerTries; k++)
+            {
+                float dx, dz;
+                BestiaryRules.FollowerOffset(Seed, attempts, k, out dx, out dz);
+                Vector3 resolved;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(leaderAt.x + dx, leaderAt.y, leaderAt.z + dz), leaderAt, 1.5f, 0f, out resolved))
+                {
+                    unreachable++;
+                    continue;
+                }
+                if ((resolved - playerAt).sqrMagnitude < min) continue;
+                position = resolved;
+                return true;
+            }
+            return false;
         }
 
         private bool TryPickPoint(Vector3 at, int playerScene, float now, out Vector3 position, out int scene)
@@ -385,14 +526,54 @@ namespace BossRush
             return false;
         }
 
+        /// <summary>挑家族时看的环境：官方时段、官方天气（含强制天气）、玩家所在子场景是不是室内、本趟已刷的稀有与精英、这一秒放得下几只。</summary>
+        private BestiaryPickContext PickContext(float now)
+        {
+            var ctx = new BestiaryPickContext
+            {
+                AtNight = AtNight(),
+                Indoor = Indoor(),
+                Weather = CurrentWeather(),
+                SinceOpen = now - openedAt,
+                RareSpawned = slotSpawned[(int)BestiarySlot.Rare],
+                EliteSpawned = slotSpawned[(int)BestiarySlot.Elite],
+                Room = BestiaryRules.RoomOf(aliveCap, census),
+            };
+#if BOSSRUSH_DEV
+            BestiaryRules.ApplyDevScenario(ref ctx, BestiaryRuntimeModule.DevScenario, families);
+#endif
+            return ctx;
+        }
+
         private static bool AtNight()
         {
             try { return TimeOfDayController.Instance != null && TimeOfDayController.Instance.AtNight; }
             catch (Exception) { return false; }
         }
 
+        /// <summary>玩家所在子场景是不是室内（官方 SubSceneEntry.IsInDoor，官方 AI 夜视与天气特效同一判据）。读不到按户外。</summary>
+        private static bool Indoor()
+        {
+            try
+            {
+                Duckov.Scenes.MultiSceneCore core = Duckov.Scenes.MultiSceneCore.Instance;
+                if (core == null) return false;
+                Duckov.Scenes.SubSceneEntry info = core.GetSubSceneInfo();
+                return info != null && info.IsInDoor;
+            }
+            catch (Exception) { return false; }
+        }
+
+        private static BestiaryWeather CurrentWeather()
+        {
+            try { return BestiaryRules.WeatherOf((int)Duckov.Weathers.WeatherManager.GetWeather()); }
+            catch (Exception) { return BestiaryWeather.Any; }
+        }
+
         /// <summary>造怪六步（见文件头）。一次只有一只在途：inFlight 在 CanSpawn 里挡住下一只。</summary>
-        private async void Spawn(int familyIndex, CharacterRandomPreset source, Vector3 position, int scene, Vector3 facing)
+        /// <param name="leader">精英带的手下才有：它跟着的领队。</param>
+        /// <param name="packSize">精英才有：刷出后要补几个手下。</param>
+        private async void Spawn(int familyIndex, CharacterRandomPreset source, Vector3 position, int scene, Vector3 facing, BestiaryMember leader, int packSize)
         {
             BestiaryFamily family = families[familyIndex];
             bool loot = BestiaryRules.DropsLoot(lootUsed, lootBudget);
@@ -425,11 +606,22 @@ namespace BossRush
                 live.Add(new Live { Member = member, Family = familyIndex, Loot = loot, Scene = scene, FarSince = -1f });
                 spawnedByFamily[familyIndex]++;
                 spawned++;
+                if (leader != null) followersSpawned++;
+                else slotSpawned[(int)family.Slot]++;
                 if (!loot) noLootSpawned++;
+                ecology.OnSpawned(member, familyIndex, leader != null && leader.Alive ? leader : null);
+                if (packSize > 0)
+                {
+                    packLeader = member;
+                    packFamily = packIndex[familyIndex];
+                    packLeft = packSize;
+                    packScene = scene;
+                    packUntil = Time.time + BestiaryRules.PackGiveUpSeconds;
+                }
                 lastSpawnDistance = main != null ? Vector3.Distance(created.transform.position, main.transform.position) : -1f;
                 retained = true;
                 ModBehaviour.DevLog(BestiaryData.LogPrefix + "刷出 " + family.Id + " 底模 " + source.name + " 离玩家 " + lastSpawnDistance.ToString("0.0")
-                    + " m，子场景 " + scene + (loot ? "" : "，不掉箱"));
+                    + " m，子场景 " + scene + (loot ? "" : "，不掉箱") + (leader != null ? "，手下" : "") + (packSize > 0 ? "，带 " + packSize + " 个手下" : ""));
             }
             catch (Exception e)
             {
@@ -460,7 +652,10 @@ namespace BossRush
                 + " ceiling=" + roster.Ceiling.Value + " overTicks=" + overTicks
                 + " loot=" + lootUsed + "/" + lootBudget + " lootDown=" + lootDown + " noLootDown=" + noLootDown
                 + " unreachable=" + unreachable + " points=" + roster.Points.Count
-                + " officialPoints=" + roster.OfficialPoints + " sampledPoints=" + roster.SampledPoints;
+                + " officialPoints=" + roster.OfficialPoints + " sampledPoints=" + roster.SampledPoints
+                + " night=" + slotSpawned[(int)BestiarySlot.Night] + " weather=" + slotSpawned[(int)BestiarySlot.Weather]
+                + " rare=" + slotSpawned[(int)BestiarySlot.Rare] + "(rolled=" + RareHere + ")"
+                + " elite=" + slotSpawned[(int)BestiarySlot.Elite] + " followers=" + followersSpawned;
         }
 
 #if BOSSRUSH_DEV
@@ -472,10 +667,14 @@ namespace BossRush
             s.RaidOpen = true;
             s.Frozen = frozen;
             s.Spawned = spawned;
-            s.FamiliesTotal = families.Count;
             for (int i = 0; i < families.Count; i++)
             {
-                if (spawnedByFamily[i] > 0) s.FamiliesSeen++;
+                // 01b 只看普通家族：夜行、天气、稀有、精英要各自的场景才出，由 07a–07d 单独验。
+                if (families[i].Slot == BestiarySlot.Common)
+                {
+                    s.FamiliesTotal++;
+                    if (spawnedByFamily[i] > 0) s.FamiliesSeen++;
+                }
                 s.Dead += downByFamily[i];
                 s.Recalled += recalledByFamily[i];
             }
@@ -511,6 +710,18 @@ namespace BossRush
             s.SampledPoints = roster.SampledPoints;
             s.Unreachable = unreachable;
             s.Block = lastBlock;
+            s.BiomeId = Biome.Id;
+            s.AtNight = context.AtNight;
+            s.Indoor = context.Indoor;
+            s.Weather = context.Weather;
+            s.Scenario = BestiaryRuntimeModule.DevScenario;
+            s.RareHere = RareHere || context.RareAlways;
+            s.NightSpawned = slotSpawned[(int)BestiarySlot.Night];
+            s.WeatherSpawned = slotSpawned[(int)BestiarySlot.Weather];
+            s.RareSpawned = slotSpawned[(int)BestiarySlot.Rare];
+            s.EliteSpawned = slotSpawned[(int)BestiarySlot.Elite];
+            s.FollowersSpawned = followersSpawned;
+            ecology.DevObserve(ref s);
         }
 
         /// <summary>某个家族这一趟：还活着的与已经倒下的（收回的不算倒下）。</summary>
@@ -536,6 +747,12 @@ namespace BossRush
                 .Append(L10n.T("　种子 ", "  seed ")).Append(Seed);
             if (BestiaryData.UsingFallback) sb.Append(L10n.T("　（数据表读取失败，用的是内置兜底）", "  (data file failed, using built-in fallback)"));
             if (frozen) sb.Append(L10n.T("　（有模式占了地图，已停止刷怪）", "  (a mode took the map, spawning stopped)"));
+            sb.Append('\n').Append(context.AtNight ? L10n.T("夜里", "Night") : L10n.T("白天", "Day"))
+                .Append(L10n.T("　天气 ", "  weather ")).Append(WeatherName(context.Weather))
+                .Append(context.Indoor ? L10n.T("　室内", "  indoors") : L10n.T("　户外", "  outdoors"))
+                .Append(L10n.T("　本趟稀有：", "  rare this raid: ")).Append(RareHere ? L10n.T("在", "yes") : L10n.T("不在", "no"));
+            if (BestiaryRuntimeModule.DevScenario != BestiaryDevScenario.None)
+                sb.Append(L10n.T("　引导场景：", "  guide scenario: ")).Append(ScenarioName(BestiaryRuntimeModule.DevScenario));
             sb.Append('\n').Append(L10n.T("醒着：官方 ", "Awake: official ")).Append(census.OfficialActive)
                 .Append(L10n.T(" + 百兽志 ", " + Bestiary ")).Append(census.Active)
                 .Append(L10n.T(" / 上限 ", " / cap ")).Append(roster.Ceiling.Value)
@@ -552,23 +769,62 @@ namespace BossRush
             {
                 int alive, dead;
                 DevCountFamily(i, out alive, out dead);
-                sb.Append('\n').Append(L10n.T(families[i].NameCN, families[i].NameEN)).Append(L10n.T("：存活 ", ": alive ")).Append(alive)
+                sb.Append('\n').Append(L10n.T(families[i].NameCN, families[i].NameEN)).Append(SlotTag(families[i].Slot))
+                    .Append(L10n.T("：存活 ", ": alive ")).Append(alive)
                     .Append(L10n.T("，倒下 ", ", down ")).Append(dead).Append(L10n.T("，收回 ", ", recalled ")).Append(recalledByFamily[i]);
             }
             return sb.ToString();
         }
+
+        private static string WeatherName(BestiaryWeather weather)
+        {
+            switch (weather)
+            {
+                case BestiaryWeather.Clear: return L10n.T("晴", "clear");
+                case BestiaryWeather.Wet: return L10n.T("雨雪", "rain / snow");
+                case BestiaryWeather.Storm: return L10n.T("暴风", "storm");
+                default: return L10n.T("读不到", "unknown");
+            }
+        }
+
+        private static string ScenarioName(BestiaryDevScenario scenario)
+        {
+            switch (scenario)
+            {
+                case BestiaryDevScenario.Night: return L10n.T("当夜里", "treat as night");
+                case BestiaryDevScenario.Weather: return L10n.T("按天气家族要的天气、当户外", "weather family's weather, outdoors");
+                case BestiaryDevScenario.Rare: return L10n.T("稀有必在、优先刷稀有", "rare present, rare first");
+                case BestiaryDevScenario.Elite: return L10n.T("优先刷精英", "elite first");
+                default: return L10n.T("无", "none");
+            }
+        }
+
+        private static string SlotTag(BestiarySlot slot)
+        {
+            switch (slot)
+            {
+                case BestiarySlot.Night: return L10n.T("（夜行）", " (night)");
+                case BestiarySlot.Weather: return L10n.T("（天气）", " (weather)");
+                case BestiarySlot.Rare: return L10n.T("（稀有）", " (rare)");
+                case BestiarySlot.Elite: return L10n.T("（精英）", " (elite)");
+                default: return string.Empty;
+            }
+        }
 #endif
 
         /// <summary>
-        /// 关闭这一趟：只清引用。场上的百兽志怪自己持有克隆，跟着角色销毁；关卡没了时它们随场景一起没了，
+        /// 关闭这一趟：只清引用（习性层先把改过的官方 AI 字段还原）。场上的百兽志怪自己持有克隆，跟着角色销毁；关卡没了时它们随场景一起没了，
         /// 模组中途被卸载时留在场上当普通敌人，不在这里销毁（审查 B9）。在途的那一只回来时看到 disposed 会自己销毁。
         /// </summary>
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
+            ecology.Dispose();
+            EndPack();
             live.Clear();
             candidates.Clear();
+            officialLastSeen.Clear();
         }
     }
 }

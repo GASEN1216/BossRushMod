@@ -8,8 +8,14 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="EcologyTests.cs" />
+    <Compile Include="GuideScenarioTests.cs" />
+    <Compile Include="AbilityTests.cs" />
     <Compile Include="../../../Bestiary/BestiaryCatalog.cs" />
+    <Compile Include="../../../Bestiary/BestiaryCatalogBuiltIn.cs" />
     <Compile Include="../../../Bestiary/BestiaryRules.cs" />
+    <Compile Include="../../../Bestiary/BestiaryEcologyRules.cs" />
+    <Compile Include="../../../Bestiary/BestiaryAbilityRules.cs" />
     <Compile Include="../../../DebugAndTools/BestiaryTestGuideJudges.cs" />
     <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />
     <Compile Include="../../../Utilities/SimpleJsonHelper.cs" />

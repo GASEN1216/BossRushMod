@@ -5,6 +5,8 @@
 // 读不到或解析失败时退回 BuiltIn() 硬编码兜底。两份必须一致，执行回归 BestiaryRules 逐字段比对（Describe 的规范文本）。
 // 本文件只放数据形状与解析，不碰 UnityEngine：回归夹具直接编译它。读取与日志在 BestiaryData.cs。
 // 2026-11-30 改成泰拉瑞亚式环带刷怪（owner 拍板）：官方刷怪根一律不碰，群系只写环带规则 ambient，家族写具名官方底模 bases。
+// 同日铺到六张官方图：每图普通 3 种 + 夜行、天气、稀有、精英（带手下）各 1 种；家族另写天气、稀有概率、经验倍率、习性与猎物。
+// 兜底 BuiltIn() 在 BestiaryCatalogBuiltIn.cs，按数据表逐条生成。
 // ============================================================================
 
 using System;
@@ -19,6 +21,26 @@ namespace BossRush
 
     /// <summary>出没时段：官方 TimeOfDayController.AtNight 为真算夜里（19:00 到次日 5:00）。</summary>
     internal enum BestiaryWhen { Any, Day, Night }
+
+    /// <summary>天气条件：读官方 WeatherManager.GetWeather()（含强制天气）。冬天下雪代替下雨，雨雪都算 Wet；换算见 BestiaryRules.WeatherOf。</summary>
+    internal enum BestiaryWeather { Any, Clear, Wet, Storm }
+
+    /// <summary>习性（可组合）：BestiaryEcology 只改官方 AI 的巡逻点、目标与感知，开火、近战、寻路仍是官方行为树。</summary>
+    [Flags]
+    internal enum BestiaryTrait
+    {
+        None = 0,
+        /// <summary>见人就逃：玩家靠近或挨打就往远处跑，跑的时候不还手。</summary>
+        Flee = 1,
+        /// <summary>血少就跑：生命掉到一定比例跑一次，跑完回来接着打。</summary>
+        Skittish = 2,
+        /// <summary>拾尸：去附近新倒下的尸体那里转一圈。</summary>
+        Scavenger = 4,
+        /// <summary>捕猎：手上没目标时找附近 prey 里的家族下手。</summary>
+        Hunter = 8,
+        /// <summary>呼救：第一次挨打时叫附近的百兽志同伴一起打打它的人。</summary>
+        Caller = 16,
+    }
 
     internal sealed class BestiaryBiome
     {
@@ -60,8 +82,26 @@ namespace BossRush
         /// <summary>官方底模（官方 preset 资源名）；每刷一只按散列挑一个，保留官方武器的多样性。</summary>
         internal readonly List<string> Bases = new List<string>();
         internal readonly List<BestiaryOutfitPiece> Outfit = new List<BestiaryOutfitPiece>();
+        /// <summary>天气条件（天气家族必填，稀有家族可选）；Any 表示不看天气。</summary>
+        internal BestiaryWeather Weather;
+        /// <summary>写了天气的家族默认只在户外刷；为真时室内也刷（J-Lab 暴风天的漏电变异体）。</summary>
+        internal bool Indoor;
+        /// <summary>稀有家族这一趟在不在这张图的概率 (0, 1]；其它槽位为 0。一趟最多一只稀有（BestiaryRules.RarePerRaid）。</summary>
+        internal float Chance;
+        /// <summary>经验倍率，乘在按生命倍率折算过的官方经验上。</summary>
+        internal float Exp = 1f;
+        internal BestiaryTrait Traits;
+        /// <summary>捕猎对象：同群系、阵营不同的家族 id（hunter 必填）。</summary>
+        internal readonly List<string> Prey = new List<string>();
+        /// <summary>精英带的手下：同群系、同阵营的普通家族，PackMin–PackMax 只（精英必填）。</summary>
+        internal string PackFamily;
+        internal int PackMin, PackMax;
+        /// <summary>专属招式 id（BestiaryAbilityRules.Catalog）：每个家族一条、互不重复（必填）。</summary>
+        internal string Ability;
 
         internal string NameKey { get { return BestiaryCatalog.NameKeyPrefix + Id; } }
+
+        internal bool Has(BestiaryTrait trait) { return (Traits & trait) != 0; }
     }
 
     internal sealed class BestiaryCatalogData
@@ -93,7 +133,7 @@ namespace BossRush
         }
     }
 
-    internal static class BestiaryCatalog
+    internal static partial class BestiaryCatalog
     {
         internal const string DataFile = "Bestiary.json";
         internal const int SchemaVersion = 1;
@@ -101,6 +141,10 @@ namespace BossRush
         internal const string NameKeyPrefix = "BossRush_Bestiary_";
         /// <summary>同时存活上限的硬顶：数据表写得再大也不超过它（性能上限之外再兜一层）。</summary>
         internal const int MaxAliveCap = 12;
+        /// <summary>精英最多带几个手下；精英加满编手下不能超过群系的同时存活上限。</summary>
+        internal const int MaxPack = 3;
+        /// <summary>经验倍率上限（稀有 3 倍、精英 2 倍是现行值）。</summary>
+        internal const float MaxExp = 5f;
 
         // ---------------- 解析 ----------------
 
@@ -155,6 +199,26 @@ namespace BossRush
                     if (outfit != null && outfit.Properties != null)
                         foreach (BossRushJsonProperty p in outfit.Properties)
                             family.Outfit.Add(new BestiaryOutfitPiece { Slot = p.Name, TypeId = p.Value != null ? p.Value.AsInt(-1) : -1 });
+                    if (!TryParseWeather(f.GetString("weather", "any"), out family.Weather)) { error = "weather: " + family.Id; return false; }
+                    family.Indoor = f.GetBool("indoor", false);
+                    family.Chance = f.GetFloat("chance", 0f);
+                    family.Exp = f.GetFloat("exp", 1f);
+                    foreach (BossRushJsonValue v in f.GetArray("traits"))
+                    {
+                        BestiaryTrait trait;
+                        if (!TryParseTrait(v != null ? v.AsString(null) : null, out trait) || family.Has(trait)) { error = "traits 未知或重复: " + family.Id; return false; }
+                        family.Traits |= trait;
+                    }
+                    foreach (BossRushJsonValue v in f.GetArray("prey")) family.Prey.Add(v != null ? v.AsString(null) : null);
+                    BossRushJsonValue pack = f.GetObject("pack");
+                    if (pack != null)
+                    {
+                        family.PackFamily = pack.GetString("family", null);
+                        family.PackMin = pack.GetInt("min", 0);
+                        family.PackMax = pack.GetInt("max", 0);
+                        if (string.IsNullOrEmpty(family.PackFamily)) { error = "pack.family: " + family.Id; return false; }
+                    }
+                    family.Ability = f.GetString("ability", null);
                     result.Families.Add(family);
                 }
                 string invalid = Validate(result);
@@ -195,6 +259,31 @@ namespace BossRush
             }
         }
 
+        private static bool TryParseWeather(string text, out BestiaryWeather weather)
+        {
+            switch (text)
+            {
+                case "any": weather = BestiaryWeather.Any; return true;
+                case "clear": weather = BestiaryWeather.Clear; return true;
+                case "wet": weather = BestiaryWeather.Wet; return true;
+                case "storm": weather = BestiaryWeather.Storm; return true;
+                default: weather = BestiaryWeather.Any; return false;
+            }
+        }
+
+        private static bool TryParseTrait(string text, out BestiaryTrait trait)
+        {
+            switch (text)
+            {
+                case "flee": trait = BestiaryTrait.Flee; return true;
+                case "skittish": trait = BestiaryTrait.Skittish; return true;
+                case "scavenger": trait = BestiaryTrait.Scavenger; return true;
+                case "hunter": trait = BestiaryTrait.Hunter; return true;
+                case "caller": trait = BestiaryTrait.Caller; return true;
+                default: trait = BestiaryTrait.None; return false;
+            }
+        }
+
         /// <summary>结构校验：id 唯一、群系存在、名字双语齐全、数值为正、环带规则在安全范围里。返回 null 表示通过。</summary>
         internal static string Validate(BestiaryCatalogData data)
         {
@@ -227,67 +316,79 @@ namespace BossRush
                 foreach (BestiaryOutfitPiece piece in f.Outfit)
                     if (string.IsNullOrEmpty(piece.Slot) || piece.TypeId < 0) return "family 装扮不合法: " + f.Id;
             }
+            foreach (BestiaryFamily f in data.Families)
+            {
+                string invalid = ValidateSlotAndTraits(data, f);
+                if (invalid != null) return invalid;
+            }
+            string abilities = ValidateAbilities(data);
+            if (abilities != null) return abilities;
+            // 普通槽位是一切的底：接入的群系至少要有一种普通家族，夜里、坏天气里没有对应家族时也有东西刷。
+            foreach (BestiaryBiome b in data.Biomes)
+            {
+                if (!b.Wired) continue;
+                bool hasCommon = false;
+                foreach (BestiaryFamily f in data.Families)
+                    if (f.Slot == BestiarySlot.Common && string.Equals(f.Biome, b.Id, StringComparison.Ordinal)) { hasCommon = true; break; }
+                if (!hasCommon) return "接入的群系没有普通家族: " + b.Id;
+            }
             return null;
         }
 
-        // ---------------- 兜底（与 Assets/Data/Bestiary.json 逐字段一致） ----------------
-
-        internal static BestiaryCatalogData BuiltIn()
+        /// <summary>槽位、天气、稀有、经验、习性、猎物与手下的交叉校验。</summary>
+        private static string ValidateSlotAndTraits(BestiaryCatalogData data, BestiaryFamily f)
         {
-            var d = new BestiaryCatalogData { SchemaVersion = SchemaVersion };
-            BestiaryBiome groundZero = Biome("GroundZero", "Level_GroundZero_Main", 1, 1, true, "零号区 · 荒草坡", "Ground Zero · Grass Slope");
-            groundZero.AliveCap = 6;
-            groundZero.NearbyHostileCap = 10;
-            groundZero.SpawnInterval = 5f;
-            groundZero.FirstDelay = 8f;
-            groundZero.RingMin = 35f;
-            groundZero.RingMax = 60f;
-            groundZero.RecallDistance = 80f;
-            groundZero.LootBudget = 12;
-            d.Biomes.Add(groundZero);
-            d.Biomes.Add(Biome("Warehouse", "Level_HiddenWarehouse_Main", 2, 2, true, "仓库区 · 货架迷城", "Warehouse · Shelf Maze"));
-            d.Biomes.Add(Biome("LastShift", "LastShiftYard", 3, 2, false, "末班编组站 · 铁轨尽头", "Last Shift Yard · End of the Line"));
-            d.Biomes.Add(Biome("Farm", "Level_Farm_Main", 4, 3, true, "农场镇 · 麦浪坡", "Farm Town · Wheat Hills"));
-            d.Biomes.Add(Biome("Tidegate", "BossRush_Tidegate", 5, 3, false, "潮闸镇 · 潮间带", "Tidegate · Tideflats"));
-            d.Biomes.Add(Biome("JLab", "Level_JLab_Main", 6, 4, true, "J-Lab · 废弃实验层", "J-Lab · Abandoned Wards"));
-            d.Biomes.Add(Biome("TestArea37", "Level_SnowMilitaryBase_Main", 7, 4, true, "37 号实验区 · 雪原基地", "Test Area 37 · Snowfield Base"));
-            d.Biomes.Add(Biome("StormZone", "Level_StormZone_Main", 8, 5, true, "风暴区 · 雷暴荒原", "Storm Zone · Thunder Wastes"));
-            d.Biomes.Add(Biome("SkyIsland", "BossRush_SkyIsland", 9, 5, false, "天空岛 · 晴岚群岛", "Sky Islands · Clearwind Isles"));
-
-            BestiaryFamily duckling = Family("gz_scav_duckling", "GroundZero", "scav", 5,
-                "拾荒雏鸭", "Scavenger Duckling", 0.6f, 0.7f, 1.1f, 0.9f, 1f, 0.82f,
-                "EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74", "EnemyPreset_Scav_Melee");
-            Piece(duckling, "Helmat", 59); Piece(duckling, "Armor", 0); Piece(duckling, "FaceMask", 0);
-            d.Families.Add(duckling);
-            d.Families.Add(Family("gz_grass_pup", "GroundZero", "wolf", 3,
-                "草狼崽", "Grass Wolf Pup", 0.7f, 0.75f, 1f, 1f, 1f, 0.78f,
-                "EnemyPreset_Animal_Wolf"));
-            BestiaryFamily brat = Family("gz_slingshot_brat", "GroundZero", "scav", 3,
-                "弹弓顽童", "Slingshot Brat", 0.75f, 0.85f, 1f, 1.25f, 1.15f, 0.88f,
-                "EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74");
-            Piece(brat, "Helmat", 104); Piece(brat, "Armor", 0); Piece(brat, "FaceMask", 27);
-            d.Families.Add(brat);
-            return d;
+            if (f.Slot == BestiarySlot.Lair) return "巢穴主（招牌怪物）还没接入: " + f.Id;
+            if (f.Slot == BestiarySlot.Night && f.When != BestiaryWhen.Night) return "夜行家族 when 必须是 night: " + f.Id;
+            if (f.Slot == BestiarySlot.Weather && f.Weather == BestiaryWeather.Any) return "天气家族必须写 weather: " + f.Id;
+            if (f.Weather != BestiaryWeather.Any && f.Slot != BestiarySlot.Weather && f.Slot != BestiarySlot.Rare) return "只有天气与稀有家族能写 weather: " + f.Id;
+            if (f.Indoor && f.Weather == BestiaryWeather.Any) return "indoor 只对写了 weather 的家族有意义: " + f.Id;
+            if ((f.Slot == BestiarySlot.Rare) != (f.Chance > 0f) || f.Chance > 1f) return "chance 只给稀有家族，范围 (0, 1]: " + f.Id;
+            if (f.Exp <= 0f || f.Exp > MaxExp) return "exp 倍率不合法: " + f.Id;
+            // 逃跑型整段不还手，和挨打才跑、主动捕猎、喊人互相矛盾。
+            if (f.Has(BestiaryTrait.Flee) && f.Has(BestiaryTrait.Skittish | BestiaryTrait.Hunter | BestiaryTrait.Caller))
+                return "flee 不和 skittish / hunter / caller 同用: " + f.Id;
+            if (f.Has(BestiaryTrait.Hunter) != (f.Prey.Count > 0)) return "hunter 与 prey 必须一起写: " + f.Id;
+            var prey = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in f.Prey)
+            {
+                BestiaryFamily target = data.Family(id);
+                // 阵营必须不同：官方伤害按阵营判敌我，同阵营的打不疼。
+                if (target == null || target == f || !prey.Add(id)
+                    || !string.Equals(target.Biome, f.Biome, StringComparison.Ordinal) || string.Equals(target.Team, f.Team, StringComparison.Ordinal))
+                    return "prey 必须是同群系、阵营不同的其它家族且不重复: " + f.Id + " → " + id;
+            }
+            if ((f.Slot == BestiarySlot.Elite) != (f.PackFamily != null)) return "pack 只给精英，精英必须带 pack: " + f.Id;
+            if (f.PackFamily != null)
+            {
+                BestiaryFamily follower = data.Family(f.PackFamily);
+                if (follower == null || follower.Slot != BestiarySlot.Common
+                    || !string.Equals(follower.Biome, f.Biome, StringComparison.Ordinal) || !string.Equals(follower.Team, f.Team, StringComparison.Ordinal))
+                    return "pack.family 必须是同群系、同阵营的普通家族: " + f.Id;
+                if (f.PackMin < 1 || f.PackMax < f.PackMin || f.PackMax > MaxPack) return "pack 只数不合法: " + f.Id;
+                BestiaryBiome biome = null;
+                foreach (BestiaryBiome b in data.Biomes) if (string.Equals(b.Id, f.Biome, StringComparison.Ordinal)) biome = b;
+                if (biome != null && biome.Wired && f.PackMax + 1 > biome.AliveCap) return "精英加满编手下超过群系同时存活上限: " + f.Id;
+            }
+            else if (f.PackMin != 0 || f.PackMax != 0) return "没有 pack.family 却写了只数: " + f.Id;
+            return null;
         }
 
-        private static BestiaryBiome Biome(string id, string scene, int order, int tier, bool official, string cn, string en)
+        /// <summary>招式表自身合法；每个家族都指一条存在的招式、互不重复；号令与照明弹只给精英，伏击不给精英（领队藏起来手下就没人跟）。</summary>
+        private static string ValidateAbilities(BestiaryCatalogData data)
         {
-            return new BestiaryBiome { Id = id, Scene = scene, Order = order, Tier = tier, Official = official, NameCN = cn, NameEN = en };
-        }
-
-        private static BestiaryFamily Family(string id, string biome, string team, int weight,
-            string cn, string en, float health, float damage, float speed, float sight, float gunDistance, float scale, params string[] bases)
-        {
-            var family = new BestiaryFamily { Id = id, Biome = biome, Slot = BestiarySlot.Common, When = BestiaryWhen.Any, Team = team,
-                Weight = weight, NameCN = cn, NameEN = en, Health = health, Damage = damage, Speed = speed,
-                Sight = sight, GunDistance = gunDistance, Scale = scale };
-            family.Bases.AddRange(bases);
-            return family;
-        }
-
-        private static void Piece(BestiaryFamily family, string slot, int typeId)
-        {
-            family.Outfit.Add(new BestiaryOutfitPiece { Slot = slot, TypeId = typeId });
+            string table = BestiaryAbilityRules.ValidateCatalog();
+            if (table != null) return table;
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BestiaryFamily f in data.Families)
+            {
+                BestiaryAbility a = BestiaryAbilityRules.Find(f.Ability);
+                if (a == null) return "ability 缺失或不在招式表里: " + f.Id + " → " + f.Ability;
+                if (!used.Add(a.Id)) return "ability 一家一条、不能两个家族共用: " + f.Id + " → " + a.Id;
+                if (BestiaryAbilityRules.EliteOnly(a.Kind) && f.Slot != BestiarySlot.Elite) return "号令 / 照明弹只给精英: " + f.Id;
+                if (a.Kind == BestiaryAbilityKind.Ambush && f.Slot == BestiarySlot.Elite) return "精英不伏击: " + f.Id;
+            }
+            return null;
         }
 
         // ---------------- 规范文本（回归比对 JSON 与兜底） ----------------
@@ -318,6 +419,11 @@ namespace BossRush
                     .Append('|').Append(f.GunDistance.ToString("R", c)).Append('|').Append(f.Scale.ToString("R", c))
                     .Append("|bases ").Append(string.Join(",", f.Bases.ToArray()));
                 foreach (BestiaryOutfitPiece p in f.Outfit) sb.Append('|').Append(p.Slot).Append('=').Append(p.TypeId);
+                sb.Append("|weather ").Append(f.Weather).Append('|').Append(f.Indoor ? "indoor" : "outdoor")
+                    .Append("|chance ").Append(f.Chance.ToString("R", c)).Append("|exp ").Append(f.Exp.ToString("R", c))
+                    .Append("|traits ").Append(f.Traits).Append("|prey ").Append(string.Join(",", f.Prey.ToArray()))
+                    .Append("|pack ").Append(f.PackFamily).Append(':').Append(f.PackMin).Append('-').Append(f.PackMax)
+                    .Append("|ability ").Append(f.Ability);
                 sb.Append('\n');
             }
             return sb.ToString();

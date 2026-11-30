@@ -2,10 +2,10 @@
 // ============================================================================
 // BestiaryDebugControls.cs - F3「NPC/剧情」页的百兽志区（只在 Dev 构建里存在）
 // ============================================================================
-// 打样阶段（零号区 3 个家族）给 owner 实机核对用，只有一个按钮（owner 2026-11-30）：
+// 给 owner 实机核对用，只有一个按钮（owner 2026-11-30；同日铺到六张官方图）：
 // - 没开引导时：开始验收引导（BestiaryTestGuide），关掉 F3 菜单，右上提示条逐项告诉 owner 做什么、预期什么，实时记通过 / 不通过。
 // - 引导开着时：结束引导，把汇总显示在这里，同时写进 Player.log（GUIDE_SUMMARY 与本趟状态 F3_STATUS）。
-// 引导开着时下一趟起的掉落预算临时为 2（04 项要看到不掉箱的），结束还原。不刷怪、不改存档。
+// 引导开着时下一趟起的掉落预算临时为 2（04 项要看到不掉箱的），百兽志挑家族按当前步骤的场景（07 项），结束都还原。不改官方时间与天气、不改存档。
 // 宿主 ModBehaviour 的 partial 预算已满，同收集品区一样由 CampaignPetNestDebugControls.Build 末尾挂上。
 // ============================================================================
 
@@ -30,7 +30,7 @@ namespace BossRush
             layout.childControlHeight = true;
             layout.childForceExpandHeight = false;
             panel.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            Label(panel.transform, L10n.T("鸭科夫百兽志（打样：零号区）", "Duckov Bestiary (prototype: Ground Zero)"), 24, 38);
+            Label(panel.transform, L10n.T("鸭科夫百兽志", "Duckov Bestiary"), 24, 38);
             bool running = BestiaryTestGuide.Find(host) != null;
             Label(panel.transform,
                 L10n.T("引导开着时右上有提示条：] / [ 翻项，= / - 记通过 / 不通过，\\ 结束。只用测试档。",

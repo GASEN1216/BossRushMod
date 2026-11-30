@@ -22,7 +22,8 @@ namespace BossRush
             clone.isBoss = false;
             clone.team = TeamOf(family.Team);
             clone.health *= family.Health;
-            clone.exp = Mathf.Max(1, Mathf.RoundToInt(clone.exp * family.Health));
+            // 经验按生命倍率折算，再乘家族的经验倍率（稀有 3 倍、精英 2 倍）。
+            clone.exp = Mathf.Max(1, Mathf.RoundToInt(clone.exp * family.Health * family.Exp));
             clone.damageMultiplier *= family.Damage;
             if (clone.setMeleeDamageMultiplier) clone.meleeDamageMultiplier *= family.Damage;
             clone.moveSpeedFactor *= family.Speed;

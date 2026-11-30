@@ -3,7 +3,9 @@
 // BestiaryTestGuide.cs - F3 百兽志验收引导：右上一条提示，逐项告诉 owner 做什么、预期什么，实时判定并记下结果（只在 Dev 构建）
 // ============================================================================
 // 2026-11-30 owner：「F3 的百兽志区就一个按钮，点了后右上角屏幕提示现在要做什么，预期出现什么，并且实时显示记录成功 / 失败，
-// 然后支持手动下一个测试」。同日刷怪改成泰拉瑞亚式环带刷怪，剧本换成 11 项，对应 GameplayCoverage.json 的 M_BESTIARY_01–06。
+// 然后支持手动下一个测试」。同日刷怪改成泰拉瑞亚式环带刷怪，剧本换成 11 项，对应 GameplayCoverage.json 的 M_BESTIARY_01–06；
+// 同日铺开到六张官方图，再加 07a–07h（零号区的夜行 / 天气 / 稀有 / 精英槽位与带队、溃散、拾尸、捕猎、呼救，M_BESTIARY_07）
+// 与 08（别的官方图，owner 看名字与模样，M_BESTIARY_08）；同日给每个家族加了专属招式，再加 07i（零号区见到三种招式），共 21 项。
 //
 // - 每 0.5 秒取一次观测（Observe，只读百兽志出击状态、官方关卡与语言），交给纯判据 BestiaryGuideJudges.Judge；
 //   怎么落到记录上（防抖、失败盖通过、手动优先）也是纯函数 Settle / AutoMark，执行回归 BestiaryRules 覆盖。
@@ -11,6 +13,8 @@
 // - 不自动翻页：] 下一项、[ 上一项、\ 结束。热键都在主键区：owner 的键盘没有小键盘和 PgUp / PgDn（2026-11-30），
 //   官方默认键盘绑定与 Mod 其它热键都不占这五个键。热键门控与录制模式共用 DevStepOverlay。
 // - 开着时把下一趟起的掉落预算临时设成 2（只改内存，04 项要看到第 3 只起不掉箱），结束时还原；不刷怪、不改阵营、不读写存档。
+// - 每换一项按 BestiaryGuideJudges.ScenarioFor 设 BestiaryRuntimeModule.DevScenario（夜里 / 雨雪天户外 / 稀有必在 / 精英先刷，
+//   立即生效，只改百兽志自己挑家族时看的时段、天气与槽位，不碰官方时间与天气），结束时还原成开引导前的值。
 // - 每次记录写一行 Player.log（[Bestiary] GUIDE <用例> PASS|FAIL auto|manual 理由），结束时写汇总与本趟状态（F3_STATUS）。
 // - 提示条跟随官方 HUD 显隐与暂停（常驻 HUD 守卫登记）；录制模式开着时让位：不显示、不吃热键。
 // ============================================================================
@@ -30,7 +34,7 @@ namespace BossRush
         private const float PollSeconds = 0.5f;
         private const float PanelWidth = 340f;
         private const float PanelTop = 150f;
-        private const string GroundZeroBiome = "GroundZero";
+        private const string GroundZeroBiome = BestiaryGuideJudges.GroundZeroBiome;
 
         private sealed class StepInfo
         {
@@ -47,7 +51,7 @@ namespace BossRush
                 "About ten seconds in, a family enemy walks in from off screen, spawned 35–60 m away; nothing within 60 s is a fail; Player.log shows RAID_OPEN biome=GroundZero"),
             S(BestiaryGuideStep.FamiliesMet, "01b", "三个家族都遇到", "Meet all three families",
                 "四处走走", "Walk around",
-                "拾荒雏鸭、草狼崽、弹弓顽童都刷出来，都与玩家敌对", "Scav Ducklings, Grass Wolf Pups and Slingshot Brats all spawn, all hostile"),
+                "拾荒雏鸭、草狼崽、弹弓顽童都刷出来，都与玩家敌对", "Scavenger Ducklings, Grass Wolf Pups and Slingshot Brats all spawn, all hostile"),
             S(BestiaryGuideStep.LooksRight, "01c", "模样与血条名字", "Looks and health bar names",
                 "走近看各家族怪的模样和血条", "Get close and look at each family and its health bar",
                 "雏鸭体型偏小，狼崽比普通狼小一圈，顽童戴护目镜；血条是家族名，不是 *BossRush_Bestiary_…*；没有鸭形家族名配狼模型",
@@ -83,6 +87,56 @@ namespace BossRush
                 "Look where the mystery merchant, mushrooms and official scavengers appear; take an official Ground Zero quest to kill scavengers, kill a few, then check the progress at the base",
                 "商人照常在、能交易、不敌对；蘑菇、原版拾荒者照原版出现，一个不少；任务进度随击杀照涨",
                 "The merchant is there, trades and stays friendly; mushrooms and official scavengers appear as usual, none missing; quest progress goes up with each kill"),
+            S(BestiaryGuideStep.NightFamily, "07a", "夜行家族", "Night family",
+                "在零号区四处走走。这一项让百兽志当成夜里挑家族（游戏里的时间不变）",
+                "Walk around Ground Zero. For this step the Bestiary picks families as if it were night (the game clock stays as it is)",
+                "刷出提灯鸭（只在夜里出的家族），血条是它的名字",
+                "Lantern Ducks (the night-only family) spawn, with their name on the health bar"),
+            S(BestiaryGuideStep.WeatherFamily, "07b", "天气家族", "Weather family",
+                "到户外走走。这一项让百兽志当成雨雪天、你在户外来挑家族（游戏里的天气不变）",
+                "Walk around outdoors. For this step the Bestiary picks families as if it were rain or snow and you were outdoors (the game weather stays as it is)",
+                "刷出泥塘鸭（只在雨雪天户外出的家族）",
+                "Puddle Ducks (the rain-and-snow family, outdoors only) spawn"),
+            S(BestiaryGuideStep.RareRunsAway, "07c", "稀有家族见人就逃", "Rare family runs away",
+                "四处走走，金羽鸭出现后朝它走近。这一项让稀有家族必在、先刷它",
+                "Walk around; once the Golden-Feather Duck shows up, walk toward it. For this step the rare family is always present and spawns first",
+                "一趟最多一只金羽鸭；你走近时它转身跑开",
+                "At most one Golden-Feather Duck per raid; it turns and runs when you close in"),
+            S(BestiaryGuideStep.EliteLeadsPack, "07d", "精英带队", "Elite with a pack",
+                "四处走走，等雏鸭领班出现。这一项让百兽志先刷精英",
+                "Walk around until a Duckling Foreman shows up. For this step the Bestiary spawns elites first",
+                "雏鸭领班带着 2–3 只拾荒雏鸭一起出现，手下跟着领班走",
+                "A Duckling Foreman arrives with 2–3 Scavenger Ducklings, and they follow the Foreman around"),
+            S(BestiaryGuideStep.PackRouts, "07e", "领队倒下手下溃散", "Pack breaks when the leader falls",
+                "先打倒雏鸭领班，他的手下留着别打",
+                "Take down the Duckling Foreman first and leave his followers alone",
+                "领班倒下后，手下四散逃开",
+                "Once the Foreman falls, his followers scatter"),
+            S(BestiaryGuideStep.Scavenging, "07f", "拾尸", "Scavenging",
+                "打倒一只敌人，在尸体旁边等一会儿",
+                "Take down an enemy and wait near the body for a while",
+                "拾荒雏鸭凑到新尸体那里翻一翻",
+                "Scavenger Ducklings come over and pick at the fresh body"),
+            S(BestiaryGuideStep.Hunting, "07g", "捕猎", "Hunting",
+                "四处走走，等草狼崽和拾荒雏鸭（或金羽鸭）同时在附近",
+                "Walk around until Grass Wolf Pups and Scavenger Ducklings (or the Golden-Feather Duck) are near each other",
+                "草狼崽去追拾荒雏鸭或金羽鸭",
+                "Grass Wolf Pups go after the Scavenger Ducklings or the Golden-Feather Duck"),
+            S(BestiaryGuideStep.CallsForHelp, "07h", "呼救", "Calling for help",
+                "等提灯鸭出现，打它一下，别一下打死。这一项让百兽志当成夜里挑家族",
+                "Wait for a Lantern Duck and hit it once without killing it. For this step the Bestiary picks families as if it were night",
+                "挨打的提灯鸭喊附近的同伴，同伴朝你围过来",
+                "The Lantern Duck calls nearby allies, and they close in on you"),
+            S(BestiaryGuideStep.FamilyAbilities, "07i", "家族招式", "Family moves",
+                "四处走走，和草狼崽、弹弓顽童、扎堆的拾荒雏鸭各交一次手",
+                "Walk around and fight Grass Wolf Pups, Slingshot Brats and a bunch of Scavenger Ducklings",
+                "草狼崽先压低身子再猛扑过来；被弹弓打中后一阵走不快；三只以上的雏鸭凑在一起时跑得更快、打得更疼",
+                "A Grass Wolf Pup crouches, then lunges; a slingshot hit slows you for a moment; three or more ducklings together move faster and hit harder"),
+            S(BestiaryGuideStep.OtherBiomes, "08", "别的官方图", "Other official maps",
+                "回基地，正常出击零号区以外的官方图（仓库区、农场镇、J-Lab、37 号实验区、风暴区任选一张），走近看几只家族怪的血条和模样，再按 = / - 键",
+                "Go back and start a normal raid on an official map other than Ground Zero (Warehouse, Farm Town, J-Lab, Test Area 37 or Storm Zone), get close to a few family enemies and look at their health bars and looks, then press = / -",
+                "刷的是这张图自己的家族，血条是家族名；不合格：血条显示 *BossRush_Bestiary_…*、出现零号区的家族名、鸭形家族名配狼模型",
+                "The families are this map's own, with family names on the health bars; fail if a bar shows *BossRush_Bestiary_…*, a Ground Zero family name shows up, or a duck family name sits on a wolf model"),
         };
 
         private static readonly string PassHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
@@ -97,9 +151,12 @@ namespace BossRush
         private readonly BestiaryGuideMark[] marks = new BestiaryGuideMark[Steps.Length];
         private readonly bool[] manual = new bool[Steps.Length];
         private readonly List<BestiaryFamily> nameFamilies = new List<BestiaryFamily>();
+        private readonly HashSet<string> otherBiomes = new HashSet<string>(StringComparer.Ordinal);
         private readonly StringBuilder sb = new StringBuilder(1024);
         private int index;
         private int previousLootBudget;
+        private BestiaryDevScenario previousScenario;
+        private BestiaryGuideSnapshot observed;
         private float pollTimer;
         private BestiaryGuideVerdict live;
         private BestiaryGuideState pendingState;
@@ -133,11 +190,12 @@ namespace BossRush
             guide.host = owner;
             guide.previousLootBudget = BestiaryRuntimeModule.DevLootBudget;
             BestiaryRuntimeModule.DevLootBudget = BestiaryGuideJudges.GuideLootBudget;
+            guide.previousScenario = BestiaryRuntimeModule.DevScenario;
             try { BestiaryData.Catalog.FamiliesOf(GroundZeroBiome, guide.nameFamilies); }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "GUIDE 读家族表失败: " + e.Message); }
             guide.overlayText = DevStepOverlay.Create("BossRush_BestiaryTestGuideOverlay", PanelWidth, PanelTop, out guide.overlayRoot, out guide.canvas);
             Debug.Log(BestiaryData.LogPrefix + "GUIDE_START steps=" + Steps.Length + " lootBudget=" + BestiaryGuideJudges.GuideLootBudget
-                + " lootBudgetWas=" + guide.previousLootBudget);
+                + " lootBudgetWas=" + guide.previousLootBudget + " scenarioWas=" + guide.previousScenario);
             guide.StartStep(0);
             return guide;
         }
@@ -183,13 +241,15 @@ namespace BossRush
             pendingState = BestiaryGuideState.Waiting;
             pendingPolls = 0;
             pollTimer = 0f;
-            Debug.Log(BestiaryData.LogPrefix + "GUIDE_STEP " + CaseId(index));
+            BestiaryRuntimeModule.DevScenario = BestiaryGuideJudges.ScenarioFor(Steps[next].Step);
+            Debug.Log(BestiaryData.LogPrefix + "GUIDE_STEP " + CaseId(index) + " scenario=" + BestiaryRuntimeModule.DevScenario);
         }
 
         private void Poll()
         {
             BestiaryRaid raid;
             BestiaryGuideSnapshot snapshot = Observe(out raid);
+            observed = snapshot;
             if (snapshot.ModeActive && snapshot.OnGroundZero && snapshot.LevelId != 0) arenaLevel = snapshot.LevelId;
             live = BestiaryGuideJudges.Judge(Steps[index].Step, snapshot, arenaLevel);
             if (BestiaryGuideJudges.Settle(ref pendingState, ref pendingPolls, live.State)) LatchAuto(live);
@@ -230,6 +290,9 @@ namespace BossRush
                     current.DevObserve(ref s);
                 }
             }
+            // 08：零号区以外刷出过百兽志的官方群系，按群系 id 去重累计（引导开着期间）。
+            if (BestiaryGuideJudges.OtherBiomeSpawned(s)) otherBiomes.Add(s.BiomeId);
+            s.OtherBiomesSeen = otherBiomes.Count;
             s.Chinese = L10n.IsChinese;
             foreach (BestiaryFamily family in nameFamilies)
             {
@@ -314,8 +377,8 @@ namespace BossRush
 
         private void AppendReadings(BestiaryRaid raid)
         {
-            var s = new BestiaryGuideSnapshot();
-            raid.DevObserve(ref s);
+            // 读数用最近一次 Poll 的快照（最多晚 0.5 秒），不另取一次数。
+            BestiaryGuideSnapshot s = observed;
             sb.Append("<color=").Append(DimHex).Append('>');
             sb.Append(L10n.T("读数：百兽志 ", "Readings: Bestiary ")).Append(s.Alive).Append('/').Append(s.AliveCap)
                 .Append(L10n.T(" · 醒着 ", " · awake ")).Append(s.OfficialActive).Append('+').Append(s.Active).Append('/').Append(s.OfficialCeiling)
@@ -331,6 +394,26 @@ namespace BossRush
                 .Append(L10n.T(" · 走不到 ", " · unreachable ")).Append(s.Unreachable).Append('\n');
             BestiaryGuideVerdict blocked = BestiaryGuideJudges.Blocked(s);
             sb.Append(L10n.T("这一秒：", "This second: ")).Append(L10n.T(blocked.ReasonCn, blocked.ReasonEn)).Append('\n');
+            sb.Append(L10n.T("场景 ", "Scene ")).Append(ScenarioLabel(s.Scenario))
+                .Append(L10n.T(" · 按", " · picking as ")).Append(s.AtNight ? L10n.T("夜里", "night") : L10n.T("白天", "day"))
+                .Append(s.Indoor ? L10n.T("、室内", ", indoors") : L10n.T("、户外", ", outdoors"))
+                .Append(L10n.T("、", ", ")).Append(WeatherLabel(s.Weather))
+                .Append(L10n.T(" · 稀有", " · rare ")).Append(s.RareHere ? L10n.T("在", "here") : L10n.T("不在", "absent")).Append('\n');
+            sb.Append(L10n.T("夜行 ", "Night ")).Append(s.NightSpawned)
+                .Append(L10n.T(" · 天气 ", " · weather ")).Append(s.WeatherSpawned)
+                .Append(L10n.T(" · 稀有 ", " · rare ")).Append(s.RareSpawned)
+                .Append(L10n.T(" · 精英 ", " · elite ")).Append(s.EliteSpawned)
+                .Append(L10n.T("（手下 ", " (followers ")).Append(s.FollowersSpawned)
+                .Append(L10n.T("，跟着走 ", ", following ")).Append(s.PackFollowing).Append(L10n.T("）", ")")).Append('\n');
+            sb.Append(L10n.T("逃跑 ", "Fled ")).Append(s.FleeStarts)
+                .Append(L10n.T("（稀有 ", " (rare ")).Append(s.RareFlees).Append(L10n.T("）", ")"))
+                .Append(L10n.T(" · 溃散 ", " · routs ")).Append(s.Routs)
+                .Append(L10n.T(" · 拾尸 ", " · scavenged ")).Append(s.Scavenges)
+                .Append(L10n.T(" · 捕猎 ", " · hunts ")).Append(s.Hunts)
+                .Append(L10n.T(" · 呼救 ", " · calls ")).Append(s.Calls)
+                .Append(L10n.T(" · 别的图 ", " · other maps ")).Append(s.OtherBiomesSeen).Append('\n');
+            sb.Append(L10n.T("招式 ", "Moves ")).Append(s.AbilityKinds).Append(L10n.T(" 种 · ", " kinds · ")).Append(s.AbilityUses)
+                .Append(L10n.T(" 次", " uses")).Append('\n');
             IList<BestiaryFamily> families = raid.DevFamilies;
             for (int i = 0; i < families.Count; i++)
             {
@@ -340,6 +423,29 @@ namespace BossRush
                     .Append(L10n.T(" / 倒下 ", " / down ")).Append(dead).Append('\n');
             }
             sb.Append("</color>");
+        }
+
+        private static string ScenarioLabel(BestiaryDevScenario scenario)
+        {
+            switch (scenario)
+            {
+                case BestiaryDevScenario.Night: return L10n.T("夜里", "night");
+                case BestiaryDevScenario.Weather: return L10n.T("雨雪天户外", "rain or snow, outdoors");
+                case BestiaryDevScenario.Rare: return L10n.T("稀有必在", "rare always present");
+                case BestiaryDevScenario.Elite: return L10n.T("精英先刷", "elites first");
+                default: return L10n.T("照实际", "as is");
+            }
+        }
+
+        private static string WeatherLabel(BestiaryWeather weather)
+        {
+            switch (weather)
+            {
+                case BestiaryWeather.Clear: return L10n.T("晴", "clear");
+                case BestiaryWeather.Wet: return L10n.T("雨雪", "rain or snow");
+                case BestiaryWeather.Storm: return L10n.T("暴风", "storm");
+                default: return L10n.T("天气不限", "any weather");
+            }
         }
 
         private static string StateLabel(BestiaryGuideState state)
@@ -417,6 +523,7 @@ namespace BossRush
         private void OnDestroy()
         {
             BestiaryRuntimeModule.DevLootBudget = previousLootBudget;
+            BestiaryRuntimeModule.DevScenario = previousScenario;
             if (overlayRoot != null) Destroy(overlayRoot);
             int pass = 0, fail = 0, untested = 0;
             foreach (BestiaryGuideMark mark in marks)

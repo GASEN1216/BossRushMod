@@ -6,17 +6,23 @@ DebugAndTools/BestiaryTestGuideJudges.cs 测；提示条显隐的语义由 Persi
 本守卫钉它们测不到的接线：
 
 1. 引导、判据、共用提示条、F3 区四份文件整份只在 Dev 构建；判据文件不引用 Unity 与游戏类型（夹具才能直接编它）。
-2. 剧本覆盖判据的每一项、每项只出现一次，标题 / 做什么 / 预期都中英双语；用例号对得上 GameplayCoverage.json 的
-   M_BESTIARY 人工步骤，每条人工步骤都有剧本项。判据的 switch 每一项都有分支。
+2. 剧本覆盖判据的每一项、每项只出现一次，标题 / 做什么 / 预期都中英双语；用例号形如 01a / 08、按用例号排序（] / [ 键按数组翻页），
+   对得上 GameplayCoverage.json 的 M_BESTIARY 人工步骤，每条人工步骤都有剧本项；人工步骤里写的结束汇总
+   `GUIDE_SUMMARY pass=<N>` 的 N 等于剧本项数。判据的 switch 每一项都有分支。
 3. 热键门控只有一份：引导与录制模式的 HandleKeys 都先过 DevStepOverlay.HotkeysAllowed，两边不再各写一套输入判断；
    共用门控仍含暂停、时间暂停、模态、官方输入禁用、两种文本框焦点。录制模式开着时引导不显示、不吃热键。
    引导的热键只用主键区的键：owner 的键盘没有小键盘，也没有 PgUp / PgDn 这类导航键（2026-11-30）。
 4. 取数节流：每 0.5 秒（unscaled）取一次，取数只在 Poll 里调；记录走纯函数 Settle / AutoMark，换步骤时清防抖。
 5. 引导只读：不刷怪、不改阵营、不碰存档、不做运行时全场景查找。掉落预算覆盖只有三处赋值：模块默认值（-1 = 按数据表）、
-   引导开始时设成判据里的 GuideLootBudget（先存旧值）、引导销毁时还原。
+   引导开始时设成判据里的 GuideLootBudget（先存旧值）、引导销毁时还原。Dev 场景（DevScenario，07a–07h 让百兽志按夜里 /
+   雨雪天户外 / 稀有必在 / 精英先刷挑家族）同样只有三处赋值：模块默认值 None、换项时按纯函数 ScenarioFor 设、引导销毁时还原；
+   开引导时先存旧值再进第一项。
 6. F3 区只有一个按钮，开引导、结束引导都经它；调用点把 close 传进去（开引导时关掉菜单）。
-7. 百兽志出击状态里给引导用的只读访问器都在 #if BOSSRUSH_DEV 里。快照的每个字段都有人填（引导的 Observe 或
-   BestiaryRaid.DevObserve），判据读到的不会是没人写的默认值。官方 Health.DestroyOnDead 会在角色倒下后连身份标记一起销毁：
+7. 百兽志出击状态里给引导用的只读访问器都在 #if BOSSRUSH_DEV 里。快照的每个字段都有人填，判据读到的不会是没人写的默认值：
+   填的地方有三处，任一处填了就算——引导的 Observe、BestiaryRaid.DevObserve（刷怪、槽位）、BestiaryEcology.DevObserve（带队与习性
+   次数）；生态那份只有在 BestiaryRaid.DevObserve 或引导的 Observe 里被调到时才算数。别的图张数（OtherBiomesSeen）由引导在
+   取到出击读数之后、按纯函数 OtherBiomeSpawned 去重累计，提示条读数用 Poll 那次的快照，并列出场景、各槽位只数与习性次数。
+   官方 Health.DestroyOnDead 会在角色倒下后连身份标记一起销毁：
    倒下数按家族另记（每秒清点时记入），还没清点的空引用也按「已倒下」计，并按刷出时定的掉落预算分成掉箱 / 不掉箱。
 8. 日志：开始、换项、每次记录、结束汇总与本趟状态都写 Player.log（AI 只读文字报告，DebugAndTools/AGENTS.md）。
 """
@@ -37,6 +43,7 @@ CONTROLS = "DebugAndTools/BestiaryDebugControls.cs"
 CALLSITE = "DebugAndTools/CampaignPetNestDebugControls.cs"
 PROMO = "DebugAndTools/PromoRecording/PromoRecordingDirector.cs"
 RAID = "Bestiary/BestiaryRaid.cs"
+ECOLOGY = "Bestiary/BestiaryEcology.cs"
 MODULE = "Bestiary/BestiaryRuntimeModule.cs"
 HUD_GUARD = "tests/PersistentHudVisibilityGuard.py"
 FIXTURE = "tests/fixtures/BestiaryRules/BestiaryRules.csproj"
@@ -57,6 +64,13 @@ WRITE_TOKENS = (
 )
 LOOT_ASSIGN = re.compile(r"\bDevLootBudget\s*=(?!=)\s*([^;]+);")
 EXPECTED_ASSIGN = {(MODULE, "-1"), (GUIDE, "BestiaryGuideJudges.GuideLootBudget"), (GUIDE, "previousLootBudget")}
+SCENARIO_ASSIGN = re.compile(r"\bDevScenario\s*=(?!=)\s*([^;]+);")
+EXPECTED_SCENARIO_ASSIGN = {(MODULE, "BestiaryDevScenario.None"), (GUIDE, "BestiaryGuideJudges.ScenarioFor(Steps[next].Step)"),
+                            (GUIDE, "previousScenario")}
+# 提示条读数要列出的新读数（场景、各槽位只数、习性次数、别的图张数）。
+READING_FIELDS = ("Scenario", "AtNight", "Indoor", "Weather", "RareHere", "NightSpawned", "WeatherSpawned", "RareSpawned",
+                  "EliteSpawned", "FollowersSpawned", "PackFollowing", "FleeStarts", "RareFlees", "Routs", "Scavenges", "Hunts",
+                  "Calls", "AbilityKinds", "AbilityUses", "OtherBiomesSeen")
 
 
 def raw(rel):
@@ -102,6 +116,19 @@ def inside_dev(source, pos):
     return any(start <= pos < end for start, end in dev_regions(source))
 
 
+def dev_observe_bodies(source):
+    """源码里每个 DevObserve(… ref BestiaryGuideSnapshot <名> …) 方法：[(声明处, 参数名, 方法体)]。调用（后面跟分号）不算。"""
+    found = []
+    for m in re.finditer(r"\bDevObserve\s*\(([^)]*)\)\s*\{", source):
+        param = re.search(r"\bref\s+BestiaryGuideSnapshot\s+(\w+)", m.group(1))
+        if not param:
+            continue
+        body = body_of(source, m.group(0)[:-1].rstrip(), m.start())
+        if body is not None:
+            found.append((m.start(), param.group(1), body))
+    return found
+
+
 def first_statement(body):
     return " ".join(body.strip().split(";", 1)[0].split()) + ";" if body and body.strip() else ""
 
@@ -109,6 +136,8 @@ def first_statement(body):
 def main():
     errors = []
     sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE)}
+    # 生态那份由另一条线在写：还没有文件时按空源码处理，靠它填的字段会在第 7 节报没人填。
+    sources[ECOLOGY] = read(ECOLOGY) if (ROOT / ECOLOGY).exists() else ""
     guide, judges, overlay, controls = sources[GUIDE], sources[JUDGES], sources[OVERLAY], sources[CONTROLS]
 
     # 1. 整份 Dev；判据纯。
@@ -157,11 +186,25 @@ def main():
             errors.append("剧本项 %s 不是判据的枚举成员" % name)
     if len(set(ids)) != len(ids):
         errors.append("剧本项的用例号重复：%s" % ids)
+    for case_id in ids:
+        if not re.fullmatch(r"\d{2}[a-z]?", case_id):
+            errors.append("剧本项的用例号 %s 不是 01a / 08 这种两位数字加可选小写字母" % case_id)
+    if ids != sorted(ids):
+        errors.append("剧本项要按用例号排序（] / [ 键按数组顺序翻页）：现在是 %s" % ids)
     coverage = json.loads(raw(COVERAGE))
     manual = set()
+    summary_counts = []
     for feature in coverage.get("features", coverage if isinstance(coverage, list) else []):
         if isinstance(feature, dict) and feature.get("id") == "BESTIARY":
             manual = {m.get("id") for m in feature.get("manual", [])}
+            for m in feature.get("manual", []):
+                for key in ("steps", "expected"):
+                    summary_counts += [int(n) for n in re.findall(r"GUIDE_SUMMARY pass=(\d+)", m.get(key, ""))]
+    if not summary_counts:
+        errors.append("%s 的 BESTIARY 人工步骤要写出结束时的汇总行 GUIDE_SUMMARY pass=<剧本项数>" % COVERAGE)
+    for count in summary_counts:
+        if count != len(seen):
+            errors.append("%s 写的结束汇总 GUIDE_SUMMARY pass=%d 与剧本项数 %d 不一致" % (COVERAGE, count, len(seen)))
     if not manual:
         errors.append("%s 里找不到 BESTIARY 的人工步骤" % COVERAGE)
     cases = {"M_BESTIARY_" + i[:2] for i in ids}
@@ -245,11 +288,25 @@ def main():
         errors.append("引导开始时要先存旧的掉落预算覆盖，再设成 GuideLootBudget")
     if "PromoRecordingDirector.End(owner);" not in begin:
         errors.append("开引导要先停掉录制模式（两条提示条同一位置）")
+    scenario_assigns = set()
+    for folder in ("Bestiary", "DebugAndTools"):
+        for path in (ROOT / folder).rglob("*.cs"):
+            rel = path.relative_to(ROOT).as_posix()
+            for m in SCENARIO_ASSIGN.finditer(clean_source(path.read_text(encoding="utf-8-sig"))):
+                scenario_assigns.add((rel, " ".join(m.group(1).split())))
+    if scenario_assigns != EXPECTED_SCENARIO_ASSIGN:
+        errors.append("DevScenario 的赋值应恰好是模块默认值 None、换项时按 ScenarioFor 设、引导销毁还原：现在是 %s" % sorted(scenario_assigns))
+    save_scenario = begin.find("guide.previousScenario = BestiaryRuntimeModule.DevScenario;")
+    first_step = begin.find("guide.StartStep(0);")
+    if save_scenario < 0 or first_step < 0 or save_scenario > first_step:
+        errors.append("引导开始时要先存旧的 DevScenario，再进第一项（StartStep 会改它）")
+    if "BestiaryRuntimeModule.DevScenario = BestiaryGuideJudges.ScenarioFor(Steps[next].Step);" not in start:
+        errors.append("换项时要按纯函数 ScenarioFor 设 DevScenario（StartStep 里）")
     destroy = body_of(guide, "private void OnDestroy()") or ""
-    for token in ("BestiaryRuntimeModule.DevLootBudget = previousLootBudget;", "Destroy(overlayRoot);",
-                  '"GUIDE_SUMMARY pass="', '"F3_STATUS\\n"'):
+    for token in ("BestiaryRuntimeModule.DevLootBudget = previousLootBudget;", "BestiaryRuntimeModule.DevScenario = previousScenario;",
+                  "Destroy(overlayRoot);", '"GUIDE_SUMMARY pass="', '"F3_STATUS\\n"'):
         if token not in destroy:
-            errors.append("引导销毁时缺 %s（还原掉落预算、销毁提示条、写汇总与本趟状态）" % token)
+            errors.append("引导销毁时缺 %s（还原掉落预算与 Dev 场景、销毁提示条、写汇总与本趟状态）" % token)
 
     # 6. 一个按钮。
     build = body_of(controls, "internal static void Build(Transform parent, ModBehaviour host, Action close, Action<string, bool> report)")
@@ -273,7 +330,7 @@ def main():
         for pos in hits:
             if not inside_dev(raid, pos):
                 errors.append("%s 的 %s 不在 #if BOSSRUSH_DEV 里" % (RAID, name))
-    for name in ("DevLootBudget", "DevDescribe"):
+    for name in ("DevLootBudget", "DevScenario", "DevDescribe"):
         hits = [m.start() for m in re.finditer(r"\b%s\b" % name, module)]
         if not hits:
             errors.append("%s 缺 %s" % (MODULE, name))
@@ -289,10 +346,38 @@ def main():
     if len(fields) < 20:
         errors.append("%s 里没能解析出 BestiaryGuideSnapshot 的字段" % JUDGES)
     observe = body_of(raid, "internal void DevObserve(ref BestiaryGuideSnapshot s)") or ""
-    filled = observe + (body_of(guide, "private BestiaryGuideSnapshot Observe(out BestiaryRaid raid)") or "")
+    guide_observe = body_of(guide, "private BestiaryGuideSnapshot Observe(out BestiaryRaid raid)") or ""
+    ecology = sources[ECOLOGY]
+    for pos in [m.start() for m in re.finditer(r"\bDevObserve\b", ecology)]:
+        if not inside_dev(ecology, pos):
+            errors.append("%s 的 DevObserve 不在 #if BOSSRUSH_DEV 里" % ECOLOGY)
+    # 生态那份 DevObserve 要被取数链调到才算数：BestiaryRaid.DevObserve 里转调，或引导 Observe 里在出击那一次之外再调一次。
+    ecology_called = re.search(r"\bDevObserve\s*\([^;]*\bref\s+s\b", observe) is not None \
+        or len(re.findall(r"\bDevObserve\s*\(\s*ref\s+s\s*\)", guide_observe)) >= 2
+    fillers = [("s", guide_observe)] + [(param, body) for _, param, body in dev_observe_bodies(raid)]
+    ecology_bodies = dev_observe_bodies(ecology)
+    if ecology_bodies and not ecology_called:
+        errors.append("%s 有 DevObserve，但 BestiaryRaid.DevObserve 与引导 Observe 都没调它：它填的字段到不了判据" % ECOLOGY)
+    if ecology_called:
+        fillers += [(param, body) for _, param, body in ecology_bodies]
     for field in fields:
-        if not re.search(r"\bs\.%s\s*(=(?!=)|\+\+|\+=)" % field, filled):
-            errors.append("快照字段 %s 没人填（引导 Observe 与 BestiaryRaid.DevObserve 里都没有写它）" % field)
+        if not any(re.search(r"\b%s\.%s\s*(=(?!=)|\+\+|\+=)" % (param, field), body) for param, body in fillers):
+            errors.append("快照字段 %s 没人填（引导 Observe、BestiaryRaid.DevObserve、%s 的 DevObserve 里都没有写它%s）"
+                          % (field, ECOLOGY, "" if (ROOT / ECOLOGY).exists() else "；这个文件还不存在"))
+    raid_call = guide_observe.find("current.DevObserve(ref s);")
+    accumulate = guide_observe.find("if (BestiaryGuideJudges.OtherBiomeSpawned(s)) otherBiomes.Add(s.BiomeId);")
+    total = guide_observe.find("s.OtherBiomesSeen = otherBiomes.Count;")
+    if raid_call < 0 or accumulate < raid_call or total < accumulate:
+        errors.append("别的图张数要在取到出击读数之后，按纯函数 OtherBiomeSpawned 把群系 id 记进 otherBiomes，再写 s.OtherBiomesSeen")
+    if "private readonly HashSet<string> otherBiomes = new HashSet<string>(StringComparer.Ordinal);" not in guide:
+        errors.append("otherBiomes 要是按群系 id 去重的 HashSet（Ordinal）")
+    poll_body = body_of(guide, "private void Poll()") or ""
+    readings = body_of(guide, "private void AppendReadings(BestiaryRaid raid)") or ""
+    if "observed = snapshot;" not in poll_body or "BestiaryGuideSnapshot s = observed;" not in readings or "DevObserve(" in readings:
+        errors.append("提示条读数要用 Poll 那次的快照（observed），不另取数：别的图张数只在引导的 Observe 里累计")
+    for field in READING_FIELDS:
+        if not re.search(r"\bs\.%s\b" % field, readings):
+            errors.append("提示条读数缺 %s（场景、各槽位只数与习性次数都要列出来给 owner 看）" % field)
     members = body_of(raid, "private void CountMembers(Vector3 at, int playerScene, float now)") or ""
     if not re.search(r"if \(member == null \|\| !member\.Alive\)\s*\{\s*downByFamily\[m\.Family\]\+\+;\s*if \(m\.Loot\) lootDown\+\+; else noLootDown\+\+;", members):
         errors.append("每秒清点时倒下的要按家族记入 downByFamily，并按掉落预算分成掉箱 / 不掉箱")

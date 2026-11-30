@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace BossRush
 {
     /// <summary>
-    /// 自定义 Boss 部位的减伤登记：蚀日花冠「花瓣护核」与贪吃宝箱怪「铁皮箱体」把各自的受击体登记进来，
+    /// 受击体减伤登记：蚀日花冠「花瓣护核」与贪吃宝箱怪「铁皮箱体」，以及百兽志家族的「货箱挡身」正面减伤 /
+    /// 「电磁盾」护盾（Bestiary/BestiaryEcologyAbilityEffects，成员自己的受击体）把各自的受击体登记进来，
     /// 由 Patches/Combat/ModeHFriendlyFireReceiverPatch（DamageReceiver.Hurt 前缀）在伤害进入官方 Health /
     /// HealthSimpleBase 之前按倍率缩小。没有登记时只读一次 Count 早返；倍率只允许 [0,1]，不会放大伤害。
     /// 登记由持有受击体的战斗 owner 在停战 / 销毁时撤销；切场景时整表清空。

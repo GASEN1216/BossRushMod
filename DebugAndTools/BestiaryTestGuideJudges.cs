@@ -5,6 +5,9 @@
 // 取数在 BestiaryTestGuide.Observe（只读百兽志出击状态与官方关卡），这里只吃一份观测快照、返回判定，
 // 不引用 Unity 与游戏类型：执行回归 BestiaryRules 直接编这份文件跑（DebugAndTools/AGENTS.md「判据与取数分开」）。
 // 2026-11-30 刷怪改成泰拉瑞亚式环带刷怪（Bestiary/BestiaryRules.cs 文件头），剧本跟着换成 11 项，对应 M_BESTIARY_01–06。
+// 同日铺开到六张官方图、每图 7 个家族，加 9 项：07a–07h 在零号区看夜行、天气、稀有、精英四种槽位与带队、溃散、拾尸、捕猎、呼救
+// （M_BESTIARY_07，每项让百兽志按 ScenarioFor 给的场景挑家族），08 请 owner 去别的官方图看名字与模样（M_BESTIARY_08）。
+// 同日给每个家族加了专属招式，再加 07i：零号区里至少见到 GuideAbilityKinds 种不同类别的招式（M_BESTIARY_07），共 21 项。
 // 判定四种：Waiting 还没到能判的时候（同时告诉 owner 该做什么、这一秒为什么没刷）；Pass / Fail 自动定论；
 // Manual 自动这边没发现问题，剩下要 owner 亲眼看，看完按键记。
 // 记录规则也在这里（Settle / AutoMark）：自动的通过 / 失败要连续两次取数一致才记，免得切图那一下的半截状态被记成结论；
@@ -26,6 +29,16 @@ namespace BossRush
         ArenaSkips,
         ResumesAfterArena,
         OfficialKept,
+        NightFamily,
+        WeatherFamily,
+        RareRunsAway,
+        EliteLeadsPack,
+        PackRouts,
+        Scavenging,
+        Hunting,
+        CallsForHelp,
+        FamilyAbilities,
+        OtherBiomes,
     }
 
     internal enum BestiaryGuideState { Waiting, Pass, Fail, Manual }
@@ -43,7 +56,7 @@ namespace BossRush
         internal bool RaidOpen;          // 百兽志在当前关卡建立了出击状态
         internal bool Frozen;            // 出击状态建立后有模式占了地图，已停刷
         internal int Spawned;            // 本趟刷出的只数
-        internal int FamiliesTotal, FamiliesSeen;
+        internal int FamiliesTotal, FamiliesSeen; // 本趟参与的普通家族、其中刷出过的（01b 只看普通槽位）
         internal int Alive, AliveCap;    // 百兽志存活只数与本趟存活上限
         internal int Dead, Recalled, NotHostile;
         internal int LootDown, NoLootDown; // 倒下的：掉箱的、不掉箱的
@@ -57,6 +70,18 @@ namespace BossRush
         internal BestiarySpawnBlock Block; // 最近一秒为什么没刷
         internal bool Chinese;
         internal int NamesTotal, NamesMatch; // 家族名按当前语言查表，对得上的个数
+
+        // ---- 2026-11-30 六张官方图铺开：槽位、带队与习性（07a–08，对应 M_BESTIARY_07 / 08） ----
+        internal string BiomeId;         // 当前主场景的群系 id，不在数据表里为 null
+        internal bool AtNight, Indoor;   // 百兽志这一秒按什么时段、室内外挑家族（含 Dev 场景覆盖）
+        internal BestiaryWeather Weather; // 同上，天气
+        internal BestiaryDevScenario Scenario; // 引导当前让百兽志按哪个场景挑家族（只影响百兽志自己的挑选）
+        internal bool RareHere;          // 本趟稀有家族在不在这张图（掷骰，或 Dev 场景 Rare）
+        internal int NightSpawned, WeatherSpawned, RareSpawned, EliteSpawned, FollowersSpawned; // 各槽位本趟刷出的只数（手下单算）
+        internal int PackFollowing;      // 活着、正跟着活着的领队走的手下（BestiaryEcology.DevObserve 填）
+        internal int FleeStarts, RareFlees, Routs, Scavenges, Hunts, Calls; // 习性本趟触发次数（BestiaryEcology.DevObserve 填）
+        internal int OtherBiomesSeen;    // 引导开着以来，零号区以外刷出过百兽志的官方群系个数（引导自己累计）
+        internal int AbilityKinds, AbilityUses; // 本趟用出过几种类别的专属招式、一共几次（BestiaryEcology.DevObserve 填）
     }
 
     internal struct BestiaryGuideVerdict
@@ -86,7 +111,36 @@ namespace BossRush
         internal const float PerfWatchSeconds = 60f;
         internal const int PerfWatchSpawns = 3;
 
+        /// <summary>群系表里零号区的 id：07a–07h 在零号区做，08 数零号区以外的群系。</summary>
+        internal const string GroundZeroBiome = "GroundZero";
+
         #region 纯判据
+
+        /// <summary>每一项让百兽志按哪个场景挑家族：引导换项时设 BestiaryRuntimeModule.DevScenario，结束时还原。</summary>
+        internal static BestiaryDevScenario ScenarioFor(BestiaryGuideStep step)
+        {
+            switch (step)
+            {
+                case BestiaryGuideStep.NightFamily:
+                case BestiaryGuideStep.CallsForHelp: // 零号区会呼救的提灯鸭是夜行家族
+                    return BestiaryDevScenario.Night;
+                case BestiaryGuideStep.WeatherFamily:
+                    return BestiaryDevScenario.Weather;
+                case BestiaryGuideStep.RareRunsAway:
+                    return BestiaryDevScenario.Rare;
+                case BestiaryGuideStep.EliteLeadsPack:
+                case BestiaryGuideStep.PackRouts:
+                    return BestiaryDevScenario.Elite;
+                default:
+                    return BestiaryDevScenario.None;
+            }
+        }
+
+        /// <summary>这一次取数算不算在零号区以外的群系见到了百兽志（引导按群系 id 去重，累计成 OtherBiomesSeen）。</summary>
+        internal static bool OtherBiomeSpawned(BestiaryGuideSnapshot s)
+        {
+            return s.RaidOpen && s.Spawned > 0 && !string.IsNullOrEmpty(s.BiomeId) && s.BiomeId != GroundZeroBiome;
+        }
 
         /// <param name="arenaLevel">引导开着时最近一次见到的零号区竞技场关卡（LevelManager 实例号），没见过为 0。</param>
         internal static BestiaryGuideVerdict Judge(BestiaryGuideStep step, BestiaryGuideSnapshot s, int arenaLevel)
@@ -111,6 +165,16 @@ namespace BossRush
                     return V(BestiaryGuideState.Manual,
                         "本趟记到官方角色 " + s.Officials + " 个；看完商人、蘑菇和原版拾荒者，回基地看任务进度，再按 = / - 键",
                         s.Officials + " official characters recorded this raid; check the merchant, mushrooms and scavengers and the quest progress at the base, then press = / -");
+                case BestiaryGuideStep.NightFamily: return NightFamily(s);
+                case BestiaryGuideStep.WeatherFamily: return WeatherFamily(s);
+                case BestiaryGuideStep.RareRunsAway: return RareRunsAway(s);
+                case BestiaryGuideStep.EliteLeadsPack: return EliteLeadsPack(s);
+                case BestiaryGuideStep.PackRouts: return PackRouts(s);
+                case BestiaryGuideStep.Scavenging: return Scavenging(s);
+                case BestiaryGuideStep.Hunting: return Hunting(s);
+                case BestiaryGuideStep.CallsForHelp: return CallsForHelp(s);
+                case BestiaryGuideStep.FamilyAbilities: return FamilyAbilities(s);
+                case BestiaryGuideStep.OtherBiomes: return OtherBiomes(s);
                 default:
                     return V(BestiaryGuideState.Fail, "未知步骤", "Unknown step");
             }
@@ -254,6 +318,155 @@ namespace BossRush
             if (s.InNormalRaid && s.SecondsInLevel >= SettleSeconds)
                 return V(BestiaryGuideState.Fail, "回到正常出击后没有建立百兽志", "Back in a normal raid the Bestiary never opened");
             return V(BestiaryGuideState.Waiting, "等关卡初始化完", "Waiting for the level to finish loading");
+        }
+
+        // ---- 07a–07h：零号区的槽位与习性 ----
+
+        private static BestiaryGuideVerdict NightFamily(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.NightFamily, s, out wait)) return wait;
+            if (s.NightSpawned > 0)
+                return V(BestiaryGuideState.Pass, "夜里刷出了 " + s.NightSpawned + " 只夜行家族怪", s.NightSpawned + " night-family enemies spawned at night");
+            if (!s.AtNight)
+                return V(BestiaryGuideState.Waiting, "百兽志这一秒按白天挑家族，夜行家族不出", "The Bestiary is picking as if it were day right now, so the night family stays out");
+            return NotYet("还没刷出夜行家族（别的已刷出 " + s.Spawned + " 只），四处走走", "No night family yet (" + s.Spawned + " others so far); walk around", s);
+        }
+
+        private static BestiaryGuideVerdict WeatherFamily(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.WeatherFamily, s, out wait)) return wait;
+            if (s.WeatherSpawned > 0)
+                return V(BestiaryGuideState.Pass, "刷出了 " + s.WeatherSpawned + " 只天气家族怪", s.WeatherSpawned + " weather-family enemies spawned");
+            if (s.Indoor)
+                return V(BestiaryGuideState.Waiting, "你在室内：天气家族只在户外出，到外面去", "You are indoors: the weather family only appears outdoors, so head outside");
+            if (s.Weather != BestiaryWeather.Wet && s.Weather != BestiaryWeather.Storm)
+                return V(BestiaryGuideState.Waiting, "百兽志这一秒按晴天挑家族，天气家族不出", "The Bestiary is picking as if the sky were clear right now, so the weather family stays out");
+            return NotYet("还没刷出天气家族，在户外走走", "No weather family yet; walk around outdoors", s);
+        }
+
+        private static BestiaryGuideVerdict RareRunsAway(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.RareRunsAway, s, out wait)) return wait;
+            if (s.RareFlees > 0)
+                return V(BestiaryGuideState.Pass, "稀有家族见人就跑了 " + s.RareFlees + " 次", "The rare family ran from you " + s.RareFlees + " times");
+            if (s.RareSpawned > 0)
+                return V(BestiaryGuideState.Waiting, "稀有家族刷出来了：朝它走近，它应该转身跑开", "The rare family is out: walk toward it, it should turn and run");
+            if (!s.RareHere)
+                return V(BestiaryGuideState.Waiting, "这一趟稀有家族不在这张图（这一项本该让它必在）；一直这样就按 - 键",
+                    "The rare family is not on this map this raid (this step should force it in); if it stays this way press -");
+            return NotYet("还没刷出稀有家族，四处走走", "No rare family yet; walk around", s);
+        }
+
+        private static BestiaryGuideVerdict EliteLeadsPack(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.EliteLeadsPack, s, out wait)) return wait;
+            if (s.EliteSpawned > 0 && s.FollowersSpawned > 0 && s.PackFollowing > 0)
+                return V(BestiaryGuideState.Pass, "精英领队刷出 " + s.EliteSpawned + " 只、带来手下 " + s.FollowersSpawned + " 只，现在 " + s.PackFollowing + " 只正跟着领队走",
+                    s.EliteSpawned + " elite leaders with " + s.FollowersSpawned + " followers; " + s.PackFollowing + " following their leader right now");
+            if (s.EliteSpawned == 0) return NotYet("还没刷出精英领队，四处走走", "No elite leader yet; walk around", s);
+            if (s.FollowersSpawned == 0)
+                return V(BestiaryGuideState.Waiting, "领队刷出来了，手下还没跟上", "The leader is out; the followers have not arrived yet");
+            return V(BestiaryGuideState.Waiting, "手下刷出来了 " + s.FollowersSpawned + " 只，现在没有跟着活着的领队走的；领队已经倒下就等下一队",
+                s.FollowersSpawned + " followers spawned, none following a living leader right now; if the leader is down, wait for the next pack");
+        }
+
+        private static BestiaryGuideVerdict PackRouts(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.PackRouts, s, out wait)) return wait;
+            if (s.Routs > 0)
+                return V(BestiaryGuideState.Pass, "领队倒下后手下溃散了 " + s.Routs + " 次", "Followers broke and scattered " + s.Routs + " times after their leader fell");
+            if (s.EliteSpawned == 0) return NotYet("还没刷出精英领队，四处走走", "No elite leader yet; walk around", s);
+            if (s.FollowersSpawned == 0)
+                return V(BestiaryGuideState.Waiting, "领队刷出来了，手下还没跟上：等手下到了再打领队", "The leader is out but the followers have not arrived; wait for them before hitting the leader");
+            return V(BestiaryGuideState.Waiting, "先打倒领队，手下留着别打", "Take down the leader first and leave the followers alone");
+        }
+
+        private static BestiaryGuideVerdict Scavenging(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.Scavenging, s, out wait)) return wait;
+            if (s.Scavenges > 0)
+                return V(BestiaryGuideState.Pass, "家族怪去新尸体那里翻了 " + s.Scavenges + " 次", "Family enemies went to pick over a fresh body " + s.Scavenges + " times");
+            return V(BestiaryGuideState.Waiting, "打倒一只敌人，在尸体旁边等一会儿：拾荒的家族怪会凑过来",
+                "Take down an enemy and wait near the body: the scavenging family should come over");
+        }
+
+        private static BestiaryGuideVerdict Hunting(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.Hunting, s, out wait)) return wait;
+            if (s.Hunts > 0)
+                return V(BestiaryGuideState.Pass, "捕猎的家族怪对猎物下手了 " + s.Hunts + " 次", "Hunting family enemies went after their prey " + s.Hunts + " times");
+            return V(BestiaryGuideState.Waiting, "四处走走，等捕猎的家族怪和它的猎物同时在附近（已刷出 " + s.Spawned + " 只）",
+                "Walk around until a hunter and its prey are near each other (" + s.Spawned + " spawned so far)");
+        }
+
+        private static BestiaryGuideVerdict CallsForHelp(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.CallsForHelp, s, out wait)) return wait;
+            if (s.Calls > 0)
+                return V(BestiaryGuideState.Pass, "挨打的家族怪喊了 " + s.Calls + " 次同伴", "Family enemies under fire called for help " + s.Calls + " times");
+            if (s.NightSpawned == 0) return NotYet("还没刷出会呼救的夜行家族，四处走走", "No night family (the one that calls for help) yet; walk around", s);
+            return V(BestiaryGuideState.Waiting, "打它一下（别一下打死），看附近的同伴会不会围过来", "Hit it once without killing it and see whether nearby allies close in");
+        }
+
+        /// <summary>07i：零号区里至少见到这么多种不同类别的专属招式才算通过（白天的三个普通家族各一种：成群狂暴、扑咬、命中减速）。</summary>
+        internal const int GuideAbilityKinds = 3;
+
+        private static BestiaryGuideVerdict FamilyAbilities(BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict wait;
+            if (NotReady(BestiaryGuideStep.FamilyAbilities, s, out wait)) return wait;
+            if (s.AbilityKinds >= GuideAbilityKinds)
+                return V(BestiaryGuideState.Pass, "家族怪用出了 " + s.AbilityKinds + " 种招式，一共 " + s.AbilityUses + " 次",
+                    "Family enemies used " + s.AbilityKinds + " kinds of moves, " + s.AbilityUses + " times in all");
+            if (s.Spawned == 0) return NotYet("还没刷出家族怪，四处走走", "Nothing has spawned yet; walk around", s);
+            return V(BestiaryGuideState.Waiting, "见过 " + s.AbilityKinds + " 种招式，还差 " + (GuideAbilityKinds - s.AbilityKinds) + " 种：和草狼崽、弹弓顽童、扎堆的拾荒雏鸭交手",
+                s.AbilityKinds + " kinds of moves seen, " + (GuideAbilityKinds - s.AbilityKinds) + " to go: fight Grass Wolf Pups, Slingshot Brats and a bunch of Scavenger Ducklings");
+        }
+
+        // ---- 08：零号区以外的官方图 ----
+
+        private static BestiaryGuideVerdict OtherBiomes(BestiaryGuideSnapshot s)
+        {
+            if (s.OtherBiomesSeen > 0)
+                return V(BestiaryGuideState.Manual, "在 " + s.OtherBiomesSeen + " 张零号区以外的官方图见到了家族怪：走近看血条名字和模样，按 = 键记通过、- 键记不通过",
+                    "Family enemies seen on " + s.OtherBiomesSeen + " official maps besides Ground Zero: check their health bar names and looks up close, then press = to pass, - to fail");
+            if (s.RaidOpen && !s.OnGroundZero) return NotYet("这张图还没刷出家族怪，四处走走", "Nothing has spawned on this map yet; walk around", s);
+            return V(BestiaryGuideState.Waiting, "回基地，正常出击零号区以外的官方图（仓库区、农场镇、J-Lab、37 号实验区、风暴区任选一张）",
+                "Go back and start a normal raid on an official map other than Ground Zero (Warehouse, Farm Town, J-Lab, Test Area 37 or Storm Zone)");
+        }
+
+        /// <summary>
+        /// 07a–07h 的共同前提：在零号区、百兽志在刷、这一趟是开引导之后进的（槽位与习性次数按趟记），百兽志已按这一项的场景挑家族。
+        /// 返回真表示还不能判，wait 是给 owner 的提示。
+        /// </summary>
+        private static bool NotReady(BestiaryGuideStep step, BestiaryGuideSnapshot s, out BestiaryGuideVerdict wait)
+        {
+            if (!s.RaidOpen || !s.OnGroundZero) wait = NeedRaid();
+            else if (s.LootBudget != GuideLootBudget)
+                wait = V(BestiaryGuideState.Waiting, "这一趟是开引导之前进的图，回基地重新出击", "This map was loaded before the guide started; go back and raid again");
+            else if (s.Scenario != ScenarioFor(step))
+                wait = V(BestiaryGuideState.Waiting, "百兽志还没按这一项的场景挑家族，等一秒", "The Bestiary has not switched to this step's scene yet; give it a second");
+            else
+            {
+                wait = default(BestiaryGuideVerdict);
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>要看的那一种还没刷出来：先说在等什么，再接上这一秒为什么没刷。</summary>
+        private static BestiaryGuideVerdict NotYet(string cn, string en, BestiaryGuideSnapshot s)
+        {
+            BestiaryGuideVerdict why = Blocked(s);
+            return V(BestiaryGuideState.Waiting, cn + "；这一秒：" + why.ReasonCn, en + "; this second: " + why.ReasonEn);
         }
 
         /// <summary>百兽志已建立、还没刷出来：告诉 owner 这一秒卡在哪条门槛上。</summary>

@@ -1,13 +1,22 @@
 // ============================================================================
-// BestiaryMember.cs - 挂在百兽志敌人身上的身份标记，同时持有它自己的克隆 preset
+// BestiaryMember.cs - 挂在百兽志敌人身上的身份标记，同时持有它自己的克隆 preset 与习性状态
 // ============================================================================
 // 环带刷怪器造完怪后挂上：记住它是哪个家族。后续的行为调度、图鉴击杀分流和 F3 状态都从这里认人，不靠名字或 preset 文本匹配。
 // 克隆 preset 要活到角色销毁：官方死亡掉落、经验与魂都还会读 characterPreset（同潮闸镇 TidegatePresetOwner）。
 // 倒下的角色由官方 Health.DestroyOnDead 过一会儿销毁、收回的角色由百兽志销毁，两条路都经这里的 OnDestroy 销毁克隆。
 // 组件本身不跑 Update（§4.12：没有每帧成本）。
+// 习性层（BestiaryEcology）的状态放在这里：模式与截止时刻、逃跑前保存的官方感知、出生巡逻点、领队、认领的尸体。
+// 挨打与倒下：订阅成员自己的官方 Health 实例事件 OnHurtEvent / OnDeadEvent（不是全局静态事件），转给登记它的 BestiaryEcology。
+//   订阅幂等（已订阅直接返回），退订在 BestiaryEcology 的注销 / 倒下清点 / 关闭，以及这里的 OnDestroy；退订也幂等。
+//   OnHurtEvent 的官方广播没有逐订阅者隔离（Patches/Combat/DeathBroadcastIsolationPatch.cs），转发方法自己吞掉异常，不拖垮排在后面的官方监听。
+// 专属招式（BestiaryEcologyAbilities）的状态也放在这里。正面减伤 / 护盾登记的倍率委托缓存在字段里、只建一次；
+//   登记由习性层在倒下 / 注销 / 关闭时撤销，这里的 OnDestroy 再撤一次兜底（ReceiverDamageScaling 撤销幂等）。
 // ============================================================================
 
+using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace BossRush
 {
@@ -17,15 +26,136 @@ namespace BossRush
         internal CharacterMainControl Character;
         internal CharacterRandomPreset Preset;
 
+        // ---- 习性状态（只由 BestiaryEcology 读写） ----
+        /// <summary>登记它的习性层；没登记或已注销为 null。</summary>
+        internal BestiaryEcology Ecology;
+        internal int FamilyIndex = -1;
+        internal BestiaryEcoMode Mode;
+        internal BestiaryFleeCause FleeCause;
+        /// <summary>逃跑 / 拾尸到这个时刻结束（游戏时间）。</summary>
+        internal float ModeUntil;
+        /// <summary>出生时的官方巡逻点：拾尸转完回这里。</summary>
+        internal Vector3 Home;
+        /// <summary>上一次见到的位置：官方销毁得比每秒一次的清点快，事件漏了时按它记尸体。</summary>
+        internal Vector3 LastSeen;
+        internal Vector3 Destination;
+        internal Vector3 ThreatPosition;
+        internal CharacterMainControl Threat;
+        /// <summary>逃跑前的官方感知（视距、强制追玩家距离、听力），结束与关闭时原样写回。</summary>
+        internal bool PerceptionSaved;
+        internal float SavedSight, SavedForceTrace, SavedHearing;
+        internal bool SkittishUsed, Called, Routed, Down;
+        internal float LastHealth, HuntReadyAt;
+        /// <summary>带它的精英（OnSpawned 给的）；逃跑时暂时脱队，跑完领队还活着就归队；溃散或领队被收回后为 null。</summary>
+        internal BestiaryMember Leader;
+        /// <summary>官方 leader / leaderAI 现在是习性层设的；Saved* 是设之前的原值。</summary>
+        internal bool LeaderLinked, LeaderSaved;
+        internal CharacterMainControl SavedLeader;
+        internal AICharacterController SavedLeaderAI;
+        /// <summary>正在认领的尸体（格号与序号，见 BestiaryCorpses）；LastCorpseSerial 是上一次去过的那具。</summary>
+        internal int CorpseSlot = -1, CorpseSerial, LastCorpseSerial;
+
+        // ---- 专属招式状态（只由 BestiaryEcologyAbilities 读写） ----
+        internal BestiaryAbility Ability;
+        /// <summary>登记时的阵营：倒下后角色被销毁，亡语落招按它判敌我。</summary>
+        internal Teams Team;
+        internal float AbilityReadyAt, OnHitReadyAt, GuardFlashAt;
+        internal bool FirstHurtUsed, Frenzied;
+        /// <summary>伏击潜伏中；SunkModel 是沉到地下的官方模型根（现身升回 Vector3.zero 后清空）。</summary>
+        internal bool Dormant, Rising;
+        internal float RiseStart;
+        internal Transform SunkModel;
+        /// <summary>跟着它走的区域（光环 / 伏击痕迹）。</summary>
+        internal BestiaryAbilityArea Aura;
+        /// <summary>挂在它自己 CharacterItem 上的移速 / 伤害加成（负移速是蓄力定身）。</summary>
+        internal List<BossRushStatModifierRecord> BoostRecords;
+        internal bool Boosted;
+        internal float BoostSpeed, BoostPower, BoostUntil;
+        /// <summary>扑击：0 没在扑、1 蓄力、2 冲刺；冲刺期间贴身撞一次（RushHit）。</summary>
+        internal int RushPhase;
+        internal float RushPhaseUntil;
+        internal CharacterMainControl RushTarget;
+        internal bool RushHit;
+        internal float ShieldUntil;
+        internal BestiaryFxShield ShieldFx;
+        /// <summary>登记在 ReceiverDamageScaling 里的官方受击体（正面减伤 / 护盾）；没登记为 null。</summary>
+        internal DamageReceiver GuardReceiver;
+
+        private Health subscribedHealth;
+        private UnityAction<DamageInfo> hurtHandler, deadHandler;
+        private Func<DamageInfo, float> guardScaler;
+
+        /// <summary>登记减伤用的倍率委托（只建一次）。</summary>
+        internal Func<DamageInfo, float> GuardScaler
+        {
+            get
+            {
+                if (guardScaler == null) guardScaler = ScaleIncoming;
+                return guardScaler;
+            }
+        }
+
+        private float ScaleIncoming(DamageInfo info)
+        {
+            BestiaryEcology owner = Ecology;
+            return owner != null ? owner.GuardMultiplier(this, info) : 1f;
+        }
+
         internal bool Alive
         {
             get { return Character != null && Character.Health != null && !Character.Health.IsDead; }
+        }
+
+        internal bool Subscribed { get { return !ReferenceEquals(subscribedHealth, null); } }
+
+        /// <summary>订阅自己官方 Health 的挨打 / 倒下实例事件。幂等；拿不到事件返回 false（习性层退回每秒比较血量）。</summary>
+        internal bool Subscribe()
+        {
+            if (Subscribed) return true;
+            Health health = Character != null ? Character.Health : null;
+            if (health == null || health.OnHurtEvent == null || health.OnDeadEvent == null) return false;
+            if (hurtHandler == null) hurtHandler = OnOfficialHurt;
+            if (deadHandler == null) deadHandler = OnOfficialDead;
+            health.OnHurtEvent.AddListener(hurtHandler);
+            health.OnDeadEvent.AddListener(deadHandler);
+            subscribedHealth = health;
+            return true;
+        }
+
+        /// <summary>退订（幂等）。Health 已被销毁时它的事件也不会再发，只清引用。</summary>
+        internal void Unsubscribe()
+        {
+            Health health = subscribedHealth;
+            subscribedHealth = null;
+            if (health == null) return;
+            try
+            {
+                if (health.OnHurtEvent != null) health.OnHurtEvent.RemoveListener(hurtHandler);
+                if (health.OnDeadEvent != null) health.OnDeadEvent.RemoveListener(deadHandler);
+            }
+            catch (Exception) { /* 宿主防崩：官方对象半销毁时退订失败不影响任何东西 */ }
+        }
+
+        private void OnOfficialHurt(DamageInfo info)
+        {
+            BestiaryEcology owner = Ecology;
+            if (owner != null) owner.OnMemberHurt(this, info);
+        }
+
+        private void OnOfficialDead(DamageInfo info)
+        {
+            BestiaryEcology owner = Ecology;
+            if (owner != null) owner.OnMemberDead(this, info);
         }
 
         private void OnDestroy()
         {
             if (Preset != null) Destroy(Preset);
             Preset = null;
+            Unsubscribe();
+            DamageReceiver guard = GuardReceiver;
+            GuardReceiver = null;
+            if (!ReferenceEquals(guard, null)) ReceiverDamageScaling.Unregister(guard);
         }
     }
 }
