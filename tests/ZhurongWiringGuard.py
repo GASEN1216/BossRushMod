@@ -115,6 +115,7 @@ def main():
             ("publicconstfloatHipSprayAngle=34f;", "腰射扇面 34°"),
             ("publicconstfloatPenetrate=2f;", "穿透 2"),
             ("publicconstfloatIgniteChance=0.35f;", "点燃 35%"),
+            ("publicconstfloatMaxDurability=200f;", "满耐久 200"),
             ("publicconstintSmallCellTypeId=650;", "小能量弹 650"),
             ("publicconstintEnhancedSmallCellTypeId=1162;", "强化小能量弹 1162"),
             ("publicconstintLargeCellTypeId=918;", "大型能量弹 918")):
@@ -153,13 +154,13 @@ def main():
     wiki = {
         "WikiContent/zh/equipment/equipment__zhurong_flamethrower.md": ["**3 股**", "**7 米**", "**5 股**", "**10 米**", "**45%**",
                                                                         "**35%**", "**2 个**", "**9 发**", "**45**", "**3.4 秒**",
-                                                                        "约 34°", "**龙鳞里的火**", "**1 枚逆鳞**", "**4 个赤核碎片**",
-                                                                        "**4 个高级武器零件**", "**20,000**", "**技术中心**", "**7 点**"],
+                                                                        "约 34°", "**龙鳞里的火**", "**1 枚逆鳞**", "**2 枚逆鳞**", "**10 个赤核碎片**",
+                                                                        "**10 个高级武器零件**", "**耐久 200**", "**20,000**", "**技术中心**", "**7 点**"],
         "WikiContent/en/equipment/equipment__zhurong_flamethrower.md": ["**3 streams**", "**7 m**", "**5 streams**", "**10 m**",
                                                                         "**45%**", "**35%**", "**2**", "**9 shots**", "**45**",
                                                                         "**3.4 s**", "about 34°", "**Fire in the Scale**",
-                                                                        "**1 Reverse Scale**", "**4 Crimson Core Fragments**",
-                                                                        "**4 Advanced Weapon Parts**", "**20,000**", "**Tech Center**", "**7 damage**"],
+                                                                        "**1 Reverse Scale**", "**2 Reverse Scales**", "**10 Crimson Core Fragments**",
+                                                                        "**10 Advanced Weapon Parts**", "**200 durability**", "**20,000**", "**Tech Center**", "**7 damage**"],
     }
     for path, tokens in wiki.items():
         text = read(path)
@@ -342,12 +343,12 @@ def main():
     build = body_of(blueprint, "internal static CraftingFormula Build()")
     for token, message in (("formula.result=newCraftingFormula.ItemEntry{id=ZhurongConfig.TypeId,amount=1};", "产出一把喷火器"),
                            ("formula.tags=new[]{WorkbenchTag};", "工作台武器配方标签"), ("money=0L,", "不要钱"),
-                           ("newCost.ItemEntry{id=ReverseScaleConfig.TotemTypeId,amount=ReverseScaleCount}", "要一枚逆鳞"),
+                           ("newCost.ItemEntry{id=ReverseScaleConfig.TotemTypeId,amount=ReverseScaleCount}", "要逆鳞"),
                            ("formula.unlockByDefault=false;", "默认不解锁")):
         require(token in build, "[配方] " + message)
     for token, message in (('internalconststringWorkbenchTag="WorkBenchAdvanced";', "工作台标签"),
-                           ("internalconstintReverseScaleCount=1;", "逆鳞 1"), ("internalconstintFlamingCoreCount=4;", "赤核碎片 4"),
-                           ("internalconstintWeaponPartsCount=4;", "高级武器零件 4"),
+                           ("internalconstintReverseScaleCount=2;", "逆鳞 2"), ("internalconstintFlamingCoreCount=10;", "赤核碎片 10"),
+                           ("internalconstintWeaponPartsCount=10;", "高级武器零件 10"),
                            ("internalconstfloatShopPriceFactor=20f;", "补货价 = 价值 × 20"), ("internalconstintItemValue=1000;", "蓝图价值 1000"),
                            ('internalconststringMingMerchantId="Merchant_Ming";', "补货只挂小明")):
         require(token in blueprint_compact, "[配方] " + message)

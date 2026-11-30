@@ -6,7 +6,7 @@
 // 交过任务、还没登记时，小明的货架上补一张蓝图（手滑卖掉了能买回来），登记之后撤下。
 // 蓝图从官方「蓝图：AK-47」（286）克隆：标签、登记槽的认法、外观都和官方蓝图一样，只换名称、价值和配方号。
 // 配方：运行时追加进官方配方表（CraftingFormulaCollection.list），工作台标签与官方武器配方相同（WorkBenchAdvanced），
-//   材料照官方武器配方的口径只要实物：逆鳞 1 + 赤核碎片 4 + 高级武器零件 4，不要钱。
+//   材料照官方武器配方的口径只要实物：逆鳞 2 + 赤核碎片 10 + 高级武器零件 10，不要钱（owner 2026-11-30 加价：任务只换一把，自制要两枚逆鳞）。
 // 解锁事实不写官方存档键 Crafting/UnlockedFormulaIDs：UnlockFormula 前置把这一条接走、记进本 Mod 分槽事实，
 //   IsFormulaUnlocked 后置按 Mod 事实回答。登记前先看 Mod 事实写不写得进去，写不进去就不让官方把蓝图收走。
 // ============================================================================
@@ -110,9 +110,9 @@ namespace BossRush
         internal const int FlamingCoreTypeId = 309;
         /// <summary>官方高级武器零件。</summary>
         internal const int AdvancedWeaponPartsTypeId = 663;
-        internal const int ReverseScaleCount = 1;
-        internal const int FlamingCoreCount = 4;
-        internal const int WeaponPartsCount = 4;
+        internal const int ReverseScaleCount = 2;
+        internal const int FlamingCoreCount = 10;
+        internal const int WeaponPartsCount = 10;
 
         private static readonly FieldInfo ListField = AccessTools.Field(typeof(CraftingFormulaCollection), "list");
         private static CraftingFormulaCollection injectedInto;

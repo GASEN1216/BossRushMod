@@ -286,6 +286,7 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '大型能量弹', en: 'Large cell', vz: '5 股 · 10 米', ve: '5 streams · 10 m' },
       { zh: '瞄准', en: 'Aimed', vz: '扇面减半，射程 +45%', ve: 'Half the spread, +45% range' },
       { zh: '点燃', en: 'Ignite', vz: '每股 35%', ve: '35% per stream' },
+      { zh: '耐久', en: 'Durability', vz: '200' },
       { zh: '来源', en: 'Source', vz: '小明的任务「龙鳞里的火」（击败过焚天龙皇，交 1 枚逆鳞）', ve: "Xiaoming's quest Fire in the Scale (beat the Skyburner Dragon Lord, hand in 1 Reverse Scale)" },
       { zh: '物品 ID', en: 'Internal ID', vz: '500221' },
     ],

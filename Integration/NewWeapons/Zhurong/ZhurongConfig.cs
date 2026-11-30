@@ -47,7 +47,7 @@ namespace BossRush
         public const int ItemQuality = 6;
         public const int ItemValue = 36000;
         public const float ItemWeight = 3.2f;
-        public const float MaxDurability = 100f;
+        public const float MaxDurability = 200f;
         public const float RepairLossRatio = 0.2f;
 
         // ---------------- 弹种 ----------------

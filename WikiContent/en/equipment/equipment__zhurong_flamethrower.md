@@ -8,7 +8,7 @@ Xiaoming's flamethrower, fed with energy cells: a sheet of fire from the hip, a 
 
 - Defeat the **Skyburner Dragon Lord** at least once, then take Xiaoming's quest "**Fire in the Scale**" at base. Xiaoming is in the **Tech Center**; build it first if needed.
 - Hand Xiaoming **1 Reverse Scale** from your inventory (stored ones don't count) for the **Zhurong Flamethrower** and its **blueprint**. Once per save.
-- **Build your own**: register the blueprint at the base **Workbench**; each one costs **1 Reverse Scale**, **4 Crimson Core Fragments** and **4 Advanced Weapon Parts**.
+- **Build your own**: register the blueprint at the base **Workbench**; each one costs **2 Reverse Scales**, **10 Crimson Core Fragments** and **10 Advanced Weapon Parts**.
 - **Lost the blueprint**: after the quest, while it's unregistered, Xiaoming stocks a replacement for **20,000**.
 - Not sold by Dingdang, not in random reward pools, never dropped by enemies.
 
@@ -18,6 +18,7 @@ Xiaoming's flamethrower, fed with energy cells: a sheet of fire from the hip, a 
 - **From the hip**: flames fan out about 34° and cover the whole fan.
 - **Aimed**: the spread halves and the reach grows by **45%**.
 - Walls block the stream.
+- **200 durability** at full, repairable.
 
 ### Two cell types
 

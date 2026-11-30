@@ -12,4 +12,4 @@
 - **2.5.x**: the new map Last Shift Yard: board by ticket, throw switches, and the yard closes when the last train leaves.
 - **2.6.x**: 100 collectibles and the Collector's Album, in one extra crate slot that leaves vanilla loot alone.
 - **2.7.x**: the War Writ's four challenges, an ink-style UI, cheaper Reforges and the first Donor Item.
-- Latest version: v2.7.3.
+- Latest version: v2.7.4.
