@@ -60,6 +60,10 @@ namespace BossRush
             }
             page.Links.Add(Link("全图共用 · " + FamiliesOf(SharedBiome).Count + " 种", "Shared by every map · " + FamiliesOf(SharedBiome).Count,
                 () => Biome(bench, SharedBiome, "全图共用", "Shared by every map")));
+            // 家族页测不到的（物品、消耗品、武器、习性、世界事件、钓鱼、岚潮、日报见闻、地图 Boss…）与全部连测：BestiaryTestBenchSegments.cs。
+            page.Links.Add(Link("成套测：物品、消耗品、武器与套装、习性、世界事件、钓鱼、岚潮、日报见闻、地图 Boss、拟态、特效",
+                "Suites: items, consumables, weapons and sets, habits, events, fishing, surge, news, map bosses, mimics, effects", () => SegmentsHome(bench)));
+            page.Cases.Add(MarathonCase(bench));
             return page;
         }
 

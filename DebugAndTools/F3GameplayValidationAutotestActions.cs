@@ -72,7 +72,7 @@ namespace BossRush
         {
             foreach (F3AutotestStep step in _autotest.Table.Steps)
             {
-                if (step.Stage != stage.Id) continue;
+                if (step.Stage != stage.Id || !AutotestStepSelected(step)) continue;
                 yield return RunAutotestStep(step, stage);
             }
             WriteAutotestReport();
@@ -132,7 +132,7 @@ namespace BossRush
                         Exception thrown;
                         bool more = TryStep(stack, out current, out thrown);
                         if (thrown != null) { error = "action_threw:" + thrown.GetType().Name + ":" + thrown.Message; break; }
-                        if (sw.Elapsed.TotalSeconds > step.BudgetSeconds)
+                        if (sw.Elapsed.TotalSeconds - AutotestEyesSeconds(step.Id) > step.BudgetSeconds)
                         {
                             error = "step_budget_exceeded_" + step.BudgetSeconds.ToString("F0", CultureInfo.InvariantCulture) + "s";
                             break;
@@ -188,8 +188,8 @@ namespace BossRush
                 }
                 if (verb == "shot")
                 {
-                    yield return CaptureAutotestShot(record, Arg(args, 0), Arg(args, 1), Arg(args, 2),
-                        AutotestProbeArgs(step, i, "contrast_min"), AutotestProbeArgs(step, i, "visible_min"));
+                    yield return AutotestShotOrEyes(record, step, i, CaptureAutotestShot(record, Arg(args, 0), Arg(args, 1), Arg(args, 2),
+                        AutotestProbeArgs(step, i, "contrast_min"), AutotestProbeArgs(step, i, "visible_min")));
                     continue;
                 }
                 if (verb == "burst")
@@ -198,7 +198,7 @@ namespace BossRush
                     float interval = Mathf.Clamp(ArgFloat(args, 3, 0.1f), 0f, 5f);
                     for (int n = 0; n < count && !ShouldAbort(); n++)
                     {
-                        yield return CaptureAutotestShot(record, Arg(args, 0) + "_" + n, Arg(args, 1), null, null, null);
+                        yield return AutotestShotOrEyes(record, step, n == count - 1 ? i : -1, CaptureAutotestShot(record, Arg(args, 0) + "_" + n, Arg(args, 1), null, null, null));
                         if (interval > 0f) yield return WaitAutotestReal(interval);
                     }
                     continue;

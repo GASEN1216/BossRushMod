@@ -2790,7 +2790,9 @@
         "Bestiary/StormSurge",
         "DebugAndTools/F3GameplayValidationAutotestBestiaryP6.cs"
       ],
-      "automatic": [],
+      "automatic": [
+        "BENCH_RESTORE_TAIL"
+      ],
       "wiki": [
         "system__storm_surge"
       ],

@@ -181,6 +181,19 @@ namespace BossRush
             return true;
         }
 
+        /// <summary>F3 百兽志测试台的成套按钮（BestiaryTestBenchSegments.cs）：同一个会话，只跑选中的步骤，截图步骤停下等人判。</summary>
+        internal static bool TryStartBestiaryBench(ModBehaviour host, BestiaryBenchSegment segment, out string reason)
+        {
+            string json;
+            F3AutotestTable table = JsonDataRegistry.TryReadDataFile(BestiaryAutotestTableFile, out json) ? F3AutotestJudges.ParseTable(json, new List<string>()) : null;
+            if (!BenchSelect(table, segment, out reason)) return false;
+            EnsureAttached(host);
+            if (_instance != null && !_instance._running) _instance._benchSegment = segment;
+            if (TryStartBestiaryAutotest(host, out reason)) return true;
+            if (_instance != null && ReferenceEquals(_instance._benchSegment, segment)) _instance._benchSegment = null;
+            return false;
+        }
+
         /// <summary>覆盖账本只留外壳 id 与步骤表覆盖表里的清单项（M_BESTIARY_*）；清单里找不到的记到 COVERAGE_MANIFEST 的红项里。</summary>
         private void FocusBestiaryCoverage()
         {
@@ -214,7 +227,7 @@ namespace BossRush
                 {
                     foreach (F3AutotestStage stage in _autotest.Table.Stages)
                     {
-                        if (stage.When != "raid" || ShouldAbort()) continue;
+                        if (stage.When != "raid" || ShouldAbort() || !AutotestStageSelected(stage)) continue;
                         _suiteStartedAt = Time.realtimeSinceStartup;
                         yield return DriveSessionPhase(BestiaryAutotestRaidStage(stage), false);
                     }
@@ -226,6 +239,7 @@ namespace BossRush
             {
                 if (_autotest != null) _autotest.PlayerExposed = false;
                 CompleteSession();
+                BenchSessionEnded();
             }
         }
 
@@ -341,6 +355,7 @@ namespace BossRush
                 bool moneyUnchanged = AutotestMoneyUnchanged();
                 Record("AUTOTEST_MONEY_LEDGER", moneyUnchanged ? "PASS" : "WARN", 0L, _autotest.Info.MoneyLedger,
                     moneyUnchanged ? string.Empty : "money_changed_during_autotest_not_restored");
+                if (_benchSegment != null) BenchRestoreTail();
                 string bestiary;
                 bestiaryOk = RestoreBestiaryAutotestSave(_autotest.Snapshot, out bestiary);
                 _autotest.Info.RestoreDetail += ";" + bestiary;
@@ -374,7 +389,7 @@ namespace BossRush
                 + ",steps=" + (table == null ? 0 : table.Steps.Count) + ",coverage_rows=" + (table == null ? 0 : table.Coverage.Count);
             if (errors.Count > 0) { reason = F3AutotestJudges.Join(errors, 12); return false; }
             _autotest.Table = table;
-            _autotest.ExpectedSteps = table.Steps.Count;
+            _autotest.ExpectedSteps = AutotestSelectedStepCount(table);
             return true;
         }
 
@@ -651,6 +666,7 @@ namespace BossRush
                 + ",reason=" + AutotestShort(reason, 200);
             if (mark == BestiaryGuideMark.Pass) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics));
             else if (mark == BestiaryGuideMark.Fail) record.Assertions.Add(AutotestAssertion(label, "FAIL", "guide_marked_fail", metrics));
+            else if (state == BestiaryGuideState.Manual && _benchSegment != null) yield return AutotestBenchEyes(record, "照右上角引导条的「预期」看：" + reason, null, -1);
             else if (state == BestiaryGuideState.Manual) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics + ",eye_check=see_shots"));
             else if (ShouldAbort()) record.Assertions.Add(AutotestAssertion(label, "SKIP", DescribeAbortReason(), metrics));
             else record.Assertions.Add(AutotestAssertion(label, "FAIL", "guide_timeout", metrics));

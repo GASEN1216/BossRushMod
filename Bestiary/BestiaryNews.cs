@@ -10,9 +10,12 @@
 //   口吻跟人设：叮当自称「叮当」；无声钟守不开口，只在铜牌上写字（DuckNpcs.json 的 sky_bellkeeper），也不传闲话；
 //   常跑外勤的阿稳说亲眼见的，其余驻守的人只转述「听跑腿的说」。
 // 每次都是现读现算，没有缓存，也没有订阅。全程 no-throw。
+// Dev 构建另有三样给 F3 百兽志测试台（只改内存，关测试台还原；正式构建里不存在）：DevForceLine 让下一次问候必说
+//   岚潮见闻 / 地图 Boss 传闻，DevFlippedToday 让日报按「岚潮在这一期翻转」出头条，DevLines 列出某人会说的全部见闻。
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BossRush
@@ -36,6 +39,9 @@ namespace BossRush
         /// <summary>岚潮是不是在这一期（日报期号）翻转的。</summary>
         internal static bool SurgeFlippedOn(int reportDay)
         {
+#if BOSSRUSH_DEV
+            if (DevFlippedToday) return reportDay >= 1;
+#endif
             try { return reportDay >= 1 && StormSurgeState.FlippedNow && BestiaryLedger.SurgeFlipDay == reportDay; }
             catch (Exception) { return false; }
         }
@@ -58,6 +64,10 @@ namespace BossRush
         {
             try
             {
+#if BOSSRUSH_DEV
+                if (DevForceLine == 1) return SurgeLine(npcId);
+                if (DevForceLine == 2) return RumorLine(npcId);
+#endif
                 if (!StormSurgeState.FlippedNow) return null;
 
                 int today = BestiaryLedger.ReportDay();
@@ -118,7 +128,12 @@ namespace BossRush
             }
             catch (Exception) { dragonKing = false; }
 
-            int pick = UnityEngine.Random.Range(0, dragonKing ? 3 : 2);
+            return RumorLine(npcId, UnityEngine.Random.Range(0, dragonKing ? 3 : 2));
+        }
+
+        /// <summary>第 pick 句传闻：0 零号区火光，1 农场镇麦田的歌声，2 风暴区云里的吼声（要先打倒过龙裔）。</summary>
+        private static string RumorLine(string npcId, int pick)
+        {
             if (npcId == CourierNpcId)
             {
                 if (pick == 0)
@@ -152,5 +167,26 @@ namespace BossRush
         }
 
         #endregion
+
+#if BOSSRUSH_DEV
+        #region F3 百兽志测试台
+
+        /// <summary>0 照常；1 下一次问候必说岚潮见闻；2 必说地图 Boss 传闻（只改内存）。</summary>
+        internal static int DevForceLine;
+
+        /// <summary>日报按「岚潮在这一期翻转」出头条（只改内存，不碰日报与百兽志存档）。</summary>
+        internal static bool DevFlippedToday;
+
+        /// <summary>这位 NPC 会说的全部见闻：岚潮一句，传闻三句（钟守不传闲话，只有岚潮那一句）。</summary>
+        internal static List<string> DevLines(string npcId)
+        {
+            var lines = new List<string> { SurgeLine(npcId) };
+            if (npcId != BellkeeperNpcId)
+                for (int pick = 0; pick < 3; pick++) lines.Add(RumorLine(npcId, pick));
+            return lines;
+        }
+
+        #endregion
+#endif
     }
 }

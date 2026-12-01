@@ -27,6 +27,12 @@ DebugAndTools/BestiaryTestGuideJudges.cs 测；提示条显隐的语义由 Persi
    InputManager.DisableInput 挡输入；起跑、结论、结束都写日志与 results.tsv / summary.md；登记在 PersistentHudVisibilityGuard 常驻清单。
    「去这张图」只走现成入口：回基地 LoadBaseScene、官方图 SceneLoader.LoadScene（同全自动 enter_raid）、潮闸镇经 Dev 专用的
    TidegateRuntimeModule.DevBoard（同竹筏交互的会话入口与光照委托）、天空岛 / 末班编组站经各自 Session.Enter；包抄先凑队再对后排触发。
+   6d. 成套项与全部连测（owner 2026-12-01「两样都加」）：BestiaryTestBenchSegments / BestiaryTestBenchEyes 与运行器那份
+   F3GameplayValidationAutotestBestiaryBench 整份 Dev；成套项借百兽志全自动只跑选中的步骤（经 TryStartBestiaryBench），每个按钮写的
+   段 id / 步骤 id 都在 Assets/Data/BestiaryAutotest.json 里，出击段第一步不进图的都在 BenchStageEntry 里有借用的进图步骤；
+   全自动的 shot / burst 截完经 AutotestShotOrEyes 停下等人判、步骤预算扣掉等人的时间、逐段逐步问 AutotestStepSelected；
+   「等你看」提示登记在 PersistentHudVisibilityGuard 的模态清单；日报与见闻的 Dev 开关（BestiaryNews）都在 #if BOSSRUSH_DEV 里。
+   测试台写入门在核原档之后只放行自己借的那一轮（BenchSessionOwnedBy），成套项回基地走 ReturnToBase（先送回失物）。
 7. 百兽志出击状态里给引导用的只读访问器都在 #if BOSSRUSH_DEV 里。快照的每个字段都有人填，判据读到的不会是没人写的默认值：
    填的地方有三处，任一处填了就算——引导的 Observe、BestiaryRaid.DevObserve（刷怪、槽位）、BestiaryEcology.DevObserve（带队与习性
    次数）；生态那份只有在 BestiaryRaid.DevObserve 或引导的 Observe 里被调到时才算数。别的图张数（OtherBiomesSeen）由引导在
@@ -57,6 +63,12 @@ MODULE = "Bestiary/BestiaryRuntimeModule.cs"
 BENCH = "DebugAndTools/BestiaryTestBench.cs"
 BENCH_CASES = "DebugAndTools/BestiaryTestBenchCases.cs"
 BENCH_TRAVEL = "DebugAndTools/BestiaryTestBenchTravel.cs"
+BENCH_SEGMENTS = "DebugAndTools/BestiaryTestBenchSegments.cs"
+BENCH_EYES = "DebugAndTools/BestiaryTestBenchEyes.cs"
+AUTOTEST_BENCH = "DebugAndTools/F3GameplayValidationAutotestBestiaryBench.cs"
+AUTOTEST_BESTIARY = "DebugAndTools/F3GameplayValidationAutotestBestiary.cs"
+AUTOTEST_ACTIONS = "DebugAndTools/F3GameplayValidationAutotestActions.cs"
+NEWS = "Bestiary/BestiaryNews.cs"
 BREED = "Bestiary/Mechanics/BestiaryRaidBrood.cs"
 ABILITIES = "Bestiary/BestiaryEcologyAbilities.cs"
 TIDEGATE = "Tidegate/TidegateRuntimeModule.cs"
@@ -278,15 +290,109 @@ def manual_save_reverse_errors(bench, controls, travel):
     return errors
 
 
+SEGMENT_CALL = re.compile(r'\bS\(\s*((?:"(?:[^"\\]|\\.)*"\s*,?\s*)+)\)')
+ENTER_VERBS = ("enter_raid", "enter_mod", "enter_arena")
+
+
+def bench_segment_errors(sources):
+    """6d：测试台的成套项与全部连测（BestiaryTestBenchSegments.cs）及其在全自动里的接线。"""
+    errors = []
+    segments, eyes = sources[BENCH_SEGMENTS], sources[BENCH_EYES]
+    runner, bestiary, actions = sources[AUTOTEST_BENCH], sources[AUTOTEST_BESTIARY], sources[AUTOTEST_ACTIONS]
+    table = json.loads(raw(AUTOTEST_TABLE))
+    stages = {s["id"]: s for s in table.get("stages", [])}
+    steps = {s["id"]: s for s in table.get("steps", [])}
+    calls = [STRING.findall(m.group(1)) for m in SEGMENT_CALL.finditer(segments)]
+    if len(calls) < 40:
+        errors.append("%s 里没能解析出成套项按钮（S(id, 中文, 英文, 段或步骤…)，只找到 %d 个）" % (BENCH_SEGMENTS, len(calls)))
+    ids = set()
+    for lits in calls:
+        if len(lits) < 4:
+            errors.append("成套项 %s 没写要跑的段或步骤" % (lits[0] if lits else "?"))
+            continue
+        if lits[0] in ids:
+            errors.append("成套项 id %s 重复" % lits[0])
+        ids.add(lits[0])
+        for pick in lits[3:]:
+            if pick not in stages and pick not in steps:
+                errors.append("成套项 %s 写的 %s 不在 %s 里（段 id 或步骤 id）" % (lits[0], pick, AUTOTEST_TABLE))
+    # 出击段第一步不进图的，运行器要知道借哪一步进图（否则这一段在基地里空跑）。
+    entry = body_of(runner, "private static string BenchStageEntry(string stageId)") or ""
+    for sid, stage in stages.items():
+        if stage.get("when") != "raid":
+            continue
+        first = next((s for s in table["steps"] if s.get("stage") == sid), None)
+        if first is None or any(a.split(":", 1)[0] in ENTER_VERBS for a in first.get("actions", [])):
+            continue
+        if '"%s"' % sid not in entry:
+            errors.append("出击段 %s 第一步不进图，%s 的 BenchStageEntry 没写借哪一步" % (sid, AUTOTEST_BENCH))
+    for borrowed in re.findall(r'return\s+"(BEST_AUTO_\w+)"', entry):
+        if borrowed not in steps:
+            errors.append("BenchStageEntry 借的 %s 不在步骤表里" % borrowed)
+    for token, why in (("F3GameplayValidationRunner.TryStartBestiaryBench(", "成套项借全自动开跑"),
+                       ("F3GameplayValidationRunner.BenchRunning(", "成套项按这一段是否还在跑判进度（进天空岛那几步 IsRunning 为假）"),
+                       ("bench.ShowExternalEyes(", "全自动停下等人判时把提示交给测试台"),
+                       ("bench.RecordExternal(", "全自动每一步的结论记进测试台日志"),
+                       ("F3GameplayValidationRunner.TryCancel(out ", "「停止」请求全自动停下并还原"),
+                       ("Expand = () => MarathonCases(bench)", "全部连测轮到时才展开（到了新图才知道能测什么）"),
+                       ("BestiaryNews.DevFlippedToday = true;", "日报头条只改内存"),
+                       ("bench.AddRestore(", "日报与见闻的开关关测试台时还原")):
+        if token not in segments:
+            errors.append("%s 缺 %s（%s）" % (BENCH_SEGMENTS, token, why))
+    start = body_of(bestiary, "internal static bool TryStartBestiaryBench(ModBehaviour host, BestiaryBenchSegment segment, out string reason)") or ""
+    if "BenchSelect(" not in start or "TryStartBestiaryAutotest(host, out reason)" not in start:
+        errors.append("%s 的 TryStartBestiaryBench 要先选步骤（BenchSelect）再走全自动同一个开跑门（TryStartBestiaryAutotest）" % AUTOTEST_BESTIARY)
+    for token, why in (("!AutotestStageSelected(stage)", "会话逐段跳过没选中的出击段"),
+                       ("if (_benchSegment != null) BenchRestoreTail();", "还原段收回岚潮阶段、风暴与地图 Boss 的内存覆盖"),
+                       ("_autotest.ExpectedSteps = AutotestSelectedStepCount(table);", "应跑步骤数按选中的算")):
+        if token not in bestiary:
+            errors.append("%s 缺 %s（%s）" % (AUTOTEST_BESTIARY, token, why))
+    if not re.search(r"\bCompleteSession\(\);\s*BenchSessionEnded\(\);", bestiary):
+        errors.append("%s 的会话 finally 要在 CompleteSession() 之后紧接 BenchSessionEnded()（把结论交给测试台）" % AUTOTEST_BESTIARY)
+    for token, why in (("!AutotestStepSelected(step)", "逐步问测试台这一段要不要跑"),
+                       ("- AutotestEyesSeconds(step.Id) > step.BudgetSeconds", "等人看的时间不算步骤预算"),
+                       ("yield return AutotestShotOrEyes(record, step, i, CaptureAutotestShot(", "shot 截完停下等人判"),
+                       ("yield return AutotestShotOrEyes(record, step, n == count - 1 ? i : -1, CaptureAutotestShot(", "burst 最后一张截完停下等人判")):
+        if token not in actions:
+            errors.append("%s 缺 %s（%s）" % (AUTOTEST_ACTIONS, token, why))
+    # 测试台自己借的那一轮在跑时，测试台的写入门要放行它自己；否则 TickRun 因「全自动正在运行」把测试台连同这一段一起关掉。
+    gate = body_of(sources[BENCH], "internal bool CanWrite(out string reason)") or ""
+    owned = body_of(runner, "internal static bool BenchSessionOwnedBy(BestiaryTestBench bench)") or ""
+    at_owner, at_owned = gate.find("if (!OwnsTestSave)"), gate.find("F3GameplayValidationRunner.BenchSessionOwnedBy(this)")
+    if at_owner < 0 or at_owned < at_owner or gate.find("return BestiaryTestSave.CanWrite(out reason);") < at_owned \
+            or "_instance._running" not in owned or "ReferenceEquals(_instance._benchSegment.Bench, bench)" not in owned:
+        errors.append("测试台写入门要在核原档之后、核全自动之前放行自己借的那一轮（BenchSessionOwnedBy 按这一段的 Bench 比对）")
+    if "ReturnToBase(bench, t)" not in segments or "LoadBaseScene(" in segments:
+        errors.append("%s 回基地要走 ReturnToBase（先送回失物），不直接调 LoadBaseScene" % BENCH_SEGMENTS)
+    eyes_body = body_of(runner, "private IEnumerator AutotestBenchEyes(F3AutotestStepRecord record, string lookCn, F3AutotestStep step, int index)") or ""
+    wait_loop = body_of(eyes_body, "while (ask.Verdict == 0 && segment.Bench != null && !ShouldAbort())") or ""
+    if "_suiteStartedAt += now - last;" not in wait_loop or 'AutotestAssertion("eyes", "FAIL", "owner_marked_fail", metrics)' not in eyes_body:
+        errors.append("%s 的 AutotestBenchEyes 要在等人的循环里逐帧把会话预算往后顺延（否则等久了会话超时），并把「不通过」记成 eyes 断言 FAIL" % AUTOTEST_BENCH)
+    if "BestiaryBenchEyesPrompt.Create(" not in sources[BENCH] or "BossRushUILayers.Toast" not in eyes:
+        errors.append("测试台的「等你看」提示要由 %s 建（画在弹窗之上的 Toast 层）" % BENCH_EYES)
+    if '"DebugAndTools/BestiaryTestBenchEyes.cs":' not in raw(HUD_GUARD):
+        errors.append("「等你看」提示要登记在 %s 的模态清单" % HUD_GUARD)
+    news = sources[NEWS]
+    for name in ("DevForceLine", "DevFlippedToday", "DevLines"):
+        hits = [m.start() for m in re.finditer(r"\b%s\b" % name, news)]
+        if not hits:
+            errors.append("%s 缺 %s" % (NEWS, name))
+        for pos in hits:
+            if not inside_dev(news, pos):
+                errors.append("%s 的 %s 不在 #if BOSSRUSH_DEV 里（正式构建的日报与问候不能被它改）" % (NEWS, name))
+    return errors
+
+
 def main():
     errors = []
-    sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE, BENCH, BENCH_CASES, BENCH_TRAVEL, BREED, ABILITIES, TIDEGATE)}
+    sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE, BENCH, BENCH_CASES, BENCH_TRAVEL, BREED, ABILITIES, TIDEGATE,
+                                          BENCH_SEGMENTS, BENCH_EYES, AUTOTEST_BENCH, AUTOTEST_BESTIARY, AUTOTEST_ACTIONS, NEWS)}
     # 生态那份由另一条线在写：还没有文件时按空源码处理，靠它填的字段会在第 7 节报没人填。
     sources[ECOLOGY] = read(ECOLOGY) if (ROOT / ECOLOGY).exists() else ""
     guide, judges, overlay, controls = sources[GUIDE], sources[JUDGES], sources[OVERLAY], sources[CONTROLS]
 
     # 1. 整份 Dev；判据纯。
-    for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, BENCH, BENCH_CASES, BENCH_TRAVEL):
+    for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, BENCH, BENCH_CASES, BENCH_TRAVEL, BENCH_SEGMENTS, BENCH_EYES, AUTOTEST_BENCH):
         src = sources[rel]
         regions = dev_regions(src)
         stripped = src.strip()
@@ -511,11 +617,11 @@ def main():
             errors.append("%s 不许绕开 DevSpawnFamily 直接造角色" % sig)
     # 6c. 测试台：只走现成的 Dev 入口，开关可还原，挡输入只在鼠标在面板上时，日志齐全，常驻清单有登记。
     # 页面与测试项分在同一 partial 类的两份文件里（行数预算），按一份看。
-    bench, cases = sources[BENCH], sources[BENCH_CASES] + "\n" + sources[BENCH_TRAVEL]
+    bench, cases = sources[BENCH], sources[BENCH_CASES] + "\n" + sources[BENCH_TRAVEL] + "\n" + sources[BENCH_SEGMENTS]
     errors.extend(manual_save_errors(bench, controls, sources[BENCH_TRAVEL]))
     errors.extend(manual_save_reverse_errors(bench, controls, sources[BENCH_TRAVEL]))
     if re.search(r"\b(?:CreateCharacterAsync|SpawnFollower|SetTeam)\s*\(", cases) or re.search(r"(?<!\w)Spawn\s*\(", cases):
-        errors.append("%s / %s 不许直接造角色或改阵营：刷怪只走 BestiaryRaid.DevSpawnFamily" % (BENCH_CASES, BENCH_TRAVEL))
+        errors.append("%s / %s / %s 不许直接造角色或改阵营：刷怪只走 BestiaryRaid.DevSpawnFamily" % (BENCH_CASES, BENCH_TRAVEL, BENCH_SEGMENTS))
     for token in ("raid.DevSpawnFamily(f.Id, SpawnMeters)", "raid.DevCastAbility(r.Member, player)", "raid.DevTriggerMechanic(mech, m, player)"):
         if token not in cases:
             errors.append("%s 缺 %s（刷怪、放招、触发机制都走现成的 Dev 入口）" % (BENCH_CASES, token))
@@ -580,6 +686,9 @@ def main():
     board = body_of(tide, "internal static string DevBoard(Action<string, bool> report)") or ""
     if board_at < 0 or not inside_dev(tide, board_at) or "TidegateSession.Enter(module.owner, report, module.PrepareRaidLighting);" not in board:
         errors.append("%s 的 DevBoard 要在 #if BOSSRUSH_DEV 里，并走竹筏交互同一个会话入口与光照委托" % TIDEGATE)
+
+    # 6d. 成套项与全部连测：借全自动只跑选中的步骤，截图停下等人判；按钮写的 id 都在步骤表里。
+    errors += bench_segment_errors(sources)
 
     auto_jump = body_of(guide, "internal bool AutoJump(string id)") or ""
     if "StartStep(i);" not in auto_jump:

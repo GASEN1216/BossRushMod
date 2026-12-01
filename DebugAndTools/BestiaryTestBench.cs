@@ -10,7 +10,11 @@
 // - 不挡视野：贴左缘、半透明、不暂停游戏；鼠标不在面板上时整块再淡一些。鼠标在面板上时才经官方 InputManager.DisableInput
 //   挡住开枪与走动；挡输入用的是面板下一个专门的物体，移开就把它关掉，官方每帧会清掉失活的来源，不会把输入卡死。
 // - 判定：自动项起跑时记基准，之后每 0.25 秒（游戏时间）查一次，达成记通过、超时记不通过并写原因；要人眼看的项放完后停在
-//   「等你看」，面板底部的按钮记通过 / 不通过 / 再放一次。「本页全部」按顺序跑，碰到要人看的项等判完再往下。
+//   「等你看」，左下的提示（BestiaryTestBenchEyes.cs，压在官方界面之上）记通过 / 不通过 / 再演一次 / 跳过。
+//   「本页全部」「全部连测」按顺序跑，碰到要人看的项等判完再往下；跳过只跳这一项，「停止」清空队列。
+// - 成套项（BestiaryTestBenchSegments.cs）借百兽志全自动跑一段：全自动停在截图步骤上时把那一张交过来（ShowExternalEyes），
+//   提示的按钮写回给全自动；截图那一帧面板与提示都藏起来（HideForShot）；每一步的结论记进 results.tsv（RecordExternal）。
+// - 展开项（BenchCase.Expand）轮到时当场生成一串测试项插到队首：全部连测换到下一张图后才知道这张图能测什么。
 // - 日志：每次起跑、结论都写 Player.log（[Bestiary] BENCH ...），同时实时追加到
 //   persistentDataPath/BossRushTestReports/bestiary-bench-<时间>/bench.log；results.tsv 每次结论后整份重写（每项最新结果），
 //   关面板时写 summary.md。AI 只读这些文字，不读截图。
@@ -70,6 +74,10 @@ namespace BossRush
         internal string EyesCn, EyesEn;
         internal Func<BenchRun, string> Start;
         internal Func<BenchRun, BenchProbe> Probe;
+        /// <summary>展开项（全部连测用）：轮到它时不跑，换成它当场生成的一串测试项插到队首（到了新图才知道能测什么）。</summary>
+        internal Func<List<BenchCase>> Expand;
+        /// <summary>「停止」时叫它（借全自动跑的成套项：请求全自动停下，它回基地还原后自己出结论）；没有就当场作罢。</summary>
+        internal Action Cancel;
     }
 
     /// <summary>一页：标题、页头说明、子页入口与测试项。</summary>
@@ -140,12 +148,17 @@ namespace BossRush
 
         private ModBehaviour host;
         private BestiaryTestSave testSave;
-        private GameObject root, panelGo, tabGo, inputBlocker, eyesBar;
+        private GameObject root, panelGo, tabGo, inputBlocker;
         private Canvas canvas;
         private CanvasGroup panelGroup;
         private RectTransform panelRect, tabRect, listContent;
-        private TextMeshProUGUI pageTitle, pageInfo, statusText, eyesText, logText;
+        private TextMeshProUGUI pageTitle, pageInfo, statusText, logText;
         private ScrollRect scroll;
+        /// <summary>「等你看」提示：测试台自己的［看］项与借全自动跑的成套项都在这里问（BestiaryTestBenchEyes.cs）。</summary>
+        private BestiaryBenchEyesPrompt prompt;
+        /// <summary>借全自动跑的成套项正停着等人判的那一张（成套项的 Probe 每 0.25 秒交过来）。</summary>
+        private BestiaryBenchEyes external;
+        private bool shotHidden;
 
         private readonly List<BenchPage> stack = new List<BenchPage>();
         private readonly Dictionary<string, BenchMark> marks = new Dictionary<string, BenchMark>();
@@ -218,6 +231,8 @@ namespace BossRush
                 reason = L10n.T("原测试档已更换，操作已停止。", "The original test save changed. The action stopped.");
                 return false;
             }
+            // 成套项借的那一轮全自动是这张测试台自己开的：它在跑时放行本台（别的入口照旧被「全自动正在运行」挡住）。
+            if (F3GameplayValidationRunner.BenchSessionOwnedBy(this)) { reason = null; return true; }
             return BestiaryTestSave.CanWrite(out reason);
         }
 
@@ -239,8 +254,11 @@ namespace BossRush
         {
             if (root == null || !OwnsTestSave) { Stop(); return; }
             bool visible = !BossRushUI.IsOfficialHudHidden() && !BossRushUI.IsGamePaused();
+            if (shotHidden) visible = false;
             canvas.enabled = visible;
-            bool over = visible && PointerOver();
+            bool over = (visible && PointerOver()) || prompt.Hovered();
+            float bottom = prompt.Shown ? PanelBottom + BestiaryBenchEyesPrompt.Reserve : PanelBottom;
+            if (!Mathf.Approximately(panelRect.offsetMin.y, bottom)) panelRect.offsetMin = new Vector2(4f, bottom);
             if (inputBlocker.activeSelf != over)
             {
                 inputBlocker.SetActive(over);
@@ -283,10 +301,16 @@ namespace BossRush
                 catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "BENCH 还原失败: " + e.Message); }
             }
             restores.Clear();
+            if (current != null && current.Case.Cancel != null)
+            {
+                try { current.Case.Cancel(); }
+                catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "BENCH 停下成套项失败: " + e.Message); }
+            }
             if (current != null && GetMark(current.Case.Id) == BenchMark.Running) Record(current.Case, BenchMark.Fail, "面板关了，没判完", false);
             WriteSummary();
             Line("BENCH_END " + SummaryLine());
             if (inputBlocker != null) inputBlocker.SetActive(false);
+            if (prompt != null) prompt.Destroy();
             if (root != null) Destroy(root);
         }
 
@@ -300,6 +324,12 @@ namespace BossRush
             if (current != null)
             {
                 Note(L10n.T("上一项还没判完：", "Previous item not judged yet: ") + Label(current.Case));
+                return;
+            }
+            if (c.Expand != null)
+            {
+                Unfold(c);
+                ContinueQueue();
                 return;
             }
             known[c.Id] = c;
@@ -348,16 +378,15 @@ namespace BossRush
         {
             SetMark(c, BenchMark.WaitingEyes, L10n.T("等你看", "waiting for you"));
             Line("BENCH_EYES " + c.Id + " look=" + (c.EyesCn ?? string.Empty));
-            eyesText.text = "<b>" + L10n.T("看：", "Look: ") + "</b>" + L10n.T(c.EyesCn ?? c.LabelCn, c.EyesEn ?? c.LabelEn);
-            eyesBar.SetActive(true);
+            prompt.Show("<b>" + L10n.T("看：", "Look: ") + "</b>" + L10n.T(c.EyesCn ?? c.LabelCn, c.EyesEn ?? c.LabelEn), true);
         }
 
         private void JudgeByHand(bool pass)
         {
             BenchRun run = current;
-            if (run == null || !OwnsTestSave) return;
+            if (run == null || GetMark(run.Case.Id) != BenchMark.WaitingEyes || !OwnsTestSave) return;
             current = null;
-            eyesBar.SetActive(false);
+            prompt.Hide();
             Record(run.Case, pass ? BenchMark.Pass : BenchMark.Fail, pass ? "人工判通过" : "人工判不通过", true);
             ContinueQueue();
         }
@@ -365,41 +394,148 @@ namespace BossRush
         private void Replay()
         {
             BenchRun run = current;
-            if (run == null) return;
+            if (run == null || GetMark(run.Case.Id) != BenchMark.WaitingEyes) return;
             current = null;
-            eyesBar.SetActive(false);
+            prompt.Hide();
             SetMark(run.Case, BenchMark.Untested, string.Empty);
             Run(run.Case);
         }
 
+        /// <summary>跳过等着判的这一项，接着跑队列里的下一项（要整串停下用「停止」）。</summary>
         private void SkipCurrent()
         {
             BenchRun run = current;
+            if (run == null || GetMark(run.Case.Id) != BenchMark.WaitingEyes) return;
             current = null;
+            prompt.Hide();
+            SetMark(run.Case, BenchMark.Untested, L10n.T("跳过", "skipped"));
+            Line("BENCH_SKIP " + run.Case.Id);
+            ContinueQueue();
+        }
+
+        // 「等你看」提示的四个按钮：成套项（全自动）在等人判时交给它，否则是测试台自己的［看］项。
+        private void PromptPass() { if (!AnswerExternal(1)) JudgeByHand(true); }
+        private void PromptFail() { if (!AnswerExternal(-1)) JudgeByHand(false); }
+        private void PromptSkip() { if (!AnswerExternal(2)) SkipCurrent(); }
+
+        private void PromptAgain()
+        {
+            BestiaryBenchEyes ask = external;
+            if (ask == null) { Replay(); return; }
+            if (!ask.CanReplay || ask.Verdict != 0) return;
+            ask.ReplayRequested = true;
+            Line("BENCH_EYES_AGAIN " + ask.StepId);
+        }
+
+        private bool AnswerExternal(int verdict)
+        {
+            BestiaryBenchEyes ask = external;
+            if (ask == null) return false;
+            if (ask.Verdict == 0)
+            {
+                ask.Verdict = verdict;
+                Line("BENCH_EYES_VERDICT " + ask.StepId + " " + (verdict == 1 ? "PASS" : verdict == -1 ? "FAIL" : "SKIP"));
+            }
+            external = null;
+            prompt.Hide();
+            return true;
+        }
+
+        /// <summary>成套项的 Probe 每 0.25 秒交来全自动正在等人判的那一张（没有交 null）；换了就换提示。</summary>
+        internal void ShowExternalEyes(BestiaryBenchEyes ask)
+        {
+            if (ask != null && ask.Verdict != 0) ask = null;
+            if (ReferenceEquals(ask, external)) return;
+            external = ask;
+            if (ask != null)
+            {
+                Line("BENCH_EYES " + ask.StepId + " look=" + Clean(ask.LookCn));
+                prompt.Show("<b>" + L10n.T("看：", "Look: ") + "</b>" + ask.LookCn
+                    + "\n<size=12><color=" + DimHex + ">" + ask.StepId + L10n.T("（全自动停在这一步等你判；等的时间不算超时）", " (the auto check waits here; waiting does not count against its time)")
+                    + "</color></size>", ask.CanReplay);
+            }
+            else if (current == null || GetMark(current.Case.Id) != BenchMark.WaitingEyes) prompt.Hide();
+        }
+
+        /// <summary>全自动截图那一帧把面板与提示都藏起来。</summary>
+        internal void HideForShot(bool value)
+        {
+            shotHidden = value;
+            if (canvas != null && value) canvas.enabled = false;
+            if (prompt != null) prompt.SetHiddenForShot(value);
+        }
+
+        /// <summary>停止：清空队列；正在跑的成套项请求全自动停下（它回基地还原后出结论），别的当场作罢。</summary>
+        private void StopAll()
+        {
+            int dropped = queue.Count;
             queue.Clear();
-            eyesBar.SetActive(false);
+            if (external != null) AnswerExternal(2);
+            BenchRun run = current;
+            if (run != null && run.Case.Cancel != null)
+            {
+                try { run.Case.Cancel(); }
+                catch (Exception e) { Note("停不下来：" + e.GetType().Name + " " + e.Message); }
+                Line("BENCH_STOP " + run.Case.Id + " cancel_requested dropped=" + dropped);
+                return;
+            }
             if (run != null)
             {
-                SetMark(run.Case, BenchMark.Untested, L10n.T("跳过", "skipped"));
-                Line("BENCH_SKIP " + run.Case.Id);
+                current = null;
+                prompt.Hide();
+                SetMark(run.Case, BenchMark.Untested, L10n.T("停止", "stopped"));
             }
+            Line("BENCH_STOP " + (run != null ? run.Case.Id : "-") + " dropped=" + dropped);
         }
 
         private void RunAll(BenchPage page)
         {
+            RunQueue(L10n.T(page.TitleCn, page.TitleEn), page.Cases);
+        }
+
+        /// <summary>按顺序跑一串（本页全部、全部连测）：碰到要人看的停下等判，展开项轮到时当场展开。</summary>
+        internal void RunQueue(string title, List<BenchCase> cases)
+        {
             if (current != null) { Note(L10n.T("还有一项没判完", "An item is still being judged")); return; }
             queue.Clear();
-            queue.AddRange(page.Cases);
-            Line("BENCH_RUN_ALL " + L10n.T(page.TitleCn, page.TitleEn) + " count=" + queue.Count);
+            queue.AddRange(cases);
+            Line("BENCH_RUN_ALL " + title + " count=" + queue.Count);
             ContinueQueue();
         }
 
         private void ContinueQueue()
         {
-            if (current != null || queue.Count == 0) return;
-            BenchCase next = queue[0];
-            queue.RemoveAt(0);
-            Run(next);
+            while (current == null && queue.Count > 0)
+            {
+                BenchCase next = queue[0];
+                queue.RemoveAt(0);
+                if (next.Expand != null) { Unfold(next); continue; }
+                Run(next);
+            }
+        }
+
+        private void Unfold(BenchCase c)
+        {
+            List<BenchCase> more;
+            try { more = c.Expand(); }
+            catch (Exception e) { Note("展开失败 " + c.Id + "：" + e.GetType().Name + " " + e.Message); return; }
+            if (more == null || more.Count == 0) { Line("BENCH_EXPAND " + c.Id + " count=0"); return; }
+            queue.InsertRange(0, more);
+            Line("BENCH_EXPAND " + c.Id + " count=" + more.Count);
+        }
+
+        /// <summary>成套项里全自动每一步的结论：照测试项记进 results.tsv 与日志（id 前缀 auto.），不进页面。</summary>
+        internal void RecordExternal(string id, string labelCn, BenchMark mark, string reason, bool hand)
+        {
+            BenchCase c;
+            if (!known.TryGetValue(id, out c)) c = new BenchCase { Id = id, LabelCn = labelCn, LabelEn = labelCn };
+            if (mark == BenchMark.Pass || mark == BenchMark.Fail) Record(c, mark, reason, hand);
+            else
+            {
+                SetMark(c, mark, reason);
+                Line("BENCH " + id + " SKIP " + reason);
+                WriteResults();
+            }
         }
 
         // ---------------- 结果与日志 ----------------
@@ -629,9 +765,11 @@ namespace BossRush
             string status;
             try { status = BestiaryTestBenchCases.StatusLine(); }
             catch (Exception e) { status = "读数失败：" + e.Message; }
+            string reason;
             string running = current != null
                 ? "\n<color=" + WaitHex + ">" + L10n.T("在测：", "Running: ") + Label(current.Case) + "（" + current.Elapsed.ToString("0") + "s）"
-                    + (queue.Count > 0 ? L10n.T("，排队 ", ", queued ") + queue.Count : string.Empty) + "</color>"
+                    + (queue.Count > 0 ? L10n.T("，排队 ", ", queued ") + queue.Count : string.Empty)
+                    + (reasons.TryGetValue(current.Case.Id, out reason) && !string.IsNullOrEmpty(reason) ? "\n" + reason : string.Empty) + "</color>"
                 : string.Empty;
             statusText.text = "<color=" + DimHex + ">" + status + "</color>" + running;
         }
@@ -673,6 +811,7 @@ namespace BossRush
             TextMeshProUGUI title = Text(head.transform, L10n.T("百兽志测试台", "Bestiary test bench"), 18f);
             title.fontStyle = FontStyles.Bold;
             title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            Fixed(MakeButton(head.transform, L10n.T("停止", "Stop"), BossRushUIColors.SurfaceRaised, 28f, StopAll), 56f);
             Fixed(MakeButton(head.transform, L10n.T("收起", "Hide"), BossRushUIColors.SurfaceRaised, 28f, () => SetCollapsed(true)), 64f);
             Fixed(MakeButton(head.transform, L10n.T("关闭", "Close"), BossRushUIColors.Danger, 28f, () => Destroy(this)), 64f);
 
@@ -706,20 +845,7 @@ namespace BossRush
             scroll.content = listContent;
             BossRushUI.ConfigureScrollRect(scroll);
 
-            eyesBar = new GameObject("Eyes", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            eyesBar.transform.SetParent(panelGo.transform, false);
-            VerticalLayoutGroup eyesLayout = eyesBar.GetComponent<VerticalLayoutGroup>();
-            eyesLayout.spacing = 4;
-            eyesLayout.childControlWidth = true;
-            eyesLayout.childControlHeight = true;
-            eyesLayout.childForceExpandHeight = false;
-            eyesText = Text(eyesBar.transform, string.Empty, 14f);
-            GameObject eyesButtons = Row(eyesBar.transform, 32f);
-            MakeButton(eyesButtons.transform, L10n.T("通过", "Pass"), BossRushUIColors.AccentFill, 30f, () => JudgeByHand(true));
-            MakeButton(eyesButtons.transform, L10n.T("不通过", "Fail"), BossRushUIColors.Danger, 30f, () => JudgeByHand(false));
-            MakeButton(eyesButtons.transform, L10n.T("再放一次", "Again"), BossRushUIColors.SurfaceRaised, 30f, Replay);
-            MakeButton(eyesButtons.transform, L10n.T("跳过", "Skip"), BossRushUIColors.SurfaceRaised, 30f, SkipCurrent);
-            eyesBar.SetActive(false);
+            prompt = BestiaryBenchEyesPrompt.Create(PanelWidth, PromptPass, PromptFail, PromptAgain, PromptSkip, MakeButton, Text);
 
             logText = Text(panelGo.transform, string.Empty, 12f);
             logText.color = BossRushUIColors.TextSecondary;

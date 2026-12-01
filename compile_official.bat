@@ -411,8 +411,10 @@ echo(DebugAndTools\BestiaryDebugControls.cs
 echo(DebugAndTools\BestiaryTestGuideJudges.cs
 echo(DebugAndTools\BestiaryTestGuide.cs
 echo(DebugAndTools\BestiaryTestBench.cs
+echo(DebugAndTools\BestiaryTestBenchEyes.cs
 echo(DebugAndTools\BestiaryTestBenchCases.cs
 echo(DebugAndTools\BestiaryTestBenchTravel.cs
+echo(DebugAndTools\BestiaryTestBenchSegments.cs
 echo(DebugAndTools\F3DebugCheatMenuPlayerStats.cs
 echo(DebugAndTools\F3DebugCheatMenuActions.cs
 echo(DebugAndTools\F3GameplayValidationRunner.cs
@@ -486,6 +488,7 @@ echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP9.cs
 echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP10.cs
 echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP11.cs
 echo(DebugAndTools\F3GameplayValidationAutotestBestiaryFxB2.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryBench.cs
 echo(DebugAndTools\NPCTeleportUI.cs
 echo(Integration\BossRushDynamicItemRegistry.cs
 echo(Integration\BossRushEquipmentRescue.cs

@@ -199,6 +199,8 @@ MODAL = {
     "Achievement/AchievementView.cs": "成就界面（Panel）：玩家主动打开",
     "BossFilter/BossFilterUi.cs": "Boss 筛选界面（Panel）：玩家主动打开",
     "DebugAndTools/F3DebugCheatMenuUi.cs": "F3 调试菜单（Modal）：Dev 构建里玩家主动打开",
+    "DebugAndTools/BestiaryTestBenchEyes.cs": "百兽志测试台的「等你看」提示（Toast 层）：Dev 构建里测试项停下等 owner 判时才出现、判完即收；"
+        "要看的常是图鉴 / 日报等弹窗，所以画在弹窗之上，截图那一帧由测试台藏起",
     "DebugAndTools/NPCTeleportUI.cs": "NPC 传送调试界面（Panel）：玩家主动打开",
     "SkyIsland/SkyIslandStoryPresentation.cs": "天空岛剧情面板（Modal）：交互打开，注册官方 HUD 隐藏令牌",
     "Integration/Codex/CodexView.cs": "图鉴界面（Panel）：玩家主动打开",

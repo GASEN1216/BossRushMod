@@ -596,6 +596,9 @@ ISOLATED = ("BestiaryAutotest.json", "BestiaryAutotestTableFile", "BestiaryAutot
             "TryStartBestiaryAutotest", "BestiaryAutotestBase", "BestiaryAutotestRestore", "BestiaryAutotestRaidStage")
 PANEL_ENTRY = "StartBestiaryAutotestFromPanel"
 PANEL_CALLER = "DebugAndTools/BestiaryDebugControls.cs"
+# 2026-12-01 百兽志测试台的成套按钮借全自动只跑选中的步骤：入口只许测试台的成套项调。
+BENCH_ENTRY = "TryStartBestiaryBench"
+BENCH_CALLER = "DebugAndTools/BestiaryTestBenchSegments.cs"
 SKIP_DIRS = {"Build", ".claude", ".git", "tests", "鸭科夫源码", "node_modules", "ArtSource"}
 
 
@@ -611,8 +614,8 @@ def production_sources():
 
 def isolation(files):
     errors = []
-    if BESTIARY not in files or PANEL_CALLER not in files:
-        return ["找不到 %s 或 %s" % (BESTIARY, PANEL_CALLER)]
+    if BESTIARY not in files or PANEL_CALLER not in files or BENCH_CALLER not in files:
+        return ["找不到 %s、%s 或 %s" % (BESTIARY, PANEL_CALLER, BENCH_CALLER)]
     for rel, text in sorted(files.items()):
         if rel == BESTIARY:
             continue
@@ -621,8 +624,12 @@ def isolation(files):
                 errors.append("%s 引用了百兽志全自动的 %s：全流程与别的套件不得用这张表与它的会话" % (rel, token))
         if PANEL_ENTRY in text and rel != PANEL_CALLER:
             errors.append("%s 调了 %s：百兽志全自动只由 F3 百兽志区的按钮开" % (rel, PANEL_ENTRY))
+        if re.search(r"\b" + BENCH_ENTRY + r"\b", text) and rel != BENCH_CALLER:
+            errors.append("%s 调了 %s：只跑一段的入口只给测试台的成套项用" % (rel, BENCH_ENTRY))
     if PANEL_ENTRY not in files[PANEL_CALLER]:
         errors.append("F3 百兽志区没有调 %s" % PANEL_ENTRY)
+    if "F3GameplayValidationRunner." + BENCH_ENTRY + "(" not in files[BENCH_CALLER]:
+        errors.append("测试台的成套项没有调 %s" % BENCH_ENTRY)
     return errors
 
 
@@ -739,7 +746,9 @@ def main():
                 ("全流程执行器读百兽志的表", "DebugAndTools/F3GameplayValidationAutotest.cs",
                  'string t = "BestiaryAutotest.json";'),
                 ("别的套件开百兽志会话", "DebugAndTools/F3GameplayValidationSuite.cs", "RunBestiaryAutotestSession();"),
-                ("面板入口被别处调", "DebugAndTools/F3DebugMenu.cs", "F3GameplayValidationRunner.StartBestiaryAutotestFromPanel(host);")):
+                ("面板入口被别处调", "DebugAndTools/F3DebugMenu.cs", "F3GameplayValidationRunner.StartBestiaryAutotestFromPanel(host);"),
+                ("只跑一段的入口被别处调", "DebugAndTools/BestiaryTestBench.cs",
+                 "F3GameplayValidationRunner.TryStartBestiaryBench(host, null, out why);")):
             mutated = dict(files)
             mutated[rel] = mutated.get(rel, "") + "\n" + text + "\n"
             if isolation(mutated):

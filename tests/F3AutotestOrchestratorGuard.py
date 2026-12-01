@@ -102,6 +102,8 @@ AUTOTEST_FILES = (
     BESTIARY_PC3,
     BESTIARY_FXB1,
     BESTIARY_FXB2,
+    # 2026-12-01 百兽志测试台借全自动跑一段（只跑选中的步骤、截图停下等人判）：同一 partial，入口 TryStartBestiaryBench 在 BESTIARY。
+    "DebugAndTools/F3GameplayValidationAutotestBestiaryBench.cs",
     "SkyIsland/SkyIslandSessionAutotest.cs",
     "SkyIsland/SkyIslandStoryServiceAutotest.cs",
 )
