@@ -323,7 +323,7 @@
       "actions": [
         "guide_item:03",
         "far:90",
-        "guide_verdict:90"
+        "guide_verdict:90:far"
       ]
     },
     {

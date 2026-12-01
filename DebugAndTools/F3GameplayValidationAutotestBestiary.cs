@@ -129,8 +129,8 @@ namespace BossRush
             "AUTOTEST_RETURN_BASE", "AUTOTEST_STORY_RESTORE", "AUTOTEST_ENV_RESTORE", "AUTOTEST_ITEMS_RECLAIM", "AUTOTEST_MONEY_LEDGER",
         };
 
-        /// <summary>辅助动作的节拍（秒）：贴近与让主角挨打要等对方反应，打倒与打一下快一些。</summary>
-        private const float BestiaryAssistSeconds = 3f, BestiaryApproachAssistSeconds = 6f, BestiaryRoamAssistSeconds = 20f;
+        /// <summary>辅助动作的节拍（秒）：贴近与让主角挨打要等对方反应，打倒与打一下快一些；跑远要等连续 5 秒的收回与每秒一次的清点。</summary>
+        private const float BestiaryAssistSeconds = 3f, BestiaryApproachAssistSeconds = 6f, BestiaryRoamAssistSeconds = 20f, BestiaryFarAssistSeconds = 10f;
         /// <summary>主角挨打那几步：血量掉到这个比例以下就回满（一下打掉这么多的只有 Boss，零号区没有）。</summary>
         private const float BestiaryExposedRefill = 0.75f;
         /// <summary>找目标、找落点的半径：超出这个范围的官方角色多半在别的子场景，不往那里传。</summary>
@@ -654,7 +654,7 @@ namespace BossRush
                     if (mark != BestiaryGuideMark.Untested || state == BestiaryGuideState.Manual || Time.realtimeSinceStartup >= until) break;
                     if (Time.realtimeSinceStartup >= nextAssist)
                     {
-                        nextAssist = Time.realtimeSinceStartup + (mode == "roam" ? BestiaryRoamAssistSeconds
+                        nextAssist = Time.realtimeSinceStartup + (mode == "roam" ? BestiaryRoamAssistSeconds : mode == "far" ? BestiaryFarAssistSeconds
                             : mode == "approach" || mode == "fight" ? BestiaryApproachAssistSeconds : BestiaryAssistSeconds);
                         if (BestiaryAssist(record, mode, selector, hurtOnce)) assists++;
                     }
@@ -678,6 +678,7 @@ namespace BossRush
             {
                 case "none": return false;
                 case "roam": return BestiaryRoam(record);
+                case "far": return BestiaryFar(record, 0f, true);
                 case "kill": return BestiaryKill(record, selector, 1, false) > 0;
                 case "hurt": return BestiaryHurt(record, selector, 0.6f, hurtOnce, false);
                 case "approach": return BestiaryApproachNow(record, selector, 10f, false);
@@ -932,34 +933,39 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 03「跑远了收回」：在开局位置与已加载的官方角色旁边挑一个离所有百兽志怪都最远的落点（至少 <paramref name="meters"/> 米），传过去。
+        /// 03「跑远了收回」：在开局位置、已加载的官方角色旁与本趟玩家所在子场景的刷点里，挑一个和主角连通、离所有百兽志怪都最远的落点，传过去。
+        /// 落点不到 <paramref name="meters"/> 米就判这一步失败并当场结束，不再干等收回（2026-12-01 实机：只看官方角色时落点不够远，干等 90 秒）。
+        /// <paramref name="assist"/> 为真是 guide_verdict 的 far 辅助：按本群系的收回距离多留 10 米，已经够远或换不到更远的就不动、不判失败。
         /// </summary>
-        private void BestiaryFar(F3AutotestStepRecord record, float meters)
+        private bool BestiaryFar(F3AutotestStepRecord record, float meters, bool assist = false)
         {
             string gate;
-            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, "action:far", gate, null, true); return; }
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, "action:far", gate, null, true); return false; }
             CharacterMainControl player = CharacterMainControl.Main;
-            List<BestiaryMember> members = BestiaryMembers("any");
-            if (player == null) { AutotestFail(record, "action:far", "no_player", null, true); return; }
+            BestiaryRaid raid = BestiaryRuntimeModule.Current == null ? null : BestiaryRuntimeModule.Current.Raid;
+            if (player == null || raid == null) { AutotestFail(record, "action:far", player == null ? "no_player" : "bestiary_raid_not_open", null, true); return false; }
+            Vector3 from = player.transform.position;
+            float here = raid.DevClearance(from);
+            if (assist) meters = raid.Biome.RecallDistance + 10f;
+            if (assist && here >= meters) return false;
             var candidates = new List<Vector3> { _bestiaryRaidStart };
             foreach (CharacterMainControl character in UnityEngine.Object.FindObjectsOfType<CharacterMainControl>())
-                if (BestiaryRoamAnchor(character, player) && Vector3.Distance(character.transform.position, player.transform.position) <= BestiarySearchRadius)
+                if (BestiaryRoamAnchor(character, player) && Vector3.Distance(character.transform.position, from) <= BestiarySearchRadius)
                     candidates.Add(character.transform.position);
-            Vector3 best = player.transform.position;
-            float bestClearance = -1f;
-            foreach (Vector3 at in candidates)
-            {
-                float clearance = float.MaxValue;
-                foreach (BestiaryMember member in members) clearance = Mathf.Min(clearance, Vector3.Distance(member.Character.transform.position, at));
-                if (clearance > bestClearance) { bestClearance = clearance; best = at; }
-            }
+            Vector3 best;
+            float bestClearance;
+            raid.DevFarthestLanding(from, candidates, out best, out bestClearance);
+            if (assist && bestClearance <= here) return false;
             Vector3 landed;
             string why;
             bool moved = BestiaryTeleportNear(best, 3f, out landed, out why);
-            string metrics = "members=" + members.Count + ",clearance_m=" + bestClearance.ToString("F0", CultureInfo.InvariantCulture) + ",moved=" + (moved ? "true" : why);
-            record.Notes.Add("far:" + metrics);
-            if (!moved) AutotestFail(record, "action:far", why, metrics, false);
-            else if (members.Count > 0 && bestClearance < meters) AutotestFail(record, "action:far", "no_spot_far_enough", metrics, false);
+            Func<float, string> m = v => v >= float.MaxValue ? "none" : v.ToString("F0", CultureInfo.InvariantCulture);
+            string metrics = "candidates=" + candidates.Count + ",clearance_m=" + m(bestClearance) + ",was_m=" + m(here) + ",moved=" + (moved ? "true" : why);
+            record.Notes.Add((assist ? "far_assist:" : "far:") + metrics);
+            if (assist) return moved;
+            if (!moved) AutotestFail(record, "action:far", why, metrics, true);
+            else if (bestClearance < meters) AutotestFail(record, "action:far", "no_spot_far_enough", metrics, true);
+            return moved && bestClearance >= meters;
         }
 
         /// <summary>以主角为伤害来源走官方 Health.Hurt 打倒最近的几只（死亡事件、清点、掉落预算照常结算）。返回打倒了几只。</summary>

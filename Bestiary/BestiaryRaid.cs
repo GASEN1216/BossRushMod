@@ -832,6 +832,38 @@ namespace BossRush
         internal int GarrisonSlots { get { return roster.GarrisonSlots; } }
         internal int HauntCount { get { return haunts != null ? haunts.Count : 0; } }
 
+        /// <summary>某处离本趟活着的百兽志怪最近有多远；一只都没有时是 float.MaxValue。只读。</summary>
+        internal float DevClearance(Vector3 at)
+        {
+            float nearest = float.MaxValue;
+            foreach (Live m in live)
+                if (m.Member != null && m.Member.Alive) nearest = Mathf.Min(nearest, Vector3.Distance(m.Member.Character.transform.position, at));
+            return nearest;
+        }
+
+        /// <summary>
+        /// 全自动「跑远」找落点（只读）：候选是调用方给的几处，再追加本趟玩家所在子场景的刷点；先只看和 from 连通的（A* 同一连通区），
+        /// 挑离活着的百兽志怪最远的一处；都不连通（主角站在台面上，吸不上导航面）时不看连通再挑一遍。
+        /// </summary>
+        internal void DevFarthestLanding(Vector3 from, List<Vector3> candidates, out Vector3 best, out float clearance)
+        {
+            int scene;
+            if (TryPlayerScene(out scene))
+                foreach (BestiaryPoint p in haunts ?? roster.Points)
+                    if (SameScene(p.Scene, scene)) candidates.Add(p.Position);
+            best = from;
+            clearance = -1f;
+            for (int pass = 0; pass < 2 && clearance < 0f; pass++)
+                foreach (Vector3 at in candidates)
+                {
+                    float c = DevClearance(at);
+                    Vector3 landed = at;
+                    if (c <= clearance || (pass == 0 && !SpawnPositionHelper.TryResolveReachableFrom(at, from, 3f, 0f, out landed))) continue;
+                    clearance = c;
+                    best = landed;
+                }
+        }
+
         /// <summary>把这一趟的点数、刷怪与预算情况填进引导快照。只读，不改任何状态。</summary>
         internal void DevObserve(ref BestiaryGuideSnapshot s)
         {

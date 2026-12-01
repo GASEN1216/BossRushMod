@@ -11,7 +11,8 @@ owner 2026-11-30：「百兽志一个全自动验收、一个需要人工的，�
 2. 表的结构：阶段、步骤 id 前缀 BEST_AUTO_、清单编号 M_BESTIARY_NN 必须是 GameplayCoverage.json 里登记的百兽志人工项、
    每步至少一条断言或一张截图、class=shot 的步骤有截图、预算 0–600 秒。
 3. 名字对得上：guide_item 的编号在验收引导的剧本里；enter_raid / enter_arena / raid_open 的群系在 Bestiary.json 里、是官方图、
-   接了环带规则；选择器是槽位名、follower、any 或数据表里的家族 id；guide_verdict 的秒数小于这一步的预算。
+   接了环带规则；选择器是槽位名、follower、any 或数据表里的家族 id（roam / far 辅助不带选择器）；guide_verdict 的秒数小于这一步的预算；
+   等引导 03「跑远了收回」的那一步，等待时要带 far 辅助（2026-12-01 实机：只在开头传一次，新刷的围上来，干等 90 秒）。
 4. 走位顺序：按表的顺序推演主角在哪——enter_* 只能从基地出发，走位 / 打怪 / 刷怪 / 等放招 / 带辅助的等待只能在出击里；
    spawn / ability 的家族必须属于推演到的那张图；language:en 同一步里要换回。
 5. 覆盖：GameplayCoverage.json 的每个百兽志人工项正好一行；证据里的步骤存在、离线证据的文件存在；截图行要有带截图的步骤；
@@ -410,7 +411,7 @@ def check(table, src, ctx):
                         mode, _, selector = args[1].partition(".")
                         if mode not in assists:
                             errors.append(where + "：辅助动作 %s 不在 BestiaryAssist 里" % mode)
-                        if mode not in ("none", "roam") and selector not in SLOT_SELECTORS and selector not in ctx["families"]:
+                        if mode not in ("none", "roam", "far") and selector not in SLOT_SELECTORS and selector not in ctx["families"]:
                             errors.append(where + "：选择器 %s 不是槽位名、follower、any 或家族 id" % selector)
                         if location not in ("raid", "arena"):
                             errors.append(where + "：带辅助的等待只能在出击里：" + action)
@@ -531,6 +532,11 @@ def check(table, src, ctx):
     for gid in sorted(NOT_AUTOMATED):
         if gid in used_guide:
             errors.append("%s 已经进了全自动表，从 NOT_AUTOMATED 里删掉" % gid)
+    # 03「跑远了收回」：开头传一次不够，新刷的会围上来；等待时每隔几秒再甩开（BestiaryAssist 的 far）。
+    for step in table.get("steps", []):
+        actions = step.get("actions") or []
+        if "guide_item:03" in actions and not any(a.startswith("guide_verdict:") and a.split(":")[2:3] == ["far"] for a in actions):
+            errors.append("步骤 %s 等引导 03（跑远了收回）时要带 far 辅助：guide_verdict:<秒>:far" % step.get("id"))
     # 7. 机制库 A 档
     if not mech_ids:
         errors.append("没能从 %s 读出 Ids" % JUDGE)
@@ -673,6 +679,8 @@ PROBES = [
     ("不回基地就切图", drop_action("BEST_AUTO_ARENA_RESUME", "return_base")),
     ("选择器写错", replace_action("BEST_AUTO_GZ_CALL", "guide_verdict:240:hurt.night", "guide_verdict:240:hurt.nite")),
     ("辅助动作写错", replace_action("BEST_AUTO_GZ_ROUT", "guide_verdict:240:kill.elite", "guide_verdict:240:smash.elite")),
+    ("收回等待不再甩开", replace_action("BEST_AUTO_GZ_RECALL", "guide_verdict:90:far", "guide_verdict:90")),
+    ("甩开的辅助没人分派", edit_source(BESTIARY, 'case "far": return BestiaryFar(record, 0f, true);', "")),
     ("等待超过预算", replace_action("BEST_AUTO_GZ_FIRST_SPAWN", "guide_verdict:90", "guide_verdict:200")),
     ("换英文不换回", drop_action("BEST_AUTO_GZ_ENGLISH", "language:restore")),
     ("截图步骤没截图", drop_action("BEST_AUTO_GZ_LOOKS", "shot:gz_family_looks:world")),
