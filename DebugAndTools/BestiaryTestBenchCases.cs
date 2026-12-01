@@ -11,21 +11,27 @@
 // - 走法与词条经 BestiaryRaid.DevTriggerMechanic（与全自动 bestiary_trigger 同一个入口、同样的配套：分裂 / 自爆 / 亡语打倒、
 //   缩壳连打四下、闻声先放一声枪响、爆头用爆头打倒、骨折核到后从主角身上摘掉），判机制计数（DevMechanicUses）。
 // - 世界事件、岚潮、天气、小动物、地图 Boss 走各自现成的 Dev 入口；改过的开关登记 bench.AddRestore，关面板时还原。
-// 不在本图的家族只列信息：跨群系刷怪要改出击的家族表与几处按家族下标排的表，测试台不做，去那个群系出击再测。
+// 不在本图的家族不跨群系刷：群系页、家族页给一个「去这张图」；巢穴主另有「传送到巢穴附近」；包抄先凑队再测。
+//   这三样在 BestiaryTestBenchTravel.cs（同一个 partial 类）。
 // ============================================================================
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using Duckov.Weathers;
+using Pathfinding;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
-    internal static class BestiaryTestBenchCases
+    internal static partial class BestiaryTestBenchCases
     {
         private const float SpawnMeters = 28f, PullMeters = 7f, SpawnRetrySeconds = 2f;
-        private const int CritterBatch = 3;
-        private const string SharedBiome = "all";
+        private const int CritterBatch = 3, FlankPack = 3;
+        private const string SharedBiome = "all", WarehouseBiome = "Warehouse", TidegateBiome = "Tidegate", SkyIslandBiome = "SkyIsland",
+            LastShiftBiome = "LastShift";
 
         // ---------------- 首页 ----------------
 
@@ -37,6 +43,7 @@ namespace BossRush
                 TitleEn = "Bestiary test bench",
                 InfoCn = "按群系找到怪，点进去逐项测。√ 自动判通过，× 不通过（下面一行是原因），［看］的项放完停下等你按通过 / 不通过。只用测试档。",
                 InfoEn = "Find a family by biome and test it item by item. √ auto pass, × fail (reason below); [look] items stop for your Pass / Fail. Test saves only.",
+                Reload = () => Home(bench),
             };
             page.Links.Add(Link("通用：物品、无敌、世界事件、岚潮、天气、地图 Boss", "General: items, god mode, world events, storm surge, weather, map boss",
                 () => General(bench)));
@@ -49,10 +56,10 @@ namespace BossRush
                 bool isHere = string.Equals(b.Id, here, StringComparison.Ordinal);
                 page.Links.Add(Link((isHere ? "★ " : string.Empty) + b.NameCN + (isHere ? "（本图）" : string.Empty) + " · " + count + " 种",
                     (isHere ? "★ " : string.Empty) + b.NameEN + (isHere ? " (this map)" : string.Empty) + " · " + count,
-                    () => Biome(b.Id, b.NameCN, b.NameEN)));
+                    () => Biome(bench, b.Id, b.NameCN, b.NameEN)));
             }
             page.Links.Add(Link("全图共用 · " + FamiliesOf(SharedBiome).Count + " 种", "Shared by every map · " + FamiliesOf(SharedBiome).Count,
-                () => Biome(SharedBiome, "全图共用", "Shared by every map")));
+                () => Biome(bench, SharedBiome, "全图共用", "Shared by every map")));
             return page;
         }
 
@@ -73,40 +80,52 @@ namespace BossRush
 
         // ---------------- 群系与家族 ----------------
 
-        private static BenchPage Biome(string biomeId, string nameCn, string nameEn)
+        private static BenchPage Biome(BestiaryTestBench bench, string biomeId, string nameCn, string nameEn)
         {
             bool here = Spawnable(biomeId);
+            BestiaryBiome travel = here ? null : Travelable(biomeId);
             List<BestiaryFamily> families = FamiliesOf(biomeId);
             var page = new BenchPage
             {
                 TitleCn = nameCn,
                 TitleEn = nameEn,
                 InfoCn = here ? "点名字进去逐项测；下面每家一条「刷一只」，可整页依次刷。"
-                    : "不在本图，只能看信息。刷怪和放招要在「" + nameCn + "」出击时测。",
+                    : travel != null ? "不在本图。点下面「去「" + nameCn + "」」直接过去，到了这页换成能测的按钮。"
+                    : "不在百兽志开着的出击里：进任意正常出击后再测。",
                 InfoEn = here ? "Open a family to test it; below, one \"spawn\" per family, or run them all."
-                    : "Not this map: info only. Spawn and cast tests need a raid in " + nameEn + ".",
+                    : travel != null ? "Not this map. Use \"Go to " + nameEn + "\" below; this page turns into test buttons when you arrive."
+                    : "Not in a raid with the Bestiary open: enter any normal raid first.",
+                Reload = () => Biome(bench, biomeId, nameCn, nameEn),
             };
             foreach (BestiaryFamily family in families)
             {
                 BestiaryFamily f = family;
-                page.Links.Add(Link(SlotCn(f.Slot) + " · " + f.NameCN, SlotEn(f.Slot) + " · " + f.NameEN, () => Family(f, here)));
+                page.Links.Add(Link(SlotCn(f.Slot) + " · " + f.NameCN, SlotEn(f.Slot) + " · " + f.NameEN, () => Family(bench, f)));
             }
+            if (travel != null) page.Cases.Add(TravelCase(bench, travel));
             if (here)
                 foreach (BestiaryFamily family in families) page.Cases.Add(SpawnCase(family));
             return page;
         }
 
-        private static BenchPage Family(BestiaryFamily f, bool here)
+        private static BenchPage Family(BestiaryTestBench bench, BestiaryFamily f)
         {
+            bool here = Spawnable(f.Biome);
+            BestiaryBiome travel = here ? null : Travelable(f.Biome);
             BestiaryAbility a = BestiaryAbilityRules.Find(f.Ability);
             var page = new BenchPage
             {
                 TitleCn = SlotCn(f.Slot) + " · " + f.NameCN,
                 TitleEn = SlotEn(f.Slot) + " · " + f.NameEN,
-                InfoCn = Info(f, a, true) + (here ? string.Empty : "\n不在本图，去这个群系出击再测。"),
-                InfoEn = Info(f, a, false) + (here ? string.Empty : "\nNot this map: test it in a raid there."),
+                InfoCn = Info(f, a, true) + (here ? string.Empty : travel != null ? "\n不在本图：点下面「去」直接过去，到了换成能测的按钮。" : "\n进任意正常出击后再测。"),
+                InfoEn = Info(f, a, false) + (here ? string.Empty : travel != null ? "\nNot this map: use \"Go\" below; test buttons appear on arrival." : "\nEnter any normal raid first."),
+                Reload = () => Family(bench, f),
             };
-            if (!here) return page;
+            if (!here)
+            {
+                if (travel != null) page.Cases.Add(TravelCase(bench, travel));
+                return page;
+            }
             page.Cases.Add(SpawnCase(f));
             page.Cases.Add(PullCase(f));
             page.Cases.Add(LookCase(f));
@@ -118,17 +137,30 @@ namespace BossRush
             BestiaryGait gait = BestiaryMechanicRules.FindGait(f.Gait);
             BestiaryMechanic gaitMech = BestiaryMechanicJudge.Parse(f.Gait);
             if (gaitMech == BestiaryMechanic.Mimic || f.Slot == BestiarySlot.Mimic) page.Cases.Add(MimicCase());
-            if (gaitMech != BestiaryMechanic.None && gait != null) page.Cases.Add(MechanicCase(f, gaitMech, "走法", "Gait", gait.NameCN, gait.NameEN));
+            if (gaitMech != BestiaryMechanic.None && gait != null) AddMechanic(page, f, gaitMech, "走法", "Gait", gait.NameCN, gait.NameEN);
             if (gait != null && f.Gait != BestiaryMechanicRules.DefaultGait) page.Cases.Add(GaitLookCase(f, gait));
             foreach (string id in f.Affixes)
             {
                 BestiaryMechanic mech = BestiaryMechanicJudge.Parse(id);
                 BestiaryAffix affix = BestiaryMechanicRules.FindAffix(id);
                 if (mech == BestiaryMechanic.None || affix == null) continue;
-                page.Cases.Add(MechanicCase(f, mech, "词条", "Affix", affix.NameCN, affix.NameEN));
+                AddMechanic(page, f, mech, "词条", "Affix", affix.NameCN, affix.NameEN);
             }
+            if (f.Slot == BestiarySlot.Lair) page.Cases.Add(LairCase(f));
             page.Cases.Add(KillCase(f));
             return page;
+        }
+
+        /// <summary>包抄要前排同伴，单独凑队（自动判 + 看样子）；其余机制一条当场触发。</summary>
+        private static void AddMechanic(BenchPage page, BestiaryFamily f, BestiaryMechanic mech, string kindCn, string kindEn, string nameCn, string nameEn)
+        {
+            if (mech == BestiaryMechanic.Flank)
+            {
+                page.Cases.Add(FlankCase(f, kindCn, kindEn, nameCn, nameEn, false));
+                page.Cases.Add(FlankCase(f, kindCn, kindEn, nameCn, nameEn, true));
+                return;
+            }
+            page.Cases.Add(MechanicCase(f, mech, kindCn, kindEn, nameCn, nameEn));
         }
 
         private static string Info(BestiaryFamily f, BestiaryAbility a, bool zh)
@@ -763,6 +795,21 @@ namespace BossRush
                 if (d < bestD) { bestD = d; best = m; }
             }
             return best;
+        }
+
+        /// <summary>这一家活着的，按离主角由近到远。</summary>
+        private static List<BestiaryMember> Members(string familyId)
+        {
+            CharacterMainControl player = CharacterMainControl.Main;
+            var list = new List<BestiaryMember>();
+            foreach (BestiaryMember m in UnityEngine.Object.FindObjectsOfType<BestiaryMember>())
+                if (m != null && m.Alive && !m.Down && m.Character != null && string.Equals(m.FamilyId, familyId, StringComparison.Ordinal)) list.Add(m);
+            if (player != null)
+            {
+                Vector3 at = player.transform.position;
+                list.Sort((a, b) => (a.Character.transform.position - at).sqrMagnitude.CompareTo((b.Character.transform.position - at).sqrMagnitude));
+            }
+            return list;
         }
 
         private static float Distance(BestiaryMember m)

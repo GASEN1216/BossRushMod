@@ -76,6 +76,8 @@ namespace BossRush
         internal string InfoCn, InfoEn;
         internal readonly List<BenchLink> Links = new List<BenchLink>();
         internal readonly List<BenchCase> Cases = new List<BenchCase>();
+        /// <summary>按当前状态重建这一页（进了别的图、回到这一页时：只列信息的换成能测的按钮，★ 本图标记跟着换）。</summary>
+        internal Func<BenchPage> Reload;
     }
 
     internal sealed class BenchLink
@@ -118,7 +120,7 @@ namespace BossRush
         private BenchRun current;
         private float probeTimer, statusTimer;
         private string runDir, logPath;
-        private bool collapsed;
+        private bool collapsed, refreshPending;
 
         // ---------------- 开关 ----------------
 
@@ -177,6 +179,11 @@ namespace BossRush
             {
                 probeTimer = ProbeSeconds;
                 TickRun();
+            }
+            if (refreshPending)
+            {
+                refreshPending = false;
+                RefreshPages();
             }
             statusTimer -= Time.unscaledDeltaTime;
             if (statusTimer <= 0f && visible)
@@ -343,6 +350,12 @@ namespace BossRush
             WriteResults();
         }
 
+        /// <summary>下一帧（判完当前这一项之后）按当前状态重建整个页面栈。</summary>
+        internal void RequestRefresh()
+        {
+            refreshPending = true;
+        }
+
         /// <summary>面板上方的一行提示（不算结论），也进日志。</summary>
         internal void Note(string text)
         {
@@ -447,9 +460,25 @@ namespace BossRush
         {
             if (stack.Count <= 1) return;
             stack.RemoveAt(stack.Count - 1);
-            // 回到首页时重建：开面板后才进图的，★ 本图标记跟着换。
-            if (stack.Count == 1) stack[0] = BestiaryTestBenchCases.Home(this);
+            stack[stack.Count - 1] = Rebuilt(stack[stack.Count - 1]);
             ShowTop();
+        }
+
+        private void RefreshPages()
+        {
+            for (int i = 0; i < stack.Count; i++) stack[i] = Rebuilt(stack[i]);
+            ShowTop();
+        }
+
+        private BenchPage Rebuilt(BenchPage page)
+        {
+            if (page == null || page.Reload == null) return page;
+            try { return page.Reload() ?? page; }
+            catch (Exception e)
+            {
+                Note("重建页面失败 " + page.TitleCn + "：" + e.GetType().Name + " " + e.Message);
+                return page;
+            }
         }
 
         private void ShowTop()

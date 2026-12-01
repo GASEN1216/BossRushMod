@@ -21,9 +21,11 @@ DebugAndTools/BestiaryTestGuideJudges.cs 测；提示条显隐的语义由 Persi
 6. F3 区的验收按钮只有两个（全自动一个、人工引导一个，开引导、结束引导都经后者）；调用点把 close 传进去（开引导时关掉菜单）。
    6b. 两个验收按钮下面挂测试工具 BuildTestKit（owner 2026-12-01）：五个按钮，发东西经动态注册表 + 官方 SendToPlayer、按号段整段发，
    刷怪只走 DevSpawnFamily（照挡上限），不碰全自动与引导的入口；第五个开 / 关左侧测试台（全自动在跑时不开）。
-   6c. 测试台 BestiaryTestBench / BestiaryTestBenchCases（owner 2026-12-01）整份 Dev；刷怪只走 DevSpawnFamily，招式只走 DevCastAbility，
+   6c. 测试台 BestiaryTestBench / BestiaryTestBenchCases / BestiaryTestBenchTravel（owner 2026-12-01）整份 Dev；刷怪只走 DevSpawnFamily，招式只走 DevCastAbility，
    走法与词条只走 DevTriggerMechanic（与全自动同一入口），不直接造角色；改过的 Dev 开关登记 AddRestore；鼠标在面板上时才经官方
    InputManager.DisableInput 挡输入；起跑、结论、结束都写日志与 results.tsv / summary.md；登记在 PersistentHudVisibilityGuard 常驻清单。
+   「去这张图」只走现成入口：回基地 LoadBaseScene、官方图 SceneLoader.LoadScene（同全自动 enter_raid）、潮闸镇经 Dev 专用的
+   TidegateRuntimeModule.DevBoard（同竹筏交互的会话入口与光照委托）、天空岛 / 末班编组站经各自 Session.Enter；包抄先凑队再对后排触发。
 7. 百兽志出击状态里给引导用的只读访问器都在 #if BOSSRUSH_DEV 里。快照的每个字段都有人填，判据读到的不会是没人写的默认值：
    填的地方有三处，任一处填了就算——引导的 Observe、BestiaryRaid.DevObserve（刷怪、槽位）、BestiaryEcology.DevObserve（带队与习性
    次数）；生态那份只有在 BestiaryRaid.DevObserve 或引导的 Observe 里被调到时才算数。别的图张数（OtherBiomesSeen）由引导在
@@ -53,8 +55,10 @@ ECOLOGY = "Bestiary/BestiaryEcology.cs"
 MODULE = "Bestiary/BestiaryRuntimeModule.cs"
 BENCH = "DebugAndTools/BestiaryTestBench.cs"
 BENCH_CASES = "DebugAndTools/BestiaryTestBenchCases.cs"
+BENCH_TRAVEL = "DebugAndTools/BestiaryTestBenchTravel.cs"
 BREED = "Bestiary/Mechanics/BestiaryRaidBrood.cs"
 ABILITIES = "Bestiary/BestiaryEcologyAbilities.cs"
+TIDEGATE = "Tidegate/TidegateRuntimeModule.cs"
 HUD_GUARD = "tests/PersistentHudVisibilityGuard.py"
 FIXTURE = "tests/fixtures/BestiaryRules/BestiaryRules.csproj"
 COVERAGE = "Assets/Data/GameplayCoverage.json"
@@ -200,13 +204,13 @@ def first_statement(body):
 
 def main():
     errors = []
-    sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE, BENCH, BENCH_CASES, BREED, ABILITIES)}
+    sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE, BENCH, BENCH_CASES, BENCH_TRAVEL, BREED, ABILITIES, TIDEGATE)}
     # 生态那份由另一条线在写：还没有文件时按空源码处理，靠它填的字段会在第 7 节报没人填。
     sources[ECOLOGY] = read(ECOLOGY) if (ROOT / ECOLOGY).exists() else ""
     guide, judges, overlay, controls = sources[GUIDE], sources[JUDGES], sources[OVERLAY], sources[CONTROLS]
 
     # 1. 整份 Dev；判据纯。
-    for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, BENCH, BENCH_CASES):
+    for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, BENCH, BENCH_CASES, BENCH_TRAVEL):
         src = sources[rel]
         regions = dev_regions(src)
         stripped = src.strip()
@@ -430,9 +434,10 @@ def main():
         if re.search(r"\b(?:Spawn|SpawnFollower|CreateCharacterAsync)\s*\(", spawn.replace("DevSpawnFamily(", "")):
             errors.append("%s 不许绕开 DevSpawnFamily 直接造角色" % sig)
     # 6c. 测试台：只走现成的 Dev 入口，开关可还原，挡输入只在鼠标在面板上时，日志齐全，常驻清单有登记。
-    bench, cases = sources[BENCH], sources[BENCH_CASES]
+    # 页面与测试项分在同一 partial 类的两份文件里（行数预算），按一份看。
+    bench, cases = sources[BENCH], sources[BENCH_CASES] + "\n" + sources[BENCH_TRAVEL]
     if re.search(r"\b(?:CreateCharacterAsync|SpawnFollower|SetTeam)\s*\(", cases) or re.search(r"(?<!\w)Spawn\s*\(", cases):
-        errors.append("%s 不许直接造角色或改阵营：刷怪只走 BestiaryRaid.DevSpawnFamily" % BENCH_CASES)
+        errors.append("%s / %s 不许直接造角色或改阵营：刷怪只走 BestiaryRaid.DevSpawnFamily" % (BENCH_CASES, BENCH_TRAVEL))
     for token in ("raid.DevSpawnFamily(f.Id, SpawnMeters)", "raid.DevCastAbility(r.Member, player)", "raid.DevTriggerMechanic(mech, m, player)"):
         if token not in cases:
             errors.append("%s 缺 %s（刷怪、放招、触发机制都走现成的 Dev 入口）" % (BENCH_CASES, token))
@@ -454,6 +459,19 @@ def main():
             errors.append("%s 的 DevCastAbility 要在 #if BOSSRUSH_DEV 里" % rel)
     if '"DebugAndTools/BestiaryTestBench.cs"' not in raw(HUD_GUARD):
         errors.append("测试台要登记在 %s 的常驻清单（跟随官方 HUD 显隐与暂停）" % HUD_GUARD)
+    travel = body_of(cases, "private static IEnumerator Travel(BestiaryTestBench bench, BestiaryBiome biome, TravelState t)") or ""
+    for token in ("SceneLoader.Instance.LoadBaseScene(null, true)", "LevelManager.loadLevelBeaconIndex = map.beaconIndex;",
+                  "SceneLoader.Instance.LoadScene(map.sceneID, null, true)", "TidegateRuntimeModule.DevBoard(report)",
+                  "SkyIslandSession.Enter(bench.Host, report)", "LastShiftSession.Enter(bench.Host, report)"):
+        if token not in travel:
+            errors.append("测试台「去这张图」要走现成入口，缺 %s" % token)
+    if "raid.DevTriggerMechanic(BestiaryMechanic.Flank, pack[i], player)" not in cases:
+        errors.append("测试台的包抄要凑队后对后排经 DevTriggerMechanic 触发")
+    tide = sources[TIDEGATE]
+    board_at = tide.find("internal static string DevBoard(Action<string, bool> report)")
+    board = body_of(tide, "internal static string DevBoard(Action<string, bool> report)") or ""
+    if board_at < 0 or not inside_dev(tide, board_at) or "TidegateSession.Enter(module.owner, report, module.PrepareRaidLighting);" not in board:
+        errors.append("%s 的 DevBoard 要在 #if BOSSRUSH_DEV 里，并走竹筏交互同一个会话入口与光照委托" % TIDEGATE)
 
     auto_jump = body_of(guide, "internal bool AutoJump(string id)") or ""
     if "StartStep(i);" not in auto_jump:
