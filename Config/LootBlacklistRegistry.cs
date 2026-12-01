@@ -35,6 +35,12 @@ namespace BossRush
             if (blacklistIds == null || blacklistIds.Length == 0)
             {
                 blacklistIds = CreateFallbackBlacklistIds();
+                // 鸭科夫百兽志 225 件只从百兽志的掉落、配方与旗帜进度出，不进许愿台、日报与各类品质池。
+                // 号段由常量算出（BestiaryItemIdsGuard 不许在别处写死 500xxx），JSON 里照常逐个列出。
+                for (int id = BestiaryItemIds.First; id <= BestiaryItemIds.Last; id++)
+                {
+                    _blacklist.Add(id);
+                }
             }
 
             foreach (int id in blacklistIds)

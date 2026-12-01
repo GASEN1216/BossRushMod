@@ -356,19 +356,53 @@ def main():
                             ('[HarmonyPatch(typeof(CraftingManager),"IsFormulaUnlocked")]', "解锁查询后置挂在官方 IsFormulaUnlocked"),
                             ('[HarmonyPatch(typeof(FormulasRegisterView),"OnSubmitButtonClicked")]', "登记前置挂在官方登记按钮")):
         require(target in blueprint_compact, "[配方] " + message)
+    # 2026-12-01 百兽志 P3：配方迁进表驱动的配方注册表（Integration/Bestiary/CraftingRecipeRegistry.cs），祝融是第一条。
+    # 三个补丁体改按注册表分派；祝融那一条的解锁 / 登记事务、告警原句与追加 / 撤回语义逐字不变（夹具 BestiaryItems 的 RecipeRegistry 段对照旧实现）。
     require(ordered(body_of(blueprint, "private static bool Prefix(string formulaID)"),
-                    ["if(formulaID!=ZhurongBlueprint.FormulaId)returntrue;",
-                     "!ZhurongMingQuest.TryUnlockFormula())Debug.LogWarning(", "returnfalse;"]),
-            "[配方] 本配方只写 Mod 分槽事实，其他配方原样放行")
+                    ["CraftingReciperecipe=CraftingRecipeRegistry.Find(formulaID);", "if(recipe==null)returntrue;",
+                     "!recipe.TryUnlock()))Debug.LogWarning(recipe.LogPrefix+recipe.UnlockFailedWarning);", "returnfalse;"]),
+            "[配方] 注册表里的配方只写 Mod 事实，其他配方原样放行")
     require(ordered(body_of(blueprint, "private static void Postfix(string value, ref bool __result)"),
-                    ["if(__result||value!=ZhurongBlueprint.FormulaId)return;", "ZhurongMingQuest.FormulaUnlocked;"]),
+                    ["if(__result)return;", "CraftingReciperecipe=CraftingRecipeRegistry.Find(value);", "if(recipe==null)return;",
+                     "__result=CraftingManager.Instance!=null&&recipe.IsUnlocked();"]),
             "[配方] 解锁状态按 Mod 已提交事实回答")
     prefix = body_of(blueprint, "private static bool Prefix(FormulasRegisterView __instance)")
-    require(ordered(prefix, ["if(blueprint==null||blueprint.TypeID!=ZhurongBlueprint.TypeId)returntrue;",
-                             "if(ZhurongMingQuest.FormulaUnlocked)returnfalse;",
-                             "ZhurongMingQuest.TryRegisterBlueprint(__instance,slot,blueprint)", "ShowSuccess(__instance);", "returnfalse;"])
+    require(ordered(prefix, ["recipe=blueprint!=null?CraftingRecipeRegistry.FindByBlueprint(blueprint.TypeID):null;",
+                             "if(recipe==null||recipe.TryRegisterBlueprint==null)returntrue;",
+                             "if(recipe.IsUnlocked())returnfalse;", "CraftingRecipeRegistry.EnsureInjected(recipe.Id);",
+                             "CraftingRecipeRegistry.IsInjected(recipe.Id)&&recipe.TryRegisterBlueprint(__instance,slot,blueprint)",
+                             "ShowSuccess(__instance,recipe.ResultTypeId);", "returnfalse;"])
             and prefix.endswith("returnfalse;"),
-            "[配方] 官方登记只拦本蓝图，保存成功才调用官方反馈")
+            "[配方] 官方登记只拦注册表里的蓝图，保存成功才调用官方反馈")
+    entry = body_of(blueprint, "internal static CraftingRecipe Entry()")
+    for token, message in (("Id=ZhurongBlueprint.FormulaId,", "配方号"), ("Build=Build,", "同一个 Build()"),
+                           ("IsUnlocked=()=>ZhurongMingQuest.FormulaUnlocked,", "解锁事实读本槽"),
+                           ("TryUnlock=ZhurongMingQuest.TryUnlockFormula,", "直接解锁走本槽事务"),
+                           ('UnlockFailedWarning="配方登记没写进本槽存档，喷火器配方仍未解锁；交过任务的话小明货架会补一张蓝图",', "告警原句"),
+                           ('ListMissingWarning="官方配方表字段list不在了，喷火器配方未登记",', "缺字段告警原句"),
+                           ("IsAvailable=null,", "随时可进表"), ("BlueprintTypeId=ZhurongBlueprint.TypeId,", "按蓝图找到这一条"),
+                           ("TryRegisterBlueprint=ZhurongMingQuest.TryRegisterBlueprint,", "登记走本槽资产事务"),
+                           ("ResultTypeId=ZhurongConfig.TypeId,", "横幅显示喷火器")):
+        require(token in entry, "[配方] 注册表条目：" + message)
+    for name, call in (("internal static void EnsureInjected()", "CraftingRecipeRegistry.EnsureInjected(ZhurongBlueprint.FormulaId);"),
+                       ("internal static void Remove()", "CraftingRecipeRegistry.Remove(ZhurongBlueprint.FormulaId);")):
+        require(body_of(blueprint, name) == call, "[配方] " + name + " 只转发注册表，不另存第二份状态")
+    require("ListField" not in blueprint_compact and "injectedInto" not in blueprint_compact,
+            "[配方] 追加 / 撤回状态只在注册表里，祝融文件不留第二份")
+    registry = read("Integration/Bestiary/CraftingRecipeRegistry.cs") or ""
+    built_ins = body_of(registry, "private static void EnsureBuiltIns()")
+    require(ordered(built_ins, ["if(builtIns)return;", "builtIns=true;", "Register(ZhurongFormula.Entry());", "BestiaryRecipes.Entries();"]),
+            "[配方] 祝融是注册表第一条")
+    inject = body_of(registry, "internal static void EnsureInjected(string id)")
+    require(ordered(inject, ["if(id==null||InjectedInto.ContainsKey(id))return;", "CraftingFormulaCollection.Instance;",
+                             'ListField.GetValue(collection)asList<CraftingFormula>', "if(!FieldWarned.Contains(WarnKey(recipe)))Debug.LogWarning(recipe.LogPrefix+recipe.ListMissingWarning);", "FieldWarned.Add(WarnKey(recipe));",
+                             "if(list[i].id!=id)continue;", "InjectedInto[id]=collection;", "list.Add(recipe.Build());", "InjectedInto[id]=collection;",
+                             'ModBehaviour.DevLog(recipe.LogPrefix+"登记配方失败:"+e.Message);']),
+            "[配方] 注册表追加：表就绪才追加一次，已有同号只记表，缺字段只告警一次")
+    remove = body_of(registry, "internal static void Remove(string id)")
+    require(ordered(remove, ["InjectedInto.Remove(id);", "FieldWarned.Remove(WarnKey(recipe));", "if(collection==null||ListField==null)return;",
+                             "list.RemoveAll(f=>f.id==id);", '"撤回配方失败:"+e.Message']),
+            "[配方] 注册表撤回只撤这一条")
     register = body_of(quest, "internal static bool TryRegisterBlueprint(FormulasRegisterView view, Slot submitSlot, Item blueprint)")
     require(ordered(register, ["OfficialQuestItems.AssetCollector(false);", "submitSlot.Unplug();",
                                "value.persistence.TryCommitBlueprint(registered,collectAssets);", "if(!saved)returnfalse;",

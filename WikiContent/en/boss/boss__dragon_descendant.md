@@ -50,3 +50,8 @@
 - Infinite Hell: eligible for weighted draws from wave 1.
 - Faction War, Blood Hunt: max 1 per session.
 - Black Market Duck Cup: at most one per team, 1500 power, health not scaled, no ground blast.
+
+### Meeting It in Maps
+- After the Storm Surge it appears **outside the cave mouth in Ground Zero**: there 30% of raids, and marked on the map from the start when present.
+- Its signature drop comes at most once per in-game day from map kills; later kills that day give normal loot and 3 Storm Crystals.
+- You'll meet at most one such boss per raid.

@@ -336,6 +336,384 @@
     1
    ],
    "note": "owner 实机确认良好，保留原姿态作为参考，不自动改写。"
+  },
+  {
+   "baseName": "BestiaryReedHat_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryReedHat_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.16,
+    0
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    4.51e-05,
+    -6.47e-05,
+    1.35e-05
+   ],
+   "meshSize": [
+    0.9000063,
+    0.4299581,
+    0.9186301
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "斗笠：尺寸对照官方草帽（宽 0.80、高 0.43、下沿 y≈-0.08），锥形帽腔比平顶草帽窄，整体比草帽再高 0.02；帽檐压在额头上方。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryForkliftCap_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryForkliftCap_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.18,
+    0.12
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    -0.000137,
+    3.78e-05,
+    0.00017
+   ],
+   "meshSize": [
+    0.6601425,
+    0.5595797,
+    0.8947452
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "叉车安全帽：对照官方鸭舌帽（宽 0.60、下沿 y≈-0.05、前沿帽檐让包围盒前移 0.13），安全帽更高更厚，宽 0.66、下沿约 -0.10；帽檐约 0.24 伸在前面，前移 0.12 让帽壳居中。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryTrackwalkerCap_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryTrackwalkerCap_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.14,
+    0.12
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    -4.23e-05,
+    -2.32e-05,
+    0.0001402
+   ],
+   "meshSize": [
+    0.6199067,
+    0.3889687,
+    0.7963579
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "巡道员大檐帽：与官方鸭舌帽同口径（宽 0.62、高 0.39、深 0.80，官方 0.60 / 0.37 / 0.81，中心 y 0.14、z 0.13）。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryScarecrowHood_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryScarecrowHood_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.14,
+    0
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    -2.06e-05,
+    -2.27e-05,
+    3.94e-05
+   ],
+   "meshSize": [
+    0.95004,
+    0.8071347,
+    0.7084686
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "稻草人头套（麻袋罩头 + 草帽）：对照官方兜帽（下沿 y≈-0.23）；带草帽檐宽 0.95，麻袋下沿约 -0.26 盖住整个头。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryFrogmanMask_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryFrogmanMask_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    -0.07,
+    0.05,
+    0.04
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    -9.66e-05,
+    -0.0005028,
+    -0.0001595
+   ],
+   "meshSize": [
+    0.8501781,
+    0.6518838,
+    0.875396
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "蛙人面罩：通气管在面罩右侧（正面看）伸出约 0.14，包围盒中心偏向通气管一侧（Unity 导入镜像 X，管子在 -X），挪 -0.07 让面罩主体居中；面窗朝前、带子绕后脑。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryHazmatMask_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryHazmatMask_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.04,
+    0.03
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    0.0001005,
+    0.0002321,
+    3.81e-05
+   ],
+   "meshSize": [
+    0.7198308,
+    0.6900981,
+    0.9686098
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "防化面具：滤罐在前下方、头带在后，按面具主体居中；宽 0.72 对照官方全盔（0.57–0.68）稍大。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryWhiteBearHood_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryWhiteBearHood_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.11,
+    0.05
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    -4.9e-05,
+    -0.0002675,
+    -0.0002615
+   ],
+   "meshSize": [
+    0.8499689,
+    0.6913357,
+    0.7263171
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "白熊头套：张开的熊嘴露脸，尺寸与中心对照官方舞狮头（宽 0.79、高 0.69、深 0.87，中心 y 0.11、z 0.07）。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryInsulatedRainHat_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryInsulatedRainHat_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.06,
+    -0.08
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    6.33e-05,
+    0.0001759,
+    0.000213
+   ],
+   "meshSize": [
+    0.7799603,
+    0.7528057,
+    0.9689219
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "保暖雨帽：后披片垂到脑后让包围盒中心后移，后移 0.08 让帽腔居中；帽檐落在额头，系带垂到下巴。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryCloudSilkHeadscarf_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryCloudSilkHeadscarf_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.12,
+    -0.18
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    -1.31e-05,
+    5.11e-05,
+    -0.0001714
+   ],
+   "meshSize": [
+    0.6600138,
+    0.4150658,
+    1.0221238
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "云丝头巾：一圈缠头、两条尾巴拖在脑后；环在包围盒前部（环深约 0.66、全长 1.02），后移 0.18 让环套在头上、落在额头高度。 2026-12-01 首版，未实机，待 owner 试戴。"
   }
  ]
 }

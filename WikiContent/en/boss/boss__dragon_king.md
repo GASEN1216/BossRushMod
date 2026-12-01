@@ -80,3 +80,8 @@
 - Infinite Hell: eligible for weighted draws from wave 1.
 - Faction War, Blood Hunt: does not appear.
 - Black Market Duck Cup: at most one per team, 2000 power, triple health; during "My child, protect me!" opponents switch to the Descendant, and the Lord falls with it.
+
+### Meeting It in Maps
+- After the Storm Surge it appears in the **Storm Zone**, once you've beaten the Dragon Descendant in a map: there 30% of raids, and marked on the map from the start when present.
+- Its signature drop comes at most once per in-game day from map kills; later kills that day give normal loot and 3 Storm Crystals.
+- You'll meet at most one such boss per raid.

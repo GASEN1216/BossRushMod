@@ -37,6 +37,12 @@ internal static class Program
     }
     private static bool Allowed() { CharacterMainControl player; Scene scene; return FieldAdventureSupport.TryGetRaid(owner,out player,out scene); }
     private static void Reject(Action mutation, string label) { Reset(); mutation(); Check(!Allowed(),label); }
+    private static void ModReject(Action mutation, string label)
+    {
+        Reset(); LevelManager.Instance.gameObject.scene=Scene("TidegateRaid",21); mutation();
+        CharacterMainControl player; Scene scene; string id;
+        Check(!FieldAdventureSupport.TryGetModRaid(owner,out player,out scene,out id) && id==null,label);
+    }
     private static void Main()
     {
         Reset();
@@ -75,6 +81,23 @@ internal static class Program
             "world objects belong to visible subscene while raid quota belongs to level owner");
         MultiSceneCore.ActiveSubScene=new Scene { name="OldInterior",handle=12,isLoaded=false };
         Check(FieldAdventureSupport.TryGetRaid(owner,out actual,out actualScene) && actualScene.handle==10,"unloaded child never receives objects");
+        // 百兽志 P7（计划 6.7）：三张 Mod 图的并列判据和 TryGetRaid 走同一道门槛，场景按各图身份认，认出来时给身份的 sceneID。
+        Reset(); string modId;
+        Check(!FieldAdventureSupport.TryGetModRaid(owner,out actual,out actualScene,out modId) && modId==null && actual==null,"ordinary raid is not a Mod raid");
+        foreach (string[] pair in new[] { new[] { "TidegateRaid", "BossRush_Tidegate" }, new[] { "LastShiftYardRaid", "BossRush_LastShiftYard" }, new[] { "SkyIslandRaid", "BossRush_SkyIsland" } })
+        {
+            Reset(); LevelManager.Instance.gameObject.scene=Scene(pair[0],21);
+            Check(FieldAdventureSupport.TryGetModRaid(owner,out actual,out actualScene,out modId) && modId==pair[1] && actualScene.handle==21 && actual==CharacterMainControl.Main,
+                "Mod raid recognised by its identity: " + pair[0]);
+        }
+        ModReject(()=>LevelManager.Instance.IsBaseLevel=true,"Mod raid shares the base gate");
+        ModReject(()=>LevelManager.Instance.IsRaidMap=false,"Mod raid shares the raid-map gate");
+        ModReject(()=>SceneLoader.IsSceneLoading=true,"Mod raid shares the transition gate");
+        ModReject(()=>ModBehaviour.ModeH=true,"Mod raid shares the mode H gate");
+        ModReject(()=>owner.IsZombieModeActive=true,"Mod raid shares the zombie gate");
+        ModReject(()=>BossRushMapSelectionHelper.Pending=BossRushPendingEntryKind.Arena,"Mod raid shares the departure lease gate");
+        ModReject(()=>CharacterMainControl.Main.Health.IsDead=true,"dead player has no Mod raid");
+        ModReject(()=>LevelManager.Instance.gameObject.scene=Scene("TidegateRaid_Copy",22),"unknown bundle scene is not guessed by name");
         Reset(); Vector3 point;
         Check(FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point),"connected grounded clear candidate accepted");
         Check(point.sqrMagnitude>=64 && point.sqrMagnitude<=257 && SpawnPositionHelper.Queries==1,"accepted point preserves distance budget");

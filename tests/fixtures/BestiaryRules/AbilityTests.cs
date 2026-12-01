@@ -52,7 +52,7 @@ internal static partial class Program
     private static void AbilityCatalogValid()
     {
         Check(BestiaryAbilityRules.ValidateCatalog() == null, "招式表校验通过: " + BestiaryAbilityRules.ValidateCatalog());
-        Check(BestiaryAbilityRules.Catalog.Length == 42, "招式表 42 条：六张图各 7 个家族一家一条");
+        Check(BestiaryAbilityRules.Catalog.Length == 89, "招式表 89 条：六张官方图各 7 个家族、三张 Mod 图 18 个家族，一家一条；再加 9 只巢穴主、9 种赤月夜家族、斥候无人机、9 只拟态（P11）与风痕（PC2）");
         foreach (BestiaryAbility a in BestiaryAbilityRules.Catalog)
         {
             Check(ReferenceEquals(BestiaryAbilityRules.Find(a.Id), a), "按 id 找得到自己: " + a.Id);
@@ -117,7 +117,9 @@ internal static partial class Program
                 commonKinds.Add(k);
             }
             Check(kinds.Count >= 5, "每张图至少 5 类招式: " + b.Id + " 只有 " + kinds.Count);
-            Check(commons >= 3 && commonKinds.Count == commons, "每张图的普通家族招式类别互不相同: " + b.Id);
+            // 天空岛单列一条（计划 6.7）：只有一种普通家族（岚雀群），「三个普通家族互不同类」对它不成立；招式类别数照样要够。
+            if (b.Id == BestiaryCatalog.HauntOnlyBiome) Check(commons == 1, "天空岛只有一种普通家族: " + commons);
+            else Check(commons >= 3 && commonKinds.Count == commons, "每张图的普通家族招式类别互不相同: " + b.Id);
         }
         foreach (BestiaryAbilityKind k in Enum.GetValues(typeof(BestiaryAbilityKind)))
             if (k != BestiaryAbilityKind.None) Check(allKinds.Contains(k), "每一类招式至少有一个家族在用: " + k);
@@ -130,7 +132,7 @@ internal static partial class Program
         var kinds = new HashSet<BestiaryAbilityKind>();
         var families = new List<BestiaryFamily>();
         data.FamiliesOf(BestiaryGuideJudges.GroundZeroBiome, families);
-        Check(families.Count == 7, "零号区 7 个家族");
+        Check(families.Count == 10, "零号区 7 个家族加巢穴主、赤月夜家族与拟态（P11）");
         foreach (BestiaryFamily f in families)
             if (f.Slot == BestiarySlot.Common) kinds.Add(BestiaryAbilityRules.Find(f.Ability).Kind);
         Check(kinds.Count >= BestiaryGuideJudges.GuideAbilityKinds, "零号区普通家族的招式类别够 07i 要的 " + BestiaryGuideJudges.GuideAbilityKinds + " 种");

@@ -42,6 +42,16 @@ internal static partial class Program
         EcologyRulesTests();
         GuideScenarioTests();
         AbilityRulesTests();
+        LairRulesTests();
+        MechanicJudgeTests();
+        LedgerTests();
+        BannerTests();
+        StormSurgeTests();
+        EventTests();
+        CritterTests();
+        FishingTests();
+        BossEncounterTests();
+        ConsumableTests();
         Console.WriteLine("PASS: " + checks + " production-linked BestiaryRules assertions");
     }
 
@@ -84,6 +94,7 @@ internal static partial class Program
         }
         Check(a == b, "Assets/Data/Bestiary.json 与 BestiaryCatalog.BuiltIn() 逐字段一致");
         Check(a.Contains("|ambient 6|10|5|8|35|60|80|12"), "规范文本里有零号区的环带规则（比对覆盖到 ambient）");
+        Check(parsed.Critters.Count == 19 && a.Contains("critter " + BestiaryCatalog.CrownwormId + "|Farm|"), "数据表里 19 种小动物，比对覆盖到小动物");
         BestiaryBiome gz = parsed.BiomeForScene("Level_GroundZero_Main");
         Check(gz != null && gz.Wired && gz.Official, "零号区按主场景名找得到，接入了环带刷怪");
         Check(gz.AliveCap == 6 && gz.NearbyHostileCap == 10 && gz.SpawnInterval == 5f && gz.FirstDelay == 8f
@@ -93,27 +104,50 @@ internal static partial class Program
         int wired = 0;
         foreach (BestiaryBiome biome in parsed.Biomes)
         {
-            Check(biome.Wired == biome.Official, "官方图都接入、Mod 图都不接入（Mod 图走各自的刷怪器）: " + biome.Id);
+            // 计划 6.7（2026-12-01 P7）：三张 Mod 图也接入；天空岛只认固定出没点，别的八张图走环带。
+            Check(biome.Wired, "九个群系都接入（六张官方图 + 三张 Mod 图）: " + biome.Id);
+            Check(biome.UsesHaunts == (biome.Id == BestiaryCatalog.HauntOnlyBiome), "只有天空岛写固定出没点: " + biome.Id);
             if (!biome.Wired) continue;
             wired++;
             var roster = new List<BestiaryFamily>();
             parsed.FamiliesOf(biome.Id, roster);
-            var slots = new int[(int)BestiarySlot.Lair + 1];
+            var slots = new int[(int)BestiarySlot.Mimic + 1];
             foreach (BestiaryFamily f in roster) slots[(int)f.Slot]++;
-            Check(roster.Count == 7 && slots[(int)BestiarySlot.Common] == 3 && slots[(int)BestiarySlot.Night] == 1
-                && slots[(int)BestiarySlot.Weather] == 1 && slots[(int)BestiarySlot.Rare] == 1 && slots[(int)BestiarySlot.Elite] == 1,
-                "每张官方图 3 种普通 + 夜行、天气、稀有、精英各 1: " + biome.Id);
+            if (biome.Id == BestiaryCatalog.HauntOnlyBiome)
+                Check(roster.Count == 7 && slots[(int)BestiarySlot.Common] == 1 && slots[(int)BestiarySlot.Night] == 1
+                    && slots[(int)BestiarySlot.Weather] == 1 && slots[(int)BestiarySlot.Rare] == 1 && slots[(int)BestiarySlot.Elite] == 0
+                    && slots[(int)BestiarySlot.Lair] == 1 && slots[(int)BestiarySlot.Event] == 1 && slots[(int)BestiarySlot.Mimic] == 1,
+                    "天空岛单列一条：岚雀群 + 夜行、天气、稀有、巢穴主、赤月夜家族、拟态各 1，没有精英（名册 1.6、1.4、1.3）");
+            else
+                Check(roster.Count == 10 && slots[(int)BestiarySlot.Common] == 3 && slots[(int)BestiarySlot.Night] == 1
+                    && slots[(int)BestiarySlot.Weather] == 1 && slots[(int)BestiarySlot.Rare] == 1 && slots[(int)BestiarySlot.Elite] == 1
+                    && slots[(int)BestiarySlot.Lair] == 1 && slots[(int)BestiarySlot.Event] == 1 && slots[(int)BestiarySlot.Mimic] == 1,
+                    "其余八张图 3 种普通 + 夜行、天气、稀有、精英、巢穴主、赤月夜家族、拟态各 1: " + biome.Id);
             foreach (BestiaryFamily f in roster)
             {
                 if (f.Slot == BestiarySlot.Rare) Check(f.Has(BestiaryTrait.Flee) && f.Exp > 1f, "稀有家族见人就逃、经验加倍: " + f.Id);
                 if (f.Slot == BestiarySlot.Elite) Check(f.PackMax + 1 <= biome.AliveCap && f.Exp > 1f, "精英带满手下放得下、经验加倍: " + f.Id);
             }
         }
-        Check(wired == 6, "六张官方图都接入");
-        Check(parsed.Families.Count == 42, "42 个家族");
+        Check(wired == 9, "九张图都接入");
+        BestiaryBiome tg = parsed.BiomeForScene("BossRush_Tidegate"), ls = parsed.BiomeForScene("BossRush_LastShiftYard"), sky = parsed.BiomeForScene("BossRush_SkyIsland");
+        Check(tg != null && tg.Id == "Tidegate" && !tg.Official && !tg.UsesHaunts && tg.Lairs.Count == 1, "潮闸镇按身份的 sceneID 找得到、走环带、有一处巢穴");
+        Check(ls != null && ls.Id == "LastShift" && !ls.Official && !ls.UsesHaunts && ls.Lairs.Count == 1, "末班编组站按身份的 sceneID（BossRush_LastShiftYard）找得到、走环带、有一处巢穴");
+        Check(sky != null && sky.Id == "SkyIsland" && !sky.Official && sky.Haunts.Count == 19 && sky.Lairs.Count == 1, "天空岛按身份找得到、19 处固定出没点（登云码头一处、其余主岛两处、四座小岛各一处）、一处巢穴");
+        var islands = new HashSet<string>();
+        foreach (BestiaryHauntSite h in sky.Haunts) islands.Add(h.Island);
+        Check(islands.Count == 12, "天空岛 12 座岛（A–H、S1–S4）各至少一处出没点");
+        Check(parsed.Families.Count == 89, "89 个家族：六张官方图各 7 个，三张 Mod 图 18 个（名册 1.6），再加 9 只巢穴主（P2）、9 种赤月夜家族与斥候无人机（P8）、9 只拟态（P11）、风痕（PC2）");
+        BestiaryFamily windscar = parsed.Family(StormSurgeRules.WindscarId);
+        Check(windscar != null && windscar.Biome == BestiaryCatalog.SharedBiome && windscar.Slot == BestiarySlot.Event
+              && windscar.Body == BestiaryBodyKind.Float && windscar.Team == "all" && windscar.Ability == StormSurgeRules.WindscarOwnAbility,
+            "风痕：全图共用、事件槽位、悬浮身体、阵营 all、自己的招是裂风");
+        BestiaryFamily sparrows = parsed.Family("si_mist_sparrows"), stardust = parsed.Family("si_stardust_swarm");
+        Check(sparrows != null && stardust != null && sparrows.Body == BestiaryBodyKind.Swarm && stardust.Body == BestiaryBodyKind.Swarm
+              && sparrows.Gait == BestiaryCatalog.SwarmGait && stardust.Gait == BestiaryCatalog.SwarmGait, "天空岛两种群飞写了 swarm 身体（PC2）");
         var families = new List<BestiaryFamily>();
         parsed.FamiliesOf("GroundZero", families);
-        Check(families.Count == 7, "零号区 7 个家族");
+        Check(families.Count == 10, "零号区 7 个家族加巢穴主锈泥团、赤月夜血泥团、拟态咬人木箱（斥候无人机写 biome all，不在 FamiliesOf 里）");
         foreach (BestiaryFamily f in families)
         {
             Check(f.NameKey.StartsWith(BestiaryCatalog.NameKeyPrefix, StringComparison.Ordinal) && f.NameKey.Length > BestiaryCatalog.NameKeyPrefix.Length,
@@ -125,7 +159,43 @@ internal static partial class Program
         Check(!parsed.Family("gz_slingshot_brat").Bases.Contains("EnemyPreset_Scav_Melee"), "弹弓顽童不用近战底模（拿弹弓的不该空手冲上来）");
     }
 
-    private const string AmbientLine = "\"ambient\": { \"aliveCap\": 6, \"nearbyHostileCap\": 10, \"spawnInterval\": 5, \"firstDelay\": 8, \"ringMin\": 35, \"ringMax\": 60, \"recallDistance\": 80, \"lootBudget\": 12 }";
+    /// <summary>
+    /// 三张 Mod 图（计划 6.7）：潮闸镇、末班编组站和官方图同一套环带规则（范围照样拒收）；天空岛单列一条——只认固定出没点、接入时必须写、
+    /// 不能是官方图；出没点只给天空岛，id 全表唯一（不和巢穴点同名），要写岛与坐标。每条拒收配一条通过的边界。
+    /// </summary>
+    private static void ModMapCatalogCases(string json)
+    {
+        BestiaryCatalogData parsed;
+        string error;
+        Check(BestiaryCatalog.TryParse(json, out parsed, out error) && parsed.BiomeForScene("BossRush_Tidegate").Wired, "Mod 图写环带规则通过（P7 接入）");
+        const string tgRing = "\"spawnInterval\": 6, \"firstDelay\": 10, \"ringMin\": 30";
+        Check(json.Contains(tgRing), "探针锚点：潮闸镇环带规则在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace(tgRing, "\"spawnInterval\": 6, \"firstDelay\": 10, \"ringMin\": 24"), out parsed, out error),
+            "Mod 图的刷怪环内圈近于 25 m 一样拒收（范围不为 Mod 图放宽）");
+        Check(BestiaryCatalog.TryParse(json.Replace(tgRing, "\"spawnInterval\": 6, \"firstDelay\": 10, \"ringMin\": 25"), out parsed, out error), "Mod 图内圈 25 m 通过");
+        const string tgLair = "\"lairs\": [ { \"id\": \"tg_lair_reedmarsh\"";
+        Check(json.Contains(tgLair), "探针锚点：潮闸镇巢穴在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace(tgLair, "\"haunts\": [ { \"id\": \"tg_haunt_x\", \"island\": \"A\", \"x\": 1, \"y\": 0, \"z\": 1 } ], " + tgLair),
+            out parsed, out error), "固定出没点写在潮闸镇拒收（只给天空岛）");
+        string noHaunts = System.Text.RegularExpressions.Regex.Replace(json, ",\\s*\"haunts\": \\[[^\\]]*\\]", "");
+        Check(noHaunts != json, "探针替换生效：去掉天空岛的出没点");
+        Check(!BestiaryCatalog.TryParse(noHaunts, out parsed, out error), "天空岛接入了却没有固定出没点拒收（它不走环带）");
+        const string skyAmbient = "\"ambient\": { \"aliveCap\": 6, \"nearbyHostileCap\": 10, \"spawnInterval\": 6, \"firstDelay\": 10, \"ringMin\": 25, \"ringMax\": 60, \"recallDistance\": 85, \"lootBudget\": 12, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 15 },";
+        Check(noHaunts.Contains(skyAmbient), "探针锚点：天空岛环带规则在数据表里");
+        Check(BestiaryCatalog.TryParse(noHaunts.Replace(skyAmbient, ""), out parsed, out error) && !parsed.BiomeForScene("BossRush_SkyIsland").Wired,
+            "天空岛没接入时可以没有出没点（边界）");
+        const string skyHead = "\"id\": \"SkyIsland\", \"scene\": \"BossRush_SkyIsland\", \"order\": 9, \"tier\": 5, \"official\": false";
+        Check(json.Contains(skyHead), "探针锚点：天空岛群系在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace(skyHead, skyHead.Replace("false", "true")), out parsed, out error), "只认出没点的天空岛标成官方图拒收");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"id\": \"si_haunt_b2\"", "\"id\": \"si_haunt_b1\""), out parsed, out error), "出没点 id 重复拒收");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"id\": \"si_haunt_b2\"", "\"id\": \"si_lair_rootwood\""), out parsed, out error), "出没点和巢穴点同名拒收");
+        Check(BestiaryCatalog.TryParse(json.Replace("\"id\": \"si_haunt_b2\"", "\"id\": \"si_haunt_b9\""), out parsed, out error), "出没点换个不重复的 id 通过");
+        Check(json.Contains("\"island\": \"S4\", "), "探针锚点：S4 的出没点在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"island\": \"S4\", ", ""), out parsed, out error), "出没点没写岛拒收");
+        Check(!BestiaryCatalog.TryParse(json.Replace("\"x\": 286, ", ""), out parsed, out error), "出没点缺坐标拒收");
+    }
+
+    private const string AmbientLine = "\"ambient\": { \"aliveCap\": 6, \"nearbyHostileCap\": 10, \"spawnInterval\": 5, \"firstDelay\": 8, \"ringMin\": 35, \"ringMax\": 60, \"recallDistance\": 80, \"lootBudget\": 12, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 15 }";
 
     private static bool ParsesWithAmbient(string json, string from, string to)
     {
@@ -161,9 +231,13 @@ internal static partial class Program
         Check(!ParsesWithAmbient(json, ", \"lootBudget\": 12", ""), "没写掉落预算拒收");
         Check(!ParsesWithAmbient(json, "\"lootBudget\": 12", "\"lootBudget\": -1"), "掉落预算为负拒收");
         Check(ParsesWithAmbient(json, "\"lootBudget\": 12", "\"lootBudget\": 0"), "掉落预算 0 通过（一只都不掉箱）");
-        Check(json.Contains("\"en\": \"Tidegate · Tideflats\" }"), "探针锚点：潮闸镇群系在数据表里");
-        Check(!BestiaryCatalog.TryParse(json.Replace("\"en\": \"Tidegate · Tideflats\" }", "\"en\": \"Tidegate · Tideflats\", " + AmbientLine + " }"),
-            out parsed, out error), "Mod 图写环带规则拒收（Mod 图走各自的刷怪器）");
+        // P6 岚潮后的同时在场加成与掉落预算（各图 +2 / 15，风暴区 +3 / 18）。
+        Check(!ParsesWithAmbient(json, ", \"surgeAliveBonus\": 2", ""), "没写岚潮后存活加成拒收");
+        Check(!ParsesWithAmbient(json, "\"surgeAliveBonus\": 2", "\"surgeAliveBonus\": 4"), "岚潮后存活加成超过 3 拒收");
+        Check(ParsesWithAmbient(json, "\"surgeAliveBonus\": 2", "\"surgeAliveBonus\": 3"), "岚潮后存活加成 3 通过");
+        Check(!ParsesWithAmbient(json, "\"surgeLootBudget\": 15", "\"surgeLootBudget\": 11"), "岚潮后掉落预算少于翻转前拒收");
+        Check(ParsesWithAmbient(json, "\"surgeLootBudget\": 15", "\"surgeLootBudget\": 12"), "岚潮后掉落预算等于翻转前通过");
+        ModMapCatalogCases(json);
 
         const string pupBases = "\"bases\": [\"EnemyPreset_Animal_Wolf\"]";
         Check(json.Contains(pupBases), "探针锚点：草狼崽的底模在数据表里");
@@ -173,6 +247,21 @@ internal static partial class Program
             "底模重复拒收");
         Check(!BestiaryCatalog.TryParse(json.Replace(pupBases + ",\n", "").Replace(pupBases + ",\r\n", ""), out parsed, out error), "没写 bases 拒收");
         Check(!BestiaryCatalog.TryParse(json.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2"), out parsed, out error), "未知 schema 拒收");
+        // 机制库（计划 6.9）：走法、词条只能引用表里有的 id，词条 0–2 条、不重复；不写 gait 按步兵。
+        Check(BestiaryMechanicRules.ValidateTables() == null, "走法与词条表自身合法");
+        const string warden = "\"gait\": \"infantry\", \"affixes\": [\"half_morph\", \"bone_crack\"],";
+        Check(json.Contains(warden), "探针锚点：大个子尸卫的走法与两条词条在数据表里");
+        Check(BestiaryCatalog.BuiltIn().Family("sz_hulking_warden").Affixes.Count == 2 && BestiaryCatalog.BuiltIn().Family("ta_white_bear").Gait == "charge", "走法与词条解析进家族");
+        Check(!BestiaryCatalog.TryParse(json.Replace(warden, "\"gait\": \"teleport\", \"affixes\": [\"half_morph\", \"bone_crack\"],"), out parsed, out error), "未知走法拒收");
+        Check(!BestiaryCatalog.TryParse(json.Replace(warden, "\"gait\": \"infantry\", \"affixes\": [\"half_morph\", \"vampire\"],"), out parsed, out error), "未知词条拒收");
+        Check(!BestiaryCatalog.TryParse(json.Replace(warden, "\"gait\": \"infantry\", \"affixes\": [\"half_morph\", \"half_morph\"],"), out parsed, out error), "词条重复拒收");
+        Check(!BestiaryCatalog.TryParse(json.Replace(warden, "\"gait\": \"infantry\", \"affixes\": [\"half_morph\", \"bone_crack\", \"heal\"],"), out parsed, out error), "词条超过 2 条拒收");
+        Check(BestiaryCatalog.TryParse(json.Replace(warden, "\"affixes\": [\"half_morph\", \"bone_crack\"],"), out parsed, out error)
+            && parsed.Family("sz_hulking_warden").Gait == BestiaryMechanicRules.DefaultGait, "不写 gait 通过并按步兵");
+        foreach (BestiaryAffix a in BestiaryMechanicRules.Affixes)
+            if (a.MorphGait != null) Check(BestiaryMechanicRules.FindGait(a.MorphGait).Tier == BestiaryGaitTier.A, "变身换成 A 档走法: " + a.Id);
+        Check(BestiaryMechanicRules.ThiefCap(0) == BestiaryMechanicRules.ThiefCap(1) && BestiaryMechanicRules.ThiefCap(9) == BestiaryMechanicRules.ThiefCap(5)
+            && BestiaryMechanicRules.ThiefCap(5) > BestiaryMechanicRules.ThiefCap(1), "偷东西价值上限按档位递增、越界取最近一档");
         Check(!BestiaryCatalog.TryParse(json.Replace("\"id\": \"gz_grass_pup\"", "\"id\": \"gz_scav_duckling\""), out parsed, out error), "家族 id 重复拒收");
         Check(json.Contains("\"id\": \"gz_grass_pup\", \"biome\": \"GroundZero\""), "探针锚点在数据表里");
         Check(!BestiaryCatalog.TryParse(json.Replace("\"id\": \"gz_grass_pup\", \"biome\": \"GroundZero\"", "\"id\": \"gz_grass_pup\", \"biome\": \"Nowhere\""),
@@ -248,9 +337,26 @@ internal static partial class Program
         Check(Broken(d => d.Family("gz_slingshot_brat").PackMin = 1) != null, "没写手下家族却写只数拒收");
         Check(Broken(d => d.BiomeForScene("Level_GroundZero_Main").AliveCap = 3) != null, "精英加满编手下超过存活上限拒收");
         Check(Broken(d => d.BiomeForScene("Level_GroundZero_Main").AliveCap = 4) == null, "精英加满编手下正好等于存活上限通过");
-        Check(Broken(d => d.Family("gz_slingshot_brat").Slot = BestiarySlot.Lair) != null, "巢穴主还没接入，拒收");
+        Check(Broken(d => d.Family("gz_slingshot_brat").Slot = BestiarySlot.Lair) != null, "普通家族改成巢穴主（没写身体、一图两只）拒收");
+        Check(Broken(d => d.Family("gz_lair_rustslime").Body = BestiaryBodyKind.None) != null, "巢穴主没写运动原型拒收");
+        Check(Broken(d => d.Family("gz_scav_duckling").Body = BestiaryBodyKind.Bounce) != null, "普通家族写运动原型拒收");
+        Check(Broken(d => d.Family("gz_lair_rustslime").Body = BestiaryBodyKind.Swarm) != null, "巢穴主写群飞身体拒收");
+        Check(Broken(d => d.Family("gz_redmoon_bloodmud").Body = BestiaryBodyKind.None) == null, "事件家族可以不写身体（用官方模型）");
+        Check(Broken(d => d.Family("si_mist_sparrows").Body = BestiaryBodyKind.None) == null, "群飞家族可以不写身体（PC2 前的样子）");
+        Check(Broken(d => d.Family("gz_scav_duckling").Body = BestiaryBodyKind.Swarm) != null, "步兵走法的普通家族写群飞身体拒收");
+        Check(Broken(d => d.Family("si_mist_sparrows").Body = BestiaryBodyKind.Float) != null, "群飞走法的普通家族写别的运动原型拒收（只许 swarm）");
+        Check(Broken(d => d.Family("si_mist_sparrows").Gait = "infantry") != null, "写了群飞身体却不是群飞走法拒收");
+        Check(Broken(d => d.Family("gz_scav_duckling").Biome = BestiaryCatalog.SharedBiome) != null, "普通家族写全图共用的 biome all 拒收");
+        Check(Broken(d => d.Family("all_scout_drone").Slot = BestiarySlot.Rare) != null, "全图共用的斥候改成稀有槽位拒收（all 只给事件家族）");
+        Check(Broken(d => d.Family("all_scout_drone").Biome = "Nowhere") != null, "事件家族的群系不存在拒收");
+        Check(Broken(d => d.Family("gz_redmoon_bloodmud").Ability = "rust_slam") != null, "赤月夜家族和巢穴主共用招式拒收（一家一条）");
+        Check(Broken(d => d.Family("gz_lair_rustslime").PackFamily = null) != null, "巢穴主没写手下拒收");
+        Check(Broken(d => d.Families.RemoveAll(f => f.Id == "gz_lair_rustslime")) != null, "有巢穴点位却没有巢穴主拒收");
+        Check(Broken(d => { d.Families.RemoveAll(f => f.Id == "gz_lair_rustslime"); d.BiomeForScene("Level_GroundZero_Main").Lairs.Clear(); }) == null,
+            "没有巢穴点位的群系可以没有巢穴主");
         Check(Broken(d => d.Families.RemoveAll(f => f.Biome == "Warehouse")) != null, "接入的群系没有普通家族拒收");
-        Check(Broken(d => { d.Families.RemoveAll(f => f.Biome == "Warehouse"); d.BiomeForScene("Level_HiddenWarehouse_Main").AliveCap = 0; }) == null,
+        Check(Broken(d => { d.Families.RemoveAll(f => f.Biome == "Warehouse"); d.BiomeForScene("Level_HiddenWarehouse_Main").AliveCap = 0;
+                d.BiomeForScene("Level_HiddenWarehouse_Main").Lairs.Clear(); }) == null,
             "没接入的群系可以没有家族");
     }
 
@@ -860,7 +966,7 @@ internal static partial class Program
         Check(BestiaryGuideJudges.GuideLootBudget == 2, "剧本里写的「前 2 只掉箱」与引导的掉落预算一致");
         Check(BestiaryGuideJudges.PerfWatchSeconds == 60f && BestiaryGuideJudges.PerfWatchSpawns == 3, "提示里写的「60 秒、3 只」与判据常量一致");
         Check(BestiaryGuideJudges.FirstSpawnSeconds == 60f, "提示里写的「进图 60 秒还没刷出就判不通过」与判据常量一致");
-        Check(Enum.GetValues(typeof(BestiaryGuideStep)).Length == 21, "剧本 21 项（01a–06 共 11 项、07a–07i 共 9 项、08）");
+        Check(Enum.GetValues(typeof(BestiaryGuideStep)).Length == 23, "剧本 23 项（01a–06 共 11 项、07a–07i 共 9 项、08，P2 加 21 地图图钉、22 巢穴）");
         BestiaryGuideSnapshot spawned = Gz();
         spawned.Spawned = 4; spawned.Alive = 2; spawned.LastSpawnDistance = 40f; spawned.SecondsInLevel = 90f;
         var shapes = new[] { new BestiaryGuideSnapshot(), Gz(), spawned };

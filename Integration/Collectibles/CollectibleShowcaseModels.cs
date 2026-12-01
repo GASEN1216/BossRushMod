@@ -172,7 +172,8 @@ namespace BossRush
             return material;
         }
 
-        private static Material MaterialTemplate()
+        /// <summary>官方奖杯的 SodaLit 材质（共用的官方资源，只读、不销毁）。百兽志巢穴主身体（BestiaryBodyAssets）也复制它当模板。</summary>
+        internal static Material MaterialTemplate()
         {
             if (cachedMaterialTemplate != null) return cachedMaterialTemplate;
             try

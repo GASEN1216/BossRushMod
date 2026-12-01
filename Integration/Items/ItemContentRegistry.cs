@@ -36,6 +36,7 @@ namespace BossRush
             TidegateItems.RegisterConfigurators();
             LastShiftItems.RegisterConfigurators();
             CollectibleItems.RegisterConfigurators();
+            BestiaryItems.RegisterConfigurators();
             ItemFactory.RegisterConfigurator(BossRushItemIds.AdventureJournal, OnAdventureJournalLoaded);
             ItemFactory.RegisterConfigurator(FenHuangHalberdIds.WeaponTypeId, OnFenHuangHalberdLoaded);
             ItemFactory.RegisterConfigurator(FrostmourneIds.WeaponTypeId, OnFrostmourneLoaded);

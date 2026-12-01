@@ -10,6 +10,10 @@ from cs_source_util import clean_source
 
 REGISTRY = Path("Config/LootBlacklistRegistry.cs")
 DATA_FILE = Path("Assets/Data/LootBlacklist.json")
+BESTIARY_IDS = Path("Integration/Bestiary/BestiaryItemIds.cs")
+# 鸭科夫百兽志 225 件：兜底数组不写死 500xxx（BestiaryItemIdsGuard 不许），兜底路径按常量补整段；JSON 逐个列出。
+BESTIARY_RANGE_LOOP = "for (int id = BestiaryItemIds.First; id <= BestiaryItemIds.Last; id++)"
+BESTIARY_COUNTS = ("MaterialCount", "ConsumableCount", "EquipmentCount", "BlueprintCount", "BannerCount", "CritterCount")
 COMPILE = Path("compile_official.bat")
 
 # 新增常量从真实生产定义解析，防止守卫里的数字副本掩盖源码与 JSON 漂移。
@@ -146,6 +150,22 @@ def read_source_constants():
     return values
 
 
+def bestiary_range():
+    """按 BestiaryItemIds.cs 的 First 字面量与六个类别件数算出整段号（与 BestiaryItemIdsGuard 同口径）。"""
+    source = clean_source(BESTIARY_IDS.read_text(encoding="utf-8-sig"))
+    first = re.search(r"internal\s+const\s+int\s+First\s*=\s*(\d+)\s*;", source)
+    if not first:
+        raise ValueError("BestiaryItemIds.First literal not found")
+    total = 0
+    for name in BESTIARY_COUNTS:
+        match = re.search(r"internal\s+const\s+int\s+" + name + r"\s*=\s*(\d+)\s*;", source)
+        if not match:
+            raise ValueError("BestiaryItemIds." + name + " literal not found")
+        total += int(match.group(1))
+    start = int(first.group(1))
+    return list(range(start, start + total))
+
+
 def parse_fallback_ids(source: str):
     source = clean_source(source)
     match = re.search(r"return\s+new\s+int\[\]\s*\{(?P<body>.*?)\};", source, re.S)
@@ -200,11 +220,20 @@ def main() -> int:
 
     try:
         fallback_ids = parse_fallback_ids(source)
+        bestiary_ids = bestiary_range()
     except ValueError as exc:
         return fail(str(exc))
 
-    if json_ids != fallback_ids:
-        return fail("LootBlacklist.json itemIds do not match hardcoded fallback ids")
+    register = clean_source(source)
+    loop_at = register.find(BESTIARY_RANGE_LOOP)
+    fallback_at = register.find("blacklistIds = CreateFallbackBlacklistIds();")
+    if loop_at < 0 or fallback_at < 0 or loop_at < fallback_at or "_blacklist.Add(id);" not in register[loop_at:loop_at + 200]:
+        return fail("fallback path must add the whole Bestiary range from BestiaryItemIds constants")
+    if any(value in bestiary_ids for value in fallback_ids):
+        return fail("hardcoded fallback ids must not repeat the Bestiary range as literals")
+
+    if json_ids != fallback_ids + bestiary_ids:
+        return fail("LootBlacklist.json itemIds do not match hardcoded fallback ids + Bestiary range")
 
     if len(json_ids) != len(set(json_ids)):
         return fail("LootBlacklist.json contains duplicate itemIds")

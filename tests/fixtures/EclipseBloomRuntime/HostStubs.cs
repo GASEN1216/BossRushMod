@@ -440,6 +440,19 @@ namespace BossRush
     internal static class PhantomWitchScytheBossDropHandler { internal static void TryHandlePhantomWitchDeath(CharacterMainControl character) { ExtraDrops.Calls++; } }
     internal static class SetBonusBossDropHandler { internal static void TryHandleSetBonusBossDeath(CharacterMainControl character) { ExtraDrops.Calls++; } }
     internal static class NewWeaponBossDropHandler { internal static void TryHandleNewWeaponBossDeath(CharacterMainControl character) { ExtraDrops.Calls++; } }
+    /// <summary>百兽志 P6 岚潮翻转判据的转发（生产里名字键不对 O(1) 返回）；这里只记次数，钉住它不挡掉落 handler。</summary>
+    internal static class StormSurgeRuntime { internal static int Calls; internal static void OnCharacterDead(CharacterMainControl character, DamageInfo dmgInfo) { Calls++; } }
+    /// <summary>百兽志 P10 地图版 Boss 的替身：结算、打标记与图钉只记次数（生产在 Bestiary/BossEncounters/）。</summary>
+    internal static class BestiaryMapBossLoot { internal static int Calls; internal static void OnCharacterDead(CharacterMainControl character) { Calls++; } }
+    internal static class BestiaryMapBoss { internal static int Adopted; internal static object Adopt(CharacterMainControl character, string bossId, bool child, bool buff) { Adopted++; return null; } }
+    internal static class BossEncounterPins
+    {
+        internal static int Homes, Bosses;
+        internal static void Home(string bossId, string labelKey, Vector3 at, Scene scene) { Homes++; }
+        internal static void OnBoss(string bossId, string labelKey, CharacterMainControl boss) { Bosses++; }
+    }
+    /// <summary>百兽志 P11 失物送回的转发（生产里不是主角或没有在外的失物 O(1) 返回）；这里只记次数，钉住它不挡掉落 handler。</summary>
+    internal static class BestiaryLostItems { internal static int Calls; internal static void OnCharacterDead(CharacterMainControl character) { Calls++; } }
 }
 
 namespace Duckov.Scenes

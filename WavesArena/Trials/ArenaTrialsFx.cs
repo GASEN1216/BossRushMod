@@ -53,6 +53,13 @@ namespace BossRush
             return CreateFlat(parent, name, sprite, material);
         }
 
+        /// <summary>贴地精灵用调用方给的精灵（百兽志手绘符环等）；精灵或材质取不到返回 null。</summary>
+        internal static SpriteRenderer FlatSprite(Transform parent, string name, Sprite sprite, BossRushFxBlend blend, float gain)
+        {
+            Material material = sprite != null ? BossRushFxKit.GetSpriteMaterial(sprite, blend, gain) : null;
+            return CreateFlat(parent, name, sprite, material);
+        }
+
         private static SpriteRenderer CreateFlat(Transform parent, string name, Sprite sprite, Material material)
         {
             if (parent == null || sprite == null || material == null) return null;

@@ -598,6 +598,14 @@ namespace BossRush
                 FallbackLoader = SkyIslandBossGearConfig.EnsureRegistered
             }, SkyIslandBossRules.AllGearTypeIds);
 
+            // 鸭科夫百兽志 225 件（材料、消耗品、装备、蓝图、旗帜、小动物物品）：克隆兜底注册，漏登记会让存档里的它们重启后退化成官方 FallbackItem。
+            // 27 件本体装备的模型在 bestiary_gear（只有模型、没有 Item 预制体）：先载包再克隆，配置器绑模型；岚染版复用本体模型。
+            Add(plans, new RegistrationPlan
+            {
+                EquipmentBundles = new string[] { BestiaryItems.GearBundleName },
+                FallbackLoader = delegate(int typeId) { return BestiaryItems.EnsureRuntimeRegistration(typeId); }
+            }, BestiaryTypeIds());
+
             return plans;
         }
 
@@ -622,6 +630,14 @@ namespace BossRush
                 SplitModelIsMelee = isMeleeModel,
                 FallbackLoader = fallback
             };
+        }
+
+        /// <summary>百兽志 TypeID 连续占 BestiaryItemIds.First..Last（常量在 Integration/Bestiary/BestiaryItemIds.cs）。</summary>
+        private static int[] BestiaryTypeIds()
+        {
+            int[] ids = new int[BestiaryItemIds.Count];
+            for (int i = 0; i < ids.Length; i++) ids[i] = BestiaryItemIds.First + i;
+            return ids;
         }
 
         /// <summary>收集品 TypeID 连续占 CollectibleFirst..CollectibleLast（定义表按号排列）。</summary>

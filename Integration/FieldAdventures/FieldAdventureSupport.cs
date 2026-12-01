@@ -15,26 +15,8 @@ namespace BossRush
             scene = default(Scene);
             try
             {
-                LevelManager level = LevelManager.Instance;
-                if (owner == null || level == null || level.IsBaseLevel || !level.IsRaidMap || !LevelManager.AfterInit
-                    || SceneLoader.IsSceneLoading) return false;
-                MultiSceneCore core = MultiSceneCore.Instance;
-                if (core != null && core.IsLoading) return false;
-                if (owner.IsActive || owner.IsModeDActive || owner.IsModeEActive || owner.IsModeFActive
-                    || owner.IsZombieModeActive || owner.IsBossRushArenaActive
-                    || owner.IsCampaignFinalBossActive || owner.CampaignArenaActiveForRuntime
-                    || WavesArenaRuntimeModule.ArenaPlanned || WavesArenaRuntimeModule.ArenaActive
-                    || ModBehaviour.IsModeGRunInProgressSafe() || ModBehaviour.IsModeHRunInProgressSafe()
-                    || BossRushMapSelectionHelper.GetPendingEntryKind() != BossRushPendingEntryKind.None)
-                    return false;
-                // 进入中的模式也拥有地图；不能等到 IsActive 才关闭野外活动。
-                if (owner.CampaignZombieRunForRuntime != null
-                    && owner.CampaignZombieRunForRuntime.LifecyclePhase != ZombieModeLifecyclePhase.None)
-                    return false;
-                if (owner.ModeHRuntime != null && owner.ModeHRuntime.RunState != null
-                    && owner.ModeHRuntime.RunState.Lifecycle != ModeHLifecycle.None) return false;
-                Scene ownerScene = core != null ? core.gameObject.scene : level.gameObject.scene;
-                if (!IsRaidScene(ownerScene)) return false;
+                Scene ownerScene;
+                if (!PassesRaidGate(owner, out ownerScene) || !IsRaidScene(ownerScene)) return false;
                 Scene? subScene = MultiSceneCore.ActiveSubScene;
                 scene = subScene.HasValue && subScene.Value.IsValid() && subScene.Value.isLoaded
                     ? subScene.Value : ownerScene;
@@ -48,6 +30,76 @@ namespace BossRush
                 scene = default(Scene);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 三张 Mod 出击图（潮闸镇、末班编组站、天空岛）的并列判据，给百兽志用（百兽志计划 6.7）。TryGetRaid 的 IsRaidScene 不认它们的
+        /// AssetBundle 场景；这里门槛与 TryGetRaid 共用 <see cref="PassesRaidGate"/>（不抄一份），场景改认三张图各自的身份
+        /// （都走 ModRaidSceneBridge.IsScene），不按场景名猜。认出来时 <paramref name="modSceneId"/> 是那张图身份的 sceneID。
+        /// </summary>
+        internal static bool TryGetModRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene, out string modSceneId)
+        {
+            player = null;
+            scene = default(Scene);
+            modSceneId = null;
+            try
+            {
+                Scene ownerScene;
+                if (!PassesRaidGate(owner, out ownerScene)) return false;
+                string id = ModRaidSceneIdOf(ownerScene);
+                if (id == null) return false;
+                CharacterMainControl main = CharacterMainControl.Main;
+                if (main == null || main.Health == null || main.Health.IsDead) return false;
+                player = main;
+                scene = ownerScene;
+                modSceneId = id;
+                return true;
+            }
+            catch (Exception)
+            {
+                player = null;
+                scene = default(Scene);
+                modSceneId = null;
+                return false;
+            }
+        }
+
+        /// <summary>这个场景是三张 Mod 出击图里的哪一张（身份的 sceneID）；不是返回 null。官方场景（buildIndex ≥ 0）一个字符串都不读。</summary>
+        internal static string ModRaidSceneIdOf(Scene scene)
+        {
+            if (TidegateRaidScene.IsScene(scene)) return TidegateRaidScene.SceneId;
+            if (LastShiftRaidScene.IsScene(scene)) return LastShiftRaidScene.SceneId;
+            if (SkyIslandSceneReferenceBridge.IsScene(scene)) return SkyIslandSceneReferenceBridge.SceneId;
+            return null;
+        }
+
+        /// <summary>
+        /// TryGetRaid 与 TryGetModRaid 共用的门槛：在出击图（IsRaidMap）、不在基地、AfterInit 之后、不在加载、没有任何 BossRush 模式
+        /// （含进入中的）。通过时给出关卡所在的场景（MultiSceneCore 所在场景，没有时取关卡管理器的场景）。
+        /// </summary>
+        private static bool PassesRaidGate(ModBehaviour owner, out Scene ownerScene)
+        {
+            ownerScene = default(Scene);
+            LevelManager level = LevelManager.Instance;
+            if (owner == null || level == null || level.IsBaseLevel || !level.IsRaidMap || !LevelManager.AfterInit
+                || SceneLoader.IsSceneLoading) return false;
+            MultiSceneCore core = MultiSceneCore.Instance;
+            if (core != null && core.IsLoading) return false;
+            if (owner.IsActive || owner.IsModeDActive || owner.IsModeEActive || owner.IsModeFActive
+                || owner.IsZombieModeActive || owner.IsBossRushArenaActive
+                || owner.IsCampaignFinalBossActive || owner.CampaignArenaActiveForRuntime
+                || WavesArenaRuntimeModule.ArenaPlanned || WavesArenaRuntimeModule.ArenaActive
+                || ModBehaviour.IsModeGRunInProgressSafe() || ModBehaviour.IsModeHRunInProgressSafe()
+                || BossRushMapSelectionHelper.GetPendingEntryKind() != BossRushPendingEntryKind.None)
+                return false;
+            // 进入中的模式也拥有地图；不能等到 IsActive 才关闭野外活动。
+            if (owner.CampaignZombieRunForRuntime != null
+                && owner.CampaignZombieRunForRuntime.LifecyclePhase != ZombieModeLifecyclePhase.None)
+                return false;
+            if (owner.ModeHRuntime != null && owner.ModeHRuntime.RunState != null
+                && owner.ModeHRuntime.RunState.Lifecycle != ModeHLifecycle.None) return false;
+            ownerScene = core != null ? core.gameObject.scene : level.gameObject.scene;
+            return true;
         }
 
         private static bool IsRaidScene(Scene scene)

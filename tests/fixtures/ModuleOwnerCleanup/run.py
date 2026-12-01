@@ -56,7 +56,7 @@ def main():
     for file, fields, methods in (
         ("DragonSetBonus.cs", ("dragonSetActive", "dragonKingSetActive", "dragonSetEventRegistered", "dragonLevelEventRegistered", "dragonHurtEventRegistered", "cachedSlotChangedEventField", "slotChangedEventFieldCached", "cachedHeadTransform"),
          ("internal void RegisterDragonSetEvents()", "internal void UnregisterDragonSetEvents()", "private static FieldInfo GetCachedSlotChangedEventField()", "private static void ResetSetBonusReflectionCaches()", "private void RegisterDragonHurtEvent()", "private void UnregisterDragonHurtEvent()", "private void DeactivateDragonSetBonus()")),
-        ("SetBonusManager.cs", ("setBonusEventRegistered", "setBonusLevelEventRegistered"),
+        ("SetBonusManager.cs", ("setBonusEventRegistered", "setBonusLevelEventRegistered", "bestiarySetEffects"),
          ("internal void RegisterSetBonusEvents()", "internal void UnregisterSetBonusEvents()")),
         ("FrostSetBonus.cs", ("frostSetActive", "frostSetHurtRegistered", "frostSetIceResistModifier", "frostSetIceResistStat", "frostSetEyeLights"),
          ("private void RegisterFrostSetHurtEvent()", "private void UnregisterFrostSetHurtEvent()", "private void DeactivateFrostSetBonus()")),

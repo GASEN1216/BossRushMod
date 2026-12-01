@@ -103,5 +103,7 @@ namespace BossRush {
      }
  }
  static class CodexSaveCoordinator {internal static void RequestFlush(){}}
+ // 百兽志击杀复用图鉴的死亡订阅：CodexKillCollector.OnGlobalDead 第一句转到这里（替身只计数）。
+ static class BestiaryRuntimeModule {internal static int Forwarded;internal static void OnGlobalDead(Health target,DamageInfo info){Forwarded++;}}
  static class BossRushAchievementManager {internal static HashSet<string> Unlocked=new HashSet<string>();internal static void Initialize(){}internal static bool TryUnlock(string id){return Unlocked.Add(id);}}
 }

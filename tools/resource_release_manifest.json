@@ -4,6 +4,7 @@
     "Assets/arenas/sky_island_world": "Author/history reference; runtime does not load it."
   },
   "bundles": [
+    "Assets/Equipment/bestiary_gear",
     "Assets/Equipment/dragon_equipment",
     "Assets/Equipment/dragonking_equipment",
     "Assets/Equipment/energyshield_totem_model",

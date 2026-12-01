@@ -2441,6 +2441,60 @@
       "src": "/images/scenes/sc-incense.webp",
       "zh": "驱风香",
       "en": "Windward Incense"
+    },
+    {
+      "key": "bestiary-biome-groundzero",
+      "src": "/images/scenes/bestiary-biome-groundzero.webp",
+      "zh": "零号区 · 荒草坡",
+      "en": "Ground Zero · Grass Slope"
+    },
+    {
+      "key": "bestiary-biome-warehouse",
+      "src": "/images/scenes/bestiary-biome-warehouse.webp",
+      "zh": "仓库区 · 货架迷城",
+      "en": "Warehouse · Shelf Maze"
+    },
+    {
+      "key": "bestiary-biome-lastshift",
+      "src": "/images/scenes/bestiary-biome-lastshift.webp",
+      "zh": "末班编组站 · 铁轨尽头",
+      "en": "Last Shift Yard · End of the Line"
+    },
+    {
+      "key": "bestiary-biome-farm",
+      "src": "/images/scenes/bestiary-biome-farm.webp",
+      "zh": "农场镇 · 麦浪坡",
+      "en": "Farm Town · Wheat Hills"
+    },
+    {
+      "key": "bestiary-biome-tidegate",
+      "src": "/images/scenes/bestiary-biome-tidegate.webp",
+      "zh": "潮闸镇 · 潮间带",
+      "en": "Tidegate · Tideflats"
+    },
+    {
+      "key": "bestiary-biome-jlab",
+      "src": "/images/scenes/bestiary-biome-jlab.webp",
+      "zh": "J-Lab · 废弃实验层",
+      "en": "J-Lab · Abandoned Wards"
+    },
+    {
+      "key": "bestiary-biome-testarea37",
+      "src": "/images/scenes/bestiary-biome-testarea37.webp",
+      "zh": "37 号实验区 · 雪原基地",
+      "en": "Test Area 37 · Snowfield Base"
+    },
+    {
+      "key": "bestiary-biome-stormzone",
+      "src": "/images/scenes/bestiary-biome-stormzone.webp",
+      "zh": "风暴区 · 雷暴荒原",
+      "en": "Storm Zone · Thunder Wastes"
+    },
+    {
+      "key": "bestiary-biome-skyisland",
+      "src": "/images/scenes/bestiary-biome-skyisland.webp",
+      "zh": "天空岛 · 晴岚群岛",
+      "en": "Sky Islands · Clearwind Isles"
     }
   ]
 }

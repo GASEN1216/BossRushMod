@@ -27,11 +27,11 @@ namespace BossRush
     {
         #region 套装管理器配置
 
-        // 套装 TypeID 定义
-        private const int FROST_HELMET_TYPE_ID = 500053;  // 霜冠
-        private const int FROST_ARMOR_TYPE_ID = 500054;   // 寒冰铠甲
-        private const int THUNDER_HELMET_TYPE_ID = 500055; // 雷神之角
-        private const int THUNDER_ARMOR_TYPE_ID = 500056;  // 雷霆战甲
+        // 套装的头甲认法在套装注册表（Integration/Bestiary/GearSetRegistry.cs）：冰霜 / 雷霆按 TypeID（编号取 FrostThunderSetConfig），
+        // 百兽志 18 套按段算；本文件只按注册表的结果分派激活 / 停用。
+
+        // 百兽志两件套的常驻属性（脱套、进图重建、停用全部套装时摘掉）
+        private readonly BestiaryGearSetEffects bestiarySetEffects = new BestiaryGearSetEffects();
 
         // 套装管理器状态
         private bool setBonusEventRegistered = false;
@@ -123,11 +123,20 @@ namespace BossRush
             // 停用所有套装效果
             DeactivateFrostSetBonus();
             DeactivateThunderSetBonus();
+            bestiarySetEffects.Clear();
         }
 
         #endregion
 
         #region 套装检测
+
+        /// <summary>
+        /// 每帧：百兽志两件套的条件效果（不奔跑、站定、挨打后、涉水、暴风天、下落减速；PC3）。没穿齐时第一句 O(1) 返回（§4.12）。
+        /// </summary>
+        public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
+        {
+            bestiarySetEffects.Frame(Time.time);
+        }
 
         /// <summary>
         /// 场景加载完成后检测套装状态
@@ -142,6 +151,7 @@ namespace BossRush
                 // 先停用再重查，Modifier / 事件 / 视觉一次全部重建；announce=false 避免每图刷横幅。
                 DeactivateFrostSetBonus();
                 DeactivateThunderSetBonus();
+                bestiarySetEffects.Clear();
                 CharacterMainControl main = CharacterMainControl.Main;
                 if (main != null)
                 {
@@ -181,6 +191,7 @@ namespace BossRush
                     // 角色无效，停用所有套装
                     if (frostSetActive) DeactivateFrostSetBonus();
                     if (thunderSetActive) DeactivateThunderSetBonus();
+                    bestiarySetEffects.Clear();
                     return;
                 }
 
@@ -192,7 +203,7 @@ namespace BossRush
                 int armorId = armorItem != null ? armorItem.TypeID : 0;
 
                 // 冰霜套检测
-                bool newFrostSet = (helmetId == FROST_HELMET_TYPE_ID && armorId == FROST_ARMOR_TYPE_ID);
+                bool newFrostSet = GearSetRegistry.IsWorn(GearSetRegistry.Frost, helmetId, armorId);
                 if (newFrostSet != frostSetActive)
                 {
                     if (newFrostSet)
@@ -206,7 +217,7 @@ namespace BossRush
                 }
 
                 // 雷霆套检测
-                bool newThunderSet = (helmetId == THUNDER_HELMET_TYPE_ID && armorId == THUNDER_ARMOR_TYPE_ID);
+                bool newThunderSet = GearSetRegistry.IsWorn(GearSetRegistry.Thunder, helmetId, armorId);
                 if (newThunderSet != thunderSetActive)
                 {
                     if (newThunderSet)
@@ -218,6 +229,9 @@ namespace BossRush
                         DeactivateThunderSetBonus();
                     }
                 }
+
+                // 百兽志套装：同群系、同为本体或同为岚染的头甲成套，挂常驻属性
+                bestiarySetEffects.Refresh(character.CharacterItem, helmetId, armorId);
             }
             catch (Exception e)
             {

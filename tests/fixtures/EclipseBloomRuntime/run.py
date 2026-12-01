@@ -20,6 +20,8 @@ PRODUCTION = (
     "Integration/EclipseBloom/EclipseBloomBoss.cs",
     "Integration/EclipseBloom/EclipseBloomRuntimeModule.cs",
     "Integration/EclipseBloom/EclipseBloomEncounterPlacement.cs",
+    "Bestiary/BossEncounters/BossEncounterRules.cs",
+    "Bestiary/BossEncounters/BossEncounterPlacement.cs",
     "Integration/EclipseBloom/EclipseBloomGroundProjection.cs",
     "Integration/EclipseBloom/EclipseBloomPoolAdapter.cs",
     "Integration/EclipseBloom/ResidualSunShieldModelGeometry.cs",

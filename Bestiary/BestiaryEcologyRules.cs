@@ -23,8 +23,8 @@ namespace BossRush
     /// <summary>成员这一刻在做什么：照常（官方行为树）、逃跑、拾尸。</summary>
     internal enum BestiaryEcoMode { Normal = 0, Flee, Scavenge }
 
-    /// <summary>为什么开始逃：见人、挨打（Flee 家族）、血少（Skittish）、领队倒下（溃散）。</summary>
-    internal enum BestiaryFleeCause { None = 0, Spotted, Hurt, LowHealth, Rout }
+    /// <summary>为什么开始逃：见人、挨打（Flee 家族）、血少（Skittish）、领队倒下（溃散）、被蜂蜡烛 / 驱兽烟赶开（PC1 消耗品）。</summary>
+    internal enum BestiaryFleeCause { None = 0, Spotted, Hurt, LowHealth, Rout, Ward }
 
     internal static class BestiaryEcologyRules
     {
@@ -101,6 +101,7 @@ namespace BossRush
                 case BestiaryFleeCause.Hurt: return FleeSeconds;
                 case BestiaryFleeCause.LowHealth: return SkittishSeconds;
                 case BestiaryFleeCause.Rout: return RoutSeconds;
+                case BestiaryFleeCause.Ward: return BestiaryConsumableRules.RepelFleeSeconds;
                 default: return 0f;
             }
         }

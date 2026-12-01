@@ -60,7 +60,8 @@ def check_patch(errors):
             errors.append("[身份] 缺少身份查询: " + desc)
 
     # 只跳过本 Mod 的两个 handler，原版流程不动
-    prefix = re.search(r"public static void Prefix\(CharacterMainControl __instance\)[\s\S]*?\n        \}", code)
+    # 2026-12-01 百兽志 P6 岚潮加了官方 OnDead 的同名参数 dmgInfo（仍是 void、不跳过原版）。
+    prefix = re.search(r"public static void Prefix\(CharacterMainControl __instance, DamageInfo dmgInfo = default\(DamageInfo\)\)[\s\S]*?\n        \}", code)
     if prefix is None:
         errors.append("[链] 无法解析 OnDead 的 Prefix")
     else:

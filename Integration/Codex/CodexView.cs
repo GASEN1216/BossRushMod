@@ -3,7 +3,7 @@
 // ============================================================================
 // 骨架照 Achievement/AchievementView.cs（单例 MonoBehaviour + DontDestroyOnLoad +
 // 自建 Canvas + 官方 ScrollRect prefab 优先），网格卡片与详情弹层在同一个 partial
-// 的续篇 CodexView_Grid.cs 里。
+// 的续篇 CodexView_Grid.cs 里；「Boss / 百兽志」页签的百兽志一页在 CodexView_Bestiary.cs。
 // 保留自绘的理由：官方 NoteIndex 不提供按 Boss 的击杀/速杀统计和待收集筛选。
 //
 // UI 硬约束（AGENTS.md 4.14，全部走共享库，无一例外）：
@@ -252,7 +252,7 @@ namespace BossRush
             if (!_isOpen) return;
 
             // 仅比较语言与已提交快照；变化时才更新，平时不扫描目录或创建文本。
-            if (_isChinese != L10n.IsChinese || !ReferenceEquals(_renderedData, CodexPersistence.Current))
+            if (_isChinese != L10n.IsChinese || !ReferenceEquals(_renderedData, CodexPersistence.Current) || BestiaryTabStale())
                 RefreshAll();
         }
 
@@ -415,6 +415,7 @@ namespace BossRush
 
                 // 老档补齐：面板打开时把该发未发的里程碑补上
                 CodexMilestones.EvaluateOnPanelOpen(data);
+                if (RefreshBestiaryTab()) return;
 
                 UpdateProgress(data);
                 PopulateGrid(data);
@@ -527,6 +528,7 @@ namespace BossRush
                 true);
             IntegrationUIFeedback.StyleGhostCloseButton(
                 closeButton, closeButton.GetComponentInChildren<TextMeshProUGUI>(true));
+            CreateBestiaryTabs(header.transform);
 
             GameObject divider = ZombieModeUIHelper.CreateSeparator(
                 "HeaderDivider",

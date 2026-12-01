@@ -1,0 +1,500 @@
+// ============================================================================
+// BestiaryLedger.cs - 百兽志两个存档键的门面：读写、击杀采集、落盘（P1）
+// ============================================================================
+// 存档：BossRush_Bestiary_v1（图鉴统计）与 BossRush_StormSurge_v1（世界阶段），各一个 BossRushSlotJsonStore（槽位烙印、
+//   写屏障、回读核对、未知 schema 只读不覆盖都由共享实现保证）和一个 BossRushSaveCoordinatorEngine（只在基地物理落盘，
+//   宿主销毁绕闸兜底）。编解码在 BestiarySaveCodec，记账规则在 BestiaryLedgerRules，这里只管「复制 → 改 → Store → 请求落盘」。
+// 击杀：CollectKill 由 BestiaryRuntimeModule 的命名 handler 转进来（复用鸭皇图鉴那一个全局死亡订阅：订阅在
+//   Utilities/PlayerLifecycleRuntimeHooks.cs，CodexKillCollector.OnGlobalDead 第一句转发；百兽志自己不订任何事件）。口径同鸭皇图鉴：只算主角亲手打倒的；随从、怪打怪、环境伤害、
+//   Mode H、基地、遗种巢随从都不算。被收回的成员直接销毁、不经死亡事件，天然不算。同一个角色实例只记一次。
+//   岚染 / 岚化由 BestiaryMember.Storm 标记（P6 刷岚染变种时置位），合计进 Kills、另记 StormKills。
+// 生命周期（§4.6）：BestiaryRuntimeModule.OnAwake → EnsureSubscribed；每秒 Tick 重试被推迟的落盘；OnDestroy →
+//   ShutdownOnHostDestroy（先落盘、再退订、再清缓存）。
+// 战斗中不写盘：Store 只入队，回基地补写。全程 no-throw。
+// ============================================================================
+
+using System;
+using System.Collections.Generic;
+using Saves;
+using UnityEngine;
+
+namespace BossRush
+{
+    internal static class BestiaryLedger
+    {
+        /// <summary>去重集合的软上限（同鸭皇图鉴）：死过的角色不会再死，满了整表清空是安全的。</summary>
+        private const int MaxCountedInstances = 512;
+
+        private static readonly BossRushSlotJsonStore<BestiarySaveData> store =
+            new BossRushSlotJsonStore<BestiarySaveData>(new BossRushSlotJsonStoreSpec<BestiarySaveData>
+            {
+                StorageKey = BestiarySaveData.StorageKey,
+                SchemaVersion = BestiarySaveData.SchemaVersion,
+                LogPrefix = BestiaryData.LogPrefix,
+                DisplayName = "百兽志",
+                Encode = BestiarySaveCodec.Encode,
+                ReadSchemaVersion = BestiarySaveCodec.ReadSchemaVersion,
+                Decode = BestiarySaveCodec.Decode,
+                CreateDefault = BestiarySaveCodec.CreateDefault,
+                BeforeStore = null,
+                NotifySlotChanged = OnLedgerSlotChanged,
+                BeforeCollectSaveData = null,
+            });
+
+        private static readonly BossRushSlotJsonStore<StormSurgeSaveData> surgeStore =
+            new BossRushSlotJsonStore<StormSurgeSaveData>(new BossRushSlotJsonStoreSpec<StormSurgeSaveData>
+            {
+                StorageKey = StormSurgeSaveData.StorageKey,
+                SchemaVersion = StormSurgeSaveData.SchemaVersion,
+                LogPrefix = BestiaryData.LogPrefix,
+                DisplayName = "岚潮世界阶段",
+                Encode = BestiarySaveCodec.EncodeSurge,
+                ReadSchemaVersion = BestiarySaveCodec.ReadSchemaVersion,
+                Decode = BestiarySaveCodec.DecodeSurge,
+                CreateDefault = BestiarySaveCodec.CreateDefaultSurge,
+                BeforeStore = null,
+                NotifySlotChanged = OnSurgeSlotChanged,
+                BeforeCollectSaveData = null,
+            });
+
+        private static readonly BossRushSaveCoordinatorEngine engine = new BossRushSaveCoordinatorEngine(new LedgerSource(), true);
+        private static readonly BossRushSaveCoordinatorEngine surgeEngine = new BossRushSaveCoordinatorEngine(new SurgeSource(), true);
+
+        private static readonly object countedLock = new object();
+        /// <summary>已经记过的角色实例（CharacterMainControl.GetInstanceID）。存 int，不把销毁的角色钉在内存里。</summary>
+        private static readonly HashSet<int> countedInstances = new HashSet<int>();
+
+        #region 生命周期
+
+        /// <summary>幂等订阅两个键的官方存档事件。BestiaryRuntimeModule.OnAwake 调。</summary>
+        internal static void EnsureSubscribed()
+        {
+            store.EnsureSubscribed();
+            surgeStore.EnsureSubscribed();
+        }
+
+        /// <summary>每秒一次：重试被推迟的落盘。没有推迟时 O(1) 早返（引擎保证）。</summary>
+        internal static void Tick()
+        {
+            engine.Tick();
+            surgeEngine.Tick();
+        }
+
+        /// <summary>宿主销毁：先绕闸落盘一次，再退订、清缓存（顺序是硬约束，反过来会丢最后一批）。</summary>
+        internal static void ShutdownOnHostDestroy()
+        {
+            try { engine.TryFlushOnHostDestroy(); }
+            catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "百兽志统计关停落盘失败: " + e.Message); }
+            try { surgeEngine.TryFlushOnHostDestroy(); }
+            catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "世界阶段关停落盘失败: " + e.Message); }
+            ResetStaticCaches();
+        }
+
+        /// <summary>静态缓存重置（Mod 卸载 / 宿主重建）：引擎复位、两个键退订并清缓存与故障标记、去重集清空。</summary>
+        internal static void ResetStaticCaches()
+        {
+            engine.Reset();
+            surgeEngine.Reset();
+            store.ResetAll();
+            surgeStore.ResetAll();
+            lock (countedLock) countedInstances.Clear();
+        }
+
+        /// <summary>切档 / 删档 / 槽位漂移：旧槽欠的落盘不拿新槽补，去重集也换。</summary>
+        private static void OnLedgerSlotChanged()
+        {
+            engine.NotifySlotChanged();
+            lock (countedLock) countedInstances.Clear();
+        }
+
+        private static void OnSurgeSlotChanged()
+        {
+            surgeEngine.NotifySlotChanged();
+        }
+
+        #endregion
+
+        #region 只读
+
+        /// <summary>当前槽位的百兽志统计（缓存引用，只读，别原地改）。每次写入都换新引用，面板靠引用比较刷新。</summary>
+        internal static BestiarySaveData Data { get { return store.Current; } }
+
+        /// <summary>当前槽位的世界阶段（缓存引用，只读）。</summary>
+        internal static StormSurgeSaveData Surge { get { return surgeStore.Current; } }
+
+        /// <summary>岚潮翻转那天的日报期号；没翻转或当时读不到期号为 -1（日报头条与 NPC 见闻读，BestiaryNews）。</summary>
+        internal static int SurgeFlipDay
+        {
+            get
+            {
+                StormSurgeSaveData s = surgeStore.Current;
+                return s != null && s.WorldStage >= 1 ? s.FlipDay : -1;
+            }
+        }
+
+        /// <summary>0 = 原样，1 = 岚潮外溢。</summary>
+        internal static int WorldStage
+        {
+            get
+            {
+                StormSurgeSaveData s = surgeStore.Current;
+                return s != null ? s.WorldStage : 0;
+            }
+        }
+
+        /// <summary>读到了不认识的或坏的百兽志统计：只读不写。</summary>
+        internal static bool HasWriteBarrier { get { return store.HasWriteBarrier; } }
+        internal static bool IsStoreFaulted { get { return store.IsStoreFaulted; } }
+        internal static bool SurgeHasWriteBarrier { get { return surgeStore.HasWriteBarrier; } }
+        internal static string LastError { get { return store.LastError ?? engine.LastError; } }
+
+        internal static int Kills(string familyId) { return BestiaryLedgerRules.Kills(store.Current, familyId); }
+        internal static int StormKills(string familyId) { return BestiaryLedgerRules.StormKills(store.Current, familyId); }
+
+        /// <summary>打倒过没有（本体与岚染 / 岚化各算各的「第一次」）。</summary>
+        internal static bool KilledFirst(string familyId, bool storm)
+        {
+            BestiarySaveData d = store.Current;
+            return d != null && familyId != null && d.FirstKills.Contains(BestiaryLedgerRules.FirstKillKey(familyId, storm));
+        }
+
+        /// <summary>官方游戏日；读不到为 -1。地图版 Boss「一天一次」的专属掉落按它算。</summary>
+        internal static int CurrentDay()
+        {
+            try { return (int)GameClock.Day; }
+            catch (Exception) { return -1; }
+        }
+
+        /// <summary>
+        /// 日报期号（日报自己数的天，睡觉跳过的时间不算，和官方 GameClock 的天数对不上）；读不到为 -1。
+        /// 巢穴主 / 稀有的当天小计与岚潮翻转日用它记，日报读「昨天」才和它的期号是同一天。
+        /// </summary>
+        internal static int ReportDay()
+        {
+            try
+            {
+                DailyReportData d = DailyReportService.Data;
+                return d != null && d.DayIndex >= 1 ? d.DayIndex : -1;
+            }
+            catch (Exception) { return -1; }
+        }
+
+        #endregion
+
+        #region 击杀采集
+
+        /// <summary>
+        /// 由 BestiaryRuntimeModule.OnGlobalDead 转进来。过滤序越便宜越靠前，组件查找压到后面；
+        /// 失败一律静默（不拖垮官方死亡派发链）。
+        /// </summary>
+        internal static void CollectKill(Health target, DamageInfo info)
+        {
+            try
+            {
+                if (target == null || target.IsMainCharacterHealth) return;
+                // Mode H 先排：ERROR 互换期间官方会把来源改写成主角（同鸭皇图鉴）。
+                if (ModBehaviour.IsModeHRunInProgressSafe()) return;
+                CharacterMainControl killer = info.fromCharacter;
+                if (killer == null || !killer.IsMainCharacter) return;
+                CharacterMainControl victim = target.TryGetCharacter();
+                if (victim == null) return;
+                BestiaryMember member = victim.GetComponent<BestiaryMember>();
+                // 钓出来的冠军之影（P9）不是家族，按同一套过滤记目录外 Boss 击杀。
+                string bossId = member == null ? BestiaryMapChampion.KillIdOf(victim) : null;
+                if (bossId == null && (member == null || string.IsNullOrEmpty(member.FamilyId))) return;
+                if (PetNestCompanionAgent.IsCompanionHealth(target)) return;
+                if (!Team.IsEnemy(killer.Team, victim.Team)) return;
+                if (IsBaseLevel()) return;
+
+                int victimId = victim.GetInstanceID();
+                lock (countedLock)
+                {
+                    if (countedInstances.Count >= MaxCountedInstances) countedInstances.Clear();
+                    if (!countedInstances.Add(victimId)) return;
+                }
+                if (bossId != null) { RecordKill(bossId, false, BestiarySlot.Common); return; }
+                BestiaryFamily family = BestiaryData.Catalog != null ? BestiaryData.Catalog.Family(member.FamilyId) : null;
+                RecordKill(member.FamilyId, member.Storm, family != null ? family.Slot : BestiarySlot.Common);
+            }
+            catch (Exception)
+            {
+                // 死亡派发链上静默
+            }
+        }
+
+        /// <summary>记一只。读不动或写屏障时什么都不做（宁可这一局不记，也不覆盖读不动的档）。</summary>
+        internal static bool RecordKill(string familyId, bool storm, BestiarySlot slot)
+        {
+            BestiarySaveData next = BeginEdit();
+            if (next == null || !BestiaryLedgerRules.RecordKill(next, familyId, storm, slot, ReportDay())) return false;
+            bool lit = !KilledFirst(familyId, storm); // 提交前读旧档：这一下是不是让图鉴条目第一次点亮
+            if (!Commit(next)) return false;
+            if (lit) BestiaryHitFeel.PlayUi(); // 6.14「页签点亮」：一声磬，不震不停
+            return true;
+        }
+
+        private static bool IsBaseLevel()
+        {
+            try { return LevelManager.Instance != null && LevelManager.Instance.IsBaseLevel; }
+            catch (Exception) { return false; }
+        }
+
+        #endregion
+
+        #region 给别的包的写入口（掉落、配方、旗帜、巢穴、岚潮）
+
+        /// <summary>见过这个家族掉这件东西（页签「已见过的掉落」）。</summary>
+        internal static bool RecordSeenDrop(string familyId, int typeId)
+        {
+            BestiarySaveData d = store.Current;
+            if (d == null) return false;
+            List<int> seen;
+            if (d.SeenDrops.TryGetValue(familyId ?? string.Empty, out seen) && seen != null && seen.Contains(typeId)) return false;
+            BestiarySaveData next = BeginEdit();
+            return next != null && BestiaryLedgerRules.RecordSeenDrop(next, familyId, typeId) && Commit(next);
+        }
+
+        /// <summary>捡到过这种百兽志材料（配方解锁按它）。</summary>
+        internal static bool MarkMaterialSeen(int typeId)
+        {
+            BestiarySaveData d = store.Current;
+            if (d == null || d.SeenMaterials.Contains(typeId)) return false;
+            BestiarySaveData next = BeginEdit();
+            return next != null && BestiaryLedgerRules.AddId(next.SeenMaterials, typeId) && Commit(next);
+        }
+
+        /// <summary>在工作台录入过这张蓝图。</summary>
+        internal static bool MarkBlueprintRecorded(int typeId)
+        {
+            BestiarySaveData d = store.Current;
+            if (d == null || d.RecordedBlueprints.Contains(typeId)) return false;
+            BestiarySaveData next = BeginEdit();
+            return next != null && BestiaryLedgerRules.AddId(next.RecordedBlueprints, typeId) && Commit(next);
+        }
+
+        /// <summary>这个家族的旗帜物品已经发过（每面只发一次）。</summary>
+        internal static bool MarkBannerIssued(string familyId)
+        {
+            BestiarySaveData d = store.Current;
+            if (d == null || familyId == null || d.BannersIssued.Contains(familyId)) return false;
+            BestiarySaveData next = BeginEdit();
+            return next != null && BestiaryLedgerRules.AddKey(next.BannersIssued, familyId) && Commit(next);
+        }
+
+        /// <summary>发现了这个巢穴点（巢穴点 id，如 gz_lair_scrapyard）。</summary>
+        internal static bool MarkLairDiscovered(string lairFamilyId)
+        {
+            BestiarySaveData d = store.Current;
+            if (d == null || lairFamilyId == null || d.DiscoveredLairs.Contains(lairFamilyId)) return false;
+            BestiarySaveData next = BeginEdit();
+            return next != null && BestiaryLedgerRules.AddKey(next.DiscoveredLairs, lairFamilyId) && Commit(next);
+        }
+
+        /// <summary>见过这种小动物（P9，图鉴「小动物」栏）。已记过、读不动或写屏障返回 false。</summary>
+        internal static bool MarkCritterSeen(string critterId)
+        {
+            BestiarySaveData d = store.Current;
+            if (d == null || critterId == null || d.SeenCritters.Contains(critterId)) return false;
+            BestiarySaveData next = BeginEdit();
+            return next != null && BestiaryLedgerRules.AddKey(next.SeenCritters, critterId) && Commit(next);
+        }
+
+        /// <summary>在地图里打倒过龙裔遗族（焚天龙皇的前置）。</summary>
+        internal static bool MarkDescendantSlain()
+        {
+            BestiarySaveData d = store.Current;
+            if (d == null || d.DescendantSlainInMap) return false;
+            BestiarySaveData next = BeginEdit();
+            if (next == null) return false;
+            next.DescendantSlainInMap = true;
+            return Commit(next);
+        }
+
+        /// <summary>这只地图版 Boss 今天发过专属掉落没有（稳定 Boss id）。</summary>
+        internal static bool MapBossRewardedToday(string bossId)
+        {
+            return BestiaryLedgerRules.MapBossRewardedOn(store.Current, bossId, CurrentDay());
+        }
+
+        /// <summary>记下今天成功发了专属掉落（掷了没出不调）。</summary>
+        internal static bool RecordMapBossReward(string bossId)
+        {
+            int day = CurrentDay();
+            if (BestiaryLedgerRules.MapBossRewardedOn(store.Current, bossId, day)) return false;
+            BestiarySaveData next = BeginEdit();
+            return next != null && BestiaryLedgerRules.RecordMapBossReward(next, bossId, day) && Commit(next);
+        }
+
+        /// <summary>巢穴信物用过、待生效 / 生效后清掉。</summary>
+        internal static bool SetLairTokenPending(bool pending)
+        {
+            BestiarySaveData d = store.Current;
+            if (d == null || d.LairTokenPending == pending) return false;
+            BestiarySaveData next = BeginEdit();
+            if (next == null) return false;
+            next.LairTokenPending = pending;
+            return Commit(next);
+        }
+
+        /// <summary>世界阶段 0 → 1（岚潮外溢）。已经翻过、读不动或写屏障返回 false。没有写回 0 的入口。</summary>
+        internal static bool TryFlipWorldStage(string mainSceneId)
+        {
+            StormSurgeSaveData current = surgeStore.Current;
+            if (current == null || current.WorldStage != 0 || surgeStore.HasWriteBarrier || surgeStore.IsStoreFaulted) return false;
+            StormSurgeSaveData next = BestiarySaveCodec.CloneSurge(current);
+            if (!BestiaryLedgerRules.FlipWorldStage(next, ReportDay(), mainSceneId)) return false;
+            if (!surgeStore.Store(next)) return false;
+            string error;
+            surgeEngine.RequestFlush(out error);
+            return true;
+        }
+
+        #endregion
+
+        #region 复制 → 改 → Store
+
+        /// <summary>可写时返回当前统计的深拷贝；写屏障、故障或读不动时返回 null。</summary>
+        private static BestiarySaveData BeginEdit()
+        {
+            BestiarySaveData current = store.Current;
+            if (current == null || store.HasWriteBarrier || store.IsStoreFaulted) return null;
+            return BestiarySaveCodec.Clone(current);
+        }
+
+        /// <summary>入队并请求落盘（非基地推迟到回基地，由 Tick 重试）。</summary>
+        private static bool Commit(BestiarySaveData next)
+        {
+            if (!store.Store(next)) return false;
+            string error;
+            engine.RequestFlush(out error);
+            return true;
+        }
+
+        #endregion
+
+        #region 引擎数据源
+
+        private sealed class LedgerSource : IBossRushSaveBatchSource
+        {
+            public string LogPrefix { get { return BestiaryData.LogPrefix; } }
+            public bool HasPendingWrite { get { return store.HasPendingWrite; } }
+            public bool IsStoreFaulted { get { return store.IsStoreFaulted; } }
+            /// <summary>百兽志统计没有现金 / 实物快照义务。</summary>
+            public bool HasSnapshotObligation { get { return false; } }
+            public string LastError { get { return store.LastError; } }
+            public bool CollectSnapshot(out string error) { error = null; return true; }
+            public bool FlushPending() { return store.FlushPending(); }
+            public void OnPhysicalSaveSucceeded() { }
+        }
+
+        private sealed class SurgeSource : IBossRushSaveBatchSource
+        {
+            public string LogPrefix { get { return BestiaryData.LogPrefix; } }
+            public bool HasPendingWrite { get { return surgeStore.HasPendingWrite; } }
+            public bool IsStoreFaulted { get { return surgeStore.IsStoreFaulted; } }
+            public bool HasSnapshotObligation { get { return false; } }
+            public string LastError { get { return surgeStore.LastError; } }
+            public bool CollectSnapshot(out string error) { error = null; return true; }
+            public bool FlushPending() { return surgeStore.FlushPending(); }
+            public void OnPhysicalSaveSucceeded() { }
+        }
+
+        #endregion
+
+#if BOSSRUSH_DEV
+        #region F3 全自动验收（Dev 构建；两个写入口第一句过写入门，只在专用测试档上）
+
+        /// <summary>当前统计的规范编码（快照用）。读不动返回 null。</summary>
+        internal static string DevEncodeCurrent()
+        {
+            BestiarySaveData d = store.Current;
+            return d == null ? null : BestiarySaveCodec.Encode(d);
+        }
+
+        /// <summary>把待写的统计写进官方存档缓存（SavesSystem.Save，回读核对由共享实现做），不物理落盘（物理落盘仍归引擎、回基地才做）。</summary>
+        internal static bool DevAutotestLedgerFlush(out string error)
+        {
+            if (!F3GameplayValidationRunner.AutotestWriteAllowed(out error)) return false;
+            if (!store.HasPendingWrite) return true;
+            if (store.FlushPending()) return true;
+            error = store.LastError ?? "flush_failed";
+            return false;
+        }
+
+        /// <summary>从官方存档缓存读回这个键的原文；没有这个键返回 null。</summary>
+        internal static string DevReadSavedRaw()
+        {
+            try { return SavesSystem.KeyExisits(BestiarySaveData.StorageKey) ? SavesSystem.Load<string>(BestiarySaveData.StorageKey) : null; }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>按快照原文整份换回（快照为 null 表示开跑前没有这个键，换回默认值）。走 Store，过写屏障。</summary>
+        internal static bool DevAutotestLedgerRestore(string snapshotJson, out string error)
+        {
+            if (!F3GameplayValidationRunner.AutotestWriteAllowed(out error)) return false;
+            BestiarySaveData restored = snapshotJson == null ? BestiarySaveCodec.CreateDefault() : BestiarySaveCodec.Decode(snapshotJson);
+            if (restored == null) { error = "snapshot_not_decodable"; return false; }
+            if (store.HasWriteBarrier || store.IsStoreFaulted) { error = "ledger_write_barrier"; return false; }
+            if (!store.Store(restored)) { error = store.LastError ?? "store_refused"; return false; }
+            engine.RequestFlush(out error);
+            error = null;
+            return true;
+        }
+
+        /// <summary>世界阶段的规范编码（P6 岚潮验收的快照）。读不动返回 null。</summary>
+        internal static string DevEncodeSurge()
+        {
+            StormSurgeSaveData s = surgeStore.Current;
+            return s == null ? null : BestiarySaveCodec.EncodeSurge(s);
+        }
+
+        /// <summary>从官方存档缓存读回世界阶段键的原文；没有这个键返回 null。</summary>
+        internal static string DevReadSurgeSavedRaw()
+        {
+            try { return SavesSystem.KeyExisits(StormSurgeSaveData.StorageKey) ? SavesSystem.Load<string>(StormSurgeSaveData.StorageKey) : null; }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>把待写的世界阶段写进官方存档缓存（回读核对由共享实现做），不物理落盘（物理落盘仍归引擎、回基地才做）。</summary>
+        internal static bool DevAutotestSurgeFlush(out string error)
+        {
+            if (!F3GameplayValidationRunner.AutotestWriteAllowed(out error)) return false;
+            if (!surgeStore.HasPendingWrite) return true;
+            if (surgeStore.FlushPending()) return true;
+            error = surgeStore.LastError ?? "flush_failed";
+            return false;
+        }
+
+        /// <summary>
+        /// 岚潮验收收尾（计划 13.9「岚潮 0 → 1 在测试档上写一次、读回，再按快照还原」）：按开跑前的快照原文整份换回世界阶段。
+        /// 这是世界阶段在 Dev 构建里唯一能回到快照的入口：第一句过写入门（专用测试档、这一轮正在跑），只认快照原文或默认值，走 Store、过写屏障。
+        /// StormSurgeIrreversibleGuard 钉它只在 #if BOSSRUSH_DEV 里、只有这一处；check_dll_identifiers 钉正式构建里没有这个名字。
+        /// </summary>
+        internal static bool DevAutotestSurgeRestore(string snapshotJson, out string error)
+        {
+            if (!F3GameplayValidationRunner.AutotestWriteAllowed(out error)) return false;
+            StormSurgeSaveData restored = snapshotJson == null ? BestiarySaveCodec.CreateDefaultSurge() : BestiarySaveCodec.DecodeSurge(snapshotJson);
+            if (restored == null) { error = "snapshot_not_decodable"; return false; }
+            if (surgeStore.HasWriteBarrier || surgeStore.IsStoreFaulted) { error = "surge_write_barrier"; return false; }
+            if (!surgeStore.Store(restored)) { error = surgeStore.LastError ?? "store_refused"; return false; }
+            surgeEngine.RequestFlush(out error);
+            error = null;
+            return true;
+        }
+
+        /// <summary>F3 读数：两键的屏障、故障、待写与推迟落盘。</summary>
+        internal static string DevDescribe()
+        {
+            BestiarySaveData d = store.Current;
+            StormSurgeSaveData s = surgeStore.Current;
+            int families = d != null ? d.Kills.Count : 0, total = 0;
+            if (d != null) foreach (KeyValuePair<string, int> pair in d.Kills) total += pair.Value;
+            return "ledger families=" + families + " kills=" + total + " barrier=" + store.HasWriteBarrier + " faulted=" + store.IsStoreFaulted
+                + " pending=" + store.HasPendingWrite + " deferred=" + engine.HasDeferredFlush + " error=" + (LastError ?? "none")
+                + " | surge stage=" + (s != null ? s.WorldStage : -1) + " barrier=" + surgeStore.HasWriteBarrier;
+        }
+
+        #endregion
+#endif
+    }
+}

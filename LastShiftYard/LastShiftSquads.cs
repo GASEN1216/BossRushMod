@@ -166,6 +166,8 @@ namespace BossRush
                 site.Posture = def.Kind == GarrisonKind.Camp ? SquadState.Dormant
                     : def.Kind == GarrisonKind.Loot && posture >= GuardPostureChance ? SquadState.Dormant : SquadState.Guarding;
                 squadPlan.Add(site);
+                // 百兽志（计划 6.7）：本趟开的守货岗，每个座位是一处计划内的守备槽位，报进性能上限。
+                foreach (Vector3 seat in site.Spots) BestiaryRuntimeModule.RegisterModGarrisonSlot(seat, -1);
             }
             if (!soundSubscribed && squadPlan.Count > 0) { AIMainBrain.OnSoundSpawned += OnYardSound; soundSubscribed = true; }
             var ids = new List<string>(squadPlan.Count);

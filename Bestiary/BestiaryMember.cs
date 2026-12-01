@@ -25,6 +25,11 @@ namespace BossRush
         internal string FamilyId;
         internal CharacterMainControl Character;
         internal CharacterRandomPreset Preset;
+        /// <summary>岚染 / 岚化变种（BestiaryRaid.Spawn 经 StormSurgeVariants 置位）：百兽志击杀合计进本体 id，另记一份岚染数与岚染的「第一次打倒」。</summary>
+        internal bool Storm;
+        /// <summary>岚染词条（StormSurgeRules.Affixes 的下标，-1 表示没有）与它的冷却（游戏时间；0 表示还没起算）。只由 BestiaryEcology 的岚染词条分部读写。</summary>
+        internal int StormAffix = -1;
+        internal float StormAffixReadyAt;
 
         // ---- 习性状态（只由 BestiaryEcology 读写） ----
         /// <summary>登记它的习性层；没登记或已注销为 null。</summary>
@@ -78,8 +83,20 @@ namespace BossRush
         internal bool RushHit;
         internal float ShieldUntil;
         internal BestiaryFxShield ShieldFx;
+        /// <summary>岚染贴身雾与细弧（PC2，StormSurgeVariants.OnCreated 挂上，倒下时 StormAffixDown 交还特效库）。</summary>
+        internal BestiaryFxStormTaint StormFx;
         /// <summary>登记在 ReceiverDamageScaling 里的官方受击体（正面减伤 / 护盾）；没登记为 null。</summary>
         internal DamageReceiver GuardReceiver;
+
+        // 巢穴主（P2）：自制身体与拴绳里的交战目标（BestiaryLairs 写，习性层 TargetOf 读；巢穴主的官方 AI 停了，没有 searchedEnemy）。
+        internal IBestiaryHitBody Body;
+        internal CharacterMainControl LairTarget;
+
+        // ---- 机制库状态（只由 Bestiary/Mechanics/BestiaryEcologyMechanics*.cs 读写） ----
+        /// <summary>走法 / 被动词条的状态（池化：登记时取、注销 / 清点 / 关闭时还）；没有为 null。</summary>
+        internal BestiaryMechanicState Mech;
+        /// <summary>这一次扑击用的招式：冲锋走法借扑击管线时不是 Ability。FrameRush 读它，空了退回 Ability。</summary>
+        internal BestiaryAbility RushAbility;
 
         private Health subscribedHealth;
         private UnityAction<DamageInfo> hurtHandler, deadHandler;

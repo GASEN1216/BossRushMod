@@ -263,10 +263,13 @@ namespace BossRush
             CharacterMainControl character = null;
             bool completed = false;
             bool assetReferenceAdded = false;
+            // 百兽志地图遭遇（P10）发的地图版请求：第一个 await 之前同步取走；拿到时归属绑子场景、不进竞技场掉落登记（BestiaryMapBossSpawn）。
+            BestiaryMapBossSpawn mapSpawn = BestiaryMapBossSpawn.Take(MapBossIds.DragonKing);
             int sceneHandle = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             Func<bool> isCurrent = () => owner != null && ModBehaviour.Instance == owner &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle == sceneHandle &&
                 (isActiveCheck == null || isActiveCheck());
+            isCurrent = BestiaryMapBossSpawn.CurrentCheck(mapSpawn, isCurrent, isActiveCheck);
             try
             {
                 DevLog($"[DragonKing] 开始生成龙王Boss at {position}");
@@ -289,6 +292,7 @@ namespace BossRush
                 // 生成角色
                 Vector3 dir = Vector3.forward;
                 int relatedScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
+                relatedScene = BestiaryMapBossSpawn.RelatedScene(mapSpawn, relatedScene);
                 if (!isCurrent()) return null;
                 character = await basePreset.CreateCharacterAsync(position, dir, relatedScene, null, false);
                 if (!isCurrent()) return null;
@@ -367,8 +371,8 @@ namespace BossRush
                 // 设置Boss属性
                 SetupDragonKingAttributes(character);
                 
-                // 应用全局Boss数值倍率
-                ApplyBossStatMultiplier(character);
+                // 应用全局Boss数值倍率；地图版不乘全局倍率，改由百兽志绑子场景、打标记、按岚潮加强
+                if (mapSpawn != null) mapSpawn.Adopt(character); else ApplyBossStatMultiplier(character);
                 
                 // 装备龙王套装
                 await EquipDragonKing(character);
@@ -422,7 +426,8 @@ namespace BossRush
                 // 注册龙王套装效果（火焰伤害免疫并转化为治疗）
                 RegisterDragonKingSetBonus(character);
                 
-                // 记录Boss生成信息
+                // 记录Boss生成信息；地图版不进竞技场掉落登记，专属掉落走死亡前缀的统一结算（BestiaryMapBossLoot）
+                if (mapSpawn == null)
                 try
                 {
                     RecordArenaBossLoot(character, Time.time, 5); // 龙王掉落更多
@@ -475,7 +480,7 @@ namespace BossRush
                 ShowMessage(L10n.DragonKingAppeared);
 
                 // 播放龙王BGM
-                BossRushAudioManager.Instance.PlayDragonKingBGM();
+                if (mapSpawn == null) BossRushAudioManager.Instance.PlayDragonKingBGM();
                 
                 completed = true;
                 return character;

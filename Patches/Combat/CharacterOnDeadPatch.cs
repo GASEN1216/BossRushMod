@@ -4,6 +4,9 @@
 // 说明：在角色死亡时处理额外追加掉落（霜之哀伤蓝色 Boss、噬魂挽歌）
 // Mode G 门控（加法分支）：Mode G run-scoped 额外死亡掉落抑制注册表命中时
 // 跳过两个 handler；查询默认 false、no-throw、异常 fail-open=false。
+// 百兽志岚潮（P6）：加官方 OnDead 的 DamageInfo dmgInfo 参数，转一行给 StormSurgeRuntime.OnCharacterDead 判翻转。
+// 百兽志地图版 Boss（P10）：紧接着一行 BestiaryMapBossLoot.OnCharacterDead，专属掉落统一结算与每日上限（建尸体箱之前改角色物品）。
+// 百兽志偷东西（P11）：主角倒下时一行转给 BestiaryLostItems.OnCharacterDead，在官方 LevelManager 记遗体（CharacterDieTask）之前送回失物。
 // ============================================================================
 
 using System;
@@ -18,8 +21,9 @@ namespace BossRush
         private static float _lastSuppressionQueryFaultLogTime = -1000f;
         private const float SuppressionQueryFaultLogIntervalSeconds = 5f;
 
+        // dmgInfo 是官方 private void OnDead(DamageInfo dmgInfo) 的同名参数（Harmony 按名字注入）；默认值只给夹具直接调 Prefix(c) 用。
         [HarmonyPrefix]
-        public static void Prefix(CharacterMainControl __instance)
+        public static void Prefix(CharacterMainControl __instance, DamageInfo dmgInfo = default(DamageInfo))
         {
             // 花冠沿官方底模计数；专属掉落由实例 owner 准备，不能再叠底模 Boss 的额外掉落。
             if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) return;
@@ -27,6 +31,12 @@ namespace BossRush
             // 唯一 preset 身份覆盖异步创建期间，组件身份覆盖生成完成之后。
             if (SandstormChampionMinionMarker.IsSummonedMinion(__instance))
                 return;
+            // 百兽志 P6 岚潮翻转判据：名字键不是风暴区口口口口时 O(1) 返回，不影响下面的掉落 handler。
+            StormSurgeRuntime.OnCharacterDead(__instance, dmgInfo);
+            // 百兽志 P10 地图版 Boss 专属掉落统一结算：没有地图版 Boss 时一次计数早返；女巫额外掉落 handler 看到地图版会让路。
+            BestiaryMapBossLoot.OnCharacterDead(__instance);
+            // 百兽志 P11：主角倒下时把小偷摸走的失物送回背包（不是主角、没有在外的失物都 O(1) 返回）。
+            BestiaryLostItems.OnCharacterDead(__instance);
 
             // Mode G 额外死亡掉落抑制（加法分支）：
             // 先读静态 bool 快速早返，未激活时不建集合、不分配；

@@ -53,6 +53,86 @@ IDENTIFIERS = (
     "LSY_DRILL_ASSEMBLY",
     # 2026-11-25「只跑本次改动」专项（DebugAndTools/F3GameplayValidationWishFocus.cs）。
     "TryStartWishFocus",
+    # 2026-12-01 百兽志全自动验收（DebugAndTools/F3GameplayValidationAutotestBestiary.cs）。
+    "TryStartBestiaryAutotest",
+    "BestiaryAutotest.json",
+    # 2026-12-01 百兽志 P3 物品的全自动用例（DebugAndTools/F3GameplayValidationAutotestBestiaryP3.cs）。
+    "BestiaryP3Items",
+    "BestiaryP3Drop",
+    "p3_gear_models",
+    "DevSpawnFamily",
+    "BestiaryP2AssertLairPins",
+    # 2026-12-01 百兽志机制库 A 档（DebugAndTools/F3GameplayValidationAutotestBestiaryP5.cs、Mechanics/ 的 Dev 只读与触发）。
+    "DevTriggerMechanic",
+    "BestiaryTriggerMechanic",
+    # 2026-12-01 百兽志统计与页签（DebugAndTools/F3GameplayValidationAutotestBestiaryP1.cs、BestiaryLedger / CodexView_Bestiary 的 Dev 区块）。
+    "BestiaryP1LedgerKill",
+    "DevAutotestLedgerRestore",
+    "DevBestiaryState",
+    # 2026-12-01 百兽志旗帜（DebugAndTools/F3GameplayValidationAutotestBestiaryP4.cs、Bestiary/Banner 的 Dev 读数）。
+    "BestiaryP4Light",
+    "p4_banner_bonus",
+    "DevInvalidate",
+    # 2026-12-01 百兽志岚潮（DebugAndTools/F3GameplayValidationAutotestBestiaryP6.cs、StormSurge/ 与 BestiaryLedger 的 Dev 区块）。
+    "BestiaryP6Flip",
+    "DevAutotestSurgeRestore",
+    "DevForcePhase",
+    "DevForceStorm",
+    "DevBuffRecord",
+    # 2026-12-01 百兽志三张 Mod 图（DebugAndTools/F3GameplayValidationAutotestBestiaryP7.cs、BestiaryRaid 的 Dev 读数）。
+    "BestiaryP7EnterModMap",
+    "BestiaryP7LairApproach",
+    "SpawnedFrom",
+    "CeilingValue",
+    # 2026-12-01 百兽志世界事件（DebugAndTools/F3GameplayValidationAutotestBestiaryP8.cs、Bestiary/Events/BestiaryRaidEvents.cs 的 Dev 区块）。
+    "DevForceRedMoon",
+    "BestiaryP8HordeClear",
+    "p8_force_scout",
+    # 2026-12-01 百兽志小动物与钓鱼彩蛋（DebugAndTools/F3GameplayValidationAutotestBestiaryP9.cs、Critters/ 与 Fishing/ 的 Dev 区块）。
+    "BestiaryP9Fish",
+    "p9_worm_force",
+    "DevSpawnNear",
+    "DevForceCampaignBeaten",
+    "DevShowBestiaryCritter",
+    # 2026-12-01 百兽志 Boss 进地图（DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs、Bestiary/BossEncounters 的 Dev 读数）。
+    "BestiaryP10Spawn",
+    "BestiaryP10Restore",
+    "DevForceHome",
+    "DevSettled",
+    "DevSkillArmedFor",
+    # 2026-12-01 百兽志 12 种消耗品（DebugAndTools/F3GameplayValidationAutotestBestiaryPC1.cs、Bestiary/Consumables/ 的 Dev 区块）。
+    "BestiaryPC1Lure",
+    "pc1_token_spent",
+    "DevWardTry",
+    "DevRestoreLure",
+    # 2026-12-01 百兽志拟态与补做机制（DebugAndTools/F3GameplayValidationAutotestBestiaryP11.cs、Mechanics/ 的 P11 Dev 区块）。
+    "BestiaryP11MimicForce",
+    "p11_mimic_force",
+    "DevForceMimic",
+    "DevP11Residue",
+    "DevReturnAll",
+    # 2026-12-01 百兽志 PC2 风痕与岚潮演出（DebugAndTools/F3GameplayValidationAutotestBestiaryPC2.cs、StormSurge/ 与 BestiaryRaidWindscar 的 Dev 区块）。
+    "BestiaryPC2WindscarKill",
+    "BestiaryPC2SurgePresent",
+    "pc2_swarm_body",
+    "DevPresentNow",
+    "DevBodyOf",
+    # 2026-12-01 百兽志 Z 收尾：日报头条与 NPC 见闻（DebugAndTools/F3GameplayValidationAutotestBestiaryZ.cs）。
+    "BestiaryZAssertNews",
+    # 2026-12-01 百兽志特效复审 FX-A：通用特效换手绘图（DebugAndTools/F3GameplayValidationAutotestBestiaryFxA.cs）。
+    "BestiaryFxAAssertFx",
+    # 2026-12-01 百兽志 PC3 群系武器与两件套（DebugAndTools/F3GameplayValidationAutotestBestiaryPC3.cs、BestiaryWeaponTraits 的 Dev 区块）。
+    "BestiaryPC3Weapon",
+    "pc3_clean",
+    "DevForceRolls",
+    # 2026-12-01 百兽志 FX-B1 走法与被动词条特效（DebugAndTools/F3GameplayValidationAutotestBestiaryFxB1.cs）。
+    "BestiaryFxB1Fx",
+    "BestiaryFxB1Direct",
+    "fxb1_plays",
+    # 2026-12-01 百兽志 FX-B2 特效（DebugAndTools/F3GameplayValidationAutotestBestiaryFxB2.cs、Bestiary/Fx/BestiaryFxInkBanner.cs 的 Dev 开关）。
+    "BestiaryFxB2Persist",
+    "fxb2_banner_hold",
+    "DevHoldHidden",
     # 2026-11-12 三图卡脚探针（DebugAndTools/RaidStuckProbe.cs）。
     "RaidStuckProbe",
 )

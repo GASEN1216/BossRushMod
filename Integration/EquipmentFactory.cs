@@ -401,6 +401,35 @@ namespace BossRush
         }
 
         /// <summary>
+        /// 将已加载的枪模型绑定到克隆官方枪的占位 Item：克隆源自带有效的官方 ItemGraphic，必须强制替换，
+        /// 否则手持（ItemAgent_Gun.BuildAgent(ItemGraphic)）与掉落显示仍是官方枪。模型须带 Sockets/Muzzle 与 Tec。
+        /// </summary>
+        public static bool TryBindLoadedGunModel(Item itemPrefab, string modelBaseName)
+        {
+            if (itemPrefab == null)
+            {
+                return false;
+            }
+
+            ItemAgent modelAgent;
+            if (!TryGetLoadedModel(modelBaseName, out modelAgent) || modelAgent == null)
+            {
+                return false;
+            }
+
+            if (!HasBoundGunModel(itemPrefab, modelAgent)) InjectItemGraphic(itemPrefab, modelAgent, true);
+            if (!HasBoundGunModel(itemPrefab, modelAgent)) return false;
+            loadedModels[itemPrefab.TypeID] = modelAgent;
+            return true;
+        }
+
+        internal static bool HasBoundGunModel(Item item, ItemAgent model)
+        {
+            try { return item != null && model != null && item.ItemGraphic != null && item.ItemGraphic.gameObject == model.gameObject; }
+            catch { return false; }
+        }
+
+        /// <summary>
         /// 检查 TypeID 是否是已加载的自定义物品
         /// </summary>
         public static bool IsCustomEquipment(int typeId)

@@ -3,7 +3,8 @@
 不变式（规则写在 Integration/ModItemIcons.cs 文件头，repowiki《物品图标统一入口》）：
 1. 注册计划（BossRushDynamicItemRegistry.BuildPlans）里的每个物品号，图标名恰好声明一次：
    ModItemIcons.LegacyIconName 的 case、模块定义表（天空岛物品 / 头目装备、潮闸镇、末班编组站、后山）、
-   收集品表（collectible_<key>）与收藏册；不在注册计划里的物品号不得声明图标。
+   收集品表（collectible_<key>）与收藏册、百兽志的图标名表（BestiaryItemCatalogText.IconNames，下标 = 物品号 − First）；
+   不在注册计划里的物品号不得声明图标。
 2. 声明的图标都登记在 tools/production_icon_manifest.json；清单里的 Assets/Items 图标没有孤儿。
 3. ItemAssetsCollection.AddDynamicEntry 只出现在 BossRushDynamicItemRegistry.Publish 里，且先套图标再注册。
 4. 生产代码不再按路径读物品图标、不写 Item.Icon、不复制图标贴图、不保留旧注入入口；
@@ -40,7 +41,12 @@ MODULE_TABLES = (
 # ModItemIcons.TryGetIconName 必须问到的每个来源。
 PROVIDERS = ("LegacyIconName(typeId)", "SkyIslandItems.IconNameOf(typeId)", "SkyIslandBossGearIconName(typeId)",
              "TidegateItems.IconNameOf(typeId)", "LastShiftItems.IconNameOf(typeId)", "BackMountainIconName(typeId)",
-             "CollectibleItems.IconNameOf(typeId)")
+             "CollectibleItems.IconNameOf(typeId)", "BestiaryItems.IconNameOf(typeId)")
+
+# 鸭科夫百兽志 225 件：号段由 BestiaryItemIds 的 First 与六个类别件数算出，图标名按号序列在 IconNames 表里。
+BESTIARY_IDS = "Integration/Bestiary/BestiaryItemIds.cs"
+BESTIARY_ICONS = "Integration/Bestiary/BestiaryItemCatalogText.cs"
+BESTIARY_COUNTS = ("MaterialCount", "ConsumableCount", "EquipmentCount", "BlueprintCount", "BannerCount", "CritterCount")
 
 # `.Icon =` 写的是界面卡片 / 选项自己的字段，不是 Item.Icon（逐个核对过）。
 UI_ICON_FIELD_FILES = {
@@ -170,6 +176,16 @@ def validate(root=ROOT):
             errors.append("无法解析收集品物品号范围")
         else:
             expected |= set(range(first, last + 1))
+    bestiary_first = None
+    if "BestiaryTypeIds()" in plans:
+        bestiary_first = ref_value("BestiaryItemIds.First")
+        counts = [ref_value("BestiaryItemIds." + name) for name in BESTIARY_COUNTS]
+        if bestiary_first is None or any(c is None for c in counts):
+            errors.append("无法解析百兽志物品号范围")
+            bestiary_first = None
+        else:
+            bestiary_count = sum(counts)
+            expected |= set(range(bestiary_first, bestiary_first + bestiary_count))
     if len(expected) < 200:
         errors.append("注册计划解析到的物品号过少（%d），解析可能失明" % len(expected))
 
@@ -214,6 +230,20 @@ def validate(root=ROOT):
         errors.append("收藏册的物品号或图标名解析失败")
     else:
         declare(ref_value(book_id.group(1)), book_icon.group(1), "CollectionBookItem")
+
+    if bestiary_first is not None:
+        table = re.search(r"static\s+readonly\s+string\[\]\s+IconNames\s*=\s*\{(.*?)\};", source(BESTIARY_ICONS), re.S)
+        if not table:
+            errors.append(BESTIARY_ICONS + ": 找不到 IconNames 表")
+        else:
+            names = re.findall(r"\"([a-z0-9_]+)\"", table.group(1))
+            if len(names) != bestiary_count:
+                errors.append("百兽志图标名 %d 个，号段 %d 件" % (len(names), bestiary_count))
+            for offset, icon in enumerate(names):
+                declare(bestiary_first + offset, icon, "BestiaryItemCatalogText.IconNames")
+        bestiary_of = body("Integration/Bestiary/BestiaryItems.cs", "internal static string IconNameOf(int typeId)")
+        if "BestiaryItemCatalog.IconName(typeId)" not in bestiary_of:
+            errors.append("BestiaryItems.IconNameOf 必须交出 IconNames 表里的图标名")
 
     for type_id in sorted(expected):
         rows = declared.get(type_id, [])

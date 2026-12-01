@@ -45,6 +45,7 @@ DECLARATIONS = {
     "RespawnItemConfig": ["ModeE/RespawnItemConfig.cs"],
     "SkyIslandBossRules": ["SkyIsland/SkyIslandBossRules.cs"],
     "ZhurongConfig": ["Integration/NewWeapons/Zhurong/ZhurongConfig.cs"],
+    "BestiaryItemIds": ["Integration/Bestiary/BestiaryItemIds.cs"],
     "BossRushItemIds": [
         "Config/ConfigItemIds.cs", "Config/ConfigAffixForge.cs", "Config/ConfigCodex.cs",
         "Config/ConfigPetNest.cs", "Integration/BackMountain/BackMountainItems.cs",
@@ -77,6 +78,10 @@ def declarations(registry, read):
         fields[owner][name] = "internal " + definition.group()
         for dependency, member in reference.findall(definition.group(1)):
             copy(dependency, member)
+        # 百兽志的段常量彼此不带类名互引（Count = MaterialCount + ...），同类里的裸名也一起抄。
+        if owner == "BestiaryItemIds":
+            for member in re.findall(r"\b[A-Z]\w*\b", definition.group(1)):
+                copy(owner, member)
         if owner == "FactionFlagConfig" and name == "ALL_FLAG_TYPE_IDS":
             for member in re.findall(r"\b\w+_FLAG_TYPE_ID\b", definition.group(1)):
                 copy(owner, member)
@@ -95,6 +100,7 @@ def declarations(registry, read):
 def bundle_source_contract(read):
     equipment, items, special = bundle_sources(read)
     model = read("Integration/EclipseBloom/ResidualSunShieldModel.cs")
+    bestiary = read("Integration/Bestiary/BestiaryItems.cs")
     normalize = one(r"(?m)private static string ExtractBaseName\(string prefabName\)\s*\{[\s\S]+?^        \}",
                     clean_source(read("Integration/EquipmentFactory.cs")), "equipment model keys")
     read("tools/resource_release_manifest.json")
@@ -115,6 +121,7 @@ def bundle_source_contract(read):
         f"private const string ItemRoot = {json.dumps(items)};\n"
         f"private const string ShieldModelBundle = {json.dumps(const_string(model, 'BundleName'))};\n"
         f"private const string ShieldModelKey = {json.dumps(const_string(model, 'ModelBaseName'))};\n"
+        f"private const string BestiaryGearBundle = {json.dumps(const_string(bestiary, 'GearBundleName'))};\n"
         "private static readonly Dictionary<string, string> SpecialPaths = new Dictionary<string, string> {\n"
         + special_entries + "\n};\n" + normalize + "\n}\n"
     )

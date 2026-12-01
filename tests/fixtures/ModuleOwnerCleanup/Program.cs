@@ -179,6 +179,7 @@ namespace BossRush
     internal sealed class CourierNPCController : MonoBehaviour { }
     internal static class CourierPaidLootSweepService { internal static int Releases; public static void ReleasePendingSweepResultToPlayer(bool release, bool message) { Releases++; } }
     internal sealed class SetEyeLightState { }
+    internal sealed class BestiaryGearSetEffects { internal int Clears; internal void Clear() { Clears++; } }
     internal partial class SetBonusRuntimeModule
     {
         internal int CallbackCalls, EffectCleanups, LateEffects;
@@ -230,6 +231,7 @@ internal static class Program
         Check(Count(CharacterMainControl.OnMainCharacterSlotContentChangedEvent) == 0 && Count(LevelManager.OnAfterLevelInitialized) == 0 && Count(Health.OnHurt) == 0 && Count(Health.OnDead) == 0, "direct SetBonus OnDestroy must execute real unsubscribe chain");
         Check(module.ReferencesCleared && host.Coroutines.All(c => c.Stopped), "direct SetBonus OnDestroy must release coroutine and reflection owners");
         Check(CharacterMainControl.Main.Force.x == 0f, "direct SetBonus OnDestroy must release dash velocity");
+        Check(((BestiaryGearSetEffects)Get(module, "bestiarySetEffects")).Clears > 0, "direct SetBonus OnDestroy must strip Bestiary set stats");
         foreach (Coroutine c in host.Coroutines) c.MoveNext();
         Check(module.LateEffects == 0, "destroyed set must not apply delayed effects");
         int cleaned = module.EffectCleanups; module.OnDestroy(); Check(cleaned == module.EffectCleanups, "repeated SetBonus OnDestroy must be idempotent");

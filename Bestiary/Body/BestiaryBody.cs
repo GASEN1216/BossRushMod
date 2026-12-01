@@ -1,0 +1,382 @@
+// ============================================================================
+// BestiaryBody.cs - 巢穴主的自制身体（计划第 7 节「招牌怪物」，P2 包）：官方角色当受击壳，外形与动作自己画
+// ============================================================================
+// 照蚀日花冠：官方角色负责受击、血条、掉落与击杀记录（巢穴主的官方 AI 停掉，移动由 BestiaryLairs 经官方 SetForceMoveVelocity 推，
+//   重力、贴地、碰撞仍归官方 ECM2），这里只画身体：装身体前藏起壳自己的外形（Utilities/CharacterShellVisuals），
+//   身体模板（BestiaryBodyAssets 从 .brcm 部件拼的）复制到壳下面跟着走，接官方战争迷雾（ModEntityFogVisibility）。
+// 五种运动原型共用这一个组件，按 Kind 分支，数学在 BestiaryBodyGaits（纯函数，夹具测）。
+// 群飞（PC2：岚雀群、星屑萤群）也走这里：模板只有一团，装上时复制成 BestiaryFxSwarm.Clumps 团，绕受击壳转（绕法与养蜂鸭的蜂群同一个
+//   BestiaryFxSwarm.PoseClump），受击闪、抖、散架照常。
+// 换色（PC2：风痕按群系）：SetTint 乘在材质主颜色上，经同一个 MaterialPropertyBlock；受击闪从换过的色往白提，闪完回到换过的色。
+// 受击：实现 IBestiaryHitBody，自己闪（MaterialPropertyBlock 提亮材质的主颜色：官方 SodaLit 是 _Color，也认 _BaseColor / _Tint）、
+//   自己抖、硬直时停步后仰；由打击感入口 BestiaryHitFeel 调。
+// 倒下：身体从壳上摘下来散架落地、缩小淡出约 1.4 秒后销毁（官方 0.5 秒后会销毁尸体，挂在壳下面会跟着一起没）。
+// 不是 MonoBehaviour：每帧由 BestiaryLairs.Frame 驱动；不在运行时查找（部件按下标取模板的直接子物体）。
+// ============================================================================
+
+using System;
+using UnityEngine;
+
+namespace BossRush
+{
+    internal sealed class BestiaryBody : IBestiaryHitBody
+    {
+        internal const float FlashLight = 0.08f, FlashHeavy = 0.12f, FlashWhite = 0.65f;
+        internal const float ShakeSeconds = 0.15f, ShakeLight = 0.04f, ShakeMedium = 0.08f, ShakeHeavy = 0.15f;
+        internal const float StaggerTilt = 8f, CollapseSeconds = 1.4f, PuffEvery = 0.3f;
+        /// <summary>群飞身体绕受击壳的半径与离地高度（米；PC2）。</summary>
+        internal const float SwarmRadius = 0.8f, SwarmHeight = 0.9f;
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color"), TintId = Shader.PropertyToID("_Tint");
+
+        internal readonly BestiaryBodyKind Kind;
+        private readonly CharacterMainControl shell;
+        private readonly CharacterShellVisuals shellVisuals;
+        private GameObject root;
+        private GameObject trail;
+        private readonly Transform[] parts;
+        private readonly Vector3[] baseLocalPos;
+        private readonly Quaternion[] baseLocalRot;
+        private readonly Renderer[] renderers;
+        private readonly Color[] baseColors;
+        private readonly int[] colorIds;
+        private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        private readonly Vector3[] collapseVelocity;
+        private bool leased, flashing, underground, collapsing, wasAirborne, tinted;
+        private Color tint = Color.white;
+        private float phase, lift, flashUntil, flashFor, shakeUntil, shakeAmp, staggerUntil, staggerFor, surfacedAt, collapseStart, lastPuff;
+        private Vector3 shakeDir;
+        /// <summary>整具身体的缩放（分裂出来的小只按幼体倍率缩，SetScale 设；弹跳的压扁乘在它上面）。</summary>
+        private float rootScale = 1f;
+
+        /// <summary>读数（F3 与全自动验收读回）。</summary>
+        internal int FlashCount, ShakeCount, StaggerCount;
+
+        internal bool Alive { get { return root != null && !collapsing; } }
+        internal bool Collapsing { get { return collapsing; } }
+        internal bool Underground { get { return underground; } }
+        internal int PartCount { get { return parts.Length; } }
+        internal bool Staggered(float now) { return now < staggerUntil; }
+
+        /// <summary>整具身体缩放（P8：赤月夜家族分裂出来的小只按幼体倍率缩；官方模型的缩放管不到藏起来的壳外这具身体）。</summary>
+        internal void SetScale(float scale)
+        {
+            rootScale = scale > 0.05f ? scale : 1f;
+            if (root != null && !collapsing) root.transform.localScale = Vector3.one * rootScale;
+        }
+
+        /// <summary>整具身体换色（乘在材质主颜色上，0..1；PC2 风痕按群系）。白色等于不换。</summary>
+        internal void SetTint(Color color)
+        {
+            tint = new Color(Mathf.Clamp01(color.r), Mathf.Clamp01(color.g), Mathf.Clamp01(color.b), 1f);
+            tinted = tint != Color.white;
+            if (root == null || flashing) return;
+            for (int i = 0; i < renderers.Length; i++) ApplyColor(i, 0f);
+        }
+
+        /// <summary>读数（全自动验收读回）：这具身体换的色。</summary>
+        internal Color Tint { get { return tint; } }
+
+        /// <summary>给受击壳装身体。缺资源或拼装失败返回 null 并给出原因（硬失败：调用方不刷这只）。</summary>
+        internal static BestiaryBody Attach(CharacterMainControl shell, BestiaryFamily family, out string reason)
+        {
+            reason = null;
+            if (shell == null || family == null || family.Body == BestiaryBodyKind.None) { reason = "bestiary_body_not_a_lair"; return null; }
+            GameObject prefab;
+            try { prefab = BestiaryBodyAssets.Acquire(family.Id, family.Body); }
+            catch (Exception e) { reason = e.Message; return null; }
+            try
+            {
+                return new BestiaryBody(shell, family.Body, prefab);
+            }
+            catch (Exception e)
+            {
+                BestiaryBodyAssets.Release();
+                reason = "bestiary_body_build_failed: " + e.Message;
+                BestiaryBodyAssets.LastFailure = reason;
+                return null;
+            }
+        }
+
+        private BestiaryBody(CharacterMainControl shell, BestiaryBodyKind kind, GameObject prefab)
+        {
+            this.shell = shell;
+            Kind = kind;
+            leased = true;
+            shellVisuals = CharacterShellVisuals.Hide(shell);
+            try
+            {
+                root = UnityEngine.Object.Instantiate(prefab, shell.transform, false);
+                root.name = "BossRush_BestiaryBody";
+                root.transform.localPosition = Vector3.zero;
+                root.transform.localRotation = Quaternion.identity;
+                // 群飞：模板是一团，复制成几团（模板本身不动）。
+                if (kind == BestiaryBodyKind.Swarm && root.transform.childCount == 1)
+                    for (int i = 1; i < BestiaryFxSwarm.Clumps; i++) UnityEngine.Object.Instantiate(root.transform.GetChild(0).gameObject, root.transform, false);
+                int n = root.transform.childCount;
+                parts = new Transform[n];
+                baseLocalPos = new Vector3[n];
+                baseLocalRot = new Quaternion[n];
+                renderers = new Renderer[n];
+                baseColors = new Color[n];
+                colorIds = new int[n];
+                collapseVelocity = new Vector3[n];
+                for (int i = 0; i < n; i++)
+                {
+                    Transform p = root.transform.GetChild(i);
+                    parts[i] = p;
+                    baseLocalPos[i] = p.localPosition;
+                    baseLocalRot[i] = p.localRotation;
+                    Renderer r = p.GetComponent<Renderer>();
+                    renderers[i] = r;
+                    Material m = r != null ? r.sharedMaterial : null;
+                    colorIds[i] = m == null ? ColorId : m.HasProperty(BaseColorId) ? BaseColorId : m.HasProperty(ColorId) ? ColorId : m.HasProperty(TintId) ? TintId : ColorId;
+                    baseColors[i] = m != null && m.HasProperty(colorIds[i]) ? m.GetColor(colorIds[i]) : Color.white;
+                }
+                ModEntityFogVisibility.Attach(root, shell.transform);
+                // 分节：头以外的节段放到场景根下，按世界坐标一节追一节（挂在壳下会被壳的移动拖一帧再拉回，抖）。
+                if (kind == BestiaryBodyKind.Segmented && n > 1)
+                {
+                    trail = new GameObject("BossRush_BestiaryBodyTrail");
+                    for (int i = 1; i < n; i++) parts[i].SetParent(trail.transform, true);
+                }
+                surfacedAt = float.NegativeInfinity;
+            }
+            catch
+            {
+                if (root != null) UnityEngine.Object.Destroy(root);
+                if (trail != null) UnityEngine.Object.Destroy(trail);
+                root = null;
+                trail = null;
+                shellVisuals.Restore(shell);
+                throw;
+            }
+        }
+
+        // ---------------- 受击（IBestiaryHitBody） ----------------
+
+        public void Flash(BestiaryHitTier tier)
+        {
+            if (!Alive) return;
+            flashFor = tier == BestiaryHitTier.Heavy ? FlashHeavy : FlashLight;
+            flashUntil = Time.time + flashFor;
+            flashing = true;
+            FlashCount++;
+        }
+
+        public void Shake(Vector3 direction, BestiaryHitTier tier)
+        {
+            if (!Alive) return;
+            shakeDir = direction.sqrMagnitude > 1e-4f ? direction.normalized : Vector3.forward;
+            shakeAmp = tier == BestiaryHitTier.Heavy ? ShakeHeavy : tier == BestiaryHitTier.Medium ? ShakeMedium : ShakeLight;
+            shakeUntil = Time.time + ShakeSeconds;
+            ShakeCount++;
+        }
+
+        public void Stagger(float seconds)
+        {
+            if (!Alive || seconds <= 0f) return;
+            float until = Time.time + seconds;
+            if (until > staggerUntil) { staggerUntil = until; staggerFor = seconds; }
+            StaggerCount++;
+        }
+
+        // ---------------- 每帧 ----------------
+
+        /// <summary>
+        /// 画这一帧，返回这一刻往前走的比例（0–1；硬直、落地、冒头停顿时为 0）。
+        /// moving：控制器这一刻想不想走；distanceToGoal：离要去的点多远（钻地用）。
+        /// </summary>
+        internal float Frame(float now, float dt, bool moving, float distanceToGoal)
+        {
+            if (root == null) return 0f;
+            if (collapsing) { AnimateCollapse(now, dt); return 0f; }
+            Transform t = root.transform;
+            float move = 0f;
+            Vector3 local = Vector3.zero;
+            Vector3 scale = Vector3.one;
+            switch (Kind)
+            {
+                case BestiaryBodyKind.Bounce:
+                {
+                    phase += dt / (BestiaryBodyGaits.BounceCycle * (moving ? 1f : 1.6f));
+                    float p = phase - Mathf.Floor(phase);
+                    bool air = BestiaryBodyGaits.Airborne(p);
+                    if (wasAirborne && !air) BestiaryAbilityFx.GaitBounce(shell.transform.position);
+                    wasAirborne = air;
+                    local.y = BestiaryBodyGaits.BounceLift(p);
+                    float squash = BestiaryBodyGaits.BounceSquashOf(p);
+                    scale = new Vector3(1f + squash * 0.5f, 1f - squash, 1f + squash * 0.5f);
+                    move = moving ? BestiaryBodyGaits.MoveFactor(Kind, p, false) : 0f;
+                    break;
+                }
+                case BestiaryBodyKind.Segmented:
+                {
+                    for (int i = 1; i < parts.Length; i++)
+                    {
+                        Transform prev = parts[i - 1], cur = parts[i];
+                        if (prev == null || cur == null) continue;
+                        Vector3 follow = Follow(prev.position, cur.position, BestiaryBodyGaits.SegmentSpacing);
+                        follow.y = shell.transform.position.y + baseLocalPos[i].y;
+                        Vector3 side = Vector3.Cross(Vector3.up, prev.position - follow);
+                        if (side.sqrMagnitude > 1e-4f) follow += side.normalized * BestiaryBodyGaits.SegmentOffset(i, now) * dt * 4f;
+                        cur.position = follow;
+                        Vector3 look = prev.position - follow;
+                        look.y = 0f;
+                        if (look.sqrMagnitude > 1e-4f) cur.rotation = Quaternion.LookRotation(look) * baseLocalRot[i];
+                    }
+                    move = moving ? 1f : 0f;
+                    break;
+                }
+                case BestiaryBodyKind.Float:
+                {
+                    local.y = BestiaryBodyGaits.FloatLift(now);
+                    for (int i = 0; i < parts.Length; i++)
+                        if (parts[i] != null)
+                            parts[i].localRotation = baseLocalRot[i] * Quaternion.Euler(0f, Mathf.Sin(now * 0.7f + i) * BestiaryBodyGaits.FloatSpin * 0.4f, 0f);
+                    move = moving ? 1f : 0f;
+                    break;
+                }
+                case BestiaryBodyKind.Burrow:
+                {
+                    bool next = BestiaryBodyGaits.BurrowNext(underground, moving ? distanceToGoal : 0f, now, surfacedAt);
+                    if (underground && !next)
+                    {
+                        surfacedAt = now;
+                        BestiaryAbilityFx.GaitBurrow(shell.transform.position, shell.transform.forward, true);
+                    }
+                    underground = next;
+                    lift = BestiaryBodyGaits.BurrowLift(lift, underground, dt);
+                    local.y = lift;
+                    if (underground && now - lastPuff >= PuffEvery)
+                    {
+                        lastPuff = now;
+                        BestiaryAbilityFx.GaitBurrow(shell.transform.position, shell.transform.forward, false);
+                    }
+                    move = BestiaryBodyGaits.MoveFactor(Kind, 0f, underground);
+                    break;
+                }
+                case BestiaryBodyKind.Stack:
+                {
+                    for (int i = 0; i < parts.Length; i++)
+                    {
+                        if (parts[i] == null) continue;
+                        float a = BestiaryBodyGaits.StackAngle(i, now, moving);
+                        parts[i].localRotation = baseLocalRot[i] * Quaternion.Euler(a, 0f, a * 0.5f);
+                    }
+                    move = moving ? 1f : 0f;
+                    break;
+                }
+                case BestiaryBodyKind.Swarm:
+                {
+                    // 绕受击壳转（和养蜂鸭的蜂群同一套绕法），走动时收得紧一点。
+                    float radius = moving ? SwarmRadius * 0.8f : SwarmRadius;
+                    for (int i = 0; i < parts.Length; i++)
+                        if (parts[i] != null) BestiaryFxSwarm.PoseClump(parts[i], i, parts.Length, now, radius, SwarmHeight, BestiaryFxSwarm.ClumpScale);
+                    move = moving ? 1f : 0f;
+                    break;
+                }
+            }
+            if (now < shakeUntil)
+                local += shakeDir * shakeAmp * ((shakeUntil - now) / ShakeSeconds) * Mathf.Sin(now * 60f);
+            Quaternion tilt = Quaternion.identity;
+            if (now < staggerUntil)
+            {
+                tilt = Quaternion.Euler(-StaggerTilt * Mathf.Clamp01((staggerUntil - now) / Mathf.Max(0.01f, staggerFor)), 0f, 0f);
+                move = 0f;
+            }
+            t.localPosition = local;
+            t.localRotation = tilt;
+            t.localScale = scale * rootScale;
+            if (flashing) ApplyFlash(now);
+            return move;
+        }
+
+        /// <summary>分节跟随：给前一节位置与本节当前位置，求本节新位置（水平方向保持间距）。</summary>
+        private static Vector3 Follow(Vector3 previous, Vector3 current, float spacing)
+        {
+            Vector3 d = current - previous;
+            d.y = 0f;
+            if (d.sqrMagnitude < 1e-6f) d = Vector3.back;
+            Vector3 p = previous + d.normalized * spacing;
+            p.y = current.y;
+            return p;
+        }
+
+        private void ApplyFlash(float now)
+        {
+            float k = flashFor > 0f ? Mathf.Clamp01((flashUntil - now) / flashFor) : 0f;
+            if (k <= 0f) flashing = false;
+            for (int i = 0; i < renderers.Length; i++) ApplyColor(i, flashing ? FlashWhite * k : 0f);
+        }
+
+        /// <summary>第 i 块的主颜色：换过的色往白提 white（0 = 不提）。没换色又不闪时清掉属性块，回到材质原色。</summary>
+        private void ApplyColor(int i, float white)
+        {
+            Renderer r = renderers[i];
+            if (r == null) return;
+            if (white <= 0f && !tinted) { r.SetPropertyBlock(null); return; }
+            Color c = baseColors[i] * tint;
+            c.a = baseColors[i].a;
+            r.GetPropertyBlock(block);
+            block.SetColor(colorIds[i], white > 0f ? Color.Lerp(c, Color.white, white) : c);
+            r.SetPropertyBlock(block);
+        }
+
+        // ---------------- 倒下与撤掉 ----------------
+
+        /// <summary>倒下：从壳上摘下来散架，约 1.4 秒后自己销毁（期间 Frame 只播散架）。</summary>
+        internal void Collapse(float now)
+        {
+            if (root == null || collapsing) return;
+            collapsing = true;
+            collapseStart = now;
+            flashing = false;
+            root.transform.SetParent(null, true);
+            Vector3 center = root.transform.position;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i] == null) continue;
+                if (parts[i].parent != root.transform) parts[i].SetParent(root.transform, true);
+                Vector3 outward = parts[i].position - center;
+                outward.y = 0f;
+                if (outward.sqrMagnitude < 1e-4f) outward = Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward;
+                collapseVelocity[i] = outward.normalized * (1.2f + 0.25f * (i % 3)) + Vector3.up * (2.2f + 0.3f * (i % 2));
+            }
+            BestiaryFxRingWave.Launch(center, 3f, BestiaryFxStyle.Dust);
+        }
+
+        private void AnimateCollapse(float now, float dt)
+        {
+            float k = (now - collapseStart) / CollapseSeconds;
+            if (k >= 1f) { Dispose(); return; }
+            float ground = root.transform.position.y;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                Transform p = parts[i];
+                if (p == null) continue;
+                collapseVelocity[i] += Vector3.down * 9.8f * dt;
+                Vector3 next = p.position + collapseVelocity[i] * dt;
+                if (next.y < ground) { next.y = ground; collapseVelocity[i] = new Vector3(collapseVelocity[i].x * 0.5f, 0f, collapseVelocity[i].z * 0.5f); }
+                p.position = next;
+                p.localScale = Vector3.one * (Kind == BestiaryBodyKind.Swarm ? BestiaryFxSwarm.ClumpScale : 1f) * Mathf.Lerp(1f, 0f, Mathf.Clamp01((k - 0.45f) / 0.55f));
+            }
+        }
+
+        /// <summary>撤掉身体（收回、出图、拼装后放弃）：销毁自己建的物体，壳还活着就还原它的外形，还租约。幂等。</summary>
+        internal void Dispose()
+        {
+            if (root != null) UnityEngine.Object.Destroy(root);
+            if (trail != null) UnityEngine.Object.Destroy(trail);
+            root = null;
+            trail = null;
+            collapsing = false;
+            shellVisuals.Restore(shell);
+            if (leased)
+            {
+                leased = false;
+                BestiaryBodyAssets.Release();
+            }
+        }
+    }
+}

@@ -8,7 +8,10 @@
   <ItemGroup>
     <!-- run.py 逐字抽出（只去掉首尾 #if BOSSRUSH_DEV / #endif，行号不变）。 -->
     <Compile Include="../../../Build/runtime-regressions/F3AutotestJudges/gen/AutotestJudges.cs" Link="Generated/AutotestJudges.cs" />
+    <Compile Include="../../../Build/runtime-regressions/F3AutotestJudges/gen/AutotestJudgesFx.cs" Link="Generated/AutotestJudgesFx.cs" />
     <Compile Include="../../../Build/runtime-regressions/F3AutotestJudges/gen/AutotestModels.cs" Link="Generated/AutotestModels.cs" />
+    <!-- 百兽志全自动的名单与口径：run.py 从 F3GameplayValidationAutotestBestiary.cs 逐字抽出那一段（行号不变），其余引用 Unity 的部分不进来。 -->
+    <Compile Include="../../../Build/runtime-regressions/F3AutotestJudges/gen/BestiaryAutotestProfile.cs" Link="Generated/BestiaryAutotestProfile.cs" />
     <Compile Include="../../../Build/runtime-regressions/F3AutotestJudges/gen/SkyIslandStoryServiceAutotest.cs" Link="Generated/SkyIslandStoryServiceAutotest.cs" />
     <Compile Include="../../../Build/runtime-regressions/F3AutotestJudges/gen/AssetCollectors.cs" Link="Generated/AssetCollectors.cs" />
     <!-- 宿主替身：SavesSystem、Time、L10n 等沿用 SkyIslandStory 夹具；写入门替身（AutotestGateStub.cs）在本目录，默认拒绝。 -->

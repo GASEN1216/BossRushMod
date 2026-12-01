@@ -1,9 +1,9 @@
 // ============================================================================
-// BestiaryAbilityRules.cs - 百兽志 42 个家族各自的专属招式：招式表、纯判据与校验（不引用 Unity，回归夹具 BestiaryRules 直接执行）
+// BestiaryAbilityRules.cs - 百兽志 60 个家族（六张官方图各 7 个、三张 Mod 图 18 个）与 9 只拟态（P11）各自的专属招式：招式表、纯判据与校验（不引用 Unity，回归夹具 BestiaryRules 直接执行）
 // ============================================================================
 // owner 2026-11-30：「要像泰拉瑞亚那种生态，有各种各样自己独立的机制或者攻击方式，不是改个名换个样子的怪」。
 // 每个家族在数据表里用 ability 指一条招式（一家一条、不重复）；招式参数是玩法强耦合常量（§4.8 第 2 层），放在这里的 Catalog。
-// 执行在 BestiaryEcologyAbilities.cs（习性层的另一半 partial），表现在 BestiaryAbilityFx.cs。开火、近战、寻路仍归官方行为树，
+// 执行在 BestiaryEcologyAbilities.cs（习性层的另一半 partial），表现在特效库 Bestiary/Fx/（入口 BestiaryAbilityFx.cs）。开火、近战、寻路仍归官方行为树，
 //   招式只在官方 AI 之上加东西：预警后落雷 / 震地 / 火焰扫、抛物落地成区域、身上的光环、扑击冲撞、狂暴、正面减伤、护盾、
 //   精英号令手下、照明弹标记、伏击潜伏、闪现、警报、撒谷粒诱饵、命中附带减速 / 流血 / 电 / 毒。
 // 公平性（招式表校验与守卫钉住）：
@@ -330,10 +330,165 @@ namespace BossRush
                 new BestiaryAbility { Id = "warden_slam", NameCN = "震地", NameEN = "Ground Slam", Kind = BestiaryAbilityKind.Strike,
                     Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Slam, Center = BestiaryStrikeCenter.Self, Range = 5f,
                     Cooldown = 9f, Warn = 0.9f, Radius = 3.4f, Damage = 0.12f, Slow = 0.35f, SlowSeconds = 2f, Root = true },
+
+                // ---- 末班编组站（Mod 图，档位 2）----
+                new BestiaryAbility { Id = "wrench_knee", NameCN = "扳手砸腿", NameEN = "Wrench to the Knee", Kind = BestiaryAbilityKind.OnHit,
+                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Slam, Cooldown = 1.5f, Slow = 0.35f, SlowSeconds = 2.5f },
+                new BestiaryAbility { Id = "flag_signal", NameCN = "举旗报位", NameEN = "Flag Signal", Kind = BestiaryAbilityKind.Alarm,
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Flare, Range = 16f, Cooldown = 20f },
+                new BestiaryAbility { Id = "boxcar_ambush", NameCN = "车皮里扑出", NameEN = "Boxcar Ambush", Kind = BestiaryAbilityKind.Ambush,
+                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Dust, Range = 6f, Speed = 0.3f, BoostSeconds = 3f },
+                new BestiaryAbility { Id = "lamp_out_blink", NameCN = "灯灭一闪", NameEN = "Lights Out", Kind = BestiaryAbilityKind.Blink,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Ink, Blink = BestiaryBlinkMode.Behind, Range = 12f,
+                    Cooldown = 11f, Radius = 2.5f },
+                new BestiaryAbility { Id = "bottle_toss", NameCN = "扔酒瓶", NameEN = "Bottle Toss", Kind = BestiaryAbilityKind.Lob,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Glass, Then = BestiaryLobThen.Strike, Range = 14f, Cooldown = 5f,
+                    Velocity = 12f, Radius = 1.6f, Damage = 0.05f, Buff = BestiaryAbilityBuff.Bleed, BuffChance = 0.2f },
+                new BestiaryAbility { Id = "spike_scatter", NameCN = "撒道钉", NameEN = "Spike Scatter", Kind = BestiaryAbilityKind.Field,
+                    Trigger = BestiaryAbilityTrigger.Hurt, Style = BestiaryFxStyle.Dust, Center = BestiaryStrikeCenter.Self, Cooldown = 8f,
+                    Radius = 2.4f, Duration = 6f, Tick = 0.25f, Slow = 0.45f, SlowSeconds = 0.6f },
+                new BestiaryAbility { Id = "signal_flare", NameCN = "信号弹", NameEN = "Signal Flare", Kind = BestiaryAbilityKind.Flare,
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Flare, Range = 30f, Cooldown = 25f, Velocity = 12f,
+                    Radius = 3f, Duration = 8f },
+
+                // ---- 潮闸镇（Mod 图，档位 3）----
+                new BestiaryAbility { Id = "conch_toss", NameCN = "甩海螺", NameEN = "Conch Toss", Kind = BestiaryAbilityKind.Lob,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Water, Then = BestiaryLobThen.Strike, Range = 15f, Cooldown = 5f,
+                    Velocity = 13f, Radius = 1.5f, Damage = 0.05f, Slow = 0.3f, SlowSeconds = 1.5f },
+                new BestiaryAbility { Id = "drag_hook", NameCN = "捞钩", NameEN = "Drag Hook", Kind = BestiaryAbilityKind.OnHit,
+                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Water, Cooldown = 1.5f, Buff = BestiaryAbilityBuff.Bleed,
+                    BuffChance = 0.4f },
+                new BestiaryAbility { Id = "surf_pounce", NameCN = "扑浪", NameEN = "Surf Pounce", Kind = BestiaryAbilityKind.Rush,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Water, Range = 9f, Cooldown = 8f, Warn = 0.45f, Speed = 0.8f,
+                    BoostSeconds = 1.4f, Damage = 0.07f, Slow = 0.3f, SlowSeconds = 1.5f, Root = true },
+                new BestiaryAbility { Id = "fishlamp_aura", NameCN = "渔灯", NameEN = "Fishing Lamp", Kind = BestiaryAbilityKind.Aura,
+                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Gold, Radius = 3f, Tick = 0.25f, Slow = 0.3f,
+                    SlowSeconds = 0.6f },
+                new BestiaryAbility { Id = "drown_pool", NameCN = "一滩积水", NameEN = "Drowning Pool", Kind = BestiaryAbilityKind.Field,
+                    Trigger = BestiaryAbilityTrigger.Hurt, Style = BestiaryFxStyle.Water, Center = BestiaryStrikeCenter.Self, Cooldown = 12f,
+                    Radius = 2.8f, Duration = 7f, Tick = 0.25f, Slow = 0.4f, SlowSeconds = 0.6f },
+                new BestiaryAbility { Id = "pearl_dive", NameCN = "潜水", NameEN = "Pearl Dive", Kind = BestiaryAbilityKind.Blink,
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Water, Blink = BestiaryBlinkMode.Away, Range = 10f,
+                    Cooldown = 6f, Radius = 12f },
+                new BestiaryAbility { Id = "sluice_call", NameCN = "开闸号令", NameEN = "Open the Sluice", Kind = BestiaryAbilityKind.Command,
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Gold, Range = 20f, Cooldown = 15f, Radius = 25f, Speed = 0.4f,
+                    Power = 0.25f, BoostSeconds = 3.5f },
+
+                // ---- 天空岛（Mod 图，档位 5）----
+                new BestiaryAbility { Id = "flock_dive", NameCN = "成群俯冲", NameEN = "Flock Dive", Kind = BestiaryAbilityKind.Rush,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Wind, Range = 10f, Cooldown = 7f, Warn = 0.4f, Speed = 0.9f,
+                    BoostSeconds = 1.2f, Damage = 0.05f, Root = true },
+                new BestiaryAbility { Id = "stardust_fall", NameCN = "星屑撒落", NameEN = "Stardust Fall", Kind = BestiaryAbilityKind.Field,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Gold, Center = BestiaryStrikeCenter.Target, Range = 12f,
+                    Cooldown = 9f, Warn = 0.9f, Radius = 2.6f, Duration = 4f, Tick = 0.5f, Damage = 0.02f, Slow = 0.25f, SlowSeconds = 0.6f },
+                new BestiaryAbility { Id = "fog_blink", NameCN = "雾里一闪", NameEN = "Fog Step", Kind = BestiaryAbilityKind.Blink,
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Wind, Blink = BestiaryBlinkMode.Away, Range = 10f,
+                    Cooldown = 7f, Radius = 10f },
+                new BestiaryAbility { Id = "dove_alarm", NameCN = "放鸽报信", NameEN = "Dove Alarm", Kind = BestiaryAbilityKind.Alarm,
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Wind, Range = 18f, Cooldown = 20f },
+
+                // ---- 巢穴主（招牌怪物，计划 6.2；身体自制、官方 AI 停用，只用不靠官方移动的几类：砸地、抛物、区域）----
+                new BestiaryAbility { Id = "rust_slam", NameCN = "锈泥砸地", NameEN = "Rust Slam", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Mud, Center = BestiaryStrikeCenter.Self, Range = 7f,
+                    Cooldown = 7f, Warn = 0.9f, Radius = 3.6f, Damage = 0.1f, Slow = 0.3f, SlowSeconds = 1.5f, Root = true },
+                new BestiaryAbility { Id = "crate_sweep", NameCN = "货堆横扫", NameEN = "Crate Sweep", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Slam, Center = BestiaryStrikeCenter.Ahead, Range = 7f,
+                    Cooldown = 8f, Warn = 0.9f, Radius = 3.4f, Damage = 0.11f, Root = true },
+                new BestiaryAbility { Id = "coal_toss", NameCN = "抛煤块", NameEN = "Coal Toss", Kind = BestiaryAbilityKind.Lob,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Fire, Then = BestiaryLobThen.Strike, Range = 16f,
+                    Cooldown = 5f, Velocity = 12f, Radius = 1.8f, Damage = 0.07f, Element = BestiaryAbilityElement.Fire,
+                    Buff = BestiaryAbilityBuff.Burn, BuffChance = 0.3f },
+                new BestiaryAbility { Id = "straw_blaze", NameCN = "燃麦秆", NameEN = "Burning Straw", Kind = BestiaryAbilityKind.Field,
+                    Trigger = BestiaryAbilityTrigger.Hurt, Style = BestiaryFxStyle.Fire, Center = BestiaryStrikeCenter.Self, Cooldown = 10f,
+                    Radius = 3f, Duration = 6f, Tick = 0.5f, Damage = 0.025f, Element = BestiaryAbilityElement.Fire,
+                    Buff = BestiaryAbilityBuff.Burn, BuffChance = 0.25f },
+                new BestiaryAbility { Id = "mud_burst", NameCN = "滩涂突袭", NameEN = "Mudflat Burst", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Mud, Center = BestiaryStrikeCenter.Target, Range = 12f,
+                    Cooldown = 8f, Warn = 1.1f, Radius = 2.6f, Damage = 0.11f, Slow = 0.35f, SlowSeconds = 1.5f },
+                new BestiaryAbility { Id = "vat_spray", NameCN = "培养液", NameEN = "Vat Spray", Kind = BestiaryAbilityKind.Lob,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Acid, Then = BestiaryLobThen.Field, Range = 15f,
+                    Cooldown = 7f, Velocity = 11f, Radius = 2.4f, Duration = 5f, Tick = 0.5f, Damage = 0.02f,
+                    Element = BestiaryAbilityElement.Poison, Buff = BestiaryAbilityBuff.Poison, BuffChance = 0.3f },
+                new BestiaryAbility { Id = "ice_breach", NameCN = "破冰而出", NameEN = "Ice Breach", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Frost, Center = BestiaryStrikeCenter.Target, Range = 12f,
+                    Cooldown = 8f, Warn = 1.1f, Radius = 2.6f, Damage = 0.12f, Slow = 0.4f, SlowSeconds = 2f },
+                new BestiaryAbility { Id = "chain_lightning", NameCN = "连锁闪电", NameEN = "Chain Lightning", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Lightning, Center = BestiaryStrikeCenter.Target, Range = 13f,
+                    Cooldown = 6f, Warn = 1f, Radius = 2.2f, Damage = 0.11f, Element = BestiaryAbilityElement.Electric,
+                    Buff = BestiaryAbilityBuff.Electric, BuffChance = 0.4f, Count = 3 },
+                new BestiaryAbility { Id = "pumice_toss", NameCN = "抛浮石", NameEN = "Pumice Toss", Kind = BestiaryAbilityKind.Lob,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Slam, Then = BestiaryLobThen.Strike, Range = 18f,
+                    Cooldown = 5f, Velocity = 13f, Radius = 2f, Damage = 0.09f },
+
+                // ---- 世界事件专属（P8）：赤月夜九种团落地震一下（弹跳走法的 RangeMax 2.5 m、Warn 1.2 秒），斥候无人机见人闪一下报信 ----
+                new BestiaryAbility { Id = "bloodmud_slam", NameCN = "血泥砸地", NameEN = "Blood Mud Slam", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Mud, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.04f, Buff = BestiaryAbilityBuff.Bleed, BuffChance = 0.3f, Root = true },
+                new BestiaryAbility { Id = "rustwater_slam", NameCN = "锈水溅落", NameEN = "Rust Water Splash", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Water, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.035f, Element = BestiaryAbilityElement.Poison, Buff = BestiaryAbilityBuff.Poison, BuffChance = 0.25f, Root = true },
+                new BestiaryAbility { Id = "coalslurry_slam", NameCN = "煤浆压地", NameEN = "Coal Slurry Press", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Dust, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.04f, Slow = 0.3f, SlowSeconds = 1f, Root = true },
+                new BestiaryAbility { Id = "wheatmash_slam", NameCN = "麦浆糊地", NameEN = "Wheat Mash Smear", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Grain, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.035f, Slow = 0.35f, SlowSeconds = 1.2f, Root = true },
+                new BestiaryAbility { Id = "tidefoam_slam", NameCN = "潮沫拍岸", NameEN = "Tide Foam Slap", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Water, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.04f, Slow = 0.3f, SlowSeconds = 1f, Root = true },
+                new BestiaryAbility { Id = "gel_slam", NameCN = "胶质黏地", NameEN = "Gel Glue", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Acid, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.035f, Element = BestiaryAbilityElement.Poison, Buff = BestiaryAbilityBuff.Poison, BuffChance = 0.3f, Root = true },
+                new BestiaryAbility { Id = "frostslush_slam", NameCN = "冻浆碎地", NameEN = "Frost Slush Crack", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Frost, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.04f, Slow = 0.45f, SlowSeconds = 1.2f, Root = true },
+                new BestiaryAbility { Id = "thunderslush_slam", NameCN = "雷浆炸地", NameEN = "Thunder Slush Burst", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Lightning, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.04f, Element = BestiaryAbilityElement.Electric, Buff = BestiaryAbilityBuff.Electric, BuffChance = 0.3f, Root = true },
+                new BestiaryAbility { Id = "cloudfluff_slam", NameCN = "云絮扑落", NameEN = "Cloud Fluff Drop", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Wind, Center = BestiaryStrikeCenter.Self, Range = 2.5f,
+                    Cooldown = 3.5f, Warn = 1.2f, Radius = 2.5f, Damage = 0.03f, Slow = 0.25f, SlowSeconds = 1f, Root = true },
+                new BestiaryAbility { Id = "scout_flash", NameCN = "警报闪", NameEN = "Alarm Flash", Kind = BestiaryAbilityKind.Alarm,
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Flare, Range = 20f, Cooldown = 15f },
+
+                // ---- 拟态（P11，每群系一只；现形那一扑借 BestiaryMechanicJudge.MimicPounce，这里是本群系的那一招）----
+                new BestiaryAbility { Id = "splinter_spray", NameCN = "木刺迸射", NameEN = "Splinter Spray", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Dust, Center = BestiaryStrikeCenter.Self, Range = 4f,
+                    Cooldown = 7f, Warn = 0.7f, Radius = 2.6f, Damage = 0.06f, Buff = BestiaryAbilityBuff.Bleed, BuffChance = 0.3f, Root = true },
+                new BestiaryAbility { Id = "carton_crush", NameCN = "纸箱压顶", NameEN = "Carton Crush", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Slam, Center = BestiaryStrikeCenter.Target, Range = 10f,
+                    Cooldown = 8f, Warn = 0.9f, Radius = 2f, Damage = 0.08f },
+                new BestiaryAbility { Id = "strap_lash", NameCN = "行李带抽", NameEN = "Strap Lash", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Tape, Center = BestiaryStrikeCenter.Ahead, Range = 5f,
+                    Cooldown = 6f, Warn = 0.6f, Radius = 2.2f, Damage = 0.06f, Slow = 0.35f, SlowSeconds = 1.5f, Root = true },
+                new BestiaryAbility { Id = "chaff_burst", NameCN = "谷壳扑面", NameEN = "Chaff Burst", Kind = BestiaryAbilityKind.Field,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Grain, Center = BestiaryStrikeCenter.Self, Range = 5f,
+                    Cooldown = 10f, Radius = 2.6f, Duration = 4f, Tick = 0.5f, Slow = 0.3f, SlowSeconds = 0.6f },
+                new BestiaryAbility { Id = "brine_slosh", NameCN = "泼鱼水", NameEN = "Brine Slosh", Kind = BestiaryAbilityKind.Lob,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Water, Then = BestiaryLobThen.Field, Range = 12f, Cooldown = 8f,
+                    Velocity = 11f, Radius = 2.2f, Duration = 4f, Tick = 0.5f, Slow = 0.35f, SlowSeconds = 0.6f },
+                new BestiaryAbility { Id = "spark_short", NameCN = "器材短路", NameEN = "Short Circuit", Kind = BestiaryAbilityKind.Aura,
+                    Trigger = BestiaryAbilityTrigger.FirstHurt, Style = BestiaryFxStyle.Spark, Radius = 2.4f, Tick = 0.5f, Damage = 0.015f,
+                    Element = BestiaryAbilityElement.Electric, Buff = BestiaryAbilityBuff.Electric, BuffChance = 0.2f },
+                new BestiaryAbility { Id = "frost_seal", NameCN = "冷柜寒气", NameEN = "Cold Seal", Kind = BestiaryAbilityKind.Field,
+                    Trigger = BestiaryAbilityTrigger.Hurt, Style = BestiaryFxStyle.Frost, Center = BestiaryStrikeCenter.Self, Cooldown = 10f,
+                    Radius = 2.6f, Duration = 5f, Tick = 0.5f, Slow = 0.4f, SlowSeconds = 0.6f },
+                new BestiaryAbility { Id = "breaker_arc", NameCN = "跳闸电弧", NameEN = "Breaker Arc", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Lightning, Center = BestiaryStrikeCenter.Target, Range = 12f,
+                    Cooldown = 7f, Warn = 1f, Radius = 2.2f, Damage = 0.1f, Element = BestiaryAbilityElement.Electric,
+                    Buff = BestiaryAbilityBuff.Electric, BuffChance = 0.35f },
+                new BestiaryAbility { Id = "cloud_puff", NameCN = "云絮迷眼", NameEN = "Cloud Puff", Kind = BestiaryAbilityKind.Lob,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Wind, Then = BestiaryLobThen.Strike, Range = 14f, Cooldown = 6f,
+                    Velocity = 12f, Radius = 1.8f, Damage = 0.06f, Slow = 0.3f, SlowSeconds = 1.5f },
+
+                // ---- 风痕（全图共用，PC2）：风暴区用这一条；别的图按群系借本地家族的招（StormSurgeRules.WindscarAbilityFor） ----
+                new BestiaryAbility { Id = "windscar_gale", NameCN = "裂风", NameEN = "Rending Gale", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Wind, Center = BestiaryStrikeCenter.Target, Range = 12f,
+                    Cooldown = 7f, Warn = 1f, Radius = 2.6f, Damage = 0.08f, Slow = 0.3f, SlowSeconds = 1.2f },
             };
         }
 
-        /// <summary>按 id 找招式；没有返回 null。只在读数据表与建习性层时调（一趟一次），42 条顺序找，不另建静态缓存。</summary>
+        /// <summary>按 id 找招式；没有返回 null。只在读数据表与建习性层时调（一趟一次），60 条顺序找，不另建静态缓存。</summary>
         internal static BestiaryAbility Find(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;

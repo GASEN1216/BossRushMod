@@ -141,6 +141,29 @@ PERSISTENT = (
     ("Integration/Utils/FriendlyNpcNameplates.cs", None, "private void Update()",
      "canvas.enabled = visible;", ("unity", r"class FriendlyNpcNameplates\s*:\s*MonoBehaviour"),
      "友好 NPC 名牌（WorldOverlay）"),
+    # 2026-12-01 百兽志 P8：赤月夜的天色（ScreenAmbience 全屏暗角，事件期间常显）与兽潮进度条（Hud 层，兽潮期间常显）
+    ("Bestiary/Fx/BestiaryFxRedMoonSky.cs", None, "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class BestiaryFxRedMoonSky\s*:\s*MonoBehaviour"),
+     "赤月夜天色暗角"),
+    # 2026-12-01 百兽志 PC2：岚潮外溢的天边辉光（ScreenAmbience 全屏层，演 3.4 秒后自毁；演的这几秒同样让位官方界面与暂停）
+    ("Bestiary/Fx/BestiaryFxSurgeSky.cs", None, "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class BestiaryFxSurgeSky\s*:\s*MonoBehaviour"),
+     "岚潮天边辉光"),
+    ("Bestiary/Events/BestiaryHordeHud.cs", None, "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class BestiaryHordeHud\s*:\s*MonoBehaviour"),
+     "兽潮进度条"),
+    # 2026-12-01 百兽志 P11：吸附咬住主角时糊在一侧的墨（ScreenAmbience 层，压在官方 HUD 之下，只在吸附期间存在）。
+    ("Bestiary/Fx/BestiaryFxLatchVeil.cs", None, "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class BestiaryFxLatchVeil\s*:\s*MonoBehaviour"),
+     "吸附遮视野墨面"),
+    # 2026-12-01 百兽志 FX-B2：岚潮后天边常驻的一小团云光（ScreenAmbience 层，出击里、岚潮后常显，离图淡出）
+    ("Bestiary/Fx/BestiaryFxSurgeCloud.cs", None, "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class BestiaryFxSurgeCloud\s*:\s*MonoBehaviour"),
+     "岚潮后天边云光"),
+    # 2026-12-01 百兽志 FX-B2：事件开场那一句水墨横幅（Hud 层，演 5.2 秒后自毁；演的这几秒同样让位官方界面与暂停，被挡住时计时停住）
+    ("Bestiary/Fx/BestiaryFxInkBanner.cs", None, "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class BestiaryFxInkBanner\s*:\s*MonoBehaviour"),
+     "百兽志水墨横幅"),
 )
 
 # 引用了 HUD 层级常量、但不是屏幕常驻 HUD 的文件。每一条都要写明理由。
@@ -176,6 +199,7 @@ MODAL = {
     "SkyIsland/SkyIslandStoryPresentation.cs": "天空岛剧情面板（Modal）：交互打开，注册官方 HUD 隐藏令牌",
     "Integration/Codex/CodexView.cs": "图鉴界面（Panel）：玩家主动打开",
     "Integration/Codex/CodexView_Grid.cs": "图鉴详情确认弹窗（ModalConfirm）",
+    "Integration/Codex/CodexView_Bestiary.cs": "图鉴百兽志页签的家族详情弹窗（ModalConfirm）：玩家点卡片打开",
     "Integration/Collectibles/CollectionBookView.cs": "收藏册界面（Panel）：玩家右键收藏册主动打开",
     "Integration/DailyReport/DailyReportUI.cs": "日报界面（Panel）：玩家主动打开",
     "Integration/NPCs/Courier/OriginalConfirmDialogueAdapter.cs": "快递员确认对话（ModalConfirm）",

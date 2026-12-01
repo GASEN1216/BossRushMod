@@ -281,8 +281,9 @@ def main():
                      "if (SandstormChampionMinionMarker.IsSummonedMinion(__instance)) return;")
     check(prefix.startswith(early_returns),
           DEATH + ": 必须先恢复花冠身份，再立即让小弟早返，且均先于全部额外掉落 handler")
-    check("public static void Prefix(CharacterMainControl __instance)" in source(DEATH),
-          DEATH + ": 必须保留原版 void Prefix 协议")
+    # 百兽志 P6 岚潮加了官方 OnDead 的同名参数 dmgInfo（仍是 void、不跳过官方方法）。
+    check("public static void Prefix(CharacterMainControl __instance, DamageInfo dmgInfo = default(DamageInfo))" in source(DEATH),
+          DEATH + ": 必须保留原版 void Prefix 协议（参数只有 __instance 与官方同名的 dmgInfo）")
     for handler in ("FrostmourneBlueBossDropHandler.TryHandleBlueBossDeath(__instance);",
                     "PhantomWitchScytheBossDropHandler.TryHandlePhantomWitchDeath(__instance);",
                     "SetBonusBossDropHandler.TryHandleSetBonusBossDeath(__instance);",

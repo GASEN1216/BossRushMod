@@ -1,0 +1,3424 @@
+{
+  "_comment": "百兽志特效登记表（计划 6.13 / 6.14，F 包）。每个特效一条：id、属于哪个包（owner）、状态、代码入口（code，库在 Bestiary/Fx/）、档位（tier：minion 杂兵一招峰值粒子不超过 60，boss 巢穴主 / Boss 一招不超过 200）、峰值粒子上限、灯、声音键、形质光声四层、起承收秒数、还差什么（todo）。状态：planned 还没做，review 已有、等实机拼图与 owner 看图复审，passed 三道门都过（四层齐、起承收有秒数、用到的风格主色都在色板里、todo 清空）。kinds 是招式类型到特效的对应（Lob+Field 是落地变区域的抛物）；abilities 逐条对 Bestiary/BestiaryAbilityRules.cs 的 Catalog（id、类型、风格）；styles 是 BestiaryFxStyle 每种风格的主色（必须在 palette 里），不在色板里的写 issue，带 issue 的风格出现在 passed 条目里就红。planned 列走法、被动词条、事件、Boss 登场与岚染贴身；hitFeel 是 6.14「哪里要」那张表，每个场合写档位与手段。守卫 tests/BestiaryFxManifestGuard.py 核对这张表与代码对得上、预算不超、源码里没有纯色常量、默认粒子材质、回弹缓动和写全局时间。2026-12-01 F 包搬库时建表：已有的 17 个库特效全部是 review，数字是从代码读的峰值估计，实机读回后改。",
+  "schemaVersion": 1,
+  "palette": [
+    "暖灰",
+    "墨",
+    "宣纸米",
+    "暖琥珀",
+    "余烬金",
+    "朱砂",
+    "金白",
+    "月白",
+    "青灰",
+    "苔绿",
+    "鎏金",
+    "压暗朱砂"
+  ],
+  "budget": {
+    "minionParticles": 60,
+    "bossParticles": 200,
+    "screenParticles": 600,
+    "screenLights": 2,
+    "groundFields": 6,
+    "frameMs": 2.0
+  },
+  "styles": {
+    "Dust": {
+      "color": "暖琥珀"
+    },
+    "Fire": {
+      "color": "余烬金"
+    },
+    "Frost": {
+      "color": "月白"
+    },
+    "Acid": {
+      "color": "苔绿"
+    },
+    "Tape": {
+      "color": "暖琥珀"
+    },
+    "Bees": {
+      "color": "鎏金"
+    },
+    "Mud": {
+      "color": "暖琥珀"
+    },
+    "Spark": {
+      "issue": "亮色 (0.80, 0.86, 0.96) 偏蓝白；6.13 规定电用金白细弧，不用蓝白。搬库只搬家不改色，留到特效复审轮改成金白后再标 passed"
+    },
+    "Water": {
+      "color": "青灰"
+    },
+    "Glass": {
+      "color": "月白"
+    },
+    "Gold": {
+      "color": "鎏金"
+    },
+    "Aurora": {
+      "issue": "亮色青绿 (0.56, 0.80, 0.70) 配淡紫 AuroraLilac，色板里没有极光这一项；复审轮定成月白 + 苔绿或补进色板（要 owner 看图拍板）"
+    },
+    "Lightning": {
+      "issue": "亮色取 ArenaTrialsFx.Silver (0.74, 0.82, 0.96) 偏蓝白；同 Spark，复审轮改成金白"
+    },
+    "Slam": {
+      "color": "暖琥珀"
+    },
+    "Wind": {
+      "color": "宣纸米"
+    },
+    "Flare": {
+      "color": "朱砂"
+    },
+    "Grain": {
+      "color": "鎏金"
+    },
+    "Ink": {
+      "color": "墨"
+    }
+  },
+  "fx": [
+    {
+      "id": "telegraph",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxTelegraph",
+      "tier": "minion",
+      "particles": 0,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "画师手绘的刻度符环（图集 rune_ring_ticks，按可见外径 0.86 对到真实判定半径）与内铺，蓄力进度推着环收紧",
+        "质": "无粒子；电与火花风格加噼啪纹",
+        "光": "加色符环，不带灯",
+        "声": "无；兑现的声音在落点爆发里"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": "Fire 兑现或 Cancel 后交 ArenaTrialsFx.Retire 淡尽"
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "impact",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.Impact",
+      "tier": "minion",
+      "particles": 48,
+      "lights": 1,
+      "sound": [
+        "SfxWarDrum",
+        "SfxEmberFlare",
+        "SfxChimeStone",
+        "SfxBrushSweep",
+        "SfxBellShatter",
+        "SfxBellDing",
+        "SfxSealStamp"
+      ],
+      "layers": {
+        "形": "一圈冲击环，重的风格垫一圈墨晕",
+        "质": "碎屑 8–18 + 尘 6，亮的风格一颗亮芯；火加上升余烬 14、风加纸屑 12",
+        "光": "火、照明弹、落雷三种风格 0.35–0.5 秒瞬时灯",
+        "声": "按风格：战鼓、余烬、石磬、笔扫、钟碎、钟、印章"
+      },
+      "phases": {
+        "起": null,
+        "承": "冲击环 0.5–0.75 秒撑开",
+        "收": "淡尽，尘与碎屑走完寿命"
+      },
+      "todo": [
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "lob",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxLob",
+      "tier": "minion",
+      "particles": 30,
+      "lights": 1,
+      "sound": [],
+      "layers": {
+        "形": "抛物弹体（本体 + 光晕），按风格带滴、雪、烟、雾的拖尾",
+        "质": "拖尾发射器，按速率发，数在实机读回",
+        "光": "照明弹随身灯最多 2.5 秒",
+        "声": "无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": "Land 落地溅水花 / Cancel 化一小团烟"
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）"
+      ]
+    },
+    {
+      "id": "field",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxField",
+      "tier": "minion",
+      "particles": 25,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "真实半径上 2–4 张贴地精灵；边是画师手绘的分段符环（图集 rune_ring_segments，可见外径 0.80 对到真实半径）",
+        "质": "至多 3 个发射器，稳态 5–25 颗",
+        "光": "加色贴地，不带灯",
+        "声": "无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": "Retire 淡尽"
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "shield",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxShield",
+      "tier": "minion",
+      "particles": 45,
+      "lights": 0,
+      "sound": [
+        "SfxBellShatter"
+      ],
+      "layers": {
+        "形": "一层护壳（环形粒子）加几道手绘长电弧（图集 arc_long）",
+        "质": "壳与电弧两个发射器；挨打火花 5；碎裂玻璃 16 + 电 10",
+        "光": "挨打与碎裂各一颗亮芯，不带灯",
+        "声": "碎裂时钟碎声；挨打无声"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": "Break 碎裂 / Cancel 淡尽"
+      },
+      "todo": [
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "ring_wave",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxRingWave",
+      "tier": "minion",
+      "particles": 0,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "号令环，0.9–1.8 秒向外推开",
+        "质": "无粒子（线环）",
+        "光": "加色线环",
+        "声": "无；声音在号令里"
+      },
+      "phases": {
+        "起": null,
+        "承": "0.9–1.8 秒推开",
+        "收": "演完自毁"
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "beam_fade",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxBeamFade",
+      "tier": "minion",
+      "particles": 0,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "一闪的光线",
+        "质": "无粒子",
+        "光": "线本身发光",
+        "声": "无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": "演完自毁"
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）"
+      ]
+    },
+    {
+      "id": "hit_puff",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.HitPuff",
+      "tier": "minion",
+      "particles": 12,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "命中点一小撮",
+        "质": "碎屑 7 + 尘 3",
+        "光": "无",
+        "声": "无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": null
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "6.14 轻档要分材质的命中声",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "emerge",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.Emerge",
+      "tier": "minion",
+      "particles": 30,
+      "lights": 0,
+      "sound": [
+        "SfxBellShatter"
+      ],
+      "layers": {
+        "形": "现身处一圈墨晕（重风格）或两圈水环（水）",
+        "质": "烟柱 8 + 裙尘 6 + 碎屑 12；水是水滴 14 + 烟柱 5；玻璃是碎片 16 + 尘 4",
+        "光": "亮的风格一颗亮芯",
+        "声": "玻璃碎声；其它风格无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": null
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "whistle",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.Whistle",
+      "tier": "minion",
+      "particles": 20,
+      "lights": 1,
+      "sound": [
+        "SfxBellDing",
+        "SfxWarDrum",
+        "SfxTempleBell"
+      ],
+      "layers": {
+        "形": "号令环 + 一圈冲击环",
+        "质": "上升光点 10 或墨烟 8",
+        "光": "一种风格有 0.5 秒瞬时灯",
+        "声": "钟、战鼓、庙钟"
+      },
+      "phases": {
+        "起": null,
+        "承": "号令环 0.9–1.8 秒推开",
+        "收": null
+      },
+      "todo": [
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "blink",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.Blink",
+      "tier": "minion",
+      "particles": 30,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep"
+      ],
+      "layers": {
+        "形": "起点墨散、落点墨聚",
+        "质": "散 8 + 碎屑 8 + 聚 10",
+        "光": "落点一颗亮芯",
+        "声": "墨与风风格笔扫声；其它无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": null
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "spill",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.Spill",
+      "tier": "minion",
+      "particles": 30,
+      "lights": 0,
+      "sound": [
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "地上撒开一片谷粒",
+        "质": "谷粒 22 + 糠 4",
+        "光": "无",
+        "声": "翻纸声"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": null
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "beam",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.Beam",
+      "tier": "minion",
+      "particles": 2,
+      "lights": 1,
+      "sound": [],
+      "layers": {
+        "形": "从警报者拉到目标的一道光",
+        "质": "无",
+        "光": "照明弹风格 0.35 秒瞬时灯",
+        "声": "无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": "交 BestiaryFxBeamFade 淡尽"
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）"
+      ]
+    },
+    {
+      "id": "rush_dust",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.RushDust",
+      "tier": "minion",
+      "particles": 16,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "扑击方向一道尘迹",
+        "质": "尘 6 + 碎屑 7",
+        "光": "无",
+        "声": "无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": null
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "frenzy_flare",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.FrenzyFlare",
+      "tier": "minion",
+      "particles": 40,
+      "lights": 1,
+      "sound": [
+        "SfxWarDrum",
+        "SfxBellDing",
+        "SfxEmberFlare"
+      ],
+      "layers": {
+        "形": "身上一团火或一圈墨环",
+        "质": "烟柱 10 / 上升光点 8–20 + 碎屑 12",
+        "光": "一种风格 0.5 秒瞬时灯",
+        "声": "战鼓、钟、余烬"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": null
+      },
+      "todo": [
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "splash",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.Splash",
+      "tier": "minion",
+      "particles": 12,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "落点溅开",
+        "质": "碎屑 8 + 尘 3",
+        "光": "无",
+        "声": "无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": null
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（见 styles）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "puff",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.Puff",
+      "tier": "minion",
+      "particles": 4,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "一小团烟散掉",
+        "质": "尘 3",
+        "光": "无",
+        "声": "无"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": null
+      },
+      "todo": [
+        "缺声音层（6.13 每个特效都要有声）",
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "FX-A 已换手绘图（2026-12-01），看 M_BESTIARY_80 的起 / 峰 / 收三帧与像素探针读数（亮部、色相）"
+      ]
+    },
+    {
+      "id": "weapon_muzzle",
+      "owner": "P3",
+      "status": "review",
+      "code": "BestiaryAbilityFx.WeaponMuzzle",
+      "tier": "minion",
+      "particles": 7,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "枪口（近战是手边）朝开火方向一小撮",
+        "质": "风格碎屑 4 + 淡尘 2，亮的风格多一颗小亮芯",
+        "光": "无灯；亮芯是加色小点",
+        "声": "无；枪声归官方"
+      },
+      "phases": {
+        "起": null,
+        "承": null,
+        "收": "约 0.45 秒淡尽"
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "Spark / Lightning / Aurora 三种风格的主色不在色板里（电弧手枪用 Lightning，见 styles）",
+        "开火 0.1 秒合一次（钉枪一秒 8 发也只出 8 撮），连射时看会不会糊成一团要实机看"
+      ]
+    },
+    {
+      "id": "red_moon_sky",
+      "owner": "P8",
+      "status": "review",
+      "code": "BestiaryFxRedMoonSky",
+      "tier": "boss",
+      "particles": 0,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "全屏暗角（复用随机事件血月的 RandomEventFx.CreateScreenVignette，ScreenAmbience 层，压在官方 HUD 之下）",
+        "质": "压暗朱砂（BossRushInkColors.CinnabarFill），浓度 0.30–0.42 慢呼吸",
+        "光": "无灯；不碰官方 Volume、天气与时间",
+        "声": "无（开始与收场各一句横幅）"
+      },
+      "phases": {
+        "起": 3,
+        "承": "7 秒一次正弦呼吸，直到天亮或出图",
+        "收": 4
+      },
+      "todo": [
+        "缺声音键（6.13 每个特效要有声）：开始一声低沉的钟、收场一声远钟",
+        "实机看夜里暗角浓度：官方夜晚本来就暗，0.42 会不会把路面压到看不清（owner 看图）",
+        "开场 / 收场的过渡是 event_red_moon_start / end，那一句横幅是 ink_banner（FX-B2）"
+      ]
+    },
+    {
+      "id": "swarm",
+      "owner": "P8",
+      "status": "review",
+      "code": "BestiaryFxSwarm",
+      "tier": "minion",
+      "particles": 0,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "3 团蜂群真模型（.brcm，最长边约 0.9 m × 0.6）绕区域中心打转，替掉原来那层黑点粒子",
+        "质": "模型贴图（原版画风），区域自己的蜜色反光照留",
+        "光": "无灯",
+        "声": "无"
+      },
+      "phases": {
+        "起": 0.4,
+        "承": "各团按不同相位的正弦打转、起伏、自转",
+        "收": 0.6
+      },
+      "todo": [
+        "缺声音键：嗡嗡声（循环，随区域淡入淡出）",
+        "实机看 3 团 × 12000 面的开销与观感，必要时减到 2 团（owner 看图）",
+        "P7 的雾雀群 / 星尘群各出 .brcm 后经 Attach(owner, radius, 资源键) 接上（交付说明列出）"
+      ]
+    },
+    {
+      "id": "gait_mimic",
+      "for": "gait:mimic",
+      "owner": "P11",
+      "status": "review",
+      "code": "BestiaryFxCrateBurst",
+      "tier": "minion",
+      "particles": 32,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "拟态现形时套着的官方箱子当场没了，原地木屑往上崩、一圈贴地尘，紧跟着一把纸屑翻飞着慢慢落",
+        "质": "木屑 14（尘色、往上崩）+ 贴地尘 6 + 纸屑 12（宣纸米色碎片，轻重力、大阻力、打转）",
+        "光": "无灯",
+        "声": "起一声战鼓闷响，承一声翻纸"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.12,
+        "收": 1.3
+      },
+      "todo": [
+        "实机拼图读回峰值粒子与起承收（第 2 道门），再给 owner 看图（第 3 道门）",
+        "箱子是官方战利品箱预制体：碎的是粒子不是箱子本身，实机看衔接是否突兀"
+      ]
+    },
+    {
+      "id": "affix_latch",
+      "for": "affix:latch",
+      "owner": "P11",
+      "status": "review",
+      "code": "BestiaryFxLatchVeil",
+      "tier": "minion",
+      "particles": 0,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "吸附咬住主角时从一侧屏幕边洇进一片墨，挡住吸附词条 Chance 那么宽（夹在 10%–50%），边缘是共享墨晕贴图",
+        "质": "共享墨色 token InkWash，浓度 0.86，压在官方 HUD 画布之下（ScreenAmbience 层），只挡场景不挡血条",
+        "光": "无灯",
+        "声": "无；咬上那一下的声音在命中粒子里"
+      },
+      "phases": {
+        "起": 0.2,
+        "承": "墨边 2.4 秒一次正弦起伏",
+        "收": "翻滚甩掉、到点、咬它的倒下时当场销毁"
+      },
+      "todo": [
+        "缺声音键（咬住时的一声闷响可以放在这里）",
+        "实机看遮挡宽度与浓度（第 2、3 道门）；HUD 隐藏与暂停时整片不画（PersistentHudVisibilityGuard 已登记）"
+      ]
+    },
+    {
+      "id": "surge_sky",
+      "for": "event:EventStormSurge",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxSurgeSky",
+      "tier": "boss",
+      "particles": 0,
+      "lights": 1,
+      "sound": [],
+      "layers": {
+        "形": "屏幕上沿偏右一团扁椭圆辉光（共用软圆精灵，圆心在画面之外，只露下半团，ScreenAmbience 层、压在官方 HUD 之下）",
+        "质": "鎏金往宣纸米提一点（0.93 / 0.78 / 0.50），浓度峰值 0.34",
+        "光": "主角头顶 16 米一盏暖金点光（强度 2.6、半径 42 米，和辉光同一条包络、2.4 秒内淡尽后销毁）；不改场景光、不碰官方 Volume 与天气",
+        "声": "这一段不出声：闷雷在下一拍由 StormSurgeRuntime 单独演（BestiaryHitFeel 岚潮节点重档：战鼓 + 远处衰减过的震屏），再下一拍出横幅"
+      },
+      "phases": {
+        "起": 0.35,
+        "承": "0.35 秒暗下去、再 0.35 秒亮回八成（亮—暗—再亮）",
+        "收": 2.35
+      },
+      "todo": [
+        "那一句横幅改走水墨横幅 ink_banner（FX-B2）",
+        "岚潮后各图天边常驻的一小团云光另立一条 surge_after_cloud（FX-B2）",
+        "实机看：白天 / 夜里辉光浓度、点光照不照得到地面（owner 看图）"
+      ]
+    },
+    {
+      "id": "storm_taint_body",
+      "for": "storm:taint",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxStormTaint",
+      "tier": "minion",
+      "particles": 12,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "胸口一团贴身流动的暖灰雾（世界空间，走动时拖一点尾）、身周偶尔跳一两道鎏金细弧（折线电弧贴图，本地空间），头的高度一点慢慢明灭的余烬光（「眼睛里一点余烬光」，FX-B2 补进同一个对象：官方底模没有眼睛挂点，取头高 1.15 米正中）",
+        "质": "雾 7 颗（1.4 秒一轮、慢长大慢自转）+ 弧 3 颗（0.28 秒一闪、自转收小）+ 眼光 2 颗（手绘余烬 Ember，1.2 秒一明灭），合计 12，maxParticles 钉死",
+        "光": "不带灯；细弧加色亮档，靠官方泛光",
+        "声": "常驻层不出声（词条用上时各自出声）"
+      },
+      "phases": {
+        "起": 0.3,
+        "承": "常驻，怪在就一直跟着",
+        "收": 1.5
+      },
+      "todo": [
+        "35 米外停发射、清粒子、关渲染；对象池上限 24 份，实机读回同屏岚染只数与粒子总数",
+        "眼光的高度按官方鸭子底模估的 1.15 米：实机看矮个 / 高个的岚染怪眼光会不会浮在头顶或埋进身子",
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）"
+      ]
+    },
+    {
+      "id": "storm_remains",
+      "owner": "P6",
+      "status": "review",
+      "code": "BestiaryAbilityFx.StormRemains",
+      "tier": "minion",
+      "particles": 17,
+      "lights": 0,
+      "sound": [
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "地上一圈淡墨晕压住炸开的判定圈（预警与炸开由招式自己的落招演）",
+        "质": "尸身上一阵鎏金细弧 8 + 慢慢升起的鎏金余烬 8",
+        "光": "无灯；细弧加色亮档",
+        "声": "一声低嗡（钟）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.45,
+        "收": 1.4
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）"
+      ]
+    },
+    {
+      "id": "storm_wind_blade",
+      "owner": "P6",
+      "status": "review",
+      "code": "BestiaryAbilityFx.StormWindBlade",
+      "tier": "minion",
+      "particles": 15,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep"
+      ],
+      "layers": {
+        "形": "一道暖灰风痕从脚下朝目标一扫而过，带鎏金刃口（落点由招式自己的落招演）",
+        "质": "拉伸风缕 6 + 鎏金火星 6 + 脚下一小撮尘 3",
+        "光": "无灯；刃口火星加色热档",
+        "声": "一声笔扫"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.5,
+        "收": 0.5
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）"
+      ]
+    },
+    {
+      "id": "storm_shell",
+      "owner": "P6",
+      "status": "review",
+      "code": "BestiaryAbilityFx.StormShell",
+      "tier": "minion",
+      "particles": 12,
+      "lights": 0,
+      "sound": [
+        "SfxChimeStone"
+      ],
+      "layers": {
+        "形": "地上一圈金环停在护壳判定边界（区域本身由招式自己的地面区域演）",
+        "质": "贴着壳面跳的鎏金细弧 10 + 胸口一颗星芒",
+        "光": "无灯；细弧与星芒加色亮档",
+        "声": "一声磬"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.5,
+        "收": 0.6
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）"
+      ]
+    },
+    {
+      "id": "storm_gust_step",
+      "owner": "P6",
+      "status": "review",
+      "code": "BestiaryAbilityFx.StormGustStep",
+      "tier": "minion",
+      "particles": 16,
+      "lights": 0,
+      "sound": [
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "脚下一圈暖灰尘贴地扩开、身后拖出几缕风（提速那一下只演这一笔，不再叠狂暴的金环）",
+        "质": "尘 5 + 拉伸风缕 5 + 往上卷的鎏金余烬 6",
+        "光": "无灯；余烬加色热档",
+        "声": "一声翻纸"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.6,
+        "收": 1.4
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）"
+      ]
+    },
+    {
+      "id": "storm_call_thunder",
+      "owner": "P6",
+      "status": "review",
+      "code": "BestiaryAbilityFx.StormCallThunder",
+      "tier": "minion",
+      "particles": 8,
+      "lights": 0,
+      "sound": [
+        "SfxTempleBell"
+      ],
+      "layers": {
+        "形": "目标头顶 3.5 米一颗鎏金星芒聚起、地上一圈淡墨晕压住落点（落雷的预警与兑现由招式自己演）",
+        "质": "星芒 1 + 往下垂的鎏金细弧 6",
+        "光": "无灯；星芒加色亮档",
+        "声": "一声寺钟"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.5,
+        "收": 0.9
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）"
+      ]
+    },
+    {
+      "id": "storm_crystal_glow",
+      "owner": "P6",
+      "status": "review",
+      "code": "BestiaryAbilityFx.StormCrystalGlow",
+      "tier": "minion",
+      "particles": 12,
+      "lights": 1,
+      "sound": [
+        "SfxBellDing"
+      ],
+      "layers": {
+        "形": "地上一圈细金环（一次掉落里有岚晶就演一次，不按叠数重复）",
+        "质": "升起的鎏金余烬 10 + 一颗星芒",
+        "光": "一盏 0.8 秒淡尽的小暖灯（强度 1.6、半径 3 米）",
+        "声": "一声铃"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.7,
+        "收": 1.4
+      },
+      "todo": [
+        "官方物品落地自带的品质光照旧；实机看两者叠在一起会不会太亮（owner 看图）"
+      ]
+    },
+    {
+      "id": "gait_charge",
+      "for": "gait:charge",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryFxChargeTrail",
+      "tier": "minion",
+      "particles": 41,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum"
+      ],
+      "layers": {
+        "形": "蓄力时脚下几团尘被压着往脚边收；冲起来身后拖一道尘迹（世界空间，留在原地慢慢散）；停下那一下往前撞出一蓬尘、土石四溅、脚下一圈淡墨环",
+        "质": "手绘尘团（暖灰）：蓄力 8 + 尘迹 14（钉死）+ 撞停尘 10；土石碎片 8（宣纸米亮面）；淡墨笔刷环 1",
+        "光": "无灯（尘是半透明的，不发光）",
+        "声": "撞停一声战鼓"
+      },
+      "phases": {
+        "起": 0,
+        "承": 1.5,
+        "收": 5.2
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "撞停判据是速度掉到 1.2 米/秒以下 0.12 秒或冲满 BoostSeconds，实机看撞墙 / 撞人时是否当帧出尘"
+      ]
+    },
+    {
+      "id": "gait_leap",
+      "for": "gait:leap",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.GaitLeap",
+      "tier": "minion",
+      "particles": 31,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep",
+        "SfxWarDrum"
+      ],
+      "layers": {
+        "形": "起跳脚下一蓬尘、几粒土石崩起、一圈淡墨小环；落地笔刷环从 0.4R 撑到判定半径 R、落点泼一块墨、尘一圈贴地推开、土石四溅；落点预警照旧由招式管线的 BestiaryFxTelegraph 画",
+        "质": "起跳 尘 6 + 土石 6 + 环 1；落地 环 1 + 墨渍 1 + 尘 8 + 土石 8",
+        "光": "无灯",
+        "声": "起跳一声笔扫，落地一声战鼓"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.8,
+        "收": 1.9
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "落地那一下挂在 FrameLeaps 的「到点落地」分支（被打断、倒下的不演），实机看与预警环的衔接"
+      ]
+    },
+    {
+      "id": "gait_caster_blink",
+      "for": "gait:caster_blink",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.GaitCasterBlink",
+      "tier": "minion",
+      "particles": 27,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep",
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "原地泼一块墨渍、墨点往外溅、几团墨烟散开升起；落点几团墨从四周往中心收拢、地上一圈刻度符环往里收，收拢那一下一点纸白",
+        "质": "墨渍 1 + 墨点 10 + 散烟 6；聚墨 8 + 刻度环 1 + 纸白星芒 1（手绘泼墨、墨点、墨团、刻度符环）",
+        "光": "无灯",
+        "声": "散开一声笔扫，聚拢一声翻纸"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.35,
+        "收": 1.1
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "招式管线原来的闪现特效照演，这一份叠在上面；实机看两份叠在一起是否过浓"
+      ]
+    },
+    {
+      "id": "gait_orbit",
+      "for": "gait:orbit",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.GaitOrbit",
+      "tier": "minion",
+      "particles": 38,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "绕圈时每换一个路点，脚下往身后踢起几团尘与土粒，地上留一笔顺着绕行方向的飞白弧，几步连起来是一圈尘弧",
+        "质": "共享发射器（对象池，整张图一份）：尘 20 + 土粒 12 + 飞白弧 6（手绘飞白弧，沿切线摆）",
+        "光": "无灯",
+        "声": "无（每 0.6 秒一步，太频；脚步声归官方）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.15,
+        "收": 1.2
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "没有声音：每步都有，出声会吵；owner 若要可在绕满一圈时补一声"
+      ]
+    },
+    {
+      "id": "gait_tether",
+      "for": "gait:tether",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryFxTetherLine",
+      "tier": "minion",
+      "particles": 8,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "出生处地上一块淡墨桩印；一道贴地淡墨细线从桩印牵到它脚下；离桩超过拴绳半径六成开始从墨色往暖琥珀发亮，到半径满亮；脚边几点墨点被拖着走",
+        "质": "贴地线 1 条（宽 0.1 米）；桩印 2 + 墨点 6（手绘墨团、墨点）",
+        "光": "无灯（线在接近半径时转暖琥珀，是颜色不是光）",
+        "声": "无（常驻的线不出声）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.4,
+        "收": 0.8
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "没有声音；原计划的「拴绳半径大环」去掉了（常驻的大环太抢眼），靠线的明暗读距离，owner 看图定"
+      ]
+    },
+    {
+      "id": "gait_turret",
+      "for": "gait:turret",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryFxTurretCone",
+      "tier": "minion",
+      "particles": 6,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "炮台脚下一道贴地的暖琥珀光锥（±8 度窄楔），在扇面里慢慢来回扫（7 秒一个来回、两头缓）；扇面两条边界各一道 6 米淡墨细线；光锥里几点暖光尘",
+        "质": "贴地线 3 条（光锥用加色宽度曲线、往远处淡到 0）；光尘 6（手绘余烬）",
+        "光": "无灯（光锥是加色贴地线，不是点光源）",
+        "声": "无（常驻的光锥不出声）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 3.5,
+        "收": 0.8
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "光锥是画出来的「扫视」，炮台的判定仍是整个扇面（TurretCovers），实机看玩家会不会误以为只有光锥里才挨打"
+      ]
+    },
+    {
+      "id": "gait_blind_hearing",
+      "for": "gait:blind_hearing",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.GaitBlindHearing",
+      "tier": "minion",
+      "particles": 8,
+      "lights": 0,
+      "sound": [
+        "SfxChimeStone"
+      ],
+      "layers": {
+        "形": "交上手那一下，头顶一圈月白刻度符环往外扩（声纹），紧跟一圈淡墨笔刷环更慢地扩开（回声），几点纸白碎光往外飘",
+        "质": "刻度符环 1（加色）+ 笔刷环 1 + 碎光 6",
+        "光": "无灯",
+        "声": "一声磬"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.25,
+        "收": 1.2
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "只在「没交手 → 交上手」的边沿演一次（按成员 InstanceID 记边沿，不占机制状态字段）"
+      ]
+    },
+    {
+      "id": "gait_mount",
+      "for": "gait:mount",
+      "owner": "P11",
+      "status": "review",
+      "code": "BestiaryAbilityFx.GaitMount",
+      "tier": "minion",
+      "particles": 30,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep",
+        "SfxWarDrum"
+      ],
+      "layers": {
+        "形": "骑上时一蓬尘往外推、几粒土崩起、一圈淡墨小环；落地时同样一蓬尘、土粒溅开、脚下一块淡墨渍",
+        "质": "骑上 尘 8 + 土粒 6 + 环 1；落地 尘 8 + 土粒 6 + 墨渍 1",
+        "光": "无灯",
+        "声": "骑上一声笔扫，落地一声战鼓"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.1,
+        "收": 1.3
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P11 暂用的 Puff / Emerge 尘色入口；落地原有的 BestiaryHitFeel 打击感照旧"
+      ]
+    },
+    {
+      "id": "gait_swarm",
+      "for": "gait:swarm",
+      "owner": "P8",
+      "status": "review",
+      "code": "BestiaryFxSwarmMotes",
+      "tier": "minion",
+      "particles": 12,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "岚雀群身周绕着几缕暖灰岚雾跟着群转、偶尔一两点鎏金碎光；星屑萤群雾淡、几点鎏金萤火绕着群打转明灭（群飞的身子仍是 PC2 的 BestiaryFxSwarm）",
+        "质": "手绘一缕雾 8 + 萤光 4（加色，金白出生、鎏金走完）；对象池复用，池上限 12 份",
+        "光": "无灯（萤光是加色粒子）",
+        "声": "无（群飞的振翅声归官方 / 招式）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 1.6,
+        "收": 1.6
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "登记表原有的 swarm（PC2 身体原型，0 粒子、无光无声）只是外形，这一份补「质」与「光」",
+        "对象池里的根名字带 BestiaryFxShared.PooledPrefix，全自动比对时按 TouchedCap 计"
+      ]
+    },
+    {
+      "id": "gait_bounce",
+      "for": "gait:bounce",
+      "owner": "P8",
+      "status": "review",
+      "code": "BestiaryAbilityFx.GaitBounce",
+      "tier": "minion",
+      "particles": 40,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "每落地一次，几团泥浆朝上溅起、泥点往四周甩、地上一圈泥色笔刷环撑开",
+        "质": "共享发射器：泥浆 18 + 泥点 18 + 环 4（手绘泥浆、墨点，泥色）；一跳放 泥浆 5 + 泥点 6 + 环 1",
+        "光": "无灯",
+        "声": "无（每一跳都有，太频；砸地招自带声音）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.12,
+        "收": 0.8
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P8 身体里落地那一下的 HitPuff 泥色（BestiaryBody.cs 一行）"
+      ]
+    },
+    {
+      "id": "gait_burrow",
+      "for": "gait:burrow",
+      "owner": "P8",
+      "status": "review",
+      "code": "BestiaryAbilityFx.GaitBurrow",
+      "tier": "minion",
+      "particles": 43,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum"
+      ],
+      "layers": {
+        "形": "潜行时背鳍两侧往外翻起几块土、一缕土尘，连起来是一道犁沟；冒头时一圈土尘贴地推开、土块往上崩、泥色笔刷环撑到 2.4 米",
+        "质": "犁土共享发射器 土块 16 + 土尘 8（每 0.3 秒 土块 2+2、土尘 1）；冒头 尘 10 + 土块 8 + 环 1",
+        "光": "无灯",
+        "声": "冒头一声战鼓；犁土不出声"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.2,
+        "收": 1.3
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P8 身体里犁土的 HitPuff 泥色与冒头的 BestiaryFxRingWave（BestiaryBody.cs 两行）"
+      ]
+    },
+    {
+      "id": "gait_phase",
+      "for": "gait:phase",
+      "owner": "P8",
+      "status": "review",
+      "code": "BestiaryFxPhaseVeil",
+      "tier": "minion",
+      "particles": 21,
+      "lights": 0,
+      "sound": [
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "平时身后拖几缕淡墨烟；一帧里位置跳开 2.5 米以上（穿墙 / 瞬移）时，原处立起一块泼墨痕（像印在墙上）、几团墨烟散开，新位置几团墨从四周收拢",
+        "质": "拖烟 8（手绘一缕雾，墨色，世界空间）；墨痕 1 + 散 6 + 聚 6（手绘泼墨、墨团）",
+        "光": "无灯",
+        "声": "穿过去一声翻纸"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.35,
+        "收": 1.6
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "穿墙走法机制库还没有运行时（BestiaryMechanicJudge.Implemented 不含 phase），这里按位置跳变检测；跳变判据 2.5 米实机再定"
+      ]
+    },
+    {
+      "id": "affix_split",
+      "for": "affix:split",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixSplit",
+      "tier": "minion",
+      "particles": 38,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep"
+      ],
+      "layers": {
+        "形": "几团半透明的浆团往外甩开、浆点溅一地、脚下一圈笔刷环撑开、地上留一块浆渍；裂出来的小只随后在旁边冒出来",
+        "质": "共享发射器：浆团 16 + 浆点 16 + 环 3 + 浆渍 3（手绘墨团、墨点、笔刷环、泼墨，按家族招式风格的暗色 / 主色着色）；一次放 6 + 8 + 1 + 1",
+        "光": "无灯",
+        "声": "一声笔扫（0.25 秒内只响一次，一群同时裂开不叠成一片）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.15,
+        "收": 1.2
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P5 分裂时借用的 Puff 酸色"
+      ]
+    },
+    {
+      "id": "affix_explode",
+      "for": "affix:explode",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryFxFuseSwell",
+      "tier": "minion",
+      "particles": 35,
+      "lights": 1,
+      "sound": [
+        "SfxBellHum",
+        "SfxEmberFlare"
+      ],
+      "layers": {
+        "形": "预警这 1 秒里身上的金白电弧越爬越密、胸口一团余烬金亮芯越跳越快越大（鼓起来）；到点在爆点炸开：电火花与火星四溅、一团暖灰烟往外鼓",
+        "质": "电弧 6（手绘分叉电弧）+ 亮芯 3；爆开 电火花 12 + 火星拖尾 8 + 烟 6（手绘电火花、余烬拖尾、一团雾）",
+        "光": "一盏 0.35 秒的余烬金暖灯一闪（强度 2.2、半径 4 米；自爆是杂兵唯一的大响动，35 米外不点）",
+        "声": "鼓起来一声低钟鸣，爆开一声余烬爆燃"
+      },
+      "phases": {
+        "起": 0,
+        "承": 1.0,
+        "收": 1.8
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "地上的预警圈与落点爆发仍由招式管线（BestiaryFxTelegraph / 落招结算）画，实机看与这一下叠在一起是否过亮",
+        "活着点引信的那只半路倒下时这一份静静收掉，倒下那一下另起一个亡语自爆"
+      ]
+    },
+    {
+      "id": "affix_death_field",
+      "for": "affix:death_field",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixDeathField",
+      "tier": "minion",
+      "particles": 20,
+      "lights": 0,
+      "sound": [
+        "SfxEmberFlare",
+        "SfxBellHum",
+        "SfxChimeStone"
+      ],
+      "layers": {
+        "形": "倒下那一下按留场元素：火——朱砂笔刷环撑到半径、余烬火星往上蹿、地上一块焦痕；毒——苔绿毒雾往外鼓、毒浆点溅起、苔绿环与毒渍；电——金白分叉电弧乱窜、电火花四溅、金白刻度符环、焦痕",
+        "质": "火 余烬 10 + 火星 8 + 环 1 + 焦痕 1；毒 雾 8 + 浆点 10 + 环 1 + 渍 1；电 电弧 8 + 火花 8 + 环 1 + 焦痕 1（取大 20）",
+        "光": "无灯（电弧与火星是加色粒子）",
+        "声": "火一声余烬、毒一声钟鸣、电一声磬"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.3,
+        "收": 2.4
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "持续的留场区域照旧由招式管线的 BestiaryFxField 画，这一份只是倒下那一下；登记表原有的 spill 是撒粮，与这条无关",
+        "毒 / 电两种要在有对应元素招式的家族身上实机各看一次"
+      ]
+    },
+    {
+      "id": "affix_half_morph",
+      "for": "affix:half_morph",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixHalfMorph",
+      "tier": "minion",
+      "particles": 35,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "半血那一下身上的木板条往四周崩飞、纸屑翻飞着慢慢落、几片暗色外壳碎片往下掉、脚下一蓬尘与一圈淡墨环；招式管线原来那一下红光照演",
+        "质": "木板 12（暖灰压暖琥珀）+ 纸屑 8（宣纸米，大阻力）+ 壳片 8（墨压暖灰）+ 尘 6 + 环 1",
+        "光": "无灯（红光是 FrenzyFlare 的，不在这一条里）",
+        "声": "一声战鼓、一声翻纸"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.25,
+        "收": 1.6
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "与 FrenzyFlare 红光叠演，实机看是否太满"
+      ]
+    },
+    {
+      "id": "affix_night_morph",
+      "for": "affix:night_morph",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixNightMorph",
+      "tier": "minion",
+      "particles": 17,
+      "lights": 0,
+      "sound": [
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "天一黑那一下身上几缕墨烟盘着往上升、两点压暗朱砂的眼光一亮、几颗暗红余烬往上飘、脚下一圈淡墨环慢慢扩开",
+        "质": "墨烟 8（手绘一缕雾）+ 眼光 2（星芒）+ 余烬 6 + 环 1",
+        "光": "无灯",
+        "声": "一声低钟鸣"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.4,
+        "收": 1.6
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P5 入夜变身借用的 FrenzyFlare 墨色；眼光的高度按 1.5 米估，体型差别大的家族实机看位置"
+      ]
+    },
+    {
+      "id": "affix_shell",
+      "for": "affix:shell",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryFxShellGlow",
+      "tier": "minion",
+      "particles": 24,
+      "lights": 0,
+      "sound": [
+        "SfxChimeStone",
+        "SfxBellShatter"
+      ],
+      "layers": {
+        "形": "缩起来时脚下一圈暖琥珀笔刷环慢慢呼吸、胸口一团暖琥珀柔光、几点暖光尘从壳缝往上冒；被打断时壳片往外崩、一圈淡墨环、一蓬尘",
+        "质": "常驻 环 2 + 柔光 2 + 光尘 4；碎壳 壳片 10 + 环 1 + 尘 5",
+        "光": "无灯（柔光是加色粒子）",
+        "声": "缩壳一声磬，碎壳一声碎钟"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.4,
+        "收": 1.0
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "招式管线原有的电磁护罩（BestiaryFxShield，正面受击闪、打断碎开）照演，两层叠在一起；owner 看图定是否把护罩换成纯「壳」的样子"
+      ]
+    },
+    {
+      "id": "affix_egg",
+      "for": "affix:egg",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryFxEggPulse",
+      "tier": "minion",
+      "particles": 31,
+      "lights": 0,
+      "sound": [
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "蛋脚下一圈苔绿笔刷环跟着心跳一下下往外扩、胸口一点苔绿柔光一亮一暗、偶尔冒一团淡雾，心跳从 1.2 秒一下加快到 0.45 秒一下；孵化时蛋壳碎片崩开、苔绿黏液溅起、一团雾、一圈环",
+        "质": "常驻 环 3 + 柔光 2 + 雾 3（心跳到点才 Emit）；孵化 壳片 10 + 黏液 8 + 雾 4 + 环 1",
+        "光": "无灯",
+        "声": "孵化一声翻纸；心跳不出声"
+      },
+      "phases": {
+        "起": 0,
+        "承": 3,
+        "收": 1.3
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "「承」按全自动验收演的 3 秒倒计时记，游戏里是词条表 egg 的 Warn（10 秒）",
+        "替掉了 P5 孵化借用的 Emerge 酸色；下蛋那一下的 Puff 照旧"
+      ]
+    },
+    {
+      "id": "affix_heal",
+      "for": "affix:heal",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixHeal",
+      "tier": "minion",
+      "particles": 13,
+      "lights": 0,
+      "sound": [
+        "SfxBellDing"
+      ],
+      "layers": {
+        "形": "每回一口，一道细金线从治疗者胸口连到同伴胸口慢慢淡掉，线头几粒金屑朝同伴溅，同伴身上几点鎏金碎光往上飘、一点星芒；整圈的 Whistle 环照旧",
+        "质": "金屑 6 + 碎光 6 + 星芒 1（细金线是 BestiaryFxBeamFade 的线，不是粒子）",
+        "光": "无灯",
+        "声": "一声铃（0.4 秒内只响一次）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.3,
+        "收": 1.1
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P5 每个同伴身上借用的 HitPuff 极光色"
+      ]
+    },
+    {
+      "id": "affix_summon",
+      "for": "affix:summon",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixSummon",
+      "tier": "minion",
+      "particles": 17,
+      "lights": 0,
+      "sound": [
+        "SfxSealStamp"
+      ],
+      "layers": {
+        "形": "本体脚下一圈墨色刻度符印从大往里收、淡淡浮起（像盖下一方印），几缕墨烟从印里升起，地上一块墨渍、一圈淡墨环往外扩；每只叫来的落地处一个小一号的墨印与几缕墨烟",
+        "质": "本体 印 1 + 墨烟 8 + 墨渍 1 + 环 1；叫来的一只 印 1 + 墨烟 5",
+        "光": "无灯",
+        "声": "本体一声盖印；叫来的不出声"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.5,
+        "收": 1.8
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P5 召唤借用的 Whistle 墨色；叫来的那一下在 BestiaryRaid 代刷成功时演（BestiaryRaidBrood.cs 一行）"
+      ]
+    },
+    {
+      "id": "affix_bone_crack",
+      "for": "affix:bone_crack",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixBoneCrack",
+      "tier": "minion",
+      "particles": 14,
+      "lights": 0,
+      "sound": [
+        "SfxSealStamp"
+      ],
+      "layers": {
+        "形": "打中主角挂上骨折那一下，几粒骨白碎渣往外崩、几道短短的干笔墨痕一闪（裂纹）、一小蓬尘",
+        "质": "骨渣 8 + 裂纹 4（手绘干笔飞白）+ 尘 2",
+        "光": "无灯",
+        "声": "一声盖印的脆响（0.2 秒内只响一次）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.08,
+        "收": 0.6
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P5 骨折借用的 HitPuff 砸地色；官方骨折 Buff 自带的表现照旧"
+      ]
+    },
+    {
+      "id": "affix_mud",
+      "for": "affix:mud",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixMud",
+      "tier": "minion",
+      "particles": 15,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep"
+      ],
+      "layers": {
+        "形": "糊到主角身上那一下几团泥浆朝上溅、泥点甩开落地、脚下一块泥渍慢慢淡",
+        "质": "泥浆 6（手绘泥浆）+ 泥点 8 + 泥渍 1",
+        "光": "无灯",
+        "声": "一声笔扫（0.3 秒内只响一次）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.15,
+        "收": 2.2
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P5 糊泥借用的 Splash 泥色"
+      ]
+    },
+    {
+      "id": "affix_armor_gnaw",
+      "for": "affix:armor_gnaw",
+      "owner": "P5",
+      "status": "review",
+      "code": "BestiaryAbilityFx.AffixArmorGnaw",
+      "tier": "minion",
+      "particles": 20,
+      "lights": 0,
+      "sound": [
+        "SfxEmberFlare"
+      ],
+      "layers": {
+        "形": "啃到护甲 / 头盔那一下胸口一把余烬金火星拖着尾巴往外溅、几颗余烬慢慢落、几粒黑灰碎屑掉下",
+        "质": "火星 10（手绘余烬拖尾）+ 余烬 6 + 碎屑 4",
+        "光": "无灯",
+        "声": "一声余烬（0.3 秒内只响一次）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.1,
+        "收": 0.7
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P5 啃耐久借用的 HitPuff 尘色"
+      ]
+    },
+    {
+      "id": "affix_thief",
+      "for": "affix:thief",
+      "owner": "P11",
+      "status": "review",
+      "code": "BestiaryFxThiefBundle",
+      "tier": "minion",
+      "particles": 22,
+      "lights": 0,
+      "sound": [
+        "SfxBellDing"
+      ],
+      "layers": {
+        "形": "摸走那一下主角身上飞出一点鎏金亮芯、拖一串金屑，沿一道弧 0.45 秒飞进小偷背上，落进去几点金屑溅开；之后小偷背上一团鎏金柔光一明一暗、偶尔冒一两点金星",
+        "质": "亮芯 1 + 金屑尾迹 10 + 落进 5 + 柔光 3 + 金星 3",
+        "光": "无灯（柔光是加色粒子）",
+        "声": "落进包袱一声铃"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.45,
+        "收": 1.0
+      },
+      "todo": [
+        "起承收秒数与峰值粒子要在实机拼图里读回（第 2 道门），再给 owner 看图（第 3 道门）",
+        "替掉了 P11 借用的 HitPuff 鎏金；揣着的那件被失物账结掉而小偷还活着时柔光不另收（撤离换图随场景销毁）"
+      ]
+    },
+    {
+      "id": "lair_gz_lair_rustslime",
+      "for": "lair:gz_lair_rustslime",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairRustslime",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、锈泥团按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "锈泥飞溅（MudSplash，暗锈褐）、泥点往下落（InkDrops2x2）、暗褐尘团（DustCloud）、泥块碎屑；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（暖琥珀压暗的锈褐与墨）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "lair_wh_lair_stackworm",
+      "for": "lair:wh_lair_stackworm",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairStackworm",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、货堆长虫按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "货箱木屑崩散（Ash2x2 暖褐碎片往下落）、断口冒的暖灰尘团（DustCloud）、木屑碎片；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（暖琥珀、暖灰）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "lair_ls_lair_coalgolem",
+      "for": "lair:ls_lair_coalgolem",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairCoalGolem",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、煤斗傀儡按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "煤灰泼溅（InkSplatter 墨色）、墨色烟团（DustCloud）、余烬往上窜（Ember 加色）与火星碎屑；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（墨、余烬金）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "lair_fm_lair_haystack",
+      "for": "lair:fm_lair_haystack",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairHaystack",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、麦垛怪按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "麦秆碎屑飞散（Ash2x2 麦色）、暖琥珀尘（DustCloud）、火星往上窜（Ember 加色）与谷粒碎屑；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（鎏金麦色、暖琥珀、余烬金）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "lair_tg_lair_mudeel",
+      "for": "lair:tg_lair_mudeel",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairMudEel",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、淤泥鳗按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "泥浪飞溅（MudSplash 深泥色）、泥点往下落（InkDrops2x2）、青灰水汽（MistPuff）、泥块碎屑；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（墨褐、青灰）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "lair_jl_lair_vat",
+      "for": "lair:jl_lair_vat",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairVat",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、漂浮培养舱按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "苔绿液体泼溅（InkSplatter 染苔绿）、偏灰的苔绿毒雾往上漫（MistPuff / MistWisp）、玻璃碎屑；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（偏灰的苔绿、月白玻璃）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "lair_ta_lair_iceworm",
+      "for": "lair:ta_lair_iceworm",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairIceworm",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、冰层蠕虫按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "月白冰花（WaterSplash 染月白）、冰雾（MistPuff）、寒光点往上飘（ArcSpark 加色）与冰屑；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（月白、青灰）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "lair_sz_lair_thundercloud",
+      "for": "lair:sz_lair_thundercloud",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairThundercloud",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、雷云团按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "暗暖灰云团翻开（MistPuff 两层）、金白细弧往外跳（ArcFork 加色，电用鎏金不用蓝白）、墨色烟缕碎屑；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（暖灰、鎏金、金白）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "lair_si_lair_floatstone",
+      "for": "lair:si_lair_floatstone",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryAbilityFx.LairFloatstone",
+      "tier": "boss",
+      "particles": 47,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum",
+        "SfxTempleBell",
+        "SfxBellHum"
+      ],
+      "layers": {
+        "形": "三拍共用一套骨架、浮石巨像按自己的样子换图换色：登场脚下一圈淡墨晕与一道笔刷环（BrushRing）撑开；阶段转换身周一圈本色细环向内收拢；倒下地上一大圈墨晕慢慢洇开。领地边界与岚化外观见 lair_presence / boss_storm_aura",
+        "质": "宣纸米色浮尘扬起（DustCloud 两层）、浮石碎屑慢慢往上飘（Ash2x2 宣纸米）、石屑；登场 43 颗、阶段 24 颗、倒下 47 颗（每束 Count 之和，贴图缺时那一束不画）",
+        "光": "不带灯；加色点缀与胸口一颗星芒走官方泛光（宣纸米、暖琥珀）",
+        "声": "登场一声战鼓、阶段一声寺钟、倒下一声低嗡（倒下的重击手感另由 BestiaryHitFeel 演）"
+      },
+      "phases": {
+        "起": 0,
+        "承": "登场 0.6 秒 / 阶段 0.5 秒 / 倒下 0.8 秒",
+        "收": "登场 2.2 秒 / 阶段 1.6 秒 / 倒下 2.6 秒"
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "阶段转换是演出（生命第一次掉过一半时演一拍），巢穴主玩法本身不分阶段"
+      ]
+    },
+    {
+      "id": "event_red_moon_start",
+      "for": "event:EventRedMoonStart",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.RedMoonOpen",
+      "tier": "boss",
+      "particles": 26,
+      "lights": 0,
+      "sound": [
+        "SfxTempleBell"
+      ],
+      "layers": {
+        "形": "赤月夜开场那一下的过渡（天色本身是 red_moon_sky）：主角脚下一圈压暗朱砂的雾环（GroundFogRing）慢慢往外洇开到约 13 米、一圈淡墨晕，几片暗红灰烬绕着身边往上飘",
+        "质": "雾环 1 + 墨晕 1 + 灰烬 16（Ash2x2 压暗朱砂）+ 低雾 8（MistWisp）= 26 颗",
+        "光": "不带灯；开场算 4 秒天色演出，这期间 FX-B2 的特效不另加灯",
+        "声": "一声寺钟"
+      },
+      "phases": {
+        "起": 0,
+        "承": 1.2,
+        "收": 3.5
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "开场那一句横幅由 ink_banner（水墨横幅）出；赤月用压暗朱砂，不用鲜红"
+      ]
+    },
+    {
+      "id": "event_red_moon_end",
+      "for": "event:EventRedMoonEnd",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.RedMoonClose",
+      "tier": "boss",
+      "particles": 17,
+      "lights": 0,
+      "sound": [
+        "SfxChimeStone"
+      ],
+      "layers": {
+        "形": "天色褪回：一圈宣纸米的淡雾环从约 14 米往里收到 7 米，暗红灰烬慢慢落下熄掉",
+        "质": "雾环 1 + 灰烬 10（Ash2x2 压暗朱砂，往下落）+ 淡雾 6（MistWisp 宣纸米）= 17 颗",
+        "光": "不带灯；收场算 3 秒天色演出",
+        "声": "一声磬"
+      },
+      "phases": {
+        "起": 0,
+        "承": 1,
+        "收": 3
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "只在没关出击时演（出图时天色直接撤，不演收场）"
+      ]
+    },
+    {
+      "id": "event_horde_start",
+      "for": "event:EventHordeStart",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.HordeOpen",
+      "tier": "boss",
+      "particles": 21,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum"
+      ],
+      "layers": {
+        "形": "兽潮来的那一边（锚点方向、离主角 6–14 米处）扬起一堵暖琥珀尘墙，一股尘贴地朝主角卷过来，墙脚一圈淡墨晕",
+        "质": "尘墙 12（DustCloud 暖琥珀）+ 贴地卷尘 8 + 墨晕 1 = 21 颗",
+        "光": "不带灯",
+        "声": "一声战鼓（在尘墙那边响）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 1.5,
+        "收": 4
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "进度条是 P8 的兽潮 HUD，不归特效，未改"
+      ]
+    },
+    {
+      "id": "event_horde_end",
+      "for": "event:EventHordeEnd",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.HordeClose",
+      "tier": "boss",
+      "particles": 19,
+      "lights": 0,
+      "sound": [
+        "SfxChimeStone"
+      ],
+      "layers": {
+        "形": "平息：主角身边的尘贴地慢慢落定，一颗鎏金星芒、几点金屑往上升",
+        "质": "落尘 10（DustCloud 暖琥珀）+ 金屑 8（鎏金）+ 星芒 1 = 19 颗",
+        "光": "不带灯；星芒与金屑加色，走官方泛光",
+        "声": "一声磬"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.8,
+        "收": 2.8
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）"
+      ]
+    },
+    {
+      "id": "event_scout_escaped",
+      "for": "event:EventScoutEscaped",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.ScoutEscape",
+      "tier": "boss",
+      "particles": 19,
+      "lights": 1,
+      "sound": [
+        "SfxBellDing"
+      ],
+      "layers": {
+        "形": "斥候最后在的地方一道余烬拖尾背着主角斜着窜走、一缕暖灰烟跟着，一下朱砂警报闪",
+        "质": "拖尾 12（余烬金火星拉丝）+ 烟 6（MistWisp 暖灰）+ 朱砂星芒 1 = 19 颗",
+        "光": "一盏 0.35 秒淡尽的朱砂小灯（天色演出期间不点）",
+        "声": "一声铃"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.3,
+        "收": 1.2
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）"
+      ]
+    },
+    {
+      "id": "event_hunters_arrive",
+      "for": "event:EventHuntersArrive",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.HuntersArrive",
+      "tier": "boss",
+      "particles": 12,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum"
+      ],
+      "layers": {
+        "形": "猎杀队到的地方一圈尘贴地扩开、几块墨迹脚印、一圈淡墨晕",
+        "质": "尘 8（DustCloud 暖灰）+ 墨迹 3（InkSplatter）+ 墨晕 1 = 12 颗",
+        "光": "不带灯",
+        "声": "一声战鼓"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.5,
+        "收": 2
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）"
+      ]
+    },
+    {
+      "id": "event_fishing_nothing",
+      "for": "event:EventFishingNothing",
+      "owner": "P9",
+      "status": "review",
+      "code": "BestiaryAbilityFx.FishingEmpty",
+      "tier": "boss",
+      "particles": 7,
+      "lights": 0,
+      "sound": [
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "空竿：浮漂处三圈小水纹一圈圈荡开、几颗水珠",
+        "质": "水纹 3（Ripple 青灰，一圈比一圈大、晚）+ 水珠 4 = 7 颗",
+        "光": "不带灯",
+        "声": "一声轻纸响（空竿不该响亮）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.6,
+        "收": 1.5
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "档位沿用 planned 原值 boss；实际只有 7 颗"
+      ]
+    },
+    {
+      "id": "boss_entrance_dragon_descendant",
+      "for": "boss:dragon_descendant",
+      "owner": "P10",
+      "status": "review",
+      "code": "BestiaryAbilityFx.DescendantEmerge",
+      "tier": "boss",
+      "particles": 48,
+      "lights": 1,
+      "sound": [
+        "SfxEmberFlare"
+      ],
+      "layers": {
+        "形": "洞口涌出的火光：脚下一圈余烬金细环撑开、一圈墨晕，一股火星朝它面朝的方向斜着涌出、余烬往上卷，背后一团墨色烟",
+        "质": "细环 1 + 墨晕 1 + 火星 24 + 余烬 14（Ember）+ 墨烟 8（DustCloud）= 48 颗",
+        "光": "一盏 1.6 秒淡尽的余烬金灯（天色演出期间不点）",
+        "声": "一声火焰腾起"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.6,
+        "收": 2.4
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "竞技场里原有的全套特效不动，只补地图版登场"
+      ]
+    },
+    {
+      "id": "boss_entrance_dragon_king",
+      "for": "boss:dragon_king",
+      "owner": "P10",
+      "status": "review",
+      "code": "BestiaryAbilityFx.DragonKingDescend",
+      "tier": "boss",
+      "particles": 45,
+      "lights": 1,
+      "sound": [
+        "SfxTempleBell"
+      ],
+      "layers": {
+        "形": "云层裂开、金光降下：头顶 7 米处一圈宣纸米云团往四周推开，一束鎏金光点从高处直落、金屑慢慢飘下，落点一圈鎏金细环、一道墨笔刷环（BrushRing）、一颗金白星芒",
+        "质": "云团 12（MistPuff 宣纸米）+ 光束 20（鎏金拉丝）+ 金屑 10（Ember）+ 细环 1 + 笔刷环 1 + 星芒 1 = 45 颗",
+        "光": "一盏 1.8 秒淡尽的鎏金灯（天色演出期间不点）",
+        "声": "一声寺钟"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.8,
+        "收": 3
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "俯视镜头里头顶 7 米的云团在画面上方，实机看会不会出画"
+      ]
+    },
+    {
+      "id": "boss_entrance_phantom_witch",
+      "for": "boss:phantom_witch",
+      "owner": "P10",
+      "status": "review",
+      "code": "BestiaryAbilityFx.WitchMist",
+      "tier": "boss",
+      "particles": 23,
+      "lights": 0,
+      "sound": [
+        "SfxChimeStone"
+      ],
+      "layers": {
+        "形": "麦田起雾、镰刀一道寒光：身周一圈月白淡雾贴地漫起、一道月白雾环（GroundFogRing）慢慢撑开，胸口高度一道月白飞白弧光（BrushArc）、一颗月白星芒、几点寒光顺着它面朝的方向掠出",
+        "质": "雾 14（MistWisp 月白）+ 雾环 1 + 弧光 1 + 星芒 1 + 寒光 6 = 23 颗",
+        "光": "不带灯；寒光靠加色与官方泛光",
+        "声": "一声磬"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.7,
+        "收": 3
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）"
+      ]
+    },
+    {
+      "id": "critter_startle",
+      "for": "critter:startle",
+      "owner": "P9",
+      "status": "review",
+      "code": "BestiaryAbilityFx.CritterStartle",
+      "tier": "minion",
+      "particles": 13,
+      "lights": 0,
+      "sound": [
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "小动物被惊跑的那一下：脚下一小撮草叶朝它逃跑的反方向（身后）蹬起、打着转落下，一小团尘；金色那只蹬起的是鎏金碎屑，外加几点金光往上一飘",
+        "质": "草叶 6（Ash2x2 偏灰的苔绿，金色那只换鎏金）+ 尘 3（DustCloud 暖琥珀）+ 金色那只多 4 点金光（Ember）= 最多 13 颗",
+        "光": "不带灯",
+        "声": "一声轻纸响"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.25,
+        "收": 0.9
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）"
+      ]
+    },
+    {
+      "id": "critter_golden",
+      "for": "critter:golden",
+      "owner": "P9",
+      "status": "review",
+      "code": "BestiaryFxCritterGleam",
+      "tier": "minion",
+      "particles": 6,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "金色小动物身上隔一会儿亮起一颗鎏金光点，慢慢往上飘一点就淡掉，像毛尖上沾的金粉（材质染金照旧）",
+        "质": "光点 ≤ 6（Ember 加色，约每 0.6 秒一颗、0.9 秒寿命，maxParticles 钉死），建在小动物根物体下面跟着走",
+        "光": "不带灯；加色亮档，靠官方泛光",
+        "声": "常驻层不出声"
+      },
+      "phases": {
+        "起": 0.3,
+        "承": "常驻，小动物在就一直闪",
+        "收": 0
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "小动物没了（被抓、倒下、被收回、换图）光点跟根物体一起销毁，没有余韵；35 米外停发射、清粒子、关渲染"
+      ]
+    },
+    {
+      "id": "critter_crownworm_burrow",
+      "for": "critter:crownworm_burrow",
+      "owner": "P9",
+      "status": "review",
+      "code": "BestiaryAbilityFx.CrownwormBurrow",
+      "tier": "minion",
+      "particles": 9,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep"
+      ],
+      "layers": {
+        "形": "冠菌蚓钻进土里时一小撮土往下塌、一圈墨褐土痕收拢；探出头时一小撮土往上翻开、土痕撑开",
+        "质": "土块 5（InkDrops2x2 墨褐）+ 尘 3（DustCloud 暖灰）+ 土痕 1（BrushRing）= 9 颗",
+        "光": "不带灯",
+        "声": "一声笔刷扫过（翻土）"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.3,
+        "收": 1.2
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）"
+      ]
+    },
+    {
+      "id": "fishing_champion_rise",
+      "for": "fishing:champion_rise",
+      "owner": "P9",
+      "status": "review",
+      "code": "BestiaryAbilityFx.ChampionRise",
+      "tier": "boss",
+      "particles": 38,
+      "lights": 0,
+      "sound": [
+        "SfxWarDrum"
+      ],
+      "layers": {
+        "形": "钓出冠军之影：浮漂处水面鼓起、水花往上翻、两圈水纹荡开；冠军之影站起的地方一根沙柱往上冲、沙粒慢慢落下、脚下一圈尘环撑开、半空一颗鎏金星芒",
+        "质": "水花 10（WaterSplash 青灰）+ 水纹 2 + 沙柱 14（DustCloud 暖琥珀）+ 沙粒 10（Ash2x2）+ 尘环 1（GroundFogRing）+ 星芒 1 = 38 颗",
+        "光": "不带灯；星芒加色",
+        "声": "一声战鼓"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.8,
+        "收": 2.6
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）"
+      ]
+    },
+    {
+      "id": "lair_presence",
+      "owner": "P2",
+      "status": "review",
+      "code": "BestiaryFxLairPresence",
+      "tier": "boss",
+      "particles": 8,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "巢穴领地的淡墨边界：拴绳边界（巢穴半径 + 6 米，出了这圈它就回巢）上一段淡墨弧，弧心对着主角、张角 100°、两头收细（干笔飞白贴图 BrushDryStroke 沿弧拉开），只在主角离边界 12 米内时画；另管三拍的时机：主角第一次走到 22 米内演登场、生命第一次掉过一半演阶段转换、倒下时演倒下",
+        "质": "弧上离主角最近处一缕淡墨雾（MistPuff 平铺，≤ 8 颗，maxParticles 钉死）",
+        "光": "不带灯",
+        "声": "常驻层不出声（三拍各自出声）"
+      },
+      "phases": {
+        "起": 0.8,
+        "承": "常驻，主角在边界附近就跟着在圈上滑",
+        "收": 0.8
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "实机看：边界弧的高度取主角脚下，坡地上会不会浮起 / 埋进地里"
+      ]
+    },
+    {
+      "id": "boss_storm_aura",
+      "owner": "P10",
+      "status": "review",
+      "code": "BestiaryFxStormAura",
+      "tier": "boss",
+      "particles": 24,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "岚染贴身放大一档到 Boss 体型：身周一团贴身流动的暖灰雾、两三道鎏金细弧贴着身子跳、几点余烬慢慢往上飘。岚潮外溢后被 StormSurgeMapBuff 加强过的三只地图版 Boss（龙裔遗族 1.4、焚天龙皇 1.8、幽灵女巫 1.2 倍体型）与岚化巢穴主（1.4 倍）都戴",
+        "质": "雾 14（MistWisp，1.8 秒一轮）+ 弧 6（ArcFork，0.3 秒一闪）+ 余烬 4（Ember，慢升），共 24 颗，maxParticles 钉死",
+        "光": "不带灯；细弧与余烬加色亮档，靠官方泛光",
+        "声": "常驻层不出声"
+      },
+      "phases": {
+        "起": 0.4,
+        "承": "常驻，Boss 在就一直跟着",
+        "收": 2
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "只认 StormSurgeMapBuff 的加强记录（BuffBoss 写完后一行调），不另判岚潮",
+        "35 米外停发射、清粒子、关渲染；Boss 倒下 / 销毁 / 停用时自己收"
+      ]
+    },
+    {
+      "id": "blueprint_drop",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryAbilityFx.BlueprintWisp",
+      "tier": "minion",
+      "particles": 4,
+      "lights": 0,
+      "sound": [
+        "SfxPaperTurn"
+      ],
+      "layers": {
+        "形": "蓝图落地处一缕墨烟往上飘、一根鎏金细线跟着升起（不做粗光柱）",
+        "质": "墨烟 3（MistWisp 墨）+ 鎏金细线 1（拉丝火星，Cone 1°）= 4 颗",
+        "光": "不带灯；细线加色",
+        "声": "一声翻纸"
+      },
+      "phases": {
+        "起": 0,
+        "承": 0.6,
+        "收": 2
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "调用点 Integration/Bestiary/BestiaryDrops.cs 一行（蓝图 TypeID 区间内的掉落）"
+      ]
+    },
+    {
+      "id": "surge_after_cloud",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxSurgeCloud",
+      "tier": "boss",
+      "particles": 0,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "岚潮后每一趟出击，屏幕上沿偏右（岚潮辉光出现过的那块天）留着一小团暖灰的云，云底透出一点鎏金的光（共用软圆精灵拉成两团扁椭圆、圆心在画面之外，只露下半团；ScreenAmbience 层，压在官方 HUD 之下）",
+        "质": "云：暖灰，浓度 0.12；光：鎏金往宣纸米提一点，浓度 0.08–0.13 九秒一次正弦呼吸；俯视镜头看不到天，所以做在屏幕层而不是世界里的粒子",
+        "光": "不带灯；不改场景光、不碰官方 Volume、天气与时间",
+        "声": "常驻层不出声"
+      },
+      "phases": {
+        "起": 4,
+        "承": "9 秒一次慢呼吸，出击里一直在",
+        "收": 2
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "只认 StormSurgeState.AfterFlip（开图快照）：StormSurgeRuntime.Tick 每秒一行 Sync，出击里且岚潮后才建，回基地 / 离图淡出；同时只有一份",
+        "每帧经官方 HUD 显隐与暂停双门（已登记 PersistentHudVisibilityGuard）",
+        "实机看：白天 / 夜里、赤月夜暗角叠在一起时这团云还看不看得出来"
+      ]
+    },
+    {
+      "id": "ink_banner",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxInkBanner",
+      "tier": "boss",
+      "particles": 0,
+      "lights": 0,
+      "sound": [
+        "SfxBrushSweep"
+      ],
+      "layers": {
+        "形": "事件开场那一句见闻改成画面上方居中一道水墨横幅：墨笔底衬上一行宣纸大字，背后一滴墨洇开，鎏金一笔从左到右写出来（复用 BossRushInkSkin.CreateBrushTitle + PlayInkReveal），停三秒多后慢慢淡出、自毁",
+        "质": "墨、宣纸米、鎏金（BossRushInkColors）；Hud 层；前一句还在时后来的排队（最多 3 句），一次只演一句",
+        "光": "不带灯",
+        "声": "笔刷扫过一声（PlayInkReveal 出）"
+      },
+      "phases": {
+        "起": 0.9,
+        "承": 3.2,
+        "收": 1.1
+      },
+      "todo": [
+        "第 2 道门：全自动 fxb2_fx 实机拼图读回（起、峰、收三帧）",
+        "第 3 道门：给 owner 看图（M_BESTIARY_70）",
+        "替换了 BestiaryRaidEvents.Banner（赤月夜、兽潮、斥候、猎杀队）与 StormSurgeRuntime 岚潮那一句的官方右侧提示条；中英在取用时解析",
+        "每帧经官方 HUD 显隐与暂停双门（已登记 PersistentHudVisibilityGuard），被挡住时计时停住",
+        "实机看：横幅位置（画面上方 0.72 处）和兽潮进度条、官方提示条有没有挤在一起"
+      ]
+    }
+  ],
+  "kinds": {
+    "OnHit": [
+      "hit_puff"
+    ],
+    "Strike": [
+      "telegraph",
+      "impact"
+    ],
+    "Lob": [
+      "lob",
+      "telegraph",
+      "impact",
+      "splash"
+    ],
+    "Lob+Field": [
+      "lob",
+      "telegraph",
+      "field",
+      "splash"
+    ],
+    "Field": [
+      "telegraph",
+      "field"
+    ],
+    "Aura": [
+      "field"
+    ],
+    "Rush": [
+      "rush_dust",
+      "hit_puff"
+    ],
+    "Frenzy": [
+      "frenzy_flare"
+    ],
+    "Guard": [
+      "hit_puff",
+      "shield"
+    ],
+    "Shield": [
+      "shield"
+    ],
+    "Command": [
+      "whistle",
+      "ring_wave"
+    ],
+    "Flare": [
+      "lob",
+      "telegraph",
+      "field",
+      "splash"
+    ],
+    "Ambush": [
+      "field",
+      "emerge"
+    ],
+    "Blink": [
+      "blink"
+    ],
+    "Alarm": [
+      "beam",
+      "beam_fade",
+      "whistle",
+      "ring_wave"
+    ],
+    "Spill": [
+      "spill",
+      "field"
+    ]
+  },
+  "abilities": {
+    "duckling_mob": {
+      "kind": "Frenzy",
+      "style": "Dust"
+    },
+    "pup_pounce": {
+      "kind": "Rush",
+      "style": "Dust"
+    },
+    "sling_sting": {
+      "kind": "OnHit",
+      "style": "Dust"
+    },
+    "lantern_smash": {
+      "kind": "Field",
+      "style": "Fire"
+    },
+    "puddle_ambush": {
+      "kind": "Ambush",
+      "style": "Water"
+    },
+    "gold_glare": {
+      "kind": "Strike",
+      "style": "Gold"
+    },
+    "foreman_whistle": {
+      "kind": "Command",
+      "style": "Gold"
+    },
+    "crowbar_gash": {
+      "kind": "OnHit",
+      "style": "Dust"
+    },
+    "tape_spit": {
+      "kind": "Lob+Field",
+      "style": "Tape"
+    },
+    "crate_shield": {
+      "kind": "Guard",
+      "style": "Dust"
+    },
+    "flashlight_sweep": {
+      "kind": "Alarm",
+      "style": "Flare"
+    },
+    "leak_arc": {
+      "kind": "Aura",
+      "style": "Spark"
+    },
+    "box_ambush": {
+      "kind": "Ambush",
+      "style": "Dust"
+    },
+    "chief_whistle": {
+      "kind": "Command",
+      "style": "Gold"
+    },
+    "hive_burst": {
+      "kind": "Aura",
+      "style": "Bees"
+    },
+    "grain_spill": {
+      "kind": "Spill",
+      "style": "Grain"
+    },
+    "night_howl": {
+      "kind": "Frenzy",
+      "style": "Ink"
+    },
+    "pitchfork_lunge": {
+      "kind": "Rush",
+      "style": "Dust"
+    },
+    "mud_wade": {
+      "kind": "Aura",
+      "style": "Mud"
+    },
+    "egg_toss": {
+      "kind": "Lob+Field",
+      "style": "Gold"
+    },
+    "rancher_whistle": {
+      "kind": "Command",
+      "style": "Gold"
+    },
+    "mutant_lunge": {
+      "kind": "Rush",
+      "style": "Acid"
+    },
+    "acid_spit": {
+      "kind": "Lob+Field",
+      "style": "Acid"
+    },
+    "flame_sweep": {
+      "kind": "Strike",
+      "style": "Fire"
+    },
+    "night_screech": {
+      "kind": "Alarm",
+      "style": "Ink"
+    },
+    "static_burst": {
+      "kind": "Strike",
+      "style": "Spark"
+    },
+    "jar_ambush": {
+      "kind": "Ambush",
+      "style": "Glass"
+    },
+    "stun_shield": {
+      "kind": "Shield",
+      "style": "Spark"
+    },
+    "frost_round": {
+      "kind": "OnHit",
+      "style": "Frost"
+    },
+    "bear_charge": {
+      "kind": "Rush",
+      "style": "Slam"
+    },
+    "ice_trap": {
+      "kind": "Field",
+      "style": "Frost"
+    },
+    "frost_aura": {
+      "kind": "Aura",
+      "style": "Frost"
+    },
+    "snowball": {
+      "kind": "Lob",
+      "style": "Frost"
+    },
+    "aurora_blink": {
+      "kind": "Blink",
+      "style": "Aurora"
+    },
+    "flare_mark": {
+      "kind": "Flare",
+      "style": "Flare"
+    },
+    "rod_lightning": {
+      "kind": "Strike",
+      "style": "Lightning"
+    },
+    "arc_round": {
+      "kind": "OnHit",
+      "style": "Spark"
+    },
+    "storm_pounce": {
+      "kind": "Rush",
+      "style": "Spark"
+    },
+    "ghost_blink": {
+      "kind": "Blink",
+      "style": "Ink"
+    },
+    "eye_gust": {
+      "kind": "Field",
+      "style": "Wind"
+    },
+    "thunder_call": {
+      "kind": "Strike",
+      "style": "Lightning"
+    },
+    "warden_slam": {
+      "kind": "Strike",
+      "style": "Slam"
+    },
+    "wrench_knee": {
+      "kind": "OnHit",
+      "style": "Slam"
+    },
+    "flag_signal": {
+      "kind": "Alarm",
+      "style": "Flare"
+    },
+    "boxcar_ambush": {
+      "kind": "Ambush",
+      "style": "Dust"
+    },
+    "lamp_out_blink": {
+      "kind": "Blink",
+      "style": "Ink"
+    },
+    "bottle_toss": {
+      "kind": "Lob",
+      "style": "Glass"
+    },
+    "spike_scatter": {
+      "kind": "Field",
+      "style": "Dust"
+    },
+    "signal_flare": {
+      "kind": "Flare",
+      "style": "Flare"
+    },
+    "conch_toss": {
+      "kind": "Lob",
+      "style": "Water"
+    },
+    "drag_hook": {
+      "kind": "OnHit",
+      "style": "Water"
+    },
+    "surf_pounce": {
+      "kind": "Rush",
+      "style": "Water"
+    },
+    "fishlamp_aura": {
+      "kind": "Aura",
+      "style": "Gold"
+    },
+    "drown_pool": {
+      "kind": "Field",
+      "style": "Water"
+    },
+    "pearl_dive": {
+      "kind": "Blink",
+      "style": "Water"
+    },
+    "sluice_call": {
+      "kind": "Command",
+      "style": "Gold"
+    },
+    "flock_dive": {
+      "kind": "Rush",
+      "style": "Wind"
+    },
+    "stardust_fall": {
+      "kind": "Field",
+      "style": "Gold"
+    },
+    "fog_blink": {
+      "kind": "Blink",
+      "style": "Wind"
+    },
+    "dove_alarm": {
+      "kind": "Alarm",
+      "style": "Wind"
+    },
+    "rust_slam": {
+      "kind": "Strike",
+      "style": "Mud"
+    },
+    "crate_sweep": {
+      "kind": "Strike",
+      "style": "Slam"
+    },
+    "coal_toss": {
+      "kind": "Lob",
+      "style": "Fire"
+    },
+    "straw_blaze": {
+      "kind": "Field",
+      "style": "Fire"
+    },
+    "mud_burst": {
+      "kind": "Strike",
+      "style": "Mud"
+    },
+    "vat_spray": {
+      "kind": "Lob+Field",
+      "style": "Acid"
+    },
+    "ice_breach": {
+      "kind": "Strike",
+      "style": "Frost"
+    },
+    "chain_lightning": {
+      "kind": "Strike",
+      "style": "Lightning"
+    },
+    "pumice_toss": {
+      "kind": "Lob",
+      "style": "Slam"
+    },
+    "bloodmud_slam": {
+      "kind": "Strike",
+      "style": "Mud"
+    },
+    "rustwater_slam": {
+      "kind": "Strike",
+      "style": "Water"
+    },
+    "coalslurry_slam": {
+      "kind": "Strike",
+      "style": "Dust"
+    },
+    "wheatmash_slam": {
+      "kind": "Strike",
+      "style": "Grain"
+    },
+    "tidefoam_slam": {
+      "kind": "Strike",
+      "style": "Water"
+    },
+    "gel_slam": {
+      "kind": "Strike",
+      "style": "Acid"
+    },
+    "frostslush_slam": {
+      "kind": "Strike",
+      "style": "Frost"
+    },
+    "thunderslush_slam": {
+      "kind": "Strike",
+      "style": "Lightning"
+    },
+    "cloudfluff_slam": {
+      "kind": "Strike",
+      "style": "Wind"
+    },
+    "scout_flash": {
+      "kind": "Alarm",
+      "style": "Flare"
+    },
+    "splinter_spray": {
+      "kind": "Strike",
+      "style": "Dust"
+    },
+    "carton_crush": {
+      "kind": "Strike",
+      "style": "Slam"
+    },
+    "strap_lash": {
+      "kind": "Strike",
+      "style": "Tape"
+    },
+    "chaff_burst": {
+      "kind": "Field",
+      "style": "Grain"
+    },
+    "brine_slosh": {
+      "kind": "Lob+Field",
+      "style": "Water"
+    },
+    "spark_short": {
+      "kind": "Aura",
+      "style": "Spark"
+    },
+    "frost_seal": {
+      "kind": "Field",
+      "style": "Frost"
+    },
+    "breaker_arc": {
+      "kind": "Strike",
+      "style": "Lightning"
+    },
+    "cloud_puff": {
+      "kind": "Lob",
+      "style": "Wind"
+    },
+    "windscar_gale": {
+      "kind": "Strike",
+      "style": "Wind"
+    }
+  },
+  "planned": [],
+  "hitFeel": [
+    {
+      "id": "player_hits_minion",
+      "scene": "玩家打中百兽志的普通怪",
+      "tier": "轻",
+      "means": [
+        "受击闪",
+        "受击抖动",
+        "命中粒子",
+        "声音"
+      ],
+      "owner": "P2",
+      "status": "review",
+      "wired": "BestiaryEcology.OnMemberHurt（主角打中成员；自制身体补闪与抖）",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "headshot_kill",
+      "scene": "爆头击杀（多掉一份材料的那一下）",
+      "tier": "中",
+      "means": [
+        "声音",
+        "受击闪"
+      ],
+      "owner": "F",
+      "status": "review",
+      "wired": "BestiaryEcology.KillFeel（与掉落同一 IsHeadshotKill 判据）",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "break_interrupt",
+      "scene": "打断和破防：缩壳、货箱、电磁盾、标本罐、蜂箱、长虫节段、蛋",
+      "tier": "中",
+      "means": [
+        "命中粒子",
+        "局部顿帧",
+        "击退与硬直",
+        "声音"
+      ],
+      "owner": "P5",
+      "status": "review",
+      "wired": "缩壳被侧面 / 背后打断（BestiaryEcologyMechanicEffects.ShellMultiplier）、没孵出来的蛋被打碎（MechanicDown）；货箱挡身、电磁盾、标本罐、蜂箱、长虫节段在玩法里没有「打碎」这一下，不接",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "kill_elite_rare",
+      "scene": "打倒精英和稀有",
+      "tier": "中",
+      "means": [
+        "命中粒子",
+        "局部顿帧",
+        "声音"
+      ],
+      "owner": "F",
+      "status": "review",
+      "wired": "BestiaryEcology.KillFeel（精英、稀有、拟态）",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "kill_lair_boss",
+      "scene": "打倒巢穴主、岚化巢穴主、进地图的 Boss",
+      "tier": "重",
+      "means": [
+        "局部顿帧",
+        "震屏",
+        "命中粒子",
+        "声音"
+      ],
+      "owner": "P2",
+      "status": "review",
+      "wired": "BestiaryLairs 巢穴主倒下",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "split_explode_death",
+      "scene": "分裂、自爆、亡语",
+      "tier": "中",
+      "means": [
+        "命中粒子",
+        "声音"
+      ],
+      "owner": "P5",
+      "status": "review",
+      "wired": "分裂与亡语留场在 MechanicDown 当场，自爆在落招结算真正炸开那一下（BestiaryEcology.ResolveCast）",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "minion_hits_player",
+      "scene": "怪的普通招式打中玩家",
+      "tier": "轻到中",
+      "means": [
+        "命中粒子",
+        "声音"
+      ],
+      "owner": "F",
+      "status": "review",
+      "wired": "BestiaryEcology.HitOne → PlayerHitFeel，按这一下占主角生命上限的比例分轻 / 中（BestiaryHitFeel.PlayerHitTier，一成）",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "heavy_hits_player",
+      "scene": "巢穴主和 Boss 的重招打中玩家",
+      "tier": "重",
+      "means": [
+        "震屏",
+        "击退与硬直",
+        "地面留痕",
+        "声音"
+      ],
+      "owner": "P2",
+      "status": "review",
+      "wired": "BestiaryEcology.HitOne → PlayerHitFeel，出手的是巢穴主（含岚化）；地图版 Boss 用官方攻击，不经这里",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "status_on_player",
+      "scene": "状态加到玩家身上：减速、冻住、糊泥、吸附、骨折、被偷",
+      "tier": "中",
+      "means": [
+        "命中粒子",
+        "声音"
+      ],
+      "owner": "P5",
+      "status": "review",
+      "wired": "机制库状态落到主角身上那一下",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "biome_weapons",
+      "scene": "9 把群系武器和岚染版：开火、命中、击杀",
+      "tier": "开火轻，命中轻，击杀中",
+      "means": [
+        "命中粒子",
+        "声音",
+        "受击闪"
+      ],
+      "owner": "P3",
+      "status": "review",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "melee_pitchfork",
+      "scene": "本 Mod 近战和草叉",
+      "tier": "中",
+      "means": [
+        "局部顿帧",
+        "命中粒子",
+        "声音"
+      ],
+      "owner": "P3",
+      "status": "review",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "consumable_effect",
+      "scene": "消耗品生效：道钉夹、封箱胶带、引雷桩",
+      "tier": "中",
+      "means": [
+        "命中粒子",
+        "声音"
+      ],
+      "owner": "P3",
+      "status": "review",
+      "wired": "道钉夹夹住、引雷桩接雷、封箱胶带逼出拟态",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "signature_moves",
+      "scene": "拟态现形扑人、钻地怪冒头、高跳落地、冲锋撞墙",
+      "tier": "中",
+      "means": [
+        "命中粒子",
+        "声音",
+        "局部顿帧"
+      ],
+      "owner": "P5",
+      "status": "review",
+      "wired": "拟态现形扑人、高跳落地等招牌动作",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "world_nodes",
+      "scene": "岚潮触发、兽潮打完一波、斥候被打下来",
+      "tier": "重",
+      "means": [
+        "震屏",
+        "声音"
+      ],
+      "owner": "F",
+      "status": "review",
+      "wired": "岚潮闷雷、兽潮打完、斥候被打下来",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "codex_stamp",
+      "scene": "百兽志页签条目点亮、旗帜落印、蓝图录入",
+      "tier": "界面",
+      "means": [
+        "声音"
+      ],
+      "owner": "P1",
+      "status": "review",
+      "wired": "BestiaryHitFeel.PlayUi：页签条目第一次点亮（BestiaryLedger.RecordKill）、旗帜落印、蓝图录入",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    },
+    {
+      "id": "monster_vs_monster",
+      "scene": "怪打怪",
+      "tier": "仅粒子",
+      "means": [
+        "命中粒子"
+      ],
+      "owner": "F",
+      "status": "review",
+      "wired": "BestiaryEcology.OnMemberHurt（别的角色打中成员，只出粒子）",
+      "todo": [
+        "实机手感与轻重要 owner 打一趟确认（未实机）"
+      ]
+    }
+  ],
+  "weaponFeel": [
+    {
+      "id": "gz_fire",
+      "weapon": "锈钉霰弹枪",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "style": "Dust",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "gz_hit",
+      "weapon": "锈钉霰弹枪",
+      "occasion": "hit",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Metal",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "gz_kill",
+      "weapon": "锈钉霰弹枪",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Metal",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "wh_fire",
+      "weapon": "钉枪",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "style": "Dust",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "wh_hit",
+      "weapon": "钉枪",
+      "occasion": "hit",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "material": "Metal",
+      "fx": [
+        "hit_puff"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "wh_kill",
+      "weapon": "钉枪",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Metal",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "ls_fire",
+      "weapon": "信号枪",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "style": "Flare",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "ls_hit",
+      "weapon": "信号枪",
+      "occasion": "hit",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "material": "Flesh",
+      "fx": [
+        "hit_puff"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "ls_kill",
+      "weapon": "信号枪",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Flesh",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "fm_fire",
+      "weapon": "草叉",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "melee_pitchfork",
+      "style": "Wind",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "fm_hit",
+      "weapon": "草叉",
+      "occasion": "hit",
+      "tier": "中",
+      "scene": "melee_pitchfork",
+      "material": "Flesh",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "fm_kill",
+      "weapon": "草叉",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "melee_pitchfork",
+      "material": "Flesh",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "tg_fire",
+      "weapon": "鱼叉枪",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "style": "Water",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "tg_hit",
+      "weapon": "鱼叉枪",
+      "occasion": "hit",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Mud",
+      "fx": [
+        "beam"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "tg_kill",
+      "weapon": "鱼叉枪",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Mud",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "jl_fire",
+      "weapon": "注射枪",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "style": "Acid",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "jl_hit",
+      "weapon": "注射枪",
+      "occasion": "hit",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "material": "Flesh",
+      "fx": [
+        "hit_puff"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "jl_kill",
+      "weapon": "注射枪",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Flesh",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "ta_fire",
+      "weapon": "冰霜狙",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "style": "Frost",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "ta_hit",
+      "weapon": "冰霜狙",
+      "occasion": "hit",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Ice",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "ta_kill",
+      "weapon": "冰霜狙",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Ice",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "sz_fire",
+      "weapon": "电弧手枪",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "style": "Lightning",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "sz_hit",
+      "weapon": "电弧手枪",
+      "occasion": "hit",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "material": "Electric",
+      "fx": [
+        "beam"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "sz_kill",
+      "weapon": "电弧手枪",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Electric",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "si_fire",
+      "weapon": "浮石投掷器",
+      "occasion": "fire",
+      "tier": "轻",
+      "scene": "biome_weapons",
+      "style": "Glass",
+      "fx": [
+        "weapon_muzzle"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "si_hit",
+      "weapon": "浮石投掷器",
+      "occasion": "hit",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Mud",
+      "fx": [
+        "impact"
+      ],
+      "owner": "P3",
+      "status": "review"
+    },
+    {
+      "id": "si_kill",
+      "weapon": "浮石投掷器",
+      "occasion": "kill",
+      "tier": "中",
+      "scene": "biome_weapons",
+      "material": "Mud",
+      "fx": [],
+      "owner": "P3",
+      "status": "review"
+    }
+  ]
+}

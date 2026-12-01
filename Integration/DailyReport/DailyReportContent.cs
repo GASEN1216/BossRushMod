@@ -136,8 +136,9 @@ namespace BossRush
         #region 头条
 
         /// <summary>
-        /// 头条选题优先级：Boss 击杀 &gt; 高击杀 &gt; 多次阵亡 &gt; 大额进账 &gt; 撤离 &gt; 无事发生。
-        /// 同一档位有多条备稿，用当天种子选一条，保证重开不换稿。
+        /// 头条选题优先级：岚潮外溢 &gt; 无事发生 &gt; Boss 击杀 &gt; 巢穴主 &gt; 高击杀 &gt; 多次阵亡 &gt; 大额进账
+        /// &gt; 稀有野兽 &gt; 撤离 &gt; 平常战报。岚潮与百兽志两档读 BestiaryNews（只读、不改日报存档，
+        /// 期号口径与日报一致）。同一档位有多条备稿，用当天种子选一条，保证重开不换稿。
         /// </summary>
         private static void BuildHeadline(DailyReportIssue issue, DailyReportStats y,
             long seed, int reportedDay, bool hasYesterday)
@@ -151,6 +152,23 @@ namespace BossRush
                     "Check today's bounty before planning a run. Your recap appears in the next issue.");
                 return;
             }
+
+            if (BestiaryNews.SurgeFlippedOn(reportedDay))
+            {
+                int surgePick = stream.NextInt(2);
+                issue.Headline = surgePick == 0
+                    ? L10n.T("风暴区的云漫出来了", "Storm Zone Clouds Spill Over")
+                    : L10n.T("天边那团云，不走了", "The Cloud on the Horizon Isn't Leaving");
+                issue.HeadlineBody = surgePick == 0
+                    ? L10n.T("昨夜起各处都听得见闷雷。拾荒的说，野外的兽群毛色发暗，身上闪着金光。",
+                        "Distant thunder has rolled over every district since last night. Scavengers say the wild packs have gone dark, with gold sparks on their hides.")
+                    : L10n.T("气象站连夜改了三次预报，最后只写了四个字：出门带伞。",
+                        "The weather station revised its forecast three times overnight, then settled on three words: bring an umbrella.");
+                return;
+            }
+
+            int lairKills, rareKills;
+            BestiaryNews.YesterdayTally(reportedDay + 1, out lairKills, out rareKills);
 
             if (!y.HasAnyActivity)
             {
@@ -185,6 +203,17 @@ namespace BossRush
                 return;
             }
 
+            if (lairKills > 0)
+            {
+                issue.Headline = lairKills >= 2
+                    ? L10n.T("一日之内 " + lairKills + " 处巢穴易主", lairKills + " Lairs Overthrown in a Single Day")
+                    : L10n.T("巢穴易主：兽群连夜搬家", "Lair Overthrown: The Pack Moves Out Overnight");
+                issue.HeadlineBody = L10n.T(
+                    "目击者说，巢穴里只剩一地碎骨和啃了一半的罐头。",
+                    "Witnesses say the lair held nothing but bones and half-chewed tins.");
+                return;
+            }
+
             if (y.Kills >= 50)
             {
                 issue.Headline = L10n.T("清剿行动：昨日 " + y.Kills + " 名敌人退场",
@@ -212,6 +241,17 @@ namespace BossRush
                 issue.HeadlineBody = L10n.T(
                     "商会连夜召开会议，讨论是否需要调整汇率。",
                     "The merchant guild convened overnight to discuss adjusting the exchange rate.");
+                return;
+            }
+
+            if (rareKills > 0)
+            {
+                issue.Headline = rareKills >= 2
+                    ? L10n.T("稀客接连落网：昨日 " + rareKills + " 只", "Rare Visitors Caught: " + rareKills + " Yesterday")
+                    : L10n.T("稀客落网", "A Rare Visitor, Caught");
+                issue.HeadlineBody = L10n.T(
+                    "猎手不肯说在哪儿碰上的，只说它见人就跑，追了好一阵。",
+                    "The hunter won't say where, only that it bolted on sight and made for a long chase.");
                 return;
             }
 

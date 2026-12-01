@@ -238,11 +238,17 @@ namespace BossRush
         internal Func<bool> Current;
         internal float Baseline;
         internal Item Reward { get { return _reward; } }
+        // P9 地图版的三个参数（所属子场景、场地圆心、暴怒半径）：征程与 Boss 池不传，保持默认值。
+        internal UnityEngine.SceneManagement.Scene MapScene;
+        internal Vector3? MapCenter;
+        internal float MapEnrage;
         internal void Initialize(CharacterMainControl boss, CharacterRandomPreset preset, Item reward, float baseline,
-            BossAIController ai, Func<bool> current, int scene, ModBehaviour owner)
+            BossAIController ai, Func<bool> current, int scene, ModBehaviour owner,
+            UnityEngine.SceneManagement.Scene ownerScene = default(UnityEngine.SceneManagement.Scene), Vector3? arenaCenter = null, float enrageRadius = 0f)
         {
             Probe.Events.Add("initialize");
             _boss = boss; _preset = preset; _reward = reward; Current = current; Baseline = baseline;
+            MapScene = ownerScene; MapCenter = arenaCenter; MapEnrage = enrageRadius;
         }
         internal void TransferReward() { OnBeforeSpawnLoot(new DamageInfo()); }
         private void OnDestroy()

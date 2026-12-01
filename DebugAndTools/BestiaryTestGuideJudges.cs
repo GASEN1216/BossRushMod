@@ -39,6 +39,8 @@ namespace BossRush
         CallsForHelp,
         FamilyAbilities,
         OtherBiomes,
+        MapPins,
+        Lairs,
     }
 
     internal enum BestiaryGuideState { Waiting, Pass, Fail, Manual }
@@ -175,6 +177,16 @@ namespace BossRush
                 case BestiaryGuideStep.CallsForHelp: return CallsForHelp(s);
                 case BestiaryGuideStep.FamilyAbilities: return FamilyAbilities(s);
                 case BestiaryGuideStep.OtherBiomes: return OtherBiomes(s);
+                case BestiaryGuideStep.MapPins:
+                    if (!s.RaidOpen) return NeedRaid();
+                    return V(BestiaryGuideState.Manual,
+                        "按 M 看精英领队与稀有家族的图钉：跟着走、倒下就摘、手下不挂；看完按 = / - 键",
+                        "Press M and check the pins on elite leaders and rare families: they follow, vanish on death, and followers have none; then press = / -");
+                case BestiaryGuideStep.Lairs:
+                    if (!s.RaidOpen) return NeedRaid();
+                    return V(BestiaryGuideState.Manual,
+                        "看巢穴图钉、巢穴主的身体动作、受击闪抖、拴绳回巢与倒下散架；看完按 = / - 键",
+                        "Check the lair pin, the lair boss's body motion, hit flash and shake, leash and return, and the collapse on death; then press = / -");
                 default:
                     return V(BestiaryGuideState.Fail, "未知步骤", "Unknown step");
             }

@@ -1,22 +1,56 @@
 {
   "schemaVersion": 1,
-  "_comment": "鸭科夫百兽志的群系与家族表（AGENTS.md §4.8 第 3 层）。改这里必须同步 Bestiary/BestiaryCatalogBuiltIn.cs 的 BuiltIn() 兜底，回归 BestiaryRules 逐字段比对两边。官方刷怪根一律不碰：ambient 是群系的环带刷怪规则（玩家周围、屏幕外实时刷），没有 ambient 的群系还没接入。aliveCap 同时存活上限、nearbyHostileCap 玩家 40 m 内敌对角色达到这个数就不刷、spawnInterval 两只之间至少隔几秒、firstDelay 进图后先等几秒、ringMin / ringMax 刷怪环（米，ringMin 不小于官方刷怪根的 25 m）、recallDistance 没交手的跑出这么远就收回（不超过官方 100 m 距离休眠）、lootBudget 每趟前几只照官方掉尸体箱。另有一条不进数据表的性能上限写死在 BestiaryRules：官方加百兽志醒着的角色数，不超过原版这一趟最挤的地方同时醒着的数（BestiaryCeiling）。bases 是家族的官方底模（官方 preset 资源名），每刷一只按散列挑一个；同一家族的底模必须同一种模样（全是鸭形，或全是同一种野兽），可选范围由守卫 BestiaryDataRegistryGuard 钉住；数值倍率乘在底模上；底模优先用本图官方实际刷的普通敌人（2026-11-30 离线读本机关卡文件核过），和本图官方同档，个别家族借别处同档的官方普通敌人（J-Lab 的逃逸实验体用丧尸、37 号实验区的白熊用熊、风暴区的雷光幽灵用幽灵），倍率按本图官方的生命档调过。outfit 的 TypeID 必须在 Utilities/EnemyOutfitKit.cs 的官方对照表里，0 表示清空这个槽。槽位 slot：common 普通、night 夜行（when 写 night）、weather 天气（weather 写 clear 晴 / wet 雨雪 / storm 暴风，只在户外刷，indoor 为 true 的室内也刷）、rare 稀有（chance 是每趟在不在这张图的概率，一趟最多一只）、elite 精英（pack 是带的手下：同群系同阵营的普通家族，min–max 只，一起刷；精英倒下手下就溃散）、lair 巢穴主（招牌怪物，还没接入）。traits：flee 见人就逃、skittish 血少就跑、scavenger 去新倒下的尸体那里转、hunter 找 prey 里的家族下手、caller 挨打就喊附近同伴。exp 是经验倍率。ability 是家族的专属招式（招式参数在 Bestiary/BestiaryAbilityRules.cs 的 Catalog：落雷、震地、扑击、抛物、光环、伏击、号令、照明弹、闪现、护盾等），每个家族一条、互不重复，号令与照明弹只给精英。",
+  "stormVariant": { "_comment": "岚潮后挑家族时先按天气掷是不是岚染（计划 6.1 Q1）：晴、多云约三成，雨雪约五成，暴风全是。守卫 StormSurgeGuard 钉范围。各官方群系 ambient 的 surgeAliveBonus / surgeLootBudget 是岚潮后同时存活加几只（0–3，加完不超过 12）、掉落预算换成几只（不少于 lootBudget）", "clear": 0.3, "wet": 0.5, "storm": 1.0 },
+  "_comment": "鸭科夫百兽志的群系与家族表（AGENTS.md §4.8 第 3 层）。改这里必须同步 Bestiary/BestiaryCatalogBuiltIn.cs 的 BuiltIn() 兜底，回归 BestiaryRules 逐字段比对两边。官方刷怪根一律不碰：ambient 是群系的环带刷怪规则（玩家周围、屏幕外实时刷），没有 ambient 的群系还没接入。aliveCap 同时存活上限、nearbyHostileCap 玩家 40 m 内敌对角色达到这个数就不刷、spawnInterval 两只之间至少隔几秒、firstDelay 进图后先等几秒、ringMin / ringMax 刷怪环（米，ringMin 不小于官方刷怪根的 25 m）、recallDistance 没交手的跑出这么远就收回（不超过官方 100 m 距离休眠）、lootBudget 每趟前几只照官方掉尸体箱。另有一条不进数据表的性能上限写死在 BestiaryRules：官方加百兽志醒着的角色数，不超过原版这一趟最挤的地方同时醒着的数（BestiaryCeiling）。bases 是家族的官方底模（官方 preset 资源名），每刷一只按散列挑一个；同一家族的底模必须同一种模样（全是鸭形，或全是同一种野兽），可选范围由守卫 BestiaryDataRegistryGuard 钉住；数值倍率乘在底模上；底模优先用本图官方实际刷的普通敌人（2026-11-30 离线读本机关卡文件核过），和本图官方同档，个别家族借别处同档的官方普通敌人（J-Lab 的逃逸实验体用丧尸、37 号实验区的白熊用熊、风暴区的雷光幽灵用幽灵），倍率按本图官方的生命档调过。outfit 的 TypeID 必须在 Utilities/EnemyOutfitKit.cs 的官方对照表里，0 表示清空这个槽。槽位 slot：common 普通、night 夜行（when 写 night）、weather 天气（weather 写 clear 晴 / wet 雨雪 / storm 暴风，只在户外刷，indoor 为 true 的室内也刷）、rare 稀有（chance 是每趟在不在这张图的概率，一趟最多一只）、elite 精英（pack 是带的手下：同群系同阵营的普通家族，min–max 只，一起刷；精英倒下手下就溃散）、lair 巢穴主（招牌怪物，不走环带，在 lairs 的巢穴点上刷，写 body 运动原型）、event 世界事件专属（赤月夜九种团、斥候无人机：环带从不挑它们，只由事件点名刷；可以写 body，官方 AI 照常、身体只画外形；斥候全图共用，biome 写 all）。traits：flee 见人就逃、skittish 血少就跑、scavenger 去新倒下的尸体那里转、hunter 找 prey 里的家族下手、caller 挨打就喊附近同伴。exp 是经验倍率。ability 是家族的专属招式（招式参数在 Bestiary/BestiaryAbilityRules.cs 的 Catalog：落雷、震地、扑击、抛物、光环、伏击、号令、照明弹、闪现、护盾等），每个家族一条、互不重复，号令与照明弹只给精英。gait 是走法、affixes 是 0–2 条被动词条（参数在 Bestiary/BestiaryMechanicRules.cs，不写 gait 按步兵）。三张 Mod 图（末班编组站、潮闸镇、天空岛）的 18 个家族照名册 1.6 登记；2026-12-01 P7 接入（计划 6.7）：scene 写各图身份的 sceneID（和 ModRaidSceneBridge 同一口径），潮闸镇、末班编组站走同一套环带规则，刷点是开局报进来的守备槽位加环上兜底；天空岛浮岛之间不连通，不走环带，只在 haunts（固定出没点，每座玩家走得到的岛至少一处：登云码头一处、其余七座主岛两处、四座小岛各一处；坐标离线取自 ArtSource/SkyIsland 的导航网格，单点判据和巡守站位同一套——离居民 35 m、码头 45 m，不在岛缘墙角，离路网 20 m 内——由 BestiaryModMapPointsPropertyTest 复算）上刷，玩家走到 ringMin–ringMax 才刷、同一个性能上限；三张图的巢穴 lairs 写场景包里那张场景的名字。天空岛两种群飞（岚雀群、星屑萤群）的 bases 只是受击壳占位，群飞身体定下来时换。",
   "biomes": [
     { "id": "GroundZero", "scene": "Level_GroundZero_Main", "order": 1, "tier": 1, "official": true, "cn": "零号区 · 荒草坡", "en": "Ground Zero · Grass Slope",
-      "ambient": { "aliveCap": 6, "nearbyHostileCap": 10, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 80, "lootBudget": 12 } },
+      "ambient": { "aliveCap": 6, "nearbyHostileCap": 10, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 80, "lootBudget": 12, "surgeAliveBonus": 2, "surgeLootBudget": 15 },
+      "lairs": [ { "id": "gz_lair_scrapyard", "scene": "Level_GroundZero_1", "x": 436.16, "y": 0.01, "z": 265.04, "radius": 18 } ] },
     { "id": "Warehouse", "scene": "Level_HiddenWarehouse_Main", "order": 2, "tier": 2, "official": true, "cn": "仓库区 · 货架迷城", "en": "Warehouse · Shelf Maze",
-      "ambient": { "aliveCap": 6, "nearbyHostileCap": 10, "spawnInterval": 6, "firstDelay": 8, "ringMin": 30, "ringMax": 55, "recallDistance": 75, "lootBudget": 12 } },
-    { "id": "LastShift", "scene": "LastShiftYard", "order": 3, "tier": 2, "official": false, "cn": "末班编组站 · 铁轨尽头", "en": "Last Shift Yard · End of the Line" },
+      "ambient": { "aliveCap": 6, "nearbyHostileCap": 10, "spawnInterval": 6, "firstDelay": 8, "ringMin": 30, "ringMax": 55, "recallDistance": 75, "lootBudget": 12, "surgeAliveBonus": 2, "surgeLootBudget": 15 },
+      "lairs": [ { "id": "wh_lair_loading_bay", "scene": "Level_HiddenWarehouse", "x": 124.62, "y": 0.02, "z": 176.69, "radius": 18 } ] },
+    { "id": "LastShift", "scene": "BossRush_LastShiftYard", "order": 3, "tier": 2, "official": false, "cn": "末班编组站 · 铁轨尽头", "en": "Last Shift Yard · End of the Line",
+      "ambient": { "aliveCap": 5, "nearbyHostileCap": 9, "spawnInterval": 7, "firstDelay": 10, "ringMin": 30, "ringMax": 55, "recallDistance": 75, "lootBudget": 12, "surgeAliveBonus": 2, "surgeLootBudget": 15 },
+      "lairs": [ { "id": "ls_lair_north_yard", "scene": "LastShiftYardRaid", "x": -7, "y": 0, "z": 23, "radius": 18 } ] },
     { "id": "Farm", "scene": "Level_Farm_Main", "order": 4, "tier": 3, "official": true, "cn": "农场镇 · 麦浪坡", "en": "Farm Town · Wheat Hills",
-      "ambient": { "aliveCap": 7, "nearbyHostileCap": 10, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 80, "lootBudget": 12 } },
-    { "id": "Tidegate", "scene": "BossRush_Tidegate", "order": 5, "tier": 3, "official": false, "cn": "潮闸镇 · 潮间带", "en": "Tidegate · Tideflats" },
+      "ambient": { "aliveCap": 7, "nearbyHostileCap": 10, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 80, "lootBudget": 12, "surgeAliveBonus": 2, "surgeLootBudget": 15 },
+      "lairs": [ { "id": "fm_lair_threshing_yard", "scene": "Level_Farm_01", "x": 384.58, "y": 0.04, "z": 598.45, "radius": 18 } ] },
+    { "id": "Tidegate", "scene": "BossRush_Tidegate", "order": 5, "tier": 3, "official": false, "cn": "潮闸镇 · 潮间带", "en": "Tidegate · Tideflats",
+      "ambient": { "aliveCap": 6, "nearbyHostileCap": 10, "spawnInterval": 6, "firstDelay": 10, "ringMin": 30, "ringMax": 55, "recallDistance": 75, "lootBudget": 12, "surgeAliveBonus": 2, "surgeLootBudget": 15 },
+      "lairs": [ { "id": "tg_lair_reedmarsh", "scene": "TidegateRaid", "x": 50, "y": 0.65, "z": 58, "radius": 18 } ] },
     { "id": "JLab", "scene": "Level_JLab_Main", "order": 6, "tier": 4, "official": true, "cn": "J-Lab · 废弃实验层", "en": "J-Lab · Abandoned Wards",
-      "ambient": { "aliveCap": 6, "nearbyHostileCap": 9, "spawnInterval": 6, "firstDelay": 8, "ringMin": 28, "ringMax": 50, "recallDistance": 70, "lootBudget": 12 } },
+      "ambient": { "aliveCap": 6, "nearbyHostileCap": 9, "spawnInterval": 6, "firstDelay": 8, "ringMin": 28, "ringMax": 50, "recallDistance": 70, "lootBudget": 12, "surgeAliveBonus": 2, "surgeLootBudget": 15 },
+      "lairs": [ { "id": "jl_lair_tank_hall", "scene": "Level_JLab_1", "x": -44.5, "y": 0.02, "z": -29.05, "radius": 18 } ] },
     { "id": "TestArea37", "scene": "Level_SnowMilitaryBase_Main", "order": 7, "tier": 4, "official": true, "cn": "37 号实验区 · 雪原基地", "en": "Test Area 37 · Snowfield Base",
-      "ambient": { "aliveCap": 7, "nearbyHostileCap": 10, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 80, "lootBudget": 12 } },
+      "ambient": { "aliveCap": 7, "nearbyHostileCap": 10, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 80, "lootBudget": 12, "surgeAliveBonus": 2, "surgeLootBudget": 15 },
+      "lairs": [ { "id": "ta_lair_ice_field", "scene": "Level_SnowMilitaryBase", "x": 475.98, "y": 0.04, "z": 569.06, "radius": 18 } ] },
     { "id": "StormZone", "scene": "Level_StormZone_Main", "order": 8, "tier": 5, "official": true, "cn": "风暴区 · 雷暴荒原", "en": "Storm Zone · Thunder Wastes",
-      "ambient": { "aliveCap": 8, "nearbyHostileCap": 11, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 85, "lootBudget": 12 } },
-    { "id": "SkyIsland", "scene": "BossRush_SkyIsland", "order": 9, "tier": 5, "official": false, "cn": "天空岛 · 晴岚群岛", "en": "Sky Islands · Clearwind Isles" }
+      "ambient": { "aliveCap": 8, "nearbyHostileCap": 11, "spawnInterval": 5, "firstDelay": 8, "ringMin": 35, "ringMax": 60, "recallDistance": 85, "lootBudget": 12, "surgeAliveBonus": 3, "surgeLootBudget": 18 },
+      "lairs": [ { "id": "sz_lair_eye", "scene": "Level_StormZone_B0", "x": 109.92, "y": 0.02, "z": 503.95, "radius": 18 } ] },
+    { "id": "SkyIsland", "scene": "BossRush_SkyIsland", "order": 9, "tier": 5, "official": false, "cn": "天空岛 · 晴岚群岛", "en": "Sky Islands · Clearwind Isles",
+      "ambient": { "aliveCap": 6, "nearbyHostileCap": 10, "spawnInterval": 6, "firstDelay": 10, "ringMin": 25, "ringMax": 60, "recallDistance": 85, "lootBudget": 12, "surgeAliveBonus": 2, "surgeLootBudget": 15 },
+      "lairs": [ { "id": "si_lair_rootwood", "scene": "SkyIslandRaid", "x": -181.43, "y": 16, "z": 118.09, "radius": 18 } ],
+      "haunts": [
+        { "id": "si_haunt_a1", "island": "A", "x": 33, "y": 0, "z": -214 },
+        { "id": "si_haunt_b1", "island": "B", "x": -27, "y": 5, "z": -133 },
+        { "id": "si_haunt_b2", "island": "B", "x": -53, "y": 5, "z": -99 },
+        { "id": "si_haunt_c1", "island": "C", "x": -170, "y": 10, "z": -84 },
+        { "id": "si_haunt_c2", "island": "C", "x": -202, "y": 10, "z": -95 },
+        { "id": "si_haunt_d1", "island": "D", "x": -125, "y": 16, "z": 45 },
+        { "id": "si_haunt_d2", "island": "D", "x": -199, "y": 16, "z": 68 },
+        { "id": "si_haunt_e1", "island": "E", "x": -11, "y": 18, "z": 40 },
+        { "id": "si_haunt_e2", "island": "E", "x": 14, "y": 18, "z": 83 },
+        { "id": "si_haunt_f1", "island": "F", "x": 228, "y": 15, "z": -65 },
+        { "id": "si_haunt_f2", "island": "F", "x": 122, "y": 15, "z": -81 },
+        { "id": "si_haunt_g1", "island": "G", "x": 159, "y": 21, "z": 76 },
+        { "id": "si_haunt_g2", "island": "G", "x": 193, "y": 21, "z": 35 },
+        { "id": "si_haunt_h1", "island": "H", "x": -24, "y": 26, "z": 186 },
+        { "id": "si_haunt_h2", "island": "H", "x": 29, "y": 26, "z": 264 },
+        { "id": "si_haunt_s1", "island": "S1", "x": -307, "y": 7, "z": -103 },
+        { "id": "si_haunt_s2", "island": "S2", "x": -298, "y": 13, "z": 93 },
+        { "id": "si_haunt_s3", "island": "S3", "x": 289, "y": 10, "z": -52 },
+        { "id": "si_haunt_s4", "island": "S4", "x": 286, "y": 26, "z": 69 }
+      ] }
   ],
   "families": [
     {
@@ -24,7 +58,7 @@
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74", "EnemyPreset_Scav_Melee"],
       "team": "scav", "weight": 5,
       "cn": "拾荒雏鸭", "en": "Scavenger Duckling",
-      "ability": "duckling_mob",
+      "ability": "duckling_mob", "gait": "infantry",
       "health": 0.6, "damage": 0.7, "speed": 1.1, "sight": 0.9, "gunDistance": 1, "scale": 0.82,
       "outfit": { "Helmat": 59, "Armor": 0, "FaceMask": 0 },
       "traits": ["skittish", "scavenger"]
@@ -34,7 +68,7 @@
       "bases": ["EnemyPreset_Animal_Wolf"],
       "team": "wolf", "weight": 3,
       "cn": "草狼崽", "en": "Grass Wolf Pup",
-      "ability": "pup_pounce",
+      "ability": "pup_pounce", "gait": "leap",
       "health": 0.7, "damage": 0.75, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 0.78,
       "outfit": {},
       "traits": ["hunter"], "prey": ["gz_scav_duckling", "gz_golden_duck"]
@@ -44,7 +78,7 @@
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74"],
       "team": "scav", "weight": 3,
       "cn": "弹弓顽童", "en": "Slingshot Brat",
-      "ability": "sling_sting",
+      "ability": "sling_sting", "gait": "orbit",
       "health": 0.75, "damage": 0.85, "speed": 1, "sight": 1.25, "gunDistance": 1.15, "scale": 0.88,
       "outfit": { "Helmat": 104, "Armor": 0, "FaceMask": 27 }
     },
@@ -53,7 +87,7 @@
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74"],
       "team": "scav", "weight": 4,
       "cn": "提灯鸭", "en": "Lantern Duck",
-      "ability": "lantern_smash",
+      "ability": "lantern_smash", "gait": "infantry", "affixes": ["death_field"],
       "health": 0.9, "damage": 0.85, "speed": 0.95, "sight": 1.2, "gunDistance": 1, "scale": 0.95,
       "outfit": { "Helmat": 138, "FaceMask": 0 },
       "traits": ["caller"]
@@ -63,7 +97,7 @@
       "bases": ["EnemyPreset_Scav_Melee", "EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "泥塘鸭", "en": "Puddle Duck",
-      "ability": "puddle_ambush",
+      "ability": "puddle_ambush", "gait": "infantry", "affixes": ["mud"],
       "health": 1.1, "damage": 0.9, "speed": 0.9, "sight": 0.8, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 104, "FaceMask": 0 }
     },
@@ -72,7 +106,7 @@
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "金羽鸭", "en": "Golden-Feather Duck",
-      "ability": "gold_glare",
+      "ability": "gold_glare", "gait": "infantry",
       "health": 0.7, "damage": 0.6, "speed": 1.35, "sight": 1.3, "gunDistance": 1, "scale": 0.78,
       "outfit": { "Helmat": 0, "FaceMask": 744 },
       "traits": ["flee"]
@@ -82,7 +116,7 @@
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_Melee"],
       "team": "scav", "weight": 2, "exp": 2,
       "cn": "雏鸭领班", "en": "Duckling Foreman",
-      "ability": "foreman_whistle",
+      "ability": "foreman_whistle", "gait": "infantry", "affixes": ["summon"],
       "health": 2.2, "damage": 1.1, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.08,
       "outfit": { "Helmat": 42, "Armor": 32, "FaceMask": 0 },
       "pack": { "family": "gz_scav_duckling", "min": 2, "max": 3 }
@@ -92,7 +126,7 @@
       "bases": ["EnemyPreset_Scav_Melee"],
       "team": "scav", "weight": 5,
       "cn": "理货鸭", "en": "Tally Duck",
-      "ability": "crowbar_gash",
+      "ability": "crowbar_gash", "gait": "infantry",
       "health": 1, "damage": 1, "speed": 1.15, "sight": 1, "gunDistance": 1, "scale": 0.95,
       "outfit": { "Helmat": 104, "FaceMask": 0 },
       "traits": ["scavenger"]
@@ -102,7 +136,7 @@
       "bases": ["EnemyPreset_Spider_Rifle"],
       "team": "lab", "weight": 3,
       "cn": "打包机器蛛", "en": "Packing Spider",
-      "ability": "tape_spit",
+      "ability": "tape_spit", "gait": "infantry", "affixes": ["armor_gnaw"],
       "health": 0.9, "damage": 0.85, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 0.85,
       "outfit": {},
       "traits": ["hunter"], "prey": ["wh_tally_duck", "wh_porter"]
@@ -112,7 +146,7 @@
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74"],
       "team": "scav", "weight": 3,
       "cn": "搬运工", "en": "Porter",
-      "ability": "crate_shield",
+      "ability": "crate_shield", "gait": "infantry", "affixes": ["half_morph"],
       "health": 1.5, "damage": 0.9, "speed": 0.85, "sight": 0.9, "gunDistance": 1, "scale": 1.12,
       "outfit": { "Helmat": 1143, "Armor": 32, "FaceMask": 0 }
     },
@@ -121,7 +155,7 @@
       "bases": ["EnemyPreset_USEC_HiddenWareHouse"],
       "team": "usec", "weight": 4,
       "cn": "夜班保安", "en": "Night-Shift Guard",
-      "ability": "flashlight_sweep",
+      "ability": "flashlight_sweep", "gait": "turret",
       "health": 1.1, "damage": 1, "speed": 1, "sight": 1.25, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 138, "FaceMask": 0 },
       "traits": ["caller"]
@@ -131,7 +165,7 @@
       "bases": ["EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "漏电工", "en": "Leaky Sparky",
-      "ability": "leak_arc",
+      "ability": "leak_arc", "gait": "infantry",
       "health": 1.2, "damage": 1.1, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 1144, "FaceMask": 27 }
     },
@@ -140,7 +174,7 @@
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "纸箱伏兵", "en": "Cardboard Lurker",
-      "ability": "box_ambush",
+      "ability": "box_ambush", "gait": "infantry",
       "health": 1, "damage": 0.9, "speed": 1.3, "sight": 1.1, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 0 },
       "traits": ["flee"]
@@ -150,7 +184,7 @@
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74"],
       "team": "scav", "weight": 2, "exp": 2,
       "cn": "理货组长", "en": "Tally Chief",
-      "ability": "chief_whistle",
+      "ability": "chief_whistle", "gait": "infantry",
       "health": 2.4, "damage": 1.15, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.1,
       "outfit": { "Helmat": 42, "Armor": 33, "FaceMask": 0 },
       "pack": { "family": "wh_tally_duck", "min": 2, "max": 3 }
@@ -160,7 +194,7 @@
       "bases": ["EnemyPreset_Scav_Farm"],
       "team": "scav", "weight": 4,
       "cn": "养蜂鸭", "en": "Beekeeper Duck",
-      "ability": "hive_burst",
+      "ability": "hive_burst", "gait": "tether",
       "health": 1, "damage": 0.95, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 104, "FaceMask": 26 }
     },
@@ -169,7 +203,7 @@
       "bases": ["EnemyPreset_Scav_Farm", "EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "偷粮鸭", "en": "Grain Thief",
-      "ability": "grain_spill",
+      "ability": "grain_spill", "gait": "infantry", "affixes": ["thief"],
       "health": 0.85, "damage": 0.9, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.9,
       "outfit": { "Helmat": 0, "FaceMask": 0 },
       "traits": ["skittish", "scavenger"]
@@ -179,7 +213,7 @@
       "bases": ["EnemyPreset_Animal_Wolf_Farm"],
       "team": "wolf", "weight": 3,
       "cn": "牧狼", "en": "Herding Wolf",
-      "ability": "night_howl",
+      "ability": "night_howl", "gait": "charge", "affixes": ["night_morph"],
       "health": 0.9, "damage": 0.9, "speed": 1.05, "sight": 1, "gunDistance": 1, "scale": 0.95,
       "outfit": {},
       "traits": ["hunter"], "prey": ["fm_grain_thief", "fm_golden_hen"]
@@ -189,7 +223,7 @@
       "bases": ["EnemyPreset_Scav_Farm", "EnemyPreset_Scav_Melee"],
       "team": "scav", "weight": 4,
       "cn": "守夜农夫", "en": "Night-Watch Farmer",
-      "ability": "pitchfork_lunge",
+      "ability": "pitchfork_lunge", "gait": "infantry", "affixes": ["night_morph"],
       "health": 1.3, "damage": 1.05, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.05,
       "outfit": { "Helmat": 138, "FaceMask": 0 },
       "traits": ["caller"]
@@ -199,7 +233,7 @@
       "bases": ["EnemyPreset_Scav_Farm"],
       "team": "scav", "weight": 4,
       "cn": "泥田鸭", "en": "Paddy Duck",
-      "ability": "mud_wade",
+      "ability": "mud_wade", "gait": "leap", "affixes": ["mud"],
       "health": 1.2, "damage": 1, "speed": 0.9, "sight": 0.9, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 104, "FaceMask": 0 }
     },
@@ -208,7 +242,7 @@
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "金冠母鸭", "en": "Gold-Crest Hen",
-      "ability": "egg_toss",
+      "ability": "egg_toss", "gait": "infantry",
       "health": 1.1, "damage": 0.6, "speed": 1.45, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 744 },
       "traits": ["flee"]
@@ -218,7 +252,7 @@
       "bases": ["EnemyPreset_USEC_Farm"],
       "team": "wolf", "weight": 2, "exp": 2,
       "cn": "农场主", "en": "Rancher",
-      "ability": "rancher_whistle",
+      "ability": "rancher_whistle", "gait": "mount", "affixes": ["summon"],
       "health": 2, "damage": 1.1, "speed": 1, "sight": 1.1, "gunDistance": 1, "scale": 1.1,
       "outfit": { "Helmat": 104, "Armor": 33, "FaceMask": 0 },
       "pack": { "family": "fm_herd_wolf", "min": 2, "max": 2 }
@@ -228,7 +262,7 @@
       "bases": ["EnemyPreset_Zombie"],
       "team": "wolf", "weight": 5,
       "cn": "逃逸实验体", "en": "Escaped Subject",
-      "ability": "mutant_lunge",
+      "ability": "mutant_lunge", "gait": "infantry",
       "health": 1.2, "damage": 0.9, "speed": 1.15, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {},
       "traits": ["scavenger"]
@@ -238,7 +272,7 @@
       "bases": ["EnemyPreset_Zombie_Range"],
       "team": "wolf", "weight": 3,
       "cn": "喷吐实验体", "en": "Spitter Subject",
-      "ability": "acid_spit",
+      "ability": "acid_spit", "gait": "caster_blink", "affixes": ["split", "death_field"],
       "health": 1.5, "damage": 1, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {}
     },
@@ -247,7 +281,7 @@
       "bases": ["EnemyPreset_Spider_Rifle_JLab"],
       "team": "lab", "weight": 3,
       "cn": "清扫机器蛛", "en": "Sweeper Spider",
-      "ability": "flame_sweep",
+      "ability": "flame_sweep", "gait": "infantry", "affixes": ["armor_gnaw"],
       "health": 0.9, "damage": 0.95, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 0.9,
       "outfit": {},
       "traits": ["hunter"], "prey": ["jl_escaped_subject", "jl_spitter", "jl_night_subject"]
@@ -257,7 +291,7 @@
       "bases": ["EnemyPreset_Zombie"],
       "team": "wolf", "weight": 4,
       "cn": "夜班实验体", "en": "Night-Ward Subject",
-      "ability": "night_screech",
+      "ability": "night_screech", "gait": "blind_hearing",
       "health": 1.6, "damage": 1, "speed": 1.2, "sight": 1.2, "gunDistance": 1, "scale": 1.05,
       "outfit": {},
       "traits": ["scavenger"]
@@ -267,7 +301,7 @@
       "bases": ["EnemyPreset_Zombie_SelfDestruction"],
       "team": "wolf", "weight": 4,
       "cn": "漏电变异体", "en": "Static Mutant",
-      "ability": "static_burst",
+      "ability": "static_burst", "gait": "infantry", "affixes": ["explode"],
       "health": 1, "damage": 1.1, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {}
     },
@@ -276,7 +310,7 @@
       "bases": ["EnemyPreset_Scav_low"],
       "team": "lab", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "标本鸭", "en": "Specimen Duck",
-      "ability": "jar_ambush",
+      "ability": "jar_ambush", "gait": "infantry", "affixes": ["egg"],
       "health": 1.6, "damage": 0.7, "speed": 1.3, "sight": 1.2, "gunDistance": 1, "scale": 0.9,
       "outfit": { "Helmat": 0, "FaceMask": 26 },
       "traits": ["flee"]
@@ -286,7 +320,7 @@
       "bases": ["EnemyPreset_USEC_HiddenWareHouse"],
       "team": "lab", "weight": 2, "exp": 2,
       "cn": "收容队长", "en": "Containment Captain",
-      "ability": "stun_shield",
+      "ability": "stun_shield", "gait": "infantry", "affixes": ["heal"],
       "health": 2.6, "damage": 1.2, "speed": 1, "sight": 1.1, "gunDistance": 1, "scale": 1.1,
       "outfit": { "Helmat": 43, "Armor": 2, "FaceMask": 26 },
       "pack": { "family": "jl_sweeper_spider", "min": 2, "max": 2 }
@@ -296,7 +330,7 @@
       "bases": ["EnemyPreset_USEC_SnowMilitary"],
       "team": "usec", "weight": 4,
       "cn": "雪地哨兵", "en": "Snowfield Sentry",
-      "ability": "frost_round",
+      "ability": "frost_round", "gait": "infantry",
       "health": 0.85, "damage": 1, "speed": 1, "sight": 1.3, "gunDistance": 1.15, "scale": 1,
       "outfit": { "Helmat": 1144, "FaceMask": 27 }
     },
@@ -305,7 +339,7 @@
       "bases": ["EnemyPreset_Animal_Bear"],
       "team": "wolf", "weight": 2,
       "cn": "白熊", "en": "White Bear",
-      "ability": "bear_charge",
+      "ability": "bear_charge", "gait": "charge", "affixes": ["bone_crack"],
       "health": 0.8, "damage": 0.9, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 0.9,
       "outfit": {},
       "traits": ["hunter"], "prey": ["ta_frostbitten_scav", "ta_aurora_duck"]
@@ -315,7 +349,7 @@
       "bases": ["EnemyPreset_Scav_Snow", "EnemyPreset_Scav_Ice"],
       "team": "scav", "weight": 4,
       "cn": "冻伤拾荒者", "en": "Frostbitten Scavenger",
-      "ability": "ice_trap",
+      "ability": "ice_trap", "gait": "infantry",
       "health": 1, "damage": 1, "speed": 0.95, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 104, "FaceMask": 0 },
       "traits": ["skittish", "scavenger"]
@@ -325,7 +359,7 @@
       "bases": ["EnemyPreset_Zombie_Snow"],
       "team": "wolf", "weight": 4,
       "cn": "冻尸", "en": "Frozen Corpse",
-      "ability": "frost_aura",
+      "ability": "frost_aura", "gait": "blind_hearing",
       "health": 1.2, "damage": 1, "speed": 0.95, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {}
     },
@@ -334,7 +368,7 @@
       "bases": ["EnemyPreset_Scav_Ice", "EnemyPreset_Scav_Snow"],
       "team": "scav", "weight": 4,
       "cn": "雪球鸭", "en": "Snowball Duck",
-      "ability": "snowball",
+      "ability": "snowball", "gait": "orbit",
       "health": 0.9, "damage": 0.85, "speed": 1.1, "sight": 1.1, "gunDistance": 1.1, "scale": 0.9,
       "outfit": { "Helmat": 104, "FaceMask": 27 }
     },
@@ -343,7 +377,7 @@
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "极光鸭", "en": "Aurora Duck",
-      "ability": "aurora_blink",
+      "ability": "aurora_blink", "gait": "infantry",
       "health": 1.8, "damage": 0.6, "speed": 1.45, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 741 },
       "traits": ["flee"]
@@ -353,7 +387,7 @@
       "bases": ["EnemyPreset_USEC_SnowMilitary"],
       "team": "usec", "weight": 2, "exp": 2,
       "cn": "狙击组长", "en": "Sniper Team Lead",
-      "ability": "flare_mark",
+      "ability": "flare_mark", "gait": "orbit",
       "health": 1.7, "damage": 1.15, "speed": 1, "sight": 1.45, "gunDistance": 1.25, "scale": 1.05,
       "outfit": { "Helmat": 43, "Armor": 33, "FaceMask": 27 },
       "pack": { "family": "ta_snow_sentry", "min": 2, "max": 2 }
@@ -363,7 +397,7 @@
       "bases": ["EnemyPreset_USEC_Ice"],
       "team": "scav", "weight": 4,
       "cn": "避雷针鸭", "en": "Lightning-Rod Duck",
-      "ability": "rod_lightning",
+      "ability": "rod_lightning", "gait": "tether",
       "health": 1.2, "damage": 1, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 1145, "FaceMask": 0 }
     },
@@ -372,7 +406,7 @@
       "bases": ["EnemyPreset_Spider_Rifle_JLab"],
       "team": "lab", "weight": 3,
       "cn": "风暴机器蛛", "en": "Storm Spider",
-      "ability": "arc_round",
+      "ability": "arc_round", "gait": "infantry", "affixes": ["explode"],
       "health": 1.4, "damage": 1.2, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {}
     },
@@ -381,7 +415,7 @@
       "bases": ["EnemyPreset_Animal_Wolf_Ice"],
       "team": "wolf", "weight": 4,
       "cn": "暴风猎犬", "en": "Storm Hound",
-      "ability": "storm_pounce",
+      "ability": "storm_pounce", "gait": "charge",
       "health": 1, "damage": 1, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {},
       "traits": ["hunter"], "prey": ["sz_rod_duck", "sz_eye_duck", "sz_thunderbird_duck"]
@@ -391,7 +425,7 @@
       "bases": ["EnemyPreset_Animal_Ghost"],
       "team": "wolf", "weight": 4,
       "cn": "雷光幽灵", "en": "Thunderlight Ghost",
-      "ability": "ghost_blink",
+      "ability": "ghost_blink", "gait": "phase",
       "health": 1, "damage": 1, "speed": 1.05, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {}
     },
@@ -400,7 +434,7 @@
       "bases": ["EnemyPreset_USEC_Ice"],
       "team": "scav", "weight": 5,
       "cn": "风眼鸭", "en": "Storm-Eye Duck",
-      "ability": "eye_gust",
+      "ability": "eye_gust", "gait": "caster_blink",
       "health": 1, "damage": 1.05, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 1144, "FaceMask": 27 },
       "traits": ["caller"]
@@ -410,7 +444,7 @@
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "雷鸟鸭", "en": "Thunderbird Duck",
-      "ability": "thunder_call",
+      "ability": "thunder_call", "gait": "infantry",
       "health": 3, "damage": 0.7, "speed": 1.5, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 744 },
       "traits": ["flee"]
@@ -420,10 +454,470 @@
       "bases": ["EnemyPreset_Zombie_Big"],
       "team": "wolf", "weight": 2, "exp": 2,
       "cn": "大个子尸卫", "en": "Hulking Warden",
-      "ability": "warden_slam",
+      "ability": "warden_slam", "gait": "infantry", "affixes": ["half_morph", "bone_crack"],
       "health": 2, "damage": 1.2, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1.15,
       "outfit": {},
       "pack": { "family": "sz_storm_hound", "min": 2, "max": 2 }
+    },
+    {
+      "id": "ls_switchman", "biome": "LastShift", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Scav_Melee"],
+      "team": "scav", "weight": 4,
+      "cn": "扳道工", "en": "Switchman",
+      "ability": "wrench_knee", "gait": "infantry",
+      "health": 1.5, "damage": 1.25, "speed": 1, "sight": 0.95, "gunDistance": 1, "scale": 1,
+      "outfit": { "Helmat": 1143, "FaceMask": 0 }
+    },
+    {
+      "id": "ls_signalman", "biome": "LastShift", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Scav"],
+      "team": "scav", "weight": 4,
+      "cn": "信号员", "en": "Signalman",
+      "ability": "flag_signal", "gait": "infantry",
+      "health": 1.3, "damage": 1.15, "speed": 1.05, "sight": 1.25, "gunDistance": 1.05, "scale": 0.95,
+      "outfit": { "Helmat": 104, "FaceMask": 0 }
+    },
+    {
+      "id": "ls_boxcar_bear", "biome": "LastShift", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 2,
+      "cn": "车皮熊", "en": "Boxcar Bear",
+      "ability": "boxcar_ambush", "gait": "infantry", "affixes": ["shell"],
+      "health": 1.2, "damage": 1, "speed": 1, "sight": 0.9, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "ls_platform_haunt", "biome": "LastShift", "slot": "night", "when": "night",
+      "bases": ["EnemyPreset_Scav"],
+      "team": "scav", "weight": 4,
+      "cn": "站台幽客", "en": "Platform Haunt",
+      "ability": "lamp_out_blink", "gait": "infantry",
+      "health": 1.4, "damage": 1.2, "speed": 1.05, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": { "Helmat": 104, "FaceMask": 0 }
+    },
+    {
+      "id": "ls_rain_drifter", "biome": "LastShift", "slot": "weather", "when": "any", "weather": "wet",
+      "bases": ["EnemyPreset_Scav_low"],
+      "team": "scav", "weight": 4,
+      "cn": "避雨流浪汉", "en": "Rain Drifter",
+      "ability": "bottle_toss", "gait": "infantry",
+      "health": 1.6, "damage": 1.15, "speed": 0.95, "sight": 0.9, "gunDistance": 1, "scale": 1,
+      "outfit": { "Helmat": 59, "FaceMask": 0 }
+    },
+    {
+      "id": "ls_escort_runner", "biome": "LastShift", "slot": "rare", "when": "any",
+      "bases": ["EnemyPreset_Scav_low"],
+      "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
+      "cn": "押运员", "en": "Escort Runner",
+      "ability": "spike_scatter", "gait": "infantry", "affixes": ["thief"],
+      "health": 1.2, "damage": 0.7, "speed": 1.4, "sight": 1.3, "gunDistance": 1, "scale": 0.9,
+      "outfit": { "Helmat": 0, "FaceMask": 741 },
+      "traits": ["flee"]
+    },
+    {
+      "id": "ls_track_captain", "biome": "LastShift", "slot": "elite", "when": "any",
+      "bases": ["EnemyPreset_Scav"],
+      "team": "scav", "weight": 2, "exp": 2,
+      "cn": "巡道队长", "en": "Track Captain",
+      "ability": "signal_flare", "gait": "infantry",
+      "health": 2.6, "damage": 1.25, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.1,
+      "outfit": { "Helmat": 42, "Armor": 33, "FaceMask": 27 },
+      "pack": { "family": "ls_signalman", "min": 2, "max": 2 }
+    },
+    {
+      "id": "tg_shell_picker", "biome": "Tidegate", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Scav"],
+      "team": "scav", "weight": 4,
+      "cn": "拾贝鸭", "en": "Shell Picker",
+      "ability": "conch_toss", "gait": "infantry", "affixes": ["shell"],
+      "health": 1.5, "damage": 1.2, "speed": 1, "sight": 1, "gunDistance": 1.05, "scale": 0.95,
+      "outfit": { "Helmat": 104, "FaceMask": 0 }
+    },
+    {
+      "id": "tg_corpse_hooker", "biome": "Tidegate", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Scav_Melee"],
+      "team": "scav", "weight": 3,
+      "cn": "捞尸人", "en": "Body Hooker",
+      "ability": "drag_hook", "gait": "blind_hearing",
+      "health": 1.6, "damage": 1.3, "speed": 0.95, "sight": 0.8, "gunDistance": 1, "scale": 1,
+      "outfit": { "Helmat": 0, "FaceMask": 0 }
+    },
+    {
+      "id": "tg_tide_hound", "biome": "Tidegate", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 3,
+      "cn": "潮狗", "en": "Tide Hound",
+      "ability": "surf_pounce", "gait": "infantry",
+      "health": 1.3, "damage": 1.2, "speed": 1.05, "sight": 1, "gunDistance": 1, "scale": 0.95,
+      "outfit": {}
+    },
+    {
+      "id": "tg_lamp_fisher", "biome": "Tidegate", "slot": "night", "when": "night",
+      "bases": ["EnemyPreset_Scav"],
+      "team": "scav", "weight": 4,
+      "cn": "提灯渔夫", "en": "Lamp Fisher",
+      "ability": "fishlamp_aura", "gait": "infantry",
+      "health": 1.5, "damage": 1.15, "speed": 0.95, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": { "Helmat": 138, "FaceMask": 0 }
+    },
+    {
+      "id": "tg_drowned", "biome": "Tidegate", "slot": "weather", "when": "any", "weather": "wet",
+      "bases": ["EnemyPreset_Zombie"],
+      "team": "wolf", "weight": 4,
+      "cn": "溺尸", "en": "Drowned",
+      "ability": "drown_pool", "gait": "infantry",
+      "health": 1.8, "damage": 1.25, "speed": 0.85, "sight": 0.8, "gunDistance": 1, "scale": 1.05,
+      "outfit": {}
+    },
+    {
+      "id": "tg_pearl_diver", "biome": "Tidegate", "slot": "rare", "when": "any",
+      "bases": ["EnemyPreset_Scav_low"],
+      "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
+      "cn": "采珠鸭", "en": "Pearl Diver",
+      "ability": "pearl_dive", "gait": "infantry",
+      "health": 1.3, "damage": 0.6, "speed": 1.45, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
+      "outfit": { "Helmat": 0, "FaceMask": 27 },
+      "traits": ["flee"]
+    },
+    {
+      "id": "tg_sluice_boss", "biome": "Tidegate", "slot": "elite", "when": "any",
+      "bases": ["EnemyPreset_USEC_Farm"],
+      "team": "scav", "weight": 2, "exp": 2,
+      "cn": "闸工头", "en": "Sluice Boss",
+      "ability": "sluice_call", "gait": "infantry", "affixes": ["heal"],
+      "health": 2.6, "damage": 1.25, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.12,
+      "outfit": { "Helmat": 1144, "Armor": 33, "FaceMask": 0 },
+      "pack": { "family": "tg_shell_picker", "min": 2, "max": 2 }
+    },
+    {
+      "id": "si_mist_sparrows", "biome": "SkyIsland", "slot": "common", "when": "any",
+      "bases": ["EnemyPreset_Animal_Ghost"],
+      "team": "wolf", "weight": 4,
+      "cn": "岚雀群", "en": "Mist Sparrows",
+      "ability": "flock_dive", "gait": "swarm", "body": "swarm",
+      "health": 0.5, "damage": 1, "speed": 1.4, "sight": 1.2, "gunDistance": 1, "scale": 0.6,
+      "outfit": {}
+    },
+    {
+      "id": "si_stardust_swarm", "biome": "SkyIsland", "slot": "night", "when": "night",
+      "bases": ["EnemyPreset_Animal_Ghost"],
+      "team": "wolf", "weight": 4,
+      "cn": "星屑萤群", "en": "Stardust Swarm",
+      "ability": "stardust_fall", "gait": "swarm", "affixes": ["latch"], "body": "swarm",
+      "health": 0.5, "damage": 0.9, "speed": 1.3, "sight": 1.1, "gunDistance": 1, "scale": 0.6,
+      "outfit": {}
+    },
+    {
+      "id": "si_fog_wanderer", "biome": "SkyIsland", "slot": "weather", "when": "any", "weather": "wet",
+      "bases": ["EnemyPreset_USEC_Ice"],
+      "team": "wolf", "weight": 4,
+      "cn": "雾中旅人", "en": "Fog Wanderer",
+      "ability": "fog_blink", "gait": "infantry",
+      "health": 1.8, "damage": 1.3, "speed": 1.05, "sight": 0.9, "gunDistance": 1, "scale": 1,
+      "outfit": { "Helmat": 0, "FaceMask": 741 }
+    },
+    {
+      "id": "si_dove_courier", "biome": "SkyIsland", "slot": "rare", "when": "any",
+      "bases": ["EnemyPreset_Scav_low"],
+      "team": "wolf", "weight": 1, "chance": 0.35, "exp": 3,
+      "cn": "白羽信鸽鸭", "en": "Dove Courier",
+      "ability": "dove_alarm", "gait": "infantry",
+      "health": 1.5, "damage": 0.6, "speed": 1.5, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
+      "outfit": { "Helmat": 0, "FaceMask": 0 },
+      "traits": ["flee"]
+    },
+    {
+      "id": "gz_lair_rustslime", "biome": "GroundZero", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 1,
+      "cn": "锈泥团", "en": "Rust Slime",
+      "ability": "rust_slam", "body": "bounce",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.6,
+      "outfit": {},
+      "pack": { "family": "gz_grass_pup", "min": 2, "max": 3 }
+    },
+    {
+      "id": "wh_lair_stackworm", "biome": "Warehouse", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "lab", "weight": 1,
+      "cn": "货堆长虫", "en": "Stack Worm",
+      "ability": "crate_sweep", "body": "segmented",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.5,
+      "outfit": {},
+      "pack": { "family": "wh_packing_spider", "min": 2, "max": 3 }
+    },
+    {
+      "id": "ls_lair_coalgolem", "biome": "LastShift", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 1,
+      "cn": "煤斗傀儡", "en": "Coal Golem",
+      "ability": "coal_toss", "body": "stack",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.7,
+      "outfit": {},
+      "pack": { "family": "ls_boxcar_bear", "min": 1, "max": 2 }
+    },
+    {
+      "id": "fm_lair_haystack", "biome": "Farm", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 1,
+      "cn": "麦垛怪", "en": "Haystack Brute",
+      "ability": "straw_blaze", "body": "stack",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.7,
+      "outfit": {},
+      "pack": { "family": "fm_herd_wolf", "min": 2, "max": 3 }
+    },
+    {
+      "id": "tg_lair_mudeel", "biome": "Tidegate", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 1,
+      "cn": "淤泥鳗", "en": "Mudflat Eel",
+      "ability": "mud_burst", "body": "burrow",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.5,
+      "outfit": {},
+      "pack": { "family": "tg_tide_hound", "min": 2, "max": 3 }
+    },
+    {
+      "id": "jl_lair_vat", "biome": "JLab", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 1,
+      "cn": "漂浮培养舱", "en": "Floating Vat",
+      "ability": "vat_spray", "body": "float",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.4,
+      "outfit": {},
+      "pack": { "family": "jl_escaped_subject", "min": 2, "max": 3 }
+    },
+    {
+      "id": "ta_lair_iceworm", "biome": "TestArea37", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 1,
+      "cn": "冰层蠕虫", "en": "Ice Worm",
+      "ability": "ice_breach", "body": "burrow",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.6,
+      "outfit": {},
+      "pack": { "family": "ta_white_bear", "min": 1, "max": 2 }
+    },
+    {
+      "id": "sz_lair_thundercloud", "biome": "StormZone", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 1,
+      "cn": "雷云团", "en": "Thundercloud",
+      "ability": "chain_lightning", "body": "float",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.6,
+      "outfit": {},
+      "pack": { "family": "sz_storm_hound", "min": 2, "max": 3 }
+    },
+    {
+      "id": "si_lair_floatstone", "biome": "SkyIsland", "slot": "lair", "when": "any",
+      "bases": ["EnemyPreset_Animal_Bear"],
+      "team": "wolf", "weight": 1,
+      "cn": "浮石巨像", "en": "Floatstone Colossus",
+      "ability": "pumice_toss", "body": "stack",
+      "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.8,
+      "outfit": {},
+      "pack": { "family": "si_mist_sparrows", "min": 2, "max": 3 }
+    },
+    {
+      "id": "gz_redmoon_bloodmud", "biome": "GroundZero", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "血泥团", "en": "Blood Mud",
+      "ability": "bloodmud_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "wh_redmoon_rustwater", "biome": "Warehouse", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "锈水团", "en": "Rust Water",
+      "ability": "rustwater_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "ls_redmoon_coalslurry", "biome": "LastShift", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "煤浆团", "en": "Coal Slurry",
+      "ability": "coalslurry_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "fm_redmoon_wheatmash", "biome": "Farm", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "麦浆团", "en": "Wheat Mash",
+      "ability": "wheatmash_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "tg_redmoon_tidefoam", "biome": "Tidegate", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "潮沫团", "en": "Tide Foam",
+      "ability": "tidefoam_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "jl_redmoon_gel", "biome": "JLab", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "胶质团", "en": "Gel Blob",
+      "ability": "gel_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "ta_redmoon_frostslush", "biome": "TestArea37", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "冻浆团", "en": "Frost Slush",
+      "ability": "frostslush_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "sz_redmoon_thunderslush", "biome": "StormZone", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "雷浆团", "en": "Thunder Slush",
+      "ability": "thunderslush_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "si_redmoon_cloudfluff", "biome": "SkyIsland", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 2,
+      "cn": "云絮团", "en": "Cloud Fluff",
+      "ability": "cloudfluff_slam", "gait": "bounce", "affixes": ["split"], "body": "bounce",
+      "health": 1.4, "damage": 1, "speed": 0.8, "sight": 1.2, "gunDistance": 1, "scale": 1,
+      "outfit": {}
+    },
+    {
+      "id": "all_scout_drone", "biome": "all", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Spider_Rifle"],
+      "team": "lab", "weight": 1, "exp": 3,
+      "cn": "斥候无人机", "en": "Scout Drone",
+      "ability": "scout_flash", "gait": "infantry", "body": "float",
+      "health": 0.8, "damage": 0.5, "speed": 1.5, "sight": 1.5, "gunDistance": 1, "scale": 0.8,
+      "outfit": {},
+      "traits": ["flee"]
+    },
+    {
+      "id": "gz_mimic", "biome": "GroundZero", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人木箱", "en": "Biting Crate",
+      "ability": "splinter_spray", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "wh_mimic", "biome": "Warehouse", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人货箱", "en": "Biting Carton",
+      "ability": "carton_crush", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "ls_mimic", "biome": "LastShift", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人行李", "en": "Biting Luggage",
+      "ability": "strap_lash", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "fm_mimic", "biome": "Farm", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人谷箱", "en": "Biting Grain Bin",
+      "ability": "chaff_burst", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "tg_mimic", "biome": "Tidegate", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人鱼箱", "en": "Biting Fish Crate",
+      "ability": "brine_slosh", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "jl_mimic", "biome": "JLab", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人器材箱", "en": "Biting Gear Case",
+      "ability": "spark_short", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "ta_mimic", "biome": "TestArea37", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人补给箱", "en": "Biting Supply Crate",
+      "ability": "frost_seal", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "sz_mimic", "biome": "StormZone", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人电箱", "en": "Biting Fuse Box",
+      "ability": "breaker_arc", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "si_mimic", "biome": "SkyIsland", "slot": "mimic", "when": "any",
+      "bases": ["EnemyPreset_Animal_Wolf"],
+      "team": "wolf", "weight": 1, "exp": 3,
+      "cn": "咬人云箱", "en": "Biting Cloud Chest",
+      "ability": "cloud_puff", "gait": "mimic",
+      "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
+      "outfit": {}
+    },
+    {
+      "id": "all_windscar", "biome": "all", "slot": "event", "when": "any",
+      "bases": ["EnemyPreset_Animal_Ghost"],
+      "team": "all", "weight": 1, "exp": 4,
+      "cn": "风痕", "en": "Windscar",
+      "ability": "windscar_gale", "gait": "infantry", "body": "float",
+      "health": 1, "damage": 1.2, "speed": 1.1, "sight": 1.3, "gunDistance": 1, "scale": 1,
+      "outfit": {}
     }
+  ],
+  "_critters": "P9 小动物（计划 6.9 / 6.10，名册与经济表 1.5）：不是家族，不当官方角色造；每群系 2 种，egg 是彩蛋冠菌蚓（不进随机刷）。move 是受惊怎么跑，speed 米每秒，health 只认主角的伤害，size 模型最长边米数。",
+  "critters": [
+    { "id": "gz_critter_hare", "biome": "GroundZero", "cn": "草兔", "en": "Grass Hare", "move": "hop", "speed": 6.5, "health": 12, "size": 0.45 },
+    { "id": "gz_critter_vole", "biome": "GroundZero", "cn": "田鼠", "en": "Field Vole", "move": "run", "speed": 4.5, "health": 6, "size": 0.22 },
+    { "id": "wh_critter_rat", "biome": "Warehouse", "cn": "货仓鼠", "en": "Warehouse Rat", "move": "run", "speed": 5, "health": 8, "size": 0.3 },
+    { "id": "wh_critter_cat", "biome": "Warehouse", "cn": "纸箱猫", "en": "Box Cat", "move": "run", "speed": 6, "health": 15, "size": 0.5 },
+    { "id": "ls_critter_sparrow", "biome": "LastShift", "cn": "铁轨雀", "en": "Rail Sparrow", "move": "fly", "speed": 7, "health": 5, "size": 0.22 },
+    { "id": "ls_critter_sootmouse", "biome": "LastShift", "cn": "煤灰鼠", "en": "Soot Mouse", "move": "run", "speed": 4.5, "health": 6, "size": 0.22 },
+    { "id": "fm_critter_finch", "biome": "Farm", "cn": "麦雀", "en": "Wheat Finch", "move": "fly", "speed": 7, "health": 5, "size": 0.2 },
+    { "id": "fm_critter_frog", "biome": "Farm", "cn": "田蛙", "en": "Paddy Frog", "move": "hop", "speed": 4, "health": 8, "size": 0.25 },
+    { "id": "fm_critter_crownworm", "biome": "Farm", "cn": "冠菌蚓", "en": "Crowncap Worm", "move": "burrow", "speed": 1.2, "health": 5, "size": 0.3, "egg": true },
+    { "id": "tg_critter_crab", "biome": "Tidegate", "cn": "滩蟹", "en": "Mudflat Crab", "move": "crawl", "speed": 3, "health": 14, "size": 0.32 },
+    { "id": "tg_critter_gull", "biome": "Tidegate", "cn": "海鸥", "en": "Gull", "move": "fly", "speed": 8, "health": 8, "size": 0.45 },
+    { "id": "jl_critter_labmouse", "biome": "JLab", "cn": "白鼠", "en": "Lab Mouse", "move": "run", "speed": 4.5, "health": 6, "size": 0.2 },
+    { "id": "jl_critter_gecko", "biome": "JLab", "cn": "管道壁虎", "en": "Pipe Gecko", "move": "run", "speed": 5, "health": 6, "size": 0.25 },
+    { "id": "ta_critter_snowhare", "biome": "TestArea37", "cn": "雪兔", "en": "Snow Hare", "move": "hop", "speed": 6.5, "health": 12, "size": 0.45 },
+    { "id": "ta_critter_ermine", "biome": "TestArea37", "cn": "雪貂", "en": "Ermine", "move": "run", "speed": 6, "health": 10, "size": 0.4 },
+    { "id": "sz_critter_lizard", "biome": "StormZone", "cn": "避雷蜥", "en": "Rod Lizard", "move": "run", "speed": 5.5, "health": 10, "size": 0.4 },
+    { "id": "sz_critter_scorpion", "biome": "StormZone", "cn": "荒原蝎", "en": "Waste Scorpion", "move": "crawl", "speed": 3.5, "health": 14, "size": 0.35 },
+    { "id": "si_critter_skylark", "biome": "SkyIsland", "cn": "云雀", "en": "Skylark", "move": "fly", "speed": 7.5, "health": 5, "size": 0.22 },
+    { "id": "si_critter_snail", "biome": "SkyIsland", "cn": "浮石蜗", "en": "Pumice Snail", "move": "crawl", "speed": 1.2, "health": 20, "size": 0.3 }
   ]
 }

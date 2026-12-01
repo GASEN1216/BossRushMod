@@ -36,13 +36,8 @@ namespace BossRush
     {
         #region 龙套装配置
 
-        // 龙套装物品名称（用于匹配）
-        private const string DRAGON_HELM_NAME = "龙头";
-        private const string DRAGON_ARMOR_NAME = "龙甲";
-
-        // 龙王套装物品名称（用于匹配）
-        private const string DRAGON_KING_HELM_NAME = "龙王之冕";
-        private const string DRAGON_KING_ARMOR_NAME = "龙王鳞铠";
+        // 龙套装 / 龙王套装按名称匹配：名字片段与判式在套装注册表（Integration/Bestiary/GearSetRegistry.cs 的 Dragon*Token、
+        // DragonHelmKind / DragonArmorKind），先认龙头 / 龙甲、认不上再认龙王，次序与原判式一致。
 
         // 装备槽名称
         private const string ARMOR_SLOT_NAME = "Armor";
@@ -321,16 +316,15 @@ namespace BossRush
                     string helmName = helmetItem.DisplayName;
                     DevLog("[DragonSet] 当前头盔: " + (helmName ?? "null"));
 
+                    int helmKind = GearSetRegistry.DragonHelmKind(helmNameRaw, helmName);
                     // 检测标准龙头
-                    if ((!string.IsNullOrEmpty(helmNameRaw) && helmNameRaw.Contains(DRAGON_HELM_NAME)) ||
-                        (!string.IsNullOrEmpty(helmName) && helmName.Contains(DRAGON_HELM_NAME)))
+                    if (helmKind == 1)
                     {
                         hasDragonHelm = true;
                         DevLog("[DragonSet] ✓ 匹配龙头!");
                     }
                     // 检测龙王之冕
-                    else if ((!string.IsNullOrEmpty(helmNameRaw) && helmNameRaw.Contains(DRAGON_KING_HELM_NAME)) ||
-                             (!string.IsNullOrEmpty(helmName) && helmName.Contains(DRAGON_KING_HELM_NAME)))
+                    else if (helmKind == 2)
                     {
                         hasDragonKingHelm = true;
                         DevLog("[DragonSet] ✓ 匹配龙王之冕!");
@@ -345,16 +339,15 @@ namespace BossRush
                     string armorName = armorItem.DisplayName;
                     DevLog("[DragonSet] 当前护甲: " + (armorName ?? "null"));
 
+                    int armorKind = GearSetRegistry.DragonArmorKind(armorNameRaw, armorName);
                     // 检测标准龙甲
-                    if ((!string.IsNullOrEmpty(armorNameRaw) && armorNameRaw.Contains(DRAGON_ARMOR_NAME)) ||
-                        (!string.IsNullOrEmpty(armorName) && armorName.Contains(DRAGON_ARMOR_NAME)))
+                    if (armorKind == 1)
                     {
                         hasDragonArmor = true;
                         DevLog("[DragonSet] ✓ 匹配龙甲!");
                     }
                     // 检测龙王鳞铠
-                    else if ((!string.IsNullOrEmpty(armorNameRaw) && armorNameRaw.Contains(DRAGON_KING_ARMOR_NAME)) ||
-                             (!string.IsNullOrEmpty(armorName) && armorName.Contains(DRAGON_KING_ARMOR_NAME)))
+                    else if (armorKind == 2)
                     {
                         hasDragonKingArmor = true;
                         DevLog("[DragonSet] ✓ 匹配龙王鳞铠!");

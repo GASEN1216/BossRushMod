@@ -17,7 +17,7 @@
 5. **数值**：设 `item.Value`（不设 NPC 商店标价 0）；有耐久的装备加 `EquipmentHelper.AddRepairableTag`；配置器可能被重复调用，挂 Modifier 用幂等的 `EquipmentHelper.EnsureModifierOnItem`。
 6. **掉落黑名单**：自定义物品默认登记 `Config/LootBlacklistRegistry.cs` 与 `Assets/Data/LootBlacklist.json`（`LootBlacklistDataRegistryGuard`）。黑名单只挡随机奖池，专属掉落、商店、奖励箱不查它；`Special` tag 挡不住随机奖池。
 7. **获取途径**：至少一条玩家实际走得到的产出（商店、掉落、奖励、配方、剧情）。「类型存在」不等于「拿得到」，编译和守卫都查不出零获取途径。
-8. **资源部署**：新 bundle 登记进 `tools/resource_release_manifest.json` 的 `bundles`（`compile_official.bat` 结尾由 `tools/Deploy-ResourceBundles.ps1` 按它部署并校验 SHA-256，游戏目录出现清单外的 bundle 会让构建失败）；新的 JSON / PNG 目录才需要在 `compile_official.bat` 部署段补 copy 行（`Assets/Sounds` 整树已自动复制），否则只在作者本机能用。
+8. **资源部署**：新 bundle 登记进 `tools/resource_release_manifest.json` 的 `bundles`（`compile_official.bat` 结尾由 `tools/Deploy-ResourceBundles.ps1` 按它部署并校验 SHA-256，游戏目录出现清单外的 bundle 会让构建失败）；新的 JSON / PNG 目录才需要在 `compile_official.bat` 部署段补 copy 行（`Assets/Sounds` 整树已自动复制），否则只在作者本机能用。装备 / 物品包还要登记 `tools/item_bundle_inventory.json`（UnityPy 回读的根 Item 与模型名、文件 SHA-256），`DynamicItemInitialization` 回归按它核对注册计划的来源；只放模型、物品靠运行时克隆的包写 `items: []`，审计要有对应的纯模型包分支，不能放宽成「没有根 Item 也算」。`tools/item_bundle_inventory.py` 按本地现有的包重写整张表，在缺私有包的工作树里别整份跑，只按它的 `inspect_prefab_roots` 补那一条（保持排序与 CRLF）。
 9. **Wiki**：玩家可见的内容同步 `WikiContent/{zh,en}/`（规则见 `wiki-site/AGENTS.md`）。
 10. **图标**：PNG 放 `Assets/Items/<图标名>.png` 并登记 `tools/production_icon_manifest.json`；图标名只声明一次——有定义表的模块写在定义表（经模块的 `IconNameOf` 交出），其余写进 `Integration/ModItemIcons.cs` 的 `LegacyIconName`。prefab 一律经 `BossRushDynamicItemRegistry.Publish` 注册，由它在 `AddDynamicEntry` 之前套图标；配置器和界面不写 `Item.Icon`、不按路径读物品图标，界面要图标调 `ModItemIcons.ForType`（`ModItemIconGuard`）。其它按路径取的图（UI 插图、建筑图标、贴图）一律调 `ModSprites.Get`，拿到的是借用对象、调用方不销毁，不手抄压缩包 / 散图回退（`ModSpritesGuard`）。
 
@@ -33,6 +33,8 @@
 - 头盔以 `tools/helmet_fit_profiles.json` 为唯一校准数值源，登记源网格 bounds、源上方/正面及子节点绝对变换。先核对轴向，再按盔壳校准；长角/帽绳/飘带拉偏的整体盒中心不能当佩戴中心。参考龙王/龙裔的佩戴关系，不照抄 Scale。
 - `python tools/helmet_fit.py --sync` 同步至作者工程，`HelmetFitUtility` 在生成时绝对赋值，不能把偏移重复烤入 FBX。新头盔或源网格尺寸改变须更新校准，缺登记或与源资源不符时构建失败。
 - 头盔走 `HelmetFitBundleBuilder`，天空岛模型生成保留校准调用，全量 `DuckovBundleBuilder` 打包前验证。构建后运行 `python tools/helmet_fit.py --check` 与 `python tools/run_guards.py --filter HelmetFit`，再核对包内姿态和部署哈希；缺作者工程的 PARTIAL 不是资源通过。
+- Unity 导入 FBX 时 X 取反：Unity 的 (x, y, z) = Blender 的 (−x, z, −y)，外观不镜像。离线在 Blender 里算给 Unity 的包围盒、头盔 `meshCenter`、左右不对称件的偏移都要把 x 取反；`meshCenter` / `meshSize` 取减面、清理之后的最终网格（构建器按导入后的 `Mesh.bounds` 比，容差只有尺寸的千分之二）。
+- 克隆官方物品换成 Mod 模型：头甲走 `EquipmentFactory.TryBindLoadedEquipmentModel`；枪走 `TryBindLoadedGunModel`——克隆源官方枪自带有效的 `ItemGraphic`，`InjectItemGraphic` 默认见到有效图形就跳过，要带 `forceReplace`；近战走 `TryBindLoadedMeleeModel`。验收看「换上了」（prefab 的图形就是包里的模型），不只看「包载入了」。
 - 护甲按胸腹与肩臂活动范围、背包按贴背面、面罩/耳机按脸部与两侧定位，不套统一尺寸或偏移。实际头型和动作仍需 owner 试戴；固定资源无法保证极端捏脸均无穿模。教程见 `docs/guides/头盔佩戴与装备尺寸校准.md`。
 
 ## NPC 姓名与角色视野

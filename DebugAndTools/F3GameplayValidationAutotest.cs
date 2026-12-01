@@ -56,6 +56,10 @@ namespace BossRush
             internal Dictionary<int, int> StepStartCounts = new Dictionary<int, int>();
             internal Dictionary<int, int> LastLoot;
             internal AutotestShotAnalysis LastShot;
+            /// <summary>这一轮的口径：天空岛（默认）或百兽志（F3GameplayValidationAutotestBestiary.cs）。</summary>
+            internal F3AutotestProfile Profile = F3AutotestJudges.Sky;
+            /// <summary>百兽志「命中附带」那几步要让主角真的挨打：为真时主套件不再每帧上无敌，由那一步自己回血。</summary>
+            internal bool PlayerExposed;
         }
 
         private AutotestRun _autotest;

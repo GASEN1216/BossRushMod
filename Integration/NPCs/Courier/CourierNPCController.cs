@@ -626,6 +626,10 @@ namespace BossRush
         /// </summary>
         private string GetRandomCourierDialogue()
         {
+            // 岚潮外溢后，阿稳偶尔说一句百兽志见闻（只读存档；没有就照常随机）。
+            string news = BestiaryNews.TryNpcLine(BestiaryNews.CourierNpcId);
+            if (!string.IsNullOrEmpty(news)) return news;
+
             try
             {
                 int dialogueCount = LocalizationInjector.GetCourierDialogueCount();

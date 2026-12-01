@@ -7,6 +7,7 @@
 // 2026-11-30 改成泰拉瑞亚式环带刷怪（owner 拍板）：官方刷怪根一律不碰，群系只写环带规则 ambient，家族写具名官方底模 bases。
 // 同日铺到六张官方图：每图普通 3 种 + 夜行、天气、稀有、精英（带手下）各 1 种；家族另写天气、稀有概率、经验倍率、习性与猎物。
 // 兜底 BuiltIn() 在 BestiaryCatalogBuiltIn.cs，按数据表逐条生成。
+// 2026-12-01 P7（计划 6.7）接入三张 Mod 图：潮闸镇、末班编组站和官方图走同一套环带规则；天空岛只认固定出没点 haunts（ValidateHaunts 单列一条）。
 // ============================================================================
 
 using System;
@@ -16,10 +17,15 @@ using System.Text;
 
 namespace BossRush
 {
-    /// <summary>家族槽位：每个群系 3 种普通、夜行、天气、稀有、精英与巢穴主（巢穴主是招牌怪物）。</summary>
-    internal enum BestiarySlot { Common, Night, Weather, Rare, Elite, Lair }
+    /// <summary>
+    /// 家族槽位：每个群系 3 种普通、夜行、天气、稀有、精英与巢穴主（巢穴主是招牌怪物）。
+    /// Event 是世界事件专属（赤月夜家族、斥候无人机，P8）：环带挑家族永远不挑它，只由事件点名刷（Bestiary/Events/）。
+    /// Mimic 是拟态（P11，每群系一只）：环带也不挑它，每趟开图掷一次、点名刷在一个摆出来的箱子上；和事件家族不同，它有岚染变种。
+    /// </summary>
+    internal enum BestiarySlot { Common, Night, Weather, Rare, Elite, Lair, Event, Mimic }
 
-    /// <summary>出没时段：官方 TimeOfDayController.AtNight 为真算夜里（19:00 到次日 5:00）。</summary>
+    /// <summary>出没时段：官方 TimeOfDayController.AtNight 为真算夜里（22:00 到次日 6:00：反编译源里的 19 / 5 只是字段初值，
+    /// 官方预制体的序列化值是 22 和 6，见 SkyIslandNight 的注释）。三张 Mod 图判夜走 SkyIslandNight（计划 6.7）。</summary>
     internal enum BestiaryWhen { Any, Day, Night }
 
     /// <summary>天气条件：读官方 WeatherManager.GetWeather()（含强制天气）。冬天下雪代替下雨，雨雪都算 Wet；换算见 BestiaryRules.WeatherOf。</summary>
@@ -42,6 +48,34 @@ namespace BossRush
         Caller = 16,
     }
 
+    /// <summary>
+    /// 自制身体的运动原型（计划第 7 节「招牌怪物」，身体在 Bestiary/Body/）；None 表示用官方模型。
+    /// 巢穴主用前五种（官方 AI 停用）；事件家族（赤月夜弹跳团、斥候悬浮）也可以写 body，官方 AI 照常，身体只画外形。
+    /// Swarm（群飞）是一团小飞物：养蜂鸭放出来的蜂群由特效库按它画（BestiaryFxSwarm）；走法是群飞的家族（岚雀群 / 星屑萤群，PC2）
+    /// 也可以写 swarm 身体，由 BestiaryBody 的 Swarm 原型画（同一套绕转），官方 AI 照常。
+    /// </summary>
+    internal enum BestiaryBodyKind { None = 0, Bounce, Segmented, Float, Burrow, Stack, Swarm }
+
+    /// <summary>
+    /// 巢穴点位（计划 6.2）：官方子场景 ID + 坐标，坐标离线取自 Assets/SpawnPoints 的开阔刷点，写死。
+    /// 三张 Mod 图（计划 6.7）的 Scene 写场景包里那张场景的名字（TidegateRaid / LastShiftYardRaid / SkyIslandRaid），坐标离线取自各图导航网格。
+    /// </summary>
+    internal sealed class BestiaryLairSite
+    {
+        internal string Id, Scene;
+        internal float X, Y, Z, Radius;
+    }
+
+    /// <summary>
+    /// 天空岛的固定出没点（计划 6.7）：浮岛之间不连通，环带取点大多落在空处，野生家族按岛写固定点、走近才刷（照巢穴的做法），不走环带。
+    /// 坐标离线取自 ArtSource/SkyIsland 的导航网格（从出生点走得到的那一片、离岸边与居民留余地），写死；Island 是 layout.json 的岛 id。
+    /// </summary>
+    internal sealed class BestiaryHauntSite
+    {
+        internal string Id, Island;
+        internal float X, Y, Z;
+    }
+
     internal sealed class BestiaryBiome
     {
         internal string Id, Scene, NameCN, NameEN;
@@ -61,8 +95,18 @@ namespace BossRush
         internal float RingMin, RingMax;
         /// <summary>没交手（满血）的跑出这么远、持续 RecallHoldSeconds 就收回。</summary>
         internal float RecallDistance;
+        /// <summary>岚潮后（世界阶段 1，按开图快照）同时存活上限加几只、掉落预算换成几只（计划 6.1、名册与经济表 3.5；StormSurgeRules.AliveCapOf / LootBudgetOf）。</summary>
+        internal int SurgeAliveBonus, SurgeLootBudget;
 
         internal bool Wired { get { return AliveCap > 0; } }
+
+        /// <summary>这张图的巢穴（1–2 处，巢穴主是本群系 slot 为 lair 的那个家族）。</summary>
+        internal readonly List<BestiaryLairSite> Lairs = new List<BestiaryLairSite>();
+
+        /// <summary>固定出没点（只有天空岛写，见 BestiaryCatalog.HauntOnlyBiome）：有的话这张图不走环带，刷点只认这些点，环的内外圈当走近触发带。</summary>
+        internal readonly List<BestiaryHauntSite> Haunts = new List<BestiaryHauntSite>();
+
+        internal bool UsesHaunts { get { return Haunts.Count > 0; } }
     }
 
     internal sealed class BestiaryOutfitPiece
@@ -98,17 +142,43 @@ namespace BossRush
         internal int PackMin, PackMax;
         /// <summary>专属招式 id（BestiaryAbilityRules.Catalog）：每个家族一条、互不重复（必填）。</summary>
         internal string Ability;
+        /// <summary>走法 id（BestiaryMechanicRules.Gaits）；数据表不写按步兵。</summary>
+        internal string Gait = BestiaryMechanicRules.DefaultGait;
+        /// <summary>被动词条 id（BestiaryMechanicRules.Affixes），0–MaxAffixes 条、不重复。</summary>
+        internal readonly List<string> Affixes = new List<string>();
+        /// <summary>巢穴主的运动原型（只给 lair，必填）。</summary>
+        internal BestiaryBodyKind Body;
 
         internal string NameKey { get { return BestiaryCatalog.NameKeyPrefix + Id; } }
 
         internal bool Has(BestiaryTrait trait) { return (Traits & trait) != 0; }
+
+        /// <summary>
+        /// 这一趟换一条招式的副本（风痕按群系借招，PC2：BestiaryRaid 构造时换进本趟家族表）。其余字段同一份，列表共用（只读）；
+        /// 数据表与图鉴仍读原件。
+        /// </summary>
+        internal BestiaryFamily WithAbility(string ability)
+        {
+            var copy = (BestiaryFamily)MemberwiseClone();
+            copy.Ability = ability;
+            return copy;
+        }
+    }
+
+    /// <summary>岚潮后挑家族时先按天气掷是不是岚染（计划 6.1 Q1；数据表 stormVariant，StormSurgeRules.StormChance 读）。</summary>
+    internal sealed class BestiaryStormRatios
+    {
+        internal float Clear, Wet, Storm;
     }
 
     internal sealed class BestiaryCatalogData
     {
         internal int SchemaVersion;
+        internal readonly BestiaryStormRatios StormRatios = new BestiaryStormRatios();
         internal readonly List<BestiaryBiome> Biomes = new List<BestiaryBiome>();
         internal readonly List<BestiaryFamily> Families = new List<BestiaryFamily>();
+        /// <summary>小动物（P9，单列在 critters 数组里，不是家族；见 Bestiary/Critters/BestiaryCritterCatalog.cs）。</summary>
+        internal readonly List<BestiaryCritter> Critters = new List<BestiaryCritter>();
 
         internal BestiaryBiome BiomeForScene(string sceneId)
         {
@@ -139,12 +209,27 @@ namespace BossRush
         internal const int SchemaVersion = 1;
         /// <summary>家族的官方 nameKey 前缀：血条名与官方击杀计数 Count/Kills/{nameKey} 都用它。</summary>
         internal const string NameKeyPrefix = "BossRush_Bestiary_";
+        /// <summary>全图共用的事件家族写的 biome（斥候无人机 all_scout_drone）；只许事件槽位。</summary>
+        internal const string SharedBiome = "all";
+        /// <summary>群飞走法的 id（BestiaryMechanicRules.Gaits）：这种走法的家族可以写 swarm 身体（PC2）。</summary>
+        internal const string SwarmGait = "swarm";
         /// <summary>同时存活上限的硬顶：数据表写得再大也不超过它（性能上限之外再兜一层）。</summary>
         internal const int MaxAliveCap = 12;
         /// <summary>精英最多带几个手下；精英加满编手下不能超过群系的同时存活上限。</summary>
         internal const int MaxPack = 3;
         /// <summary>经验倍率上限（稀有 3 倍、精英 2 倍是现行值）。</summary>
         internal const float MaxExp = 5f;
+        /// <summary>每张图的巢穴处数上限（计划 6.2：1–2 处）与巢穴半径范围（米）。</summary>
+        internal const int MaxLairsPerBiome = 2;
+        internal const float MinLairRadius = 10f, MaxLairRadius = 30f;
+        /// <summary>岚潮后同时存活最多加几只（名册与经济表 3.5：各图 +2、风暴区 +3）。</summary>
+        internal const int MaxSurgeAliveBonus = 3;
+        /// <summary>
+        /// 只认固定出没点、不走环带的群系（计划 6.7）：天空岛只有 4 个家族、没有精英，浮岛之间不连通；
+        /// 结构校验给它单列这一条规则（ValidateHaunts），不整体放宽别的群系。
+        /// </summary>
+        internal const string HauntOnlyBiome = "SkyIsland";
+        internal const int MaxHauntsPerBiome = 32;
 
         // ---------------- 解析 ----------------
 
@@ -157,6 +242,11 @@ namespace BossRush
             {
                 var result = new BestiaryCatalogData { SchemaVersion = root.GetInt("schemaVersion", 0) };
                 if (result.SchemaVersion != SchemaVersion) { error = "schemaVersion=" + result.SchemaVersion; return false; }
+                BossRushJsonValue storm = root.GetObject("stormVariant");
+                if (storm == null) { error = "stormVariant"; return false; }
+                result.StormRatios.Clear = storm.GetFloat("clear", -1f);
+                result.StormRatios.Wet = storm.GetFloat("wet", -1f);
+                result.StormRatios.Storm = storm.GetFloat("storm", -1f);
                 foreach (BossRushJsonValue b in root.GetArray("biomes"))
                 {
                     var biome = new BestiaryBiome
@@ -176,8 +266,22 @@ namespace BossRush
                         biome.RingMin = ambient.GetFloat("ringMin", 0f);
                         biome.RingMax = ambient.GetFloat("ringMax", 0f);
                         biome.RecallDistance = ambient.GetFloat("recallDistance", 0f);
+                        biome.SurgeAliveBonus = ambient.GetInt("surgeAliveBonus", -1);
+                        biome.SurgeLootBudget = ambient.GetInt("surgeLootBudget", -1);
                         if (biome.AliveCap <= 0) { error = "ambient.aliveCap: " + biome.Id; return false; }
                     }
+                    foreach (BossRushJsonValue l in b.GetArray("lairs"))
+                        biome.Lairs.Add(new BestiaryLairSite
+                        {
+                            Id = l.GetString("id", null), Scene = l.GetString("scene", null),
+                            X = l.GetFloat("x", float.NaN), Y = l.GetFloat("y", float.NaN), Z = l.GetFloat("z", float.NaN), Radius = l.GetFloat("radius", 0f),
+                        });
+                    foreach (BossRushJsonValue h in b.GetArray("haunts"))
+                        biome.Haunts.Add(new BestiaryHauntSite
+                        {
+                            Id = h.GetString("id", null), Island = h.GetString("island", null),
+                            X = h.GetFloat("x", float.NaN), Y = h.GetFloat("y", float.NaN), Z = h.GetFloat("z", float.NaN),
+                        });
                     result.Biomes.Add(biome);
                 }
                 foreach (BossRushJsonValue f in root.GetArray("families"))
@@ -219,8 +323,12 @@ namespace BossRush
                         if (string.IsNullOrEmpty(family.PackFamily)) { error = "pack.family: " + family.Id; return false; }
                     }
                     family.Ability = f.GetString("ability", null);
+                    family.Gait = f.GetString("gait", BestiaryMechanicRules.DefaultGait);
+                    foreach (BossRushJsonValue v in f.GetArray("affixes")) family.Affixes.Add(v != null ? v.AsString(null) : null);
+                    if (!TryParseBody(f.GetString("body", "none"), out family.Body)) { error = "body: " + family.Id; return false; }
                     result.Families.Add(family);
                 }
+                if (!TryParseCritters(root, result, out error)) return false;
                 string invalid = Validate(result);
                 if (invalid != null) { error = invalid; return false; }
                 data = result;
@@ -244,7 +352,24 @@ namespace BossRush
                 case "rare": slot = BestiarySlot.Rare; return true;
                 case "elite": slot = BestiarySlot.Elite; return true;
                 case "lair": slot = BestiarySlot.Lair; return true;
+                case "event": slot = BestiarySlot.Event; return true;
+                case "mimic": slot = BestiarySlot.Mimic; return true;
                 default: slot = BestiarySlot.Common; return false;
+            }
+        }
+
+        private static bool TryParseBody(string text, out BestiaryBodyKind body)
+        {
+            switch (text)
+            {
+                case "none": body = BestiaryBodyKind.None; return true;
+                case "bounce": body = BestiaryBodyKind.Bounce; return true;
+                case "segmented": body = BestiaryBodyKind.Segmented; return true;
+                case "float": body = BestiaryBodyKind.Float; return true;
+                case "burrow": body = BestiaryBodyKind.Burrow; return true;
+                case "stack": body = BestiaryBodyKind.Stack; return true;
+                case "swarm": body = BestiaryBodyKind.Swarm; return true;
+                default: body = BestiaryBodyKind.None; return false;
             }
         }
 
@@ -293,19 +418,30 @@ namespace BossRush
                 if (string.IsNullOrEmpty(b.Id) || !biomeIds.Add(b.Id)) return "biome id 缺失或重复: " + b.Id;
                 if (string.IsNullOrEmpty(b.Scene) || string.IsNullOrEmpty(b.NameCN) || string.IsNullOrEmpty(b.NameEN)) return "biome 缺场景或名字: " + b.Id;
                 if (!b.Wired) continue;
-                if (!b.Official) return "Mod 图走各自的刷怪器，环带刷怪先只接官方图: " + b.Id;
+                // 三张 Mod 图（计划 6.7）：潮闸镇、末班编组站和官方图走同一套环带规则；天空岛只认固定出没点（ValidateHaunts 单列），
+                // 环的内外圈当走近触发带、收回距离照用，所以这几条范围对它一样成立。
                 if (b.AliveCap > MaxAliveCap || b.NearbyHostileCap <= 0) return "biome 存活上限或附近敌对上限不合法: " + b.Id;
                 if (b.SpawnInterval < 1f || b.FirstDelay < 0f || b.LootBudget < 0) return "biome 刷怪间隔、首次延迟或掉落预算不合法: " + b.Id;
                 // 刷怪环：不近于官方刷怪根的 25 m；收回距离在环外、且不超过官方 100 m 距离休眠（百兽志怪不会在官方本该休眠的地方还醒着）。
                 if (b.RingMin < BestiaryRules.OfficialMinSpawnDistance || b.RingMax <= b.RingMin
                     || b.RecallDistance <= b.RingMax || b.RecallDistance > BestiaryRules.SleepDistance)
                     return "biome 刷怪环或收回距离不合法: " + b.Id;
+                // 岚潮后：只加 0–3 只（加完仍由 StormSurgeRules.AliveCapOf 夹在硬顶 12 以内）；掉落预算只增不减
+                // （计划 6.1：都在 BestiaryCeiling 之下，不放宽性能上限）。
+                if (b.SurgeAliveBonus < 0 || b.SurgeAliveBonus > MaxSurgeAliveBonus) return "biome 岚潮后同时存活加成不合法: " + b.Id;
+                if (b.SurgeLootBudget < b.LootBudget) return "biome 岚潮后掉落预算不能少于翻转前: " + b.Id;
             }
+            BestiaryStormRatios r = data.StormRatios;
+            if (!(r.Clear >= StormSurgeRules.ClearMin && r.Clear <= StormSurgeRules.ClearMax) || !(r.Wet >= StormSurgeRules.WetMin && r.Wet <= StormSurgeRules.WetMax)
+                || r.Storm != 1f || r.Clear > r.Wet)
+                return "stormVariant 岚染比例超出范围（晴约三成、雨雪约五成、暴风全是）";
             var familyIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (BestiaryFamily f in data.Families)
             {
                 if (string.IsNullOrEmpty(f.Id) || !familyIds.Add(f.Id)) return "family id 缺失或重复: " + f.Id;
-                if (!biomeIds.Contains(f.Biome ?? string.Empty)) return "family 的群系不存在: " + f.Id;
+                // 全图共用的事件家族（斥候无人机）写 biome "all"：只许事件槽位，每张接入的图都会把它加进本趟家族表（BestiaryRaidEvents）。
+                bool shared = string.Equals(f.Biome, SharedBiome, StringComparison.Ordinal);
+                if (shared ? f.Slot != BestiarySlot.Event : !biomeIds.Contains(f.Biome ?? string.Empty)) return "family 的群系不存在: " + f.Id;
                 if (string.IsNullOrEmpty(f.NameCN) || string.IsNullOrEmpty(f.NameEN)) return "family 缺名字: " + f.Id;
                 if (f.Bases.Count == 0 || string.IsNullOrEmpty(f.Team)) return "family 缺底模或阵营: " + f.Id;
                 var bases = new HashSet<string>(StringComparer.Ordinal);
@@ -323,6 +459,14 @@ namespace BossRush
             }
             string abilities = ValidateAbilities(data);
             if (abilities != null) return abilities;
+            string mechanics = ValidateMechanics(data);
+            if (mechanics != null) return mechanics;
+            string lairs = ValidateLairs(data);
+            if (lairs != null) return lairs;
+            string haunts = ValidateHaunts(data);
+            if (haunts != null) return haunts;
+            string critters = ValidateCritters(data);
+            if (critters != null) return critters;
             // 普通槽位是一切的底：接入的群系至少要有一种普通家族，夜里、坏天气里没有对应家族时也有东西刷。
             foreach (BestiaryBiome b in data.Biomes)
             {
@@ -338,7 +482,15 @@ namespace BossRush
         /// <summary>槽位、天气、稀有、经验、习性、猎物与手下的交叉校验。</summary>
         private static string ValidateSlotAndTraits(BestiaryCatalogData data, BestiaryFamily f)
         {
-            if (f.Slot == BestiarySlot.Lair) return "巢穴主（招牌怪物）还没接入: " + f.Id;
+            // 巢穴主：身体自制（五种运动原型之一）；其它槽位只有事件家族能写 body（官方 AI 照常，身体只画外形）；群飞身体不给巢穴主。
+            // 走法是群飞的家族（PC2）也能写群飞身体；群飞身体只给群飞走法（事件家族除外）。
+            bool swarmBody = f.Body == BestiaryBodyKind.Swarm && string.Equals(f.Gait, SwarmGait, StringComparison.Ordinal);
+            if (f.Slot == BestiarySlot.Lair ? f.Body == BestiaryBodyKind.None || f.Body == BestiaryBodyKind.Swarm
+                : f.Body != BestiaryBodyKind.None && f.Slot != BestiarySlot.Event && !swarmBody)
+                return "body 只给巢穴主与事件家族（群飞走法的家族可写 swarm），巢穴主必须写 body: " + f.Id;
+            // 拟态（P11）：走法必须是 mimic，反过来 mimic 走法也只给拟态；不挑时段（装成箱子一直在）。
+            if ((f.Slot == BestiarySlot.Mimic) != string.Equals(f.Gait, "mimic", StringComparison.Ordinal)) return "拟态槽位与 mimic 走法必须一起写: " + f.Id;
+            if (f.Slot == BestiarySlot.Mimic && f.When != BestiaryWhen.Any) return "拟态 when 必须是 any: " + f.Id;
             if (f.Slot == BestiarySlot.Night && f.When != BestiaryWhen.Night) return "夜行家族 when 必须是 night: " + f.Id;
             if (f.Slot == BestiarySlot.Weather && f.Weather == BestiaryWeather.Any) return "天气家族必须写 weather: " + f.Id;
             if (f.Weather != BestiaryWeather.Any && f.Slot != BestiarySlot.Weather && f.Slot != BestiarySlot.Rare) return "只有天气与稀有家族能写 weather: " + f.Id;
@@ -358,7 +510,8 @@ namespace BossRush
                     || !string.Equals(target.Biome, f.Biome, StringComparison.Ordinal) || string.Equals(target.Team, f.Team, StringComparison.Ordinal))
                     return "prey 必须是同群系、阵营不同的其它家族且不重复: " + f.Id + " → " + id;
             }
-            if ((f.Slot == BestiarySlot.Elite) != (f.PackFamily != null)) return "pack 只给精英，精英必须带 pack: " + f.Id;
+            bool leads = f.Slot == BestiarySlot.Elite || f.Slot == BestiarySlot.Lair;
+            if (leads != (f.PackFamily != null)) return "pack 只给精英与巢穴主，两者必须带 pack: " + f.Id;
             if (f.PackFamily != null)
             {
                 BestiaryFamily follower = data.Family(f.PackFamily);
@@ -368,7 +521,7 @@ namespace BossRush
                 if (f.PackMin < 1 || f.PackMax < f.PackMin || f.PackMax > MaxPack) return "pack 只数不合法: " + f.Id;
                 BestiaryBiome biome = null;
                 foreach (BestiaryBiome b in data.Biomes) if (string.Equals(b.Id, f.Biome, StringComparison.Ordinal)) biome = b;
-                if (biome != null && biome.Wired && f.PackMax + 1 > biome.AliveCap) return "精英加满编手下超过群系同时存活上限: " + f.Id;
+                if (biome != null && biome.Wired && f.PackMax + 1 > biome.AliveCap) return "精英 / 巢穴主加满编手下超过群系同时存活上限: " + f.Id;
             }
             else if (f.PackMin != 0 || f.PackMax != 0) return "没有 pack.family 却写了只数: " + f.Id;
             return null;
@@ -391,6 +544,97 @@ namespace BossRush
             return null;
         }
 
+        /// <summary>
+        /// 巢穴（计划 6.2）：每个群系至多一个巢穴主；有巢穴点位的群系必须有巢穴主；点位 1–2 处、id 全表唯一、写了子场景与坐标、半径在范围里。
+        /// 巢穴主的身体自制、官方 AI 停用，招式只能用不靠官方移动的几类（不冲撞、不伏击、不闪现、不号令、不照明、不狂暴）。
+        /// </summary>
+        private static string ValidateLairs(BestiaryCatalogData data)
+        {
+            var siteIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BestiaryBiome b in data.Biomes)
+            {
+                int bosses = 0;
+                foreach (BestiaryFamily f in data.Families)
+                    if (f.Slot == BestiarySlot.Lair && string.Equals(f.Biome, b.Id, StringComparison.Ordinal)) bosses++;
+                if (bosses > 1) return "一个群系至多一个巢穴主: " + b.Id;
+                if (b.Lairs.Count > MaxLairsPerBiome) return "巢穴每图至多 " + MaxLairsPerBiome + " 处: " + b.Id;
+                if (b.Lairs.Count > 0 && bosses == 0) return "有巢穴点位却没有巢穴主: " + b.Id;
+                foreach (BestiaryLairSite s in b.Lairs)
+                {
+                    if (string.IsNullOrEmpty(s.Id) || !siteIds.Add(s.Id)) return "巢穴 id 缺失或重复: " + b.Id + " → " + s.Id;
+                    if (string.IsNullOrEmpty(s.Scene)) return "巢穴缺子场景: " + s.Id;
+                    if (float.IsNaN(s.X) || float.IsNaN(s.Y) || float.IsNaN(s.Z)) return "巢穴缺坐标: " + s.Id;
+                    if (s.Radius < MinLairRadius || s.Radius > MaxLairRadius) return "巢穴半径不合法: " + s.Id;
+                }
+            }
+            foreach (BestiaryFamily f in data.Families)
+            {
+                if (f.Slot != BestiarySlot.Lair) continue;
+                BestiaryAbility a = BestiaryAbilityRules.Find(f.Ability);
+                if (a == null) continue;
+                switch (a.Kind)
+                {
+                    case BestiaryAbilityKind.Rush:
+                    case BestiaryAbilityKind.Ambush:
+                    case BestiaryAbilityKind.Blink:
+                    case BestiaryAbilityKind.Command:
+                    case BestiaryAbilityKind.Flare:
+                    case BestiaryAbilityKind.Frenzy:
+                        return "巢穴主的身体自制，招式不能靠官方移动或号令: " + f.Id + " → " + a.Id;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 固定出没点（计划 6.7，天空岛单列的一条规则）：只有 HauntOnlyBiome 能写；它不是官方图，接入时必须写（它不走环带，没有点就一只也刷不出）；
+        /// 至多 MaxHauntsPerBiome 处，id 全表唯一（也不和巢穴点同名），写了岛与坐标。别的群系（含潮闸镇、末班编组站）一处都不许写。
+        /// </summary>
+        private static string ValidateHaunts(BestiaryCatalogData data)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BestiaryBiome b in data.Biomes)
+                foreach (BestiaryLairSite s in b.Lairs)
+                    if (!string.IsNullOrEmpty(s.Id)) ids.Add(s.Id);
+            foreach (BestiaryBiome b in data.Biomes)
+            {
+                if (!string.Equals(b.Id, HauntOnlyBiome, StringComparison.Ordinal))
+                {
+                    if (b.Haunts.Count > 0) return "固定出没点只给天空岛，别的图走环带: " + b.Id;
+                    continue;
+                }
+                if (b.Official) return "只认固定出没点的群系不能是官方图: " + b.Id;
+                if (b.Wired && b.Haunts.Count == 0) return "天空岛不走环带，接入时必须写固定出没点: " + b.Id;
+                if (b.Haunts.Count > MaxHauntsPerBiome) return "固定出没点每图至多 " + MaxHauntsPerBiome + " 处: " + b.Id;
+                foreach (BestiaryHauntSite h in b.Haunts)
+                {
+                    if (string.IsNullOrEmpty(h.Id) || !ids.Add(h.Id)) return "出没点 id 缺失或重复: " + b.Id + " → " + h.Id;
+                    if (string.IsNullOrEmpty(h.Island)) return "出没点缺岛: " + h.Id;
+                    if (float.IsNaN(h.X) || float.IsNaN(h.Y) || float.IsNaN(h.Z)) return "出没点缺坐标: " + h.Id;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>机制库两张表自身合法；每个家族的走法、词条都在表里，词条不重复、不超过 MaxAffixes 条。</summary>
+        private static string ValidateMechanics(BestiaryCatalogData data)
+        {
+            string table = BestiaryMechanicRules.ValidateTables();
+            if (table != null) return table;
+            foreach (BestiaryFamily f in data.Families)
+            {
+                if (BestiaryMechanicRules.FindGait(f.Gait) == null) return "gait 不在走法表里: " + f.Id + " → " + f.Gait;
+                if (f.Affixes.Count > BestiaryMechanicRules.MaxAffixes) return "affixes 最多 " + BestiaryMechanicRules.MaxAffixes + " 条: " + f.Id;
+                for (int i = 0; i < f.Affixes.Count; i++)
+                {
+                    if (BestiaryMechanicRules.FindAffix(f.Affixes[i]) == null) return "affixes 不在词条表里: " + f.Id + " → " + f.Affixes[i];
+                    for (int j = 0; j < i; j++)
+                        if (string.Equals(f.Affixes[i], f.Affixes[j], StringComparison.Ordinal)) return "affixes 重复: " + f.Id;
+                }
+            }
+            return null;
+        }
+
         // ---------------- 规范文本（回归比对 JSON 与兜底） ----------------
 
         internal static string Describe(BestiaryCatalogData d)
@@ -398,6 +642,8 @@ namespace BossRush
             var sb = new StringBuilder();
             CultureInfo c = CultureInfo.InvariantCulture;
             sb.Append("schema=").Append(d.SchemaVersion).Append('\n');
+            sb.Append("stormVariant ").Append(d.StormRatios.Clear.ToString("R", c)).Append('|').Append(d.StormRatios.Wet.ToString("R", c))
+                .Append('|').Append(d.StormRatios.Storm.ToString("R", c)).Append('\n');
             foreach (BestiaryBiome b in d.Biomes)
             {
                 sb.Append("biome ").Append(b.Id).Append('|').Append(b.Scene).Append('|').Append(b.Order).Append('|').Append(b.Tier)
@@ -406,7 +652,14 @@ namespace BossRush
                     sb.Append("|ambient ").Append(b.AliveCap).Append('|').Append(b.NearbyHostileCap)
                         .Append('|').Append(b.SpawnInterval.ToString("R", c)).Append('|').Append(b.FirstDelay.ToString("R", c))
                         .Append('|').Append(b.RingMin.ToString("R", c)).Append('|').Append(b.RingMax.ToString("R", c))
-                        .Append('|').Append(b.RecallDistance.ToString("R", c)).Append('|').Append(b.LootBudget);
+                        .Append('|').Append(b.RecallDistance.ToString("R", c)).Append('|').Append(b.LootBudget)
+                        .Append("|surge +").Append(b.SurgeAliveBonus).Append('|').Append(b.SurgeLootBudget);
+                foreach (BestiaryLairSite s in b.Lairs)
+                    sb.Append("|lair ").Append(s.Id).Append('@').Append(s.Scene).Append(':').Append(s.X.ToString("R", c)).Append(',')
+                        .Append(s.Y.ToString("R", c)).Append(',').Append(s.Z.ToString("R", c)).Append(" r").Append(s.Radius.ToString("R", c));
+                foreach (BestiaryHauntSite h in b.Haunts)
+                    sb.Append("|haunt ").Append(h.Id).Append('@').Append(h.Island).Append(':').Append(h.X.ToString("R", c)).Append(',')
+                        .Append(h.Y.ToString("R", c)).Append(',').Append(h.Z.ToString("R", c));
                 sb.Append('\n');
             }
             foreach (BestiaryFamily f in d.Families)
@@ -423,9 +676,11 @@ namespace BossRush
                     .Append("|chance ").Append(f.Chance.ToString("R", c)).Append("|exp ").Append(f.Exp.ToString("R", c))
                     .Append("|traits ").Append(f.Traits).Append("|prey ").Append(string.Join(",", f.Prey.ToArray()))
                     .Append("|pack ").Append(f.PackFamily).Append(':').Append(f.PackMin).Append('-').Append(f.PackMax)
-                    .Append("|ability ").Append(f.Ability);
+                    .Append("|ability ").Append(f.Ability).Append("|gait ").Append(f.Gait)
+                    .Append("|affixes ").Append(string.Join(",", f.Affixes.ToArray())).Append("|body ").Append(f.Body);
                 sb.Append('\n');
             }
+            DescribeCritters(d, sb, c);
             return sb.ToString();
         }
     }

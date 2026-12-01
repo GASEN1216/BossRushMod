@@ -7,7 +7,8 @@ DebugAndTools/BestiaryTestGuideJudges.cs 测；提示条显隐的语义由 Persi
 
 1. 引导、判据、共用提示条、F3 区四份文件整份只在 Dev 构建；判据文件不引用 Unity 与游戏类型（夹具才能直接编它）。
 2. 剧本覆盖判据的每一项、每项只出现一次，标题 / 做什么 / 预期都中英双语；用例号形如 01a / 08、按用例号排序（] / [ 键按数组翻页），
-   对得上 GameplayCoverage.json 的 M_BESTIARY 人工步骤，每条人工步骤都有剧本项；人工步骤里写的结束汇总
+   对得上 GameplayCoverage.json 的 M_BESTIARY 人工步骤，每条人工步骤都有剧本项（AUTOTEST_ONLY 里登记的除外：它们只由百兽志全自动
+   验收覆盖，必须在 Assets/Data/BestiaryAutotest.json 的覆盖表里是 auto / shot 行，且引导剧本里没有它）；人工步骤里写的结束汇总
    `GUIDE_SUMMARY pass=<N>` 的 N 等于剧本项数。判据的 switch 每一项都有分支。
 3. 热键门控只有一份：引导与录制模式的 HandleKeys 都先过 DevStepOverlay.HotkeysAllowed，两边不再各写一套输入判断；
    共用门控仍含暂停、时间暂停、模态、官方输入禁用、两种文本框焦点。录制模式开着时引导不显示、不吃热键。
@@ -17,7 +18,9 @@ DebugAndTools/BestiaryTestGuideJudges.cs 测；提示条显隐的语义由 Persi
    引导开始时设成判据里的 GuideLootBudget（先存旧值）、引导销毁时还原。Dev 场景（DevScenario，07a–07h 让百兽志按夜里 /
    雨雪天户外 / 稀有必在 / 精英先刷挑家族）同样只有三处赋值：模块默认值 None、换项时按纯函数 ScenarioFor 设、引导销毁时还原；
    开引导时先存旧值再进第一项。
-6. F3 区只有一个按钮，开引导、结束引导都经它；调用点把 close 传进去（开引导时关掉菜单）。
+6. F3 区的验收按钮只有两个（全自动一个、人工引导一个，开引导、结束引导都经后者）；调用点把 close 传进去（开引导时关掉菜单）。
+   6b. 两个验收按钮下面挂测试工具 BuildTestKit（owner 2026-12-01）：四个按钮，发东西经动态注册表 + 官方 SendToPlayer、按号段整段发，
+   刷怪只走 DevSpawnFamily（照挡上限），不碰全自动与引导的入口。
 7. 百兽志出击状态里给引导用的只读访问器都在 #if BOSSRUSH_DEV 里。快照的每个字段都有人填，判据读到的不会是没人写的默认值：
    填的地方有三处，任一处填了就算——引导的 Observe、BestiaryRaid.DevObserve（刷怪、槽位）、BestiaryEcology.DevObserve（带队与习性
    次数）；生态那份只有在 BestiaryRaid.DevObserve 或引导的 Observe 里被调到时才算数。别的图张数（OtherBiomesSeen）由引导在
@@ -48,6 +51,61 @@ MODULE = "Bestiary/BestiaryRuntimeModule.cs"
 HUD_GUARD = "tests/PersistentHudVisibilityGuard.py"
 FIXTURE = "tests/fixtures/BestiaryRules/BestiaryRules.csproj"
 COVERAGE = "Assets/Data/GameplayCoverage.json"
+AUTOTEST_TABLE = "Assets/Data/BestiaryAutotest.json"
+# 不进验收引导、只由百兽志全自动验收覆盖的人工项（编号 → 理由）。各包加自己的项时在这里补一行。
+AUTOTEST_ONLY = {
+    # PC3 群系武器与两件套：要发武器进背包、换手、换头甲、临时强制天气并按原样换回，引导只读不发物品不换装，交给全自动。
+    "M_BESTIARY_09": "PC3 群系武器特性：全自动 BEST_AUTO_PC3_WEAPON_* 把每把拿到手上、经官方受击入口打家族怪并读回特性、命中与击杀反馈，BEST_AUTO_PC3_FEEL 核 27 次打击感",
+    "M_BESTIARY_10": "PC3 两件套条件效果：全自动 BEST_AUTO_PC3_SET_* 把 18 套逐一插进头甲槽、读回常驻与条件修饰、插回原件后核摘干净",
+    "M_BESTIARY_11": "P1 百兽志统计的存档往返：要在专用测试档上写入、读回、换回，引导只读不碰存档，交给全自动 BEST_AUTO_P1_LEDGER_*",
+    "M_BESTIARY_12": "P1 图鉴百兽志页签：开面板、切页签、截图由全自动 BEST_AUTO_P1_TAB 做，立绘缺图由 BEST_AUTO_P1_PORTRAITS 判红",
+    "M_BESTIARY_31": "P3 物品注册、名字与说明、品质价值标签：全自动 BEST_AUTO_P3_ITEMS / _EN 逐件核，不用人看",
+    "M_BESTIARY_32": "P3 每类物品各一件进背包：要写背包并由收尾收回，引导只读不碰背包，交给全自动 BEST_AUTO_P3_GIVE",
+    "M_BESTIARY_33": "P3 打倒家族怪掉材料：全自动刷怪、打倒并按名册范围核地上的掉落（BEST_AUTO_P3_DROP_*），引导不刷怪",
+    "M_BESTIARY_34": "P3 配方注册表与官方配方表：全自动 BEST_AUTO_P3_RECIPES 读表比对",
+    "M_BESTIARY_35": "P3 装备模型载入：全自动 BEST_AUTO_P3_GEAR_MODELS 读模型缓存，缺包判红",
+    # PC2 风痕、岚潮演出、岚染特效与天空岛群飞：要岚潮后暴风天（或在内存里切到岚潮后）、补刷风痕、打倒并收掉落，引导只读不刷怪不翻阶段。
+    "M_BESTIARY_36": "PC2 风痕刷出与借招：全自动 BEST_AUTO_P6_WINDSCAR（风暴区等岚潮的门自己刷）与 BEST_AUTO_PC2_GZ_WINDSCAR*（零号区补一只）核阵营、生命、图钉、换色与招式",
+    "M_BESTIARY_37": "PC2 风痕倒下：全自动打倒风痕，按实例 id 收倒下处新出现的掉落、核 3 个岚晶、击杀 +1、图钉摘掉、岚晶落地光",
+    "M_BESTIARY_38": "PC2 岚潮演出与岚染特效：要在内存里切到岚潮后、排演出、比对粒子与灯数，全自动 BEST_AUTO_PC2_TAINT_* / FX / SURGE 读计数核",
+    "M_BESTIARY_39": "PC2 天空岛群飞身体：全自动坐船进天空岛、各刷一群贴近，读回身体类型与团数（BEST_AUTO_PC2_SI_*）",
+    "M_BESTIARY_40": "PC2 画面合看：截图由全自动 BEST_AUTO_P6_WINDSCAR 与 BEST_AUTO_PC2_* 截好，owner 只看图，引导不另设一项",
+    "M_BESTIARY_41": "P4 旗帜点亮与发放：要在专用测试档上改击杀数、打到门槛、发旗再收回，引导只读不碰存档与背包，交给全自动 BEST_AUTO_P4_PRIME / LIGHT / RECLAIM",
+    "M_BESTIARY_42": "P4 页签「旗帜」一行：全自动 BEST_AUTO_P4_ROW 开详情读字与纯判据比对，版式随 BEST_AUTO_P1_TAB 截图",
+    "M_BESTIARY_43": "P4 点亮加成：全自动 BEST_AUTO_P4_BONUS 经官方受击入口打固定伤害比倍率，人眼看不出 15% 与 10%",
+    "M_BESTIARY_44": "P4 最爱礼物：全自动 BEST_AUTO_P4_GIFT 读礼物表并经 NPCGiftSystem 问反应与好感，引导不送礼",
+    # PC1 12 种消耗品：要经官方使用入口真用、改本趟内存与存档里的信物并按原样还原，引导只读不发物品，交给全自动。
+    "M_BESTIARY_45": "PC1 诱饵：全自动 BEST_AUTO_PC1_LURE 改写本趟稀有读数造出三种情形、经官方入口用并按同一个随机数核 70%，跑完写回",
+    "M_BESTIARY_46": "PC1 巢穴信物：要写专用测试档的待生效并在下一趟开图核巢穴主在家，全自动 BEST_AUTO_PC1_TOKEN_USE / _NEXT 做",
+    "M_BESTIARY_47": "PC1 三件免疫：全自动 BEST_AUTO_PC1_SALVE / _NEUTRALIZER / _HEAT 经真实施加入口核解除、免疫、到点后又会中招",
+    "M_BESTIARY_48": "PC1 绝缘贴与浮石粉：全自动 BEST_AUTO_PC1_INSULATE 比元素系数与真打掉血，_PUMICE 量下落速度，人眼看不出",
+    "M_BESTIARY_49": "PC1 道钉夹与引雷桩：全自动 BEST_AUTO_PC1_TRAP / _STAKE 判夹住与改劈并截图，引导不刷怪不发物品",
+    "M_BESTIARY_50": "PC1 草籽饵、蜂蜡烛、驱兽烟：全自动 BEST_AUTO_PC1_BAIT / _CANDLE / _SMOKE 判聚拢与赶开并截图",
+    # FX-B2 特效：要在主角前方演特效、挂空物体、比对新出现的粒子与灯、暂停横幅，引导只读不刷不演，交给全自动。
+    "M_BESTIARY_70": "FX-B2 巢穴主三拍、世界事件、Boss 登场、小动物与钓鱼、常驻特效与水墨横幅：全自动 BEST_AUTO_FXB2_* 演一次比对粒子与灯、挂上再收掉、真实玩法触发核计数 +1，并截图",
+    # P7 三张 Mod 图：引导只跟官方图的剧本走；这几项要照玩家入口进图、记巢穴信物、把主角放到巢穴带里，交给全自动。
+    "M_BESTIARY_71": "P7 潮闸镇进图：全自动 BEST_AUTO_P7_TG_ENTER 走竹筏交互进图并核百兽志认出这张图，引导不带人进 Mod 图",
+    "M_BESTIARY_72": "P7 潮闸镇第一只：全自动 BEST_AUTO_P7_TG_FIRST 读回上限、守备槽位与第一只的刷点来源",
+    "M_BESTIARY_73": "P7 潮闸镇巢穴：要先记巢穴信物、再把主角放到巢穴带里，全自动 BEST_AUTO_P7_TG_LAIR 做并截图",
+    "M_BESTIARY_74": "P7 末班编组站进图：全自动 BEST_AUTO_P7_LS_ENTER 从仓库区出击里经剪票处上车并核百兽志认出这张图",
+    "M_BESTIARY_75": "P7 末班编组站第一只：全自动 BEST_AUTO_P7_LS_FIRST 读回上限、守备槽位与第一只的刷点来源",
+    "M_BESTIARY_76": "P7 末班编组站巢穴：全自动 BEST_AUTO_P7_LS_LAIR 记信物、走近、核巢穴主与图钉并截图",
+    "M_BESTIARY_77": "P7 天空岛进图：全自动 BEST_AUTO_P7_SI_ENTER 走船点交互进图并核百兽志认出这张图",
+    "M_BESTIARY_78": "P7 天空岛第一只：全自动 BEST_AUTO_P7_SI_FIRST 核第一只来自固定出没点（天空岛不走环带）",
+    "M_BESTIARY_80": "FX-A 已有通用特效换手绘图：全自动 BEST_AUTO_FXA_FX_ONE / TWO 演一次、比对粒子与灯和手绘图并截起峰收三张，owner 只看图，引导不另设一项",
+    "M_BESTIARY_79": "P7 天空岛巢穴：全自动 BEST_AUTO_P7_SI_LAIR 记信物、走近、核巢穴主与图钉并截图",
+    # P10 Boss 进地图：引导只读不刷 Boss、不碰存档；在家要 30% 掷骰（女巫还要夜里、龙皇还要打倒过龙裔），交给全自动强制在家后核。
+    "M_BESTIARY_23": "P10 龙裔遗族进零号区：全自动 BEST_AUTO_P10_GZ_* 内存里强制在家，核开图图钉、地图版生成与子场景归属",
+    "M_BESTIARY_24": "P10 焚天龙皇进风暴区：全自动 BEST_AUTO_P10_SZ_* 强制在家后核图钉与地图版生成，引导不刷 Boss",
+    "M_BESTIARY_25": "P10 幽灵女巫进农场镇：全自动 BEST_AUTO_P10_FARM_* 强制在家（跳过夜里）后核图钉与地图版生成",
+    "M_BESTIARY_26": "P10 加强表与技能 ×2 保险：全自动读回 BaseValue 并经生产的受伤入口造伤害比倍率，人眼看不出系数",
+    "M_BESTIARY_27": "P10 专属掉落每日上限：要打倒 Boss、写每日上限记录再按快照换回，引导只读不碰存档，交给全自动",
+    "M_BESTIARY_28": "P10 竞技场 / 模式同名 Boss 不加强：全自动走随机事件那条路生成同名 Boss 并核标记、加强记录与结算",
+    "M_BESTIARY_29": "P10 Mod 图守备队加强：全自动 BEST_AUTO_P10_TG_* 进潮闸镇、走到沙首守备点读回加强记录",
+    "M_BESTIARY_30": "P10 跑完换回：每日上限记录与强制在家的还原由全自动 BEST_AUTO_P10_RESTORE 写入并读回核对",
+    # FX-B1 走法与被动词条特效：要在场上按编排演特效、建临时锚点并读粒子与灯数，引导只读不演特效。
+    "M_BESTIARY_60": "FX-B1 25 条走法 / 被动词条特效看图：全自动 BEST_AUTO_FXB1_* 逐条演一遍、核计数与粒子 / 灯数并截起、峰、收三帧，owner 只看拼图，引导不另设一项",
+}
 
 CJK = re.compile(r"[一-鿿]")
 STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
@@ -210,7 +268,19 @@ def main():
     cases = {"M_BESTIARY_" + i[:2] for i in ids}
     for case in sorted(cases - manual):
         errors.append("剧本用例 %s 在 %s 的 BESTIARY 人工步骤里不存在" % (case, COVERAGE))
-    for case in sorted(manual - cases):
+    autotest_rows = {}
+    for row in json.loads(raw(AUTOTEST_TABLE)).get("coverage", []):
+        autotest_rows[row.get("checklist")] = row.get("class")
+    for case, why in sorted(AUTOTEST_ONLY.items()):
+        if not why:
+            errors.append("AUTOTEST_ONLY 的 %s 没写理由" % case)
+        if case in cases:
+            errors.append("%s 已经有剧本项了，从 AUTOTEST_ONLY 里删掉" % case)
+        if case not in manual:
+            errors.append("AUTOTEST_ONLY 的 %s 不在 %s 的 BESTIARY 人工步骤里" % (case, COVERAGE))
+        if autotest_rows.get(case) not in ("auto", "shot"):
+            errors.append("AUTOTEST_ONLY 的 %s 要在 %s 的覆盖表里是 auto / shot 行（只由全自动覆盖）" % (case, AUTOTEST_TABLE))
+    for case in sorted(manual - cases - set(AUTOTEST_ONLY)):
         errors.append("人工步骤 %s 没有对应的剧本项" % case)
     if 'return "M_BESTIARY_" + Steps[step].Id;' not in guide:
         errors.append("日志与提示条的用例号要统一由 CaseId 拼成 M_BESTIARY_<项>")
@@ -308,16 +378,55 @@ def main():
         if token not in destroy:
             errors.append("引导销毁时缺 %s（还原掉落预算与 Dev 场景、销毁提示条、写汇总与本趟状态）" % token)
 
-    # 6. 一个按钮。
+    # 6. 两个按钮：全自动一个、需要人工的引导一个（owner 2026-11-30：「百兽志一个全自动验收、一个需要人工的，总共两个按钮」）。
     build = body_of(controls, "internal static void Build(Transform parent, ModBehaviour host, Action close, Action<string, bool> report)")
     if build is None:
         errors.append("%s 的 Build 要接 close（开引导时关掉 F3 菜单）" % CONTROLS)
     else:
-        if len(re.findall(r"\bButton\(", build)) != 1:
-            errors.append("F3 百兽志区只许一个按钮（owner 2026-11-30），现在 %d 个" % len(re.findall(r"\bButton\(", build)))
-        for token in ("BestiaryTestGuide.Begin(host)", "BestiaryTestGuide.End(host)", "close();"):
+        if len(re.findall(r"\bButton\(", build)) != 2:
+            errors.append("F3 百兽志区只许两个按钮（全自动一个、人工引导一个，owner 2026-11-30），现在 %d 个" % len(re.findall(r"\bButton\(", build)))
+        for token in ("F3GameplayValidationRunner.StartBestiaryAutotestFromPanel(host)", "F3GameplayValidationRunner.IsRunning",
+                      "BestiaryTestGuide.Begin(host)", "BestiaryTestGuide.End(host)", "close();"):
             if token not in build:
                 errors.append("F3 百兽志区的按钮缺 %s" % token)
+        auto_at, guard_at = build.find("StartBestiaryAutotestFromPanel"), build.find("F3GameplayValidationRunner.IsRunning")
+        end_at = build.find("BestiaryTestGuide.End(host)")
+        if guard_at < 0 or end_at < 0 or guard_at > end_at:
+            errors.append("人工引导按钮要先看全自动是不是正在跑（引导是它开的），再结束 / 开始引导")
+        if "BuildTestKit(panel.transform, host, report);" not in build:
+            errors.append("F3 百兽志区要在两个验收按钮下面挂测试工具 BuildTestKit（owner 2026-12-01：一键给装备、一键刷怪）")
+    # 6b. 测试工具（owner 2026-12-01）：四个按钮，发东西走动态注册表 + 官方 SendToPlayer，刷怪只走 DevSpawnFamily；
+    #     不碰全自动的会话与引导，不绕开存活 / 性能上限。
+    kit = body_of(controls, "private static void BuildTestKit(Transform parent, ModBehaviour host, Action<string, bool> report)")
+    if kit is None:
+        errors.append("%s 缺 BuildTestKit（测试工具：一键给装备、给物资、刷下一种、各刷一只）" % CONTROLS)
+    else:
+        if len(re.findall(r"\bButton\(", kit)) != 4:
+            errors.append("测试工具应是四个按钮（给装备、给物资、刷下一种、各刷一只），现在 %d 个" % len(re.findall(r"\bButton\(", kit)))
+        for token in ("GiveGear()", "GiveSupplies()", "SpawnNext(out message)", "StartSpawnEach(host, out message)"):
+            if token not in kit:
+                errors.append("测试工具缺 " + token)
+        for token in ("StartBestiaryAutotestFromPanel", "BestiaryTestGuide.Begin", "BestiaryTestGuide.End"):
+            if token in kit:
+                errors.append("测试工具不许碰验收入口 " + token + "（它不算验收）")
+    give = body_of(controls, "private static int GiveRange(int first, int kinds, int each, List<int> failed)") or ""
+    if "BossRushDynamicItemRegistry.EnsureRegistered(id)" not in give or "ItemUtilities.SendToPlayer(item);" not in give:
+        errors.append("测试工具发东西要先经 BossRushDynamicItemRegistry.EnsureRegistered，再走官方 ItemUtilities.SendToPlayer（背包满了进仓库）")
+    gear = body_of(controls, "private static string GiveGear()") or ""
+    if "GiveRange(BestiaryItemIds.EquipmentFirst, BestiaryItemIds.EquipmentCount, 1, failed)" not in gear:
+        errors.append("一键给装备要按 BestiaryItemIds.EquipmentFirst / EquipmentCount 整段发（本体 + 岚染 54 件），不写字面量")
+    for sig in ("private static bool SpawnNext(out string message)", "private static IEnumerator SpawnEachRoutine(BestiaryRaid raid)"):
+        spawn = body_of(controls, sig) or ""
+        if "raid.DevSpawnFamily(" not in spawn:
+            errors.append("%s 要走 BestiaryRaid.DevSpawnFamily（照挡存活上限、性能上限、冻结与在途）" % sig)
+        if re.search(r"\b(?:Spawn|SpawnFollower|CreateCharacterAsync)\s*\(", spawn.replace("DevSpawnFamily(", "")):
+            errors.append("%s 不许绕开 DevSpawnFamily 直接造角色" % sig)
+    auto_jump = body_of(guide, "internal bool AutoJump(string id)") or ""
+    if "StartStep(i);" not in auto_jump:
+        errors.append("全自动跳项要走 StartStep（与翻页同一条：换引导场景、清掉上一项的判定）")
+    auto_verdict = body_of(guide, "internal BestiaryGuideState AutoVerdict(out BestiaryGuideMark mark, out string caseId, out string reason)") or ""
+    if not auto_verdict or re.search(r"\b(marks|manual|live|index)\s*(\[[^\]]*\])?\s*=(?!=)", auto_verdict):
+        errors.append("全自动读结论（AutoVerdict）只读：不许改记录、判定与当前项")
     if "BestiaryDebugControls.Build(parent, host, close, report);" not in sources[CALLSITE]:
         errors.append("%s 要把 close 传给百兽志区" % CALLSITE)
 

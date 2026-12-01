@@ -153,6 +153,9 @@ namespace BossRush
                 spots.Add(new Spot { Marker = marker, Id = marker.name, Group = marker.parent != null ? marker.parent.name : "outer", Type = type, Quality = quality });
             }
             chiefSpot = FindSpot("bossSpawn");
+            // 百兽志（计划 6.7）：每个岗位标记是一处计划内的守备槽位，报进性能上限（和官方图同一条算法）；
+            // 守货岗的座位在 BuildSquads 里报，角色造出来后在 Spawn 里报。
+            foreach (Spot spot in spots) BestiaryRuntimeModule.RegisterModGarrisonSlot(spot.Marker.position, -1);
             CollectRoutes();
             BuildDevices();
             BuildSquads();
@@ -494,6 +497,9 @@ namespace BossRush
                 }
                 retained = true;
                 if (g.Squad != null) garrisonSpawned++; else if (TrainEscort(g)) trainSpawned++; else spawned++;
+                BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);
+                // 百兽志 P10：岚潮后正常出击里加强（Boss 按加强表、守备队员按官方杂兵公式；翻转前 O(1) 返回）。
+                StormSurgeMapBuff.OnModGarrison(created, g.Boss ? MapBossIds.LastShiftChief : null);
                 Debug.Log(LastShiftRaidScene.LogTag + " ENEMY_READY id=" + g.Id + " post=" + g.Post + " duty=" + (g.Duty ?? "-") + " preset=" + source.name
                     + " team=" + created.Team + " live=" + Live() + " spawned=" + spawned + "/" + population
                     + " train=" + TrainLive() + " trainSpawned=" + trainSpawned

@@ -28,6 +28,8 @@ namespace BossRush
         internal bool Verified;
         internal int Fails;
         internal float RetryAt;
+        /// <summary>环上兜底取到的（P7 读数：刷点来源记成「环上」，不是官方点位或守备槽位）。</summary>
+        internal bool Sampled;
     }
 
     internal sealed class BestiaryRoster
@@ -40,6 +42,8 @@ namespace BossRush
         internal readonly List<BestiaryPoint> Points = new List<BestiaryPoint>();
         /// <summary>刷点里来自官方（关卡设计的点位与官方角色出生位置）的、来自环上兜底取点的（F3 与 RAID_CLOSE 读数）。</summary>
         internal int OfficialPoints, SampledPoints;
+        /// <summary>Mod 图经登记入口报进来的守备槽位数与守备角色数（F3 与 RAID_CLOSE 读数）。</summary>
+        internal int GarrisonSlots, GarrisonCharacters;
 
         internal void Reset(LevelManager level)
         {
@@ -50,6 +54,8 @@ namespace BossRush
             Points.Clear();
             OfficialPoints = 0;
             SampledPoints = 0;
+            GarrisonSlots = 0;
+            GarrisonCharacters = 0;
         }
 
         /// <summary>官方距离休眠的半径（官方序列化默认 100 m；读不到时按默认）。</summary>
@@ -83,10 +89,38 @@ namespace BossRush
                 if (AddPoint(points.GetPoint(i), scene, false)) OfficialPoints++;
         }
 
+        /// <summary>
+        /// Mod 图登记入口（计划 6.7）：潮闸镇、末班编组站、天空岛的守备队由各自模块直接调官方 CreateCharacterAsync 造，不经官方刷怪根，
+        /// 而且走近才刷，开局数不出最挤处。各图开局把计划内的守备槽位一次报进来：槽位按「已经站着一个人」进性能上限，
+        /// 上限照样是这些槽位里最挤处的数（和官方图同一条算法），槽位位置同时记成刷点。槽位不会倒下，上限不降。
+        /// </summary>
+        internal void AddGarrisonSlot(Vector3 at, int scene)
+        {
+            Ceiling.Add(at.x, at.y, at.z, scene, SleepRadius());
+            GarrisonSlots++;
+            if (AddPoint(at, scene, false)) OfficialPoints++;
+        }
+
+        /// <summary>
+        /// Mod 图登记入口：守备队造出来的角色也报进来，每秒清点时才数得到醒着的和玩家附近的敌对数。
+        /// 它的名额已经由开局报的槽位占着，所以不再进性能上限（格号 -1，倒下时 MarkDead 直接跳过）。同一个角色报两次只记一次。
+        /// </summary>
+        internal void AddGarrisonCharacter(CharacterMainControl character)
+        {
+            if (character == null) return;
+            for (int i = 0; i < Officials.Count; i++)
+                if (Officials[i] == character) return;
+            Officials.Add(character);
+            Slots.Add(-1);
+            GarrisonCharacters++;
+        }
+
         /// <summary>环上兜底取到、已经过了可达判据的点：记成已核刷点，之后直接复用。</summary>
         internal void AddSampled(Vector3 at, int scene)
         {
-            if (AddPoint(at, scene, true)) SampledPoints++;
+            if (!AddPoint(at, scene, true)) return;
+            SampledPoints++;
+            Points[Points.Count - 1].Sampled = true;
         }
 
         private bool AddPoint(Vector3 at, int scene, bool verified)

@@ -65,7 +65,7 @@ namespace BossRush
                         if (second <= first) continue;
                         string id = line.Substring(0, first);
                         string outcome = line.Substring(first + 3, second - first - 3);
-                        if (id.StartsWith("SKY_AUTO_", StringComparison.Ordinal)) continue;
+                        if (F3AutotestJudges.IsAutotestStepId(id)) continue;
                         if (outcome != "PASS" && outcome != "FAIL" && outcome != "SKIP" && outcome != "WARN") continue;
                         bool upper = true;
                         for (int i = 0; i < id.Length && upper; i++)

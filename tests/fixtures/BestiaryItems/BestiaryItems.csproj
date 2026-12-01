@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Stubs.cs" />
+    <Compile Include="CatalogTests.cs" />
+    <Compile Include="DropTests.cs" />
+    <Compile Include="RecipeTests.cs" />
+    <Compile Include="SetTests.cs" />
+    <Compile Include="LegacySets.cs" />
+    <Compile Include="RegistryTests.cs" />
+    <Compile Include="LegacyZhurongFormula.cs" />
+    <Compile Include="TraitTests.cs" />
+    <Compile Include="../../../Integration/Bestiary/BestiaryItemIds.cs" />
+    <Compile Include="../../../Integration/Bestiary/BestiaryItemCatalog.cs" />
+    <Compile Include="../../../Integration/Bestiary/BestiaryItemCatalogText.cs" />
+    <Compile Include="../../../Integration/Bestiary/BestiaryItemCatalogTraits.cs" />
+    <Compile Include="../../../Integration/Bestiary/BestiaryDropRules.cs" />
+    <Compile Include="../../../Integration/Bestiary/BestiaryRecipeRules.cs" />
+    <Compile Include="../../../Integration/Bestiary/GearSetRegistry.cs" />
+    <Compile Include="../../../Integration/Bestiary/CraftingRecipeRegistry.cs" />
+    <Compile Include="../../../Bestiary/BestiaryCatalog.cs" />
+    <Compile Include="../../../Bestiary/BestiaryCatalogBuiltIn.cs" />
+    <Compile Include="../../../Bestiary/Critters/BestiaryCritterCatalog.cs" />
+    <Compile Include="../../../Bestiary/StormSurge/StormSurgeRules.cs" />
+    <Compile Include="../../../Bestiary/BestiaryRules.cs" />
+    <Compile Include="../../../Bestiary/BestiaryEcologyRules.cs" />
+    <Compile Include="../../../Bestiary/Consumables/BestiaryConsumableRules.cs" />
+    <Compile Include="../../../Bestiary/BestiaryAbilityRules.cs" />
+    <Compile Include="../../../Bestiary/BestiaryMechanicRules.cs" />
+    <Compile Include="../../../Bestiary/Mechanics/BestiaryMechanicJudge.cs" />
+    <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />
+    <Compile Include="../../../Utilities/SimpleJsonHelper.cs" />
+  </ItemGroup>
+</Project>

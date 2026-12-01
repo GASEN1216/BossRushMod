@@ -36,12 +36,14 @@ $LogPath     = Join-Path $ModRoot 'output\unity_codex_build.log'
 if (-not (Test-Path $UnityExe)) { throw "找不到 Unity: $UnityExe" }
 if (-not (Test-Path $SrcDir))   { throw "找不到立绘源目录: $SrcDir（先跑 tools/gen_codex_art.py）" }
 
-$pngs = Get-ChildItem -Path $SrcDir -Filter 'codex_portrait_*.png' -File
-if ($pngs.Count -eq 0) { throw "源目录里没有 codex_portrait_*.png" }
+# 同一个包装两种立绘：Boss 的 codex_portrait_*，百兽志的 bestiary_portrait_*（2026-12-01 起，百兽志计划 13.1）。
+$Patterns    = @('codex_portrait_*.png', 'bestiary_portrait_*.png')
+$pngs = @($Patterns | ForEach-Object { Get-ChildItem -Path $SrcDir -Filter $_ -File })
+if ($pngs.Count -eq 0) { throw "源目录里没有 codex_portrait_*.png / bestiary_portrait_*.png" }
 Write-Host "[1/4] 源立绘 $($pngs.Count) 张"
 
 New-Item -ItemType Directory -Force -Path $DstDir | Out-Null
-Copy-Item -Path (Join-Path $SrcDir 'codex_portrait_*.png') -Destination $DstDir -Force
+foreach ($pattern in $Patterns) { Copy-Item -Path (Join-Path $SrcDir $pattern) -Destination $DstDir -Force }
 Write-Host "[2/4] 已拷入 Unity 工程: $DstDir"
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $LogPath) | Out-Null

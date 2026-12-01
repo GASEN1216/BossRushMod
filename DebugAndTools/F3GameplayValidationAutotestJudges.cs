@@ -23,7 +23,31 @@ using System.Text;
 
 namespace BossRush
 {
-    internal static class F3AutotestJudges
+    /// <summary>
+    /// 一套全自动验收的口径：读哪张步骤表、步骤 id 前缀、认哪些阶段 / 动词 / 断言、清单编号长什么样、要不要剧情阶段。
+    /// 天空岛（<see cref="F3AutotestJudges.Sky"/>）与百兽志（F3GameplayValidationAutotestBestiary.cs）各一份，
+    /// 共用同一个执行器、截图、快照、还原与结果目录。
+    /// </summary>
+    internal sealed class F3AutotestProfile
+    {
+        internal string Name, Title, TableFile, StepPrefix;
+        /// <summary>清单编号前缀（后面跟两位数字，如 M_BESTIARY_01）；null 表示天空岛的老口径（<see cref="F3AutotestJudges.IsChecklistId"/>）。</summary>
+        internal string ChecklistPrefix;
+        /// <summary>天空岛要有剧情阶段、第一个以 reset 开头；百兽志没有剧情阶段。</summary>
+        internal bool RequireStory;
+        internal string[] Whens, Verbs, Asserting, Asserts;
+
+        internal bool IsChecklist(string id)
+        {
+            if (ChecklistPrefix == null) return F3AutotestJudges.IsChecklistId(id);
+            if (string.IsNullOrEmpty(id) || !id.StartsWith(ChecklistPrefix, StringComparison.Ordinal)) return false;
+            string tail = id.Substring(ChecklistPrefix.Length);
+            int n;
+            return tail.Length == 2 && int.TryParse(tail, NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= 1;
+        }
+    }
+
+    internal static partial class F3AutotestJudges
     {
         internal const string TableFile = "SkyIslandAutotest.json";
         internal const string ManifestSchema = "bossrush-autotest-manifest/1";
@@ -77,6 +101,22 @@ namespace BossRush
 
         /// <summary>「只能人工」只留手感、声音、好不好玩：理由里必须写明是其中哪一类。</summary>
         internal static readonly string[] ManualReasonKeywords = { "手感", "声音", "好不好玩" };
+
+        /// <summary>天空岛全自动的口径（声明在上面几张名单之后：静态字段按书写顺序初始化）。百兽志的那一份在 F3GameplayValidationAutotestBestiary.cs。</summary>
+        internal static readonly F3AutotestProfile Sky = new F3AutotestProfile
+        {
+            Name = "sky_island", Title = null, TableFile = TableFile, StepPrefix = "SKY_AUTO_", ChecklistPrefix = null, RequireStory = true,
+            Whens = StageWhens, Verbs = ActionVerbs, Asserting = AssertingVerbs, Asserts = AssertNames,
+        };
+
+        /// <summary>百兽志全自动的步骤 id 前缀（覆盖表证据与 .log 读回认步骤用）。</summary>
+        internal const string BestiaryStepPrefix = "BEST_AUTO_";
+
+        /// <summary>步骤表里的步骤 id（天空岛或百兽志）：证据与 .log 读回按它分「步骤」和「用例」。</summary>
+        internal static bool IsAutotestStepId(string id)
+        {
+            return id != null && (id.StartsWith(Sky.StepPrefix, StringComparison.Ordinal) || id.StartsWith(BestiaryStepPrefix, StringComparison.Ordinal));
+        }
 
         #region 步骤表
 
@@ -184,13 +224,20 @@ namespace BossRush
         internal static void ValidateTable(F3AutotestTable table, ICollection<string> knownCases, ICollection<string> knownChecklist,
             ICollection<string> knownOffline, List<string> errors)
         {
+            ValidateTable(table, Sky, knownCases, knownChecklist, knownOffline, errors);
+        }
+
+        /// <summary>同上，按 <paramref name="profile"/> 的口径（百兽志：BEST_AUTO_ 前缀、M_BESTIARY_NN 清单、没有剧情阶段）。</summary>
+        internal static void ValidateTable(F3AutotestTable table, F3AutotestProfile profile, ICollection<string> knownCases,
+            ICollection<string> knownChecklist, ICollection<string> knownOffline, List<string> errors)
+        {
             if (table == null) { errors.Add("table_null"); return; }
             var stageIds = new HashSet<string>(StringComparer.Ordinal);
             bool firstStory = true;
             foreach (F3AutotestStage stage in table.Stages)
             {
                 if (string.IsNullOrEmpty(stage.Id) || !stageIds.Add(stage.Id)) errors.Add("stage_id_missing_or_duplicate:" + stage.Id);
-                if (Array.IndexOf(StageWhens, stage.When) < 0) errors.Add("stage_when_unknown:" + stage.Id + "=" + stage.When);
+                if (Array.IndexOf(profile.Whens, stage.When) < 0) errors.Add("stage_when_unknown:" + stage.Id + "=" + stage.When);
                 if (stage.When != "story" && stage.Apply.Count > 0) errors.Add("stage_apply_only_on_story:" + stage.Id);
                 if (stage.When == "story")
                 {
@@ -205,13 +252,13 @@ namespace BossRush
                     }
                 }
             }
-            if (firstStory) errors.Add("no_story_stage");
+            if (firstStory && profile.RequireStory) errors.Add("no_story_stage");
             var stepIds = new HashSet<string>(StringComparer.Ordinal);
             var covered = new HashSet<string>(StringComparer.Ordinal);
             foreach (F3AutotestStep step in table.Steps)
             {
                 string label = step.Id ?? "(no id)";
-                if (string.IsNullOrEmpty(step.Id) || !step.Id.StartsWith("SKY_AUTO_", StringComparison.Ordinal) || !stepIds.Add(step.Id))
+                if (string.IsNullOrEmpty(step.Id) || !step.Id.StartsWith(profile.StepPrefix, StringComparison.Ordinal) || !stepIds.Add(step.Id))
                     errors.Add("step_id_invalid_or_duplicate:" + label);
                 if (string.IsNullOrEmpty(step.Title)) errors.Add("step_title_missing:" + label);
                 if (step.Stage == null || !stageIds.Contains(step.Stage)) errors.Add("step_stage_unknown:" + label + "=" + step.Stage);
@@ -220,19 +267,19 @@ namespace BossRush
                 if (step.Checklist.Count == 0) errors.Add("step_without_checklist:" + label);
                 foreach (string id in step.Checklist)
                 {
-                    if (!IsChecklistId(id)) errors.Add("step_checklist_id_malformed:" + label + "=" + id);
+                    if (!profile.IsChecklist(id)) errors.Add("step_checklist_id_malformed:" + label + "=" + id);
                     else if (knownChecklist != null && !knownChecklist.Contains(id)) errors.Add("step_checklist_id_unknown:" + label + "=" + id);
                 }
                 int asserts = 0, shots = 0;
                 foreach (string action in step.Actions)
                 {
                     string verb = VerbOf(action);
-                    if (Array.IndexOf(ActionVerbs, verb) < 0) { errors.Add("step_action_unknown:" + label + "=" + action); continue; }
+                    if (Array.IndexOf(profile.Verbs, verb) < 0) { errors.Add("step_action_unknown:" + label + "=" + action); continue; }
                     string[] args = ArgsOf(action);
                     if (verb == "assert")
                     {
                         asserts++;
-                        if (args.Length == 0 || Array.IndexOf(AssertNames, args[0]) < 0) errors.Add("step_assert_unknown:" + label + "=" + action);
+                        if (args.Length == 0 || Array.IndexOf(profile.Asserts, args[0]) < 0) errors.Add("step_assert_unknown:" + label + "=" + action);
                         else if (args[0] == "case" && (args.Length < 2 || (knownCases != null && !knownCases.Contains(args[1]))))
                             errors.Add("step_assert_case_unknown:" + label + "=" + action);
                     }
@@ -241,7 +288,7 @@ namespace BossRush
                         shots++;
                         if (args.Length < 2 || (args[1] != "ui" && args[1] != "world")) errors.Add("step_shot_kind_invalid:" + label + "=" + action);
                     }
-                    else if (Array.IndexOf(AssertingVerbs, verb) >= 0) asserts++;
+                    else if (Array.IndexOf(profile.Asserting, verb) >= 0) asserts++;
                 }
                 if (asserts + shots == 0) errors.Add("step_without_assert_or_shot:" + label);
                 if (step.Class == "shot" && shots == 0) errors.Add("shot_step_without_shot:" + label);
@@ -249,7 +296,7 @@ namespace BossRush
             foreach (F3AutotestCoverageRow row in table.Coverage)
             {
                 string label = row.Checklist ?? "(no id)";
-                if (!IsChecklistId(row.Checklist)) errors.Add("coverage_id_malformed:" + label);
+                if (!profile.IsChecklist(row.Checklist)) errors.Add("coverage_id_malformed:" + label);
                 else if (!covered.Add(row.Checklist)) errors.Add("coverage_id_duplicate:" + label);
                 else if (knownChecklist != null && !knownChecklist.Contains(row.Checklist)) errors.Add("coverage_id_unknown:" + label);
                 if (Array.IndexOf(CoverageClasses, row.Class) < 0) { errors.Add("coverage_class_invalid:" + label); continue; }
@@ -261,7 +308,7 @@ namespace BossRush
                 if (row.Evidence.Count == 0) errors.Add("coverage_without_evidence:" + label);
                 foreach (string evidence in row.Evidence)
                 {
-                    bool isStep = evidence.StartsWith("SKY_AUTO_", StringComparison.Ordinal);
+                    bool isStep = evidence.StartsWith(profile.StepPrefix, StringComparison.Ordinal);
                     bool isOffline = evidence.StartsWith(OfflineEvidencePrefix, StringComparison.Ordinal);
                     if (isStep && !stepIds.Contains(evidence)) errors.Add("coverage_evidence_step_unknown:" + label + "=" + evidence);
                     else if (isOffline)
@@ -291,7 +338,7 @@ namespace BossRush
             }
             foreach (F3AutotestStep step in table.Steps)
                 foreach (string id in step.Checklist)
-                    if (IsChecklistId(id) && !covered.Contains(id)) errors.Add("step_checklist_not_in_coverage:" + step.Id + "=" + id);
+                    if (profile.IsChecklist(id) && !covered.Contains(id)) errors.Add("step_checklist_not_in_coverage:" + step.Id + "=" + id);
         }
 
         internal static bool MentionsManualReason(string reason)
@@ -982,7 +1029,7 @@ namespace BossRush
                 if (evidence.StartsWith(OfflineEvidencePrefix, StringComparison.Ordinal)) continue;
                 observed = true;
                 string outcome = null;
-                if (evidence.StartsWith("SKY_AUTO_", StringComparison.Ordinal))
+                if (IsAutotestStepId(evidence))
                 {
                     foreach (F3AutotestStepRecord step in steps) if (step.Id == evidence) outcome = step.Result;
                 }
@@ -1015,7 +1062,7 @@ namespace BossRush
                 else if (step.Result == "FAIL") fail++;
                 else skip++;
             }
-            text.AppendLine("# 全自动实机验收 " + info.RunId);
+            text.AppendLine("# 全自动实机验收 " + info.RunId + (string.IsNullOrEmpty(info.Title) ? string.Empty : "（" + info.Title + "）"));
             text.AppendLine();
             text.AppendLine("- 状态：**" + info.Status + "**；步骤 PASS=" + pass + " FAIL=" + fail + " SKIP=" + skip + "；槽位 " + info.Slot + "；DLL MVID " + info.Mvid);
             text.AppendLine("- 语言：" + info.Language + " → 复拍 " + info.AltLanguage + "；开始 " + info.StartedUtc + "，结束 " + info.EndedUtc);

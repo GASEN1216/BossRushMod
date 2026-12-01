@@ -11,6 +11,7 @@ A. 招式表绑定：数据表 ability 由 BestiaryCatalog 读、TryParse 经 Va
 B. 接线：BestiaryEcology.cs 里 AbilitySpawned / AbilityRelease / AbilityDown / AbilityHurt / AbilityStruck / AbilityDispose /
    WatchPlayer / TickAbility 各只有一个调用点、在规定的方法里、规定的先后；出击按群系档位建习性层、每秒先交时段再 Tick。
 C. 每帧成本（§4.12）：Frame 只在池子有活的、或有成员在冲撞 / 现身 / 护盾 / 限时加成时才扫；伏击的定身不让它每帧扫成员。
+   机制库（P5）在 Frame 末尾挂一个布尔：mechFrame 为真（有高跳、缩壳、吸附、糊泥或要转向的成员）才进 FrameMechanics，其结构由 BestiaryEcologyGuard G 钉。
    招式文件不用 foreach、lambda、LINQ、字符串格式化；new 只许值类型、命中时的官方 DamageInfo / ElementFactor、
    池子与招式下标表（构造时）和成员加成记录（第一次挂加成时）。池子按 MaxCasts / MaxFields / MaxSlows 定长。
 D. 公平与范围：只有离玩家 ActiveRadius 内的成员放招；伤害只经 BestiaryAbilityRules.DamageFor 算、只在 Hurt 里写进官方
@@ -21,19 +22,27 @@ E. 还原：减速经 MergeSlow 合并、比例变了先摘再挂，到点 / 对
    UnregisterGuard 撤销（BestiaryMember.OnDestroy 兜底）；AbilityRelease 取消预警、收光环、升回模型、摘加成、撤减伤、收护盾；
    AbilityDispose 取消全部预警与抛物、收掉区域、摘掉全部减速、逐个 AbilityRelease、退订玩家挨打。
 F. 伏击不碰官方显隐：不 SetActive / Hide / Show / 关渲染器；只改成员自己官方模型根的 localPosition（沉下去、升回 Vector3.zero）；
-   闪现是全目录唯一的 SetPosition（对成员自己）。
-G. 表现与玩法分开：BestiaryAbilityFx*.cs 不伤人、不加状态、不挪角色、不改官方 AI、不登记减伤。
+   挪角色的 SetPosition 全目录只两处：闪现（对成员自己），以及 P11 骑乘里骑手下坐骑（BestiaryMounts.Alight，照官方下车
+   CA_ControlOtherCharacter.OnStop 的做法，把骑手自己放到坐骑侧边再打开移动）。
+G. 表现与玩法分开：特效库 Bestiary/Fx/*.cs 不伤人、不加状态、不挪角色、不改官方 AI、不登记减伤（2026-12-01 搬库后按目录认，不再按文件名前缀）。
 H. F3 读数：DevAbilityKinds 只在 #if BOSSRUSH_DEV 里，DevObserve 填 AbilityKinds / AbilityUses。
+I. 每张图的招式够杂（owner：不能只是改名换样子；执行回归 AbilityVariety 用兜底同样判一遍）：按 Assets/Data/Bestiary.json 与招式表
+   每个群系至少 5 类招式，三个普通家族彼此不同类。天空岛单列一条（计划 6.7，2026-12-01 P7）：它只有一种普通家族（岚雀群）、
+   没有精英，「三个普通家族」对它不成立，只要求 5 类；别的群系不放宽。
 """
 
 from pathlib import Path
 import re
 import sys
 
+import json
+
 from cs_source_util import clean_source
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "Bestiary"
+# 天空岛单列的那一条规则（BestiaryCatalog.HauntOnlyBiome）。
+SINGLE_RULE_BIOME = "SkyIsland"
 
 
 def compact(text):
@@ -92,7 +101,14 @@ def callers(src, name, signatures):
 
 def main():
     errors = []
-    raw = {p.name: p.read_text(encoding="utf-8-sig") for p in sorted(DIR.glob("*.cs"))}
+    # 连子目录一起读（特效库在 Bestiary/Fx/，存档字段表在 Bestiary/Save/）；文件名在整棵目录里唯一。
+    paths = sorted(DIR.rglob("*.cs"))
+    raw = {p.name: p.read_text(encoding="utf-8-sig") for p in paths}
+    if len(raw) != len(paths):
+        errors.append("Bestiary/ 下有重名的 .cs，按文件名合并会丢文件")
+    fx_names = {p.name for p in (DIR / "Fx").glob("*.cs")}
+    if "BestiaryAbilityFx.cs" not in fx_names or len(fx_names) < 9:
+        errors.append("特效库 Bestiary/Fx/ 缺入口 BestiaryAbilityFx.cs 或文件不全（搬库后应有 9 份）：%s" % sorted(fx_names))
     sources = {name: clean_source(text) for name, text in raw.items()}
     need = ("BestiaryAbilityRules.cs", "BestiaryEcologyAbilities.cs", "BestiaryEcologyAbilityEffects.cs", "BestiaryEcology.cs", "BestiaryCatalog.cs", "BestiaryMember.cs",
             "BestiaryRaid.cs", "BestiaryAbilityFx.cs")
@@ -171,7 +187,8 @@ def main():
     # ---------------- C. 每帧成本 ----------------
     frame = compact(method_body(abil, "internal void Frame(float now)"))
     if frame != ("if (disposed) return; if (liveCasts > 0) liveCasts = FrameCasts(now); if (liveAreas > 0) liveAreas = FrameAreas(now); "
-                 "if (liveSlows > 0) liveSlows = FrameSlows(now); if (frameMembers) frameMembers = FrameMembers(now);"):
+                 "if (liveSlows > 0) liveSlows = FrameSlows(now); if (frameMembers) frameMembers = FrameMembers(now); "
+                 "if (mechFrame) mechFrame = FrameMechanics(now);"):
         errors.append("C Frame 闲着时只许几次整数 / 布尔判断（§4.12），实际: " + frame)
     members_frame = compact(method_body(abil, "private bool FrameMembers(float now)"))
     if "(m.Boosted && m.BoostUntil < float.MaxValue)) busy = true;" not in members_frame:
@@ -292,15 +309,20 @@ def main():
     if "Transform model = c.characterModel.transform;" not in compact(method_body(abil, "private void StartAmbush(")):
         errors.append("F 伏击沉的是成员自己的官方 characterModel")
     set_pos = [(n, len(re.findall(r"\.SetPosition\(", s))) for n, s in sources.items()
-               if re.search(r"(?<!Lob)(?<!Fx)\.SetPosition\(", s) and not n.startswith("BestiaryAbilityFx")]
-    if set_pos != [("BestiaryEcologyAbilities.cs", len(re.findall(r"\.SetPosition\(", sources["BestiaryEcologyAbilities.cs"])))] or \
+               if re.search(r"(?<!Lob)(?<!Fx)\.SetPosition\(", s) and n not in fx_names]
+    mounts = sources.get("BestiaryMounts.cs", "")
+    if set_pos != [("BestiaryEcologyAbilities.cs", len(re.findall(r"\.SetPosition\(", sources["BestiaryEcologyAbilities.cs"]))),
+                   ("BestiaryMounts.cs", 1)] or \
             len(re.findall(r"m\.Character\.SetPosition\(", abil)) != 1 or \
-            "m.Character.SetPosition(to);" not in compact(method_body(abil, "private bool Blink(")):
-        errors.append("F 挪角色只有闪现一处：Blink 里的 m.Character.SetPosition(to)")
+            "m.Character.SetPosition(to);" not in compact(method_body(abil, "private bool Blink(")) or \
+            "rider.SetPosition(resolved); rider.movementControl.MovementEnabled = true;" not in \
+            compact(method_body(mounts, "internal static void Alight(CharacterMainControl rider, Vector3 steedAt)")):
+        errors.append("F 挪角色只有两处：Blink 里的 m.Character.SetPosition(to)、骑手下坐骑 BestiaryMounts.Alight 里的 rider.SetPosition(resolved)，实际 %s"
+                      % set_pos)
 
     # ---------------- G. 表现与玩法分开 ----------------
     for name, src in sources.items():
-        if not name.startswith("BestiaryAbilityFx"):
+        if name not in fx_names:
             continue
         for banned in (r"\.Hurt\(", r"\bDamageInfo\b", r"\bAddBuff\(", r"\bReceiverDamageScaling\b",
                        r"\bAICharacterController\b", r"\bRuntimeStatModifierTracker\b", r"\bCharacterMainControl\b", r"\bHealth\b",
@@ -320,6 +342,27 @@ def main():
     used = compact(method_body(abil, "private void Used("))
     if "abilityUses[(int)a.Kind]++;" not in used:
         errors.append("H Used 按招式类别计数")
+
+    # ---------------- I. 每张图的招式类别（天空岛单列） ----------------
+    kind_of = dict(re.findall(r'Id = "(\w+)"[^\n]*?Kind = BestiaryAbilityKind\.(\w+)', raw["BestiaryAbilityRules.cs"]))
+    if len(kind_of) < 60:
+        errors.append("I 没能从 BestiaryAbilityRules.Catalog 解析出招式类别（%d 条）" % len(kind_of))
+    if 'internal const string HauntOnlyBiome = "%s";' % SINGLE_RULE_BIOME not in sources["BestiaryCatalog.cs"]:
+        errors.append("I 单列规则的群系要和 BestiaryCatalog.HauntOnlyBiome 一致")
+    table = json.loads((ROOT / "Assets" / "Data" / "Bestiary.json").read_text(encoding="utf-8-sig"))
+    for b in table.get("biomes", []):
+        if "ambient" not in b:
+            continue
+        fams = [f for f in table.get("families", []) if f.get("biome") == b["id"]]
+        kinds = {kind_of.get(f.get("ability")) for f in fams}
+        commons = [kind_of.get(f.get("ability")) for f in fams if f.get("slot") == "common"]
+        if len(kinds) < 5:
+            errors.append("I 群系 %s 只有 %d 类招式（至少 5 类）" % (b["id"], len(kinds)))
+        if b["id"] == SINGLE_RULE_BIOME:
+            if len(commons) != 1:
+                errors.append("I 天空岛单列：只有一种普通家族，实际 %d 种" % len(commons))
+        elif len(commons) < 3 or len(set(commons)) != len(commons):
+            errors.append("I 群系 %s 的普通家族要至少 3 种、招式类别互不相同：%s" % (b["id"], commons))
 
     return report(errors)
 

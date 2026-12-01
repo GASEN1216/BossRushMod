@@ -211,6 +211,20 @@ namespace BossRush
         internal static void ApplyBattleFace(CharacterMainControl actor, string id) { Faces.Add(id); }
     }
     internal static class SpawnedEnemyActivationHelper { internal static void ReleaseFromPlayerDistanceSleep(CharacterMainControl character) { } }
+    // 百兽志普查的替身（生产在 Bestiary/BestiaryRuntimeModule.cs，2026-12-01 P7）：守货岗座位与造出来的角色报进性能上限，这里只计数。
+    internal static class BestiaryRuntimeModule
+    {
+        internal static int Slots, Characters;
+        internal static void RegisterModGarrisonSlot(UnityEngine.Vector3 at, int scene) { Slots++; }
+        internal static void RegisterModGarrisonCharacter(CharacterMainControl character) { if (character != null) Characters++; }
+    }
+    // 百兽志 P10 岚潮加强的替身（生产在 Bestiary/BossEncounters/StormSurgeMapBuff.cs）：只记报进来的角色与 Boss id。
+    internal static class StormSurgeMapBuff
+    {
+        internal static int Calls, Bosses;
+        internal static void OnModGarrison(CharacterMainControl character, string bossId) { Calls++; if (bossId != null) Bosses++; }
+    }
+    internal static class MapBossIds { internal const string SkyIslandStorm = "sky_island_storm", SkyIslandHead = "sky_island_head"; }
     // 清场播报走 L10n.T（英文玩家不该看到中文提示）。L10n 依赖官方 LocalizationManager，
     // 隔离进程里返回中文分支即可：断言只看清场记账与生成顺序，不看文案。
     internal static class L10n { internal static bool IsChinese = true; internal static string T(string zh, string en) { return IsChinese ? zh : en; } }

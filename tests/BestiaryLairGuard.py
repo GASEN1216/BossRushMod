@@ -1,0 +1,355 @@
+"""BestiaryLairGuard: 百兽志 P2（地图图钉、巢穴与巢穴主、自制身体、打击感入口）的结构不变式（2026-12-01，计划 6.2 / 6.12 / 6.14 / 第 7 节）。
+
+核：
+
+1. 打击感入口 Bestiary/BestiaryHitFeel.cs 和登记表 Assets/Data/BestiaryFxManifest.json 的 hitFeel 逐条对上：
+   BestiaryHitScene 枚举、SceneIds、SceneMeans 都是 16 项且同序；SceneIds 与登记表 id 同序；
+   每个场合的手段位（MeanNames 的九个中文名）和登记表 means 是同一个集合。
+2. 巢穴规则钉成计划 6.2 的值：在家 40% / 翻转后 60%、风暴区必在、刷怪距离带 25–75 m、
+   各档生命 6000 / 7500 / 9000 / 11000 / 14000、岚化 ×3。
+3. 巢穴主硬失败：BestiaryLairs.OnBossCreated 先停官方 AI（EclipseBloomBoss.StopVanillaAI）再装身体（BestiaryBody.Attach），
+   身体为空时 return false；BestiaryRaid.Spawn 在 OnBossCreated 失败时 return（finally 里销毁这只），不退回鸭子外形。
+   Bestiary/Body/ 不 CreatePrimitive（没有拿方块凑的替身）。
+4. 藏壳只有一处：CharacterShellVisuals.Hide( 在全仓库（定义文件除外）只出现一次，就在 BestiaryBody 的构造函数里。
+5. 移动只走官方：Bestiary/ 下 SetForceMoveVelocity 只在 Lair/BestiaryLairs.cs 与 BestiaryHitFeel.cs（击退）；
+   BestiaryLairs 不 SetPosition / 不直接写 transform.position。
+6. 图钉只有一处：Bestiary/ 下 SimplePointOfInterest 只在 Lair/BestiaryMapPins.cs。
+7. 生命周期：BestiaryRuntimeModule.OnDestroy 里调 BestiaryBodyAssets.ResetStaticCaches()；BestiaryRaid.Dispose 先 lairs.Dispose() 再 pins.Dispose()。
+8. 身体资源走 .brcm（2026-12-01 改，不打 AssetBundle）：BestiaryBodyAssets 用 CollectibleShowcaseModels.Parse 读部件、
+   复制 CollectibleShowcaseModels.MaterialTemplate()（官方奖杯 SodaLit），Bestiary/Body/ 不碰 AssetBundle / Shader.Find / Resources.Load；
+   分节摆法经 BestiaryBodyGaits.SegmentZ，切节长度 tools/bestiary_body_mesh.py 的 SEGMENT_SPACING 等于 C# 的 SegmentSpacing；
+   切块脚本 BODIES 的家族与运动原型和 Assets/Data/Bestiary.json 里写了 body 的家族（巢穴主与 P8 的事件家族）
+   加上特效库群飞身体（BestiaryFxSwarm.SwarmAsset，养蜂鸭的蜂群）逐只一致；
+   compile_official.bat 用 xcopy /E 部署 Assets\\Bestiary\\Bodies。
+   Assets/Bestiary/Bodies 在本机时（不进公开仓库，干净签出跳过这一小项）再逐只核文件：部件连号、块数合运动原型
+   （弹跳 / 悬浮 / 钻地 / 群飞恰好 1 块，分节 / 叠罗汉 2–12 块），每个文件头是 BRCM v1、贴图段长度自洽且正好读到末尾，
+   part_00 带 ≥256 的整张贴图、其余部件是 4×4 占位贴图（共用 part_00 的材质）。
+9. 巢穴记忆在存档里（2026-12-01 合并 P1 后）：BestiaryLairMemory 不建集合、不留字段、没有 Clear，发现过的巢穴点经
+   BestiaryLedger.MarkLairDiscovered、巢穴信物经 SetLairTokenPending(false) 用掉、岚潮读 StormSurgeState.AfterFlip（P6 开图快照）；模块不再清记忆；
+   BestiaryLairs 开图经 memory.ConsumeToken() 用掉信物。
+"""
+
+from pathlib import Path
+import json
+import re
+import sys
+
+from cs_source_util import clean_source
+
+ROOT = Path(__file__).resolve().parents[1]
+DIR = ROOT / "Bestiary"
+HITFEEL = DIR / "BestiaryHitFeel.cs"
+RULES = DIR / "Lair" / "BestiaryLairRules.cs"
+LAIRS = DIR / "Lair" / "BestiaryLairs.cs"
+PINS = DIR / "Lair" / "BestiaryMapPins.cs"
+BODY = DIR / "Body" / "BestiaryBody.cs"
+BODY_DIR = DIR / "Body"
+RAID = DIR / "BestiaryRaid.cs"
+MODULE = DIR / "BestiaryRuntimeModule.cs"
+SHELL = ROOT / "Utilities" / "CharacterShellVisuals.cs"
+MANIFEST = ROOT / "Assets" / "Data" / "BestiaryFxManifest.json"
+ASSETS = BODY_DIR / "BestiaryBodyAssets.cs"
+GAITS = BODY_DIR / "BestiaryBodyGaits.cs"
+DATA = ROOT / "Assets" / "Data" / "Bestiary.json"
+MESH_TOOL = ROOT / "tools" / "bestiary_body_mesh.py"
+BAT = ROOT / "compile_official.bat"
+BODIES = ROOT / "Assets" / "Bestiary" / "Bodies"
+SINGLE_PIECE = {"bounce", "float", "burrow", "swarm"}
+SWARM_FX = ROOT / "Bestiary" / "Fx" / "BestiaryFxSwarm.cs"
+
+MEAN_NAMES = ["受击闪", "受击抖动", "命中粒子", "局部顿帧", "击退与硬直", "震屏", "声音", "地面留痕", "伤害数字"]
+MEAN_CONSTS = ["MeanFlash", "MeanBodyShake", "MeanParticles", "MeanHitStop", "MeanKnock",
+               "MeanCameraShake", "MeanSound", "MeanGroundMark", "MeanDamageNumber"]
+SCAN_DIRS = ["Bestiary", "Utilities", "Integration", "DebugAndTools", "Common", "ZombieMode", "SkyIsland", "Patches"]
+
+errors = []
+
+
+def err(msg):
+    errors.append(msg)
+
+
+def read(p):
+    return clean_source(p.read_text(encoding="utf-8-sig"))
+
+
+def block_after(src, head):
+    """head 之后第一个 { 到配对 } 之间的正文；找不到返回 None。"""
+    i = src.find(head)
+    if i < 0:
+        return None
+    j = src.find("{", i)
+    if j < 0:
+        return None
+    depth = 0
+    for k in range(j, len(src)):
+        if src[k] == "{":
+            depth += 1
+        elif src[k] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[j + 1:k]
+    return None
+
+
+def camel_to_snake(name):
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+def check_hitfeel():
+    raw = HITFEEL.read_text(encoding="utf-8-sig")
+    src = clean_source(raw)
+    enum = block_after(src, "enum BestiaryHitScene")
+    names = [re.sub(r"\s*=.*$", "", x.strip()) for x in (enum or "").split(",") if x.strip()]
+    m = re.search(r"MeanNames\s*=\s*\{([^}]*)\}", raw)
+    mean_names = re.findall(r'"([^"]+)"', m.group(1)) if m else []
+    if mean_names != MEAN_NAMES:
+        err("BestiaryHitFeel.MeanNames 应是 6.14 的九种、按位序：%s" % mean_names)
+    consts = {}
+    for c in MEAN_CONSTS:
+        mm = re.search(r"\b%s\s*=\s*(\d+)" % c, src)
+        if not mm:
+            err("BestiaryHitFeel 缺手段常量 %s" % c)
+            continue
+        consts[c] = int(mm.group(1))
+    for i, c in enumerate(MEAN_CONSTS):
+        if c in consts and consts[c] != 1 << i:
+            err("手段常量 %s 应是 1 << %d（和 MeanNames 第 %d 个对上）" % (c, i, i + 1))
+    m = re.search(r"SceneIds\s*=\s*\{([^}]*)\}", raw)
+    ids = re.findall(r'"([^"]+)"', m.group(1)) if m else []
+    body = block_after(src, "int[] SceneMeans")
+    rows = [x.strip() for x in (body or "").split(",") if x.strip()]
+    means = []
+    for r in rows:
+        parts = [p.strip() for p in r.split("|")]
+        bad = [p for p in parts if p not in consts]
+        if bad:
+            err("SceneMeans 里有不认识的手段 %s" % bad)
+            means.append(None)
+            continue
+        means.append(sum(consts[p] for p in parts))
+    if not (len(names) == len(ids) == len(means) == 16):
+        err("BestiaryHitScene / SceneIds / SceneMeans 应各 16 项：%d / %d / %d" % (len(names), len(ids), len(means)))
+    for n, i in zip(names, ids):
+        if camel_to_snake(n) != i:
+            err("BestiaryHitScene.%s 与 SceneIds 的 %s 不同序" % (n, i))
+    man = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    hit = man.get("hitFeel") or []
+    man_ids = [h.get("id") for h in hit]
+    if man_ids != ids:
+        err("登记表 hitFeel 的 id 顺序要和 SceneIds 一样：登记表 %s，代码 %s" % (man_ids, ids))
+    by_id = {h.get("id"): h for h in hit}
+    for i, sid in enumerate(ids):
+        h = by_id.get(sid)
+        if h is None or i >= len(means) or means[i] is None:
+            continue
+        code = {MEAN_NAMES[b] for b in range(len(MEAN_NAMES)) if means[i] & (1 << b)}
+        want = set(h.get("means") or [])
+        if code != want:
+            err("打击感场合 %s 的手段代码是 %s、登记表是 %s" % (sid, sorted(code), sorted(want)))
+    return len(ids)
+
+
+def num(src, name):
+    m = re.search(r"\b%s\s*=\s*([0-9.]+)f?\b" % re.escape(name), src)
+    return float(m.group(1)) if m else None
+
+
+def check_rules():
+    src = read(RULES)
+    want = {"HomeChance": 0.4, "HomeChanceFlipped": 0.6, "TriggerMin": 25, "TriggerMax": 75, "StormHealthFactor": 3}
+    for k, v in want.items():
+        got = num(src, k)
+        if got is None or abs(got - v) > 1e-6:
+            err("BestiaryLairRules.%s 应是 %s（计划 6.2），现在 %s" % (k, v, got))
+    if not re.search(r'AlwaysHomeBiome\s*=\s*"StormZone"', src):
+        err("BestiaryLairRules.AlwaysHomeBiome 应是 \"StormZone\"（风暴区巢穴主必在）")
+    m = re.search(r"HealthByTier\s*=\s*\{([^}]*)\}", src)
+    tiers = [float(x.strip().rstrip("f")) for x in m.group(1).split(",") if x.strip()] if m else []
+    if tiers != [6000, 7500, 9000, 11000, 14000]:
+        err("BestiaryLairRules.HealthByTier 应是 6000 / 7500 / 9000 / 11000 / 14000，现在 %s" % tiers)
+
+
+def check_hard_fail():
+    src = read(LAIRS)
+    created = block_after(src, "internal bool OnBossCreated(")
+    if created is None:
+        err("BestiaryLairs 缺 OnBossCreated")
+    else:
+        a = created.find("EclipseBloomBoss.StopVanillaAI(")
+        b = created.find("BestiaryBody.Attach(")
+        if a < 0 or b < 0 or a > b:
+            err("OnBossCreated 要先 EclipseBloomBoss.StopVanillaAI 再 BestiaryBody.Attach")
+        null_block = block_after(created, "if (body == null)")
+        if null_block is None or "return false;" not in null_block:
+            err("OnBossCreated 身体为空时要 return false（硬失败，这只不刷）")
+    if re.search(r"\.SetPosition\s*\(|transform\.position\s*=(?!=)", src):
+        err("BestiaryLairs 不许 SetPosition / 直接写 transform.position（移动只走官方 SetForceMoveVelocity）")
+    raid = read(RAID)
+    if not re.search(r"BestiarySlot\.Lair\s*&&\s*!lairs\.OnBossCreated\([^;]*\)\)\s*return;", raid):
+        err("BestiaryRaid.Spawn 要在 lairs.OnBossCreated 失败时 return（finally 销毁这只）")
+    fin = block_after(raid, "finally")
+    if fin is None or "lairs.SpawnFailed()" not in fin or "Destroy(created.gameObject)" not in fin:
+        err("BestiaryRaid.Spawn 的 finally 要 lairs.SpawnFailed() 并销毁没留下的那只")
+    for p in sorted(BODY_DIR.rglob("*.cs")):
+        if re.search(r"\bCreatePrimitive\s*\(", read(p)):
+            err("%s 用 CreatePrimitive 凑替身；缺身体资源必须硬失败" % p.relative_to(ROOT).as_posix())
+
+
+def check_single_sites():
+    hide_hits = []
+    for d in SCAN_DIRS:
+        base = ROOT / d
+        if not base.exists():
+            continue
+        for p in sorted(base.rglob("*.cs")):
+            if p == SHELL:
+                continue
+            n = len(re.findall(r"\bCharacterShellVisuals\.Hide\s*\(", read(p)))
+            if n:
+                hide_hits.append((p, n))
+    if len(hide_hits) != 1 or hide_hits[0][0] != BODY or hide_hits[0][1] != 1:
+        err("CharacterShellVisuals.Hide( 只许在 BestiaryBody 的构造函数里调一次：%s" % [(p.relative_to(ROOT).as_posix(), n) for p, n in hide_hits])
+    else:
+        ctor = block_after(read(BODY), "private BestiaryBody(")
+        if ctor is None or "CharacterShellVisuals.Hide(" not in ctor:
+            err("CharacterShellVisuals.Hide( 要在 BestiaryBody 的构造函数里")
+    for p in sorted(DIR.rglob("*.cs")):
+        s = read(p)
+        rel = p.relative_to(ROOT).as_posix()
+        if re.search(r"\bSetForceMoveVelocity\s*\(", s) and p not in (LAIRS, HITFEEL):
+            err("%s 调了 SetForceMoveVelocity；百兽志只有巢穴主移动与打击感击退用它" % rel)
+        if re.search(r"\bSimplePointOfInterest\b", s) and p != PINS:
+            err("%s 用了 SimplePointOfInterest；图钉统一走 BestiaryMapPins" % rel)
+
+
+def check_lifecycle():
+    mod = read(MODULE)
+    od = block_after(mod, "void OnDestroy(")
+    if od is None or "BestiaryBodyAssets.ResetStaticCaches()" not in od:
+        err("BestiaryRuntimeModule.OnDestroy 要调 BestiaryBodyAssets.ResetStaticCaches()（卸身体包）")
+    raid = read(RAID)
+    disp = block_after(raid, "public void Dispose(")
+    if disp is None:
+        err("BestiaryRaid 缺 Dispose")
+    else:
+        a, b = disp.find("lairs.Dispose()"), disp.find("pins.Dispose()")
+        if a < 0 or b < 0 or a > b:
+            err("BestiaryRaid.Dispose 要先 lairs.Dispose() 再 pins.Dispose()")
+
+
+def check_lair_memory():
+    """巢穴记忆不存状态：发现过的巢穴点、巢穴信物待生效、岚潮翻转都读写本槽存档（P1 的 BestiaryLedger）。"""
+    lairs = read(LAIRS)
+    mem = block_after(lairs, "class BestiaryLairMemory")
+    if mem is None:
+        err("Lair/BestiaryLairs.cs 缺 BestiaryLairMemory")
+        return
+    if re.search(r"HashSet<|\bnew\s|\bClear\s*\(|^\s*(?:internal|private|public)?\s*(?:static\s+)?(?:readonly\s+)?(?:bool|int|string)\s+\w+\s*;",
+                 mem, re.M):
+        err("BestiaryLairMemory 不存状态（不建集合、不留字段、没有 Clear）：读写都经 BestiaryLedger")
+    for token in ("BestiaryLedger.MarkLairDiscovered(", "BestiaryLedger.SetLairTokenPending(false)", "StormSurgeState.AfterFlip"):
+        if token not in mem:
+            err("BestiaryLairMemory 要经 " + token)
+    if "lairMemory.Clear()" in read(MODULE):
+        err("BestiaryRuntimeModule 不再清巢穴记忆（记忆在存档里，换槽由存档门面处理）")
+    if "memory.ConsumeToken()" not in lairs:
+        err("BestiaryLairs 开图时要经 memory.ConsumeToken() 用掉巢穴信物")
+
+
+def brcm_texture_width(raw):
+    """按 tools/collectible_showcase_pack.py 的布局走到贴图段，返回贴图边长；任何一处不自洽返回 None。"""
+    import struct
+    if len(raw) < 64 or raw[:4] != b"BRCM" or struct.unpack_from("<i", raw, 4)[0] != 1:
+        return None
+    vc, ic, bits = struct.unpack_from("<iii", raw, 8)
+    if vc < 3 or ic < 3 or ic % 3 or bits not in (16, 32):
+        return None
+    p = 8 + 12 + 24 + vc * 14 + ic * (bits // 8)
+    if bits == 16 and ic % 2:
+        p += 2
+    if p + 20 > len(raw):
+        return None
+    width, height, mips, fmt, size = struct.unpack_from("<iiiii", raw, p)
+    expect, w = 0, width
+    for _ in range(max(mips, 0)):
+        expect += max(1, (w + 3) // 4) ** 2 * 8
+        w = max(1, w // 2)
+    if fmt != 1 or width != height or width < 4 or not 1 <= mips <= 12 or size != expect or p + 20 + size != len(raw):
+        return None
+    return width
+
+
+def check_body_assets():
+    assets = read(ASSETS)
+    if "CollectibleShowcaseModels.Parse(" not in assets or "CollectibleShowcaseModels.MaterialTemplate()" not in assets:
+        err("BestiaryBodyAssets 要用 CollectibleShowcaseModels.Parse 读部件、复制 CollectibleShowcaseModels.MaterialTemplate()")
+    if "BestiaryBodyGaits.SegmentZ(" not in assets:
+        err("BestiaryBodyAssets 的分节摆法要经 BestiaryBodyGaits.SegmentZ（与切块脚本同一个公式）")
+    for p in sorted(BODY_DIR.rglob("*.cs")):
+        if re.search(r"\bAssetBundle\b|\bLoadFromFile\s*\(|\bShader\.Find\s*\(|\bResources\.Load", read(p)):
+            err("%s 碰了 AssetBundle / Shader.Find / Resources.Load；巢穴主身体只走 .brcm 与官方摆件材质" % p.relative_to(ROOT).as_posix())
+    m = re.search(r"\bSegmentSpacing\s*=\s*([0-9.]+)f", read(GAITS))
+    tool = MESH_TOOL.read_text(encoding="utf-8") if MESH_TOOL.exists() else ""
+    t = re.search(r"^SEGMENT_SPACING\s*=\s*([0-9.]+)", tool, re.M)
+    if not m or not t or float(m.group(1)) != float(t.group(1)):
+        err("切节长度不一致：BestiaryBodyGaits.SegmentSpacing=%s，tools/bestiary_body_mesh.py SEGMENT_SPACING=%s"
+            % (m and m.group(1), t and t.group(1)))
+    families = json.loads(DATA.read_text(encoding="utf-8-sig"))["families"]
+    lairs = {f["id"]: f.get("body") for f in families if f.get("slot") == "lair" or (f.get("body") or "none") != "none"}
+    if any(f.get("slot") == "lair" and (f.get("body") or "none") == "none" for f in families):
+        err("Bestiary.json 有巢穴主没写 body")
+    # 特效库的群飞身体（养蜂鸭放出的蜂群）不是数据表家族，按 BestiaryFxSwarm.SwarmAsset 的家族 id 取 .brcm。
+    swarm = re.search(r'\bSwarmAsset\s*=\s*"(\w+)"', read(SWARM_FX)) if SWARM_FX.exists() else None
+    if not swarm:
+        err("Bestiary/Fx/BestiaryFxSwarm.cs 要写 SwarmAsset（群飞身体取哪只家族的 .brcm）")
+    else:
+        lairs[swarm.group(1)] = "swarm"
+    tool_bodies = dict(re.findall(r"^\s*'(\w+)':\s*\('[^']+',\s*'(\w+)'", tool, re.M))
+    if not lairs or tool_bodies != lairs:
+        err("tools/bestiary_body_mesh.py 的 BODIES 与 Bestiary.json 写了 body 的家族（加群飞身体）对不上：脚本 %s，数据表 %s" % (sorted(tool_bodies.items()), sorted(lairs.items())))
+    bat = BAT.read_bytes().decode("utf-8", "replace")
+    if 'xcopy /E /Y /I "Assets\\Bestiary\\Bodies"' not in bat:
+        err("compile_official.bat 要用 xcopy /E 部署 Assets\\Bestiary\\Bodies，否则巢穴主读不到身体、一律硬失败")
+    if not BODIES.exists():
+        return "未在本机，跳过逐只核文件"
+    checked = 0
+    for fid, kind in sorted(lairs.items()):
+        n = 0
+        while (BODIES / fid / ("part_%02d.brcm" % n)).exists():
+            n += 1
+        if (n != 1) if kind in SINGLE_PIECE else not 2 <= n <= 12:
+            err("Assets/Bestiary/Bodies/%s 有 %d 块连号部件，%s 不合（弹跳 / 悬浮 / 钻地恰好 1 块，分节 / 叠罗汉 2–12 块）" % (fid, n, kind))
+            continue
+        for i in range(n):
+            w = brcm_texture_width((BODIES / fid / ("part_%02d.brcm" % i)).read_bytes())
+            if w is None:
+                err("Assets/Bestiary/Bodies/%s/part_%02d.brcm 格式不对（文件头 / 网格段 / 贴图段不自洽）" % (fid, i))
+            elif (i == 0 and w < 256) or (i > 0 and w != 4):
+                err("Assets/Bestiary/Bodies/%s/part_%02d.brcm 贴图边长 %d：part_00 带整张贴图（≥256），其余部件是 4×4 占位" % (fid, i, w))
+        checked += 1
+    return "本机身体文件 %d 只已核" % checked
+
+
+def main():
+    for p in (HITFEEL, RULES, LAIRS, PINS, BODY, RAID, MODULE, SHELL, MANIFEST, ASSETS, GAITS, DATA, BAT):
+        if not p.exists():
+            print("BestiaryLairGuard: FAIL - 缺文件 %s" % p.relative_to(ROOT).as_posix())
+            return 1
+    n = check_hitfeel()
+    check_rules()
+    check_hard_fail()
+    check_single_sites()
+    check_lifecycle()
+    check_lair_memory()
+    files = check_body_assets()
+    if errors:
+        for e in errors:
+            print("BestiaryLairGuard: FAIL - " + e)
+        return 1
+    print("BestiaryLairGuard: PASS（打击感场合 %d 条与登记表一致；巢穴规则、硬失败、单一入口、生命周期、身体走 .brcm 都在；%s）" % (n, files))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

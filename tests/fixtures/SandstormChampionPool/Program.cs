@@ -181,9 +181,33 @@ internal static class Program
         }
     }
 
+    // P9 地图版（百兽志钓鱼彩蛋，计划 6.10）：后三个参数只在地图版生效。征程与 Boss 池不传这三个参数，
+    // 上面各用例逐条照旧通过、加上这里的「不传时」一组，就是征程路径不变的执行证据。
+    private static void MapVersion()
+    {
+        ModBehaviour owner = Fresh();
+        Item before = ItemAssetsCollection.Last;
+        Task<CharacterMainControl> pending = SandstormChampionBoss.SpawnAsync(owner, new Vector3(3f, 0f, 4f), () => true, false,
+            new Scene { handle = 40, buildIndex = 11 }, new Vector3(782.3f, 1.5f, 562.7f), 40f).AsTask();
+        Check(CharacterRandomPreset.RelatedScene == 11, "map version creates the champion in the fishing spot's sub-scene");
+        CharacterMainControl character = CharacterRandomPreset.Complete(); UniTask.Frame();
+        SandstormChampionController controller = Controller(character);
+        Check(pending.Result == character && controller != null && controller.Reward == null && ItemAssetsCollection.Last == before,
+            "map version skips the AstralStaff preparation and still initializes combat");
+        Check(controller.MapScene.buildIndex == 11 && controller.MapCenter.HasValue && controller.MapCenter.Value.x == 782.3f
+            && controller.MapCenter.Value.z == 562.7f && controller.MapEnrage == 40f,
+            "map version hands owner sub-scene, arena center and enrage radius to the controller");
+
+        owner = Fresh(); pending = Spawn(owner, () => true); character = CharacterRandomPreset.Complete(); UniTask.Frame();
+        controller = Controller(character);
+        Check(CharacterRandomPreset.RelatedScene == 7 && controller.MapEnrage == 0f && !controller.MapCenter.HasValue
+            && controller.MapScene.buildIndex == 0 && controller.Reward != null && controller.Reward.TypeID == BossRushItemIds.AstralStaff,
+            "campaign / pool path passes no map arguments: active scene, spawn point arena and the staff as before");
+    }
+
     private static void Main()
     {
-        CatalogueAndTwoInstances(); NonWaveAndReward(); RejectedModes(); CancellationAndRewardFailure();
+        CatalogueAndTwoInstances(); NonWaveAndReward(); RejectedModes(); CancellationAndRewardFailure(); MapVersion();
         Check(UniTask.Frames.Count == 0 && CharacterRandomPreset.Pending.Count == 0, "all pool factory tasks settle");
         Console.WriteLine("SandstormChampionPool: PASS (" + checks + " assertions; production factory, pool adapter and reward transfer)");
     }

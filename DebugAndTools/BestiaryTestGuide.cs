@@ -16,6 +16,8 @@
 // - 每换一项按 BestiaryGuideJudges.ScenarioFor 设 BestiaryRuntimeModule.DevScenario（夜里 / 雨雪天户外 / 稀有必在 / 精英先刷，
 //   立即生效，只改百兽志自己挑家族时看的时段、天气与槽位，不碰官方时间与天气），结束时还原成开引导前的值。
 // - 每次记录写一行 Player.log（[Bestiary] GUIDE <用例> PASS|FAIL auto|manual 理由），结束时写汇总与本趟状态（F3_STATUS）。
+// - 「百兽志全自动验收」（F3GameplayValidationAutotestBestiary.cs）也开这同一个引导：经 AutoJump 跳项、AutoVerdict 读结论，
+//   判定照旧在这里，全自动只替 owner 走路、开枪、切图。
 // - 提示条跟随官方 HUD 显隐与暂停（常驻 HUD 守卫登记）；录制模式开着时让位：不显示、不吃热键。
 // ============================================================================
 
@@ -137,6 +139,16 @@ namespace BossRush
                 "Go back and start a normal raid on an official map other than Ground Zero (Warehouse, Farm Town, J-Lab, Test Area 37 or Storm Zone), get close to a few family enemies and look at their health bars and looks, then press = / -",
                 "刷的是这张图自己的家族，血条是家族名；不合格：血条显示 *BossRush_Bestiary_…*、出现零号区的家族名、鸭形家族名配狼模型",
                 "The families are this map's own, with family names on the health bars; fail if a bar shows *BossRush_Bestiary_…*, a Ground Zero family name shows up, or a duck family name sits on a wolf model"),
+            S(BestiaryGuideStep.MapPins, "21", "地图图钉", "Map pins",
+                "等精英领队或稀有家族刷出，按 M 看它的图钉，跟着它走几步再看，打倒它后再看一次，然后按 = / - 键",
+                "Wait for an elite leader or a rare family to show up, press M to see its pin, follow it a few steps and look again, defeat it and look once more, then press = / -",
+                "领队暖灰、稀有鎏金，写家族名并跟着走；手下不挂；倒下立刻消失。不合格：没有图钉、停在原地、手下也挂、倒下后还在",
+                "Leaders show a warm grey pin, rare families a gold one, labelled with the family name and following it; followers have none; the pin vanishes on death. Fail if there is no pin, it stays put, a follower has one, or it remains after death"),
+            S(BestiaryGuideStep.Lairs, "22", "巢穴与巢穴主", "Lairs and lair bosses",
+                "正常出击风暴区，按 M 看巢穴图钉；走到巢穴 25–75 m 处等巢穴主出现，打它、跑出巢穴看它回巢，再打倒它，最后再看地图，然后按 = / - 键",
+                "Start a normal raid on Storm Zone and press M to see the lair pin; stop 25–75 m from the lair until its boss appears, hit it, run out of the lair to see it go home, defeat it, look at the map again, then press = / -",
+                "开图就有朱砂巢穴图钉；巢穴主是非鸭形身体、按自己的方式动，挨打闪白抖一下，不追出巢穴；倒下有重击反馈、身体散架、手下四散、图钉变淡。不合格：没有图钉、鸭子外形或看不见、追出很远、图钉不变",
+                "A cinnabar lair pin is on the map from the start; the boss has a non-duck body with its own motion, flashes and shakes when hit, and stays in its lair; its death lands with a heavy hit, the body falls apart, the pack scatters and the pin fades. Fail if there is no pin, it looks like a duck or is invisible, it chases far out, or the pin does not change"),
         };
 
         private static readonly string PassHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
@@ -207,6 +219,29 @@ namespace BossRush
             string summary = guide.SummaryText();
             Destroy(guide);
             return summary;
+        }
+
+        // ---------------- 百兽志全自动验收（F3GameplayValidationAutotestBestiary.cs）用：跳项与读结论 ----------------
+
+        /// <summary>跳到编号为 <paramref name="id"/> 的那一项（与按 ] / [ 翻页同一条 StartStep：换引导场景、清掉上一项的判定）。没有这一项返回假。</summary>
+        internal bool AutoJump(string id)
+        {
+            for (int i = 0; i < Steps.Length; i++)
+            {
+                if (!string.Equals(Steps[i].Id, id, StringComparison.Ordinal)) continue;
+                StartStep(i);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>只读：当前这一项已记下的结果、这一刻的判定与中文理由、用例编号。</summary>
+        internal BestiaryGuideState AutoVerdict(out BestiaryGuideMark mark, out string caseId, out string reason)
+        {
+            mark = marks[index];
+            caseId = CaseId(index);
+            reason = live.ReasonCn ?? string.Empty;
+            return live.State;
         }
 
         // ---------------- 每帧 ----------------

@@ -142,6 +142,7 @@ namespace BossRush
 
         private void SetMissingFilter(bool onlyMissing)
         {
+            if (_bestiaryTab) { SetBestiaryMissingFilter(onlyMissing); return; }
             bool changed = _onlyMissing != onlyMissing;
             _onlyMissing = onlyMissing;
             RefreshAll();

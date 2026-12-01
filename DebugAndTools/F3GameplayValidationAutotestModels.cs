@@ -82,6 +82,8 @@ namespace BossRush
     internal sealed class F3AutotestRunInfo
     {
         internal string RunId, Mvid, Language, AltLanguage, StartedUtc, EndedUtc, Status, ReportLog;
+        /// <summary>summary 标题后缀：天空岛为空，百兽志写「百兽志」。</summary>
+        internal string Title;
         internal int Slot;
         internal string RestoreStory = "NOT_RUN", RestoreDetail = string.Empty, ItemLedger = string.Empty, MoneyLedger = string.Empty;
         internal string EnvironmentRestore = "NOT_RUN";

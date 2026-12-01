@@ -87,13 +87,17 @@ def validate(root=ROOT):
         statement = "host.Register(new " + name + "());"
         check(registration_body.count(statement) == 1, registration + ": 必须唯一登记 " + name)
 
+    # 2026-12-01 百兽志 P7：门槛抽成 PassesRaidGate，与百兽志的 Mod 图并列判据 TryGetModRaid 共用一份（不抄）。
     require(support, "internal static bool TryGetRaid(",
-            "if (owner == null || level == null || level.IsBaseLevel || !level.IsRaidMap || !LevelManager.AfterInit || SceneLoader.IsSceneLoading) return false;",
-            "if (core != null && core.IsLoading) return false;",
-            "if (!IsRaidScene(ownerScene)) return false;",
+            "if (!PassesRaidGate(owner, out ownerScene) || !IsRaidScene(ownerScene)) return false;",
             "Scene? subScene = MultiSceneCore.ActiveSubScene;",
             "if (!IsRaidScene(scene) || !SceneRuntimeGate.CanRunGameplayRuntimeNow(scene.name)) return false;",
             "return player != null && player.Health != null && !player.Health.IsDead;")
+    require(support, "private static bool PassesRaidGate(",
+            "if (owner == null || level == null || level.IsBaseLevel || !level.IsRaidMap || !LevelManager.AfterInit || SceneLoader.IsSceneLoading) return false;",
+            "if (core != null && core.IsLoading) return false;",
+            "|| BossRushMapSelectionHelper.GetPendingEntryKind() != BossRushPendingEntryKind.None) return false;",
+            "ownerScene = core != null ? core.gameObject.scene : level.gameObject.scene;")
     require(support, "internal static bool TryFindGround(",
             "if (!SpawnPositionHelper.IsReachableAnchor(origin)) return false;",
             "for (int i = 0; i < 12; i++)",

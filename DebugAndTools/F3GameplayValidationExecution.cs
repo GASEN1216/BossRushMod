@@ -344,6 +344,10 @@ namespace BossRush
 
         private void ProtectCurrentPlayer()
         {
+#if BOSSRUSH_DEV
+            // 百兽志全自动 fight 那一步要主角真的挨打（无敌时官方 Hurt 直接返回，「挨打减速」这类招式触发不了）；那一步由它自己回血，步骤结束恢复。
+            if (_autotest != null && _autotest.PlayerExposed) return;
+#endif
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null || player.Health == null || player.Health.IsDead
                 || ModeHDeathSuppressionRegistry.IsModeHOnDeadSuppressionActive(player.Health)

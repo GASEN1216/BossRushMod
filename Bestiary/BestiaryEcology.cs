@@ -44,6 +44,9 @@ namespace BossRush
         private CharacterMainControl player;
         private int salt;
         private int fleeStarts, rareFlees, routs, scavenges, hunts, calls;
+        /// <summary>世界事件让成员盯上主角的次数（猎杀队、兽潮；F3 读数）。</summary>
+        private int engaged;
+        internal int Engaged { get { return engaged; } }
         private bool disposed, warned;
 
         /// <param name="families">与 BestiaryRaid 的家族下标一致。</param>
@@ -54,6 +57,7 @@ namespace BossRush
             this.seed = seed;
             this.tier = tier;
             abilityOf = AbilitiesOf(families, out watchPlayerHits);
+            if (MechanicsOpen(families)) watchPlayerHits = true;
             preyOf = new int[families.Count][];
             for (int i = 0; i < families.Count; i++)
             {
@@ -89,6 +93,7 @@ namespace BossRush
                 if (!member.Subscribe())
                     ModBehaviour.DevLog(BestiaryData.LogPrefix + "[WARNING] 习性：订阅不到挨打事件，退回每秒比较血量 " + families[familyIndex].Id);
                 AbilitySpawned(member, Time.time);
+                MechanicSpawned(member, Time.time);
             }
             catch (Exception e) { WarnOnce("登记", e); }
         }
@@ -103,6 +108,7 @@ namespace BossRush
             try
             {
                 AbilityRelease(member, false);
+                MechanicRelease(member);
                 if (member.Alive) RestoreMember(member);
                 ReleaseCorpse(member);
                 for (int i = 0; i < members.Count; i++)
@@ -152,6 +158,7 @@ namespace BossRush
         {
             members.RemoveAt(index);
             if (!m.Down) MemberDown(m, m.LastSeen, null, now);
+            MechanicRelease(m);
             m.Unsubscribe();
             m.Ecology = null;
         }
@@ -177,6 +184,10 @@ namespace BossRush
             bool active = c.gameObject.activeInHierarchy;
             // 专属招式在计时之前放（逃跑中的也照放）；返回 true 表示伏击潜伏中：计时照走，不起逃跑 / 捕猎 / 拾尸。
             bool dormant = active && TickAbility(m, ai, pos, hasPlayer, at, now);
+            // 岚染词条（P6，Bestiary/StormSurge/BestiaryEcologyStormAffix.cs）：叠在家族招式之后，自带冷却。
+            if (active && !dormant && m.Storm) StormAffixTick(m, ai, pos, hasPlayer, at, now);
+            // 机制库（走法、被动词条、闻声、包抄）在招式之后；返回 true 表示没孵出来的蛋：同潜伏，计时照走、不起新习性。
+            if (active && !dormant) dormant = TickMechanic(m, ai, pos, hasPlayer, at, now);
             if (m.Mode == BestiaryEcoMode.Flee)
             {
                 if (!BestiaryEcologyRules.Over(m.ModeUntil, now)) { if (active) HoldFlee(m, ai, pos, now); return; }
@@ -188,6 +199,8 @@ namespace BossRush
             }
             if (!active || dormant) return;
             BestiaryFamily family = families[m.FamilyIndex];
+            // 蜂蜡烛 / 驱兽烟（PC1，Bestiary/Consumables/BestiaryEcologyWards.cs）：在圈里就背着跑一段，这一秒不起别的习性。
+            if (WardRepel(m, family, pos, now)) return;
             bool spotted = hasPlayer && BestiaryEcologyRules.Spotted((pos - at).sqrMagnitude);
             BestiaryFleeCause cause = BestiaryEcologyRules.FleeCause(family.Traits, m.Mode == BestiaryEcoMode.Flee, spotted, false,
                 LowHealth(c.Health), m.SkittishUsed);
@@ -210,6 +223,14 @@ namespace BossRush
                 if (!m.Alive) return;
                 ReactToHurt(m, info.fromCharacter, info.isFromBuffOrEffect, Time.time);
                 AbilityStruck(m, info, Time.time);
+                // 自制身体（巢穴主）不是官方模型，官方受击闪对它不起作用：按「玩家打中普通怪」那一档自己闪、自己抖（6.14）。
+                if (m.Body != null)
+                    BestiaryHitFeel.Play(BestiaryHitScene.PlayerHitsMinion, BestiaryHitTier.Light, info.damagePoint, -info.damageNormal,
+                        BestiaryHitMaterial.Flesh, info.fromCharacter, m.Character, m.Body);
+                else if (info.fromCharacter != null && info.fromCharacter != player && !info.isFromBuffOrEffect)
+                    BestiaryHitFeel.Play(BestiaryHitScene.MonsterVsMonster, BestiaryHitTier.Light, info.damagePoint, -info.damageNormal,
+                        BestiaryHitMaterial.Flesh, info.fromCharacter, m.Character, null);
+                MechanicStruck(m, info, Time.time);
                 Health h = m.Character.Health;
                 if (h != null) m.LastHealth = h.CurrentHealth;
             }
@@ -222,9 +243,32 @@ namespace BossRush
             try
             {
                 Vector3 at = m.Character != null ? m.Character.transform.position : m.LastSeen;
+                MechanicKilled(m, info);
                 MemberDown(m, at, info.fromCharacter, Time.time);
+                // 掉落（P3）：代刷出来的（分裂 / 蛋 / 召唤）不掉；爆头与机制库的爆头击杀同一条判据（P5）；岚染 / 岚化看这只自己的 Storm（P6）。
+                if (!IsBrood(m)) BestiaryDrops.OnMemberDown(families[m.FamilyIndex], at, IsHeadshotKill(info, player), m.Storm);
+                KillFeel(m, info, at);
             }
             catch (Exception e) { WarnOnce("倒下", e); }
+        }
+
+        /// <summary>
+        /// 主角打倒这只的那一下（6.14）：精英、稀有、拟态按「打倒精英与稀有」中档（命中粒子 + 局部顿帧 + 声音）；
+        /// 其余爆头击杀按「爆头击杀」（一声 + 受击闪）。巢穴主在 BestiaryLairs 走重档，事件怪（红月成群、斥候、风痕）只认爆头，
+        /// 免得一群一起倒时顿帧连成一片。同一判据与掉落共用 IsHeadshotKill。
+        /// </summary>
+        private void KillFeel(BestiaryMember m, DamageInfo info, Vector3 at)
+        {
+            if (player == null || info.fromCharacter != player) return;
+            BestiarySlot slot = families[m.FamilyIndex].Slot;
+            if (slot == BestiarySlot.Lair) return;
+            Vector3 dir = -info.damageNormal;
+            if (slot == BestiarySlot.Elite || slot == BestiarySlot.Rare || slot == BestiarySlot.Mimic)
+                BestiaryHitFeel.Play(BestiaryHitScene.KillEliteRare, BestiaryHitTier.Medium, at + Vector3.up, dir, BestiaryHitMaterial.Flesh,
+                    player, m.Character, m.Body);
+            else if (IsHeadshotKill(info, player))
+                BestiaryHitFeel.Play(BestiaryHitScene.HeadshotKill, BestiaryHitTier.Medium, info.damagePoint, dir, BestiaryHitMaterial.Flesh,
+                    player, m.Character, m.Body);
         }
 
         /// <summary>挨了一下：Caller 第一次挨打喊人；在逃的重压目标（Flee 家族挨打再延长）；没在逃的看 Flee / Skittish 要不要逃。</summary>
@@ -233,6 +277,7 @@ namespace BossRush
             BestiaryFamily family = families[m.FamilyIndex];
             bool real = !fromEffect;
             AbilityHurt(m, attacker, real, now);
+            if (m.Storm) StormAffixHurt(m, real, now);
             if (real && family.Has(BestiaryTrait.Caller) && !m.Called)
             {
                 m.Called = true;
@@ -260,6 +305,8 @@ namespace BossRush
             corpses.Add(at.x, at.y, at.z, now);
             ReleaseCorpse(m);
             AbilityDown(m, at, now);
+            if (m.Storm) StormAffixDown(m, at, now);
+            MechanicDown(m, at, now);
             for (int i = 0; i < members.Count; i++)
             {
                 BestiaryMember f = members[i];
@@ -286,10 +333,12 @@ namespace BossRush
             ai.searchedEnemy = null;
             ai.noticed = false;
             if (!fresh) return;
-            if (threat == null) threat = player;
+            // 被蜂蜡烛赶开（PC1）：没有威胁角色，背着调用方先写进 ThreatPosition 的蜡烛跑。
+            bool fromSpot = cause == BestiaryFleeCause.Ward && threat == null;
+            if (threat == null && !fromSpot) threat = player;
             m.Threat = threat;
             Vector3 pos = m.Character.transform.position;
-            m.ThreatPosition = threat != null ? threat.transform.position : pos;
+            if (!fromSpot) m.ThreatPosition = threat != null ? threat.transform.position : pos;
             PickDestination(m, pos);
             ai.patrolPosition = m.Destination;
             if (m.Character.gameObject.activeInHierarchy) ai.MoveToPos(m.Destination);
@@ -455,6 +504,30 @@ namespace BossRush
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "习性：" + families[caller.FamilyIndex].Id + " 呼救，" + answered + " 个同伴来帮");
         }
 
+        /// <summary>
+        /// 世界事件（P8 猎杀队、兽潮）：让这只登记过的成员盯上 target（同呼救的写法，只改它自己的官方 AI）。
+        /// 逃跑中的不改（见人就逃的家族照逃）；拿不到受击体就不改。每秒由 BestiaryRaid 的事件记账调。
+        /// </summary>
+        internal void Engage(BestiaryMember m, CharacterMainControl target)
+        {
+            if (disposed || m == null || m.Down || !m.Alive || m.Mode == BestiaryEcoMode.Flee || target == null) return;
+            DamageReceiver receiver = target.mainDamageReceiver;
+            if (receiver == null) return;
+            AICharacterController ai = AiOf(m);
+            if (ai == null || ai.searchedEnemy == receiver) return;
+            ai.searchedEnemy = receiver;
+            ai.SetNoticedToTarget(receiver);
+            engaged++;
+        }
+
+        /// <summary>只读（P8 赤月夜破门）：这只登记过的成员这一刻在追人（官方 AI 有目标、没在逃）。</summary>
+        internal bool Chasing(BestiaryMember m)
+        {
+            if (disposed || m == null || m.Down || !m.Alive || m.Mode == BestiaryEcoMode.Flee) return false;
+            AICharacterController ai = AiOf(m);
+            return ai != null && ai.searchedEnemy != null;
+        }
+
         /// <summary>捕猎：没目标、冷却过了，找捕猎半径内最近的、活着、醒着、阵营不同的猎物家族成员。</summary>
         private void TryHunt(BestiaryMember m, AICharacterController ai, Vector3 pos, float now)
         {
@@ -561,6 +634,7 @@ namespace BossRush
             if (disposed) return;
             disposed = true;
             AbilityDispose();
+            MechanicsDispose();
             for (int i = 0; i < members.Count; i++)
             {
                 BestiaryMember m = members[i];

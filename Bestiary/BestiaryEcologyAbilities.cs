@@ -1,7 +1,7 @@
 // ============================================================================
-// BestiaryEcologyAbilities.cs - 习性层的另一半：42 个家族各自的专属招式怎么放、怎么结算、怎么还原
+// BestiaryEcologyAbilities.cs - 习性层的另一半：60 个家族各自的专属招式怎么放、怎么结算、怎么还原
 // ============================================================================
-// 招式表与纯判据在 BestiaryAbilityRules.cs，表现在 BestiaryAbilityFx.cs / BestiaryAbilityFxParts.cs；这里是 BestiaryEcology 的 partial，
+// 招式表与纯判据在 BestiaryAbilityRules.cs，表现在特效库 Bestiary/Fx/；这里是 BestiaryEcology 的 partial，
 //   打到人怎么结算、减速与加成、正面减伤 / 护盾、关闭与小工具在 BestiaryEcologyAbilityEffects.cs（同一 partial，按行数预算拆开）；
 //   和逃跑 / 拾尸 / 捕猎共用登记的 members、AiOf、感知的先存后写（SuppressPerception / RestorePerception）。
 // 接线（BestiaryEcology.cs 里各一行）：OnSpawned → AbilitySpawned；Forget → AbilityRelease；MemberDown → AbilityDown；
@@ -334,6 +334,7 @@ namespace BossRush
                 if (disposed || info.isFromBuffOrEffect || info.fromCharacter == null || watchedPlayer == null) return;
                 BestiaryMember attacker = MemberOf(info.fromCharacter);
                 if (attacker != null) ApplyOnHit(attacker, watchedPlayer, Time.time);
+                if (attacker != null) MechanicPlayerHit(attacker, watchedPlayer, Time.time);
             }
             catch (Exception e) { WarnOnce("命中附带", e); }
         }
@@ -365,7 +366,9 @@ namespace BossRush
             {
                 float dx, dz;
                 BestiaryAbilityRules.StaggerOffset(seed, abilitySalt, k, out dx, out dz);
-                if (StartStrike(m, a, new Vector3(center.x + dx, center.y, center.z + dz), a.Warn + k * BestiaryAbilityRules.StaggerSeconds, now, false, target)) made++;
+                float warn = a.Warn + k * BestiaryAbilityRules.StaggerSeconds;
+                // 引雷桩（PC1）：落雷这一道落在桩 8 米内就改劈桩（BestiaryWards.BoltPoint；不是落雷或没有桩时原样返回）。
+                if (StartStrike(m, a, BestiaryWards.BoltPoint(a, new Vector3(center.x + dx, center.y, center.z + dz), warn), warn, now, false, target)) made++;
             }
             if (made == 0) return false;
             if (a.Root) ApplyBoost(m, -BestiaryAbilityRules.RootSlow, 0f, now + a.Warn);
@@ -470,6 +473,9 @@ namespace BossRush
                 if (c.Telegraph != null) c.Telegraph.Fire();
                 else BestiaryAbilityFx.Impact(c.To, a.Style, a.Radius);
                 HitArea(a, c.Team, c.Source, c.FamilyDamage, c.To, a.Radius, true, now);
+                if (ReferenceEquals(a, BestiaryMechanicJudge.ExplodeStrike)) // 6.14「自爆」炸开那一瞬
+                    BestiaryHitFeel.Play(BestiaryHitScene.SplitExplodeDeath, BestiaryHitTier.Medium, c.To + Vector3.up * 0.5f, Vector3.up,
+                        BestiaryHitMaterial.Flesh, null, null, null);
             }
             ClearCast(c);
         }
@@ -555,6 +561,7 @@ namespace BossRush
             m.RushPhaseUntil = now + a.Warn;
             m.RushTarget = target;
             m.RushHit = false;
+            m.RushAbility = a;
             if (a.Root) ApplyBoost(m, -BestiaryAbilityRules.RootSlow, 0f, now + a.Warn);
             BestiaryAbilityFx.RushDust(pos, FlatDirection(pos, tp, m.Character), a.Style);
             frameMembers = true;
@@ -780,6 +787,7 @@ namespace BossRush
             if (liveAreas > 0) liveAreas = FrameAreas(now);
             if (liveSlows > 0) liveSlows = FrameSlows(now);
             if (frameMembers) frameMembers = FrameMembers(now);
+            if (mechFrame) mechFrame = FrameMechanics(now);
         }
 
         private int FrameCasts(float now)
@@ -904,7 +912,8 @@ namespace BossRush
         /// <summary>扑击：蓄力到点后加速冲向目标（发一次寻路、盯上它）；冲刺期间贴身就撞一下（一次）；到点收手。</summary>
         private void FrameRush(BestiaryMember m, float now)
         {
-            BestiaryAbility a = m.Ability;
+            // 冲锋走法借扑击管线时这一次的招式不是家族招式（StartRush 记下的 RushAbility）。
+            BestiaryAbility a = m.RushAbility != null ? m.RushAbility : m.Ability;
             CharacterMainControl target = m.RushTarget;
             if (a == null || target == null || !m.Alive || target.Health == null || target.Health.IsDead)
             {

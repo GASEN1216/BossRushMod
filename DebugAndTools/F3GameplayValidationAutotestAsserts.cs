@@ -257,7 +257,7 @@ namespace BossRush
                         return AutotestBool(label, (boss != null) == expectAlive, expectAlive ? "boss_not_alive_nearby" : "boss_still_alive", DescribeAutotestBoss(boss));
                     }
                     default:
-                        return AutotestAssertion(label, "FAIL", "assert_not_implemented", null);
+                        return EvaluateBestiaryAutotestAssert(label, args);
                 }
             }
             catch (Exception e)

@@ -80,6 +80,7 @@ namespace BossRush
 
         private string AutotestStepSkipReason(F3AutotestStage stage)
         {
+            if (_autotest.Profile != F3AutotestJudges.Sky) return BestiaryAutotestStepSkipReason(stage);
             if (ShouldAbort()) return DescribeAbortReason();
             if (stage.When == "base_before" || stage.When == "base_after")
                 return IsBaseScene() && SkyIslandSessionOrNull() == null ? null : "not_in_base";
@@ -272,9 +273,7 @@ namespace BossRush
                 case "close_modeg_confirm": ModeGInteractable.CloseActiveConfirmation(); return WaitAutotestReal(0.3f);
                 case "reachability": return AutotestCoroutineCase(record, "SKY_GATE_REACHABILITY", RunSkyIslandReachability);
                 case "encounter_cap": return AutotestCoroutineCase(record, "SKY_ENCOUNTER_CAP", RunSkyIslandEncounterCap);
-                default:
-                    AutotestFail(record, "action:" + verb, "verb_not_implemented", null, true);
-                    return null;
+                default: return RunBestiaryAutotestVerb(record, verb, args);
             }
         }
 

@@ -27,6 +27,13 @@ What happens after the arena: loot, gear, hatchlings, story. Grouped by **what y
 - **Duckov Codex** — A boss collection book that keeps its own records
 - **Collectibles & Album** — 100 odds and ends from crates: log them, complete sets for cash and small bonuses, or gift them
 
+## Out in the wild
+
+- **Duckov Bestiary** — Wild packs, lair lords and critters: gather local materials for gear, earn banners with enough kills
+- **Storm Surge** — Beat Koko Koko and the storm spills out of the Storm Zone: tougher enemies, and Storm Crystals
+- **Red Moon, Beast Tides & Scouts** — Surprises in the wild once you've beaten a lair lord
+- **Bestiary Consumables** — Fourteen single-purpose tools
+
 ## Story and relationships
 
 - **Duck King Campaign** — Six story contracts linking modes and base progression

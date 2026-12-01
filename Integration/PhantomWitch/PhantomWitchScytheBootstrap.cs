@@ -178,6 +178,8 @@ namespace BossRush
     internal static class PhantomWitchScytheBossDropHandler
     {
         private const float ExtraDropChance = 0.5f;
+        /// <summary>额外掉落概率；百兽志地图版女巫的统一结算（BestiaryMapBossLoot）读同一个数。</summary>
+        internal static float SharedExtraDropChance { get { return ExtraDropChance; } }
         private static readonly HashSet<CharacterMainControl> pendingBossRushLootboxDrops
             = new HashSet<CharacterMainControl>();
 
@@ -196,6 +198,9 @@ namespace BossRush
                 {
                     return;
                 }
+
+                // 百兽志地图版女巫：镰刀归死亡前缀的统一结算与每日上限，这里让路。
+                if (BestiaryMapBossLoot.Owns(boss)) return;
 
                 if (UnityEngine.Random.value >= ExtraDropChance)
                 {

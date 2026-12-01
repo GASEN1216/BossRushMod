@@ -43,6 +43,8 @@ namespace BossRush
                 player = CharacterMainControl.Create("player"),
             };
             owner.player.transform.position = new Vector3(40, 0, 0);
+            // 百兽志 P7（计划 6.7）：只有真的留下来的角色报给百兽志普查，取消的、淹掉的、贴脸作废的都不报。
+            int censusBefore = BestiaryRuntimeModule.Characters;
             var extraResult = new TaskCompletionSource<CharacterMainControl>();
             var regularResult = new TaskCompletionSource<CharacterMainControl>();
             var extra = new Slot { Id = "TidegateExtraSpawn_1", Kind = "digger", Marker = new GameObject("extra_anchor").transform };
@@ -134,6 +136,8 @@ namespace BossRush
             crossing.SetResult(closeExtra);
             if (!SpinWait.SpinUntil(() => owner.inFlight == 0, 2000) || queued.Started || queued.Failed || closeExtra.gameObject != null)
                 errors.Add("gate_async_spawn_was_retained_beside_player");
+            if (BestiaryRuntimeModule.Characters - censusBefore != owner.SpawnedCount || owner.SpawnedCount == 0)
+                errors.Add("bestiary_census_differs_from_retained_spawns");
             return errors;
         }
 
@@ -289,6 +293,20 @@ namespace BossRush
         internal void StopMove() { Stops++; }
     }
     internal sealed class TestHealth { internal bool IsDead; }
+    /// <summary>百兽志普查的替身（生产在 Bestiary/BestiaryRuntimeModule.cs）：只数报进来的守备角色与槽位。</summary>
+    internal static class BestiaryRuntimeModule
+    {
+        internal static int Characters, Slots;
+        internal static void RegisterModGarrisonCharacter(CharacterMainControl character) { if (character != null) Characters++; }
+        internal static void RegisterModGarrisonSlot(Vector3 at, int scene) { Slots++; }
+    }
+    /// <summary>百兽志 P10 岚潮加强的替身（生产在 Bestiary/BossEncounters/StormSurgeMapBuff.cs）：只记报进来的角色与 Boss id。</summary>
+    internal static class StormSurgeMapBuff
+    {
+        internal static int Calls, Bosses;
+        internal static void OnModGarrison(CharacterMainControl character, string bossId) { Calls++; if (bossId != null) Bosses++; }
+    }
+    internal static class MapBossIds { internal const string TidegateHead = "tidegate_head"; }
     internal sealed class CharacterMainControl : Component
     {
         internal ItemStatsSystem.Item CharacterItem;

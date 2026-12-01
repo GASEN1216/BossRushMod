@@ -102,6 +102,9 @@ namespace BossRush
             if (world.Waypoints.TryGetValue("town", out posts)) AddPartners("town", posts, 4, seed);
             if (world.Waypoints.TryGetValue("docks", out posts)) AddPartners("docks", posts, 3, seed);
             AssignRoles();
+            // 百兽志（计划 6.7）：本趟计划内的守备槽位报进性能上限（和官方图同一条算法：槽位里最挤处的数），
+            // 角色造出来后在 Spawn 里也报；海堤增援是事件刷的，不算计划槽位，只报角色。
+            foreach (Slot slot in slots) BestiaryRuntimeModule.RegisterModGarrisonSlot(slot.Origin, -1);
         }
 
         // 镇街与渔港以拾荒者小组守街，水厂和灯塔才出现精英；淘沙帮守船，沙老大每趟必在。
@@ -322,6 +325,9 @@ namespace BossRush
                 if (revealUntil > 0f) MarkOnMap(slot);
                 retained = true;
                 SpawnedCount++;
+                BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);
+                // 百兽志 P10：岚潮后正常出击里加强（Boss 按加强表、守备队员按官方杂兵公式；翻转前 O(1) 返回）。
+                StormSurgeMapBuff.OnModGarrison(created, slot.Kind == "boss" ? MapBossIds.TidegateHead : null);
                 Debug.Log(TidegateRaidScene.LogTag + " ENEMY_READY id=" + slot.Id + " preset=" + source.name + " role=" + slot.Role + " team=" + created.Team);
             }
             catch (Exception e)

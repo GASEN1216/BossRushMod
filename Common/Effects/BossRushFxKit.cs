@@ -76,6 +76,10 @@ namespace BossRush
         public bool FastGrow;
         /// <summary>只从发射体表面出生（配负速度做「向心收拢」时，粒子不会从中心附近穿过去）。</summary>
         public bool ShellOnly;
+        /// <summary>非 null 时用这张贴图（手绘特效图，如 BestiaryFxAtlas），不用 Shape 的程序贴图。贴图归提供方，这里只借用。</summary>
+        public Texture Texture;
+        /// <summary>&gt;1 时 Texture 是 Tiles×Tiles 的序列帧，每颗粒子随机取一格、不播放。</summary>
+        public int Tiles;
     }
 
     /// <summary>程序化特效共享工具。见文件头。</summary>
@@ -333,7 +337,9 @@ namespace BossRush
         internal static ParticleSystem PlayBurst(Vector3 position, BossRushFxBurst spec)
         {
             if (spec.Count <= 0) return null;
-            Material material = GetShapeMaterial(spec.Shape, spec.Blend, spec.Gain);
+            Material material = spec.Texture != null
+                ? GetMaterial(spec.Blend, spec.Texture, spec.Gain)
+                : GetShapeMaterial(spec.Shape, spec.Blend, spec.Gain);
             if (material == null) return null;
 
             GameObject go = new GameObject("BossRushFxBurst");
@@ -466,9 +472,29 @@ namespace BossRush
                 }
             }
 
+            if (spec.Texture != null && spec.Tiles > 1) ApplyTileSheet(ps, spec.Tiles);
+
             go.SetActive(true);
             ps.Play(true);
             return ps;
+        }
+
+        /// <summary>
+        /// 贴图是 tiles×tiles 的序列帧时，每颗粒子出生随机取一格并一直用这格（手绘墨点、灰烬这类「同一种东西的几个样子」）。
+        /// 起始帧按整张序列帧归一化取 0～0.999（Unity 脚本口径，同祝融火焰）；帧随时间不变。
+        /// </summary>
+        internal static void ApplyTileSheet(ParticleSystem ps, int tiles)
+        {
+            if (ps == null || tiles <= 1) return;
+            ParticleSystem.TextureSheetAnimationModule sheet = ps.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.mode = ParticleSystemAnimationMode.Grid;
+            sheet.numTilesX = tiles;
+            sheet.numTilesY = tiles;
+            sheet.animation = ParticleSystemAnimationType.WholeSheet;
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+            sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.999f);
+            sheet.cycleCount = 1;
         }
 
         /// <summary>

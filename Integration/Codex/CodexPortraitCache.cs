@@ -11,6 +11,8 @@
 //   若照搬 fail-closed，美术资源没到位期间整个面板都打不开，等于让一张 PNG
 //   卡死一个已经能跑的系统。因此这里任何失败都只返回 null，由 CodexView 走
 //   三级占位链（bundle sprite → preset.GetCharacterIcon() → 名字首字 + 圆底）。
+//   例外：百兽志页签的家族立绘（GetBestiaryPortrait，2026-12-01）照百兽志计划 13.4「资源不对就硬失败」，
+//   缺图只返回 null 并记 [ERROR]，不走占位链、不拿别的图冒充；页签只画空框。
 //
 // 其它硬约束：
 //   - 资产命名冻结：bundle 内 asset 名 = "codex_portrait_" + bossKey 全小写。
@@ -37,6 +39,13 @@ namespace BossRush
         /// <summary>bossKey -&gt; 立绘。命中 null 也要留 key，避免每次刷新都重试 IO。</summary>
         private static readonly Dictionary<string, Sprite> _portraits =
             new Dictionary<string, Sprite>(64, StringComparer.Ordinal);
+
+        /// <summary>
+        /// 百兽志立绘：资产名 -&gt; 立绘（同样缓存 null）。和上面的 Boss 立绘同一个包（codex_portraits），
+        /// 但**不走占位链**：缺图就是缺图（计划 13.4「资源不对就硬失败」），页签只画空框，并记一条错误日志。
+        /// </summary>
+        private static readonly Dictionary<string, Sprite> _bestiaryPortraits =
+            new Dictionary<string, Sprite>(128, StringComparer.Ordinal);
 
         /// <summary>bossKey -&gt; 官方角色图标。同样缓存 null。</summary>
         private static readonly Dictionary<string, Sprite> _officialIcons =
@@ -130,6 +139,50 @@ namespace BossRush
             }
         }
 
+        /// <summary>百兽志立绘资产名：bestiary_portrait_ + 家族 id（岚染 / 岚化加 _storm）。命名见计划 13.1。</summary>
+        internal static string BestiaryPortraitAssetName(string familyId, bool storm)
+        {
+            return BestiaryPortraitPrefix + familyId + (storm ? BestiaryLedgerRules.StormSuffix : string.Empty);
+        }
+
+        /// <summary>
+        /// 取百兽志立绘。缺包、缺图都返回 null，且**没有任何替身**：调用方只画空框。
+        /// 每张缺的图只记一次 [ERROR]（CriticalLog 按资产名去重），正式构建里也看得到。
+        /// </summary>
+        internal static Sprite GetBestiaryPortrait(string familyId, bool storm)
+        {
+            if (string.IsNullOrEmpty(familyId)) return null;
+            string assetName = BestiaryPortraitAssetName(familyId, storm);
+            try
+            {
+                Sprite cached;
+                if (_bestiaryPortraits.TryGetValue(assetName, out cached)) return cached;
+                Sprite sprite = LoadBundleSprite(assetName);
+                _bestiaryPortraits[assetName] = sprite;
+                if (sprite == null)
+                {
+                    ModBehaviour.CriticalLog("bestiary_portrait_missing:" + assetName,
+                        BestiaryData.LogPrefix + "[ERROR] 百兽志立绘缺失（不画替身）: " + assetName + " bundle=" + CodexTuning.PortraitBundleName);
+                }
+                return sprite;
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.CriticalLog("bestiary_portrait_error:" + assetName,
+                    BestiaryData.LogPrefix + "[ERROR] 百兽志立绘读取异常 " + assetName + ": " + e.Message);
+                return null;
+            }
+        }
+
+#if BOSSRUSH_DEV
+        /// <summary>F3 只读：包里有没有这张百兽志立绘（AssetBundle.Contains，不加载贴图）。包不在返回 false。</summary>
+        internal static bool DevBestiaryPortraitInBundle(string assetName)
+        {
+            try { return EnsureBundleLoaded() && _bundle != null && _bundle.Contains(assetName); }
+            catch (Exception) { return false; }
+        }
+#endif
+
         #endregion
 
         #region 卸载
@@ -152,6 +205,7 @@ namespace BossRush
             _bundle = null;
             _loadAttempted = false;
             _portraits.Clear();
+            _bestiaryPortraits.Clear();
             _officialIcons.Clear();
             _presetsByNameKey = null;
         }
@@ -165,6 +219,8 @@ namespace BossRush
         #endregion
 
         #region 私有
+
+        private const string BestiaryPortraitPrefix = "bestiary_portrait_";
 
         /// <summary>
         /// bundle 加载。每 runtime 至多一次 LoadFromFile；缺包**不是错误**，

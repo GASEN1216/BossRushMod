@@ -1571,6 +1571,7 @@
       "kind": "content",
       "paths": [
         "Bestiary/**/*.cs",
+        "Integration/Bestiary/**/*.cs",
         "Localization/BestiaryLocalization.cs",
         "DebugAndTools/BestiaryDebugControls.cs",
         "DebugAndTools/BestiaryTestGuide.cs",

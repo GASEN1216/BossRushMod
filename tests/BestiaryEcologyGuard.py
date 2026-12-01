@@ -23,15 +23,44 @@ B. 改过的字段在结束与 Dispose 时还原：
    3. 官方 leader / leaderAI 只在 Link（先保存原值）与 Unlink（写回原值）里写。
    4. Dispose 先置 disposed、先关招式（AbilityDispose）、对活着的成员 RestoreMember、逐个退订并清引用，再清空登记与尸体；不销毁任何东西。
 C. 不做运行时查找、不用反射、不加 Harmony Prefix（整个 Bestiary/）；习性层三个文件、纯判据与成员里不 GetComponent。
+   例外两处（P9，计划 6.10，由 tests/BestiaryFishingGuard.py 单独钉）：Fishing/BestiaryFishingPatches.cs 是钓鱼写入点，
+   只放行 Prefix；Critters/BestiaryCrownworm.cs 只放行 SetHiddenMember（写官方交互读条私有字段 interactTime 并读回核对）。
 D. 事件订阅幂等且有退订：只订阅成员自己的官方 Health 实例事件 OnHurtEvent / OnDeadEvent，AddListener / RemoveListener
-   全目录各三处：两处在 BestiaryMember，一处是招式层看玩家挨打（WatchPlayer / UnwatchPlayer，只在这一趟有命中附带的家族时订阅，
-   换了玩家先退旧的、AbilityDispose 退订）；订阅先判已订阅、委托缓存在字段；退订先取出并清字段（幂等）；
+   全目录各四处：两处在 BestiaryMember，一处是招式层看玩家挨打（WatchPlayer / UnwatchPlayer，只在这一趟有命中附带的家族时订阅，
+   换了玩家先退旧的、AbilityDispose 退订），一处是 P6 岚潮看风暴区那只官方 Boss 自己挨打（StormSurgeRuntime.Watch / Unwatch，
+   翻转判据要「之前打伤过」；换关卡与模块销毁退订，细节由 tests/StormSurgeGuard.py 钉）；订阅先判已订阅、委托缓存在字段；退订先取出并清字段（幂等）；
    BestiaryMember.OnDestroy、BestiaryEcology 的 Forget / Sweep / Dispose 退订；只有 OnSpawned 订阅；
    Bestiary/ 里没有任何事件 += / -=；转发方法判空后转给习性层，习性层的挨打 / 倒下处理整体 try/catch。
 E. 每秒 Tick 稳态不分配：BestiaryEcology.cs 除构造函数外只 new Vector3，不用 foreach、lambda、LINQ、字符串格式化；
    尸体缓冲只在字段初始化时分配数组；成员的事件委托在字段为空时才建。
 F. 习性接线：Tick 倒序逐个 try、倒下的出列；TickMember 的先后（领队兜底 → 血量兜底 → 招式（只给醒着的）→ 逃跑 / 拾尸计时 →
    隐藏 / 伏击潜伏不起新习性 → 逃跑判定 → 捕猎 → 拾尸）；逃跑、呼救、捕猎、拾尸、溃散、倒下记尸体与 F3 计数的关键语句。
+G. 机制库 A 档（2026-12-01 P5，Bestiary/Mechanics/BestiaryEcologyMechanics.cs 与 BestiaryEcologyMechanicEffects.cs 也是习性层的 partial，
+   上面 A–D 一并管它们；纯判据 BestiaryMechanicJudge.cs 由执行回归 BestiaryRules 的 MechanicTests 执行）：
+   1. 唯一新增的全局订阅是官方静态事件 AIMainBrain.OnSoundSpawned：只在 Listen 里 +=（先判私有布尔、委托缓存在字段）、只在 Unlisten 里 -=
+      （先清布尔）；Listen 只由构造时的 MechanicsOpen 调、Unlisten 只由 MechanicsDispose 调、MechanicsDispose 只由 Dispose 在关招式之后调；
+      回调 OnSound 自己 try/catch，只记下最近一声枪响，不碰官方 AI、不扫成员。
+   2. 接点：BestiaryEcology.cs 里 MechanicSpawned / MechanicRelease / MechanicDown / MechanicKilled / MechanicStruck / TickMechanic /
+      MechanicsOpen / MechanicsDispose 各在规定的方法、规定的先后；招式文件里玩家挨打转 MechanicPlayerHit、减伤倍率乘 ShellMultiplier、
+      放招计数给施法瞬移数招。
+   3. 每帧与每秒不分配：机制文件（#if BOSSRUSH_DEV 之外）new 只许 Vector3、值类型的代刷请求与字段初始化里的定长池子 / 数组 / 记录表；
+      不用 foreach、lambda、LINQ、字符串格式化；不加 MonoBehaviour、不写 Update、不 AddComponent。
+   4. 转向只在 Frame 里按 GaitHz 节流、只给 GaitRadius 内的成员；官方修饰只在定身（2）、入夜（4）、糊泥（1）三处挂，注销 / 倒下 / 关闭摘掉；
+      模型根的 localPosition 只在高跳弧线与落地（写回 Vector3.zero）两处写；伤害只经招式管线（StartStrike / CreateArea / StartRush /
+      吸附的 HitOne），不自己 Hurt、不 SetPosition。
+   5. P11（2026-12-01，拟态 / 骑乘 / 偷东西 / 吸附遮视野，纯判据同样在 BestiaryMechanicJudge.cs、由 MechanicTests 执行）：
+      - 拟态登记时换成潜伏招式 MimicLurk 并经招式层 StartAmbush 沉下去、套箱子（BestiaryMimics.Disguise）；现形只在 Reveal 里
+        （箱子裂开、换回本家族招式、扑击借 StartRush）；每帧的走近判据是 MimicReveals；箱子在倒下 / 注销时裂开或收走（ReleaseP11）。
+      - 封箱胶带：CanTape / Tape 只认 NearestMimic（TapeApplies），定身借 ApplyBoost 的负移速（不另挂官方修饰）。
+      - 骑乘：坐骑只经代刷队列（EnqueueBrood 的 BroodKind.Mount）刷、只在 BindSteed 里骑上（BestiaryMounts.Board），每帧 FrameMounts 跟、
+        Dismount 落地（BestiaryMounts.Alight）；骑手的减伤乘进 ShellMultiplier（MountScale），不另登记；BestiaryMounts 里模型根的
+        localPosition 只在上（抬高 MountHeight）与下（写回 Vector3.zero）两处写，MovementEnabled 只在这两处关 / 开。
+      - 偷东西：只经失物账 BestiaryLostItems.Steal 摸、ThiefGone 落地；失物账是 Bestiary/ 里第二对全局订阅（官方静态事件
+        LevelManager.OnEvacuated 与 SceneLoader.onStartedLoadingScene，只在 Listen / Unlisten 里各一处、先判私有布尔、委托缓存在字段）；
+        主角倒下经 CharacterOnDeadPatch 前缀一行转 BestiaryLostItems.OnCharacterDead（在官方记遗体之前）。
+      - 吸附遮视野：ShowVeil 只在吸附咬住主角时调；CloseVeil 在吸附松开（FrameLatch 两处）、注销、关闭、Dev 重置里调。
+        任何文件里松开吸附（latchBy = null）都要紧跟 CloseVeil()，含潮苔膏摘状态（Consumables/BestiaryEcologyWards.cs）。
+      - 岚染拟态：装着箱子时 PC2 的贴身雾先藏着（Disguise 里 Hold(true)、Reveal 里 Hold(false)），免得箱子上冒雾露馅。
 """
 
 from pathlib import Path
@@ -43,7 +72,15 @@ from cs_source_util import clean_source
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "Bestiary"
 
-ECO_FILES = ("BestiaryEcology.cs", "BestiaryEcologyAbilities.cs", "BestiaryEcologyAbilityEffects.cs")
+ECO_FILES = ("BestiaryEcology.cs", "BestiaryEcologyAbilities.cs", "BestiaryEcologyAbilityEffects.cs",
+             "BestiaryEcologyMechanics.cs", "BestiaryEcologyMechanicEffects.cs")
+MECH_FILES = ("BestiaryEcologyMechanics.cs", "BestiaryEcologyMechanicEffects.cs")
+# 机制库唯一的全局订阅（官方静态事件）：这一对之外百兽志不许有任何事件 += / -=（D4）。
+SOUND_SUB = "AIMainBrain.OnSoundSpawned += soundHandler;"
+SOUND_UNSUB = "AIMainBrain.OnSoundSpawned -= soundHandler;"
+# P11 失物账的两对全局订阅（撤离、切图时把没结的失物送回；D4 / G5 各钉一处）。
+THEFT_SUBS = (("LevelManager.OnEvacuated += evacHandler;", "LevelManager.OnEvacuated -= evacHandler;"),
+              ("SceneLoader.onStartedLoadingScene += loadingHandler;", "SceneLoader.onStartedLoadingScene -= loadingHandler;"))
 AI_FIELDS = ("searchedEnemy", "patrolPosition", "patrolRange", "sightDistance", "sightAngle", "forceTracePlayerDistance",
              "hearingAbility", "noticed", "leader", "leaderAI", "group", "aimTarget", "defaultWeaponOut", "lastDamageInfo")
 PERCEPTION = (("sightDistance", "FleeSight", "SavedSight"),
@@ -107,7 +144,7 @@ def method_signatures(src):
 
 def main():
     errors = []
-    raw = {p.name: p.read_text(encoding="utf-8-sig") for p in sorted(DIR.glob("*.cs"))}
+    raw = {p.name: p.read_text(encoding="utf-8-sig") for p in sorted(DIR.rglob("*.cs"))}  # 连 Fx/、Save/ 一起读
     sources = {name: clean_source(text) for name, text in raw.items()}
     for name in ("BestiaryEcology.cs", "BestiaryEcologyRules.cs", "BestiaryMember.cs"):
         if name not in sources:
@@ -117,8 +154,9 @@ def main():
             errors.append("缺少 Bestiary/%s" % name)
     eco_only = sources.get("BestiaryEcology.cs", "")
     abil = sources.get("BestiaryEcologyAbilities.cs", "") + "\n" + sources.get("BestiaryEcologyAbilityEffects.cs", "")
-    # 习性层的三个 partial 合起来看：方法体、调用点与写字段次数都跨文件。
-    eco = eco_only + "\n" + abil
+    mech = sources.get("BestiaryEcologyMechanics.cs", "") + "\n" + sources.get("BestiaryEcologyMechanicEffects.cs", "")
+    # 习性层的五个 partial 合起来看：方法体、调用点与写字段次数都跨文件。
+    eco = eco_only + "\n" + abil + "\n" + mech
     rules = sources.get("BestiaryEcologyRules.cs", "")
     member = sources.get("BestiaryMember.cs", "")
     sigs = method_signatures(eco)
@@ -147,7 +185,8 @@ def main():
     if assigned != declared:
         errors.append("A2 ai 只许在声明时由 AiOf 赋值（声明 %d 处、赋值 %d 处）" % (declared, assigned))
     takes_ai = re.findall(r"(?m)^\s*(?:private|internal)\s+(?:static\s+)?[\w<>\[\]]+\s+(\w+)\([^)]*\bAICharacterController ai\b[^)]*\)", eco)
-    expect_takes = ["Blink", "HoldAmbush", "HoldFlee", "RestorePerception", "SuppressPerception", "TargetOf", "TickAbility", "TryCast",
+    expect_takes = ["Blink", "Disengage", "HoldAmbush", "HoldFlank", "HoldFlee", "RestorePerception", "StartLeap", "SteerMember",
+                    "SuppressPerception", "TargetOf", "TickAbility", "TickGait", "TickMechanic", "TryCast", "TryFlank", "TryHeed",
                     "TryHunt", "TryScavenge"]
     if sorted(takes_ai) != expect_takes:
         errors.append("A2 接收 ai 参数的方法应是 %s，实际 %s" % (" / ".join(expect_takes), sorted(takes_ai)))
@@ -234,12 +273,17 @@ def main():
         errors.append("B4 Dispose 不销毁场上的角色")
 
     # ---------------- C. 不做运行时查找、不用反射、不加 Prefix ----------------
+    # P9 的两处例外按文件名放行（BestiaryFishingGuard 钉它们只出现在该出现的地方、只出现一次）
+    exempt = {"BestiaryFishingPatches.cs": {r"\bHarmonyPrefix\b", r"(?<![\w.])Prefix\s*\("},
+              "BestiaryCrownworm.cs": {r"\bSetHiddenMember\b"}}
     for name, src in sources.items():
         for banned in (r"\bFindObjectsOfType\b", r"\bFindObjectOfType\b", r"\bGetComponentsInChildren\b", r"\bGetComponentInChildren\b",
                        r"\bGameObject\.Find", r"\bFindWithTag\b", r"\bResources\.FindObjectsOfTypeAll\b",
                        r"\bSystem\.Reflection\b", r"\bBindingFlags\b", r"\.GetField\(", r"\.GetMethod\(", r"\.GetProperty\(",
                        r"\bActivator\.CreateInstance\b", r"\bAccessTools\b", r"\bTraverse\b", r"\bSetHiddenMember\b", r"\bGetHiddenMember\b",
                        r"\bHarmonyPrefix\b", r"(?<![\w.])Prefix\s*\(", r"\bHarmonyTranspiler\b"):
+            if banned in exempt.get(name, ()):
+                continue
             if re.search(banned, src):
                 errors.append("C %s 出现 %s：百兽志不做运行时查找、不用反射、不加 Harmony Prefix" % (name, banned))
     for name in ECO_FILES + ("BestiaryEcologyRules.cs", "BestiaryMember.cs"):
@@ -250,13 +294,15 @@ def main():
     adds = [(n, m) for n, s in sources.items() for m in re.findall(r"[\w.]+\.AddListener\([^)]*\)", s)]
     if adds != [("BestiaryEcologyAbilities.cs", "h.OnHurtEvent.AddListener(playerHurtHandler)"),
                 ("BestiaryMember.cs", "health.OnHurtEvent.AddListener(hurtHandler)"),
-                ("BestiaryMember.cs", "health.OnDeadEvent.AddListener(deadHandler)")]:
+                ("BestiaryMember.cs", "health.OnDeadEvent.AddListener(deadHandler)"),
+                ("StormSurgeRuntime.cs", "h.OnHurtEvent.AddListener(w.Handler)")]:
         errors.append("D1 AddListener 只许 BestiaryMember 订阅自己 Health 的 OnHurtEvent / OnDeadEvent、招式层订阅玩家的 OnHurtEvent"
                       "（缓存的委托字段），实际 %s" % adds)
     removes = [(n, m) for n, s in sources.items() for m in re.findall(r"[\w.]+\.RemoveListener\([^)]*\)", s)]
     if removes != [("BestiaryEcologyAbilities.cs", "h.OnHurtEvent.RemoveListener(playerHurtHandler)"),
                    ("BestiaryMember.cs", "health.OnHurtEvent.RemoveListener(hurtHandler)"),
-                   ("BestiaryMember.cs", "health.OnDeadEvent.RemoveListener(deadHandler)")]:
+                   ("BestiaryMember.cs", "health.OnDeadEvent.RemoveListener(deadHandler)"),
+                   ("StormSurgeRuntime.cs", "w.Health.OnHurtEvent.RemoveListener(w.Handler)")]:
         errors.append("D1 RemoveListener 必须用同一对委托字段退订，实际 %s" % removes)
     subscribe = compact(method_body(member, "internal bool Subscribe()"))
     in_order(subscribe, ["if (Subscribed) return true;", "Health health = Character != null ? Character.Health : null;",
@@ -291,7 +337,16 @@ def main():
             or len(re.findall(r"\.Subscribe\(\)", eco)) != 1:
         errors.append("D3 只有 BestiaryEcology.OnSpawned 订阅（一处），实际文件 %s" % sub_sites)
     for name, src in sources.items():
-        if re.search(r"\bOn[A-Z]\w*\s*[-+]=", src) or re.search(r"[-+]=\s*(?:new\s+(?:Action|UnityAction|EventHandler)\b|On[A-Z]\w*\s*;)", src):
+        if name == "BestiaryEcologyMechanics.cs":
+            if src.count(SOUND_SUB) != 1 or src.count(SOUND_UNSUB) != 1:
+                errors.append("D4/G1 BestiaryEcologyMechanics.cs 的枪声订阅 / 退订必须各正好一处：%s / %s" % (SOUND_SUB, SOUND_UNSUB))
+            src = src.replace(SOUND_SUB, "").replace(SOUND_UNSUB, "")
+        if name == "BestiaryLostItems.cs":
+            for sub, unsub in THEFT_SUBS:
+                if src.count(sub) != 1 or src.count(unsub) != 1:
+                    errors.append("D4/G5 BestiaryLostItems.cs 的失物订阅 / 退订必须各正好一处：%s / %s" % (sub, unsub))
+                src = src.replace(sub, "").replace(unsub, "")
+        if re.search(r"\b[Oo]n[A-Z]\w*\s*[-+]=", src) or re.search(r"[-+]=\s*(?:new\s+(?:Action|UnityAction|EventHandler)\b|[Oo]n[A-Z]\w*\s*;)", src):
             errors.append("D4 %s 出现事件 += / -=：百兽志只用成员自己 Health 的实例 UnityEvent" % name)
         if re.search(r"\bHealth\.On(Hurt|Dead)\b", src):
             errors.append("D4 %s 碰了官方全局静态事件 Health.OnHurt / Health.OnDead" % name)
@@ -415,6 +470,190 @@ def main():
             errors.append("F9 DevObserve（#if BOSSRUSH_DEV 内）缺少 s.%s;" % field)
     if "BestiaryEcologyRules.Following(m.Alive, m.LeaderLinked, leaderAlive)" not in dev:
         errors.append("F9 PackFollowing 按 BestiaryEcologyRules.Following 数")
+
+    # ---------------- G. 机制库 A 档 ----------------
+    for name in MECH_FILES + ("BestiaryMechanicJudge.cs", "BestiaryRaidBrood.cs"):
+        if name not in sources:
+            errors.append("G 缺少 Bestiary/Mechanics/%s" % name)
+    listen = compact(method_body(eco, "private void Listen()"))
+    if listen != "if (hearing) return; if (soundHandler == null) soundHandler = OnSound; " + SOUND_SUB + " hearing = true;":
+        errors.append("G1 Listen 必须先判已订阅、委托缓存在字段、订阅后置布尔，实际: " + listen)
+    unlisten = compact(method_body(eco, "private void Unlisten()"))
+    in_order(unlisten, ["if (!hearing) return;", "hearing = false;", SOUND_UNSUB], "G1 Unlisten（先清布尔再退订，幂等）", errors)
+    for name, where in (("Listen", ["private bool MechanicsOpen("]), ("Unlisten", ["private void MechanicsDispose("]),
+                        ("MechanicsOpen", ["internal BestiaryEcology("]), ("MechanicsDispose", ["public void Dispose("])):
+        got = callers(eco, name, sigs)
+        if got != where:
+            errors.append("G1 %s 只许在 %s 调，实际 %s" % (name, where, got))
+    on_sound = compact(method_body(eco, "private void OnSound(AISound sound)"))
+    if not on_sound.startswith("try { if (disposed || sound.soundType != SoundTypes.combatSound) return;") \
+            or "catch (Exception e) { WarnOnce(" not in on_sound or re.search(r"\bai\b|\bmembers\b|MoveToPos", on_sound):
+        errors.append("G1 OnSound 整体 try/catch、只认枪响、只记下位置与时刻（不碰官方 AI、不扫成员），实际: " + on_sound)
+    in_order(compact(method_body(eco, "public void Dispose()")), ["AbilityDispose();", "MechanicsDispose();", "members.Clear();"],
+             "G1 Dispose（先关招式，再关机制库：摘修饰、清队列、退订枪声）", errors)
+    if "if (MechanicsOpen(families)) watchPlayerHits = true;" not in compact(ctor or ""):
+        errors.append("G2 构造时 MechanicsOpen（有命中词条的家族才订阅玩家挨打、有拾荒的才订枪声）")
+    hooks = (
+        ("MechanicSpawned", "internal void OnSpawned(", ["AbilitySpawned(member, Time.time);", "MechanicSpawned(member, Time.time);"]),
+        ("MechanicDown", "private void MemberDown(", ["AbilityDown(m, at, now);", "MechanicDown(m, at, now);"]),
+        ("MechanicKilled", "internal void OnMemberDead(", ["MechanicKilled(m, info);", "MemberDown(m, at, info.fromCharacter, Time.time);"]),
+        ("MechanicStruck", "internal void OnMemberHurt(", ["AbilityStruck(m, info, Time.time);", "MechanicStruck(m, info, Time.time);"]),
+        ("TickMechanic", "private void TickMember(", ["bool dormant = active && TickAbility(m, ai, pos, hasPlayer, at, now);",
+                                                       "if (active && !dormant) dormant = TickMechanic(m, ai, pos, hasPlayer, at, now);",
+                                                       "if (m.Mode == BestiaryEcoMode.Flee)"]),
+    )
+    eco_sigs = method_signatures(eco_only)
+    for name, where, needles in hooks:
+        got = callers(eco_only, name, eco_sigs)
+        if got != [where]:
+            errors.append("G2 %s 在 BestiaryEcology.cs 里只许在 %s 调，实际 %s" % (name, where, got))
+        in_order(compact(method_body(eco_only, where)), needles, "G2 %s 接在 %s 里的位置" % (name, where), errors)
+    if sorted(callers(eco_only, "MechanicRelease", eco_sigs)) != sorted(["internal void Forget(", "private void Sweep("]):
+        errors.append("G2 MechanicRelease 在 BestiaryEcology.cs 里只许在 Forget 与 Sweep 调，实际 %s" % callers(eco_only, "MechanicRelease", eco_sigs))
+    in_order(compact(method_body(eco_only, "private void Sweep(")), ["MemberDown(m, m.LastSeen, null, now);", "MechanicRelease(m);", "m.Unsubscribe();"],
+             "G2 Sweep（倒下清点时把机制状态还回池子）", errors)
+    if "if (attacker != null) MechanicPlayerHit(attacker, watchedPlayer, Time.time);" not in compact(method_body(abil, "private void OnPlayerHurt(")):
+        errors.append("G2 玩家挨打（招式层的订阅）转给 MechanicPlayerHit")
+    guard_mul = compact(method_body(abil, "internal float GuardMultiplier("))
+    if "float shell = ShellMultiplier(m, info, now); if (a == null || c == null) return shell;" not in guard_mul or "return scale * shell;" not in guard_mul:
+        errors.append("G2 缩壳与招式减伤共用一个 ReceiverDamageScaling 登记：GuardMultiplier 乘 ShellMultiplier")
+    if "if (m.Mech != null) m.Mech.Casts++;" not in compact(method_body(abil, "private void Used(")):
+        errors.append("G2 放招计数给施法瞬移数招（Used 里 m.Mech.Casts++）")
+    if "BestiaryAbility a = m.RushAbility != null ? m.RushAbility : m.Ability;" not in compact(method_body(abil, "private void FrameRush(")) \
+            or "m.RushAbility = a;" not in compact(method_body(abil, "private bool StartRush(")):
+        errors.append("G2 冲锋借扑击管线：StartRush 记下这一次的招式、FrameRush 读它")
+    raw_mech = {n: raw.get(n, "") for n in MECH_FILES}
+    for name in MECH_FILES:
+        src = sources.get(name, "")
+        at = src.find("#if BOSSRUSH_DEV")
+        body = src if at < 0 else src[:at] + src[src.find("#endif", at):]
+        for m_new in re.finditer(r"\bnew\s+([\w.]+)", body):
+            line = body[body.rfind("\n", 0, m_new.start()) + 1:body.find("\n", m_new.end())].strip()
+            if m_new.group(1) in ("Vector3", "BestiaryBroodRequest"):
+                continue
+            if re.match(r"(private|internal) readonly [\w<>\[\]]+ \w+ = (NewPool<|new (int|BestiaryBroodRequest)\[|new List<BossRushStatModifierRecord>\()", line):
+                continue
+            errors.append("G3 %s 多了一处分配: %s" % (name, line[:120]))
+        for banned in (r"\bforeach\b", r"=>", r"\bdelegate\b", r"\bSystem\.Linq\b", r"\.ToArray\(", r"\.ToList\(", r"\bstring\.Format\b",
+                       r"\$\"", r"\.Contains\(", r"\bMonoBehaviour\b", r"\bvoid Update\(", r"\bAddComponent\b", r"\.SetPosition\(",
+                       r"\.Hurt\(", r"\bdamageValue\b", r"\bReceiverDamageScaling\b"):
+            if re.search(banned, body):
+                errors.append("G3/G4 %s 出现 %s：机制每帧 / 每秒不分配、不挂组件、伤害与减伤只经招式管线" % (name, banned))
+    frame_mech = compact(method_body(mech, "private bool FrameMechanics(float now)"))
+    if "if (now >= steerAt) { steerAt = now + 1f / BestiaryMechanicRules.GaitHz; steering = Steer(now); }" not in frame_mech:
+        errors.append("G4 转向在 Frame 里按 BestiaryMechanicRules.GaitHz 节流")
+    steer = compact(method_body(mech, "private bool Steer(float now)"))
+    if "float r2 = BestiaryMechanicRules.GaitRadius * BestiaryMechanicRules.GaitRadius;" not in steer or "if (HorizontalD2(pos, at) > r2) continue;" not in steer:
+        errors.append("G4 转向只给离玩家 GaitRadius 内的成员")
+    adds = re.findall(r"RuntimeStatModifierTracker\.TryAdd\([^;]*?,\s*([\w.]+),\s*ModifierContext\)", mech)
+    if sorted(adds) != sorted(["st.RootRecords"] * 2 + ["st.NightRecords"] * 4 + ["mudRecords"]):
+        errors.append("G4 官方修饰只在定身（2）、入夜（4）、糊泥（1）挂，实际 %s" % adds)
+    release = compact(method_body(mech, "private void MechanicRelease(BestiaryMember m)"))
+    for needle in ("RuntimeStatModifierTracker.RemoveAll(st.RootRecords, ModifierContext);", "RuntimeStatModifierTracker.RemoveAll(st.NightRecords, ModifierContext);",
+                   "if (st.Leaping) Land(m, st);", "EndShell(st, false);", "st.Clear();"):
+        if needle not in release:
+            errors.append("G4 MechanicRelease 要摘掉定身与入夜修饰、放下模型、收壳、还回池子，缺少: " + needle)
+    if "ClearMud();" not in compact(method_body(mech, "private void MechanicsDispose()")) or \
+            "RuntimeStatModifierTracker.RemoveAll(mudRecords, ModifierContext);" not in compact(method_body(mech, "private void ClearMud()")):
+        errors.append("G4 关闭时摘掉玩家身上的糊泥")
+    local = re.findall(r"(\w+)\.localPosition\s*=(?!=)\s*([^;]+);", mech)
+    if local != [("model", "new Vector3(0f, 4f * LeapGait.Height * t * (1f - t), 0f)"), ("model", "Vector3.zero")]:
+        errors.append("G4 模型根 localPosition 只在高跳弧线与落地两处写，实际 %s" % local)
+    hits = [s for s in method_signatures(mech) if re.search(r"(?<![\w.])Hit(One|Area)\(", method_body(mech, s) or "")]
+    if hits != ["private void FrameLatch("]:
+        errors.append("G4 机制库自己结算伤害只在吸附一处（HitOne），其余借招式管线，实际 %s" % hits)
+
+    # ---------------- G5. P11 拟态 / 骑乘 / 偷东西 / 吸附遮视野 ----------------
+    for name in ("BestiaryLostItems.cs", "BestiaryMimics.cs", "BestiaryMounts.cs", "BestiaryRaidMimic.cs", "BestiaryFxLatchVeil.cs"):
+        if name not in sources:
+            errors.append("G5 缺少 %s" % name)
+    disguise = compact(method_body(mech, "private void Disguise("))
+    in_order(disguise, ["BestiaryAbility lurk = BestiaryMechanicJudge.MimicLurk;", "m.Ability = lurk;", "if (!m.Dormant) StartAmbush(m, lurk, now);",
+                        "st.Disguised = true;", "st.Box = BestiaryMimics.Disguise(m.Character, families[m.FamilyIndex].Id);"],
+             "G5 Disguise（潜伏招式、借伏击沉下去、套箱子）", errors)
+    reveal = compact(method_body(mech, "private void Reveal("))
+    in_order(reveal, ["st.Disguised = false;", "BestiaryMimics.Crack(box, pos);", "m.Ability = abilityOf[m.FamilyIndex];",
+                      "mechUses[(int)BestiaryMechanic.Mimic]++;", "BestiaryHitFeel.Play(BestiaryHitScene.SignatureMoves, BestiaryHitTier.Medium,",
+                      "StartRush(m, BestiaryMechanicJudge.MimicPounce, p, pos, p.transform.position, now);"],
+             "G5 Reveal（箱子裂开、换回本家族招式、中档打击感、借扑击管线扑人）", errors)
+    if len(re.findall(r"(?<![\w.])Reveal\(", mech)) != 4 or "BestiaryMechanicJudge.MimicReveals(st.Gait, true," not in compact(method_body(mech, "private int FrameMimics(")):
+        errors.append("G5 现形只经 Reveal（FrameMimics 按 MimicReveals 走近判、Tape、Dev 触发三个调用点）")
+    tape = compact(method_body(mech, "internal bool Tape(Vector3 at, float now)"))
+    in_order(tape, ["BestiaryMember m = NearestMimic(at);", "if (m.Dormant) Emerge(m, BestiaryMechanicJudge.MimicLurk, null, now);",
+                    "if (st.Disguised) Reveal(m, st, now, false);", "ApplyBoost(m, -BestiaryAbilityRules.RootSlow, 0f, until);", "tapes++;",
+                    "BestiaryHitFeel.Play(BestiaryHitScene.ConsumableEffect, BestiaryHitTier.Medium,"],
+             "G5 Tape（最近的拟态、现形不扑、借加成定住、中档打击感）", errors)
+    if "if (!BestiaryMechanicJudge.TapeApplies(true, d2) || d2 >= bestD2) continue;" not in compact(method_body(mech, "private BestiaryMember NearestMimic(")):
+        errors.append("G5 封箱胶带只认 TapeApplies 半径内最近的拟态")
+    bind = compact(method_body(mech, "private void BindSteed("))
+    in_order(bind, ["if (rs == null || rider.Ecology != this || rider.Down || !rider.Alive || rs.Mounted) return;",
+                    "if (!BestiaryMounts.Board(rider.Character, steed.Character)) return;", "rs.Mounted = true;", "RegisterGuard(rider);",
+                    "mechUses[(int)BestiaryMechanic.Mount]++;"], "G5 BindSteed（骑手还在才骑、借同一个减伤登记）", errors)
+    if "EnqueueBrood(BestiaryBroodKind.Mount, i, m.Character.transform.position, m, 1f, 1f, now);" not in compact(method_body(mech, "private void CallSteed(")):
+        errors.append("G5 坐骑只经代刷队列（BroodKind.Mount，本体是骑手）刷")
+    if len(re.findall(r"BestiaryMounts\.Board\(", mech)) != 1 or len(re.findall(r"BestiaryMounts\.Alight\(", mech)) != 1 \
+            or len(re.findall(r"BestiaryMounts\.Ride\(", mech)) != 1:
+        errors.append("G5 骑上只在 BindSteed、每帧跟只在 FrameMounts、落地只在 Dismount")
+    shell = compact(method_body(mech, "private float ShellMultiplier("))
+    if "float mount = BestiaryMechanicJudge.MountScale(st.Mounted);" not in shell or shell.count("* mount;") != 2:
+        errors.append("G5 骑手减伤乘进 ShellMultiplier（MountScale），不另登记")
+    mounts = sources.get("BestiaryMounts.cs", "")
+    if re.findall(r"(\w+)\.localPosition\s*=(?!=)\s*([^;]+);", mounts) != [
+            ("transform", "new Vector3(0f, BestiaryMechanicJudge.MountHeight, 0f)"), ("transform", "Vector3.zero")] \
+            or "rider.characterModel.transform.localPosition = new Vector3(0f, BestiaryMechanicJudge.MountHeight, 0f);" not in compact(method_body(mounts, "internal static bool Board(")) \
+            or "rider.characterModel.transform.localPosition = Vector3.zero;" not in compact(method_body(mounts, "internal static void Alight(")):
+        errors.append("G5 BestiaryMounts 只改骑手自己官方模型根的 localPosition：骑上抬高、落地写回 Vector3.zero")
+    enabled = re.findall(r"MovementEnabled\s*=(?!=)\s*(\w+);", mounts)
+    if enabled != ["false", "true"] or "rider.movementControl.MovementEnabled = false;" not in compact(method_body(mounts, "internal static bool Board(")):
+        errors.append("G5 骑手的移动只在骑上时关、落地时开（照官方开车），实际 %s" % enabled)
+    for banned in (r"\.SetActive\(", r"\.enabled\s*=(?!=)", r"\bRenderer\b", r"\.Hurt\(", r"\bAddComponent\b", r"ridingVehicleType"):
+        if re.search(banned, mounts):
+            errors.append("G5 BestiaryMounts 出现 %s：骑乘只挪骑手自己、不改官方显隐与载具动画" % banned)
+    lost_src = sources.get("BestiaryLostItems.cs", "")
+    listen_lost = compact(method_body(lost_src, "private void Listen()"))
+    in_order(listen_lost, ["if (listening || disposed) return;", "if (evacHandler == null) evacHandler = Evacuated;",
+                           "if (loadingHandler == null) loadingHandler = LoadingScene;", THEFT_SUBS[0][0], THEFT_SUBS[1][0], "listening = true;"],
+             "G5 失物账 Listen（先判布尔、委托缓存、订阅后置布尔）", errors)
+    unlisten_lost = compact(method_body(lost_src, "private void Unlisten()"))
+    in_order(unlisten_lost, ["if (!listening) return;", "listening = false;", THEFT_SUBS[0][1], THEFT_SUBS[1][1]],
+             "G5 失物账 Unlisten（先清布尔再退订，幂等）", errors)
+    in_order(compact(method_body(lost_src, "public void Dispose()")), ["ReturnAll(BestiaryLostEvent.ReturnCall);", "disposed = true;", "Unlisten();"],
+             "G5 失物账关闭（先送回没结的再退订）", errors)
+    steal = compact(method_body(lost_src, "internal int Steal("))
+    in_order(steal, ["int cap = BestiaryMechanicRules.ThiefCap(tier);", "BestiaryMechanicJudge.PickSteal(count, seed, salt);", "item.Detach();",
+                     "e.State = BestiaryLostState.Held;", "Listen();"], "G5 失物账 Steal（档位上限、散列挑一件、整件摘下、记账、订阅）", errors)
+    if "BestiaryMechanicJudge.LostStep(e.State, ev, out next);" not in compact(method_body(lost_src, "private void Step(")) \
+            or "ItemUtilities.SendToPlayer(item, false, true);" not in compact(method_body(lost_src, "private void SendBack(")):
+        errors.append("G5 失物状态只经 LostStep 走、送回只经官方 ItemUtilities.SendToPlayer")
+    if len(re.findall(r"(?<![\w.])Lost\.Steal\(", mech)) != 1 or len(re.findall(r"(?<![\w.])Lost\.ThiefGone\(", mech)) != 1:
+        errors.append("G5 习性层只在 Pickpocket 摸、只在 ReleaseP11 落地")
+    death_patch = ROOT / "Patches" / "Combat" / "CharacterOnDeadPatch.cs"
+    patch_src = clean_source(death_patch.read_text(encoding="utf-8-sig")) if death_patch.exists() else ""
+    in_order(compact(method_body(patch_src, "public static void Prefix(")), ["StormSurgeRuntime.OnCharacterDead(__instance, dmgInfo);",
+                                                                            "BestiaryLostItems.OnCharacterDead(__instance);"],
+             "G5 主角倒下在官方 OnDead 前缀里先送回失物", errors)
+    show = callers(mech, "ShowVeil", method_signatures(mech))
+    close = callers(mech, "CloseVeil", method_signatures(mech))
+    if show != ["private void ApplyHitAffixes("] or "if (ReferenceEquals(victim, player)) ShowVeil(st.Latch);" not in compact(method_body(mech, "private void ApplyHitAffixes(")):
+        errors.append("G5 吸附遮视野只在吸附咬住主角时糊上，实际 %s" % show)
+    if sorted(set(close)) != sorted(["private void FrameLatch(", "private void MechanicRelease(", "private void MechanicsDispose(",
+                                     "private void ShowVeil(", "internal string DevTrigger("]) \
+            or compact(method_body(mech, "private void FrameLatch(")).count("CloseVeil();") != 2:
+        errors.append("G5 那片墨在吸附松开（两处）、注销、关闭、Dev 重置时撤掉，实际 %s" % close)
+    # 2026-12-01 合并 P11 与 PC1 时补：凡是把吸附松开（latchBy = null）的地方都要同时撤墨，
+    # 包括消耗品摘状态 WardClear 与 F3 试吸附前的清场（Consumables/BestiaryEcologyWards.cs，不在上面那两个文件里）。
+    for name, src in sorted(sources.items()):
+        flat = compact(src)
+        for hit in re.finditer(r"(?<![\w.])latchBy = null;", flat):
+            if "CloseVeil();" not in flat[hit.end():hit.end() + 60]:
+                errors.append("G5 %s 松开吸附（latchBy = null）后没紧跟 CloseVeil()，主角脸上那片墨会一直挂着" % name)
+    # 2026-12-01 合并 PC2 时补：岚染拟态装着箱子时贴身雾先藏着（特效在生成时就挂上），现形再放开，否则箱子上冒雾等于提前露馅。
+    taint = sources.get("BestiaryFxStormTaint.cs", "")
+    if ("if (m.StormFx != null) m.StormFx.Hold(true);" not in compact(method_body(mech, "private void Disguise("))
+            or "if (m.StormFx != null) m.StormFx.Hold(false);" not in compact(method_body(mech, "private void Reveal("))
+            or "SetShown(!held && Near(at));" not in compact(method_body(taint, "private void LateUpdate("))
+            or "held = false;" not in compact(method_body(taint, "private void Bind("))):
+        errors.append("G5 岚染拟态：装箱时 StormFx.Hold(true)、现形时 Hold(false)，贴身特效每帧按 held 不画、回池重挂时清掉 held")
 
     if errors:
         print("FAIL: BestiaryEcologyGuard")

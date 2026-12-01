@@ -74,10 +74,13 @@ namespace BossRush
         {
             CharacterMainControl character = null;
             bool completed = false;
+            // 百兽志地图遭遇（P10）发的地图版请求：第一个 await 之前同步取走；拿到时归属绑子场景、不进竞技场掉落登记（BestiaryMapBossSpawn）。
+            BestiaryMapBossSpawn mapSpawn = BestiaryMapBossSpawn.Take(MapBossIds.DragonDescendant, isChildProtectionSummon);
             int sceneHandle = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             Func<bool> isCurrent = () => owner != null && ModBehaviour.Instance == owner &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle == sceneHandle &&
                 (isActiveCheck == null || isActiveCheck());
+            isCurrent = BestiaryMapBossSpawn.CurrentCheck(mapSpawn, isCurrent, isActiveCheck);
             try
             {
                 DevLog("[DragonDescendant] 开始生成龙裔遗族Boss at " + position + (isChildProtectionSummon ? " (孩儿护我召唤)" : ""));
@@ -105,6 +108,7 @@ namespace BossRush
                 // 生成角色（不修改原版预设）
                 Vector3 dir = Vector3.forward;
                 int relatedScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
+                relatedScene = BestiaryMapBossSpawn.RelatedScene(mapSpawn, relatedScene);
                 if (!isCurrent()) return null;
                 character = await basePreset.CreateCharacterAsync(position, dir, relatedScene, null, false);
                 if (!isCurrent()) return null;
@@ -189,8 +193,8 @@ namespace BossRush
                 // 设置Boss属性
                 SetupBossAttributes(character);
 
-                // 应用全局 Boss 数值倍率（所有模式生效）
-                ApplyBossStatMultiplier(character);
+                // 应用全局 Boss 数值倍率（所有模式生效）；地图版不乘全局倍率，改由百兽志绑子场景、打标记、按岚潮加强
+                if (mapSpawn != null) mapSpawn.Adopt(character); else ApplyBossStatMultiplier(character);
 
                 // 关键：在装备龙息武器之前，从角色已装备的原始武器获取完整属性（二阶段使用）
                 ModBehaviour.OriginalWeaponData originalWeaponData = GetWeaponDataFromEquippedWeapon(character);
@@ -252,7 +256,7 @@ namespace BossRush
 
                     // 专属 BGM：曲目表无条目或素材缺失时静默无操作。
                     // 只有正规龙裔走这里；「孩儿护我」召唤出来的不抢 BGM。
-                    BossRushAudioManager.Instance?.PlayBossBGM(BossBgmKeys.DragonDescendant, character);
+                    if (mapSpawn == null) BossRushAudioManager.Instance?.PlayBossBGM(BossBgmKeys.DragonDescendant, character);
                 }
                 else
                 {
@@ -263,7 +267,8 @@ namespace BossRush
                 try
                 {
                     int originalLootCount = 3; // 默认基础掉落数量
-                    RegisterBossRandomLootTracking(character, originalLootCount);
+                    // 地图版的专属掉落走死亡前缀的统一结算（BestiaryMapBossLoot），不挂竞技场奖励箱追踪
+                    if (mapSpawn == null) RegisterBossRandomLootTracking(character, originalLootCount);
 
                     DevLog("[DragonDescendant] 记录 Boss 生成信息并订阅掉落事件 - 时间: " + Time.time + ", 原始掉落数量: " + originalLootCount + (isChildProtectionSummon ? " (孩儿护我召唤)" : ""));
                 }

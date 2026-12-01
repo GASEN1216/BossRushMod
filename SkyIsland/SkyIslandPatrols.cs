@@ -64,6 +64,8 @@ namespace BossRush
             // 每个槽位是一位官方 Boss（owner 2026-10-01：天空岛全部用 Boss 预设），按槽位 id 固定抽，入图时建好池子。
             SkyIslandEnemySources.Bosses();
             scavReference = SkyIslandEnemySources.ScavReference();
+            // 百兽志（计划 6.7）：每个巡守槽位是一处计划内的守备槽位，报进性能上限；角色造出来后在 Spawn 里也报。
+            for (int i = 0; i < cells.Length; i++) BestiaryRuntimeModule.RegisterModGarrisonSlot(Position(cells[i]), -1);
         }
 
         private Vector3 Position(Cell cell) { return origin + new Vector3(cell.Slot.X, cell.Slot.Y, cell.Slot.Z); }
@@ -242,6 +244,9 @@ namespace BossRush
                 created.gameObject.SetActive(activate && schedule.IsActive(index));
                 if (schedule.IsActive(index)) active.Add(index);
                 cell.Failures = 0; retained = true;
+                BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);
+                // 百兽志 P10：岚潮后正常出击里加强（Boss 按加强表、守备队员按官方杂兵公式；翻转前 O(1) 返回）。
+                StormSurgeMapBuff.OnModGarrison(created, null);
             }
             catch (Exception e)
             {

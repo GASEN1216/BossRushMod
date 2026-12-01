@@ -12,6 +12,7 @@
 //
 // 契约：先读 ModeHFriendlyFireBarrier.IsArmed 静态 bool 快速早返（非鸭王杯群战零开销）；
 // 2026-10-24 起同一前缀还挂 ReceiverDamageScaling（自定义 Boss 部位减伤），参数改为 ref 才能改写伤害；
+// 2026-12-01 起百兽志旗帜加成、岚潮 Boss 技能保险、群系武器特性（PC3）也挂在这里，各自一次 bool / 计数早返；
 // 只拦「攻击者与受击者同队、都不是玩家、不是自伤」；判定 no-throw，异常一律放行。
 // ============================================================================
 
@@ -27,6 +28,12 @@ namespace BossRush
         {
             // 同一拦截点上的第二个消费者：自定义 Boss 部位减伤（花瓣护核、铁皮箱体），未登记时一次计数早返。
             if (ReceiverDamageScaling.IsArmed) ReceiverDamageScaling.Apply(__instance, ref damageInfo);
+            // 第三个消费者：百兽志旗帜加成（Bestiary/Banner），一面都没点亮时一次 bool 早返。
+            if (BestiaryBanners.IsArmed) BestiaryBanners.Apply(__instance, ref damageInfo);
+            // 第四个消费者：百兽志岚潮后 Boss 技能伤害 ×2 套单次保险（Bestiary/BossEncounters），没有登记 Boss 时一次计数早返。
+            if (StormSurgeMapBuff.IsArmed) StormSurgeMapBuff.Apply(__instance, ref damageInfo);
+            // 第五个消费者：百兽志群系武器特性与两件套的受击类效果（Integration/Bestiary），手里不是百兽志武器、没有标记、没穿听受击的套装时一次 bool 早返。
+            if (BestiaryWeaponTraits.IsArmed) BestiaryWeaponTraits.Apply(__instance, ref damageInfo);
             if (!ModeHFriendlyFireBarrier.IsArmed) return true;
             Health health = null;
             try { health = __instance != null ? __instance.health : null; }

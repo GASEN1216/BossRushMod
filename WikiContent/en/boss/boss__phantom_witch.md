@@ -92,3 +92,8 @@
 - Faction War, Blood Hunt: joins the normal draw.
 - Black Market Duck Cup: at most one per team, 500 power, health not scaled; phase 3 minions fight the other side too.
 - No Witch-specific achievements; kills advance her Codex entry.
+
+### Meeting It in Maps
+- After the Storm Surge it appears in the **Farm Town wheat field**, at night only: there 30% of raids, and marked on the map from the start when present.
+- Its signature drop comes at most once per in-game day from map kills; later kills that day give normal loot and 3 Storm Crystals.
+- You'll meet at most one such boss per raid.

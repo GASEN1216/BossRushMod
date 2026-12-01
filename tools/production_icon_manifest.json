@@ -2105,6 +2105,1022 @@
     {
       "path": "Assets/Items/zhurong_blueprint.png",
       "maxSize": 256
+    },
+    {
+      "path": "Assets/Items/bestiary_item_grass_down.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_lamp_wick.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_gilded_feather.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_rust_sludge_core.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_tape_roll.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_copper_wire.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_intact_carton.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_pallet_bone.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_rail_spike.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_signal_lamp_wick.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_escort_seal.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_coupler_core.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_beeswax.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_peat_block.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_golden_eggshell.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_haystack_heart.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_tide_moss.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_fishing_lamp_oil.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_pearl.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_silt_eel_fang.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_gel.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_circuit_scrap.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_specimen_tag.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_vat_glass.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_ice_crystal.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_permafrost_core.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_aurora_feather.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_worm_ice_plate.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_conductive_feather.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_shard.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_thunderbird_feather.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_thundercloud_core.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_mist_sparrow_feather.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_glowdust.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_cloud_silk.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_floatstone_heart.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_grass_down.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_tape_roll.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_rail_spike.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_beeswax.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_tide_moss.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_gel.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_ice_crystal.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_conductive_feather.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_sparrow_feather.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_crystal.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_seed_bait.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_sealing_tape.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_spike_trap.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_beeswax_candle.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_tide_moss_salve.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_neutralizer.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_heat_patch.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_lightning_stake.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_pumice_powder.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_lure.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_repellent_smoke.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_lair_token.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_insulating_patch.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_beast_tide_horn.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_reed_hat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_reed_raincoat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_rusty_nail_shotgun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_forklift_cap.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_forklift_coveralls.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_nail_gun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_trackwalker_cap.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_trackwalker_hi_vis_coat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_flare_gun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_scarecrow_hood.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_scarecrow_cloak.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_pitchfork.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_frogman_mask.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_tidal_frogman_suit.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_harpoon_gun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_hazmat_mask.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_hazmat_suit.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_injector_gun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_white_bear_hood.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_white_bear_cloak.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_frost_sniper.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_insulated_rain_hat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_insulated_raincoat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_arc_pistol.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_cloud_silk_headscarf.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_cloud_silk_cape.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_floatstone_launcher.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_reed_hat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_reed_raincoat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_rusty_nail_shotgun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_forklift_cap.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_forklift_coveralls.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_nail_gun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_trackwalker_cap.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_trackwalker_hi_vis_coat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_flare_gun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_scarecrow_hood.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_scarecrow_cloak.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_pitchfork.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_frogman_mask.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_tidal_frogman_suit.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_harpoon_gun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_hazmat_mask.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_hazmat_suit.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_injector_gun.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_white_bear_hood.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_white_bear_cloak.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_frost_sniper.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_insulated_rain_hat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_insulated_raincoat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_arc_pistol.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_cloud_silk_headscarf.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_cloud_silk_cape.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_touched_floatstone_launcher.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_grass_slope_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_shelf_maze_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_end_of_the_line_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_wheat_hills_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_tideflats_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_abandoned_wards_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_snowfield_base_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_thunder_wastes_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_clearwind_isles_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_grass_slope.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_shelf_maze.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_end_of_the_line.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_wheat_hills.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_tideflats.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_abandoned_wards.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_snowfield_base.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_thunder_wastes.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormbound_blueprint_clearwind_isles.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_scav_duckling.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_grass_pup.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_slingshot_brat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_lantern_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_puddle_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_golden_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_duckling_foreman.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_lair_rustslime.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_gz_redmoon_bloodmud.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_tally_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_packing_spider.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_porter.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_night_guard.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_leaky_sparky.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_box_ambusher.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_tally_chief.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_lair_stackworm.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_wh_redmoon_rustwater.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_switchman.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_signalman.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_boxcar_bear.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_platform_haunt.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_rain_drifter.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_escort_runner.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_track_captain.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_lair_coalgolem.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ls_redmoon_coalslurry.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_beekeeper.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_grain_thief.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_herd_wolf.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_night_farmer.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_paddy_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_golden_hen.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_rancher.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_lair_haystack.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_fm_redmoon_wheatmash.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_shell_picker.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_corpse_hooker.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_tide_hound.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_lamp_fisher.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_drowned.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_pearl_diver.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_sluice_boss.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_lair_mudeel.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_tg_redmoon_tidefoam.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_escaped_subject.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_spitter.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_sweeper_spider.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_night_subject.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_static_mutant.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_specimen_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_containment_captain.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_lair_vat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_jl_redmoon_gel.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_snow_sentry.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_white_bear.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_frostbitten_scav.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_frozen_corpse.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_snowball_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_aurora_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_sniper_lead.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_lair_iceworm.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_ta_redmoon_frostslush.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_rod_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_storm_spider.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_storm_hound.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_thunder_ghost.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_eye_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_thunderbird_duck.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_hulking_warden.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_lair_thundercloud.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_sz_redmoon_thunderslush.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_si_mist_sparrows.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_si_stardust_swarm.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_si_fog_wanderer.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_si_dove_courier.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_si_lair_floatstone.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_si_mimic.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_si_redmoon_cloudfluff.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_all_windscar.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_banner_all_scout_drone.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_raw_meat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_roasted_meat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_golden_fluff.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_crowncap_worm.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_groundzero.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_warehouse.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_lastshift.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_farm.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_tidegate.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_jlab.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_testarea37.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_stormzone.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_bestiary/bestiary_biome_skyisland.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_arc_fork.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_arc_long.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_arc_spark.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_ash_2x2.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_brush_arc.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_brush_dry_stroke.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_brush_ring.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_dust_cloud.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_ember.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_ember_streak.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_ground_fog_ring.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_ink_blot.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_ink_drops_2x2.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_ink_splatter.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_mist_puff.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_mist_wisp.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_mud_splash.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_rune_ring_segments.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_rune_ring_ticks.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/BestiaryFx/bestiary_fx_water_splash.png",
+      "maxSize": 512
     }
   ],
   "legacyTextures": [

@@ -142,4 +142,20 @@ namespace BossRush
         public static bool IsWalkable(UnityEngine.Vector3 from, UnityEngine.Vector3 to) { Queries++; return Walkable; }
     }
     internal static class L10n { public static string T(string cn,string en) { return cn; } }
+    // 三张 Mod 图的身份（生产走 ModRaidSceneBridge.IsScene 比场景路径与句柄）；替身按场景名认，只为让并列判据可以离线跑。
+    internal static class TidegateRaidScene
+    {
+        internal const string SceneId = "BossRush_Tidegate";
+        internal static bool IsScene(UnityEngine.SceneManagement.Scene scene) { return scene.IsValid() && scene.name == "TidegateRaid"; }
+    }
+    internal static class LastShiftRaidScene
+    {
+        internal const string SceneId = "BossRush_LastShiftYard";
+        internal static bool IsScene(UnityEngine.SceneManagement.Scene scene) { return scene.IsValid() && scene.name == "LastShiftYardRaid"; }
+    }
+    internal static class SkyIslandSceneReferenceBridge
+    {
+        internal const string SceneId = "BossRush_SkyIsland";
+        internal static bool IsScene(UnityEngine.SceneManagement.Scene scene) { return scene.IsValid() && scene.name == "SkyIslandRaid"; }
+    }
 }

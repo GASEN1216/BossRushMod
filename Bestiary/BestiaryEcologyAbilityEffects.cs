@@ -51,8 +51,10 @@ namespace BossRush
             if (h == null || h.IsDead) return false;
             if (dodgeable && victim.Dashing) return false;
             float damage = BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, familyDamage, isPlayer);
+            if (isPlayer) damage *= BestiaryBanners.TakenScale(source);
             if (damage > 0f) Hurt(h, victim, damage, a, source, from);
             else if (a.Buff != BestiaryAbilityBuff.None && UnityEngine.Random.value < a.BuffChance) AddBuff(victim, a.Buff, source);
+            if (isPlayer && damage > 0f) PlayerHitFeel(a, victim, source, damage, h.MaxHealth, from); // 6.14 打中主角那一下
             if (a.Slow > 0f) ApplySlow(victim, a.Slow, now + a.SlowSeconds, now);
             return true;
         }
@@ -69,7 +71,7 @@ namespace BossRush
             if (a.Buff == BestiaryAbilityBuff.Bleed) info.bleedChance = a.BuffChance;
             else if (a.Buff != BestiaryAbilityBuff.None)
             {
-                info.buff = BuffOf(a.Buff);
+                info.buff = BestiaryWards.BlocksBuff(victim, a.Buff) ? null : BuffOf(a.Buff);
                 info.buffChance = info.buff != null ? a.BuffChance : 0f;
             }
             Vector3 at = victim.transform.position + Vector3.up * 0.6f;
@@ -80,8 +82,28 @@ namespace BossRush
             h.Hurt(info);
         }
 
+        /// <summary>
+        /// 6.14 招式打中主角那一下：巢穴主（含岚化）的招走「巢穴主和 Boss 的重招打中玩家」（震屏、推开、落点留痕，落点取脚下）；
+        /// 别的怪走「怪的普通招式打中玩家」，按这一下占主角生命上限的比例分轻 / 中（BestiaryHitFeel.PlayerHitTier）。
+        /// </summary>
+        private void PlayerHitFeel(BestiaryAbility a, CharacterMainControl p, CharacterMainControl source, float damage, float maxHealth, Vector3 from)
+        {
+            BestiaryMember by = source != null ? MemberOf(source) : null;
+            Vector3 feet = p.transform.position;
+            Vector3 dir = feet - from;
+            dir.y = 0f;
+            BestiaryHitMaterial material = a.Element == BestiaryAbilityElement.Electric ? BestiaryHitMaterial.Electric
+                : a.Style == BestiaryFxStyle.Mud ? BestiaryHitMaterial.Mud : a.Style == BestiaryFxStyle.Frost ? BestiaryHitMaterial.Ice : BestiaryHitMaterial.Flesh;
+            if (by != null && families[by.FamilyIndex].Slot == BestiarySlot.Lair)
+                BestiaryHitFeel.Play(BestiaryHitScene.HeavyHitsPlayer, BestiaryHitTier.Heavy, feet, dir, material, source, p, null);
+            else
+                BestiaryHitFeel.Play(BestiaryHitScene.MinionHitsPlayer, BestiaryHitFeel.PlayerHitTier(damage, maxHealth), feet + Vector3.up * 0.6f, dir,
+                    material, source, p, null);
+        }
+
         private static void AddBuff(CharacterMainControl victim, BestiaryAbilityBuff buff, CharacterMainControl source)
         {
+            if (BestiaryWards.BlocksBuff(victim, buff)) return;
             Duckov.Buffs.Buff prefab = buff == BestiaryAbilityBuff.Bleed ? Duckov.Utilities.GameplayDataSettings.Buffs.BleedSBuff : BuffOf(buff);
             if (prefab != null) victim.AddBuff(prefab, source != null ? source : null, 0);
         }
@@ -114,7 +136,7 @@ namespace BossRush
         /// <summary>同一个人只挂一份减速：取更强的比例、更晚的截止（MergeSlow）；比例变了才摘掉重挂。池子满了不减速。</summary>
         private void ApplySlow(CharacterMainControl who, float amount, float until, float now)
         {
-            if (who == null || !(amount > 0f)) return;
+            if (who == null || !(amount > 0f) || BestiaryWards.Immune(who, BestiaryWard.Slow)) return;
             BestiarySlowed s = null, free = null;
             for (int i = 0; i < slows.Length; i++)
             {
@@ -217,8 +239,10 @@ namespace BossRush
             if (disposed || m.Down) return 1f;
             BestiaryAbility a = m.Ability;
             CharacterMainControl c = m.Character;
-            if (a == null || c == null) return 1f;
             float now = Time.time;
+            // 缩壳词条（机制库）与招式的正面减伤 / 护盾共用这一个登记，倍率相乘。
+            float shell = ShellMultiplier(m, info, now);
+            if (a == null || c == null) return shell;
             bool shieldUp = m.ShieldUntil > now;
             bool front = false;
             if (a.Kind == BestiaryAbilityKind.Guard)
@@ -235,7 +259,7 @@ namespace BossRush
                 if (shieldUp && m.ShieldFx != null) m.ShieldFx.Hit(info.damagePoint);
                 else BestiaryAbilityFx.HitPuff(info.damagePoint, a.Style);
             }
-            return scale;
+            return scale * shell;
         }
 
         // ---------------- 关闭 ----------------
@@ -264,6 +288,13 @@ namespace BossRush
         private CharacterMainControl TargetOf(BestiaryMember m, AICharacterController ai, out bool engaged)
         {
             engaged = false;
+            // 巢穴主的官方 AI 停了：拴绳里的目标由 BestiaryLairs 交来，算交战。
+            CharacterMainControl lair = m.LairTarget;
+            if (lair != null && lair.Health != null && !lair.Health.IsDead && Team.IsEnemy(m.Team, lair.Team))
+            {
+                engaged = true;
+                return lair;
+            }
             DamageReceiver r = ai.searchedEnemy;
             if (r != null && r.health != null)
             {
@@ -319,6 +350,7 @@ namespace BossRush
         private void Used(BestiaryMember m, BestiaryAbility a)
         {
             abilityUses[(int)a.Kind]++;
+            if (m.Mech != null) m.Mech.Casts++;
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "招式：" + families[m.FamilyIndex].Id + " " + a.Id);
         }
 
@@ -335,6 +367,13 @@ namespace BossRush
                 uses += abilityUses[i];
             }
             return kinds;
+        }
+
+        /// <summary>只读：这一趟某一类招式放过几次（全自动验收经 BestiaryRaid.DevAbilityUses 读）。</summary>
+        internal int DevAbilityUses(BestiaryAbilityKind kind)
+        {
+            int i = (int)kind;
+            return i >= 0 && i < abilityUses.Length ? abilityUses[i] : 0;
         }
 #endif
     }

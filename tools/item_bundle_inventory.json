@@ -1,6 +1,39 @@
 {
   "schema": 1,
   "bundles": {
+    "Assets/Equipment/bestiary_gear": {
+      "sha256": "d24d09feffcfab8d2587ce7be637ec290eeaaea32b4dbdfb7583e21acdfb3db2",
+      "items": [],
+      "models": [
+        "BestiaryArcPistol_Gun_Model",
+        "BestiaryCloudSilkCape_Armor_Model",
+        "BestiaryCloudSilkHeadscarf_Helmet_Model",
+        "BestiaryFlareGun_Gun_Model",
+        "BestiaryFloatstoneLauncher_Gun_Model",
+        "BestiaryForkliftCap_Helmet_Model",
+        "BestiaryForkliftCoveralls_Armor_Model",
+        "BestiaryFrogmanMask_Helmet_Model",
+        "BestiaryFrostSniper_Gun_Model",
+        "BestiaryHarpoonGun_Gun_Model",
+        "BestiaryHazmatMask_Helmet_Model",
+        "BestiaryHazmatSuit_Armor_Model",
+        "BestiaryInjectorGun_Gun_Model",
+        "BestiaryInsulatedRainHat_Helmet_Model",
+        "BestiaryInsulatedRaincoat_Armor_Model",
+        "BestiaryNailGun_Gun_Model",
+        "BestiaryPitchfork_Melee_Model",
+        "BestiaryReedHat_Helmet_Model",
+        "BestiaryReedRaincoat_Armor_Model",
+        "BestiaryRustyNailShotgun_Gun_Model",
+        "BestiaryScarecrowCloak_Armor_Model",
+        "BestiaryScarecrowHood_Helmet_Model",
+        "BestiaryTidalFrogmanSuit_Armor_Model",
+        "BestiaryTrackwalkerCap_Helmet_Model",
+        "BestiaryTrackwalkerHiVisCoat_Armor_Model",
+        "BestiaryWhiteBearCloak_Armor_Model",
+        "BestiaryWhiteBearHood_Helmet_Model"
+      ]
+    },
     "Assets/Equipment/dragon_equipment": {
       "sha256": "9a94165c633d92dbe7b6719adfe7a2aab3d5c1b41ce249f31746b4b8bc0d9f1d",
       "items": [

@@ -59,6 +59,9 @@ namespace BossRush
         private Vector3 _reportPosition;
         private Func<bool> _isCurrent;
         private int _sceneHandle;
+        // 地图版（P9 钓鱼彩蛋）：所属子场景与暴怒半径；征程不传，_enrageRadius 为 0，一切照旧。
+        private UnityEngine.SceneManagement.Scene _mapScene;
+        private float _enrageRadius;
         private IEnumerator _fightRoutine;
         private bool _reportedBubbleBreak;
         private bool _reportedSharkBreak;
@@ -83,7 +86,8 @@ namespace BossRush
                 return !_stopped && _owner != null && _boss != null && _boss.Health != null && !_boss.Health.IsDead
                     && player != null && player.Health != null && !player.Health.IsDead && !SceneLoader.IsSceneLoading
                     && _isCurrent != null && _isCurrent()
-                    && UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle == _sceneHandle;
+                    && (_enrageRadius > 0f ? _mapScene.IsValid() && _mapScene.isLoaded
+                        : UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle == _sceneHandle);
             }
         }
 
@@ -99,8 +103,11 @@ namespace BossRush
         }
 
         internal void Initialize(CharacterMainControl boss, CharacterRandomPreset preset, Item reward,
-            float baseline, BossAIController ai, Func<bool> isCurrent, int sceneHandle, ModBehaviour owner)
+            float baseline, BossAIController ai, Func<bool> isCurrent, int sceneHandle, ModBehaviour owner,
+            UnityEngine.SceneManagement.Scene ownerScene = default(UnityEngine.SceneManagement.Scene), Vector3? arenaCenter = null, float enrageRadius = 0f)
         {
+            _mapScene = ownerScene;
+            _enrageRadius = enrageRadius;
             _boss = boss;
             _owner = owner;
             _preset = preset;
@@ -113,7 +120,7 @@ namespace BossRush
             _wallMask = Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask;
             _navigator = boss.gameObject.AddComponent<Seeker>();
             _lastMotionPosition = boss.transform.position;
-            _arenaCenter = boss.transform.position;
+            _arenaCenter = arenaCenter.HasValue ? arenaCenter.Value : boss.transform.position;
             Stat bodyArmor = boss.CharacterItem.GetStat("BodyArmor");
             Stat headArmor = boss.CharacterItem.GetStat("HeadArmor");
             if (bodyArmor != null)
@@ -861,14 +868,19 @@ namespace BossRush
             Vector3 delta = CharacterMainControl.Main.transform.position - _arenaCenter;
             delta.y = 0f;
             bool previous = _enraged;
-            if (delta.sqrMagnitude <= SandstormChampionConfig.ArenaReturnRadius * SandstormChampionConfig.ArenaReturnRadius)
+            // 地图版：外圈 = 暴怒半径，回位圈照征程的 42 / 38 同样差 4 m（BestiaryFishingRules.ChampionCalmRadius）。
+            float calm = _enrageRadius > 0f
+                ? BestiaryFishingRules.ChampionCalmRadius(_enrageRadius, SandstormChampionConfig.ArenaRadius, SandstormChampionConfig.ArenaReturnRadius)
+                : SandstormChampionConfig.ArenaReturnRadius;
+            float outer = _enrageRadius > 0f ? _enrageRadius : SandstormChampionConfig.ArenaRadius;
+            if (delta.sqrMagnitude <= calm * calm)
             {
                 _outsideSeconds = 0f;
                 _enraged = false;
             }
             else if (!_enraged)
             {
-                _outsideSeconds = delta.sqrMagnitude > SandstormChampionConfig.ArenaRadius * SandstormChampionConfig.ArenaRadius
+                _outsideSeconds = delta.sqrMagnitude > outer * outer
                     ? _outsideSeconds + Time.deltaTime : 0f;
                 if (_outsideSeconds >= SandstormChampionConfig.EnrageDelay) _enraged = true;
             }

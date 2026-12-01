@@ -187,6 +187,7 @@ partial class Program
         Check(en.HeadlineBody.Contains("1 confirmed kills included 1 bosses") && en.BountyResultLine.Contains("pending"),
             "same stored issue is rendered in the selected language");
         L10n.Chinese = true;
+        BestiaryHeadlines(data);
         Check(new DailyReportStats { DamageTaken = 2 }.HasAnyActivity, "damage-only day is not reported as no activity");
         GameClock.Instance.clockTimeScale = 0;
         DailyReportService.Tick(1);
@@ -201,6 +202,37 @@ partial class Program
         DailyReportService.NotifySlotChanged();
         DailyReportService.Tick(1);
         Check(DailyReportService.CarrySeconds == 60, "slot change resets transient clock and backoff");
+    }
+
+    // Bestiary headlines read the bestiary facts for the reported day (issue number - 1): the storm surge outranks a boss kill,
+    // lair lords outrank a mass-kill day, a rare kill outranks a plain extraction; facts from "today" wait for tomorrow's issue.
+    static void BestiaryHeadlines(DailyReportData data)
+    {
+        int savedDay = data.DayIndex;
+        DailyReportStats savedYesterday = data.Yesterday;
+        data.DayIndex = 5;
+        data.Yesterday = new DailyReportStats { Kills = 1, BossKills = 1 };
+        BestiaryNews.FlipDay = 4;
+        var surge = DailyReportContent.BuildCurrentIssue();
+        Check(surge.Headline.Contains("云") && !surge.HeadlineBody.Contains("首领"), "storm surge on the reported day outranks a boss kill");
+        Check(DailyReportContent.BuildCurrentIssue().Headline == surge.Headline, "surge headline is stable across reopen");
+        BestiaryNews.FlipDay = 5;
+        Check(DailyReportContent.BuildCurrentIssue().HeadlineBody.Contains("首领"), "surge flipped today waits for the next issue");
+        BestiaryNews.FlipDay = -1;
+        data.Yesterday = new DailyReportStats { Kills = 80 };
+        BestiaryNews.TallyToday = 5; BestiaryNews.Lair = 2;
+        Check(DailyReportContent.BuildCurrentIssue().Headline.Contains("2 处巢穴"), "lair lords outrank a mass-kill day");
+        BestiaryNews.Lair = 0; BestiaryNews.Rare = 1;
+        data.Yesterday = new DailyReportStats { Kills = 3, Extractions = 1 };
+        Check(DailyReportContent.BuildCurrentIssue().Headline == "稀客落网", "rare kill outranks a plain extraction");
+        L10n.Chinese = false;
+        Check(DailyReportContent.BuildCurrentIssue().Headline == "A Rare Visitor, Caught", "bestiary headline follows the selected language");
+        L10n.Chinese = true;
+        BestiaryNews.TallyToday = 4;
+        Check(DailyReportContent.BuildCurrentIssue().Headline.Contains("平安归来"), "tally of another day is not reported");
+        BestiaryNews.TallyToday = -1; BestiaryNews.Rare = 0;
+        data.DayIndex = savedDay;
+        data.Yesterday = savedYesterday;
     }
 
     static void ProductionBoundaries()

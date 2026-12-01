@@ -109,6 +109,9 @@ namespace BossRush
                 Manual = definition.Manual, Definition = definition, Actors = actors,
                 NightLead = !definition.Manual && SkyIslandBossForge.IsNightLead(definition.Id),
                 RivalFaction = SkyIslandBossForge.IsRivalFaction(definition.Id) });
+            // 百兽志（计划 6.7）：走近就刷的遭遇组每个位置是一处计划内的守备槽位，报进性能上限；剧情手动挑战不算（不一定开）。
+            if (!definition.Manual)
+                for (int i = 0; i < definition.Count; i++) BestiaryRuntimeModule.RegisterModGarrisonSlot(marker.position, -1);
         }
 
         /// <summary>
@@ -522,6 +525,9 @@ namespace BossRush
                         actor.Life = life;
                         encounter.SpawnFailures = 0;
                         retained = true;
+                        BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);
+                        // 百兽志 P10：岚潮后正常出击里加强（噬风、头目 / 岛主 / 具名对手按加强表，其余按官方杂兵公式；翻转前 O(1) 返回）。
+                        StormSurgeMapBuff.OnModGarrison(created, tier == SkyIslandEnemyTier.Storm ? MapBossIds.SkyIslandStorm : tier == SkyIslandEnemyTier.Chief || tier == SkyIslandEnemyTier.Lord || tier == SkyIslandEnemyTier.Champion ? MapBossIds.SkyIslandHead : null);
                     }
                     finally
                     {

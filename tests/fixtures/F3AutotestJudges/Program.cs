@@ -38,12 +38,14 @@ internal static partial class Program
         Console.OutputEncoding = new UTF8Encoding(false);
         root = args.Length > 0 ? args[0] : Environment.CurrentDirectory;
         Section("step table", TableCases);
+        Section("bestiary step table", BestiaryTableCases);
         Section("stages", StageCases);
         Section("snapshot codec", SnapshotCodecCases);
         Section("snapshot on story service", SnapshotServiceCases);
         Section("linear contrast", ContrastCases);
         Section("visibility", VisibilityCases);
         Section("ring coverage", RingCoverageCases);
+        Section("fx pixel probe", FxProbeCases);
         Section("results and manifest", ManifestCases);
         Section("boss corpse crate", BossDropCases);
         if (failures.Count > 0)

@@ -455,6 +455,7 @@ echo(DebugAndTools\F3GameplayValidationLastShiftDrill.cs
 echo(DebugAndTools\F3GameplayValidationLastShiftDrillCases.cs
 echo(DebugAndTools\F3GameplayValidationAutotestModels.cs
 echo(DebugAndTools\F3GameplayValidationAutotestJudges.cs
+echo(DebugAndTools\F3GameplayValidationAutotestFxProbeJudges.cs
 echo(DebugAndTools\F3GameplayValidationAutotest.cs
 echo(DebugAndTools\F3GameplayValidationAutotestActions.cs
 echo(DebugAndTools\F3GameplayValidationAutotestAsserts.cs
@@ -462,6 +463,26 @@ echo(DebugAndTools\F3GameplayValidationAutotestBosses.cs
 echo(DebugAndTools\F3GameplayValidationAutotestCapture.cs
 echo(DebugAndTools\F3GameplayValidationAutotestStory.cs
 echo(DebugAndTools\F3GameplayValidationAutotestReport.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiary.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryTargets.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP2.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP5.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP3.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP1.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryFxB1.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryPC1.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryPC2.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryZ.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryFxA.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryPC3.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP4.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP6.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP7.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP8.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP9.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP10.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP11.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryFxB2.cs
 echo(DebugAndTools\NPCTeleportUI.cs
 echo(Integration\BossRushDynamicItemRegistry.cs
 echo(Integration\BossRushEquipmentRescue.cs
@@ -1577,19 +1598,131 @@ echo(Bestiary\BestiaryCatalogBuiltIn.cs
 echo(Bestiary\BestiaryRules.cs
 echo(Bestiary\BestiaryEcologyRules.cs
 echo(Bestiary\BestiaryAbilityRules.cs
+echo(Bestiary\BestiaryMechanicRules.cs
 echo(Bestiary\BestiaryData.cs
 echo(Bestiary\BestiaryMember.cs
 echo(Bestiary\BestiaryRoster.cs
+echo(Bestiary\Save\BestiarySaveData.cs
 echo(Bestiary\BestiaryActors.cs
+echo(Bestiary\BestiaryNews.cs
 echo(Bestiary\BestiaryRaid.cs
 echo(Bestiary\BestiaryEcology.cs
 echo(Bestiary\BestiaryEcologyAbilities.cs
 echo(Bestiary\BestiaryEcologyAbilityEffects.cs
-echo(Bestiary\BestiaryAbilityFx.cs
-echo(Bestiary\BestiaryAbilityFxParts.cs
+echo(Bestiary\Fx\BestiaryAbilityFx.cs
+echo(Bestiary\Fx\BestiaryFxEmitters.cs
+echo(Bestiary\Fx\BestiaryFxOneShots.cs
+echo(Bestiary\Fx\BestiaryFxRingWave.cs
+echo(Bestiary\Fx\BestiaryFxTelegraph.cs
+echo(Bestiary\Fx\BestiaryFxField.cs
+echo(Bestiary\Fx\BestiaryFxLob.cs
+echo(Bestiary\Fx\BestiaryFxShield.cs
+echo(Bestiary\Fx\BestiaryFxBeamFade.cs
+echo(Bestiary\Fx\BestiaryFxRedMoonSky.cs
+echo(Bestiary\Fx\BestiaryFxSwarm.cs
+echo(Bestiary\Fx\BestiaryFxCrateBurst.cs
+echo(Bestiary\Fx\BestiaryFxLatchVeil.cs
+echo(Bestiary\Fx\BestiaryHitFx.cs
+echo(Bestiary\BestiaryHitFeel.cs
+echo(Utilities\CharacterShellVisuals.cs
+echo(Bestiary\Lair\BestiaryMapPins.cs
+echo(Bestiary\Lair\BestiaryLairRules.cs
+echo(Bestiary\Lair\BestiaryLairs.cs
+echo(Bestiary\Body\BestiaryBodyGaits.cs
+echo(Bestiary\Body\BestiaryBodyAssets.cs
+echo(Bestiary\Body\BestiaryBody.cs
 echo(Bestiary\BestiarySpawnerPatches.cs
 echo(Bestiary\BestiaryRuntimeModule.cs
 echo(Localization\BestiaryLocalization.cs
+echo(Integration\Bestiary\BestiaryItemIds.cs
+echo(Bestiary\Mechanics\BestiaryMechanicJudge.cs
+echo(Bestiary\Mechanics\BestiaryEcologyMechanics.cs
+echo(Bestiary\Mechanics\BestiaryEcologyMechanicEffects.cs
+echo(Bestiary\Mechanics\BestiaryRaidBrood.cs
+echo(Bestiary\Mechanics\BestiaryRaidMimic.cs
+echo(Bestiary\Mechanics\BestiaryLostItems.cs
+echo(Bestiary\Mechanics\BestiaryMimics.cs
+echo(Bestiary\Mechanics\BestiaryMounts.cs
+echo(Bestiary\Mechanics\BestiarySealingTapeUsage.cs
+echo(Integration\Bestiary\BestiaryItemCatalog.cs
+echo(Integration\Bestiary\BestiaryItemCatalogText.cs
+echo(Integration\Bestiary\BestiaryItems.cs
+echo(Integration\Bestiary\BestiaryItemFacts.cs
+echo(Integration\Bestiary\BestiaryDropRules.cs
+echo(Integration\Bestiary\BestiaryDrops.cs
+echo(Integration\Bestiary\CraftingRecipeRegistry.cs
+echo(Integration\Bestiary\BestiaryRecipes.cs
+echo(Integration\Bestiary\BestiaryRecipeRules.cs
+echo(Integration\Bestiary\GearSetRegistry.cs
+echo(Integration\Bestiary\BestiaryGearSetEffects.cs
+echo(Integration\Bestiary\BestiaryItemCatalogTraits.cs
+echo(Integration\Bestiary\BestiaryWeaponTraits.cs
+echo(Bestiary\Save\BestiarySaveCodec.cs
+echo(Bestiary\Save\BestiaryLedgerRules.cs
+echo(Bestiary\Save\BestiaryLedger.cs
+echo(Integration\Codex\CodexBestiaryText.cs
+echo(Integration\Codex\CodexView_Bestiary.cs
+echo(Bestiary\Banner\BestiaryBannerRules.cs
+echo(Bestiary\Banner\BestiaryBanners.cs
+echo(Bestiary\StormSurge\StormSurgeRules.cs
+echo(Bestiary\StormSurge\StormSurgeState.cs
+echo(Bestiary\StormSurge\StormSurgeBuff.cs
+echo(Bestiary\StormSurge\StormSurgeVariants.cs
+echo(Bestiary\StormSurge\StormSurgeRuntime.cs
+echo(Bestiary\StormSurge\BestiaryEcologyStormAffix.cs
+echo(Bestiary\Events\BestiaryEventRules.cs
+echo(Bestiary\Events\BestiaryRedMoon.cs
+echo(Bestiary\Events\BestiaryEventBodies.cs
+echo(Bestiary\Events\BestiaryRedMoonDoors.cs
+echo(Bestiary\Events\BestiaryHordeHud.cs
+echo(Bestiary\Events\BestiaryBeastTideHornUsage.cs
+echo(Bestiary\Events\BestiaryRaidEvents.cs
+echo(Bestiary\Critters\BestiaryCritterCatalog.cs
+echo(Bestiary\Critters\BestiaryCritterRules.cs
+echo(Bestiary\Critters\BestiaryCritters.cs
+echo(Bestiary\Critters\BestiaryCrownworm.cs
+echo(Bestiary\Fishing\BestiaryFishingRules.cs
+echo(Bestiary\Fishing\BestiaryMapChampion.cs
+echo(Bestiary\Fishing\BestiaryFishing.cs
+echo(Bestiary\Fishing\BestiaryFishingPatches.cs
+echo(Bestiary\BossEncounters\BossEncounterRules.cs
+echo(Bestiary\BossEncounters\MapBossRules.cs
+echo(Bestiary\BossEncounters\BossEncounterPlacement.cs
+echo(Bestiary\BossEncounters\BestiaryMapBoss.cs
+echo(Bestiary\BossEncounters\StormSurgeMapBuff.cs
+echo(Bestiary\BossEncounters\BestiaryMapBossLoot.cs
+echo(Bestiary\BossEncounters\BestiaryBossEncounters.cs
+echo(Bestiary\Consumables\BestiaryConsumableRules.cs
+echo(Bestiary\Consumables\BestiaryRaidConsumables.cs
+echo(Bestiary\Consumables\BestiaryEcologyWards.cs
+echo(Bestiary\Consumables\BestiaryConsumables.cs
+echo(Bestiary\Consumables\BestiaryConsumableUsage.cs
+echo(Bestiary\StormSurge\BestiaryRaidWindscar.cs
+echo(Bestiary\Fx\BestiaryFxSurgeSky.cs
+echo(Bestiary\Fx\BestiaryFxStormTaint.cs
+echo(Bestiary\Fx\BestiaryFxAtlas.cs
+echo(Bestiary\Fx\BestiaryFxShared.cs
+echo(Bestiary\Fx\BestiaryFxGaitShots.cs
+echo(Bestiary\Fx\BestiaryFxChargeTrail.cs
+echo(Bestiary\Fx\BestiaryFxTetherLine.cs
+echo(Bestiary\Fx\BestiaryFxTurretCone.cs
+echo(Bestiary\Fx\BestiaryFxSwarmMotes.cs
+echo(Bestiary\Fx\BestiaryFxPhaseVeil.cs
+echo(Bestiary\Fx\BestiaryFxAffixShots.cs
+echo(Bestiary\Fx\BestiaryFxFuseSwell.cs
+echo(Bestiary\Fx\BestiaryFxShellGlow.cs
+echo(Bestiary\Fx\BestiaryFxEggPulse.cs
+echo(Bestiary\Fx\BestiaryFxThiefBundle.cs
+echo(Bestiary\Fx\BestiaryFxB2Counts.cs
+echo(Bestiary\Fx\BestiaryFxLairShots.cs
+echo(Bestiary\Fx\BestiaryFxStormAura.cs
+echo(Bestiary\Fx\BestiaryFxLairPresence.cs
+echo(Bestiary\Fx\BestiaryFxEventShots.cs
+echo(Bestiary\Fx\BestiaryFxBossShots.cs
+echo(Bestiary\Fx\BestiaryFxCritterShots.cs
+echo(Bestiary\Fx\BestiaryFxCritterGleam.cs
+echo(Bestiary\Fx\BestiaryFxSurgeCloud.cs
+echo(Bestiary\Fx\BestiaryFxInkBanner.cs
 echo(Integration\Tidegate\TidegateLeadUsage.cs
 echo(Integration\Tidegate\TidegateLetterUsage.cs
 )>"%OUTPUT_DIR%\bossrush.rsp"
@@ -1712,6 +1845,17 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo WARNING: collectible model deploy failed.
             ) else (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
+            )
+        )
+        REM Bestiary lair boss bodies are .brcm parts in one folder per family, read on demand by BestiaryBodyAssets from <modDir>\Assets\Bestiary\Bodies.
+        REM Missing parts make that lair boss hard-fail at spawn - deploy the whole tree with /E.
+        if exist "Assets\Bestiary\Bodies\" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Bodies" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Bodies"
+            xcopy /E /Y /I "Assets\Bestiary\Bodies" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Bodies\" >nul
+            if errorlevel 1 (
+                echo WARNING: bestiary body deploy failed.
+            ) else (
+                echo Deployed bestiary bodies to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Bodies
             )
         )
         REM WikiContent is read at runtime from <modDir>\WikiContent by WikiContentManager.

@@ -12,9 +12,16 @@ namespace BossRush
     {
         internal const string NameKey = "BossRush_Campaign_FinalBoss_Name";
 
+        /// <summary>
+        /// 征程报名石与 Boss 池只传前四个参数，行为与加参数前逐字一致（活动场景、出生点为场地圆心、42 / 38 m、备星阙）。
+        /// 后三个参数只给百兽志的地图版（P9 钓鱼彩蛋，计划 6.10）：<paramref name="enrageRadius"/> 大于 0 才算地图版——
+        /// 角色建在 <paramref name="ownerScene"/>（钓点所在子场景；地图版的 isCurrent 由调用方连这个子场景还在不在一起判），场地圆心取 <paramref name="arenaCenter"/>，
+        /// 离圆心超过暴怒半径就暴怒；不备星阙（专属掉落交给地图版 Boss 的统一结算）。
+        /// </summary>
         internal static async UniTask<CharacterMainControl> SpawnAsync(ModBehaviour owner, Vector3 position, Func<bool> isCurrent,
-            bool deferActivationUntilNextFrame = false)
+            bool deferActivationUntilNextFrame = false, Scene ownerScene = default(Scene), Vector3? arenaCenter = null, float enrageRadius = 0f)
         {
+            bool map = enrageRadius > 0f;
             CharacterMainControl boss = null;
             CharacterRandomPreset runtimePreset = null;
             Item reward = null;
@@ -34,7 +41,7 @@ namespace BossRush
                 runtimePreset.skillPfb = null;
                 runtimePreset.defaultWeaponOut = false;
                 boss = await runtimePreset.CreateCharacterAsync(position, Vector3.forward,
-                    SceneManager.GetActiveScene().buildIndex, null, false);
+                    map ? ownerScene.buildIndex : SceneManager.GetActiveScene().buildIndex, null, false);
                 if (boss == null || boss.Health == null || boss.CharacterItem == null)
                     throw new InvalidOperationException("champion_character_unavailable");
                 if (!IsCurrent(owner, sceneHandle, isCurrent)) throw new OperationCanceledException();
@@ -63,13 +70,17 @@ namespace BossRush
                 if (!IsCurrent(owner, sceneHandle, isCurrent)) throw new OperationCanceledException();
 
                 // 开打前备好专属掉落。物品缺失时让召唤可重试，不能出现打赢却拿不到武器的局。
-                BossRushDynamicItemRegistry.EnsureRegistered(BossRushItemIds.AstralStaff);
-                reward = ItemAssetsCollection.InstantiateSync(BossRushItemIds.AstralStaff);
-                if (reward == null || reward.TypeID != BossRushItemIds.AstralStaff)
-                    throw new InvalidOperationException("champion_reward_unavailable");
-                if (!AstralStaffWeaponConfig.TryConfigure(reward))
-                    throw new InvalidOperationException("champion_reward_configuration_failed");
-                reward.Durability = reward.MaxDurability;
+                // 地图版不备：发不发由地图版 Boss 的统一结算决定（计划 6.11、名册与经济表 3.4）。
+                if (!map)
+                {
+                    BossRushDynamicItemRegistry.EnsureRegistered(BossRushItemIds.AstralStaff);
+                    reward = ItemAssetsCollection.InstantiateSync(BossRushItemIds.AstralStaff);
+                    if (reward == null || reward.TypeID != BossRushItemIds.AstralStaff)
+                        throw new InvalidOperationException("champion_reward_unavailable");
+                    if (!AstralStaffWeaponConfig.TryConfigure(reward))
+                        throw new InvalidOperationException("champion_reward_configuration_failed");
+                    reward.Durability = reward.MaxDurability;
+                }
 
                 if (deferActivationUntilNextFrame)
                 {
@@ -78,7 +89,7 @@ namespace BossRush
                 }
 
                 SandstormChampionController controller = boss.gameObject.AddComponent<SandstormChampionController>();
-                controller.Initialize(boss, runtimePreset, reward, baseline, ai, isCurrent, sceneHandle, owner);
+                controller.Initialize(boss, runtimePreset, reward, baseline, ai, isCurrent, sceneHandle, owner, ownerScene, arenaCenter, enrageRadius);
                 reward = null; // 交给实例 owner；取消召唤 / 切图会一并销毁未发出的奖励。
                 runtimePreset = null;
                 boss.dropBoxOnDead = true;
@@ -86,7 +97,7 @@ namespace BossRush
                 SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(boss);
                 boss.Health.showHealthBar = true;
                 boss.Health.RequestHealthBar();
-                ModBehaviour.DevLog(SandstormChampionConfig.LogPrefix + "沙暴冠军已生成，星阙掉落已备妥");
+                ModBehaviour.DevLog(SandstormChampionConfig.LogPrefix + (map ? "沙暴冠军（地图版）已生成，暴怒半径 " + enrageRadius : "沙暴冠军已生成，星阙掉落已备妥"));
                 return boss;
             }
             catch (Exception e)

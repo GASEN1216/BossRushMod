@@ -113,7 +113,8 @@ namespace BossRush
                 ?? TidegateItems.IconNameOf(typeId)
                 ?? LastShiftItems.IconNameOf(typeId)
                 ?? BackMountainIconName(typeId)
-                ?? CollectibleItems.IconNameOf(typeId);
+                ?? CollectibleItems.IconNameOf(typeId)
+                ?? BestiaryItems.IconNameOf(typeId);
             return iconName != null;
         }
 

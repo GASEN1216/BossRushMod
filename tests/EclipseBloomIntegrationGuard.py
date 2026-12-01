@@ -31,6 +31,7 @@ FIXED_PATHS = (
     "WavesArena/WavesArenaRuntimeModule_EnemyPresets.cs", "WavesArena/WavesArenaRuntimeModule_LegacySpawn.cs",
     "Utilities/EnemySpawnHostBridge.cs", "Utilities/BossPoolSpawnBindings.cs", "Utilities/EnemySpawnCore.cs", "Integration/IntegrationHostCompatibility.cs",
     "Audio/BossBgmCoordinator.cs", "Assets/Data/Audio/BgmTracks.json",
+    "Bestiary/BossEncounters/BossEncounterRules.cs", "Bestiary/BossEncounters/BossEncounterPlacement.cs",
 )
 
 
@@ -144,13 +145,23 @@ def validate(root=ROOT):
     require(module, "public override void OnDestroy()", "Cleanup();", "if (Current == this) Current = null;", "owner = null;")
     require(placement, "internal static bool TryGetLevelOwnerScene(", "level.IsBaseLevel", "level.gameObject.scene",
             "core != null ? core.gameObject.scene : level.gameObject.scene")
-    require(placement, "internal static bool TryGetExplorationScene(", "SceneManager.GetSceneByName(SceneName)",
-            "IsLoaded(scene)", "ModBehaviour.GetMapConfigBySceneName(scene.name) != null")
-    check('internal const string SceneName = "Level_SnowMilitaryBase";' in compact(source(placement)), "探索目标必须是已登记的 37 号地图")
+    # 百兽志 P10：场景归属、候选点与三圈净空搬进共用遭遇表（花冠那一行数值逐字照旧，夹具 BestiaryRules 逐点核对）。
+    shared_rules = "Bestiary/BossEncounters/BossEncounterRules.cs"
+    shared_placement = "Bestiary/BossEncounters/BossEncounterPlacement.cs"
+    require(placement, "internal static bool TryGetExplorationScene(",
+            "return BossEncounterPlacement.TryGetSiteScene(BossEncounterTable.EclipseBloom, out scene);")
+    require(shared_placement, "internal static bool TryGetSiteScene(", "EclipseBloomEncounterPlacement.TryGetLevelOwnerScene(out levelScene)",
+            "SceneManager.GetSceneByName(site.SceneName)", "EclipseBloomEncounterPlacement.IsLoaded(scene)",
+            "!site.RequiresMapConfig || ModBehaviour.GetMapConfigBySceneName(scene.name) != null")
+    require(placement, "internal static bool TryResolveCandidate(",
+            "BossEncounterPlacement.TryResolveCandidate(BossEncounterTable.EclipseBloom, 0, index, player, relaxed,")
+    check("internal const string SceneName = BossEncounterTable.EclipseBloomScene;" in compact(source(placement))
+          and 'internal const string EclipseBloomScene = "Level_SnowMilitaryBase";' in compact(source(shared_rules))
+          and "RequiresMapConfig = true," in compact(source(shared_rules)), "探索目标必须是已登记的 37 号地图")
     require(placement, "internal static bool IsCurrent(", "LevelManager.Instance == levelOwner", "!SceneLoader.IsSceneLoading",
             "IsLoaded(encounterScene)", "currentLevel.handle == levelScene.handle")
     require(placement, "internal static void BindToScene(", "instance.transform.SetParent(null, true);", "SceneManager.MoveGameObjectToScene(instance, scene);")
-    for path in (module, placement, boss, combat):
+    for path in (module, placement, boss, combat, shared_placement):
         check("SceneManager.GetActiveScene()" not in source(path), path + ": 运行时归属不得依赖活动场景")
 
     require(module, "internal static void NotifyOwnedBossDefeated(", "current.boss != defeated",
