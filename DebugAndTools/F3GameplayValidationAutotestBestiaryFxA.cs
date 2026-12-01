@@ -2,20 +2,8 @@
 // ============================================================================
 // F3GameplayValidationAutotestBestiaryFxA.cs - 百兽志全自动验收里特效复审 FX-A「已有通用特效换手绘图」的用例（Dev 构建）
 // ============================================================================
-// 由 F3GameplayValidationAutotestBestiary.cs 的动词 / 断言分派转进来（步骤 id BEST_AUTO_FXA_，清单 M_BESTIARY_80）：
-//   动词
-//     fxa_fx:<特效 id>[:<风格>]   先截一帧起手前的画面（只采样、不存图），再在主角前方 3 米演一次 BestiaryAbilityFx 的一次性特效
-//                                  （风格不写用 BestiaryFxADefaultStyle 那一种：挑的都是会用上手绘图的风格），计这一下调用花的毫秒；
-//                                  同一帧前后比对新出现的粒子与灯，并数新粒子里有几处的贴图是手绘特效图集（BestiaryFxAtlas）里的图。
-//                                  返回前只等 0.05 秒，紧跟的 shot 就是「起」那一帧
-//     fxa_peak:<特效 id>          紧跟「峰」那张截图再采一帧，与起手前那帧比（像素探针，判据 F3AutotestJudges.JudgeFxFrame）
-//   断言（只读）
-//     fxa_fx:<特效 id>            这一次有粒子爆发；粒子上限之和与灯数不超过特效登记表（BestiaryFxManifest.json）写的数
-//                                  （预算表 BestiaryFxAFxBudgets，BestiaryFxManifestGuard 第 10 条逐条比对）；除了没有粒子贴图的光线（beam），
-//                                  至少一处用的是手绘图（换图真的生效，没退回程序贴图）；演这一下的调用不超过登记表 budget.frameMs（2 毫秒）；
-//                                  像素探针：画面上看得见、新变近白的点不超过采样的 6%（没有整屏白闪）、有颜色的变化点里蓝紫品红不超过 15%
-// 计划 6.13 第 2 道门：起、峰、收三张截图由步骤里的 shot / wait_real 排、tools/autotest_review.py 拼；像素探针与帧耗时在这里核。
-// 第 3 道门 owner 看图（M_BESTIARY_80）。写入纪律：两个动词第一句过 AutotestWriteAllowed；断言只读。
+// 只量同一帧、一次同步特效调用新建的粒子、线和灯，核预算、手绘贴图与调用耗时。
+// 场景的相机、天气或角色都能改变整屏像素，起 / 峰 / 收截图交给 owner 核可见程度、色相和白闪。
 // ============================================================================
 
 using System;
@@ -29,10 +17,6 @@ namespace BossRush
     {
         /// <summary>fxa_fx 演在主角前方多远（米）。</summary>
         private const float BestiaryFxAAhead = 3f;
-        /// <summary>像素探针每隔几个像素采一个点（横竖都是）。</summary>
-        private const int BestiaryFxAStride = 4;
-        /// <summary>像素探针门槛：看得见（变化点占采样）、白闪（新近白点占采样）、色板外色相（占有颜色的变化点）。</summary>
-        private const double BestiaryFxAChangedMin = 0.0005, BestiaryFxABrightMax = 0.06, BestiaryFxAForbiddenMax = 0.15;
         /// <summary>特效造成的单帧耗时上限（毫秒，计划 6.13 预算表，与登记表 budget.frameMs 同数）。</summary>
         private const double BestiaryFxAFrameMs = 2.0;
 
@@ -68,20 +52,11 @@ namespace BossRush
             }
         }
 
-        /// <summary>一帧采样（sRGB 字节 r,g,b 平铺）；取不到时 Error 写原因。</summary>
-        private sealed class BestiaryFxAFrame
-        {
-            internal byte[] Rgb;
-            internal string Error;
-        }
-
-        /// <summary>一次 fxa_fx 的读数：新出现的粒子系统数、粒子上限之和、灯数、用手绘图的粒子系统数、调用耗时与两帧采样。</summary>
         private sealed class BestiaryFxAShot
         {
-            internal int Bursts, Particles, Lights, HandDrawn;
+            internal int Bursts, Lines, Particles, Lights, HandDrawn;
             internal double SpawnMs;
             internal BestiaryFxStyle Style;
-            internal BestiaryFxAFrame Before, Peak;
         }
 
         private AutotestRun _bestiaryFxARun;
@@ -113,46 +88,7 @@ namespace BossRush
             return fxId == "beam";
         }
 
-        /// <summary>帧末采一帧：遮挡层没收掉就等（最多 2 秒），截屏后隔 BestiaryFxAStride 采样、马上销毁整张截图。</summary>
-        private IEnumerator BestiaryFxACapture(BestiaryFxAFrame frame)
-        {
-            string blocking = null;
-            float until = Time.realtimeSinceStartup + 2f;
-            while (!EnsureAutotestOverlaysHidden(out blocking) && Time.realtimeSinceStartup < until) yield return null;
-            if (blocking != null) { frame.Error = "overlay_visible:" + blocking; yield break; }
-            yield return new WaitForEndOfFrame();
-            Texture2D texture = null;
-            try
-            {
-                texture = ScreenCapture.CaptureScreenshotAsTexture();
-                Color32[] pixels = texture.GetPixels32();
-                int w = texture.width / BestiaryFxAStride, h = texture.height / BestiaryFxAStride;
-                var rgb = new byte[w * h * 3];
-                for (int y = 0; y < h; y++)
-                {
-                    int row = y * BestiaryFxAStride * texture.width;
-                    for (int x = 0; x < w; x++)
-                    {
-                        Color32 c = pixels[row + x * BestiaryFxAStride];
-                        int k = (y * w + x) * 3;
-                        rgb[k] = c.r;
-                        rgb[k + 1] = c.g;
-                        rgb[k + 2] = c.b;
-                    }
-                }
-                frame.Rgb = rgb;
-            }
-            catch (Exception e)
-            {
-                frame.Error = "capture_failed:" + e.GetType().Name;
-            }
-            finally
-            {
-                if (texture != null) UnityEngine.Object.Destroy(texture);
-            }
-        }
-
-        /// <summary>fxa_fx:&lt;特效 id&gt;[:&lt;风格&gt;]：采起手前一帧，在主角前方演一次并计时，同一帧前后比对新出现的粒子与灯，数手绘图。</summary>
+        /// <summary>在主角前方同步触发一次，只读取同一调用新建的组件。</summary>
         private IEnumerator BestiaryFxAPlay(F3AutotestStepRecord record, string id, string styleArg)
         {
             string label = "action:fxa_fx:" + id, gate;
@@ -166,8 +102,6 @@ namespace BossRush
                 catch (Exception) { parsed = false; }
                 if (!parsed) { AutotestFail(record, label, "bad_style", styleArg, true); yield break; }
             }
-            var before = new BestiaryFxAFrame();
-            yield return BestiaryFxACapture(before);
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null) { AutotestFail(record, label, "no_player", null, true); yield break; }
             Vector3 forward = player.transform.forward;
@@ -178,6 +112,9 @@ namespace BossRush
             var systems = new HashSet<int>();
             foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
                 if (ps != null) systems.Add(ps.GetInstanceID());
+            var lines = new HashSet<int>();
+            foreach (LineRenderer line in UnityEngine.Object.FindObjectsOfType<LineRenderer>())
+                if (line != null) lines.Add(line.GetInstanceID());
             var lights = new HashSet<int>();
             foreach (Light light in UnityEngine.Object.FindObjectsOfType<Light>())
                 if (light != null) lights.Add(light.GetInstanceID());
@@ -204,14 +141,17 @@ namespace BossRush
                 Texture t = BestiaryFxAtlas.TextureOf((BestiaryFxTex)i);
                 if (t != null) atlas.Add(t.GetInstanceID());
             }
-            var shot = new BestiaryFxAShot { Style = style, SpawnMs = watch.Elapsed.TotalMilliseconds, Before = before };
+            var shot = new BestiaryFxAShot { Style = style, SpawnMs = watch.Elapsed.TotalMilliseconds };
+            foreach (LineRenderer line in UnityEngine.Object.FindObjectsOfType<LineRenderer>())
+                if (line != null && line.enabled && line.positionCount >= 2 && !lines.Contains(line.GetInstanceID())) shot.Lines++;
             foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
             {
                 if (ps == null || systems.Contains(ps.GetInstanceID())) continue;
-                shot.Bursts++;
                 shot.Particles += ps.main.maxParticles;
                 ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
-                Material m = r != null ? r.sharedMaterial : null;
+                if (r == null || !r.enabled || !ps.emission.enabled || ps.emission.burstCount == 0) continue;
+                shot.Bursts++;
+                Material m = r.sharedMaterial;
                 Texture tex = m != null ? m.mainTexture : null;
                 if (tex != null && atlas.Contains(tex.GetInstanceID())) shot.HandDrawn++;
             }
@@ -219,25 +159,17 @@ namespace BossRush
                 if (light != null && !lights.Contains(light.GetInstanceID())) shot.Lights++;
             _bestiaryFxA[id] = shot;
             record.Notes.Add("fxa_fx:" + id + ",style=" + style + ",bursts=" + shot.Bursts + ",particles=" + shot.Particles + ",lights=" + shot.Lights
-                + ",hand_drawn=" + shot.HandDrawn + ",spawn_ms=" + shot.SpawnMs.ToString("0.###") + ",before=" + (before.Rgb != null ? "ok" : before.Error));
+                + ",lines=" + shot.Lines + ",hand_drawn=" + shot.HandDrawn + ",spawn_ms=" + shot.SpawnMs.ToString("0.###"));
             yield return WaitAutotestReal(0.05f);
         }
 
-        /// <summary>fxa_peak:&lt;特效 id&gt;：紧跟「峰」那张截图再采一帧，留给断言与起手前那帧比。</summary>
-        private IEnumerator BestiaryFxAPeak(F3AutotestStepRecord record, string id)
+        private static string BestiaryFxAReviewMissing(F3AutotestStepRecord record, int written)
         {
-            string label = "action:fxa_peak:" + id, gate;
-            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
-            BestiaryFxAShot shot;
-            if (!ReferenceEquals(_bestiaryFxARun, _autotest) || !_bestiaryFxA.TryGetValue(id, out shot))
-            {
-                AutotestFail(record, label, "fx_not_played", id, true);
-                yield break;
-            }
-            var peak = new BestiaryFxAFrame();
-            yield return BestiaryFxACapture(peak);
-            shot.Peak = peak;
-            record.Notes.Add("fxa_peak:" + id + "," + (peak.Rgb != null ? "samples=" + peak.Rgb.Length / 3 : peak.Error));
+            if (!record.Id.StartsWith("BEST_AUTO_FXA_FX_", StringComparison.Ordinal)) return null;
+            int expected = 0;
+            foreach (string action in record.Actions)
+                if (action.StartsWith("shot:", StringComparison.Ordinal)) expected++;
+            return F3AutotestJudges.FxReviewReady(expected, written) ? null : "fx_review_frames_missing:" + written + "/" + expected;
         }
 
         /// <summary>EvaluateBestiaryAutotestAssert 转进来的 FX-A 断言。</summary>
@@ -246,7 +178,7 @@ namespace BossRush
             return BestiaryFxAAssertFx(label, Arg(args, 1));
         }
 
-        /// <summary>fxa_fx:&lt;特效 id&gt;：预算、手绘图、调用耗时与像素探针（见文件头）。</summary>
+        /// <summary>fxa_fx:&lt;特效 id&gt;：预算、手绘图与调用耗时。画面由 owner 核对。</summary>
         private F3AutotestAssertion BestiaryFxAAssertFx(string label, string id)
         {
             BestiaryFxAFxBudget budget = default(BestiaryFxAFxBudget);
@@ -258,33 +190,11 @@ namespace BossRush
             if (!ReferenceEquals(_bestiaryFxARun, _autotest) || !_bestiaryFxA.TryGetValue(id, out shot))
                 return AutotestAssertion(label, "FAIL", "fx_not_played", id);
             bool procedural = BestiaryFxAProcedural(id);
-            string pixel, pixelMetrics, pixelReason;
-            if (shot.Peak == null)
-            {
-                pixel = "SKIP";
-                pixelMetrics = "mode=fx_frame,peak=not_sampled";
-                pixelReason = "fx_peak_not_sampled";
-            }
-            else
-            {
-                pixel = F3AutotestJudges.JudgeFxFrame(shot.Before != null ? shot.Before.Rgb : null, shot.Peak.Rgb, BestiaryFxAChangedMin, BestiaryFxABrightMax,
-                    BestiaryFxAForbiddenMax, out pixelMetrics, out pixelReason);
-                if (pixel == "SKIP")
-                {
-                    string error = shot.Before != null && shot.Before.Error != null ? shot.Before.Error : shot.Peak.Error;
-                    if (error != null) pixelReason = error;
-                }
-            }
-            string metrics = "fx=" + id + ",style=" + shot.Style + ",bursts=" + shot.Bursts + ",particles=" + shot.Particles + "(max " + budget.Particles
-                + "),lights=" + shot.Lights + "(max " + budget.Lights + "),hand_drawn=" + shot.HandDrawn + (procedural ? "(not required)" : "(min 1)")
-                + ",spawn_ms=" + shot.SpawnMs.ToString("0.###") + "(max " + BestiaryFxAFrameMs.ToString("0.#") + ")," + pixelMetrics;
-            string why = shot.Bursts == 0 ? "fx_no_burst"
-                : shot.Particles > budget.Particles ? "fx_over_particle_budget"
-                : shot.Lights > budget.Lights ? "fx_over_light_budget"
-                : !procedural && shot.HandDrawn == 0 ? "fx_no_hand_drawn_texture"
-                : shot.SpawnMs > BestiaryFxAFrameMs ? "fx_spawn_over_frame_budget"
-                : pixel == "FAIL" ? pixelReason : null;
-            if (why == null && pixel == "SKIP") return AutotestAssertion(label, "SKIP", pixelReason, metrics);
+            string metrics = "fx=" + id + ",style=" + shot.Style + ",bursts=" + shot.Bursts + ",lines=" + shot.Lines
+                + ",particles=" + shot.Particles + "(max " + budget.Particles + "),lights=" + shot.Lights + "(max " + budget.Lights
+                + "),hand_drawn=" + shot.HandDrawn + ",spawn_ms=" + shot.SpawnMs.ToString("0.###") + ",visual=owner_review";
+            string why = F3AutotestJudges.FxSpawnIssue(shot.Bursts, shot.Lines, shot.Particles, shot.Lights, shot.HandDrawn, shot.SpawnMs,
+                budget.Particles, budget.Lights, BestiaryFxAFrameMs, procedural);
             return AutotestBool(label, why == null, why, metrics);
         }
     }

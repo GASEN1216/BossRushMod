@@ -173,6 +173,8 @@ MUST_GATE = {
                    "BestiaryP11ThiefReclaim", "BestiaryP11LostPickup", "BestiaryP11LostRecall", "BestiaryP11LostReturn", "BestiaryP11Dodge"),
     BESTIARY_PC2: ("BestiaryPC2Windscar", "BestiaryPC2WindscarKill", "BestiaryPC2TaintKill", "BestiaryPC2Fx", "BestiaryPC2SurgePresent"),
     BESTIARY_PC3: ("BestiaryPC3Give", "BestiaryPC3Weapon", "BestiaryPC3Set", "BestiaryPC3Feel", "BestiaryPC3Reclaim"),
+    BESTIARY_Z: ("BestiaryZNews",),
+    BESTIARY_FXA: ("BestiaryFxAPlay",),
     BESTIARY_FXB1: ("BestiaryFxB1Fx",),
     BESTIARY_FXB2: ("BestiaryFxB2Play", "BestiaryFxB2Persist", "BestiaryFxB2Mark", "BestiaryFxB2BannerShow", "BestiaryFxB2BannerHold"),
 }
@@ -451,19 +453,26 @@ def check(src):
     session = bestiary.body("RunBestiaryAutotestSession") if bestiary else None
     ordered(errors, session, ("DriveSessionPhase(BestiaryAutotestBase(), false)", "_autotest.SnapshotPersisted",
                               "DriveSessionPhase(BestiaryAutotestRaidStage(stage), false)", "_closingSession = true;",
-                              "DriveSessionPhase(BestiaryAutotestRestore(), true)", "finally", "EndBestiaryAutotestGuide();",
+                              "DriveSessionPhase(BestiaryAutotestRestore(), true)", "finally",
                               "CompleteSession();"),
-            "百兽志全自动会话：基地段 → 快照落盘才跑出击段 → 还原段以收尾阶段跑 → finally 收引导再 CompleteSession")
+            "百兽志全自动会话：基地段 → 快照落盘才跑出击段 → 还原段以收尾阶段跑 → finally 统一 CompleteSession")
     if bestiary and len(re.findall(r"\bDriveSessionPhase\s*\(", bestiary.blank)) != 3:
         errors.append(BESTIARY + " 里 DriveSessionPhase 只许三处（基地段、出击段、还原段）：多出来的阶段可能绕开还原")
     brestore = bestiary.body("BestiaryAutotestRestore") if bestiary else None
     for token, why in (("RestoreAutotestEnvironment(out", "复位环境"), ("ReadbackAutotestStory(", "剧情读回核对"),
-                       ("TryReclaimAutotestItems(", "收回物品"), ("ClearAutotestSnapshotKey()", "清快照键"),
+                       ("TryReclaimAutotestItems(", "收回物品"), ("RestoreBestiaryAutotestSave(", "还原百兽志两份账本"),
+                       ("ClearAutotestSnapshotKey()", "清快照键"),
                        ("ReadAutotestCaseOutcomes()", "总状态并入 .log 读回的结论")):
         if brestore is None or token not in brestore:
             errors.append("百兽志全自动还原段缺 %s（%s）" % (token, why))
     if brestore is None or not re.search(r"F3AutotestJudges\.RunStatus\(storyOk\s*&&\s*itemsOk\s*&&\s*envOk\s*,", brestore):
         errors.append("百兽志全自动的收尾报告必须同时计入剧情、物品收回/恢复键落盘和环境恢复结果")
+    ordered(errors, brestore, ("RestoreBestiaryAutotestOverrides()", "RestoreBestiaryAutotestSave(",
+                              "storyOk &= bestiaryOk", "ClearAutotestSnapshotKey()"),
+            "正常收尾先撤测试覆盖，读回百兽志原文失败时保留快照键")
+    ordered(errors, autotest.body("FinishAutotestRestoreSynchronously") if autotest else None,
+            ("RestoreBestiaryAutotestOverrides()", "RestoreBestiaryAutotestSave(", "ClearAutotestSnapshotKey()"),
+            "同步兜底必须恢复覆盖与百兽志原文后才可清快照键")
     actions = parsed.get(ACTIONS)
     skip_body = actions.body("AutotestStepSkipReason") if actions else None
     if skip_body is None or not skip_body[1:].lstrip().startswith(
@@ -514,8 +523,33 @@ def check(src):
         errors.append("RestoreAutotestLanguage 必须用官方 LocalizationManager.SetLanguage 把语言拨回快照值")
     ordered(errors, story.body("TryRecoverAutotestSnapshot") if story else None,
             ("IsDedicatedCurrentSlot()", "_autotestRecovering = true;", "RestoreAutotestStoryAtBase(", "LocalizationManager.SetLanguage(snapshot.Language)",
-             "SkyIslandNight.DevForceNight = snapshot.ForceNight", "finally { _autotestRecovering = false; }"),
+             "SkyIslandNight.DevForceNight = snapshot.ForceNight", "RestoreBestiaryAutotestSave(snapshot, out bestiary)",
+             "ClearAutotestSnapshotKey()", "finally { _autotestRecovering = false; }"),
             "崩溃恢复只在专用测试档上、按快照写回剧情并复位语言与强制夜里，恢复标志在 finally 里复位")
+
+    # OnSetFile 也会在同一编号恢复备份时触发，订阅要覆盖空闲时间，不能因为一轮验收结束就退订。
+    execution = parsed.get(EXECUTION)
+    ordered(errors, execution.body("OnEnable") if execution else None,
+            ("SubscribeSaveFileChanges();",), "Dev 验收运行器空闲时也要观察官方存档替换")
+    ordered(errors, execution.body("SubscribeSaveFileChanges") if execution else None,
+            ("if (_saveFileSubscribed) return;", "SavesSystem.OnSetFile += OnSessionSetFile;", "_saveFileSubscribed = true;"),
+            "官方存档替换只订阅一次")
+    ordered(errors, execution.body("OnSessionSetFile") if execution else None,
+            ("if (_running) _slotChanged = true;", "InvalidateAutotestRecoverySlot();"),
+            "同槽替换必须让空闲恢复缓存失效，运行中的验收仍终止")
+    ordered(errors, execution.body("OnDisable") if execution else None,
+            ("UnsubscribeSaveFileChanges();", "if (!_running) return;"),
+            "空闲卸载也要退订官方存档事件")
+    ordered(errors, execution.body("Shutdown") if execution else None,
+            ("runner.UnsubscribeSaveFileChanges();", "Destroy(runner.gameObject);"),
+            "宿主关闭时应立即退订官方存档事件")
+    ordered(errors, story.body("InvalidateAutotestRecoverySlot") if story else None,
+            ("_autotestRecoveryCheckedSlot = int.MinValue;", "_autotestRecoveryRetryAt = 0f;"),
+            "同槽备份恢复时清除检查结果及前一份存档的重试延时")
+    ordered(errors, story.body("RecoverInterruptedAutotestIfNeeded") if story else None,
+            ("if (slot == _autotestRecoveryCheckedSlot || Time.unscaledTime < _autotestRecoveryRetryAt) return;",
+             "_autotestRecoveryCheckedSlot = slot;", "TryRecoverAutotestSnapshot(out detail)"),
+            "同一份正常存档只查一次快照键")
 
     # 7. 截图
     capture = parsed.get(CAPTURE)
@@ -523,6 +557,13 @@ def check(src):
             ("EnsureAutotestOverlaysHidden(out blocking)", "yield return new WaitForEndOfFrame();", "EnsureAutotestOverlaysHidden(out blocking)",
              "ScreenCapture.CaptureScreenshotAsTexture()"),
             "截图前（等帧末之前与之后各一次）确认调试浮层不在屏幕上，再在帧末取像素")
+    ordered(errors, actions.body("RunAutotestStep") if actions else None,
+            ("F3AutotestJudges.AggregateResult(record.Assertions, written, error != null)", "ApplyBestiaryFxAReviewResult(record, written)"),
+            "FX-A 步骤在汇总断言之后要核实截图已全部落盘")
+    ordered(errors, capture.body("ApplyBestiaryFxAReviewResult") if capture else None,
+            ("BestiaryFxAReviewMissing(record, written)", 'record.Result != "FAIL" && missingReview != null',
+             'record.Result = "SKIP";', "record.Reason = missingReview;"),
+            "缺失 FX-A 截图标为 SKIP 并说明原因，已有 FAIL 保留")
     if capture is None or '"F3DebugCheatMenu"' not in capture.clean:
         errors.append("截图前要确认不在屏幕上的浮层里必须有 F3 菜单（F3DebugCheatMenu）")
     for rel in AUTOTEST_FILES:
@@ -570,6 +611,11 @@ PROBES = (
     (BAT, sub_once(r"echo\(/reference:UnityEngine\.ScreenCaptureModule\.dll\r\n", ""), "编译清单缺 ScreenCaptureModule 引用"),
     (EXECUTION, sub_once(r"(\n[ \t]*if \(!_skyIslandMode\) yield return RunSkyIslandAutotestLeg\(\);)(\r?\n)#endif", r"\2#endif\1"), "钩子挪出 #if BOSSRUSH_DEV"),
     (EXECUTION, sub_once(r"FinishAutotestRestoreSynchronously\(\);", ""), "CompleteSession 去掉同步还原兜底"),
+    (EXECUTION, sub_once(r"(private void OnSessionSetFile\(\)[^}]*?)InvalidateAutotestRecoverySlot\(\);", r"\1"),
+     "同编号备份替换不使自动恢复缓存失效"),
+    (EXECUTION, sub_once(r"(private void OnDisable\(\)\s*\{\s*)UnsubscribeSaveFileChanges\(\);", r"\1"),
+     "空闲停用没有退出存档事件订阅"),
+    (STORY, sub_once(r"slot == _autotestRecoveryCheckedSlot \|\| ", ""), "空闲时重复读同一份存档的快照键"),
     ("DebugAndTools/F3GameplayValidationSkyIslandRuntimeCases.cs", sub_once(r"\Z", "\nclass AutotestProbe { string p = F3AutotestJudges.TableFile; }\n"), "只读套件引用编排"),
     ("SkyIsland/SkyIslandStoryServiceAutotest.cs", sub_once(r"if \(!F3GameplayValidationRunner\.AutotestWriteAllowed\(out error\)\) return false;", ""), "存档写入口去掉写入门"),
     ("SkyIsland/SkyIslandSessionAutotest.cs", sub_once(r"(\n[ \t]*internal bool DevAutotestReturnToBase)", r"\n        internal bool DevAutotestWarp(float x) { return true; }\1"), "新增未登记的写入口"),
@@ -584,6 +630,9 @@ PROBES = (
     (STORY, sub_once(r"if \(!IsDedicatedCurrentSlot\(\)\) \{ detail = \"snapshot_on_non_dedicated_slot\"; return false; \}", ""), "崩溃恢复不核专用测试档"),
     (CAPTURE, sub_once(r"(yield return new WaitForEndOfFrame\(\);\s*)if \(!EnsureAutotestOverlaysHidden\(out blocking\)\)", r"\1if (false)"), "帧末之后不再确认浮层已隐藏"),
     (CAPTURE, sub_once(r"ScreenCapture\.CaptureScreenshotAsTexture\(\)", "ScreenCapture.CaptureScreenshot(\"x.png\")"), "改用写文件版截图"),
+    (ACTIONS, sub_once(r"ApplyBestiaryFxAReviewResult\(record, written\);", ""), "FX-A 跳过截图完整性判定"),
+    (CAPTURE, sub_once(r'record\.Result != "FAIL" && missingReview != null', "missingReview != null"),
+     "FX-A 缺图时错误地把 FAIL 改为 SKIP"),
     (BESTIARY_P3, sub_once(r"(BestiaryP3Drop\(F3AutotestStepRecord record, string familyId\)\s*\{[^\n]*\n[^\n]*\n)\s*string gate;\s*if \(!AutotestWriteAllowed\(out gate\)\)[^\n]*\n", r"\1"),
      "百兽志物品掉落用例不过写入门"),
     (BESTIARY_P3, sub_once(r"\A#if BOSSRUSH_DEV\r?\n", ""), "百兽志物品用例去掉整份 Dev 包裹"),
@@ -600,6 +649,11 @@ PROBES = (
     (BESTIARY_P9, sub_once(r"(BestiaryP9Fish\(F3AutotestStepRecord record[^)]*\)\s*\{\s*string label[^\n]*\n)[ \t]*if \(!AutotestWriteAllowed\(out gate\)\)[^\n]*\n", r"\1"),
      "钓鱼用例不过写入门"),
     (BESTIARY_P9, sub_once(r"\A#if BOSSRUSH_DEV\r?\n", ""), "小动物与钓鱼用例去掉整份 Dev 包裹"),
+    (BESTIARY, sub_once(r"storyOk &= bestiaryOk;", ""), "正常收尾忽略百兽志原文恢复失败"),
+    (AUTOTEST, sub_once(r"final &= RestoreBestiaryAutotestSave\(_autotest\.Snapshot, out bestiary\);", "bestiary = string.Empty;"),
+     "同步兜底跳过百兽志账本"),
+    (STORY, sub_once(r"if \(!RestoreBestiaryAutotestSave\(snapshot, out bestiary\)\) \{ detail = bestiary; return false; \}", "bestiary = string.Empty;"),
+     "崩溃恢复跳过百兽志账本"),
 )
 
 

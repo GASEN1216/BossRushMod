@@ -253,21 +253,14 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 每发伤害：让「一匣打完 + 换弹」的平均秒伤等于目标。sustained = d × shots × capacity ÷ (capacity ÷ rate + reload)。
-        /// 参数非法返回 0。
+        /// 一次扣扳机的总伤害：让「一匣打完 + 换弹」的平均秒伤等于目标。
+        /// 官方 ItemAgent_Gun.ShootOneBullet 再按 ShotCount 把 Damage 分到各颗弹丸。参数非法返回 0。
         /// </summary>
-        internal static float DamagePerShotFor(float sustainedDps, float shotsPerSecond, int capacity, float reloadSeconds, int projectilesPerShot)
+        internal static float DamagePerShotFor(float sustainedDps, float shotsPerSecond, int capacity, float reloadSeconds)
         {
-            if (sustainedDps <= 0f || shotsPerSecond <= 0f || capacity <= 0 || reloadSeconds < 0f || projectilesPerShot <= 0) return 0f;
+            if (sustainedDps <= 0f || shotsPerSecond <= 0f || capacity <= 0 || reloadSeconds < 0f) return 0f;
             float cycle = capacity / shotsPerSecond + reloadSeconds;
-            return sustainedDps * cycle / (capacity * (float)projectilesPerShot);
-        }
-
-        /// <summary>DamagePerShotFor 的反算，夹具核往返用。</summary>
-        internal static float SustainedDps(float damagePerShot, float shotsPerSecond, int capacity, float reloadSeconds, int projectilesPerShot)
-        {
-            if (shotsPerSecond <= 0f || capacity <= 0 || reloadSeconds < 0f) return 0f;
-            return damagePerShot * projectilesPerShot * capacity / (capacity / shotsPerSecond + reloadSeconds);
+            return sustainedDps * cycle / capacity;
         }
 
         // 武器手感参数（群系下标序；名册只定秒伤和特点，这几项本包定，交付说明列出）：射速（近战是每秒挥几下）、弹匣、换弹秒、每发弹丸。
@@ -291,7 +284,7 @@ namespace BossRush
             if (dps <= 0) return 0f;
             int biome = BiomeOf(typeId);
             if (IsMeleeWeapon(biome)) return dps / WeaponFireRate[biome];
-            return DamagePerShotFor(dps, WeaponFireRate[biome], WeaponCapacity[biome], WeaponReload[biome], WeaponProjectiles[biome]);
+            return DamagePerShotFor(dps, WeaponFireRate[biome], WeaponCapacity[biome], WeaponReload[biome]);
         }
 
         /// <summary>岚染版对应的本体（装备、蓝图）；不是岚染版返回 0。</summary>

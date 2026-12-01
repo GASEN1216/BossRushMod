@@ -259,6 +259,7 @@ namespace BossRush
         {
             int pick = lairs.BossIndex;
             if (pick < 0 || basesByFamily[pick].Count == 0) return;
+            if (!lairs.PrepareBody()) return;
             Vector3 at = player.transform.position;
             if (BestiaryRules.CanSpawnFollower(aliveCap, census, frozen) != BestiarySpawnBlock.None)
             {
@@ -412,6 +413,39 @@ namespace BossRush
         private bool SameScene(int scene, int playerScene)
         {
             return scene == playerScene || (scene < 0 && playerScene == mainScene);
+        }
+
+        /// <summary>跨帧入口和异步回收时按当前角色点数；不修改每秒清点的尸体、收回或选怪状态。</summary>
+        private BestiarySpawnBlock SpawnBlockNow(bool completing = false)
+        {
+            if (disposed || frozen) return BestiarySpawnBlock.Frozen;
+            if (!completing && inFlight > 0) return BestiarySpawnBlock.InFlight;
+            var current = new BestiaryCensus { OfficialCeiling = roster.Ceiling.Value };
+            for (int i = 0; i < live.Count; i++)
+            {
+                BestiaryMember member = live[i].Member;
+                if (member == null || !member.Alive) continue;
+                current.Alive++;
+                if (member.Character.gameObject.activeInHierarchy) current.Active++;
+            }
+            List<CharacterMainControl> officials = roster.Officials;
+            for (int i = 0; i < officials.Count; i++)
+            {
+                CharacterMainControl c = officials[i];
+                if (c != null && c.gameObject.activeInHierarchy && c.Health != null && !c.Health.IsDead) current.OfficialActive++;
+            }
+            return BestiaryRules.CanSpawnFollower(aliveCap, current, false);
+        }
+
+        private bool TrySpawnPlayer(int scene, out CharacterMainControl player)
+        {
+            player = null;
+            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+            UnityEngine.SceneManagement.Scene current;
+            string modScene;
+            int playerScene;
+            return module != null && LevelManager.Instance == Level && ReferenceEquals(module.Raid, this) && !BossRushMapSelectionHelper.HasPendingEntryFlow
+                && module.RaidNow(out player, out current, out modScene) && TryPlayerScene(out playerScene) && SameScene(scene, playerScene);
         }
 
         // ---------------- 刷一只 ----------------
@@ -664,23 +698,27 @@ namespace BossRush
         /// <param name="packSize">精英才有：刷出后要补几个手下。</param>
         /// <param name="brood">机制库代刷的幼体才有（分裂 / 蛋 / 召唤，见 Mechanics/BestiaryRaidBrood.cs）：不掉箱、不占掉落预算、不复核 25 m。</param>
         private async void Spawn(int familyIndex, CharacterRandomPreset source, Vector3 position, int scene, Vector3 facing, BestiaryMember leader, int packSize,
-            BestiaryBroodRequest brood = default(BestiaryBroodRequest), BestiaryEventTag tag = BestiaryEventTag.None)
+            BestiaryBroodRequest brood = default(BestiaryBroodRequest), BestiaryEventTag tag = BestiaryEventTag.None,
+            float minimumDistance = BestiaryRules.OfficialMinSpawnDistance, Action<bool> completed = null, Func<bool> stillRequested = null)
         {
             BestiaryFamily family = families[familyIndex];
             // 刷点来源只属于 TrySpawn 发起的那一只（同步段里取走，手下、巢穴主、幼体都是 None）。
             BestiaryPointSource pointSource = pendingSource;
             pendingSource = BestiaryPointSource.None;
-            bool loot = BestiaryRules.DropsLoot(lootUsed, lootBudget);
-            if (brood.Kind != BestiaryBroodKind.None) loot = false;
-            // P6 岚潮：这一只是不是岚染（翻转前恒否；精英的手下跟着领队；代刷的不另掷）。
-            bool storm = StormSurgeVariants.Roll(stormRatios, family, leader, brood.Kind != BestiaryBroodKind.None, Seed, 7919 + spawned * 31 + inFlight);
-            if (loot) lootUsed++;
-            inFlight++;
             CharacterRandomPreset clone = null;
             CharacterMainControl created = null;
-            bool retained = false;
+            bool retained = false, reserved = false, loot = false;
             try
             {
+                lastBlock = SpawnBlockNow();
+                CharacterMainControl main;
+                if (lastBlock != BestiarySpawnBlock.None || !TrySpawnPlayer(scene, out main)) return;
+                // P6 岚潮：精英的手下跟着领队，代刷的不另掷。
+                bool storm = StormSurgeVariants.Roll(stormRatios, family, leader, brood.Kind != BestiaryBroodKind.None, Seed, 7919 + spawned * 31 + inFlight);
+                inFlight++;
+                reserved = true;
+                loot = brood.Kind == BestiaryBroodKind.None && BestiaryRules.DropsLoot(lootUsed, lootBudget);
+                if (loot) lootUsed++;
                 // 1–2. 克隆官方底模，在克隆上调参。名字里必须留着「(Clone)」：BossRush 的 Boss 池扫描靠它跳过运行时克隆（审查 B7）。
                 clone = UnityEngine.Object.Instantiate(source);
                 clone.name = source.name + "(Clone) BossRush_Bestiary_" + family.Id;
@@ -692,11 +730,12 @@ namespace BossRush
                 TuneMechanics(clone, family, brood);
                 // 3. 官方创建：传点的子场景，角色归到那个子场景下。
                 created = await clone.CreateCharacterAsync(position, facing, scene, null, false);
-                if (disposed || frozen || Level == null || created == null) return;
-                CharacterMainControl main = CharacterMainControl.Main;
-                float min = BestiaryRules.OfficialMinSpawnDistance;
-                if (brood.Kind != BestiaryBroodKind.None) min = 0f;
-                if (main != null && (created.transform.position - main.transform.position).sqrMagnitude < min * min) return;
+                if (created == null || created.Health == null || created.Health.IsDead || !TrySpawnPlayer(scene, out main)
+                    || (stillRequested != null && !stillRequested())) return;
+                lastBlock = SpawnBlockNow(completing: true);
+                if (lastBlock != BestiarySpawnBlock.None) return;
+                float min = brood.Kind == BestiaryBroodKind.None ? minimumDistance : 0f;
+                if ((created.transform.position - main.transform.position).sqrMagnitude < min * min) return;
                 // 4. 解除距离休眠（契约 §7.1；克隆已关 setActiveByPlayerDistance，这里兜底摘掉任何残留登记）。
                 SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(created);
                 // 5–6. 定阵营与 §4.5 安全网、换装、体型、身份标记（BestiaryActors.Adopt）。
@@ -706,9 +745,11 @@ namespace BossRush
                 // 巢穴主：停官方 AI、装自制身体；缺资源硬失败，这只不刷（finally 里销毁）。
                 if (family.Slot == BestiarySlot.Lair && !lairs.OnBossCreated(member, created.transform.position)) return;
                 if (family.Slot != BestiarySlot.Lair && !OnEventCreated(member, family, brood)) return;
+                if (stillRequested != null && !stillRequested()) return;
                 member.Preset = clone;
                 clone = null;
                 live.Add(new Live { Member = member, Family = familyIndex, Loot = loot, Scene = scene, FarSince = -1f });
+                retained = true;
                 spawnedByFamily[familyIndex]++;
                 spawned++;
                 if (pointSource != BestiaryPointSource.None)
@@ -734,7 +775,6 @@ namespace BossRush
                     packUntil = Time.time + BestiaryRules.PackGiveUpSeconds;
                 }
                 lastSpawnDistance = main != null ? Vector3.Distance(created.transform.position, main.transform.position) : -1f;
-                retained = true;
                 ModBehaviour.DevLog(BestiaryData.LogPrefix + "刷出 " + family.Id + " 底模 " + source.name + " 离玩家 " + lastSpawnDistance.ToString("0.0")
                     + " m，子场景 " + scene + (loot ? "" : "，不掉箱") + (leader != null ? "，手下" : "") + (packSize > 0 ? "，带 " + packSize + " 个手下" : ""));
             }
@@ -755,7 +795,12 @@ namespace BossRush
                     if (created != null) { created.gameObject.SetActive(false); UnityEngine.Object.Destroy(created.gameObject); }
                 }
                 if (clone != null) UnityEngine.Object.Destroy(clone, created != null ? 0.1f : 0f);
-                inFlight--;
+                if (reserved) inFlight--;
+                if (completed != null)
+                {
+                    try { completed(retained); }
+                    catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "刷怪结果回报失败 " + family.Id + "：" + e.Message); }
+                }
             }
         }
 
@@ -882,7 +927,7 @@ namespace BossRush
             CharacterMainControl player = CharacterMainControl.Main;
             int playerScene;
             if (player == null || !TryPlayerScene(out playerScene)) return "no_player_scene";
-            BestiarySpawnBlock block = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);
+            BestiarySpawnBlock block = SpawnBlockNow();
             if (block != BestiarySpawnBlock.None) return "blocked_" + block;
             Vector3 at = player.transform.position, forward = player.transform.forward;
             forward.y = 0f;
@@ -898,7 +943,11 @@ namespace BossRush
                     || (position - at).sqrMagnitude < min) continue;
                 attempts++;
                 BestiaryFamily family = families[pick];
-                if (family.Slot == BestiarySlot.Lair) lairs.BeginSpawn(-1);
+                if (family.Slot == BestiarySlot.Lair)
+                {
+                    if (!lairs.PrepareBody()) return lairs.LastFailure ?? "lair_retry_pending";
+                    lairs.BeginSpawn(-1);
+                }
                 int packSize = (family.Slot == BestiarySlot.Elite || family.Slot == BestiarySlot.Lair) && packIndex[pick] >= 0
                     ? Math.Max(0, BestiaryRules.PackSize(Seed, attempts, family.PackMin, family.PackMax, context.Room)) : 0;
                 Spawn(pick, PickSource(pick), position, playerScene, Facing(at, position), null, packSize);
@@ -985,7 +1034,7 @@ namespace BossRush
 
         /// <summary>
         /// 关闭这一趟：只清引用（习性层先把改过的官方 AI 字段还原）。场上的百兽志怪自己持有克隆，跟着角色销毁；关卡没了时它们随场景一起没了，
-        /// 模组中途被卸载时留在场上当普通敌人，不在这里销毁（审查 B9）。在途的那一只回来时看到 disposed 会自己销毁。
+        /// 模组中途卸载时普通敌人留场；停用了官方 AI 的巢穴主随驱动退场。在途的角色回来时看到 disposed 会自己销毁。
         /// </summary>
         public void Dispose()
         {

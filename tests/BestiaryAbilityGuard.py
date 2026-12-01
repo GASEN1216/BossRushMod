@@ -14,8 +14,9 @@ C. 每帧成本（§4.12）：Frame 只在池子有活的、或有成员在冲�
    机制库（P5）在 Frame 末尾挂一个布尔：mechFrame 为真（有高跳、缩壳、吸附、糊泥或要转向的成员）才进 FrameMechanics，其结构由 BestiaryEcologyGuard G 钉。
    招式文件不用 foreach、lambda、LINQ、字符串格式化；new 只许值类型、命中时的官方 DamageInfo / ElementFactor、
    池子与招式下标表（构造时）和成员加成记录（第一次挂加成时）。池子按 MaxCasts / MaxFields / MaxSlows 定长。
+   落招占用直到伤害回调结束才释放，落招与区域按分配 / 释放计数，帧内新增的亡语继续参与后续结算。
 D. 公平与范围：只有离玩家 ActiveRadius 内的成员放招；伤害只经 BestiaryAbilityRules.DamageFor 算、只在 Hurt 里写进官方
-   DamageInfo（无视护甲、标成效果伤害）并只调一次官方 Health.Hurt；可躲的招翻滚中不吃；打到谁只看 Tick 交来的玩家与登记成员，
+   DamageInfo（无视护甲、标成效果伤害），应用共享防护减伤后只调一次官方 Health.Hurt；可躲的招翻滚中不吃；打到谁只看 Tick 交来的玩家与登记成员，
    按官方 Team.IsEnemy、伏击潜伏中的不挨打。落招一律先建预警（BestiaryFxTelegraph），结算只在 ResolveCast、区域结算、
    冲撞贴身与警报减速四处。
 E. 还原：减速经 MergeSlow 合并、比例变了先摘再挂，到点 / 对象没了摘掉；加成同理；正面减伤 / 护盾只经 RegisterGuard 登记、
@@ -144,10 +145,11 @@ def main():
              ["var result = new BestiaryAbility[families.Count];", "BestiaryAbility a = BestiaryAbilityRules.Find(families[i].Ability);",
               "result[i] = a;", "if (a != null && a.Kind == BestiaryAbilityKind.OnHit) anyOnHit = true;"], "A AbilitiesOf", errors)
     in_order(compact(method_body(abil, "private void AbilitySpawned(")),
-             ["BestiaryAbility a = abilityOf[m.FamilyIndex];", "m.Ability = a;", "m.Team = m.Character.Team;",
-              "m.AbilityReadyAt = now + BestiaryAbilityRules.FirstReadySeconds;",
-              "if (a.Kind == BestiaryAbilityKind.Guard) RegisterGuard(m);", "else if (a.Kind == BestiaryAbilityKind.Ambush) StartAmbush(m, a, now);"],
-             "A AbilitySpawned（取招式、记阵营、第一招等 FirstReadySeconds、正面减伤登记、伏击潜伏）", errors)
+             ["m.Team = m.Character.Team;", "if (IsUnhatchedEgg(m)) return;",
+              "BestiaryAbility a = abilityOf[m.FamilyIndex];", "m.Ability = a;", "m.AbilityReadyAt = now + BestiaryAbilityRules.FirstReadySeconds;",
+              "if (a.Kind == BestiaryAbilityKind.Guard) RegisterGuard(m);",
+              "else if (a.Kind == BestiaryAbilityKind.Ambush && (m.Mech == null || m.Mech.Brood != BestiaryBroodKind.Egg)) StartAmbush(m, a, now);"],
+             "A AbilitySpawned（蛋孵化前不挂招式；取招式、记阵营、第一招等待、减伤登记、非蛋伏击）", errors)
     if re.search(r"\bUnityEngine\b|\bMathf\b|\bVector3\b|\bTime\.", rules):
         errors.append("A BestiaryAbilityRules.cs 是纯判据（回归夹具直接执行），不许引用 Unity")
 
@@ -186,10 +188,26 @@ def main():
 
     # ---------------- C. 每帧成本 ----------------
     frame = compact(method_body(abil, "internal void Frame(float now)"))
-    if frame != ("if (disposed) return; if (liveCasts > 0) liveCasts = FrameCasts(now); if (liveAreas > 0) liveAreas = FrameAreas(now); "
+    if frame != ("if (disposed) return; if (liveCasts > 0) FrameCasts(now); if (liveAreas > 0) FrameAreas(now); "
                  "if (liveSlows > 0) liveSlows = FrameSlows(now); if (frameMembers) frameMembers = FrameMembers(now); "
                  "if (mechFrame) mechFrame = FrameMechanics(now);"):
         errors.append("C Frame 闲着时只许几次整数 / 布尔判断（§4.12），实际: " + frame)
+    frame_casts = compact(method_body(abil, "private void FrameCasts("))
+    in_order(frame_casts, ["if (now < c.End) continue;", "c.Resolving = true; try { ResolveCast(c, now); }",
+                           "finally { c.Resolving = false; } ReleaseCast(c);"], "C 落招结算到死亡回调结束才释放池槽", errors)
+    allocate_cast = compact(method_body(abil, "private BestiaryAbilityCast AllocCast("))
+    release_cast = compact(method_body(abil, "private void ReleaseCast("))
+    cancel_cast = compact(method_body(abil, "private void CancelCast("))
+    if "if (casts[i].Live) continue; casts[i].Live = true; liveCasts++; return casts[i];" not in allocate_cast \
+            or not release_cast.startswith("c.Live = false; liveCasts--;") \
+            or not cancel_cast.startswith("if (!c.Live || c.Resolving) return;") \
+            or not cancel_cast.endswith("finally { ReleaseCast(c); }") \
+            or len(re.findall(r"\b(?:c|casts\[i\])\.Live\s*=(?!=)", abil)) != 2:
+        errors.append("C 落招池只在分配与释放时改变占用，结算中不允许注销回收")
+    area_create = compact(method_body(abil, "private BestiaryAbilityArea CreateArea("))
+    area_retire = compact(method_body(abil, "private void RetireArea("))
+    if "liveAreas++; s.Live = true;" not in area_create or not area_retire.startswith("if (!s.Live) return; s.Live = false; liveAreas--;"):
+        errors.append("C 区域池计数按创建与释放变化，帧内死亡回调新增区域时保留占用")
     members_frame = compact(method_body(abil, "private bool FrameMembers(float now)"))
     if "(m.Boosted && m.BoostUntil < float.MaxValue)) busy = true;" not in members_frame:
         errors.append("C FrameMembers：伏击潜伏的定身（截止 MaxValue）不让它每帧扫成员")
@@ -234,8 +252,11 @@ def main():
                        "if (damage > 0f) Hurt(h, victim, damage, a, source, from);",
                        "if (a.Slow > 0f) ApplySlow(victim, a.Slow, now + a.SlowSeconds, now);"], "D HitOne（翻滚躲得过、伤害、减速）", errors)
     hurt = compact(method_body(abil, "private static void Hurt("))
-    in_order(hurt, ["info.damageValue = damage;", "info.ignoreArmor = true;", "info.isFromBuffOrEffect = true;", "h.Hurt(info);"],
-             "D Hurt（无视护甲、标成效果伤害、一次官方 Health.Hurt）", errors)
+    in_order(hurt, ["info.damageValue = damage;", "info.ignoreArmor = true;", "info.isFromBuffOrEffect = true;",
+                    "if (ReceiverDamageScaling.IsArmed) ReceiverDamageScaling.Apply(victim.mainDamageReceiver, ref info);", "h.Hurt(info);"],
+              "D Hurt（无视护甲、标成效果伤害、共用防护减伤、一次官方 Health.Hurt）", errors)
+    if len(re.findall(r"\bReceiverDamageScaling\.Apply\(", abil)) != 1:
+        errors.append("D 主动招式只在官方 Health.Hurt 之前结算一次减伤")
     if len(re.findall(r"\.damageValue\s*=(?!=)", abil)) != 1 or len(re.findall(r"\.Hurt\(", abil)) != 1:
         errors.append("D 招式文件只许在 Hurt 里写一次 damageValue、调一次官方 Hurt")
     hittable = compact(method_body(abil, "private static bool Hittable("))
@@ -246,7 +267,7 @@ def main():
                         "if (o == null || o.Down || o.Dormant) continue;", "ReferenceEquals(c, source)"],
              "D HitArea（只打 Tick 交来的玩家与登记成员、伏击潜伏中的不挨打、不打自己）", errors)
     hit_sites = sorted(set(callers(abil, "HitArea", sigs) + callers(abil, "HitOne", sigs)))
-    expect_sites = sorted(["private void ResolveCast(", "private int FrameAreas(", "private void FrameRush(", "private bool Alarm(", "private int HitArea("])
+    expect_sites = sorted(["private void ResolveCast(", "private void FrameAreas(", "private void FrameRush(", "private bool Alarm(", "private int HitArea("])
     if hit_sites != expect_sites:
         errors.append("D 结算只在 ResolveCast、区域结算、冲撞贴身与警报减速四处（外加 HitArea 自己），实际 %s" % hit_sites)
     start_strike = compact(method_body(abil, "private bool StartStrike("))

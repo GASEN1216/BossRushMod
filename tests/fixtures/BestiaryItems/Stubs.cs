@@ -29,7 +29,7 @@ public class CraftingFormulaCollection
 
 namespace HarmonyLib
 {
-    internal static class AccessTools
+    internal static partial class AccessTools
     {
         internal static FieldInfo Field(Type type, string name)
         {
@@ -56,7 +56,7 @@ namespace Duckov.UI
 
 namespace ItemStatsSystem
 {
-    internal sealed class Item { }
+    public sealed partial class Item { }
 }
 
 namespace ItemStatsSystem.Items
@@ -74,7 +74,7 @@ namespace BossRush
         internal static bool BestiaryAvailable;
     }
 
-    internal static class ModBehaviour
+    internal sealed partial class ModBehaviour
     {
         internal static void DevLog(string message)
         {

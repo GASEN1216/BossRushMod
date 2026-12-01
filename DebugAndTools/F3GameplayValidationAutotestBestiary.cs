@@ -72,7 +72,7 @@ namespace BossRush
             // PC2 风痕、岚潮演出、岚染特效与天空岛群飞身体（F3GameplayValidationAutotestBestiaryPC2.cs）
             "pc2_windscar", "pc2_windscar_ability", "pc2_windscar_kill", "pc2_taint_kill", "pc2_fx", "pc2_surge_present",
             // 特效复审 FX-A 已有通用特效换手绘图（F3GameplayValidationAutotestBestiaryFxA.cs）
-            "fxa_fx", "fxa_peak",
+            "fxa_fx", "z_news",
             // PC3 群系武器特性、两件套条件效果与武器打击感（F3GameplayValidationAutotestBestiaryPC3.cs）
             "pc3_give", "pc3_weapon", "pc3_set", "pc3_feel", "pc3_reclaim",
             // FX-B1 走法与被动词条特效（F3GameplayValidationAutotestBestiaryFxB1.cs）
@@ -107,9 +107,8 @@ namespace BossRush
             "p11_disguised", "p11_revealed", "p11_mounted", "p11_lost", "p11_pack", "p11_veil", "p11_clean",
             "pc2_windscar", "pc2_windscar_down", "pc2_taint", "pc2_taint_pool", "pc2_fx", "pc2_surge_present", "pc2_swarm_body", "pc2_phase_off",
             // Z 收尾：日报头条与 NPC 见闻（F3GameplayValidationAutotestBestiaryZ.cs）
-            "z_news",
             // 特效复审 FX-A：通用一次性特效的预算与手绘图（F3GameplayValidationAutotestBestiaryFxA.cs）
-            "fxa_fx",
+            "fxa_fx", "z_news",
             "pc3_clean",
             "fxb1_fx", "fxb1_plays",
             "fxb2_fx", "fxb2_persist", "fxb2_count", "fxb2_cloud", "fxb2_banner", "fxb2_clean",
@@ -166,6 +165,11 @@ namespace BossRush
                 reason = L10n.T("先结束百兽志验收引导，再开全自动验收", "Finish the Bestiary check guide before starting the auto check");
                 return false;
             }
+            if (BestiaryTestBench.Find(host) != null)
+            {
+                reason = L10n.T("先关闭百兽志测试台", "Close the Bestiary test bench first");
+                return false;
+            }
             // 与完整验收同一道开跑门：基地、专用测试档、没有活动玩法与模态。
             if (!_instance.CheckStartGate(out reason)) return false;
             _instance._cancelRequested = false;
@@ -220,8 +224,6 @@ namespace BossRush
             }
             finally
             {
-                EndBestiaryAutotestGuide();
-                BestiaryP9ClearOverrides();
                 if (_autotest != null) _autotest.PlayerExposed = false;
                 CompleteSession();
             }
@@ -230,7 +232,7 @@ namespace BossRush
         private IEnumerator BestiaryAutotestBase()
         {
             SetStage("百兽志全自动 1/3 · 步骤表、引导与快照");
-            _autotest = new AutotestRun { Profile = BestiaryAutotestProfile };
+            _autotest = new AutotestRun { Profile = BestiaryAutotestProfile, IncludeBestiarySnapshot = true };
             _autotest.Info.Title = BestiaryAutotestProfile.Title;
             _bestiaryRoamVisited.Clear();
             _bestiaryFightTurn = 0;
@@ -256,6 +258,7 @@ namespace BossRush
                 yield break;
             }
             _bestiaryGuideOwned = true;
+            _bestiaryOverrides = new BestiaryAutotestOverrides();
             Record("AUTOTEST_LEG", "PASS", 0L, "profile=bestiary,result_dir=" + _autotest.RunDir, string.Empty);
             _autotest.Active = true;
             string metrics, reason;
@@ -284,7 +287,7 @@ namespace BossRush
             if (_autotest == null) yield break;
             _autotest.PlayerExposed = false;
             var notes = new List<string>();
-            if (EndBestiaryAutotestGuide()) notes.Add("guide_ended");
+            RestoreBestiaryAutotestOverrides();
             string env;
             RestoreAutotestEnvironment(out env);
             if (!IsBaseScene() || !IsRuntimeReady(BaseSceneNameForValidation()))
@@ -322,7 +325,7 @@ namespace BossRush
                 _autotest.Info.RestoreStory = storyOk ? "PASS" : "FAIL";
             }
             _autotest.Info.RestoreDetail = storyDetail + ";" + string.Join(";", notes.ToArray());
-            Record("AUTOTEST_STORY_RESTORE", storyOk ? "PASS" : "FAIL", 0L, _autotest.Info.RestoreDetail, storyOk ? string.Empty : "story_restore_failed");
+            bool bestiaryOk = _autotest.Snapshot == null;
 
             bool envOk = RestoreAutotestEnvironment(out env);
             Record("AUTOTEST_ENV_RESTORE", envOk ? "PASS" : "FAIL", 0L, env, envOk ? string.Empty : "environment_not_restored");
@@ -338,12 +341,18 @@ namespace BossRush
                 bool moneyUnchanged = AutotestMoneyUnchanged();
                 Record("AUTOTEST_MONEY_LEDGER", moneyUnchanged ? "PASS" : "WARN", 0L, _autotest.Info.MoneyLedger,
                     moneyUnchanged ? string.Empty : "money_changed_during_autotest_not_restored");
-                yield return RunAutotestStages("base_after");
+                string bestiary;
+                bestiaryOk = RestoreBestiaryAutotestSave(_autotest.Snapshot, out bestiary);
+                _autotest.Info.RestoreDetail += ";" + bestiary;
+                if (bestiaryOk) yield return RunAutotestStages("base_after");
             }
 
+            storyOk &= bestiaryOk;
+            Record("AUTOTEST_STORY_RESTORE", storyOk ? "PASS" : "FAIL", 0L, _autotest.Info.RestoreDetail,
+                storyOk ? string.Empty : "story_or_bestiary_restore_failed");
             if (storyOk && itemsOk && envOk && _autotest.SnapshotPersisted)
                 itemsOk = ClearAutotestSnapshotKey();
-            if (!itemsOk) { _autotest.Info.RestoreStory = "PENDING_RECOVERY"; _autotestRecoveryCheckedSlot = int.MinValue; }
+            if (!storyOk || !itemsOk || !envOk) { _autotest.Info.RestoreStory = "PENDING_RECOVERY"; _autotestRecoveryCheckedSlot = int.MinValue; }
             _autotest.Info.Status = F3AutotestJudges.RunStatus(storyOk && itemsOk && envOk, _cancelRequested, _fatalAbort || _hostLost || _slotChanged,
                 _autotest.Records, _autotest.ExpectedSteps, ReadAutotestCaseOutcomes());
             _autotest.RestoreDone = true;
@@ -435,7 +444,7 @@ namespace BossRush
                     case "p4_banner_prime": BestiaryP4Prime(record, Arg(args, 0), Arg(args, 1)); return WaitAutotestReal(1.5f);
                     case "p4_banner_light": return BestiaryP4Light(record, Arg(args, 0));
                     case "p4_banner_bonus": return BestiaryP4Bonus(record, Arg(args, 0), Arg(args, 1));
-                    case "p4_banner_reclaim": BestiaryP4Reclaim(record, Arg(args, 0)); return WaitAutotestReal(0.3f);
+                    case "p4_banner_reclaim": return BestiaryP4Reclaim(record, Arg(args, 0));
                     case "bestiary_phase": BestiaryP6Phase(record, Arg(args, 0), Arg(args, 1)); return WaitAutotestReal(0.3f);
                     case "surge_kill": return BestiaryP6Kill(record, Arg(args, 0));
                     case "surge_flip": return BestiaryP6Flip(record);
@@ -506,7 +515,7 @@ namespace BossRush
                     case "pc2_fx": BestiaryPC2Fx(record, Arg(args, 0)); return WaitAutotestReal(0.15f);
                     case "pc2_surge_present": return BestiaryPC2SurgePresent(record, ArgFloat(args, 0, 8f));
                     case "fxa_fx": return BestiaryFxAPlay(record, Arg(args, 0), Arg(args, 1));
-                    case "fxa_peak": return BestiaryFxAPeak(record, Arg(args, 0));
+                    case "z_news": return BestiaryZNews(record);
                     case "pc3_give": BestiaryPC3Give(record); return WaitAutotestReal(0.5f);
                     case "pc3_weapon": return BestiaryPC3Weapon(record, Arg(args, 0), Arg(args, 1), Arg(args, 2));
                     case "pc3_set": return BestiaryPC3Set(record, Arg(args, 0), Arg(args, 1), Arg(args, 2));
@@ -573,7 +582,7 @@ namespace BossRush
                 case "pc2_swarm_body": case "pc2_phase_off":
                     return EvaluateBestiaryPC2Assert(label, args);
                 case "z_news":
-                    return EvaluateBestiaryZAssert(label, args);
+                    return BestiaryZSummary(label);
                 case "fxa_fx":
                     return EvaluateBestiaryFxAAssert(label, args);
                 case "pc3_clean":
@@ -1080,7 +1089,7 @@ namespace BossRush
                 yield break;
             }
             BestiaryAbility a = m.Ability;
-            int before = raid.DevAbilityUses(a.Kind), pokes = 0;
+            int before = m.DevAbilityUses(a.Kind), pokes = 0;
             float started = Time.realtimeSinceStartup, until = started + Mathf.Clamp(seconds, 5f, 590f), next = started;
             float guardBefore = m.GuardFlashAt;
             string how = null;
@@ -1091,17 +1100,10 @@ namespace BossRush
                 while (!ShouldAbort() && Time.realtimeSinceStartup < until)
                 {
                     BestiaryKeepPlayerAlive();
-                    if (raid.DevAbilityUses(a.Kind) > before) { how = "uses"; break; }
+                    if (m.DevAbilityUses(a.Kind) > before) { how = "member_uses"; break; }
                     if (m != null && a.Kind == BestiaryAbilityKind.Aura && m.Aura != null && m.Aura.Live) { how = "aura_live"; break; }
                     if (m != null && a.Kind == BestiaryAbilityKind.Guard && m.GuardFlashAt > guardBefore) { how = "guard_flash"; break; }
-                    if (m == null || (!m.Alive && a.Trigger != BestiaryAbilityTrigger.Death))
-                    {
-                        // 这一只没了（被收回、被别人打倒）：换同家族最近的另一只。
-                        found = BestiaryMembers(familyId);
-                        m = found.Count > 0 ? found[0] : null;
-                        if (m == null) { how = null; break; }
-                        guardBefore = m.GuardFlashAt;
-                    }
+                    if (m == null || (!m.Alive && a.Trigger != BestiaryAbilityTrigger.Death)) break;
                     if (Time.realtimeSinceStartup >= next)
                     {
                         next = Time.realtimeSinceStartup + BestiaryProvokeSeconds;
@@ -1112,7 +1114,7 @@ namespace BossRush
             }
             finally { _autotest.PlayerExposed = false; }
             string metrics = "family=" + familyId + ",ability=" + a.Id + ",kind=" + a.Kind + ",trigger=" + a.Trigger
-                + ",uses=" + before + "->" + raid.DevAbilityUses(a.Kind) + ",how=" + (how ?? "none") + ",pokes=" + pokes
+                + ",member_uses=" + before + "->" + m.DevAbilityUses(a.Kind) + ",how=" + (how ?? "none") + ",pokes=" + pokes
                 + ",seconds=" + (Time.realtimeSinceStartup - started).ToString("F1", CultureInfo.InvariantCulture);
             if (how != null) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics));
             else if (ShouldAbort()) record.Assertions.Add(AutotestAssertion(label, "SKIP", DescribeAbortReason(), metrics));

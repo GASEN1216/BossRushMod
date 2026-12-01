@@ -349,8 +349,8 @@ def main():
     dead = need_body("Bestiary/BestiaryEcology.cs", eco, "internal void OnMemberDead(BestiaryMember m, DamageInfo info)")
     if dead.count("BestiaryDrops.OnMemberDown(") != 1:
         err("BestiaryEcology.OnMemberDead 要恰好一行 BestiaryDrops.OnMemberDown")
-    if not re.search(r"if\s*\(\s*!\s*IsBrood\s*\(\s*m\s*\)\s*\)\s*BestiaryDrops\.OnMemberDown\([^;]*IsHeadshotKill\s*\(\s*info\s*,\s*player\s*\)\s*,\s*m\.Storm\s*\)\s*;", dead):
-        err("BestiaryEcology.OnMemberDead 的掉落要写成 if (!IsBrood(m)) BestiaryDrops.OnMemberDown(…, IsHeadshotKill(info, player), m.Storm)："
+    if not re.search(r"if\s*\(\s*!\s*IsBrood\s*\(\s*m\s*\)\s*\)\s*BestiaryDrops\.OnMemberDown\([^;]*IsHeadshotKill\s*\(\s*info\s*,\s*player\s*\)\s*,\s*m\.Storm\s*,\s*m\s*\)\s*;", dead):
+        err("BestiaryEcology.OnMemberDead 的掉落要写成 if (!IsBrood(m)) BestiaryDrops.OnMemberDown(…, IsHeadshotKill(info, player), m.Storm, m)："
             "代刷的不掉、爆头与机制库同一口径、岚染 / 岚化看这只成员自己的 Storm（P6，不按 id 后缀猜）")
     module = clean_source(read("Bestiary/BestiaryRuntimeModule.cs"))
     if "BestiaryRecipes.Tick();" not in module:

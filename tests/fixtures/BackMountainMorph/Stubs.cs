@@ -225,6 +225,7 @@ namespace ItemStatsSystem
 {
     public class Item : Component
     {
+        public void Use(object user, bool inBaseLevel) { throw new NotSupportedException(); }
         public int TypeID, MaxStackCount = 20;
         private int count = 1;
         public int StackCount { get { return count; } set { count = Math.Max(0, Math.Min(MaxStackCount, value)); } }
@@ -378,6 +379,8 @@ public static class SceneLoader { public static bool IsSceneLoading; }
 namespace Duckov.Weathers { public enum Weather { Sunny, Cloudy, Rainy, Snow } }
 public class TimeOfDayController { public static TimeOfDayController Instance; public Duckov.Weathers.Weather CurrentWeather; }
 public class LevelManager { public static LevelManager Instance; public bool IsBaseLevel; }
+
+namespace UnityEngine { internal static class Debug { internal static void LogWarning(string message) { } } }
 namespace Duckov.Utilities { public static class GameplayDataSettings { public static class Layers { public static int wallLayerMask = 4; } } }
 namespace Duckov.UI { public static class NotificationText { public static readonly List<string> Messages = new List<string>(); public static void Push(string text) { Messages.Add(text); } } }
 namespace BossRush

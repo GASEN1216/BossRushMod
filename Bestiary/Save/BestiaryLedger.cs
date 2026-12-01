@@ -15,6 +15,7 @@
 
 using System;
 using System.Collections.Generic;
+using ItemStatsSystem;
 using Saves;
 using UnityEngine;
 
@@ -38,7 +39,8 @@ namespace BossRush
                 CreateDefault = BestiarySaveCodec.CreateDefault,
                 BeforeStore = null,
                 NotifySlotChanged = OnLedgerSlotChanged,
-                BeforeCollectSaveData = null,
+                BeforeCollectSaveData = BeforeCollectLedger,
+                AfterPendingWriteFlushed = () => engine.NotifyPendingWriteFlushed(),
             });
 
         private static readonly BossRushSlotJsonStore<StormSurgeSaveData> surgeStore =
@@ -60,6 +62,10 @@ namespace BossRush
         private static readonly BossRushSaveCoordinatorEngine engine = new BossRushSaveCoordinatorEngine(new LedgerSource(), true);
         private static readonly BossRushSaveCoordinatorEngine surgeEngine = new BossRushSaveCoordinatorEngine(new SurgeSource(), true);
 
+        private static Func<bool> bannerAssetCollector;
+        private static bool issuingBanner;
+        private static BossRushSaveCacheCheckpoint failedBannerWrite;
+
         private static readonly object countedLock = new object();
         /// <summary>已经记过的角色实例（CharacterMainControl.GetInstanceID）。存 int，不把销毁的角色钉在内存里。</summary>
         private static readonly HashSet<int> countedInstances = new HashSet<int>();
@@ -76,14 +82,14 @@ namespace BossRush
         /// <summary>每秒一次：重试被推迟的落盘。没有推迟时 O(1) 早返（引擎保证）。</summary>
         internal static void Tick()
         {
-            engine.Tick();
+            if (!issuingBanner && RestoreFailedBannerWrite()) engine.Tick();
             surgeEngine.Tick();
         }
 
         /// <summary>宿主销毁：先绕闸落盘一次，再退订、清缓存（顺序是硬约束，反过来会丢最后一批）。</summary>
         internal static void ShutdownOnHostDestroy()
         {
-            try { engine.TryFlushOnHostDestroy(); }
+            try { if (!issuingBanner && RestoreFailedBannerWrite()) engine.TryFlushOnHostDestroy(); }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "百兽志统计关停落盘失败: " + e.Message); }
             try { surgeEngine.TryFlushOnHostDestroy(); }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "世界阶段关停落盘失败: " + e.Message); }
@@ -93,6 +99,9 @@ namespace BossRush
         /// <summary>静态缓存重置（Mod 卸载 / 宿主重建）：引擎复位、两个键退订并清缓存与故障标记、去重集清空。</summary>
         internal static void ResetStaticCaches()
         {
+            bannerAssetCollector = null;
+            issuingBanner = false;
+            failedBannerWrite = null;
             engine.Reset();
             surgeEngine.Reset();
             store.ResetAll();
@@ -103,6 +112,9 @@ namespace BossRush
         /// <summary>切档 / 删档 / 槽位漂移：旧槽欠的落盘不拿新槽补，去重集也换。</summary>
         private static void OnLedgerSlotChanged()
         {
+            bannerAssetCollector = null;
+            issuingBanner = false;
+            failedBannerWrite = null;
             engine.NotifySlotChanged();
             lock (countedLock) countedInstances.Clear();
         }
@@ -161,7 +173,7 @@ namespace BossRush
         /// <summary>官方游戏日；读不到为 -1。地图版 Boss「一天一次」的专属掉落按它算。</summary>
         internal static int CurrentDay()
         {
-            try { return (int)GameClock.Day; }
+            try { return GameClock.Instance != null ? (int)GameClock.Day : -1; }
             catch (Exception) { return -1; }
         }
 
@@ -243,15 +255,24 @@ namespace BossRush
 
         #region 给别的包的写入口（掉落、配方、旗帜、巢穴、岚潮）
 
-        /// <summary>见过这个家族掉这件东西（页签「已见过的掉落」）。</summary>
-        internal static bool RecordSeenDrop(string familyId, int typeId)
+        /// <summary>记下一次真实生成的家族掉落（页签「已见过的掉落」），同一次死亡最多提交一次。</summary>
+        internal static bool RecordSeenDrops(string familyId, List<int> typeIds)
         {
             BestiarySaveData d = store.Current;
-            if (d == null) return false;
+            if (d == null || !BestiarySaveCodec.ValidKey(familyId) || typeIds == null) return false;
             List<int> seen;
-            if (d.SeenDrops.TryGetValue(familyId ?? string.Empty, out seen) && seen != null && seen.Contains(typeId)) return false;
-            BestiarySaveData next = BeginEdit();
-            return next != null && BestiaryLedgerRules.RecordSeenDrop(next, familyId, typeId) && Commit(next);
+            d.SeenDrops.TryGetValue(familyId, out seen);
+            BestiarySaveData next = null;
+            bool changed = false;
+            for (int i = 0; i < typeIds.Count; i++)
+            {
+                int typeId = typeIds[i];
+                if (typeId <= 0 || (seen != null && seen.Contains(typeId))) continue;
+                if (next == null) next = BeginEdit();
+                if (next == null) return false;
+                changed |= BestiaryLedgerRules.RecordSeenDrop(next, familyId, typeId);
+            }
+            return changed && Commit(next);
         }
 
         /// <summary>捡到过这种百兽志材料（配方解锁按它）。</summary>
@@ -272,13 +293,76 @@ namespace BossRush
             return next != null && BestiaryLedgerRules.AddId(next.RecordedBlueprints, typeId) && Commit(next);
         }
 
-        /// <summary>这个家族的旗帜物品已经发过（每面只发一次）。</summary>
-        internal static bool MarkBannerIssued(string familyId)
+        internal static bool CanIssueBanner()
         {
-            BestiarySaveData d = store.Current;
-            if (d == null || familyId == null || d.BannersIssued.Contains(familyId)) return false;
+            return IsBaseLevel() && !issuingBanner && RestoreFailedBannerWrite()
+                && store.Current != null && !store.HasWriteBarrier && !store.IsStoreFaulted
+                && !store.HasPendingWrite && !engine.HasDeferredFlush && OfficialQuestItems.CanCollectAssets(false);
+        }
+
+        /// <summary>基地中投递一面旗，并在同一次物理保存中写入资产与已领取标记。</summary>
+        internal static bool TryIssueBanner(string familyId, Item item, out bool stored)
+        {
+            stored = false;
+            if (item == null || !CanIssueBanner()) return false;
+            int slot = SavesSystem.CurrentSlot;
+            BestiarySaveData before = store.Current;
             BestiarySaveData next = BeginEdit();
-            return next != null && BestiaryLedgerRules.AddKey(next.BannersIssued, familyId) && Commit(next);
+            if (next == null || !BestiaryLedgerRules.AddKey(next.BannersIssued, familyId)) return false;
+
+            BossRushSaveCacheCheckpoint checkpoint;
+            try { checkpoint = new BossRushSaveCacheCheckpoint(BestiarySaveData.StorageKey, BestiaryData.LogPrefix); }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(BestiaryData.LogPrefix + "旗帜保存准备失败: " + e.Message);
+                return false;
+            }
+
+            OfficialQuestRewardReservation delivery = null;
+            bool saved = false;
+            issuingBanner = true;
+            try
+            {
+                bannerAssetCollector = OfficialQuestItems.AssetCollector(false);
+                string error;
+                if (!OfficialQuestItems.TryGive(new List<Item> { item }, false, out delivery, out error)) return false;
+                if (SavesSystem.CurrentSlot != slot || !ReferenceEquals(before, store.Current) || !issuingBanner) return false;
+                stored = item == null || !ItemUtilities.IsInPlayerCharacter(item);
+                if (!store.Store(next) || !engine.RequestFlush(out error, true)) return false;
+                delivery.Commit();
+                saved = true;
+                return true;
+            }
+            finally
+            {
+                try { if (delivery != null) delivery.Dispose(); }
+                finally
+                {
+                    bannerAssetCollector = null;
+                    if (!saved && issuingBanner && SavesSystem.CurrentSlot == slot)
+                    {
+                        engine.Reset();
+                        failedBannerWrite = checkpoint;
+                        RestoreFailedBannerWrite();
+                        store.ResetAll();
+                        store.EnsureSubscribed();
+                    }
+                    issuingBanner = false;
+                }
+            }
+        }
+
+        private static bool BeforeCollectLedger()
+        {
+            return !issuingBanner && RestoreFailedBannerWrite();
+        }
+
+        private static bool RestoreFailedBannerWrite()
+        {
+            if (failedBannerWrite == null) return true;
+            if (!failedBannerWrite.Restore()) return false;
+            failedBannerWrite = null;
+            return true;
         }
 
         /// <summary>发现了这个巢穴点（巢穴点 id，如 gz_lair_scrapyard）。</summary>
@@ -316,12 +400,18 @@ namespace BossRush
             return BestiaryLedgerRules.MapBossRewardedOn(store.Current, bossId, CurrentDay());
         }
 
-        /// <summary>记下今天成功发了专属掉落（掷了没出不调）。</summary>
-        internal static bool RecordMapBossReward(string bossId)
+        /// <summary>写屏障或读不到游戏日时，只发补偿品。当天发过与账本不可用都不再掷专属物。</summary>
+        internal static bool CanAwardMapBossReward(string bossId, int day, BestiarySaveData source)
         {
-            int day = CurrentDay();
-            if (BestiaryLedgerRules.MapBossRewardedOn(store.Current, bossId, day)) return false;
-            BestiarySaveData next = BeginEdit();
+            BestiarySaveData d = store.Current;
+            return ReferenceEquals(d, source) && !issuingBanner && failedBannerWrite == null && !store.HasWriteBarrier && !store.IsStoreFaulted
+                && BestiaryLedgerRules.CanRecordMapBossReward(d, bossId, day);
+        }
+
+        /// <summary>记下今天成功发了专属掉落（掷了没出不调）。</summary>
+        internal static bool RecordMapBossReward(string bossId, int day, BestiarySaveData source)
+        {
+            BestiarySaveData next = CanAwardMapBossReward(bossId, day, source) ? BeginEdit() : null;
             return next != null && BestiaryLedgerRules.RecordMapBossReward(next, bossId, day) && Commit(next);
         }
 
@@ -357,7 +447,7 @@ namespace BossRush
         private static BestiarySaveData BeginEdit()
         {
             BestiarySaveData current = store.Current;
-            if (current == null || store.HasWriteBarrier || store.IsStoreFaulted) return null;
+            if (current == null || issuingBanner || failedBannerWrite != null || store.HasWriteBarrier || store.IsStoreFaulted) return null;
             return BestiarySaveCodec.Clone(current);
         }
 
@@ -379,10 +469,15 @@ namespace BossRush
             public string LogPrefix { get { return BestiaryData.LogPrefix; } }
             public bool HasPendingWrite { get { return store.HasPendingWrite; } }
             public bool IsStoreFaulted { get { return store.IsStoreFaulted; } }
-            /// <summary>百兽志统计没有现金 / 实物快照义务。</summary>
-            public bool HasSnapshotObligation { get { return false; } }
+            public bool HasSnapshotObligation { get { return bannerAssetCollector != null; } }
             public string LastError { get { return store.LastError; } }
-            public bool CollectSnapshot(out string error) { error = null; return true; }
+            public bool CollectSnapshot(out string error)
+            {
+                error = null;
+                if (bannerAssetCollector == null || bannerAssetCollector()) return true;
+                error = "bestiary_banner_assets_unavailable";
+                return false;
+            }
             public bool FlushPending() { return store.FlushPending(); }
             public void OnPhysicalSaveSucceeded() { }
         }
@@ -403,6 +498,81 @@ namespace BossRush
 
 #if BOSSRUSH_DEV
         #region F3 全自动验收（Dev 构建；两个写入口第一句过写入门，只在专用测试档上）
+
+        // 整轮验收保存两个键的原文，区分不存在与已存在，保留未知的附加字段。
+        internal static bool DevCaptureAutotestRaw(out string ledger, out string surge, out string error)
+        {
+            ledger = null;
+            surge = null;
+            if (!F3GameplayValidationRunner.AutotestWriteAllowed(out error)) return false;
+            if (DevEncodeCurrent() == null || DevEncodeSurge() == null || store.HasWriteBarrier || surgeStore.HasWriteBarrier
+                || store.IsStoreFaulted || surgeStore.IsStoreFaulted)
+            {
+                error = "bestiary_save_unreadable";
+                return false;
+            }
+            if (!DevAutotestLedgerFlush(out error) || !DevAutotestSurgeFlush(out error)) return false;
+            ledger = ReadAutotestRaw(BestiarySaveData.StorageKey);
+            surge = ReadAutotestRaw(StormSurgeSaveData.StorageKey);
+            return true;
+        }
+
+        internal static bool DevRestoreAutotestRaw(string ledger, string surge, out string error)
+        {
+            if (!F3GameplayValidationRunner.AutotestWriteAllowed(out error)) return false;
+            if (!IsBaseLevel() || SavesSystem.IsSaving) { error = "bestiary_restore_requires_idle_base"; return false; }
+            if ((!string.IsNullOrEmpty(ledger) && BestiarySaveCodec.Decode(ledger) == null)
+                || (!string.IsNullOrEmpty(surge) && BestiarySaveCodec.DecodeSurge(surge) == null))
+            {
+                error = "bestiary_snapshot_unreadable";
+                return false;
+            }
+
+            try
+            {
+                // 扔掉验收产生的延迟写入，避免恢复后旧 pending 再次覆盖快照。
+                engine.Reset();
+                surgeEngine.Reset();
+                store.ResetForSlotChange();
+                surgeStore.ResetForSlotChange();
+                bool ledgerOk = RestoreAutotestRaw(BestiarySaveData.StorageKey, ledger);
+                bool surgeOk = RestoreAutotestRaw(StormSurgeSaveData.StorageKey, surge);
+                if (ledgerOk && surgeOk) { error = "bestiary_ledger_and_surge_readback_ok"; return true; }
+                error = "bestiary_restore_readback:ledger=" + ledgerOk + ",surge=" + surgeOk;
+                return false;
+            }
+            catch (Exception e)
+            {
+                error = "bestiary_restore_threw:" + e.GetType().Name;
+                return false;
+            }
+        }
+
+        private static bool IsBestiaryAutotestKey(string key)
+        {
+            return key == BestiarySaveData.StorageKey || key == StormSurgeSaveData.StorageKey;
+        }
+
+        private static string ReadAutotestRaw(string key)
+        {
+            if (!IsBestiaryAutotestKey(key)) throw new ArgumentException("unexpected_bestiary_snapshot_key", nameof(key));
+            return SavesSystem.KeyExisits(key) ? SavesSystem.Load<string>(key) : null;
+        }
+
+        private static bool RestoreAutotestRaw(string key, string raw)
+        {
+            string reason;
+            if (!F3GameplayValidationRunner.AutotestWriteAllowed(out reason) || !IsBestiaryAutotestKey(key)) return false;
+            if (string.IsNullOrEmpty(raw))
+            {
+                // 专用测试档的这个 Mod 键在快照时不存在。只清官方内存缓存中的这一个键。
+                if (SavesSystem.KeyExisits(key))
+                    ES3.DeleteKey(key, new ES3Settings(SavesSystem.CurrentFilePath, ES3.Location.Cache));
+                return !SavesSystem.KeyExisits(key);
+            }
+            if (!string.Equals(ReadAutotestRaw(key), raw, StringComparison.Ordinal)) SavesSystem.Save<string>(key, raw);
+            return string.Equals(ReadAutotestRaw(key), raw, StringComparison.Ordinal);
+        }
 
         /// <summary>当前统计的规范编码（快照用）。读不动返回 null。</summary>
         internal static string DevEncodeCurrent()

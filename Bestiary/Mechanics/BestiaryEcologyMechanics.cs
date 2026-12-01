@@ -113,6 +113,14 @@ namespace BossRush
 
         private readonly BestiaryMechanicState[] mechPool = NewPool<BestiaryMechanicState>(BestiaryCatalog.MaxAliveCap + 8);
         private readonly int[] mechUses = new int[(int)BestiaryMechanic.Thief + 1];
+
+        private void RecordMechanicUse(BestiaryMember member, BestiaryMechanic mechanic)
+        {
+            mechUses[(int)mechanic]++;
+#if BOSSRUSH_DEV
+            if (!ReferenceEquals(member, null)) member.DevRecordMechanic(mechanic);
+#endif
+        }
         private readonly BestiaryBroodRequest[] broodQueue = new BestiaryBroodRequest[BestiaryMechanicJudge.BroodQueue];
         private readonly List<BossRushStatModifierRecord> mudRecords = new List<BossRushStatModifierRecord>(2);
         private int broodHead, broodCount, mechSalt;
@@ -232,7 +240,7 @@ namespace BossRush
             st.Facing = FacingOf(m.Character);
             st.GaitReadyAt = now + BestiaryAbilityRules.FirstReadySeconds;
             st.HealAt = now + 1f;
-            if (st.Gait != null && st.Gait.Id == "blind_hearing") mechUses[(int)BestiaryMechanic.BlindHearing]++;
+            if (st.Gait != null && st.Gait.Id == "blind_hearing") RecordMechanicUse(m, BestiaryMechanic.BlindHearing);
             if (st.Shell != null) RegisterGuard(m);
             if (st.Brood == BestiaryBroodKind.Egg) st.HatchAt = now + (st.Parent != null && st.Parent.Mech != null && st.Parent.Mech.Egg != null ? st.Parent.Mech.Egg.Warn : 10f);
             if (st.Gait != null && st.Gait.Id == "mimic") Disguise(m, st, now);
@@ -242,7 +250,13 @@ namespace BossRush
             if (st.Gait != null && st.Gait.Id == "turret") BestiaryFxTurretCone.Attach(m.Character.transform, st.Facing, st.Gait.Angle, st.Gait.RangeMax);
             if (f.Gait == "swarm") BestiaryFxSwarmMotes.Attach(m.Character.transform, abilityOf[m.FamilyIndex] != null && abilityOf[m.FamilyIndex].Style == BestiaryFxStyle.Gold);
             if (f.Gait == "phase") BestiaryFxPhaseVeil.Attach(m.Character.transform);
-            if (st.Brood == BestiaryBroodKind.Egg && !st.Hatched) BestiaryFxEggPulse.Attach(m.Character.transform, st.HatchAt - now);
+            if (IsUnhatchedEgg(m))
+            {
+                AICharacterController ai = AiOf(m);
+                HoldEgg(ai);
+                BestiaryFxEggPulse.Attach(m.Character.transform, st.HatchAt - now);
+                mechFrame = true;
+            }
             UpdateRoot(m, st);
             if (st.Gait != null && BestiaryMechanicJudge.Steers(st.Gait.Id)) mechFrame = true;
         }
@@ -321,7 +335,7 @@ namespace BossRush
             bool fromPlayer = info.fromCharacter != null && ReferenceEquals(info.fromCharacter, player);
             if (!BestiaryMechanicJudge.HeadshotKill(info.crit, fromPlayer, info.isFromBuffOrEffect)) return;
             if (st != null) st.HeadshotKill = true;
-            mechUses[(int)BestiaryMechanic.Headshot]++;
+            RecordMechanicUse(m, BestiaryMechanic.Headshot);
             CharacterMainControl c = m.Character;
             if (c != null) BestiaryAbilityFx.HitPuff(c.transform.position + Vector3.up * 1.4f, BestiaryFxStyle.Gold);
         }
@@ -366,13 +380,13 @@ namespace BossRush
             ReleaseP11(m, st, true, at);
             if (st.Explode != null && StartStrike(m, BestiaryMechanicJudge.ExplodeStrike, at, BestiaryMechanicJudge.ExplodeStrike.Warn, now, true, null))
             {
-                mechUses[(int)BestiaryMechanic.Explode]++;
+                RecordMechanicUse(m, BestiaryMechanic.Explode);
                 BestiaryFxFuseSwell.Launch(null, at, BestiaryMechanicJudge.ExplodeStrike.Warn);
             }
             if (st.DeathField != null
                 && CreateArea(FieldFor(m.FamilyIndex), m.Team, null, families[m.FamilyIndex].Damage, at, st.DeathField.Radius, null, now + st.DeathField.Duration, false, now) != null)
             {
-                mechUses[(int)BestiaryMechanic.DeathField]++;
+                RecordMechanicUse(m, BestiaryMechanic.DeathField);
                 BestiaryAbilityFx.AffixDeathField(at, st.DeathField.Radius, FieldFor(m.FamilyIndex).Style);
                 BestiaryHitFeel.Play(BestiaryHitScene.SplitExplodeDeath, BestiaryHitTier.Medium, at + Vector3.up * 0.5f, Vector3.up, BestiaryHitMaterial.Flesh,
                     null, null, null); // 6.14「亡语」那一瞬
@@ -385,7 +399,7 @@ namespace BossRush
                     if (EnqueueBrood(BestiaryBroodKind.Split, m.FamilyIndex, at, null, st.Split.Scale, st.Split.Threshold, now)) queued++;
                 if (queued > 0)
                 {
-                    mechUses[(int)BestiaryMechanic.Split]++;
+                    RecordMechanicUse(m, BestiaryMechanic.Split);
                     BestiaryAbilityFx.AffixSplit(at, abilityOf[m.FamilyIndex] != null ? abilityOf[m.FamilyIndex].Style : BestiaryFxStyle.Acid);
                     BestiaryHitFeel.Play(BestiaryHitScene.SplitExplodeDeath, BestiaryHitTier.Medium, at + Vector3.up * 0.5f, Vector3.up,
                         BestiaryHitMaterial.Flesh, null, null, null); // 6.14「分裂」裂开那一瞬
@@ -405,25 +419,12 @@ namespace BossRush
 
         // ---------------- 每秒一次（TickMember 在招式之后调，成员醒着、没在潜伏时） ----------------
 
-        /// <summary>返回 true 表示这一秒不起逃跑 / 捕猎 / 拾尸（还没孵出来的蛋）。</summary>
-        private bool TickMechanic(BestiaryMember m, AICharacterController ai, Vector3 pos, bool hasPlayer, Vector3 at, float now)
+        private void TickMechanic(BestiaryMember m, AICharacterController ai, Vector3 pos, bool hasPlayer, Vector3 at, float now)
         {
             BestiaryMechanicState st = m.Mech;
-            if (st == null) return false;
+            if (st == null) return;
             CharacterMainControl c = m.Character;
             if (player != null) BestiaryFxShared.Ear = player.transform;
-            if (st.Brood == BestiaryBroodKind.Egg && !st.Hatched)
-            {
-                if (now < st.HatchAt)
-                {
-                    ai.searchedEnemy = null;
-                    ai.noticed = false;
-                    UpdateRoot(m, st);
-                    mechFrame = true;
-                    return true;
-                }
-                Hatch(m, st, pos);
-            }
             Health h = c.Health;
             if (st.HalfMorph != null && h != null && BestiaryMechanicJudge.MorphDue(st.HalfMorph, h.CurrentHealth, h.MaxHealth, st.Morphed)) Morph(m, st, st.HalfMorph, pos);
             if (st.NightMorph != null && AtNight != st.NightOn) NightTurn(m, st, AtNight, pos);
@@ -435,14 +436,13 @@ namespace BossRush
                 CallSteed(m, st, now);
             bool near = hasPlayer && HorizontalD2(pos, at) <= BestiaryAbilityRules.ActiveRadius * BestiaryAbilityRules.ActiveRadius;
             if (m.Mode == BestiaryEcoMode.Normal && !m.LeaderLinked) TryHeed(m, st, ai, pos, now);
-            if (!near || m.Mode == BestiaryEcoMode.Flee) return false;
+            if (!near || m.Mode == BestiaryEcoMode.Flee) return;
             if (st.Gait != null && BestiaryMechanicJudge.Steers(st.Gait.Id)) mechFrame = true;
             bool engaged;
             CharacterMainControl target = TargetOf(m, ai, out engaged);
             if (st.Gait != null && !st.Flanking) TickGait(m, st, ai, pos, target, engaged, now);
             if (engaged) TickAffixes(m, st, pos, target, now);
             if (st.Heal != null && now >= st.HealAt) Mend(m, st, pos, now);
-            return false;
         }
 
         /// <summary>走法的决定：冲锋、高跳起手，施法瞬移闪走，狼群包抄。绕圈、拴桩、炮台的转向在 Frame。</summary>
@@ -460,7 +460,7 @@ namespace BossRush
                         && StartRush(m, BestiaryMechanicJudge.ChargeRush, target, pos, target.transform.position, now))
                     {
                         st.GaitReadyAt = now + g.Cooldown;
-                        mechUses[(int)BestiaryMechanic.Charge]++;
+                        RecordMechanicUse(m, BestiaryMechanic.Charge);
                         BestiaryFxChargeTrail.Launch(m.Character.transform, BestiaryMechanicJudge.ChargeRush.Warn, BestiaryMechanicJudge.ChargeRush.BoostSeconds);
                     }
                     break;
@@ -472,7 +472,7 @@ namespace BossRush
                     {
                         st.Casts = 0;
                         st.GaitReadyAt = now + g.Cooldown;
-                        mechUses[(int)BestiaryMechanic.CasterBlink]++;
+                        RecordMechanicUse(m, BestiaryMechanic.CasterBlink);
                         BestiaryAbilityFx.GaitCasterBlink(pos, m.Character.transform.position);
                     }
                     break;
@@ -503,7 +503,7 @@ namespace BossRush
                 leaping++;
                 mechFrame = true;
             }
-            mechUses[(int)BestiaryMechanic.Leap]++;
+            RecordMechanicUse(m, BestiaryMechanic.Leap);
         }
 
         /// <summary>
@@ -543,7 +543,7 @@ namespace BossRush
             ai.MoveToPos(point);
             m.Character.SetRunInput(true);
             mechFrame = true;
-            mechUses[(int)BestiaryMechanic.Flank]++;
+            RecordMechanicUse(m, BestiaryMechanic.Flank);
             return true;
         }
 
@@ -555,7 +555,7 @@ namespace BossRush
                 && StartStrike(m, BestiaryMechanicJudge.ExplodeStrike, pos, BestiaryMechanicJudge.ExplodeStrike.Warn, now, false, null))
             {
                 st.FuseReadyAt = now + BestiaryMechanicJudge.FuseCooldown;
-                mechUses[(int)BestiaryMechanic.Explode]++;
+                RecordMechanicUse(m, BestiaryMechanic.Explode);
                 BestiaryFxFuseSwell.Launch(m.Character.transform, pos, BestiaryMechanicJudge.ExplodeStrike.Warn);
             }
             if (!BestiaryMechanicJudge.MayBreed(st.Brood)) return;
@@ -563,7 +563,7 @@ namespace BossRush
                 && EnqueueBrood(BestiaryBroodKind.Egg, m.FamilyIndex, pos, m, BestiaryMechanicJudge.EggScale, BestiaryMechanicJudge.EggHealth, now))
             {
                 st.EggReadyAt = now + st.Egg.Cooldown;
-                mechUses[(int)BestiaryMechanic.Egg]++;
+                RecordMechanicUse(m, BestiaryMechanic.Egg);
                 BestiaryAbilityFx.Puff(pos, BestiaryFxStyle.Acid);
             }
             if (st.Summon != null && BestiaryMechanicJudge.SummonDue(st.Summon, true, CountBrood(m, BestiaryBroodKind.Summon), st.SummonReadyAt, now))
@@ -583,7 +583,7 @@ namespace BossRush
                 if (EnqueueBrood(BestiaryBroodKind.Summon, family, pos, m, 1f, 1f, now)) queued++;
             st.SummonReadyAt = now + st.Summon.Cooldown;
             if (queued == 0) return;
-            mechUses[(int)BestiaryMechanic.Summon]++;
+            RecordMechanicUse(m, BestiaryMechanic.Summon);
             BestiaryAbilityFx.AffixSummon(pos, true);
         }
 
@@ -626,7 +626,7 @@ namespace BossRush
                 healed++;
             }
             if (healed == 0) return;
-            mechUses[(int)BestiaryMechanic.Heal]++;
+            RecordMechanicUse(m, BestiaryMechanic.Heal);
             BestiaryAbilityFx.Whistle(pos, a.Radius, BestiaryFxStyle.Aurora);
         }
 
@@ -642,7 +642,7 @@ namespace BossRush
             m.ModeUntil = now + BestiaryMechanicJudge.HeedSeconds;
             ai.patrolPosition = soundAt;
             ai.MoveToPos(soundAt);
-            mechUses[(int)BestiaryMechanic.Hear]++;
+            RecordMechanicUse(m, BestiaryMechanic.Hear);
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "机制：" + f.Id + " 闻声而来");
         }
 
@@ -657,7 +657,7 @@ namespace BossRush
             st.GaitReadyAt = 0f;
             BestiaryAbilityFx.FrenzyFlare(pos, BestiaryFxStyle.Slam);
             BestiaryAbilityFx.AffixHalfMorph(pos);
-            mechUses[(int)BestiaryMechanic.HalfMorph]++;
+            RecordMechanicUse(m, BestiaryMechanic.HalfMorph);
         }
 
         /// <summary>入夜变身：天一黑挂上移速 / 伤害加成、换成夜行走法；天亮摘掉、换回来（半血变过的不换回）。</summary>
@@ -685,7 +685,7 @@ namespace BossRush
             BestiaryGait g = BestiaryMechanicRules.FindGait(a.MorphGait);
             if (g != null && !st.Morphed) st.Gait = g;
             BestiaryAbilityFx.AffixNightMorph(pos);
-            mechUses[(int)BestiaryMechanic.NightMorph]++;
+            RecordMechanicUse(m, BestiaryMechanic.NightMorph);
         }
 
         /// <summary>定身（拴桩、炮台、施法瞬移站桩、没孵出来的蛋）：该定没定就挂，不该定了就摘。逃跑中不定。</summary>
@@ -702,15 +702,37 @@ namespace BossRush
             RuntimeStatModifierTracker.TryAdd(c, StatRun, -BestiaryMechanicJudge.Root, this, st.RootRecords, ModifierContext);
         }
 
-        /// <summary>蛋到点孵化：模型长回本家族体型、解开定身、冒出来一下；之后是普通的小只（不掉箱）。</summary>
-        private void Hatch(BestiaryMember m, BestiaryMechanicState st, Vector3 pos)
+        private static bool IsUnhatchedEgg(BestiaryMember m)
         {
+            return m.Mech != null && m.Mech.Brood == BestiaryBroodKind.Egg && !m.Mech.Hatched;
+        }
+
+        private static void HoldEgg(AICharacterController ai)
+        {
+            if (ai == null) return;
+            ai.searchedEnemy = null;
+            ai.noticed = false;
+            if (ai.IsMoving()) ai.StopMove();
+        }
+
+        /// <summary>蛋到点孵化：不看玩家距离，解开定身、恢复家族行为。返回真表示仍是蛋。</summary>
+        private bool TickEgg(BestiaryMember m, AICharacterController ai, Vector3 pos, float now)
+        {
+            BestiaryMechanicState st = m.Mech;
+            if (now < st.HatchAt)
+            {
+                HoldEgg(ai);
+                mechFrame = true;
+                return true;
+            }
             st.Hatched = true;
             CharacterMainControl c = m.Character;
             float scale = families[m.FamilyIndex].Scale;
             if (c.characterModel != null) c.characterModel.transform.localScale = Vector3.one * (scale > 0f ? scale : 1f);
             UpdateRoot(m, st);
             BestiaryFxEggPulse.Hatch(c.transform, pos);
+            AbilitySpawned(m, now);
+            return false;
         }
 
         // ---------------- 代刷队列（BestiaryRaid 每秒取一只） ----------------
@@ -772,7 +794,7 @@ namespace BossRush
             BestiaryMimics.Crack(box, pos);
             m.Ability = abilityOf[m.FamilyIndex];
             m.AbilityReadyAt = now + BestiaryAbilityRules.FirstReadySeconds;
-            mechUses[(int)BestiaryMechanic.Mimic]++;
+            RecordMechanicUse(m, BestiaryMechanic.Mimic);
             CharacterMainControl p = player;
             Vector3 toward = p != null ? p.transform.position - pos : Vector3.up;
             BestiaryHitFeel.Play(BestiaryHitScene.SignatureMoves, BestiaryHitTier.Medium, pos + Vector3.up * 0.6f, toward, BestiaryHitMaterial.Flesh, c, null, null);
@@ -857,7 +879,7 @@ namespace BossRush
             RegisterGuard(rider);
             riding++;
             mechFrame = true;
-            mechUses[(int)BestiaryMechanic.Mount]++;
+            RecordMechanicUse(rider, BestiaryMechanic.Mount);
             BestiaryAbilityFx.GaitMount(steed.Character.transform.position, true);
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "机制：" + families[rider.FamilyIndex].Id + " 骑上 " + families[steed.FamilyIndex].Id);
         }
@@ -882,7 +904,7 @@ namespace BossRush
             int slot = Lost.Steal(p, m.Character, tier, seed, ++mechSalt);
             if (slot < 0) return false;
             st.Loot = slot;
-            mechUses[(int)BestiaryMechanic.Thief]++;
+            RecordMechanicUse(m, BestiaryMechanic.Thief);
             Vector3 at = p.transform.position;
             BestiaryFxThiefBundle.Steal(at + Vector3.up, m.Character.transform);
             BestiaryHitFeel.Play(BestiaryHitScene.StatusOnPlayer, BestiaryHitTier.Medium, at + Vector3.up, at - pos, BestiaryHitMaterial.Flesh, m.Character, p, null);
@@ -959,7 +981,7 @@ namespace BossRush
             float now = Time.time;
             Vector3 pos = m.Character.transform.position;
             player = p;
-            int before = mechUses[(int)mech];
+            int before = m.DevMechanicUses(mech);
             bool immediate = true;
             switch (mech)
             {
@@ -1058,7 +1080,7 @@ namespace BossRush
                     if (m.Mode != BestiaryEcoMode.Normal || m.LeaderLinked) return "member_busy_" + m.Mode;
                     ai.searchedEnemy = null;
                     TryHeed(m, st, ai, pos, now);
-                    if (mechUses[(int)mech] <= before) return "not_heeded_age=" + (now - soundTime).ToString("0.0");
+                    if (m.DevMechanicUses(mech) <= before) return "not_heeded_age=" + (now - soundTime).ToString("0.0");
                     return null;
                 case BestiaryMechanic.Flank:
                     st.FlankReadyAt = 0f;
@@ -1091,7 +1113,7 @@ namespace BossRush
                 default:
                     return "not_triggerable";
             }
-            if (immediate && mechUses[(int)mech] <= before) return "not_fired_d=" + Mathf.Sqrt(HorizontalD2(pos, p.transform.position)).ToString("0.0");
+            if (immediate && m.DevMechanicUses(mech) <= before) return "not_fired_d=" + Mathf.Sqrt(HorizontalD2(pos, p.transform.position)).ToString("0.0");
             return null;
         }
 

@@ -505,7 +505,10 @@ def check_storm_boss():
     detonate = boss.split('private void Detonate(int wave)', 1)[1].split('\n        }', 1)[0]
     assert 'damage.isFromBuffOrEffect = true' in detonate, 'Storm pulse must use the buff/effect channel'
     assert 'damage.fromWeaponItemID = 0' in detonate, 'Storm pulse must not claim a weapon'
-    assert 'ExplosionFxTypes.normal, SkyIslandImpactFx.StormShake, false)' in detonate, 'Storm pulse must pass canHurtSelf:false'
+    surge_skill = clean_source((ROOT / 'Bestiary/BossEncounters/StormSurgeMapBuff.cs').read_text(encoding='utf-8'))
+    assert 'StormSurgeMapBuff.CreateSkillExplosion' in detonate and 'ExplosionFxTypes.normal, SkyIslandImpactFx.StormShake)' in detonate \
+        and 'manager.CreateExplosion(center, radius, info, fx, shake, false);' in surge_skill, \
+        'Storm pulse must use the official skill explosion with canHurtSelf:false'
     assert 'RadiusForWave(wave)' in detonate, 'Damage radius must come from the shared accessor'
     assert 'health.OnDeadEvent.AddListener(OnDead)' in boss and 'health.OnDeadEvent.RemoveListener(OnDead)' in boss, \
         'Boss death subscription must be paired'

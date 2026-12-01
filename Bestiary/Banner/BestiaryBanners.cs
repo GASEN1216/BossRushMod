@@ -6,8 +6,7 @@
 //   门槛与档位只看纯判据 BestiaryBannerRules（本体 + 岚染合计击杀）。受击时只查这张集合，O(1)、不分配。
 // 加成：DamageReceiver.Hurt 前缀（Patches/Combat/ModeHFriendlyFireReceiverPatch）里一行转进 Apply，招式伤害在
 //   BestiaryEcologyAbilityEffects.HitOne 里乘 TakenScale；不另加 Harmony 补丁。只算主角本人。
-// 发旗：点亮了、存档里没记「已发」的，在基地或百兽志出击里每秒发一面：先造出物品，再 BestiaryLedger.MarkBannerIssued，
-//   记不上（写屏障 / 读不动）就销毁这件、不发，等存档引用变了再试；记上了先进背包，背包放不下进仓库（出击中进官方缓冲区）。
+// 发旗：点亮后回基地每秒发一面，先进背包，背包放不下进仓库 / 待领取缓冲。实物与已发记录同批保存，失败后可重试。
 // 礼物：叮当、羽织的 INPCGiftConfig.PositiveItems（NPCGiftSystem 判喜好、算好感、心意簿都读它）里补上各自最爱的旗，
 //   已有的键不覆盖；模块销毁时撤掉自己补的。
 // ============================================================================
@@ -33,8 +32,6 @@ namespace BossRush
         private static BestiarySaveData seen;
         /// <summary>有点亮了还没发的旗。</summary>
         private static bool pending;
-        /// <summary>在这份存档引用上发旗失败过：引用变了才再试，不每秒反复造物品。</summary>
-        private static BestiarySaveData blockedOn;
 
         private static bool giftsRegistered;
         private static readonly List<int> addedDingdang = new List<int>();
@@ -66,7 +63,7 @@ namespace BossRush
 
         // ---------------- 每秒 ----------------
 
-        /// <summary>由 BestiaryRuntimeModule.Tick 每秒调一次；canIssue = 在基地或百兽志出击里（别的模式占着地图时不发）。</summary>
+        /// <summary>出击中仍刷新战斗加成，发放实物只在基地进行。</summary>
         internal static void Tick(bool canIssue)
         {
             try
@@ -78,7 +75,7 @@ namespace BossRush
                     seen = d;
                     Rebuild(d);
                 }
-                if (canIssue && pending && d != null && !ReferenceEquals(d, blockedOn)) IssueOne(d);
+                if (canIssue && pending && d != null && BestiaryLedger.CanIssueBanner()) IssueOne(d);
             }
             catch (Exception e)
             {
@@ -121,7 +118,7 @@ namespace BossRush
             armed = lit.Count > 0;
         }
 
-        /// <summary>发一面：先造物品，记上「已发」才交给玩家；记不上就销毁、不发。一秒最多一面（补发时一面一句提示）。</summary>
+        /// <summary>发一面。一秒最多一面，保存成功才提示。</summary>
         private static void IssueOne(BestiarySaveData d)
         {
             LevelManager level = LevelManager.Instance;
@@ -142,40 +139,24 @@ namespace BossRush
                     ModBehaviour.DevLog(LogPrefix + "[WARNING] 造旗帜失败 " + typeId + ": " + e.Message);
                     item = null;
                 }
-                if (item == null)
+                if (item == null) return;
+                try
                 {
-                    blockedOn = d;
-                    return;
+                    string name = item.DisplayName;
+                    bool stored;
+                    if (BestiaryLedger.TryIssueBanner(id, item, out stored)) NotifyIssued(id, name, stored);
                 }
-                if (!BestiaryLedger.MarkBannerIssued(id))
+                finally
                 {
-                    Discard(item);
-                    blockedOn = d;
-                    Debug.LogWarning(LogPrefix + "旗帜没记上存档，这次不发 family=" + id + " err=" + BestiaryLedger.LastError);
-                    return;
+                    SkyIslandInventoryTransaction.DestroyUnowned(item);
                 }
-                Deliver(item, id);
                 return;
             }
             pending = false;
         }
 
-        private static void Deliver(Item item, string familyId)
+        private static void NotifyIssued(string familyId, string displayName, bool stored)
         {
-            bool stored = false;
-            try
-            {
-                if (!ItemUtilities.SendToPlayerCharacter(item, false))
-                {
-                    ItemUtilities.SendToPlayerStorage(item, false);
-                    stored = true;
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning(LogPrefix + "旗帜交给玩家失败 family=" + familyId + ": " + e.Message);
-                return;
-            }
 #if BOSSRUSH_DEV
             DevIssued++;
             DevLastIssued = familyId;
@@ -184,19 +165,13 @@ namespace BossRush
             try
             {
                 string format = LocalizationHelper.GetLocalizedText(stored ? BestiaryLocalization.NoticeBannerStored : BestiaryLocalization.NoticeBannerEarned);
-                Duckov.UI.NotificationText.Push(string.Format(format, item.DisplayName));
+                Duckov.UI.NotificationText.Push(string.Format(format, displayName));
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog(LogPrefix + "[WARNING] 旗帜提示失败: " + e.Message);
             }
             BestiaryHitFeel.PlayUi();
-        }
-
-        private static void Discard(Item item)
-        {
-            try { item.DestroyTree(); }
-            catch (Exception e) { ModBehaviour.DevLog(LogPrefix + "[WARNING] 销毁没发出去的旗帜失败: " + e.Message); }
         }
 
         // ---------------- 加成（受击热路径：不分配、不写日志） ----------------
@@ -296,7 +271,6 @@ namespace BossRush
             lit.Clear();
             armed = false;
             seen = null;
-            blockedOn = null;
             pending = false;
             families = null;
             thresholds = null;
@@ -319,7 +293,6 @@ namespace BossRush
         internal static void DevInvalidate()
         {
             seen = null;
-            blockedOn = null;
         }
 #endif
     }

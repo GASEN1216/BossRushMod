@@ -34,7 +34,7 @@ namespace BossRush
         {
             internal Item Item;
             internal int TypeId, Count, Scene = -1, Pin;
-            internal bool OwnPin;
+            internal bool OwnPin, MissingAfterReturn;
             internal BestiaryLostState State;
             internal CharacterMainControl Thief;
             internal Vector3 LastPos;
@@ -44,7 +44,7 @@ namespace BossRush
                 Item = null;
                 TypeId = Count = Pin = 0;
                 Scene = -1;
-                OwnPin = false;
+                OwnPin = MissingAfterReturn = false;
                 State = BestiaryLostState.None;
                 Thief = null;
                 LastPos = Vector3.zero;
@@ -54,7 +54,7 @@ namespace BossRush
         private readonly Entry[] entries = new Entry[Capacity];
         private readonly BestiaryMapPins pins;
         private int open, playerScene = -1;
-        private bool listening, disposed, warned;
+        private bool listening, disposed, warned, sending;
         private Action<EvacuationInfo> evacHandler;
         private Action<SceneLoadingContext> loadingHandler;
         /// <summary>读数（F3 与全自动验收读回）：摸走、落地、捡回、送回、送回没核上的件数。</summary>
@@ -168,7 +168,7 @@ namespace BossRush
         internal void Tick(int scene)
         {
             playerScene = scene;
-            if (open == 0 || disposed) return;
+            if (open == 0 || disposed || sending) return;
             for (int i = 0; i < entries.Length; i++)
             {
                 Entry e = entries[i];
@@ -179,7 +179,7 @@ namespace BossRush
                         if (e.Thief == null) Step(e, BestiaryLostEvent.ThiefRecalled);
                         else e.LastPos = e.Thief.transform.position;
                     }
-                    else if (e.State == BestiaryLostState.Ground && PickedUp(e.Item))
+                    else if (e.State == BestiaryLostState.Ground && PickedUp(e))
                         Step(e, BestiaryLostEvent.PickedUp);
                 }
                 catch (Exception ex) { WarnOnce("失物每秒", ex); }
@@ -188,26 +188,38 @@ namespace BossRush
         }
 
         /// <summary>地上的那件被捡走了：回到了某个背包 / 槽位，或捡起时合进同类那一堆（原件销毁）。</summary>
-        private static bool PickedUp(Item item)
+        private static bool PickedUp(Entry e)
         {
-            return item == null || item.IsBeingDestroyed || item.InInventory != null || item.PluggedIntoSlot != null;
+            Item item = e.Item;
+            return HasInventoryOwner(item) || (!e.MissingAfterReturn && (item == null || item.IsBeingDestroyed));
+        }
+
+        private static bool HasInventoryOwner(Item item)
+        {
+            return item != null && (item.InInventory != null || item.PluggedIntoSlot != null);
         }
 
         // ---------------- 送回 ----------------
 
-        /// <summary>撤离、切图、主角倒下、出击关闭兜底：没结的全部送回（各只一次）。</summary>
-        internal void ReturnAll(BestiaryLostEvent cause)
+        /// <summary>结清没送回的失物。已经捡回的就地结账，交付失败的留在账上供重试。</summary>
+        internal bool ReturnAll(BestiaryLostEvent cause)
         {
-            if (open == 0) { Unlisten(); return; }
+            if (sending) return false;
+            if (open == 0) { Unlisten(); return true; }
             lastReturn = cause;
             for (int i = 0; i < entries.Length; i++)
             {
                 Entry e = entries[i];
                 if (e.State != BestiaryLostState.Held && e.State != BestiaryLostState.Ground) continue;
-                try { Step(e, cause); }
+                try
+                {
+                    // 拾取可能刚刚发生，还没轮到 Tick。已入包的原件不能再次交给官方合堆。
+                    Step(e, e.State == BestiaryLostState.Ground && PickedUp(e) ? BestiaryLostEvent.PickedUp : cause);
+                }
                 catch (Exception ex) { WarnOnce("送回", ex); }
             }
-            Unlisten();
+            if (open == 0) Unlisten();
+            return open == 0;
         }
 
         /// <summary>CharacterOnDeadPatch 前缀调：主角倒下时在官方记遗体之前送回。不是主角、没有出击、没有在外的都 O(1) 返回。</summary>
@@ -230,22 +242,21 @@ namespace BossRush
         {
             BestiaryLostState next;
             BestiaryLostAction act = BestiaryMechanicJudge.LostStep(e.State, ev, out next);
-            if (act == BestiaryLostAction.None) return;
-            e.State = next;
             switch (act)
             {
                 case BestiaryLostAction.Drop:
-                    if (!DropAt(e))
-                    {
-                        // 落不了地就当场送回（不让它卡在半空里谁也拿不到）：同样只结一次。
-                        e.State = BestiaryLostState.Returned;
-                        SendBack(e);
-                    }
+                    e.State = next;
+                    if (!DropAt(e)) Step(e, BestiaryLostEvent.ReturnCall);
                     break;
                 case BestiaryLostAction.SendBack:
-                    SendBack(e);
+                    if (!SendBack(e)) break;
+                    e.State = next;
+                    returned++;
+                    UnpinOwn(e);
+                    Close(e);
                     break;
                 case BestiaryLostAction.Settle:
+                    e.State = next;
                     UnpinOwn(e);
                     recovered++;
                     Close(e);
@@ -274,41 +285,80 @@ namespace BossRush
             }
         }
 
-        /// <summary>经官方 SendToPlayer 送回（先插槽 / 背包，满了进仓库），再按类型与数量核一次。</summary>
-        private void SendBack(Entry e)
+        /// <summary>经官方 SendToPlayer 送回（先插槽 / 背包，满了进仓库），以实际归属或收据确认交付。</summary>
+        private bool SendBack(Entry e)
         {
-            UnpinOwn(e);
+            if (sending) return false;
             Item item = e.Item;
+            if (HasInventoryOwner(item)) return true;
+            if (item == null || item.IsBeingDestroyed) return false;
+            sending = true;
             bool ok = false;
             try
             {
-                if (item != null && !item.IsBeingDestroyed)
+                if (!TrimRemainder(item, e.Count)) return false;
+                int instanceId = item.GetInstanceID();
+                // 玩家拾取时可能已吸收了部分堆叠，归还这一次实际剩下的数量。
+                int remaining = item.Stackable ? item.StackCount : 1;
+                if (item.AgentUtilities != null && item.AgentUtilities.ActiveAgent != null) item.AgentUtilities.ReleaseActiveAgent();
+                int before = CountOwned(e.TypeId);
+                try
                 {
-                    int instanceId = item.GetInstanceID();
-                    if (item.AgentUtilities != null && item.AgentUtilities.ActiveAgent != null) item.AgentUtilities.ReleaseActiveAgent();
-                    int before = CountCarried(e.TypeId);
-                    ItemUtilities.SendToPlayer(item, false, true);
-                    ok = CountCarried(e.TypeId) - before >= e.Count
-                        || (!item.IsBeingDestroyed && SkyIslandInventoryTransaction.HasOwner(item))
-                        || SkyIslandInventoryTransaction.HasBufferReceipt(instanceId, e.TypeId);
+                    if (!HasInventoryOwner(item)) ItemUtilities.SendToPlayer(item, false, true);
                 }
+                catch (Exception ex) { WarnOnce("送回", ex); }
+                // 官方先变更库存，再通知监听方。即便通知抛错，也要读回交付结果，避免重复归还。
+                bool owned = HasInventoryOwner(item) || SkyIslandInventoryTransaction.HasBufferReceipt(instanceId, e.TypeId);
+                int received = CountOwned(e.TypeId) - before;
+                if (!owned && received > 0)
+                {
+                    // 官方 Combine 先加目标、后减来源。中间的库存通知可能抛出，重试前要扣掉已收的那份。
+                    e.Count = Math.Max(0, remaining - received);
+                    if (!TrimRemainder(item, e.Count)) return false;
+                }
+                ok = owned || received >= remaining;
             }
-            catch (Exception ex) { WarnOnce("送回", ex); }
-            returned++;
+            catch (Exception ex) { WarnOnce("核对送回", ex); }
+            finally { sending = false; }
             if (!ok)
             {
+                // 归还中消失且没有收据，下一次不能再把这次消失解释为玩家拾取。
+                e.MissingAfterReturn = item == null || item.IsBeingDestroyed;
                 unverified++;
                 Debug.LogWarning(BestiaryData.LogPrefix + "失物送回没核上：类型 " + e.TypeId + " × " + e.Count);
+                // 官方释放了旧拾取体却没有收走物品时，把它恢复到可拾取状态。
+                if (e.State == BestiaryLostState.Ground && item != null && !item.IsBeingDestroyed
+                    && !SkyIslandInventoryTransaction.HasOwner(item))
+                {
+                    try { item.Drop(e.LastPos + Vector3.up * 0.4f, true, Vector3.forward, 360f); }
+                    catch (Exception ex) { WarnOnce("恢复失物拾取", ex); }
+                }
             }
-            Close(e);
+            return ok;
         }
 
-        /// <summary>主角身上（背包第一层）这一类型一共几个（按堆叠数）。</summary>
-        private static int CountCarried(int typeId)
+        private bool TrimRemainder(Item item, int count)
+        {
+            if (item == null || item.IsBeingDestroyed || !item.Stackable || item.StackCount <= count) return true;
+            try { item.StackCount = count; }
+            catch (Exception ex) { WarnOnce("核对剩余数量", ex); }
+            if (item == null || item.IsBeingDestroyed) return true;
+            if (item.StackCount > count) return false;
+            if (count == 0) SkyIslandInventoryTransaction.DestroyUnowned(item);
+            return true;
+        }
+
+        /// <summary>统计主角背包与仓库中这一类型的数量，核对两个官方合堆去向。</summary>
+        private static int CountOwned(int typeId)
         {
             LevelManager level = LevelManager.Instance;
             CharacterMainControl main = level != null ? level.MainCharacter : null;
             Inventory pack = main != null && main.CharacterItem != null ? main.CharacterItem.Inventory : null;
+            return CountIn(pack, typeId) + CountIn(PlayerStorage.Inventory, typeId);
+        }
+
+        private static int CountIn(Inventory pack, int typeId)
+        {
             if (pack == null) return 0;
             int n = 0;
             for (int i = 0; i < pack.Content.Count; i++)

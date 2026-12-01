@@ -182,12 +182,13 @@ namespace BossRush
             m.LastHealth = hp;
             // 所在子场景被官方隐藏（玩家不在那里）时官方 AI 不跑：只走计时（到点照样还原），不发寻路、不起新习性。
             bool active = c.gameObject.activeInHierarchy;
+            if (IsUnhatchedEgg(m) && (!active || TickEgg(m, ai, pos, now))) return;
             // 专属招式在计时之前放（逃跑中的也照放）；返回 true 表示伏击潜伏中：计时照走，不起逃跑 / 捕猎 / 拾尸。
             bool dormant = active && TickAbility(m, ai, pos, hasPlayer, at, now);
             // 岚染词条（P6，Bestiary/StormSurge/BestiaryEcologyStormAffix.cs）：叠在家族招式之后，自带冷却。
             if (active && !dormant && m.Storm) StormAffixTick(m, ai, pos, hasPlayer, at, now);
-            // 机制库（走法、被动词条、闻声、包抄）在招式之后；返回 true 表示没孵出来的蛋：同潜伏，计时照走、不起新习性。
-            if (active && !dormant) dormant = TickMechanic(m, ai, pos, hasPlayer, at, now);
+            // 机制库（走法、被动词条、闻声、包抄）在招式之后。
+            if (active && !dormant) TickMechanic(m, ai, pos, hasPlayer, at, now);
             if (m.Mode == BestiaryEcoMode.Flee)
             {
                 if (!BestiaryEcologyRules.Over(m.ModeUntil, now)) { if (active) HoldFlee(m, ai, pos, now); return; }
@@ -246,7 +247,13 @@ namespace BossRush
                 MechanicKilled(m, info);
                 MemberDown(m, at, info.fromCharacter, Time.time);
                 // 掉落（P3）：代刷出来的（分裂 / 蛋 / 召唤）不掉；爆头与机制库的爆头击杀同一条判据（P5）；岚染 / 岚化看这只自己的 Storm（P6）。
-                if (!IsBrood(m)) BestiaryDrops.OnMemberDown(families[m.FamilyIndex], at, IsHeadshotKill(info, player), m.Storm);
+#if BOSSRUSH_DEV
+                m.DevDropEligible = !IsBrood(m);
+#endif
+                if (!IsBrood(m)) BestiaryDrops.OnMemberDown(families[m.FamilyIndex], at, IsHeadshotKill(info, player), m.Storm, m);
+#if BOSSRUSH_DEV
+                m.DevDeathObserved = true;
+#endif
                 KillFeel(m, info, at);
             }
             catch (Exception e) { WarnOnce("倒下", e); }
@@ -274,6 +281,7 @@ namespace BossRush
         /// <summary>挨了一下：Caller 第一次挨打喊人；在逃的重压目标（Flee 家族挨打再延长）；没在逃的看 Flee / Skittish 要不要逃。</summary>
         private void ReactToHurt(BestiaryMember m, CharacterMainControl attacker, bool fromEffect, float now)
         {
+            if (IsUnhatchedEgg(m)) return;
             BestiaryFamily family = families[m.FamilyIndex];
             bool real = !fromEffect;
             AbilityHurt(m, attacker, real, now);

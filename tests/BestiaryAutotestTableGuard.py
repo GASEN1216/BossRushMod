@@ -696,7 +696,7 @@ PROBES = [
     ("清理断言没人求值", edit_source(P5, 'case "mech_clean":', 'case "mech_cln":')),
     ("Mod 图入口写成官方图", replace_action("BEST_AUTO_P7_TG_ENTER", "enter_mod:Tidegate:lair", "enter_mod:GroundZero:lair")),
     ("末班不从仓库区上车", replace_action("BEST_AUTO_P7_LS_ENTER", "enter_raid:Warehouse", "wait_real:1")),
-    ("潮闸镇不回基地就上竹筏", drop_action("BEST_AUTO_P7_TG_ENTER", "return_base")),
+    ("末班出击后不回基地就去天空岛", drop_action("BEST_AUTO_P7_SI_ENTER", "return_base")),
     ("没进 Mod 图就等第一只", drop_action("BEST_AUTO_P7_SI_ENTER", "enter_mod:SkyIsland:lair")),
     ("天空岛等环带", replace_action("BEST_AUTO_P7_SI_FIRST", "first_spawn:120:haunt", "first_spawn:120:ring")),
     ("潮闸镇等出没点", replace_action("BEST_AUTO_P7_TG_FIRST", "first_spawn:120:garrison|ring", "first_spawn:120:garrison|haunt")),

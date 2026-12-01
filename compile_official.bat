@@ -1850,17 +1850,9 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
             )
         )
-        REM Bestiary lair boss bodies are .brcm parts in one folder per family, read on demand by BestiaryBodyAssets from <modDir>\Assets\Bestiary\Bodies.
-        REM Missing parts make that lair boss hard-fail at spawn - deploy the whole tree with /E.
-        if exist "Assets\Bestiary\Bodies\" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Bodies" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Bodies"
-            xcopy /E /Y /I "Assets\Bestiary\Bodies" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Bodies\" >nul
-            if errorlevel 1 (
-                echo WARNING: bestiary body deploy failed.
-            ) else (
-                echo Deployed bestiary bodies to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Bodies
-            )
-        )
+        REM Body meshes have a numbered inventory per family. Require matching source and destination hashes.
+        powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\Deploy-BestiaryBodies.ps1" -SourceRoot "%~dp0." -TargetRoot "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%"
+        if errorlevel 1 set "BUILD_EXIT_CODE=1"
         REM WikiContent is read at runtime from <modDir>\WikiContent by WikiContentManager.
         REM It is a multi-level tree (catalog.tsv + <lang>\<category>\*.md), so /E is required.
         REM Missing content only DevLogs at runtime, which release builds strip - deploy it explicitly.

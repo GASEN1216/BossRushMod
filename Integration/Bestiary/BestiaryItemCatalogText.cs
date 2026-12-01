@@ -360,8 +360,8 @@ namespace BossRush
             "A cloud silk cape that billows in any breeze. Armor level 6.\nWear both pieces: slower falls and longer dodge rolls.",
             // 86 FloatstoneLauncher
             "浮石投掷器", "Floatstone Launcher",
-            "拿浮石当炮弹的投掷器。\n落地炸开，波及周围。连射每秒约 130 伤害。",
-            "A launcher that fires lumps of floatstone.\nShots burst and hit everything nearby. About 130 damage per second when firing steadily.",
+            "拿浮石当炮弹的投掷器。\n命中敌人即爆，波及其他敌人。连射每秒约 130 伤害。",
+            "A launcher that fires lumps of floatstone.\nHits on enemies burst and damage other enemies nearby. About 130 damage per second when firing steadily.",
             // 87 StormTouchedReedHat
             "岚染 · 芦苇斗笠", "Storm-Touched Reed Hat",
             "浸过岚雾的芦苇斗笠，护甲 7 级。\n头和甲一起穿：不奔跑时被发现的距离缩短，外加电抗。",
@@ -468,8 +468,8 @@ namespace BossRush
             "A cloud silk cape steeped in storm mist. Armor level 7.\nWear both pieces: slower falls and longer dodge rolls, plus shock resistance.",
             // 113 StormTouchedFloatstoneLauncher
             "岚染 · 浮石投掷器", "Storm-Touched Floatstone Launcher",
-            "浸过岚雾的浮石投掷器，打中时噼啪带电。\n落地炸开、波及周围，有时还会触电。连射每秒约 190 伤害。",
-            "A floatstone launcher steeped in storm mist. It crackles on every hit.\nShots burst and hit everything nearby, and sometimes shock. About 190 damage per second when firing steadily.",
+            "浸过岚雾的浮石投掷器，有时会使目标触电。\n命中敌人即爆，波及其他敌人。连射每秒约 190 伤害。",
+            "A floatstone launcher steeped in storm mist. It sometimes shocks the target.\nHits on enemies burst and damage other enemies nearby. About 190 damage per second when firing steadily.",
             // 114 GrassSlopeBlueprint
             "荒草坡蓝图", "Grass Slope Blueprint",
             "锈泥团掉的蓝图，纸上糊着锈斑。\n在工作台录入，能做零号区的头、甲和武器。",

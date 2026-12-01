@@ -26,6 +26,14 @@ namespace BossRush
         /// <summary>机制库验收最后见过的出击：出图后 mech_clean 读它的残留（习性层对象关了还在）。</summary>
         private BestiaryRaid _bestiaryP5Raid;
 
+        private static bool BestiaryP5Observed(BestiaryMember member, BestiaryMechanic mechanism, int before)
+        {
+            if (member.DevMechanicUses(mechanism) > before) return true;
+            // 盲听没有主动发起事件，DevTrigger 已核本实例视距。骑上后再试仍读同一只的骑乘状态。
+            return mechanism == BestiaryMechanic.BlindHearing
+                || (mechanism == BestiaryMechanic.Mount && member.Mech != null && member.Mech.Mounted);
+        }
+
         private IEnumerator BestiaryTriggerMechanic(F3AutotestStepRecord record, string id, string selector)
         {
             string label = "action:bestiary_trigger:" + id, gate;
@@ -44,7 +52,7 @@ namespace BossRush
             }
             // 包抄要「后面那只」、治疗要「没挨打的那只」：挑离主角最远的（最近的那只正面咬 / 是 hurt 打过的那只）。
             BestiaryMember m = mechanic == BestiaryMechanic.Flank || mechanic == BestiaryMechanic.Heal ? found[found.Count - 1] : found[0];
-            int before = raid.DevMechanicUses(mechanic);
+            int before = m.DevMechanicUses(mechanic);
             string why;
             bool killed = false;
             switch (mechanic)
@@ -76,6 +84,13 @@ namespace BossRush
             string metrics = "member=" + m.FamilyId + ",mechanic=" + id + ",uses_before=" + before;
             record.Notes.Add("trigger:" + metrics);
             if (why != null) { AutotestFail(record, label, why, metrics, true); yield break; }
+            float until = Time.realtimeSinceStartup + (mechanic == BestiaryMechanic.Mount ? 15f : 3f);
+            while (!BestiaryP5Observed(m, mechanic, before) && !ShouldAbort() && Time.realtimeSinceStartup < until) yield return null;
+            bool observed = BestiaryP5Observed(m, mechanic, before);
+            if (!observed && !ShouldAbort())
+                AutotestFail(record, label, "target_mechanic_not_seen", metrics + ",uses_after=" + m.DevMechanicUses(mechanic), true);
+            else if (observed)
+                record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics + ",uses_after=" + m.DevMechanicUses(mechanic)));
             yield return WaitAutotestReal(0.6f);
         }
 

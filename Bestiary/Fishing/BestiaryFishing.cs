@@ -15,8 +15,10 @@
 // ============================================================================
 
 using System;
+using Duckov.Scenes;
 using Duckov.UI;
 using ItemStatsSystem;
+using Saves;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -35,6 +37,8 @@ namespace BossRush
             internal Scene Scene;
             internal Vector3 Bobber;
             internal LevelManager Level;
+            internal CharacterMainControl Player;
+            internal int Slot;
             internal bool Bit;
             internal float BitAt;
         }
@@ -43,7 +47,7 @@ namespace BossRush
         private ModBehaviour owner;
         /// <summary>改写过、还在等鱼 / 收竿的那一竿；官方原样的竿不记。</summary>
         private Cast cast;
-        /// <summary>咬钩后正在刷（冠军之影是异步的），刷完才决定扣不扣饵。</summary>
+        /// <summary>咬钩后正在异步刷的竿，留场后才决定是否扣饵。</summary>
         private Cast resolving;
 
         // ---- 读数（F3 读回；正式构建也有，几个整数） ----
@@ -69,7 +73,8 @@ namespace BossRush
             cast = null;
             Casts++;
             LevelManager level = LevelManager.Instance;
-            if (owner == null || action == null || level == null || level.IsBaseLevel)
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (owner == null || action == null || level == null || level.IsBaseLevel || player == null)
             {
                 LastTier = BestiaryFishingTier.Official;
                 return true;
@@ -92,7 +97,8 @@ namespace BossRush
             if (!BestiaryFishingRules.SkipsOfficialSpawn(tier)) return true;
             cast = new Cast
             {
-                Action = action, Tier = tier, Bait = bait, Family = redMoonFamily, Scene = action.gameObject.scene, Level = level,
+                Action = action, Tier = tier, Bait = bait, Family = redMoonFamily, Scene = action.gameObject.scene,
+                Level = level, Player = player, Slot = SavesSystem.CurrentSlot,
                 Bobber = action.targetPoint != null ? action.targetPoint.position : at,
             };
             Rewritten++;
@@ -134,9 +140,10 @@ namespace BossRush
         internal void Frame(float now)
         {
             champion.Frame();
+            if (resolving != null && !IsCurrentCast(resolving)) resolving = null;
             Cast c = cast;
             if (c == null) return;
-            if (c.Level == null || LevelManager.Instance != c.Level) { cast = null; return; }
+            if (!IsCurrentCast(c)) { cast = null; return; }
             bool running = c.Action != null && c.Action.Running;
             if (!c.Bit)
             {
@@ -156,18 +163,19 @@ namespace BossRush
             {
                 case BestiaryFishingTier.Champion:
                 {
-                    CharacterMainControl player = CharacterMainControl.Main;
-                    if (player == null || resolving != null || champion.Busy) { Finish(c, false); return; }
+                    if (resolving != null || champion.Busy || !HasBait(c)) { Finish(c, false); return; }
                     resolving = c;
-                    champion.Spawn(owner, c.Scene, c.Bobber, player.transform.position, ok => Finish(c, ok));
+                    champion.Spawn(owner, c.Scene, c.Bobber, c.Player.transform.position, () => IsPending(c) && HasBait(c), ok => FinishPending(c, ok));
                     return;
                 }
                 case BestiaryFishingTier.RedMoon:
                 {
                     // 经 BestiaryRaid 的钓鱼入口刷本群系赤月夜家族一只（同一个 Spawn、上限照旧）；没刷成不扣饵。
                     BestiaryRaid raid = RaidNow();
-                    CharacterMainControl player = CharacterMainControl.Main;
-                    Finish(c, raid != null && player != null && raid.TrySpawnFished(c.Bobber, player.transform.position));
+                    if (raid == null || resolving != null || !HasBait(c)) { Finish(c, false); return; }
+                    resolving = c;
+                    if (!raid.TrySpawnFished(c.Bobber, c.Player.transform.position, ok => FinishPending(c, ok), () => IsPending(c) && HasBait(c)))
+                        FinishPending(c, false);
                     return;
                 }
                 default:
@@ -184,6 +192,35 @@ namespace BossRush
         {
             BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
             return module != null ? module.Raid : null;
+        }
+
+        private bool IsCurrentCast(Cast c)
+        {
+            if (owner == null || c.Level == null || LevelManager.Instance != c.Level || SavesSystem.CurrentSlot != c.Slot
+                || c.Player == null || c.Player != CharacterMainControl.Main || c.Player.Health == null || c.Player.Health.IsDead
+                || SceneLoader.IsSceneLoading || !c.Scene.IsValid() || !c.Scene.isLoaded) return false;
+            MultiSceneCore core = MultiSceneCore.Instance;
+            if (core != null && core.IsLoading) return false;
+            Scene? subScene = MultiSceneCore.ActiveSubScene;
+            return !subScene.HasValue || subScene.Value.handle == c.Scene.handle;
+        }
+
+        private bool IsPending(Cast c)
+        {
+            return ReferenceEquals(resolving, c) && IsCurrentCast(c);
+        }
+
+        private static bool HasBait(Cast c)
+        {
+            Item bait = c.Bait;
+            // 钓点可以持有已从背包移交的原件，校验原件存活与剩余数量。
+            return bait != null && !bait.IsBeingDestroyed && (!bait.Stackable || bait.StackCount > 0);
+        }
+
+        private void FinishPending(Cast c, bool spawned)
+        {
+            if (IsPending(c)) Finish(c, spawned);
+            else if (ReferenceEquals(resolving, c)) resolving = null;
         }
 
         /// <summary>刷完：成功才扣饵（1 个），失败不扣、提示一句见闻。</summary>

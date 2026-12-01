@@ -290,8 +290,7 @@ namespace BossRush
         {
             if (egg)
             {
-                ai.searchedEnemy = null;
-                ai.noticed = false;
+                HoldEgg(ai);
                 return;
             }
             if (m.Mode == BestiaryEcoMode.Flee)
@@ -321,18 +320,18 @@ namespace BossRush
                     st.MoveAt = now + BestiaryMechanicJudge.MoveGap;
                     ai.MoveToPos(new Vector3(wx, pos.y, wz));
                     BestiaryAbilityFx.GaitOrbit(pos, new Vector3(wx, pos.y, wz));
-                    mechUses[(int)BestiaryMechanic.Orbit]++;
+                    RecordMechanicUse(m, BestiaryMechanic.Orbit);
                     return;
                 }
                 case "tether":
                     if (BestiaryMechanicJudge.TetherHolds(g, HorizontalD2(m.Home, tp))) return;
                     Disengage(m, ai);
-                    mechUses[(int)BestiaryMechanic.Tether]++;
+                    RecordMechanicUse(m, BestiaryMechanic.Tether);
                     return;
                 case "turret":
                     if (BestiaryMechanicJudge.TurretCovers(g, st.Facing.x, st.Facing.z, tp.x - pos.x, tp.z - pos.z)) return;
                     Disengage(m, ai);
-                    mechUses[(int)BestiaryMechanic.Turret]++;
+                    RecordMechanicUse(m, BestiaryMechanic.Turret);
                     return;
             }
         }
@@ -395,7 +394,7 @@ namespace BossRush
             ApplyBoost(m, -BestiaryAbilityRules.RootSlow, 0f, st.ShellUntil);
             shellsUp++;
             mechFrame = true;
-            mechUses[(int)BestiaryMechanic.Shell]++;
+            RecordMechanicUse(m, BestiaryMechanic.Shell);
         }
 
         /// <summary>
@@ -455,7 +454,7 @@ namespace BossRush
                 latchUntil = now + st.Latch.Duration;
                 latchNext = now + st.Latch.Tick;
                 mechFrame = true;
-                mechUses[(int)BestiaryMechanic.Latch]++;
+                RecordMechanicUse(m, BestiaryMechanic.Latch);
                 BestiaryAbilityFx.HitPuff(at + Vector3.up, BestiaryFxStyle.Aurora);
                 if (ReferenceEquals(victim, player)) ShowVeil(st.Latch);
             }
@@ -465,16 +464,16 @@ namespace BossRush
                 if (crack != null)
                 {
                     victim.AddBuff(crack, m.Character, 0);
-                    mechUses[(int)BestiaryMechanic.BoneCrack]++;
+                    RecordMechanicUse(m, BestiaryMechanic.BoneCrack);
                     BestiaryAbilityFx.AffixBoneCrack(at + Vector3.up * 0.6f);
                 }
             }
-            if (st.Mud != null) ApplyMud(victim, st.Mud, now);
-            if (st.Gnaw != null && now >= st.GnawReadyAt) Gnaw(st, victim, now);
+            if (st.Mud != null) ApplyMud(m, victim, st.Mud, now);
+            if (st.Gnaw != null && now >= st.GnawReadyAt) Gnaw(m, st, victim, now);
         }
 
         /// <summary>糊泥：把负重上限压到「再重一档」（MudWeightPercent），Duration 秒；同一个人再挨就只续时长。超重了不再压。</summary>
-        private void ApplyMud(CharacterMainControl victim, BestiaryAffix a, float now)
+        private void ApplyMud(BestiaryMember m, CharacterMainControl victim, BestiaryAffix a, float now)
         {
             if (BestiaryWards.Immune(victim, BestiaryWard.Mud)) return;
             if (ReferenceEquals(mudOn, victim) && mudRecords.Count > 0)
@@ -489,7 +488,7 @@ namespace BossRush
             mudOn = victim;
             mudUntil = now + a.Duration;
             mechFrame = true;
-            mechUses[(int)BestiaryMechanic.Mud]++;
+            RecordMechanicUse(m, BestiaryMechanic.Mud);
             BestiaryAbilityFx.AffixMud(victim.transform.position);
         }
 
@@ -502,13 +501,13 @@ namespace BossRush
         }
 
         /// <summary>啃耐久：护甲与头盔各啃掉满耐久的 Damage 比例（官方耐久，能修）；冷却 Cooldown 秒。</summary>
-        private void Gnaw(BestiaryMechanicState st, CharacterMainControl victim, float now)
+        private void Gnaw(BestiaryMember m, BestiaryMechanicState st, CharacterMainControl victim, float now)
         {
             st.GnawReadyAt = now + st.Gnaw.Cooldown;
             bool armor = GnawSlot(victim.ArmorSlot(), st.Gnaw);
             bool helmet = GnawSlot(victim.HelmatSlot(), st.Gnaw);
             if (!armor && !helmet) return;
-            mechUses[(int)BestiaryMechanic.ArmorGnaw]++;
+            RecordMechanicUse(m, BestiaryMechanic.ArmorGnaw);
             BestiaryAbilityFx.AffixArmorGnaw(victim.transform.position + Vector3.up * 1.2f);
         }
 

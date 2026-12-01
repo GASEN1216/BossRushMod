@@ -143,8 +143,8 @@ if __name__ == '__main__':
         if anchor not in scanned:
             raise SystemExit('扫描视图里找不到 ' + anchor + '：清洗把代码也抹掉了，禁用标识检查没有意义')
     scanned_fx = code_only(judges_fx)
-    if 'JudgeFxFrame' not in scanned_fx:
-        raise SystemExit('扫描视图里找不到 JudgeFxFrame：' + JUDGES_FX + ' 被清洗抹掉了')
+    if 'FxSpawnIssue' not in scanned_fx:
+        raise SystemExit('扫描视图里找不到 FxSpawnIssue：' + JUDGES_FX + ' 被清洗抹掉了')
     for token in FORBIDDEN:
         if token in scanned_fx:
             line = scanned_fx[:scanned_fx.index(token)].count('\n') + 1

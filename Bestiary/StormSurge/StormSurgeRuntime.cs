@@ -16,7 +16,7 @@
 //               → 下一秒一声远处闷雷（BestiaryHitFeel.Play 的「岚潮这类节点」重档：战鼓 + 按距离衰减过的震屏，只这一下）
 //               → 再一秒多发水墨提示「风暴区上空的云，开始往外漫了。」（中英，官方 NotificationText），避开官方「风暴」提示的同一刻。
 //             次日日报头条、NPC 闲聊归 Z 包。
-//   风痕      岚潮后、暴风天每趟一只（StormSurgeRules.WindscarDue，按这一趟发起过几只算；挡住了每秒再试）。缺模型就硬失败：
+//   风痕      岚潮后、暴风天每趟一只（StormSurgeRules.WindscarDue，按这一趟实际刷成的计数；挡住了每秒再试）。缺模型就硬失败：
 //             不刷、记一次 [ERROR]、不换别的模型（计划 13.4）；模型在就交给 BestiaryRaid.TrySpawnWindscar（BestiaryRaidWindscar.cs），
 //             走百兽志同一个 Spawn（StormSurge/ 里不自己造角色）。
 //   补加强    官方刷怪根在关卡初始化时就开刷，早于出击状态建立：写入点那时记下的官方杂兵（DeferBuff），出击状态建立后的第一次 Tick
@@ -180,6 +180,7 @@ namespace BossRush
             try
             {
                 CharacterRandomPreset preset = character != null ? character.characterPreset : null;
+                if (preset != null && preset.isBoss) StormSurgeMapBuff.OnOfficialBossDead(character);
                 if (preset == null || !string.Equals(preset.nameKey, StormSurgeRules.FlipBossNameKey, StringComparison.Ordinal))
                 {
                     if (preset != null && StormSurgeState.AfterFlip) OfficialGruntDown(character);
@@ -246,7 +247,7 @@ namespace BossRush
             PresentStep(now);
             BestiaryFxSurgeCloud.Sync(raid != null && StormSurgeState.AfterFlip);
             if (raid != null && StormSurgeRules.WindscarDue(StormSurgeState.AfterFlip, StormSurgeVariants.CurrentWeather(),
-                    windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarStarted))
+                    windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarSpawned))
             {
                 windscarTried++;
                 TrySpawnWindscar(raid);

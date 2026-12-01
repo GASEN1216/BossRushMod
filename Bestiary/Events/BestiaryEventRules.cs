@@ -44,7 +44,7 @@ namespace BossRush
         internal const float HordeDawnChance = 0.2f;
         internal const int HordeTotal = 24, HordeBatchMax = 4;
         internal const float HordeBatchGap = 4f;
-        /// <summary>兽潮来向的落脚点离玩家超出这么远（米）、或换了子场景就重新取一个（玩家跑远了，兽群从新的一侧压过来）。</summary>
+        /// <summary>兽潮来向距玩家最多这么远（米），换子场景或走得太近也会换。</summary>
         internal const float HordeAnchorDrift = 90f;
         /// <summary>天亮：官方时钟走过的那个钟点（自然兽潮在这一刻掷）。</summary>
         internal const float DawnHour = 6f;
@@ -134,6 +134,12 @@ namespace BossRush
         }
 
         internal static bool HordeDone(int killed, int total) { return killed >= total; }
+
+        internal static bool ReuseHordeAnchor(bool sameScene, float distanceSquared)
+        {
+            float min = BestiaryRules.OfficialMinSpawnDistance;
+            return sameScene && distanceSquared >= min * min && distanceSquared <= HordeAnchorDrift * HordeAnchorDrift;
+        }
 
         /// <summary>兽潮的第 n 只挑哪个普通家族：按权重散列（weights 是这一趟普通家族的权重，≤0 的不参与）；全为 0 返回 -1。</summary>
         internal static int HordePick(int seed, int n, int[] weights)

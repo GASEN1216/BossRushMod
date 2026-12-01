@@ -405,6 +405,14 @@ namespace BossRush
             pulse = 1f;
         }
 
+        // 一次性墨迹在创建帧就退场。先给墨面和边缘显色，退场组件才能采到正确的起始透明度。
+        internal void FadeGroundMark(float seconds)
+        {
+            ArenaTrialsFx.Tint(wash, washColor, washAlpha);
+            ArenaTrialsFx.Tint(edge, edgeColor, edgeAlpha);
+            Retire(seconds);
+        }
+
         /// <summary>seconds 秒内淡出后销毁；之后再调任何方法都无效。</summary>
         internal void Retire(float seconds)
         {

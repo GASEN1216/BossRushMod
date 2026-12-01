@@ -41,6 +41,40 @@ namespace BossRush
         /// <summary>技能读数用的一下原始伤害（过 6 级甲后约 26，×2 约 52，加上去的部分超过保险 20，正好看得出套了保险）。</summary>
         private const float BestiaryP10SkillProbe = 40f;
 
+        // Dev 覆盖只在当前进程有效。硬退出后由模块默认值接管，存档部分另由持久快照恢复。
+        private sealed class BestiaryAutotestOverrides
+        {
+            private readonly int phase = StormSurgeState.DevPhase;
+            private readonly int storm = StormSurgeVariants.DevForceStorm;
+            private readonly bool bossHome = BestiaryBossEncounters.DevForceHome;
+            private readonly bool campaign = BestiaryMapChampion.DevForceCampaignBeaten;
+            private readonly double fishing = BestiaryFishingRuntime.DevRedMoonRoll;
+            private readonly bool banner = BestiaryFxInkBanner.DevHoldHidden;
+            private readonly bool weapon = BestiaryWeaponTraits.DevForceRolls;
+
+            internal void Restore()
+            {
+                StormSurgeState.DevForcePhase(phase);
+                StormSurgeVariants.DevForceStorm = storm;
+                BestiaryBossEncounters.DevForceHome = bossHome;
+                BestiaryMapChampion.DevForceCampaignBeaten = campaign;
+                BestiaryFishingRuntime.DevRedMoonRoll = fishing;
+                BestiaryFxInkBanner.DevHoldHidden = banner;
+                BestiaryWeaponTraits.DevForceRolls = weapon;
+            }
+        }
+
+        private BestiaryAutotestOverrides _bestiaryOverrides;
+
+        private void RestoreBestiaryAutotestOverrides()
+        {
+            EndBestiaryAutotestGuide();
+            if (_bestiaryOverrides == null) return;
+            BestiaryP9ClearOverrides();
+            _bestiaryOverrides.Restore();
+            _bestiaryOverrides = null;
+        }
+
         private AutotestRun _bestiaryP10Run;
         private string _bestiaryP10Snapshot;
         private bool _bestiaryP10SnapshotTaken;

@@ -16,6 +16,7 @@
 
 using System;
 using ItemStatsSystem;
+using Saves;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -61,7 +62,7 @@ namespace BossRush
         /// 在钓点旁升起一只。done(true) 表示场上真的有了一只（调用方这时才扣饵）；false 表示没刷成（不扣饵、提示一句见闻）。
         /// bobber 是官方落钩点，player 是主角此刻的位置（落点要从主角那里走得到）。
         /// </summary>
-        internal async void Spawn(ModBehaviour owner, Scene ownerScene, Vector3 bobber, Vector3 player, Action<bool> done)
+        internal async void Spawn(ModBehaviour owner, Scene ownerScene, Vector3 bobber, Vector3 player, Func<bool> stillRequested, Action<bool> done)
         {
             if (spawning) { if (done != null) done(false); return; }
             spawning = true;
@@ -70,10 +71,13 @@ namespace BossRush
             try
             {
                 LevelManager current = LevelManager.Instance;
+                int slot = SavesSystem.CurrentSlot;
                 Vector3 position;
-                if (owner == null || current == null) throw new InvalidOperationException("not_in_raid");
+                Func<bool> isCurrent = () => owner != null && current != null && LevelManager.Instance == current
+                    && SavesSystem.CurrentSlot == slot && ownerScene.IsValid() && ownerScene.isLoaded
+                    && (stillRequested == null || stillRequested());
+                if (stillRequested == null || !isCurrent()) throw new InvalidOperationException("not_in_raid");
                 if (!TryRiseAt(bobber, player, out position)) throw new InvalidOperationException("no_ground_by_the_water");
-                Func<bool> isCurrent = () => LevelManager.Instance == current && ownerScene.IsValid() && ownerScene.isLoaded;
                 Vector3 center = new Vector3(BestiaryFishingRules.FarmSpotX, BestiaryFishingRules.FarmSpotY, BestiaryFishingRules.FarmSpotZ);
                 created = await SandstormChampionBoss.SpawnAsync(owner, position, isCurrent, false, ownerScene, center, BestiaryFishingRules.ChampionEnrageRadius);
                 if (created == null) throw new InvalidOperationException("factory_returned_null");
@@ -87,6 +91,9 @@ namespace BossRush
                 if (BestiaryMapBossLoot.MarkMapVersion(created, MapBossIds.SandstormChampion) == null)
                     Debug.LogWarning(BestiaryFishingRuntime.LogPrefix + "冠军之影没标上地图版（这只倒下不出星阙）");
                 created.Health.SetHealth(created.Health.MaxHealth);
+                if (!isCurrent()) throw new OperationCanceledException("cast_gone");
+                // 工厂把 isCurrent 交给战斗控制器；留场后只保留关卡与槽位门控。
+                stillRequested = null;
                 boss = created;
                 level = current;
                 settled = false;

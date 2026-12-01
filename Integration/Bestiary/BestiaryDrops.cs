@@ -25,13 +25,13 @@ namespace BossRush
         /// 百兽志成员倒下（BestiaryEcology.OnMemberDead 调）。分裂、召唤、蛋里孵出来的由调用方挡掉（BestiaryEcology.IsBrood）；
         /// 爆头由调用方按机制库的同一条判据给（BestiaryEcology.IsHeadshotKill：主角亲手、非效果伤害、暴击），掉落与爆头计数口径一致。
         /// </summary>
-        internal static void OnMemberDown(BestiaryFamily family, Vector3 at, bool headshot, bool storm)
+        internal static void OnMemberDown(BestiaryFamily family, Vector3 at, bool headshot, bool storm, BestiaryMember member)
         {
             if (family == null) return;
             try
             {
                 BestiaryDropContext c = ContextFor(family.Id, (int)family.Slot, headshot, storm);
-                Grant(c, at);
+                Grant(c, at, family.Id, member);
             }
             catch (Exception e)
             {
@@ -76,20 +76,46 @@ namespace BossRush
         }
 
         /// <summary>掷一次并把结果丢在 at 处；返回丢下的件数（一叠算一件）。</summary>
-        internal static int Grant(BestiaryDropContext c, Vector3 at)
+        internal static int Grant(BestiaryDropContext c, Vector3 at, string familyId = null, BestiaryMember member = null)
         {
             Buffer.Clear();
             BestiaryDropRules.Roll(c, UnityRoll, Buffer);
             int dropped = 0;
+#if BOSSRUSH_DEV
+            if (!ReferenceEquals(member, null))
+            {
+                member.DevExpectedDropStacks = 0;
+                foreach (BestiaryDrop entry in Buffer)
+                {
+                    int max = Math.Max(1, BestiaryItemCatalog.MaxStackOf(entry.TypeId));
+                    member.DevExpectedDropStacks += (entry.Count + max - 1) / max;
+                }
+                member.DevDropRolled = true;
+            }
+#endif
             bool crystal = false;
+            int blueprints = 0;
+            List<int> seen = null;
             for (int i = 0; i < Buffer.Count; i++)
             {
-                int n = DropStack(Buffer[i].TypeId, Buffer[i].Count, at);
+                int typeId = Buffer[i].TypeId;
+                int n = DropStack(typeId, Buffer[i].Count, at);
                 dropped += n;
-                if (n > 0 && Buffer[i].TypeId == BestiaryItemIds.StormCrystal) crystal = true;
-                if (n > 0 && Buffer[i].TypeId >= BestiaryItemIds.BlueprintFirst && Buffer[i].TypeId < BestiaryItemIds.BannerFirst) BestiaryAbilityFx.BlueprintWisp(at);
+#if BOSSRUSH_DEV
+                if (!ReferenceEquals(member, null)) member.DevDroppedStacks = dropped;
+#endif
+                if (n <= 0) continue;
+                if (familyId != null)
+                {
+                    if (seen == null) seen = new List<int>(Buffer.Count);
+                    seen.Add(typeId);
+                }
+                if (typeId == BestiaryItemIds.StormCrystal) crystal = true;
+                if (typeId >= BestiaryItemIds.BlueprintFirst && typeId < BestiaryItemIds.BannerFirst) blueprints++;
             }
             Buffer.Clear();
+            if (seen != null) BestiaryLedger.RecordSeenDrops(familyId, seen);
+            for (int i = 0; i < blueprints; i++) BestiaryAbilityFx.BlueprintWisp(at);
             // 岚晶落地的光（PC2，特效库 BestiaryAbilityFx.StormCrystalGlow）：一次掉落演一次，不按叠数重复。
             if (crystal) BestiaryAbilityFx.StormCrystalGlow(at);
             return dropped;
@@ -111,7 +137,8 @@ namespace BossRush
                     item = ItemAssetsCollection.InstantiateSync(typeId);
                     if (item == null) return dropped;
                     if (n > 1) item.StackCount = n;
-                    item.Drop(at + Vector3.up * 0.1f, true, UnityEngine.Random.insideUnitSphere.normalized, UnityEngine.Random.Range(30f, 60f));
+                    if (item.Drop(at + Vector3.up * 0.1f, true, UnityEngine.Random.insideUnitSphere.normalized, UnityEngine.Random.Range(30f, 60f)) == null)
+                        throw new InvalidOperationException("掉落物没有可拾取对象");
                     item = null;
                     dropped++;
                 }

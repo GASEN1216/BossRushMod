@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using BossRush;
+using ItemStatsSystem;
+using ItemStatsSystem.Data;
+using Saves;
+
+partial class Program
+{
+    private const string BannerFamily = "gz_grass_pup";
+    private const int BannerItem = 500355;
+
+    private static Item NewTestBanner()
+    {
+        return new Item { TypeID = BannerItem, Stackable = false };
+    }
+
+    private static void ResetBestiaryLedger()
+    {
+        BestiaryLedger.ResetStaticCaches();
+        Reset();
+        BestiaryLedger.EnsureSubscribed();
+    }
+
+    private static void BestiaryLedgerTransactions()
+    {
+        ResetBestiaryLedger();
+        bool stored;
+        LevelManager.Instance.IsBaseLevel = false;
+        Check(!BestiaryLedger.TryIssueBanner(BannerFamily, NewTestBanner(), out stored) && SavesSystem.Writes == 0,
+            "旗帜事务不在出击中交付和存资产");
+        LevelManager.Instance.IsBaseLevel = true;
+        Item failed = NewTestBanner();
+        SavesSystem.FailPhysical = 1;
+        SavesSystem.StickSavingOnFailure = true;
+        Check(!BestiaryLedger.TryIssueBanner(BannerFamily, failed, out stored) && !SavesSystem.IsSaving,
+            "实物和标记进入缓存后，物理保存失败仍可恢复");
+        Check(failed.IsBeingDestroyed && CharacterMainControl.Main.CharacterItem.Inventory.Count == 0
+            && !BestiaryLedger.Data.BannersIssued.Contains(BannerFamily) && !SavesSystem.KeyExisits(BestiarySaveData.StorageKey)
+            && !SavesSystem.KeyExisits("Item/MainCharacterItemData") && SavesSystem.Writes == 0,
+            "物理保存失败精确撤回背包实物及对应缓存");
+
+        ItemUtilities.DuringDelivery = () => { SavesSystem.Collect(); throw new InvalidOperationException("inventory notification"); };
+        Check(BestiaryLedger.TryIssueBanner(BannerFamily, NewTestBanner(), out stored) && !stored,
+            "官方入包后回调报错，按真实归属确认交付");
+        Check(CharacterMainControl.Main.CharacterItem.Inventory.Count == 1
+            && ((Dictionary<int, int>)SavesSystem.Disk["MainCharacterItemData_counts"])[BannerItem] == 1
+            && SavesSystem.Disk.ContainsKey("Item/MainCharacterItemData") && SavedBannerIssued() && SavesSystem.Writes == 1,
+            "重试保存同一笔背包实物和发放标记");
+        Check(!BestiaryLedger.TryIssueBanner(BannerFamily, NewTestBanner(), out stored) && SavesSystem.Writes == 1
+            && CharacterMainControl.Main.CharacterItem.Inventory.Count == 1, "持久标记拦住重复发旗");
+
+        ResetBestiaryLedger();
+        ItemUtilities.ThrowBeforePack = ItemUtilities.ThrowAfterBuffer = true;
+        PlayerStorage.Inventory.Reject = true;
+        CharacterMainControl.Main.CharacterItem.FailSaveOnce = true;
+        Check(!BestiaryLedger.TryIssueBanner(BannerFamily, NewTestBanner(), out stored)
+            && PlayerStorage.IncomingItemBuffer.Count == 0 && !BestiaryLedger.Data.BannersIssued.Contains(BannerFamily),
+            "已入官方缓冲后资产采集失败，按收据撤回");
+        SavesSystem.FailReadAfterSaveKey = BestiarySaveData.StorageKey;
+        Check(!BestiaryLedger.TryIssueBanner(BannerFamily, NewTestBanner(), out stored)
+            && PlayerStorage.IncomingItemBuffer.Count == 0 && !SavesSystem.KeyExisits("PlayerStorage_Buffer")
+            && !SavesSystem.KeyExisits(BestiarySaveData.StorageKey),
+            "缓冲快照写入后标记回读失败，清掉新资产和候选标记");
+        Check(BestiaryLedger.TryIssueBanner(BannerFamily, NewTestBanner(), out stored) && stored
+            && PlayerStorage.IncomingItemBuffer.Count == 1 && SavedBannerIssued()
+            && ((List<ItemTreeData>)SavesSystem.Disk["PlayerStorage_Buffer"]).Count == 1,
+            "仓库无位置时送官方缓冲，尽管通知抛错仍恰好同批保存一面");
+
+        ResetBestiaryLedger();
+        Item switched = NewTestBanner();
+        ItemUtilities.DuringDelivery = () =>
+        {
+            SavesSystem.SetFile(2);
+            SavesSystem.Save(BestiarySaveData.StorageKey, "{\"schemaVersion\":1,\"kills\":{\"new_slot_family\":3}}");
+        };
+        Check(!BestiaryLedger.TryIssueBanner(BannerFamily, switched, out stored) && switched.IsBeingDestroyed
+            && BestiaryLedger.Kills("new_slot_family") == 3 && !SavedBannerIssued()
+            && !BestiaryLedger.Data.BannersIssued.Contains(BannerFamily) && SavesSystem.Writes == 0,
+            "官方投递通知同步换槽，撤回旧槽收据且不写新槽");
+
+        ResetBestiaryLedger();
+        LevelManager.Instance.IsBaseLevel = false;
+        const string bossId = "dragon_descendant";
+        GameClock.Day = 12;
+        SavesSystem.Save(BestiarySaveData.StorageKey, "{\"schemaVersion\":99}");
+        BestiarySaveData source = BestiaryLedger.Data;
+        for (int attempt = 0; attempt < 2; attempt++)
+            Check(!BestiaryLedger.CanAwardMapBossReward(bossId, BestiaryLedger.CurrentDay(), source)
+                && !BestiaryLedger.RecordMapBossReward(bossId, BestiaryLedger.CurrentDay(), source) && SavesSystem.Writes == 0,
+                "受保护档两次打倒的专属发放都被拦截");
+        SavesSystem.SetFile(1);
+        Check(!BestiaryLedger.RecordMapBossReward(bossId, 12, source), "专属物投递中换槽后旧槽快照不能记到新槽");
+        source = BestiaryLedger.Data;
+        Check(BestiaryLedger.CanAwardMapBossReward(bossId, 12, source) && BestiaryLedger.RecordMapBossReward(bossId, 12, source),
+            "健康新槽当日第一次专属掉落可记");
+        source = BestiaryLedger.Data;
+        Check(!BestiaryLedger.CanAwardMapBossReward(bossId, 12, source) && !BestiaryLedger.RecordMapBossReward(bossId, 12, source)
+            && BestiaryLedger.CanAwardMapBossReward(bossId, 13, source) && !BestiaryLedger.CanAwardMapBossReward(bossId, -1, source),
+            "健康新槽同日只发一次，次日可发，时钟缺失拒发");
+
+        Check(BestiaryLedger.RecordSeenDrops("first_family", new List<int> { 12, 12, 34 })
+            && !BestiaryLedger.RecordSeenDrops("first_family", new List<int> { 12, 34 })
+            && BestiaryLedger.RecordSeenDrops("second_family", new List<int> { 12 }),
+            "同一家族重复物去重，相同 TypeID 按不同家族单独记录");
+        LevelManager.Instance.IsBaseLevel = true;
+        BestiaryLedger.Tick();
+        SavesSystem.Cache.Clear();
+        foreach (var entry in SavesSystem.Disk) SavesSystem.Cache.Add(entry.Key, entry.Value);
+        BestiaryLedger.ResetStaticCaches();
+        Check(BestiaryLedger.Data.SeenDrops["first_family"].Count == 2
+            && BestiaryLedger.Data.SeenDrops["second_family"].Contains(12), "掉落入账经正式编码并从保存缓存读回");
+        BestiaryLedger.ResetStaticCaches();
+    }
+
+    private static bool SavedBannerIssued()
+    {
+        object raw;
+        return SavesSystem.Disk.TryGetValue(BestiarySaveData.StorageKey, out raw)
+            && BestiarySaveCodec.Decode((string)raw).BannersIssued.Contains(BannerFamily);
+    }
+}
+
+struct DamageInfo { public CharacterMainControl fromCharacter; }
+static class Team { public static bool IsEnemy(int first, int second) { return first != second; } }
+
+namespace BossRush
+{
+    internal enum BestiarySlot { Common, Lair, Rare }
+    internal sealed class BestiaryFamily { internal BestiarySlot Slot; }
+    internal sealed class BestiaryCatalogData { internal BestiaryFamily Family(string id) { return null; } }
+    internal static class BestiaryData
+    {
+        internal const string LogPrefix = "[Bestiary] ";
+        internal static BestiaryCatalogData Catalog { get { return null; } }
+    }
+    internal sealed class BestiaryMember { internal string FamilyId; internal bool Storm; }
+    internal static class BestiaryMapChampion { internal static string KillIdOf(CharacterMainControl character) { return null; } }
+    internal static class PetNestCompanionAgent { internal static bool IsCompanionHealth(Health health) { return false; } }
+    internal static class BestiaryHitFeel { internal static void PlayUi() { } }
+    internal static class F3GameplayValidationRunner
+    {
+        internal static bool AutotestWriteAllowed(out string error) { error = "fixture does not exercise Dev writes"; return false; }
+    }
+}

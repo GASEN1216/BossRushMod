@@ -246,7 +246,7 @@ namespace BossRush
                 {
                     // 风痕的招式按本趟群系换过（LocalizeWindscar），按这一只身上实际挂的招式数。
                     r.Kind = r.Member.Ability != null ? r.Member.Ability.Kind : a.Kind;
-                    r.Base = raid.DevAbilityUses(r.Kind);
+                    r.Base = r.Member.DevAbilityUses(r.Kind);
                     r.GuardBase = r.Member.GuardFlashAt;
                     string why = raid.DevCastAbility(r.Member, player);
                     if (why == "needs_kill") return Kill(r.Member, player) ? null : "倒下才放的招式：打不倒它";
@@ -255,7 +255,7 @@ namespace BossRush
                 },
                 (raid, r) =>
                 {
-                    int uses = raid.DevAbilityUses(r.Kind);
+                    int uses = r.Member.DevAbilityUses(r.Kind);
                     if (uses > r.Base) return BenchProbe.Pass("放出来了（" + KindCn(r.Kind) + "计数 " + r.Base + " → " + uses + "）");
                     BestiaryMember m = r.Member;
                     if (m != null && r.Kind == BestiaryAbilityKind.Aura && m.Aura != null && m.Aura.Live) return BenchProbe.Pass("光环开着");
@@ -284,7 +284,7 @@ namespace BossRush
                 BenchJudge.Auto, mech == BestiaryMechanic.Mount ? 30f : 15f,
                 (raid, r, player) =>
                 {
-                    r.Base = raid.DevMechanicUses(mech);
+                    r.Base = r.Member.DevMechanicUses(mech);
                     BestiaryMember m = r.Member;
                     string why;
                     switch (mech)
@@ -315,7 +315,9 @@ namespace BossRush
                 (raid, r) =>
                 {
                     if (r.Base < 0) return BenchProbe.Pass("视距压短了，靠听");
-                    int uses = raid.DevMechanicUses(mech);
+                    if (mech == BestiaryMechanic.Mount && r.Member.Mech != null && r.Member.Mech.Mounted)
+                        return BenchProbe.Pass("这一只已骑上坐骑");
+                    int uses = r.Member.DevMechanicUses(mech);
                     if (uses <= r.Base) return BenchProbe.Pending("等它生效（计数还是 " + uses + "）");
                     if (mech == BestiaryMechanic.BoneCrack) ClearBoneCrack();
                     return BenchProbe.Pass("生效了（计数 " + r.Base + " → " + uses + "）");
@@ -325,18 +327,16 @@ namespace BossRush
         private static BenchCase KillCase(BestiaryFamily f)
         {
             return WithMember(f, "kill", "打倒一只（看计数与掉落）", "Knock one down", BenchJudge.Auto, 25f,
-                (raid, r, player) =>
-                {
-                    int alive, dead;
-                    raid.DevCountFamily(r.Index, out alive, out dead);
-                    r.Base = dead;
-                    return Kill(r.Member, player) ? null : "打不倒它";
-                },
+                (raid, r, player) => Kill(r.Member, player) ? null : "打不倒它",
                 (raid, r) =>
                 {
-                    int alive, dead;
-                    raid.DevCountFamily(r.Index, out alive, out dead);
-                    return dead > r.Base ? BenchProbe.Pass("倒下计数 " + r.Base + " → " + dead) : BenchProbe.Pending("等倒下计数涨");
+                    if (!r.Member.DevDeathObserved) return BenchProbe.Pending("等这一只的官方倒下事件");
+                    if (!r.Member.DevDropEligible) return BenchProbe.Pass("目标已倒下；代刷幼体没有掉落");
+                    if (!r.Member.DevDropRolled) return BenchProbe.Fail("掉落结算未执行");
+                    int expected = r.Member.DevExpectedDropStacks;
+                    int dropped = r.Member.DevDroppedStacks;
+                    if (expected != dropped) return BenchProbe.Fail("可拾取物 " + dropped + "/" + expected + " 叠");
+                    return BenchProbe.Pass(expected == 0 ? "目标已倒下；本次没有掷到掉落" : "目标已倒下；已生成 " + dropped + " 叠可拾取物");
                 }, null, null);
         }
 
@@ -448,14 +448,10 @@ namespace BossRush
                 {
                     CharacterMainControl player = CharacterMainControl.Main;
                     if (player == null || player.Health == null) return "没有主角";
-                    if (!godRestoreAdded)
-                    {
-                        godRestoreAdded = true;
-                        bool was = player.Health.Invincible;
-                        Health health = player.Health;
-                        bench.AddRestore(() => { godRestoreAdded = false; if (health != null) health.SetInvincible(was); });
-                    }
-                    player.Health.SetInvincible(on);
+                    Health health = player.Health;
+                    bool was = health.Invincible;
+                    bench.AddRestore(() => { if (health != null) health.SetInvincible(was); });
+                    health.SetInvincible(on);
                     return null;
                 },
                 Probe = run =>
@@ -467,7 +463,7 @@ namespace BossRush
             };
         }
 
-        private static bool godRestoreAdded, weatherRestoreAdded, phaseRestoreAdded, redMoonRestoreAdded;
+        private static bool phaseRestoreAdded;
 
         private static BenchCase GiveCase(string id, string cn, string en, Func<string> give)
         {
@@ -531,23 +527,18 @@ namespace BossRush
                 {
                     BestiaryRaid raid = Raid();
                     if (raid == null) return NotInRaid;
-                    if (on && !redMoonRestoreAdded)
-                    {
-                        redMoonRestoreAdded = true;
-                        bench.AddRestore(() =>
-                        {
-                            redMoonRestoreAdded = false;
-                            BestiaryRaid open = Raid();
-                            if (open != null && open.DevRedMoonActive) open.DevForceRedMoon(false);
-                        });
-                    }
-                    string why = raid.DevForceRedMoon(on);
-                    return why == null ? null : "没切过去：" + why;
+                    bool started;
+                    string why = raid.DevSetOwnedRedMoon(bench, on, out started);
+                    run.State = raid;
+                    if (started)
+                        bench.AddRestore(() => { bool ignored; raid.DevSetOwnedRedMoon(bench, false, out ignored); });
+                    return why == null ? null : why == "red_moon_not_owned" ? "当前赤月夜归原出击，测试台不会结束它" : "没切过去：" + why;
                 },
                 Probe = run =>
                 {
                     BestiaryRaid raid = Raid();
                     if (raid == null) return BenchProbe.Fail(NotInRaid);
+                    if (!ReferenceEquals(raid, run.State)) return BenchProbe.Fail("出击已切换");
                     return raid.DevRedMoonActive == on ? BenchProbe.Pass(on ? "赤月夜开着" : "赤月夜关了") : BenchProbe.Pending("等它切过去");
                 },
             };
@@ -614,13 +605,14 @@ namespace BossRush
                     WeatherManager manager = WeatherManager.Instance;
                     LevelManager level = LevelManager.Instance;
                     if (manager == null || level == null || level.IsBaseLevel) return "不在出击图里（基地没有天气）";
-                    if (!weatherRestoreAdded)
+                    bool force = manager.ForceWeather;
+                    Weather value = manager.ForceWeatherValue;
+                    bench.AddRestore(() =>
                     {
-                        weatherRestoreAdded = true;
-                        bool force = manager.ForceWeather;
-                        Weather value = manager.ForceWeatherValue;
-                        bench.AddRestore(() => { weatherRestoreAdded = false; if (WeatherManager.Instance != null) WeatherManager.SetForceWeather(force, value); });
-                    }
+                        if (manager == null) return;
+                        manager.ForceWeather = force;
+                        manager.ForceWeatherValue = value;
+                    });
                     WeatherManager.SetForceWeather(true, weather);
                     return null;
                 },

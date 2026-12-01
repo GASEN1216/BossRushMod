@@ -747,7 +747,7 @@ namespace BossRush
         internal string DevBestiaryState(out bool tabShown, out int cards, out int expected, out int missingPortraits)
         {
             tabShown = _isOpen && _bestiaryTab;
-            cards = _bestiaryTab ? _bestiaryEntries.Count : 0;
+            cards = DevCountBuiltBestiaryCards("Beast_");
             expected = OrderedBestiaryFamilies().Count;
             missingPortraits = _bestiaryMissingPortraits;
             int locked = 0;
@@ -773,10 +773,20 @@ namespace BossRush
             return true;
         }
 
+        private int DevCountBuiltBestiaryCards(string prefix)
+        {
+            if (!_bestiaryTab) return 0;
+            int count = 0;
+            foreach (GameObject card in _cards)
+                if (card != null && card.transform.parent == _contentContainer && card.activeSelf
+                    && card.name.StartsWith(prefix, System.StringComparison.Ordinal)) count++;
+            return count;
+        }
+
         /// <summary>P9 小动物栏读数：画了几张、数据表里几种、几张没见过、几张缺立绘。</summary>
         internal string DevBestiaryCritterState(out int cards, out int expected, out int missingPortraits)
         {
-            cards = _bestiaryTab ? _bestiaryCritterEntries.Count : 0;
+            cards = DevCountBuiltBestiaryCards("Critter_");
             expected = OrderedBestiaryCritters().Count;
             missingPortraits = _bestiaryMissingCritterPortraits;
             int locked = 0;

@@ -45,7 +45,7 @@ internal static partial class Program
         Section("linear contrast", ContrastCases);
         Section("visibility", VisibilityCases);
         Section("ring coverage", RingCoverageCases);
-        Section("fx pixel probe", FxProbeCases);
+        Section("fx spawn and Bestiary news issue", FxProbeCases);
         Section("results and manifest", ManifestCases);
         Section("boss corpse crate", BossDropCases);
         if (failures.Count > 0)

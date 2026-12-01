@@ -601,25 +601,35 @@ namespace BossRush
         {
             try
             {
-                // 随机选择一句对话（直接使用 L10n.T）
-                string dialogue = GetRandomCourierDialogue();
-
-                // 使用原版气泡系统显示对话（speed=-1表示一次性显示全部文字）
-                // yOffset 设置为名字标签高度附近（1.5f，比名字标签稍低）
-                float yOffset = 1.5f;
-                // 英文同一条情报通常占更多字符，留出读完的时间；气泡不阻挡操作。
-                float duration = Mathf.Clamp(1f + dialogue.Length * (L10n.IsChinese ? 0.1f : 0.05f), 3f, 5f);
-                Cysharp.Threading.Tasks.UniTaskExtensions.Forget(
-                    Duckov.UI.DialogueBubbles.DialogueBubblesManager.Show(dialogue, transform, yOffset, false, false, -1f, duration)
-                );
-
-                ModBehaviour.DevLog("[CourierNPC] 显示对话: " + dialogue);
+                ShowCourierBubble(GetRandomCourierDialogue());
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[CourierNPC] [WARNING] 显示对话气泡失败: " + e.Message);
             }
         }
+
+        private void ShowCourierBubble(string dialogue)
+        {
+            float duration = Mathf.Clamp(1f + dialogue.Length * (L10n.IsChinese ? 0.1f : 0.05f), 3f, 5f);
+            Cysharp.Threading.Tasks.UniTaskExtensions.Forget(
+                Duckov.UI.DialogueBubbles.DialogueBubblesManager.Show(dialogue, transform, 1.5f, false, false, -1f, duration));
+            ModBehaviour.DevLog("[CourierNPC] 显示对话: " + dialogue);
+        }
+
+#if BOSSRUSH_DEV
+        internal bool DevShowBestiaryGreeting(string expected, int tries)
+        {
+            for (int i = 0; i < tries; i++)
+            {
+                string line = GetRandomCourierDialogue();
+                if (!string.Equals(line, expected, StringComparison.Ordinal)) continue;
+                ShowCourierBubble(line);
+                return true;
+            }
+            return false;
+        }
+#endif
 
         /// <summary>
         /// 获取随机快递员对话（优先使用 LocalizationInjector 注入的索引键）

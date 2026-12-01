@@ -96,6 +96,7 @@ namespace BossRush
         {
             public int Slot;
             public bool BufferCountsIncluded;
+            public bool HasBestiary;
             public Dictionary<int, int> Items = new Dictionary<int, int>();
         }
         private static readonly int[] AutotestLedgerTypeIds = { 42, BossRushItemIds.SkyIslandHomecomingBadge };

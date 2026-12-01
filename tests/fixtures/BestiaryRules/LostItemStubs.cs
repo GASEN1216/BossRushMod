@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using ItemStatsSystem;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace UnityEngine
+{
+    internal struct Vector3
+    {
+        internal static Vector3 zero, up, forward;
+        public static Vector3 operator +(Vector3 left, Vector3 right) { return left; }
+        public static Vector3 operator *(Vector3 value, float scale) { return value; }
+    }
+
+    internal class Object
+    {
+        internal bool Destroyed;
+
+        public static bool operator ==(Object a, Object b)
+        {
+            bool aMissing = ReferenceEquals(a, null) || a.Destroyed;
+            bool bMissing = ReferenceEquals(b, null) || b.Destroyed;
+            return aMissing && bMissing || ReferenceEquals(a, b);
+        }
+
+        public static bool operator !=(Object a, Object b) { return !(a == b); }
+        public override bool Equals(object other) { return ReferenceEquals(this, other); }
+        public override int GetHashCode() { return base.GetHashCode(); }
+    }
+
+    internal sealed class GameObject : Object { }
+
+    internal sealed class Transform
+    {
+        internal Vector3 position;
+        internal void SetParent(Transform value) { }
+    }
+
+    internal static class Debug
+    {
+        internal static void LogWarning(string message) { }
+    }
+}
+
+namespace UnityEngine.SceneManagement
+{
+    internal struct Scene { }
+
+    internal static class SceneManager
+    {
+        internal static void MoveGameObjectToScene(GameObject value, Scene scene) { }
+    }
+}
+
+namespace Duckov.Scenes
+{
+    internal sealed class SceneLoadingContext { }
+
+    internal static class MultiSceneCore
+    {
+        internal static Scene? MainScene { get { return null; } }
+    }
+}
+
+namespace Duckov.UI
+{
+    internal static class NotificationText
+    {
+        internal static void Push(string value) { }
+    }
+}
+
+namespace ItemStatsSystem
+{
+    internal sealed class Inventory
+    {
+        internal readonly List<Item> Content = new List<Item>();
+        internal bool IsIndexLocked(int index) { return false; }
+        internal void Put(Item item)
+        {
+            item.Detach();
+            item.InInventory = this;
+            Content.Add(item);
+        }
+    }
+
+    internal sealed class ItemAgentUtilities
+    {
+        internal object ActiveAgent;
+        internal void ReleaseActiveAgent() { ActiveAgent = null; }
+    }
+
+    internal sealed class Item : UnityEngine.Object
+    {
+        private static int nextId;
+        private readonly int instanceId = ++nextId;
+        internal readonly Transform transform = new Transform();
+        internal readonly GameObject gameObject = new GameObject();
+        internal readonly ItemAgentUtilities AgentUtilities = new ItemAgentUtilities();
+        internal readonly HashSet<string> Tags = new HashSet<string>();
+        internal Inventory Inventory, InInventory;
+        internal object PluggedIntoSlot;
+        internal int StackCount = 4;
+        internal bool IsBeingDestroyed { get { return Destroyed; } }
+        internal bool Stackable { get { return true; } }
+        internal bool Sticky { get { return false; } }
+        internal int TypeID { get { return 11; } }
+        internal List<object> Slots { get { return null; } }
+        internal int GetInstanceID() { return instanceId; }
+        internal int GetTotalRawValue() { return 10; }
+
+        internal void Detach()
+        {
+            if (InInventory != null) InInventory.Content.Remove(this);
+            InInventory = null;
+            PluggedIntoSlot = null;
+        }
+
+        internal void Drop(Vector3 position, bool createRigidbody, Vector3 direction, float randomAngle)
+        {
+            Detach();
+            AgentUtilities.ActiveAgent = new object();
+        }
+    }
+}
+
+internal static class ItemUtilities
+{
+    internal static Action<Item> Receive;
+    internal static int SendCalls;
+
+    internal static void SendToPlayer(Item item, bool dontMerge, bool sendToStorage)
+    {
+        SendCalls++;
+        if (item.InInventory != null)
+            throw new InvalidOperationException("官方 AddAndMerge 会反复选中已在其背包内的来件");
+        Receive(item);
+    }
+}
+
+internal static class PlayerStorage
+{
+    internal static Inventory Inventory;
+}
+
+internal sealed class CharacterMainControl : UnityEngine.Object
+{
+    internal readonly Transform transform = new Transform();
+    internal readonly Item CharacterItem = new Item { Inventory = new Inventory() };
+    internal bool IsMainCharacter;
+}
+
+internal sealed class EvacuationInfo { }
+
+internal sealed class LevelManager
+{
+    internal static LevelManager Instance;
+    internal CharacterMainControl MainCharacter;
+    internal static event Action<EvacuationInfo> OnEvacuated;
+    internal static int EvacuationSubscribers { get { return OnEvacuated?.GetInvocationList().Length ?? 0; } }
+}
+
+internal static class SceneLoader
+{
+    internal static event Action<Duckov.Scenes.SceneLoadingContext> onStartedLoadingScene;
+    internal static int LoadingSubscribers { get { return onStartedLoadingScene?.GetInvocationList().Length ?? 0; } }
+}
+
+internal static class ItemWishlist
+{
+    internal struct WishlistInfo { internal bool isQuestRequired; }
+    internal static WishlistInfo GetWishlistInfo(int id) { return new WishlistInfo(); }
+}
+
+namespace BossRush
+{
+    internal sealed class BestiaryRuntimeModule
+    {
+        internal static BestiaryRuntimeModule Current;
+        internal BestiaryRaid Raid;
+    }
+
+    internal sealed class BestiaryRaid
+    {
+        internal BestiaryLostItems LostItems;
+    }
+
+    internal sealed class BestiaryMapPins
+    {
+        private int nextPin;
+        internal readonly HashSet<int> Active = new HashSet<int>();
+        internal bool HasOn(CharacterMainControl character) { return false; }
+        internal int PinOn(CharacterMainControl character, int scene, string key, BestiaryPinStyle style) { return Pin(); }
+        internal int PinAt(Vector3 position, int scene, string key, BestiaryPinStyle style) { return Pin(); }
+        internal void Remove(int pin) { Active.Remove(pin); }
+
+        private int Pin()
+        {
+            int id = ++nextPin;
+            Active.Add(id);
+            return id;
+        }
+    }
+
+    internal static class SkyIslandInventoryTransaction
+    {
+        internal static bool HasOwner(Item item) { return item.InInventory != null || item.PluggedIntoSlot != null || item.AgentUtilities.ActiveAgent != null; }
+        internal static bool HasBufferReceipt(int instanceId, int typeId) { return false; }
+        internal static void DestroyUnowned(Item item)
+        {
+            if (item == null || HasOwner(item)) return;
+            item.Destroyed = true;
+            item.gameObject.Destroyed = true;
+        }
+    }
+
+    internal static class BestiaryData
+    {
+        internal const string LogPrefix = "[Bestiary] ";
+    }
+
+    internal static class BestiaryLocalization
+    {
+        internal const string PinThief = "thief", PinLostItem = "lost", NoticeStolen = "stolen";
+    }
+
+    internal static class LocalizationHelper
+    {
+        internal static string GetLocalizedText(string key) { return key; }
+    }
+}

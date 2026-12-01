@@ -66,6 +66,22 @@ internal static partial class Program
         Check(!SameSnapshot(full, tampered, out diff) && diff == "money", "red: field comparison notices a changed field");
 
         string encoded = F3AutotestJudges.EncodeSnapshot(full);
+        var bestiary = new F3AutotestSnapshotRecord
+        {
+            HasBestiary = true,
+            BestiaryLedgerRaw = "{\"unrecognizedField\": 1}",
+            BestiarySurgeRaw = null,
+        };
+        string bestiaryJson = F3AutotestJudges.EncodeSnapshot(bestiary);
+        F3AutotestSnapshotRecord bestiaryReadback = F3AutotestJudges.DecodeSnapshot(bestiaryJson);
+        Check(bestiaryReadback != null && bestiaryReadback.HasBestiary && bestiaryReadback.BestiaryLedgerRaw == bestiary.BestiaryLedgerRaw,
+            "Bestiary recovery retains the exact ledger text");
+        Check(bestiaryReadback != null && bestiaryReadback.BestiarySurgeRaw == string.Empty,
+            "an absent surge key survives as an explicit empty snapshot field");
+        Check(F3AutotestJudges.DecodeSnapshot(bestiaryJson.Replace("\"bestiarySurge\":\"\",", string.Empty)) == null,
+            "a missing surge field cannot authorize resetting the surge save");
+        Check(!F3AutotestJudges.DecodeSnapshot(encoded).HasBestiary, "old sky-only checkpoints do not touch Bestiary");
+
         Check(F3AutotestJudges.DecodeSnapshot(encoded).BufferCountsIncluded, "new snapshot preserves complete Buffer counting contract");
         Check(!F3AutotestJudges.DecodeSnapshot(encoded.Replace(",\"bufferCountsIncluded\":true", "")).BufferCountsIncluded,
             "legacy snapshot defaults to uncounted Buffer and cannot authorize deleting unknown old items");

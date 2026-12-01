@@ -4,8 +4,8 @@
 // 纯函数，不引用 Unity 与游戏程序集：回归夹具 tests/fixtures/BestiaryRules 直接链接本文件逐条执行（每条拒收配一条刚好通过的边界）。
 // 运行时在 BestiaryConsumables.cs（BestiaryConsumableRuntime，唯一 owner 是 BestiaryRuntimeModule），使用入口在 BestiaryConsumableUsage.cs。
 //
-// 用不用得了（Judge）：官方 UsageUtilities.IsUsable 先问 CanBeUsed，不能用时官方不读条、不扣数量；能用才由官方 CA_UseItem 扣一个。
-//   所以「不扣」= 判成不能用，原因写进物品说明的使用行（DisplaySettings 每次显示时现算），不往右侧推提示（CanBeUsed 被界面一直轮询）。
+// 用不用得了（Judge）：官方 UsageUtilities.IsUsable 先问 CanBeUsed，不能用就不读条；读完后经 BestiaryCheckedUsage 确认效果成功才扣件。
+//   不能读条的原因写进物品说明的使用行（DisplaySettings 每次显示时现算），界面轮询时不推提示。
 //   - 只有主角自己能用；巢穴信物以外都只在出击里（百兽志这一趟开着）用。
 //   - 诱饵（计划 6.3）：本趟稀有已经刷出来了用不了；本趟已经用过一个也用不了（第二个不扣）；其余都扣——开图时已经掷中也照扣。
 //   - 巢穴信物（计划 6.2）：存档读不动 / 写不进去时用不了（免得扣了却没记上）；已经有一枚待生效时用不了（不叠）。基地、出击里都能用，

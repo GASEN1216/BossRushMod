@@ -13,16 +13,16 @@
 4. 藏壳只有一处：CharacterShellVisuals.Hide( 在全仓库（定义文件除外）只出现一次，就在 BestiaryBody 的构造函数里。
 5. 移动只走官方：Bestiary/ 下 SetForceMoveVelocity 只在 Lair/BestiaryLairs.cs 与 BestiaryHitFeel.cs（击退）；
    BestiaryLairs 不 SetPosition / 不直接写 transform.position。
-6. 图钉只有一处：Bestiary/ 下 SimplePointOfInterest 只在 Lair/BestiaryMapPins.cs。
+6. 图钉只有一处：Bestiary/ 下 SimplePointOfInterest 只在 Lair/BestiaryMapPins.cs；场景归关卡主场景，巢穴按活句柄恢复。
 7. 生命周期：BestiaryRuntimeModule.OnDestroy 里调 BestiaryBodyAssets.ResetStaticCaches()；BestiaryRaid.Dispose 先 lairs.Dispose() 再 pins.Dispose()。
 8. 身体资源走 .brcm（2026-12-01 改，不打 AssetBundle）：BestiaryBodyAssets 用 CollectibleShowcaseModels.Parse 读部件、
    复制 CollectibleShowcaseModels.MaterialTemplate()（官方奖杯 SodaLit），Bestiary/Body/ 不碰 AssetBundle / Shader.Find / Resources.Load；
    分节摆法经 BestiaryBodyGaits.SegmentZ，切节长度 tools/bestiary_body_mesh.py 的 SEGMENT_SPACING 等于 C# 的 SegmentSpacing；
    切块脚本 BODIES 的家族与运动原型和 Assets/Data/Bestiary.json 里写了 body 的家族（巢穴主与 P8 的事件家族）
    加上特效库群飞身体（BestiaryFxSwarm.SwarmAsset，养蜂鸭的蜂群）逐只一致；
-   compile_official.bat 用 xcopy /E 部署 Assets\\Bestiary\\Bodies。
+   compile_official.bat 校验资产部件清单并逐份核对目标 SHA-256。
    Assets/Bestiary/Bodies 在本机时（不进公开仓库，干净签出跳过这一小项）再逐只核文件：部件连号、块数合运动原型
-   （弹跳 / 悬浮 / 钻地 / 群飞恰好 1 块，分节 / 叠罗汉 2–12 块），每个文件头是 BRCM v1、贴图段长度自洽且正好读到末尾，
+   （弹跳 / 悬浮 / 钻地 / 群飞恰好 1 块，分节 5 块、叠罗汉 3 块），每个文件头是 BRCM v1、贴图段长度自洽且正好读到末尾，
    part_00 带 ≥256 的整张贴图、其余部件是 4×4 占位贴图（共用 part_00 的材质）。
 9. 巢穴记忆在存档里（2026-12-01 合并 P1 后）：BestiaryLairMemory 不建集合、不留字段、没有 Clear，发现过的巢穴点经
    BestiaryLedger.MarkLairDiscovered、巢穴信物经 SetLairTokenPending(false) 用掉、岚潮读 StormSurgeState.AfterFlip（P6 开图快照）；模块不再清记忆；
@@ -54,7 +54,6 @@ DATA = ROOT / "Assets" / "Data" / "Bestiary.json"
 MESH_TOOL = ROOT / "tools" / "bestiary_body_mesh.py"
 BAT = ROOT / "compile_official.bat"
 BODIES = ROOT / "Assets" / "Bestiary" / "Bodies"
-SINGLE_PIECE = {"bounce", "float", "burrow", "swarm"}
 SWARM_FX = ROOT / "Bestiary" / "Fx" / "BestiaryFxSwarm.cs"
 
 MEAN_NAMES = ["受击闪", "受击抖动", "命中粒子", "局部顿帧", "击退与硬直", "震屏", "声音", "地面留痕", "伤害数字"]
@@ -186,6 +185,24 @@ def check_hard_fail():
     if re.search(r"\.SetPosition\s*\(|transform\.position\s*=(?!=)", src):
         err("BestiaryLairs 不许 SetPosition / 直接写 transform.position（移动只走官方 SetForceMoveVelocity）")
     raid = read(RAID)
+    prepare = block_after(src, "internal bool PrepareBody(") or ""
+    due = block_after(src, "internal int Due(") or ""
+    failure = block_after(src, "internal void SpawnFailed(") or ""
+    request = block_after(raid, "private void TrySpawnLair(") or ""
+    if ("BestiaryBodyAssets.Acquire(" not in prepare or "bodyUnavailable = e is" not in prepare
+            or "bodyUnavailable || Time.time < retryAt" not in due or "retryAt = Time.time +" not in failure
+            or not 0 <= request.find("!lairs.PrepareBody()") < request.find("RecallOneForCeiling(")):
+        err("巢穴要在回收名额和创建角色前预检资源，永久故障放弃本趟，临时故障退避")
+    dispose = block_after(src, "public void Dispose(") or ""
+    if ("l.Member.Alive" not in dispose or "Destroy(livingBoss.gameObject)" not in dispose
+            or "ReleasePreparedBody()" not in dispose):
+        err("卸载要收回停用官方 AI 的活巢穴主，并释放预检租约")
+    field = read(DIR / "Fx" / "BestiaryFxField.cs")
+    fade = block_after(field, "internal void FadeGroundMark(") or ""
+    if ("mark.FadeGroundMark(MarkSeconds)" not in read(DIR / "Fx" / "BestiaryHitFx.cs")
+            or not 0 <= fade.find("Tint(wash, washColor, washAlpha)") < fade.find("Retire(seconds)")
+            or not 0 <= fade.find("Tint(edge, edgeColor, edgeAlpha)") < fade.find("Retire(seconds)")):
+        err("重击墨迹在同帧退场前必须写入墨面和边缘透明度")
     if not re.search(r"BestiarySlot\.Lair\s*&&\s*!lairs\.OnBossCreated\([^;]*\)\)\s*return;", raid):
         err("BestiaryRaid.Spawn 要在 lairs.OnBossCreated 失败时 return（finally 销毁这只）")
     fin = block_after(raid, "finally")
@@ -221,6 +238,16 @@ def check_single_sites():
             err("%s 调了 SetForceMoveVelocity；百兽志只有巢穴主移动与打击感击退用它" % rel)
         if re.search(r"\bSimplePointOfInterest\b", s) and p != PINS:
             err("%s 用了 SimplePointOfInterest；图钉统一走 BestiaryMapPins" % rel)
+    pins = read(PINS)
+    create = block_after(pins, "private int Create(") or ""
+    if "MultiSceneCore.MainScene" not in create or "SceneManager.MoveGameObjectToScene(root, main.Value)" not in create:
+        err("图钉根必须迁到关卡主场景，切换官方子场景不丢失")
+    has = block_after(pins, "internal bool Has(int id)") or ""
+    if "pin.Root != null" not in has:
+        err("图钉句柄必须验证 Unity 根对象仍然存活")
+    tick = block_after(read(LAIRS), "internal void Tick(") or ""
+    if "if (pins.Has(s.Pin)) pins.Restyle(s.Pin, style);" not in tick or "s.Pin = pins.PinAt(" not in tick:
+        err("巢穴每秒验证当前句柄，失效图钉可在目标子场景重建")
 
 
 def check_lifecycle():
@@ -309,8 +336,17 @@ def check_body_assets():
     if not lairs or tool_bodies != lairs:
         err("tools/bestiary_body_mesh.py 的 BODIES 与 Bestiary.json 写了 body 的家族（加群飞身体）对不上：脚本 %s，数据表 %s" % (sorted(tool_bodies.items()), sorted(lairs.items())))
     bat = BAT.read_bytes().decode("utf-8", "replace")
-    if 'xcopy /E /Y /I "Assets\\Bestiary\\Bodies"' not in bat:
-        err("compile_official.bat 要用 xcopy /E 部署 Assets\\Bestiary\\Bodies，否则巢穴主读不到身体、一律硬失败")
+    if not re.search(r'Deploy-BestiaryBodies\.ps1"[^\n]+\n\s*if errorlevel 1 set "BUILD_EXIT_CODE=1"', bat):
+        err("身体部署缺失或哈希不符时，正式编译部署命令要返回失败")
+    deployment = (ROOT / "tools" / "Deploy-BestiaryBodies.ps1").read_text(encoding="utf-8-sig")
+    part_counts = {}
+    for kind, constant in (("segmented", "SEGMENTS"), ("stack", "LAYERS")):
+        authored = re.search(rf"^{constant}\s*=\s*(\d+)", tool, re.M)
+        count = int(authored[1]) if authored else 0
+        part_counts[kind] = count
+        if (not count or not re.search(rf"BestiaryBodyKind\.{kind.title()}\)\s*return count == {count};", assets)
+                or not re.search(rf"'{kind}'\s*\{{\s*{count}\s*\}}", deployment)):
+            err(f"{kind} 的运行时、部署与切块源部件数必须一致")
     if not BODIES.exists():
         return "未在本机，跳过逐只核文件"
     checked = 0
@@ -318,8 +354,9 @@ def check_body_assets():
         n = 0
         while (BODIES / fid / ("part_%02d.brcm" % n)).exists():
             n += 1
-        if (n != 1) if kind in SINGLE_PIECE else not 2 <= n <= 12:
-            err("Assets/Bestiary/Bodies/%s 有 %d 块连号部件，%s 不合（弹跳 / 悬浮 / 钻地恰好 1 块，分节 / 叠罗汉 2–12 块）" % (fid, n, kind))
+        expected = part_counts.get(kind, 1)
+        if n != expected:
+            err("Assets/Bestiary/Bodies/%s 有 %d 块连号部件，%s 要 %d 块" % (fid, n, kind, expected))
             continue
         for i in range(n):
             w = brcm_texture_width((BODIES / fid / ("part_%02d.brcm" % i)).read_bytes())

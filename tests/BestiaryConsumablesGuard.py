@@ -4,8 +4,8 @@
 由执行回归 BestiaryRules（ConsumableTests.cs）逐行实跑；实机行为由百兽志全自动 BEST_AUTO_PC1_* 验收。本守卫钉它们测不到的接线：
 
 1. 官方使用入口：BestiaryItems 的消耗品分支一行按 BestiaryConsumableRules.KindOf 挂 BestiaryConsumableUsage；它经
-   ModeFItemConfigHelper.BindUsageUtilitiesToItem 绑官方 UsageUtilities；CanBeUsed 只认判据结论 Use（不能用就不读条、不扣），
-   OnUse 先再判一次再转给模块的 Consumables.Use。
+   ModeFItemConfigHelper.BindUsageUtilitiesToItem 绑官方 UsageUtilities；CanBeUsed 只认判据结论 Use。
+   PC1 耗材、胶带和号角走同一个实际效果回执，官方使用完成点只在成功时继续扣件。
 2. 唯一 owner：只有 BestiaryRuntimeModule 造 BestiaryConsumableRuntime（一处），每帧 Frame、关出击与销毁都 Close；
    Frame 第一句是 `if (!busy) return;`（什么都没生效时 O(1)）。Consumables/ 里没有非只读的静态字段、不订事件（没有 += /
    AddListener）、不加 Harmony。
@@ -33,6 +33,9 @@ from cs_source_util import clean_source  # noqa: E402
 RULES = "Bestiary/Consumables/BestiaryConsumableRules.cs"
 RUNTIME = "Bestiary/Consumables/BestiaryConsumables.cs"
 USAGE = "Bestiary/Consumables/BestiaryConsumableUsage.cs"
+HORN = "Bestiary/Events/BestiaryBeastTideHornUsage.cs"
+TAPE = "Bestiary/Mechanics/BestiarySealingTapeUsage.cs"
+FINISH = "Integration/BackMountain/RaidMealUsageBehavior.cs"
 WARDS = "Bestiary/Consumables/BestiaryEcologyWards.cs"
 RAID = "Bestiary/Consumables/BestiaryRaidConsumables.cs"
 MODULE = "Bestiary/BestiaryRuntimeModule.cs"
@@ -44,7 +47,7 @@ ECOLOGY = "Bestiary/BestiaryEcology.cs"
 ECO_RULES = "Bestiary/BestiaryEcologyRules.cs"
 CRITTERS = "Bestiary/Critters/BestiaryCritters.cs"
 OWN = (RULES, RUNTIME, USAGE, WARDS, RAID)
-REQUIRED = OWN + (MODULE, ITEMS, MECH, EFFECTS, ABILITIES, ECOLOGY, ECO_RULES, CRITTERS)
+REQUIRED = OWN + (MODULE, ITEMS, MECH, EFFECTS, ABILITIES, ECOLOGY, ECO_RULES, CRITTERS, HORN, TAPE, FINISH)
 DEV_ONLY = {
     WARDS: ("DevWardTry", "DevWardCleanup", "DevWardOn"),
     RAID: ("DevRareRolled", "DevRestoreLure", "DevSetRareOut", "DevSetLureUsed"),
@@ -136,9 +139,23 @@ def check(texts, raws, others):
     can = compact(body_after(usage, r"public\s+override\s+bool\s+CanBeUsed\s*\("))
     if "== BestiaryUseVerdict.Use;" not in can:
         err("1 CanBeUsed 只认判据结论 Use（不能用就不读条、不扣）")
-    on_use = compact(body_after(usage, r"protected\s+override\s+void\s+OnUse\s*\("))
-    if not on_use.startswith("if (!CanBeUsed(item, user)) return;") or ".Consumables.Use(kind, user as CharacterMainControl)" not in on_use:
-        err("1 OnUse 第一句再判一次能不能用，然后转给 BestiaryRuntimeModule.Current.Consumables.Use")
+    on_use = compact(body_after(usage, r"protected\s+sealed\s+override\s+void\s+OnUse\s*\("))
+    if "|| !CanBeUsed(item, user)) return;" not in on_use or "if (TryApply(item, (CharacterMainControl)user) && completion == Completion.Failed) completion = Completion.Applied;" not in on_use:
+        err("1 OnUse 要在执行前复核，并按 TryApply 的实际成功回执标记完成")
+    complete = compact(body_after(usage, r"private\s+bool\s+Complete\s*\("))
+    if "if (CanBeUsed(item, user)) item.Use(user, inBaseLevel);" not in complete or "applied = completion == Completion.Applied;" not in complete:
+        err("1 完成点要复核条件、委托官方 Item.Use 并返回真实效果回执")
+    for rel, operation in ((USAGE, "module.Consumables.Use("), (TAPE, "raid.Tape("), (HORN, "raid.StartHornHorde()")):
+        apply = compact(body_after(texts[rel], r"internal\s+override\s+bool\s+TryApply\s*\("))
+        if ": BestiaryCheckedUsage" not in t[rel] or operation not in apply:
+            err("1 %s 应走统一成功回执并转接 %s" % (rel, operation))
+    bridge = compact(body_after(usage, r"internal\s+static\s+bool\s+FinishItemUse\s*\("))
+    if "if (usage != null && usage.Complete(item, user, inBaseLevel)) return true;" not in bridge or not bridge.endswith("return false;"):
+        err("1 百兽志耗材应只在 Complete 返回成功时继续执行官方扣件")
+    patch = compact(body_after(texts[FINISH], r"internal\s+static\s+IEnumerable<CodeInstruction>\s+Transpiler\s*\("))
+    if any(token not in patch for token in ("nameof(Item.Use)", "nameof(BestiaryCheckedUsage.FinishItemUse)",
+                                            "new CodeInstruction(OpCodes.Brtrue, afterUse)", "new CodeInstruction(OpCodes.Ret)")):
+        err("1 官方 CA_UseItem.OnFinish 只在回执成功时才继续原指令，失败直接返回")
 
     # 2. 唯一 owner、O(1)、不订事件、不加 Harmony
     module = t[MODULE]
@@ -248,14 +265,16 @@ def mutate(texts, raws, rel, old, new):
 PROBES = [
     ("物品不挂使用行为", ITEMS, "BestiaryConsumableUsage.Attach(item);", "{ }"),
     ("不能用也读条", USAGE, "== BestiaryUseVerdict.Use;", "!= BestiaryUseVerdict.NotMain;"),
-    ("OnUse 不再判", USAGE, "if (!CanBeUsed(item, user)) return;", ""),
+    ("OnUse 不再判", USAGE, " || !CanBeUsed(item, user)", ""),
+    ("OnUse 无论效果都成功", USAGE, "TryApply(item, (CharacterMainControl)user) && ", ""),
+    ("失败也继续官方扣件", FINISH, "new CodeInstruction(OpCodes.Brtrue, afterUse)", "new CodeInstruction(OpCodes.Br, afterUse)"),
     ("模块不关", MODULE, "            raid = null;\n            consumables.Close();", "            raid = null;"),
     ("Frame 不早返", RUNTIME, "if (!busy) return;\n            try", "try"),
     ("多了静态状态", RUNTIME, "        private bool busy, insulatedRain;", "        private static bool busy, insulatedRain;"),
     ("订了事件", RUNTIME, "            Uses++;\n            busy = true;", "            Uses++; Health.OnDead += null;\n            busy = true;"),
     ("糊泥不问免疫", MECH, "if (BestiaryWards.Immune(victim, BestiaryWard.Mud)) return;", ""),
     ("吸附不问免疫", MECH, "&& !BestiaryWards.Immune(victim, BestiaryWard.Latch)", ""),
-    ("另开一处吸附", MECH, "if (st.Mud != null) ApplyMud(victim, st.Mud, now);", "if (st.Mud != null) { latchBy = m; ApplyMud(victim, st.Mud, now); }"),
+    ("另开一处吸附", MECH, "if (st.Mud != null) ApplyMud(m, victim, st.Mud, now);", "if (st.Mud != null) { latchBy = m; ApplyMud(m, victim, st.Mud, now); }"),
     ("招式挂毒不问", EFFECTS, "if (BestiaryWards.BlocksBuff(victim, buff)) return;", ""),
     ("减速不问", EFFECTS, " || BestiaryWards.Immune(who, BestiaryWard.Slow)", ""),
     ("落雷不经桩", ABILITIES, "BestiaryWards.BoltPoint(a, new Vector3(center.x + dx, center.y, center.z + dz), warn)",

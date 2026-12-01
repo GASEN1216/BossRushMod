@@ -447,6 +447,7 @@ namespace BossRush
                 damageInfo.crit = -1;
                 damageInfo.AddElementFactor(ElementTypes.ghost, 1f);
 
+                if (damageInfo.fromWeaponItemID > 0) StormSurgeMapBuff.ApplySkill(receiver.Team, ref damageInfo);
                 receiver.Hurt(damageInfo);
 
                 if (applyCurse && curseBuff != null)

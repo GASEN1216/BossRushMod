@@ -1133,7 +1133,7 @@ namespace BossRush
             return "v1:slot:" + SavesSystem.CurrentSlot;
         }
 
-        private static bool IsDedicatedCurrentSlot()
+        internal static bool IsDedicatedCurrentSlot()
         {
             try
             {

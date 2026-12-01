@@ -98,6 +98,8 @@ namespace BossRush
     internal sealed class F3AutotestSnapshotRecord
     {
         internal string RunId, Raw, Language;
+        internal bool HasBestiary;
+        internal string BestiaryLedgerRaw, BestiarySurgeRaw;
         internal int Slot;
         internal bool RawExists, ForceNight, BufferCountsIncluded;
         internal long Money;

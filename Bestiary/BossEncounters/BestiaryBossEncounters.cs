@@ -112,10 +112,9 @@ namespace BossRush
                 Debug.Log(BestiaryData.LogPrefix + "MAP_BOSS_PRESENT id=" + site.BossId + " home=" + home + " forced=" + ForceHome);
             }
             target = scene;
-            if (!pinned)
+            if (!pinned || !BossEncounterPins.Has(site.BossId))
             {
-                pinned = true;
-                BossEncounterPins.Home(site.BossId, LabelOf(site.BossId),
+                pinned = BossEncounterPins.Home(site.BossId, LabelOf(site.BossId),
                     BossEncounterPlacement.AnchorPosition(site, anchor, player.transform.position.y), scene);
             }
             armed = true;
@@ -150,7 +149,7 @@ namespace BossRush
                 relaxed = false;
                 BossEncounterPins.Clear(site.BossId);
                 CharacterMainControl player = CharacterMainControl.Main;
-                BossEncounterPins.Home(site.BossId, LabelOf(site.BossId),
+                pinned = BossEncounterPins.Home(site.BossId, LabelOf(site.BossId),
                     BossEncounterPlacement.AnchorPosition(site, anchor, player != null ? player.transform.position.y : 0f), target);
                 ModBehaviour.DevLog("[Bestiary] " + site.BossId + " 圈心放宽后仍无合格点，换到备选圈心 #" + anchor);
             }

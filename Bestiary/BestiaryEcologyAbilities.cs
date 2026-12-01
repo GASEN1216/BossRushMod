@@ -31,7 +31,7 @@ namespace BossRush
     /// <summary>一次预警中的落招 / 一枚飞行中的抛物（池化）。</summary>
     internal sealed class BestiaryAbilityCast
     {
-        internal bool Live, FromDeath, IsLob;
+        internal bool Live, FromDeath, IsLob, Resolving;
         internal BestiaryAbility A;
         internal BestiaryMember Owner;
         internal CharacterMainControl Source, Target;
@@ -113,13 +113,14 @@ namespace BossRush
 
         private void AbilitySpawned(BestiaryMember m, float now)
         {
+            m.Team = m.Character.Team;
+            if (IsUnhatchedEgg(m)) return;
             BestiaryAbility a = abilityOf[m.FamilyIndex];
             m.Ability = a;
-            m.Team = m.Character.Team;
             if (a == null) return;
             m.AbilityReadyAt = now + BestiaryAbilityRules.FirstReadySeconds;
             if (a.Kind == BestiaryAbilityKind.Guard) RegisterGuard(m);
-            else if (a.Kind == BestiaryAbilityKind.Ambush) StartAmbush(m, a, now);
+            else if (a.Kind == BestiaryAbilityKind.Ambush && (m.Mech == null || m.Mech.Brood != BestiaryBroodKind.Egg)) StartAmbush(m, a, now);
         }
 
         /// <summary>注销或倒下：取消它正在预警的落招、收掉跟着它的区域、升回模型、摘掉加成、撤销减伤登记、收护盾。抛出去的抛物照样落地。</summary>
@@ -380,7 +381,6 @@ namespace BossRush
         {
             BestiaryAbilityCast c = AllocCast();
             if (c == null) return false;
-            c.Live = true;
             c.FromDeath = fromDeath;
             c.IsLob = false;
             c.A = a;
@@ -404,7 +404,6 @@ namespace BossRush
             BestiaryAbilityRules.LeadPoint(tp.x, tp.z, v.x, v.z, flight, out lx, out lz);
             BestiaryAbilityCast c = AllocCast();
             if (c == null) return false;
-            c.Live = true;
             c.FromDeath = false;
             c.IsLob = true;
             c.A = a;
@@ -427,22 +426,28 @@ namespace BossRush
             for (int i = 0; i < casts.Length; i++)
             {
                 if (casts[i].Live) continue;
+                casts[i].Live = true;
                 liveCasts++;
                 return casts[i];
             }
             return null;
         }
 
-        private static void CancelCast(BestiaryAbilityCast c)
+        private void CancelCast(BestiaryAbilityCast c)
         {
-            c.Live = false;
-            if (c.Telegraph != null) c.Telegraph.Cancel();
-            if (c.Lob != null) c.Lob.Cancel();
-            ClearCast(c);
+            if (!c.Live || c.Resolving) return;
+            try
+            {
+                if (c.Telegraph != null) c.Telegraph.Cancel();
+                if (c.Lob != null) c.Lob.Cancel();
+            }
+            finally { ReleaseCast(c); }
         }
 
-        private static void ClearCast(BestiaryAbilityCast c)
+        private void ReleaseCast(BestiaryAbilityCast c)
         {
+            c.Live = false;
+            liveCasts--;
             c.Telegraph = null;
             c.Lob = null;
             c.Owner = null;
@@ -454,7 +459,6 @@ namespace BossRush
         /// <summary>预警到点 / 抛物落地：落招在锁定的落点结算；区域与抛物（区域型）在落点放一块区域；照明弹叫附近同阵营的同伴。</summary>
         private void ResolveCast(BestiaryAbilityCast c, float now)
         {
-            c.Live = false;
             BestiaryAbility a = c.A;
             if (c.Lob != null) c.Lob.Land();
             if (a.Kind == BestiaryAbilityKind.Flare)
@@ -477,7 +481,6 @@ namespace BossRush
                     BestiaryHitFeel.Play(BestiaryHitScene.SplitExplodeDeath, BestiaryHitTier.Medium, c.To + Vector3.up * 0.5f, Vector3.up,
                         BestiaryHitMaterial.Flesh, null, null, null);
             }
-            ClearCast(c);
         }
 
         // ---------------- 区域与光环 ----------------
@@ -517,12 +520,15 @@ namespace BossRush
 
         private void RetireArea(BestiaryAbilityArea s, float fade)
         {
+            if (!s.Live) return;
             s.Live = false;
-            if (s.Fx != null) s.Fx.Retire(fade);
+            liveAreas--;
+            BestiaryFxField fx = s.Fx;
             s.Fx = null;
             s.Follow = null;
             s.Source = null;
             s.A = null;
+            if (fx != null) fx.Retire(fade);
         }
 
         /// <summary>光环：已经开着就不再开。一直开的光环由每秒判断在 ActiveRadius 内开、出了收；挨打才开的开到 Duration（0 表示到倒下）。</summary>
@@ -783,16 +789,15 @@ namespace BossRush
         internal void Frame(float now)
         {
             if (disposed) return;
-            if (liveCasts > 0) liveCasts = FrameCasts(now);
-            if (liveAreas > 0) liveAreas = FrameAreas(now);
+            if (liveCasts > 0) FrameCasts(now);
+            if (liveAreas > 0) FrameAreas(now);
             if (liveSlows > 0) liveSlows = FrameSlows(now);
             if (frameMembers) frameMembers = FrameMembers(now);
             if (mechFrame) mechFrame = FrameMechanics(now);
         }
 
-        private int FrameCasts(float now)
+        private void FrameCasts(float now)
         {
-            int live = 0;
             for (int i = 0; i < casts.Length; i++)
             {
                 BestiaryAbilityCast c = casts[i];
@@ -811,8 +816,12 @@ namespace BossRush
                         c.Lob.SetPosition(new Vector3(x, y, z));
                     }
                     if (c.Telegraph != null) c.Telegraph.SetProgress(p);
-                    if (now >= c.End) { ResolveCast(c, now); continue; }
-                    live++;
+                    if (now < c.End) continue;
+                    // Health.Hurt 同步触发亡语；当前条目到回调返回后才可复用。
+                    c.Resolving = true;
+                    try { ResolveCast(c, now); }
+                    finally { c.Resolving = false; }
+                    ReleaseCast(c);
                 }
                 catch (Exception e)
                 {
@@ -820,12 +829,10 @@ namespace BossRush
                     CancelCast(c);
                 }
             }
-            return live;
         }
 
-        private int FrameAreas(float now)
+        private void FrameAreas(float now)
         {
-            int live = 0;
             for (int i = 0; i < areas.Length; i++)
             {
                 BestiaryAbilityArea s = areas[i];
@@ -850,7 +857,6 @@ namespace BossRush
                         s.NextTick = now + s.A.Tick;
                         if (HitArea(s.A, s.Team, s.Source, s.FamilyDamage, s.Center, s.Radius, false, now) > 0 && s.Fx != null) s.Fx.Pulse();
                     }
-                    live++;
                 }
                 catch (Exception e)
                 {
@@ -858,7 +864,6 @@ namespace BossRush
                     RetireArea(s, 0.3f);
                 }
             }
-            return live;
         }
 
         private int FrameSlows(float now)
@@ -1005,11 +1010,11 @@ namespace BossRush
             if (a.Kind == BestiaryAbilityKind.Guard) return "needs_front_hit";
             if (a.Trigger == BestiaryAbilityTrigger.FirstHurt || a.Trigger == BestiaryAbilityTrigger.Hurt)
             {
-                int before = abilityUses[(int)a.Kind];
+                int before = m.DevAbilityUses(a.Kind);
                 m.FirstHurtUsed = false;
                 m.AbilityReadyAt = 0f;
                 AbilityHurt(m, p, true, now);
-                return abilityUses[(int)a.Kind] > before ? null : "hurt_cast_refused";
+                return m.DevAbilityUses(a.Kind) > before ? null : "hurt_cast_refused";
             }
             switch (a.Kind)
             {
@@ -1017,9 +1022,9 @@ namespace BossRush
                     return EnsureAura(m, a, now) ? null : "aura_refused";
                 case BestiaryAbilityKind.OnHit:
                     m.OnHitReadyAt = 0f;
-                    int hits = abilityUses[(int)a.Kind];
+                    int hits = m.DevAbilityUses(a.Kind);
                     ApplyOnHit(m, p, now);
-                    return abilityUses[(int)a.Kind] > hits ? null : "on_hit_refused";
+                    return m.DevAbilityUses(a.Kind) > hits ? null : "on_hit_refused";
                 case BestiaryAbilityKind.Spill:
                     if (!Spill(m, a, m.Character.transform.position, now)) return "spill_refused";
                     m.AbilityReadyAt = now + a.Cooldown;

@@ -21,10 +21,7 @@ namespace BossRush
     internal sealed partial class BestiaryRaid
     {
         private BestiaryMember windscar;
-        private int windscarStarted, windscarSpawned, windscarPin;
-
-        /// <summary>这一趟发起过几次风痕（StormSurgeRuntime 的门按它判「这一趟刷过没有」）。</summary>
-        internal int WindscarStarted { get { return windscarStarted; } }
+        private int windscarSpawned, windscarPin;
 
         /// <summary>构造时（全图共用家族并进来之后）：风痕换成本趟群系借招的副本。没有风痕（底模找不到）什么都不做。</summary>
         private static void LocalizeWindscar(List<BestiaryFamily> all, string biomeId)
@@ -40,7 +37,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 发起一只风痕（StormSurgeRuntime.Tick 在门开着时每秒调一次，直到发起成功）。返回这一次的结果：
+        /// 发起一只风痕（StormSurgeRuntime.Tick 在门开着时每秒调一次，直到实际刷出）。返回这一次的结果：
         /// spawning（已发起）/ family_not_in_raid / frozen / blocked_&lt;原因&gt; / no_player / no_point。
         /// </summary>
         internal string TrySpawnWindscar()
@@ -50,18 +47,17 @@ namespace BossRush
             for (int i = 0; i < families.Count; i++)
                 if (string.Equals(families[i].Id, StormSurgeRules.WindscarId, StringComparison.Ordinal)) { index = i; break; }
             if (index < 0) return "family_not_in_raid";
-            lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);
+            lastBlock = SpawnBlockNow();
             if (lastBlock != BestiarySpawnBlock.None) return "blocked_" + lastBlock;
             CharacterMainControl player = CharacterMainControl.Main;
             int playerScene;
-            if (player == null || !TryPlayerScene(out playerScene)) return "no_player";
+            if (player == null || !TryPlayerScene(out playerScene) || !TrySpawnPlayer(playerScene, out player)) return "no_player";
             float now = Time.time;
             Vector3 at = player.transform.position, position;
             int scene;
             BestiaryPointSource source;
             attempts++;
             if (!TryPickPoint(at, playerScene, now, out position, out scene, out source)) { lastBlock = BestiarySpawnBlock.NoPoint; return "no_point"; }
-            windscarStarted++;
             lastSpawnAt = now;
             pendingSource = source;
             Spawn(index, PickSource(index), position, scene, Facing(at, position), null, 0, default(BestiaryBroodRequest), BestiaryEventTag.Windscar);

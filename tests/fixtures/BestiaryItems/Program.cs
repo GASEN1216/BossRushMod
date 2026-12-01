@@ -30,6 +30,7 @@ internal static partial class Program
             SetTests();
             RegistryTests();
             TraitTests();
+            ConsumableUseTests();
         }
         catch (Exception e)
         {

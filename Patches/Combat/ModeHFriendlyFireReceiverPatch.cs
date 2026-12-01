@@ -32,8 +32,8 @@ namespace BossRush
             if (BestiaryBanners.IsArmed) BestiaryBanners.Apply(__instance, ref damageInfo);
             // 第四个消费者：百兽志岚潮后 Boss 技能伤害 ×2 套单次保险（Bestiary/BossEncounters），没有登记 Boss 时一次计数早返。
             if (StormSurgeMapBuff.IsArmed) StormSurgeMapBuff.Apply(__instance, ref damageInfo);
-            // 第五个消费者：百兽志群系武器特性与两件套的受击类效果（Integration/Bestiary），手里不是百兽志武器、没有标记、没穿听受击的套装时一次 bool 早返。
-            if (BestiaryWeaponTraits.IsArmed) BestiaryWeaponTraits.Apply(__instance, ref damageInfo);
+            // 第五个消费者：按这一下的武器来源、当前标记与套装受击效果判断。
+            if (BestiaryWeaponTraits.ShouldApply(damageInfo.fromWeaponItemID)) BestiaryWeaponTraits.Apply(__instance, ref damageInfo);
             if (!ModeHFriendlyFireBarrier.IsArmed) return true;
             Health health = null;
             try { health = __instance != null ? __instance.health : null; }

@@ -12,6 +12,8 @@
     <Compile Include="GuideScenarioTests.cs" />
     <Compile Include="AbilityTests.cs" />
     <Compile Include="MechanicTests.cs" />
+    <Compile Include="LostItemTests.cs" />
+    <Compile Include="LostItemStubs.cs" />
     <Compile Include="LedgerTests.cs" />
     <Compile Include="BannerTests.cs" />
     <Compile Include="StormSurgeTests.cs" />
@@ -38,6 +40,7 @@
     <Compile Include="../../../Bestiary/Body/BestiaryBodyGaits.cs" />
     <Compile Include="LairTests.cs" />
     <Compile Include="../../../Bestiary/Mechanics/BestiaryMechanicJudge.cs" />
+    <Compile Include="../../../Bestiary/Mechanics/BestiaryLostItems.cs" />
     <Compile Include="../../../Bestiary/Save/BestiarySaveData.cs" />
     <Compile Include="../../../Bestiary/Save/BestiarySaveCodec.cs" />
     <Compile Include="../../../Bestiary/Save/BestiaryLedgerRules.cs" />

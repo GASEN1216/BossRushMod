@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using Duckov.MiniMaps;
 using Duckov.Scenes;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
@@ -100,7 +101,11 @@ namespace BossRush
                 if (pins[i].Target == t) { Destroy(pins[i]); pins.RemoveAt(i); }
         }
 
-        internal bool Has(int id) { return Find(id) != null; }
+        internal bool Has(int id)
+        {
+            Pin pin = Find(id);
+            return pin != null && pin.Root != null;
+        }
 
         /// <summary>挂在这个角色身上的图钉编号（没有为 0；只读，不会新建）。</summary>
         internal int IdOn(CharacterMainControl character)
@@ -166,6 +171,11 @@ namespace BossRush
             try
             {
                 root = new GameObject("BossRush_BestiaryPin");
+                // 官方地图也把 POI 放在主场景；目标图层由 SimplePointOfInterest 的 sceneID 决定。
+                Scene? main = MultiSceneCore.MainScene;
+                if (!main.HasValue && LevelManager.Instance != null) main = LevelManager.Instance.gameObject.scene;
+                if (main.HasValue && main.Value.IsValid() && main.Value.isLoaded && root.scene != main.Value)
+                    SceneManager.MoveGameObjectToScene(root, main.Value);
                 root.transform.position = position;
                 var pin = new Pin
                 {

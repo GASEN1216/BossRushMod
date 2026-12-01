@@ -72,6 +72,10 @@ namespace BossRush
             catch (Exception) { return null; }
         }
 
+#if BOSSRUSH_DEV
+        internal static string DevSurgeLine(string npcId) { return SurgeLine(npcId); }
+#endif
+
         private static string SurgeLine(string npcId)
         {
             if (npcId == GoblinAffinityConfig.NPC_ID)

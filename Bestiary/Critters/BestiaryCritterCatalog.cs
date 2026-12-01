@@ -70,9 +70,9 @@ namespace BossRush
             }
         }
 
-        private static bool TryParseCritters(BossRushJsonValue root, BestiaryCatalogData result, out string error)
+        private static bool TryParseCritters(List<BossRushJsonValue> rows, BestiaryCatalogData result, out string error)
         {
-            foreach (BossRushJsonValue v in root.GetArray("critters"))
+            foreach (BossRushJsonValue v in rows)
             {
                 if (v == null) { error = "critters 里有空项"; return false; }
                 var critter = new BestiaryCritter

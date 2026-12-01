@@ -93,8 +93,11 @@ namespace BossRush
         internal static int ActiveShoves { get { return shoveCount; } }
         internal static int ActiveMarks { get { return markCount; } }
 
-        /// <summary>受击前缀的门：手里是百兽志武器、身上还有标记、或穿着要听受击的套装。都不是时一次判断返回。</summary>
-        internal static bool IsArmed { get { return heldTrait >= 0 || markCount > 0 || BestiaryGearSetEffects.HitSet >= 0; } }
+        /// <summary>官方弹丸保存了发射武器的 TypeID；命中时换过手持也要保留特性。</summary>
+        internal static bool ShouldApply(int weaponTypeId)
+        {
+            return markCount > 0 || BestiaryGearSetEffects.HitSet >= 0 || BestiaryItemCatalog.TraitOf(weaponTypeId) >= 0;
+        }
 
 #if BOSSRUSH_DEV
         /// <summary>全自动验收用：几率一律判中（点燃、岚染触电）；验收段结束与模块卸载时复位。几率本身由夹具 TraitTests 核。</summary>

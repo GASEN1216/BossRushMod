@@ -39,7 +39,7 @@ namespace BossRush
         private const float SpawnWaitSeconds = 20f;
         private const int MaterialEach = 20, ConsumableEach = 5;
         private static int nextFamily;
-        private static bool spawningEach;
+        private static BestiaryTestSave spawnEachSave;
 
         internal static void Build(Transform parent, ModBehaviour host, Action close, Action<string, bool> report)
         {
@@ -96,9 +96,9 @@ namespace BossRush
                     "Items go into the save, so use a test save; what doesn't fit goes to storage. Spawning only works in a normal raid, about 30 m ahead, and still respects the alive and performance caps."),
                 16, 48);
             Button(parent, L10n.T("给我全部百兽志装备（本体 + 岚染 54 件）", "Give me all Bestiary gear (54, base + storm)"), BossRushUIColors.AccentFill,
-                () => report(GiveGear(), false));
+                () => GiveForTest(GiveGear, report));
             Button(parent, L10n.T("给我材料、消耗品与蓝图", "Give me materials, consumables and blueprints"), BossRushUIColors.AccentFill,
-                () => report(GiveSupplies(), false));
+                () => GiveForTest(GiveSupplies, report));
             Button(parent, L10n.T("刷下一种家族", "Spawn the next family"), BossRushUIColors.Warning, () =>
             {
                 string message;
@@ -121,18 +121,25 @@ namespace BossRush
                         report(BestiaryTestBench.Close(host), false);
                         return;
                     }
-                    if (F3GameplayValidationRunner.IsRunning)
+                    string reason;
+                    if (BestiaryTestBench.Open(host, out reason) == null)
                     {
-                        report(L10n.T("全自动验收正在跑，先等它结束", "The auto check is running; wait for it to finish"), true);
+                        report(reason, true);
                         return;
                     }
-                    BestiaryTestBench.Open(host);
                     if (close != null) close();
                 });
         }
 
         /// <summary>上一次发东西有几种没发齐（测试台据此判通过 / 不通过）。</summary>
         internal static int LastGiveMissing;
+
+        private static void GiveForTest(Func<string> give, Action<string, bool> report)
+        {
+            string reason;
+            if (!BestiaryTestSave.CanWrite(out reason)) { report(reason, true); return; }
+            report(give(), false);
+        }
 
         internal static string GiveGear()
         {
@@ -208,6 +215,7 @@ namespace BossRush
         /// <summary>刷下一种：按本趟家族表轮着来。被上限 / 在途挡住不换下一种（下次再点还是它），这一种刷不出来（没底模、找不到走得到的点）就试下一种。</summary>
         private static bool SpawnNext(out string message)
         {
+            if (!BestiaryTestSave.CanWrite(out message)) return false;
             BestiaryRaid raid = OpenRaid(out message);
             if (raid == null) return false;
             IList<BestiaryFamily> families = raid.DevFamilies;
@@ -238,22 +246,31 @@ namespace BossRush
 
         private static bool StartSpawnEach(ModBehaviour host, out string message)
         {
+            if (!BestiaryTestSave.CanWrite(out message)) return false;
             BestiaryRaid raid = OpenRaid(out message);
             if (raid == null) return false;
-            if (spawningEach)
+            if (spawnEachSave != null && spawnEachSave.IsCurrent)
             {
                 message = L10n.T("上一轮还在刷", "The previous round is still spawning");
                 return false;
             }
-            spawningEach = true;
-            host.StartCoroutine(SpawnEachRoutine(raid));
+            var testSave = new BestiaryTestSave(host);
+            spawnEachSave = testSave;
+            try { host.StartCoroutine(SpawnEachRoutine(raid, testSave)); }
+            catch
+            {
+                testSave.Dispose();
+                spawnEachSave = null;
+                message = L10n.T("未能启动逐种刷怪。", "Could not start spawning one of each family.");
+                return false;
+            }
             message = L10n.T("开始逐个刷本图 ", "Spawning one of each of the ") + raid.DevFamilies.Count
                 + L10n.T(" 种家族，结果弹在屏幕下方", " families here; the result pops up at the bottom of the screen");
             return true;
         }
 
         /// <summary>各刷一只：逐个发起、等上一只真的造出来（存活 + 倒下数涨了）再刷下一只；被上限挡住就停，在途就等。</summary>
-        private static IEnumerator SpawnEachRoutine(BestiaryRaid raid)
+        private static IEnumerator SpawnEachRoutine(BestiaryRaid raid, BestiaryTestSave testSave)
         {
             var made = new List<string>();
             var skipped = new List<string>();
@@ -269,8 +286,15 @@ namespace BossRush
                     int before = alive + dead;
                     float until = Time.realtimeSinceStartup + SpawnWaitSeconds;
                     string why;
-                    while ((why = raid.DevSpawnFamily(family.Id, SpawnMeters)) == "blocked_InFlight" && Time.realtimeSinceStartup < until)
+                    do
+                    {
+                        string gate;
+                        if (!testSave.IsCurrent || !BestiaryTestSave.CanWrite(out gate)) yield break;
+                        why = raid.DevSpawnFamily(family.Id, SpawnMeters);
+                        if (why != "blocked_InFlight" || Time.realtimeSinceStartup >= until) break;
                         yield return new WaitForSecondsRealtime(0.5f);
+                    }
+                    while (true);
                     if (why != null)
                     {
                         if (why.StartsWith("blocked_", StringComparison.Ordinal) || why == "raid_closed" || why == "no_player_scene")
@@ -279,19 +303,21 @@ namespace BossRush
                             skipped.Add(FamilyName(family) + ":" + why);
                         continue;
                     }
-                    while (Time.realtimeSinceStartup < until)
+                    while (testSave.IsCurrent && Time.realtimeSinceStartup < until)
                     {
                         raid.DevCountFamily(i, out alive, out dead);
                         if (alive + dead > before) break;
                         yield return null;
                     }
+                    if (!testSave.IsCurrent) yield break;
                     if (alive + dead > before) made.Add(FamilyName(family));
                     else skipped.Add(FamilyName(family) + ":not_created_within_" + SpawnWaitSeconds + "s");
                 }
             }
             finally
             {
-                spawningEach = false;
+                testSave.Dispose();
+                if (ReferenceEquals(spawnEachSave, testSave)) spawnEachSave = null;
             }
             string text = L10n.T("百兽志各刷一只：刷出 ", "Bestiary spawn each: made ") + made.Count
                 + (skipped.Count > 0 ? L10n.T("，跳过 ", ", skipped ") + string.Join("、", skipped.ToArray()) : "")

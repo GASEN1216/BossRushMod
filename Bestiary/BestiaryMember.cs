@@ -98,6 +98,18 @@ namespace BossRush
         /// <summary>这一次扑击用的招式：冲锋走法借扑击管线时不是 Ability。FrameRush 读它，空了退回 Ability。</summary>
         internal BestiaryAbility RushAbility;
 
+#if BOSSRUSH_DEV
+        private readonly int[] devAbilityUses = new int[(int)BestiaryAbilityKind.Spill + 1];
+        private readonly int[] devMechanicUses = new int[(int)BestiaryMechanic.Thief + 1];
+        internal bool DevDeathObserved, DevDropEligible, DevDropRolled;
+        internal int DevExpectedDropStacks, DevDroppedStacks;
+
+        internal int DevAbilityUses(BestiaryAbilityKind kind) { return devAbilityUses[(int)kind]; }
+        internal int DevMechanicUses(BestiaryMechanic kind) { return devMechanicUses[(int)kind]; }
+        internal void DevRecordAbility(BestiaryAbilityKind kind) { devAbilityUses[(int)kind]++; }
+        internal void DevRecordMechanic(BestiaryMechanic kind) { devMechanicUses[(int)kind]++; }
+#endif
+
         private Health subscribedHealth;
         private UnityAction<DamageInfo> hurtHandler, deadHandler;
         private Func<DamageInfo, float> guardScaler;

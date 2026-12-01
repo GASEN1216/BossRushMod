@@ -40,6 +40,13 @@ namespace BossRush
             BossRushItemIds.SkyIslandCloudmossVeil, BossRushItemIds.SkyIslandGnatZapper, BossRushItemIds.SkyIslandSmokeFan,
         };
 
+        private static IEnumerable<int> AutotestSnapshotItemIds(AutotestSnapshot snapshot)
+        {
+            foreach (int id in AutotestLedgerTypeIds) yield return id;
+            if (snapshot.HasBestiary)
+                for (int id = BestiaryItemIds.First; id <= BestiaryItemIds.Last; id++) yield return id;
+        }
+
         private sealed class AutotestSnapshot
         {
             internal string RunId;
@@ -54,6 +61,8 @@ namespace BossRush
             internal bool ForceNight;
             internal float TimeScale;
             internal bool BufferCountsIncluded;
+            internal bool HasBestiary;
+            internal string BestiaryLedgerRaw, BestiarySurgeRaw;
         }
 
         /// <summary>崩溃恢复进行中：写入门在没有运行中验收时也放行（仍要求专用测试档）。</summary>
@@ -99,8 +108,11 @@ namespace BossRush
                     reason = "story_record_unreadable_refuse_to_stage";
                     return false;
                 }
+                snapshot.HasBestiary = _autotest.IncludeBestiarySnapshot;
+                if (snapshot.HasBestiary
+                    && !BestiaryLedger.DevCaptureAutotestRaw(out snapshot.BestiaryLedgerRaw, out snapshot.BestiarySurgeRaw, out reason)) return false;
                 snapshot.OfficialUnlocked.AddRange(CollectOfficialSkyNotes());
-                foreach (int typeId in AutotestLedgerTypeIds)
+                foreach (int typeId in AutotestSnapshotItemIds(snapshot))
                 {
                     string where;
                     snapshot.Items[typeId] = CountOwnedItems(typeId, out where);
@@ -144,7 +156,8 @@ namespace BossRush
             {
                 RunId = snapshot.RunId, Slot = snapshot.Slot, RawExists = snapshot.RawExists, Raw = snapshot.Raw, Money = snapshot.Money,
                 Language = snapshot.Language.ToString(), ForceNight = snapshot.ForceNight, TimeScale = snapshot.TimeScale,
-                BufferCountsIncluded = snapshot.BufferCountsIncluded
+                BufferCountsIncluded = snapshot.BufferCountsIncluded,
+                HasBestiary = snapshot.HasBestiary, BestiaryLedgerRaw = snapshot.BestiaryLedgerRaw, BestiarySurgeRaw = snapshot.BestiarySurgeRaw
             };
             record.OfficialUnlocked.AddRange(snapshot.OfficialUnlocked);
             foreach (KeyValuePair<int, int> pair in snapshot.Items) record.Items[pair.Key] = pair.Value;
@@ -160,7 +173,8 @@ namespace BossRush
             {
                 RunId = record.RunId, Slot = record.Slot, RawExists = record.RawExists, Raw = record.Raw, Data = data,
                 Money = record.Money, ForceNight = record.ForceNight, TimeScale = record.TimeScale,
-                BufferCountsIncluded = record.BufferCountsIncluded
+                BufferCountsIncluded = record.BufferCountsIncluded,
+                HasBestiary = record.HasBestiary, BestiaryLedgerRaw = record.BestiaryLedgerRaw, BestiarySurgeRaw = record.BestiarySurgeRaw
             };
             try { snapshot.Language = (SystemLanguage)Enum.Parse(typeof(SystemLanguage), string.IsNullOrEmpty(record.Language) ? "Unknown" : record.Language, false); }
             catch (Exception) { snapshot.Language = LocalizationManager.CurrentLanguage; }
@@ -578,12 +592,12 @@ namespace BossRush
             string gate;
             if (!AutotestWriteAllowed(out gate)) return "not_allowed:" + gate;
             var parts = new List<string>();
-            foreach (int typeId in AutotestLedgerTypeIds)
+            foreach (int typeId in AutotestSnapshotItemIds(snapshot))
             {
                 string where;
                 int now = CountOwnedItems(typeId, out where);
                 int before;
-                snapshot.Items.TryGetValue(typeId, out before);
+                if (!snapshot.Items.TryGetValue(typeId, out before)) continue;
                 int target = AutotestReclaimTarget(typeId, before);
                 if (now == target) continue;
                 if (now < target)
@@ -608,18 +622,24 @@ namespace BossRush
                     CharacterMainControl.Main == null || CharacterMainControl.Main.CharacterItem == null ||
                     PlayerStorage.Inventory == null || PlayerStorageBuffer.Instance == null) return false;
                 // 旧快照没有记录缓冲区基线，不能把原有待收取物误当成验收奖励删除。
-                foreach (int typeId in AutotestLedgerTypeIds)
+                foreach (int typeId in AutotestSnapshotItemIds(snapshot))
                 {
+                    if (!snapshot.Items.ContainsKey(typeId))
+                    {
+                        if (snapshot.HasBestiary) { detail = "snapshot_item_baseline_missing:" + typeId; return false; }
+                        continue;
+                    }
                     int buffered = CountBufferedItems(typeId);
                     if (!snapshot.BufferCountsIncluded && buffered > 0)
                     { detail = "legacy_snapshot_buffer_baseline_missing:" + typeId; return false; }
                 }
                 detail = ReclaimAutotestItems(snapshot);
                 bool matches = true;
-                foreach (int typeId in AutotestLedgerTypeIds)
+                foreach (int typeId in AutotestSnapshotItemIds(snapshot))
                 {
                     string where;
-                    int before; snapshot.Items.TryGetValue(typeId, out before);
+                    int before;
+                    if (!snapshot.Items.TryGetValue(typeId, out before)) continue;
                     int target = AutotestReclaimTarget(typeId, before);
                     int after = CountOwnedItems(typeId, out where);
                     detail += ";verified_" + typeId + "=" + after + "/" + target;
@@ -741,8 +761,15 @@ namespace BossRush
 
         #region 崩溃恢复
 
+        /// <summary>官方重设存档后重新检查快照，恢复同一编号的备份也会发出这个通知。</summary>
+        private void InvalidateAutotestRecoverySlot()
+        {
+            _autotestRecoveryCheckedSlot = int.MinValue;
+            _autotestRecoveryRetryAt = 0f;
+        }
+
         /// <summary>
-        /// 回到基地、没有验收在跑时每个槽检查一次：存档里还有没清的快照键，说明上一轮在还原之前中断（崩溃、强退、宿主销毁），
+        /// 回到基地、没有验收在跑时每份载入的存档只查一次：存档里还有没清的快照键，说明上一轮在还原之前中断（崩溃、强退、宿主销毁），
         /// 按它把剧情写回、收回多出来的岛上物品、复位语言与强制夜里。
         /// </summary>
         private void RecoverInterruptedAutotestIfNeeded()
@@ -762,10 +789,17 @@ namespace BossRush
                 _autotestRecoveryCheckedSlot = int.MinValue;
                 _autotestRecoveryRetryAt = Time.unscaledTime + 5f;
             }
-            string nextStatus = ok ? "检测到上一轮全自动验收中断，已按快照还原测试档天空岛剧情" : "上一轮全自动验收的快照还原失败：" + detail;
+            string nextStatus = ok ? "检测到上一轮全自动验收中断，已按快照还原测试档数据" : "上一轮全自动验收的快照还原失败：" + detail;
             if (_status != nextStatus)
                 UnityEngine.Debug.Log("[BossRushValidation] AUTOTEST_RECOVERY | " + (ok ? "PASS" : "FAIL") + " | " + detail);
             _status = nextStatus;
+        }
+
+        private static bool RestoreBestiaryAutotestSave(AutotestSnapshot snapshot, out string detail)
+        {
+            detail = "bestiary_not_in_snapshot";
+            return snapshot == null || !snapshot.HasBestiary
+                || BestiaryLedger.DevRestoreAutotestRaw(snapshot.BestiaryLedgerRaw, snapshot.BestiarySurgeRaw, out detail);
         }
 
         private bool TryRecoverAutotestSnapshot(out string detail)
@@ -789,8 +823,10 @@ namespace BossRush
                     if (!TryReclaimAutotestItems(snapshot, out items)) { detail = "items_pending:" + items; return false; }
                     if (!SameAutotestLanguage(LocalizationManager.CurrentLanguage, snapshot.Language)) LocalizationManager.SetLanguage(snapshot.Language);
                     SkyIslandNight.DevForceNight = snapshot.ForceNight;
+                    string bestiary;
+                    if (!RestoreBestiaryAutotestSave(snapshot, out bestiary)) { detail = bestiary; return false; }
                     if (!ClearAutotestSnapshotKey()) { detail = "snapshot_clear_failed"; return false; }
-                    detail = "recovered_run=" + snapshot.RunId + "," + restore + ",items=" + items;
+                    detail = "recovered_run=" + snapshot.RunId + "," + restore + ",items=" + items + "," + bestiary;
                     return true;
                 }
                 finally { _autotestRecovering = false; }

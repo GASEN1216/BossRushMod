@@ -83,7 +83,7 @@ namespace BossRush
         {
             if (bossId == MapBossIds.EclipseBloom) return afterFlip ? ConsolationCrystals : 0;
             if (!HasExclusiveTable(bossId)) return 0;
-            return outcome == MapBossLootOutcome.Exclusive && delivered ? 0 : ConsolationCrystals;
+            return Records(outcome, delivered) ? 0 : ConsolationCrystals;
         }
 
         /// <summary>

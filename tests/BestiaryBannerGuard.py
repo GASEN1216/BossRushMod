@@ -8,8 +8,7 @@
    DealtScale / TakenScale 只回这两个常量或 1；判据文件不引用 UnityEngine。
 2. 只认合计击杀：Bestiary/Banner/ 里击杀只经 BestiaryLedgerRules.Kills（存档里本来就是本体 + 岚染合计），不读 StormKills、
    不直读 .Kills[ ；Rebuild 与 IssueOne 都按 BestiaryLedgerRules.Kills(d, id) 判 IsLit / ShouldIssue。
-3. 只发一次：全编译清单里 MarkBannerIssued 的调用只在 BestiaryBanners.IssueOne 一处；IssueOne 里先造物品，再
-   `if (!BestiaryLedger.MarkBannerIssued(id))`（分支里 Discard(item) 并 return），之后才 Deliver；Deliver 只在这里调；
+3. 只发一次：基地里造物品、用唯一的 TryIssueBanner 事务入口，官方收据确认交付后同批保存资产与领取标记，失败回滚。
    交给玩家（SendToPlayerCharacter / SendToPlayerStorage）只在 Deliver 里。
 4. 加成走现有伤害管线：BestiaryBanners.Apply 只在 DamageReceiver.Hurt 前缀 ModeHFriendlyFireReceiverPatch 里调一次，
    并在 Mode H 早返之前；招式伤害在 BestiaryEcologyAbilityEffects.HitOne 里乘 TakenScale(source) 一次，在 Hurt 之前；
@@ -75,10 +74,10 @@ CALLERS = {
 # 好感系统里会改分数 / 记送礼的入口：旗帜不直接碰，送礼只走 NPCGiftSystem
 AFFINITY_WRITES = ["AddPoints", "SetPoints", "RecordGiftGiven", "SetLastGiftDay", "RegisterNPC"]
 # BestiaryBanners 的静态状态与会改状态的方法：页签读的 ThresholdOf / ProgressLine 一样都不能碰
-STATIC_STATE = ["families", "thresholds", "lit", "armed", "seen", "pending", "blockedOn", "giftsRegistered",
+STATIC_STATE = ["families", "thresholds", "lit", "armed", "seen", "pending", "giftsRegistered",
                 "addedDingdang", "addedYuZhi", "DevIssued", "DevLastIssued", "DevLastStored"]
-MUTATORS = ["Tick", "EnsureFamilies", "Rebuild", "IssueOne", "Deliver", "Discard", "RegisterGifts", "AddLiked",
-            "RemoveLiked", "ResetStaticCaches", "DevInvalidate", "MarkBannerIssued"]
+MUTATORS = ["Tick", "EnsureFamilies", "Rebuild", "IssueOne", "NotifyIssued", "RegisterGifts", "AddLiked",
+            "RemoveLiked", "ResetStaticCaches", "DevInvalidate", "TryIssueBanner"]
 HOT_FORBIDDEN = ["new ", '"', "DevLog", "Debug.", "FindObject", "GetComponents", "GetComponentIn", "Resources.",
                  "foreach", "for (", ".Where(", ".Any(", "ToString("]
 
@@ -214,23 +213,28 @@ def check_banners(banners):
     if "BestiaryBannerRules.ShouldIssue(BestiaryLedgerRules.Kills(d, id), thresholds[i], d.BannersIssued.Contains(id))" not in issue:
         err("2 IssueOne 要按 BestiaryLedgerRules.Kills(d, id) 与已发集合判 ShouldIssue")
     make = issue.find("ItemAssetsCollection.InstantiateSync(")
-    mark = issue.find("if (!BestiaryLedger.MarkBannerIssued(id))")
-    deliver = issue.find("Deliver(item, id);")
-    if make < 0 or mark < 0 or deliver < 0 or not (make < mark < deliver):
-        err("3 IssueOne 必须先造物品、再 MarkBannerIssued、记上了才 Deliver")
-    elif not re.match(r"\s*\{\s*Discard\(item\);[^}]*\breturn;\s*\}", issue[mark + len("if (!BestiaryLedger.MarkBannerIssued(id))"):]):
-        err("3 MarkBannerIssued 记不上时要 Discard(item) 并 return，不发")
-    if issue.count("Deliver(") != 1:
-        err("3 IssueOne 里 Deliver 只调一次")
-    if len(re.findall(r"(?<!void )\bDeliver\(", banners)) != 1:
-        err("3 Deliver 只能在 IssueOne 里调")
-    deliver_body = body_after(banners, r"static void Deliver\(Item item, string familyId\)", "BestiaryBanners.Deliver")
-    for send in ("SendToPlayerCharacter", "SendToPlayerStorage"):
-        if banners.count(send) != deliver_body.count(send) or deliver_body.count(send) != 1:
-            err("3 " + send + " 只能在 Deliver 里调一次")
+    issue_at = issue.find("if (BestiaryLedger.TryIssueBanner(id, item, out stored)) NotifyIssued(id, name, stored);")
+    if make < 0 or issue_at <= make or "finally { SkyIslandInventoryTransaction.DestroyUnowned(item); }" not in issue:
+        err("3 IssueOne 先造实物，事务成功才提示，并清理失败未投递的物品")
+    if issue.count("TryIssueBanner(") != 1 or issue.count("NotifyIssued(") != 1:
+        err("3 IssueOne 恰有一次 TryIssueBanner 和一次成功提示")
+    ledger = read(ROOT / "Bestiary/Save/BestiaryLedger.cs")
+    transaction = compact(body_after(ledger, r"static bool TryIssueBanner\(", "BestiaryLedger.TryIssueBanner"))
+    ordered = ["issuingBanner = true;", "bannerAssetCollector = OfficialQuestItems.AssetCollector(false);",
+               "OfficialQuestItems.TryGive(", "if (SavesSystem.CurrentSlot != slot || !ReferenceEquals(before, store.Current) || !issuingBanner) return false;",
+               "store.Store(next)", "engine.RequestFlush(out error, true)", "delivery.Commit();"]
+    offsets = [transaction.find(token) for token in ordered]
+    if -1 in offsets or offsets != sorted(offsets):
+        err("3 TryIssueBanner 冻结采集、领取收据确认后才提交，物理保存后才释放收据")
+    if "delivery.Dispose();" not in transaction or "failedBannerWrite = checkpoint; RestoreFailedBannerWrite();" not in transaction:
+        err("3 TryIssueBanner 失败撤回投递与缓存")
+    collect = compact(body_after(ledger, r"static bool BeforeCollectLedger\(", "BestiaryLedger.BeforeCollectLedger"))
+    if collect.strip() != "return !issuingBanner && RestoreFailedBannerWrite();":
+        err("3 官方采集必须等旗帜事务完成并恢复缓存")
+    deliver_body = body_after(banners, r"static void NotifyIssued\(", "BestiaryBanners.NotifyIssued")
     for key in ("BestiaryLocalization.NoticeBannerEarned", "BestiaryLocalization.NoticeBannerStored"):
         if key not in deliver_body:
-            err("8 Deliver 的提示要用 " + key)
+            err("8 NotifyIssued 的提示要用 " + key)
 
     if re.search(r"\b(1\.15f?|0\.90?f)\b", banners):
         err("4 BestiaryBanners 不写倍率字面量，倍率只来自 BestiaryBannerRules")
@@ -299,7 +303,7 @@ def check_callers(sources):
         if not path.exists() or rel.startswith("Bestiary/Banner/"):
             continue
         code = read(path)
-        marks += len(re.findall(r"(?<!bool )\bMarkBannerIssued\(", code))
+        marks += len(re.findall(r"(?<!bool )\bTryIssueBanner\(", code))
         members = set(re.findall(r"\bBestiaryBanners\.(\w+)", code))
         if not members:
             continue
@@ -310,10 +314,10 @@ def check_callers(sources):
         elif not dev_wrapped(code):
             err("6 " + rel + " 不在旗帜的调用方名单里，却用了 BestiaryBanners." + ", ".join(sorted(members)))
     if marks != 0:
-        err("3 MarkBannerIssued 只能由 BestiaryBanners.IssueOne 调（别处出现 " + str(marks) + " 次）")
+        err("3 TryIssueBanner 只能由 BestiaryBanners.IssueOne 调（别处出现 " + str(marks) + " 次）")
     banners = read(BANNERS)
-    if len(re.findall(r"\bMarkBannerIssued\(", banners)) != 1:
-        err("3 BestiaryBanners 里 MarkBannerIssued 只调一次")
+    if len(re.findall(r"\bTryIssueBanner\(", banners)) != 1:
+        err("3 BestiaryBanners 里 TryIssueBanner 只调一次")
 
     receiver = compact(read(RECEIVER))
     line = "if (BestiaryBanners.IsArmed) BestiaryBanners.Apply(__instance, ref damageInfo);"
@@ -338,8 +342,8 @@ def check_callers(sources):
 
     module = read(MODULE)
     tick = compact(body_after(module, r"\bvoid Tick\(", "BestiaryRuntimeModule.Tick"))
-    if tick.count("BestiaryBanners.Tick(") != 1:
-        err("7 BestiaryRuntimeModule.Tick 要每秒调一次 BestiaryBanners.Tick")
+    if tick.count("BestiaryBanners.Tick(level.IsBaseLevel);") != 1 or tick.count("BestiaryBanners.Tick(") != 1:
+        err("7 BestiaryRuntimeModule.Tick 每秒更新旗帜，只在基地允许发放实物")
     destroy = compact(body_after(module, r"\bvoid OnDestroy\(", "BestiaryRuntimeModule.OnDestroy"))
     if destroy.count("BestiaryBanners.ResetStaticCaches();") != 1:
         err("7 BestiaryRuntimeModule.OnDestroy 要调 BestiaryBanners.ResetStaticCaches")

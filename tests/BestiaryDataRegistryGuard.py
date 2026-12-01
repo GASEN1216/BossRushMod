@@ -237,8 +237,8 @@ def main():
     data_src = clean_source(read("Bestiary/BestiaryData.cs"))
     if "JsonDataRegistry.TryReadDataFile(BestiaryCatalog.DataFile" not in data_src:
         errors.append("BestiaryData 必须经 JsonDataRegistry.TryReadDataFile 读取数据表")
-    if "BestiaryCatalog.BuiltIn()" not in data_src:
-        errors.append("BestiaryData 读取失败时必须退回 BestiaryCatalog.BuiltIn()")
+    if not re.search(r"BestiaryCatalogData\s+data\s*=\s*BestiaryCatalog\.LoadOrFallback\(json,\s*out\s+error\);", data_src):
+        errors.append("BestiaryData 必须走 BestiaryCatalog.LoadOrFallback（与执行回归共用真实兜底入口）")
     for rel in sorted((ROOT / "Bestiary").rglob("*.cs")):
         src = clean_source(rel.read_text(encoding="utf-8-sig"))
         for banned in ("File.ReadAllText", "JsonUtility.", "SimpleJson"):

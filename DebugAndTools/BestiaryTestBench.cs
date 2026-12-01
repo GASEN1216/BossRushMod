@@ -22,6 +22,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using Saves;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -86,6 +89,43 @@ namespace BossRush
         internal Func<BenchPage> Open;
     }
 
+    /// <summary>手动可写测试期间，换槽或重载同一编号的存档都会结束原会话。</summary>
+    internal sealed class BestiaryTestSave : IDisposable
+    {
+        private readonly int slot = SavesSystem.CurrentSlot;
+        private readonly CancellationTokenRegistration ownerDestroyed;
+        private bool subscribed;
+
+        internal BestiaryTestSave(MonoBehaviour owner)
+        {
+            SavesSystem.OnSetFile += OnSetFile;
+            subscribed = true;
+            ownerDestroyed = owner.GetCancellationTokenOnDestroy().Register(Dispose);
+        }
+
+        internal bool IsCurrent { get { return subscribed && SavesSystem.CurrentSlot == slot; } }
+
+        internal static bool CanWrite(out string reason)
+        {
+            reason = null;
+            if (F3GameplayValidationRunner.HasActiveSession)
+                reason = L10n.T("全自动验收正在运行。", "Automatic validation is running.");
+            else if (!F3GameplayValidationRunner.IsDedicatedCurrentSlot())
+                reason = L10n.T("请先在基地的玩法验收页将当前槽标记为专用测试档。", "Mark this slot as a test save on the validation page at the base first.");
+            return reason == null;
+        }
+
+        private void OnSetFile() { Dispose(); }
+
+        public void Dispose()
+        {
+            if (!subscribed) return;
+            subscribed = false;
+            SavesSystem.OnSetFile -= OnSetFile;
+            ownerDestroyed.Dispose();
+        }
+    }
+
     internal sealed class BestiaryTestBench : MonoBehaviour
     {
         private const float PanelWidth = 380f, PanelTop = 64f, PanelBottom = 64f;
@@ -99,6 +139,7 @@ namespace BossRush
         private static readonly string DimHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
 
         private ModBehaviour host;
+        private BestiaryTestSave testSave;
         private GameObject root, panelGo, tabGo, inputBlocker, eyesBar;
         private Canvas canvas;
         private CanvasGroup panelGroup;
@@ -129,17 +170,33 @@ namespace BossRush
             return owner != null ? owner.GetComponent<BestiaryTestBench>() : null;
         }
 
-        internal static BestiaryTestBench Open(ModBehaviour owner)
+        internal static BestiaryTestBench Open(ModBehaviour owner, out string reason)
         {
-            if (owner == null) return null;
+            if (!BestiaryTestSave.CanWrite(out reason)) return null;
+            if (owner == null)
+            {
+                reason = L10n.T("测试台宿主尚未就绪。", "The test bench host is unavailable.");
+                return null;
+            }
             BestiaryTestBench bench = Find(owner);
             if (bench != null) return bench;
             bench = owner.gameObject.AddComponent<BestiaryTestBench>();
             bench.host = owner;
-            bench.BuildUi();
-            bench.OpenLog();
-            bench.Push(BestiaryTestBenchCases.Home(bench));
-            return bench;
+            bench.testSave = new BestiaryTestSave(bench);
+            try
+            {
+                bench.BuildUi();
+                bench.OpenLog();
+                bench.Push(BestiaryTestBenchCases.Home(bench));
+                return bench;
+            }
+            catch (Exception e)
+            {
+                bench.Stop();
+                reason = L10n.T("无法打开测试台。", "The test bench failed to open.");
+                Debug.LogWarning(BestiaryData.LogPrefix + reason + " " + e.Message);
+                return null;
+            }
         }
 
         internal static string Close(ModBehaviour owner)
@@ -147,11 +204,28 @@ namespace BossRush
             BestiaryTestBench bench = Find(owner);
             if (bench == null) return null;
             string summary = bench.SummaryLine();
-            Destroy(bench);
+            bench.Stop();
             return summary;
         }
 
         internal ModBehaviour Host { get { return host; } }
+        internal bool OwnsTestSave { get { return host != null && testSave != null && testSave.IsCurrent; } }
+
+        internal bool CanWrite(out string reason)
+        {
+            if (!OwnsTestSave)
+            {
+                reason = L10n.T("原测试档已更换，操作已停止。", "The original test save changed. The action stopped.");
+                return false;
+            }
+            return BestiaryTestSave.CanWrite(out reason);
+        }
+
+        private void Stop()
+        {
+            if (testSave != null) testSave.Dispose();
+            Destroy(this);
+        }
 
         /// <summary>测试项改了 Dev 开关时登记怎么还原；关面板、销毁时倒序执行。</summary>
         internal void AddRestore(Action restore)
@@ -163,7 +237,7 @@ namespace BossRush
 
         private void Update()
         {
-            if (host == null || root == null) { Destroy(this); return; }
+            if (root == null || !OwnsTestSave) { Stop(); return; }
             bool visible = !BossRushUI.IsOfficialHudHidden() && !BossRushUI.IsGamePaused();
             canvas.enabled = visible;
             bool over = visible && PointerOver();
@@ -202,6 +276,7 @@ namespace BossRush
 
         private void OnDestroy()
         {
+            if (testSave != null) testSave.Dispose();
             for (int i = restores.Count - 1; i >= 0; i--)
             {
                 try { restores[i](); }
@@ -220,6 +295,8 @@ namespace BossRush
         private void Run(BenchCase c)
         {
             if (c == null) return;
+            string why;
+            if (!CanWrite(out why)) { queue.Clear(); Note(why); return; }
             if (current != null)
             {
                 Note(L10n.T("上一项还没判完：", "Previous item not judged yet: ") + Label(current.Case));
@@ -227,7 +304,6 @@ namespace BossRush
             }
             known[c.Id] = c;
             BenchRun run = new BenchRun { Case = c, StartedAt = Time.time };
-            string why;
             try { why = c.Start != null ? c.Start(run) : null; }
             catch (Exception e) { why = "起跑抛错：" + e.GetType().Name + " " + e.Message; }
             Line("BENCH_RUN " + c.Id + " judge=" + c.Judge + (why != null ? " start_failed=" + why : string.Empty));
@@ -247,6 +323,8 @@ namespace BossRush
         {
             BenchRun run = current;
             if (run == null || run.Case.Probe == null || GetMark(run.Case.Id) == BenchMark.WaitingEyes) return;
+            string why;
+            if (!CanWrite(out why)) { Note(why); Stop(); return; }
             BenchProbe probe;
             try { probe = run.Case.Probe(run); }
             catch (Exception e) { probe = BenchProbe.Fail("判定抛错：" + e.GetType().Name + " " + e.Message); }
@@ -277,7 +355,7 @@ namespace BossRush
         private void JudgeByHand(bool pass)
         {
             BenchRun run = current;
-            if (run == null) return;
+            if (run == null || !OwnsTestSave) return;
             current = null;
             eyesBar.SetActive(false);
             Record(run.Case, pass ? BenchMark.Pass : BenchMark.Fail, pass ? "人工判通过" : "人工判不通过", true);

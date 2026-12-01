@@ -278,8 +278,8 @@ namespace BossRush
             Vector3 origin = eyeOrigin;
             // canHurtSelf=false：官方默认 true 时 selfTeam=Teams.all，风眼中心的一切都会被判定为敌人。
             // 震屏 0.8（VB-21 / VB-23：旧值 0 把官方震屏关了）；噬风是真的风暴炸开，留官方火球。
-            LevelManager.Instance.ExplosionManager.CreateExplosion(
-                origin, RadiusForWave(wave), damage, ExplosionFxTypes.normal, SkyIslandImpactFx.StormShake, false);
+            StormSurgeMapBuff.CreateSkillExplosion(LevelManager.Instance.ExplosionManager,
+                origin, RadiusForWave(wave), damage, ExplosionFxTypes.normal, SkyIslandImpactFx.StormShake);
             // 每一波都在原地放一圈余波（先闪、再扩散淡出）+ 48 颗圈沿扬尘：圆心那颗固定大小的火球读不出 7–10 m 的范围。
             SkyIslandImpactFx.Play(boss.transform.parent, origin, RadiusForWave(wave), RingTint, 48);
         }

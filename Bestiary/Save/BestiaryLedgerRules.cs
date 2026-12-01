@@ -126,10 +126,15 @@ namespace BossRush
         /// <summary>记下今天成功发了专属掉落（掷了没出不调）。同一天第二次返回 false。</summary>
         internal static bool RecordMapBossReward(BestiarySaveData d, string bossId, int day)
         {
-            if (d == null || !BestiarySaveCodec.ValidKey(bossId) || day < 0 || MapBossRewardedOn(d, bossId, day)) return false;
-            if (!d.MapBossRewardDay.ContainsKey(bossId) && d.MapBossRewardDay.Count >= BestiarySaveCodec.MaxKeys) return false;
+            if (!CanRecordMapBossReward(d, bossId, day)) return false;
             d.MapBossRewardDay[bossId] = day;
             return true;
+        }
+
+        internal static bool CanRecordMapBossReward(BestiarySaveData d, string bossId, int day)
+        {
+            return d != null && BestiarySaveCodec.ValidKey(bossId) && day >= 0 && !MapBossRewardedOn(d, bossId, day)
+                && (d.MapBossRewardDay.ContainsKey(bossId) || d.MapBossRewardDay.Count < BestiarySaveCodec.MaxKeys);
         }
 
         /// <summary>世界阶段 0 → 1。已经是 1、参数不对都返回 false。没有反方向的方法。</summary>

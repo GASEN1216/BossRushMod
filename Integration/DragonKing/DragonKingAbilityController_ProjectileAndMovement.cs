@@ -154,6 +154,7 @@ namespace BossRush
                 dmgInfo.damageNormal = Vector3.up;
                 // 添加火元素伤害，让原版受伤系统显示伤害数字
                 dmgInfo.AddElementFactor(ElementTypes.fire, 1f);
+                StormSurgeMapBuff.ApplySkill(playerCharacter.Team, ref dmgInfo);
                 playerCharacter.Health.Hurt(dmgInfo);
 
                 // 检测目标是否被这次伤害杀死

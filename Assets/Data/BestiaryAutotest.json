@@ -2537,7 +2537,7 @@
     },
     {
       "id": "BEST_AUTO_P4_LIGHT",
-      "title": "打倒一只金羽鸭到门槛：点亮、记已发、背包多一面旗；再打倒一只不再发",
+      "title": "打倒一只金羽鸭到门槛：出击中点亮并生效，再打倒一只；旗帜等回基地再发",
       "stage": "p4_banner",
       "location": "零号区",
       "class": "auto",
@@ -2585,15 +2585,16 @@
     },
     {
       "id": "BEST_AUTO_P4_RECLAIM",
-      "title": "收回本段发出的金羽鸭旗",
+      "title": "回基地后金羽鸭旗只发一面并写入统计，再收回本段测试物",
       "stage": "p4_banner",
       "location": "零号区",
       "class": "auto",
-      "budget": 30,
+      "budget": 120,
       "checklist": [
         "M_BESTIARY_41"
       ],
       "actions": [
+        "return_base",
         "p4_banner_reclaim:gz_golden_duck"
       ]
     },
@@ -2730,15 +2731,17 @@
     },
     {
       "id": "BEST_AUTO_Z_NEWS",
-      "title": "岚潮刚翻转：翻转日记成今天的日报期号（明天日报头条选岚潮稿）；叮当、羽织、阿稳和其他 NPC 问候时各说自己那句岚潮见闻，不说传闻",
+      "title": "回基地核实叮当、羽织与阿稳的官方对话气泡。当期报道翻转日时，打开日报核头条",
       "stage": "p6_surge",
-      "location": "风暴区",
+      "location": "基地",
       "class": "auto",
-      "budget": 20,
+      "budget": 260,
       "checklist": [
         "M_BESTIARY_99"
       ],
       "actions": [
+        "return_base",
+        "z_news",
         "assert:z_news"
       ]
     },
@@ -2746,7 +2749,7 @@
       "id": "BEST_AUTO_P6_RESTORE",
       "title": "世界阶段按翻转前的快照换回并读回核对",
       "stage": "p6_surge",
-      "location": "风暴区",
+      "location": "基地",
       "class": "auto",
       "budget": 30,
       "checklist": [
@@ -5062,7 +5065,7 @@
     },
     {
       "id": "BEST_AUTO_FXA_FX_ONE",
-      "title": "已有通用特效换手绘图（一）：冲击、命中、现身、号令、闪现、撒谷各演一次，起、峰、收各截一张；有粒子、粒子上限与灯数不超过特效登记表、用上了手绘图；像素探针核看得见、没有白闪、没有蓝紫色相，演这一下不超过 2 毫秒",
+      "title": "已有通用特效换手绘图（一）：冲击、命中、现身、号令、闪现、撒谷各演一次，起、峰、收各截一张；有粒子、粒子上限与灯数不超过特效登记表、用上了手绘图；同一帧调用不超过 2 毫秒；可见程度、白闪与色相由截图人工核对",
       "stage": "pc2_gz",
       "location": "零号区",
       "class": "shot",
@@ -5075,7 +5078,6 @@
         "shot:fxa_impact_start:world",
         "wait_real:0.3",
         "shot:fxa_impact_peak:world",
-        "fxa_peak:impact",
         "wait_real:0.7",
         "shot:fxa_impact_end:world",
         "assert:fxa_fx:impact",
@@ -5084,7 +5086,6 @@
         "shot:fxa_hit_puff_start:world",
         "wait_real:0.2",
         "shot:fxa_hit_puff_peak:world",
-        "fxa_peak:hit_puff",
         "wait_real:0.5",
         "shot:fxa_hit_puff_end:world",
         "assert:fxa_fx:hit_puff",
@@ -5093,7 +5094,6 @@
         "shot:fxa_emerge_start:world",
         "wait_real:0.3",
         "shot:fxa_emerge_peak:world",
-        "fxa_peak:emerge",
         "wait_real:0.8",
         "shot:fxa_emerge_end:world",
         "assert:fxa_fx:emerge",
@@ -5102,7 +5102,6 @@
         "shot:fxa_whistle_start:world",
         "wait_real:0.4",
         "shot:fxa_whistle_peak:world",
-        "fxa_peak:whistle",
         "wait_real:1",
         "shot:fxa_whistle_end:world",
         "assert:fxa_fx:whistle",
@@ -5111,7 +5110,6 @@
         "shot:fxa_blink_start:world",
         "wait_real:0.2",
         "shot:fxa_blink_peak:world",
-        "fxa_peak:blink",
         "wait_real:0.5",
         "shot:fxa_blink_end:world",
         "assert:fxa_fx:blink",
@@ -5120,7 +5118,6 @@
         "shot:fxa_spill_start:world",
         "wait_real:0.3",
         "shot:fxa_spill_peak:world",
-        "fxa_peak:spill",
         "wait_real:0.8",
         "shot:fxa_spill_end:world",
         "assert:fxa_fx:spill",
@@ -5142,7 +5139,6 @@
         "shot:fxa_beam_start:world",
         "wait_real:0.15",
         "shot:fxa_beam_peak:world",
-        "fxa_peak:beam",
         "wait_real:0.45",
         "shot:fxa_beam_end:world",
         "assert:fxa_fx:beam",
@@ -5151,7 +5147,6 @@
         "shot:fxa_rush_dust_start:world",
         "wait_real:0.25",
         "shot:fxa_rush_dust_peak:world",
-        "fxa_peak:rush_dust",
         "wait_real:0.6",
         "shot:fxa_rush_dust_end:world",
         "assert:fxa_fx:rush_dust",
@@ -5160,7 +5155,6 @@
         "shot:fxa_frenzy_flare_start:world",
         "wait_real:0.3",
         "shot:fxa_frenzy_flare_peak:world",
-        "fxa_peak:frenzy_flare",
         "wait_real:0.8",
         "shot:fxa_frenzy_flare_end:world",
         "assert:fxa_fx:frenzy_flare",
@@ -5169,7 +5163,6 @@
         "shot:fxa_splash_start:world",
         "wait_real:0.2",
         "shot:fxa_splash_peak:world",
-        "fxa_peak:splash",
         "wait_real:0.5",
         "shot:fxa_splash_end:world",
         "assert:fxa_fx:splash",
@@ -5178,7 +5171,6 @@
         "shot:fxa_puff_start:world",
         "wait_real:0.25",
         "shot:fxa_puff_peak:world",
-        "fxa_peak:puff",
         "wait_real:0.6",
         "shot:fxa_puff_end:world",
         "assert:fxa_fx:puff",

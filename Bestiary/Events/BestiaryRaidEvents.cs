@@ -302,21 +302,22 @@ namespace BossRush
         /// <summary>
         /// 钓鱼第 2 档（P9，计划 6.10）：赤月夜里挂普通饵钓出本群系赤月夜家族一只，落在浮标旁、和玩家连通的岸上。
         /// 挡法同补手下（CanSpawnFollower：存活上限、性能上限、在途、冻结），走同一个 Spawn（装身体、记账、分裂照旧）。
-        /// 返回真表示已发起；赤月夜已收场、名额满、岸上没地方时返回假（钓鱼那边按没刷成处理、不扣饵）。
+        /// 返回真表示交给 Spawn；实际留场结果通过 completed 回报。赤月夜已收场、名额满或岸上没地方时返回假。
         /// </summary>
-        internal bool TrySpawnFished(Vector3 bobber, Vector3 playerAt)
+        internal bool TrySpawnFished(Vector3 bobber, Vector3 playerAt, Action<bool> completed, Func<bool> stillRequested)
         {
             if (disposed || !redMoon || redMoonFamily < 0) return false;
             int playerScene;
             if (!TryPlayerScene(out playerScene)) return false;
             float now = Time.time;
-            lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);
+            lastBlock = SpawnBlockNow();
             if (lastBlock != BestiarySpawnBlock.None) return false;
             Vector3 position;
             if (!SpawnPositionHelper.TryResolveReachableFrom(bobber, playerAt, FishedSnap, 0f, out position)) { lastBlock = BestiarySpawnBlock.NoPoint; return false; }
             attempts++;
             lastSpawnAt = now;
-            Spawn(redMoonFamily, PickSource(redMoonFamily), position, playerScene, Facing(playerAt, position), null, 0);
+            Spawn(redMoonFamily, PickSource(redMoonFamily), position, playerScene, Facing(playerAt, position), null, 0,
+                minimumDistance: 0f, completed: completed, stillRequested: stillRequested);
             return true;
         }
 
@@ -340,7 +341,12 @@ namespace BossRush
             int pick = BestiaryEventRules.HordePick(Seed, hordeIndex, hordeWeights);
             if (pick < 0) { EndHorde(false, player); return false; }
             attempts++;
-            if (!TryFollowerPoint(hordeAnchor, at, out position)) { lastBlock = BestiarySpawnBlock.NoPoint; return true; }
+            if (!TryFollowerPoint(hordeAnchor, at, out position))
+            {
+                hordeAnchored = false;
+                lastBlock = BestiarySpawnBlock.NoPoint;
+                return true;
+            }
             hordeIndex++;
             hordeBatchLeft--;
             lastSpawnAt = now;
@@ -351,8 +357,7 @@ namespace BossRush
         /// <summary>兽潮来向的落脚点：按种子取方向、刷怪环中间的距离，吸到导航面并与玩家连通；不行就用刷怪环的选点。图钉与扬尘跟着换。</summary>
         private bool EnsureHordeAnchor(Vector3 at, int playerScene, float now)
         {
-            float drift = BestiaryEventRules.HordeAnchorDrift;
-            if (hordeAnchored && SameScene(hordeScene, playerScene) && (hordeAnchor - at).sqrMagnitude <= drift * drift) return true;
+            if (hordeAnchored && BestiaryEventRules.ReuseHordeAnchor(SameScene(hordeScene, playerScene), (hordeAnchor - at).sqrMagnitude)) return true;
             if (!SpawnPositionHelper.IsReachableAnchor(at)) return false;
             float side = BestiaryEventRules.HordeSide(Seed, hordeCount * 64 + hordeAnchors) * Mathf.Deg2Rad;
             hordeAnchors++;
@@ -504,6 +509,9 @@ namespace BossRush
             if (!redMoon) return;
             redMoon = false;
             redMoonForced = false;
+#if BOSSRUSH_DEV
+            devRedMoonOwner = null;
+#endif
             BestiaryRedMoon.SetActive(false);
             doorChanged = doors.Verify();
             if (doorChanged >= 0)
@@ -538,7 +546,8 @@ namespace BossRush
             hordeAnchored = false;
             hordeAnchors = 0;
             hordeMembers.Clear();
-            EnsureHordeAnchor(player.transform.position, playerScene, now);
+            try { EnsureHordeAnchor(player.transform.position, playerScene, now); }
+            catch (Exception e) { ModBehaviour.DevLog(BestiaryData.LogPrefix + "兽潮首个落脚点不可用，下批重新选：" + e.Message); }
             BestiaryAbilityFx.HordeOpen(hordeAnchored ? hordeAnchor : player.transform.position, player.transform.position);
             hordeHud = BestiaryHordeHud.Show(BestiaryEventRules.HordeTotal);
             Banner(BestiaryLocalization.EventHordeStart);
@@ -610,6 +619,29 @@ namespace BossRush
 
 #if BOSSRUSH_DEV
         // ---------------- 全自动验收与 F3（Dev 构建）：强制事件只改这一趟的内存 ----------------
+
+        private object devRedMoonOwner;
+
+        /// <summary>测试台只撤掉自己开出的事件。原有自然事件或其他测试的事件保持原样。</summary>
+        internal string DevSetOwnedRedMoon(object owner, bool on, out bool started)
+        {
+            started = false;
+            if (owner == null || disposed) return "raid_closed";
+            if (!on)
+            {
+                if (ReferenceEquals(devRedMoonOwner, owner)) EndRedMoon();
+                else if (redMoon) return "red_moon_not_owned";
+                return null;
+            }
+            if (redMoon) return null;
+            string why = DevForceRedMoon(true);
+            if (why == null && redMoon)
+            {
+                devRedMoonOwner = owner;
+                started = true;
+            }
+            return why;
+        }
 
         /// <summary>开 / 关赤月夜（不看夜里与门槛；开着时不按天亮收场）。返回原因，成功为 null。</summary>
         internal string DevForceRedMoon(bool on)

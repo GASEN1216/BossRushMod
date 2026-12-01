@@ -162,8 +162,8 @@ internal static partial class Program
                     Eq((float)RosterDurability[t], BestiaryItemCatalog.MaxDurabilityOf(gear), "武器满耐久 " + gear);
                     Eq((float)RosterStormDurability[t], BestiaryItemCatalog.MaxDurabilityOf(storm), "岚染武器满耐久 " + storm);
                     Check(BestiaryItemCatalog.WeaponSustainedDpsOf(gear) <= 132, "翻转前不超过官方最好的枪 132: " + gear);
-                    WeaponRoundTrip(gear);
-                    WeaponRoundTrip(storm);
+                    WeaponDamageAfterPelletSplit(gear, RosterDps[t]);
+                    WeaponDamageAfterPelletSplit(storm, RosterStormDps[t]);
                 }
                 else
                 {
@@ -176,22 +176,27 @@ internal static partial class Program
         }
         Eq(0f, BestiaryItemCatalog.MaxDurabilityOf(BestiaryItemIds.StormCrystal), "非装备没有耐久");
         Eq(0f, BestiaryItemCatalog.WeaponDamageOf(BestiaryItemIds.Gear(0, BestiaryItemIds.GearHead, false)), "头没有每发伤害");
-        Eq(0f, BestiaryItemCatalog.DamagePerShotFor(100f, 0f, 10, 1f, 1), "射速 0 非法");
-        Eq(0f, BestiaryItemCatalog.DamagePerShotFor(100f, 1f, 0, 1f, 1), "弹匣 0 非法");
+        Eq(0f, BestiaryItemCatalog.DamagePerShotFor(100f, 0f, 10, 1f), "射速 0 非法");
+        Eq(0f, BestiaryItemCatalog.DamagePerShotFor(100f, 1f, 0, 1f), "弹匣 0 非法");
     }
 
-    /// <summary>每发伤害按「一匣 + 换弹」反算回去要等于名册持续秒伤（近战是每下伤害 × 每秒挥数）。</summary>
-    private static void WeaponRoundTrip(int weapon)
+    /// <summary>按官方 ShootOneBullet 分摊 Damage 后，全中一匣再换弹仍要达到目标秒伤。</summary>
+    private static void WeaponDamageAfterPelletSplit(int weapon, int expectedDps)
     {
         int biome = BestiaryItemCatalog.BiomeOf(weapon);
         float damage = BestiaryItemCatalog.WeaponDamageOf(weapon);
         Check(damage > 0f, "每发伤害为正 " + weapon);
-        float dps = BestiaryItemCatalog.IsMeleeWeapon(biome)
-            ? damage * BestiaryItemCatalog.WeaponFireRate[biome]
-            : BestiaryItemCatalog.SustainedDps(damage, BestiaryItemCatalog.WeaponFireRate[biome], BestiaryItemCatalog.WeaponCapacity[biome],
-                BestiaryItemCatalog.WeaponReload[biome], BestiaryItemCatalog.WeaponProjectiles[biome]);
-        Check(Math.Abs(dps - BestiaryItemCatalog.WeaponSustainedDpsOf(weapon)) < 0.01f,
-            "秒伤往返 " + weapon + ": " + dps + " vs " + BestiaryItemCatalog.WeaponSustainedDpsOf(weapon));
+        float rate = BestiaryItemCatalog.WeaponFireRate[biome];
+        float dps = damage * rate;
+        if (!BestiaryItemCatalog.IsMeleeWeapon(biome))
+        {
+            int pellets = BestiaryItemCatalog.WeaponProjectiles[biome];
+            int capacity = BestiaryItemCatalog.WeaponCapacity[biome];
+            float damagePerPellet = damage / pellets;
+            float magazineDamage = damagePerPellet * capacity * pellets;
+            dps = magazineDamage / (capacity / rate + BestiaryItemCatalog.WeaponReload[biome]);
+        }
+        Check(Math.Abs(dps - expectedDps) < 0.01f, "官方分摊后的持续秒伤 " + weapon + ": " + dps + " vs " + expectedDps);
     }
 
     private static void CatalogTexts()
@@ -220,6 +225,12 @@ internal static partial class Program
         }
         Eq<string>(null, BestiaryItemCatalog.Text(BestiaryItemIds.Last + 1, 0), "段外没有文本");
         Eq<string>(null, BestiaryItemCatalog.IconName(BestiaryItemIds.First - 1), "段外没有图标");
+        for (int variant = 0; variant < 2; variant++)
+        {
+            int launcher = BestiaryItemIds.Gear(BestiaryItemIds.BiomeIndex("si"), BestiaryItemIds.GearWeapon, variant == 1);
+            Check(BestiaryItemCatalog.Text(launcher, 2).Contains("命中敌人")
+                && BestiaryItemCatalog.Text(launcher, 3).Contains("Hits on enemies"), "浮石投掷器两种语言都说明须直接命中敌人 " + launcher);
+        }
         // 岚染版名字前加「岚染 · 」（名册 2.3）；岚化蓝图名字以「岚化 · 」开头（名册 2.4）。
         for (int b = 0; b < BestiaryItemIds.BiomeCount; b++)
         {

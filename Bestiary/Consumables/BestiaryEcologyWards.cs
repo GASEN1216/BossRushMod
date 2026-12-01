@@ -74,7 +74,7 @@ namespace BossRush
             switch (ward)
             {
                 case BestiaryWard.Mud:
-                    ApplyMud(p, BestiaryMechanicRules.FindAffix("mud"), now);
+                    ApplyMud(by, p, BestiaryMechanicRules.FindAffix("mud"), now);
                     return ReferenceEquals(mudOn, p) && mudRecords.Count > 0;
                 case BestiaryWard.Latch:
                     if (by == null) return false;

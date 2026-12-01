@@ -185,8 +185,8 @@ def main():
     if assigned != declared:
         errors.append("A2 ai 只许在声明时由 AiOf 赋值（声明 %d 处、赋值 %d 处）" % (declared, assigned))
     takes_ai = re.findall(r"(?m)^\s*(?:private|internal)\s+(?:static\s+)?[\w<>\[\]]+\s+(\w+)\([^)]*\bAICharacterController ai\b[^)]*\)", eco)
-    expect_takes = ["Blink", "Disengage", "HoldAmbush", "HoldFlank", "HoldFlee", "RestorePerception", "StartLeap", "SteerMember",
-                    "SuppressPerception", "TargetOf", "TickAbility", "TickGait", "TickMechanic", "TryCast", "TryFlank", "TryHeed",
+    expect_takes = ["Blink", "Disengage", "HoldAmbush", "HoldEgg", "HoldFlank", "HoldFlee", "RestorePerception", "StartLeap", "SteerMember",
+                    "SuppressPerception", "TargetOf", "TickAbility", "TickEgg", "TickGait", "TickMechanic", "TryCast", "TryFlank", "TryHeed",
                     "TryHunt", "TryScavenge"]
     if sorted(takes_ai) != expect_takes:
         errors.append("A2 接收 ai 参数的方法应是 %s，实际 %s" % (" / ".join(expect_takes), sorted(takes_ai)))
@@ -381,7 +381,14 @@ def main():
     for banned in (r"\bforeach\b", r"=>", r"\bSystem\.Linq\b", r"\bUnityEngine\b"):
         if re.search(banned, rules):
             errors.append("E2 BestiaryEcologyRules.cs 出现 %s（纯判据：不分配、不引用 Unity）" % banned)
-    if re.search(r"\bnew\b", member):
+    # 两个仅 Dev 的固定长观测数组随成员出生初始化，正式版仍不能分配。
+    member_allocations = (
+        r"(?m)^#if BOSSRUSH_DEV\s+"
+        r"private readonly int\[\] devAbilityUses = new int\[\(int\)BestiaryAbilityKind\.Spill \+ 1\];\s+"
+        r"private readonly int\[\] devMechanicUses = new int\[\(int\)BestiaryMechanic\.Thief \+ 1\];"
+    )
+    member_release = re.sub(member_allocations, "", clean_source(raw["BestiaryMember.cs"]), count=1)
+    if re.search(r"\bnew\b", member_release):
         errors.append("E3 BestiaryMember.cs 不许 new：事件委托只在字段为空时由方法组建一次")
 
     # ---------------- F. 习性接线 ----------------
@@ -406,10 +413,13 @@ def main():
         "if (family.Has(BestiaryTrait.Hunter)) TryHunt(m, ai, pos, now);",
         "if (family.Has(BestiaryTrait.Scavenger)) TryScavenge(m, ai, pos, now);",
     ], "F2 TickMember（领队兜底 → 血量兜底 → 招式 → 计时 → 隐藏 / 潜伏不起新习性 → 逃跑 → 捕猎 → 拾尸）", errors)
-    # 隐藏与伏击潜伏的成员也要走到点还原：门只许有一道，而且在计时之后；招式只给醒着的成员放、结果只记进 dormant。
+    # 单独门控未孵蛋；其余隐藏与伏击潜伏成员须经过到点还原后才能早返。
+    egg_gate = "if (IsUnhatchedEgg(m) && (!active || TickEgg(m, ai, pos, now))) return;"
     gate_from = tick_member.find("bool active = c.gameObject.activeInHierarchy;")
     gate_to = tick_member.find("if (m.Mode == BestiaryEcoMode.Flee)")
-    if tick_member.count("if (!active") != 1 or tick_member.count("TickAbility(") != 1             or (0 <= gate_from < gate_to and "return" in tick_member[gate_from:gate_to]):
+    before_timers = tick_member[gate_from:gate_to]
+    if (tick_member.count("if (!active") != 1 or tick_member.count("TickAbility(") != 1
+            or before_timers.count(egg_gate) != 1 or "return" in before_timers.replace(egg_gate, "", 1)):
         errors.append("F2 TickMember 的隐藏 / 潜伏门只许一道 if (!active || dormant) return;，放在逃跑 / 拾尸计时之后（隐藏时到点照样还原感知）")
     hold = compact(method_body(eco, "private void HoldFlee("))
     for needle in ("ai.searchedEnemy = null;", "m.Character.SetRunInput(true);", "ai.patrolPosition = m.Destination;",
@@ -498,8 +508,9 @@ def main():
         ("MechanicDown", "private void MemberDown(", ["AbilityDown(m, at, now);", "MechanicDown(m, at, now);"]),
         ("MechanicKilled", "internal void OnMemberDead(", ["MechanicKilled(m, info);", "MemberDown(m, at, info.fromCharacter, Time.time);"]),
         ("MechanicStruck", "internal void OnMemberHurt(", ["AbilityStruck(m, info, Time.time);", "MechanicStruck(m, info, Time.time);"]),
-        ("TickMechanic", "private void TickMember(", ["bool dormant = active && TickAbility(m, ai, pos, hasPlayer, at, now);",
-                                                       "if (active && !dormant) dormant = TickMechanic(m, ai, pos, hasPlayer, at, now);",
+        ("TickMechanic", "private void TickMember(", [egg_gate,
+                                                       "bool dormant = active && TickAbility(m, ai, pos, hasPlayer, at, now);",
+                                                       "if (active && !dormant) TickMechanic(m, ai, pos, hasPlayer, at, now);",
                                                        "if (m.Mode == BestiaryEcoMode.Flee)"]),
     )
     eco_sigs = method_signatures(eco_only)
@@ -508,6 +519,13 @@ def main():
         if got != [where]:
             errors.append("G2 %s 在 BestiaryEcology.cs 里只许在 %s 调，实际 %s" % (name, where, got))
         in_order(compact(method_body(eco_only, where)), needles, "G2 %s 接在 %s 里的位置" % (name, where), errors)
+    in_order(compact(method_body(mech, "private bool TickEgg(")),
+             ["if (now < st.HatchAt) { HoldEgg(ai); mechFrame = true; return true; }", "st.Hatched = true;",
+              "UpdateRoot(m, st);", "BestiaryFxEggPulse.Hatch(c.transform, pos);", "AbilitySpawned(m, now);", "return false;"],
+             "G2 蛋只按到点孵化，孵化后才初始化招式", errors)
+    in_order(compact(method_body(eco_only, "private void ReactToHurt(")),
+             ["if (IsUnhatchedEgg(m)) return;", "AbilityHurt(m, attacker, real, now);"],
+             "G2 未孵化的蛋受击不触发家族行为", errors)
     if sorted(callers(eco_only, "MechanicRelease", eco_sigs)) != sorted(["internal void Forget(", "private void Sweep("]):
         errors.append("G2 MechanicRelease 在 BestiaryEcology.cs 里只许在 Forget 与 Sweep 调，实际 %s" % callers(eco_only, "MechanicRelease", eco_sigs))
     in_order(compact(method_body(eco_only, "private void Sweep(")), ["MemberDown(m, m.LastSeen, null, now);", "MechanicRelease(m);", "m.Unsubscribe();"],
@@ -573,7 +591,7 @@ def main():
              "G5 Disguise（潜伏招式、借伏击沉下去、套箱子）", errors)
     reveal = compact(method_body(mech, "private void Reveal("))
     in_order(reveal, ["st.Disguised = false;", "BestiaryMimics.Crack(box, pos);", "m.Ability = abilityOf[m.FamilyIndex];",
-                      "mechUses[(int)BestiaryMechanic.Mimic]++;", "BestiaryHitFeel.Play(BestiaryHitScene.SignatureMoves, BestiaryHitTier.Medium,",
+                      "RecordMechanicUse(m, BestiaryMechanic.Mimic);", "BestiaryHitFeel.Play(BestiaryHitScene.SignatureMoves, BestiaryHitTier.Medium,",
                       "StartRush(m, BestiaryMechanicJudge.MimicPounce, p, pos, p.transform.position, now);"],
              "G5 Reveal（箱子裂开、换回本家族招式、中档打击感、借扑击管线扑人）", errors)
     if len(re.findall(r"(?<![\w.])Reveal\(", mech)) != 4 or "BestiaryMechanicJudge.MimicReveals(st.Gait, true," not in compact(method_body(mech, "private int FrameMimics(")):
@@ -588,7 +606,7 @@ def main():
     bind = compact(method_body(mech, "private void BindSteed("))
     in_order(bind, ["if (rs == null || rider.Ecology != this || rider.Down || !rider.Alive || rs.Mounted) return;",
                     "if (!BestiaryMounts.Board(rider.Character, steed.Character)) return;", "rs.Mounted = true;", "RegisterGuard(rider);",
-                    "mechUses[(int)BestiaryMechanic.Mount]++;"], "G5 BindSteed（骑手还在才骑、借同一个减伤登记）", errors)
+                    "RecordMechanicUse(rider, BestiaryMechanic.Mount);"], "G5 BindSteed（骑手还在才骑、借同一个减伤登记）", errors)
     if "EnqueueBrood(BestiaryBroodKind.Mount, i, m.Character.transform.position, m, 1f, 1f, now);" not in compact(method_body(mech, "private void CallSteed(")):
         errors.append("G5 坐骑只经代刷队列（BroodKind.Mount，本体是骑手）刷")
     if len(re.findall(r"BestiaryMounts\.Board\(", mech)) != 1 or len(re.findall(r"BestiaryMounts\.Alight\(", mech)) != 1 \
@@ -622,9 +640,23 @@ def main():
     steal = compact(method_body(lost_src, "internal int Steal("))
     in_order(steal, ["int cap = BestiaryMechanicRules.ThiefCap(tier);", "BestiaryMechanicJudge.PickSteal(count, seed, salt);", "item.Detach();",
                      "e.State = BestiaryLostState.Held;", "Listen();"], "G5 失物账 Steal（档位上限、散列挑一件、整件摘下、记账、订阅）", errors)
-    if "BestiaryMechanicJudge.LostStep(e.State, ev, out next);" not in compact(method_body(lost_src, "private void Step(")) \
-            or "ItemUtilities.SendToPlayer(item, false, true);" not in compact(method_body(lost_src, "private void SendBack(")):
-        errors.append("G5 失物状态只经 LostStep 走、送回只经官方 ItemUtilities.SendToPlayer")
+    in_order(compact(method_body(lost_src, "private void Step(")),
+             ["BestiaryMechanicJudge.LostStep(e.State, ev, out next);", "case BestiaryLostAction.SendBack:",
+              "if (!SendBack(e)) break;", "e.State = next;", "Close(e);"],
+             "G5 失物状态只经 LostStep 走，确认交付后才关闭账目", errors)
+    in_order(compact(method_body(lost_src, "internal bool ReturnAll(")),
+             ["if (sending) return false;", "if (e.State != BestiaryLostState.Held && e.State != BestiaryLostState.Ground) continue;",
+              "Step(e, e.State == BestiaryLostState.Ground && PickedUp(e) ? BestiaryLostEvent.PickedUp : cause);",
+              "if (open == 0) Unlisten();", "return open == 0;"],
+             "G5 归还前重查是否已拾取，投递失败保留账目与订阅", errors)
+    in_order(compact(method_body(lost_src, "private bool SendBack(")),
+             ["if (sending) return false;", "if (HasInventoryOwner(item)) return true;", "if (item == null || item.IsBeingDestroyed) return false;",
+              "sending = true;", "if (!HasInventoryOwner(item)) ItemUtilities.SendToPlayer(item, false, true);",
+              "bool owned = HasInventoryOwner(item) || SkyIslandInventoryTransaction.HasBufferReceipt(instanceId, e.TypeId);",
+              "e.Count = Math.Max(0, remaining - received);", "if (!TrimRemainder(item, e.Count)) return false;",
+              "ok = owned || received >= remaining;",
+              "finally { sending = false; }", "return ok;"],
+             "G5 只用官方投递无主原件，按实际交付确认，避免已入包的失物进入自合堆", errors)
     if len(re.findall(r"(?<![\w.])Lost\.Steal\(", mech)) != 1 or len(re.findall(r"(?<![\w.])Lost\.ThiefGone\(", mech)) != 1:
         errors.append("G5 习性层只在 Pickpocket 摸、只在 ReleaseP11 落地")
     death_patch = ROOT / "Patches" / "Combat" / "CharacterOnDeadPatch.cs"

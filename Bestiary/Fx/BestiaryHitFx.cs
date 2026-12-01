@@ -102,7 +102,7 @@ namespace BossRush
         internal static void Mark(Vector3 at)
         {
             BestiaryFxField mark = BestiaryFxField.Create(at, MarkRadius, BestiaryFxStyle.Ink);
-            if (mark != null) mark.Retire(MarkSeconds);
+            if (mark != null) mark.FadeGroundMark(MarkSeconds);
         }
 
         internal static void Clear()

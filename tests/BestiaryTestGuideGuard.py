@@ -20,7 +20,8 @@ DebugAndTools/BestiaryTestGuideJudges.cs 测；提示条显隐的语义由 Persi
    开引导时先存旧值再进第一项。
 6. F3 区的验收按钮只有两个（全自动一个、人工引导一个，开引导、结束引导都经后者）；调用点把 close 传进去（开引导时关掉菜单）。
    6b. 两个验收按钮下面挂测试工具 BuildTestKit（owner 2026-12-01）：五个按钮，发东西经动态注册表 + 官方 SendToPlayer、按号段整段发，
-   刷怪只走 DevSpawnFamily（照挡上限），不碰全自动与引导的入口；第五个开 / 关左侧测试台（全自动在跑时不开）。
+   刷怪只走 DevSpawnFamily（照挡上限），不碰全自动与引导的入口；第五个开 / 关左侧测试台。所有可写入口复用专用测试档标记，
+   同号备份替换也结束原会话；跨图前后和逐只重试都核原槽身份。
    6c. 测试台 BestiaryTestBench / BestiaryTestBenchCases / BestiaryTestBenchTravel（owner 2026-12-01）整份 Dev；刷怪只走 DevSpawnFamily，招式只走 DevCastAbility，
    走法与词条只走 DevTriggerMechanic（与全自动同一入口），不直接造角色；改过的 Dev 开关登记 AddRestore；鼠标在面板上时才经官方
    InputManager.DisableInput 挡输入；起跑、结论、结束都写日志与 results.tsv / summary.md；登记在 PersistentHudVisibilityGuard 常驻清单。
@@ -200,6 +201,81 @@ def dev_observe_bodies(source):
 
 def first_statement(body):
     return " ".join(body.strip().split(";", 1)[0].split()) + ";" if body and body.strip() else ""
+
+
+def manual_save_errors(bench, controls, travel):
+    def ordered(source, signature, *tokens):
+        body = body_of(source, signature) or ""
+        end = 0
+        for token in tokens:
+            at = body.find(token, end)
+            if at < 0:
+                return False
+            end = at + len(token)
+        return True
+
+    checks = (
+        (bench, "internal BestiaryTestSave(MonoBehaviour owner)", "绑定换档事件与宿主销毁", "SavesSystem.OnSetFile += OnSetFile;",
+         "GetCancellationTokenOnDestroy().Register(Dispose)"),
+        (bench, "private void OnSetFile()", "换档即时作废", "Dispose();"),
+        (bench, "public void Dispose()", "作废时退订", "subscribed = false;", "SavesSystem.OnSetFile -= OnSetFile;", "ownerDestroyed.Dispose();"),
+        (bench, "internal static bool CanWrite(out string reason)", "复用专用档标记且拒绝并行验收", "F3GameplayValidationRunner.HasActiveSession",
+         "!F3GameplayValidationRunner.IsDedicatedCurrentSlot()", "return reason == null;"),
+        (bench, "internal static BestiaryTestBench Open(ModBehaviour owner, out string reason)", "开台前验证及绑定",
+         "if (!BestiaryTestSave.CanWrite(out reason)) return null;", "AddComponent<BestiaryTestBench>()", "new BestiaryTestSave(bench)"),
+        (bench, "internal bool CanWrite(out string reason)", "动作核原档身份再核写入门", "if (!OwnsTestSave)", "return false;",
+         "return BestiaryTestSave.CanWrite(out reason);"),
+        (bench, "private void Run(BenchCase c)", "执行动作前核原档", "if (!CanWrite(out why))", "c.Start(run)"),
+        (bench, "private void TickRun()", "轮询动作前核原档", "if (!CanWrite(out why))", "run.Case.Probe(run)"),
+        (bench, "private void JudgeByHand(bool pass)", "人工判据核原档", "!OwnsTestSave) return;", "Record("),
+        (bench, "private void Stop()", "关台同时作废会话", "testSave.Dispose();", "Destroy(this);"),
+        (bench, "private void OnDestroy()", "销毁时释放身份订阅", "testSave.Dispose();", "restores[i]()"),
+        (controls, "private static void GiveForTest(Func<string> give, Action<string, bool> report)", "发物资前核专用档",
+         "if (!BestiaryTestSave.CanWrite(out reason))", "report(give(), false);"),
+        (controls, "private static bool SpawnNext(out string message)", "单次刷怪前核专用档", "if (!BestiaryTestSave.CanWrite(out message))",
+         "raid.DevSpawnFamily("),
+        (controls, "private static bool StartSpawnEach(ModBehaviour host, out string message)", "批量刷怪前核专用档",
+         "if (!BestiaryTestSave.CanWrite(out message))", "new BestiaryTestSave(host)", "SpawnEachRoutine(raid, testSave)"),
+        (controls, "private static IEnumerator SpawnEachRoutine(BestiaryRaid raid, BestiaryTestSave testSave)", "逐只刷怪及重试前核原档",
+         "do", "if (!testSave.IsCurrent || !BestiaryTestSave.CanWrite(out gate)) yield break;", "raid.DevSpawnFamily(", "while (true);", "finally",
+         "testSave.Dispose();"),
+        (travel, "private static bool CanContinueTravel(BestiaryTestBench bench, TravelState t)", "跨图续跑复用测试台写入门",
+         "if (bench != null && bench.CanWrite(out reason)) return true;", "return false;"),
+        (travel, "private static IEnumerator Travel(BestiaryTestBench bench, BestiaryBiome biome, TravelState t)", "每段跨图前核原档",
+         "if (!CanContinueTravel(bench, t)) yield break;", "ReturnToBase(bench, t)", "if (!CanContinueTravel(bench, t)) yield break;",
+         "SceneLoader.Instance.LoadScene(", "if (t.Error != null || !CanContinueTravel(bench, t)) yield break;", "TidegateRuntimeModule.DevBoard(",
+         "SkyIslandSession.Enter(", "if (SettleTravelLoss(t) && CanContinueTravel(bench, t)) LastShiftSession.Enter("),
+        (travel, "private static IEnumerator WaitFor(BestiaryTestBench bench, Func<bool> done, float seconds, TravelState t, string timeout)",
+         "切图等待核原档再检查到达", "while (bench != null && bench.OwnsTestSave)", "if (done()) yield break;"),
+    )
+    errors = [label for source, sig, label, *tokens in checks if not ordered(source, sig, *tokens)]
+    if "private readonly int slot = SavesSystem.CurrentSlot;" not in bench \
+            or "return subscribed && SavesSystem.CurrentSlot == slot;" not in bench \
+            or "return host != null && testSave != null && testSave.IsCurrent;" not in bench:
+        errors.append("换档事件和当前槽编号双重校验")
+    return errors
+
+
+def manual_save_reverse_errors(bench, controls, travel):
+    probes = (
+        (0, "F3GameplayValidationRunner.IsDedicatedCurrentSlot()", "false", "复用专用档标记且拒绝并行验收"),
+        (0, "private void OnSetFile() { Dispose(); }", "private void OnSetFile() { }", "换档即时作废"),
+        (0, "if (!BestiaryTestSave.CanWrite(out reason)) return null;", "", "开台前验证及绑定"),
+        (0, "if (!CanWrite(out why)) { Note(why); Stop(); return; }", "", "轮询动作前核原档"),
+        (1, "if (!testSave.IsCurrent || !BestiaryTestSave.CanWrite(out gate)) yield break;", "", "逐只刷怪及重试前核原档"),
+        (2, "if (t.Error != null || !CanContinueTravel(bench, t)) yield break;", "if (t.Error != null) yield break;", "每段跨图前核原档"),
+        (2, "while (bench != null && bench.OwnsTestSave)", "while (true)", "切图等待核原档再检查到达"),
+    )
+    errors = []
+    for i, good, broken, expected in probes:
+        sources = [bench, controls, travel]
+        if good not in sources[i]:
+            errors.append("测试档反向验证缺少探针位置：" + expected)
+            continue
+        sources[i] = sources[i].replace(good, broken, 1)
+        if expected not in manual_save_errors(*sources):
+            errors.append("测试档反向验证应转红：" + expected)
+    return errors
 
 
 def main():
@@ -414,8 +490,8 @@ def main():
     else:
         if len(re.findall(r"\bButton\(", kit)) != 5:
             errors.append("测试工具应是五个按钮（给装备、给物资、刷下一种、各刷一只、测试台），现在 %d 个" % len(re.findall(r"\bButton\(", kit)))
-        for token in ("GiveGear()", "GiveSupplies()", "SpawnNext(out message)", "StartSpawnEach(host, out message)",
-                      "BestiaryTestBench.Open(host)", "BestiaryTestBench.Close(host)", "F3GameplayValidationRunner.IsRunning"):
+        for token in ("GiveForTest(GiveGear, report)", "GiveForTest(GiveSupplies, report)", "SpawnNext(out message)",
+                      "StartSpawnEach(host, out message)", "BestiaryTestBench.Open(host, out reason)", "BestiaryTestBench.Close(host)"):
             if token not in kit:
                 errors.append("测试工具缺 " + token)
         for token in ("StartBestiaryAutotestFromPanel", "BestiaryTestGuide.Begin", "BestiaryTestGuide.End"):
@@ -427,7 +503,7 @@ def main():
     gear = body_of(controls, "internal static string GiveGear()") or ""
     if "GiveRange(BestiaryItemIds.EquipmentFirst, BestiaryItemIds.EquipmentCount, 1, failed)" not in gear:
         errors.append("一键给装备要按 BestiaryItemIds.EquipmentFirst / EquipmentCount 整段发（本体 + 岚染 54 件），不写字面量")
-    for sig in ("private static bool SpawnNext(out string message)", "private static IEnumerator SpawnEachRoutine(BestiaryRaid raid)"):
+    for sig in ("private static bool SpawnNext(out string message)", "private static IEnumerator SpawnEachRoutine(BestiaryRaid raid, BestiaryTestSave testSave)"):
         spawn = body_of(controls, sig) or ""
         if "raid.DevSpawnFamily(" not in spawn:
             errors.append("%s 要走 BestiaryRaid.DevSpawnFamily（照挡存活上限、性能上限、冻结与在途）" % sig)
@@ -436,13 +512,35 @@ def main():
     # 6c. 测试台：只走现成的 Dev 入口，开关可还原，挡输入只在鼠标在面板上时，日志齐全，常驻清单有登记。
     # 页面与测试项分在同一 partial 类的两份文件里（行数预算），按一份看。
     bench, cases = sources[BENCH], sources[BENCH_CASES] + "\n" + sources[BENCH_TRAVEL]
+    errors.extend(manual_save_errors(bench, controls, sources[BENCH_TRAVEL]))
+    errors.extend(manual_save_reverse_errors(bench, controls, sources[BENCH_TRAVEL]))
     if re.search(r"\b(?:CreateCharacterAsync|SpawnFollower|SetTeam)\s*\(", cases) or re.search(r"(?<!\w)Spawn\s*\(", cases):
         errors.append("%s / %s 不许直接造角色或改阵营：刷怪只走 BestiaryRaid.DevSpawnFamily" % (BENCH_CASES, BENCH_TRAVEL))
     for token in ("raid.DevSpawnFamily(f.Id, SpawnMeters)", "raid.DevCastAbility(r.Member, player)", "raid.DevTriggerMechanic(mech, m, player)"):
         if token not in cases:
             errors.append("%s 缺 %s（刷怪、放招、触发机制都走现成的 Dev 入口）" % (BENCH_CASES, token))
+    for name, suffix, required in (
+        ("CastCase", "(BestiaryFamily f, BestiaryAbility a, bool eyes)", ("r.Member.DevAbilityUses(r.Kind)",)),
+        ("MechanicCase", "(BestiaryFamily f, BestiaryMechanic mech, string kindCn, string kindEn, string nameCn, string nameEn)", ("r.Member.DevMechanicUses(mech)",)),
+        ("KillCase", "(BestiaryFamily f)", ("r.Member.DevDeathObserved", "r.Member.DevDropRolled", "if (expected != dropped)")),
+        ("RedMoonCase", "(BestiaryTestBench bench, bool on)", ("raid.DevSetOwnedRedMoon(bench, on, out started)",
+            "if (started)", "raid.DevSetOwnedRedMoon(bench, false, out ignored)")),
+    ):
+        test = body_of(cases, "private static BenchCase " + name + suffix) or ""
+        for token in required:
+            expected = 2 if name in ("CastCase", "MechanicCase") else 1
+            if test.count(token) < expected:
+                errors.append("测试台 %s 必须核自己的目标或原出击，缺 %s" % (name, token))
+    red_moon_file = ROOT / "Bestiary/Events/BestiaryRaidEvents.cs"
+    red_moon = body_of(clean_source(red_moon_file.read_text(encoding="utf-8-sig")),
+        "internal string DevSetOwnedRedMoon(object owner, bool on, out bool started)") or ""
+    if "if (redMoon) return null;" not in red_moon or "if (ReferenceEquals(devRedMoonOwner, owner)) EndRedMoon();" not in red_moon:
+        errors.append("测试台赤月夜只可关闭测试台本轮启动的事件，自然赤月夜保持原样")
     if len(re.findall(r"\bbench\.AddRestore\(", cases)) < 4:
         errors.append("测试台改的无敌、赤月夜、岚潮阶段、天气都要登记 bench.AddRestore（关面板时还原）")
+    weather = body_of(cases, "private static BenchCase WeatherCase(BestiaryTestBench bench, Weather weather, string cn, string en)") or ""
+    if not re.search(r"bench\.AddRestore\(\(\) =>\s*\{\s*if \(manager == null\) return;\s*manager\.ForceWeather = force;\s*manager\.ForceWeatherValue = value;", weather):
+        errors.append("测试台跨图后只还原原 WeatherManager 实例的强制天气")
     update = body_of(bench, "private void Update()") or ""
     if "InputManager.DisableInput(inputBlocker)" not in update or "PointerOver()" not in update:
         errors.append("测试台只在鼠标在面板上时经官方 InputManager.DisableInput 挡输入（不暂停游戏）")
@@ -460,11 +558,21 @@ def main():
     if '"DebugAndTools/BestiaryTestBench.cs"' not in raw(HUD_GUARD):
         errors.append("测试台要登记在 %s 的常驻清单（跟随官方 HUD 显隐与暂停）" % HUD_GUARD)
     travel = body_of(cases, "private static IEnumerator Travel(BestiaryTestBench bench, BestiaryBiome biome, TravelState t)") or ""
-    for token in ("SceneLoader.Instance.LoadBaseScene(null, true)", "LevelManager.loadLevelBeaconIndex = map.beaconIndex;",
+    for token in ("ReturnToBase(bench, t).Forget();", "LevelManager.loadLevelBeaconIndex = map.beaconIndex;",
                   "SceneLoader.Instance.LoadScene(map.sceneID, null, true)", "TidegateRuntimeModule.DevBoard(report)",
                   "SkyIslandSession.Enter(bench.Host, report)", "LastShiftSession.Enter(bench.Host, report)"):
         if token not in travel:
             errors.append("测试台「去这张图」要走现成入口，缺 %s" % token)
+    return_to_base = body_of(cases, "private static async UniTask ReturnToBase(BestiaryTestBench bench, TravelState t)") or ""
+    settle = body_of(cases, "private static bool SettleTravelLoss(TravelState t)") or ""
+    if not re.search(r"if \(!CanContinueTravel\(bench, t\) \|\| !SettleTravelLoss\(t\) \|\| !CanContinueTravel\(bench, t\)\) return;\s*"
+                     r"await SceneLoader\.Instance\.LoadBaseScene\(null, true\);\s*if \(CanContinueTravel\(bench, t\)\) t\.Returned = true;", return_to_base) \
+            or "catch (Exception e) { t.Error =" not in return_to_base \
+            or "t.Error != null || (t.Returned && InBase()" not in travel:
+        errors.append("测试台回基地前要确认失物归还，并等官方加载成功才继续旅程")
+    if "if (lost == null || lost.ReturnAll(BestiaryLostEvent.SceneChange)) return true;" not in settle \
+            or "if (SettleTravelLoss(t) && CanContinueTravel(bench, t)) LastShiftSession.Enter(bench.Host, report);" not in travel:
+        errors.append("测试台从当前出击跨图时要先归还失物，失败不派发下一张图")
     if "raid.DevTriggerMechanic(BestiaryMechanic.Flank, pack[i], player)" not in cases:
         errors.append("测试台的包抄要凑队后对后排经 DevTriggerMechanic 触发")
     tide = sources[TIDEGATE]

@@ -508,7 +508,7 @@ namespace BossRush
             damage.isFromBuffOrEffect = true;
             damage.fromWeaponItemID = 0;
             ExplosionFxTypes fx = blast ? ExplosionFxTypes.normal : ExplosionFxTypes.custom;
-            LevelManager.Instance.ExplosionManager.CreateExplosion(origin, radius, damage, fx, shake, false);
+            StormSurgeMapBuff.CreateSkillExplosion(LevelManager.Instance.ExplosionManager, origin, radius, damage, fx, shake);
             // 官方火球自带爆炸声；custom 招式补一声落地闷响，否则落地无声。
             SkyIslandImpactFx.Play(source.transform.parent, origin, radius, tint, 0, !blast);
         }

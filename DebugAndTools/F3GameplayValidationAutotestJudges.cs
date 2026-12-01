@@ -563,6 +563,9 @@ namespace BossRush
                 .Str("raw", snapshot.Raw).Long("money", snapshot.Money).Str("language", snapshot.Language)
                 .Bool("forceNight", snapshot.ForceNight).Num("timeScale", snapshot.TimeScale)
                 .Bool("bufferCountsIncluded", snapshot.BufferCountsIncluded);
+            if (snapshot.HasBestiary)
+                w.Bool("hasBestiary", true).Str("bestiaryLedger", snapshot.BestiaryLedgerRaw ?? string.Empty)
+                    .Str("bestiarySurge", snapshot.BestiarySurgeRaw ?? string.Empty);
             w.BeginArray("officialUnlocked");
             foreach (string key in snapshot.OfficialUnlocked) w.ItemStr(key);
             w.EndArray().BeginArray("items");
@@ -587,9 +590,15 @@ namespace BossRush
                 ForceNight = root.GetBool("forceNight", false),
                 TimeScale = root.GetFloat("timeScale", 1f),
                 BufferCountsIncluded = root.GetBool("bufferCountsIncluded", false),
+                HasBestiary = root.GetBool("hasBestiary", false),
             };
             string raw;
             snapshot.Raw = root.TryGetString("raw", out raw) ? raw : null;
+            if (snapshot.HasBestiary)
+            {
+                if (!root.TryGetString("bestiaryLedger", out snapshot.BestiaryLedgerRaw)
+                    || !root.TryGetString("bestiarySurge", out snapshot.BestiarySurgeRaw)) return null;
+            }
             List<string> keys;
             if (root.TryGetStringList("officialUnlocked", out keys)) snapshot.OfficialUnlocked.AddRange(keys);
             List<BossRushJsonValue> items;

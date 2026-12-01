@@ -27,6 +27,7 @@ namespace BossRush
         private sealed class TravelState
         {
             internal string Stage = "出发", Error;
+            internal bool Returned;
         }
 
         /// <summary>
@@ -44,7 +45,8 @@ namespace BossRush
                 TimeoutSeconds = 480f,
                 Start = run =>
                 {
-                    if (F3GameplayValidationRunner.IsRunning) return "全自动验收正在跑";
+                    string reason;
+                    if (!bench.CanWrite(out reason)) return reason;
                     if (IsIn(biome.Id)) return null;
                     var t = new TravelState();
                     run.State = t;
@@ -68,6 +70,7 @@ namespace BossRush
 
         private static IEnumerator Travel(BestiaryTestBench bench, BestiaryBiome biome, TravelState t)
         {
+            if (!CanContinueTravel(bench, t)) yield break;
             bool viaWarehouse = biome.Id == LastShiftBiome;
             BestiaryBiome official = viaWarehouse ? FindBiome(WarehouseBiome) : biome.Official ? biome : null;
             // 1. 回基地：官方图要从基地出击，潮闸镇 / 天空岛要从基地出发；末班编组站已在仓库区出击里就不用回。
@@ -75,9 +78,9 @@ namespace BossRush
             {
                 t.Stage = "回基地";
                 bench.Note("BENCH_TRAVEL " + biome.Id + " 回基地");
-                try { SceneLoader.Instance.LoadBaseScene(null, true).Forget(); }
-                catch (Exception e) { t.Error = "回基地抛错：" + e.GetType().Name + " " + e.Message; yield break; }
-                yield return WaitFor(() => InBase() && SceneReady() && NoJourney(bench.Host), 120f, t, "回基地超时（或上一张 Mod 图的会话还没收拾完）");
+                ReturnToBase(bench, t).Forget();
+                yield return WaitFor(bench, () => t.Error != null || (t.Returned && InBase() && SceneReady() && NoJourney(bench.Host)),
+                    120f, t, "回基地超时（或上一张 Mod 图的会话还没收拾完）");
                 if (t.Error != null) yield break;
                 yield return new WaitForSecondsRealtime(1f);
             }
@@ -88,17 +91,18 @@ namespace BossRush
                 if (map == null) { t.Error = "地图选择表里没有 " + official.Scene; yield break; }
                 t.Stage = "进「" + official.NameCN + "」";
                 bench.Note("BENCH_TRAVEL " + biome.Id + " load " + map.sceneID + " beacon=" + map.beaconIndex);
+                if (!CanContinueTravel(bench, t)) yield break;
                 LevelManager.loadLevelBeaconIndex = map.beaconIndex;
                 try { SceneLoader.Instance.LoadScene(map.sceneID, null, true).Forget(); }
                 catch (Exception e) { t.Error = "进图抛错：" + e.GetType().Name + " " + e.Message; yield break; }
-                yield return WaitFor(() => IsIn(official.Id), 150f, t, "进图超时（百兽志这一趟没建起来）");
+                yield return WaitFor(bench, () => IsIn(official.Id), 150f, t, "进图超时（百兽志这一趟没建起来）");
                 if (t.Error != null || !viaWarehouse) yield break;
             }
             // 3. Mod 图：各自现成的会话入口（CanEnter 照常判）。
             t.Stage = "转去「" + biome.NameCN + "」";
             yield return new WaitForSecondsRealtime(1f);
-            yield return WaitFor(() => SceneReady() && NoJourney(bench.Host), 30f, t, "场景还没就绪（或上一张 Mod 图的会话还没收拾完）");
-            if (t.Error != null) yield break;
+            yield return WaitFor(bench, () => SceneReady() && NoJourney(bench.Host), 30f, t, "场景还没就绪（或上一张 Mod 图的会话还没收拾完）");
+            if (t.Error != null || !CanContinueTravel(bench, t)) yield break;
             Action<string, bool> report = (message, error) =>
             {
                 bench.Note("BENCH_TRAVEL " + biome.Id + (error ? " refused " : " ") + message);
@@ -109,23 +113,56 @@ namespace BossRush
             {
                 if (biome.Id == TidegateBiome) why = TidegateRuntimeModule.DevBoard(report);
                 else if (biome.Id == SkyIslandBiome) SkyIslandSession.Enter(bench.Host, report);
-                else if (viaWarehouse) LastShiftSession.Enter(bench.Host, report);
+                else if (viaWarehouse)
+                {
+                    if (SettleTravelLoss(t) && CanContinueTravel(bench, t)) LastShiftSession.Enter(bench.Host, report);
+                }
                 else why = "不知道怎么去这张图";
             }
             catch (Exception e) { why = "入口抛错：" + e.GetType().Name + " " + e.Message; }
             if (why != null) { t.Error = why; yield break; }
             if (t.Error != null) yield break;
-            yield return WaitFor(() => IsIn(biome.Id) || t.Error != null, 180f, t, "进图超时（百兽志这一趟没建起来）");
+            yield return WaitFor(bench, () => IsIn(biome.Id) || t.Error != null, 180f, t, "进图超时（百兽志这一趟没建起来）");
         }
 
-        private static IEnumerator WaitFor(Func<bool> done, float seconds, TravelState t, string timeout)
+        private static async UniTask ReturnToBase(BestiaryTestBench bench, TravelState t)
+        {
+            try
+            {
+                if (!CanContinueTravel(bench, t) || !SettleTravelLoss(t) || !CanContinueTravel(bench, t)) return;
+                await SceneLoader.Instance.LoadBaseScene(null, true);
+                if (CanContinueTravel(bench, t)) t.Returned = true;
+            }
+            catch (Exception e) { t.Error = "回基地抛错：" + e.GetType().Name + " " + e.Message; }
+        }
+
+        private static bool SettleTravelLoss(TravelState t)
+        {
+            // 官方切图事件在角色快照之后才发。这里先确认失物已回到可保存的库存。
+            BestiaryLostItems lost = Raid()?.LostItems;
+            if (lost == null || lost.ReturnAll(BestiaryLostEvent.SceneChange)) return true;
+            t.Error = L10n.T("有失物尚未送回，已取消切图。", "Travel cancelled because a stolen item could not be returned.");
+            return false;
+        }
+
+        private static bool CanContinueTravel(BestiaryTestBench bench, TravelState t)
+        {
+            string reason = "test_bench_closed";
+            if (bench != null && bench.CanWrite(out reason)) return true;
+            t.Error = reason;
+            return false;
+        }
+
+        private static IEnumerator WaitFor(BestiaryTestBench bench, Func<bool> done, float seconds, TravelState t, string timeout)
         {
             float until = Time.realtimeSinceStartup + seconds;
-            while (!done())
+            while (bench != null && bench.OwnsTestSave)
             {
+                if (done()) yield break;
                 if (Time.realtimeSinceStartup > until) { t.Error = timeout; yield break; }
                 yield return null;
             }
+            CanContinueTravel(bench, t);
         }
 
         private static string TravelHowCn(BestiaryBiome biome)

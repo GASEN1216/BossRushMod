@@ -165,7 +165,7 @@ namespace BossRush
             BestiaryMapBoss.Tick();
             StormSurgeMapBuff.Tick(this);
             if (raid != null && raid.Level != level) CloseRaid();
-            BestiaryBanners.Tick(level.IsBaseLevel || raid != null);
+            BestiaryBanners.Tick(level.IsBaseLevel);
             bool modeTookMap = ModeTookMap();
             critters.Tick(level, modeTookMap, Time.time);
             if (raid == null)

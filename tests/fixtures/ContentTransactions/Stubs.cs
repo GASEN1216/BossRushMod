@@ -127,6 +127,7 @@ static class ItemUtilities
     public static void SendToPlayer(Item item) { Delivered.Add(item); if (AfterRewardDelivery != null) AfterRewardDelivery(); }
     public static bool ThrowBeforePack, ThrowBeforeBuffer, ThrowAfterBuffer;
     public static Action DuringDelivery;
+    public static bool IsInPlayerCharacter(Item item) { return item.InInventory == CharacterMainControl.Main.CharacterItem.Inventory; }
     public static bool SendToPlayerCharacter(Item item, bool dontMerge)
     {
         if (ThrowBeforePack) throw new InvalidOperationException("pack unavailable");
@@ -152,8 +153,23 @@ static class ItemUtilities
         if (ThrowAfterBuffer) throw new InvalidOperationException("buffer notification failed");
     }
 }
-class Health { public float CurrentHealth = 100, MaxHealth = 100; public void SetHealth(float health) { CurrentHealth = health; } }
-class CharacterMainControl { public static CharacterMainControl Main; public Item CharacterItem; public Health Health = new Health(); }
+class Health
+{
+    public float CurrentHealth = 100, MaxHealth = 100;
+    public void SetHealth(float health) { CurrentHealth = health; }
+    public bool IsMainCharacterHealth { get { return CharacterMainControl.Main != null && CharacterMainControl.Main.Health == this; } }
+    public CharacterMainControl TryGetCharacter() { return null; }
+}
+class CharacterMainControl : UnityEngine.Object
+{
+    public static CharacterMainControl Main;
+    public Item CharacterItem;
+    public Health Health = new Health();
+    public bool IsMainCharacter { get { return Main == this; } }
+    public int Team;
+    public T GetComponent<T>() where T : class { return null; }
+    public int GetInstanceID() { return GetHashCode(); }
+}
 static class PetProxy { public static Inventory PetInventory; }
 static class LevelConfig { public static bool SavePet = true; }
 class PlayerStorage
@@ -173,6 +189,8 @@ class PlayerStorageBuffer
 }
 namespace ItemStatsSystem.Data
 {
+    public class InventoryData { public Dictionary<int, int> ItemCounts; }
+
     public class ItemTreeData
     {
         public static event Action<Item> OnItemLoaded;
@@ -260,6 +278,7 @@ namespace ItemStatsSystem
     }
     public class Item : UnityEngine.Object
     {
+        public void Use(object user, bool inBaseLevel) { throw new NotSupportedException(); }
         public T GetComponent<T>() where T : class { return null; }
         public int TypeID = 500059, MaxStackCount = 20, Quality;
         public string Lineage = "test";
@@ -283,6 +302,7 @@ namespace ItemStatsSystem
             if (FailSaveOnce) { FailSaveOnce = false; throw new InvalidOperationException("injected item failure"); }
             SavesSystem.Save(key, Inventory != null ? Inventory.Count : 0);
             SavesSystem.Save(key + "_counts", Inventory != null ? Inventory.Counts() : new Dictionary<int, int>());
+            SavesSystem.Save("Item/" + key, ItemStatsSystem.Data.ItemTreeData.FromItem(this));
         }
         public void DestroyTree()
         {
@@ -337,7 +357,12 @@ namespace ItemStatsSystem
             foreach (Item item in Items.Values) if (item != null) { int before; counts.TryGetValue(item.TypeID, out before); counts[item.TypeID] = before + item.StackCount; }
             return counts;
         }
-        public void Save(string key) { SavesSystem.Save(key, Count); SavesSystem.Save(key + "_counts", Counts()); }
+        public void Save(string key)
+        {
+            SavesSystem.Save(key, Count);
+            SavesSystem.Save(key + "_counts", Counts());
+            SavesSystem.Save("Inventory/" + key, new ItemStatsSystem.Data.InventoryData { ItemCounts = Counts() });
+        }
         public IEnumerator<Item> GetEnumerator() { return Items.Values.GetEnumerator(); }
         IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }
     }
@@ -367,6 +392,7 @@ namespace BossRush
     }
     class ModBehaviour
     {
+        internal static bool IsModeHRunInProgressSafe() { return false; }
         public static bool DevModeEnabled = true;
         public static ModBehaviour Instance = new ModBehaviour();
         public static void DevLog(string text) { }
@@ -449,6 +475,7 @@ namespace BossRush
     static class DailyReportTuning { public const string LogPrefix = "DailyReport"; }
     class DailyReportData
     {
+        public int DayIndex = 1;
         public bool BountyCompleted, BountyRewardClaimed; public string BountyKindId; public int BountyDayIndex, BountyTarget; public long BountyCashReward, PendingBountyCash;
         public DailyReportData Clone() { return (DailyReportData)MemberwiseClone(); }
     }
@@ -457,6 +484,7 @@ namespace BossRush
     static class DailyReportStatsCollector { public static bool Suppressed; public static void SetMoneyDeltaSuppressed(bool value) { Suppressed = value; } }
     static partial class DailyReportService
     {
+        internal static DailyReportData Data { get { return DailyReportPersistence.Current; } }
         private static long EnsureBountySeed(DailyReportData data) { return 123; }
         public static void SyncCarrySecondsToPersistence() { }
     }

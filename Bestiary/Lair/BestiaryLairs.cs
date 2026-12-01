@@ -83,7 +83,8 @@ namespace BossRush
         private readonly List<Site> sites = new List<Site>();
         private readonly List<Lair> lairs = new List<Lair>();
         private int spawning = NoSpawn;
-        private bool disposed, warned;
+        private bool disposed, warned, bodyUnavailable, preparedBody;
+        private float retryAt;
 
         /// <summary>读数（F3 与全自动验收读回）。</summary>
         internal int HomeCount, Spawned, Defeated, BodyFailures;
@@ -134,7 +135,7 @@ namespace BossRush
                     if (s.Pin != 0) { pins.Remove(s.Pin); s.Pin = 0; }
                     continue;
                 }
-                if (s.Pin != 0) pins.Restyle(s.Pin, style);
+                if (pins.Has(s.Pin)) pins.Restyle(s.Pin, style);
                 else if (scene != NotLoaded && boss != null) s.Pin = pins.PinAt(s.Center, scene, boss.NameKey, style);
             }
         }
@@ -142,7 +143,7 @@ namespace BossRush
         /// <summary>该刷的那一处（-1 为没有）：在家、没打倒、场上没有、没在途、同一子场景、在 25–75 m 带里。</summary>
         internal int Due(CharacterMainControl player, int playerScene)
         {
-            if (disposed || player == null || boss == null || spawning != NoSpawn) return -1;
+            if (disposed || player == null || boss == null || spawning != NoSpawn || bodyUnavailable || Time.time < retryAt) return -1;
             for (int i = 0; i < sites.Count; i++)
             {
                 Site s = sites[i];
@@ -150,6 +151,7 @@ namespace BossRush
                 if (SceneIndexOf(s.Data.Scene) != playerScene) continue;
                 if (BestiaryLairRules.InTriggerBand(Horizontal(player.transform.position, s.Center))) return i;
             }
+            ReleasePreparedBody();
             return -1;
         }
 
@@ -158,7 +160,48 @@ namespace BossRush
         /// <summary>发起刷巢穴主前调（site 为 -1 是 Dev 全自动验收在玩家前方刷的，巢穴中心取刷出点）。</summary>
         internal void BeginSpawn(int site) { spawning = site; }
 
-        internal void SpawnFailed() { spawning = NoSpawn; }
+        // 在占用一个角色或收回别的成员前验证身体。临时租约让 Attach 复用同一模板。
+        internal bool PrepareBody()
+        {
+            if (disposed || bodyUnavailable || Time.time < retryAt || boss == null) return false;
+            if (preparedBody) return true;
+            try
+            {
+                BestiaryBodyAssets.Acquire(boss.Id, boss.Body);
+                preparedBody = true;
+                return true;
+            }
+            catch (Exception e)
+            {
+                bodyUnavailable = e is System.IO.InvalidDataException || e is NotSupportedException;
+                RecordBodyFailure(e.Message);
+                SpawnFailed();
+                return false;
+            }
+        }
+
+        private void ReleasePreparedBody()
+        {
+            if (!preparedBody) return;
+            preparedBody = false;
+            BestiaryBodyAssets.Release();
+        }
+
+        internal void SpawnFailed()
+        {
+            spawning = NoSpawn;
+            retryAt = Time.time + 10f;
+            ReleasePreparedBody();
+        }
+
+        private void RecordBodyFailure(string reason)
+        {
+            BodyFailures++;
+            LastFailure = reason;
+            if (warned) return;
+            warned = true;
+            Debug.LogWarning(BestiaryData.LogPrefix + "巢穴主 " + boss.Id + " 没有刷出：" + reason);
+        }
 
         /// <summary>克隆上调参（BestiaryActors.Tune 之后）：生命按档位表写成最终值，经验按生命倍率折算。</summary>
         internal void TuneBoss(CharacterRandomPreset clone)
@@ -187,15 +230,10 @@ namespace BossRush
             BestiaryBody body = reason == null ? BestiaryBody.Attach(c, boss, out reason) : null;
             if (body == null)
             {
-                BodyFailures++;
-                LastFailure = reason;
-                if (!warned)
-                {
-                    warned = true;
-                    Debug.LogWarning(BestiaryData.LogPrefix + "巢穴主 " + boss.Id + " 没有刷出：" + reason);
-                }
+                RecordBodyFailure(reason);
                 return false;
             }
+            ReleasePreparedBody();
             member.Body = body;
             bool anchored = site >= 0 && site < sites.Count;
             lairs.Add(new Lair
@@ -319,8 +357,16 @@ namespace BossRush
         {
             if (disposed) return;
             disposed = true;
-            for (int i = 0; i < lairs.Count; i++) Release(lairs[i]);
+            for (int i = 0; i < lairs.Count; i++)
+            {
+                Lair l = lairs[i];
+                CharacterMainControl livingBoss = l.Member != null && l.Member.Alive ? l.Member.Character : null;
+                Release(l);
+                // 这类首领已停用官方 AI；撤去唯一驱动时直接退场，不触发死亡、掉落或图鉴。
+                if (livingBoss != null) UnityEngine.Object.Destroy(livingBoss.gameObject);
+            }
             lairs.Clear();
+            ReleasePreparedBody();
             spawning = NoSpawn;
         }
 

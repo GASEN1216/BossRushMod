@@ -39,11 +39,13 @@ namespace BossRush
             return Path.Combine(modPath, BodiesRelativeDir, familyId, PartPrefix + index.ToString("00") + PartExtension);
         }
 
-        /// <summary>这种运动原型要几块：一整块的恰好 1 块，切开的 2 块起。</summary>
+        /// <summary>发布模型的完整部件数，与切块工具的 SEGMENTS、LAYERS 一致。</summary>
         internal static bool PartCountFits(BestiaryBodyKind kind, int count)
         {
             if (count < MinParts || count > MaxParts) return false;
-            return kind == BestiaryBodyKind.Segmented || kind == BestiaryBodyKind.Stack ? count >= 2 : count == 1;
+            if (kind == BestiaryBodyKind.Segmented) return count == 5;
+            if (kind == BestiaryBodyKind.Stack) return count == 3;
+            return count == 1;
         }
 
         /// <summary>借一具身体的模板：成功时租约 +1（之后必须 Release 一次）；失败抛出带原因的异常，不加租约。</summary>
@@ -88,9 +90,9 @@ namespace BossRush
             if (string.IsNullOrEmpty(modPath)) throw new InvalidOperationException("bestiary_body_mod_path_missing");
             int count = 0;
             while (count <= MaxParts && File.Exists(PartPath(modPath, familyId, count))) count++;
-            if (count == 0) throw new InvalidOperationException("bestiary_body_files_missing_" + familyId);
-            if (!PartCountFits(kind, count)) throw new InvalidOperationException("bestiary_body_part_count_" + familyId + "_" + count);
-            if (!SystemInfo.SupportsTextureFormat(TextureFormat.DXT1)) throw new InvalidOperationException("bestiary_body_dxt1_unsupported");
+            if (count == 0) throw new InvalidDataException("bestiary_body_files_missing_" + familyId);
+            if (!PartCountFits(kind, count)) throw new InvalidDataException("bestiary_body_part_count_" + familyId + "_" + count);
+            if (!SystemInfo.SupportsTextureFormat(TextureFormat.DXT1)) throw new NotSupportedException("bestiary_body_dxt1_unsupported");
 
             var created = new List<UnityEngine.Object>();
             GameObject root = null;
@@ -119,7 +121,7 @@ namespace BossRush
                     material.name = "BossRush_BestiaryBody_" + familyId;
                     material.mainTexture = texture;
                     if (material.HasProperty(MainTexId)) material.SetTexture(MainTexId, texture);
-                    if (material.shader == null || !material.shader.isSupported) throw new InvalidOperationException("bestiary_body_material_unsupported_" + familyId);
+                    if (material.shader == null || !material.shader.isSupported) throw new NotSupportedException("bestiary_body_material_unsupported_" + familyId);
                 }
 
                 root = new GameObject("BossRush_BestiaryBodyTemplate_" + familyId);

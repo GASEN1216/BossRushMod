@@ -44,6 +44,7 @@ internal static partial class Program
         AbilityRulesTests();
         LairRulesTests();
         MechanicJudgeTests();
+        LostItemTests();
         LedgerTests();
         BannerTests();
         StormSurgeTests();
@@ -95,6 +96,26 @@ internal static partial class Program
         Check(a == b, "Assets/Data/Bestiary.json 与 BestiaryCatalog.BuiltIn() 逐字段一致");
         Check(a.Contains("|ambient 6|10|5|8|35|60|80|12"), "规范文本里有零号区的环带规则（比对覆盖到 ambient）");
         Check(parsed.Critters.Count == 19 && a.Contains("critter " + BestiaryCatalog.CrownwormId + "|Farm|"), "数据表里 19 种小动物，比对覆盖到小动物");
+
+        BestiaryCatalogData selected = BestiaryCatalog.LoadOrFallback(json, out error);
+        Check(error == null && BestiaryCatalog.Describe(selected) == a, "合法发布表走数据文件");
+        foreach (string key in new[] { "biomes", "families", "critters" })
+        {
+            foreach (string value in new[] { "{}", "null", "[]", "\"wrong\"", "missing" })
+            {
+                var changed = System.Text.Json.Nodes.JsonNode.Parse(json).AsObject();
+                if (value == "missing") changed.Remove(key);
+                else changed[key] = System.Text.Json.Nodes.JsonNode.Parse(value);
+                string mutated = changed.ToJsonString();
+                BestiaryCatalogData rejected;
+                Check(!BestiaryCatalog.TryParse(mutated, out rejected, out error) && error.Contains(key),
+                    key + " 损坏（" + value + "）必须拒收");
+                selected = BestiaryCatalog.LoadOrFallback(mutated, out error);
+                Check(error != null && BestiaryCatalog.Describe(selected) == b, key + " 损坏时实际选择完整兜底");
+            }
+        }
+        selected = BestiaryCatalog.LoadOrFallback(null, out error);
+        Check(error != null && BestiaryCatalog.Describe(selected) == b, "缺文件实际选择完整兜底");
         BestiaryBiome gz = parsed.BiomeForScene("Level_GroundZero_Main");
         Check(gz != null && gz.Wired && gz.Official, "零号区按主场景名找得到，接入了环带刷怪");
         Check(gz.AliveCap == 6 && gz.NearbyHostileCap == 10 && gz.SpawnInterval == 5f && gz.FirstDelay == 8f

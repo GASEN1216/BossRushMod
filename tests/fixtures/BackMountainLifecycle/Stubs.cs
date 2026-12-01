@@ -18,6 +18,8 @@ public class CA_UseItem { public CharacterMainControl characterController; }
 
 namespace UnityEngine
 {
+    internal static class Debug { internal static void LogWarning(string message) { } }
+
     public class Object
     {
         public string name;
@@ -170,6 +172,7 @@ namespace ItemStatsSystem
 {
     public class Item : UnityEngine.Component
     {
+        public void Use(object user, bool inBaseLevel) { throw new NotSupportedException(); }
         public int TypeID, MaxStackCount = 20, Value, Quality;
         public string DisplayNameRaw;
         public string DescriptionRaw { get { return DisplayNameRaw + "_Desc"; } }

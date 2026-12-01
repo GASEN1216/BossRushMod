@@ -59,7 +59,8 @@ namespace BossRush
         {
             internal string RunId, Raw;
             internal int Slot;
-            internal bool RawExists, BufferCountsIncluded, ForceNight;
+            internal bool RawExists, BufferCountsIncluded, ForceNight, HasBestiary;
+            internal string BestiaryLedgerRaw, BestiarySurgeRaw;
             internal SkyIslandStoryData Data;
             internal readonly List<string> OfficialUnlocked = new List<string>();
             internal readonly Dictionary<int, int> Items = new Dictionary<int, int>();
@@ -67,7 +68,7 @@ namespace BossRush
             internal UnityEngine.SystemLanguage Language;
             internal float TimeScale;
         }
-        private sealed class AutotestState { internal AutotestSnapshot Snapshot; internal bool SnapshotPersisted; }
+        private sealed class AutotestState { internal AutotestSnapshot Snapshot; internal bool SnapshotPersisted, IncludeBestiarySnapshot; }
         private readonly AutotestState _autotest = new AutotestState();
         internal static int ReportWrites;
         private static void EnsureAttached(ModBehaviour host) { }
@@ -83,6 +84,8 @@ namespace BossRush
         private static void WriteAutotestTextFile(string path, string content) { ReportWrites++; }
         internal bool SnapshotPersisted { get { return _autotest.SnapshotPersisted; } }
         internal bool SnapshotAttached { get { return _autotest.Snapshot != null; } }
+        internal void IncludeBestiary() { _autotest.IncludeBestiarySnapshot = true; }
+        internal int SnapshotItemCount { get { return _autotest.Snapshot?.Items.Count ?? 0; } }
         internal bool Run(string method, out string reason)
         {
             string metrics = "";
@@ -99,6 +102,16 @@ namespace BossRush
                 case "daily": return new ModBehaviour().ValidateDailyReportRollback(out metrics, out reason);
                 default: throw new ArgumentException(method);
             }
+        }
+    }
+    internal static class BestiaryLedger
+    {
+        internal static bool RejectCapture;
+        internal static bool DevCaptureAutotestRaw(out string ledger, out string surge, out string reason)
+        {
+            ledger = surge = null;
+            reason = RejectCapture ? "bestiary_unreadable" : null;
+            return !RejectCapture;
         }
     }
     internal static class PetNestSaveCoordinator { internal static int Requests; internal static void RequestFlush() { Requests++; } }
@@ -177,6 +190,7 @@ namespace BossRush
         {
             SavesSystem.Reset(); ModBehaviour.Logs.Clear();
             CodexPersistence.Resets = DailyReportPersistence.Resets = 0;
+            BestiaryLedger.RejectCapture = false;
             DailyReportPersistence.Current = new DailyReportData(); DailyReportPersistence.Reject = false;
             F3GameplayValidationRunner.ReportWrites = 0;
             PetNestSaveCoordinator.Requests = DailyReportSaveCoordinator.Requests = 0;
@@ -193,6 +207,15 @@ namespace BossRush
         }
         private static void Main()
         {
+            var bestiary = Reset("snapshot-write");
+            bestiary.IncludeBestiary();
+            BestiaryLedger.RejectCapture = true;
+            Check(!Invoke(bestiary, "snapshot-write") && SavesSystem.Writes == 0 && !bestiary.SnapshotAttached,
+                "unreadable Bestiary state prevents committing an incomplete snapshot");
+            BestiaryLedger.RejectCapture = false;
+            Check(Invoke(bestiary, "snapshot-write") && bestiary.SnapshotItemCount == 1 + BestiaryItemIds.Count && bestiary.SnapshotPersisted,
+                "Bestiary snapshot includes the complete production item range");
+
             foreach (string method in new[] { "dedicated", "final", "run-write", "run-clear", "snapshot-write", "snapshot-clear", "codex", "daily" })
             {
                 var runner = Reset(method); SavesSystem.FailPhysical = true;

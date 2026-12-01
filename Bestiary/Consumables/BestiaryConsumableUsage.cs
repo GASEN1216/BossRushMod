@@ -5,7 +5,7 @@
 // 接线：Integration/Bestiary/BestiaryItems.Configure 的消耗品分支一行调 Attach（prefab、已发布 prefab 与实例都走那里，重复调用结果一致）。
 // 能不能用：BestiaryConsumableRuntime.Verdict → BestiaryConsumableRules.Judge。不能用时官方不读条、不扣数量（UsageUtilities.IsUsable
 //   先问 CanBeUsed）；原因写在说明的使用行里（DisplaySettings 每次显示时现算），不往右侧推提示（CanBeUsed 被界面一直轮询）。
-// 用掉一个由官方 CA_UseItem 扣堆叠；效果在 BestiaryConsumableRuntime.Use。
+// CA_UseItem 完成时通过 BestiaryCheckedUsage 读取效果回执，成功后才继续执行官方扣件。
 // ============================================================================
 
 using System;
@@ -15,7 +15,68 @@ using UnityEngine;
 
 namespace BossRush
 {
-    public sealed class BestiaryConsumableUsage : UsageBehavior
+    /// <summary>百兽志耗材通过官方 Item.Use 分发，用真实效果回执决定是否执行官方扣件。</summary>
+    public abstract class BestiaryCheckedUsage : UsageBehavior
+    {
+        private enum Completion { Idle, Pending, Failed, Applied }
+        private Completion completion;
+
+        internal static bool Handles(int typeId)
+        {
+            return typeId >= BestiaryItemIds.ConsumableFirst && typeId < BestiaryItemIds.EquipmentFirst;
+        }
+
+        internal static bool FinishItemUse(Item item, object user, bool inBaseLevel)
+        {
+            if (!Handles(item.TypeID))
+            {
+                item.Use(user, inBaseLevel);
+                return true;
+            }
+
+            BestiaryCheckedUsage usage = item.GetComponent<BestiaryCheckedUsage>();
+            if (usage != null && usage.Complete(item, user, inBaseLevel)) return true;
+            try
+            {
+                Duckov.UI.NotificationText.Push(L10n.T("效果未生效，物品已保留。", "The effect failed. The item was kept."));
+            }
+            catch (Exception e) { ModBehaviour.DevLog(BestiaryConsumableRuntime.LogPrefix + "提示失败：" + e.Message); }
+            return false;
+        }
+
+        private bool Complete(Item item, object user, bool inBaseLevel)
+        {
+            if (completion != Completion.Idle) return false;
+            completion = Completion.Pending;
+            bool applied;
+            try
+            {
+                if (CanBeUsed(item, user)) item.Use(user, inBaseLevel);
+            }
+            catch (Exception e) { Debug.LogWarning(BestiaryConsumableRuntime.LogPrefix + "物品使用失败：" + e.Message); }
+            finally
+            {
+                applied = completion == Completion.Applied;
+                completion = Completion.Idle;
+            }
+            return applied;
+        }
+
+        protected sealed override void OnUse(Item item, object user)
+        {
+            if (completion == Completion.Failed || completion == Completion.Applied || !CanBeUsed(item, user)) return;
+            if (completion == Completion.Pending) completion = Completion.Failed;
+            try
+            {
+                if (TryApply(item, (CharacterMainControl)user) && completion == Completion.Failed) completion = Completion.Applied;
+            }
+            catch (Exception e) { Debug.LogWarning(BestiaryConsumableRuntime.LogPrefix + "效果执行失败：" + e.Message); }
+        }
+
+        internal abstract bool TryApply(Item item, CharacterMainControl user);
+    }
+
+    public sealed class BestiaryConsumableUsage : BestiaryCheckedUsage
     {
         /// <summary>官方读条时长（秒）：抹、贴、撒、插都要一点时间；巢穴信物与诱饵是收好 / 拆开，同样 1 秒。</summary>
         internal const float UseSeconds = 1f;
@@ -39,19 +100,10 @@ namespace BossRush
             return Verdict(BestiaryConsumableRules.KindOf(item.TypeID), user as CharacterMainControl) == BestiaryUseVerdict.Use;
         }
 
-        protected override void OnUse(Item item, object user)
+        internal override bool TryApply(Item item, CharacterMainControl user)
         {
-            if (!CanBeUsed(item, user)) return;
-            try
-            {
-                BestiaryConsumable kind = BestiaryConsumableRules.KindOf(item.TypeID);
-                if (!BestiaryRuntimeModule.Current.Consumables.Use(kind, user as CharacterMainControl))
-                    Debug.LogWarning(BestiaryConsumableRuntime.LogPrefix + "判过能用，但没生效：" + kind);
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning(BestiaryConsumableRuntime.LogPrefix + "使用失败：" + e.Message);
-            }
+            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+            return module != null && module.Consumables.Use(BestiaryConsumableRules.KindOf(item.TypeID), user);
         }
 
         private static BestiaryUseVerdict Verdict(BestiaryConsumable kind, CharacterMainControl user)

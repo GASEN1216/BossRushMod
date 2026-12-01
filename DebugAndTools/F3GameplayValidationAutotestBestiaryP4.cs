@@ -9,12 +9,11 @@
 //                                      核喜欢的是「正向反应、好感 100」，不喜欢的不是正向反应。看完就销毁。
 //   p4_banner_prime:<家族>:<对照家族>   把这个家族的合计击杀写成门槛减一、撤掉「已发」，对照家族压到门槛以下；记下背包 + 仓库 +
 //                                      缓冲区里这面旗的件数（收尾按它收回）。
-//   p4_banner_light:<家族>             主角亲手打倒一只（走生产的击杀采集）→ 等模块每秒那一下 → 合计到门槛、点亮、存档记「已发」、
-//                                      多了正好一面旗；再打倒一只 → 击杀照涨、旗不再发。
+//   p4_banner_light:<家族>             主角亲手打倒一只到门槛，核出击内点亮。再打倒一只核仍点亮，实物与已发状态等回基地再交付。
 //   assert:banner_row:<家族>           图鉴详情里「旗帜」一行的字与纯判据 ProgressText 一致（数字与「已点亮」）。
 //   p4_banner_bonus:<家族>:<对照家族>   经官方 DamageReceiver.Hurt（走受击前缀）打固定伤害：主角打点亮家族 ×1.15、打对照家族 ×1；
 //                                      点亮家族打主角 ×0.9、对照家族打主角 ×1；招式伤害的倍率读数同样核。
-//   p4_banner_reclaim:<家族>           按 prime 记下的件数收回本段发出的旗。
+//   p4_banner_reclaim:<家族>           回基地核实物与已发状态，再按 prime 记下的件数收回本段发出的旗。
 // 写入纪律：会写的 prime / light / bonus / reclaim 第一句过 AutotestWriteAllowed（tests/F3AutotestOrchestratorGuard.py 的 MUST_GATE）。
 // ============================================================================
 
@@ -30,8 +29,8 @@ namespace BossRush
 {
     internal sealed partial class F3GameplayValidationRunner
     {
-        /// <summary>打倒之后最多等多久让模块每秒那一下把旗发出来（秒，真实时间）。</summary>
-        private const float BestiaryP4IssueWaitSeconds = 4f;
+        /// <summary>回基地后等仓库和统计写入就绪，再由每秒检查发旗（真实秒）。</summary>
+        private const float BestiaryP4IssueWaitSeconds = 10f;
         /// <summary>第二只打倒之后等多久再核「没有再发」（模块每秒一次，留两轮余量）。</summary>
         private const float BestiaryP4OnceWaitSeconds = 2.5f;
         /// <summary>加成读数用的固定伤害：主角生命 40，单次打 10，打完就回满。</summary>
@@ -197,7 +196,7 @@ namespace BossRush
             if (d.StormKills.TryGetValue(familyId, out storm) && storm > kills) d.StormKills[familyId] = kills;
         }
 
-        /// <summary>p4_banner_light：打倒一只到门槛 → 点亮、记「已发」、多一面旗；再打倒一只 → 不再发。</summary>
+        /// <summary>p4_banner_light：出击中打倒一只到门槛即点亮；再打倒一只仍点亮，两次都等回基地才发实物。</summary>
         private IEnumerator BestiaryP4Light(F3AutotestStepRecord record, string familyId)
         {
             string label = "p4_banner_light:" + familyId, gate;
@@ -225,9 +224,7 @@ namespace BossRush
             BestiaryMember second = members[1];
             if (!HurtAutotestToDeath(members[0].Character, player)) { AutotestFail(record, label, "not_killed", null, true); yield break; }
             _autotest.LastKilled++;
-            float until = Time.realtimeSinceStartup + BestiaryP4IssueWaitSeconds;
-            while (BestiaryBanners.DevIssued <= _bestiaryP4IssuedBefore && Time.realtimeSinceStartup < until && !ShouldAbort()) yield return null;
-            yield return WaitAutotestReal(0.3f);
+            yield return WaitAutotestReal(1.5f);
 
             string where;
             BestiarySaveData d = BestiaryLedger.Data;
@@ -236,9 +233,8 @@ namespace BossRush
             string metrics = "kills=" + kills0 + "->" + kills1 + "/" + threshold + ",lit=" + lit1 + ",marked=" + marked + ",owned=" + _bestiaryP4Baseline + "->" + owned1
                 + "(" + where + "),issued=" + _bestiaryP4IssuedBefore + "->" + issued1 + ",last=" + (BestiaryBanners.DevLastIssued ?? "none")
                 + ",stored=" + BestiaryBanners.DevLastStored;
-            string reason = kills1 != threshold ? "kill_not_counted" : !lit1 ? "not_lit_at_threshold" : !marked ? "issue_not_marked_in_ledger"
-                : issued1 != _bestiaryP4IssuedBefore + 1 || !string.Equals(BestiaryBanners.DevLastIssued, familyId, StringComparison.Ordinal) ? "banner_not_issued"
-                : owned1 != _bestiaryP4Baseline + 1 ? "banner_not_in_backpack_or_storage" : null;
+            string reason = kills1 != threshold ? "kill_not_counted" : !lit1 ? "not_lit_at_threshold"
+                : marked || owned1 != _bestiaryP4Baseline || issued1 != _bestiaryP4IssuedBefore ? "banner_issued_outside_base" : null;
             record.Assertions.Add(AutotestBool(label + ":lit", reason == null, reason, metrics));
 
             if (second == null || !second.Alive)
@@ -256,7 +252,7 @@ namespace BossRush
             int kills2 = BestiaryLedger.Kills(familyId), owned2 = CountOwnedItems(typeId, out where), issued2 = BestiaryBanners.DevIssued;
             string metrics2 = "kills=" + kills1 + "->" + kills2 + ",owned=" + owned1 + "->" + owned2 + "(" + where + "),issued=" + issued1 + "->" + issued2
                 + ",lit=" + BestiaryBanners.IsLit(familyId);
-            string reason2 = kills2 != kills1 + 1 ? "kill_not_counted" : issued2 != issued1 || owned2 != owned1 ? "banner_issued_twice"
+            string reason2 = kills2 != kills1 + 1 ? "kill_not_counted" : issued2 != issued1 || owned2 != owned1 ? "banner_issued_outside_base"
                 : !BestiaryBanners.IsLit(familyId) ? "unlit_after_more_kills" : null;
             record.Assertions.Add(AutotestBool(label + ":once", reason2 == null, reason2, metrics2));
         }
@@ -375,20 +371,26 @@ namespace BossRush
             return value.ToString("F3", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>p4_banner_reclaim：按 prime 记下的件数收回本段发出的旗（先缓冲区、再背包、再仓库）。</summary>
-        private void BestiaryP4Reclaim(F3AutotestStepRecord record, string familyId)
+        /// <summary>p4_banner_reclaim：回基地核同一面旗只发一次，再按原件数收回。</summary>
+        private IEnumerator BestiaryP4Reclaim(F3AutotestStepRecord record, string familyId)
         {
             string label = "p4_banner_reclaim:" + familyId, gate;
-            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); return; }
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
             BestiaryP4Own();
             int typeId = BestiaryItemIds.Banner(familyId);
-            if (_bestiaryP4Baseline < 0 || !string.Equals(_bestiaryP4Family, familyId, StringComparison.Ordinal) || typeId == 0)
+            if (!IsBaseScene() || _bestiaryP4Baseline < 0 || !string.Equals(_bestiaryP4Family, familyId, StringComparison.Ordinal) || typeId == 0)
             {
-                AutotestFail(record, label, "not_primed", null, false);
-                return;
+                AutotestFail(record, label, "base_or_prime_unavailable", null, false);
+                yield break;
             }
+            float until = Time.realtimeSinceStartup + BestiaryP4IssueWaitSeconds;
+            while (!BestiaryLedger.Data.BannersIssued.Contains(familyId) && Time.realtimeSinceStartup < until && !ShouldAbort()) yield return null;
+            yield return WaitAutotestReal(BestiaryP4OnceWaitSeconds);
             string where;
             int now = CountOwnedItems(typeId, out where), removed = 0;
+            bool issuedOnce = BestiaryLedger.Data.BannersIssued.Contains(familyId) && now == _bestiaryP4Baseline + 1
+                && BestiaryBanners.DevIssued == _bestiaryP4IssuedBefore + 1 && BestiaryBanners.DevLastIssued == familyId;
+            record.Assertions.Add(AutotestBool(label + ":issued", issuedOnce, "banner_not_delivered_exactly_once", "owned=" + now + "(" + where + ")"));
             if (now > _bestiaryP4Baseline) removed = RemoveOwnedItems(typeId, now - _bestiaryP4Baseline);
             string after;
             int left = CountOwnedItems(typeId, out after);

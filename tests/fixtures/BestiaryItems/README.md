@@ -10,12 +10,14 @@
 - `Integration/Bestiary/GearSetRegistry.cs`：冰霜、雷霆、龙套、龙王套与百兽志 18 套的成套判式。
 - `Integration/Bestiary/CraftingRecipeRegistry.cs`：配方注册表（追加、幂等、撤回、缺字段告警、owner 销毁）。
 - `Bestiary/BestiaryCatalog.cs` 等 P0 纯文件：拿数据表里的真实家族核掉法来源与群系。
+- `BestiaryConsumableUsage.cs`、`BestiaryBeastTideHornUsage.cs`、`BestiarySealingTapeUsage.cs` 与 `RaidMealUsageBehavior.cs`：实际效果回执、三种使用入口及官方使用完成点的 Harmony 指令改写。
 
 ## 宿主替身（`Stubs.cs`）
 
-- 官方 `CraftingFormula`（只有 `id`）、`CraftingFormulaCollection`（私有字段 `list` + 静态 `Instance`）、`HarmonyLib.AccessTools.Field`（反射取字段）、`UnityEngine.Debug.LogWarning` 与 `ModBehaviour.DevLog`（记进 `Fx.Log`）、`FormulasRegisterView` / `Item` / `Slot` 空类型。
+- 官方 `CraftingFormula`（只有 `id`）、`CraftingFormulaCollection`（私有字段 `list` + 静态 `Instance`）、`HarmonyLib.AccessTools.Field`（反射取字段）、`UnityEngine.Debug.LogWarning` 与 `ModBehaviour.DevLog`（记进 `Fx.Log`）、`FormulasRegisterView` 与 `Slot` 空类型。
 - `ZhurongFormula.Entry()` / `BestiaryRecipes.Entries()`：生产版本依赖游戏程序集，替身只保留注册表会读的字段；配方号、日志前缀、缺字段告警原句与生产逐字相同，由 `tests/BestiaryItemsGuard.py` 对照。`IsAvailable` 读 `Fx.BestiaryAvailable`，默认关，用例里显式打开。
 - `FrostThunderSetConfig` 的四个 TypeID：守卫对照生产 `Integration/Config/FrostThunderSetConfig.cs`。
+- `ConsumableUseStubs.cs` 模拟官方 `Item.Use` 的回调顺序、组件分发、游戏效果返回值和后续扣件。夹具用 `.NET DynamicMethod` 执行生产改写得到的指令，覆盖跳过扣件的真实分支。实际 Harmony 挂载和游戏内效果另看实机。
 
 ## 旧实现副本（迁移前后逐字一致的证据）
 
@@ -24,11 +26,12 @@
 
 ## 用例
 
-- **目录**：225 件分六类的件数；名册 3.1 价值表与品质（独立抄一份期望，不从生产读）、单价物品、不能卖（蓝图与冠菌蚓）、堆叠与重量；名册 2.3 护甲等级、持续秒伤、满耐久，每发伤害按「一匣 + 换弹」反算回秒伤；中英文本齐全、不是原始键、中文名与英文名各不重复、岚染版中文名「岚染 · 」前缀；图标名带 `bestiary_` 且不重复。
+- **目录**：件数、价值表、品质、堆叠、重量、护甲、耐久、中英文本、图标名。模拟官方枪械把 Damage 按弹丸数分摊，以全中一匣加换弹的伤害核对秒伤；两版浮石投掷器的中英文说明都标明命中敌人触发爆炸。
 - **掉落**：数据表 60 个家族与旗帜名单 89 个家族的掉法来源和群系；名册 3.2 逐行（普通 60%、时令 70%、稀有 / 拟态必掉、精英 2 + 1、赤月夜、斥候、兽潮、风痕、小动物、官方杂兵 30%、爆头只加普通 / 时令）；巢穴主与岚化巢穴主的蓝图四态穷举（两个「第一次打倒」各记各的、岚化固定 4 核）；名册 3.6「掉落期望」15 行按 20 格中点穷举三次掷骰精确复算；官方 Boss 补岚晶公式。
 - **配方**：101 条、id 唯一且不和祝融撞、每种材料都有配方吃、各类产物条数、名册 3.3 每条的材料与数量（顺序也核）、一个群系三件合计 48 / 24 / 6 / 4、蓝图对应头那一条的配方号、「见过」解锁判据。
 - **套装**：冰霜 / 雷霆的 TypeID 组合穷举与旧式逐个相同；龙套名字片段 17 × 17 穷举与旧 if / else-if 逐个相同；百兽志 18 套的头甲组合穷举（混穿、跨群系不成套）；套装属性表结构。
 - **注册表**：祝融第一条、102 条不重名、按蓝图找到头那一条；同一串 19 步操作（表没就绪、缺字段、幂等、表里已有同号、换表、造配方抛错、同号全撤、回到旧表）分别交给旧实现、新注册表、新注册表穿插百兽志配方，三份轨迹逐字相同；`IsAvailable` 门控；百兽志 owner 销毁只撤百兽志配方、不动祝融；缺字段告警按日志前缀各一句。
+- **使用回执**：胶带目标离开、稀客先刷出、兽潮先启动、全部 12 种通用耗材回执失败、回调使条件失效、回调晚于效果抛错、普通食物放行，以及官方指令失配时保留百兽志耗材。
 
 ## 反向验证（2026-12-01）
 

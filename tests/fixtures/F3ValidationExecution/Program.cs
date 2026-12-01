@@ -65,8 +65,36 @@ internal static class Program
         }
     }
 
+    private static void VerifyIdleRecovery()
+    {
+        var recovery = new ProductionAutotestRecovery();
+        recovery.Enable();
+        recovery.Enable();
+        Check(recovery.ListenerCount == 1, "Dev runner keeps exactly one file-change observer when idle");
+        for (int i = 0; i < 10; i++) recovery.Tick();
+        Check(recovery.SnapshotReads == 1 && recovery.Restores == 0, "an idle slot without a snapshot is checked only once");
+        recovery.ReplaceSameSlotWithSnapshot();
+        Check(!recovery.SlotChanged, "an idle reload does not cancel a session that is not running");
+        for (int i = 0; i < 10; i++) recovery.Tick();
+        Check(recovery.SnapshotReads == 2 && recovery.Restores == 1,
+            "a backup in the same slot is checked again exactly once and recovered");
+        recovery.Disable();
+        recovery.Disable();
+        Check(recovery.ListenerCount == 0, "idle disable removes the file-change observer");
+        recovery.ReplaceSameSlotWithSnapshot();
+        recovery.Enable();
+        recovery.Tick();
+        Check(recovery.SnapshotReads == 3 && recovery.Restores == 2, "enable checks a replacement made while disabled");
+        recovery.Running = true;
+        recovery.ReplaceSameSlotWithSnapshot();
+        Check(recovery.SlotChanged, "a same-slot backup replacement still aborts a running test");
+        recovery.Disable();
+        Check(recovery.ListenerCount == 0 && !recovery.Running, "active disable ends the session and releases the observer");
+    }
+
     private static void Main()
     {
+        VerifyIdleRecovery();
         cleanup.Clear();
         using (var stack = new ValidationCoroutineStack(Parent(false)))
         {

@@ -11,7 +11,7 @@
    在它之前只清上一竿、记计数（不建这一竿）；唯一的 `return false;` 在建好这一竿之后。
    赤月夜两个输入只读 P8 的只读口：`raid != null && BestiaryRedMoon.Active` 与 `BestiaryRedMoon.FamilyFor(raid.Biome.Id)`；
    判档只调生产 Decide，掷点 `UnityEngine.Random.value`，Dev 覆盖 DevRedMoonRoll 只在 #if BOSSRUSH_DEV 里；
-   第 2 档刷怪只经 `raid.TrySpawnFished(c.Bobber, player.transform.position)`（同一个 Spawn、上限照旧），没刷成不扣饵。
+   第 2 档刷怪只经 `raid.TrySpawnFished`（同一个 Spawn、上限照旧），保留后经回调结算，没刷成不扣饵。
 3. 扣饵只在刷成功后：鱼饵只在 Consume 里动（StackCount 减、DestroyTree），Consume 只在 Finish 里按
    BestiaryFishingRules.BaitToConsume(c.Tier, c.Bit, spawned) 调一次；收竿（PlayerCancelled）、动作被打断、空竿（Fizzle）
    都不经 Finish；Bestiary/ 里不写官方 RequireHasFished。
@@ -188,6 +188,8 @@ def check(texts, raws):
         err("2 赤月夜两个输入只读 P8 的 BestiaryRedMoon.Active / FamilyFor(本趟群系)")
     if "BestiaryFishingRules.ChampionUnlocked(StormSurgeState.AfterFlip, BestiaryMapChampion.CampaignBeaten())" not in before:
         err("2 冠军之影前提只许读 StormSurgeState.AfterFlip 与 BestiaryMapChampion.CampaignBeaten()")
+    if "Level = level, Player = player, Slot = SavesSystem.CurrentSlot," not in before:
+        err("2 落钩时保存这一竿的关卡、玩家与槽位")
 
     # ---- 3. 扣饵只在刷成功后 ----
     if len(re.findall(r"\bConsume\s*\(", fishing)) != 2:
@@ -218,8 +220,27 @@ def check(texts, raws):
     execute = compact(body_after(fishing, r"private\s+void\s+Execute\s*\(\s*Cast\s+c\s*\)"))
     fizzle = execute[execute.find("default:"):]
     red = execute[execute.find("case BestiaryFishingTier.RedMoon:"):execute.find("default:")]
-    if "Finish(c, raid != null && player != null && raid.TrySpawnFished(c.Bobber, player.transform.position));" not in red:
-        err("3 第 2 档只经 BestiaryRaid.TrySpawnFished 刷本群系赤月夜家族，Finish 按它刷没刷成扣饵")
+    if "if (raid == null || resolving != null || !HasBait(c)) { Finish(c, false); return; }" not in red \
+            or "resolving = c; if (!raid.TrySpawnFished(c.Bobber, c.Player.transform.position, ok => FinishPending(c, ok), () => IsPending(c) && HasBait(c))) FinishPending(c, false);" not in red:
+        err("3 第 2 档只经 BestiaryRaid.TrySpawnFished 刷本群系赤月夜家族，实际留场才在回调里扣饵")
+    first = execute[execute.find("case BestiaryFishingTier.Champion:"):execute.find("case BestiaryFishingTier.RedMoon:")]
+    if "if (resolving != null || champion.Busy || !HasBait(c)) { Finish(c, false); return; } resolving = c;" not in first \
+            or "champion.Spawn(owner, c.Scene, c.Bobber, c.Player.transform.position, () => IsPending(c) && HasBait(c), ok => FinishPending(c, ok));" not in first:
+        err("3 冠军之影与赤月夜共用单竿预约、餌料有效与收尾门控")
+    current = compact(body_after(fishing, r"private\s+bool\s+IsCurrentCast\s*\("))
+    if ("SavesSystem.CurrentSlot != c.Slot" not in current or "c.Player != CharacterMainControl.Main" not in current
+            or "LevelManager.Instance != c.Level" not in current or "!c.Scene.isLoaded" not in current
+            or "if (core != null && core.IsLoading) return false;" not in current
+            or "return !subScene.HasValue || subScene.Value.handle == c.Scene.handle;" not in current):
+        err("3 换槽、角色、关卡、子场景或加载中要废弃旧竿")
+    pending = compact(body_after(fishing, r"private\s+bool\s+IsPending\s*\("))
+    finish_pending = compact(body_after(fishing, r"private\s+void\s+FinishPending\s*\("))
+    if pending != "return ReferenceEquals(resolving, c) && IsCurrentCast(c);" \
+            or not finish_pending.startswith("if (IsPending(c)) Finish(c, spawned);"):
+        err("3 这一竿和关卡仍在才结算异步结果")
+    bait = compact(body_after(fishing, r"private\s+static\s+bool\s+HasBait\s*\("))
+    if bait != "Item bait = c.Bait; return bait != null && !bait.IsBeingDestroyed && (!bait.Stackable || bait.StackCount > 0);":
+        err("3 鱼饵看捕获原件存活与数量，不受已移交钓点影响")
     if "Nothing(c.Bobber);" not in fizzle or "Finish(" in fizzle or "Consume(" in fizzle:
         err("3 空竿（Fizzle）只许翻一下水面，不扣饵")
     for rel, src in bestiary.items():
@@ -228,8 +249,8 @@ def check(texts, raws):
 
     # ---- 4. 每帧 O(1) ----
     frame = compact(body_after(fishing, r"internal\s+void\s+Frame\s*\(\s*float\s+now\s*\)"))
-    if not frame.startswith("champion.Frame(); Cast c = cast; if (c == null) return;"):
-        err("4 Frame 要先推冠军之影、没有改写的竿就返回，实际: " + frame[:120])
+    if not frame.startswith("champion.Frame(); if (resolving != null && !IsCurrentCast(resolving)) resolving = null; Cast c = cast; if (c == null) return;"):
+        err("4 Frame 要先推冠军之影、作废过期请求，再在没有改写的竿时早返，实际: " + frame[:120])
     if not update.startswith("Cast c = cast; if (c == null || !ReferenceEquals(c.Action, action) || c.Bit) return;"):
         err("4 BeforeOfficialUpdate 第一句只许一次引用比较，实际: " + update[:120])
     cframe = compact(body_after(champion, r"internal\s+void\s+Frame\s*\(\s*\)"))
@@ -245,6 +266,14 @@ def check(texts, raws):
     want = sorted([(FINAL, FINAL_CALL), (POOL, POOL_CALL), (CHAMPION, MAP_CALL)])
     if sorted(calls) != want:
         err("5 SandstormChampionBoss.SpawnAsync 只许三处调用（征程、Boss 池逐字不变，百兽志传 7 个参数），实际 %s" % calls)
+    map_spawn = compact(body_after(champion, r"internal\s+async\s+void\s+Spawn\s*\("))
+    miss = in_order(map_spawn, ["&& SavesSystem.CurrentSlot == slot && ownerScene.IsValid() && ownerScene.isLoaded && (stillRequested == null || stillRequested());",
+                                "if (stillRequested == null || !isCurrent()) throw new InvalidOperationException(\"not_in_raid\");",
+                                "created = await SandstormChampionBoss.SpawnAsync(",
+                                "if (!isCurrent()) throw new InvalidOperationException(\"scene_gone\");",
+                                "if (!isCurrent()) throw new OperationCanceledException(\"cast_gone\");", "stillRequested = null;", "boss = created;"])
+    if miss:
+        err("5 冠军之影的工厂检查及实际留场都须绑定有效的竿，缺: " + miss)
     if not re.search(r"SpawnAsync\s*\(\s*ModBehaviour\s+owner\s*,\s*Vector3\s+position\s*,\s*Func<bool>\s+isCurrent\s*,\s*"
                      r"bool\s+deferActivationUntilNextFrame\s*=\s*false\s*,\s*Scene\s+ownerScene\s*=\s*default\(Scene\)\s*,\s*"
                      r"Vector3\?\s+arenaCenter\s*=\s*null\s*,\s*float\s+enrageRadius\s*=\s*0f\s*\)", factory):
@@ -362,15 +391,22 @@ PROBES = [
     ("第 3 档也建了这一竿", FISHING, "if (!BestiaryFishingRules.SkipsOfficialSpawn(tier)) return true;",
      "cast = new Cast(); if (!BestiaryFishingRules.SkipsOfficialSpawn(tier)) return true;"),
     ("赤月夜不看 P8", FISHING, "bool redMoon = raid != null && BestiaryRedMoon.Active;", "bool redMoon = raid != null;"),
-    ("第 2 档不刷", FISHING, "Finish(c, raid != null && player != null && raid.TrySpawnFished(c.Bobber, player.transform.position));", "Finish(c, false);"),
+    ("第 2 档发起就扣饵", FISHING, "ok => FinishPending(c, ok), () => IsPending(c)", "ok => FinishPending(c, true), () => IsPending(c)"),
+    ("异步结果跨图扣饵", FISHING, "if (IsPending(c)) Finish(c, spawned);", "Finish(c, spawned);"),
+    ("同关卡切槽仍认旧竿", FISHING, " || SavesSystem.CurrentSlot != c.Slot", ""),
+    ("同关卡切子场景仍认旧竿", FISHING, "return !subScene.HasValue || subScene.Value.handle == c.Scene.handle;", "return true;"),
+    ("第二竿覆盖第一竿的异步请求", FISHING, "if (raid == null || resolving != null || !HasBait(c))", "if (raid == null || !HasBait(c))"),
+    ("被别的竿用光的饵又能结算", FISHING, "&& (!bait.Stackable || bait.StackCount > 0)", ""),
+    ("冠军之影留场时不核鱼饵与竿", CHAMPION, "&& (stillRequested == null || stillRequested());", ";"),
+    ("冠军之影留场后仍要求原竿待结算", CHAMPION, "stillRequested = null;", ""),
     ("掷点 Dev 覆盖漏进正式", "raw:" + FISHING, "#if BOSSRUSH_DEV\n            if (DevRedMoonRoll >= 0.0) roll = DevRedMoonRoll;\n#endif",
      "            if (DevRedMoonRoll >= 0.0) roll = DevRedMoonRoll;"),
     ("空竿也扣饵", FISHING, "Fizzles++;", "Fizzles++; Consume(c.Bait, 1);"),
     ("收竿也结算", FISHING, "Cancelled++;\n                    LastOutcome = \"cancelled\";", "Cancelled++; Finish(c, true);\n                    LastOutcome = \"cancelled\";"),
     ("扣饵不看刷没刷成", FISHING, "BaitToConsume(c.Tier, c.Bit, spawned)", "BaitToConsume(c.Tier, c.Bit, true)"),
     ("写了 RequireHasFished", FISHING, "Spawns++;", "Spawns++; Duckov.Quests.QuestManager.RequireHasFished();"),
-    ("Frame 不判空就做事", FISHING, "Cast c = cast;\n            if (c == null) return;\n            if (c.Level == null",
-     "Cast c = cast;\n            if (c.Level == null"),
+    ("Frame 不判空就做事", FISHING, "Cast c = cast;\n            if (c == null) return;\n            if (!IsCurrentCast(c))",
+     "Cast c = cast;\n            if (!IsCurrentCast(c))"),
     ("征程那一处多传了参数", FINAL, "() => runId == campaignFinalBossRunId && campaignFinalBossActive);",
      "() => runId == campaignFinalBossRunId && campaignFinalBossActive, false);"),
     ("冠军之影倒下又自己记", CHAMPION, "            Downed++;\n", "            Downed++; BestiaryLedger.RecordKill(BossId, false, BestiarySlot.Common);\n"),

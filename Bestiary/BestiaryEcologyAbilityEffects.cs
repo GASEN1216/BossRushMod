@@ -79,6 +79,8 @@ namespace BossRush
             Vector3 normal = at - from;
             normal.y = 0f;
             info.damageNormal = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.forward;
+            // 效果伤害直进 Health；复用受击体减伤，旗帜已由 HitOne 独立结算。
+            if (ReceiverDamageScaling.IsArmed) ReceiverDamageScaling.Apply(victim.mainDamageReceiver, ref info);
             h.Hurt(info);
         }
 
@@ -350,6 +352,9 @@ namespace BossRush
         private void Used(BestiaryMember m, BestiaryAbility a)
         {
             abilityUses[(int)a.Kind]++;
+#if BOSSRUSH_DEV
+            m.DevRecordAbility(a.Kind);
+#endif
             if (m.Mech != null) m.Mech.Casts++;
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "招式：" + families[m.FamilyIndex].Id + " " + a.Id);
         }

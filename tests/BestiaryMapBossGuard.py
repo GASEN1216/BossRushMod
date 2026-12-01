@@ -4,7 +4,7 @@
 A. 编译清单登记 Bestiary/BossEncounters/ 下七个文件；纯判据进夹具 BestiaryRules（csproj 与 Program.Main）。
 B. 统一结算只有两个入口：官方 OnDead 前缀（花冠还原那句、岚潮那句之后，Mode G 抑制与女巫掉落 handler 之前）
    和花冠自己的倒下通知（花冠在前缀第一句就返回，走不到前缀里那一行）。别的文件调就红。
-C. 结算顺序：先剥专属物 → 子代到此为止 → 先查今天发过（MapBossRewardedToday）再掷 → 结论 → 真放进去了才记（RecordMapBossReward）；
+C. 结算顺序：先剥专属物 → 子代到此为止 → 账本可记且当天未发才掷 → 实物与当天标记均成功才保留专属物；
    每日上限的写入口全仓库只有这一处调用。女巫额外掉落 handler 看到地图版就让路，额外掉落概率仍是那一个私有常量。
 D. 地图版请求：Offer 只在遭遇驱动里、紧跟 try Invoke / finally Withdraw；三只的生成方法第一个 await 之前 Take，
    过期判据与 relatedScene 换成地图版的，Adopt 代替全局 Boss 倍率，竞技场掉落登记与 BGM 只在没拿到请求时走。
@@ -34,6 +34,7 @@ MODULE = "Bestiary/BestiaryRuntimeModule.cs"
 DEATH = "Patches/Combat/CharacterOnDeadPatch.cs"
 RECEIVER = "Patches/Combat/ModeHFriendlyFireReceiverPatch.cs"
 SURGE_BUFF = "Bestiary/StormSurge/StormSurgeBuff.cs"
+SURGE_RUNTIME = "Bestiary/StormSurge/StormSurgeRuntime.cs"
 FLOWER = "Integration/EclipseBloom/EclipseBloomRuntimeModule.cs"
 WITCH_DROP = "Integration/PhantomWitch/PhantomWitchScytheBootstrap.cs"
 FIXTURE = "tests/fixtures/BestiaryRules"
@@ -73,6 +74,22 @@ GARRISON = [
      "BestiaryRuntimeModule.RegisterModGarrisonCharacter(created); StormSurgeMapBuff.OnModGarrison(created, null);"),
 ]
 
+# 这些实招绕过 DamageReceiver，或需要保留其镰刀 TypeID、爆炸效果标记。
+SKILL_HITS = {
+    "Integration/DragonKing/DragonKingAbilityController_ProjectileAndMovement.cs":
+        ("private void ApplyDamageToPlayer(float damage)", "StormSurgeMapBuff.ApplySkill(playerCharacter.Team, ref dmgInfo);", "playerCharacter.Health.Hurt(dmgInfo);"),
+    "Integration/DragonKing/DragonKingAbilityController_SpecialAttacks.cs":
+        ("private void ApplyCollisionDamage(CharacterMainControl player)", "StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);", "player.Health.Hurt(dmgInfo);"),
+    "Integration/DragonDescendant/DragonDescendantAbilities_CollisionAndIce.cs":
+        ("private void ApplyCollisionDamage(CharacterMainControl player)", "StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);", "player.Health.Hurt(dmgInfo);"),
+    "Integration/PhantomWitch/PhantomWitchAbilityController_MovementAndDamage.cs":
+        ("private int DealConeDamage(", "StormSurgeMapBuff.ApplySkill(receiver.Team, ref damageInfo);", "receiver.Hurt(damageInfo);"),
+}
+SKILL_EXPLOSIONS = {
+    "SkyIsland/SkyIslandBossForge.cs": "internal static void Detonate(",
+    "SkyIsland/SkyIslandStormBoss.cs": "private void Detonate(int wave)",
+}
+
 # 只许在这些文件里出现的调用（全编译清单计数）。
 CALLERS = {
     "BestiaryMapBossLoot.OnCharacterDead(": {DEATH: 1, FLOWER: 1},
@@ -80,6 +97,9 @@ CALLERS = {
     "BestiaryMapBossSpawn.Offer(": {DIR + "/BestiaryBossEncounters.cs": 1},
     # Dev 验收经生产的 Apply 造三下伤害读倍率（整份 #if BOSSRUSH_DEV）。
     "StormSurgeMapBuff.Apply(": {RECEIVER: 1, "DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs": 3},
+    "StormSurgeMapBuff.ApplySkill(": {rel: 1 for rel in SKILL_HITS},
+    "StormSurgeMapBuff.CreateSkillExplosion(": {rel: 1 for rel in SKILL_EXPLOSIONS},
+    "StormSurgeMapBuff.OnOfficialBossDead(": {SURGE_RUNTIME: 1},
     "StormSurgeMapBuff.OnOfficialSpawned(": {SURGE_BUFF: 1},
     "StormSurgeMapBuff.OnModGarrison(": {rel: 1 for rel, _ in GARRISON},
     "StormSurgeMapBuff.OnNamedBoss(": {"Integration/DeathWraith/DeathWraithSpawnFlow.cs": 1},
@@ -163,13 +183,26 @@ def main():
         "mark.Stripped = StripExclusives(character, id);",
         "if (mark.Child) { Remember(mark); return; }",
         "BestiaryLedger.MarkDescendantSlain();",
-        "bool today = BestiaryLedger.MapBossRewardedToday(id);",
-        "if (!today && MapBossRules.ExclusiveDrops(id, PhantomWitchScytheBossDropHandler.SharedExtraDropChance, UnityEngine.Random.value)) typeId = RollExclusive(id);",
-        "outcome = MapBossRules.Settle(id, today, typeId);",
-        "if (outcome == MapBossLootOutcome.Exclusive) delivered = Deliver(character, typeId);",
-        "if (MapBossRules.Records(outcome, delivered)) BestiaryLedger.RecordMapBossReward(id);",
+        "int day = BestiaryLedger.CurrentDay();",
+        "BestiarySaveData source = BestiaryLedger.Data;",
+        "bool canAward = BestiaryLedger.CanAwardMapBossReward(id, day, source);",
+        "if (canAward && MapBossRules.ExclusiveDrops(id, PhantomWitchScytheBossDropHandler.SharedExtraDropChance, UnityEngine.Random.value)) typeId = RollExclusive(id);",
+        "outcome = MapBossRules.Settle(id, !canAward, typeId);",
+        "if (outcome == MapBossLootOutcome.Exclusive) delivered = Deliver(character, typeId, id, day, source);",
         "int crystals = MapBossRules.CrystalsFor(id, outcome, delivered, afterFlip);",
-    ], "C 统一结算顺序（剥 → 子代返回 → 先查今天 → 掷 → 结论 → 放进去 → 真放进去才记 → 岚晶）", errors)
+    ], "C 统一结算顺序（剥 → 子代返回 → 核账本 → 掷 → 结论 → 交付并记账 → 岚晶）", errors)
+    deliver = compact(method_body(loot, "private static bool Deliver(CharacterMainControl character, int typeId, string bossId, int day, BestiarySaveData source)"))
+    in_order(deliver, [
+        "if (ItemAssetsCollection.GetPrefab(typeId) == null) return false;",
+        "reward = ItemAssetsCollection.InstantiateSync(typeId);",
+        "placed = inventory.AddItem(reward) && reward.InInventory == inventory;",
+        "if (!placed) placed = reward.Drop(",
+        "if (!placed || !BestiaryLedger.RecordMapBossReward(bossId, day, source)) return false;",
+        "reward = null; return true;",
+        "finally { if (reward != null)",
+        "reward.Detach();",
+        "reward.DestroyTree();",
+    ], "C 专属物要精确投递，记账失败要撤回", errors)
     witch = read(WITCH_DROP)
     if "private const float ExtraDropChance = 0.5f;" not in witch \
             or "internal static float SharedExtraDropChance { get { return ExtraDropChance; } }" not in witch:
@@ -226,12 +259,38 @@ def main():
              "E 受伤前缀（技能 ×2 在 Mode H 早返之前、无登记 Boss 时一次计数早返）", errors)
     mapbuff = sources.get(DIR + "/StormSurgeMapBuff.cs", "")
     apply = compact(method_body(mapbuff, "internal static void Apply(DamageReceiver receiver, ref DamageInfo info)"))
-    if re.search(r"\bnew\b|Debug\.|DevLog|\$\"", apply or "x"):
-        errors.append("E StormSurgeMapBuff.Apply 是受伤热路径：不分配、不打日志")
-    for needle in ("info.fromWeaponItemID > 0", "info.isFromBuffOrEffect", "receiver.Team != Teams.player",
-                   "MapBossRules.SkillHitMultiplier(info.damageValue, info.armorPiercing, info.ignoreArmor)"):
-        if needle not in (apply or ""):
-            errors.append("E 技能 ×2 只放大登记 Boss 打到玩家方、非武器、非持续效果的那一下，并套单次保险：缺「%s」" % needle)
+    skill = compact(method_body(mapbuff, "internal static void ApplySkill(Teams targetTeam, ref DamageInfo info)"))
+    if re.search(r"\bnew\b|Debug\.|DevLog|\$\"", apply + skill):
+        errors.append("E 技能倍率受伤热路径不分配、不打日志")
+    in_order(apply, ["if (receiver == null || info.fromWeaponItemID > 0) return;",
+                     "info.isFromBuffOrEffect && !(info.isExplosion && ReferenceEquals(info.fromCharacter, skillExplosionSource))",
+                     "ApplySkill(receiver.Team, ref info);"], "E 武器和持续效果让路，显式标记的主动爆炸从官方逐受击体结算进入", errors)
+    in_order(skill, ["targetTeam != Teams.player", "!skillBosses.Contains(from)",
+                     "MapBossRules.SkillHitMultiplier(info.damageValue, info.armorPiercing, info.ignoreArmor || info.damageType == DamageTypes.realDamage)",
+                     "info.damageValue *= multiplier;"], "E 只给登记 Boss 对玩家方的技能命中乘一次保险后的倍率", errors)
+    for rel, (signature, multiplier, hurt) in SKILL_HITS.items():
+        hit = compact(method_body(sources.get(rel, ""), signature))
+        in_order(hit, [multiplier, hurt], "E 实招 %s 必须在原结算点放大并套保险" % rel, errors)
+        if "Collision" in signature and compact("else if (player.Health != null) { " + multiplier + " " + hurt) not in hit:
+            errors.append("E %s 只有直接 Health 后备路径可主动调倍率，DamageReceiver 已经套过一次" % rel)
+        if "PhantomWitch" in rel and "damageInfo.fromWeaponItemID = GetCurrentWeaponTypeId();" not in hit:
+            errors.append("E 女巫的主动倍率要保留镰刀 TypeID，防止受击体再次放大")
+    for rel, signature in SKILL_EXPLOSIONS.items():
+        detonate = compact(method_body(sources.get(rel, ""), signature))
+        in_order(detonate, ["damage.isFromBuffOrEffect = true;", "StormSurgeMapBuff.CreateSkillExplosion("],
+                 "E 岛上主动技能保留非武器归因并逐受击体套保险", errors)
+    explosion = compact(method_body(mapbuff, "internal static void CreateSkillExplosion("))
+    in_order(explosion, ["skillExplosionSource = info.fromCharacter;", "manager.CreateExplosion(center, radius, info, fx, shake, false);",
+                         "finally { skillExplosionSource = previous; }"], "E 仅在这次官方爆炸调用期间识别主动技能", errors)
+    official = compact(method_body(mapbuff, "private static bool BuffOfficialBoss(CharacterMainControl c)"))
+    in_order(official, ["StormSurgeBuff.TryBuffOfficialBoss(c);", "health.MaxHealth > before", "NativeLootValue(c)",
+                        "BestiaryDropRules.OfficialBossCrystals(health.MaxHealth, health.BodyArmor, nativeLoot)", "officialBossCrystals.Add(c, crystals);"],
+             "E 官方 Boss 实际加强成功后按官方原生掉落价值与最终生命、身甲登记补偿", errors)
+    reward = compact(method_body(mapbuff, "internal static void OnOfficialBossDead(CharacterMainControl c)"))
+    in_order(reward, ["officialBossLevel != LevelManager.Instance", "officialBossCrystals.TryGetValue(c, out crystals)",
+                       "officialBossCrystals.Remove(c);", "crystals > 0 && StormSurgeBuff.InBuffRaid()",
+                       "BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, crystals, c.transform.position);"],
+             "E 官方 Boss 只消费一次已加强回执，并且仍在同一正常出击", errors)
     surge = compact(sources.get(SURGE_BUFF, ""))
     if "if (module == null || StormSurgeMapBuff.OnOfficialSpawned(c) || !Eligible(c)) return;" not in surge:
         errors.append("E 官方 Boss 由 StormSurgeBuff.OnOfficialSpawned 第一句转给 StormSurgeMapBuff 接手")
@@ -269,7 +328,8 @@ def main():
         "if (!BossEncounterPlacement.TryGetSiteScene(site, out scene)) return;",
         "home = BossEncounterRules.RollHome(site, Roll());",
         "present = BossEncounterRules.Present(site, home, StormSurgeState.AfterFlip, raid.AtNightNow, save != null && save.DescendantSlainInMap, ForceHome);",
-        "BossEncounterPins.Home(",
+        "if (!pinned || !BossEncounterPins.Has(site.BossId))",
+        "pinned = BossEncounterPins.Home(",
         "armed = true;",
     ], "F 遭遇 Tick（只在正常官方出击 → 子场景就位 → 掷一次 → 出没条件 → 开图钉圈心 → 开放找点）", errors)
     module = sources.get(MODULE, "")

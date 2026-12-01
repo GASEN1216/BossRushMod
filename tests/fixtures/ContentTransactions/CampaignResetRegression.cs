@@ -157,6 +157,7 @@ internal sealed class ES3Settings
 internal static class ES3
 {
     internal enum Location { File, Cache }
+    internal static void DeleteKey(string key, ES3Settings settings) { SavesSystem.Cache.Remove(key); }
     internal static bool KeyExists(string key, string path, ES3Settings settings)
     { return settings.location == Location.File ? SavesSystem.Disk.ContainsKey(key) : SavesSystem.Cache.ContainsKey(key); }
     internal static T Load<T>(string key, string path, ES3Settings settings)

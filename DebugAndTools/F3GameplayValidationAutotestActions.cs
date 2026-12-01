@@ -158,6 +158,7 @@ namespace BossRush
                 {
                     record.Result = F3AutotestJudges.AggregateResult(record.Assertions, written, error != null);
                     record.Reason = error ?? FirstAutotestProblem(record);
+                    ApplyBestiaryFxAReviewResult(record, written);
                 }
                 // 步骤之间不留模态：剧情面板与官方对话把时间压到 0，下一步的交互读条会永远走不完。
                 CloseAutotestPanels();

@@ -20,7 +20,7 @@
    GetOfficialIcon，也不画首字占位。
 7. 破法：招式表里每个 id 在 CodexBestiaryText.Counter 里都有 case。
 8. 接线：新文件在编译清单里；BestiaryRuntimeModule 的 OnAwake / 每秒 / OnDestroy 调 EnsureSubscribed / Tick / ShutdownOnHostDestroy；
-   CodexView 的 RefreshAll 先让页签接管、头部建页签按钮。
+   CodexView 的 RefreshAll 先让页签接管、头部建页签按钮；实际生成的家族掉落进入账本。
 """
 
 from pathlib import Path
@@ -182,8 +182,36 @@ def main():
         save_scope[p.relative_to(ROOT).as_posix()] = clean_source(p.read_text(encoding="utf-8"))
     save_scope[TAB.relative_to(ROOT).as_posix()] = tab
     save_scope[TEXT.relative_to(ROOT).as_posix()] = text
+    # 专用测试档的原文恢复只准动这两个 Mod 键，正式写入仍走共享 store。
+    dev_snapshot = re.search(r"(?ms)^#if BOSSRUSH_DEV\s*\n(.*?)^#endif", ledger)
+    dev_source = dev_snapshot.group(1) if dev_snapshot is not None else ""
+    key_gate = body_after(dev_source, r"private static bool IsBestiaryAutotestKey\(", "专用测试档的两键白名单")
+    if key_gate.strip() != "return key == BestiarySaveData.StorageKey || key == StormSurgeSaveData.StorageKey;":
+        err("测试快照必须只读写百兽志统计、世界阶段这两个 StorageKey")
+    snapshot_read = body_after(dev_source, r"private static string ReadAutotestRaw\(", "专用测试档原文读取")
+    snapshot_write = body_after(dev_source, r"private static bool RestoreAutotestRaw\(string key,", "专用测试档原文恢复")
+    if not snapshot_read.strip().startswith('if (!IsBestiaryAutotestKey(key)) throw'):
+        err("测试档原文读取必须在第一句验证两键白名单")
+    if not re.match(r'\s*string reason;\s*if \(!F3GameplayValidationRunner\.AutotestWriteAllowed\(out reason\) '
+                    r'\|\| !IsBestiaryAutotestKey\(key\)\) return false;', snapshot_write):
+        err("测试档原文恢复必须先验证测试槽写入门与两键白名单")
+    snapshot_calls = (
+        (snapshot_read, ("SavesSystem.KeyExisits(key)", "SavesSystem.Load<string>(key)")),
+        (snapshot_write, ("if (SavesSystem.KeyExisits(key))", "return !SavesSystem.KeyExisits(key);",
+             "SavesSystem.Save<string>(key, raw)", "ES3.DeleteKey(key, new ES3Settings(SavesSystem.CurrentFilePath, ES3.Location.Cache))")),
+    )
+    for body, permitted in snapshot_calls:
+        residual = body
+        for call in permitted:
+            if residual.count(call) != 1:
+                err("测试档原文恢复读写必须按白名单调用：" + call)
+            residual = residual.replace(call, "", 1)
+        if re.search(r"\b(?:SavesSystem|ES3)\.", residual):
+            err("测试档原文恢复出现额外的存档 API 调用")
     for rel, src in save_scope.items():
-        for bad in ("SaveFile(", "SaveGlobal(", "SavesSystem.Save"):
+        if rel == "Bestiary/Save/BestiaryLedger.cs":
+            src = src.replace(snapshot_read, "", 1).replace(snapshot_write, "", 1)
+        for bad in ("SaveFile(", "SaveGlobal(", "SavesSystem.Save", "ES3.DeleteKey"):
             if bad in src:
                 err(rel + " 不得出现 " + bad + "：落盘只经共享 store 与引擎")
         for m in re.finditer(r"SavesSystem\.(?:Load<[^>]*>|KeyExisits|Remove|LoadGlobal<[^>]*>)\s*\(\s*([^,)]+)", src):
@@ -342,6 +370,16 @@ def main():
         err("CodexView.RefreshAll 要先让百兽志页签接管（if (RefreshBestiaryTab()) return;）")
     if "CreateBestiaryTabs(" not in view:
         err("CodexView 头部要建 Boss / 百兽志页签按钮")
+
+    drops = read(ROOT / "Integration/Bestiary/BestiaryDrops.cs")
+    member_down = body_after(drops, r"internal\s+static\s+void\s+OnMemberDown\s*\(", "BestiaryDrops.OnMemberDown")
+    if not re.search(r"\bGrant\(c,\s*at,\s*family\.Id,\s*member\);", member_down):
+        err("家族的掉落生成必须携带 Family.Id")
+    grant = " ".join(body_after(drops, r"internal\s+static\s+int\s+Grant\s*\(", "BestiaryDrops.Grant").split())
+    calls = [grant.find(text) for text in ("int n = DropStack(", "if (n <= 0) continue;", "seen.Add(typeId);",
+                                             "if (seen != null) BestiaryLedger.RecordSeenDrops(familyId, seen);")]
+    if -1 in calls or calls != sorted(calls):
+        err("掉落成功后按家族与 TypeID 一次写入图鉴")
 
     return report()
 

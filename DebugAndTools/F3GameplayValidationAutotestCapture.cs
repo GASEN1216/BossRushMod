@@ -28,6 +28,16 @@ namespace BossRush
 {
     internal sealed partial class F3GameplayValidationRunner
     {
+        private static void ApplyBestiaryFxAReviewResult(F3AutotestStepRecord record, int written)
+        {
+            string missingReview = BestiaryFxAReviewMissing(record, written);
+            if (record.Result != "FAIL" && missingReview != null)
+            {
+                record.Result = "SKIP";
+                record.Reason = missingReview;
+            }
+        }
+
         private sealed class AutotestMeasure
         {
             internal string Result, Reason, Metrics;

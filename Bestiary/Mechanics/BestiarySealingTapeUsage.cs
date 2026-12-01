@@ -5,18 +5,17 @@
 //   ModeFItemConfigHelper.BindUsageUtilitiesToItem。接线：Integration/Bestiary/BestiaryItems.Configure 的消耗品分支一行调 Attach。
 // 能用：主角自己用、正在正常官方出击里（百兽志这一趟开着）、身边 TapeRange（6 米）内有一只还活着的拟态（装着箱子的或刚现形的都算，
 //   判据 BestiaryMechanicJudge.TapeApplies）。普通箱子旁边、身边没有拟态时不能用：官方 CharacterMainControl.UseItem 先问
-//   UsageUtilities.IsUsable，不能用就推官方「无法使用」提示（UI_Item_NotUsable）、不读条、不扣数量。用掉一卷由官方 CA_UseItem 扣堆叠。
+//   UsageUtilities.IsUsable，不能用就推官方「无法使用」提示（UI_Item_NotUsable）。读完条后，CA_UseItem 只按成功回执扣件。
 // 用上：最近的那只拟态现形（不扑人）、原地定住 TapeRootSeconds 秒，胶带渣一下 + 消耗品生效的中档打击感。只改这一趟的内存，不写存档。
 // ============================================================================
 
-using System;
 using System.Collections.Generic;
 using ItemStatsSystem;
 using UnityEngine;
 
 namespace BossRush
 {
-    public sealed class BestiarySealingTapeUsage : UsageBehavior
+    public sealed class BestiarySealingTapeUsage : BestiaryCheckedUsage
     {
         /// <summary>官方读条时长（秒）：撕一段胶带、缠上去要一点时间，不是瞬发。</summary>
         internal const float UseSeconds = 1f;
@@ -44,18 +43,11 @@ namespace BossRush
             return raid != null && raid.CanTape(main.transform.position);
         }
 
-        protected override void OnUse(Item item, object user)
+        internal override bool TryApply(Item item, CharacterMainControl user)
         {
-            if (!CanBeUsed(item, user)) return;
-            try
-            {
-                BestiaryRaid raid = BestiaryRuntimeModule.Current.Raid;
-                if (!raid.Tape(CharacterMainControl.Main.transform.position)) ModBehaviour.DevLog(BestiaryData.LogPrefix + "封箱胶带用上了，但这一刻身边没有拟态");
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning(BestiaryData.LogPrefix + "封箱胶带使用失败：" + e.Message);
-            }
+            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+            BestiaryRaid raid = module != null ? module.Raid : null;
+            return raid != null && raid.Tape(user.transform.position);
         }
 
         /// <summary>BestiaryItems.Configure 调：克隆源带过来的行为先清掉，再挂胶带自己的（重复调用结果一致）。</summary>

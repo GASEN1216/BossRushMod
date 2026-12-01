@@ -29,6 +29,7 @@ if __name__ == "__main__":
     island = (root / 'DebugAndTools/F3GameplayValidationSkyIsland.cs').read_text(encoding='utf-8-sig')
     performance = (root / 'DebugAndTools/F3GameplayValidationResourcePerformance.cs').read_text(encoding='utf-8-sig')
     runtime = (root / 'DebugAndTools/F3GameplayValidationSkyIslandRuntimeCases.cs').read_text(encoding='utf-8-sig')
+    story = (root / 'DebugAndTools/F3GameplayValidationAutotestStory.cs').read_text(encoding='utf-8-sig')
     methods = extract(stages, 'private IEnumerator RunIsolatedCase(') + '\n' + extract(execution, 'private static bool TryStep(')
     island_methods = '\n'.join((
         extract(island, 'private bool SkyIslandSessionStillValid(out string reason)'),
@@ -105,10 +106,60 @@ private void Record(string id, string outcome, long ms, string metrics, string r
 private string SkyIslandFrameProfileMetrics(out string reason) { reason = null; SkyIslandFrameProfile.Recording = false; SkyIslandFrameProfile.Closed++; return ",profile=collected"; }
 internal IEnumerator Run(float seconds = 5f, bool baseline = true) { return SamplePerformance("SKY_PERF_PROBE", seconds, baseline); }
 ''' + performance_methods + '\n} }\n'
+    recovery_methods = '\n'.join((
+        extract(execution, 'private void OnEnable()'),
+        extract(execution, 'private void SubscribeSaveFileChanges()'),
+        extract(execution, 'private void UnsubscribeSaveFileChanges()'),
+        extract(execution, 'private void OnSessionSetFile()'),
+        extract(execution, 'private void OnDisable()'),
+        extract(story, 'private void InvalidateAutotestRecoverySlot()'),
+        extract(story, 'private void RecoverInterruptedAutotestIfNeeded()'),
+    ))
+    generated += '''
+namespace BossRush { internal sealed class ProductionAutotestRecovery {
+internal int SnapshotReads, Restores;
+internal bool Running { get { return _running; } set { _running = value; } }
+internal bool SlotChanged { get { return _slotChanged; } }
+internal int ListenerCount { get { return SavesSystem.ListenerCount; } }
+private bool _saveFileSubscribed, _running, _slotChanged, _hostLost, hasSnapshot;
+private int _autotestRecoveryCheckedSlot = int.MinValue;
+private float _autotestRecoveryRetryAt;
+private string _status;
+private static class ModBehaviour { internal static bool DevModeEnabled = true; }
+private static class SavesSystem {
+    internal const int CurrentSlot = 3;
+    internal static bool IsSaving = false;
+    internal static event Action OnSetFile;
+    internal static int ListenerCount { get { return OnSetFile == null ? 0 : OnSetFile.GetInvocationList().Length; } }
+    internal static void RestoreBackup() { if (OnSetFile != null) OnSetFile(); }
+}
+private sealed class LevelManager {
+    internal static readonly LevelManager Instance = new LevelManager();
+    internal static bool AfterInit = true;
+}
+private static class SkyIslandStorySaveRecovery { internal static bool IsPending() { return false; } }
+private static class Time { internal static float unscaledTime = 1f; }
+private bool IsBaseScene() { return true; }
+private object SkyIslandSessionOrNull() { return null; }
+private bool TryRecoverAutotestSnapshot(out string detail) {
+    SnapshotReads++;
+    detail = hasSnapshot ? "recovered" : "no_snapshot";
+    if (hasSnapshot) { Restores++; hasSnapshot = false; }
+    return true;
+}
+private void CompleteSession() { _running = false; }
+internal void Enable() { OnEnable(); }
+internal void Disable() { OnDisable(); }
+internal void Tick() { RecoverInterruptedAutotestIfNeeded(); }
+internal void ReplaceSameSlotWithSnapshot() { hasSnapshot = true; SavesSystem.RestoreBackup(); }
+''' + recovery_methods + '''
+} }
+namespace UnityEngine { internal static class Debug { internal static void Log(string message) { } } }
+'''
     out = root / 'Build/f3-validation-execution'
     out.mkdir(parents=True, exist_ok=True)
     (out / 'ProductionCase.cs').write_text(generated, encoding='utf-8')
-    (out / 'source.sha256').write_text(hashlib.sha256((methods + island_methods + skip_signal + performance_methods).encode('utf-8')).hexdigest(), encoding='utf-8')
+    (out / 'source.sha256').write_text(hashlib.sha256((methods + island_methods + skip_signal + performance_methods + recovery_methods).encode('utf-8')).hexdigest(), encoding='utf-8')
     sys.path.insert(0, str(root / 'tools'))
     from run_runtime_regressions import run_project_fixture
     code, output = run_project_fixture(HERE / "F3ValidationExecution.csproj", out / 'runs', root)

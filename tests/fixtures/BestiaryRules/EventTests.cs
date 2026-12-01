@@ -16,6 +16,7 @@ internal static partial class Program
         EventRedMoonRateKeepsCaps();
         EventRedMoonShare();
         EventHordeBatches();
+        EventHordeAnchorReuse();
         EventHordePickAndSide();
         EventScoutEscapeAndHunters();
         EventDoorRules();
@@ -194,6 +195,18 @@ internal static partial class Program
         Check(killed == BestiaryEventRules.HordeTotal, "兽潮打满 24 只收场：" + killed);
         Check(spawnedTotal == killed + recalled + alive, "刷出 = 打倒 + 收回 + 场上（被收回的补回来）");
         Check(recalled > 0 && spawnedTotal > BestiaryEventRules.HordeTotal, "这段模拟里有收回、补回的只数超过 24");
+    }
+
+    private static void EventHordeAnchorReuse()
+    {
+        float min = BestiaryRules.OfficialMinSpawnDistance;
+        float max = BestiaryEventRules.HordeAnchorDrift;
+        Check(!BestiaryEventRules.ReuseHordeAnchor(true, 0f), "走到兽潮图钉上要换一个来向");
+        Check(!BestiaryEventRules.ReuseHordeAnchor(true, (min - 0.1f) * (min - 0.1f)), "站得太近要换来向");
+        Check(BestiaryEventRules.ReuseHordeAnchor(true, min * min), "刚过最小距离可继续尝试旧来向");
+        Check(BestiaryEventRules.ReuseHordeAnchor(true, max * max), "同场景、漂移边界内保留旧来向");
+        Check(!BestiaryEventRules.ReuseHordeAnchor(true, (max + 0.1f) * (max + 0.1f)), "走远了换来向");
+        Check(!BestiaryEventRules.ReuseHordeAnchor(false, min * min), "切子场景后换来向");
     }
 
     private static void EventHordePickAndSide()

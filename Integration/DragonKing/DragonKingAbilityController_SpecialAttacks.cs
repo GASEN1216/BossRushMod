@@ -776,6 +776,7 @@ namespace BossRush
                 // 后备：直接使用Health组件
                 else if (player.Health != null)
                 {
+                    StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);
                     player.Health.Hurt(dmgInfo);
                     damageApplied = true;
                 }

@@ -211,14 +211,22 @@ namespace BossRush
         }
 
         /// <summary>在家：钉在圈心（同一趟同一只只钉一次）。scene 是目标子场景。</summary>
-        internal static void Home(string bossId, string labelKey, Vector3 at, Scene scene)
+        internal static bool Home(string bossId, string labelKey, Vector3 at, Scene scene)
         {
             BestiaryMapPins pins = Current();
-            if (pins == null || string.IsNullOrEmpty(bossId)) return;
+            if (pins == null || string.IsNullOrEmpty(bossId)) return false;
             Entry e;
-            if (entries.TryGetValue(bossId, out e) && e.Pins == pins && pins.Has(e.Id)) return;
+            if (entries.TryGetValue(bossId, out e) && e.Pins == pins && pins.Has(e.Id)) return true;
             int id = pins.PinAt(at, scene.IsValid() ? scene.buildIndex : -1, labelKey, BestiaryPinStyle.Head);
             if (id != 0) entries[bossId] = new Entry { Pins = pins, Id = id };
+            return id != 0;
+        }
+
+        internal static bool Has(string bossId)
+        {
+            Entry e;
+            BestiaryMapPins pins = Current();
+            return pins != null && entries.TryGetValue(bossId, out e) && e.Pins == pins && pins.Has(e.Id);
         }
 
         /// <summary>刷出来了：摘掉圈心那枚，钉到 Boss 身上跟着走。</summary>

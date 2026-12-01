@@ -233,6 +233,14 @@ namespace BossRush
 
         // ---------------- 解析 ----------------
 
+        internal static BestiaryCatalogData LoadOrFallback(string json, out string error)
+        {
+            BestiaryCatalogData data;
+            if (json == null) error = "文件缺失";
+            else if (TryParse(json, out data, out error)) return data;
+            return BuiltIn();
+        }
+
         internal static bool TryParse(string json, out BestiaryCatalogData data, out string error)
         {
             data = null;
@@ -240,14 +248,20 @@ namespace BossRush
             if (!BossRushJsonParser.TryParse(json, out root, out error)) return false;
             try
             {
-                var result = new BestiaryCatalogData { SchemaVersion = root.GetInt("schemaVersion", 0) };
+                int version;
+                if (!root.TryGetInt("schemaVersion", out version)) { error = "schemaVersion 不是整数"; return false; }
+                var result = new BestiaryCatalogData { SchemaVersion = version };
                 if (result.SchemaVersion != SchemaVersion) { error = "schemaVersion=" + result.SchemaVersion; return false; }
+                List<BossRushJsonValue> biomes, families, critters;
+                if (!root.TryGetArray("biomes", out biomes) || biomes.Count == 0) { error = "biomes 必须是非空数组"; return false; }
+                if (!root.TryGetArray("families", out families) || families.Count == 0) { error = "families 必须是非空数组"; return false; }
+                if (!root.TryGetArray("critters", out critters) || critters.Count == 0) { error = "critters 必须是非空数组"; return false; }
                 BossRushJsonValue storm = root.GetObject("stormVariant");
                 if (storm == null) { error = "stormVariant"; return false; }
                 result.StormRatios.Clear = storm.GetFloat("clear", -1f);
                 result.StormRatios.Wet = storm.GetFloat("wet", -1f);
                 result.StormRatios.Storm = storm.GetFloat("storm", -1f);
-                foreach (BossRushJsonValue b in root.GetArray("biomes"))
+                foreach (BossRushJsonValue b in biomes)
                 {
                     var biome = new BestiaryBiome
                     {
@@ -284,7 +298,7 @@ namespace BossRush
                         });
                     result.Biomes.Add(biome);
                 }
-                foreach (BossRushJsonValue f in root.GetArray("families"))
+                foreach (BossRushJsonValue f in families)
                 {
                     BestiarySlot slot;
                     BestiaryWhen when;
@@ -328,7 +342,7 @@ namespace BossRush
                     if (!TryParseBody(f.GetString("body", "none"), out family.Body)) { error = "body: " + family.Id; return false; }
                     result.Families.Add(family);
                 }
-                if (!TryParseCritters(root, result, out error)) return false;
+                if (!TryParseCritters(critters, result, out error)) return false;
                 string invalid = Validate(result);
                 if (invalid != null) { error = invalid; return false; }
                 data = result;

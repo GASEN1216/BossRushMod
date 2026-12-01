@@ -5,8 +5,8 @@
 
 1. 触发钩子：官方 CharacterMainControl.OnDead 前缀（Patches/Combat/CharacterOnDeadPatch.cs）拿官方同名参数 dmgInfo，
    在花冠与沙暴召唤物两处早返之后、Mode G / H 抑制与掉落 handler 之前，转且只转一行 StormSurgeRuntime.OnCharacterDead(__instance, dmgInfo)；
-   全编译清单只有这一处调用。OnCharacterDead 整段 try、先比名字键（StormSurgeRules.FlipBossNameKey）；不是那只：翻转前 O(1) 返回，
-   岚潮后只走官方杂兵掉岚晶（OfficialGruntDown 过同一个加强门）。
+   全编译清单只有这一处调用。OnCharacterDead 整段 try；Boss 先查已加强的奖励登记，再比翻转目标名字键；
+   其余官方杂兵掉岚晶仍走 OfficialGruntDown 的加强门。
    判据输入：这一下看 dmgInfo.fromCharacter 是不是主角方，之前看这一趟的打伤记录（被抢最后一击也算）；
    BestiaryLedger.TryFlipWorldStage 全编译清单只在 StormSurgeRuntime.JudgeAndFlip 里、判据成立之后调。
    打伤记录只订那一只 Boss 自己的 Health.OnHurtEvent（AddListener 只在 StormSurgeRuntime.Watch，Unwatch 里 RemoveListener），
@@ -26,7 +26,7 @@
    （StormSurge/ 不提 Mutator，Mutators/ 不提 StormSurge / StormAffix，AGENTS.md §4.11）。
 6. 风痕（2026-12-01 PC2 接上刷怪）：TrySpawnWindscar 先查模型文件（WindscarModelPresent，每趟一次），缺了记 [ERROR] 并返回、
    这一趟的门关上（不刷、不换别的模型）；模型在才交给 BestiaryRaid.TrySpawnWindscar（挡法、选点、Spawn 由 BestiarySpawnBudgetGuard 第 15 条钉）。
-   门按这一趟发起过几只算（raid.WindscarStarted）。StormSurge/ 里不自己造角色（没有 CreateCharacterAsync，风痕走百兽志同一个 Spawn）。
+   门按这一趟实际刷出几只算（raid.WindscarSpawned）。StormSurge/ 里不自己造角色（没有 CreateCharacterAsync，风痕走百兽志同一个 Spawn）。
 7. 岚潮演出（PC2）：PresentStep 一拍只推进一段：天边辉光（BestiaryFxSurgeSky.Show）→ 下一拍闷雷（BestiaryHitFeel.Play 岚潮节点、重档）
    → 再下一拍横幅（2026-12-01 FX-B2 起是水墨横幅 BestiaryFxInkBanner.Show(L10n.T(...))，原来走 FieldAdventureSupport.Notify），
    三者全文件各一处；Tick 每秒调一次 PresentStep。
@@ -166,10 +166,11 @@ def check(texts, data_text):
     on_dead = body_after(runtime, r"internal\s+static\s+void\s+OnCharacterDead\s*\(\s*CharacterMainControl\s+character\s*,\s*DamageInfo\s+dmgInfo\s*\)") or ""
     od = compact(on_dead)
     if not od.startswith("try { CharacterRandomPreset preset = character != null ? character.characterPreset : null; "
+                         "if (preset != null && preset.isBoss) StormSurgeMapBuff.OnOfficialBossDead(character); "
                          "if (preset == null || !string.Equals(preset.nameKey, StormSurgeRules.FlipBossNameKey, StringComparison.Ordinal)) "
                          "{ if (preset != null && StormSurgeState.AfterFlip) OfficialGruntDown(character); return; }") \
             or "catch (Exception e)" not in od:
-        err("OnCharacterDead 要整段 try、第一句先比名字键 StormSurgeRules.FlipBossNameKey（不是那只：翻转前 O(1) 返回，岚潮后只走官方杂兵掉岚晶）")
+        err("OnCharacterDead 要整段 try、已加强 Boss 补偿包含口口口口复战，杂兵掉落与翻转各走原判据")
     grunt_down = compact(body_after(runtime, r"private\s+static\s+void\s+OfficialGruntDown\s*\(") or "")
     if not grunt_down.startswith("if (!StormSurgeBuff.Eligible(c) || !StormSurgeBuff.InBuffRaid()) return;") \
             or "Source = BestiaryDropSource.OfficialGrunt" not in grunt_down:
@@ -331,8 +332,8 @@ def check(texts, data_text):
     if miss < 0 or call < 0 or not (miss < log < windscar.find("return;", max(log, 0)) < call) \
             or windscar.count("raid.TrySpawnWindscar()") != 1 or "windscarModel = WindscarModelPresent() ? 1 : -1;" not in windscar[:max(miss, 0)]:
         err("风痕缺模型要硬失败：先查模型文件，缺了记 [ERROR] 并返回（不刷、不换别的模型）；模型在才交给 BestiaryRaid.TrySpawnWindscar")
-    if "windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarStarted" not in tick or "TrySpawnWindscar(raid);" not in tick:
-        err("风痕的门按这一趟发起过几只算（raid.WindscarStarted），缺模型就把这一趟关上（WindscarPerRaid）")
+    if "windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarSpawned" not in tick or "TrySpawnWindscar(raid);" not in tick:
+        err("风痕的门按这一趟实际刷出几只算（raid.WindscarSpawned），缺模型就把这一趟关上（WindscarPerRaid）")
     for rel, src in surge_files.items():
         if re.search(r"\bCreateCharacterAsync\b", src):
             err(rel + " 自己造了角色：风痕走 BestiaryRaid.Spawn（百兽志同一个造角色入口），StormSurge/ 里不另造")
@@ -397,6 +398,7 @@ PROBES = [
     ("岚潮那一行挪到掉落 handler 之后", PATCH, "FrostmourneBlueBossDropHandler.TryHandleBlueBossDeath(__instance);",
      "StormSurgeRuntime.OnCharacterDead(__instance, dmgInfo); FrostmourneBlueBossDropHandler.TryHandleBlueBossDeath(__instance);"),
     ("不看之前的打伤", RUNTIME, "bool before = hurt.HurtBefore(boss.GetInstanceID());", "bool before = false;"),
+    ("官方 Boss 死亡没有结算补偿", RUNTIME, "if (preset != null && preset.isBoss) StormSurgeMapBuff.OnOfficialBossDead(character);", ""),
     ("判据不成立也翻", RUNTIME, "if (verdict != StormFlipVerdict.Flip)", "if (verdict == StormFlipVerdict.AlreadyFlipped)"),
     ("换关卡不退订", RUNTIME, "Unwatch();\n            pendingBuff.Clear();\n            level = now;", "pendingBuff.Clear();\n            level = now;"),
     ("写入点翻转前也走", BUFF, "if (c == null || !StormSurgeState.AfterFlip) return;", "if (c == null) return;"),
@@ -413,7 +415,9 @@ PROBES = [
     ("风痕缺模型照刷", RUNTIME, "return part != null && File.Exists(part);", "return part != null;"),
     ("风痕缺模型不返回", RUNTIME, "return;\n            }\n            WindscarResult = raid.TrySpawnWindscar();",
      "}\n            WindscarResult = raid.TrySpawnWindscar();"),
-    ("风痕缺模型后每秒照试", RUNTIME, "windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarStarted", "raid.WindscarStarted"),
+    ("风痕缺模型后每秒照试", RUNTIME, "windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarSpawned", "raid.WindscarSpawned"),
+    ("风痕发起就用掉名额", RUNTIME, "windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarSpawned",
+     "windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarStarted"),
     ("风痕在 StormSurge 里自己造", RAID_WINDSCAR, "Spawn(index, PickSource(index),", "CreateCharacterAsync(); Spawn(index, PickSource(index),"),
     ("闷雷和辉光挤在同一拍", RUNTIME, "else if (thunderAt > 0f && now >= thunderAt)", "if (thunderAt > 0f && now >= thunderAt)"),
     ("闷雷降成中档", RUNTIME, "BestiaryHitTier.Heavy", "BestiaryHitTier.Medium"),

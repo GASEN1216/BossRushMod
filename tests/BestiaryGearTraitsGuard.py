@@ -6,7 +6,7 @@
 1. 进编译、进夹具：BestiaryItemCatalogTraits.cs、BestiaryWeaponTraits.cs 与 PC3 的全自动用例在 compile_official.bat 里；
    纯判据 BestiaryItemCatalogTraits.cs 与 TraitTests.cs 在夹具 BestiaryItems 里，Program 调了 TraitTests()。
 2. 不新开订阅与补丁（计划 13.4）：受击只走 ModeHFriendlyFireReceiverPatch（DamageReceiver.Hurt 前缀）里的一行
-   「if (BestiaryWeaponTraits.IsArmed) BestiaryWeaponTraits.Apply(__instance, ref damageInfo);」，排在 Mode H 屏障判断之前；
+   「if (BestiaryWeaponTraits.ShouldApply(damageInfo.fromWeaponItemID)) BestiaryWeaponTraits.Apply(__instance, ref damageInfo);」，排在 Mode H 屏障判断之前；
    武器特性与两件套效果两个文件里没有事件订阅（On… / …Event / …Changed +=）、没有 HarmonyPatch。
 3. 关着时每帧 O(1)（§4.12）：BestiaryWeaponTraits.Frame 在没有待处理 / 减速 / 推动 / 击杀记录 / 标记时一句返回，
    手里不是百兽志武器时 PollHeld 一句返回；BestiaryGearSetEffects.Frame 第一句「没穿齐就返回」。
@@ -50,7 +50,7 @@ MANIFEST = "Assets/Data/BestiaryFxManifest.json"
 INTEGRATION_DIR = "Integration/Bestiary"
 
 TEXT_FILES = (BAT, FIXTURE, PROGRAM, TRAITS, CATALOG_TRAITS, SET_EFFECTS, PATCH, MODULE, SET_BONUS, HIT_FEEL, ITEM_IDS, DEV)
-PREFIX_LINE = "if (BestiaryWeaponTraits.IsArmed) BestiaryWeaponTraits.Apply(__instance, ref damageInfo);"
+PREFIX_LINE = "if (BestiaryWeaponTraits.ShouldApply(damageInfo.fromWeaponItemID)) BestiaryWeaponTraits.Apply(__instance, ref damageInfo);"
 BARRIER_LINE = "if (!ModeHFriendlyFireBarrier.IsArmed) return true;"
 TRAIT_IDS = ["bleed", "pin", "ignite", "pierce", "pull", "mark", "frost", "chain", "burst"]
 TIER_NAMES = {"Light": "轻", "Medium": "中", "Heavy": "重"}
@@ -117,6 +117,9 @@ def check(src, integration, manifest):
         err("%s 里要正好一行「%s」" % (PATCH, PREFIX_LINE))
     elif BARRIER_LINE not in patch or patch.index(PREFIX_LINE) > patch.index(BARRIER_LINE):
         err("武器特性的前缀要排在 Mode H 屏障判断（%s）之前：屏障拦下的伤害也要先过特性门" % BARRIER_LINE)
+    should_apply = method_body(code[TRAITS], "ShouldApply") or ""
+    if "BestiaryItemCatalog.TraitOf(weaponTypeId) >= 0" not in should_apply or re.search(r"\bheld\w+", should_apply):
+        err("命中门控要看发射武器 TypeID，切枪不能关闭在途弹的特性")
     for rel in (TRAITS, SET_EFFECTS):
         if SUBSCRIBE.search(code[rel]):
             err("%s 有事件订阅（%s）：受击只走前缀那一行，开火看弹匣与攻击动作，不新开订阅" % (rel, SUBSCRIBE.search(code[rel]).group(0)))
@@ -249,6 +252,7 @@ PROBES = [
     ("武器特性没进编译清单", edit(BAT, "echo(Integration\\Bestiary\\BestiaryWeaponTraits.cs", "echo(Integration\\Bestiary\\BestiaryWeaponTraitz.cs")),
     ("夹具没调 TraitTests", edit(PROGRAM, "TraitTests();", "// TraitTests();")),
     ("受击前缀那一行没了", edit(PATCH, PREFIX_LINE, "BestiaryWeaponTraits.Apply(__instance, ref damageInfo);")),
+    ("误按当前武器门控在途弹", edit(TRAITS, "BestiaryItemCatalog.TraitOf(weaponTypeId) >= 0;", "heldTrait >= 0;")),
     ("前缀排到屏障之后", edit(PATCH, BARRIER_LINE, BARRIER_LINE + "\n            " + PREFIX_LINE)),
     ("武器特性另开订阅", edit(TRAITS, "internal static void Apply(", "static void Hook() { Health.OnDead += Noop; }\n        internal static void Apply(")),
     ("关着时不早返", edit(TRAITS, "if (pendingCount == 0 && slowCount == 0 && shoveCount == 0 && recentCount == 0 && markCount == 0) return;", "")),

@@ -37,16 +37,12 @@ namespace BossRush
         private static BestiaryCatalogData Load()
         {
             string json;
-            string error = null;
-            BestiaryCatalogData data;
-            if (JsonDataRegistry.TryReadDataFile(BestiaryCatalog.DataFile, out json) && BestiaryCatalog.TryParse(json, out data, out error))
-            {
-                UsingFallback = false;
-                return data;
-            }
-            UsingFallback = true;
-            ModBehaviour.CriticalLog("bestiary-data", LogPrefix + "[ERROR] 数据表读取失败，改用内置兜底：" + (error ?? "文件缺失"));
-            return BestiaryCatalog.BuiltIn();
+            string error;
+            if (!JsonDataRegistry.TryReadDataFile(BestiaryCatalog.DataFile, out json)) json = null;
+            BestiaryCatalogData data = BestiaryCatalog.LoadOrFallback(json, out error);
+            UsingFallback = error != null;
+            if (UsingFallback) ModBehaviour.CriticalLog("bestiary-data", LogPrefix + "[ERROR] 数据表读取失败，改用内置兜底：" + error);
+            return data;
         }
 
         /// <summary>官方总表里按名字找 preset；找不到返回 null（每个名字只查一次，结果缓存到 ResetStaticCaches）。</summary>

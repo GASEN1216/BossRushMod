@@ -7,8 +7,8 @@
 // 结算（判据都在 MapBossRules，夹具 BestiaryRules 逐条钉）：
 //   1. 剥掉身上的专属物（龙裔的龙头 / 龙甲 / 龙息、龙皇的整张专属表、女巫的镰刀与占位断界戟、冠军之影的星阙）：
 //      地图版不走竞技场的奖励箱，身上穿的这些会被官方尸体箱整份搬走，等于每次必掉、绕过每日上限。
-//   2. 今天发过（BestiaryLedger.MapBossRewardedToday）就不掷；没发过按 BossRush 原表掷一件（龙裔 / 龙皇必出一件，女巫 50%，冠军之影星阙）。
-//   3. 掷出来的放进尸体箱（背包满了落在尸体旁）；真放进去了才记今天发过（BestiaryLedger.RecordMapBossReward，P1 门面、BossRush_Bestiary_v1）。
+//   2. 今天发过或不能存进账本就只给补偿；其余按 BossRush 原表掷一件（龙裔 / 龙皇必出一件，女巫 50%，冠军之影星阙）。
+//   3. 掷出来的放进尸体箱（放不进落在尸体旁）；确认交付后记当天已发，记不上则收回那件并给补偿。
 //   4. 这一次没出专属物就给 3 个岚晶（落在尸体旁）；蚀日花冠掉落照旧，岚潮后另加 3 个岚晶。
 //   5. 龙裔遗族：记「在地图里打倒过龙裔遗族」（龙皇进风暴区的前置）。
 // 让路：女巫的额外掉落 handler 看到地图版就返回（PhantomWitchScytheBossDropHandler.TryHandlePhantomWitchDeath 一行）；
@@ -72,12 +72,13 @@ namespace BossRush
             int typeId = 0;
             if (MapBossRules.HasExclusiveTable(id))
             {
-                bool today = BestiaryLedger.MapBossRewardedToday(id);
-                if (!today && MapBossRules.ExclusiveDrops(id, PhantomWitchScytheBossDropHandler.SharedExtraDropChance, UnityEngine.Random.value))
+                int day = BestiaryLedger.CurrentDay();
+                BestiarySaveData source = BestiaryLedger.Data;
+                bool canAward = BestiaryLedger.CanAwardMapBossReward(id, day, source);
+                if (canAward && MapBossRules.ExclusiveDrops(id, PhantomWitchScytheBossDropHandler.SharedExtraDropChance, UnityEngine.Random.value))
                     typeId = RollExclusive(id);
-                outcome = MapBossRules.Settle(id, today, typeId);
-                if (outcome == MapBossLootOutcome.Exclusive) delivered = Deliver(character, typeId);
-                if (MapBossRules.Records(outcome, delivered)) BestiaryLedger.RecordMapBossReward(id);
+                outcome = MapBossRules.Settle(id, !canAward, typeId);
+                if (outcome == MapBossLootOutcome.Exclusive) delivered = Deliver(character, typeId, id, day, source);
             }
             int crystals = MapBossRules.CrystalsFor(id, outcome, delivered, afterFlip);
             if (crystals > 0) BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, crystals, character.transform.position + Vector3.up * 0.3f);
@@ -146,25 +147,29 @@ namespace BossRush
         }
 
         /// <summary>造一件满耐久的专属物放进尸体箱（背包满了扩一格；还放不进、或这只不出尸体箱时落在尸体旁）。</summary>
-        private static bool Deliver(CharacterMainControl character, int typeId)
+        private static bool Deliver(CharacterMainControl character, int typeId, string bossId, int day, BestiarySaveData source)
         {
             Item reward = null;
             try
             {
                 BossRushDynamicItemRegistry.EnsureRegistered(typeId);
+                if (ItemAssetsCollection.GetPrefab(typeId) == null) return false;
                 reward = ItemAssetsCollection.InstantiateSync(typeId);
                 if (reward == null) return false;
                 if (reward.MaxDurability > 0f) { reward.Durability = reward.MaxDurability; reward.DurabilityLoss = 0f; }
                 if (typeId == DragonDescendantConfig.DRAGON_BREATH_TYPE_ID) DragonBreathWeaponConfig.ConfigureWeapon(reward);
                 else if (typeId == BossRushItemIds.AstralStaff && !AstralStaffWeaponConfig.TryConfigure(reward)) return false;
                 Inventory inventory = character.CharacterItem != null ? character.CharacterItem.Inventory : null;
+                bool placed = false;
                 if (inventory != null && character.dropBoxOnDead)
                 {
                     int contentCount = inventory.Content != null ? inventory.Content.Count : 0;
                     if (contentCount + 1 > inventory.Capacity) inventory.SetCapacity(contentCount + 1);
-                    if (inventory.AddAndMerge(reward, 0)) { reward = null; return true; }
+                    // 保持原件独立，记账失败时可以按这个实例精确撤回。
+                    placed = inventory.AddItem(reward) && reward.InInventory == inventory;
                 }
-                reward.Drop(character.transform.position + Vector3.up * 0.2f, true, Vector3.forward, 30f);
+                if (!placed) placed = reward.Drop(character.transform.position + Vector3.up * 0.2f, true, Vector3.forward, 30f) != null;
+                if (!placed || !BestiaryLedger.RecordMapBossReward(bossId, day, source)) return false;
                 reward = null;
                 return true;
             }
@@ -175,7 +180,13 @@ namespace BossRush
             }
             finally
             {
-                if (reward != null) { try { reward.DestroyTree(); } catch (Exception e) { WarnOnce("回收没放出去的专属物出错", e); } }
+                if (reward != null)
+                {
+                    try { reward.Detach(); }
+                    catch (Exception e) { WarnOnce("撤回专属物出错", e); }
+                    try { reward.DestroyTree(); }
+                    catch (Exception e) { WarnOnce("回收没放出去的专属物出错", e); }
+                }
             }
         }
 

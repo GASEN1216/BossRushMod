@@ -491,12 +491,18 @@ execute('wave_ordering', [HERE/'WaveOrdering.cs'],
 execute('wave_owner',[HERE/'WaveOwner.cs',ROOT/'WavesArena/WavesArenaRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule_WaveResolution.cs'], 'using System; namespace BossRush { internal sealed partial class ModeDRuntimeModule {'+mode_d_destroy+'}}')
 execute('milestone',[HERE/'Milestone.cs',ROOT/'LootAndRewards/InfiniteHellMilestoneDelivery.cs'])
 f3=ROOT/'DebugAndTools/F3GameplayValidationAutotestStory.cs'
+snapshot_item_ids = member(f3, 'private static IEnumerable<int> AutotestSnapshotItemIds(')
+bestiary_item_ids = ROOT/'Integration/Bestiary/BestiaryItemIds.cs'
 f3methods='\n'.join(member(f3,m) for m in ['private static bool TryReclaimAutotestItems(', 'private bool ClearAutotestSnapshotKey()'])
-execute('autotest_restore',[HERE/'AutotestRestore.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs'],'using System; using Saves; namespace BossRush { public partial class RestoreProbe {'+f3methods+'}}')
+execute('autotest_restore',[HERE/'AutotestRestore.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs',bestiary_item_ids],
+        'using System; using System.Collections.Generic; using Saves; namespace BossRush { public partial class RestoreProbe {'
+        + snapshot_item_ids + f3methods + '}}')
 readonly=ROOT/'DebugAndTools/F3GameplayValidationSkyIsland.cs'
 buffer_methods='\n'.join(member(f3,m) for m in ['private static bool TryReclaimAutotestItems(', 'private bool ClearAutotestSnapshotKey()', 'private static string ReclaimAutotestItems(', 'private static int RemoveOwnedItems(', 'private static int RemoveFromBuffer(', 'private static int RemoveFromInventory(', 'private static int AutotestReclaimTarget('])
 buffer_methods+='\n'+'\n'.join(member(readonly,m) for m in ['private static int CountOwnedItems(', 'private static int CountBufferedItems(', 'private static int CountInInventory('])
-execute('autotest_buffer',[HERE/'AutotestBuffer.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs'],'using System; using System.Collections.Generic; using Saves; using ItemStatsSystem; namespace BossRush { public partial class BufferRestoreProbe {'+buffer_methods+'}}')
+execute('autotest_buffer',[HERE/'AutotestBuffer.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs',bestiary_item_ids],
+        'using System; using System.Collections.Generic; using Saves; using ItemStatsSystem; namespace BossRush { public partial class BufferRestoreProbe {'
+        + snapshot_item_ids + buffer_methods + '}}')
 f3_save_methods='\n'.join(member(ROOT/path,signature) for path,signature in [
     ('DebugAndTools/F3GameplayValidationRunner.cs','internal static bool TryMarkCurrentSlot('),
     ('DebugAndTools/F3GameplayValidationRunner.cs','private bool ValidateFinalSaveReadback('),
@@ -507,10 +513,10 @@ f3_save_methods='\n'.join(member(ROOT/path,signature) for path,signature in [
     ('DebugAndTools/F3GameplayValidationEconomy.cs','private bool ValidateCodexPersistenceReadback('),
 ])
 daily_save_method=member(ROOT/'DebugAndTools/F3GameplayValidationPersistence.cs','internal bool ValidateDailyReportRollback(')
-save_generated='using System; using Saves; using UnityEngine; using Duckov.Economy; using SodaCraft.Localizations; namespace BossRush {'
-save_generated+='internal sealed partial class F3GameplayValidationRunner {'+f3_save_methods+'}'
+save_generated='using System; using System.Collections.Generic; using Saves; using UnityEngine; using Duckov.Economy; using SodaCraft.Localizations; namespace BossRush {'
+save_generated+='internal sealed partial class F3GameplayValidationRunner {'+snapshot_item_ids+f3_save_methods+'}'
 save_generated+='public partial class ModBehaviour {'+daily_save_method+'}}'
-execute('f3_save_latch',[HERE/'F3SaveLatch.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs'],save_generated)
+execute('f3_save_latch',[HERE/'F3SaveLatch.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs',bestiary_item_ids],save_generated)
 import json
 (OUT/'sources.json').write_text(json.dumps(hashes,indent=2),encoding='utf-8')
 print('PASS AuditModeLifecycle production-linked regressions')

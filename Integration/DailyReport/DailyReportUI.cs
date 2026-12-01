@@ -190,6 +190,26 @@ namespace BossRush
 
         #endregion
 
+#if BOSSRUSH_DEV
+        internal void DevOpenHeadlinePreview()
+        {
+            Refresh();
+            if (!open) Open();
+        }
+
+        internal void DevDisposeHeadlinePreview()
+        {
+            if (ReferenceEquals(Instance, this)) CleanupRuntime();
+        }
+
+        internal bool DevReadDisplayedHeadline(out int issue, out string headline)
+        {
+            issue = displayedDay;
+            headline = editorText != null ? editorText.text : null;
+            return open && editorText != null && editorText.gameObject.activeInHierarchy && !string.IsNullOrEmpty(headline);
+        }
+#endif
+
         #region 打开 / 刷新
 
         /// <summary>刷新内容并打开。</summary>

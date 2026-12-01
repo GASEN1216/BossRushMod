@@ -193,7 +193,7 @@ namespace BossRush
                 yield break;
             }
             // 上下文在打倒之前取（第一次打倒、蓝图录入都是倒下那一刻的事实）。
-            BestiaryDropContext context = BestiaryDrops.ContextFor(family.Id, (int)family.Slot, false);
+            BestiaryDropContext context = BestiaryDrops.ContextFor(family.Id, (int)family.Slot, false, target.Storm);
             Vector3 at = target.Character.transform.position;
             var before = new HashSet<int>();
             foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
@@ -216,6 +216,14 @@ namespace BossRush
                 described.Add(BestiaryItemIds.Key(item.TypeID) + "x" + Math.Max(1, item.StackCount));
             }
             string problem = BestiaryDropRules.CheckObserved(context, observed);
+            List<int> seen;
+            BestiaryLedger.Data.SeenDrops.TryGetValue(familyId, out seen);
+            foreach (BestiaryDrop drop in observed)
+            {
+                if (seen != null && seen.Contains(drop.TypeId)) continue;
+                if (problem == null) problem = "missing_from_codex:" + drop.TypeId;
+                break;
+            }
             string metrics = "family=" + familyId + ",source=" + context.Source + ",biome=" + context.Biome + ",after_flip=" + context.AfterFlip
                 + ",observed=" + (described.Count == 0 ? "none" : string.Join("+", described.ToArray()))
                 + ",at=" + at.x.ToString("F1", CultureInfo.InvariantCulture) + "/" + at.z.ToString("F1", CultureInfo.InvariantCulture);

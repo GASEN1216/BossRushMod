@@ -8,7 +8,8 @@
 //                     末班押运长、天空岛噬风 / 头目 / 岛主 / 具名对手）按加强表；空的是守备队员，照官方杂兵门槛公式（StormSurgeBuff.TryBuffGrunt）。
 //   OnNamedBoss       出击里单独出现的具名 Boss（亡魂：DeathWraithSpawnFlow 一行调）：岚潮后、正常出击里按加强表，同样登记技能 ×2。
 //   OnOfficialSpawned 官方刷怪根造出来的官方 Boss（isBoss）：StormSurgeBuff.OnOfficialSpawned 第一句转进来，按 P6 的 TryBuffOfficialBoss。
-//   Apply             技能伤害 ×2：只放大登记过的 Boss 打到玩家方、不是枪 / 近战武器（fromWeaponItemID ≤ 0）、不是持续效果的那一下。
+//   Apply             技能伤害 ×2：只放大登记过的 Boss 打到玩家方的主动技能。直达 Health 与带武器归因的实招在结算点主动接入。
+//   OnOfficialBossDead 已加强的官方 Boss 倒下时，按这只的原生装备与战利品价值补岚晶，不改官方尸体箱。
 // 门：世界已翻转（StormSurgeState 开图快照）+ 正常出击（官方图走 OfficialRaidNow 与七图白名单，Mod 图走 ModRaidNow）。
 //   出击状态还没建立（关卡刚初始化、主角未就位）时先记下，建立后的第一次 Tick 按同一个门补上；换关卡清空。模式占着地图就一直不补。
 // 竞技场、各模式、征程里的同名 Boss 不经这些入口（地图版只认 BestiaryMapBossSpawn 发的请求），不加强。
@@ -17,7 +18,9 @@
 
 using System;
 using System.Collections.Generic;
+using Duckov.Utilities;
 using ItemStatsSystem;
+using ItemStatsSystem.Items;
 using UnityEngine;
 
 namespace BossRush
@@ -38,6 +41,9 @@ namespace BossRush
         private static LevelManager pendingLevel;
         /// <summary>技能伤害 ×2 的 Boss（同时在场一般一两只）。</summary>
         private static readonly List<CharacterMainControl> skillBosses = new List<CharacterMainControl>(4);
+        private static readonly Dictionary<CharacterMainControl, int> officialBossCrystals = new Dictionary<CharacterMainControl, int>();
+        private static LevelManager officialBossLevel;
+        private static CharacterMainControl skillExplosionSource;
         private static bool warned;
 
         /// <summary>受伤前缀的早返：没有登记 Boss 时为假。</summary>
@@ -125,10 +131,63 @@ namespace BossRush
                     return Record(c, null, StormSurgeBuff.TryBuffGrunt(c, 1f), false);
                 case PendingKind.OfficialBoss:
                     if (!StormSurgeBuff.InBuffRaid()) return false;
-                    return Record(c, null, StormSurgeBuff.TryBuffOfficialBoss(c), false);
+                    return BuffOfficialBoss(c);
                 default:
                     return BuffBoss(c, bossId, BestiaryMapBoss.MarkOf(c));
             }
+        }
+
+        private static bool BuffOfficialBoss(CharacterMainControl c)
+        {
+            ResetOfficialBossLevel();
+            if (officialBossCrystals.ContainsKey(c)) return true;
+            Health health = c.Health;
+            float before = health != null ? health.MaxHealth : 0f;
+            bool ok = StormSurgeBuff.TryBuffOfficialBoss(c);
+            if (health != null && health.MaxHealth > before)
+            {
+                float nativeLoot = NativeLootValue(c);
+                int crystals = BestiaryDropRules.OfficialBossCrystals(health.MaxHealth, health.BodyArmor, nativeLoot);
+                officialBossCrystals.Add(c, crystals);
+            }
+            return Record(c, null, ok, false);
+        }
+
+        // 官方尸体箱收角色槽位和背包。这里读官方刚配好的物品价值，先于击杀加奖与交战消耗。
+        private static float NativeLootValue(CharacterMainControl c)
+        {
+            Item root = c.CharacterItem;
+            if (root == null || !c.dropBoxOnDead) return 0f;
+            float value = 0f;
+            if (root.Slots != null)
+                foreach (Slot slot in root.Slots) value += NativeRewardValue(slot != null ? slot.Content : null);
+            if (root.Inventory != null)
+                foreach (Item item in root.Inventory) value += NativeRewardValue(item);
+            return value;
+        }
+
+        private static int NativeRewardValue(Item item)
+        {
+            if (item == null || BossRushDynamicItemRegistry.IsBossRushDynamicItemType(item.TypeID)
+                || item.Tags.Contains(GameplayDataSettings.Tags.DestroyOnLootBox)) return 0;
+            return Math.Max(0, item.GetTotalRawValue());
+        }
+
+        internal static void OnOfficialBossDead(CharacterMainControl c)
+        {
+            int crystals;
+            if (officialBossLevel != LevelManager.Instance || c == null || !officialBossCrystals.TryGetValue(c, out crystals)) return;
+            officialBossCrystals.Remove(c);
+            if (crystals > 0 && StormSurgeBuff.InBuffRaid())
+                BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, crystals, c.transform.position);
+        }
+
+        private static void ResetOfficialBossLevel()
+        {
+            LevelManager level = LevelManager.Instance;
+            if (ReferenceEquals(level, officialBossLevel)) return;
+            officialBossCrystals.Clear();
+            officialBossLevel = level;
         }
 
         /// <summary>按加强表写生命（× 岚潮生命系数、补满、读回），登记技能伤害 ×2。</summary>
@@ -161,19 +220,35 @@ namespace BossRush
 
         /// <summary>
         /// ModeHFriendlyFireReceiverPatch 前缀里一行调（IsArmed 为真才进来）：登记过的 Boss 打到玩家方的那一下，
-        /// 不是枪 / 近战武器、不是持续效果，按 MapBossRules.SkillHitMultiplier 放大。热路径：不分配、不打日志。
+        /// 排除原生枪、近战与持续效果；主动爆炸仍保留官方效果归因。热路径：不分配、不打日志。
         /// </summary>
         internal static void Apply(DamageReceiver receiver, ref DamageInfo info)
         {
+            if (receiver == null || info.fromWeaponItemID > 0) return;
+            if (info.isFromBuffOrEffect && !(info.isExplosion && ReferenceEquals(info.fromCharacter, skillExplosionSource))) return;
+            ApplySkill(receiver.Team, ref info);
+        }
+
+        /// <summary>技能直接落到 Health，或技能需要保留武器 ID 时，在原结算点调用一次。</summary>
+        internal static void ApplySkill(Teams targetTeam, ref DamageInfo info)
+        {
             CharacterMainControl from = info.fromCharacter;
-            if (from == null || receiver == null || info.fromWeaponItemID > 0 || info.isFromBuffOrEffect || !(info.damageValue > 0f)) return;
-            if (!skillBosses.Contains(from) || receiver.Team != Teams.player) return;
-            float multiplier = MapBossRules.SkillHitMultiplier(info.damageValue, info.armorPiercing, info.ignoreArmor);
+            if (!IsArmed || from == null || targetTeam != Teams.player || !(info.damageValue > 0f) || !skillBosses.Contains(from)) return;
+            float multiplier = MapBossRules.SkillHitMultiplier(info.damageValue, info.armorPiercing, info.ignoreArmor || info.damageType == DamageTypes.realDamage);
             info.damageValue *= multiplier;
 #if BOSSRUSH_DEV
             DevSkillHits++;
             DevLastSkillMultiplier = multiplier;
 #endif
+        }
+
+        /// <summary>官方爆炸同步逐个调用 DamageReceiver.Hurt；只给这次主动技能的命中套保险。</summary>
+        internal static void CreateSkillExplosion(ExplosionManager manager, Vector3 center, float radius, DamageInfo info, ExplosionFxTypes fx, float shake)
+        {
+            CharacterMainControl previous = skillExplosionSource;
+            skillExplosionSource = info.fromCharacter;
+            try { manager.CreateExplosion(center, radius, info, fx, shake, false); }
+            finally { skillExplosionSource = previous; }
         }
 
         // ---------------- 补加强 ----------------
@@ -188,6 +263,7 @@ namespace BossRush
         /// <summary>每秒（BestiaryRuntimeModule.Tick）：清掉倒下的技能登记；出击状态建立了就把记下的按同一个门补上。</summary>
         internal static void Tick(BestiaryRuntimeModule module)
         {
+            ResetOfficialBossLevel();
             for (int i = skillBosses.Count - 1; i >= 0; i--)
             {
                 CharacterMainControl c = skillBosses[i];
@@ -223,6 +299,9 @@ namespace BossRush
             pending.Clear();
             pendingLevel = null;
             skillBosses.Clear();
+            officialBossCrystals.Clear();
+            officialBossLevel = null;
+            skillExplosionSource = null;
             warned = false;
 #if BOSSRUSH_DEV
             DevRecords.Clear();

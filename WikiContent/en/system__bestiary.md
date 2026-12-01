@@ -79,7 +79,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 
 - One per hostile family, issued automatically at a kill count: **50** for common, night and rain/snow families, **25** for elites, **10** for rare families, **5** for lair lords; mimics and the scout drone count as rare, red moon families and the Windscar as elite.
 - Once earned, you deal **+15%** damage to that family and take **-10%** from it; only you, not your companions. Storm-touched variants share the same banner.
-- Banners go to your backpack, or storage if it's full. Dingdang loves banners from Ground Zero, Warehouse, Last Shift Yard, J-Lab and Storm Zone; Yu Zhi loves those from Farm Town, Tidegate, Test Area 37 and the Sky Islands; both love the Windscar and scout drone banners. Banners are worth 500 and can be sold.
+- The bonus takes effect as soon as you reach the threshold. On return to base, the banner goes to your backpack or to storage if your backpack is full. Dingdang loves banners from Ground Zero, Warehouse, Last Shift Yard, J-Lab and Storm Zone; Yu Zhi loves those from Farm Town, Tidegate, Test Area 37 and the Sky Islands; both love the Windscar and scout drone banners. Banners are worth 500 and can be sold.
 
 ### Kill credit
 
