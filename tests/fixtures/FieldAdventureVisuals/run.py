@@ -37,6 +37,25 @@ SOURCES = (
 )
 BUNDLE = "Assets/ui/field_adventures_visuals"
 OUTPUT = ROOT / "Build/FieldAdventureVisuals"
+# 六个宝箱怪变异探针要串行起 6 次 Unity（约 4~5 分钟）。它们的结论只取决于下面指纹里的输入：
+# 这些输入与上次「探针全部按预期转红」时逐字节相同，就沿用那次结论、本轮只跑基线。
+PROBE_RECORD = "mimic-negative-probes-passed.json"
+
+
+def probe_fingerprint(hashes, editor):
+    """隔离工程的全部输入（生产源码、宿主替身、回归脚本、资源包）+ 本脚本 + Unity 编辑器。"""
+    inputs = dict(hashes)
+    inputs[Path(__file__).resolve().relative_to(ROOT).as_posix()] = sha(Path(__file__).resolve())
+    inputs["unity-editor"] = str(editor)
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode("utf-8")).hexdigest(), inputs
+
+
+def recorded_probe_pass(output, fingerprint):
+    try:
+        record = json.loads((output / PROBE_RECORD).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) and record.get("fingerprint") == fingerprint else None
 
 
 def sha(path):
@@ -215,6 +234,7 @@ def main():
     parser.add_argument("--negative-probe", action="store_true", help="Remove the parcel material only in the isolated source and require a visual/material failure")
     parser.add_argument("--tongue-negative-probe", action="store_true", help="Restore the old 32 m tongue cap in the isolated source and require an endpoint failure")
     parser.add_argument("--skip-mimic-negative-probe", action="store_true", help="Skip the default native geometry, growth, publication and explosion negative probes for preview-only runs")
+    parser.add_argument("--force-mimic-negative-probe", action="store_true", help="Run the six mimic negative probes even when their inputs match the last recorded pass (also BOSSRUSH_FULL_PROBES=1)")
     parser.add_argument("--evidence-dir", type=Path, default=os.environ.get("BOSSRUSH_FIELD_VISUAL_EVIDENCE_DIR"), help="Optional artifact directory; all source mutations remain inside its isolated Unity project")
     args = parser.parse_args()
     editor = find_unity_editor()
@@ -226,13 +246,20 @@ def main():
     project = output / "UnityProject"
     invocation = Path(tempfile.mkdtemp(prefix="run-", dir=output))
     mod_root, hashes = prepare(project, invocation)
+    fingerprint, fingerprint_inputs = probe_fingerprint(hashes, editor)
+    force_probes = args.force_mimic_negative_probe or os.environ.get("BOSSRUSH_FULL_PROBES") == "1"
+    reused_probes = None if force_probes or args.skip_mimic_negative_probe else recorded_probe_pass(output, fingerprint)
+    probe_records = None
     print("Editor: " + editor + "\nEvidence: " + str(invocation), flush=True)
     try:
         code, baseline = run_unity(editor, project, invocation, mod_root, "baseline")
         if code or not baseline.get("passed"):
             return 1
-        if not args.skip_mimic_negative_probe:
-            mimic_negative_probes(editor, invocation, project)
+        if reused_probes:
+            print("SKIP mimic negative probes: inputs byte-identical to the recorded pass of " + str(reused_probes.get("invocation"))
+                  + " (" + str(reused_probes.get("recordedAt")) + "); --force-mimic-negative-probe or BOSSRUSH_FULL_PROBES=1 reruns them.", flush=True)
+        elif not args.skip_mimic_negative_probe:
+            probe_records = mimic_negative_probes(editor, invocation, project)
         if args.negative_probe:
             source = project / "Assets/OddParcelVisual.cs"
             original = source.read_bytes()
@@ -271,7 +298,17 @@ def main():
         if changed:
             raise RuntimeError("Production changed during the visual regression: " + ", ".join(changed))
         (output / "latest-result.json").write_text(json.dumps({"invocation": str(invocation), "report": str(invocation / "baseline.json"), "passed": True}, indent=2), encoding="utf-8")
-        print("PASS: six real production previews, deferred solid materials, native particle checks, cleanup, source SHA unchanged. Screenshots are for owner review.")
+        if probe_records is not None:
+            # 只有整轮（基线 + 六个探针 + 源码 SHA 未变）都通过才记指纹；探针细节一并抄进记录，
+            # 证据目录以后被回收也不丢结论。
+            (output / PROBE_RECORD).write_text(json.dumps({
+                "fingerprint": fingerprint, "inputs": fingerprint_inputs, "invocation": str(invocation),
+                "recordedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "probes": [{key: record.get(key) for key in ("label", "expectedFailures", "expectedRed", "failureCount", "restored")} for record in probe_records],
+            }, indent=2, ensure_ascii=False), encoding="utf-8")
+        probes = ("six mimic negative probes red" if probe_records is not None else
+                  "mimic negative probes reused from the recorded pass" if reused_probes else "mimic negative probes skipped")
+        print("PASS: six real production previews, deferred solid materials, native particle checks, cleanup, source SHA unchanged; " + probes + ". Screenshots are for owner review.")
         return 0
     except (OSError, RuntimeError, ValueError) as error:
         print("FAIL: " + str(error), flush=True)

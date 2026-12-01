@@ -5,9 +5,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_FIXTURES = (
@@ -115,7 +118,72 @@ def run_project_fixture(project, output_root, cwd):
     output += "\nExecute fresh TargetPath: " + str(target)
     output += "\nSHA-256: " + hashlib.sha256(target.read_bytes()).hexdigest() + "\n"
     code, execution_output = run_command(["dotnet", str(target)], cwd)
+    if code == 0:
+        # Passing runs leave nothing behind; a failing build/execution keeps its directory for inspection.
+        shutil.rmtree(invocation, ignore_errors=True)
     return code, output + execution_output
+
+
+# tempfile.mkdtemp names: a prefix ending in "-" or "_", then 8 characters from [a-z0-9_].
+# All-digit tokens are dates (e.g. TidegateDesign-20261106), not temporary invocations.
+_INVOCATION = re.compile(r"^(?P<prefix>.+[-_])(?P<token>[a-z0-9_]{8})$")
+# Fixed fixture state that later runs reuse (incremental obj, Unity Library) or release backups.
+_PRUNE_NEVER_DESCEND = {"bin", "obj", "UnityProject", "Library", "node_modules", "resource-release-backups"}
+
+
+def _invocation_prefix(name, top_level):
+    match = _INVOCATION.match(name)
+    if not match or match.group("token").isdigit():
+        return None
+    # Directly under Build/ human-named folders also end in 8-letter words ("snapshot", "baseline"):
+    # only treat them as temporary when the token has a digit, as nearly all mkdtemp tokens do.
+    if top_level and not any(ch.isdigit() for ch in match.group("token")):
+        return None
+    return match.group("prefix")
+
+
+def prune_invocation_dirs(build_root, keep=1, min_age=3600, max_depth=3):
+    """Delete accumulated mkdtemp invocation directories under Build/.
+
+    Fixtures create a fresh run-/probe-/snapshot-XXXXXXXX directory per run and never remove
+    it; tens of thousands of directories made every repository-walking guard slow. Per
+    (parent, prefix) the newest `keep` directories stay as the latest evidence, together with
+    any directory a sibling latest-result.json names. Directories younger than `min_age`
+    seconds are left alone so a concurrent run in another session is never pulled out
+    from under it.
+    """
+    now = time.time()
+    removed = 0
+    pending = [(Path(build_root), 1)]
+    while pending:
+        parent, depth = pending.pop()
+        try:
+            children = [entry for entry in os.scandir(parent) if entry.is_dir(follow_symlinks=False)]
+        except OSError:
+            continue
+        protected = set()
+        latest = parent / "latest-result.json"
+        if latest.is_file():
+            try:
+                protected.add(Path(json.loads(latest.read_text(encoding="utf-8"))["invocation"]).name)
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        groups = {}
+        for entry in children:
+            prefix = _invocation_prefix(entry.name, depth == 1)
+            if prefix is None:
+                if depth < max_depth and entry.name not in _PRUNE_NEVER_DESCEND:
+                    pending.append((Path(entry.path), depth + 1))
+                continue
+            groups.setdefault(prefix, []).append(entry)
+        for entries in groups.values():
+            entries.sort(key=lambda entry: entry.stat().st_mtime, reverse=True)
+            for entry in entries[keep:]:
+                if entry.name in protected or now - entry.stat().st_mtime < min_age:
+                    continue
+                shutil.rmtree(entry.path, ignore_errors=True)
+                removed += not os.path.exists(entry.path)
+    return removed
 
 
 def main():
@@ -127,7 +195,12 @@ def main():
                            help="Run these exact registered fixtures together")
     parser.add_argument("--jobs", type=int, default=3, help="Concurrent fixtures (default 3)")
     parser.add_argument("--list", action="store_true", help="List selected fixtures without running")
+    parser.add_argument("--prune-only", action="store_true",
+                        help="Only delete stale temporary invocation directories under Build/, then exit")
     args = parser.parse_args()
+    if args.prune_only:
+        print("Pruned stale invocation directories: " + str(prune_invocation_dirs(ROOT / "Build")))
+        return 0
     names = (sorted(set(args.fixtures)) if args.fixtures else
              [name for name in available if args.filter.casefold() in name.casefold()])
     if not names:
@@ -164,6 +237,9 @@ def main():
     if failures:
         print("Failed: " + ", ".join(failures))
     print("Logs: " + str(out))
+    pruned = prune_invocation_dirs(ROOT / "Build")
+    if pruned:
+        print("Pruned stale invocation directories: " + str(pruned))
     return 1 if failures else 0
 
 

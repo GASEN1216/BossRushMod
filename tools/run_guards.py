@@ -23,6 +23,7 @@ fail-fast 的循环：那两种写法都有硬伤——
 """
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -44,6 +45,8 @@ _force_utf8_output()
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS_DIR = os.path.join(REPO_ROOT, "tests")
 KNOWN_RED_FILE = os.path.join(TESTS_DIR, "known_red_guards.txt")
+# 上次各 guard 的耗时（本机缓存，不进 git）：按耗时从长到短派发，几十秒的长尾不会排到最后才开跑。
+DURATIONS_FILE = os.path.join(REPO_ROOT, "Build", "guard-durations.json")
 
 # 需要实机日志/游戏进程的脚本，不属于结构守卫，默认不跑
 SKIP_ALWAYS = {"SmokeLogScan.py"}
@@ -155,6 +158,27 @@ def filter_by_changed_files(names):
     return selected or names
 
 
+def load_durations():
+    try:
+        with open(DURATIONS_FILE, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return {k: float(v) for k, v in data.items()} if isinstance(data, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def save_durations(results):
+    """合并写回本轮实测耗时；耗时为 0 的（单测里替身的结果）不记。写失败不影响 guard 结论。"""
+    durations = load_durations()
+    durations.update({name: round(dur, 2) for name, _code, _out, dur in results if dur > 0})
+    try:
+        os.makedirs(os.path.dirname(DURATIONS_FILE), exist_ok=True)
+        with open(DURATIONS_FILE, "w", encoding="utf-8") as fh:
+            json.dump(durations, fh, ensure_ascii=False, indent=0, sort_keys=True)
+    except OSError:
+        pass
+
+
 def run_one(name):
     path = os.path.join(TESTS_DIR, name)
     env = dict(os.environ)
@@ -216,9 +240,13 @@ def main():
 
     started = time.time()
     results = []
+    # 最长优先派发；没有记录的新 guard 排最前，按名字稳定排序。结果的汇报与派发顺序无关。
+    durations = load_durations()
+    ordered = sorted(scripts, key=lambda name: (-durations.get(name, float("inf")), name))
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for result in pool.map(run_one, scripts):
+        for result in pool.map(run_one, ordered):
             results.append(result)
+    save_durations(results)
 
     passed = [r for r in results if r[1] == 0]
     partial = [r for r in results if args.source_only and r[1] == 2 and r[0] in EXTERNAL_ARTIFACT_GUARDS]
