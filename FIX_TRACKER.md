@@ -4,6 +4,29 @@
 
 **2026-11-20 · COMPAT · L1/L2**　玩家反馈退出重进后武器消失、仓库物品变问号。修复冷启动注册、分包手持模型绑定、部分失败重试和克隆/异步资源归属。角色和仓库合成档往返、重复 TypeID 与真实包来源已纳入自动回归。故障证据与玩家侧验证边界见 [CR-2026-11-20-001 至 003](CODE_REVIEW_FINDINGS.md)。随 v2.6.1 发版：`info.ini` 升 2.6.1，WikiContent 新增中英 `changelog__v2_6_1` 并补总览，工坊简介同步；L3 待玩家侧确认。
 
+## 2026-12-01 百兽志文案审核全修（物品 225 件、NPC 见闻、图鉴词条与招式名、飘字、日报、Wiki；COMPAT，不改 TypeID、存档键、本地化键与数值；L2 + 隔离正式真编译；L3 待 owner）
+
+- 起因：owner 审百兽志文案，结论是事件横幅、飘字、日报、图鉴破法好，物品说明与 NPC 见闻像策划表且有人设穿帮。按「同条数改写、数值保留」全修。
+- 人设穿帮（`Bestiary/BestiaryNews.cs`）：无声钟守不再开口，岚潮见闻改成写铜牌，也不传 Boss 闲话；叮当改回自称「叮当」、砧子和锤子，不再说「我货架上的瓶瓶罐罐」；Boss 传闻只有跑外勤的阿稳说亲眼见的，叮当用自称转述，其余驻守的人转述「听跑腿的说」。
+- 跨表不一致：六个巢穴主的英文名统一到数据表（Rust Slime、Coal Golem、Haystack Brute、Mudflat Eel、Floating Vat、Ice Worm），物品、蓝图、旗帜跟着改；捞尸人英文 Body Hooker 有俚语歧义，改 Corpse Gaffer，金冠母鸭 Gold-Crest Hen 改 Gold-Crest Duck（`Bestiary.json` 与 `BestiaryCatalogBuiltIn` 两边同改）。岚潮横幅英文两份不一致，`BestiaryLocalization` 改为引 `StormSurgeRuntime.BannerCN / BannerEN` 同一处。
+- 物品 225 件（`Integration/Bestiary/BestiaryItemCatalogText.cs`，仍两行、中文每行 ≤ 30 字，脚本逐行核过）：材料第一行写东西本身，不再写「普通家族 / 夜行家族 / 稀有家族和拟态掉的」；装备第一行写来历与护甲等级，武器第二行写「连射 / 连挥每秒约 X 伤害」；「重铸和锻造不继承」从 27 件岚染装上挪到 9 张岚化蓝图（升级前就看得到），去掉岚染装的 27 次重复；防化、绝缘两套岚染甲「电抗，另加一档电抗」的自相矛盾改成「电抗更强」，其余写「外加电抗」；英文 `the three the Warehouse` 等 3 处笔误随模板一并消除；岚染注射枪第二行超 30 字已缩；旗帜 89 面第一行按档位（普通 / 精英 / 稀有 / 巢穴主 / 拟态 / 赤月夜 / 风痕 / 斥候）、第二行按群系写收旗人的缘由，收旗人与 `GifteeOf` 不变；蓝图第一行补纸面细节；诱饵写「碰上稀客的机会翻倍」（35% → 70% 的具体数留在 Wiki）；蜂蜡烛「夜行家族」改「夜里出没的野兽」；烤肉补一句物感；金毛团改写成「毛、羽、壳都有」的金屑，兼容螃蟹、海鸥等；中文「37 号」写全「37 号实验区」；「实验层蓝图」补成「废弃实验层蓝图」。
+- 图鉴：习性里的词条显示名改「施法闪身、死后不散、残血发狂、入夜发狂（EN Night Frenzy）、啃护甲」；五个过短的招式名改「箱底偷袭、甩一身泥、破罐扑出、脚下结冰、闪到背后」；只改 NameCN / NameEN，id 不变。冠菌蚓出没写「钓点旁林边的土里」。
+- 飘字与日报：诱饵用不了的两句改说「稀客」，账本暂不可写的「现在记不上」改「现在用不了，过一会儿再试」；蜂蜡烛点着的飘字改「烟里一股焦蜜味」，不再和驱兽烟重复「呛人」；巢穴易主的头条正文改成不挑群系的「地上只剩一圈压塌的印子」；稀客落网的主语「猎手」改成日报惯用的「某鸭」。
+- Wiki：三对中文页（WikiContent 与 wiki-site 生成页）「37 号」写全；Wiki 是攻略，诱饵概率等数字保留。repowiki「鸭科夫百兽志」改招式表四行并补「文案复审」一段。
+- 守卫：`BestiaryBannerGuard` 第 5 条原来钉死第二行整句，改钉第二行开头（「叮当很喜欢收这面旗，」等）并要求只有两行；反向验证把零号区一面旗改写成羽织 → 转红，按 SHA-256 还原。
+- 验证：`run_guards.py --changed-only` 343 / 0；回归 `BestiaryItems`、`BestiaryRules`、`ContentThirdReviewFixes`、`DailyReportHostUI` 4 / 0；隔离正式真编译（`GAME_PATH` 指 scratchpad 的 Managed 拷贝）Build succeeded，游戏目录 DLL 哈希不变、未部署；`vitepress build` 通过。Dev 构建没跑（没改 Dev 代码）。
+- L3 待 owner（英文界面同样看）：出击岚潮外溢后找无声钟守问候，应是括号里写铜牌，不是开口说话；找叮当问候，应自称「叮当」；物品栏悬停任一百兽志材料 / 岚染装备 / 岚化蓝图 / 旗帜，说明两行不出框；图鉴百兽志页签里提灯鸭、搬运鸭等的「习性」不再出现「亡语留场」「半血变身」。不合格：字出框、显示键名、英文界面有中文。
+
+## 2026-11-30 守卫与回归提速：注释剥离换等价快路径、清理 Build/ 历史目录、运行器自动回收临时目录（SAFE，只动测试工具与本机产物；L2；未提交）
+
+- 起因：owner 问守卫、回归、编译、站点构建为什么每次都慢。实测（16 核本机）：守卫全量 180 秒；回归全量 410 秒，其中 `FieldAdventureVisuals` 占 328 秒；正式编译加部署 23～27 秒（csc 约 7 秒）；`vitepress build` 约 49 秒。
+- 守卫：`tests/cs_source_util.strip_comments` 原来逐字符循环，单 `PersistentHudVisibilityGuard` 就耗 150 秒。现改成按原状态机语义切词的正则，原实现留作 `_strip_comments_reference`。新增 `tests/CsSourceUtilEquivalenceTests.py` 逐字节比对：git 跟踪的 1880 个 .cs、28 条边界用例、2 万条随机串；另一次性比对了含官方反编译源的 5347 个文件，全部一致。反向验证两处（删掉逐字字符串的 `""` 分支、去掉普通字符串的换行终止）都转红，已按 SHA-256 还原。`clean_source` 加 `lru_cache`。`tools/run_guards.py` 按 `Build/guard-durations.json` 里上次的耗时从长到短派发。实测并发 16 比 8 慢，瓶颈是磁盘读写。
+- Build/：清理前有 5.2 万个目录、26 GB，约 50 个先遍历整个仓库再过滤的守卫每个多花约 3 秒。经 owner 同意，删掉 95 个无代码引用的历史审查、实测目录、`rdt/` 下 144 个旧目录和 2706 个 mkdtemp 临时目录。美术与图标暂存、`Release240`、`resource-release-backups`、`verification`、Blender 和原型快照，以及今天还有写入的 `content-building-ownership` 都保留。清理后剩 1 万个目录、7.8 GB，遍历整个仓库 0.61 秒。
+- 防再积：`run_project_fixture` 通过后删掉本次目录，失败的保留。聚合入口跑完后调用 `prune_invocation_dirs`，按 mkdtemp 命名回收，每组留最新一份和 `latest-result.json` 指向的那份，1 小时内新建的不动；`--prune-only` 只做回收。`ResourceDeploymentPropertyTest` 通过后删掉自己的 `Build/rdt/<uuid>`。
+- 验证：守卫全量 805 / 0，58.2 秒；回归全量 174 / 0（设了 `GAME_PATH`、`BOSSRUSH_GAME_MANAGED`、`BOSSRUSH_HARMONY_DLL`），6 分钟，主要还是 `FieldAdventureVisuals` 的 7 次 Unity 批处理。`SourceOnlyGuardProfileTests`、`GuardRunnerChangedPathsTests`、`RuntimeRegressionRunner` 通过。正式编译在 scratchpad 的假 `GAME_PATH` 上计时，没有部署到游戏目录。测时机器上另有 dotnet / node 进程，单项耗时有噪声。
+- 同日追加（owner 同意「改成按需跑」）：`FieldAdventureVisuals` 的 6 个宝箱怪变异探针改为按输入指纹决定是否运行。整轮通过后，把隔离工程的 25 项输入 SHA-256 和探针结论记进 `Build/FieldAdventureVisuals/mimic-negative-probes-passed.json`；输入包括生产源码、宿主替身、回归脚本、资源包、`run.py` 和 Unity 编辑器路径。下次输入逐字节相同就只跑基线，并打印 `SKIP` 及沿用的是哪一次；`--force-mimic-negative-probe` 或 `BOSSRUSH_FULL_PROBES=1` 强制重跑。实测：首跑 6 个探针全部按预期转红，4 分 37 秒；二跑沿用记录，42 秒；离线核对过改动任一输入、换编辑器、记录损坏都会重新全跑。回归全量从 6 分钟降到 3 分 36 秒，174 / 0。
+- 未做：编译部署只拷变化文件约省 10 秒，属构建改造，没动。
+
 ## 2026-11-29 鸭科夫百兽志打样 + 审查全修（分支 bestiary，第二版已提交 `89779cc7`、未推送；第二轮 F3 11 项通过；11-30 第三版铺到六张官方图、同日 42 个家族各配专属招式，未提交、未实机；游戏目录是 v2.7.4 正式版；COMPAT；L2 + 隔离 Dev / 正式真编译 + L3 owner F3（第二版））
 
 - 打样：零号区 3 个家族，在官方 `CharacterSpawnerRoot.StartSpawn` 前把选中根的 preset 表换成家族克隆，角色仍由官方刷怪器创建；不新增 TypeID、存档键、ModConfig 键或官方任务。结构见 repowiki「鸭科夫百兽志」。

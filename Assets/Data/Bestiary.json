@@ -241,7 +241,7 @@
       "id": "fm_golden_hen", "biome": "Farm", "slot": "rare", "when": "any",
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
-      "cn": "金冠母鸭", "en": "Gold-Crest Hen",
+      "cn": "金冠母鸭", "en": "Gold-Crest Duck",
       "ability": "egg_toss", "gait": "infantry",
       "health": 1.1, "damage": 0.6, "speed": 1.45, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 744 },
@@ -537,7 +537,7 @@
       "id": "tg_corpse_hooker", "biome": "Tidegate", "slot": "common", "when": "any",
       "bases": ["EnemyPreset_Scav_Melee"],
       "team": "scav", "weight": 3,
-      "cn": "捞尸人", "en": "Body Hooker",
+      "cn": "捞尸人", "en": "Corpse Gaffer",
       "ability": "drag_hook", "gait": "blind_hearing",
       "health": 1.6, "damage": 1.3, "speed": 0.95, "sight": 0.8, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 0, "FaceMask": 0 }

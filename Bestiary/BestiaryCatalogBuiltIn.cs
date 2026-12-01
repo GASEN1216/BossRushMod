@@ -137,7 +137,7 @@ namespace BossRush
                 1.2f, 1f, 0.9f, 0.9f, 1f, 1f,
                 "EnemyPreset_Scav_Farm");
             Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Weather = BestiaryWeather.Wet; f.Ability = "mud_wade"; f.Gait = "leap"; Affix(f, "mud");
-            f = Family(d, "fm_golden_hen", "Farm", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "金冠母鸭", "Gold-Crest Hen",
+            f = Family(d, "fm_golden_hen", "Farm", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "金冠母鸭", "Gold-Crest Duck",
                 1.1f, 0.6f, 1.45f, 1.3f, 1f, 0.85f,
                 "EnemyPreset_Scav_low");
             Piece(f, "Helmat", 0); Piece(f, "FaceMask", 744); f.Chance = 0.35f; f.Exp = 3f; f.Traits = BestiaryTrait.Flee; f.Ability = "egg_toss"; f.Gait = "infantry";
@@ -278,7 +278,7 @@ namespace BossRush
                 1.5f, 1.2f, 1f, 1f, 1.05f, 0.95f,
                 "EnemyPreset_Scav");
             Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Ability = "conch_toss"; f.Gait = "infantry"; Affix(f, "shell");
-            f = Family(d, "tg_corpse_hooker", "Tidegate", BestiarySlot.Common, BestiaryWhen.Any, "scav", 3, "捞尸人", "Body Hooker",
+            f = Family(d, "tg_corpse_hooker", "Tidegate", BestiarySlot.Common, BestiaryWhen.Any, "scav", 3, "捞尸人", "Corpse Gaffer",
                 1.6f, 1.3f, 0.95f, 0.8f, 1f, 1f,
                 "EnemyPreset_Scav_Melee");
             Piece(f, "Helmat", 0); Piece(f, "FaceMask", 0); f.Ability = "drag_hook"; f.Gait = "blind_hearing";

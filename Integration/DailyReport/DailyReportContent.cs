@@ -209,8 +209,8 @@ namespace BossRush
                     ? L10n.T("一日之内 " + lairKills + " 处巢穴易主", lairKills + " Lairs Overthrown in a Single Day")
                     : L10n.T("巢穴易主：兽群连夜搬家", "Lair Overthrown: The Pack Moves Out Overnight");
                 issue.HeadlineBody = L10n.T(
-                    "目击者说，巢穴里只剩一地碎骨和啃了一半的罐头。",
-                    "Witnesses say the lair held nothing but bones and half-chewed tins.");
+                    "目击者说，巢穴已经空了，地上只剩一圈压塌的印子。",
+                    "Witnesses say the lair is empty now. All that's left is a flattened ring on the ground.");
                 return;
             }
 
@@ -250,8 +250,8 @@ namespace BossRush
                     ? L10n.T("稀客接连落网：昨日 " + rareKills + " 只", "Rare Visitors Caught: " + rareKills + " Yesterday")
                     : L10n.T("稀客落网", "A Rare Visitor, Caught");
                 issue.HeadlineBody = L10n.T(
-                    "猎手不肯说在哪儿碰上的，只说它见人就跑，追了好一阵。",
-                    "The hunter won't say where, only that it bolted on sight and made for a long chase.");
+                    "某鸭不肯说在哪儿碰上的，只说它见人就跑，追了好一阵。",
+                    "A certain duck won't say where, only that it bolted on sight and made for a long chase.");
                 return;
             }
 

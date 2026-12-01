@@ -100,7 +100,7 @@ namespace BossRush
             new BestiaryGait { Id = "leap", NameCN = "高跳", NameEN = "Leap", Tier = BestiaryGaitTier.A,
                 RangeMin = 4f, RangeMax = 12f, Warn = 0.8f, Height = 2.5f, Cooldown = 7f },
             // 站着放三次招就闪到另一处掩体后，不追人。
-            new BestiaryGait { Id = "caster_blink", NameCN = "施法瞬移", NameEN = "Caster Blink", Tier = BestiaryGaitTier.A,
+            new BestiaryGait { Id = "caster_blink", NameCN = "施法闪身", NameEN = "Caster Blink", Tier = BestiaryGaitTier.A,
                 RangeMin = 10f, RangeMax = 20f, Count = 3, Cooldown = 4f },
             // 绕着你转圈，保持 12–18 m，你冲过去它就退。
             new BestiaryGait { Id = "orbit", NameCN = "绕圈", NameEN = "Orbit", Tier = BestiaryGaitTier.A,
@@ -140,11 +140,11 @@ namespace BossRush
             // 贴身或死时预警 1 秒再炸。
             new BestiaryAffix { Id = "explode", NameCN = "自爆", NameEN = "Volatile", Radius = 3f, Warn = 1f, Damage = 0.12f },
             // 死的地方留一块火、毒或电（元素跟这个家族专属招式的元素走）。
-            new BestiaryAffix { Id = "death_field", NameCN = "亡语留场", NameEN = "Lingering Death", Radius = 3f, Duration = 6f, Tick = 1f, Damage = 0.03f },
+            new BestiaryAffix { Id = "death_field", NameCN = "死后不散", NameEN = "Lingering Death", Radius = 3f, Duration = 6f, Tick = 1f, Damage = 0.03f },
             // 半血时换走法（步兵变冲锋）。
-            new BestiaryAffix { Id = "half_morph", NameCN = "半血变身", NameEN = "Desperation", Threshold = 0.5f, MorphGait = "charge" },
+            new BestiaryAffix { Id = "half_morph", NameCN = "残血发狂", NameEN = "Desperation", Threshold = 0.5f, MorphGait = "charge" },
             // 天一黑，同一只当场变成夜行形态。
-            new BestiaryAffix { Id = "night_morph", NameCN = "入夜变身", NameEN = "Nightturn", Speed = 0.2f, Power = 0.15f, MorphGait = "charge" },
+            new BestiaryAffix { Id = "night_morph", NameCN = "入夜发狂", NameEN = "Night Frenzy", Speed = 0.2f, Power = 0.15f, MorphGait = "charge" },
             // 连续挨打就缩起来，2 秒无敌；从侧面或背后打能打断。
             new BestiaryAffix { Id = "shell", NameCN = "缩壳", NameEN = "Shell Up", CountMin = 3, Duration = 2f, Threshold = 2f, Cooldown = 6f },
             // 留下蛋，不打掉 10 秒后孵出幼体。
@@ -160,7 +160,7 @@ namespace BossRush
             // 被泥糊到，负重档临时升一档。
             new BestiaryAffix { Id = "mud", NameCN = "糊泥", NameEN = "Mudslinger", Duration = 6f },
             // 咬中时啃掉护甲耐久（能修）。
-            new BestiaryAffix { Id = "armor_gnaw", NameCN = "啃耐久", NameEN = "Armor Gnawer", Damage = 0.03f, Cooldown = 1f },
+            new BestiaryAffix { Id = "armor_gnaw", NameCN = "啃护甲", NameEN = "Armor Gnawer", Damage = 0.03f, Cooldown = 1f },
             // 碰你一下，从背包摸走一件价值不超过本档上限的非装备、非任务物品就逃（计划 6.9、7）。
             new BestiaryAffix { Id = "thief", NameCN = "偷东西", NameEN = "Pickpocket", Radius = 1.6f, Cooldown = 20f },
         };

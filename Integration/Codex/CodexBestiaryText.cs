@@ -108,7 +108,7 @@ namespace BossRush
         {
             string head = biomeName ?? string.Empty;
             if (critter == null || !critter.Egg) return head;
-            return head + Pick(zh, " · 云漫出来以后的夜里 · 林边的土里", " · nights after the clouds spill out · woodland soil");
+            return head + Pick(zh, " · 云漫出来以后的夜里 · 钓点旁林边的土里", " · nights after the clouds spill out · soil at the wood's edge by the fishing spot");
         }
 
         /// <summary>小动物的习性（P9）：按走法一句，只写看得到的。</summary>

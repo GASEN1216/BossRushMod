@@ -83,9 +83,9 @@ namespace BossRush
                 case BestiaryUseVerdict.AlreadyActive:
                     why = kind == BestiaryConsumable.Lure ? L10n.T("这一趟已经用过了。", "Already used this raid.") : L10n.T("正在生效。", "Already active.");
                     break;
-                case BestiaryUseVerdict.RareAlreadyOut: why = L10n.T("这一趟的稀有家族已经出现了。", "This raid's rare family is already out."); break;
-                case BestiaryUseVerdict.NoRareHere: why = L10n.T("这张图没有稀有家族。", "No rare family on this map."); break;
-                case BestiaryUseVerdict.LedgerUnavailable: why = L10n.T("现在记不上，稍后再用。", "Can't be recorded right now; try again later."); break;
+                case BestiaryUseVerdict.RareAlreadyOut: why = L10n.T("这一趟的稀客已经露过面了。", "This raid's rare visitor has already shown up."); break;
+                case BestiaryUseVerdict.NoRareHere: why = L10n.T("这张图引不来稀客。", "Nothing rare comes to this map."); break;
+                case BestiaryUseVerdict.LedgerUnavailable: why = L10n.T("现在用不了，过一会儿再试。", "Can't use it right now. Try again in a moment."); break;
                 case BestiaryUseVerdict.TokenPending: why = L10n.T("已有一枚信物在等下一趟。", "A token is already waiting for your next raid."); break;
                 case BestiaryUseVerdict.TrapsFull: why = L10n.T("已经放了 3 个。", "Three are already set."); break;
             }

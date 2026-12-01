@@ -44,7 +44,8 @@ namespace BossRush
         /// <summary>键、中文、英文。改文案只改这里。</summary>
         private static readonly string[] Texts =
         {
-            EventStormSurge, "风暴区上空的云，开始往外漫了。", "The clouds over the Storm Zone have begun to spill outward.",
+            // 岚潮横幅的文字只在 StormSurgeRuntime 写一份（StormSurgeGuard 钉它的 Show 调用），这里引同一处。
+            EventStormSurge, StormSurgeRuntime.BannerCN, StormSurgeRuntime.BannerEN,
             EventRedMoonStart, "月亮红得发暗。", "The moon has turned a dull red.",
             EventRedMoonEnd, "天边发白，月色退了。", "The sky pales and the red moon fades.",
             EventHordeStart, "远处扬起一片尘土。", "Dust is rising in the distance.",

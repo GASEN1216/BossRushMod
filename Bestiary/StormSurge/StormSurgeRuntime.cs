@@ -40,7 +40,7 @@ namespace BossRush
         /// <summary>闷雷落在主角身边多远（米，水平）：战鼓从这里响，震屏按 30 米线性衰减后约剩四成。</summary>
         internal static readonly Vector3 ThunderOffset = new Vector3(10f, 0f, 8f);
         internal const string BannerCN = "风暴区上空的云，开始往外漫了。";
-        internal const string BannerEN = "The clouds over the Storm Zone have started to spill outward.";
+        internal const string BannerEN = "The clouds over the Storm Zone have begun to spill outward.";
 
         private sealed class HurtWatch
         {

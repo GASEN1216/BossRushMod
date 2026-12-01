@@ -17,7 +17,8 @@
    不做查找与遍历；倍率只来自 BestiaryBannerRules.DealtScale / TakenScale，运行时文件里不写倍率字面量。
 5. 礼物只经 NPCGiftSystem 的现有登记：Bestiary/Banner/ 里 AffinityManager 只用 GetNPCConfig，取到的 INPCGiftConfig 只补
    PositiveItems；不实现 INPCGiftConfig、不调好感增减；DingdangNpcId / YuZhiNpcId 与 GoblinAffinityConfig / NurseAffinityConfig
-   的 NPC_ID 一致；GifteeOf 的群系分组与 BestiaryItemCatalogText 里每面旗的中英说明一致（不再写阿稳）。
+   的 NPC_ID 一致；GifteeOf 的群系分组与 BestiaryItemCatalogText 里每面旗的中英说明一致：说明第二行以喜欢它的人开头
+   （「叮当很喜欢收这面旗，」等，后半句按群系写缘由，不钉），不再写阿稳。
 6. 页签只读：CodexView_Bestiary.cs 只用 BestiaryBanners.ProgressLine 一处；ProgressLine / ThresholdOf 不写任何状态。
    非 Dev 代码里 BestiaryBanners 的成员按调用方固定：前缀 IsArmed / Apply，招式 TakenScale，模块 Tick / ResetStaticCaches，
    页签 ProgressLine；整份包在 #if BOSSRUSH_DEV 里的 F3 用例不限。
@@ -58,10 +59,11 @@ TIER_CONST = {"Common": "CommonThreshold", "Elite": "EliteThreshold", "Rare": "R
 DINGDANG = ("gz", "wh", "ls", "jl", "sz")
 YUZHI = ("fm", "tg", "ta", "si")
 BOTH = ("all_windscar", "all_scout_drone")
+# 说明第二行的开头（后半句按群系写缘由，不钉）
 GIFT_TEXT = {
-    "dingdang": ("\\n叮当很喜欢收这面旗。", "\\nDingdang loves receiving it."),
-    "yuzhi": ("\\n羽织很喜欢收这面旗。", "\\nYu Zhi loves receiving it."),
-    "both": ("\\n叮当和羽织都喜欢收这面旗。", "\\nDingdang and Yu Zhi both love receiving it."),
+    "dingdang": ("\\n叮当很喜欢收这面旗，", "\\nDingdang loves receiving it. "),
+    "yuzhi": ("\\n羽织很喜欢收这面旗，", "\\nYu Zhi loves receiving it. "),
+    "both": ("\\n叮当和羽织都喜欢收这面旗，", "\\nDingdang and Yu Zhi both love receiving it. "),
 }
 # 非 Dev 代码里各调用方能用的 BestiaryBanners 成员
 CALLERS = {
@@ -385,7 +387,7 @@ def check_gifts(rules):
             err("5 Banner_" + family + " 没有人喜欢，说明里却写了旗帜")
             continue
         zh_line, en_line = GIFT_TEXT[want]
-        if not zh.endswith(zh_line) or not en.endswith(en_line):
+        if zh.count("\\n") != 1 or en.count("\\n") != 1 or zh_line not in zh or en_line not in en:
             err("5 Banner_" + family + " 的说明与 GifteeOf 不一致（应当写 " + zh_line[2:] + "）")
     if seen != 89:
         err("5 BestiaryItemCatalogText 里应当有 89 面旗的说明，读到 " + str(seen))
