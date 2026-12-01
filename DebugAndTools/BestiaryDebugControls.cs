@@ -17,6 +17,8 @@
 //   走官方 ItemUtilities.SendToPlayer（背包放不下的进仓库），会写进存档的背包与仓库，所以只用测试档。
 // - 刷怪：只在正常出击里（百兽志这一趟开着），走 BestiaryRaid.DevSpawnFamily（照挡存活上限、性能上限、冻结与在途），主角正前方约 30 m。
 //   「刷下一种」一次一种、按本趟家族表轮着来；「各刷一只」逐个刷、等上一只造出来再刷下一只，被上限挡住就停，结果弹在屏幕下方并写 Player.log。
+// - 测试台（owner 2026-12-01：「左边专门弄个不挡视野的半透明控制 UI」）：开 / 关左侧的 BestiaryTestBench，按群系 → 家族逐项测招式、走法、词条，
+//   自动判的自动判、要看的停下等人判，实时写日志；全自动验收在跑时不开。
 // 宿主 ModBehaviour 的 partial 预算已满，同收集品区一样由 CampaignPetNestDebugControls.Build 末尾挂上。
 // ============================================================================
 
@@ -82,11 +84,11 @@ namespace BossRush
                 }
                 close();
             });
-            BuildTestKit(panel.transform, host, report);
+            BuildTestKit(panel.transform, host, close, report);
         }
 
-        /// <summary>测试工具：一键发装备 / 物资、一键刷本图家族。不算验收（上面两个按钮才是），不写报告。</summary>
-        private static void BuildTestKit(Transform parent, ModBehaviour host, Action<string, bool> report)
+        /// <summary>测试工具：一键发装备 / 物资、一键刷本图家族、开关左侧测试台。不算验收（上面两个按钮才是）。</summary>
+        private static void BuildTestKit(Transform parent, ModBehaviour host, Action close, Action<string, bool> report)
         {
             Label(parent, L10n.T("测试工具", "Test tools"), 20, 30);
             Label(parent,
@@ -109,16 +111,37 @@ namespace BossRush
                 bool ok = StartSpawnEach(host, out message);
                 report(message, !ok);
             });
+            bool benchOpen = BestiaryTestBench.Find(host) != null;
+            Button(parent, benchOpen ? L10n.T("关闭百兽志测试台", "Close the Bestiary test bench")
+                    : L10n.T("打开百兽志测试台（左侧面板：按群系逐个怪测招式、走法、词条）", "Open the Bestiary test bench (left panel: test moves, gaits and affixes per family)"),
+                BossRushUIColors.AccentFill, () =>
+                {
+                    if (BestiaryTestBench.Find(host) != null)
+                    {
+                        report(BestiaryTestBench.Close(host), false);
+                        return;
+                    }
+                    if (F3GameplayValidationRunner.IsRunning)
+                    {
+                        report(L10n.T("全自动验收正在跑，先等它结束", "The auto check is running; wait for it to finish"), true);
+                        return;
+                    }
+                    BestiaryTestBench.Open(host);
+                    if (close != null) close();
+                });
         }
 
-        private static string GiveGear()
+        /// <summary>上一次发东西有几种没发齐（测试台据此判通过 / 不通过）。</summary>
+        internal static int LastGiveMissing;
+
+        internal static string GiveGear()
         {
             var failed = new List<int>();
             int given = GiveRange(BestiaryItemIds.EquipmentFirst, BestiaryItemIds.EquipmentCount, 1, failed);
             return GiveSummary(L10n.T("装备", "gear"), given, BestiaryItemIds.EquipmentCount, failed);
         }
 
-        private static string GiveSupplies()
+        internal static string GiveSupplies()
         {
             var failed = new List<int>();
             int given = GiveRange(BestiaryItemIds.MaterialFirst, BestiaryItemIds.MaterialCount, MaterialEach, failed)
@@ -161,6 +184,7 @@ namespace BossRush
 
         private static string GiveSummary(string what, int given, int kinds, List<int> failed)
         {
+            LastGiveMissing = kinds - given;
             string text = L10n.T("已发", "Gave ") + what + " " + given + "/" + kinds + L10n.T(" 种", " kinds");
             if (failed.Count > 0) text += L10n.T("；没发出去的编号：", "; failed IDs: ") + string.Join(",", failed.ConvertAll(x => x.ToString()).ToArray());
             Debug.Log("[Bestiary] F3_GIVE " + text);

@@ -98,6 +98,12 @@ namespace BossRush
         {
             return disposed ? "raid_closed" : ecology.DevTrigger(mechanic, member, player);
         }
+
+        /// <summary>F3 百兽志测试台：不看仇恨、距离、冷却，让这只冲着主角把专属招式放一次（只改这一趟的内存）。</summary>
+        internal string DevCastAbility(BestiaryMember member, CharacterMainControl player)
+        {
+            return disposed ? "raid_closed" : ecology.DevCastAbility(member, player);
+        }
 #endif
     }
 }

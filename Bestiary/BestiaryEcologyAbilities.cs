@@ -969,5 +969,69 @@ namespace BossRush
             BestiaryAbility a = m.Ability;
             if (a != null && a.Damage > 0f) StartStrike(m, a, pos, a.Warn, now, false, null);
         }
+
+#if BOSSRUSH_DEV
+        /// <summary>
+        /// F3 百兽志测试台：不看仇恨、距离、冷却与触发条件，让这只冲着主角把专属招式放一次（只改这一趟的内存）。
+        /// 主动招式走与每秒判定同一个 TryCast；挨打才放的清掉「第一次挨打」与冷却后走与挨打同一个 AbilityHurt；
+        /// 伏击（没潜着就先潜下去）当场现身；光环当场挂上；命中附带当场按打中主角结算一次。
+        /// 倒下才放的返回 needs_kill、正面减伤返回 needs_front_hit，由调用方打倒它或从正面打它一下。
+        /// 返回 null 表示放出去了（计数照常经 Used 涨），否则是原因。
+        /// </summary>
+        internal string DevCastAbility(BestiaryMember m, CharacterMainControl p)
+        {
+            if (disposed) return "ecology_closed";
+            if (m == null || m.Ecology != this || m.Down || !m.Alive) return "member_not_registered";
+            if (p == null || p.mainDamageReceiver == null) return "no_player";
+            BestiaryAbility a = m.Ability;
+            if (a == null) return "family_has_no_ability";
+            AICharacterController ai = AiOf(m);
+            if (ai == null) return "no_ai";
+            float now = Time.time;
+            player = p;
+            if (a.Trigger == BestiaryAbilityTrigger.Death) return "needs_kill";
+            if (a.Kind == BestiaryAbilityKind.Ambush)
+            {
+                if (!m.Dormant) StartAmbush(m, a, now);
+                Emerge(m, a, p, now);
+                return null;
+            }
+            if (m.Dormant) Emerge(m, a, p, now);
+            if (Team.IsEnemy(m.Team, p.Team))
+            {
+                ai.searchedEnemy = p.mainDamageReceiver;
+                ai.SetNoticedToTarget(p.mainDamageReceiver);
+            }
+            if (a.Kind == BestiaryAbilityKind.Guard) return "needs_front_hit";
+            if (a.Trigger == BestiaryAbilityTrigger.FirstHurt || a.Trigger == BestiaryAbilityTrigger.Hurt)
+            {
+                int before = abilityUses[(int)a.Kind];
+                m.FirstHurtUsed = false;
+                m.AbilityReadyAt = 0f;
+                AbilityHurt(m, p, true, now);
+                return abilityUses[(int)a.Kind] > before ? null : "hurt_cast_refused";
+            }
+            switch (a.Kind)
+            {
+                case BestiaryAbilityKind.Aura:
+                    return EnsureAura(m, a, now) ? null : "aura_refused";
+                case BestiaryAbilityKind.OnHit:
+                    m.OnHitReadyAt = 0f;
+                    int hits = abilityUses[(int)a.Kind];
+                    ApplyOnHit(m, p, now);
+                    return abilityUses[(int)a.Kind] > hits ? null : "on_hit_refused";
+                case BestiaryAbilityKind.Spill:
+                    if (!Spill(m, a, m.Character.transform.position, now)) return "spill_refused";
+                    m.AbilityReadyAt = now + a.Cooldown;
+                    Used(m, a);
+                    return null;
+            }
+            if (m.RushPhase != 0 || m.ShieldUntil > 0f) return "busy";
+            if (!TryCast(m, ai, a, p, m.Character.transform.position, now)) return "cast_refused";
+            m.AbilityReadyAt = now + a.Cooldown;
+            Used(m, a);
+            return null;
+        }
+#endif
     }
 }

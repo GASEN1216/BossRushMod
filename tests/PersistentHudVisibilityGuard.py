@@ -137,6 +137,10 @@ PERSISTENT = (
     ("DebugAndTools/BestiaryTestGuide.cs", None, "private void Update()",
      "canvas.enabled = visible;", ("unity", r"class BestiaryTestGuide\s*:\s*MonoBehaviour"),
      "百兽志验收引导提示条"),
+    # 2026-12-01 百兽志测试台（Dev 专用）：贴左缘的半透明控制面板，显隐在测试台自己的 Update 里
+    ("DebugAndTools/BestiaryTestBench.cs", None, "private void Update()",
+     "canvas.enabled = visible;", ("unity", r"class BestiaryTestBench\s*:\s*MonoBehaviour"),
+     "百兽志测试台（左侧面板）"),
     # 2026-11-24 友好 NPC 名牌（2026-11-25 起恒为走近显示、无配置项）：友好 NPC 头上的一行名字
     ("Integration/Utils/FriendlyNpcNameplates.cs", None, "private void Update()",
      "canvas.enabled = visible;", ("unity", r"class FriendlyNpcNameplates\s*:\s*MonoBehaviour"),

@@ -410,6 +410,8 @@ echo(DebugAndTools\CollectiblesDebugControls.cs
 echo(DebugAndTools\BestiaryDebugControls.cs
 echo(DebugAndTools\BestiaryTestGuideJudges.cs
 echo(DebugAndTools\BestiaryTestGuide.cs
+echo(DebugAndTools\BestiaryTestBench.cs
+echo(DebugAndTools\BestiaryTestBenchCases.cs
 echo(DebugAndTools\F3DebugCheatMenuPlayerStats.cs
 echo(DebugAndTools\F3DebugCheatMenuActions.cs
 echo(DebugAndTools\F3GameplayValidationRunner.cs

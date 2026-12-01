@@ -19,8 +19,11 @@ DebugAndTools/BestiaryTestGuideJudges.cs 测；提示条显隐的语义由 Persi
    雨雪天户外 / 稀有必在 / 精英先刷挑家族）同样只有三处赋值：模块默认值 None、换项时按纯函数 ScenarioFor 设、引导销毁时还原；
    开引导时先存旧值再进第一项。
 6. F3 区的验收按钮只有两个（全自动一个、人工引导一个，开引导、结束引导都经后者）；调用点把 close 传进去（开引导时关掉菜单）。
-   6b. 两个验收按钮下面挂测试工具 BuildTestKit（owner 2026-12-01）：四个按钮，发东西经动态注册表 + 官方 SendToPlayer、按号段整段发，
-   刷怪只走 DevSpawnFamily（照挡上限），不碰全自动与引导的入口。
+   6b. 两个验收按钮下面挂测试工具 BuildTestKit（owner 2026-12-01）：五个按钮，发东西经动态注册表 + 官方 SendToPlayer、按号段整段发，
+   刷怪只走 DevSpawnFamily（照挡上限），不碰全自动与引导的入口；第五个开 / 关左侧测试台（全自动在跑时不开）。
+   6c. 测试台 BestiaryTestBench / BestiaryTestBenchCases（owner 2026-12-01）整份 Dev；刷怪只走 DevSpawnFamily，招式只走 DevCastAbility，
+   走法与词条只走 DevTriggerMechanic（与全自动同一入口），不直接造角色；改过的 Dev 开关登记 AddRestore；鼠标在面板上时才经官方
+   InputManager.DisableInput 挡输入；起跑、结论、结束都写日志与 results.tsv / summary.md；登记在 PersistentHudVisibilityGuard 常驻清单。
 7. 百兽志出击状态里给引导用的只读访问器都在 #if BOSSRUSH_DEV 里。快照的每个字段都有人填，判据读到的不会是没人写的默认值：
    填的地方有三处，任一处填了就算——引导的 Observe、BestiaryRaid.DevObserve（刷怪、槽位）、BestiaryEcology.DevObserve（带队与习性
    次数）；生态那份只有在 BestiaryRaid.DevObserve 或引导的 Observe 里被调到时才算数。别的图张数（OtherBiomesSeen）由引导在
@@ -48,6 +51,10 @@ PROMO = "DebugAndTools/PromoRecording/PromoRecordingDirector.cs"
 RAID = "Bestiary/BestiaryRaid.cs"
 ECOLOGY = "Bestiary/BestiaryEcology.cs"
 MODULE = "Bestiary/BestiaryRuntimeModule.cs"
+BENCH = "DebugAndTools/BestiaryTestBench.cs"
+BENCH_CASES = "DebugAndTools/BestiaryTestBenchCases.cs"
+BREED = "Bestiary/Mechanics/BestiaryRaidBrood.cs"
+ABILITIES = "Bestiary/BestiaryEcologyAbilities.cs"
 HUD_GUARD = "tests/PersistentHudVisibilityGuard.py"
 FIXTURE = "tests/fixtures/BestiaryRules/BestiaryRules.csproj"
 COVERAGE = "Assets/Data/GameplayCoverage.json"
@@ -193,13 +200,13 @@ def first_statement(body):
 
 def main():
     errors = []
-    sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE)}
+    sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE, BENCH, BENCH_CASES, BREED, ABILITIES)}
     # 生态那份由另一条线在写：还没有文件时按空源码处理，靠它填的字段会在第 7 节报没人填。
     sources[ECOLOGY] = read(ECOLOGY) if (ROOT / ECOLOGY).exists() else ""
     guide, judges, overlay, controls = sources[GUIDE], sources[JUDGES], sources[OVERLAY], sources[CONTROLS]
 
     # 1. 整份 Dev；判据纯。
-    for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS):
+    for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, BENCH, BENCH_CASES):
         src = sources[rel]
         regions = dev_regions(src)
         stripped = src.strip()
@@ -393,17 +400,18 @@ def main():
         end_at = build.find("BestiaryTestGuide.End(host)")
         if guard_at < 0 or end_at < 0 or guard_at > end_at:
             errors.append("人工引导按钮要先看全自动是不是正在跑（引导是它开的），再结束 / 开始引导")
-        if "BuildTestKit(panel.transform, host, report);" not in build:
+        if "BuildTestKit(panel.transform, host, close, report);" not in build:
             errors.append("F3 百兽志区要在两个验收按钮下面挂测试工具 BuildTestKit（owner 2026-12-01：一键给装备、一键刷怪）")
-    # 6b. 测试工具（owner 2026-12-01）：四个按钮，发东西走动态注册表 + 官方 SendToPlayer，刷怪只走 DevSpawnFamily；
-    #     不碰全自动的会话与引导，不绕开存活 / 性能上限。
-    kit = body_of(controls, "private static void BuildTestKit(Transform parent, ModBehaviour host, Action<string, bool> report)")
+    # 6b. 测试工具（owner 2026-12-01）：五个按钮，发东西走动态注册表 + 官方 SendToPlayer，刷怪只走 DevSpawnFamily；
+    #     不碰全自动的会话与引导，不绕开存活 / 性能上限；第五个开 / 关测试台。
+    kit = body_of(controls, "private static void BuildTestKit(Transform parent, ModBehaviour host, Action close, Action<string, bool> report)")
     if kit is None:
-        errors.append("%s 缺 BuildTestKit（测试工具：一键给装备、给物资、刷下一种、各刷一只）" % CONTROLS)
+        errors.append("%s 缺 BuildTestKit（测试工具：一键给装备、给物资、刷下一种、各刷一只、测试台）" % CONTROLS)
     else:
-        if len(re.findall(r"\bButton\(", kit)) != 4:
-            errors.append("测试工具应是四个按钮（给装备、给物资、刷下一种、各刷一只），现在 %d 个" % len(re.findall(r"\bButton\(", kit)))
-        for token in ("GiveGear()", "GiveSupplies()", "SpawnNext(out message)", "StartSpawnEach(host, out message)"):
+        if len(re.findall(r"\bButton\(", kit)) != 5:
+            errors.append("测试工具应是五个按钮（给装备、给物资、刷下一种、各刷一只、测试台），现在 %d 个" % len(re.findall(r"\bButton\(", kit)))
+        for token in ("GiveGear()", "GiveSupplies()", "SpawnNext(out message)", "StartSpawnEach(host, out message)",
+                      "BestiaryTestBench.Open(host)", "BestiaryTestBench.Close(host)", "F3GameplayValidationRunner.IsRunning"):
             if token not in kit:
                 errors.append("测试工具缺 " + token)
         for token in ("StartBestiaryAutotestFromPanel", "BestiaryTestGuide.Begin", "BestiaryTestGuide.End"):
@@ -412,7 +420,7 @@ def main():
     give = body_of(controls, "private static int GiveRange(int first, int kinds, int each, List<int> failed)") or ""
     if "BossRushDynamicItemRegistry.EnsureRegistered(id)" not in give or "ItemUtilities.SendToPlayer(item);" not in give:
         errors.append("测试工具发东西要先经 BossRushDynamicItemRegistry.EnsureRegistered，再走官方 ItemUtilities.SendToPlayer（背包满了进仓库）")
-    gear = body_of(controls, "private static string GiveGear()") or ""
+    gear = body_of(controls, "internal static string GiveGear()") or ""
     if "GiveRange(BestiaryItemIds.EquipmentFirst, BestiaryItemIds.EquipmentCount, 1, failed)" not in gear:
         errors.append("一键给装备要按 BestiaryItemIds.EquipmentFirst / EquipmentCount 整段发（本体 + 岚染 54 件），不写字面量")
     for sig in ("private static bool SpawnNext(out string message)", "private static IEnumerator SpawnEachRoutine(BestiaryRaid raid)"):
@@ -421,6 +429,32 @@ def main():
             errors.append("%s 要走 BestiaryRaid.DevSpawnFamily（照挡存活上限、性能上限、冻结与在途）" % sig)
         if re.search(r"\b(?:Spawn|SpawnFollower|CreateCharacterAsync)\s*\(", spawn.replace("DevSpawnFamily(", "")):
             errors.append("%s 不许绕开 DevSpawnFamily 直接造角色" % sig)
+    # 6c. 测试台：只走现成的 Dev 入口，开关可还原，挡输入只在鼠标在面板上时，日志齐全，常驻清单有登记。
+    bench, cases = sources[BENCH], sources[BENCH_CASES]
+    if re.search(r"\b(?:CreateCharacterAsync|SpawnFollower|SetTeam)\s*\(", cases) or re.search(r"(?<!\w)Spawn\s*\(", cases):
+        errors.append("%s 不许直接造角色或改阵营：刷怪只走 BestiaryRaid.DevSpawnFamily" % BENCH_CASES)
+    for token in ("raid.DevSpawnFamily(f.Id, SpawnMeters)", "raid.DevCastAbility(r.Member, player)", "raid.DevTriggerMechanic(mech, m, player)"):
+        if token not in cases:
+            errors.append("%s 缺 %s（刷怪、放招、触发机制都走现成的 Dev 入口）" % (BENCH_CASES, token))
+    if len(re.findall(r"\bbench\.AddRestore\(", cases)) < 4:
+        errors.append("测试台改的无敌、赤月夜、岚潮阶段、天气都要登记 bench.AddRestore（关面板时还原）")
+    update = body_of(bench, "private void Update()") or ""
+    if "InputManager.DisableInput(inputBlocker)" not in update or "PointerOver()" not in update:
+        errors.append("测试台只在鼠标在面板上时经官方 InputManager.DisableInput 挡输入（不暂停游戏）")
+    for token in ('"BENCH_START dir="', '"BENCH_RUN "', '"BENCH "', '"BENCH_EYES "', '"BENCH_END "', '"results.tsv"', '"summary.md"'):
+        if token not in bench:
+            errors.append("测试台缺日志 %s" % token)
+    destroy = body_of(bench, "private void OnDestroy()") or ""
+    if "restores[i]()" not in destroy or "WriteSummary();" not in destroy:
+        errors.append("测试台销毁时要倒序执行还原并写汇总")
+    for rel, sig in ((BREED, "internal string DevCastAbility(BestiaryMember member, CharacterMainControl player)"),
+                     (ABILITIES, "internal string DevCastAbility(BestiaryMember m, CharacterMainControl p)")):
+        at = sources[rel].find(sig)
+        if at < 0 or not inside_dev(sources[rel], at):
+            errors.append("%s 的 DevCastAbility 要在 #if BOSSRUSH_DEV 里" % rel)
+    if '"DebugAndTools/BestiaryTestBench.cs"' not in raw(HUD_GUARD):
+        errors.append("测试台要登记在 %s 的常驻清单（跟随官方 HUD 显隐与暂停）" % HUD_GUARD)
+
     auto_jump = body_of(guide, "internal bool AutoJump(string id)") or ""
     if "StartStep(i);" not in auto_jump:
         errors.append("全自动跳项要走 StartStep（与翻页同一条：换引导场景、清掉上一项的判定）")
