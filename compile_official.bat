@@ -8,13 +8,14 @@ echo.
 
 set OUTPUT_DIR=Build
 set MOD_NAME=BossRush
+set MOD_FOLDER=BossRushCoop
 set "BOSSRUSH_DEFINE_ARGS="
 if defined BOSSRUSH_DEV_BUILD (
     set "BOSSRUSH_DEFINE_ARGS=/define:BOSSRUSH_DEV"
     echo [DEV] BOSSRUSH_DEV enabled: DevLog calls will be compiled in.
 )
-:: HarmonyLoadMod (Workshop ID: 3588386576)
-set HARMONY_MOD_ID=3588386576
+:: HarmonyLoadMod (Workshop ID: 3589088839)
+set HARMONY_MOD_ID=3589088839
 call :ensure_game_path
 if not defined GAME_PATH (
     echo [FAIL] GAME_PATH was not found.
@@ -106,6 +107,8 @@ echo(/reference:ItemStatsSystem.dll
 echo(/reference:UniTask.dll
 echo(/reference:Sirenix.OdinInspector.Attributes.dll
 echo(/reference:TeamSoda.Duckov.Core.dll
+echo(/reference:FOW.dll
+echo(/reference:ECM2.dll
 echo(/reference:EasySave3.dll
 echo(/reference:TeamSoda.Duckov.Utilities.dll
 echo(/reference:AstarPathfindingProject.dll
@@ -366,14 +369,78 @@ echo(SkyIsland\SkyIslandCombatBalance.cs
 echo(SkyIsland\SkyIslandCombatPreset.cs
 echo(SkyIsland\SkyIslandChampionMoves.cs
 echo(SkyIsland\SkyIslandFxAssets.cs
+echo(Tidegate\TidegateNoteBridge.cs
+echo(Tidegate\TidegateStory.cs
+echo(Tidegate\TidegateZhabo.cs
+echo(Tidegate\TidegateDevices.cs
+echo(Tidegate\TidegateWater.cs
+echo(Tidegate\TidegateWaterRegions.cs
+echo(Tidegate\TidegateMap.cs
+echo(Tidegate\TidegateEnemies.cs
+echo(Tidegate\TidegateEnemyIdentity.cs
+echo(Tidegate\TidegateEnemyAppearance.cs
+echo(Tidegate\TidegateEnemyActivity.cs
+echo(Tidegate\TidegateSwimDashPatch.cs
+echo(Tidegate\TidegateSandBoss.cs
+echo(Tidegate\TidegateEnemyActors.cs
+echo(Tidegate\TidegateCombatTuning.cs
+echo(Tidegate\TidegateHound.cs
+echo(Tidegate\TidegateMarksman.cs
+echo(Tidegate\TidegateGunner.cs
+echo(Tidegate\TidegateSquadPatrols.cs
+echo(Tidegate\TidegateHazards.cs
+echo(Tidegate\TidegateCraneDanger.cs
+echo(Tidegate\TidegateSluiceDanger.cs
+echo(Tidegate\TidegateEntryRaft.cs
+echo(Tidegate\TidegateExtraction.cs
+echo(Tidegate\TidegateLoot.cs
+echo(Tidegate\TidegateRaidScene.cs
+echo(Tidegate\TidegateRuntimeModule.cs
+echo(Tidegate\TidegateSession.cs
+echo(Tidegate\TidegateSessionCoop.cs
+echo(Tidegate\TidegateSounds.cs
+echo(Tidegate\TidegateText.cs
+echo(Tidegate\TidegateTide.cs
+echo(Tidegate\TidegateTideRules.cs
+echo(Tidegate\TidegateWorld.cs
+echo(LastShiftYard\LastShiftEntry.cs
+echo(LastShiftYard\LastShiftEscortChief.cs
+echo(LastShiftYard\LastShiftChiefFx.cs
+echo(LastShiftYard\LastShiftEnemies.cs
+echo(LastShiftYard\LastShiftDrillHooks.cs
+echo(LastShiftYard\LastShiftEnemyIdentity.cs
+echo(LastShiftYard\LastShiftExtraction.cs
+echo(LastShiftYard\LastShiftJeffIntro.cs
+echo(LastShiftYard\LastShiftLighting.cs
+echo(LastShiftYard\LastShiftLoot.cs
+echo(LastShiftYard\LastShiftRaidScene.cs
+echo(LastShiftYard\LastShiftRuntimeModule.cs
+echo(LastShiftYard\LastShiftSession.cs
+echo(LastShiftYard\LastShiftSessionCoop.cs
+echo(LastShiftYard\LastShiftSounds.cs
+echo(LastShiftYard\LastShiftSquads.cs
+echo(LastShiftYard\LastShiftStory.cs
+echo(LastShiftYard\LastShiftText.cs
+echo(LastShiftYard\LastShiftTimetable.cs
+echo(LastShiftYard\LastShiftTrains.cs
+echo(LastShiftYard\LastShiftWorld.cs
+echo(LastShiftYard\LastShiftYardDevices.cs
+echo(LastShiftYard\LastShiftYuXiang.cs
+echo(Common\World\RaidIndoorRoofs.cs
+echo(Tidegate\TidegateDrillHooks.cs
+echo(Tidegate\TidegateFrameProbe.cs
 echo(DebugAndTools\ArenaPrototype\StoneOutpostMapDataLease.cs
 echo(DebugAndTools\MarriageTestDebugUI.cs
 echo(DebugAndTools\PermanentDuckNpcDebug.cs
 echo(DebugAndTools\ItemSpawner.cs
 echo(DebugAndTools\F3DebugCheatMenu.cs
 echo(DebugAndTools\F3DebugCheatMenuUi.cs
+echo(DebugAndTools\F3DebugUiKit.cs
+echo(DebugAndTools\PromoRecording\PromoRecordingDirector.cs
+echo(DebugAndTools\PromoRecording\PromoRecordingControls.cs
 echo(DebugAndTools\CampaignPetNestDebugControls.cs
 echo(DebugAndTools\CampaignProgressDebugControls.cs
+echo(DebugAndTools\TidegateProgressDebugControls.cs
 echo(DebugAndTools\F3DebugCheatMenuPlayerStats.cs
 echo(DebugAndTools\F3DebugCheatMenuActions.cs
 echo(DebugAndTools\F3GameplayValidationRunner.cs
@@ -406,6 +473,14 @@ echo(DebugAndTools\F3GameplayValidationSkyIslandPatrols.cs
 echo(DebugAndTools\F3GameplayValidationSkyIslandCases.cs
 echo(DebugAndTools\F3GameplayValidationSkyIslandRuntimeCases.cs
 echo(DebugAndTools\F3GameplayValidationSkyIslandDrill.cs
+echo(DebugAndTools\F3GameplayValidationTidegateDrill.cs
+echo(DebugAndTools\F3BaseLootboxProbe.cs
+echo(DebugAndTools\F3TidegateAiProbe.cs
+echo(DebugAndTools\F3GameplayValidationTidegateDrillCases.cs
+echo(DebugAndTools\F3GameplayValidationTidegateDrillKeyLead.cs
+echo(DebugAndTools\F3GameplayValidationTidegatePerfAblation.cs
+echo(DebugAndTools\F3GameplayValidationLastShiftDrill.cs
+echo(DebugAndTools\F3GameplayValidationLastShiftDrillCases.cs
 echo(DebugAndTools\F3GameplayValidationAutotestModels.cs
 echo(DebugAndTools\F3GameplayValidationAutotestJudges.cs
 echo(DebugAndTools\F3GameplayValidationAutotest.cs
@@ -453,6 +528,7 @@ echo(Patches\BaseHub\BaseHubPatchGroup.cs
 echo(Patches\Combat\CharacterOnDeadPatch.cs
 echo(Patches\Combat\ModeHFriendlyFireReceiverPatch.cs
 echo(Patches\Combat\BossLethalHealthProtectionPatch.cs
+echo(Patches\Combat\DeathBroadcastIsolationPatch.cs
 echo(Patches\Combat\ProjectileHalfObstaclePatch.cs
 echo(Patches\Combat\CombatPatchGroup.cs
 echo(Patches\Death\DeadBodyAppendPatch.cs
@@ -495,6 +571,7 @@ echo(Utilities\Utilities.cs
 echo(Utilities\BossRushWaitCache.cs
 echo(Utilities\BossStatScaling.cs
 echo(Utilities\BossSkillDamageRules.cs
+echo(Utilities\RaidHalfCover.cs
 echo(Utilities\AlwaysOnRuntimeHooks.cs
 echo(Utilities\PlayerLifecycleRuntimeHooks.cs
 echo(Utilities\EntityModelFactory.cs
@@ -505,8 +582,11 @@ echo(Utilities\F3DebugCheatMath.cs
 echo(Utilities\ManagedBossSpawnContracts.cs
 echo(Utilities\ModBossPresetLookup.cs
 echo(Utilities\SpawnedEnemyActivationHelper.cs
+echo(Utilities\ModEntityFogVisibility.cs
 echo(Utilities\EnemySpawnCore.cs
 echo(Utilities\EnemySpawnHostBridge.cs
+echo(Utilities\BossPoolSpawnBindings.cs
+echo(Utilities\ReceiverDamageScaling.cs
 echo(Utilities\ModeEFSpawnProfiler.cs
 echo(Utilities\ModeEFMerchantRuntime.cs
 echo(Utilities\ModeEFMerchantCatalog.cs
@@ -517,6 +597,7 @@ echo(Utilities\ModeEFEnemyRegistry.cs
 echo(Utilities\ModeEFEnemySpawnRuntime.cs
 echo(Utilities\ZombieSpawnSanitizer.cs
 echo(Utilities\EnemyRecoveryMonitor.cs
+echo(Utilities\EnemyRecoveryTransformSafety.cs
 echo(Utilities\EnemyRecoveryHostBridge.cs
 echo(Utilities\GameplayRuntimeHooks.cs
 echo(Utilities\ModeRuntimeHooks.cs
@@ -540,6 +621,11 @@ echo(Utilities\OfficialQuests\OfficialQuestItemRules.cs
 echo(Utilities\OfficialQuests\OfficialQuestItems.cs
 echo(Utilities\OfficialQuests\OfficialQuestGiverLocator.cs
 echo(Utilities\OfficialQuests\OfficialQuestRuntimeModule.cs
+echo(Utilities\RaidScenes\ModRaidLease.cs
+echo(Utilities\RaidScenes\ModRaidCoopTravel.cs
+echo(Utilities\RaidScenes\ModRaidCoopTransactions.cs
+echo(Utilities\RaidScenes\ModRaidOfficialContract.cs
+echo(Utilities\RaidScenes\ModRaidSceneBridge.cs
 echo(Config\Config.cs
 echo(Config\BossPoolFactorJson.cs
 echo(Config\ConfigModeG.cs
@@ -781,6 +867,7 @@ echo(ZombieMode\ZombieModeSpawnSanitizationPolicy.cs
 echo(ZombieMode\ZombieModeTuning.cs
 echo(ZombieMode\ZombieModeRuntimeModule.cs
 echo(ZombieMode\ZombieModeDeferredExplosion.cs
+echo(ZombieMode\ZombieModeRuntimeModule_TargetSceneEntry.cs
 echo(ZombieMode\ZombieModeEntryHostBridge.cs
 echo(ZombieMode\ZombieModeCombatHostBridge.cs
 echo(ZombieMode\ZombieModeRewardHostBridge.cs
@@ -791,6 +878,7 @@ echo(ZombieMode\ZombieModeRuntimeModule_Recovery.cs
 echo(ZombieMode\ZombieModeRuntimeModule_InventoryTransfer.cs
 echo(ZombieMode\ZombieModeRuntimeModule_Hud.cs
 echo(ZombieMode\ZombieModeRuntimeModule_BossController.cs
+echo(ZombieMode\ZombieModeRuntimeModule_BossSilentDeathSweep.cs
 echo(ZombieMode\ZombieModeRuntimeModule_Pollution.cs
 echo(ZombieMode\ZombieModeRuntimeModule_PollutionSkills.cs
 echo(ZombieMode\ZombieModeRuntimeModule_PollutionTuning.cs
@@ -975,7 +1063,59 @@ echo(Integration\SandstormChampion\SandstormChampionMinionArts.cs
 echo(Integration\SandstormChampion\SandstormChampionBody.cs
 echo(Integration\SandstormChampion\SandstormChampionHazards.cs
 echo(Integration\SandstormChampion\SandstormChampionBoss.cs
+echo(Integration\SandstormChampion\SandstormChampionPoolAdapter.cs
 echo(Integration\SandstormChampion\SandstormChampionAbilityController.cs
+echo(Integration\EquipmentFactory_RuntimeModels.cs
+echo(Integration\EclipseBloom\EclipseBloomGroundProjection.cs
+echo(Integration\EclipseBloom\EclipseBloomEncounterPlacement.cs
+echo(Integration\EclipseBloom\ResidualSunShieldModel.cs
+echo(Integration\EclipseBloom\ResidualSunShieldModelGeometry.cs
+echo(Integration\EclipseBloom\EclipseBloomIntroduction.cs
+echo(Integration\FieldAdventures\Delivery\OddParcelInteractable.cs
+echo(Integration\FieldAdventures\Delivery\OddParcelRules.cs
+echo(Integration\FieldAdventures\Delivery\OddParcelRuntimeModule.cs
+echo(Integration\FieldAdventures\Delivery\OddParcelVisual.cs
+echo(Integration\FieldAdventures\ExplorationRuntimeRegistration.cs
+echo(Integration\FieldAdventures\FieldAdventureRoute.cs
+echo(Integration\FieldAdventures\FieldAdventureSupport.cs
+echo(Integration\FieldAdventures\FieldAdventureVisualAssets.cs
+echo(Integration\FieldAdventures\Mimic\GreedyMimicCoop.cs
+echo(Integration\FieldAdventures\Mimic\GreedyMimicEncounter.cs
+echo(Integration\FieldAdventures\Mimic\GreedyMimicInteractable.cs
+echo(Integration\FieldAdventures\Mimic\GreedyMimicInventory.cs
+echo(Integration\FieldAdventures\Mimic\GreedyMimicRules.cs
+echo(Integration\FieldAdventures\Mimic\GreedyMimicRuntimeModule.cs
+echo(Integration\FieldAdventures\Mimic\GreedyMimicTerrain.cs
+echo(Integration\FieldAdventures\Mimic\GreedyMimicVisual.cs
+echo(Integration\FieldAdventures\Prototypes\DangerousPrototypeInteractable.cs
+echo(Integration\FieldAdventures\Prototypes\DangerousPrototypeRules.cs
+echo(Integration\FieldAdventures\Prototypes\DangerousPrototypeCatalog.cs
+echo(Integration\FieldAdventures\Prototypes\DangerousPrototypeCommission.cs
+echo(Integration\FieldAdventures\Prototypes\DangerousPrototypeCoop.cs
+echo(Integration\FieldAdventures\Prototypes\DangerousPrototypeRuntimeModule.cs
+echo(Integration\FieldAdventures\Prototypes\DangerousPrototypeVisuals.cs
+echo(Integration\EclipseBloom\EclipseBloomIntroductionPersistence.cs
+echo(Integration\EclipseBloom\EclipseBloomPoolAdapter.cs
+echo(Integration\EclipseBloom\EclipseBloomAuthoredAssets.cs
+echo(Integration\EclipseBloom\EclipseBloomAbilityController.cs
+echo(Integration\EclipseBloom\EclipseBloomAssetManager.cs
+echo(Integration\EclipseBloom\EclipseBloomBody.cs
+echo(Integration\EclipseBloom\EclipseBloomBoss.cs
+echo(Integration\EclipseBloom\EclipseBloomPetal.cs
+echo(Integration\EclipseBloom\EclipseBloomRules.cs
+echo(Integration\EclipseBloom\EclipseBloomRuntimeModule.cs
+echo(Integration\EclipseBloom\EclipseBloomCoopRuntime.cs
+echo(Integration\EclipseBloom\EclipseBloomSolarFlares.cs
+echo(Integration\EclipseBloom\EclipseBloomVisuals.cs
+echo(Integration\EclipseBloom\EclipseBloomVisuals_Geometry.cs
+echo(Integration\EclipseBloom\ResidualSunShieldConfig.cs
+echo(Integration\EclipseBloom\ResidualSunShieldFx.cs
+echo(Integration\EclipseBloom\ResidualSunShieldIcon.cs
+echo(Integration\EclipseBloom\ResidualSunShieldRules.cs
+echo(Integration\EclipseBloom\ResidualSunShieldCoop.cs
+echo(Integration\EclipseBloom\ResidualSunShieldRuntime.cs
+echo(Integration\EclipseBloom\ResidualSunShieldWeaponConfig.cs
+echo(Localization\EclipseBloomLocalization.cs
 echo(Integration\NewWeapons\EmptyMagazineMine\EmptyMagazineMineConfig.cs
 echo(Integration\NewWeapons\ReloadMetronome\ReloadMetronomeConfig.cs
 echo(Integration\NewWeapons\ReloadMetronome\ReloadMetronomeRules.cs
@@ -1191,6 +1331,7 @@ echo(Audio\BossRushAudioHooks.cs
 echo(Audio\BossRushAudioRuntimeService.cs
 echo(Audio\BossRushAudioManager.cs
 echo(DebugAndTools\InventoryInspector.cs
+echo(DebugAndTools\RaidStuckProbe.cs
 echo(WavesArena\InfiniteHellCashMagnet.cs
 echo(Integration\Wedding\NPCMarriageSystem.cs
 echo(Integration\Wedding\WeddingChapelInteractable.cs
@@ -1397,10 +1538,18 @@ echo(Integration\SkyIsland\SkyIslandBossGearConfig.cs
 echo(Integration\SkyIsland\SkyIslandNavInstrumentConfig.cs
 echo(Integration\SkyIsland\SkyIslandCompassUsage.cs
 echo(Integration\SkyIsland\SkyIslandFieldcraftUsage.cs
+echo(Integration\Tidegate\TidegateItems.cs
+echo(Integration\LastShift\LastShiftItems.cs
+echo(Integration\Tidegate\TidegateLeadUsage.cs
+echo(Integration\Tidegate\TidegateLetterUsage.cs
 )>"%OUTPUT_DIR%\bossrush.rsp"
 
 dotnet "%DOTNET_SDK%\Roslyn\bincore\csc.dll" @"%OUTPUT_DIR%\bossrush.rsp"
 set "BUILD_EXIT_CODE=%ERRORLEVEL%"
+if %BUILD_EXIT_CODE% NEQ 0 goto :after_coop_entry_compile
+call :compile_coop_entry
+set "BUILD_EXIT_CODE=%ERRORLEVEL%"
+:after_coop_entry_compile
 
 if %BUILD_EXIT_CODE% EQU 0 (
     echo.
@@ -1411,123 +1560,156 @@ if %BUILD_EXIT_CODE% EQU 0 (
     echo Output: %OUTPUT_DIR%\%MOD_NAME%.dll
 
     REM Auto deploy to the game mod load path
-    copy /Y "%OUTPUT_DIR%\%MOD_NAME%.dll" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\%MOD_NAME%.dll" >nul 2>nul
+    if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%"
+    copy /Y "%OUTPUT_DIR%\%MOD_NAME%.dll" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\%MOD_NAME%.dll" >nul 2>nul
     if errorlevel 1 (
-        echo WARNING: Auto deploy failed. Please copy DLL manually.
+        echo ERROR: Core DLL deployment failed.
+        set "BUILD_EXIT_CODE=1"
     ) else (
-        echo Deployed to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\%MOD_NAME%.dll
+        echo Deployed to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\%MOD_NAME%.dll
+        rem Both DLLs and metadata form one independently named mod.
+        copy /Y "%OUTPUT_DIR%\BossRushCoop.dll" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\BossRushCoop.dll" >nul 2>nul
+        if errorlevel 1 set "BUILD_EXIT_CODE=1"
+        copy /Y "tools\coop_release_info.ini" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\info.ini" >nul 2>nul
+        if errorlevel 1 set "BUILD_EXIT_CODE=1"
+        copy /Y "preview.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\preview.png" >nul 2>nul
+        if errorlevel 1 set "BUILD_EXIT_CODE=1"
         REM Optional developer arena prototype bundle
         if exist "Assets\arenas\sky_island_raid" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
-            copy /Y "Assets\arenas\sky_island_raid" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\sky_island_raid" >nul 2>nul
-            echo Deployed Sky Island raid bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\sky_island_raid" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\sky_island_raid" >nul 2>nul
+            echo Deployed Sky Island raid bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
+        )
+        REM Tidegate raid scene bundle (author project TidegateBuilder.BuildAndExit)
+        if exist "Assets\arenas\tidegate_raid" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\tidegate_raid" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\tidegate_raid" >nul 2>nul
+            echo Deployed Tidegate raid bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
+        )
+        REM Tidegate base entry raft bundle (author project TidegateBuilder.BuildEntryAndExit)
+        if exist "Assets\arenas\tidegate_entry" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\tidegate_entry" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\tidegate_entry" >nul 2>nul
+            echo Deployed Tidegate entry raft bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
+        )
+        REM Last Shift Yard raid scene bundle (author project LastShiftBuilder.BuildAndExit)
+        if exist "Assets\arenas\lastshift_raid" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\lastshift_raid" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\lastshift_raid" >nul 2>nul
+            echo Deployed Last Shift Yard raid scene bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
+        )
+        REM Last Shift Yard warehouse entry bundle (author project LastShiftBuilder.BuildEntryAndExit)
+        if exist "Assets\arenas\lastshift_entry" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\lastshift_entry" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\lastshift_entry" >nul 2>nul
+            echo Deployed Last Shift Yard warehouse entry bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
         )
         if exist "Assets\Data\SkyIsland" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\SkyIsland" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\SkyIsland"
-            xcopy /Y /I "Assets\Data\SkyIsland\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\SkyIsland\" >nul
-            echo Deployed Sky Island data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\SkyIsland
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\SkyIsland" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\SkyIsland"
+            xcopy /Y /I "Assets\Data\SkyIsland\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\SkyIsland\" >nul
+            echo Deployed Sky Island data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\SkyIsland
         )
         if exist "Assets\arenas\stone_outpost" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
-            copy /Y "Assets\arenas\stone_outpost" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\stone_outpost" >nul 2>nul
-            echo Deployed Stone Outpost bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\stone_outpost" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\stone_outpost" >nul 2>nul
+            echo Deployed Stone Outpost bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
         )
         if exist "Assets\arenas\prototype_arena" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
-            copy /Y "Assets\arenas\prototype_arena" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\prototype_arena" >nul 2>nul
-            echo Deployed arena prototype bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\prototype_arena" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\prototype_arena" >nul 2>nul
+            echo Deployed arena prototype bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
         )
         if exist "Assets\SpawnPoints\*.json" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\SpawnPoints" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\SpawnPoints"
-            xcopy /Y /I "Assets\SpawnPoints\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\SpawnPoints\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\SpawnPoints" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\SpawnPoints"
+            xcopy /Y /I "Assets\SpawnPoints\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\SpawnPoints\" >nul
             if errorlevel 1 (
                 echo WARNING: SpawnPoints JSON deploy failed.
             ) else (
-                echo Deployed SpawnPoints JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\SpawnPoints
+                echo Deployed SpawnPoints JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\SpawnPoints
             )
         )
         if exist "Assets\Data\*.json" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data"
-            xcopy /Y /I "Assets\Data\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data"
+            xcopy /Y /I "Assets\Data\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\" >nul
             if errorlevel 1 (
                 echo WARNING: Data JSON deploy failed.
             ) else (
-                echo Deployed Data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data
+                echo Deployed Data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data
             )
         )
         REM 建筑图标:报箱等自定义建筑的 png 由 ModBehaviour 直接 File.ReadAllBytes 读取,不进 AssetBundle,所以必须随构建一起部署,否则建造界面只能显示官方默认图标.
         if exist "Assets\buildings\*.png" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\buildings" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\buildings"
-            xcopy /Y /I "Assets\buildings\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\buildings\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\buildings" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\buildings"
+            xcopy /Y /I "Assets\buildings\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\buildings\" >nul
             if errorlevel 1 (
                 echo WARNING: building icon deploy failed.
             ) else (
-                echo Deployed building icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\buildings
+                echo Deployed building icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\buildings
             )
         )
         REM 遗种巢建筑模型 bundle:LoadPetNestBuildingModel 直接 AssetBundle.LoadFromFile 读取.缺文件时 Mod 会退回运行时占位圆柱体,不会 fail,但基地里就看不到真模型.
         if exist "Assets\buildings\petnest_relic_nest" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\buildings" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\buildings"
-            copy /Y "Assets\buildings\petnest_relic_nest" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\buildings\petnest_relic_nest" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\buildings" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\buildings"
+            copy /Y "Assets\buildings\petnest_relic_nest" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\buildings\petnest_relic_nest" >nul 2>nul
             if errorlevel 1 (
                 echo WARNING: PetNest building bundle deploy failed.
             ) else (
-                echo Deployed PetNest building bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\buildings
+                echo Deployed PetNest building bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\buildings
             )
         )
         REM 物品图标 PNG:EquipmentHelperIcon 直接 File.ReadAllBytes 读取,不进 AssetBundle,必须随构建一起部署,否则自定义物品会顶着克隆源物品的图标出现在背包里.
         if exist "Assets\Items\*.png" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items"
-            xcopy /Y /I "Assets\Items\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items"
+            xcopy /Y /I "Assets\Items\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items\" >nul
             if errorlevel 1 (
                 echo WARNING: item icon deploy failed.
             ) else (
-                echo Deployed item icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items
+                echo Deployed item icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items
             )
         )
         REM WikiContent is read at runtime from <modDir>\WikiContent by WikiContentManager.
         REM It is a multi-level tree (catalog.tsv + <lang>\<category>\*.md), so /E is required.
         REM Missing content only DevLogs at runtime, which release builds strip - deploy it explicitly.
         if exist "WikiContent\catalog.tsv" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\WikiContent" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\WikiContent"
-            xcopy /E /Y /I "WikiContent" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\WikiContent\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\WikiContent" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\WikiContent"
+            xcopy /E /Y /I "WikiContent" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\WikiContent\" >nul
             if errorlevel 1 (
                 echo WARNING: WikiContent deploy failed.
             ) else (
-                echo Deployed WikiContent to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\WikiContent
+                echo Deployed WikiContent to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\WikiContent
             )
         ) else (
             echo WARNING: WikiContent missing at WikiContent\catalog.tsv; in-game wiki will be empty.
         )
         if exist "Assets\Data\ModeH\*.json" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\ModeH" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\ModeH"
-            xcopy /Y /I "Assets\Data\ModeH\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\ModeH\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\ModeH" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\ModeH"
+            xcopy /Y /I "Assets\Data\ModeH\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\ModeH\" >nul
             if errorlevel 1 (
                 echo WARNING: Mode H data JSON deploy failed.
             ) else (
-                echo Deployed Mode H data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\ModeH
+                echo Deployed Mode H data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\ModeH
             )
         ) else (
             echo WARNING: Mode H data JSON missing at Assets\Data\ModeH; Mode H reports content not ready.
         )
         if exist "Assets\Data\Campaign\*.json" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\Campaign" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\Campaign"
-            xcopy /Y /I "Assets\Data\Campaign\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\Campaign\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\Campaign" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\Campaign"
+            xcopy /Y /I "Assets\Data\Campaign\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\Campaign\" >nul
             if errorlevel 1 (
                 echo WARNING: Campaign data JSON deploy failed.
             ) else (
-                echo Deployed Campaign data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\Campaign
+                echo Deployed Campaign data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\Campaign
             )
         ) else (
             echo WARNING: Campaign data JSON missing; campaign will use its compiled fallback.
         )
         if exist "Assets\Data\Audio\*.json" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\Audio" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\Audio"
-            xcopy /Y /I "Assets\Data\Audio\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\Audio\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\Audio" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\Audio"
+            xcopy /Y /I "Assets\Data\Audio\*.json" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\Audio\" >nul
             if errorlevel 1 (
                 echo WARNING: Audio data JSON deploy failed.
             ) else (
-                echo Deployed Audio data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\Audio
+                echo Deployed Audio data JSON to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\Audio
             )
         )
         rem FMOD programmer sound accepts wav and mp3; deploy the whole Assets\Sounds tree.
@@ -1537,166 +1719,166 @@ if %BUILD_EXIT_CODE% EQU 0 (
         rem that reuses it, and the failure is silent - the player simply hears nothing.
         rem Copying the tree also keeps new sound folders shipping without editing this script.
         if exist "Assets\Sounds" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds"
-            xcopy /E /Y /I "Assets\Sounds" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds\" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Sounds" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Sounds"
+            xcopy /E /Y /I "Assets\Sounds" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Sounds\" >nul 2>nul
             if errorlevel 1 (
                 echo WARNING: Sound deploy failed.
             ) else (
-                echo Deployed sound tree to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds
+                echo Deployed sound tree to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Sounds
             )
             rem Fail loud per folder: a missing folder here means the feature reading it is mute.
-            for %%S in (Achievement BGM DragonKing Goblin NewWeapons Nurse SetBonus SkyIsland items lottery) do (
-                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds\%%S" echo WARNING: sound folder missing after deploy: %%S
+            for %%S in (Achievement BGM DragonKing Goblin NewWeapons Nurse SetBonus SkyIsland Tidegate items lottery) do (
+                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Sounds\%%S" echo WARNING: sound folder missing after deploy: %%S
             )
         ) else (
             echo WARNING: Assets\Sounds missing; every mod sound effect will be silently skipped.
         )
         if exist "Assets\ui\bossrush_ui_skin" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui"
-            copy /Y "Assets\ui\bossrush_ui_skin" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\bossrush_ui_skin" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui"
+            copy /Y "Assets\ui\bossrush_ui_skin" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\bossrush_ui_skin" >nul 2>nul
             if errorlevel 1 (
                 echo WARNING: UI skin bundle deploy failed.
             ) else (
-                echo Deployed UI skin bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui
+                echo Deployed UI skin bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui
             )
         )
         if exist "Assets\ui\modeh_presentation" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui"
-            copy /Y "Assets\ui\modeh_presentation" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\modeh_presentation" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui"
+            copy /Y "Assets\ui\modeh_presentation" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\modeh_presentation" >nul 2>nul
             if errorlevel 1 (
                 echo WARNING: Mode H presentation bundle deploy failed.
             ) else (
-                echo Deployed Mode H presentation bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui
+                echo Deployed Mode H presentation bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui
             )
         ) else (
             echo WARNING: Mode H presentation bundle missing at Assets\ui\modeh_presentation; Mode H entry fails closed.
         )
         if exist "Assets\ui\modeg_presentation" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui"
-            copy /Y "Assets\ui\modeg_presentation" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\modeg_presentation" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui"
+            copy /Y "Assets\ui\modeg_presentation" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\modeg_presentation" >nul 2>nul
             if errorlevel 1 (
                 echo WARNING: Mode G presentation bundle deploy failed.
             ) else (
-                echo Deployed Mode G presentation bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui
+                echo Deployed Mode G presentation bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui
             )
         )
         rem Sky Island runtime fx bundle: heat haze refraction and mud flow materials. Missing bundle falls back to particles.
         if exist "Assets\ui\skyisland_fx" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui"
-            copy /Y "Assets\ui\skyisland_fx" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\skyisland_fx" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui"
+            copy /Y "Assets\ui\skyisland_fx" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\skyisland_fx" >nul 2>nul
             if errorlevel 1 (
                 echo WARNING: Sky Island fx bundle deploy failed.
             ) else (
-                echo Deployed Sky Island fx bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui
+                echo Deployed Sky Island fx bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui
             )
         ) else (
             echo WARNING: Sky Island fx bundle missing at Assets\ui\skyisland_fx; heat haze and mud flow use particle fallback.
         )
         rem Achievement bundle and high-resolution PNG overrides.
         if exist "Assets\achievement" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\achievement" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\achievement"
-            if exist "Assets\achievement\achievement_icons" copy /Y "Assets\achievement\achievement_icons" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\achievement\achievement_icons" >nul
-            if exist "Assets\achievement\*.png" xcopy /Y /I "Assets\achievement\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\achievement\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\achievement" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\achievement"
+            if exist "Assets\achievement\achievement_icons" copy /Y "Assets\achievement\achievement_icons" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\achievement\achievement_icons" >nul
+            if exist "Assets\achievement\*.png" xcopy /Y /I "Assets\achievement\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\achievement\" >nul
             if errorlevel 1 echo WARNING: Achievement art deploy failed.
         )
         if exist "Assets\ui\codex_portraits" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui"
-            copy /Y "Assets\ui\codex_portraits" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\codex_portraits" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui"
+            copy /Y "Assets\ui\codex_portraits" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\codex_portraits" >nul 2>nul
             if errorlevel 1 (
                 echo WARNING: Codex portrait bundle deploy failed.
             ) else (
-                echo Deployed Codex portrait bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui
+                echo Deployed Codex portrait bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui
             )
         ) else (
             echo NOTE: Codex portrait bundle missing at Assets\ui\codex_portraits; codex falls back to placeholder icons.
         )
         if exist "Assets\ui\campaign_presentation" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui"
-            copy /Y "Assets\ui\campaign_presentation" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\campaign_presentation" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui"
+            copy /Y "Assets\ui\campaign_presentation" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\campaign_presentation" >nul 2>nul
             if errorlevel 1 (
                 echo WARNING: Campaign presentation bundle deploy failed.
             ) else (
-                echo Deployed Campaign presentation bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui
+                echo Deployed Campaign presentation bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui
             )
         ) else (
             echo NOTE: Campaign presentation bundle missing at Assets\ui\campaign_presentation; campaign falls back to raw PNG or no art.
         )
         if exist "Assets\ui\Campaign\*.png" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Campaign" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Campaign"
-            xcopy /Y /I "Assets\ui\Campaign\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Campaign\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\Campaign" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\Campaign"
+            xcopy /Y /I "Assets\ui\Campaign\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\Campaign\" >nul
             if errorlevel 1 (
                 echo WARNING: Campaign raw PNG deploy failed.
             ) else (
-                echo Deployed Campaign raw PNG to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Campaign
+                echo Deployed Campaign raw PNG to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\Campaign
             )
         )
         if exist "Assets\ui\DailyReport\*.png" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\DailyReport" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\DailyReport"
-            xcopy /Y /I "Assets\ui\DailyReport\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\DailyReport\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\DailyReport" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\DailyReport"
+            xcopy /Y /I "Assets\ui\DailyReport\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\DailyReport\" >nul
             if errorlevel 1 (
                 echo WARNING: Daily report background deploy failed.
             ) else (
-                echo Deployed Daily report background to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\DailyReport
+                echo Deployed Daily report background to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\DailyReport
             )
         )
         if exist "Assets\ui\SkyIsland\*.png" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\SkyIsland" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\SkyIsland"
-            xcopy /Y /I "Assets\ui\SkyIsland\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\SkyIsland\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\SkyIsland" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\SkyIsland"
+            xcopy /Y /I "Assets\ui\SkyIsland\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\SkyIsland\" >nul
             if errorlevel 1 (
                 echo WARNING: Sky Island panel art deploy failed.
             ) else (
-                echo Deployed Sky Island panel art to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\SkyIsland
+                echo Deployed Sky Island panel art to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\SkyIsland
             )
         )
         if exist "Assets\ui\AffixForge\*.png" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\AffixForge" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\AffixForge"
-            xcopy /Y /I "Assets\ui\AffixForge\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\AffixForge\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\AffixForge" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\AffixForge"
+            xcopy /Y /I "Assets\ui\AffixForge\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\AffixForge\" >nul
             if errorlevel 1 (
                 echo WARNING: Affix icon deploy failed.
             ) else (
-                echo Deployed affix icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\AffixForge
+                echo Deployed affix icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\AffixForge
             )
         )
         if exist "Assets\ui\random_events\*.png" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\random_events" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\random_events"
-            xcopy /Y /I "Assets\ui\random_events\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\random_events\" >nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\random_events" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\random_events"
+            xcopy /Y /I "Assets\ui\random_events\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\random_events\" >nul
             if errorlevel 1 (
                 echo WARNING: Random event icon deploy failed.
             ) else (
-                echo Deployed random event icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\random_events
+                echo Deployed random event icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ui\random_events
             )
         )
         if exist "Assets\Items\fate_echo_relic" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items"
-            copy /Y "Assets\Items\fate_echo_relic" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items\fate_echo_relic" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items"
+            copy /Y "Assets\Items\fate_echo_relic" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items\fate_echo_relic" >nul 2>nul
             if errorlevel 1 echo WARNING: Fate Echo relic bundle deploy failed.
         )
         if exist "Assets\Items\portable_safe_zone_device" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items"
-            copy /Y "Assets\Items\portable_safe_zone_device" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items\portable_safe_zone_device" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items"
+            copy /Y "Assets\Items\portable_safe_zone_device" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items\portable_safe_zone_device" >nul 2>nul
             if errorlevel 1 echo WARNING: Portable safe-zone device bundle deploy failed.
         )
         rem P0 new weapon bundles (500048-500052). Item prefabs live in Assets\Items, melee/totem models in Assets\Equipment.
         rem Without these the runtime falls back to NewWeaponPlaceholderRegistry: the weapons still work but wear cloned models.
         for %%B in (viperdagger_item summonstaff_item energyshield_item frostspear_item thunderring_item) do (
             if exist "Assets\Items\%%B" (
-                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items"
-                copy /Y "Assets\Items\%%B" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items\%%B" >nul 2>nul
+                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items"
+                copy /Y "Assets\Items\%%B" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items\%%B" >nul 2>nul
                 if errorlevel 1 echo WARNING: new weapon item bundle deploy failed: %%B
             )
         )
         for %%B in (viperdagger_melee_model summonstaff_melee_model frostspear_melee_model energyshield_totem_model) do (
             if exist "Assets\Equipment\%%B" (
-                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment"
-                copy /Y "Assets\Equipment\%%B" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment\%%B" >nul 2>nul
+                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment"
+                copy /Y "Assets\Equipment\%%B" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment\%%B" >nul 2>nul
                 if errorlevel 1 echo WARNING: new weapon model bundle deploy failed: %%B
             )
         )
-        echo Deployed new weapon bundles to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets
+        echo Deployed new weapon bundles to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets
         rem Sky Island boss gear bundle, TypeIDs 500086-500089. Without it the gear falls back to cloned official models.
         if exist "Assets\Equipment\skyisland_boss_gear" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment"
-            copy /Y "Assets\Equipment\skyisland_boss_gear" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment\skyisland_boss_gear" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment"
+            copy /Y "Assets\Equipment\skyisland_boss_gear" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment\skyisland_boss_gear" >nul 2>nul
             if errorlevel 1 echo WARNING: sky island boss gear bundle deploy failed.
         )
         rem 2026-09-19: sweep the whole Equipment/Items bundle folders.
@@ -1706,18 +1888,18 @@ if %BUILD_EXIT_CODE% EQU 0 (
         rem listed them here - the rebuild was real but the player never saw it.
         rem xcopy /D copies only newer files, so this stays cheap on a no-op build.
         if exist "Assets\Equipment" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment"
-            xcopy /Y /D /I "Assets\Equipment\*" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Equipment\" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment"
+            xcopy /Y /D /I "Assets\Equipment\*" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Equipment\" >nul 2>nul
             if errorlevel 4 echo WARNING: Equipment bundle sweep deploy failed.
         )
         if exist "Assets\Items" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items"
-            xcopy /Y /D /I "Assets\Items\*" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items\" >nul 2>nul
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items"
+            xcopy /Y /D /I "Assets\Items\*" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Items\" >nul 2>nul
             if errorlevel 4 echo WARNING: Items bundle sweep deploy failed.
         )
-        echo Deployed Equipment and Items bundle folders to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets
+        echo Deployed Equipment and Items bundle folders to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets
         rem Authoritative bundle list: deploy missing categories and fail on SHA-256 mismatch.
-        powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\Deploy-ResourceBundles.ps1" -SourceRoot "%~dp0." -TargetRoot "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%"
+        powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\Deploy-ResourceBundles.ps1" -SourceRoot "%~dp0." -TargetRoot "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%"
         if errorlevel 1 set "BUILD_EXIT_CODE=1"
     )
 ) else (
@@ -1772,3 +1954,23 @@ if exist "%~1\%HARMONY_MOD_ID%\0Harmony.dll" (
     for %%P in ("%~1") do set "WORKSHOP_PATH=%%~fP"
 )
 goto :eof
+
+:compile_coop_entry
+rem Keep the core assembly identity BossRush for existing typed ES3 saves.
+rem The independently named entry has no compile-time reference to the core.
+(
+echo(/langversion:7.3
+echo(/target:library
+echo(/out:"%OUTPUT_DIR%\BossRushCoop.dll"
+echo(/lib:"%GAME_PATH%\Duckov_Data\Managed"
+echo(/reference:UnityEngine.CoreModule.dll
+echo(/reference:TeamSoda.Duckov.Core.dll
+echo(/reference:mscorlib.dll
+echo(/reference:System.dll
+echo(/reference:System.Core.dll
+echo(/reference:netstandard.dll
+echo(/reference:"%WORKSHOP_PATH%\%HARMONY_MOD_ID%\0Harmony.dll"
+echo(Common\Infrastructure\CoopModEntry.cs
+)>"%OUTPUT_DIR%\bossrush-coop-entry.rsp"
+dotnet "%DOTNET_SDK%\Roslyn\bincore\csc.dll" @"%OUTPUT_DIR%\bossrush-coop-entry.rsp"
+exit /b %ERRORLEVEL%

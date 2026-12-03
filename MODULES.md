@@ -29,6 +29,8 @@
 | `interactables` | 共享交互体 | `Interactables/BossRushBuildingInteractableBase.cs` | `AGENTS.md` |
 | `map-selection` | 地图选择 | `MapSelection/BossRushMapSelectionHelper.cs` | `AGENTS.md` |
 | `sky-island` | 天空岛正式地图、居民与剧情 | `SkyIsland/SkyIslandRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md`、`Common/UI/AGENTS.md` |
+| `tidegate` | 潮闸镇独立出击地图（潮汐、竹筏入口、撤离、搜刮与刷怪） | `Tidegate/TidegateRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
+| `last-shift-yard` | 末班编组站独立出击地图（仓库区剪票入口、列车调度、撤离、搜刮与刷怪） | `LastShiftYard/LastShiftRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
 | `devtools` | F3、调试与场景原型 | `DebugAndTools/F3GameplayValidationRunner.cs` | `AGENTS.md`、`DebugAndTools/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `integration-core` | 物品、装备工厂与集成生命周期 | `Integration/BossRushIntegrationRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `npcs` | NPC 与建筑内容 | `Integration/IntegrationHostCompatibility.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
@@ -43,6 +45,7 @@
 | `dragon-king` | 龙王 Boss 与武器 | `Integration/DragonKing/DragonKingBoss.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `dragon-descendant` | 龙裔 Boss | `Integration/DragonDescendant/DragonDescendantBoss.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `phantom-witch` | 幽灵女巫 Boss | `Integration/PhantomWitch/PhantomWitchBoss.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
+| `eclipse-bloom` | 蚀日花冠与残日盾片 | `Integration/EclipseBloom/EclipseBloomRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `sandstorm-champion` | 第六章沙暴冠军 | `Integration/SandstormChampion/SandstormChampionBoss.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `new-weapons` | 新武器 | `Integration/IntegrationHostCompatibility.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `set-bonus` | 套装效果 | `Integration/Bonus/DragonSetBonus.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
@@ -52,5 +55,6 @@
 | `reverse-scale` | 逆鳞 | `Integration/ReverseScale/ReverseScaleBootstrap.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `wedding` | 婚姻 | `Integration/Wedding/WeddingRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `sky-items` | 天空岛物品 | `Integration/SkyIsland/SkyIslandBossGearConfig.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
+| `field-adventures` | 野外趣事：贪吃宝箱、怪件快递与危险试用品 | `Integration/FieldAdventures/ExplorationRuntimeRegistration.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `mutators` | 变异词条 | `Integration/Mutators/MutatorDefinitions.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 <!-- END GENERATED MODULES -->

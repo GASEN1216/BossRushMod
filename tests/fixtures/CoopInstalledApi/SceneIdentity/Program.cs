@@ -37,7 +37,8 @@ internal static class SceneIdentityProgram
         if (method == null) return operand;
         Type owner = Map(method.DeclaringType);
         if (owner == method.DeclaringType) return method;
-        MethodInfo result = owner.GetMethods(All).Single(value => value.Name == method.Name && value.GetParameters().Length == method.GetParameters().Length);
+        MethodInfo result = owner.GetMethods(All).SingleOrDefault(value => value.Name == method.Name && value.GetParameters().Length == method.GetParameters().Length);
+        if (result == null) throw new MissingMethodException(owner.FullName, method.ToString());
         return method.IsGenericMethod ? result.MakeGenericMethod(method.GetGenericArguments().Select(Map).ToArray()) : result;
     }
     private static IEnumerable<CodeInstruction> NativeIL(IEnumerable<CodeInstruction> ignored, MethodBase __originalMethod, ILGenerator generator)
@@ -155,7 +156,8 @@ internal static class SceneIdentityProgram
         }
         using (var scope = new Scope(true))
         {
-            Spectator.Instance._spectatorActive = Spectator.Instance._spectatorEndOnVotePending = true;
+            SceneNet.Instance.sceneTargetId = "Base";
+            Spectator.Instance._spectatorActive = Spectator.Instance._spectatorEndOnVotePending = CharacterMainControl.Main.Dead = true;
             Spectator.Instance.DuringClosure = () => { Check(CoopTool.Wire.Count == 0, "native spectator Closure occurs before any marker"); throw new InvalidOperationException("original closure failed"); };
             try { SceneNet.Instance.BroadcastBegin(); } catch (InvalidOperationException) { }
             Check(CoopTool.Wire.Count == 0, "native pre-send exception emits no marker");
@@ -202,7 +204,7 @@ internal static class SceneIdentityProgram
         using (var scope = new Scope())
         { var marker = scope.Marker(); scope.Ingress(marker); scope.Begin(marker); Core("Base", 20); scope.Identity.ObserveCore(MultiSceneCore.Instance); Check(scope.Identity.LocalToken == null, "new same-name Core without actual load event cannot claim native approval"); }
         using (var scope = new Scope())
-        { var marker = scope.Marker(); scope.Ingress(marker); scope.Begin(marker); Spectator.Instance._spectatorActive = Spectator.Instance._spectatorEndOnVotePending = true; scope.Ingress(scope.Marker(serial: 2)); var slow = scope.Marker(serial: 3); scope.Ingress(slow); scope.Begin(slow); Check(Spectator.Instance.ClosureCalls == 1, "complete installed RPC executes spectator early Closure branch"); scope.Load(); Check(scope.Identity.Matches(slow.token), "spectator waits indefinitely without losing exact pending identity"); }
+        { var marker = scope.Marker(); scope.Ingress(marker); scope.Begin(marker); Spectator.Instance._spectatorActive = Spectator.Instance._spectatorEndOnVotePending = CharacterMainControl.Main.Dead = true; scope.Ingress(scope.Marker(serial: 2)); var slow = scope.Marker(serial: 3); scope.Ingress(slow); scope.Begin(slow); Check(Spectator.Instance.ClosureCalls == 1, "complete installed RPC executes spectator early Closure branch"); scope.Load(); Check(scope.Identity.Matches(slow.token), "spectator waits indefinitely without losing exact pending identity"); }
     }
     private static void BoundaryCases()
     {

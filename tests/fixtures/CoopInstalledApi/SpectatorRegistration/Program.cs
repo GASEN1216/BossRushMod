@@ -72,10 +72,13 @@ internal static class SpectatorRegistrationProgram
         MethodInfo handler = native.GetType("EscapeFromDuckovCoopMod.RPCScene", true).GetMethod("HandleSpectatorForceEnd");
         Check(message.IsValueType && context.IsValueType && handler != null && handler.IsStatic && handler.IsPublic, "installed public handler uses the actual two native value types");
         MethodInfo get = registry.GetMethod("GetDescriptor").MakeGenericMethod(message);
-        Exception missing = Failure(() => get.Invoke(null, null));
-        Check(missing is InvalidOperationException && missing.Message == "Rpc message " + message.FullName + " not registered", "installed initialized registry actually lacks the descriptor before production repair");
+        registry.GetMethod("Initialize").Invoke(null, null);
+        object original = null;
+        Exception missing = Failure(() => original = get.Invoke(null, null));
+        Check(original != null || missing is InvalidOperationException && missing.Message == "Rpc message " + message.FullName + " not registered", "initialized native registry either has the exact descriptor or reports it absent");
         Repair(native);
         object descriptor = get.Invoke(null, null);
+        if (original != null) Check(ReferenceEquals(original, descriptor), "production retains the descriptor already registered by the installed version");
         Type descriptorType = descriptor.GetType();
         Check((Type)descriptorType.GetProperty("MessageType").GetValue(descriptor, null) == message, "production repair creates a real installed native typed descriptor");
         Check(Convert.ToString(descriptorType.GetProperty("Delivery").GetValue(descriptor, null)) == "ReliableOrdered"

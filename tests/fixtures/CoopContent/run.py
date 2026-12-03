@@ -63,9 +63,9 @@ def main():
     code += ["namespace BossRush { internal partial class SummonAbilityBase : UnityEngine.MonoBehaviour {", extract("Common/Equipment/EquipmentAbilityAction.cs", "protected override void OnStop()").replace("protected override", "protected virtual"), "} }"]
     for cls, path in (("FrostmourneAction", "Integration/Frostmourne/FrostmourneAction.cs"), ("SummonStaffAction", "Integration/NewWeapons/SummonStaff/SummonStaffAction.cs")):
         code += ["namespace BossRush { internal partial class "+cls+" {"]
-        moved = ("internal static bool TryGetSummonOwner(", "private void OnCoopSummonResult(", "protected override void OnStop(", "protected override void OnAbilityStop(")
+        moved = ("internal static bool TryGetSummonOwner(", "private void OnCoopSummonResult(", "protected override void OnStop(")
         code += [extract("Integration/Frostmourne/FrostmourneAction_Coop.cs" if cls == "FrostmourneAction" and signature in moved else path, signature) for signature in ("internal static bool TryGetSummonOwner(", "protected override bool OnAbilityStart(", "protected override void OnAbilityUpdate(", "private void OnCoopSummonResult(", "protected override void OnStop(", "protected override void OnAbilityStop(")]
-        if cls == "SummonStaffAction": code += [extract(path, "internal void CancelPendingSummons(")]
+        code += [extract(path, "internal void CancelPendingSummons(")]
         code += ["} }"]
     code += ["namespace BossRush {", "[Serializable] " + extract("PetNest/PetNestCoopRuntimeModule.cs", "internal sealed class PetNestCoopPacket"), "}"]
     generated = OUT / "Production.cs"

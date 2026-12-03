@@ -48,6 +48,7 @@ namespace BossRush
         private string assemblyError;
         private bool navigationReady, returning, deathPending, loadStarted, returnRequested;
         private SkyIslandRendering rendering;
+        private RaidIndoorRoofs pavilionRoofs;
         private SkyIslandLighting lighting;
         private SkyIslandStreetLamps streetLamps;
         private ArenaPrototypeNavigation navigation;
@@ -78,6 +79,7 @@ namespace BossRush
         private const float SaveQuietRadius = 45f;
         private int groundMask, searchCount, nextLandmark;
         private bool subscribed, closed, ready, moved, spawning, pathCompleted, pathValid;
+        internal bool IsClosed { get { return closed; } } // 撤离返航时组件等返航走完才销毁，基地就绪那一刻它还在
         private float enteredAt, nextGroundCheck, airborneSince = -1, nextHud;
         /// <summary>
         /// 本趟被捞回落脚点的次数，以及「同一处连着捞」的计数与上一次捞回的位置。
@@ -120,7 +122,8 @@ namespace BossRush
                     "The Sky Islands raid scene bundle is missing. Update the mod's assets");
                 return false;
             }
-            if (owner.GetComponent<SkyIslandSession>() != null || owner.GetComponent<ArenaPrototypeSession>() != null)
+            if (owner.GetComponent<SkyIslandSession>() != null || owner.GetComponent<ArenaPrototypeSession>() != null || owner.GetComponent<TidegateSession>() != null
+                || owner.GetComponent<LastShiftSession>() != null)
             {
                 reason = L10n.T("先结束当前的场景旅程，等它收拾完",
                     "End the current scene journey and wait for it to clean up");
@@ -280,6 +283,7 @@ namespace BossRush
                 delegate { var failed = streetLamps; streetLamps = null; if (failed != null) failed.Dispose(); });
             root.SetActive(true);
             Physics.SyncTransforms();
+            pavilionRoofs = new RaidIndoorRoofs(root, true);
             // CR-2026-09-10-006：地形不可见的现场取证。激活当帧 `isVisible` 还没被剔除结果更新过，
             // 所以两处都打：这里是「装配完成」的静态事实，导航扫描之后那次才有真实的可见性。
             SkyIslandRendering.LogDiagnostics(root, groundLayer, wallLayer, "activated");
@@ -564,24 +568,6 @@ namespace BossRush
             finally { if (clone != null) Destroy(clone, created != null ? 0.1f : 0f); if (this != null) spawning = false; }
         }
 
-        internal void VisitNextLandmark()
-        {
-            if (closed || !ready || landmarks.Count == 0)
-            { Status(WaitForReady, true); return; }
-            Transform landmark = landmarks[nextLandmark++ % landmarks.Count];
-            try { VerifyGround(landmark); }
-            catch (Exception e)
-            {
-                Debug.LogWarning("[SkyIsland] visit landmark failed: " + e);
-                Status(SkyIslandStoryRules.WithDetail(L10n.T("没能前往下一个地标：", "Could not move to the next landmark"), e.Message), true);
-                return;
-            }
-            safePosition = landmark.position + Vector3.up * 0.15f;
-            player.SetPosition(safePosition);
-            airborneSince = -1;
-            Status(L10n.T("场景巡览 · ", "Scene tour · ") + LandmarkLabel(landmark.name), false);
-        }
-
         internal bool CanChangeLighting { get { return !closed && ready && lighting != null; } }
         internal bool IsReady { get { return IsSessionValid(); } }
         internal bool IsWorldReady { get { return IsWorldSessionValid(); } }
@@ -686,6 +672,7 @@ namespace BossRush
             SkyIslandFrameProfile.Mark(SkyIslandFrameSegment.StoryRest);
             if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)
             { Close(false, "owner_lost"); return; }
+            if (pavilionRoofs != null) pavilionRoofs.UpdateFeet(player.transform.position);
             if (story != null && !story.IsCurrentSlot) { Close(true, "save_slot_changed"); return; }
             string mode;
             if (host == null || host.ValidationHasActiveMode(out mode))
@@ -963,6 +950,7 @@ namespace BossRush
             streetLamps = null;
             Safe("lighting", delegate { if (lighting != null) lighting.Dispose(); });
             Safe("materials", delegate { if (rendering != null) rendering.Dispose(); });
+            Safe("pavilions", delegate { if (pavilionRoofs != null) pavilionRoofs.Dispose(); pavilionRoofs = null; });
             Safe("hud", delegate { if (hud != null) hud.Dispose(); });
             hud = null;
             if (returnInputBlock != null) Destroy(returnInputBlock);

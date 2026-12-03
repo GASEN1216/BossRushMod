@@ -88,6 +88,47 @@ internal static class SceneLoadLeaseProgram
     }
     private static Type installedType;
     private static MethodInfo installedAuthorize, installedAllowed, installedBegin, installedClientBegin;
+#if NATIVE_SETTLEMENT
+    private static MethodInfo installedServerBegin;
+    private static IEnumerable<CodeInstruction> InstalledServerBeginIL(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+    {
+        int firstNativeLocal = generator.DeclareLocal(typeof(int)).LocalIndex + 1;
+        var original = PatchProcessor.GetOriginalInstructions(installedServerBegin, generator);
+        LocalBuilder[] locals = { generator.DeclareLocal(typeof(bool)), generator.DeclareLocal(typeof(bool)),
+            generator.DeclareLocal(typeof(SceneBeginLoadRpc)), generator.DeclareLocal(typeof(SceneBeginLoadRpc)),
+            generator.DeclareLocal(typeof(CharacterMainControl)) };
+        foreach (CodeInstruction instruction in original)
+        {
+            int index = -1;
+            OpCode opcode = instruction.opcode;
+            if (opcode == OpCodes.Ldloc_0 || opcode == OpCodes.Stloc_0) index = 0;
+            if (opcode == OpCodes.Ldloc_1 || opcode == OpCodes.Stloc_1) index = 1;
+            if (opcode == OpCodes.Ldloc_2 || opcode == OpCodes.Stloc_2) index = 2;
+            if (opcode == OpCodes.Ldloc_3 || opcode == OpCodes.Stloc_3) index = 3;
+            if (instruction.operand is LocalBuilder local) index = local.LocalIndex - firstNativeLocal;
+            if (index >= 0)
+            {
+                instruction.opcode = opcode.Name.StartsWith("stloc", StringComparison.Ordinal) ? OpCodes.Stloc
+                    : opcode.Name.StartsWith("ldloca", StringComparison.Ordinal) ? OpCodes.Ldloca : OpCodes.Ldloc;
+                instruction.operand = locals[index];
+            }
+            else instruction.operand = ServerBeginMember(instruction.operand);
+            yield return instruction;
+        }
+    }
+    private static object ServerBeginMember(object operand)
+    {
+        if (operand is Type type) return typeof(SceneNet).Assembly.GetType(type.FullName, false) ?? type;
+        if (!(operand is MemberInfo member)) return operand;
+        Type mapped = typeof(SceneNet).Assembly.GetType(member.DeclaringType.FullName, false);
+        if (mapped == null) return operand;
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        if (member is FieldInfo field) return mapped.GetField(field.Name, flags) ?? throw new MissingFieldException(mapped.FullName, field.Name);
+        if (!(member is MethodInfo method)) return operand;
+        MethodInfo result = mapped.GetMethod(method.Name, flags) ?? throw new MissingMethodException(mapped.FullName, method.Name);
+        return method.IsGenericMethod ? result.MakeGenericMethod(typeof(SceneBeginLoadRpc)) : result;
+    }
+#endif
     private static void CountClientBegin(SceneNet __instance) { __instance.BeginCalls++; }
     private static IEnumerable<CodeInstruction> InstalledClientBeginIL(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
     {
@@ -101,6 +142,11 @@ internal static class SceneLoadLeaseProgram
             Type mapped = name == "EscapeFromDuckovCoopMod.SceneNet" ? typeof(SceneNet)
                 : name == "EscapeFromDuckovCoopMod.SceneBeginLoadRpc" ? typeof(SceneBeginLoadRpc)
                 : name == "EscapeFromDuckovCoopMod.CoopTool" ? typeof(CoopTool)
+                : name == "EscapeFromDuckovCoopMod.Spectator" ? typeof(Spectator)
+                : name == "EscapeFromDuckovCoopMod.SpectatorTravel" ? typeof(SpectatorTravel)
+                : name == "EscapeFromDuckovCoopMod.TeleporterTravel" ? typeof(TeleporterTravel)
+                : name == "EscapeFromDuckovCoopMod.TeleporterSpawnEntry" ? typeof(TeleporterSpawnEntry)
+                : name == "EscapeFromDuckovCoopMod.TeleporterCost" ? typeof(TeleporterCost)
                 : name == "UnityEngine.Object" ? typeof(UnityEngine.Object)
                 : name != null && name.EndsWith(".MapSelectionEntry", StringComparison.Ordinal) ? typeof(MapSelectionEntry)
                 : name == "LevelManager" ? typeof(LevelManager) : null;
@@ -210,13 +256,23 @@ internal static class SceneLoadLeaseProgram
     }
     private static IEnumerable<CodeInstruction> InstalledAuthorizationIL(IEnumerable<CodeInstruction> instructions, MethodBase __originalMethod, ILGenerator generator)
     {
+#if NATIVE_SETTLEMENT
+        Type sourceType = __originalMethod.DeclaringType == typeof(SceneNet) ? installedType : installedType.Assembly.GetType("EscapeFromDuckovCoopMod.LocalSceneLoadPermit", true);
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        MethodInfo source = sourceType.GetMethod(__originalMethod.Name, flags);
+#else
         MethodInfo source = __originalMethod.Name == "AuthorizeLocalSceneLoad" ? installedAuthorize : installedAllowed;
+#endif
         foreach (var instruction in PatchProcessor.GetOriginalInstructions(source, generator))
         {
             var method = instruction.operand as MethodInfo;
             var field = instruction.operand as FieldInfo;
             if (field != null && field.DeclaringType == installedType)
                 instruction.operand = typeof(SceneNet).GetField(field.Name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+#if NATIVE_SETTLEMENT
+            if (field != null && field.DeclaringType.Name == "LocalSceneLoadPermit") instruction.operand = typeof(LocalSceneLoadPermit).GetField(field.Name, flags);
+            if (method != null && method.DeclaringType.Name == "LocalSceneLoadPermit") instruction.operand = typeof(LocalSceneLoadPermit).GetMethod(method.Name, flags);
+#endif
             if (method != null && method.DeclaringType.FullName == "UnityEngine.Time" && method.Name == "get_unscaledTime") instruction.operand = typeof(TestClock).GetMethod("Read");
             if (method != null && method.DeclaringType.FullName == "UnityEngine.Mathf" && method.Name == "Max") instruction.operand = typeof(Math).GetMethod("Max", new[] { typeof(float), typeof(float) });
             yield return instruction;
@@ -229,7 +285,13 @@ internal static class SceneLoadLeaseProgram
         Assembly assembly = Assembly.LoadFrom(Path.Combine(workshop, "EscapeFromDuckovCoopMod.dll"));
         Type type = assembly.GetType("EscapeFromDuckovCoopMod.SceneNet", true);
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-        MethodInfo authorize = type.GetMethod("AuthorizeLocalSceneLoad", flags, null, new[] { typeof(string), typeof(float) }, null);
+        MethodInfo authorize = type.GetMethod("AuthorizeLocalSceneLoad", flags, null,
+#if NATIVE_SETTLEMENT
+            new[] { typeof(string), typeof(float), typeof(bool) },
+#else
+            new[] { typeof(string), typeof(float) },
+#endif
+            null);
         MethodInfo allowed = type.GetMethod("IsLocalSceneLoadAllowed", flags, null, new[] { typeof(string) }, null);
         MethodInfo perform = type.GetMethod("TryPerformSceneLoad_Local", flags, null, new[] { typeof(string), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(string) }, null);
         Console.WriteLine("Native authorization methods=" + (authorize != null) + "/" + (allowed != null) + "/" + (perform != null));
@@ -261,6 +323,14 @@ internal static class SceneLoadLeaseProgram
         var clockPatch = new Harmony("BossRush.Tests.NativeAuthorizationClock");
         clockPatch.Patch(typeof(SceneNet).GetMethod("AuthorizeLocalSceneLoad"), transpiler: new HarmonyMethod(typeof(SceneLoadLeaseProgram), "InstalledAuthorizationIL"));
         clockPatch.Patch(typeof(SceneNet).GetMethod("IsLocalSceneLoadAllowed"), transpiler: new HarmonyMethod(typeof(SceneLoadLeaseProgram), "InstalledAuthorizationIL"));
+#if NATIVE_SETTLEMENT
+        clockPatch.Patch(typeof(SceneNet).GetMethod("ClearLocalSceneLoadAuthorization", flags), transpiler: new HarmonyMethod(typeof(SceneLoadLeaseProgram), "InstalledAuthorizationIL"));
+        foreach (string method in new[] { "Grant", "Allows", "Clear" })
+            clockPatch.Patch(typeof(LocalSceneLoadPermit).GetMethod(method), transpiler: new HarmonyMethod(typeof(SceneLoadLeaseProgram), "InstalledAuthorizationIL"));
+        installedServerBegin = type.GetMethod("Server_BroadcastBeginSceneLoad", flags);
+        clockPatch.Patch(typeof(SceneNet).GetMethod("Server_BroadcastBeginSceneLoad", flags),
+            transpiler: new HarmonyMethod(typeof(SceneLoadLeaseProgram), "InstalledServerBeginIL") { priority = Priority.First });
+#endif
         clockPatch.Patch(typeof(RPCScene).GetMethod("HandleSceneBeginLoad"), transpiler: new HarmonyMethod(typeof(SceneLoadLeaseProgram), "InstalledBeginIL"));
         clockPatch.Patch(typeof(SceneNet).GetMethod("Client_OnBeginSceneLoad"), prefix: new HarmonyMethod(typeof(SceneLoadLeaseProgram), "CountClientBegin"), transpiler: new HarmonyMethod(typeof(SceneLoadLeaseProgram), "InstalledClientBeginIL"));
         try
@@ -275,6 +345,9 @@ internal static class SceneLoadLeaseProgram
             Check(!native.IsLocalSceneLoadAllowed("GroundZero"), "installed SceneNet original IL denies an unapproved target");
             TestClock.Now = 30f;
             Check(!native.IsLocalSceneLoadAllowed("Base"), "installed SceneNet original IL reproduces expired Closure return before the fix");
+#if NATIVE_SETTLEMENT
+            NativeSettlementCases();
+#else
             TransportWriterCases.Run(Check, Start);
             RuntimeCases();
             SpectatorCases();
@@ -287,16 +360,92 @@ internal static class SceneLoadLeaseProgram
                 native.AuthorizeLocalSceneLoad("GroundZero", 10f); native.allowLocalSceneLoad = false; Expire();
                 Check(!native.IsLocalSceneLoadAllowed("Base"), "installed original Authorize IL revokes previous retained approval");
             }
+#endif
         }
         finally { clockPatch.UnpatchAll(clockPatch.Id); }
         Console.WriteLine("Installed SceneNet assembly=" + assembly.Location);
     }
+#if NATIVE_SETTLEMENT
+    private static void NativeSettlementCases()
+    {
+        using (Start())
+        {
+            NetService.Instance.IsServer = true;
+            BossRushCoop.RunId = Guid.NewGuid().ToString("N");
+            CharacterMainControl.Main.Dead = true;
+            SceneNet.Instance.sceneTargetId = "Base";
+            SceneNet.Instance.BroadcastBegin(); Expire();
+            Check(Spectator.Instance.ClosureCalls == 1 && SceneNet.Instance.NativeScheduled == 0 && SceneNet.Instance.IsLocalSceneLoadAllowed("Base"),
+                "complete native dead-host Begin broadcasts settlement and does not schedule its normal load");
+            SceneNet.Instance.Continue();
+            Check(SceneNet.Instance.Loads == 1 && SceneNet.Instance.Votes == 0, "delayed dead-host settlement continues without another vote");
+        }
+        using (Start())
+        {
+            NetService.Instance.IsServer = true;
+            BossRushCoop.RunId = Guid.NewGuid().ToString("N");
+            CharacterMainControl.Main.Dead = true;
+            SceneNet.Instance.sceneTargetId = "Base";
+            CoopTool.FailSend = true;
+            try { SceneNet.Instance.BroadcastBegin(); throw new Exception("expected send failure"); }
+            catch (InvalidOperationException) { }
+            finally { CoopTool.FailSend = false; }
+            Expire();
+            Check(!SceneNet.Instance.IsLocalSceneLoadAllowed("Base"), "a failed native broadcast never grants a retained dead-host continuation");
+        }
+        using (Start())
+        {
+            var native = SceneNet.Instance;
+            native.AuthorizeLocalSceneLoad("Base", throughSettlement: true);
+            Expire();
+            Check(native.IsLocalSceneLoadAllowed("Base") && !native.IsLocalSceneLoadAllowed("GroundZero"), "new native permit handles ordinary settlement without a BossRush grant");
+            native.Clear();
+            Check(!native.IsLocalSceneLoadAllowed("Base"), "new native Clear revokes the ordinary permit");
+        }
+        using (Start())
+        {
+            SpectatorBegin(); Expire();
+            var native = SceneNet.Instance;
+            Check(Spectator.Instance.ClosureCalls == 1 && native.BeginCalls == 1 && !native.sceneVoteActive && native.sceneReady.Count == 0,
+                "new native RPC dispatches to the complete Client_OnBegin death path and clears voting");
+            Check(!native.allowLocalSceneLoad && native.IsLocalSceneLoadAllowed("Base") && !native.IsLocalSceneLoadAllowed(null)
+                && !native.IsLocalSceneLoadAllowed("GroundZero"), "only the host-approved Base continuation is allowed after the death path skips native authorization");
+            native.Continue();
+            Check(native.Loads == 1 && native.Votes == 0, "delayed death settlement continues through the production lease");
+        }
+        using (Start()) { SpectatorBegin(sender: new object()); Expire(); Check(!SceneNet.Instance.IsLocalSceneLoadAllowed("Base"), "foreign sender cannot approve death settlement"); }
+        using (Start()) { SpectatorBegin(service: new NetService()); Expire(); Check(!SceneNet.Instance.IsLocalSceneLoadAllowed("Base"), "foreign service cannot approve death settlement"); }
+        using (Start())
+        {
+            CharacterMainControl.Main.Dead = true;
+            SceneNet.Instance.sceneTargetId = "Base";
+            RPCScene.HandleSceneBeginLoad(new RpcContext { Service = NetService.Instance, Sender = NetService.Instance.connectedPeer }, new SceneBeginLoadRpc { LocationName = "OnPointerClick", SceneId = "Base" });
+            Expire(); Check(!SceneNet.Instance.IsLocalSceneLoadAllowed("Base"), "rejected native teleporter commit cannot issue death approval");
+        }
+        Action[] revoke = { () => SceneNet.Instance.Clear(), () => SceneNet.Instance.CancelVote(), () => SceneNet.Instance.Client_OnVoteCancelled(),
+            () => Saves.SavesSystem.Select(), () => Saves.SavesSystem.Delete(), () => BossRushCoop.RunId = "room-B",
+            () => CharacterMainControl.Main = new CharacterMainControl(), () => NetService.Instance.connectedPeer = new object(),
+            () => UnityEngine.SceneManagement.SceneManager.Unload(Duckov.Scenes.MultiSceneCore.Instance.gameObject.scene),
+            () => SceneNet.Instance.AuthorizeLocalSceneLoad("GroundZero") };
+        foreach (Action change in revoke)
+            using (Start()) { SpectatorBegin(); Expire(); Check(SceneNet.Instance.IsLocalSceneLoadAllowed("Base"), "death settlement lease exists before revocation"); change(); Check(!SceneNet.Instance.IsLocalSceneLoadAllowed("Base"), "death settlement lease obeys original identity and cancellation boundaries"); }
+        using (Start())
+        {
+            RPCScene.HandleSceneBeginLoad(new RpcContext { Service = NetService.Instance, Sender = NetService.Instance.connectedPeer }, new SceneBeginLoadRpc { SceneId = "Base", SaveToFile = true });
+            Check(SceneNet.Instance.BeginCalls == 1 && Spectator.Instance.ClosureCalls == 0, "ordinary native Begin follows native permission path");
+            Expire(); Check(SceneNet.Instance.IsLocalSceneLoadAllowed("Base"), "ordinary settlement retains native approval without the old BossRush patch");
+        }
+        TransportWriterCases.Run(Check, Start);
+    }
+#endif
     private static void Main(string[] args)
     {
         try
         {
             Console.WriteLine("Scene lease production cases start");
+#if !NATIVE_SETTLEMENT
             RuntimeCases();
+#endif
             Console.WriteLine("Scene lease installed native IL cases start; checks=" + checks);
             NativeDllCases(args[0], args[1], args[2]);
             Console.WriteLine("CoopSceneLoadLease: PASS " + checks + " production Transport/real Harmony/installed native IL assertions; world/UI boundary isolated.");

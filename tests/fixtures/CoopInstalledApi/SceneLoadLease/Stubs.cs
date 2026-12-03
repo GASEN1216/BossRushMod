@@ -38,7 +38,7 @@ namespace UnityEngine
         public T GetComponent<T>() where T : Component { return GetComponent(typeof(T)) as T; }
         public Component AddComponent(Type type) { var value = (Component)Activator.CreateInstance(type); value.gameObject = this; Components.Add(value); return value; }
     }
-    public class Transform { public Vector3 position { get; set; } public Quaternion rotation { get; set; } }
+    public class Transform { public Transform transform { get { return this; } } public Vector3 position { get; set; } public Quaternion rotation { get; set; } }
 }
 namespace UnityEngine.SceneManagement
 {
@@ -82,7 +82,7 @@ namespace Saves
         public static void Delete() { if (OnSaveDeleted != null) OnSaveDeleted(); }
     }
 }
-public class CharacterMainControl : UnityEngine.Component { public static CharacterMainControl Main { get; set; } public bool Dead; public UnityEngine.Component modelRoot = new UnityEngine.Component(); }
+public class CharacterMainControl : UnityEngine.Component { public static CharacterMainControl Main { get; set; } public bool Dead; public UnityEngine.Transform modelRoot = new UnityEngine.Transform(); }
 public class AICharacterController : UnityEngine.Component { public CharacterMainControl CharacterMainControl; }
 public class HealthSimpleBase : UnityEngine.Component { }
 public class InteractableLootbox : UnityEngine.Component { public object Inventory; }
@@ -163,12 +163,18 @@ namespace EscapeFromDuckovCoopMod
         public string sceneCurtainGuid, sceneLocationName;
         public bool sceneNotifyEvac, sceneSaveToFile, sceneUseLocation, IsMapSelectionEntry, IsDoteleportMap;
         public bool _cliForceSpawnAtHost, _cliHostReadyReceived, _cliPendingPostLoadSnap;
+        public int _teleporterBeaconIndex;
+        public string _teleporterToken;
         public UnityEngine.Vector3 _cliHostSpawnPosition;
         public UnityEngine.Quaternion _cliHostSpawnRotation;
         public readonly List<string> sceneParticipantIds = new List<string>();
         public readonly Dictionary<string, bool> sceneReady = new Dictionary<string, bool>();
+#if NATIVE_SETTLEMENT
+        private readonly LocalSceneLoadPermit _localLoadPermit = new LocalSceneLoadPermit();
+#else
         private string _allowedLocalSceneLoadId;
         private float _allowedLocalSceneLoadUntil;
+#endif
         private bool _localSceneLoadLaunched;
         public Action Continue;
         public int Loads, Votes, BeginCalls;
@@ -179,12 +185,26 @@ namespace EscapeFromDuckovCoopMod
         private void Server_ScheduleSceneLoad(float seconds) { NativeScheduled++; }
         public int NativeScheduled;
         [MethodImpl(MethodImplOptions.NoInlining)]
+#if NATIVE_SETTLEMENT
+        public void AuthorizeLocalSceneLoad(string sceneId, float seconds = 10f, bool throughSettlement = false)
+        { throw new InvalidOperationException("Installed native authorize IL was not installed."); }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public bool IsLocalSceneLoadAllowed(string sceneId = null)
+        { throw new InvalidOperationException("Installed native authorization query IL was not installed."); }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ClearLocalSceneLoadAuthorization()
+        { throw new InvalidOperationException("Installed native clear IL was not installed."); }
+#else
         public void AuthorizeLocalSceneLoad(string sceneId, float seconds = 10f)
         {
             allowLocalSceneLoad = true;
             _allowedLocalSceneLoadId = sceneId ?? string.Empty;
             _allowedLocalSceneLoadUntil = TestClock.Now + Math.Max(0.5f, seconds);
         }
+#if SCENE_IDENTITY
+        public void AuthorizeLocalSceneLoad(string sceneId, float seconds, bool throughSettlement)
+        { AuthorizeLocalSceneLoad(sceneId, seconds); }
+#endif
         [MethodImpl(MethodImplOptions.NoInlining)]
         public bool IsLocalSceneLoadAllowed(string sceneId = null)
         {
@@ -195,12 +215,17 @@ namespace EscapeFromDuckovCoopMod
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void ClearLocalSceneLoadAuthorization() { allowLocalSceneLoad = false; _allowedLocalSceneLoadId = null; _allowedLocalSceneLoadUntil = 0f; }
+#endif
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void TryPerformSceneLoad_Local(string targetSceneId, string curtainGuid, bool notifyEvac, bool save, bool useLocation, string locationName)
         {
             try
             {
+#if NATIVE_SETTLEMENT
+                AuthorizeLocalSceneLoad(targetSceneId, throughSettlement: true);
+#else
                 AuthorizeLocalSceneLoad(targetSceneId);
+#endif
                 _localSceneLoadLaunched = !FailLaunch;
                 if (!FailLaunch) Continue = () => { if (IsLocalSceneLoadAllowed(targetSceneId)) Loads++; else Votes++; };
             }
@@ -231,8 +256,9 @@ namespace EscapeFromDuckovCoopMod
     }
     public struct SceneBeginLoadRpc
     {
-        public string SceneId, CurtainGuid, LocationName;
-        public bool NotifyEvac, SaveToFile, UseLocation, ForceSpawnAtHost;
+        public string SceneId, CurtainGuid, LocationName, TeleporterToken;
+        public bool NotifyEvac, SaveToFile, UseLocation, ForceSpawnAtHost, SyncSpawnEntry;
+        public int BeaconIndex;
         public UnityEngine.Vector3 HostSpawnPosition;
         public UnityEngine.Quaternion HostSpawnRotation;
     }
@@ -259,6 +285,7 @@ namespace EscapeFromDuckovCoopMod
     {
         public static Spectator Instance;
         public bool _spectatorActive, _spectatorEndOnVotePending;
+        public bool IsLocalDeathPending { get { return CharacterMainControl.Main != null && CharacterMainControl.Main.Dead; } }
         public int ClosureCalls;
         public Action DuringClosure;
         public void EndSpectatorAndShowClosure(bool force)
@@ -269,6 +296,28 @@ namespace EscapeFromDuckovCoopMod
             if (DuringClosure != null) DuringClosure();
         }
     }
+    public static class TeleporterTravel
+    {
+        public static bool CommitAccepted;
+        public static bool AcceptCommit(string token) { return CommitAccepted; }
+    }
+    public static class TeleporterSpawnEntry { public static void Begin(SceneBeginLoadRpc message) { } }
+    public static class SpectatorTravel { public static void Begin() { } }
+    public static class TeleporterCost { public static MapSelectionEntry Resolve(string sceneId, int beaconIndex) { return CoopTool.Entry; } }
+#if NATIVE_SETTLEMENT
+    public sealed class LocalSceneLoadPermit
+    {
+        private string _sceneId;
+        private double _expiresAt;
+        private bool _throughSettlement;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void Grant(string sceneId, double now, double seconds, bool throughSettlement) { throw new InvalidOperationException("Native permit IL required."); }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public bool Allows(string sceneId, double now) { throw new InvalidOperationException("Native permit IL required."); }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void Clear() { throw new InvalidOperationException("Native permit IL required."); }
+    }
+#endif
     public static class RPCScene
     {
         // The test must replace this body with ALL installed RPC instructions.

@@ -15,7 +15,7 @@ def main():
     personal = squeeze(method_body(coop, "private bool ApplyCoopZombiePersonal("))
     reset = squeeze(method_body(coop, "private void ResetCoopZombieRun("))
     issued = squeeze(method_body(coop, "private void DeliverCoopZombiePoints("))
-    end = squeeze(method_body(extraction, "private void CompleteZombieModeExtractionSuccess("))
+    end = squeeze(method_body(extraction, "private bool CompleteZombieModeExtractionSuccess("))
     cash = squeeze(method_body(extraction, "private bool SettleZombieModeExtractionCashShell("))
     cleanup = squeeze(method_body(lifecycle, "internal void CleanupZombieModeForSceneChange("))
     require("runState.LifecyclePhase == ZombieModeLifecyclePhase.None" in remember and "Math.Abs(runState.RunId)" in remember, "closed wallet must retain the original positive run identity and ignore cleared state")

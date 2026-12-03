@@ -39,7 +39,7 @@ def main(output=None):
     framework = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Microsoft.NET/Framework64/v4.0.30319'
     compiler = sorted(Path('C:/Program Files/dotnet/sdk').glob('*/Roslyn/bincore/csc.dll'))[-1]
     target = fresh / 'SceneIdentity.exe'
-    args = ['/nologo', '/target:exe', '/langversion:7.3', '/optimize+', '/nostdlib+', '/out:"' + str(target) + '"', '/r:"' + str(harmony) + '"']
+    args = ['/nologo', '/target:exe', '/langversion:7.3', '/optimize+', '/nostdlib+', '/define:SCENE_IDENTITY', '/out:"' + str(target) + '"', '/r:"' + str(harmony) + '"']
     args += ['/r:"' + str(framework / name) + '"' for name in ('mscorlib.dll', 'System.dll', 'System.Core.dll')]
     args += ['"' + str(path) + '"' for path in sources]
     response = fresh / 'compile.rsp'; response.write_text('\n'.join(args), encoding='utf-8-sig')

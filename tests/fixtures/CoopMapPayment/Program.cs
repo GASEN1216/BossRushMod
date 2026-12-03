@@ -9,6 +9,11 @@ using EscapeFromDuckovCoopMod;
 using ItemStatsSystem;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if NATIVE_TELEPORTER
+using ReadyPeer = EscapeFromDuckovCoopMod.CoopPeer;
+#else
+using ReadyPeer = LiteNetLib.NetPeer;
+#endif
 
 internal static class Probe
 {
@@ -17,7 +22,7 @@ internal static class Probe
     internal static MapSelectionEntry Entry;
     internal static BossRushCoopMapPaymentCompatibility Owner;
     private static int checks;
-    internal static void Check(bool condition,string text) { checks++;if(!condition)throw new Exception(text); }
+    internal static void Check(bool condition,string text) { checks++;if(!condition){Console.Error.WriteLine("FAIL CoopMapPayment assertion: "+text);throw new Exception(text);} }
     internal static int TicketCount { get { return ItemUtilities.GetItemCount(500001)+Dropped; } }
     internal static void Reset(BossRushPendingEntryKind kind=BossRushPendingEntryKind.None)
     {
@@ -34,6 +39,9 @@ internal static class Probe
         var ticket=new Item{TypeID=500001,MaxStackCount=99};ticket.StackCount=3;root.Inventory.AddItem(ticket);
         MultiSceneCore.Instance=new MultiSceneCore();MultiSceneCore.Instance.gameObject.scene=new Scene{handle=101,isLoaded=true};
         NetService.Instance=new NetService();SceneNet.Instance=new SceneNet();
+#if NATIVE_TELEPORTER
+        TeleporterTravel.Begun = TeleporterTravel.Ready = 0;
+#endif
         LevelManager.Instance=new LevelManager();
         Install();
         Select(kind);
@@ -52,14 +60,21 @@ internal static class Probe
         BossRushMapSelectionHelper.bossRushEntryObjects.Add(new GameObject{Entry=Entry});
         BossRushMapEntrySelectionPatch.RecordSelection(Entry);
     }
-    internal static void StartVote() { SceneNet.Instance.Host_BeginSceneVote_Simple("main",null,false,false,false,"OnPointerClick"); }
+    internal static void StartVote()
+    {
+#if NATIVE_TELEPORTER
+        TeleporterTravel.Request(Entry.SceneID, Entry.BeaconIndex);
+#else
+        SceneNet.Instance.Host_BeginSceneVote_Simple(Entry.SceneID,null,false,false,false,"OnPointerClick");
+#endif
+    }
     internal static void Commit()
     {
         SceneNet.Instance.Server_OnSceneReadySet(null,true);
         int before = EconomyManager.Attempts;
-        SceneNet.Instance.Server_OnSceneReadySet(new LiteNetLib.NetPeer{Id="guest1"},true);
+        SceneNet.Instance.Server_OnSceneReadySet(new ReadyPeer{Id="guest1"},true);
         Check(EconomyManager.Attempts==before,"host plus one guest ready does not charge");
-        SceneNet.Instance.Server_OnSceneReadySet(new LiteNetLib.NetPeer{Id="guest2"},true);
+        SceneNet.Instance.Server_OnSceneReadySet(new ReadyPeer{Id="guest2"},true);
         Time.unscaledTime+=1;SceneNet.Instance.Server_TryExecutePendingBeginLoad();
     }
     private static void ActualLoad()
@@ -75,6 +90,9 @@ internal static class Probe
         Check(!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection(),"same source blocks another bill until actual source retirement");
         var source=MultiSceneCore.Instance.gameObject.scene;SceneManager.Unload(source);UnityEngine.Object.Destroy(MultiSceneCore.Instance.gameObject);
         MultiSceneCore.Instance=new MultiSceneCore();MultiSceneCore.Instance.gameObject.scene=new Scene{handle=102,isLoaded=true};
+#if NATIVE_TELEPORTER
+        SceneNet.Instance.Server_ClearLoadInProgress();
+#endif
         Check(BossRushCoopMapPaymentCompatibility.CanOpenMapSelection(),"actual new core retires committed capture");
         Select();StartVote();Commit();Check(EconomyManager.Attempts==2&&TicketCount==1&&CoopTool.Begins==2,"second real selection pays a second ticket after actual entry/return");
     }
@@ -128,10 +146,93 @@ internal static class Probe
     }
     private static void Main(string[] args)
     {
-        NativeScene.Install(args);
-        Normal();Failures();LeaseCases();ReceiptCases.Run();ClickCases();
-        if(Owner!=null)Owner.Dispose();
-        Console.WriteLine("PASS CoopMapPayment: "+checks+" assertions; full installed vote/ready/begin/load/cancel IL, actual official Cost.Pay/ConsumeItems; L2 only");
+        try
+        {
+            NativeScene.Install(args);
+            Normal();Failures();LeaseCases();ClickCases();RetryCases();ReceiptCases.Run();
+#if NATIVE_TELEPORTER
+            NativeTeleporterCases();
+#endif
+            if(Owner!=null)Owner.Dispose();
+            Console.WriteLine("PASS CoopMapPayment: "+checks+" assertions; full installed vote/ready/begin/load/cancel IL, actual official Cost.Pay/ConsumeItems; L2 only");
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error.GetType().FullName + ": " + error.Message + Environment.NewLine + error.StackTrace);
+            Environment.ExitCode = 1;
+        }
+    }
+#if NATIVE_TELEPORTER
+    private static void NativeTeleporterCases()
+    {
+        Reset();
+        TeleporterTravel.Handle(new RpcContext { Sender = new ReadyPeer { Id = "guest1" } },
+            new TeleporterFlowRpc { Kind = TeleporterFlowKind.Request, SceneId = Entry.SceneID, BeaconIndex = Entry.BeaconIndex });
+        Check(CoopTool.VoteStarts == 0 && EconomyManager.Attempts == 0, "real new teleporter RPC cannot consume or start the host's owned selection");
+        SceneNet.Instance.Host_BeginSceneVote_Simple(Entry.SceneID, null, false, false, false, "BossRush.MapSelection", Entry.BeaconIndex);
+        Check(CoopTool.VoteStarts == 0, "external source cannot impersonate the owned vote");
+        TeleporterTravel.Request(Entry.SceneID, Entry.BeaconIndex + 1);
+        Check(CoopTool.VoteStarts == 0, "same map with different beacon cannot claim the selected receipt");
+        StartVote(); Commit();
+        Check(TeleporterTravel.Begun == 0 && TeleporterTravel.Ready == 0 && CoopTool.Begins == 1 && EconomyManager.Attempts == 1,
+            "owned entry uses original ready/begin but skips native all-player teleporter cost");
+        Reset();
+        TeleporterTravel.Handle(new RpcContext { Sender = new ReadyPeer { Id = "guest1" } },
+            new TeleporterFlowRpc { Kind = TeleporterFlowKind.Request, SceneId = "other", BeaconIndex = 0 });
+        Check(TeleporterTravel.Begun == 1 && CoopTool.VoteStarts == 1 && EconomyManager.Attempts == 0,
+            "unrelated remote teleporter still enters the actual native all-player branch");
+        Reset();
+        TeleporterTravel.Handle(new RpcContext { Sender = new ReadyPeer { Id = "guest1" } },
+            new TeleporterFlowRpc { Kind = TeleporterFlowKind.Request, SceneId = Entry.SceneID, BeaconIndex = Entry.BeaconIndex + 1 });
+        Check(TeleporterTravel.Begun == 1 && CoopTool.VoteStarts == 1 && EconomyManager.Attempts == 0,
+            "an ordinary beacon on the same map preserves its native request and cannot claim the host's selected ticket");
+    }
+#endif
+    private static void RetryCases()
+    {
+        foreach(bool nativeFirst in new[]{false,true})
+        foreach(bool directEntry in new[]{false,true})
+        foreach(bool differentMap in new[]{false,true})
+        {
+            Reset();StartVote();SceneNet.Instance.CancelVote();
+            if(differentMap)
+            {
+                Entry=new MapSelectionEntry{SceneID="second",Cost=new Cost{items=new[]{new Cost.ItemEntry{id=500001,amount=1}}},Marker=new BossRushMapEntryClickHandler{entryIndex=1}};
+                BossRushMapSelectionHelper.bossRushEntryObjects.Add(new GameObject{Entry=Entry});
+            }
+            NativeScene.ClickHarmony(nativeFirst,()=>
+            {
+                if(directEntry)Entry.OnPointerClick(new UnityEngine.EventSystems.PointerEventData());
+                else new MapSelectionView().NotifyEntryClicked(Entry,new UnityEngine.EventSystems.PointerEventData());
+                Commit();
+                Check(EconomyManager.Attempts==1&&TicketCount==2&&CoopTool.Begins==1,
+                    "cancelled native vote can retry a real entry without reopening transport: "+nativeFirst+"/"+directEntry+"/different="+differentMap);
+            });
+            Reset();StartVote();BossRushMapSelectionHelper.CancelUnstartedMapSelection();
+            Check(!SceneNet.Instance.sceneVoteActive&&EconomyManager.Attempts==0,"closing selected map cancels unpaid native vote");
+            Select();StartVote();Commit();
+            Check(EconomyManager.Attempts==1&&TicketCount==2&&CoopTool.Begins==1,
+                "closed map can reopen and depart with one new actual payment");
+        }
+        Reset();StartVote();foreach(var item in CharacterMainControl.Main.CharacterItem.Inventory.ToArray())if(item!=null)item.DestroyTree();
+        Commit();Check(!SceneNet.Instance.sceneVoteActive&&EconomyManager.Attempts==0,"missing ticket cancels without attempting payment");
+        var restored=new Item{TypeID=500001,MaxStackCount=99};restored.StackCount=1;CharacterMainControl.Main.CharacterItem.Inventory.AddItem(restored);
+        BossRushMapEntrySelectionPatch.RecordSelection(Entry);StartVote();Commit();
+        Check(EconomyManager.Attempts==1&&TicketCount==0&&CoopTool.Begins==1,"restored ticket permits retry after preflight cancellation");
+        foreach(bool nativeFirst in new[]{false,true})
+        foreach(bool directEntry in new[]{false,true})
+        {
+            Reset();Owner.Dispose();BossRushCoopMapPaymentCompatibility.ResetStaticCaches();Install();
+            BossRushCoop.SceneToken=null;
+            NativeScene.ClickHarmony(nativeFirst,()=>
+            {
+                Action click=()=>{if(directEntry)Entry.OnPointerClick(new UnityEngine.EventSystems.PointerEventData());else new MapSelectionView().NotifyEntryClicked(Entry,new UnityEngine.EventSystems.PointerEventData());};
+                click();Check(!SceneNet.Instance.sceneVoteActive&&EconomyManager.Attempts==0,"cold unbound scene cannot vote or consume a ticket");
+                BossRushCoop.SceneToken="token-A";
+                click();Commit();
+                Check(EconomyManager.Attempts==1&&TicketCount==2&&CoopTool.Begins==1,"same entry recovers when initial scene binding becomes ready");
+            });
+        }
     }
     private static void ClickCases()
     {

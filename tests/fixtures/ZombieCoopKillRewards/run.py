@@ -29,8 +29,12 @@ wave = 'ZombieMode/ZombieModeRuntimeModule_WaveController.cs'
 trigger = 'ZombieMode/ZombieModeRewardTriggerEffects.cs'
 runtime = 'ZombieMode/ZombieModeRuntimeModule.cs'
 generated = 'using System; using UnityEngine; namespace BossRush { internal sealed partial class ZombieModeRuntimeModule {\n'
+warning_field = 'private float zombieModeLastWaveFailureWarningTime = float.NegativeInfinity;'
+assert (ROOT / wave).read_text(encoding='utf-8-sig').count(warning_field) == 1
+generated += warning_field + '\n'
 for path, signature in (
     (wave, 'private void HandleZombieModeHealthDead('),
+    (wave, 'private void LogZombieModeWaveFailure('),
     (trigger, 'internal void HandleZombieModeOptionHealthDead('),
     (trigger, 'private static void TryApplyZombieModeTriggerLifesteal('),
     (runtime, 'internal static void TriggerDoomPulse('),

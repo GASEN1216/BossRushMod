@@ -24,11 +24,17 @@ Mode F 补位提取后，`RespawnModeFBossAsync` 直接在 `ModeFRuntimeModule` 
 
 补查的 Mode D 直接链接真实 `ModeDRuntimeModule` 与 `ModeDRuntimeModule_WaveResolution`，验证退出、重开同号波次、同场景重载和销毁均失效旧闭包，以及迟到结案拒绝、等齐生成结果、活敌阻止结算、死敌清除与重复结算门。Tick 和完成效果由可观测替身提供；实际队列消费点由 `ModeDAsyncOwnerGuard` 检查。丧尸拍照直接抽取统一暂停门及暂停时钟方法，以基本 Time/CameraMode 替身验证拍照暂停与恢复，不模拟实际阶段 UI 或敌人 AI。
 
+2026-10-25 Mode D 追加玩家死亡但清理未执行、同图主角替换、销毁连带 Health 判空，以及无玩家时捕获后补建角色的四种异步失效场景。测试直接执行生产 `CaptureValidity`；旧实现已实跑失败在死亡用例，不以模式关闭代替玩家失效。另执行真实波次结算入口，证明退出后的迟到死亡与首波未开始时不能结算第 0 波；旧实现在退出后用例实跑失败。
+
+同轮追加只开启 `SceneLoader.IsSceneLoading`、保持原场景与玩家的用例，验证标准竞技场和 Mode D 的旧刷怪闭包立即失效。Mode D 旧门已实跑失败；此窗口发生在 `sceneLoaded` 推进代数以前，宿主 Update 早返不等于已启动协程和异步工厂停止。真实官方加载时序仍属于 L3 验收范围。
+
 2026-10-15 Dev 原物归属回归取代旧 count-only 恢复替身：`AutotestBuffer` 逐字抽取当前 `TryReclaimAutotestItems`、清键、原树收据验证/暂存/恢复/异步工厂、标记提交、实际三来源计数与回收方法，并直接链接 `BossRushCoopJson`、共享 JSON parser/helper。受控的 `ItemTreeData.InstantiateAsync` 工厂只模拟宿主返回时机；生产 await 后的 slot/asset/body/快照检查和真实 codec 均执行。原来的「短缺不补也可成功」契约已撤销；旧 v1 数量快照始终 pending，不可用于回收或假报还原完成。
 
 当前断言覆盖原 Buffer A 与新 pack B 同 ID、镜像的原 pack/新 Buffer、原堆叠与嵌套树具体对象、持久 owner 实际脱槽与旧 body 必经销毁后归还原实例、崩溃树重建、位置占用/短缺/不可读容器、换槽/换 body/替换快照后晚到工厂、保存失败留键、临时归属字段恢复及重试。可观测 Unity 替身模拟销毁后判空、Destroy 连带子对象与持久 owner 标志；没有执行真实 Unity `DontDestroyOnLoad`、ES3 或物理，不宣称已验证真实跨图。已实编官方 API 的同一方法，仍需新 Dev DLL 的 L3 复验。
 
 RunOnly 清理子夹具逐字抽取 `ZombieModeRuntimeModule` 的登记、敌人 / 未知记录剪枝、单对象移除、RunId 失效及整局清理方法，并抽取宿主薄桥和 `ZombieModeRunOnlyRecord`；直接链接生产 `RunScopedRegistry.ForEachReverse`。Unity 对象替身模拟销毁后判空和 `Destroy`，宿主替身仅记录保险、效果、支援队列、事件索引、奖励 UI 与地图隔离清理动作。断言覆盖旧 RunId 拒绝登记、奖励 UI 死记录回收、对象单项移除、敌人与未知记录剪枝、失败及成功撤离清理顺序、反向回收、RunId 在记录回调前失效以及终局后账本清空；不模拟真实 Unity 场景切换与玩家存档。
+
+2026-10-21 补充星点登记回收：连续 20 轮各创建并销毁 200 个净化点，调用真实剪枝方法后记录数恢复到仍活跃对象数量，尚未拾取及正在吸收动画的星点保留。实际开波时没有实体掉落也应调用剪枝，由 RuntimeOwnership 的生产掉落清理入口回归覆盖；不据此声明实机帧耗。
 
 EnemyRuntime 子项逐字抽取 `ZombieModeRuntimeModule_EnemyRuntime` 的实例 ID / marker 索引与 marker 注册方法，并抽取原宿主入口、视觉复原 / 脚印释放 helper；RunId 和场景有效性门直接抽取模块生产方法。可观测 Unity 替身覆盖 stale RunId 在组件访问前早返、现有 marker 重用、marker 状态重置、比例恢复、脚印池释放、索引缓存命中 / fallback / unregister / clear，以及索引写入先于 RunOnly 清理登记；RunOnly owner 只用夹具记录登记时序并触发抽取自宿主的真实清理回调，真正 RunOnly Registry 行为仍由前述清理子夹具验证。该子项不模拟真实 AI、Unity 生命周期和游戏场景。
 
@@ -44,3 +50,7 @@ Zombie HUD 子项逐字抽取 `ZombieModeRuntimeModule_Hud` 的创建、显隐�
 原物登记由实际 `AutotestItemEscrowOwner` 组件实例持有，独立于 Runner。夹具通过 Unity 替身的组件 `OnDestroy` 回调执行生产撤销方法，覆盖登记清空而恢复键保留、原树重新实例化、已销毁 owner 的迟到工厂结果被销毁、旧 owner 重复回调不能清掉新 owner，以及归还后只销毁空 owner。抽取代码用类型别名把生产外层静态类型映射到夹具壳，不改方法体。实际 Runner `Shutdown` 的完整调用与真实 Unity 生命周期仍属于 L1/L3 边界。
 
 联机租约边界：transfer、preparation_duration 和 pause_clock 继续逐字执行生产 RunId 门 / Tick，依赖的租约服务由可控返回值替身提供；失效用例断言转存不触碰原物、敌人登记不访问组件、准备时长不改写 / 不开 UI、Tick 先请求退役且不进入世界控制器。这里不复制 room / role / sticky revoke 算法；这些真实服务与完整退役路径由 ZombieCoopFlow 生产链接回归覆盖。
+
+2026-10-29 保存失败补查：`f3_save_latch` 逐字抽取标记专用槽、最终回读、运行标记写 / 清、天空岛快照写 / 清、图鉴回读及日报回滚的 8 个完整生产方法，直接链接真实 `BossRushSaveFileThrottle`。官方边界替身保留私有 `saving` 字段，写盘抛异常后故意不复位；逐路断言真实保护器释放本次闩、后续子系统在同会话可继续保存、已有官方保存不会被重入或释放，且成功路径仍只写一次。覆盖快照提交 / 报告时机、失败清键恢复缓存、图鉴失败不清缓存、日报 `finally` 复位测试拒写标志与最终回读请求原有协调器。
+
+此子项的剧情、图鉴、日报、专用槽资格、原物归属操作与文本报告是边界替身，只验证这 8 个生产方法对物理保存结果的处理和调用顺序。`autotest_buffer` 直接链接真实保护器和原物归属方法，验证失败后保留恢复键和原物标记、释放 saving 闩，同会话可重试。真实事务与 ES3 磁盘行为仍属 L3 验收。

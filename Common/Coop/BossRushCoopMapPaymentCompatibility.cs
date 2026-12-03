@@ -15,6 +15,7 @@ namespace BossRush
     internal sealed class BossRushCoopMapPaymentCompatibility : IDisposable
     {
         private const string PatchOwner = "BossRush.Coop.MapPayment.v1";
+        private const string OwnedVoteSource = "BossRush.MapSelection";
         private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
         private enum Phase { Captured, Checking, Attempted, Committed, Cancelled, Unknown }
         private sealed class Payment
@@ -25,7 +26,7 @@ namespace BossRush
             internal MultiSceneCore Core;
             internal ItemStatsSystem.Item BodyItem;
             internal string Room, Token;
-            internal int Generation, Handle;
+            internal int Generation, Handle, Beacon;
             internal Phase State;
             internal bool VoteBound, CancelRequested, ReceiptSeen, HostLoadClaimed, Refunding, SourceRetired;
         }
@@ -40,12 +41,14 @@ namespace BossRush
         private readonly Func<bool> live, host;
         private readonly Func<object> service;
         private readonly FieldInfo instance, vote, target, source;
-        private readonly MethodInfo cancel;
-        private FieldInfo requestTarget, requestSource;
+        private readonly MethodInfo cancel, hostVote;
+        private readonly bool nativeTeleporter;
+        private FieldInfo requestTarget, requestSource, travelKind, travelTarget, travelBeacon;
+        private object travelRequest;
         private Harmony harmony;
         private Payment selection;
         private string refusedScene;
-        private bool subscribed, cancelling, ownClick;
+        private bool subscribed, cancelling, ownClick, remoteTeleporterRequest;
 
         internal BossRushCoopMapPaymentCompatibility(Type nativeType, Func<bool> live, Func<bool> host, Func<object> service)
         {
@@ -55,6 +58,14 @@ namespace BossRush
             target = Field("sceneTargetId", typeof(string));
             source = Field("sceneLocationName", typeof(string));
             cancel = Method("CancelVote", Type.EmptyTypes);
+            var args = new[] { typeof(string), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(string), typeof(int) };
+            hostVote = nativeType.GetMethod("Host_BeginSceneVote_Simple", Flags, null, args, null);
+            nativeTeleporter = hostVote != null;
+            if (nativeTeleporter)
+            {
+                if (hostVote.IsStatic || hostVote.ReturnType != typeof(void)) throw new MissingMethodException(nativeType.FullName, hostVote.Name);
+            }
+            else hostVote = Method("Host_BeginSceneVote_Simple", new[] { typeof(string), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(string) });
         }
         private FieldInfo Field(string name, Type type)
         {
@@ -77,7 +88,8 @@ namespace BossRush
             {
                 if (interrupted != null && ReferenceEquals(interrupted.Native, instance.GetValue(null))
                     && ReferenceEquals(interrupted.Service, service())) selection = interrupted;
-                Patch(Method("Host_BeginSceneVote_Simple", new[] { typeof(string), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(string) }), "BeforeVote", "AfterVote");
+                Patch(hostVote, nativeTeleporter ? "BeforeTeleporterVote" : "BeforeVote", "AfterVote");
+                if (nativeTeleporter) InstallTeleporterRequestGate();
                 Patch(Method("Server_BroadcastBeginSceneLoad", Type.EmptyTypes), "BeforeBroadcast", null);
                 Patch(Method("Host_PerformSceneLoad", Type.EmptyTypes), "BeforeHostLoad", null);
                 Patch(cancel, "BeforeCancel", null);
@@ -105,6 +117,23 @@ namespace BossRush
             }
             catch { Dispose(); throw; }
         }
+        private void InstallTeleporterRequestGate()
+        {
+            Type travel = nativeType.Assembly.GetType(nativeType.Namespace + ".TeleporterTravel", true);
+            MethodInfo handle = travel.GetMethod("Handle", Flags);
+            if (handle == null || !handle.IsStatic || handle.ReturnType != typeof(void) || handle.GetParameters().Length != 2)
+                throw new MissingMethodException(travel.FullName, "Handle");
+            Type message = handle.GetParameters()[1].ParameterType;
+            travelKind = message.GetField("Kind", Flags);
+            travelTarget = message.GetField("SceneId", Flags);
+            travelBeacon = message.GetField("BeaconIndex", Flags);
+            if (travelKind == null || !travelKind.FieldType.IsEnum || travelTarget == null || travelTarget.FieldType != typeof(string)
+                || travelBeacon == null || travelBeacon.FieldType != typeof(int)) throw new MissingMemberException(message.FullName, "Kind/SceneId/BeaconIndex");
+            travelRequest = Enum.Parse(travelKind.FieldType, "Request");
+            Type own = typeof(BossRushCoopMapPaymentCompatibility);
+            harmony.Patch(handle, prefix: new HarmonyMethod(own, "BeforeRemoteTeleporterRequest") { priority = Priority.First },
+                finalizer: new HarmonyMethod(own, "AfterRemoteTeleporterRequest"));
+        }
         private void Patch(MethodInfo method, string prefix, string postfix)
         {
             Type own = typeof(BossRushCoopMapPaymentCompatibility);
@@ -125,11 +154,12 @@ namespace BossRush
                 || value.Room != BossRushCoop.RunId || value.Receipt.Asset != BossRushCoop.LocalAssetId
                 || value.Receipt.Slot != Saves.SavesSystem.CurrentSlot
                 || value.Receipt.SceneId != (string)target.GetValue(value.Native)
-                || (string)source.GetValue(value.Native) != "OnPointerClick") return false;
+                || (string)source.GetValue(value.Native) != (nativeTeleporter ? OwnedVoteSource : "OnPointerClick")) return false;
             Scene scene = value.Core.gameObject.scene;
             if (!scene.IsValid() || !scene.isLoaded || scene.handle != value.Handle) return false;
             return !beforeBroadcast || (!SceneLoader.IsSceneLoading && value.Generation == BossRushCoop.SceneGeneration
-                && value.Token == BossRushCoop.SceneToken && value.Receipt.IsCurrent() && (bool)vote.GetValue(value.Native));
+                && value.Token == BossRushCoop.SceneToken && value.Receipt.IsCurrent()
+                && (!nativeTeleporter || value.Receipt.Entry.BeaconIndex == value.Beacon) && (bool)vote.GetValue(value.Native));
         }
 
         internal static bool CanOpenMapSelection()
@@ -154,7 +184,11 @@ namespace BossRush
             if (!owner.HostCurrent(owner.instance.GetValue(null))) return;
             owner.RetireCompleted();
             Payment old = owner.selection;
-            if (old != null && (old.State == Phase.Attempted || old.State == Phase.Committed || old.VoteBound)) return;
+            // Native cancellation keeps VoteBound as historical evidence. An unpaid
+            // cancelled vote must release the UI for a new selection; paid or
+            // uncertain attempts remain protected by CanOpenMapSelection below.
+            if (old != null && old.State != Phase.Cancelled
+                && (old.State == Phase.Attempted || old.State == Phase.Committed || old.VoteBound)) return;
             // A self-owned entry without a valid intent is refused, never made free.
             owner.refusedScene = entry.SceneID;
             if (!CanOpenMapSelection()) return;
@@ -167,7 +201,7 @@ namespace BossRush
             if (!scene.IsValid() || !scene.isLoaded) return;
             owner.selection = new Payment { Receipt = receipt, Native = owner.instance.GetValue(null), Service = owner.service(),
                 Body = body, BodyItem = body.CharacterItem, Core = core, Room = BossRushCoop.RunId,
-                Generation = BossRushCoop.SceneGeneration, Token = BossRushCoop.SceneToken, Handle = scene.handle };
+                Generation = BossRushCoop.SceneGeneration, Token = BossRushCoop.SceneToken, Handle = scene.handle, Beacon = entry.BeaconIndex };
             owner.refusedScene = null;
         }
         internal static bool AllowEntryClick(MapSelectionEntry entry)
@@ -206,6 +240,8 @@ namespace BossRush
             var owner = active;
             if (owner == null || !owner.HostCurrent(owner.instance.GetValue(null))) return true;
             string id = (string)owner.requestTarget.GetValue(__1);
+            string voteSource = (string)owner.requestSource.GetValue(__1);
+            if (voteSource == OwnedVoteSource) return false;
             if ((string)owner.requestSource.GetValue(__1) != "OnPointerClick"
                 || !BossRushMapSelectionHelper.HasCoopOwnedMapTarget(id)) return true;
             Payment value = owner.selection;
@@ -213,6 +249,43 @@ namespace BossRush
             // owned UI selection and already active vote may authorize this target.
             return value != null && value.VoteBound && value.State == Phase.Captured
                 && value.Receipt.SceneId == id && owner.Current(value, true);
+        }
+        private static bool BeforeRemoteTeleporterRequest(object __1, out bool? __state)
+        {
+            __state = null;
+            var owner = active;
+            if (owner == null || !owner.HostCurrent(owner.instance.GetValue(null))
+                || !Equals(owner.travelKind.GetValue(__1), owner.travelRequest)) return true;
+            string id = (string)owner.travelTarget.GetValue(__1);
+            int beacon = (int)owner.travelBeacon.GetValue(__1);
+            if (BossRushMapSelectionHelper.HasCoopOwnedMapTarget(id, beacon < 0 ? (int?)null : beacon)) return false;
+            __state = owner.remoteTeleporterRequest;
+            owner.remoteTeleporterRequest = true;
+            return true;
+        }
+        private static void AfterRemoteTeleporterRequest(bool? __state)
+        {
+            if (active != null && __state.HasValue) active.remoteTeleporterRequest = __state.Value;
+        }
+        private static bool BeforeTeleporterVote(object __instance, string __0, ref string __5, int __6)
+        {
+            var owner = active;
+            if (owner == null) return true;
+            if (__5 == OwnedVoteSource) return false;
+            if (__5 == "OnPointerClick" && owner.remoteTeleporterRequest)
+            {
+                if (!(bool)owner.vote.GetValue(__instance)) owner.ClearSelectionForOtherVote();
+                return true;
+            }
+            if (!BeforeVote(__instance, __0, __5)) return false;
+            Payment value = owner.selection;
+            if (__5 != "OnPointerClick" || !owner.ownClick || value == null || value.Receipt.SceneId != __0) return true;
+            if (!owner.HostCurrent(__instance) || value.Beacon != __6 || !value.Receipt.IsCurrent()
+                || value.Receipt.Entry.BeaconIndex != value.Beacon) return false;
+            // This entry has one host-owned ticket. Use the native ordinary scene vote;
+            // the native teleporter flow would independently charge every participant.
+            __5 = OwnedVoteSource;
+            return true;
         }
         private static bool BeforeVote(object __instance, string __0, string __5)
         {
@@ -224,11 +297,15 @@ namespace BossRush
             if (__5 != "OnPointerClick" || !owner.ownClick || (value == null || value.Receipt.SceneId != __0))
             {
                 if (__5 == "OnPointerClick" && owner.refusedScene == __0) return false;
-                if (value != null && value.State == Phase.Committed && !SourceRetired(value)) Retain(value);
-                owner.CancelSelection(); owner.selection = null; owner.refusedScene = null;
+                owner.ClearSelectionForOtherVote();
                 return true;
             }
             return value.State == Phase.Captured && value.Receipt.IsCurrent();
+        }
+        private void ClearSelectionForOtherVote()
+        {
+            if (selection != null && selection.State == Phase.Committed && !SourceRetired(selection)) Retain(selection);
+            CancelSelection(); selection = null; refusedScene = null; ownClick = false;
         }
         private static void AfterVote(object __instance)
         {

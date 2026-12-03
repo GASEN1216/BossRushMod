@@ -114,6 +114,7 @@ namespace BossRush
             RememberCoopZombieWallet();
             coopZombieProjectionRoom = null;
             coopZombieAdmissionPending = false;
+            coopZombieAdmissionCommit = null;
             pendingEntry = false;
             ZombieModeMapSelectionHelper.ClearPendingZombieEntry();
             owner.CleanupZombieModeForRuntimeModule((runState.ExtractionSuccessHandled || runState.CombatPhase == ZombieModeCombatPhase.SuccessExit) ? ZombieModeFailureReason.SuccessfulExtraction : ZombieModeFailureReason.Unknown);
@@ -226,6 +227,8 @@ namespace BossRush
         private int coopZombieLocalRun, coopZombieLocalRewardWave = -1, coopZombieCompletedRewardWave = -1;
         private int coopZombieExtractionUiWave = -1;
         private bool coopZombieAdmissionPending, coopZombieStarterChosen, coopZombiePersonalDeath, coopZombieExtractionPending;
+        private Action coopZombieAdmissionCommit;
+        private float coopZombieAdmissionRetryAt;
         private CharacterMainControl coopZombieCommandPlayer;
         private long coopZombieReceiptSequence;
         private readonly Dictionary<string, ZombieModeTemporaryRealNpcRecord> coopZombieRealNpcs = new Dictionary<string, ZombieModeTemporaryRealNpcRecord>();
@@ -269,12 +272,16 @@ namespace BossRush
             coopZombieConfirmedStarter = null;
             coopZombieStarterGranted = false; coopZombieSkipped.Clear(); coopZombieSkippedAssets.Clear(); coopZombieSkipQueued.Clear();
             coopZombieStarterChosen = coopZombiePersonalDeath = coopZombieExtractionPending = false;
+            coopZombieAdmissionCommit = null;
             coopZombieLocalRewardWave = coopZombieCompletedRewardWave = -1;
             coopZombieExtractionUiWave = -1;
         }
 
         private void CleanupCoopZombie()
         {
+            coopZombieAdmissionCommit = null;
+            coopZombieAdmissionPending = false;
+            coopZombieEntrySequence++;
             CleanupCoopZombieKillRewards();
             CleanupCoopZombieZoneEffects();
             CleanupCoopZombieDropClaims();
@@ -343,6 +350,12 @@ namespace BossRush
             RememberCoopZombieWallet();
             TickCoopZombieRefunds();
             coopZombieWorld.Tick(unscaledDeltaTime);
+            if (coopZombieAdmissionCommit != null)
+            {
+                Action commit = coopZombieAdmissionCommit;
+                coopZombieAdmissionCommit = null;
+                commit();
+            }
             coopZombiePersonal.Tick(unscaledDeltaTime);
             TickCoopZombieKillRewards(unscaledDeltaTime);
             TickCoopZombieZoneEffects(unscaledDeltaTime);
@@ -427,6 +440,7 @@ namespace BossRush
             if (coopZombieLocalRun == run || runState.RunId == run)
             {
                 if (coopZombieStarterGranted) return false;
+                coopZombieAdmissionCommit = null;
                 if (!IsCoopZombieLocalAssetCurrent())
                 {
                     QueueCoopZombieWrongAssetRefund();
@@ -593,6 +607,7 @@ namespace BossRush
                 if (coopZombieLocalRun > 0)
                 {
                     coopZombieAdmissionPending = false;
+                    coopZombieAdmissionCommit = null;
                     RefundZombieModeInvitationIfNeeded(); RefundZombieModeCashIfNeeded();
                     owner.CleanupZombieModeForRuntimeModule((runState.ExtractionSuccessHandled || runState.CombatPhase == ZombieModeCombatPhase.SuccessExit) ? ZombieModeFailureReason.SuccessfulExtraction : ZombieModeFailureReason.Unknown);
                     coopZombieLocalRun = 0; coopZombieTerminals.Clear(); coopZombieRealNpcs.Clear();
@@ -606,35 +621,90 @@ namespace BossRush
             if (!ApplyCoopZombieAdmissionState(state.Run, state.StarterReady, state.Skipped)) return;
             if (coopZombieLocalRun != state.Run && coopZombieDeclinedRun != state.Run && !coopZombieAdmissionPending)
             {
+                if (Time.unscaledTime < coopZombieAdmissionRetryAt || !IsCoopZombiePersonalEntryReady()) return;
                 coopZombieAdmissionPending = true;
                 ResetCoopZombieRun(state.Run);
                 string admissionAsset = coopZombieLocalAsset;
                 string admissionRoom = BossRushCoop.RunId, admissionToken = BossRushCoop.SceneToken;
+                var admissionCore = Duckov.Scenes.MultiSceneCore.Instance;
+                CharacterMainControl admissionPlayer = CharacterMainControl.Main;
+                var admissionCharacterItem = admissionPlayer.CharacterItem;
                 runState.ResetForNewRun(state.Run, scene.buildIndex, scene.name);
                 runState.MapProfile = BuildZombieModeMapProfile(scene.buildIndex, scene.name);
                 runState.LifecyclePhase = ZombieModeLifecyclePhase.SelectingMap;
                 coopZombieEntrySequence++;
+                int admissionSequence = coopZombieEntrySequence;
                 entryTransaction.Reset();
-                ShowZombieModeCashInvestmentPrompt(delegate
+                Action commitAdmission = null;
+                commitAdmission = delegate
                 {
                     if (!BossRushCoop.IsClient || BossRushCoop.RunId != admissionRoom || BossRushCoop.SceneToken != admissionToken
-                        || BossRushCoop.LocalAssetId != admissionAsset || coopZombieLocalRun != state.Run || runState.RunId != state.Run
-                        || !coopZombieAdmissionPending || runState.LifecyclePhase != ZombieModeLifecyclePhase.SelectingMap) return;
+                        || BossRushCoop.LocalAssetId != admissionAsset || admissionSequence != coopZombieEntrySequence
+                        || coopZombieLocalRun != state.Run || runState.RunId != state.Run || !coopZombieAdmissionPending
+                        || runState.LifecyclePhase != ZombieModeLifecyclePhase.SelectingMap) return;
+                    if (!BossRushCoop.HasBoundScene || !scene.isLoaded || SceneManager.GetActiveScene().handle != scene.handle
+                        || !ReferenceEquals(admissionCore, Duckov.Scenes.MultiSceneCore.Instance)
+                        || admissionPlayer == null || admissionPlayer.CharacterItem != admissionCharacterItem
+                        || CharacterMainControl.Main != null && CharacterMainControl.Main != admissionPlayer)
+                    {
+                        coopZombieAdmissionCommit = null;
+                        coopZombieAdmissionPending = false;
+                        coopZombieDeclinedRun = state.Run;
+                        SendCoopZombieCommand("decline");
+                        return;
+                    }
+                    // 只延后尚未收费的确认；付费、转存或发信标一旦开始就沿原事务成功/失败收尾。
+                    if (!IsCoopZombiePersonalEntryReady()) { coopZombieAdmissionCommit = commitAdmission; return; }
+                    coopZombieAdmissionCommit = null;
                     ZombieModeFailureReason reason;
                     if (!TryRunZombieModePrechecks(out reason) || !CommitZombieModeEntryResourcesShell(out reason))
                     { RefundZombieModeInvitationIfNeeded(); RefundZombieModeCashIfNeeded(); coopZombieAdmissionPending = false; coopZombieDeclinedRun = state.Run; SendCoopZombieCommand("decline"); return; }
                     runState.LifecyclePhase = ZombieModeLifecyclePhase.InitializingRun;
                     runState.PurificationPoints = (int)Math.Min(int.MaxValue, runState.ConfirmedCashInvested / ZombieModeTuning.CashToPurificationRatio);
-                    if (!InitializeCoopZombiePersonalRun(state.Run))
-                    { RefundZombieModeInvitationIfNeeded(); RefundZombieModeCashIfNeeded(); coopZombieAdmissionPending = false; coopZombieDeclinedRun = state.Run; SendCoopZombieCommand("decline"); return; }
+                    bool initialized = false;
+                    try { initialized = InitializeCoopZombiePersonalRun(state.Run); }
+                    catch (Exception e)
+                    {
+                        ModBehaviour.CriticalLog("coop-zombie-entry-init", "[BossRush Coop] 尸潮个人入场初始化失败，本局取消: " + e.Message);
+                    }
+                    if (!initialized)
+                    {
+                        // 已经开始个人事务，沿原 owner 回滚转存、退款并清理 Run-only，不能重放收费或发信标。
+                        coopZombieEntrySequence++;
+                        coopZombieAdmissionCommit = null;
+                        coopZombieAdmissionPending = false;
+                        coopZombieDeclinedRun = state.Run;
+                        try { SendCoopZombieCommand("decline"); }
+                        finally { owner.CleanupZombieModeForRuntimeModule(ZombieModeFailureReason.InitializationFailed); }
+                        return;
+                    }
                     coopZombieAdmissionPending = false;
-                }, delegate
+                };
+                try
                 {
-                    if (!BossRushCoop.IsClient || BossRushCoop.RunId != admissionRoom || BossRushCoop.SceneToken != admissionToken
-                        || BossRushCoop.LocalAssetId != admissionAsset || coopZombieLocalRun != state.Run || runState.RunId != state.Run
-                        || !coopZombieAdmissionPending || runState.LifecyclePhase != ZombieModeLifecyclePhase.SelectingMap) return;
-                    coopZombieAdmissionPending = false; coopZombieDeclinedRun = state.Run; SendCoopZombieCommand("decline");
-                });
+                    ShowZombieModeCashInvestmentPrompt(commitAdmission, delegate
+                    {
+                        if (!BossRushCoop.IsClient || BossRushCoop.RunId != admissionRoom || BossRushCoop.SceneToken != admissionToken
+                            || BossRushCoop.LocalAssetId != admissionAsset || admissionSequence != coopZombieEntrySequence
+                            || coopZombieLocalRun != state.Run || runState.RunId != state.Run || !coopZombieAdmissionPending
+                            || runState.LifecyclePhase != ZombieModeLifecyclePhase.SelectingMap) return;
+                        coopZombieAdmissionCommit = null;
+                        coopZombieAdmissionPending = false; coopZombieDeclinedRun = state.Run; SendCoopZombieCommand("decline");
+                    });
+                    coopZombieAdmissionRetryAt = 0f;
+                }
+                catch (Exception e)
+                {
+                    // 尚未收费，允许下一份同局快照重建弹窗；旧半成品的回调永久失效。
+                    coopZombieEntrySequence++;
+                    coopZombieAdmissionCommit = null;
+                    coopZombieAdmissionPending = false;
+                    coopZombieLocalRun = 0;
+                    runState.LifecyclePhase = ZombieModeLifecyclePhase.None;
+                    coopZombieAdmissionRetryAt = Time.unscaledTime + 1f;
+                    ModBehaviour.CriticalLog("coop-zombie-entry-ui", "[BossRush Coop] 尸潮个人入场界面创建失败，将重试: " + e.Message);
+                    return;
+                }
             }
             if (coopZombieDeclinedRun == state.Run) return;
             if (coopZombieAdmissionPending || runState.RunId != state.Run) return;
@@ -781,6 +851,13 @@ namespace BossRush
             runState.LifecyclePhase = ZombieModeLifecyclePhase.WaitingStarterChoice;
             ShowZombieModeStarterChoice(run);
             return true;
+        }
+
+        private static bool IsCoopZombiePersonalEntryReady()
+        {
+            CharacterMainControl local = CharacterMainControl.Main;
+            return local != null && local.Health != null && !local.Health.IsDead
+                && local.CharacterItem != null && local.CharacterItem.Inventory != null && local.CharacterItem.Slots != null;
         }
 
         internal static bool RequestCoopZombieMapEntry(int mapIndex)

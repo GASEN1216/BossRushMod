@@ -65,6 +65,12 @@ namespace BossRush
     using UnityEngine;
     public enum Teams { player, wolf, bear, scav, usec }
     public sealed class EnemyPresetInfo { public string name, displayName; public int team; public float baseHealth; }
+    // 花冠专用 owner 的完整身份检测由 EclipseBloomRuntime 覆盖；这里仅作内容边界。
+    internal static class EclipseBloomPoolAdapter
+    {
+        internal const string NameKey = "BossRush_EclipseBloom_Name";
+        internal static bool IsPreset(EnemyPresetInfo preset) { return preset != null && preset.name == NameKey; }
+    }
     public sealed class CharacterMainControl : Object
     {
         public static CharacterMainControl Main;
@@ -124,5 +130,15 @@ namespace BossRush
         public static Vector3 FindNearestSafeSpawnPoint(IList<Vector3> points,Vector3 player)
         { Calls.Add("safe:"+points.Count+":"+player.x); return points.Count>0 ? points[points.Count-1] : Vector3.zero; }
         public static Vector3 SnapToGround(Vector3 point) { Calls.Add("ground:"+point.x); return point; }
+    }
+}
+
+namespace BossRush
+{
+    // 冠军目录身份是边界替身；完整池入口由 SandstormChampionPool 直接链接验证。
+    internal static class SandstormChampionPoolAdapter
+    {
+        internal const string NameKey = "BossRush_Campaign_FinalBoss_Name";
+        internal static bool IsPreset(EnemyPresetInfo preset) { return preset != null && preset.name == NameKey; }
     }
 }

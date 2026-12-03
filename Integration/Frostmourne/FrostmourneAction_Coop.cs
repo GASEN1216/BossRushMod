@@ -27,13 +27,33 @@ namespace BossRush
             if (coopSummonRejected) { lastEndTime = -999f; isCoolingDown = false; }
         }
 
-        protected override void OnAbilityStop()
+        /// <summary>
+        /// 获取当前仍然存活的召唤亡灵数量
+        /// </summary>
+        internal static int GetActiveSummonedZombieCount()
         {
-            activeSpawnRequestId++;
-            spawningStarted = false;
-            spawningComplete = false;
+            if (BossRushCoop.IsClient) return BossRushCoopContentRuntimeModule.LocalSummonCount(2);
+            CleanupDeadZombies();
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player != null)
+            {
+                RefreshSummonedZombieFollowerSlots(player);
+            }
+            return GetCountForOwner(player);
         }
 
+        internal static int GetCountForOwner(CharacterMainControl player)
+        {
+            BossRushCoopContentRuntimeModule.PruneSummonOwners();
+            CleanupDeadZombies();
+            int count = 0;
+            foreach (CharacterMainControl zombie in summonedZombies)
+            {
+                CharacterMainControl summoner;
+                if (summonOwners.TryGetValue(zombie, out summoner) && summoner == player && BossRushCoopContentRuntimeModule.IsSummonOwnedBy(zombie, player)) count++;
+            }
+            return count;
+        }
         internal static bool TryGetSummonOwner(CharacterMainControl summoned, out CharacterMainControl owner)
         {
             owner = null;

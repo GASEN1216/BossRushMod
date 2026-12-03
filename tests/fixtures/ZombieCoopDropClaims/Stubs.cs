@@ -168,6 +168,7 @@ namespace BossRush
         internal EscapeFromDuckovCoopMod.ItemNet NetworkItems=new EscapeFromDuckovCoopMod.ItemNet();
         internal EscapeFromDuckovCoopMod.DropSyncRegistry NativeDrops=new EscapeFromDuckovCoopMod.DropSyncRegistry();
         internal readonly List<Item> SpawnedItems=new List<Item>();
+        internal readonly List<EscapeFromDuckovCoopMod.ItemSpawnRpc> NativeSpawnPackets=new List<EscapeFromDuckovCoopMod.ItemSpawnRpc>();
         internal readonly Dictionary<string,List<Action<BossRushCoopMessage>>> Handlers=new Dictionary<string,List<Action<BossRushCoopMessage>>>();
         internal readonly Dictionary<Item,Dictionary<string,string>> Snapshots=new Dictionary<Item,Dictionary<string,string>>();
         internal Action<Item,Dictionary<string,string>> SnapshotRequest;

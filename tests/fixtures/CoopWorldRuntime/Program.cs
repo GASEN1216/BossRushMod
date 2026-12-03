@@ -89,7 +89,74 @@ internal static class Program
         BossRushCoop.IsHost=true;BossRushCoop.HasBoundScene=false;BossRushCoop.WorldPackets.Clear();Time.unscaledTime+=1;sender.Tick();
         Check(BossRushCoop.WorldPackets.Count==0,"host does not publish half-loaded scene containers");
         BossRushCoop.HasBoundScene=true;Time.unscaledTime+=1;sender.Tick();Check(BossRushCoop.WorldPackets.Count>0,"host resumes snapshots when actual scene binds");
+        ReplicaVisibility();
         Console.WriteLine("CoopWorldRuntime: "+checks+" PASS");
+    }
+    private static void ReplicaVisibility()
+    {
+        var scene = new UnityEngine.SceneManagement.Scene { name = "arena", handle = 105, isLoaded = true };
+        UnityEngine.SceneManagement.SceneManager.Scenes[scene.name] = scene;
+        var hostNative = new BossRushCoopTransport();
+        var guestNative = new BossRushCoopTransport();
+        var host = new BossRushCoopWorldLoot(hostNative);
+        var guest = new BossRushCoopWorldLoot(guestNative);
+        var hidden = Box(10, hostNative);
+        var visible = Box(20, hostNative);
+        var authored = Box(30, hostNative);
+        var hiddenRenderer = new Renderer();
+        var authoredRenderer = new Renderer();
+        hidden.gameObject.Components.Add(hiddenRenderer);
+        visible.gameObject.Components.Add(new Renderer());
+        visible.gameObject.Components.Add(new Renderer { enabled = false });
+        authored.gameObject.Components.Add(authoredRenderer);
+        hidden.gameObject.scene = visible.gameObject.scene = authored.gameObject.scene = scene;
+        hidden.Inventory.SetCapacity(12);
+        hidden.needInspect = true;
+        Check(host.Register(hidden) && host.Register(visible) && host.Register(authored), "host registers authored and ordinary boxes");
+        hiddenRenderer.enabled = authoredRenderer.enabled = false;
+        var localAuthored = Box(30, guestNative);
+        var localRenderer = new Renderer();
+        localAuthored.gameObject.Components.Add(localRenderer);
+        localAuthored.gameObject.scene = scene;
+        BossRushCoop.IsHost = false;
+        Check(guest.Register(localAuthored), "late-authored fixture has its own local box");
+        BossRushCoop.IsHost = true;
+        BossRushCoop.WorldPackets.Clear(); Time.unscaledTime += 1; host.Tick();
+        string[] packets = BossRushCoop.WorldPackets.ToArray();
+        Check(hidden.RendererScans == 1 && visible.RendererScans == 1, "first stable host snapshot samples renderer state once after the authored builder");
+        Time.unscaledTime += 1; host.Tick();
+        Check(hidden.RendererScans == 1 && visible.RendererScans == 1, "later host ticks use cached render state");
+        GameplayDataSettings.Prefabs = new GameplayDataSettings.PrefabSet { LootBoxPrefab = new InteractableLootbox() };
+        UnityEngine.Object.CloneLootBox = prefab =>
+        {
+            var clone = new InteractableLootbox();
+            clone.gameObject.Components.Add(new Renderer());
+            clone.gameObject.Components.Add(new Collider());
+            clone.gameObject.Components.Add(new LootBoxLoader());
+            return clone;
+        };
+        try
+        {
+            BossRushCoop.IsHost = false;
+            foreach (string packet in packets) guest.Receive(packet);
+            Time.unscaledTime += 1; guest.Tick();
+            Time.unscaledTime += 3; guest.Tick();
+            var hiddenShell = guestNative.Positions[guestNative.Key(hidden)].Box;
+            var visibleShell = guestNative.Positions[guestNative.Key(visible)].Box;
+            Check(!hiddenShell.GetComponent<Renderer>().enabled && hiddenShell.GetComponent<Collider>().enabled
+                && hiddenShell.gameObject.activeInHierarchy && hiddenShell.Inventory.Capacity == 12 && hiddenShell.Inventory.NeedInspection
+                && hiddenShell.GetComponent<LootBoxLoader>() == null, "hidden shell retains active collider, inventory, inspection and native registration");
+            Check(visibleShell.GetComponent<Renderer>().enabled && visibleShell.RendererScans == 0, "a host box with any visible renderer preserves the normal fallback appearance");
+            Check(localRenderer.enabled && localAuthored.RendererScans == 0, "snapshot does not alter a real local authored box renderer");
+            Time.unscaledTime += 1; guest.Tick();
+            Check(hiddenShell.RendererScans == 1, "owned shell renderers are changed only at creation");
+            BossRushCoop.WorldPackets.Clear(); host.PublishLegacyBox(); guest.Receive(BossRushCoop.WorldPackets[0]);
+            Time.unscaledTime += 1; guest.Tick(); Time.unscaledTime += 3; guest.Tick();
+            var legacy = Box(40, guestNative);
+            var legacyShell = guestNative.Positions[guestNative.Key(legacy)].Box;
+            Check(legacyShell.GetComponent<Renderer>().enabled && legacyShell.RendererScans == 0, "old snapshot without visibility field preserves its normal shell renderer");
+        }
+        finally { UnityEngine.Object.CloneLootBox = null; GameplayDataSettings.Prefabs = null; host.Reset(); guest.Reset(); }
     }
     [Serializable]private class Input{public string lease;public int generation;public long sequence;public Vector3 move,aim;public bool ads;}
 }

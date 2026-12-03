@@ -59,6 +59,13 @@ namespace BossRush
             CreateActionButton(rowModeH.transform, font,
                 L10n.T("鸭王杯逐项认证（选人页）", "Duck Cup certification (fighter selection)"),
                 BossRushUIColors.SurfaceRaised, StartModeHCertificationFromF3);
+            // 潮闸镇演练：人在潮闸镇里按，一次跑完全部能自动看的检查，最后还原这一趟（F3GameplayValidationTidegateDrill.cs）。
+            CreateActionButton(rowModeH.transform, font, L10n.T("潮闸镇演练（镇内一次跑完，会改状态）", "Tidegate drill (all-in-one, changes state)"),
+                BossRushUIColors.Warning, StartTidegateDrillFromF3);
+            // 末班编组站演练：人在编组站里按，一次跑完能自动看的检查（会快进班次），最后还原（F3GameplayValidationLastShiftDrill.cs）。
+            GameObject rowLastShift = CreateF3Row(section.transform);
+            CreateActionButton(rowLastShift.transform, font, L10n.T("末班编组站演练（站内一次跑完，会改状态）", "Last Shift Yard drill (all-in-one, changes state)"),
+                BossRushUIColors.Warning, StartLastShiftDrillFromF3);
 #endif
 
             GameObject row3 = CreateF3Row(section.transform);
@@ -117,6 +124,22 @@ namespace BossRush
         {
             string reason;
             if (F3GameplayValidationRunner.TryStartSkyIslandDrill(this, out reason)) { HideF3DebugCheatMenu(); return; }
+            SetF3DebugCheatStatus(reason, true);
+            RefreshF3GameplayValidationStatus();
+        }
+
+        private void StartTidegateDrillFromF3()
+        {
+            string reason;
+            if (F3GameplayValidationRunner.TryStartTidegateDrill(this, out reason)) { HideF3DebugCheatMenu(); return; }
+            SetF3DebugCheatStatus(reason, true);
+            RefreshF3GameplayValidationStatus();
+        }
+
+        private void StartLastShiftDrillFromF3()
+        {
+            string reason;
+            if (F3GameplayValidationRunner.TryStartLastShiftDrill(this, out reason)) { HideF3DebugCheatMenu(); return; }
             SetF3DebugCheatStatus(reason, true);
             RefreshF3GameplayValidationStatus();
         }
@@ -362,7 +385,7 @@ namespace BossRush
                     reason = "测试档标记回读不一致";
                     return false;
                 }
-                SavesSystem.SaveFile(false);
+                BossRushSaveFileThrottle.RunSaveFile(() => SavesSystem.SaveFile(false));
                 reason = "当前槽已标记为专用验收测试档（槽位 " + SavesSystem.CurrentSlot + "）";
                 _status = reason;
                 return true;
@@ -446,6 +469,8 @@ namespace BossRush
             // 只在岛内跑、跑完把人留在岛上（见 F3GameplayValidationSkyIsland.cs）。
             if (_host.GetComponent<SkyIslandSession>() != null)
             { reason = "岛内请改用「天空岛验收（岛内）」按钮；完整验收必须先退出天空岛"; return false; }
+            if (_host.GetComponent<TidegateSession>() != null) { reason = "完整验收必须先退出潮闸镇"; return false; }
+            if (_host.GetComponent<LastShiftSession>() != null) { reason = "完整验收必须先退出末班编组站"; return false; }
             if (!IsBaseScene()) { reason = "必须从基地场景启动"; return false; }
             if (!IsDedicatedCurrentSlot()) { reason = "当前槽不是专用测试档，请先点击标记按钮"; return false; }
             if (SavesSystem.IsSaving) { reason = "存档系统正忙"; return false; }
@@ -829,7 +854,7 @@ namespace BossRush
             {
                 PetNestSaveCoordinator.RequestFlush();
                 DailyReportSaveCoordinator.RequestFlush();
-                SavesSystem.SaveFile(false);
+                BossRushSaveFileThrottle.RunSaveFile(() => SavesSystem.SaveFile(false));
                 bool marker = IsDedicatedCurrentSlot();
                 bool campaign = CampaignContentCatalog.Source == "Json";
                 metrics = "dedicated_marker=" + marker + ",campaign_json=" + campaign;
@@ -973,7 +998,7 @@ namespace BossRush
                 string marker = _runId + "|" + DateTime.UtcNow.Ticks;
                 SavesSystem.Save<string>(RunMarkerKey, marker);
                 if (!string.Equals(SavesSystem.Load<string>(RunMarkerKey), marker, StringComparison.Ordinal)) return false;
-                SavesSystem.SaveFile(false);
+                BossRushSaveFileThrottle.RunSaveFile(() => SavesSystem.SaveFile(false));
                 return true;
             }
             catch { return false; }
@@ -984,7 +1009,7 @@ namespace BossRush
             try
             {
                 SavesSystem.Save<string>(RunMarkerKey, string.Empty);
-                SavesSystem.SaveFile(false);
+                BossRushSaveFileThrottle.RunSaveFile(() => SavesSystem.SaveFile(false));
             }
             catch (Exception e) { ModBehaviour.DevLog("[Validation] 清除运行标记失败: " + e.Message); }
         }

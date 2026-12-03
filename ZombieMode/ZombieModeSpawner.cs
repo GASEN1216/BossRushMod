@@ -551,13 +551,20 @@ namespace BossRush
             }
 
             int activeOrPending = runState.LivingNormalZombieCount + runState.PendingNormalZombieSpawns;
-            if (activeOrPending >= ZombieModeTuning.MaxNormalZombieCount)
+            if (activeOrPending >= GetZombieModeNormalZombiePopulationLimit())
             {
                 return false;
             }
 
             runState.PendingNormalZombieSpawns++;
             return true;
+        }
+
+        private static int GetZombieModeNormalZombiePopulationLimit()
+        {
+            return BossRushCoop.IsConnected
+                ? ZombieModeTuning.CoopMaxNormalZombieCount
+                : ZombieModeTuning.MaxNormalZombieCount;
         }
 
         private void ReleaseZombieModeNormalSpawnSlot(int runId)

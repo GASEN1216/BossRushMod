@@ -37,7 +37,7 @@ def main(out):
         'private enum BossRushEntryFlowSource',
         'public static void MarkEntryFlowFromMapSelectionUi(BossRushPendingEntryKind kind)',
         'public static void MarkEntryFlowFromDirectTeleport(BossRushPendingEntryKind kind)',
-        'public static void MarkTargetSceneLoadStarted()', 'internal static bool HasCoopOwnedMapTarget(string sceneId)', 'internal static void CaptureModeHPayment(Cost cost)',
+        'public static void MarkTargetSceneLoadStarted()', 'internal static bool HasCoopOwnedMapTarget(', 'internal static void CaptureModeHPayment(Cost cost)',
         'internal static void NotePaidCost(Cost cost)', 'public static bool HasPendingPrepaidTicket()',
         'public static bool HasPendingModeHEntryIntent()', 'public static int FreezeModeHEntryIntent(',
         'public static void ClearPendingEntryFlowState()', 'public static void ClearPendingMapEntry()',
@@ -71,7 +71,7 @@ def main(out):
         sources.append(ROOT / rel)
     workshop = Path(os.environ.get('BOSSRUSH_COOP_WORKSHOP_PATH', 'D:/software/steam/steamapps/workshop/content/3167020/3591341282'))
     game = Path(os.environ.get('BOSSRUSH_GAME_MANAGED', 'D:/software/steam/steamapps/common/Escape from Duckov/Duckov_Data/Managed'))
-    dependency = workshop.parent / '3591339491'
+    dependency = Path(os.environ.get('BOSSRUSH_COOP_DEPENDENCY_PATH', str(workshop.parent / '3591339491')))
     harmony = Path(os.environ.get('BOSSRUSH_HARMONY_DLL', str(workshop.parent / '3588386576/0Harmony.dll')))
     if os.name != 'nt' or not harmony.is_file() or not (workshop / 'EscapeFromDuckovCoopMod.dll').is_file():
         raise SystemExit('Requires Windows and actual installed COOP/game/Harmony; no stub-only PASS.')
@@ -80,6 +80,11 @@ def main(out):
     compiler = Path('C:/Program Files/dotnet/sdk/8.0.302/Roslyn/bincore/csc.dll')
     target = fresh / 'CoopMapPayment.exe'
     args = ['/nologo', '/target:exe', '/langversion:7.3', '/optimize-', '/nostdlib+', '/out:"' + str(target) + '"', '/r:"' + str(harmony) + '"']
+    version_line = next((line for line in (workshop / 'info.ini').read_text(encoding='utf-8-sig').splitlines()
+        if line.startswith('version = ')), '')
+    version = tuple(int(part) for part in version_line.removeprefix('version = ').split('-')[0].split('.') if part.isdecimal())
+    if version >= (1, 4):
+        args.append('/define:NATIVE_TELEPORTER')
     args += ['/r:"' + str(framework / name) + '"' for name in ('mscorlib.dll', 'System.dll', 'System.Core.dll')]
     args += ['"' + str(path) + '"' for path in sources]
     response = fresh / 'compile.rsp'

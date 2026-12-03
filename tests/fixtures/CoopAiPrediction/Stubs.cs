@@ -104,6 +104,8 @@ namespace BossRush
     internal sealed class SandstormTornado:UnityEngine.Component { internal static SandstormTornado Spawn(object owner,UnityEngine.Vector3 p,bool variant,bool replica) { CoopAiPredictionFxCounters.Spawned++;return new SandstormTornado {gameObject=new UnityEngine.GameObject()}; } }
     internal sealed class SandstormChampionBody:UnityEngine.Component { internal static SandstormChampionBody Attach(CharacterMainControl character,float scale,bool minion) {return new SandstormChampionBody {gameObject=new UnityEngine.GameObject()};}internal void ReadCoopState(BossRushCoopBossState state) {} }
     internal static class ModeGRuntimeGates { internal static bool IsModeGStagingBarrierActive;internal static bool IsModeGStagingHealthBlocked(Health health) { return false; } }
+    // 场景设施的致死判定由 TidegateHazardFatality 单独链接验证；本夹具只隔离未处于该设施的 AI 预测链。
+    internal static class TidegateHazards { internal static bool IsResolving(Health health) { return false; } internal static bool TryEnterImpact() { return true; } }
     internal static class ReverseScaleAbilityManager { internal static bool IsPostTriggerInvincible(Health h) { return false; }internal static bool TryPrepareLethalProtectionDuringHurt(Health h) { return false; } }
     internal sealed class ReverseScaleConfig { internal static readonly ReverseScaleConfig Instance=new ReverseScaleConfig();internal float TriggerHealthThreshold=1f; }
     internal sealed class DragonKingAbilityController { internal bool ShouldClampLethalHealthDuringHurt() { return false; } }

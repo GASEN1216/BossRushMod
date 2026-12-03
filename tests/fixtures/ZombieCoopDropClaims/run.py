@@ -69,6 +69,11 @@ def main(out):
     compiler = sorted(Path('C:/Program Files/dotnet/sdk').glob('*/Roslyn/bincore/csc.dll'))[-1]
     target = fresh / 'ZombieCoopDropClaims.exe'
     args = ['/nologo', '/target:exe', '/langversion:7.3', '/optimize-', '/nostdlib+', '/out:"' + str(target) + '"', '/r:"' + str(harmony) + '"']
+    native_bytes = native.read_bytes()
+    if b'\0CoopPeer\0' in native_bytes:
+        args.append('/define:COOP_PEER')
+    if b'\0Server_RegisterDrop\0' in native_bytes:
+        args.append('/define:NATIVE_DROP_REGISTRATION')
     args += ['/r:"' + str(framework / name) + '"' for name in ('mscorlib.dll', 'System.dll', 'System.Core.dll')]
     args += ['"' + str(path) + '"' for path in sources]
     response = fresh / 'compile.rsp'

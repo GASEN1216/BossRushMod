@@ -10,6 +10,7 @@ internal static class Program
     {
         BossRushCoop.IsConnected = false; BossRushCoop.Players.Clear();
         Probe.Trace.Clear(); Assert(Probe.Yields.Count==0,"Previous asynchronous wait must be drained");
+        Assert(Probe.Background.All(task=>task.IsCompletedSuccessfully),"Background pressure batches must complete without fault"); Probe.Background.Clear();
         UnityEngine.AI.NavMesh.Reset(); AstarPath.active=null;
         CharacterMainControl.Main=new CharacterMainControl("player") { Team=Teams.player, IsMainCharacter=true };
         host=new ModBehaviour(); state=new ZombieModeRunState(); return new ZombieModeRuntimeModule(host,state);
@@ -263,5 +264,88 @@ internal static class Program
         module.Clock=101;UnityEngine.Time.frameCount++;module.TickZombieModeBossController(.1f);
         Assert(queries==2,"Stuck Boss retries the real search when the one-second backoff expires");
     }
-    public static void Main() { NormalOrder(); CoopTeamFallback(); GateAndSlot(); PauseRetry(); BossOrder(); NavigationAndPoison(); BossSpawnNearPlayer(); CompanionIsolationAndKills(); CoopInitializationNavigation(); NearestScanAndAnchor(); CoopBossTargetAndBackoff(); Console.WriteLine("PASS ZombieModeSpawnRuntime"); }
+    private static void EnableCoop(ZombieModeRuntimeModule module)
+    {
+        BossRushCoop.IsConnected=true; BossRushCoop.IsHost=true;
+        var local=new BossRushCoopPlayer { Id="local",Character=CharacterMainControl.Main };
+        BossRushCoop.Players.Add(local); module.Admit(local);
+        module.VirtualSpawnAvailable=true; module.VirtualSpawnPosition=new Vector3(25,0,0);
+    }
+    private static void CoopPressureBudgets()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state);
+        for(int wave=1;wave<=100;wave++)
+        {
+            state.CurrentWave=wave; state.CurrentWaveKillTarget=1000;
+            BossRushCoop.IsConnected=false;
+            int originalPressure=ZombieModeRuntimeModule.GetZombieModeWavePressureTarget(wave),killTarget=module.KillTarget;
+            int bosses=ZombieModeRuntimeModule.GetZombieModeBossCountForWave(wave);
+            BossRushCoop.IsConnected=true;
+            int pressure=ZombieModeRuntimeModule.GetZombieModeWavePressureTarget(wave);
+            Assert(pressure==Math.Min(48,(int)Math.Ceiling(originalPressure*0.65f)),"Coop pressure must use the fixed production curve through wave 100");
+            Assert(module.Pressure<=48&&module.BatchSize<=2&&module.SpawnInterval>=1f,"Coop simultaneous population, batch and cadence must all respect their budgets");
+            Assert(module.KillTarget==killTarget&&ZombieModeRuntimeModule.GetZombieModeBossCountForWave(wave)==bosses,"Population tuning must retain wave kill goals and all planned Bosses");
+        }
+        Assert(ZombieModeTuning.MaxNormalZombieCount==150&&ZombieModeTuning.CoopMaxNormalZombieCount==48,"Offline cap and fixed Coop cap must remain distinct");
+        EnableCoop(module); state.LivingNormalZombieCount=47; state.PendingNormalZombieSpawns=1;
+        var cappedTask=module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3()).Inner;
+        Assert(cappedTask.IsCompleted&&cappedTask.Result==null&&host.Requests.Count==0,"Summon/split direct entry must include pending creations in the Coop cap");
+        state.PendingNormalZombieSpawns=0;
+    }
+    private static void SlowAmbientBatchAndSpacing()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state); EnableCoop(module);
+        state.CurrentWave=4; state.CurrentWaveKillTarget=38;
+        var batch=module.BeginAmbient(2);
+        Assert(host.Requests.Count==1&&state.PendingNormalZombieSpawns==1,"First ambient candidate starts immediately and owns its slot");
+        for(int i=0;i<12;i++) module.TickPressure(1f);
+        Assert(host.Requests.Count==1&&Probe.Background.Count==0&&state.PendingNormalZombieSpawns==1,"Slow asynchronous creation cannot queue one batch per later Tick");
+        host.Requests.Dequeue().Complete(new CharacterMainControl("first"));
+        Assert(host.Requests.Count==0&&!batch.IsCompleted,"A fast callback cannot create the second candidate before 0.25 mode seconds");
+        module.Clock=12.1f; Probe.Frame();
+        Assert(host.Requests.Count==0&&!batch.IsCompleted,"A fast callback cannot create the second candidate before 0.25 mode seconds");
+        module.Paused=true; Probe.Frame();
+        Assert(host.Requests.Count==0&&!batch.IsCompleted,"Frozen paused mode clock must retain the batch spacing");
+        module.Paused=false; module.Clock=12.25f; Probe.Frame();
+        Assert(host.Requests.Count==1&&state.PendingNormalZombieSpawns==1,"The next candidate starts at the configured mode-clock spacing");
+        host.Requests.Dequeue().Complete(new CharacterMainControl("second")); Probe.Frame(); batch.GetAwaiter().GetResult();
+        Assert(state.LivingNormalZombieCount==2&&state.PendingNormalZombieSpawns==0,"A completed two-candidate batch must settle exactly two living enemies");
+        module.TickPressure(.5f); Assert(host.Requests.Count==0,"Periodic cadence must still wait for one mode second");
+        module.TickPressure(.5f); Assert(host.Requests.Count==1&&Probe.Background.Count==1,"Completed owner must allow the next bounded periodic batch");
+        state.CombatPhase=ZombieModeCombatPhase.RewardSelection; host.Requests.Dequeue().Failure();
+        Assert(Probe.Background.Single().IsCompletedSuccessfully,"Cancellation must release a periodic batch owner");
+    }
+    private static void AmbientRechecksPressureAndPhase()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state); EnableCoop(module);
+        state.CurrentWave=4; state.CurrentWaveKillTarget=38; state.LivingNormalZombieCount=43;
+        var batch=module.BeginAmbient(2);host.Requests.Dequeue().Complete(new CharacterMainControl("last before ebb"));
+        state.CurrentWaveKills=37; module.Clock=12.25f; Probe.Frame();batch.GetAwaiter().GetResult();
+        Assert(host.Requests.Count==0&&state.LivingNormalZombieCount==44,"A batch must recheck the ebb target before consuming its unreserved remainder");
+        state.LivingNormalZombieCount=0;state.CurrentWaveKills=0;
+        batch=module.BeginAmbient(2);var request=host.Requests.Dequeue();state.CombatPhase=ZombieModeCombatPhase.Preparation;
+        Assert(!request.Active(),"A candidate started in combat must be rejected after preparation begins");
+        var stale=new CharacterMainControl("old combat candidate");request.Complete(stale);batch.GetAwaiter().GetResult();
+        Assert(stale==null&&state.LivingNormalZombieCount==0&&state.PendingNormalZombieSpawns==0,"Phase change destroys an unfinished candidate and cancels the entire old batch");
+        state.CombatPhase=ZombieModeCombatPhase.Combat;batch=module.BeginAmbient(2);request=host.Requests.Dequeue();state.CurrentWave++;
+        Assert(!request.Active(),"A candidate must also reject a changed wave with the same combat phase");
+        request.Failure();batch.GetAwaiter().GetResult();
+    }
+    private static void OldAmbientRunCannotClearNewOwner()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state); EnableCoop(module);
+        state.CurrentWave=4;state.CurrentWaveKillTarget=38;
+        var oldBatch=module.BeginAmbient(2);var oldRequest=host.Requests.Dequeue();
+        state.RunId=2;state.PendingNormalZombieSpawns=0;
+        var newBatch=module.BeginAmbient(2);var newRequest=host.Requests.Dequeue();
+        oldRequest.Complete(new CharacterMainControl("old run"));oldBatch.GetAwaiter().GetResult();
+        Assert(state.PendingNormalZombieSpawns==1,"Old-run release cannot consume the current run's pending slot");
+        var duplicate=module.BeginAmbient(2);
+        Assert(duplicate.IsCompletedSuccessfully,"Old-run finally cannot clear the newer batch owner");
+        module.TickPressure(1f);
+        Assert(host.Requests.Count==0&&Probe.Background.Count==0,"Old-run finally cannot clear the newer batch owner");
+        state.CombatPhase=ZombieModeCombatPhase.RewardSelection;newRequest.Failure();newBatch.GetAwaiter().GetResult();
+        Assert(state.PendingNormalZombieSpawns==0,"New owner releases its own last reservation on cancellation");
+    }
+    public static void Main() { NormalOrder(); CoopTeamFallback(); GateAndSlot(); PauseRetry(); BossOrder(); NavigationAndPoison(); BossSpawnNearPlayer(); CompanionIsolationAndKills(); CoopInitializationNavigation(); NearestScanAndAnchor(); CoopBossTargetAndBackoff(); CoopPressureBudgets(); SlowAmbientBatchAndSpacing(); AmbientRechecksPressureAndPhase(); OldAmbientRunCannotClearNewOwner(); Console.WriteLine("PASS ZombieModeSpawnRuntime"); }
 }

@@ -107,5 +107,23 @@ namespace BossRush
             footing = hit.point + Vector3.up * 0.15f;
             return true;
         }
+        internal void VisitNextLandmark()
+        {
+            if (closed || !ready || landmarks.Count == 0)
+            { Status(WaitForReady, true); return; }
+            Transform landmark = landmarks[nextLandmark++ % landmarks.Count];
+            try { VerifyGround(landmark); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[SkyIsland] visit landmark failed: " + e);
+                Status(SkyIslandStoryRules.WithDetail(L10n.T("没能前往下一个地标：", "Could not move to the next landmark"), e.Message), true);
+                return;
+            }
+            safePosition = landmark.position + Vector3.up * 0.15f;
+            player.SetPosition(safePosition);
+            airborneSince = -1;
+            Status(L10n.T("场景巡览 · ", "Scene tour · ") + LandmarkLabel(landmark.name), false);
+        }
+
     }
 }

@@ -2,7 +2,7 @@
 
 ## Baseline
 
-- 2026-10-18 联机原生选图付款适配：新增 `Common/` 1 处本地提示通知、`MapSelection/` 1 处原资产退款活动模式校验，分别归 Candidate: notification 与 Keep: gameplay state。当前精确分组为 Common 1 / MapSelection 5 / 总 420；其余分组不变。
+- 2026-10-18 联机原生选图付款适配：新增 `Common/` 1 处本地提示通知、`MapSelection/` 1 处原资产退款活动模式校验，分别归 Candidate: notification 与 Keep: gameplay state。当时精确分组为 Common 1 / MapSelection 5 / 总 420；其余分组不变。
 
 - 2026-10-13：`ModeEPetSpawner.SpawnForPlayer` 新增 1 处当前宿主读取，归 Keep: Unity owner / gameplay state。房主为经身份核验的实际使用者生成煤球，并捕获 E/F 的场景/局代次，避免异步续作绑定其它玩家。
 
@@ -11,7 +11,8 @@
 - 2026-09-27 合并后复算：新增后山变身、丧尸 Boss 及初始出生读取按实际位置计数；保留 P3 owner 迁移和 SkyIsland 正式目录。初始出生仍在主角销毁前冻结同一入场判据。
 
 - Command: `rg -n "ModBehaviour\\.Instance" --glob "*.cs"`
-- Raw matches: 420
+- Raw matches: 421
+- 2026-11-13 同步主线后复算：保留联机调用归属及主线冠军之影异步宿主校验。当前分组按本表与守卫输出核对。
 - 2026-09-24 P3：DeathWraith 异步生成与 Wedding 配偶恢复迁入各自 RuntimeModule 后，两处原先在宿主内使用的 `Instance` 校验改为显式 `ModBehaviour.Instance == owner`。行数增加 2，旧请求隔离条件保持不变。
 - 2026-09-24 P3/P4：Integration 的当前净值从 270 降为 267。临时哥布林商店由创建者传入现金 / 净化点策略，通用商店不再用 `ModBehaviour.Instance` 猜测丧尸模式；各运行时模块保留异步请求的宿主身份校验。
 - Current event-bus pilot: achievement popup notification only.
@@ -31,7 +32,7 @@
 
 | Area | Matches | Classification | Evidence / reason |
 |---|---:|---|---|
-| `Integration/` | 273 | mixed: Unity owner, gameplay state, temporary NPC service query, notification | 2026-09-24 +5：菜地收获横幅 +2（见表下 2026-09-24 段）；百科面板开关加淡入淡出（UI 共识 A-34），`WikiUIManager` 关闭时的淡出协程挂在宿主上（启动 2 行、停止 1 行），属 Keep: Unity owner（协程宿主）；面板自己在关闭时会被 SetActive(false)，协程不能挂在自己身上。 2026-09-23 −6：UI 与特效审美修复把许愿台、重铸、好感、婚礼里几处经宿主转发的音效 / 横幅改走 `Integration/UI/IntegrationUIFeedback.cs` 与共享 UI 音效入口（−8），阿稳扫箱与寄存的确认 / 横幅新增两处宿主取法（+2，Keep: notification）。2026-09-22 −8：自建战利品展示柜面板退役（ShowcaseUI 删除，陈列改接官方陈列柜；扫描器与标签注入器不用 Instance）。Most usages are NPC/reward/reforge/courier/DragonKing/PhantomWitch wiring. They touch active run state, temporary NPC currency, coroutine owners, or audio/banner notifications. 2026-08-28 +5：日报报箱交互（3）、战绩采集门控（1）、日报面板横幅（1），三处都属 Keep 类别（交互回调宿主、开关查询、通知）。2026-09-04 +4：常驻捏脸 NPC 交互体（`PermanentDuckNpcInteractable`）读配偶跟随/离婚/回家三个选项的可见性，外加一次 null 判空。它是 MonoBehaviour、手上没有 owner 引用，`ModBehaviour.Instance` 是这类交互体的既定取法（与 Interactables/ 同款），且调用前已判空，属 Keep 类别。2026-09-05 +1（CR-2026-09-05-018）：`PermanentDuckNpcModule.IsSpawnRequestValid` 将捕获的 owner 与当前实例比对，阻止旧宿主的后继/迟到请求在新 runtime 登记 NPC，属 Keep: Unity owner；不是新增全局服务依赖。 2026-09-06 +4：冰霜/雷霆套装开放获取与回血取证。`SetBonusBossDropHandler.ShouldDeferToBossRushLootbox`（1）经宿主查 defer 判定，形态与 `FrostmourneBlueBossDropHandler` 完全一致；`SetBonusDamageObservation`（2）是 `Health.Hurt` 的 IL 观察补丁，prefix/取值两处都要拿当前宿主校验套装是否激活、并比对观察上下文归属；另 1 条来自同期交互体/图鉴基类归一化（`ShowcaseInteractable`、`CodexBossCatalog`、`DailyReportInteractable` 增删相抵后的净值）。三处均属 Keep 类别（Harmony 补丁入口、交互体宿主取法），不是新增全局服务依赖。 2026-09-07 +2：P0 五把新武器开放获取与表现层。`NewWeaponBossDropHandler.ShouldDeferToBossRushLootbox`（1）经宿主查 defer 判定，形态与 `SetBonusBossDropHandler` 完全一致；`NewWeaponFx.PlaySound`（1）经宿主播放触发音效，与 `FrostSetBonus_Nova` 走同一个 `PlaySoundEffect` 入口。两处均属 Keep 类别（额外掉落 defer 协议入口、音效通知），不是新增全局服务依赖。 |
+| `Integration/` | 274 | mixed: Unity owner, gameplay state, temporary NPC service query, notification | 2026-09-24 +5：菜地收获横幅 +2（见表下 2026-09-24 段）；百科面板开关加淡入淡出（UI 共识 A-34），`WikiUIManager` 关闭时的淡出协程挂在宿主上（启动 2 行、停止 1 行），属 Keep: Unity owner（协程宿主）；面板自己在关闭时会被 SetActive(false)，协程不能挂在自己身上。 2026-09-23 −6：UI 与特效审美修复把许愿台、重铸、好感、婚礼里几处经宿主转发的音效 / 横幅改走 `Integration/UI/IntegrationUIFeedback.cs` 与共享 UI 音效入口（−8），阿稳扫箱与寄存的确认 / 横幅新增两处宿主取法（+2，Keep: notification）。2026-09-22 −8：自建战利品展示柜面板退役（ShowcaseUI 删除，陈列改接官方陈列柜；扫描器与标签注入器不用 Instance）。Most usages are NPC/reward/reforge/courier/DragonKing/PhantomWitch wiring. They touch active run state, temporary NPC currency, coroutine owners, or audio/banner notifications. 2026-08-28 +5：日报报箱交互（3）、战绩采集门控（1）、日报面板横幅（1），三处都属 Keep 类别（交互回调宿主、开关查询、通知）。2026-09-04 +4：常驻捏脸 NPC 交互体（`PermanentDuckNpcInteractable`）读配偶跟随/离婚/回家三个选项的可见性，外加一次 null 判空。它是 MonoBehaviour、手上没有 owner 引用，`ModBehaviour.Instance` 是这类交互体的既定取法（与 Interactables/ 同款），且调用前已判空，属 Keep 类别。2026-09-05 +1（CR-2026-09-05-018）：`PermanentDuckNpcModule.IsSpawnRequestValid` 将捕获的 owner 与当前实例比对，阻止旧宿主的后继/迟到请求在新 runtime 登记 NPC，属 Keep: Unity owner；不是新增全局服务依赖。 2026-09-06 +4：冰霜/雷霆套装开放获取与回血取证。`SetBonusBossDropHandler.ShouldDeferToBossRushLootbox`（1）经宿主查 defer 判定，形态与 `FrostmourneBlueBossDropHandler` 完全一致；`SetBonusDamageObservation`（2）是 `Health.Hurt` 的 IL 观察补丁，prefix/取值两处都要拿当前宿主校验套装是否激活、并比对观察上下文归属；另 1 条来自同期交互体/图鉴基类归一化（`ShowcaseInteractable`、`CodexBossCatalog`、`DailyReportInteractable` 增删相抵后的净值）。三处均属 Keep 类别（Harmony 补丁入口、交互体宿主取法），不是新增全局服务依赖。 2026-09-07 +2：P0 五把新武器开放获取与表现层。`NewWeaponBossDropHandler.ShouldDeferToBossRushLootbox`（1）经宿主查 defer 判定，形态与 `SetBonusBossDropHandler` 完全一致；`NewWeaponFx.PlaySound`（1）经宿主播放触发音效，与 `FrostSetBonus_Nova` 走同一个 `PlaySoundEffect` 入口。两处均属 Keep 类别（额外掉落 defer 协议入口、音效通知），不是新增全局服务依赖。 |
 | `ZombieMode/` | 39 | gameplay state and runtime owner | Runtime components ask for `ZombieModeCurrentRunId`, pause state, reward UI, temporary NPC service opening, and projectile/reward effects. These stay direct to avoid changing mode behavior. |
 | `Interactables/` | 23 | gameplay command and UI notification | BossRush sign, difficulty selection, lootbox return/clear actions call active mode commands. The Mode G entry path reuses one captured host instead of repeatedly resolving the singleton; the remaining calls are player-facing commands and should not be event-bus migrated without smoke. |
 | `ModeE/` | 27 | gameplay state / cached instance | Harmony patches and Mode E merchant/UI use the current active mode state and cached instance; guarded by Mode E/F no-gameplay-throttle and parity tests. |
@@ -89,3 +90,5 @@ Classification is complete for the current raw count, and Batch Final-5 is sourc
 2026-10-13 独立联机复审：龙皇弹体命中客人时新增一处当前宿主音效调用（BoltHit），归 Candidate: notification；沿用原音效入口且仅在命中时执行，Integration 271 / 总 415。
 
 2026-10-16 独立联机复审：当前增加三条已核实宿主读取，Campaign 13 / Integration 273 / 总 418。CampaignObjectiveCollector.CreditPersonalKill 捕获活动模式资格（Keep: gameplay state）；BossRushCoopContentRuntimeModule 的召唤失败提示沿原 ShowMessage 入口（Candidate: notification）；DragonKingCoopContactRuntimeModule 在收到本人生命身份有效的持续击退后，用当前宿主执行有生命令牌校验的协程（Keep: Unity owner）。均是既有生产入口的归属处理，不新增全局服务。
+
+2026-10-24（COMPAT）：冠军之影入池适配器 `SandstormChampionPoolAdapter.SpawnAsync` 的有效期委托比对 `ModBehaviour.Instance == owner`，阻止旧宿主的迟到异步结果在新 runtime 登记角色，属 Keep: Unity owner（宿主身份校验），与 `PermanentDuckNpcModule.IsSpawnRequestValid` 同型，不是新增全局服务依赖。计数从 Integration 270 / 总 413 更新为 271 / 414。

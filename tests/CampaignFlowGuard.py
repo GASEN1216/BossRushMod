@@ -87,7 +87,7 @@ def check():
         ("WavesArena/WavesArenaRuntimeModule_VictoryRewards.cs", "internal async void OnAllEnemiesDefeated_LootAndRewards()", "owner.NotifyCampaignStandardCleared();"),
         ("ModeD/ModeDRuntimeModule_Waves.cs", "internal void OnModeDWaveComplete()", "NotifyCampaignModeDWaveComplete(modeDWaveIndex);"),
         ("ModeF/ModeFRuntimeModule_Coop.cs", "private bool ApplyCoopModeFPersonal(", "if (!CampaignObjectiveTracker.ReportExtractionLease(ledger.Campaign)) return false;"),
-        ("ZombieMode/ZombieModeRuntimeModule_Extraction.cs", "private void CompleteZombieModeExtractionSuccess(", "owner.NotifyCampaignZombieExtracted();"),
+        ("ZombieMode/ZombieModeRuntimeModule_Extraction.cs", "private bool CompleteZombieModeExtractionSuccess(", "owner.NotifyCampaignZombieExtracted();"),
     ):
         require(path, signature, statement)
     require("ModeF/ModeFRuntimeModule_Coop.cs", "private bool ApplyCoopModeFPersonal(",

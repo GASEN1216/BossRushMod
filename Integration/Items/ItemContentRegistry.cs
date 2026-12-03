@@ -33,6 +33,8 @@ namespace BossRush
             CodexBookConfig.RegisterConfigurator();
             SkyIslandItems.RegisterConfigurators();
             SkyIslandNavInstrumentConfig.RegisterConfigurator();
+            TidegateItems.RegisterConfigurators();
+            LastShiftItems.RegisterConfigurators();
             ItemFactory.RegisterConfigurator(BossRushItemIds.AdventureJournal, OnAdventureJournalLoaded);
             ItemFactory.RegisterConfigurator(FenHuangHalberdIds.WeaponTypeId, OnFenHuangHalberdLoaded);
             ItemFactory.RegisterConfigurator(FrostmourneIds.WeaponTypeId, OnFrostmourneLoaded);

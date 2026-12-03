@@ -17,6 +17,8 @@ namespace UnityEngine
     public sealed class Transform {public Vector3 position,forward=Vector3.forward;}
     public sealed class Coroutine {internal IEnumerator Value;}
     public static class Random {public static float value=0;}
+    public static class Time {public static float unscaledTime;}
+    public static class Debug {internal static readonly List<string> Warnings = new List<string>(); public static void LogWarning(string warning) { Warnings.Add(warning); }}
     public static class Mathf {public static int Max(int a,int b){return Math.Max(a,b);}public static float Max(float a,float b){return Math.Max(a,b);}public static int Min(int a,int b){return Math.Min(a,b);}public static float Min(float a,float b){return Math.Min(a,b);}public static int FloorToInt(float a){return (int)Math.Floor(a);}public static int Clamp(int a,int min,int max){return Math.Max(min,Math.Min(max,a));}}
 }
 namespace Duckov.Utilities {public enum ExplosionFxTypes{normal}}
@@ -57,10 +59,15 @@ namespace BossRush
     }
     internal sealed partial class ZombieModeRuntimeModule
     {
+        internal bool ThrowOnEnemyDrop;
         internal readonly ZombieModeRunState runState=new ZombieModeRunState();internal readonly ModBehaviour owner=new ModBehaviour();internal readonly Dictionary<string,string> coopZombieParticipants=new Dictionary<string,string>();private readonly Dictionary<CharacterMainControl,ZombieModeEnemyRuntimeMarker> markers=new Dictionary<CharacterMainControl,ZombieModeEnemyRuntimeMarker>();internal int Stars,Pulses,LocalDeaths;internal bool Paused;private const int ZombieModeLifestealChanceCapPercent=100;
         internal void Initialize(){InitializeCoopZombieKillRewards();}internal void Reset(){ResetCoopZombieKillRewards();}internal void Dispose(){CleanupCoopZombieKillRewards();}internal void Tick(){TickCoopZombieKillRewards(2);}internal void Select(BossRushCoopPlayer p,ZombieModeRewardType r){RecordCoopZombieKillRewardSelection(p,r);}internal bool Receipt(CoopZombieKillReceipt r){return ApplyCoopZombieKillReceipt(r);}internal void Kill(CharacterMainControl victim,DamageInfo info){HandleZombieModeHealthDead(runState.RunId,victim.Health,info);}internal CharacterMainControl Enemy(){var enemy=new CharacterMainControl();markers.Add(enemy,new ZombieModeEnemyRuntimeMarker{RunId=runState.RunId});return enemy;}
         private bool IsZombieModeRunValid(int run){return run==runState.RunId&&runState.LifecyclePhase!=ZombieModeLifecyclePhase.None;}private bool IsCoopZombieLocalAssetCurrent(){string asset;return coopZombieParticipants.TryGetValue(BossRushCoop.LocalPlayerId,out asset)&&asset==BossRushCoop.LocalAssetId;}private bool IsCoopZombieParticipant(BossRushCoopPlayer p){string a;return p.IsConnected&&coopZombieParticipants.TryGetValue(p.Id,out a)&&a==p.AssetId;}private static string CoopZombieParticipantKey(BossRushCoopPlayer p){return p.Id+":"+p.AssetId;}
-        private bool IsZombieModeRuntimePaused(){return Paused;}private bool TryGetZombieModeKnownEnemyMarker(CharacterMainControl actor,out ZombieModeEnemyRuntimeMarker marker){return markers.TryGetValue(actor,out marker);}private void UnregisterZombieModeEnemyInstanceId(CharacterMainControl actor){markers.Remove(actor);}private void TryHandleZombieModeSafeZonePlayerAttack(int run,DamageInfo info,CharacterMainControl victim){}private void SpawnZombieModeDeathStars(int run,Vector3 point,int value,int count){Stars+=value;}private int GetZombieModeDeathStarCount(ZombieModeEnemyRuntimeMarker marker){return 1;}private void FailZombieModeActive(int run){}private void HandleZombieModeBossDefeated(int run,ZombieModeEnemyRuntimeMarker marker,CharacterMainControl actor){}private void HandleZombieModeBossDeathEffects(int run,ZombieModeEnemyRuntimeMarker marker,CharacterMainControl actor){}private void TrySpawnZombieModeBossDrop(int run,ZombieModeEnemyRuntimeMarker marker,Vector3 p){}private void CompleteZombieModeWave(int run){}private void PruneZombieModeRunOnlyEnemyRecords(int run){}private void HandleZombieModeEliteDeathEffects(int run,ZombieModeEnemyRuntimeMarker marker,CharacterMainControl actor){}private void HandleZombieModeSpecialDeathEffects(int run,ZombieModeEnemyRuntimeMarker marker,CharacterMainControl actor){}private void TrySpawnZombieModeEnemyDrop(int run,ZombieModeEnemyRuntimeMarker marker,Vector3 p){}private void TriggerZombieModeDoomPulse(int run,int stacks){Pulses++;}
+        private bool IsZombieModeRuntimePaused(){return Paused;}private bool TryGetZombieModeKnownEnemyMarker(CharacterMainControl actor,out ZombieModeEnemyRuntimeMarker marker){return markers.TryGetValue(actor,out marker);}private void UnregisterZombieModeEnemyInstanceId(CharacterMainControl actor){markers.Remove(actor);}private void TryHandleZombieModeSafeZonePlayerAttack(int run,DamageInfo info,CharacterMainControl victim){}private void SpawnZombieModeDeathStars(int run,Vector3 point,int value,int count){Stars+=value;}private int GetZombieModeDeathStarCount(ZombieModeEnemyRuntimeMarker marker){return 1;}private void FailZombieModeActive(int run){}private void HandleZombieModeBossDefeated(int run,ZombieModeEnemyRuntimeMarker marker,CharacterMainControl actor){}private void HandleZombieModeBossDeathEffects(int run,ZombieModeEnemyRuntimeMarker marker,CharacterMainControl actor){}private void TrySpawnZombieModeBossDrop(int run,ZombieModeEnemyRuntimeMarker marker,Vector3 p){}private void CompleteZombieModeWave(int run){}private void PruneZombieModeRunOnlyEnemyRecords(int run){}private void HandleZombieModeEliteDeathEffects(int run,ZombieModeEnemyRuntimeMarker marker,CharacterMainControl actor){}private void HandleZombieModeSpecialDeathEffects(int run,ZombieModeEnemyRuntimeMarker marker,CharacterMainControl actor){}private void TriggerZombieModeDoomPulse(int run,int stacks){Pulses++;}
+        private void TrySpawnZombieModeEnemyDrop(int run, ZombieModeEnemyRuntimeMarker marker, Vector3 position)
+        {
+            if (ThrowOnEnemyDrop) throw new InvalidOperationException("drop boundary failed");
+        }
     }
 }
 internal static class Program
@@ -83,6 +90,15 @@ internal static class Program
         BossRushCoop.Current=guest;var predicted=client.Enemy();int localStars=client.Stars;client.Kill(predicted,new DamageInfo(guest.Body));Check(client.Stars==localStars,"client replica OnDead cannot create world rewards or independent kill settlement");BossRushCoop.Current=host;
         host.Body.Health.IsDead=false;server.runState.OptionRuntime.TriggerLifestealChancePercent=100;server.runState.OptionRuntime.TriggerLifestealHealAmount=3;server.Kill(server.Enemy(),new DamageInfo(host.Body));Check(host.Body.Health.Value==23,"host fatal direct hit still receives original lifesteal exactly once");
         server.Reset();stars=server.Stars;server.Kill(server.Enemy(),new DamageInfo(guest.Body));BossRushCoop.Flush();Check(server.Stars==stars+10,"new run reset clears prior participant reward stacks");
+        server.ThrowOnEnemyDrop = true;
+        int kills = server.runState.CurrentWaveKills;
+        for (int i = 0; i < 2; i++) server.Kill(server.Enemy(), new DamageInfo(guest.Body));
+        Check(server.runState.CurrentWaveKills == kills + 2 && Debug.Warnings.Count == 1 && Debug.Warnings[0].Contains("step=EnemyDrop"),
+            "failing drop leaves both kills settled and logs once within the production warning interval");
+        Time.unscaledTime = 10f;
+        server.Kill(server.Enemy(), new DamageInfo(guest.Body));
+        Check(server.runState.CurrentWaveKills == kills + 3 && Debug.Warnings.Count == 2,
+            "drop warning resumes at the throttle boundary without blocking settlement");
         server.Dispose();BossRushCoop.Current=guest;client.Dispose();Console.WriteLine("ZombieCoopKillRewards PASS "+checks+" production death/delivery assertions; Unity/network boundary isolated");
     }
 }

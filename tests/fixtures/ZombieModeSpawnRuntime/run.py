@@ -29,6 +29,7 @@ def main():
     text = raw.decode('utf-8-sig')
     signatures = ['internal async UniTask<CharacterMainControl> TrySpawnZombieModeNormalZombieAsync(',
                   'private bool IsZombieModeNormalSpawnStillAllowed(', 'private bool TryReserveZombieModeNormalSpawnSlot(',
+                  'private static int GetZombieModeNormalZombiePopulationLimit(',
                   'private void ReleaseZombieModeNormalSpawnSlot(', 'internal async UniTask<CharacterMainControl> TrySpawnZombieModeBossAsync(',
                   'private void DestroyZombieModePausedSpawnCandidate(', 'private void PrepareZombieModeSpawnedEnemy(',
                   'private async UniTask<bool> WaitForZombieModeRuntimeResumeAsync(',
@@ -62,7 +63,24 @@ def main():
                       'private CharacterMainControl GetCoopZombieCombatTarget(', 'private CharacterMainControl GetCoopZombieSpawnAnchor('):
         production += '\n' + member(coop_text, signature)
     wave_path = ROOT / 'ZombieMode/ZombieModeRuntimeModule_WaveController.cs'
-    production += '\n' + member(wave_path.read_text(encoding='utf-8-sig'), 'private void HandleZombieModeHealthDead(')
+    wave_text = wave_path.read_text(encoding='utf-8-sig')
+    production += '\n' + member(wave_text, 'private void HandleZombieModeHealthDead(')
+    for signature in ('private void TickZombieModeAmbientZombiePressure(', 'private void EnsureZombieModeAmbientZombiePopulation(',
+                      'internal static bool IsZombieModeAmbientZombieSpawnPhase(', 'private int GetZombieModeNormalZombieSpawnSlots(',
+                      'private int GetZombieModePeriodicSpawnCount(', 'internal int GetZombieModeAmbientPressureTarget(',
+                      'private int GetZombieModePreparationPressureTarget(', 'internal static int GetZombieModeWavePressureTarget(',
+                      'private int GetZombieModeSpawnBatchSize(', 'private int GetZombieModeBaseSpawnBatchSize(',
+                      'private float GetZombieModeSpawnIntervalSeconds(', 'private float GetZombieModeBaseSpawnIntervalSeconds(',
+                      'internal int GetZombieModePacingWave(', 'internal static int GetZombieModeWaveCycleIndex(',
+                      'internal static int GetZombieModeNormalWaveStageIndex(', 'private int GetZombieModeBaseWaveKillTarget(',
+                      'internal static int GetZombieModeBossCountForWave(',
+                      'private async UniTask SpawnZombieModeWaveAcrossMapAsync(', 'private bool IsZombieModeAmbientSpawnBatchStillAllowed(',
+                      'private bool TryGetNextZombieModeMapSpawnPosition('):
+        production += '\n' + member(wave_text, signature)
+    batch_fields = [line.strip() for line in wave_text.splitlines()
+                    if line.strip().startswith('private int zombieModeAmbientSpawnBatchRunId')]
+    assert len(batch_fields) == 1, batch_fields
+    production += '\n' + batch_fields[0]
     boss_path = ROOT / 'ZombieMode/ZombieModeRuntimeModule_BossController.cs'
     boss_text = boss_path.read_text(encoding='utf-8-sig')
     for signature in ('internal void TickZombieModeBossController(', 'private void TryExecuteZombieModeBossSkill(',
@@ -70,6 +88,13 @@ def main():
                       'internal void TickZombieModeCorruptorState(', 'private bool IsZombieModeBossEngagedWithPlayer(',
                       'private void TeleportZombieModeBossNearPlayer(', 'private bool TryResolveZombieModeBossFallbackPosition('):
         production += '\n' + member(boss_text, signature)
+    for signature in ('private void RunZombieModeWaveSideEffect(',
+                      'private void LogZombieModeWaveFailure('):
+        production += '\n' + member(wave_text, signature)
+    warning_fields = [line.strip() for line in wave_text.splitlines()
+                      if line.strip().startswith('private float zombieModeLastWaveFailureWarningTime')]
+    assert len(warning_fields) == 1, warning_fields
+    production += '\n' + warning_fields[0]
     isolation_path = ROOT / 'ZombieMode/ZombieModeMapIsolation.cs'
     production += '\n' + member(isolation_path.read_text(encoding='utf-8-sig'), 'private bool ShouldSkipZombieModeOriginalCharacter(')
     production += '\n' + member(damage_raw.decode('utf-8-sig'), 'internal void DealZombieModeAreaDamageToPlayer(int runId, CharacterMainControl source,')
@@ -85,11 +110,20 @@ def main():
     production += '\ninternal static partial class SpawnPositionHelper {\n' + '\n'.join(constants) + '\n'
     production += member(helper_text, 'internal static bool TryResolveReachableFrom(') + '\n'
     production += member(helper_text, 'internal static bool IsReachableAnchor(') + '\n'
-    production += member(helper_text, 'private static bool IsNearWalkableNode(') + '\n}}'
+    production += member(helper_text, 'private static bool IsNearWalkableNode(') + '\n}'
+    # 压力、批次、间隔及上限直接执行生产常量，不能让替身数值掩盖联机预算失效。
+    tuning_path = ROOT / 'ZombieMode/ZombieModeTuning.cs'
+    tuning_text = tuning_path.read_text(encoding='utf-8-sig')
+    production += '\npublic static partial class ZombieModeTuning {\n'
+    production += member(tuning_text, 'private static class Spawn') + '\n' + member(tuning_text, 'private static class Pacing')
+    production += '\n' + '\n'.join(line.strip() for line in tuning_text.splitlines()
+                                  if ('= Spawn.' in line and any(' ' + prefix in line for prefix in
+                                      ('MaxNormal', 'Coop', 'NormalWave', 'Preparation', 'BossWave')))
+                                  or '= Pacing.' in line) + '\n}}'
     generated = OUT / 'Production.cs'
     generated.write_text(production, encoding='utf-8')
     (OUT / 'production-sha256.json').write_text(json.dumps({str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-                                                         for p in (path, damage_path, helper_path, wave_path, isolation_path, coop_path, boss_path, zone_path)}, indent=2), encoding='utf-8')
+                                                         for p in (path, damage_path, helper_path, wave_path, isolation_path, coop_path, boss_path, zone_path, tuning_path)}, indent=2), encoding='utf-8')
     sources = [generated, HERE / 'Program.cs', HERE / 'Stubs.cs', HERE.parent / 'CoopOfflineStubs.cs']
     includes = ''.join('<Compile Include="' + escape(str(path), {'"': '&quot;'}) + '" />' for path in sources)
     project = OUT / 'Regression.csproj'

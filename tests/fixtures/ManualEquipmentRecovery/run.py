@@ -76,11 +76,33 @@ def main():
     for signature in ('private void CancelPreparation(', 'private void OnHoldItemChanged('):
         generated += member(manager, signature) + '\n'
     generated += '} partial class SummonStaffAllyLifetime {\n'
-    generated += member(member(staff, 'internal sealed class SummonStaffAllyLifetime'), 'private void OnDestroy(') + '\n}}'
+    generated += member(member(staff, 'internal sealed class SummonStaffAllyLifetime'), 'private void OnDestroy(') + '\n'
+    generated += '} partial class FrostmourneAction {\n'
+    frost = read('Integration/Frostmourne/FrostmourneAction.cs')
+    frost_coop = read('Integration/Frostmourne/FrostmourneAction_Coop.cs')
+    for source, fields in (
+        (frost, ('private int coopSummonAttempt;', 'private bool coopSummonRejected;')),
+        (frost_coop, ('private CharacterMainControl coopOwner;', 'private string coopRun;',
+                     'private int coopScene;', 'private string coopAsset, coopToken;')),
+    ):
+        for field in fields:
+            assert source.count(field) == 1, field
+            generated += field + '\n'
+    generated += member(frost_coop, 'private void OnCoopSummonResult(') + '\n'
+    for signature in ('protected override bool OnAbilityStart(', 'protected override void OnAbilityUpdate(',
+                      'protected override void OnAbilityStop(', 'internal void CancelPendingSummons(',
+                      'private void OnDestroy(', 'private bool IsSpawnRequestStillValid('):
+        generated += member(frost, signature) + '\n'
+    generated += '} partial class FrostmourneAbilityManager {\n'
+    frost_manager = read('Integration/Frostmourne/FrostmourneAbilityManager.cs')
+    for signature in ('private void CancelPendingSummons(', 'private void OnHoldItemChanged('):
+        generated += member(frost_manager, signature) + '\n'
+    generated += '}}'
     extracted = OUT / 'Production.cs'
     extracted.write_text(generated, encoding='utf-8')
     sources = [extracted, HERE / 'Program.cs', HERE / 'Stubs.cs',
                ROOT / 'Config/ConfigItemIds.cs',
+               ROOT / 'Integration/Frostmourne/FrostmourneIds.cs',
                ROOT / 'Integration/NewWeapons/AstralStaff/AstralStaffConfig.cs',
                ROOT / 'Integration/NewWeapons/Common/NewWeaponIds.cs',
                ROOT / 'Integration/NewWeapons/Common/NewWeaponItemAttributes.cs']
@@ -92,9 +114,9 @@ def main():
     (OUT / 'production-sha256.json').write_text(json.dumps(inputs, indent=2), encoding='utf-8')
     sys.path.insert(0, str(ROOT / 'tools'))
     from run_runtime_regressions import run_project_fixture
-    result, output = run_project_fixture(path, OUT, ROOT)
+    code, output = run_project_fixture(path, OUT / 'execution', ROOT)
     print(output)
-    return result
+    return code
 
 
 if __name__ == '__main__':

@@ -36,7 +36,7 @@ namespace UnityEngine
 }
 namespace Saves { public static class SavesSystem { public static int CurrentSlot = 1; public static event Action OnSetFile, OnSaveDeleted; public static void SetFile() { if(OnSetFile!=null)OnSetFile(); } public static void Delete() { if(OnSaveDeleted!=null)OnSaveDeleted(); } } }
 public sealed class DuckovItemAgent : UnityEngine.Object { }
-public static class SceneLoader { public static bool IsSceneLoading; }
+public static class SceneLoader { public static bool IsSceneLoading { get; set; } }
 public sealed class CharacterMainControl : UnityEngine.Component
 {
     public static CharacterMainControl Main { get; set; }
@@ -140,6 +140,7 @@ namespace Duckov.Economy
     {
         public long money;
         public ItemEntry[] items;
+        public static bool TaskPending { get; set; }
         public bool Enough { get { return EconomyManager.IsEnough(this); } }
         public struct ItemEntry { public int id; public long amount; }
     }

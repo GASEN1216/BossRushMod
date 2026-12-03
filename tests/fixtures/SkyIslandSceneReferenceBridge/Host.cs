@@ -287,7 +287,7 @@ namespace Duckov.Scenes
 
 namespace BossRush
 {
-    internal static class BossRushCoop { internal static bool IsClient; }
+    internal static partial class BossRushCoop { internal static bool IsClient; }
     // 只替代原生到达接收端；真实 prefix 与真实 Harmony 安装来自完整生产桥接文件。
     internal sealed class SkyIslandCoopRuntime
     {

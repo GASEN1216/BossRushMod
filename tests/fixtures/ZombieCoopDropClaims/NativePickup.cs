@@ -9,9 +9,17 @@ using BossRush;
 using HarmonyLib;
 using UnityEngine;
 using ItemStatsSystem;
+#if COOP_PEER
+using PickupPeer = EscapeFromDuckovCoopMod.CoopPeer;
+#else
+using PickupPeer = LiteNetLib.NetPeer;
 namespace LiteNetLib{public sealed class NetPeer{}}
+#endif
 namespace EscapeFromDuckovCoopMod
 {
+#if COOP_PEER
+    public sealed class CoopPeer { }
+#endif
     public sealed class NetService:UnityEngine.Object
     {
         public static NetService Instance=new NetService();public bool networkStarted=true;
@@ -32,16 +40,20 @@ namespace EscapeFromDuckovCoopMod
         [MethodImpl(MethodImplOptions.NoInlining)]public void Client_HandleDespawn(ItemDespawnRpc request){throw new Exception("native client despawn IL required");}
         public void Client_RequestDrop(Item item,Vector3 pos,bool createRigidbody,Vector3 direction,float angle,bool reliable){BossRushCoop.Current.NativeDropRequests++;}
         [MethodImpl(MethodImplOptions.NoInlining)]public void Server_RegisterLocalDrop(Item item,DuckovItemAgent agent,Vector3 pos,bool createRigidbody,Vector3 direction,float angle){throw new Exception("native register-local-drop IL required");}
+#if NATIVE_DROP_REGISTRATION
+        [MethodImpl(MethodImplOptions.NoInlining)]private void Server_RegisterDrop(Item item,DuckovItemAgent agent,Vector3 pos,bool createRigidbody,Vector3 direction,float angle,bool pickupThrowable,Vector3 velocity)
+        {throw new Exception("native register-drop IL required");}
+#endif
     }
     public struct RpcContext
     {
-        public NetService Service{get;private set;}public LiteNetLib.NetPeer Sender{get;private set;}
-        public RpcContext(NetService service,LiteNetLib.NetPeer sender){Service=service;Sender=sender;}
+        public NetService Service{get;private set;}public PickupPeer Sender{get;private set;}
+        public RpcContext(NetService service,PickupPeer sender){Service=service;Sender=sender;}
         public bool IsServer{get{return Service!=null&&Service.IsServer;}}
     }
     public struct ItemPickupRequestRpc{public uint DropId;}
     public struct ItemDespawnRpc{public uint DropId;}
-    public struct ItemSpawnRpc{public uint Token,DropId;public Vector3 Position,Direction;public float Angle;public bool CreateRigidbody;public ItemSnapshot Snapshot;}
+    public struct ItemSpawnRpc{public uint Token,DropId;public Vector3 Position,Direction,Velocity;public float Angle;public bool CreateRigidbody,PickupThrowable;public ItemSnapshot Snapshot;}
     public struct ItemSnapshot{public int TypeID,Count,Maximum;public Dictionary<string,string> Metadata;}
     public sealed class NetDropTag:MonoBehaviour{public uint id;}
     public static class ItemTool
@@ -70,12 +82,12 @@ namespace EscapeFromDuckovCoopMod
     public static class CoopTool
     {
         public static int PickupNotificationExceptions;
-        public static void SendRpc<T>(ref T value,LiteNetLib.NetPeer peer)
+        public static void SendRpc<T>(ref T value,PickupPeer peer)
         {
             if(typeof(T)==typeof(ItemPickupRequestRpc))
             {
                 BossRushCoop.Current.NativePickups++;var request=(ItemPickupRequestRpc)(object)value;var source=BossRushCoop.Current;
-                BossRushCoop.Wire.Enqueue(()=>{var saved=BossRushCoop.Current;BossRushCoop.Use(BossRushCoop.Peers[0]);try{COOPManager.ItemNet.Server_HandlePickupRequest(new RpcContext(NetService.Instance,new LiteNetLib.NetPeer()),request);}finally{BossRushCoop.Use(saved);}});
+                BossRushCoop.Wire.Enqueue(()=>{var saved=BossRushCoop.Current;BossRushCoop.Use(BossRushCoop.Peers[0]);try{COOPManager.ItemNet.Server_HandlePickupRequest(new RpcContext(NetService.Instance,new PickupPeer()),request);}finally{BossRushCoop.Use(saved);}});
                 if(PickupNotificationExceptions>0){PickupNotificationExceptions--;throw new InvalidOperationException("native pickup notification exception after enqueue");}
             }
             else if(typeof(T)==typeof(ItemDespawnRpc))
@@ -87,6 +99,7 @@ namespace EscapeFromDuckovCoopMod
             else if(typeof(T)==typeof(ItemSpawnRpc))
             {
                 var request=(ItemSpawnRpc)(object)value;
+                BossRushCoop.Current.NativeSpawnPackets.Add(request);
                 foreach(var target in BossRushCoop.Peers.Where(p=>!p.Host))
                     BossRushCoop.Wire.Enqueue(()=>
                     {

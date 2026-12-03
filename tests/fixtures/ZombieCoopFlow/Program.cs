@@ -1,16 +1,17 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace UnityEngine
 {
-    public class Object {internal bool Destroyed;public static void Destroy(Object value){if(ReferenceEquals(value,null))return;value.Destroyed=true;GameObject body=value as GameObject;if(body!=null)foreach(Object component in body.Components)component.Destroyed=true;}public static bool operator ==(Object a,Object b){return (ReferenceEquals(a,null)||a.Destroyed)?ReferenceEquals(b,null)||b.Destroyed:ReferenceEquals(a,b);}public static bool operator !=(Object a,Object b){return !(a==b);}public override bool Equals(object obj){return this==obj as Object;}public override int GetHashCode(){return base.GetHashCode();}}
-    internal sealed class GameObject : Object {internal string name;internal static GameObject CreatePrimitive(PrimitiveType kind){return new GameObject();}internal T GetComponent<T>() where T:class{return null;}internal readonly List<Object> Components=new List<Object>();internal readonly Transform transform=new Transform();internal bool active=true;internal void SetActive(bool value){active=value;}internal T AddComponent<T>() where T:new(){T value=new T();Object component=value as Object;if(component!=null)Components.Add(component);return value;} }
+    public class Object {internal bool Destroyed;public static void Destroy(Object value){if(ReferenceEquals(value,null))return;value.Destroyed=true;GameObject body=value as GameObject;if(body!=null)foreach(Object component in body.Components)component.Destroyed=true;}public static bool operator ==(Object a,Object b){return (ReferenceEquals(a,null)||a.Destroyed)?ReferenceEquals(b,null)||b.Destroyed:ReferenceEquals(a,b);}public static bool operator !=(Object a,Object b){return !(a==b);}public override bool Equals(object obj){return this==obj as Object;}public int GetInstanceID(){return GetHashCode();}public override int GetHashCode(){return base.GetHashCode();}}
+    internal sealed class GameObject : Object {internal static GameObject LastCreated; internal GameObject(string value=null){name=value;LastCreated=this;}internal string name;internal static GameObject CreatePrimitive(PrimitiveType kind){return new GameObject();}internal T GetComponent<T>() where T:class{return null;}internal readonly List<Object> Components=new List<Object>();internal readonly Transform transform=new Transform();internal bool active=true;internal void SetActive(bool value){active=value;}internal T AddComponent<T>() where T:new(){T value=new T();Object component=value as Object;if(component!=null)Components.Add(component);return value;} }
     public struct Vector3
     {
         public float x, y, z;public static Vector3 forward {get{return new Vector3(0,0,1);}}public static Vector3 down {get{return new Vector3(0,-1,0);}}public Vector3 normalized{get{float m=magnitude;return m>0?this*(1f/m):zero;}} public static Vector3 zero {get{return new Vector3();}}
         public Vector3(float a, float b, float c) { x = a; y = b; z = c; }
         public float magnitude {get{return (float)Math.Sqrt(sqrMagnitude);}} public float sqrMagnitude { get { return x * x + y * y + z * z; } }
         public static Vector3 operator -(Vector3 a, Vector3 b) { return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z); }
+        public static float Dot(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
         public static Vector3 up {get{return new Vector3(0,1,0);}}public static Vector3 operator +(Vector3 a,Vector3 b){return new Vector3(a.x+b.x,a.y+b.y,a.z+b.z);}public static Vector3 operator *(Vector3 a,float b){return new Vector3(a.x*b,a.y*b,a.z*b);}
     }
     public sealed class Transform {public Vector3 forward=Vector3.forward;public Quaternion rotation; public Vector3 position; }
@@ -19,17 +20,54 @@ namespace UnityEngine
     internal struct RaycastHit {internal Vector3 point;}
     internal static class Physics {internal static bool Raycast(Vector3 origin,Vector3 direction,out RaycastHit hit,float distance){hit=new RaycastHit();return false;}}
     public struct Quaternion {private float angle;public static Quaternion Euler(float x,float y,float z){return new Quaternion {angle=y*(float)Math.PI/180f};}public static Quaternion LookRotation(Vector3 direction){return new Quaternion();}public static Vector3 operator *(Quaternion q,Vector3 v){return new Vector3(v.x*(float)Math.Cos(q.angle)+v.z*(float)Math.Sin(q.angle),v.y,v.z*(float)Math.Cos(q.angle)-v.x*(float)Math.Sin(q.angle));}}
-    public static class Mathf { public static int RoundToInt(float value){return (int)Math.Round(value);} public static int Max(int a, int b) { return Math.Max(a,b); } }
+    public static class Mathf { public static int RoundToInt(float value){return (int)Math.Round(value);} public static int Max(int a, int b) { return Math.Max(a,b); } public static float Min(float a, float b) { return Math.Min(a, b); } public static float Clamp01(float value) { return Math.Max(0f, Math.Min(1f, value)); } }
     internal sealed class WaitForSeconds {internal WaitForSeconds(float seconds){}}
     public static class Time { public static float unscaledTime; public static float unscaledDeltaTime=1; }
 }
 public sealed class Health : UnityEngine.Object { public bool IsDead; }
-public sealed class CharacterMainControl : UnityEngine.Object { public static CharacterMainControl Main; public readonly Health Health=new Health(); public readonly UnityEngine.Transform transform = new UnityEngine.Transform(); internal readonly UnityEngine.GameObject gameObject=new UnityEngine.GameObject();internal CharacterMainControl(){gameObject.Components.Add(this);gameObject.Components.Add(Health);}internal T GetComponent<T>() where T:class{return null;} }
+internal sealed class EntryCharacterItem {internal object Inventory,Slots;}
+public sealed class CharacterMainControl : UnityEngine.Object { internal EntryCharacterItem CharacterItem; public static CharacterMainControl Main; public readonly Health Health=new Health(); public readonly UnityEngine.Transform transform = new UnityEngine.Transform(); internal readonly UnityEngine.GameObject gameObject=new UnityEngine.GameObject();internal CharacterMainControl(){gameObject.Components.Add(this);gameObject.Components.Add(Health);}internal T GetComponent<T>() where T:class{return null;} }
 public sealed class CountDownArea { public readonly UnityEngine.Transform transform = new UnityEngine.Transform(); }
-namespace Duckov.Economy { public static class EconomyManager { public static bool Succeed = true; public static long Cash; public static bool Add(long amount) { if(!Succeed)return false; Cash+=amount;return true; } } }
+namespace Duckov.Economy { public static class EconomyManager { public static bool Succeed = true; public static long Cash; public static long Money { get { return Cash; } } public static bool Add(long amount) { if(!Succeed)return false; Cash+=amount;return true; } } }
 namespace Duckov.UI { public static class NotificationText { public static string Last; public static bool Throw; public static void Push(string text) { Last=text; if (Throw) throw new InvalidOperationException("notification fault"); } } }
 namespace BossRush
 {
+    internal static partial class ZombieModeUIHelper
+    {
+        internal sealed class ModalInputLease
+        {
+            internal static int Active;
+            internal ModalInputLease() { Active++; }
+            internal void Release() { Active--; }
+        }
+    }
+    internal sealed partial class ZombieModeCashInvestmentView : UnityEngine.Object
+    {
+        internal static bool InitializationFails;
+        internal static int Initializes;
+        internal static Action FailedConfirm;
+        private bool dispatched;
+        private ZombieModeUIHelper.ModalInputLease inputLease;
+        internal void Initialize(ModBehaviour owner, Action accept, Action cancel)
+        {
+            owner.Admit = accept;
+            Initializes++;
+            inputLease = new ZombieModeUIHelper.ModalInputLease();
+            if (InitializationFails)
+            {
+                FailedConfirm = accept;
+                throw new InvalidOperationException("first UI initialization unavailable");
+            }
+        }
+    }
+
+    internal sealed class ZombieModeHudController : UnityEngine.Object
+    {
+        internal static bool InitializationFails;
+        internal void Initialize(int run){if(InitializationFails)throw new InvalidOperationException("HUD initialization fault");}
+    }
+    internal sealed class ZombieModeHudRuntimeState {internal ZombieModeHudController Controller;}
+
     internal static class CampaignContentCatalog { internal const string ModeModeF="modeF",ModeZombie="zombie"; }
     internal static class CampaignObjectiveTracker {
         internal sealed class ExtractionLease {internal string Chapter,Asset;internal bool Reported;}
@@ -80,11 +118,11 @@ namespace BossRush
     }
     internal static class ZombieModeTuning { internal const float NavMeshLiftOffset=.1f,NavMeshSafeZoneRadius=3;internal const float ExtractionAreaTriggerRadius = 3f;internal const long CashToPurificationRatio=1; }
     internal enum ZombieModeCombatPhase { InitialPreparation,Combat, SuccessExit,RewardSelection,ExtractionOpportunity,None }
-    internal enum ZombieModeLifecyclePhase { None,WaitingStarterChoice,Active,Exiting,SelectingMap,InitializingRun }
+    internal enum ZombieModeLifecyclePhase { None,WaitingStarterChoice,Active,Exiting,SelectingMap,InitializingRun,LoadingMap }
     internal enum ZombieModeFailureReason { SuccessfulExtraction,Unknown,StarterLoadoutFailed,InitializationFailed }
     internal enum ZombieModeStarterLoadout {Melee,Gunner}
-    internal sealed class ModBehaviour { internal bool CampaignEnabled;internal bool IsCampaignConfiguredEnabled() { return CampaignEnabled; }internal int Extracts,Selections,ContinueClicks,ExtractClicks,ProjectileImpacts;internal UnityEngine.Vector3 ImpactPosition;internal void TryExecuteZombieModeHarasserProjectileImpact(int run,CharacterMainControl source,UnityEngine.Vector3 point,float damage,float slowRadius,float slowPercent,float slowDuration){ProjectileImpacts++;ImpactPosition=point;}internal int ExtractsUnused;internal void ContinueZombieModeAfterExtractionOpportunity(int run){ContinueClicks++;}internal string StartZombieModeExtractionFromUi(int run){ExtractClicks++;return null;}internal void SelectZombieModeReward(int run,ZombieModeRewardType reward){Selections++;}internal static BossRushMapConfig[] GetAllMapConfigs(){return new BossRushMapConfig[0];}internal bool IsAnyBossRushLikeModeActive(){return false;}internal int GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(int wave){return 2;}internal void ShowBigBanner(string text) { } internal void NotifyCampaignZombieExtracted() { Extracts++; } internal static void DevLog(string value) { }internal int Cleanups,WorldTicks;internal void CleanupZombieModeForRuntimeModule(ZombieModeFailureReason reason) {Cleanups++;}internal void TickZombieModeWaveControllerForRuntimeModule(float dt){WorldTicks++;}internal void TickZombieModeBossControllerForRuntimeModule(float dt){}internal void UpdateModeFFortificationHighlightsForRuntimeModule(){}internal void UpdateFortPlacementMode(){}internal void UpdateModeFRepairSelection(){}internal bool ReadSceneLoaderDoneWithWarningForRuntimeModule(string reason){return true;}internal bool ReadLevelInitedWithWarningForRuntimeModule(string reason){return true;} }
-    internal sealed class FlowState { internal CountDownArea ActiveExtractionArea=new CountDownArea();internal bool ZombieModeResourcesCommitted,EntryResourcesFinalized;internal ZombieModeStarterLoadout StarterLoadout;internal bool ExtractionChanneling,BeaconChanneling;internal int SceneBuildIndex=-1;internal bool IsCleaningUp;internal int RunId = 11, CurrentWave = 5, PurificationPoints; internal bool ExtractionSuccessHandled; internal ZombieModeCombatPhase CombatPhase;internal ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.Active;
+    internal sealed class ModBehaviour { internal Action Admit;internal static int EntryWarnings;internal static void CriticalLog(string key,string message){EntryWarnings++;} internal bool CampaignEnabled;internal bool IsCampaignConfiguredEnabled() { return CampaignEnabled; }internal int Extracts,Selections,ContinueClicks,ExtractClicks,ProjectileImpacts;internal UnityEngine.Vector3 ImpactPosition;internal void TryExecuteZombieModeHarasserProjectileImpact(int run,CharacterMainControl source,UnityEngine.Vector3 point,float damage,float slowRadius,float slowPercent,float slowDuration){ProjectileImpacts++;ImpactPosition=point;}internal int ExtractsUnused;internal void ContinueZombieModeAfterExtractionOpportunity(int run){ContinueClicks++;}internal string StartZombieModeExtractionFromUi(int run){ExtractClicks++;return null;}internal void SelectZombieModeReward(int run,ZombieModeRewardType reward){Selections++;}internal static BossRushMapConfig[] GetAllMapConfigs(){return new BossRushMapConfig[0];}internal bool IsAnyBossRushLikeModeActive(){return false;}internal int GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(int wave){return 2;}internal void ShowBigBanner(string text) { } internal void NotifyCampaignZombieExtracted() { Extracts++; } internal static void DevLog(string value) { }internal bool EventInitializationThrows;internal Action<int> CreateHud;internal void RegisterZombieModeEventListenersForRuntimeModule(int run){if(EventInitializationThrows)throw new InvalidOperationException("event initialization fault");}internal void CreateZombieModeHudForRuntimeModule(int run){CreateHud(run);}internal ZombieModeFailureReason LastCleanupReason;internal int Cleanups,WorldTicks;internal void CleanupZombieModeForRuntimeModule(ZombieModeFailureReason reason) {Cleanups++;LastCleanupReason=reason;}internal void TickZombieModeWaveControllerForRuntimeModule(float dt){WorldTicks++;}internal void TickZombieModeBossControllerForRuntimeModule(float dt){}internal void UpdateModeFFortificationHighlightsForRuntimeModule(){}internal void UpdateFortPlacementMode(){}internal void UpdateModeFRepairSelection(){}internal bool ReadSceneLoaderDoneWithWarningForRuntimeModule(string reason){return true;}internal bool ReadLevelInitedWithWarningForRuntimeModule(string reason){return true;} }
+    internal sealed class ZombieModeRunState { internal CountDownArea ActiveExtractionArea=new CountDownArea();internal bool ZombieModeResourcesCommitted,EntryResourcesFinalized;internal ZombieModeStarterLoadout StarterLoadout;internal bool ExtractionChanneling,BeaconChanneling;internal int SceneBuildIndex=-1;internal bool IsCleaningUp;internal int RunId = 11, CurrentWave = 5, PurificationPoints; internal bool ExtractionSuccessHandled; internal ZombieModeCombatPhase CombatPhase;internal ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.Active;
         internal readonly List<object> TemporaryNpcs=new List<object>(),TemporaryRealNpcs=new List<object>();internal long PendingCashInvestment,ConfirmedCashInvested;internal object MapProfile;internal ZombieModeRewardNode CurrentRewardNode;internal int CurrentWaveKills,CurrentWaveKillTarget,CurrentWaveBossesRemaining,LivingZombieCount,LivingNormalZombieCount,PollutionFromNatural,PollutionFromContracts,PendingEliteSquadCount;internal float PreparationTimer,ActiveSafeZoneRadius,PortableSafeZoneRadius;internal UnityEngine.Vector3 ActiveSafeZoneCenter,PortableSafeZoneCenter;internal bool ActiveSafeZoneActive,PortableSafeZoneActive;internal UnityEngine.GameObject ActiveSafeZoneVisual,PortableSafeZoneVisual;internal void ResetForNewRun(int run,int index,string name){RunId=run;CurrentWave=0;}}
     internal sealed class ZombieModeEntryTransaction { internal bool EntryResourcesFinalized; internal bool CashTemporarilyHeld=true, InvitationTemporarilyHeld=true; internal long CashWithheldAmount=250;internal void Reset(){EntryResourcesFinalized=CashTemporarilyHeld=InvitationTemporarilyHeld=false;CashWithheldAmount=0;} }
     internal static class ZombieModeEntryDebt { internal static long Cash;internal static int Invitations;internal static bool CashFail;internal static bool RefundCash(long x) { if(CashFail)return false;Cash+=x;return true; }internal static bool RefundInvitation() { Invitations++;return true; } }
@@ -114,8 +152,8 @@ namespace BossRush
         private readonly Dictionary<string,string> coopZombieParticipants = new Dictionary<string,string>();
         private readonly HashSet<string> coopZombieDeclinedAssets = new HashSet<string>();
         private readonly Dictionary<string,CoopZombieRefund> coopZombieRefunds = new Dictionary<string,CoopZombieRefund>();
-        private int coopZombieEntrySequence;
-        private bool coopZombieLeaseCaptured,coopZombieLeaseConnected,coopZombieLeaseHost,coopZombieLeaseRevoked,coopZombieLeaseRetired,pendingEntry;private string coopZombieLeaseRoom;private string coopZombieWalletRoom=BossRushCoop.RunId,coopZombieProjectionRoom;private bool coopZombieAdmissionPending;
+        private int coopZombieEntrySequence, entryAttemptId;
+        private bool coopZombieLeaseCaptured,coopZombieLeaseConnected,coopZombieLeaseHost,coopZombieLeaseRevoked,coopZombieLeaseRetired,pendingEntry;private string coopZombieLeaseRoom;private string coopZombieWalletRoom=BossRushCoop.RunId,coopZombieProjectionRoom;private bool coopZombieAdmissionPending;private Action coopZombieAdmissionCommit;private float coopZombieAdmissionRetryAt;
         private readonly Dictionary<string,object> coopZombieTerminals=new Dictionary<string,object>(),coopZombieRealNpcs=new Dictionary<string,object>();
         private readonly Dictionary<string,CoopZombieWallet> coopZombieWallets = new Dictionary<string,CoopZombieWallet>();
         private readonly Dictionary<string,int> coopZombiePointsIssued=new Dictionary<string,int>();private long coopZombieReceiptSequence;
@@ -123,13 +161,13 @@ namespace BossRush
         private string coopZombieLocalAsset="slot-A";
         private readonly ZombieModeEntryTransaction entryTransaction = new ZombieModeEntryTransaction();
         private bool ShouldRollbackZombieModeEntryResources() { return true; }
-        private readonly FlowState runState = new FlowState();
+        private readonly ZombieModeRunState runState = new ZombieModeRunState();
         private static ZombieModeRuntimeModule coopZombieOwner;private object zombieModeRewardUiToken;private int coopZombieExtractionUiWave=-1;private CharacterMainControl coopZombieCommandPlayer;
         private int KillRewardRecords;private void ResetCoopZombieKillRewards(){}private void TickCoopZombieKillRewards(float dt){}private void ResetCoopZombieZoneEffects(){}private void TickCoopZombieZoneEffects(float dt){}private void ResetCoopZombieDropClaims(int run){}private void TickCoopZombieDropClaims(float dt){}private void RecordCoopZombieKillRewardSelection(BossRushCoopPlayer player,ZombieModeRewardType reward){KillRewardRecords++;}
-        private readonly ModBehaviour owner = new ModBehaviour();
+        private readonly ModBehaviour owner = new ModBehaviour();private readonly Dictionary<int,ZombieModeHudRuntimeState> zombieModeHudStates=new Dictionary<int,ZombieModeHudRuntimeState>();private int HudRegistrations;internal ZombieModeRuntimeModule(){owner.CreateHud=CreateZombieModeHud;}
         private bool IsPlayerInsideZombieModeExtractionArea(CountDownArea area) { return true; }
         private bool TryDispatchZombieModeExtractionSuccess(CountDownArea area) { return true; }private void TryReleaseZombieModeExtractionCountdownUi() { }private int ExtractionShows,ExtractionClears;private void ShowZombieModeExtractionOpportunityUi(int run) { ExtractionShows++; }
-        private bool OfficialReady=true;private bool IsOfficialLevelAfterInitForZombieMode(){return OfficialReady;}private const int InitialPurificationPoints=5;private int Initialized;private int BeginZombieModeRunShell(int index,string name){return runState.RunId;}private bool InitializeZombieModeRunAfterMapLoaded(int run){Initialized++;return true;}private void ResetZombieModeRuntimePauseClock(){}private void RefreshZombieModeRuntimePauseClock(){}private bool IsZombieModeRuntimePaused(){return false;}private void TickZombieModeDropsAndPerformance(float dt){}private void TickZombieModeTemporaryNpcProtection(){}private object BuildZombieModeMapProfile(int i,string name){return new object();}private Action Admit;private void ShowZombieModeCashInvestmentPrompt(Action accept,Action cancel){Admit=accept;}private bool TryRunZombieModePrechecks(out ZombieModeFailureReason reason){reason=ZombieModeFailureReason.Unknown;return true;}private int EntryCommits;private bool CommitZombieModeEntryResourcesShell(out ZombieModeFailureReason reason){EntryCommits++;reason=ZombieModeFailureReason.Unknown;return true;}private bool InitializeCoopZombiePersonalRun(int run){runState.LifecyclePhase=ZombieModeLifecyclePhase.WaitingStarterChoice;return true;}private void ClearZombieModeEnemyInstanceIds(){}private void RegisterZombieModeEnemyInstanceId(CharacterMainControl character,ZombieModeEnemyRuntimeMarker marker){}private void MirrorCoopZombieTerminals(CoopZombieTerminal[] terminals){}private void UpdateZombieModeSafeZoneVisual(){}private void TryGiveZombieModeWaveClearHealingItem(){}private void ShowZombieModeRewardSelection(int run,bool boss){}private void EnsureZombieModeExtractionArea(int run){if(runState.ActiveExtractionArea==null)runState.ActiveExtractionArea=new CountDownArea();}private void ClearZombieModeExtractionOpportunityUi(){ExtractionClears++;}private void DestroyZombieModeActiveExtractionArea(){runState.ActiveExtractionArea=null;}private UnityEngine.GameObject CreateZombieModeFlatZoneVisual(string name,UnityEngine.Vector3 center,float radius,float height,UnityEngine.Color color){var body=new UnityEngine.GameObject();body.transform.position=center;return body;}private void AttachZombieModeSafeZoneBoundaryVisual(UnityEngine.GameObject visual,UnityEngine.Vector3 center,float radius){}private void RegisterZombieModeRunOnlyObject(int run,ZombieModeRunOnlyObjectKind kind,UnityEngine.GameObject gameObject,object target,Action cleanup){}
+        private bool OfficialReady=true;private bool IsOfficialLevelAfterInitForZombieMode(){return OfficialReady;}private int Initialized;private int BeginZombieModeRunShell(int index,string name){return runState.RunId;}private bool InitializeZombieModeRunAfterMapLoaded(int run){Initialized++;return true;}private void ResetZombieModeRuntimePauseClock(){}private void RefreshZombieModeRuntimePauseClock(){}private bool IsZombieModeRuntimePaused(){return false;}private void TickZombieModeDropsAndPerformance(float dt){}private void TickZombieModeTemporaryNpcProtection(){}private object BuildZombieModeMapProfile(int i,string name){return new object();}private Action Admit {get{return owner.Admit;}}private bool TryRunZombieModePrechecks(out ZombieModeFailureReason reason){reason=ZombieModeFailureReason.Unknown;return true;}private int EntryCommits;private bool CommitZombieModeEntryResourcesShell(out ZombieModeFailureReason reason){EntryCommits++;reason=ZombieModeFailureReason.Unknown;return true;}private int PersonalInitializations;private bool PersonalInitializationSucceeds=true;private bool PrepareZombieModeInventoryTransfer(int run){PersonalInitializations++;return PersonalInitializationSucceeds;}private bool GrantZombieModeBeacon(int run){return true;}private bool StarterInitializationThrows;private void ShowZombieModeStarterChoice(int run){if(StarterInitializationThrows)throw new InvalidOperationException("starter UI initialization fault");}private void ClearZombieModeEnemyInstanceIds(){}private void RegisterZombieModeEnemyInstanceId(CharacterMainControl character,ZombieModeEnemyRuntimeMarker marker){}private void MirrorCoopZombieTerminals(CoopZombieTerminal[] terminals){}private void UpdateZombieModeSafeZoneVisual(){}private void TryGiveZombieModeWaveClearHealingItem(){}private void ShowZombieModeRewardSelection(int run,bool boss){}private void EnsureZombieModeExtractionArea(int run){if(runState.ActiveExtractionArea==null)runState.ActiveExtractionArea=new CountDownArea();}private void ClearZombieModeExtractionOpportunityUi(){ExtractionClears++;}private void DestroyZombieModeActiveExtractionArea(){runState.ActiveExtractionArea=null;}private UnityEngine.GameObject CreateZombieModeFlatZoneVisual(string name,UnityEngine.Vector3 center,float radius,float height,UnityEngine.Color color){var body=new UnityEngine.GameObject();body.transform.position=center;return body;}private void AttachZombieModeSafeZoneBoundaryVisual(UnityEngine.GameObject visual,UnityEngine.Vector3 center,float radius){}private void RegisterZombieModeRunOnlyObject(int run,ZombieModeRunOnlyObjectKind kind,UnityEngine.GameObject gameObject,object target,Action cleanup){if(kind==ZombieModeRunOnlyObjectKind.Hud)HudRegistrations++;}
         private int Beacons,Portables,Continues,Extractions,Npcs,Gravity;private bool TryUseZombieModeBeacon(){Beacons++;return true;}private bool TryUseZombieModePortableSafeZoneDevice(){Portables++;return true;}private void ContinueZombieModeAfterExtractionOpportunity(int run){Continues++;}private string StartZombieModeExtractionFromUi(int run){Extractions++;return null;}private void RefreshZombieModeGravityWellTargets(int run,UnityEngine.Vector3 origin,float radius,float strength){Gravity++;}private void SpawnCoopZombieRewardNpc(ZombieModeRewardType reward){Npcs++;}
         private bool IsZombieModePositionInsideActiveSafeZone(UnityEngine.Vector3 position) { position.y=0f; return position.sqrMagnitude<=9f; }
         private static int assertions;
@@ -284,7 +322,7 @@ namespace BossRush
             mayStart=false;ZombieModeUIHelper.Last.Click();Check(startClicks==1,"Z actual waiting delegate rechecks eligibility before invoking start");
             L10n.Chinese=true;ZombieModeRuntimeModule.NotifyCoopZombieSkippedEntry(true,true);
             Check(Duckov.UI.NotificationText.Last.Contains("退款处理中"),"Z actual injected co-op text resolves current language at notification use");L10n.Chinese=false;
-            RunCommandAndMirrorChecks();RunEnemyTargetChecks();RunLeaseChecks();RunNpcAnchorChecks();
+            RunCommandAndMirrorChecks();RunEntryRecoveryChecks();RunEnemyTargetChecks();RunLeaseChecks();RunNpcAnchorChecks();
             Console.WriteLine("ZombieCoopFlow: PASS "+assertions+" source-linked assertions (16 participants)");
         }
     }
@@ -292,8 +330,8 @@ namespace BossRush
 }
 namespace UnityEngine.SceneManagement
 {
-    internal struct Scene {internal string name;internal int buildIndex;internal bool isLoaded;}
-    internal static class SceneManager {internal static Scene GetActiveScene(){return new Scene {name="ZombieTestScene",buildIndex=7,isLoaded=true};}}
+    internal struct Scene {internal string name;internal int buildIndex,handle;internal bool isLoaded;}
+    internal static class SceneManager {internal static Scene GetActiveScene(){return new Scene {name="ZombieTestScene",buildIndex=7,handle=7,isLoaded=true};}}
 }
 namespace BossRush
 {
@@ -301,12 +339,21 @@ namespace BossRush
     internal enum ZombieModeRewardCategory {Economy}
     internal sealed class ZombieModeRewardNode {internal int Wave,RemainingSelections=1;internal bool BossNode;internal readonly List<ZombieModeRewardType> Options=new List<ZombieModeRewardType>();}
     internal sealed class ZombieModeRewardCatalogEntry {internal ZombieModeRewardCategory Category;internal ZombieModeRewardType RewardType;}
-    internal static class ZombieModeMapSelectionHelper {internal static bool ShowZombieModeMapSelection(out string failure){failure=null;return false;}internal static void ConfirmZombieModeMapEntry(int index){}internal static int PendingClears;internal static void ClearPendingZombieEntry(){PendingClears++;}}
+    internal static class ZombieModeMapSelectionHelper
+    {
+        internal static bool ShowZombieModeMapSelection(out string failure) { failure = null; return false; }
+        internal static void ConfirmZombieModeMapEntry(int index) { }
+        internal static int PendingClears;
+        internal static string PendingTarget;
+        internal static bool HasPendingZombieEntry { get { return PendingTarget != null; } }
+        internal static string GetPendingTargetSubSceneName() { return PendingTarget; }
+        internal static void ClearPendingZombieEntry() { PendingClears++; PendingTarget = null; }
+    }
     internal static class ZombieModePhaseGuards {internal static bool IsActive(ZombieModeLifecyclePhase phase){return phase==ZombieModeLifecyclePhase.Active;}internal static bool IsRunActive(ZombieModeLifecyclePhase phase){return phase==ZombieModeLifecyclePhase.Active;}internal static bool ShouldPauseModePressure(ZombieModeCombatPhase phase){return false;}}
     internal enum ZombieModeEnemyKind {Normal,Special,Elite}
     internal enum ZombieModeBossKind {Titan}
     internal enum ZombieModeSpecialKind {None}
-    internal enum ZombieModeRunOnlyObjectKind {Unknown}
+    internal enum ZombieModeRunOnlyObjectKind {Unknown,Hud}
     internal sealed class ZombieModeEnemyRuntimeMarker {internal T GetComponent<T>() where T:class{return Owner as T;}internal int RunId,PurificationPointValue;internal CharacterMainControl Owner;internal bool IsBoss,DeathSettled,RemovedFromRuntime;internal ZombieModeEnemyKind EnemyKind;internal ZombieModeBossKind BossKind;internal ZombieModeSpecialKind SpecialKind;}
     internal static class CoopAiPredictionHealthProtection {internal static void MarkReplica(CharacterMainControl character){}}
     internal static class ZombieModeZoneVisuals {internal static readonly UnityEngine.Color SafeZoneColor=new UnityEngine.Color(1);}
@@ -340,6 +387,7 @@ namespace BossRush
         {
             BossRushCoop.IsConnected=true;BossRushCoop.IsHost=false;BossRushCoop.HasBoundScene=true;
             BossRushCoop.LocalPlayerId="p1";BossRushCoop.LocalAssetId="slot-A";
+            CharacterMainControl.Main=new CharacterMainControl {CharacterItem=new EntryCharacterItem {Inventory=new object(),Slots=new object()}};
             foreach(BossRushCoopPlayer player in BossRushCoop.Players){player.IsAlive=player.IsConnected=true;player.AssetId="slot-A";}
             var sender=new ZombieModeRuntimeModule();sender.runState.RunId=81;sender.runState.CurrentWave=5;
             sender.SendCoopZombieCommand("reward-world",1,ZombieModeRewardType.ContractPollutionDeal.ToString());
@@ -457,7 +505,13 @@ namespace BossRush
     internal sealed partial class ZombieModeHarasserProjectileRuntime : HarasserRuntimeBoundary
     {
         private bool resolved;private CharacterMainControl source;private UnityEngine.Vector3 targetPosition,velocity;private float impactRadius=0.85f,speed=1,travelledDistance,maxTravelDistance=8,lastDistanceToTarget;private float damage=5,slowRadius=1,slowPercent=0.1f,slowDuration=1;private TrajectoryBoundary trajectory;
-        internal void Prime(CharacterMainControl character,UnityEngine.Vector3 target){source=character;targetPosition=target;velocity=new UnityEngine.Vector3(1,0,0);}
+        internal void Prime(CharacterMainControl character, UnityEngine.Vector3 target)
+        {
+            source = character;
+            targetPosition = target;
+            velocity = (target - transform.position).normalized;
+            lastDistanceToTarget = (target - transform.position).magnitude;
+        }
         internal void Advance(ModBehaviour host){TickRuntime(host);}
         internal bool IsGone {get{return gameObject.Destroyed;}}
     }
@@ -488,6 +542,15 @@ namespace BossRush
             Check(mode.owner.ProjectileImpacts==1&&mode.owner.ImpactPosition.x==0.5f&&projectile.IsGone,"Z actual harasser tick hits living guest and dispatches impact after host death");
             guest.Character.transform.position=new UnityEngine.Vector3(8,0,0);var missed=new ZombieModeHarasserProjectileRuntime();missed.Prime(enemy,new UnityEngine.Vector3(1,0,0));missed.Advance(mode.owner);
             Check(mode.owner.ProjectileImpacts==1&&missed.IsGone,"Z harasser reaching old target without current player remains a miss");
+            guest.Character.transform.position = new UnityEngine.Vector3(2f, 0f, 0f);
+            var crossed = new ZombieModeHarasserProjectileRuntime();
+            crossed.Prime(enemy, new UnityEngine.Vector3(4f, 0f, 0f));
+            float oldDelta = UnityEngine.Time.unscaledDeltaTime;
+            UnityEngine.Time.unscaledDeltaTime = 4f;
+            crossed.Advance(mode.owner);
+            UnityEngine.Time.unscaledDeltaTime = oldDelta;
+            Check(mode.owner.ProjectileImpacts == 2 && mode.owner.ImpactPosition.x == 2f && crossed.IsGone,
+                "Z harasser sweep detects a living guest crossed during a long frame");
             BossRushCoop.IsConnected=false;CharacterMainControl.Main=host.Character;host.Character.Health.IsDead=false;marker.EnemyKind=ZombieModeEnemyKind.Special;mode.TryExecuteZombieModeEnemyRuntimeSkill(marker);
             Check(object.ReferenceEquals(mode.SkillTarget,host.Character)&&mode.SpecialSkills==2,"Z offline skills retain local player targeting");BossRushCoop.IsConnected=true;host.IsAlive=true;coopZombieOwner=null;
         }
@@ -526,11 +589,17 @@ namespace BossRush
             {
                 BossRushCoop.IsConnected=BossRushCoop.IsHost=true;BossRushCoop.RunId="entry-room";
                 var runtime=new ZombieModeRuntimeModule();runtime.ResetCoopZombieEntryTransaction();runtime.OfficialReady=false;
-                System.Collections.IEnumerator loading=runtime.WaitForZombieModeTargetSceneActiveThenInitialize(UnityEngine.SceneManagement.SceneManager.GetActiveScene(),null);
+                var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+                runtime.pendingEntry = true;
+                runtime.runState.LifecyclePhase = ZombieModeLifecyclePhase.LoadingMap;
+                ZombieModeMapSelectionHelper.PendingTarget = scene.name;
+                int pendingClears = ZombieModeMapSelectionHelper.PendingClears;
+                System.Collections.IEnumerator loading=runtime.WaitForZombieModeTargetSceneActiveThenInitialize(scene,null);
                 Check(loading.MoveNext(),"Z actual map iterator waits for official ready before "+loss);
                 if(loss=="room")BossRushCoop.RunId="other-room";else runtime.ResetCoopZombieEntryTransaction();
                 runtime.OfficialReady=true;
-                Check(!loading.MoveNext()&&runtime.Initialized==0,"Z stale pending map iterator cannot initialize successor context "+loss);
+                Check(!loading.MoveNext() && runtime.Initialized == 0 && ZombieModeMapSelectionHelper.PendingClears == pendingClears,
+                    "Z stale pending map iterator cannot initialize or clear successor context " + loss);
             }
             BossRushCoop.IsConnected=BossRushCoop.IsHost=true;BossRushCoop.RunId="z-room";BossRushCoop.LocalAssetId="slot-A";
         }
@@ -565,3 +634,141 @@ namespace BossRush
         }
     }
 }
+
+namespace BossRush
+{
+    internal sealed partial class ZombieModeRuntimeModule
+    {
+        private static void RunEntryRecoveryChecks()
+        {
+            BossRushCoop.IsConnected = true;
+            BossRushCoop.IsHost = false;
+            BossRushCoop.HasBoundScene = true;
+            BossRushCoop.LocalPlayerId = "p0";
+            BossRushCoop.LocalAssetId = "slot-A";
+            BossRushCoop.SceneToken = "z-token";
+            Duckov.Scenes.MultiSceneCore.Instance = new Duckov.Scenes.MultiSceneCore();
+            var state = new CoopZombieWorld { Run = 301, SceneName = "ZombieTestScene", Lifecycle = (int)ZombieModeLifecyclePhase.Active };
+            var waiting = new ZombieModeRuntimeModule();
+            CharacterMainControl.Main = null;
+            int prompts = ZombieModeCashInvestmentView.Initializes;
+            waiting.ApplyCoopZombieWorld(state);
+            Check(!waiting.coopZombieAdmissionPending && waiting.EntryCommits == 0 && ZombieModeCashInvestmentView.Initializes == prompts,
+                "Z first scene snapshot without local body waits before UI, payment and inventory initialization");
+            CharacterMainControl.Main = new CharacterMainControl();
+            waiting.ApplyCoopZombieWorld(state);
+            Check(!waiting.coopZombieAdmissionPending && waiting.EntryCommits == 0, "Z unbound local character item root cannot become an empty successful entry");
+            CharacterMainControl.Main.CharacterItem = new EntryCharacterItem();
+            waiting.ApplyCoopZombieWorld(state);
+            Check(!waiting.coopZombieAdmissionPending, "Z character inventory and slots must be attached before personal entry");
+            CharacterMainControl.Main.CharacterItem.Inventory = new object();
+            CharacterMainControl.Main.CharacterItem.Slots = new object();
+            waiting.ApplyCoopZombieWorld(state);
+            waiting.Admit();
+            Check(waiting.EntryCommits == 1 && waiting.PersonalInitializations == 1 && !waiting.coopZombieAdmissionPending,
+                "Z the next snapshot admits the same first run once the original local inventory is ready");
+
+            var retry = new ZombieModeRuntimeModule();
+            state.Run = 302;
+            ZombieModeCashInvestmentView.InitializationFails = true;
+            int inputBefore = ZombieModeUIHelper.ModalInputLease.Active;
+            int warningsBefore = ModBehaviour.EntryWarnings;
+            retry.ApplyCoopZombieWorld(state);
+            var failedRoot = UnityEngine.GameObject.LastCreated;
+            Action failedConfirm = ZombieModeCashInvestmentView.FailedConfirm;
+            Check(!retry.coopZombieAdmissionPending && retry.coopZombieLocalRun == 0 && retry.EntryCommits == 0 && retry.PersonalInitializations == 0,
+                "Z first UI Build failure releases the uncharged admission instead of locking the whole run");
+            Check(failedRoot == null && ZombieModeUIHelper.ModalInputLease.Active == inputBefore && ModBehaviour.EntryWarnings == warningsBefore + 1,
+                "Z failed real Show aborts input immediately, destroys partial UI and records the initialization fault");
+            prompts = ZombieModeCashInvestmentView.Initializes;
+            retry.ApplyCoopZombieWorld(state);
+            Check(ZombieModeCashInvestmentView.Initializes == prompts, "Z repeated snapshots cannot spin the failed UI in the same second");
+            ZombieModeCashInvestmentView.InitializationFails = false;
+            UnityEngine.Time.unscaledTime += 1.1f;
+            retry.ApplyCoopZombieWorld(state);
+            Check(retry.coopZombieAdmissionPending && ZombieModeCashInvestmentView.Initializes == prompts + 1,
+                "Z transient first UI failure retries in the same run without leaving and entering again");
+            failedConfirm();
+            Check(retry.EntryCommits == 0 && retry.coopZombieAdmissionPending, "Z callback from failed UI cannot charge the replacement same-run prompt");
+            retry.Admit(); retry.Admit(); retry.OnUpdate(0, 0);
+            Check(retry.EntryCommits == 1 && retry.PersonalInitializations == 1, "Z recovered first entry charges and initializes only once");
+
+            var delayed = new ZombieModeRuntimeModule();
+            state.Run = 303;
+            delayed.ApplyCoopZombieWorld(state);
+            CharacterMainControl original = CharacterMainControl.Main;
+            CharacterMainControl.Main = null;
+            delayed.Admit(); delayed.OnUpdate(0, 0);
+            Check(delayed.EntryCommits == 0 && delayed.PersonalInitializations == 0 && delayed.coopZombieAdmissionCommit != null,
+                "Z confirmation temporarily missing its local body retains only an uncharged intent");
+            CharacterMainControl.Main = original;
+            delayed.OnUpdate(0, 0); delayed.OnUpdate(0, 0);
+            Check(delayed.EntryCommits == 1 && delayed.PersonalInitializations == 1 && delayed.coopZombieAdmissionCommit == null,
+                "Z original body becoming ready commits one pending confirmation without another player click");
+
+            foreach (string invalidation in new[] { "body", "root", "core", "binding", "end", "room" })
+            {
+                var retired = new ZombieModeRuntimeModule(); state.Run++;
+                CharacterMainControl.Main = original;
+                retired.ApplyCoopZombieWorld(state);
+                CharacterMainControl.Main = null;
+                retired.Admit();
+                CharacterMainControl.Main = original;
+                string room = BossRushCoop.RunId;
+                var core = Duckov.Scenes.MultiSceneCore.Instance;
+                var item = original.CharacterItem;
+                if (invalidation == "body") CharacterMainControl.Main = new CharacterMainControl { CharacterItem = item };
+                if (invalidation == "root") original.CharacterItem = new EntryCharacterItem { Inventory = new object(), Slots = new object() };
+                if (invalidation == "core") Duckov.Scenes.MultiSceneCore.Instance = new Duckov.Scenes.MultiSceneCore();
+                if (invalidation == "binding") BossRushCoop.HasBoundScene = false;
+                if (invalidation == "end") retired.ApplyCoopZombieWorld(new CoopZombieWorld());
+                if (invalidation == "room") BossRushCoop.RunId = "retired-room";
+                retired.OnUpdate(0, 0);
+                Check(retired.EntryCommits == 0 && retired.PersonalInitializations == 0 && retired.coopZombieAdmissionCommit == null,
+                    "Z deferred uncharged entry expires on original lease invalidation: " + invalidation);
+                BossRushCoop.RunId = room;
+                BossRushCoop.HasBoundScene = true;
+                Duckov.Scenes.MultiSceneCore.Instance = core;
+                original.CharacterItem = item;
+                CharacterMainControl.Main = original;
+            }
+
+            var actualFailure = new ZombieModeRuntimeModule(); state.Run++;
+            actualFailure.PersonalInitializationSucceeds = false;
+            actualFailure.ApplyCoopZombieWorld(state); actualFailure.Admit();
+            actualFailure.ApplyCoopZombieWorld(state); actualFailure.OnUpdate(0, 0);
+            Check(actualFailure.EntryCommits == 1 && actualFailure.PersonalInitializations == 1 && actualFailure.coopZombieDeclinedRun == state.Run,
+                "Z actual paid initialization failure is never automatically replayed");
+            Check(!actualFailure.coopZombieAdmissionPending && actualFailure.owner.Cleanups == 1
+                && actualFailure.owner.LastCleanupReason == ZombieModeFailureReason.InitializationFailed,
+                "Z paid false initialization delegates transaction cleanup once to the original owner");
+
+            foreach (string endpoint in new[] { "event", "hud", "starter" })
+            {
+                var failed = new ZombieModeRuntimeModule(); state.Run++;
+                failed.owner.EventInitializationThrows = endpoint == "event";
+                ZombieModeHudController.InitializationFails = endpoint == "hud";
+                failed.StarterInitializationThrows = endpoint == "starter";
+                warningsBefore = ModBehaviour.EntryWarnings;
+                failed.ApplyCoopZombieWorld(state);
+                Action oldConfirm = failed.Admit;
+                oldConfirm();
+                var partialHudRoot = UnityEngine.GameObject.LastCreated;
+                Check(!failed.coopZombieAdmissionPending && failed.coopZombieAdmissionCommit == null && failed.coopZombieDeclinedRun == state.Run
+                    && failed.owner.Cleanups == 1 && failed.owner.LastCleanupReason == ZombieModeFailureReason.InitializationFailed,
+                    "Z paid initialization exception exits pending and delegates original owner cleanup: " + endpoint);
+                Check(failed.coopZombieWorld.Requests.Contains("decline:0") && ModBehaviour.EntryWarnings == warningsBefore + 1,
+                    "Z paid initialization exception reports decline and one critical warning: " + endpoint);
+                if (endpoint == "hud")
+                    Check(partialHudRoot == null && failed.zombieModeHudStates.Count == 0 && failed.HudRegistrations == 0,
+                        "Z real HUD initialization failure destroys the unregistered partial root");
+                failed.ApplyCoopZombieWorld(state); oldConfirm(); failed.OnUpdate(0, 0);
+                Check(failed.EntryCommits == 1 && failed.PersonalInitializations == 1 && failed.owner.Cleanups == 1,
+                    "Z paid initialization exception cannot re-charge or re-run side effects: " + endpoint);
+                ZombieModeHudController.InitializationFails = false;
+            }
+            BossRushCoop.IsHost = true;
+        }
+    }
+}
+namespace Duckov.Scenes { internal sealed class MultiSceneCore {internal static MultiSceneCore Instance;} }

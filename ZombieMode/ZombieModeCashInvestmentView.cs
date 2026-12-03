@@ -68,8 +68,19 @@ namespace BossRush
         public void ShowZombieModeCashInvestmentPrompt(System.Action onConfirmed, System.Action onCancelled = null)
         {
             GameObject root = new GameObject("ZombieMode_CashInvestmentPrompt");
-            ZombieModeCashInvestmentView view = root.AddComponent<ZombieModeCashInvestmentView>();
-            view.Initialize(owner, onConfirmed, onCancelled);
+            ZombieModeCashInvestmentView view = null;
+            try
+            {
+                view = root.AddComponent<ZombieModeCashInvestmentView>();
+                view.Initialize(owner, onConfirmed, onCancelled);
+            }
+            catch
+            {
+                // 首次进图时共享 UI 资源可能尚未可用；半成品不能留下遮挡或输入租约。
+                try { if (view != null) view.AbortInitialization(); }
+                finally { UnityEngine.Object.Destroy(root); }
+                throw;
+            }
         }
     }
 
@@ -434,6 +445,12 @@ namespace BossRush
 
         private void OnDestroy()
         {
+            RestoreInputState();
+        }
+
+        internal void AbortInitialization()
+        {
+            dispatched = true;
             RestoreInputState();
         }
 

@@ -7,7 +7,23 @@ namespace UnityEngine
     {
         private static int nextInstanceId;
         private readonly int instanceId = ++nextInstanceId;
+        private bool destroyed;
         public int GetInstanceID() { return instanceId; }
+        public static void Destroy(Object value)
+        {
+            if (value == null) return;
+            value.destroyed = true;
+            if (value is GameObject root) root.DestroyComponents();
+        }
+        public static bool operator ==(Object left, Object right)
+        {
+            bool leftNull = ReferenceEquals(left, null) || left.destroyed;
+            bool rightNull = ReferenceEquals(right, null) || right.destroyed;
+            return leftNull || rightNull ? leftNull == rightNull : ReferenceEquals(left, right);
+        }
+        public static bool operator !=(Object left, Object right) { return !(left == right); }
+        public override bool Equals(object value) { return ReferenceEquals(this, value); }
+        public override int GetHashCode() { return instanceId; }
     }
 
     public class Component : Object { }
@@ -15,13 +31,17 @@ namespace UnityEngine
 
     public class GameObject : Object
     {
+        private readonly List<Component> components = new List<Component>();
         public GameObject(string name) { BossRush.HudRuntimeTrace.Events.Add("create:" + name); }
 
         public T AddComponent<T>() where T : Component, new()
         {
             BossRush.HudRuntimeTrace.Events.Add("add:" + typeof(T).Name);
-            return new T();
+            var component = new T();
+            components.Add(component);
+            return component;
         }
+        internal void DestroyComponents() { foreach (var component in components) Destroy(component); }
     }
 
     public struct Color

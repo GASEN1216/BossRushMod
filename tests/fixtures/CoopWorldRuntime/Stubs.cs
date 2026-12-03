@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 namespace UnityEngine
@@ -16,13 +17,20 @@ namespace UnityEngine
             obj.Destroyed=true;
         }
         public static void DestroyImmediate(Object obj){Destroy(obj);}
-        public static T Instantiate<T>(T original,Transform parent) where T:Object {throw new Exception("Unexpected shell creation in existing-container scene binding regression");}
+        public static Func<InteractableLootbox,InteractableLootbox> CloneLootBox;
+        public static T Instantiate<T>(T original,Transform parent) where T:Object
+        {
+            if (CloneLootBox != null && original is InteractableLootbox box) return CloneLootBox(box) as T;
+            throw new Exception("Unexpected shell creation outside the fallback regression");
+        }
         public static bool operator ==(Object a,Object b) { bool an=ReferenceEquals(a,null)||a.Destroyed,bn=ReferenceEquals(b,null)||b.Destroyed;return an||bn?an==bn:ReferenceEquals(a,b); }
         public static bool operator !=(Object a,Object b) {return !(a==b);} public override bool Equals(object b) {return this==b as Object;} public override int GetHashCode(){return id;}
     }
     public class GameObject:Object
     { public UnityEngine.SceneManagement.Scene scene; public Action BeforeDestroy; public List<Object> Components=new List<Object>();public string name;public bool activeInHierarchy=true;public readonly Transform transform=new Transform();public GameObject(string name=null){this.name=name;}public void SetActive(bool value){activeInHierarchy=value;} }
     public class Transform { public Vector3 position,localScale,lossyScale;public Quaternion rotation;public void SetParent(Transform value,bool preserve){} }
+    public class Renderer : Object { public bool enabled = true; }
+    public class Collider : Object { public bool enabled = true; }
     public struct Vector3
     {
         public float x,y,z; public Vector3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}
@@ -42,7 +50,7 @@ namespace UnityEngine
     public static class Time {public static float unscaledTime;}
 }
 namespace UnityEngine.SceneManagement
-{ public struct Scene {public int handle;public string name;public bool isLoaded;public bool IsValid(){return handle!=0;}}public static class SceneManager{public static event Action<Scene> sceneUnloaded;public static void Unload(Scene value){sceneUnloaded?.Invoke(value);}public static Scene GetSceneByName(string name){return new Scene();}public static void MoveGameObjectToScene(UnityEngine.GameObject value,Scene scene){value.scene=scene;}} }
+{ public struct Scene {public int handle;public string name;public bool isLoaded;public bool IsValid(){return handle!=0;}}public static class SceneManager{public static readonly Dictionary<string,Scene> Scenes = new Dictionary<string,Scene>();public static event Action<Scene> sceneUnloaded;public static void Unload(Scene value){sceneUnloaded?.Invoke(value);}public static Scene GetSceneByName(string name){Scene scene;return Scenes.TryGetValue(name,out scene)?scene:new Scene();}public static void MoveGameObjectToScene(UnityEngine.GameObject value,Scene scene){value.scene=scene;}} }
 namespace ItemStatsSystem {public class Inventory:UnityEngine.Object {public int Capacity;public bool NeedInspection;public void SetCapacity(int value){Capacity=value;}}}
 public class LootBoxLoader:UnityEngine.Object{}
 public static class GameplayDataSettings {public static PrefabSet Prefabs;public class PrefabSet{public InteractableLootbox LootBoxPrefab;}}
@@ -50,7 +58,10 @@ public class InteractableLootbox:UnityEngine.Object
 {
     public ItemStatsSystem.Inventory Inventory=new ItemStatsSystem.Inventory();
     public readonly Transform transform=new Transform();public readonly GameObject gameObject=new GameObject();
-    public string name;public bool needInspect;public T GetComponent<T>() where T:class{return null;}
+    public string name;public bool needInspect;public int RendererScans;
+    public T GetComponent<T>() where T:UnityEngine.Object{return gameObject.Components.OfType<T>().FirstOrDefault(component => component != null);}
+    public T[] GetComponentsInChildren<T>(bool includeInactive) where T:UnityEngine.Object
+    {if(typeof(T)==typeof(Renderer))RendererScans++;return gameObject.Components.OfType<T>().Where(component => component != null).ToArray();}
     public InteractableLootbox(){gameObject.Components.Add(this);}
 }
 public class AICharacterController {public bool enabled=true;}
@@ -116,7 +127,6 @@ namespace BossRush
     {public static bool EnsureLocalInventory(InteractableLootbox box,int capacity=0){box.Inventory=new ItemStatsSystem.Inventory();box.gameObject.Components.Add(box.Inventory);return true;}}
     partial class BossRushCoopWorldLoot
     {
-        private class Box {internal string Id;internal InteractableLootbox Value;internal bool Owned;}
         private readonly Dictionary<int,Box> boxes=new Dictionary<int,Box>();private readonly BossRushCoopTransport transport;
         private readonly Dictionary<string,float> waiting=new Dictionary<string,float>();
         public BossRushCoopWorldLoot(BossRushCoopTransport value){transport=value;}
@@ -126,6 +136,14 @@ namespace BossRush
         public string PendingName {get{return pending.boxes[0].name;}}
         public void Receive(string json,bool fromHost=true){OnSnapshot(new BossRushCoopMessage{IsFromHost=fromHost,Json=json});}
         public void PublishBoxes(int count,string name){var values=new BoxState[count];for(int i=0;i<count;i++)values[i]=new BoxState{id="box:"+i,scene="arena",name=name,position=new Vector3(i,1,1),scale=new Vector3(1,1,1),rotation=new Quaternion{w=1},capacity=32,active=true,inspect=true};PublishSnapshot(values);}
+        public void PublishLegacyBox()
+        {
+            var box = new { id = "legacy", scene = "arena", name = "legacy", position = new Vector3(40,1,1),
+                scale = new Vector3(1,1,1), rotation = new Quaternion { w=1 }, capacity = 3, active = true, inspect = false };
+            string data = System.Text.Json.JsonSerializer.Serialize(new { generation = BossRushCoop.SceneGeneration, revision = 20, boxes = new[] { box } },
+                new System.Text.Json.JsonSerializerOptions { IncludeFields = true });
+            BossRushCoop.Broadcast("world-loot", new SnapshotPart { generation = BossRushCoop.SceneGeneration, revision = 20, part = 0, count = 1, data = data });
+        }
     }
     partial class SceneOwner
     {

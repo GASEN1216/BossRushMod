@@ -74,8 +74,19 @@ namespace BossRush
     internal static partial class SkyIslandSceneReferenceBridge
     {
         internal const string SceneId="BossRush_SkyIsland"; internal static bool IsActiveScene;
-        private static bool OwnsReference(Eflatun.SceneReference.SceneReference value) { return value!=null && value.Owned; }
-        internal static void NativePrefix(bool owned) { CoopArrivalPrefix(new Eflatun.SceneReference.SceneReference { Owned=owned }); }
+        internal static void NativePrefix(bool owned)
+        { ModRaidSceneBridge.NativePrefix(owned, PrepareCoopArrival); }
+    }
+    internal static partial class ModRaidSceneBridge
+    {
+        private sealed class ModRaidSceneIdentity { internal Action PrepareCoopArrival; }
+        private static readonly ModRaidSceneIdentity identity = new ModRaidSceneIdentity();
+        private static ModRaidSceneIdentity FindReference(Eflatun.SceneReference.SceneReference value) { return value!=null && value.Owned ? identity : null; }
+        internal static void NativePrefix(bool owned, Action callback)
+        {
+            identity.PrepareCoopArrival = callback;
+            CoopArrivalPrefix(new Eflatun.SceneReference.SceneReference { Owned=owned });
+        }
     }
     internal static class L10n { internal static string T(string cn,string en) { return en; } }
     internal static class ZombieModeStatNames { internal const string WalkSpeed="walk",RunSpeed="run"; }

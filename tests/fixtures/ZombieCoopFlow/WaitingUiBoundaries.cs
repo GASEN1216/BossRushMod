@@ -1,4 +1,4 @@
-﻿// Native UI presentation is isolated. Both the production waiting button and
+// Native UI presentation is isolated. Both the production waiting button and
 // the shared ApplyButtonDepth method are extracted unchanged by run.py.
 using System;
 namespace Duckov.MiniMaps {}
@@ -31,7 +31,7 @@ namespace BossRush
         internal static int Calls;
         private static void ApplyDepth(UnityEngine.UI.Image image,int radius,BossRushUISkinPart part,float alpha){Calls++;}
     }
-    internal static class ZombieModeUIHelper
+    internal static partial class ZombieModeUIHelper
     {
         internal static UnityEngine.UI.Button Last;
         internal static UnityEngine.GameObject CreateModalSurface(string name,UnityEngine.Transform parent,UnityEngine.Vector2 size,UnityEngine.Color accent){return new UnityEngine.GameObject();}

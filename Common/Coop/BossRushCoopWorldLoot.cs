@@ -15,7 +15,7 @@ namespace BossRush
             public string id, scene, name;
             public Vector3 position, scale;
             public Quaternion rotation;
-            public bool active, inspect;
+            public bool active, inspect, hideRenderers;
             public int capacity;
         }
         [Serializable] private sealed class Snapshot
@@ -39,6 +39,7 @@ namespace BossRush
             internal string Id;
             internal InteractableLootbox Value;
             internal bool Owned;
+            internal bool? HideRenderers;
         }
         private readonly BossRushCoopTransport transport;
         private readonly IDisposable subscription;
@@ -99,6 +100,14 @@ namespace BossRush
             boxes[key] = new Box { Id = BossRushCoop.RunId + ":" + BossRushCoop.SceneGeneration + ":" + key, Value = box };
             return true;
         }
+        private static bool AllRenderersDisabled(InteractableLootbox box)
+        {
+            Renderer[] renderers = box.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) return false;
+            foreach (Renderer renderer in renderers)
+                if (renderer != null && renderer.enabled) return false;
+            return true;
+        }
         internal void Tick()
         {
             if (!BossRushCoop.IsConnected || !BossRushCoop.HasBoundScene || Time.unscaledTime < nextTick) return;
@@ -111,9 +120,12 @@ namespace BossRush
                 {
                     InteractableLootbox box = pair.Value.Value;
                     if (box == null || !box.gameObject.scene.isLoaded) { removed.Add(pair.Key); continue; }
+                    // Authored builders can hide the crate after Register returns.
+                    if (!pair.Value.HideRenderers.HasValue) pair.Value.HideRenderers = AllRenderersDisabled(box);
                     values.Add(new BoxState { id = pair.Value.Id, scene = box.gameObject.scene.name, name = box.name,
                         position = box.transform.position, rotation = box.transform.rotation, scale = box.transform.lossyScale,
-                        active = box.gameObject.activeInHierarchy, inspect = box.needInspect, capacity = box.Inventory.Capacity });
+                        active = box.gameObject.activeInHierarchy, inspect = box.needInspect, capacity = box.Inventory.Capacity,
+                        hideRenderers = pair.Value.HideRenderers.Value });
                 }
                 foreach (int key in removed) boxes.Remove(key);
                 PublishSnapshot(values.ToArray());
@@ -184,6 +196,9 @@ namespace BossRush
                         replica = UnityEngine.Object.Instantiate(prefab, staging.transform);
                         LootBoxLoader loader = replica.GetComponent<LootBoxLoader>();
                         if (loader != null) UnityEngine.Object.DestroyImmediate(loader);
+                        if (state.hideRenderers)
+                            foreach (Renderer renderer in replica.GetComponentsInChildren<Renderer>(true))
+                                if (renderer != null) renderer.enabled = false;
                         replica.transform.position = state.position; replica.transform.rotation = state.rotation;
                         replica.transform.SetParent(null, true);
                         SceneManager.MoveGameObjectToScene(replica.gameObject, scene);

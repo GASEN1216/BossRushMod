@@ -167,6 +167,8 @@ namespace BossRush
     internal static class ModeGAvailability
     { internal static bool IsProductionReady { get { return true; } } internal static bool AllowDevTestEntry { get { return false; } } }
     internal static class ModeGMapSupportRegistry { internal static bool IsVerifiedSceneName(string name) { return true; } }
+    internal static class TidegateItems { internal static void ResetStaticCaches() { } }
+    internal static class LastShiftItems { internal static void ResetStaticCaches() { } }
     internal static class ModeGInteractable
     {
         internal static bool IsConfirmationOpen { get { return false; } }
@@ -177,6 +179,7 @@ namespace BossRush
     {
         private ModBehaviour _owner;
         private object _deferredBootstrapActions;
+        private static bool IsCustomTeleportOfficialReady() { return false; }
         public override string ModuleName { get { return "Integration"; } }
         private void StopRuntimeStateMonitor() { }
         private void CleanupDeferredIntegrationBootstrap() { }
@@ -187,6 +190,7 @@ namespace BossRush
     }
     public partial class ModBehaviour : Component
     {
+        internal bool ShouldSkipCustomTeleportForIntegration() { return false; }
         public static ModBehaviour Instance;
         internal readonly IntegrationRuntimeModule bossRushIntegrationRuntime = new IntegrationRuntimeModule();
         internal readonly ModeDRuntimeModule modeDRuntime = new ModeDRuntimeModule();

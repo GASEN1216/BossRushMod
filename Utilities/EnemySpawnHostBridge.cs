@@ -29,6 +29,7 @@ namespace BossRush
                     isNonWaveSpawn: nonWave, isActiveCheck: active),
                 CleanupCancelledDragonDescendant, character => CleanupCancelledDragonKing(character),
                 CleanupFailedPhantomWitchSpawn);
+            BossPoolSpawnBindings.Bind(enemySpawnRuntime, this);
             enemySpawnRuntime.BindEquipmentServices(modeDRuntime.NormalizeDamageMultiplier,
                 modeDItemPool.EquipEnemyForModeD, modeDItemPool.CreateSharedModeEnemyEquipmentMaterializationPlan,
                 (character, isBoss) => ApplyBossStatMultiplier(character, isBoss: isBoss),

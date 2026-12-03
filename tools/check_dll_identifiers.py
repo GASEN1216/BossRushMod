@@ -34,6 +34,25 @@ IDENTIFIERS = (
     "BossRush_Validation_AutotestSnapshot_v1",
     "SkyIslandAutotest.json",
     "bossrush-autotest-manifest/1",
+    # 2026-11-06 潮闸镇 Dev 演练与 F3 潮闸镇区（F3GameplayValidationTidegateDrill*.cs、TidegateDrillHooks.cs、TidegateProgressDebugControls.cs）。
+    "TryStartTidegateDrill",
+    "FinishTidegateDrillRestoreSynchronously",
+    "TidegateProgressDebugControls",
+    "DevTurnValve",
+    "DevResetCurrentSlot",
+    "TIDE_DRILL_ASSEMBLY",
+    # 2026-11-07 钥匙柜 / 响铊演练用例与同站位性能开关对比（F3GameplayValidationTidegatePerfAblation.cs）。
+    "TIDE_DRILL_SHIFT_KEY_LEAD",
+    "TIDE_PERF_ABLATION",
+    "DevTakeShiftKey",
+    # 2026-11-11 末班编组站 Dev 演练（F3GameplayValidationLastShiftDrill*.cs、LastShiftDrillHooks.cs、ArenaPrototypeNavigation 的 Dev 计数）。
+    "TryStartLastShiftDrill",
+    "FinishLastShiftDrillRestoreSynchronously",
+    "DevFastForward",
+    "DevCountNodes",
+    "LSY_DRILL_ASSEMBLY",
+    # 2026-11-12 三图卡脚探针（DebugAndTools/RaidStuckProbe.cs）。
+    "RaidStuckProbe",
 )
 
 

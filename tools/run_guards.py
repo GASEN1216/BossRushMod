@@ -48,12 +48,17 @@ KNOWN_RED_FILE = os.path.join(TESTS_DIR, "known_red_guards.txt")
 # 需要实机日志/游戏进程的脚本，不属于结构守卫，默认不跑
 SKIP_ALWAYS = {"SmokeLogScan.py"}
 EXTERNAL_ARTIFACT_GUARDS = {
+    "EclipseBloomAuthoredBundleGuard.py",
     "ModeGPresentationAssetGuard.py", "ModeHPresentationAssetGuard.py",
     "PortableSafeZoneDeviceBundleGuard.py", "BaseBuildingResourcePropertyTest.py",
     "DailyReportArtPropertyTest.py",
     "SkyIslandFxBundleGuard.py", "SkyIslandCollisionNavigationPropertyTest.py",
     "SkyIslandShadowStabilityPropertyTest.py",
     "SkyIslandFloraGeometryPropertyTest.py",
+    # 2026-11-12 读图通则：证据在 local-only 的 ArtSource 下
+    "TidegateReadabilityPropertyTest.py", "LastShiftReadabilityPropertyTest.py", "SkyIslandReadabilityPropertyTest.py",
+    # 2026-11-12 末班编组站围圈小队站位：复算用的导航 / 碰撞 / 布局同在 local-only 的 ArtSource 下
+    "LastShiftSquadPlacementPropertyTest.py",
 }
 
 

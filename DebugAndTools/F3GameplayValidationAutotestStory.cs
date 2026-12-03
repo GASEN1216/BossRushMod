@@ -123,7 +123,7 @@ namespace BossRush
                     reason = "snapshot_key_readback_mismatch";
                     return false;
                 }
-                SavesSystem.SaveFile(false);
+                BossRushSaveFileThrottle.RunSaveFile(() => SavesSystem.SaveFile(false));
                 _autotest.Snapshot = snapshot;
                 _autotest.SnapshotPersisted = true;
                 StashAutotestOriginals(snapshot);
@@ -384,7 +384,7 @@ namespace BossRush
                 SetAutotestOriginalMarkers(snapshot, false);
                 SaveAutotestAssets();
                 SavesSystem.Save<string>(AutotestSnapshotKey, string.Empty);
-                SavesSystem.SaveFile(false);
+                BossRushSaveFileThrottle.RunSaveFile(() => SavesSystem.SaveFile(false));
                 ReleaseAutotestCustody(snapshot);
                 return true;
             }
@@ -916,7 +916,7 @@ namespace BossRush
                 }
             }
             SaveAutotestAssets();
-            SavesSystem.SaveFile(false);
+            BossRushSaveFileThrottle.RunSaveFile(() => SavesSystem.SaveFile(false));
         }
 
         private static Item FindAutotestOriginal(Inventory inventory, string token, int depth)

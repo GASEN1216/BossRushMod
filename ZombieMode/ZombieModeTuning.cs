@@ -92,6 +92,11 @@ namespace BossRush
             /// </summary>
             public const float BossStuckRetryBackoffSeconds = 1f;
             /// <summary>
+            /// Boss 死亡兜底轮询间隔：只看本波几只 Boss 的 IsDead / 是否已销毁，
+            /// 接住没收到死亡回调的 Boss（被别的订阅者截断或被外部销毁），玩家感觉不到这点延迟。
+            /// </summary>
+            public const float BossSilentDeathSweepIntervalSeconds = 0.25f;
+            /// <summary>
             /// Boss 与玩家水平距离小于该值时视为正在交战，不按“位移不足”判定卡死。
             /// 举盾、起手 telegraph 和贴脸近战 Boss 本来就不移动，不能被反复瞬移。
             /// </summary>
@@ -124,6 +129,13 @@ namespace BossRush
             public const float LateWaveMinPlayerDistance = 18f;
             public const float NavMeshLiftOffset = 0.05f;
             public const int MaxNormalZombieCount = 150;
+            // 联机由房主使用固定预算，避免 150 只 AI、贴图装配及全量同步同时压住两端。
+            // 击杀目标、奖励与 Boss 数量沿用原曲线；仅限制普通怪同时在场及补怪速度。
+            public const int CoopMaxNormalZombieCount = 48;
+            public const float CoopNormalPressureFraction = 0.65f;
+            public const int CoopNormalSpawnBatchMaximum = 2;
+            public const float CoopNormalSpawnIntervalMinSeconds = 1f;
+            public const float CoopNormalSpawnSpacingSeconds = 0.25f;
             public const int NormalWavePressureBase = 24;
             public const int NormalWavePressurePerCycle = 18;
             public static readonly int[] NormalWavePressureStageOffsets = { 0, 12, 27, 45 };
@@ -462,6 +474,7 @@ namespace BossRush
         public const float TemporaryNpcProtectionTickIntervalSeconds = Performance.TemporaryNpcProtectionTickIntervalSeconds;
         public const float BossStuckTimeoutSeconds = Performance.BossStuckTimeoutSeconds;
         public const float BossStuckRetryBackoffSeconds = Performance.BossStuckRetryBackoffSeconds;
+        public const float BossSilentDeathSweepIntervalSeconds = Performance.BossSilentDeathSweepIntervalSeconds;
         public const float BossStuckEngagedDistance = Performance.BossStuckEngagedDistance;
         public const float BossStuckEngagedHeightTolerance = Performance.BossStuckEngagedHeightTolerance;
         public const int DropCleanupWaveAge = Performance.DropCleanupWaveAge;
@@ -483,6 +496,11 @@ namespace BossRush
         public const float LateWaveSpawnPointMinPlayerDistance = Spawn.LateWaveMinPlayerDistance;
         public const float NavMeshLiftOffset = Spawn.NavMeshLiftOffset;
         public const int MaxNormalZombieCount = Spawn.MaxNormalZombieCount;
+        public const int CoopMaxNormalZombieCount = Spawn.CoopMaxNormalZombieCount;
+        public const float CoopNormalPressureFraction = Spawn.CoopNormalPressureFraction;
+        public const int CoopNormalSpawnBatchMaximum = Spawn.CoopNormalSpawnBatchMaximum;
+        public const float CoopNormalSpawnIntervalMinSeconds = Spawn.CoopNormalSpawnIntervalMinSeconds;
+        public const float CoopNormalSpawnSpacingSeconds = Spawn.CoopNormalSpawnSpacingSeconds;
         public const int NormalWavePressureBase = Spawn.NormalWavePressureBase;
         public const int NormalWavePressurePerCycle = Spawn.NormalWavePressurePerCycle;
         public static readonly int[] NormalWavePressureStageOffsets = Spawn.NormalWavePressureStageOffsets;

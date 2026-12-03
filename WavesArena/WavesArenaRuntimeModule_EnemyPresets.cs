@@ -60,6 +60,9 @@ namespace BossRush
             // 注册幽灵女巫Boss
             owner.RegisterPhantomWitchPresetForArena();
 
+            SandstormChampionPoolAdapter.Register(owner);
+            EclipseBloomPoolAdapter.Register(owner);
+
             PruneNonBossEnemyPresetsFromCache();
 
             // 计算 Boss 池基础血量范围

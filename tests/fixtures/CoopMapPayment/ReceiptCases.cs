@@ -87,6 +87,11 @@ internal static class ReceiptCases
         Probe.Check(receipt.Refund(), "transferred refund receipt is idempotent");
         TickRefund();
         Probe.Check(Probe.TicketCount == 3 && EconomyManager.Attempts == 1, "repeated refund ticks neither pay nor mint again");
+        Probe.Select(); Probe.StartVote();
+        Probe.Check(receipt.Refund(), "late old cancellation receipt stays idempotent after a new vote");
+        Probe.Commit();
+        Probe.Check(Probe.TicketCount == 2 && EconomyManager.Attempts == 2 && CoopTool.Begins == 1,
+            "old refund completion cannot cancel or refund the replacement vote");
 
         Probe.Reset(); receipt = Receipt(); asset = BossRushCoop.Asset;
         CancelDuringDebit(() =>

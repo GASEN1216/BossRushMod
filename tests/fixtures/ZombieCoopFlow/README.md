@@ -10,6 +10,10 @@
 
 结果属于 L2；不能证明原生库存寄存、真实场景加载、区域伤害、临时服务交互、物理掉落及 Steam 房间稳定性。真实操作步骤见 `docs/reports/testing/2026-10-13-联机全量适配验收.md`。
 
+2026-10-20 首次入场恢复：夹具进一步执行生产 `ShowZombieModeCashInvestmentPrompt`、`AbortInitialization`、`RestoreInputState` 和完整 `ApplyCoopZombieWorld` 确认回调。UI 绘制端点在取得模拟输入租约后注入一次初始化异常，验证原 Show 立即释放输入、销毁半成品，准入解除未收费的 pending 并在同一局一秒后重建；旧 UI 回调不能收费。角色或 CharacterItem / Inventory / Slots 尚未装配时先等待；确认后暂缺本体仅保存尚未提交的意图，原本体恢复时收费与个人初始化各派发一次。原 body、物品根、Core、场景绑定、房间或世界结束使待确认意图失效，实际初始化返回失败或事件订阅、HUD、Starter UI 创建抛异常时均退出 pending、先通知 decline，再委托原 owner 以 InitializationFailed 清理，本局不会重新收费、转存或发信标。生产 InitializeCoopZombiePersonalRun 和 HUD Create/Cleanup 也直接提取执行；HUD 在 Run-only 登记前失败时立即销毁本次 root 并清字典。
+
+本组 UI `Initialize`、输入租约接收器、收费、物品迁移／发信标、事件订阅及 Starter 绘制为明确的故障／计数端点；生产个人初始化的顺序、异常捕获、原 owner cleanup 派发和 HUD 半成品回收是真实执行代码，未声称执行 Unity 布局、官方资产装配、实际扣款或物品树迁移。原 owner 回滚转存、退款和 Run-only 逆序清理由 ZombieModeHostOwners 的源链接回归单独执行。UI 异常卡住同局入口是可执行证实的缺陷；玩家此次首次进入投诉尚无 L3 日志证明由同一个异常触发。隔离副本负向证据在 `Build/zombie-entry-negative-20261020/`：分别破坏 UI 失败恢复、输入释放、旧回调序号、待提交保存、原 body / root / Core 与场景绑定校验、已付费初始化异常捕获／owner cleanup 和未登记 HUD 销毁，要求对应执行断言转红，并按原字节恢复后重跑转绿。
+
 本轮 2026-10-13 边界补充：钱包键冻结为 room:asset:abs(run)，当前 room 收据查自己的资产和 run；相同数字 run 跨房互不覆盖。个人实际 cash 清零后观察原钱包 MaxWave，并成功 Report 原 Campaign lease 才置 Extracted；世界 SuccessExit 先到不能 ACK 欠款。Tracker 真合同实现由 CampaignPlayability 单独验证，本夹具 adapter 记录原 lease 和波数，验证新局 99 波不污染旧局 5 波。原 client projection 失去 room/role 后调用既有 cleanup，冻结钱包仍可补账；真实 run-only cleanup 顺序由 ZombieModeHostOwners 链接。
 
 周期 starter/reward-done 改用显式 repeat 路径，真实 SendCoopZombieCommand 现与 OnUpdate 一起提取执行；两个同样的手动 beacon 仍记录两次 Request。传输边界只记录选择的接口，不实现恒真去重；实际完整 Channel 的去重、lease 与 ACK 由 CoopProtocol 执行。当前 61 条断言通过，个人收据/退款和钱包结算不加世界绑定门。
@@ -26,6 +30,6 @@
 
 本轮还执行完整投资回调，验证房主结束局时取消尚未确认的个人投资，旧回调不收费、不撤销下一局的待确认事务；重复确认只提交一次，场景 token 变更时不接受旧回调。特殊/精英技能派发器与 Harasser 实际 Tick/命中逻辑使用生产代码，验证房主死亡后仍追击已准入活人，近处观察者不成为靶点，客端不独立释放世界技能。
 
-联机身份检查直接提取 `CaptureCoopZombieRunLease`、`IsCoopZombieRunLeaseCurrent`、`IsZombieModeRunValid`、`TickZombieMode` 与等待地图 iterator。覆盖房主断房、换房、失去房主角色、客端换房和单机加入房间；旧身份恢复也不能复活旧局。生产 retirement 只调用一次原宿主 cleanup，先于世界 tick；已发的个人永久收据、原资产退款与原 room 钱包保留。此处 cleanup 接收端为显式计数边界，完整 run-only 对象/协程清理由 `ZombieModeHostOwners` 执行真实宿主链证明。等待加载的旧入口在租约或 entrySequence 变化后终止。
+联机身份检查直接提取 `CaptureCoopZombieRunLease`、`IsCoopZombieRunLeaseCurrent`、`IsZombieModeRunValid`、`TickZombieMode` 和目标场景等待及其身份检查。覆盖房主断房、换房、失去房主角色、客端换房和单机加入房间；旧身份恢复也不能复活旧局。生产 retirement 只调用一次原宿主 cleanup，先于世界 tick；已发的个人永久收据、原资产退款与原 room 钱包保留。此处 cleanup 接收端为显式计数边界，完整 run-only 对象/协程清理由 `ZombieModeHostOwners` 执行真实宿主链证明。等待加载的旧入口在租约或 entrySequence 变化后终止，保留后续入场标记。Harasser 夹具另执行完整扫段命中方法，验证低帧率穿过已准入客机的位置时仍能命中。
 
 真实 NPC 锚点与服务终端构建方法也提取执行：房主死亡后的自动服务靠已准入活人，客端选择奖励的服务靠实际命令角色，已有安全区优先，单机保持本机锚点。Unity 几何、NavMesh/物理采样、外观 prefab 与交互组件是明确边界；夹具不证明实际资源/导航可达性或可见模型。新增探针分别撤掉待投资清理、两个战斗目标查询、租约验证/永久撤销/入口序号、NPC 生存者锚点，要求对应生产执行断言转红。

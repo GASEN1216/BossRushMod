@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 OUT = ROOT / "Build/runtime-regressions/EnemyRecoveryRuntime"
 OUT.mkdir(parents=True, exist_ok=True)
 production = [ROOT / p for p in (
-    "Utilities/EnemyRecoveryMonitor.cs", "ZombieMode/ZombieModeRuntimeModule_Recovery.cs", "WavesArena/WavesArenaRuntimeModule_Recovery.cs")]
+    "Utilities/EnemyRecoveryMonitor.cs", "Utilities/EnemyRecoveryTransformSafety.cs", "ZombieMode/ZombieModeRuntimeModule_Recovery.cs", "WavesArena/WavesArenaRuntimeModule_Recovery.cs")]
 authority = ROOT / "Utilities/CoopAiPredictionHealthProtection.cs"
 raw = authority.read_text(encoding="utf-8-sig")
 start = raw.index("internal static bool HasEntityAuthority(CharacterMainControl character)")

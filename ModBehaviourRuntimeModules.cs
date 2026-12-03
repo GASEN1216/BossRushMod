@@ -25,6 +25,8 @@ namespace BossRush
             runtimeModuleHost.Register(modeDRuntime);
             runtimeModuleHost.Register(new DebugToolsRuntimeModule());
             runtimeModuleHost.Register(new SkyIslandRuntimeModule());
+            runtimeModuleHost.Register(new TidegateRuntimeModule());
+            runtimeModuleHost.Register(new LastShiftRuntimeModule());
             achievementRuntime = new AchievementRuntimeModule();
             achievementRuntime.BindRuntimeQueries(() => IsActive, () => modeDRuntime.IsActive,
                 () => wavesArenaRuntime.InfiniteHellMode, () => wavesArenaRuntime.BossesPerWave,
@@ -149,6 +151,7 @@ namespace BossRush
             runtimeModuleHost.Register(dragonDescendantRuntimeModule);
             phantomWitchRuntimeModule = new PhantomWitchRuntimeModule();
             runtimeModuleHost.Register(phantomWitchRuntimeModule);
+            ExplorationRuntimeRegistration.Register(runtimeModuleHost);
         }
 
         private UnityEngine.GameObject ResolveZombieModeTemporaryNpcPrefab(string kind)

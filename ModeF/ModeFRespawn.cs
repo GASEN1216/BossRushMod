@@ -959,7 +959,8 @@ namespace BossRush
                     continue;
                 }
 
-                if (owner.IsDragonKingPreset(preset))
+                if (SandstormChampionPoolAdapter.IsPreset(preset)) continue;
+                if (owner.IsDragonKingPreset(preset) || EclipseBloomPoolAdapter.IsPreset(preset))
                 {
                     continue;
                 }

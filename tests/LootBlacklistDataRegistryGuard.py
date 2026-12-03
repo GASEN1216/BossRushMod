@@ -19,6 +19,15 @@ CONSTANT_SOURCES = {
     "BossRushItemIds.ReloadMetronome": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.TemperingSolvent": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.PassTheBomb": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.ResidualSunShield": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.TidegateHandwheel": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.TidegateTideWatch": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.TidegateDryBag": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.TidegateFlippers": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.TidegateLetter": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.TidegateSoundingLead": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.LastShiftStamp": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.LastShiftTicketStub": Path("Config/ConfigItemIds.cs"),
 }
 
 CONSTANT_VALUES = {

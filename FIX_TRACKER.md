@@ -2,6 +2,501 @@
 
 更早的完整记录见 `archive/`；近期已闭环的大篇幅审计正文也按月份存档，当前文件保留索引与未闭环条目。
 
+## 2026-11-13 独立联机版 1.1.0：同步主线与 COOP 1.4.8.1（COMPAT / SCHEMA+ / WIRE+ / OPERATIONAL；L1/L2）
+
+- 主线同步至 `284382446ff464d9c2bcc1425029a82868f6dee7`，保留联机工作区原有改动及独立双 DLL 身份；未提交或推送。
+- 适配原生加载许可、死亡房主/客机返基地、精确信标单票投票、新版掉落登记；1.4.8.1 与 1.4.7 真 DLL 接口和执行夹具通过。
+- 接入潮闸镇、末班编组站、蚀日花冠、残日盾片及野外趣事联机，房主权威与个人资产分离；修复旧旅程跨图/跨房和先开机关后退款窗口。
+- 保留主线保存闩、刷怪去重与损坏坐标恢复，同时补齐联机房间租约及个人准入；新物品台账至 500118，空洞不复用。
+- Windows 正式/Dev 编译、801 守卫、81 资源包哈希、Wiki 构建与链接通过。192 执行回归按分组/定向重跑汇总为 189 PASS、3 环境阻塞（Unity 许可两组、回环 socket 一组）。
+- 真实游戏目录拒绝写入，未部署；未启动游戏或读写玩家存档。双端实机、盾片网络时序和付款后强制断线窗口待 L3，不能据离线结果声称可玩。
+- 证据和逐步验收：`docs/reports/testing/2026-11-13-联机版主线同步与新版适配.md`；`Build/coop-sync-20261113/verification-summary.json`。
+- 同日二次复核（SAFE / OPERATIONAL）：实时公开主线与原生 Latest 均无新增；754 同步路径、1419 编译源、81 正式资源包复核通过，32 联机守卫和真实 1.4.8.1 DLL 的 1140 条隔离断言重跑通过。独立 Mono 只读原生 IL 也在自然退出时崩溃，补充 smoke 仍未完整通过。相邻单机仓库拒绝读取，未推送改动未核对；真实安装仍 1.0.1、缺 7 包且 2 包旧指纹，未部署、未实机。详见 `docs/reports/testing/2026-11-13-联机版二次同步复核.md`。
+- 同日补齐发布说明（SAFE / OPERATIONAL）：中英 README、双语简短 metadata 与联机标签更新；新增中英/双语工坊 BBCode 和正式发布指南。真实已安装 info.ini 确认联机条目 ID `3822961339`；编译会清 ID，指南要求编译后只补回目标文件。真实官方 DLL 确认现有条目上传保留长描述且设为 Public，网页文案须另存。本地文案字节预算与发布打包检查通过；未启动游戏、部署或上传工坊。
+
+## 2026-11-12 末班编组站实机八条：闪烁、屋顶、室内灯、围圈小队、押运长、卡脚、司机室楼面、交互点（COMPAT；L1/L2，L3 待 owner）
+
+owner 实机（附 Player.log）：①很多地方一直在闪；②进屋 / 头顶有屋顶时没隐藏；③屋里不亮；④敌人生态要有趣，比如几个小队围成一圈不动、发现玩家才恢复 AI；⑤Boss 特效塑料、机制简单，血可减 1/3；⑥很多连接处卡脚、翻滚才能过；⑦悬空的司机室进去没实体、一进去就掉；⑧交互点不在物体中心，NPC 对话在头顶。
+
+- ①根因是共面重叠：离线在 .blend 里查出 1982 对、2815 m² 同向投影重叠（间距 < 1 cm，435 对完全为 0）。`tools/build_lastshift_blend.py` 新增 `layer_coplanar`：不动几何，给上层排层号写进顶点色 alpha / 实例表 `layers`；作者工程着色器 `LastShiftLayerBias` 按层推深度（GBuffer / Forward / DepthOnly），实例合批把层号烘进 alpha。本次 0–6 层、同层重叠 0。
+- ②除三栋楼外，作者工程 `BuildCanopyRoofs` 把西台雨棚、煤场 / 洗手 / 验货雨棚、南班房后檐、旧候车台、北线廊桥、悬着的 017 号机车切成屋顶组并放触发区（往北多放镜头被挡的一截）；运行时 `RaidIndoorRoofs` 不改逻辑，只加只读 `TryGetInside`。
+- ③`LastShiftLighting`：人在司机室 / 维修棚 / 押运库里时排 2×2 盏不随昼夜的顶灯。
+- ④⑤由子代理做：`LastShiftYard/LastShiftSquads.cs`（五处营地每趟开三处、同时一伙，AI 子物体停用 + 官方 Sleeping，看见 / 听见 / 受伤 / 同伴倒下 / 警铃整队醒，轨道车铃能调开）；`LastShiftEscortChief.cs` 重写 + `LastShiftChiefFx.cs`（1000 血；封线带、响墩两招轮换，半血两条封线 / 三颗响墩、预警缩短；纯色线换成流动斜纹带、弹着点、曳光、红旗、红灯；三个程序化哨音 `tools/gen_lastshift_sfx.py`）。新属性测试 `LastShiftSquadPlacementPropertyTest`、F3 演练加冻结站位与朝向判据、夹具 `LastShiftDrillJudges` 同步；Wiki 中英与站点副本、设计稿已改。
+- ⑥日志里 4 条 `[RaidStuck]` 全是焚皇近战连段时的误报（`RaidStuckProbe` 现在动作进行中不记）。真正的卡点靠新加的作者工程离线走格 `LastShiftWalkSweep` 找到：地面碰撞是格心顶点连成的高度场，梯段 / 坡道侧面、坑沿成了伸进旁边一格的约 77° 隐形陡坡（37 处），司机室南沿两侧还留着 5.2 m 实心柱。构建器改成每格一块平面、落差立墙；走格从 877 次失败 / 37 处地面卡点降到 738 次（全是墙、栏杆、家具、站界）/ 0 处。
+- ⑦构建器把桥面与司机室楼面并成一张碰撞、按第一个三角形整张翻绕序，司机室楼面因此朝下、从上面踩不住。改为逐三角形朝上，坐标探针断言四处楼面 / 桥面先打到架空层。
+- ⑧`LastShiftWorld.InteractOffset` / `CrateMarkerOffset`（按 Blender 量的物体高度）替换各处一律 +1 m，官方箱子的 `interactMarkerOffset` 一并改；余响对话点从头顶（1 m，偏 0.3 m）挪到她胸口 0.62 m；剪票交互从台前半空挪到台上的打孔钳。
+- 规则与文档：`SkyIsland/AGENTS.md` §6.1 加第 7–10 条；新地图流程 README / 03 §5.2 / 04 §5.2；`docs/ai-docs-migration.md`；`ArtSource/LastShiftYard/README.md`；repowiki 末班编组站页。守卫 `LastShiftReadabilityPropertyTest` 加第二轮段（源码 + 组装 / 构建 / 走格报告），反向 9 处破坏全部转红并按字节还原；F3 演练室内判据收紧为 11 个触发区全部绑定。
+- 验证：全量守卫 763 PASS；回归 LastShift 2 / Tidegate 12 / SkyIsland 17 全 PASS；Unity 批处理构建 PASS、判包 PASS；正式编译 `Build succeeded!` 并部署，D 盘游戏目录 DLL `4B794FB1…E37F`、`lastshift_raid` `d1516912…6816`、三个新哨音按 SHA-256 一致，正式 DLL 无 Dev 标识。旧包备份在会话 scratchpad。
+- 未做 / 未验证：没开游戏（L3 待 owner，清单见同日回复）；跨车厢的模型没做共面检查（模板在 Blender 里叠在原点，场上不会同时重叠）；导航仍单层，AI 不钻桥下 / 司机室下；BossRushMod、作者工程、私有资源均未提交。
+
+## 2026-11-12 三张自研图读图优化：边界实物、逐件碰撞、半掩体、天空岛掩体与错峰（COMPAT；L1/L2，L3 待 owner）
+
+玩家反馈「地图边界不明；地面无用装饰太多，分不清哪些有实体能挡子弹；天空岛太空旷、Boss 扎堆、没有掩体拉扯；潮闸镇特别容易被莫名其妙的东西卡脚」。owner 追加：边缘空气墙处放符合环境的实物；火车要过的地方别拦，要符合常理；教训写进 `docs/guides/new-map/`。
+
+- 规则：`SkyIsland/AGENTS.md` §6.1 读图通则（三图共用）；新地图流程 README / 02 / 03 / 04 / 06 同步（`docs/ai-docs-migration.md` 有记）。
+- 共用：`Utilities/RaidHalfCover.cs`（0.8–1.4 m 墙层盒挂贴身触发区，主角贴着时子弹越过，复用 ModeF 触发器与 `BossRushProjectileInitPatch`）；Dev 卡脚探针 `DebugAndTools/RaidStuckProbe.cs`（`[RaidStuck] STUCK` / `PARAMS`）；审计 `tools/map_readability_audit.py` 与三个 `*ReadabilityPropertyTest`（反向验证各自转红，登记 `EXTERNAL_ARTIFACT_GUARDS`）。
+- 潮闸镇：碰撞改逐件有向盒（建筑墙 / 家具 / 外梯 / 管道 `tools/build_tidegate_building_colliders.mjs`；散布 / 大件 / 路灯 / 搜刮箱 / 阀门按可见网格），0.6 m 以下杂物无实体、战斗区杂件减半；栏杆网格碰撞阈值 0.3 → 0.6 m、外梯实心块；边界按地块放木栅栏 / 钢栅栏 / 隔离墩 / 警示桩，撤离口留空；三个刷怪 / 巡逻点挪出车与集装箱；导航 3456 → 3708 顶点。包 `25c0db1e…`。
+- 末班编组站：站界废钢轨栅栏，铁轨出站处断开架限界门；栏杆跟坡分段；跨线桥 / 司机室下落回地坪、架空层另起 `COL_Ground_Overhead` 与桥墩立柱盒；押运长火线东侧两高两矮四块掩体；矮实心体去掉或并柱。包 `03f6fa39…`。
+- 天空岛：E 与 S1–S4 头目场各一高一矮 `ArenaCover`（单独成组、登记半掩体）；遭遇组 6.5 m 散开、45 m 错峰、遭遇战 30 m 内不拉新巡守；灌木 / 绿篱压到 0.55 m；岛缘石块改贴地碎石（H / S1 保留，保巡守槽位）；护栏木梁加粗；B3 搜刮箱挪出路缘。发布导航 4073（0.9 档），场景审计 0 开放缺陷，作者碰撞校验 0 失败（顺带放行 `SkyPavilionRooms` 触发盒误报），ECM2 行走模拟 PASS。包 `00765c0c…`。
+- 验证：全量守卫 762 PASS；隔离回归 SkyIsland / Tidegate / LastShift 全 PASS（两个夹具补 `RaidHalfCover` 替身，`TidegateDrillJudges` 点位样本随挪点更新）；Windows 正式编译部署，DLL 与三包按 D 盘游戏目录 SHA-256 一致，正式 DLL 无 Dev 标识。
+- 未做 / 未验证：没开游戏（L3 待 owner：`M_TIDEGATE_READ`、`M_LASTSHIFT_READ`、`M_SKY_ISLAND_24`，回传 `[RaidStuck]` 行）；末班编组站导航单层，AI 不钻桥下；BossRushMod 与作者工程改动均未提交。
+
+## 2026-11-12 末班编组站并入 main、杰夫引导门槛与流程断点（COMPAT / SCHEMA+；L1/L2，L3 待 owner）
+
+owner 反馈「杰夫也没有开新任务」。查明两层原因：一是游戏目录 11-11 17:01 被移走 `lastshift_raid` / `lastshift_entry`，17:04 换成 main 正式构建（SHA-256 `12DE18F4…460A`，不含本图任何代码），590216 根本不存在；二是 `LastShiftJeffIntro.CanOffer` 要求「没见过余响且没从编组站撤离过」，先自己摸到仓库区的档（含 owner 实测档）永远接不到。对照天空岛序章 590001（可接只看接取 / 交付位 + 包在不在），改为没接没交且两包都在就发；接之前见过余响，目标直接算完成，杰夫换一句「你已经见过她了？」。`docs/contracts.md` 同步。
+
+静态走查全链路（基地告示 → 仓库区剪票处与余响 → 转车 → 站内列车 / 道岔 / 搜刮 / 押运 → 撤离与存档 → 回访）未见卡死或回不了基地的断点，另修四处：缺包时基地告示不再贴（只贴一次，贴了就指向不存在的剪票处）；回访不再写首班教学落地提示；收尾页（单按钮）按 Esc 等同继续，票根交出后不再吞掉上车；`switch` 与 `note1`–`note3` 缺任一即装配失败（已用 UnityPy 核对现包四个标记都在）。`LegacyArenaEntry` 夹具补 `LastShiftItems` 替身（分支带入的红）。
+
+并入：分支 `codex/new-raid-scene`（72a2d7d2…1ac8870c）以 910220d8 合入 main，冲突仅 `compile_official.bat` 与 `tools/check_dll_identifiers.py` 两处追加，两边都保留。合并后的树（`7310f8e2`）与部署所用临时合并树逐一相同。TypeID 500117/500118、存档键 `BossRush_LastShiftYard_Story_v1`、任务 590216 随分支进入 main（登记见 AGENTS §4.3 / §10 与 contracts）。
+
+验证：临时合并树全量守卫 759 中 757 PASS，余 2 项（`BaseBuildingResourcePropertyTest`、`SkyIslandFloraGeometryPropertyTest`）为临时树缺 `output/` 与 `ArtSource/` 源，主工作树单跑均 PASS；全量执行回归 164 中首跑 139 PASS，补入官方源码与潮闸镇导出后 25 项重跑 24 PASS，`FieldAdventureVisuals` 因本机 Unity 无许可证超时（环境，未覆盖）。`LastShiftBundleShaders` 两包 PASS。Windows 正式编译通过（仅既有 Mode H 两条 CS0649），已部署：游戏目录 `BossRush.dll` 与构建产物均为 `83BBEF1148AFCE3466805819A9C2AF720E472223DB32BE5804A8B40083AC8E19`，无 Dev 专用标识；`lastshift_raid` `290CA682…`、`lastshift_entry` `92E56E98…`、含两枚新图标的 `production_icons` `B6AEFFE1…`、带余响的 `DuckNpcs.json` 逐一与构建一致，资源 81 包 SHA-256 校验通过，`info.ini` 仍 2.4.0 未改。
+
+L3 待 owner：①基地找杰夫，可接页有「末班车还在剪票」，已见过余响的档接下即可交；②仓库区西场第二座龙门吊下有剪票台与余响，M 图有她的标记；③进站后 M 图上余响台子、三处线索图钉与场景位置一致（本图没有潮闸镇那样的地图校准与撤离点标记，整体平移即不合格）；④带票根剪票、收尾页按 Esc 仍上车；⑤第二趟起落地横幅不再出现「站到南护栏后面」。剪票处台灯是否起作用需在仓库区目视。未启动游戏、未读写存档。
+
+## 2026-11-08 v2.4.0 发布准备：潮闸镇敌人整体加强、版本号与 Wiki（COMPAT；L1/L2，手感 L3 待验）
+
+owner 要求发布前「提升敌人整体强度」并升版本、整理 WikiContent。新增 `Tidegate/TidegateCombatTuning.cs`（已登记编译清单）：刷怪在岗位 / 身份调好后、官方创建前改克隆——生命 ×1.5（守卫、突击队长 ×1.8），枪械与近战伤害 ×1.25，反应与开火前摇 ÷1.3，散布 ÷1.2；狙击手只加血，沙老大跳过，`aiCombatFactor` 不动。沙老大 1000→1500 血、伤害 1→1.25、前摇 0.4→0.3、两招 38/46→44/52（预警不变）；投掷手手雷上限 25→32。不加人、不换武器 / 掉落，经济不变。理由：好玩（镇上普通拾荒者太软）、可证（倍率全在一个文件、夹具执行）、改动小可回退（改常量即可）。
+
+版本 2.3.9→2.4.0（`info.ini` 与描述加潮闸镇）；WikiContent 新增 `changelog__v2_4_0` 中英、catalog 插行、总览补 2.4.x；`map__tidegate` 中英按第四至六轮实况更新（31 人与分区上限、11 种岗位名、入室切顶、水里不能翻滚、水下约八成一件 Q5–6 大奖、敌人强度）。工坊 `a.md` / `b.md` 换 v2.4.0 + v2.3.9 并加潮闸镇段，预算 7500 / 7641（上限 7700）。repowiki 潮闸镇专题同步。
+
+验证：`TidegateDrillJudges` 新增「倍率只写克隆」执行断言，`TidegateSandBoss` / `TidegateGunner` 夹具改断言新值；`TidegateRaidGuard` 守调用顺序与例外。反向：注释掉 Apply 后夹具与守卫均转红、删去 Boss 例外守卫转红，按字节还原。全量守卫 757 PASS；全量执行回归首跑 147 PASS / 15 FAIL——13 项为游戏目录中途消失导致缺官方 / Harmony DLL，设隔离路径后复跑 PASS；`F3ValidationExecution` 是 11-06 起的既有红（夹具桩缺 `CaptureEnemyStart`），补桩后 PASS；`EclipseBloomParticles`、`FieldAdventureVisuals` 因本机 Unity 无许可证无法执行（环境，未覆盖）。Wiki 构建通过，仅相关 6 页变化。Windows 正式编译通过（仅既有 Mode H 两条 CS0649），因 `D:\software\steam\...\Escape from Duckov` 在 21:26 后缺少 `Managed` 与工坊 Harmony（游戏疑被卸载或迁移），本次用 `Build/Release240/` 的隔离拷贝编译，**未部署到游戏目录**；`Build/BossRush.dll` SHA-256 `290B6EFD3C252DF3A1B2C22583F11BA4371ACA5B531A0D714E5E208B887E643B`，Dev 专用标识不在。同晚游戏装回后（`Managed` 与隔离拷贝的 `TeamSoda.Duckov.Core.dll`、工坊 Harmony 逐字节一致）按真实路径重跑正式编译并部署：游戏目录 `BossRush.dll` 与 `Build/` 均为 `61B6EC2D97B160E5ED7FD61CA33DC2D07B7B158C956DE423F39048967D84F6F9`，79 个资源包 SHA-256 校验通过，`info.ini`（2.4.0）已拷入 `Mods\BossRush\` 并核对哈希（旧件备份在 `Build/Release240/pre-deploy/`），WikiContent 抽查一致。
+
+L3 待 owner：进潮闸镇看普通拾荒者与守卫的耐打和还手速度是否合适、沙老大击杀时间（M_TIDEGATE_12）、投掷手手雷伤害；不合格条件：普通敌人两三枪内无法击倒 / 刚露头就被秒、或沙老大打得过久。未启动游戏、未读写存档。
+
+## 2026-11-08 潮闸镇敌人捏脸与演练误报（COMPAT；L1/L2，新外观 L3 待验）
+
+对应 CR-2026-11-08-001–004：Scav 完成创建/配装后应用 11 套官方实例捏脸，区分嘴型、羽色、头型与体型；F3 读取当前实例。敌人验收改用真实 31 人纯判据并与 512 种子阵容回归共用；深水卷走仅选普通帮众。水下严格按 Quality ≥ 5、固定怀表豁免，修正 Q4/DQ6 鸭蹼误报；概率与颜色不改，夹具执行真实两层克隆注册链。
+
+验证：全量守卫首跑 756 PASS + 1 台账超限，旧已完成节逐字归档后该项通过，最终 7 项相关守卫通过；12 组潮闸镇回归通过（首轮 DrillJudges 替身命名空间缺失，修正后单组补验通过）。外观 5、F3 3、水下 4 个执行/落盘反向探针均预期转红并按字节恢复。Windows Dev/正式编译成功，23 个 Dev 标识分离，正式部署 DLL SHA-256 `D2C04938CFEAD8B1B2AD92FE6ACB8B4279C71DFA46E234F0723588303FC1652E`，79 包核对一致。覆盖包 `Build/TidegateRound6/`，完整记录 `docs/reports/testing/潮闸镇_2026-11-08_敌人捏脸与演练误报修复.md`。
+
+owner 新 L3 日志 `20261107_170000_978` 已确认上一版码头/镇区 P95 38.22/39.29 ms 通过，游泳禁翻滚通过；整套峰值 154.94 ms，不能扩展为全程无卡顿。此次未启动游戏或读写存档，新捏脸的装备遮挡、穿模和帧耗待实机。
+
+## 2026-11-07 潮闸镇室内切顶与水下品质概率（COMPAT；L1/L2，L3 待复测）
+
+对应复开的 `CR-2026-11-07-007` 与新增 `012`。owner 新图证实上一轮只隐藏瓦面仍留下高层外墙与太阳能设备。本轮按官方实际 Fade 分组包含上层外墙/设备的事实，重新划分全部 23 栋建筑：隐藏上部外壳及附着物，结构保留到本图设计的 0.9 m，地板与完整家具按语义保留；入室限定本栋，室外与邻屋完整。作者民居、五金店预览已目检；实际包逐面、面积/材质及反向验证通过，10 组栏杆碰撞逐值保持。
+
+水下以 owner 明确的 Quality ≥ 5 为高档阈值；每趟 80% 分配一件 Q5–6 随机奖，其余水下随机物资最高 Q4，船长柜、金库与滩涂货单共用预算。固定怀表按 owner 确认继续保留并豁免统计。10,000 个生产抽签种子命中 80.05%；2,048 趟实际建箱命中 80.18%，每趟最多一件，基础标价 −53.75%、格数不变。陆地无货单 256 种子及含货单 64 种子逐件指纹与旧生产一致；货单在旧路线抽签结束后独立调整水下货，避免共享随机流带动陆地变化。
+
+全量守卫 757 PASS，潮闸镇隔离回归 12 PASS，Windows Dev/正式真编译通过，正式版已部署并核对 DLL/地图哈希。覆盖包和预览在 `Build/TidegateRound5/`；完整证据见 `docs/reports/testing/潮闸镇_2026-11-07_室内切顶与水下红品概率.md`。本轮未启动游戏、未读写存档；建筑 renderer 增加 41 个，新版帧时间与最终视野仍待 L3，不关闭原性能待验证项。
+
+## 2026-11-07 潮闸镇建筑、通行与第三份实机反馈（COMPAT / WIRE+；L1/L2，新版 L3 待复测）
+
+对应 `CR-2026-11-07-007` 至 `011`。屋顶改为脚点进入本栋才调用官方 `ShadowOnly`，资源端分离真实屋顶；取消室外视线裁切与墙体虚化。桥头增加实际可见引坡和连续碰撞面，地形在甲板下让位，实际栏杆网格生成实体碰撞。游泳翻滚在官方动作入口拒绝，翻滚入水时终止并清冲量。
+
+人形全部优先用官方 Scav；11 类岗位外观与双语名，猎犬保留普通狼。实际常驻 27→31（+14.8%），海堤增援另计。官方目录 256 种子×78箱：基础标价均值 +5.91%，普通街区 +5.74%；埋货与沉船单点抽样分别 +8.77% / +8.90%。容量与品质上下限不动。
+
+最新报告 `20261107_024811_443` 为 16 PASS、2 FAIL、2 WARN，码头/镇区 P95 105.75/134.91 ms。消融中远处角色停用收益明显，新增 55/65 m 滞回、0.35 秒节拍的整角色挂起；返回保留同一血量与装备，死亡不重刷。战斗/调查、淘沙帮、海堤增援与 Boss 保持运行；灯塔先唤醒再发声。性能窗口补充挂起数；新版 P95 尚未取得，不宣称已达标。
+
+首轮全量守卫 757 PASS、最终相关守卫 109 PASS、潮闸镇执行回归 12 PASS；隔离反向验证覆盖屋顶范围、专名/装备/密度、滞回/旧路径/死亡/游泳门。Windows Dev/正式编译、实际包屋顶逐面与着色器验证通过；四路线 574 个通行采样及 10 组栏杆双侧物理射线通过。正式版已部署并核对 DLL 和地图 SHA-256；`Build/TidegateRound4/` 留有 Dev/正式覆盖包。最终资源与部署记录见 `docs/reports/testing/潮闸镇_2026-11-07_建筑桥梁敌人与性能修复.md`。本次不改 TypeID 或存档 schema，未启动游戏或读写玩家存档。
+
+## 2026-11-07 潮闸镇第二份实机报告修复（COMPAT；L1/L2，L3 待复测）
+
+对应 `CODE_REVIEW_FINDINGS.md` 的 `CR-2026-11-07-001` 至 `006`。实机报告 `BossRushValidation_20261106_154008_887`（Dev MVID `c7f3c516`，即游戏目录 17:38 的 Dev 构建，潮闸镇代码与 `b64628aa` 相同）：12 PASS、3 FAIL、2 WARN。存档键、schema、TypeID 均未变。
+
+- **001 演练误报**：领班柜拿钥匙前故意关着，四相判据只按淹没判断。改为纯判据 `TidegateDrillLootStateOk`（淹没与水深一致、没淹也没锁才可交互、埋货模型随淹没显隐），埋货按 0.12 m 泥面口径。新增 `TIDE_DRILL_SHIFT_KEY_LEAD`：到场上锁 → 走生产取钥匙一步 → 开锁、金圈、目标行 → 还原重锁；响铊测深只指未搜埋货。
+- **002 卷走观测不到**：官方寻路会把人拉回可走面，演练瞬移一次留不住（`left_deep=True`、`deep_s=0`）。改为 Dev 钩子在生产 `TickTide` 查水深前把一名淘沙帮按在深水点上，由生产规则自己卷走；用例 finally 与还原都释放。
+- **003 开闸增援被白白卷走**：开闸后泻湖跟着外海涨落，增援等泻湖涨过 −0.9 m 才撤，金库地面先淹（实机 `TidegateExtraSpawn_28`）。增援去金库改为同时要求淘沙帮的「下滩」窗口（涨潮前 20 秒撤）。卷走规则本身不变：增援也是淘沙帮。
+- **004 箱子又公式化**：同一趟 7 只渔篓开头全是褐沙丁鱼，10 只工具柜 6 只是螺栓加螺母（写死的两套班次单）。改为工具柜 / 渔篓 / 药柜头两格按官方标签从同类别同品质带的小池加权不放回发牌，进图按标记名排序一次排好；渔篓只放 1–2 档小鱼。`TidegateTreasure` 256 种子全图：同类箱开头重复 2290/4841 → 0、对题率 84% → 100%、渔篓开头 42 种杂物 → 9 种小鱼都会出现；普通区箱均总标价 68,218 → 71,702（+5.1%），全图 367,565 → 378,893（+3.1%），单件价值上限未改。
+- **005 精品撞车**：所长柜与船长柜同趟开出同一件 12009。同一趟的精品（含惊喜格与沙老大私货）去重，最多重抽 6 次；两柜共享 6 档以上物品的局 18/256 → 2/256（剩下的是金库随机格偶合）。
+- **006 响铊重复与沙老大辨识**：带着响铊再打倒沙老大，尸体换成一件品质 5–6 私货（`TidegateLoot.RollBossSpare`，目录缺货仍给响铊）；模型放大 1.2 倍与同底模的风猎看守区分；血量 1000 取天空岛头目保底，理由写进代码（离线拿不到官方武器伤害，击杀用时待 `M_TIDEGATE_12` 实测）。轮班钥匙拿到后 HUD 目标行与 M 图金圈指向领班柜，开柜后撤掉。
+- **性能（未修）**：码头 / 老镇 P95 58.90 / 61.50 ms，基线 29.56 ms（场上 12 名）→ 窗口时 26–27 名、批次 567 → 约 900；显卡约 7 ms、等待显示 0、潮闸镇 owner 合计 < 0.2 ms、官方 AI Update 加行为树 < 1 ms；渲染线程 / 物理 / 脚本更新 / GC 计数在正式游戏进程中不可用。新增 `TIDE_PERF_ABLATION`：老镇同一站位依次关远处敌人、敌人 AI、敌人模型、全部敌人、建筑属性块、阴影、装饰、建筑，各 5 秒报 P95 与降幅，首尾全开看漂移，测完即恢复。拿到这份数据前不改人数、不削特效。
+- **验证**：反向探针 5 处（钥匙金圈、成套发牌、精品去重、私货替换、锁柜判据）均转红并按字节还原；用旧版 `TidegateLoot` 跑新断言转红。相关守卫与 Windows Dev / 正式真编译通过（各两条既有 Mode H CS0649），正式 DLL 已部署并核对 SHA-256，23 个 Dev 标识正式版全无、Dev 版齐全。Dev 复测 DLL 在 `Build/TidegateRound3/`。未启动游戏、未读写存档。
+- **另**：生成全彩赛璐璐信纸样张 `ArtSource/Tidegate/journal/samples/`（与现行三色版画风并排），未替换游戏内插画，待 owner 选。
+
+## 2026-11-06 潮闸镇五分钟体验复审（COMPAT / WIRE+）
+
+室内按建筑占地隐藏上层并保留投影，码头首次试闸停在头顶，泄洪先教横游。沙老大固定参照原版 BALeader，专属掉落 500116 用于测深找埋货。普通箱按模型容量与班次配套出货，五金店钥匙开码头二号仓库领班柜。按同样的 256 个种子，整图箱货平均标价上升 2.1%，普通点单格率从 38.1% 降至 6.9%。六幅手记改用同一张水渍信纸定稿作参考编辑。旧基地空引用定位到 F3 直接加载子场景；旧栈无实例名，最强静态候选为基地移动厕所箱。没有足以解释旧 55 ms 的逐帧数据，暂维持人数组成，用新 Dev 分项核对。参见 `docs/reports/testing/潮闸镇_2026-11-06_有趣度差距表.md` 及 `潮闸镇_2026-11-06_实机清单09-14.md`。旧日志是旧版 L3；本轮是 L1/L2。
+
+## 2026-11-06 潮闸镇高价值搜刮与装船货单（COMPAT）
+
+高价值地点提升已有的一格，所长与船长柜保底品质 6、可出售，不出跨图门票。普通民居与码头杂箱的对照点掉落不变。三个地区每局最多出两张封签，第一次成功开封才决定留下哪批，弃选点保留原货；重开无重复奖励。出击种子独立，日志可定位具体一局。使用本机 1,569 件官方物品目录，9 个代表点各跑 2,048 个种子；所长与船长精品分别抽到 10 种。48 趟真实目录货单均有两处可选。高品质误降与跨图票证误入均做了可转红的复现。数据与新版实机步骤见 `docs/reports/testing/潮闸镇_2026-11-06_高价值搜刮与装船货单.md` 的 `M_TIDEGATE_11`、`M_TIDEGATE_14`。L1/L2，未取得新版 L3。
+
+## 2026-11-06 潮闸镇路线、密度与工业危险（COMPAT / WIRE+）
+
+M 图按真实撤离状态更新；轻装能在涨退潮抓缆，货单提供可跳过的当趟目标，四页日志按线索串联。镇港由单哨改为首哨加错峰巡逻同伴，常规点最高 27 名、海堤另 3 名；普通狼、固定射手和有限投掷手替换原阵容名额，灯塔声源不替敌人锁定玩家。修正货单缺预制件时误报和海堤近身刷怪。实际吊机下的落货和泄洪中的吸水口为可绕开的一击致命环境事件；仅命中设施的主角在一次官方 Hurt 中按致死处理，避免同步回调导致双重死亡。场景位置、离线证据与实机步骤见 `docs/reports/testing/潮闸镇_2026-11-06_路线生态与危险设施.md`，`M_TIDEGATE_11`～`13`。未取得新版 L3，不据此宣称码头/镇街帧耗已解决。
+
+## 2026-11-06 潮闸镇首轮实机反馈（COMPAT / WIRE+）
+
+旧演练 `20261106_045339_716`：灯塔岬的岸哨进入深水，码头 / 老镇 P95 为 55.28 / 53.21 ms（基线 21.34 ms）；卷走 WARN 实际漏记了同行的另一名淘沙帮。新版调整区域守敌、干地落点、箱种与格数，取消自建 A* 对成功路径的逐条日志；演练记录真实卷走和站位、主线程 / 渲染 / GC 指标。闸伯移到距登筏感应点约 2 m 的岸道，竹筏与潮位站复用原版物品需求行。按视线裁切屋顶、M 图朝北沿岸淡出；六幅剧情插画只在阅读时加载。修前 L3、修后作者预览 / L2，实机帧耗与手感待新版复测。详见 `docs/reports/testing/潮闸镇_2026-11-06_实机反馈与复测.md`。
+
+## 2026-11-06 潮闸镇新内容审核 001–010 全部修复（COMPAT / OPERATIONAL，L1/L2；L3 待验）
+
+对应 `CODE_REVIEW_FINDINGS.md` 的 `CR-2026-11-06-001` 至 `010`。存档键、schema v1、TypeID 未变。
+
+- **001 / 002 水体**：首次就给海、湖设置物理顶面；高度图一次读入，按与材质相同的纹素中心和 Clamp 插值，从 G > 0.5 的范围生成互不重叠的水盒。当前包的 427 个盒（246 海、181 湖）只挂在两个对象上，潮位变化只改相应父节点。实包 G 通道与夹具输入 109,461 像素逐个相等；95,789 项离线断言覆盖首帧、涨退潮、开闸、岸点和两地同时查询。
+- **003 交还怀表 / 004 官方图鉴 / 008 专用槽清空**：交表、寄信、清空在物品变更和剧情同批进入缓存且剧情回读成功后才提交。缓存发布失败则撤销实物与事实；物理写盘失败保留完整新状态，由共享协调器重试。首次加载坏数据、未知版本或写故障时不增删官方笔记。清空只移除四类剧情物品，保留普通快递、容器内非目标子树、格位和变量。`TidegateStoryTransactions` 模拟独立刷盘、官方采集顺序、持续故障、漏收切槽、重载与重复清空。
+- **005 灯塔 / 006 敌人验收 / 007 迟到增援**：新敌人在登记角色后才挂灯塔标记；演练分别核对守卫、Boss 和刷怪距离，缺样本记 WARN。取消时先注销增援槽，异步创建迟到也销毁角色与克隆预设。四相和提示用例在快进前给淘沙帮留出撤回时间。
+- **009 缺失水体**：装配与四相均要求外海、泻湖两类水盒齐全，逐盒核对有限顶面；空集合、NaN、无穷或高度错误不能通过。
+- **010 作者导出**：只接受本机允许的 Host 和严格同源 Origin；临时 HTTP 服务既能保真写入二进制，也会拒绝跨站写入、域名重绑定及越界路径，拒绝后合法文件字节不变。
+- **反向验证**：副本中水体与灯塔 16 个守卫变异、6 个执行变异，F3 演练 7 个、剧情存储 7 个、导出服务 2 个探针均按预期转红，恢复原字节后通过。剧情事务最终 263 项断言包含回滚尚未完成时的宿主退出。
+- **存储边界**：持续写不进剧情 key 时，已覆盖外部写盘和官方采集，保留完整旧态。如果官方资产缓存连旧值也持续无法恢复，本模块会保留回滚待办并停止自己的后续发布；共享 ES3 没有多键原子写，其他模块此时自行落盘仍可能保存部分状态。
+- **验证**：最终全量守卫 **756/756**，相关执行回归 **16/16**。Windows Dev 与正式版均用 `compile_official.bat` 在游戏程序集副本上真编译；各有两条既有 Mode H CS0649，隔离部署 DLL 哈希一致，20 个 Dev 标识在正式版全无、Dev 版齐全。两包着色器、112 个低潮导航标记、7 个音效和 79 个部署资源包校验通过。完整日志与产物见 `Build/verification/tidegate-fixes-20261106/`。
+- **L3 待验**：开发版专用测试槽按 `M_TIDEGATE_09` 跑 F3 完整演练，再按 `M_TIDEGATE_10` 复核低潮岸点与内湖、灯塔期间新敌标记和取消增援、交表/清空后立即重载；ENEMIES 若为 WARN 仍需补测。PhysX 接缝与帧耗尚未实测，未启动游戏或访问玩家存档。
+
+## 2026-11-06 死亡广播逐订阅者隔离 + 丧尸 Boss 死亡兜底（COMPAT；L1/L2，L3 待验）
+
+玩家反馈「末日丧尸第 10 波 Boss 不见了，卡关」→ owner「确保以后所有模式都不会出现类似问题，并且不会有性能问题」。根因（读码确认，玩家那局的具体抛异常者 UNVERIFIED，需 `Player.log`）：官方 `Health.Hurt` 致死时依次发 `OnDeadEvent` → `Health.OnDead` → `SetActive(false)` → `OnHurtEvent` → `Health.OnHurt`，全程无 try；前面的订阅者抛异常（击杀提示类 Mod 不判空攻击者，流血 / 毒区必抛）就截断后面的所有订阅者，而 `DestroyOnDelay` 已启动，尸体照常消失。丧尸 Boss 波只靠死亡回调扣 `CurrentWaveBossesRemaining`，于是永远不结束；10-16 只给宿命回响和标准竞技场补过轮询兜底。
+
+- **全模式根治**：新增 `Patches/Combat/DeathBroadcastIsolationPatch.cs`，两个独立 transpiler 把 `Health.Hurt` 的 `OnDeadEvent` / `Health.OnDead` / `Health.OnHurt` 与 `CharacterMainControl.OnDead` 的 `BeforeCharacterSpawnLootOnDead` 原地换成逐订阅者 try/catch 的等价调用，顺序与参数不变，异常 5 秒节流记 `Debug.LogWarning`（带抛异常的程序集与方法名）。各模式订阅写法不用改，官方、第三方与本 Mod 订阅者一并受益，以后新写的死亡订阅自动受保护。不改伤害、准入与返回值；`OnHurtEvent` 每击都发，不做反射隔离。
+- **性能**：静态多播按委托引用缓存调用列表，稳态零分配；`OnDeadEvent` 只在死亡时走一次反射（`PrepareInvoke` + 逐监听器 `Invoke(object[])`），每次死亡几个小对象；丧尸兜底 0.25 秒扫本波几只 Boss，战斗外 O(1) 早返。未实机采样，上述为静态预期。
+- **丧尸 Boss 兜底**：`ZombieModeRuntimeModule_BossSilentDeathSweep.cs`，已死未结案的 Boss 走同一条死亡路由（`DeathSettled` 去重），已销毁或登记丢失的按本波扣除、注销、不发奖励箱，扣完推进本波结算。补丁因官方 IL 变化没装上时也能兜住。
+- **守卫与回归**：新守卫 `DeathBroadcastIsolationGuard`（三个探针反向验证转红、按字节还原）；`ModeGSpawnTransactionGuard` 按精确路径 / 类名登记新 Hurt 补丁；新执行回归 `DeathBroadcastIsolation`（官方方法体 + 真实 Harmony，复现截断后验证隔离；现装 DLL 上 IL 各命中一次、真实 `UnityEvent` 逐监听器送达）；`ZombieModeWaveRuntime` 加第 10 波双 Boss 截断 / 销毁场景（83 场景 293 断言）。
+- **验证**：全量守卫 755/755；Windows 正式编译 0 错误、2 条既有 CS0649（隔离 worktree，`GAME_PATH` 指 Managed 拷贝，游戏目录 DLL 哈希不变）；全量执行回归 152/152（首轮 150/2，两条红是未设 `GAME_PATH` / `BOSSRUSH_HARMONY_DLL` 的环境缺失，设好后 `AuditCombatSeptember`、`SkyIslandCombatRuntime` 单跑通过）。
+- **L3 待验**：ZB-A 末日丧尸打到第 10 波，让 Boss 流血 / 毒死（装着击杀提示类 Mod 更好），Boss 倒下后 1 秒内本波不结算即不合格；`Player.log` 搜「订阅者抛异常，已隔离」核对抛异常者。WG-A 游戏加载日志出现「Health.Hurt 广播隔离只命中部分调用点」或「掉落广播隔离未命中」即补丁失配。
+
+## 2026-11-05 潮闸镇生产水准复审与全部修复（COMPAT / OPERATIONAL；L1/L2，L3 待验）
+
+owner「审核最新代码与 3D 场景是否达到生产水准、UI 交互逻辑特效够不够精致」→「开始全部修复」。复审登记 `CODE_REVIEW_FINDINGS.md` 的 `CR-2026-11-05-017`～`028`，当日全部修复；没有新增存档字段、TypeID 或官方任务，没有改官方存档键。
+
+- **P1 潮汐提示**：会话订阅 / 退订 `TidegateTide.PhaseChanged`，每相字幕（涨潮警示色 + 警报、高潮渡口汽笛）；纯规则 `TidegateTideRules.NoticeAt` 给低潮最后 15 秒涨潮警报、高潮最后 12 秒渡口要走，每轮各一次。
+- **P2**：HUD 目标行只放按进度变化的引导、潮位与怀表倒计时移到小标行；可玩区四边运行时补墙层碰撞（海侧原墙顶面低于高潮水位），越界兜底按可玩区外 8 m；灯塔灯头与入夜手电进灯数组（自研着色器不吃延迟光源）；新增 `TidegateSounds` 与程序化音效 `tools/gen_tidegate_sfx.py`（海浪、浮标钟、警报、汽笛、阀门、大闸、灯塔）；地形着色器去平铺；读条里预热物资池与武器池（新发现 028）。
+- **P3**：沉淀池静水波纹、水面接阴影、草地黄斑；被淹箱柜提示、缺手轮写进交互名、括号随语言、读信写不进存档的提示；地名到访半径与滞回；「带着怀表」三处按整棵物品树；剧情箱柜一张表并由导航检查脚本核对布局 `fixed`；沉船船长保险柜固定一件金库档值钱物；在建角色计数器；水厂与灯塔岬守卫精英档配枪；游泳时敌人发现距离减半。
+- **台账**：`4f9a1642` 让 `LedgerSizeGuard` 转红（发现 027）；两本台账的已闭环节逐字归档（`CODE_REVIEW_FINDINGS` 13 节、`FIX_TRACKER` 6 节，新建 `archive/FIX_TRACKER_2026-10.md`），核对零丢失。
+- **作者工程**（独立仓库，未提交）：`TidegateTerrain` / `TidegateWater` / `TidegateEnvironment` 三个着色器与构建器静水材质；`BuildAndExit` PASS，重打 `tidegate_raid` → **`fbee4ab5…1d07`**（51,044,931 字节，旧包 `dc3f558e…` 备份在会话 scratchpad）。竹筏包没重打。
+
+**验证（L2）**：
+- 全量守卫 **753 PASS / 0 NEW-FAIL / 0 KNOWN-RED**；`TidegateRaidGuard` 新增复审断言，**29 个变异全部转红**、红在预期那条，按字节还原（副本里做，工作区没动）。
+- 执行回归 `TidegateTideRules` **95,337 条断言 PASS**（新增换相前提示每轮一次）；`SkyIslandSceneReferenceBridge`、`LegacyArenaEntry`、`PermanentDuckNpcDialogue` PASS。未跑全量执行回归（改动只在 `Tidegate/` 与工具）。
+- `gen_tidegate_sfx.py --check` 七个文件 PASS；`build_tidegate_navigation.py --check` 通过且输出与原 `navigation.json` 同 sha（`c66c2a26…`），把布局里一只剧情箱柜改号后两个方向都报错。
+- 判包 `verify_tidegate_bundle_shaders.py` 两包 PASS；`verify_unity_resource_release.py` **79 包 0 错误**；作者预览前后对比：码头、水厂裂纹不再按网格重复，沉淀池看着是水。
+- Wiki 站点构建通过（只变两张潮闸镇页）。Windows 正式真编译成功（两条既有 Mode H CS0649），已部署：`BossRush.dll` **`CD006A90…7034`**，`tidegate_raid`、`tidegate_entry`、人工清单数据与 `Assets/Sounds/Tidegate` 按 SHA-256 与仓库一致。
+
+**未验证（L3）**：没进游戏。人工清单 `M_TIDEGATE_08`（九项：提示与警报、目标行不闪、游不出边界、灯塔照地与手电、声音、被淹箱柜提示与交互名、地名、守卫与游泳隐蔽、竹筏明暗与帧时间）。音效没人耳试听；水面阴影、灯数组与手电近似灯在作者预览里看不到；帧时间未采样。私有仓库未同步（`Assets/Sounds/Tidegate`、新场景包、`ArtSource` 说明都是 local-only）。
+
+## 2026-11-05 潮闸镇提交全面审查与全部修复（COMPAT；L1/L2，L3 待验）
+
+owner「全部审核一遍，确保没问题把代码提交了」。对 `bea44008` 做三路独立只读审查，主会话逐条复核后登记 `CODE_REVIEW_FINDINGS.md` 的 `CR-2026-11-05-001`～`016` 并当日全部修复；8 条未证实线索只登记不修。没有新增存档字段、TypeID 或官方任务。
+
+- **P1 丢信**：送过没读、信又哪儿都找不到时阿稳每个游戏日最多补寄一封；信不可出售。
+- **P2**：在竹筏边结婚的闸伯交给婚姻接管并挪回主场景，不再随下水道一起卸掉；三个落在实心碰撞盒里的刷怪点先吸到本图导航可走面；撤离返航时「刷新基地环境光」改看会话是否已收尾（天空岛同一写法一并修，不是本提交引入）。
+- **P3**：谢礼背包满了进仓库；图鉴镜像在存档读不了时保留原状态；契约补登存档键；Wiki 两处说法改正；箱子水退立刻放出；Boss 不卷走；撤离读条 HUD 文字兜底；导航只写变化的节点；泻湖放水跟游戏时间暂停；闸伯生成失败 30 秒后重试。
+- **两条按「好玩优先」拍板的数值 / 体验口径**：潮汐怀表身上带着一块时金库不再放（仍是主线回报，挡住白拿第二块去卖）；不再给敌人常驻透视（沙老大的 40 m 锁定去掉、灯塔引怪限时 40 秒后还原官方原值），理由是官方 AI 在这个距离内无视视线锁定，常驻就是透视。
+
+**验证（L2）**：
+- `TidegateRaidGuard` 新增 22 条审查修复断言，22 个变异全部转红、按字节还原；全量守卫 **753 PASS / 0 NEW-FAIL / 0 KNOWN-RED**。
+- 全量执行回归 **150 PASS / 0 FAIL**（这次没和 Unity 撞车，`FieldAdventureVisuals` 在聚合入口内通过）。
+- Wiki 站点构建通过、导航 80 项检查通过，只变两张潮闸镇页面。
+- Windows 正式真编译成功（两条既有 Mode H CS0649），已部署：`BossRush.dll` **`0F509D18…0E45`**（无 Dev 专属串、含 `LETTER_RESENT` / `ZHABO_HANDED_TO_MARRIAGE`），Wiki 页、人工清单数据与三个资源包按 SHA-256 一致。
+
+**未验证（L3）**：人工清单 `M_TIDEGATE_03`（三个刷怪点的敌人不卡在车里）与 `M_TIDEGATE_07`（丢信补寄、婚后配偶不消失）已补看点；撤离回基地后看日志里是否出现返航刷新环境光（天空岛为 `[SkyIsland] 返航进基地光照`）。导航只写变化后的帧时间未采样。
+
+## 2026-11-05 新地图「潮闸镇」接入游戏（COMPAT / SCHEMA+ / OPERATIONAL；L1/L2，L3 待验）
+
+owner 拍板方向与竹筏入口后，从 three.js 原型 → Blender → 作者工程 Unity → 游戏侧接入一路做完。结构与行为见 `.qoder/repowiki/zh/content/游戏模式系统/潮闸镇独立出击地图.md`，设计与剧情见 `docs/design/tidegate-town/README.md`，作者资源见 `ArtSource/Tidegate/README.md`。
+
+- **独立出击**：天空岛的官方加载状态机转译补丁抽成多图共用的 `Utilities/RaidScenes/ModRaidSceneBridge`（全仓只能装一份），天空岛只剩门面、常量不变；另有通用 `ModRaidLease` / `ModRaidOfficialContract`，天空岛自己的租约与合同还没迁。
+- **玩法**（`Tidegate/`）：潮汐挂官方时钟、负重决定能否游泳（官方 Water 层 + `CanSwim`）、四处撤离、搜刮、刷怪（`SetTeam(Teams.wolf)` 与距离休眠解除照旧）、淘沙帮跟潮走、三阀一闸、灯塔光束与叫船、地图标签。
+- **剧情与内容**（SCHEMA+）：阿稳快递湿包裹 → 闸伯的信 → 四页闸工日志 → 潮汐怀表交给闸伯；存档 `BossRush_Tidegate_Story_v1`（分槽 JSON），信与日志镜像进官方笔记图鉴；没有新增官方任务号。新物品 TypeID **500111–500115**（阀门手轮、潮汐怀表、防水袋、鸭蹼脚掌、闸伯的信），三处台账已更新，下一可用 500116。永久捏脸 NPC `tidegate_zhabo` 站在竹筏边，四段好感剧情，商店卖防水袋 / 鸭蹼脚掌。
+- **入口**：基地地堡下水道北端「闸伯的竹筏」，读过信才出现；竹筏是作者工程的正式模型（小包 `Assets/arenas/tidegate_entry`），包缺失或着色器被剥光时整个入口不开，不拿几何体顶替。
+- **顺带修复**：`SceneRuntimeGate.IsBaseHubSceneName` 曾把仓库区地下室当成基地下水道；正式版只从 `production_icons` 取图标，10-12 加的回火液图标一直没登记（正式版显示克隆源的图标），与五件新物品一起登记并重打包。
+- **宣传片会话报的潮汐 bug（已修）**：潮位原先读当天时刻（每天归零），24 不是 4.5 的整数倍，午夜会从低潮 −1.5 m 一步跳回高潮 +0.45 m（滩涂上的人当场被淹、没有涨潮过程）。改为跨天连续的「官方天数 × 86300 + 当天秒数」（`TidegateTideRules.ElapsedHours`），潮汐运行时与淘沙帮撤回计时同改。代价是每天同一钟点的潮相往后挪约 1.5 小时，这正是潮汐怀表「看准涨落」的用处，所以保留 4.5 小时一轮。
+
+**验证（L2）**：
+- 全量守卫 **753 PASS / 0 NEW-FAIL / 0 KNOWN-RED**（潮汐修复前）；潮汐修复后 `--changed-only` **250 PASS**。`TidegateRaidGuard` 本轮新增竹筏模型五条、潮汐时钟三条，八条变异全部转红、按字节还原。
+- 全量执行回归 **149 PASS / 1 FAIL**：唯一失败 `FieldAdventureVisuals` 超出聚合入口 600 秒（同时段 Unity 在打图标包），单独重跑 430 秒 **PASS**；未改 runner 时限。潮汐修复后 `TidegateTideRules` 重跑 **95327 条断言 PASS**；把跨天时钟改回只读当天时刻（两种变异）都转红。
+- 图标包 `IconsBuild` `BUILD PASS sprites=357`；新旧包逐张比对只多 6 张、原 351 张一致。`production_icons` `f6c70956…22d6` → **`affc0cfd…8e5b`**（旧包备份在本会话 scratchpad）。资源发布校验 **79 包 0 错误**；`verify_tidegate_bundle_shaders.py` 两个包 PASS。
+- Windows 正式真编译成功（只有两条既有 Mode H CS0649），已部署到 `D:\software\steam\...\Mods\BossRush`：`BossRush.dll` **`857497EE…D382`**（无 Dev 专属串），`tidegate_raid` `dc3f558e…`、`tidegate_entry` `b0e7e70e…`、`production_icons`、数据 JSON、图标与 Wiki 页按 SHA-256 与仓库一致。
+- 作者工程（独立仓库）里 `Assets/Tidegate/`、`Assets/Editor/TidegateBuilder.cs` 与图标构建写入的 `Assets/ProductionIcons/` 七个新源图都未提交。
+
+**未验证（L3）**：没进游戏。人工清单是 `Assets/Data/GameplayCoverage.json` 的 `M_TIDEGATE_01`～`07`；本轮补了竹筏外观、灯塔光束与五件物品图标三处不合格条件。竹筏站位、闸伯站位与井盖 / 钓鱼点的交互抢占都是离线读场景文件得出的，最需要实机看。宣传片成片在 `ArtSource/Tidegate/trailer/`（three.js 场景渲染，不是实录），未上传。
+
+## 2026-10-30 v2.3.9 正式发布包准备（COMPAT / OPERATIONAL；L1/L2，L3 待验）
+
+版本从 2.3.8 升至 2.3.9，更新中英 README、更新日志、highlights、catalog 与生成站点页，纳入本轮四项复审修复。本地 `info.ini` 与发布包元数据同步为 2.3.9；该文件仍按原规则忽略，不强行加入公开 Git。发布流程专题 repowiki 同步。
+
+Windows 正式真编译成功，清除 Dev 环境开关，使用 Managed 的独立拷贝与预建的隔离 Mod 目录；只有两条既有 Mode H CS0649。正式 DLL SHA-256 `F2B1725451D42251B0D62DE961B3CA081BB57D022749902FAAF5A36B51D86BCA`，14 个 Dev 专用标识均缺席。77 个资源包的清单、SHA-256 和内容检查通过；补齐元数据、预览图及原有配置密文后，619 个发布文件全部与源文件按字节摘要比对。证据在 `Build/release-v2.3.9/`。
+
+百科构建通过，80 项导航检查及 15 项 Wiki 守卫通过。生产源码与前一节全量 752 项守卫、149 组最后有效执行回归通过时保持一致，未重复无关回归。ZIP 只含 `BossRush/` Mod 目录，619 项逐一解压读取并核对 SHA-256；`BossRush-v2.3.9.zip` SHA-256 为 `805D6579902F2D77B359A7359151FB4D7E826F5C5B45DFB4B7E03381A619505D`。发布目录与 ZIP 清单分别见 `package-manifest.json`、`archive-verification.json`。
+
+按 owner 要求整理为本地提交；构建产物、配置密文与本地元数据不入 Git。真实游戏 DLL 保持原哈希，未向真实游戏部署、未推送或上传工坊、未启动游戏和访问玩家存档。L3 仍按下节 FIX30-01～04 验收，不将离线检查视作实机通过。
+
+## 2026-10-30 全面复审四项修复（COMPAT；L1/L2，L3 待验）
+
+修复 `CR-2026-10-29-008`～`011`：远征奖励在投递前失败时，只释放本次新建的空资产保存义务，保留已有/重入义务与外部 API 可能已改资产的异常路径；宝箱扑跳落地伤害复用墙体遮挡判定；危险试用品同步射击与异步烟花共用幂等完成收尾，退订并收模型、提示一次且保留在途烟花；Dev 录制热键遵循官方暂停、输入许可、模态与文本焦点，录制自身暂停仍可原键恢复。未新增生产文件、TypeID、存档键或 schema。三篇专题 repowiki 与夹具说明同步，独立只读复核未发现新增 confirmed issue。
+
+四项均已在旧生产实现先复现红项，修后相关执行回归通过；ContentTransactions 698 条、宝箱 319 条、PromoRecordingLifecycle 319 条、烟花完成 81 条断言。宝箱 4 项、烟花 4 项、录制 7 项与资产边界/结算守卫 6 项隔离反向探针按预期失败，副本按字节恢复。全量守卫 **752 PASS / 0 NEW-FAIL / 0 KNOWN-RED**，424.0 秒，未使用 source-only；证据在 `Build/fixes-20261030/`、`Build/fix-recording-input-20261030/` 及 `Build/runtime-regressions/FieldAdventureMimicRuntime/`、`FieldAdventurePrototypeCompletion/`。
+
+Windows C# 7.3 正式与 Dev 真编译均成功，引用本机 Managed 的独立拷贝；只有两条既有 Mode H CS0649。日志 `Build/fixes-20261030/compile-release.log`、`compile-dev.log`。隔离目录没有 Mods 目标，自动复制警告为预期，没有向真实游戏部署。正式 DLL `BossRush-release.dll` SHA-256 `DA5E0ACDFB80090C9C5288B52C753A5BA6C5EFE339DF207663C7522ACC6FCC3A`，Dev DLL `BossRush-dev.dll` SHA-256 `6073BFB46B49B001961E31BFE563F35203F8F2187B33BDC0EEF448A3FA40F8CD`；14 个 Dev 专用标识正反对照通过，`Build/BossRush.dll` 已恢复为本轮正式版。
+
+全量执行回归首轮 **148 PASS / 1 FAIL**，唯一失败为 FieldAdventureVisuals 超过聚合入口默认 600 秒，原日志和 149 组结果保留在 `regressions.log`、`regression-results.json`。将仅该次调用的等待时限增至 1800 秒、使用独立证据目录重跑后 **1 PASS / 0 FAIL**，含真实 Unity 基线与 6 项隔离反向验证；未修改仓库 runner 时限。最终 **149 组**均有本轮通过证据，是两轮最后有效结果合并，见 `combined-regression-results.json`，不是同一次全量全绿。`visual-retry-detail.log`、`visual-retry/run-2khmni1f/` 保留原生文字报告，截图供 owner 查看。四份生产源码、正式/Dev DLL、Build 正式产物和真实游戏 DLL 哈希稳定，详见 `final-verification.json`、`final-hashes.json`。未提交或推送。
+
+L3 手工验收（本轮未启动游戏、未访问玩家存档，以下均待验）：
+
+- **FIX30-01**：在专用测试档制造现金已领但物品暂缺的远征欠奖，基地维护并切到出击，按 F 打开崽包并转移物品、回基地重载。若仍提示仓库未就绪、转移结果丢失或原有奖励重复到账即不合格；观察崽包界面与重载后双方容器，关联 `PetNestExpeditionService.cs`。
+- **FIX30-02**：在薄墙拐角等宝箱扑跳预警锁定后躲到墙另一侧且仍在冲击圈内，比较墙前/墙后生命值。墙后扣血或无遮挡圈内完全无伤即不合格，关联 `GreedyMimicEncounter.cs`。
+- **FIX30-03**：Dev F3 录制页生成危险试验台，借烟花并命中达标后保持持枪。观察左侧完成提示、枪上装置及在途烟花，再按 F 交还领奖；无提示、装置残留、重复提示、尾效中断或重复领奖即不合格，关联 `DangerousPrototypeRuntimeModule.cs`。
+- **FIX30-04**：录制中按 F3 打开数字输入框，用小键盘输入 0/1/3/7/9，观察右侧录制条及附近靶子。输入不得切项/刷靶/结束；关闭面板后快捷键应恢复，Home/7 暂停后再按应恢复。任一误触或不能恢复即不合格，关联 `PromoRecordingDirector.cs`。
+
+## 2026-10-29 最新代码审核与遗种崽名字/背包排查（COMPAT；L1/L2 修复，L3 待验）
+
+修复 `CR-2026-10-29-001`～`007`：已有崽默认名脱离当前血脉筛选目录并按当前语言解析；Mode G 三处、好感关停及八处 F3 入口的写盘异常只释放本次保存闩；崽包仅等待实际可见的官方宠物容器，并输出去重的具体阻塞原因；空远征检查和确认完整回滚的孵化不再遗留基地仓库保存义务；贪吃宝箱按价格选食物、炮弹先判墙；Dev 录制取消迟到生成并防花冠在途重复。未改已发布存档 key、schema、TypeID 或玩家昵称。各项根因、证据和手工验收见同日 `CODE_REVIEW_FINDINGS.md`。
+
+验证记录：
+
+- 首轮全量守卫 **752 PASS / 0 FAIL / 0 KNOWN-RED**，237.6 秒。修改后的相关守卫 **63 PASS / 0 FAIL**，`Build/audit-20261029/guards-final.log`；Mode G 另有 38 项守卫和三项隔离反向验证通过。
+- 全量已有执行回归首轮 **144 PASS / 1 FAIL**：`FieldAdventureVisuals` 在运行期间遇到本轮宝箱源码修改，最终源文件 SHA 稳定检查拒绝通过，功能断言及负探针已执行。原日志与汇总保留为 `Build/audit-20261029/runtime-all.log`、`runtime-all-results.json`；不能把这一轮写成全绿。源码稳定后的最终受影响回归为 **20 PASS / 0 FAIL**，含 Unity 原生 `FieldAdventureVisuals` 重跑及三个新增夹具，日志 `runtime-final-affected.log`、`affected-results.json`。合并各轮最后一次有效结果，当前全部 **148 组**均有本轮通过证据，见 `combined-results.json`；不是同一次全量运行。
+- 名字 14 条、PetNestCare 51 条、宝箱规则 1417 条、宝箱运行时 271 条、录制 65 条、Mode G 保存恢复 86 条断言通过；名字/宠物包 3 项、宝箱 15 项、录制 5 项、Mode G 3 项隔离反向探针均实跑预期转红并恢复。好感关停新增回归在旧生产代码的保存闩断言失败，修后 `NpcAuditFixes` 通过，日志 `affinity-old-red-detail.log` / `affinity-fixed.log`。
+- Windows C# 7.3 的 Dev 与正式隔离真编译均通过，分别为 `compile-dev.log` 与 `compile-official.log`。引用本机 Managed 的真实拷贝；隔离目录没有 Mods 目标，所以脚本的自动复制警告是预期结果，没有向实际游戏部署。仅两条既有 ModeH 页面字段 CS0649。
+- 首轮正式 DLL（由下述补全版本替代）：`Build/audit-20261029/BossRush.official.dll`，SHA-256 `B61E2958B9AFF5EEF4EB81DE0EB581B3C8E092689C46FE8346D098938FEA75C6`；Dev DLL 独立保留为 `BossRush.dev.dll`，SHA-256 `492507B73A3E88C750A75D67086BBA4D058DFF3CE92421FFB3D91C6D1258AC1E`。
+- 首轮 12 份生产源码 SHA 与构建后记录一致，正式 DLL 无录制导演/工具类型、Dev DLL 含对应类型；`git diff --check`、编译清单与知识库引用守卫通过。原生 Unity 的截图只供 owner 查看，本轮只读其文字验证报告。
+
+补全修复与最终产物：
+
+- 007 在 `ContentTransactions` 的旧生产实现先复现空远征检查和失败孵化遗留义务，最终 **675 条断言**通过；实跑基地空扫描后出击无仓库的崽包入物联合保存，保留真实欠账与部分发奖游标。孵化撤销凭据只归首次新建的义务所有，每次登记换 owner，物理保存成功、切槽和重置使旧凭据失效；不完整回滚保留义务，原槽被占用时不调用会覆盖物品的官方 AddAt。另有 **24 项 PetNest 守卫**、两项执行反向探针与一项修改守卫的反向验证通过；证据 `Build/runtime-regressions/petnest-obligation-negative-8oqg3qfr/results.json`，两份旧实现失败日志 `ContentTransactions-CR007-before.log` / `ContentTransactions-CR007-hatch-before.log`。
+- 002 补齐八处 Dev 保存入口。`AuditModeLifecycle/f3_save_latch` **50 条断言**，八项执行反向验证及八项守卫反向验证通过；记录 `Build/F3SaveLatch-negative/results.json`。保持各调用的键回读、快照和回滚顺序；不清除另一个正在进行的保存。
+- 最终相关守卫 **84 项均有通过证据**：首跑 83 PASS，唯一失败为审查台账 1209 行超过 1200 行预算（`followup/guards-final.log`）。将 2026-10-13 已完成代码修复的整节原文按字节归档至 `archive/CODE_REVIEW_FINDINGS_2026-10.md`，正文保留索引和 L3 待验事项，未抬预算；原文 SHA 和一致性见 `followup/archive-evidence.json`，复测 LedgerSize 通过（`followup/guards-ledger-recheck.log`）。`git diff --check` 通过。
+- 最终受影响执行回归 **10 PASS / 0 FAIL**：遗种巢四组、内容事务、保存恢复、F3 执行、模式生命周期、Mode H 玩家流程、天空岛验收判断。日志与结果保留在 `Build/audit-20261029/followup/runtime-affected.log`、`affected-results.json`、`runtime-logs/`。覆盖合并仍为 **148 组**最后有效结果全通过，`followup/combined-results.json` 明确记录这是多轮合并，未重复未受影响的原生视觉测试。
+- 最终 Windows Dev / 正式隔离真编译均通过，日志 `followup/compile-dev.log` 与 `followup/compile-official.log`，只有两条既有 Mode H CS0649。最终 **18 份生产源码** SHA 稳定；14 个 Dev 专用标识在正式版全部缺席、Dev 版全部存在。独立复审没有新增 confirmed issue。
+- 最终正式 DLL：`Build/audit-20261029/followup/BossRush.official.dll`，SHA-256 `5585A078FF3F17EE90C4E2A24DDB2FBE41956123438F128E75CF85B8F782AE3E`；Dev 单独保留为 `followup/BossRush.dev.dll`，SHA-256 `EECC2CC60CF6B0A07263ED9B24C98F540AB3CAF0798D5B597257903921085329`。`Build/BossRush.dll` 与最终正式版一致；真实游戏 DLL 仍为原先的 `B22F6BDB79106BC3868FB3C2F1E538A27F267087C670BFA3BA61CE4BFB85A75F`，未部署。
+
+玩家说基地和出击均报“背包与仓库还没就绪”。已修全部七项确认缺陷，007 已在正常基地维护到出击链路中离线复现；未拿到玩家日志/运行包，基地与出击完整体验仍待实机确认。修复按 owner 要求纳入本地提交；未启动游戏、未读写玩家存档、未部署或推送。对应专题 repowiki 与夹具说明已同步。
+
+## 2026-10-25 F3 面板滚动、录制小键盘热键与野外趣事落点放宽（COMPAT；L1/L2，L3 待验）
+
+- **F3 左侧导航溢出**：导航 VerticalLayoutGroup 不控子项高度，按钮的 LayoutElement 不生效、取新建 RectTransform 默认 100 高，8 个页签约 880 高撑出 682 高的导航区。导航与内容都改走 `F3DebugUiKit.CreateScrollList`（共享 `ConfigureScrollRect` 滚动条），导航控高；按钮行改为 `F3FlowRowLayout` 自动折行，旧行宽按内容撑开、以中心为轴向左右溢出被裁。
+- **录制热键**：PgDn/PgUp/Home/Insert/End 之外同时认小键盘 3/9/7/0/1（键帽上印着同名导航键），提示条与页面说明同步。
+- **怪件快递签收台常生成失败**：接单后签收台只认 28–45 米、12 个候选一轮，拥挤地图常提示「附近没有合适的签收落点」。新增 `FieldAdventureSupport.TryFindGroundBands` 由远到近放宽（28–45→20–36→14–28 米，再以玩家为圆心重找），判据不变；发件台失败不再走 ClearWorld（原先清掉场景号与录制标记，重试时改挂远处阿稳）；录制模式快递一项当场重开并在失败时显示「未触发」。
+- **签收台刷到地图可走区域外**（同日追加）：`TryFindGround` 只证明落点与接单点在导航图同一连通区，官方导航图常铺过地图边空气墙，墙外点也算连通。新增 `Integration/FieldAdventures/FieldAdventureRoute.cs` 作为最后一道判据：真算 A* 路径（终点须到目标 1.2 米内，A* 报完成不等于走到了；绕路 ≤ 直线 ×3 + 15 米），再沿路每段用玩家 ECM2 `collisionLayers`（去地面层）扫细胶囊，挡住玩家的墙与空气墙都作废。所有野外趣事落点共用。FieldAdventureGate 增 4 条断言（47 条），删掉判据的反向探针在「accepted point proves a walkable route exactly once」转红，按 SHA 还原。
+- **同类问题**：宝箱怪（20–36→12–24 米）、试验台（14–30→8–18 米）原先固定尝试次数全落空即整趟不出现，同样放宽；录制刷靶子一个都没放下时报错，花冠落点放宽。
+- 验证：全量守卫 752 PASS；Dev 与正式构建均编译通过，正式 DLL `D8157889…0022A` 已部署且与 `Build/` 一致；FieldAdventure 六组执行回归通过，快递 19 项反向探针照常转红。夹具替身补 `TryFindGroundBands`。未进游戏，面板观感与实际落点成功率待 L3。
+
+## 2026-10-25 全模块边界审查与修复（COMPAT / SAFE；L1/L2，L3 待验）
+
+修复 `CR-2026-10-25-001`～`010`：共享 store 的跨槽待写与首次写入屏障；危险试用品委托迟到提交；Mode D 原玩家归属、两模式加载开始时旧生成失效及第 0 波误结算；霜之哀伤慢创建；成就面板在宿主加载早返后的独立关闭；Boss 非法倍率、NaN 倒计时与 JSON Int64 上边界。每项触发条件、位置、证据、覆盖范围及 6 个手工实机步骤见 `CODE_REVIEW_FINDINGS.md` 同日记录。另补 `architecture/modules.json` 中既有 PromoRecording 两份源码的归属登记（SAFE）。
+
+验证结果：
+
+- 首轮守卫 751 PASS / 1 FAIL；补模块登记后最终全量 **752 PASS / 0 FAIL / 0 KNOWN-RED**，日志 `Build/audit-20261025-guards-final.log`。
+- 原有全量执行回归首轮 142 PASS / 2 环境失败；为 AuditCombatSeptember 和 SkyIslandCombatRuntime 显式设置隔离 Managed 与安装的 Harmony 路径后两组通过，原有 **144 组**均已有本轮通过证据。原生 Unity FieldAdventureVisuals 及其反向探针通过；这是隔离编辑器证据，不是实际游戏 L3。
+- 正式构建完成后，对修改及共享存档/解析消费者统一重跑 **24 PASS / 0 FAIL**，包含新增 PrototypeCommissionLifecycle（67 条）、扩展 ManualEquipmentRecovery（72 条）和 SaveFailureRecovery（401 条）。结果清单 `Build/audit-20261025/affected-results.json`，聚合日志 `Build/audit-20261025-runtime-final-affected.log`。
+- 新边界先红后绿：JSON 越界、零倍率、NaN 倒计时、切槽通知中断、首次写入未绑槽、Mode D 死亡/加载/第 0 波分别执行旧生产失败；委托三项与霜之哀伤一项隔离反向探针验证通过，原生产文件哈希保持。
+- Windows C# 7.3 正式编译通过（已移除 BOSSRUSH_DEV_BUILD），引用本机游戏 Managed 的真实拷贝，日志 `Build/audit-20261025-compile-official.log`。两条 CS0649 是既有 Mode H 兼容页面字段；现有 PrematchDeclutter 守卫要求不启用，未当作 bug 改动。隔离目录未设置 Mods 目标，脚本报告自动复制失败；编译产物已独立保存在 `Build/audit-20261025/BossRush.official.dll`，SHA-256 为 `66567F1C3CAF9C4502F55A5863BA2E4E1676B9037529E6599C64580BD2C26BDE`。没有向实际游戏目录部署。
+- `git diff --check` 与模块预算守卫通过；未新增生产源码、TypeID、持久化 key 或 schema。对应 repowiki 与回归 README 已同步，无公开/私有仓库推送或提交。
+
+性能范围：新增检查围绕实际写入、活动召唤、活动对话或已开面板执行；没有新增全局扫描、资源预热或修改玩法数量。未采样游戏帧耗时，不能作为性能改善的实测证据。本轮未启动游戏或访问玩家存档；真实加载、控制恢复、召唤画面和存档切换仍待按验收清单完成 L3。
+
+## 2026-10-24 第三轮：新敌人更耐打、随机遇敌、叮当委托与五种试用品（COMPAT / SCHEMA+；L1/L2，L3 待验）
+
+owner 实测「太容易被打倒、进图必刷」并要求叮当试用品先接委托再随机出现、种类更多更夸张。蚀日花冠：生命 7500、花瓣 7.5%，花瓣护核每片 18%（四瓣 28%），引导进行中必刷、完成后每趟 37 号 30%。贪吃宝箱怪：生命 900+300/口，闭嘴铁皮 ×0.45、张嘴全额，每趟 35% 随机出现、时间与距离随机。减伤统一走新增 `Utilities/ReceiverDamageScaling.cs`，挂在既有 `DamageReceiver.Hurt` 前缀上（不新开补丁，参数改 ref），卸载路径兜底清空。叮当委托 `DangerousPrototypeCommission`：好感 10 级在基地叮当组内挂选项，接下即剧情、对话完直接完成，新存槽键 `BossRush_DangerousPrototype_Commission_v1`（SCHEMA+，不接官方 Quest）。试验台改为委托完成后每趟 45% 随机出现、随机时刻、14–30 米并标地图，每台只放一件；试用品扩为五种（倒鸭一号·超载、折射太阳·暴走数值加强，新增嘎嘎轨道炮、雷霆鸭嘴、压轴大烟花），各有招牌部件与专属特效。夹具与守卫同步：花冠规则 / 运行时（护核 28%→64%、每趟只掷一次、任务目标必刷）、宝箱规则 / 运行时（新生命、铁皮倍率、撤销登记）、试用品规则（五种数值、随机分布、非法 id）、原型运行时分发替身。全量守卫 752 PASS；全量执行回归 144 组通过（AudioRuntime 首轮偶发失败、单独重跑通过；FieldAdventureVisuals 因测试工程 Library 缓存指向旧反向验证路径而中断，清缓存后重跑通过，宝箱受击 575 万项全命中）；试用品、花冠规则与残日盾片反向探针通过。正式构建 DLL `7E55D7DBE22A1A1173FAD66052674BE10F4C1F078A49E431710898236E5B4F7E` 已部署。未提交。
+
+## 2026-10-24 提交前全量核对与残日盾片图标重做（COMPAT / SAFE；L1/L2）
+
+残日盾片 UI 图标原为灰色哑光渲染、与游戏内深色模型不符，按星阙图标标准以游戏内模型预览为参考重出（gpt-image-2.5-flare 图像编辑，透明底 512），作者源旧图存 `ArtSource/EclipseBloom/Previews/`，经作者工程 `EclipseBloomBundleBuilder` 重打 `residual_sun_shield_model`，`EclipseBloomAuthoredBundleGuard` 通过、作者台账 50 项更新并核验。全量核对修掉 5 处此前遗留：`ZombieModeRuntimeModule.cs` 超 1200 行，入场等待两方法原样拆到 `ZombieModeRuntimeModule_TargetSceneEntry.cs`（4 个守卫与 ZombieModeHostOwners 夹具改读两文件，已反向验证）；冠军之影入池新增一处宿主身份校验，`ModBehaviourInstanceClassificationGuard` 基线与分类文档补登 271 / 414；ArenaHostRemainder、AuditModeLifecycle 夹具补入池适配器替身；怪件快递表现拆出 `PlayBurstFx` / `PlayShoutRing` 以兼容 FieldAdventureDeliveryRuntime 抽取。结果：全量守卫 752 PASS；全量执行回归 144 PASS（设 GAME_PATH / BOSSRUSH_GAME_MANAGED / BOSSRUSH_HARMONY_DLL）；正式构建 DLL `DC3CE0BE673E26535FDC8001F5BCC8A28C16DD76C144B65C0468E60CC38F0F5A` 与盾片包均已部署并核对 SHA。L3 仍待实机。
+
+## 2026-10-24 蚀日花冠 37 号目标圈不刷新（COMPAT；L1/L2，L3 待验）
+
+owner 实测进 37 号目标圈看不到花冠；Player.log 中该趟出击没有任何花冠生成记录（同日 BossRush 池抽到花冠时有）。根因判断：`EclipseBloomEncounterPlacement` 只有圈心 3 m 内 5 个候选，且要求 3.8 / 8 / 14 m 三圈 48 个采样全部可走、无墙、高差 ≤0.7 m，军事基地 14 m 内必有障碍，五点恒被否、每 2 秒重试一轮永不生成（未在游戏内复现，属推断）。改为目标圈内黄金角螺旋 24 个候选（≤18 m）、分圈门槛（12/12、12/16、8/16），一轮失败后放宽为 10/9/5 并记 Dev 日志。EclipseBloomRuntime 新增候选分布用例，`EclipseBloomIntegrationGuard` 通过。
+
+## 2026-10-24 新敌人难度重做与表现质感提升（COMPAT；L1/L2，L3 待验）
+
+owner 实测意见「新增敌怪没有难度、人机感重、特效塑料感」。蚀日花冠：预警前 0.45 秒扇区转向玩家后锁定（`EclipseBloomRules.Track` / `AttackSerial`），休整追击 6 m 起、12 m 外全速，离花冠 9.5 m 外每次新预警按阶段落 1/2/3 道预判日珥（新文件 `EclipseBloomSolarFlares.cs`），第三阶段贴身也隔轮落一道；核心 / 花瓣受击反馈、出伤日焰喷发、预警末段明灭与定位音效。残日盾片表现重做为开合缓动的四瓣日轮 + 120° 光弧 + 绕身日珠，撤驱动先收拢淡出。贪吃宝箱怪：远距扑跳（`GreedyMimicTerrain.cs` 校验落点）、9 m 内锁线舌击、隔墙两轮跳过掩体、真实飞行弹幕与二波重瞄、炸弹预判、冷却随血量 2.2→1.15 s、残血落地接舌击；预警圈倒计时烧满、柔光弹道线、朝镜头血条带残影、FxKit 粒子替换实心几何火花、战败鼓胀后崩开。叮当试用品：双层柔边光束、开火 / 撞墙 / 命中敌人粒子、蓄满闪光与提示音、折射太阳反弹瞄准线；怪件快递签收彩纸、汽水泡沫、巨蛋羽毛与柔光台环。
+
+同步：花冠规则 / 运行时、宝箱运行时、盾片夹具替身与断言按新行为改写（不放宽旧断言，旧「45 米咬击」改为舌击 / 扑跳 / 飞行弹幕三组）；残日盾片反向探针两处锚点改指 `ExplorationRuntimeRegistration.cs`（此前已失配）。`FieldAdventureIntegrationGuard` 的奖励位置断言随「宝箱会移动」改为战败时实际位置（扑跳中先落回落点），已做反向验证。EclipseBloomParticles 真实 Unity 回归通过。验证：Windows 正式构建通过并部署，DLL `FE95C66F1828E874BDB33F772B337EBE7A15091D7DF34A8BA6AF3F83DEC69240`；EclipseBloomRules / EclipseBloomRuntime / ResidualSunShield / FieldAdventureRules / FieldAdventurePrototypeRuntime / FieldAdventureMimicRuntime 回归与三组反向探针通过；冠军之影 / 花冠入池的两条生成委托从宿主 `EnemySpawnHostBridge` 移到新文件 `Utilities/BossPoolSpawnBindings.cs`，宿主只剩一行转发，`ModBehaviourPartialBudgetGuard` 回到 19947 行转绿（`EclipseBloomIntegrationGuard`、`SandstormChampionPoolGuard` 同步改指并反向验证）；changed-only 532 项守卫全绿，EnemySpawnRuntime / SandstormChampion / EclipseBloomRuntime 回归通过；Wiki 站点构建通过。未提交、未启动游戏。
+
+## 2026-10-24 冠军之影入池与龙息丧尸兼容（COMPAT / WIRE+；L1/L2，L3 待验）
+
+冠军之影新增 `SandstormChampionPoolAdapter`，接入标准 BossRush、无间炼狱、Mode D 与既有随机乱入，沿用前期强 Boss 保护、原工厂、每实例技能与星阙掉落。E/F/G/H、遗种巢和丧尸流程显式拒绝；未添加丧尸专属 Boss，既有运行时 preset clone 过滤保留。波次租约仅清理自身，非波次不登记，池内击杀不推进征程章节。交叉复审补齐 defer 的真实时序：额外等待及有效性检查在控制器初始化/激活前完成。
+
+CR-2026-10-24-001 已修：龙息缺失对丧尸系数导致直接命中伤害为 0，新旧实例补值 1 并使官方哈希缓存失效；已有有效系数、重铸和磨损保留。丧尸开局近战/枪械仅影响起装、前期保底强化与重抽倾向，未发现整局武器锁定；两类武器奖励都保留。玩家无法说明具体“无法使用”表现，剩余开火/装弹现场仍须实机确认。
+
+三位子代理均 gpt-6.1-sol / xhigh，独立复审已消除缓存和 defer 两项实现缺口。冠军池工厂 57 条、龙息 42 条执行断言通过；冠军相关 10 组中央回归通过，双方各 5 项隔离负向探针准确转红并保持共享源码 SHA。两个仅含本轮增量的功能候选均通过 Windows 正式隔离构建，75 个资源包 SHA 校验通过，无 Dev 定义，仅两条既有 ModeH CS0649；最终 DLL SHA-256 `5A86F3951412B53AA6988373B9CD9CE60492B3D388370FFDA9A330C6442B4828`。证据、守卫与文档检查结果及复审报告在 `Build/champion-dragonbreath-20261024/`。
+
+按用户要求拆功能本地提交；保留其他任务改动，未推送、真实部署、启动游戏或访问存档。L3 待验证：普通/无限/Mode D 的冠军抽取与多实例掉落、死亡/切图清理；BR 弹药开火/装弹及新旧龙息对丧尸伤害。相关中英 Wiki、生成页面及专题 repowiki 已同步。
+
+## 2026-10-23 CR-008 补充：吞咽动画受击外沿修复（COMPAT；Fixed at L1/L2，L3 待验）
+
+CR-2026-10-23-008 的动画外沿遗漏已补齐。`GreedyMimicVisual.cs:66、165、207` 缓存主箱身和两块箱盖网格包络，每帧变换 24 个角点；`GreedyMimicEncounter.cs:69、156、194` 在成长回调及动画后更新唯一 BoxCollider，通过 kinematic Rigidbody 发布姿态，保留胸口基点与一次成长缩放。吞咽正负相、呼吸、跳动与开盖均覆盖；不逐帧重建碰撞体或全局 SyncTransforms。官方爆炸和近战不为 simpleHealth 多 Collider 去重，因此保持单盒。
+
+真实 Unity 原生基线 5,754,526 项检查通过，486,373 次实际主网格射线、1,459,119 次球扫全部命中，吞咽外沿漏判为 0，四次官方爆炸均只扣一次血；成长当刻、回血打断、收缩拒收、暂停和销毁均覆盖。六项原生变异、15 项结构变异、独立旧盒变异及原有两项伤害变异共 24 项反向验证均实跑预期转红并恢复字节/SHA。独立复审另有 129,702 项检查通过，旧盒 875 条射线漏判准确转红；三位子代理均 gpt-6.1-sol / xhigh，未发现最终候选新增 confirmed issue。
+
+533 项相关守卫、六组 FieldAdventure 中央回归与共享迷雾回归通过；Windows 正式隔离构建通过，DLL SHA-256 `B1DD5331ABDEBD4E2C1F172EE2A658631544CC93826F0288625F8648082B65A2`，14 个 Dev 标识缺席、77 个资源包 SHA 校验通过，仅两条既有 ModeH CS0649。真实游戏 DLL SHA 未变，其他任务改动保留；未提交、真实部署、启动游戏或访问存档。单盒为当前主箱体的保守包络，包含开口空隙，曲面边缘不逐三角形贴合；L3 与实际帧耗仍待验。完整证据与人工清单见 [吞咽受击修复报告](Build/mimic-swallow-collision-fix-20261023/修复与验证.md)。
+
+## 2026-10-23 CR-008 / 009 修复（COMPAT；Fixed at L1/L2，L3 待验）
+
+008：宝箱受击体与模型共用单位缩放 Facing，稳定跟随同一 yaw，成长不叠乘；原生 456 条断言、64 个正常边缘组合全部命中，恢复旧 Root 后 16 个横向组合准确转红。009：阿稳快递子项按同一可用判据摘挂，刷新官方组内容并保留其它选中对象/事件；同代对话收尾恢复，清理先退组再销毁，池复用、隐藏/重开菜单与旧对话跨代返回均覆盖。3300 条永久快递断言通过，19 项隔离负探针实跑转红并按字节恢复。两项回填 Fixed at L1/L2；009 的局部官方 HUD 兼容调用为 WIRE+，无需整体替换反射策略。
+
+最终 533 项相关守卫、6 组 FieldAdventure 中央回归、共享迷雾回归、Windows 正式隔离构建通过；结构守卫 7 项、原生受击体 1 项、独立交叉探针 2 项及原有宝箱伤害 2 项反向验证也通过。三个 gpt-6.1-sol / xhigh 子代理完成修复与交叉复审，独立官方交互探针 77 条通过，未发现新增 confirmed issue。DLL SHA-256 `458722F995D2B9B7BBE3239591754D0150ADC900411453062DEC8C1330C46EA5`，14 个 Dev 标识缺席，77 个资源包 SHA 校验通过，两条既有 ModeH CS0649。
+
+未提交、真实部署、启动游戏或访问存档；构建仅写本轮 Managed 实体拷贝对应的隔离目录，真实游戏 DLL SHA 未变。其它任务改动保留，专题 repowiki 与夹具边界已同步。该轮 L3 与性能未实测；吞咽动画外沿现已补充修复，见上节。完整证据、精确位置与验收步骤见 [修复与验证](Build/field-adventures-fixes-008-009-20261023/修复与验证.md)。
+
+## 2026-10-23 野外趣事初始独立审核（SAFE；CR-008、009 后续修复见上节）
+
+独立审查当前生产、官方源码与资源，确认两个 P2 / COMPAT / L1+L2：CR-2026-10-23-008 为宝箱 Body 转向而 Root 下矩形受击盒不转，真实 Unity 16 个主网格命中组合中横向 8 个受击盒射线与球扫漏判；CR-2026-10-23-009 为快递已有订单/两单耗尽后阿稳组内保留无响应选项，完整官方 HUD 与动作链实际复现。初审时两项均 Open，后续已 Fixed at L1/L2（见上节）；本段为初审记录，未修生产；002～007 经重新核实维持 Fixed at L1/L2，均尚无 L3。
+
+533 项 changed-only 守卫、6 组 FieldAdventure 回归、共享迷雾回归、Windows 正式隔离构建通过；新增宝箱 42 条装配/生命周期与快递 3048 条断言包含缺陷特征复现，不能据此写成缺陷已修。试用品真实 PhysX 40 个安全前置组合通过；8 个胸口在墙内/表面的构造保留 UNVERIFIED，待实机可达性确认。未重跑旧全部 20 项负探针或全量守卫；没有性能实测。
+
+DLL SHA-256 `E71A3440FC59E83D320EE4EDF088B69E42C0FDA6ADA042D299A16887E7007223`；构建只部署到 Managed 实体拷贝对应的隔离目录。没有启动游戏、访问存档、真实部署、提交或推送。全部证据、精确行号、修复建议与 FA-A01～A08 验收在 [独立审核报告](Build/field-adventures-independent-audit-20261023/审核报告.md)，范围与哈希见同目录 `validation.json`；已有台账正文和其他任务改动保留。
+
+## 2026-10-23 野外趣事六项修复与交叉复审（COMPAT；CR-002～007 Fixed at L1/L2，L3 待验）
+
+三个 GPT-6.1 Sol / xhigh 子代理完成分模块修复与交叉复审，主审复核共享链，最终未发现新增 confirmed issue。宝箱按实际暴击正伤害中断回血，长舌十二段覆盖完整锁定落点；快递统一官方朝向、携带球心兼容移动/转身帧序，刷新官方已绑定文字行且保留选择；叫声同步主/音效音量与 Mute，暂停菜单同样生效；试用品沿官方近距/Moveability 门计算射向与后坐，贴墙起点沿已检查线段退回。细节、当前锚点与证据边界见 `CODE_REVIEW_FINDINGS.md` 同日节。
+
+中央 FieldAdventure 六组回归全过，包含规则/库存 1376、场景门 43、宝箱 199、快递 2993、试用品 2316 条断言和真实 Unity 六组 Deferred 视觉；20 项新隔离负探针均按预期转红并恢复 SHA。Windows 正式隔离编译通过（无 Dev，两条既有 ModeH 警告），DLL SHA `A38565E7B6B3E1848EAE4812CAFAB478D1C89714E568D010C32B3A3D7E02ABF8`。全量 751 守卫初跑两红，台账已原字节归档并复测通过，唯一保留的是既有丧尸文件 1239 > 1200；最终 533 项 changed-only 守卫全部通过，未抬预算或加白名单。
+
+专题 repowiki、官方 API 陷阱与夹具边界已同步。范围/哈希/日志/人工验收在 `Build/field-adventures-fixes-20261023/`；没有部署、启动游戏、访问玩家存档、提交或推送。L3 待验收步骤 FA-01～FA-06 见其中 `验收与复审.md`，尚未采样实际性能。
+
+## 2026-10-23 蚀日花冠粒子报错与独立音乐（COMPAT）
+
+CR-2026-10-23-001 已修复：余烬线性速度三轴统一 TwoConstants，零横向速度及原 y 漂移/轨道效果不变。玩家原日志 239 次刷屏；真实 Unity 引擎基线 94 次模拟零错误，隔离副本恢复旧写法重现 112 次同类错误并准确转红，生产 SHA 保持。新增 `EclipseBloomParticles` 中央回归，覆盖三阶段、逐瓣破碎、死亡爆发和销毁。正式构建通过，14 个 Dev 标识缺席。
+
+原创专曲《黑日花冠》约 131 秒，沿现有 owner 租约接入，替换幽灵女巫曲目引用；20,005 条运行时断言、7 项音乐反向验证、12 项音频检查和真实 FMOD 无声解码通过。正式 DLL、曲目表和新 WAV 已更新本机 Mod 并逐份核对 SHA，原文件已备份。作者源、部署和复测证据见 [本轮报告](docs/reports/testing/蚀日花冠粒子报错与独立配乐-2026-10-23.md)。未启动游戏，修复后的 L3 游戏复测待确认。
+
+## 2026-10-22 蚀日花冠官方地图、Boss 池与作者资源（COMPAT / SCHEMA+ / WIRE+）
+
+落实 Jeff 590215 官方任务投影、普通 37 号实验区固定区域自然刷新、死亡自动放弃/可重新接取、每出击一次与跨槽/异步隔离。标准/无限、Mode D 和兼容事件接入 Boss 池；E/F/G 与遗种巢显式过滤。移除独立竞技场花苞入口。
+
+闭环 CR-2026-10-22-003～009：完整盾片模型/图标/拾取代理，核心拓扑、贴地预警、可见性判伤、实际死亡掉落、死亡待写入保存门及 SpawnCore 倍率保留。正式建模走用户指定 Blender MCP，细节纹理走 docs API，既有 Unity 作者工程定向打包；两包注册发布清单，模型与图标由明确 owner 借用/清理。额外防止并发花冠临时 preset 成为另一实例的官方身份。
+
+Windows 正式隔离构建通过（1245 源，Dev 标识缺席），DLL SHA 4D08FE728F43B8ADE23310DBCAC3E6E8A2DEAB9041648948676BEFD561DD5BEF。全量 750 守卫 749 PASS，唯一红项为既有 ZombieModeRuntimeModule 1239 > 1200；未调整预算。战斗19组、引导11例、资产76断言、SpawnCore94断言及规则/盾片回归通过；108 个隔离负向准确转红，原生产 SHA 未变。Wiki 构建、80 导航、265 页 / 46767 引用全绿。
+
+[详细报告](docs/reports/testing/蚀日花冠官方地图与资源审核-2026-10-22.md) 保存资源/DLL SHA、证据路径和边界；[人工验收](docs/reports/testing/蚀日花冠与残日盾片实机验收-2026-10-22.md) 仍全部 pending。未部署、启动游戏、读写存档或公开提交/推送。
+
+## 2026-10-22 Demo 丧尸入场与旧传送防护（COMPAT，CR-001/002 Fixed at L1/L2；未部署）
+
+玩家反馈 Demo 第 17 波同图回到开局点，暂无现场日志。官方真实 StartPoints 为 `(460.66,-5,106.31)`；本机资源与当前 DLL 未找到按周期、波次或越界自动回起点规则。官方 InitLevel 正常尾部在 LevelInited 后约 0.25 秒写起点，输入 / 移动也受 LevelInited 门控，尚不能解释本次现场。正常 Demo 不生成旧 custom 请求，旧 custom 坐标也不自然等于官方初始点；反馈因果仍 UNVERIFIED。
+
+CR-2026-10-22-001：custom 使用既有 IntegrationRuntimeModule 的请求 / 递归协程驱动，绑定 sceneLoaded 的目标 Scene，在官方 loader、MultiSceneCore、LevelInited 与 AfterInit 就绪后只绑定一次主角。允许 Main 到目标图的正常激活过渡；新普通 / custom 入场相互取消，切图、卸载、死亡、角色替换、owner 销毁及 H / 丧尸接管均取消。位置写入前复核，30 秒预算包含 loading，超时不放行；GroundZero 后继、持续清场与 Mode E 验证也登记同一请求。没有调整玩法、落点、存档或编译预算。
+
+CR-2026-10-22-002：入场序号与原 owner、RunState、事务及 RunId 绑定等待，循环内及最终复核前后检查仍属于本次 LoadingMap 入场。最后一次 yield 后重新读取全部官方条件，并匹配目标场景 handle；未 ready 沿原失败与邀请函 / 现金退款门处理，LoadingMap 失败保持原不主动返基地协议。旧等待直接结束，不能清掉后继标记、创建新 RunId 或退款新现金 / 邀请函；未扩大 CR-2026-10-21-009 / 010 的退款故障边界。
+
+验证：461 项 changed-only 守卫、153 项 ZombieMode 守卫全绿；8 组 ZombieMode 回归加 ModeHSceneEntry、LegacyArenaEntry、EntryAndReforgeCompatibility 共 11 组全绿。最新 ModeHSceneEntry 152 条、LegacyArenaEntry 53 条；HostOwners 原所有权 1,166 条，新目标就绪 12 组场景 4,872 条（包含逐帧 wait 检查）。副本中 4 个 CR-001 守卫变异、3 个执行变异及 5 个同时命中 CR-002 守卫 / 执行的变异均按预期转红，逐字还原与 SHA-256 核对后复跑转绿。报告分别为 `Build/custom-teleport-fix-negatives-20261022/report.json`、`Build/reviews/2026-10-22-zombie-demo-teleport/cr002-fix-evidence.json`。
+
+Windows 正式构建采用真实 Managed 的物理拷贝作为 GAME_PATH，1220 个正式源码输入在编译前后哈希一致，未定义 BOSSRUSH_DEV。产物 `Build/teleport-safety-20261022/BossRush.dll`，SHA-256 `660449400e11f70912ecc379ddf60317bdbdd2006994f378e1efc00c9613df7b`；编译 0 错误、保留 2 条既有 Mode H CS0649 警告。隔离目标无 Mods 目录，构建尾部自动复制未成功且跳过资源部署；真实游戏 DLL 前后均为 `DDCB2E41BE74F5B14610611F7F8038E04A2140A9EB5AE83F3C5280B510B007ED`。未部署、启动游戏、访问存档或提交；编译记录与无部署证据见 `Build/teleport-safety-20261022/compile-result.json`。
+
+L3 待 owner 后续授权部署后验收，记录文件 `Build/teleport-safety-20261022/runtime-smoke.md`，本轮未执行：
+
+- T1：按当前绑定的交互键打开丧尸入口，选择 Demo 挑战，完成开局选项后用移动键离开出生区域，连续推进至第 17 波前后；观察玩家位置和波次 HUD。未操作传送仍突然回开局点、波次重置或初始化重复均不合格。
+- T2：通过地图选择进入配置 custom 落点的普通地图，待加载结束后按移动键离开落点；再按正常入口流程验证 Mode E / H。观察出生落点、路牌 / 模式 UI 和角色控制；错误落点、重复搬动、正常入场超时或入口缺失均不合格。
+- T3：在普通 custom 入场与 Mode E 验证等待阶段按已绑定的暂停 / 退出键结束该次流程，再从入口进入丧尸 Demo；观察新局位置、邀请函 / 现金和模式 UI。旧坐标写入、新局退款 / 标记被清除、普通路牌或 NPC 初始化延迟串入新局均不合格。若正常操作无法命中等待窗口，保留未覆盖，不能把 L2 取消用例当作实机通过。
+
+## 2026-10-21 v2.3.7 发版准备与游戏目录部署（OPERATIONAL / SAFE，已部署、未发布）
+
+owner 明确授权直接替换修复 DLL，并整理教训、双语 Wiki 与工坊描述。`info.ini` 从 2.3.6 升至 2.3.7；正式产物 `Build/entity-fog-20261021/BossRush.dll` 已复制至 `D:/software/steam/steamapps/common/Escape from Duckov/Duckov_Data/Mods/BossRush/BossRush.dll`，目标 SHA-256 与源均为 `DDCB2E41BE74F5B14610611F7F8038E04A2140A9EB5AE83F3C5280B510B007ED`。旧 DLL 与旧 info.ini 已备份到 `Build/release-v2.3.7-20261021/pre-deploy/`；版本元数据也已部署并核对哈希，74 个资源包通过 `Deploy-ResourceBundles.ps1 -VerifyOnly` 校验。游戏目录 WikiContent 共 255 项源文件逐一比对通过，其中更新 11 项；被覆盖的旧文件同样备份。部署与资源摘要在同一证据目录。
+
+此部署包含本页下方 NPC 姓名、Boss / NPC 迷雾及丧尸专项修复，不把历史条目的“未部署”视为当前状态。知识库、开发规则与官方 API 契约补录接线教训；中英版本日志、README 与工坊源描述按待发布口径整理。没有启动游戏、访问玩家存档、向公开仓库提交 / 推送或上传创意工坊；L3 仍按下方 N1–N3、F1–F3 与 Z1–Z4 验收，尤其不将 NaN 传播防护写成已找到第 13 / 23 波首次异常来源。
+
+发版材料验证：changed-only 守卫 458/458，Wiki 专项 15/15，站点构建、80 项导航与 261 页 / 45,546 引用链接检查通过。工坊中文 `../a.md` 与英文 `../b.md` 有效预算分别为 7005 / 7700、7588 / 7700 字节；中英日志、BBCode 与版本链接已校对。本地私有文档及 info.ini 经既有授权的 private-sync 同步完成（私有提交 `ee7a77b`）；公开代码 / Wiki 未提交。材料摘要、校验与同步日志保存在 `Build/release-v2.3.7-20261021/`。
+
+同日文案修订：owner 即将发布，要求沿用前几个版本的语气。中英版本日志、总览、README、local-only 发布说明与工坊文本去掉准备状态及验收过程，改写为玩家遇到的问题；技术教训和真实验证边界保留在开发规则与台账。工坊最终预算为中文 6874 / 7700、英文 7542 / 7700 字节；本条记录文案调整，不表示已经执行公开上传。
+
+## 2026-10-21 自定义 Boss / NPC 迷雾可见性（COMPAT / WIRE+，L1/L2，未部署、未实机）
+
+CR-2026-10-21-011：实际模型包核对证实，龙王 / 龙裔装备及镰刀 / 戟缺 CharacterSubVisuals；原版持有 / 装备接口不补组件，只有枪械 BuildAgent 自带补齐。EquipmentFactory 在完整模型阶段为缺失者补官方组件，让 SetParent 自动登记；两把近战完成渲染准备后同步当前角色隐藏层。女巫 RestoreVisibleState 不再强制 Show，避免观察者为 0 时清除官方 Hidden 后无后继隐藏边沿。
+
+三位独立 NPC 没有 FOW 组件且固定 Default 层；捏脸 NPC 保留友好阵营时又受官方友军显隐豁免。共享 ModEntityFogVisibility 直接接官方 FOW hider 事件，已有 source 复用，缺 source 才配置 inactive 三点 probe；只隐藏缓存 Renderer 与光源，不停用 AI / Collider / 服务，保留原 forceRenderingOff、light mask 与技能 enabled。沙暴 Body 在构建完成后复用角色 hider。订阅幂等，停用 / 销毁退订，主玩家死亡与非 Raid 保持可见。仅隐藏时遍历缓存，可见时 O(1)，没有逐帧树扫描；性能仅为静态预期。
+
+验证：changed-only 守卫 260/260 通过；新增实链夹具 38 条断言通过，覆盖观察者、永久揭示、首帧、死亡、生命周期、技能显隐状态、光源恢复、官方子视觉与近战末尾同步。EquipmentBootstrapOwners、EquipmentConfiguratorRegistry、ResourceProduction、GoblinRuntimeModule、IntegrationLeafOwners 相关回归通过。19 个隔离守卫变异及其中 15 个执行变异均命中指定失败，逐字还原并核对 SHA-256 后转绿，报告 `Build/fog-visibility-negative-f4fugmw8/negative-results.json`。
+
+Windows 正式隔离编译退出码 0，2 条既有 ModeH CS0649，14 个 Dev 标识均不在产物中；未写入真实游戏目录。DLL、构建日志、源摘要与验证副本在 `Build/entity-fog-20261021/`；`BossRush.dll` SHA-256 为 `DDCB2E41BE74F5B14610611F7F8038E04A2140A9EB5AE83F3C5280B510B007ED`，交付前 12 项生产源码 / 构建脚本哈希与编译时一致。包含此前姓名修复，不代表真实迷雾几何、URP 与帧耗已验收。
+
+实机 F1：普通出击图背对 / 走出视野并隔墙观察阿稳、叮当、羽织与捏脸 NPC，应隐藏模型，返回视野恢复服务。F2：龙王 / 龙裔 / 女巫在视野外不露装备、近战和本体；女巫结束隐身、切武器后仍守视野，进入视野后其技能自身隐身继续有效。F3：沙暴冠军与召唤物离开视野后沙云 / 眼光不透雾，回到视野恢复；基地、主玩家死亡、切图往返不留隐藏对象或事件。未启动游戏或读写玩家存档。
+
+## 2026-10-21 丧尸模式专项审查与修复（COMPAT，L1/L2，未部署）
+
+本轮修复五项新发现与一项既有问题：CR-2026-10-21-004 撤离工厂接受结算回执后才返程；005 现金到账先提交点数、异常时核对官方余额，通知故障不重复发钱；006 开波回收已销毁星点登记，即使实体掉落列表为空也执行；007 三种预警自然过期补结算，避免低帧率漏触发；008 骚扰弹按帧轨迹检测并停在原目标点；CR-2026-10-20-001 三叉/散射移除二次削伤，保留选卡代价。Mode F 未提供新回执时沿用既有工厂行为，新增字段为可选、无存档格式变化。
+
+验证：全量守卫最终 747/747 通过；相关生产执行回归 15/15 通过，覆盖 ZombieMode 八项、EnemyRecoveryRuntime、IntegrationThirdReviewFixes、SpawnPositionPolicy、EnemySpawnRuntime、ModeEFEnemySpawnRuntime、AuditModeLifecycle、RuntimeOwnership。新增或修改守卫与关键行为的隔离反向验证命中预期失败，按字节恢复后通过；报告分别在 `Build/zombie-extraction-negative-probes.json`、`Build/runtime-regressions/ZombieModeRewardRuntime/spread-negative-fz8x8w66/`、`Build/zombie-audit-20261021/star-cleanup-probes/`，预警/弹体修复前失败日志在 `Build/zombie-threat-review-20261021/`。
+
+Windows 正式构建退出码 0，无 Dev，2 条既有 ModeH CS0649 警告；使用游戏 Managed 实体拷贝，编译期间 1,220 项源码/脚本哈希未变，真实游戏 DLL 哈希未变。独立保存产物 `Build/zombie-audit-20261021/BossRush.dll`，SHA-256 `210DC19AEBAE4CCD10431F7365C56E9F209106E086461A883F4D65ED0B2C70BA`；构建日志、源摘要、结果与隔离回归汇总均在同目录。未部署、未启动游戏或访问玩家存档。原第 13 / 23 波 Collider NaN 的首写来源仍未证实，本轮修复不得代称该根因。
+
+另纠正中英 Wiki 与开局注释的旧“2,000 发”承诺（SAFE）：当前游戏说明、实际发放和 2026-10-17 回归均为普通弹药一组、重弹药至少 4 发，未修改数值。相关 Wiki 守卫、数量执行回归与站点构建通过。台账容量守卫发现超限后，将 9 月 27 日两项已闭环记录按原字节归档，证据在 `Build/zombie-audit-20261021/ledger-archive-proof.json`。
+
+审查剩余项（Open，P2 / COMPAT，L1）：CR-2026-10-21-009 即时退款与欠账持久化同时失败后，HostLifecycle Reset 丢失暂扣事务；CR-2026-10-21-010 欠账读取异常被当作 0，随后成功写入可覆盖旧债。均有明确故障分支证据，无正常玩家 L3 复现。前者需单独设计存档身份、换槽/删档/销毁与重试 owner，后者需 TryRead 区分缺键与读错并补故障执行回归；本轮未扩大欠账协议和生命周期。具体路径与触发条件见 CODE_REVIEW_FINDINGS 同号记录。
+
+L3 验收：Z1，单弹枪选三叉/散射后对同种敌人比较全中伤害，仍应体现散射的 5% 枪伤代价，但不能额外只剩原来五分之一；切枪/退局后属性恢复。Z2，Boss/特殊怪预警结束须结算一次，暂停不偷跑、来源死亡/换局不补击；骚扰弹穿过玩家要命中，玩家侧移及目标点后方不误伤。Z3，正常完成多波并撤离，净化点兑现金只发生一次、背包掉落保留、可再次入场；付款不可用须留场保留点数并能重试。Z4，分别覆盖 12→13→14 和 22→23→24 波，身体/头部命中应持续扣血、圈外满进度能结算。未采样帧耗，记录数量回归不等于实机无性能问题。
+
+## 2026-10-21 自定义友好 NPC 移除常驻头顶姓名（COMPAT，L1/L2，未部署、未实机）
+
+CR-2026-10-21-003：自定义 NPC 在俯视、第一和第三人称下都额外常驻头顶姓名。旧 `NPCNameTagHelper` 复制原版外观后禁用 `HealthBar` / `FadeGroup`，每帧自行投影并强制打开名字。本机原版资源证实友好 Jeff 等 preset 关闭 showName / showHealthBar，基地 Orange / Xavier 的静态模型没有头顶名牌，姓名由官方对话、商店和交互界面显示。
+
+撤掉自定义友好 NPC 的独立头顶 UI。保留旧登记入口，初始姓名由原对话 owner 设置；只有显式改名时才同步已有官方 DuckovDialogueActor 的 BossRush_ 姓名键，避免延迟 actor 被出生时的旧语言覆盖。有待更新但无 actor 时每秒至多查找一次；不创建 actor、Health 或名牌，不加 Harmony。注销与静态清理只释放 helper 状态，现有对话 / 商店展示姓名。阿稳、叮当、羽织、永久捏脸 NPC 和天空岛居民共用此入口；专题文档同步更新。
+
+Windows 正式隔离编译退出码 0，无 Dev 定义，2 条既有 ModeH CS0649 警告；Managed 为实体拷贝，未写入游戏 Mod 目录。正式 DLL 位于 `Build/npc-name-native-20261021/BossRush.dll`，SHA-256 `2D44E9A1990E1426DF3F6685BE04537E868E17DEAF62E4AD0D7567A4A3CFA57A`；构建日志与源文件摘要在同目录。名牌、Harmony、静态缓存、事件生命周期、编译清单、NPC 生命周期与 Transform 缓存、知识库引用守卫通过，14 个 Dev 标识均不在正式 DLL 中。SkyIslandInteraction 聚合回归 971 条断言通过；10 个隔离守卫变异均命中预期失败，其中 9 个同时触发指定执行回归失败，按字节恢复及 SHA-256 核对后全绿，证据 `Build/name-visibility-negative-b0nhb8_n/negative-results.json`。全局 changed-only 曾因共享 CODE_REVIEW_FINDINGS 台账超过 1200 行失败，本轮相关守卫均通过；不将其写成全局守卫全绿。
+
+未启动游戏或读写玩家存档。实机步骤 N1：俯视、第一和第三人称各从基地出门，观察阿稳 / 叮当 / 羽织方向，平时不应常驻三个姓名。N2：逐个打开对话与商店，姓名应继续显示；往返切图后无头顶名牌残留或失去交互。N3：天空岛中英文切换、隐藏 / 重现居民、延迟开启永久 NPC 剧情，官方姓名不应被出生时缓存的旧语言覆盖。三位旧 NPC 已有的切语言后对话姓名刷新遗漏不属于本次引入；本次不重写其 owner 初始注入。编译与替身回归不代表实机通过。
+
+## 2026-10-21 丧尸满进度滞留与信标后续波次（COMPAT，L1/L2，未部署、未实机）
+
+玩家明确补充：圈外继续打怪时仍显示战斗击杀进度且已满，随后进圈用尸潮信标开波，之后怪无法命中。按该约束追查，不能按准备期环境怪解释；圈可能是自动准备区或战斗便携区，现有证据不能确定。首次 NaN 的托管写入者仍未证实，沿用 10-20 的传播防护、异常碰撞恢复与正式限频诊断。
+
+2026-10-21 追加只读复核（SAFE）：玩家确认第 13 波也发生在原版本，未安装修复 DLL，奖励组合不详。第 13 / 23 波均为普通波，移速早已封顶；奖励枪伤代价在正常上限下最多 52%，未发现正常组合必然产生首个 NaN 或全场永久无敌的闭环。保留未证实状态，不认定为修复后复发。现有正式产物与本机游戏 DLL 的 SHA-256 仍分别为 `16ED59D3573F2622A1213FEE9DD5FAF53C5E6CA25891D7F95023EECF19ACE727`、`507E7C448EC2CA8B3D0D346C6586D46E1067F73155FB218D82D74ACB9E666E83`；本轮未改运行时代码、未部署、未新增实机证据。后续验收同时覆盖 12→13→14 与 22→23→24 波。
+
+- CR-2026-10-21-001：Combat Tick 在安全区工作前补达标结算，普通波与已清空 Boss 波不再依赖下一次死亡事件。死亡先去重、注销并计数、生成本体星点，再执行选项连锁；死亡副作用分别捕获，事件总边界阻止异常逃回官方 Health.Hurt。低频波末清理、NPC 回收、补给、横幅分别隔离，结算协程幂等登记；启动 null / throw 或迭代器异常后最多每秒重试，补给与自然污染只在原 CompleteWave 执行一次。
+- CR-2026-10-21-002：StartWave 加准备阶段门，先初始化新波目标再执行精英与横幅；信标以 run / wave / operationId 归属，尾帧检查阶段、撤离、flag 与所属操作，取消 / Dispose 仅释放本次读条，启动失败回滚。没有证据证明该防御缺口就是本次实际竞态，安全区和信标链也未发现给丧尸写无敌 / 关闭受击碰撞体。
+- 验证：全量守卫 747/747，最终 changed-only 144/144；相关执行回归 13/13，其中新 `ZombieModeWaveRuntime` 80 场景 / 274 断言、`EnemyRecoveryRuntime` 117 断言。新夹具链接真实死亡、Tick / Start / Complete / Settlement、信标方法和阶段守门；物理、地图与奖励 UI 为替身边界。隔离反向验证 4 项分别移除满目标补偿、死亡异常隔离、开波阶段门、信标尾帧复核，均命中预期失败，按字节恢复后通过；原工作区 SHA 未变。
+- 正式构建：Windows `compile_official.bat` 退出码 0，无 Dev 定义，2 条既有 ModeH CS0649 警告；使用 Managed 实体拷贝，游戏目录 DLL SHA 未变。`Build/BossRush.dll` SHA-256 `16ED59D3573F2622A1213FEE9DD5FAF53C5E6CA25891D7F95023EECF19ACE727`。日志及源文件摘要在 `Build/zombie-wave-progress-20261021/`，反向报告在 `Build/runtime-regression-probes/ZombieModeWaveRuntime-9_8a2p97/report.json`。
+
+L3 待验收：正常入口打过 22→23→24 波；在圈外击杀达标，左上应退出满击杀进度并进入结算 / 奖励；选完奖励进入准备倒计时，倒计时或尸潮信标都只推进一波。后续身体、头部命中持续扣血，异常恢复保留剩余 HP。满进度滞留、跳波、重复奖励、怪只可攻击不可受伤、恢复后继续 Collider NaN 均不合格。编译与替身回归不代表游戏实机通过。
+
+## 2026-10-21 联机版 1.0.1 直接部署（OPERATIONAL，L2）
+
+owner 指定更新 `D:/software/steam/steamapps/common/Escape from Duckov/Duckov_Data/Mods/BossRushCoop`，并要求以后不用打包。部署前该目录仍为 1.0.0；本轮直接使用已正式编译验证的 1.0.1 文件，先备份变化的旧双 DLL 和 `info.ini`，再更新这 3 个文件，全部 777 个发布文件逐一 SHA-256 与已验来源一致，实际 `info.ini` 已是 1.0.1。未生成新包、未启动游戏或访问玩家存档。备份与回执见 `Build/coop-release-1.0.1-20261021/deploy-backup/`、`deployment-receipt.json`，本次部署后的实机效果仍待验证。
+
+后续默认正式构建后直接部署该目录，核对实际版本号和双 DLL 摘要；仅 owner 明确要求时才生成独立包或 ZIP。该交付约定已写入根 `AGENTS.md` 及联机专题。
+
+## 2026-10-21 联机版 1.0.1 发版准备（COMPAT / OPERATIONAL，L1/L2）
+
+owner 要求升级版本并准备发版。独立联机版由 1.0.0 升至 1.0.1，根 `info.ini`、`tools/coop_release_info.ini` 与 `tools/package_coop_release.py` 同步；打包器诊断和包外 README 直接引用版本常量，打包执行测试的合成元数据同步。发布内容为下节三项玩家反馈修复，不改变程序集、存档或协议身份；单机工作区及共享的单机工坊简介未改动。
+
+本轮打包测试、repowiki 引用守卫、独立入口真实 Harmony/CLR 隔离回归全部通过。Windows 正式双 DLL 重新真编译成功，0 错误 / 7 个既有警告，74 个 bundle 校验通过；构建前记录的输入 SHA-256 与构建后相同，两份 DLL 均无 14 项 Dev 标识。使用现有实体 Managed 副本及隔离 GAME_PATH，没有写真实游戏目录。本次仅版本及包说明变更，未重复上轮已通过的全量玩法检查，原 L3 待验项继续保留。
+
+完整包：`Build/coop-release-1.0.1-20261021/BossRushCoop-1.0.1.zip`，777 文件，376557707 字节。ZIP 根目录为 `BossRushCoop/`，包内元数据、包外 manifest 与 README 均为 1.0.1；逐文件集合、SHA-256、ZIP CRC 和双 DLL 一致性通过。ZIP SHA-256 `8CE343BA98FA8A00590C771C87B420C80C30C1070DCDFF80E475B08EB8009B96`；核心 `C1AF85E68103D2570613732AEA6B84482EC7E878E5A23F682A66E386C4E4A248`，入口 `92B53CC5A6AEE15A4446C31B4FAF54EC43BDBCA41C44A0F64F319558A9EC009C`。完整证据见同目录 `release-receipt.json`，玩家更新说明为 `BossRushCoop-1.0.1-更新说明.txt`。
+
+此包取代上一节 r2 作为当前版本候选。房主与客机应使用同一 1.0.1 包，完全退出游戏后更新；首次入场、地堡开战和实际帧率按下节 Z-ENTRY-01 / Z-PRESSURE-02 / B-START-03 实测。本轮未启动游戏、访问玩家存档、提交、推送或上传工坊，历史未闭环问题不因版本升级而关闭。
+
+## 2026-10-20 丧尸第 23 波无敌：NaN 传播防护与碰撞恢复（COMPAT / WIRE+，L1/L2，未部署、未自行实机）
+
+玩家补充的 Player.log 有 198 次 Collider 变换矩阵 NaN / Infinity，涉及同名迅捷精英的根、身体和头部，能解释受击检测丢失；日志无法还原首发写入者，也未证明第 23 波专属。CR-2026-10-20-002 已修复可证实的恢复遗漏与传播缺口，首发来源继续标 UNVERIFIED。
+
+- 引力井：拒绝非法原点、半径、拉力、坐标、旋转与溢出计算；通过真实 ECM2.SetPositionAndRotation 同步物理，保留速度与贴地。已核对真实 DLL，避开频繁 ForceSetPosition 的禁启和暂停贴地副作用。
+- 共享恢复：对标准 BossRush、D/E/F/G 和丧尸模式已有跟踪敌人增加合法根姿态 / 受击祖先缓存，坏状态不覆盖快照；沿原有效落点恢复，保留剩余 HP、敌人身份和击杀 / 奖励流程，清 Movement 输入、ECM2 积累力 / 速度和动态刚体惯性。无合法快照或可达点等待；同步失败继续重试。受击祖先缓存按当前层级恢复，处理晚挂头碰撞体和移出根的旧节点。
+- 诊断与成本：正式限频输出恢复前位置 / 旋转 / 缩放、节点路径、实例 ID、速度及强制移动状态。沿用每秒主巡检，缓存受击祖先每 2 秒检查、树发现每 10 秒刷新；常态不用逐帧全树扫描。此为静态成本分析，未做游戏性能采样。
+- 验证与交付：正式编译、全量守卫、EnemyRecoveryRuntime 与 ZombieModeSafeZoneRuntime 等生产回归以及隔离反向验证结果见 `Build/zombie-invincible-20261020/` 与 `Build/runtime-regressions/`。DLL 使用无 Dev 定义的正式脚本，在游戏 Managed 拷贝上编译；未启动游戏或读写玩家存档。
+
+验证：全量守卫 747/747 通过；最终失败重试 / 层级排序补丁后 changed-only 114/114 通过。隔离反向验证 8 个变异全部按预期转红并还原；相关生产执行回归 12/12 通过（ZombieMode 七项、EnemyRecoveryRuntime、IntegrationThirdReviewFixes、SpawnPositionPolicy、EnemySpawnRuntime、ModeEFEnemySpawnRuntime），恢复夹具 117 条断言。Windows 正式编译退出码 0，无 Dev 定义，2 条既有 ModeHPageContent 未赋值警告；使用 Managed 实体拷贝，游戏目录 DLL SHA-256 未变。正式产物 `Build/BossRush.dll` SHA-256 `C0159A3BAED3DF957265B79D500D824DB1FD1677B7AB2876259CF6BB816AC7DC`，完整证据在 `Build/zombie-invincible-20261020/` 和 `Build/runtime-regressions/`。
+
+L3 待验收：普通入口打过 22→23→24 波，连续命中迅捷精英的身体与头部应掉血并可继续下一波；若触发恢复，已受伤怪保留剩余血量；持续无敌、满血重置或恢复后继续出现 Collider NaN 为不合格。首次 NaN 的托管写入来源仍未证实，新诊断用于缩小再次出现时的污染位置。
+
+## 2026-10-20 联机玩家反馈修复（COMPAT，L1/L2；L3 待验）
+
+本轮只在 `D:/code/ykf/BossRushMod-Coop` 修复。CR-2026-10-20-001：尸潮异步环境批次改为单 owner，逐只复核原 run、波次和阶段，防止慢生成累积及换波补出旧怪。联机普通怪（含精英、特殊、分裂及召唤）活体加 pending 上限由 150 调为 48，压力取原曲线的 0.65，每批最多 2 只、周期至少 1 秒、批内至少 0.25 秒；击杀目标、Boss 本体数量与奖励沿用原规则。这些固定预算用于减少同时运行和同步的 AI，实际帧率及贴图改善尚无本轮 L3 采样。
+
+CR-2026-10-20-002：已安装原生 COOP 的 `CancelVote` 会将付款上下文取消，但旧 `VoteBound` 阻止下一次点击创建新上下文，后续原生投票随即被取消状态拒绝。允许已确定取消且尚未扣款的上下文由新点击替换；保留已尝试、结果不明及已提交的付款责任。已核对地堡两种点击入口、两种 Harmony 安装顺序、准备、付款、出发、加载及战斗入口接线；没有据“Close 会取消投票”的未证实猜测改动原生协议。
+
+CR-2026-10-20-003：客机个人入场先置 AdmissionPending，再创建现金弹窗，异常后同局永远早返。现金 UI 失败立即释放输入并销毁半成品，失效旧确认，未收费同局一秒后重试；个人活体与物品根不完整时等待，房间、场景或身体变更拒绝旧确认。已收费后事件、HUD 或开局选择初始化失败，则拒绝本次个人准入，沿原 owner 回滚转存、退款并清理 Run-only，不重放交易或结束房主世界；HUD 登记前半成品也会销毁。该异常路径已在真实生产方法隔离执行中复现，玩家当时的具体异常仍待日志或实机确认。
+
+验证：全量守卫 784 PASS / 0 FAIL，全量执行回归 158 PASS / 0 FAIL。补齐收费后异常收尾后，155 项 ZombieMode 守卫再次通过，ZombieCoopFlow 219 条与个人 Delivery 8 条、HostOwners 1166 条通过。原生投票执行回归 191 条，连同 ArenaCoop、LegacyArenaEntry、ModeEntryPaymentDelivery、EntryAndReforgeCompatibility 均通过。地堡旧条件、刷怪批次与预算、个人入场异常等副本反向验证转红并恢复；个人入场 11 项反例及恢复结果见 `Build/zombie-entry-negative-20261020/results.json`，其余证据位于 `Build/coop-player-fixes-20261020/` 与 `Build/zombie-entry-hostowners-20261020/`。
+
+Windows 正式双 DLL 真编译成功，0 错误 / 7 个既有警告；使用 201 个 Managed 实体副本和隔离 GAME_PATH，未部署至真实游戏。最终源码与编译前 `build-inputs-r2.json` 的 7 个生产文件 SHA-256 一致，正式核心 14 项 Dev 标识均不存在，74 个 bundle 校验通过。最终交付为 `Build/coop-player-fixes-20261020/BossRushCoop-player-fixes-20261020-r2.zip`，包内统一根目录 `BossRushCoop/`，777 文件；此前无 r2 后缀的包是中间候选。核心 SHA-256 `86F768FE5330C00E44EC1FEFCBE03FBF098A1F839DE47D185F91A87A73D772C4`，入口 `B315FED7725E135BC988CFB4C46570B021942ECF073798BDD3BC2D33C03A8CCE`；文件清单、ZIP CRC 及双 DLL 校验回执见 `package-zip-receipt-r2.json`。本轮未启动游戏、访问玩家存档、提交、推送或上传工坊。
+
+待 owner 用两端同一 r2 包实测，提供文字结果即可：
+
+- Z-ENTRY-01：两端完全退出后冷启动，在基地交互路牌，鼠标左键进入尸潮挑战并选图，客机确认现金投入及开局流派。观察装备栏、选择界面与屏幕左侧尸潮 HUD；若保留原装备、缺少随机开局或 HUD、重复扣费、只有第二次进才正常，则不合格。另做一次取消后重进。
+- Z-PRESSURE-02：双人推进第 4、14 波各持续约 3 分钟，观察左侧普通怪数量、准备/奖励换波与场景贴图。普通怪超过 48、换波集中补出旧怪、持续贴图缺失或明显幻灯片仍判不合格；记录发生波次及两端帧率，离线检查不代替性能采样。
+- B-START-03：地堡打开普通 BossRush，左键选图后取消或按 ESC，再选同图及另一张图，双方点击准备并出发；补测票不足后补票重试。观察地图准备页、船票数及目标场景的首波 Boss/HUD；点击无反应、重复扣票或入图不开战均不合格。
+
+## 2026-10-19 联机分支放入 ykf 并部署本地游戏（COMPAT / OPERATIONAL，L1/L2）
+
+owner 明确授权把分支放到 ykf 并编译部署，未授权上传。本次在 `D:/code/ykf/BossRushMod-Coop` 创建独立 Git 副本，分支 `codex/coop-full-compat`、基线 `0e8457ca`，复制当前未提交发版准备及私有资源；6444 个源文件逐一核对，原工作区保留。新位置使用 201 个官方 Managed 实体拷贝正式编译成功；编译清单、入口执行回归、真实 DLL 元数据与正式 Dev 标识检查通过。
+
+复核补齐发布脚本原遗漏的 `Assets/dragonToSecond.mp3`、`Assets/hurt.mp3`、`Assets/ngm.mp3`，保持既有运行路径。打包测试验证三文件存在、为空及缺失的预检，聚合通过；隔离完整脚本移除音频收录后 7 项断言按预期失败，原件复核不变并恢复通过。仅新 D 副本修改此处，未改原 C 工作区。
+
+完整正式包 `Build/coop-release-deploy-20261019/BossRushCoop-1.0.0` 已部署至 `D:/software/steam/steamapps/common/Escape from Duckov/Duckov_Data/Mods/BossRushCoop`，777 文件 / 431233696 字节，逐文件及集合全等核对。Build / 包 / 实际部署双 DLL 一致：核心 `6B92D64C0556D602824E7CFEC7F3441493ED9CFCE5E383C9D5BB37B5DE8B6B63`，入口 `F05FCF2C85F3CDAF17F72F7328D646349D06D479DEBE64BD244EDA46B45D9211`。原安装单机目录 617 文件前后哈希不变。完整回执 `Build/coop-release-deploy-20261019/deployment-receipt.json`，不含旧 publishedFileId，未提交、推送、上传或启动游戏。PC-06 等原实机未闭环状态保持，不以本地部署成功放行公开发版。
+
+## 2026-10-19 独立联机发版身份与本地候选（COMPAT / WIRE+ / OPERATIONAL，L1/L2，仍待 L3）
+
+owner 决定不合入 main，授权修改并验证发版准备但不上传工坊。本次保持 main 不变；联机名改为 `BossRushCoop`，显示名「BossRush · 晴岚群岛（独立联机版）」、版本 1.0.0。新增 `BossRushCoop.dll` / `BossRushCoop.ModBehaviour` 独立入口，核心保留 `BossRush.dll` / `BossRush.ModBehaviour` 的 typed 存档身份。官方按 name 查找 DLL 与入口，不是硬编码 BossRush；下面旧“要求 name = BossRush”仅描述旧单 DLL 包限制。
+
+入口先检查旧版与已载入核心，再安装窄 `ModManager.ActivateMod(ModInfo)` 门控，加载自身目录核心并核对程序集与路径，转发 Setup / 停用通知。共用 GameObject 保留实际核心类型；失败回收对象。核心进入 AppDomain 后门控留到进程退出，不持 Unity owner，不轮询；切换或重新启用两版必须重启游戏。
+
+构建显式生成双 DLL，全部部署路径改为 `Mods/BossRushCoop`，采用实际 HarmonyLoadMod 3589088839。补上首次建目录、核心复制失败非零退出。新 `tools/package_coop_release.py` 用模板与白名单资源创建新目录，包含婚礼媒体与不透明 wish 配置；拒绝旧工坊 ID、Dev 标识、覆盖已有目录及游戏/存档路径。所有包文件复制后复核哈希，说明和清单放包外。
+
+验证：Windows 正式双 DLL 编译成功，0 错误 / 7 个既有核心警告；全新隔离目录部署成功，锁定核心 DLL 的失败反例返回 1。全量守卫首轮 783 PASS / 1 FAIL（本次 AGENTS 超行预算），精简说明后该项与 6 组相关最终守卫全部通过，合计覆盖 784 项。入口执行回归 11 场景 / 279 断言通过，8 变异反例均转红并恢复；打包 9 用例及 Dev 检查反例通过；两处部署守卫反向验证通过。真实 PE 元数据确认入口无静态 BossRush 引用、核心类型身份不变，正式双 DLL 无 Dev 专用标识；资源实读检查 74 bundles / 0 errors。
+
+最终本地候选为 `Build/coop-release-prep-20261019/BossRushCoop-1.0.0-candidate-02`，774 文件 / 431034359 字节。核心 SHA-256 `7C92F5B6465F328CE3B8C604934062AE4DAAA69816364E53A828219198333604`；入口 `9751FA1AAE9664ED8F8AF1B14E8B11077242C4AEC71620B72396BBFB0448603D`。candidate-01 是首次构建中间候选，交付以 02 清单为准。没有提交、推送、工坊上传、真实游戏部署或新实机运行。
+
+发布仍不放行：PC-06 维持 P1 / Reopened，普通 / D 落点修复与完整结算缺 L3；改名后的双 DLL 冷启动、两版互斥、切图常驻和旧档需重新验证。历史旧名称正式包三端冷启动 PASS 保留，但不能代替当前候选。既有离线账本与反射/FX 开销、丧尸及 G/H 等完整玩法的未闭环项未被本轮修改。报告：`docs/reports/reviews/2026-10-19-独立联机版发版准备与剩余验收.md`。
+
 ## 2026-10-19 接手 Codex 联机验收、合并 main v2.3.6、联机版 1.0.0 发布准备（COMPAT / OPERATIONAL，L1/L2/部分 L3，未推送、未发布）
 
 **实机（候选 6，三端隔离 slot3，L3）**：丧尸 Z01 入场（第 2/4/6/8/9 局各判一次：每人只扣一次钱和一张邀请函、开局护甲/武器/对口径弹药与生产规则一致）PASS；Z07 三人同时捡同一堆 5 发弹药，仅一人拿到、总数守恒 PASS；Z03 客人击杀回血只到本人、个人回执唯一（25.07→27.07，+2）PASS；团灭判负并全队回基地符合生产逻辑；团灭回城后原枪与弹药仍在收件箱。Z04 前置要求客人 >70 血而基础血 40，无法满足；Z06 驱动在 NPC 出现前没替其他人选完奖励（临时商人在全员选完、下一准备阶段才生成），属工具顺序问题，未闭环；Z02/Z05/Z08/Z09、普通真枪、截信人崩溃窗口、全模式回归、正式包冷启动未跑。
@@ -84,7 +579,6 @@ owner 要求新目录保存联机分支、全面审核并特别保证丧尸模�
 
 同一份 1243 源文件的 Windows 正式／Dev 真编译通过，源码聚合 `5d7c45a9674afd59c54e0f70a890076ef5ed3409a62143d9941b5ca5e0db2ccb`；全量回归 148 PASS / 0 FAIL，全量守卫 771 PASS / 2 FAIL / 0 KNOWN-RED，检查前后源码与 tests/tools 输入完全一致。剩余两红分别为共享图标包 351 个 Sprite 与本分支清单 349 个不符、私有 ID 表下一号 500110 与本分支 500109 不符；日报像素与同源判据通过，未改资源、ID 或放宽守卫。原始全量结果、双构建哈希、负例及只读输入诊断在 `Build/check-failure-fixes-20261016/`。验证阶段没有启动游戏、部署或访问正常玩家档，不新增 L3 可用性结论。
 
-
 ## 2026-10-13 联机独立审核与真实多端复验（COMPAT / WIRE+ / SAFE / OPERATIONAL）
 
 独立复核 `f18ec695` 以来全部工作区源码，修复 CR-2026-10-13-014～035：真实动态 DTO 序列化、原生 Direct 身份/重连、个人收据与控制租约乱序、世界箱完整分片、亡魂/婚姻/宠物归属、偷物原资产事务、D–H/丧尸准入与世界生命周期、天空岛原生到达及多人伤害、回归实际产物和 F3 流程判据，以及实机龙裔初始化顺序、就绪消息去重、帧末截图采样、原物品保护、全员死亡事实与原生 Base 许可过期。未减亡魂记录、个人奖励、召唤或其他玩法数量。
@@ -110,6 +604,7 @@ owner 要求新目录保存联机分支、全面审核并特别保证丧尸模�
 最终 747 项守卫通过，142 组执行回归均取得通过结果（全量 140 组直接通过，2 组修复旧夹具后定向复验通过），Windows 正式与 Dev 构建和 Wiki 构建通过；编译源码哈希在验证期间保持一致。修复原生客端预测死亡追加 99999 强制伤害的问题，真实 Harmony 回归验证仅由房主裁决 Mod AI 死亡。
 
 验收与最终构建证据见 [2026-10-13 联机全量适配验收](docs/reports/testing/2026-10-13-联机全量适配验收.md)。Windows 构建使用隔离 Managed 拷贝；执行回归链接生产源码并记录新产物，改动守卫执行稀疏副本破坏/转红/按字节恢复。L3 多端实机、带宽和帧时间尚未采样，不将离线通过写作已验证可玩。
+
 ## 2026-10-18 v2.3.6 发版准备（COMPAT / OPERATIONAL，L1/L2；本轮修复的 F3 核对 L3 见下一节，未推送）
 
 - `info.ini` 2.3.5 → 2.3.6（不进 git，已手动拷进游戏目录）；WikiContent 中英 `changelog__v2_3_6`、`catalog.tsv` 插行并顺延 order、两份 `changelog__highlights`；上一级目录 `a.md` / `b.md` 换成 v2.3.6 + v2.3.5 两段、链接指向 v2.3.6，`workshop_description_budget.py` 6950 / 7577（上限 7700）。
@@ -226,20 +721,6 @@ owner 要求从头到尾再查一遍整条剧情指引（含基地序章），�
 
 验证：执行回归 `PointerTargets` ⑤ 与 SkyIsland 17/17；守卫 changed-only 60/60（`SkyIslandContentPackGuard`、`SkyIslandContentWeaveGuard` 同步新的罗盘写法）；三处改坏（不圈、目标卡改回、罗盘不过滤）全部转红、按字节还原；步骤表守卫、Wiki 构建、Windows 正式构建通过并已部署（DLL `FE62B5A2…`，无 Dev 标识）。为不超 1500 行，09-22 三节逐字移入 `archive/FIX_TRACKER_2026-09.md`。实机看：结局档打过噬风、K3 已开，按 M 栈道南头有紫圈；带核和风晶时罗盘指过去。
 
-## 2026-10-16 F3 第十轮（`20261016_135926_649`）6 条新红复核（SAFE，L1/L2/L3，未提交；复跑 5 条转绿、云蚋按 owner 目检改判）
-
-只读文字报告、Player.log 与截图的数值复算（PIL 逐像素算亮度，没看图）。6 条都不是生产缺陷：5 条已在复跑中转绿；云蚋初判有误，owner 目检看得见，改成只记读数：
-
-1. `SKY_AUTO_REAL_PIGEON_LETTER` 读信面板没开——**步骤时序**。上一步停在 `POI_F`，交互那一刻 Player.log 打出「附近还有威胁」（5 米交火门，同帧有 Patrol6 配枪），门照设计挡住了。步骤改成先回 `PlayerSpawn`（巡守槽离码头 ≥45 米）、`wait_quiet:6:true` 再读信。
-2. `SKY_AUTO_REAL_NIGHT_GNATS` 云蚋韦伯 0.364→0.17——**判据不可分辨，改成只记读数**（owner 2026-10-17 目检复跑截图：云蚋正常看得见）。初判是「强制夜里只拨 Mod 钟点、官方后处理仍按官方钟点（各轮都在 8.4–8.9 点开跑）挑白天，10-01 起白天换成户外浅蓝雾」，据此让 `night:on` 在岛上克隆配置里把非夜里时段的 Volume 临时换成同条目夜里那份（`SyncAutotestNightVolume`，off / restore / 环境还原写回，不拨官方时钟、不写存档）。复跑 `20261016_152733_616` 换成了（`swapped=6` / `restored=5`），画面却更亮：云蚋那张整帧中位亮度 09-22 0.009 → 首轮 0.037 → 复跑 0.082，码头篝火邻域 0.005 → 0.024 → 0.068，云蚋韦伯 0.098 / 0.10。所以后处理不是主因，初判作废（L3 读数）；换 Volume 这一处保留，因为它让强制夜里与真夜里同一套后处理，复跑这一步的画面就是玩家真夜里在码头看到的。剩下的嫌疑是 10-01 路灯把码头地面照亮（ce1f8360），而云蚋是 `Sprites/Default` 不受光的暗色小贴图，在亮地面上对比塌了——未分离验证（UNVERIFIED）。同尺寸的空地面在三轮截图里韦伯中位 0.045–0.065、p90 0.4–0.6，云蚋 0.098 跟空地分不开，亮度探针在灯照地面上没有判别力；两条 `visible_min:gnat` 门槛改 0（只记读数），看得见与否以 owner 目检为准，步骤标题写明。
-3. `SKY_AUTO_NEW_S2_FOCUS` 正文对比度 2.93——**判据取样假红**。两轮截图正文周围的亮度分布一致（全分辨率外圈中位 0.021 / 0.021，正文约 9:1），按存档截图复刻探针：外圈上限 1200 时步长 10 像素，字框差 1 像素就把下沿亮线整行取进来，同帧在 2.98–7.00 之间翻（09-22 的 PASS 也是运气）。字框与外圈取样上限改 30000（`AutotestTextSampleCap`），同帧 ±1 像素只在 8.1–9.3；三轮存档截图的其它 7 条对比度断言复算无一翻红。附带发现：S2 底图左三分之一压暗后仍有 0.13，那一段按像素量约 3.5:1（声明色 5.07:1，即 `BackgroundTintAlpha` 注释里的设计值），owner 2026-10-17 定不再压暗。
-4. `SKY_AUTO_NEW_S4_GUARD` 面板直接开了——**判据过期**。d483925e 把交火门收到贴身 5 米，守卫刷在 17–34 米外，面板不再先被挡；生产路径照设计在正文写「先清除瞭台上的守卫」、不挂收录 / 谜题。步骤改成 `wait_panel` + `body_contains` + `choice_absent` + `close_panel`。
-5. / 6. `SKY_AUTO_STORM_KEEPSAKES`、`SKY_AUTO_BASE_AFTER_RESIDUE` 纪念品 7–8 件——**测试槽残留 + 判据不看基线**。开跑快照里缓冲区已有航徽 7、噬风之核 7（`500068:7->8`、`verified=7/7`），是 09-15…09-22 七轮旧验收漏收的（4dd333ab 之前收回不看官方待收取缓冲区）；本轮只多发 1 核，还原后回到 7/7。全自动验收改按快照基线判「多出来的至多一件」（`ValidateAutotestKeepsakes*`，判据仍是 `JudgeKeepsakes`）；只读套件与主套件照旧按绝对件数，所以测试槽上的 `SKY_KEEPSAKE_ITEMS` / `_BASE` 只读用例在残留清掉之前仍会红——清不清（删专用测试档 1 缓冲区里 7+7 件旧奖品）留 owner 定。owner 2026-10-17 同意删残留：收回时纪念品目标件数压到一件（`AutotestReclaimTarget`，只在过了 `AutotestWriteAllowed` 的专用测试档），下一次 F3 全自动验收收尾时删掉缓冲区里多出的 6 + 6 件，之后只读用例在这个档上也能绿；AuditModeLifecycle 加两条断言（压到一件且留第一条、其它物品照快照件数；本轮新发的照样收回），反向探针转红后按字节还原。另记：收回先删缓冲区尾部，本轮把一件 `give_if_missing` 放进背包的核留在了背包、删掉的是一条原有缓冲记录（总数对、位置变），影响只在测试槽，未修。
-
-复跑 `20261016_152733_616`（Dev `720D3F37…`，MVID `63cfed0c` 与部署一致）：信鸽、倒挂邮亭、残星瞭台、两条纪念品 5 条 L3 转绿（另一会话的 `SKY_AUTO_NEW_GUARD_EAST` 也转绿），86 PASS / 2 FAIL / 1 SKIP；剩云蚋（见上）与 `SKY_AUTO_REAL_BOSS_WAYLAYER`（截信人伸手时人被甩出够得着的圈、抓空，09-22 同样红过、10-16 首轮绿，步骤只贴一次身，属步骤时序抖动，不在本次 6 条里，未改）。复跑后已换回正式构建并部署，游戏目录 DLL `86A41D71…`（含共用工作区全部未提交改动），不含 Dev 标识。
-
-验证：全量守卫 745/745；执行回归 SkyIslandValidationJudges（新增 3 条基线断言，判据改回绝对件数时转红、按字节还原 sha 一致）、F3AutotestJudges、AuditModeLifecycle、F3ValidationExecution、F3MapTourJudges 全过；步骤表守卫通过。Dev 与正式构建都在临时 `GAME_PATH`（Managed 拷贝）下 0 错误，游戏目录 DLL 仍是 `4349F09F…` 未动；正式构建不含 Dev 标识。复跑清单见 `C:\Users\GASEN\AppData\Roaming\Claude\side-session-notes\local_32cbdadf-d7c8-411e-885b-443581f7995c\2026-10-16-F3第十轮六条新红复核.md`。
-
 ## 2026-10-16 天空岛任务指引指向复核（COMPAT，L1/L2，未提交、未实机）
 
 接着 v2.3.4 的双航标门一条，把天空岛每条「去哪儿、点哪一项」的指引按交互点逐条对过，报告 `docs/reports/reviews/2026-10-16-天空岛任务指引指向复核.md`（坐标取 `layout.json`；`Search_*` 交互点在场景里是看不见的触发盒）。确认 7 类，全部只改文案与标签，不动判据、旗标、存档、任务 ID 与交互点坐标：
@@ -288,70 +769,6 @@ F3 全自动验收补三步（owner 要求「能自动跑的写进步骤表」�
 验证：Windows 正式编译通过（隔离 GAME_PATH，未部署），0 错误、2 条既有 CS0649，DLL SHA-256 `243fb0410baf2ee07b4c84bd01087a741e64f502e6bf47101b236ab27ba22c87`；改动相关守卫 38/39，唯一红项 SkyIslandFieldcraftGuard 是本地 `docs/reference/Bossrush使用物品ID表.md` 未登记上一提交的 500109，与本轮无关；回归 ModeDEntryOwnership、ModeEntryPaymentDelivery、BackMountainLifecycle、SkyIslandLighting、RandomEvent*、NpcAuditFixes 通过。饰品提示断言与陈列建筑区守卫各做一次「改坏转红、按字节还原转绿」。
 
 实机清单：MD-A 背包清空、只戴一个图腾进白手起家，不出现「身上还戴着…」提示即不合格；MD-B 白手起家前 5 波出现「Boss 乱入」横幅即不合格；AF-A 走近捏脸 NPC / 羽织 / 叮当，「聊天」后缺好感、被截断、整行消失或显示 `*BossRush_Chat_xxx*` 即不合格，切语言后再走近要跟着变；SC-A 陈列 Q5+ 战利品后进下水道，生命上限下降即不合格；SI-A 天空岛撤离回基地，画面变黑时把 Player.log 里两条 `返航进基地光照` 发回来。
-
-## 2026-10-13 甩锅许可证提交验收（COMPAT，L1/L2）
-
-新增图腾 500109：主玩家实际佩戴后直接命中敌人挂 5 秒炸弹，当前携带者的直接命中可继续转移，转移不刷新引信；浮舟好感 3 级商店出售，售价 18000、库存 1，婚后与渡口装置沿用同一配置。保留远端已发布的 500108 回火液，同步 TypeID 台账、双语 Wiki、配置器、黑名单与验收登记。效果伤害携带物品归因，头顶对象复用并避免重复 UI 属性写入；未新增存档字段。
-
-独立运行时与接线审查未发现生产阻塞，修正测试说明残留旧编号。745 项全量守卫、195 条许可证回归、672 条 NPC 商店回归、Windows 正式构建、Wiki 构建、80 个导航 URL 和 251 页链接检查通过。变更守卫具备 4 项接线反向验证与 6 项 HUD 反向验证，均按预期转红并恢复；正式部署 74 个资源包 SHA-256 一致，缺失的节拍器包从私有远端恢复。证据目录 `Build/pass-the-bomb-final-20261013/`；完整人工验收见 `docs/reports/testing/2026-10-13-甩锅许可证提交验收.md`。未进行 L3 实机或帧时间采样。
-
-## 2026-10-13 推送后源码门禁兼容修复（COMPAT / SAFE，L2）
-
-修复 CR-2026-10-13-012 / 013：三个天空岛源文件指纹检查共用仅规范换行的函数，生产读取兼容已发布原字节签名，新输出统一 LF；内容变化仍使证据过期。植物源码检查沿现有 `PARTIAL` 协议验证公开元数据与真实细化算法，完整检查继续要求私有 OBJ/MTL。未修改游戏生产代码、地图资源、发布清单或 CI 工作流。
-
-验证覆盖 Windows CRLF、真实 Ubuntu LF、旧码失败反例、实际内容破坏/按字节恢复、本地真实植物模型与源码范围声明；公开 LF 干净副本全量 736 PASS / 9 PARTIAL / 0 FAIL，记录在 `Build/commit-20261013/source-only-final-outside-build.log`。1196 个 C# 源文件与本轮 Windows 正式编译快照全部一致，沿用下节编译、128 组回归与 74 包验证证据；这些离线证据不替代 L3。
-
-## 2026-10-13 玩家反馈实现复审修复（COMPAT / SAFE / OPERATIONAL，L1/L2）
-
-CR-2026-10-13-001～011 已修复：重铸、赠礼、退款和喂食复用已有库存事务，以真实属性/交付结果认账，失败归还原件；阻止重复回调发奖与未结旧欠票时再次付票；白手起家按武器实际归属确认启动。喂食消费前登记已有资产快照义务，成长接纳后落盘失败交原协调器重试；基地照料绑定实际宠物与槽位，切语言沿既有注入刷新，旧远征展示保留结算概率。强 Boss 早期排序改按过滤后的实际序列。
-
-入口兼容加固：H 付款回执绑定选中费用数组、generation 和槽位（已对照当前 DLL 保留同一数组）；场景回调不能冒充付款，取消与换槽复用现有清理链。仅补原方法与 owner 状态，未新增生产 C# 或存档字段、未提高 19948 行宿主预算、未增加每帧扫描；005/006 的改动不扩大前一轮 SCHEMA+。
-
-验证：全量守卫初跑 743/745，两项修复后通过（Mode H 59 项、宿主预算及重铸守卫复跑）；128/128 执行回归具备通过证据（初跑 127 通过，旧 ModeHReviewFixes 夹具补接真实退款清理方法后 70 项通过）。重铸/赠礼新增 38 项、入口支付交付 50 项、宠物照料 37 项、早期排序 11 项，均有旧码失败反例；变更守卫均做隔离破坏与字节恢复验证。Windows 按官方清单以真实程序集编译 1196 源文件通过，0 错误、2 条既有 CS0649；隔离 DLL SHA-256 `e584696a31e03de5c6454ea7819442774a51c56215ed916317f37c5129343ab7`，源码哈希全部匹配。证据在 `Build/fix-20261013/`、`Build/entry-fix-baseline/`、`Build/review-20261013-pets/`。Wiki 构建与 80 项导航检查沿用同次复审通过记录，本次未再改 Wiki 源文。
-
-发布资源阻断已修复：从作者原件在隔离工程恢复公共图标包和节拍器包（349 图标，旧 Sprite 尺寸/PPU 不变），补齐原图/构建来源；天空岛包保持原字节，仅将旧纹理名校验换成当前 99 材质 / 919 材质槽的真实引用、BC7、尺寸、mip、可读性与白 tint 验证。发布清单未修改，74/74 包最终通过，资源属性测试与 7 类隔离反向验证通过，6 类真实包记录反例均被拒；`Build/resource-recovery-20261013/full-resource-verification-final.json` 保留完整记录。后续修改的资源守卫、文档引用检查也通过，最终 745 项守卫均有本轮通过证据。
-
-未部署、启动游戏或访问玩家存档；没有帧耗采样，不能承诺游戏内零性能问题。REF-01 / GIFT-01 / MD-01 / MH-01 / PET-01～05 / BR-01 / PERF-01 的操作与不合格条件见 CODE_REVIEW_FINDINGS 同日条目；天空岛当次日志路径已不存在，第三方前置付款通知抛错、龙裔墙边出生点仍须现场证据，不把这些未证实线索写成已解决的玩家事故。
-
-## 2026-10-12 玩家反馈与 Player(1).log 全面修复（COMPAT / SCHEMA+，L1/L2）
-
-CR-2026-10-12-001～012 已修复（触发条件见 CODE_REVIEW_FINDINGS 同日条目）：天空岛兼容死亡不掉落 Mod；白手起家拦截原因可见、船票可放狗子背包、补查遗种崽背包、启动失败如实返回并回滚；鸭王杯认官方 `"Done!"` 完成标记、中止原因进正式日志、退票按真实结果提示并保留欠账；航向仪不再被误删；龙皇阶段互斥与悬空收尾、龙裔死后回调、擂台死目标；Boss 出场顺序真正打乱；无间炼狱龙系专属装备落地、现金不截断不丢余数；遗种巢风浪档不再真死。
-
-owner 当轮拍板的新增：500108 回火液（叮当商店 4 级 + 好感 6 级赠 2 瓶，作为「新商品不进叮当商店」的唯一例外，已记入 Integration/AGENTS.md），重铸界面持有时已锁行变蓝、两步确认解除；毒蛇匕首毒爆追加目标最大生命 5%（单次 ≤400）；遗种巢行动方式（跟随默认 / 主动 / 回避）、喂食（+20 经验、10 分钟冷却）、摸摸、主人 30 米内击杀共享经验、HUD 显示经验与行动方式、伤害倍率改 0.25×√来源（0.12–0.8）、远征卡面补全收益。宠物记录新增 `behaviour` / `lastFeedUtcTicks` 两个可选字段（SCHEMA+，旧档默认值）。宠物装备推迟到单独一轮。退票实现迁出宿主 partial 后，`modbehaviour_partial_budget.json` 总行数下调到 19948。
-
-验证：守卫全量 744 项中 743 通过，唯一红项 DailyReportArtPropertyTest 为本机 `Assets/ui/production_icons`（10-08 旧包）与清单别名不符，和本轮无关；执行回归 125/125 通过（含真实官方 DLL IL 断言 `"Done!"` 位于最终落点之后）；6 个反向探针（退票顺序、龙系预载、宠物目标写入、Done! 判据、Mode D 恒真、跟随不收手）全部转红并按字节还原。Windows 正式编译 0 错误，仅既有 Mode H 两条 CS0649；脚本尾部的 `Missing release bundle: Assets/ui/reload_metronome` 是本机缺私有资源包，DLL 已部署，`Build/` 与游戏目录 SHA-256 均为 `44E49286F2D51A9AE24097B891DDD04D1E45ACDBDD6C42A1B6AA2ED0563D11B9`。在线 Wiki 构建通过。
-
-未启动游戏、未读写玩家存档，帧耗未采样。L3 清单 19 项（SI-ND / MD / MH / REF / VD / DK / BR / IH / PET / PERF）见本地 `docs/reports/testing/玩家反馈全面修复_2026-10-12.md`。
-
-## 2026-10-11 最近五次提交审查的四项修复（COMPAT / SAFE，L1/L2）
-
-CR-2026-10-11-001～004 已修复：冠军暂停保留动作，长帧分步消费完整移动时间并保留地面安全门；棍卫三档地面预警改用游戏时间，玩家默认光带保持原样；两段已闭环台账逐字存入 [2026-09 归档](archive/FIX_TRACKER_2026-09.md)，保留索引与原验证边界。新增 SandstormCombatTiming 链接真实冲锋、完整光带与棍卫招式，旧码先在 8 个场景转红，修复后通过。伤害、速度常量、招式表、颜色、网格、音效、资源及存档不变。
-
-最终验证：744 项守卫均有本轮通过证据（Python 3.13 全量 742 通过，两项 Shapely 几何检查改用匹配现有依赖的 Python 3.12 通过）；125/125 执行回归、新增计时 22 场景/226 检查、8 项隔离反向探针与 Windows 正式编译通过。DLL SHA-256 `f5f322d10e885384552afd668358e06bf555f163196a654ed62bfb36c9724b92` 已与本机游戏目标核对，74 包哈希一致；同步了目标目录落后的 production_icons，其旧包与 DLL 已备份在 `Build/recent-fixes-20261011/deployment-backup/`。源码快照、精确归档、反向探针与部署证据在同一 Build 目录。未启动游戏或访问玩家存档，L3 仍需在冲锋中暂停/恢复、棍卫前摇中拍照/恢复，以及实地低帧率下复验。每项触发条件与修复方向见 CODE_REVIEW_FINDINGS 同日条目。
-
-## 2026-10-11 钟守节拍器原版 Boss 掉落续作（COMPAT，L1/L2）
-
-按 owner 已确认的范围，在 `NewWeaponBossDropHandler` 新增 `Cname_Speedy` → 500107 映射，共用 20% 额外掉率、原版库存追加与竞技场 / 无间炼狱 pending 消费；保留钟守好感 5 级、20 枚背包贝壳兑换。急冻团长和普通随从不命中。同步中英文物品说明、Wiki 源文与生成页及 repowiki；未增加每帧扫描、补丁或事件订阅。未发现新增 confirmed issue。
-
-续作核对：中断前相关 13 项守卫、Wiki 构建已通过；掉落回归副本的全部生产输入及夹具与当前文件 SHA-256 一致，218 项断言通过，错物品 / 错掉率两个反向探针在预期断言转红并按字节恢复。补做 Windows 正式隔离编译（201 个游戏 DLL 拷贝逐个核对），仅有既存 Mode H 两条 CS0649；产物 SHA-256 为 `7D36A106B1D2DBD885C38A79E5A7EA94954712B9BF5C69D392132F4A437EE566`。249 页 Wiki 链接与 80 项导航检查通过。日志见本地 `Build/review-20261010/metronome-boss-*`、`Build/metronome-drop-probe-8e96ejg4/` 与 `Build/review-20261011/compile.log`。
-
-未部署、未启动游戏或访问玩家存档，实际帧耗与掉落实机表现仍待 L3。人工步骤 RM-DROP-01：在原版地图击败急速团长，按游戏设置的交互键打开尸体箱，观察是否能获得单件节拍器且保留原有战利品；单次未掉落属于正常概率，重复发放或原战利品消失不合格。RM-DROP-02：将所得图腾装备，开始整匣换弹，在金色窗口再按换弹键（默认 R），观察提前结算且正常消耗弹药；切枪、卸装、死亡或切图后仍残留节拍条不合格。
-
-## 2026-10-10 提交前最小修复（COMPAT / SAFE / OPERATIONAL，L1/L2）
-
-CR-2026-10-10-004 / 005 已闭环：钟庭装置复用既有商店装配和本人兑换组件，补齐居民缺席入口；两个旧资源夹具共用 GPU 复制替身。新增闲置补丁 100000 轮零托管分配、不查询装备、不创建 HUD 的断言，节拍器回归 160 项、天空岛交互 955 项通过。游戏内性能未采样，不据离线结果声称无卡顿。CR-2026-10-10-006 同步修复：复用作者工程点名册原图，重打公共图标包，349 个图标校验通过。全量 744 守卫与 124 组回归均在修复和环境复跑后具备通过证据；Windows 正式隔离编译及 Wiki 构建通过，本轮未部署实机。完整验证与资源同步结果见本地 `docs/reports/reviews/2026-10-10-提交前全面审核.md`。
-
-## 2026-10-10 节拍器赛璐璐资源与反馈（COMPAT / OPERATIONAL，L1/L2）
-
-CR-2026-10-10-003 已修复：生产图标经 GPU 复制后归持久 prefab 持有，资源包卸载不再摧毁已有图标。按 owner 要求，经已授权的备用生图 API 重做赛璐璐弹匣摆锤图标；机械刻度、铜色高光、短拖尾与卡扣声已打入独立 Unity 包并回读验证。成功自然装填结束保留短尾光，硬取消仍立即清理；执行回归 148 项通过。构建、部署及人工验收边界见[节拍器验收记录](docs/reports/testing/2026-10-10-钟守节拍器验收.md)。
-
-## 2026-10-10 点名册改由浮舟出售与工台兜底（COMPAT / OPERATIONAL，L1/L2）
-
-CR-2026-10-10-001 / 002 已修复：点名册唯一卖家改为天空岛登云码头浮舟，好感 3 级、售价 20000。渡口 Search_A 原交互组追加同配置商店；婚后本人仍可买，离岛时工台仍能补给。共用商店清理同时关闭匹配的官方窗口，先退订防重入。先前小满交付记录保留为历史，当前入口以本节为准。
-
-全量 743 项守卫、点名册 18 场景 / 256 断言、NPC 数据 666 条、婚姻 949 条、天空岛交互 949 条及商店付款/清理 18 条均通过。新增渡口回归 6 个、共用 View 清理 2 个反向探针按预期转红且按字节还原。Wiki 构建、80 项导航、247 页链接检查通过。正式 DLL 48ef1e93917465d0963b180b9d1657f0f4417d387a080310d16b5d9bd8d98328 已部署，73 个包及 13 个关键文件哈希匹配。尚未进行 L3；细节及 RC-FZ-01～05 见[修正报告](docs/reports/testing/2026-10-10-点名册浮舟商店修正.md)。
-
-提交前再次独立核对装备与获取两条链路，未发现新增 confirmed issue。对照本机官方 Health 致死事件顺序、图腾槽位事件、同步/异步物品实例化与 StockShop.BuyTask 的扣款/背包/满包寄存顺序；确认当前唯一卖家为浮舟，工台及婚后恢复共用同一商品配置。代码与 L2 证据可提交，实际购入、装备和效果观感仍保留 RC-FZ 实机边界。
 
 ## 2026-10-09 教导主任的点名册与小满旧物摊（COMPAT / SCHEMA+ / OPERATIONAL，L1/L2）
 
@@ -474,20 +891,6 @@ Windows 正式构建与部署 SHA-256：`54DB13829D47F1D6D4BDC62CF51A8FDEDCDB427
 
 验证：全量守卫 736 / 736，最终 changed-only 36 / 36；执行回归覆盖 117 / 117（首轮一个夹具缺本机变量，补环境后通过）。最终征程用例 214 checks、事务用例 501 assertions 加 6 组独立进程，9 项隔离反向探针均准确转红并按字节还原。Windows 正式构建、73 包部署校验通过；构建／部署 DLL SHA-256 `843E26268E07195D423807F04D259E45EDC8DE548AFE0E87F27B466C02AD4509` 一致。L3 待 RQ-01～03。
 
-## 2026-10-07 远端合并与全部改动复审收尾（COMPAT / WIRE+ / OPERATIONAL，L1/L2）
-
-已按用户后续授权快进合并远端 `f0711934`；本地未提交修改先备份并 stash，7 处重叠逐项整合，保留不重叠本地内容。未创建或推送公开提交。完整逐项结论、代码／资源／未证实反馈分类、反向证据与人工步骤见 [合并复审报告](docs/reports/reviews/2026-10-07-全部改动独立深度复审.md)。
-
-保留远端 CR-2026-10-07-001～005，本地追加 006～014；共 14 项（9 P1 / 5 P2）。补齐天空岛激活栅栏与失败返航收尾、Mode E 龙裔碰撞误伤、押注键级故障恢复、归巢身份与失败待办、护卫龙裔当前生命，以及普通 fallback Boss 死亡图鉴身份。重复极值支付问题归入 001，最终采用先 Pay、明确拒付且余额未变才允许的窄回退。远端的巡守 inactive 查询、女巫死亡顺序、官方物理保存 saving 闩和终章独白独立取消均重新对照现码／官方 API 并执行验证。
-
-验证：合并结果全量守卫 **736 / 736**（无红项白名单），一次完整执行回归 **117 / 117**；Windows 正式编译 1148 源文件成功，73 个资源包部署 SHA-256 验证通过，14 个 Dev 专用标识均不存在。源与实际部署 DLL SHA-256 为 `3A378E05F60EDB9107FDD225450EBD9D2A1788907AFD4C677CFAA7716BC0F034`。最终生产源码哈希与验证起点一致，证据在 `Build/deep-review-20261007/`。
-
-资源现状：当前 skyisland_fx 的三件搜刮箱网格齐全，源／部署 SHA-256 均为 `1699BADD7F674CF81B51D24AE28483F4C13E513C30B9FC2E11EFBA9C12FD67E1`。资源由外部工作补齐，本轮实际验证并通过正式构建同步，没有放宽原资源守卫；旧 734 / 735 是历史候选记录。
-
-补强回归：真实 inactive 子树、实际保存订阅副作用、黑幕引用计数、原生加载激活阻塞与释放、保存失败保留 saving 的宿主语义；共享引擎和 H 独立协调器都不再用手工清闩代替恢复。荆棘三档使用 finalDamage、0.35 秒冷却和反伤归属新增生产分发测试，数值未改。所有新确定缺陷均保留旧代码转红证据，修改守卫已反向验证并还原。
-
-所有地图与模式允许携崽，仅 H（含待入场）禁止；Boss 生命比例仍为 10%～200%、默认 100%、只作用于新 Boss；押注上限、只扣本金和冻结倍率保持。未启动游戏、访问玩家存档或采样性能。实际模型、AI、黑幕、完整重启、第三方 Mod 与 GPU／帧耗仍需报告中的 L3 验收。
-
 ## 2026-10-07 最新提交独立深度复审（COMPAT / WIRE+ / OPERATIONAL，L1/L2）
 
 对应 CR-2026-10-07-001～005，当前基准 `af9bcb43`。完整 16 项复审、根因、生产路径、验证边界与 R01～R18 实机步骤见 [本轮报告](docs/reports/reviews/2026-10-07-最新提交独立深度复审.md)。旧 10-06 报告本机缺失，以台账为线索重新查代码，没有沿用已修复结论。
@@ -499,97 +902,6 @@ Windows 正式构建与部署 SHA-256：`54DB13829D47F1D6D4BDC62CF51A8FDEDCDB427
 旧资源红项重新核实：源 / 部署 skyisland_fx 均含三件 LootCrate 网格且 SHA-256 一致，本轮未重打包、未放宽守卫，CR-2026-10-06-012 当前资源缺口不成立。历史 734 / 735 数字仅保留为当时记录。
 
 所有游戏地图 / 模式允许携崽，仅 H 及待入场 H 禁止；基地禁战与出击新实体隔离；押注公式、只扣本金和冻结倍率保持；Boss 生命 10%～200%、默认 100%、只影响新 Boss 均复核。官方独立保存与持续 IO 故障仍不在新增局部保存保护范围，旧进度是否已丢未访问玩家档核实。未启动游戏、访问玩家存档、提交 / 推送公开代码；模型、加载、导航、技能、第三方 Mod 和帧耗仍待 L3，不宣称无性能问题。
-
-## 2026-10-06 第二轮深审完成（COMPAT / SCHEMA+ / WIRE+ / OPERATIONAL，L1/L2）
-
-对应 CR-2026-10-06-013～018，已更新 [完整 17 项报告](docs/reports/reviews/2026-10-06-用户反馈审核与修复.md)。重点修复真实订阅导致的征程故障恢复丢进度与 Jeff 默认投影、inactive staging 导致基地禁战没执行、地图费用旧船票回退、晴岚加载黑幕引用计数未归还与早期取消阻塞、大额押注溢出和重进赔付漂移。
-
-用户明确的新范围已落实：全部游戏地图／模式允许携崽，仅鸭王杯 H 禁止；出击新实体正常 AI／伤害，与基地非战斗实体分离，主人换队、死亡和切图有对称处理。押注取消固定 20,000 上限，按已有余额÷真实返还倍率限定本金，锁盘只扣本金并复验；赔付分数与胜负结果为兼容可选字段。天空岛归航钟流程不生成女巫；本机 shader 包合格，旧包缺 GBuffer 会在入场明确拒绝并正常恢复黑幕。
-
-验证：117 / 117 全量执行回归；734 / 735 全量守卫（剩余 CR-012 既有资源缺口，未放宽）；Windows 正式编译和部署哈希一致，DLL `0F109A2031B81F4EA376AF862F72AEE86624DD44A851E46B61C6348F4B7F883C`，Dev 标识全部不存在。新测试包含独立进程真实文件恢复、完整宠物激活、现装 DLL 加载／黑幕契约、实际 Harmony 替换、金额边界与反向验证。源码清单 1148，宿主 partial 仍 58 文件／20059 行，没有增加生产文件或提高预算。
-
-未启动游戏、未读取或修改玩家存档；实机 UF-01～18 与帧耗采样仍待完成，已丢历史进度不能凭修复推断恢复。首轮的未复现结论与宠物／押注限制仅作为历史保留，以本节和当前报告为准。
-
-## 2026-10-06 玩家 16 项反馈审核与修复（COMPAT / SCHEMA+ / OPERATIONAL，L1/L2）
-
-对应 CR-2026-10-06-001～012，逐项真实性与 UF-01～15 验收见 [审核报告](docs/reports/reviews/2026-10-06-用户反馈审核与修复.md)。代码修复覆盖丧尸 Boss 接战、普通地图带崽与基地禁战、晴岚／鸭王杯导航等待、终章记名石、船票回退、独立 Boss 目录与女巫预设恢复、图鉴身份、Mode E 友军／技能目标。
-
-词缀统一显示 Ⅰ / Ⅱ / Ⅲ，旧装备只按当前查看物品刷新名称；自选押注 0–20,000、100 步长并显示返还／净收益，沿用既有赔率、抽水与锁盘账本。新增 Boss 生命 10%–200% 滑条，默认100%，仅新 Boss 消费；与装备和波次加成正确叠加，普通敌人和宠物不受影响。新生产文件只有共享 BossRushUISlider，已登记正式编译；原丧尸休息滑条复用它。原类型查找下沉现有 ModConfigAPI，宿主预算未提高。
-
-验证完成：相关守卫反向验证、115 / 115 执行回归、Windows 正式编译（1148 源文件）及部署哈希核对，Dev 专用标识不存在。完整 DLL SHA-256：`1875537FA67C6208C5C9A6F310D88E2EAED5EFE5EF11F617E7266E3B97E2F93B`。全量守卫为734 / 735，剩余既有 skyisland_fx 搜刮箱网格缺失，登记 CR-012 待资源处理，未改白名单。
-
-未声称修复／实机证实：正常保存后征程重启清空（隔离回读正常）、未知地图的敲钟女巫、第三方随机敌人 Mod 的全面兼容性与零性能问题。荆棘仍按防御后的 finalDamage ×10/18/28% 反弹；未接天空岛序章不应生成任务守卫。未启动游戏或访问玩家存档，代码未提交或推送公开仓库。
-
-## 2026-10-01 天空岛实机反馈七项（第二批）：完成面板、序章前入口、Boss 备弹、贝壳签筒、数值减半、岛上白天户外后处理、静默门 5 m（COMPAT，L1/L2）
-
-- 序章交付完成面板一开就关（根因已查实，L1）：官方 `QuestCompletePanel` 逐帧等「奖励全已领取 / 点跳过」，投影奖励的 `Claimed` 读交付事实、交付那一拍已为真。`OfficialQuestCompletePatch` 加 Postfix，只把刚完成的那份实例的奖励行先显示成未领取，官方 `Claim` 收起；读档重建照旧已领取。征程任务同受益。
-- 序章完成前基地船点仍有天空岛选项：`SkyIslandPreludeFlow.routeUnlocked` 只在开门面时读一次，F3 清空进度后缓存不刷新（L1 推断为实测成因）；改为每拍按剧情事实重读。「航路已开放」横幅改为只在 Jeff 交付那一拍置位、挂入口时念一次，开游戏进基地不再重念。
-- Boss 有枪没子弹（L1）：`SkyIslandEnemyArmory` 只给换上的枪放备弹，达标留下的官方原装靠官方 `AddBullet`（按 Boss 预设弹药品质表抽，不少口径抽不到）。新增 `EnsureAmmo`：主 / 副武器每把枪补到三匣、至少 45 发（`ReserveRounds`），弹种先沿用已装 / 已带的。
-- 贝壳签筒（新内容）：码头与风铃集航路图交互组各加小签（3 贝壳，航务补给档 q2–5）/ 大签（10 贝壳，星工遗存档 q4–8），走搜刮箱同一套池与合成台同一套扣料事务；不新增世界交互体。贝壳来源是保留官方 Boss 掉落表的头目 / 岛主 / 具名对手 / 噬风。
-- 天空岛 Boss 数值减半：`SkyIslandCombatBalance.Multiplier` 3 → 1.5（感知 1.5 不变）；序章守卫 750、噬风 3000。
-- 「视野外白天和黑夜一样、烟雾太浓」（根因已查实，离线读官方场景）：租约克隆的地堡 `TimeOfDayConfig` 晴天条目白天 / 黎明 / 夜里全用室内 `BaseVolume`，远景雾纯黑。新 `SkyIslandOutdoorDaylight` 在副本里把白天、黎明换成官方 `Volume_Level_GroundZero_Morning`（浅蓝远景雾），夜里与基地原件不动。一度试过调官方视野迷雾 `FogOfWarWorld` 的不透明度，查实不是成因后撤回。
-- 「附近有威胁」静默门 35 m → 5 m（剧情面板、对话、交任务、航徽、云蚋散群同一道门）；巡守摆放净空与写盘半径不变。
-- 证据（L2）：全量守卫 735/735；执行回归全量 113/113（三变量）；`JeffQuestFlow` 新增完成面板断言、`SkyIslandPlayerEntryGuard` 公告一次、`SkyIslandEnemyArmoryGuard` 补弹、`SkyIslandLifecycleGuard` 与 `SkyIslandRaidLease` 执行回归的户外后处理（只换副本）均反向验证转红后按字节还原；正式编译部署 `BossRush.dll` 1fbec4a1…（游戏目录同 sha）；Wiki 地图页 / 更新日志中英同步，站点重建通过。
-- 未实机（L3）：Jeff 交付后完成面板停住、点「全部领取」或跳过才收；F3 清空进度后船点无「前往天空岛」、Jeff 重新挂「云上的坐标」；进基地横幅只在刚交付后出现一次；头目打空弹匣后能换弹继续开火（Player.log 无 `[SkyIslandArmory] 这把枪找不到可用弹药`）；航路图滚轮有两支签、贝壳不够有提示、背包满不扣贝壳；岛上白天远处不再压成一片黑、呈浅蓝远景雾（Player.log `DAYLIGHT_VOLUME replaced=` 大于 0），夜里观感不变；贴身 5 m 外的敌人不再挡对话。
-
-## 2026-10-01 收尾：天空岛 CR-2026-09-30-005～012 与审查遗留 P3 / 复用全部修复（COMPAT / WIRE+ / OPERATIONAL，L2）
-
-原 09-30 审查报告已不在本机与私有仓库，三路子代理按摘要在当前代码里重新定位，8 条 CR 与审查遗留 4 处全部成立并修复。
-
-- CR-005～012：见 CODE_REVIEW_FINDINGS（撤离提前写盘同批存角色资产；婚后恢复补每日衰减；租约放下官方卡住的加载忙标志；帧时间跨终点长帧计入；HUD 恢复后过期警示即收；自动验收总状态并入套件红项；Shader 检查自动探测游戏路径；循环音不依赖发声体存活也能停）。
-- 同日更正 CR-003 描述：官方死亡处理（丢物、存角色、写盘）先于会话回调执行，`OnPlayerDied` 是紧接其后立即结算写盘，不是「之前」。
-- P3 性能：划地为营玩家血条与鸭王杯群战队伍后缀在名字 / 阵营 / 语言不变时复用缓存串；快递员首次见面只在走近时查存档且记住已见面；龙皇铳子弹补丁在没有龙皇铳子弹在飞时第一句早返（全场子弹每帧少一次 GetComponent）。
-- 复用：`Integration/Items` 下 4 份私有 `SetHiddenMember` 改用 `ModeFItemConfigHelper.SetHiddenMember`（静态证明等价；`ModeE/RespawnItemConfig.cs` 那份带 try/日志，行为不同，未动）。
-- 证据（L2）：全量守卫 735/735；执行回归全量 113/113；新增 / 扩展守卫 `ModeHGroupTeamTagsNoRebuildGuard`、`CourierFirstMeetSaveQueryGuard`、`DragonKingBossGunProjectilePatchEarlyOutGuard`、`ModeEHealthBarNameCacheGuard`、`PermanentSpouseRestoreLifecycleGuard`、`SkyIslandHudGuard`、`F3AutotestOrchestratorGuard`、`WindowsPathDetectionGuard`、`AssetSnapshotBoundaryGuard`、`SkyIslandContentPackGuard` 与对应执行回归均做反向验证；Dev 与正式构建都编过，正式 DLL `49336682` 已部署，`check_dll_identifiers --expect absent` PASS；`verify_sky_island_bundle_shaders.py` 不设变量实跑 PASS。
-- 未实机（L3）：撤离结算页强退后灯与材料一致；婚后多日不互动好感下降；返航加载异常后约 2 秒重试（日志 `RAID_LOADER_FLAG_RELEASED`）；开地图 5 秒再关不再续播旧警示；回基地后听不到岛上风声；Mode E / 鸭王杯血条名字显示不变；快递员首次见面照常；龙皇铳各弹种照常。
-
-## 2026-10-01 发布前外部审查：6 条 P1 + 11 条 P2/P3 全部核实成立并修复（COMPAT / SCHEMA+，L2）
-
-外部审查（只读、未编译未实机）列的每条都先对照当前代码与官方反编译源核实，全部成立，按最小改法修。三路并行：本会话（天空岛 / 永久 NPC）+ 两个子代理（ModeH / 无间炼狱 / 划地为营 / 重铸 / 好感；丧尸 / 遗种巢 / 武器 / 龙王）。
-
-- P1 永久 NPC 与天空岛居民头顶名字只登记一次（不跟随、隐藏不收、销毁不注销）：`DuckNpcRuntimeMarker` 加 LateUpdate 刷新、OnDisable 收起、OnDestroy 注销（口径同快递员 / 护士）。
-- P1 群战重打沿用押注不记押哪队：押注记录加可选 `betSide`（旧档缺省 0，SCHEMA+）；沿用时恢复当初那一边、收起选边与「换一批」、倍率显示押注那档（`ModeHCashBetService` / `ModeHRuntimeModule_GroupFlow` / `_BetFlow`，GroupFlow 超行数把四个小方法挪进 BetFlow）。
-- P1 无间炼狱本波现金跨局残留：复位块补 `InfiniteHellWaveCashThisWave = 0L`。
-- P1 CR-2026-09-30-002 / 003 / 004：见 CODE_REVIEW_FINDINGS（回主菜单不再保留暂不入档记录；倒下紧接官方死亡存档立即结算写盘；折翎 / 钟守婚后跟随能走）。
-- P2 划地为营 / 随机事件神秘商人 999999 生命没生效：`GetComponent<Item>()` 改 `character.CharacterItem`（新守卫 `ModeEMerchantHealthGuard`）。
-- P2 天空岛巡守离居民太近：选点净空居民 35 m、码头 45 m（与剧情面板 / 写盘安静半径同口径），重生成 176 个槽位（钟庭合格位只剩 9 个，20 → 9），派生落点与场景审计同步（缺陷仍是 23 条设计接触）。
-- P2 尸潮信标 / 便携安全区 / 尸潮邀请函悬停弹通知：三个 `CanBeUsed` 只返回结果，原因留在模式侧 Try 路径。
-- P2 丧尸撤离销毁 1 秒内刚捡的物品：整表销毁前 `ReleaseZombieModeOwnedDropCandidates()` 先把已在背包 / 槽位里的候选移出。
-- P2 遗种巢远征奖励发不出时每 5 秒整档写盘：只有真正到账才提交落盘，诊断计数封顶 6 次；存盘失败码补 6 条中英词条（守卫自动扫描失败码）。
-- P2 好感度在官方采集事件里自己 `SaveFile`（`.bac` 存半成品）：去掉，数据随官方紧随其后的写盘落地。
-- P2 焚皇断界戟跳斩落地 / 爆燃补 `isFromBuffOrEffect`；龙王、龙裔补敌对性安全网（豁免遗种巢随从与 Mode E/F）。
-- P2 群战名人堂净赚只算最后一次会话：账本加按季累计字段（SCHEMA+，schemaVersion 不变，已登记 `docs/contracts.md`）。
-- P2 重铸冷淬液：先 `LockProperty` 成功再扣，扣不掉撤回锁定。
-- P3 霜之哀伤 / 噬魂挽歌 / 焚皇戟回退刀光每刀全内存扫描：照新武器加 5 秒重扫节流。
-- 证据（L2）：全量守卫 732/732；执行回归全量 113/113（设 GAME_PATH 等三变量）；新守卫 `ReleaseReviewNpcAndDepartureGuard`（7 条内存反向探针）与各子路新增断言均做反向验证；正式编译部署见提交说明；Wiki 鸭王杯页与天空岛页、站点重建。
-- 未实机（L3）：各条实机判据见对应子路报告摘要——NPC 名牌随人走、回主菜单不留灯、婚后折翎跟随、群战重打选边锁定、名人堂分次净赚、无间炼狱首波现金、商人打不死、重铸扣料、背包悬停无通知、撤离末秒拾取保留、焚皇技能不触发词缀、龙王仍敌对、刀光不缺。
-
-## 2026-10-01 天空岛实机反馈七项：全岛官方 Boss、属性 ×3、加密巡守、搜刮箱、居民中立、码头 BGM（COMPAT / OPERATIONAL，L1/L2）
-
-- 有枪不开（根因已查实）：刷怪底模按「阵营 scav、不是 Boss」收全部 preset，官方快照里 33 个只有一半是持枪拾荒者；序章「断风游猎·守」取名字排最前的，正好是近战的 `EnemyPreset_BossMelee_SchoolBully_Child`。开不开枪由 preset 私有 `aiController` 决定，与手里的枪无关。
-- owner 拍板「天空岛全部用 Boss 预设」：新 `SkyIslandEnemySources`（头目 / 岛主 / 具名对手 / 噬风 / 序章克隆各自参照的官方 Boss；小兵、精英、巡守按点位散列到官方 Boss 池，排除 `_NPC_`、口口口口、`_Test`、载具、中立 / 玩家阵营、非 `EnemyPreset_` 前缀）；新 `SkyIslandMinionKit`（小兵 / 精英 / 巡守留 Boss 行头，杂项掉落、经验、现金换岛屿拾荒者口径，`isBoss` 关掉免得刷爆战役「击杀 Boss」、日报与 Rogue 结算）；`SkyIslandEnemyArmory` 空主武器槽不补枪（近战 Boss）。巡守岛区鸭模外观 `SkyIslandPatrolAppearance` 删除，头顶是 Boss 自己的名字。
-- 属性：`SkyIslandCombatBalance.Multiplier` 1.5 → 3（生命、伤害、反应、开火前摇、散布、暴击）；新 `PerceptionMultiplier = 1.5`（移速、弹速、射程、视野、听觉、夜视，乘 3 会在一屏外开火）；小兵、精英、巡守按抽到的 Boss 原版算（owner 选「全按各自 Boss 原版 ×3」，巡守再乘岛区系数）；巡守的反应 / 开火前摇不再被岛区档案覆盖成 0.5–1.2 秒；序章守卫额外 ×2 生命（1500）。
-- 密度与落点（子代理）：巡守 112 → 187、ActiveLimit 24 → 32、挂起半径 110 → 95 m；选点离岛缘 ≥12 / 10 m、离路网与地标 ≤20 m、离导航边界 ≥2 m（旧槽位 67 个离岛缘 <5 m）；派生 `runtime_placements.json` 与场景审计同步。
-- 搜刮箱（子代理）：只对搜刮点改交互名「搜集 / Search」（反射写 `displayNameKey`，库存标题同名）并去掉「搬起」；每箱 3–7 格（生活 3–4、航务 4–6 / 富裕岛区 5–7、星工 6–7），第一格保底一堆岛上特产，其余按类别牌发物资 / 子弹 / 武器 / 装备 / 杂项，子弹按堆；12 个类别池进预热。一趟满搜约 200 格（旧约 92 件），经济约 ×2。
-- 居民在岛上改 `Teams.middle`（敌人隔桥锁打不死的居民）；背景音乐只在登云码头放（按脚下岛区获取 / 释放场景曲租约）。
-- 证据（L1/L2）：全量守卫 730/730；天空岛执行回归 16/16、F3 回归 3/3（设 GAME_PATH 等三个变量）；新回归 `EnemySourcesRegression`（Boss 池口径、参照克隆、小兵换掉落）与守卫改动均做反向验证；正式编译部署（最终 DLL 见下一条，构建与游戏目录 SHA 一致），`Patrols.json` 部署 SHA 一致；Wiki 站点重建。
-- F3「NPC/剧情」页新增「清空天空岛剧情/任务」（只在 Dev 构建）：`SkyIslandProgressDebugControls`（宿主 partial 预算已满，挂在 `CampaignPetNestDebugControls.Build` 末尾）→ 确认框 → `SkyIslandStoryService.DevResetCurrentSlot`（只许岛外；基地优先用序章常驻门面，免得旧数据回写；共享 store + 立即落盘 + 读回核对）。官方任务日志由投影核心下一拍撤回；物品、好感、征程不动。Dev 与正式两种构建都编过，正式 DLL `4F9B3E32` 已部署，`check_dll_identifiers --expect absent` PASS。
-- 未实机（L3）：Boss 池实际成员看 `Player.log` 的 `[SkyIslandEnemy] BOSS_POOL`；非鸭模 Boss（机械雪人等）上 Forge / 守钟装置换脸是否生效；Boss 原装枪不换时的备弹是否够；187 巡守 + Boss 模型的帧时间未采样；Boss 技能（手雷、召唤等）在桥上与居民附近的表现；首次到岛时居民 35 m 内有巡守，需要先清场。
-
-## 2026-10-01 天空岛路灯夜里亮并照亮周围（COMPAT，L1/L2）
-
-- 根因：Tripo 雕花路灯与铜灯柱的灯罩是图集里的不透明画面玻璃，材质无自发光，`lantern()` 塞在里面的 Glow 灯芯被挡住；岛上没有灯光源，且环境着色器是 `UniversalMaterialType=Unlit`（GBuffer albedo 为 0），URP 点光源照不到岛面。
-- 修：`tools/sky_island_surface_materials.py` 按灯头高度带与图集亮度把灯罩玻璃分进发光材质；生成器 `lamp_light` 登记 67 盏灯位（摆放裁决同步平移 / 撤掉），写成场景标记 `NightLamp_*`；作者着色器新增 16 盏灯的全局数组光照；新增 `SkyIsland/SkyIslandStreetLamps.cs`（会话持有，按日光色亮度判昼夜，白天 O(1) 早返，夜里写数组并在最近 6 盏放真实点光源）。
-- 证据：新守卫 `SkyIslandStreetLampGuard`（反向验证）；全量守卫 730/730；天空岛执行回归 16/16；Unity 碰撞校验与 ECM2 移动实跑 0 失败；着色器判包 PASS；部署 `sky_island_raid` `498bb1f8…`、`BossRush.dll` `8f19794b…`。未实机：灯光强弱与半径按报告 §11 清单 L1–L8 实测后再调。
-
-## 2026-09-30 天空岛场景净空、穿模与质感全岛清理（COMPAT / SCHEMA+ / OPERATIONAL，L1/L2）
-
-- 根因（57a5408f 判据漏洞）：只对村口家具与 Tripo 锚点件按道路中心线查；岛缘散布树石花、按旧坐标画的地标零件（风铃集圆桌凳、镜水寺石灯、邮亭、码头货箱、洞口灯）、灯标记铜灯、中继平台灯都不过判据，后摆的件看不见先摆的件；替换成 Tripo 的地标还留着程序化重复发射（风铃横梁、S1 圆池、S3 球石洞、S4 望远镜）。运行时 C# 落点（搜刮箱、灶火、纪念木桩、信鸽）从没按路面核过。
-- 修：`tools/sky_island_prop_placement.py` `PlacementSpace.fit`（实际网格截面，查路面 + 0.2 m 路缘、桥口 / 门口 / 标记 / 运行时物件净空与先摆硬物，就近平移或撤下），生成器按坐标画的件全部经 `fitted`、发射顺序改为「统一裁决 → 地标 → 村景 → 灯标记 → 散布 → Tripo → 花草」；E 钟梁 / F 亭顶落到实测柱顶，店招挂进真实墙面，壁画加柱、彩旗加杆，H 光环挪到拱后，中继灯改护栏灯，D 根树板根按标记缩小，撤下四座（F、H 各两座）底下空壳会卡人的残阶。C#：`SkyIslandLootTables` 9 个锚点改方位 / 距离，`PlacementFor` 改写灶火 / 纪念木桩 / 信鸽 4 处散列方位；巡守 112 槽位随新导航重取样（`tools/sky_island_patrol_slots.py`）。
-- 质感：39 个环境材质「颜色进贴图、`_BaseColor` 全白」（`tools/sky_island_surface_textures.py`，生图底纹 5 张；原有平铺材质保持 1024²）；Tripo 件按平滑扇区求 corner normals（<40° 同扇区，平滑面无折痕、棱角硬边），岛缘卵石走别名材质 `Pebble`；26 张 Tripo 图集从原件重导 1024 / 2048（`tools/sky_island_tripo_textures.py`）；水晶光泽 0.64 → 0.28–0.42；发光材质底色压到 0.5；自发光按日照压暗（作者着色器）；花圃小植物轻量版。
-- 第二、三次出包（同日，两次只读材质复测后返工）：第一轮把石木瓦平铺图烘成 512²（路面纹素 128 → 64 px/m）、逐面邻面平均的法线仍留折痕、卵石没吃到新法线、发光底色过曝、深木平色——全部返工。另查出生成器给巡守槽位让位会与导航成环（重跑时 G 岛小屋漂 0.866 m），改为不读导航派生的巡守槽位（`DERIVED_RUNTIME_KINDS`，新断言 `DERIVED_RUNTIME_RESERVED` 已反向验证）。第二次复测又查出瀑布水 / 石分面仍走旧法线（折痕 9–11%）、卵石被 bmesh 在非流形边处整块翻反（相邻绕序冲突 17.2%），第三次出包改为整件扇区法线、源绕序与 bmesh 定向取冲突少者：场景级 Tripo 折痕全 0%、硬边 ≥97.8%、绕序冲突 ≤0.19%。
-- 证据：新实例台账 `tools/sky_island_instance_ledger.py` + 审计 `tools/sky_island_scene_audit.py`：修前 352 条、修后 0 条（23 条设计接触写理由）；新守卫 `SkyIslandSceneCleanlinessPropertyTest`（6 条真实反向探针 + 5 条内存探针）；Unity 碰撞校验 PASS（14,580 次胶囊扫掠 0 失败）、ECM2 移动实跑 PASS（0 失败）；着色器判包 PASS；全量守卫 729/729；天空岛执行回归 16/16；正式编译部署 `BossRush.dll` `cd89f0ce…`，`sky_island_raid` `af85bc0c…` 三份一致（前两次 `ad9dcae9…`、`42f91137…` 已替换；随后 10-01 路灯一条再次部署，见上）。
-- 数字：可见三角形 3,426,285 → 2,904,928；渲染器 840 → 824；材质 99 → 98；导航 4011 → 4073 顶点（余量 22）；包体 160.9 → 232.3 MB（贴图 34.3 → 89.6 MB）。未实机；报告与看图清单 `docs/reports/sky-island/天空岛_场景净空穿模质感审计_20260930.md`。
 
 ## 2026-09-30 天空岛桥栏凸挡块：修角色被模型「弹」出地图（COMPAT，L2）
 
@@ -800,6 +1112,33 @@ owner 决定继续用洛克王国原曲，只改显示名：`BgmTracks.json` 点
 
 ## 归档索引
 
+- 2026-10-07 远端合并与全部改动复审收尾（COMPAT / WIRE+ / OPERATIONAL，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-13 甩锅许可证提交验收（COMPAT，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-13 推送后源码门禁兼容修复（COMPAT / SAFE，L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-13 玩家反馈实现复审修复（COMPAT / SAFE / OPERATIONAL，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-12 玩家反馈与 Player(1).log 全面修复（COMPAT / SCHEMA+，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-11 最近五次提交审查的四项修复（COMPAT / SAFE，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-11 钟守节拍器原版 Boss 掉落续作（COMPAT，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-10 提交前最小修复（COMPAT / SAFE / OPERATIONAL，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-10 节拍器赛璐璐资源与反馈（COMPAT / OPERATIONAL，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-10 点名册改由浮舟出售与工台兜底（COMPAT / OPERATIONAL，L1/L2）（2026-11-13 联机同步时整节归档，原有 L3 待验状态见正文） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-09-24 docs 整理收尾：丧尸治疗文案、过时注释与死常量、资源部署描述（SAFE / COMPAT）（2026-11-12 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
+- 2026-09-24 日报正式包没跟版面重打，底图与新版面错位（OPERATIONAL / SAFE）（2026-11-12 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
+- 2026-09-24 合并 origin/main（b2f98312 续接人工复查与鸭王杯 F3 认证收尾）（OPERATIONAL）（2026-11-12 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
+- 2026-09-24 第三轮：押背包物品不设限，赢了按押品的品质与价值发奖品（COMPAT / SCHEMA+）（2026-11-12 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
+- 2026-09-24 第二轮：押背包物品、押注跟着这一场走、鸭王杯 ESC、遗种巢确认框迁共享件、看图器重复加载（COMPAT / SCHEMA+）（2026-11-12 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
+- 2026-09-24 UI 共识全量修复 + 鸭王杯押钱（COMPAT / SCHEMA+）（2026-11-12 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
+- 2026-09-24 遗种巢 UI 交互重排：列表 + 详情、按钮跟着对象走（COMPAT）（2026-11-12 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
+- 2026-09-24 续接人工复查与鸭王杯 F3 认证收尾（COMPAT / SCHEMA+ / WIRE+ / OPERATIONAL）（2026-11-12 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
+- 2026-10-16 F3 第十轮（`20261016_135926_649`）6 条新红复核（SAFE，L1/L2/L3，未提交；复跑 5 条转绿、云蚋按 owner 目检改判）（2026-11-08 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-06 第二轮深审完成（COMPAT / SCHEMA+ / WIRE+ / OPERATIONAL，L1/L2）（2026-11-07 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-06 玩家 16 项反馈审核与修复（COMPAT / SCHEMA+ / OPERATIONAL，L1/L2）（2026-11-07 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-01 天空岛实机反馈七项（第二批）：完成面板、序章前入口、Boss 备弹、贝壳签筒、数值减半、岛上白天户外后处理、静默门 5 m（COMPAT，L1/L2）（2026-11-05 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-01 收尾：天空岛 CR-2026-09-30-005～012 与审查遗留 P3 / 复用全部修复（COMPAT / WIRE+ / OPERATIONAL，L2）（2026-11-05 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-01 发布前外部审查：6 条 P1 + 11 条 P2/P3 全部核实成立并修复（COMPAT / SCHEMA+，L2）（2026-11-05 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-01 天空岛实机反馈七项：全岛官方 Boss、属性 ×3、加密巡守、搜刮箱、居民中立、码头 BGM（COMPAT / OPERATIONAL，L1/L2）（2026-11-05 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-10-01 天空岛路灯夜里亮并照亮周围（COMPAT，L1/L2）（2026-11-05 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-10.md`
+- 2026-09-30 天空岛场景净空、穿模与质感全岛清理（COMPAT / SCHEMA+ / OPERATIONAL，L1/L2）（2026-11-05 台账将超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
 - 2026-09-29 鸭王杯群战第四轮：龙裔二阶段弹幕、龙皇一阶段攻击（COMPAT，L1/L2） → `archive/FIX_TRACKER_2026-09.md`
 - 2026-09-29 鸭王杯群战第三轮：焚天龙皇（COMPAT，L1/L2） → `archive/FIX_TRACKER_2026-09.md`
 - 2026-09-29 鸭王杯群战第二轮：刷墙 / 观战切换 / 押哪边 / 队伍标识 / 同队误伤 / 可重复 / 场次爬升 / 龙皇（COMPAT，L1/L2） → `archive/FIX_TRACKER_2026-09.md`
@@ -916,184 +1255,6 @@ owner 决定继续用洛克王国原曲，只改显示名：`BgmTracks.json` 点
 - 2026-08-30 鸭王征程 / 竞技场后山 全面审核 → `archive/FIX_TRACKER_2026-08.md`
 - 2026-09-14 天空岛生产整合：朝向漂移、退化面与最终资源 → `archive/FIX_TRACKER_2026-09.md`
 
-
-## 2026-09-24 docs 整理收尾：丧尸治疗文案、过时注释与死常量、资源部署描述（SAFE / COMPAT）
-
-**来源 / 分类**：`docs/` 整理时子代理核对出的待拍板项，owner 定「2、4、5 都修，改描述」。治疗文案 `COMPAT`（只改显示文字，本地化 key 不变）；其余 `SAFE`。
-
-**完成**：
-- 丧尸医疗终端「治疗」：玩家看到「恢复缺失生命 50%」，实现是 `min(缺失生命, 最大生命 × 50%)`（`ZombieMode/ZombieModeRewardNpcServices.cs` 的 `ApplyZombieModeNurseServiceEffect`）。按实现改文案为「治疗：恢复 50% 最大生命」/「Heal: Restore 50% Max HP」（`Localization/LocalizationInjector.cs`，key `BossRush_ZombieMode_Npc_NurseService_HealHalf` 不变），价目表规格同步。
-- 过时注释：`DragonBreathBuffHandler.cs` 文件头「每层 2 点」改为按 `BASE_DAMAGE_PER_LAYER`（1 点、对玩家封顶 2 点）；`WishFountainUI.cs` 文件头删去已不存在的 NotificationText 大横幅；`F3GameplayValidationSkyIslandRuntimeCases.cs` 的 21 组 / 61 敌改为引用 `ExpectedEncounterGroups` / `ExpectedEncounterEnemies`；`OfficialQuestBinding.cs` 的 `PayReward` 注释改为现状（天空岛、征程都传 null，发钱归交付事务）。
-- 死常量：删掉 `FenHuangHalberdIds.AssetBundlePath`、`FrostmourneIds.AssetBundlePath`（无调用点，值也不是实际包名 `*_model`）。
-- 资源部署描述：待拍板里说「`compile_official.bat` 没部署 `Assets/npcs`、`Assets/entity`、`Assets/ui/bossrush_wiki`」不成立——编译结尾的 `tools/Deploy-ResourceBundles.ps1` 按 `tools/resource_release_manifest.json`（72 个包，含这 7 个）部署并校验 SHA-256，游戏目录出现清单外 bundle 会让构建失败。构建脚本不改；改正 `Integration/AGENTS.md` 接线第 8 条与 6 篇教程（NPC、交互物、Wiki 书 UI、接线清单、近战武器、头盔），写明新 bundle 要登记进清单。
-
-**验证**：全量守卫 665/665 PASS；Windows 正式编译 `Build succeeded!`（`GAME_PATH` 指向临时 Managed 拷贝，未部署到游戏目录；唯一警告 CS0649 在未改动的 `SkyIslandOfficialQuestTable.cs`）。L1/L2；未实机。
-
-**L3 待 owner 实机**：丧尸模式安全区打开护士医疗终端，服务列表第一项应显示「治疗：恢复 50% 最大生命」（英文 "Heal: Restore 50% Max HP"），文字不溢出按钮；在缺血少于一半时购买应回满、缺血多于一半时回复最大生命的一半。
-
-## 2026-09-24 日报正式包没跟版面重打，底图与新版面错位（OPERATIONAL / SAFE）
-
-**现象**：`python tests/DailyReportArtPropertyTest.py` 在 fc7da8b8 上红，报 `button`、`legend_0…4`、`icon_gossip` 烤色。
-
-**根因（是包，不是底图，也不是判据）**：b2f98312 把签到卡、按钮、图例整体下移 60 px，状态行图标跟着下移；原图随后按新版面用生成器重出，但本机 `Assets/ui/production_icons` 还是 09-23 10:56 按旧版面打的包。实测：
-- 正式包里的底图按**旧**版面量，留白判据全过；按新版面量就是上面 7 个区域。
-- 当前原图按新版面以 0 容差全过；HEAD 的 `tools/gen_daily_report_ui.py` 重跑，底图与吉祥物逐字节一致，版面表内容一致（只差换行，已按原字节还原）。
-所以判据阈值不用动，底图也不用重画。
-
-**处置**：
-- 作者工程（`git status` 干净、Unity 与游戏都没运行）跑 `python tools/optimize_unity_resources.py --stage IconsBuild --output Build/resource-production-20260924-daily-report-relayout`：退出码 0，`BUILD PASS sprites=346`。新旧包 346 张贴图逐张比对，只有 `daily_report_bg` 变了，别名清单相同。
-- `production_icons`：`a75b0a30…41dc` 换成 **`031ee280…5055`**；游戏目录经 `tools/Deploy-ResourceBundles.ps1` 部署，部署前只有这一个包不一致、版面表已是新版，部署后 72 包 SHA-256 一致。旧包备份在本会话 scratchpad。
-- 作者工程的远端同时有 831d0ec「20260924」：它的日报底图与这次构建写进作者工程的底图是同一个 blob，另外只多了 18 段 `overridden: 0` 的 Android 平台块，不影响 Windows 构建。已把本次构建留下的 4 处改动存进作者工程的 stash，再快进到 831d0ec，工作区干净，包不用重打。
-- 补判据：留白判据只量控件位置，版面挪动后旧底图的控件位碰巧落在纯色上就会漏。`tools/daily_report_art_contract.py` 新增 `measure_source_drift` / `validate_source_drift`，按打包口径缩放后比对正式 Sprite 与当前原图；`tools/verify_unity_resource_release.py` 取数与判定都接上，属性测试补合成正反例与发布校验反例。实测阈值依据：同源包平均差 0.25、超 16 级占 0.015%；旧包平均差 10.2、占 20%；阈值取平均 2.0、占比 1%。这是收紧，不是放宽。
-
-**验证（L2）**：`python tools/run_guards.py --filter DailyReport` 3 PASS；`--changed-only` 3 PASS；`BaseBuildingResourcePropertyTest`、`UnityResourceBudgetPropertyTest` PASS；`python tools/verify_unity_resource_release.py` 72 包 0 错误。反向验证：旧包按字节换回仓库后属性测试转红，同源判据对旧包单独报 stale（平均 10.20、占比 0.2034）；按字节还原成 `031ee280…` 后转绿。
-
-**未验证（L3）**：没进游戏看日报。owner 看图清单：基地对「日报报箱」按交互键打开日报，看签到区。不合格的样子是：签到按钮、签到格或底部五个图例色块与底图上的卡片边框错开，或者卡片底边外露出按钮、图例的残影。
-
-## 2026-09-24 合并 origin/main（b2f98312 续接人工复查与鸭王杯 F3 认证收尾）（OPERATIONAL）
-
-本地 fe122a36 与远端 b2f98312 各自从 25fe502a 出发，29 个文件重叠，4 个有冲突：
-- `Integration/DailyReport/DailyReportUI_Dashboard.cs`：远端去掉关闭按钮、悬赏全文显示不滚动（`CreateIconText(..., true, false)`）；本地 A-16 把字号收成三档常量。合并取远端的布局与「换行、不滚动」，字号用 `BodyFontSize`，关闭按钮按远端删除。
-- `tests/DailyReportPresentationGuard.py`：远端 `check_bounty_and_close` 的正则钉死字面量 `20f`，与本地 `check_ui_consensus`（禁止字面量字号）互斥。按其断言本意（「今日悬赏必须启用换行并关闭卡片内滚动」）把字号参数改为 `BodyFontSize`，换行 / 不滚动照旧钉住；反向验证：把 `true, false` 改成 `true, true` 转红，按字节还原。
-- `tests/ModBehaviourInstanceClassificationGuard.py` 与分类文档：两边都给 Integration 加了宿主引用（本地百科淡出 +3、远端菜地横幅 +2），合并为 268 / 409，按实际计数核对通过。
-- `FIX_TRACKER.md`：两边的条目全部保留，本地在上。
-
-验证：全量守卫 664 PASS / 1 红；Windows 正式构建通过，`Build/BossRush.dll` 与游戏目录同为 `D8030B0C…`；执行回归 59/59 PASS（含远端新增的 `ModeHPlayerFlow`、`GardenHarvestNotice`；net10 两个照旧临时改 net8、按字节还原）。
-
-**本机仍红的一条（环境，不是代码）**：`DailyReportArtPropertyTest` 读本机正式包 `Assets/ui/production_icons` 的日报底图像素。远端改了版面表 `Assets/Data/DailyReportLayout.json` 并在它那台机器上重打了包；包是 local-only，本机这份还是 09-23 的旧包，按新版面检查就在按钮、图例、图标位上「烤色」。本地底图原图已按新版面用 `tools/gen_daily_report_ui.py` 重新生成（生成的版面表与合并结果内容一致；原图备份在本会话 scratchpad），`BOSSRUSH_GUARD_SOURCE_ONLY=1` 下源码部分通过。要转绿需在本机 Unity 作者工程重打 `production_icons`（`tools/optimize_unity_resources.py --stage IconsBuild`），或从远端那台机器拷回它的包；在那之前本机进游戏时日报底图会与新版面错位。
-
-## 2026-09-24 第三轮：押背包物品不设限，赢了按押品的品质与价值发奖品（COMPAT / SCHEMA+）
-
-**起因**：owner：「押上的物品不要有限制，只是其品质和价钱会影响到再次给予其奖品的品质和价钱。」
-
-**改了什么**（设计与回退：`docs/design/鸭王杯押钱_2026-09-24.md` 第 5、7 节）：
-- **押什么都不限**：去掉第二轮的「最多 6 件、估值合计 1,000–50,000、单件超过 50,000 不列、能卖的才列、装着东西的容器不列、只列 24 件」。只挡任务物品（`Sticky`，官方连丢都不让丢，收走会断任务）和估值为 0 的东西（换不出奖品）。容器能押，卡片写「连里面的 N 件」，估值与收走都连内容一起。选择页列出全部候选、可滚动。
-- **赢了发奖品**（原来是发「赔付减估值」的钱）：品质 = 押上物品按估值加权的平均品质（四舍五入，夹在 1–8，`ModeHItemBetEntry.PrizeQuality`）；总价值 = 「赔付 − 估值」（与押钱同一公式，长期回报不变）；件数 = 押上的件数，最多 6 件（`ModeHConfig.ItemBetMaxPrizeItems`，管的是发出来的奖品，免得背包塞爆）。`ModeHItemBetStake.PreparePrizes` 从共享 `BossRushQualityItemPool` 按品质挑价值落在每件目标值 50%–100% 的东西（种子确定），放不下就降一档品质；经 `ModeHRewardItemPool.TryInstantiate`（空壳门禁）实例化；凑不满的零头折成钱（账本 `prizeCash`，不超过「赔付 − 估值」）。
-- **至多发一次**：先备好奖品、账本记成才 `ItemUtilities.SendToPlayer(prize, true, false)` 发（进背包，满了落在脚下，不送仓库），账本没记成就销毁、下次重备。
-- 账本：押品条目多记品质（`typeId|数量|估值|品质|名字`），记录加 `prizes` / `prizeCash` 两个可选字段。开盘格子押物品时写「奖品约值 X」，结算页列出奖品与零头。
-- 百科 `mode__mode_h` 中英「押物品」一节改写。
-
-**替 owner 定的取舍（可回退）**：
-1. 任务物品仍然不能押：官方给它们打了 `Sticky`，连丢都不让丢，收走会让任务卡住。估值为 0 的东西不列：押了也换不出奖品。
-2. 奖品件数最多 6 件（押多少件都行，奖品封顶）；奖品品质按估值加权平均，不因赔率冷门额外升档（价值已经随赔率走）。
-3. 一件都挑不到（候选池空或都太贵）时整笔折成钱，结算页写明。
-
-**验证**：
-- `python tools/run_guards.py` 全量 664/664 PASS。`ModeHIsolationGuard.check_item_bet_stake` 改为放行「只在 `DeliverPrizes` 调一次 `SendToPlayer(prize, true, false)`、奖品只经共享候选池与实例化门禁」，禁直接 `InstantiateSync` / `SendToPlayerStorage`；`ModeHCashBetGuard` 改新的结算口径并钉「先备奖品 → 记账 → 发奖 / 销毁」顺序与奖品品质、价值来源（18 个内存变异探针）。落盘反向验证：发奖改送仓库、绕过实例化门禁，隔离守卫都转红。
-- 执行回归 `ModeHItemBetLedger` 补奖品品质（加权、夹范围、贵的说了算）、件数上限、折钱上限、2,000 万大额期望为负；落盘变异「品质改截断」「件数不封顶」都转红，按字节还原。全量 57/57 PASS（net10 两个照旧临时改 net8、按字节还原）。
-- Windows 正式构建 Build succeeded，`Build/BossRush.dll` 与游戏目录同为 `66D88972…`；提交前去掉 `AchievementView.cs` 一处行尾空格后重编，最终 `EFCDA758…`，已部署并核对；`check_dll_identifiers --expect absent` PASS。在线 Wiki 重建通过，Wiki 守卫与 `PlayerFacingGlyphGuard` 通过。
-- 证据级别 L1 + L2；**未实机**。挑奖品、实例化、发奖要真实物品表，只能实机看（设计文档第 8 节第 8、10、11 步）。
-
-## 2026-09-24 第二轮：押背包物品、押注跟着这一场走、鸭王杯 ESC、遗种巢确认框迁共享件、看图器重复加载（COMPAT / SCHEMA+）
-
-**起因**：上一节「UI 共识全量修复 + 鸭王杯押钱」交付时列了四件没做的（押背包物品、鸭王杯各页 ESC、看图器回退重复加载 bundle、遗种巢两个自写确认框没迁共享件）。owner：「没做的都做一下吧」。
-
-**押背包物品**（设计与回退：`docs/design/鸭王杯押钱_2026-09-24.md` 第 5 节）：
-- 押注行加一颗「押物品」，打开 `ModeHPage.ItemBet` 卡片栅格（官方物品图标、名字 ×数量、估值；选中金边 + 「√ 已押上」；「完成」或 ESC 回原页）。一场最多 6 件、估值合计 1,000–50,000，只管下一场；选押钱档会清掉押物品。
-- 估值按官方商人收购口径 `GetTotalRawValue × 0.5`（`ModeHConfig.ItemBetValuePermille`）：按原价估的话押卖不上价的东西比卖掉划算。
-- 物品押上**不离开背包**（托管在内存里的物品会随崩溃消失）；赢了东西留着、另发「赔付减估值」，输了由 `ForfeitLocked` 收走仍在玩家身上的那几件，找不到的（官方背包键在看台上也能开）按估值从余额扣到 0 为止，堆叠被合并变多只扣回押上的数量；读档后按账本 typeId / 数量重新认领。
-- 新文件 `ModeH/ModeHItemBetStake.cs` 是 Mode H 玩家资产访问白名单的一条（`ModeHIsolationGuard.check_item_bet_stake`：只读背包、不生成不塞物品、收走只有一处且幂等）。账本加 `kind` / `items` / `charged` 三个可选字段（旧记录读出为押钱）。
-
-**押注跟着这一场走**（自查发现，设计文档第 6 节）：上一节的押钱在技术重试、恢复回落和 `TryReturnRealStakeOnAbort`（挂起 / 关停 / 切图中止，从暂停菜单回主菜单也会走到）都整额退押金，打输了退出重进等于免费重掷，长期回报高于 0.92。现在这些路径都不退，重锁时 `ReserveStandingCashBet` 先经 `ModeHCashBetService.ReservedFor` 沿用挂着的那一笔、按重打结果结算（§17.4「不判负」照旧）；只有恢复页放弃赛季、开新赛季对到上一季、F3 清理才退。
-
-**鸭王杯 ESC**：`ModeHActionData.IsCancel` 标出本页的「返回」（整备页与押物品页的「完成」、恢复壳的「稍后处理」），`ModeHUI` / `ModeHRecoveryPanel` 用 `PetNestCancelKey` 把 ESC 接到它；共享确认框或恢复壳盖在上面时让出。没有返回语义的页（选人、看盘、赔率、结算、转会、名人堂）不接：吞掉 ESC 会让玩家在这些页上打不开官方暂停菜单，而暂停菜单由官方 `TimeScaleManager` 压时间，盖在这些页上无害。
-
-**文案**：风险提示 `BossRush_ModeH_RealStakeRiskNotice` 改为「押的是你的钱或背包里的东西……输了押上的归庄家」（key 不变，`ModeHLocalizationGuard` 关键词同步）；Wiki `mode__mode_h`（押物品一节、中断与退回改写、FAQ 两条）与新手路线的押注提醒中英同步，在线站重建。
-
-**遗种巢两个确认框迁到共享件**：放生（含批量）与亡命出发改走 `BossRushConfirmDialog`（`PetNestUI.ConfirmRelease` / `ConfirmDepart` / `ShowConfirm`，Anchor 指向遗种巢主面板，面板关掉时确认框下一帧按取消收场），文案一字未改；删除 `PetNest/PetNestReleaseConfirmModal.cs` 与本轮新建未入库的 `PetNest/PetNestDepartConfirmModal.cs`（备份在本会话 scratchpad）并同步编译清单。给共享框加了一个可选字段 `DecorateTarget`（单只异色崽名字的流光），默认不变。与原来的差别：确认框层级从 `PetNestModal`（3150）抬到共享框默认的 `ModalConfirm`（3200），会压在揭晓演出之上，ESC 交给最上层。守卫 `PetNestUILayerGuard` 新增 `check_confirms`（Danger、服务调用只在 OnConfirm 里、失败回抛、Anchor、ESC 让位、目录下不得再有自绘 Confirm 类），8 条落盘反向验证。
-
-**看图器回退重复加载 bundle**：`ImageViewerUI` 回退路径每次反射 `LoadFromFile` 从不 Unload，同一个 bundle 第二次被 Unity 拒绝。改为按完整路径缓存（先查自己的缓存、再借 `ItemFactory` 已打开的同名 bundle、都没有才经共享 `ResourceBundleLoader` 打开），同一张图只造一次 Sprite；`ResetStaticCaches` 只卸自己打开的（`Unload(false)`），接到 `IntegrationRuntimeHooks` 的销毁路径。`ItemFactory.FindAlreadyLoadedAssetBundle` 改 internal 复用。守卫 `ResourceProductionGuard` 补四步顺序与卸载口径，7 条反向验证。这条回退只有 `ItemFactory` 取不到图时才走到，正常游玩触发不了，只有 L1/L2。
-
-**替 owner 定的取舍（可回退，回退办法见设计文档第 7 节）**：
-1. 押物品上限 6 件、合计 1,000–50,000，与押钱同一量级；只管一场（赢了不自动接着押同几件）。
-2. 输了时押上的东西找不到按估值扣钱，扣到 0 为止（不欠债）；余额不够抵的差额收不回，这是已知的残余口子，要专门在看台上开背包丢东西才能钻。
-3. 中断不退押注：真崩溃的玩家也要重打这一场来结清，但结果只由重打决定，不判负。
-
-**验证**：
-- `python tools/run_guards.py` 全量 664/664 PASS。`ModeHCashBetGuard` 重写（押物品、押注沿用，16 个内存变异探针）；`ModeHIsolationGuard` 登记白名单第四条并新增 `check_item_bet_stake`；`ModeHStructureGuard`、`ModeHLocalizationGuard` 同步。
-- 新执行回归夹具 `tests/fixtures/ModeHItemBetLedger`：从生产逐字抽取账本的押物品记账 / 结算 / 退回与赔付公式，钱包替身，核对押物品赢输退各动多少钱、扣钱不低于 0、校准只降不升、期望为负；三处落盘变异（退回动钱、赢了发全额、校准取 min）都转红，按字节还原。
-- `python tools/run_runtime_regressions.py` 57/57 PASS（`AuditModeLifecycle`、`NpcAuditFixes` 是 net10 夹具，本机临时改 net8 跑、跑完按字节还原）。`ModeHMarketAudit` 替身补 `IsCancel`。
-- Windows 正式构建 Build succeeded，`Build/BossRush.dll` 与游戏目录同为 `6568F87E…`；`check_dll_identifiers --expect absent` PASS。
-- `npm --prefix wiki-site run build` 通过；Wiki 守卫 15/15；`PlayerFacingGlyphGuard` 抓到维基里一个 U+2212 减号，已改成「减」。
-- 证据级别 L1 + L2；**未实机**。实机清单见设计文档第 8 节第 6–10 步与本轮交付回复（第 10 步的限制已被第三轮取消）。
-
-**没做的**：上一节列的四件都已做完。押钱赢率仍要实机跑够场次再调表。
-
-## 2026-09-24 UI 共识全量修复 + 鸭王杯押钱（COMPAT / SCHEMA+）
-
-**起因**：同日《UI 共识对照审查》（`docs/reports/reviews/2026-09-24-UI共识对照审查.md`）列出 A-01…A-43、B-01…B-34。owner：「那就全部修复吧」，并当场拍板四项待定：许愿台默认实名保持；重铸不加确认；鸭王杯押注「不是有意这样设计的」，改成玩家自己选押多少钱、「看比赛输赢，按赔率抽水」、总体下来玩家的钱慢慢往下掉；天空岛光色交互对玩家开放。
-
-**分工**：系统 / 集成类（A-01…A-39、A-43）与模式类（丧尸、宿命回响、血猎、天空岛、遗种巢 A-40/A-41）各一个修复代理；鸭王杯全部 B 条、共享确认框、押钱由主会话做；Wiki 正文一个代理。主会话复核三份报告后统一编译、跑全量守卫与执行回归。
-
-**修了什么**（逐条见审查报告第九节）：
-- 共享确认框 `Common/UI/BossRushConfirmDialog.cs`（新）：问句标题 + 对象 + 后果、左确认右取消、危险确认 Danger 实心、ESC = 取消、可挂 Anchor 随宿主关闭。用在词缀解锁、Boss 池重置、鸭王杯放弃赛季 / 战痕替换 / 押仓库物品锁盘；阿稳的官方确认框在不可逆模式下换共享 Danger 键。
-- 四条已核 P1（CR-2026-09-24-001…004）全部 Fixed：词缀解锁先确认、远征翻牌跳过收成汇总、丧尸撤离宿主受理后才还租约、鸭王杯放弃赛季先确认。
-- 系统类：重铸 / 词缀按钮写价钱、费用区两行、白话倾向；许愿台 / 日报 / 图鉴 / 成就字号收级、不挂灰按钮、状态标签代替灰按钮；Boss 池 ESC 与 × 同一出口（先存再关）、两页签；百科外链进页眉、淡入淡出；删好感面板死代码；成就 / 图鉴 / Boss 池 / 百科改走模态租约。
-- 模式类：丧尸现金投入去「跳过」、整卡可点、ESC = 继续战斗；宿命回响默认选中契约、「N 阶」、HUD 反制进度条；血猎雷达 token；天空岛退单 / 互斥挑战进确认子页、手记当前栏常亮。
-- 鸭王杯：侦察 / 押注进正文选项行（`ModeH/ModeHUIPageRows.cs`，新），就地失败行，Danger 只在主操作上实心；整备四页签不分页；战痕与整备奖励改卡片；恢复壳占模态租约 + 可滚动正文 + 「稍后处理」；零战报结算给「查看恢复选项」；名人堂「结束赛季」+ 立绘；看盘 / 赔率 / 选人页组装挪到 `ModeHRuntimeModule_MatchPages.cs`（新，MatchFlow 行数预算）。
-- **押钱**（设计与回退：`docs/design/鸭王杯押钱_2026-09-24.md`）：仓库只在基地场景存在，原真实押品链在比赛里恒不可用，押品选择器不再画。改为押 0 / 1,000 / 5,000 / 20,000，锁盘落盘后从账户余额扣；赢了拿回 `押金 × 920 ÷ 假定胜率‰`（x1…x5 假定 85/70/55/42/30%），满 20 场后取 max(表, 实际胜率) 只降不升；技术中止、放弃赛季、切图中止原样退回。账本 `BossRush_ModeHCashBet_v1`（`ModeHCashBetService.cs`，新）照 `AchievementRewardJournal` 与现金快照同批落盘，Reserved → Settled / Refunded 至多一次；入场「开盘」揭晓 `ModeHBetRevealView.cs`（新，不挡操作，由宿主 Tick 驱动）。风险提示改押钱口径。赛季 DTO 不动。
-- Wiki：`mode__mode_h`（押注整节重写、结算 / 整备 / 恢复 FAQ）、`mode__mode_g`（默认选中、「N 阶」）、新手路线的押品警告；在线站速查框（`infobox.mts`）Mode H 的「你能做的 / 地图」两行按现行代码改。
-
-**兼容性**：COMPAT；押钱账本是新增本槽 typed 键（SCHEMA+，旧档读出无押注）；新增本地化 key `Notify_ExtractionAreaFailed`；风险提示 key 不变只改值。无 TypeID、无破坏性存档改动。新文件 6 个 .cs 均已登记编译清单（`ModeHUIPageRows`、`ModeHRuntimeModule_MatchPages`、`ModeHRuntimeModule_BetFlow`、`ModeHCashBetService`、`ModeHBetRevealView`、`BossRushConfirmDialog`）。
-
-**替 owner 定的取舍（好玩优先 / 主流口径，均可回退）**：
-1. 押钱档位、抽水 8%、假定胜率表、20 场校准门槛——都在 `ModeHConfig`，改表即回退；只关玩法把 `CashBetAmounts` 改成 `{ 0L }`。「玩家赢钱概率 40%」取决于实战胜率，需实机跑够场次看分档统计再调。
-2. 成就 / 图鉴 / 百科改走模态租约后，局内打开会停住游戏时间（与官方 ESC 暂停、遗种巢等面板一致）。回退：三处 `ClaimModalInput` 换回 `InputManager.DisableInput`。
-3. Boss 池一个都没勾时关不掉（ESC 也不行），统计行写明原因；× / ESC / Ctrl+F10 统一「先存再关」；切页签保留滚动位置。
-4. 日报品质 1–6 用官方物品框颜色名，7 及以上统一「顶级」。
-5. 丧尸撤离页两张卡对调（主操作在右）；开局流派页 ESC 只吃掉按键（必选、无取消）。
-6. 宿命回响选中态改金色；钟守「挑战守钟装置」同样加确认。
-7. 遗种巢一次翻两张以上自然翻完也收汇总；改名提交的名字等于默认名时存成「没起名」（换语言跟着变）。
-8. 放弃赛季的确认正文写明「押的钱原样退回，旧档托管的仓库物品也还回」。
-
-**验证**：
-- `python tools/run_guards.py` 全量 664/664 PASS。新增 `tests/UIConsensusSystemPanelsGuard.py`、`tests/ModeHCashBetGuard.py`（9 个内存变异探针）；`ModeHStructureGuard` 新增 `check_irreversible_confirms`（三处落盘反向验证转红、按字节还原）；`UILayoutReadabilityGuard` 的 Mode H 卡片断言改读「基准 - shift」并新增立绘分支几何（新探针转红）；`ModBehaviourInstanceClassificationGuard` 基线 Integration 263 → 266（百科淡出协程挂宿主 +3，分类文档同步）；其余十余个守卫由两个修复代理同步改写并做了落盘反向验证。
-- `python tools/run_runtime_regressions.py` 56/56 PASS（`AuditModeLifecycle`、`NpcAuditFixes` 是 net10 夹具，本机临时改 net8 跑通后按字节还原）。本轮同步：`ManualSeptemberReview` 抽取 `CountRecords` 并新增多张汇总断言；`AffixSelectionUI` 抽取 `FormatReforgeAmount`、按钮文案断言带价钱；Mode H 五个夹具与 `GameplayLogFixes` 补押钱钩子替身。
-- Windows 正式构建 Build succeeded，`Build/BossRush.dll` 与 `D:\software\steam\...\Mods\BossRush\BossRush.dll` 同为 `9FB5C190…`；`check_dll_identifiers --expect absent` PASS。
-- `npm --prefix wiki-site run build` 通过，Wiki 守卫 15/15。
-- 证据级别 L1 + L2；**未实机**。
-
-**没做的**（同日第二轮已全部做完，见上一节）：押背包物品（要另做托管，owner 说「或者直接砸钱也行」，本轮只做押钱）；鸭王杯各模态页没接 ESC（多数页没有「取消」语义，吞掉 ESC 会打不开暂停菜单，留实机看）；看图器回退路径重复加载 bundle（`ImageViewerUI.cs:433`，仍待实机）；遗种巢放生 / 亡命出发两个自写确认框没迁到共享件（共识文档已注明是先例，行为已守卫）。
-
-**文档**：审查报告第九节（修复状态与第八节去向）；`CODE_REVIEW_FINDINGS.md` CR-2026-09-24-001…004 → Fixed；押钱设计 `docs/design/鸭王杯押钱_2026-09-24.md`；repowiki Mode H 专题（现行「押钱」一节）与架构设计补记；`docs/architecture/UI制作共识.md` 确认弹窗改「已共享」；根 `AGENTS.md` §4.14 交互骨架一句、`docs/ai-docs-migration.md` 同步。
-
-## 2026-09-24 遗种巢 UI 交互重排：列表 + 详情、按钮跟着对象走（COMPAT）
-
-**起因**：owner「我们现在一股脑把所有功能都做成按钮丢出来，不符合最佳 UI 交互原则」，要求参照主流软件与 Apple 的交互口径给方案并实施。方案对照 Apple HIG（Split View / Sidebar、破坏性按钮远离安全按钮）、iOS 照片「选择」模式、宝可梦 HOME 的盒子 + 概要，以及仓库 §4.14。
-
-**诊断（8 条）与处理**：
-1. 每张崽卡挂「设为出战 / 改名」两颗按钮 + 五行正文 → 巢页改「列表 + 详情」，行上不放按钮，信息与操作进右栏详情（`PetNest/PetNestUINestPage.cs`、`PetNest/PetNestUILayout.cs`）。
-2. 「选中」是看不见的跨页隐式状态（远征页要「先回巢选」）→ 详情底栏「派去远征」带着崽跳到远征页；远征页自带「派谁去」头像小卡。
-3. 底栏混放单只操作与全局操作、红色实心放生常驻 → 详情底栏只放作用在当前崽上的操作：放生红描边红字靠左，「设为出战」是唯一 AccentFill；「不带崽出门」改成出战崽详情里的「取消出战」。
-4. 灰掉的占位按钮（不带崽出门、已出战、远征中、放生）→ 不挂，远征中的崽底栏写剩余时间。
-5. 捡漏背包 / 保底 / 扩建说明排在 24 张卡之后 → 出战席位格副行 + 出战崽详情 + 页眉「说明」页。
-6. 孵化页同血脉蛋各占一张卡、凝蛋按钮在底栏 → 按血脉合并「×N」；遗魂账本一行一条带进度条，够数的行内挂凝蛋。
-7. **亡命档（真死）点「出发」立即执行、没有确认** → 新增 `PetNest/PetNestDepartConfirmModal.cs`；远征页改一屏选完（目的地分段按钮默认落在契合的 + 风险档三列对比卡 + 一个「出发」），删掉三张目的地卡里一模一样的正文。
-8. NPC 交互菜单 4 项与面板页签重复 → 「孵化」「远征」按有事可做显隐（护士治疗项的同一模式，巢是交互主体时不改列表），博物馆项去掉。
-另：页签带待办数字（「孵化 ·2」）；碑文从一长串「·」改成分行。
-
-**兼容性**：COMPAT。服务层入口、存档、TypeID、本地化 key 都没动（`Release_Action`、`CondenseProgress`、`BossRush_PetNest_Interact_Museum` 三个 key 不再使用但保留）；`PetNestMuseumInteractable` 是运行时 AddComponent 的类型，不进存档或 bundle，删除安全。
-
-**决定（好玩优先 / 主流口径，可回退）**：远征目的地默认选中有元素契合的那个、风险档默认稳妥；选中态沿用 WarningText 描边；站在巢边孵完蛋后「孵化」菜单项要走开再回来才消失（为避开官方菜单中途增删错位，点它仍能打开孵化页）。回退：`git revert` 本次提交即可，数据层无迁移。
-
-**验证**：
-- `python tools/run_guards.py` 全量 662/662 PASS。改写 / 新增断言：`PetNestUILayerGuard`（画法与组装文件不建 canvas、亡命出发必须先弹确认、出战失败回写 NoteFailure）、`PetNestBuilderInjectionGuard`（子选项只在巢不是交互主体时刷新）、`UILayoutReadabilityGuard`（两栏间隔与安全边距、行文字避让按钮列与勾选框、单行框高，+3 个内存反向检查）、`PersistentHudVisibilityGuard` 登记新弹窗。反向验证：5 处生产代码人为破坏全部转红、按 sha256 还原。
-- `python tools/run_runtime_regressions.py --filter ContentTransactions` PASS（替身补 `AppendPetPicker`、血脉目录 `All`；抽取新增数据类）；`ManualSeptemberReview` PASS。
-- Windows 正式构建 Build succeeded，部署到 `D:\software\steam\...\Mods\BossRush\BossRush.dll`，sha256 与 `Build/` 一致（`54EBDF56…`，含下面「复核补修」），编译输出里 PetNest 文件零警告。
-- **复核补修（同日）**：交互菜单不在 Start 时算显隐（背包 / 仓库未就绪会把「孵化」误藏），巢不可用时不动子选项；已核对官方 `CA_Interact.SearchInteractableAround` 在选定主体前先调 `CheckInteractable`，玩家每次走近刷新一次。批量模式下远征中的崽不画勾选框；「说明」页放生一节标题改成「放生」；详情底栏走表只挂在还在路上的远征上（到点未结算时写「打开天灾远征页结算」，不再每秒整页重建）；底栏按钮量完宽度后重新打开自动缩字（避免长英文标签被 Ellipsis 清空）；危险次级按钮改红字。
-- 文档：设计与验收记录 `docs/design/遗种巢UI交互重排_2026-09-24.md`；通用做法沉淀为 `docs/architecture/UI制作共识.md`（`.gitignore` 放行），根 `AGENTS.md` §4.14 新增「交互骨架」一条指向它。
-- 其他界面对照共识的首轮审查（只审不改）：`docs/reports/reviews/2026-09-24-UI共识对照审查.md`，4 条已核 P1 登记为 CR-2026-09-24-001…004（同日已全部修复，见上一节「UI 共识全量修复」）。
-- 证据级别 L1 + L2；**未实机**。实机清单见 `docs/design/遗种巢UI交互重排_2026-09-24.md` 第 7 节。
-
-## 2026-09-24 续接人工复查与鸭王杯 F3 认证收尾（COMPAT / SCHEMA+ / WIRE+ / OPERATIONAL）
-
-承接会话 `01a0ce08-0491-77b1-98a3-b0bbce929093`。普通新赛季、续赛及 Dev 构建均直接检查发布目录后选人；动态认证仅由 F3「玩法验收 → 鸭王杯逐项认证」显式启动，要求专用测试档且停在选人页。关闭 F3 后再释放选人页暂停；完成、失败、取消均回收诊断选手并恢复原页面，不重抽候选、不写赛季或认证缓存。复用 `ValidationCoroutineStack` 处理嵌套异常与取消，旧 owner 回调不能干扰新认证。自动验收改为普通入场和再次入场用例，同步覆盖清单。补修发布支持状态导致整备页漏掉口令说明，说明与候选列表共用兼容判据；取消认证不再误报通过。
-
-一并收齐上轮菜地横幅、遗种巢灯光与宠物容量、日报、天空岛招牌移除及鸭王杯交战/拍铃修复的代码、夹具和专题资料。菜地补丁新增的两处宿主取值按 Unity owner 归类，计数守卫与分类文档同步。
-
-验证（L1/L2）：全量守卫 663 PASS；最终补修后 167 项相关守卫 PASS。58 组隔离回归全部通过，其中 ModeHPlayerFlow 153 条、菜地横幅 76 条；新改守卫的稀疏副本反向验证转红、按字节恢复后转绿。Windows 正式版和 Dev 版编译成功，仅既有 RuntimeGate CS0649；14 个 Dev 专用标识在正式版缺席、Dev 版齐全。正式 DLL 已部署且 SHA-256 一致：`6377310021E1F3DC66D16620F5D1E1FB7B9980A94692C85436CE5F79D2B8FBAE`；72 个包部署哈希核对通过。Wiki 构建、80 项导航与 237 页链接检查通过（0 缺失、0 断锚）；额外图片总表检查发现本机已有 51 份图鉴源图尚无对应站点产物，当前页面引用检查无缺失，本轮未扩展站点图库。
-
-环境说明：使用自带 Pillow 的 bundled Python；本机仅 .NET 10，夹具以 `DOTNET_ROLL_FORWARD=Major` 运行，分配测量关闭分层编译；三组官方绑定夹具显式指定实际 Harmony 路径后通过，未放宽断言。日志及聚合结果在 `Build/thread-resume-20260924/`。无 L3、未启动游戏或读写玩家存档；复测操作与看图清单见 `docs/reports/testing/20260924会话续接与提交记录.md`，其余六项沿用 `20260923人工复查续修记录.md`。
 
 ## 2026-09-23 全 Mod UI / 交互 / 特效「塑料感」审查与修复（COMPAT / OPERATIONAL，少量 WIRE+）
 

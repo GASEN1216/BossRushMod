@@ -4,6 +4,8 @@
 
 运行 `python tools/run_runtime_regressions.py --filter CoopInstalledApi`。
 
+2026-11-13：工坊 1.4.7 与作者正式版 1.4.8.1 使用三参数 `SceneNet.AuthorizeLocalSceneLoad` 和 `LocalSceneLoadPermit`。隔离回归执行新版原始授权、查询、清理、许可证方法与完整 Begin IL。普通结算沿原生许可。死亡 Base 分支只在当前房主 Begin 真正执行原生结算请求时续接，覆盖延迟继续、其他目标、旧房主／服务、拒绝的传送提交、换档、取消与卸载。原生已登记 `SpectatorForceEndRpc` 时断言 descriptor 原样保留，缺项和冲突由原有可变边界覆盖。更早工坊包使用旧授权形状与对应分支。可通过 `BOSSRUSH_COOP_WORKSHOP_PATH` 指向正式包解压目录，`BOSSRUSH_COOP_DEPENDENCY_PATH` 指向本机 LiteNetLib 目录。
+
 2026-10-18：整类 Transport 新增丧尸共享掉落租约辅助方法，SceneLoadLease 的 Item 宿主替身按官方组件继承补齐 gameObject，用于编译整个生产类；本子组不执行拾取业务，拾取/合堆/原生登记删除的完整执行边界见 `ZombieCoopDropClaims`。
 
 2026-10-15 C-01/C-03：完整生产 Transport 连续发送不同载荷，验证委托仅在绑定时构建、嵌套回调恢复外层载荷、发送异常清理和 Dispose；实际安装 API 的 BuildPayload 同步调用一次 writer 并保留精确字节。联网探测以可变反射对象覆盖缺失/重命名 singleton、角色与启动字段、getter 抛错和明确离线，角色无法判定时不能获得房主权限。C-02 另调用实际安装 ChatMessageRpc 的序列化器，并核对原生泛型 SendRpc 的 by-ref 签名；真正聊天发送走生产反射方法、以记录 sink 隔离原生网络。正常玩家存档与游戏进程均未访问，聊天实际可见性仍须 L3。

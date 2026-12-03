@@ -66,7 +66,9 @@ def main():
     for signature in ("private sealed class GatherState", "private void OnCoopGatherState("):
         extra+=member(fieldcraft,signature)+"\n"
     extra+="}\n"
-    extra+="internal static partial class SkyIslandSceneReferenceBridge {\n"+member((sky/"SkyIslandSceneReferenceBridge.cs").read_text(encoding="utf-8-sig"),"private static void CoopArrivalPrefix(")+"}\n"
+    raid_bridge=ROOT/"Utilities/RaidScenes/ModRaidSceneBridge.cs"
+    extra+="internal static partial class SkyIslandSceneReferenceBridge {\n"+member((sky/"SkyIslandSceneReferenceBridge.cs").read_text(encoding="utf-8-sig"),"private static void PrepareCoopArrival(")+"}\n"
+    extra+="internal static partial class ModRaidSceneBridge {\n"+member(raid_bridge.read_text(encoding="utf-8-sig"),"private static void CoopArrivalPrefix(")+"}\n"
     moves=(sky/"SkyIslandChampionMoves.cs").read_text(encoding="utf-8-sig")
     bell=moves[moves.index("internal sealed class SkyIslandBellEngineMoves"):]
     extra+="internal sealed partial class SkyIslandBellEngineMoves {\n"
@@ -87,7 +89,7 @@ def main():
     world_production=OUT/"WorldProduction.cs"
     world_production.write_text(extra,encoding="utf-8")
     codec_sources=[ROOT/name for name in ("Common/Coop/BossRushCoopJson.cs","Common/Data/BossRushJsonValue.cs","Utilities/SimpleJsonHelper.cs")]
-    world_sources=[fieldcraft_path]+[sky/name for name in ("SkyIslandCoopRuntime.cs","SkyIslandCoopWorldEffects.cs","SkyIslandBossProps.cs","SkyIslandSessionCoop.cs","SkyIslandSceneReferenceBridge.cs","SkyIslandChampionMoves.cs","SkyIslandBossRules.cs","SkyIslandRewardCrate.cs")]+codec_sources
+    world_sources=[fieldcraft_path,raid_bridge]+[sky/name for name in ("SkyIslandCoopRuntime.cs","SkyIslandCoopWorldEffects.cs","SkyIslandBossProps.cs","SkyIslandSessionCoop.cs","SkyIslandSceneReferenceBridge.cs","SkyIslandChampionMoves.cs","SkyIslandBossRules.cs","SkyIslandRewardCrate.cs")]+codec_sources
     (OUT/"production-sha256.json").write_text(json.dumps({str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in world_sources},indent=2),encoding="utf-8")
     sources = [HERE / "Stubs.cs", HERE / "Program.cs", HERE/"WorldStubs.cs", HERE/"WorldRegression.cs", HERE/"SceneProjection.cs", production,world_production,sky/"SkyIslandCoopRuntime.cs"]+codec_sources
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>'

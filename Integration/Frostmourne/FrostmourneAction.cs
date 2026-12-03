@@ -53,6 +53,7 @@ namespace BossRush
         private bool coopSummonRejected;
         private int coopSummonAttempt;
         private bool spawningComplete;
+        private bool keepPendingSpawnOnStop;
         private int activeSpawnRequestId;
 
         // 缓存的僵尸预设
@@ -100,6 +101,7 @@ namespace BossRush
             spawningStarted = false;
             spawningComplete = false;
             coopSummonRejected = false; coopSummonAttempt++;
+            keepPendingSpawnOnStop = false;
             return true;
         }
 
@@ -116,15 +118,30 @@ namespace BossRush
 
             if (spawningComplete || actionElapsedTime >= FrostmourneConfig.TotalActionDuration)
             {
+                // 动作收势不取消尚在加载的召唤；离手、死亡与场景门仍会拒绝过期结果。
+                keepPendingSpawnOnStop = !spawningComplete;
                 StopAction();
             }
+        }
+
+        protected override void OnAbilityStop()
+        {
+            if (!keepPendingSpawnOnStop) CancelPendingSummons();
+            keepPendingSpawnOnStop = false;
+        }
+
+        internal void CancelPendingSummons()
+        {
+            activeSpawnRequestId++;
+            spawningStarted = false;
+            spawningComplete = false;
+            keepPendingSpawnOnStop = false;
         }
 
         private void OnDestroy()
         {
             coopSummonAttempt++;
-            activeSpawnRequestId++;
-            spawningStarted = false;
+            CancelPendingSummons();
         }
 
         /// <summary>
@@ -388,6 +405,9 @@ namespace BossRush
                 return false;
             }
 
+            if (SceneLoader.IsSceneLoading || !ModBehaviour.CanRunGameplayRuntimeCached()
+                || !FrostmourneAbilityManager.IsHoldingFrostmourne(player)) return false;
+
             return UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex == relatedScene;
         }
 
@@ -533,21 +553,6 @@ namespace BossRush
             return true;
         }
 
-        /// <summary>
-        /// 获取当前仍然存活的召唤亡灵数量
-        /// </summary>
-        internal static int GetActiveSummonedZombieCount()
-        {
-            if (BossRushCoop.IsClient) return BossRushCoopContentRuntimeModule.LocalSummonCount(2);
-            CleanupDeadZombies();
-            CharacterMainControl player = CharacterMainControl.Main;
-            if (player != null)
-            {
-                RefreshSummonedZombieFollowerSlots(player);
-            }
-            return GetCountForOwner(player);
-        }
-
         internal static bool IsSummonCapReached()
         {
             return GetActiveSummonedZombieCount() >= FrostmourneConfig.SummonCount;
@@ -674,18 +679,6 @@ namespace BossRush
         {
             CleanupAllSummonedZombies();
             ResetPresetCache();
-        }
-        internal static int GetCountForOwner(CharacterMainControl player)
-        {
-            BossRushCoopContentRuntimeModule.PruneSummonOwners();
-            CleanupDeadZombies();
-            int count = 0;
-            foreach (CharacterMainControl zombie in summonedZombies)
-            {
-                CharacterMainControl summoner;
-                if (summonOwners.TryGetValue(zombie, out summoner) && summoner == player && BossRushCoopContentRuntimeModule.IsSummonOwnedBy(zombie, player)) count++;
-            }
-            return count;
         }
     }
 

@@ -8,6 +8,7 @@ namespace UnityEngine {
  public class MonoBehaviour:Object {public GameObject gameObject;}
  public class GameObject:Object {public List<MonoBehaviour> Components=new List<MonoBehaviour>();public T AddComponent<T>() where T:MonoBehaviour{var value=(T)Activator.CreateInstance(typeof(T),true);value.gameObject=this;Components.Add(value);return value;}public Item Item;public bool activeSelf=true;public Transform transform;public GameObject(string name=""){transform=new Transform(this);}public void SetActive(bool value){activeSelf=value;} }
  public class Transform {public GameObject Owner;public Transform Parent;public List<Transform> Children=new List<Transform>();public Transform(GameObject go){Owner=go;}public void SetParent(Transform parent,bool world=false){if(Parent!=null)Parent.Children.Remove(this);Parent=parent;if(parent!=null)parent.Children.Add(this);} }
+ public static class Time { public static int frameCount; }
 }
 namespace Duckov.Utilities { public class CustomData {public string Key;public string Text;public int Value;public bool IsCount;public CustomData(){}public CustomData(string key,string text){Key=key;Text=text;}public CustomData(string key,int value){Key=key;Value=value;IsCount=true;}public string GetString(){return Text;}public int GetInt(){return Value;}public void SetInt(int v){Value=v;} } }
 namespace ItemStatsSystem {
@@ -20,7 +21,27 @@ namespace ItemStatsSystem.Data {
 public sealed class CharacterMainControl {public static CharacterMainControl Main;public Item CharacterItem=new Item(){Inventory=new Inventory()};}
 public static class PlayerStorage {public static Inventory Inventory;}
 public sealed class PlayerStorageBuffer {public static PlayerStorageBuffer Instance;public static List<ItemTreeData> Buffer=new List<ItemTreeData>();public static bool FailSave;public static void SaveBuffer(){if(FailSave)throw new InvalidOperationException("buffer save failure");Saves.SavesSystem.AssetWrites++;}}
-namespace Saves {public static class SavesSystem {public static int CurrentSlot=1,AssetWrites,PhysicalWrites;public static bool IsSaving,FailPhysical;public static string Key="snapshot",PhysicalKey="snapshot";public static T Load<T>(string key){return (T)(object)Key;}public static void Save<T>(string key,T value){Key=(string)(object)value;}public static void SaveFile(bool flag){if(FailPhysical)throw new Exception("physical failure");PhysicalKey=Key;PhysicalWrites++;}}}
+namespace Saves
+{
+    public static class SavesSystem
+    {
+        public static int CurrentSlot = 1, AssetWrites, PhysicalWrites;
+        private static bool saving;
+        public static bool IsSaving { get { return saving; } set { saving = value; } }
+        public static bool FailPhysical;
+        public static string Key = "snapshot", PhysicalKey = "snapshot";
+        public static T Load<T>(string key) { return (T)(object)Key; }
+        public static void Save<T>(string key, T value) { Key = (string)(object)value; }
+        public static void SaveFile(bool flag)
+        {
+            saving = true;
+            if (FailPhysical) throw new InvalidOperationException("physical failure");
+            PhysicalKey = Key;
+            PhysicalWrites++;
+            saving = false;
+        }
+    }
+}
 namespace BossRush {
  public static class ModBehaviour {public static void DevLog(string message){} }
  public static class BossRushCoop {public static string LocalAssetId="asset-a";}
@@ -55,7 +76,7 @@ namespace BossRush {
    Reset();Capture();container=new Item(42){Inventory=new Inventory()};child=new Item(99);container.Inventory.AddAt(child,0);CharacterMainControl.Main.CharacterItem.Inventory.AddAt(container,0);Check(!probe.Restore()&&!container.Destroyed&&!child.Destroyed,"test container with unrelated child remains pending rather than deleting child");
    Reset();original=new Item(42);PlayerStorage.Inventory.AddAt(original,2);Capture();PlayerStorageBuffer.FailSave=true;Check(!probe.Restore(true)&&Saves.SavesSystem.Key=="snapshot","buffer asset save failure preserves recovery key");PlayerStorageBuffer.FailSave=false;Check(probe.Restore(true)&&ReferenceEquals(PlayerStorage.Inventory.Content[2],original),"retry after asset save failure is idempotent");
    Reset();original=new Item(42);original.SetString(AutotestOriginalKey,"prior-private-marker");CharacterMainControl.Main.CharacterItem.Inventory.AddAt(original,2);Capture();Check(probe.Restore(true)&&original.GetString(AutotestOriginalKey)=="prior-private-marker","successful commit restores original private marker value with key clear");
-   Reset();original=new Item(42);CharacterMainControl.Main.CharacterItem.Inventory.AddAt(original,2);Capture();Saves.SavesSystem.FailPhysical=true;Check(!probe.Restore(true)&&Saves.SavesSystem.Key=="snapshot"&&Saves.SavesSystem.PhysicalKey=="snapshot"&&original.GetString(AutotestOriginalKey)==Snapshot.Originals[0].Token,"physical commit failure restores pending cached key and exact original token");Saves.SavesSystem.FailPhysical=false;Check(probe.Restore(true)&&original.GetString(AutotestOriginalKey)==null,"retry commits without leaving any added private marker on original");
+   Reset();original=new Item(42);CharacterMainControl.Main.CharacterItem.Inventory.AddAt(original,2);Capture();Saves.SavesSystem.FailPhysical=true;Check(!probe.Restore(true)&&!Saves.SavesSystem.IsSaving&&Saves.SavesSystem.Key=="snapshot"&&Saves.SavesSystem.PhysicalKey=="snapshot"&&original.GetString(AutotestOriginalKey)==Snapshot.Originals[0].Token,"physical commit failure restores pending cached key and exact original token");Saves.SavesSystem.FailPhysical=false;Check(probe.Restore(true)&&original.GetString(AutotestOriginalKey)==null,"retry commits without leaving any added private marker on original");
    Reset();Capture();b=new Item(42);PlayerStorageBuffer.Buffer.Add(ItemTreeData.FromItem(b));CharacterMainControl.Main.CharacterItem.Inventory=null;Check(!probe.Restore()&&PlayerStorageBuffer.Buffer.Count==1&&Saves.SavesSystem.Key=="snapshot","unreadable pack stops before reclaiming even newly buffered items");
    Reset();original=new Item(42);CharacterMainControl.Main.CharacterItem.Inventory.AddAt(original,0);Capture();Crash();ItemTreeData.Delay=true;Check(!probe.Restore(),"delayed native factory leaves pending recovery");var pendingTree=BossRushCoopJson.FromJson<ItemTreeData>(Snapshot.Originals[0].TreeJson);var copy=ItemTreeData.Load(pendingTree,pendingTree.RootData);Saves.SavesSystem.CurrentSlot=2;ItemTreeData.Pending.SetResult(copy);Check(copy.Destroyed&&Saves.SavesSystem.Key=="snapshot","late factory continuation after slot change destroys only newly created copy and preserves backup");
    Reset();original=new Item(42);CharacterMainControl.Main.CharacterItem.Inventory.AddAt(original,0);Capture();Crash();ItemTreeData.Delay=true;Check(!probe.Restore(),"body-change factory starts pending");pendingTree=BossRushCoopJson.FromJson<ItemTreeData>(Snapshot.Originals[0].TreeJson);copy=ItemTreeData.Load(pendingTree,pendingTree.RootData);UnityEngine.Object.Destroy(CharacterMainControl.Main.CharacterItem.gameObject);CharacterMainControl.Main=new CharacterMainControl();ItemTreeData.Pending.SetResult(copy);Check(copy.Destroyed&&CharacterMainControl.Main.CharacterItem.Inventory.Content.Count==0,"destroyed old body blocks late factory copy from new body");

@@ -321,13 +321,13 @@ namespace BossRush
                 pendingEntryFlowSource == BossRushEntryFlowSource.MapSelectionUi;
         }
 
-        internal static bool HasCoopOwnedMapTarget(string sceneId)
+        internal static bool HasCoopOwnedMapTarget(string sceneId, int? beaconIndex = null)
         {
             foreach (GameObject obj in bossRushEntryObjects)
             {
                 if (obj == null || !obj.activeInHierarchy) continue;
                 var entry = obj.GetComponent<MapSelectionEntry>();
-                if (entry != null && entry.SceneID == sceneId
+                if (entry != null && entry.SceneID == sceneId && (!beaconIndex.HasValue || entry.BeaconIndex == beaconIndex.Value)
                     && obj.GetComponent<BossRushMapEntryClickHandler>() != null) return true;
             }
             return false;

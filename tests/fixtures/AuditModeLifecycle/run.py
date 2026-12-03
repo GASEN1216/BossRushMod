@@ -385,7 +385,7 @@ public partial class ModBehaviour {
 execute('runonly_cleanup',[HERE/'RunOnlyCleanup.cs',ROOT/'Utilities/RunScopedRegistry.cs'],run_only)
 extraction_module=ROOT/'ZombieMode/ZombieModeRuntimeModule_Extraction.cs'
 extraction_methods='\n'.join(member(extraction_module,m) for m in [
-    'private void CompleteZombieModeExtractionSuccess(int runId)',
+    'private bool CompleteZombieModeExtractionSuccess(int runId)',
     'private bool SettleZombieModeExtractionCashShell()',
     'private bool TryDispatchZombieModeExtractionSuccess(CountDownArea area)',
 ])
@@ -421,7 +421,8 @@ internal sealed class CoopZombiePersonal { internal int Run, Amount; internal st
 internal static class L10n { internal static string T(string value) { return value; } internal static string T(string chinese, string english) { return chinese; } }
 internal static class NotificationText { internal static void Push(string value) { ExtractionTrace.Events.Add("notification:" + value); } }
 internal static class EconomyManager {
- internal static bool Result; internal static bool Add(long amount) { ExtractionTrace.Events.Add("payout:" + amount); return Result; }
+ internal static long Money;
+ internal static bool Result; internal static bool Add(long amount) { ExtractionTrace.Events.Add("payout:" + amount); if (Result) Money += amount; return Result; }
 }
 public partial class ModBehaviour {
  internal void NotifyCampaignZombieExtracted() { ExtractionTrace.Events.Add("campaign"); }
@@ -548,9 +549,23 @@ custody=raw[start:end].split('\n',1)[1]
 buffer_methods='\n'.join(member(f3,m) for m in ['private static bool TryReclaimAutotestItems(', 'private bool ClearAutotestSnapshotKey()', 'private static string ReclaimAutotestItems(', 'private static int RemoveOwnedItems(', 'private static int RemoveFromBuffer(', 'private static int RemoveFromInventory('])
 buffer_methods+='\n'+'\n'.join(member(readonly,m) for m in ['private static int CountOwnedItems(', 'private static int CountBufferedItems(', 'private static int CountInInventory('])
 receipt=type_block(ROOT/'DebugAndTools/F3GameplayValidationAutotestModels.cs','internal sealed class F3AutotestItemReceipt')
-execute('autotest_buffer',[HERE/'AutotestBuffer.cs',ROOT/'Common/Coop/BossRushCoopJson.cs',ROOT/'Common/Data/BossRushJsonValue.cs',ROOT/'Utilities/SimpleJsonHelper.cs'],
+execute('autotest_buffer',[HERE/'AutotestBuffer.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs',ROOT/'Common/Coop/BossRushCoopJson.cs',ROOT/'Common/Data/BossRushJsonValue.cs',ROOT/'Utilities/SimpleJsonHelper.cs'],
         'using System; using System.Collections.Generic; using Saves; using ItemStatsSystem; using ItemStatsSystem.Data; using UnityEngine; using F3GameplayValidationRunner = BossRush.BufferRestoreProbe; namespace BossRush {'+receipt+' public partial class BufferRestoreProbe {'+buffer_methods+'\n'+custody+'}}')
 
+f3_save_methods='\n'.join(member(ROOT/path,signature) for path,signature in [
+    ('DebugAndTools/F3GameplayValidationRunner.cs','internal static bool TryMarkCurrentSlot('),
+    ('DebugAndTools/F3GameplayValidationRunner.cs','private bool ValidateFinalSaveReadback('),
+    ('DebugAndTools/F3GameplayValidationRunner.cs','private bool WriteRunMarker('),
+    ('DebugAndTools/F3GameplayValidationRunner.cs','private static void ClearRunMarker('),
+    ('DebugAndTools/F3GameplayValidationAutotestStory.cs','private bool TakeAutotestSnapshotCore('),
+    ('DebugAndTools/F3GameplayValidationAutotestStory.cs','private bool ClearAutotestSnapshotKey('),
+    ('DebugAndTools/F3GameplayValidationEconomy.cs','private bool ValidateCodexPersistenceReadback('),
+])
+daily_save_method=member(ROOT/'DebugAndTools/F3GameplayValidationPersistence.cs','internal bool ValidateDailyReportRollback(')
+save_generated='using System; using Saves; using UnityEngine; using Duckov.Economy; using SodaCraft.Localizations; namespace BossRush {'
+save_generated+='internal sealed partial class F3GameplayValidationRunner {'+f3_save_methods+'}'
+save_generated+='public partial class ModBehaviour {'+daily_save_method+'}}'
+execute('f3_save_latch',[HERE/'F3SaveLatch.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs'],save_generated)
 import json
 (OUT/'sources.json').write_text(json.dumps(hashes,indent=2),encoding='utf-8')
 print('PASS AuditModeLifecycle production-linked regressions')

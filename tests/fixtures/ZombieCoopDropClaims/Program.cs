@@ -179,6 +179,12 @@ internal static class Program
                 "partial commit replaces the old native drop with exactly one marked 2-unit remainder snapshot, host="+hostTakesFirst);
             Check(host.NativeDrops.Count==1&&first.NativeDrops.Count==1&&second.NativeDrops.Count==1&&host.NativeDropRegistrations>0,
                 "complete native Server_RegisterLocalDrop publishes one remaining world entry on every peer, host="+hostTakesFirst);
+#if NATIVE_DROP_REGISTRATION
+            Check(host.NativeSpawnPackets.Count==1,"new native registration emits exactly one remainder packet, host="+hostTakesFirst);
+            var spawn=host.NativeSpawnPackets[0];
+            Check(spawn.CreateRigidbody&&!spawn.PickupThrowable&&spawn.Velocity.x==0f&&spawn.Velocity.y==0f&&spawn.Velocity.z==0f,
+                "ordinary Drop keeps rigidbody and carries native non-throwable, zero-velocity defaults, host="+hostTakesFirst);
+#endif
             Check(items[1].ActiveAgent==null&&items[2].ActiveAgent==null,"actual old-ID Client_HandleDespawn retires original guest pickup agents before the new shared drop, host="+hostTakesFirst);
             var remainder=second.SpawnedItems[0];Pickup(second,remainder);BossRushCoop.Flush();
             Check(Added(second)==1&&second.Body.CharacterItem.Inventory.Quantity==2&&winner.Body.CharacterItem.Inventory.Quantity+second.Body.CharacterItem.Inventory.Quantity==12,

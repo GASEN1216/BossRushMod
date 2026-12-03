@@ -4365,3 +4365,259 @@ Mode G 本轮收尾补证（2026-09-18）：最终专项守卫37 PASS、生产�
 
 最终全量守卫 649 PASS / 0 FAIL，隔离回归 52 PASS / 0 FAIL，Windows 960 源正式编译成功；D 盘正式目标 72 包三端一致且实际判包通过，531 个部署文件一致，14 个 Dev 标识缺席。未启动游戏或访问玩家存档。证据目录 `Build/manual-fix-20260922/`。下面保留的审计复现与 Open 状态是修复前快照；本表是这些 ID 的最新状态。
 
+
+<!-- BEGIN UI VFX BOSS DESIGN REVIEW 2026-09-27 -->
+
+## 2026-09-27 UI / 特效 / Boss 设计审核（Fixed / L1+L2，L3 待实机）
+
+只读审核三路（UI 与波次遮挡、特效塑料感、Boss 技能机制），随后按 owner「全部修复」实施。UI 与波次提示未见遮挡或塑料感高危项（横幅走官方 `NotificationText` 队列，实际屏幕位置待实机）；特效已普遍三段式。确认并修复：
+
+| ID | 严重程度 / 兼容性 | 问题 | 状态 |
+| --- | --- | --- | --- |
+| UVB-2026-09-27-01 | 高 / COMPAT | 龙王技能弹、冲锋、撞击，龙裔冲撞直接 `Hurt` 不看 `Dashing`，与官方子弹/爆炸/近战的翻滚豁免不一致 | Fixed：`Utilities/BossSkillDamageRules.cs` 统一瞬发豁免；持续地面区域按官方 `ZoneDamage` 不豁免 |
+| UVB-2026-09-27-02 | 高 / COMPAT | 幽灵女巫（冠军之影同源）主力招式零硬直、固定轮播、P3 残喘突袭与侧翼压制同码、两组技能只有配置 | Fixed：三招收招硬直、战术包袋随机不连出、残喘重斩追击、删死配置、起手音 |
+| UVB-2026-09-27-03 | 中 / COMPAT | 冠军之影 1.6 倍与全局 Boss 倍率不作用于自制技能伤害；龙裔二阶段覆盖掉全局倍率 | Fixed：按「当前 Stat / 刷怪基线」放大；龙裔二阶段乘法保留 |
+| UVB-2026-09-27-04 | 中 / COMPAT | 龙王大招预警期间常规扫射不停、虚影枪末线 0.1 s、二段冲锋无预警 | Fixed：预警类大招停火、末线 ≥0.4 s、二段 0.3 s 倒计时光圈 |
+| UVB-2026-09-27-05 | 中 / COMPAT | 龙裔「火箭弹」无弹体无预警、在玩家脚下瞬间结算；二阶段冲刺无起手 | Fixed：锁点 + 贴地预警 0.8 s + 落点爆炸（1.6 m/10 伤）；冲刺 0.3 s 扬尘起手 |
+| UVB-2026-09-27-06 | 中 / COMPAT | 丧尸 Hunter 冲刺起手 0.3 s；同场多 Boss 技能无全局节流 | Fixed：0.45 s；`BossSkillGlobalSpacingSeconds` 错开起手（Boss 数量与奖励不变，未封顶以免改经济） |
+| UVB-2026-09-27-07 | 低 / COMPAT | 焚皇戟火焰单色覆盖、丧尸支援弹无辨识、龙王冲击波单色、成就灰阶字面量色 | Fixed：三段渐变/金红色相、主题色拖尾、色相推进、`BossRushUIColors.Disabled` |
+
+未改：ModeH 危险按钮（B-04）核实已在 `fe122a36` 修复；Storm 脉冲圈登记 `TelegraphRingNames` 需搬常量并改三处结构守卫，而 Storm 逃圈速度已有 `SkyIslandStormEchoEscapePropertyTest` 保护，不做。
+
+<!-- END UI VFX BOSS DESIGN REVIEW 2026-09-27 -->
+
+## 2026-09-27 模块解耦独立审计修复（L1/L2 已闭环）
+
+基点 `f90d6a5d` 的七项确认问题已修复；拉取前 699 守卫、99 隔离回归、Windows 正式/Dev 构建全部通过。随后合并远端的终态验证另见 [完整修复与合并记录](architecture/MIGRATION_REPAIR_20260927.md)，不能以此前结果替代合并后验证。
+
+| ID | 严重度 / 分类 | 修复与证据 |
+| --- | --- | --- |
+| CR-2026-09-27-001 | P1 / COMPAT | D/E/F owner 先失效会话后清本局；E 预热 child、F 0.25 秒待销毁对象均回收；真实销毁/退出 103 断言及强反向。 |
+| CR-2026-09-27-002 | P1 / COMPAT | 真实 E/F gate 拒绝销毁 owner，商人异常判据失败关闭；商人与共享敌人迟到结果回归及反向通过。 |
+| CR-2026-09-27-003 | P1 / OPERATIONAL | 聚合器只执行本次 build 的 TargetPath；保留旧 DLL 的真实保存屏障破坏命中预期失败，恢复后绿。 |
+| CR-2026-09-27-004 | P2 / COMPAT | ReferenceEquals 活动宿主门阻止未装配重复实例清全局；真实 Awake/OnDestroy/dispatcher 及 3 个反向。 |
+| CR-2026-09-27-005 | P2 / SAFE | 静态缓存守卫只读正式清单并追真实 OnDestroy 调用图；28 用例与 4 个含旧 tmp 的强反向。 |
+| CR-2026-09-27-006 | P2 / COMPAT | Arena 私有时钟和窄动作，套装/装备/NPC 独立 owner 清理；39 项生产路径检查、11 个强反向。 |
+| CR-2026-09-27-007 | P2 / SAFE | 两篇当前天空岛专题改为真实正式路径，核对目标存在。 |
+
+文件位置、触发、影响、源哈希、各夹具替身边界及剩余 L3 在完整记录。实机仍为 MANUAL_PENDING，未将构建或隔离回归写成游戏内已生效。
+
+## 2026-09-30 天空岛整体生产审查（2026-10-01 全部 Fixed，L2；实机待验）
+
+当前候选未达到整体生产标准；确认 3 项 P1、8 项 P2，完整触发、源码证据、隔离反例、各方面判断和 PROD-SKY-01～09 实机清单见 [整体生产审查](docs/reports/sky-island/2026-09-30-天空岛整体生产标准审查.md)。没有修改生产代码、启动游戏或访问玩家存档，不沿用旧版本实机绿项。
+
+- CR-2026-09-30-002（P1 / Fixed 2026-10-01 / L2）：返回主菜单被按成功返航结算。修：`SkyIslandSessionDeparture.KeepsRaidHeldRecords` 只认撤离与倒下、去向是主菜单不留；`ReleaseReviewNpcAndDepartureGuard`。
+- CR-2026-09-30-003（P1 / Fixed 2026-10-01 / L2）：死亡保存和永久记录结算之间存在丢失窗口。修：`OnPlayerDied` 与撤离同口径 `SettleRaidHeld(true)` 再 `Tick(true)`；官方死亡处理先存档，这里紧接着立即写盘，不再等岛场景卸载。
+- CR-2026-09-30-004（P1 / Fixed 2026-10-01 / L2）：折翎和无声钟守的配偶跟随缺少移动组件。修：永久 NPC 一律挂 `DuckNpcMovement`，`StayHomeUnlessFollowing` 让按人设站定的平时不溜达、婚后跟随照走。
+- CR-2026-09-30-005（P2 / Fixed 2026-10-01 / L1→L2）：撤离提前剧情保存缺少同批角色资产快照。修：`SkyIslandStoryService` 在 `SettleRaidHeld(true)` 后记下出击角色，`CollectSnapshot` 写剧情前照官方 `SaveMainCharacter` 同批存背包与血量。
+- CR-2026-09-30-006（P2 / Fixed 2026-10-01 / L1→L2）：六位居民婚后恢复跳过每日好感衰减。修：`PermanentDuckNpcModule.ForceSpawnAtAsync` 复核后补 `ApplyDailyDecayOnSpawn`（口径同护士 / 哥布林）。
+- CR-2026-09-30-007（P2 / Fixed 2026-10-01 / L1→L2）：官方加载异常后的全局忙标志阻断返航恢复。修：`SkyIslandRaidLease.ReleaseStuckOfficialLoadingFlag`（只在租约自己那次加载抛异常后反射放下 `IsSceneLoading`，已登记 contracts §7）。
+- CR-2026-09-30-008（P2 / Fixed 2026-10-01 / L1/L2→L2）：帧时间采样漏掉跨越窗口终点的长帧。修：`SamplePerformanceWindow` 改为先 yield 再取样再判到点，跨终点长帧计入。
+- CR-2026-09-30-009（P2 / Fixed 2026-10-01 / L1→L2）：已经显示的机制警示在隐藏 HUD 后恢复为过期提示。修：`SkyIslandCaptionQueue.ShowingWarningExpired` + HUD 开播记入队时刻，过期即收。
+- CR-2026-09-30-010（P2 / Fixed 2026-10-01 / L1/L2→L2）：自动验收总状态没有纳入主套件和岛内套件红项。修：`RunStatus` 并入套件 FAIL。
+- CR-2026-09-30-011（P2 / Fixed 2026-10-01 / L2→L2）：规范 Shader 检查命令使用失效的游戏路径。修：`verify_sky_island_bundle_shaders.py` 先认 GAME_PATH、再按编译脚本候选表探测，找不到判 FAIL。
+- CR-2026-09-30-012（P2 / Fixed 2026-10-01 / L1→L2）：发声体先销毁时氛围循环音失去停止入口，尚未证明实际声音残留。修：`SkyIslandAmbience` 记住 AudioObject 引用停音，发声体销毁时每帧补停（实际残留仍需实机听）。
+
+2026-09-30 天空岛模型碰撞修复（COMPAT / SCHEMA+ / L1+L2）：建筑占位被误裁成实体地面洞、硬物缺碰撞与名义包围盒误挡、救援以标记高度代替命中地面均已修复，验证和 COLL-01～06 清单见 [交付报告](docs/reports/sky-island/2026-09-30-天空岛模型碰撞修复与交付.md)。复审 CR-2026-09-30-001（P2 / OPERATIONAL）：导航指纹未包含桥梁硬面，也不检测新增硬物；Fixed：生产 apply_navigation 重新枚举当前硬物集合，指纹包含桥梁；11 项执行反例、两个恢复旧逻辑的内存变异和真实 Blender 来源校验通过。切片输入与导航几何未改，完整来源绑定后 raid 包再次 PhysX PASS。
+
+更早的完整记录见 `archive/`；近期已闭环的大篇幅审计正文也按月份存档，当前文件保留索引与未闭环条目。
+
+2026-09-29 天空岛发布前复审（2 项 Fixed / COMPAT），[完整证据与验收清单](docs/reports/sky-island/2026-09-29-天空岛发布前代码审查.md)：CR-2026-09-29-101（P1）修复官方“点击继续”等待被 120 秒场景超时误判；CR-2026-09-29-102（P2）补回装备特殊效果的岛内范围说明。证据止于 L1/L2，L3 待验；没有将历史实机结果沿用到当前候选。
+
+## 2026-09-28 天空岛全面审核与修复（8 项 Fixed / L1+L2，L3 待实机）
+
+原审计 2 项 P1、3 项 P2 已修复；两条战斗线索经实际 DLL/行为树与隔离反例确证，另修 F3 窗口完整性，共 8 项。原始触发见[审核快照](docs/reports/reviews/2026-09-28-天空岛全面代码审核.md)，最终实现、复用/性能边界和实机步骤见[修复验收报告](docs/reports/sky-island/2026-09-28-天空岛修复与生产验收.md)。
+
+| ID | 严重度 / 分类 / 状态 | 修复与证据 |
+| --- | --- | --- |
+| CR-2026-09-28-004 | P1 / COMPAT / Fixed | `SkyIslandWorldStoryRewards` 与 `SkyIslandStoryService.Begin/EndKeepsakeDelivery` 按实际缓冲回执提交，覆盖满包罗盘；冻结交付中采集，寄存实物/收据同批保存，独立快照义务在 typed pending 消费后继续驱动 Tick。Story/Delivery 回归覆盖重开、物理失败、换槽、只采集未写盘和限频重试；L3 见 FIX-SKY-01。 |
+| CR-2026-09-28-002 | P1 / COMPAT / Fixed | `SkyIslandItems.InjectLocalization` 同时注入 18 件物品名称与 `_Desc`，删除官方空 setter/只读属性的无效反射。真实注入入口中英回归及反向验证通过；L3 见 FIX-SKY-02。 |
+| CR-2026-09-28-001 | P2 / COMPAT / Fixed | `SkyIslandStoryService` 目标/摘要加入接纳快照身份缓存键，清场数组变化及时失效。两端守卫和中英回归通过，正常稳定状态 10000 次读取托管分配为 0 B；L3 见 FIX-SKY-03。 |
+| CR-2026-09-28-005 | P2 / COMPAT / Fixed | 信鸽/采集 Relabel 复用基类 ApplyInteractName；搜索点复用章节表和全局语言刷新，延迟 Start 不覆盖新语言。现存对象热切执行回归及反向通过；L3 见 FIX-SKY-02。 |
+| CR-2026-09-28-003 | P2 / COMPAT / Fixed | `SkyIslandSceneReferenceBridge.InjectLocalization` 接全局刷新，语言变化不重装桥。场景名称热切回归通过；L3 见 FIX-SKY-02。 |
+| CR-2026-09-28-006 | P2 / COMPAT / Fixed | 原 U-CB-01：实际黑板/行为树确认强制追踪覆盖敌对 NPC 目标。自动遭遇改用官方感知，手动挑战保留追踪，不新增全局扫描。真实生成入口与选敌逻辑回归/反向通过；专属招式仍按原玩家目标设计，L3 见 FIX-SKY-04。 |
+| CR-2026-09-28-007 | P2 / COMPAT + WIRE+ / Fixed | 原 U-CB-02：原官方方法在受控 9 目标场景只处理 8 个。新增 `SkyIslandExplosionBufferPatch` 临时借换 manager 缓冲，饱和增长、按重入深度复用，Finalizer 恢复原数组/Health列表/掩码，继续执行官方伤害循环。64 条真实 Harmony 隔离断言及反向通过；真实 PhysX/L3 见 FIX-SKY-04。 |
+| CR-2026-09-28-008 | P2 / COMPAT / Fixed | `SamplePerformanceWindow` 复用完整窗口判据，锁定场景、拒绝不足额样本，并在取消/Dispose 后关闭开窗时录制。63 条 F3 执行断言及反向通过；跨图或中断样本不更新有效基线，L3 见 PERF-SKY-01～03。 |
+
+终态：全量守卫 711/711、执行回归 109/109；1119 份 C# 的 Windows 正式/Dev 隔离构建 exit 0，正式 14 个 Dev 标识缺席、Dev 全部可检出。回归目标 net8.0 在本机 .NET 10.0.5 以 Major roll-forward 执行。没有部署、启动游戏或读写玩家存档，尚不能宣称生产实机验收完成或整岛无性能问题。
+
+
+
+<!-- BEGIN JEFF FRUIT REAUDIT 2026-09-27 -->
+
+## 2026-09-27 Jeff 任务与菜地果实链路复审（8 项 Fixed / L1+L2，L3 待验）
+
+结合 `鸭科夫源码/` 与本机官方 DLL 复审任务挂载与推进、收获到手、吃下变身三条链，重点补上一轮替身没有模拟的官方行为（`CanEditInventory`、雨天元素系数、`Garden.Load` 缺表分支）。完整依据、反驳 / 接受项与人工步骤见 [复审报告](docs/reports/reviews/2026-09-27-Jeff任务与果实复审.md)。编号 301 起。
+
+| ID | 等级 / 分类 | 确认问题与修复 | 验证 / 状态 |
+| --- | --- | --- | --- |
+| CR-2026-09-27-301 | P1 / COMPAT | 引导一条接一条，第 5 条「天空岛装备」无前置，未做完 Jeff 序章的档卡死后面九条。`GuidePrerequisiteMet` 加 `SkyIslandPreludeFlow.CanUseRoute`，前置未到跳过。 | Fixed / L2。JeffQuestFlow 新档走完其余 11 条；反向探针转红。 |
+| CR-2026-09-27-302 | P2 / COMPAT / WIRE+ | 吃果实时 `CA_UseItem` 在跑，官方 `SetCharacterModel` 把 `holdWeaponBeforeUse` 清成 -1，`OnStop` 切近战（无近战则空手）。换模前后写回官方字段。 | Fixed / L2。三果实 × 三种吃前武器；DLL 契约核对字段与调用顺序。 |
+| CR-2026-09-27-303 | P2 / COMPAT | 到期时正在近战 / 冲刺 / 交互 / 用道具，换回模型会连手持武器一起销毁。改为等动作结束再恢复，最多 3 秒。 | Fixed / L2。等待、放行、卡死强制恢复；探针转红。 |
+| CR-2026-09-27-304 | P2 / COMPAT / WIRE+ | 官方雨天对火焰系数再减 0.15 不截断，乘 0 的火免变成火伤回血且越过上限。雨天补排在乘算之后的 `Add +0.15`。 | Fixed / L2。夹具 Stat 按官方 Order 重写；探针得 -0.15 转红。 |
+| CR-2026-09-27-305 | P2 / COMPAT / WIRE+ | 作物表注入晚于 `Garden.Load` 时，未初始化 Crop 带默认 Data 进字典，下次存档抹掉 Mod 作物。注入成功后对含空壳的 Garden 重读一次存档。 | Fixed / L2。早读→晚注入→恢复，健康菜地与模板不重读；探针转红。 |
+| CR-2026-09-27-306 | P3 / COMPAT | `AddDynamicEntry` 在官方物品表未就绪时返回 false，兜底注册却记成功。改为检查返回值、交给重试。 | Fixed / L2。探针转红。 |
+| CR-2026-09-27-307 | P3 / COMPAT | 官方接取后 Mod 事实写失败只打 DevLog（正式构建不存在），任务无声消失。改为给玩家原因，投影退回可接取页。 | Fixed / L2。失败提示、退回、重试。 |
+| CR-2026-09-27-308 | P3 / COMPAT | 官方作物不浇水不长，起步种子提示没说。补中英一句。 | Fixed / L1。 |
+
+反驳：切语言后种子名不跟随（已在 `InjectLocalization_Extra_Integration`）。接受：基地可食用（Wiki 设计）、额外攻击不出命中标记（`isFromBuffOrEffect` 设计）、护甲削减额外伤害（数值取舍）、换武器慢一帧与女巫持枪手势（待实机）。
+
+<!-- END JEFF FRUIT REAUDIT 2026-09-27 -->
+
+<!-- BEGIN JEFF FRUIT AUDIT 2026-09-26 -->
+
+## 2026-09-26 Jeff 任务与菜地果实链路（4 项 Fixed / L1+L2，L3 待验）
+
+结合官方反编译源与本机 DLL 审查 24 个任务 ID（Jeff 21、岛上 3）、收获路线与三种变身。完整接线、验证边界和人工步骤见 [审查报告](docs/reports/reviews/2026-09-26-Jeff任务与果实生产审查.md)。编号 201 起区分同日并发专题。
+
+| ID | 等级 / 分类 | 确认问题与修复 | 验证 / 状态 |
+| --- | --- | --- | --- |
+| CR-2026-09-26-201 | P1 / COMPAT / WIRE+ | 官方食用二次 CanBeUsed 失败不进 OnUse，但 OnFinish 仍扣数量，旧补偿漏掉读条期间失效。果实专用前缀在扣量入口复查主玩家/场景/资格，原 OnUse 启动失败补偿保留。 | Fixed / L1+L2。真实前缀与服务覆盖三果实 1/20 堆叠、死亡/切图/停用/场景消失/已有变身；DLL 核对方法字段。 |
+| CR-2026-09-26-202 | P2 / COMPAT | 官方 OnAttackEvent 即使近战 StartAction 被拒也发，导致果实能力被无效输入触发。改订阅原 CA_Attack.OnAttack，保存同一 action 引用并退订。 | Fixed / L1+L2。成功近战有能力，无效输入无能力；恢复/生命周期回归通过。 |
+| CR-2026-09-26-203 | P2 / COMPAT | ReadyToDeliver 只表示局内目标结算，正文却给未建菜地/未摆战利品标“已达成”。基地正文仅认 baseFact，历史 Completed 由客户端传完成事实。 | Fixed / L1+L2。中英目标、缺设施拒交、补齐可交及历史不反转；交付门原本正确。 |
+| CR-2026-09-26-204 | P2 / COMPAT | 鸭王杯“看完一场”使用 IsMatchInProgress，刚开战就达成。只读 HasCompletedMatch 改查当前已有已结算/已归档战报。 | Fixed / L1+L2。真实属性提取执行，未结算拒绝，正常结算达成；不新增存档或改经济数值。 |
+
+没有把官方异步发货的理论异常当作已发生丢物。背包失败转仓、满仓转自提已核对实际 IL，物品数量/画面仍待 L3；不以隔离宿主替身冒充 Unity 或 Harmony 已生效。
+
+<!-- END JEFF FRUIT AUDIT 2026-09-26 -->
+
+<!-- BEGIN SKY RELEASE FINDINGS 2026-09-26 -->
+
+## 2026-09-26 天空岛发版审查（COMPAT / SAFE；修复完成，L3 待 owner）
+
+本轮按用户授权的正式玩家可达、六居民关系、内容承诺与战斗品质标准审查。详细证据与候选门禁见 [发版验收](docs/reports/sky-island/天空岛_发版验收_2026-09-26.md)，完整内容、NPC、Boss 矩阵链接在报告内。编号101起用于区分同日并发专题；本节只记有源码根因的缺口，不将未实机的观感推测记为确认缺陷。
+
+| ID | 等级 / 分类 | 已确认问题与修复 | 验证 / 状态 |
+| --- | --- | --- | --- |
+| CR-2026-09-26-101 | P1 / COMPAT | 本轮“六居民全关系”标准下，浮舟、眠苔、折翎、钟守是非永久蓝图；`AttachPermanent` 又只认晴禾/苇白，改配置后婚后恢复仍无法接航路。补四份现有关系配置与偏好，绑定按六人地标识别，复用原好感/礼物/婚姻/恢复。 | Fixed / L1+L2。六人数据、真实绑定点击及关系生命周期回归；逐人实机婚姻仍待验。 |
+| CR-2026-09-26-102 | P1 / COMPAT | 折翎显隐读取持久战败位，且 `HasStarted` 将旧 `Cleared` 当开战，旧战败档永久失去本人。新增局内 `WasStartedThisRaid` 查询，本趟战后休整、次趟恢复，保留旧选择与奖励事实；婚后/名册文本同步。 | Fixed / L1+L2。已保存Cleared与本趟Started回归；两守卫反向验证；旧档实际恢复待验。 |
+| CR-2026-09-26-103 | P2 / COMPAT | 噬风首战圈随追逐移动，固定半径/预警时长无法保证玩家后撤可离圈。首战/回响均锁风眼，圈、灯、伤害共用原点；保留原伤害、阶段及高输出压阶段。 | Fixed / L1+L2。StormEcho/Playability/逃圈属性、首战既有F3步骤扩展；正常负重实打待验。 |
+| CR-2026-09-26-104 | P2 / COMPAT | 圈工厂材质失败返回disabled但非null，控制器可无圈伤害；匠首部分圈生成失败仍炸全部预排落点。公共造圈拒disabled、噬风缺圈取消，星焰只结算成功有圈的对应点。 | Fixed / L1+L2。守卫与实际破坏红样本；资源实机不可见仍判不合格。 |
+| CR-2026-09-26-105 | P2 / COMPAT | 穗镰镰扫范围随追逐移动，泥地减速时玩家可能不断被重新卷入。起手固定圆心，复用BossAIController站定蓄力及恢复，伤害位置与预兆相同。 | Fixed / L1+L2。守卫固定伤害圆心破坏转红；实际暂停/恢复和泥中应对待验。 |
+| CR-2026-09-26-106 | P2 / COMPAT | 蚋笛翁被打断仅4.5秒冷却，比成功施法的9秒更快，正确打断反增加压力。打断改13.5秒，保留1秒/8伤打断门与成功9秒。 | Fixed / L1+L2。真实规则固定期望/上限判据；节奏取舍与回退见报告。 |
+| CR-2026-09-26-107 | P2 / COMPAT | 镜中客倒影给不透明角色材质写alpha，无法保证半透明。保留BakeMesh及贴图，复用共享Alpha材质和正确Tint，不复制Item、不改本体。 | Fixed / L1+L2。材质接线守卫与包读取；实际透明层次和遮挡须owner目检。 |
+| CR-2026-09-26-108 | P2 / COMPAT | Wiki承诺噬风/回响起大风，原WindLevel在白天栈道及十灯后只到微风。风暴且在栈道/桥时优先返回2，风核仍2→1，保留灯/香用途。 | Fixed / L1+L2。真实规则覆盖日夜/桥/栈道/十灯/风核及结束恢复；实机风级和寒意待验。 |
+| CR-2026-09-26-109 | P2 / COMPAT | 婚礼视频用Assembly.Location查资源，字节加载时为空而直接回退。改用已验证GetModPath，保留角色→通用→文字过场次序。 | Fixed / L1+正式编译。现有视频文件定位静态核对；未声称六位有专属视频。 |
+| CR-2026-09-26-110 | P3 / SAFE | Wiki新人“读坐标”与实体仪器交付不符、招引“半成”数值错、维修漏最低收费、噬风固定四次不符跨阈值行为、晴禾位置/天色切换描述不清。双语按生产事实修正，同时补全部六位关系说明。 | Fixed / L1+Wiki构建。原承诺/修正依据见内容矩阵，不靠删合理内容结案。 |
+| CR-2026-09-26-114 | P2 / COMPAT | 并发基础数值迁移后，属性从Forge移到克隆preset阶段，序章SpawnBoss遗漏新入口，正式必经守卫仍用旧底模属性。现于官方CreateCharacterAsync前按K3_Relay/0/Chief应用同一规则，保留实体仪器/掉帽/敌对与owner。 | Fixed / L1+L2。逐字抽取SpawnBoss，钉工厂调用时375生命、源preset不变与重刷不复利；相关守卫反向验证。 |
+| CR-2026-09-26-115 | P2 / SAFE | SKY_RESIDENTS以未婚外地registry实例豁免岛上缺席，且原只查组件不查能否进入菜单，可能假绿。现未婚必在岛，聊天/送礼/剧情必须在官方交互组且启用；剧情隐藏明确未观测，婚后显示沿原规则。 | Fixed / L2。186条纯判据，六项实际破坏转红/字节还原；日常真实交互仍待L3。 |
+
+本轮没有新L3，不把部署、资源可读或F3规则回归写成实机好玩/视觉合格；全仓并发变更导致的候选红项在总报告单列，未覆盖其他会话代码。最终构建哈希、门禁、owner R01–R09与看图文件名均以总报告为准。
+
+| CR-2026-09-26-116 | P2 / COMPAT | 已婚折翎同场随行时仍可从本人或Search_F开战，居民显隐不拥有配偶，导致同身份友敌同时在场。统一挑战判据拦截该组合，提示先送回家；陈旧确认回调使用同一拒绝原因。 | Fixed / L1+L2。真实入口回归覆盖64组合、中英、陈旧确认与送回家后恢复；婚姻组947 checks通过，F3 M22待实机。 |
+
+<!-- END SKY RELEASE FINDINGS 2026-09-26 -->
+
+## 2026-09-27 天空岛发版复审（Wiki 对账、可达性、居民、Boss 质感）
+
+分类：COMPAT / SAFE；修复完成，L1+L2，L3 待 owner。详见本地报告 `docs/reports/sky-island/天空岛_发版复审_2026-09-27.md`。
+
+| ID | 等级 / 分类 | 已确认根因与影响 | 修复 / 验证 |
+| --- | --- | --- | --- |
+| CR-2026-09-27-001 | P2 / COMPAT | `Assets/Data/DuckNpcs.json` 苇白、浮舟 `positiveTags` 写 `"Tools"`；官方 Tag 名是 `Tool`（官方本地化键 `Tag_Tool`，没有 `Tag_Tools`），`NPCGiftSystem.HasPositiveTag` 按 Tag 资产 `.name` 精确比对。苇白没有按 TypeID 的喜好兜底，于是「苇白喜欢工具」从未兑现、任何礼物都拿不到 +80；浮舟靠 500075/500076 兜底，工具类同样失效 | Fixed：两处改 `Tool`；新守卫 `DuckNpcGiftTagGuard`（永久 NPC 喜好标签必须是官方 Tag、每位至少一条能命中），反向验证：还原 `Tools` 后两条断言转红、按 SHA 还原转绿。Tag 资产名等于本地化键后缀是按 Weapon / Food / Helmat 的既有用法推断，实机送一件官方工具验证（清单 M-02） |
+| CR-2026-09-27-002 | P2 / COMPAT | 天空岛全部头目 / 岛主招式没有音效（`DebugAndTools/SkyIsland` 下只有环境音与云蚋调 `PostCustomSFX`）；走 `ExplosionFxTypes.custom` 的镰扫、落石、换位、冲步、伏击、绊索落地无声；结算无光；换阶段与倒下只有字幕 | Fixed：`gen_sky_island_sfx.py` 新增 5 种程序化音效；`SkyIslandImpactFx` 新增 `SkyIslandBossSfx`、`Flash`、`PhaseBurst`、`DefeatBurst`；Forge / 四位多阶段 Boss / 噬风 / 断风 / 镜中客 / 匠首 / 具名对手接线。判定一字未动。新守卫 `SkyIslandBossFeedbackGuard`（9 个内置反向探针）。观感与帧耗时待实机 |
+| CR-2026-09-27-003 | P3 / SAFE | Wiki「白天在岛上是无风的」与 `SkyIslandFieldcraftRules.WindLevel` 不符：桥与中继平台白天也有微风，双航标后噬风未散时白天同样大风 | Fixed：中英同步改写；`SkyIslandWikiParityGuard` PASS |
+| CR-2026-09-27-004 | P3 / COMPAT | 目标卡「恢复两端航标」不提示要先清守卫，新玩家站在风标台前按了没反应才知道（09-10 可玩性评估 5.1） | Fixed：航标未清守卫时加「（先清守卫）」，判据 `WindBeaconGuardsCleared / StarLampGuardsCleared` 与 `TryApply` 的拒绝共用；SkyIslandStory 执行回归 PASS |
+
+复核后不成立 / 未改：
+- Wiki「口口口口」不是占位符，是官方 preset `EnemyPreset_Boss_Island_Koukou` 的原名。
+- Wiki 噬风「预警约一秒半」对应 `PulseTelegraph = 1.4f`，带「约」字，判一致。
+- 晴禾与另一位 NPC 的 `positiveTags` 含 `Consumable`（官方无此 Tag），各有 `Food` 或 TypeID 兜底、不影响可送礼；登记为 `DuckNpcGiftTagGuard.KNOWN_NOOP` 既有债务，未改行为。
+- 内容可达性（18 件岛物 + 航向仪、17 件装备、11 配方、4 委托、4 谜题、12 信、20 见闻、名册、主线四任务与三处缺席兜底）未发现新的 P0/P1（L1）。
+
+## 2026-09-27 丧尸模式 Boss 表现、官方计数与补丁隔离复审
+
+分类：COMPAT / WIRE+；L1+L2 + Windows 正式编译，L3 待 owner。详见 [复审报告](docs/reports/reviews/2026-09-27_丧尸模式Boss表现与链路复审.md)。同日 001–004 已被其他会话占用，本专题从 101 起。
+
+| ID | 等级 / 分类 | 已确认根因与影响 | 修复 / 验证 |
+| --- | --- | --- | --- |
+| CR-2026-09-27-101 | P2 / COMPAT | `ZombieModeBossVisuals` 的线宽与余烬按身高倍数给，但 LineRenderer 线宽不随 Transform 缩放、粒子 Local 缩放不继承父级：能量环 1.2 cm、脉冲 2.6 cm、余烬 2.5 cm，低于 0.06 m 下限（VB-08），实机基本不可见；发光缝藏在甲内。 | Fixed：世界米数线宽 / 余烬、暗甲包发光刃尖、五种脚下纹章、共享 PlayBurst 起手与死亡爆发、追猎冲刺拖尾。守卫钉线宽下限、Local 缩放与五个纹章分支。观感待 L3。 |
+| CR-2026-09-27-102 | P2 / COMPAT | 09-26 显示副本改 `nameKey` 且销毁才还原；官方 `CharacterMainControl.OnDead` 按它写 `SavesCounter` 击杀计数，官方存档多出 `Count/Kills/BossRush_ZombieMode_Boss_*`，击杀 `Cname_Zombie` 的官方任务漏算 Boss。 | Fixed：`ZombieModeDamageRuntime.ReduceFinalDamage` 判定致死后、扣血前换回原 preset。执行回归新增 3 条断言（吸收不换 / 致死恰好一次 / 普通丧尸不碰）。已写入的旧键不清理（§10）。 |
+| CR-2026-09-27-103 | P3 / COMPAT | 丧尸 Boss 血条无官方 Boss 图标（preset iconType=none），与其他 Mod Boss 不一致。 | Fixed：显示副本设 `CharacterIconTypes.boss`。守卫覆盖。 |
+| CR-2026-09-27-104 | P2 / WIRE+ | 丧尸减伤 Transpiler 挂在共享 `BossRushHealthHurtContextPatch`；IL 失配抛出时逐类安装器跳过整类，所有模式同时失去 Mode G 屏障、逆鳞无敌与 Boss 致死钳制。 | Fixed：独立 `ZombieModeHealthHurtDamagePatch`；`ModeGSpawnTransactionGuard` 登记精确身份，展示守卫禁止回挂。官方 DLL 两种注入顺序回归通过。 |
+| CR-2026-09-27-105 | P3 / COMPAT | `Projectile` 类 run-only 记录局内不清理，毒径 / 远程弹道整局累积并被多处线性遍历（性能影响推断）。 | Fixed：登记新 Projectile 记录时摘除已销毁的同类记录。 |
+| CR-2026-09-27-106 | P3 / COMPAT | 腐蚀 Boss 死后 0.5 s 被销毁，死亡毒云与残留腐蚀区 `source` 为空，回退成玩家来源的效果伤害，死因显示「自己」。 | Fixed（同日第二轮）：丧尸 Boss 的 `Health.DeadDestroyDelay` 延到最长残留区（8 s）+ 1 s，尸体保持失活但有效；静态 OnDead（晚于写击杀计数的实例 OnDeadEvent）再挂回显示副本，结算页死因显示 Boss 名。玩家兜底来源不变（`ZombieModeAreaDamagePlayerGuard` 禁止空来源）。 |
+
+线索（UNVERIFIED）：~~追猎狂暴无单次标记~~ owner 同日定为「狂暴就是一直」，已改为触发一次持续到死亡（见 FIX_TRACKER 同日第二轮）；丧尸 Boss 未设 `isBossCharacter`，日报 / 征程 Boss 计数可能不含丧尸 Boss。图鉴链路复核无新增缺陷。
+
+## 2026-09-29 天空岛发布前生产级审查
+
+- CR-2026-09-29-101～117（P2×4 / P3×13，COMPAT / SAFE / OPERATIONAL）：Fixed，L1 + L2、无 L3；逐条根因 / 修复 / 验证见本地报告 `docs/reports/sky-island/天空岛_发布前生产审查_2026-09-29.md` §1，修复流水见 `FIX_TRACKER.md` 同日节。切片 C「Mod 物品进岛上物资池」refuted。
+- CR-2026-09-29-112（P3 / COMPAT）：头目首杀手记与字幕不看击杀者，断风被拾荒者打死也记首杀（`SkyIslandBossForge.RaiseDefeated`，消费方 `SkyIslandWorldStoryBosses`）。Fixed（owner 2026-09-29 定「只认主角击杀」）：`RaiseDefeated` 带致死一击，倒下回执照放，首杀回调按官方击杀计数口径 `fromCharacter.IsMainCharacter` 过滤；尸体箱与掉落照常；三张装备页 Wiki 中英改为「亲手打倒的首杀」。
+
+
+## 2026-09-30 天空岛道路与阴影（COMPAT，模型专题）
+
+已修复旧路线穿入登记模型、房前家具朝向及长椅背板错位、重复输出已替换地标、跨级联阴影坐标插值、共面反绕序贴图 / 深度争抢和 normal bias 不一致。采用连续重规划道路、实际包络摆放、单一结构 owner、片元级阴影坐标与配对面标记；未关闭正常阴影。证据和实机判据见 [本轮报告](docs/reports/sky-island/2026-09-30-天空岛摆放与阴影修复.md)。此记录只覆盖模型专题，不关闭上方整体生产审查的独立玩法问题。
+
+## 2026-09-30 天空岛整体生产审查（2026-10-01 全部 Fixed，L2；实机待验）
+
+原文与修复证据已逐字移入 [2026-09 月度归档](archive/CODE_REVIEW_FINDINGS_2026-09.md)，L3 仍按原条目待验。
+
+## 2026-09-29 Mode H 发布前审核（12 项 Fixed / COMPAT / L1+L2）
+
+## 2026-09-29 Mode H 发布前审核与复核（19 项 Fixed / COMPAT / L1+L2）
+
+001～012 见[前轮审核报告](docs/reports/reviews/2026-09-29-模式H发布前审核.md)，新增 013～019 的触发、位置、修复及实机清单见[发布复核报告](docs/reports/reviews/2026-09-29-模式H发布复核与验收.md)。717 守卫、110 执行夹具及 Windows 正式构建通过，无未修 confirmed finding，L3 尚待验收。
+- CR-2026-09-29-001～003（P1）：实物押注通知异常双扣；旧仓库通知异常丢托管/已交付物品；钱包未就绪的恢复迟付及终季误退本金。SaveFailureRecovery 故障回归闭环。
+- CR-2026-09-29-004～007（P1）：观战状态写后异常未补偿；早期恢复不能挂起；生成重试遗留主协程；跨季相同序号吞挂起退出。ModeHCombatRelease / ModeHReviewFixes 闭环。
+- CR-2026-09-29-008（P1）：建页故障重入后旧页覆盖恢复态；ModeHPlayerFlow 九类页面与 owner 边界闭环。
+- CR-2026-09-29-009～012（P2）：原图刷怪器部分回滚/原值错误；接力继承远程受伤；核心击杀归属与前批终结标签错误；Unity 假 null 残留死亡抑制登记。ModeHCombatRelease / ModeHMarketAudit 闭环。
+- CR-2026-09-29-013～015（P1）：嵌套押品重复估值/额外扣现金；仓库未就绪误入永久人工介入；放弃覆盖已决押注。SaveFailureRecovery / GameplayLogFixes / ModeHRecoverySecondReview 闭环。
+- CR-2026-09-29-016～017（P1）：无 Season / owner 的旧押品恢复动作缺失；倒地帧被胆怯截断接力。ModeHPlayerFlow / ModeHMarketAudit 闭环；恢复页不可关闭线索已证伪。
+- CR-2026-09-29-019（P1）：初始/接力协程与增援配装异常不进技术重试。共用逐层协程驱动并补增援异常边界，ModeHReinforcementSecondReview 闭环。
+- CR-2026-09-29-018（P2）：ERROR 切回时官方控制动作未停止，丢失原枪槽。先停本次动作再恢复控制，ModeHMarketAudit 闭环。
+
+## 2026-09-28 天空岛全面审核与修复（8 项 Fixed / L1+L2，L3 待实机）
+
+原文与修复证据已逐字移入 [2026-09 月度归档](archive/CODE_REVIEW_FINDINGS_2026-09.md)，L3 仍按原条目待验。
+
+## 2026-09-27 生产就绪全面审计（代码修复与 L1/L2 已闭环，L3 待实机）
+
+CR-2026-09-27-401～406 的原始发现、逐项回填及当时验证已[按原文归档](archive/CODE_REVIEW_FINDINGS_2026-09-27_production_readiness.md)。运行时验收仍见[续审报告](docs/reports/reviews/2026-09-27-生产就绪全面审计-天空岛重点-续审.md)，不得把当时离线通过解释为 L3 已完成。
+
+## 2026-09-25 F3 实机报告（runId 20260925_044506_391）复核：4 项生产缺陷 + 4 项验收数据 / 判据问题（均 Fixed / L1+L2，L3 待下一轮 F3）
+
+证据来源：owner 在 `51d2f0e6` Dev 构建上跑的 F3（主套件 327 过 / 9 红，全在天空岛；岛内全自动 79 / 6 / 1）。基地与各模式 1–7 阶段 182 项全过；`Player.log` 的异常全部来自 DuckMarket、MoveBlackMarket 与官方 `GamingConsole.Load`。
+
+| ID | 级别 / 兼容分类 | 已确认问题与修复 | 验证 / 状态 |
+| --- | --- | --- | --- |
+| CR-2026-09-25-006 | **P2** / COMPAT | 岛上判夜 19–5 与官方运行时不同相：`SKY_NIGHT_BOUNDARY_OFFICIAL` 实机读出 `TimeOfDayController.nightStart=22 / morningStart=6`，09-16（CR-2026-09-16-004）照反编译源的字段初值 19 / 5 对齐，被 `LevelManagerPrefab` 序列化值覆盖。19–22 点岛上已起夜风、刷云蚋、放夜限定头目而官方仍是黄昏。`SkyIslandNight` 改 22–6、`ForcedHour` 2；光照晨光段 6–7、暮色→星夜 18–22；取数补记 `official_dawn` 只记不判。夜长 10 → 8 现实分钟（owner 授权「全部修复」按对齐官方拍板）。 | **Fixed / L1+L2**。SkyIslandLighting / SkyIslandStory 夹具按 22–6 改写边界与天亮折算；`SkyIslandMosquitoGuard` 钉 22 / 6；Wiki 中英 6 页、契约、repowiki 同步。 |
+| CR-2026-09-25-007 | **P2** / COMPAT | 天空岛五扇门的导航封锁会整体丢失（`Player.log` `gate navigation block was lost and re-applied … walkable_before=3705`），1 秒自检只重封且之后不再记日志，`SKY_GATE_REACHABILITY` 两次落在丢失窗口里：门关着 `Search_H_02` 走得到。玩家本人被碰撞体挡住，受影响的是敌人 / 居民寻路。根因（L1 推断）：Mod 自建 `NavMeshGraph` 没关 `enableNavmeshCutting`，克隆官方 prefab 上的 `NavmeshCut` 让 tile 整块重建、`Walkable=false` 随旧节点丢掉。`ArenaPrototypeNavigation.BeginScan` 关掉切割；重封改为每次计数、日志 10 秒限频。 | **Fixed / L1+L2**。游戏 A* DLL 含该字段（编译通过即证）；`SkyIslandGateNavigationPropertyTest` 钉住这一行。是否根治以下一轮 F3 `gate_locked_blocked=1/1` 与日志无 `lost and re-applied` 为准。 |
+| CR-2026-09-25-008 | P3 / COMPAT | 苇白在「两盏灯都亮、航标单没接」时先说「这单还没交呢」再说「这单你还没接」，前后矛盾（英文复拍读出）。改为这一格只说「还没接，先接再交」。 | **Fixed / L2**。SkyIslandMarriageTextRegression 加「未接单不催交」断言；离线逐屏复算英文 10 屏 → 9 屏且无矛盾。 |
+| CR-2026-09-25-009 | P3 / COMPAT | 浮舟「十盏灯都亮」英文在 `54c8d98c`（09-17）被拆成三屏、中文两屏，违反 `DescribeNpc` 注释「改写保持屏数」，`SKY_AUTO_ALT_FUZHOU` 的星工装备断言落到别的句子上。英文合回两屏。 | **Fixed / L2**。`tools/sky_island_line_screens.py` 复算 2 屏；离线逐屏确认第 6 屏为星工装备。 |
+| CR-2026-09-25-010 | P3 / TEST | `SKY_AUTO_REAL_BOSS_SICKLE` 的瞬移偏移 `EnemySpawn_C:-9:5` 落进梯田小屋碰撞盒，整圈 1.2 m 都被占，自 09-16 起每轮 `target_ground_missing`。改 `9:5`；`SkyIslandAutotestTableGuard` 新增按几何表碰撞盒离线复算落点（含反向检查）。 | **Fixed / L2**。守卫 32 条反向检查全红，改回旧偏移即转红。 |
+| CR-2026-09-25-011 | P3 / TEST | `SKY_AUTO_REAL_NIGHT_GNATS` 可见度探针只挑最近的一只、刷新方位随机，扇形外的精灵被官方夜里战争迷雾整块盖住，读数 0.129 / 0.033 随方位跳。owner 目检「看得到，不用调」。表现不动、门槛不放宽，只把刷新改成主角瞄准方向 ±15°（`spawn_gnats:6:0:ahead`，`DevSpawnAhead`）。 | **Fixed / L1**。演练符号表两处守卫同步；实机读数待下一轮 F3。 |
+| CR-2026-09-25-012 | P3 / TEST | `SKY_AUTO_END_JOURNAL` 断言没跟 `54c8d98c` 的手记改写；顺手把「消耗一块「引风」」改成「烧一块来「引风」」（引风是装置动作，不是物品），两处断言同步。 | **Fixed / L2**。守卫文本核对通过。 |
+| CR-2026-09-25-013 | P3 / TEST | 全自动测试档从不接、交航路任务，结局后苇白先念 6 屏催单，`SKY_AUTO_ALT_RESIDENT` 的情报句被挤到第 7 屏。剧情阶段补齐 590001 序章与三条岛上任务的接 / 交（阶段目标文案逐一复算不变），情报句落在第 4 屏，断言挪到标题写的第 3–4 句的第 4 句。`F3AutotestJudges` 红样本改为按位核 Ending 缺失。 | **Fixed / L2**。离线逐屏复算；F3AutotestJudges 330 条、SkyIslandStory 全绿。 |
+
+<!-- BEGIN FULL AUDIT FINDINGS 2026-09-25 -->
+
+## CR-2026-09-26-001 — 船票 owner 迁移后地图费用读回旧 ID（P1，已修复，COMPAT）
+
+触发：地图选择创建传送费用时，`BossRushMapSelectionHelper.GetBossRushTicketTypeId` 仍通过 `typeof(ModBehaviour).GetField("bossRushTicketTypeId")` 查询；该成员在迁移后成为转发属性，反射恒取不到字段。注册已得到 500001 时仍退回 868，费用查询、票数检查和相关退款查询因此使用错误物品 ID。
+
+修复：查询直接读取唯一注册 owner `IntegrationRuntimeModule.BossRushTicketTypeId`，保留正 ID 判断、未注册的 868 回退及防崩路径，不新增缓存或第二份状态。`IntegrationLeafOwners` 逐字执行生产注册、查询与 Cost 构造；修复前实跑命中 `map ticket lookup lost registered runtime owner ID`，修复后通过。新增断言覆盖 500001、未注册回退、备用正 ID、再次注册刷新、零现金且一张票。证据：`Build/migration/p6-ticket-before.log`、`p6-ticket-after.log`，级别 L1/L2；真实船点扣票/取消/退款仍由 `architecture/MIGRATION_ACCEPTANCE.md` 的 M_ENTRY_01–03 实机验收。
+
+
+## 2026-09-25 全仓审查与修复：5 项新登记、1 项旧问题局部复开（均 Fixed / L1+L2，L3 待 owner）
+
+审查基线 `ab5bb2920542d89bdf5e10d3217c75204804f3bf`，确认 **2 项 P1、4 项 P2**。用户随后授权“全部修复确保没问题就提交 commit”，六项均已修复。原始复现值与审查时的红项保留在 [审查快照](docs/reports/reviews/2026-09-25_full_audit_report.md)；修复设计、验证和逐步实机清单见 [修复交付](docs/reports/testing/2026-09-25_full_audit_fixes.md)。没有本轮 L3，不将离线通过写成已验证可玩。
+
+| ID | 级别 / 兼容分类 | 已确认问题与修复 | 验证 / 状态 |
+| --- | --- | --- | --- |
+| CR-2026-09-25-002 | P1 / COMPAT / SCHEMA+ | 押物品原先先 Settled、后发奖，发送失败与重启可能丢奖，实物没有对应保存快照。`ModeHCashBetService.TrySettleItems` 现先提交固定计划，再将实物和剩余义务同批保存，最后结清现金；满包保留欠账，已准备计划不能退款或被下一笔覆盖。 | **Fixed / L1+L2**。SaveFailureRecovery 覆盖交付前后异常、满包、部分交付、计划/实物/钱包三个保存失败与重启边界、输局快照、切槽及通知重入。 |
+| CR-2026-09-25-003 | P1 / COMPAT / SCHEMA+ | 恢复原先按 TypeID/数量误认另一件未押装备。锁盘给物品写持久身份并随主角树保存，`ModeHItemBetStake.RebindFromLedger` 只按 TypeID + 唯一身份匹配；旧账本无身份或重复身份时不猜测，沿用缺失估值补偿。 | **Fixed / L1+L2**。同型号第二件押注、场景销毁重建、重复身份、旧五列凭据与数量增减执行回归通过。 |
+| CR-2026-09-25-001 | P2 / COMPAT | 日报 Store 已推进一天、物理保存失败却保留旧计时，重试会再推进一天并误清连签。`DailyReportService.SettleRollover` 改为 Store 接受即消费计时，IO 由协调器重试。 | **Fixed / L1+L2**。SaveFailureRecovery 验证 Store 拒绝、SaveFile 异常后 IsSaving 保持 true、恢复后日号/余数一致；领取入口硬写失败仍反馈 PersistBlocked。 |
+| CR-2026-09-11-019（邀请函局部分支） | P2 / COMPAT | 已实例化却未送达仍销账。`ZombieModeEntryDebt.TryDeliverInvitation` 统一接收方门控与背包/仓库/有效拾取物/Buffer 回执；未送达不销账，已有回执的通知异常不重发，关卡就绪补偿早于角色加载的经济事件。 | **Fixed / L1+L2**。原夹具错误判据已纠正，75 条断言通过；现金补偿算法不变。 |
+| CR-2026-09-25-004 | P2 / SAFE | ModeHRecoverySecondReview 固定点击过期 Actions，生产 Offered 入口已是 Cards。夹具仅调整 Offered 卡片入口，Applied 确认仍保留 Actions。 | **Fixed / L2**。原 33 条 owner、幂等、恢复与持久屏障断言全部通过。 |
+| CR-2026-09-25-005 | P2 / OPERATIONAL | 本机作者霜冠校准副本、prefab 和 ResourceRelease 分叉，仓库现有包本来正确。作者源已按已发布姿态同步，同包铠甲一起防止倒退；只重打 frost_set，逐对象和整体哈希与仓库原包一致。 | **Fixed / 本机 L1+L2**。Unity 校验、回读通过；作者导出/发布源/仓库包均为 `a3236664…e553`。未部署或试戴，观感待 owner。 |
+
+修复后验证：Windows 隔离正式编译通过，正式 DLL 无 14 个 Dev 专用标识；全量执行回归 **60 PASS / 0 FAIL**；修改守卫的 **13 个落盘反向探针**全部在预期断言处转红、SHA-256 核验还原；Wiki 构建、80 项导航、237 页 / 39,133 引用链接检查通过。全量守卫 **665 PASS / 0 FAIL / 0 KNOWN-RED**（含本机资源，未降级为 source-only）。修复证据在 `Build/fixes-20260925/`，原审查证据仍在 `Build/audit-20260925/`。
+
+UNVERIFIED 不计入上述六项：嵌套 Sticky 押品需要 `AcceptSticky=true` 的玩家可达容器，尚未证实；特殊 Boss 提交失败分支的完整回收与反向遍历回调多删元素，也仍缺可达性 / 后续回收证据。云蚋 render 报错已证伪为缺 Pillow 后的半初始化连带异常，依赖齐全时原守卫通过。
+
+<!-- END FULL AUDIT FINDINGS 2026-09-25 -->
+
+
+<!-- End of 2026-11-08 verbatim archive addition. -->

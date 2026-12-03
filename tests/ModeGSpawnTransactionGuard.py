@@ -11,7 +11,8 @@ ModeGSpawnTransactionGuard — Mode G 生成事务守卫（规格 §20 第 13 �
   AllowRandomRetryFallback=false（official/managed 两路均冻结）；
 - 唯一改变 Health.Hurt 准入/事务深度的补丁仍是 BossRushHealthHurtContextPatch；
   仅额外允许精确路径/类名的 SetBonusDamageObservation 只读贡献观察补丁与既有的
-  ModeEHiredBossKillAttributionPatch 击杀归属 transpiler，
+  ModeEHiredBossKillAttributionPatch 击杀归属 transpiler、丧尸模式致死前减伤 transpiler
+  与 HealthDeathBroadcastIsolationPatch 广播隔离 transpiler（均按精确路径 / 类名登记），
   联机工事补丁只能拦截客户端无 Character 的工事镜像，把命中提交房主一次；
   不允许第二个角色事务补丁或借观察补丁改写角色伤害/返回值；
 - __state 配对：BossLethalHealthProtectionPatch Prefix ref bool __state 与
@@ -37,6 +38,9 @@ HURT_OWNERS = {
     "ModeF/ModeFRuntimeModule_CoopFortifications.cs": "CoopFortificationReplicaHurtPatch",
     # 只保存客户端明确 AI 的精确 Hurt 上下文；保护在既有生命 setter 链消费。
     "Utilities/CoopAiPredictionHealthProtection.cs": "CoopAiPredictionHealthHurtPatch",
+    # 死亡 / 受伤广播逐订阅者异常隔离的 transpiler（2026-11-06）：只把三处广播 Invoke 原地换成
+    # 等栈形的隔离调用，不改准入 / 事务深度 / 伤害 / 返回值；契约由 DeathBroadcastIsolationGuard 钉住。
+    "Patches/Combat/DeathBroadcastIsolationPatch.cs": "HealthDeathBroadcastIsolationPatch",
 }
 HURT_PATCH_RE = re.compile(
     r'\[HarmonyPatch\s*\(\s*typeof\s*\(\s*(?:global::)?Health\s*\)\s*,\s*'

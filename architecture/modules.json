@@ -692,12 +692,83 @@
       ]
     },
     {
+      "id": "tidegate",
+      "title": "潮闸镇独立出击地图（潮汐、竹筏入口、撤离、搜刮与刷怪）",
+      "kind": "map",
+      "paths": [
+        "Tidegate/**/*.cs",
+        "Utilities/RaidScenes/*.cs",
+        "Integration/Tidegate/*.cs"
+      ],
+      "entry": "Tidegate/TidegateRuntimeModule.cs",
+      "state_owner": "TidegateRuntimeModule",
+      "public_api": [
+        "TidegateRuntimeModule",
+        "ModRaidSceneBridge"
+      ],
+      "data": [],
+      "tests": [
+        "tests/SkyIslandSceneReferenceBridgeGuard.py",
+        "tests/fixtures/SkyIslandSceneReferenceBridge",
+        "tests/Tidegate*",
+        "tests/fixtures/TidegateTideRules"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/游戏模式系统/潮闸镇独立出击地图.md",
+        "WikiContent/zh/map__tidegate.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "SkyIsland/AGENTS.md"
+      ],
+      "depends_on": [
+        "host",
+        "common",
+        "utilities",
+        "sky-island"
+      ]
+    },
+    {
+      "id": "last-shift-yard",
+      "title": "末班编组站独立出击地图（仓库区剪票入口、列车调度、撤离、搜刮与刷怪）",
+      "kind": "map",
+      "paths": [
+        "LastShiftYard/**/*.cs",
+        "Integration/LastShift/*.cs"
+      ],
+      "entry": "LastShiftYard/LastShiftRuntimeModule.cs",
+      "state_owner": "LastShiftRuntimeModule",
+      "public_api": [
+        "LastShiftRuntimeModule",
+        "ModRaidSceneBridge"
+      ],
+      "data": [],
+      "tests": [
+        "tests/LastShift*"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/游戏模式系统/末班编组站独立出击地图.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "SkyIsland/AGENTS.md"
+      ],
+      "depends_on": [
+        "host",
+        "common",
+        "utilities",
+        "sky-island",
+        "tidegate"
+      ]
+    },
+    {
       "id": "devtools",
       "title": "F3、调试与场景原型",
       "kind": "devtools",
       "paths": [
         "DebugAndTools/*.cs",
-        "DebugAndTools/ArenaPrototype/**/*.cs"
+        "DebugAndTools/ArenaPrototype/**/*.cs",
+        "DebugAndTools/PromoRecording/**/*.cs"
       ],
       "entry": "DebugAndTools/F3GameplayValidationRunner.cs",
       "state_owner": "DebugToolsRuntimeModule",
@@ -1114,6 +1185,42 @@
       ]
     },
     {
+      "id": "eclipse-bloom",
+      "title": "蚀日花冠与残日盾片",
+      "kind": "content",
+      "paths": [
+        "Integration/EclipseBloom/**/*.cs"
+      ],
+      "entry": "Integration/EclipseBloom/EclipseBloomRuntimeModule.cs",
+      "state_owner": "EclipseBloomRuntimeModule / EclipseBloomAbilityController / ResidualSunShieldRuntime",
+      "public_api": [
+        "EclipseBloomRuntimeModule.OnUpdate",
+        "EclipseBloomIntroduction",
+        "EclipseBloomPoolAdapter.SpawnAsync",
+        "EclipseBloomBoss.SpawnAsync"
+      ],
+      "data": [],
+      "tests": [
+        "tests/EclipseBloomIntegrationGuard.py",
+        "tests/fixtures/EclipseBloomRules",
+        "tests/fixtures/EclipseBloomRuntime",
+        "tests/fixtures/ResidualSunShield"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/自定义 Boss 系统/蚀日花冠与残日盾片.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "new-weapons",
+        "arena",
+        "common",
+        "utilities"
+      ]
+    },
+    {
       "id": "sandstorm-champion",
       "title": "第六章沙暴冠军",
       "kind": "content",
@@ -1379,6 +1486,43 @@
       "depends_on": [
         "integration-core",
         "common"
+      ]
+    },
+    {
+      "id": "field-adventures",
+      "title": "野外趣事：贪吃宝箱、怪件快递与危险试用品",
+      "kind": "content",
+      "paths": [
+        "Integration/FieldAdventures/**/*.cs"
+      ],
+      "entry": "Integration/FieldAdventures/ExplorationRuntimeRegistration.cs",
+      "state_owner": "GreedyMimicRuntimeModule / OddParcelRuntimeModule / DangerousPrototypeRuntimeModule",
+      "public_api": [
+        "FieldAdventureSupport"
+      ],
+      "data": [
+        "Assets/ui/field_adventures_visuals"
+      ],
+      "tests": [
+        "tests/FieldAdventureIntegrationGuard.py",
+        "tests/fixtures/FieldAdventureGate",
+        "tests/fixtures/FieldAdventureRules",
+        "tests/fixtures/FieldAdventureVisuals"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/高级功能/野外趣事.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md",
+        "Common/UI/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "npcs",
+        "common",
+        "utilities",
+        "sky-island"
       ]
     },
     {

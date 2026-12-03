@@ -208,6 +208,12 @@ namespace BossRush
         }
     }
     public class EnemyPresetInfo { public string name; }
+    // 内容边界；完整花冠 adapter 由 EclipseBloomRuntime 链接验证。
+    internal static class EclipseBloomPoolAdapter
+    {
+        internal const string NameKey = "BossRush_EclipseBloom_Name";
+        internal static bool IsPreset(EnemyPresetInfo preset) { return preset != null && preset.name == NameKey; }
+    }
     public class EnemySpawnCoreOptions
     {
         public bool HoldForExternalCommit, ApplySharedMutators = true, AllowRandomRetryFallback = true;
@@ -491,4 +497,14 @@ namespace BossRush
     internal class ModeGAdaptiveCombat {internal void RestoreAllModifiers(){}internal static string GetTemperamentDisplayName(ModeGNemesisTemperament value) { return value.ToString(); } }
     internal static class ModeGManagedCharacterService { internal static bool HasModeGPlayerAuthoredBuff(CharacterMainControl character) { return false; } }
     internal class ModeGRewardCandidate { internal int TypeId; internal ModeGRewardCandidate(int id, int price, int stack) { TypeId = id; } }
+}
+
+namespace BossRush
+{
+    // 冠军目录身份是边界替身；完整池入口由 SandstormChampionPool 直接链接验证。
+    internal static class SandstormChampionPoolAdapter
+    {
+        internal const string NameKey = "BossRush_Campaign_FinalBoss_Name";
+        internal static bool IsPreset(EnemyPresetInfo preset) { return preset != null && preset.name == NameKey; }
+    }
 }

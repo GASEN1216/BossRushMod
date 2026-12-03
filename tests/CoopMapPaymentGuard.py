@@ -52,11 +52,14 @@ def main():
     preflight = "owner.Current(value, true) && value.Receipt.Cost.Enough && owner.Current(value, true)"
     assert preflight in broadcast and broadcast.index("value.State = Phase.Checking") < broadcast.index(preflight), "funds checks and their callbacks cannot reenter or replace the lease"
     need(payment, "private void OnCostPaid(", "value.State == Phase.Attempted", "ReferenceEquals(cost.items, value.Receipt.Cost.items)", "cost.items[0].amount == 1L", "value.ReceiptSeen = true")
-    vote = need(payment, "private static bool BeforeVote(", "value.State == Phase.Committed && !SourceRetired(value)", "Retain(value)", "owner.selection = null")
-    assert vote.index("Retain(value)") < vote.index("owner.selection = null"), "another native vote cannot erase ambiguous published consumption"
+    need(payment, "private static bool BeforeVote(", "owner.ClearSelectionForOtherVote()")
+    other_vote = need(payment, "private void ClearSelectionForOtherVote(", "selection.State == Phase.Committed && !SourceRetired(selection)", "Retain(selection)", "selection = null")
+    assert other_vote.index("Retain(selection)") < other_vote.index("selection = null"), "another native vote cannot erase ambiguous published consumption"
     dispose = need(payment, "public void Dispose()", "interrupted = selection", "selection.State == Phase.Committed && !SourceRetired(selection)", "Retain(selection)", "EconomyManager.OnCostPaid -= OnCostPaid", "BossRushCoop.SessionChanged -= OnInvalidated", "SceneManager.sceneUnloaded -= OnUnloaded")
     assert dispose.index("Retain(selection)") < dispose.index("active = null"), "transport rebind retains the paid source lease"
     need(payment, "internal static void TickRefunds()", "value.State == Phase.Committed && SourceRetired(value)", "value.State != Phase.Cancelled", "value.Refunding", "value.Receipt.Refund()")
+    capture_selected = need(payment, "internal static void CaptureSelected(", "old.State != Phase.Cancelled", "old.State == Phase.Attempted || old.State == Phase.Committed || old.VoteBound", "if (!CanOpenMapSelection()) return", "CaptureCoopMapPaymentReceipt(entry, index)")
+    assert capture_selected.index("old.State != Phase.Cancelled") < capture_selected.index("CanOpenMapSelection()"), "cancelled native votes release their historical VoteBound flag while uncertain payments still pass the debt gate"
     need(payment, "internal static void RejectSelected(", "!owner.live() || !owner.host()", "owner.ownClick = marker != null && marker.entryIndex >= 0", "cost.money == 0L", "cost.items.Length == 1", "cost.items[0].id == BossRushMapSelectionHelper.GetBossRushTicketTypeId()", "cost.items[0].amount == 1L", "owner.refusedScene = owner.ownClick ? entry.SceneID : null")
     need(payment, "private static bool BeforeHostLoad(", "if (!value.VoteBound) return false", "value.State != Phase.Committed", "value.HostLoadClaimed", "!owner.Current(value, false)", "value.HostLoadClaimed = true")
     need(helper, "public static void MarkTargetSceneLoadStarted()", "pendingEntryKind == BossRushPendingEntryKind.ModeH || BossRushCoop.IsConnected")
@@ -68,10 +71,14 @@ def main():
     for signature, parameter in (("internal static bool BeforeNotify(", "mapSelectionEntry"), ("internal static bool BeforePointer(", "__instance")):
         entry = need(helper, signature, "if (!BossRushCoopMapPaymentCompatibility.AllowEntryClick(" + parameter + ")) return false", "RecordSelection(" + parameter + ")", "return true")
         assert entry.index("AllowEntryClick(") < entry.index("RecordSelection("), "guest clicks are rejected before recording any owned selection"
-    owned = need(helper, "internal static bool HasCoopOwnedMapTarget(", "bossRushEntryObjects", "obj.activeInHierarchy", "obj.GetComponent<BossRushMapEntryClickHandler>()", "obj.GetComponent<MapSelectionEntry>()", "entry.SceneID == sceneId")
+    owned = need(helper, "internal static bool HasCoopOwnedMapTarget(", "bossRushEntryObjects", "obj.activeInHierarchy", "obj.GetComponent<BossRushMapEntryClickHandler>()", "obj.GetComponent<MapSelectionEntry>()", "entry.SceneID == sceneId", "!beaconIndex.HasValue || entry.BeaconIndex == beaconIndex.Value")
     assert "GetAllMapConfigs" not in owned, "remote ownership uses actual visible entry objects, never all configured destinations"
     need(payment, "private static bool BeforeRemoteVote(", "owner.requestTarget.GetValue(__1)", 'owner.requestSource.GetValue(__1) != "OnPointerClick"', "!BossRushMapSelectionHelper.HasCoopOwnedMapTarget(id)) return true", "value != null && value.VoteBound && value.State == Phase.Captured", "value.Receipt.SceneId == id && owner.Current(value, true)")
     need(payment, "internal void Install()", 'rpc.GetMethod("HandleSceneVoteRequest", Flags)', 'requestType.GetField("TargetSceneId", Flags)', 'requestType.GetField("LocationName", Flags)', 'harmony.Patch(requested, prefix: new HarmonyMethod(typeof(BossRushCoopMapPaymentCompatibility), "BeforeRemoteVote") { priority = Priority.First })')
+    native_vote = need(payment, "private static bool BeforeTeleporterVote(", "if (__5 == OwnedVoteSource) return false", "if (!BeforeVote(__instance, __0, __5)) return false", "!owner.HostCurrent(__instance) || value.Beacon != __6 || !value.Receipt.IsCurrent()", "|| value.Receipt.Entry.BeaconIndex != value.Beacon) return false", "__5 = OwnedVoteSource")
+    assert native_vote.index("value.Beacon != __6") < native_vote.index("__5 = OwnedVoteSource"), "the newer native teleporter vote is rerouted only after its exact host receipt is checked"
+    need(payment, "private static bool BeforeRemoteTeleporterRequest(", "owner.HostCurrent(owner.instance.GetValue(null))", "owner.travelKind.GetValue(__1), owner.travelRequest", "owner.travelBeacon.GetValue(__1)", "HasCoopOwnedMapTarget(id, beacon < 0 ? (int?)null : beacon)) return false", "owner.remoteTeleporterRequest = true")
+    need(payment, "private static void AfterRemoteTeleporterRequest(", "active.remoteTeleporterRequest = __state.Value")
     pointer_patch = '[HarmonyPatch(typeof(MapSelectionEntry), "OnPointerClick", new Type[] { typeof(PointerEventData) })]'
     assert helper.count(pointer_patch) == 1, "installed native entry-click interception needs its own production capture"
     pointer_header = helper[helper.index(pointer_patch):helper.index("internal static bool BeforePointer(")]

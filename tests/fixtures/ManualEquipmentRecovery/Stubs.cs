@@ -48,13 +48,14 @@ namespace ItemStatsSystem
 public class ItemSetting_Gun { }
 public class ItemSetting_MeleeWeapon { }
 public class ItemAgent_MeleeWeapon { }
-public class DuckovItemAgent { }
+public class DuckovItemAgent { public Item Item; }
 public class TagCollection : HashSet<string> { }
 public class Health { public bool IsDead; }
 public class CharacterMainControl
 {
     public static CharacterMainControl Main;
     public Health Health = new Health();
+    public DuckovItemAgent CurrentHoldItemAgent;
 }
 namespace BossRush
 {
@@ -162,4 +163,30 @@ namespace BossRush {
  internal sealed class BossRushCoopPlayer { public bool IsAlive { get { return false; } } }
  internal static class BossRushCoopContentRuntimeModule { internal static bool RequestSummon(int kind,Action<bool> complete) { throw new InvalidOperationException("offline equipment fixture must not send a co-op request"); } internal static bool IsSummonOwnerCurrent(CharacterMainControl player,string asset,string token) { return false; } }
  partial class SummonStaffAction { private CharacterMainControl coopOwner; private string coopRun,coopAsset,coopToken; private int coopScene; }
+}
+
+public static class SceneLoader { public static bool IsSceneLoading; }
+namespace BossRush
+{
+    static class FrostmourneConfig { public const float TotalActionDuration = 1.5f; }
+    partial class FrostmourneAction : ActionBase
+    {
+        private int activeSpawnRequestId;
+        private bool spawningStarted, spawningComplete, keepPendingSpawnOnStop;
+        public int Requests;
+        private PendingSpawn SpawnZombiesAsync(int id) { Requests++; return new PendingSpawn(); }
+        public int Start() { actionElapsedTime = 0f; Running = OnAbilityStart(); OnAbilityUpdate(0f); return activeSpawnRequestId; }
+        public void Advance(float elapsed) { actionElapsedTime = elapsed; if (Running) OnAbilityUpdate(0f); }
+        public bool Valid(int request, CharacterMainControl player) { return IsSpawnRequestStillValid(request, player, 3); }
+        public void Complete() { spawningComplete = true; Advance(0.1f); }
+        public void Destroy() { isActiveAndEnabled = false; OnDestroy(); }
+    }
+    partial class FrostmourneAbilityManager
+    {
+        public static bool Holding = true;
+        private FrostmourneAction abilityAction;
+        public FrostmourneAbilityManager(FrostmourneAction action) { abilityAction = action; }
+        internal static bool IsHoldingFrostmourne(CharacterMainControl player) { return Holding; }
+        public void HoldChanged(CharacterMainControl player) { OnHoldItemChanged(player, null); }
+    }
 }

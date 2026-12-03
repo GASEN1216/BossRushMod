@@ -19,8 +19,8 @@ loot = ROOT / "Common/Coop/BossRushCoopWorldLoot.cs"
 scene = ROOT / "Common/Coop/BossRushCoopRuntimeModule.cs"
 loot_text = loot.read_text(encoding="utf-8-sig"); scene_text = scene.read_text(encoding="utf-8-sig")
 code = "using System; using System.Text; using System.Collections.Generic; using UnityEngine; using UnityEngine.SceneManagement; namespace BossRush { partial class BossRushCoopWorldLoot {\n"
-for signature in ("private sealed class BoxState", "private sealed class Snapshot\n", "private sealed class SnapshotPart",
-                  "private static int Key(", "internal bool Register(", "internal void Tick(", "private void PublishSnapshot(", "private void OnSnapshot(", "private void ApplyPending(", "internal void Reset(", "internal void ChangeGeneration("):
+for signature in ("private sealed class BoxState", "private sealed class Snapshot\n", "private sealed class SnapshotPart", "private sealed class Box\n",
+                  "private static int Key(", "internal bool Register(", "private static bool AllRenderersDisabled(", "internal void Tick(", "private void PublishSnapshot(", "private void OnSnapshot(", "private void ApplyPending(", "internal void Reset(", "internal void ChangeGeneration("):
     # Serializable is metadata only; codec maps the actual production field types.
     code += member(loot_text, signature)
 for field in ("PartCharacters", "incoming", "incomingRevision", "incomingCount", "pending", "revision", "nextTick"):

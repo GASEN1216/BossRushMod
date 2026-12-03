@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+from cs_source_util import clean_source
 
 
 SPAWNER = Path("ZombieMode/ZombieModeSpawner.cs")
@@ -62,8 +63,8 @@ def extract_method(text: str, marker: str) -> str:
 
 
 def main() -> int:
-    spawner = SPAWNER.read_text(encoding="utf-8")
-    wave = WAVE.read_text(encoding="utf-8")
+    spawner = clean_source(SPAWNER.read_text(encoding="utf-8"))
+    wave = clean_source(WAVE.read_text(encoding="utf-8"))
     boss = BOSS.read_text(encoding="utf-8")
     pollution = read_pollution()
     rewards = read_rewards()
@@ -117,9 +118,13 @@ def main() -> int:
         )
         require(
             wave,
-            "() => IsZombieModeAmbientZombieSpawnPhase(runState.CombatPhase)",
-            "ambient map spawns must pass the ambient-phase predicate through the await",
+            "isSpawnPhaseStillAllowed: () => IsZombieModeAmbientSpawnBatchStillAllowed(runId, batchPhase, batchWave)",
+            "ambient map spawns must retain the batch run, exact phase and wave through the await",
         )
+        batch_gate = extract_method(wave, "private bool IsZombieModeAmbientSpawnBatchStillAllowed")
+        for token in ["IsZombieModeRunValid(runId)", "runState.CombatPhase == phase", "runState.CurrentWave == wave",
+                      "IsZombieModeAmbientZombieSpawnPhase(phase)"]:
+            require(batch_gate, token, "ambient batch must cancel candidates after its run, phase or wave changes")
         require(
             boss,
             "() => runState.CombatPhase == ZombieModeCombatPhase.Combat",

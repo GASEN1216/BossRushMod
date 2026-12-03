@@ -183,7 +183,7 @@ namespace BossRush
                 Subscribe(eventsType, "ServerRegisterAI", OnServerRegisterAi);
                 Subscribe(eventsType, "ItemSnapshotCustomDataRequested", OnItemRequested);
                 Subscribe(eventsType, "ItemSnapshotCustomDataApplied", OnItemApplied);
-                Type sceneNet = FindType("EscapeFromDuckovCoopMod.SceneNet");
+                Type sceneNet = serviceType.Assembly.GetType("EscapeFromDuckovCoopMod.SceneNet", false);
                 if (sceneNet != null)
                 {
                     sceneLoadCompatibility = new BossRushCoopSceneLoadCompatibility(sceneNet, () => Bound && NetworkStarted, () => HostPeer);
@@ -848,8 +848,8 @@ namespace BossRush
     }
 
     /// <summary>
-    /// 工坊 1.3.6 的已批准 Base 返回会先等待 Closure，再真正调用 SceneLoader。
-    /// 原生十秒授权会在人工等待时过期；只续接同一次批准、同一个源场景与角色的返回。
+    /// 续接房主批准后进入结算的 Base 返回，授权绑定批准、源场景与角色。
+    /// 新版原生许可证管理普通过图，死亡分支仍可能直接进入结算而未生成许可证。
     /// 不发投票、不设置 ready、不绕过 Closure，也不改其它目标的原生授权。
     /// </summary>
     internal sealed class BossRushCoopSceneLoadCompatibility : IDisposable
@@ -860,9 +860,10 @@ namespace BossRush
         private readonly Type nativeType;
         private readonly Func<bool> networkStarted;
         private readonly Func<object> hostPeer;
+        private readonly bool nativeSettlementPermit;
         private readonly FieldInfo nativeInstance, target, launched, authorizedTarget;
         private MethodInfo spectatorBegin;
-        private PropertyInfo beginIsServer, beginSender, beginService;
+        private PropertyInfo beginIsServer, beginSender, beginService, spectatorDeathPending;
         private FieldInfo nativeServiceInstance, beginDestination, spectatorInstance, spectatorActive, spectatorPending, voteActive;
         private Harmony harmony;
         private bool subscribed;
@@ -876,7 +877,7 @@ namespace BossRush
             internal Duckov.Scenes.MultiSceneCore Core;
             internal string Run, Asset;
             internal int Generation, SceneHandle;
-            internal bool Authorized;
+            internal bool Authorized, SettlementRequested;
         }
 
         internal BossRushCoopSceneLoadCompatibility(Type nativeType, Func<bool> networkStarted, Func<object> hostPeer)
@@ -886,8 +887,12 @@ namespace BossRush
             this.hostPeer = hostPeer;
             nativeInstance = RequireField("Instance");
             target = RequireField("sceneTargetId");
-            launched = RequireField("_localSceneLoadLaunched");
-            authorizedTarget = RequireField("_allowedLocalSceneLoadId");
+            nativeSettlementPermit = nativeType.GetField("_localLoadPermit", NativeFlags) != null;
+            if (!nativeSettlementPermit)
+            {
+                launched = RequireField("_localSceneLoadLaunched");
+                authorizedTarget = RequireField("_allowedLocalSceneLoadId");
+            }
         }
 
         internal void Install()
@@ -898,10 +903,14 @@ namespace BossRush
             harmony = new Harmony(PatchOwner);
             try
             {
-                MethodInfo perform = RequireMethod("TryPerformSceneLoad_Local", new[] { typeof(string), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(string) });
-                Patch(perform, "BeforeApprovedLoad", "AfterApprovedLoad");
+                if (!nativeSettlementPermit)
+                {
+                    MethodInfo perform = RequireMethod("TryPerformSceneLoad_Local", new[] { typeof(string), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(string) });
+                    Patch(perform, "BeforeApprovedLoad", "AfterApprovedLoad");
+                }
                 Patch(RequireMethod("IsLocalSceneLoadAllowed", new[] { typeof(string) }), null, "AfterAuthorizationQuery");
-                Patch(RequireMethod("AuthorizeLocalSceneLoad", new[] { typeof(string), typeof(float) }), "BeforeNativeAuthorization", null);
+                Type[] authorizeArgs = nativeSettlementPermit ? new[] { typeof(string), typeof(float), typeof(bool) } : new[] { typeof(string), typeof(float) };
+                Patch(RequireMethod("AuthorizeLocalSceneLoad", authorizeArgs), "BeforeNativeAuthorization", null);
                 InstallSpectatorApproval();
                 foreach (string name in new[] { "ClearLocalSceneLoadAuthorization", "Host_BeginSceneVote_Simple", "Client_RequestBeginSceneVote", "Client_OnSceneVoteStart", "CancelVote", "Client_OnVoteCancelled" })
                 {
@@ -934,6 +943,17 @@ namespace BossRush
             spectatorInstance = spectator.GetField("Instance", NativeFlags);
             spectatorActive = spectator.GetField("_spectatorActive", NativeFlags);
             spectatorPending = spectator.GetField("_spectatorEndOnVotePending", NativeFlags);
+            if (nativeSettlementPermit)
+            {
+                spectatorDeathPending = spectator.GetProperty("IsLocalDeathPending", NativeFlags);
+                if (spectatorDeathPending == null || spectatorDeathPending.PropertyType != typeof(bool))
+                    throw new MissingMemberException(spectator.FullName, "IsLocalDeathPending");
+                MethodInfo requestSettlement = spectator.GetMethod("EndSpectatorAndShowClosure", NativeFlags, null, new[] { typeof(bool) }, null);
+                if (requestSettlement == null || requestSettlement.IsStatic || requestSettlement.ReturnType != typeof(void))
+                    throw new MissingMethodException(spectator.FullName, "EndSpectatorAndShowClosure");
+                Patch(requestSettlement, null, "AfterNativeSettlementRequest");
+                Patch(RequireMethod("Server_BroadcastBeginSceneLoad", Type.EmptyTypes), "BeforeHostSettlement", "AfterSpectatorApproval");
+            }
             voteActive = RequireField("sceneVoteActive");
             if (beginIsServer == null || beginIsServer.PropertyType != typeof(bool) || beginSender == null || beginService == null || nativeServiceInstance == null
                 || beginDestination == null || beginDestination.FieldType != typeof(string) || spectatorInstance == null
@@ -1002,24 +1022,42 @@ namespace BossRush
             if (peer == null || service == null || !ReferenceEquals(service, active.nativeServiceInstance.GetValue(null))
                 || !ReferenceEquals(peer, active.beginSender.GetValue(__0, null))) return;
             active.OnIdentityChanged();
-            // 原版死客在此 RPC 内只展示 Closure 后 return，根本不会调用 TryPerform。
-            // 授权来自本次房主 BeginLoad 的真实目标，不能沿用上次加载的 launched/TTL。
             object spectator = active.spectatorInstance.GetValue(null);
-            if (spectator == null || !(bool)active.spectatorActive.GetValue(spectator)
-                || !(bool)active.spectatorPending.GetValue(spectator)) return;
+            if (spectator == null) return;
+            bool settling = active.nativeSettlementPermit ? (bool)active.spectatorDeathPending.GetValue(spectator, null)
+                : (bool)active.spectatorActive.GetValue(spectator) && (bool)active.spectatorPending.GetValue(spectator);
+            // 两代原生的死亡分支都可跳过 TryPerform。只接受当前房主本次发出的目标。
+            if (!settling) return;
             __state = active.Capture(active.nativeInstance.GetValue(null), active.beginDestination.GetValue(__1) as string);
             if (__state != null) { __state.ApprovalHost = peer; __state.Spectator = spectator; }
             active.spectatorApproval = __state;
         }
-        private static void AfterSpectatorApproval(ReturnLease __state)
+        private static void BeforeHostSettlement(object __instance, out ReturnLease __state)
+        {
+            __state = null;
+            if (active == null || !BossRushCoop.IsHost) return;
+            object spectator = active.spectatorInstance.GetValue(null);
+            if (spectator == null || !(bool)active.spectatorDeathPending.GetValue(spectator, null)) return;
+            active.OnIdentityChanged();
+            __state = active.Capture(__instance, active.target.GetValue(__instance) as string);
+            if (__state != null) __state.Spectator = spectator;
+            active.spectatorApproval = __state;
+        }
+        private static void AfterSpectatorApproval(ReturnLease __state, bool __runOriginal)
         {
             if (active == null || __state == null || !ReferenceEquals(active.spectatorApproval, __state)) return;
             active.spectatorApproval = null;
-            if (!active.Current(__state, __state.Native)) return;
+            if (!__runOriginal || !active.Current(__state, __state.Native)) return;
+            if (active.nativeSettlementPermit && !__state.SettlementRequested) return;
             object spectator = active.spectatorInstance.GetValue(null);
             if (spectator == null || !ReferenceEquals(spectator, __state.Spectator) || (bool)active.spectatorActive.GetValue(spectator)
                 || (bool)active.spectatorPending.GetValue(spectator) || (bool)active.voteActive.GetValue(__state.Native)) return;
             active.lease = __state;
+        }
+        private static void AfterNativeSettlementRequest(object __instance, bool __0)
+        {
+            ReturnLease approval = active == null ? null : active.spectatorApproval;
+            if (__0 && approval != null && ReferenceEquals(approval.Spectator, __instance)) approval.SettlementRequested = true;
         }
         private static void BeforeNativeAuthorization(object __instance, string __0)
         {

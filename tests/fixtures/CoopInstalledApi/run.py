@@ -49,6 +49,11 @@ sources = [ROOT / "Common/Coop/BossRushCoopTransport.cs", ROOT / "Common/Coop/Bo
 target = fresh / "SceneLoadLease.exe"
 args = ["/nologo", "/target:exe", "/langversion:7.3", "/noconfig", "/nostdlib+", '/out:"' + str(target) + '"', '/r:"' + str(harmony) + '"']
 args += ['/r:"' + str(framework / name) + '"' for name in ("mscorlib.dll", "System.dll", "System.Core.dll")]
+version_line = next((line for line in (workshop / "info.ini").read_text(encoding="utf-8-sig").splitlines()
+    if line.startswith("version = ")), "")
+version = tuple(int(part) for part in version_line.removeprefix("version = ").split("-")[0].split(".") if part.isdecimal())
+if version >= (1, 4):
+    args.append("/define:NATIVE_SETTLEMENT")
 args += ['"' + str(path) + '"' for path in sources]
 response = fresh / "compile.rsp"
 response.write_text("\n".join(args), encoding="utf-8-sig")

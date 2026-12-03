@@ -160,7 +160,7 @@ def main():
     # 音效已由整棵 Sounds 树部署。只接受真实 xcopy 命令，注释提到旧路径不算接线。
     sound_copy = re.search(
         r'^\s*xcopy\s+/E\s+/Y\s+/I\s+"Assets\\Sounds"\s+'
-        r'"%GAME_PATH%\\Duckov_Data\\Mods\\%MOD_NAME%\\Assets\\Sounds\\"',
+        r'"%GAME_PATH%\\Duckov_Data\\Mods\\%MOD_FOLDER%\\Assets\\Sounds\\"',
         bat, re.MULTILINE | re.IGNORECASE)
     sound_audit = re.search(r'for %%S in \(([^)]*)\) do \(', bat)
     if sound_copy is None or sound_audit is None or "SkyIsland" not in sound_audit.group(1).split():
