@@ -5,7 +5,7 @@
 对这类精英几乎打不出伤害；它的命中还会替玩家攒「反制」计数，让精英转头减玩家自己的伤害。
 
 断言：
-1. 两条反制词条的判据是 IsPlayerOwnHit，而 IsPlayerOwnHit 只认主角；
+1. 两条反制词条的判据是 IsPlayerOwnHit，而 IsPlayerOwnHit 只认主角和联机玩家；
 2. 护盾吸收与护盾光环仍走 IsPlayerSideAttack（精英本身的防御对崽照常生效，不放宽）。
 """
 
@@ -32,8 +32,8 @@ def main():
         errors.append("[判据] 缺少 ZombieModeDamageRuntime.IsPlayerOwnHit")
     else:
         body = re.sub(r"\s+", " ", own.group(1)).strip()
-        if body != "return source != null && source.IsMainCharacter;":
-            errors.append("[判据] IsPlayerOwnHit 只能认主角，不得把随从算进来: " + body)
+        if body != "return source != null && (source.IsMainCharacter || BossRushCoop.IsPlayer(source));":
+            errors.append("[判据] IsPlayerOwnHit 只能认本人和联机玩家，不得把随从算进来: " + body)
 
     # 断言整个 if 条件（CR-2026-10-18-021）：只查子串时改成 `IsPlayerOwnHit(x) || IsPlayerSideAttack(x)` 也能过。
     expected_conditions = {

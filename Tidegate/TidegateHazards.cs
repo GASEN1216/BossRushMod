@@ -6,6 +6,14 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [Serializable]
+    internal sealed class TidegateCoopCraneState
+    {
+        public float Elapsed;
+        public bool Trained;
+        public int Impact;
+    }
+
     /// <summary>局内设施按自己的边界和预警裁决；只有玩家本人在冲击发生的那一帧走官方死亡流程。</summary>
     internal sealed class TidegateHazards : IDisposable
     {
@@ -51,6 +59,11 @@ namespace BossRush
         {
             Debug.LogWarning(TidegateRaidScene.LogTag + " hazard " + step + ": " + e.Message);
         }
+
+        internal TidegateCoopCraneState CaptureCrane() { return crane == null ? null : crane.CaptureCoop(); }
+        internal void ApplyCrane(TidegateCoopCraneState state) { if (crane != null) crane.ApplyCoop(state); }
+        internal void TickCraneWhileHostDead(float delta)
+        { if (crane != null) crane.Tick(new Vector3(float.MaxValue, 0f, float.MaxValue), delta); }
 
         internal static bool IsResolving(Health health) { return !ReferenceEquals(resolving, null) && ReferenceEquals(resolving, health); }
 

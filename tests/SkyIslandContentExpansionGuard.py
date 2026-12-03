@@ -364,7 +364,7 @@ def check_crate():
     assert 'box.Inventory.SetCapacity(InventoryCapacity)' in crate, \
         'fallbackCapacity only applies on the fallback path; capacity must be set explicitly'
     # owner 2026-10-01：搜刮点箱子交互名「搜集」、去掉尸体箱预制体的「搬起」；只在激活前改，只对搜刮点。
-    assert 'string name, out string error, bool searchCache = false)' in crate, 'Build must default to the official crate'
+    assert 'string name, out string error, bool searchCache = false, bool sharedWorld = false)' in crate, 'Build must default to the official private earned crate'
     assert 'if (searchCache) PrepareSearchCache(box);' in build, 'Search-cache preparation must be opt-in'
     assert build.index('PrepareSearchCache(box)') < build.index('SetParent(parent, true)'), \
         'Carry interaction and the name key must be changed while the clone is still inactive (before Awake / Start)'
@@ -384,7 +384,7 @@ def check_crate():
         'Search name must be bilingual and resolved at use time'
     for earned in ('internal static bool Create(', 'internal static bool CreateWithGoods('):
         body = crate.split(earned, 1)[1].split('\n        }', 1)[0]
-        assert 'Build(parent, position, 0f, name, out error);' in body, earned + ' must keep the official earned crate'
+        assert 'Build(parent, position, 0f, name, out error, false, sharedWorld);' in body, earned + ' must keep the official earned crate and opt into shared inventory explicitly'
 
 
 def check_scavenging():
@@ -511,7 +511,7 @@ def check_storm_boss():
         'Boss death subscription must be paired'
     assert 'SkyIslandRewardCrate.Create' in boss, 'Trophy must reuse the shared crate builder'
     # Boss 战利品与委托谢礼是赚来的，必须开保底。
-    assert 'TrophyItemCount, true)' in boss, 'Boss trophy must request the guaranteed top band'
+    assert 'TrophyItemCount, true, true)' in boss, 'Boss trophy must request the guaranteed top band and authoritative shared inventory'
     services = source('SkyIslandServices.cs')
     assert 'BountyRewardItemCount, true)' in services, 'Bounty reward must request the guaranteed top band'
     # 剧情事实挂在本体死亡上：否则杀了 Boss 留着随从离岛，下次还能再刷一次战利品。
@@ -717,12 +717,12 @@ def check_encounter_refresh():
     """
     encounters = source('SkyIslandEncounters.cs')
     tick = encounters.split('internal void Tick()', 1)[1].split(chr(10) + '        }', 1)[0]
-    assert 'if (!encounter.Started && encounter.Manual && completed(encounter.Id))' in tick, \
-        'Saved clears may only suppress manual (named story) encounters; auto groups must respawn each raid'
+    assert 'if (!BossRushCoop.IsConnected && !encounter.Started && encounter.Manual && completed(encounter.Id))' in tick, \
+        'Saved clears may only suppress offline manual encounters; co-op challengers keep personal endings and auto groups respawn each raid'
     # 反例：没有 encounter.Manual 这一项就等于全组永久静音。
     assert 'if (!encounter.Started && completed(encounter.Id)) {' not in tick, \
         'The unconditional short-circuit is what emptied the island on every revisit'
-    # 具名剧情对手仍必须是一次性的：折翎/钟守/噬风打完就不该再出现。
+    # 具名剧情对手对本人仍是一次性的；房主旧档不能提前关掉同行的完整挑战。
     session = source('SkyIslandSession.cs')
     assert 'id == "Storm" && (!story.Current.BothBeacons || story.Current.StormResolved)' in session, \
         'The storm must stay one-shot'
@@ -792,10 +792,11 @@ def check_session_ownership():
     # 两个条件延迟不同——最后一名倒下的那一帧 IsBusy 就转 false，而持久 flag 要等
     # encounters.Tick（0.25 s 节流）提交并被存档接受；存档有写屏障时 flag 永远落不下来，
     # 那就是持久可见（CR-2026-09-09-013）。
-    assert 'residents.SetVisible("sky_zheling", encounters == null || !encounters.WasStartedThisRaid("Zheling"));' in session, \
-        'Zheling must rest after combat this raid and return for relationships on the next raid'
-    assert 'IsStoryChallengeActive("Zheling")' not in session.split('residents.SetVisible("sky_zheling"', 1)[1].split(';', 1)[0], \
-        'Zheling visibility must not depend on the frame-latency IsBusy query'
+    assert 'residents.SetVisible("sky_zheling", encounters == null || (BossRushCoop.IsConnected ? !IsStoryChallengeActive("Zheling") : !encounters.WasStartedThisRaid("Zheling")));' in session, \
+        'Offline Zheling rests for the raid; co-op Zheling must return after combat for the next eligible participant'
+    visibility = session.split('residents.SetVisible("sky_zheling"', 1)[1].split(';', 1)[0]
+    assert ': !encounters.WasStartedThisRaid("Zheling")' in visibility, \
+        'Offline Zheling visibility must retain the raid-started fact instead of the frame-latency IsBusy query'
     enc_src = source('SkyIslandEncounters.cs')
     assert 'internal bool HasStarted(string id)' in enc_src, \
         'The one-shot "was this group ever fought" fact must live in the encounter owner'

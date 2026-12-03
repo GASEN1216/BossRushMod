@@ -104,3 +104,5 @@ You stake your money or backpack items, and the house keeps them if you lose. In
 - **Matches called** first, then whole-season **net bet winnings**, then whoever got in first.
 - Each season gets an **MVP** (the boss seen most in teams you backed).
 - It carries across seasons with only **32 seats**; when full, the lowest is pushed out. Hit **"End season"** to wrap up.
+
+After confirming their own bet, the host may start and skip unconfirmed players. Those players spectate the match, receive a full refund of held cash bets, and have their original staked items unlocked. They may join the next match.

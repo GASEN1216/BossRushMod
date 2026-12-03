@@ -38,7 +38,7 @@ namespace BossRush
         internal static async UniTask<CharacterMainControl> SpawnAsync(ModBehaviour owner, Vector3 position,
             Func<bool> isActiveCheck, bool isNonWaveSpawn, bool deferActivationUntilNextFrame = false)
         {
-            if (owner == null || owner.IsModeEActive || owner.IsModeFActive
+            if (!BossRushCoop.HasWorldAuthority || owner == null || owner.IsModeEActive || owner.IsModeFActive
                 || EclipseBloomEncounterPlacement.IsLoadingSubScene) return null;
             Scene scene;
             Scene levelScene;

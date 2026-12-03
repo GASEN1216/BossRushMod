@@ -106,16 +106,41 @@ namespace BossRush
         {
             string reason;
             if (!CanEnter(owner, out reason)) { status(reason, true); return; }
+            if (BossRushCoop.IsConnected && TidegateRuntimeModule.CoopTravel != null)
+            {
+                TidegateRuntimeModule.CoopTravel.Enter(status);
+                return;
+            }
+            EnterPrepared(owner, null, false, status, prepareLighting);
+        }
+
+        internal static void EnterPrepared(ModBehaviour owner, ModRaidCoopTravel travel, bool nativeArrival, Action<string, bool> status, Action<RaidOfficialLighting> prepareLighting)
+        {
+            if (owner == null || owner.GetComponent<TidegateSession>() != null || owner.GetComponent<LastShiftSession>() != null
+                || owner.GetComponent<SkyIslandSession>() != null || owner.GetComponent<ArenaPrototypeSession>() != null) return;
             TidegateSession session = owner.gameObject.AddComponent<TidegateSession>();
             session.host = owner;
             session.report = status;
-            session.Subscribe();
-            session.StartCoroutine(session.BuildGuarded(prepareLighting));
+            session.coopTravel = travel;
+            try
+            {
+                if (nativeArrival)
+                {
+                    session.profile = TidegateRaidScene.CreateProfile();
+                    session.lease = new ModRaidLease(session.profile);
+                    LevelConfig config = LevelConfig.Instance;
+                    session.lease.Prepare(ModBehaviour.GetModPath(), config == null ? null : config.timeOfDayConfig);
+                }
+                session.Subscribe();
+                session.StartCoroutine(session.BuildGuarded(prepareLighting));
+            }
+            catch { session.Cleanup("coop_arrival_prepare_failed"); throw; }
         }
 
         private void Subscribe()
         {
             if (subscribed) return;
+            SubscribeCoop();
             SceneLoader.onStartedLoadingScene += OnStartedLoading;
             SceneManager.sceneLoaded += OnSceneLoaded;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
@@ -127,6 +152,7 @@ namespace BossRush
             IEnumerator steps = Build(prepareLighting);
             while (!closed)
             {
+                if (coopTravel != null && !coopTravel.CanContinue) { Cleanup("coop_session_lost"); yield break; }
                 bool more;
                 object current;
                 try { more = steps.MoveNext(); current = more ? steps.Current : null; }
@@ -154,12 +180,20 @@ namespace BossRush
             });
             Status(L10n.T("正在前往潮闸镇…", "Heading to Tidegate…"), false);
             // 基地场景的组件不留成字段：出图即成已销毁引用。取到就交给租约克隆（CR-2026-09-10-003）。
-            TimeOfDayConfig timeOfDayTemplate = LevelConfig.Instance.timeOfDayConfig;
-            if (timeOfDayTemplate == null) throw new InvalidOperationException("官方天气配置缺失，无法创建完整关卡");
-            profile = TidegateRaidScene.CreateProfile();
-            lease = new ModRaidLease(profile);
-            lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
-            while (lease.StepPreparation()) yield return null;
+            if (lease == null)
+            {
+                TimeOfDayConfig timeOfDayTemplate = LevelConfig.Instance.timeOfDayConfig;
+                if (timeOfDayTemplate == null) throw new InvalidOperationException("官方天气配置缺失，无法创建完整关卡");
+                profile = TidegateRaidScene.CreateProfile();
+                lease = new ModRaidLease(profile);
+                lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
+                while (lease.StepPreparation()) yield return null;
+            }
+            if (coopTravel != null)
+            {
+                IEnumerator peers = coopTravel.WaitForScene(false);
+                while (peers.MoveNext()) yield return peers.Current;
+            }
             // 竹筏所在的下水道没有方向光。用模块此前在基地外景保留的官方模板准备本趟主光。
             lighting = new RaidOfficialLighting();
             prepareLighting(lighting);
@@ -271,6 +305,11 @@ namespace BossRush
                 throw new InvalidOperationException(contractError);
             }
             lease.MarkInitialized();
+            if (coopTravel != null)
+            {
+                IEnumerator peers = coopTravel.WaitForScene(true);
+                while (peers.MoveNext()) yield return peers.Current;
+            }
             if (returnRequested)
             {
                 LevelManager.UnregisterWaitForInitialization(this);
@@ -294,23 +333,28 @@ namespace BossRush
             moved = ready = true;
             enteredAt = Time.unscaledTime;
             // 两个一起向前走的毫秒时钟异或，周期相近的连续出击容易撞到同一布置。
-            int seed = Guid.NewGuid().GetHashCode();
+            int seed = coopTravel != null ? coopTravel.Seed : Guid.NewGuid().GetHashCode();
             // 撤离、搜刮、刷怪各自持有 owner：表现层或单项装配失败不拖垮整趟出击，撤离环与公路检查站始终在。
             Safe("map", delegate { map = new TidegateMap(world); });
             Safe("hazards", delegate { hazards = new TidegateHazards(world, tide, Status); });
             Safe("water", delegate { water = new TidegateWater(world, tide, player, IsSessionValid); });
             Safe("extraction", delegate { extraction = new TidegateExtraction(world, tide, water, groundMask); });
-            Safe("loot", delegate { loot = new TidegateLoot(world, tide, seed, IsSessionValid, Status, prizeCatalog); });
+            Safe("loot", delegate
+            {
+                loot = new TidegateLoot(world, tide, seed, IsWorldSessionValid, Status, prizeCatalog);
+                loot.Opened += OnLootOpened;
+                if (coopChannel != null) loot.RemoteOpen = id => coopChannel.RequestRepeat("loot", text: id);
+            });
             Safe("enemies", delegate
             {
-                enemies = new TidegateEnemies(world, tide, navigation, player, seed, IsSessionValid, unreachable);
+                enemies = new TidegateEnemies(world, tide, navigation, player, seed, IsWorldSessionValid, unreachable);
                 if (loot != null) enemies.BossSpare = loot.RollBossSpare;
             });
             Safe("sounds", delegate { sounds = new TidegateSounds(world); });
             Safe("devices", delegate
             {
                 devices = new TidegateDevices(world, tide, extraction, enemies, sounds, IsSessionValid, Status);
-                if (loot != null) loot.Opened += OnLootOpened;
+                if (coopChannel != null) devices.RemoteUse = RequestCoopDevice;
             });
             Debug.Log(TidegateRaidScene.LogTag + " ENTER_PASS scene=" + entryScene.path + " nodes=" + navigation.CountWalkableNodes() +
                 " loot=" + world.LootMarkers.Count + " spawns=" + world.SpawnMarkers.Count + " exits=" + world.Exits.Count +
@@ -361,15 +405,17 @@ namespace BossRush
         private void Update()
         {
             if (closed) return;
+            if (coopTravel != null && !coopTravel.CanContinue) { Cleanup("coop_session_lost"); return; }
             TidegateFrameProbe.Start();
             if (hud != null) hud.Tick(Time.unscaledDeltaTime, !ready || returnRequested || deathPending);
             TidegateFrameProbe.Mark(TidegateTickPart.Hud);
             if (returnRequested) { DispatchReturnIfReady(); return; }
-            if (!ready) return;
+            if (!ready) { if (deathPending && IsWorldSessionValid()) TickWorldWhileDead(); return; }
             if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)
             { Close(false, "owner_lost"); return; }
             string mode;
             if (host == null || host.ValidationHasActiveMode(out mode)) { Close(true, "mode_changed"); return; }
+            try { TickCoop(); } catch (Exception e) { TickFault("coop", e); }
             // 各子系统各自隔离异常；直接 try/catch，不在每帧路径上分配委托。
             Vector3 position = player.transform.position;
             // 本帧脚点先交给官方切顶适配，再更新房间灯，出入门不延后一帧。
@@ -407,8 +453,8 @@ namespace BossRush
                 // 与官方 CountDownArea 同口径：任何官方界面打开时冻结不清零，时基是游戏时间（暂停与拍照模式压 timeScale 到 0）。
                 if (extraction.Tick(player.transform.position, View.ActiveView == null ? Time.deltaTime : 0f, out exitId))
                 {
-                    Close(true, "extract_" + exitId);
-                    return;
+                    if (coopTravel == null) { Close(true, "extract_" + exitId); return; }
+                    RequestCoopReturn(exitId);
                 }
                 // 官方读条接管时这里是 null（整行收掉）；HUD 自己按字符串比较去重，每帧调不重排版。
                 if (hud != null) hud.SetExtraction(extraction.HudFallback);
@@ -466,10 +512,10 @@ namespace BossRush
         private void TickTideNotices()
         {
             if (tide == null) return;
-            TidegateTideNotice notice = TidegateTide.Notice();
+            TidegateTideNotice notice = tide.CurrentNotice;
             if (notice == TidegateTideNotice.None || notice == noticeShown) return;
             noticeShown = notice;
-            int seconds = Mathf.Max(1, Mathf.CeilToInt((float)TidegateTide.RealSecondsUntilNextPhase()));
+            int seconds = Mathf.Max(1, Mathf.CeilToInt((float)tide.NextPhaseSeconds));
             if (notice == TidegateTideNotice.FloodSoon)
             {
                 Status(L10n.T("潮汐警报：", "Tide alarm: the flood starts in ") + seconds + L10n.T(" 秒后涨潮，滩涂上的往高处走。", " s. Get off the flats."), true);
@@ -592,8 +638,12 @@ namespace BossRush
 
         private void OnStartedLoading(SceneLoadingContext context)
         {
-            if (context.sceneName == TidegateRaidScene.SceneName && !moved) return;
-            if (!moved && !entryScene.IsValid()) return;
+            if (!moved && (context.sceneName == TidegateRaidScene.SceneName || context.sceneName == TidegateRaidScene.SceneId)) return;
+            if (!moved && !entryScene.IsValid())
+            {
+                if (coopTravel != null) Cleanup("coop_source_scene_changed");
+                return;
+            }
             returning = true;
             ready = false;
             CancelPendingInitialization();
@@ -618,7 +668,7 @@ namespace BossRush
         {
             if (closed) return;
             RememberReturnReason(reason, null);
-            if (restorePlayer && loadStarted && !deathPending)
+            if (restorePlayer && loadStarted && !deathPending && (coopTravel == null || lease != null && lease.LoadDispatched))
             {
                 returnRequested = returning = true;
                 if (extraction != null) extraction.HideCountdown();
@@ -678,6 +728,7 @@ namespace BossRush
             if (closed) return;
             closed = true;
             ready = false;
+            Safe("coop_dispose", DisposeCoop);
             StopAllCoroutines();
             LevelManager.UnregisterWaitForInitialization(this);
             if (subscribed)

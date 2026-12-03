@@ -37,11 +37,14 @@ def run_fixture(source_root=ROOT, output_root=None):
     invocation = Path(tempfile.mkdtemp(prefix="source-", dir=output_root))
     controller_path = source_root / "Integration/SandstormChampion/SandstormChampionAbilityController.cs"
     controller = controller_path.read_text(encoding="utf-8-sig")
-    reward = invocation / "ProductionReward.cs"
+    lease_path = source_root / "Integration/DragonKing/DragonKingCoopContactRuntimeModule.cs"
+    lease = lease_path.read_text(encoding="utf-8-sig")
+    reward = invocation / "ProductionRewardAndLease.cs"
     reward.write_text(
         "using System; using UnityEngine; using ItemStatsSystem; namespace BossRush { "
         "internal sealed partial class SandstormChampionController {"
-        + member(controller, "private void OnBeforeSpawnLoot(") + "}}", encoding="utf-8")
+        + member(controller, "private void OnBeforeSpawnLoot(") + "}\n"
+        + member(lease, "internal sealed class CoopBossCreationLease") + "}", encoding="utf-8")
     sources = [source_root / path for path in PRODUCTION]
     sources += [HERE / "Program.cs", HERE / "Stubs.cs", HERE / "Async.cs", reward]
     project = invocation / "ChampionPool.csproj"
@@ -53,6 +56,7 @@ def run_fixture(source_root=ROOT, output_root=None):
         + '</ItemGroup></Project>', encoding="utf-8")
     hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
     hashes[str(controller_path)] = hashlib.sha256(controller_path.read_bytes()).hexdigest()
+    hashes[str(lease_path)] = hashlib.sha256(lease_path.read_bytes()).hexdigest()
     (invocation / "production-sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
     return run_project_fixture(project, invocation / "execution", ROOT)
 

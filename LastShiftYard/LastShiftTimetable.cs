@@ -83,6 +83,48 @@ namespace BossRush
     /// </summary>
     internal sealed partial class LastShiftTimetable
     {
+        [Serializable]
+        internal sealed class State
+        {
+            public LastShiftPhase Phase;
+            public LastShiftEvent Event;
+            public double PhaseTime, Clock, CartHitClock, BellAt, AwayFromRail;
+            public int Trip, Line, LockedLine;
+            public bool Training, DispatchChosen, DispatchWait, CartHit, EastUnloaded, DemoForced;
+        }
+
+        internal State Capture()
+        {
+            return new State { Phase = Phase, Event = Event, PhaseTime = PhaseTime, Clock = Clock, Trip = Trip, Line = Line,
+                LockedLine = LockedLine, Training = Training, DispatchChosen = DispatchChosen, DispatchWait = DispatchWait,
+                CartHit = CartHit, CartHitClock = CartHitClock, EastUnloaded = EastUnloaded, BellAt = BellAt,
+                AwayFromRail = AwayFromRail, DemoForced = DemoForced };
+        }
+
+        internal bool Apply(State state, bool announce)
+        {
+            if (state == null || state.Trip < 1 || state.Clock < Clock || !(state.Clock >= 0) || double.IsInfinity(state.Clock)
+                || !(state.PhaseTime >= 0) || double.IsInfinity(state.PhaseTime)
+                || (int)state.Phase < 0 || state.Phase > LastShiftPhase.Clear || (int)state.Event < 0 || state.Event > LastShiftEvent.Express
+                || (state.Line != 'E' && state.Line != 'W') || (state.LockedLine != 0 && state.LockedLine != 'E' && state.LockedLine != 'W')) return false;
+            LastShiftPhase previous = Phase;
+            int trip = Trip;
+            Phase = state.Phase; Event = state.Event; PhaseTime = state.PhaseTime; Clock = state.Clock; Trip = state.Trip;
+            Line = (char)state.Line; LockedLine = (char)state.LockedLine; Training = state.Training; DispatchChosen = state.DispatchChosen;
+            DispatchWait = state.DispatchWait; CartHit = state.CartHit; CartHitClock = state.CartHitClock; EastUnloaded = state.EastUnloaded;
+            BellAt = state.BellAt; AwayFromRail = state.AwayFromRail; DemoForced = state.DemoForced;
+            if (announce && (previous != Phase || trip != Trip)) PhaseChanged?.Invoke(previous, Phase);
+            return true;
+        }
+
+        // 客端只插值当前相位的车体，不跨相位、解锁出口或重演首班触发器。
+        internal void ProjectMotion(double seconds)
+        {
+            if (DispatchWait || seconds <= 0 || (Phase != LastShiftPhase.Arrival && Phase != LastShiftPhase.Depart)) return;
+            double limit = Training && !DispatchChosen && Phase == LastShiftPhase.Arrival ? TrainingHold : PhaseLength(Phase);
+            PhaseTime = Math.Min(limit, PhaseTime + seconds);
+        }
+
         internal const double Approach = 15, Arrival = 22, Dwell = 40, Depart = 16, Clear = 25;
         internal const double SlowDwell = 58, ExpressArrival = 13, ExpressDepart = 10;
         /// <summary>末班车是第几班（首班教学那一趟也算第 1 班）；它出站后封站。</summary>

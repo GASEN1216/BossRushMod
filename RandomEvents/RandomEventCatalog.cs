@@ -116,6 +116,14 @@ namespace BossRush
             try
             {
                 CharacterMainControl player = CharacterMainControl.Main;
+                if (BossRushCoop.IsConnected && BossRushCoop.IsHost)
+                {
+                    player = null;
+                    int candidates = 0;
+                    foreach (BossRushCoopPlayer member in BossRushCoop.Players)
+                        if (member.IsAlive && member.Character != null && member.Character.Health != null && !member.Character.Health.IsDead
+                            && UnityEngine.Random.Range(0, ++candidates) == 0) player = member.Character;
+                }
                 if (player == null || player.Health == null || player.Health.IsDead)
                 {
                     return null;
@@ -399,7 +407,7 @@ namespace BossRush
                 owner.PlayRandomEventStinger(RandomEventsTuning.BloodMoonStingerKey);
                 owner.ShowRandomEventBanner(L10n.T("血月当空：敌人变得狂暴", "Blood Moon: enemies turn frenzied"));
 
-                if (!_deathSubscribed)
+                if (!_deathSubscribed && BossRushCoop.HasWorldAuthority)
                 {
                     Health.OnDead += OnSacrificeDead;
                     _deathSubscribed = true;
@@ -465,6 +473,7 @@ namespace BossRush
         /// </summary>
         private void RefreshEnemyModifiers(ModBehaviour owner)
         {
+            if (!BossRushCoop.HasWorldAuthority) return;
             try
             {
                 owner.CollectEventBuffTargets(_collectBuffer);
@@ -532,7 +541,7 @@ namespace BossRush
                 }
                 while (_sacrificePending > 0)
                 {
-                    if (!Duckov.Economy.EconomyManager.Add(RandomEventsTuning.BloodMoonCashPerKill)) break;
+                    if (!RandomEventsRuntimeModule.DeliverBloodMoonCash(RandomEventsTuning.BloodMoonCashPerKill)) break;
                     _sacrificePending--;
                 }
             }
@@ -916,94 +925,6 @@ namespace BossRush
         }
     }
 
-    /// <summary>
-    /// 乱入 Boss 的逐实例死亡监听。
-    /// 用**命名方法 + 缓存委托实例**订阅官方 UnityEvent，保证 RemoveListener 能精确摘掉；
-    /// 回调只置一个标志位，真正的剪枝在事件 Tick 里做，避免在事件派发过程中改动集合。
-    /// </summary>
-    internal sealed class RandomEventIntruderDeathWatcher
-    {
-        private readonly CharacterMainControl _boss;
-        private Health _health;
-        private UnityAction<DamageInfo> _handler;
-        private bool _subscribed;
-        private bool _dead;
-
-        internal RandomEventIntruderDeathWatcher(CharacterMainControl boss)
-        {
-            _boss = boss;
-        }
-
-        /// <summary>监听目标已死亡或已失效。</summary>
-        internal bool IsFinished
-        {
-            get
-            {
-                if (_dead || _boss == null)
-                {
-                    return true;
-                }
-                try { return _boss.Health == null || _boss.Health.IsDead; }
-                catch (Exception) { return true; }
-            }
-        }
-
-        internal bool Subscribe()
-        {
-            if (_subscribed || _boss == null)
-            {
-                return false;
-            }
-
-            try
-            {
-                _health = _boss.Health;
-                if (_health == null || _health.OnDeadEvent == null)
-                {
-                    return false;
-                }
-
-                _handler = new UnityAction<DamageInfo>(HandleDead);
-                _health.OnDeadEvent.AddListener(_handler);
-                _subscribed = true;
-                return true;
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(RandomEventsTuning.LogPrefix + "[WARNING] 订阅乱入 Boss 死亡失败: " + e.Message);
-                _subscribed = false;
-                return false;
-            }
-        }
-
-        /// <summary>成对退订。幂等。</summary>
-        internal void Unsubscribe()
-        {
-            if (!_subscribed)
-            {
-                return;
-            }
-            _subscribed = false;
-
-            try
-            {
-                if (_health != null && _health.OnDeadEvent != null && _handler != null)
-                {
-                    _health.OnDeadEvent.RemoveListener(_handler);
-                }
-            }
-            catch (Exception) { }
-
-            _handler = null;
-            _health = null;
-        }
-
-        private void HandleDead(DamageInfo damageInfo)
-        {
-            _dead = true;
-        }
-    }
-
     // ========================================================================
     // E4 神秘商人路过
     // ========================================================================
@@ -1018,6 +939,7 @@ namespace BossRush
     /// </summary>
     internal sealed class RandomEventWanderingMerchant : RandomEventBase
     {
+        internal string CoopEntity { get { return BossRushCoop.GetEntityId(_merchant); } }
         private CharacterMainControl _merchant;
         private StockShop _shop;
         private bool _cleanedUp = true;

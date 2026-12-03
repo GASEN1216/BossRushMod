@@ -27,6 +27,8 @@
 - **Beating it settles that record**; opening the matching lost property also clears it, so it won't respawn.
 - **It drops nothing**; your belongings are still in the official lost property.
 
+
+
 ### Do I Need to Turn It On?
 
 - On by default; "Death Wraith System" in the settings turns it off, which stops spawning and clears the save's existing records.

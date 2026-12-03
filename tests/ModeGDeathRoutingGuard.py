@@ -99,8 +99,8 @@ def main():
              "Spawning/批量激活中死亡 → TechnicalLoss 禁推进"),
             ("CountedDeadOrder",
              r"if \(!_spawnTransaction\.MarkKilled\(health\)\) return;\s*"
-             r"_totalBossKills\+\+;",
-             "正常死亡先 MarkKilled 结案（countedDead 顺序）再后续路由"),
+              r"if \(IsCoopAssetCurrent && !CoopPersonalDefeated && \(!BossRushCoop\.IsConnected \|\| BossRushCoop\.GetPlayerId\(info\.fromCharacter\) == BossRushCoop\.LocalPlayerId\)\) _totalBossKills\+\+;",
+             "正常死亡先 MarkKilled 结案，再给原资产仍在场的本人累计击杀"),
             ("TechnicalCleanupReason",
              r"handle\.CleanupOnce\(ManagedBossCleanupReason\.TechnicalLoss\);",
              "技术丢失按 TechnicalLoss 原因清理 handle"),
@@ -117,14 +117,16 @@ def main():
         checks = [
             ("SilentDeathSweepPhases",
              r"private void SweepSilentBossDeaths\(\)\s*\{\s*"
-             r"if \(_waveSpawnInFlight \|\| _batchActivationInProgress \|\| _spawnTransaction\.ActiveBossCount == 0\) return;\s*"
+             r"if \(!CoopRunHasWorldAuthority \|\| !CanContinueRun\(\)\s*"
+             r"\|\| _waveSpawnInFlight \|\| _batchActivationInProgress \|\| _spawnTransaction\.ActiveBossCount == 0\) return;\s*"
              r"if \(_state\.combatPhase != ModeGCombatPhase\.Fighting && _state\.combatPhase != ModeGCombatPhase\.LastStand\) return;",
-             "兜底只在战斗 / 最后处决阶段扫，生成与批量激活期间交给技术丢失路由"),
+             "兜底只在房主（世界权威）且本局可继续时、战斗 / 最后处决阶段扫，生成与批量激活期间交给技术丢失路由"),
             ("SilentDeathSweepRoutes",
              r"private void SweepSilentBossDeaths\(\)[\s\S]{0,1500}?dead = health == null \|\| health\.IsDead;"
-             r"[\s\S]{0,300}?HandleBossDead\(health, default\(DamageInfo\)\);"
+             r"[\s\S]{0,400}?ModeGEntryRuntime\.PublishCoopCombat\(health, default\(DamageInfo\), true\);"
+             r"\s*HandleBossDead\(health, default\(DamageInfo\)\);"
              r"[\s\S]{0,400}?if \(settled && _spawnTransaction\.ActiveBossCount == 0\) _waveSettlementPending = true;",
-             "兜底把已死 / 已销毁 Boss 交给同一条死亡路由，存活归零必进结算"),
+             "兜底先给原资产发联机个人战斗事实，再交给同一条死亡路由，存活归零必进结算"),
         ]
         for name, pattern, desc in checks:
             if not re.search(pattern, sweep):

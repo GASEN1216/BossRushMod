@@ -139,7 +139,11 @@ def round3_source_errors(blend):
         errors.append('LastShiftLighting.cs: 官方太阳镜像、室内补光准备/绑定/进出屋/释放必须完整接线')
     session = code.get('LastShiftSession.cs', '')
     build = session[session.find('private IEnumerator Build()'):session.find('private void Update()')]
-    if not re.search(r'lights\s*=\s*new LastShiftLighting\(\);\s*lights\.PrepareIndoorFill\(\);\s*loadStarted\s*=\s*true;\s*lease\.BeginLoad\(\);', build):
+    prepare = session[session.index('private void PrepareLease('):]
+    if ('if (nativeArrival) session.PrepareLease(true);' not in session
+            or 'if (lease == null) PrepareLease(false);' not in build
+            or not re.search(r'lights\s*=\s*new LastShiftLighting\(\);\s*lights\.PrepareIndoorFill\(\);', prepare)
+            or build.index('PrepareLease(false)') > build.index('lease.BeginLoad()')):
         errors.append('LastShiftSession.cs: 必须在官方卸载仓库之前持有室内灯的网格与材质')
     if not re.search(r'world\.ApplyLayers\(\);.*?lights\.Bind\(world\);', build, re.S):
         errors.append('LastShiftSession.cs: 官方体积灯必须在世界材质核验之后绑定')

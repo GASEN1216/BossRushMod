@@ -119,8 +119,8 @@ namespace BossRush
     {
         public static CharacterMainControl Main;
         public Health Health = new Health();
-        public bool dropBoxOnDead;
-        public void SetPosition(Vector3 value) { transform.position = value; Probe.Touch("teleport"); }
+        public bool dropBoxOnDead; public int GetInstanceID(){return GetHashCode();}
+        public static Action PositionHook; public void SetPosition(Vector3 value) { transform.position = value; Probe.Touch("teleport"); if(PositionHook!=null)PositionHook(); }
     }
     public class EnemyPresetInfo { }
     public class CharacterRandomPreset { }
@@ -156,7 +156,7 @@ namespace BossRush
         internal static string T(string value) { return value; }
         internal static string T(string cn, string en) { return en; }
     }
-    internal static class BossRushInitialSpawn { internal static bool HasArrived(Vector3 value) { return false; } }
+    internal static class BossRushInitialSpawn { internal static bool Arrived; internal static bool HasArrived(Vector3 value) { return Arrived; } }
     // 入场判定里 Mode F 未满足裸装时的提示；本夹具只走模式分流，提示内容由 ModeDEntryOwnership 真链接验证。
     internal static class ModeDNakedEntryNotice { internal static void NotifyBloodHuntBlocked(ModBehaviour host, int ticketTypeId) { } }
     internal static class BossRushMapSelectionHelper
@@ -202,9 +202,13 @@ namespace BossRush
         private Vector3 demoChallengeStartPosition;
         private CharacterMainControl playerCharacter;
         internal bool modeGActive;
-        public ModBehaviour() { Instance = this; bossRushIntegrationRuntime.OnAwake(this); modeDRuntime.OnAwake(this); }
+        public ModBehaviour() { Instance = this; wavesArenaRuntime = new CoopArenaEntryAdapter(this); bossRushIntegrationRuntime.OnAwake(this); modeDRuntime.OnAwake(this); }
         internal object CreateIntegrationDeferredBootstrapActions() { return new object(); }
         internal IEnumerator Entry(Scene scene) { return bossRushIntegrationRuntime.WaitForLevelInitializedThenSetup_Integration(scene); }
+        private IEnumerator WaitForLevelInitializedThenSetup(Scene scene) { return bossRushIntegrationRuntime.WaitForLevelInitializedThenSetup_Integration(scene); }
+        private void SetCurrentMapSpawnPoints(string scene) { Probe.Touch("map-points"); }
+        private void SetArenaCenterFromMapConfig(string scene) { Probe.Touch("map-center"); }
+        internal void ReceiveCoopEntry(int mode) { wavesArenaRuntime.Receive(mode); }
         internal void DestroyOwner() { bossRushIntegrationRuntime.OnDestroy(); modeDRuntime.OnDestroy(); UnityEngine.Object.Destroy(gameObject); }
         internal static void DevLog(string value) { }
         public bool IsPlayerNaked() { Probe.Touch("inventory"); return Probe.Entry == "D" || Probe.Entry == "E"; }
@@ -248,6 +252,7 @@ namespace BossRush
         private void StopModeEStartupWarmupIfPending() { Probe.Touch("warmup-stop"); }
         private void TryRefundModeGPendingPrepaidTicket() { Probe.Touch("refund"); }
         private static Vector3 GetCurrentSceneDefaultPosition() { return new Vector3(3,4,5); }
+        internal static Vector3 GetDefaultPositionForScene(string scene) { return new Vector3(3,4,5); }
         private T FindObjectOfType<T>() where T : class { return CharacterMainControl.Main as T; }
         private void CreateRescueTeleportBubble() { Probe.Touch("bubble"); }
         private void TryCreateArenaDifficultyEntryPoint() { Probe.Touch("sign"); }
@@ -306,4 +311,25 @@ internal static class Scheduler
         while(c.Stack.Count>0) { var d=c.Stack.Pop() as IDisposable; if(d!=null)d.Dispose(); }
     }
     internal static void Reset() { foreach(Coroutine c in Running.ToArray())Stop(c); }
+}
+
+namespace BossRush {
+ internal sealed partial class ModeDRuntimeModule {
+ private CoopGameplayChannel<object> coopChannel; private CoopPersonalDelivery<object> coopPersonal;
+ private bool coopProjectionRetiring; private string coopEpoch,coopDeliveredEpoch;
+ private bool RetryCoopModeDEntry() { return false; }
+ private bool TryCommitCoopModeDStarter() { return false; }
+ private void RefreshCoopModeDParticipants() { }
+ private void InitializeCoopModeD() { } private void TickCoopModeD(float delta) { }
+ }
+ internal static partial class BossRushCoop { internal static bool HasBoundScene=true; internal static string SceneToken="native-1"; }
+ internal sealed partial class CoopArenaEntryAdapter {
+     private readonly ModBehaviour owner; private string coopArenaEntryToken,coopArenaEntryScheduledToken; private int coopArenaEntryHandle; private bool ArenaActive;
+     internal int CoopEntryMode; internal CoopArenaEntryAdapter(ModBehaviour host) { owner=host; }
+     internal void ChangeEntryToken() { coopArenaEntryToken="successor-entry-token"; }
+     internal void Receive(int mode) { ArenaActive=true;CoopEntryMode=mode;coopArenaEntryToken=BossRushCoop.SceneToken;ScheduleCoopArenaEntry(); }
+     internal void SetCoopEntryMode(int mode) { CoopEntryMode = mode; }
+     internal void TryCreateArenaRescueTeleport(System.Action rescue) { try { rescue(); } catch { } }
+ }
+ public partial class ModBehaviour { private readonly CoopArenaEntryAdapter wavesArenaRuntime; internal void ReplaceArenaEntryToken(){wavesArenaRuntime.ChangeEntryToken();} }
 }

@@ -34,6 +34,7 @@ def execute(root, output):
     source = (root / RUNTIME).read_text(encoding="utf-8-sig")
     signatures = ("public override void OnUpdate(", "private void BeginLease(", "private bool IsHeld()",
                   "private void OnHoldChanged(", "private void RefreshVisuals()", "private void OnShot(",
+                  "private void ExecuteShot(", "private void BeginRecoil(",
                   "private static Vector3 ResolveShotDirection(", "private void TraceBlast(",
                   "private void TickRecoil(", "private void FireSpecial(", "private void LaunchFinale(",
                   "private void TickFinales(", "private void Explode(", "private bool TryHurt(",

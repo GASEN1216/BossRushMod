@@ -128,6 +128,20 @@ namespace BossRush
         internal ZombieModeEntryTransaction Transaction { get { return entryTransaction; } }
         internal bool Pending { get { return pendingEntry; } }
         internal int Attempt { get { return entryAttemptId; } }
+        private int coopZombieEntrySequence;
+        internal bool CoopLeaseCurrent = true;
+        internal void AdvanceCoopEntrySequence() { coopZombieEntrySequence++; }
+        private bool IsCoopZombieRunLeaseCurrent() { return CoopLeaseCurrent; }
+        private void ResetCoopZombieEntryTransaction()
+        {
+            AdvanceCoopEntrySequence();
+            entryTransaction.Reset();
+            runState.PendingCashInvestment = 0L;
+            runState.ConfirmedCashInvested = 0L;
+        }
+        private void ResetCoopZombieRun(int runId) { }
+        private bool QueueCoopZombieWrongAssetRefund() { return false; }
+
         internal void BindForTest(ModBehaviour host)
         {
             owner = host; host.Module = this;

@@ -24,7 +24,6 @@ namespace BossRush
 #endif
             if (Time.time < nextActivity || BossRushUI.IsGamePaused()) return;
             nextActivity = Time.time + 0.35f;
-            Vector3 at = player.transform.position;
             foreach (Slot slot in slots)
             {
                 CharacterMainControl character = slot.Character;
@@ -34,7 +33,8 @@ namespace BossRush
                 float radius = suspended ? ActivityWakeRadius : ActivitySleepRadius;
                 bool keepAwake = slot.Group == "dig" || slot.Group == "vault" || slot.Kind == "boss" || revealUntil > Time.time
                     || (slot.Ai != null && (slot.Ai.aimTarget != null || slot.Ai.searchedEnemy != null || slot.Ai.isNoticing(6f)));
-                bool near = (character.transform.position - at).sqrMagnitude <= radius * radius;
+                CharacterMainControl nearby = BossRushCoop.IsHost ? BossRushCoop.GetCombatTarget(character.transform.position) : player;
+                bool near = nearby != null && (character.transform.position - nearby.transform.position).sqrMagnitude <= radius * radius;
                 if (suspended)
                 {
                     if (!near && !keepAwake) continue;

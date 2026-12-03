@@ -93,6 +93,8 @@ namespace BossRush
 
         private void CleanupModeELotteryAndHiringRuntime()
         {
+            ClearCoopModeEHires();
+            CleanupCoopUtilities();
             if (modeEBossHireBalanceSubscribed)
             {
                 ModeEShellBalanceChanged -= OnModeEBossHireShellBalanceChanged;
@@ -558,12 +560,15 @@ namespace BossRush
                 MODE_E_BOSS_HIRE_MAX_BASE_PRICE);
         }
 
-        private int GetCurrentModeEBossHirePrice(ModeEBossHireState state)
+        private int GetCurrentModeEBossHirePrice(ModeEBossHireState state, CharacterMainControl owner = null)
         {
             long price = state != null
                 ? Mathf.Max(1, state.BasePrice)
                 : MODE_E_BOSS_HIRE_REFERENCE_PRICE;
-            int aliveHireCount = modeEHiredBosses.Count;
+            CharacterMainControl player = owner != null ? owner : CharacterMainControl.Main;
+            int aliveHireCount = 0;
+            foreach (ModeEBossHireState hired in modeEHiredBosses.Values)
+                if (hired != null && hired.Owner == player && hired.Character != null && hired.Character.Health != null && !hired.Character.Health.IsDead) aliveHireCount++;
             for (int i = 0; i < aliveHireCount; i++)
             {
                 if (price > int.MaxValue / 2L)
@@ -676,6 +681,7 @@ namespace BossRush
 
         internal bool TryHireModeEBoss(CharacterMainControl character)
         {
+            if (BossRushCoop.IsClient) return RequestCoopModeEHire(character);
             ModeEBossHireState state;
             if (!CanInteractWithModeEBossHireOffer(character) ||
                 !modeEBossHireOffers.TryGetValue(character, out state))
@@ -902,13 +908,20 @@ namespace BossRush
             ModeEBossHireState state;
             if (!modeEHiredBosses.TryGetValue(damageInfo.fromCharacter, out state) ||
                 state == null || !state.Hired || state.Owner == null ||
-                state.Owner != CharacterMainControl.Main ||
+                !IsModeEHireOwnerCurrent(state.Owner) ||
                 state.SessionToken != modeESessionToken)
             {
                 return;
             }
 
             damageInfo.fromCharacter = state.Owner;
+        }
+
+        // 单机只认本机主角；联机房主上，客人雇的 Boss 归属他在房主机上仍绑定的身体（ConvertCoopModeEHire 写入）。
+        private static bool IsModeEHireOwnerCurrent(CharacterMainControl owner)
+        {
+            return owner != null && (owner == CharacterMainControl.Main
+                || (BossRushCoop.IsHost && BossRushCoop.IsPlayer(owner)));
         }
 
         internal bool ShouldBlockModeEHiredBossTeamChange(
@@ -924,7 +937,7 @@ namespace BossRush
             ModeEBossHireState state;
             return modeEHiredBosses.TryGetValue(character, out state) &&
                    state != null && state.Hired &&
-                   state.Owner == CharacterMainControl.Main &&
+                   IsModeEHireOwnerCurrent(state.Owner) &&
                    state.SessionToken == modeESessionToken;
         }
 
@@ -948,7 +961,12 @@ namespace BossRush
             int count = modeEBossHireStateScratch.Count;
             for (int i = 0; i < count; i++)
             {
-                modeEBossHireStateScratch[i].Follower.InitializeForModeE(player, i, count);
+                ModeEBossHireState state = modeEBossHireStateScratch[i];
+                CharacterMainControl master = state.Owner != null ? state.Owner : player;
+                int slot = 0, ownCount = 0;
+                for (int j = 0; j < count; j++)
+                    if (modeEBossHireStateScratch[j].Owner == master) { if (j < i) slot++; ownCount++; }
+                state.Follower.InitializeForModeE(master, slot, Mathf.Max(1, ownCount));
             }
             modeEBossHireStateScratch.Clear();
         }

@@ -25,7 +25,6 @@ namespace BossRush
         private float runtimePauseStartTime = -1f;
         private int runtimePauseRunId;
         private static int nextRunId;
-        private const int InitialPurificationPoints = 0;
         private const int ZombieModePreparationDurationMinimumSeconds = 15;
         private const int ZombieModePreparationDurationMaximumSeconds = 300;
         private static readonly int[] ZombieModePreparationDurationOptions =
@@ -49,6 +48,7 @@ namespace BossRush
             ZombieModeEntryDebt.Attach();
             projectileSpreadOwner = this;
             if (owner != null) owner.AttachZombieModeRuntimeModule(this);
+            InitializeCoopZombie();
         }
 
         internal ZombieModeRunState RunState { get { return runState; } }
@@ -77,6 +77,8 @@ namespace BossRush
 
         internal void TickZombieMode(float deltaTime)
         {
+            RetireLostCoopZombieProjection();
+            if (!IsCoopZombieRunLeaseCurrent()) return;
             if (!ZombieModePhaseGuards.IsRunActive(runState.LifecyclePhase))
             {
                 ResetZombieModeRuntimePauseClock();
@@ -89,6 +91,7 @@ namespace BossRush
                 return;
             }
 
+            if (!BossRushCoop.HasWorldAuthority) return;
             owner.TickZombieModeWaveControllerForRuntimeModule(deltaTime);
             TickZombieModeDropsAndPerformance(deltaTime);
             owner.TickZombieModeBossControllerForRuntimeModule(deltaTime);
@@ -112,6 +115,7 @@ namespace BossRush
 
         internal bool IsZombieModeRuntimePaused()
         {
+            if (BossRushCoop.IsConnected) return false;
             return ZombieModeUIHelper.IsModalInputPaused || IsZombieModeGamePaused() || CameraMode.Active;
         }
 
@@ -189,9 +193,7 @@ namespace BossRush
 
             entryAttemptId++;
             pendingEntry = true;
-            entryTransaction.Reset();
-            runState.PendingCashInvestment = 0L;
-            runState.ConfirmedCashInvested = 0L;
+            ResetCoopZombieEntryTransaction();
             runState.LifecyclePhase = ZombieModeLifecyclePhase.SelectingMap;
             return true;
         }
@@ -341,6 +343,7 @@ namespace BossRush
         internal bool CommitZombieModeEntryResourcesShell(out ZombieModeFailureReason reason)
         {
             reason = ZombieModeFailureReason.None;
+            if (!IsCoopZombieLocalAssetCurrent()) { reason = ZombieModeFailureReason.Unknown; return false; }
 
             // 再扣之前先把上一次入场失败欠下的现金/邀请函还清：这里经济一定可用（正准备扣款），
             // 是除官方「经济加载完成」之外最自然的一个结账点（CR-2026-09-11-019）。
@@ -406,6 +409,7 @@ namespace BossRush
 
         internal void RefundZombieModeCashIfNeeded()
         {
+            if (QueueCoopZombieWrongAssetRefund()) return;
             if (!ShouldRollbackZombieModeEntryResources() || !entryTransaction.CashTemporarilyHeld) return;
             if (!ZombieModeEntryDebt.RefundCash(entryTransaction.CashWithheldAmount)) return;
             entryTransaction.CashTemporarilyHeld = false;
@@ -457,6 +461,8 @@ namespace BossRush
 
         internal bool TryHandleZombieModePendingMapSceneLoaded(Scene scene, BossRushMapConfig loadedMapConfig)
         {
+            RetireLostCoopZombieProjection();
+            if (!IsCoopZombieRunLeaseCurrent()) return false;
             if (!ZombieModeMapSelectionHelper.HasPendingZombieEntry)
             {
                 return false;
@@ -505,6 +511,7 @@ namespace BossRush
         internal int BeginZombieModeRunShell(int sceneBuildIndex, string sceneName)
         {
             int runId = ++nextRunId;
+            ResetCoopZombieRun(runId);
             long pendingCashInvestment = runState.PendingCashInvestment;
             long confirmedCashInvested = runState.ConfirmedCashInvested;
             if (confirmedCashInvested <= 0L && entryTransaction.CashTemporarilyHeld)
@@ -548,7 +555,7 @@ namespace BossRush
 
         internal bool IsZombieModeRunValid(int runId)
         {
-            if (runId <= 0 || runState.RunId != runId || runState.IsCleaningUp)
+            if (runId <= 0 || runState.RunId != runId || runState.IsCleaningUp || !IsCoopZombieRunLeaseCurrent())
             {
                 return false;
             }
@@ -902,6 +909,7 @@ namespace BossRush
 
         internal bool GrantZombieModeBeacon(int runId)
         {
+            if (!IsCoopZombieLocalAssetCurrent()) return false;
             if (!IsZombieModeRunValid(runId))
             {
                 return false;
@@ -928,6 +936,7 @@ namespace BossRush
 
         internal void FinalizeZombieModeEntryResources()
         {
+            if (!IsCoopZombieLocalAssetCurrent()) return;
             runState.ZombieModeResourcesCommitted = true;
             runState.EntryResourcesFinalized = true;
             entryTransaction.EntryResourcesFinalized = true;
@@ -936,6 +945,7 @@ namespace BossRush
 
         internal void RefundZombieModeInvitationIfNeeded()
         {
+            if (QueueCoopZombieWrongAssetRefund()) return;
             if (!ShouldRollbackZombieModeEntryResources() || !entryTransaction.InvitationTemporarilyHeld) return;
             if (!ZombieModeEntryDebt.RefundInvitation()) return;
             entryTransaction.InvitationTemporarilyHeld = false;
@@ -1036,62 +1046,6 @@ namespace BossRush
             return false;
         }
 
-        // 源码的爆炸复用同一份碰撞与去重缓冲；Hurt / Dead 回调只安排下一帧。
-        // 每次请求使用已有 RunOnlyObjects，结束立刻移除，不让高频暴击留下整局协程记录。
-        internal static void DeferExplosion(ModBehaviour owner, ZombieModeRunState run, int runId,
-            Func<bool> valid, Action apply)
-        {
-            if (owner == null || run == null || valid == null || !valid()) return;
-            CharacterMainControl player = CharacterMainControl.Main;
-            LevelManager level = LevelManager.Instance;
-            var record = new ZombieModeRunOnlyRecord { RunId = runId, Kind = ZombieModeRunOnlyObjectKind.Coroutine };
-            Coroutine pending = null;
-            record.CleanupAction = () =>
-            {
-                if (owner != null && pending != null) owner.StopCoroutine(pending);
-                record.CleanupAction = null;
-                run.RunOnlyObjects.Remove(record);
-            };
-            run.RunOnlyObjects.Add(record);
-            try
-            {
-                pending = owner.StartCoroutine(ExplosionNextFrame(owner, run, record, player, level, valid, apply));
-            }
-            catch (Exception e)
-            {
-                record.CleanupAction = null;
-                run.RunOnlyObjects.Remove(record);
-                ModBehaviour.DevLog("[ZombieMode] explosion scheduling failed: " + e.Message);
-            }
-        }
-
-        private static IEnumerator ExplosionNextFrame(ModBehaviour owner, ZombieModeRunState run,
-            ZombieModeRunOnlyRecord record, CharacterMainControl player, LevelManager level,
-            Func<bool> valid, Action apply)
-        {
-            yield return null;
-            try
-            {
-                while (owner != null && record.CleanupAction != null && valid()
-                    && player != null && ReferenceEquals(player, CharacterMainControl.Main)
-                    && player.Health != null && !player.Health.IsDead
-                    && ReferenceEquals(level, LevelManager.Instance))
-                {
-                    if (!owner.IsZombieModeRuntimePaused())
-                    {
-                        apply();
-                        yield break;
-                    }
-                    yield return null;
-                }
-            }
-            finally
-            {
-                record.CleanupAction = null;
-                run.RunOnlyObjects.Remove(record);
-            }
-        }
-
         internal static void TriggerDoomPulse(CharacterMainControl player, int stacks,
             Action<Vector3, float, float> explode)
         {
@@ -1114,6 +1068,7 @@ namespace BossRush
 
         public override void OnDestroy()
         {
+            CleanupCoopZombie();
             ZombieModeEntryDebt.ResetStaticCaches();
             ZombieModeBossVisuals.ResetStaticCaches();
             if (ReferenceEquals(projectileSpreadOwner, this)) projectileSpreadOwner = null;

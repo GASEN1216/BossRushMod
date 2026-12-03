@@ -35,6 +35,7 @@ internal static class Program
     }
     private static void Run()
     {
+        TravelRegression.Run();
         var other = Scene("Assets/Other/SkyIslandRaid.unity", 1);
         var sky = Scene(SkyIslandSceneReferenceBridge.ScenePath, 2);
         SceneManager.Scenes.Add(other);
@@ -86,6 +87,15 @@ internal static class Program
         Check(!ModRaidSceneBridge.Register(duplicate) && SceneInfoCollection.GetSceneInfo(SkyIslandSceneReferenceBridge.SceneId).SceneReference == reference,
             "a conflicting identity is refused without disturbing the registered one");
         var harborReference = ModRaidSceneBridge.ReferenceOf(harbor);
+        int harborArrivals = 0, harborLoaderCalls = -1;
+        harbor.PrepareCoopArrival = delegate { harborArrivals++; harborLoaderCalls = SceneLoader.LoadCalls; };
+        BossRushCoop.IsClient = true;
+        int beforeHarbor = SceneLoader.LoadCalls;
+        Check(RunLoad(harborReference) == null && harborArrivals == 1 && harborLoaderCalls == beforeHarbor,
+            "each registered raid dispatches its own synchronous native preload before the official body");
+        Check(RunLoad(reference) == null && harborArrivals == 1, "Sky Island never dispatches the second map's preload");
+        BossRushCoop.IsClient = false;
+        Check(RunLoad(harborReference) == null && harborArrivals == 1, "standalone or host load never dispatches native client preload");
         Check(harborReference.Path == harborScene.path && harborReference.UnsafeReason == SceneReferenceUnsafeReason.None, "second reference resolves and is accepted");
         Check(SceneInfoCollection.GetSceneID(harborReference) == "BossRush_TestHarbor" && SceneInfoCollection.GetSceneID(reference) == SkyIslandSceneReferenceBridge.SceneId,
             "each reference resolves its own id");
@@ -148,6 +158,23 @@ internal static class Program
         SceneManager.Active = sky;
         var manager = new LevelManager("SkyLevelManager");
         manager.MainCharacter = new CharacterMainControl();
+        var guestRuntime = new SkyIslandCoopRuntime();
+        SkyIslandCoopRuntime.Current = guestRuntime;
+        BossRushCoop.IsClient = true;
+        int callsBeforeArrival = SceneLoader.LoadCalls;
+        Check(RunLoad(reference) == null && guestRuntime.NativeArrivals == 1
+            && guestRuntime.LoaderCallsBeforeArrival == callsBeforeArrival,
+            "actual Harmony prefix prepares native client arrival before the official loader body");
+        Check(RunLoad(foreignReference) == null && guestRuntime.NativeArrivals == 1,
+            "native arrival preparation never intercepts a foreign scene reference");
+        BossRushCoop.IsClient = false;
+        Check(RunLoad(reference) == null && guestRuntime.NativeArrivals == 1,
+            "host and standalone official loads keep their existing arrival path");
+        BossRushCoop.IsClient = true;
+        SkyIslandCoopRuntime.Current = null;
+        Check(RunLoad(reference) == null && guestRuntime.NativeArrivals == 1,
+            "missing coop owner does not fabricate a native arrival");
+        BossRushCoop.IsClient = false;
         int loads = SceneLoader.LoadCalls;
         object token = new object();
         SkyIslandSceneReferenceBridge.BeginInitialization(token);

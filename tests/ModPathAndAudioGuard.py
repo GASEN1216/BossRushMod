@@ -42,6 +42,9 @@ DRAGON_KING_AUDIO = "Integration/DragonKing/DragonKingAbilityController_SpecialA
 ASSEMBLY_LOCATION = re.compile(r"(?i)assembly\s*(?:\(\s*\))?\s*\.\s*location\b")
 # (文件, 方法签名)：白名单里的程序集位置只能在这个方法体里出现恰好一次。
 ASSEMBLY_LOCATION_ALLOWED = {
+    "Common/Coop/BossRushCoopRuntimeModule.cs": "private void StartManifest()",  # hashes the actual loaded assembly
+    # The wrapper verifies the identity of the core returned by Assembly.LoadFrom.
+    "Common/Infrastructure/CoopModEntry.cs": "protected override void OnAfterSetup()",
     "DebugAndTools/DebugAndTools.cs": "public static string GetModPath()",
     "ModeH/ModeHCanonicalDigest.cs": "private static bool TryComputeAssemblyFileDigest(Assembly assembly, out string hex, out string error)",
 }

@@ -20,7 +20,7 @@ namespace BossRush
     /// <summary>
     /// 变异词条核心管理器（静态单例模式）
     /// </summary>
-    public static class MutatorManager
+    public static partial class MutatorManager
     {
         // ═══════════════════════════════════════════
         // 当前局状态
@@ -101,6 +101,7 @@ namespace BossRush
         public static void RollAndApply(CharacterMainControl player, int count = 2, int? seed = null, string modeTag = null,
             IList<string> forcedIds = null)
         {
+            if (BossRushCoop.IsClient) return;
             // 先清理上一局残留（防御性）
             RemoveAll();
 
@@ -164,6 +165,7 @@ namespace BossRush
 
             // 创建上下文
             _currentContext = new MutatorContext { Player = player };
+            coopPlayerItem = player.CharacterItem;
 
             // 逐条应用
             for (int i = 0; i < _activeMutators.Count; i++)
@@ -240,6 +242,7 @@ namespace BossRush
             _activeMutators.Clear();
             _forcedMutators.Clear();
             _currentContext = null;
+            coopPlayerItem = null;
 
             // 4. 强制重置所有全局修改器（双保险）
             BleedRateMultiplier = 1.0f;
@@ -257,6 +260,7 @@ namespace BossRush
         /// </summary>
         public static void ApplyToEnemy(CharacterMainControl enemy)
         {
+            if (!BossRushCoop.HasWorldAuthority) return;
             if (!IsActive) return;
             if (enemy == null) return;
             if (_currentContext == null) return;
@@ -273,6 +277,7 @@ namespace BossRush
                     ModBehaviour.DevLog("[Mutator] ApplyToEnemy 回调失败: " + e.Message);
                 }
             }
+            MutatorCoopRuntimeModule.TrackEnemy(enemy);
         }
 
         /// <summary>这条词条是不是本局战帖指定的（词条角标标「战帖」）。</summary>
@@ -331,6 +336,7 @@ namespace BossRush
         /// </summary>
         private static void TrySubscribeEnemyKilled()
         {
+            if (BossRushCoop.IsClient) return;
             if (_enemyKilledSubscribed) return;
             if (_currentContext == null) return;
             if (_currentContext.EnemyKilledCallbacks.Count == 0) return;
@@ -357,6 +363,7 @@ namespace BossRush
         {
             try
             {
+                if (MutatorCoopRuntimeModule.TryHandleEnemyKilled(deadHealth, damageInfo)) return;
                 if (!IsActive || _currentContext == null) return;
                 if (_currentContext.EnemyKilledCallbacks.Count == 0) return;
                 if (deadHealth == null) return;
@@ -440,6 +447,7 @@ namespace BossRush
         /// <param name="aliveBosses">当前存活的 Boss 列表（可为 null）</param>
         public static void TickBossRegen(float deltaTime, List<MonoBehaviour> aliveBosses)
         {
+            if (!BossRushCoop.HasWorldAuthority) return;
             if (!BossRegenEnabled) return;
             if (aliveBosses == null || aliveBosses.Count == 0) return;
 

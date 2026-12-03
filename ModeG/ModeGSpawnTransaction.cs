@@ -149,7 +149,7 @@ namespace BossRush
         public bool TryGetCommittedKeyByHealth(Health health, out string presetKey)
         {
             presetKey = null;
-            if (health == null) return false;
+            if (ReferenceEquals(health, null)) return false;
             return _committedKeyByHealth.TryGetValue(health, out presetKey);
         }
 

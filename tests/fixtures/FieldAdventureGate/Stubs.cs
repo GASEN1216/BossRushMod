@@ -1,5 +1,14 @@
 using System;
 
+namespace BossRush
+{
+    internal static class BossRushCoop
+    {
+        internal static bool IsHost { get { return false; } }
+        internal static CharacterMainControl GetCombatTarget(UnityEngine.Vector3 position) { return CharacterMainControl.Main; }
+    }
+}
+
 namespace UnityEngine
 {
     public struct Vector3

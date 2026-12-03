@@ -9,6 +9,11 @@ using HarmonyLib;
 
 namespace BossRush
 {
+    internal static class EclipseBloomAbilityController
+    {
+        internal static void ModifyCoopCoreDamage(Health health, ref DamageInfo info) { }
+    }
+
     // 此进程只验证官方 DLL 的 IL 安装；盾片行为由 ResidualSunShield 专用夹具执行。
     internal static class ResidualSunShieldRuntime
     {
@@ -118,5 +123,14 @@ internal static class OfficialIlCheck
             + " Health.Hurt original IL matched (factor=" + factor + ", sum=" + sum
             + ") and production transpiler inserted exactly one observer; metadata/IL only, no game objects instantiated.");
         return 0;
+    }
+}
+
+namespace BossRush
+{
+    // 仅为离线 IL 合同提供单机玩家判定，不初始化真实游戏对象或联机服务。
+    internal static class BossRushCoop
+    {
+        internal static bool IsPlayer(CharacterMainControl character) { return character != null && character.IsMainCharacter; }
     }
 }

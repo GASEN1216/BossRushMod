@@ -78,6 +78,124 @@ internal static class Program
         Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         ItemAssetsCollection.metadata[100]=new ItemMetaData { id=100,tags=new[]{new Duckov.Utilities.Tag { name="Gun" }} };
         ItemAssetsCollection.metadata[101]=new ItemMetaData { id=101,tags=new[]{new Duckov.Utilities.Tag { name="MeleeWeapon" }} };
+        Case("全局死亡订阅被截断仍结案并在注销前发布客人死亡事实",()=>{
+            Action<Health,DamageInfo> breaker=(h,d)=>{throw new InvalidOperationException("foreign death subscriber");};
+            Health.OnDead+=breaker;
+            try {
+                BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;BossRushCoop.RunId="sweep-room";
+                using(var b=new Battle(0)) {
+                    var runtime=new ModeGRuntimeModule(b.state,b.telemetry,b.adaptive);
+                    BossRushCoop.Players.Clear();BossRushCoop.Players.Add(new BossRushCoopPlayer{Id="local",AssetId=BossRushCoop.LocalAssetId,IsLocal=true,Character=b.player});
+                    BossRushCoop.Players.Add(new BossRushCoopPlayer{Id="guest",AssetId="original-guest",Character=Character()});
+                    runtime.BindCoopBoss(-71,b.boss);runtime.FreezeAsset();ModeGEntryRuntime.UseRuntime(runtime);
+                    ModeGEntryRuntime.AuditPublisher=true;BossRushCoop.Players[1].AssetId="switched-guest";
+                    bool interrupted=false;try {b.Hit(100,100);}catch(InvalidOperationException){interrupted=true;}
+                    Check(interrupted&&b.boss.Health.IsDead&&runtime.ActiveCoopBosses==1&&b.deaths==0,"真实多播异常截断遥测，已死 Boss 仍登记");
+                    Time.unscaledTime=100;runtime.SpawnInFlight=true;runtime.AuditSweep();
+                    Check(runtime.ActiveCoopBosses==1&&ModeGEntryRuntime.PublishedDeaths==0,"生成事务中不走正常战斗补偿");
+                    runtime.SpawnInFlight=false;runtime.AuditSweep();
+                    Check(runtime.ActiveCoopBosses==0&&b.state.TrackedBossCount==0&&runtime.WaveSettlementPending,"真实 MarkKilled 清登记并排入波结算");
+                    Check(ModeGEntryRuntime.PublishedDeaths==1,"在注销前发布一次共享死亡给个人交付入口");
+                    Check(ModeGEntryRuntime.DeliveredAssets.Count==1&&ModeGEntryRuntime.DeliveredAssets[0]=="guest:original-guest","真实生产发布器沿冻结参与者资产交付死亡，不借当前新槽");
+                    runtime.AuditSweep();Health.OnDead-=breaker;Health.EmitDead(b.boss.Health,default(DamageInfo));runtime.AuditSweep();
+                    Check(ModeGEntryRuntime.PublishedDeaths==1,"重复轮询不重发，常规遥测也忽略已注销 Boss");
+                }
+                BossRushCoop.IsHost=false;
+                using(var b=new Battle(0)) {
+                    var runtime=new ModeGRuntimeModule(b.state,b.telemetry,b.adaptive);runtime.BindCoopBoss(-72,b.boss);runtime.FreezeAsset();ModeGEntryRuntime.UseRuntime(runtime);
+                    b.boss.Health.IsDead=true;runtime.AuditSweep();
+                    Check(runtime.ActiveCoopBosses==1&&ModeGEntryRuntime.PublishedDeaths==0,"客端不得扫描结案原生副本");
+                }
+                BossRushCoop.IsHost=true;
+                using(var b=new Battle(0)) {
+                    var runtime=new ModeGRuntimeModule(b.state,b.telemetry,b.adaptive);runtime.BindCoopBoss(-73,b.boss);runtime.FreezeAsset();ModeGEntryRuntime.UseRuntime(runtime);
+                    runtime.RememberCoopBossIdentity(-73,b.boss.Health);Health original=b.boss.Health;
+                    UnityEngine.Object.Destroy(b.boss.gameObject);
+                    Check(original==null&&!ReferenceEquals(original,null),"原生先销毁保留 exact Health 托管身份");
+                    Check(runtime.ResolveCoopBossIdentity(original)==-73,"实际身份解析器找回此前公布的原生 AI id");
+                    BossRushCoop.SceneGeneration++;Check(runtime.ResolveCoopBossIdentity(original)==0,"冻结 AI 身份不得越过原生场景代次");BossRushCoop.SceneGeneration--;
+                    Time.unscaledTime=101;runtime.AuditSweep();
+                    Check(runtime.ActiveCoopBosses==0&&runtime.WaveSettlementPending&&ModeGEntryRuntime.DeliveredAssets.Count==1,"已销毁 Health 同时补 host 波结算和真实 guest 个人死亡发布");
+                    Check(runtime.ResolveCoopBossIdentity(original)==0,"已注销原 Health 不可借冻结表再发伪死亡");
+                }
+            } finally {Health.OnDead-=breaker;ModeGEntryRuntime.AuditPublisher=false;ModeGEntryRuntime.UseRuntime(null);foreach(var peer in BossRushCoop.Players)if(!peer.IsLocal)UnityEngine.Object.Destroy(peer.Character.gameObject);BossRushCoop.Players.Clear();BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;BossRushCoop.RunId="";}
+        });
+        Case("原生副本先销毁后个人事实仍按原引用结算，未知引用拒绝",()=>{
+            using(var b=new Battle(0)) {
+                var runtime=new ModeGRuntimeModule(b.state,b.telemetry,b.adaptive);
+                runtime.BindCoopBoss(-17,b.boss);ModeGEntryRuntime.UseRuntime(runtime);
+                BossRushCoop.Entities["p:local"]=b.player;BossRushCoop.IsConnected=true;BossRushCoop.IsHost=false;
+                try {
+                    runtime.FreezeAsset();
+                    Check(runtime.ApplyCoopCombat(new ModeGCoopCombat{Run=1,Admission=true,Sequence=9000,Order=0}),"实际准入");
+                    Health original=b.boss.Health;UnityEngine.Object.Destroy(b.boss.gameObject);
+                    Check(b.boss==null&&original==null&&!ReferenceEquals(original,null),"原生销毁连带Health，托管引用保留");
+                    var damage=new ModeGCoopCombat{Run=1,Wave=0,Boss=-17,Sequence=91,Order=1,Source="p:local",Weapon=100,Damage=20,Final=20,Phase=(int)ModeGCombatPhase.Fighting};
+                    var dead=new ModeGCoopCombat{Run=1,Wave=0,Boss=-17,Sequence=92,Order=2,Source="p:local",Weapon=100,Damage=80,Final=80,Dead=true,Phase=(int)ModeGCombatPhase.Fighting};
+                    Check(!runtime.ApplyCoopCombat(dead),"销毁不允许乱序越过前序伤害");
+                    BossRushCoop.SceneGeneration++;
+                    Check(!runtime.ApplyCoopCombat(damage),"旧场景原引用不能在同图重载代次结算");BossRushCoop.SceneGeneration--;
+                    runtime.AuditCacheUnregistered(-99,new Health());
+                    Check(!runtime.ApplyCoopCombat(new ModeGCoopCombat{Run=1,Wave=0,Boss=-99,Sequence=93,Order=1,Dead=true}),"缓存中未登记伪引用不能结算");
+                    Check(!runtime.ApplyCoopCombat(new ModeGCoopCombat{Run=1,Wave=0,Boss=-100,Sequence=94,Order=1,Dead=true}),"未知AI不能结算");
+                    Check(runtime.ApplyCoopCombat(damage),"原Health身份保留真实护甲后伤害");Near(20,b.telemetry.TotalDirectDamage,"伤害不吞");
+                    Check(runtime.ApplyCoopCombat(dead),"销毁后的死亡事实走真实HandleBossDead并ACK");
+                    Check(runtime.ActiveCoopBosses==0&&b.state.TrackedBossCount==0&&runtime.WaveSettlementPending,"真实生成事务注销并触发下一帧波结算");
+                    Check(runtime.TotalKills==1,"本人真实末击保留个人击杀数量");Near(100,b.telemetry.TotalDirectDamage,"末击完整计分");
+                    Check(runtime.ApplyCoopCombat(dead)&&runtime.ApplyCoopCombat(damage),"死亡和伤害重发确认");
+                    Check(runtime.TotalKills==1,"重发不增个人击杀");Near(100,b.telemetry.TotalDirectDamage,"重发不增贡献");
+                    Check(!runtime.ApplyCoopCombat(new ModeGCoopCombat{Run=2,Wave=0,Boss=-17,Sequence=95,Order=3,Dead=true}),"旧缓存不可跨run使用");
+                    runtime.AuditReleaseBosses();Check(runtime.CachedHealthCount==0,"终局/换波释放全部原实体引用");
+                }finally {BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;BossRushCoop.Entities.Clear();ModeGEntryRuntime.UseRuntime(null);}
+            }
+        });
+        Case("托管Boss副本销毁后按冻结key保留原类型个人成就",()=>{
+            ModeGCombatTelemetry.DropPendingAchievementReports();
+            ModBehaviour.Instance.AchievementTypes.Clear();ModBehaviour.Instance.AchievementTokens.Clear();
+            var keys=new[]{ModeGEncounterVariation.ManagedDragonDescendantKey,ModeGEncounterVariation.ManagedDragonKingKey,ModeGEncounterVariation.ManagedPhantomWitchKey,"official_boss"};
+            var types=new[]{"DragonDescendant","DragonKing","PhantomWitch","Normal"};
+            try {
+                for(int i=0;i<keys.Length;i++) using(var b=new Battle(0)) {
+                    var runtime=new ModeGRuntimeModule(b.state,b.telemetry,b.adaptive);
+                    runtime.BindCoopBoss(-17,b.boss,keys[i]);ModeGEntryRuntime.UseRuntime(runtime);
+                    BossRushCoop.Entities["p:local"]=b.player;BossRushCoop.IsConnected=true;BossRushCoop.IsHost=false;
+                    runtime.FreezeAsset();
+                    Check(runtime.ApplyCoopCombat(new ModeGCoopCombat{Run=1,Admission=true,Sequence=9000,Order=0}),"类型回归真实准入");
+                    UnityEngine.Object.Destroy(b.boss.gameObject);
+                    var dead=new ModeGCoopCombat{Run=1,Wave=0,Boss=-17,Sequence=92,Order=1,Source="p:local",Weapon=100,Damage=100,Final=100,Dead=true,Phase=(int)ModeGCombatPhase.Fighting};
+                    Check(runtime.ApplyCoopCombat(dead)&&runtime.ApplyCoopCombat(dead),"类型回归真实死亡与重发");
+                    ModeGCombatTelemetry.ConsumePendingAchievementReports(b.state);
+                    Check(ModBehaviour.Instance.AchievementTypes.Count==i+1&&ModBehaviour.Instance.AchievementTypes[i]==types[i],"原类型只入账一次: "+keys[i]);
+                    Check(ModBehaviour.Instance.AchievementTokens[i]!=0,"销毁对象仍保留实例token");
+                }
+            }finally {BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;BossRushCoop.Entities.Clear();ModeGEntryRuntime.UseRuntime(null);ModeGCombatTelemetry.DropPendingAchievementReports();}
+        });
+        Case("联网原生回调跳过，个人收据按顺序只计本人护甲后伤害",()=>{
+            using(var b=new Battle()) {
+                var runtime=new ModeGRuntimeModule(b.state,b.telemetry,b.adaptive);
+                runtime.BindCoopBoss(-17,b.boss);
+                var other=Character(); BossRushCoop.Entities["p:local"]=b.player; BossRushCoop.Entities["p:other"]=other;
+                BossRushCoop.IsConnected=true; BossRushCoop.IsHost=false;
+                try {
+                    runtime.FreezeAsset();
+                    Check(runtime.ApplyCoopCombat(new ModeGCoopCombat{Run=b.state.runId,Admission=true,Sequence=8000,Order=0}),"真实准入基线授权从第一条事实开始");
+                    b.Hit(500,20); Near(0,b.telemetry.TotalDirectDamage,"客端原生伤害不重复计分");
+                    var first=new ModeGCoopCombat { Run=1,Wave=b.state.waveEpoch,Boss=-17,Sequence=81,Order=1,
+                        Source="p:local",Weapon=100,Damage=500,Final=20,Phase=(int)ModeGCombatPhase.Fighting,
+                        Point=new Vector3(100,0,0),SourcePosition=new Vector3(80,0,0) };
+                    var second=new ModeGCoopCombat { Run=1,Wave=b.state.waveEpoch,Boss=-17,Sequence=82,Order=2,
+                        Source="p:other",Weapon=100,Damage=80,Final=80,Dead=true,Phase=(int)ModeGCombatPhase.Fighting };
+                    Check(!runtime.ApplyCoopCombat(second),"后到序号不能越过尚未收到的本人伤害");
+                    Check(runtime.ApplyCoopCombat(first),"本人伤害收据接收");
+                    Near(20,b.telemetry.TotalDirectDamage,"以护甲后伤害计分");
+                    Check(runtime.ApplyCoopCombat(first),"重复收据可确认且不再计分");
+                    Near(20,b.telemetry.TotalDirectDamage,"去重保持个人贡献");
+                    Check(runtime.ApplyCoopCombat(second) && runtime.CoopBossDeaths==1,"他人末击仍推进共享 Boss 结案");
+                    Near(20,b.telemetry.TotalDirectDamage,"他人伤害不归本人");
+                    Check(runtime.ApplyCoopCombat(second) && runtime.CoopBossDeaths==1,"末击重发不会重复推进世界");
+                } finally { BossRushCoop.IsConnected=false; BossRushCoop.Entities.Clear(); UnityEngine.Object.Destroy(other.gameObject); }
+            }
+        });
         Case("致命一击在注销前计分且后续 OnHurt 不重复",()=>{
             using(var b=new Battle()) {
                 b.Hit(100,100);
@@ -371,6 +489,97 @@ internal static class Program
             ModeGProfilePersistence.LoadOrInit();
             Check(ModeGProfilePersistence.HasWriteBarrier && !ModeGProfilePersistence.RecordSelectedContract(2),"未知版本拒写");
             Check(Saves.SavesSystem.Load<ModeGProfilePersistence.ProfileDto>(ModeGProfilePersistence.StorageKey).totalRuns==99,"旧数据保留");
+        });
+        Case("房主切槽保留世界死亡订阅和队友回执并撤销新槽个人计分",()=>{
+            BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;
+            using(var battle=new Battle(2)) {
+                var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);
+                BossRushCoop.Players.Clear();BossRushCoop.Players.Add(new BossRushCoopPlayer {Id="local",AssetId="asset-1",IsLocal=true,Character=battle.player});
+                for(int i=1;i<16;i++)BossRushCoop.Players.Add(new BossRushCoopPlayer {Id="p"+i,AssetId="guest-"+i,Character=Character()});
+                BossRushCoop.LocalAssetId="asset-1";runtime.FreezeAsset();ModeGEntryRuntime.UseRuntime(runtime);
+                battle.Hit(20,20); Check(battle.adaptive.ApplyAttributeLock(battle.player,battle.telemetry),"旧槽属性锁生效");
+                BossRushCoop.LocalAssetId="asset-2";
+                Check(runtime.CheckCoopAsset() && runtime.StartupDisarmed && runtime.AssetEnds==0 && runtime.CoopPersonalDefeated,"房主仅退出个人账本，共享局仍存活");
+                BossRushCoop.Players[0].AssetId="asset-2";
+                Check(runtime.CanContinueWorld && runtime.CoopAnyParticipantAlive(),"真实异步续行判据允许房主继续世界任务且 15 名队友仍可玩");
+                Check(battle.player.CharacterItem.GetStat("GunDamageMultiplier").modifiers.Count==0,"旧个人属性锁立即恢复");
+                Near(20,battle.telemetry.TotalDirectDamage,"已记成绩保持");
+                battle.Hit(10,10); Shoot(Gun(301),1);
+                Near(20,battle.telemetry.TotalDirectDamage,"新槽伤害和开火不进入旧遥测");
+                Check(ModeGEntryRuntime.PublishedDamage==2,"错槽仍发送队友需要的世界伤害事实");
+                battle.Hit(100,100);
+                Check(battle.deaths==1 && ModeGEntryRuntime.PublishedDeaths==1 && battle.state.TrackedBossCount==0,"错槽仍结案共享 Boss 并发布末击");
+                Check(!runtime.ApplyCoopCombat(new ModeGCoopCombat { Run=1,Order=1,Sequence=1 }),"旧个人回执不进入新槽");
+                BossRushCoop.LocalAssetId="asset-1";
+                Check(runtime.CheckCoopAsset() && !ModeGEntryRuntime.CanApplyPersonalCombat,"切回原槽也不复活已退场个人成绩");
+                for(int i=1;i<16;i++)BossRushCoop.Players[i].Character.Health.IsDead=true;
+                Check(!runtime.CoopAnyParticipantAlive(),"新槽存活房主不能掩盖原参与者全死");
+                foreach(var peer in BossRushCoop.Players)if(!peer.IsLocal)UnityEngine.Object.Destroy(peer.Character.gameObject);
+                BossRushCoop.Players.Clear();
+            }
+            ModeGEntryRuntime.UseRuntime(null);BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;
+        });
+        Case("延迟成就只消费原资产且切回后恰好一次",()=>{
+            ModeGCombatTelemetry.DropPendingAchievementReports();ModBehaviour.Instance.AchievementReports=0;
+            BossRushCoop.LocalAssetId="asset-1";
+            ModeGCombatTelemetry.EnqueueAchievementReport(17,"Normal",false);
+            BossRushCoop.LocalAssetId="asset-2";
+            ModeGCombatTelemetry.ConsumePendingAchievementReports(null);
+            Check(ModBehaviour.Instance.AchievementReports==0,"不能把原槽的延迟成就写入新槽");
+            BossRushCoop.LocalAssetId="asset-1";
+            ModeGCombatTelemetry.ConsumePendingAchievementReports(null);ModeGCombatTelemetry.ConsumePendingAchievementReports(null);
+            Check(ModBehaviour.Instance.AchievementReports==1,"原槽延迟成就保留且只消费一次");
+        });
+        Case("客端切槽结束本人旧局且不能把旧战斗回执写入新槽",()=>{
+            BossRushCoop.IsConnected=true;BossRushCoop.IsHost=false;
+            using(var battle=new Battle()) {
+                var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);
+                BossRushCoop.LocalAssetId="asset-1";runtime.FreezeAsset();
+                Check(runtime.CheckCoopAsset(),"创建槽继续");
+                BossRushCoop.LocalAssetId="asset-2";
+                Check(!runtime.CheckCoopAsset() && runtime.StartupDisarmed && runtime.AssetEnds==1
+                    && battle.state.exitReason==ModeGExitReason.SceneChanged,"旧局退出且不向新槽退款");
+                Check(!runtime.ApplyCoopCombat(new ModeGCoopCombat { Run=1,Order=1,Sequence=1 }),"旧回执不能进入新个人遥测");
+                Check(runtime.AssetEnds==1,"重复旧回执不能重复终局");BossRushCoop.LocalAssetId="asset-1";
+            }
+            BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;
+        });
+        Case("原房主停网立即拒绝旧世界，暂断和原单机保持既有权限",()=>{
+            BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;BossRushCoop.RunId="host-owned-room";
+            using(var battle=new Battle()) {
+                var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);runtime.FreezeAsset();
+                Check(runtime.CoopRunHasWorldAuthority&&runtime.CanContinueWorld,"G冻结原host世界");
+                BossRushCoop.SessionReady=false;
+                Check(runtime.CoopRunHasWorldAuthority&&runtime.CanContinueWorld&&runtime.CheckCoopAsset(),"G同房握手暂失不吞已有玩家局");
+                BossRushCoop.RunId="";Check(runtime.CanContinueWorld,"G原host空握手保留原房世界");
+                BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;
+                Console.WriteLine("G_HOST_STOP_REPRO authority="+runtime.CoopRunHasWorldAuthority+" callback="+runtime.CanContinueWorld);
+                Check(!runtime.CoopRunHasWorldAuthority&&!runtime.CanContinueWorld,"G原host真正Stop不可转为单机继续旧世界");
+                Check(!runtime.CheckCoopAsset()&&runtime.AssetEnds==1,"G原host Stop沿原End结清旧owner");
+            }
+            BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;BossRushCoop.RunId="";
+            using(var battle=new Battle()) {
+                var solo=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);solo.FreezeAsset();
+                Check(solo.CoopRunHasWorldAuthority&&solo.CanContinueWorld,"G原单机仍正常开局");
+                BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;BossRushCoop.RunId="new-room";
+                Check(!solo.CoopRunHasWorldAuthority&&!solo.CanContinueWorld,"G旧单机不能带世界进新房间");
+            }
+            BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;BossRushCoop.RunId="";BossRushCoop.SessionReady=true;
+        });
+        Case("原客端断线不获得本地世界生成权限且新房间结清旧局",()=>{
+            BossRushCoop.IsConnected=true;BossRushCoop.IsHost=false;BossRushCoop.RunId="old-room";BossRushCoop.LocalAssetId="asset-1";
+            using(var battle=new Battle()) {
+                var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);runtime.FreezeAsset();
+                Check(runtime.CoopRunWasClient&&!runtime.CoopRunHasWorldAuthority&&runtime.CanContinueWorld,"原客端角色冻结且允许联网个人续作");
+                BossRushCoop.IsConnected=false;Check(BossRushCoop.HasWorldAuthority&&!runtime.CoopRunHasWorldAuthority&&!runtime.CanContinueWorld,"断线门面单机权限不能覆盖真实run客端角色");
+                BossRushCoop.IsConnected=true;BossRushCoop.RunId="";Check(runtime.CheckCoopAsset()&&runtime.AssetEnds==0,"空握手不是新房间");
+                BossRushCoop.RunId="new-room";Check(!runtime.CanContinueWorld,"新房间在下一帧End之前已阻止旧异步续作");Check(!runtime.CheckCoopAsset()&&runtime.AssetEnds==1,"非空新房间沿原End终结旧核心");
+            }
+            BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;BossRushCoop.RunId="host-old";
+            using(var battle=new Battle()){var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);runtime.FreezeAsset();Check(runtime.CanContinueWorld,"原房主本房可续作");BossRushCoop.RunId="host-new";Check(!runtime.CanContinueWorld,"原房主迟到工厂不可向新房间提交旧世界对象");BossRushCoop.RunId="host-old";BossRushCoop.IsHost=false;Check(!runtime.CanContinueWorld,"原房主失去世界权限后不可续作旧生成");}
+            BossRushCoop.IsHost=false;
+            BossRushCoop.IsConnected=false;BossRushCoop.RunId="";BossRushCoop.LocalAssetId="offline";
+            using(var battle=new Battle()){var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);runtime.FreezeAsset();Check(!runtime.CoopRunWasClient&&runtime.CoopRunHasWorldAuthority&&runtime.CanContinueWorld,"无COOP原单机仍有完整世界权限和续行");}
         });
         Console.WriteLine("ModeGCombat: "+passed+" PASS / "+failed+" FAIL");
         return failed==0 ? 0 : 1;

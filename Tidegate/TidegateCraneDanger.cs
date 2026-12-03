@@ -55,6 +55,8 @@ namespace BossRush
         private Vector3 center;
         private bool running, warned, disposed, liveHinted;
         private TidegateCraneCycle cycle;
+        private int impactSequence;
+        private bool receivedCoop, pendingImpact;
 
         internal TidegateCraneDanger(TidegateWorld world, TidegateTide tide, Action<string, bool> announce)
         {
@@ -114,8 +116,17 @@ namespace BossRush
         {
             if (disposed || root == null) return false;
             Vector3 local = playerPosition - center;
+            if (BossRushCoop.IsClient)
+            {
+                bool hit = pendingImpact;
+                pendingImpact = false;
+                return hit && TidegateCraneCycle.UnderLoad(local.x, local.y, local.z);
+            }
+            CharacterMainControl nearest = BossRushCoop.IsHost ? BossRushCoop.GetCombatTarget(center) : null;
+            if (BossRushCoop.IsHost && nearest == null) return false;
+            Vector3 nearby = nearest == null ? local : nearest.transform.position - center;
             float range = cycle.Trained ? 22f : 9f; // 不能让玩家还在邻街时就把教学轮用掉。
-            if (local.x * local.x + local.z * local.z > range * range || (tide != null && tide.IsDeepAt(center)))
+            if (nearby.x * nearby.x + nearby.z * nearby.z > range * range || (tide != null && tide.IsDeepAt(center)))
             {
                 if (running) { running = warned = false; cycle.Elapsed = 0f; Pose(); }
                 return false;
@@ -123,6 +134,14 @@ namespace BossRush
             running = true;
             float previous = cycle.Elapsed;
             bool impact = cycle.Step(delta);
+            if (impact) impactSequence++;
+            UpdateWarnings(previous);
+            Pose();
+            return impact && TidegateCraneCycle.UnderLoad(local.x, local.y, local.z);
+        }
+
+        private void UpdateWarnings(float previous)
+        {
             if (previous < TidegateCraneCycle.Idle && cycle.Warns)
             {
                 Ring();
@@ -136,8 +155,25 @@ namespace BossRush
             }
             else if (previous < TidegateCraneCycle.Idle + 2f && cycle.Elapsed >= TidegateCraneCycle.Idle + 2f) Ring();
             if (previous > cycle.Elapsed) warned = false;
+        }
+
+        internal TidegateCoopCraneState CaptureCoop()
+        { return new TidegateCoopCraneState { Elapsed = cycle.Elapsed, Trained = cycle.Trained, Impact = impactSequence }; }
+
+        internal void ApplyCoop(TidegateCoopCraneState state)
+        {
+            if (disposed || root == null || state == null || !(state.Elapsed >= 0f) || state.Elapsed >= 15f || state.Impact < impactSequence) return;
+            float previous = cycle.Elapsed;
+            cycle.Elapsed = state.Elapsed;
+            cycle.Trained = state.Trained;
+            if (receivedCoop)
+            {
+                pendingImpact |= state.Impact > impactSequence && cycle.Down;
+                UpdateWarnings(previous);
+            }
+            receivedCoop = true;
+            impactSequence = state.Impact;
             Pose();
-            return impact && TidegateCraneCycle.UnderLoad(local.x, local.y, local.z);
         }
 
         private void Pose()

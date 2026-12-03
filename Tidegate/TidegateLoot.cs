@@ -508,6 +508,7 @@ namespace BossRush
         private Point pendingLootClose;
         private int opened;
         private bool closed, subscribed;
+        internal Action<string> RemoteOpen;
 
         internal int OpenedCount { get { return opened; } }
         /// <summary>某个搜刮点第一次被打开（参数是标记名 `LOOT_<种类>_<序号>`）。</summary>
@@ -835,7 +836,7 @@ namespace BossRush
 
         internal void Tick(CharacterMainControl player)
         {
-            if (closed || player == null || valid == null || !valid()) return;
+            if (closed || valid == null || !valid()) return;
             Point pending = pendingLootClose;
             pendingLootClose = null;
             // 官方 StartLoot 返回后会覆盖箱子的状态，静态事件的后续订阅者还可能打开界面。
@@ -847,13 +848,21 @@ namespace BossRush
             }
             if (Time.time < nextTick) return;
             nextTick = Time.time + TickInterval;
-            Vector3 origin = player.transform.position;
+            if (BossRushCoop.IsClient)
+            {
+                foreach (Point point in points)
+                    if (point.BuriedVisual != null) point.BuriedVisual.gameObject.SetActive(!IsFlooded(point));
+                return;
+            }
             Point nearest = null;
+            CharacterMainControl nearestPlayer = null;
             float best = ActivationRange * ActivationRange;
             for (int i = 0; i < points.Count; i++)
             {
                 Point point = points[i];
-                float distance = (point.Marker.position - origin).sqrMagnitude;
+                CharacterMainControl nearby = BossRushCoop.IsHost ? BossRushCoop.GetCombatTarget(point.Marker.position) : player;
+                if (nearby == null) continue;
+                float distance = (point.Marker.position - nearby.transform.position).sqrMagnitude;
                 if (!point.Built && point.BuriedVisual != null)
                 {
                     point.Flooded = IsFlooded(point);
@@ -891,9 +900,10 @@ namespace BossRush
                 if (point.Built || point.Failed || Time.time < point.RetryAt || distance >= best) continue;
                 best = distance;
                 nearest = point;
+                nearestPlayer = nearby;
             }
             // 一次只建一个：走进一片新街区时不集中做实例化与物品创建。
-            if (nearest != null) Build(nearest, player);
+            if (nearest != null) Build(nearest, nearestPlayer);
         }
 
         private void Build(Point point, CharacterMainControl player)
@@ -1030,9 +1040,19 @@ namespace BossRush
             return true;
         }
 
+        // Journal pages belong to the opener even if a teammate already searched the box.
+        private readonly HashSet<string> locallyOpened = new HashSet<string>();
+
         private void OnStartLoot(InteractableLootbox box)
         {
             if (closed || box == null) return;
+            if (BossRushCoop.IsClient)
+            {
+                const string prefix = "TidegateLoot_";
+                if (box.name.StartsWith(prefix, StringComparison.Ordinal) && box.gameObject.scene == world.Root.scene && RemoteOpen != null)
+                    RemoteOpen(box.name.Substring(prefix.Length));
+                return;
+            }
             for (int i = 0; i < points.Count; i++)
             {
                 Point point = points[i];
@@ -1045,35 +1065,14 @@ namespace BossRush
                         HideLootBox(box);
                         return;
                     }
-                    if (point.Opened) return;
-                    point.Opened = true;
-                    opened++;
-                    if (point.Id == shiftKeyBox && !carryingShiftKey && !openedCabinet) TakeShiftKey();
-                    else if (point.Id == ForemanCabinet && carryingShiftKey)
-                    {
-                        openedCabinet = true;
-                        carryingShiftKey = false;
-                        ClearKeyPin();
-                        Say(L10n.T("轮班钥匙留在锁孔里。领班柜已打开。", "The shift key stays in the lock. The foreman's cabinet is open."), false);
-                    }
-                    if (closed) return;
-                    ReadDelivery(point);
-                    if (closed) return;
-                    // 收集品额外一格排在货单装货之后：货单占的是预留的末格，先塞收集品会把它挤掉。
-                    // 危险箱算高价值；水下箱已有 5–6 档大奖预算，收集品最高 4 档。
-                    bool risky = point.Kind == "buried" || point.Kind == "wreck" || point.Kind == "safe" || point.Kind == "locker" || point.Kind == "vault";
-                    CollectibleLootRuntime.NotifyModBoxFirstOpened(box, CollectibleSeries.Tidegate,
-                        risky ? CollectibleBoxTier.High : CollectibleBoxTier.Normal,
-                        IsUnderwaterContainer(point.Id, point.Kind) ? CollectibleTuning.TidegateUnderwaterQualityCap : CollectibleTuning.MaxQuality);
-                    if (!closed) Opened?.Invoke(point.Id);
+                    Open(point);
+                    if (!closed && locallyOpened.Add(point.Id)) Opened?.Invoke(point.Id);
                 }
                 catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 搜刮回调 " + point.Id + "：" + e.Message); }
                 return;
             }
         }
-
-        // 正常抽完箱子，再给两条线路各预留末格。只有翻箱时才装入胜出的那份实物；
-        // 无需往另一只库存里伸手删除物品。哪怕两箱都预建、或总共只有一格，也沿用官方原格数。
+        // 两条线路各预留末格，首开时装入胜出的货物。
         private static bool DeferCargoSlot(Point point, int index, int count, int typeId, int amount, Cat category)
         {
             Shipment offer = point.Offer;
@@ -1181,6 +1180,7 @@ namespace BossRush
             for (int i = offers.Count - 1; i >= 0; i--) RetireOffer(offers[i], false);
             if (subscribed) { InteractableLootbox.OnStartLoot -= OnStartLoot; subscribed = false; }
             Opened = null;
+            RemoteOpen = null;
             foreach (Point point in points)
             {
                 if (point.Box == null) continue;

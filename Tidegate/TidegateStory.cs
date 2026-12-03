@@ -680,7 +680,9 @@ namespace BossRush
                 catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 销毁预留物品通知：" + e.Message); }
             }
 
-            public void Dispose()
+            public void Dispose() { Rollback(true); }
+
+            internal void Rollback(bool allowPlayerFallback)
             {
                 if (committed || item == null || item.IsBeingDestroyed) return;
                 Item restore = item;
@@ -693,10 +695,15 @@ namespace BossRush
                     else if (inventory != null && position >= 0 && inventory.GetItemAt(position) == null) inventory.AddAt(restore, position);
                 }
                 catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 归还物品通知：" + e.Message); }
-                if (restore.InInventory == null && restore.PluggedIntoSlot == null)
+                if (allowPlayerFallback && restore.InInventory == null && restore.PluggedIntoSlot == null)
                 {
                     try { ItemUtilities.SendToPlayer(restore, true, true); }
                     catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 归还物品失败：" + e.Message); }
+                }
+                else if (!allowPlayerFallback && restore.InInventory == null && restore.PluggedIntoSlot == null)
+                {
+                    try { restore.DestroyTree(); }
+                    catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 释放旧角色预留物品失败：" + e.Message); }
                 }
             }
         }

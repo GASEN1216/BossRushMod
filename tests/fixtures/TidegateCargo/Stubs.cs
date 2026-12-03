@@ -69,6 +69,14 @@ namespace ItemStatsSystem
 #endif
 namespace BossRush
 {
+    internal static class BossRushCoop
+    {
+        internal static bool IsClient, IsHost;
+        internal static bool HasWorldAuthority { get { return !IsClient; } }
+        internal static bool IsConnected { get { return IsClient || IsHost; } }
+        internal static CharacterMainControl Nearby;
+        internal static CharacterMainControl GetCombatTarget(Vector3 origin) { return Nearby; }
+    }
     internal sealed class CharacterMainControl : Component { }
     internal sealed class TidegateWorld
     {
@@ -90,6 +98,7 @@ namespace BossRush
     }
     internal sealed class InteractableLootbox : Component
     {
+        internal bool isActiveAndEnabled { get { return gameObject.activeSelf; } }
         internal static event Action<InteractableLootbox> OnStartLoot;
         internal static int Subscribers { get { return OnStartLoot == null ? 0 : OnStartLoot.GetInvocationList().Length; } }
         internal bool Interacting;

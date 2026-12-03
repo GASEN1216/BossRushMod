@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import subprocess
+import sys
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -42,14 +43,19 @@ def main():
     source += member(models, "public sealed class ZombieModeDropCandidate") + "\n"
     source += "internal sealed partial class ZombieModeRuntimeModule {\n"
     for signature in ("internal bool IsZombieModeRunValid(", "internal void RegisterZombieModeRunOnlyObject(", "internal void PruneZombieModeRunOnlyEnemyRecords(",
-                      "internal void RemoveZombieModeRunOnlyObjectRecord("):
+                      "internal void RemoveZombieModeRunOnlyObjectRecord(", "internal void PruneZombieModeUnknownRunOnlyRecords("):
         source += member(runtime, signature) + "\n"
     source += member(drops, "internal void ReleaseZombieModeOwnedDropCandidates()") + "\n"
+    source += member(drops, "internal void CleanupZombieModeExpiredDropCandidates(bool forceWaveCleanup)") + "\n"
+    source += "private float zombieModeLastDropPickupScanTime;\n"
+    coop = read("ZombieMode/ZombieModeRuntimeModule_Coop.cs")
+    for signature in ("private bool CoopZombieAnyParticipantAlive()", "private bool CoopZombieAllPlayersInsideSafeZone()"):
+        source += member(coop, signature) + "\n"
     source += member(extraction, "internal bool AnyZombieModeSafeZoneActive") + "\n"
     for field in ("private readonly HashSet<int> zombieModeEnemyInstanceIds", "private readonly Dictionary<int, ZombieModeEnemyRuntimeMarker> zombieModeEnemyMarkersByInstanceId", "private readonly List<ZombieModeEnemyRuntimeMarker> zombieModeEnemyMarkerScratch"):
         start = spatial.index(field)
         source += spatial[start:spatial.index(";", start) + 1] + "\n"
-    for signature in ("internal bool IsZombieModeKnownEnemy(",
+    for signature in ("private float GetZombieModeNearestParticipantHorizontalDistanceSquared(", "internal bool IsZombieModeKnownEnemy(",
                       "internal void RegisterZombieModeEnemyInstanceId(CharacterMainControl character, ZombieModeEnemyRuntimeMarker marker)",
                       "internal void UnregisterZombieModeEnemyInstanceId(",
                       "internal int CollectZombieModeRuntimeEnemyMarkers(",
@@ -67,7 +73,9 @@ def main():
     full_sources = [ROOT / "ZombieMode/ZombieModeSafeZoneController.cs", ROOT / "ZombieMode/ZombieModeTuning.cs"]
     for path in full_sources:
         read(path.relative_to(ROOT).as_posix())
-    sources = [generated, *full_sources, HERE / "Program.cs", HERE / "Stubs.cs"]
+    codec = [ROOT / path for path in ("Common/Coop/BossRushCoopJson.cs", "Common/Data/BossRushJsonValue.cs", "Utilities/SimpleJsonHelper.cs")]
+    for path in codec: read(path.relative_to(ROOT).as_posix())
+    sources = [generated, *full_sources, *codec, HERE / "Program.cs", HERE / "Stubs.cs", HERE.parent / "CoopOfflineStubs.cs"]
     includes = "".join('<Compile Include="' + escape(str(path), {'"': '&quot;'}) + '" />' for path in sources)
     project = OUT / "Regression.csproj"
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
@@ -75,7 +83,11 @@ def main():
                        '<EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649</NoWarn>'
                        '</PropertyGroup><ItemGroup>' + includes + '</ItemGroup></Project>', encoding="utf-8")
     (OUT / "production-sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
-    return subprocess.call(["dotnet", "run", "--project", str(project), "--configuration", "Release"], cwd=ROOT)
+    sys.path.insert(0, str(ROOT / "tools"))
+    from run_runtime_regressions import run_project_fixture
+    code, output = run_project_fixture(project, OUT / "runs", ROOT)
+    print(output)
+    return code
 
 
 if __name__ == "__main__":

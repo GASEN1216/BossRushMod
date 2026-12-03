@@ -82,6 +82,7 @@ namespace BossRush
         {
             reason = null;
             if (!ModBehaviour.DevModeEnabled) { reason = "仅 Dev 构建可用"; return false; }
+            if (BossRushCoop.IsConnected) { reason = "末班编组站演练只在单人测试档运行"; return false; }
             if (_host == null) { reason = "ModBehaviour 未就绪"; return false; }
             LastShiftSession session = _host.GetComponent<LastShiftSession>();
             if (session == null) { reason = "请先从仓库区剪票进末班编组站，再运行末班编组站演练"; return false; }

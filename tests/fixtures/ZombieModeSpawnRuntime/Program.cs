@@ -8,7 +8,9 @@ internal static class Program
     private static void Assert(bool value,string message) { if(!value) throw new InvalidOperationException(message); }
     private static ZombieModeRuntimeModule New(out ModBehaviour host,out ZombieModeRunState state)
     {
+        BossRushCoop.IsConnected = false; BossRushCoop.Players.Clear();
         Probe.Trace.Clear(); Assert(Probe.Yields.Count==0,"Previous asynchronous wait must be drained");
+        Assert(Probe.Background.All(task=>task.IsCompletedSuccessfully),"Background pressure batches must complete without fault"); Probe.Background.Clear();
         UnityEngine.AI.NavMesh.Reset(); AstarPath.active=null;
         CharacterMainControl.Main=new CharacterMainControl("player") { Team=Teams.player, IsMainCharacter=true };
         host=new ModBehaviour(); state=new ZombieModeRunState(); return new ZombieModeRuntimeModule(host,state);
@@ -45,6 +47,21 @@ internal static class Program
         state.PendingNormalZombieSpawns=3; request.Failure();
         Assert(state.PendingNormalZombieSpawns==3,"Repeated completion must not release another spawn's reservation");
         state.PendingNormalZombieSpawns=0;
+    }
+    private static void CoopTeamFallback()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state);
+        BossRushCoop.IsConnected=true; BossRushCoop.IsHost=true; CharacterMainControl.Main=null;
+        var guest=new BossRushCoopPlayer {Id="guest",Character=new CharacterMainControl("guest") {Team=Teams.scav}};
+        guest.Character.transform.position=new Vector3(40,0,0); BossRushCoop.Players.Add(guest); module.Admit(guest);
+        var task=module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(42,0,0)).Inner;
+        var enemy=new CharacterMainControl("non-hostile-candidate");host.Requests.Dequeue().Complete(enemy);
+        Assert(task.Result==enemy && enemy.Team==Teams.wolf,
+            "Actual spawn preparation restores hostility to admitted remote team after host body unload");
+        Probe.Trace.Clear();guest.AssetId="replacement";
+        task=module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(42,0,0)).Inner;
+        Assert(task.Result==null && host.Requests.Count==0 && !Probe.Trace.Contains("team:wolf"),
+            "Unadmitted replacement cannot supply a navigation or hostile-team safety anchor");
     }
     private static void PauseRetry()
     {
@@ -151,33 +168,184 @@ internal static class Program
         module.TrackDeathCase(boss,true);module.Kill(boss.Health,companion);module.Kill(boss.Health,companion);
         Assert(state.LivingZombieCount==0 && state.CurrentWaveBossesRemaining==0 && state.CurrentWaveKills==1 && module.CompletedWaves==2,"pet boss kill resolves boss count exactly once without becoming a normal kill");
     }
+    private static void CoopInitializationNavigation()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module = New(out host, out state);
+        BossRushCoop.IsConnected = true; BossRushCoop.IsHost = true;
+        var hostPeer = new BossRushCoopPlayer { Id = "host", Character = CharacterMainControl.Main };
+        var guest = new BossRushCoopPlayer { Id = "guest", Character = new CharacterMainControl("guest") };
+        BossRushCoop.Players.Add(hostPeer); BossRushCoop.Players.Add(guest);
+        state.LifecyclePhase = ZombieModeLifecyclePhase.InitializingRun;
+        host.CachedPoints = new[] { new Vector3(24, 0, 0), new Vector3(-24, 0, 0) };
+        Assert(module.CollectZombieModeSpawnPoints(1) && state.SpawnPoints.Count == 2,
+            "Co-op initialization must collect real reachable cached map points before the starter admission table exists");
+        hostPeer.Character.Health.IsDead = true;
+        Assert(module.CollectZombieModeSpawnPoints(1) && state.SpawnPoints.Count == 2,
+            "Dead host still initializes navigation from its real living guest before starter choice");
+        state.LifecyclePhase = ZombieModeLifecyclePhase.Active;
+        Vector3 resolved;
+        Assert(!module.Resolve(new Vector3(24, 0, 0), false, out resolved),
+            "Active combat cannot borrow an unadmitted room member as its spawn anchor");
+        module.Admit(guest);
+        Assert(module.Resolve(new Vector3(24, 0, 0), false, out resolved),
+            "Admitted original guest supplies the active combat navigation anchor");
+        guest.AssetId = "replacement";
+        Assert(!module.Resolve(new Vector3(24, 0, 0), false, out resolved),
+            "Replacement asset cannot inherit the original admitted combat anchor");
+        state.LifecyclePhase = ZombieModeLifecyclePhase.InitializingRun; guest.Character.Health.IsDead = true;
+        Assert(!module.CollectZombieModeSpawnPoints(1), "All dead room members cannot manufacture a navigation anchor");
+        BossRushCoop.IsConnected = false; BossRushCoop.IsHost = false; BossRushCoop.Players.Clear();
+    }
     private static void NearestScanAndAnchor()
     {
         ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state);
         Vector3 result;
-        // 12 m 以内不收；12–18 m 只作保底；18 m 起优先取最近的那个。
-        foreach (float x in new float[] { 30, 13, 5, 19, 45 }) state.SpawnPoints.Add(new ZombieModeSpawnPoint { Position=new Vector3(x,0,0) });
-        Assert(module.TryGetNearestZombieModeMapSpawnPositionToPlayer(out result) && result.x==19 && state.NextSpawnPointIndex==4,"Nearest-first scan must pick the nearest preferred point and advance the rotation past it");
-        state.SpawnPoints.RemoveAll(p=>p.Position.x>=18); state.NextSpawnPointIndex=0;
-        Assert(module.TryGetNearestZombieModeMapSpawnPositionToPlayer(out result) && result.x==13 && state.NextSpawnPointIndex==1,"Without a preferred point the nearest 12 m-safe fallback is kept");
-        state.SpawnPoints.Clear(); state.SpawnPoints.Add(new ZombieModeSpawnPoint { Position=new Vector3(5,0,0) });
+        foreach(float x in new float[]{30,13,5,19,45}) state.SpawnPoints.Add(new ZombieModeSpawnPoint {Position=new Vector3(x,0,0)});
+        var astar=new AstarPath();AstarPath.active=astar;int queries=0;var node=new Pathfinding.GraphNode {Area=1};
+        astar.Nearest=p=>{queries++;return new Pathfinding.NNInfo {node=node,position=p};};
+        Assert(module.TryGetNearestZombieModeMapSpawnPositionToPlayer(out result)&&result.x==19&&state.NextSpawnPointIndex==4,"Nearest preferred point preserves rotation and distance tiers");
+        Assert(queries==4,"Sorted scan queries one fallback and one preferred point, without rescanning the chosen point");
+        state.SpawnPoints.RemoveAll(p=>p.Position.x>=18);state.NextSpawnPointIndex=0;
+        Assert(module.TryGetNearestZombieModeMapSpawnPositionToPlayer(out result)&&result.x==13,"Without preferred points the nearest safe fallback remains valid");
+        state.SpawnPoints.Clear();state.SpawnPoints.Add(new ZombieModeSpawnPoint {Position=new Vector3(5,0,0)});
         Assert(!module.TryGetNearestZombieModeMapSpawnPositionToPlayer(out result),"Points inside 12 m never qualify");
+        state.SpawnPoints.Clear();state.SpawnPoints.Add(new ZombieModeSpawnPoint {Position=new Vector3(25,0,0)});
+        queries=0;astar.Nearest=p=>{queries++;return new Pathfinding.NNInfo {node=node,position=p+new Vector3(5,0,0)};};
+        module.VirtualSpawnAvailable=true;module.VirtualSpawnPosition=new Vector3(-24,0,0);UnityEngine.Time.frameCount=100;
+        Assert(!module.TryGetZombieModeReliableSpawnPosition(out result)&&queries==1,"Unsnappable solo anchor rejects the complete search after one query");
+        Assert(!module.TryGetZombieModeReliableSpawnPosition(out result)&&queries==1,"Same-frame failed search never repeats navigation work");
+        UnityEngine.Time.frameCount++;
+        Assert(!module.TryGetZombieModeReliableSpawnPosition(out result)&&queries==2,"Next frame retries the anchor check");
+        astar.Nearest=p=>{queries++;return new Pathfinding.NNInfo {node=node,position=p};};UnityEngine.Time.frameCount++;
+        Assert(module.TryGetZombieModeReliableSpawnPosition(out result)&&result.x==25,"A recovered anchor resumes nearest map spawn selection");
 
-        // 玩家站在吸不上 A* 图的位置：整轮早退，只查一次锚点；同一帧再问不再查，下一帧重新查。
-        state.SpawnPoints.Clear(); state.SpawnPoints.Add(new ZombieModeSpawnPoint { Position=new Vector3(25,0,0) });
-        var astar=new AstarPath(); AstarPath.active=astar; int queries=0;
-        var node=new Pathfinding.GraphNode { Area=1 };
-        astar.Nearest=p=>{ queries++; return p.x==0&&p.z==0 ? new Pathfinding.NNInfo { node=node,position=p+new Vector3(5,0,0) } : new Pathfinding.NNInfo { node=node,position=p }; };
-        module.VirtualSpawnAvailable=true; module.VirtualSpawnPosition=new Vector3(-24,0,0);
-        UnityEngine.Time.frameCount=100;
-        Assert(!module.TryGetZombieModeReliableSpawnPosition(out result) && queries==1,"Unsnappable player anchor must fail the whole search after one anchor query");
-        Assert(!module.TryGetZombieModeReliableSpawnPosition(out result) && queries==1,"A failed search is not repeated within the same frame");
-        UnityEngine.Time.frameCount=101;
-        Assert(!module.TryGetZombieModeReliableSpawnPosition(out result) && queries==2,"The next frame searches again");
-        astar.Nearest=p=>{ queries++; return new Pathfinding.NNInfo { node=node,position=p }; };
-        UnityEngine.Time.frameCount=102;
-        Assert(module.TryGetZombieModeReliableSpawnPosition(out result) && result.x==25,"Snappable anchor resumes the normal nearest-point search");
-        module.VirtualSpawnAvailable=false; AstarPath.active=null;
+        var hostPeer=new BossRushCoopPlayer {Id="host",Character=CharacterMainControl.Main};
+        var guest=new BossRushCoopPlayer {Id="guest",Character=new CharacterMainControl("guest")};guest.Character.transform.position=new Vector3(40,0,0);
+        BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;BossRushCoop.Players.Add(hostPeer);BossRushCoop.Players.Add(guest);
+        state.SpawnPoints.Clear();state.SpawnPoints.Add(new ZombieModeSpawnPoint {Position=new Vector3(60,0,0)});module.VirtualSpawnAvailable=false;
+        astar.Nearest=p=>new Pathfinding.NNInfo {node=node,position=p.x==0?p+new Vector3(5,0,0):p};
+        state.LifecyclePhase=ZombieModeLifecyclePhase.InitializingRun;UnityEngine.Time.frameCount++;
+        Assert(module.TryGetZombieModeReliableSpawnPosition(out result)&&result.x==60,"Initialization checks all living anchors when the nearest-to-origin host is off navigation");
+        state.LifecyclePhase=ZombieModeLifecyclePhase.Active;module.Admit(hostPeer);UnityEngine.Time.frameCount++;
+        Assert(!module.TryGetZombieModeReliableSpawnPosition(out result),"An unadmitted reachable guest cannot bypass an admitted host's failed navigation anchor");
+        module.Admit(guest);UnityEngine.Time.frameCount++;
+        Assert(module.TryGetZombieModeReliableSpawnPosition(out result)&&result.x==60,"A reachable admitted guest keeps spawn selection available while host is off navigation");
+        hostPeer.Character.Health.IsDead=true;UnityEngine.Time.frameCount++;
+        Assert(module.TryGetZombieModeReliableSpawnPosition(out result),"Dead host does not block living admitted guest spawn anchors");
+        guest.AssetId="replacement";UnityEngine.Time.frameCount++;
+        Assert(!module.TryGetZombieModeReliableSpawnPosition(out result),"Replacement guest asset cannot inherit original admitted navigation eligibility");
+    }
+    private static void CoopBossTargetAndBackoff()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state);
+        var hostPeer=new BossRushCoopPlayer {Id="host",Character=CharacterMainControl.Main};hostPeer.Character.Health.IsDead=true;
+        var guest=new BossRushCoopPlayer {Id="guest",Character=new CharacterMainControl("guest")};guest.Character.transform.position=new Vector3(40,0,0);
+        BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;BossRushCoop.Players.Add(hostPeer);BossRushCoop.Players.Add(guest);module.Admit(guest);
+        var boss=new CharacterMainControl("boss");boss.transform.position=new Vector3(42,0,0);
+        var skill=new ZombieModeBossSkillState();var instance=new ZombieModeBossInstance {Character=boss,Kind=ZombieModeBossKind.Hunter,SkillState=skill};
+        instance.Lifecycle.Alive=true;instance.Lifecycle.LastKnownPosition=boss.transform.position;state.CurrentWaveBossInstances.Add(instance);module.Clock=100;
+        CharacterMainControl.Main=null;module.TickZombieModeBossController(.1f);
+        Assert(skill.Ticks==1&&instance.Lifecycle.LastReachableTime==100&&boss.transform.position.x==42,"Live admitted guest keeps Boss skills running and prevents false stuck teleports after host body unload");
+        int dashes=ZombieModeSprinterDashRuntime.Started;
+        module.TickZombieModeHunterState(new ZombieModeHunterState(),instance,100);
+        Assert(ZombieModeSprinterDashRuntime.Started==dashes+1&&ZombieModeSprinterDashRuntime.Target.x==40,"Hunter dash targets the actual living admitted guest");
+        module.TickZombieModeCorruptorState(new ZombieModeCorruptorState(),instance,200);
+        Assert(module.CorruptionZones==1&&module.CorruptionTarget.x==40,"Corruptor area targets the actual living admitted guest");
+        guest.AssetId="replacement";module.TickZombieModeHunterState(new ZombieModeHunterState(),instance,300);
+        Assert(ZombieModeSprinterDashRuntime.Started==dashes+1,"Unadmitted replacement body cannot become a Boss skill target");
+
+        module=New(out host,out state);boss=new CharacterMainControl("stuck boss");boss.transform.position=new Vector3(100,0,0);
+        instance=new ZombieModeBossInstance {Character=boss};instance.Lifecycle.Alive=true;instance.Lifecycle.LastKnownPosition=boss.transform.position;state.CurrentWaveBossInstances.Add(instance);
+        int queries=0;AstarPath.active=new AstarPath {Nearest=p=>{queries++;return new Pathfinding.NNInfo();}};
+        module.Clock=100;UnityEngine.Time.frameCount=200;module.TickZombieModeBossController(.1f);
+        Assert(queries==1&&instance.Lifecycle.LastReachableTime==89,"Failed Boss fallback schedules its next search one second later");
+        for(int i=1;i<=9;i++){module.Clock=100+i*.1f;UnityEngine.Time.frameCount++;module.TickZombieModeBossController(.1f);}
+        Assert(queries==1,"Unreachable stuck Boss performs no additional navigation queries before the backoff expires");
+        module.Clock=101;UnityEngine.Time.frameCount++;module.TickZombieModeBossController(.1f);
+        Assert(queries==2,"Stuck Boss retries the real search when the one-second backoff expires");
+    }
+    private static void EnableCoop(ZombieModeRuntimeModule module)
+    {
+        BossRushCoop.IsConnected=true; BossRushCoop.IsHost=true;
+        var local=new BossRushCoopPlayer { Id="local",Character=CharacterMainControl.Main };
+        BossRushCoop.Players.Add(local); module.Admit(local);
+        module.VirtualSpawnAvailable=true; module.VirtualSpawnPosition=new Vector3(25,0,0);
+    }
+    private static void CoopPressureBudgets()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state);
+        for(int wave=1;wave<=100;wave++)
+        {
+            state.CurrentWave=wave; state.CurrentWaveKillTarget=1000;
+            BossRushCoop.IsConnected=false;
+            int originalPressure=ZombieModeRuntimeModule.GetZombieModeWavePressureTarget(wave),killTarget=module.KillTarget;
+            int bosses=ZombieModeRuntimeModule.GetZombieModeBossCountForWave(wave);
+            BossRushCoop.IsConnected=true;
+            int pressure=ZombieModeRuntimeModule.GetZombieModeWavePressureTarget(wave);
+            Assert(pressure==Math.Min(48,(int)Math.Ceiling(originalPressure*0.65f)),"Coop pressure must use the fixed production curve through wave 100");
+            Assert(module.Pressure<=48&&module.BatchSize<=2&&module.SpawnInterval>=1f,"Coop simultaneous population, batch and cadence must all respect their budgets");
+            Assert(module.KillTarget==killTarget&&ZombieModeRuntimeModule.GetZombieModeBossCountForWave(wave)==bosses,"Population tuning must retain wave kill goals and all planned Bosses");
+        }
+        Assert(ZombieModeTuning.MaxNormalZombieCount==150&&ZombieModeTuning.CoopMaxNormalZombieCount==48,"Offline cap and fixed Coop cap must remain distinct");
+        EnableCoop(module); state.LivingNormalZombieCount=47; state.PendingNormalZombieSpawns=1;
+        var cappedTask=module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3()).Inner;
+        Assert(cappedTask.IsCompleted&&cappedTask.Result==null&&host.Requests.Count==0,"Summon/split direct entry must include pending creations in the Coop cap");
+        state.PendingNormalZombieSpawns=0;
+    }
+    private static void SlowAmbientBatchAndSpacing()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state); EnableCoop(module);
+        state.CurrentWave=4; state.CurrentWaveKillTarget=38;
+        var batch=module.BeginAmbient(2);
+        Assert(host.Requests.Count==1&&state.PendingNormalZombieSpawns==1,"First ambient candidate starts immediately and owns its slot");
+        for(int i=0;i<12;i++) module.TickPressure(1f);
+        Assert(host.Requests.Count==1&&Probe.Background.Count==0&&state.PendingNormalZombieSpawns==1,"Slow asynchronous creation cannot queue one batch per later Tick");
+        host.Requests.Dequeue().Complete(new CharacterMainControl("first"));
+        Assert(host.Requests.Count==0&&!batch.IsCompleted,"A fast callback cannot create the second candidate before 0.25 mode seconds");
+        module.Clock=12.1f; Probe.Frame();
+        Assert(host.Requests.Count==0&&!batch.IsCompleted,"A fast callback cannot create the second candidate before 0.25 mode seconds");
+        module.Paused=true; Probe.Frame();
+        Assert(host.Requests.Count==0&&!batch.IsCompleted,"Frozen paused mode clock must retain the batch spacing");
+        module.Paused=false; module.Clock=12.25f; Probe.Frame();
+        Assert(host.Requests.Count==1&&state.PendingNormalZombieSpawns==1,"The next candidate starts at the configured mode-clock spacing");
+        host.Requests.Dequeue().Complete(new CharacterMainControl("second")); Probe.Frame(); batch.GetAwaiter().GetResult();
+        Assert(state.LivingNormalZombieCount==2&&state.PendingNormalZombieSpawns==0,"A completed two-candidate batch must settle exactly two living enemies");
+        module.TickPressure(.5f); Assert(host.Requests.Count==0,"Periodic cadence must still wait for one mode second");
+        module.TickPressure(.5f); Assert(host.Requests.Count==1&&Probe.Background.Count==1,"Completed owner must allow the next bounded periodic batch");
+        state.CombatPhase=ZombieModeCombatPhase.RewardSelection; host.Requests.Dequeue().Failure();
+        Assert(Probe.Background.Single().IsCompletedSuccessfully,"Cancellation must release a periodic batch owner");
+    }
+    private static void AmbientRechecksPressureAndPhase()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state); EnableCoop(module);
+        state.CurrentWave=4; state.CurrentWaveKillTarget=38; state.LivingNormalZombieCount=43;
+        var batch=module.BeginAmbient(2);host.Requests.Dequeue().Complete(new CharacterMainControl("last before ebb"));
+        state.CurrentWaveKills=37; module.Clock=12.25f; Probe.Frame();batch.GetAwaiter().GetResult();
+        Assert(host.Requests.Count==0&&state.LivingNormalZombieCount==44,"A batch must recheck the ebb target before consuming its unreserved remainder");
+        state.LivingNormalZombieCount=0;state.CurrentWaveKills=0;
+        batch=module.BeginAmbient(2);var request=host.Requests.Dequeue();state.CombatPhase=ZombieModeCombatPhase.Preparation;
+        Assert(!request.Active(),"A candidate started in combat must be rejected after preparation begins");
+        var stale=new CharacterMainControl("old combat candidate");request.Complete(stale);batch.GetAwaiter().GetResult();
+        Assert(stale==null&&state.LivingNormalZombieCount==0&&state.PendingNormalZombieSpawns==0,"Phase change destroys an unfinished candidate and cancels the entire old batch");
+        state.CombatPhase=ZombieModeCombatPhase.Combat;batch=module.BeginAmbient(2);request=host.Requests.Dequeue();state.CurrentWave++;
+        Assert(!request.Active(),"A candidate must also reject a changed wave with the same combat phase");
+        request.Failure();batch.GetAwaiter().GetResult();
+    }
+    private static void OldAmbientRunCannotClearNewOwner()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state); EnableCoop(module);
+        state.CurrentWave=4;state.CurrentWaveKillTarget=38;
+        var oldBatch=module.BeginAmbient(2);var oldRequest=host.Requests.Dequeue();
+        state.RunId=2;state.PendingNormalZombieSpawns=0;
+        var newBatch=module.BeginAmbient(2);var newRequest=host.Requests.Dequeue();
+        oldRequest.Complete(new CharacterMainControl("old run"));oldBatch.GetAwaiter().GetResult();
+        Assert(state.PendingNormalZombieSpawns==1,"Old-run release cannot consume the current run's pending slot");
+        var duplicate=module.BeginAmbient(2);
+        Assert(duplicate.IsCompletedSuccessfully,"Old-run finally cannot clear the newer batch owner");
+        module.TickPressure(1f);
+        Assert(host.Requests.Count==0&&Probe.Background.Count==0,"Old-run finally cannot clear the newer batch owner");
+        state.CombatPhase=ZombieModeCombatPhase.RewardSelection;newRequest.Failure();newBatch.GetAwaiter().GetResult();
+        Assert(state.PendingNormalZombieSpawns==0,"New owner releases its own last reservation on cancellation");
     }
     private static float HorizontalDistance(Vector3 a,Vector3 b) { float dx=a.x-b.x,dz=a.z-b.z; return (float)Math.Sqrt(dx*dx+dz*dz); }
     private static Vector3 SpawnAt(ZombieModeRuntimeModule module,ModBehaviour host,Vector3 position)
@@ -226,5 +394,5 @@ internal static class Program
         state.SpawnPoints.Clear();
         Assert(!module.TryGetZombieModeSpreadRecoveryPosition(out recoverB),"No reliable point means no recovery position");
     }
-    public static void Main() { NormalOrder(); GateAndSlot(); PauseRetry(); BossOrder(); NavigationAndPoison(); BossSpawnNearPlayer(); NearestScanAndAnchor(); CompanionIsolationAndKills(); SpreadPlacement(); Console.WriteLine("PASS ZombieModeSpawnRuntime"); }
+    public static void Main() { NormalOrder(); CoopTeamFallback(); GateAndSlot(); PauseRetry(); BossOrder(); NavigationAndPoison(); BossSpawnNearPlayer(); CompanionIsolationAndKills(); CoopInitializationNavigation(); NearestScanAndAnchor(); CoopBossTargetAndBackoff(); CoopPressureBudgets(); SlowAmbientBatchAndSpacing(); AmbientRechecksPressureAndPhase(); OldAmbientRunCannotClearNewOwner(); SpreadPlacement(); Console.WriteLine("PASS ZombieModeSpawnRuntime"); }
 }

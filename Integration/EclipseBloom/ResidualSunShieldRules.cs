@@ -43,12 +43,12 @@ namespace BossRush
             if (!HasCharge(now) || !IsFinite(damage) || damage <= 0f
                 || !IsFinite(damage + ChargeDamage)) return 0f;
             float bonus = ChargeDamage;
-            ChargeDamage = 0f;
-            ChargeUntil = 0f;
+            ClearCharge();
             return bonus;
         }
 
-        internal void CancelPending() { GuardUntil = 0f; ChargeUntil = 0f; ChargeDamage = 0f; }
+        internal void ClearCharge() { ChargeUntil = 0f; ChargeDamage = 0f; }
+        internal void CancelPending() { GuardUntil = 0f; ClearCharge(); }
         internal void ResetAll() { CancelPending(); NextTriggerAt = 0f; }
 
         internal static bool IsFrontal(float facingX, float facingZ, float deltaX, float deltaZ)

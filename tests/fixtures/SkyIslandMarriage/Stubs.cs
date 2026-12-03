@@ -3,6 +3,25 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
+namespace BossRush
+{
+    // 原单机婚姻夹具只隔离可选联机入口；联机世界行为由 CoopSpouses 执行生产代码验证。
+    internal static class CoopNpcWorld
+    {
+        internal static GameObject FindLocalSpouse(string npc) { return null; }
+        internal static void ReleaseLocalSpouse(string npc) { }
+        internal static void DeferLocalSpouseRelease(float seconds) { }
+    }
+    internal sealed partial class SkyIslandSession
+    {
+        internal bool CoopRequestAccepted;
+        internal int CoopRequests;
+        private bool RequestCoopChallenge(string id) { CoopRequests++; return CoopRequestAccepted; }
+        internal void MarkChallengeComplete(string player, string asset, string id)
+        { coopCompletedChallenges.Add(player + ":" + asset + ":" + id); }
+    }
+}
+
 namespace UnityEngine.SceneManagement
 {
     public struct Scene
@@ -193,8 +212,8 @@ namespace BossRush
         internal SkyIslandResidents residents; internal GameObject root; internal CharacterMainControl player;
         internal bool residentsFailed;
         internal SkyIslandWorldStory worldStory; internal SkyIslandStoryService story; internal bool Valid;
-        internal SkyIslandEncounters encounters; internal int Announcements;
-        internal void Announce(string message, bool warning) { Announcements++; }
+        internal SkyIslandEncounters encounters; internal int Announcements; internal string LastAnnouncement;
+        internal void Announce(string message, bool warning) { Announcements++; LastAnnouncement = message; }
         private bool IsSessionValid() { return Valid; }
     }
     internal sealed class QuestGiver : InteractableBase { internal int ID; }

@@ -6,6 +6,26 @@ namespace BossRush
 {
     internal sealed partial class ZombieModeRuntimeModule
     {
+        private float GetZombieModeNearestParticipantHorizontalDistanceSquared(Vector3 position)
+        {
+            float nearest = float.PositiveInfinity;
+            if (!BossRushCoop.IsConnected)
+            {
+                CharacterMainControl local = CharacterMainControl.Main;
+                Vector3 delta = position - (local != null ? local.transform.position : Vector3.zero);
+                delta.y = 0f;
+                return delta.sqrMagnitude;
+            }
+            foreach (BossRushCoopPlayer player in BossRushCoop.Players)
+            {
+                if (!IsCoopZombieParticipant(player) || !player.IsAlive) continue;
+                Vector3 delta = position - player.Character.transform.position;
+                delta.y = 0f;
+                nearest = Mathf.Min(nearest, delta.sqrMagnitude);
+            }
+            return nearest;
+        }
+
         private readonly HashSet<int> zombieModeEnemyInstanceIds = new HashSet<int>();
 
         private readonly Dictionary<int, ZombieModeEnemyRuntimeMarker> zombieModeEnemyMarkersByInstanceId =
@@ -238,7 +258,7 @@ namespace BossRush
                 return;
             }
 
-            CharacterMainControl main = CharacterMainControl.Main;
+            CharacterMainControl main = GetCoopZombieTarget(ai.transform.position);
             if (main == null || main.mainDamageReceiver == null)
             {
                 ai.searchedEnemy = null;
@@ -254,6 +274,11 @@ namespace BossRush
 
         internal void RefreshZombieModeGravityWellTargets(int runId, Vector3 origin, float radius, float pullStrength)
         {
+            if (BossRushCoop.IsClient)
+            {
+                SendCoopZombieCommand("gravity", 0, BossRushCoopJson.ToJson(new CoopZombieArea { Origin = origin, Radius = radius, Strength = pullStrength }));
+                return;
+            }
             if (!IsZombieModeRunValid(runId))
             {
                 return;
@@ -266,7 +291,7 @@ namespace BossRush
                 return;
             }
 
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = coopZombieCommandPlayer ?? CharacterMainControl.Main;
             DamageReceiver playerDamageReceiver = player != null ? player.mainDamageReceiver : null;
             float radiusSqr = radius * radius;
             if (!IsZombieModeGravityWellFinite(radiusSqr))

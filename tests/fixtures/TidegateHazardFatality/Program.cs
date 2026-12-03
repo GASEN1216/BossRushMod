@@ -22,6 +22,8 @@ namespace Duckov.Scenes { internal class FixtureNamespace { } }
 namespace UnityEngine { public static class Time { public static int frameCount; public static float unscaledTime=100, realtimeSinceStartup=100,deltaTime=.05f,unscaledDeltaTime=.05f; } }
 namespace BossRush
 {
+    internal static class CoopAiPredictionHealthProtection
+    { internal static bool TryClamp(Health health, ref float value) { return false; } }
     internal sealed class TidegateWorld { }
     internal sealed class TidegateTide { }
     internal static class F3GameplayValidationRunner { public static bool IsRunning; }
@@ -63,10 +65,13 @@ namespace BossRush
         public static bool Hit; public static int Ticks;
         public TidegateCraneDanger(TidegateWorld w,TidegateTide t,Action<string,bool> a){}
         public bool Tick(Vector3 at,float dt){Ticks++;return Hit;}
+        public TidegateCoopCraneState CaptureCoop() { return null; }
+        public void ApplyCoop(TidegateCoopCraneState state) { }
         public void Dispose(){}
     }
     internal static class View {public static object ActiveView;}
     internal sealed class Hud { public void Tick(float t,bool hide){} }
+    internal sealed class ModRaidCoopTravel { public bool CanContinue; }
     internal partial class SessionGate
     {
         public bool closed,ready=true,returnRequested,deathPending=false;
@@ -74,6 +79,10 @@ namespace BossRush
         public CharacterMainControl player;
         public TidegateHazards hazards;
         public int Returns;
+        public ModRaidCoopTravel coopTravel = null;
+        private void Cleanup(string reason) { closed = true; }
+        private bool IsWorldSessionValid() { return false; }
+        private void TickWorldWhileDead() { throw new Exception("offline death must not tick the coop world"); }
         private void DispatchReturnIfReady(){Returns++;}
         private void TickFault(string name,Exception e){throw e;}
     }

@@ -13,6 +13,13 @@ namespace BossRush
         private bool subscribed;
         private bool broken;
 
+        internal void BindCoop(string key)
+        {
+            BossRushCoop.RegisterWorldDestructible(health, "eclipse-petal:" + key);
+            Collider collider = GetComponent<Collider>();
+            foreach (BossRushCoopPlayer player in BossRushCoop.Players) IgnoreContact(collider, player.Character);
+        }
+
         internal static EclipseBloomPetal Create(EclipseBloomAbilityController controller, int petalIndex,
             Vector3 position, float hitPoints, Teams team)
         {
@@ -62,7 +69,7 @@ namespace BossRush
 
         private static void IgnoreContact(Collider collider, CharacterMainControl character)
         {
-            if (character == null) return;
+            if (collider == null || character == null) return;
             Collider other = character.GetComponent<Collider>();
             if (other != null) Physics.IgnoreCollision(collider, other, true);
         }

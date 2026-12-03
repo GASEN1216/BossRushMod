@@ -5,6 +5,10 @@ using UnityEngine;
 
 namespace BossRush
 {
+    internal static class SkyIslandStoryRules
+    {
+        internal static string WithDetail(string message, string detail) { return message + detail; }
+    }
     // Supply the fields normally owned by SkyIslandSession.cs. Decisions execute in the production partial.
     internal sealed partial class SkyIslandSession
     {
@@ -17,6 +21,11 @@ namespace BossRush
         private Transform playerSpawn;
         private GameObject root;
         private int groundMask;
+        // 地标巡览随原生产 partial 归入 Footing；这些是原 Session 的宿主与展示边界。
+        private bool closed, ready;
+        private int nextLandmark;
+        private const string WaitForReady = "wait";
+        private static string LandmarkLabel(string name) { return name; }
 
         private SkyIslandSession()
         {

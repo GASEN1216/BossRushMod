@@ -319,9 +319,29 @@ internal static class Program
         ShellWallCase(1f, 2f, 0f, true, "a wall beyond this frame cannot block an earlier player hit");
     }
 
+    private static void RemotePlayerDamage()
+    {
+        BossRushCoop.IsHost = true;
+        try
+        {
+            using (var subject = new Subject(true))
+            {
+                subject.BeginRecovery();
+                BossRushCoop.Players.Add(new BossRushCoopPlayer { Character = subject.Npc });
+                float before = subject.Health.HealthValue;
+                subject.Hit(45f, 1f, false, subject.Npc, false);
+                Near(subject.Health.HealthValue, before - 45f, "native peer damage reaches the host's official simple health");
+                Near(Get<float>(subject.Encounter, "recoveryDamage"), 45f, "authenticated peer can interrupt recovery on the host");
+                subject.Encounter.Tick(0.1f, subject.Player);
+                Check(FieldAdventureSupport.Notices.Contains("The bottle jams! Healing interrupted."), "peer hit triggers the same recovery interruption");
+            }
+        }
+        finally { BossRushCoop.Players.Clear(); BossRushCoop.IsHost = false; }
+    }
+
     private static void Main()
     {
-        RecoveryThresholds(); FilterAndAccumulation(); TongueAndPounce(); PounceWalls(); FlyingVolley(); FlyingVolleyWalls(); ShellArmor();
+        RecoveryThresholds(); FilterAndAccumulation(); TongueAndPounce(); PounceWalls(); FlyingVolley(); FlyingVolleyWalls(); ShellArmor(); RemotePlayerDamage();
         Console.WriteLine("PASS FieldAdventureMimicRuntime: " + assertions + " assertions; real Encounter, Rules, official HealthSimpleBase and DamageReceiver; host/visual are stubs.");
     }
 }

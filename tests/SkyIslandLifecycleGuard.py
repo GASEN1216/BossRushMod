@@ -25,10 +25,11 @@ def main():
                     'clone.hasSoul = false', 'clone.setActiveByPlayerDistance = false', 'created.SetTeam(Teams.wolf)',
                     # 腾空救援与撤离读条都走游戏时间（2026-09-10 全方位审核）：暂停菜单 / 拍照模式把 timeScale 压到 0，
                     # unscaled 计时会在暂停时照走——站在圈里开暂停菜单 3 秒被送回基地、腾空时开暂停菜单被「救」回落脚点。
-                    'this == null || closed', 'player.SetPosition(safePosition)', 'Time.time - airborneSince > 2.5f',
+                    'this == null || closed', 'Time.time - airborneSince > 2.5f',
                     'searchCount++', 'searched.Add(key)', 'extractionHeld = -1', 'lease.Release(',
                     'lease.ReturnToBase(moved)', 'if (returnRequested) { DispatchReturnIfReady(); return; }',
                     'SkyIslandStorySaveRecovery.CloseOrRetain(story)', 'navigation.Dispose()', 'lighting.Dispose()'],
+        'SessionFooting': ['internal void VisitNextLandmark()'],
         'RaidLease': ['Assets/arenas/sky_island_raid', 'SkyIslandSceneReferenceBridge.EnsureRegistered()',
                       'scenes.Length != 1', 'SkyIslandSceneReferenceBridge.ScenePath, StringComparison.OrdinalIgnoreCase)',
                       'SceneLoader.Instance.LoadScene(SkyIslandSceneReferenceBridge.SceneId,',
@@ -114,6 +115,9 @@ def main():
         errors.append('腾空计时的起点必须是 Time.time（与救援判定同一时基）')
     # 落脚点与坠落救援在 SkyIslandSessionFooting.cs（同一 partial，主文件贴着行数预算）。
     footing = sources['SessionFooting']
+    landmark = footing.split('internal void VisitNextLandmark()', 1)[1].split('\n        }', 1)[0]
+    if 'player.SetPosition(safePosition);' not in landmark:
+        errors.append('地标巡览必须在 SessionFooting.VisitNextLandmark 中调用 player.SetPosition(safePosition)')
     rescue = footing.split('private void Rescue()', 1)[1].split('\n        }', 1)[0]
     if 'extractionHeld = -1;' not in rescue:
         errors.append('坠落救援必须清零撤离读条：被拉回落脚点的人已经不在撤离圈里')

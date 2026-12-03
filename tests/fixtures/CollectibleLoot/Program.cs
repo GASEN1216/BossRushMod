@@ -14,6 +14,7 @@ internal static class Program
 
     private static void Main()
     {
+        CollectibleLootRuntime.VerifyRemoteOpens();
         CatalogShape();
         ValuesFollowOfficialBands();
         LocalizationCoversEveryItem();

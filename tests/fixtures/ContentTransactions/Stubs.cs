@@ -444,7 +444,13 @@ namespace BossRush
         { return order > 0 && order <= definitions.Length ? definitions[order - 1] : null; }
         public static void ResetStaticCaches() { }
     }
-    static class CampaignObjectiveTracker { public static void ResetSession() { } public static void ResetStaticCaches() { } }
+    static class CampaignObjectiveTracker
+    {
+        internal static int ContractInvalidations;
+        public static void InvalidateContractIdentity() { ContractInvalidations++; }
+        public static void ResetSession() { }
+        public static void ResetStaticCaches() { }
+    }
     static class CampaignDialoguePlayer { public static void InvalidatePlayback() { } public static void ResetStaticCaches() { } }
     static class DailyReportTuning { public const string LogPrefix = "DailyReport"; }
     class DailyReportData
@@ -579,3 +585,35 @@ namespace HarmonyLib
     [AttributeUsage(AttributeTargets.Method)] public sealed class HarmonyPrefix : Attribute { }
 }
 class CA_UseItem { public CharacterMainControl characterController; }
+
+// Mutable network seam for real terminal-scope methods; save transaction cases reset to offline.
+namespace BossRush
+{
+    internal static partial class BossRushCoop
+    {
+        internal static bool IsConnected, Host;
+        internal static string RunId;
+        internal static bool IsHost { get { return IsConnected && Host; } }
+        internal static bool IsClient { get { return IsConnected && !Host; } }
+    }
+}
+
+namespace BossRush
+{
+    // 本夹具验证存档事务及终章 scope；网络投影仅记录生命周期调用，不模拟任务租约。
+    // 完整网络事实、原 progress / 计时归属与切档行为由 CampaignPlayability 链接生产代码执行。
+    internal sealed partial class CampaignRuntimeModule
+    {
+        private static CampaignRuntimeModule coopOwner;
+        private OfflineCampaignChannel coopFacts, coopWorld;
+        private void InitializeCoopCampaign() { }
+        internal int CoopProjectionResets, CoopFactCleanups;
+        private void ResetCoopCampaignProjection() { CoopProjectionResets++; }
+        private void CleanupCoopCampaignFacts() { CoopFactCleanups++; }
+    }
+    internal sealed class OfflineCampaignChannel
+    {
+        internal void Tick(float delta) { }
+        internal void Dispose() { }
+    }
+}

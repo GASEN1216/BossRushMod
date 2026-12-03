@@ -194,9 +194,35 @@ internal static class TargetSceneEntryRegression
             entry.Module.Transaction.CashWithheldAmount == 8800 && ZombieModeEntryDebt.CashCalls == 0 && ZombieModeEntryDebt.Invitations == 0,
             "old timeout cannot refund or clear the new entry");
     }
+    private static void CoopEntryLeaseAndSequenceStayCurrent()
+    {
+        foreach (bool revokeLease in new[] { true, false })
+        {
+            var entry = Create();
+            var wait = entry.Module.WaitForZombieModeTargetSceneActiveThenInitialize(entry.Target, null);
+            Check(wait.MoveNext(), "co-op entry starts waiting");
+            SceneManager.Current = entry.Target;
+            Ready(true, true, true);
+            int reads = 0;
+            entry.Host.OnReadLoader = () =>
+            {
+                if (++reads != 2) return;
+                if (revokeLease) entry.Module.CoopLeaseCurrent = false;
+                else entry.Module.AdvanceCoopEntrySequence();
+            };
+            Check(!wait.MoveNext(), "room lease or entry sequence can expire during final readiness probe");
+            CheckNoNewRun(entry, "stale co-op waiter");
+            Check(reads == 2 && entry.Module.Pending && ZombieModeMapSelectionHelper.HasPendingZombieEntry &&
+                ZombieModeMapSelectionHelper.Clears == 0 && entry.Host.CleanupCalls == 0 &&
+                ZombieModeEntryDebt.Invitations == 0 && ZombieModeEntryDebt.CashCalls == 0 &&
+                entry.Module.Transaction.CashWithheldAmount == 1200,
+                "stale co-op waiter leaves pending state and held resources to their current owner");
+        }
+    }
     public static void Main()
     {
         TimeoutGates(); NormalAndDeadlineReady(); SceneBoundaries(); OldWaitCannotTouchNewEntry(); FinalReadinessIsFresh(); StaleTimeoutCannotRefundNewEntry();
+        CoopEntryLeaseAndSequenceStayCurrent();
         Console.WriteLine("ZombieModeHostOwners target scene readiness: " + checks + " PASS / 0 FAIL");
         Console.WriteLine("L2: real wait, entry identity, Begin, run validity, Initialize and refund/failure gates; official scene/loader and gameplay effects remain recording boundaries.");
     }

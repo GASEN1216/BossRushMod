@@ -14,3 +14,9 @@
 `OnShot` 共用的完成入口 `CompleteLeaseIfReady` 也按生产原样抽取；本夹具的 `EndLease` 仍为替身。真实借用、退订、主弹/子弹异步达标与视觉尾效由 `FieldAdventurePrototypeCompletion` 执行，不从本夹具通过推定完成事务正确。
 
 本夹具提供 L2 执行证据，正式编译另行执行。L3 仍需 owner 在游戏内借用两种试用品，依次瞄脚边、枪口前后、远处与高低差目标，并贴薄墙/斜墙射击；附加攻击应朝官方基础射向，巨炮只向相反水平后退，墙后目标不应被辅助攻击穿墙命中。枪械私有 `OverrideShootPoint`、散射、每颗子弹角度和第三方射击事件修改不在本次官方基础方向合同内。
+
+## 原生联机射击入口核对
+
+2026-11-13 对作者正式版 1.4.8.1 解包 DLL 核对元数据和 IL。`WeaponHandle.Server_HandleFireRequest(CoopPeer sender, ref WeaponFireRequestRpc message)` 唯一匹配，`RpcContext.Sender` 与 `NetService.remoteCharacters` 字典键均为同一引用类型 `CoopPeer`。RPC 在房主分支原样传递发送者。射击方法用发送者查角色，读取 `CharacterMainControl.GetGun()`，再生成、发声并广播原生投射物。原生 DLL SHA-256 为 `97e7824bca7444b3ac02fead407da942cbf12dc426ac4634638e5de9cac1e9ce`。
+
+同日独立 Mono 探针对实际 DLL 使用正式构建引用的 Harmony。仅以 prefix 隔离 Unity 方法体，成功安装同参数形状的 `object __0` postfix，确认其收到与调用实参引用相同的 `LiteNetPeer`，并验证按 owner 退补丁。两项断言均执行成功，随后独立 Mono 进程退出阶段返回 `0xC0000005`，完整 smoke 未通过。原始输出见 `Build/coop-sync-20261113/prototype-native-fire/run-mono.log`。真实联网射击、装备同步与伤害仍需双端实机验收。

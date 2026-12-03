@@ -15,6 +15,7 @@ from run_runtime_regressions import run_project_fixture
 SOURCES = (
     "Integration/FieldAdventures/Mimic/GreedyMimicEncounter.cs",
     "Integration/FieldAdventures/Mimic/GreedyMimicRules.cs",
+    "Integration/FieldAdventures/Mimic/GreedyMimicCoop.cs",
     "Utilities/ReceiverDamageScaling.cs",
     "鸭科夫源码/TeamSoda.Duckov.Core/HealthSimpleBase.cs",
     "鸭科夫源码/TeamSoda.Duckov.Core/DamageReceiver.cs",
@@ -25,13 +26,31 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def execute(root, fixture, output):
+    """Keep the encounter's production co-op behavior; replace only its runtime transport boundary."""
+    output.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="project-", dir=output))
+    source = (root / SOURCES[2]).read_text(encoding="utf-8-sig")
+    encounter = source.index("    internal sealed partial class GreedyMimicEncounter")
+    transport = source.index("    internal sealed partial class GreedyMimicRuntimeModule")
+    generated = folder / "EncounterCoop.cs"
+    generated.write_text(source[:transport] + source[encounter:], encoding="utf-8")
+    from xml.sax.saxutils import escape
+    files = [fixture / "Program.cs", fixture / "Stubs.cs", generated] + [root / path for path in SOURCES if path != SOURCES[2]]
+    includes = "".join('<Compile Include="' + escape(str(path)) + '" />' for path in files)
+    project = folder / "FieldAdventureMimicRuntime.csproj"
+    template = (fixture / "FieldAdventureMimicRuntime.csproj").read_text(encoding="utf-8")
+    project.write_text(template[:template.index("  <ItemGroup>")] + "<ItemGroup>" + includes + "</ItemGroup></Project>", encoding="utf-8")
+    return run_project_fixture(project, output, root)
+
+
 def main():
     output = Path(os.environ.get("BOSSRUSH_MIMIC_RUNTIME_EVIDENCE_DIR", str(ROOT / "Build/runtime-regressions/FieldAdventureMimicRuntime")))
     output.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="evidence-", dir=output))
     hashes = {name: sha(ROOT / name) for name in SOURCES}
     (invocation / "production-sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
-    code, text = run_project_fixture(HERE / "FieldAdventureMimicRuntime.csproj", invocation / "baseline", ROOT)
+    code, text = execute(ROOT, HERE, invocation / "baseline")
     (invocation / "baseline.log").write_text(text, encoding="utf-8")
     print(text, flush=True)
     if code:
@@ -39,7 +58,7 @@ def main():
     probes = (
         ("raw-critical-credit", b"recoveryDamage += dealt;", b"recoveryDamage += damage.damageValue;",
          "critical exact: interrupt credits real positive health loss"),
-        ("credit-rejected-source", b"damage.fromCharacter == null || !damage.fromCharacter.IsMainCharacter",
+        ("credit-rejected-source", b"damage.fromCharacter == null\n                || !(damage.fromCharacter.IsMainCharacter || BossRushCoop.IsPlayer(damage.fromCharacter))",
          b"false", "non-main and missing sources cannot interrupt recovery"),
         ("ignore-wall-before-player", b"&& playerBeforeWall", b"&& true",
          "a wall before the player blocks same-frame shell damage"),
@@ -59,11 +78,14 @@ def main():
                 shutil.copy2(HERE / name, fixture / name)
             source = isolated / SOURCES[0]
             original = source.read_bytes()
+            if b"\r\n" in original:
+                anchor = anchor.replace(b"\n", b"\r\n")
+                replacement = replacement.replace(b"\n", b"\r\n")
             if original.count(anchor) != 1:
                 raise RuntimeError("Nonunique mutation anchor: " + label)
             try:
                 source.write_bytes(original.replace(anchor, replacement, 1))
-                failed, negative = run_project_fixture(fixture / "FieldAdventureMimicRuntime.csproj", invocation / label, isolated)
+                failed, negative = execute(isolated, fixture, invocation / label)
                 (invocation / (label + ".log")).write_text(negative, encoding="utf-8")
                 if failed == 0 or expected not in negative:
                     raise RuntimeError("Mutation did not fail at expected assertion: " + label + "\n" + negative[-6000:])

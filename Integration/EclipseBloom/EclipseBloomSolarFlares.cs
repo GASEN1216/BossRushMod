@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Duckov.Utilities;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -31,6 +32,7 @@ namespace BossRush
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private Mesh disc;
         private float clock, nextHitAt;
+        private readonly Dictionary<CharacterMainControl, float> coopNextHit = new Dictionary<CharacterMainControl, float>();
         private bool disposed;
 
         private EclipseBloomSolarFlares(CharacterMainControl owner)
@@ -117,6 +119,51 @@ namespace BossRush
             }
         }
 
+        internal EclipseBloomCoopFlare[] CaptureCoop()
+        {
+            var state = new EclipseBloomCoopFlare[Capacity];
+            for (int i = 0; i < flares.Length; i++)
+            {
+                Flare flare = flares[i];
+                if (flare == null || !flare.Active) continue;
+                state[i] = new EclipseBloomCoopFlare
+                    { Position = flare.Position, Radius = flare.Radius, Left = flare.Left, Duration = flare.Duration };
+            }
+            return state;
+        }
+
+        internal void ApplyCoop(EclipseBloomCoopFlare[] state)
+        {
+            if (disposed || state == null || state.Length != Capacity) return;
+            clock = Time.time;
+            for (int i = 0; i < flares.Length; i++)
+            {
+                EclipseBloomCoopFlare pose = state[i];
+                Flare flare = flares[i];
+                if (pose == null || !(pose.Duration > 0f) || !(pose.Radius > 0f))
+                {
+                    if (flare != null && flare.Active) { flare.Active = false; flare.Root.SetActive(false); }
+                    continue;
+                }
+                if (flare == null) flares[i] = flare = Build(i);
+                if (!flare.Active || flare.Position != pose.Position || flare.Radius != pose.Radius)
+                {
+                    flare.Position = pose.Position;
+                    flare.Radius = pose.Radius;
+                    flare.Root.transform.position = pose.Position + Vector3.up * 0.05f;
+                    flare.Fill.transform.localScale = Vector3.one * pose.Radius;
+                    for (int point = 0; point < RimPoints; point++)
+                    {
+                        float angle = point * Mathf.PI * 2f / RimPoints;
+                        flare.Rim.SetPosition(point, new Vector3(Mathf.Sin(angle) * pose.Radius, 0.02f, Mathf.Cos(angle) * pose.Radius));
+                    }
+                    flare.Active = true;
+                    flare.Root.SetActive(true);
+                }
+                Paint(flare, Mathf.Clamp01(1f - pose.Left / pose.Duration));
+            }
+        }
+
         internal void Clear()
         {
             for (int i = 0; i < flares.Length; i++)
@@ -187,17 +234,24 @@ namespace BossRush
                 SkyIslandBossSfx.Play(null, SkyIslandBossCue.Impact, at);
             }
             catch (Exception e) { ModBehaviour.DevLog("[EclipseBloom] 日珥落地表现失败: " + e.Message); }
-            TryDamage(flare, player);
+            if (!BossRushCoop.IsConnected) TryDamage(flare, player);
+            else if (BossRushCoop.IsHost)
+                foreach (BossRushCoopPlayer peer in BossRushCoop.Players)
+                    if (peer.IsAlive) TryDamage(flare, peer.Character);
         }
 
         private void TryDamage(Flare flare, CharacterMainControl player)
         {
             if (boss == null || player == null || player.Health == null || player.Health.IsDead
-                || player.mainDamageReceiver == null || !Team.IsEnemy(boss.Team, player.Team) || clock < nextHitAt) return;
+                || player.mainDamageReceiver == null || !Team.IsEnemy(boss.Team, player.Team)) return;
+            float hitAt = nextHitAt;
+            if (BossRushCoop.IsHost) coopNextHit.TryGetValue(player, out hitAt);
+            if (clock < hitAt) return;
             Vector3 offset = player.transform.position - flare.Position;
             if (Mathf.Abs(offset.y) > 2f || offset.x * offset.x + offset.z * offset.z > flare.Radius * flare.Radius) return;
             // 同帧多道日焰重叠最多结算一次。
-            nextHitAt = clock + 0.35f;
+            if (BossRushCoop.IsHost) coopNextHit[player] = clock + 0.35f;
+            else nextHitAt = clock + 0.35f;
             DamageInfo info = new DamageInfo(boss);
             info.damageType = DamageTypes.normal;
             info.damageValue = flare.Damage;

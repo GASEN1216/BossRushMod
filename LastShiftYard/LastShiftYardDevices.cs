@@ -67,7 +67,8 @@ namespace BossRush
             deviceHosts.Add(host);
             var device = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<LastShiftDeviceInteractable>(host.transform, "Interact", LastShiftWorld.InteractOffset(id), x =>
             {
-                x.Bind(id, seconds, label, delegate { return !closed && valid != null && valid(); }, action);
+                x.Bind(id, seconds, label, delegate { return !closed && localValid != null && localValid(); },
+                    delegate { if (request == null) action(); else request(id); });
                 SphereCollider sensor = x.GetComponent<SphereCollider>();
                 if (sensor != null) { sensor.radius = 1.2f; sensor.isTrigger = true; }
             });
@@ -107,10 +108,16 @@ namespace BossRush
                 Lure(pick, sent == 0 ? first : second, until);
                 sent++;
             }
+            BuzzerCount = (BuzzerCount / 4 + 1) * 4 + sent;
+            BuzzerNotice(sent);
+            Debug.Log(LastShiftRaidScene.LogTag + " BUZZER sent=" + sent);
+        }
+
+        private void BuzzerNotice(int sent)
+        {
             status(sent > 0
                 ? L10n.T("蜂鸣器尖叫起来，有人往维修棚这边过来了。", "The buzzer shrieks. Someone's coming over to the shed to look.")
                 : L10n.T("蜂鸣器叫了半天，没人过来。", "The buzzer shrieks away. Nobody comes."), false);
-            Debug.Log(LastShiftRaidScene.LogTag + " BUZZER sent=" + sent);
         }
 
         private void OpenSteam()
@@ -123,8 +130,50 @@ namespace BossRush
             }
             steamReady = now + SteamCooldown;
             steamUntil = now + SteamSeconds;
+            ShowSteam(SteamSeconds);
+            SteamNotice();
+        }
+
+        internal void ExecuteDevice(string id)
+        {
+            if (closed || !BossRushCoop.HasWorldAuthority) return;
+            if (id == "repairBuzzer") PressBuzzer();
+            else if (id == "steamValve") OpenSteam();
+        }
+
+        internal float SteamLeft { get { return Mathf.Max(0f, steamUntil - Time.time); } }
+        internal float SteamCooldownLeft { get { return Mathf.Max(0f, steamReady - Time.time); } }
+        internal float BuzzerCooldownLeft { get { return Mathf.Max(0f, buzzerReady - Time.time); } }
+        internal int BuzzerCount { get; private set; }
+
+        internal void ApplyWorld(float steamLeft, float steamCooldown, float buzzerCooldown, int buzzerCount, bool announce)
+        {
+            bool wasSteaming = steamUntil >= 0f;
+            steamReady = Time.time + Mathf.Clamp(steamCooldown, 0f, SteamCooldown);
+            buzzerReady = Time.time + Mathf.Clamp(buzzerCooldown, 0f, BuzzerCooldown);
+            if (steamLeft > 0f)
+            {
+                float remaining = Mathf.Min(steamLeft, SteamSeconds);
+                steamUntil = Time.time + remaining;
+                if (!wasSteaming)
+                {
+                    ShowSteam(remaining);
+                    if (announce) SteamNotice();
+                }
+            }
+            else if (wasSteaming) { steamUntil = Time.time; TickDevices(Time.time); }
+            if (announce && buzzerCount > BuzzerCount) BuzzerNotice(buzzerCount % 4);
+            BuzzerCount = buzzerCount;
+        }
+
+        private void ShowSteam(float duration)
+        {
             if (steamBlock != null) steamBlock.gameObject.SetActive(true);
-            PlaySteam();
+            PlaySteam(duration);
+        }
+
+        private void SteamNotice()
+        {
             status(L10n.T("白汽一下涌出来，七八秒里谁也看不清谁。押运长画好的火线照样打得穿。",
                 "Steam floods out. For seven or eight seconds nobody can see anybody, though the chief's line of fire still cuts through it."), false);
         }
@@ -156,7 +205,7 @@ namespace BossRush
         }
 
         // 按官方物品设置取烟雾技能的爆开预制件，保持物品本体不实例化。
-        private void PlaySteam()
+        private void PlaySteam(float duration)
         {
             try
             {
@@ -173,7 +222,7 @@ namespace BossRush
                 Vector3 at = steamBlock != null ? steamBlock.transform.position - Vector3.up * 1.7f : Three(-31f, 7f);
                 steamFx = UnityEngine.Object.Instantiate(smokePrefab, at, Quaternion.identity, world.Root.transform);
                 FowSmoke smoke = steamFx.GetComponentInChildren<FowSmoke>();
-                if (smoke != null) smoke.lifeTime = SteamSeconds;
+                if (smoke != null) smoke.lifeTime = duration;
             }
             catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 蒸汽表现失败（遮挡照常）：" + e.Message); }
         }
@@ -186,6 +235,119 @@ namespace BossRush
             steamFx = null;
             if (steamBlock != null) UnityEngine.Object.Destroy(steamBlock.gameObject);
             steamBlock = null;
+        }
+
+        private LastShiftEscortChief.CoopState chiefState;
+        private CharacterMainControl chiefReplica;
+        private LastShiftChiefFx chiefFx;
+        private float chiefStateAt, chiefMoveAt = -100f;
+        private int chiefMove;
+        private bool chiefRage;
+        private readonly LineRenderer[] replicaCapRings = new LineRenderer[LastShiftChiefFx.CapCount];
+
+        internal LastShiftEscortChief.CoopState CaptureChief()
+        {
+            if (chief == null || chief.Character == null) return null;
+            LastShiftEscortChief component = chief.Character.GetComponent<LastShiftEscortChief>();
+            return component == null ? null : component.CaptureCoopState();
+        }
+
+        internal void ApplyChief(LastShiftEscortChief.CoopState value)
+        {
+            chiefState = value;
+            chiefStateAt = Time.time;
+        }
+
+        internal void TickChiefReplica()
+        {
+            if (!BossRushCoop.IsClient) return;
+            var state = chiefState;
+            CharacterMainControl replica = state == null ? null : BossRushCoop.FindAi(state.Ai);
+            if (replica == null || (replica.Health != null && replica.Health.IsDead))
+            {
+                if (chiefFx != null) DisposeChiefReplica();
+                return;
+            }
+            if (replica != chiefReplica || chiefFx == null)
+            {
+                DisposeChiefReplica();
+                chiefReplica = replica;
+                chiefFx = new LastShiftChiefFx(world.Root.transform, replica.transform,
+                    replica.characterModel == null ? replica.transform : replica.characterModel.transform);
+            }
+            float now = Time.time;
+            float started = chiefStateAt - state.Age;
+            float age = now - started;
+            if (state.Raged && !chiefRage)
+                LastShiftSounds.Play(LastShiftSounds.ChiefWhistleThree, replica.gameObject);
+            chiefRage = state.Raged;
+            chiefFx.Lamp(state.Raged, now);
+            if (state.Move != chiefMove || started > chiefMoveAt + .7f)
+            {
+                chiefFx.Clear();
+                ClearChiefRings();
+                chiefMoveAt = started;
+                chiefMove = state.Move;
+                if (state.Move == 1) LastShiftSounds.Play(LastShiftSounds.ChiefWhistleTwo, replica.gameObject);
+                if (state.Move == 2) LastShiftSounds.Play(LastShiftSounds.ChiefWhistleLong, replica.gameObject);
+            }
+            if (state.Move == 1 && state.Directions != null && state.Lengths != null && state.Warning > 0f)
+            {
+                bool firing = age >= state.Warning;
+                float draw = firing ? 1f : Mathf.Clamp01(age / LastShiftEscortChief.LaneDraw);
+                float charge = Mathf.Clamp01(age / state.Warning);
+                float alpha = Mathf.Clamp01((state.Warning + LastShiftEscortChief.LaneVolley + .25f - age) / .35f);
+                int count = Math.Min(LastShiftChiefFx.LaneCount, Math.Min(state.Directions.Length, state.Lengths.Length));
+                for (int i = 0; i < count; i++)
+                    chiefFx.Lane(i, state.Origin, state.Origin + state.Directions[i] * (state.Lengths[i] * draw),
+                        LastShiftEscortChief.LaneHalfWidth, charge, firing, alpha, now);
+                chiefFx.Flag(!firing, now);
+            }
+            if (state.Move == 2 && state.CapFrom != null && state.CapTo != null && state.Fuse > 0f)
+            {
+                int count = Math.Min(LastShiftChiefFx.CapCount, Math.Min(state.CapFrom.Length, state.CapTo.Length));
+                for (int i = 0; i < count; i++) ProjectChiefCap(state, i, age - i * LastShiftEscortChief.CapStagger, now);
+            }
+            chiefFx.Tick(now);
+        }
+
+        private void ProjectChiefCap(LastShiftEscortChief.CoopState state, int index, float age, float now)
+        {
+            if (age < 0f) return;
+            if (age < LastShiftEscortChief.CapFlight)
+            {
+                float t = age / LastShiftEscortChief.CapFlight;
+                chiefFx.Cap(index, Vector3.Lerp(state.CapFrom[index], state.CapTo[index], t)
+                    + Vector3.up * (4f * LastShiftEscortChief.CapApex * t * (1f - t)), false, 0f, now);
+                return;
+            }
+            float fuse = (age - LastShiftEscortChief.CapFlight) / state.Fuse;
+            if (fuse < 1f)
+            {
+                if (replicaCapRings[index] == null) replicaCapRings[index] = SkyIslandBossForge.CreateGroundRing(world.Root.transform, state.CapTo[index]);
+                SkyIslandBossForge.SetRing(replicaCapRings[index], LastShiftEscortChief.CapRadius, fuse, LastShiftChiefFx.Signal);
+                chiefFx.Cap(index, state.CapTo[index], true, fuse, now);
+                return;
+            }
+            chiefFx.HideCap(index);
+            if (replicaCapRings[index] != null) SkyIslandBossForge.ReleaseRing(replicaCapRings[index]);
+            replicaCapRings[index] = null;
+        }
+
+        private void ClearChiefRings()
+        {
+            for (int i = 0; i < replicaCapRings.Length; i++)
+            {
+                if (replicaCapRings[i] != null) SkyIslandBossForge.ReleaseRing(replicaCapRings[i]);
+                replicaCapRings[i] = null;
+            }
+        }
+
+        private void DisposeChiefReplica()
+        {
+            ClearChiefRings();
+            if (chiefFx != null) chiefFx.Dispose();
+            chiefFx = null; chiefReplica = null; chiefMove = 0; chiefMoveAt = -100f; chiefRage = false;
         }
     }
 }

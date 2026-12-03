@@ -8,13 +8,33 @@ internal static class Probe
 {
     internal static readonly List<string> Trace = new List<string>();
     internal static readonly Queue<TaskCompletionSource<bool>> Yields = new Queue<TaskCompletionSource<bool>>();
+    internal static readonly List<Task> Background = new List<Task>();
     internal static Task NextFrame() { var completion = new TaskCompletionSource<bool>(); Yields.Enqueue(completion); return completion.Task; }
     internal static void Frame() { var current = Yields.Dequeue(); current.SetResult(true); }
 }
 
 namespace Cysharp.Threading.Tasks
 {
-    public static class UniTask { public static Task Yield() { return Probe.NextFrame(); } }
+    [AsyncMethodBuilder(typeof(AsyncUniTaskMethodBuilder))]
+    public struct UniTask
+    {
+        internal Task Inner;
+        public TaskAwaiter GetAwaiter() { return Inner.GetAwaiter(); }
+        public static Task Yield() { return Probe.NextFrame(); }
+        public void Forget() { Probe.Background.Add(Inner); }
+    }
+    public struct AsyncUniTaskMethodBuilder
+    {
+        private AsyncTaskMethodBuilder inner;
+        public static AsyncUniTaskMethodBuilder Create() { return new AsyncUniTaskMethodBuilder { inner = AsyncTaskMethodBuilder.Create() }; }
+        public UniTask Task { get { return new UniTask { Inner = inner.Task }; } }
+        public void SetResult() { inner.SetResult(); }
+        public void SetException(Exception exception) { inner.SetException(exception); }
+        public void SetStateMachine(IAsyncStateMachine stateMachine) { inner.SetStateMachine(stateMachine); }
+        public void Start<TStateMachine>(ref TStateMachine stateMachine) where TStateMachine : IAsyncStateMachine { inner.Start(ref stateMachine); }
+        public void AwaitOnCompleted<TAwaiter,TStateMachine>(ref TAwaiter awaiter, ref TStateMachine stateMachine) where TAwaiter : INotifyCompletion where TStateMachine : IAsyncStateMachine { inner.AwaitOnCompleted(ref awaiter, ref stateMachine); }
+        public void AwaitUnsafeOnCompleted<TAwaiter,TStateMachine>(ref TAwaiter awaiter, ref TStateMachine stateMachine) where TAwaiter : ICriticalNotifyCompletion where TStateMachine : IAsyncStateMachine { inner.AwaitUnsafeOnCompleted(ref awaiter, ref stateMachine); }
+    }
     [AsyncMethodBuilder(typeof(AsyncUniTaskMethodBuilder<>))]
     public struct UniTask<T>
     {
@@ -61,11 +81,13 @@ namespace UnityEngine
         }
     }
     public class Component : Object { public GameObject gameObject; public Transform transform { get { return gameObject.transform; } } }
+    public sealed class Rigidbody : Component { public Vector3 velocity, angularVelocity; }
     public sealed class Transform : Component { public Vector3 position; }
     public sealed class GameObject : Object
     {
         public string name; public Transform transform; internal readonly List<Component> Components=new List<Component>();
         public GameObject(string value) { name=value; transform=new Transform { gameObject=this }; Components.Add(transform); }
+        public T AddComponent<T>() where T : Component,new() { var value=new T { gameObject=this }; Components.Add(value); return value; }
     }
     public struct Vector3
     {
@@ -80,7 +102,12 @@ namespace UnityEngine
         public static Vector3 operator -(Vector3 a,Vector3 b) { return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z); }
         public static Vector3 operator *(Vector3 a,float b) { return new Vector3(a.x*b,a.y*b,a.z*b); }
     }
-    public static class Mathf { public static int Max(int a,int b) { return Math.Max(a,b); } public static float Max(float a,float b) { return Math.Max(a,b); } public static float Min(float a,float b) { return Math.Min(a,b); } public static float Abs(float a) { return Math.Abs(a); } public static int Abs(int a) { return Math.Abs(a); } }
+    public static class Mathf { public static int FloorToInt(float value) { return (int)Math.Floor(value); } public static int CeilToInt(float value) { return (int)Math.Ceiling(value); } public static int Min(int a,int b) { return Math.Min(a,b); } public static int Clamp(int value,int min,int max) { return Math.Min(max,Math.Max(min,value)); } public static int Max(int a,int b) { return Math.Max(a,b); } public static float Max(float a,float b) { return Math.Max(a,b); } public static float Min(float a,float b) { return Math.Min(a,b); } public static float Abs(float a) { return Math.Abs(a); } public static int Abs(int a) { return Math.Abs(a); } }
+}
+namespace UnityEngine.SceneManagement
+{
+    public struct Scene { public string name; }
+    public static class SceneManager { public static Scene GetActiveScene() { return new Scene { name = "Arena" }; } }
 }
 
 namespace Duckov.Buffs { public sealed class Buff { } }
@@ -103,6 +130,7 @@ namespace UnityEngine.AI
 {
     public enum NavMeshPathStatus { PathComplete, PathPartial, PathInvalid }
     public sealed class NavMeshPath { public NavMeshPathStatus status; }
+    public sealed class NavMeshAgent : UnityEngine.Component { public bool enabled; public bool Warp(Vector3 point) { transform.position=point; return true; } }
     public struct NavMeshHit { public Vector3 position; }
     public static class NavMesh
     {
@@ -118,9 +146,25 @@ namespace UnityEngine.AI
 
 namespace BossRush
 {
+    internal static partial class BossRushCoop
+    {
+        internal static bool HasBoundScene = true;
+        internal static readonly List<BossRushCoopPlayer> Players = new List<BossRushCoopPlayer>();
+        internal static CharacterMainControl GetCombatTarget(Vector3 position)
+        {
+            CharacterMainControl nearest=null;float distance=float.MaxValue;
+            foreach(BossRushCoopPlayer peer in Players) if(peer.IsConnected&&peer.IsAlive)
+            {float candidate=(peer.Character.transform.position-position).sqrMagnitude;if(candidate<distance){distance=candidate;nearest=peer.Character;}}
+            return nearest;
+        }
+        internal static bool IsPlayer(CharacterMainControl character) { return character != null && character.IsMainCharacter; }
+    }
+    internal sealed class BossRushCoopPlayer
+    { internal string Id, AssetId = "original"; internal bool IsConnected = true; internal CharacterMainControl Character;
+        internal bool IsAlive { get { return IsConnected && Character != null && !Character.Health.IsDead; } } }
     public enum Teams { player, scav, wolf }
     public static class Team { public static bool IsEnemy(Teams player,Teams enemy) { return enemy==Teams.wolf; } }
-    public sealed class Health { public CharacterMainControl Owner; public float MaxHealth=50; public CharacterMainControl TryGetCharacter() { return Owner; } public void SetHealth(float value) { Probe.Trace.Add("heal"); } }
+    public sealed class Health { public bool IsDead; public CharacterMainControl Owner; public float MaxHealth=50; public CharacterMainControl TryGetCharacter() { return Owner; } public void SetHealth(float value) { Probe.Trace.Add("heal"); } }
     public sealed class CharacterMainControl : Component
     {
         public static CharacterMainControl Main; public Teams Team; public bool IsMainCharacter, IsCompanion,dropBoxOnDead=true; public Health Health=new Health();
@@ -128,6 +172,9 @@ namespace BossRush
         public readonly AICharacterController AI=new AICharacterController();
         public CharacterMainControl(string name) { gameObject=new GameObject(name); gameObject.Components.Add(this); Health.Owner=this; }
         public T GetComponent<T>() where T : Component { foreach(var component in gameObject.Components)if(component is T)return (T)component;return null; }
+        public T GetComponentInChildren<T>(bool includeInactive=false) where T : Component { return GetComponent<T>(); }
+        public void SetPosition(Vector3 value) { transform.position=value; }
+        public void PopText(string text) { }
         public void SetTeam(Teams team) { Team=team; Probe.Trace.Add("team:"+team); }
     }
     public sealed class AICharacterController { public float forceTracePlayerDistance; public bool noticed; }
@@ -137,31 +184,51 @@ namespace BossRush
     public enum ZombieModeBossKind { Titan, Hunter }
     public sealed class ZombieModeEnemyRuntimeMarker : Component { public int RunId,PurificationPointValue=1; public bool IsBoss,DeathSettled,RemovedFromRuntime; public ZombieModeEnemyKind EnemyKind; }
     public static class PetNestCompanionAgent { public static bool IsCompanionCharacter(CharacterMainControl c) { return c.IsCompanion; } }
-    public enum ZombieModeLifecyclePhase { None, Active }
-    public enum ZombieModeCombatPhase { None, Combat }
+    public enum ZombieModeLifecyclePhase { None, InitializingRun, Active }
+    public enum ZombieModeCombatPhase { None, InitialPreparation, Preparation, ExtractionOpportunity, Combat, RewardSelection }
     public sealed class EnemyPresetInfo { public string name,displayName; public float baseHealth; }
     public sealed class EnemySpawnContext { public CharacterMainControl character; }
     public sealed class ZombieModeBossInstance
     {
-        public CharacterMainControl Character; public ZombieModeBossKind Kind; public ZombieModeEnemyRuntimeMarker Marker;
+        public CharacterMainControl Character; public ZombieModeBossKind Kind; public ZombieModeEnemyRuntimeMarker Marker; public ZombieModeBossSkillState SkillState;
         public readonly LifecycleState Lifecycle=new LifecycleState();
         public sealed class LifecycleState { public bool Alive; public Vector3 LastKnownPosition; public float LastReachableTime,LastHurtTime; }
     }
     public sealed class ZombieModeRunState
     {
         public int RunId=1,LivingNormalZombieCount,PendingNormalZombieSpawns,LivingZombieCount,NextSpawnPointIndex;
-        public int CurrentWave,CurrentWaveKills,CurrentWaveKillTarget,CurrentWaveBossesRemaining;
+        public int CurrentWaveKills,CurrentWaveKillTarget,CurrentWaveBossesRemaining,CurrentWave;
+        public float NextBossSkillWindowTime,PeriodicSpawnTimer;
         public ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.Active;
         public ZombieModeCombatPhase CombatPhase=ZombieModeCombatPhase.Combat;
         public readonly List<ZombieModeBossInstance> CurrentWaveBossInstances=new List<ZombieModeBossInstance>();
         public readonly List<ZombieModeSpawnPoint> SpawnPoints=new List<ZombieModeSpawnPoint>();
         public readonly List<ZombieModeSpawnPoint> EffectiveSpawnPoints=new List<ZombieModeSpawnPoint>();
+        public ZombieModeMapProfile MapProfile;
     }
-    public sealed class ZombieModeSpawnPoint { public Vector3 Position; }
-    public static partial class ZombieModeTuning { public const int MaxNormalZombieCount=20; public const float NormalZombieForceTraceDistance=120,NavMeshVirtualSpawnRadius=3,SpawnPointNavMeshSampleRadius=2,NavMeshLiftOffset=0.1f,SpawnPointMinPlayerDistance=12,BossSpreadMinDistance=8; }
+    public sealed class ZombieModeMapProfile { public Vector3[] StaticSpawnPoints; public bool AllowVirtualSpawnPoints = true; }
+    public sealed class ZombieModeSpawnPoint { public Vector3 Position; public ZombieModeSpawnPoint() { } public ZombieModeSpawnPoint(Vector3 point, bool virtualPoint) { Position = point; } }
+    public static partial class ZombieModeTuning { public const float SpawnPointDuplicateDistance = 1f, NormalZombieForceTraceDistance=120,NavMeshVirtualSpawnRadius=3,SpawnPointNavMeshSampleRadius=2,NavMeshLiftOffset=0.1f,SpawnPointMinPlayerDistance=12,BossSpreadMinDistance=8;
+        public const float BossStuckTimeoutSeconds=12,BossStuckRetryBackoffSeconds=1,BossStuckEngagedHeightTolerance=2,BossStuckEngagedDistance=8,BossSkillGlobalSpacingSeconds=1;
+        public const float HunterDashCooldownSeconds=10,HunterDashRadius=3,HunterDashDistance=12,HunterDashStartupSeconds=1,HunterDashDamage=10;
+        public const float CorruptorZoneCooldownSeconds=10,CorruptorPoisonPathTickIntervalSeconds=1; }
+    public class ZombieModeBossSkillState { public int Ticks; public virtual void Tick(ModBehaviour owner,ZombieModeBossInstance instance,float now) { Ticks++; } }
+    public sealed class ZombieModeTitanState : ZombieModeBossSkillState { public bool DamageReductionActive; public float DamageReductionEndTime; }
+    public sealed class ZombieModeHunterState : ZombieModeBossSkillState { public float NextDashTime; }
+    public sealed class ZombieModeCorruptorState : ZombieModeBossSkillState { public float NextZoneTime,NextPoisonPathTime; }
+    public static class ZombieModeBossVisuals { public static void Pulse(ZombieModeEnemyRuntimeMarker marker) { } public static int GetAccent(ZombieModeBossKind kind) { return 0; } }
+    public static class L10n { public static string T(string text) { return text; } }
+    public enum ZombieModeRunOnlyObjectKind { Projectile }
+    public sealed class ZombieModeSprinterDashRuntime : Component { public static Vector3 Target; public static int Started;
+        public void Initialize(int runId,CharacterMainControl boss,Vector3 target,float distance,float startup,float duration,float radius,float damage) { Target=target;Started++; } }
+    internal static partial class SpawnPositionHelper
+    {
+        public static bool PassesMinPlayerDistance(Vector3 point,float distance) { return (point-CharacterMainControl.Main.transform.position).sqrMagnitude>=distance*distance; }
+        public static Vector3[] BuildRingPoints(Vector3 origin, int count, float radius, float max, float lift)
+        { return new[] { origin + new Vector3(radius, 0, 0) }; }
+    }
     /// <summary>隔墙检查替身：Wall 为空时不拦；WallChecks 统计进入隔墙判定（即可达性已通过）的候选数。</summary>
     internal static class ZombieModeCrowdNavigation { internal static Func<Vector3,Vector3,bool> Wall; internal static int WallChecks; internal static bool IsBlockedByWall(Vector3 from,Vector3 to) { WallChecks++; return Wall!=null && Wall(from,to); } }
-    internal static partial class SpawnPositionHelper { public static bool PassesMinPlayerDistance(Vector3 point,float distance) { return (point-CharacterMainControl.Main.transform.position).sqrMagnitude>=distance*distance; } }
     public enum DamageTypes { normal }
     public struct DamageInfo
     {
@@ -176,6 +243,12 @@ namespace BossRush
     }
     public sealed class ModBehaviour
     {
+        public bool IsZombieModeActive=true;
+        public float GetZombieModeBossDamageScaleForRuntimeModule(int wave) { return 1f; }
+        internal Vector3[] CachedPoints;
+        internal void PreCacheMapSpawnerPositions() { }
+        internal Vector3[] GetZombieModeCachedSpawnerPositionsForRuntimeModule() { return CachedPoints; }
+        internal string GetZombieModeCachedSpawnerSceneNameForRuntimeModule() { return "Arena"; }
         public readonly Queue<SpawnRequest> Requests=new Queue<SpawnRequest>();
         public static void DevLog(string text) { }
         public void EnsureCharacterPresetsCacheReady() { Probe.Trace.Add("ensure"); }
@@ -192,7 +265,20 @@ namespace BossRush
         private const string ZOMBIE_MODE_NORMAL_PRESET_NAME="Cname_Zombie";
         private readonly ModBehaviour owner; private readonly ZombieModeRunState runState;
         internal bool Paused,Invalid,SuppressThreat;
+        internal float Clock=12f;
+        internal Vector3 CorruptionTarget;
+        internal int CorruptionZones;
+        private GameObject CreateZombieModeFlatZoneVisual(string name,Vector3 position,float radius,float height,int color) { var result=new GameObject(name);result.transform.position=position;return result; }
+        private void RegisterZombieModeRunOnlyObject(int runId,ZombieModeRunOnlyObjectKind kind,GameObject value,Component runtime,object extra) { }
+        private void SpawnZombieModeCorruptionZone(int runId,CharacterMainControl source,Vector3 origin) { CorruptionTarget=origin;CorruptionZones++; }
+        private void SpawnZombieModePoisonPathSegment(int runId,CharacterMainControl source,Vector3 origin) { }
+        private ZombieModeEnemyRuntimeMarker EnsureZombieModeBossMarker(ZombieModeBossInstance instance) { return instance.Marker; }
         private readonly UnityEngine.AI.NavMeshPath zombieModeSpawnReachabilityPath=new UnityEngine.AI.NavMeshPath();
+        private readonly Dictionary<long, List<ZombieModeSpawnPoint>> zombieModeSpawnPointDedupGrid = new Dictionary<long, List<ZombieModeSpawnPoint>>();
+        private float zombieModeSpawnPointDedupCellSize = 1f;
+        private readonly Dictionary<string, string> coopZombieParticipants = new Dictionary<string, string>();
+        private readonly HashSet<string> coopZombieStarterReady = new HashSet<string>();
+        internal void Admit(BossRushCoopPlayer peer) { coopZombieParticipants[peer.Id] = peer.AssetId; coopZombieStarterReady.Add(peer.Id + ":" + peer.AssetId); }
         internal bool VirtualSpawnAvailable;
         internal Vector3 VirtualSpawnPosition;
         private bool TryFindZombieModeVirtualSpawnAroundPlayer(Vector3 playerPos,out Vector3 position) { position=VirtualSpawnPosition; return VirtualSpawnAvailable; }
@@ -210,12 +296,22 @@ namespace BossRush
         private void FailZombieModeActive(int runId) { }
         private void TryHandleZombieModeSafeZonePlayerAttack(int id,DamageInfo info,CharacterMainControl c) { }
         private void HandleZombieModeOptionHealthDead(int id,Health h,DamageInfo info,CharacterMainControl c,ZombieModeEnemyRuntimeMarker m) { }
+        private void HandleCoopZombieRemoteKillRewards(int id,DamageInfo info,CharacterMainControl c,ZombieModeEnemyRuntimeMarker m) { }
+        private void SweepZombieModeSilentBossDeaths() { }
         private int GetZombieModeDeathStarCount(ZombieModeEnemyRuntimeMarker m) { return 1; }
         private void SpawnZombieModeDeathStars(int id,Vector3 pos,int points,int count) { DeathStarPoints+=points*count; }
         private void HandleZombieModeBossDefeated(int id,ZombieModeEnemyRuntimeMarker m,CharacterMainControl c) { runState.CurrentWaveBossesRemaining--; }
         private void HandleZombieModeBossDeathEffects(int id,ZombieModeEnemyRuntimeMarker m,CharacterMainControl c) { }
         private void TrySpawnZombieModeBossDrop(int id,ZombieModeEnemyRuntimeMarker m,Vector3 pos) { }
         private void CompleteZombieModeWave(int id) { CompletedWaves++; }
+        private static bool IsZombieModeBossWave(int wave) { return wave > 0 && wave % 5 == 0; }
+        private void ReconcileZombieModeLivingEnemyCounts(int id) { }
+        internal Task BeginAmbient(int count) { return SpawnZombieModeWaveAcrossMapAsync(runState.RunId,count,false).Inner; }
+        internal void TickPressure(float delta) { TickZombieModeAmbientZombiePressure(runState.RunId,delta); }
+        internal int Pressure { get { return GetZombieModeAmbientPressureTarget(); } }
+        internal int BatchSize { get { return GetZombieModeSpawnBatchSize(); } }
+        internal float SpawnInterval { get { return GetZombieModeSpawnIntervalSeconds(); } }
+        internal int KillTarget { get { return GetZombieModeBaseWaveKillTarget(); } }
         private void PruneZombieModeRunOnlyEnemyRecords(int id) { }
         private void HandleZombieModeEliteDeathEffects(int id,ZombieModeEnemyRuntimeMarker m,CharacterMainControl c) { }
         private void HandleZombieModeSpecialDeathEffects(int id,ZombieModeEnemyRuntimeMarker m,CharacterMainControl c) { }
@@ -236,7 +332,7 @@ namespace BossRush
         private bool ShouldSuppressZombieModeEnemyAggroForSafeZone() { return SuppressThreat; }
         private bool TryMoveZombieModeEnemyOutsideSafeZone(GameObject value,ZombieModeEnemyRuntimeMarker marker,bool suppressed) { Probe.Trace.Add("safe:"+runState.LivingZombieCount); return true; }
         private int GetZombieModeBossPointValue(ZombieModeBossKind kind) { Probe.Trace.Add("boss-points"); return 10; }
-        private float GetZombieModeRuntimeNow() { Probe.Trace.Add("clock"); return 12; }
+        private float GetZombieModeRuntimeNow() { Probe.Trace.Add("clock"); return Clock; }
         private void RegisterZombieModeBossRuntime(int runId,CharacterMainControl character,ZombieModeBossKind kind) { Probe.Trace.Add("boss-runtime:"+runState.CurrentWaveBossInstances.Count); }
         private AICharacterController GetZombieModeEnemyAI(GameObject value,ZombieModeEnemyRuntimeMarker marker) { return ((CharacterMainControl)value.Components[1]).AI; }
         private void SetZombieModeEnemyThreatSuppressed(GameObject value,ZombieModeEnemyRuntimeMarker marker,bool suppressed) { Probe.Trace.Add("suppress"); }

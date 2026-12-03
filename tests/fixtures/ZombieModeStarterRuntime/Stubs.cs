@@ -101,6 +101,13 @@ namespace BossRush
     }
     internal sealed partial class ZombieModeRuntimeModule
     {
+        // 此夹具走单机选装；真实联机钱包/合同由 ZombieCoopFlow 执行。
+        internal void RememberCoopZombieWallet() { throw new InvalidOperationException("Offline starter fixture must not mutate co-op wallets; real wallet behavior is executed by ZombieCoopFlow"); }
+        private bool coopZombieStarterChosen;
+        private int coopZombieDeclinedRun;
+        private void CommitCoopZombieStarterIfConfirmed(int runId) { throw new InvalidOperationException("Offline starter fixture must not commit a co-op admission; real commit is executed by ZombieCoopFlow"); }
+        private void SendCoopZombieCommand(string action, int value = 0, string text = null, bool flag = false) { throw new InvalidOperationException("Offline fixture"); }
+        private void DeliverCoopZombiePoints(int amount) { throw new InvalidOperationException("Offline fixture"); }
         private readonly ModBehaviour owner; private readonly ZombieModeRunState runState;
         internal ZombieModeRuntimeModule(ModBehaviour owner,ZombieModeRunState state) { this.owner=owner;runState=state;owner.State=state; }
         private bool IsZombieModeRunValid(int runId) { return runState.RunId==runId; }
@@ -124,5 +131,28 @@ namespace BossRush
         private void TryNotifyZombieModeExtractionFromFactory(Vector3 position) { Probe.Trace.Add("notify-extraction"); }
         private void TryLoadBaseSceneAfterZombieModeExtraction() { Probe.Trace.Add("load-base"); }
         private void RegisterZombieModeRunOnlyObject(int runId,ZombieModeRunOnlyObjectKind kind,GameObject go,UnityEngine.Object target,Action cleanup) { Probe.Trace.Add("register-extraction"); }
+    }
+}
+
+// This original fixture executes offline; slot/network semantics are tested in ZombieCoopFlow.
+namespace BossRush
+{
+    internal static partial class BossRushCoop { internal static bool HasBoundScene {get{return !IsConnected;}} }
+    internal sealed class CoopZombiePersonal { public int Run, Amount; public string Kind; }
+    internal sealed partial class ZombieModeRuntimeModule
+    {
+        private bool coopZombieExtractionPending;
+        private readonly Dictionary<string, string> coopZombieParticipants = new Dictionary<string, string>();
+        private readonly Dictionary<string, int> coopZombiePointsIssued = new Dictionary<string, int>();
+        private CoopPersonalDelivery<CoopZombiePersonal> coopZombiePersonal;
+        private bool CoopZombieAllInsideExtraction(CountDownArea area) { throw new InvalidOperationException("Offline fixture"); }
+        private void RefreshCoopZombieExtractionEligibility(CountDownArea area) { throw new InvalidOperationException("Offline fixture"); }
+        private bool IsCoopZombieExtractionRecipient(string player, string asset) { throw new InvalidOperationException("Offline fixture"); }
+
+        private bool IsCoopZombieLocalAssetCurrent()
+        {
+            if (BossRushCoop.IsConnected) throw new InvalidOperationException("Offline starter fixture cannot claim a network asset");
+            return true;
+        }
     }
 }

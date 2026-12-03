@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using ItemStatsSystem;
+
 using SodaCraft.Localizations;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -15,10 +18,13 @@ namespace BossRush
     {
         private ModBehaviour owner;
         private readonly LastShiftYuXiang yuXiang = new LastShiftYuXiang();
+        internal void GiveBoardingBandage(CharacterMainControl player) { yuXiang.GiveBandage(player); }
         private GameObject entry;
         private Scene entryScene;
         private LastShiftStoryPersistence persistence;
         private LastShiftJeffIntro jeffIntro;
+        private ModRaidCoopTravel travel;
+        internal static LastShiftRuntimeModule Current { get; private set; }
         private bool subscribed, bundleWarned, applicationQuitting, returnLightingPending;
         private float nextAttempt;
 
@@ -28,6 +34,12 @@ namespace BossRush
         {
             owner = host;
             ModRaidSceneBridge.Register(LastShiftRaidScene.Identity);
+            Current = this;
+            if (travel == null)
+                travel = new ModRaidCoopTravel(LastShiftRaidScene.Identity, CanEnter, LastShiftEntryPoint.CanReach,
+                    LastShiftSession.CaptureTravelFlags, () => ActiveSession != null,
+                    () => ActiveSession != null && ActiveSession.CoopTravelActive,
+                    (native, status) => LastShiftSession.Begin(owner, travel, native, status), Report);
             if (persistence == null)
             {
                 persistence = new LastShiftStoryPersistence(LastShiftNoteBridge.RequestSync);
@@ -47,11 +59,31 @@ namespace BossRush
                 LevelManager.OnAfterLevelInitialized += OnLevelReady;
                 LocalizationManager.OnSetLanguage += OnLanguageChanged;
                 Application.quitting += OnApplicationQuitting;
+                BossRushCoop.ItemSnapshotRequested += WriteStampTravel;
+                BossRushCoop.ItemSnapshotApplied += ReadStampTravel;
                 subscribed = true;
             }
         }
 
         private void OnApplicationQuitting() { applicationQuitting = true; }
+
+        private static void WriteStampTravel(Item item, Dictionary<string, string> data)
+        {
+            if (item == null || item.TypeID != BossRushItemIds.LastShiftStamp || data == null) return;
+            string value = item.GetString(LastShiftSession.StampTravelKey);
+            Guid id;
+            if (Guid.TryParseExact(value, "N", out id)) data[LastShiftSession.StampTravelKey] = value;
+        }
+
+        private static void ReadStampTravel(Item item, IReadOnlyDictionary<string, string> data)
+        {
+            string value;
+            Guid id;
+            if (item != null && item.TypeID == BossRushItemIds.LastShiftStamp && data != null
+                && data.TryGetValue(LastShiftSession.StampTravelKey, out value) && Guid.TryParseExact(value, "N", out id))
+                item.SetString(LastShiftSession.StampTravelKey, value);
+        }
+
 
         private void OnLanguageChanged(SystemLanguage language)
         {
@@ -99,6 +131,7 @@ namespace BossRush
 
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
+            if (travel != null) travel.Tick();
             LastShiftStory.Tick();
             if (jeffIntro != null) jeffIntro.Tick();
             if (owner == null) return;
@@ -150,6 +183,21 @@ namespace BossRush
             }
         }
 
+        private LastShiftSession ActiveSession { get { return owner == null ? null : owner.GetComponent<LastShiftSession>(); } }
+
+        private bool CanEnter(out string reason) { return LastShiftSession.CanEnter(owner, out reason); }
+
+        internal void Enter(Action<string, bool> status)
+        {
+            if (travel != null) travel.Enter(status);
+        }
+
+        private void Report(string message, bool error)
+        {
+            if (owner != null) owner.ShowMessage(message);
+            if (error) Debug.LogWarning(LastShiftRaidScene.LogTag + " " + message);
+        }
+
         private void ClearEntry()
         {
             GameObject closing = entry;
@@ -172,6 +220,8 @@ namespace BossRush
                 LevelManager.OnAfterLevelInitialized -= OnLevelReady;
                 LocalizationManager.OnSetLanguage -= OnLanguageChanged;
                 Application.quitting -= OnApplicationQuitting;
+                BossRushCoop.ItemSnapshotRequested -= WriteStampTravel;
+                BossRushCoop.ItemSnapshotApplied -= ReadStampTravel;
                 subscribed = false;
             }
             ClearEntry();
@@ -180,6 +230,8 @@ namespace BossRush
                 LastShiftSession session = owner.GetComponent<LastShiftSession>();
                 if (session != null) session.Close(!applicationQuitting, applicationQuitting ? "application_quit" : "runtime_shutdown");
             }
+            if (travel != null) { travel.Dispose(); travel = null; }
+            if (Current == this) Current = null;
             owner = null;
             ModRaidSceneBridge.Unregister(LastShiftRaidScene.Identity);
             LastShiftNoteBridge.ResetStaticCaches();

@@ -1,4 +1,4 @@
-"""ZombieModeNormalZombieCapAndAggroGuard: triple pressure stays bounded, reachable, and player-focused."""
+"""ZombieModeNormalZombieCapAndAggroGuard: pressure stays bounded, reachable, and player-focused."""
 
 from pathlib import Path
 import re
@@ -55,15 +55,20 @@ def require(text: str, needle: str, message: str) -> int:
 
 
 def main() -> int:
-    models = MODELS.read_text(encoding="utf-8") + "\n" + TUNING.read_text(encoding="utf-8")
-    spawner = SPAWNER.read_text(encoding="utf-8")
-    waves = WAVES.read_text(encoding="utf-8")
+    models = clean_source(MODELS.read_text(encoding="utf-8") + "\n" + TUNING.read_text(encoding="utf-8"))
+    spawner = clean_source(SPAWNER.read_text(encoding="utf-8"))
+    waves = clean_source(WAVES.read_text(encoding="utf-8"))
     recovery = RECOVERY.read_text(encoding="utf-8")
     rewards = read_rewards()
 
     for token in [
         "public const int MaxNormalZombieCount = Spawn.MaxNormalZombieCount;",
         "public const int MaxNormalZombieCount = 150;",
+        "public const int CoopMaxNormalZombieCount = 48;",
+        "public const float CoopNormalPressureFraction = 0.65f;",
+        "public const int CoopNormalSpawnBatchMaximum = 2;",
+        "public const float CoopNormalSpawnIntervalMinSeconds = 1f;",
+        "public const float CoopNormalSpawnSpacingSeconds = 0.25f;",
         "public const int NormalWavePressureBase = 24;",
         "public const int NormalWaveKillTargetBase = 18;",
         "public const int NormalWavePressurePerRemainingKill = 3;",
@@ -84,7 +89,7 @@ def main() -> int:
         "GetZombieModeAmbientPressureTarget()",
         "GetZombieModeSpawnBatchSize()",
         "desiredSlots",
-        "ZombieModeTuning.MaxNormalZombieCount",
+        "GetZombieModeNormalZombiePopulationLimit()",
     ]:
         result = require(periodic_count, token, "periodic spawns must approach the tidal pressure target in bounded batches")
         if result:
@@ -172,24 +177,48 @@ def main() -> int:
     for token in [
         "CharacterMainControl.Main",
         "ZombieModeTuning.SafeZoneRadius",
-        "delta.sqrMagnitude > radius * radius",
+        "GetZombieModeNearestParticipantHorizontalDistanceSquared(marker.transform.position) > radius * radius",
         "marker.IsBoss",
     ]:
         result = require(cleanup, token, "safe-zone cleanup must filter by player-centered safe-zone radius and avoid boss lifecycle damage")
         if result:
             return result
 
+    nearest = extract_method(Path("ZombieMode/ZombieModeRuntimeModule_EnemyRuntime.cs").read_text(encoding="utf-8"), "GetZombieModeNearestParticipantHorizontalDistanceSquared")
+    for token in ["foreach (BossRushCoopPlayer player in BossRushCoop.Players)",
+                  "if (!IsCoopZombieParticipant(player) || !player.IsAlive) continue;", "delta.y = 0f;",
+                  "nearest = Mathf.Min(nearest, delta.sqrMagnitude);"]:
+        if token not in clean_source(nearest):
+            return fail("safe-zone distance must use all admitted live participants on the horizontal plane: " + token)
+
     reserve = extract_method(spawner, "TryReserveZombieModeNormalSpawnSlot")
     if not reserve:
         return fail("TryReserveZombieModeNormalSpawnSlot not found")
     for token in [
         "runState.LivingNormalZombieCount + runState.PendingNormalZombieSpawns",
-        "ZombieModeTuning.MaxNormalZombieCount",
+        "GetZombieModeNormalZombiePopulationLimit()",
         "runState.PendingNormalZombieSpawns++;",
     ]:
         result = require(reserve, token, "normal zombie spawns must reserve cap slots before async creation")
         if result:
             return result
+
+    population_limit = extract_method(spawner, "GetZombieModeNormalZombiePopulationLimit")
+    for token in ["return BossRushCoop.IsConnected", "? ZombieModeTuning.CoopMaxNormalZombieCount",
+                  ": ZombieModeTuning.MaxNormalZombieCount;"]:
+        if token not in population_limit:
+            return fail("all normal sources must use the fixed Coop population limit -> " + token)
+
+    for method_name in ["TickZombieModeAmbientZombiePressure", "EnsureZombieModeAmbientZombiePopulation"]:
+        method = extract_method(waves, method_name)
+        if "zombieModeAmbientSpawnBatchRunId == runId" not in method:
+            return fail(method_name + " must reject dispatch while the current run already owns an ambient batch")
+    batch = extract_method(waves, "SpawnZombieModeWaveAcrossMapAsync")
+    for token in ["zombieModeAmbientSpawnBatchRunId == runId", "zombieModeAmbientSpawnBatchRunId = runId;",
+                  "GetZombieModePeriodicSpawnCount() <= 0", "ZombieModeTuning.CoopNormalSpawnSpacingSeconds",
+                  "GetZombieModeRuntimeNow() < nextSpawnTime", "finally", "zombieModeAmbientSpawnBatchRunId = -1;"]:
+        if token not in batch:
+            return fail("ambient batch must own dispatch, recheck pressure, spread creation and release its own run -> " + token)
 
     release = extract_method(spawner, "ReleaseZombieModeNormalSpawnSlot")
     if not release:

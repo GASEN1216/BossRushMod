@@ -36,7 +36,7 @@ namespace BossRush
 
             // 官方点与地图画像点都与玩家不连通时（例如玩家出生在独立导航区），
             // 用共享回退环在玩家周围补点；每个点仍须过同一可达性判据。
-            CharacterMainControl collectPlayer = CharacterMainControl.Main;
+            CharacterMainControl collectPlayer = BossRushCoop.IsConnected ? GetCoopZombieSpawnAnchor(Vector3.zero) : CharacterMainControl.Main;
             if (runState.SpawnPoints.Count <= 0 && collectPlayer != null &&
                 (runState.MapProfile == null || runState.MapProfile.AllowVirtualSpawnPoints))
             {
@@ -170,7 +170,7 @@ namespace BossRush
 
             if (runState.SpawnPoints.Count <= 0)
             {
-                CharacterMainControl main = CharacterMainControl.Main;
+                CharacterMainControl main = BossRushCoop.IsConnected ? GetCoopZombieSpawnAnchor(Vector3.zero) : CharacterMainControl.Main;
                 return main != null ? main.transform.position : Vector3.zero;
             }
 
@@ -188,9 +188,9 @@ namespace BossRush
                 return false;
             }
 
-            CharacterMainControl main = CharacterMainControl.Main;
-            // 玩家吸不上导航面（站在台面、楼梯上）时每个候选点都会判不可达，整轮早退。
-            if (main == null || !SpawnPositionHelper.IsReachableAnchor(main.transform.position))
+            CharacterMainControl main = BossRushCoop.IsConnected ? GetCoopZombieSpawnAnchor(Vector3.zero) : CharacterMainControl.Main;
+            // 单机玩家或全部合资格同行者都吸不上导航面时，候选点必定不可达，整轮早退。
+            if (main == null || !HasZombieModeReachableSpawnAnchor())
             {
                 zombieModeReliableSpawnFailedFrame = frame;
                 return false;
@@ -221,6 +221,24 @@ namespace BossRush
 
         private int zombieModeReliableSpawnFailedFrame = -1;
 
+        private bool HasZombieModeReachableSpawnAnchor()
+        {
+            if (!BossRushCoop.IsConnected)
+            {
+                CharacterMainControl main = CharacterMainControl.Main;
+                return main != null && SpawnPositionHelper.IsReachableAnchor(main.transform.position);
+            }
+
+            // 初始化尚未发 starter；正式战斗只检查已准入的原资产，不能借观战者绕过准入。
+            bool initializing = runState.LifecyclePhase == ZombieModeLifecyclePhase.InitializingRun;
+            foreach (BossRushCoopPlayer player in BossRushCoop.Players)
+            {
+                if (!player.IsAlive || (!initializing && !IsCoopZombieParticipant(player))) continue;
+                if (SpawnPositionHelper.IsReachableAnchor(player.Character.transform.position)) return true;
+            }
+            return false;
+        }
+
         private struct ZombieModeSpawnScanEntry
         {
             public float DistanceSqr;
@@ -249,7 +267,7 @@ namespace BossRush
             }
 
             // 没有玩家时每个点都判不可达（可达性以玩家为锚点）。
-            CharacterMainControl main = CharacterMainControl.Main;
+            CharacterMainControl main = BossRushCoop.IsConnected ? GetCoopZombieSpawnAnchor(Vector3.zero) : CharacterMainControl.Main;
             if (main == null)
             {
                 return false;
@@ -367,7 +385,7 @@ namespace BossRush
         private bool TryResolveZombieModeSpawnPoint(Vector3 position, bool virtualPoint, out Vector3 resolved, float navMeshSampleRadius = -1f)
         {
             resolved = Vector3.zero;
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = BossRushCoop.IsConnected ? GetCoopZombieSpawnAnchor(position) : CharacterMainControl.Main;
             if (player == null)
             {
                 return false;
@@ -692,13 +710,20 @@ namespace BossRush
             }
 
             int activeOrPending = runState.LivingNormalZombieCount + runState.PendingNormalZombieSpawns;
-            if (activeOrPending >= ZombieModeTuning.MaxNormalZombieCount)
+            if (activeOrPending >= GetZombieModeNormalZombiePopulationLimit())
             {
                 return false;
             }
 
             runState.PendingNormalZombieSpawns++;
             return true;
+        }
+
+        private static int GetZombieModeNormalZombiePopulationLimit()
+        {
+            return BossRushCoop.IsConnected
+                ? ZombieModeTuning.CoopMaxNormalZombieCount
+                : ZombieModeTuning.MaxNormalZombieCount;
         }
 
         private void ReleaseZombieModeNormalSpawnSlot(int runId)
@@ -817,7 +842,9 @@ namespace BossRush
             enemy.SetTeam(Teams.scav);
             try
             {
-                CharacterMainControl playerForTeam = CharacterMainControl.Main;
+                CharacterMainControl playerForTeam = BossRushCoop.IsConnected
+                    ? GetCoopZombieCombatTarget(enemy.transform.position)
+                    : CharacterMainControl.Main;
                 if (playerForTeam != null && !Team.IsEnemy(playerForTeam.Team, enemy.Team))
                 {
                     enemy.SetTeam(Teams.wolf);
@@ -843,7 +870,7 @@ namespace BossRush
                     return;
                 }
 
-                CharacterMainControl main = CharacterMainControl.Main;
+                CharacterMainControl main = BossRushCoop.IsConnected ? GetCoopZombieCombatTarget(Vector3.zero) : CharacterMainControl.Main;
                 if (main != null)
                 {
                     SetZombieModeEnemyTargetToMainPlayer(ai);
@@ -885,7 +912,7 @@ namespace BossRush
                 delta.y = 0f;
                 if (delta.sqrMagnitude < ZombieModeTuning.BossSpreadMinDistance * ZombieModeTuning.BossSpreadMinDistance)
                 {
-                    CharacterMainControl player = CharacterMainControl.Main;
+                    CharacterMainControl player = BossRushCoop.IsConnected ? GetCoopZombieCombatTarget(candidate) : CharacterMainControl.Main;
                     Vector3 spreadPosition;
                     if (player != null && TryFindZombieModeVirtualSpawnAroundPlayer(player.transform.position, out spreadPosition))
                         return spreadPosition;

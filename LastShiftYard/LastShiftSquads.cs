@@ -198,12 +198,12 @@ namespace BossRush
         // ---------------- 开张与收岗（0.5 秒一次） ----------------
         private void TickGarrisons(float now)
         {
-            Vector3 at = player.transform.position;
             for (int i = squads.Count - 1; i >= 0; i--)
             {
                 Squad s = squads[i];
                 if (s.Fought || s.Site.Def.Kind == GarrisonKind.Checkpoint || (s.State != SquadState.Dormant && s.State != SquadState.Guarding)) continue;
-                if (FlatDistance(s.Site.Focus, at) > GarrisonStandDown && !Busy(s)) StandDown(s, i);
+                var nearest = BossRushCoop.GetCombatTarget(s.Site.Focus);
+                if (nearest != null && FlatDistance(s.Site.Focus, nearest.transform.position) > GarrisonStandDown && !Busy(s)) StandDown(s, i);
             }
             // 一次只开一处：上一处的人还在排队就等。
             if (QueuedGarrison() > 0) return;
@@ -216,7 +216,9 @@ namespace BossRush
                 if (site.Spent || site.Open || now < site.RetryAt) continue;
                 bool checkpoint = site.Def.Kind == GarrisonKind.Checkpoint;
                 if (checkpoint && !checkpointWanted) continue;
-                float d = FlatDistance(site.Focus, at);
+                var nearest = BossRushCoop.GetCombatTarget(site.Focus);
+                if (nearest == null) continue;
+                float d = FlatDistance(site.Focus, nearest.transform.position);
                 // 卡口也有上限：玩家远在南边时等他往北公路走近了再拉路障（刷得出、也看得见）。
                 if (d < (checkpoint ? CheckpointOpenMin : GarrisonOpenMin) || d > GarrisonOpenMax) continue;
                 if (garrisonSpawned + Math.Min(site.Spots.Count, seats) > GarrisonPopulation) continue;
@@ -395,9 +397,11 @@ namespace BossRush
         /// <summary>官方选敌的口径（forceTracePlayer 与带队共享目标都是直接写 searchedEnemy）；之后交火、追击、丢目标全归官方。</summary>
         private void PointAtPlayer(AICharacterController ai)
         {
-            if (ai == null || player == null || player.Health == null || player.Health.IsDead || player.mainDamageReceiver == null) return;
-            ai.searchedEnemy = player.mainDamageReceiver;
-            ai.SetNoticedToTarget(player.mainDamageReceiver);
+            if (ai == null) return;
+            var target = BossRushCoop.GetCombatTarget(ai.transform.position);
+            if (target == null || target.Health == null || target.Health.IsDead || target.mainDamageReceiver == null) return;
+            ai.searchedEnemy = target.mainDamageReceiver;
+            ai.SetNoticedToTarget(target.mainDamageReceiver);
             ai.noticed = true;
         }
 
@@ -432,10 +436,12 @@ namespace BossRush
         private void TickSquads(float now)
         {
             if (now >= nextGarrison) { nextGarrison = now + .5f; TickGarrisons(now); }
-            Vector3 at = player.transform.position;
             for (int i = squads.Count - 1; i >= 0; i--)
             {
                 Squad s = squads[i];
+                var nearest = BossRushCoop.GetCombatTarget(s.Site.Focus);
+                if (nearest == null) continue;
+                Vector3 at = nearest.transform.position;
                 if (now < s.NextThink) continue;
                 float focusSqr = (s.Site.Focus - at).sqrMagnitude;
                 s.NextThink = now + (focusSqr < 40f * 40f ? .2f : .5f);
@@ -489,6 +495,8 @@ namespace BossRush
         /// <summary>站岗：醒着守在原位 5 m 内，官方 AI 自己发现玩家；有人受伤、倒下或交上火就整队转为醒着追打。</summary>
         private void TickGuarding(Squad s, float now)
         {
+            var player = BossRushCoop.GetCombatTarget(s.Site.Focus);
+            if (player == null) return;
             foreach (Guard m in s.Members)
             {
                 CharacterMainControl c = m.Character;
@@ -532,7 +540,8 @@ namespace BossRush
                 bool hurt = m.Character.Health.CurrentHealth < m.RestHealth - .5f;
                 if (hurt || Engaged(m, 2f))
                 {
-                    bool toPlayer = hurt || (player.mainDamageReceiver != null && m.Ai.searchedEnemy == player.mainDamageReceiver);
+                    CharacterMainControl target = BossRushCoop.GetCombatTarget(m.Character.transform.position);
+                    bool toPlayer = hurt || (target != null && target.mainDamageReceiver != null && m.Ai.searchedEnemy == target.mainDamageReceiver);
                     AlertSquad(s, now, toPlayer, m, "roused_contact");
                     return;
                 }
@@ -631,7 +640,7 @@ namespace BossRush
                 if (sound.soundType == SoundTypes.combatSound) range = Mathf.Min(range, SquadGunHearing);
                 if (range <= 0f || d.sqrMagnitude >= range * range) continue;
                 s.Heard = true;
-                s.HeardPlayer = player != null && (sound.fromCharacter == player || sound.fromTeam == Teams.player);
+                s.HeardPlayer = BossRushCoop.IsPlayer(sound.fromCharacter) || sound.fromTeam == Teams.player;
                 return;
             }
         }

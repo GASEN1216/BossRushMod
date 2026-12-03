@@ -210,3 +210,6 @@ namespace BossRush
         internal float ReloadTradeoff(ZombieModeRewardType reward) { return GetZombieModeOptionTradeoffReloadSpeedPenalty(reward); }
     }
 }
+
+// This original fixture executes offline; slot/network semantics are tested in ZombieCoopFlow.
+namespace BossRush { internal sealed partial class ZombieModeRuntimeModule { private bool IsCoopZombieLocalAssetCurrent() { return true; } } }

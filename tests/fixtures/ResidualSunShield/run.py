@@ -41,6 +41,7 @@ def main():
     official_path = ROOT / "鸭科夫源码/TeamSoda.Duckov.Core/CharacterMainControl.cs"
     death_source = "using System; using UnityEngine; namespace BossRush { internal sealed class EclipseBloomAbilityController : MonoBehaviour {\n"
     death_source += "internal CharacterRandomPreset originalPreset;\n"
+    death_source += "internal static void ModifyCoopCoreDamage(Health health, ref DamageInfo info) { }\n"
     death_source += method(combat_path.read_text(encoding="utf-8-sig"), "internal static bool RestoreOfficialPresetBeforeDeath(")
     death_source += "}}\npublic sealed partial class CharacterMainControl {\n"
     death_source += method(official_path.read_text(encoding="utf-8-sig"), "private void OnDead(DamageInfo dmgInfo)")
@@ -49,9 +50,9 @@ def main():
     death_generated.write_text(death_source, encoding="utf-8")
     prefix_path = ROOT / "Patches/Combat/CharacterOnDeadPatch.cs"
     sources = [generated, death_generated, prefix_path, HERE / "Program.cs", HERE / "Stubs.cs",
-               HERE / "DeathPrefixCases.cs", ROOT / "Config/ConfigItemIds.cs"]
+               HERE / "DeathPrefixCases.cs", HERE / "CoopStubs.cs", ROOT / "Config/ConfigItemIds.cs"]
     sources += [ROOT / ("Integration/EclipseBloom/ResidualSunShield" + name + ".cs")
-                for name in ("Config", "Rules", "Runtime")]
+                for name in ("Config", "Rules", "Runtime", "Coop")]
     hashes = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
               for path in sources if path not in (generated, death_generated)}
     for path in (damage_path, combat_path, official_path):

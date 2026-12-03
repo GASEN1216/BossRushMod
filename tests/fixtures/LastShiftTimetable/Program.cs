@@ -41,12 +41,39 @@ internal static class Program
         Determinism();
         EventOdds();
         FrontHitAndEnvelope();
+        HostSnapshotProjectsWithoutAdvancingRules();
         ParkedTrainNavigation();
         FastCycle();
         LastTrainClosesYard();
         PremiumPerTrain();
         Console.WriteLine(failures == 0 ? "LastShiftTimetable: ALL PASS" : "LastShiftTimetable: " + failures + " FAIL");
         return failures == 0 ? 0 : 1;
+    }
+
+    private static void HostSnapshotProjectsWithoutAdvancingRules()
+    {
+        var host = new LastShiftTimetable(812, false);
+        var replica = new LastShiftTimetable(812, false);
+        var late = new LastShiftTimetable(812, false);
+        int phases = 0;
+        replica.PhaseChanged += (oldPhase, newPhase) => phases++;
+        Run(host, 25, RailX, RailZ);
+        var held = host.Capture();
+        Check(replica.Apply(held, true) && phases == 1 && replica.CartHit && replica.DispatchWait,
+            "客机按房主快照进入首班教学停车，重复包不重播进站");
+        replica.ProjectMotion(5);
+        Check(replica.PhaseTime == held.PhaseTime && replica.Clock == held.Clock && !replica.ExitOpen("bell")
+            && replica.Apply(held, true) && phases == 1, "客机插值不能自己放行教学或出口");
+        string reason;
+        Check(host.TrySwitch('E', out reason), "房主扳岔放行教学");
+        host.RingBell();
+        Run(host, 15, AwayX, AwayZ);
+        var open = host.Capture();
+        Check(replica.Apply(open, true) && late.Apply(open, false) && replica.LineUsed == 'E' && late.LineUsed == 'E'
+            && late.ExitOpen("bell") && late.Cars()[0].Z == host.Cars()[0].Z, "迟加入直接恢复房主线位、车体和已开放出口");
+        Check(!replica.Apply(held, true) && replica.Clock == open.Clock, "落后快照不能重新锁回首班教学");
+        open.Clock = double.NaN;
+        Check(!replica.Apply(open, true), "拒绝不可表示的班次钟");
     }
 
     private static int WriteTrainNavigation(string path)

@@ -21,6 +21,7 @@ SOURCES = (
     "Integration/FieldAdventures/Mimic/GreedyMimicEncounter.cs",
     "Integration/FieldAdventures/Mimic/GreedyMimicVisual.cs",
     "Integration/FieldAdventures/Mimic/GreedyMimicRuntimeModule.cs",
+    "Integration/FieldAdventures/Mimic/GreedyMimicCoop.cs",
     "Integration/FieldAdventures/Mimic/GreedyMimicTerrain.cs",
     "Utilities/ReceiverDamageScaling.cs",
     "鸭科夫源码/TeamSoda.Duckov.Core/HealthSimpleBase.cs",
@@ -79,7 +80,7 @@ def mimic_negative_probes(editor, invocation, baseline_project):
          ("swallow upper face ray must reach damage receiver", "swallow lower face ray must reach damage receiver")),
         ("missing-grow-pose", "GreedyMimicVisual.cs", growth, b"scale = rules.Scale; swallow = 1.4f;",
          ("growth callback must fully apply visible pose before any visual Tick",)),
-        ("stale-grow-geometry", "GreedyMimicEncounter.cs", b"visual.Grow(Rules); CreateReceiver();", b"CreateReceiver(); visual.Grow(Rules);",
+        ("stale-grow-geometry", "GreedyMimicCoop.cs", b"visual.Grow(Rules);\n            CreateReceiver();", b"CreateReceiver();\n            visual.Grow(Rules);",
          ("visible mesh coverage phase=growth callback before Tick",)),
         ("missing-frame-geometry", "GreedyMimicEncounter.cs", frame, frame.replace(encounter_newline + b"            SyncReceiverGeometry();", b""),
          ("visible mesh coverage phase=swallow",)),
@@ -152,6 +153,17 @@ def prepare(project, invocation):
     for name in ("HostStubs.cs", "MimicHostStubs.cs", "FieldAdventureVisualRegression.cs", "FieldAdventureMimicCollisionRegression.cs"):
         shutil.copy2(HERE / name, assets / name)
         hashes[(HERE / name).relative_to(ROOT).as_posix()] = sha(HERE / name)
+    coop = HERE.parent / "CoopOfflineStubs.cs"
+    source = coop.read_text(encoding="utf-8-sig")
+    anchor = "        internal bool Request(string action, int value = 0, string text = null, bool flag = false) { return false; }"
+    if source.count(anchor) != 1:
+        raise RuntimeError("Coop channel stub request anchor changed")
+    target = assets / coop.name
+    target.write_text(source.replace(anchor, anchor + "\n"
+        "        internal bool RequestRepeat(string action, int value = 0, string text = null, bool flag = false) { return false; }"), encoding="utf-8")
+    hashes[coop.relative_to(ROOT).as_posix()] = sha(coop)
+    adaptations.append({"source": coop.relative_to(ROOT).as_posix(), "kind": "isolated offline command shape",
+                        "sourceSha256": sha(coop), "isolatedSha256": sha(target)})
     mod_root = invocation / "Mod"
     destination = mod_root / BUNDLE
     destination.parent.mkdir(parents=True, exist_ok=True)

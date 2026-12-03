@@ -72,7 +72,11 @@ public static class SavesCounter { public static void AddKillCount(string key) {
 public static class SetActiveByPlayerDistance { public static void Unregister(GameObject value, int scene) { } }
 namespace HarmonyLib
 {
-    [AttributeUsage(AttributeTargets.Class)] public sealed class HarmonyPatch : Attribute { public HarmonyPatch(Type type, string method) { } }
+    [AttributeUsage(AttributeTargets.Class)] public sealed class HarmonyPatch : Attribute
+    {
+        public HarmonyPatch(Type type, string method) { }
+        public HarmonyPatch(Type type, string method, Type[] arguments) { }
+    }
     [AttributeUsage(AttributeTargets.Method)] public sealed class HarmonyPrefix : Attribute { }
 }
 namespace BossRush

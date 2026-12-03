@@ -32,6 +32,7 @@ public class CharacterMainControl : UnityEngine.Object
     public readonly UnityEngine.Transform transform = new UnityEngine.Transform();
     public static CharacterMainControl Main;
     public Health Health;
+    public object mainDamageReceiver;
     public Teams Team;
     public bool IsMainCharacter;
     public bool isBossCharacter;
@@ -39,6 +40,8 @@ public class CharacterMainControl : UnityEngine.Object
     public int InstanceId = 1;
     public int GetInstanceID() { return InstanceId; }
     public int PositionCalls;
+    internal BossRush.PetNestCompanionAgent PetAgent;
+    public T GetComponent<T>() where T : class { return PetAgent as T; }
     public void SetPosition(UnityEngine.Vector3 position) { PositionCalls++; transform.position = position; }
 }
 public enum Teams { player, wolf, middle }
@@ -51,16 +54,33 @@ public class Health : UnityEngine.Object
 {
     public bool IsMainCharacterHealth;
     public bool IsDead;
+    public bool Invincible, AcceptHurt = true;
+    public float MaxHealth = 100f;
+    public int HurtCalls;
     public DeathEvent OnDeadEvent;
     public CharacterMainControl Character;
     public CharacterMainControl TryGetCharacter() { return Character; }
+    // 官方边界：无敌、加载中或拒绝伤害时返回 false；真实终章死亡编排仍由生产事件监听执行。
+    public bool Hurt(DamageInfo damage)
+    {
+        HurtCalls++;
+        if (Invincible || SceneLoader.IsSceneLoading || IsDead || !AcceptHurt) return false;
+        IsDead = true;
+        OnDeadEvent.Invoke();
+        return true;
+    }
 }
 
 public struct DamageInfo
 {
     public float finalDamage;
+    public float damageValue;
+    public bool ignoreArmor;
+    public object toDamageReceiver;
+    public UnityEngine.Vector3 damagePoint;
     public int fromWeaponItemID;
     public CharacterMainControl fromCharacter;
+    public DamageInfo(CharacterMainControl player) : this() { fromCharacter = player; }
 }
 
 namespace BossRush
@@ -95,7 +115,7 @@ namespace BossRush
         public static void CriticalLog(string key, string value) { }
         public void ShowMessage(string value) { }
     }
-    public class ZombieModeRunState { public int LifecyclePhase, CurrentWave; }
+    public class ZombieModeRunState { public int LifecyclePhase, CurrentWave, RunId; }
     public class ZombieRun : ZombieModeRunState { }
     public class ModeFState { public Dictionary<int, int> BountyMarksByCharacterId = new Dictionary<int, int>(); }
     internal static class ZombieModeLifecyclePhase { internal const int None = 0; }
@@ -128,11 +148,13 @@ namespace BossRush
         internal static HashSet<string> Clues = new HashSet<string>();
         internal static bool IsClueUnlocked(string id) { return Clues.Contains(id); }
         internal static CampaignChapterState GetState(string id) { return State; }
+        internal static string GetActiveChapterId() { return Active; }
         internal static CampaignChapterDef GetActiveChapterDef() { return CampaignContentCatalog.GetChapter(Active); }
         internal static bool NotifyObjectivesSatisfied(string chapter)
         {
             if (Reject) return false;
             if (chapter != Active) throw new Exception("wrong campaign owner");
+            if (State == CampaignChapterState.ReadyToDeliver) return true;
             Notifications++;
             State = CampaignChapterState.ReadyToDeliver;
             return true;
@@ -154,4 +176,18 @@ namespace Duckov.NoteIndexs
         public static bool GetNoteUnlocked(string key) { return Instance != null && Instance.UnlockedNotes.Contains(key); }
         public static void SetNoteUnlocked(string key) { if (Instance != null) Instance.UnlockedNotes.Add(key); }
     }
+}
+
+
+namespace BossRush {
+ internal static partial class BossRushCoop {
+  internal static bool IsPlayer(CharacterMainControl value) { return value != null && (object.ReferenceEquals(value, CharacterMainControl.Main) || Players.Exists(p=>p.IsConnected && p.Character==value)); }
+  internal static string GetPlayerId(CharacterMainControl value) { var player=Players.Find(p=>p.Character==value);return player!=null?player.Id:null; }
+ }
+ internal sealed class PetNestCompanionAgent { internal CharacterMainControl Master; }
+ internal static class FrostmourneAction { internal static readonly Dictionary<CharacterMainControl,CharacterMainControl> Owners=new Dictionary<CharacterMainControl,CharacterMainControl>(); internal static bool TryGetSummonOwner(CharacterMainControl actor,out CharacterMainControl owner){return Owners.TryGetValue(actor,out owner);} }
+ internal static class SummonStaffAction { internal static readonly Dictionary<CharacterMainControl,CharacterMainControl> Owners=new Dictionary<CharacterMainControl,CharacterMainControl>(); internal static bool TryGetSummonOwner(CharacterMainControl actor,out CharacterMainControl owner){return Owners.TryGetValue(actor,out owner);} }
+ public partial class ModBehaviour { internal readonly Dictionary<CharacterMainControl,CharacterMainControl> HiredOwners=new Dictionary<CharacterMainControl,CharacterMainControl>();internal void AttributeModeEHiredBossKillToOwner(ref DamageInfo info){CharacterMainControl owner;if(info.fromCharacter!=null&&HiredOwners.TryGetValue(info.fromCharacter,out owner))info.fromCharacter=owner;} }
+ internal sealed partial class CoopArenaEntryAdapter { internal int CoopEntryMode; internal void SetCoopEntryMode(int mode) { CoopEntryMode = mode; } internal System.Collections.IEnumerator SetupCoopClientEntry(UnityEngine.SceneManagement.Scene scene, System.Action entry, System.Action continuation, System.Action rescue) { yield break; } internal void TryCreateArenaRescueTeleport(System.Action rescue) { try { rescue(); } catch { } } }
+ public partial class ModBehaviour { private readonly CoopArenaEntryAdapter wavesArenaRuntime = new CoopArenaEntryAdapter(); }
 }

@@ -13,7 +13,7 @@ namespace BossRush
     /// 战斗不是站桩：远了扑跳砸过来、近了舌击；弹幕是真的飞出去的炮弹（吃够弹药会按新位置补第二波），
     /// 炸弹第二颗预判跑位；隔墙躲两轮它会直接跳过掩体；血越少出手越快，残血扑完接一记舌击。
     /// </summary>
-    internal sealed class GreedyMimicEncounter : IDisposable
+    internal sealed partial class GreedyMimicEncounter : IDisposable
     {
         internal readonly Scene Scene;
         internal readonly GreedyMimicRules Rules = new GreedyMimicRules();
@@ -47,9 +47,13 @@ namespace BossRush
         private Vector3 Center { get { return visual != null && visual.Root != null ? visual.Root.transform.position : origin; } }
         private float HealthFraction { get { return health != null ? health.HealthValue / Rules.MaximumHealth : 1f; } }
 
-        internal GreedyMimicEncounter(ModBehaviour host, Scene scene, Vector3 position, CharacterMainControl player)
+        internal GreedyMimicEncounter(ModBehaviour host, Scene scene, Vector3 position, CharacterMainControl player,
+            GreedyMimicRuntimeModule module = null, string replicaKey = null)
         {
             owner = host; Scene = scene; origin = position;
+            coopOwner = module;
+            coopReplica = replicaKey != null;
+            coopKey = replicaKey ?? (BossRushCoop.IsHost ? Guid.NewGuid().ToString("N") : null);
             try
             {
                 visual = new GreedyMimicVisual(scene, position);
@@ -72,15 +76,26 @@ namespace BossRush
             receiver = receiverRoot.AddComponent<DamageReceiver>(); receiver.useSimpleHealth = true;
             receiver.OnHurtEvent = new UnityEvent<DamageInfo>(); receiver.OnDeadEvent = new UnityEvent<DamageInfo>();
             health = receiverRoot.AddComponent<HealthSimpleBase>(); health.team = Teams.wolf;
-            health.maxHealthValue = Rules.MaximumHealth; health.damageMultiplierIfNotMainCharacter = 0f; health.dmgReceiver = receiver; receiver.simpleHealth = health;
+            health.maxHealthValue = Rules.MaximumHealth;
+            health.damageMultiplierIfNotMainCharacter = coopKey == null ? 0f : 1f;
+            health.dmgReceiver = receiver; receiver.simpleHealth = health;
             health.OnHurtEvent += OnHurt; health.OnDeadEvent += OnDead; subscribed = true;
             // 铁皮箱体：伤害进入官方轻量血量之前，闭嘴时按 ShellArmor 缩小（DamageReceiver.Hurt 前缀消费）。
-            ReceiverDamageScaling.Register(receiver, info => visual != null && visual.MouthOpen ? 1f : GreedyMimicRules.ShellArmor);
+            if (!coopReplica) ReceiverDamageScaling.Register(receiver, ResolveArmor);
             SyncReceiverGeometry();
             receiverRoot.SetActive(true); Physics.SyncTransforms();
             CharacterMainControl player = CharacterMainControl.Main;
             Collider playerCollider = player != null ? player.GetComponent<Collider>() : null;
             if (playerCollider != null) Physics.IgnoreCollision(bodyCollider, playerCollider, true);
+            if (coopKey != null)
+            {
+                BossRushCoop.RegisterWorldDestructible(health, "greedy-mimic:" + coopKey + ":" + Rules.Meals);
+                foreach (BossRushCoopPlayer peer in BossRushCoop.Players)
+                {
+                    Collider contact = peer.Character != null ? peer.Character.GetComponent<Collider>() : null;
+                    if (contact != null) Physics.IgnoreCollision(bodyCollider, contact, true);
+                }
+            }
         }
 
         private void SyncReceiverGeometry()
@@ -132,7 +147,12 @@ namespace BossRush
                     Body = L10n.T("投喂次数：", "Meals fed: ") + Rules.Meals + "/3\n" + L10n.T("开席后停止投喂。它会扑过来、伸舌头，躲开红色预警，击败它取回加倍的食材与现金。", "Feeding ends when combat starts. It pounces and lashes its tongue; dodge the red warnings and defeat it for double the ingredients and cash."),
                     Warning = L10n.T("也可以开枪叫醒它。战斗后离场或死亡不会归还投喂。", "Shooting also wakes it. Leaving or dying forfeits its meals."),
                     ConfirmLabel = L10n.T("开席！", "Feast!"), CancelLabel = L10n.T("再喂一口", "Feed it first"), Anchor = interactionRoot,
-                    OnConfirm = () => { if (CanInteract(-1)) BeginCombat(); }
+                    OnConfirm = () =>
+                    {
+                        if (!CanInteract(-1)) return;
+                        if (coopReplica) coopOwner.RequestStart(coopKey);
+                        else BeginCombat();
+                    }
                 });
                 return;
             }
@@ -160,6 +180,7 @@ namespace BossRush
         private void Feed(ItemStatsSystem.Item item, int slot, GreedyMimicFood food)
         {
             if (!CanInteract((int)food)) return;
+            if (coopReplica) { coopOwner.RequestMeal(coopKey, item, slot, food); return; }
             busy = true;
             try
             {
@@ -169,8 +190,7 @@ namespace BossRush
                 if (!GreedyMimicInventory.Consume(item, CharacterMainControl.Main, slot, food, () =>
                 {
                     growthStarted = true;
-                    Rules.Feed(food); paidTypeIds[meal] = typeId; paidCounts[meal] = GreedyMimicRules.Cost(food) * 2;
-                    visual.Grow(Rules); CreateReceiver();
+                    ApplyMeal(meal, food, typeId);
                 }))
                 { if (growthStarted) Dispose(); return; }
                 if (Rules.Meals == GreedyMimicRules.MaximumMeals) BeginCombat();
@@ -189,14 +209,15 @@ namespace BossRush
         }
         private void OnHurt(DamageInfo damage)
         {
-            if (disposed || settled || damage.damageValue <= 0f || damage.fromCharacter == null || !damage.fromCharacter.IsMainCharacter) return;
+            if (coopReplica || disposed || settled || damage.damageValue <= 0f || damage.fromCharacter == null
+                || !(damage.fromCharacter.IsMainCharacter || BossRushCoop.IsPlayer(damage.fromCharacter))) return;
             // HealthSimpleBase 已完成暴击判定与扣血；事件的 damageValue 仍是原值，crit 才是本次实际结果。
             float dealt = damage.damageValue * (damage.crit != 0 ? damage.critDamageFactor : 1f);
             if (dealt <= 0f) return;
             if (!fighting) BeginCombat();
             if (attack == GreedyMimicAttack.Recovery && warningLeft > 0f) recoveryDamage += dealt;
         }
-        private void OnDead(DamageInfo damage) { if (!disposed && !settled) pendingDeath = true; }
+        private void OnDead(DamageInfo damage) { if (!coopReplica && !disposed && !settled) pendingDeath = true; }
 
         internal void Tick(float dt, CharacterMainControl player)
         {
@@ -464,7 +485,9 @@ namespace BossRush
             Vector3 p = player.transform.position;
             DamageInfo damage = new DamageInfo(null); damage.damageValue = amount; damage.damagePoint = p + Vector3.up;
             damage.damageNormal = Vector3.up; damage.isFromBuffOrEffect = true; damage.ignoreDifficulty = true;
-            damage.isExplosion = explosion; player.Health.Hurt(damage);
+            damage.isExplosion = explosion;
+            if (BossRushCoop.IsHost && player.mainDamageReceiver != null) player.mainDamageReceiver.Hurt(damage);
+            else player.Health.Hurt(damage);
         }
 
         private static float PlanarDistance(Vector3 a, Vector3 b)

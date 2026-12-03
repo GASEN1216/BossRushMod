@@ -48,6 +48,13 @@ namespace BossRush
         internal int Throws { get; private set; }
         internal bool WarningActive { get { return ring != null && ring.enabled; } }
 
+        internal TidegateCoopAttackState CaptureCoopAttack(int id)
+        {
+            if (!WarningActive) return null;
+            return new TidegateCoopAttackState { Actor = id, Position = mark, Radius = Radius,
+                Charge = Landed ? Mathf.Clamp01((Time.time - settled) / Fuse) : .1f, Tint = Orange };
+        }
+
         internal void Bind(CharacterMainControl c, AICharacterController controller, Skill_Grenade weapon, TidegateTide localTide, Func<bool> sessionValid)
         {
             owner = c; ai = controller; skill = weapon; nextCheck = Time.time + 4f;
@@ -59,7 +66,7 @@ namespace BossRush
             if (ring == null && grenade == null && Time.time < nextCheck) return;
             try
             {
-                var player = CharacterMainControl.Main;
+                var player = BossRushCoop.GetCombatTarget(transform.position);
                 if (owner == null || owner.Health == null || owner.Health.IsDead || player == null || player.Health == null ||
                     player.Health.IsDead || ai == null || skill == null || transform.parent == null ||
                     tide == null || valid == null || !valid())
@@ -126,7 +133,7 @@ namespace BossRush
             grenade.Launch(origin, skill.CalculateVelocity(origin, mark + Vector3.up * .12f, 6.5f),owner,false);
             // 锁的是脚边地面。原地站着的人不该靠身体碰撞把手雷磕成哑弹；伤害仍由官方爆炸检测结算。
             Collider shell = grenade.GetComponent<Collider>();
-            var player = CharacterMainControl.Main;
+            var player = BossRushCoop.GetCombatTarget(mark);
             if (shell != null && player != null)
             {
                 foreach (Collider body in player.GetComponentsInChildren<Collider>(false))

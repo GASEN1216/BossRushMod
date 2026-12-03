@@ -165,6 +165,14 @@ namespace BossRush
         {
             string reason;
             if (!CanEnter(owner, out reason)) { status(reason, true); return; }
+            if (BossRushCoop.IsConnected && SkyIslandCoopRuntime.Current != null)
+            { SkyIslandCoopRuntime.Current.Enter(status); return; }
+            EnterPrepared(owner, status);
+        }
+
+        internal static void EnterPrepared(ModBehaviour owner, Action<string, bool> status)
+        {
+            if (owner == null || owner.GetComponent<SkyIslandSession>() != null) return;
             SkyIslandSession session = owner.gameObject.AddComponent<SkyIslandSession>();
             session.host = owner;
             session.report = status;
@@ -175,6 +183,7 @@ namespace BossRush
         private void Subscribe()
         {
             if (subscribed) return;
+            SubscribeCoop();
             SceneLoader.onStartedLoadingScene += OnStartedLoading;
             SceneManager.sceneLoaded += OnSceneLoaded;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
@@ -186,6 +195,7 @@ namespace BossRush
             IEnumerator steps = Build();
             while (!closed)
             {
+                if (!IsCoopSessionScopeValid()) { Cleanup("coop_session_lost"); break; }
                 bool more;
                 object current;
                 try { more = steps.MoveNext(); current = more ? steps.Current : null; }
@@ -222,9 +232,14 @@ namespace BossRush
             content = SkyIslandContent.Load();
             story = new SkyIslandStoryService(); story.Open();
             story.RaidHeldCosts = true;
-            lease = new SkyIslandRaidLease();
-            lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
-            while (lease.StepPreparation()) yield return null;
+            if (!coopJoining)
+            {
+                lease = new SkyIslandRaidLease();
+                lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
+                while (lease.StepPreparation()) yield return null;
+            }
+            IEnumerator preparePeers = WaitForCoopScene("sky.prepare");
+            while (preparePeers.MoveNext()) yield return preparePeers.Current;
             loadStarted = true;
             lease.BeginLoad();
             float deadline = Time.realtimeSinceStartup + 120;
@@ -330,6 +345,8 @@ namespace BossRush
                 throw new InvalidOperationException(contractError);
             }
             lease.MarkInitialized();
+            IEnumerator readyPeers = WaitForCoopScene(SkyIslandSceneReferenceBridge.SceneId + ":sky.runtime");
+            while (readyPeers.MoveNext()) yield return readyPeers.Current;
             if (returnRequested)
             {
                 LevelManager.UnregisterWaitForInitialization(this);
@@ -346,10 +363,12 @@ namespace BossRush
             worldStory = new SkyIslandWorldStory(this, story, root);
             EntryStep("ambience", delegate { ambience = new SkyIslandAmbience(root); ambience.ApplyStory(story.Current); },
                 delegate { var failed = ambience; ambience = null; if (failed != null) failed.Dispose(); });
-            encounters = new SkyIslandEncounters(root, player, navigation.Mask, groundMask, content, IsSessionValid,
+            encounters = new SkyIslandEncounters(root, player, navigation.Mask, groundMask, content, IsWorldSessionValid,
                 EncounterWasSaved, OnEncounterCleared, Status, EncounterLabel, OnStormDefeated, host.GetBossHealthMultiplier);
-            patrols = new SkyIslandPatrols(root, player, navigation.Mask, groundMask, origin, content, IsSessionValid, delegate { return story.Current; });
-            raidSeed = unchecked(Environment.TickCount ^ (int)(Time.realtimeSinceStartup * 1000f));
+            // 巡守的钟庭门控与门本身同一口径（联机取全员旗标并集，单机就是 story.Current）。
+            patrols = new SkyIslandPatrols(root, player, navigation.Mask, groundMask, origin, content, IsWorldSessionValid, CoopGateStory);
+            raidSeed = BossRushCoop.IsConnected && SkyIslandCoopRuntime.Current != null ? SkyIslandCoopRuntime.Current.Seed
+                : unchecked(Environment.TickCount ^ (int)(Time.realtimeSinceStartup * 1000f));
             services = new SkyIslandServices(player, root, groundMask, raidSeed);
             // 撤离点的地面标识。半径就是 ExtractionRadius，圈内即判定内。
             // 纯表现层，单独持有 owner：画不出来不拖垮旅程，玩家仍可正常撤离。
@@ -369,9 +388,10 @@ namespace BossRush
                 extractionCountdown = new SkyIslandExtractionCountdown(root.transform, ExtractionHold);
             });
             // 搜刮点单独持有 owner：装配失败不拖垮旅程，玩家仍可正常走主线。
+            // 与遭遇 / 巡守同用世界有效性：房主阵亡后 TickCoopWorldWhileDead 仍要给活着的客人建箱（单机回落 IsSessionValid）。
             Safe("scavenging", delegate
             {
-                scavenging = new SkyIslandScavenging(root, player, groundMask, raidSeed, IsSessionValid,
+                scavenging = new SkyIslandScavenging(root, player, groundMask, raidSeed, IsWorldSessionValid,
                     Status, bounty.ReportScavenged);
             });
             EntryStep("residents", delegate { residents = new SkyIslandResidents(); residents.Start(root, navigation, IsSessionValid, worldStory.Talk); },
@@ -388,7 +408,7 @@ namespace BossRush
 
         public bool HasInitialized() { return navigationReady || closed; }
         private bool IsSessionValid()
-        { return this != null && !closed && ready && !returning && !deathPending && root != null && player != null && player == CharacterMainControl.Main && !SceneLoader.IsSceneLoading; }
+        { return IsCoopSessionScopeValid() && this != null && !closed && ready && !returning && !deathPending && root != null && player != null && player == CharacterMainControl.Main && !SceneLoader.IsSceneLoading; }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
@@ -548,26 +568,9 @@ namespace BossRush
             finally { if (clone != null) Destroy(clone, created != null ? 0.1f : 0f); if (this != null) spawning = false; }
         }
 
-        internal void VisitNextLandmark()
-        {
-            if (closed || !ready || landmarks.Count == 0)
-            { Status(WaitForReady, true); return; }
-            Transform landmark = landmarks[nextLandmark++ % landmarks.Count];
-            try { VerifyGround(landmark); }
-            catch (Exception e)
-            {
-                Debug.LogWarning("[SkyIsland] visit landmark failed: " + e);
-                Status(SkyIslandStoryRules.WithDetail(L10n.T("没能前往下一个地标：", "Could not move to the next landmark"), e.Message), true);
-                return;
-            }
-            safePosition = landmark.position + Vector3.up * 0.15f;
-            player.SetPosition(safePosition);
-            airborneSince = -1;
-            Status(L10n.T("场景巡览 · ", "Scene tour · ") + LandmarkLabel(landmark.name), false);
-        }
-
         internal bool CanChangeLighting { get { return !closed && ready && lighting != null; } }
         internal bool IsReady { get { return IsSessionValid(); } }
+        internal bool IsWorldReady { get { return IsWorldSessionValid(); } }
         internal string StorySummary
         { get { return story == null ? L10n.T("正在准备群岛记录", "Preparing archipelago records") : story.Summary; } }
         internal string LightingPresetName { get { return lighting == null ? L10n.T("晴昼", "Daylight") : lighting.PresetName; } }
@@ -662,8 +665,9 @@ namespace BossRush
             // 淡入淡出只吃 unscaled 时间：剧情面板把 timeScale 压到 0 时显隐过渡照常走完。
             if (hud != null) hud.Tick(Time.unscaledDeltaTime, HudSuppressed());
             SkyIslandFrameProfile.Mark(SkyIslandFrameSegment.Hud);
+            if (!IsCoopSessionScopeValid()) { Cleanup("coop_session_lost"); return; }
             if (returnRequested) { DispatchReturnIfReady(); return; }
-            if (!ready) return;
+            if (!ready) { if (IsWorldSessionValid()) TickCoopWorldWhileDead(); return; }
             try { if (worldStory != null) worldStory.Tick(); } catch (Exception e) { TickFault("world_story", e); }
             SkyIslandFrameProfile.Mark(SkyIslandFrameSegment.StoryRest);
             if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)
@@ -675,6 +679,7 @@ namespace BossRush
             { Close(true, "mode_changed"); return; }
             if (worldStory != null && worldStory.Visible)
             {
+                if (BossRushCoop.IsConnected) TickSubsystems();
                 airborneSince = -1;
                 // 与官方界面同口径：剧情面板开着时撤离读条冻结而不是清零。
                 // 读条走游戏时间，面板把 timeScale 压到 0，这里既不推进也不清零 extractionHeld。
@@ -804,18 +809,6 @@ namespace BossRush
             return chipsText;
         }
 
-        private static Transform Nearest(List<Transform> markers, Vector3 point)
-        {
-            Transform result = null;
-            float distance = float.MaxValue;
-            foreach (Transform marker in markers)
-            {
-                if (marker == null) continue;
-                float value = (marker.position - point).sqrMagnitude;
-                if (value < distance) { distance = value; result = marker; }
-            }
-            return result;
-        }
         // 地名与对手名（LandmarkLabel / RegionLabel / EncounterLabel）原样挪进了 SkyIslandSessionLabels.cs。
         private void OnStartedLoading(SceneLoadingContext context)
         {
@@ -916,6 +909,7 @@ namespace BossRush
         {
             if (closed) return;
             closed = true;
+            DisposeCoop();
             ready = false;
             StopAllCoroutines();
             ReleaseEntryPrewarm();
@@ -1065,6 +1059,7 @@ namespace BossRush
         {
             string reason;
             if (!CanBeginStoryChallenge(id, out reason)) return false;
+            if (BossRushCoop.IsClient) return RequestCoopChallenge(id);
             return encounters.BeginChallenge(id);
         }
 
@@ -1076,7 +1071,8 @@ namespace BossRush
         internal bool CanBeginStoryChallenge(string id, out string reason)
         {
             reason = null;
-            if (!IsSessionValid() || story == null || !story.CanWrite || encounters == null) return false;
+            if (!IsSessionValid() || story == null || !story.CanWrite || encounters == null
+                || BossRushCoop.IsConnected && coopCompletedChallenges.Contains(BossRushCoop.LocalPlayerId + ":" + BossRushCoop.LocalAssetId + ":" + id)) return false;
             // 「还差什么」的文案只取战败动作的 Describe（CanApply 的 blocker）：已经能打或已了结时为 null。下面三条门照旧逐条写明。
             SkyIslandStoryAction outcome;
             if (TryChallengeOutcome(id, out outcome)) SkyIslandStoryRules.CanApply(story.Current, outcome, out reason);
@@ -1124,6 +1120,7 @@ namespace BossRush
         }
         private void OnEncounterCleared(string id)
         {
+            if (CompleteCoopChallenge(id, true)) return;
             string message;
             if (id == "Zheling") story.TryApply(SkyIslandStoryAction.ZhelingDefeated, out message);
             else if (id == "BellKeeper") story.TryApply(SkyIslandStoryAction.BellKeeperDefeated, out message);
@@ -1147,7 +1144,7 @@ namespace BossRush
             if (closed || root == null) return;
             // 噬风·回响倒下只发回响遗存，不碰剧情旗标（SkyIslandSessionEcho）。
             if (SkyIslandStormEchoRules.IsEcho(id)) { OnStormEchoDefeated(position); return; }
-            if (story != null)
+            if (!CompleteCoopChallenge(id, false) && story != null)
             {
                 string message;
                 story.TryApply(SkyIslandStoryAction.StormSlain, out message);
@@ -1185,15 +1182,6 @@ namespace BossRush
             if (hud != null && ready && !returnRequested) hud.Caption(message, error);
             else if (report != null) report(message, error);
             if (error) Debug.LogWarning("[SkyIsland] " + message); else Debug.Log("[SkyIsland] " + message);
-        }
-        private static int FirstLayer(int mask)
-        {
-            for (int i = 0; i < 32; i++) if ((mask & (1 << i)) != 0) return i;
-            return -1;
-        }
-        private static void Safe(string step, Action action)
-        {
-            try { action(); } catch (Exception e) { Debug.LogWarning("[SkyIsland] cleanup " + step + ": " + e.Message); }
         }
     }
 }

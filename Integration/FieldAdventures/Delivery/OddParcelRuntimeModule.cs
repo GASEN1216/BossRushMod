@@ -37,11 +37,14 @@ namespace BossRush
         private float courierScanElapsed;
         private int courierScans;
         private Vector3 lastPlayerPosition;
+        private CoopGameplayChannel<OddParcelCoopState> coopNoise;
+        private sealed class OddParcelCoopState { }
         public override string ModuleName { get { return "OddParcel"; } }
 
         public override void OnAwake(ModBehaviour host)
         {
             owner = host;
+            coopNoise = new CoopGameplayChannel<OddParcelCoopState>("odd-parcel-noise", null, null, ExecuteCoopNoise);
 #if BOSSRUSH_DEV
             DevCurrent = this;
 #endif
@@ -56,6 +59,7 @@ namespace BossRush
         {
             try
             {
+                if (coopNoise != null) coopNoise.Tick(unscaledDeltaTime);
                 // 设置界面会暂停玩法更新；已经响起的 Unity 叫声仍须立即跟随官方音量。
                 if (parcelFx != null) parcelFx.SyncVoiceVolume();
                 Tick(deltaTime);
@@ -456,7 +460,39 @@ namespace BossRush
             }
         }
 
-        private static void MakeNoise(Vector3 position, float radius)
+        private void MakeNoise(Vector3 position, float radius)
+        {
+            if (BossRushCoop.IsClient)
+            {
+                if (coopNoise != null && BossRushCoop.HasBoundScene) coopNoise.Request("noise", (int)radius);
+                return;
+            }
+            EmitNoise(position, radius);
+        }
+
+        private readonly Dictionary<string, float> nextCoopNoise = new Dictionary<string, float>(StringComparer.Ordinal);
+        private string coopNoiseToken;
+
+        private void ExecuteCoopNoise(CoopGameplayCommand command)
+        {
+            if (command.Action != "noise" || (command.Value != 24 && command.Value != 30 && command.Value != 40)) return;
+            CharacterMainControl local;
+            Scene scene;
+            if (!FieldAdventureSupport.TryGetRaid(owner, out local, out scene, true)) return;
+            BossRushCoopPlayer courier = BossRushCoop.FindPlayer(command.PlayerId);
+            if (courier == null || !courier.IsAlive) return;
+            if (coopNoiseToken != BossRushCoop.SceneToken)
+            {
+                coopNoiseToken = BossRushCoop.SceneToken;
+                nextCoopNoise.Clear();
+            }
+            float next;
+            if (nextCoopNoise.TryGetValue(courier.Id, out next) && Time.time < next) return;
+            nextCoopNoise[courier.Id] = Time.time + 0.7f;
+            EmitNoise(courier.Character.transform.position, command.Value);
+        }
+
+        private static void EmitNoise(Vector3 position, float radius)
         {
             try
             {
@@ -556,6 +592,9 @@ namespace BossRush
 
         public override void OnDestroy()
         {
+            if (coopNoise != null) coopNoise.Dispose();
+            coopNoise = null;
+            nextCoopNoise.Clear();
             ClearWorld(); owner = null; raidOwner = null;
 #if BOSSRUSH_DEV
             if (DevCurrent == this) DevCurrent = null;

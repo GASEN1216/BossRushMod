@@ -175,6 +175,8 @@ def check(raw):
                   "ZombieModeUIHelper.ModalInputLeaseCount != 0", "session.DevLoot.CargoClaimed"):
         if token not in start_gate:
             errors.append("末班编组站演练开跑门缺少 " + token)
+    if not re.search(r"if\s*\(\s*BossRushCoop\.IsConnected\s*\)\s*\{[^{}]*return false;", start_gate):
+        errors.append("末班编组站演练开跑门必须拒绝联机真实局")
     sets = sum(len(re.findall(r"\b_lastShiftDrill\s*=\s*true\s*;", clean[rel])) for rel in (DRILL, CASES, EXECUTION, RUNNER))
     if sets != 1:
         errors.append("_lastShiftDrill 只许在演练入口置位一次（现在 %d 处）" % sets)
@@ -296,6 +298,7 @@ def main():
         (CASES, "yield return LastShiftDrillStand(session, poi.position, errors, poi.name);",
          "string skip; session.DevTeleport(poi.position, out skip);", "绕过安全站位直接搬主角"),
         (DRILL, "if (!_instance.CheckLastShiftStartGate(out reason)) return false;", "", "绕过开跑门"),
+        (DRILL, "if (BossRushCoop.IsConnected)", "if (!BossRushCoop.IsConnected)", "联机仍允许开跑"),
         (DRILL, "            if (!IsDedicatedCurrentSlot()) { reason = \"当前槽不是专用测试档，请回基地先点标记按钮\"; return false; }\n", "", "开跑门不看专用测试档"),
         (DRILL, "if (_lastShiftDrillBellRung) t.DevClearBell();", "", "还原不撤铃"),
         (DRILL, "if (_lastShiftDrillRestored) return;", "", "兜底不看还原跑过没有"),

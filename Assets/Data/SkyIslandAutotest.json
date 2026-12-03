@@ -240,6 +240,8 @@
       "actions": [
         "teleport:PlayerSpawn:0:0",
         "wait_quiet:6:true",
+        "clear_nearby:45:15",
+        "wait_quiet:10",
         "interact:pigeon",
         "wait_panel:4",
         "shot:pigeon_letter:ui",

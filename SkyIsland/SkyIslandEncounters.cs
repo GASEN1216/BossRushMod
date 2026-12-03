@@ -11,15 +11,16 @@ namespace BossRush
     ///
     /// 刷新口径（2026-09-09 可玩性复审后定）：
     /// - **自动组按出击刷新**：每次进岛都会重新生成，出击图应当每趟都有风险。
-    /// - **手动组一次性**：折翎 / 钟守 / 噬风是具名剧情对手，存档事实一旦记下就不再出现。
+    /// - **手动组每人一次**：单机沿本人存档；联机结局只记发起者，同趟其它同行仍可发起完整挑战。
     /// - 两者共用同一份持久 `clearedEncounters`；它对自动组只作为**剧情装置的前置证据**
     ///   （修风标 / 修星灯 / 校准观星镜），不再用于抑制生成。
     /// </summary>
-    internal sealed class SkyIslandEncounters : IDisposable
+    internal sealed partial class SkyIslandEncounters : IDisposable
     {
         private sealed class Encounter
         {
             internal string Id;
+            internal string ChallengePlayer, ChallengeAsset, ChallengeRequest;
             internal Transform Marker;
             internal int Count;
             internal SkyIslandEncounterDefinition Definition;
@@ -201,13 +202,6 @@ namespace BossRush
             }
         }
 
-        /// <summary>
-        /// 指定点周围是否还有活着的敌人。给「战斗中不许开剧情面板」的门用。
-        ///
-        /// 刻意**不**复用 <see cref="HasLivingEnemies"/>：那是全图口径，玩家把一组敌人丢在
-        /// 岛的另一头就会让全岛剧情交互永久不可用。按半径判定既能挡住「开面板当暂停键」，
-        /// 又不会因为远处的残敌把主线卡死。活体上限 12，每次遍历开销可忽略。
-        /// </summary>
         /// <summary>自动组错峰半径（米）：这个范围内已有别的组在打，新组先不刷。</summary>
         internal const float StaggerRange = 45f;
 
@@ -223,6 +217,9 @@ namespace BossRush
             return false;
         }
 
+        /// <summary>
+        /// 指定点周围是否还有活着的敌人。剧情交互和巡守激活按半径判断，远处的残敌不会卡住当前区域。
+        /// </summary>
         internal bool HasLivingEnemiesWithin(Vector3 point, float radius)
         {
             if (closed) return false;
@@ -282,9 +279,13 @@ namespace BossRush
 
         internal bool BeginChallenge(string id)
         {
+            if (!BossRushCoop.HasWorldAuthority) return false;
             string reason;
             if (!CanBeginChallenge(id, out reason)) return false;
-            Spawn(Find(id));
+            Encounter target = Find(id);
+            if (BossRushCoop.IsConnected) return BeginRemoteChallenge(id, player.transform.position,
+                BossRushCoop.LocalPlayerId, BossRushCoop.LocalAssetId, Guid.NewGuid().ToString("N"));
+            Spawn(target);
             return true;
         }
 
@@ -299,8 +300,8 @@ namespace BossRush
             reason = null;
             if (closed || !valid()) return false;
             Encounter encounter = Find(id);
-            if (encounter == null || !encounter.Manual || encounter.Cleared || completed(id)) return false;
-            if (encounter.Started)
+            if (encounter == null || !encounter.Manual || (!BossRushCoop.IsConnected && encounter.Cleared) || completed(id)) return false;
+            if (encounter.Started && !encounter.Cleared)
             {
                 reason = L10n.T("这一场已经打起来了。", "This fight has already begun.");
                 return false;
@@ -320,6 +321,7 @@ namespace BossRush
 
         internal void Tick()
         {
+            if (!BossRushCoop.HasWorldAuthority) return;
             // 节流排在委托之前：这一路每帧都进，而 0.25 秒的门 60 帧里挡掉 14/15，
             // 先判两个字段就不用每帧再走一次 IsSessionValid 委托（R-9「节流判断提前」）。
             // 顺序可换是因为 valid() 是纯查询（SkyIslandSession.IsSessionValid 只读状态）。
@@ -339,7 +341,7 @@ namespace BossRush
                 // 而 39 个搜刮点每趟重刷，这张图就退化成无风险刷宝台。
                 // 剧情前置（D/D_02 修风标、G/G_02 修星灯、S4 校准观星镜）读的仍是同一份持久事实，
                 // 一次达成永久有效，重刷的敌群不会把已完成的装置重新锁上。
-                if (!encounter.Started && encounter.Manual && completed(encounter.Id)) { encounter.Cleared = true; continue; }
+                if (!BossRushCoop.IsConnected && !encounter.Started && encounter.Manual && completed(encounter.Id)) { encounter.Cleared = true; continue; }
                 if (!encounter.Started) continue;
                 foreach (SkyIslandEnemyRecord actor in encounter.Actors)
                 {
@@ -352,7 +354,7 @@ namespace BossRush
                     {
                         cleared(encounter.Id);
                         // 委托可能因写屏障/暂时失败未接受；保持物理清场事实并重复投递，不能重生敌群。
-                        if (completed(encounter.Id))
+                        if (completed(encounter.Id) || BossRushCoop.IsConnected)
                         {
                             encounter.Cleared = true;
                             report(L10n.T("航路已清理 · ", "Lane cleared · ") + describe(encounter.Id), false);
@@ -379,7 +381,8 @@ namespace BossRush
                 if ((encounter.Manual && !encounter.Started) || (encounter.Cleared && !NightLeadDue(encounter)) || Time.time < encounter.RetryAt) continue;
                 int missing = CountMissing(encounter);
                 if (missing == 0 || active + missing > MaxActiveActors) continue;
-                if ((player.transform.position - encounter.Marker.position).sqrMagnitude > AutoSpawnRange * AutoSpawnRange) continue;
+                CharacterMainControl nearby = BossRushCoop.GetCombatTarget(encounter.Marker.position) ?? player;
+                if ((nearby.transform.position - encounter.Marker.position).sqrMagnitude > AutoSpawnRange * AutoSpawnRange) continue;
                 // 一处只打一组：附近还有别的组活着就先等它（E_03 与噬风相距 21 m、K 中继平台两两相近，原先会一起压上来）。
                 if (OtherGroupAliveNear(encounter, StaggerRange)) continue;
                 Spawn(encounter);
@@ -460,6 +463,7 @@ namespace BossRush
 
         private async void Spawn(Encounter encounter)
         {
+            if (!BossRushCoop.HasWorldAuthority) return;
             encounter.Started = encounter.Spawning = true;
             try
             {
@@ -520,6 +524,7 @@ namespace BossRush
                             || created.GetComponent<SkyIslandBossVoice>() != null;
                         life.Bind(created, actor);
                         actor.Life = life;
+                        if (BossRushCoop.IsConnected) BossRushCoop.RequestAiRegistration(created);
                         encounter.SpawnFailures = 0;
                         retained = true;
                     }
@@ -714,6 +719,7 @@ namespace BossRush
             closed = true;
             if (chatter != null) chatter.Clear();
             if (bossContext != null) bossContext.Bark = null;
+            if (!BossRushCoop.HasWorldAuthority) return;
             foreach (Encounter encounter in encounters)
                 foreach (SkyIslandEnemyRecord actor in encounter.Actors)
                     if (actor.Life != null) { actor.Life.gameObject.SetActive(false); UnityEngine.Object.Destroy(actor.Life.gameObject); }

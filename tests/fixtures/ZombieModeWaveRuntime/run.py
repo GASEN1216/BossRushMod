@@ -2,7 +2,7 @@
 from pathlib import Path
 import hashlib
 import json
-import subprocess
+import sys
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -35,6 +35,7 @@ def main():
     waves = read("ZombieMode/ZombieModeRuntimeModule_WaveController.cs")
     extraction = read("ZombieMode/ZombieModeRuntimeModule_Extraction.cs")
     runtime = read("ZombieMode/ZombieModeRuntimeModule.cs")
+    coop = read("ZombieMode/ZombieModeRuntimeModule_Coop.cs")
     sweep = read("ZombieMode/ZombieModeRuntimeModule_BossSilentDeathSweep.cs")
     source ="using System; using System.Collections; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.UI; using Cysharp.Threading.Tasks;\nnamespace BossRush {\n"
     for name in ("ZombieModeLifecyclePhase", "ZombieModeCombatPhase", "ZombieModeEnemyKind", "ZombieModeRunOnlyObjectKind"):
@@ -84,6 +85,14 @@ def main():
     ):
         source += member(extraction, signature) + "\n"
     source += member(runtime, "internal bool IsZombieModeRunValid(") + "\n"
+    coop_fields = [line.strip() for line in coop.splitlines()
+                   if line.strip().startswith(("private bool coopZombieLeaseCaptured", "private bool coopZombieLeaseRevoked",
+                                               "private string coopZombieLeaseRoom;", "private string coopZombieLocalAsset;"))]
+    assert len(coop_fields) == 4, coop_fields
+    source += "\n".join(coop_fields) + "\n"
+    for signature in ("private void CaptureCoopZombieRunLease(", "private bool IsCoopZombieRunLeaseCurrent(",
+                      "private bool IsCoopZombieLocalAssetCurrent("):
+        source += member(coop, signature) + "\n"
     # Boss 波死亡兜底（2026-11-06）：字段与两个方法逐字取自生产文件。
     sweep_fields = [line.strip() for line in sweep.splitlines()
                     if line.strip().startswith("private float zombieModeBossSilentDeathSweepNextTime;")]
@@ -95,14 +104,18 @@ def main():
     generated = OUT / "Production.cs"
     generated.write_text(source, encoding="utf-8")
     (OUT / "production-sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
-    sources = (generated, HERE / "Program.cs", HERE / "Stubs.cs")
+    sources = (generated, HERE / "Program.cs", HERE / "Stubs.cs", HERE.parent / "CoopOfflineStubs.cs")
     includes = "".join('<Compile Include="' + escape(str(path), {'"': '&quot;'}) + '" />' for path in sources)
     project = OUT / "Regression.csproj"
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
                        '<TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion>'
                        '<EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649</NoWarn>'
                        '</PropertyGroup><ItemGroup>' + includes + '</ItemGroup></Project>', encoding="utf-8")
-    return subprocess.call(["dotnet", "run", "--project", str(project), "--configuration", "Release"], cwd=ROOT)
+    sys.path.insert(0, str(ROOT / "tools"))
+    from run_runtime_regressions import run_project_fixture
+    code, output = run_project_fixture(project, OUT / "runs", ROOT)
+    print(output)
+    return code
 
 
 if __name__ == "__main__":

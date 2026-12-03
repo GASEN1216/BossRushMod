@@ -143,3 +143,5 @@ internal struct AISound
     internal SoundTypes soundType;
     internal CharacterMainControl fromCharacter;
 }
+
+namespace BossRush { internal static class BossRushCoop { internal static bool IsPlayer(CharacterMainControl c) { return c != null && c.Team == Teams.player; } } }

@@ -61,6 +61,12 @@ public class CharacterMainControl : Component
 }
 namespace BossRush
 {
+    internal static class BossRushCoop
+    {
+        internal static bool IsHost;
+        internal static CharacterMainControl Nearby;
+        internal static CharacterMainControl GetCombatTarget(Vector3 origin) { return Nearby; }
+    }
     internal static class TidegateRaidScene { public static bool IsActiveScene=true; }
     internal static class BossRushUI { public static bool Paused; public static bool IsGamePaused(){return Paused;} }
     internal static class SpawnedEnemyActivationHelper { public static void ReleaseFromPlayerDistanceSleep(CharacterMainControl c){c.Released++;} }
@@ -122,6 +128,15 @@ internal static class Program
         signal.transform.position=Vector3.zero;owner.DevActivityFrozen=true;owner.Run();Check(!signal.gameObject.activeSelf,"ablation frozen");owner.DevActivityFrozen=false;
         BossRushUI.Paused=true;owner.Run();Check(!signal.gameObject.activeSelf,"paused does not activate");BossRushUI.Paused=false;owner.Run();Check(signal.gameObject.activeSelf,"resumes after pause");
         owner.Clear();Check(owner.Sleeping==0,"cleanup clears ownership");
+
+        var group = new TidegateEnemies(); var besideGuest = group.Add(90);
+        BossRushCoop.IsHost = true;
+        BossRushCoop.Nearby = new CharacterMainControl();
+        BossRushCoop.Nearby.transform.position = new Vector3(95, 0, 0);
+        group.Run(); Check(besideGuest.gameObject.activeSelf, "host keeps an enemy near a guest awake");
+        BossRushCoop.Nearby.transform.position = Vector3.zero;
+        group.Run(); Check(!besideGuest.gameObject.activeSelf, "host suspends enemy after every player leaves");
+        BossRushCoop.IsHost = false;
 
         var player=new CharacterMainControl{Swimming=true};CharacterMainControl.Main=player;bool result;
         Check(!Start(player,player.dashAction,out result)&&!result,"swimming refuses dash before original");

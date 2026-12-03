@@ -109,9 +109,14 @@ def target_scene_readiness(module, models, run_project_fixture):
     generated += member(ROOT / "ZombieMode/ZombieModeTuning.cs", "public static class ZombieModePhaseGuards")
     generated += "\ninternal sealed partial class ZombieModeRuntimeModule {\n"
     source = module.read_text(encoding="utf-8-sig")
-    for field in ["private ModBehaviour owner;", "private ZombieModeRunState runState;", "private ZombieModeEntryTransaction entryTransaction;", "private Dictionary<string, int[]> rewardCandidateCache;", "private List<int> rewardCandidateScratch;", "private HashSet<int> opaqueFilterLogIds;", "private bool pendingEntry;", "private int entryAttemptId;", "private static int nextRunId;", "private const int InitialPurificationPoints = 0;"]:
+    for field in ["private ModBehaviour owner;", "private ZombieModeRunState runState;", "private ZombieModeEntryTransaction entryTransaction;", "private Dictionary<string, int[]> rewardCandidateCache;", "private List<int> rewardCandidateScratch;", "private HashSet<int> opaqueFilterLogIds;", "private bool pendingEntry;", "private int entryAttemptId;", "private static int nextRunId;"]:
         assert source.count(field) == 1, field
         generated += field + "\n"
+    inventory = ROOT / "ZombieMode/ZombieModeRuntimeModule_InventoryTransfer.cs"
+    points_field = "private const int InitialPurificationPoints = 0;"
+    assert inventory.read_text(encoding="utf-8-sig").count(points_field) == 1
+    HASHES[str(inventory.relative_to(ROOT))] = hashlib.sha256(inventory.read_bytes()).hexdigest()
+    generated += points_field + "\n"
     generated += "\n".join(member(module, signature) for signature in [
         "internal void AdoptHostState(", "internal bool TryBeginMapSelectionShell()",
         "internal void CancelMapSelectionShell()", "internal bool IsZombieModeStartupInProgress()",
@@ -124,7 +129,7 @@ def target_scene_readiness(module, models, run_project_fixture):
         "private static bool IsOfficialLevelSafeToLeaveForZombieMode()",
         "private System.Collections.IEnumerator LoadBaseSceneAfterOfficialLevelInitialized()",
     ])
-    # 入场等待与身份核对在 2026-10-24 原样拆到同一 partial 的 _TargetSceneEntry.cs（大文件预算）。
+    # 入场等待与身份核对由 _TargetSceneEntry.cs 提供，包含联机入场序列和房间租约检查。
     target_entry = ROOT / "ZombieMode/ZombieModeRuntimeModule_TargetSceneEntry.cs"
     generated += "\n" + "\n".join(member(target_entry, signature) for signature in [
         "internal System.Collections.IEnumerator WaitForZombieModeTargetSceneActiveThenInitialize(",

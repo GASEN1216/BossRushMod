@@ -10,6 +10,7 @@ public sealed class CharacterMainControl : MonoBehaviour
     public bool Dashing;
     public Teams Team { get { return Teams.player; } }
     public Health Health;
+    public DamageReceiver mainDamageReceiver;
     public void AddBuff(Duckov.Buffs.Buff buff, CharacterMainControl source, int value) { }
 }
 public sealed class FieldVisualCharacterModel { public void SyncHiddenToMainCharacter() { } }

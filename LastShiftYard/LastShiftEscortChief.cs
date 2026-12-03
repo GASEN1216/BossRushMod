@@ -46,6 +46,7 @@ namespace BossRush
         private Func<bool> valid;
         private Func<int> spare;
         private Action defeated;
+        private string travelId;
         private RaidHalfCover.GroundProbe ground;
         private LastShiftChiefFx fx;
         private bool subscribed, settled, raged, planted, laneFired;
@@ -60,6 +61,36 @@ namespace BossRush
         private readonly bool[] capBlown = new bool[LastShiftChiefFx.CapCount];
         private readonly LineRenderer[] capRing = new LineRenderer[LastShiftChiefFx.CapCount];
 
+        [Serializable]
+        internal sealed class CoopState
+        {
+            public int Ai, Move;
+            public bool Raged;
+            public float Age, Warning, Fuse;
+            public Vector3 Origin;
+            public Vector3[] Directions, CapFrom, CapTo;
+            public float[] Lengths;
+        }
+
+        internal CoopState CaptureCoopState()
+        {
+            int aiId = BossRushCoop.GetAiId(boss);
+            if (aiId == 0 || boss == null || boss.Health == null || boss.Health.IsDead) return null;
+            var state = new CoopState { Ai = aiId, Move = (int)move, Raged = raged, Age = Mathf.Max(0f, Time.time - moveStart),
+                Warning = laneWarn, Fuse = capFuse, Origin = laneOrigin };
+            if (move == Move.Lane)
+            {
+                state.Directions = new Vector3[lanes]; state.Lengths = new float[lanes];
+                Array.Copy(laneDir, state.Directions, lanes); Array.Copy(laneShown, state.Lengths, lanes);
+            }
+            if (move == Move.Caps)
+            {
+                state.CapFrom = new Vector3[caps]; state.CapTo = new Vector3[caps];
+                Array.Copy(capFrom, state.CapFrom, caps); Array.Copy(capTo, state.CapTo, caps);
+            }
+            return state;
+        }
+
         internal static void Tune(CharacterRandomPreset clone)
         {
             clone.health = BossHealth; clone.forceTracePlayerDistance = 0f;
@@ -71,10 +102,11 @@ namespace BossRush
         /// <param name="pickSpare">玩家已带着钢印时换成的押运私货（返回 TypeID，0 表示不可用就照旧给钢印）。</param>
         /// <param name="groundAt">本图地面查询（响墩落点贴地）。</param>
         internal void Bind(CharacterMainControl character, AICharacterController controller, bool fromTrain,
-            Func<bool> sessionValid, Func<int> pickSpare, Action onDefeated, RaidHalfCover.GroundProbe groundAt)
+            Func<bool> sessionValid, Func<int> pickSpare, Action onDefeated, RaidHalfCover.GroundProbe groundAt, string travelId)
         {
             if (subscribed) return;
             boss = character; ai = controller; valid = sessionValid; spare = pickSpare; defeated = onDefeated; ground = groundAt;
+            this.travelId = travelId;
             path = character.GetComponentInChildren<AI_PathControl>(true);
             fx = new LastShiftChiefFx(transform.parent, transform, character.characterModel != null ? character.characterModel.transform : transform);
             cooldown = Time.time + (fromTrain ? 4f : 1f);
@@ -88,7 +120,10 @@ namespace BossRush
             if (move == Move.None && now < nextThink) return;
             try
             {
-                CharacterMainControl player = CharacterMainControl.Main;
+                CharacterMainControl player = BossRushCoop.GetCombatTarget(transform.position);
+                if (BossRushCoop.IsHost && ai != null && ai.searchedEnemy != null)
+                    foreach (BossRushCoopPlayer peer in BossRushCoop.Players)
+                        if (peer.IsAlive && peer.Character.mainDamageReceiver == ai.searchedEnemy) { player = peer.Character; break; }
                 if (boss == null || boss.Health == null || boss.Health.IsDead || player == null || player.Health == null || player.Health.IsDead
                     || ai == null || valid == null || !valid()) { Stop(now); nextThink = now + .3f; return; }
                 Vector3 to = player.transform.position - transform.position;
@@ -185,13 +220,23 @@ namespace BossRush
                 {
                     nextTick = now + LaneTick;
                     // 判定画到哪里就打到哪里：带内（截断之前）且两人胸口之间没有墙层（含进站车厢）。
-                    Vector3 feet = player.transform.position;
-                    for (int i = 0; i < lanes; i++)
-                        if (InLane(laneOrigin, laneDir[i], laneShown[i] + .5f, LaneHalfWidth, feet) && !Blocked(Chest(laneOrigin), Chest(feet)))
-                        { Hit(player, laneDir[i]); break; }
+                    if (BossRushCoop.IsHost)
+                    {
+                        foreach (BossRushCoopPlayer peer in BossRushCoop.Players)
+                            if (peer.IsAlive) HitInLane(peer.Character);
+                    }
+                    else HitInLane(player);
                 }
             }
             if (age >= warn + LaneVolley) End(now);
+        }
+
+        private void HitInLane(CharacterMainControl player)
+        {
+            Vector3 feet = player.transform.position;
+            for (int i = 0; i < lanes; i++)
+                if (InLane(laneOrigin, laneDir[i], laneShown[i] + .5f, LaneHalfWidth, feet) && !Blocked(Chest(laneOrigin), Chest(feet)))
+                { Hit(player, laneDir[i]); break; }
         }
 
         /// <summary>每条带画到第一处墙层（车厢、墙、掩体）为止：列车开进来，带子当场被车身截短。</summary>
@@ -226,7 +271,12 @@ namespace BossRush
             damage.fromWeaponItemID = 0;
             damage.damagePoint = player.transform.position + Vector3.up;
             damage.damageNormal = -direction;
-            player.Health.Hurt(damage);
+            if (BossRushCoop.IsHost && player != CharacterMainControl.Main)
+            {
+                // 原生转发挂在 DamageReceiver.Hurt，直接打远端代理 Health 不会发到它的持有端。
+                if (player.mainDamageReceiver != null) player.mainDamageReceiver.Hurt(damage);
+            }
+            else player.Health.Hurt(damage);
         }
 
         // ---------------- 响墩 ----------------
@@ -412,6 +462,8 @@ namespace BossRush
                 var inventory = boss.CharacterItem != null ? boss.CharacterItem.Inventory : null;
                 if (inventory == null || ItemAssetsCollection.GetPrefab(typeId) == null) throw new InvalidOperationException("尸体库存或掉落预制件不可用");
                 item = ItemAssetsCollection.InstantiateSync(typeId);
+                if (item != null && item.TypeID == BossRushItemIds.LastShiftStamp && !string.IsNullOrEmpty(travelId))
+                    item.SetString(LastShiftSession.StampTravelKey, travelId);
                 if (item == null || item.TypeID != typeId || !InteractableLootboxInventoryHelper.TryAddExtraItem(inventory, item))
                     throw new InvalidOperationException("专属掉落未进入尸体库存");
                 item = null;

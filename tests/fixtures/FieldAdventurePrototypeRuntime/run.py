@@ -38,7 +38,7 @@ def run(root=ROOT, output_root=None):
               for p in (RUNTIME, RULES, OFFICIAL)}
     runtime = (root / RUNTIME).read_text(encoding="utf-8-sig")
     methods = [member(runtime, signature) for signature in (
-        "private bool IsHeld()", "private void OnShot(",
+        "private bool IsHeld()", "private void OnShot(", "private void ExecuteShot(", "private void BeginRecoil(",
         "private static Vector3 ResolveShotDirection(", "private void TraceBlast(",
         "private void TickRecoil(",
     )]

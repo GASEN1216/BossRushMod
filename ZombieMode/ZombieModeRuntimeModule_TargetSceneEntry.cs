@@ -11,12 +11,13 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
-    // 目标地图入场等待：从 ZombieModeRuntimeModule.cs 原样拆出（LargeFileBudgetGuard 1200 行上限），行为逐字不变。
+    // 目标地图入场等待由本轮入场事务和联机房间租约共同约束。
     internal sealed partial class ZombieModeRuntimeModule
     {
         internal System.Collections.IEnumerator WaitForZombieModeTargetSceneActiveThenInitialize(Scene scene, Vector3? customPos)
         {
             int expectedEntryAttemptId = entryAttemptId;
+            int expectedCoopEntrySequence = coopZombieEntrySequence;
             ZombieModeRunState expectedRunState = runState;
             ZombieModeEntryTransaction expectedTransaction = entryTransaction;
             ModBehaviour expectedOwner = owner;
@@ -28,7 +29,7 @@ namespace BossRush
 
             while (elapsed < maxWait)
             {
-                if (!IsZombieModeTargetSceneEntryCurrent(expectedEntryAttemptId, expectedRunState,
+                if (!IsZombieModeTargetSceneEntryCurrent(expectedEntryAttemptId, expectedCoopEntrySequence, expectedRunState,
                     expectedTransaction, expectedOwner, expectedRunId, scene.name))
                 {
                     yield break;
@@ -64,7 +65,7 @@ namespace BossRush
                 elapsed += interval;
             }
 
-            if (!IsZombieModeTargetSceneEntryCurrent(expectedEntryAttemptId, expectedRunState,
+            if (!IsZombieModeTargetSceneEntryCurrent(expectedEntryAttemptId, expectedCoopEntrySequence, expectedRunState,
                 expectedTransaction, expectedOwner, expectedRunId, scene.name))
             {
                 yield break;
@@ -75,7 +76,7 @@ namespace BossRush
             bool finalSceneLoaderDone = owner.ReadSceneLoaderDoneWithWarningForRuntimeModule("ZombieModeTargetSceneInitialize");
             bool finalLevelInited = owner.ReadLevelInitedWithWarningForRuntimeModule("ZombieModeTargetSceneInitialize");
             bool finalLevelAfterInit = IsOfficialLevelAfterInitForZombieMode();
-            if (!IsZombieModeTargetSceneEntryCurrent(expectedEntryAttemptId, expectedRunState,
+            if (!IsZombieModeTargetSceneEntryCurrent(expectedEntryAttemptId, expectedCoopEntrySequence, expectedRunState,
                 expectedTransaction, expectedOwner, expectedRunId, scene.name))
             {
                 yield break;
@@ -115,12 +116,14 @@ namespace BossRush
             ModBehaviour.DevLog("[ZombieMode] 已进入目标地图: " + scene.name + "，等待初始流派选择");
         }
 
-        private bool IsZombieModeTargetSceneEntryCurrent(int expectedEntryAttemptId, ZombieModeRunState expectedRunState,
-            ZombieModeEntryTransaction expectedTransaction, ModBehaviour expectedOwner, int expectedRunId, string targetSceneName)
+        private bool IsZombieModeTargetSceneEntryCurrent(int expectedEntryAttemptId, int expectedCoopEntrySequence,
+            ZombieModeRunState expectedRunState, ZombieModeEntryTransaction expectedTransaction, ModBehaviour expectedOwner,
+            int expectedRunId, string targetSceneName)
         {
             // 旧等待只能结束自身，不能清掉新一轮入场的待处理标记、资源或运行状态。
             return owner != null && ReferenceEquals(owner, expectedOwner) &&
-                   entryAttemptId == expectedEntryAttemptId && ReferenceEquals(runState, expectedRunState) &&
+                   entryAttemptId == expectedEntryAttemptId && coopZombieEntrySequence == expectedCoopEntrySequence &&
+                   IsCoopZombieRunLeaseCurrent() && ReferenceEquals(runState, expectedRunState) &&
                    ReferenceEquals(entryTransaction, expectedTransaction) && runState != null &&
                    runState.RunId == expectedRunId && !runState.IsCleaningUp && pendingEntry &&
                    runState.LifecyclePhase == ZombieModeLifecyclePhase.LoadingMap &&

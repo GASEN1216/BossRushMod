@@ -46,7 +46,8 @@ def main():
     runtime = read('Integration/NewWeapons/Common/NewWeaponRuntime.cs')
     forge = read('Integration/AffixForge/AffixForgeSystem.cs')
     data = read('Integration/AffixForge/AffixItemData.cs')
-    action = member(read('Integration/NewWeapons/SummonStaff/SummonStaffAction.cs'), 'public class SummonStaffAction')
+    staff = read('Integration/NewWeapons/SummonStaff/SummonStaffAction.cs')
+    action = member(staff, 'public class SummonStaffAction')
     manager = read('Integration/NewWeapons/SummonStaff/SummonStaffManager.cs')
     generated = 'using System; using System.Collections.Generic; using ItemStatsSystem; using UnityEngine;\nnamespace BossRush {\n'
     generated += 'static class NewWeaponRuntime {\n' + member(runtime, 'internal static void RegisterRuntimeConfigs(') + '\n}\n'
@@ -65,15 +66,32 @@ def main():
                       'public static bool RestoreRuntimeState(', 'public static bool NeedsMeleeRuntimeConfig('):
         generated += member(restore, signature) + '\n'
     generated += '} partial class SummonStaffAction {\n'
+    # Keep the actual action-owned generation field in its owning class. The
+    # ally lifetime below must compile without inheriting this action state.
+    import re
+    generated += re.search(r'private int coopSummonAttempt;', action).group(0) + '\n'
+    generated += re.search(r'private bool coopSummonRejected;', action).group(0) + '\n'
     for signature in ('protected override bool OnAbilityStart(', 'protected override void OnAbilityUpdate(',
                       'protected override void OnAbilityStop(', 'internal void CancelPendingSummons(',
-                      'private void OnDestroy(', 'private bool IsRequestValid('):
+                      'private void OnDestroy(', 'private void OnCoopSummonResult(', 'private bool IsRequestValid('):
         generated += member(action, signature) + '\n'
     generated += '} partial class SummonStaffManager {\n'
     for signature in ('private void CancelPreparation(', 'private void OnHoldItemChanged('):
         generated += member(manager, signature) + '\n'
+    generated += '} partial class SummonStaffAllyLifetime {\n'
+    generated += member(member(staff, 'internal sealed class SummonStaffAllyLifetime'), 'private void OnDestroy(') + '\n'
     generated += '} partial class FrostmourneAction {\n'
     frost = read('Integration/Frostmourne/FrostmourneAction.cs')
+    frost_coop = read('Integration/Frostmourne/FrostmourneAction_Coop.cs')
+    for source, fields in (
+        (frost, ('private int coopSummonAttempt;', 'private bool coopSummonRejected;')),
+        (frost_coop, ('private CharacterMainControl coopOwner;', 'private string coopRun;',
+                     'private int coopScene;', 'private string coopAsset, coopToken;')),
+    ):
+        for field in fields:
+            assert source.count(field) == 1, field
+            generated += field + '\n'
+    generated += member(frost_coop, 'private void OnCoopSummonResult(') + '\n'
     for signature in ('protected override bool OnAbilityStart(', 'protected override void OnAbilityUpdate(',
                       'protected override void OnAbilityStop(', 'internal void CancelPendingSummons(',
                       'private void OnDestroy(', 'private bool IsSpawnRequestStillValid('):
@@ -87,6 +105,7 @@ def main():
     extracted.write_text(generated, encoding='utf-8')
     sources = [extracted, HERE / 'Program.cs', HERE / 'Stubs.cs',
                ROOT / 'Config/ConfigItemIds.cs',
+               ROOT / 'Integration/Frostmourne/FrostmourneIds.cs',
                ROOT / 'Integration/NewWeapons/AstralStaff/AstralStaffConfig.cs',
                ROOT / 'Integration/NewWeapons/Common/NewWeaponIds.cs',
                ROOT / 'Integration/NewWeapons/Common/NewWeaponItemAttributes.cs']

@@ -54,12 +54,60 @@ namespace BossRush
 
         internal static bool Consume(Item item, CharacterMainControl player, int slot, GreedyMimicFood food, Action applyMeal)
         {
-            Inventory pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
-            if (!Eligible(item, pack, slot, food)) return false;
-            int original = item.Stackable ? item.StackCount : 1;
-            int take = GreedyMimicRules.Cost(food);
-            bool touched = false;
+            MealReservation reservation;
+            if (!MealReservation.TryCreate(item, player, slot, food, out reservation)) return false;
+            using (reservation)
             try
+            {
+                // 新接收体与可见成长完成后才销毁足额原件；建模失败可归还同一个原件。
+                if (applyMeal == null) throw new InvalidOperationException("投喂成长回调缺失");
+                applyMeal();
+                reservation.Commit();
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[GreedyMimic] 投喂失败，归还原件: " + e.Message);
+                return false;
+            }
+        }
+
+        internal sealed class MealReservation : IDisposable
+        {
+            private readonly Item item;
+            private readonly CharacterMainControl player;
+            private readonly Inventory pack;
+            private readonly int slot, original, take;
+            private bool touched, settled;
+
+            private MealReservation(Item item, CharacterMainControl player, Inventory pack, int slot, int take)
+            {
+                this.item = item; this.player = player; this.pack = pack; this.slot = slot; this.take = take;
+                original = item.Stackable ? item.StackCount : 1;
+            }
+
+            internal static bool TryCreate(Item item, CharacterMainControl player, int slot, GreedyMimicFood food,
+                out MealReservation reservation)
+            {
+                reservation = null;
+                Inventory pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+                if (!Eligible(item, pack, slot, food)) return false;
+                var candidate = new MealReservation(item, player, pack, slot, GreedyMimicRules.Cost(food));
+                try
+                {
+                    candidate.Reserve();
+                    reservation = candidate;
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    candidate.Dispose();
+                    Debug.LogWarning("[GreedyMimic] 投喂预留失败: " + e.Message);
+                    return false;
+                }
+            }
+
+            private void Reserve()
             {
                 touched = true;
                 if (take < original)
@@ -74,31 +122,28 @@ namespace BossRush
                     catch (Exception) { if (pack.Content.Contains(item) || SkyIslandInventoryTransaction.HasOwner(item)) throw; }
                     if (pack.Content.Contains(item) || SkyIslandInventoryTransaction.HasOwner(item)) throw new InvalidOperationException("投喂原件未取出");
                 }
-                // 新接收体与可见成长完成后才销毁足额原件；建模失败可归还同一个原件。
-                if (applyMeal == null) throw new InvalidOperationException("投喂成长回调缺失");
-                applyMeal();
-                if (take == original) SkyIslandInventoryTransaction.DestroyUnowned(item);
-                return true;
             }
-            catch (Exception e)
+
+            internal void Commit()
             {
-                Debug.LogWarning("[GreedyMimic] 投喂失败，归还原件: " + e.Message);
+                if (settled) return;
+                settled = true;
+                if (take == original) SkyIslandInventoryTransaction.DestroyUnowned(item);
+            }
+
+            public void Dispose()
+            {
+                if (settled || !touched || item == null || item.IsBeingDestroyed) return;
+                settled = true;
                 try
                 {
-                    if (touched && item != null && !item.IsBeingDestroyed)
+                    if (take < original)
                     {
-                        if (take < original)
-                        {
-                            if (item.StackCount != original) item.StackCount += take;
-                        }
-                        else if (!SkyIslandInventoryTransaction.HasOwner(item))
-                        {
-                            RestoreWhole(item, pack, slot, player);
-                        }
+                        if (item.StackCount != original) item.StackCount += take;
                     }
+                    else if (!SkyIslandInventoryTransaction.HasOwner(item)) RestoreWhole(item, pack, slot, player);
                 }
                 catch (Exception rollback) { Debug.LogWarning("[GreedyMimic] 原件恢复通知失败: " + rollback.Message); }
-                return false;
             }
         }
 

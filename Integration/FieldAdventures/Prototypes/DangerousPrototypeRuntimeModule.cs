@@ -16,10 +16,10 @@ namespace BossRush
     /// 2026-10-24：只有接下过叮当的委托（DangerousPrototypeCommission）才会出现；每趟出击按概率决定试验台来不来、
     /// 什么时候来、放哪一件（每台只放一种），试验台随机落在玩家附近较远处并标在地图上。
     /// </summary>
-    internal sealed class DangerousPrototypeRuntimeModule : BossRushRuntimeModuleBase
+    internal sealed partial class DangerousPrototypeRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;
-        private readonly DangerousPrototypeRules rules = new DangerousPrototypeRules();
+        private DangerousPrototypeRules rules = new DangerousPrototypeRules();
         private readonly List<DangerousPrototypeInteractable> entries = new List<DangerousPrototypeInteractable>();
         private GameObject station;
         private CharacterMainControl borrower;
@@ -47,8 +47,8 @@ namespace BossRush
         private bool benchRolled, benchPlanned;
         private float benchDelay;
         private DangerousPrototypeKind offeredKind;
-        private readonly List<FinaleShell> finales = new List<FinaleShell>();
-        private readonly List<FinaleBomblet> bomblets = new List<FinaleBomblet>();
+        private List<FinaleShell> finales = new List<FinaleShell>();
+        private List<FinaleBomblet> bomblets = new List<FinaleBomblet>();
         private sealed class FinaleShell
         {
             internal Vector3 From, To; internal float Age; internal GameObject Shell; internal CharacterMainControl Shooter;
@@ -65,6 +65,7 @@ namespace BossRush
         public override void OnAwake(ModBehaviour host)
         {
             owner = host;
+            SubscribeCoop();
 #if BOSSRUSH_DEV
             DevCurrent = this;
 #endif
@@ -75,6 +76,7 @@ namespace BossRush
         }
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
+            TickCoop(deltaTime, unscaledDeltaTime);
             if (owner == null || SceneLoader.IsSceneLoading || BossRushUI.IsGamePaused()) return;
             if (LevelManager.Instance != raidLevel)
             {
@@ -96,7 +98,7 @@ namespace BossRush
             {
                 // 每趟出击只掷一次：没接委托不来；接了也只有一部分出击会遇上，来的时间和那一件都随机。
                 benchRolled = true;
-                benchPlanned = DangerousPrototypeCommission.IsUnlocked && UnityEngine.Random.Range(0f, 1f) < BenchChance;
+                benchPlanned = !BossRushCoop.IsClient && DangerousPrototypeCommission.IsUnlocked && UnityEngine.Random.Range(0f, 1f) < BenchChance;
                 benchDelay = UnityEngine.Random.Range(25f, 110f);
                 offeredKind = DangerousPrototypeRules.RandomKind(UnityEngine.Random.Range(0f, 0.9999f));
             }
@@ -130,6 +132,12 @@ namespace BossRush
                 EndLease(true); return;
             }
             bool held = IsHeld();
+            if (BossRushCoop.IsClient)
+            {
+                if (visuals != null && held) visuals.Tick(deltaTime, rules.Charge);
+                if (held) { UpdateAimGuide(); TickRecoil(deltaTime); }
+                return;
+            }
             if (rules.Tick(deltaTime, held))
             {
                 EndLease(false);
@@ -188,6 +196,27 @@ namespace BossRush
                 return !dialogueOpen && owner != null && FieldAdventureSupport.TryGetRaid(owner, out player, out scene);
             }
         }
+
+        private void CreateStationAt(Vector3 position, Scene scene)
+        {
+            if (station != null) return;
+            station = DangerousPrototypeVisuals.CreateStation(position, offeredKind);
+            SceneManager.MoveGameObjectToScene(station, scene);
+            var entry = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<DangerousPrototypeInteractable>(
+                station.transform, "PrototypeConsole", new Vector3(0f, 0.35f, 0f), x =>
+                {
+                    x.Runtime = this;
+                    // 官方从脚边检索交互，台面上的小球无法从桌边可靠触及。
+                    SphereCollider sensor = x.GetComponent<SphereCollider>();
+                    if (sensor != null) { sensor.radius = 1.3f; sensor.isTrigger = true; }
+                });
+            if (entry == null) { UnityEngine.Object.Destroy(station); station = null; return; }
+            entries.Add(entry);
+            AddBenchMapPoint(station);
+            FieldAdventureSupport.Notify("叮当的危险试验台出现在附近（地图已标记），这次放的是「" + DangerousPrototypeCatalog.Name(offeredKind) + "」。",
+                "Dingdang's prototype bench has turned up nearby (marked on the map). This time it holds the " + DangerousPrototypeCatalog.Name(offeredKind) + ".");
+        }
+
         private void TryCreateEntries(CharacterMainControl player, Scene scene)
         {
             try
@@ -211,25 +240,7 @@ namespace BossRush
                 if (devNearBench) bands = DevBenchBands;
 #endif
                 if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, bands, out position)) return;
-                station = DangerousPrototypeVisuals.CreateStation(position, offeredKind);
-                SceneManager.MoveGameObjectToScene(station, scene);
-                var entry = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<DangerousPrototypeInteractable>(
-                    station.transform, "PrototypeConsole", new Vector3(0f, 0.35f, 0f), x =>
-                    {
-                        x.Runtime = this;
-                        // 官方从脚边检索交互，台面上的小球无法从桌边可靠触及。
-                        SphereCollider sensor = x.GetComponent<SphereCollider>();
-                        if (sensor != null) { sensor.radius = 1.3f; sensor.isTrigger = true; }
-                    });
-                if (entry != null) entries.Add(entry);
-                else
-                {
-                    UnityEngine.Object.Destroy(station); station = null;
-                    return;
-                }
-                AddBenchMapPoint(station);
-                FieldAdventureSupport.Notify("叮当的危险试验台出现在附近（地图已标记），这次放的是「" + DangerousPrototypeCatalog.Name(offeredKind) + "」。",
-                    "Dingdang's prototype bench has turned up nearby (marked on the map). This time it holds the " + DangerousPrototypeCatalog.Name(offeredKind) + ".");
+                CreateStationAt(position, scene);
             }
             catch (Exception e) { ModBehaviour.DevLog("[DangerousPrototype] 入口创建失败: " + e.Message); }
         }
@@ -308,6 +319,7 @@ namespace BossRush
             {
                 FieldAdventureSupport.Notify("先把要试验的枪拿在手里。", "Hold the gun you want to test first."); return;
             }
+            if (BossRushCoop.IsClient && !RequestCoopLease(kind)) return;
             if (!rules.Borrow(kind)) return;
             borrower = player; borrowedGun = gun; borrowedItem = gun.Item;
             if (!leaseSubscribed)
@@ -346,29 +358,44 @@ namespace BossRush
                 CharacterMainControl player; Scene scene;
                 if (gun != borrowedGun || !IsHeld() || BossRushUI.IsGamePaused()
                     || !FieldAdventureSupport.TryGetRaid(owner, out player, out scene) || player != borrower || !rules.TryFire()) return;
-                Vector3 from = gun.muzzle.position;
-                Vector3 direction = ResolveShotDirection(gun, borrower);
-                // 枪口可能探过薄墙：先从角色体内检查到枪口，避免辅助攻击隔墙发射。
-                RaycastHit obstruction;
-                Vector3 chest = borrower.transform.position + Vector3.up * 0.7f;
-                if (Physics.Linecast(chest, from, out obstruction, WallMask, QueryTriggerInteraction.Ignore))
-                    // 沿已经检查的线段退回角色一侧；射向与墙面平行或反向时也不越墙。
-                    from = Vector3.MoveTowards(obstruction.point, chest, 0.12f);
-                int before = rules.Progress;
-                DangerousPrototypeKind kind = rules.Kind;
-                if (visuals != null) visuals.Fire();
-                if (kind == DangerousPrototypeKind.JetCannon || kind == DangerousPrototypeKind.RicochetSun) TraceBlast(from, direction, kind);
-                else FireSpecial(kind, from, direction);
-                if ((kind == DangerousPrototypeKind.JetCannon || kind == DangerousPrototypeKind.QuackRail) && rules.Active)
+                if (BossRushCoop.IsClient)
                 {
-                    recoilDirection = -Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
-                    recoilTime = 0.22f;
-                    recoilSpeed = kind == DangerousPrototypeKind.QuackRail ? 11f : 9f;
+                    if (visuals != null) visuals.Fire();
+                    if (rules.Kind == DangerousPrototypeKind.JetCannon || rules.Kind == DangerousPrototypeKind.QuackRail)
+                        BeginRecoil(rules.Kind, ResolveShotDirection(gun, borrower));
+                    return;
                 }
-                if (!CompleteLeaseIfReady() && rules.Progress != before)
-                    FieldAdventureSupport.Notify("试验命中 " + rules.Progress + "/" + rules.Target, "Test hits " + rules.Progress + "/" + rules.Target);
+                ExecuteShot(gun);
             }
             catch (Exception e) { ModBehaviour.DevLog("[DangerousPrototype] 射击失败: " + e.Message); }
+        }
+
+        private void ExecuteShot(ItemAgent_Gun gun)
+        {
+            Vector3 from = gun.muzzle.position;
+            Vector3 direction = ResolveShotDirection(gun, borrower);
+            // 枪口可能探过薄墙：先从角色体内检查到枪口，避免辅助攻击隔墙发射。
+            RaycastHit obstruction;
+            Vector3 chest = borrower.transform.position + Vector3.up * 0.7f;
+            if (Physics.Linecast(chest, from, out obstruction, WallMask, QueryTriggerInteraction.Ignore))
+                // 沿已经检查的线段退回角色一侧；射向与墙面平行或反向时也不越墙。
+                from = Vector3.MoveTowards(obstruction.point, chest, 0.12f);
+            int before = rules.Progress;
+            DangerousPrototypeKind kind = rules.Kind;
+            if (visuals != null) visuals.Fire();
+            if (kind == DangerousPrototypeKind.JetCannon || kind == DangerousPrototypeKind.RicochetSun) TraceBlast(from, direction, kind);
+            else FireSpecial(kind, from, direction);
+            if (!executingCoopShot && (kind == DangerousPrototypeKind.JetCannon || kind == DangerousPrototypeKind.QuackRail) && rules.Active)
+                BeginRecoil(kind, direction);
+            if (!executingCoopShot && !CompleteLeaseIfReady() && rules.Progress != before)
+                FieldAdventureSupport.Notify("试验命中 " + rules.Progress + "/" + rules.Target, "Test hits " + rules.Progress + "/" + rules.Target);
+        }
+
+        private void BeginRecoil(DangerousPrototypeKind kind, Vector3 direction)
+        {
+            recoilDirection = -Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
+            recoilTime = 0.22f;
+            recoilSpeed = kind == DangerousPrototypeKind.QuackRail ? 11f : 9f;
         }
         private static Vector3 ResolveShotDirection(ItemAgent_Gun gun, CharacterMainControl player)
         {
@@ -397,7 +424,7 @@ namespace BossRush
                 bool blocked = Physics.Raycast(from, direction, out wall, remaining, WallMask, QueryTriggerInteraction.Ignore);
                 float distance = blocked ? wall.distance : remaining;
                 Vector3 end = from + direction * distance;
-                if (visuals != null) visuals.Beam(from, end, kind == DangerousPrototypeKind.JetCannon, bounce);
+                ShowBeam(from, end, kind == DangerousPrototypeKind.JetCannon, bounce);
                 float radius = kind == DangerousPrototypeKind.JetCannon ? DangerousPrototypeRules.JetRadius : 0.3f;
                 RaycastHit[] hits = Physics.SphereCastAll(from, radius, direction, distance,
                     GameplayDataSettings.Layers.damageReceiverLayerMask, QueryTriggerInteraction.Collide);
@@ -411,7 +438,8 @@ namespace BossRush
                     HealthSimpleBase simple = receiver.useSimpleHealth ? receiver.simpleHealth : null;
                     UnityEngine.Object target = health != null ? (UnityEngine.Object)health : simple;
                     if (target == null || hitThisShot.Contains(target)) continue;
-                    if (health != null && (health.IsDead || health.IsMainCharacterHealth || PetNestCompanionAgent.IsCompanionHealth(health))) continue;
+                    if (health != null && (health.IsDead || health.IsMainCharacterHealth || BossRushCoop.IsPlayer(health.TryGetCharacter())
+                        || PetNestCompanionAgent.IsCompanionHealth(health))) continue;
                     if (simple != null && simple.HealthValue <= 0f) continue;
                     Vector3 point = hits[i].collider.bounds.center;
                     if (Physics.Linecast(from, point, WallMask, QueryTriggerInteraction.Ignore)) continue;
@@ -429,10 +457,10 @@ namespace BossRush
                     bool tookDamage = health != null ? (health.IsDead || health.CurrentHealth < oldHealth)
                         : (simple == null || simple.HealthValue < oldHealth);
                     if (target == null || tookDamage) rules.ObserveHit(bounce > 0);
-                    if (tookDamage && visuals != null) visuals.Impact(point, -direction, bounce);
+                    if (tookDamage) ShowImpact(point, -direction, bounce);
                 }
                 if (!blocked || bounce == maxBounce) break;
-                if (visuals != null) visuals.Impact(wall.point, wall.normal, bounce);
+                ShowImpact(wall.point, wall.normal, bounce);
                 remaining -= distance + 0.06f;
                 direction = Vector3.Reflect(direction, wall.normal).normalized;
                 from = wall.point + wall.normal * 0.06f;
@@ -476,8 +504,8 @@ namespace BossRush
             bool blocked = Physics.Raycast(from, direction, out wall, DangerousPrototypeRules.RailRange, WallMask, QueryTriggerInteraction.Ignore);
             float distance = blocked ? wall.distance : DangerousPrototypeRules.RailRange;
             Vector3 end = from + direction * distance;
-            if (visuals != null) visuals.RailBeam(from, end);
-            if (blocked && visuals != null) visuals.Impact(wall.point, wall.normal, 1);
+            ShowRail(from, end);
+            if (blocked) ShowImpact(wall.point, wall.normal, 1);
             RaycastHit[] hits = Physics.SphereCastAll(from, DangerousPrototypeRules.RailRadius, direction, distance,
                 GameplayDataSettings.Layers.damageReceiverLayerMask, QueryTriggerInteraction.Collide);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -509,7 +537,7 @@ namespace BossRush
             if (current == null)
             {
                 points.Add(from + direction * Mathf.Min(reach, 8f));
-                if (visuals != null) visuals.Lightning(points.ToArray(), false);
+                ShowLightning(points.ToArray(), false);
                 return;
             }
             points.Add(current.bounds.center);
@@ -528,7 +556,7 @@ namespace BossRush
                 current = next;
                 points.Add(current.bounds.center);
             }
-            if (visuals != null) visuals.Lightning(points.ToArray(), true);
+            ShowLightning(points.ToArray(), true);
         }
 
         /// <summary>朝准星抛一枚大烟花；落地、分裂与子弹爆炸在 TickFinales 里按时间推进，离手也照样炸完。</summary>
@@ -612,7 +640,8 @@ namespace BossRush
             HealthSimpleBase simple = receiver.useSimpleHealth ? receiver.simpleHealth : null;
             UnityEngine.Object target = health != null ? (UnityEngine.Object)health : simple;
             if (target == null || hit.Contains(target)) return false;
-            if (health != null && (health.IsDead || health.IsMainCharacterHealth || PetNestCompanionAgent.IsCompanionHealth(health))) return false;
+            if (health != null && (health.IsDead || health.IsMainCharacterHealth || BossRushCoop.IsPlayer(health.TryGetCharacter())
+                || PetNestCompanionAgent.IsCompanionHealth(health))) return false;
             if (simple != null && simple.HealthValue <= 0f) return false;
             Vector3 point = collider.bounds.center;
             if (Physics.Linecast(from, point, WallMask, QueryTriggerInteraction.Ignore)) return false;
@@ -630,7 +659,7 @@ namespace BossRush
             bool tookDamage = health != null ? (health.IsDead || health.CurrentHealth < oldHealth)
                 : (simple == null || simple.HealthValue < oldHealth);
             if (target == null || tookDamage) rules.ObserveHit(true);
-            if (tookDamage && visuals != null) visuals.Impact(point, (from - point).normalized, 1);
+            if (tookDamage) ShowImpact(point, (from - point).normalized, 1);
             return true;
         }
 
@@ -654,8 +683,14 @@ namespace BossRush
         private void TryClaim(Vector3 position)
         {
             if (!rules.Completed || delivering) return;
+            if (BossRushCoop.IsClient) { coopChannel.Request("claim", (int)rules.Kind); return; }
+            DeliverReward(position);
+        }
+
+        private bool DeliverReward(Vector3 position)
+        {
             CharacterMainControl player; Scene scene;
-            if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene)) return;
+            if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene)) return false;
             delivering = true;
             Item reward = null;
             bool delivered = false;
@@ -694,17 +729,20 @@ namespace BossRush
                 delivering = false;
             }
             if (!delivered) FieldAdventureSupport.Notify("奖励暂时没能交付，请再次交还领取。", "Reward delivery failed. Please interact again to claim it.");
+            return delivered;
         }
         private bool CompleteLeaseIfReady()
         {
             // 烟花在后续帧结算；同步与异步命中都在失活早返前收口，用订阅 owner 保证只通知一次。
-            if (!rules.Completed || !leaseSubscribed) return false;
+            if (!rules.Completed || !leaseSubscribed || executingCoopShot) return false;
             EndLease(false);
             FieldAdventureSupport.Notify("试验达标！找叮当或入场附近的试验台，交还后领取冷淬液。", "Test passed! Return to Dingdang or the bench near your entry point for Cold Quench Fluid.");
             return true;
         }
         private void EndLease(bool cancel)
         {
+            if (cancel && !executingCoopShot && BossRushCoop.IsClient && rules.Active && BossRushCoop.HasBoundScene)
+                coopChannel.Request("cancel", (int)rules.Kind);
             if (recoilTime > 0f && borrower != null) borrower.SetForceMoveVelocity(Vector3.zero);
             recoilTime = 0f;
             if (leaseSubscribed)
@@ -777,7 +815,7 @@ namespace BossRush
                 SceneLoader.onStartedLoadingScene -= OnLoading;
                 LevelManager.OnMainCharacterDead -= OnDead;
             }
-            CleanupRaid(); owner = null;
+            CleanupRaid(); DestroyCoop(); owner = null;
 #if BOSSRUSH_DEV
             if (DevCurrent == this) DevCurrent = null;
 #endif

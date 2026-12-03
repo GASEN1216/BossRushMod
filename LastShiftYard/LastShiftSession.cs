@@ -86,6 +86,9 @@ namespace BossRush
             { reason = L10n.T("玩家还没准备好", "The player is not ready"); return false; }
             if (LevelManager.Instance == null || !LevelManager.Instance.IsRaidMap || RaidUtilities.CurrentRaid.ended)
             { reason = L10n.T("末班车只在出击途中发车", "The last train only leaves during a raid"); return false; }
+            Scene warehouse = SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName);
+            if (!warehouse.IsValid() || !warehouse.isLoaded || !LastShiftEntry.IsBundleDeployed())
+            { reason = L10n.T("请从仓库区的末班车剪票处上车", "Board at the last-train ticket desk in the warehouse district"); return false; }
             if (LevelConfig.Instance == null || LevelConfig.Instance.timeOfDayConfig == null)
             { reason = L10n.T("这张图的天气配置读不到，没法转车", "This map's weather settings are unavailable, so the transfer can't start"); return false; }
             if (GameCamera.Instance == null || GameCamera.Instance.renderCamera == null)
@@ -97,11 +100,29 @@ namespace BossRush
         {
             string reason;
             if (!CanEnter(owner, out reason)) { status(reason, true); return; }
+            if (BossRushCoop.IsConnected && LastShiftRuntimeModule.Current != null) LastShiftRuntimeModule.Current.Enter(status);
+            else if (!BossRushCoop.IsConnected) Begin(owner, null, false, status);
+        }
+
+        internal static void Begin(ModBehaviour owner, ModRaidCoopTravel travel, bool nativeArrival, Action<string, bool> status)
+        {
+            if (owner == null || owner.GetComponent<LastShiftSession>() != null) return;
             LastShiftSession session = owner.gameObject.AddComponent<LastShiftSession>();
             session.host = owner;
             session.report = status;
-            session.Subscribe();
-            session.StartCoroutine(session.BuildGuarded());
+            session.travel = travel;
+            session.networked = BossRushCoop.IsConnected;
+            try
+            {
+                if (nativeArrival) session.PrepareLease(true);
+                session.Subscribe();
+                session.StartCoroutine(session.BuildGuarded());
+            }
+            catch
+            {
+                session.Cleanup("arrival_preparation_failed");
+                throw;
+            }
         }
 
         private void Subscribe()
@@ -110,6 +131,7 @@ namespace BossRush
             SceneLoader.onStartedLoadingScene += OnStartedLoading;
             SceneManager.sceneLoaded += OnSceneLoaded;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
+            if (networked) LevelManager.OnEvacuated += OnCoopEvacuated;
             subscribed = true;
         }
 
@@ -118,6 +140,7 @@ namespace BossRush
             IEnumerator steps = Build();
             while (!closed)
             {
+                if (travel != null && !travel.CanContinue) { Cleanup("coop_session_lost"); yield break; }
                 bool more;
                 object current;
                 try { more = steps.MoveNext(); current = more ? steps.Current : null; }
@@ -144,18 +167,13 @@ namespace BossRush
             });
             Status(L10n.T("剪过票了，正在转车…", "Ticket punched. Transferring…"), false);
             // 仓库区场景的组件不留成字段：出图即成已销毁引用。取到就交给租约克隆（同潮闸镇 CR-2026-09-10-003）。
-            TimeOfDayConfig timeOfDayTemplate = LevelConfig.Instance.timeOfDayConfig;
-            if (timeOfDayTemplate == null) throw new InvalidOperationException("官方天气配置缺失，无法创建完整关卡");
-            profile = LastShiftRaidScene.CreateProfile();
-            lease = new ModRaidLease(profile);
-            lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
+            if (lease == null) PrepareLease(false);
             while (lease.StepPreparation()) yield return null;
-            // 日照继续交给官方天气 Volume；卸载仓库前保留官方太阳及其独立阴影配置。
-            lighting = new RaidOfficialLighting();
-            lighting.Prepare(SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName));
-            // 官方加载器先卸仓库再载本站；体积补光的网格 / 材质必须在卸图前持有。
-            lights = new LastShiftLighting();
-            lights.PrepareIndoorFill();
+            if (travel != null)
+            {
+                IEnumerator barrier = travel.WaitForScene(false);
+                while (barrier.MoveNext()) yield return barrier.Current;
+            }
             loadStarted = true;
             lease.BeginLoad();
             float deadline = Time.realtimeSinceStartup + 120;
@@ -208,35 +226,37 @@ namespace BossRush
             scan = null;
             if (navigation.CountWalkableNodes() == 0) throw new InvalidOperationException("末班编组站导航没有可走节点");
             // 从出生点到每个刷怪点探一次路：软失败，够不着的点本趟不刷，记一行日志给场景包那一侧修（同潮闸镇）。
-            probe = root.AddComponent<Seeker>();
-            foreach (Transform marker in world.SpawnMarkers)
+            if (BossRushCoop.HasWorldAuthority)
             {
-                pathCompleted = pathValid = false;
-                probe.StartPath(world.PlayerSpawn.position, marker.position, OnProbePath, navigation.Mask);
-                deadline = Time.realtimeSinceStartup + 10;
-                while (!pathCompleted && Time.realtimeSinceStartup < deadline) yield return null;
-                if (pathCompleted && pathValid) continue;
-                unreachable.Add(marker);
-                Debug.LogWarning(LastShiftRaidScene.LogTag + " NAV_UNREACHABLE " + marker.name + " at=" + marker.position);
+                probe = root.AddComponent<Seeker>();
+                foreach (Transform marker in world.SpawnMarkers)
+                {
+                    pathCompleted = pathValid = false;
+                    probe.StartPath(world.PlayerSpawn.position, marker.position, OnProbePath, navigation.Mask);
+                    deadline = Time.realtimeSinceStartup + 10;
+                    while (!pathCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+                    if (pathCompleted && pathValid) continue;
+                    unreachable.Add(marker);
+                    Debug.LogWarning(LastShiftRaidScene.LogTag + " NAV_UNREACHABLE " + marker.name + " at=" + marker.position);
+                }
+                if (unreachable.Count == world.SpawnMarkers.Count) throw new InvalidOperationException("导航从出生点一个刷怪点都到不了");
+                IEnumerator warm = null;
+                Safe("loot_prewarm", delegate { warm = SkyIslandLootPools.Prewarm(); });
+                while (warm != null)
+                {
+                    bool more = false;
+                    object current = null;
+                    try { more = warm.MoveNext(); if (more) current = warm.Current; }
+                    catch (Exception e) { TickFault("loot_prewarm", e); }
+                    if (!more) break;
+                    yield return current;
+                }
+                Safe("loot_prewarm_release", delegate { (warm as IDisposable)?.Dispose(); });
+                warm = LastShiftLoot.PrewarmThemes();
+                while (warm.MoveNext()) yield return warm.Current;
+                warm = new TidegateLoot.PrizeCatalog().Prewarm();
+                while (warm.MoveNext()) yield return warm.Current;
             }
-            if (unreachable.Count == world.SpawnMarkers.Count) throw new InvalidOperationException("导航从出生点一个刷怪点都到不了");
-            // 官方物资池趁读条预热，每个池子占一帧（口径同潮闸镇 CR-2026-11-05-028）；预热失败只记一次，箱子照常懒建。
-            IEnumerator warm = null;
-            Safe("loot_prewarm", delegate { warm = SkyIslandLootPools.Prewarm(); });
-            while (warm != null)
-            {
-                bool more = false;
-                object current = null;
-                try { more = warm.MoveNext(); if (more) current = warm.Current; }
-                catch (Exception e) { TickFault("loot_prewarm", e); }
-                if (!more) break;
-                yield return current;
-            }
-            Safe("loot_prewarm_release", delegate { (warm as IDisposable)?.Dispose(); });
-            warm = LastShiftLoot.PrewarmThemes();
-            while (warm.MoveNext()) yield return warm.Current;
-            warm = new TidegateLoot.PrizeCatalog().Prewarm();
-            while (warm.MoveNext()) yield return warm.Current;
             navigationReady = true;
             deadline = Time.realtimeSinceStartup + 120;
             while ((!lease.LoadFinished || !LevelManager.AfterInit) && lease.Error == null && Time.realtimeSinceStartup < deadline) yield return null;
@@ -258,8 +278,16 @@ namespace BossRush
             }
             player = CharacterMainControl.Main;
             playerHealth = player.Health;
+            if (!networked || !travel.JoinedNatively) CaptureArrivalStamps(player);
             playerHealth.OnDeadEvent.AddListener(OnPlayerDied);
             LevelManager.UnregisterWaitForInitialization(this);
+            if (networked) SubscribeCoop();
+            if (travel != null)
+            {
+                IEnumerator barrier = travel.WaitForScene(true);
+                while (barrier.MoveNext()) yield return barrier.Current;
+                if (travel.JoinedNatively) CaptureArrivalStamps(player);
+            }
             // 首班教学只在第一趟有；回访没有南护栏等车这回事，不写这句。
             if (hud != null && !ReturnVisit())
                 Safe("landing_hint", delegate
@@ -272,12 +300,13 @@ namespace BossRush
             enteredAt = Time.unscaledTime;
             Safe("extraction", delegate { extraction = new LastShiftExtraction(world); });
             // 一趟一个种子：班次事件、加价台、班单、搜刮都从它派生的独立流里抽（顺序无关）。
-            int seed = Guid.NewGuid().GetHashCode();
+            int seed = travel == null ? Guid.NewGuid().GetHashCode() : travel.Seed;
             Safe("trains", delegate
             {
                 var timetable = new LastShiftTimetable(seed, ReturnVisit());
                 string manifest = ManifestFor(timetable, seed);
-                trains = new LastShiftTrains(world, timetable, navigation, extraction, manifest, Status, IsSessionValid);
+                trains = new LastShiftTrains(world, timetable, navigation, extraction, manifest, Status, IsSessionValid,
+                    networked ? (Action<string, int>)RequestDevice : null, networked ? (Action<CharacterMainControl>)TrainImpact : null);
                 trains.ManifestExtra = delegate { return LastShiftStory.RecordsLine(run == null ? 0 : run.Records); };
                 // 故事收尾后余响替你打听加价签：运单牌上写着下一班的加价台（2026-11-13 起加价台逐班抽、进站才揭晓）。
                 trains.KnowsPremium = delegate { return LastShiftStory.Journal; };
@@ -285,22 +314,43 @@ namespace BossRush
             Safe("loot", delegate
             {
                 if (trains == null) return;
-                loot = new LastShiftLoot(world, trains.Timetable, trains.Manifest, seed, player, IsSessionValid, Status);
+                loot = new LastShiftLoot(world, trains.Timetable, trains.Manifest, seed, player, IsWorldSessionValid, Status,
+                    networked ? (Action<string>)RequestDevice : null, StampAtArrival, IsSessionValid);
                 loot.Opened += OnLootOpened;
                 loot.UiBusy = delegate { return View.ActiveView != null; };
             });
             Safe("enemies", delegate
             {
                 if (trains == null) return;
-                enemies = new LastShiftEnemies(world, trains.Timetable, navigation, player, seed, ReturnVisit(), IsSessionValid, unreachable, Status);
+                enemies = new LastShiftEnemies(world, trains.Timetable, navigation, seed, ReturnVisit(), IsWorldSessionValid, unreachable, Status,
+                    networked ? (Action<string>)RequestDevice : null, IsSessionValid, networked ? travel.TravelId : null);
                 // 押运警戒：签得越多，押运车厢放下的人越多、补员越快（签收 owner 是唯一事实源）。
                 enemies.Heat = delegate { return loot == null ? 0 : loot.Signatures; };
             });
             Safe("story", delegate { run = new LastShiftRun(world, Status, IsSessionValid); });
+            if (networked && !deathPending && player != null)
+                Safe("boarding_bandage", delegate { if (LastShiftRuntimeModule.Current != null) LastShiftRuntimeModule.Current.GiveBoardingBandage(player); });
             Safe("boarding_tip", ArrivalTip);
+            if (networked) TickCoop();
             Debug.Log(LastShiftRaidScene.LogTag + " ENTER_PASS scene=" + entryScene.path + " nodes=" + navigation.CountWalkableNodes() +
                 " loot=" + world.LootMarkers.Count + " spawns=" + world.SpawnMarkers.Count + " unreachable=" + unreachable.Count +
                 " exits=" + world.Exits.Count + " lamps=" + world.NightLamps.Count + " raidContinued=" + !RaidUtilities.CurrentRaid.ended);
+        }
+
+        private void PrepareLease(bool synchronous)
+        {
+            // 日照继续交给官方天气 Volume；卸载仓库前保留官方太阳及其独立阴影配置。
+            lighting = new RaidOfficialLighting();
+            lighting.Prepare(SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName));
+            // 官方加载器先卸仓库再载本站；体积补光的网格 / 材质必须在卸图前持有。
+            lights = new LastShiftLighting();
+            lights.PrepareIndoorFill();
+            TimeOfDayConfig template = LevelConfig.Instance == null ? null : LevelConfig.Instance.timeOfDayConfig;
+            if (!synchronous && template == null) throw new InvalidOperationException("官方天气配置缺失，无法创建完整关卡");
+            profile = LastShiftRaidScene.CreateProfile();
+            lease = new ModRaidLease(profile);
+            if (synchronous) lease.Prepare(ModBehaviour.GetModPath(), template);
+            else lease.BeginPrepare(ModBehaviour.GetModPath(), template);
         }
 
         public bool HasInitialized() { return navigationReady || closed; }
@@ -314,7 +364,8 @@ namespace BossRush
             if (trains == null || trains.Timetable.Training) return;
             LastShiftTimetable t = trains.Timetable;
             // 故事收尾后余响替你跟调度打过招呼：开局道岔已经放到下一班的加价台（owner 2026-11-11），想换边仍可自己扳。
-            if (LastShiftStory.Journal) trains.PresetLine(t.UpcomingPremium);
+            if (BossRushCoop.HasWorldAuthority && (networked ? (travel.Flags & PresetFlag) != 0 : LastShiftStory.Journal))
+                trains.PresetLine(t.UpcomingPremium);
             string head = L10n.T("今晚的班单：" + LastShiftText.ManifestName(trains.Manifest) + "。",
                 "Tonight's manifest: " + LastShiftText.ManifestName(trains.Manifest).ToLowerInvariant() + ".");
             if (LastShiftStory.Journal)
@@ -327,11 +378,12 @@ namespace BossRush
         /// <summary>安全撤离：补齐本趟记录（签收、带红、警铃），整趟进度写进本槽剧情存档。阵亡与装配失败不走这里。</summary>
         private void CommitStory()
         {
-            if (run == null) return;
-            if (loot != null && loot.CargoClaimed && trains != null) run.Record("sign:" + trains.Manifest);
+            if (run == null || storyCommitted) return;
+            storyCommitted = true;
+            if ((networked ? signedCargo : loot != null && loot.CargoClaimed) && trains != null) run.Record("sign:" + trains.Manifest);
             if (CarriesRed(player)) run.Record("red");
             if (alarmRaised) run.Record("alarm");
-            if (enemies != null && enemies.BossDefeated && enemies.BossRodeTrain) run.Record("bossTrain");
+            if (bossTrainDefeated || (enemies != null && enemies.BossDefeated && enemies.BossRodeTrain)) run.Record("bossTrain");
             LastShiftStory.CommitRun(run.Notes, run.Records);
         }
 
@@ -363,7 +415,7 @@ namespace BossRush
         }
 
         /// <summary>回访跳过首班教学、从班次表随机时刻开局：按本槽剧情存档里安全撤离过的次数判。</summary>
-        private static bool ReturnVisit() { return LastShiftStory.Runs > 0; }
+        private bool ReturnVisit() { return networked ? (travel.Flags & ReturnVisitFlag) != 0 : LastShiftStory.Runs > 0; }
 
         /// <summary>班单：第一趟按种子轮换，回访从独立流里抽（原型 layout.goods.manifests）。</summary>
         private static string ManifestFor(LastShiftTimetable timetable, int seed)
@@ -375,7 +427,7 @@ namespace BossRush
         private bool IsSessionValid()
         {
             return this != null && !closed && ready && !returning && !deathPending && root != null && player != null
-                && player == CharacterMainControl.Main && !SceneLoader.IsSceneLoading;
+                && player == CharacterMainControl.Main && !SceneLoader.IsSceneLoading && (!networked || hasCoopState);
         }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -415,18 +467,21 @@ namespace BossRush
         private void Update()
         {
             if (closed) return;
+            if (travel != null && !travel.CanContinue) { Cleanup("coop_session_lost"); return; }
             if (hud != null) hud.Tick(Time.unscaledDeltaTime, !ready || returnRequested || deathPending);
             if (returnRequested) { DispatchReturnIfReady(); return; }
             if (!ready) return;
-            if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)
+            if (((!networked || !deathPending) && (player == null || player != CharacterMainControl.Main)) || root == null || !entryScene.isLoaded)
             { Close(false, "owner_lost"); return; }
             string mode;
             if (host == null || host.ValidationHasActiveMode(out mode)) { Close(true, "mode_changed"); return; }
-            Vector3 position = player.transform.position;
+            Vector3 position = player == null ? world.PlayerSpawn.position : player.transform.position;
             try { if (world != null) world.IndoorRoofs.UpdateFeet(position); } catch (Exception e) { TickFault("indoor", e); }
             // 先发布本帧脚点所在房间，再切换角色补光，避免进出门沿用上一帧的室内状态。
             try { if (lights != null) lights.Tick(); } catch (Exception e) { TickFault("lights", e); }
-            try { if (trains != null && trains.Tick(player, View.ActiveView == null ? Time.deltaTime : 0f)) return; }
+            float advance = (networked ? !BossRushUI.IsGamePaused() : View.ActiveView == null) ? Time.deltaTime : 0f;
+            try { if (networked) TickCoop(); } catch (Exception e) { TickFault("coop", e); }
+            try { if (trains != null && trains.Tick(player, advance)) return; }
             catch (Exception e) { TickFault("trains", e); }
             try { if (loot != null) loot.Tick(player); } catch (Exception e) { TickFault("loot", e); }
             try
@@ -444,6 +499,7 @@ namespace BossRush
                 }
             }
             catch (Exception e) { TickFault("enemies", e); }
+            if (deathPending) return;
             try
             {
                 if (run != null && trains != null)
@@ -469,11 +525,19 @@ namespace BossRush
                     && hit.transform.IsChildOf(root.transform))
                     safePosition = hit.point + Vector3.up * 0.35f;
             }
-            if (extraction != null && Time.unscaledTime > enteredAt + 1f)
+            if (extraction != null && IsSessionValid() && Time.unscaledTime > enteredAt + 1f)
             {
                 string exitId;
-                if (extraction.Tick(position, View.ActiveView == null ? Time.deltaTime : 0f, out exitId))
+                if ((!networked || !lease.IsReturning) && extraction.Tick(position, View.ActiveView == null ? Time.deltaTime : 0f, out exitId))
                 {
+                    if (networked)
+                    {
+                        extraction.ResetCountdown();
+                        if (hud != null) hud.SetExtraction(null);
+                        Status(L10n.T("已发起返航投票", "Return vote requested"), false);
+                        lease.ReturnToBase(true);
+                        return;
+                    }
                     Safe("story_commit", CommitStory);
                     Close(true, "extract_" + exitId);
                     return;
@@ -527,8 +591,12 @@ namespace BossRush
 
         private void OnStartedLoading(SceneLoadingContext context)
         {
-            if (context.sceneName == LastShiftRaidScene.SceneName && !moved) return;
-            if (!moved && !entryScene.IsValid()) return;
+            if (!moved && (context.sceneName == LastShiftRaidScene.SceneName || context.sceneName == LastShiftRaidScene.SceneId)) return;
+            if (!moved && !entryScene.IsValid())
+            {
+                if (networked) Cleanup("coop_departure_source_changed");
+                return;
+            }
             returning = true;
             ready = false;
             CancelPendingInitialization();
@@ -545,7 +613,8 @@ namespace BossRush
         private void OnPlayerDied(DamageInfo damage)
         {
             // 官方 CharacterDieTask 保存墓碑、处理损失与返回基地；不移动尸体或抢先卸载场景。
-            deathPending = true; ready = false;
+            deathPending = true;
+            if (!networked) ready = false;
             Safe("extraction_hide", delegate { if (extraction != null) extraction.HideCountdown(); });
         }
 
@@ -553,12 +622,12 @@ namespace BossRush
         {
             if (closed) return;
             RememberReturnReason(reason, null);
-            if (restorePlayer && loadStarted && !deathPending)
+            if (restorePlayer && loadStarted && !deathPending && (!networked || lease.LoadDispatched))
             {
                 returnRequested = returning = true;
                 if (extraction != null) extraction.HideCountdown();
                 Status(L10n.T("正在返回基地…", "Returning to base…"), false);
-                BlockInputForReturn();
+                if (!networked) BlockInputForReturn();
                 DispatchReturnIfReady();
                 return;
             }
@@ -609,6 +678,7 @@ namespace BossRush
         {
             if (closed) return;
             closed = true;
+            DisposeCoop();
             ready = false;
             StopAllCoroutines();
             LevelManager.UnregisterWaitForInitialization(this);
@@ -617,6 +687,7 @@ namespace BossRush
                 SceneLoader.onStartedLoadingScene -= OnStartedLoading;
                 SceneManager.sceneLoaded -= OnSceneLoaded;
                 SceneManager.sceneUnloaded -= OnSceneUnloaded;
+                if (networked) LevelManager.OnEvacuated -= OnCoopEvacuated;
                 if (playerHealth != null) playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);
                 subscribed = false;
             }

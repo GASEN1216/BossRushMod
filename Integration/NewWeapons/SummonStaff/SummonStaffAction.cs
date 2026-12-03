@@ -40,9 +40,15 @@ namespace BossRush
     {
         private static SummonStaffConfig _config;
         private bool spawningStarted;
+        private bool coopSummonRejected;
+        private int coopSummonAttempt;
         private bool spawningComplete;
         private int activeSpawnRequestId;
         private bool keepPendingSpawnOnStop;
+        private CharacterMainControl coopOwner;
+        private string coopRun;
+        private string coopAsset, coopToken;
+        private int coopScene;
 
         // 缓存的预设
         private static CharacterRandomPreset cachedPreset;
@@ -50,6 +56,7 @@ namespace BossRush
 
         // 已召唤的友军列表
         private static readonly List<CharacterMainControl> summonedAllies = new List<CharacterMainControl>();
+        private static readonly Dictionary<CharacterMainControl, CharacterMainControl> summonOwners = new Dictionary<CharacterMainControl, CharacterMainControl>();
 
         public static void SetConfig(SummonStaffConfig config)
         {
@@ -71,7 +78,7 @@ namespace BossRush
         {
             if (cachedPreset == null) return false;
             CleanupDeadAllies();
-            if (summonedAllies.Count >= SummonStaffConfig.SummonCount)
+            if ((BossRushCoop.IsClient ? BossRushCoopContentRuntimeModule.LocalSummonCount(1) : GetCountForOwner(CharacterMainControl.Main)) >= SummonStaffConfig.SummonCount)
             {
                 return false;
             }
@@ -83,6 +90,7 @@ namespace BossRush
             activeSpawnRequestId++;
             spawningStarted = false;
             spawningComplete = false;
+            coopSummonRejected = false; coopSummonAttempt++;
             keepPendingSpawnOnStop = false;
             return true;
         }
@@ -93,7 +101,9 @@ namespace BossRush
             {
                 spawningStarted = true;
                 int requestId = activeSpawnRequestId;
-                SpawnAlliesAsync(requestId).Forget();
+                if (BossRushCoop.IsClient)
+                { int attempt = coopSummonAttempt; if (!BossRushCoopContentRuntimeModule.RequestSummon(1, accepted => OnCoopSummonResult(attempt, accepted))) { StopAction(); return; } spawningComplete = true; }
+                else SpawnAlliesAsync(requestId).Forget();
             }
 
             if (spawningComplete || actionElapsedTime >= SummonStaffConfig.TotalActionDuration)
@@ -103,6 +113,18 @@ namespace BossRush
                 keepPendingSpawnOnStop = !spawningComplete;
                 StopAction();
             }
+        }
+
+        private void OnCoopSummonResult(int attempt, bool accepted)
+        {
+            if (this == null || attempt != coopSummonAttempt || accepted) return;
+            coopSummonRejected = true;
+            lastEndTime = -999f; isCoolingDown = false;
+        }
+        protected override void OnStop()
+        {
+            base.OnStop();
+            if (coopSummonRejected) { lastEndTime = -999f; isCoolingDown = false; }
         }
 
         protected override void OnAbilityStop()
@@ -121,17 +143,28 @@ namespace BossRush
 
         private void OnDestroy()
         {
+            coopSummonAttempt++;
             CancelPendingSummons();
         }
 
         /// <summary>
         /// 异步生成友军
         /// </summary>
-        private async UniTaskVoid SpawnAlliesAsync(int requestId)
+        internal async UniTask SpawnForCoop(CharacterMainControl player)
         {
+            coopOwner = player; coopRun = BossRushCoop.RunId; coopScene = BossRushCoop.SceneGeneration; coopToken = BossRushCoop.SceneToken;
+            coopAsset = BossRushCoop.FindPlayer(BossRushCoop.GetPlayerId(player))?.AssetId;
+            PreparePreset(); activeSpawnRequestId++; spawningStarted = true;
+            await SpawnAlliesAsync(activeSpawnRequestId);
+        }
+
+        private async UniTask SpawnAlliesAsync(int requestId)
+        {
+            // 本机施法也绑定开始时的世界；异步创建期间断线或进房不能转为另一份世界产物。
+            var creationLease = new CoopBossCreationLease();
             try
             {
-                CharacterMainControl player = CharacterMainControl.Main;
+                CharacterMainControl player = coopOwner != null ? coopOwner : CharacterMainControl.Main;
                 if (player == null) return;
 
                 CharacterRandomPreset preset = cachedPreset;
@@ -148,14 +181,14 @@ namespace BossRush
                 int sceneIndex = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
 
                 CleanupDeadAllies();
-                int availableSlots = Mathf.Max(0, SummonStaffConfig.SummonCount - summonedAllies.Count);
+                int availableSlots = Mathf.Max(0, SummonStaffConfig.SummonCount - GetCountForOwner(player));
                 if (availableSlots <= 0) return;
 
                 int successCount = 0;
 
                 for (int i = 0; i < availableSlots; i++)
                 {
-                    if (!IsRequestValid(requestId, player, sceneIndex)) return;
+                    if (!creationLease.IsValid() || !IsRequestValid(requestId, player, sceneIndex)) return;
 
                     // 计算生成位置：围着投放点等角散开
                     float angle = 360f * i / SummonStaffConfig.SummonCount;
@@ -167,7 +200,7 @@ namespace BossRush
                         CharacterMainControl ally = await preset.CreateCharacterAsync(
                             spawnPos, Vector3.forward, sceneIndex, null, false);
 
-                        if (!IsRequestValid(requestId, player, sceneIndex))
+                        if (!creationLease.IsValid() || !IsRequestValid(requestId, player, sceneIndex))
                         {
                             if (ally != null && ally.gameObject != null)
                             {
@@ -194,6 +227,9 @@ namespace BossRush
                         lifetime.Initialize(SummonStaffConfig.SummonLifetime, ally, player);
 
                         summonedAllies.Add(ally);
+                        summonOwners[ally] = player;
+                        BossRushCoopContentRuntimeModule.TrackSummon(ally, player);
+                        BossRushCoop.RequestAiRegistration(ally);
                         successCount++;
 
                         // 表现层：每只灵魂战士落地一圈紫环（配色取自描述文案的 #BA68C8）
@@ -208,7 +244,7 @@ namespace BossRush
                     await UniTask.NextFrame();
                 }
 
-                if (!IsRequestValid(requestId, player, sceneIndex)) return;
+                if (!creationLease.IsValid() || !IsRequestValid(requestId, player, sceneIndex)) return;
 
                 if (successCount > 0)
                 {
@@ -302,8 +338,10 @@ namespace BossRush
         {
             if (this == null || requestId != activeSpawnRequestId || !spawningStarted)
                 return false;
-            if (!isActiveAndEnabled || player == null || CharacterMainControl.Main != player)
+            if (!isActiveAndEnabled || player == null || (coopOwner == null && CharacterMainControl.Main != player))
                 return false;
+            if (coopOwner != null && (!BossRushCoop.IsHost || coopRun != BossRushCoop.RunId || coopScene != BossRushCoop.SceneGeneration
+                || !BossRushCoopContentRuntimeModule.IsSummonOwnerCurrent(player, coopAsset, coopToken))) return false;
             if (player.Health != null && player.Health.IsDead)
                 return false;
             if (!ModBehaviour.CanRunGameplayRuntimeCached()) return false;
@@ -414,6 +452,7 @@ namespace BossRush
                     (ally.Health != null && ally.Health.IsDead))
                 {
                     summonedAllies.RemoveAt(i);
+                    if (!ReferenceEquals(ally, null)) summonOwners.Remove(ally);
                 }
             }
         }
@@ -425,6 +464,11 @@ namespace BossRush
         {
             cachedPreset = null;
             presetSearchAttempted = false;
+        }
+        internal static void ResetStaticCaches()
+        {
+            CleanupAllSummonedAllies();
+            ResetPresetCache();
         }
 
         /// <summary>
@@ -444,6 +488,30 @@ namespace BossRush
                 catch  { /* best-effort fallback intentionally ignored */ }
             }
             summonedAllies.Clear();
+            summonOwners.Clear();
+        }
+        internal static bool TryGetSummonOwner(CharacterMainControl summoned, out CharacterMainControl owner)
+        {
+            owner = null;
+            CharacterMainControl candidate;
+            if (summoned == null || !summonOwners.TryGetValue(summoned, out candidate) || candidate == null) return false;
+            if (BossRushCoop.IsConnected ? !BossRushCoopContentRuntimeModule.IsSummonOwnedBy(summoned, candidate)
+                : candidate != CharacterMainControl.Main) return false;
+            owner = candidate;
+            return true;
+        }
+
+        internal static int GetCountForOwner(CharacterMainControl player)
+        {
+            BossRushCoopContentRuntimeModule.PruneSummonOwners();
+            CleanupDeadAllies();
+            int count = 0;
+            foreach (CharacterMainControl ally in summonedAllies)
+            {
+                CharacterMainControl summoner;
+                if (summonOwners.TryGetValue(ally, out summoner) && summoner == player && BossRushCoopContentRuntimeModule.IsSummonOwnedBy(ally, player)) count++;
+            }
+            return count;
         }
     }
 

@@ -22,6 +22,8 @@ internal static class Program
         foreach (GameObject go in UnityEngine.Object.All.OfType<GameObject>().ToArray()) UnityEngine.Object.Destroy(go);
         UnityEngine.Object.All.Clear(); Debug.Warnings.Clear(); Probe.Events.Clear();
         ModBehaviour.ModeG = ModBehaviour.ModeH = SceneLoader.IsSceneLoading = false;
+        BossRushCoop.IsConnected = BossRushCoop.IsHost = false;
+        BossRushCoop.RunId = string.Empty;
         SceneManager.Current = new Scene { handle = 17, buildIndex = 7 };
         ItemAssetsCollection.Available = AstralStaffWeaponConfig.Valid = true;
         new CharacterRandomPreset { name = "Official_Red", nameKey = "Cname_Boss_Red" };
@@ -181,9 +183,38 @@ internal static class Program
         }
     }
 
+    private static void CoopCreationAuthority()
+    {
+        ModBehaviour owner = Fresh();
+        BossRushCoop.IsConnected = true;
+        BossRushCoop.RunId = "host-room";
+        var pending = Spawn(owner, () => true);
+        Check(pending.IsCompleted && pending.Result == null && CharacterRandomPreset.Pending.Count == 0,
+            "connected guest cannot reach the production character factory");
+
+        foreach (string change in new[] { "room", "role", "disconnect" })
+        {
+            owner = Fresh();
+            BossRushCoop.IsConnected = BossRushCoop.IsHost = true;
+            BossRushCoop.RunId = "host-room";
+            pending = Spawn(owner, () => true, deferred: true);
+            CharacterMainControl character = CharacterRandomPreset.Complete();
+            UniTask.Frame();
+            Item reward = ItemAssetsCollection.Last;
+            Check(!pending.IsCompleted && reward != null, "host factory prepares its reward before the final yield");
+            if (change == "room") BossRushCoop.RunId = "new-room";
+            else if (change == "role") BossRushCoop.IsHost = false;
+            else BossRushCoop.IsConnected = false;
+            UniTask.Frame();
+            Check(pending.Result == null && character == null && reward.gameObject.Destroyed && owner.WaveBosses.Count == 0,
+                "stale " + change + " retires the pending character and reward before arena commit");
+        }
+    }
+
     private static void Main()
     {
         CatalogueAndTwoInstances(); NonWaveAndReward(); RejectedModes(); CancellationAndRewardFailure();
+        CoopCreationAuthority();
         Check(UniTask.Frames.Count == 0 && CharacterRandomPreset.Pending.Count == 0, "all pool factory tasks settle");
         Console.WriteLine("SandstormChampionPool: PASS (" + checks + " assertions; production factory, pool adapter and reward transfer)");
     }

@@ -262,6 +262,9 @@ namespace BossRush
         private readonly LastShiftTimetable timetable;
         private readonly string manifest;
         private readonly Func<bool> valid;
+        private readonly Func<bool> localValid;
+        private readonly Action<string> request;
+        private readonly Func<Item> arrivalStamp;
         private readonly Action<string, bool> status;
         private readonly TidegateLoot.PrizeCatalog prizes = new TidegateLoot.PrizeCatalog();
         private readonly GradeStock grades = new GradeStock();
@@ -293,13 +296,17 @@ namespace BossRush
         /// <summary>风险柜（布局 pool == 'risk'）：打开会拉响库房警铃。</summary>
         internal IEnumerable<string> RiskContainerIds { get { return riskIds; } }
 
-        internal LastShiftLoot(LastShiftWorld world, LastShiftTimetable timetable, string manifest, int seed, CharacterMainControl player, Func<bool> valid, Action<string, bool> status)
+        internal LastShiftLoot(LastShiftWorld world, LastShiftTimetable timetable, string manifest, int seed, CharacterMainControl player, Func<bool> valid, Action<string, bool> status,
+            Action<string> request = null, Func<Item> arrivalStamp = null, Func<bool> localValid = null)
         {
             this.world = world;
             this.timetable = timetable;
             this.manifest = manifest ?? "medical";
             this.valid = valid;
+            this.localValid = localValid ?? valid;
             this.status = status;
+            this.request = request;
+            this.arrivalStamp = arrivalStamp;
             stampsBroughtIn = CarriedStamps(player);
             // seed 由班次表持有（Stream 已按它派生），这里不再单独用；留在签名里与潮闸镇一致。
             foreach (Transform marker in world.LootMarkers)
@@ -316,12 +323,15 @@ namespace BossRush
                 boxes.Add(new Box { Id = SideId, Kind = "side", Capacity = SideCapacity, Anchor = sideAnchor, Yaw = sideAnchor.eulerAngles.y, Gated = true });
             else Debug.LogWarning(LastShiftRaidScene.LogTag + " 缺少铅封侧柜标记 Interact/" + SideId);
             riskIds.Sort(StringComparer.Ordinal);
-            PlanRaid();
+            if (BossRushCoop.HasWorldAuthority) PlanRaid();
             foreach (Box box in boxes) if (box.Gated) box.Device = AddDevice(box);
             InteractableLootbox.OnStartLoot += OnStartLoot;
             lootSubscribed = true;
-            timetable.PhaseChanged += OnPhase;
-            phaseSubscribed = true;
+            if (BossRushCoop.HasWorldAuthority)
+            {
+                timetable.PhaseChanged += OnPhase;
+                phaseSubscribed = true;
+            }
         }
 
         // ---------------- 开局排货（原型 planLoot） ----------------
@@ -422,9 +432,9 @@ namespace BossRush
 
         internal void Tick(CharacterMainControl player)
         {
-            if (closed || player == null || Time.time < nextTick || valid == null || !valid()) return;
+            if (closed || Time.time < nextTick || valid == null || !valid()) return;
             nextTick = Time.time + TickInterval;
-            Vector3 origin = player.transform.position;
+            if (!BossRushCoop.HasWorldAuthority) return;
             Box nearest = null;
             float best = ActivationRange * ActivationRange;
             for (int i = 0; i < boxes.Count; i++)
@@ -435,7 +445,9 @@ namespace BossRush
                 if (box.Unlocked && box.Device != null && box.Device.activeSelf) box.Device.SetActive(false);
                 else if (!box.Unlocked && box.Gated && box.Device != null && !box.Device.activeSelf) box.Device.SetActive(true);
                 if (box.Built || box.Failed) continue;
-                float distance = (box.Anchor.position - origin).sqrMagnitude;
+                CharacterMainControl near = BossRushCoop.GetCombatTarget(box.Anchor.position);
+                if (near == null) continue;
+                float distance = (box.Anchor.position - near.transform.position).sqrMagnitude;
                 if (distance >= best) continue;
                 best = distance;
                 nearest = box;
@@ -482,6 +494,69 @@ namespace BossRush
             if (box.PendingBatch != null) ApplyDrop(box);
         }
 
+        [Serializable]
+        internal sealed class BoxState { public string Id; public bool Open; public int Trip; public bool Voyage; }
+
+        internal BoxState[] CaptureWorld()
+        {
+            var result = new List<BoxState>();
+            foreach (Box box in boxes)
+                if (box.Loot != null && (!box.Gated || box.Unlocked))
+                    result.Add(new BoxState { Id = box.Id, Open = box.Unlocked, Trip = box.BatchTrip, Voyage = box.BatchVoyage });
+            return result.ToArray();
+        }
+
+        internal void ApplyWorld(BoxState[] state, bool cargoClaimed, int signatures = 0)
+        {
+            Signatures = Math.Max(Signatures, Math.Max(cargoClaimed ? 1 : 0, signatures));
+            if (state == null || state.Length > boxes.Count) return;
+            foreach (BoxState entry in state)
+            {
+                Box box = entry == null ? null : Find(entry.Id);
+                if (box == null) continue;
+                // 客端只建供原生 LootNet 绑定的空壳，保留原版箱柜模型、提示高度与可见性。
+                if (box.Loot == null) Build(box);
+                if (box.Loot == null) continue;
+                if (entry.Trip != box.BatchTrip) { box.BatchTrip = entry.Trip; box.BatchOpened = false; }
+                box.BatchVoyage = entry.Voyage;
+                box.Unlocked = entry.Open;
+                if (box.Device != null && box.Unlocked) box.Device.SetActive(false);
+                box.Loot.gameObject.SetActive(!box.Gated || box.Unlocked);
+            }
+        }
+
+        internal bool IsNear(CharacterMainControl requester, string id, bool opening)
+        {
+            Box box = Find(id);
+            if (requester == null || box == null || box.Anchor == null || (opening ? box.Loot == null : !box.Gated)) return false;
+            Vector3 at = box.Anchor.position + LastShiftWorld.CrateMarkerOffset(box.Kind);
+            return (requester.transform.position - at).sqrMagnitude <= 9f;
+        }
+
+        internal bool ExecuteDevice(string id, bool paid)
+        {
+            Box box = Find(id);
+            if (box == null || !box.Gated || !BossRushCoop.HasWorldAuthority || closed || box.Unlocked) return false;
+            if (box.Kind == "sealed") { int before = Signatures; ClaimCargo(box); return Signatures > before; }
+            if (box.Kind == "side" && paid)
+            {
+                if (!Unlock(box)) return false;
+                Debug.Log(LastShiftRaidScene.LogTag + " SIDE_CABINET_OPENED");
+                return true;
+            }
+            OnDevice(box);
+            return false;
+        }
+
+        internal bool PrepareCabinet()
+        {
+            if (!BossRushCoop.HasWorldAuthority || closed) return false;
+            Box box = Find(SideId);
+            if (box == null || box.Unlocked) return false;
+            if (!box.Built) Build(box);
+            return box.Loot != null;
+        }
+
         private Box Find(string id) { return boxes.Find(b => b.Id == id); }
 
         /// <summary>有条件的箱子开放：确保已建、箱子启用、机关停用（机关下一次 Tick 才收起，期间它的可用判断已经返回 false）。</summary>
@@ -507,20 +582,35 @@ namespace BossRush
                     if (box.BatchVoyage && status != null)
                         status(L10n.T("这箱是押运车上卸下来的，封条还新。", "This crate came off the escort van. The seal's still fresh."), false);
                 }
-                if (box.Opened) return;
-                box.Opened = true;
-                // 收集品额外一格：只给建箱时就装好的箱子。封签柜、铅封侧柜、落货箱之后还要按班次装货、
-                // 封签柜还要核对头两格，先塞一件收集品会让签收报「货没点齐」，所以这三种不参与；风险柜算高价值。
-                if (box.Kind != "sealed" && box.Kind != "side" && box.Kind != "drop")
-                    CollectibleLootRuntime.NotifyModBoxFirstOpened(loot, CollectibleSeries.LastShift,
-                        box.Kind == "risk" ? CollectibleBoxTier.High : CollectibleBoxTier.Normal, CollectibleTuning.MaxQuality);
-                Action<string> handler = Opened;
-                if (handler != null)
+                if (BossRushCoop.IsClient)
                 {
-                    try { handler(box.Id); }
-                    catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 开箱回调异常 " + box.Id + "：" + e.Message); }
+                    if (!box.Opened) request?.Invoke("open:" + box.Id);
+                    box.Opened = true;
+                    return;
                 }
+                NotifyOpened(box);
                 return;
+            }
+        }
+
+        internal void OpenRemote(string id)
+        {
+            Box box = Find(id);
+            if (box != null && box.Loot != null && (!box.Gated || box.Unlocked)) NotifyOpened(box);
+        }
+
+        private void NotifyOpened(Box box)
+        {
+            if (box.Opened) return;
+            box.Opened = true;
+            if (box.Kind != "sealed" && box.Kind != "side" && box.Kind != "drop")
+                CollectibleLootRuntime.NotifyModBoxFirstOpened(box.Loot, CollectibleSeries.LastShift,
+                    box.Kind == "risk" ? CollectibleBoxTier.High : CollectibleBoxTier.Normal, CollectibleTuning.MaxQuality);
+            Action<string> handler = Opened;
+            if (handler != null)
+            {
+                try { handler(box.Id); }
+                catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 开箱回调异常 " + box.Id + "：" + e.Message); }
             }
         }
 
@@ -535,8 +625,12 @@ namespace BossRush
                 host.transform.position = box.Anchor.position;
                 float seconds = box.Kind == "sealed" ? 1f : box.Kind == "side" ? 1.2f : 0.3f;
                 Func<string> label = delegate { return DeviceLabel(box); };
-                Func<bool> available = delegate { return !closed && !box.Unlocked && valid != null && valid(); };
-                Action action = delegate { OnDevice(box); };
+                Func<bool> available = delegate { return !closed && !box.Unlocked && localValid != null && localValid(); };
+                Action action = delegate
+                {
+                    if (request != null && box.Kind != "drop") request(box.Id);
+                    else OnDevice(box);
+                };
                 var device = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<LastShiftDeviceInteractable>(host.transform, "Interact", LastShiftWorld.CrateMarkerOffset(box.Kind), x =>
                 {
                     x.Bind(box.Id, seconds, label, available, action);
@@ -565,7 +659,7 @@ namespace BossRush
 
         private void OnDevice(Box box)
         {
-            if (closed || box.Unlocked || valid == null || !valid()) return;
+            if (closed || box.Unlocked || localValid == null || !localValid()) return;
             try
             {
                 if (box.Kind == "sealed") ClaimCargo(box);
@@ -773,7 +867,7 @@ namespace BossRush
             if (player == null) return;
             List<Item> carried = CarriedStamps(player);
             if (carried.Count == 0) { Say(L10n.T("柜门压着铅封，得用押运长腰上那枚钢印。", "The door is lead-sealed. It takes the stamp off the chief escort's belt."), false); return; }
-            Item stamp = carried.Find(stampsBroughtIn.Contains);
+            Item stamp = request != null && arrivalStamp != null ? arrivalStamp() : carried.Find(stampsBroughtIn.Contains);
             if (stamp == null)
             {
                 Say(L10n.T("钢印刚从押运长身上摘下来，铅封认不出。带出站，下趟再来。", "The stamp's fresh off the chief escort; the seal won't take it. Get it out of the yard and come back next run."), false);
@@ -855,7 +949,7 @@ namespace BossRush
             box.PendingBatch = null;
             if (batch == null || box.Loot == null) return;
             // 上一批没拿走的随车走了；玩家贴着箱子（搜刮界面可能开着）时不动它，只往里追加。
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = BossRushCoop.GetCombatTarget(box.Anchor.position);
             bool near = player != null && (player.transform.position - box.Anchor.position).sqrMagnitude <= KeepNearRange * KeepNearRange;
             if (!near && box.Loot.Inventory != null)
             {

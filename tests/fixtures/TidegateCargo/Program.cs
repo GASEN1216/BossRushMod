@@ -456,6 +456,7 @@ internal static class Program
         using (var doc = JsonDocument.Parse(File.ReadAllBytes(path)))
         { places = Read(doc.RootElement,false); boxes = Read(doc.RootElement,true); }
         Check(boxes.Count(c => c.Fixed) >= 6, "expected all fixed authors' containers");
+        CheckSharedOpen();
         using (var raid = new Raid(42))
         {
             foreach (Marker m in boxes.Where(c => c.Fixed)) raid.Box(m.Id).Open();
@@ -509,5 +510,47 @@ internal static class Program
         FloodedLootView();
         Console.WriteLine("PASS: " + boxes.Count + " authored containers, " + seeds + " seeds, all three route pairs and " + oneSlot +
             " one-stack wins; both choices and discovery orders, same normal losing stocks, exclusive cargo, official failures and cleanup.");
+    }
+
+    private static void CheckSharedOpen()
+    {
+        string id = boxes.First(c => c.Kind == "house" && !c.Fixed).Id;
+        using (var raid = new Raid(42))
+        {
+            BossRushCoop.IsHost = true;
+            BossRushCoop.Nearby = raid.Player;
+            var crate = raid.Box(id);
+            raid.Player.transform.position = crate.transform.position - new Vector3(10, 0, 0);
+            Check(!raid.Loot.TryOpenRemote(id, raid.Player), "remote open must use the requester's location");
+            raid.Player.transform.position = crate.transform.position;
+            float dryLevel = raid.Tide.Level, dryLagoon = raid.Tide.LagoonLevel;
+            raid.Tide.Level = raid.Tide.LagoonLevel = crate.transform.position.y + 2f;
+            Check(!raid.Loot.TryOpenRemote(id, raid.Player) && raid.Loot.CaptureCoop().Opened == 0,
+                "water rising between ticks must reject a guest open without consuming the crate");
+            raid.Tide.Level = dryLevel;
+            raid.Tide.LagoonLevel = dryLagoon;
+            Check(raid.Loot.TryOpenRemote(id, raid.Player) && raid.Loot.TryOpenRemote(id, raid.Player),
+                "a real nearby open and retransmission both resolve to the same crate");
+            Check(raid.Loot.CaptureCoop().Opened == 1 && raid.OpenEvents == 0,
+                "a guest opening updates one shared crate without granting the host a personal page");
+            BossRushCoop.IsHost = false;
+        }
+        using (var raid = new Raid(42))
+        {
+            BossRushCoop.IsClient = true;
+            raid.Visit(id);
+            Check(SkyIslandRewardCrate.Boxes.Count == 0, "client never produces a second stock inventory");
+            string reported = null;
+            raid.Loot.RemoteOpen = value => reported = value;
+            var replica = new GameObject("TidegateLoot_" + id).AddComponent<InteractableLootbox>();
+            replica.gameObject.scene = 1;
+            replica.Open();
+            Check(reported == null, "same-named crate in another scene is ignored");
+            replica.gameObject.scene = raid.World.Root.scene;
+            replica.Open();
+            Check(reported == id && raid.OpenEvents == 0, "replica reports an open without locally crediting progress");
+            BossRushCoop.IsClient = false;
+            UnityEngine.Object.Destroy(replica.gameObject);
+        }
     }
 }

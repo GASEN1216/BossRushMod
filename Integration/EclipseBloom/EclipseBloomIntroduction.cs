@@ -24,6 +24,8 @@ namespace BossRush
         private SimplePointOfInterest marker;
         private int openedSlot = -1;
         private bool abandonPending, committing, deliveryActive;
+        private string coopAttempt;
+        internal static string CoopAttempt { get { return current != null ? current.GetCoopAttempt() : null; } }
         private float nextJeffAttempt, nextMarkerAttempt;
 
         public override string ModuleName { get { return "EclipseBloomIntroduction"; } }
@@ -159,15 +161,30 @@ namespace BossRush
         }
         internal static void NotifyDefeated()
         {
-            EclipseBloomIntroduction value = current;
             Scene target;
-            if (value == null || !value.EnsureData() || value.abandonPending || !PlayerAlive()
-                || !value.data.Accepted || value.data.Defeated || value.data.Completed
-                || !EclipseBloomEncounterPlacement.TryGetExplorationScene(out target)
+            if (!PlayerAlive() || !EclipseBloomEncounterPlacement.TryGetExplorationScene(out target)
                 || EclipseBloomRuntimeModule.Current == null || EclipseBloomRuntimeModule.Current.OtherModeActive()) return;
-            if (value.Commit(new EclipseBloomIntroductionData { Accepted = true, Defeated = true }) && value.owner != null)
+            ApplyCoopDefeat(null);
+        }
+
+        private string GetCoopAttempt()
+        {
+            if (!EncounterIsQuestObjective) return null;
+            if (coopAttempt == null) coopAttempt = Guid.NewGuid().ToString("N");
+            return coopAttempt;
+        }
+
+        internal static bool ApplyCoopDefeat(string attempt)
+        {
+            EclipseBloomIntroduction value = current;
+            if (value == null || !value.EnsureData()) return false;
+            if (attempt != null && attempt != value.GetCoopAttempt()) return true;
+            if (value.abandonPending || !value.data.Accepted || value.data.Defeated || value.data.Completed) return true;
+            if (!value.Commit(new EclipseBloomIntroductionData { Accepted = true, Defeated = true })) return false;
+            if (value.owner != null)
                 value.owner.ShowMessage(L10n.T("蚀日花冠已击败，回基地向杰夫报告。残日盾片不用交走。",
                     "The Eclipse Bloom is defeated. Report to Jeff at base; keep the Residual Sun Shield Shard."));
+            return true;
         }
 
         private bool EnsureData()
@@ -189,6 +206,7 @@ namespace BossRush
         {
             data = null;
             openedSlot = -1;
+            coopAttempt = null;
             abandonPending = false;
             deliveryActive = false;
             jeff = null;
@@ -223,6 +241,7 @@ namespace BossRush
             if ((!HasCurrentData() && !EnsureData()) || data.Completed || (!data.Accepted && !abandonPending)) return;
             bool first = !abandonPending;
             abandonPending = true;
+            coopAttempt = null;
             // 先关闭内存中的遭遇和官方 accepted 投影，写失败仍保留重试义务。
             if (Commit(new EclipseBloomIntroductionData())) abandonPending = false;
             if (projection != null) projection.NotifyProgressChanged(this);

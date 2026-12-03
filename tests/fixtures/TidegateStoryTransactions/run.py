@@ -39,7 +39,7 @@ def main():
     extracted += "}\ninternal sealed partial class TidegateDevices {\n"
     devices = ROOT / "Tidegate/TidegateDevices.cs"
     device_source = devices.read_text(encoding="utf-8-sig")
-    for signature in ("internal int OpenValves", "private void TurnValve(int index)", "private bool DevBypassHandwheel()", "private static string ValveName(int index)"):
+    for signature in ("internal bool WheelReserved", "internal int OpenValves", "private void TurnValve(int index, bool wheelReserved = false)", "private bool DevBypassHandwheel()", "private static string ValveName(int index)"):
         extracted += member(device_source, signature) + "\n"
     extracted += "}\n"
     quest = ROOT / "Integration/NewWeapons/Zhurong/ZhurongMingQuest.cs"

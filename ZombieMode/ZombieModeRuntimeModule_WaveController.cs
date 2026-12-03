@@ -12,6 +12,7 @@ namespace BossRush
         private Action<Health, DamageInfo> zombieModeOnDeadHandler;
         private Action<Health, DamageInfo> zombieModeOnHurtHandler;
         private readonly List<ZombieModeEnemyRuntimeMarker> waveEnemyMarkerScratch = new List<ZombieModeEnemyRuntimeMarker>();
+        private int zombieModeAmbientSpawnBatchRunId = -1;
         private float zombieModeLastWaveFailureWarningTime = float.NegativeInfinity;
         private bool zombieModeSettlementRunning;
         private int zombieModeSettlementRunId;
@@ -111,12 +112,12 @@ namespace BossRush
         private void TryHandleZombieModeSafeZonePlayerAttack(int runId, DamageInfo damageInfo, CharacterMainControl victim)
         {
             if (damageInfo.fromCharacter == null ||
-                !damageInfo.fromCharacter.IsMainCharacter ||
+                !(BossRushCoop.IsConnected ? BossRushCoop.IsPlayer(damageInfo.fromCharacter) : damageInfo.fromCharacter.IsMainCharacter) ||
                 damageInfo.isFromBuffOrEffect ||
                 !IsZombieModeSafeZoneCancellingWeapon(damageInfo) ||
                 victim == null ||
                 !AnyZombieModeSafeZoneActive ||
-                !IsZombieModePlayerInsideActiveSafeZone() ||
+                (BossRushCoop.IsConnected ? !IsZombieModePositionInsideActiveSafeZone(damageInfo.fromCharacter.transform.position) : !IsZombieModePlayerInsideActiveSafeZone()) ||
                 !ZombieModePhaseGuards.AllowsSafeZone(runState.CombatPhase))
             {
                 return;
@@ -171,12 +172,14 @@ namespace BossRush
             }
 
             CharacterMainControl character = health.TryGetCharacter();
-            if (character != null && character.IsMainCharacter)
+            if (character != null && (BossRushCoop.IsConnected ? BossRushCoop.IsPlayer(character) : character.IsMainCharacter))
             {
+                if (BossRushCoop.IsConnected && (!BossRushCoop.HasWorldAuthority || BossRushCoop.AnyPlayerAlive)) return;
                 FailZombieModeActive(runId);
                 return;
             }
 
+            if (!BossRushCoop.HasWorldAuthority) return;
             // O(1) HashSet 早返；非丧尸模式敌人死亡直接 ignore（审查 §3.1）。
             ZombieModeEnemyRuntimeMarker marker;
             if (character == null || !TryGetZombieModeKnownEnemyMarker(character, out marker))
@@ -223,6 +226,8 @@ namespace BossRush
             }
             try { HandleZombieModeOptionHealthDead(runId, health, damageInfo, character, marker); }
             catch (Exception exception) { LogZombieModeWaveFailure("OptionDeath", exception); }
+            try { HandleCoopZombieRemoteKillRewards(runId, damageInfo, character, marker); }
+            catch (Exception exception) { LogZombieModeWaveFailure("CoopRemoteKillRewards", exception); }
 
             if (marker.IsBoss)
             {
@@ -495,6 +500,11 @@ namespace BossRush
             }
 
             runState.PeriodicSpawnTimer = 0f;
+            // 上一个异步批次未完成时不入队。Pending 只表示正在创建的单只，不能代表批次余量。
+            if (zombieModeAmbientSpawnBatchRunId == runId)
+            {
+                return;
+            }
             ReconcileZombieModeLivingEnemyCounts(runId);
             int spawnCount = GetZombieModePeriodicSpawnCount();
             if (spawnCount <= 0)
@@ -508,6 +518,7 @@ namespace BossRush
         private void EnsureZombieModeAmbientZombiePopulation(int runId)
         {
             if (!IsZombieModeRunValid(runId) ||
+                zombieModeAmbientSpawnBatchRunId == runId ||
                 !IsZombieModeAmbientZombieSpawnPhase(runState.CombatPhase))
             {
                 return;
@@ -535,7 +546,7 @@ namespace BossRush
         private int GetZombieModeNormalZombieSpawnSlots()
         {
             int activeOrPending = runState.LivingNormalZombieCount + runState.PendingNormalZombieSpawns;
-            return Mathf.Max(0, ZombieModeTuning.MaxNormalZombieCount - activeOrPending);
+            return Mathf.Max(0, GetZombieModeNormalZombiePopulationLimit() - activeOrPending);
         }
 
         private void ReconcileZombieModeLivingEnemyCounts(int runId)
@@ -570,7 +581,7 @@ namespace BossRush
             return Mathf.Clamp(
                 Mathf.Min(slots, Mathf.Min(desiredSlots, batchSize)),
                 0,
-                ZombieModeTuning.MaxNormalZombieCount);
+                GetZombieModeNormalZombiePopulationLimit());
         }
 
         internal int GetZombieModeAmbientPressureTarget()
@@ -591,7 +602,7 @@ namespace BossRush
                     target = Mathf.Min(target, ebbTarget);
                 }
 
-                return Mathf.Clamp(target, 0, ZombieModeTuning.MaxNormalZombieCount);
+                return Mathf.Clamp(target, 0, GetZombieModeNormalZombiePopulationLimit());
             }
 
             return GetZombieModePreparationPressureTarget(pacingWave);
@@ -611,23 +622,39 @@ namespace BossRush
         {
             wave = Mathf.Max(1, wave);
             int cycle = GetZombieModeWaveCycleIndex(wave);
+            int pressure;
             if (IsZombieModeBossWave(wave))
             {
-                return Mathf.Min(
+                pressure = Mathf.Min(
                     ZombieModeTuning.BossWaveSupportPressureMaximum,
                     ZombieModeTuning.BossWaveSupportPressureBase +
                     cycle * ZombieModeTuning.BossWaveSupportPressurePerCycle);
             }
+            else
+            {
+                int stage = GetZombieModeNormalWaveStageIndex(wave);
+                pressure = Mathf.Min(
+                    ZombieModeTuning.MaxNormalZombieCount,
+                    ZombieModeTuning.NormalWavePressureBase +
+                    cycle * ZombieModeTuning.NormalWavePressurePerCycle +
+                    ZombieModeTuning.NormalWavePressureStageOffsets[stage]);
+            }
 
-            int stage = GetZombieModeNormalWaveStageIndex(wave);
-            return Mathf.Min(
-                ZombieModeTuning.MaxNormalZombieCount,
-                ZombieModeTuning.NormalWavePressureBase +
-                cycle * ZombieModeTuning.NormalWavePressurePerCycle +
-                ZombieModeTuning.NormalWavePressureStageOffsets[stage]);
+            return BossRushCoop.IsConnected
+                ? Mathf.Min(ZombieModeTuning.CoopMaxNormalZombieCount,
+                    Mathf.CeilToInt(pressure * ZombieModeTuning.CoopNormalPressureFraction))
+                : pressure;
         }
 
         private int GetZombieModeSpawnBatchSize()
+        {
+            int batchSize = GetZombieModeBaseSpawnBatchSize();
+            return BossRushCoop.IsConnected
+                ? Mathf.Min(batchSize, ZombieModeTuning.CoopNormalSpawnBatchMaximum)
+                : batchSize;
+        }
+
+        private int GetZombieModeBaseSpawnBatchSize()
         {
             if (runState.CombatPhase != ZombieModeCombatPhase.Combat)
             {
@@ -649,6 +676,14 @@ namespace BossRush
         }
 
         private float GetZombieModeSpawnIntervalSeconds()
+        {
+            float interval = GetZombieModeBaseSpawnIntervalSeconds();
+            return BossRushCoop.IsConnected
+                ? Mathf.Max(interval, ZombieModeTuning.CoopNormalSpawnIntervalMinSeconds)
+                : interval;
+        }
+
+        private float GetZombieModeBaseSpawnIntervalSeconds()
         {
             if (runState.CombatPhase != ZombieModeCombatPhase.Combat)
             {
@@ -751,45 +786,80 @@ namespace BossRush
 
         private async UniTask SpawnZombieModeWaveAcrossMapAsync(int runId, int count, bool adjustKillTargetOnFailure = true)
         {
-            for (int i = 0; i < count; i++)
+            if (!IsZombieModeRunValid(runId) || zombieModeAmbientSpawnBatchRunId == runId)
             {
-                if (!IsZombieModeRunValid(runId) ||
-                    !IsZombieModeAmbientZombieSpawnPhase(runState.CombatPhase))
-                {
-                    return;
-                }
+                return;
+            }
 
-                if (GetZombieModeNormalZombieSpawnSlots() <= 0)
+            zombieModeAmbientSpawnBatchRunId = runId;
+            ZombieModeCombatPhase batchPhase = runState.CombatPhase;
+            int batchWave = runState.CurrentWave;
+            try
+            {
+                for (int i = 0; i < count; i++)
                 {
-                    return;
-                }
-
-                Vector3 spawnPosition;
-                if (!TryGetNextZombieModeMapSpawnPosition(out spawnPosition))
-                {
-                    await UniTask.Yield();
-                    continue;
-                }
-
-                CharacterMainControl zombie = await TrySpawnZombieModeNormalZombieAsync(
-                    runId,
-                    spawnPosition,
-                    isSpawnPhaseStillAllowed: () => IsZombieModeAmbientZombieSpawnPhase(runState.CombatPhase));
-                if (zombie == null &&
-                    adjustKillTargetOnFailure &&
-                    IsZombieModeRunValid(runId) &&
-                    runState.CombatPhase == ZombieModeCombatPhase.Combat)
-                {
-                    runState.CurrentWaveKillTarget = Mathf.Max(runState.CurrentWaveKills, runState.CurrentWaveKillTarget - 1);
-                    if (runState.CurrentWaveKills >= runState.CurrentWaveKillTarget)
+                    // 生成可能跨越多次 Tick；每只重新核对当前目标，避免旧余量在退潮或换波后继续落地。
+                    if (!IsZombieModeAmbientSpawnBatchStillAllowed(runId, batchPhase, batchWave) ||
+                        GetZombieModePeriodicSpawnCount() <= 0)
                     {
-                        CompleteZombieModeWave(runId);
                         return;
                     }
-                }
 
-                await UniTask.Yield();
+                    Vector3 spawnPosition;
+                    if (!TryGetNextZombieModeMapSpawnPosition(out spawnPosition))
+                    {
+                        await UniTask.Yield();
+                        continue;
+                    }
+
+                    CharacterMainControl zombie = await TrySpawnZombieModeNormalZombieAsync(
+                        runId,
+                        spawnPosition,
+                        isSpawnPhaseStillAllowed: () => IsZombieModeAmbientSpawnBatchStillAllowed(runId, batchPhase, batchWave));
+                    if (zombie == null &&
+                        adjustKillTargetOnFailure &&
+                        IsZombieModeAmbientSpawnBatchStillAllowed(runId, batchPhase, batchWave) &&
+                        runState.CombatPhase == ZombieModeCombatPhase.Combat)
+                    {
+                        runState.CurrentWaveKillTarget = Mathf.Max(runState.CurrentWaveKills, runState.CurrentWaveKillTarget - 1);
+                        if (runState.CurrentWaveKills >= runState.CurrentWaveKillTarget)
+                        {
+                            CompleteZombieModeWave(runId);
+                            return;
+                        }
+                    }
+
+                    if (BossRushCoop.IsConnected && i + 1 < count)
+                    {
+                        // 使用模式自己的 unscaled 时钟；全局暂停时该时钟冻结，不消耗生成间隔。
+                        float nextSpawnTime = GetZombieModeRuntimeNow() + ZombieModeTuning.CoopNormalSpawnSpacingSeconds;
+                        while (IsZombieModeAmbientSpawnBatchStillAllowed(runId, batchPhase, batchWave) &&
+                            GetZombieModeRuntimeNow() < nextSpawnTime)
+                        {
+                            await UniTask.Yield();
+                        }
+                    }
+                    else
+                    {
+                        await UniTask.Yield();
+                    }
+                }
             }
+            finally
+            {
+                // 旧 run 的迟到回调不得清掉新 run 已取得的 owner。
+                if (zombieModeAmbientSpawnBatchRunId == runId)
+                {
+                    zombieModeAmbientSpawnBatchRunId = -1;
+                }
+            }
+        }
+
+        private bool IsZombieModeAmbientSpawnBatchStillAllowed(int runId, ZombieModeCombatPhase phase, int wave)
+        {
+            return IsZombieModeRunValid(runId) &&
+                   runState.CombatPhase == phase && runState.CurrentWave == wave &&
+                   IsZombieModeAmbientZombieSpawnPhase(phase);
         }
 
         private bool TryGetNextZombieModeMapSpawnPosition(out Vector3 position)
@@ -968,7 +1038,8 @@ namespace BossRush
 
             if (created <= 0)
             {
-                runState.PurificationPoints += totalValue;
+                if (BossRushCoop.IsConnected) DeliverCoopZombiePoints(totalValue);
+                else runState.PurificationPoints += totalValue;
             }
         }
 

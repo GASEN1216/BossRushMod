@@ -6,6 +6,8 @@
 
 真实战斗路径覆盖：失活装配后第一次激活的 `Awake`、官方 `Hurt → Dead` 花瓣破坏、沿瓣 Z 轴胶囊、即时撤伤、核心接收体绑定、旧命中体关闭恢复、出场期间核心可伤、官方死亡前缀恢复底模身份并跳过四类额外掉落、暂停、有限高度、墙体与阵营门控、无可见地面预警不判伤、休整期追近、护甲修正 owner、切图 / 令牌失效清理、正常 / 倒序 / 重复死亡事件、入箱失败后的落地兜底、出生资源失败与部分花瓣失败回收。真实地面采样类覆盖每帧 96 次预算、同帧去重、未采样、坡面插值、孔洞、跨楼层、非有限高度、移动重采和实际三角形内的高度判定。
 
+战斗工程另编入 `EclipseBloomCoopRuntime`。生产战斗 owner 验证房主最终伤害入口按花瓣缩放一次、保留有符号原生 AI ID、客端从快照建立仍存的原生部位并撤除破坏部位。原生网络和 Unity 画面由隔离边界提供，实机网络时序归 L3。
+
 自然遭遇覆盖普通 37 主 / 子场景的加载顺序、官方生成后的主场景父节点解除与目标场景绑定、重复 callback、活动场景切换、同 owner 临时 additive 加载、真正卸载销毁、模式和待处理模式入场互斥、引导门控、单次出击仅一次成功生成、失败可重试、旧异步结果晚于后继到达、无竞技场路牌和交互。池中遭遇覆盖目录幂等、E / F 阵营模式拒绝、并发实例、波次与非波次身份、独立取消和死亡奖励；池中击杀不能通过原生实例身份核验推进引导。
 
 引导工程直接链接完整生产 `EclipseBloomIntroduction.cs`、`EclipseBloomIntroductionPersistence.cs`、`OfficialQuestBinding.cs`、`BossRushSlotJsonStore.cs`、`BossRushSaveCoordinatorEngine.cs`、`BossRushJsonValue.cs` 和 `SimpleJsonHelper.cs`。实际通过绑定的 Accept / BeginDelivery / Deliver / EndDelivery 执行接取、普通 37 击败与回 Jeff 交付；覆盖不收走盾片、不追加奖励、事务内不保存、完成后仍可生成、同帧死亡放弃、不自动重接、Store 拒写恢复、物理保存失败重试、换槽隔离、未知 schema 与矛盾事实闭锁、地图圈场景归属、缓存读取和事件幂等退订。

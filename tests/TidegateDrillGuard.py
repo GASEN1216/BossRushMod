@@ -148,7 +148,7 @@ def check(raw):
     bypass = body_of(raw[DEVICES], "private bool DevBypassHandwheel()") or ""
     if not re.search(r"#if BOSSRUSH_DEV\s+return devBypassHandwheel;\s+#else\s+return false;\s+#endif", bypass):
         errors.append("手轮旁路在正式构建必须恒为 false")
-    turn = body_of(clean[DEVICES], "private void TurnValve(int index)") or ""
+    turn = body_of(clean[DEVICES], "private void TurnValve(int index, bool wheelReserved = false)") or ""
     if "Item wheel = DevBypassHandwheel() ? null : TidegateInventory.FindCarried(" not in turn:
         errors.append("手轮旁路不得读或消耗背包里真有的手轮（Dev 旁路时 wheel 必须是 null）")
 

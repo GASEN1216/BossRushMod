@@ -126,12 +126,22 @@ def validate(root=ROOT):
     check(refresh.count("consumed = false;") == 2, "只有退出关卡和更换关卡 owner 可以恢复探索名额")
     begin = require(module, "public override void OnUpdate(", "if (!RefreshLevelOwner()) return;",
                     "if (!IsCurrent(generation)) { Cleanup(); return; }", "if (consumed || SceneLoader.IsSceneLoading",
-                    "EclipseBloomIntroduction.CanSpawnEncounter", "EclipseBloomEncounterPlacement.TryGetExplorationScene(out target)",
+                    "!CanRunWorld()", "EclipseBloomCoopRuntime.GetEncounterEligibility()", "EclipseBloomEncounterPlacement.TryGetExplorationScene(out target)",
                     "EclipseBloomEncounterPlacement.TryResolveCandidate(candidateIndex,")
     ordered(begin, module + " 自然生成提交", "EclipseBloomEncounterPlacement.TryResolveCandidate(candidateIndex,",
             "if (!found) return;", "active = true;", "spawning = true;", "int token = ++generation;", "Spawn(token, position, target).Forget();")
-    require(module, "private bool CanRunEncounter()", "!player.Health.IsDead", "EclipseBloomIntroduction.CanSpawnEncounter",
+    require(module, "private bool CanRunEncounter()", "!player.Health.IsDead", "CanRunWorld()",
             "!OtherModeActive()", "EclipseBloomEncounterPlacement.IsCurrent(encounterScene, levelScene, levelOwner)")
+    require(module, "private static bool CanRunWorld()", "EclipseBloomIntroduction.CanSpawnEncounter",
+            "BossRushCoop.IsHost && BossRushCoop.SessionReady && BossRushCoop.HasBoundScene")
+    coop = PREFIX + "EclipseBloomCoopRuntime.cs"
+    require(coop, "internal static void Track(", "BossRushCoop.RequestAiRegistration(character);")
+    require(coop, "internal static void CompleteEncounter(", "battle.Attempts.TryGetValue(player.Id, out report)",
+            "report.Asset == player.AssetId", "Attempt = report.Attempt")
+    require(combat, "internal void InitializeReplica(", "CoopAiPredictionHealthProtection.MarkReplica(boss);", "CreateCoreReceiver();",
+            'petals[i].BindCoop(coopKey + ":" + i);')
+    require(combat, "internal static void ModifyCoopCoreDamage(", "if (!BossRushCoop.IsHost", "!controller.replica",
+            "info.finalDamage *= EclipseBloomTuning.CoreDamageScale(")
     require(module, "private bool IsCurrent(", "token == generation", "Current == this", "CanRunEncounter()")
     commit = require(module, "private async UniTask Spawn(", "await EclipseBloomBoss.SpawnAsync(owner, position, () => IsCurrent(token), target);",
                      "UnityEngine.Object.Destroy(created.gameObject);", "boss = created;", "consumed = true;", "Cleanup();")
@@ -250,7 +260,9 @@ def validate(root=ROOT):
           "官方死亡前缀必须先恢复花冠计数身份并跳过底模额外掉落")
     update = body(combat, "private void Update()")
     ordered(update, combat + " 同帧显示与伤害", "rules.Advance(", "ApplyFrame();", "SyncPetals();", "TryDamagePlayer();")
-    require(combat, "private void TryDamagePlayer()", "rules.IsDangerous(offset.x, offset.z)", "Physics.Linecast(",
+    require(combat, "private void TryDamagePlayer()", "foreach (BossRushCoopPlayer player in BossRushCoop.Players)",
+            "if (player.IsAlive) TryDamagePlayer(player.Character);")
+    require(combat, "private void TryDamagePlayer(CharacterMainControl player)", "rules.IsDangerous(offset.x, offset.z)", "Physics.Linecast(",
             "if (body == null || !body.HasGroundWarningAt(player.transform.position)) return;", "player.mainDamageReceiver.Hurt(info);")
     require(combat, "internal void BreakPetal(", "rules.BreakPetal(index)", "ApplyFrame();", "SyncPetals();")
     require(petal, "internal static EclipseBloomPetal Create(", "receiver.useSimpleHealth = true;",
@@ -261,7 +273,7 @@ def validate(root=ROOT):
             "hiddenHitColliders.Add(collider);", "collider.enabled = false;",
             "coreHit.AddComponent<SphereCollider>();", "sphere.radius = body.GetCoreRadius();",
             "receiver.health = boss.Health;", "receiver.useSimpleHealth = false;", "coreHit.SetActive(true);")
-    require(combat, "private void SyncPetals()", "coreHit.transform.position = body.GetCorePosition();",
+    require(combat, "private void SyncPetals(int intactMask)", "coreHit.transform.position = body.GetCorePosition();",
             "petals[i].transform.position = body.GetPetalPosition(i);",
             "petals[i].transform.rotation = body.GetPetalRotation(i);",
             "petals[i].transform.localScale = body.GetPetalScale(i);")
@@ -357,7 +369,7 @@ def validate(root=ROOT):
 
     damage = "ZombieMode/ZombieModeDamageRuntime.cs"
     final = body(damage, "internal static void ReduceFinalDamage(")
-    check(final.startswith("ResidualSunShieldRuntime.ModifyFinalDamage(health, ref info);"),
+    check(final.startswith("EclipseBloomAbilityController.ModifyCoopCoreDamage(health, ref info); ResidualSunShieldRuntime.ModifyFinalDamage(health, ref info);"),
           damage + ": 护盾必须在丧尸模式早返前接入真正最终伤害入口")
     require(damage, "internal static IEnumerable<CodeInstruction> InjectBeforeHealthLoss(",
             "codes.InsertRange(firstStore + 1,", "nameof(ReduceFinalDamage)")

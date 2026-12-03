@@ -32,6 +32,7 @@ namespace BossRush
         {
             try
             {
+                if (BossRushCoop.IsClient) return;
                 bool hasForced = forcedIds != null && forcedIds.Count > 0;
                 if (!enabled && !hasForced) return;
 
@@ -41,6 +42,7 @@ namespace BossRush
                 int count = enabled ? Mathf.Clamp(requestedCount, minimumCount, maximumCount) : 0;
                 MutatorManager.RollAndApply(player, count, null, modeTag, forcedIds);
                 MutatorUI.ShowBanner();
+                MutatorCoopRuntimeModule.NotifyRolled(modeTag);
 
                 ModBehaviour.DevLog("[" + (string.IsNullOrEmpty(modeTag) ? "Mutator" : modeTag) +
                        "] 已抽取并应用 " + count + " 条变异词条");

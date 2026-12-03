@@ -3,6 +3,16 @@ using System.Collections.Generic;
 using UnityEngine;
 using Pathfinding;
 
+namespace BossRush
+{
+    // 原生玩家索引是可变边界；防御分类和官方 Hurt 方法体执行生产实现。
+    internal static class BossRushCoop
+    {
+        internal static CharacterMainControl RemotePlayer;
+        internal static bool IsPlayer(CharacterMainControl character) { return character != null && (character.IsMainCharacter || ReferenceEquals(character,RemotePlayer)); }
+    }
+}
+
 namespace UnityEngine
 {
     public class Object
@@ -205,6 +215,12 @@ public partial class Health : MonoBehaviour
 }
 namespace BossRush
 {
+    // This fixture creates no Eclipse Bloom encounter. Its core rules run in EclipseBloomRuntime.
+    internal static class EclipseBloomAbilityController
+    {
+        internal static void ModifyCoopCoreDamage(Health health, ref DamageInfo info) { }
+    }
+
     // 残日盾片的装备与致死前效果由专用夹具覆盖；这里只记录全链桥接，不改变既有丧尸伤害。
     internal static class ResidualSunShieldRuntime
     {

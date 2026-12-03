@@ -144,6 +144,7 @@ namespace BossRush
                 if (!ResidualSunShieldRules.IsFinite(facing.x) || !ResidualSunShieldRules.IsFinite(facing.z)
                     || facing.sqrMagnitude < 0.0001f || !rules.TryStartGuard(Time.time)) return;
                 guardFacing = facing.normalized;
+                ResidualSunShieldCoop.ReportGuard(guardFacing);
                 EnsureDriver();
                 UpdateFx();
             }
@@ -157,9 +158,10 @@ namespace BossRush
         /// <summary>必须在官方 finalDamage 首次写入之后、过量伤害钳制和扣血之前调用。</summary>
         internal static void ModifyFinalDamage(Health health, ref DamageInfo info)
         {
-            if (!isSubscribed || owner == null || health == null || health.IsDead
-                || info.isFromBuffOrEffect || info.isExplosion || info.fromCharacter == null
+            if (!isSubscribed || health == null || health.IsDead || info.isFromBuffOrEffect || info.isExplosion
                 || !(info.finalDamage > 0f) || !ResidualSunShieldRules.IsFinite(info.finalDamage)) return;
+            if (BossRushCoop.IsHost) ResidualSunShieldCoop.ApplyRemoteCharge(health, ref info);
+            if (owner == null) return;
             try
             {
                 if (!ReferenceEquals(owner, CharacterMainControl.Main) || !IsUsableOwner(owner))
@@ -167,13 +169,19 @@ namespace BossRush
                 if (BossRushUI.IsGamePaused()) return;
                 if (ReferenceEquals(health, owner.Health))
                 {
-                    if (!rules.HasGuard(Time.time) || !IsEnemy(info.fromCharacter)) return;
-                    Vector3 delta = info.fromCharacter.transform.position - owner.transform.position;
+                    if (!rules.HasGuard(Time.time)) return;
+                    long hit = 0;
+                    Vector3 source;
+                    bool hasForwardedSource = ResidualSunShieldCoop.TryGetForwardedSource(info, out source, out hit);
+                    if (IsEnemy(info.fromCharacter)) source = info.fromCharacter.transform.position;
+                    else if (info.fromCharacter != null || !hasForwardedSource) return;
+                    Vector3 delta = source - owner.transform.position;
                     if (!ResidualSunShieldRules.IsFrontal(guardFacing.x, guardFacing.z, delta.x, delta.z)) return;
                     float absorbed = rules.TryBlock(info.finalDamage, Time.time);
                     if (!(absorbed > 0f)) return;
                     // 改的是本击最终伤害，致死检查也消费减伤后的值；没有事后补血。
                     info.finalDamage = Mathf.Max(0f, info.finalDamage - absorbed);
+                    if (hit != 0) ResidualSunShieldCoop.ReportBlock(hit, absorbed);
                     UpdateFx();
                     if (fx != null) fx.Flash();
                     ResidualSunShieldFx.PlayAbsorb(owner.transform.position + Vector3.up * 0.9f + guardFacing * 0.75f);
@@ -200,6 +208,12 @@ namespace BossRush
             return character != null && !ReferenceEquals(character, owner)
                 && !PetNestCompanionAgent.IsCompanionHealth(character.Health)
                 && Team.IsEnemy(owner.Team, character.Team);
+        }
+
+        internal static void CancelCoopCharge()
+        {
+            rules.ClearCharge();
+            UpdateFx();
         }
 
         private static void EnsureDriver()

@@ -1,4 +1,4 @@
-# BossRush · Qinglan Archipelago for Escape from Duckov
+# BossRush · Qinglan Archipelago — Standalone Co-op Edition
 
 **English** | **[中文](README.md)**
 
@@ -6,17 +6,20 @@
   <img src="preview.png" alt="BossRush · Qinglan Archipelago preview" width="400">
 </p>
 
-[![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-3612465423-blue?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3612465423)
+[![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-3822961339-blue?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3822961339)
 [![Game](https://img.shields.io/badge/Game-Escape%20from%20Duckov-orange)](https://store.steampowered.com/app/3167020)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**BossRush · Qinglan Archipelago** (Chinese name: BossRush · 晴岚群岛) is a large gameplay mod for Escape from Duckov; the mod id, namespace and repository are still `BossRush` / `BossRushMod`. It started as a BossRush arena and now includes eight game modes, three standalone raid maps (Sky Islands, Tidegate, Last Shift Yard), original bosses and gear, NPC relationship lines, a story campaign, base buildings, and a long list of runtime stability fixes.
+**BossRush · Qinglan Archipelago — Standalone Co-op Edition** is a gameplay mod for Escape from Duckov. This branch uses the `BossRushCoop` entry identity while retaining the `BossRush` core identity. It includes eight modes, Sky Islands, Tidegate, Last Shift Yard, original bosses and equipment, NPC relationships, a story campaign and base buildings.
+Requires Escape From Duckov Co-op Mod, its prerequisites and HarmonyLoadMod. This update targets Co-op Mod 1.4.8.1; all peers need matching versions. Enable either this edition or single-player BossRush, then fully restart when switching or re-enabling. Separate folders do not isolate saves; finish pending claims and refunds first.
 
 - **Player docs**: [online wiki](https://bossrushmod.pages.dev/) (same text as the in-game wiki, Chinese and English)
-- **Subscribe**: [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3612465423)
+- **Co-op Workshop item**: [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3822961339) (check the page for the actual published version)
 - **Contributing / AI collaboration**: read [AGENTS.md](AGENTS.md) first (written in Chinese)
 
 **v2.7.0** adds the War Writ: choose your lineup, challenge and march at the arena signpost, with omens, calamities and Boss affixes on Hard and Nightmare. The whole UI moves to an ink style, alongside wish-fountain constellations, Relic Nest soul offerings, affinity gift notes and the Hushbell Ward totem; also fixes "Coordinates Above the Clouds" turn-in and post-reload Mod gear loss. See the [v2.7.0 changelog](WikiContent/en/changelog__v2_7_0.md).
+
+**The current co-op release candidate is 1.2.0**, based on single-player 2.7.4 (`3e06bdb4`). It fixes map selection retries in Standard and Black Market modes and updates how Sky Islands synchronizes entry and applies enemy snapshots on guests.
 
 ## What's Inside
 
@@ -39,6 +42,8 @@
 - **Sky Islands · Qinglan**: a standalone raid map reached from the base boat; no ticket needed. Twelve islands with a main story of repairing wind vanes and star lamps, scavenging and gathering, recipes, resident requests, and the boss the Windeater.
 - **Tidegate**: a seaside town that rises and falls with the tide, reached by raft from the bunker sewer, with the NPC Old Zha, a short story about a lost tide watch, and the boss Sand Boss · Leadline.
 - **Last Shift Yard**: board in the official Hidden Warehouse map by getting your ticket punched by the inspector Yu Xiang. The switch decides which platform each freight train stops at, every stop is a fight, and the yard closes once train 8, the last train, leaves.
+
+
 
 ### Bosses, NPCs and Gear
 
@@ -78,7 +83,9 @@ The full list is on the wiki's Configuration page.
 
 ## Building from Source
 
-This is not a `.csproj` project. `compile_official.bat` lists every source file and calls the Roslyn `csc.dll` that ships with the .NET SDK (C# 7.3), producing `Build/BossRush.dll` and deploying it to the game's Mods folder.
+This is not a `.csproj` project. `compile_official.bat` lists every source file and calls the Roslyn `csc.dll` that ships with the .NET SDK (C# 7.3). It produces `Build/BossRush.dll` and `Build/BossRushCoop.dll`, then deploys both DLLs and assets to `Duckov_Data/Mods/BossRushCoop`.
+
+Before a release build, run `Remove-Item Env:BOSSRUSH_DEV_BUILD -ErrorAction SilentlyContinue` in PowerShell, then `& "$PWD\compile_official.bat"`. Setting the variable to `0` still enables Dev. Deployment overwrites the target `info.ini`: back it up first, then restore the co-op item ID `publishedFileId = 3822961339` after compilation. Do not use the single-player ID `3612465423`. Compilation does not upload to the Workshop.
 
 Requirements: Windows, the .NET SDK, a local install of Escape from Duckov, and HarmonyLoadMod from the Workshop. The script detects the game and Workshop paths; set `GAME_PATH` / `WORKSHOP_PATH` if detection fails.
 

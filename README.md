@@ -1,4 +1,4 @@
-# BossRush · 晴岚群岛（Escape from Duckov Mod）
+# BossRush · 晴岚群岛（独立联机版）
 
 **中文** | **[English](README_EN.md)**
 
@@ -6,17 +6,20 @@
   <img src="preview.png" alt="BossRush · 晴岚群岛 预览" width="400">
 </p>
 
-[![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-3612465423-blue?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3612465423)
+[![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-3822961339-blue?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3822961339)
 [![Game](https://img.shields.io/badge/Game-Escape%20from%20Duckov-orange)](https://store.steampowered.com/app/3167020)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**BossRush · 晴岚群岛** 是《逃离鸭科夫》（Escape from Duckov）的综合玩法 Mod（Mod 标识、命名空间与仓库名仍是 `BossRush` / `BossRushMod`）。以 BossRush 竞技场为起点，现在有八种游戏模式、三张独立出击地图（天空岛、潮闸镇、末班编组站）、原创 Boss 与装备、NPC 关系线、剧情战役、基地建筑，以及大量运行时稳定性修复。
+**BossRush · 晴岚群岛（独立联机版）** 是《逃离鸭科夫》的综合玩法 Mod。本分支的加载身份为 `BossRushCoop`，通过独立入口加载保留 `BossRush` 身份的核心。包含八种玩法、天空岛、潮闸镇、末班编组站、原创 Boss 与装备、NPC 关系线、剧情战役和基地建筑。
+需要逃离鸭科夫联机 Mod 及其前置依赖、HarmonyLoadMod；本次适配目标为联机 Mod 1.4.8.1，主客机须统一版本。与单机版二选一启用，切换或重新启用后须完全退出并重启游戏。独立目录不代表存档隔离，先完成未结领取与退款。
 
 - **玩家文档**：[在线 Wiki](https://bossrushmod.pages.dev/)（与游戏内百科同一份正文，中英双语）
-- **订阅**：[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3612465423)
+- **联机版条目**：[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3822961339)（当前源码是否已发布，以页面实际版本为准）
 - **参与开发 / AI 协作**：先读 [AGENTS.md](AGENTS.md)
 
 **v2.7.0** 加入出征令：竞技场路牌上自选阵容、战帖与征程，困难和噩梦带战规、天灾与 Boss 词缀；整套界面换成水墨风格，另有星宿祈向、遗种献魂、好感心意簿与图腾止语钟罩；修好「云上的坐标」交不了和重进后 Mod 装备丢失。详见 [v2.7.0 更新说明](WikiContent/zh/changelog__v2_7_0.md)。
+
+**当前候选版本为独立联机版 1.2.0**，基于单机正式版 2.7.4（`3e06bdb4`）。本轮更新修复了标准和黑市选图重试，调整了天空岛入场同步及副机敌人快照的处理。
 
 ## 内容一览
 
@@ -39,6 +42,8 @@
 - **天空岛 · 晴岚群岛**：从基地船点出发的独立出击地图，不消耗船票。十二座岛上有修复风标与星灯的主线、搜刮与采集、配方、居民委托，以及 Boss「噬风」。
 - **潮闸镇**：从地堡下水道竹筏出发、跟着潮水涨落的海边小镇，有 NPC 闸伯、找回潮汐怀表的小剧情和 Boss 沙老大·铅锤。
 - **末班编组站**：入口在官方仓库区，找检票员余响剪票上车；扳道岔决定货车停西台还是东台，每班停靠都是一场仗，第 8 班末班车一走就封站。
+
+
 
 ### Boss、NPC 与装备
 
@@ -78,7 +83,9 @@
 
 ## 从源码构建
 
-仓库不是 `.csproj` 工程：`compile_official.bat` 显式列出全部源码，直接调用 .NET SDK 自带的 Roslyn `csc.dll`（C# 7.3），输出 `Build/BossRush.dll` 并部署到游戏的 Mod 目录。
+仓库不是 `.csproj` 工程：`compile_official.bat` 显式列出全部源码，直接调用 .NET SDK 自带的 Roslyn `csc.dll`（C# 7.3），输出 `Build/BossRush.dll` 与 `Build/BossRushCoop.dll`，并连同资源部署到游戏的 `Duckov_Data/Mods/BossRushCoop`。
+
+正式编译前在 PowerShell 执行 `Remove-Item Env:BOSSRUSH_DEV_BUILD -ErrorAction SilentlyContinue`，再执行 `& "$PWD\compile_official.bat"`。把 Dev 环境变量设为 `0` 仍会启用 Dev。脚本会覆盖目标 `info.ini`：更新已发布条目前先备份，编译后在目标文件恢复联机版 `publishedFileId = 3822961339`；不要填单机条目 `3612465423`。编译不自动上传工坊。
 
 需要：Windows、.NET SDK、本机安装的《逃离鸭科夫》、创意工坊的 HarmonyLoadMod。脚本会自动探测游戏与创意工坊的路径，探测不到时设置环境变量 `GAME_PATH` / `WORKSHOP_PATH`。
 

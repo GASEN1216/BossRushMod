@@ -18,6 +18,7 @@ namespace UnityEngine
         public static bool operator !=(Object a, Object b) { return !(a == b); }
         public override bool Equals(object b) { return ReferenceEquals(this, b); }
         public override int GetHashCode() { return base.GetHashCode(); }
+        public int GetInstanceID() { return GetHashCode(); }
         public static void Destroy(Object value)
         {
             if (ReferenceEquals(value, null)) return;
@@ -41,6 +42,7 @@ namespace UnityEngine
         public static Vector3 operator -(Vector3 a,Vector3 b) { return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z); }
         public float sqrMagnitude { get { return x*x+y*y+z*z; } }
     }
+    public static class Time { public static float unscaledTime; }
     public static class Mathf
     {
         public const float Deg2Rad=(float)(Math.PI/180.0);
@@ -135,9 +137,11 @@ public static class ItemUtilities
 public enum DamageTypes { normal, realDamage }
 public struct DamageInfo
 {
-    public CharacterMainControl fromCharacter; public bool isFromBuffOrEffect;
+    public CharacterMainControl fromCharacter; public bool isFromBuffOrEffect, isExplosion;
     public float damageValue, finalDamage; public DamageTypes damageType;
     public int fromWeaponItemID; public Vector3 damagePoint;
+    public int crit;
+    public DamageInfo(CharacterMainControl source) { this=default(DamageInfo); fromCharacter=source; }
 }
 public class CharacterRandomPreset : UnityEngine.Object { }
 public class CharacterMainControl : UnityEngine.Object
@@ -150,6 +154,7 @@ public class Health : UnityEngine.Object
 {
     public static event Action<Health,DamageInfo> OnHurt, OnDead;
     public CharacterMainControl owner;
+    public T GetComponent<T>() where T:class { return owner as T; }
     public float CurrentHealth; public bool IsDead;
     public float MaxHealth { get { return owner.CharacterItem.GetStat("MaxHealth").Value; } }
     public CharacterMainControl TryGetCharacter() { return owner; }
@@ -196,6 +201,17 @@ namespace Saves
 }
 namespace BossRush
 {
+    internal static class AchievementTracker { internal static bool HasTakenDamage; }
+    public enum ManagedBossCleanupReason { Death, TechnicalLoss }
+    public sealed class ManagedBossRuntimeHandle
+    {
+        public CharacterMainControl Character; public string AchievementBossType;
+        public Action<DamageInfo> CleanupAfterDeath;
+        public void CleanupOnce(ManagedBossCleanupReason reason) { }
+    }
+    public sealed class ManagedBossSpawnContext { }
+    public sealed class EnemySpawnCoreOptions
+    { public bool HoldForExternalCommit,ApplySharedMutators,AllowRandomRetryFallback; public ManagedBossSpawnContext ManagedBossContext; }
     public static class FateEchoRelicConfig { public const int TYPE_ID=500057; }
     public enum WeaponFamily { None, Gun, Melee }
     public static class L10n
@@ -209,7 +225,11 @@ namespace BossRush
         public static ModBehaviour Instance = new ModBehaviour();
         public static void DevLog(string message) { }
         public void ShowMessage(string message) { }
-        public void ReportModeGBossKillAchievement(int t, string b, bool f) { }
+        internal int AchievementReports;
+        internal readonly List<string> AchievementTypes = new List<string>();
+        internal readonly List<int> AchievementTokens = new List<int>();
+        public void ReportModeGBossKillAchievement(int t, string b, bool f)
+        { AchievementReports++; AchievementTypes.Add(b); AchievementTokens.Add(t); }
         public bool TryStartModeGRewardMaterialization_LootAndRewards(int[] ids,Inventory inventory,
             Action<int,Item,bool> perItem,Action<int,int,int> completed,out string reason)
         { reason="fixture does not start Unity components"; return false; }
@@ -218,6 +238,20 @@ namespace BossRush
     }
     internal sealed partial class ModeGEntryRuntime
     {
+        private static ModeGEntryRuntime coopOwner;
+        private ModeGRuntimeModule modeGRuntime;
+        private long coopCombatSequence;
+        private readonly HashSet<string> coopDeparted=new HashSet<string>();
+        internal static bool AuditPublisher;
+        internal static readonly List<string> DeliveredAssets=new List<string>();
+        internal static int PublishedDamage, PublishedDeaths;
+        internal static bool HasLeft(string id) { return false; }
+        internal static void UseRuntime(ModeGRuntimeModule runtime)
+        { coopOwner = runtime == null ? null : new ModeGEntryRuntime { modeGRuntime=runtime }; PublishedDamage=0;PublishedDeaths=0;DeliveredAssets.Clear(); }
+        internal static void PublishCoopCombat(Health health, DamageInfo info, bool dead)
+        { if(dead)PublishedDeaths++;else PublishedDamage++;if(AuditPublisher)PublishProductionCoopCombat(health,info,dead); }
+        private void DeliverOrdered(string id,string receipt,ModeGCoopCombat fact)
+        { DeliveredAssets.Add(id+":"+modeGRuntime.GetCoopParticipantAsset(id)); }
         internal static bool SelectFormation(Vector3[] source,int count,ModeGPlanVariant variant,out Vector3[] selected)
         { return TrySelectModeGFormation(source,new Vector3(),0,count,variant,ModeGWavePlan.GetFormationSpec(variant),false,out selected); }
     }
@@ -255,7 +289,27 @@ namespace BossRush
         internal static string GetAmmoDisplayName(int id) { return id.ToString(); }
         internal static string ComposeBanAttributionLine(string name,int share) { return name; }
     }
-    internal static class ModeGDeathRouting { internal static void HandleVictory(ModeGRuntimeModule module) { } }
+    internal static class ModeGDeathRouting
+    {
+        internal static bool ShouldTriggerLastStand(ModeGRunState state,int alive,int committed)
+        { return !state.lastStandActive && alive==1 && committed>1; }
+        internal static void HandleVictory(ModeGRuntimeModule module) { }
+        internal static void HandlePlayerDeath(ModeGRuntimeModule module, Health health, DamageInfo info) { }
+    }
+    internal static partial class BossRushCoop
+    {
+        internal static readonly List<BossRushCoopPlayer> Players=new List<BossRushCoopPlayer>();
+        internal static readonly Dictionary<string,CharacterMainControl> Entities=new Dictionary<string,CharacterMainControl>();
+        internal static CharacterMainControl FindEntity(string id)
+        { CharacterMainControl value; return id!=null && Entities.TryGetValue(id,out value) ? value : null; }
+        internal static string GetPlayerId(CharacterMainControl character)
+        { foreach(var pair in Entities)if(ReferenceEquals(pair.Value,character))return pair.Key.StartsWith("p:")?pair.Key.Substring(2):null;return null; }
+        internal static string GetEntityId(CharacterMainControl character) {return GetPlayerId(character);}
+        internal static int GetAiId(CharacterMainControl character) {return character==null?0:character.GetInstanceID();}
+        internal static BossRushCoopPlayer FindPlayer(string id) {return Players.Find(p=>p.Id==id);}
+    }
+    internal sealed class BossRushCoopPlayer
+    { internal string Id,AssetId;internal bool IsLocal;internal CharacterMainControl Character;internal bool IsAlive {get{return Character!=null&&Character.Health!=null&&!Character.Health.IsDead;}} }
     // 生产里是 token 预先转成的富文本开标签（ModeGHUD.cs）；夹具不带 BossRushUIColors / ColorUtility，只需同名字段。
     internal static class ModeGRichText
     {
@@ -268,12 +322,51 @@ namespace BossRush
     }
     internal sealed partial class ModeGRuntimeModule
     {
+        private readonly ModeGSpawnTransaction _spawnTransaction;
+        private readonly List<ManagedBossRuntimeHandle> _managedHandles=new List<ManagedBossRuntimeHandle>();
+        private readonly List<CharacterMainControl> _characterScratch=new List<CharacterMainControl>();
+        private ModeGWavePlan _wavePlan;
+        private bool _batchActivationInProgress,_waveSettlementPending,_waveSpawnInFlight;
+        internal void AuditSweep() { SweepSilentBossDeaths(); }
+        internal bool SpawnInFlight { set { _waveSpawnInFlight=value; } }
+        private void HandleTechnicalBossDeath(Health health) { throw new InvalidOperationException("Unexpected spawning death in combat regression"); }
+        private string coopRunAsset,coopRunRoom; private bool coopAssetBound;
+        private readonly Dictionary<string,string> coopParticipantAssets=new Dictionary<string,string>(StringComparer.Ordinal);
+        private bool _disposed, _ended, _firstWaveCombatStarted;
+        internal bool CanContinueWorld {get{return CanContinueRun();}}
+        internal int AssetEnds; internal bool StartupDisarmed;
+        internal void FreezeAsset() { FreezeCoopAsset(); }
+        private void DisarmStartupRefund() { StartupDisarmed=true; }
+        internal void End(ModeGExitReason reason) { if(_state.exitReason==ModeGExitReason.None)AssetEnds++;_state.exitReason=reason; }
         private readonly ModeGRunState _state;
+        internal ModeGRunState State {get{return _state;}}
         private readonly ModeGCombatTelemetry _telemetry;
         private readonly ModeGAdaptiveCombat _adaptive;
         private readonly ModBehaviour _host = ModBehaviour.Instance;
+        private int coopGuestWave;
+        private long coopAppliedOrder;
+        private long coopAdmissionBaseline,coopRequestedAdmissionBaseline;private bool coopAdmissionReady,coopRunWasClient,coopRunWasConnected,coopEntryActorsKnown;private int coopEntryWave;
+        private readonly HashSet<int> coopEntryActors=new HashSet<int>();
+        private readonly Dictionary<int,CharacterMainControl> coopBosses = new Dictionary<int,CharacterMainControl>();
+        private readonly Dictionary<int,Health> coopBossHealth = new Dictionary<int,Health>();
+        private int coopBossGeneration = -1;
+        private readonly HashSet<long> coopCombatApplied = new HashSet<long>();
+        internal int CoopBossDeaths { get { return _spawnTransaction.Journal.Count-_spawnTransaction.ActiveBossCount; } }
+        internal int ActiveCoopBosses { get { return _spawnTransaction.ActiveBossCount; } }
+        internal bool WaveSettlementPending {get{return _waveSettlementPending;}}
+        internal int TotalKills {get{return _totalBossKills;}}
         public ModeGRuntimeModule(ModeGRunState state,ModeGCombatTelemetry telemetry,ModeGAdaptiveCombat adaptive)
-        { _state=state; _telemetry=telemetry; _adaptive=adaptive; }
+        { _state=state; _telemetry=telemetry; _adaptive=adaptive; _spawnTransaction=new ModeGSpawnTransaction(state); }
+        internal void BindCoopBoss(int id, CharacterMainControl boss, string key="official_boss")
+        {
+            coopGuestWave=_state.waveEpoch; _state.UnregisterTrackedBoss(boss.Health);
+            if(_state.SlotExpected==0)_state.TrySetWaveSlotPlan(1);
+            if(!_spawnTransaction.TryCommit(0,key,boss))throw new InvalidOperationException("Actual spawn transaction commit rejected");
+            coopBosses[id]=boss;coopBossHealth[id]=boss.Health;coopBossGeneration=BossRushCoop.SceneGeneration;
+        }
+        internal void AuditCacheUnregistered(int id,Health health){coopBossHealth[id]=health;}
+        internal int CachedHealthCount {get{return coopBossHealth.Count;}}
+        internal void AuditReleaseBosses(){ClearCoopBossReferences();}
         public void Settle(ModeGDistanceVerdict distance,ModeGDirectDamageClass terminal)
         { _activeDistanceVerdict=distance; _lastTerminalFamily=terminal; SettleCurrentWave(); }
         public static float SpawnWait(float elapsed,float previous,float now,bool wasPaused,bool paused)

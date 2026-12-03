@@ -329,7 +329,7 @@ namespace BossRush
         /// </summary>
         public bool IsRegisteredBossHealth(Health health)
         {
-            if (health == null) return false;
+            if (ReferenceEquals(health, null)) return false;
             lock (_casLock)
             {
                 return _trackedBossByHealth.ContainsKey(health);

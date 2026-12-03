@@ -11,6 +11,7 @@ namespace UnityEngine.Events
     {
         private event UnityAction listeners;
         public void AddListener(UnityAction listener) { listeners += listener; }
+        public void RemoveAllListeners() { listeners = null; }
         public void Invoke() { listeners?.Invoke(); }
     }
     public class UnityEvent<T>

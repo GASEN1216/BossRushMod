@@ -10,7 +10,7 @@ namespace BossRush
         internal static string T(string cn, string en) { return IsChinese ? cn : en; }
     }
 
-    public class ModBehaviour
+    public partial class ModBehaviour
     {
         internal static void DevLog(string message) { }
     }

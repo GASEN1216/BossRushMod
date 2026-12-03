@@ -22,6 +22,7 @@ namespace BossRush
         internal SceneReference Reference;
         internal SceneInfoEntry Info;
         internal bool Registered, AddedGuid, AddedPath, ShutdownRequested;
+        internal Action PrepareCoopArrival;
         /// <summary>最近一次认出的本图场景句柄；0 表示未知。</summary>
         internal int KnownSceneHandle;
 
@@ -209,6 +210,7 @@ namespace BossRush
                 Patch(RequireMethod(typeof(LevelManager), "NotifySaveBeforeLoadScene", typeof(bool)), "SaveBeforeLoadPrefix");
                 MethodInfo loader = RequireMethod(typeof(SceneLoader), "LoadScene", typeof(SceneReference), typeof(SceneReference),
                     typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(MultiSceneLocation), typeof(bool), typeof(bool));
+                Patch(loader, "CoopArrivalPrefix");
                 var stateMachine = (AsyncStateMachineAttribute)Attribute.GetCustomAttribute(loader, typeof(AsyncStateMachineAttribute));
                 if (stateMachine == null) throw new InvalidOperationException("官方场景加载状态机契约缺失");
                 MethodInfo moveNext = RequireMethod(stateMachine.StateMachineType, "MoveNext");
@@ -230,6 +232,13 @@ namespace BossRush
                 subscribed = true;
             }
             patched = true;
+        }
+
+        private static void CoopArrivalPrefix(SceneReference sceneReference)
+        {
+            if (!BossRushCoop.IsClient) return;
+            ModRaidSceneIdentity identity = FindReference(sceneReference);
+            if (identity != null && identity.PrepareCoopArrival != null) identity.PrepareCoopArrival();
         }
 
         private static FieldInfo RequireField(Type type, string name)

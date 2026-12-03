@@ -42,6 +42,7 @@ namespace UnityEngine
         public static Action<GameObject> Activating;
         internal readonly List<Component> components = new List<Component>();
         public bool activeSelf = true;
+        public int scene;
         public bool activeInHierarchy { get { return !dead && activeSelf && (transform.parent == null || transform.parent.gameObject.activeInHierarchy); } }
         public GameObject(string name) { this.name = name; transform = AddComponent<Transform>(); }
         public T AddComponent<T>() where T : Component
@@ -69,7 +70,7 @@ namespace UnityEngine
             bool wasActive = gameObject.activeInHierarchy;
             if (parent != null) parent.children.Remove(this);
             parent = value;
-            if (parent != null) parent.children.Add(this);
+            if (parent != null) { parent.children.Add(this); gameObject.scene = parent.gameObject.scene; }
             if (!wasActive && gameObject.activeInHierarchy) GameObject.Activating?.Invoke(gameObject);
         }
     }

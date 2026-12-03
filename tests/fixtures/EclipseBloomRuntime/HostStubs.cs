@@ -159,6 +159,7 @@ public sealed class CharacterRandomPreset : UnityEngine.Object
 }
 public sealed class AICharacterController : MonoBehaviour
 {
+    public CharacterMainControl CharacterMainControl;
     public bool defaultWeaponOut = true, hasSkill = true;
     public TreeStub patrolTree = new TreeStub(), alertTree = new TreeStub(), combatTree = new TreeStub(), combat_Attack_Tree = new TreeStub();
     public void StopMove() { }
@@ -319,6 +320,8 @@ namespace BossRush
         internal static bool CanSpawnEncounter = true; internal static bool EncounterIsQuestObjective;
         internal static int Defeats, Spawns;
         internal static void NotifyDefeated() { Defeats++; }
+        internal static bool ApplyCoopDefeat(string attempt) { Defeats++; return true; }
+        internal static string CoopAttempt { get { return "isolated-attempt"; } }
         internal static void NotifyEncounterSpawned() { Spawns++; }
     }
     internal sealed class BossAIController
@@ -418,6 +421,8 @@ namespace BossRush
         internal static EclipseBloomSolarFlares Create(CharacterMainControl owner) { return owner == null ? null : new EclipseBloomSolarFlares(); }
         internal bool Launch(Vector3 target, float radius, float warning, float damage) { Launches.Add(target); return true; }
         internal void Tick(float deltaTime, CharacterMainControl player) { Ticks++; }
+        internal EclipseBloomCoopFlare[] CaptureCoop() { return new EclipseBloomCoopFlare[0]; }
+        internal void ApplyCoop(EclipseBloomCoopFlare[] flares) { }
         internal void Dispose() { Disposed++; }
     }
     internal static class SandstormChampionMinionMarker { internal static bool IsSummonedMinion(CharacterMainControl character) { return false; } }
@@ -452,4 +457,36 @@ namespace HarmonyLib
 {
     public sealed class HarmonyPatch : Attribute { public HarmonyPatch(Type type, string method) { } }
     public sealed class HarmonyPrefix : Attribute { }
+}
+namespace BossRush
+{
+    internal sealed class CoopBossCreationLease { internal bool IsValid() { return BossRushCoop.HasWorldAuthority; } }
+    internal sealed class BossRushCoopPlayer
+    {
+        internal string Id, AssetId, ReadyEpoch;
+        internal bool IsLocal, IsAlive;
+        internal CharacterMainControl Character;
+    }
+    internal static partial class BossRushCoop
+    {
+        internal static string SceneToken, LocalReadyEpoch;
+        internal static bool HasBoundScene { get { return !IsConnected || SceneToken != null; } }
+        internal static readonly List<BossRushCoopPlayer> Players = new List<BossRushCoopPlayer>();
+        internal static readonly Dictionary<int, CharacterMainControl> Ai = new Dictionary<int, CharacterMainControl>();
+        internal static CharacterMainControl GetCombatTarget(UnityEngine.Vector3 origin)
+        {
+            if (!IsConnected) return CharacterMainControl.Main;
+            foreach (BossRushCoopPlayer player in Players) if (player.IsAlive) return player.Character;
+            return null;
+        }
+        internal static int GetAiId(CharacterMainControl character)
+        {
+            foreach (var entry in Ai) if (entry.Value == character) return entry.Key;
+            return 0;
+        }
+        internal static CharacterMainControl FindAi(int id) { CharacterMainControl value; return Ai.TryGetValue(id, out value) ? value : null; }
+        internal static bool RequestAiRegistration(CharacterMainControl character) { Ai[-1] = character; return true; }
+        internal static bool RegisterWorldDestructible(HealthSimpleBase health, string key) { return IsConnected && health != null; }
+        internal static bool IsPlayer(CharacterMainControl character) { return character == CharacterMainControl.Main; }
+    }
 }

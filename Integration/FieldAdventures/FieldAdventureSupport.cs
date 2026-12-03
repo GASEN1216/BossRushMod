@@ -9,7 +9,7 @@ namespace BossRush
     /// <summary>野外趣事共用的普通出击门与落点。暂停不结束委托，计时由各活动 owner 暂停。</summary>
     internal static class FieldAdventureSupport
     {
-        internal static bool TryGetRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene)
+        internal static bool TryGetRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene, bool shared = false)
         {
             player = null;
             scene = default(Scene);
@@ -40,6 +40,8 @@ namespace BossRush
                     ? subScene.Value : ownerScene;
                 if (!IsRaidScene(scene) || !SceneRuntimeGate.CanRunGameplayRuntimeNow(scene.name)) return false;
                 player = CharacterMainControl.Main;
+                if (shared && BossRushCoop.IsHost && (player == null || player.Health == null || player.Health.IsDead))
+                    player = BossRushCoop.GetCombatTarget(Vector3.zero);
                 return player != null && player.Health != null && !player.Health.IsDead;
             }
             catch (Exception)

@@ -19,7 +19,8 @@ namespace BossRush
         /// </summary>
         private void SweepSilentBossDeaths()
         {
-            if (_waveSpawnInFlight || _batchActivationInProgress || _spawnTransaction.ActiveBossCount == 0) return;
+            if (!CoopRunHasWorldAuthority || !CanContinueRun()
+                || _waveSpawnInFlight || _batchActivationInProgress || _spawnTransaction.ActiveBossCount == 0) return;
             if (_state.combatPhase != ModeGCombatPhase.Fighting && _state.combatPhase != ModeGCombatPhase.LastStand) return;
             float now = UnityEngine.Time.unscaledTime;
             if (now < _nextDeadSweepTime) return;
@@ -36,7 +37,9 @@ namespace BossRush
                 try { dead = health == null || health.IsDead; }
                 catch { dead = false; }
                 if (!dead) continue;
-                ModBehaviour.DevLog("[ModeG] [WARNING] Boss 死亡没收到 OnDead（可能被别的订阅者异常截断），兜底结案");
+                ModBehaviour.DevLog("[ModeG] [WARNING] Boss death missed OnDead; settling registered boss");
+                // 先发原资产的个人死亡事实：HandleBossDead 会注销 exact Health，之后无法再归因。
+                ModeGEntryRuntime.PublishCoopCombat(health, default(DamageInfo), true);
                 HandleBossDead(health, default(DamageInfo));
                 settled = true;
             }

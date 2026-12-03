@@ -186,7 +186,7 @@ def check_run_wiring(errors):
             "[Reward] Boss 自带掉落必须按未乘战帖的生命算（ExpeditionLootHealth）")
 
     victory = compact(read("WavesArena", module + "VictoryRewards.cs"))
-    require(errors, "if(ExpeditionCountsForClearAchievements()){owner.CheckClearAchievementsForArena();}" in victory,
+    require(errors, "if(ExpeditionCountsForClearAchievements()){if(BossRushCoop.IsConnected)DeliverCoopArenaFact(\"clear\");elseowner.CheckClearAchievementsForArena();}" in victory,
             "[Achievement] 旧通关类成就必须由 ExpeditionCountsForClearAchievements 门控")
     require(errors, "UnlockExpeditionNightmareClear();" in victory, "[Achievement] 通关结算缺少噩梦通关解锁")
     require(errors, "ExpeditionVictoryChestCount(" in victory and "ExpeditionVictoryQualityMin(" in victory,

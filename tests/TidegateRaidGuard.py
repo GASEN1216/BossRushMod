@@ -199,7 +199,8 @@ def main():
     flood_case = phase_changed.split("case TidegateTidePhase.Flood:", 1)[-1].split("break;", 1)[0]
     if "), true);" not in flood_case:
         errors.append("涨潮字幕必须用警示色（Status 第二个参数 true）")
-    need(body(session, "private void TickTideNotices()"), "换相前提示", "TidegateTide.Notice()", "notice == noticeShown")
+    need(body(session, "private void TickTideNotices()"), "换相前提示", "tide.CurrentNotice", "notice == noticeShown")
+    need(read("Tidegate/TidegateTide.cs"), "换相提示使用与潮相同一时钟", "TidegateTideRules.NoticeAt(CurrentClockHours(), CurrentClockScale())")
     need(update, "换相前提示时机", "TickTideNotices();")
     need(rules, "提示时长", "FloodWarningSeconds = 15.0", "FerryLeavingSeconds = 12.0")
     # 018 目标行只放按进度变化的引导；每秒在变的潮位、倒计时放小标行。

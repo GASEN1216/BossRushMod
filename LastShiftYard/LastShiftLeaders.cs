@@ -173,6 +173,7 @@ namespace BossRush
         private void TickLeader(Guard g, LeaderState st, float now)
         {
             CharacterMainControl me = g.Character;
+            var player = BossRushCoop.GetCombatTarget(me.transform.position);
             bool down = player == null || player.Health == null || player.Health.IsDead;
             Vector3 to = down ? Vector3.zero : player.transform.position - me.transform.position;
             to.y = 0f;
@@ -188,14 +189,14 @@ namespace BossRush
             bool engaged = g.Ai.searchedEnemy != null && g.Ai.searchedEnemy == player.mainDamageReceiver;
             switch (st.Kind)
             {
-                case LeaderKind.Signal: TickSignal(g, st, now, to / dist, dist, engaged); break;
-                case LeaderKind.Shunt: TickShunt(g, st, now, to / dist, dist, engaged); break;
-                default: TickSergeant(g, st, now, to / dist, dist, engaged); break;
+                case LeaderKind.Signal: TickSignal(g, player, st, now, to / dist, dist, engaged); break;
+                case LeaderKind.Shunt: TickShunt(g, player, st, now, to / dist, dist, engaged); break;
+                default: TickSergeant(g, player, st, now, to / dist, dist, engaged); break;
             }
         }
 
         // ---------------- 信号工长：红灯点名 ----------------
-        private void TickSignal(Guard g, LeaderState st, float now, Vector3 dir, float dist, bool engaged)
+        private void TickSignal(Guard g, CharacterMainControl player, LeaderState st, float now, Vector3 dir, float dist, bool engaged)
         {
             LastShiftChiefFx chiefFx = ChiefFxOf(g, st);
             LastShiftLeaderFx fx = FxOf(st);
@@ -220,7 +221,7 @@ namespace BossRush
                         return;
                     }
                 }
-                if (charge >= 1f) CallOut(g, st, now);
+                if (charge >= 1f) CallOut(g, player, st, now);
                 return;
             }
             if (!engaged || now < st.Cooldown || dist > LampReach || now < st.NextLook || !fx.Available) return;
@@ -233,7 +234,7 @@ namespace BossRush
         }
 
         /// <summary>点上名：附近的守货岗全醒、没交火的押运直扑玩家，玩家脚下跟一圈红光。</summary>
-        private void CallOut(Guard g, LeaderState st, float now)
+        private void CallOut(Guard g, CharacterMainControl player, LeaderState st, float now)
         {
             st.Move = LeaderMove.None;
             st.Cooldown = now + LampCooldown;
@@ -268,7 +269,7 @@ namespace BossRush
         }
 
         // ---------------- 调车长：溜放 ----------------
-        private void TickShunt(Guard g, LeaderState st, float now, Vector3 dir, float dist, bool engaged)
+        private void TickShunt(Guard g, CharacterMainControl player, LeaderState st, float now, Vector3 dir, float dist, bool engaged)
         {
             LastShiftChiefFx chiefFx = ChiefFxOf(g, st);
             if (st.Move == LeaderMove.Telegraph)
@@ -283,7 +284,7 @@ namespace BossRush
             }
             if (st.Move == LeaderMove.Roll)
             {
-                TickCart(g, st, now, chiefFx);
+                TickCart(g, player, st, now, chiefFx);
                 return;
             }
             if (!engaged || now < st.Cooldown || dist < ShuntMin || dist > ShuntReach || now < st.NextLook || cartTemplate == null) return;
@@ -336,7 +337,7 @@ namespace BossRush
             st.Cart.transform.SetPositionAndRotation(p + Vector3.up * .06f, Quaternion.LookRotation(st.Dir, Vector3.up) * cartTemplate.rotation);
         }
 
-        private void TickCart(Guard g, LeaderState st, float now, LastShiftChiefFx chiefFx)
+        private void TickCart(Guard g, CharacterMainControl player, LeaderState st, float now, LastShiftChiefFx chiefFx)
         {
             float travelled = CartLead + CartSpeed * (now - st.Start);
             if (now >= st.NextLook) { st.NextLook = now + .1f; st.Shown = Mathf.Min(st.Shown, CartRun(st.Origin, st.Dir, st.Length)); }
@@ -381,13 +382,13 @@ namespace BossRush
         }
 
         // ---------------- 押运班长：车挡 / 压上来 ----------------
-        private void TickSergeant(Guard g, LeaderState st, float now, Vector3 dir, float dist, bool engaged)
+        private void TickSergeant(Guard g, CharacterMainControl player, LeaderState st, float now, Vector3 dir, float dist, bool engaged)
         {
             if (st.Move == LeaderMove.Telegraph)
             {
                 if (now - st.Start >= ShoveWindup)
                 {
-                    PlaceTrolley(g, st, now);
+                    PlaceTrolley(g, player, st, now);
                     Interrupt(st, now);
                     st.Cooldown = now + TrolleyCooldown;
                 }
@@ -401,7 +402,7 @@ namespace BossRush
             }
             if (st.Visible) st.HiddenSince = -1f;
             else if (st.HiddenSince < 0f) st.HiddenSince = now;
-            if (st.HiddenSince >= 0f && now - st.HiddenSince >= PushAfter && now >= st.PushReady) { Push(g, st, now); return; }
+            if (st.HiddenSince >= 0f && now - st.HiddenSince >= PushAfter && now >= st.PushReady) { Push(g, player, st, now); return; }
             if (!st.Visible || now < st.Cooldown || dist < TrolleyMin || dist > TrolleyMax || trolleyTemplate == null || HasTrolley(g)) return;
             st.Move = LeaderMove.Telegraph;
             st.Start = now;
@@ -420,7 +421,7 @@ namespace BossRush
         /// 把一辆轨道检查车推到身前 <see cref="TrolleyAhead"/> m、横着挡在他和玩家之间：墙层碰撞挡子弹（顶高在半掩体区间时照全图口径登记半掩体），
         /// <see cref="TrolleyLife"/> 秒后撤走。压在股道上、压进墙里或贴着玩家就不推。
         /// </summary>
-        private void PlaceTrolley(Guard g, LeaderState st, float now)
+        private void PlaceTrolley(Guard g, CharacterMainControl player, LeaderState st, float now)
         {
             Vector3 center = g.Character.transform.position + st.Dir * TrolleyAhead;
             float ground;
@@ -480,7 +481,7 @@ namespace BossRush
         }
 
         /// <summary>压上来：周围 <see cref="PushRadius"/> m 内最多 <see cref="PushCount"/> 个押运从玩家两侧包过去、直扑玩家。</summary>
-        private void Push(Guard g, LeaderState st, float now)
+        private void Push(Guard g, CharacterMainControl player, LeaderState st, float now)
         {
             st.PushReady = now + PushCooldown;
             st.HiddenSince = -1f;

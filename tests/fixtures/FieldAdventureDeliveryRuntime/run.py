@@ -81,7 +81,7 @@ def main():
     def execute(label, source):
         folder = invocation / label
         folder.mkdir()
-        paths = [HERE / "Program.cs", HERE / "CourierAvailability.cs", HERE / "Stubs.cs"]
+        paths = [HERE / "Program.cs", HERE / "CourierAvailability.cs", HERE / "Stubs.cs", HERE.parent / "CoopOfflineStubs.cs"]
         for name, body in source.items():
             file = folder / name
             file.write_text(body, encoding="utf-8")

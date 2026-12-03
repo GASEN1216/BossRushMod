@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Cysharp.Threading.Tasks;
 using Eflatun.SceneReference;
 using UnityEngine.SceneManagement;
@@ -37,7 +37,17 @@ namespace BossRush
             get { return IsScene(SceneManager.GetActiveScene()); }
         }
 
-        internal static bool EnsureRegistered() { return ModRaidSceneBridge.Register(Identity); }
+        internal static bool EnsureRegistered()
+        {
+            Identity.PrepareCoopArrival = PrepareCoopArrival;
+            return ModRaidSceneBridge.Register(Identity);
+        }
+
+        private static void PrepareCoopArrival()
+        {
+            if (BossRushCoop.IsClient && SkyIslandCoopRuntime.Current != null)
+                SkyIslandCoopRuntime.Current.PrepareNativeArrival();
+        }
 
         /// <summary>与场景注册分离；宿主切语言时可刷新名称，不重装场景补丁。</summary>
         internal static void InjectLocalization()
@@ -57,6 +67,10 @@ namespace BossRush
         internal static UniTask EndLoadVisuals(object owner) { return ModRaidSceneBridge.EndLoadVisuals(owner); }
 
         /// <summary>注销天空岛身份；岛图仍在加载或未卸载时推迟到卸载后。最后一张 Mod 地图注销时才撤补丁。</summary>
-        internal static void Shutdown() { ModRaidSceneBridge.Unregister(Identity); }
+        internal static void Shutdown()
+        {
+            Identity.PrepareCoopArrival = null;
+            ModRaidSceneBridge.Unregister(Identity);
+        }
     }
 }

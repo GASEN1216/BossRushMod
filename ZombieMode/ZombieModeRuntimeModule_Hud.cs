@@ -42,14 +42,25 @@ namespace BossRush
             }
 
             GameObject root = new GameObject("ZombieMode_Hud");
-            ZombieModeHudController controller = root.AddComponent<ZombieModeHudController>();
-            controller.Initialize(runId);
-            zombieModeHudStates[controller.GetInstanceID()] = new ZombieModeHudRuntimeState
+            ZombieModeHudController controller = null;
+            try
             {
-                Controller = controller
-            };
-            RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Hud, root, controller,
-                delegate { CleanupZombieModeHud(controller); });
+                controller = root.AddComponent<ZombieModeHudController>();
+                controller.Initialize(runId);
+                zombieModeHudStates[controller.GetInstanceID()] = new ZombieModeHudRuntimeState
+                {
+                    Controller = controller
+                };
+                RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Hud, root, controller,
+                    delegate { CleanupZombieModeHud(controller); });
+            }
+            catch
+            {
+                // Initialize 尚未登记 Run-only 时也必须释放本次创建的半成品。
+                try { CleanupZombieModeHud(controller); }
+                finally { UnityEngine.Object.Destroy(root); }
+                throw;
+            }
         }
 
         internal bool SetZombieModeHudVisibility(ZombieModeHudController controller, bool hidden)

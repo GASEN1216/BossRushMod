@@ -136,20 +136,25 @@ def main():
 
     # 4. 自研三图
     hooks = {
-        "Tidegate/TidegateLoot.cs": ("CollectibleSeries.Tidegate", "CollectibleTuning.TidegateUnderwaterQualityCap"),
+        "Tidegate/TidegateLootCoop.cs": ("CollectibleSeries.Tidegate", "CollectibleTuning.TidegateUnderwaterQualityCap"),
         "LastShiftYard/LastShiftLoot.cs": ("CollectibleSeries.LastShift", "CollectibleTuning.MaxQuality"),
         "SkyIsland/SkyIslandScavenging.cs": ("CollectibleSeries.SkyIsland", "CollectibleTuning.SkyIslandQualityCap"),
     }
+    opening = {
+        "Tidegate/TidegateLootCoop.cs": "private void Open(Point",
+        "LastShiftYard/LastShiftLoot.cs": "private void NotifyOpened(",
+        "SkyIsland/SkyIslandScavenging.cs": "private void OnStartLoot(",
+    }
     for rel, (series, cap) in hooks.items():
-        body = compact(method_body(read(rel), "private void OnStartLoot("))
+        body = compact(method_body(read(rel), opening[rel]))
         if body.count("CollectibleLootRuntime.NotifyModBoxFirstOpened(") != 1 or series not in body or cap not in body:
             errors.append(rel + " 的首开回调必须交一次收集品判定（" + series + "，上限 " + cap + "）")
         elif body.find("NotifyModBoxFirstOpened") < body.find(".Opened = true;"):
             errors.append(rel + " 必须在记下首开之后才交收集品判定")
-    tide = compact(method_body(read("Tidegate/TidegateLoot.cs"), "private void OnStartLoot("))
+    tide = compact(method_body(read("Tidegate/TidegateLootCoop.cs"), opening["Tidegate/TidegateLootCoop.cs"]))
     if tide.find("NotifyModBoxFirstOpened") < tide.find("ReadDelivery(point);"):
         errors.append("潮闸镇的收集品判定必须排在货单装货之后：货单占预留的末格，先塞收集品会把它挤掉")
-    yard = compact(method_body(read("LastShiftYard/LastShiftLoot.cs"), "private void OnStartLoot("))
+    yard = compact(method_body(read("LastShiftYard/LastShiftLoot.cs"), opening["LastShiftYard/LastShiftLoot.cs"]))
     if 'box.Kind != "sealed" && box.Kind != "side" && box.Kind != "drop"' not in yard:
         errors.append("末班编组站的封签柜、铅封侧柜、落货箱之后还要按班次装货，不能参与收集品判定")
 

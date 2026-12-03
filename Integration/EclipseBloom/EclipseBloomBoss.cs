@@ -1,5 +1,6 @@
 using System;
 using Cysharp.Threading.Tasks;
+using HarmonyLib;
 using ItemStatsSystem;
 using ItemStatsSystem.Items;
 using UnityEngine;
@@ -15,6 +16,8 @@ namespace BossRush
         internal static async UniTask<CharacterMainControl> SpawnAsync(ModBehaviour owner, Vector3 position, Func<bool> isCurrent,
             Scene? encounterScene = null)
         {
+            if (!BossRushCoop.HasWorldAuthority) return null;
+            var lease = new CoopBossCreationLease();
             CharacterMainControl boss = null;
             CharacterRandomPreset runtimePreset = null;
             Item reward = null;
@@ -24,7 +27,7 @@ namespace BossRush
             int sceneHandle = targetScene.handle;
             try
             {
-                if (!IsCurrent(owner, targetScene, isCurrent)) throw new OperationCanceledException();
+                if (!lease.IsValid() || !IsCurrent(owner, targetScene, isCurrent)) throw new OperationCanceledException();
                 CharacterRandomPreset source = FindBasePreset();
                 if (source == null) throw new InvalidOperationException("eclipse_base_preset_unavailable");
                 // 在官方生成之前关掉底模的技能与自动掏枪，避免异步生成期间先释放原 Boss 技能。
@@ -42,7 +45,7 @@ namespace BossRush
                     targetScene.buildIndex, null, false);
                 if (boss == null || boss.Health == null || boss.CharacterItem == null)
                     throw new InvalidOperationException("eclipse_character_unavailable");
-                if (!IsCurrent(owner, targetScene, isCurrent)) throw new OperationCanceledException();
+                if (!lease.IsValid() || !IsCurrent(owner, targetScene, isCurrent)) throw new OperationCanceledException();
                 EclipseBloomEncounterPlacement.BindToScene(boss.gameObject, targetScene);
 
                 // 先暂停底模 AI，再分帧装配作者模型和特效，防止初始化间隙开枪或移动。
@@ -66,7 +69,7 @@ namespace BossRush
                 float baseline = BossSkillDamageRules.ReadMeleeDamageStatBase(boss);
                 owner.ApplyCampaignBossStatMultiplierForRuntime(boss);
                 await UniTask.Yield();
-                if (!IsCurrent(owner, targetScene, isCurrent)) throw new OperationCanceledException();
+                if (!lease.IsValid() || !IsCurrent(owner, targetScene, isCurrent)) throw new OperationCanceledException();
                 if (boss == null || boss.Health == null || boss.Health.IsDead)
                     throw new InvalidOperationException("eclipse_died_before_commit");
 
@@ -82,6 +85,8 @@ namespace BossRush
                 EclipseBloomAbilityController controller = boss.gameObject.AddComponent<EclipseBloomAbilityController>();
                 controller.Initialize(boss, runtimePreset, reward, baseline, isCurrent, sceneHandle, source);
                 runtimePreset.nameKey = NameKey;
+                // 原生 AI 同步以资源名称装配客户端底模；战斗和本地化身份仍由花冠持有。
+                if (BossRushCoop.IsHost) runtimePreset.name = source.name;
                 reward = null; // 交给实例 owner；取消召唤 / 切图会一并销毁未发出的奖励。
                 runtimePreset = null;
                 boss.dropBoxOnDead = true;
@@ -89,6 +94,7 @@ namespace BossRush
                 SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(boss);
                 boss.Health.showHealthBar = true;
                 boss.Health.RequestHealthBar();
+                if (BossRushCoop.IsHost) EclipseBloomCoopRuntime.Track(boss, controller);
                 ModBehaviour.DevLog("[EclipseBloom] " + "蚀日花冠已生成，残日盾片掉落已备妥");
                 return boss;
             }
@@ -125,7 +131,7 @@ namespace BossRush
             {
                 original.StopMove();
                 original.defaultWeaponOut = false;
-                original.enabled = false;
+                original.enabled = BossRushCoop.IsHost;
                 original.hasSkill = false;
                 if (original.patrolTree != null) original.patrolTree.Stop(true);
                 if (original.alertTree != null) original.alertTree.Stop(true);
@@ -141,7 +147,7 @@ namespace BossRush
                 // 官方 AI.Init 保证它挂在角色子物体，整体停用同时停止其树 owner 与技能子物体。
                 if (original.gameObject == boss.gameObject)
                     throw new InvalidOperationException("eclipse_ai_subtree_unavailable");
-                original.gameObject.SetActive(false);
+                if (!BossRushCoop.IsHost) original.gameObject.SetActive(false);
             }
         }
 
@@ -167,6 +173,19 @@ namespace BossRush
                     // 并发生成的花冠临时 preset 在提交前仍保留官方 key，不能成为另一实例的原始身份。
                     if (preset != null && preset.name != "BossRush_EclipseBloom_Runtime" && preset.nameKey == key) return preset;
             return null;
+        }
+    }
+
+    // 原生联机以 AI 控制器 active/enabled 决定是否保留复制体。花冠保留同步身份，
+    // 四棵树已停，只有它自己的官方 AI Update 继续由此门控。
+    [HarmonyPatch(typeof(AICharacterController), "Update")]
+    internal static class EclipseBloomCoopAiUpdatePatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(AICharacterController __instance)
+        {
+            return __instance == null || __instance.CharacterMainControl == null
+                || __instance.CharacterMainControl.GetComponent<EclipseBloomAbilityController>() == null;
         }
     }
 }

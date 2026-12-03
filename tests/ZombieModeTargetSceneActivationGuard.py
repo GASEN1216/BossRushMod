@@ -103,13 +103,16 @@ def main() -> int:
         if statement not in flat_wait:
             return fail("ZombieModeTargetSceneActivationGuard: missing live final readiness/scene identity probe -> " + statement)
 
-    identity_call = "IsZombieModeTargetSceneEntryCurrent(expectedEntryAttemptId, expectedRunState, expectedTransaction, expectedOwner, expectedRunId, scene.name)"
+    if "int expectedCoopEntrySequence = coopZombieEntrySequence;" not in flat_wait:
+        return fail("ZombieModeTargetSceneActivationGuard: wait coroutine must capture its co-op entry sequence")
+    identity_call = "IsZombieModeTargetSceneEntryCurrent(expectedEntryAttemptId, expectedCoopEntrySequence, expectedRunState, expectedTransaction, expectedOwner, expectedRunId, scene.name)"
     if flat_wait.count(identity_call) != 3:
         return fail("ZombieModeTargetSceneActivationGuard: entry identity must be checked in wait, before final probes and after probes")
     identity = " ".join(extract_method(module, "private bool IsZombieModeTargetSceneEntryCurrent(").split())
     for predicate in [
         "owner != null && ReferenceEquals(owner, expectedOwner)",
-        "entryAttemptId == expectedEntryAttemptId && ReferenceEquals(runState, expectedRunState)",
+        "entryAttemptId == expectedEntryAttemptId && coopZombieEntrySequence == expectedCoopEntrySequence",
+        "IsCoopZombieRunLeaseCurrent() && ReferenceEquals(runState, expectedRunState)",
         "ReferenceEquals(entryTransaction, expectedTransaction)",
         "runState.RunId == expectedRunId && !runState.IsCleaningUp && pendingEntry",
         "runState.LifecyclePhase == ZombieModeLifecyclePhase.LoadingMap",

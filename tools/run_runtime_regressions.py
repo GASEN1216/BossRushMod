@@ -11,6 +11,12 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_FIXTURES = (
+    "CoopReleaseIdentity",
+    "DragonKingCoopWorld",
+    "WaylayerEscrow", "WaylayerNativeBuild", "WaylayerClaimUse",
+    "ModeFCoop",
+    "ModeECoopEpoch",
+    "ArenaCoop", "CoopAiPrediction", "CoopContent", "CoopSpouses", "CoopWorldRuntime", "DeathWraithCoop", "RandomEventsCoop", "SkyIslandCoopCommands", "ZombieCoopFlow", "ZombieCoopKillRewards", "ZombieCoopZoneEffects", "ZombieCoopDrops", "ZombieCoopDropClaims", "ModeHCoop", "CoopInstalledApi", "CoopMapPayment",
     "TidegateReturnAndFrames",
     "TidegateHazardFatality",
     "TidegateStoryTransactions",
@@ -63,6 +69,11 @@ PROJECT_FIXTURES = {
     "FieldAdventureRules": "FieldAdventureRules.csproj",
     "EclipseBloomRules": "EclipseBloomRules.csproj",
     "PassTheBomb": "PassTheBomb.csproj",
+    "CoopJson": "CoopJson.csproj",
+    "CoopSession": "CoopSession.csproj",
+    "CoopProtocol": "CoopProtocol.csproj",
+    "MutatorCoop": "MutatorCoop.csproj",
+    "CoopPersonalProgress": "CoopPersonalProgress.csproj",
     "SandstormChampionPattern": "SandstormChampionPattern.csproj",
     "EmptyMagazineMine": "EmptyMagazineMine.csproj",
     "RollCallLedger": "RollCallLedger.csproj",

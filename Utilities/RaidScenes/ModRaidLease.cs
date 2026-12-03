@@ -7,6 +7,7 @@ using Duckov.UI;
 using Duckov.Utilities;
 using Eflatun.SceneReference;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace BossRush
@@ -42,7 +43,13 @@ namespace BossRush
         private readonly ModRaidProfile profile;
         private AssetBundle bundle;
         private bool releaseRequested, subscribed, loading, returning, initializing, returnFailed;
+        private bool loadDispatched, coopLoad;
+        private bool loadHost;
+        private bool loadScopeLost;
+        private object loadService, loadPeer;
+        private string loadRoom, loadAsset;
         private TimeOfDayConfig timeOfDay;
+        private VolumeProfile arrivalVolume;
         private ModRaidRecovery recovery;
         private float retryAt;
         private Action completed;
@@ -51,6 +58,7 @@ namespace BossRush
         internal bool LoadFinished { get; private set; }
         internal string Error { get; private set; }
         internal bool IsReturning { get { return returning; } }
+        internal bool LoadDispatched { get { return loadDispatched; } }
         internal ModRaidProfile Profile { get { return profile; } }
 
         internal ModRaidLease(ModRaidProfile profile)
@@ -106,10 +114,10 @@ namespace BossRush
         internal void Prepare(string modDirectory, TimeOfDayConfig template)
         {
             if (bundle != null || loading || releaseRequested) throw new InvalidOperationException("独立场景租约不可重复使用");
-            if (template == null) throw new InvalidOperationException("官方天气配置缺失");
+            if (template == null && !BossRushCoop.IsClient) throw new InvalidOperationException("官方天气配置缺失");
             // 官方 TimeOfDayConfig 与它的 TimeOfDayEntry 都是场景 MonoBehaviour：基地一卸载就被销毁。
             // 趁人还在基地克隆整棵子树并转 DontDestroyOnLoad，副本在 TryRelease 里销毁（CR-2026-09-10-003）。
-            timeOfDay = UnityEngine.Object.Instantiate(template);
+            timeOfDay = template == null ? PrepareArrivalWeather() : UnityEngine.Object.Instantiate(template);
             timeOfDay.gameObject.name = "BossRush_" + profile.Identity.SceneName + "_TimeOfDay";
             UnityEngine.Object.DontDestroyOnLoad(timeOfDay.gameObject);
             if (profile.AdjustTimeOfDay != null) profile.AdjustTimeOfDay(timeOfDay);
@@ -133,6 +141,22 @@ namespace BossRush
             initializing = true;
         }
 
+        private TimeOfDayConfig PrepareArrivalWeather()
+        {
+            // 从主菜单迟加入时本机可能还没有官方 LevelConfig。配置五种天气的同一个中性 Profile，地图自身照常接管太阳与环境光。
+            var owner = new GameObject("BossRush_RaidArrivalWeather");
+            timeOfDay = owner.AddComponent<TimeOfDayConfig>();
+            var entry = owner.AddComponent<TimeOfDayEntry>();
+            arrivalVolume = ScriptableObject.CreateInstance<VolumeProfile>();
+            HarmonyLib.AccessTools.Field(typeof(TimeOfDayEntry), "phases").SetValue(entry, new List<TimeOfDayPhase>
+            {
+                new TimeOfDayPhase { timePhaseTag = TimePhaseTags.day, volumeProfile = arrivalVolume },
+            });
+            foreach (string name in new[] { "defaultEntry", "cloudyEntry", "rainyEntry", "stormIEntry", "stormIIEntry" })
+                HarmonyLib.AccessTools.Field(typeof(TimeOfDayConfig), name).SetValue(timeOfDay, entry);
+            return timeOfDay;
+        }
+
         /// <summary>官方合同通过后调用：解除失败信号，之后的官方等待恢复原生语义。</summary>
         internal void MarkInitialized()
         {
@@ -152,6 +176,7 @@ namespace BossRush
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (!IsRaidScene(scene)) return;
+            loadDispatched = true;
             if (profile.SceneLoaded != null)
             {
                 try { profile.SceneLoaded(scene); }
@@ -194,15 +219,39 @@ namespace BossRush
         internal async void BeginLoad()
         {
             loading = true;
+            coopLoad = BossRushCoop.IsConnected;
+            loadHost = BossRushCoop.IsHost;
+            loadService = BossRushCoop.NativeService;
+            loadPeer = BossRushCoop.NativeHostPeer;
+            loadRoom = BossRushCoop.RunId;
+            loadAsset = coopLoad ? BossRushCoop.LocalAssetId : null;
             try
             {
                 ModRaidSceneBridge.BeginLoadVisuals(this, ModRaidSceneBridge.ReferenceOf(profile.Identity));
                 // clickToConinue: true 与官方出击一致（`MapSelectionView.LoadTask`）：读条结束后停在「点击继续」。
-                await SceneLoader.Instance.LoadScene(profile.Identity.SceneId,
-                    new MultiSceneLocation { SceneID = profile.Identity.SceneId, LocationName = profile.SpawnLocation },
-                    clickToConinue: true, notifyEvacuation: false, saveToFile: true);
+                if (BossRushCoop.HasWorldAuthority)
+                    await SceneLoader.Instance.LoadScene(profile.Identity.SceneId,
+                        new MultiSceneLocation { SceneID = profile.Identity.SceneId, LocationName = profile.SpawnLocation },
+                        clickToConinue: true, notifyEvacuation: false, saveToFile: true);
+                // 原生 COOP 截获房主请求开启投票；任务返回不代表目标场景已经加载。
+                if (coopLoad)
+                {
+                    float deadline = Time.realtimeSinceStartup + 120f;
+                    while (!releaseRequested && Error == null && CurrentCoopLoad() &&
+                        (!IsRaidScene(SceneManager.GetActiveScene()) || SceneLoader.IsSceneLoading || !LevelManager.AfterInit))
+                    {
+                        if (!HasSceneLoadTimeRemaining(ref deadline)) throw new TimeoutException("独立地图投票或加载超时");
+                        await UniTask.Yield();
+                    }
+                }
             }
-            catch (Exception e) { Abort(e.Message); Error = e.Message; Debug.LogError(Tag + " RAID_LOAD_FAILED " + e); ReleaseStuckOfficialLoadingFlag(Tag, "load"); }
+            catch (Exception e)
+            {
+                Abort(e.Message);
+                Error = e.Message;
+                Debug.LogError(Tag + " RAID_LOAD_FAILED " + e);
+                if (!coopLoad) ReleaseStuckOfficialLoadingFlag(Tag, "load");
+            }
             finally
             {
                 try { await ModRaidSceneBridge.EndLoadVisuals(this); }
@@ -215,16 +264,19 @@ namespace BossRush
 
         internal async void ReturnToBase(bool evacuated)
         {
+            if (coopLoad && !CurrentCoopLoad()) return;
             if (returning || loading || SceneLoader.IsSceneLoading || Time.unscaledTime < retryAt) return;
             if (ModRaidSceneBridge.HasPendingInitializationLoad(this)) return;
             returning = true;
             bool baseReturned = false;
+            bool coop = BossRushCoop.IsConnected;
             try
             {
                 // 撤离照抄官方 `SceneLoaderProxy.Task`：NotifyEvacuated -> ClosureView(1s) -> 幕布换成 EvacuateScreenScene -> LoadScene。
                 // 官方 LoadScene 内部还会再 notify 一次（notifyEvacuation: true），这是原版既有行为，如实照搬。
                 SceneReference curtain = null;
-                if (evacuated)
+                if (evacuated && coop) curtain = GameplayDataSettings.SceneManagement.EvacuateScreenScene;
+                else if (evacuated)
                 {
                     try
                     {
@@ -244,10 +296,26 @@ namespace BossRush
                 ModRaidSceneBridge.BeginLoadVisuals(this, GameplayDataSettings.SceneManagement.BaseScene, returnFailed);
                 await SceneLoader.Instance.LoadScene(GameplayDataSettings.SceneManagement.BaseScene,
                     curtain, clickToConinue: false, notifyEvacuation: evacuated, saveToFile: true);
+                if (coop)
+                {
+                    float deadline = Time.realtimeSinceStartup + 45f;
+                    while (CurrentCoopLoad() && (!SceneRuntimeGate.IsBaseHubSceneName(SceneManager.GetActiveScene().name)
+                        || SceneLoader.IsSceneLoading || !LevelManager.AfterInit))
+                    {
+                        if (Time.realtimeSinceStartup >= deadline) return;
+                        await UniTask.Yield();
+                    }
+                    if (!CurrentCoopLoad()) return;
+                }
                 returnFailed = false;
                 baseReturned = true;
             }
-            catch (Exception e) { returnFailed = true; Error = e.Message; Debug.LogError(Tag + " RAID_RETURN_FAILED " + e); ReleaseStuckOfficialLoadingFlag(Tag, "return"); }
+            catch (Exception e)
+            {
+                returnFailed = !coop;
+                Debug.LogError(Tag + " RAID_RETURN_FAILED " + e);
+                if (!coop) { Error = e.Message; ReleaseStuckOfficialLoadingFlag(Tag, "return"); }
+            }
             finally
             {
                 try { await ModRaidSceneBridge.EndLoadVisuals(this); }
@@ -259,6 +327,20 @@ namespace BossRush
                 }
                 returning = false; retryAt = Time.unscaledTime + 2f; TryRelease();
             }
+        }
+
+        private bool CurrentCoopLoad()
+        {
+            if (!coopLoad) return true;
+            if (loadScopeLost) return false;
+            if (!BossRushCoop.IsConnected || loadHost != BossRushCoop.IsHost || !ReferenceEquals(loadService, BossRushCoop.NativeService)
+                || !loadHost && !ReferenceEquals(loadPeer, BossRushCoop.NativeHostPeer))
+            { loadScopeLost = true; return false; }
+            string room = BossRushCoop.RunId, asset = BossRushCoop.LocalAssetId;
+            if (string.IsNullOrEmpty(loadRoom)) loadRoom = room;
+            if (string.IsNullOrEmpty(loadAsset)) loadAsset = asset;
+            loadScopeLost = loadRoom != room || loadAsset != asset;
+            return !loadScopeLost;
         }
 
         /// <summary>
@@ -327,6 +409,8 @@ namespace BossRush
             Scene scene = SceneManager.GetSceneByPath(profile.Identity.ScenePath);
             if (scene.IsValid() && scene.isLoaded)
             {
+                // 客机的恢复器只保留场景资源，不能在掉线/换房后自行开启返航投票或覆盖本地资产。
+                if (coopLoad && (!loadHost || !CurrentCoopLoad())) return;
                 // 死亡任务拥有损失、墓碑与返航；即使宿主销毁也不能抢先触发二次撤离。
                 CharacterMainControl main = CharacterMainControl.Main;
                 if (main != null && main.Health != null && main.Health.IsDead) return;
@@ -360,6 +444,8 @@ namespace BossRush
             bundle = null;
             if (timeOfDay != null) UnityEngine.Object.Destroy(timeOfDay.gameObject);
             timeOfDay = null;
+            if (arrivalVolume != null) UnityEngine.Object.Destroy(arrivalVolume);
+            arrivalVolume = null;
             if (recovery != null) { UnityEngine.Object.Destroy(recovery.gameObject); recovery = null; }
             Action callback = completed; completed = null;
             if (callback != null) callback();

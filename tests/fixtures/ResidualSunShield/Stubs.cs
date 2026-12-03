@@ -98,7 +98,9 @@ namespace UnityEngine
     public static class Time { public static float time, deltaTime, unscaledTime; public static int frameCount; }
 }
 
-namespace ItemStatsSystem.Items { public sealed class Slot { } }
+namespace ItemStatsSystem.Items { public sealed class Slot { public string Key; public ItemStatsSystem.Item Content; } }
+namespace ItemStatsSystem { public sealed class Item { public int TypeID; public readonly List<Slot> Slots = new List<Slot>(); } }
+public sealed class DamageReceiver : Component { public Health health; public bool Hurt(DamageInfo info) { return health.Hurt(info); } }
 public enum Teams { player, wolf, red, blue, middle, all }
 public static class Team
 {
@@ -111,9 +113,9 @@ public enum ElementTypes { physics }
 public struct DamageInfo
 {
     public CharacterMainControl fromCharacter;
-    public float finalDamage, damageValue;
+    public float finalDamage, damageValue, critDamageFactor;
     public DamageTypes damageType;
-    public bool isFromBuffOrEffect, isExplosion;
+    public bool isFromBuffOrEffect, isExplosion, ignoreDifficulty;
     public int fromWeaponItemID;
     public Vector3 damagePoint;
     internal bool HasPhysicalElement;
@@ -125,6 +127,7 @@ public sealed class CA_Dash : CharacterActionBase { }
 public class DuckovItemAgent : Component { }
 public sealed partial class CharacterMainControl : Component
 {
+    public readonly ItemStatsSystem.Item CharacterItem = new ItemStatsSystem.Item();
     public static CharacterMainControl Main;
     public static event Action<CharacterMainControl, DuckovItemAgent> OnMainCharacterChangeHoldItemAgentEvent;
     public static event Action<CharacterMainControl, Slot> OnMainCharacterSlotContentChangedEvent;
@@ -203,6 +206,8 @@ public static class SceneLoader
 }
 public sealed class LevelManager
 {
+    public sealed class Difficulty { public float DamageFactor_ToPlayer = 1f; }
+    public static readonly Difficulty Rule = new Difficulty();
     public static LevelManager Instance;
     public static event Action OnLevelBeginInitializing;
     public static event Action OnAfterLevelInitialized;

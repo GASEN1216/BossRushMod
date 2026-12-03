@@ -95,8 +95,10 @@ namespace BossRush
         private readonly LastShiftWorld world;
         private readonly LastShiftTimetable timetable;
         private readonly ArenaPrototypeNavigation navigation;
-        private readonly CharacterMainControl player;
         private readonly Func<bool> valid;
+        private readonly Func<bool> localValid;
+        private readonly Action<string> request;
+        private readonly string travelId;
         private readonly Action<string, bool> status;
         private readonly List<Spot> spots = new List<Spot>();
         private readonly Dictionary<string, List<Vector3>> routes = new Dictionary<string, List<Vector3>>(StringComparer.Ordinal);
@@ -136,14 +138,19 @@ namespace BossRush
             catch (Exception) { return 0; }
         }
 
-        internal LastShiftEnemies(LastShiftWorld world, LastShiftTimetable timetable, ArenaPrototypeNavigation navigation, CharacterMainControl player,
-            int seed, bool returnVisit, Func<bool> valid, HashSet<Transform> unreachable, Action<string, bool> status)
+        internal LastShiftEnemies(LastShiftWorld world, LastShiftTimetable timetable, ArenaPrototypeNavigation navigation,
+            int seed, bool returnVisit, Func<bool> valid, HashSet<Transform> unreachable, Action<string, bool> status,
+            Action<string> request = null, Func<bool> localValid = null, string travelId = null)
         {
-            this.world = world; this.timetable = timetable; this.navigation = navigation; this.player = player;
+            this.world = world; this.timetable = timetable; this.navigation = navigation;
             this.valid = valid; this.status = status ?? delegate { };
+            this.localValid = localValid ?? valid; this.request = request;
+            this.travelId = travelId;
             population = PopulationMin + (seed & 0x7fffffff) % 7;
             roster = timetable.Stream("enemies#roster");
             LastShiftEnemyIdentity.InjectLabels();
+            BuildDevices();
+            if (!BossRushCoop.HasWorldAuthority) return;
             foreach (Transform marker in world.SpawnMarkers)
             {
                 // 原押运长标记只提供角色档案，铅封柜旁的真实落点在生成前另核地面。
@@ -154,7 +161,6 @@ namespace BossRush
             }
             chiefSpot = FindSpot("bossSpawn");
             CollectRoutes();
-            BuildDevices();
             BuildSquads();
             BuildLeaderProps();
             timetable.PhaseChanged += OnPhase;
@@ -262,10 +268,11 @@ namespace BossRush
         // ---------------- 每帧 ----------------
         internal void Tick()
         {
-            if (closed || valid == null || !valid() || player == null) return;
+            if (closed) return;
             float now = Time.time;
             TickTrainStrikes(now);
             TickDevices(now);
+            if (!BossRushCoop.HasWorldAuthority || valid == null || !valid()) return;
             TickActivity(now);
             TickSquads(now);
             TickLeaders(now);
@@ -397,8 +404,7 @@ namespace BossRush
 
         private bool Eligible(Vector3 p)
         {
-            float sqr = (p - player.transform.position).sqrMagnitude;
-            if (sqr < MinSpawn * MinSpawn || sqr > MaxSpawn * MaxSpawn) return false;
+            if (!InRing(p)) return false;
             Vector3 snapped;
             if (!navigation.TryNearestWalkable(p, out snapped) || (snapped - p).sqrMagnitude > 4f) return false;
             foreach (Guard g in guards)
@@ -433,7 +439,8 @@ namespace BossRush
                 // 小队成员只站自己那个已核过的位置（不就近挪开，否则圈就散了）。
                 bool stood = g.Squad != null ? CanStand(g.Position, out position) : Footing(g.Position, out position);
                 // 守货岗成员不走刷怪环（开张时站位已核），只要求不在玩家眼前冒出来。
-                bool tooClose = g.Squad != null && FlatDistance(position, player.transform.position) < GarrisonSpawnMin;
+                var nearestPlayer = BossRushCoop.GetCombatTarget(position);
+                bool tooClose = g.Squad != null && nearestPlayer != null && FlatDistance(position, nearestPlayer.transform.position) < GarrisonSpawnMin;
                 if (!stood || tooClose || (!g.IgnoreRing && !InRing(position)))
                 {
                     // 押运长必到：3 秒后再试；其余这一名不刷，名额留给后面的补员。
@@ -478,7 +485,7 @@ namespace BossRush
                 if (g.Boss)
                 {
                     chief = g;
-                    created.gameObject.AddComponent<LastShiftEscortChief>().Bind(created, ai, g.FromTrain, valid, PickSpare, OnChiefDown, world.TryGroundAt);
+                    created.gameObject.AddComponent<LastShiftEscortChief>().Bind(created, ai, g.FromTrain, valid, PickSpare, OnChiefDown, world.TryGroundAt, travelId);
                     if (g.FromTrain)
                     {
                         BossRodeTrain = true;
@@ -492,6 +499,7 @@ namespace BossRush
                     status(L10n.T("押运车在", "The brake van drops escorts at the ") + LastShiftText.PlatformName(timetable.LineUsed)
                         + L10n.T("台放下了押运员。", " platform."), false);
                 }
+                if (BossRushCoop.IsHost) BossRushCoop.RequestAiRegistration(created);
                 retained = true;
                 if (g.Squad != null) garrisonSpawned++; else if (TrainEscort(g)) trainSpawned++; else spawned++;
                 Debug.Log(LastShiftRaidScene.LogTag + " ENEMY_READY id=" + g.Id + " post=" + g.Post + " duty=" + (g.Duty ?? "-") + " preset=" + source.name
@@ -517,7 +525,9 @@ namespace BossRush
 
         private bool InRing(Vector3 position)
         {
-            float sqr = (position - player.transform.position).sqrMagnitude;
+            CharacterMainControl nearest = BossRushCoop.GetCombatTarget(position);
+            if (nearest == null) return false;
+            float sqr = (position - nearest.transform.position).sqrMagnitude;
             return sqr >= MinSpawn * MinSpawn && sqr <= MaxSpawn * MaxSpawn;
         }
 
@@ -647,12 +657,12 @@ namespace BossRush
         private int SendOffIdleTrainEscorts()
         {
             int n = 0;
-            Vector3 at = player.transform.position;
             for (int i = guards.Count - 1; i >= 0; i--)
             {
                 Guard g = guards[i];
                 if (!TrainEscort(g) || !IsAlive(g) || g.Lured || g.Spawning) continue;
-                if (FlatDistance(g.Character.transform.position, at) <= ActivitySleepRadius) continue;
+                var nearest = BossRushCoop.GetCombatTarget(g.Character.transform.position);
+                if (nearest != null && FlatDistance(g.Character.transform.position, nearest.transform.position) <= ActivitySleepRadius) continue;
                 if (g.Ai != null && !g.Suspended && Engaged(g, 6f)) continue;
                 queue.Remove(g);
                 guards.RemoveAt(i);
@@ -852,12 +862,13 @@ namespace BossRush
         /// <summary>封站后每 <see cref="HuntEvery"/> 秒：没在交火的流动押运往玩家附近赶（各自错开几米），逼人尽快走。</summary>
         private void Hunt(float now)
         {
-            if (player == null || player.Health == null || player.Health.IsDead) return;
-            Vector3 at = player.transform.position;
             int n = 0;
             foreach (Guard g in guards)
             {
                 if (!IsAlive(g) || g.Boss || g.Duty != null || g.Squad != null || g.Ai == null || g.Suspended || Engaged(g, 4f)) continue;
+                var nearest = BossRushCoop.GetCombatTarget(g.Character.transform.position);
+                if (nearest == null) continue;
+                Vector3 at = nearest.transform.position;
                 float angle = (g.Index % 6) * Mathf.PI / 3f;
                 Lure(g, Snap(at + new Vector3(Mathf.Cos(angle) * 6f, 0f, Mathf.Sin(angle) * 6f)), now + HuntSeconds);
                 n++;
@@ -895,7 +906,7 @@ namespace BossRush
         {
             Health health = g.Character.Health;
             float damage = g.Boss ? health.MaxHealth * StrikeChiefShare : g.Lead != null ? health.MaxHealth * StrikeLeaderShare : health.CurrentHealth + 1f;
-            CharacterMainControl credit = player != null && player.Health != null && !player.Health.IsDead ? player : null;
+            CharacterMainControl credit = BossRushCoop.GetCombatTarget(at);
             Vector3 push = Vector3.zero;
             List<LastShiftCar> cars = timetable.Cars();
             if (cars.Count > 0)
@@ -927,17 +938,17 @@ namespace BossRush
         {
             if (now < nextActivity || BossRushUI.IsGamePaused()) return;
             nextActivity = now + .35f;
-            Vector3 at = player.transform.position;
             bool calls = TrainCalls;
             foreach (Guard g in guards)
             {
                 CharacterMainControl character = g.Character;
                 if (character == null || character.Health == null || character.Health.IsDead) { g.Suspended = false; continue; }
+                CharacterMainControl nearest = BossRushCoop.GetCombatTarget(character.transform.position);
                 float radius = g.Suspended ? ActivityWakeRadius : ActivitySleepRadius;
                 bool keepAwake = g.Boss || g.Lured || now < g.BellUntil || (calls && g.Duty == null)
                     || (g.Squad != null && g.Squad.State == SquadState.Roused)
                     || (g.Ai != null && !g.Frozen && (g.Ai.aimTarget != null || Engaged(g, 6f)));
-                bool near = (character.transform.position - at).sqrMagnitude <= radius * radius;
+                bool near = nearest != null && (character.transform.position - nearest.transform.position).sqrMagnitude <= radius * radius;
                 if (g.Suspended)
                 {
                     if (!near && !keepAwake) continue;
@@ -969,6 +980,7 @@ namespace BossRush
         {
             if (closed) return;
             closed = true;
+            DisposeChiefReplica();
             if (subscribed) { timetable.PhaseChanged -= OnPhase; subscribed = false; }
             DisposeDevices();
             DisposeLeaders();

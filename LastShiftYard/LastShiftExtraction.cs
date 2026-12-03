@@ -192,6 +192,13 @@ namespace BossRush
             }
         }
 
+        internal void ResetCountdown()
+        {
+            HideCountdown();
+            current = null;
+            held = -1f;
+        }
+
         /// <summary>HUD 小标行：开着的出口。</summary>
         internal string Describe()
         {

@@ -106,8 +106,8 @@ namespace BossRush
     public enum ModeHExitReason { SceneGenerationMismatch,TechnicalAbort }
     public class ModeHRunState
     {
-        public long OwnerToken,RunSeed; public string SceneName; public ModeHLifecycle Lifecycle;
-        public ModeHRunState(string id,long seed,string scene,int generation) { SceneName=scene;OwnerToken=seed;RunSeed=seed; }
+        public long OwnerToken,RunSeed; public string RunId,SceneName; public ModeHLifecycle Lifecycle;
+        public ModeHRunState(string id,long seed,string scene,int generation) { RunId=id;SceneName=scene;OwnerToken=seed;RunSeed=seed; }
         public void UpdateSceneGeneration(int value) { } public void ResetTechnicalRetry() { }
     }
     public static class ModeHSeedStream { public static ulong Fnv1a64(string value) { return 12345; } }
@@ -157,11 +157,14 @@ namespace BossRush
         public bool TryAcquire(Vector3 point,int generation,long token,out string reason)
         { reason=null;Acquired++;CharacterMainControl.Main.SetPosition(point);return true; }
     }
+    // 联机模式广播由 ArenaCoop 夹具验证；这里仅隔离 Legacy 入场对外发布的边界。
+    internal sealed class WavesArenaRuntimeModule { internal void SetCoopEntryMode(int mode) { } }
     public partial class ModBehaviour : UnityEngine.Object
     {
         public readonly List<Coroutine> Routines=new List<Coroutine>(); public int LegacySetups;
         private WaitForSeconds sharedWait05s=new WaitForSeconds(.5f);
         private IntegrationRuntimeModule bossRushIntegrationRuntime;
+        private readonly WavesArenaRuntimeModule wavesArenaRuntime = new WavesArenaRuntimeModule();
         public bool IsZombieModeActive, ZombieStarting, ModeESelected;
         public int LegacySetupCompletions;
         public int VerificationEntered,VerificationDisposed,VerificationAfterWait,CleanupTicks;
@@ -242,6 +245,11 @@ namespace BossRush
     }
     internal partial class ModeHRuntimeModule
     {
+        private bool _coopProjection, _coopWorldWasConnected;
+        private string _coopWorldRun, _coopWorldRoom;
+        private void BindCoopWorldAsset() { }
+        private void ReleaseCoopProjection() {}
+
         private bool _waitingForBetReveal; private string _draftPrimaryProfileId, _draftRelayProfileId; private int _draftRefreshCount;
         private const float SceneReadyTimeoutSeconds=30f;
         private Coroutine _sceneReadyRoutine; private int _sceneReadyRequestSerial,_sceneReadyIntentGeneration;
@@ -276,3 +284,5 @@ namespace BossRush
         private void ReconcileCashBetOnRestore() { } // 押钱账本对账（ModeHCashBetGuard 守接线）
     }
 }
+
+namespace BossRush { internal static class BossRushCoop { internal static bool IsConnected, IsHost, IsClient; internal static string RunId; } }

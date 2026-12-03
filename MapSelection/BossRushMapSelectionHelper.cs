@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // BossRushMapSelectionHelper.cs - 地图选择 UI 集成
 // ============================================================================
 // 模块说明：
@@ -47,7 +47,7 @@ namespace BossRush
     /// BossRush 地图选择 UI 辅助类
     /// 注：地图配置已统一到 BossRushMapConfig，此类仅负责 UI 交互
     /// </summary>
-    public static class BossRushMapSelectionHelper
+    public static partial class BossRushMapSelectionHelper
     {
         private enum BossRushEntryFlowSource
         {
@@ -177,6 +177,7 @@ namespace BossRush
 
         internal static void CancelUnstartedMapSelection()
         {
+            BossRushCoopMapPaymentCompatibility.OnMapClosed();
             if (SceneLoader.IsSceneLoading || pendingPrepaidTicketForCurrentEntry
                 || pendingEntryFlowSource != BossRushEntryFlowSource.MapSelectionUi) return;
             ClearPendingMapEntry();
@@ -275,6 +276,7 @@ namespace BossRush
         /// <summary>标记本次启动来自地图选择 UI，并冻结显式入场意图类别。</summary>
         public static void MarkEntryFlowFromMapSelectionUi(BossRushPendingEntryKind kind)
         {
+            FreezeEntryAssetLease();
             pendingInitialSpawn = false;
             pendingEntryFlowSource = BossRushEntryFlowSource.MapSelectionUi;
             pendingPrepaidTicketForCurrentEntry = false;
@@ -300,6 +302,7 @@ namespace BossRush
         /// <summary>标记本次启动来自直接传送路径，并冻结显式入场意图类别。</summary>
         public static void MarkEntryFlowFromDirectTeleport(BossRushPendingEntryKind kind)
         {
+            FreezeEntryAssetLease();
             pendingInitialSpawn = false;
             pendingEntryFlowSource = BossRushEntryFlowSource.DirectTeleport;
             pendingPrepaidTicketForCurrentEntry = false;
@@ -312,9 +315,22 @@ namespace BossRush
         /// </summary>
         public static void MarkTargetSceneLoadStarted()
         {
-            if (pendingEntryKind == BossRushPendingEntryKind.ModeH) return;
+            if (!IsPendingEntryAssetCurrent()) return;
+            if (pendingEntryKind == BossRushPendingEntryKind.ModeH || BossRushCoop.IsConnected) return;
             pendingPrepaidTicketForCurrentEntry =
                 pendingEntryFlowSource == BossRushEntryFlowSource.MapSelectionUi;
+        }
+
+        internal static bool HasCoopOwnedMapTarget(string sceneId, int? beaconIndex = null)
+        {
+            foreach (GameObject obj in bossRushEntryObjects)
+            {
+                if (obj == null || !obj.activeInHierarchy) continue;
+                var entry = obj.GetComponent<MapSelectionEntry>();
+                if (entry != null && entry.SceneID == sceneId && (!beaconIndex.HasValue || entry.BeaconIndex == beaconIndex.Value)
+                    && obj.GetComponent<BossRushMapEntryClickHandler>() != null) return true;
+            }
+            return false;
         }
 
         internal static void CaptureModeHPayment(Cost cost)
@@ -331,6 +347,7 @@ namespace BossRush
         /// </summary>
         internal static void NotePaidCost(Cost cost)
         {
+            if (BossRushCoop.IsConnected && !BossRushCoopMapPaymentCompatibility.PublishingReceipt) return;
             if (pendingEntryKind != BossRushPendingEntryKind.ModeH
                 || pendingEntryFlowSource != BossRushEntryFlowSource.MapSelectionUi
                 || pendingPrepaidTicketForCurrentEntry) return;
@@ -363,13 +380,13 @@ namespace BossRush
         /// </summary>
         public static bool HasPendingPrepaidTicket()
         {
-            return pendingPrepaidTicketForCurrentEntry && (pendingEntryKind != BossRushPendingEntryKind.ModeH
+            return IsPendingEntryAssetCurrent() && pendingPrepaidTicketForCurrentEntry && (pendingEntryKind != BossRushPendingEntryKind.ModeH
                 || pendingModeHSlot == Saves.SavesSystem.CurrentSlot);
         }
 
         public static bool HasPendingModeGEntryIntent()
         {
-            return pendingEntryKind == BossRushPendingEntryKind.ModeG;
+            return IsPendingEntryAssetCurrent() && pendingEntryKind == BossRushPendingEntryKind.ModeG;
         }
 
         /// <summary>当前冻结的显式入场意图类别。</summary>
@@ -390,6 +407,7 @@ namespace BossRush
         /// </summary>
         public static int FreezeModeHEntryIntent(string targetSceneName, string targetSceneId)
         {
+            FreezeEntryAssetLease();
             pendingEntryKind = BossRushPendingEntryKind.ModeH;
             pendingModeHTargetSceneName = targetSceneName;
             pendingModeHTargetSceneId = targetSceneId;
@@ -443,6 +461,7 @@ namespace BossRush
         /// </summary>
         public static void ClearPendingEntryFlowState()
         {
+            DeferWrongAssetPrepaidTicket();
             bool wasModeH = pendingEntryKind == BossRushPendingEntryKind.ModeH;
             pendingInitialSpawn = false;
             pendingEntryFlowSource = BossRushEntryFlowSource.None;
@@ -481,6 +500,7 @@ namespace BossRush
         /// </summary>
         public static void ShowBossRushMapSelection(BossRushPendingEntryKind kind)
         {
+            if (!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection()) return;
             try
             {
                 MarkEntryFlowFromMapSelectionUi(kind);
@@ -1002,10 +1022,19 @@ namespace BossRush
     internal static class BossRushMapEntrySelectionPatch
     {
         [HarmonyPrefix, HarmonyPriority(Priority.First)]
+        internal static bool BeforeNotify(MapSelectionEntry mapSelectionEntry)
+        {
+            if (!BossRushCoopMapPaymentCompatibility.AllowEntryClick(mapSelectionEntry)) return false;
+            RecordSelection(mapSelectionEntry);
+            return true;
+        }
+
         internal static void RecordSelection(MapSelectionEntry mapSelectionEntry)
         {
             try
             {
+                BossRushCoopMapPaymentCompatibility.RejectSelected(mapSelectionEntry);
+                if (!BossRushCoopMapPaymentCompatibility.CanRecordSelection()) return;
                 BossRushMapSelectionHelper.CaptureInitialSpawnSelection(-1);
                 if (mapSelectionEntry == null || !mapSelectionEntry.ConditionsSatisfied
                     || !mapSelectionEntry.Cost.Enough) return;
@@ -1014,6 +1043,7 @@ namespace BossRush
                 {
                     BossRushMapSelectionHelper.SetPendingMapEntryIndex(marker.entryIndex);
                     BossRushMapSelectionHelper.CaptureModeHPayment(mapSelectionEntry.Cost);
+                    BossRushCoopMapPaymentCompatibility.CaptureSelected(mapSelectionEntry, marker.entryIndex);
                 }
                 else
                     BossRushMapSelectionHelper.CancelUnstartedMapSelection();
@@ -1022,6 +1052,20 @@ namespace BossRush
             {
                 ModBehaviour.DevLog("[BossRush] 记录入场地图失败: " + e.Message);
             }
+        }
+    }
+
+    // The installed COOP also intercepts the entry itself before NotifyEntryClicked.
+    // Capture at both actual native entry points; duplicate observations are harmless.
+    [HarmonyPatch(typeof(MapSelectionEntry), "OnPointerClick", new Type[] { typeof(PointerEventData) })]
+    internal static class BossRushMapEntryPointerSelectionPatch
+    {
+        [HarmonyPrefix, HarmonyPriority(Priority.First)]
+        internal static bool BeforePointer(MapSelectionEntry __instance)
+        {
+            if (!BossRushCoopMapPaymentCompatibility.AllowEntryClick(__instance)) return false;
+            BossRushMapEntrySelectionPatch.RecordSelection(__instance);
+            return true;
         }
     }
 

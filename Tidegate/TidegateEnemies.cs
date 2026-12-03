@@ -70,6 +70,7 @@ namespace BossRush
         private CharacterRandomPreset scav;
         private float nextTick, nextTide, revealUntil = -1f;
         private bool closed;
+        private readonly Dictionary<int, Slot> coopReplicas = new Dictionary<int, Slot>();
         /// <summary>
         /// 正在官方创建中的角色数。按距离的刷怪等它归零才挑下一个；海堤增援一次刷三个，计数器（不是布尔）
         /// 保证三个都回来之前不再开新的，也不会被先回来的那个提前清零（CR-2026-11-05-026）。
@@ -203,13 +204,12 @@ namespace BossRush
 
         internal void Tick()
         {
-            if (closed || valid == null || !valid() || player == null) return;
+            if (closed || !BossRushCoop.HasWorldAuthority || valid == null || !valid()) return;
             TickActivity();
             if (Time.time >= nextTide) { nextTide = Time.time + TideInterval; TickTide(); }
             if (revealUntil > 0f && Time.time >= revealUntil) { revealUntil = -1f; ClearReveal(); }
             if (inFlight > 0 || Time.time < nextTick) return;
             nextTick = Time.time + TickInterval;
-            Vector3 origin = player.transform.position;
             Slot pick = null;
             float best = MaxSpawnDistance * MaxSpawnDistance;
             foreach (Slot slot in slots)
@@ -221,7 +221,9 @@ namespace BossRush
                     if (!InSpawnRing(slot.Origin, true)) continue; // 玩家守在海堤就等，不发起创建也不挡其它点。
                     pick = slot; break;
                 }
-                float distance = (slot.Origin - origin).sqrMagnitude;
+                CharacterMainControl nearby = BossRushCoop.IsHost ? BossRushCoop.GetCombatTarget(slot.Origin) : player;
+                if (nearby == null) continue;
+                float distance = (slot.Origin - nearby.transform.position).sqrMagnitude;
                 if (distance < MinSpawnDistance * MinSpawnDistance || distance >= best) continue;
                 // 刷怪点泡在深水里时先不刷：等水退了再出来，免得一出生就在水底。
                 if (slot.Group == "dig" && tide != null && tide.IsDeepAt(slot.Marker.position)) continue;
@@ -239,6 +241,7 @@ namespace BossRush
 
         private async void Spawn(Slot slot)
         {
+            if (!BossRushCoop.HasWorldAuthority) return;
             slot.Started = true;
             inFlight++;
 #if BOSSRUSH_DEV
@@ -319,6 +322,7 @@ namespace BossRush
                     TidegateSandBoss.ApplyLook(created);
                 }
                 slot.JoinedAt = Time.time;
+                if (BossRushCoop.IsHost) BossRushCoop.RequestAiRegistration(created);
                 if (revealUntil > 0f) MarkOnMap(slot);
                 retained = true;
                 SpawnedCount++;
@@ -342,7 +346,9 @@ namespace BossRush
 
         private bool InSpawnRing(Vector3 position, bool seawall = false)
         {
-            float sqr = (position - player.transform.position).sqrMagnitude;
+            CharacterMainControl nearest = BossRushCoop.IsHost ? BossRushCoop.GetCombatTarget(position) : player;
+            if (nearest == null) return false;
+            float sqr = (position - nearest.transform.position).sqrMagnitude;
             return sqr >= MinSpawnDistance * MinSpawnDistance && (seawall || sqr < MaxSpawnDistance * MaxSpawnDistance);
         }
 
@@ -539,7 +545,7 @@ namespace BossRush
         /// <summary>剧情增援可从远处海堤入场；若玩家贴着来路，就登记等待，仍然保留 25 m 出生下限。</summary>
         internal void SpawnExtra(Vector3 position, string kind)
         {
-            if (closed) return;
+            if (closed || !BossRushCoop.HasWorldAuthority) return;
             GameObject anchor = new GameObject("TidegateExtraSpawn_" + slots.Count);
             anchor.transform.SetParent(world.Root.transform, false);
             anchor.transform.position = position;
@@ -548,10 +554,54 @@ namespace BossRush
             if (InSpawnRing(position, true)) Spawn(slot);
         }
 
+        internal float CoopRevealSeconds { get { return Mathf.Max(0f, revealUntil - Time.time); } }
+
+        internal int[] CaptureCoopActors()
+        {
+            var actors = new List<int>();
+            foreach (Slot slot in slots)
+            {
+                if (slot.Character == null || slot.Character.Health == null || slot.Character.Health.IsDead) continue;
+                int id = BossRushCoop.GetAiId(slot.Character);
+                if (id == 0) continue;
+                actors.Add(id);
+                actors.Add(slot.Kind == "boss" ? 1 : 0);
+            }
+            return actors.ToArray();
+        }
+
+        internal void ApplyCoopActors(int[] actors, float reveal)
+        {
+            if (!BossRushCoop.IsClient || closed || actors == null || actors.Length > 1024 || actors.Length % 2 != 0) return;
+            var live = new HashSet<int>();
+            for (int i = 0; i < actors.Length; i += 2)
+            {
+                int id = actors[i];
+                CharacterMainControl character = BossRushCoop.FindAi(id);
+                if (character == null || !live.Add(id)) continue;
+                CoopAiPredictionHealthProtection.MarkReplica(character);
+                Slot replica;
+                if (!coopReplicas.TryGetValue(id, out replica))
+                    coopReplicas.Add(id, replica = new Slot { Character = character, Kind = actors[i + 1] == 1 ? "boss" : null });
+                if (reveal > 0f) MarkOnMap(replica);
+            }
+            var remove = new List<int>();
+            foreach (var pair in coopReplicas)
+            {
+                if (reveal > 0f && live.Contains(pair.Key)) continue;
+                if (pair.Value.MapPoint != null) UnityEngine.Object.Destroy(pair.Value.MapPoint);
+                remove.Add(pair.Key);
+            }
+            foreach (int id in remove) coopReplicas.Remove(id);
+        }
+
         public void Dispose()
         {
             if (closed) return;
             closed = true;
+            DisposeCoopAttacks();
+            foreach (Slot replica in coopReplicas.Values) if (replica.MapPoint != null) UnityEngine.Object.Destroy(replica.MapPoint);
+            coopReplicas.Clear();
             ClearReveal();
             ClearActivity();
             foreach (Slot slot in slots)

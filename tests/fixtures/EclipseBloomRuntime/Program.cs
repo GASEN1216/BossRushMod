@@ -141,6 +141,7 @@ internal static partial class Program
         Case("production_model_geometry", () => GeometryRegression.Run(Check));
         Case("production_ground_projection", () => GroundProjectionRegression.Run(Check));
         Case("petal_official_health_pipeline", PetalHealthPipeline);
+        Case("coop_host_core_and_client_replica", CoopCoreAndReplica);
         Case("core_receiver_and_official_death_identity", CoreReceiverAndIdentity);
         Case("warning_damage_pause_height_cover", DamageAndPause);
         Case("rest_motion_and_armor_owner", RestMotionAndArmor);
@@ -502,6 +503,46 @@ internal static partial class Program
         Check(b.characterPreset == official && SavesCounter.Keys.Last() == official.nameKey && ExtraDrops.Calls == 0,
             "concurrent encounter death restores the official source object and keeps its exclusive reward path");
         UnityEngine.Object.Destroy(a.gameObject); UnityEngine.Object.Destroy(b.gameObject);
+    }
+
+    private static void CoopCoreAndReplica()
+    {
+        BossRushCoop.IsConnected = true;
+        BossRushCoop.IsHost = true;
+        BossRushCoop.SceneToken = "bloom-scene";
+        BossRushCoop.Players.Add(new BossRushCoopPlayer { Character = CharacterMainControl.Main, IsAlive = true });
+        try
+        {
+            Battle battle = Begin();
+            var info = new DamageInfo(CharacterMainControl.Main) { finalDamage = 100f };
+            EclipseBloomAbilityController.ModifyCoopCoreDamage(battle.Boss.Health, ref info);
+            Check(Math.Abs(info.finalDamage - 100f * EclipseBloomTuning.CoreDamageScale(1, 15)) < 0.001f,
+                "host's final damage path scales the remote hit without using a damage receiver prefix");
+            DamageReceiver core = GameObject.Scene.Single(go => go != null && go.name == "EclipseBloom_CoreHit").GetComponent<DamageReceiver>();
+            info.damageValue = 100f;
+            ReceiverDamageScaling.Apply(core, ref info);
+            Check(info.damageValue == 100f, "host must not also scale the local core receiver and double-apply protection");
+            EclipseBloomCoopState state = battle.Controller.CaptureCoop(-7);
+            Check(state != null && state.Ai == -7 && state.IntactMask == 15, "snapshot retains signed native AI identity and authoritative petals");
+            battle.Controller.StopBattle(false);
+            BossRushCoop.IsHost = false;
+            CharacterMainControl character = CharacterMainControl.Create("native replica", Teams.wolf);
+            var replica = character.gameObject.AddComponent<EclipseBloomAbilityController>();
+            state.IntactMask = 5;
+            replica.InitializeReplica(character, state);
+            Check(GameObject.Live<EclipseBloomPetal>().Length == 2, "replica builds only the surviving native hit bodies");
+            state.IntactMask = 4;
+            replica.ApplyReplica(state);
+            Call(replica, "Update");
+            Check(GameObject.Live<EclipseBloomPetal>().Length == 1 && character != null, "replica reconciles petals without running combat or destroying native AI");
+            replica.StopBattle(false);
+        }
+        finally
+        {
+            BossRushCoop.Players.Clear();
+            BossRushCoop.IsConnected = BossRushCoop.IsHost = false;
+            BossRushCoop.SceneToken = null;
+        }
     }
 
 }

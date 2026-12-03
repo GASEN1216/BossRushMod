@@ -45,6 +45,7 @@ namespace BossRush
                         foreach (CharacterMainControl boss in bosses)
                         {
                             if (ShouldAbort() || !state.IsCombatActive) break;
+                            TryDamageModeGChildProtector(boss);
                             if (IsLiveCharacter(boss)) ApplyValidationDamage(boss, CharacterMainControl.Main);
                             yield return null;
                         }
@@ -221,6 +222,7 @@ namespace BossRush
 
         private bool TryClickModeHButton(string objectName, string label)
         {
+            label = ResolveModeHButtonLabel(label);
             GameObject page = GameObject.Find("ModeH_Modal");
             if (page == null) return false;
             foreach (Button button in page.GetComponentsInChildren<Button>(false))
@@ -236,10 +238,39 @@ namespace BossRush
             return false;
         }
 
+        private string ResolveModeHButtonLabel(string label)
+        {
+            string start = L10n.T(ModeHConfig.LocalizationKeyPrefix + "Button_StartMatch");
+            string lockIn = L10n.T(ModeHConfig.LocalizationKeyPrefix + "Button_LockIn");
+            if (label != start && label != lockIn) return label;
+            if (label == start && ModeHRuntimeModule.GroupModeEnabled && BossRushCoop.IsConnected)
+                return L10n.T("确认押注并准备", "Confirm bet and ready");
+            var suffix = typeof(ModeHRuntimeModule).GetMethod("DescribeStandingBetSuffix",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            return label + (string)suffix.Invoke(_host.ModeHRuntime, null);
+        }
+
         private static bool IsLiveCharacter(CharacterMainControl character)
         {
             return character != null && character.gameObject.activeInHierarchy
                 && character.Health != null && !character.Health.IsDead;
+        }
+
+        private static readonly System.Reflection.FieldInfo _modeGChildProtectorField =
+            typeof(DragonKingAbilityController).GetField("spawnedDescendant",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+        private void TryDamageModeGChildProtector(CharacterMainControl boss)
+        {
+            if (!IsLiveCharacter(boss) || _modeGChildProtectorField == null) return;
+            DragonKingAbilityController controller = boss.GetComponent<DragonKingAbilityController>();
+            if (controller == null || !controller.IsInChildProtection) return;
+            CharacterMainControl child = _modeGChildProtectorField.GetValue(controller) as CharacterMainControl;
+            if (!IsLiveCharacter(child) || child.Health.Invincible || !Team.IsEnemy(Teams.player, child.Team)) return;
+            float before = child.Health.CurrentHealth;
+            ApplyValidationDamage(child, CharacterMainControl.Main);
+            WriteRaw("MODE_G_CHILD_PROTECTOR_ASSIST | before=" + before + " | after=" + child.Health.CurrentHealth
+                + " | dead=" + child.Health.IsDead);
         }
 
         private static void ApplyValidationDamage(CharacterMainControl target, CharacterMainControl attacker)

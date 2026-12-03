@@ -151,7 +151,7 @@ namespace UnityEngine.Events
     }
 }
 public static class Random { public static float Range(float a, float b) { return 0.5f; } }
-namespace UnityEngine.SceneManagement { public struct Scene { public int handle; } }
+namespace UnityEngine.SceneManagement { public struct Scene { public int handle; public string name; } }
 namespace Duckov.Utilities { public static class GameplayDataSettings { public static class Layers { public static int wallLayerMask = 1, groundLayerMask = 2; } } }
 namespace Duckov.Economy { public static class EconomyManager { public const int CashItemID = 451; } }
 namespace Duckov.Buffs { public class Buff { } }
@@ -181,11 +181,13 @@ public class CharacterMainControl : UnityEngine.Component
     public static CharacterMainControl Main;
     public bool IsMainCharacter, isVehicle, protectVehicleDriver;
     public Health Health;
+    public DamageReceiver mainDamageReceiver;
     public void AddBuff(Duckov.Buffs.Buff buff, CharacterMainControl source, int value) { }
 }
 public class LevelManager { public static LevelManager Instance = new LevelManager(); public CharacterMainControl ControllingCharacter; }
 public class InteractableBase : UnityEngine.Component { }
 namespace ItemStatsSystem { public class Item { public int TypeID; public string DisplayName; } }
+public static class ItemAssetsCollection { public static ItemStatsSystem.Item GetPrefab(int typeId) { return new ItemStatsSystem.Item { TypeID = typeId }; } }
 namespace BossRush.Utils
 {
     public static class NPCInteractionGroupHelper
@@ -198,6 +200,20 @@ namespace BossRush.Utils
 namespace BossRush
 {
     public class ModBehaviour { public static void DevLog(string message) { } }
+    internal static class BossRushCoop
+    {
+        internal static bool IsHost;
+        internal static readonly List<BossRushCoopPlayer> Players = new List<BossRushCoopPlayer>();
+        internal static bool IsPlayer(CharacterMainControl player) { return Players.Exists(peer => peer.Character == player); }
+        internal static bool RegisterWorldDestructible(HealthSimpleBase health, string key) { return IsHost && health != null; }
+    }
+    internal sealed class BossRushCoopPlayer { internal CharacterMainControl Character; }
+    internal sealed class GreedyMimicRuntimeModule
+    {
+        internal void RequestStart(string key) { throw new InvalidOperationException(); }
+        internal void RequestMeal(string key, ItemStatsSystem.Item item, int slot, GreedyMimicFood food) { throw new InvalidOperationException(); }
+    }
+    internal static class BossRushItemIds { internal const int BossRushTicket = 500001; }
     // 地形只返回可控落点；真实射线 / 胶囊净空由 Unity 侧另验。
     internal static class GreedyMimicTerrain
     {
@@ -267,6 +283,7 @@ namespace BossRush
     {
         public static ItemStatsSystem.Item Find(CharacterMainControl player, GreedyMimicFood food, out int slot) { slot = 0; return null; }
         public static bool Consume(ItemStatsSystem.Item item, CharacterMainControl player, int slot, GreedyMimicFood food, Action grow) { return false; }
+        internal static bool MatchesFood(ItemStatsSystem.Item item, GreedyMimicFood food) { return item != null; }
         public static void Reward(int id, int count, UnityEngine.Vector3 position) { }
     }
     internal static class L10n { public static string T(string cn, string en) { return en; } }

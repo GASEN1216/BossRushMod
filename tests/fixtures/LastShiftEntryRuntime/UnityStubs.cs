@@ -140,13 +140,21 @@ namespace UnityEngine
     public struct Vector3
     {
         public float x, y, z;
+        public static Vector3 operator +(Vector3 a, Vector3 b) { return new Vector3(a.x+b.x,a.y+b.y,a.z+b.z); }
         public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
         public float sqrMagnitude { get { return x * x + y * y + z * z; } }
         public static Vector3 left = new Vector3(-1f, 0f, 0f);
         public static Vector3 operator -(Vector3 a, Vector3 b) { return new Vector3(a.x - b.x, a.y - b.y, a.z - b.z); }
     }
 
-    public struct Quaternion { public static Quaternion Euler(float x, float y, float z) { return default(Quaternion); } }
+    public struct Quaternion {
+        private double yaw;
+        public static Quaternion Euler(float x, float y, float z) { return new Quaternion { yaw = y * System.Math.PI / 180.0 }; }
+        public static Vector3 operator *(Quaternion rotation, Vector3 v) {
+            float c=(float)System.Math.Cos(rotation.yaw), s=(float)System.Math.Sin(rotation.yaw);
+            return new Vector3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);
+        }
+    }
     public struct Color { public Color(float r, float g, float b) { } }
     public static class Time { public static float unscaledTime, realtimeSinceStartup; }
     public static class Debug

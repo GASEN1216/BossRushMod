@@ -160,6 +160,13 @@ namespace BossRush
             public const float LateWaveMinPlayerDistance = 18f;
             public const float NavMeshLiftOffset = 0.05f;
             public const int MaxNormalZombieCount = 150;
+            // 联机由房主使用固定预算，避免 150 只 AI、贴图装配及全量同步同时压住两端。
+            // 击杀目标、奖励与 Boss 数量沿用原曲线；仅限制普通怪同时在场及补怪速度。
+            public const int CoopMaxNormalZombieCount = 48;
+            public const float CoopNormalPressureFraction = 0.65f;
+            public const int CoopNormalSpawnBatchMaximum = 2;
+            public const float CoopNormalSpawnIntervalMinSeconds = 1f;
+            public const float CoopNormalSpawnSpacingSeconds = 0.25f;
             public const int NormalWavePressureBase = 24;
             public const int NormalWavePressurePerCycle = 18;
             public static readonly int[] NormalWavePressureStageOffsets = { 0, 12, 27, 45 };
@@ -549,6 +556,11 @@ namespace BossRush
         public const float LateWaveSpawnPointMinPlayerDistance = Spawn.LateWaveMinPlayerDistance;
         public const float NavMeshLiftOffset = Spawn.NavMeshLiftOffset;
         public const int MaxNormalZombieCount = Spawn.MaxNormalZombieCount;
+        public const int CoopMaxNormalZombieCount = Spawn.CoopMaxNormalZombieCount;
+        public const float CoopNormalPressureFraction = Spawn.CoopNormalPressureFraction;
+        public const int CoopNormalSpawnBatchMaximum = Spawn.CoopNormalSpawnBatchMaximum;
+        public const float CoopNormalSpawnIntervalMinSeconds = Spawn.CoopNormalSpawnIntervalMinSeconds;
+        public const float CoopNormalSpawnSpacingSeconds = Spawn.CoopNormalSpawnSpacingSeconds;
         public const int NormalWavePressureBase = Spawn.NormalWavePressureBase;
         public const int NormalWavePressurePerCycle = Spawn.NormalWavePressurePerCycle;
         public static readonly int[] NormalWavePressureStageOffsets = Spawn.NormalWavePressureStageOffsets;

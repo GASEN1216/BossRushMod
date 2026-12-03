@@ -6,7 +6,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Stubs.cs" />
+    <Compile Include="Program.cs;Stubs.cs;RemoteBoxCases.cs;../../../Integration/Collectibles/CollectibleLootCoop.cs" />
     <Compile Include="../../../Integration/Collectibles/CollectibleCatalog.cs" />
     <Compile Include="../../../Integration/Collectibles/CollectibleTuning.cs" />
     <Compile Include="../../../Integration/Collectibles/CollectibleLootRoller.cs" />

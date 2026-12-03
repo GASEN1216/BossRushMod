@@ -113,7 +113,7 @@ namespace BossRush
             nextThink = now + (attack.Pending ? .08f : .30f);
             try
             {
-                var player = CharacterMainControl.Main;
+                var player = BossRushCoop.GetCombatTarget(transform.position);
                 if (boss == null || boss.Health == null || boss.Health.IsDead || player == null || player.Health == null ||
                     player.Health.IsDead || ai == null || valid == null || !valid()) { DropRing(); return; }
                 bool onFlats = flats();
@@ -153,6 +153,12 @@ namespace BossRush
             catch (Exception e) { attack.Cancel(now); DropRing(); Debug.LogWarning("[Tidegate] 沙老大招式取消：" + e.Message); }
         }
         private Color Tint { get { return attack.Flats ? FlatsTint : DeckTint; } }
+        internal TidegateCoopAttackState CaptureCoopAttack(int id)
+        {
+            if (ring == null || !ring.enabled || !attack.Pending) return null;
+            return new TidegateCoopAttackState { Actor = id, Position = attack.Mark, Radius = attack.Radius,
+                Charge = Mathf.Clamp01((Time.time - attack.Start) / attack.Windup), Tint = Tint };
+        }
         private static float FlatDistance(Vector3 a, Vector3 b) { a.y = b.y; return (a - b).magnitude; }
         private bool ClearSight(Vector3 feet) { return !Physics.Linecast(transform.position + Vector3.up, feet + Vector3.up * .7f, GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore); }
         private void Say(string text) { try { DialogueBubblesManager.Show(text, transform, 2.2f, false, false, -1f, 1.2f).Forget(); } catch { } }

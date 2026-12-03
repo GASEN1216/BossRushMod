@@ -275,6 +275,8 @@ namespace UnityEngine
 
     internal static class Mathf
     {
+        internal static float Abs(float v) { return Math.Abs(v); }
+        internal static float MoveTowards(float a, float b, float step) { return Math.Abs(b-a) <= step ? b : a + Math.Sign(b-a)*step; }
         internal static float Max(float a, float b) { return Math.Max(a, b); }
         internal static float Min(float a, float b) { return Math.Min(a, b); }
         internal static float Clamp(float value, float min, float max) { return Math.Min(Math.Max(value, min), max); }
@@ -464,3 +466,4 @@ namespace BossRush
         internal bool TryGroundAt(Vector3 value, out float y) { y = value.y; return true; }
     }
 }
+namespace BossRush { internal static class BossRushCoop { internal static bool IsClient { get { return false; } } } }

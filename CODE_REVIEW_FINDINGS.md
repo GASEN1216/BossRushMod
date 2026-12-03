@@ -1,5 +1,18 @@
 # CODE_REVIEW_FINDINGS.md — 已确认问题库
 
+## 2026-12-03 独立联机版 1.2.0 候选（COMPAT / WIRE+）
+
+首轮修正了首次进基地丢失场景身份、未付款的选图无法重试、副机每帧重复应用敌人快照。发版复审核实了以下问题。
+
+| 编号 | 影响与触发条件 | 修复与回归 |
+| --- | --- | --- |
+| CR-2026-12-03-001 · P1 | 同一房间更换原生连接后，副机可能无法恢复场景绑定。 | 重连时核对原生场景对象、令牌、代次，以新房间名册重建就绪状态。CoopSession 覆盖同场景和已切图两条路径。 |
+| CR-2026-12-03-002 · P1 | 旧成员离开、新成员加入且房间人数不变的短窗口内，房主可能过早放行玩法。 | 房主逐一核对实时连接与已接受的玩家身份，并拒收已离线连接的消息。CoopSession 覆盖等人数替换。 |
+| CR-2026-12-03-003 · P2 | 房主的两次箱体刷新之间涨潮，副机请求仍可消耗潮闸镇箱子的首开机会。 | 按请求到达时的实际水位检查。TidegateCargo 的新增用例在修复前失败，修复后通过。 |
+| CR-2026-12-03-004 · P1 / OPERATIONAL | 正式编译部署覆盖已登记联机版的 info.ini，下次上传可能丢失原工坊条目 ID。 | 写入发布文件前先校验已有身份，正确条目保留登记信息并更新版本，错误条目终止部署。独立包测试覆盖这两种输入。 |
+| CR-2026-12-03-005 · P1 | 血猎追击中，仍在等待准入的存活玩家使整队暂时免于团灭，而已准入的存活玩家为零，房主却可继续无人撤离倒计时。 | 房主先确认有已准入的存活玩家，再判定所有这些玩家都在撤离圈内。ModeFCoop 的四种成员组合覆盖此边界。 |
+
+
 更早记录见 `archive/`；月度归档索引保留在本文件正文。
 
 ## 2026-11-29 v2.7.1 上线后全量代码复审（001–014 Fixed L1/L2；首版修复后经「本轮追加修复」替换 002、003、005、007、009、012 的做法，以现码为准；L3 待 owner）
@@ -514,6 +527,64 @@ owner「全部审核一遍，确保没问题把代码提交了」。按三块分
 
 验证（2026-10-20）：全量守卫 747/747 通过；最终失败重试 / 层级排序补丁后 changed-only 114/114 通过。隔离反向验证 8 个变异全部按预期转红并还原；相关生产执行回归 12/12 通过（ZombieMode 七项、EnemyRecoveryRuntime、IntegrationThirdReviewFixes、SpawnPositionPolicy、EnemySpawnRuntime、ModeEFEnemySpawnRuntime），恢复夹具 117 条断言。Windows 正式编译退出码 0，无 Dev 定义，2 条既有 ModeHPageContent 未赋值警告；使用 Managed 实体拷贝，游戏目录 DLL SHA-256 未变。正式产物 `Build/BossRush.dll` SHA-256 `C0159A3BAED3DF957265B79D500D824DB1FD1677B7AB2876259CF6BB816AC7DC`，完整证据在 `Build/zombie-invincible-20261020/` 和 `Build/runtime-regressions/`。L3 待验证：正常入场打过 22→23→24 波，命中身体 / 头部应掉血、波次可推进；发生恢复时怪的剩余血量应保留。持续无敌、恢复后满血或重复 Collider NaN 均为不合格，不把编译与隔离回归写成实机通过。
 
+
+## 2026-10-20 联机玩家反馈修复（COMPAT，L1/L2；L3 待验）
+CR-2026-10-20-001：P1 / Fixed（L1/L2）。尸潮环境刷怪的异步批次没有独占 owner，慢生成时每个周期都能追加新批次；只判断仍在允许刷怪的阶段，也让旧批次跨阶段或波次继续生成。增加按 run 归属的单批次门，每只生成前重查剩余压力，完成回调复核原阶段与原波次，旧局完成不能清掉新局 owner。联机采用固定普通怪上限 48、压力系数 0.65、每批最多 2 只、周期间隔至少 1 秒、批内间隔 0.25 秒；单机曲线、击杀目标、Boss 本体及奖励沿用原规则。实际帧耗与贴图加载改善没有 L3 采样，不能据离线结果宣称不卡顿。
+CR-2026-10-20-002：P1 / Fixed（L1/L2）。地堡地图投票取消后，付款 owner 已变为 Cancelled，但保留的 VoteBound 会阻止下一次真实地图点击创建新上下文；原生投票随后又因 Cancelled 被拒绝，导致同一房间后续出发无反应。只允许已确定取消且尚未扣款的上下文被新点击替换，已尝试扣款、结果不明及已提交的责任仍由原 owner 处理。实际房间出发及完整开战仍需 L3。
+CR-2026-10-20-003：P1 / Fixed（L1/L2）。客机个人入场在构建现金弹窗前就设置 AdmissionPending；构建异常后没有释放该状态，同局快照全部早返，直到下一局才重置。弹窗初始化失败立即释放输入租约并销毁半成品，未收费的准入按一秒节流在同局重建，旧回调以 entrySequence 失效。个人活体及物品根未就绪时先等待；确认后暂缺本体只延后首次收费。已收费后的事件订阅、HUD 或开局选择初始化失败会取消本次个人准入，并由原 owner 回滚转存、退款与清理 Run-only，不重放交易，也不结束房主世界；HUD 登记前的半成品单独销毁。该异常路径可由生产入口执行回归证实，玩家首次失败的具体异常仍需日志或 L3 复验，不能把所有首进失败都归因于 UI 资源。
+## 2026-10-18 候选5实机续验与候选6修复（COMPAT / WIRE+，L1/L2，L3 未闭环）
+CR-2026-10-18-016：P1 / Fixed（L1/L2），L3 待验。原生 COOP 地图投票绕过官方确认入口，初始出生路由没有建立 pending；房主普通 / D 入口有地图世界坐标兜底，客端早退后仅创建本地设施，因而留在原生落点。候选5的 Normal4 已实际付款一次并生成完整首波三名 Boss；两客实际目标距离约 249 米，三端开火为 0，随后房主真实死亡。未采到精确 ARM 坐标，房主零输入与攻击者身份不能据此推定。修复仅在普通 / D 的真实本机场景绑定后复用房主配置落点一次，同步位置调用后重核房间、场景、代次、资产、entry token 和实际身体，再建立设施。完整生产入口回归 81 项通过，相关竞技场 212 项、入口兼容 493 项通过，结构与行为负向均按预期失败并按字节恢复。冻结证据 `Build/coop-audit-20261018/L3/normal4-entry-placement-review-v2/source-stable.receipt.json`；候选6的真实落点、原生开火、死亡、个人收据与 ACK 仍须验收。
+Normal4 原失败保持为失败：`L3/normal-v4-draft/normal-first-wave-attempt4-candidate5-0e8147a4c56744e1bbaf334fc0a0bffb/results.json`。返程首次因测试驱动在死者分支跳过官方结算“继续”而超时；一次真实官方按钮操作后，三端回基地、完整非空原物实例及全部变量恢复通过，见 `L3/normal4-restoration-draft/normal4-restoration-candidate5-ca2bdb050a5f4a0e9ca7e5b8dc913c6c/results.json`，SHA `181bd1f4e06ab896ab0f114d6f49dd2de577e4223f414df9437ebfb9171e55ac`。随后三端各一次官方保存、完整物品树读盘与正常退出均通过，见 `L3/cutover6-native-save/actual-graceful-close-candidate5/closure.json`。这些证明原件保护与退出闭环，不能充当战斗或发版通过。
+CR-2026-10-18-015 的付款修复已编入候选5，Normal4 实采房主扣票一次、客机不扣且首波真正开始；取消、失败与完整玩法验收仍未闭环。此前候选4段落保留为历史状态。PC-06 继续维持 P1 / Reopened，未因离线回归或原件恢复而放行。
+## 2026-10-18 联机候选4实机续验发现（COMPAT / WIRE+，L1）
+CR-2026-10-18-015：P1 / Open。实际安装 COOP 的自有地图点击前缀启动投票后跳过原版 `MapSelectionView.LoadTask`，全员准备后的原生调用链直接加载场景，没有执行 `Cost.Pay`。当前 `BossRushMapSelectionHelper.MarkTargetSceneLoadStarted()` 对非 H 模式仅凭 `MapSelectionUi` 来源登记预付，普通挑战不会补扣，E/F/G 还可能把不存在的付款用于预付及退款判断。仅投票通过不能证明已经付票；发布验收继续阻断。候选4首波尝试实际停在准备投票，真实扣票为 0、开火为 0，未把尚未入场记成 L3 漏票复现。
+证据为 `Build/coop-audit-20261018/L3/native-variable-trace/native-and-candidate-fees-35e70fe6fe38401a90a2100b251f1c76.json`：完整核对实际安装 COOP、官方原版地图付款状态机、场景加载及候选 Dev 的真实 IL；安装 COOP 没有支付调用，原版付款在被跳过的方法中。修复要求在房主实际投票提交、任何开始加载广播之前完成同一自有选中条目的真实一次付款；客端不扣、取消不扣、单机不重复扣，未知支付结果不得自动重试。修复与实际三端付款、取消及失败用例尚待闭环。
+## 2026-10-18 独立目录联机复审（COMPAT / WIRE+，L1/L2）
+工作目录为 `C:/Users/GASEN/.codex/worktrees/coop-audit/BossRushMod`，分支 `codex/coop-full-compat`，起点 `2ea2c476`。本轮审查实际安装的原版 COOP（工坊 3591341282）、整个联机分支和主线相关修复；所有改动、回归与构建均在此独立目录进行。Fixed 只表示相应生产修复及离线回归闭环，最终统一验证见 `FIX_TRACKER.md` 本日记录，不能外推为真实多人游戏通过。
+| ID | 等级 / 状态 | 原因、玩家影响与修复 | 证据 |
+| CR-2026-10-18-001 | P1 / Fixed / COMPAT | 丧尸业务命令只有场景屏障，同图内旧局或旧波的奖励、重力、安全区命令能影响后继状态；旧奖励卡回调也可能消费重抽后的选项。命令增加局与波绑定，starter/decline 保留本局迟加入语义；奖励视图捕获本次 roll token，并复核资产与阶段。 | `ZombieCoopFlow` 执行完整 Send/Execute、codec、Roll/View.Select；run/wave/token 等隔离破坏实际转红并按字节恢复。 |
+| CR-2026-10-18-002 | P1 / Fixed / COMPAT | 客端新局沿用旧参与资产表，上一局换槽后合法新准入被拒绝；撤离周期快照重复打开已关闭提示，迟加入撤离位置及已有安全圈位置也可能过期。新局先清 cohort，撤离提示按波/关闭回调管理，镜像同步真实撤离点及安全圈中心、半径。 | `ZombieCoopFlow` 完整 ApplyWorld、镜像及真实撤离 View 关闭路径；cohort、提示及圈位置负向验证。 |
+| CR-2026-10-18-003 | P1 / Fixed / COMPAT / WIRE+ | 客端复制体死亡事件在世界权限门早返，击杀回血、额外净化星与连杀爆炸无法按客人奖励生效。房主按原生攻击者和已冻结参与资产结算，世界星及爆炸只生成一次，回血使用可靠个人投递；过期局、波、场景及错误资产不执行瞬时效果。 | `ZombieCoopKillRewards` 链接完整生产死亡入口、奖励桥、Delivery 与 codec；实际安装 COOP 的攻击者解析和死亡转发 IL 已核对；重复死亡/丢 ACK/换槽/房主死亡执行回归及负向验证。 |
+| CR-2026-10-18-004 | P1 / Fixed / COMPAT | 房主死亡或本体卸载后，丧尸 Boss 技能与解卡仍取 Main，活客人无法成为有效目标。技能按已准入原资产选择真实存活目标。 | `ZombieModeSpawnRuntime` 执行真实 Boss 方法，房主死亡且客人在场、导航失败退避均有行为反例。 |
+| CR-2026-10-18-005 | P1 / Fixed / COMPAT | 本机异步召唤只冻结角色和手持物，在创建期间进房、换房或断线后仍可能把旧召唤生成到新世界。霜之哀伤与召唤法杖统一复用原有 `CoopBossCreationLease`，各次 await 前后与最终激活复核，晚到对象销毁。 | `DragonKingCoopWorld` 租约场景；`CoopPersonalSceneBindingGuard` 两分支稀疏副本反向验证。 |
+| CR-2026-10-18-006 | P2 / Fixed / COMPAT | 联机分支缺主线刷怪可达性优化：每候选都跑路径、同帧重复失败、Boss 无点持续重试。保留最近/公平选择，最近排序后找到有效点即停；所有合资格玩家均无导航锚点时才早退，同帧失败缓存与 Boss 一秒退避。 | `ZombieModeSpawnRuntime` 真生产选择/恢复方法，排序/准入/缓存守卫和缓存/客人目标/退避行为负向验证。性能改善尚未实机采样。 |
+| CR-2026-10-18-007 | P1 / Fixed / COMPAT | 联机分支低品质区间配不到 RPG 等重弹药，补给仍按开局口径；致死一击汲血遗漏。按当前手持口径补给，区间无弹时取同口径最低品质，重弹至少四发且不超过请求量；沿真实死亡事件共用汲血判断。属性达到上限不再提供无效卡。 | `ZombieModeAmmoSelection` 受控真实物品搜索/授予生产方法，RPG 和手持口径行为负例；击杀回归执行真实致死入口。 |
+| CR-2026-10-18-008 | P1 / Fixed / COMPAT / WIRE+ | 腐蚀区域伤害及减速只取 Main，客人不受完整区域技能影响；简单重试会在区域消失后续上旧效果，直接从短 tick 扣全程时延又让高延迟客人永不减速。房主遍历有效活人，伤害复用原版转发；持续减速绑定真实区域剩余寿命与实时中心，保留原 tick 时长，仅从源有效期扣完整 nonce 往返时间；重发保留首次时钟，停用及暂停恢复正确失效。 | `ZombieCoopZoneEffects` 完整原版伤害 Prefix/消息字段 IL、生产 timed base/AreaTick/桥及收据、codec，199 条断言；覆盖 125/125、450/10、10/450、400/400 ms、三阶段丢包、离开/死亡/禁用/销毁/切图和暂停恢复，六项最终负向准确转红并按字节恢复。 |
+| CR-2026-10-18-009 | P1 / Fixed / COMPAT | 停止 COOP、换房或角色变化时，旧局因全局恢复单机权限而继续刷怪或执行旧现金回调。冻结本局房间/角色归属，入口异步、Tick、命令及世界抓取统一复核；过期局清理，但原资产退款与结算义务仍保留。 | `ZombieCoopFlow` 完整入口/Send/Execute/ApplyWorld 与生命周期回归，`ZombieModeHostOwners`；局归属、异步及世界延迟爆炸反向验证。 |
+| CR-2026-10-18-010 | P1 / Fixed / COMPAT | 普通丧尸掉落直接进房主背包，安全区清怪、临时 NPC 与近身掉落保护也只认房主。联机普通掉落按原数量质量在尸体位置走原生 Drop；安全区、NPC 与五米保护识别已准入原资产活人，旁观者不影响判定。移除仇恨释放的多余 Main 门，房主卸载后仍恢复追击有效客人。 | `ZombieCoopDrops` 11 条真实授予方法断言，`ZombieModeSafeZoneRuntime` 覆盖客人/旁观者/强制清理及 Main 为空释放追击；原门反向准确转红并恢复。Drop 原生登记与广播 IL 已核对；并发拾取仲裁另列 013，L3 待验。 |
+| CR-2026-10-18-011 | P2 / Fixed / COMPAT | 宠物攻击被共用玩家方判断计入刚硬/反制，误伤宠物玩法；普通怪生成敌对性又在房主体缺失时跳过。刚硬/反制限定本人及真实联机玩家；敌对安全网取有效参赛活人。 | `IntegrationThirdReviewFixes` 官方 Hurt IL/Harmony 与 `ZombieModeSpawnRuntime`，宠物及 Main 缺失生成回调负例。 |
+| CR-2026-10-18-012 | P1 / Fixed / COMPAT | 地下子场景没有 BuildingArea，空陈列扫描覆盖已有加成；G/Waves 漏收死亡事件时已死 Boss 仍占波次。扫描等官方建筑区载入；每 0.25 秒检查本波已死 Boss，走原结案/奖励。G 对销毁 Health 使用同场景已发布身份补死亡事实，避免客人卡下一波。 | `BackMountainLifecycle/Scanner`、`ModeGCombat`、`ArenaCoop` 实际生产方法，含完整 G 发布器及被销毁原引用；11 项玩法反向验证按字节恢复。 |
+| CR-2026-10-18-013 | P1 / Fixed / COMPAT / WIRE+ | 原生拾取先在各端入包再请求删除，两个客人可同时拿走普通共享掉落。专属网络 marker 在 Drop 前登记，房主授予单一持有人，真实拾取结果按 nonce 去重；未知异常保留原授权。部分合堆即使返回 false 也按已提交数量处理，旧 DropId 退役，原物余量带新 marker 重新落地。通知异常补原生 pending 保护已装备物；换局清理地面复制体，原房间/场景/registry/entry/item 身份限制防误删新房物。 | `ZombieCoopDropClaims` 217 条断言，执行八个官方完整方法与 17 个安装 COOP 完整原生 IL；覆盖争抢、重复、丢包、异常、部分合堆数量守恒及旧房 ID/对象复用。20 项行为、10 项专属 guard 负向均按预期转红并按字节恢复。实际 ItemSpawn 先同步应用 metadata，再创建可拾 agent；真实三端仍需 COOP-Z07/Z08 验收。 |
+历史 CR-2026-10-13-020（截信人 PC-06）维持 P1 / Reopened。protocol2 已阻止 Success 耐久确认前公开实物，并能在重启后拒绝未公开的 Custody；原 WaylayerEscrow 167 / Harmony Framework 183 条及 10 项双红恢复证据保留于 `Build/coop-independent-audit/pc06-reverse-gip05y70/`。但追加生产链反例确认：Success 实际写入、确认失败后强杀，原房主新进程返回 Success，使客人原资产终态扣除至 2 件，世界为 0 件；journal 虽保留原树，生产中没有实际领取或核账入口。`Build/coop-audit-20261018/L3/pc06-success-after-contract/receipt.json` 的真实文件强杀 / 新进程 L2 反例按发布契约转红，不能把责任树留存计为物品可用。正在补向后兼容的持久托管与领取凭据，必须覆盖未公开恢复、已公开未领取重建、已领取保存重载和原生搬包 / 合堆边界。protocol3 草稿在受控库存/ES3 替身中另有实际文件和新进程反例：领取物未随本人原生保存便转移到另一受控库存，后者保存后强杀领取进程，重启合计由 3 变 4；有效红证据为 `Build/coop-audit-20261018/L3/pc06-claim-crossasset-before-03/receipt.json`，前两次 runner 失败原样保留。明确拒收退款在同一受控库存/ES3 替身链中保存、崩溃可使总数 1 变 2，反例见 `Build/coop-audit-20261018/L3/pc06-refund-crossasset-before-01/receipt.json`。2026-10-18 owner 明确同意「仅为这类领取增加一次保存」；结合已说明的领取与明确退款范围，正在接入仅 PC-06 涉事原物的发布屏障：官方当前角色物品树保存并物理读回后才解锁，不改旧 unknown 语义。领取/明确退款屏障生产逻辑已接入并经 L2 冻结复审：同一角色根、槽位、资产、身体存活、原物归属在物理读回后和解锁前再次复核，同帧一次原生保存，死亡恢复保留原实例；待发布物的原生使用/消费入口正补独立窄锁。Claim/Refund 的实际文件强杀新进程正例见 `L3/pc06-native-publication-process-03/receipt.json`（宿主库存/ES3 为明确替身，等级 L2）。另有无 PC06 metadata 的纯原生库存替身对照同样暴露旧角色树回滚，不能由此宣称安装 COOP 的完整实机转移会复制，或据此放宽数量合同。此项修复与 Unity 三端强杀重连、真实 Drop/Pickup 对照、库存及保存重载验证通过前不放行；原生 SaveFile 忙状态未被强改。
+2026-10-18 续验：CR-2026-10-18-014，P2 / Fixed（L1/L2）/ COMPAT / WIRE+。F3 船点未加载时，把官方缓存的世界坐标传给要求局部坐标的重载，再加一次地图偏移，角色会落到地形外。改用原场景 ID 与完整地点路径调用官方 `LoadAndTeleport(MultiSceneLocation)`，只在真实终态返回 true 后继续查找船点。Windows 正式/Dev 真编译、全量 781 守卫与 155 执行回归通过，11 项结构破坏实际转红并还原。三端独立原生地点工具已证实正确落地，但修改后的生产 F3 入口仍待候选4实机验证，不能由工具替代。证据 `Build/coop-audit-20261018/L3/f3-boat-location/`。
+PC-06 的六个原生使用/消费门与同一原实例死亡恢复已完成 L1/L2 冻结；前期反例演进保留，当前仍为 P1 / Reopened，真实三端领取、明确退款、死亡恢复、转移与强杀重载未闭环。升级准备中，三端原生保存只给角色根补两条空收据，原枪弹完整节点不变；正常退出只刷新日报累计时间和更新时间戳，退出后完整物品树与原生读盘一致。这些准备证据不构成玩法通过。
+## 2026-10-13 联机独立复审（COMPAT / WIRE+，L1/L2；L3 单独记载）
+覆盖 `codex/coop-full-compat` 相对 `f18ec695` 的全部工作区代码，包括未跟踪文件。下列为本轮已确认的具体缺陷，续审新时序失败会重新打开对应条目；Fixed 表示生产修复与相应回归闭环，不表示 2–16 人全玩法实机通过。完整原始失败、后续复验、源码和产物对应关系见 [独立验收报告](docs/reports/testing/2026-10-13-联机独立复审与实机验收.md)。
+| ID | 等级 / 状态 | 原因、玩家影响与修复 | 证据 |
+| CR-2026-10-13-014 | P0 / Fixed | 动态 Mod DTO 经 Unity JsonUtility 在真实游戏漏 players / 嵌套物品数据，客端无法完成会话及玩法。联机消息及内层 JSON 统一真实字段 codec，复用现有解析器，完整保留 UInt64、官方物品字段和集合。 | 真实双端缺字段 → 真实 Mono JsonProbe2 92/0；CoopJson 和实际 codec 回归。 |
+| CR-2026-10-13-015 | P1 / Fixed | 原生 Direct 断线漏 ModApi 回调、重连旧 peer、hello/welcome 乱序可使身份/资产过期。按原生 peer 对账、单调握手、换槽立即 hello 和换房重置。 | CoopSession 实际运行时，5 反向探针；真实重连日志。 |
+| CR-2026-10-13-016 | P1 / Fixed | 同房重连空 RunId 清待交付及去重收据；旧控制授权/释放乱序复活旧租约。保留同房欠账，控制权采用版本与释放墓碑。 同轮场景通道补原 Core/token、ReadyEpoch、连续序号与发送失败重试；业务前消耗序号、finally 确认分发，防止部分副作用后异常被重复执行。 | CoopProtocol 真实递送 / 租约方法，旧码红、新码绿。 CoopProtocol 当前 141 条及 Channel 8 组守卫/生产执行双红、原字节恢复双绿；ACK 只确认分发，业务结果仍由各自账本裁决。 |
+| CR-2026-10-13-017 | P1 / Fixed（三端传输 L3 已复验） | 世界箱大快照超上限、同位置仅查 256 次；续审核实原生 byte[] 长度为 UInt16，65536 字节变空而 Mod 允许 262144。世界完整快照分片及实际箱数探键；所有大 envelope 再按原生安全帧完整分片，收齐校验后进入原身份/去重链，不减内容。 | 2048 箱与 300 同位置箱；安装 LiteNetLib 真执行 65536→0、70000→4464；CoopSession 129 条，含真实 SendRaw/OnPacket、逆序/重复/UTF8/来源/清理；7 类守卫+回归破坏转红、按字节恢复绿；round9 真三端每客 140304 字节完整往返、各3帧与唯一回调，个人交易另验。 2026-10-15 续审完整 Tick→ApplyPending 确认新代次快照提前修改旧同名 Core 的共享箱；已加实际场景绑定门，保留快照到达后应用，生产旧码实红、修后 419 条 L2 通过，修后 L3 待验。 |
+| CR-2026-10-13-018 | P1 / Fixed（L2，新增场景边界待 L3） | 房主换槽清其他人的亡魂、同 AI ID 新身体漏装配、空握手丢当前墓箱请求。区分个人/世界清理，绑定实际对象，保留同房在途记录。 续审为每条墓箱请求冻结原 Core、资产和场景 token，新房握手前排队的请求仅由原 Core 认领身份；不同记录仍分别生成。 | DeathWraithCoop / Persistence，完整 tomb 入口、16 主人、多条同位置不同 raid，真 codec。 personal-scene-consumers：完整墓箱入口、真实 codec 与异步判据旧红新绿；亡魂 13 项双红/字节恢复绿。 |
+| CR-2026-10-13-019 | P1 / Fixed（L2，新增场景边界待 L3） | 配偶旧帧恢复已离婚实体；宠物部署/释放乱序、换体漏绑定、重连重开经验预算。按主人资产与序号裁决，换体重绑，同房保留 XP 去重及预算。 新场景实体消费及工厂续作另外复核真实 token，个人经验、死亡清理和已提交 ACK 仍走原资产事务。 | CoopSpouses / CoopContent，失败/乱序/重连/资产边界；真实 AI 另需 L3。 Content 199、Spouses 141；个人域 35 项双红/字节恢复绿覆盖亡魂、宠物、NPC/配偶、召唤，未减数量。 |
+| CR-2026-10-13-020 | P1 / Reopened（PC-06，待核账持久化复审） | 截信人原资产预留与取消退款已修，但续审复现房主已入包、客端未收到确认即换房时退款复制，反向直接扣除又可能丢物。owner 允许仅此结果不明的断联持久保留待核账原物，重连原房主结清；正常劫包即时完成。新增单件 journal 与原生保存/加载窄接线正在复审，不保存整份出击背包。 | 原 WaylayerEscrow 通过不能覆盖跨进程提交不明；两份实际 3→4 反例及原始日志保留在 personal-claude-followup/pc06-blocker。新实际事务回归、API/存盘屏障与独立复审完成前不关闭。 |
+| CR-2026-10-13-021 | P1 / Fixed / COMPAT | D/E/F 准入、起始物交付及失败退款不完整；F 累计账本乱序、结算写当前槽。按实际交付确认、原资产欠账、累积幂等结算；中途 D 仅参加未完成波次。round9 实际三端另确认 E 结束后两个远端原生玩家仍为 scav：新增按原 body/room/player 归还原队伍，失败保留重试，保护新 owner 与外部队伍变更。 | 模式域生产入口回归，支付/库存/交付可失败；旧 DLL 两轮身份/队伍复现保留。round10 首轮 E/F 同一真实远端/本机身体归还 player、三端生产敌数归零；两客各 6 个 E/F/G epoch 实际准入/原物恢复。深度个人击杀/撤离奖励正采样仍缺，不作已到账结论。 |
+| CR-2026-10-13-022 | P1 / Fixed | G/H 房主个人死亡/换槽影响世界流程或旧个人结算；G 未开 UI 客人不注册通道。世界与个人义务分离，原参与资产保留，G 通道按正确生命周期常驻注册。 | ModeGEntryOwners / ModeHCoop；真实 round3 G 就绪超时与 round4 初始化异常均保留并逐轮修复。 |
+| CR-2026-10-13-023 | P1 / Fixed | 丧尸准备阶段按尚未领起始物的参赛名单寻找出生点，实机名单必空；房主先死也可能阻断活客人准备。初始化使用实际活队员，战斗仍按已准入集合。 | round3 CollectSpawnPoints=0 真实失败，ZombieCoopFlow 生产边界回归。 |
+| CR-2026-10-13-024 | P1 / Fixed（L1/L2，新增边界待 L3） | 天空岛原生迟加入缺旅行租约；旧快照恢复旧效果；征程旧场景事实混入当前进度。真实入口冻结原合同对象、资产、epoch 和旅行 token，保留原局事实；A→B→A 共享原失败状态/精确计时，F 个人早入口先退休旧局。S-03 续审按本人及召唤物/宠物/雇佣 Boss 归属记击杀，团队事实限原正式准入者，换槽不冒领，D/Arena 迟加入从后续波开始。 | CampaignPlayability 当前 437 条；34 项实际守卫/生产双红、按字节恢复绿，原失败和无效探针保留。真实模式资格 getter 执行，七源另经 modes 独立只读复核；完整游戏入口和新三端待验。证据 root-claude-followup/handoff.json；历史 397 条和 F current13 红/current15 绿不冒充当前全量。 |
+| CR-2026-10-13-025 | P1 / Fixed | 多个 Boss 只认房主、远端镜像无法 AddForce、固定 32 接收体截断多人和 AI。逐角色裁决，本人生命 token 接收击退，查询扩容且保留完整兜底；换目标重新采样速度。 | DragonKingCoopWorld / AuditCombatSeptember / SandstormCombatTiming；16×4 与超过 512 接收体，真实生产裁决和 codec。 |
+| CR-2026-10-13-026 | P1 / Fixed / SAFE | 验证可能执行旧 bin；F3 同图提前判成功、H 未真付票、终章在官方无敌期间仅伤害一次、报告 DTO 漏字段。显式构建并执行本次 TargetPath；场景实际换 handle、真实付票/关闭按钮、检查实际 Hurt 与完整 JSON 报告。 | RuntimeRegressionRunner / GameplayValidation / CampaignPlayability / ResourceProduction；真实失败报告保留，不把流程修复当玩法通过。 |
+| CR-2026-10-13-027 | P1 / Fixed | 龙裔在未激活对象上 Initialize，实机无法启动手雷协程。初始化移到异步有效性检查、激活和解除距离休眠之后。 | round5 唯一 RUNTIME_ERRORS；DragonSpawn 50 条执行断言、旧顺序副本实红/按字节恢复再绿。 |
+| CR-2026-10-13-028 | P1 / Fixed（L2，资产屏障待 L3） | 玩法每帧重复 MarkSceneReady，原生按帧消费的消息队列被重复准备事实占用。首次立即发送，保留既有 hello 周期重报。 | round5 实际 30 秒收到 577 条 ready、房主转发 1112 条；CoopSession 16 人生产表、逐帧重复、周期重报、新代次共 5 条新增断言，旧码红/修后绿。低帧和全部历史丢包原因不只据此归因。 2026-10-15 另确认切档旧 ready、A→B→A、旧广播重加及同代重连 epoch 缺失；10 个实际 false→true 反例，已加入资产代次/握手 epoch/完整快照撤回及乱序门；181 条实际 Runtime 回归与 15 组双红/字节恢复闭环，后续联合真实 SceneIdentity 扩展为 204 条。新实机尚未放行。 |
+| CR-2026-10-13-029 | P2 / Fixed / COMPAT / SCHEMA+ | F3 取样/截图帧不一致、LastShot 沿用旧值、模式入场前提不全。现对齐帧末、清旧分析、实付与异步等待；原物快照 v2 按完整树及原实例保管并保留旧版恢复待办；真实 Coop.IsPlayer 排除其他玩家，防止敌人计数与自动战斗误伤。 | 旧取样/旧缓存及原物错删执行反例转红并恢复；原物实际方法 62 条及纯判据 337 条，守卫负例保留 SHA；round9 两次 F3 均实际 ABORTED_DIRTY，身份探针确认两 scav 为远端玩家。新保护/原物修复待新候选 L3。 |
+| CR-2026-10-13-030 | P1 / Fixed（L2，连续旅行待 L3） | 全员死亡后客端仍把原生健康镜像算活人；round7 又发现房主先回 Base 时把新代次绑在客端旧图，客端实际回城后永久丢弃存活名单。真实存活事实绑定原资产、代次、身体和实际已加载 Core；待换图期间不发旧 ready，绑定后由下一完整名单恢复。 | round6/7 原始三端矛盾保留；2026-10-15 CoopSession 71 条真实 Player/Runtime/codec 断言，旧码红；5 类语义破坏均守卫与 fresh 回归转红、逐字恢复绿，含 Core 空隙/同图/乱序/迟加入。round9 实际三端 2/1/0、房主先回与慢客后回全部通过，最终同 generation=3、三活。 round10 连续旅行后实际新 Base 被旧 pending 代次先认领，后到代次 32 永久要求第二次加载，两客只有本人存活；原顺序死亡返程 PASS 仍有效但不覆盖此序列。现按真实批准旅行 token 与实际 Core 关联，pending 不提前公开 generation；完整 Runtime+真实 SceneIdentity 204 条通过，旧 Runtime 同一夹具 16 条断言实际失败，10 组守卫/执行双红并原字节恢复，修后 L3 待验。 |
+| CR-2026-10-13-031 | P1 / Fixed / WIRE+（三端返程与注册 L3） | 原版 Base 十秒许可会在 Closure 等待中过期；round8 顺序全死又证实死客 Begin RPC 直接结束观战并显示结算页，跳过 Authorize。现同时承接真正房主批准的死客分支；许可仍绑定房间/资产/身体/源 Core，取消、换体、卸载及换档清理，房主先走不撤销慢客许可。 | 安装 DLL 完整 Begin IL/Harmony 290 断言及旧码/3项破坏红恢复绿；遗漏 SpectatorForceEndRpc 仅补原 handler，实际注册 API/handler IL 24 断言及4项反例闭环。round9 返程通过；round10 真三端顺序 2/1/0、两客分别走实际 2 次/0 次 Authorize 分支，等18.578秒后房主先回、慢客再等14.563秒，最终新Base活体/三人名单/旧lease清除。当前轮未见缺注册异常，不外推所有时序。 |
+| CR-2026-10-13-032 | P1 / Fixed | G 准入缺少实际付款后的房主确认，入场在途事实可能丢失，迟到旧波可能阻断顺序，错槽付款缺可靠拒绝退款。冻结实际入场基准，可靠确认或拒绝，保留所有有效新事实，旧波按严格顺序确认；原客端和房间约束覆盖异步续作。 | ModeGEntryOwners 290 条生产外层/核心/codec/真实退款断言，ModeGCombat 33 组；错误新槽在付款前拒绝，过期快照已付时原船票/信物各退一次。 |
+| CR-2026-10-13-033 | P1 / Fixed | E/F/Z 旧局个人收据可能丢失或写入新局/新合同；Zombie 世界成功快照提前标个人结清，且不同房主相同数字 run 覆盖旧钱包。按原房间、资产、局与原合同保留债务，E 每十杀原烟雾弹分别补发；Zombie 仅实际现金及合同完成后结清。 | E 84、F 108、Zombie 59 条生产执行边界，Campaign 原合同对象与接受版本冻结、真实观察及写失败重试；模式最新 10 项 guard+runtime 破坏转红/按字节恢复。 |
+| CR-2026-10-13-034 | P1 / Fixed | E/F 共享给物函数在入包、合堆或落地已提交后异常，仍可能重复给物或销毁已交付物。复用实际库存交付事务，以物品归属、合堆差额与落地 agent 确认提交，只销毁未交付实例。 | ModeECoopEpoch 真实 helper 与库存事务覆盖通知、合堆、Drop、bubble 异常及工厂期间换资产；旧路径执行转红，恢复后绿。 |
+| CR-2026-10-13-035 | P1 / Fixed（L2，当前候选待 L3） | 断开 COOP 或换房后旧客端实体、模式投影及异步工厂可能获得单机世界权限；旧 Arena 续作还会清除新付费入口。冻结原房间与角色，实体保留永久出生身份，旧任务失效并仅清理自己持有的入口；E/F 原会话门覆盖敌人、煤球及商人异步，恢复传送逐实体检查出生权限。 H 世界 owner 与客端投影误变单机已修；续审又确认 G 缓存可绑定新同 ID AI，H 旧投影可触发新 Core 押注准备，已修复。FX/AI 预测与变异已补精确 token，清临时保护时保留永久复制体身份。 | CoopAiPrediction 32 条与 5 组 guard/执行反向验证；模式生命周期、Arena 120、Random 762、Campaign 273、DragonKing 159 与 DragonSpawn 77 条，世界最后 10 组负例按字节恢复。 2026-10-15 实际 H TickCoop/回调门另复现 StopNetwork 后旧 world callback 仍有效；现已冻结房间/角色 owner，保留原押注与个人欠账。 FX/Prediction 54 条与 22 项守卫负例（其中 7 项实际生产双红）；MutatorCoop 89 条与 10 项当前双红/字节恢复；G 306、H 95、GCombat 36 条与 14 项守卫负例（9 项实际生产双红）。 |
+未完成的实机人数、玩法和性能边界统一在独立验收报告标出。正常玩家存档未访问，所有实机只在新建隔离专用档执行。
+[CR-2026-10-13-012/013 的完整闭环记录](archive/CODE_REVIEW_FINDINGS_2026-10.md)已按原字节归档；范围仅为跨平台守卫与离线工具修复。
 ## 2026-10-13 玩家反馈实现全面复审与修复（归档索引；L3 待验）
 
 CR-001～011 已在 L1/L2 修复，完整根因、验证和手工验收原文见 [2026-10 月归档](archive/CODE_REVIEW_FINDINGS_2026-10.md)。REF / GIFT / MD / MH / PET / BR 实机体验与 PERF-01 帧耗仍待 L3；归档不关闭这些验收事项。
@@ -567,6 +638,8 @@ UNVERIFIED 不计入上述六项：嵌套 Sticky 押品需要 `AcceptSticky=true
 - 2026-10-08 进入竞技场的额外预热（COMPAT，L1/L2）（Fixed，L3 待 owner；2026-11-19 台账超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-08 空仓地雷盒全面复审（COMPAT / SAFE，L1/L2）（Fixed，L3 待 owner；2026-11-19 台账超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-08 空仓地雷盒实现期复核（COMPAT，L1）（Fixed，L3 待 owner；2026-11-19 台账超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
+
+- 2026-10-13 推送后跨平台门禁修复（CR-2026-10-13-012/013，L2） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-07 Player.log 复现：二次传送与终章误清场（COMPAT，L1/L2）（2026-11-05 台账超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-07 征程直接关闭与终章报名石（COMPAT，L1/L2）（2026-11-05 台账超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-07 远端合并后的全部改动复审（COMPAT / WIRE+，L1/L2）（2026-11-05 台账超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
@@ -993,129 +1066,11 @@ Mode F/G/H、Zombie、终章/BGM、最终清场与存档回读。Player.log 不�
 ```
 
 
-## 2026-09-18 鸭王征程生产审核与体验优化
+2026-09-18 鸭王征程生产审核全文见 [九月归档](archive/CODE_REVIEW_FINDINGS_2026-09.md)。
 
-来源：owner 要求全面审核并优化。以下为当前代码确认并已修复的问题；未做 L3，完整范围与验收见 `docs/reports/reviews/2026-09-22-鸭王征程重设计交付.md`。第三章去等待属于体验取舍，不列为缺陷。
+## 2026-09-18 鸭王征程生产审核与体验优化（代码修复 L1/L2 已归档，L3 待验）
 
-
-### CR-2026-09-22-001 · documented · COMPAT / SCHEMA+ / WIRE+ · 鸭王征程改由官方 Jeff 发放、后山三设施改接官方建筑（设计决策归档）
-
-- 状态：documented（owner 2026-09-22 拍板；不是缺陷）。
-- 位置：`Utilities/OfficialQuests/`、`Campaign/CampaignOfficialQuestClient.cs`、`Campaign/CampaignQuestTable.cs`、`Campaign/CampaignBaseObjectives.cs`、`Integration/BackMountain/GardenConstructionSite.cs`、`ShowcaseDisplayScanner.cs`、`ShowcaseTagInjector.cs`、`ShowcaseService.cs`。
-- 决定与理由：①征程六章接官方 `Duckov.Quests`（590101–590106，给予者 Jeff=1），投影核心只有一份，Mod 存档仍是权威；旧自绘公告板 / 面板退役，老档已建的保留。②官方基地菜地工地的付费交互父物体默认 inactive，玩家原本没有途径建成，Mod 只激活父物体、不写官方键；官方将来自己放出即 no-op。③自建「战利品登记簿」退役，加成改按官方陈列柜实摆计算（官方柜是基地存储，不带出击，换来真实陈列）；回退 = judges 改回读缓存、`sourceVersion` 回 1。④「建好菜地」放第二章（token 只在交付时发；上一章解锁的东西是下一章目标）。
-- 证据等级：L1 + L2；L3 待 owner（清单见 `docs/reports/reviews/2026-09-22-鸭王征程重设计交付.md`）。
-- 待 owner 决定：官方陈列柜槽位标签（需 F3 `SHOWCASE_OFFICIAL_PROBE` 实机读出）；若官方陈列柜被 `requireQuests` 门住是否改官方数据；官方将来改成任务解锁菜地时 Mod 是否让位。
-- 更正（2026-11-19，追加）：陈列柜确实被前置门住（已建 `MiningMachine` + 完成任务 940），但玩家满足前置就能照官方流程建，不需要改官方数据；槽位标签已按字节读出（12 位全要 `ShowCase`）。详见 CR-2026-09-22-006 的更正。
-
-### CR-2026-09-22-002 · P0 · COMPAT · ResourceBundleLoader 的 pending 键按字符串比较，同一 bundle 两种路径写法触发同步二次加载，全部 Mod 物品注册失败
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`Utilities/ResourceBundleLoader.cs`（`Prepare` / `LoadFromFile` / `Pending.ReleaseOwned`）。
-- 证据：owner 实机 `Player.log`（2026-09-22 12:38）47 条 `can't be loaded because another AssetBundle with the same files is already loaded`，栈为 `Prepare` consumer → `EnsureRegistered` / `ItemFactory.LoadBundleInternal` → `ResourceBundleLoader.LoadFromFile` → `AssetBundle.LoadFromFile`；随后 `PlayerStorage.Load` 与 `CreateMainCharacterAsync` 因 prefab 为 null 抛 NRE。
-- 根因：`FactoryResourceLoading.RunSpecial` 以 `Path.Combine(GetModPath(), "Assets/Items/x")` 为键，消费方以 `Path.Combine(modDir, "Assets", "Items", "x")` 查，`Dictionary<string,…>(OrdinalIgnoreCase)` 视为两个键；引入于 `60bb84b6`（09-20），此后未实机。
-- 修复：键统一经 `NormalizeKey`（`Path.GetFullPath`），`Pending.Key` 持有归一化键；夹具 `ResourceProduction` 加别名用例（旧代码转红）。
-- 兼容性：COMPAT；不改任何调用方路径写法。
-
-### CR-2026-09-22-003 · P2 · COMPAT · ShowcaseTagInjector 经补丁过的 ItemAssetsCollection.GetPrefab 枚举全部物品，等于在 bootstrap 里对每个 TypeID 强制同步按需注册
-
-- 状态：Fixed（L2）。
-- 位置：`Integration/BackMountain/ShowcaseTagInjector.cs`（`IsShowcaseTrophy` / `EnsureTagged`）。
-- 问题：文件头承诺「不 force-load bundle」，但 `ItemAssetsCollection.GetPrefab` 被 `ItemAssetsCollectionDynamicRegistrationPatch` 接管，对未注册的 TypeID 会同步跑 `EnsureRegistered`，异步预热失去意义，且在 CR-2026-09-22-002 存在时每件都撞二次加载。
-- 修复：改走 `BossRushDynamicItemRegistry.GetRegisteredPrefabWithoutEnsuring`（`prefabCheckDepth` 旁路补丁），未注册的下次进基地再补；`BackMountainPlayabilityGuard` 加断言并反向验证。
-
-### CR-2026-09-22-004 · P2 · COMPAT · 基地建筑 bundle 每次进基地被装配管线重复异步加载，Unity 每次报四条 "already loaded"
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`Integration/FactoryResourceLoading.cs`（`RunSpecial`）、`Integration/IntegrationDeferredBootstrap.cs` 四处调用、`DailyReportMailboxBuilder` / `PetNestBuilder` 新增 `IsBundleLoaded`。
-- 证据：owner 实机 `Player.log`（2026-09-22 13:29）weddingchapel / starwish_fountain / petnest_relic_nest / bossrush_daily_mailbox 各 9 条，栈在原生线程（`LoadFromFileAsync`），紧随其后是各建筑「已注入，跳过」。
-- 根因：`60bb84b6` 把建筑加载改成 `RunSpecial` 无条件 `Prepare`，但建筑注入器持有静态 bundle 不释放；`LoadDirectory` 有 `loaded(name)` 门而 `RunSpecial` 没有。
-- 修复：`RunSpecial(..., Func<bool> alreadyLoaded = null)`，持有中直接交给消费方；判据与消费方的持有字段同源。
-
-### CR-2026-09-22-005 · P3 · SAFE · F3 用例 DATA_CODEX_FILTER_REFRESH 的判据停在锁定卡之前
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`DebugAndTools/F3GameplayValidationCodex.cs`、`Integration/Codex/CodexBossCatalog.cs`（`CodexBossInfo.IsInCurrentPool`）。
-- 证据：本轮 F3 `official=45->45->45` FAIL；09-16 之前 `47->46->47` PASS；中间 e80b1c3f 让名单把筛掉的官方 Boss 补成锁定卡（owner 2026-09-20 拍板）。
-- 修复：用例改判池子给出的条目少一格再恢复，目录不缩；名单读不出（fail-open）时仍允许少一格。
-
-### CR-2026-09-22-006 · P2 · COMPAT · 陈列加成设计押在官方「陈列柜」上，而该建筑是官方废弃的、建造菜单里没有
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`Integration/BackMountain/ShowcaseTrophyCatalog.cs`（原 `ShowcaseTagInjector.cs`）、`ShowcaseDisplayScanner.cs`、征程文案（`CampaignContentCatalog` / `CampaignDialoguePlayer` / `CampaignLocalization` / `Chapters.json`）、Wiki。
-- 证据：owner 2026-09-22 实机确认；F3 `SHOWCASE_OFFICIAL_PROBE`（13:29）场上只有 Gun 架（12 槽 `Gun`）、假人（7 槽按装备类型）、基地皮肤柜，Mod 枪（500035）与护甲（500004）已经摆在架子上。
-- 根因：设计阶段从反编译源看到 `Tag_ShowCase` 与 `Showcase_01` 就当成可建，没有核对建造菜单数据。
-- 修复：撤掉 `ShowCase` 标签注入（Mod 装备自带槽位标签），加成按枪械展示架 / 假人实摆计算（采集与公式不变）；玩家可见文案全部改口；`BackMountainPlayabilityGuard` 禁止再补展示标签。
-- 教训：「官方有这个建筑类」不等于「玩家建得出来」，与菜地工地一样要先看场景 / 建造表。
-- 更正（2026-11-19，追加，不改上文原文）：本条「废弃建筑、建造菜单里没有」的判断有误。按字节读 `Duckov_Data/resources.assets` 的 `BuildingDataCollection`：陈列柜 `Showcase01` 在官方 27 条建造清单里，造价 5 万 + 物品 361 ×3 + 28 ×3，前置是已建比特币矿机 `MiningMachine` + 完成任务 940「玩具收藏家-2」；`BuildingSelectionPanel.GetBuildingsToDisplay` 对前置未满足的建筑直接隐藏，09-22 实机看不到是这个原因。12 个展示位全要 `ShowCase`，`Showcase.RefreshSlot` 以 `useSpriteIfNoGraphic: false` 摆物品自己的 ItemGraphic，没有模型就不摆。修复本身（加成按官方展示建筑实摆计算、名录不补标签）不受影响，只改了 `ShowcaseTrophyCatalog` 等注释、`BackMountainPlayabilityGuard` 文案与 repowiki；扫描器本就读全部官方 `Showcase`，带 `ShowCase` 的 Mod 物品（5 档以上收集品）摆进陈列柜也计加成。owner 同日拍板维持现状：后山战利品不补展示标签，收集品照常计入，中英 Wiki 后山页同步改口。教训补一句：建造表要连前置一起读，「菜单里没看到」不等于「不在表里」。
-
-### CR-2026-09-22-007 · P1 · COMPAT · 菜地指引写错入口（「建设面板」），造价与粑粑来源没告诉玩家；产物在菜地里长成克隆源的 3D 模型
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`Campaign/CampaignDialoguePlayer.cs`（ch1 交付第 3 句）、`Campaign/CampaignContentCatalog.cs`（ch2 `GetEntryHint`、ch1 `GetDeliveredNotice`）、`Integration/BackMountain/BackMountainItems.cs`（`ConfigureItem`）、Wiki 中英。
-- 证据：`鸭科夫源码` `ConstructionSite` / `CostTaker` / `Garden` / `Crop` / `GardenView`；level5 重解 `GardenConstruct`：`dontSave=0`、`money=0`、`items=[(98,1),(938,9)]`；`resources.assets` 扫 `Item` 组件 98=Shovel（铲子）、938=Shit（粑粑 / Poop）；官方 Wiki：粑粑只掉自蝇蝇队员 / 队长，分解粑粑枪射程模组得 5。
-- 问题：①菜地是基地里的官方工地，付费交互由 Mod 打开，不在建造菜单，文案却让玩家去建设面板找；②第二章前置要 9 坨粑粑，玩家不知道去哪弄；③产物 prefab 沿克隆链带着便携安全区装置的模型，官方 `Crop.RefreshDisplayInstance` 用 `item.ItemGraphic` 摆作物，`InteractablePickup` 同理。
-- 修复：三处文案改为「带铲子 ×1、粑粑 ×9 去工地交钱动工」并在对话里点出蝇蝇；Wiki 写清造价、配方与掉落地点；`ConfigureItem` 反射清空私有 `itemGraphic`，官方退回 `spriteGraphicPfb` 图标立牌（官方无模型物品同一条路）。
-- 未核实：`GardenView.WateringTask` 状态机不在反编译源里，浇水按免费假设。
-- 待 owner：官方造价是否接受为第二章前置；改价要走 `CostTaker.SetCost`（改官方数值，§10）。
-
-### CR-2026-09-18-026 · P1 / COMPAT · 终章异步生成未与标准波次隔离，旧失败可清掉后继挑战
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignFinalBoss.cs`。
-- 原因与修复：原工厂未传 isNonWaveSpawn，使用默认波次登记；旧请求 catch 无条件清理。现在走原工厂非波次路径，成功/异常都校验生成编号；死亡、让路、切槽、卸载回收，取消独白等待。
-- 验证：L1/L2：真实编排抽取回归、非波次/旧异常/取消反向探针。
-
-### CR-2026-09-18-027 · P1 / COMPAT · 目标终点入队失败后会随离场丢失重试机会
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignProgressService.cs`。
-- 原因与修复：原目标完成只依赖局内追踪再次通知，终章死亡后立刻 ResetSession，一次性事件无法重发。服务保存会话内未入队事实，每秒重试；待交付和已达标未入队均不允许放弃，切槽清旧事实。
-- 验证：L1/L2：ContentTransactions 执行一次终点、离场重试、切槽和重复操作；重试早返变异转红。
-
-### CR-2026-09-18-028 · P2 / COMPAT · 待交付章节可被重新武装，完成计数继续变化
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignObjectiveTracker.cs`。
-- 原因与修复：原 EnsureArmedFor 只认活动章节定义，ReadyToDeliver 仍被 GetActiveChapterDef 返回；计数与无伤判断在完成后继续消费事件。改为只武装 ContractActive，完成冻结、计数封顶，并重置同模式新局的波次观察。
-- 验证：L1/L2：真实追踪器与模式桥覆盖；重新武装变异转红。
-
-### CR-2026-09-18-029 · P2 / COMPAT · 敌方目标未按实际敌我关系过滤
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignObjectiveCollector.cs`。
-- 原因与修复：原主玩家致命一击通过后直接统计，未排除友军与中立头目。复用官方 Team.IsEnemy，拒绝非敌对受害者，保留模式现有击杀归属。
-- 验证：L1/L2：友军/中立/敌对回归，移除敌对门控变异转红。
-
-### CR-2026-09-18-030 · P2 / COMPAT · 第二章近战目标缺少稳定开局工具
-
-- 状态：Fixed，待 L3。
-- 位置：`ModeD/ModeDEquipment_StarterKit.cs`。
-- 原因与修复：原近战武器只有 40% 开局概率，而契约要求五次近战击杀且入场禁止自带装备。仅 ModeD 活动近战契约保证调用原近战配装；其它模式共用整备不获得这个保证，待交付也不触发。
-- 验证：L1/L2：实际入口接线、契约判据回归、移除 ModeD 限定的反向探针；物品实例化仍待 L3。
-
-### CR-2026-09-18-031 · P2 / COMPAT · 公告板未取得模态输入，HUD 语言与高度未随内容更新
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignBoardView.cs、Campaign/CampaignHud.cs`。
-- 原因与修复：原建 Canvas 只提供 Raycaster；模态界面未占有输入，HUD 脏检查不含语言且固定高度。复用 ModalInputLease 并在 Esc/销毁/切槽释放；语言参与脏检查、正文实测量高；待交付和失败反馈明确。
-- 验证：L1；L2 结构接线及模态/语言反向探针。实际输入栈、渲染和双语布局待 L3。
-
-### CR-2026-09-18-032 · P2 / COMPAT · 线索镜像可残留旧槽状态，旧对话等待未取消
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignNoteBridge.cs、Campaign/CampaignDialoguePlayer.cs`。
-- 原因与修复：原注册只补新条目的字典，解锁只向官方单向追加；常驻 actor 的异步对话可跨槽继续。改为权威存档双向校正列表/字典/解锁，读故障不反锁；共享取消 token 与代际门保护交付反馈。
-- 验证：L1/L2：真实 Note 桥回归、取消方法/终章编排、共享 DialogueManager 回归及反向探针；官方图鉴界面待 L3。
-
-### CR-2026-09-18-033 · P2 / COMPAT · 程序化资源缺少完整归属，重复创建/卸载可残留材质和图标
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignAssetCache.cs、Campaign/CampaignBoardBuilder.cs`。
-- 原因与修复：召唤石子件原分别 new Material，公告板运行时图标与材质未进入统一账本。共用现有 AssetCache 的材质和 ownedObjects，运行时纹理/sprite/材质随 owner 回收，染色工具从宿主原样移入资源类型；无新增缓存或调度器。
-- 验证：L1：分配与销毁路径核对；L2 资源归属接线守卫。实际 Unity 对象回收与帧耗待 L3。
-
-
-提交集成补记（OPERATIONAL，L1/L2）：上游 f3d28dc 新增 SkyIslandBossVoice.cs 未登记 compile_official.bat，当前 HEAD 的 BossForge 已引用它；由 OfficialCompileListFileExistenceGuard 可直接检出。本次仅补显式编译清单一行，使新提交可独立构建，不改该模块玩法。
+本节原始全文逐字存入 [2026-09 月归档](archive/CODE_REVIEW_FINDINGS_2026-09.md)。CR-2026-09-22-001～007、CR-2026-09-18-026～033 的代码结论按归档；各项 L3 与 owner 产品决定仍未关闭，人工清单见原节引用报告。2026-10-18 的陈列扫描修复另记本日新条目，不据此关闭历史验收。
 
 ## 2026-09-22：20260920 人工实测 17 项当前实现复核
 

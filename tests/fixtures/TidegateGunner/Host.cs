@@ -69,6 +69,8 @@ namespace ItemStatsSystem
 }
 namespace BossRush
 {
+    internal sealed class TidegateCoopAttackState { public int Actor; public Vector3 Position; public float Radius, Charge; public Color Tint; }
+    internal static class BossRushCoop { internal static CharacterMainControl GetCombatTarget(Vector3 position) { return CharacterMainControl.Main; } }
     internal sealed class Item : Component { public string DisplayNameRaw; public int TypeID; }
     internal sealed class ItemSetting_Skill : Component { public Skill_Grenade Skill; }
     internal sealed class Health { public bool IsDead; }

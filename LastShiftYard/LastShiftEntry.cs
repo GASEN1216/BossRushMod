@@ -23,6 +23,14 @@ namespace BossRush
         /// 2026-11-12 实机「交互点不在物体中心」前是台前 0.9 m 的半空中。</summary>
         internal static readonly Vector3 InteractLocal = new Vector3(-0.55f, 1.2f, -0.13f);
         internal const float InteractRadius = 1.3f;
+
+        internal static bool CanReach(CharacterMainControl player)
+        {
+            if (player == null) return false;
+            Scene scene = SceneManager.GetSceneByName(SceneName);
+            Vector3 at = Position + Quaternion.Euler(0f, Yaw, 0f) * InteractLocal;
+            return scene.IsValid() && scene.isLoaded && (player.transform.position - at).sqrMagnitude <= 9f;
+        }
     }
 
     /// <summary>
@@ -168,13 +176,13 @@ namespace BossRush
 
         protected override void OnInteractCompleted()
         {
-            if (!IsBuildingInteractable() || !CanBoard()) return;
+            if (!IsBuildingInteractable() || !CanBoard() || !LastShiftEntryPoint.CanReach(CharacterMainControl.Main)) return;
             yuXiang.Talk(this, true);
         }
 
         internal bool CanBoard()
         {
-            if (!CanTalk()) return false;
+            if (!CanTalk() || !LastShiftEntryPoint.CanReach(CharacterMainControl.Main)) return false;
             string reason;
             if (LastShiftSession.CanEnter(owner, out reason)) return true;
             Report(reason, true);
@@ -185,7 +193,7 @@ namespace BossRush
         {
             if (!CanBoard() || !yuXiang.IsPresent || player != CharacterMainControl.Main) return;
             punching = true;
-            yuXiang.GiveBandage(player);
+            if (!BossRushCoop.IsConnected) yuXiang.GiveBandage(player);
             // 剪票：钳子压下去「咔哒」一声，看清楚了再转车（0.6 秒）。
             LastShiftEntryBundleLease entryRoot = GetComponentInParent<LastShiftEntryBundleLease>();
             LastShiftTicketPunch punch = entryRoot == null ? null : entryRoot.GetComponentInChildren<LastShiftTicketPunch>();
@@ -194,11 +202,12 @@ namespace BossRush
             StartCoroutine(EnterAfterPunch(player));
         }
 
+
         private System.Collections.IEnumerator EnterAfterPunch(CharacterMainControl player)
         {
             yield return new WaitForSecondsRealtime(0.6f);
             punching = false;
-            if (!CanBoard() || !yuXiang.IsPresent || player != CharacterMainControl.Main) yield break;
+            if (!CanBoard() || !yuXiang.IsPresent || player != CharacterMainControl.Main || !LastShiftEntryPoint.CanReach(CharacterMainControl.Main)) yield break;
             LastShiftSession.Enter(owner, Report);
         }
 

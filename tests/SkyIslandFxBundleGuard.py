@@ -85,7 +85,7 @@ def check(code):
     need(errors, foreman, "overheatHaze = SkyIslandImpactFx.CreateHeatHaze(overheatGlow.transform);", "匠首过热没接折射热浪")
     need(errors, fx, "flow.shaderFlow = TryUseFlowMaterial(patch);", "泥块没接流动材质")
     need(errors, fx, "if (!shaderFlow)", "换上流动材质后不应再推涟漪圈")
-    if 'copy /Y "Assets\\ui\\skyisland_fx" "%GAME_PATH%\\Duckov_Data\\Mods\\%MOD_NAME%\\Assets\\ui\\skyisland_fx"' not in bat:
+    if 'copy /Y "Assets\\ui\\skyisland_fx" "%GAME_PATH%\\Duckov_Data\\Mods\\%MOD_FOLDER%\\Assets\\ui\\skyisland_fx"' not in bat:
         errors.append("compile_official.bat 没部署 Assets\\ui\\skyisland_fx")
     builder = code.get("builder")
     if builder:

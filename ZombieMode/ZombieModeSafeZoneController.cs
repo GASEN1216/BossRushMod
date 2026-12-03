@@ -45,6 +45,18 @@ namespace BossRush
 
         private void UpdateZombieModeSafeZonePlayerPresence()
         {
+            if (BossRushCoop.IsConnected)
+            {
+                bool anyAlive = false, allInside = true;
+                foreach (BossRushCoopPlayer player in BossRushCoop.Players)
+                {
+                    if (!IsCoopZombieParticipant(player) || !player.IsAlive) continue;
+                    anyAlive = true;
+                    if (!IsZombieModePositionInsideActiveSafeZone(player.Character.transform.position)) { allInside = false; break; }
+                }
+                runState.PlayerInsideSafeZone = anyAlive && allInside;
+                return;
+            }
             runState.PlayerInsideSafeZone = IsZombieModePlayerInsideActiveSafeZone();
         }
 
@@ -142,7 +154,7 @@ namespace BossRush
         internal bool ShouldSuppressZombieModeEnemyAggroForSafeZone()
         {
             return AnyZombieModeSafeZoneActive &&
-                   IsZombieModePlayerInsideActiveSafeZone() &&
+                   (BossRushCoop.IsConnected ? CoopZombieAllPlayersInsideSafeZone() : IsZombieModePlayerInsideActiveSafeZone()) &&
                    ZombieModePhaseGuards.AllowsSafeZone(runState.CombatPhase);
         }
 
@@ -395,18 +407,14 @@ namespace BossRush
                 marker.HasSuppressedForceTraceDistance = false;
             }
 
-            CharacterMainControl main = CharacterMainControl.Main;
-            if (main != null)
-            {
-                SetZombieModeEnemyTargetToMainPlayer(ai);
-            }
+            SetZombieModeEnemyTargetToMainPlayer(ai);
         }
 
         internal bool ShouldZombieModeEnemyAggroPlayerNow()
         {
             return runState.CombatPhase == ZombieModeCombatPhase.Combat ||
                    (AnyZombieModeSafeZoneActive &&
-                    !IsZombieModePlayerInsideActiveSafeZone());
+                    !(BossRushCoop.IsConnected ? CoopZombieAllPlayersInsideSafeZone() : IsZombieModePlayerInsideActiveSafeZone()));
         }
 
         internal void TryRegisterZombieModeShootStealthBreaker(int runId)
@@ -449,13 +457,11 @@ namespace BossRush
                 return;
             }
 
-            CharacterMainControl player = CharacterMainControl.Main;
-            if (player == null)
+            if (!BossRushCoop.HasWorldAuthority || (!BossRushCoop.IsConnected && CharacterMainControl.Main == null))
             {
                 return;
             }
 
-            Vector3 center = player.transform.position;
             float radius = ZombieModeTuning.SafeZoneRadius;
             int count = CollectZombieModeRuntimeEnemyMarkers(runId, zombieModeEnemyMarkerScratch, false);
             if (count <= 0)
@@ -472,9 +478,7 @@ namespace BossRush
                     continue;
                 }
 
-                Vector3 delta = marker.transform.position - center;
-                delta.y = 0f;
-                if (delta.sqrMagnitude > radius * radius)
+                if (GetZombieModeNearestParticipantHorizontalDistanceSquared(marker.transform.position) > radius * radius)
                 {
                     continue;
                 }

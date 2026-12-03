@@ -112,6 +112,10 @@ namespace ItemStatsSystem
     public class Item
     {
         public object InInventory, PluggedIntoSlot;
+        public int TypeID;
+        private readonly Dictionary<string,string> flags=new Dictionary<string,string>();
+        public string GetString(string key) { string v;return flags.TryGetValue(key,out v)? v:null; }
+        public void SetString(string key,string value) { flags[key]=value; }
         public void Drop(CharacterMainControl player, bool notify) { }
     }
 
@@ -216,6 +220,10 @@ namespace BossRush
     public class SkyIslandSession : MonoBehaviour { }
     public class LastShiftSession : MonoBehaviour
     {
+        public const string StampTravelKey="stamp";
+        public bool CoopTravelActive { get { return !IsClosed; } }
+        public static int CaptureTravelFlags() { return 0; }
+        internal static void Begin(ModBehaviour o, ModRaidCoopTravel travel,bool native,Action<string,bool> status) { Enter(o,status); }
         public static int Departures;
         public bool IsClosed;
         public static bool CanEnter(ModBehaviour owner, out string reason)
@@ -452,3 +460,27 @@ namespace BossRush
 
     public enum LastShiftEvent { Slow, Heavy, Express }
 }
+
+namespace BossRush
+{
+    internal static class BossRushCoop
+    {
+        internal static bool IsConnected { get { return false; } }
+        internal static bool HasWorldAuthority { get { return true; } }
+        internal static event Action<ItemStatsSystem.Item, Dictionary<string,string>> ItemSnapshotRequested;
+        internal static event Action<ItemStatsSystem.Item, IReadOnlyDictionary<string,string>> ItemSnapshotApplied;
+    }
+    // Offline boundary. The test executes LastShift's real ticket punch and entry module.
+    internal sealed class ModRaidCoopTravel : IDisposable
+    {
+        internal delegate bool EntryCheck(out string reason);
+        private readonly Action<bool,Action<string,bool>> begin;
+        internal ModRaidCoopTravel(ModRaidSceneIdentity identity, EntryCheck check, Func<CharacterMainControl,bool> reach,
+            Func<int> flags,Func<bool> has,Func<bool> active,Action<bool,Action<string,bool>> start,Action<string,bool> report) { begin=start; }
+        internal void Tick() {}
+        internal void Enter(Action<string,bool> status) { begin(false,status); }
+        public void Dispose() {}
+    }
+}
+
+namespace BossRush { internal static class CoopNpcWorld { internal static void Track(string id, string kind, UnityEngine.GameObject model) {} } }

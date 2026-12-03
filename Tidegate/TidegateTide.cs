@@ -4,6 +4,14 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [Serializable]
+    internal sealed class TidegateCoopWaterState
+    {
+        public double Hours, ClockScale;
+        public float Lagoon;
+        public bool SluiceOpen;
+    }
+
     /// <summary>
     /// 潮闸镇的潮汐运行时 owner：按官方游戏时钟推进潮位（规则在 <see cref="TidegateTideRules"/>），
     /// 每帧把潮位、湿痕、昼夜与灯数组（夜灯、点亮后的灯塔、手电）写进三套自研着色器的全局量，并按潮位封住被淹的导航三角形。
@@ -55,6 +63,8 @@ namespace BossRush
         private Color beaconColor;
         /// <summary>每 0.5 秒排好的灯（灯塔 + 最近的夜灯）占前几格；手电每帧写在它们后面那一格。</summary>
         private int staticLamps;
+        private TidegateCoopWaterState replica;
+        private float replicaAt;
 
         internal float Level { get { return level; } }
         internal float LagoonLevel { get { return lagoon; } }
@@ -112,6 +122,35 @@ namespace BossRush
             return TidegateTideRules.NoticeAt(ClockHours(), SkyIslandLighting.ClockScale());
         }
 
+        internal double NextPhaseSeconds { get { return TidegateTideRules.RealSecondsUntilNextPhase(CurrentClockHours(), CurrentClockScale()); } }
+        internal TidegateTideNotice CurrentNotice { get { return TidegateTideRules.NoticeAt(CurrentClockHours(), CurrentClockScale()); } }
+
+        private double CurrentClockHours()
+        {
+            if (replica == null || !BossRushCoop.IsClient) return ClockHours();
+            return replica.Hours + Math.Min(0.5f, Math.Max(0f, Time.unscaledTime - replicaAt)) * replica.ClockScale / 3600d;
+        }
+
+        private double CurrentClockScale() { return replica == null || !BossRushCoop.IsClient ? SkyIslandLighting.ClockScale() : replica.ClockScale; }
+
+        internal TidegateCoopWaterState CaptureCoop()
+        {
+            double hours = ClockHours();
+            if (double.IsNaN(hours) || double.IsInfinity(hours)) hours = TidegateTideRules.CycleHours - 0.5d;
+            return new TidegateCoopWaterState { Hours = hours, ClockScale = SkyIslandLighting.ClockScale(), Lagoon = lagoon, SluiceOpen = sluiceOpen };
+        }
+
+        internal void ApplyCoop(TidegateCoopWaterState state)
+        {
+            if (state == null || double.IsNaN(state.Hours) || double.IsInfinity(state.Hours)
+                || double.IsNaN(state.ClockScale) || double.IsInfinity(state.ClockScale) || state.ClockScale < 0d
+                || float.IsNaN(state.Lagoon) || state.Lagoon < TidegateTideRules.LowLevel - 0.01f || state.Lagoon > TidegateTideRules.LagoonFull + 0.01f) return;
+            if (replica == null || Mathf.Abs(lagoon - state.Lagoon) > 0.2f) lagoon = state.Lagoon;
+            replica = state;
+            replicaAt = Time.unscaledTime;
+            sluiceOpen = state.SluiceOpen;
+        }
+
         /// <summary>
         /// 灯塔点亮后灯头那盏灯常驻灯数组（CR-2026-11-05-020）：自研着色器不吃延迟光源，官方点光只照得亮角色，
         /// 地面和塔身要靠这里。本趟内不会熄。
@@ -164,11 +203,13 @@ namespace BossRush
         internal void Tick(float deltaTime)
         {
             if (disposed || world == null) return;
-            double hours = ClockHours();
+            double hours = CurrentClockHours();
             level = TidegateTideRules.LevelAt(hours);
             TidegateTidePhase next = TidegateTideRules.PhaseAt(hours);
             // 泻湖放水与湿痕按会话传进来的游戏帧时间走：暂停与拍照模式压 timeScale 时和潮位一起停，不在菜单里偷偷放干。
             lagoon = TidegateTideRules.StepLagoon(lagoon, level, sluiceOpen, deltaTime);
+            if (replica != null && BossRushCoop.IsClient)
+                lagoon = Mathf.MoveTowards(lagoon, replica.Lagoon, deltaTime * 0.025f);
             wetTide = TidegateTideRules.StepWetLine(wetTide, level, deltaTime);
             wetLagoon = TidegateTideRules.StepWetLine(wetLagoon, lagoon, deltaTime);
             night = SkyIslandLighting.StreetLampNightFactor(SkyIslandLighting.ClockHours());
@@ -299,7 +340,7 @@ namespace BossRush
         {
             string head = TidegateText.PhaseName(phase) + " " + (level >= 0 ? "+" : "") + level.ToString("F1") + L10n.T(" 米", " m");
             if (!precise) return head;
-            int seconds = (int)Math.Ceiling(RealSecondsUntilNextPhase());
+            int seconds = (int)Math.Ceiling(NextPhaseSeconds);
             string remain = (seconds / 60) + ":" + (seconds % 60).ToString("00");
             string next;
             switch (phase)

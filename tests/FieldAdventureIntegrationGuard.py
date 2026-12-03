@@ -69,6 +69,7 @@ def validate(root=ROOT):
     mimic = PREFIX + "Mimic/GreedyMimicRuntimeModule.cs"
     encounter = PREFIX + "Mimic/GreedyMimicEncounter.cs"
     mimic_visual = PREFIX + "Mimic/GreedyMimicVisual.cs"
+    mimic_coop = PREFIX + "Mimic/GreedyMimicCoop.cs"
     delivery = PREFIX + "Delivery/OddParcelRuntimeModule.cs"
     prototype = PREFIX + "Prototypes/DangerousPrototypeRuntimeModule.cs"
 
@@ -100,7 +101,7 @@ def validate(root=ROOT):
             "if (!SpawnPositionHelper.TryResolveReachableFrom(candidate, origin, 1.5f, 0f, out resolved)) continue;")
 
     update = require(mimic, "public override void OnUpdate(",
-                     "if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene) || scene.handle != encounter.Scene.handle) { Cleanup(); return; }",
+                     "if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene, true) || scene.handle != encounter.Scene.handle) { Cleanup(); return; }",
                      "encounter.SyncHudVisibility();",
                      "if (BossRushUI.IsGamePaused()) return;")
     ordered(update, mimic + ": HUD 必须先于暂停早返更新",
@@ -169,8 +170,13 @@ def validate(root=ROOT):
             "visual.Tick(dt, player.transform.position, fighting, health != null ? health.HealthValue / Rules.MaximumHealth : 1, warningLeft, attack);",
             "SyncReceiverGeometry();", "if (!fighting) return;")
     feed = body(encounter, "private void Feed(")
-    ordered(feed, encounter + ": 成长必须先落实模型再装配受击体并进入第三餐战斗",
-            "visual.Grow(Rules);", "CreateReceiver();", "if (Rules.Meals == GreedyMimicRules.MaximumMeals) BeginCombat();")
+    ordered(feed, encounter + ": 成长成功后第三餐进入战斗",
+            "ApplyMeal(meal, food, typeId);", "if (Rules.Meals == GreedyMimicRules.MaximumMeals) BeginCombat();")
+    ordered(body(mimic_coop, "private void ApplyMeal("), mimic_coop + ": 成长必须先落实模型再装配受击体",
+            "visual.Grow(Rules);", "CreateReceiver();")
+    ordered(body(mimic_coop, "private void ExecuteCoop("), mimic_coop + ": 同一投喂只执行一次",
+            "if (!mealResults.TryGetValue(key, out reply))", "encounter.FeedForPeer(", "mealResults[key] = reply", "coopMeals.Deliver(player.Id, \"meal:\" + parts[1]")
+    require(encounter, "private void CreateReceiver()", 'BossRushCoop.RegisterWorldDestructible(health, "greedy-mimic:"')
     require(encounter, "private void RemoveReceiver()", "health.OnHurtEvent -= OnHurt;",
             "health.OnDeadEvent -= OnDead;", "receiverRoot.SetActive(false);", "UnityEngine.Object.Destroy(receiverRoot);")
     require(encounter, "public void Dispose()", "if (disposed) return;", "disposed = true;", "RemoveReceiver();",
@@ -256,8 +262,14 @@ def validate(root=ROOT):
             "ItemAgent_Gun.OnMainCharacterShootEvent -= OnShot;", "borrowedItem = null;", "if (cancel) rules.Cancel();")
     require(prototype, "private void OnShot(",
             "if (gun != borrowedGun || !IsHeld() || BossRushUI.IsGamePaused() || !FieldAdventureSupport.TryGetRaid(owner, out player, out scene) || player != borrower || !rules.TryFire()) return;")
-    claim = require(prototype, "private void TryClaim(",
-                    "if (!rules.Completed || delivering) return;", "delivering = true;",
+    prototype_coop = PREFIX + "Prototypes/DangerousPrototypeCoop.cs"
+    require(prototype_coop, "private void ExecuteCoop(", 'command.Action == "borrow" && AtCoopBench(player, lease, scene, kind)',
+            'command.Action == "claim" && lease.Rules.Completed && AtCoopBench(player, lease, scene, kind)')
+    require(prototype_coop, "private static void OnNativeCoopFire(", "ReferenceEquals(player.Peer, __0)",
+            "GetHeldCoopGun(player, lease)", "lease.Rules.TryFire()", "coopOwner.ExecuteShot(gun)")
+    require(prototype, "private void TryClaim(", "if (!rules.Completed || delivering) return;",
+            'coopChannel.Request("claim", (int)rules.Kind)', "DeliverReward(position);")
+    claim = require(prototype, "private bool DeliverReward(", "delivering = true;",
                     'if (ItemAssetsCollection.GetPrefab(ColdQuenchFluidConfig.TYPE_ID) == null) throw new InvalidOperationException("Cold Quench Fluid prefab is unavailable");',
                     "if (delivered) { rules.Claim();", "if (!delivered) SkyIslandInventoryTransaction.DestroyUnowned(reward);",
                     "delivering = false;")

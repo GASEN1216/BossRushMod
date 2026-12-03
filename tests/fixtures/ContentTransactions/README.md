@@ -1,5 +1,7 @@
 # 内容资产事务回归
 
+2026-10-15：完整 `CampaignRuntimeModule` 新增的网络投影复位及事实清理回调在本夹具中仅记录调用次数，用于隔离存档事务；它们不实现任务租约，也不返回预设成功。本夹具不证明切档后原局任务进度、无伤失败状态和精确计时的归属。上述行为由 `CampaignPlayability` 直接链接完整 `CampaignRuntimeModule_Coop`、`CampaignObjectiveTracker`、真实投递与编解码执行。
+
 2026-10-30（CR-2026-10-29-008）：执行真实奖励补发与保存协调器，覆盖缺 prefab、实例化失败、缺血脉、盖章失败和诊断次数封顶。资产投递前失败只释放本次新建的空义务；官方采集并保存后再进入无基地仓库的出击，崽包仍能保存。已有义务与资源查询回调中重入登记的新义务必须保留。现金/物品宿主替身另在变更资产后抛错，验证即使游标未前进仍保留资产义务；这些 API、官方存盘和 Unity 资产为替身，不代替实机验收。
 
 2026-10-29：基地无远征欠奖、重试延迟和事务拒绝不得建立全量资产义务，随后出击无 `PlayerStorage` 时，真实 `StoreBackpack`、完整树 codec 和协调器仍能同批保存崽包、主角与可见官方包。已有真实义务和现金已到账但物品缺失的部分奖励仍保留，回基地续存后不重复发钱。孵化覆盖蛋无归属、摘取拒绝、候选拒绝且原蛋精确归位、原槽被占、回滚失败、通知在摘蛋后抛异常及重入真实资产操作；仅能证明未改实物或完整回滚的本次新义务可撤，旧欠账和重入义务不受影响。切槽、重置及物理保存成功使旧撤销凭据失效。保存与资产替身只验证生产调用链，不等同 Unity / ES3 实机验收。
@@ -57,3 +59,6 @@
 2026-10-08：CampaignExplicitCodecRegression 输入实际丢失 chapters 的脱敏 JSON，执行生产显式编解码、交付 token 恢复及第六章待交付状态保存/重读；同时拒绝缺 state、重复章节并覆盖 null 数组兼容。该用例不经过 JsonUtility 替身生成输入。
 
 2026-11-26：征程章节与引导奖金改走生产 `Common/Infrastructure/BossRushMoneyTransfer.cs`（到账认官方返回 true 或余额已变），本夹具一并链接；替身 `EconomyManager` 补只读的 `Cash`。
+
+
+2026-10-13：终章 scope 字段及 Capture/IsValid/Tick 方法逐字从 CampaignFinalBoss 抽取，真实 CampaignRuntimeModule.OnUpdate/OnSceneLoaded 调用它们。网络连接、主客角色及房间可变；覆盖主客断线、换房、角色变化、失效后重连不复活、空握手保持、首次非空房间绑定、场景回调复位及新单机。清理落点只记录调用和 destroyBoss 参数，终章工厂、实际销毁及表现仍由 CampaignPlayability/L3 承担。主回归及跨进程磁盘用例执行同一本次独立构建的 fresh TargetPath，记录其 SHA-256。

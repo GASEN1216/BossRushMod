@@ -123,6 +123,11 @@ namespace BossRush
     using UnityEngine;
     using ItemStatsSystem;
     internal static class Probe { internal static readonly List<string> Events = new List<string>(); }
+    internal static class BossRushCoop
+    {
+        internal static bool IsConnected, IsHost;
+        internal static string RunId;
+    }
     public enum Teams { player, middle, wolf, scav }
     public enum CharacterIconTypes { boss }
     public static class Team { public static bool IsEnemy(Teams first, Teams second) { return first != second && second != Teams.middle; } }

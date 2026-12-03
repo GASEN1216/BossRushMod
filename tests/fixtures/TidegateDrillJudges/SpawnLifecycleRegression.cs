@@ -6,6 +6,15 @@ using UnityEngine;
 
 namespace BossRush
 {
+    internal static class BossRushCoop
+    {
+        internal static bool IsHost;
+        internal static bool HasWorldAuthority = true;
+        internal static int AiRegistrations;
+        internal static CharacterMainControl Nearby;
+        internal static CharacterMainControl GetCombatTarget(Vector3 position) { return Nearby; }
+        internal static bool RequestAiRegistration(CharacterMainControl character) { AiRegistrations++; return true; }
+    }
     // Slot、Spawn 和 DevRemoveExtras 从生产文件抽取；只替代 Unity 与官方异步创建边界。
     internal sealed partial class TidegateEnemies
     {
@@ -51,6 +60,12 @@ namespace BossRush
             owner.slots.Add(regular);
             owner.sources[extra] = new CharacterRandomPreset { Completion = extraResult.Task, name = "extra" };
             owner.sources[regular] = new CharacterRandomPreset { Completion = regularResult.Task, name = "regular" };
+            BossRushCoop.HasWorldAuthority = false;
+            owner.Spawn(extra);
+            if (extra.Started || owner.inFlight != 0) errors.Add("client_dispatched_authority_spawn");
+            BossRushCoop.HasWorldAuthority = true;
+            BossRushCoop.IsHost = true;
+            BossRushCoop.Nearby = owner.player;
             owner.Spawn(extra);
             CharacterRandomPreset extraClone = CharacterRandomPreset.LastClone;
             if (extraClone.nameKey != "BossRush_TidegateEnemy_Trooper" || !extraClone.showName)
@@ -83,6 +98,8 @@ namespace BossRush
             if (!SpinWait.SpinUntil(() => owner.inFlight == 0, 2000)) errors.Add("regular_spawn_finally_not_reached");
             if (regular.Character != kept || kept.gameObject == null || owner.SpawnedCount != 1)
                 errors.Add("normal_spawn_did_not_survive_extra_cleanup");
+            if (BossRushCoop.AiRegistrations != 1) errors.Add("only_retained_authority_actor_is_registered");
+            BossRushCoop.IsHost = false;
             if (regular.MapPoint == null) errors.Add("new_spawn_missing_active_lighthouse_reveal");
             string appearance;
             if (!TidegateEnemyIdentity.DescribeAppearance(kept, regular.Group, regular.Kind, regular.Role, out appearance))

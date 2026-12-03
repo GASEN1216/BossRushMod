@@ -15,7 +15,8 @@ namespace BossRush
             EclipseBloomRuntimeModule current = Current;
             if (current == null || defeated == null || current.boss != defeated
                 || current.spawning || !current.IsCurrent(current.generation)) return;
-            EclipseBloomIntroduction.NotifyDefeated();
+            if (BossRushCoop.IsConnected) EclipseBloomCoopRuntime.CompleteEncounter(defeated);
+            else EclipseBloomIntroduction.NotifyDefeated();
         }
         public override string ModuleName { get { return "EclipseBloom"; } }
         private ModBehaviour owner;
@@ -30,6 +31,8 @@ namespace BossRush
         private bool consumed;
         private bool relaxedPlacement;
         private bool encounterRolled, encounterAllowed;
+        private bool encounterWasConnected;
+        private string encounterRun;
         /// <summary>完成引导后的随机遇敌掷点；离线夹具可替换成定值。</summary>
         internal static Func<float> EncounterRoll = () => UnityEngine.Random.Range(0f, 1f);
         private float retryAt;
@@ -95,10 +98,17 @@ namespace BossRush
 
         private bool CanRunEncounter()
         {
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = BossRushCoop.GetCombatTarget(EclipseBloomEncounterPlacement.ObjectiveAnchor);
             return owner != null && Current == this && player != null && player.Health != null && !player.Health.IsDead
-                && EclipseBloomIntroduction.CanSpawnEncounter && !OtherModeActive()
+                && CanRunWorld() && encounterWasConnected == BossRushCoop.IsConnected
+                && (!encounterWasConnected || encounterRun == BossRushCoop.RunId) && !OtherModeActive()
                 && EclipseBloomEncounterPlacement.IsCurrent(encounterScene, levelScene, levelOwner);
+        }
+
+        private static bool CanRunWorld()
+        {
+            return !BossRushCoop.IsConnected ? EclipseBloomIntroduction.CanSpawnEncounter
+                : BossRushCoop.IsHost && BossRushCoop.SessionReady && BossRushCoop.HasBoundScene;
         }
 
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
@@ -121,11 +131,13 @@ namespace BossRush
             }
             if (consumed || SceneLoader.IsSceneLoading || EclipseBloomEncounterPlacement.IsLoadingSubScene
                 || !LevelManager.AfterInit || OtherModeActive()
-                || !EclipseBloomIntroduction.CanSpawnEncounter || Time.unscaledTime < retryAt) return;
+                || !CanRunWorld() || Time.unscaledTime < retryAt) return;
             Scene target;
             if (!EclipseBloomEncounterPlacement.TryGetExplorationScene(out target)) return;
             // 引导任务进行中必刷（任务目标）；完成之后每趟 37 号只按概率遇到一次，不再进图必刷。
-            if (!EclipseBloomIntroduction.EncounterIsQuestObjective)
+            int eligibility = EclipseBloomCoopRuntime.GetEncounterEligibility();
+            if (eligibility == 0) return;
+            if (eligibility == 1)
             {
                 if (!encounterRolled)
                 {
@@ -137,8 +149,10 @@ namespace BossRush
             encounterScene = target;
             if (!CanRunEncounter()) return;
             Vector3 position;
+            CharacterMainControl targetPlayer = BossRushCoop.GetCombatTarget(EclipseBloomEncounterPlacement.ObjectiveAnchor);
+            if (targetPlayer == null) return;
             bool found = EclipseBloomEncounterPlacement.TryResolveCandidate(candidateIndex,
-                CharacterMainControl.Main.transform.position, relaxedPlacement, out position);
+                targetPlayer.transform.position, relaxedPlacement, out position);
             candidateIndex = (candidateIndex + 1) % EclipseBloomEncounterPlacement.CandidateCount;
             // 一帧最多验证一个位置；一轮失败后放宽一档并退避，等待导航或玩家位置变化。
             retryAt = Time.unscaledTime + (candidateIndex == 0 ? 2f : 0.2f);
@@ -151,6 +165,8 @@ namespace BossRush
             if (!found) return;
             active = true;
             spawning = true;
+            encounterWasConnected = BossRushCoop.IsConnected;
+            encounterRun = BossRushCoop.RunId;
             int token = ++generation;
             owner.ShowMessage(L10n.T("蚀日花冠正在绽放。花瓣护着核心，先击碎花瓣再打日核。",
                 "The Eclipse Bloom awakens. Its petals shield the core: break them before striking the sun."));
@@ -176,6 +192,7 @@ namespace BossRush
             if (created != null)
             {
                 consumed = true;
+                EclipseBloomCoopRuntime.MarkEncounter(created);
                 return;
             }
             Cleanup();

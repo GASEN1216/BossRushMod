@@ -41,6 +41,8 @@ namespace Saves
 }
 namespace BossRush
 {
+    internal static class BossRushCoop { internal const string LocalAssetId = "fixture-asset"; }
+
     public partial class ModBehaviour
     {
         public const bool DevModeEnabled = true;
@@ -57,9 +59,9 @@ namespace BossRush
         private static readonly int[] AutotestLedgerTypeIds = { 42 };
         private sealed class AutotestSnapshot
         {
-            internal string RunId, Raw;
+            internal string RunId, Raw, Asset;
             internal int Slot;
-            internal bool RawExists, BufferCountsIncluded, ForceNight;
+            internal bool RawExists, BufferCountsIncluded, ForceNight, ItemReceiptsIncluded;
             internal SkyIslandStoryData Data;
             internal readonly List<string> OfficialUnlocked = new List<string>();
             internal readonly Dictionary<int, int> Items = new Dictionary<int, int>();
@@ -79,6 +81,17 @@ namespace BossRush
         private static bool TryRecoverAutotestSnapshot(out string result) { result = "recovered"; return true; }
         private static string[] CollectOfficialSkyNotes() { return new[] { "note" }; }
         private static int CountOwnedItems(int type, out string where) { where = "ok"; return 0; }
+        // Item custody is executed separately by AutotestBuffer against the production receipt methods.
+        private static void CaptureAutotestOriginals(AutotestSnapshot snapshot) { snapshot.ItemReceiptsIncluded = true; }
+        private static bool ValidateAutotestReceipts(AutotestSnapshot snapshot) { return snapshot.ItemReceiptsIncluded; }
+        private static void SaveAutotestAssets() { }
+        private static void StashAutotestOriginals(AutotestSnapshot snapshot) { }
+        private static AutotestSnapshot DecodeAutotestSnapshot(string raw)
+        {
+            return string.IsNullOrEmpty(raw) ? null : new AutotestSnapshot { ItemReceiptsIncluded = true };
+        }
+        private static void SetAutotestOriginalMarkers(AutotestSnapshot snapshot, bool restore) { }
+        private static void ReleaseAutotestCustody(AutotestSnapshot snapshot) { }
         private static string EncodeAutotestSnapshot(AutotestSnapshot snapshot) { return "snapshot_json"; }
         private static void WriteAutotestTextFile(string path, string content) { ReportWrites++; }
         internal bool SnapshotPersisted { get { return _autotest.SnapshotPersisted; } }

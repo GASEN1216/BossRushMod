@@ -29,6 +29,8 @@ namespace BossRush
         private readonly LastShiftExtraction extraction;
         private readonly Action<string, bool> status;
         private readonly Func<bool> valid;
+        private readonly Action<string, int> request;
+        private readonly Action<CharacterMainControl> impact;
         private readonly Transform holder;
         private readonly GameObject[] cars = new GameObject[5];
         private readonly Quaternion[] baseRotation = new Quaternion[5];
@@ -54,10 +56,12 @@ namespace BossRush
         internal Func<bool> KnowsPremium { get; set; }
 
         internal LastShiftTrains(LastShiftWorld world, LastShiftTimetable timetable, ArenaPrototypeNavigation navigation, LastShiftExtraction extraction,
-            string manifest, Action<string, bool> status, Func<bool> valid)
+            string manifest, Action<string, bool> status, Func<bool> valid, Action<string, int> request = null,
+            Action<CharacterMainControl> impact = null)
         {
             this.world = world; this.timetable = timetable; this.navigation = navigation; this.extraction = extraction;
             this.status = status; this.valid = valid; Manifest = manifest;
+            this.request = request; this.impact = impact;
             wallLayer = FirstLayer(GameplayDataSettings.Layers.wallLayerMask.value);
             holder = new GameObject("LastShiftTrains").transform;
             holder.SetParent(world.Root.transform, false);
@@ -77,8 +81,9 @@ namespace BossRush
             vanStep.position = VanStepParking; // 末班车来之前放在站界外；出口环此时关着。
             if (extraction != null) extraction.AddMoving("last", vanStep, 2.5f);
             timetable.PhaseChanged += OnPhase;
-            AddInteract("switch", 0.8f, SwitchLabel, delegate { return valid(); }, ThrowSwitch);
-            AddInteract("bell", 0.6f, delegate { return L10n.T("拉轨道车铃", "Ring the railcar bell"); }, delegate { return valid() && timetable.BellAt < 0 && !timetable.YardClosed; }, RingBell);
+            AddInteract("switch", 0.8f, SwitchLabel, valid, delegate { if (request == null) ThrowSwitch(); else request("switch", timetable.Line); });
+            AddInteract("bell", 0.6f, delegate { return L10n.T("拉轨道车铃", "Ring the railcar bell"); }, delegate { return valid() && timetable.BellAt < 0 && !timetable.YardClosed; },
+                delegate { if (request == null) RingBell(); else request("bell", 0); });
             AddInteract("manifest", 0.4f, delegate { return L10n.T("看班次运单牌", "Read the shift manifest"); }, delegate { return valid(); }, ReadManifest);
             Place(0f);
             RefreshNavigation();
@@ -138,10 +143,17 @@ namespace BossRush
                     : L10n.T("这一班已经锁了线，等车出站再扳。", "This train has the route locked. Wait for it to leave."), true);
                 return;
             }
-            noticeLine = target; noticeUntil = Time.time + NoticeSeconds;
-            ShowArrows(target);
-            LastShiftSounds.PlayAtPlayer(LastShiftSounds.TannoyChime);
+            DispatchNotice(target, NoticeSeconds, true);
             RefreshNavigation();
+        }
+
+        private void DispatchNotice(char target, float remaining, bool announce)
+        {
+            bool changed = noticeUntil < 0f || noticeLine != target;
+            noticeLine = target; noticeUntil = Time.time + remaining;
+            if (changed) ShowArrows(target);
+            if (!announce) return;
+            LastShiftSounds.PlayAtPlayer(LastShiftSounds.TannoyChime);
             status(target == 'W'
                 ? L10n.T("站场广播：货车改走西线，西货台接车。", "Yard tannoy: freight switched to the west line, west platform receiving.")
                 : L10n.T("站场广播：货车改走东线，东货台接车。", "Yard tannoy: freight switched to the east line, east platform receiving."), false);
@@ -149,9 +161,38 @@ namespace BossRush
 
         private void RingBell()
         {
+            if (timetable.BellAt >= 0) return;
             timetable.RingBell();
-            status(L10n.T("拉了铃，铃声传遍站场。轨道车十几秒后到接客亭。", "You ring the bell and it carries across the yard. The railcar reaches the shelter in ten-odd seconds."), false);
+            BellNotice();
             Ringing = true;
+        }
+
+        private void BellNotice()
+        {
+            status(L10n.T("拉了铃，铃声传遍站场。轨道车十几秒后到接客亭。", "The bell rings across the yard. The railcar reaches the shelter in about fourteen seconds."), false);
+        }
+
+        internal void ExecuteDevice(string id, int expectedLine)
+        {
+            if (id == "switch" && expectedLine == timetable.Line) ThrowSwitch();
+            else if (id == "bell") RingBell();
+        }
+
+        internal float NoticeLeft { get { return Mathf.Max(0f, noticeUntil - Time.time); } }
+        internal int NoticeLine { get { return noticeLine; } }
+
+        internal bool ApplyWorld(LastShiftTimetable.State state, int line, float noticeLeft, bool announce)
+        {
+            bool cartWasHit = timetable.CartHit;
+            double oldBell = timetable.BellAt;
+            if (!timetable.Apply(state, announce)) return false;
+            if (noticeLeft > 0f && (line == 'E' || line == 'W'))
+                DispatchNotice((char)line, Mathf.Min(NoticeSeconds, noticeLeft), announce && (noticeUntil < 0f || noticeLine != line));
+            if (announce && !cartWasHit && timetable.CartHit) ShowCartWarning();
+            if (announce && oldBell < 0 && timetable.BellAt >= 0) BellNotice();
+            RefreshNavigation();
+            RefreshExits();
+            return true;
         }
 
         /// <summary>
@@ -189,26 +230,44 @@ namespace BossRush
         /// <summary>推进班次并落到场景；返回 true 表示玩家被车撞死（会话停止本帧其余推进）。</summary>
         internal bool Tick(CharacterMainControl player, float advance)
         {
-            if (disposed || player == null) return false;
-            Vector3 p = player.transform.position;
+            if (disposed || player == null && !BossRushCoop.IsHost) return false;
+            Vector3 p = player == null ? world.PlayerSpawn.position : player.transform.position;
             double px = p.x, pz = -p.z;
             float ground = p.y;
-            double oldLead = timetable.Tick(advance, px, pz);
-            TickTutorialNotes(px, pz);
-            if (timetable.Training && !timetable.CartHit && timetable.FrontHit(oldLead, LastShiftTimetable.CartX, LastShiftTimetable.CartZ, 0))
+            double oldLead = timetable.LeadZ;
+            if (BossRushCoop.HasWorldAuthority)
             {
-                timetable.MarkCartHit();
-                status(L10n.T("手推车被车头撞飞了。往后别站在车前面。", "The engine smashes the hand cart off the track. Don't stand in front of a train."), true);
+                Vector3 watcher = Watcher(p);
+                oldLead = timetable.Tick(advance, watcher.x, -watcher.z);
+                TickTutorialNotes(watcher.x, -watcher.z);
+                if (timetable.Training && !timetable.CartHit && timetable.FrontHit(oldLead, LastShiftTimetable.CartX, LastShiftTimetable.CartZ, 0))
+                {
+                    timetable.MarkCartHit();
+                    ShowCartWarning();
+                }
             }
+            else timetable.ProjectMotion(advance);
             Place(advance);
             if (Time.unscaledTime >= nextExits)
             {
                 nextExits = Time.unscaledTime + 0.5f;
-                foreach (string id in ConditionalExits) extraction.SetOpen(id, timetable.ExitOpen(id));
+                RefreshExits();
             }
             if (noticeUntil >= 0f && Time.time > noticeUntil) { noticeUntil = -1f; HideArrows(); }
-            if (advance <= 0f || !valid()) return false;
-            PushOut(player, px, pz, ground);
+            if (advance <= 0f) return false;
+            if (valid()) PushOut(player, px, pz, ground);
+            if (impact != null)
+            {
+                if (!BossRushCoop.IsHost || timetable.Training) return false;
+                foreach (BossRushCoopPlayer peer in BossRushCoop.Players)
+                {
+                    if (!peer.IsAlive) continue;
+                    Vector3 at = peer.Character.transform.position;
+                    if (timetable.FrontHit(oldLead, at.x, -at.z, at.y)) impact(peer.Character);
+                }
+                return false;
+            }
+            if (!valid()) return false;
             if (!timetable.Training && timetable.FrontHit(oldLead, px, pz, ground) && !player.Health.IsDead)
             {
                 bool dead = TidegateHazards.ResolveLethalImpact(player.Health, p,
@@ -217,6 +276,31 @@ namespace BossRush
                 if (dead) { status(L10n.T("你被进站列车正面撞中。", "You were hit head-on by an incoming train."), true); return true; }
             }
             return false;
+        }
+
+        private Vector3 Watcher(Vector3 fallback)
+        {
+            if (!BossRushCoop.IsHost || !timetable.Training) return fallback;
+            foreach (BossRushCoopPlayer peer in BossRushCoop.Players)
+            {
+                if (!peer.IsAlive) continue;
+                Vector3 at = peer.Character.transform.position;
+                if (LastShiftTimetable.AtSouthRail(at.x, -at.z)) return at;
+            }
+            // 房主阵亡后，原身体可能正好留在护栏后。
+            return new Vector3(float.PositiveInfinity, 0f, float.PositiveInfinity);
+        }
+
+        private void ShowCartWarning()
+        {
+            status(L10n.T("手推车被车头撞飞了。往后别站在车前面。", "The engine smashes the hand cart off the track. Don't stand in front of a train."), true);
+        }
+
+        private void RefreshExits()
+        {
+            extraction.SetOpen("west", timetable.ExitOpen("west"));
+            extraction.SetOpen("east", timetable.ExitOpen("east"));
+            extraction.SetOpen("bell", timetable.ExitOpen("bell"));
         }
 
         private void TickTutorialNotes(double px, double pz)

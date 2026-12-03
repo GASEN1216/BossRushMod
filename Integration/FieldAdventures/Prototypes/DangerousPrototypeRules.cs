@@ -104,6 +104,16 @@ namespace BossRush
         internal void Cancel() { Active = false; Completed = false; Charge = 0f; Remaining = 0f; Progress = 0; }
         internal void ResetRaid() { Cancel(); claimedMask = 0; }
 
+        internal void ApplyCoop(DangerousPrototypeKind kind, bool active, bool completed, int progress, float remaining, float charge)
+        {
+            Kind = kind;
+            Active = active;
+            Completed = completed;
+            Progress = progress;
+            Remaining = remaining;
+            Charge = charge;
+        }
+
         /// <summary>
         /// 单次命中伤害。bounces 对折射太阳是弹墙次数，对雷霆是链上第几跳（0 起），对烟花 0 = 主弹、1 = 子弹。
         /// </summary>

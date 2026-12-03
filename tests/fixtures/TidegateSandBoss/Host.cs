@@ -37,6 +37,8 @@ namespace ItemStatsSystem
 }
 namespace BossRush
 {
+    internal sealed class TidegateCoopAttackState { public int Actor; public Vector3 Position; public float Radius, Charge; public Color Tint; }
+    internal static class BossRushCoop { internal static CharacterMainControl GetCombatTarget(Vector3 position) { return CharacterMainControl.Main; } }
     internal sealed class Health {public bool IsDead;}
     internal sealed class CharacterModel : Component {}
     internal static class TidegateInventory {public static bool CarryingLead;public static bool Carries(CharacterMainControl p,int id){return CarryingLead&&p==CharacterMainControl.Main&&id==BossRushItemIds.TidegateSoundingLead;}}

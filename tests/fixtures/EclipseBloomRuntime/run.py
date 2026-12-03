@@ -15,6 +15,7 @@ PRODUCTION = (
     "Integration/EclipseBloom/EclipseBloomRules.cs",
     "Integration/EclipseBloom/EclipseBloomVisuals_Geometry.cs",
     "Integration/EclipseBloom/EclipseBloomAbilityController.cs",
+    "Integration/EclipseBloom/EclipseBloomCoopRuntime.cs",
     "Utilities/ReceiverDamageScaling.cs",
     "Integration/EclipseBloom/EclipseBloomPetal.cs",
     "Integration/EclipseBloom/EclipseBloomBoss.cs",
@@ -57,6 +58,7 @@ def run_fixture(source_root=ROOT, output_root=None):
                       (official / "HealthSimpleBase.cs").read_text(encoding="utf-8-sig"), encoding="utf-8")
     sources = [source_root / name for name in PRODUCTION]
     sources += [HERE / filename for filename in ("Program.cs", "ModuleRegression.cs", "PoolRegression.cs", "GeometryRegression.cs", "GroundProjectionRegression.cs", "Async.cs", "UnityStubs.cs", "HostStubs.cs")]
+    sources.append(HERE / "CoopStubs.cs")
     sources += [health, official / "DamageReceiver.cs"]
     project = invocation / "EclipseBloomRuntime.csproj"
     project.write_text(

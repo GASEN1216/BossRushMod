@@ -27,6 +27,11 @@ internal static class Program
     private static World New(ZombieModeCombatPhase phase = ZombieModeCombatPhase.Combat, int wave = 23, bool inside = false)
     {
         scenarios++;
+        BossRushCoop.IsConnected = BossRushCoop.IsHost = false;
+        BossRushCoop.AnyPlayerAlive = true;
+        BossRushCoop.RunId = string.Empty;
+        BossRushCoop.LocalAssetId = "fixture-asset";
+        BossRushCoop.RemotePlayer = null;
         Health.Reset();
         Debug.Warnings.Clear();
         Duckov.UI.NotificationText.Messages.Clear();
@@ -442,6 +447,50 @@ internal static class Program
         CompletionFailuresAndRetries();
         BeaconGatesAndOwnership();
         DestroyAndCleanupBoundary();
+        CoopOwnershipBoundaries();
         Console.WriteLine("ZombieModeWaveRuntime PASS: " + scenarios + " scenarios, " + assertions + " assertions (production-linked wave/death/beacon)");
+    }
+
+    private static void CoopOwnershipBoundaries()
+    {
+        World guest = New(ZombieModeCombatPhase.Preparation);
+        BossRushCoop.IsConnected = true;
+        BossRushCoop.RunId = "fixture-room";
+        guest.Runtime.BindCoopRun();
+        Check(guest.Runtime.TryUseZombieModeBeacon() && guest.Host.Count("coop-command:beacon") == 1
+              && !guest.State.BeaconChanneling && guest.Host.Coroutines.Count == 0,
+              "guest beacon use requests the host without starting a local channel");
+        BossRushCoop.LocalAssetId = "other-asset";
+        Check(!guest.Runtime.TryUseZombieModeBeacon() && guest.Host.Count("coop-command:beacon") == 1,
+            "changing assets prevents a guest from sending the old run's beacon command");
+        BossRushCoop.LocalAssetId = "fixture-asset";
+        var replica = new CharacterMainControl("replica");
+        ZombieModeEnemyRuntimeMarker marker = guest.Runtime.Track(replica);
+        replica.Health.DeliverDeath(CharacterMainControl.Main);
+        Check(!marker.DeathSettled && guest.Host.Count("death-stars") == 0 && guest.State.CurrentWaveKills == 9,
+            "guest replica death cannot settle a wave or issue world rewards");
+
+        World host = New(ZombieModeCombatPhase.Preparation);
+        BossRushCoop.IsConnected = BossRushCoop.IsHost = true;
+        BossRushCoop.RunId = "fixture-room";
+        host.Runtime.BindCoopRun();
+        Check(host.Runtime.TryUseZombieModeBeacon(), "host starts its local beacon channel");
+        BossRushCoop.RunId = "replacement-room";
+        host.Host.Step(host.Host.Coroutines[0]);
+        BossRushCoop.RunId = "fixture-room";
+        Check(!host.Runtime.IsZombieModeRunValid(host.State.RunId) && host.State.CurrentWave == 23 && host.Host.Count("cleanup-preparation") == 0,
+            "room change revokes the old beacon lease even after the same room identity reappears");
+
+        host = New();
+        BossRushCoop.IsConnected = BossRushCoop.IsHost = true;
+        BossRushCoop.RunId = "fixture-room";
+        host.Runtime.BindCoopRun();
+        var remote = new CharacterMainControl("guest");
+        BossRushCoop.RemotePlayer = remote;
+        remote.Health.DeliverDeath(null);
+        Check(host.Host.Count("fail-run") == 0, "a remote player's death leaves the host run active while another player lives");
+        BossRushCoop.AnyPlayerAlive = false;
+        CharacterMainControl.Main.Health.DeliverDeath(null);
+        Check(host.Host.Count("fail-run") == 1, "host fails the run when the last player dies");
     }
 }

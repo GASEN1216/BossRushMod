@@ -37,13 +37,20 @@ namespace BossRush
         private Vector3 playerVelocity;
         private bool hasPlayerSample;
         private float nextCoreFeedbackAt;
+        private readonly Dictionary<CharacterMainControl, float> coopNextHit = new Dictionary<CharacterMainControl, float>();
+        private CharacterMainControl trackedPlayer;
+        private string coopKey;
+        private bool replica;
+        private int replicaIntactMask;
+        internal string CoopKey { get { return coopKey; } }
 
         internal bool IsFighting
         {
             get
             {
-                CharacterMainControl main = CharacterMainControl.Main;
-                return !stopped && boss != null && boss.Health != null && !boss.Health.IsDead
+                CharacterMainControl main = boss != null ? BossRushCoop.GetCombatTarget(boss.transform.position) : null;
+                return !stopped && !replica && CoopAiPredictionHealthProtection.HasEntityAuthority(boss)
+                    && boss != null && boss.Health != null && !boss.Health.IsDead
                     && main != null && main.Health != null && !main.Health.IsDead
                     && !SceneLoader.IsSceneLoading && EclipseBloomEncounterPlacement.IsLoaded(boss.gameObject.scene)
                     && boss.gameObject.scene.handle == sceneHandle
@@ -62,6 +69,7 @@ namespace BossRush
             baseline = meleeBaseline;
             isCurrent = current;
             sceneHandle = handle;
+            if (BossRushCoop.IsHost) coopKey = Guid.NewGuid().ToString("N");
             boss.SetMoveInput(Vector3.zero);
             // 底模装备只提供宿主骨架；隐藏护甲不能悄悄改变花冠的可见弱点。
             Stat armor = boss.CharacterItem.GetStat("BodyArmor");
@@ -87,12 +95,64 @@ namespace BossRush
                 petals[i] = EclipseBloomPetal.Create(this, i, body.GetPetalPosition(i),
                     Mathf.Max(1f, boss.Health.MaxHealth * EclipseBloomTuning.PetalHealthFraction), boss.Team);
                 EclipseBloomEncounterPlacement.BindToScene(petals[i].gameObject, boss.gameObject.scene);
+                if (coopKey != null) petals[i].BindCoop(coopKey + ":" + i);
             }
             SyncPetals();
             boss.BeforeCharacterSpawnLootOnDead += OnBeforeSpawnLoot;
             boss.Health.OnDeadEvent.AddListener(OnBossDead);
             subscribed = true;
             BossRushAudioManager.Instance?.PlayBossBGM(BossBgmKeys.EclipseBloom, boss);
+        }
+
+        internal void InitializeReplica(CharacterMainControl character, EclipseBloomCoopState state)
+        {
+            replica = true;
+            boss = character;
+            coopKey = state.Key;
+            CoopAiPredictionHealthProtection.MarkReplica(boss);
+            body = EclipseBloomBody.Attach(boss);
+            if (body == null) throw new InvalidOperationException("eclipse_replica_body_unavailable");
+            CreateCoreReceiver();
+            flares = EclipseBloomSolarFlares.Create(boss);
+            for (int i = 0; i < petals.Length; i++)
+            {
+                if ((state.IntactMask & (1 << i)) == 0) continue;
+                petals[i] = EclipseBloomPetal.Create(this, i, body.GetPetalPosition(i),
+                    Mathf.Max(1f, boss.Health.MaxHealth * EclipseBloomTuning.PetalHealthFraction), boss.Team);
+                EclipseBloomEncounterPlacement.BindToScene(petals[i].gameObject, boss.gameObject.scene);
+                petals[i].BindCoop(coopKey + ":" + i);
+            }
+            BossRushAudioManager.Instance?.PlayBossBGM(BossBgmKeys.EclipseBloom, boss);
+            ApplyReplica(state);
+        }
+
+        internal EclipseBloomCoopState CaptureCoop(int ai)
+        {
+            if (stopped || replica || boss == null || boss.Health == null || boss.Health.IsDead) return null;
+            return new EclipseBloomCoopState
+            {
+                Ai = ai, Key = coopKey, Phase = rules.Phase, IntactMask = rules.IntactMask,
+                AttackMask = rules.AttackMask, Rotation = rules.RotationDegrees, Progress = rules.TelegraphProgress,
+                Damaging = rules.IsDamaging, Flares = flares != null ? flares.CaptureCoop() : null
+            };
+        }
+
+        internal void ApplyReplica(EclipseBloomCoopState state)
+        {
+            if (!replica || stopped || body == null) return;
+            replicaIntactMask = state.IntactMask;
+            body.ApplyFrame(state.Phase, state.IntactMask, state.Rotation, state.AttackMask, state.Progress, state.Damaging);
+            SyncPetals(replicaIntactMask);
+            if (flares != null) flares.ApplyCoop(state.Flares);
+        }
+
+        internal static void ModifyCoopCoreDamage(Health health, ref DamageInfo info)
+        {
+            if (!BossRushCoop.IsHost || health == null || !(info.finalDamage > 0f)) return;
+            CharacterMainControl character = health.TryGetCharacter();
+            EclipseBloomAbilityController controller = character != null ? character.GetComponent<EclipseBloomAbilityController>() : null;
+            if (controller != null && !controller.stopped && !controller.replica)
+                info.finalDamage *= EclipseBloomTuning.CoreDamageScale(controller.rules.Phase, controller.rules.IntactMask);
         }
 
         /// <summary>由已有官方死亡前缀调用，先恢复官方计数身份，再让官方生成尸体箱。</summary>
@@ -137,22 +197,29 @@ namespace BossRush
             receiver.OnHurtEvent.AddListener(OnCoreHurt);
             coreReceiver = receiver;
             // 花瓣护核：伤害进入官方 Health 之前按剩余花瓣数缩小（DamageReceiver.Hurt 前缀消费）。
-            ReceiverDamageScaling.Register(receiver, info => EclipseBloomTuning.CoreDamageScale(rules.Phase, rules.IntactMask));
+            if (!BossRushCoop.IsConnected)
+                ReceiverDamageScaling.Register(receiver, info => EclipseBloomTuning.CoreDamageScale(rules.Phase, rules.IntactMask));
             coreHit.transform.position = body.GetCorePosition();
             coreHit.SetActive(true);
             Collider physical = boss.GetComponent<Collider>();
             if (physical != null) Physics.IgnoreCollision(sphere, physical, true);
-            CharacterMainControl player = CharacterMainControl.Main;
-            if (player != null)
+            if (BossRushCoop.IsConnected)
             {
-                Collider playerBody = player.GetComponent<Collider>();
-                if (playerBody != null) Physics.IgnoreCollision(sphere, playerBody, true);
+                foreach (BossRushCoopPlayer player in BossRushCoop.Players) IgnorePlayerContact(sphere, player.Character);
             }
+            else IgnorePlayerContact(sphere, CharacterMainControl.Main);
+        }
+
+        private static void IgnorePlayerContact(Collider collider, CharacterMainControl player)
+        {
+            Collider playerBody = player != null ? player.GetComponent<Collider>() : null;
+            if (playerBody != null) Physics.IgnoreCollision(collider, playerBody, true);
         }
 
         private void Update()
         {
             if (stopped) return;
+            if (replica) { SyncPetals(replicaIntactMask); return; }
             if (!IsFighting)
             {
                 StopBattle(false);
@@ -179,8 +246,14 @@ namespace BossRush
         /// <summary>把玩家方位交给规则（只在预警前段转向），并估一个平面速度给日珥预判用。</summary>
         private void TrackPlayer()
         {
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = BossRushCoop.GetCombatTarget(boss.transform.position);
             if (player == null) return;
+            if (trackedPlayer != player)
+            {
+                trackedPlayer = player;
+                hasPlayerSample = false;
+                playerVelocity = Vector3.zero;
+            }
             Vector3 position = player.transform.position;
             float step = Mathf.Min(Time.deltaTime, EclipseBloomTuning.MaximumStepSeconds);
             if (hasPlayerSample && step > 0f)
@@ -205,7 +278,7 @@ namespace BossRush
         private void UpdateFlares()
         {
             if (flares == null) return;
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = trackedPlayer;
             if (rules.AttackSerial != seenAttackSerial)
             {
                 seenAttackSerial = rules.AttackSerial;
@@ -253,7 +326,7 @@ namespace BossRush
         private void UpdateMotion()
         {
             Vector3 direction = Vector3.zero;
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = trackedPlayer;
             // 仅在没有预警/伤害的休整期追近；官方移动器保留实体碰撞和贴地。
             if (rules.IsResting && player != null)
             {
@@ -275,6 +348,11 @@ namespace BossRush
 
         private void SyncPetals()
         {
+            SyncPetals(rules.IntactMask);
+        }
+
+        private void SyncPetals(int intactMask)
+        {
             if (coreHit != null && body != null)
             {
                 coreHit.transform.position = body.GetCorePosition();
@@ -283,7 +361,7 @@ namespace BossRush
             for (int i = 0; i < petals.Length; i++)
             {
                 if (petals[i] == null) continue;
-                if ((rules.IntactMask & (1 << i)) == 0)
+                if ((intactMask & (1 << i)) == 0)
                 {
                     Destroy(petals[i].gameObject);
                     petals[i] = null;
@@ -308,16 +386,26 @@ namespace BossRush
 
         private void TryDamagePlayer()
         {
-            if (!rules.IsDamaging || rules.ElapsedSeconds < nextHitAt) return;
-            CharacterMainControl player = CharacterMainControl.Main;
+            if (!rules.IsDamaging) return;
+            if (!BossRushCoop.IsConnected) { TryDamagePlayer(CharacterMainControl.Main); return; }
+            foreach (BossRushCoopPlayer player in BossRushCoop.Players)
+                if (player.IsAlive) TryDamagePlayer(player.Character);
+        }
+
+        private void TryDamagePlayer(CharacterMainControl player)
+        {
             if (player == null || player.mainDamageReceiver == null || !Team.IsEnemy(boss.Team, player.Team)) return;
+            float hitAt = nextHitAt;
+            if (BossRushCoop.IsHost) coopNextHit.TryGetValue(player, out hitAt);
+            if (rules.ElapsedSeconds < hitAt) return;
             Vector3 offset = player.transform.position - boss.transform.position;
             if (Mathf.Abs(offset.y) > 2f || !rules.IsDangerous(offset.x, offset.z)) return;
             if (body == null || !body.HasGroundWarningAt(player.transform.position)) return;
             Vector3 from = boss.transform.position + Vector3.up * 0.6f;
             Vector3 to = player.transform.position + Vector3.up * 0.6f;
             if (Physics.Linecast(from, to, GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) return;
-            nextHitAt = rules.ElapsedSeconds + 0.55f;
+            if (BossRushCoop.IsHost) coopNextHit[player] = rules.ElapsedSeconds + 0.55f;
+            else nextHitAt = rules.ElapsedSeconds + 0.55f;
             DamageInfo info = new DamageInfo(boss);
             info.damageType = DamageTypes.normal;
             info.damageValue = (rules.Phase == 3 ? 42f : 34f) * BossSkillDamageRules.ResolveMeleeDamageScale(boss, baseline);
@@ -366,7 +454,7 @@ namespace BossRush
             if (stopped) return;
             stopped = true;
             rules.Stop();
-            if (boss != null) boss.SetMoveInput(Vector3.zero);
+            if (!replica && boss != null) boss.SetMoveInput(Vector3.zero);
             if (bodyArmor != null) bodyArmor.RemoveFromTarget();
             if (headArmor != null) headArmor.RemoveFromTarget();
             bodyArmor = null;

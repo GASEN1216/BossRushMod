@@ -95,6 +95,15 @@ namespace Duckov.UI
 }
 namespace BossRush
 {
+    internal static partial class BossRushCoop
+    {
+        internal static CharacterMainControl RemotePlayer;
+        internal static bool IsPlayer(CharacterMainControl character)
+        {
+            return character != null && (character.IsMainCharacter || character == RemotePlayer);
+        }
+    }
+
     public static class L10n
     {
         public static string T(string value) { return value; }
@@ -233,9 +242,21 @@ namespace BossRush
     {
         private readonly ModBehaviour owner;
         private readonly ZombieModeRunState runState;
+        private CharacterMainControl coopZombieCommandPlayer;
         private Action<Health, DamageInfo> zombieModeOnDeadHandler, zombieModeOnHurtHandler;
         private readonly Dictionary<CharacterMainControl, ZombieModeEnemyRuntimeMarker> markers = new Dictionary<CharacterMainControl, ZombieModeEnemyRuntimeMarker>();
         internal ZombieModeRuntimeModule(ModBehaviour owner, ZombieModeRunState state) { this.owner = owner; runState = state; owner.Module = this; }
+        internal void BindCoopRun()
+        {
+            CaptureCoopZombieRunLease();
+            coopZombieLocalAsset = BossRushCoop.LocalAssetId;
+        }
+        private void SendCoopZombieCommand(string action) { owner.Stage("coop-command:" + action); }
+        // Personal kill effects are executed end-to-end by ZombieCoopKillRewards.
+        private void HandleCoopZombieRemoteKillRewards(int id, DamageInfo damage, CharacterMainControl victim, ZombieModeEnemyRuntimeMarker marker)
+        {
+            if (BossRushCoop.IsConnected) owner.Stage("coop-kill-rewards");
+        }
         internal ZombieModeEnemyRuntimeMarker Track(CharacterMainControl enemy, ZombieModeEnemyKind kind = ZombieModeEnemyKind.Normal, bool boss = false)
         {
             var marker = enemy.gameObject.Add(new ZombieModeEnemyRuntimeMarker { RunId = runState.RunId, EnemyKind = kind, IsBoss = boss });

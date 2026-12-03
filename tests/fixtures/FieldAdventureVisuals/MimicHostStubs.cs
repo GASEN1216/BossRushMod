@@ -37,6 +37,7 @@ public static class HardwareSyncingManager { public static void SetEvent(string 
 public static class SceneLoader { public static bool IsSceneLoading; }
 public class InteractableBase : MonoBehaviour { }
 namespace ItemStatsSystem { public sealed class Item { public int TypeID; public string DisplayName = "Food"; } }
+public static class ItemAssetsCollection { public static ItemStatsSystem.Item GetPrefab(int typeId) { return new ItemStatsSystem.Item { TypeID = typeId }; } }
 namespace Duckov.Buffs { public class Buff { } }
 namespace Duckov.Economy { public static class EconomyManager { public const int CashItemID = 451; } }
 namespace Duckov.Utilities { public static class GameplayDataSettings { public static class Layers { public static int wallLayerMask, groundLayerMask; public static int damageReceiverLayerMask = 1 << 8; } } }
@@ -64,7 +65,7 @@ namespace BossRush
     internal static class FieldAdventureSupport
     {
         internal static readonly List<string> Notices = new List<string>();
-        internal static bool TryGetRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene)
+        internal static bool TryGetRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene, bool shared = false)
         { player = CharacterMainControl.Main; scene = SceneManager.GetActiveScene(); return player != null && player.Health != null && !player.Health.IsDead; }
         internal static void Notify(string cn, string en) { Notices.Add(en); }
         internal static bool TryFindGround(Vector3 origin, float min, float max, out Vector3 position) { position = origin; return true; }
@@ -75,6 +76,14 @@ namespace BossRush
     {
         internal static ItemStatsSystem.Item Find(CharacterMainControl player, GreedyMimicFood food, out int slot) { slot = 0; return new ItemStatsSystem.Item { TypeID = 100 + (int)food }; }
         internal static bool Consume(ItemStatsSystem.Item item, CharacterMainControl player, int slot, GreedyMimicFood food, Action growth) { growth(); return true; }
+        internal static bool MatchesFood(ItemStatsSystem.Item item, GreedyMimicFood food) { return item != null; }
+        internal sealed class MealReservation : IDisposable
+        {
+            internal static bool TryCreate(ItemStatsSystem.Item item, CharacterMainControl player, int slot, GreedyMimicFood food, out MealReservation cost)
+            { cost = null; return false; }
+            internal void Commit() { }
+            public void Dispose() { }
+        }
         internal static void Reward(int id, int count, Vector3 position) { }
     }
     internal static class BossRushConfirmDialog
@@ -82,5 +91,17 @@ namespace BossRush
         internal sealed class Options { public string Title, Target, Body, Warning, ConfirmLabel, CancelLabel; public GameObject Anchor; public Action OnConfirm; }
         internal static Options Latest;
         internal static void Show(Options options) { Latest = options; }
+    }
+    internal static class BossRushItemIds { internal const int BossRushTicket = 500001; }
+    internal sealed class BossRushCoopPlayer { internal string Id; internal bool IsAlive; internal CharacterMainControl Character; }
+    internal static partial class BossRushCoop
+    {
+        internal static string SceneToken;
+        internal static bool HasBoundScene { get { return !IsConnected; } }
+        internal static readonly List<BossRushCoopPlayer> Players = new List<BossRushCoopPlayer>();
+        internal static bool IsPlayer(CharacterMainControl player) { return player == CharacterMainControl.Main; }
+        internal static BossRushCoopPlayer FindPlayer(string id) { return null; }
+        internal static CharacterMainControl GetCombatTarget(Vector3 position) { return CharacterMainControl.Main; }
+        internal static bool RegisterWorldDestructible(HealthSimpleBase health, string key) { return false; }
     }
 }

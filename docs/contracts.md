@@ -144,6 +144,12 @@ Dev 专用测试档的 `BossRush_Validation_AutotestSnapshot_v1` 保持 version=
 `LevelManager.OnAfterLevelInitialized`（命名方法、幂等订阅、随模块销毁成对退订）与每次入场扣款之前。
 由 `tests/ZombieModeEntryDebtGuard.py` 与执行回归 `tests/fixtures/ZombieModeEntryDebt` 守卫。
 
+天空岛截信人单件核账（2026-10-18，`COMPAT / SCHEMA+ / WIRE+`）：
+
+- `BossRush_CoopWaylayerJournal` — 当前槽 JSON 字符串，`schemaVersion = 1`；保存持久 `Identity`、单件完整 `Debt.Tree` / `Commit.Tree`、终态和排除/返还证明。新增可选 `Grants` 及 `ClaimId` / `ClaimOwner` / `ClaimProof`，旧档缺省为空，不升级 schema 或清历史。
+- 物品 KV `BossRush_WaylayerSource` / `BossRush_WaylayerSnapshot` / `BossRush_WaylayerRefund` / `BossRush_WaylayerCustody` 保留原物来源与事务身份；角色根 `BossRush_WaylayerOwner` / `BossRush_WaylayerExcluded` / `BossRush_WaylayerReturned` 为本角色实际正常保存的拥有/排除证明。`BossRush_WaylayerClaimLock` 表示世界领取凭证或待发布本人原件私有锁，`BossRush_WaylayerGrant` 只标实际交付原树。不得按 TypeID、数量相似或包内自报 owner 猜归属。
+- 新事务 `PublicationProtocol = 3`：房主持久托管完整树，耐久 Success 后只恢复锁定领取凭证；实际 transport 发送者、当前角色/资产与持久 journal GUID 唯一冻结 claimant，复用个人递送。`LocalAssetId` 为当前进程租约，不能代替跨进程 GUID。原房主换槽不能接管旧槽责任；领取者离线时义务留在原房主账本，原身份唯一重新绑定后恢复。旧 protocol0 unknown、protocol2 已公开/未知结果均沿原保守语义，不自动退款、重新公开或清账。
+- owner 于本次 PC06 验收明确授权：仅本人领取、追回或明确 Failure 退款发布，调用官方 `ItemSavesUtilities.Save(actualMain.CharacterItem,"MainCharacterItemData")`、共享节流的 `SaveFile(false)`，物理 key 是 **`Item/MainCharacterItemData`**。完整当前角色物品树与 Returned proof 同批保存并用 ES3.File 完整读回匹配后才解锁/确认；失败保留 exact 私有原件重试。此调用会提前落盘当前整份角色物品树，不保存 Health/仓库、不触发 CollectSaveData，授权不扩到其它系统或后续所有普通转交。保存/读回后均复核原 owner、槽、文件、资产、活体、角色根与 exact 库存归属；同帧其它原件等待后续帧。
 NPC 好感 key（早于 `BossRush_` 前缀约定，冻结不改名）：
 
 - `NPCAffinity` — `AffinityJsonSerializer` 整存的 `npcDataList`，每只 NPC 一条 `AffinityData`；读不出来时整局写屏障。
@@ -447,11 +453,22 @@ journal；已提交结果不得转成退款重打，已退款的旧场不得标�
 由于当前 `/Assets/*` 约定会忽略 UI 二进制，发布流程必须从外部 Unity 制品目录复制并记录
 source/input/bundle SHA-256；若未来要把它们纳入 Git，需另行登记 `OPERATIONAL` 例外。
 
-**Harmony 面。** Mode H 首发唯一允许的 Harmony 新增是
+**Harmony 面。** Mode H 单机控制保留
 `CA_ControlOtherCharacter.CanMove` 与 `CanRun` 两个 postfix
-（`ModeH/ModeHHarmonyPatches.cs`）。禁止扩大到 `CanUseHand`/`CanControlAim`
-或全局 team、输入、索敌、死亡逻辑；额外死亡掉落抑制仍只走
+（`ModeH/ModeHHarmonyPatches.cs`）。2026-10-13 联机扩展通过
+`Common/Coop/BossRushCoopControl.cs` 的临时操控租约转发指定实体的输入；
+只有租约拥有者、本场景代次、递增序号匹配的包可在房主执行，退出/断线/切图恢复原控制器。
+租约建立与控制确认分开：房主收到所属玩家真实输入、本机绑定目标镜像后才报告控制成功；未确认时重发状态，释放时清除移动、射击、奔跑和瞄准。
+不扩展 `CanUseHand`/`CanControlAim`；额外死亡掉落抑制仍只走
 `Patches/Combat/CharacterOnDeadPatch.cs` 的既有扩展。
+
+**联机个人比赛凭证（SCHEMA+）。** `BossRush_ModeHCoop_v1` 由 `ModeHCoopLedger`
+通过 `BossRushSlotJsonStore` 和共享保存协调引擎整存 JSON，schemaVersion 为 1。
+旧档无键时为空记录；未知版本或不可读数据进入写屏障。记录各人的对阵 run/match、
+选择队伍、赔率、种子、弃赛、结果 token 与个人净收益，不复制房主 Season。
+实际本金、押品和赔付继续经过原 `ModeHCashBetService`，重复收据不能再次支付。
+各个人收据与在途玩法命令冻结随机资产身份 `AssetId`；网络不传存档槽号或内容。切槽不能沿用旧准备资格、在途支付或奖励，旧义务保留至原槽身份回来；删除当前槽后新建身份，旧义务不能进入新档。
+个人选择持久化和付款完成后才报告准备；上一场收据晚到时保留未结义务。
 
 **UI 层级面。** `BossRushUILayers` 新增四个常量，必须保持按数值升序声明：
 `ModeHHud = 960`、`ModeHDiagnostics = 970`、`ModeHModal = 980`（插在 `ModeGEntry = 950`
@@ -700,6 +717,14 @@ Breaking：
 - 把 DTO 改成嵌套结构（会逼出第三套 JSON 解析器）。
 
 ## 7. Harmony、反射与官方游戏契约
+
+**独立联机发布入口（2026-10-19，COMPAT / WIRE+ / OPERATIONAL）。** 官方加载器按 `ModInfo.name` 查找同名 DLL 和 `<name>.ModBehaviour`，并按 name 去重；它没有硬编码要求 name 必须为 BossRush。联机元数据模板为 `tools/coop_release_info.ini`，name 冻结为 `BossRushCoop`，入口为 `BossRushCoop.dll` / `BossRushCoop.ModBehaviour`。核心继续是 `BossRush.dll` / `BossRush.ModBehaviour`：EasySave3 的 typed 存储记录短程序集限定名，不能随展示名改动核心程序集、DTO 命名空间、存档 key 或 ModConfig 身份。
+
+入口 `Common/Infrastructure/CoopModEntry.cs` 不静态引用核心。先拒绝旧版已激活或 BossRush 程序集已载入的进程，安装窄 Harmony 前缀后，才从当前包路径显式加载核心；核对实际 Assembly.Location、程序集名与组件类型。核心组件与入口共用 GameObject，保留 Unity 原生生命周期顺序；Setup 和停用通知转发，失败销毁官方加载器未回收的入口对象。
+
+互斥前缀只针对官方 public `ModManager.ActivateMod(ModInfo) : Duckov.Modding.ModBehaviour`，只拒绝 BossRush / BossRushCoop 的后续激活；其它 Mod 放行。没有 HarmonyPatch 元数据、事件订阅或 Update。核心载入后门控保留到进程退出，因为 Mono 普通 AppDomain 无法卸载它；停用后重新启用或切换两版必须重启。门控不持有 Unity owner。核心尚未载入的失败才撤销前缀。
+
+`compile_official.bat` 分别编译核心与入口，部署目标为 `Mods/BossRushCoop`；两份 DLL 缺一不可。完整本地候选包由 `tools/package_coop_release.py` 从新目录创建，按权威资源清单选择文件，包含 cutscenes、不透明 wish_config.dat 及既有根音频 Assets/dragonToSecond.mp3、Assets/hurt.mp3、Assets/ngm.mp3；第三方 DLL 不入包。包外清单记录逐文件 SHA-256，根元数据和模板都不能带既有 publishedFileId。已安装依赖核对为 EscapeFromDuckovCoopMod（3591341282）、LiteNetLibLoader（3591339491）、HarmonyLoadMod（3589088839）。发布平台的必需项需在正式发布时另行设置。文件校验、真实 DLL 元数据和替身回归不能替代改名候选的实机冷启动、互斥与旧档验收。
 
 Mod 对官方游戏没有稳定 public API，依赖 Harmony patch、`AccessTools`、字符串反射和强绑定类型。
 
@@ -1029,3 +1054,33 @@ Boss 音频调用使用 `AcquireBossBgm(bossKey, owner)` / `ReleaseBossBgm(bossK
 同 key 多 owner 只在最后一个释放后停止；不同 key 按最近仍存活的 owner 抢占并在其释放后恢复。
 切场景统一清空租约。幽灵女巫普通局保留标准死亡表现；鸭王征程终章只允许 Campaign 发一次
 终章文案、胜利与 stinger，公共死亡清理始终执行且重复回调幂等。
+
+
+## 14. 原版 COOP 联机边界（2026-10-13，COMPAT / WIRE+）
+
+适配目标是 Mr.sans & InitLoader 的工坊 `3591341282`、原版 `EscapeFromDuckovCoopMod` / `EscapeFromDuckovModApi` 公开扩展 API。可选反射绑定集中在 `Common/Coop/BossRushCoopTransport.cs`；没有该程序集时维持单机路径，不加编译时 DLL 依赖。上游源码核对版本为 `65d13a96f47697eac863178f0c3542779299d618`，实装 API 检查由 `CoopInstalledApi` 夹具记录。其他同名重制联机模组不自动视为此协议的实现。
+
+- 房间身份由原生 NetPeer 与房主分配 ID 绑定。`ModMessageContext.IsServer` 是接收侧身份，不能用来认证发送方。客户端快照只接受当前房主 peer；私有命令通过房间、场景代次、序号和发送者校验。
+- 原版 Direct 可能不发 ModNetworkApi 断线事件，成员状态还须以原生 ConnectedPeerList 对账；重连先核对实际旧 peer 已离线。hello 序号冻结槽位变更顺序，welcome 回显该序号并拒绝旧回执；进入另一房间时清空旧成员、roster 序号和场景代次。
+- DLL 与 Assets 内容指纹一致后房间才可接收玩法命令。世界波次、AI、机关、共享容器由房主裁决，个人装备、成长、关系和永久奖励只在所属客户端提交。
+- 动态加载的 Mod 类型不进入 Unity 构建期类型树，实机 JsonUtility 会静默省略部分嵌套数组 / List。联机边界及其中的 JSON 字符串载荷统一使用 BossRushCoopJson：复用共享 BossRushJsonParser，只映射编译期目标类型字段，不接受远端类型名；官方 CustomData 的 SerializeField 私有字段保留。UInt64 种子用十进制字符串保留全部位，接收兼容非负 Int64 数值；UnityEngine.Object、委托、字典和循环图拒绝进入 DTO。不能用 System.Text.Json 替身的成功证明 Unity 序列化可靠。
+- 同步去重不能减少各玩家原有内容：亡魂按玩家、资产身份、raid 与记录快照分别生成；配偶、宠物及召唤保留各自归属。竞技场奖励按冻结参赛名单保留各人的原有份数，不能只留下房主一份，也不能给迟加入的观战者补发旧波奖励。
+- 个人请求、预扣付款及结果收据冻结资产身份；只发送本进程内随机身份，不发送本机槽号。切槽后旧请求不能写新档，切回原槽可重试；删除存档后废弃旧身份，新建同槽不得继承旧收据。聚合统计也要在采集时冻结该身份。
+- `ModNetworkApi` 的频道缓存只有最新一条消息，不是持久事件队列；`CoopGameplayChannel` 发布完整现态，`CoopPersonalDelivery` 用稳定收据 ID、重发与确认完成个人交付。断线期间收据保留，已经离线的人不阻塞当前连接成员的返程。传输队列随房间生命周期清理；不能据此承诺房主进程终止后恢复所有尚未落盘的收据。
+- 客端重连到 welcome 之前的空 RunId 不是新房间，不能清除已收收据和欠交义务。控制租约的授予和释放共用递增 revision；释放墓碑不得被迟到授予覆盖，旧释放也不得抢占较新的租约。
+- 世界箱完整快照按 UTF-16 安全边界分片，单片 envelope 必须低于传输字节上限；只在同 generation / revision 的所有片收齐后替换待装配清单。乱序与重复不得应用半个世界；原生箱 key 冲突查找以实际已注册箱数为界，不得用固定低人数容量裁掉同位置内容。
+- 原版 ModApi 的 byte[] 长度为 UInt16。完整 envelope 保持既有大小预算，大包在 Runtime 原生发送前分片，每帧连头部须低于原生上限；接收按已认证 peer 隔离，完整长度和 SHA 校验后才进入原会话、身份与消息去重判据。断开、会话清理与超时释放未完成片，不能靠降低内容数量修复截断。
+- 原生已批准 Base 返程包含普通 TryPerform/Authorize 与死客 HandleSceneBeginLoad 提前显示 Closure 两条路径。死客只能承接当前房主 peer 的真实 Base Begin 消息，不能以 ready、投票或旧 launched 标志推定批准；两条许可都绑定原资产、身体、源 Core，取消、新旅行、换体、卸载、换档和断线失效，房主先到不撤销慢客有效许可。
+- 场景准备事实允许玩法逐帧声明，但同一实际场景代次 / key 只首次立即发送；保留既有 hello 周期重报覆盖丢失、迟加入与重连。清理和新场景实例仍清准备集合，不能把旧就绪继承到同名重载。
+- 原生地图投票可跳过官方 WaitForConfirm，普通 BossRush / Mode D 客端本地设施初始化因此在实际场景绑定后，复用地图配置的世界落点补一次本机对齐。已由初始出生路由到达的角色不重复设置；原生 scene token、房间、代次、资产、实际身体与 scene handle 在位置操作后再次核对。不同模式的独立落点仍由各模式 owner 负责，后续快照不能持续拉回玩家。
+- roster 携带房主官方 Core 的 sceneId；客端收到新代次与本地实际场景绑定分别推进。房主先到时须等待客端离开原 Core，客端先到时须等待匹配代次；首次同图加入不强制重载。当前 Core 必须存在、已加载且结束初始化，官方 ID 与实际 handle 均匹配；绑定时不消费该包的存活事实，下一完整名单再绑定身体。未绑定 Core 不发送 ready，缺失/卸载中的 Core 不可用缓存恢复远端存活；换房清除待绑定状态。
+- 原生 AI 标识是有符号 int，负数有效，只有 `0` 表示未知；统一经 `GetAiId` / `FindAi`，不得使用 `id > 0` 判断登记成功。
+- 原版 COOP 的客端预测死亡会追加强制击杀上报。仅对玩法 owner 明确登记的 Mod AI，在本机玩家攻击的 `Health.Hurt` 上下文中保留至少 1 点预测生命；命中反馈与原伤害上报继续执行，真实死亡由房主快照落地。上下文须支持嵌套和异常清理，场景更换立即撤销保护，同一 AI ID 换身后重新绑定。
+- Mod 世界实体的出生角色和原房间保留在实体 marker。停止原生网络后门面恢复单机判据，不代表存量客端复制体或旧房主实体取得单机/新房间的世界伤害资格。实体入口用 `HasEntityAuthority` 校验，预测 owner 清理不擦出生归属；新建单机和新房间实体沿原玩法执行。
+- 新可破坏物件使用房主分配的 entity key，通过 `RegisterWorldDestructible` 给双端原生 tag 赋同一非零 uint。不要用 sibling index 或生成顺序推断跨端身份；完成 Awake 后登记，伤害继续走原生可破坏物通道。
+- 世界宝箱由房主填唯一库存，客户端只有可交互外壳，库存内容继续走原生 Loot 同步。个人奖励收据不能同时填入第二份共享掉落。
+- 原生 SceneLoader 投票返回 CompletedTask 不代表换图完成。必须等实际场景、官方关卡初始化、角色和模块自己的到达屏障；同一场景再次加载也必须换代，旧命令不得作用于新一局。
+- 联机个人模态界面只阻断本地输入，不把 Time.timeScale 置零。HUD 每帧沿用官方界面隐藏与暂停双门。
+- 随机事件及共享变异由房主决定本场集合与世界副作用，客端只应用本机属性/天气/表现；不能重放世界生成、敌方属性修改或伤害。鸭生无常血月现金作为各成员个人收据，金鸭雨与空投继续走唯一原生世界库存。
+
+L1/L2 验证只证明接线、编译及隔离逻辑；房间实际人数、丢包、重连、动作表现、性能和资源加载仍需 L3 多进程游戏验收。

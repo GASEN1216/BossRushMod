@@ -1,10 +1,22 @@
 using System;
+
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
+
+namespace BossRush
+{
+    internal static partial class BossRushCoop
+    {
+        internal static string SceneToken;
+        internal static bool HasBoundScene { get { return !IsConnected; } }
+        internal static BossRushCoopPlayer FindPlayer(string id) { return null; }
+    }
+    internal sealed class BossRushCoopPlayer { internal string Id; internal bool IsAlive; internal CharacterMainControl Character; }
+}
 
 namespace UnityEngine
 {
@@ -287,7 +299,7 @@ namespace BossRush
         public static int SceneHandle=1;
         public static Vector3 GroundPosition;
         public static bool FixedGround;
-        public static bool TryGetRaid(ModBehaviour owner,out CharacterMainControl player,out UnityEngine.SceneManagement.Scene scene)
+        public static bool TryGetRaid(ModBehaviour owner,out CharacterMainControl player,out UnityEngine.SceneManagement.Scene scene, bool shared = false)
         { player=CharacterMainControl.Main; scene=new UnityEngine.SceneManagement.Scene {handle=SceneHandle,isLoaded=true}; return Raid; }
         public static bool TryFindGround(Vector3 origin,float min,float max,out Vector3 result)
         { result=FixedGround ? GroundPosition : origin + new Vector3(min>20 ? 40 : min>2.9f ? 3 : 1,0,0); return Ground; }

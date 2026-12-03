@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Duckov.MiniMaps;
 using Cysharp.Threading.Tasks;
 using Duckov.Scenes;
@@ -34,6 +35,7 @@ namespace BossRush
 
         internal bool CanUseZombieModeBeacon()
         {
+            if (coopZombieCommandPlayer == null && !IsCoopZombieLocalAssetCurrent()) return false;
             if (!IsZombieModeActive)
             {
                 return false;
@@ -46,6 +48,7 @@ namespace BossRush
 
         internal bool CanUseZombieModePortableSafeZoneDevice()
         {
+            if (coopZombieCommandPlayer == null && !IsCoopZombieLocalAssetCurrent()) return false;
             return IsZombieModeActive &&
                    !runState.BeaconChanneling &&
                    !runState.ExtractionChanneling &&
@@ -77,6 +80,7 @@ namespace BossRush
                 return false;
             }
 
+            if (BossRushCoop.IsClient) { SendCoopZombieCommand("portable"); return true; }
             if (runState.CombatPhase == ZombieModeCombatPhase.Combat)
             {
                 CreateZombieModeSafeZone(runState.RunId, false, true, true);
@@ -112,6 +116,7 @@ namespace BossRush
                 return false;
             }
 
+            if (BossRushCoop.IsClient) { SendCoopZombieCommand("beacon"); return true; }
             runState.BeaconChanneling = true;
             runState.BeaconChannelStartTime = Time.unscaledTime;
             int operationId = unchecked(++zombieModeBeaconOperationId);
@@ -201,6 +206,7 @@ namespace BossRush
 
         internal void ContinueZombieModeAfterExtractionOpportunity(int runId)
         {
+            if (BossRushCoop.IsClient) { SendCoopZombieCommand("continue"); return; }
             if (!IsZombieModeRunValid(runId) || runState.CombatPhase != ZombieModeCombatPhase.ExtractionOpportunity)
             {
                 return;
@@ -229,6 +235,7 @@ namespace BossRush
         /// </summary>
         internal string StartZombieModeExtractionFromUi(int runId)
         {
+            if (BossRushCoop.IsClient) { SendCoopZombieCommand("extract"); return null; }
             if (!IsZombieModeRunValid(runId))
             {
                 return null;
@@ -280,6 +287,22 @@ namespace BossRush
                 return true;
             }
 
+            if (BossRushCoop.IsConnected)
+            {
+                if (!BossRushCoop.HasWorldAuthority || !BossRushCoop.HasBoundScene || coopZombieExtractionPending) return false;
+                if (!CoopZombieAllInsideExtraction(runState.ActiveExtractionArea)) return false;
+                runState.ExtractionSuccessHandled = true;
+                coopZombieExtractionPending = true;
+                RefreshCoopZombieExtractionEligibility(runState.ActiveExtractionArea);
+                foreach (KeyValuePair<string, string> participant in coopZombieParticipants)
+                    if (IsCoopZombieExtractionRecipient(participant.Key, participant.Value))
+                    {
+                        int issued; coopZombiePointsIssued.TryGetValue(participant.Key + ":" + participant.Value, out issued);
+                        coopZombiePersonal.Deliver(participant.Key, runId + ":extract:",
+                            new CoopZombiePersonal { Run = runId, Kind = "extract", Amount = issued }, participant.Value);
+                    }
+                return true;
+            }
             if (!SettleZombieModeExtractionCashShell())
             {
                 runState.ExtractionChanneling = false;
@@ -317,6 +340,7 @@ namespace BossRush
 
         private bool SettleZombieModeExtractionCashShell()
         {
+            if (!IsCoopZombieLocalAssetCurrent()) return false;
             if (runState.PurificationPoints <= 0)
             {
                 return true;
@@ -369,7 +393,7 @@ namespace BossRush
                     yield break;
                 }
 
-                if (!IsPlayerInsideZombieModeExtractionArea(area))
+                if (!CoopZombieAllInsideExtraction(area))
                 {
                     runState.ExtractionChanneling = false;
                     TryReleaseZombieModeExtractionCountdownUi();
@@ -432,6 +456,7 @@ namespace BossRush
                 return;
             }
 
+            if (BossRushCoop.IsConnected) result.CountDownArea.onCountDownSucceed.RemoveAllListeners();
             ZombieModeExtractionController controller = result.GameObject.GetComponent<ZombieModeExtractionController>();
             if (controller == null)
             {
@@ -675,7 +700,7 @@ namespace BossRush
                 ResetZombieModeSafeZoneForReplacement(runId, clearBoundServices);
             }
 
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = coopZombieCommandPlayer ?? GetCoopZombieCombatTarget(runState.ActiveSafeZoneCenter);
             Vector3 position = player != null ? player.transform.position : Vector3.zero;
             position = ValidateZombieModeSafeZonePosition(position);
             // 共享 disk mesh 替代 CreatePrimitive(Cylinder)（审查 §3.3）。

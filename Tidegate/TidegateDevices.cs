@@ -38,6 +38,7 @@ namespace BossRush
         private float boatAt = -1f, reinforceAt = -1f;
         private Transform beam;
         private Light beamLight;
+        internal Action<int> RemoteUse;
 
         internal int ValveCount { get { return valves.Length; } }
         internal int OpenValves { get { int open = 0; foreach (bool v in valves) if (v) open++; return open; } }
@@ -61,13 +62,13 @@ namespace BossRush
                 int index = i;
                 Add(world.Valves[i], "Valve" + i, new Vector3(0f, 0.4f, 0f), ValveSeconds,
                     delegate { return ValveLabel(index); },
-                    delegate { return !valves[index]; }, delegate { TurnValve(index); },
+                    delegate { return !valves[index]; }, delegate { UseDevice(index); },
                     index == TideGaugeValve ? BossRushItemIds.TidegateHandwheel : 0);
             }
             if (world.Lighthouse != null)
                 Add(world.Lighthouse, "Lighthouse", new Vector3(0f, 0.4f, 0f), LighthouseSeconds,
                     delegate { return L10n.T("点灯叫船（会惊动守卫）", "Signal the boat (alerts guards)"); },
-                    delegate { return !lighthouseLit; }, LightLighthouse);
+                    delegate { return !lighthouseLit; }, delegate { UseDevice(-1); });
             Transform ferry;
             if (extraction != null && world.Exits.TryGetValue("ferry", out ferry))
                 Add(ferry, "FerryLine", new Vector3(0f, 0.4f, 0f), 0.5f,
@@ -129,11 +130,51 @@ namespace BossRush
             if (device == null) Debug.LogWarning(TidegateRaidScene.LogTag + " 机关交互点创建失败：" + id);
         }
 
-        private void TurnValve(int index)
+        private void UseDevice(int index)
+        {
+            if (BossRushCoop.IsClient && RemoteUse != null) { RemoteUse(index); return; }
+            if (index == -1) LightLighthouse();
+            else TurnValve(index);
+        }
+
+        internal bool TryUseRemote(int index, CharacterMainControl requester)
+        {
+            if (index == TideGaugeValve || !CanUseRemote(index, requester)) return false;
+            if (index == -1)
+            {
+                LightLighthouse();
+                return true;
+            }
+            TurnValve(index);
+            return valves[index];
+        }
+
+        internal bool CanUseRemote(int index, CharacterMainControl requester)
+        {
+            if (!BossRushCoop.IsHost || disposed || requester == null || index < -1 || index >= valves.Length) return false;
+            Transform anchor = index == -1 ? world.Lighthouse : world.Valves[index];
+            return anchor != null && (requester.transform.position - anchor.position).sqrMagnitude <= 9f
+                && (index == -1 ? !lighthouseLit : !valves[index]);
+        }
+
+        internal bool WheelReserved { get; set; }
+
+        internal static bool NeedsHandwheel(int index) { return index == TideGaugeValve; }
+        internal static int HandwheelIndex { get { return TideGaugeValve; } }
+
+        internal bool TryApplyPaidWheel(int index)
+        {
+            if (!BossRushCoop.IsHost || disposed || !WheelReserved || index != TideGaugeValve || index >= valves.Length || valves[index]) return false;
+            TurnValve(index, true);
+            return valves[index];
+        }
+
+        private void TurnValve(int index, bool wheelReserved = false)
         {
             if (disposed || valves[index] || fittingHandwheel) return;
             TidegateInventory.Reservation handwheel = null;
-            if (index == TideGaugeValve)
+            if (index == TideGaugeValve && WheelReserved && !wheelReserved) return;
+            if (index == TideGaugeValve && !wheelReserved)
             {
                 // 潮位站的手轮被拆走了：身上得带着阀门手轮（挖沙船船舱储物柜），装上就留在阀门上。
                 // Dev 演练的旁路不读、也不消耗背包里的手轮（正式构建 DevBypassHandwheel 恒为 false，照常找手轮）。
@@ -236,6 +277,7 @@ namespace BossRush
         {
             if (disposed) return;
             if (beam != null) beam.Rotate(0f, BeamSpeed * Time.deltaTime, 0f, Space.World);
+            if (!BossRushCoop.HasWorldAuthority) return;
             if (reinforceAt > 0f && Time.time >= reinforceAt)
             {
                 reinforceAt = -1f;
@@ -249,6 +291,31 @@ namespace BossRush
                 Transform jetty;
                 if (sounds != null && world.Exits.TryGetValue("lh", out jetty)) sounds.Play(TidegateCue.Horn, jetty.position);
                 announce(L10n.T("船到灯塔码头了，可以从那边撤。", "The boat is at the lighthouse jetty. You can leave from there."), false);
+            }
+        }
+
+        internal int CoopFlags()
+        {
+            int flags = (lighthouseLit ? 1 : 0) | (boatArrived ? 2 : 0);
+            for (int i = 0; i < valves.Length && i < 28; i++) if (valves[i]) flags |= 4 << i;
+            return flags;
+        }
+
+        internal void ApplyCoopFlags(int flags)
+        {
+            for (int i = 0; i < valves.Length && i < 28; i++) valves[i] = (flags & (4 << i)) != 0;
+            if (!lighthouseLit && (flags & 1) != 0)
+            {
+                lighthouseLit = true;
+                LightBeam();
+                if (sounds != null && world.Lighthouse != null) sounds.Play(TidegateCue.Lighthouse, world.Lighthouse.position);
+            }
+            if (!boatArrived && (flags & 2) != 0)
+            {
+                boatArrived = true;
+                if (extraction != null) extraction.SetLighthouseBoat(true);
+                Transform jetty;
+                if (sounds != null && world.Exits.TryGetValue("lh", out jetty)) sounds.Play(TidegateCue.Horn, jetty.position);
             }
         }
 

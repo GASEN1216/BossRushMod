@@ -427,7 +427,7 @@ namespace BossRush
         internal static int IslandStapleFor(SkyIslandLootTier tier, double choice, double roll, out int count) { count = 0; return 0; }
     }
     internal static class SkyIslandBossRules { internal static double HunterIslandExtraRoll(double roll, int pieces) { return roll; } }
-    internal static class SkyIslandBossGearWorn { internal static int RootweavePieces { get { return 0; } } }
+    internal static class SkyIslandBossGearWorn { internal static int WorldRootweavePieces { get { return RootweavePieces; } } internal static int RootweavePieces { get { return 0; } } }
 }
 
 namespace BossRush
@@ -459,5 +459,16 @@ namespace BossRush
             Notified++;
             LastCap = qualityCap;
         }
+    }
+}
+namespace BossRush
+{
+    internal static class BossRushCoop
+    {
+        internal static bool IsConnected { get { return false; } }
+        internal static bool IsClient { get { return false; } }
+        internal static bool HasWorldAuthority { get { return true; } }
+        internal static CharacterMainControl GetCombatTarget(UnityEngine.Vector3 at) { return CharacterMainControl.Main; }
+        internal static void RegisterWorldLoot(InteractableLootbox box) {}
     }
 }

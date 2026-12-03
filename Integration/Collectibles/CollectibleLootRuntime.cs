@@ -22,7 +22,7 @@ using UnityEngine;
 
 namespace BossRush
 {
-    internal sealed class CollectibleLootRuntime : IDisposable
+    internal sealed partial class CollectibleLootRuntime : IDisposable
     {
         private static CollectibleLootRuntime current;
 
@@ -39,6 +39,7 @@ namespace BossRush
         {
             owner = host;
             current = this;
+            openSubscription = BossRushCoop.Register("collectibles.open", OnRemoteOpen);
             if (!subscribed)
             {
                 InteractableLootbox.OnStartLoot += OnStartLoot;
@@ -53,6 +54,7 @@ namespace BossRush
                 InteractableLootbox.OnStartLoot -= OnStartLoot;
                 subscribed = false;
             }
+            if (openSubscription != null) openSubscription.Dispose();
             ledger.Reset();
             raidOwner = null;
             if (current == this) current = null;
@@ -92,6 +94,7 @@ namespace BossRush
                 if (inventory == null || inventory.transform.parent != InteractableLootbox.LootBoxInventoriesParent) return;
                 CollectibleBoxTier tier;
                 if (!CollectibleTuning.TryResolveOfficialBoxTier(inventory.DisplayNameKey, out tier)) return;
+                if (BossRushCoop.IsClient) { ReportOpen(box, false); return; }
                 CollectibleSeries series;
                 CollectibleSeries? local = CollectibleTuning.TryResolveOfficialSeries(ReadMainSceneId(), out series)
                     ? series : (CollectibleSeries?)null;
@@ -129,6 +132,11 @@ namespace BossRush
             try
             {
                 if (runtime.owner != null && CollectiblesRuntimeModule.OtherModeActive(runtime.owner)) return;
+                if (BossRushCoop.IsClient)
+                {
+                    if (series == CollectibleSeries.SkyIsland) ReportOpen(box, true);
+                    return;
+                }
                 runtime.TryDeliver(box.Inventory, tier, series, qualityCap);
             }
             catch (Exception e)

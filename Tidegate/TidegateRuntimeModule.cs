@@ -17,6 +17,7 @@ namespace BossRush
         private ModBehaviour owner;
         private GameObject raft;
         private TidegateStoryPersistence story;
+        internal static ModRaidCoopTravel CoopTravel { get; private set; }
         private RaidOfficialLighting sunTemplate;
         private bool subscribed, bundleWarned, applicationQuitting, returnLightingPending;
         private float nextAttempt, nextLetterCheck;
@@ -27,6 +28,10 @@ namespace BossRush
         {
             owner = host;
             ModRaidSceneBridge.Register(TidegateRaidScene.Identity);
+            CoopTravel = new ModRaidCoopTravel(TidegateRaidScene.Identity, CanDepart, CanRequestDeparture, null,
+                delegate { return owner != null && owner.GetComponent<TidegateSession>() != null; },
+                delegate { TidegateSession session = owner != null ? owner.GetComponent<TidegateSession>() : null; return session != null && session.CoopTravelActive; },
+                delegate (bool nativeArrival, Action<string, bool> status) { TidegateSession.EnterPrepared(owner, CoopTravel, nativeArrival, status, PrepareRaidLighting); }, Report);
             story = new TidegateStoryPersistence(TidegateNoteBridge.RequestSync);
             TidegateStory.Bind(story);
             TidegateNoteBridge.EnsureRuntime();
@@ -43,6 +48,28 @@ namespace BossRush
         }
 
         private void OnApplicationQuitting() { applicationQuitting = true; }
+
+        private bool CanDepart(out string reason)
+        {
+            if (TidegateSession.CanEnter(owner, out reason))
+            {
+                if (raft != null && TidegateStory.RouteUnlocked) return true;
+                reason = L10n.T("闸伯的竹筏尚未开放", "Old Zha's raft is not available yet");
+            }
+            return false;
+        }
+
+        private bool CanRequestDeparture(CharacterMainControl requester)
+        {
+            Vector3 at = TidegateEntryPoint.Position + Quaternion.Euler(0f, TidegateEntryPoint.Yaw, 0f) * TidegateEntryPoint.InteractLocal;
+            return raft != null && (requester.transform.position - at).sqrMagnitude <= 9f;
+        }
+
+        private void Report(string message, bool error)
+        {
+            if (owner != null) owner.ShowMessage(message);
+            if (error) Debug.LogWarning(TidegateRaidScene.LogTag + " " + message);
+        }
 
         private void OnStartedLoading(SceneLoadingContext context) { ClearEntry(); }
 
@@ -95,6 +122,7 @@ namespace BossRush
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
             if (owner == null) return;
+            if (CoopTravel != null) CoopTravel.Tick();
             TidegateStory.Tick();
             TidegateNoteBridge.Tick();
             TidegateSession active = owner.GetComponent<TidegateSession>();
@@ -173,6 +201,8 @@ namespace BossRush
                 if (session != null) session.Close(!applicationQuitting, applicationQuitting ? "application_quit" : "runtime_shutdown");
             }
             owner = null;
+            if (CoopTravel != null) CoopTravel.Dispose();
+            CoopTravel = null;
             ModRaidSceneBridge.Unregister(TidegateRaidScene.Identity);
             TidegateStory.Bind(null);
             if (story != null) story.Dispose();

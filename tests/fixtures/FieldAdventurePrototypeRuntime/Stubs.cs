@@ -2,6 +2,23 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+namespace BossRush
+{
+    internal static class BossRushCoop
+    {
+        internal static bool IsClient { get { return false; } }
+        internal static bool IsPlayer(UnityEngine.Object character) { return false; }
+    }
+    internal sealed class PrototypeFixtureChannel { internal void Request(string action, int value) { throw new InvalidOperationException(); } }
+    internal sealed partial class DangerousPrototypeRuntimeModule
+    {
+        private readonly PrototypeFixtureChannel coopChannel = new PrototypeFixtureChannel();
+        private bool executingCoopShot;
+        private void ShowBeam(Vector3 from, Vector3 to, bool jet, int bounce) { if (visuals != null) visuals.Beam(from, to, jet, bounce); }
+        private void ShowImpact(Vector3 point, Vector3 normal, int bounce) { if (visuals != null) visuals.Impact(point, normal, bounce); }
+    }
+}
+
 namespace UnityEngine
 {
     public class Object
@@ -150,6 +167,7 @@ public sealed class DamageInfo
 }
 public sealed class Health : Component
 {
+    public CharacterMainControl TryGetCharacter() { return null; }
     public bool IsMainCharacterHealth;
     public float CurrentHealth = 1000f;
     public bool IsDead { get { return CurrentHealth <= 0f; } }

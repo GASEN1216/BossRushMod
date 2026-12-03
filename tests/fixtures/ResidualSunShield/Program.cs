@@ -25,6 +25,7 @@ internal static class Program
             Run("late setup and reentry cannot duplicate subscriptions", LateSetup);
             Run("backpack and base remain inactive without a driver", Inactive);
             Run("stale driver cannot cancel a newly activated guard", StaleDriver);
+            Run("remote final damage and one authenticated host riposte", RemoteBlockAndCharge);
             Run("real death prefix restores official identity before counter and corpse loot", () => DeathPrefixCases.Run(Expect));
             Cleanup();
             Console.WriteLine("ResidualSunShield: " + scenarios + " scenarios / " + assertions + " assertions PASS");
@@ -288,5 +289,67 @@ internal static class Program
         ResidualSunShieldRuntime.OnDriverDestroyed(stale);
         ResidualSunShieldRuntime.Tick(stale);
         Expect(ResidualSunShieldRuntime.HasGuard && ReferenceEquals(current, Driver()), "stale callbacks ignored");
+    }
+
+    private static void RemoteBlockAndCharge()
+    {
+        Start();
+        CharacterMainControl host = player;
+        CharacterMainControl client = Character(Teams.player);
+        client.transform.position = Vector3.zero;
+        client.CharacterItem.Slots.Add(new ItemStatsSystem.Items.Slot
+            { Key = "Totem1", Content = new ItemStatsSystem.Item { TypeID = BossRushItemIds.ResidualSunShield } });
+        CharacterMainControl enemy = Character(Teams.wolf);
+        var receiver = client.gameObject.AddComponent<DamageReceiver>();
+        receiver.health = client.Health;
+        var coop = new ResidualSunShieldCoop();
+        BossRushCoop.IsConnected = BossRushCoop.IsHost = true;
+        BossRushCoop.RunId = "shield-room";
+        BossRushCoop.SceneToken = "shield-scene";
+        BossRushCoop.LocalAssetId = "client-asset";
+        BossRushCoop.Players.Add("guest", new BossRushCoopPlayer
+            { Id = "guest", AssetId = "client-asset", ReadyEpoch = "epoch", Character = client, IsAlive = true });
+        coop.OnAwake(new ModBehaviour());
+        try
+        {
+            CoopLoop.Execute(new CoopGameplayCommand { PlayerId = "guest", Action = "guard", Text = "1:0:1" });
+            var incoming = new DamageInfo(enemy) { damageValue = 40f, damagePoint = Vector3.up, fromWeaponItemID = 7 };
+            ResidualSunShieldCoop.CaptureHit(receiver, incoming);
+            object packet = BossRushCoop.LastSent;
+            Expect(packet != null, "equipped peer's frontal direct hit produces an authenticated fact");
+
+            BossRushCoop.IsHost = false;
+            CharacterMainControl.Main = player = client;
+            ResidualSunShieldRuntime.SetupForScene();
+            Dodge();
+            BossRushCoop.Message(new BossRushCoopMessage { IsFromHost = true, Value = packet });
+            incoming.fromCharacter = null;
+            client.Health.Hurt(incoming);
+            Near(12f, client.Health.Hits[0].finalDamage, "host source restores the client's 70 percent pre-lethal block");
+            Expect(CoopLoop.Request.Action == "block", "a consumed forwarded hit acknowledges its exact block");
+            CoopGameplayCommand blocked = CoopLoop.Request;
+
+            BossRushCoop.IsHost = true;
+            CharacterMainControl.Main = player = host;
+            blocked.PlayerId = "guest";
+            CoopLoop.Execute(new CoopGameplayCommand { PlayerId = "guest", Action = "block", Text = "1:60" });
+            enemy.Health.Hurt(new DamageInfo(client) { damageValue = 25f });
+            Near(25f, enemy.Health.Hits[0].finalDamage, "an exaggerated reply cannot give a small hit maximum charge");
+            CoopLoop.Execute(blocked);
+            enemy.Health.Hurt(new DamageInfo(client) { damageValue = 25f });
+            Near(53f, enemy.Health.Hits[1].finalDamage, "the next authoritative direct hit spends exactly the confirmed block");
+            Expect(CoopLoop.Receipt == "charge:1", "charge consumption is bound to the actual forwarded hit ID");
+            CoopLoop.Execute(blocked);
+            enemy.Health.Hurt(new DamageInfo(client) { damageValue = 25f });
+            Near(25f, enemy.Health.Hits[2].finalDamage, "a replayed block and subsequent hit add no damage");
+        }
+        finally
+        {
+            coop.OnDestroy();
+            BossRushCoop.Players.Clear();
+            BossRushCoop.LastSent = null;
+            BossRushCoop.RunId = BossRushCoop.SceneToken = BossRushCoop.LocalAssetId = null;
+            BossRushCoop.IsConnected = BossRushCoop.IsHost = false;
+        }
     }
 }
