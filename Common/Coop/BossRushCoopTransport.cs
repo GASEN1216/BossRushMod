@@ -37,6 +37,7 @@ namespace BossRush
         private BossRushCoopSceneLoadCompatibility sceneLoadCompatibility;
         private BossRushCoopMapPaymentCompatibility mapPaymentCompatibility;
         private BossRushCoopSceneIdentityBridge sceneIdentityBridge;
+        private BossRushCoopAreaLookup areaLookup;
         internal BossRushCoopSceneIdentity SceneIdentity { get; private set; }
         private readonly List<KeyValuePair<EventInfo, Delegate>> subscriptions = new List<KeyValuePair<EventInfo, Delegate>>();
         private readonly Action<object, byte[]> receive;
@@ -204,6 +205,8 @@ namespace BossRush
                         () => BossRushCoop.RunId, SendSceneIdentityMarker);
                     sceneIdentityBridge.Install();
                 }
+                areaLookup = new BossRushCoopAreaLookup();
+                areaLookup.Install(serviceType.Assembly);
                 return true;
             }
             catch (Exception e)
@@ -569,11 +572,26 @@ namespace BossRush
         internal static object Read(Type type, object target, string name)
         {
             if (type == null) return null;
+            Dictionary<string, Func<object, object>> members;
+            if (!readers.TryGetValue(type, out members)) readers[type] = members = new Dictionary<string, Func<object, object>>(StringComparer.Ordinal);
+            Func<object, object> reader;
+            if (!members.TryGetValue(name, out reader)) members[name] = reader = CompileReader(type, name);
+            return reader(target);
+        }
+        // 各联机模块每帧都查房间与场景状态。按名字重复反射曾让竞技场每帧多花约 30 ms；只缓存读取委托，不缓存值。
+        private static readonly Dictionary<Type, Dictionary<string, Func<object, object>>> readers = new Dictionary<Type, Dictionary<string, Func<object, object>>>();
+        private static Func<object, object> CompileReader(Type type, string name)
+        {
             BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
             PropertyInfo property = type.GetProperty(name, flags);
-            if (property != null && (target != null || property.GetGetMethod().IsStatic)) return property.GetValue(target, null);
-            FieldInfo field = type.GetField(name, flags);
-            return field != null && (target != null || field.IsStatic) ? field.GetValue(target) : null;
+            FieldInfo field = property == null ? type.GetField(name, flags) : null;
+            if (property == null && field == null) return target => null;
+            bool isStatic = property != null ? property.GetGetMethod(true).IsStatic : field.IsStatic;
+            ParameterExpression source = Expression.Parameter(typeof(object), "target");
+            Expression owner = isStatic ? null : Expression.Convert(source, property != null ? property.DeclaringType : field.DeclaringType);
+            Expression value = Expression.Convert(property != null ? Expression.Property(owner, property) : Expression.Field(owner, field), typeof(object));
+            if (!isStatic) value = Expression.Condition(Expression.ReferenceEqual(source, Expression.Constant(null)), Expression.Constant(null), value);
+            return Expression.Lambda<Func<object, object>>(value, source).Compile();
         }
         private static bool Bool(object value) { return value is bool && (bool)value; }
         private static Type FindType(string name)
@@ -585,8 +603,11 @@ namespace BossRush
             }
             return null;
         }
+        private static void ResetStaticCaches() { readers.Clear(); }
         public void Dispose()
         {
+            ResetStaticCaches();
+            if (areaLookup != null) { areaLookup.Dispose(); areaLookup = null; }
             if (mapPaymentCompatibility != null) { mapPaymentCompatibility.Dispose(); mapPaymentCompatibility = null; }
             if (sceneIdentityBridge != null) { sceneIdentityBridge.Dispose(); sceneIdentityBridge = null; }
             SceneIdentity.Dispose();

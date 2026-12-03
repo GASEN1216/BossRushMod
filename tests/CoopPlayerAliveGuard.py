@@ -56,7 +56,7 @@ def main():
     assert binding.index("!transport.SceneIdentity.Matches(sceneToken)") < binding.index("Generation = pendingGeneration;"), "token proof precedes public world generation and cleanup"
     assert "return false;" in binding[binding.index("generationScenePending = false;"):], "binding packet cannot revive remote bodies"
     actual = norm(body(runtime, "private bool HasCurrentSceneCore()"))
-    for token in ("core == null || core.SceneInfo == null || core.IsLoading", "scene.IsValid() && scene.isLoaded && scene.handle == localSceneHandle", "string.Equals(core.SceneInfo.ID, officialSceneId, StringComparison.Ordinal)"):
+    for token in ("string id = BossRushCoopSceneIdentity.SceneId(core);", "id == null || core.IsLoading", "scene.IsValid() && scene.isLoaded && scene.handle == localSceneHandle", "string.Equals(id, officialSceneId, StringComparison.Ordinal)"):
         assert token in actual, "actual loaded Core required: " + token
     bound = norm(body(runtime, "internal bool HasBoundScene"))
     assert "Generation > 0 && !generationScenePending && localSceneHandle == generationSceneHandle && HasCurrentSceneCore()" in bound, "bound Core must still exist and be loaded"

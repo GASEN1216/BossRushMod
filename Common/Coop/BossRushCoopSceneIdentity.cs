@@ -110,18 +110,39 @@ namespace BossRush
             return value != null && ReferenceEquals(value.Service, contextService) && ReferenceEquals(value.Peer, contextPeer);
         }
 
+        private static MultiSceneCore idCore;
+        private static int idHandle;
+        private static string idValue;
+
+        /// <summary>
+        /// 核心对象的官方场景 ID，没有则为 null。官方 SceneInfo 每读一次都线性扫描整张场景表，
+        /// 而各联机模块每帧都问房间场景是否仍绑定；同一核心、同一场景句柄的 ID 不变，只查一次。
+        /// </summary>
+        internal static string SceneId(MultiSceneCore core)
+        {
+            if (core == null) return null;
+            int handle = core.gameObject.scene.handle;
+            if (string.IsNullOrEmpty(idValue) || !ReferenceEquals(core, idCore) || handle != idHandle)
+            {
+                var info = core.SceneInfo;
+                idValue = info != null ? info.ID : null;
+                idCore = core; idHandle = handle;
+            }
+            return idValue;
+        }
+
         private bool Stable(MultiSceneCore core)
         {
-            if (core == null || core.SceneInfo == null || core.IsLoading || SceneLoader.IsSceneLoading) return false;
+            if (string.IsNullOrEmpty(SceneId(core)) || core.IsLoading || SceneLoader.IsSceneLoading) return false;
             Scene scene = core.gameObject.scene;
-            return scene.IsValid() && scene.isLoaded && !string.IsNullOrEmpty(core.SceneInfo.ID);
+            return scene.IsValid() && scene.isLoaded;
         }
 
         private bool CurrentCore()
         {
             return Context() && approved == null && loading == null && Stable(observedCore)
                 && ReferenceEquals(observedCore, MultiSceneCore.Instance) && observedCore.gameObject.scene.handle == observedHandle
-                && observedCore.SceneInfo.ID == observedId;
+                && SceneId(observedCore) == observedId;
         }
 
         internal void ObserveCore(MultiSceneCore core)
@@ -129,7 +150,7 @@ namespace BossRush
             if (!Context()) return;
             if (!Stable(core) || !ReferenceEquals(core, MultiSceneCore.Instance)) return;
             int handle = core.gameObject.scene.handle;
-            string id = core.SceneInfo.ID;
+            string id = SceneId(core);
             if (ReferenceEquals(core, observedCore) && handle == observedHandle && id == observedId
                 && (!host() || everBound || travelSeen || (loadSeen && firstHostLoadScene == null) || string.IsNullOrEmpty(session()))) return;
             bool bootstrapBase = id == "Base" && !string.IsNullOrEmpty(firstHostLoadScene)

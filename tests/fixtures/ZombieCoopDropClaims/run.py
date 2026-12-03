@@ -31,7 +31,7 @@ def main(out):
     if not official.is_dir():
         official = Path('D:/code/ykf/BossRushMod/鸭科夫源码')
     core = official / 'TeamSoda.Duckov.Core'
-    generated = 'using System;using System.Linq;using System.Reflection;using UnityEngine;using UnityEngine.SceneManagement;using ItemStatsSystem;using Random=UnityEngine.Random;using Object=UnityEngine.Object;\n'
+    generated = 'using System;using System.Collections.Generic;using System.Linq;using System.Linq.Expressions;using System.Reflection;using UnityEngine;using UnityEngine.SceneManagement;using ItemStatsSystem;using Random=UnityEngine.Random;using Object=UnityEngine.Object;\n'
     noinline = '[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]'
     generated += 'public partial class CharacterItemControl {' + noinline + member(core / 'CharacterItemControl.cs', 'public bool PickupItem(Item item)') + '}\n'
     generated += 'public partial class CharacterMainControl {' + noinline + member(core / 'CharacterMainControl.cs', 'public bool PickupItem(Item item)') + '}\n'
@@ -50,8 +50,10 @@ def main(out):
                       'internal static IDisposable BeginNetworkItemDropScope()',
                       'internal static void ProtectNetworkDropPickup(',
                       'internal static object CaptureNetworkDrop(', 'internal static bool CompleteNetworkDrop(',
-                      'internal static object Read(', 'private static Type FindType('):
+                      'internal static object Read(', 'private static Func<object, object> CompileReader(', 'private static Type FindType('):
         generated += member(transport, signature) + '\n'
+    # Read caches compiled accessors in this field.
+    generated += next(line for line in transport.read_text(encoding='utf-8-sig').splitlines() if '> readers = new ' in line) + '\n'
     generated += '}}'
     production = fresh / 'OfficialPickup.cs'
     production.write_text(generated, encoding='utf-8')

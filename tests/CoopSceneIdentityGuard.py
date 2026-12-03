@@ -27,7 +27,7 @@ def main():
     transport = clean_source((ROOT / 'Common/Coop/BossRushCoopTransport.cs').read_text(encoding='utf-8-sig'))
     need(body(service, 'private bool CurrentCore()'), ('Context() && approved == null && loading == null && Stable(observedCore)',
         'ReferenceEquals(observedCore, MultiSceneCore.Instance)', 'observedCore.gameObject.scene.handle == observedHandle',
-        'observedCore.SceneInfo.ID == observedId'), 'actual bound Core')
+        'SceneId(observedCore) == observedId'), 'actual bound Core')
     need(body(service, 'internal void ObserveCore(MultiSceneCore core)'), ('!Stable(core)', 'completed.Marker.session != session()',
         'completed.Marker.session == session()', '!ReferenceEquals(core, completed.Source)', 'handle != completed.SourceHandle',
         'id == completed.Marker.sceneId', 'localToken = completed.Marker.token;'), 'actual completion')

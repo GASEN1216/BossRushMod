@@ -515,10 +515,11 @@ namespace BossRush
         private bool HasCurrentSceneCore()
         {
             var core = Duckov.Scenes.MultiSceneCore.Instance;
-            if (core == null || core.SceneInfo == null || core.IsLoading) return false;
+            string id = BossRushCoopSceneIdentity.SceneId(core);
+            if (id == null || core.IsLoading) return false;
             Scene scene = core.gameObject.scene;
             return scene.IsValid() && scene.isLoaded && scene.handle == localSceneHandle
-                && string.Equals(core.SceneInfo.ID, officialSceneId, StringComparison.Ordinal);
+                && string.Equals(id, officialSceneId, StringComparison.Ordinal);
         }
         private void OnNativePlayerSpawned(string nativeId, CharacterMainControl character, bool local)
         {
@@ -663,14 +664,13 @@ namespace BossRush
         private static bool ValidTopic(string topic) { return !string.IsNullOrEmpty(topic) && topic.Length <= 128; }
         private static string CurrentSceneId()
         {
-            var core = Duckov.Scenes.MultiSceneCore.Instance;
-            return core != null && core.SceneInfo != null ? core.SceneInfo.ID : null;
+            return BossRushCoopSceneIdentity.SceneId(Duckov.Scenes.MultiSceneCore.Instance);
         }
         private void RefreshSceneIdentity()
         {
             var core = Duckov.Scenes.MultiSceneCore.Instance;
             transport.SceneIdentity.ObserveCore(core);
-            if (core == null || core.SceneInfo == null) return;
+            if (core == null) return;
             Scene scene = core.gameObject.scene;
             if (!scene.IsValid() || !scene.isLoaded) return;
             string id = CurrentSceneId();

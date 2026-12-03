@@ -170,6 +170,7 @@ echo(Common\Coop\BossRushCoopRuntimeModule.cs
 echo(Common\Coop\BossRushCoopTransport.cs
 echo(Common\Coop\BossRushCoopMapPaymentCompatibility.cs
 echo(Common\Coop\BossRushCoopSceneIdentity.cs
+echo(Common\Coop\BossRushCoopAreaLookup.cs
 echo(Common\Coop\BossRushCoopWorldLoot.cs
 echo(Integration\Coop\BossRushCoopContentRuntimeModule.cs
 echo(Integration\Coop\BossRushCoopFxRuntimeModule.cs

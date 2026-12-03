@@ -1077,6 +1077,8 @@ Boss 音频调用使用 `AcquireBossBgm(bossKey, owner)` / `ReleaseBossBgm(bossK
 - 原生 AI 标识是有符号 int，负数有效，只有 `0` 表示未知；统一经 `GetAiId` / `FindAi`，不得使用 `id > 0` 判断登记成功。
 - 原版 COOP 的客端预测死亡会追加强制击杀上报。仅对玩法 owner 明确登记的 Mod AI，在本机玩家攻击的 `Health.Hurt` 上下文中保留至少 1 点预测生命；命中反馈与原伤害上报继续执行，真实死亡由房主快照落地。上下文须支持嵌套和异常清理，场景更换立即撤销保护，同一 AI ID 换身后重新绑定。
 - Mod 世界实体的出生角色和原房间保留在实体 marker。停止原生网络后门面恢复单机判据，不代表存量客端复制体或旧房主实体取得单机/新房间的世界伤害资格。实体入口用 `HasEntityAuthority` 校验，预测 owner 清理不擦出生归属；新建单机和新房间实体沿原玩法执行。
+- 副机的小地图区域查询由 `BossRushCoopAreaLookup` 缓存落空的名字，Harmony 目标是 `AISyncService.NativeAreaPrefabs(string)`。不要改挂 `ResolveCharacterPreset`：它还负责生成敌人和换外观，预设可能稍后才加载。
+- 联机模块每帧查询房间场景状态。取场景 ID 用 `BossRushCoopSceneIdentity.SceneId`，不要在这条路径上直接读官方 `MultiSceneCore.SceneInfo`，它每次都扫描整张场景表。
 - 新可破坏物件使用房主分配的 entity key，通过 `RegisterWorldDestructible` 给双端原生 tag 赋同一非零 uint。不要用 sibling index 或生成顺序推断跨端身份；完成 Awake 后登记，伤害继续走原生可破坏物通道。
 - 世界宝箱由房主填唯一库存，客户端只有可交互外壳，库存内容继续走原生 Loot 同步。个人奖励收据不能同时填入第二份共享掉落。
 - 原生 SceneLoader 投票返回 CompletedTask 不代表换图完成。必须等实际场景、官方关卡初始化、角色和模块自己的到达屏障；同一场景再次加载也必须换代，旧命令不得作用于新一局。

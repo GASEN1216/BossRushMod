@@ -330,3 +330,4 @@ public static class TestClock { public static float Now; public static float Rea
 
 // Dedicated CoopMapPayment fixture executes the full new payment owner and installed vote IL.
 namespace BossRush {internal sealed class BossRushCoopMapPaymentCompatibility : IDisposable {internal BossRushCoopMapPaymentCompatibility(Type native,Func<bool> live,Func<bool> host,Func<object> service){} internal void Install(){} public void Dispose(){} }}
+namespace BossRush {internal sealed class BossRushCoopAreaLookup : IDisposable {internal void Install(System.Reflection.Assembly native){} public void Dispose(){} }}
