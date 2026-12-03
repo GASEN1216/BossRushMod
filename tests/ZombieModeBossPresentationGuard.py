@@ -24,6 +24,8 @@ def body(text, signature):
 def main():
     boss = source("ZombieMode/ZombieModeRuntimeModule_BossController.cs")
     look = source("ZombieMode/ZombieModeBossVisuals.cs")
+    gear = source("ZombieMode/ZombieModeBossGear.cs")
+    ground = source("ZombieMode/ZombieModeBossZoneArt.cs")
     damage = source("ZombieMode/ZombieModeDamageRuntime.cs")
     wave = source("ZombieMode/ZombieModeRuntimeModule_WaveController.cs")
     patch = source("Patches/Combat/BossLethalHealthProtectionPatch.cs")
@@ -32,10 +34,19 @@ def main():
     attach = body(look, "internal static void Attach(")
     assert "Transform modelRoot = instance.Character.modelRoot;" in attach
     assert "root.transform.SetParent(modelRoot != null ? modelRoot : instance.Character.transform, false);" in attach, "boss silhouette must follow official facing root"
-    silhouette = body(look, "private static void BuildSilhouette(")
+    # 每只 Boss 的轮廓是实物部件：代码要的每一件都得在建模脚本里，否则整套外观抛错、Boss 退回普通丧尸。
+    script = (ROOT / "tools/zombie_boss_gear.py").read_text(encoding="utf-8")
+    parts = set(re.findall(r"'([a-z_]+)': \('", script[script.index("GEAR = {"):].split("# ---", 1)[0]))
+    kits = dict(re.findall(r'case ZombieModeBossKind\.(\w+): return "(\w+)";', body(look, "internal static string KitName(")))
+    kits["Corruptor"] = re.search(r'default: return "(\w+)";', body(look, "internal static string KitName(")).group(1)
+    init = body(look, "private void Initialize(")
+    for suffix in ("_body", "_head", "_rhand", "_lhand", "_bud_a", "_bud_b"):
+        assert 'kit + "' + suffix + '"' in init, "boss gear not worn: " + suffix
+    wanted = {kit + suffix for kit in kits.values() for suffix in ("_body", "_head")}
+    wanted |= {"titan_rhand", "titan_lhand", "hunter_rhand", "hunter_lhand", "splitter_bud_a", "splitter_bud_b"}
+    wanted |= set(re.findall(r'"((?:chunk|ward)_\w+|sprout)"', look + gear + ground))
+    assert len(set(kits.values())) == 5 and wanted <= parts, "boss gear missing from the model script: %s" % sorted(wanted - parts)
     for kind in ("Titan", "Hunter", "Splitter", "Shielder", "Corruptor"):
-        case = silhouette.split("case ZombieModeBossKind." + kind + ":", 1)[1].split("break;", 1)[0]
-        assert "Shard(armor, glow, color," in case, kind + " must build a silhouette"
         tick = body(boss, "internal void TickZombieMode" + kind + "State(")
         assert "ZombieModeBossVisuals.Pulse(instance.Marker);" in tick, kind + " skill must signal presentation"
         triggers = re.findall(r"if \(now >= [^\n]+", tick)
@@ -43,7 +54,6 @@ def main():
             if "NextPoisonPathTime" in trigger:
                 continue  # 持续毒径已有地面表现，不重复每段播施法脉冲。
             assert "ZombieModeBossVisuals.Pulse(instance.Marker);" in body(tick, trigger), kind + " missing pulse: " + trigger
-    init = body(look, "private void Initialize(")
     assert "displayPreset = Instantiate(originalPreset);" in init
     assert 'displayPreset.nameKey = "BossRush_ZombieMode_Boss_" + instance.Kind;' in init
     assert "displayPreset.showName = true;" in init, "official health bar must show boss identity"
@@ -67,33 +77,26 @@ def main():
     death = body(look, "internal static void PlayDeath(")
     assert "look.instance.Character.characterPreset = look.displayPreset;" in death and "RestoreOfficialPreset(" not in death, \
         "after official kill count, the corpse must carry the boss display preset for the death reason"
-    # 俯视镜头下的身份：五种纹章各有独立分支，贴图按种类缓存。
-    sigil = body(look, "private static float SigilAlpha(")
-    for kind in ("Titan", "Hunter", "Splitter", "Shielder"):
-        assert "case ZombieModeBossKind." + kind + ":" in sigil, kind + " must paint its own sigil"
-    assert "default:" in sigil, "Corruptor sigil branch"
-    assert "GetSigilTexture(instance.Kind)" in init
-    # LineRenderer 线宽是世界米数、不随 Transform 缩放；低于 0.06 m 在游戏镜头下是 1–2 px 噪点（VB-08）。
-    width = re.search(r"const float CrestLineWidth = ([0-9.]+)f;", look)
-    assert width and float(width.group(1)) >= 0.06, "crest line must be at least 0.06 m wide"
-    assert "main.scalingMode = ParticleSystemScalingMode.Local;" in body(look, "private void CreateSparks("), \
-        "ember sizes are world meters only under Local scaling"
+    # Boss 底子按 Cname_Zombie 取，官方有五种丧尸同名：身子必须统一，官方头盔只藏模型，不动装备槽（护甲值照旧）。
+    assert "ZombieModeBossGear.Body(model, SkinColor(instance.Kind));" in init, "boss body must be normalised"
+    skin = body(gear, "internal static void Body(")
+    for token in ("face.headSetting.headScaleOffset =", "face.wingID =", "face.footID =", "EdgeLightId", "Open(model.RightHandSocket", "Bare(model.HelmatSocket)"):
+        assert token in skin, "boss body: " + token
+    assert ".Unplug" not in gear and ".Slots" not in gear, "boss gear must not touch equipment slots"
+    # 招式地面：先画好再把通用圆盘换掉，画不出来圆盘还在，预警不会消失。
+    dress = body(ground, "internal static void Dress(")
+    assert dress.index("art.Build();") < dress.index("disk.UseArt(art);") < dress.index("catch (Exception"), "telegraph fallback order"
+    for kind in ("Slam", "Lunge", "Rot", "Trail", "Cloud"):
+        assert "ZombieModeBossGround." + kind + "," in boss, "boss skill ground not dressed: " + kind
     tick = body(look, "private void Update()")
     for token in ("owner.ZombieModeCurrentRunId != marker.RunId", "marker.DeathSettled", "marker.RemovedFromRuntime",
-                  "owner.IsZombieModeRuntimePaused()", "if (paused) return;", "sparks.Pause(false)"):
+                  "owner.IsZombieModeRuntimePaused()", "if (paused) return;", "ambience.Pause(false)"):
         assert token in tick, "appearance lifecycle: " + token
     assert "GetComponentsInChildren" not in tick and "new " not in tick, "appearance must not rebuild per frame"
     destroy = body(look, "private void OnDestroy()")
-    for resource in ("armorMesh", "seamMesh", "displayPreset"):
-        assert "Destroy(" + resource + ")" in destroy, "instance resource cleanup: " + resource
-    reset = body(look, "internal static void ResetStaticCaches()")
-    assert "for (int i = 0; i < SigilTextures.Length; i++)" in reset, "sigil reset must visit every cached texture"
-    assert "if (SigilTextures[i] != null) Destroy(SigilTextures[i]);" in reset, "sigil cache must release Unity textures"
-    assert "SigilTextures[i] = null;" in reset, "sigil cache must drop destroyed references"
-    module = source("ZombieMode/ZombieModeRuntimeModule.cs")
-    assert "ZombieModeBossVisuals.ResetStaticCaches();" in body(module, "public override void OnDestroy()"), \
-        "ZombieMode owner must release sigil cache on destroy"
-    assert "Shader.Find" not in look and "new Material(" not in look and "Collider" not in look
+    assert "TakeOff();" in destroy and "Destroy(displayPreset)" in destroy, "instance resource cleanup"
+    for text in (look, gear, ground):
+        assert "Shader.Find" not in text and "new Material(" not in text and "Collider" not in text, "presentation only"
     hunter = body(boss, "internal void TickZombieModeHunterState(")
     assert "boss.transform.position =" not in hunter, "Hunter must not teleport before warning"
     assert "dash.Initialize(runId, boss, player.transform.position," in hunter

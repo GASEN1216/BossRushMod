@@ -13,10 +13,10 @@ namespace BossRush
 {
     internal static class BestiaryActors
     {
-        internal static void Tune(CharacterRandomPreset clone, BestiaryFamily family)
+        internal static void Tune(CharacterRandomPreset clone, BestiaryFamily family, bool storm = false)
         {
             // 官方血条与击杀记录都读 characterPreset.nameKey；只改 GameObject 名字不会改玩家看到的名字。
-            clone.nameKey = family.NameKey;
+            clone.nameKey = storm ? BestiaryLocalization.StormNameKey(family) : family.NameKey;
             clone.showName = true;
             clone.showHealthBar = true;
             clone.isBoss = false;
@@ -42,6 +42,9 @@ namespace BossRush
             }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "定阵营失败 " + family.Id + "：" + e.Message); }
             Dress(character, family);
+            Arm(character, family);
+            BestiaryAppearance.Apply(character.characterModel, family);
+            BestiaryProps.Attach(character, family);
             try
             {
                 if (character.characterModel != null && family.Scale != 1f)
@@ -63,6 +66,19 @@ namespace BossRush
                 try { EnemyOutfitKit.Equip(character, piece.Slot, piece.TypeId); }
                 catch (Exception e) { ModBehaviour.DevLog(BestiaryData.LogPrefix + "[WARNING] 换装失败 " + family.Id + " " + piece.Slot + "：" + e.Message); }
             }
+        }
+
+        private static void Arm(CharacterMainControl character, BestiaryFamily family)
+        {
+            BestiaryWeaponSpec weapon;
+            if (family.Weapon <= 0 || !BestiaryWeaponRules.TryGet(family.Weapon, out weapon)
+                || (weapon.Mod && !BestiaryItems.EnemyWeaponReady(weapon.TypeId))) return;
+            try
+            {
+                EnemyOutfitKit.EquipFixedWeapon(character, weapon.Melee ? "MeleeWeapon" : "PrimaryWeapon",
+                    weapon.TypeId, weapon.OfficialKey, weapon.Ammo, weapon.Mod, weapon.TypeId == BestiaryWeaponRules.Slingshot);
+            }
+            catch (Exception e) { ModBehaviour.DevLog(BestiaryData.LogPrefix + "[WARNING] 固定武器 " + family.Id + "：" + e.Message); }
         }
 
         /// <summary>数据表的阵营名 → 官方 Teams。未知名字按 wolf（与玩家敌对）。</summary>

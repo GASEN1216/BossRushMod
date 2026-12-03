@@ -18,15 +18,15 @@ namespace BossRush
     /// <summary>旧宣纸 / 战报奏折色板（供出征令、冒险家日志、邸报、结算卷轴等共用）。</summary>
     internal static class BossRushInkParchmentColors
     {
-        internal static readonly Color Paper = new Color(0.800f, 0.725f, 0.585f, 0.985f);
-        internal static readonly Color ScorchedPaper = new Color(0.735f, 0.620f, 0.490f, 0.985f);
+        internal static readonly Color Paper = new Color(0.965f, 0.915f, 0.820f, 1f);
+        internal static readonly Color ScorchedPaper = new Color(0.895f, 0.800f, 0.670f, 1f);
         internal static readonly Color Ink = new Color(0.120f, 0.090f, 0.070f, 1f);
         internal static readonly Color InkSoft = new Color(0.300f, 0.240f, 0.185f, 1f);
         internal static readonly Color Cinnabar = new Color(0.560f, 0.130f, 0.100f, 1f);
         internal static readonly Color CinnabarDark = new Color(0.470f, 0.075f, 0.055f, 1f);
         internal static readonly Color Bronze = new Color(0.540f, 0.390f, 0.130f, 1f);
-        internal static readonly Color RodWood = new Color(0.095f, 0.065f, 0.048f, 1f);
-        internal static readonly Color RodCap = new Color(0.560f, 0.430f, 0.180f, 1f);
+        internal static readonly Color RodWood = new Color(0.420f, 0.270f, 0.170f, 1f);
+        internal static readonly Color RodCap = new Color(0.310f, 0.190f, 0.120f, 1f);
         internal static readonly Color Stain = new Color(0.420f, 0.280f, 0.140f, 0.10f);
     }
 
@@ -126,7 +126,7 @@ namespace BossRush
             tmp.text = titleText ?? string.Empty;
             tmp.fontSize = fontSize;
             tmp.fontStyle = FontStyles.Bold;
-            tmp.color = BossRushInkColors.Paper;
+            tmp.color = BossRushUIColors.TextPrimary;
             tmp.alignment = alignment;
             tmp.characterSpacing = IsMostlyLatin(titleText) ? 2f : 4f;
             tmp.enableWordWrapping = false;
@@ -134,7 +134,7 @@ namespace BossRush
             tmp.raycastTarget = false;
             if (addGoldenStroke)
             {
-                AddLeftOrAlignedStroke(tmp, BossRushInkColors.Gold);
+                AddLeftOrAlignedStroke(tmp, BossRushUIColors.Accent);
             }
             return tmp;
         }
@@ -244,7 +244,7 @@ namespace BossRush
                     SegmentUnderlineName,
                     new Vector2(fullWidth, 5f),
                     Vector2.zero,
-                    BossRushInkColors.Gold);
+                    BossRushUIColors.Accent);
                 underline.anchorMin = new Vector2(0.5f, 0f);
                 underline.anchorMax = new Vector2(0.5f, 0f);
                 underline.pivot = new Vector2(0f, 0.5f);
@@ -350,7 +350,7 @@ namespace BossRush
             paperImage.color = scorched ? BossRushInkParchmentColors.ScorchedPaper : BossRushInkParchmentColors.Paper;
             paperImage.raycastTarget = true;
 
-            Image fiber = AddPaperInsetLayer(paper, "Fiber", BossRushInkSkin.GetFiberSprite(), new Color(0.30f, 0.20f, 0.10f, 0.20f), 10f);
+            Image fiber = AddPaperInsetLayer(paper, "Fiber", BossRushInkSkin.GetFiberSprite(), new Color(0.30f, 0.20f, 0.10f, 0.07f), 10f);
             fiber.type = Image.Type.Tiled;
 
             if (addStains)
@@ -359,12 +359,12 @@ namespace BossRush
                 AddPaperStain(paper, new Vector2(size.x * 0.30f, -size.y * 0.28f), Mathf.Min(260f, size.x * 0.45f), -24f);
             }
 
-            Image outerBorder = AddPaperInsetLayer(paper, "Border", BossRushInkSkin.GetFrameSprite(), FadeColor(BossRushInkParchmentColors.Ink, 0.62f), 16f);
+            Image outerBorder = AddPaperInsetLayer(paper, "Border", BossRushInkSkin.GetFrameSprite(), FadeColor(BossRushInkParchmentColors.Ink, 0.30f), 16f);
             outerBorder.type = Image.Type.Sliced;
             outerBorder.fillCenter = false;
             outerBorder.pixelsPerUnitMultiplier = 1.5f;
 
-            Image innerBorder = AddPaperInsetLayer(paper, "BorderInner", BossRushInkSkin.GetFrameSprite(), FadeColor(BossRushInkParchmentColors.Ink, 0.22f), 26f);
+            Image innerBorder = AddPaperInsetLayer(paper, "BorderInner", BossRushInkSkin.GetFrameSprite(), FadeColor(BossRushInkParchmentColors.Ink, 0.12f), 26f);
             innerBorder.type = Image.Type.Sliced;
             innerBorder.fillCenter = false;
             innerBorder.pixelsPerUnitMultiplier = 2.4f;
@@ -461,7 +461,7 @@ namespace BossRush
             wood.color = BossRushInkParchmentColors.RodWood;
             wood.raycastTarget = false;
             BossRushInkSkin.CreateBrushStroke(rod, "Sheen", new Vector2(width - 36f, 3f), new Vector2(0f, 3.5f),
-                FadeColor(BossRushInkColors.Gold, 0.30f));
+                FadeColor(BossRushUIColors.TextOnAccent, 0.22f));
             for (int side = -1; side <= 1; side += 2)
             {
                 GameObject capObj = ZombieModeUIHelper.CreateRect("Cap", rod, new Vector2(0.5f, 0.5f), new Vector2(14f, 28f));

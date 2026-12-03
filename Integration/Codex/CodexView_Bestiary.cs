@@ -127,22 +127,7 @@ namespace BossRush
                 if (BestiaryLedgerRules.Kills(ledger, family.Id) > 0) recorded++;
 
             if (_progressText != null)
-                _progressText.text = L10n.T("已记录 ", "Recorded ") + recorded.ToString() + " / " + total.ToString();
-            if (_progressFill != null)
-            {
-                float ratio = total > 0 ? Mathf.Clamp01((float)recorded / total) : 0f;
-                _progressFill.rectTransform.anchorMax = new Vector2(ratio, 1f);
-                _progressFill.color = ratio >= 1f && total > 0 ? BossRushUIColors.Success : BossRushUIColors.Accent;
-            }
-            // 鸭皇图鉴的里程碑刻度只属于 Boss 页：这里拆掉，不画百兽志没有的里程碑。
-            if (_progressTrack != null)
-            {
-                for (int i = _progressTrack.childCount - 1; i >= 0; i--)
-                {
-                    Transform child = _progressTrack.GetChild(i);
-                    if (child != null && child.name != null && child.name.StartsWith("Tick_", StringComparison.Ordinal)) Destroy(child.gameObject);
-                }
-            }
+                _progressText.text = recorded.ToString() + " / " + total.ToString();
             if (_statusText != null)
             {
                 _statusText.text = BestiaryLedger.HasWriteBarrier || BestiaryLedger.IsStoreFaulted
@@ -206,6 +191,14 @@ namespace BossRush
             BestiaryBiome biome = FindBestiaryBiome(biomeId);
             if (biome == null && string.Equals(biomeId, BestiaryCatalog.SharedBiome, StringComparison.Ordinal)) return CodexBestiaryText.SharedBiomeName(zh);
             return biome == null ? (biomeId ?? "—") : CodexBestiaryText.Pick(zh, biome.NameCN, biome.NameEN);
+        }
+
+        /// <summary>「零号区 · 荒草坡」只取前半截：卡片一行放不下整名。</summary>
+        private static string BestiaryMapName(string biomeId, bool zh)
+        {
+            string name = BestiaryBiomeName(biomeId, zh);
+            int cut = name.IndexOf('·');
+            return cut > 0 ? name.Substring(0, cut).TrimEnd() : name;
         }
 
         private static string BestiaryFamilyName(BestiaryFamily family, bool zh)
@@ -284,18 +277,12 @@ namespace BossRush
         {
             bool zh = L10n.IsChinese;
             int kills = BestiaryLedgerRules.Kills(ledger, family.Id);
-            int storm = BestiaryLedgerRules.StormKills(ledger, family.Id);
             bool locked = kills <= 0;
 
             GameObject card = ZombieModeUIHelper.CreateRect("Beast_" + family.Id, parent, new Vector2(0.5f, 0.5f),
                 new Vector2(CodexTuning.CardWidth, CodexTuning.CardHeight));
             Image background = card.AddComponent<Image>();
-            background.color = locked ? BossRushUIColors.Surface : BossRushUIColors.SurfaceRaised;
-            BossRushUI.ApplyFramedPanelSkin(background, 10, BossRushUISkinPart.Card);
-            Button button = card.AddComponent<Button>();
-            button.targetGraphic = background;
-            ZombieModeUIHelper.ApplyButtonColors(button, background.color,
-                Color.Lerp(background.color, BossRushUIColors.Accent, 0.22f), BossRushUIColors.Disabled);
+            Button button = StyleCard(card, background, locked);
             BestiaryFamily captured = family;
             button.onClick.AddListener(delegate { ShowBestiaryDetail(captured); });
 
@@ -313,32 +300,10 @@ namespace BossRush
 
             if (locked) return card;
 
-            TextMeshProUGUI killsText = ZombieModeUIHelper.CreateText("BeastKills", card.transform,
-                L10n.T("击杀 ", "Kills ") + CodexBestiaryText.KillLine(kills, storm, zh), BodyFontSize,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -183f), new Vector2(-8f, CardTextHeight),
-                TextAlignmentOptions.Center, BossRushUIColors.Accent);
-            killsText.enableAutoSizing = true;
-            killsText.fontSizeMin = NoteFontSize;
-            killsText.fontSizeMax = BodyFontSize;
-            killsText.overflowMode = TextOverflowModes.Ellipsis;
-            killsText.raycastTarget = false;
-
-            TextMeshProUGUI biomeText = ZombieModeUIHelper.CreateText("BeastBiome", card.transform, BestiaryBiomeName(family.Biome, zh), BodyFontSize,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -210f), new Vector2(-8f, CardTextHeight),
-                TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
-            biomeText.enableAutoSizing = true;
-            biomeText.fontSizeMin = NoteFontSize;
-            biomeText.fontSizeMax = BodyFontSize;
-            biomeText.overflowMode = TextOverflowModes.Ellipsis;
-            biomeText.raycastTarget = false;
-
-            RectTransform seal = BossRushInkWidgets.CreateSealBadge(card.transform, L10n.T("已诛", "SLAIN"), 36f,
-                BossRushInkColors.Cinnabar, Vector2.zero, -10f, false);
-            if (seal != null)
-            {
-                seal.anchorMin = seal.anchorMax = new Vector2(1f, 1f);
-                seal.anchoredPosition = new Vector2(-24f, -24f);
-            }
+            // 卡片只写地图名与总数；小地名和岚染那一笔在详情里
+            CreateCardInfo("BeastKills", card.transform, BestiaryMapName(family.Biome, zh)
+                + L10n.T(" · 击杀 ", " · Kills ") + kills.ToString());
+            CreateSlainSeal(card.transform);
             return card;
         }
 
@@ -407,7 +372,7 @@ namespace BossRush
                 if (storm > 0) CreateBestiaryStormPortrait(surface.transform, family.Id, zh);
 
                 BossRushInkWidgets.CreateSealBadge(surface.transform, locked ? L10n.T("未逢", "UNSEEN") : L10n.T("已诛", "SLAIN"), 64f,
-                    locked ? BossRushInkParchmentColors.Bronze : BossRushInkColors.Cinnabar,
+                    locked ? BossRushUIColors.TextSecondary : BossRushUIColors.Accent,
                     new Vector2(DetailPanelWidth * 0.5f - 62f, DetailPanelHeight * 0.5f - 62f), -9f, !locked, surfaceRect, 0.08f,
                     locked ? (Color?)BossRushInkParchmentColors.Paper : null);
 
@@ -421,7 +386,7 @@ namespace BossRush
                 title.overflowMode = TextOverflowModes.Ellipsis;
 
                 RectTransform brush = BossRushInkSkin.CreateBrushStroke(surface.transform, "DetailDivider", new Vector2(DetailPanelWidth - 84f, 6f),
-                    new Vector2(0f, -(DetailPortraitSize + 92f)), locked ? BossRushUIColors.Stroke : BossRushInkColors.Gold);
+                    new Vector2(0f, -(DetailPortraitSize + 92f)), locked ? BossRushUIColors.Stroke : BossRushUIColors.Accent);
                 if (brush != null) brush.anchorMin = brush.anchorMax = new Vector2(0.5f, 1f);
 
                 BestiaryAbility ability = BestiaryAbilityRules.Find(family.Ability);
@@ -580,12 +545,7 @@ namespace BossRush
             GameObject card = ZombieModeUIHelper.CreateRect("Critter_" + critter.Id, parent, new Vector2(0.5f, 0.5f),
                 new Vector2(CodexTuning.CardWidth, CodexTuning.CardHeight));
             Image background = card.AddComponent<Image>();
-            background.color = locked ? BossRushUIColors.Surface : BossRushUIColors.SurfaceRaised;
-            BossRushUI.ApplyFramedPanelSkin(background, 10, BossRushUISkinPart.Card);
-            Button button = card.AddComponent<Button>();
-            button.targetGraphic = background;
-            ZombieModeUIHelper.ApplyButtonColors(button, background.color,
-                Color.Lerp(background.color, BossRushUIColors.Accent, 0.22f), BossRushUIColors.Disabled);
+            Button button = StyleCard(card, background, locked);
             BestiaryCritter captured = critter;
             button.onClick.AddListener(delegate { ShowBestiaryCritterDetail(captured); });
 
@@ -603,25 +563,8 @@ namespace BossRush
 
             if (locked) return card;
 
-            TextMeshProUGUI seenText = ZombieModeUIHelper.CreateText("CritterSeen", card.transform,
-                kills > 0 ? L10n.T("击杀 ", "Kills ") + kills.ToString() : L10n.T("见过", "Seen"), BodyFontSize,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -183f), new Vector2(-8f, CardTextHeight),
-                TextAlignmentOptions.Center, BossRushUIColors.Accent);
-            seenText.enableAutoSizing = true;
-            seenText.fontSizeMin = NoteFontSize;
-            seenText.fontSizeMax = BodyFontSize;
-            seenText.overflowMode = TextOverflowModes.Ellipsis;
-            seenText.raycastTarget = false;
-
-            TextMeshProUGUI biomeText = ZombieModeUIHelper.CreateText("CritterBiome", card.transform,
-                L10n.T("小动物 · ", "Critter · ") + BestiaryBiomeName(critter.Biome, zh), BodyFontSize,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -210f), new Vector2(-8f, CardTextHeight),
-                TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
-            biomeText.enableAutoSizing = true;
-            biomeText.fontSizeMin = NoteFontSize;
-            biomeText.fontSizeMax = BodyFontSize;
-            biomeText.overflowMode = TextOverflowModes.Ellipsis;
-            biomeText.raycastTarget = false;
+            CreateCardInfo("CritterSeen", card.transform, BestiaryMapName(critter.Biome, zh)
+                + (kills > 0 ? L10n.T(" · 击杀 ", " · Kills ") + kills.ToString() : L10n.T(" · 见过", " · Seen")));
             return card;
         }
 
@@ -659,7 +602,7 @@ namespace BossRush
                 CreateBestiaryCritterPortrait(surface.transform, critter.Id, locked, new Vector2(0f, -24f), DetailPortraitSize);
 
                 BossRushInkWidgets.CreateSealBadge(surface.transform, locked ? L10n.T("未逢", "UNSEEN") : L10n.T("见过", "SEEN"), 64f,
-                    BossRushInkParchmentColors.Bronze,
+                    BossRushUIColors.TextSecondary,
                     new Vector2(DetailPanelWidth * 0.5f - 62f, DetailPanelHeight * 0.5f - 62f), -9f, !locked, surfaceRect, 0.08f,
                     locked ? (Color?)BossRushInkParchmentColors.Paper : null);
 
@@ -673,7 +616,7 @@ namespace BossRush
                 title.overflowMode = TextOverflowModes.Ellipsis;
 
                 RectTransform brush = BossRushInkSkin.CreateBrushStroke(surface.transform, "DetailDivider", new Vector2(DetailPanelWidth - 84f, 6f),
-                    new Vector2(0f, -(DetailPortraitSize + 92f)), locked ? BossRushUIColors.Stroke : BossRushInkColors.Gold);
+                    new Vector2(0f, -(DetailPortraitSize + 92f)), locked ? BossRushUIColors.Stroke : BossRushUIColors.Accent);
                 if (brush != null) brush.anchorMin = brush.anchorMax = new Vector2(0.5f, 1f);
 
                 float top = DetailPortraitSize + 116f;

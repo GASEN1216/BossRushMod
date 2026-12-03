@@ -8,7 +8,8 @@ TypeIdLedgerGuard 扫字面量看不到它们。本守卫按源码把整套号�
    （键 = "StormTouched" + 本体键，同序），蓝图后 9 张是岚化蓝图（键以 StormboundBlueprint 开头）；
    类别起点按 材料 → 消耗品 → 装备 → 蓝图 → 旗帜 → 小动物 首尾相接，不留空号。
 3. 全部物品键（= 本地化键去掉 BossRush_Bestiary_）唯一，且不和家族 nameKey、事件 / HUD 键撞（三者同前缀）。
-4. 最大号 = docs/contracts.md §1 台账上限（AGENTS.md §4.3 与它的一致由 TypeIdLedgerGuard 核）；整段不碰保留空洞。
+4. 最大号不超过 docs/contracts.md §1 台账上限（号段冻结后另有单件排在后面，如 500448 弹弓，由 TypeIdLedgerGuard 按字面量核；
+   AGENTS.md §4.3 与它的一致也由 TypeIdLedgerGuard 核）；整段不碰保留空洞。
 5. 不与源码里别的 500xxx 字面量撞号（按编译清单扫，剥注释）。
 6. 消耗品、小动物物品的具名常量按表序 0、1、2… 偏移，常量名与键表同名。
 7. 旗帜：家族 id 唯一；数据表 Assets/Data/Bestiary.json 里的每个家族都有一面；按群系成段排（段内：本群系家族、
@@ -154,8 +155,8 @@ def main():
         if not m:
             err("docs/contracts.md §1 找不到登记范围")
         else:
-            if int(m.group(2)) != last:
-                err("百兽志最大号 %d 与台账上限 %s 不一致（P0 写常量的同一次提交改台账三处）" % (last, m.group(2)))
+            if int(m.group(2)) < last:
+                err("百兽志最大号 %d 超出台账上限 %s（加号的同一次提交改台账三处）" % (last, m.group(2)))
             holes = {int(h) for line in sec.splitlines() if "空洞" in line for h in re.findall(r"`(500\d{3})`", line)}
             hit = sorted(h for h in holes if first <= h <= last)
             if hit:

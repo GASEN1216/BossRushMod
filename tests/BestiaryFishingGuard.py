@@ -10,7 +10,7 @@
 2. 第 3 档官方原样：BeforeOfficialSpawn 判档后 `if (!BestiaryFishingRules.SkipsOfficialSpawn(tier)) return true;`，
    在它之前只清上一竿、记计数（不建这一竿）；唯一的 `return false;` 在建好这一竿之后。
    赤月夜两个输入只读 P8 的只读口：`raid != null && BestiaryRedMoon.Active` 与 `BestiaryRedMoon.FamilyFor(raid.Biome.Id)`；
-   判档只调生产 Decide，掷点 `UnityEngine.Random.value`，Dev 覆盖 DevRedMoonRoll 只在 #if BOSSRUSH_DEV 里；
+   判档先过普通出击和钓点场景门；赤月夜普通鱼饵独立掷点，官方随机序列照旧，Dev 覆盖只在 #if BOSSRUSH_DEV 里；
    第 2 档刷怪只经 `raid.TrySpawnFished`（同一个 Spawn、上限照旧），保留后经回调结算，没刷成不扣饵。
 3. 扣饵只在刷成功后：鱼饵只在 Consume 里动（StackCount 减、DestroyTree），Consume 只在 Finish 里按
    BestiaryFishingRules.BaitToConsume(c.Tier, c.Bit, spawned) 调一次；收竿（PlayerCancelled）、动作被打断、空竿（Fizzle）
@@ -23,6 +23,9 @@
    ChampionMapHealth、标成 P10 地图版（MarkMapVersion，星阙走统一结算与每日上限）再回满；击杀只经 BestiaryLedger.CollectKill
    （KillIdOf 认出这只，和家族同一套过滤：主角亲手打倒），OnDown 不自己记；不订死亡事件；征程只读 GetState，不写征程。
    Dev 覆盖 DevForceCampaignBeaten 的声明与赋值只在 #if BOSSRUSH_DEV 里。
+   岸上落点（2026-12-01）：冠军之影与赤月夜家族共用 BestiaryMapChampion.TryRiseAt，候选只取 BestiaryFishingRules.RiseCandidate
+   （高度取主角脚下；落钩点在水面，农场镇比岸低约 3.5 m，按水面高度吸导航面超出 2 m 高差、全部落空）；
+   TrySpawnFished 不再按落钩点直接吸附。候选几何由执行回归 BestiaryRules（FishingTests.cs）实跑。
 6. 冠菌蚓：Bestiary/ 里唯一一处 SetHiddenMember 在 BestiaryCrownwormPickup.Bind，写 "interactTime" 后读回 InteractTime 核对；
    出没只经 BestiaryCritterRules.CrownwormRolls（岚潮外溢、农场镇、夜里、掷骰），坐标取 CrownwormX/Y/Z；打死不掉东西
    （冠菌蚓文件里没有 BestiaryDrops）。
@@ -45,6 +48,7 @@ from compile_list import read_compile_sources  # noqa: E402
 PATCHES = "Bestiary/Fishing/BestiaryFishingPatches.cs"
 FISHING = "Bestiary/Fishing/BestiaryFishing.cs"
 CHAMPION = "Bestiary/Fishing/BestiaryMapChampion.cs"
+EVENTS = "Bestiary/Events/BestiaryRaidEvents.cs"
 RULES = "Bestiary/Fishing/BestiaryFishingRules.cs"
 CRITTERS = "Bestiary/Critters/BestiaryCritters.cs"
 CROWNWORM = "Bestiary/Critters/BestiaryCrownworm.cs"
@@ -52,7 +56,7 @@ FACTORY = "Integration/SandstormChampion/SandstormChampionBoss.cs"
 CONTROLLER = "Integration/SandstormChampion/SandstormChampionAbilityController.cs"
 FINAL = "Campaign/CampaignFinalBoss.cs"
 POOL = "Integration/SandstormChampion/SandstormChampionPoolAdapter.cs"
-REQUIRED = (PATCHES, FISHING, CHAMPION, RULES, CRITTERS, CROWNWORM, FACTORY, CONTROLLER, FINAL, POOL)
+REQUIRED = (PATCHES, FISHING, CHAMPION, RULES, CRITTERS, CROWNWORM, FACTORY, CONTROLLER, FINAL, POOL, EVENTS)
 RAW_KEEP = (FISHING, CHAMPION)
 
 SPAWN_PREFIX = ("BestiaryRuntimeModule module = BestiaryRuntimeModule.Current; if (module == null || __instance == null) return true; "
@@ -178,17 +182,23 @@ def check(texts, raws):
         miss = in_order(before, ["cast = null;", gate, "cast = new Cast", "Rewritten++;", "return false;"])
         if miss:
             err("2 BeforeOfficialSpawn 顺序不对（清上一竿 → 放行第 3 档 → 建这一竿 → 返回 false），缺: " + miss)
-    if "BestiaryFishingRules.Decide(crownworm, farmSpot, championReady, redMoon, redMoonFamily, roll)" not in before \
-            or "double roll = UnityEngine.Random.value;" not in before:
-        err("2 判档只许调生产 BestiaryFishingRules.Decide，掷点取 UnityEngine.Random.value")
-    if not re.search(r"#if BOSSRUSH_DEV\s*\n\s*if \(DevRedMoonRoll >= 0\.0\) roll = DevRedMoonRoll;\s*\n#endif", raws.get(FISHING, "")):
+    raid_gate = "if (owner == null || action == null || bait == null || module == null || !module.OfficialRaidNow() || (activeSubScene.HasValue && action.gameObject.scene.handle != activeSubScene.Value.handle)) { LastTier = BestiaryFishingTier.Official; return true; }"
+    roll_gate = "double roll = !crownworm && !string.IsNullOrEmpty(redMoonFamily) ? RollRedMoon() : 1.0;"
+    decide = "BestiaryFishingRules.Decide(crownworm, farmSpot, championReady, redMoon, redMoonFamily, roll)"
+    miss = in_order(before, [raid_gate, roll_gate, decide])
+    if miss:
+        err("2 判档必须先确认是当前场景的普通出击钓点，且只对赤月夜普通鱼饵掷点，缺: " + miss)
+    roll_body = compact(body_after(fishing, r"private\s+double\s+RollRedMoon\s*\("))
+    if "return redMoonRandom.NextDouble();" not in roll_body or "UnityEngine.Random" in fishing:
+        err("2 赤月夜钓鱼必须用独立的随机序列，不改变官方出鱼的随机状态")
+    if not re.search(r"#if BOSSRUSH_DEV\s*\n\s*if \(DevRedMoonRoll >= 0\.0\) return DevRedMoonRoll;\s*\n#endif", raws.get(FISHING, "")):
         err("2 判档掷点的 Dev 覆盖只许在 #if BOSSRUSH_DEV 里")
     if "bool redMoon = raid != null && BestiaryRedMoon.Active;" not in before \
             or "string redMoonFamily = redMoon ? BestiaryRedMoon.FamilyFor(raid.Biome.Id) : null;" not in before:
         err("2 赤月夜两个输入只读 P8 的 BestiaryRedMoon.Active / FamilyFor(本趟群系)")
     if "BestiaryFishingRules.ChampionUnlocked(StormSurgeState.AfterFlip, BestiaryMapChampion.CampaignBeaten())" not in before:
         err("2 冠军之影前提只许读 StormSurgeState.AfterFlip 与 BestiaryMapChampion.CampaignBeaten()")
-    if "Level = level, Player = player, Slot = SavesSystem.CurrentSlot," not in before:
+    if "Level = LevelManager.Instance, Player = CharacterMainControl.Main, Slot = SavesSystem.CurrentSlot," not in before:
         err("2 落钩时保存这一竿的关卡、玩家与槽位")
 
     # ---- 3. 扣饵只在刷成功后 ----
@@ -274,6 +284,18 @@ def check(texts, raws):
                                 "if (!isCurrent()) throw new OperationCanceledException(\"cast_gone\");", "stillRequested = null;", "boss = created;"])
     if miss:
         err("5 冠军之影的工厂检查及实际留场都须绑定有效的竿，缺: " + miss)
+    rise = compact(body_after(champion, r"internal\s+static\s+bool\s+TryRiseAt\s*\(\s*Vector3\s+bobber\s*,\s*Vector3\s+player\s*,\s*float\s+lift"))
+    miss = in_order(rise, ["for (int k = 0; k < BestiaryFishingRules.RiseTries; k++)",
+                           "BestiaryFishingRules.RiseCandidate(bobber.x, bobber.z, player.x, player.y, player.z, k, out x, out y, out z);",
+                           "SpawnPositionHelper.TryResolveReachableFrom(new Vector3(x, y, z), player, 3f, lift, out resolved)"])
+    if miss:
+        err("5 岸上落点的候选只许取 BestiaryFishingRules.RiseCandidate（高度取主角脚下，不按水面上的落钩点吸附），缺: " + miss)
+    if "if (!TryRiseAt(bobber, player, 0.15f, out position)) throw new InvalidOperationException(\"no_ground_by_the_water\");" not in map_spawn:
+        err("5 冠军之影的落点要经 TryRiseAt")
+    fished = compact(body_after(texts[EVENTS], r"internal\s+bool\s+TrySpawnFished\s*\("))
+    if "if (!BestiaryMapChampion.TryRiseAt(bobber, playerAt, 0f, out position)) { lastBlock = BestiarySpawnBlock.NoPoint; return false; }" not in fished \
+            or "TryResolveReachableFrom(bobber" in fished:
+        err("5 赤月夜家族的落点要和冠军之影共用 TryRiseAt，不按落钩点直接吸附")
     if not re.search(r"SpawnAsync\s*\(\s*ModBehaviour\s+owner\s*,\s*Vector3\s+position\s*,\s*Func<bool>\s+isCurrent\s*,\s*"
                      r"bool\s+deferActivationUntilNextFrame\s*=\s*false\s*,\s*Scene\s+ownerScene\s*=\s*default\(Scene\)\s*,\s*"
                      r"Vector3\?\s+arenaCenter\s*=\s*null\s*,\s*float\s+enrageRadius\s*=\s*0f\s*\)", factory):
@@ -350,6 +372,13 @@ def check(texts, raws):
         err("6 冠菌蚓出没点要取写死的 CrownwormX/Y/Z")
     if "BestiaryDrops" in crownworm:
         err("6 冠菌蚓打死不掉东西（文件里不许出现 BestiaryDrops）")
+    capture = compact(body_after(crownworm, r"private\s+Item\s+DeliverPickup\s*\("))
+    if in_order(capture, ["ItemUtilities.SendToPlayerCharacterInventory(item, true);", "if (item.InInventory != pack) item.Drop(player, true);",
+                          "(item.InInventory != pack && GroundPickup(item) == null)", "return null;", "Pickups++;", "done = true;", "return item;"]):
+        err("6 冠菌蚓须核实这次的物品归背包或有活的官方拾取体，再结束交互")
+    ground = compact(body_after(crownworm, r"internal\s+static\s+InteractablePickup\s+GroundPickup\s*\("))
+    if in_order(ground, ["item.InInventory != null || item.PluggedIntoSlot != null", "agent.Item != item", "ground.isActiveAndEnabled"]):
+        err("6 冠菌蚓的地面收据必须来自本次独立物品的有效拾取体")
 
     # ---- 7. 小动物 ----
     drops = [rel for rel, src in bestiary.items() for _ in re.finditer(r"\bBestiaryDrops\.OnCritterDown\s*\(", src)]
@@ -399,8 +428,13 @@ PROBES = [
     ("被别的竿用光的饵又能结算", FISHING, "&& (!bait.Stackable || bait.StackCount > 0)", ""),
     ("冠军之影留场时不核鱼饵与竿", CHAMPION, "&& (stillRequested == null || stillRequested());", ";"),
     ("冠军之影留场后仍要求原竿待结算", CHAMPION, "stillRequested = null;", ""),
-    ("掷点 Dev 覆盖漏进正式", "raw:" + FISHING, "#if BOSSRUSH_DEV\n            if (DevRedMoonRoll >= 0.0) roll = DevRedMoonRoll;\n#endif",
-     "            if (DevRedMoonRoll >= 0.0) roll = DevRedMoonRoll;"),
+    ("掷点 Dev 覆盖漏进正式", "raw:" + FISHING, "#if BOSSRUSH_DEV\n            if (DevRedMoonRoll >= 0.0) return DevRedMoonRoll;\n#endif",
+     "            if (DevRedMoonRoll >= 0.0) return DevRedMoonRoll;"),
+    ("未确认普通出击就判档", FISHING, "!module.OfficialRaidNow()", "false"),
+    ("无饵也判档", FISHING, "action == null || bait == null ||", "action == null ||"),
+    ("落钩钓点不核对场景", FISHING, "action.gameObject.scene.handle != activeSubScene.Value.handle", "false"),
+    ("所有竿都掷点", FISHING, "!crownworm && !string.IsNullOrEmpty(redMoonFamily) ? RollRedMoon() : 1.0", "RollRedMoon()"),
+    ("掷点仍扰动官方随机序列", FISHING, "return redMoonRandom.NextDouble();", "return UnityEngine.Random.value;"),
     ("空竿也扣饵", FISHING, "Fizzles++;", "Fizzles++; Consume(c.Bait, 1);"),
     ("收竿也结算", FISHING, "Cancelled++;\n                    LastOutcome = \"cancelled\";", "Cancelled++; Finish(c, true);\n                    LastOutcome = \"cancelled\";"),
     ("扣饵不看刷没刷成", FISHING, "BaitToConsume(c.Tier, c.Bit, spawned)", "BaitToConsume(c.Tier, c.Bit, true)"),
@@ -418,10 +452,16 @@ PROBES = [
     ("征程也不备星阙", FACTORY, "if (!map)", "if (map || !map)"),
     ("暴怒圈征程也换值", CONTROLLER, "float outer = _enrageRadius > 0f ? _enrageRadius : SandstormChampionConfig.ArenaRadius;",
      "float outer = _enrageRadius;"),
+    ("岸上候选按水面高度", CHAMPION, "RiseCandidate(bobber.x, bobber.z, player.x, player.y, player.z, k, out x, out y, out z);",
+     "RiseCandidate(bobber.x, bobber.z, player.x, bobber.y, player.z, k, out x, out y, out z);"),
+    ("赤月夜家族按落钩点直接吸附", EVENTS, "if (!BestiaryMapChampion.TryRiseAt(bobber, playerAt, 0f, out position))",
+     "if (!SpawnPositionHelper.TryResolveReachableFrom(bobber, playerAt, 6f, 0f, out position))"),
     ("地图版没去 Boss 倍率", CHAMPION, "hp.RemoveAllModifiersFromSource(typeof(BossStatScaling));", ""),
     ("百兽志写了征程", CHAMPION, "Downed++;", "Downed++; CampaignProgressService.MarkCompleted(CampaignFinalChapter);"),
     ("冠菌蚓不看岚潮", CRITTERS, "CrownwormRolls(StormSurgeState.AfterFlip,", "CrownwormRolls(true,"),
     ("冠菌蚓打死也掉东西", CROWNWORM, "Kills++;", "Kills++; BestiaryDrops.OnCritterDown(at, false);"),
+    ("地面没有交付仍结束交互", CROWNWORM, "(item.InInventory != pack && GroundPickup(item) == null)", "false"),
+    ("接受其它物品的拾取体", CROWNWORM, "agent == null || agent.Item != item", "agent == null"),
     ("读条写了不读回", CROWNWORM, "if (Mathf.Abs(InteractTime - seconds) > 0.01f)", "if (false)"),
     ("小动物缺模型拿别的顶", CRITTERS, "return null;\n            }\n            var c = new Critter",
      "template = null;\n            }\n            var c = new Critter"),

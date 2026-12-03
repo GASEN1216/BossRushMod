@@ -21,6 +21,8 @@ class Program
         Reset(); ItemUtilities.ForceBuffer = true; Check(SkyIslandItems.TryGiveWithReceipt(BossRushItemIds.SkyIslandHomecomingBadge, false, () => true, null, out buffered) && buffered, "full backpack fallback reports actual buffer receipt");
         Reset(); ItemUtilities.ThrowAfterBuffer = true; Check(SkyIslandItems.TryGiveWithReceipt(BossRushItemIds.SkyIslandHomecomingBadge, true, () => true, null, out buffered) && buffered, "notification failure preserves actual buffer receipt");
         Reset(); InventoryRegression.Run(Check);
+        Reset(); SettlementCases.Run(Check);
+        Reset(); DecemberRewards.Run(Check);
         Console.WriteLine("checks=" + checks);
     }
 }

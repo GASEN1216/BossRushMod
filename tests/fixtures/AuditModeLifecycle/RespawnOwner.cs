@@ -7,7 +7,7 @@ namespace BossRush {
  public class EnemySpawnContext {}
  public class EnemySpawnCoreResult {public bool success; public string failureReason="controlled failure";}
  public class ModeEFSpawnProfiler {public ModeEFSpawnProfiler(string a,string b){}public void Mark(string s){}public void Complete(string s){}}
- public class ModeFState {public int RuntimeSessionToken;}
+ public class ModeFState {public int RuntimeSessionToken; public readonly System.Collections.Generic.List<object> ActiveBosses=new System.Collections.Generic.List<object>();}
  public class ModBehaviour {
   public TaskCompletionSource<EnemySpawnCoreResult> Pending;
   internal static void DevLog(string s){}
@@ -15,6 +15,7 @@ namespace BossRush {
   internal Task<EnemySpawnCoreResult> SpawnEnemyCoreInternalAsync(EnemyPresetInfo p,UnityEngine.Vector3 pos,bool a,Func<bool> valid,int n,bool skipDragonDescendant,bool skipDragonKing,bool deferActivationUntilNextFrame,Func<EnemySpawnContext,bool> onCommit){Pending=new TaskCompletionSource<EnemySpawnCoreResult>();return Pending.Task;}
  }
  public class ModeEFEnemySpawnRuntime {
+  internal int SpawnResolved,TotalSpawnExpected;
   internal bool DragonDescendantSpawned;
   internal void EnsureModeEFSpawnPoolsReady(string s){}
  }
@@ -26,11 +27,20 @@ namespace BossRush {
   private ModeFState modeFState=new ModeFState();
   private bool modeFActive=true;
   public int Completions;
-  private UnityEngine.Vector3 FindSpawnPointAwayFromPlayer(float f){return new UnityEngine.Vector3();}
+  internal bool PointAvailable=true,Requeued;
+  private int modeFPendingRespawnCount,modeFRespawnInFlightCount;
+  private bool TryFindModeFRespawnPosition(out UnityEngine.Vector3 point){point=new UnityEngine.Vector3();return PointAvailable;}
+  public int CheckPopulation(int expected,int resolved,int live,int pending,int inFlight,bool active){
+   spawnRuntime.TotalSpawnExpected=expected;spawnRuntime.SpawnResolved=resolved;modeFActive=active;
+   modeFState.ActiveBosses.Clear();for(int i=0;i<live;i++)modeFState.ActiveBosses.Add(new object());
+   modeFPendingRespawnCount=pending;modeFRespawnInFlightCount=inFlight;
+   EnsureModeFEncounterPopulation();EnsureModeFEncounterPopulation();
+   return modeFPendingRespawnCount;
+  }
   private EnemyPresetInfo GetRandomModeFRespawnBossPreset(){return new EnemyPresetInfo();}
   private bool IsModeFSessionStillValid(int s,int scene){return modeFActive&&modeFState.RuntimeSessionToken==s&&scene==1;}
   private bool ConfigureModeFRespawnedBoss(EnemySpawnContext c,bool d,UnityEngine.Vector3 p){return true;}
-  private void CompleteModeFBossRespawnAttempt(bool success,bool requeueOnFailure){Completions++;}
+  private void CompleteModeFBossRespawnAttempt(bool success,bool requeueOnFailure){Completions++;Requeued=!success&&requeueOnFailure;}
   public Task Begin(int s){modeFState.RuntimeSessionToken=s;return RespawnModeFBossAsync();}
   public bool DragonReserved{get{return spawnRuntime.DragonDescendantSpawned;}}
  }
@@ -46,6 +56,12 @@ namespace BossRush {
    }
    var active=new ModeFRuntimeModule(new ModBehaviour(),new ModeEFEnemySpawnRuntime());var task=active.Begin(1);active.Pending.SetResult(new EnemySpawnCoreResult());await task;
    Check(active.Completions==1&&!active.DragonReserved,"current respawn failure releases own reservation");
+   Check(active.CheckPopulation(0,0,0,0,0,true)==1 && active.CheckPopulation(3,3,0,0,0,true)==1,"empty or fully failed opening requests exactly one recovery");
+   Check(active.CheckPopulation(3,2,0,0,0,true)==0 && active.CheckPopulation(3,3,1,0,0,true)==0,"pending opening or surviving boss prevents emergency dispatch");
+   Check(active.CheckPopulation(3,3,0,2,0,true)==2 && active.CheckPopulation(3,3,0,0,1,true)==0 && active.CheckPopulation(3,3,0,0,0,false)==0,"pending, in-flight and ended sessions never duplicate recovery");
+   var deferred=new ModeFRuntimeModule(new ModBehaviour(),new ModeEFEnemySpawnRuntime()){PointAvailable=false};
+   await deferred.Begin(2);
+   Check(deferred.Pending==null && deferred.Completions==1 && deferred.Requeued && !deferred.DragonReserved,"unreachable positions requeue before reserving or dispatching");
   }
  }
 }

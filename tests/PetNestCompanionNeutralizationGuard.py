@@ -169,7 +169,7 @@ def main():
                 errors.append("[跟随] 行动方式缺少方法: " + signature)
                 continue
             outside = outside.replace(m.group(0), "")
-        target_writes = re.findall(r"_ai\.searchedEnemy\s*=", outside)
+        target_writes = re.findall(r"_ai\.searchedEnemy\s*=(?!=)", outside)
         if len(target_writes) != 1 or "!Team.IsEnemy(team, _ai.searchedEnemy.Team)" not in outside:
             errors.append("[跟随] 仅允许阵营事件清理不再敌对的目标，其余索敌作战交还原生行为树")
         engaged = re.search(r"internal void NotifyEngaged\(CharacterMainControl enemy\)[\s\S]*?\n        \}", acode)

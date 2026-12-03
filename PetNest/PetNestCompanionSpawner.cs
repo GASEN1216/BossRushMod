@@ -188,9 +188,11 @@ namespace BossRush
                 clone = UnityEngine.Object.Instantiate(sourcePreset);
                 clone.name = "PetNest_Companion_" + (string.IsNullOrEmpty(lineageKey) ? "unknown" : lineageKey);
                 // 血脉身份戳：自定义血脉的底模是官方角色（Cname_Boss_Red / Cname_Ghost），
-                // 不改 nameKey 的话名条与战痕凶手名会显示底模名。官方血脉本就等值，写入无害且幂等。
+                // 不改 nameKey 的话名条会显示底模名。官方血脉本就等值，写入无害且幂等。
                 if (!string.IsNullOrEmpty(lineageKey)) clone.nameKey = lineageKey;
                 NeutralizeClonePreset(clone);
+                // 在家不打架，头上不挂血条（官方创建途中就会请求血条，之后再关来不及）
+                if (LevelManager.Instance != null && LevelManager.Instance.IsBaseLevel) clone.showHealthBar = false;
                 handle.ClonePreset = clone;
             }
             catch (Exception e)
@@ -433,7 +435,8 @@ namespace BossRush
             ModBehaviour owner,
             PetNestPetRecord pet,
             out string failureReasonId,
-            bool allowCombat = true)
+            bool allowCombat = true,
+            bool stayHome = false)
         {
             failureReasonId = null;
             if (handle == null || handle.Character == null)
@@ -465,13 +468,12 @@ namespace BossRush
                 handle.ModelScale = PetNestGrowth.ModelScale(handle.ModelScale, pet != null ? pet.level : 1);
                 ApplyModelScale(handle);
                 NormalizeCombatOutput(handle.Character);
-                // 天赋与战痕必须真的挂上去，否则它们只是面板上的展示文本
+                // 天赋必须真的挂上去，否则它只是面板上的展示文本
                 ApplyPetModifiers(handle.Character, pet);
                 // MaxHealth 类 Modifier 是在角色创建**之后**挂的，而官方 CurrentHealth
                 // 是创建时写死的字段、MaxHealth 则实时从角色 Item 的 stat 算
                 // （鸭科夫源码/TeamSoda.Duckov.Core/Health.cs:44-116）。不补这一步，
-                // 「结实」天赋与等级成长会让崽一入场就是残血，战痕的 MaxHealth 减益
-                // 又会让血条超过 100%。官方 SetHealth 自带 Mathf.Min，两个方向都对。
+                // 「结实」天赋与等级成长会让崽一入场就是残血。官方 SetHealth 自带 Mathf.Min，两个方向都对。
                 TopUpHealthToMax(handle);
 
                 PetNestPersonalityProfile personality = PetNestPersonality.Resolve(pet);
@@ -504,6 +506,7 @@ namespace BossRush
                 }
                 handle.Agent = agent;
                 agent.ApplyPersonality(personality);
+                if (stayHome) agent.StayPut();
 
                 handle.Character.gameObject.SetActive(true);
                 if (handle.Health != null)
@@ -517,20 +520,27 @@ namespace BossRush
                 {
                     // 复用已有的官方 A* 非战斗跟随，不扫描商人、不改其它角色阵营。
                     DuckNpcMovement movement = handle.Character.gameObject.AddComponent<DuckNpcMovement>();
-                    if (movement.Bind(handle.Character, spawnPos, 2f) && master != null)
-                        movement.EnablePlayerFollow(master.transform);
+                    movement.StayHomeUnlessFollowing = stayHome;
+                    if (movement.Bind(handle.Character, spawnPos, 2f))
+                    {
+                        // 路线拉直，不沿着寻路图的格子拐来拐去
+                        handle.Character.gameObject.AddComponent<Pathfinding.FunnelModifier>();
+                        movement.TurnAtCorners = true;
+                        if (master != null && !stayHome) movement.EnablePlayerFollow(master.transform);
+                    }
                 }
                 // 炫彩 / 异色光环：只有真的带色的崽才会创建对象（AGENTS 4.12）
                 AttachChromaAura(handle, pet);
-                PetNestBackpack backpack = PetNestBackpack.Attach(handle.Character, pet);
-                if (pet != null)
+                if (stayHome)
                 {
-                    // 行动方式按崽的记录生效；「行动方式 / 喂食 / 摸摸」挂进崽身上现成的背包交互组
-                    PetNestBehaviour behaviour = PetNestCareService.Resolve(pet);
-                    agent.SetBehaviour(behaviour);
-                    PetNestCareService.InjectOptionLocalization(behaviour);
-                    PetNestCareService.AttachOptions(backpack, pet.id, handle.Character);
+                    // 窝边的崽：不带背包，日子由 PetNestDen 安排
+                    handle.Activated = true;
+                    return true;
                 }
+                PetNestBackpack pack = PetNestBackpack.Attach(handle.Character, pet);
+                // 行动方式按崽的记录生效
+                if (pet != null) agent.SetBehaviour(PetNestCareService.Resolve(pet));
+                PetNestLife.Attach(handle.Character, pet, agent, pack, allowCombat);
 
                 handle.Activated = true;
                 return true;
@@ -709,16 +719,16 @@ namespace BossRush
             AttachChromaAura(handle, pet);
         }
 
-        #region 天赋与战痕（per-pet Modifier）
+        #region 天赋、等级与性格（per-pet Modifier）
 
-        /// <summary>天赋与战痕 Modifier 的 source tag（source-tagged，便于整组摘除）。</summary>
+        /// <summary>崽自己的 Modifier 的 source tag（source-tagged，便于整组摘除）。</summary>
         internal static readonly object CompanionPetModifierSource = new object();
 
         /// <summary>
-        /// 把崽的出身天赋、等级成长、性格与战痕应用到幼体身上。
+        /// 把崽的出身天赋、等级成长与性格应用到幼体身上。
         ///
-        /// 不做这一步，天赋与战痕就只是面板上的展示文本——两只天赋完全不同的崽进局后
-        /// 属性一模一样，养成与战痕惩罚在玩法上等于不存在。
+        /// 不做这一步，天赋就只是面板上的展示文本——两只天赋完全不同的崽进局后
+        /// 属性一模一样，养成在玩法上等于不存在。
         ///
         /// 纪律：
         /// - source-tagged，随角色销毁一起消失，不需要单独摘除；
@@ -747,7 +757,6 @@ namespace BossRush
 
                 ApplyLevelModifiers(characterItem, pet);
                 ApplyPersonalityModifiers(characterItem, pet);
-                ApplyScarModifiers(characterItem, pet);
             }
             catch (Exception e)
             {
@@ -833,7 +842,7 @@ namespace BossRush
         ///
         /// 官方 Health.MaxHealth 是从角色 Item 的 stat 实时算的，CurrentHealth 则是
         /// 角色创建时写死的字段。我们的 Modifier 全部挂在创建**之后**，不补这一步：
-        /// 加血类（结实天赋、等级成长）会让崽一入场就少血，减血类（战痕）会让血条超过 100%。
+        /// 加血类（结实天赋、等级成长）会让崽一入场就少血。
         /// </summary>
         private static void TopUpHealthToMax(PetNestCompanionHandle handle)
         {
@@ -848,23 +857,6 @@ namespace BossRush
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[PetNest] [WARNING] 幼体血量补齐失败: " + e.Message);
-            }
-        }
-
-        /// <summary>
-        /// 同一 stat 上的战痕合并成一条并按封顶钳制，避免逐条叠加突破上限。
-        /// 「有哪些 stat 挨过疤」与「封顶后的实际数值」两份口径都在 PetNestDownedHandler，
-        /// 这里不再自建第二份聚合（展示层 PetNestUIPages 走的是同两个入口）。
-        /// </summary>
-        private static void ApplyScarModifiers(Item characterItem, PetNestPetRecord pet)
-        {
-            List<string> statKeys = new List<string>();
-            PetNestDownedHandler.CollectScarStatKeys(pet, statKeys);
-            for (int i = 0; i < statKeys.Count; i++)
-            {
-                // 封顶口径只有一份权威实现，避免两处各写一遍后悄悄跑偏
-                float clamped = PetNestDownedHandler.GetEffectiveScarPercent(pet, statKeys[i]);
-                ApplyOneModifier(characterItem, statKeys[i], clamped, true);
             }
         }
 

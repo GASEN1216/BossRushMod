@@ -722,7 +722,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 次级按钮：深色底（SurfaceRaised）+ 一圈 Stroke 描边，标签自动走浅字。
+        /// 次级按钮：旧纸底（ButtonSurface）+ 一圈很淡的 Stroke，标签自动走墨字。
         /// 全 Mod 的按钮口径（2026-09-23）：主操作 Accent，危险操作 Danger，其余一律次级；
         /// Success 只表示「已完成 / 已达成」这类状态，不当主按钮底色。
         /// 幂等：已有描边子物体就不再加一圈。
@@ -733,7 +733,7 @@ namespace BossRush
             {
                 return;
             }
-            ZombieModeUIHelper.SetButtonBaseColor(button, BossRushUIColors.SurfaceRaised);
+            ZombieModeUIHelper.SetButtonBaseColor(button, BossRushUIColors.ButtonSurface);
             Image image = button.targetGraphic as Image;
             if (image != null && image.transform.Find("Stroke") == null)
             {

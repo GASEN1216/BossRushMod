@@ -181,7 +181,10 @@ namespace BossRush
               .Int("behaviour", pet.behaviour)
               .Long("lastFeedUtcTicks", pet.lastFeedUtcTicks)
               .Bool("favorite", pet.favorite)
-              .Long("lastSoulFeedDay", pet.lastSoulFeedDay);
+              .Long("lastSoulFeedDay", pet.lastSoulFeedDay)
+              .Int("bond", pet.bond)
+              .Str("memories", pet.memories)
+              .Long("lastGiftDay", pet.lastGiftDay);
 
             sb.BeginArray("talents");
             if (pet.talents != null)
@@ -303,6 +306,10 @@ namespace BossRush
             pet.favorite = node.GetBool("favorite", false);
             // SCHEMA+（2026-11-24）：旧档没有献魂日戳，缺省为「从没献过」
             pet.lastSoulFeedDay = node.GetLong("lastSoulFeedDay", 0L);
+            // SCHEMA+（2026-12-03）：旧档没有亲近分、记得的事与送礼日戳，缺省为 0 / 空
+            pet.bond = node.GetInt("bond", 0);
+            pet.memories = node.GetString("memories", null);
+            pet.lastGiftDay = node.GetLong("lastGiftDay", 0L);
 
             pet.talents = new List<PetNestTalentEntry>();
             List<BossRushJsonValue> talentNodes = node.GetArray("talents");
@@ -450,7 +457,7 @@ namespace BossRush
                 r.petChromaA = n.GetString("petChromaA", null);
                 r.petChromaB = n.GetString("petChromaB", null);
                 r.destinationId = n.GetString("destinationId", null);
-                r.riskTier = n.GetInt("riskTier", (int)PetNestRiskTier.Safe);
+                r.riskTier = n.GetInt("riskTier", (int)PetNestTripTier.Short);
                 r.departTicks = n.GetLong("departTicks", 0L);
                 r.returnTicks = n.GetLong("returnTicks", 0L);
                 r.deathRate = n.GetFloat("deathRate", 0f);
@@ -583,7 +590,7 @@ namespace BossRush
                 m.displayName = n.GetString("displayName", null);
                 m.lineageKey = n.GetString("lineageKey", null);
                 m.destinationId = n.GetString("destinationId", null);
-                m.riskTier = n.GetInt("riskTier", (int)PetNestRiskTier.Safe);
+                m.riskTier = n.GetInt("riskTier", (int)PetNestTripTier.Short);
                 m.deathRate = n.GetFloat("deathRate", 0f);
                 m.deathTicks = n.GetLong("deathTicks", 0L);
                 m.careerCount = n.GetInt("careerCount", 0);

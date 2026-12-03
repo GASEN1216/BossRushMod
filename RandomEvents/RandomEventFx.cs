@@ -9,7 +9,7 @@
 //   ModBehaviour 的 partial、受宿主行数预算约束，所以表现逻辑收在这个独立类型里，调用点各只留一行。
 //
 // 口径：
-//   - 颜色走共享 token（BossRushUIColors.Rarity* / WarningText）或下方的表现常量；材质、形状贴图、
+//   - 颜色走共享 token（BossRushHudColors.Rarity* / WarningText）或下方的表现常量；材质、形状贴图、
 //     一次性爆发、灯光淡出全部复用 Common/Effects 的 BossRushFxKit，不另起材质或贴图。
 //   - 只做表现：零伤害、零碰撞查询（不调官方 CreateExplosion，那条路对范围内接收体仍会派发 Hurt），
 //     不改事件时长、落地时间点与箱子生成逻辑。
@@ -88,10 +88,10 @@ namespace BossRush
         /// <summary>烟花调色：稀有度 token，逐发轮换。</summary>
         private static readonly Color[] FireworkPalette =
         {
-            BossRushUIColors.RarityLegendary,
-            BossRushUIColors.RarityRare,
-            BossRushUIColors.RarityEpic,
-            BossRushUIColors.RarityUncommon,
+            BossRushHudColors.RarityLegendary,
+            BossRushHudColors.RarityRare,
+            BossRushHudColors.RarityEpic,
+            BossRushHudColors.RarityUncommon,
         };
 
         private const int FireworkSparkCount = 56;
@@ -348,7 +348,7 @@ namespace BossRush
 
         private void Apply(float alpha, float radius)
         {
-            Color tint = BossRushUIColors.WarningText;
+            Color tint = BossRushHudColors.WarningText;
             if (_ring != null)
             {
                 float scale = radius / RingSpriteRadius;

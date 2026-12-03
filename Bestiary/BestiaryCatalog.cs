@@ -115,9 +115,126 @@ namespace BossRush
         internal int TypeId;
     }
 
+    /// <summary>
+    /// 捏脸模型家族的官方部件、羽色与五官比例；挂点从实际角色继承。部件写 -1、颜色和比例不写表示沿用官方原样
+    /// （丧尸与幽灵只换羽色）；鸭形家族必须写全（<see cref="Complete"/>）。
+    /// </summary>
+    internal sealed class BestiaryFaceLook
+    {
+        internal readonly int Hair, Eye, Brow, Bill, Feather, Accent, Beak;
+        internal readonly float Head, BillScale, EyeScale;
+
+        internal BestiaryFaceLook(int hair, int eye, int brow, int bill, int feather, int accent, int beak,
+            float head, float billScale, float eyeScale)
+        {
+            Hair = hair;
+            Eye = eye;
+            Brow = brow;
+            Bill = bill;
+            Feather = feather;
+            Accent = accent;
+            Beak = beak;
+            Head = head;
+            BillScale = billScale;
+            EyeScale = eyeScale;
+        }
+
+        /// <summary>没写返回 -1（沿用原样），写了但不是 6 位十六进制返回 -2（不合法）。</summary>
+        internal static int ReadRgb(BossRushJsonValue face, string key)
+        {
+            string hex = face.GetString(key, null);
+            if (hex == null) return -1;
+            return ParseRgb(hex);
+        }
+
+        internal static int ParseRgb(string hex)
+        {
+            int rgb;
+            return hex != null && hex.Length == 6 && int.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out rgb) ? rgb : -2;
+        }
+
+        internal static BestiaryFaceLook Read(BossRushJsonValue face)
+        {
+            return new BestiaryFaceLook(face.GetInt("hair", -1), face.GetInt("eye", -1), face.GetInt("brow", -1),
+                face.GetInt("bill", -1), ReadRgb(face, "feather"), ReadRgb(face, "accent"), ReadRgb(face, "beak"),
+                face.GetFloat("head", float.NaN), face.GetFloat("billScale", float.NaN), face.GetFloat("eyeScale", float.NaN));
+        }
+
+        internal static bool Keep(float value) { return float.IsNaN(value); }
+
+        /// <summary>羽色必写；其余要么沿用（-1 / NaN），要么在范围内。</summary>
+        internal bool Valid
+        {
+            get
+            {
+                return Feather >= 0 && Hair >= -1 && Eye >= -1 && Brow >= -1 && Bill >= -1 && Accent >= -1 && Beak >= -1
+                    && (Keep(Head) || Head >= -.4f && Head <= .4f) && (Keep(BillScale) || BillScale >= .5f && BillScale <= 2f)
+                    && (Keep(EyeScale) || EyeScale >= .5f && EyeScale <= 2f);
+            }
+        }
+
+        /// <summary>部件、颜色、比例全写了（鸭形家族的要求）。</summary>
+        internal bool Complete
+        {
+            get
+            {
+                return Valid && Hair >= 0 && Eye >= 0 && Brow >= 0 && Bill >= 0 && Accent >= 0 && Beak >= 0
+                    && !Keep(Head) && !Keep(BillScale) && !Keep(EyeScale);
+            }
+        }
+
+        internal void Describe(StringBuilder sb, CultureInfo culture)
+        {
+            sb.Append("|face ").Append(Hair).Append('/').Append(Eye).Append('/').Append(Brow).Append('/').Append(Bill)
+                .Append('/').Append(Feather).Append('/').Append(Accent).Append('/').Append(Beak)
+                .Append('/').Append(Head.ToString("R", culture)).Append('/').Append(BillScale.ToString("R", culture))
+                .Append('/').Append(EyeScale.ToString("R", culture));
+        }
+    }
+
+    /// <summary>
+    /// 官方熊、狼的毛皮调色板：贴图 8 列 × 2 行色块，这里给前 4 列（两行同色），其余列（嘴、牙、眼）沿用官方原色。
+    /// 熊的主毛在第 2 列，狼在第 3 列（按网格三角面积量过，见 BestiaryAppearance）。
+    /// </summary>
+    internal sealed class BestiaryFurLook
+    {
+        internal const int Cells = 4;
+        internal readonly int[] Colors;
+
+        internal BestiaryFurLook(params int[] colors) { Colors = colors; }
+
+        internal static BestiaryFurLook Read(BossRushJsonValue fur)
+        {
+            var colors = new List<int>();
+            foreach (BossRushJsonValue v in fur.GetArray("colors"))
+                colors.Add(BestiaryFaceLook.ParseRgb(v != null ? v.AsString(null) : null));
+            return new BestiaryFurLook(colors.ToArray());
+        }
+
+        internal bool Valid
+        {
+            get
+            {
+                if (Colors == null || Colors.Length != Cells) return false;
+                foreach (int c in Colors) if (c < 0) return false;
+                return true;
+            }
+        }
+
+        internal void Describe(StringBuilder sb)
+        {
+            sb.Append("|fur");
+            foreach (int c in Colors) sb.Append(' ').Append(c);
+        }
+    }
+
     internal sealed class BestiaryFamily
     {
         internal string Id, Biome, Team, NameCN, NameEN;
+        internal BestiaryFaceLook Face;
+        internal BestiaryFurLook Fur;
+        /// <summary>机器蛛机身的 _Tint（RGB；-1 不换）。</summary>
+        internal int Tint = -1;
         internal BestiarySlot Slot;
         internal BestiaryWhen When;
         /// <summary>同一群系内按权重抽家族（本趟还没刷过的家族优先，见 BestiaryRules.PreferUnseen）。</summary>
@@ -126,6 +243,10 @@ namespace BossRush
         /// <summary>官方底模（官方 preset 资源名）；每刷一只按散列挑一个，保留官方武器的多样性。</summary>
         internal readonly List<string> Bases = new List<string>();
         internal readonly List<BestiaryOutfitPiece> Outfit = new List<BestiaryOutfitPiece>();
+        /// <summary>手里固定拿的官方武器 TypeID（白名单见 BestiaryWeaponRules）；0 = 保留官方预设的随机武器。</summary>
+        internal int Weapon;
+        /// <summary>招牌件：只挂模型到官方插槽（BestiaryCatalogProps.cs、运行时 BestiaryProps），0–3 件。</summary>
+        internal readonly List<BestiaryPropLook> Props = new List<BestiaryPropLook>();
         /// <summary>天气条件（天气家族必填，稀有家族可选）；Any 表示不看天气。</summary>
         internal BestiaryWeather Weather;
         /// <summary>写了天气的家族默认只在户外刷；为真时室内也刷（J-Lab 暴风天的漏电变异体）。</summary>
@@ -312,7 +433,27 @@ namespace BossRush
                         Health = f.GetFloat("health", 1f), Damage = f.GetFloat("damage", 1f), Speed = f.GetFloat("speed", 1f),
                         Sight = f.GetFloat("sight", 1f), GunDistance = f.GetFloat("gunDistance", 1f), Scale = f.GetFloat("scale", 1f),
                     };
+                    BossRushJsonValue face = f.GetObject("face");
+                    if (face == null && f.Properties.Exists(p => p.Name == "face"))
+                    {
+                        error = "face 必须是对象: " + family.Id;
+                        return false;
+                    }
+                    family.Face = face == null ? BuiltInFace(family.Id) : BestiaryFaceLook.Read(face);
+                    BossRushJsonValue fur = f.GetObject("fur");
+                    if (fur == null && f.Properties.Exists(p => p.Name == "fur"))
+                    {
+                        error = "fur 必须是对象: " + family.Id;
+                        return false;
+                    }
+                    family.Fur = fur == null ? BuiltInFur(family.Id) : BestiaryFurLook.Read(fur);
+                    family.Tint = f.Properties.Exists(p => p.Name == "tint") ? BestiaryFaceLook.ParseRgb(f.GetString("tint", null)) : BuiltInTint(family.Id);
                     foreach (BossRushJsonValue v in f.GetArray("bases")) family.Bases.Add(v != null ? v.AsString(null) : null);
+                    family.Weapon = f.Properties.Exists(p => p.Name == "weapon") ? f.GetInt("weapon", -1) : BuiltInWeapon(family.Id);
+                    List<BestiaryPropLook> props = ReadProps(f, family.Id, out error);
+                    if (error != null) return false;
+                    if (props == null) props = BuiltInProps(family.Id);
+                    if (props != null) family.Props.AddRange(props);
                     BossRushJsonValue outfit = f.GetObject("outfit");
                     if (outfit != null && outfit.Properties != null)
                         foreach (BossRushJsonProperty p in outfit.Properties)
@@ -461,6 +602,12 @@ namespace BossRush
                 var bases = new HashSet<string>(StringComparer.Ordinal);
                 foreach (string name in f.Bases)
                     if (string.IsNullOrEmpty(name) || !bases.Add(name)) return "family 底模缺名字或重复: " + f.Id;
+                string lookError = ValidateLook(f);
+                if (lookError != null) return lookError;
+                string propError = ValidateProps(f);
+                if (propError != null) return propError;
+                string weaponError = BestiaryWeaponRules.Validate(f);
+                if (weaponError != null) return weaponError;
                 if (f.Weight <= 0) return "family 权重不合法: " + f.Id;
                 if (f.Health <= 0f || f.Damage <= 0f || f.Speed <= 0f || f.Sight <= 0f || f.GunDistance <= 0f || f.Scale <= 0f) return "family 倍率必须为正: " + f.Id;
                 foreach (BestiaryOutfitPiece piece in f.Outfit)
@@ -651,6 +798,42 @@ namespace BossRush
 
         // ---------------- 规范文本（回归比对 JSON 与兜底） ----------------
 
+        // 外形字段只认对应的官方模型：捏脸要 CustomFaceInstance（拾荒者、USEC、丧尸、幽灵），毛皮要熊或狼的调色板，换色要机器蛛。
+        internal static bool DuckBase(string name)
+        {
+            return name.StartsWith("EnemyPreset_Scav", StringComparison.Ordinal) || name.StartsWith("EnemyPreset_USEC", StringComparison.Ordinal);
+        }
+
+        internal static bool FaceBase(string name)
+        {
+            return DuckBase(name) || name.StartsWith("EnemyPreset_Zombie", StringComparison.Ordinal) || name == "EnemyPreset_Animal_Ghost";
+        }
+
+        internal static bool BearBase(string name) { return name.StartsWith("EnemyPreset_Animal_Bear", StringComparison.Ordinal); }
+        internal static bool WolfBase(string name) { return name.StartsWith("EnemyPreset_Animal_Wolf", StringComparison.Ordinal); }
+        internal static bool SpiderBase(string name) { return name.StartsWith("EnemyPreset_Spider", StringComparison.Ordinal); }
+
+        private static string ValidateLook(BestiaryFamily f)
+        {
+            if (f.Face != null)
+            {
+                if (!f.Face.Valid) return "family 捏脸参数不合法: " + f.Id;
+                foreach (string name in f.Bases)
+                {
+                    if (!FaceBase(name)) return "family 捏脸需要捏脸模型底模: " + f.Id;
+                    if (DuckBase(name) && !f.Face.Complete) return "family 鸭形家族的捏脸必须写全: " + f.Id;
+                }
+            }
+            if (f.Fur != null)
+            {
+                if (!f.Fur.Valid) return "family 毛皮参数不合法: " + f.Id;
+                if (!f.Bases.TrueForAll(BearBase) && !f.Bases.TrueForAll(WolfBase)) return "family 毛皮需要同为熊或同为狼的底模: " + f.Id;
+            }
+            if (f.Tint < -1) return "family 换色不合法: " + f.Id;
+            if (f.Tint >= 0 && !f.Bases.TrueForAll(SpiderBase)) return "family 换色需要机器蛛底模: " + f.Id;
+            return null;
+        }
+
         internal static string Describe(BestiaryCatalogData d)
         {
             var sb = new StringBuilder();
@@ -685,6 +868,11 @@ namespace BossRush
                     .Append('|').Append(f.Speed.ToString("R", c)).Append('|').Append(f.Sight.ToString("R", c))
                     .Append('|').Append(f.GunDistance.ToString("R", c)).Append('|').Append(f.Scale.ToString("R", c))
                     .Append("|bases ").Append(string.Join(",", f.Bases.ToArray()));
+                if (f.Face != null) f.Face.Describe(sb, c);
+                if (f.Fur != null) f.Fur.Describe(sb);
+                if (f.Tint >= 0) sb.Append("|tint ").Append(f.Tint);
+                if (f.Weapon != 0) sb.Append("|weapon ").Append(f.Weapon);
+                foreach (BestiaryPropLook p in f.Props) p.Describe(sb, c);
                 foreach (BestiaryOutfitPiece p in f.Outfit) sb.Append('|').Append(p.Slot).Append('=').Append(p.TypeId);
                 sb.Append("|weather ").Append(f.Weather).Append('|').Append(f.Indoor ? "indoor" : "outdoor")
                     .Append("|chance ").Append(f.Chance.ToString("R", c)).Append("|exp ").Append(f.Exp.ToString("R", c))

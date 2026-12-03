@@ -98,7 +98,7 @@ namespace BossRush
                 owner.PopRandomEventText(
                     L10n.T("咕嘎?", "Quack?"),
                     p + Vector3.up * 1.2f,
-                    BossRushUIColors.Accent,
+                    BossRushHudColors.Accent,
                     1f);
 
                 yield return new WaitForSeconds(RandomEventsTuning.FeintSoundIntervalSeconds);

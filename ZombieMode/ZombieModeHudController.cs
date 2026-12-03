@@ -71,7 +71,7 @@ namespace BossRush
                 new Vector2(392f, 184f),
                 16f,
                 TextAlignmentOptions.TopLeft,
-                BossRushUIColors.TextSecondary);
+                BossRushHudColors.TextSecondary);
             mainText.rectTransform.offsetMin = new Vector2(16f, 16f);
             mainText.rectTransform.offsetMax = new Vector2(-12f, -8f);
             Transform mainPanel = mainText.transform.parent;
@@ -87,7 +87,7 @@ namespace BossRush
             gainGroup = gainObject.AddComponent<CanvasGroup>();
             gainGroup.alpha = 0f;
             gainGroup.blocksRaycasts = false;
-            gainText = ZombieModeUIHelper.CreateTMPText(gainObject, string.Empty, 16f, TextAlignmentOptions.TopRight, BossRushUIColors.SuccessText);
+            gainText = ZombieModeUIHelper.CreateTMPText(gainObject, string.Empty, 16f, TextAlignmentOptions.TopRight, BossRushHudColors.SuccessText);
             gainText.enableAutoSizing = false;
             gainText.overflowMode = TextOverflowModes.Overflow;
             gainText.fontStyle = FontStyles.Bold;
@@ -102,7 +102,7 @@ namespace BossRush
                 new Vector2(300f, 76f),
                 17f,
                 TextAlignmentOptions.TopRight,
-                BossRushUIColors.SuccessText);
+                BossRushHudColors.SuccessText);
             safeZoneText.rectTransform.offsetMin = new Vector2(10f, 8f);
             safeZoneText.rectTransform.offsetMax = new Vector2(-12f, -8f);
 
@@ -115,7 +115,7 @@ namespace BossRush
                 new Vector2(560f, 42f),
                 18f,
                 TextAlignmentOptions.Center,
-                BossRushUIColors.TextPrimary);
+                BossRushHudColors.TextPrimary);
             stageBar = new ZombieModeHudBar(stageText.transform.parent, "StageBar", new Vector2(0f, 0f), new Vector2(1f, 0f),
                 new Vector2(0f, 4f), new Vector2(-28f, 4f));
         }
@@ -166,7 +166,7 @@ namespace BossRush
             // 亮场景下才读得清。raycastTarget 必须关掉，HUD 不能挡住游戏内点击。
             // 底色走 Surface token，只调透明度（UI 共识对照审查 B-30，与血猎追击状态卡同口径）。
             Image panelBackground = obj.AddComponent<Image>();
-            Color panelColor = BossRushUIColors.Surface;
+            Color panelColor = BossRushHudColors.Surface;
             panelColor.a = stagePanel ? 0.42f : 0.55f;
             panelBackground.color = panelColor;
             BossRushUI.ApplyPanelSkin(panelBackground, 8, BossRushUISkinPart.Card);
@@ -288,7 +288,7 @@ namespace BossRush
             if (killBar != null)
             {
                 bool showKills = killTarget > 0;
-                killBar.SetTarget(showKills, showKills ? (float)kills / killTarget : 0f, BossRushUIColors.Accent);
+                killBar.SetTarget(showKills, showKills ? (float)kills / killTarget : 0f, BossRushHudColors.Accent);
                 killBar.Tick(deltaTime);
             }
 
@@ -299,16 +299,16 @@ namespace BossRush
 
             if (beaconFill >= 0f)
             {
-                stageBar.SetTarget(true, beaconFill, BossRushUIColors.Accent);
+                stageBar.SetTarget(true, beaconFill, BossRushHudColors.Accent);
             }
             else if (preparationTimer > 0f && preparationTotal > 0f)
             {
                 bool closing = preparationTimer <= ZombieModeTuning.SafeZoneFlashStartSeconds;
-                stageBar.SetTarget(true, preparationTimer / preparationTotal, closing ? BossRushUIColors.WarningText : BossRushUIColors.Accent);
+                stageBar.SetTarget(true, preparationTimer / preparationTotal, closing ? BossRushHudColors.WarningText : BossRushHudColors.Accent);
             }
             else
             {
-                stageBar.SetTarget(false, 0f, BossRushUIColors.Accent);
+                stageBar.SetTarget(false, 0f, BossRushHudColors.Accent);
             }
             stageBar.Tick(deltaTime);
         }

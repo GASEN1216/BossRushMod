@@ -5,6 +5,8 @@
 // 震屏只经官方 CameraShaker.Shake，百兽志只有这里一处（特效库外不许直接调，守卫钉住）；
 //   只给中、重两档，按离听者的距离线性衰减，30 m 外为 0；0.15 秒内只取最强的一下，不叠加。
 // 不许：写全局时间、拉近镜头、慢动作；平涂纯色与回弹缓动照特效库总规则。
+// 大型怪出招落地（Landing，owner 2026-12-02「出招要有力量感」）：招式本身的冲击由预警符环 Fire 放，这里只补地面那一层——
+//   贴地冲击环、闷响、震屏（向下，按距离衰减），巢穴主那一档再留裂痕；与命中主角的重招在 0.15 秒内合并成一下震。
 // ============================================================================
 
 using System;
@@ -103,6 +105,16 @@ namespace BossRush
         {
             BestiaryFxField mark = BestiaryFxField.Create(at, MarkRadius, BestiaryFxStyle.Ink);
             if (mark != null) mark.FadeGroundMark(MarkSeconds);
+        }
+
+        /// <summary>大型怪落招落地：贴地冲击环（不小于招式半径）+ 闷响 + 向下震屏（listener 是主角位置，算衰减）；heavy（巢穴主）留裂痕、走重档，其余走中档。</summary>
+        internal static void Landing(Vector3 at, float radius, BestiaryFxStyle style, bool heavy, Vector3 listener, float now)
+        {
+            BestiaryHitTier tier = heavy ? BestiaryHitTier.Heavy : BestiaryHitTier.Medium;
+            BestiaryFxRingWave.Launch(at, Mathf.Max(radius, heavy ? RingHeavy : ImpactHeavy), style);
+            if (heavy) Mark(at);
+            Sound(tier, at);
+            Shake(tier, at, Vector3.down, listener, now);
         }
 
         internal static void Clear()

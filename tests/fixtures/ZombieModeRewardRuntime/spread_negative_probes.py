@@ -18,6 +18,7 @@ def main():
     out = ROOT / "Build/runtime-regressions/ZombieModeRewardRuntime"
     out.mkdir(parents=True, exist_ok=True)
     workspace = Path(tempfile.mkdtemp(prefix="spread-negative-", dir=out))
+    (workspace / ".bossrush-fixture-run").write_text(str(workspace.resolve()), encoding="utf-8")
     sources = list((ROOT / "ZombieMode").glob("*.cs"))
     sources += list((ROOT / "tests/fixtures/ZombieModeRewardRuntime").glob("*.*"))
     sources += [ROOT / path for path in (

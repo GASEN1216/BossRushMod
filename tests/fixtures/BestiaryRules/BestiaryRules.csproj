@@ -22,8 +22,11 @@
     <Compile Include="FishingTests.cs" />
     <Compile Include="BossEncounterTests.cs" />
     <Compile Include="ConsumableTests.cs" />
+    <Compile Include="PropTests.cs" />
     <Compile Include="../../../Bestiary/BestiaryCatalog.cs" />
     <Compile Include="../../../Bestiary/BestiaryCatalogBuiltIn.cs" />
+    <Compile Include="../../../Bestiary/BestiaryCatalogProps.cs" />
+    <Compile Include="../../../Bestiary/BestiaryWeaponRules.cs" />
     <Compile Include="../../../Bestiary/Critters/BestiaryCritterCatalog.cs" />
     <Compile Include="../../../Bestiary/Critters/BestiaryCritterRules.cs" />
     <Compile Include="../../../Bestiary/Fishing/BestiaryFishingRules.cs" />
@@ -47,6 +50,7 @@
     <Compile Include="../../../Bestiary/Banner/BestiaryBannerRules.cs" />
     <Compile Include="../../../Bestiary/Events/BestiaryEventRules.cs" />
     <Compile Include="../../../Integration/Bestiary/BestiaryItemIds.cs" />
+    <Compile Include="../../../Config/ConfigItemIds.cs" />
     <Compile Include="../../../Integration/Codex/CodexBestiaryText.cs" />
     <Compile Include="../../../DebugAndTools/BestiaryTestGuideJudges.cs" />
     <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />

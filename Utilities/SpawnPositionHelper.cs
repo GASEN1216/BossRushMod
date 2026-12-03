@@ -31,6 +31,49 @@ namespace BossRush
         /// <summary>吸附前后允许的最大高度差；超过视为另一层楼 / 屋顶。</summary>
         internal const float ReachableVerticalTolerance = 2f;
 
+        /// <summary>血猎首批和补位共用：优先配置点，地图无可达配置点时在玩家周围由远到近找。</summary>
+        internal static bool TryFindReachableCombatPoint(Vector3? preferred, Vector3 anchor, Vector3[] points, out Vector3 resolved, float minDistance = 0f)
+        {
+            resolved = Vector3.zero;
+            if (!IsReachableAnchor(anchor)) return false;
+            Vector3? near = null;
+            float minSquared = minDistance * minDistance;
+            if (preferred.HasValue && TryResolveReachableFrom(preferred.Value, anchor, 2f, DefaultLiftOffset, out resolved))
+            {
+                Vector3 delta = resolved - anchor;
+                delta.y = 0f;
+                if (delta.sqrMagnitude >= minSquared) return true;
+                near = resolved;
+            }
+            int count = points.Length;
+            int start = count > 0 ? UnityEngine.Random.Range(0, count) : 0;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 point = points[(start + i) % count];
+                if (!TryResolveReachableFrom(point, anchor, 2f, DefaultLiftOffset, out resolved)) continue;
+                Vector3 delta = resolved - anchor;
+                delta.y = 0f;
+                if (delta.sqrMagnitude >= minSquared) return true;
+                if (!near.HasValue) near = resolved;
+            }
+            if (near.HasValue)
+            {
+                resolved = near.Value;
+                return true;
+            }
+            int firstDirection = UnityEngine.Random.Range(0, 8);
+            for (int ring = 0; ring < 4; ring++)
+            {
+                float radius = ring < 3 ? 50f - 20f * ring : 4f;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 candidate = anchor + Quaternion.Euler(0f, (firstDirection + i) * 45f, 0f) * Vector3.forward * radius;
+                    if (TryResolveReachableFrom(candidate, anchor, 2f, DefaultLiftOffset, out resolved)) return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>
         /// 把 raw 吸附到可走导航面，并证明它与 anchor（通常是玩家）在同一连通区。
         /// 官方 AI 走 A* Pathfinding（AstarPath），官方关卡不烘焙 Unity NavMesh：

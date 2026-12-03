@@ -86,64 +86,57 @@ namespace BossRush
     }
 
     /// <summary>
-    /// 设计 token。2026-11-25 起是水墨主题（owner：全项目统一成出征令的风格，见 BossRushInkTheme）：
-    /// 墨色底、宣纸字、鎏金强调、朱砂主操作，与 <see cref="BossRushInkColors"/> 同值。语义名不变，调用方不用改。
+    /// 设计 token：天空岛纸底（2026-12-03 owner：金边嫌土，全项目换成天空岛的亮调子）。纸底、墨字、朱砂主操作与选中。
+    /// 语义名不变，调用方不用改。**直接压在战斗画面上的 HUD 用 <see cref="BossRushHudColors"/>**（深底浅字，名字一一对应）。
     /// 对比度由 SkyIslandUiContrastGuard / UILayoutReadabilityGuard 按游戏的线性色彩空间复算。
     /// </summary>
     internal static class BossRushUIColors
     {
-        internal static readonly Color Backdrop = new Color(0.012f, 0.010f, 0.009f, 0.64f);
-        /// <summary>全屏看图/看视频用的强遮罩：正片内容需要压住背后的战斗画面，0.64 会透出干扰。</summary>
-        internal static readonly Color BackdropStrong = new Color(0.012f, 0.010f, 0.009f, 0.90f);
-        internal static readonly Color Surface = new Color(0.078f, 0.067f, 0.059f, 0.92f);
-        internal static readonly Color SurfaceRaised = new Color(0.125f, 0.105f, 0.088f, 0.95f);
-        internal static readonly Color Header = new Color(0.105f, 0.088f, 0.074f, 0.96f);
-        internal static readonly Color Divider = new Color(0.788f, 0.635f, 0.290f, 0.32f);
+        internal static readonly Color Backdrop = new Color(0.035f, 0.040f, 0.045f, 0.52f);
+        /// <summary>全屏看图/看视频用的强遮罩：正片内容需要压住背后的战斗画面，0.52 会透出干扰。</summary>
+        internal static readonly Color BackdropStrong = new Color(0.020f, 0.022f, 0.025f, 0.90f);
+        /// <summary>面板纸色。面板档另铺一张画着淡岛的撕边纸（<see cref="BossRushPaperSheet"/>），这里是它盖不到处的底。</summary>
+        internal static readonly Color Surface = new Color(0.945f, 0.890f, 0.795f, 1f);
+        /// <summary>卡片、列表行：比面板亮一档的纸，靠软影浮起来，不画框。</summary>
+        internal static readonly Color SurfaceRaised = new Color(0.968f, 0.925f, 0.845f, 0.94f);
+        /// <summary>选中、已得到的卡片：最亮的白纸。</summary>
+        internal static readonly Color SurfaceSelected = new Color(0.992f, 0.968f, 0.918f, 1f);
+        /// <summary>次级按钮：比卡片深一档的旧纸，放在卡片上也分得开。</summary>
+        internal static readonly Color ButtonSurface = new Color(0.925f, 0.862f, 0.758f, 0.97f);
+        internal static readonly Color Header = new Color(0.860f, 0.775f, 0.645f, 0.26f);
+        internal static readonly Color Divider = new Color(0.520f, 0.375f, 0.255f, 0.24f);
         /// <summary>
-        /// 面板 / 卡片 / 列表行的描边色（水墨主题下是墨笔边的淡金）。与 <see cref="Divider"/> 同一系、更实。
-        ///
-        /// 【为什么不能直接用 Divider】Divider 自带 0.32 的 alpha，铺成一圈描边后对面板底
-        /// 只有 **1.54:1**——低于 WCAG 1.4.11 对非文本的 3:1，画了等于没画。
-        /// 选项行尤其不能省：它是可点控件的边界，而 SurfaceRaised 对面板底本身只有 1.03:1——
-        /// 不画边，玩家看到的只是几行浮着的字。
-        ///
-        /// 【数值按游戏的线性色彩空间定（2026-09-14）】鸭科夫是 Linear 色彩空间，UI 半透明在线性光里混合，
-        /// 深色半透明底对亮场景的压暗远比 sRGB 口径算出来的弱。旧值 (0.42,0.52,0.58) 按线性复算，
-        /// 右上卡片的边在亮云海上只有 2.16:1。现值配 <see cref="BossRushUI.StrokeThickness"/> 的满覆盖纹素，
-        /// 卡片边、面板外框、选项行边在亮云海（相对亮度 p99=0.839）到暗地形之间最差 3.17:1
-        /// （<c>tests/SkyIslandUiContrastGuard.py</c> 按线性混合复算）。
+        /// 面板 / 卡片 / 列表行的常态描边：一道很淡的墨，只把纸边收住，不成框（框是这次要去掉的东西）。
+        /// 卡片靠亮纸与软影浮起来；选中、焦点换 <see cref="Accent"/>。
         /// </summary>
-        internal static readonly Color Stroke = new Color(0.788f, 0.635f, 0.290f, 0.70f);
-        /// <summary>宣纸色（#F1E9D6，L≈0.821）。比出征令初版的 #E8DCC4 亮一档：天空岛 HUD 大标题、剧情正文压在亮场景上要过 4.5:1。</summary>
-        internal static readonly Color TextPrimary = new Color(0.945f, 0.915f, 0.840f, 1f);
-        /// <summary>旧纸色。</summary>
-        internal static readonly Color TextSecondary = new Color(0.690f, 0.640f, 0.560f, 1f);
-        /// <summary>鎏金（#C9A24A）：描边强调、选中、焦点环、强调字。亮度与旧薄荷青几乎相同（0.387 / 0.378）。</summary>
-        internal static readonly Color Accent = new Color(0.788f, 0.635f, 0.290f, 1f);
-        /// <summary>
-        /// 主操作的填充色：压深的朱砂（落印），每屏一处，水墨主题按它给金色墨笔边。
-        /// 相对亮度 ≈0.041：宣纸字对比 ≈8.5:1；离亮底阈值 0.30 很远（UILayoutReadabilityGuard 复算）。
-        /// </summary>
-        internal static readonly Color AccentFill = new Color(0.420f, 0.118f, 0.098f, 1f);
-        // Success / Warning 承托宣纸字（L≈0.821），底色亮度要压在 WhiteLabelMaxLuminance（0.143）以下才过 4.5:1：
-        // 石绿 L≈0.115、赭石 L≈0.117，宣纸字分别 5.3:1 / 5.2:1。
+        internal static readonly Color Stroke = new Color(0.395f, 0.275f, 0.205f, 0.16f);
+        /// <summary>墨色（#2F1F16）。在纸底上约 13:1。</summary>
+        internal static readonly Color TextPrimary = new Color(0.185f, 0.120f, 0.085f, 1f);
+        /// <summary>淡墨（#654634）。在纸底上约 6.8:1。</summary>
+        internal static readonly Color TextSecondary = new Color(0.395f, 0.275f, 0.205f, 1f);
+        /// <summary>朱砂（#AA3726）：标题一笔、选中、焦点、强调字。在纸底上约 5.4:1。</summary>
+        internal static readonly Color Accent = new Color(0.665f, 0.215f, 0.150f, 1f);
+        /// <summary>主操作的填充色：实心朱砂，每屏一处，白字约 6:1。</summary>
+        internal static readonly Color AccentFill = new Color(0.640f, 0.190f, 0.130f, 1f);
+        // Success / Warning 承托白字，底色亮度压在 WhiteLabelMaxLuminance（0.143）以下才过 4.5:1。
         internal static readonly Color Success = new Color(0.150f, 0.420f, 0.300f, 1f);
         internal static readonly Color Warning = new Color(0.490f, 0.350f, 0.135f, 1f);
-        /// <summary>朱砂（#B0302A）。按钮上不铺红块：水墨主题把 Danger 底的按钮换成墨底 + 朱边 + 浅朱字（BossRushInkTheme）。</summary>
-        internal static readonly Color Danger = new Color(0.690f, 0.188f, 0.165f, 1f);
-        internal static readonly Color Disabled = new Color(0.140f, 0.125f, 0.110f, 0.82f);
-        // 状态底色用于承托宣纸字；直接写在深色面板上的提示使用这些亮色。
-        internal static readonly Color SuccessText = new Color(0.58f, 0.82f, 0.62f, 1f);
-        internal static readonly Color WarningText = new Color(1f, 0.79f, 0.40f, 1f);
-        internal static readonly Color DangerText = new Color(0.960f, 0.620f, 0.550f, 1f);
-        internal static readonly Color TextOnAccent = new Color(0.090f, 0.065f, 0.040f, 1f);
+        /// <summary>危险红。按钮上不铺红块：Danger 底的按钮换成浅纸 + 红边 + 红字（BossRushInkTheme）。</summary>
+        internal static readonly Color Danger = new Color(0.700f, 0.140f, 0.120f, 1f);
+        internal static readonly Color Disabled = new Color(0.800f, 0.745f, 0.655f, 0.80f);
+        // 直接写在纸面上的提示字：石绿、赭石、朱红。
+        internal static readonly Color SuccessText = new Color(0.120f, 0.365f, 0.225f, 1f);
+        internal static readonly Color WarningText = new Color(0.525f, 0.310f, 0.040f, 1f);
+        internal static readonly Color DangerText = new Color(0.660f, 0.120f, 0.095f, 1f);
+        /// <summary>深色填充（朱砂、石绿、赭石）上的字：纸白。</summary>
+        internal static readonly Color TextOnAccent = new Color(0.985f, 0.955f, 0.895f, 1f);
 
         /// <summary>稀有度描边，供奖励卡一类需要分级的构件使用。</summary>
-        internal static readonly Color RarityCommon = new Color(0.55f, 0.60f, 0.64f, 0.9f);
-        internal static readonly Color RarityUncommon = new Color(0.35f, 0.72f, 0.45f, 0.95f);
-        internal static readonly Color RarityRare = new Color(0.32f, 0.62f, 0.92f, 0.95f);
-        internal static readonly Color RarityEpic = new Color(0.68f, 0.42f, 0.92f, 0.95f);
-        internal static readonly Color RarityLegendary = new Color(0.95f, 0.68f, 0.22f, 1f);
+        internal static readonly Color RarityCommon = new Color(0.470f, 0.430f, 0.380f, 0.9f);
+        internal static readonly Color RarityUncommon = new Color(0.230f, 0.500f, 0.290f, 0.95f);
+        internal static readonly Color RarityRare = new Color(0.175f, 0.400f, 0.640f, 0.95f);
+        internal static readonly Color RarityEpic = new Color(0.470f, 0.260f, 0.650f, 0.95f);
+        internal static readonly Color RarityLegendary = new Color(0.720f, 0.430f, 0.060f, 1f);
     }
 
     /// <summary>
@@ -827,14 +820,16 @@ namespace BossRush
         /// </summary>
         internal static Color GetButtonTextColor(Color background)
         {
-            if (BossRushInkTheme.IsDangerFill(background)) return BossRushUIColors.DangerText;   // 水墨危险按钮：浅朱字
+            if (BossRushInkTheme.IsDangerFill(background)) return BossRushUIColors.DangerText;   // 危险按钮：浅纸红字
             return RelativeLuminance(background) > LightBackgroundLuminance
-                ? BossRushUIColors.TextOnAccent
-                : BossRushUIColors.TextPrimary;
+                ? BossRushUIColors.TextPrimary
+                : BossRushUIColors.TextOnAccent;
         }
 
         /// <summary>悬停向白提亮的比例。</summary>
         private const float HoverLift = 0.22f;
+        /// <summary>纸面按钮本来就亮，提得多一点才看得出悬停。</summary>
+        private const float PaperHoverLift = 0.65f;
         /// <summary>白字底提亮会让标签跌破 4.5:1 时，悬停改为压暗的比例。要浅于按下的 0.20，三态梯度才分得开。</summary>
         private const float HoverDarken = 0.10f;
 
@@ -856,7 +851,7 @@ namespace BossRush
         /// </summary>
         internal static Color GetHoverColor(Color background)
         {
-            Color hover = Color.Lerp(background, Color.white, HoverLift);
+            Color hover = Color.Lerp(background, Color.white, RelativeLuminance(background) > LightBackgroundLuminance ? PaperHoverLift : HoverLift);
             if (RelativeLuminance(background) <= WhiteLabelMaxLuminance
                 && RelativeLuminance(hover) > WhiteLabelMaxLuminance)
             {

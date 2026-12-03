@@ -13,14 +13,14 @@
 //   p9_goto:<spot|worm>             把主角放到农场镇钓点 / 冠菌蚓出没点旁（落点取 A* 最近的可走点）
 //   p9_worm_force                   不管掷骰与时段，这一趟强制放出冠菌蚓（主角要在钓点那个子场景里）：探着头、能捧、读条约 1 秒
 //   p9_worm_run                     当作主角在旁边跑（只改盲听那一个输入）→ 钻土、交互不亮；停跑满 8 秒 → 探头
-//   p9_worm_pickup                  完成交互（调读条完成那一步）：背包多一条冠菌蚓、这一趟不再出；随即收回那一条（按数量基线）
+//   p9_worm_pickup                  完成交互：新物品进背包，满包时出现在脚边的官方拾取体；核实后收回本次原件。
 //   p9_worm_kill                    再放一条并打死：击杀 +1、地上不多任何东西
 //   p9_fish:<饵>:<bite|cancel>:<期望> 在 FishingPoint_7 的官方钓鱼动作上替官方走「落钩 → 等鱼 / 收竿」（生产 BeforeOfficialSpawn 与 Step），
 //                                   饵是脱离背包单独造的一叠 2 个；期望 official / cancelled / fizzle / champion，扣饵数逐项核。
 //                                   饵 crownworm = 冠菌蚓；normal = 百兽志种子诱饵，代表「不是冠菌蚓的饵」（判档只看是不是冠菌蚓，不认官方鱼饵编号）。
 //                                   期望 fizzle 而前提其实满足（测试档真的打赢过征程、场上没有冠军之影）时不抛竿，记 SKIP
 //   p9_fish_redmoon                 赤月夜第 2 档：P8 未合并，记 SKIP
-//   p9_campaign_beaten:<on|off>     只在内存里把「征程里打赢过冠军之影」当真 / 撤掉（不写征程存档）
+//   p9_campaign_beaten:<on|off>     只在内存里把「征程里打赢过冠军之影」临时设为已完成 / 未完成（不写征程存档）
 //   p9_champion_enrage              主角走到钓点 40 m 外 → 控制器记「场地激怒=True」；走回 → 「场地激怒=False」（数日志行）
 //   p9_champion_kill                以主角为来源打倒钓出来的那只：倒下 +1、百兽志目录外 Boss 击杀 +1
 //   p9_codex:<小动物>              图鉴百兽志页签：小动物栏画全 19 张、这一种的详情开着（关图鉴用 P1 的 codex_close）
@@ -82,6 +82,13 @@ namespace BossRush
             int cleared = 0;
             if (critters.Alive + count > BestiaryCritterRules.MaxOnScreen) { cleared = critters.Alive; critters.DevClear(); }
             int made = critters.DevSpawnNear(count, BestiaryP9SpawnMin, BestiaryP9SpawnMax, golden, null);
+            if (made < 1 && critters.Alive > 0)
+            {
+                // 场上已有几只时，身边一圈的空位常被 6 m 间距占满（实机 5 只在场、金色那只 made=0）：撤掉场上的（不算打倒、不掉东西）再放一次。
+                cleared += critters.Alive;
+                critters.DevClear();
+                made = critters.DevSpawnNear(count, BestiaryP9SpawnMin, BestiaryP9SpawnMax, golden, null);
+            }
             yield return WaitAutotestReal(1f);
             int goldenAlive = 0;
             for (int i = 0; i < critters.Alive; i++)
@@ -278,7 +285,7 @@ namespace BossRush
                 + ",pickable=" + w.Pickable));
         }
 
-        /// <summary>p9_worm_pickup：完成交互：背包多一条冠菌蚓、这一趟不再出；随即按数量基线收回那一条。</summary>
+        /// <summary>p9_worm_pickup：按交互前的背包容量核对新原件的去向，再收回这条冠菌蚓。</summary>
         private void BestiaryP9WormPickup(F3AutotestStepRecord record)
         {
             const string label = "p9_worm_pickup";
@@ -287,16 +294,33 @@ namespace BossRush
             BestiaryCritterRuntime critters = BestiaryP9Critters();
             BestiaryCrownworm w = critters != null ? critters.Crownworm : null;
             if (w == null || !w.Pickable) { AutotestFail(record, label, w == null ? "crownworm_missing" : "not_pickable", w != null ? w.DevDescribe() : null, true); return; }
+            CharacterMainControl player = CharacterMainControl.Main;
+            Inventory pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+            if (pack == null) { AutotestFail(record, label, "no_player_pack", null, true); return; }
+            int slot = pack.GetFirstEmptyPosition();
+            bool room = slot >= 0 && slot < pack.Capacity;
             string where0, where1, where2;
             int owned0 = CountOwnedItems(BestiaryItemIds.CrowncapWorm, out where0), pickups0 = w.Pickups;
-            w.OnPickedUp();
+            Item caught = w.OnPickedUp();
             int owned1 = CountOwnedItems(BestiaryItemIds.CrowncapWorm, out where1);
-            bool picked = w.Pickups == pickups0 + 1 && owned1 == owned0 + 1 && w.Done && !w.Present;
-            int removed = owned1 > owned0 ? RemoveOwnedItems(BestiaryItemIds.CrowncapWorm, owned1 - owned0) : 0;
+            bool inPack = caught != null && caught.InInventory == pack;
+            InteractablePickup ground = BestiaryCrownworm.GroundPickup(caught);
+            bool nearby = ground != null && (ground.transform.position - player.transform.position).sqrMagnitude <= 9f;
+            bool routed = caught != null && caught.TypeID == BestiaryItemIds.CrowncapWorm && caught.StackCount == 1
+                && (room ? inPack && owned1 == owned0 + 1 : nearby && owned1 == owned0);
+            bool picked = routed && w.Pickups == pickups0 + 1 && w.Done && !w.Present;
+            if (caught != null)
+            {
+                caught.AgentUtilities.ReleaseActiveAgent();
+                caught.Detach();
+                caught.DestroyTree();
+            }
             int owned2 = CountOwnedItems(BestiaryItemIds.CrowncapWorm, out where2);
-            record.Assertions.Add(AutotestBool(label, picked, owned1 != owned0 + 1 ? "not_in_backpack" : "still_present_after_pickup",
-                "owned=" + owned0 + "->" + owned1 + "(" + where1 + "),pickups=" + pickups0 + "->" + w.Pickups + ",done=" + w.Done + ",present=" + w.Present));
-            record.Assertions.Add(AutotestBool(label + ":reclaim", owned2 == owned0, "crownworm_not_reclaimed", "removed=" + removed + ",owned=" + owned2 + "(" + where2 + ")"));
+            string reason = !routed ? (room ? "not_in_backpack" : "full_pack_drop_missing") : "still_present_after_pickup";
+            record.Assertions.Add(AutotestBool(label, picked, reason, "room=" + room + ",in_pack=" + inPack + ",ground_nearby=" + nearby
+                + ",owned=" + owned0 + "(" + where0 + ")->" + owned1 + "(" + where1 + "),pickups=" + pickups0 + "->" + w.Pickups + ",done=" + w.Done + ",present=" + w.Present));
+            bool reclaimed = caught != null && caught.IsBeingDestroyed && BestiaryCrownworm.GroundPickup(caught) == null && owned2 == owned0;
+            record.Assertions.Add(AutotestBool(label + ":reclaim", reclaimed, "crownworm_not_reclaimed", "owned=" + owned2 + "(" + where2 + ")"));
         }
 
         /// <summary>p9_worm_kill：再放一条，以主角为来源打死：击杀 +1、倒下处地上不多任何东西。</summary>
@@ -348,14 +372,6 @@ namespace BossRush
             Action_FishingV2 action = BestiaryP9FarmSpot();
             if (fishing == null || action == null) { AutotestFail(record, label, fishing == null ? "bestiary_module_missing" : "farm_fishing_spot_not_loaded", null, true); yield break; }
             if (fishing.Pending) { AutotestFail(record, label, "previous_cast_pending", fishing.DevDescribe(), true); yield break; }
-            if (expect == "fizzle" && bait == "crownworm" && !fishing.Champion.Busy
-                && BestiaryFishingRules.ChampionUnlocked(StormSurgeState.AfterFlip, BestiaryMapChampion.CampaignBeaten()))
-            {
-                // 前提其实满足（测试档真的在征程里打赢过、又没被内存覆盖撤掉）：这一竿会钓出冠军之影，不抛，记 SKIP。
-                record.Assertions.Add(AutotestAssertion(label, "SKIP", "champion_preconditions_met_on_test_save",
-                    "after_flip=" + StormSurgeState.AfterFlip + ",campaign_beaten=" + BestiaryMapChampion.CampaignBeaten()));
-                yield break;
-            }
             int typeId = bait == "crownworm" ? BestiaryItemIds.CrowncapWorm : BestiaryItemIds.SeedBait;
             Item item = null;
             try
@@ -447,7 +463,7 @@ namespace BossRush
                 raid.DevRedMoonFamilySpawned > family0 ? null : "red_moon_family_not_in_raid", metrics));
         }
 
-        /// <summary>p9_campaign_beaten:&lt;on|off&gt;：只在内存里把「征程里打赢过冠军之影」当真 / 撤掉，不写征程存档。</summary>
+        /// <summary>p9_campaign_beaten:&lt;on|off&gt;：只在内存里把「征程里打赢过冠军之影」临时设为已完成 / 未完成，不写征程存档。</summary>
         private void BestiaryP9CampaignBeaten(F3AutotestStepRecord record, string onOff)
         {
             string label = "action:p9_campaign_beaten:" + onOff, gate;
@@ -502,13 +518,39 @@ namespace BossRush
             CharacterMainControl player = CharacterMainControl.Main;
             if (fishing == null || player == null || !fishing.Champion.Alive) { AutotestFail(record, label, "champion_not_alive", null, true); yield break; }
             BestiaryMapChampion champion = fishing.Champion;
+            CharacterMainControl actor = champion.Boss;
+            SandstormChampionController controller = actor.GetComponent<SandstormChampionController>();
+            SandstormChampionBody visual = controller == null ? null : controller.DevVisualBody;
+            if (visual == null) { AutotestFail(record, label, "champion_visual_body_missing", null, true); yield break; }
+            var particles = visual.GetComponentsInChildren<ParticleSystem>(true);
+            var renderers = new ParticleSystemRenderer[particles.Length];
+            for (int i = 0; i < particles.Length; i++) renderers[i] = particles[i].GetComponent<ParticleSystemRenderer>();
+            yield return BestiaryFrameMovingActor(record, actor, label, 6f, camera => BestiaryChampionBodyInView(camera, particles, renderers));
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
+            if (!champion.Alive || !ReferenceEquals(champion.Boss, actor) || player == null)
+            { AutotestFail(record, label, "tracked_champion_lost", null, true); yield break; }
             int downed0 = champion.Downed, kills0 = BestiaryLedger.Kills(BestiaryMapChampion.BossId);
-            bool killed = HurtAutotestToDeath(champion.Boss, player);
+            bool killed = HurtAutotestToDeath(actor, player);
             if (killed) _autotest.LastKilled++;
             yield return WaitAutotestReal(1f);
             bool ok = killed && champion.Downed == downed0 + 1 && BestiaryLedger.Kills(BestiaryMapChampion.BossId) == kills0 + 1;
             record.Assertions.Add(AutotestBool(label, ok, !killed ? "champion_not_killed" : "champion_kill_not_recorded",
                 "downed=" + downed0 + "->" + champion.Downed + ",ledger=" + kills0 + "->" + BestiaryLedger.Kills(BestiaryMapChampion.BossId)));
+        }
+
+        // 冠军把基础角色网格隐藏，可见本体是控制器拥有的独立粒子渲染器。
+        private static bool BestiaryChampionBodyInView(Camera camera, ParticleSystem[] particles, ParticleSystemRenderer[] renderers)
+        {
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                ParticleSystemRenderer r = renderers[i];
+                if (r == null || particles[i] == null || particles[i].particleCount == 0 || !r.enabled || r.forceRenderingOff
+                    || !r.gameObject.activeInHierarchy || (camera.cullingMask & (1 << r.gameObject.layer)) == 0) continue;
+                Bounds bounds = r.bounds;
+                if (bounds.size.sqrMagnitude >= 0.04f && BestiaryPointInView(camera, bounds.center)) return true;
+            }
+            return false;
         }
 
         /// <summary>p9_codex:&lt;小动物&gt;：开图鉴、切到百兽志页签，小动物栏画全、这一种的详情开着（关图鉴用 P1 的 codex_close）。</summary>
@@ -538,7 +580,7 @@ namespace BossRush
             const string label = "p9_restore";
             string gate;
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); return; }
-            BestiaryMapChampion.DevForceCampaignBeaten = false;
+            BestiaryMapChampion.DevForceCampaignBeaten = null;
             BestiaryFishingRuntime.DevRedMoonRoll = -1.0;
             BestiaryCritterRuntime critters = BestiaryP9Critters();
             BestiaryFishingRuntime fishing = BestiaryP9Fishing();
@@ -548,7 +590,7 @@ namespace BossRush
                 critters.DevClear();
             }
             if (fishing != null) fishing.Champion.DevClear();
-            bool clean = !BestiaryMapChampion.DevForceCampaignBeaten && (critters == null || (critters.Alive == 0 && !critters.Crownworm.DevRunning))
+            bool clean = !BestiaryMapChampion.DevForceCampaignBeaten.HasValue && (critters == null || (critters.Alive == 0 && !critters.Crownworm.DevRunning))
                 && (fishing == null || (!fishing.Champion.Alive && !fishing.Pending));
             record.Assertions.Add(AutotestBool(label, clean, "p9_state_left_over",
                 (critters != null ? critters.DevDescribe() : "critters=none") + " | " + (fishing != null ? fishing.DevDescribe() : "fishing=none")));
@@ -557,7 +599,7 @@ namespace BossRush
         /// <summary>会话收尾（RunBestiaryAutotestSession 的 finally）：P9 阶段中途停下、没走到 p9_restore 时，也撤掉本包的内存覆盖。</summary>
         private static void BestiaryP9ClearOverrides()
         {
-            BestiaryMapChampion.DevForceCampaignBeaten = false;
+            BestiaryMapChampion.DevForceCampaignBeaten = null;
             BestiaryFishingRuntime.DevRedMoonRoll = -1.0;
             BestiaryCritterRuntime critters = BestiaryP9Critters();
             if (critters != null) critters.Crownworm.DevRunning = false;

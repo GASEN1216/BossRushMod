@@ -38,16 +38,7 @@ def main():
     extracted += "}\ninternal static partial class DailyReportRewards {\n"
     extracted += method("Integration/DailyReport/DailyReportRewards.cs", "internal static bool TryGrantBountyCash(long amount, out string failureReason)")
     extracted += "}\n"
-    # 远征入口执行生产页面方法；卡片渲染适配器只记录有没有挂上派遣入口。
-    # 2026-09-24 交互重排：页面快照多了分区与巢页两栏的数据类，一起抽出来原样编译
-    for signature in ("internal sealed class PetNestPageContent", "internal enum PetNestSectionLayout",
-                      "internal sealed class PetNestSection", "internal sealed class PetNestCardData",
-                      "internal sealed class PetNestNestView", "internal sealed class PetNestDetailData",
-                      "internal sealed class PetNestActionData"):
-        extracted += method("PetNest/PetNestUIPages.cs", signature) + "\n"
-    extracted += "internal static partial class PetNestUIPages {\n"
-    extracted += method("PetNest/PetNestUIPages.cs", "internal static PetNestPageContent BuildExpeditionPage(")
-    extracted += "}\ninternal static partial class OfficialQuestProjection {\n"
+    extracted += "internal static partial class OfficialQuestProjection {\n"
     extracted += method("Utilities/OfficialQuests/OfficialQuestProjection.cs", "internal static bool TryCommitDelivery(") + "\n}\n"
     extracted += "internal static partial class PetNestProgressionService {\n"
     for signature in ("internal static void AddExp(", "internal static bool SettleRunHomecoming(", "private static void ResetRunKillBudget()"):
@@ -77,7 +68,7 @@ def main():
     ] + ["PetNest/" + name + ".cs" for name in (
         "PetNestService", "PetNestModels", "PetNestTuning", "PetNestPersistenceCodec",
         "PetNestPersistence", "PetNestSaveCoordinator", "PetNestHatchService", "PetNestMuseumStats",
-        "PetNestExpeditionService", "PetNestExpeditionSlots", "PetNestBackpackSnapshot", "PetNestBackpackRestoration",
+        "PetNestExpeditionService", "PetNestExpeditionSlots", "PetNestLostCubs", "PetNestBackpackSnapshot", "PetNestBackpackRestoration",
         # 2026-09-20：孵化 roll 与显示名都要用炫彩调色板（纯数据、无 Unity 依赖）
         "PetNestChroma")]
     paths = [ROOT / p for p in linked] + [HERE / "Program.cs", HERE / "Stubs.cs", HERE / "QuestDeliveryRegression.cs", HERE / "CampaignDiskRegression.cs", HERE / "CampaignReadinessRegression.cs", HERE / "CampaignResetRegression.cs", HERE / "SoulFeedRegression.cs", HERE / "BestiaryLedgerRegression.cs", OUT / "Extracted.cs"]
@@ -97,6 +88,7 @@ def main():
         raise RuntimeError("Missing built target: " + target)
     print("Campaign disk process target:", target, hashlib.sha256(Path(target).read_bytes()).hexdigest(), flush=True)
     process_dir = Path(tempfile.mkdtemp(prefix="campaign-process-", dir=OUT))
+    (process_dir / ".bossrush-fixture-run").write_text(str(process_dir.resolve()), encoding="utf-8")
     for scenario in ("accepted", "readback", "completed", "collected", "collect-failure", "final-accepted",
                      "guide-accepted", "guide-experienced", "guide-completed"):
         snapshot = process_dir / (scenario + ".json")

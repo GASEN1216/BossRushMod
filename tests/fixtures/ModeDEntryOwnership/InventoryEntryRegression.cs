@@ -103,7 +103,7 @@ internal static class InventoryEntryProgram
         PetProxy.PetInventory.Loading = false;
         PetNestService.DeployedPet = new PetNestPetRecord { Items = 1 };
         int before = ModBehaviour.Messages.Count;
-        Check(!host.IsPlayerNaked() && ModBehaviour.Messages.Count == before + 1 && ModBehaviour.Messages[before].Contains("pet"),
+        Check(!host.IsPlayerNaked() && ModBehaviour.Messages.Count == before + 1 && ModBehaviour.Messages[before].Contains("hatchling"),
             "deployed PetNest backpack blocks naked entry and says so");
         PetNestService.DeployedPet = null;
         // 2026-10-14：只剩饰品（面罩 / 耳机 / 图腾）挡路也要说清；手里有武器的普通挑战玩家照旧不提示。

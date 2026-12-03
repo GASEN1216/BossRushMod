@@ -13,6 +13,8 @@
 // - 世界事件、岚潮、天气、小动物、地图 Boss 走各自现成的 Dev 入口；改过的开关登记 bench.AddRestore，关面板时还原。
 // 不在本图的家族不跨群系刷：群系页、家族页给一个「去这张图」；巢穴主另有「传送到巢穴附近」；包抄先凑队再测。
 //   这三样在 BestiaryTestBenchTravel.cs（同一个 partial 类）。
+// 外观陈列（首页「全部」、群系页「这一群系」）只看样子：经 BestiaryShowcase.Show 摆假人（停 AI、无敌、不掉箱、不进这一趟的计数），
+//   不走 DevSpawnFamily，所以能跨群系一次摆齐；这里不造角色，只调它、读它的进度。
 // ============================================================================
 
 using System;
@@ -63,8 +65,132 @@ namespace BossRush
             // 家族页测不到的（物品、消耗品、武器、习性、世界事件、钓鱼、岚潮、日报见闻、地图 Boss…）与全部连测：BestiaryTestBenchSegments.cs。
             page.Links.Add(Link("成套测：物品、消耗品、武器与套装、习性、世界事件、钓鱼、岚潮、日报见闻、地图 Boss、拟态、特效",
                 "Suites: items, consumables, weapons and sets, habits, events, fishing, surge, news, map bosses, mimics, effects", () => SegmentsHome(bench)));
+            page.Cases.Add(ShowcaseCase(bench, "all", AllFamilies(), "全部百兽志敌人", "every Bestiary enemy"));
+            page.Cases.Add(ShowcaseClearCase());
+            page.Cases.Add(PerformCase(false));
+            page.Cases.Add(PerformCase(true));
+            page.Cases.Add(ParadeCase(bench, "all", AllFamilies(), "全部百兽志敌人", "every Bestiary enemy"));
             page.Cases.Add(MarathonCase(bench));
             return page;
+        }
+
+        // ---------------- 外观陈列（BestiaryShowcase.cs） ----------------
+
+        /// <summary>按群系顺序列全部家族（九张图在前，全图共用在后），陈列时每个群系另起一排。</summary>
+        private static List<BestiaryFamily> AllFamilies()
+        {
+            var all = new List<BestiaryFamily>();
+            foreach (BestiaryBiome b in Biomes()) all.AddRange(FamiliesOf(b.Id));
+            all.AddRange(FamiliesOf(SharedBiome));
+            return all;
+        }
+
+        /// <summary>
+        /// 外观陈列：只看样子的假人按可走空地排成方阵（停 AI、无敌、不掉箱、不进这一趟的计数），不在本图的群系也能摆。
+        /// 自动判「摆出来了」，再停下等人逐只看样子；关面板时收起。
+        /// </summary>
+        private static BenchCase ShowcaseCase(BestiaryTestBench bench, string id, List<BestiaryFamily> families, string whatCn, string whatEn)
+        {
+            return new BenchCase
+            {
+                Id = "showcase." + id,
+                LabelCn = "外观陈列：" + whatCn + "（" + families.Count + " 种，按空地排开）",
+                LabelEn = "Showcase: " + whatEn + " (" + families.Count + ", laid out on open ground)",
+                Judge = BenchJudge.Eyes,
+                TimeoutSeconds = 30f + families.Count,
+                EyesCn = "逐只看：头上名字、模样、配色与挂件对，同群系的彼此认得出，不穿模、不悬空、不陷地（站着不动、打不死）",
+                EyesEn = "One by one: name, model, colours and props right, families of a biome tell apart, no clipping, floating or sinking (they stand still and cannot die)",
+                Start = run =>
+                {
+                    string why = BestiaryShowcase.Show(families);
+                    if (why != null) return why;
+                    bench.AddRestore(BestiaryShowcase.Clear);
+                    run.State = BestiaryShowcase.Current;
+                    return null;
+                },
+                Probe = run =>
+                {
+                    BestiaryShowcase s = BestiaryShowcase.Current;
+                    if (s == null || !ReferenceEquals(s, run.State)) return BenchProbe.Fail("陈列被收起了");
+                    if (!s.Done) return BenchProbe.Pending("正在摆 " + s.Attempted + "/" + s.Requested);
+                    bench.Note("SHOWCASE " + s.Summary());
+                    return s.Placed > 0 && s.Placed == s.Requested && s.Failures.Count == 0 ? BenchProbe.Pass(s.Summary()) : BenchProbe.Fail(s.Summary());
+                },
+            };
+        }
+
+        /// <summary>
+        /// 逐个拍照：一只一只摆到当前镜头正前方、截屏、收走（BestiaryShowcase.Parade）。用哪种视角拍由玩家先调好镜头；
+        /// 截图那一帧藏起测试台。自动判「拍完了」，图与 index.tsv 在 BossRushTestReports/bestiary-photos-&lt;时间&gt;/。
+        /// </summary>
+        private static BenchCase ParadeCase(BestiaryTestBench bench, string id, List<BestiaryFamily> families, string whatCn, string whatEn)
+        {
+            return new BenchCase
+            {
+                Id = "parade." + id,
+                LabelCn = "逐个拍照：" + whatCn + "（" + families.Count + " 种，摆到镜头前截屏）",
+                LabelEn = "Photo each: " + whatEn + " (" + families.Count + ", one at a time in front of the camera)",
+                Judge = BenchJudge.Auto,
+                TimeoutSeconds = 30f + families.Count * 4f,
+                Start = run =>
+                {
+                    string why = BestiaryShowcase.Parade(families, bench.HideForShot);
+                    if (why != null) return why;
+                    bench.AddRestore(BestiaryShowcase.Clear);
+                    run.State = BestiaryShowcase.Current;
+                    return null;
+                },
+                Probe = run =>
+                {
+                    BestiaryShowcase s = BestiaryShowcase.Current;
+                    if (s == null || !ReferenceEquals(s, run.State)) return BenchProbe.Fail("拍照被停了");
+                    if (!s.Done) return BenchProbe.Pending("正在拍 " + s.Attempted + "/" + s.Requested);
+                    bench.Note("PARADE " + s.Summary());
+                    string summary = s.Summary();
+                    bool complete = s.Photos > 0 && s.Photos == s.Requested && s.Failures.Count == 0;
+                    BestiaryShowcase.Clear();
+                    return complete ? BenchProbe.Pass(summary) : BenchProbe.Fail(summary);
+                },
+                Cancel = BestiaryShowcase.Clear,
+            };
+        }
+
+        /// <summary>陈列出招（BestiaryShowcase.Perform）：摆好的假人放一次自己的招，全部一起或逐个排队；只演不打，演完等人看力量感。</summary>
+        private static BenchCase PerformCase(bool queue)
+        {
+            return new BenchCase
+            {
+                Id = queue ? "showcase.perform_queue" : "showcase.perform_all",
+                LabelCn = queue ? "陈列出招：逐个排队（先摆陈列，一只演完下一只）" : "陈列出招：全部一起（先摆陈列）",
+                LabelEn = queue ? "Showcase attacks: one by one (lay out first)" : "Showcase attacks: all at once (lay out first)",
+                Judge = BenchJudge.Eyes,
+                TimeoutSeconds = queue ? 900f : 30f,
+                EyesCn = "大型怪蓄力慢起渐快并抖、出手一甩、收势不回弹，落地有冲击环、闷响和震屏（巢穴主留裂痕）；其余按家族核对命中、号令、警报、护盾、伏击等招式表现。只演不打",
+                EyesEn = "Big bodies wind up slow-then-fast with a shiver, snap the strike, settle without bounce; landing ring, thud and shake (cracks for lair hosts). Check each family’s own hit, command, alarm, shield or ambush effect. No damage",
+                Start = run => BestiaryShowcase.Perform(queue),
+                Probe = run =>
+                {
+                    BestiaryShowcase s = BestiaryShowcase.Current;
+                    if (s == null) return BenchProbe.Fail("陈列被收起了");
+                    if (s.Performing) return BenchProbe.Pending("出招 " + s.Performed + "/" + s.PerformTotal + (s.PerformingName != null ? "：" + s.PerformingName : string.Empty));
+                    return s.PerformErrors == 0 && s.Performed == s.PerformTotal ? BenchProbe.Pass(s.PerformSummary()) : BenchProbe.Fail(s.PerformSummary());
+                },
+                Cancel = BestiaryShowcase.StopPerform,
+            };
+        }
+
+        private static BenchCase ShowcaseClearCase()
+        {
+            return new BenchCase
+            {
+                Id = "showcase.clear",
+                LabelCn = "收起陈列",
+                LabelEn = "Clear the showcase",
+                Judge = BenchJudge.Auto,
+                TimeoutSeconds = 3f,
+                Start = run => { BestiaryShowcase.Clear(); return null; },
+                Probe = run => BestiaryShowcase.Current == null ? BenchProbe.Pass("收起了") : BenchProbe.Pending("等收起"),
+            };
         }
 
         /// <summary>面板上方一行读数。</summary>
@@ -72,7 +198,7 @@ namespace BossRush
         {
             BestiaryRaid raid = Raid();
             if (raid == null)
-                return L10n.T("不在百兽志开着的出击里：进正常出击后才能刷怪、放招。", "Not in a raid with the Bestiary open: enter a normal raid to spawn and cast.");
+                return L10n.T("不在百兽志开着的出击里：进正常出击后才能刷怪、放招（外观陈列在基地也能用）。", "Not in a raid with the Bestiary open: enter a normal raid to spawn and cast (the showcase works at the base too).");
             var s = new BestiaryGuideSnapshot();
             raid.DevObserve(ref s);
             return L10n.T("本图 ", "Map ") + L10n.T(raid.Biome.NameCN, raid.Biome.NameEN)
@@ -95,10 +221,10 @@ namespace BossRush
                 TitleEn = nameEn,
                 InfoCn = here ? "点名字进去逐项测；下面每家一条「刷一只」，可整页依次刷。"
                     : travel != null ? "不在本图。点下面「去「" + nameCn + "」」直接过去，到了这页换成能测的按钮。"
-                    : "不在百兽志开着的出击里：进任意正常出击后再测。",
+                    : "不在百兽志开着的出击里：逐项测要进任意正常出击；下面的外观陈列在这里就能摆。",
                 InfoEn = here ? "Open a family to test it; below, one \"spawn\" per family, or run them all."
                     : travel != null ? "Not this map. Use \"Go to " + nameEn + "\" below; this page turns into test buttons when you arrive."
-                    : "Not in a raid with the Bestiary open: enter any normal raid first.",
+                    : "Not in a raid with the Bestiary open: enter any normal raid to test; the showcase below works here.",
                 Reload = () => Biome(bench, biomeId, nameCn, nameEn),
             };
             foreach (BestiaryFamily family in families)
@@ -107,6 +233,14 @@ namespace BossRush
                 page.Links.Add(Link(SlotCn(f.Slot) + " · " + f.NameCN, SlotEn(f.Slot) + " · " + f.NameEN, () => Family(bench, f)));
             }
             if (travel != null) page.Cases.Add(TravelCase(bench, travel));
+            // 外观陈列不占这一趟的家族表，基地和任意出击里都能摆。
+            if (families.Count > 0)
+            {
+                page.Cases.Add(ShowcaseCase(bench, biomeId, families, nameCn, nameEn));
+                page.Cases.Add(PerformCase(false));
+                page.Cases.Add(PerformCase(true));
+                page.Cases.Add(ParadeCase(bench, biomeId, families, nameCn, nameEn));
+            }
             if (here)
                 foreach (BestiaryFamily family in families) page.Cases.Add(SpawnCase(family));
             return page;

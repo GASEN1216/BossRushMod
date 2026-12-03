@@ -12,7 +12,7 @@
 //         回基地 → 经 BossRush 地图选择进零号区竞技场看不刷 → 再正常出击零号区看恢复 → 别的官方图
 //   还原  结束引导 → 回基地 → 环境复位 → 剧情读回核对 → 收回物品、记金钱 → 写 manifest / summary
 // 判定一律交给引导现成的纯判据（BestiaryGuideJudges），这里只替 owner 走路、开枪、切图。引导里要人眼看的项（模样、名字）
-// 记 PASS 并截图，覆盖表归「截图待看」；手感、声音、好不好玩留给另一个按钮的引导。
+// 截图并记待目检，覆盖表归「截图待看」；手感、声音、好不好玩留给另一个按钮的引导。
 //
 // 执行器、断言、截图、快照、还原、结果目录与天空岛全自动是同一套（F3GameplayValidationAutotest*.cs），口径换成下面这一份
 // （F3AutotestProfile）：步骤 id BEST_AUTO_、清单 M_BESTIARY_NN、没有剧情阶段、动词与断言只认下面几张名单
@@ -44,7 +44,7 @@ namespace BossRush
         internal static readonly string[] BestiaryAutotestVerbs =
         {
             "enter_raid", "enter_arena", "return_base", "guide_item", "guide_verdict", "approach", "far", "kill", "hurt", "language",
-            "spawn", "ability", "bestiary_trigger",
+            "spawn", "ability", "bestiary_trigger", "spawn_frames", "official_neighbors", "official_mushroom", "family_nameplate", "recall_target", "show_member", "prepare_habit",
             "p3_items", "p3_give", "p3_reclaim", "p3_drop", "p3_recipes", "p3_gear_models",
             // P1 存档与页签（F3GameplayValidationAutotestBestiaryP1.cs）
             "ledger_kill", "ledger_recall", "ledger_restore", "codex_open", "codex_close",
@@ -56,7 +56,7 @@ namespace BossRush
             "enter_mod", "first_spawn", "lair_approach",
             // P8 世界事件（F3GameplayValidationAutotestBestiaryP8.cs）
             "p8_force_red_moon", "p8_red_moon_wait", "p8_doors", "p8_force_scout", "p8_scout_escape", "p8_hunters_wait", "p8_hunters_clear",
-            "p8_scout_down", "p8_horn", "p8_horde_clear",
+            "p8_scout_down", "p8_horn", "p8_horde_clear", "p8_events_end",
             // P9 小动物与钓鱼彩蛋（F3GameplayValidationAutotestBestiaryP9.cs）
             "p9_critter_spawn", "p9_critter_cap", "p9_critter_flee", "p9_critter_down", "p9_goto",
             "p9_worm_force", "p9_worm_run", "p9_worm_pickup", "p9_worm_kill",
@@ -76,15 +76,15 @@ namespace BossRush
             // PC3 群系武器特性、两件套条件效果与武器打击感（F3GameplayValidationAutotestBestiaryPC3.cs）
             "pc3_give", "pc3_weapon", "pc3_set", "pc3_feel", "pc3_reclaim",
             // FX-B1 走法与被动词条特效（F3GameplayValidationAutotestBestiaryFxB1.cs）
-            "fxb1_fx", "fxb1_fall", "fxb1_mark",
+            "fxb1_fx", "fxb1_fall", "fxb1_mark", "fxb1_real_summon",
             // FX-B2 巢穴主、世界事件、Boss 登场、小动物与钓鱼、常驻特效与水墨横幅（F3GameplayValidationAutotestBestiaryFxB2.cs）
             "fxb2_fx", "fxb2_persist", "fxb2_mark", "fxb2_banner_show", "fxb2_banner_hold",
             "wait_real", "shot", "burst", "assert",
         };
 
         /// <summary>自带判定的动词：执行时一定记一条 PASS / FAIL / SKIP。</summary>
-        internal static readonly string[] BestiaryAutotestAsserting = { "guide_verdict", "ability", "p3_items", "p3_give", "p3_reclaim", "p3_drop", "p3_recipes", "p3_gear_models", "ledger_kill", "ledger_recall", "ledger_restore", "p4_banner_gift", "p4_banner_prime", "p4_banner_light", "p4_banner_bonus", "p4_banner_reclaim",
-            "surge_kill", "surge_flip", "surge_restore", "first_spawn", "lair_approach",
+        internal static readonly string[] BestiaryAutotestAsserting = { "guide_verdict", "ability", "spawn_frames", "official_neighbors", "family_nameplate", "recall_target", "p3_items", "p3_give", "p3_reclaim", "p3_drop", "p3_recipes", "p3_gear_models", "ledger_kill", "ledger_recall", "ledger_restore", "p4_banner_gift", "p4_banner_prime", "p4_banner_light", "p4_banner_bonus", "p4_banner_reclaim",
+            "surge_kill", "surge_flip", "surge_restore", "first_spawn", "lair_approach", "official_mushroom",
             "p9_critter_spawn", "p9_critter_cap", "p9_critter_flee", "p9_critter_down", "p9_worm_force", "p9_worm_run", "p9_worm_pickup", "p9_worm_kill",
             "p9_fish", "p9_fish_redmoon", "p9_champion_enrage", "p9_champion_kill", "p9_codex", "p9_restore",
             "p10_present", "p10_spawn", "p10_kill", "p10_twin", "p10_garrison", "p10_restore",
@@ -92,7 +92,7 @@ namespace BossRush
             "pc1_stake", "pc1_pumice", "pc1_bait", "pc1_repel", "pc1_clear",
             "p11_mimic_force", "p11_tape", "p11_mount_watch", "p11_mount_drop", "p11_thief_bait", "p11_thief_reclaim",
             "pc2_windscar_ability",
-            "pc3_give", "pc3_weapon", "pc3_set", "pc3_feel", "pc3_reclaim" };
+            "pc3_give", "pc3_weapon", "pc3_set", "pc3_feel", "pc3_reclaim", "fxb1_real_summon" };
 
         /// <summary>断言名。language_is / log_contains / health_ge 与天空岛共用，其余在 EvaluateBestiaryAutotestAssert。</summary>
         internal static readonly string[] BestiaryAutotestAsserts =
@@ -110,7 +110,7 @@ namespace BossRush
             // 特效复审 FX-A：通用一次性特效的预算与手绘图（F3GameplayValidationAutotestBestiaryFxA.cs）
             "fxa_fx", "z_news",
             "pc3_clean",
-            "fxb1_fx", "fxb1_plays",
+            "fxb1_fx", "fxb1_plays", "fxb1_leap", "fxb1_summoned",
             "fxb2_fx", "fxb2_persist", "fxb2_count", "fxb2_cloud", "fxb2_banner", "fxb2_clean",
         };
 
@@ -137,6 +137,11 @@ namespace BossRush
         private const float BestiarySearchRadius = 220f;
         /// <summary>spawn 每只最多等多久（含等环带自己在途的那只落地）；ability 每隔几秒挑衅一次。</summary>
         private const float BestiarySpawnWaitSeconds = 12f, BestiaryProvokeSeconds = 4f;
+        /// <summary>
+        /// ability 取景与挑衅后拉开距离的上限（米）：镜头一屏约 28×20 m，主角在中间时竖向只剩约 ±8 m 安全区。
+        /// 2026-12-02 实机雷云巢穴主射程 16 m，按 0.6 倍站到 9.8 m 再取景，连挪 7 次都出画（model_off_screen_or_wall_blocked）。
+        /// </summary>
+        private const float BestiaryAbilityFrameMax = 7f;
 
         /// <summary>这一轮自己开的引导（结束时只收自己开的）。</summary>
         private bool _bestiaryGuideOwned;
@@ -154,6 +159,11 @@ namespace BossRush
             if (host != null && !string.IsNullOrEmpty(reason)) host.ShowMessage(reason);
         }
 
+        internal static bool BestiaryAutotestActive
+        {
+            get { return _instance != null && _instance._autotest != null && _instance._autotest.Active && _instance._autotest.IncludeBestiarySnapshot; }
+        }
+
         internal static bool TryStartBestiaryAutotest(ModBehaviour host, out string reason)
         {
             reason = null;
@@ -165,7 +175,8 @@ namespace BossRush
                 reason = L10n.T("先结束百兽志验收引导，再开全自动验收", "Finish the Bestiary check guide before starting the auto check");
                 return false;
             }
-            if (BestiaryTestBench.Find(host) != null)
+            BestiaryTestBench openBench = BestiaryTestBench.Find(host);
+            if (openBench != null && (_instance._benchSegment == null || !ReferenceEquals(_instance._benchSegment.Bench, openBench) || !openBench.OwnsTestSave))
             {
                 reason = L10n.T("先关闭百兽志测试台", "Close the Bestiary test bench first");
                 return false;
@@ -186,6 +197,11 @@ namespace BossRush
         {
             string json;
             F3AutotestTable table = JsonDataRegistry.TryReadDataFile(BestiaryAutotestTableFile, out json) ? F3AutotestJudges.ParseTable(json, new List<string>()) : null;
+            if (segment == null || segment.Bench == null || !ReferenceEquals(BestiaryTestBench.Find(host), segment.Bench) || !segment.Bench.OwnsTestSave)
+            {
+                reason = L10n.T("发起测试的测试台或测试档已改变", "The originating bench or test slot has changed");
+                return false;
+            }
             if (!BenchSelect(table, segment, out reason)) return false;
             EnsureAttached(host);
             if (_instance != null && !_instance._running) _instance._benchSegment = segment;
@@ -246,10 +262,12 @@ namespace BossRush
         private IEnumerator BestiaryAutotestBase()
         {
             SetStage("百兽志全自动 1/3 · 步骤表、引导与快照");
+            _nextBestiaryCheckpoint = 0f;
             _autotest = new AutotestRun { Profile = BestiaryAutotestProfile, IncludeBestiarySnapshot = true };
             _autotest.Info.Title = BestiaryAutotestProfile.Title;
             _bestiaryRoamVisited.Clear();
             _bestiaryFightTurn = 0;
+            _bestiaryP5Raid = null;
             bool dirReady = false;
             try
             {
@@ -272,6 +290,7 @@ namespace BossRush
                 yield break;
             }
             _bestiaryGuideOwned = true;
+            BestiaryTestGuide.Find(_host).AutotestOwnsGuide = true;
             _bestiaryOverrides = new BestiaryAutotestOverrides();
             Record("AUTOTEST_LEG", "PASS", 0L, "profile=bestiary,result_dir=" + _autotest.RunDir, string.Empty);
             _autotest.Active = true;
@@ -292,6 +311,8 @@ namespace BossRush
             SetStage("百兽志全自动 2/3 · " + stage.Title);
             _autotest.CurrentStageId = stage.Id;
             yield return RunAutotestStage(stage);
+            // 分段跑可能没选机制步骤。保留本轮实际打开的出击，让基地清理仍能检查已关闭的对象。
+            if (_bestiaryP5Raid == null) _bestiaryP5Raid = BestiaryP7Raid();
             _autotest.CurrentStageId = null;
         }
 
@@ -434,12 +455,20 @@ namespace BossRush
                     case "enter_raid": return BestiaryEnterMap(record, Arg(args, 0), false);
                     case "enter_arena": return BestiaryEnterMap(record, Arg(args, 0), true);
                     case "return_base": return BestiaryReturnBase(record);
+                    case "spawn_frames": return BestiarySpawnFrames(record);
+                    case "show_member": return BestiaryShowMember(record, Arg(args, 0));
+                    case "prepare_habit": return BestiaryPrepareHabit(record);
+                    case "recall_target": return BestiaryArmRecall(record);
+                    case "family_nameplate": return BestiaryNameplate(record, Arg(args, 0));
+                    case "official_neighbors": return BestiaryOfficialNeighborTrials(record);
+                    case "official_mushroom": return BestiaryOfficialMushroomTrial(record);
                     case "guide_item": BestiaryGuideItem(record, Arg(args, 0)); return WaitAutotestReal(0.6f);
                     case "guide_verdict": return BestiaryWaitGuideVerdict(record, ArgFloat(args, 0, 120f), Arg(args, 1));
                     case "approach": return BestiaryApproach(record, Arg(args, 0), ArgFloat(args, 1, 8f), ArgFloat(args, 2, 30f));
                     case "far": BestiaryFar(record, ArgFloat(args, 0, 90f)); return WaitAutotestReal(1f);
-                    case "kill": BestiaryKill(record, Arg(args, 0), ArgInt(args, 1, 1), true); return WaitAutotestReal(0.6f);
-                    case "hurt": BestiaryHurt(record, Arg(args, 0), ArgFloat(args, 1, 0.6f), null, true); return WaitAutotestReal(0.6f);
+                    case "kill": return record.Id == "BEST_AUTO_P11_VEIL_DOWN"
+                        ? BestiaryP11VeilDown(record, Arg(args, 0)) : BestiaryVisibleStrike(record, Arg(args, 0), true, ArgInt(args, 1, 1), 0f, null, true);
+                    case "hurt": return BestiaryVisibleStrike(record, Arg(args, 0), false, 1, ArgFloat(args, 1, 0.6f), null, true);
                     case "language": BestiaryLanguage(record, Arg(args, 0)); return WaitAutotestReal(1.5f);
                     case "spawn": return BestiarySpawn(record, Arg(args, 0), ArgFloat(args, 1, 30f), ArgInt(args, 2, 1));
                     case "ability": return BestiaryWaitAbility(record, Arg(args, 0), ArgFloat(args, 1, 90f));
@@ -474,9 +503,10 @@ namespace BossRush
                     case "p8_scout_escape": BestiaryP8ScoutEscape(record, ArgFloat(args, 0, 55f)); return WaitAutotestReal(0.5f);
                     case "p8_hunters_wait": return BestiaryP8HuntersWait(record, ArgFloat(args, 0, 90f));
                     case "p8_hunters_clear": return BestiaryP8HuntersClear(record, ArgFloat(args, 0, 90f));
-                    case "p8_scout_down": BestiaryP8ScoutDown(record); return WaitAutotestReal(0.5f);
+                    case "p8_scout_down": return BestiaryP8ScoutDown(record);
                     case "p8_horn": return BestiaryP8Horn(record, ArgFloat(args, 0, 20f));
                     case "p8_horde_clear": return BestiaryP8HordeClear(record, ArgFloat(args, 0, 300f));
+                    case "p8_events_end": BestiaryP8EndEvents(record); return WaitAutotestReal(0.5f);
                     case "p9_critter_spawn": return BestiaryP9CritterSpawn(record, ArgInt(args, 0, 3), Arg(args, 1) == "golden");
                     case "p9_critter_cap": BestiaryP9CritterCap(record); return WaitAutotestReal(1f);
                     case "p9_critter_flee": return BestiaryP9CritterFlee(record);
@@ -530,7 +560,7 @@ namespace BossRush
                     case "pc2_fx": BestiaryPC2Fx(record, Arg(args, 0)); return WaitAutotestReal(0.15f);
                     case "pc2_surge_present": return BestiaryPC2SurgePresent(record, ArgFloat(args, 0, 8f));
                     case "fxa_fx": return BestiaryFxAPlay(record, Arg(args, 0), Arg(args, 1));
-                    case "z_news": return BestiaryZNews(record);
+                    case "z_news": return BestiaryZNews(record, Arg(args, 0) == "published");
                     case "pc3_give": BestiaryPC3Give(record); return WaitAutotestReal(0.5f);
                     case "pc3_weapon": return BestiaryPC3Weapon(record, Arg(args, 0), Arg(args, 1), Arg(args, 2));
                     case "pc3_set": return BestiaryPC3Set(record, Arg(args, 0), Arg(args, 1), Arg(args, 2));
@@ -539,6 +569,7 @@ namespace BossRush
                     case "fxb1_fx": return BestiaryFxB1Fx(record, Arg(args, 0), Arg(args, 1));
                     case "fxb1_fall": return BestiaryFxB1Fall(record);
                     case "fxb1_mark": BestiaryFxB1Mark(record); return WaitAutotestReal(0.1f);
+                    case "fxb1_real_summon": return BestiaryFxB1RealSummon(record, Arg(args, 0));
                     case "fxb2_fx": BestiaryFxB2Play(record, Arg(args, 0), Arg(args, 1)); return WaitAutotestReal(0.1f);
                     case "fxb2_persist": return BestiaryFxB2Persist(record, Arg(args, 0), Arg(args, 1));
                     case "fxb2_mark": BestiaryFxB2Mark(record); return WaitAutotestReal(0.05f);
@@ -602,8 +633,9 @@ namespace BossRush
                     return EvaluateBestiaryFxAAssert(label, args);
                 case "pc3_clean":
                     return EvaluateBestiaryPC3Assert(label, args);
-                case "fxb1_fx": case "fxb1_plays":
+                case "fxb1_fx": case "fxb1_plays": case "fxb1_leap":
                     return EvaluateBestiaryFxB1Assert(label, args);
+                case "fxb1_summoned": return BestiaryFxB1AssertSummoned(label);
                 case "fxb2_fx": case "fxb2_persist": case "fxb2_count": case "fxb2_cloud": case "fxb2_banner": case "fxb2_clean":
                     return EvaluateBestiaryFxB2Assert(label, args);
                 default:
@@ -620,7 +652,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 等引导给当前这一项记下结论：通过记 PASS、不通过记 FAIL；判成「等你确认」（要人眼看的项）记 PASS 并注明要看截图；超时记 FAIL。
+        /// 等引导给当前这一项记下结论：通过记 PASS、不通过记 FAIL；判成「等你确认」（要人眼看的项）由截图步骤记录目检状态；超时记 FAIL。
         /// 等的同时按 <paramref name="assist"/> 定期替 owner 做一件事：none 只等、roam 换个地方、kill.选择器 打倒一只、
         /// approach.选择器 贴近、hurt.选择器 打一下不打死、corpse.选择器 在它旁边造一具新尸体、fight.选择器 贴近并让主角真的挨打（自己回血）。
         /// </summary>
@@ -650,13 +682,30 @@ namespace BossRush
                 while (!ShouldAbort())
                 {
                     if (exposed) BestiaryKeepPlayerAlive();
+                    if (record.Id == "BEST_AUTO_GZ_SCAVENGE" && _scavengeBodyAt.HasValue && _shownMember != null && _shownMember.Alive
+                        && !_shownMember.DevScavenged && !BestiaryActingInView(_shownMember.Character))
+                    {
+                        _shownFollower = null;
+                        yield return BestiaryFrameActor(record, _shownMember.Character, _shownMember.FamilyId);
+                        if (ShouldAbort() || _autotest.StepFailed) yield break;
+                    }
                     state = guide.AutoVerdict(out mark, out caseId, out reason);
+                    if (mark == BestiaryGuideMark.Pass && !BestiaryHabitObserved(record)) mark = BestiaryGuideMark.Untested;
                     if (mark != BestiaryGuideMark.Untested || state == BestiaryGuideState.Manual || Time.realtimeSinceStartup >= until) break;
                     if (Time.realtimeSinceStartup >= nextAssist)
                     {
                         nextAssist = Time.realtimeSinceStartup + (mode == "roam" ? BestiaryRoamAssistSeconds : mode == "far" ? BestiaryFarAssistSeconds
                             : mode == "approach" || mode == "fight" ? BestiaryApproachAssistSeconds : BestiaryAssistSeconds);
-                        if (BestiaryAssist(record, mode, selector, hurtOnce)) assists++;
+                        if (mode == "kill" || mode == "hurt")
+                        {
+                            if (record.Id == "BEST_AUTO_GZ_LOOT_BUDGET" && BestiaryMembers(selector).Count == 0)
+                                yield return BestiarySpawn(record, "gz_scav_duckling", 30f, 1);
+                            if (_autotest.StepFailed) yield break;
+                            yield return BestiaryVisibleStrike(record, selector, mode == "kill", 1, 0.6f, hurtOnce, false);
+                            assists++;
+                            if (_autotest.StepFailed) yield break;
+                        }
+                        else if (BestiaryAssist(record, mode, selector)) assists++;
                     }
                     yield return null;
                 }
@@ -666,21 +715,18 @@ namespace BossRush
                 + ",reason=" + AutotestShort(reason, 200);
             if (mark == BestiaryGuideMark.Pass) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics));
             else if (mark == BestiaryGuideMark.Fail) record.Assertions.Add(AutotestAssertion(label, "FAIL", "guide_marked_fail", metrics));
-            else if (state == BestiaryGuideState.Manual && _benchSegment != null) yield return AutotestBenchEyes(record, "照右上角引导条的「预期」看：" + reason, null, -1);
-            else if (state == BestiaryGuideState.Manual) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics + ",eye_check=see_shots"));
+            else if (state == BestiaryGuideState.Manual) record.Notes.Add("guide_ready_for_visual_review:" + metrics);
             else if (ShouldAbort()) record.Assertions.Add(AutotestAssertion(label, "SKIP", DescribeAbortReason(), metrics));
             else record.Assertions.Add(AutotestAssertion(label, "FAIL", "guide_timeout", metrics));
         }
 
-        private bool BestiaryAssist(F3AutotestStepRecord record, string mode, string selector, HashSet<int> hurtOnce)
+        private bool BestiaryAssist(F3AutotestStepRecord record, string mode, string selector)
         {
             switch (mode)
             {
                 case "none": return false;
                 case "roam": return BestiaryRoam(record);
                 case "far": return BestiaryFar(record, 0f, true);
-                case "kill": return BestiaryKill(record, selector, 1, false) > 0;
-                case "hurt": return BestiaryHurt(record, selector, 0.6f, hurtOnce, false);
                 case "approach": return BestiaryApproachNow(record, selector, 10f, false);
                 case "corpse": return BestiaryCorpse(record, selector);
                 case "fight": return BestiaryFightTurn(record, selector);
@@ -695,32 +741,8 @@ namespace BossRush
             CharacterMainControl player = CharacterMainControl.Main;
             Health health = player == null ? null : player.Health;
             if (health == null || health.IsDead) return;
+            BestiaryExposedBuffer(true);
             if (health.CurrentHealth < health.MaxHealth * BestiaryExposedRefill) health.SetHealth(health.MaxHealth);
-        }
-
-        private void BestiaryLanguage(F3AutotestStepRecord record, string mode)
-        {
-            if (mode == "restore")
-            {
-                string detail;
-                bool restored = RestoreAutotestLanguage(out detail);
-                Record("AUTOTEST_LANGUAGE_RESTORE", restored ? "PASS" : "FAIL", 0L, detail, restored ? string.Empty : "language_not_restored");
-                if (!restored) AutotestFail(record, "action:language:restore", "language_not_restored", detail, false);
-                return;
-            }
-            try
-            {
-                // 01e 要看英文名字：不管开跑时是什么语言都切英文（换回由 language:restore 或还原段按快照做）。
-                LocalizationManager.SetLanguage(SystemLanguage.English);
-                _autotest.LanguageSwitched = true;
-                _autotest.Info.AltLanguage = LocalizationManager.CurrentLanguage.ToString();
-                Record("AUTOTEST_LANGUAGE_SWITCH", "PASS", 0L, "alt=" + _autotest.Info.AltLanguage, string.Empty);
-            }
-            catch (Exception e)
-            {
-                Record("AUTOTEST_LANGUAGE_SWITCH", "FAIL", 0L, string.Empty, "set_language_threw:" + e.GetType().Name);
-                AutotestFail(record, "action:language:en", "set_language_threw:" + e.GetType().Name, null, true);
-            }
         }
 
         #endregion
@@ -749,6 +771,9 @@ namespace BossRush
             if (biome == null || !biome.Official) { AutotestFail(record, label, "biome_unknown_or_not_official", null, true); yield break; }
             if (map == null || string.IsNullOrEmpty(map.sceneName)) { AutotestFail(record, label, "map_not_in_selector:" + biome.Scene, null, true); yield break; }
             if (!IsBaseScene()) { AutotestFail(record, label, "not_in_base", DescribeSceneReadiness(BaseSceneNameForValidation()), true); yield break; }
+            if (!RestoreBestiaryTestLoans()) { AutotestFail(record, label, "bestiary_loans_pending_recovery", null, true); yield break; }
+            // 出击里仓库可能读不到：进图前在基地记一份仓库件数，给出图后的 p11_pack 当基线（只读）。
+            BestiaryP11NoteStorage(biomeId);
             var notes = new List<string> { "scene=" + map.sceneID, "beacon=" + map.beaconIndex };
             float wait = Time.realtimeSinceStartup + 60f;
             while (SceneLoader.IsSceneLoading && Time.realtimeSinceStartup < wait) yield return null;
@@ -787,7 +812,10 @@ namespace BossRush
             deadline = Time.realtimeSinceStartup + 90f;
             while (started && !ShouldAbort() && Time.realtimeSinceStartup < deadline)
             {
-                if (IsRuntimeReady(map.sceneName) && (!arena || _host.ValidationArenaActive)) { _operationSucceeded = true; break; }
+                // 逐图进场落在 BossRush 选择器登记的子场景；正常出击按信标落点，多子场景的图（风暴区信标 0 落 Level_StormZone_1，
+                // 选择器登记的是 B0）不一定是那一张，改认「本群系的百兽志出击已建立 + 当前子场景就绪」。
+                if (arena ? IsRuntimeReady(map.sceneName) && _host.ValidationArenaActive : BestiaryRaidRuntimeReady(biome))
+                { _operationSucceeded = true; break; }
                 yield return null;
             }
             if (!_operationSucceeded && arena)
@@ -805,6 +833,15 @@ namespace BossRush
             yield return WaitAutotestReal(2.5f);
         }
 
+        /// <summary>正常出击就绪：不在基地、当前活动子场景按通用条件就绪，且百兽志这一趟已在本群系建立。只读。</summary>
+        private bool BestiaryRaidRuntimeReady(BestiaryBiome biome)
+        {
+            string active = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            BestiaryRaid raid = BestiaryRuntimeModule.Current == null ? null : BestiaryRuntimeModule.Current.Raid;
+            return biome != null && !IsBaseScene() && IsRuntimeReady(active)
+                && raid != null && raid.Biome != null && string.Equals(raid.Biome.Id, biome.Id, StringComparison.Ordinal);
+        }
+
         private IEnumerator BestiaryReturnBase(F3AutotestStepRecord record)
         {
             var notes = new List<string>();
@@ -817,6 +854,13 @@ namespace BossRush
         private IEnumerator BestiaryAutotestGoBase(List<string> notes)
         {
             if (IsBaseScene() && IsRuntimeReady(BaseSceneNameForValidation())) { _operationSucceeded = true; yield break; }
+            if (!RestoreBestiaryTestLoans())
+            {
+                _operationSucceeded = false;
+                _operationReason = "bestiary_loans_pending_recovery";
+                notes.Add(_operationReason);
+                yield break;
+            }
             float wait = Time.realtimeSinceStartup + 60f;
             while (SceneLoader.IsSceneLoading && Time.realtimeSinceStartup < wait) yield return null;
             try
@@ -832,33 +876,6 @@ namespace BossRush
 
         #region 走位与动手
 
-        /// <summary>
-        /// 把主角放到目标朝主角这一侧 <paramref name="meters"/> 米处，落点取 A* 最近的可走点；落点与目标高差太大（楼上楼下）就放弃。
-        /// </summary>
-        private static bool BestiaryTeleportNear(Vector3 target, float meters, out Vector3 landed, out string why)
-        {
-            landed = target;
-            why = null;
-            CharacterMainControl player = CharacterMainControl.Main;
-            if (player == null) { why = "no_player"; return false; }
-            Vector3 away = player.transform.position - target;
-            away.y = 0f;
-            if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
-            Vector3 want = target + away.normalized * Mathf.Max(1.5f, meters);
-            landed = want;
-            AstarPath astar = AstarPath.active;
-            if (astar != null)
-            {
-                NNInfo near = astar.GetNearest(want, NNConstraint.Walkable);
-                if (near.node == null) { why = "no_walkable_node"; return false; }
-                landed = near.position;
-            }
-            else landed.y = target.y;
-            if (Mathf.Abs(landed.y - target.y) > 3.5f) { why = "landing_on_other_floor"; return false; }
-            player.SetPosition(landed);
-            return true;
-        }
-
         private IEnumerator BestiaryApproach(F3AutotestStepRecord record, string selector, float meters, float seconds)
         {
             float until = Time.realtimeSinceStartup + Mathf.Clamp(seconds, 1f, 300f);
@@ -867,28 +884,15 @@ namespace BossRush
                 if (BestiaryApproachNow(record, selector, meters, true)) break;
                 if (Time.realtimeSinceStartup >= until)
                 {
-                    AutotestFail(record, "action:approach:" + selector, "no_target_within_" + seconds.ToString("F0", CultureInfo.InvariantCulture) + "s", null, true);
+                    // 区分「选择器下一只都没有」与「有但落不了脚」（后者 BestiaryApproachNow 已另记落点原因）。
+                    AutotestFail(record, "action:approach:" + selector, "no_target_within_" + seconds.ToString("F0", CultureInfo.InvariantCulture) + "s",
+                        "members=" + BestiaryMembers(selector).Count, true);
                     yield break;
                 }
                 yield return WaitAutotestReal(0.5f);
             }
             // 相机与对方的反应都要一拍。
             yield return WaitAutotestReal(1.2f);
-        }
-
-        private bool BestiaryApproachNow(F3AutotestStepRecord record, string selector, float meters, bool failOnLanding)
-        {
-            BestiaryMember target = BestiaryPickTarget(BestiaryMembers(selector), selector);
-            if (target == null) return false;
-            Vector3 landed;
-            string why;
-            if (!BestiaryTeleportNear(target.Character.transform.position, meters, out landed, out why))
-            {
-                if (failOnLanding) AutotestFail(record, "action:approach:" + selector, why, target.FamilyId, false);
-                return false;
-            }
-            record.Notes.Add("approach=" + target.FamilyId);
-            return true;
         }
 
         /// <summary>
@@ -925,13 +929,6 @@ namespace BossRush
             return moved;
         }
 
-        private static bool BestiaryRoamAnchor(CharacterMainControl character, CharacterMainControl player)
-        {
-            if (character == null || character == player || !character.isActiveAndEnabled || character.Health == null || character.Health.IsDead) return false;
-            if (PetNestCompanionAgent.IsCompanionCharacter(character)) return false;
-            return character.GetComponent<BestiaryMember>() == null;
-        }
-
         /// <summary>
         /// 03「跑远了收回」：在开局位置、已加载的官方角色旁与本趟玩家所在子场景的刷点里，挑一个和主角连通、离所有百兽志怪都最远的落点，传过去。
         /// 落点不到 <paramref name="meters"/> 米就判这一步失败并当场结束，不再干等收回（2026-12-01 实机：只看官方角色时落点不够远，干等 90 秒）。
@@ -944,6 +941,8 @@ namespace BossRush
             CharacterMainControl player = CharacterMainControl.Main;
             BestiaryRaid raid = BestiaryRuntimeModule.Current == null ? null : BestiaryRuntimeModule.Current.Raid;
             if (player == null || raid == null) { AutotestFail(record, "action:far", player == null ? "no_player" : "bestiary_raid_not_open", null, true); return false; }
+            if (record.Id == "BEST_AUTO_PC2_TAINT_FAR")
+                return BestiaryPC2TaintDistance(record, player, meters, raid.Biome.RecallDistance);
             Vector3 from = player.transform.position;
             float here = raid.DevClearance(from);
             if (assist) meters = raid.Biome.RecallDistance + 10f;
@@ -959,6 +958,7 @@ namespace BossRush
             Vector3 landed;
             string why;
             bool moved = BestiaryTeleportNear(best, 3f, out landed, out why);
+            if (moved) bestClearance = raid.DevClearance(landed);
             Func<float, string> m = v => v >= float.MaxValue ? "none" : v.ToString("F0", CultureInfo.InvariantCulture);
             string metrics = "candidates=" + candidates.Count + ",clearance_m=" + m(bestClearance) + ",was_m=" + m(here) + ",moved=" + (moved ? "true" : why);
             record.Notes.Add((assist ? "far_assist:" : "far:") + metrics);
@@ -968,54 +968,30 @@ namespace BossRush
             return moved && bestClearance >= meters;
         }
 
-        /// <summary>以主角为伤害来源走官方 Health.Hurt 打倒最近的几只（死亡事件、清点、掉落预算照常结算）。返回打倒了几只。</summary>
-        private int BestiaryKill(F3AutotestStepRecord record, string selector, int count, bool failIfNone)
+        private bool BestiaryKill(F3AutotestStepRecord record, BestiaryMember member, CharacterMainControl player)
         {
             string gate;
-            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, "action:kill:" + selector, gate, null, true); return 0; }
-            CharacterMainControl player = CharacterMainControl.Main;
-            List<BestiaryMember> members = BestiaryMembers(selector);
-            int killed = 0;
-            for (int n = 0; n < Mathf.Max(1, count) && player != null; n++)
-            {
-                BestiaryMember target = BestiaryPickTarget(members, selector);
-                if (target == null) break;
-                members.Remove(target);
-                if (HurtAutotestToDeath(target.Character, player)) { killed++; record.Notes.Add("killed=" + target.FamilyId); }
-            }
-            _autotest.LastKilled += killed;
-            if (killed == 0 && failIfNone) AutotestFail(record, "action:kill:" + selector, "no_target_killed", "candidates=" + members.Count, true);
-            return killed;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, "kill", gate, null, true); return false; }
+            if (!HurtAutotestToDeath(member.Character, player)) return false;
+            _autotest.LastKilled++;
+            return true;
         }
 
-        /// <summary>打一下不打死：把最近一只（每只只打一次）压到 <paramref name="fraction"/> 的血量，伤害来源是主角（07h 呼救）。</summary>
-        private bool BestiaryHurt(F3AutotestStepRecord record, string selector, float fraction, HashSet<int> hurtOnce, bool failIfNone)
+        private bool BestiaryHurt(F3AutotestStepRecord record, BestiaryMember member, CharacterMainControl player, float fraction)
         {
             string gate;
-            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, "action:hurt:" + selector, gate, null, true); return false; }
-            CharacterMainControl player = CharacterMainControl.Main;
-            foreach (BestiaryMember member in BestiaryMembers(selector))
-            {
-                Health health = member.Character.Health;
-                if (player == null || health == null || (hurtOnce != null && hurtOnce.Contains(member.GetInstanceID()))) continue;
-                float target = health.MaxHealth * Mathf.Clamp(fraction, 0.1f, 0.9f);
-                if (health.CurrentHealth - target < 1f) continue;
-                try
-                {
-                    DamageInfo damage = new DamageInfo(player);
-                    damage.damageValue = health.CurrentHealth - target;
-                    damage.ignoreArmor = true;
-                    damage.toDamageReceiver = member.Character.mainDamageReceiver;
-                    damage.damagePoint = member.Character.transform.position;
-                    health.Hurt(damage);
-                }
-                catch (Exception e) { record.Notes.Add("hurt_threw:" + e.GetType().Name); continue; }
-                if (hurtOnce != null) hurtOnce.Add(member.GetInstanceID());
-                record.Notes.Add("hurt=" + member.FamilyId + ",alive=" + !health.IsDead);
-                return true;
-            }
-            if (failIfNone) AutotestFail(record, "action:hurt:" + selector, "no_target_hurt", null, true);
-            return false;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, "hurt", gate, null, true); return false; }
+            Health health = member.Character.Health;
+            float before = health.CurrentHealth;
+            float desired = Mathf.Min(before - 1f, health.MaxHealth * Mathf.Clamp(fraction, 0.1f, 0.9f));
+            if (desired < 1f) return false;
+            DamageInfo damage = new DamageInfo(player);
+            damage.damageValue = before - desired;
+            damage.ignoreArmor = true;
+            damage.toDamageReceiver = member.Character.mainDamageReceiver;
+            damage.damagePoint = member.Character.transform.position;
+            if (damage.toDamageReceiver == null || !damage.toDamageReceiver.Hurt(damage)) return false;
+            return !health.IsDead && health.CurrentHealth < before;
         }
 
         /// <summary>07f 拾尸：在某个家族（拾荒的那一个）旁边 25 米内打倒一个别的敌人造一具新尸体；附近没有就先贴过去。</summary>
@@ -1043,56 +1019,7 @@ namespace BossRush
             return killed;
         }
 
-        /// <summary>07i：轮流贴近各个家族（选择器内），主角此时不无敌，被打中的附带效果（减速等）才会真的触发。</summary>
-        private bool BestiaryFightTurn(F3AutotestStepRecord record, string selector)
-        {
-            List<BestiaryMember> members = BestiaryMembers(selector);
-            if (members.Count == 0) return false;
-            var families = new List<string>();
-            foreach (BestiaryMember member in members) if (!families.Contains(member.FamilyId)) families.Add(member.FamilyId);
-            string family = families[_bestiaryFightTurn++ % families.Count];
-            foreach (BestiaryMember member in members)
-            {
-                if (member.FamilyId != family) continue;
-                Vector3 landed;
-                string why;
-                bool moved = BestiaryTeleportNear(member.Character.transform.position, 5f, out landed, out why);
-                record.Notes.Add("fight=" + family + (moved ? string.Empty : "(" + why + ")"));
-                return moved;
-            }
-            return false;
-        }
-
         // ---------------- 每个家族一条：刷出来、逼它放招 ----------------
-
-        /// <summary>
-        /// spawn:&lt;家族&gt;[:&lt;米&gt;[:&lt;只数&gt;]]：在主角前方刷指定家族（BestiaryRaid.DevSpawnFamily：跳过挑家族的概率、槽位与环带，
-        /// 存活上限、性能上限、冻结与在途照挡），每只等它真的造出来。离主角不近于官方 25 m，要贴近接 approach。
-        /// </summary>
-        private IEnumerator BestiarySpawn(F3AutotestStepRecord record, string familyId, float meters, int count)
-        {
-            string label = "action:spawn:" + familyId, gate;
-            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
-            BestiaryRaid raid = BestiaryRuntimeModule.Current == null ? null : BestiaryRuntimeModule.Current.Raid;
-            if (raid == null) { AutotestFail(record, label, "bestiary_raid_not_open", null, true); yield break; }
-            int want = Mathf.Clamp(count, 1, 6), made = 0;
-            string why = null;
-            for (int n = 0; n < want && !ShouldAbort(); n++)
-            {
-                int before = BestiaryMembers(familyId).Count;
-                float until = Time.realtimeSinceStartup + BestiarySpawnWaitSeconds;
-                // 别的在途（环带自己正在造的那只）挡着就等它落地再试。
-                while ((why = raid.DevSpawnFamily(familyId, meters)) != null && Time.realtimeSinceStartup < until && !ShouldAbort())
-                    yield return WaitAutotestReal(0.5f);
-                if (why != null) break;
-                while (BestiaryMembers(familyId).Count <= before && Time.realtimeSinceStartup < until && !ShouldAbort()) yield return null;
-                if (BestiaryMembers(familyId).Count <= before) { why = "not_created_within_" + BestiarySpawnWaitSeconds.ToString("F0", CultureInfo.InvariantCulture) + "s"; break; }
-                made++;
-            }
-            string metrics = "family=" + familyId + ",made=" + made + "/" + want + ",meters=" + meters.ToString("F0", CultureInfo.InvariantCulture);
-            record.Notes.Add("spawn:" + metrics);
-            if (made < want) AutotestFail(record, label, why ?? "aborted", metrics, true);
-        }
 
         /// <summary>
         /// ability:&lt;家族&gt;:&lt;秒&gt;：等这个家族最近的一只放出它的专属招式（判据只读：主动招式、伏击、撒粮、命中附带、倒下才放的看这一类的放招计数涨没涨，
@@ -1103,18 +1030,35 @@ namespace BossRush
             const string label = "ability";
             BestiaryRaid raid = BestiaryRuntimeModule.Current == null ? null : BestiaryRuntimeModule.Current.Raid;
             List<BestiaryMember> found = BestiaryMembers(familyId);
-            BestiaryMember m = found.Count > 0 ? found[0] : null;
-            if (raid == null || m == null || m.Ability == null)
+            bool redMoonTrial = record.Id.StartsWith("BEST_AUTO_P8_RED_MOON_", StringComparison.Ordinal) && _priorTrialResidents != null;
+            if (redMoonTrial) found.RemoveAll(candidate => _priorTrialResidents.Contains(candidate));
+            BestiaryMember m = ReferenceEquals(_shownRecord, record) ? _shownMember : found.Count > 0 ? found[0] : null;
+            if (!BestiaryP11SelectMimic(record, familyId, found, ref m) || raid == null || m == null || m.Ability == null)
             {
                 record.Assertions.Add(AutotestAssertion(label, "FAIL", raid == null ? "bestiary_raid_not_open" : m == null ? "no_member_of_family" : "family_has_no_ability",
                     "family=" + familyId));
                 yield break;
             }
             BestiaryAbility a = m.Ability;
-            int before = m.DevAbilityUses(a.Kind), pokes = 0;
+            if (m.FamilyIndex < 0 || m.FamilyIndex >= raid.DevFamilies.Count || raid.DevFamilies[m.FamilyIndex].Ability != a.Id)
+            {
+                AutotestFail(record, label, "wrong_family_ability", "family=" + familyId + ",actual=" + a.Id, true);
+                yield break;
+            }
+            // 独立家族用例刚清场并刷出这一批；贴近或拍照时触发的一次性招式也属于本次。
+            bool freshSubject = redMoonTrial && !_priorTrialResidents.Contains(m);
+            int before = record.Id.StartsWith("BEST_AUTO_FAM_", StringComparison.Ordinal) || ReferenceEquals(_habitRecord, record) || freshSubject ? 0 : m.DevVisibleAbilityUses(a.Kind);
+            int instanceId = m.GetInstanceID();
+            int castBefore = m.DevAbilityUses(a.Kind);
+            if (record.Id == "BEST_AUTO_P8_SWARM") { _shownMember = m; _shownRecord = record; }
+            int departuresBefore = record.Id.StartsWith("BEST_AUTO_FAM_", StringComparison.Ordinal) ? 0 : m.DevVisibleBlinkDepartures;
+            int pokes = 0;
             float started = Time.realtimeSinceStartup, until = started + Mathf.Clamp(seconds, 5f, 590f), next = started;
             float guardBefore = m.GuardFlashAt;
             string how = null;
+            Health observed = m.Mech != null && m.Mech.BaseGait != null && m.Mech.BaseGait.Id == "mimic"
+                && !m.Mech.Disguised && a.Trigger == BestiaryAbilityTrigger.Near ? BestiaryProtectView(m.Character.Health) : null;
+            BestiaryHoldFramingInput();
             try
             {
                 _autotest.PlayerExposed = true;
@@ -1122,22 +1066,45 @@ namespace BossRush
                 while (!ShouldAbort() && Time.realtimeSinceStartup < until)
                 {
                     BestiaryKeepPlayerAlive();
-                    if (m.DevAbilityUses(a.Kind) > before) { how = "member_uses"; break; }
-                    if (m != null && a.Kind == BestiaryAbilityKind.Aura && m.Aura != null && m.Aura.Live) { how = "aura_live"; break; }
-                    if (m != null && a.Kind == BestiaryAbilityKind.Guard && m.GuardFlashAt > guardBefore) { how = "guard_flash"; break; }
+                    if (m.DevVisibleAbilityUses(a.Kind) > before) { how = "visible_member_uses"; break; }
+                    if (a.Kind == BestiaryAbilityKind.Blink && m.DevVisibleBlinkDepartures > departuresBefore) { how = "visible_blink_departure_particles"; break; }
+                    if (m != null && a.Kind == BestiaryAbilityKind.Aura && m.Aura != null && m.Aura.Live && BestiaryActingInView(m.Character)) { how = "aura_live"; break; }
+                    if (m != null && a.Kind == BestiaryAbilityKind.Guard && m.GuardFlashAt > guardBefore && BestiaryActingInView(m.Character)) { how = "guard_flash"; break; }
                     if (m == null || (!m.Alive && a.Trigger != BestiaryAbilityTrigger.Death)) break;
                     if (Time.realtimeSinceStartup >= next)
                     {
                         next = Time.realtimeSinceStartup + BestiaryProvokeSeconds;
-                        if (m != null && m.Alive && BestiaryProvoke(record, m, a)) pokes++;
+                        float range = a.Range > 0f ? a.Range : 4f;
+                        float stand = a.Kind == BestiaryAbilityKind.Ambush ? Mathf.Max(1.5f, range * 0.5f)
+                            : Mathf.Clamp(range * 0.6f, BestiaryAbilityRules.MinCastRange + 1.5f, Mathf.Max(BestiaryAbilityRules.MinCastRange + 1.5f, range - 1f));
+                        float minimum = BestiaryAbilityRules.NeedsGap(a) ? BestiaryAbilityRules.MinCastRange : 0f;
+                        float maximum = a.Range > minimum ? Mathf.Min(stand + 2f, a.Range) : stand + 2f;
+                        maximum = Mathf.Max(minimum, Mathf.Min(maximum, BestiaryAbilityFrameMax));
+                        stand = Mathf.Clamp(stand, minimum, maximum);
+                        bool gel = (record.Id == "BEST_AUTO_P8_RED_MOON_JL" && familyId == "jl_redmoon_gel")
+                            || (record.Id == "BEST_AUTO_P8_RED_MOON_SZ" && familyId == "sz_redmoon_thunderslush");
+                        if (gel) yield return BestiaryFrameMovingActor(record, m.Character, m.FamilyId, 4.5f);
+                        else yield return BestiaryFrameActor(record, m.Character, m.FamilyId, stand, minimum, maximum);
+                        if (ShouldAbort() || _autotest.StepFailed) yield break;
+                        if (m != null && m.Alive && (!gel || BestiaryWithinGelCastRange(m, a)) && BestiaryProvoke(record, m, a))
+                        {
+                            pokes++;
+                            if (!gel) BestiaryKeepCastGap(record, m, a, BestiaryAbilityRules.NeedsGap(a) ? maximum : stand);
+                        }
                     }
                     yield return null;
                 }
             }
-            finally { _autotest.PlayerExposed = false; }
+            finally
+            {
+                _autotest.PlayerExposed = false;
+                BestiaryFreeFramingInput(false);
+                BestiaryReleaseView(observed);
+            }
             string metrics = "family=" + familyId + ",ability=" + a.Id + ",kind=" + a.Kind + ",trigger=" + a.Trigger
-                + ",member_uses=" + before + "->" + m.DevAbilityUses(a.Kind) + ",how=" + (how ?? "none") + ",pokes=" + pokes
-                + ",seconds=" + (Time.realtimeSinceStartup - started).ToString("F1", CultureInfo.InvariantCulture);
+                + ",instance=" + instanceId + ",casts=" + castBefore + "->" + m.DevAbilityUses(a.Kind)
+                + ",visible_uses=" + before + "->" + m.DevVisibleAbilityUses(a.Kind) + ",how=" + (how ?? "none") + ",pokes=" + pokes
+                + ",seconds=" + (Time.realtimeSinceStartup - started).ToString("F1", CultureInfo.InvariantCulture) + (how == null && m != null ? ",probe={" + raid.DevAbilityProbe(m) + "}" : string.Empty);
             if (how != null) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics));
             else if (ShouldAbort()) record.Assertions.Add(AutotestAssertion(label, "SKIP", DescribeAbortReason(), metrics));
             else record.Assertions.Add(AutotestAssertion(label, "FAIL", m == null ? "member_gone" : "ability_not_seen", metrics));
@@ -1154,21 +1121,48 @@ namespace BossRush
             CharacterMainControl player = CharacterMainControl.Main;
             Health health = m.Character == null ? null : m.Character.Health;
             if (player == null || health == null || health.IsDead) return false;
-            float range = a.Range > 0f ? a.Range : 4f;
-            float stand = a.Kind == BestiaryAbilityKind.Ambush ? Mathf.Max(1.5f, range * 0.5f)
-                : Mathf.Clamp(range * 0.6f, BestiaryAbilityRules.MinCastRange + 1.5f, Mathf.Max(BestiaryAbilityRules.MinCastRange + 1.5f, range - 1f));
-            Vector3 landed;
-            string why;
-            if (Vector3.Distance(player.transform.position, m.Character.transform.position) > stand + 2f
-                && !BestiaryTeleportNear(m.Character.transform.position, stand, out landed, out why))
-                record.Notes.Add("provoke_move=" + why);
             if (a.Trigger == BestiaryAbilityTrigger.Death)
             {
                 bool killed = HurtAutotestToDeath(m.Character, player);
                 if (killed) { _autotest.LastKilled++; record.Notes.Add("provoke_kill=" + m.FamilyId); }
                 return killed;
             }
-            if (a.Kind == BestiaryAbilityKind.Ambush || health.CurrentHealth < health.MaxHealth * 0.4f) return true;
+            if (a.Kind == BestiaryAbilityKind.Ambush)
+            {
+                // 伏击只放一次：展示刷在伏击半径边上时可能已在镜头外现过身，这里让它再潜下去，等主角走近照常现身。
+                if (!m.Dormant && m.DevVisibleAbilityUses(a.Kind) == 0)
+                {
+                    BestiaryRaid raid = BestiaryRuntimeModule.Current == null ? null : BestiaryRuntimeModule.Current.Raid;
+                    string rearm = raid == null ? "raid_closed" : raid.DevRearmAmbush(m);
+                    if (rearm != null) record.Notes.Add("provoke_ambush_rearm=" + rearm);
+                }
+                return true;
+            }
+            AICharacterController ai = m.Character.aiCharacterController;
+            if (ai != null && player.mainDamageReceiver != null)
+            {
+                ai.searchedEnemy = player.mainDamageReceiver;
+                ai.SetNoticedToTarget(player.mainDamageReceiver);
+                m.Character.SetAimPoint(player.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift);
+            }
+            if (a.Kind == BestiaryAbilityKind.Guard)
+            {
+                Vector3 at = m.Character.transform.position;
+                Vector3 face = Vector3.ProjectOnPlane(m.Character.CurrentAimDirection, Vector3.up);
+                if (face.sqrMagnitude < 0.01f && m.Character.characterModel != null)
+                    face = Vector3.ProjectOnPlane(m.Character.characterModel.transform.forward, Vector3.up);
+                Vector3 offset = player.transform.position - at;
+                if (!BestiaryAbilityRules.InFront(face.x, face.z, offset.x, offset.z, a.GuardHalfAngle))
+                {
+                    Vector3 front;
+                    if (!SpawnPositionHelper.TryResolveReachableFrom(at + face.normalized * 3f, at, 1.5f, 0f, out front)) return false;
+                    player.SetPosition(front);
+                    player.SetAimPoint(at + Vector3.up * BestiaryAbilityFx.BodyLift);
+                    if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                }
+            }
+            if (a.Trigger == BestiaryAbilityTrigger.Near && health.Invincible) return BestiaryActingInView(m.Character);
+            if (!BestiaryActingInView(m.Character) || health.CurrentHealth < health.MaxHealth * 0.4f) return false;
             try
             {
                 DamageInfo damage = new DamageInfo(player);
@@ -1176,10 +1170,10 @@ namespace BossRush
                 damage.ignoreArmor = true;
                 damage.toDamageReceiver = m.Character.mainDamageReceiver;
                 damage.damagePoint = m.Character.transform.position;
-                health.Hurt(damage);
+                float before = health.CurrentHealth;
+                return damage.toDamageReceiver != null && damage.toDamageReceiver.Hurt(damage) && (health.IsDead || health.CurrentHealth < before);
             }
             catch (Exception e) { record.Notes.Add("provoke_threw:" + e.GetType().Name); return false; }
-            return true;
         }
 
         #endregion

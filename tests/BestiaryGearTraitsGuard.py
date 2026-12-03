@@ -7,7 +7,7 @@
    纯判据 BestiaryItemCatalogTraits.cs 与 TraitTests.cs 在夹具 BestiaryItems 里，Program 调了 TraitTests()。
 2. 不新开订阅与补丁（计划 13.4）：受击只走 ModeHFriendlyFireReceiverPatch（DamageReceiver.Hurt 前缀）里的一行
    「if (BestiaryWeaponTraits.ShouldApply(damageInfo.fromWeaponItemID)) BestiaryWeaponTraits.Apply(__instance, ref damageInfo);」，排在 Mode H 屏障判断之前；
-   武器特性与两件套效果两个文件里没有事件订阅（On… / …Event / …Changed +=）、没有 HarmonyPatch。
+   武器特性与两件套效果检查全局订阅与受击入口，缓降只在穿戴者 ECM2.Move 消费速度前夹住下落分量。
 3. 关着时每帧 O(1)（§4.12）：BestiaryWeaponTraits.Frame 在没有待处理 / 减速 / 推动 / 击杀记录 / 标记时一句返回，
    手里不是百兽志武器时 PollHeld 一句返回；BestiaryGearSetEffects.Frame 第一句「没穿齐就返回」。
 4. 归属与清理：BestiaryRuntimeModule.OnUpdate 每帧调 BestiaryWeaponTraits.Frame、OnDestroy 调 ResetStaticCaches；
@@ -123,14 +123,33 @@ def check(src, integration, manifest):
     for rel in (TRAITS, SET_EFFECTS):
         if SUBSCRIBE.search(code[rel]):
             err("%s 有事件订阅（%s）：受击只走前缀那一行，开火看弹匣与攻击动作，不新开订阅" % (rel, SUBSCRIBE.search(code[rel]).group(0)))
-        if "HarmonyPatch" in code[rel]:
+        move_patch = '[HarmonyLib.HarmonyPatch(typeof(ECM2.CharacterMovement), "Move", new[] { typeof(Vector3), typeof(float) })]'
+        allowed = code[rel].replace(move_patch, "", 1) if rel == SET_EFFECTS else code[rel]
+        if "HarmonyPatch" in allowed:
             err("%s 不许新开 Harmony 补丁" % rel)
+    fall = method_body(code[SET_EFFECTS], "ClampWornFall") or ""
+    if (move_patch not in code[SET_EFFECTS] or not re.match(r"\{\s*if \(!ReferenceEquals\(__instance, fallOwner\)\)\s*\{\s*BestiaryConsumableRuntime\.ClampPumiceFall\(__instance, ref newVelocity\);\s*return;\s*\}", fall)
+            or "ClampFall(__instance.isGrounded, newVelocity.y, out clamped)" not in fall or "newVelocity.y = clamped;" not in fall
+            or "fallOwner = player.GetComponent<ECM2.CharacterMovement>();" not in (method_body(code[SET_EFFECTS], "Refresh") or "")
+            or "fallOwner = null;" not in (method_body(code[SET_EFFECTS], "Clear") or "")):
+        err("缓降需要穿戴者绑定、脱装清除和 ECM2 实际位移入口的纵向限速")
     for rel, text in integration.items():
         if rel.endswith("BestiaryWeaponTraits.cs"):
             continue
         if re.search(r"\bBestiaryWeaponTraits\.Apply\s*\(", text):
             err("%s 调了 BestiaryWeaponTraits.Apply：只许受击前缀调" % rel)
 
+    # 次级伤害必须保留具体受击器，装备加速只接官方生命组件确认后的实例事件。
+    hurt = method_body(code[TRAITS], "Hurt") or ""
+    if "receiver.Hurt(info);" not in hurt or ".health.Hurt(" in hurt:
+        err("次级伤害必须经过所选受击器")
+    for name, token in (("Chain", "Hurt(next, main,"), ("Burst", "Hurt(receiver, main,")):
+        if token not in (method_body(code[TRAITS], name) or ""):
+            err(name + " 未传递所选受击器")
+    if ("hurtOwner.OnHurtEvent.AddListener(OnMainHurt)" not in (method_body(code[SET_EFFECTS], "Refresh") or "")
+            or "hurtOwner.OnHurtEvent.RemoveListener(OnMainHurt)" not in (method_body(code[SET_EFFECTS], "Clear") or "")
+            or "OnMainHurt(" in (method_body(code[TRAITS], "Apply") or "")):
+        err("受击加速必须绑定、解除穿戴者的实际受伤事件")
     # 3. 关着时 O(1)
     frame = method_body(code[TRAITS], "Frame")
     if frame is None or "if (pendingCount == 0 && slowCount == 0 && shoveCount == 0 && recentCount == 0 && markCount == 0) return;" not in frame:
@@ -249,11 +268,21 @@ def edit_manifest(fn):
 
 
 PROBES = [
+    ("离地首帧误用缓存接地标志", edit(SET_EFFECTS, "ClampFall(__instance.isGrounded", "ClampFall(main.IsOnGround")),
     ("武器特性没进编译清单", edit(BAT, "echo(Integration\\Bestiary\\BestiaryWeaponTraits.cs", "echo(Integration\\Bestiary\\BestiaryWeaponTraitz.cs")),
     ("夹具没调 TraitTests", edit(PROGRAM, "TraitTests();", "// TraitTests();")),
     ("受击前缀那一行没了", edit(PATCH, PREFIX_LINE, "BestiaryWeaponTraits.Apply(__instance, ref damageInfo);")),
     ("误按当前武器门控在途弹", edit(TRAITS, "BestiaryItemCatalog.TraitOf(weaponTypeId) >= 0;", "heldTrait >= 0;")),
     ("前缀排到屏障之后", edit(PATCH, BARRIER_LINE, BARRIER_LINE + "\n            " + PREFIX_LINE)),
+    ("次级伤害绕过受击器", edit(TRAITS, "receiver.Hurt(info);", "receiver.health.Hurt(info);")),
+    ("溅射丢失受击器", edit(TRAITS, "Hurt(receiver, main, BestiaryItemCatalog.BurstDamage", "Hurt(other, main, BestiaryItemCatalog.BurstDamage")),
+    ("连锁丢失受击器", edit(TRAITS, "Hurt(next, main, BestiaryItemCatalog.ChainDamage", "Hurt(other, main, BestiaryItemCatalog.ChainDamage")),
+    ("加速在受击前触发", edit(TRAITS, "if (!ReferenceEquals(from, main)) return;", "if (!ReferenceEquals(from, main)) { OnMainHurt(info); return; }")),
+    ("卸装仍监听受击", edit(SET_EFFECTS, "hurtOwner.OnHurtEvent.RemoveListener(OnMainHurt);", "hurtOwner = null;")),
+    ("缓降丢失归属门", edit(SET_EFFECTS, "if (!ReferenceEquals(__instance, fallOwner))", "if (true)")),
+    ("浮石粉脱离本帧位移", edit(SET_EFFECTS, "BestiaryConsumableRuntime.ClampPumiceFall(__instance, ref newVelocity);", "")),
+    ("缓降没有作用于实际位移", edit(SET_EFFECTS, "newVelocity.y = clamped;", "")),
+    ("卸装仍限速", edit(SET_EFFECTS, "fallOwner = null;", "")),
     ("武器特性另开订阅", edit(TRAITS, "internal static void Apply(", "static void Hook() { Health.OnDead += Noop; }\n        internal static void Apply(")),
     ("关着时不早返", edit(TRAITS, "if (pendingCount == 0 && slowCount == 0 && shoveCount == 0 && recentCount == 0 && markCount == 0) return;", "")),
     ("套装没穿齐不早返", edit(SET_EFFECTS, "if (activeSet < 0) return;", "")),
@@ -298,7 +327,7 @@ def main():
         for e in errors:
             print("  - " + e)
         return 1
-    print("BestiaryGearTraitsGuard: PASS（受击前缀一行、不订阅不补丁、关着时 O(1)、清理与热路径、打击感登记 27 行与代码同档；%d 条反向检查全部转红）" % probes_ok)
+    print("BestiaryGearTraitsGuard: PASS（受击前缀一行、受击单入口、缓降前缀归属、关着时 O(1)、清理与热路径、打击感登记 27 行与代码同档；%d 条反向检查全部转红）" % probes_ok)
     return 0
 
 

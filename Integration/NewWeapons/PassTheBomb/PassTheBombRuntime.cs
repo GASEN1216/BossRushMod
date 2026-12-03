@@ -275,8 +275,13 @@ namespace BossRush
             HashSet<Health> damaged = new HashSet<Health>();
             if (holder != null && !holder.IsDead && IsCurrentExplosion(blastOwner, blastGeneration))
             {
-                damaged.Add(holder);
-                Hurt(holder, blastOwner, center, holder.transform.position + Vector3.up * 0.5f);
+                CharacterMainControl character = holder.TryGetCharacter();
+                DamageReceiver receiver = character != null ? character.mainDamageReceiver : null;
+                if (receiver != null && receiver.health == holder)
+                {
+                    damaged.Add(holder);
+                    Hurt(receiver, blastOwner, center, holder.transform.position + Vector3.up * 0.5f);
+                }
             }
             int wallMask = GameplayDataSettings.Layers.wallLayerMask | GameplayDataSettings.Layers.groundLayerMask;
             Vector3 from = center + Vector3.up * 0.5f;
@@ -288,20 +293,20 @@ namespace BossRush
                 Health health = receiver != null ? receiver.health : null;
                 if (health == null || health.IsDead || damaged.Contains(health)) continue;
                 // 玩家会被波及；同伴和中立者仅在自己接到炸弹时受持有者伤害。
-                if (!health.IsMainCharacterHealth && !IsEnemy(health, blastOwner)) continue;
+                if (health != holder && !health.IsMainCharacterHealth && !IsEnemy(health, blastOwner)) continue;
                 Vector3 point = hit.bounds.center;
-                if (Physics.Linecast(from, point, wallMask, QueryTriggerInteraction.Ignore)) continue;
+                if (health != holder && Physics.Linecast(from, point, wallMask, QueryTriggerInteraction.Ignore)) continue;
                 damaged.Add(health);
-                Hurt(health, blastOwner, center, point);
+                Hurt(receiver, blastOwner, center, point);
             }
         }
 
-        private static void Hurt(Health target, CharacterMainControl blastOwner, Vector3 center, Vector3 point)
+        private static void Hurt(DamageReceiver target, CharacterMainControl blastOwner, Vector3 center, Vector3 point)
         {
             try
             {
                 DamageInfo damage = new DamageInfo(blastOwner);
-                damage.damageValue = target.IsMainCharacterHealth ? PassTheBombConfig.PlayerBlastDamage : PassTheBombConfig.BlastDamage;
+                damage.damageValue = target.health.IsMainCharacterHealth ? PassTheBombConfig.PlayerBlastDamage : PassTheBombConfig.BlastDamage;
                 damage.damageType = DamageTypes.normal;
                 damage.isExplosion = true;
                 damage.isFromBuffOrEffect = true;

@@ -33,12 +33,18 @@ DebugAndTools/BestiaryTestGuideJudges.cs 测；提示条显隐的语义由 Persi
    全自动的 shot / burst 截完经 AutotestShotOrEyes 停下等人判、步骤预算扣掉等人的时间、逐段逐步问 AutotestStepSelected；
    「等你看」提示登记在 PersistentHudVisibilityGuard 的模态清单；日报与见闻的 Dev 开关（BestiaryNews）都在 #if BOSSRUSH_DEV 里。
    测试台写入门在核原档之后只放行自己借的那一轮（BenchSessionOwnedBy），成套项回基地走 ReturnToBase（先送回失物）。
+   6e. 外观陈列（owner 2026-12-02「把所有百兽志的敌人刷出……根据可达空间自动排列展示预设，这样我方便看样子」）：
+   BestiaryShowcase 整份 Dev，是测试台唯一直接造角色的地方（测试项文件仍只调它）；只造只看样子的假人：克隆关掉距离休眠与掉箱，
+   走正式那套 Tune / Adopt，造好后停官方 AI、无敌、解除距离休眠；格子经 TryResolveReachableFrom 与主角连通；不碰百兽志这一趟的
+   名额、计数、存档与阵营；销毁时撤身体、销毁角色。测试项经 BestiaryShowcase.Show 发起并登记 AddRestore(BestiaryShowcase.Clear)。
+   逐个拍照（同日 owner「所有百兽在玩家面前逐个刷出并截图」）走同一个 Make，摆在镜头前、帧末截屏、拍完 RemoveNewest 收走；
+   测试项经 BestiaryShowcase.Parade(families, bench.HideForShot) 发起（截图那一帧藏面板），同样登记收起。
 7. 百兽志出击状态里给引导用的只读访问器都在 #if BOSSRUSH_DEV 里。快照的每个字段都有人填，判据读到的不会是没人写的默认值：
    填的地方有三处，任一处填了就算——引导的 Observe、BestiaryRaid.DevObserve（刷怪、槽位）、BestiaryEcology.DevObserve（带队与习性
    次数）；生态那份只有在 BestiaryRaid.DevObserve 或引导的 Observe 里被调到时才算数。别的图张数（OtherBiomesSeen）由引导在
    取到出击读数之后、按纯函数 OtherBiomeSpawned 去重累计，提示条读数用 Poll 那次的快照，并列出场景、各槽位只数与习性次数。
    官方 Health.DestroyOnDead 会在角色倒下后连身份标记一起销毁：
-   倒下数按家族另记（每秒清点时记入），还没清点的空引用也按「已倒下」计，并按刷出时定的掉落预算分成掉箱 / 不掉箱。
+   倒下数按家族另记（每秒清点时记入），还没清点的空引用也按「已倒下」计，箱子配额与超额死亡数来自官方死亡前缀。
 8. 日志：开始、换项、每次记录、结束汇总与本趟状态都写 Player.log（AI 只读文字报告，DebugAndTools/AGENTS.md）。
 """
 
@@ -65,6 +71,7 @@ BENCH_CASES = "DebugAndTools/BestiaryTestBenchCases.cs"
 BENCH_TRAVEL = "DebugAndTools/BestiaryTestBenchTravel.cs"
 BENCH_SEGMENTS = "DebugAndTools/BestiaryTestBenchSegments.cs"
 BENCH_EYES = "DebugAndTools/BestiaryTestBenchEyes.cs"
+BENCH_SHOWCASE = "DebugAndTools/BestiaryShowcase.cs"
 AUTOTEST_BENCH = "DebugAndTools/F3GameplayValidationAutotestBestiaryBench.cs"
 AUTOTEST_BESTIARY = "DebugAndTools/F3GameplayValidationAutotestBestiary.cs"
 AUTOTEST_ACTIONS = "DebugAndTools/F3GameplayValidationAutotestActions.cs"
@@ -340,6 +347,9 @@ def bench_segment_errors(sources):
         if token not in segments:
             errors.append("%s 缺 %s（%s）" % (BENCH_SEGMENTS, token, why))
     start = body_of(bestiary, "internal static bool TryStartBestiaryBench(ModBehaviour host, BestiaryBenchSegment segment, out string reason)") or ""
+    entry = body_of(bestiary, "internal static bool TryStartBestiaryAutotest(ModBehaviour host, out string reason)") or ""
+    if "ReferenceEquals(_instance._benchSegment.Bench, openBench)" not in entry or "!openBench.OwnsTestSave" not in entry or "ReferenceEquals(BestiaryTestBench.Find(host), segment.Bench)" not in start:
+        errors.append("成套入口共享测试档门，且仅允许自己的活动测试台")
     if "BenchSelect(" not in start or "TryStartBestiaryAutotest(host, out reason)" not in start:
         errors.append("%s 的 TryStartBestiaryBench 要先选步骤（BenchSelect）再走全自动同一个开跑门（TryStartBestiaryAutotest）" % AUTOTEST_BESTIARY)
     for token, why in (("!AutotestStageSelected(stage)", "会话逐段跳过没选中的出击段"),
@@ -383,16 +393,66 @@ def bench_segment_errors(sources):
     return errors
 
 
+# 6e. 外观陈列：只看样子的假人（停 AI、无敌、不掉箱、不进百兽志这一趟的计数），格子与主角连通，销毁时收干净。
+SHOWCASE_MAKE = (
+    "clone.setActiveByPlayerDistance = false;", "clone.dropBoxOnDead = false;", "BestiaryActors.Tune(clone, family);",
+    "created = await clone.CreateCharacterAsync(slot.Position, slot.Facing, scene, null, false);",
+    "SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(created);", "BestiaryActors.Adopt(created, family);",
+    "EclipseBloomBoss.StopVanillaAI(created);", "created.Health.SetInvincible(true);",
+)
+SHOWCASE_BANNED = ("DevSpawnFamily", "SavesSystem", "BestiaryLedger", "SetTeam(", "lootUsed", "spawnedByFamily", "FindObjectsOfType",
+                   "FindObjectOfType", "GetComponentsInChildren")
+
+
+def showcase_errors(showcase, cases):
+    errors = []
+    make = body_of(showcase, "private async Cysharp.Threading.Tasks.UniTask<string> Make(Slot slot)") or ""
+    for token in SHOWCASE_MAKE:
+        if token not in make:
+            errors.append("外观陈列造假人缺 %s（只看样子：关距离休眠与掉箱、走正式 Tune / Adopt、停 AI、无敌）" % token)
+    if len(re.findall(r"CreateCharacterAsync\(", showcase)) != 1:
+        errors.append("外观陈列只许 Make 一处 CreateCharacterAsync")
+    row = body_of(showcase, "private static void Row(int index, Vector3 anchor, Vector3 forward, Vector3 right, int wall, List<Vector3> taken, List<Vector3> row)") or ""
+    if "SpawnPositionHelper.TryResolveReachableFrom(raw, anchor, Snap, 0f, out at)" not in row:
+        errors.append("外观陈列的格子要经 TryResolveReachableFrom 吸到与主角连通的可走面")
+    destroy = body_of(showcase, "private void OnDestroy()") or ""
+    if "s.Body.Dispose();" not in destroy or "Destroy(s.Character.gameObject);" not in destroy:
+        errors.append("外观陈列销毁时要撤身体、销毁角色")
+    for token in SHOWCASE_BANNED:
+        if token in showcase:
+            errors.append("外观陈列不许碰 %s（不占百兽志这一趟的名额与计数、不写存档、不改阵营、不做全场景查找）" % token)
+    case = body_of(cases, "private static BenchCase ShowcaseCase(BestiaryTestBench bench, string id, List<BestiaryFamily> families, string whatCn, string whatEn)") or ""
+    if "BestiaryShowcase.Show(families)" not in case or "bench.AddRestore(BestiaryShowcase.Clear);" not in case:
+        errors.append("测试台的外观陈列要经 BestiaryShowcase.Show 发起，并登记 AddRestore(BestiaryShowcase.Clear)（关面板时收起）")
+    parade = body_of(showcase, "private IEnumerator ParadeRoutine()") or ""
+    for token in ("MakeInto(slot,", "yield return new WaitForEndOfFrame();", "hideForShot(true);", "Capture(Path.Combine(photoDir, file));",
+                  "hideForShot(false);", "RemoveNewest();"):
+        if token not in parade:
+            errors.append("逐个拍照缺 %s（走同一个 Make、帧末截屏、截图那一帧藏面板、拍完收走）" % token)
+    removal = body_of(showcase, "private void RemoveNewest()") or ""
+    if "s.Body.Dispose();" not in removal or "Destroy(s.Character.gameObject);" not in removal:
+        errors.append("逐个拍照拍完要撤身体、销毁角色")
+    pcase = body_of(cases, "private static BenchCase ParadeCase(BestiaryTestBench bench, string id, List<BestiaryFamily> families, string whatCn, string whatEn)") or ""
+    if "BestiaryShowcase.Parade(families, bench.HideForShot)" not in pcase or "bench.AddRestore(BestiaryShowcase.Clear);" not in pcase:
+        errors.append("测试台的逐个拍照要经 BestiaryShowcase.Parade(families, bench.HideForShot) 发起，并登记 AddRestore(BestiaryShowcase.Clear)")
+    return errors
+
+
+def drop_last(source, token, replacement=""):
+    at = source.rfind(token)
+    return source if at < 0 else source[:at] + replacement + source[at + len(token):]
+
+
 def main():
     errors = []
     sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE, BENCH, BENCH_CASES, BENCH_TRAVEL, BREED, ABILITIES, TIDEGATE,
-                                          BENCH_SEGMENTS, BENCH_EYES, AUTOTEST_BENCH, AUTOTEST_BESTIARY, AUTOTEST_ACTIONS, NEWS)}
+                                          BENCH_SEGMENTS, BENCH_EYES, BENCH_SHOWCASE, AUTOTEST_BENCH, AUTOTEST_BESTIARY, AUTOTEST_ACTIONS, NEWS)}
     # 生态那份由另一条线在写：还没有文件时按空源码处理，靠它填的字段会在第 7 节报没人填。
     sources[ECOLOGY] = read(ECOLOGY) if (ROOT / ECOLOGY).exists() else ""
     guide, judges, overlay, controls = sources[GUIDE], sources[JUDGES], sources[OVERLAY], sources[CONTROLS]
 
     # 1. 整份 Dev；判据纯。
-    for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, BENCH, BENCH_CASES, BENCH_TRAVEL, BENCH_SEGMENTS, BENCH_EYES, AUTOTEST_BENCH):
+    for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, BENCH, BENCH_CASES, BENCH_TRAVEL, BENCH_SEGMENTS, BENCH_EYES, BENCH_SHOWCASE, AUTOTEST_BENCH):
         src = sources[rel]
         regions = dev_regions(src)
         stripped = src.strip()
@@ -502,8 +562,8 @@ def main():
     update = body_of(guide, "private void Update()") or ""
     if "PromoRecordingDirector.Find(host) == null" not in update.split("canvas.enabled = visible;")[0]:
         errors.append("引导的 visible 要在录制模式开着时为假（两条提示条同一位置）")
-    if not re.search(r"if \(visible\) HandleKeys\(\);", update):
-        errors.append("引导只在提示条显示时吃热键（if (visible) HandleKeys();）")
+    if not re.search(r"if \(visible && !AutotestOwnsGuide\) HandleKeys\(\);", update):
+        errors.append("引导只在提示条显示且非自动验收时接受人工热键")
     if '"DebugAndTools/BestiaryTestGuide.cs", None, "private void Update()"' not in raw(HUD_GUARD):
         errors.append("引导提示条要登记进 PersistentHudVisibilityGuard 的常驻清单（跟随官方 HUD 与暂停）")
 
@@ -687,8 +747,27 @@ def main():
     if board_at < 0 or not inside_dev(tide, board_at) or "TidegateSession.Enter(module.owner, report, module.PrepareRaidLighting);" not in board:
         errors.append("%s 的 DevBoard 要在 #if BOSSRUSH_DEV 里，并走竹筏交互同一个会话入口与光照委托" % TIDEGATE)
 
+    # 6e. 外观陈列（测试台唯一直接造角色的地方），带内置反向：削掉任一关键约束都要转红。
+    errors += showcase_errors(sources[BENCH_SHOWCASE], cases)
+    for good, bad in (("EclipseBloomBoss.StopVanillaAI(created);", ""), ("created.Health.SetInvincible(true);", ""),
+                      ("clone.dropBoxOnDead = false;", ""), ("s.Body.Dispose();", ""),
+                      ("SpawnPositionHelper.TryResolveReachableFrom(raw, anchor, Snap, 0f, out at)", "true"),
+                      ("RemoveNewest();", ""), ("hideForShot(true);", "")):
+        # 取最后一处：s.Body.Dispose() 在 RemoveNewest 与 OnDestroy 都有，OnDestroy 在后；其余只有一处。
+        if not showcase_errors(drop_last(sources[BENCH_SHOWCASE], good, bad), cases):
+            errors.append("削掉外观陈列的 %s 时应转红" % good)
+    if not showcase_errors(sources[BENCH_SHOWCASE] + "\n// raid.DevSpawnFamily(", cases):
+        errors.append("外观陈列碰百兽志这一趟的刷怪入口时应转红")
+
     # 6d. 成套项与全部连测：借全自动只跑选中的步骤，截图停下等人判；按钮写的 id 都在步骤表里。
     errors += bench_segment_errors(sources)
+    for token in ("ReferenceEquals(_instance._benchSegment.Bench, openBench)", "!openBench.OwnsTestSave",
+                  "ReferenceEquals(BestiaryTestBench.Find(host), segment.Bench)"):
+        broken = dict(sources)
+        broken[AUTOTEST_BESTIARY] = broken[AUTOTEST_BESTIARY].replace(token, "true", 1)
+        if "成套入口共享测试档门，且仅允许自己的活动测试台" not in bench_segment_errors(broken):
+            errors.append("削掉测试台身份或原档验证时应转红：" + token)
+
 
     auto_jump = body_of(guide, "internal bool AutoJump(string id)") or ""
     if "StartStep(i);" not in auto_jump:
@@ -757,10 +836,12 @@ def main():
         if not re.search(r"\bs\.%s\b" % field, readings):
             errors.append("提示条读数缺 %s（场景、各槽位只数与习性次数都要列出来给 owner 看）" % field)
     members = body_of(raid, "private void CountMembers(Vector3 at, int playerScene, float now)") or ""
-    if not re.search(r"if \(member == null \|\| !member\.Alive\)\s*\{\s*downByFamily\[m\.Family\]\+\+;\s*if \(m\.Loot\) lootDown\+\+; else noLootDown\+\+;", members):
-        errors.append("每秒清点时倒下的要按家族记入 downByFamily，并按掉落预算分成掉箱 / 不掉箱")
-    if not re.search(r"if \(m\.Member == null \|\| !m\.Member\.Alive\)\s*\{\s*s\.Dead\+\+;\s*if \(m\.Loot\) s\.LootDown\+\+; else s\.NoLootDown\+\+;\s*continue;", observe):
-        errors.append("DevObserve 要把还没清点、已被官方销毁的成员算作倒下（不能跳过空引用），并分掉箱 / 不掉箱")
+    if not re.search(r"if \(member == null \|\| !member\.Alive\)\s*\{\s*downByFamily\[m\.Family\]\+\+;", members):
+        errors.append("每秒清点时倒下的要按家族记入 downByFamily")
+    if not re.search(r"if \(m\.Member == null \|\| !m\.Member\.Alive\)\s*\{\s*s\.Dead\+\+;\s*continue;", observe):
+        errors.append("DevObserve 要把还没清点、已被官方销毁的成员算作倒下（不能跳过空引用）")
+    if "s.LootDown = lootUsed;" not in observe or "s.NoLootDown = noLootDown;" not in observe:
+        errors.append("DevObserve 的掉箱 / 超额只从死亡结算的累计读数取")
     count = body_of(raid, "internal void DevCountFamily(int index, out int alive, out int dead)") or ""
     if "dead = downByFamily[index];" not in count or "if (m.Member != null && m.Member.Alive) alive++;" not in count:
         errors.append("DevCountFamily 要从按家族另记的倒下数起算，空引用算倒下")

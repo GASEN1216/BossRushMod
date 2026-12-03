@@ -56,6 +56,7 @@ namespace BossRush
         {
             internal int Bursts, Lines, Particles, Lights, HandDrawn;
             internal double SpawnMs;
+            internal float Born;
             internal BestiaryFxStyle Style;
         }
 
@@ -104,11 +105,10 @@ namespace BossRush
             }
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null) { AutotestFail(record, label, "no_player", null, true); yield break; }
-            Vector3 forward = player.transform.forward;
-            forward.y = 0f;
-            forward = forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
+            Vector3 forward, at;
+            if (!BestiaryTryFxStage(record, player, BestiaryFxAAhead, out forward, out at))
+            { AutotestFail(record, label, "no_clear_fx_ground", id, true); yield break; }
             Vector3 right = Vector3.Cross(Vector3.up, forward);
-            Vector3 at = player.transform.position + forward * BestiaryFxAAhead;
             var systems = new HashSet<int>();
             foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
                 if (ps != null) systems.Add(ps.GetInstanceID());
@@ -141,7 +141,7 @@ namespace BossRush
                 Texture t = BestiaryFxAtlas.TextureOf((BestiaryFxTex)i);
                 if (t != null) atlas.Add(t.GetInstanceID());
             }
-            var shot = new BestiaryFxAShot { Style = style, SpawnMs = watch.Elapsed.TotalMilliseconds };
+            var shot = new BestiaryFxAShot { Style = style, SpawnMs = watch.Elapsed.TotalMilliseconds, Born = Time.time };
             foreach (LineRenderer line in UnityEngine.Object.FindObjectsOfType<LineRenderer>())
                 if (line != null && line.enabled && line.positionCount >= 2 && !lines.Contains(line.GetInstanceID())) shot.Lines++;
             foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
@@ -160,16 +160,58 @@ namespace BossRush
             _bestiaryFxA[id] = shot;
             record.Notes.Add("fxa_fx:" + id + ",style=" + style + ",bursts=" + shot.Bursts + ",particles=" + shot.Particles + ",lights=" + shot.Lights
                 + ",lines=" + shot.Lines + ",hand_drawn=" + shot.HandDrawn + ",spawn_ms=" + shot.SpawnMs.ToString("0.###"));
-            yield return WaitAutotestReal(0.05f);
+            yield break;
         }
 
-        private static string BestiaryFxAReviewMissing(F3AutotestStepRecord record, int written)
+        private static bool BestiaryFxAHasSequence(F3AutotestStep step, int i)
         {
-            if (!record.Id.StartsWith("BEST_AUTO_FXA_FX_", StringComparison.Ordinal)) return null;
-            int expected = 0;
-            foreach (string action in record.Actions)
-                if (action.StartsWith("shot:", StringComparison.Ordinal)) expected++;
-            return F3AutotestJudges.FxReviewReady(expected, written) ? null : "fx_review_frames_missing:" + written + "/" + expected;
+            if (i + 5 >= step.Actions.Count) return false;
+            string prefix = "shot:fxa_" + Arg(F3AutotestJudges.ArgsOf(step.Actions[i]), 0) + "_";
+            return step.Actions[i + 1] == prefix + "start:world" && step.Actions[i + 3] == prefix + "peak:world"
+                && step.Actions[i + 5] == prefix + "end:world" && F3AutotestJudges.VerbOf(step.Actions[i + 2]) == "wait_real"
+                && F3AutotestJudges.VerbOf(step.Actions[i + 4]) == "wait_real";
+        }
+
+        // 一次演出的三帧先取像，再编码和等待判图。否则第一张的磁盘工作和停表会把光束等短效果的峰值推到熄灭后。
+        private IEnumerator BestiaryFxACapturePhases(F3AutotestStepRecord record, F3AutotestStep step, int i, string id)
+        {
+            float peak = ArgFloat(F3AutotestJudges.ArgsOf(step.Actions[i + 2]), 0, 0.15f);
+            float end = peak + ArgFloat(F3AutotestJudges.ArgsOf(step.Actions[i + 4]), 0, 0.7f);
+            var times = new[] { 0.025f, peak, end };
+            var frames = new Texture2D[times.Length];
+            var stamps = new long[times.Length];
+            var bench = BestiaryTestBench.Find(_host);
+            var guide = BestiaryTestGuide.Find(_host);
+            if (bench != null) bench.HideForShot(true);
+            try
+            {
+                for (int phase = 0; phase < frames.Length; phase++)
+                {
+                    while (!ShouldAbort() && Time.time - _bestiaryFxA[id].Born < times[phase]) yield return null;
+                    if (ShouldAbort()) yield break;
+                    if (guide != null) guide.HideForAutotestCapture();
+                    yield return new WaitForEndOfFrame();
+                    string overlay;
+                    if (!EnsureAutotestOverlaysHidden(out overlay))
+                    { AutotestFail(record, "shot:fxa_" + id, "overlay_visible", overlay, true); yield break; }
+                    stamps[phase] = AutotestStepElapsedMs(record);
+                    frames[phase] = ScreenCapture.CaptureScreenshotAsTexture();
+                    if (frames[phase] == null)
+                    { AutotestFail(record, "shot:fxa_" + id, "render_frame_missing", null, true); yield break; }
+                    record.Notes.Add("fx_frame:" + id + ",phase=" + phase + ",age_ms=" + Mathf.RoundToInt((Time.time - _bestiaryFxA[id].Born) * 1000f));
+                }
+                for (int phase = 0; phase < frames.Length; phase++)
+                {
+                    string name = Arg(F3AutotestJudges.ArgsOf(step.Actions[i + 1 + 2 * phase]), 0);
+                    yield return CaptureAutotestShot(record, name, "world", null, null, null, frames[phase], stamps[phase]);
+                }
+            }
+            finally
+            {
+                foreach (Texture2D frame in frames) if (frame != null) UnityEngine.Object.Destroy(frame);
+                if (bench != null) bench.HideForShot(false);
+            }
+            if (_benchSegment != null && !ShouldAbort()) yield return AutotestBenchEyes(record, step.Title, step, i + 5);
         }
 
         /// <summary>EvaluateBestiaryAutotestAssert 转进来的 FX-A 断言。</summary>

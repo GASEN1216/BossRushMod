@@ -18,7 +18,7 @@
 // 硬约束（AGENTS 4.14 UI 共享库）：
 //   1. 本面板寄生在官方 View 的 Canvas 下，**不新建 Canvas**，因此不涉及 sortingOrder；
 //      将来若需要独立 Canvas 必须用 BossRushUILayers 常量，禁止魔法数字。
-//   2. 颜色一律取 BossRushUIColors，底图一律 BossRushUI.ApplyPanelSkin。
+//   2. 颜色一律取 BossRushHudColors，底图一律 BossRushUI.ApplyPanelSkin。
 //   3. 文本一律 ZombieModeUIHelper.CreateTMPText（内部已 GetGameFont），新文本用 TMP；
 //      严禁 Resources.GetBuiltinResource<Font>("Arial.ttf")（渲染不了中文）。
 //   4. 按钮回调必须是命名方法且不捕获 Item —— 三个槽各配一个薄包装方法，
@@ -597,13 +597,13 @@ namespace BossRush
                 if (row.NameText != null)
                 {
                     row.NameText.text = L10n.T("空词缀槽", "Empty Affix Slot");
-                    row.NameText.color = BossRushUIColors.TextSecondary;
+                    row.NameText.color = BossRushHudColors.TextSecondary;
                 }
 
                 if (row.DescText != null)
                 {
                     row.DescText.text = L10n.T("使用「随机词缀」为该槽注入一条词缀。", "Use Reroll Affixes to fill this slot.");
-                    row.DescText.color = BossRushUIColors.TextSecondary;
+                    row.DescText.color = BossRushHudColors.TextSecondary;
                 }
 
                 SetSlotActions(row, false, false, false);
@@ -618,13 +618,13 @@ namespace BossRush
                 if (row.NameText != null)
                 {
                     row.NameText.text = L10n.T("未知词缀", "Unknown Affix");
-                    row.NameText.color = BossRushUIColors.TextSecondary;
+                    row.NameText.color = BossRushHudColors.TextSecondary;
                 }
 
                 if (row.DescText != null)
                 {
                     row.DescText.text = L10n.T("该词缀来自其它版本，暂不生效。", "This affix comes from another version and is inactive.");
-                    row.DescText.color = BossRushUIColors.TextSecondary;
+                    row.DescText.color = BossRushHudColors.TextSecondary;
                 }
 
                 // 未知词缀不给解锁（解锁后下一次随机会把它抹掉），只标出锁定状态
@@ -652,7 +652,7 @@ namespace BossRush
                         + "</color>";
                 }
                 row.DescText.text = description;
-                row.DescText.color = BossRushUIColors.TextSecondary;
+                row.DescText.color = BossRushHudColors.TextSecondary;
             }
 
             SetSlotActions(row, view.Locked, view.Locked, canLock);
@@ -718,15 +718,15 @@ namespace BossRush
         {
             if (rarity == AffixRarity.Rare)
             {
-                return BossRushUIColors.RarityRare;
+                return BossRushHudColors.RarityRare;
             }
 
             if (rarity == AffixRarity.Curse)
             {
-                return BossRushUIColors.RarityEpic;
+                return BossRushHudColors.RarityEpic;
             }
 
-            return BossRushUIColors.RarityUncommon;
+            return BossRushHudColors.RarityUncommon;
         }
 
         private static Sprite TryLoadAffixIconSprite(AffixDefinition definition)
@@ -775,7 +775,7 @@ namespace BossRush
                 int owned = AffixForgeSystem.GetOwnedStoneCount();
                 affixStoneCountText.text = string.Format(L10n.T("词缀熔石 x{0}", "Affix Forge Stone x{0}"), owned);
                 // UD-28：Danger 是按钮底色 token，写在深色面板上只有约 2.2:1；直接写在面板上的提示用 DangerText。
-                affixStoneCountText.color = owned > 0 ? BossRushUIColors.TextPrimary : BossRushUIColors.DangerText;
+                affixStoneCountText.color = owned > 0 ? BossRushHudColors.TextPrimary : BossRushHudColors.DangerText;
             }
             catch (Exception e)
             {
@@ -800,7 +800,7 @@ namespace BossRush
                     "请选择要锻造的装备\n可锻造：枪械、近战武器、护甲、头盔、面罩\n背包、耳机、图腾不吃词缀",
                     "Select equipment to forge\nEligible: guns, melee weapons, armor, helmets, face masks\n"
                     + "Backpacks, headsets and totems cannot carry affixes");
-                probabilityText.color = BossRushUIColors.TextSecondary;
+                probabilityText.color = BossRushHudColors.TextSecondary;
                 return;
             }
 
@@ -809,7 +809,7 @@ namespace BossRush
                 probabilityText.text = L10n.T(
                     "该装备无法附加词缀：只有枪械、近战武器、护甲、头盔、面罩可以",
                     "This equipment cannot carry affixes: only guns, melee weapons, armor, helmets and face masks can");
-                probabilityText.color = BossRushUIColors.DangerText;
+                probabilityText.color = BossRushHudColors.DangerText;
                 return;
             }
 
@@ -839,7 +839,7 @@ namespace BossRush
                 + "<size=" + COST_DETAIL_SIZE + "><color=" + IntegrationUIFeedback.SecondaryHex + ">"
                 + L10n.T("每个未锁槽 1 熔石；费用含词缀稀有度附加。", "1 stone per unlocked slot; affix rarity adds to the cost.")
                 + "</color></size>";
-            probabilityText.color = BossRushUIColors.TextPrimary;
+            probabilityText.color = BossRushHudColors.TextPrimary;
         }
 
         private static void ApplyAffixButtonText()
@@ -944,7 +944,7 @@ namespace BossRush
                     ? L10n.T("锻造失败", "Forge failed")
                     : result.ErrorMessage;
                 probabilityText.text = "<color=" + IntegrationUIFeedback.DangerHex + ">" + message + "</color>";
-                probabilityText.color = BossRushUIColors.TextPrimary;
+                probabilityText.color = BossRushHudColors.TextPrimary;
                 return;
             }
 

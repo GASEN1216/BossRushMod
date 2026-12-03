@@ -205,12 +205,12 @@ namespace BossRush
 
         // 「全部取出 | 全部丢弃」两条链接的颜色：一律由共享 token 预先转成十六进制（审美审查 UA-29 / UA-31），
         // 不再写 #33CC33 / #CC3333 这类纯色。悬停色是同色相向白提亮 35%。
-        private static readonly string DepositSuccessHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
-        private static readonly string DepositSuccessHoverHex = "#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(BossRushUIColors.SuccessText, Color.white, 0.35f));
-        private static readonly string DepositDangerHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText);
-        private static readonly string DepositDangerHoverHex = "#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(BossRushUIColors.DangerText, Color.white, 0.35f));
-        private static readonly string DepositMutedHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
-        private static readonly string DepositTextHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextPrimary);
+        private static readonly string DepositSuccessHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText);
+        private static readonly string DepositSuccessHoverHex = "#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(BossRushHudColors.SuccessText, Color.white, 0.35f));
+        private static readonly string DepositDangerHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText);
+        private static readonly string DepositDangerHoverHex = "#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(BossRushHudColors.DangerText, Color.white, 0.35f));
+        private static readonly string DepositMutedHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary);
+        private static readonly string DepositTextHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextPrimary);
 
         // 鼠标当前悬停的链接 id（retrieve / discard / null），只在变化时重排一次文字。
         private static string hoveredDepositLink = null;

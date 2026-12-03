@@ -45,9 +45,17 @@ namespace UnityEngine
         public float x, y, z;
         public Vector3(float x, float y = 0, float z = 0) { this.x=x; this.y=y; this.z=z; }
         public static Vector3 zero { get { return new Vector3(); } }
+        public static Vector3 forward { get { return new Vector3(0,0,1); } }
+        public static Vector3 operator +(Vector3 a,Vector3 b) { return new Vector3(a.x+b.x,a.y+b.y,a.z+b.z); }
+        public static Vector3 operator *(Vector3 a,float b) { return new Vector3(a.x*b,a.y*b,a.z*b); }
         public float sqrMagnitude { get { return x*x+y*y+z*z; } }
         public static float SqrMagnitude(Vector3 v) { return v.sqrMagnitude; }
         public static Vector3 operator -(Vector3 a, Vector3 b) { return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z); }
+    }
+    public struct Quaternion {
+        private double angle;
+        public static Quaternion Euler(float x,float y,float z) { return new Quaternion{angle=y*Math.PI/180}; }
+        public static Vector3 operator *(Quaternion q,Vector3 v) { return new Vector3((float)Math.Sin(q.angle)*v.z,0,(float)Math.Cos(q.angle)*v.z); }
     }
     public static class Mathf { public static float Max(float a,float b) { return Math.Max(a,b); } }
     public static class Random
@@ -123,8 +131,13 @@ namespace BossRush
             else if (AutoCommit) onCommit(new EnemySpawnContext { preset=ActualPreset ?? preset });
         }
     }
-    public static class SpawnPositionHelper
+    public static partial class SpawnPositionHelper
     {
+        public const float DefaultLiftOffset=0.15f;
+        public static bool AnchorReady=true;
+        public static Predicate<Vector3> Walkable=p=>true;
+        public static bool IsReachableAnchor(Vector3 a) { return AnchorReady; }
+        public static bool TryResolveReachableFrom(Vector3 p,Vector3 a,float r,float h,out Vector3 hit) { hit=p;return Walkable(p); }
         public const float DefaultSafeDistance=50f;
         public static readonly List<string> Calls = new List<string>();
         public static Vector3 FindNearestSafeSpawnPoint(IList<Vector3> points,Vector3 player)

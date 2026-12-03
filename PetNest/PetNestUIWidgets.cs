@@ -178,7 +178,7 @@ namespace BossRush
                     for (int k = 0; k < 4; k++)
                     {
                         Color32 baseColor = source[vertex + k];
-                        Color32 lit = new Color32(255, 250, 225, baseColor.a);
+                        Color32 lit = new Color32(214, 140, 20, baseColor.a);   // 纸面上的流光：亮金，不往白里走，免得字扫没了
                         target[vertex + k] = Color32.Lerp(baseColor, lit, glow);
                     }
                 }

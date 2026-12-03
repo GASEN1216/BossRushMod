@@ -31,6 +31,7 @@ def run(root=ROOT, output=None):
     output = output or ROOT / "Build/runtime-regressions/PrototypeCommissionLifecycle"
     output.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="sources-", dir=output)).resolve()
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     source = root / SOURCE
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     text = strip_comments(source.read_text(encoding="utf-8-sig"))

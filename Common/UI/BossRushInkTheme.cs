@@ -45,10 +45,12 @@ namespace BossRush
         private static readonly Color FiberTint = new Color(1f, 0.93f, 0.80f, 0.045f);
 
         /// <summary>
-        /// 危险按钮的墨底：近黑、带一点朱。浅朱字（DangerText）常态约 9:1、悬停 4.6:1；
+        /// 危险按钮的底：浅纸、带一点朱。红字（DangerText）约 6:1；
         /// 由 <see cref="ZombieModeUIHelper.ApplyButtonColors"/> 把 Danger 底换成它，再按它认出危险角色。
         /// </summary>
-        internal static readonly Color DangerFill = new Color(0.110f, 0.055f, 0.048f, 0.96f);
+        internal static readonly Color DangerFill = new Color(0.975f, 0.900f, 0.840f, 0.97f);
+        /// <summary>主操作是实心朱砂，不再描金边。</summary>
+        private static readonly Color NoFrame = new Color(0f, 0f, 0f, 0f);
 
         private const string TitleStrokeName = "InkTitleStroke";
 
@@ -71,8 +73,8 @@ namespace BossRush
             switch (part)
             {
                 case BossRushUISkinPart.Panel: return Variant(ref panelSurface, BossRushInkSkin.GetSurfaceSprite(), PanelPixelsPerUnit, "Panel");
-                case BossRushUISkinPart.Card: return Variant(ref cardSurface, BossRushInkSkin.GetSurfaceSprite(), CardPixelsPerUnit, "Card");
-                case BossRushUISkinPart.Button: return Variant(ref buttonSurface, BossRushInkSkin.GetSurfaceSprite(), ButtonPixelsPerUnit, "Button");
+                case BossRushUISkinPart.Card: return Variant(ref cardSurface, BossRushInkSkin.GetPaperSprite(), CardPixelsPerUnit, "Card");
+                case BossRushUISkinPart.Button: return Variant(ref buttonSurface, BossRushInkSkin.GetPaperSprite(), ButtonPixelsPerUnit, "Button");
                 case BossRushUISkinPart.Rule: return Variant(ref ruleSprite, BossRushInkSkin.GetBrushSprite(), RulePixelsPerUnit, "Rule");
                 default: return null;
             }
@@ -106,7 +108,12 @@ namespace BossRush
                 // 同一块面先被当按钮挂过角色墨笔边、又被调用方描了边：留描边这一道，免得双框。
                 Transform duplicate = host.Find(BossRushInkSkin.FrameName);
                 if (duplicate != null && duplicate != stroke.transform) Object.Destroy(duplicate.gameObject);
-                if (resolved == BossRushUISkinPart.Panel) AddFiber(host);
+                if (resolved == BossRushUISkinPart.Panel)
+                {
+                    // 纸底面板自带撕边，不再勾外框；深底的（HUD）照旧铺纤维、留墨笔边。
+                    if (BossRushPaperSheet.Attach(host.GetComponent<Image>())) stroke.enabled = false;
+                    else AddFiber(host);
+                }
             }
             return true;
         }
@@ -188,8 +195,8 @@ namespace BossRush
         private static Color RoleFrameColor(Color baseColor)
         {
             if (IsDangerFill(baseColor)) return BossRushUIColors.Danger;
-            if (SameHue(baseColor, BossRushUIColors.AccentFill)) return BossRushUIColors.Accent;
-            return BossRushUIColors.Stroke;
+            if (SameHue(baseColor, BossRushUIColors.AccentFill)) return NoFrame;
+            return BossRushUI.RelativeLuminance(baseColor) > BossRushUI.LightBackgroundLuminance ? BossRushUIColors.Stroke : BossRushHudColors.Stroke;
         }
 
         private static bool SameHue(Color a, Color b)
@@ -229,7 +236,7 @@ namespace BossRush
             Image blot = bloomObject.AddComponent<Image>();
             blot.sprite = BossRushInkSkin.GetBlotSprite();
             blot.raycastTarget = false;
-            Color ink = BossRushInkColors.InkWash;
+            Color ink = BossRushInkSkin.BloomTint;
             blot.color = new Color(ink.r, ink.g, ink.b, 0f);
             BossRushInkMotion motion = BossRushInkMotion.For(bloomObject);
             motion.Add(0f, 0.55f, true, t =>

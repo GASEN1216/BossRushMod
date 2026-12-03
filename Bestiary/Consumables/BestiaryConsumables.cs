@@ -75,6 +75,7 @@ namespace BossRush
         {
             internal Vector3 At;
             internal BestiaryFxField Fx;
+            internal BestiaryDeployableProp Prop;
         }
 
         private sealed class Rooted
@@ -96,6 +97,7 @@ namespace BossRush
         private CharacterMainControl owner;
         private Vector3 candleAt, stakeAt, baitAt;
         private BestiaryFxField candleFx, stakeFx, baitFx, smokeFx;
+        private BestiaryDeployableProp candleProp;
         private bool busy, insulatedRain;
         private int trapsArmed, rootedCount, boltCount;
         private float nextScan, nextSweep;
@@ -260,6 +262,7 @@ namespace BossRush
                     BestiaryAbilityFx.HitPuff(at + Vector3.up, BestiaryFxStyle.Glass);
                     break;
                 case BestiaryConsumable.PumicePowder:
+                    pumiceMovement = main.GetComponent<ECM2.CharacterMovement>();
                     BestiaryAbilityFx.Puff(at, BestiaryFxStyle.Dust);
                     break;
                 case BestiaryConsumable.RepellentSmoke:
@@ -273,6 +276,8 @@ namespace BossRush
                     Retire(ref candleFx);
                     candleFx = BestiaryFxField.Create(at, BestiaryConsumableRules.CandleRadius, BestiaryFxStyle.Fire);
                     if (candleFx != null) candleFx.SetStrength(0.45f);
+                    BestiaryDeployableProp.Remove(ref candleProp);
+                    candleProp = BestiaryDeployableProp.Place(BestiaryDeployableProp.CandleId, at, PropYaw());
                     BestiaryAbilityFx.FrenzyFlare(at, BestiaryFxStyle.Fire);
                     break;
                 case BestiaryConsumable.LightningStake:
@@ -309,7 +314,12 @@ namespace BossRush
             for (int i = 0; i < traps.Length; i++)
             {
                 if (traps[i] != null) continue;
-                traps[i] = new Trap { At = at, Fx = BestiaryFxField.Create(at, BestiaryConsumableRules.TrapRadius, BestiaryFxStyle.Ink) };
+                traps[i] = new Trap
+                {
+                    At = at,
+                    Fx = BestiaryFxField.Create(at, BestiaryConsumableRules.TrapRadius, BestiaryFxStyle.Ink),
+                    Prop = BestiaryDeployableProp.Place(BestiaryDeployableProp.TrapId, at, PropYaw())
+                };
                 trapsArmed++;
                 return true;
             }
@@ -355,7 +365,6 @@ namespace BossRush
                     Close();
                     return;
                 }
-                if (BestiaryConsumableRules.Active(until[(int)BestiaryConsumable.PumicePowder], now)) SlowFall(owner);
                 if (smokeFx != null) smokeFx.SetPosition(owner.transform.position);
                 if (now >= nextScan)
                 {
@@ -377,12 +386,28 @@ namespace BossRush
             }
         }
 
-        private static void SlowFall(CharacterMainControl who)
+        private ECM2.CharacterMovement pumiceMovement;
+#if BOSSRUSH_DEV
+        internal int DevPumiceClamps { get; private set; }
+#endif
+
+        // 官方 UpdateMovement 先累加重力再调用 Move；限制这次真实位移的入参，避免受脚本 Update 顺序影响。
+        internal static void ClampPumiceFall(ECM2.CharacterMovement __instance, ref Vector3 newVelocity)
         {
-            Movement movement = who.movementControl;
-            if (movement == null) return;
+            var module = BestiaryRuntimeModule.Current;
+            var runtime = module == null ? null : module.Consumables;
+            if (runtime == null || !ReferenceEquals(__instance, runtime.pumiceMovement)) return;
+            var player = runtime.owner;
             float clamped;
-            if (BestiaryConsumableRules.ClampFall(who.IsOnGround, who.Velocity.y, out clamped)) movement.SetYVelocity(clamped);
+            if (player != null && player == CharacterMainControl.Main && player.Health != null && !player.Health.IsDead
+                && BestiaryConsumableRules.Active(runtime.until[(int)BestiaryConsumable.PumicePowder], Time.time)
+                && BestiaryConsumableRules.ClampFall(__instance.isGrounded, newVelocity.y, out clamped))
+            {
+                newVelocity.y = clamped;
+#if BOSSRUSH_DEV
+                runtime.DevPumiceClamps++;
+#endif
+            }
         }
 
         /// <summary>每秒：到点的收掉；中和剂 / 暖炉贴生效中再扫一次官方 buff；绝缘贴看天气变了没有。</summary>
@@ -422,11 +447,12 @@ namespace BossRush
             until[(int)kind] = 0f;
             switch (kind)
             {
+                case BestiaryConsumable.PumicePowder: pumiceMovement = null; break;
                 case BestiaryConsumable.Neutralizer: RuntimeStatModifierTracker.RemoveAll(poisonRecords, ModifierContext); break;
                 case BestiaryConsumable.HeatPatch: RuntimeStatModifierTracker.RemoveAll(coldRecords, ModifierContext); break;
                 case BestiaryConsumable.InsulatingPatch: RuntimeStatModifierTracker.RemoveAll(electricRecords, ModifierContext); break;
                 case BestiaryConsumable.RepellentSmoke: Retire(ref smokeFx); break;
-                case BestiaryConsumable.BeeswaxCandle: Retire(ref candleFx); break;
+                case BestiaryConsumable.BeeswaxCandle: Retire(ref candleFx); BestiaryDeployableProp.Remove(ref candleProp); break;
                 case BestiaryConsumable.LightningStake: Retire(ref stakeFx); break;
                 case BestiaryConsumable.SeedBait: Retire(ref baitFx); break;
             }
@@ -493,6 +519,7 @@ namespace BossRush
             traps[index] = null;
             trapsArmed--;
             if (trap.Fx != null) trap.Fx.Retire(0.4f);
+            BestiaryDeployableProp.Remove(ref trap.Prop);
             Rooted slot = null;
             for (int i = 0; i < rooted.Length && slot == null; i++) if (ReferenceEquals(rooted[i].Who, null)) slot = rooted[i];
             if (slot != null)
@@ -562,10 +589,12 @@ namespace BossRush
                 for (int i = 0; i < traps.Length; i++)
                 {
                     if (traps[i] != null && traps[i].Fx != null) traps[i].Fx.Retire(0.3f);
+                    if (traps[i] != null) BestiaryDeployableProp.Remove(ref traps[i].Prop);
                     traps[i] = null;
                 }
                 Retire(ref smokeFx);
                 Retire(ref candleFx);
+                BestiaryDeployableProp.Remove(ref candleProp);
                 Retire(ref stakeFx);
                 Retire(ref baitFx);
                 BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
@@ -579,8 +608,15 @@ namespace BossRush
             busy = false;
             insulatedRain = false;
             raid = null;
+            pumiceMovement = null;
             owner = null;
             LastTrapped = null;
+        }
+
+        /// <summary>摆在地上的模型朝主角面向（取不到就朝世界前方）。</summary>
+        private float PropYaw()
+        {
+            return owner != null ? owner.transform.eulerAngles.y : 0f;
         }
 
         private static void Retire(ref BestiaryFxField fx)
@@ -648,6 +684,8 @@ namespace BossRush
 
         internal int DevTrapsArmed { get { return trapsArmed; } }
         internal int DevRooted { get { return rootedCount; } }
+        /// <summary>这一只此刻是不是被夹子定着（F3 pc1_trap_free 只看夹住的那一只）。</summary>
+        internal bool DevIsRooted(CharacterMainControl c) { return IsRooted(c); }
         internal Vector3 DevStakeAt { get { return stakeAt; } }
         internal Vector3 DevCandleAt { get { return candleAt; } }
         internal Vector3 DevBaitAt { get { return baitAt; } }

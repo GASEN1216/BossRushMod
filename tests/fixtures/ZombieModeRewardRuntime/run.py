@@ -42,6 +42,7 @@ def main():
             'public ZombieModeNpcCatalog.MerchantStockEntry[] GetZombieModeMerchantStock(',
             'public int GetZombieModeNpcServicePrice(',
             'public bool TryPurchaseZombieModeMerchantStock(',
+            'private bool TryPurchaseZombieModeGuaranteedMerchantStockFromPool(',
             'public bool TryUseZombieModeNurseService(',
         ],
         'ZombieModeRuntimeModule_RewardCatalogAndSelection.cs': [

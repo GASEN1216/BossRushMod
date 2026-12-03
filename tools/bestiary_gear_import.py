@@ -27,6 +27,9 @@ Unity 导入 FBX 时镜像 X（左手系；模型外观不镜像）：Unity (x, 
 - 枪：在正视或侧视图里读三样（源坐标）：枪管朝向角、枪口点、握把点（手握的位置）。枪管转到 -Y、握把下方朝 -Z，
   原点放在握把点，等比缩放到「枪口在握把前 N 米」。N 按克隆源官方枪量出来的口径（2026-12-01 UnityPy 读 resources.assets）：
   格洛克枪口在握把前 0.29、沙漠之鹰 0.39、AK-103 0.73、SV98 0.97，枪口比握把高 0.12–0.16。
+- 弹弓（500448，号段外的单件，同进 bestiary_gear）：Tripo 原件 Y 形正对镜头、叉口朝上。叉口朝前放平（俯视镜头里看得出是个 Y），
+  再把叉口抬起 tilt 度；原点在握柄上离柄尾 grip 比例处，等比缩放到柄尾到叉尖全长 length 米；枪口放在两叉之间（离叉尖一成处）。
+  构建器要求枪口在握把前至少 0.2 米，全长 0.36、握点 0.2 时枪口约在前 0.27。
 - 草叉（近战）：照官方球棒（MeleeWeaponAgent_Bat：杆沿 +Y，原点在握处，下端只露 0.22）：杆转到 Unity +Y、叉尖朝上，
   叉齿所在的面朝前，全长 1.5 米（官方钉棒 1.46），原点在离杆尾 0.25 米处。
 
@@ -108,11 +111,16 @@ MELEE = {
     'Pitchfork': ('44_pitchfork', 'front', 47, (-0.47, 0.05), 1.5, 0.25, 8000),
 }
 
+# 弹弓：键 -> (GLB, 全长米, 握点离柄尾的比例, 叉口抬起度数, 三角面预算)。见文件头。
+SLINGS = {
+    'Slingshot': ('74_slingshot', 0.36, 0.2, 15, 6000),
+}
+
 SLOT_SUFFIX = {'Helmat': '_Helmet', 'Armor': '_Armor'}
 
 
 def base_name(key):
-    if key in GUNS:
+    if key in GUNS or key in SLINGS:
         return 'Bestiary' + key + '_Gun'
     if key in MELEE:
         return 'Bestiary' + key + '_Melee'
@@ -289,6 +297,34 @@ def place_gun(obj, spec):
     }
 
 
+def place_sling(obj, spec):
+    """弹弓：叉口朝 -Y（Unity 前）放平再抬 tilt 度，原点在握点，全长缩到 length 米。返回挂点（Unity 坐标，同 place_gun）。"""
+    _, length, grip_frac, tilt, _ = spec
+    mesh = obj.data
+    lo, hi = bounds(mesh)
+    height = hi.z - lo.z
+    if height <= 0:
+        raise RuntimeError('弹弓原件没有高度')
+    cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
+    grip = Vector((cx, cy, lo.z + grip_frac * height))
+    muzzle = Vector((cx, cy, hi.z - 0.1 * height))
+    scale = length / height
+    rot = Matrix.Rotation(math.radians(90 - tilt), 4, 'X')
+    mesh.transform(Matrix.Scale(scale, 4) @ rot @ Matrix.Translation(-grip))
+    mesh.update()
+    muzzle_b = scale * (rot.to_3x3() @ (muzzle - grip))
+    lo, hi = bounds(mesh)
+    to_unity = lambda p: [round(-p[0], 4), round(p[2], 4), round(-p[1], 4)]
+    muzzle_u = [0.0, round(muzzle_b.z, 4), round(-muzzle_b.y, 4)]
+    return {
+        'scale': round(scale, 5),
+        'muzzle': muzzle_u,
+        'tec': [0.0, round(muzzle_u[1] * 0.7, 4), round(muzzle_u[2] * 0.6, 4)],
+        'boundsMin': to_unity((hi.x, hi.y, lo.z)),
+        'boundsMax': to_unity((lo.x, lo.y, hi.z)),
+    }
+
+
 def place_melee(obj, spec):
     """杆转到 +Z（Unity +Y），叉齿展开的那一面朝 -Y（Unity 前），原点在离杆尾 grip 米处，全长 length 米。
 
@@ -381,7 +417,7 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     args = parser.parse_args(argv)
 
-    every = list(WEARABLES) + list(GUNS) + list(MELEE)
+    every = list(WEARABLES) + list(GUNS) + list(MELEE) + list(SLINGS)
     wanted = args.only.split(',') if args.only else every
     unknown = set(wanted) - set(every)
     if unknown:
@@ -402,7 +438,7 @@ def main():
     manifest = []
     for key in wanted:
         base = base_name(key)
-        spec = WEARABLES.get(key) or GUNS.get(key) or MELEE.get(key)
+        spec = WEARABLES.get(key) or GUNS.get(key) or MELEE.get(key) or SLINGS.get(key)
         source = glb_dir / (spec[0] + '.glb')
         if not source.is_file():
             # 缺件直接失败：owner 否决「资源不对就降级」，缺一件就不该继续打包。
@@ -427,6 +463,13 @@ def main():
                 inspect(obj, spec[1])
             record['cut'] = cut_parts(obj, spec[1], spec[7])
             sockets = place_gun(obj, spec)
+            record['sockets'] = sockets
+            mu = sockets['muzzle']
+            markers = [('muzzle', Vector((0, -mu[2], mu[1]))), ('grip', Vector((0, 0, 0)))]
+        elif key in SLINGS:
+            budget = spec[4]
+            welded = weld(obj, 1e-4)
+            sockets = place_sling(obj, spec)
             record['sockets'] = sockets
             mu = sockets['muzzle']
             markers = [('muzzle', Vector((0, -mu[2], mu[1]))), ('grip', Vector((0, 0, 0)))]
@@ -462,7 +505,7 @@ def main():
             if texture is None:
                 raise RuntimeError(key + ' 没有 base color 贴图：Tripo 要选带贴图的输出，白模不打包')
             gear.export_fbx(obj, out_dir / (base + '.fbx'))
-            if key in GUNS:
+            if key in GUNS or key in SLINGS:
                 (out_dir / (base + '_sockets.json')).write_text(json.dumps(record['sockets'], indent=2), encoding='utf-8')
             record.update({'uvGenerated': unwrapped, 'texture': texture})
         manifest.append(record)

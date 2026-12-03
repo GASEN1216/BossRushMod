@@ -83,6 +83,10 @@ namespace BossRush
         internal const int LairCores = 2, LairCoresRecorded = 3, StormLairCores = 4, StormLairCrystals = 15, WindscarCrystals = 3;
         internal const int EliteCommon = 2, EliteSeasonal = 1;
         internal const int HordeCores = 1, HordeCommon = 10, HordeSeasonal = 5;
+        /// <summary>弹弓顽童偶尔掉手里那把弹弓（owner 2026-12-02），连同一叠官方木矢 648（弹弓的 ARR 口径，拿到就能打）。</summary>
+        internal const string SlingshotFamily = "gz_slingshot_brat";
+        internal const float SlingshotChance = 0.08f;
+        internal const int WoodArrowTypeId = 648, SlingshotArrows = 12;
         /// <summary>官方 Boss 补偿：每个岚晶抵 800（名册 3.1 / 3.6）。</summary>
         internal const int CrystalValue = 800;
 
@@ -193,6 +197,12 @@ namespace BossRush
             {
                 Add(output, BestiaryItemIds.StormCrystal, 1);
             }
+        }
+
+        /// <summary>这只倒下要不要另掉弹弓（只看家族与一次 roll；分裂、召唤出来的调用方不调）。</summary>
+        internal static bool DropsSlingshot(string familyId, float roll)
+        {
+            return familyId == SlingshotFamily && roll < SlingshotChance;
         }
 
         /// <summary>蓝图掉法（名册 2.4）：录入后不掉；第一次打倒必掉；之后每次 25%。只在需要掷的时候才消耗一次 roll。</summary>

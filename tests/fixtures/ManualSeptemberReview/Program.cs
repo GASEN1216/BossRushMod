@@ -56,9 +56,9 @@ class Program
         PetNestBaseIdleSpawner.CleanupAll();
         var stopped=CompleteSpawn();
         Check(stopped.Cleanups>0 && !stopped.Activated,"cleanup cancels base creation after final await");
-        PetNestService.DeployedPet.state=(int)PetNestPetState.Downed;
+        PetNestService.DeployedPet.state=(int)PetNestPetState.OnExpedition;
         PetNestBaseIdleSpawner.RefreshForScene(owner,1,true);
-        Check(UniTask.Delays.Count==0,"downed cub cannot appear in base before recovery");
+        Check(UniTask.Delays.Count==0,"a cub that is away cannot appear in base");
         PetNestBaseIdleSpawner.ResetStaticCaches();
 
         PetNestService.DeployedPet=Pet("raid-a");
@@ -219,8 +219,6 @@ class Program
             LevelManager.Instance.IsBaseLevel=false; SceneLoader.IsSceneLoading=false; LevelManager.AfterInit=true;
             module.OnSceneLoaded(new SceneRuntimeContext()); CompleteSpawn();
             SceneLoader.IsSceneLoading=true; module.OnUpdate(.016f,.016f);
-            // 同一只宠同时存在归巢 id 与 Downed 集合，只应获得一次奖励。
-            if (!changeSlot) pet.state=(int)PetNestPetState.Downed;
             LevelManager.Instance.IsBaseLevel=true; module.OnSceneLoaded(new SceneRuntimeContext());
             SceneLoader.IsSceneLoading=false;
             PetNestProgressionService.RunKillExp=37;

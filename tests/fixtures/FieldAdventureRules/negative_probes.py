@@ -14,6 +14,7 @@ SOURCES = {
     "parcel": ROOT / "Integration/FieldAdventures/Delivery/OddParcelRules.cs",
     "prototype": ROOT / "Integration/FieldAdventures/Prototypes/DangerousPrototypeRules.cs",
     "inventory": ROOT / "Integration/FieldAdventures/Mimic/GreedyMimicInventory.cs",
+    "route": ROOT / "Integration/FieldAdventures/FieldAdventureRoute.cs",
 }
 
 
@@ -35,6 +36,10 @@ def main():
         return 1
 
     probes = (
+        ("single_triangle_rejected", "route", "if (path.path.Count == 1) path.vectorPath[0] = first;", "if (path.path.Count == 1) return false;",
+         "同一大三角面的端点按投影到达"),
+        ("unreachable_endpoint_accepted", "route", "path.path[path.path.Count - 1].ClosestPointOnNode(to)", "to",
+         "虽报完整，实际只走到断路近侧时拒绝"),
         ("fourth_meal_allowed", "mimic", "Meals < MaximumMeals", "Meals <= MaximumMeals",
          "fourth meal is rejected for every food type"),
         ("unlearned_attack", "mimic", "if (meals[i] > 0 && chosen-- == 0)", "if (chosen-- == 0)",
@@ -71,6 +76,7 @@ def main():
         if source_texts[target].count(original) != 1:
             raise AssertionError(name + ": mutation anchor is not unique: " + original)
         copy_root = Path(tempfile.mkdtemp(prefix=name + "-", dir=OUT))
+        (copy_root / ".bossrush-fixture-run").write_text(str(copy_root.resolve()), encoding="utf-8")
         for source_name, source_path in SOURCES.items():
             copied = copy_root / source_path.relative_to(ROOT)
             copied.parent.mkdir(parents=True, exist_ok=True)
@@ -80,7 +86,7 @@ def main():
             copied.write_text(text, encoding="utf-8")
         copied_fixture = copy_root / HERE.relative_to(ROOT)
         copied_fixture.mkdir(parents=True)
-        for filename in ("Program.cs", "InventoryCases.cs", "InventoryStubs.cs", "FieldAdventureRules.csproj"):
+        for filename in ("Program.cs", "InventoryCases.cs", "InventoryStubs.cs", "RouteCases.cs", "FieldAdventureRules.csproj"):
             (copied_fixture / filename).write_bytes((HERE / filename).read_bytes())
         code, output = runner.run_project_fixture(
             copied_fixture / "FieldAdventureRules.csproj", copy_root / "execution", copy_root)

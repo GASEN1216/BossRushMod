@@ -109,14 +109,14 @@ namespace BossRush
             if (selectedItem == null)
             {
                 probabilityText.text = L10n.T("请选择物品", "Select an item");
-                probabilityText.color = BossRushUIColors.TextSecondary;
+                probabilityText.color = BossRushHudColors.TextSecondary;
                 return;
             }
 
             if (!ReforgeSystem.CanExecuteReforge(selectedItem))
             {
                 probabilityText.text = L10n.T("该物品没有未固定的可重铸属性", "This item has no unlocked reforgeable properties.");
-                probabilityText.color = BossRushUIColors.DangerText;
+                probabilityText.color = BossRushHudColors.DangerText;
                 return;
             }
 
@@ -147,7 +147,7 @@ namespace BossRush
                 + L10n.T("重铸幅度", "Magnitude") + "</color></size>  "
                 + "<size=" + COST_HEADLINE_VALUE_SIZE + "><b><color=" + tierHex + ">" + FormatReforgePercent(magnitude) + "</color></b></size>\n"
                 + "<size=" + COST_TOTAL_SIZE + ">" + totalLine + "</size>";
-            probabilityText.color = BossRushUIColors.TextPrimary;
+            probabilityText.color = BossRushHudColors.TextPrimary;
         }
 
         /// <summary>
@@ -283,7 +283,7 @@ namespace BossRush
                 string.Empty,
                 COLD_QUENCH_HINT_FONT_SIZE,
                 TextAlignmentOptions.Center,
-                BossRushUIColors.TextSecondary);
+                BossRushHudColors.TextSecondary);
             coldQuenchHintText.enableAutoSizing = false;
             coldQuenchHintText.enableWordWrapping = false;
             coldQuenchHintText.overflowMode = TextOverflowModes.Overflow;
@@ -304,7 +304,7 @@ namespace BossRush
                         "Click the same row again to unlock it (uses 1 Tempering Solvent)")
                     : L10n.T("再点一次同一行即可固定（消耗 1 瓶冷淬液）",
                         "Click the same row again to lock it (uses 1 Cold Quench Fluid)");
-                coldQuenchHintText.color = BossRushUIColors.Accent;
+                coldQuenchHintText.color = BossRushHudColors.Accent;
                 return;
             }
 
@@ -312,7 +312,7 @@ namespace BossRush
             {
                 coldQuenchHintText.text = L10n.T("蓝色是已固定的属性，点两下可用回火液解除",
                     "Blue stats are locked; click one twice to unlock it with Tempering Solvent");
-                coldQuenchHintText.color = BossRushUIColors.RarityRare;
+                coldQuenchHintText.color = BossRushHudColors.RarityRare;
                 return;
             }
 
@@ -321,7 +321,7 @@ namespace BossRush
                     "Click a stat row twice to lock it against reforging (1 fluid each)")
                 : L10n.T("冷淬液可以固定属性，让重铸不再改变它",
                     "Cold Quench Fluid locks a stat so reforging leaves it alone");
-            coldQuenchHintText.color = BossRushUIColors.TextSecondary;
+            coldQuenchHintText.color = BossRushHudColors.TextSecondary;
         }
 
         private static bool HasLockedPropertyRow()
@@ -411,7 +411,7 @@ namespace BossRush
             }
 
             entry.Fx.Flash(
-                BossRushUIColors.RarityLegendary,
+                BossRushHudColors.RarityLegendary,
                 PROPERTY_LOCK_FLASH_ALPHA,
                 PROPERTY_LOCK_FLASH_SECONDS,
                 0f,
@@ -522,8 +522,8 @@ namespace BossRush
                     }
 
                     Color flashColor = row.AtMax
-                        ? BossRushUIColors.RarityLegendary
-                        : (row.Beneficial ? BossRushUIColors.SuccessText : BossRushUIColors.DangerText);
+                        ? BossRushHudColors.RarityLegendary
+                        : (row.Beneficial ? BossRushHudColors.SuccessText : BossRushHudColors.DangerText);
                     fx.Flash(flashColor, REVEAL_FLASH_ALPHA, REVEAL_FLASH_SECONDS, order * REVEAL_ROW_STAGGER,
                         valueText != null ? valueText.transform : null,
                         row.AtMax ? IntegrationUIFeedback.SoundPop : null);
@@ -607,8 +607,8 @@ namespace BossRush
                     Image stroke = strokeTransform != null ? strokeTransform.GetComponent<Image>() : null;
                     if (stroke != null)
                     {
-                        Color rarityColor = definition != null ? GetRarityColor(definition.Rarity) : BossRushUIColors.Accent;
-                        ReforgeUIFade.PlayColor(stroke, rarityColor, BossRushUIColors.Stroke,
+                        Color rarityColor = definition != null ? GetRarityColor(definition.Rarity) : BossRushHudColors.Accent;
+                        ReforgeUIFade.PlayColor(stroke, rarityColor, BossRushHudColors.Stroke,
                             delay + AFFIX_STROKE_HOLD_SECONDS, AFFIX_STROKE_FADE_SECONDS);
                     }
                     order++;
@@ -640,7 +640,7 @@ namespace BossRush
             Image stroke = strokeTransform != null ? strokeTransform.GetComponent<Image>() : null;
             if (stroke != null)
             {
-                stroke.color = unlockAction ? BossRushUIColors.DangerText : BossRushUIColors.Stroke;
+                stroke.color = unlockAction ? BossRushHudColors.DangerText : BossRushHudColors.Stroke;
             }
 
             if (unlockAction)
@@ -649,7 +649,7 @@ namespace BossRush
                 TextMeshProUGUI label = labelTransform != null ? labelTransform.GetComponent<TextMeshProUGUI>() : null;
                 if (label != null)
                 {
-                    label.color = BossRushUIColors.DangerText;
+                    label.color = BossRushHudColors.DangerText;
                 }
             }
         }

@@ -14,8 +14,11 @@ internal static partial class Program
         EventScoutWhitelist();
         EventDawnCrossing();
         EventRedMoonRateKeepsCaps();
+        AmbientDensityKeepsCaps();
         EventRedMoonShare();
         EventHordeBatches();
+        EventHordeAtCapacity();
+        EventHordeDeathReceipt();
         EventHordeAnchorReuse();
         EventHordePickAndSide();
         EventScoutEscapeAndHunters();
@@ -140,6 +143,36 @@ internal static partial class Program
         Check(BestiaryRules.CanSpawn(b, cap, ceiling, 999f, BestiaryEventRules.SinceLastSpawn(999f, true), false) == BestiarySpawnBlock.OfficialActive, "赤月夜不突破性能上限");
     }
 
+    private static void AmbientDensityKeepsCaps()
+    {
+        BestiaryBiome biome = BestiaryCatalog.BuiltIn().BiomeForScene("Level_GroundZero_Main");
+        int cap = BestiaryRules.AliveCapOf(biome);
+        var free = new BestiaryCensus { OfficialCeiling = 10 };
+        float interval = biome.SpawnInterval;
+        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval, false, 0.5f) == BestiarySpawnBlock.Interval, "半密度延长普通间隔");
+        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval * 2f, false, 0.5f) == BestiarySpawnBlock.None, "半密度到双倍间隔开放");
+        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval * 0.8f, false) == BestiarySpawnBlock.Interval, "默认保持群系原始间隔");
+        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval * 0.8f, false, 1.5f) == BestiarySpawnBlock.None, "高密度缩短普通间隔");
+        Check(BestiaryRules.CanSpawn(biome, cap, free, 0f, float.PositiveInfinity, false, 1.5f) == BestiarySpawnBlock.Warmup, "高密度不提前首刷预热");
+        Check(BestiaryRules.CanSpawn(biome, cap, free, biome.FirstDelay, float.PositiveInfinity, false, 0.5f) == BestiarySpawnBlock.None, "低密度不延迟首刷预热");
+        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval, true, 1.5f) == BestiarySpawnBlock.Frozen, "高密度不解除模式冻结");
+        var limited = new BestiaryCensus { OfficialCeiling = 10, InFlight = 1 };
+        Check(BestiaryRules.CanSpawn(biome, cap, limited, 100f, interval, false, 1.5f) == BestiarySpawnBlock.InFlight, "高密度不允许第二个在途");
+        limited.InFlight = 0;
+        limited.Alive = cap;
+        Check(BestiaryRules.CanSpawn(biome, cap, limited, 100f, interval, false, 1.5f) == BestiarySpawnBlock.AliveCap, "高密度不突破存活上限");
+        limited.Alive = 0;
+        limited.OfficialActive = limited.OfficialCeiling;
+        Check(BestiaryRules.CanSpawn(biome, cap, limited, 100f, interval, false, 1.5f) == BestiarySpawnBlock.OfficialActive, "高密度不突破性能上限");
+        limited.OfficialActive = 0;
+        limited.NearbyHostiles = biome.NearbyHostileCap;
+        Check(BestiaryRules.CanSpawn(biome, cap, limited, 100f, interval, false, 1.5f) == BestiarySpawnBlock.Crowded, "高密度不突破附近敌对上限");
+        Check(BestiaryRules.NormalizeSpawnDensity(0f) == 1f && BestiaryRules.NormalizeSpawnDensity(-1f) == 1f &&
+              BestiaryRules.NormalizeSpawnDensity(float.NaN) == 1f && BestiaryRules.NormalizeSpawnDensity(float.PositiveInfinity) == 1f,
+              "旧配置缺字段和无效值回到倍率 1");
+        Check(BestiaryRules.NormalizeSpawnDensity(0.1f) == 0.5f && BestiaryRules.NormalizeSpawnDensity(3f) == 1.5f, "手写合法正数钳到滑条范围");
+    }
+
     private static void EventRedMoonShare()
     {
         int n = 0, r = 0;
@@ -195,6 +228,54 @@ internal static partial class Program
         Check(killed == BestiaryEventRules.HordeTotal, "兽潮打满 24 只收场：" + killed);
         Check(spawnedTotal == killed + recalled + alive, "刷出 = 打倒 + 收回 + 场上（被收回的补回来）");
         Check(recalled > 0 && spawnedTotal > BestiaryEventRules.HordeTotal, "这段模拟里有收回、补回的只数超过 24");
+    }
+
+    private static void EventHordeDeathReceipt()
+    {
+        const int total = BestiaryEventRules.HordeTotal;
+        var despawned = new BestiaryLootDeath();
+        int killed = BestiaryEventRules.HordeKillsAfterExit(total - 1, despawned);
+        Check(killed == total - 1 && !BestiaryEventRules.HordeDone(killed, total), "未经历官方死亡结算的兽潮成员消失不能完成兽潮");
+        Check(BestiaryEventRules.HordeBatch(4, killed, 0, total, 4) == 1, "非死亡消失腾出活体名额，兽潮还会补一只");
+
+        var defeated = new BestiaryLootDeath();
+        int used = 0;
+        Check(defeated.TrySettle(true, 0, ref used) && !defeated.WithBox && used == 0, "死亡照常结算，即使尸体箱配额已经用完");
+        killed = BestiaryEventRules.HordeKillsAfterExit(killed, defeated);
+        Check(killed == total && BestiaryEventRules.HordeDone(killed, total), "成员销毁后保留的官方死亡结算仍计入兽潮进度");
+        Check(BestiaryEventRules.HordeBatch(4, killed, 0, total, 4) == 0, "真实打满后停止补刷");
+    }
+
+    private static void EventHordeAtCapacity()
+    {
+        var data = BestiaryCatalog.BuiltIn();
+        BestiaryFamily farmer = data.Family("fm_night_farmer");
+        Check(farmer.Slot == BestiarySlot.Night && BestiaryRules.Regular(farmer), "满额农场的守夜农夫是常规家族");
+        Check(!BestiaryRules.Regular(data.Family("fm_lair_haystack")) && !BestiaryRules.Regular(data.Family("fm_mimic")),
+            "巢穴主和拟态不属于腾位对象");
+        var full = new BestiaryCensus { Alive = 9, Active = 2, OfficialActive = 3, OfficialCeiling = 5 };
+        Check(BestiaryRules.CanSpawnFollower(9, full, false) == BestiarySpawnBlock.AliveCap, "9/9 时禁止开始造兽潮怪");
+        Check(!BestiaryEventRules.OpensHordeSlot(full, 9, false), "两个上限同时满，休眠成员离场仍没有性能名额");
+        Check(BestiaryEventRules.OpensHordeSlot(full, 9, true), "两个上限同时满，醒着的成员离场能提供真实名额");
+        int killed = 0, used = 0;
+        full.Alive--;
+        full.Active--;
+        for (int i = 0; i < BestiaryEventRules.HordeTotal; i++)
+        {
+            int room = BestiaryRules.RoomOf(9, full);
+            Check(room == 1 && BestiaryEventRules.HordeBatch(room, killed, 0, 24, 4) == 1, "只腾一个位置，可循序补足 24 只");
+            var death = new BestiaryLootDeath();
+            death.TrySettle(true, 0, ref used);
+            killed = BestiaryEventRules.HordeKillsAfterExit(killed, death);
+        }
+        Check(killed == 24 && used == 0, "只有兽潮怪的死亡推进度，腾位不占死亡掉落额度");
+        Check(!BestiaryEventRules.OpensHordeSlot(full, 9, true), "已有空位不能再收回第二只");
+        full.Alive = 9;
+        full.InFlight = 1;
+        Check(!BestiaryEventRules.OpensHordeSlot(full, 9, false), "异步造怪途中不额外回收");
+        full.InFlight = 0;
+        full.OfficialActive = full.OfficialCeiling;
+        Check(!BestiaryEventRules.OpensHordeSlot(full, 9, true), "仅官方已占满性能名额，不能白白收回百兽志成员");
     }
 
     private static void EventHordeAnchorReuse()

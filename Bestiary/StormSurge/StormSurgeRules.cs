@@ -76,7 +76,7 @@ namespace BossRush
         internal float CritDamageFactor;
         /// <summary>穿甲 = 枪的 ArmorPiercing + 子弹的 ArmorPiercingGain。</summary>
         internal float ArmorPiercing;
-        /// <summary>子弹附带的爆炸伤害（ExplosionDamage × 枪的 ExplosionDamageMultiplier），不扣护甲（保守）。</summary>
+        /// <summary>每颗弹丸附带的爆炸伤害（ExplosionDamage × 枪的 ExplosionDamageMultiplier），不扣护甲（保守）。</summary>
         internal float ExplosionDamage;
     }
 
@@ -291,7 +291,7 @@ namespace BossRush
 
         /// <summary>
         /// 角色倍率为 1 时，一次扣扳机打在 6 级头甲主角身上掉的血：连发的每一发 × 全部弹丸 × 暴击（按每发都暴击，保守）× 护甲，
-        /// 再加每发附带的爆炸（不扣护甲，保守）。对角色倍率线性。
+        /// 再加每颗弹丸附带的爆炸。官方只把直接命中伤害除以弹丸数，每颗弹丸都保留爆炸全值。
         /// </summary>
         internal static float PullDamagePerMultiplier(StormTriggerPull p, float damageFactorToPlayer)
         {
@@ -302,7 +302,7 @@ namespace BossRush
             float toPlayer = damageFactorToPlayer > 0f ? damageFactorToPlayer : 1f;
             float pellet = p.GunDamage * bullet / shots;
             float hit = burst * shots * pellet * crit * ArmorFactor(PlayerArmor, p.ArmorPiercing);
-            float boom = burst * Math.Max(0f, p.ExplosionDamage);
+            float boom = burst * shots * Math.Max(0f, p.ExplosionDamage);
             return (hit + boom) * toPlayer;
         }
 

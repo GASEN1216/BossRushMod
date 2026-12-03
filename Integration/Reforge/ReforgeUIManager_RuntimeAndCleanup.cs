@@ -644,7 +644,7 @@ namespace BossRush
                     string.Empty,
                     COLD_QUENCH_FONT_SIZE,
                     TextAlignmentOptions.MidlineLeft,
-                    BossRushUIColors.TextPrimary);
+                    BossRushHudColors.TextPrimary);
                 coldQuenchFluidCountText.enableAutoSizing = false;
                 coldQuenchFluidCountText.enableWordWrapping = false;
                 coldQuenchFluidCountText.overflowMode = TextOverflowModes.Overflow;
@@ -676,7 +676,7 @@ namespace BossRush
             coldQuenchFluidCountText.text = string.Format(L10n.T("冷淬液 x{0}", "Cold Quench x{0}"), count);
 
             // 有货正文色、没货说明色（UD-26：旧版是 32 号荧光绿，比标题还抢眼）
-            coldQuenchFluidCountText.color = count > 0 ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
+            coldQuenchFluidCountText.color = count > 0 ? BossRushHudColors.TextPrimary : BossRushHudColors.TextSecondary;
             UpdateColdQuenchHint(count);
         }
 

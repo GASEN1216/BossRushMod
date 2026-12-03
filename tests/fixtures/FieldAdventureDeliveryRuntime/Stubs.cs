@@ -279,6 +279,7 @@ namespace BossRush
         public static bool IsOfficialHudHidden() { return Hidden; }
     }
     public static class BossRushUIColors { public static Color WarningText; }
+    public static class BossRushHudColors { public static Color WarningText; }
     public static class LocalizationHelper { public static void InjectLocalization(string key,string value) { SodaCraft.Localizations.LocalizationManager.Text[key]=value; } }
     public static class L10n { public static bool English; public static string T(string cn,string en) { return English?en:cn; } }
     public static class FieldAdventureSupport

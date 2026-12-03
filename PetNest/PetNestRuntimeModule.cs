@@ -126,7 +126,7 @@ namespace BossRush
                 EnsureBootstrapped();
 
                 ValidateHomecomingSlot();
-                // 回基地：把「本局重伤退场」复位为在巢待命
+                // 回基地：记下这趟是谁跟着回来的，归巢经验给它
                 if (IsBaseScene())
                 {
                     string returningPetId = PetNestCompanionRuntime.ActiveCompanionPetId;
@@ -228,8 +228,10 @@ namespace BossRush
 
                 // 3) 场上对象、随从与统计
                 SafeRuntime.Run("PetNestBaseIdleSpawner.ResetStaticCaches", () => PetNestBaseIdleSpawner.ResetStaticCaches());
+                SafeRuntime.Run("PetNestDen.ResetStaticCaches", () => PetNestDen.ResetStaticCaches());
                 SafeRuntime.Run("PetNestCompanionRuntime.ResetStaticCaches", () => PetNestCompanionRuntime.ResetStaticCaches());
                 SafeRuntime.Run("PetNestCompanionAgent.ResetStaticCaches", () => PetNestCompanionAgent.ResetStaticCaches());
+                SafeRuntime.Run("PetNestLife.ResetStaticCaches", () => PetNestLife.ResetStaticCaches());
                 SafeRuntime.Run("PetNestDownedHandler.ResetStaticCaches", () => PetNestDownedHandler.ResetStaticCaches());
                 SafeRuntime.Run("PetNestDropService.ResetStaticCaches", () => PetNestDropService.ResetStaticCaches());
                 SafeRuntime.Run("PetNestSoulNotice.CleanupCurrentPlayer", () => PetNestSoulNotice.CleanupCurrentPlayer());
@@ -243,6 +245,7 @@ namespace BossRush
                 SafeRuntime.Run("PetNestExpeditionRevealView.ResetStaticCaches", () => PetNestExpeditionRevealView.ResetStaticCaches());
                 SafeRuntime.Run("PetNestCompanionHudView.ResetStaticCaches", () => PetNestCompanionHudView.ResetStaticCaches());
                 SafeRuntime.Run("PetNestUI.UnregisterOpener", () => PetNestUI.UnregisterOpener());
+                SafeRuntime.Run("PetNestTabEntry.ResetStaticCaches", () => PetNestTabEntry.ResetStaticCaches());
                 SafeRuntime.Run("PetNestUIBridge.UnbindRuntime", () => PetNestUIBridge.UnbindRuntime());
 
                 // 5) 目录、探针、借席桥，最后是存档缓存（协调器复位内含持久层复位）
@@ -304,7 +307,6 @@ namespace BossRush
                     if (!PetNestProgressionService.SettleRunHomecoming(
                         _homecomingPetId)) return;
                     _homecomingPetId = null;
-                    PetNestService.RestoreDownedPetsOnReturnToBase();
                     PetNestCompanionRuntime.CleanupOnce();
                     PetNestExpeditionService.SettleDueExpeditions();
                     PetNestBaseIdleSpawner.RefreshForScene(_owner, _sceneGeneration, true);
@@ -342,8 +344,8 @@ namespace BossRush
                     if (r == null || r.settled || string.IsNullOrEmpty(r.id) || !PetNestExpeditionService.IsDue(r)) continue;
                     if (!_notifiedDueExpeditions.Add(r.id + "@" + r.departTicks)) continue;
                     Duckov.UI.NotificationText.Push(L10n.T(
-                        PetNestExpeditionService.DescribePetName(r) + " 远征归来了，去遗种巢看看结果",
-                        PetNestExpeditionService.DescribePetName(r) + " is back from the expedition. Check the Relic Nest."));
+                        PetNestExpeditionService.DescribePetName(r) + " 回来了，回家看看它带了什么",
+                        PetNestExpeditionService.DescribePetName(r) + " is back. Head home to see what it brought."));
                 }
             }
             catch (Exception e)
@@ -381,6 +383,7 @@ namespace BossRush
             PetNestLineageCatalog.EnsureBuilt(_owner);
             PetNestUIBridge.BindRuntime(this);
             PetNestUI.RegisterOpener();
+            PetNestTabEntry.Install();
             _bootstrapped = true;
             ModBehaviour.DevLog("[PetNest] 运行时模块已启动，血脉条目数="
                 + PetNestLineageCatalog.Count);
@@ -463,6 +466,7 @@ namespace BossRush
                 PetNestLineageCatalog.Invalidate();
                 // 与 RegisterOpener 成对：面板关掉并把打开器注销，避免 dormant 后还能开面板
                 PetNestUI.UnregisterOpener();
+                PetNestTabEntry.Uninstall();
                 PetNestUIBridge.UnbindRuntime();
             }
             catch (Exception e)
@@ -487,7 +491,7 @@ namespace BossRush
         /// </summary>
         internal static void CloseAllInteractiveViewsForSceneChange()
         {
-            // 放生 / 亡命出发的确认是共享 BossRushConfirmDialog，Anchor 挂在主面板宿主上：面板一关它就按「取消」收场
+            // 放生的确认是共享 BossRushConfirmDialog，Anchor 挂在主面板宿主上：面板一关它就按「取消」收场
             try { PetNestUI.Close(); }
             catch (Exception) { /* 清理路径继续 */ }
             try { PetNestRenameModal.Close(); }

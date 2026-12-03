@@ -74,6 +74,8 @@ MOD_BOSS_NAMES = {
     "zombie_boss_splitter":  ("分裂尸群", "Splitter"),
     "zombie_boss_shielder":  ("护盾统御", "Shielder"),
     "zombie_boss_corruptor": ("腐蚀地面", "Corruptor"),
+    "bossrush_campaign_finalboss_name": ("冠军之影", "Shadow of the Champion"),
+    "bossrush_eclipsebloom_name": ("蚀日花冠", "Eclipse Bloom"),
 }
 
 # ── 章节海报与立绘（战役）────────────────────────────────────────────

@@ -1,6 +1,152 @@
 # CODE_REVIEW_FINDINGS.md — 已确认问题库
 
-更早记录见 `archive/`；月度归档索引保留在本文件正文。
+更早记录见 `archive/`。2026-12-03 百兽志 CR-001～008（COMPAT）覆盖保存前归还、满包领取、装备借还、移动目标、地图与岚染取证、召唤、兽潮和中断报告。旧轮 26 项失败见[复核与复测表](docs/reports/bestiary-autonomous-2026-12-03.md)。随后实机 `20261203_005910_904` 的 28 个红项和两项缺样，逐组根因、修复与签收条件见[第七轮计划](docs/reports/reviews/百兽志第七轮修复与实机验收-2026-12-03.md)。
+
+## 2026-12-03 全项目代码审核
+
+基于 `9fb2e969` 及当时的未提交和新增源码。正式编译清单有 1,621 个 C# 文件，按清单扫描，重点人工追踪玩家入口、跨模块调用、官方受击与库存实现、逐帧更新和场景加载。以下 10 项及 1 项局部复开均已修至 L1/L2（COMPAT），同一反例复验通过。[逐项反例、采样与实机步骤](tests/fixtures/AuditDecemberWorld/README.md)。
+
+- **CR-2026-12-03-009 P1　阿稳寄存会解锁本存档的官方商品。** 已修（L1/L2）。寄存条目继续用自己的 forceUnlock，取消全局解锁写入。锁定物品在寄存可取，取件并还原经济快照后仍锁定；原有解锁保留。无法区分旧存档中的合法解锁和误解锁，未反写历史数据。 原审核定位见 `Integration/NPCs/Courier/StorageDepositLifecycle.cs:94`、同文件第 366、636 行及 `鸭科夫源码/TeamSoda.Duckov.Core/Duckov/Economy/EconomyManager.cs:349`。
+- **CR-2026-12-03-010 P1　羽织的剧情可以走完而领不到对应实物。** 已修（L1/L2）。按已有剧情与领取键补领 3 级安神滴剂和 8 级平安护身符。创建前检查资源，投递前核对类型及占位标记，只在实收后销账。两个奖励资源缺失、入包与落地都失败、恢复后连续交谈和通知重入均有反例。 原审核定位见 `Integration/NPCs/Nurse/NurseNPCController.cs:507`、同文件第 548、622、642 行及 `Patches/ItemStatsSystem/ItemAssetsCollectionDynamicRegistrationPatch.cs:293`。
+
+- **CR-2026-12-03-011 P2　血猎补位可越过安全距离。** 已修（L1/L2）。补位按导航修正后的水平距离优先选至少 50 米的可达点。首选 51 米不可达、2/80 米可达时，三个起始下标由 2/2/80 米变为 80/80/80 米；仅有 2 米点时仍可补位。 原审核定位见 `ModeF/ModeFRespawn.cs:948`、`Utilities/SpawnPositionHelper.cs:43`。
+- **CR-2026-12-03-012 P2　丧尸工事补给在合堆通知异常时重复发放。** 已修（L1/L2）。工事补给按合堆前后实收量处置余量。8+1 在目标堆通知抛错时由包 9、地 1 改为包 9、地 0；8+3 由包 9、地 3 改为包 9、地 2。正常通知得到相同数量。 原审核定位见 `ZombieMode/ZombieModeRewardItemGrants.cs:150`、`ZombieMode/ZombieModeRewardNpcServices.cs:498`、`鸭科夫源码/ItemStatsSystem/Item.cs:1405`。
+- **CR-2026-12-03-013 P2　甩锅许可证爆炸跳过受击器上的保护。** 已修（L1/L2）。爆炸沿命中的 DamageReceiver 结算，持有者优先走自身主受击器；同一 Health 去重。输入 160、四瓣完整时核心实收 44.8，破瓣后 160，受保护驾驶员为 0，普通目标与多碰撞体回归通过。 原审核定位见 `Integration/NewWeapons/PassTheBomb/PassTheBombRuntime.cs:295`、`Integration/EclipseBloom/EclipseBloomAbilityController.cs:140`、`鸭科夫源码/TeamSoda.Duckov.Core/DamageReceiver.cs:77`。
+- **CR-2026-12-03-014 P2　玩家弹弓装木矢时的基础减速概率为 30%，说明为 50%。** 已修（L1/L2）。在 Projectile.Init 的玩家弹弓木矢分支取实际枪械 BuffChance。基础投射物概率从 0.30 恢复到 0.50，仍交给官方命中与抗性处理；敌人弹弓保持自己的减速入口。 原审核定位见 `Integration/Bestiary/BestiarySlingshot.cs:47`、同文件第 125 行及 `鸭科夫源码/TeamSoda.Duckov.Core/ItemAgent_Gun.cs:1505`。
+- **CR-2026-12-03-015 P2　末班编组站同一帧反复构造整列车的车厢位置。** 已修（L1/L2）。同班次表按阶段、股道、编组、车头位置复用车厢姿态。固定四节车 4,000 次热读的本机同夹具分配 1,984,000 → 0 B，车尾校验和一致；停站导航独立持有数据。 原审核定位见 `LastShiftYard/LastShiftTimetable.cs:374`、`LastShiftYard/LastShiftTrains.cs:298`、`LastShiftYard/LastShiftEnemies.cs:886`。
+- **CR-2026-12-03-016 P2　基地船点入口已经装好，兜底协程仍扫到上限。** 已修（L1/L2）。已有船点入口即结束扫描。启动 5 → 1 次、切图 10 → 1 次；船到第三次才出现时仍执行 3 次，最后均仅有 1 个入口。 原审核定位见 `UIAndSigns/UIAndSigns.cs:833`、`UIAndSigns/BossRushInteractionScan.cs:101`、`Integration/BossRushIntegration_StartAndScene.cs:431`。
+- **CR-2026-12-03-017 P2　仓库区搭围栏时，同一模板被按摆放数量重复查找。** 已修（L1/L2）。按模板名及父前缀归并，找到全部模板即停，仍按配置顺序摆放。87 个 Transform 的夹具中名称读取 7,568 → 6 次，摆放 85 件、协程让出 29 次。 原审核定位见 `Integration/BossRushIntegrationRuntimeModule_MapObjects.cs:105`、同文件第 329 行。
+- **CR-2026-12-03-018 P2　百兽志耗尽本轮完整寻路预算后仍做兜底查询。** 已修（L1/L2）。配置点已用完整寻路预算时跳过环上兜底，后续已验证点仍可用。同输入环上射线与导航各 2 → 0，完整寻路仍 1 次。配置点失败数仍 1，总不可达数 3 → 1，只计实际失败。 原审核定位见 `Bestiary/BestiaryRaid.cs:638`、同文件第 655、661 行及 `Bestiary/BestiaryRules.cs:133`。
+- **CR-2026-12-02-015 P2 原局部复开　打包机器蛛继承了巢穴目标，胶带落地时却丢掉它。** 已修（L1/L2）。机器蛛护卫保留本次施法锁定的巢穴目标。原版敌人、登记成员、玩家同处胶带区时，每跳命中由 0/1/1 变为 1/1/1；锁定成员或玩家也只结算一次。 原审核定位见 `Bestiary/BestiaryEcologyAbilityEffects.cs:317`、`Bestiary/BestiaryEcologyAbilities.cs:489`、`Assets/Data/Bestiary.json:758`。
+
+传统竞技场备战已在隔离 Dev 游戏的 Level_DemoChallenge_1 采样。修前 120 次原生查询，第二个角色在 +2.67 秒出现，开头两扫只隔 30 毫秒。去掉循环外首扫，保留半秒兜底；修后 35 次采样在 +2.42 秒捕获第二个角色。详见同节复验记录。
+
+原审核时做过编译、守卫及 13 组离线回归。本次修复的 Windows 正式 / Dev 仅编译通过；18 组相关隔离回归、826/826 全量守卫通过。5 个改动过的守卫在旧行为或壳名误判反例上转红，逐字恢复后转绿。竞技场有隔离实机采样，其余 11 项保留游戏内验收。
+
+## 2026-12-03 遗种巢改版审核（COMPAT，019～028 当日已修；L1/L2，标 L3 的在隔离副本实机看过）
+
+范围是遗种巢当天全部未提交改动及捏脸 NPC 的走路组件。
+
+- **CR-2026-12-03-019 P1　撤离回来崽不来迎，出来了的还会消失重来。** 已修（L3）。进基地装配建筑把巢的交互点关一次再开，欢迎逻辑误当成刚离开过。`PetNestBuilder_DataEventsAndRuntime.cs`、`PetNestDenScenes.cs`。
+- **CR-2026-12-03-020 P2　崽顶着墙角、床头柜原地踏步，每趟约 15 秒再重来。** 已修（L3，同一组起点修前必现，修后 14 条路线全到）。官方走路组件离拐点 3 米就转，路线拉直后斜切进墙。`DuckNpcMovement.TurnAtCorners`。
+- **CR-2026-12-03-021 P2　在家的崽头上挂着血条和 Boss 名字。** 已修（L3）。
+- **CR-2026-12-03-022 P2　跟着你走的崽每 0.6 秒刹一下。** 已修（L3，速度由 1.2–4.4 变为 3.7–4.4）。重新寻路先清空了脚下的路线；婚后配偶同样受益。
+- **CR-2026-12-03-023 P2　粘人的崽落脚点被挡时一直踏步；你停在墙角时它在 3 米外反复停跟。** 已修（L3，16 处落点全跟到，最慢 2.4 秒）。
+- **CR-2026-12-03-024 P2　系统时间拨回后，派出去的崽和喂食冷却要多等几小时。** 已修（L2）。改版前就有。
+- **CR-2026-12-03-025 P3　面板开着时崽到家，看不到带回了什么。** 已修（L3）。当场自动翻牌；翻牌卡上的长名字不再被截短。
+- **CR-2026-12-03-026 P3　放生后的空背包反复封存失败；名字互为前缀的 Boss 漏记回忆。** 已修（L2）。
+- **CR-2026-12-03-027 P3　窝边没落脚点时误把那只崽跳过；在家被误伤到 1 血不回满；结算一直失败时每秒整页重画。** 已修（L1）。
+- **CR-2026-12-03-028 P3　文案新旧混用（放走 / 放生、心头好 / 点星星、chick / hatchling）与死亡时代的旧说法。** 已修（L2）。
+
+验证：PetNest 守卫 25 条通过、窝边断言 31 处反向转红，正式与 Dev 编译 0 错误 0 警告，相关执行回归通过。`IntegrationThirdReviewFixes` 当时因丧尸模式在写的新文件编不过，用临时替身跑过 127 项。未部署。
+
+## 2026-12-02 百兽志正常入口复核（COMPAT / SCHEMA+）
+
+- CR-2026-12-02-011～015：按死亡顺序分配尸体额度、蓝图三件套、岚染选名、限定真竿介入、巢穴与敌群动作，当日已修 L1/L2。015 的打包机器蛛护卫结算于 12 月 3 日局部复开后已修至 L1/L2，见上节。
+- CR-2026-12-02-016～019：地图线索与跨日、杂兵枪伤、测试槽恢复回执及下落误判、普通出击密度，已修 L1/L2。
+- CR-2026-12-02-020～022：四家巢穴动作、交战密集时醒着数越限、生成时估价偏离真箱取样，仍 OPEN。逐条位置、理由、回归和实机门见[定稿与入口报告](docs/reports/bestiary-autonomous-2026-12-02.md)。
+
+## 2026-12-02 百兽志 F3 第五轮（COMPAT）
+
+- 第三方第一人称控制器接管了渲染相机，原有演练却按俯视站位拍摄。农场拟态箱与现形两张原图都能看到准星附近的带牙箱形，构图与外观几乎相同，难以辨认前后状态。旧报告中 `PASS` 的状态断言不能证明截图包含同一主体。修复将渲染模式与拍摄对象纳入演练前置检查。
+- 同三角面寻路时原始 ABPath 通常只返回一个节点中心，旧路径验收要求至少两个路点，跨大三角面也可能因末节点中心偏离目标被拒。已修正端点，隔离夹具覆盖单面、跨面拐点、隔墙、上下层和不可达终点。
+- 浮石粉先在帧更新中限速，官方随后又加重力，再把速度提交给 ECM2 移动。旧实机读回 3.11 m/s 超过用例上界 3.10 m/s。已改到位移入口。
+- 报告原先把第 299 步的空结果算作 SKIP，并给百兽志全快照展示仅手工写回天空岛剧情键的提示。现单列未判定并要求核对同一轮的自动恢复日志。其余第五轮红项及现场复核顺序见 `FIX_TRACKER.md`。
+
+## 2026-12-02 血猎误清场与出征令护卫龙裔失联（COMPAT）
+
+- 血猎接管后标准波次仍处于未启动状态。待机清场只识别 Mode E/G/H，可以继续删除新生成的敌人，血猎自检随即要求补位。旧代码在交接回归中确实再次进入清场。
+- 出征令的护卫龙裔原先直接取全图随机点；存活但不可达或被停用的护卫不会触发死亡监听，也不会被标准波次的位置巡检发现。双龙皇夹具恢复旧选点后，护卫在本龙皇附近生成的断言失败。
+
+- 血猎原先在提交首批生成后才重置回调和计数。首批若无成功登记，死亡和对象丢失两条补位入口都不会发生。首批现在等待可达落点，初始化与应急补位也有独立保护。出征令词缀工厂生成的大兴兴现登记实例归属，专项清场可区分同预设的原生角色。
+- 血猎只按角色和 Health 是否存在、是否死亡判断要不要补位。官方停用子场景时，存活表可以全是失活角色。自检现在区分空表和活体全停用，后者恢复原实例。隔离用例覆盖场景加载、可达性与原血量。
+- 官方 `Health.Hurt` 在子场景加载期间直接返回。旧联动先退出保护并停止巡检，当时收到的死亡回调或召唤超时可丢失龙皇死亡结算。出征令现保留请求到实际死亡，托管角色按所属对决交接。
+
+上述路径已修复并通过隔离回归。玩家所报的第 49 波现场未复现，实机验收见同日 `FIX_TRACKER.md`。
+
+## 2026-12-02 百兽志 F3 第三轮（COMPAT）
+
+实机 `20261201_145540_627` 有 31 步在刷怪名额、27 步在特效粒子预算上失败。官方血条在切图无相机时异常，从调用栈和官方程序集可见迷雾注销在该回调之后。闪现用例有三份截图却按一份判缺图。天空岛套装 56 次触发缓降，仍记录到 3.15 m/s；官方 `Movement.UpdateMovement` 在执行位移前再次施加重力。代码与离线复验见同日 FIX_TRACKER，新游戏进程待验。
+
+## 2026-12-02 修复与复验 031–040
+
+对应 12 月 1 日全项目审核的四项 P1、六项 P2。沿用原有存档键。以下结果为 Windows 构建或隔离测试证据。
+
+| 编号 | 已修改的行为 | 复验入口与观察结果 |
+| --- | --- | --- |
+| 031 | 运行器和各夹具仅对自己创建的临时目录写入路径标记。回收只接受路径吻合的标记，保留旧版未标记目录、人工基线和复制的标记。 | `RuntimeRegressionRunner` 在独立临时根中同时检查两个手工目录、两次运行和一个复制标记，只有旧的真实运行目录被移除。 |
+| 032 | 日报、远征现金经共享转账方法回读到账结果，到账后的异常核销该笔欠款，未到账仍可续发。 | `ContentTransactions` 从领取、基地续发入口注入到账后异常，重复执行仍只增加一笔，余额和领取状态一并持久化。 |
+| 033 | 交谈补发已看但未领的剧情礼物。沿用原领取键，确认交付后才标记；交付进行中屏蔽重入。 | `SkyIslandDelivery` 覆盖资源缺失、恢复后再聊、转移通知异常和重复对话，最终只交付应有的两件。 |
+| 034 | 连锁和溅射保留碰撞体对应的受击器，按生命组件去重，次级伤害标成效果以防递归。 | `CombatAndSaleReceipts` 对比无盾和四花瓣核心，100 点次级输入分别结算为 100 和约 28，每个目标只经一次受击器。 |
+| 035 | 末班编组站套装只在官方生命组件确认正伤害时记受击时间，卸下时退订。 | `BestiaryGearTraitsGuard` 检查穿脱接线及反例；`CombatAndSaleReceipts` 验证零伤害及正常伤害两条路径。 |
+| 036 | 票根和余响绷带通过局内库存事务确认合堆、入包或落地，取得回执才记领取。 | `SkyIslandDelivery` 让背包满载，验证票根、绷带正常落地，第二次同局领取绷带没有生成新实例。 |
+| 037 | 非弹药购买的保底搜货下限采用承诺品质，找不到时保留保底，允许普通购买。 | `ZombieModeRewardRuntime` 走商店实际购买入口，只有品质 4 时仍保留保底，下一次品质 6 交付时核销。 |
+| 038 | 商店忙时停止批量出售，按每件商品与商店匹配官方成交事件，退出原界面时停止该轮交易。 | `CombatAndSaleReceipts` 验证忙碌、正常空返回、物品与店铺不匹配、成交后通知报错及正常 Mode E 出售。 |
+| 039 | 默认部署核对 DLL 复制结果和文件内容，失败返回非零。`BOSSRUSH_COMPILE_ONLY=1` 为仅编译入口。 | 隔离 Windows 脚本在缺少 Mod 目标目录时实际复制失败并返回 1。百兽志模型部署直接用 .NET 流式计算 SHA-256，避免 PowerShell 子进程的模块路径影响核验。 |
+| 040 | 补弹按局内库存归属验收。先填未满弹堆，余量入包或落脚边。重弹药之后的补堆失败仍承认已经交付的首堆。 | `SkyIslandDelivery` 验证一个空余堆叠位和三发落地余量。`ZombieModeAmmoSelection` 验证没有局内领取者、重弹补堆失败和正常配弹。 |
+
+2026-12-02 最终复验。全量守卫 825/825 通过。177 组隔离回归通过 174 组，本轮直接覆盖修复项的夹具全部通过。`EclipseBloomParticles` 与 `FieldAdventureVisuals` 在 Unity 许可证 IPC 启动时退出（199），`TidegateExportOrigin` 在本机套接字操作处被 Windows 拒绝（10013）。这与修前基线的三组环境阻塞一致。
+
+Windows 使用本机游戏程序集的拷贝，对包含并行改动的工作区快照进行了正式版、Dev 版真编译，两者均成功。审核基线叠加本次修复的正式产物另通过隔离部署，脚本退出 0，源和目标 DLL 的 SHA-256 一致（`E4476DA0E4250242032BF7D3565E5A093250F7882AF37BA477E0A3E335DD50E0`），另核对了 83 个资源包和 42 个模型的 52 个部件。实际游戏安装目录和玩家存档未用于此轮验证。
+
+实机复验（L3 待采样）
+
+- 满包进入末班编组站，按交互键取票根或余响绷带，观察脚下掉落和第二次交互。同一领取机会生成第二件即失败。
+- 用电弧手枪或浮石投掷器打核心旁的敌人，对比花瓣完整与破除后的次级伤害。穿末班编组站套装分别测试驾驶员受保护和实际扣血，拒伤时出现受击加速即失败。
+- 在 Mode F 分类商店点「一键卖出」，对照背包中实际移走的商品数量与屏幕通知。丧尸商店满包补弹时对照弹堆、地面余量、扣点和库存。
+
+## 2026-12-01 全项目代码审核
+
+审核基线为 `main@9fb2e9698` 加审核开始时的工作区改动。范围以项目的 54 个模块和编译清单内 1,610 个 C# 源文件为边界。全量执行守卫和隔离回归，再沿奖励入账、物品归属、战斗结算、商店和构建工具追查高风险入口。下表保留修前证据。2026-12-02，031–040 已完成代码修复，L2 回归及待实机项目见 FIX_TRACKER 同日「全项目审核 031–040」。L1 为生产入口与代码或程序集接线，L2 为隔离反例。本轮没有 L3 游戏进程证据。
+
+### P1
+
+| 编号、分类 | 触发条件与影响 | 证据与修复验收 |
+| --- | --- | --- |
+| CR-2026-12-01-031 · OPERATIONAL | 隔离回归的收尾清理按目录名猜测归属。在 `Build` 子目录中，同前缀、符合八字符规则且超过一小时的人工基线也可能被递归删除。 | L2。在独立临时根中放入人工目录 `custom/manual-baseline` 和 `custom/manual-snapshot`，调用生产清理函数，旧目录连同标记文件被删，新目录保留。见 `tools/run_runtime_regressions.py:145`、`tools/run_runtime_regressions.py:184`。清理时应核对由运行器写入的归属标记或清单，验收应同时覆盖人工目录保留和旧夹具目录回收。 |
+| CR-2026-12-01-032 · COMPAT | 日报悬赏和宠物远征都直接调用官方入账接口。官方先改余额，再广播变更。监听器抛异常后，这两处保留待发状态，重新开日报或基地维护重试会给同一笔钱再入账。 | L2。隔离调用生产发奖方法，保留官方入账及通知顺序并令监听器抛错。同一笔 500 悬赏重试后余额增加 1,000，同一笔 300 远征增加 600。见 `Integration/DailyReport/DailyReportRewards.cs:143`、`PetNest/PetNestExpeditionService.cs:979`。复用 `Common/Infrastructure/BossRushMoneyTransfer.cs:25` 的余额核验，分别验证「已加钱后抛错」与「入账前失败」的重试结果。 |
+| CR-2026-12-01-033 · COMPAT | 常驻鸭 NPC 剧情先写「已看」，再尝试发礼物。物品实例化失败后，「已领」仍为空，下一次交谈却按「已看」跳过剧情，晴禾、眠苔的 8 级剧情礼物由此失去正常补领入口。 | L2。令生产发奖逻辑的物品工厂抛错，得到 `seen=True, claimed=False, pendingNextChat=False`。见 `Integration/NPCs/DuckNpc/Permanent/PermanentDuckNpcStoryPlayer.cs:58`、同文件第 193、224 行及 `Integration/NPCs/DuckNpc/Permanent/PermanentDuckNpcInteractable.cs:467`。交谈时单独处理已看且欠发的奖励，覆盖首次创建失败、下一次补领和已领后再对话。 |
+| CR-2026-12-01-034 · COMPAT | 电弧手枪的连锁和浮石投掷器的溅射选中次级目标时丢掉了命中的受击器，直接调用目标的 `Health.Hurt`。蚀日花冠等挂在受击器上的目标专属减伤因此失效。 | L2。用相同的 100 点次级输入及无甲宿主，四花瓣核心经受击器缩放后传入生命层约 28，生产次级伤害路径传入 100。见 `Integration/Bestiary/BestiaryWeaponTraits.cs:517`、同文件第 545、581、602 行及 `Integration/EclipseBloom/EclipseBloomAbilityController.cs:140`。保留选中的受击器，分别验证有盾和无盾次级目标，并确保每次只应用一次修正。 |
+
+### P2
+
+| 编号、分类 | 触发条件与影响 | 证据与修复验收 |
+| --- | --- | --- |
+| CR-2026-12-01-035 · COMPAT | 穿末班编组站受击加速套装时，敌人的伤害请求在官方决定是否接受前就刷新加速计时。官方保护中的载具驾驶员可以在此次伤害被拒绝时触发加速。 | L1。`Patches/Combat/ModeHFriendlyFireReceiverPatch.cs:36` 调入 `Integration/Bestiary/BestiaryWeaponTraits.cs:134`，随后 `Integration/Bestiary/BestiaryGearSetEffects.cs:208` 记时。官方驾驶员保护在 `鸭科夫源码/TeamSoda.Duckov.Core/DamageReceiver.cs:80` 才返回。验收覆盖受保护命中和一次正常受击，只允许后者刷新计时。 |
+| CR-2026-12-01-036 · COMPAT | 末班编组站的票根和余响绷带在满包时已被官方放到地上，调用方只检查背包或装备，再次尝试丢弃同一物品。第二次失败后领取状态未记录，重复交互可再次生成。 | L2。在模拟满包和拾取物归属的宿主中执行生产发放分支。连续取两次票根，地上有两张，两次均返回失败。余响绷带同样出现两份，局内领取标记仍为空。见 `LastShiftYard/LastShiftStory.cs:387`、`LastShiftYard/LastShiftYuXiang.cs:349`、`鸭科夫源码/TeamSoda.Duckov.Core/ItemUtilities.cs:233`。应统一确认背包、合堆或落地结果，只落地一次，第二次交互不得增加物品。 |
+| CR-2026-12-01-037 · COMPAT | 丧尸商人承诺的最低品质为 6，非弹药保底却按商品原有下限向下搜货。没有合格货时，低品质物品也会消耗保底。 | L2。商品池仅有品质 4 时，生产购买方法发出品质 4，返回成功并清除保底。仅有品质 6 的对照也成功。见 `ZombieMode/ZombieModeRewardEffectsAndNpc.cs:723` 和 `ZombieMode/ZombieModeRewardNpcServices.cs:271`、同文件第 285 行。低于承诺品质的交付不得核销保底。 |
+| CR-2026-12-01-038 · COMPAT | Mode F 分类商店的一键卖出把官方异步方法正常结束当作成交。商店忙时该方法会正常返回且不卖物品，界面仍把这些物品计入已售数量。 | L1。核对本机官方程序集，`StockShop.<Sell>d__59.MoveNext` 的 Busy 分支转到成功完成，跳过物品移交和出售事件。Mod 在 `ModeE/ModeEMerchantSellAllUI.cs:379` 决定按钮可用，在同文件第 522、524 行等待调用后直接加一。开始前应检查 Busy，计数按每件物品的实际成交结果，验收对照忙碌和正常两种购买方状态。 |
+| CR-2026-12-01-039 · OPERATIONAL | 正式构建脚本在 DLL 编译成功、复制到 Mod 目录失败时只输出警告，并跳过后续资源部署。调用方仍收到退出码 0，无法据此判断新版本是否安装。 | L2。以游戏 Managed 的拷贝作为隔离目标，令 Mod 目标目录缺失。正式版和 Dev 版均产出 DLL，均输出部署失败警告并返回 0。见 `compile_official.bat:1750`。为仅编译和请求部署分别定义成功条件，部署场景应核验目标 DLL，失败时让调用方收到失败状态。 |
+| CR-2026-12-01-040 · COMPAT | 丧尸模式补弹指定禁止合堆且允许送仓。背包无空格、无可用装备槽，但有同型号未满弹堆时，整组弹药可被送往仓库或缓冲区，本局商店仍扣点并消耗库存。 | L1。`ZombieMode/ZombieModeRewardItemGrants.cs:636` 的参数使官方走 `鸭科夫源码/TeamSoda.Duckov.Core/ItemUtilities.cs:269` 的空格分支，失败后在同文件第 230 行送仓。`ZombieMode/ZombieModeRewardNpcServices.cs:158` 按发放返回值判定交易成功。验收应覆盖空位、仅有未满弹堆、背包完全装满三种状态，并核对玩家局内可取得的弹量与扣款。 |
+
+### 本轮验证
+
+- Windows 正式版、Dev 版均使用复制的本机游戏程序集完成真编译。两种产物的类级 Harmony 声明分别有 128/128、131/131 个能在当前目标程序集中唯一匹配；运行时安装尚待实机验证。
+- 全量源码守卫 825/825 通过。176 组隔离回归通过 173 组。`EclipseBloomParticles` 和 `FieldAdventureVisuals` 在 Unity 许可证 IPC 启动处退出（199），`TidegateExportOrigin` 在创建本机测试套接字时被 Windows 拒绝（10013）。三组均未取得功能通过证据。
+- 为保留工作区原有证据，全量隔离回归跳过了最后对真实 `Build` 的清理；清理函数另在临时目录执行。上述 L2 反例以生产代码和受控宿主验证具体分支，不读取玩家存档。
+
+## 2026-12-01 百兽志 F3 实机跟进
+
+| 已确认的问题 | 实机与代码证据 | 修复与复验 |
+| --- | --- | --- |
+| 演示对象可能在屏幕外 | 零号区草狼崽首刷在 55.3 米外，旧步骤据生成统计通过。 | 自然出生后检查模型投影和遮挡。演示定向刷怪采用屏内选点，非致死攻击和击倒先定位具体实例，见同日 FIX_TRACKER。 |
+| 三个习性步骤分别空等约四分钟 | 旧轮次三个 `guide_timeout`，普通怪仍在生成；拾尸和捕猎还可读到前项累计数。 | 定向准备目标和同伴，用本步增量与具体实例的生产事件验结果。实机重新计时尚待采样。 |
+
+## 2026-12-01 百兽志 F3 全自动验收复核
+
+本轮审核 `f9adac45` 与工作区已有的「跑远收回」调整。下表保留修前证据。026–030 的代码、步骤表与反例已补齐，整轮 L3 待验。Dev 验收流程属 OPERATIONAL，manifest 增加可选字段属 SCHEMA+。最终验证为全量守卫 825/825、四组隔离回归通过、隔离 Windows Dev 和正式版真编译通过。新表为 52 段、400 步、99 行；修前统计留作对照。
+
+| 编号 / 级别 | 触发条件与影响 | 证据 | 建议修复与复验 |
+| --- | --- | --- | --- |
+| CR-2026-12-01-026 · P1 | 必测项跳过仍可整轮通过。一步内只要有 PASS 且无 FAIL，其余 SKIP 就不影响该步。所有步骤都有记录、至少一步 PASS 且无红项时，整轮也可 PASS。 | L2，`DebugAndTools/F3GameplayValidationAutotestJudges.cs:912`、`:1145`。`tests/fixtures/F3AutotestJudges/ManifestCases.cs:186` 和 `:202` 的执行用例分别验证了这两种输入。 | 给百兽志区分必测断言与条件性跳过。对必测项构造同一步 PASS + SKIP、同一轮 PASS + SKIP，分别要求步骤与总评显示未验全。 |
+| CR-2026-12-01-027 · P1 | 01c 的模样与血条进入「等人确认」就记录 PASS。普通截图步骤即使因为遮挡、编码或写盘失败没有图片，只要另有 PASS 也能变绿。外观错配、未判画面与已确认画面不能从通过数中分辨。 | L1，`Assets/Data/BestiaryAutotest.json:345`、`DebugAndTools/F3GameplayValidationAutotestBestiary.cs:670`、`DebugAndTools/F3GameplayValidationAutotestCapture.cs:146`。逐张检查缺图的特例只认 `BEST_AUTO_FXA_FX_`，见 `DebugAndTools/F3GameplayValidationAutotestBestiaryFxA.cs:166`。L2，`ManifestCases.cs:205` 验证只有截图也判步骤 PASS。 | 分别记录动作、必需图片是否落盘、画面是否有人确认。复验 01c 的落图待看和零张落盘两种结果，均不得显示外观已通过。 |
+| CR-2026-12-01-028 · P1 | 测试台的成套项在启动时拒绝自己的测试台。「全部连测」最后的全部成套项也走这条路径。独立的「百兽志全自动验收」在测试台关闭时可以开跑。 | L1，`DebugAndTools/BestiaryTestBenchSegments.cs:299`、`:466` 把活动台传入；`DebugAndTools/F3GameplayValidationAutotestBestiary.cs:185` 装入所选段后调用普通入口，`:168` 发现同一个台就返回 false。`DebugAndTools/BestiaryTestBench.cs:181` 按宿主组件取台。 | 成套入口核对发起测试台的实例和归属，保留普通按钮的互斥。分别从独立按钮、打开的测试台成套按钮、全部连测最后一段开跑。 |
+| CR-2026-12-01-029 · P2 | 03 只看本趟累计收回数大于零。先发生过因人数超限的收回，即使本次跑远没有收回目标，也可能通过。已有的远点搜索调整改善了走位，判据仍读同一计数。 | L1，`DebugAndTools/BestiaryTestGuideJudges.cs:279`、`Bestiary/BestiaryRaid.cs:347`、`:378`、`:882`。普通距离收回和超限收回都增加同一家族计数。 | 动作前登记未交战目标、距离与计数基线，核实目标因距离退出；加入「之前已收回一只，本次目标还在」反例。 |
+| CR-2026-12-01-030 · P2 | 06 把「官方角色数至少三名」和离线刷怪守卫作为整行自动证据。清单还要求神秘商人可交易且中立、原版生物在场、击杀使官方任务进度增长；其中任何一项失效，三名无关角色仍能满足断言。02 的人数上限判据同样未覆盖清单里刷怪瞬间卡顿的判定。 | L1，`Assets/Data/GameplayCoverage.json:2482`、`Assets/Data/BestiaryAutotest.json:425`、`DebugAndTools/F3GameplayValidationAutotestBestiary.cs:571`。02 的判据见 `DebugAndTools/BestiaryTestGuideJudges.cs:262`。 | 拆分每条预期和证据。商人、交易与任务需要独立观测或显式待验；性能分别报告人数预算与刷怪前后帧耗。用商人缺席但仍有三名官方角色的样本复验。 |
+
+覆盖核对：步骤表与玩法清单的 98 个百兽志编号完全对应。52 段 375 步，249 步标自动、126 步标截图。清单行分为自动 62、截图 32、人工 4。逐家族 `ability:<id>` 覆盖六张官方图 60/60、三张 Mod 图 3/27。两种跨图家族另有专项。三张 Mod 图有首刷来源、巢穴等专项，按群系通过不能证明同图每个家族都放过招。钓鱼专项调用 `BeforeOfficialSpawn` 与 `DevWait`，真实持竿抛收留给第 98 项。
+
+验证：18 个百兽志守卫、共用 F3 编排守卫及 BestiaryRules、BestiaryItems、F3AutotestJudges 三组隔离回归通过。既有 L3 报告 `20261201_100312_211` 录到四个基地步骤、零号区进图和首刷 PASS；Player.log 下一条是 `BEST_AUTO_GZ_RECALL begin`。复核时 manifest 为 RUNNING，未见整轮结束与回档结果。该记录无法验证工作区的远点搜索调整。
 
 ## 2026-12-01 鸭科夫百兽志全链路审核
 
@@ -139,32 +285,7 @@
 
 ## 2026-11-19 收集品与收藏册审核（001–007 同日 Fixed at L1/L2，已部署；未提交，L3 待验）
 
-范围是 v2.6.0 尚未提交的整批改动：`Integration/Collectibles/` 12 个 `.cs`、本地化、F3 面板、三图开箱钩子、注册链与台账、守卫与夹具、Wiki 与文档，连同同批的旧物品重画图标接线。逐条根因、失败场景与已证伪项见 [审核报告](docs/reports/reviews/2026-11-19-收集品与收藏册审核.md)。没有 P0 / P1；掉落主链路、存档编解码、杰夫 590217、订阅与缓存清理、加成不叠加都逐条核过。审核没有改源码、没有进游戏、没有提交。
-
-| ID / 分类 | 已确认问题 | 建议修法 |
-| --- | --- | --- |
-| CR-2026-11-19-001 · P2 / COMPAT | `Integration/Collectibles/CollectibleItems.cs:46-70`、`CollectionBookItem.cs:35-59` 只写 `Quality`，`DisplayQuality` 沿用克隆链（遗种蛋 ← 便携安全区装置，实包模板 DQ6，见 `tests/fixtures/TidegateTreasure/FallbackTemplate.json`、CR-2026-11-08-003）。官方 `ItemDisplay` 按 `DisplayQuality` 画光晕：1 档公交月票和 8 档金蛋一样是红光晕，和收藏册内按 `Quality` 的配色对不上。 | 两个 `ConfigureItem` 按 `Quality` 写 `DisplayQuality`（官方枚举 1–8 一一对应）；`CollectibleLoot` 链生产注册链与模板，断言二者一致。L1+L2，颜色待 L3。 |
-| CR-2026-11-19-002 · P2 / COMPAT | `CollectiblesRuntimeModule.cs:146-158`：`Commit` 成功、奖金已发之后，`AnnounceRegistered` / `jeffIntro.NotifyChanged()` 不在 try 里。官方任务刷新一抛错，`CollectionRegisterContainer.cs:112-113` 就把 `taken` 当 null，`:115-124` 把整批收集品退回：存档记已登记、奖金已到账、物品还在手上。 | 提交后的副作用逐项 try/catch，保证一旦提交就收走物品，或让 `Finish` 看「已提交」标志；补「提交后抛错仍收走、只发一次钱」与「提交失败全退、不发钱」两条故障注入。L1。 |
-| CR-2026-11-19-003 · P3 / OPERATIONAL | 游戏目录 `BossRush.dll` 是 10:53 的 `0241b20e…`，`Build/` 是 11:10 的 `db274963…`（无 Dev 标识）。11:04 起 15 个图标接线文件又改过，交接里「与 Build/ 一致」已不成立，现在进游戏测到的是旧包。 | 关游戏后重跑正式构建并部署，按 D 盘路径核对 SHA-256 再交实测。 |
-| CR-2026-11-19-004 · P3 / COMPAT | `CollectiblesRuntimeModule.cs:203-218` 只要找到商店就置 `shopInjectedThisScene = true`，不看 `TryInjectIntoShop` 的结果（`CollectionBookItem.cs:87`、`:93` 都可能返回 false），没挂上这趟基地就不再试。 | 真挂上或已存在才置位，否则按 2 秒节流重试。 |
-| CR-2026-11-19-005 · P3 / SAFE | 文案与文档六处：挖沙船船铃英文 "Boss Sand"，已有译名是 "Leadline, the Dredge Boss"（`Localization/CollectiblesLocalization.cs:215-217`）；道岔扳手「司机室」被译成 "switch cabin"（`:239-241`）；Wiki 写「没登记的只显示剪影」，界面实际显示名称、描述与价值（`CollectionBookView.cs:418`、`:432`）；ID 表表头仍写 500001-500118（`docs/reference/Bossrush使用物品ID表.md:3`）；英文工坊简介 `b.md` 缺中文 `a.md:79` 的功能条目；收藏册进了仓库时杰夫仍说「册子你拿着」（`CollectionJeffIntro.cs:103-107`、`:142`）。 | 逐条改。Wiki 归另一个会话；`b.md` 补一行后仍在 7700 字节内。 |
-| CR-2026-11-19-006 · P3 / SAFE | `tests/fixtures/TidegateCargo/Stubs.cs:159`、`LastShiftCargoRuntime/Stubs.cs:444` 说回归会核对「每只箱子只交一次」，实际没有断言读 `Notified` / `LastCap`。登记容器与官方箱门控只有结构守卫。 | 两个开箱回归断言交付次数与上限；`CollectibleLoot` 加登记事务夹具（含 002）。 |
-| CR-2026-11-19-007 · P3 / COMPAT（需 owner 拍板） | 按代码权重模拟：零号区系列凑齐中位 32 件，「竞技场传说」中位约 397 件（每趟上限 3，至少 130 趟）。两组全图系列的三件 6 档单卖合计 76,500 / 93,431，都高于集齐奖金 60,000；「枪械暴击率 +1%」在官方公式里是乘在暴击率上（`ItemAgent_Gun.cs:1459`）。 | 由 owner 定：调高全图系列奖金或加成，或提高 6 档在全图系列的份额。 |
-
-**UNVERIFIED（本轮，详见报告第 3 节）**：登记容器根对象不跨场景，开着时卸场景会连物品一起销毁（能否触发待实机）；收藏册界面过图不收、「登记」按钮不重算（图鉴过图会收）；天空岛靠活动场景身份走自研回调，需 `M_COLLECTIBLES_02` 的日志确认没走官方路径；`OtherModeActive` 是 EclipseBloom 门控的副本。已证伪：Mod 自建箱误判、满箱扩格界面不刷新、仓库满退回丢物、加成重挂缩包。
-
-**验证**：
-- 守卫与回归：`run_guards.py --changed-only` 417 个全部 PASS；`CollectibleLoot` 回归 PASS；`LedgerSizeGuard` PASS。
-- 静态核对：ID 表 100 行与代码逐项一致；100 个图标、生图说明、图标清单都覆盖了；`compile_official.bat` 全文 CRLF；工坊简介 7426 / 7558 字节。
-- 没做的：本审核没有复跑 Windows 编译（`Build/` 11:10 的产物晚于全部改动）；没有 L3。
-
-写入前台账已到 1197 行，2026-10-08 至 10-11 共 14 节已闭环原文逐字归档到 `archive/CODE_REVIEW_FINDINGS_2026-10.md`（块 SHA-256 `f5df1df2…57eaee`）。
-
-修复追记（同日，owner「全部修复」；详情见 FIX_TRACKER 同日条目）：
-- 001 显示品质按档次写；002 改走 `CollectionRegistration.Apply`，写成功后逐步 try；003 正式构建已部署，`Build/` 与游戏目录都是 `c2f65247…1b6a`；004 售货机真挂上才收工；005 代码与文档改完，Wiki 措辞交给 Wiki 会话；006 三组回归补了断言。
-- 007 由 owner 授权按好玩优先定：集齐奖金不低于整套卖价（3 万 / 15 万），新件优先 50%，竞技场系列加成改爆头伤害 +5%（主角枪械只有爆头算暴击，`ItemAgent_Gun.cs:1460-1463`）。
-- 线索加固：官方路径按箱子所在场景排除 Mod 图，登记容器 DontDestroyOnLoad 并在读条开始时结算，过图收起收藏册。天空岛实际走哪条路径仍以 `M_COLLECTIBLES_02` 的日志为准；`OtherModeActive` 副本未改，它碰的是 EclipseBloom 及其夹具，不在本次范围。
-- 验证：三组回归 PASS；改坏 8 处全部转红，按字节还原后哈希一致；Windows 正式编译通过。未实机。
+001–007 已修复并部署，天空岛登记路径的实机核对仍见 M_COLLECTIBLES_02。[11 月归档](archive/CODE_REVIEW_FINDINGS_2026-11.md)保留逐条结论与待验事项。
 
 ## 2026-11-13 双地图官方复用复核（004–014；修复已落地，新画面 L3 待验）
 
@@ -230,129 +351,13 @@ owner 新图证实 007 的上一轮“只隐藏瓦面”修复不满足室内视
 - **CR-2026-11-07-010 · P2 / WIRE+ · 游泳仍可翻滚。** 官方 `StartAction` / `CA_Dash` 无游泳门。新增潮闸镇主角限定拦截，入水后终止未结束翻滚并清除冲量。隔离回归通过；真实补丁命中由 `TIDE_DRILL_SWIM` 观测。
 - **CR-2026-11-07-011 · P1 / COMPAT · 远处角色持续运行造成显著帧耗。** 实机码头/镇区 P95 105.75/134.91 ms；同站位停用远处角色从 61.37 降至 34.40 ms，仅停 AI 或建筑无同等收益。新增保留实体状态的距离挂起；战斗、调查和潮汐行动豁免。2026-11-08 收到后续 L3 `20261107_170000_978`：两个 10 秒窗口 38.22/39.29 ms 均通过，原窗口超阈值问题已取得修复证据；峰值仍 154.94 ms，不延伸为全程流畅或新捏脸构建通过。
 
-## 2026-11-05 潮闸镇生产水准复审（HEAD 4f9a1642 之后；017～028 当日全部修复；COMPAT，L1/L2，L3 待验）
+## 2026-11-05 潮闸镇生产水准复审（HEAD 4f9a1642 之后；017～028 当日全部修复；COMPAT，L1/L2，L3 待验）（归档索引）
 
-owner「审核最新代码与 3D 场景是否达到生产水准、UI 交互逻辑特效够不够精致」，看完报告后「开始全部修复」。在 001～016 已修复的基础上补审：通读 `Tidegate/`、`Integration/Tidegate/`、`Utilities/RaidScenes/`，作者工程四个自研着色器与构建器，导航 / 碰撞 / 布局导出数据与作者预览图；与 001～016 及其未证实线索不重复。修复与验证见 `FIX_TRACKER.md` 同日节。没有启动游戏、没有访问存档。
+12 项（017～028）已在 L1/L2 修复，完整原文（含未证实线索）移至 [2026-11 月归档](archive/CODE_REVIEW_FINDINGS_2026-11.md)。实机验收事项继续有效。
 
-### CR-2026-11-05-017 · P1 / COMPAT · 潮汐换相、渡口来船、暗渠露出全程没有提示
+## 2026-11-05 潮闸镇提交 bea44008 全面审查（16 项已当日修复；COMPAT，L3 待验）（归档索引）
 
-- 状态：Fixed（2026-11-05），L1 + L2，L3 待验。
-- 位置：`Tidegate/TidegateTide.cs` 的 `PhaseChanged` 原先全仓零订阅；会话只刷 HUD 文本。owner 认可的原型有涨潮前 15 秒警报、每相字幕与「渡口的船要走」提醒（`docs/design/tidegate-town/v2/js/game.js:180-196`）。
-- 影响：涨潮只有 30 现实秒，滩涂约 16 秒后变深水；背重的人在滩涂 / 沉船搜刮时没有任何预警就下沉缺氧；渡口与暗渠开合都没有提示。
-- 修复：会话订阅并在清理时退订 `PhaseChanged`，每相出字幕（涨潮警示色加警报、高潮在渡口拉汽笛）；纯规则 `TidegateTideRules.NoticeAt` 给出低潮最后 15 秒涨潮警报、高潮最后 12 秒渡口要走，会话每轮各报一次（执行回归覆盖「每轮恰好一次」）。
-
-### CR-2026-11-05-018 · P2 / COMPAT · 潮位读数放在 HUD「目标」行，读数一变就触发「目标更新」
-
-- 状态：Fixed，L1 + L2，L3 待验。
-- 位置：会话每 0.5 秒 `SetObjective(tide.Describe(...))`，文本含一位小数的潮位与 m:ss 倒计时；`SkyIsland/SkyIslandHud.cs` 值一变就挂「目标更新」眉题（停 6 秒）、闪强调条、目标行淡出淡入。
-- 影响：带着潮汐怀表时整趟出击眉题常驻、强调条每秒闪、目标行每秒换字；潮闸镇也没有真正的目标引导。
-- 修复：目标行改成按进度变化的引导（还剩哪几处阀门 → 带手轮去潮位站 / 手轮在挖沙船 → 泻湖放水中 / 金库露出水面 / 又被淹了 → 带怀表回去交给闸伯）；`TidegateTide.Chip` 把潮相、潮位与怀表倒计时放小标行，负重、游泳与出口同行；没带怀表的人在落地横幅里看到怀表的用处。
-
-### CR-2026-11-05-019 · P2 / COMPAT · 海侧地图边界碰撞顶面 0.307 m，低于高潮水位 0.45 m
-
-- 状态：Fixed，L1 + L2，L3 待验（游不游得出去要实机看）。
-- 位置：`ArtSource/Tidegate/collision_boxes.json` 海侧墙（three.js `[-89,-3.5,69]→[89,0.307,70]`）被构建器原样照搬；官方游泳把脚底压在水面下约 0.5 m（`CharacterMainControl.UpdateSwim`）；外海水体铺到 ±170 m，旧兜底要 |z| > 150 才拉回。
-- 修复：`TidegateWorld.AddBoundary` 在 `ApplyLayers` 里沿可玩区（180 × 140 m）四边补墙层碰撞（y −12…+6），不重打场景包；越界兜底改为可玩区外 8 m（`OutsidePlayArea`）。
-
-### CR-2026-11-05-020 · P2 / COMPAT · 灯塔点光只照到角色，照不到地面与建筑
-
-- 状态：Fixed，L1 + L2，L3 待验。
-- 位置：自研着色器在 GBuffer 里 albedo 置 0、`kLightingInvalid`，延迟光源对地面与建筑的贡献为 0，本图只认 `_TidegateLamp*` 灯数组；`TidegateDevices.LightBeam` 的注释却写「照亮周围的角色与地面」。
-- 修复：灯塔点亮后灯头进灯数组第一格（半径 16 m、暖色，白天 35% 亮度）；入夜（夜色 ≥ 0.25）拿着带手电的枪时，瞄准方向前 3.5 m 每帧放一盏近似手电的灯（owner「全部修复」即接）。夜灯最多 14 盏、留一格给手电。注释改正。
-
-### CR-2026-11-05-021 · P2 / COMPAT · 全图没有任何声音
-
-- 状态：Fixed，L1 + L2；音效没人耳试听，L3 待验。
-- 修复：新增 `Tidegate/TidegateSounds.cs`（与 `SkyIslandAmbience` 同一套 `PostCustomSFX` / `StopAll` 反射绑定）：码头、滩涂、栈桥、灯塔岬岸边的海浪循环（38 / 44 m 滞回）、栈桥浮标钟、涨潮警报、来船汽笛、阀门、大闸、灯塔点亮。文件由 `tools/gen_tidegate_sfx.py` 程序化生成（标准库，`--check` 校验格式、峰值、首尾与循环接缝）进 `Assets/Sounds/Tidegate`（local-only），正式编译的声音目录自检加 `Tidegate`。
-
-### CR-2026-11-05-022 · P2 / COMPAT · 地表贴图 2–4 m 一铺、不旋转不偏移，一屏能看到约十次同样的裂纹
-
-- 状态：Fixed，L1 + 作者预览前后对比目检，L3 待验。
-- 修复：作者工程 `TidegateTerrain.shader` 每层按权重 `[branch]` 采样（梯度分支外算好），水泥、沥青、泥、岩石、海床走 Inigo Quilez「texture repetition」第三法去平铺；铺路石有砖缝，不偏移；整体叠 10–15 m 中频明暗，草地按 30–40 m 一块偏黄。重打 `tidegate_raid`（`fbee4ab5…`），两包着色器判包与 79 包资源校验通过。
-
-### CR-2026-11-05-023～026 · P3（均 Fixed，L1 + L2，L3 待验）
-
-- **023 观感**：水厂沉淀池平涂像绿色地板 → `TidegateEnvironment` 加静水 `_Ripple`（细波纹法线 + 天光），构建器只给 `water{...}` 材质开；水面不接阴影 → `TidegateWater` 接主光阴影（透明按阴影贴图、单级阴影顶点算坐标）；镇外大片同色草地 → 地形着色器草地黄斑。外圈地形没加起伏（要回 three.js 改导出，游戏镜头只看得到边界外约 14 m，那一带已有散布）。
-- **024 交互反馈**：走近被淹的箱柜提示一次「等退潮」；潮位站缺手轮写进交互名（交互名随状态变化才重注入）；阀门交互名括号随语言；读信写不进存档时提示稍后再读，不说竹筏出现了。
-- **025 一致性**：HUD 地名按 24 m 到访半径与 4 m 滞回；「带着怀表」HUD、交表（`FindCarried`）、竹筏交表选项（半秒缓存）与金库同按整棵物品树。
-- **026 维护**：剧情箱柜改成一张表 `TidegateLoot.StoryContainers`，`tools/build_tidegate_navigation.py --check` 逐条核对布局 `fixed` 标签（两个方向都报）；原型「小金条」落为沉船船长保险柜固定多一件金库档值钱物（过价值上限与黑名单）；两处 XML 注释归位；在建角色改计数器；`guard` 按天空岛精英档配枪；游泳时 `VisableDistanceFactor` ×0.5（原型「游泳时敌人发现距离减半」）。Wiki 中英同步。
-
-### CR-2026-11-05-027 · P2 / OPERATIONAL · `4f9a1642` 让 `LedgerSizeGuard` 转红
-
-- 状态：Fixed（2026-11-05），L2。
-- 位置：本文件提交时 1218 行，超过 1200 行上限；该提交的 `FIX_TRACKER.md` 写全量守卫 753 PASS，跑在追加台账之前。
-- 修复：按 owner「满了立刻归档」把 13 个已闭环节逐字搬进 `archive/CODE_REVIEW_FINDINGS_2026-10.md` / `_2026-09.md` 并补索引，核对零丢失。
-
-### CR-2026-11-05-028 · P2 / COMPAT · 潮闸镇没有预热官方物资池与敌人武器池
-
-- 状态：Fixed，L1 + L2，帧时间未采样。修复期间发现。
-- 位置：天空岛进岛读条时 `SkyIslandLootPools.Prewarm()`（顺带武器池，CR-2026-09-14-014）；潮闸镇的箱子同样走 `SkyIslandLootPools`，却没预热，第一只箱子（出生点 60 m 内，落地 0.5 秒就建）那一帧现查官方物品表；守卫配枪后武器池也一样。
-- 修复：导航扫描后、放行官方初始化前逐帧预热（读条里），失败只记一次、箱子照常懒建。
-
-### 未证实线索（UNVERIFIED，要实机）
-
-- 竹筏在基地下水道用自研 Environment 着色器：吃 URP 主光与固定天光，不吃下水道的点光与烘焙光，也照不到自己的马灯，可能比周围亮或平（人工清单 `M_TIDEGATE_08` ⑨）。
-- 性能没采样：1209 个渲染器、181 个材质、不开静态合批；Environment 着色器对所有不透明件 `clip()`，整镇失去 early-Z。地形改成按权重分支采样后平均采样数应下降，去平铺层多一次采样，同样没采样。
-- 灯塔光束白天和夜里一样亮（`TidegateBeam.shader` 不读 `_TidegateNight`）；交表选项挂在竹筏交互组里，不在 6.6 m 外的闸伯身上。
-- 程序化音效与手电近似灯（点光、不是光锥）的观感没人看过、听过。
-
-## 2026-11-05 潮闸镇提交 bea44008 全面审查（16 项已当日修复；COMPAT，L3 待验）
-
-owner「全部审核一遍，确保没问题把代码提交了」。按三块分给三个独立审查（出击基础设施与会话、局内玩法运行时、剧情 / 物品 / NPC / 数据），只读、各自对照 `鸭科夫源码/` 与调用链；结论由主会话逐条复核代码后才登记。另有主会话自查守卫与资源校验脚本的改动（未发现放宽断言）。修复与验证见 `FIX_TRACKER.md` 同日节。没有启动游戏、没有访问玩家存档。
-
-### CR-2026-11-05-001 · P1 / COMPAT · 闸伯的信没读就丢了，这个档永远进不了潮闸镇
-
-- 状态：Fixed（2026-11-05），L1 + L2，L3 待验。
-- 位置：`Tidegate/TidegateStory.cs` `TryDeliverLetter`（送达即记 `LetterDelivered`，此后永不再送）与 `ReadLetter`（全仓唯一写 `LetterRead` 的地方）；信的配置器只加了 `Special`，官方 `Item.CanBeSold` 只看 `NotSellable`（`鸭科夫源码/ItemStatsSystem/Item.cs`）。
-- 触发与影响：快递进仓库后、读信前把信卖掉 / 扔掉 / 带进出击死在外面，竹筏、闸伯、日志、怀表与两件随身装备的获取全部永久锁死，没有恢复途径。
-- 修复：送过没读、而身上（整棵物品树）、基地仓库、快递缓冲都找不到信时，阿稳补寄一封（每个官方游戏日最多一次；仓库不在时不判「没有」）；信加 `NotSellable`。不加存档字段。
-
-### CR-2026-11-05-002 · P2 / COMPAT · 在竹筏边结婚的闸伯，玩家一走出下水道就被删掉
-
-- 状态：Fixed，L1 + L2，L3 待验。
-- 位置：`Tidegate/TidegateZhabo.cs`（生成后挪进下水道子场景、`Despawn` 不看婚姻）；婚姻系统取的是登记表里同一个实例传送去教堂。
-- 触发与影响：竹筏边给戒指 → 婚礼后配偶仍在下水道子场景、仍归本模块；走出下水道时子场景卸载或 `ClearEntry → Despawn` 把配偶销毁并注销，要到下次进基地才由婚姻恢复补回。天空岛居民同类问题早有婚后跳过（`SkyIslandResidents.Dispose`）。
-- 修复：`ReleaseIfMarried`：结婚后交给婚姻接管、`MultiSceneCore.MoveToMainScene` 挪回主场景、不回收；模块每秒检查一次，`Despawn` 先走它。
-
-### CR-2026-11-05-003 · P2 / COMPAT · 三个刷怪点落在车辆 / 设备的实心碰撞盒里
-
-- 状态：Fixed，L1 + L2，L3 待验。
-- 位置：`Tidegate/TidegateEnemies.cs` `Spawn`：只按地面层射线贴地，射线穿过墙层的 Prop 盒落到盒底；`ArtSource/Tidegate/README.md` 本来写着「运行时要 GetNearest」。
-- 触发与影响：`SPAWN_town_scav_0`、`SPAWN_ww_guard_7`、`SPAWN_docks_scav_11` 的敌人出生在碰撞盒内，被挤出或卡住。
-- 修复：先吸到本图 A* 最近的可走面（新增 `ArenaPrototypeNavigation.TryNearestWalkable`，只看本租约图），再贴地。
-
-### CR-2026-11-05-004 · P2 / COMPAT · 撤离回基地时「刷新基地环境光」一直被跳过（天空岛同病）
-
-- 状态：Fixed，L1 + L2，L3 待验；天空岛那处不是本提交引入，结构相同一并修。
-- 位置：`Tidegate/TidegateRuntimeModule.cs` 与 `SkyIsland/SkyIslandRuntimeModule.cs` 的 `OnLevelReady` / `OnUpdate`：以「会话组件还在」判断仍在出击。撤离返航时组件要等 `ReturnToBase` 走完（基地就绪之后）才销毁，`OnAfterLevelInitialized` 那一刻它还在。
-- 影响：`DynamicGI.UpdateEnvironment()` 只在阵亡返航时执行；天空岛 SI-A 实机清单要的「返航进基地光照」日志在撤离时根本不会出现，误导排查。
-- 修复：会话加 `IsClosed`；已收尾的会话按「不在出击」算，挂起标记也只在会话未收尾时置位。
-
-### CR-2026-11-05-005～016 · P3
-
-- **005** 交表谢礼走岛上口径「背包满了落地」，在基地会掉在下水道地上，发放失败也照说「塞给你」。→ 基地改 `ItemUtilities.SendToPlayer(item, false, true)`（满了进仓库），失败时换一句提示。
-- **006** 潮汐怀表（6000 / 品质 5）每趟金库必出，和「独一份纪念品」的定价理由冲突（经济，按「好玩优先」拍板）。→ 身上已经带着一块时不放；仍是三阀一闸 + 等低潮这条主线的回报。定价注释与 Wiki 同步。
-- **007** 剧情存档进写屏障时 `Load()` 是全 false 默认值，图鉴镜像会把六条官方图鉴条目全部收回。→ 存档不可读写时不同步，镜像保留原状态（口径同天空岛）。
-- **008** `docs/contracts.md` §3 漏登记 `BossRush_Tidegate_Story_v1` 与图鉴键前缀 `BossRushTidegate_`。→ 补登字段、矛盾态与 NoteIndex 例外。
-- **009** Wiki：「四处撤离点都在地上画着光环」（实际只有当前能走的亮环）、「背包总重 14 kg」（实际是含装备的全身负重）。→ 中英改正，并补写「信不能卖、丢了会补寄」「带着怀表时金库不放」。
-- **010** 箱子旁 4 m 的保护同时挡住了「水退放出」，站在旁边等退潮的人要先走开再回来。→ 只在收起时看 4 m。
-- **011** 灯塔引怪把 `forceTracePlayerDistance` 抬到 80 m 后整趟不还原；沙老大写死 40 m。官方 AI 在这个距离内无视视线每帧锁定玩家（`AICharacterController.cs`），等于透视（按「好玩优先」拍板）。→ 引怪与全图显示敌人同为 40 秒、到时还原官方原值；沙老大不再改，选敌交给官方感知。
-- **012** 沙老大也会被潮水卷走，官方 Boss 掉落跟着消失。→ Boss 不卷。
-- **013** 撤离读条只走官方控件，控件缺失或反射字段对不上时屏幕上没有任何读秒（天空岛有 HUD 兜底）。→ `Show` 返回 false 时 HUD 文字读秒。
-- **014** `ArenaPrototypeNavigation.SetWalkable` 每次给全图约 3900 个节点重写 `Walkable`；官方带的 A* 里这个 setter 无条件把节点交给分层图重算（主会话核对过 IL），涨落期间每秒一次。→ 只写变了的节点、有变化才标图脏。未采样帧时间。
-- **015** 泻湖放水与湿痕用 `Time.unscaledDeltaTime`，暂停与拍照模式下潮位停了、泻湖照样放干。→ 用会话传入的游戏帧时间。
-- **016** 闸伯第一次生成失败（官方生成返回空）后不再重试，直到下次进下水道。→ 竹筏在时每秒补一次，失败退避 30 秒。
-
-### 未证实线索（UNVERIFIED，未修）
-
-- `SetWalkable` 与 `SetBlockedAreas` 共用一份原始可走性，后调的覆盖先调的封锁；潮闸镇只用前者，暂无触发。
-- 主角基础 `CanSwim` 若本来 > 0.01，负重门槛失效、HUD 也显示错；基础值在资源数据里，未核实。
-- 防水袋若被官方 `SendToPlayerCharacter` 先 `TryPlug` 进角色槽位，就不在背包顶层，加成不生效；取决于克隆源标签。
-- 闸伯固定在 y = 0.02，没贴地；礼物与装备 ID 未离线核对。
-- 卷走用物理地面射线、导航封锁用逻辑顶点高度，两者 p95 差 0.49 m；桥面下方射线会打到上方桥面。
-- 宠物背包里的手轮 / 防水袋 / 鸭蹼不算「带在身上」（设计口径是背包顶层）。
-- `TidegateSession.OnSceneUnloaded` 可能把已卸载场景句柄写回缓存；两张图登记后未登记的 bundle 场景每次多读一遍 `scene.path`。
-- `ForceSpawnAtAsync` 等待期间若别的 owner 先登记了闸伯，本模块会把它当成自己的。
+16 项（001～016）已在 L1/L2 修复，完整原文（含未证实线索）移至 [2026-11 月归档](archive/CODE_REVIEW_FINDINGS_2026-11.md)。实机验收事项继续有效。
 
 ## 2026-10-29 HEAD a8aed728 全面复审（归档索引；L3 待验）
 
@@ -1027,3 +1032,65 @@ Mode F/G/H、Zombie、终章/BGM、最终清场与存档回读。Player.log 不�
 | CR-2026-09-26-113 | P2 / COMPAT | 五类 Boss 没有独立轮廓；普通变异外形路径排除 IsBoss，原来只有体型与飘字，不能满足明确区分需求。 | Fixed：独立 `ZombieModeBossVisuals` 五类轮廓/色系/技能脉冲/官方姓名，跟随 modelRoot，暂停与销毁清理。L1+L2 接线与反向守卫；审美、遮挡、帧耗待 owner 目检。 |
 
 图鉴复核：五个 `zombie_boss_*` key、主角亲手击杀、杂兵过滤、实例去重、回基地 flush 与持久化链未发现新增确认缺陷；`ContentThirdReviewFixes`、`SaveFailureRecovery` 通过。未修改图鉴生产代码，不能将隔离回归写成实机重启后已保存。独立 Windows 正式构建通过，未部署实际游戏目录；并行改动应整合后另作正式交付。
+
+## 2026-12-02 百兽志三个会话任务只读复审（A / B / C）
+
+主证据为 14:38 工作区快照、14:47 全量守卫复核与第四、第五轮原始文字报告。下列定位保留只读复审时的证据。后续修复状态标在各条标题，当前证据 L1/L2，L3 仍按同一 run 和 DLL 复测。
+
+### CR-2026-12-02-001 · P1 · COMPAT（Dev） · 家族展示能在招牌件缺失时通过外观断言（已合入 L1/L2，家族画面待 L3）
+- 定位与证据：DebugAndTools/F3GameplayValidationAutotestBestiary.cs 的 family_nameplate 分派；F3GameplayValidationAutotestBestiaryField.cs 的 BestiaryNameplate / family_appearance；DebugAndTools/BestiaryShowcase.cs:421；Bestiary/Body/BestiaryProps.cs:313、348；外观方案 §5 第 177 行。L1。家族步骤检查名称、脸、毛皮或机身色。DevAttached 和 DevOfficialUnderGear 的调用方只有陈列的 SHOWCASE 日志。DevShowing 查子渲染器是否开启，也未核实它已登记到官方 subVisuals。
+- 影响：道具漏挂、官方帽包叠穿或渲染器漏登记时，自动外观断言仍可通过。
+- 建议修复与验证：在家族步骤对同一活体逐件比对声明数、实际渲染登记、顶替插槽内活动的官方件。保留陈列日志。撤去一件招牌件、漏绑一个渲染器、重新启用一顶被顶替的帽子，三例分别应使相应断言失败。复验：BestiaryNameplate 已把同一活体的网格登记、官方件显隐与槽内物品纳入 family_props；撤去接线的反例转红。
+
+### CR-2026-12-02-002 · P1 · COMPAT（Dev） · 缺少仓库证据仍可能得到失物核对 PASS（已合入 L1/L2，同轮失物归属待 L3）
+- 定位与证据：DebugAndTools/F3GameplayValidationAutotestBestiaryP11.cs 的 BestiaryP11StorageCounts 与 BestiaryP11AssertPack（写账时第 766、787、788 行）；Assets/Data/BestiaryAutotest.json:5004。L1。P11_FARM_LEAVE 回基地后要求核对仓库增减。基线缺失或仓库不可读时，moved 保持 0，代码仍只按 wrong.Count == 0 判 PASS。输入例为基线一件、包内仍一件、仓库不可读。
+- 影响：报告可以同时写出 PASS 与 storage=no_baseline 或 unreadable。该结果无法排除重复入仓，也不能解释旧报告的 500014 差值。
+- 建议修复与验证：出图核对缺任一仓库样本时返回 INCOMPLETE 或 FAIL，附原因，保留局内核对口径。分别覆盖缺基线、缺终值、正常仓库差额、重复入仓与真实短少。复验：BestiaryP11AssertPack 已接入证据判据，回基地后若有未结失物也判 FAIL；旧出击账不能抵消短少。
+
+### CR-2026-12-02-003 · P2 · COMPAT · 固定武器创建链仍用私有字段反射并运行时辨认候选武器（已修 L1/L2，配枪与掉箱待 L3）
+- 定位与证据：Bestiary/BestiaryActors.cs:35；Utilities/EnemyOutfitKit.cs:66、79、97、199、207；官方 CharacterRandomPreset.cs:427。L1。Tune 调用 UseFixedWeapon；助手缓存 FieldInfo，每只经 GetValue/SetValue 改克隆的 itemsToGenerate。随机池分支还逐项 GetPrefab 并判标签。百兽志目录内的字符串禁用检查覆盖不到这条共享路径。
+- 影响：与本次要求的全链禁反射、避免运行时查找有差距。官方字段失配会保留随机武器，玩家可能拿不到该家族的武器表现。未测帧耗。
+- 建议修复与验证：使用已核实的公开装备操作与离线预设映射，保留配弹、防掉落和失败回退。若继续采用私有字段，应由 owner 确认具名例外。对 9 个官方和 6 个 Mod 武器家族覆盖枪、近战、缺模与无弹，加入跨目录调用链检查。复核了已安装 resources.assets（SHA-256 93c4ab6a…）九种底模的生成条目及官方 AddBullet 的来源标记。换枪和补弹均成功才收旧主枪的单叠专用备弹；副武器可用、来源不同或无法唯一识别的弹均保留。
+
+### CR-2026-12-02-004 · P2 · COMPAT · 招牌件绑定仍经官方方法遍历子层级（已修 L1/L2，显隐待 L3）
+- 定位与证据：Bestiary/Body/BestiaryProps.cs:127、160、182、248；鸭科夫源码/TeamSoda.Duckov.Core/CharacterSubVisuals.cs:22、28、48、55。L1。每件非 FX 道具绑定时调用 SetRenderers()；官方实现在同一容器下分别 GetComponentsInChildren<Renderer>(true) 和 GetComponentsInChildren<Light>(true)。
+- 影响：固定下标复制网格已实现，生成时仍发生两次层级扫描。范围限于新建道具容器，未测实际耗时。
+- 建议修复与验证：复制或实例化已知网格时保留渲染器引用，调用官方 AddRenderer 后再绑定角色，保留受击与迷雾注册。用单块和多块道具覆盖登记数，实机检查受击闪白、迷雾和销毁。
+
+### CR-2026-12-02-005 · P2 · COMPAT（Dev） · 陈列的两种出招模式都过滤了 43 个家族（已修 L1/L2，89 家观感待 L3）
+- 定位与证据：DebugAndTools/BestiaryTestBenchCases.cs:158；DebugAndTools/BestiaryShowcase.cs:480、496、519；Bestiary/BestiaryAbilityRules.cs:160。L1/L2 数据枚举。89 个家族各有招式，两个按钮共用 DemoAbility，只允许 26 个 Strike、11 个 Lob、9 个 Field；其余 43 家在计算分母前即被排除。
+- 影响：若按 owner 原话在查看全部预设时逐家比较出招，扑击、闪现、号令、光环等无法通过陈列观看。当前实现的三类重招演示入口可达。
+- 建议修复与验证：为遗漏招式增加无伤害的表现演示，或逐类明确转交哪一项家族实战用例，并让界面列出跳过的家族与原因。在足够空地摆出全家族，两个模式对 89 家逐一给出可核验结果。
+
+### CR-2026-12-02-006 · P2 · SAFE · 第四轮余项把货堆长虫的整步记成已通过（已更正）
+- 定位与证据：FIX_TRACKER.md 第四轮余项九条“已被上午修复覆盖”（写账时第 32 行）；20261202_043102_040/manifest.json → BEST_AUTO_FAM_WH_LAIR_STACKWORM。历史 L3。两次 show_member、名字和招式断言均 PASS，整步 result=SKIP，reason=owner_review_pending。第四轮原 52 红在第五轮为 24 PASS、13 FAIL、15 SKIP。
+- 影响：把技术断言通过写成整步通过，会漏掉画面签核。
+- 建议修复与验证：台账分别记录取景结果、整步结果和 owner 图片结论，并列出 run ID。逐 ID 对齐两轮 manifest，只有 owner 评图结论到位才能关掉该项。
+
+### CR-2026-12-02-007 · P2 · SAFE · 外观方案家族表与招式名册仍含过期状态（已更正，772 保留枪械底模）
+- 定位与证据：docs/design/bestiary/百兽化外观方案-2026-12-02.md:24、72、109、116、148、165；同目录 名册与经济表-2026-11-30.md:96；Bestiary/BestiaryCatalogBuiltIn.cs:615；Bestiary/BestiaryAbilityRules.cs:378。L1。第五批状态段已更新，但家族表仍将弹弓等列为待做、信鸽列为云雀；名册仍将捞钩列为命中附带。夜班保安那行把警棍 772 交给 weapon，当前 JSON 没有该字段，兜底也无该家族映射。
+- 影响：维护者可能重复制作或按旧机制验收。夜班保安是否继续持枪仍需产品决定，不能仅凭设计表改成近战。
+- 建议修复与验证：标明历史提案并给出当前决议和接线键，更新现行名册、家族表与知识库状态。单列 772 的实现或保留现状理由。对照当前 JSON、内置表、招式表和最终模型，检查全表的待做标记。
+
+### CR-2026-12-02-008 · P2 · SAFE · 第四轮台账将最后一次 manifest 刷新写成最后一次实际执行（已更正）
+- 定位与证据：FIX_TRACKER.md 第四轮 52 红“证据”（写账时第 69 行）；BossRushValidation_20261202_025042_525.log:454–456、459；Player.log 中 recovered_run=20261202_025042_525。历史 L3。manifest 有 186 条，到 P4_ENTER；同轮逐步文本随后还记录 P4_GIFT、P4_PRIME 两条 PASS，合计 188 个有结果的玩法步骤。后续 Player.log 记录第四轮在基地恢复读回 PASS。
+- 影响：52 个失败项不变，但交接会遗漏两项通过及第四轮恢复证据。第五轮的 PENDING_RECOVERY 不能转记为第四轮状态。
+- 建议修复与验证：台账同时注明 manifest 最后落盘位置、逐步日志最后完成位置及按 run ID 归属的恢复结果。分别核对 manifest、逐步 log 和下一次启动的 recovered_run，不覆盖原始文件。
+
+### CR-2026-12-02-009 · P2 · SAFE · 中英文百兽志站点页和新增知识库段落存在混合换行（已修并验证）
+- 定位与证据：wiki-site/docs/systems/bestiary.md:11；wiki-site/docs/en/systems/bestiary.md:11；.qoder/repowiki/zh/content/高级功能/鸭科夫百兽志.md:1171；wiki-site/scripts/sync-content.mjs。L2 逐字节计数。两份站点生成页各含 97 个 CRLF、34 个单 LF；知识库在 14:38 快照还是 1170 个 CRLF，交付前另一个写入方追加的第五轮 8 行为 LF。
+- 影响：违反本次一致换行要求，容易造成噪声差异。渲染异常未获证实。
+- 建议修复与验证：对站点通过生成器在输出处统一换行，知识库只统一新增段落；保留实际文字和原有无关文件。对实际生成页和专题文档逐字节核对，运行站点构建和导航检查。
+
+### CR-2026-12-02-010 · P1 · COMPAT · 偷取后通知失败与出击销毁均可丢失失物账（已修 L1/L2，待 L3）
+- 玩家入口与影响：小偷贴身摸包 → Steal。旧实现先摘下原件再迁场景、标图钉，任一后续回调抛错可返回 -1，物品已不在玩家包内。出击 Dispose 在最后一次 ReturnAll 失败时也会把 open 强制清零。
+- 修复定位：Bestiary/Mechanics/BestiaryLostItems.cs 的 Steal、SendBack、Dispose。以实际归属接管原件后先记账。出击关闭时，普通归还未交付的余量经官方 PlayerStorage.Push 直送待领取区，核对同实例收据。两个去向都没收到时留下未结计数，在当前场景恢复可拾取原件。
+- 复验：tests/fixtures/BestiaryRules/LostItemTests.cs 的 DetachedItemKeepsCustodyAfterNotification、CloseConfirmsBufferOnce、ClosePreservesFailedCount。现场仍需同轮比对背包、仓库和待领取区；旧报告中 327 与 500014 的差值归因仍为 UNVERIFIED。
+
+### UNVERIFIED 与历史 L3 归属
+
+- 余项九组以两轮 manifest 的步骤 ID 对齐。第五轮与第四轮原 52 红交集为 24 PASS、13 FAIL、15 SKIP。P5_LEAP、P11_MIMIC_LS、P11_MIMIC_WALK_UP 和货堆长虫的技术断言有通过，整步仍待 owner 评图。P5_FLANK / FARM_CLEAN、P11_MIMIC_WH / HIT 仍有取景失败；旧证据不能解释 HIT 第四轮同族消失。Needs runtime smoke。
+- P11_THIEF_LS 与 P11_VEIL_DOWN 两轮原表均要求 kill:…:2，当前表为 1。P11_FARM_LEAVE 第四轮 327 少 3，第五轮 500014 为 3→2；新日志与计仓口径已接，旧记录没有逐件最终归属。不得据此认定实际吞物或已经修复。Needs runtime smoke。
+- 雷光幽灵第五轮在观察施法前取景失败。天空岛自然首刷 120 秒、自然拟态 150 秒超时；另一个写入方已更新 F3、试验用例、FieldAdventureRoute 以及同日第五轮台账。未取得这些改动之后的同版 L3。
+- 头盔与耳机同挂 HelmatSocket（官方 CharacterEquipmentController.cs:107、118）；HideOfficial 判直接子节点 ItemAgent。是否有本批生物实际同时生成应保留的耳机待定。缺照片的家族比例、朝向、迷雾、受击和掉箱仍由 owner 签核。
+- 第五轮为 298 个已结束玩法步骤及 1 个未判定。故事恢复 PENDING_RECOVERY；已有 AUTOTEST_RECOVERY PASS 对应第四轮 run ID。第五轮恢复需同 runId 读回。

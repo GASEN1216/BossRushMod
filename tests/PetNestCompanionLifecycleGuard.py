@@ -98,7 +98,7 @@ def check_runtime(errors):
         for token, desc in [
             ("PetNestPetProxyBridge.ReleaseSeat()", "还席"),
             ("PetNestPetProxyBridge.RemoveCapacityBonus(", "摘容量 Modifier"),
-            ("PetNestDownedHandler.CancelPendingDowned()", "取消旧角色的待处理重伤"),
+            ("PetNestDownedHandler.CancelPendingDowned()", "取消旧角色的待处理「被打趴」"),
             ("PetNestCompanionSpawner.CleanupOnce(_handle)", "回收随从"),
         ]:
             if token not in body:
@@ -197,17 +197,108 @@ def check_spawner(errors):
     if "PetNestTuning.CompanionDpsShareTarget" not in code:
         errors.append("[伤害归一] 必须走 PetNestTuning.CompanionDpsShareTarget 常量")
 
-    # 天赋与战痕必须真的挂上去，否则它们只是面板上的展示文本：
-    # 两只天赋完全不同的崽进局后属性一模一样，养成与战痕惩罚等于不存在
+    # 天赋必须真的挂上去，否则它只是面板上的展示文本：两只天赋完全不同的崽进局后属性一模一样
     if "internal static void ApplyPetModifiers(" not in code:
-        errors.append("[养成] 缺少 ApplyPetModifiers：天赋与战痕必须真的挂成 Modifier")
+        errors.append("[养成] 缺少 ApplyPetModifiers：天赋必须真的挂成 Modifier")
     if "ApplyPetModifiers(handle.Character, pet)" not in code:
-        errors.append("[养成] TryActivate 必须应用崽的天赋与战痕")
+        errors.append("[养成] TryActivate 必须应用崽的天赋")
     if "PetNestPetProxyBridge.PetCapacityStatKey" not in code:
         errors.append("[养成] PetCapcity 必须跳过（官方读的是玩家 stat，挂幼体无效）")
-    if "PetNestDownedHandler.GetEffectiveScarPercent(" not in code:
-        errors.append("[养成] 战痕减益必须走 DownedHandler 的唯一封顶实现后再挂，"
-                      "不得在 spawner 里另写一份")
+    # 2026-12-03 起没有战痕：老存档里留着的 scars 只照原样存着，不得再扣属性
+    if ".scars" in code or "ScarPercent" in code:
+        errors.append("[养成] 老存档的战痕不得再影响随从属性")
+
+
+def check_life(errors):
+    """2026-12-03 崽的日常反应：只做表现，听「嘎嘎叫」的静态订阅有崽才有、最后一只离场就退。"""
+    life = read_petnest("PetNestLife.cs")
+    spawner = read_petnest("PetNestCompanionSpawner.cs")
+    module = read_petnest("PetNestRuntimeModule.cs")
+    if life is None or spawner is None or module is None:
+        errors.append("[日常] 缺少 PetNestLife.cs 或它的接线文件")
+        return
+    code = strip_cs_comments(life)
+    if code.count("AIMainBrain.OnSoundSpawned += HandleSound;") != 1 or code.count("AIMainBrain.OnSoundSpawned -= HandleSound;") != 1 or not re.search(r"if \(_listening\) return;\s*AIMainBrain\.OnSoundSpawned \+=", code)             or not re.search(r"Living\.Remove\(this\);\s*if \(Living\.Count > 0\) return;\s*StopListening\(\);", code):
+        errors.append("[日常] 声音事件必须幂等订阅，并在最后一只崽离场时退订")
+    if "PetNestLife.ResetStaticCaches()" not in strip_cs_comments(module):
+        errors.append("[日常] 模块销毁必须退订并清空 PetNestLife")
+    if not re.search(r"if \(!_agent\.Calm\)\s*\{[\s\S]{0,260}?_body\.Snap\(\);", code):
+        errors.append("[日常] 打起来必须立刻停下小动作")
+    for forbidden in (".searchedEnemy", ".SetHealth(", ".SetTeam(", "Modifier", ".SetInvincible("):
+        if forbidden in code:
+            errors.append("[日常] PetNestLife 只做表现，不得改战斗: " + forbidden)
+    if "PetNestLife.Attach(handle.Character, pet, agent, pack, allowCombat);" not in strip_cs_comments(spawner):
+        errors.append("[日常] 基地与局内出场都要挂上 PetNestLife")
+
+
+def check_den(errors):
+    """2026-12-03 窝边的崽：最亲的几只出来；只有粘人的能在基地里跟着你，有上限，随巢一起收走。
+    带出门的仍只有出战席位上那一只（2026-09-20 契约）。"""
+    den = clean_source(read_petnest("PetNestDen.cs") or "")
+    cub = clean_source(read_petnest("PetNestDenCub.cs") or "")
+    scenes = clean_source(read_petnest("PetNestDenScenes.cs") or "")
+    spawner = clean_source(read_petnest("PetNestCompanionSpawner.cs") or "")
+    home = method_body(den, "private static bool StaysHome(PetNestPetRecord pet)") or ""
+    reconcile = method_body(den, "private void Reconcile(float now, bool near)") or ""
+    spawn = method_body(den, "private async UniTaskVoid SpawnAsync(") or ""
+    enable = method_body(den, "private void OnEnable()") or ""
+    disable = method_body(den, "private void OnDisable()") or ""
+    activate = method_body(spawner, "internal static bool TryActivate(") or ""
+    pick = method_body(den, "private PetNestPetRecord PickNext()") or ""
+    cling = method_body(den, "internal bool TakeCling(float now)") or ""
+    trail = method_body(cub, "private void Trail(CharacterMainControl player)") or ""
+    open_scenes = method_body(scenes, "internal void Open()") or ""
+    close_scenes = method_body(scenes, "internal void Close()") or ""
+    required = [
+        (pick, "PetNestBond.Points(pet)", "出来的必须是跟你最亲的，不是随机的"),
+        (cling, "if (clinging < MaxClinging) return true;", "同时粘着你的崽必须有上限"),
+        (cub, "_den.TakeCling(now))", "粘人的必须先拿到名额才能跟着你"),
+        (trail, "_movement.EnablePlayerFollow(player.transform);", "跟着你走只能经过 Trail"),
+        (disable, "Scenes.Close();", "巢没了，基地里的事件必须退订"),
+        (den, "PetNestDenScenes.ResetStaticCaches();", "宿主重建必须清掉上次离家的时刻"),
+        (home, "pet.state == (int)PetNestPetState.OnExpedition", "派出门的崽不得留在窝边"),
+        (home, "PetNestService.DeployedPet", "跟你走的崽不得在窝边再出现一只"),
+        (reconcile, "!StaysHome(PetNestService.TryGetPet(_cubs[i].PetId))) Remove(i);", "不在家的崽必须收走"),
+        (reconcile, "_cubs.Count >= PetNestTuning.MaxDenCubs", "窝边的崽必须有数量上限"),
+        (spawn, "generation != _generation", "异步创建返回后必须重验代数"),
+        (spawn, "allowCombat: false, stayHome: true", "窝边的崽必须以不战斗、不跟随的方式出场（粘人的随后另行申请名额）"),
+        (spawn, "if (handle != null) PetNestCompanionSpawner.CleanupOnce(handle);", "半成品必须在 finally 里回收"),
+        (enable, "AIMainBrain.OnSoundSpawned += HandleSound;", "声音事件在 OnEnable 订阅"),
+        (disable, "AIMainBrain.OnSoundSpawned -= HandleSound;", "声音事件在 OnDisable 退订"),
+        (disable, "Clear();", "巢没了，窝边的崽必须一起收走"),
+        (activate, "if (stayHome) agent.StayPut();", "窝边的崽不得瞬移到主人身边"),
+        (activate, "movement.StayHomeUnlessFollowing = stayHome;", "窝边的崽必须留在原地的活动范围"),
+        (activate, "master != null && !stayHome)", "窝边的崽不得开启跟随"),
+        (activate, "movement.TurnAtCorners = true;", "路线拉直后必须走到拐点跟前再转，不然一直顶着墙角"),
+        (spawner, "LevelManager.Instance.IsBaseLevel) clone.showHealthBar = false;", "在家的崽头上不挂血条"),
+        (cub, "now > _movedAt + 1.5f", "被挡住的崽必须停下，不得原地踏步"),
+        (clean_source(read_petnest("PetNestInteractable.cs") or ""), "PetNestDen.Attach(gameObject);", "窝边必须挂在巢的交互点上"),
+        (clean_source(read_petnest("PetNestRuntimeModule.cs") or ""), "PetNestDen.ResetStaticCaches()", "模块销毁必须收走窝边的崽"),
+    ]
+    for body, statement, message in required:
+        if statement not in body:
+            errors.append("[窝边] " + message)
+    builder = clean_source(read_petnest("PetNestBuilder_DataEventsAndRuntime.cs") or "")
+    ensure = method_body(builder, "private void EnsurePetNestFunctionPoints(GameObject buildingGO)") or ""
+    repair = ensure.find("!NeedsPetNestFunctionPointRepair(buildingGO)) return;")
+    if repair < 0 or repair > ensure.find("SetActive(false)"):
+        errors.append("[窝边] 交互点齐全就不得再关一次开一次：窝边的崽会消失重来，回家的欢迎也没了")
+    if not re.search(r"if \(_leftAt <= 0f \|\| [^{]+\)\s*\{[^}]*_homeUntil = [^}]*_downed = ", open_scenes):
+        errors.append("[窝边] 真的离开过基地才算回家；巢关一下再开要接着迎")
+    home_branch = re.search(r"if \(stayHome\)\s*\{\s*handle\.Activated = true;[\s\S]{0,80}?return true;", activate)
+    if home_branch is None or home_branch.start() > activate.find("PetNestBackpack.Attach("):
+        errors.append("[窝边] 窝边的崽不得挂背包（放生后封存失败会卡住存档）")
+    if (den + cub + scenes).count("EnablePlayerFollow(") != 1:
+        errors.append("[窝边] 跟着你走只能有 Trail 这一处，不得绕过名额上限")
+    subscribed = re.findall(r"(\w+\.\w+) \+= (Handle\w+);", open_scenes)
+    if len(subscribed) < 4:
+        errors.append("[窝边] 基地里的事件必须在 Open 里订阅")
+    for event, handler in subscribed:
+        if "%s -= %s;" % (event, handler) not in close_scenes:
+            errors.append("[窝边] 订阅了却没退订: " + event)
+    for forbidden in ("PetNestBackpack", "PetNestPetProxyBridge", ".SetTeam(", ".searchedEnemy"):
+        if forbidden in den + cub + scenes:
+            errors.append("[窝边] 窝边的崽只做表现: " + forbidden)
 
 
 def check_exemptions(errors):
@@ -304,6 +395,8 @@ def main():
     check_runtime(errors)
     check_bridge(errors)
     check_spawner(errors)
+    check_life(errors)
+    check_den(errors)
     check_exemptions(errors)
     check_backpack(errors)
     return report(GUARD, errors)

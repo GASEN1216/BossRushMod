@@ -33,7 +33,7 @@
    定掉箱、调参 → 官方 CreateCharacterAsync（传点的子场景）→ 回来核对角色存活、同趟模式与子场景、实时名额与距离（环带默认 25 m）
    → 解除距离休眠（契约 §7.1）→ Adopt（§4.5 敌对性安全网、换装走 EnemyOutfitKit）→ 克隆交给身份标记 → 入列。
    没留下的那一只在 finally 里退回预算、销毁角色与克隆，释放在途，再回报实际留场结果。全模块只有这一处 CreateCharacterAsync、
-   一处 dropBoxOnDead 赋值，setActiveByPlayerDistance 只赋 false。
+   刷出时默认关闭箱子，合法死亡结算按顺序决定是否开箱；setActiveByPlayerDistance 只赋 false。
 8. 克隆归角色：只有 BestiaryMember.OnDestroy 销毁持有的克隆、只有 BestiaryRaid.Spawn 销毁没交出去的克隆。
 9. 收回：按 FarNow + RecallDue（或超出上限时 OverflowRecallable）才收；收回直接停用并销毁角色，不经伤害与死亡
    （不掉东西、不算击杀），占用的掉落预算退回。倒下与收回分开计数。
@@ -48,16 +48,16 @@
     刷出入列后 OnSpawned 登记、Recall 销毁前 Forget 注销、官方角色倒下时 OnCorpse 报最后见到的位置（与官方列表同下标压缩）；
     Dispose 先关习性层（还原改过的官方 AI 字段）。
 13. 机制库代刷（2026-12-01 P5，Mechanics/BestiaryRaidBrood.cs 是 BestiaryRaid 的 partial）：分裂 / 下蛋 / 召唤要刷的幼体由习性层排进定长队列，
-    Tick 在补手下之后、普通刷怪之前调一处 ContinueBrood：先按 CanSpawnFollower 挡（存活上限、性能上限 BestiaryCeiling、在途、冻结），
+    每秒先清过期请求，Tick 在补手下之后、普通刷怪之前调一处 ContinueBrood，先按 CanSpawnFollower 挡（存活、性能上限、在途、冻结），
     一秒最多取一只、记下刷的时刻，经同一个 Spawn（第 7 条的六步）发起；这是 Spawn 在正式构建里的第三个调用点、全模块只此一处另加。
     代刷的一只不掉箱、不占掉落预算、不复核 25 m（就在本体身边裂开 / 孵出），克隆按幼体倍率缩生命与经验（TuneMechanics，紧跟 Tune），
     登记前 MarkBrood；不占环境槽位。召唤的本体没了就当场收回（DismissOrphans 在习性 Tick 之后调一处 Recall，同第 9 条）。
 14. 世界事件（2026-12-01 P8，Events/BestiaryRaidEvents.cs 是 BestiaryRaid 的 partial）：赤月夜、斥候逃脱、兽潮只加快、只换家族，不加上限。
-    Tick 在挑环境之后、补手下之前调一处 TickEvents（记账），在代刷之后、普通刷怪之前调一处 ContinueEvents（刷事件要的那一只）；
+    Tick 在挑环境之后、补手下之前用 TickEvents 记账并优先为暂时空场的兽潮取一格。其余事件在代刷之后、普通刷怪之前由 ContinueEvents 调度；
     CanSpawn 的「离上一只几秒」经 BestiaryEventRules.SinceLastSpawn（赤月夜 ×2，间隔与各上限的比较不动）；TrySpawn 挑出的家族经 RedMoonPick 换家族。
     事件文件里的 Spawn 只有斥候、猎杀队、兽潮三处，每处先按 CanSpawnFollower 挡（存活上限、性能上限 BestiaryCeiling、在途、冻结）、
     记下刷的时刻再发起，经同一个 Spawn（第 7 条的六步）；Spawn 造好后事件家族装身体（OnEventCreated，装不上这只不刷）、入列后 OnEventSpawned 记账；
-    Recall 前 ForgetEvent；收回只许斥候逃掉那一处（EscapeScout，同第 9 条）。事件文件不自己造怪 / 销毁 / 动掉落预算、在途、点数与上限。
+    Recall 前 ForgetEvent；斥候逃掉或空场兽潮为首只腾位才发起收回。事件文件不自己造怪 / 销毁 / 动掉落预算、在途、点数与上限。
     Freeze 与 Dispose 收掉事件（EndEvents / DisposeEvents）；每帧 Frame 末尾调一处 FrameEvents。
     装身体的接点 2026-12-01 PC2 起放宽到巢穴主以外都过（OnEventCreated 里没写 body 的直接放行；写了 body 的群飞走法家族与风痕也装上）。
 15. 拟态（2026-12-01 P11，Mechanics/BestiaryRaidMimic.cs 是 BestiaryRaid 的 partial）：环带不挑拟态，Tick 在事件之后、普通刷怪之前调一处
@@ -76,7 +76,7 @@ from pathlib import Path
 import re
 import sys
 
-from cs_source_util import clean_source
+from cs_source_util import clean_source, strip_disabled_regions
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "Bestiary"
@@ -243,8 +243,8 @@ def main():
                   "tickTimer -= deltaTime; if (tickTimer > 0f) return; tickTimer = BestiaryRules.TickSeconds; Tick();"):
         errors.append("OnUpdate 每帧只许判空、出击的 Frame、小动物与钓鱼的 Frame、地图 Boss 遭遇的 Frame（P10）、消耗品的 Frame（PC1）、打击感的 Frame（顿帧与推力到点还原）、群系武器特性的 Frame（PC3）与计时（§4.12），到点才 Tick，实际: " + update)
     if compact(method_body(raid, "internal void Frame(float now)")) != \
-            "if (disposed) return; ecology.Frame(now); lairs.Frame(now, Time.deltaTime); pins.Frame(); FrameEvents(now);":
-        errors.append("BestiaryRaid.Frame 只许在没关闭时转给习性层、巢穴（P2）、地图图钉（P2）与世界事件（P8）的 Frame")
+            "if (disposed) return; if (!frozen && Time.deltaTime > 0f) BestiaryFxAtlas.PrepareNextImpactLayer(); ecology.Frame(now); lairs.Frame(now, Time.deltaTime); pins.Frame(); FrameEvents(now);":
+        errors.append("BestiaryRaid.Frame 只许在没关闭时分帧准备冲击材质（每帧至多一层，5 层备齐后 O(1) 早返），再转给习性层、巢穴（P2）、地图图钉（P2）与世界事件（P8）的 Frame")
     if "internal const float TickSeconds = 1f;" not in rules:
         errors.append("环带刷怪每秒点一次数（BestiaryRules.TickSeconds = 1f）")
     scene_loaded = compact(method_body(module, "public override void OnSceneLoaded("))
@@ -263,7 +263,7 @@ def main():
         "raid = TryOpenRaid(level, modScene);",
         "if (raid == null) { rejectedLevel = level; return; }",
         "if (modeTookMap) raid.Freeze();",
-        "raid.Tick(TryGetRaidNow(out player, out scene, out modNow) ? player : null, Time.time);",
+        "raid.Tick(TryGetRaidNow(out player, out scene, out modNow) ? player : null, Time.time, owner.GetBestiaryDensity());",
     ], "BestiaryRuntimeModule.Tick 的门控", errors)
     raid_now = compact(method_body(module, "private bool TryGetRaidNow("))
     if raid_now != ("if (FieldAdventureSupport.TryGetModRaid(owner, out player, out scene, out modScene)) return true; "
@@ -283,7 +283,7 @@ def main():
         errors.append("BossRushMapSelectionHelper.HasPendingEntryFlow 必须只读 pendingEntryFlowSource")
 
     # 5. 性能上限与节奏
-    raid_tick = compact(method_body(raid, "internal void Tick(CharacterMainControl player, float now)"))
+    raid_tick = compact(method_body(raid, "internal void Tick(CharacterMainControl player, float now, float density)"))
     in_order(raid_tick, [
         "if (!TryPlayerScene(out playerScene)) return;",
         "CountOfficials(at, now);",
@@ -301,7 +301,7 @@ def main():
         "int lair = lairs.Due(player, playerScene);",
         "if (lair >= 0) { TrySpawnLair(lair, player, playerScene); return; }",
         "if (ContinueBrood(player, playerScene, now)) return;",
-        "lastBlock = BestiaryRules.CanSpawn(Biome, aliveCap, census, now - openedAt, BestiaryEventRules.SinceLastSpawn(now - lastSpawnAt, redMoon), frozen);",
+        "lastBlock = BestiaryRules.CanSpawn(Biome, aliveCap, census, now - openedAt, BestiaryEventRules.SinceLastSpawn(now - lastSpawnAt, redMoon), frozen, redMoon ? BestiaryRules.DefaultSpawnDensity : density);",
         "if (lastBlock == BestiarySpawnBlock.None) TrySpawn(player, playerScene, now);",
     ], "BestiaryRaid.Tick 的点数、上限、收回与刷怪顺序", errors)
     # P5 合并后召唤物收回（DismissOrphans）也在冻结判断之前、紧跟巢穴：两者都要在冻结时照常跑。
@@ -327,10 +327,15 @@ def main():
         dev_spawn = compact(method_body(raid, "internal string DevSpawnFamily("))
         in_order(dev_spawn, ["BestiarySpawnBlock block = SpawnBlockNow();",
                              "if (block != BestiarySpawnBlock.None) return \"blocked_\" + block;",
-                             "float distance = Mathf.Max(meters, BestiaryRules.OfficialMinSpawnDistance + 2f);",
+                             "if (showcase && !F3GameplayValidationRunner.AutotestWriteAllowed(out gate)) return gate;",
+                             "bool close = showcase && families[pick].PackFamily == null;",
+                             "float minimum = close ? 3f : BestiaryRules.OfficialMinSpawnDistance;",
+                             "float distance = close ? 6f : Mathf.Max(meters, minimum + 2f);",
                              "(position - at).sqrMagnitude < min) continue;",
-                             "Spawn(pick, PickSource(pick), position, playerScene, Facing(at, position), null, packSize);"],
-                 "DevSpawnFamily（先按补手下的挡法挡住上限与冻结，刷点离玩家不近于 25 m，再发起）", errors)
+                             "BestiaryPointInView(camera, position + Vector3.up * 0.8f)",
+                             "Spawn(pick, PickSource(pick), position, playerScene, Facing(at, position), null, packSize,",
+                             "minimumDistance: minimum, completed: completed, stillRequested: currentTrial);"],
+                 "DevSpawnFamily（展示单体检查写门和近景，编队仍用通常距离，异步结束复核）", errors)
         outside = raid[:dev_open] + raid[dev_close:]
         if len(re.findall(r"(?<![\w.])Spawn\(", outside)) != 4:
             errors.append("正式构建里 Spawn 仍只许在 TrySpawn、ContinuePack、TrySpawnLair 里各调一处")
@@ -350,11 +355,14 @@ def main():
         "if (c == null || c.Health == null || c.Health.IsDead) { Vector3 last = c != null ? c.transform.position : officialLastSeen[i]; "
         "if (!float.IsNaN(last.x)) ecology.OnCorpse(last, now); roster.Ceiling.MarkDead(slots[i], sleep); continue; }",
         "slots[kept] = slots[i]; officialLastSeen[kept] = c.transform.position; officials[kept++] = c;",
-        "if (!c.gameObject.activeInHierarchy) continue; census.OfficialActive++;",
+        "if (!BestiaryRoster.Awake(c, at, sleep)) continue; census.OfficialActive++;",
         "officials.RemoveRange(kept, officials.Count - kept); slots.RemoveRange(kept, slots.Count - kept); "
         "officialLastSeen.RemoveRange(kept, officialLastSeen.Count - kept);",
-    ], "CountOfficials（倒下的退出上限记账并报尸体、格号 / 最后位置与角色同步压缩、醒着的按 activeInHierarchy 计）", errors)
+    ], "CountOfficials（倒下的退出上限记账并报尸体、格号 / 最后位置与角色同步压缩、醒着的按 activeInHierarchy 且在官方休眠半径内计）", errors)
     # Mod 图守备槽位（计划 6.7）是第四处写入：槽位按「已站一人」进上限且不会倒下；守备角色本身格号 -1，不再占名额（MarkDead 对 -1 直接返回）。
+    # 醒着 = 激活且在官方休眠半径内：官方距离休眠只管当前活动场景登记的角色，别的子场景的角色整张图常醒（2026-12-02 37 号实验区整趟 0 只）。
+    if compact(method_body(roster, "internal static bool Awake(CharacterMainControl c, Vector3 player, float sleep)")) !=             "return c.gameObject.activeInHierarchy && (c.transform.position - player).sqrMagnitude < sleep * sleep;":
+        errors.append("BestiaryRoster.Awake 只许按激活且在官方休眠半径内判醒着")
     garrison_slot = compact(method_body(roster, "internal void AddGarrisonSlot(Vector3 at, int scene)"))
     if garrison_slot != "Ceiling.Add(at.x, at.y, at.z, scene, SleepRadius()); GarrisonSlots++; if (AddPoint(at, scene, false)) OfficialPoints++;":
         errors.append("AddGarrisonSlot 只许按官方休眠半径登记进性能上限、计数、记成刷点，实际: " + garrison_slot)
@@ -374,14 +382,16 @@ def main():
         "if (!p.Verified && !BestiaryRules.RouteRetryReady(p.Fails, p.RetryAt, now)) continue;",
         "if (!BestiaryRules.InRing(Biome, (p.Position - at).sqrMagnitude) || NearAnyAlive(p.Position)) continue;",
         "int tries = start < 0 ? 0 : Math.Min(candidates.Count, BestiaryRules.MaxPointTriesPerTick);",
-        "if (!SpawnPositionHelper.TryResolveReachableFrom(p.Position, at, 1.5f, 0f, out resolved)) { unreachable++; continue; }",
+        "float snap = haunts != null ? 4f : 1.5f;",
+        "if (!SpawnPositionHelper.TryResolveReachableFrom(p.Position, at, snap, 0f, out resolved)) { unreachable++; continue; }",
+        "if (haunts != null && (Mathf.Abs(resolved.y - p.Position.y) > 2.5f || !BestiaryRules.InRing(Biome, (resolved - at).sqrMagnitude) || NearAnyAlive(resolved))) continue;",
         "if (!p.Verified) { if (routed) continue; routed = true; if (!FieldAdventureRoute.IsWalkable(at, resolved)) { p.Fails++; p.RetryAt = now + BestiaryRules.RouteRetrySeconds;",
         "p.Verified = true;",
         "if (!BestiaryRules.InRing(Biome, (resolved - at).sqrMagnitude)) continue;",
         "position = resolved; scene = p.Scene; source = haunts != null ? BestiaryPointSource.Haunt : p.Sampled ? BestiaryPointSource.Ring "
         ": Biome.Official ? BestiaryPointSource.Official : BestiaryPointSource.Garrison; return true;",
-        "if (haunts != null) return false;",
-        "if (!TrySamplePoint(at, playerScene, routed, out position)) return false; scene = playerScene; source = BestiaryPointSource.Ring; return true;",
+        "if (haunts != null || routed) return false;",
+        "if (!TrySamplePoint(at, playerScene, out position)) return false; scene = playerScene; source = BestiaryPointSource.Ring; return true;",
     ], "TryPickPoint 的可达性判据（天空岛只认出没点、不在环上兜底）", errors)
     if len(re.findall(r"\bhaunts\s*=\s*new List<BestiaryPoint>", raid)) != 1 \
             or "if (biome.UsesHaunts)" not in compact(raid) \
@@ -393,7 +403,6 @@ def main():
         errors.append("判夜：三张 Mod 图读 SkyIslandNight（和画面同一口径），官方图读官方 AtNight（计划 6.7）")
     spawn_head = compact(method_body(raid, "private async void Spawn("))
     in_order(spawn_head, ["BestiaryPointSource pointSource = pendingSource; pendingSource = BestiaryPointSource.None;",
-                          "loot = brood.Kind == BestiaryBroodKind.None && BestiaryRules.DropsLoot(lootUsed, lootBudget);",
                           "spawned++;", "if (pointSource != BestiaryPointSource.None) { sourceSpawned[(int)pointSource]++;"],
              "Spawn 在同步段取走刷点来源、留下才记数", errors)
     sample = compact(method_body(raid, "private bool TrySamplePoint("))
@@ -404,8 +413,7 @@ def main():
         "if (!Physics.Raycast(top, Vector3.down, out hit, SampleRayHeight * 2f, ground, QueryTriggerInteraction.Ignore)) continue;",
         "if (!SpawnPositionHelper.TryResolveReachableFrom(hit.point, at, BestiaryRules.SampleSnap, 0f, out resolved)) { unreachable++; continue; }",
         "if (!BestiaryRules.InRing(Biome, (resolved - at).sqrMagnitude) || NearAnyAlive(resolved)) continue;",
-        "if (routed) return false; routed = true;",
-        "if (!FieldAdventureRoute.IsWalkable(at, resolved)) { unreachable++; continue; }",
+        "if (!FieldAdventureRoute.IsWalkable(at, resolved)) { unreachable++; return false; }",
         "roster.AddSampled(resolved, playerScene);",
         "position = resolved; return true;",
     ], "TrySamplePoint（打地面、吸附连通、判环与间距、真算路与选点共用每秒一次、通过才记）", errors)
@@ -423,7 +431,8 @@ def main():
         "var current = new BestiaryCensus { OfficialCeiling = roster.Ceiling.Value };",
         "BestiaryMember member = live[i].Member; if (member == null || !member.Alive) continue; current.Alive++;",
         "if (member.Character.gameObject.activeInHierarchy) current.Active++;",
-        "if (c != null && c.gameObject.activeInHierarchy && c.Health != null && !c.Health.IsDead) current.OfficialActive++;",
+        "float sleep = player == null ? float.PositiveInfinity : BestiaryRoster.SleepRadius();",
+        "if (c != null && BestiaryRoster.Awake(c, at, sleep) && c.Health != null && !c.Health.IsDead) current.OfficialActive++;",
         "return BestiaryRules.CanSpawnFollower(aliveCap, current, false);",
     ], "异步发起和留场时按真实在途与角色重新核对名额", errors)
     in_order(compact(method_body(raid, "private bool TrySpawnPlayer(")), [
@@ -433,13 +442,11 @@ def main():
     in_order(spawn, [
         "lastBlock = SpawnBlockNow();", "if (lastBlock != BestiarySpawnBlock.None || !TrySpawnPlayer(scene, out main)) return;",
         "inFlight++; reserved = true;",
-        "loot = brood.Kind == BestiaryBroodKind.None && BestiaryRules.DropsLoot(lootUsed, lootBudget);",
-        "if (loot) lootUsed++;",
         "clone = UnityEngine.Object.Instantiate(source);",
         'clone.name = source.name + "(Clone) BossRush_Bestiary_" + family.Id;',
         "clone.setActiveByPlayerDistance = false;",
-        "clone.dropBoxOnDead = loot;",
-        "BestiaryActors.Tune(clone, family);",
+        "clone.dropBoxOnDead = false;",
+        "BestiaryActors.Tune(clone, family, storm);",
         "if (family.Slot == BestiarySlot.Lair) lairs.TuneBoss(clone);",
         "TuneMechanics(clone, family, brood);",
         "created = await clone.CreateCharacterAsync(position, facing, scene, null, false);",
@@ -452,13 +459,13 @@ def main():
         "if (family.Slot == BestiarySlot.Lair && !lairs.OnBossCreated(member, created.transform.position)) return;",
         "if (stillRequested != null && !stillRequested()) return;",
         "member.Preset = clone; clone = null;",
-        "live.Add(new Live { Member = member, Family = familyIndex, Loot = loot, Scene = scene, FarSince = -1f });",
+        "live.Add(new Live { Member = member, Family = familyIndex, Scene = scene, FarSince = -1f });",
         "retained = true;",
         "else if (brood.Kind == BestiaryBroodKind.None) slotSpawned[(int)family.Slot]++;",
         "if (brood.Kind != BestiaryBroodKind.None) ecology.MarkBrood(member, brood);",
         "ecology.OnSpawned(member, familyIndex, leader != null && leader.Alive ? leader : null);",
         "if (packSize > 0) { packLeader = member; packFamily = packIndex[familyIndex]; packLeft = packSize;",
-        "finally { if (!retained) { if (family.Slot == BestiarySlot.Lair) lairs.SpawnFailed(); if (loot) lootUsed--; "
+        "finally { if (!retained) { if (family.Slot == BestiarySlot.Lair) lairs.SpawnFailed(); "
         "if (created != null) { created.gameObject.SetActive(false); UnityEngine.Object.Destroy(created.gameObject); } }",
         "if (clone != null) UnityEngine.Object.Destroy(clone, created != null ? 0.1f : 0f); if (reserved) inFlight--;",
         "if (completed != null) { try { completed(retained); }",
@@ -467,8 +474,21 @@ def main():
     if sites != {"BestiaryRaid.cs": 1}:
         errors.append("全模块只许 BestiaryRaid.Spawn 一处官方 CreateCharacterAsync，实际 %s" % sites)
     drops = [(n, m) for n, s in sources.items() for m in re.findall(r"dropBoxOnDead\s*=(?!=)\s*([^;]+);", s)]
-    if drops != [("BestiaryRaid.cs", "loot")]:
-        errors.append("dropBoxOnDead 只许按刷出时定的掉落预算赋一次，实际 %s" % drops)
+    if sorted(drops) != [("BestiaryRaid.cs", "false"), ("BestiaryRaid.cs", "member.LootDeath.WithBox")]:
+        errors.append("只许克隆默认关闭箱子、死亡前缀按结算打开，实际 %s" % drops)
+    settlement = compact(method_body(raid, "internal void SettleMemberLoot("))
+    in_order(settlement, [
+        "if (disposed || character == null || character.IsMainCharacter) return;",
+        "BestiaryMember member = character.GetComponent<BestiaryMember>();",
+        "if (!ReferenceEquals(live[i].Member, member)) continue;",
+        "bool eligible = !BestiaryEcology.IsBrood(member);",
+        "if (!member.LootDeath.TrySettle(eligible, lootBudget, ref lootUsed)) return;",
+        "character.dropBoxOnDead = member.LootDeath.WithBox;",
+        "if (eligible)", "if (!character.dropBoxOnDead) noLootDown++;",
+        "BestiaryDrops.OnMemberDown(families[live[i].Family], character, info, member);",
+    ], "死亡配额需要已登记成员、去重、排除幼体后再决定投放位置", errors)
+    if "lootUsed" in spawn or len(re.findall(r"\bref lootUsed\b", raid)) != 1:
+        errors.append("箱子配额只能按有效死亡消耗，不得在 Spawn 预占名额")
     sleeps = [(n, m.strip()) for n, s in sources.items() for m in re.findall(r"setActiveByPlayerDistance\s*=(?!=)\s*([^;]+);", s)]
     if sleeps != [("BestiaryRaid.cs", "false")]:
         errors.append("setActiveByPlayerDistance 只许在克隆上关掉（百兽志自己收回，不进官方距离休眠），实际 %s" % sleeps)
@@ -493,13 +513,23 @@ def main():
 
     # 9. 收回
     recall = compact(method_body(raid, "private void Recall(int index, Live m)"))
-    in_order(recall, ["live.RemoveAt(index);", "recalledByFamily[m.Family]++;", "if (m.Loot) lootUsed--;",
+    in_order(recall, ["live.RemoveAt(index);", "recalledByFamily[m.Family]++;",
                       "ecology.Forget(m.Member);", "go.SetActive(false);", "UnityEngine.Object.Destroy(go);"],
-             "Recall（退回预算、注销习性、停用并销毁）", errors)
-    for banned in (r"\bHurt\(", r"\bDamageInfo\b", r"\bKill", r"\bDie\b", r"\bIsDead\s*=(?!=)", r"\bdownByFamily\b"):
+             "Recall（注销习性、停用并销毁）", errors)
+    for banned in (r"\bHurt\(", r"\bDamageInfo\b", r"\bKill", r"\bDie\b", r"\bIsDead\s*=(?!=)", r"\bdownByFamily\b", r"\blootUsed\b"):
         if re.search(banned, recall):
             errors.append("收回不能经伤害或死亡、也不算倒下（%s）：直接销毁，不掉东西、不算击杀" % banned)
-    members = compact(method_body(raid, "private void CountMembers("))
+    release_raid = strip_disabled_regions(raid.replace("#if BOSSRUSH_DEV", "#if false"))
+    members = compact(method_body(release_raid, "private void CountMembers("))
+    dev_members = compact(method_body(raid, "private void CountMembers("))
+    distance_marker = ("if (BestiaryRules.RecallDue(m.FarSince, now)) { #if BOSSRUSH_DEV "
+                       "member.DevRecalledForDistance = SameScene(m.Scene, playerScene) && FullHealth(c) "
+                       "&& d2 > Biome.RecallDistance * Biome.RecallDistance; #endif Recall(i, m);")
+    if "DevRecalledForDistance" in release_raid or raid.count("DevRecalledForDistance =") != 1 or distance_marker not in dev_members:
+        errors.append("专用测试的距离收回标记只许在同场景满血且实际超距的角色满足 RecallDue 时置位")
+    reset = compact(method_body(raid, "internal void DevResetFamilyTrial()"))
+    if "DevResetFamilyTrial" in release_raid or "if (live[i].Member != null && live[i].Member.Alive) Recall(i, live[i]);" not in reset:
+        errors.append("家族测试准备只许在 Dev 收回本趟由百兽志管理的活体")
     in_order(members, [
         "if (member == null || !member.Alive) { downByFamily[m.Family]++;",
         "if (BestiaryRules.FarNow(Biome, d2, FullHealth(c), SameScene(m.Scene, playerScene))) { if (m.FarSince < 0f) m.FarSince = now; } else m.FarSince = -1f;",
@@ -508,7 +538,7 @@ def main():
     for sig in ("private bool RecallOneForCeiling(", "private void RecallUnengaged("):
         if "BestiaryRules.OverflowRecallable(" not in compact(method_body(raid, sig)):
             errors.append("%s 只收 OverflowRecallable 判定能收的（没交手、不当面消失）" % sig)
-    recall_calls = len(re.findall(r"(?<![\w.])Recall\(", raid))
+    recall_calls = len(re.findall(r"(?<![\w.])Recall\(", release_raid))
     if recall_calls != 4:
         errors.append("Recall 只许在 CountMembers / RecallOneForCeiling / RecallUnengaged 三处调用，实际调用 %d 处" % (recall_calls - 1))
 
@@ -520,11 +550,14 @@ def main():
         "if (!ecology.BroodPending) return false;",
         "lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);",
         "if (lastBlock != BestiarySpawnBlock.None) return true;",
-        "if (!ecology.TakeBrood(now, out brood)) return false;",
+        "if (!ecology.TakeBrood(out brood)) return false;",
         "lastSpawnAt = now;",
         "Spawn(brood.Family, PickSource(brood.Family), position, playerScene, Facing(player.transform.position, position), leader, 0, brood);",
         "return true;",
     ], "ContinueBrood（挡法同补手下、一秒一只、记时刻、经同一个 Spawn）", errors)
+    ecology_tick = compact(method_body(sources["BestiaryEcology.cs"], "internal void Tick("))
+    in_order(ecology_tick, ["ExpireBrood(now);", "TickMember(m, hasPlayer, at, now);"],
+             "每秒先释放过期幼体队列，再由现有成员申请新名额", errors)
     brood_spawns = re.findall(r"(?<![\w.])Spawn\(", brood_src)
     if len(brood_spawns) != 1 or "Spawn(" not in (method_body(brood_src, "private bool ContinueBrood(") or ""):
         errors.append("代刷只许在 ContinueBrood 里调一处 Spawn，实际 %d 处" % len(brood_spawns))
@@ -549,14 +582,18 @@ def main():
     if not ev:
         errors.append("缺少 Bestiary/Events/BestiaryRaidEvents.cs（世界事件）")
     for needle, label in (
-        ("context = PickContext(now); TickEvents(player, playerScene, now); if (ContinuePack(player, now)) return;",
-         "TickEvents 每秒在挑环境之后、补手下之前记一次账（冻结时不跑，Freeze 已收掉事件）"),
+        ("context = PickContext(now); TickEvents(player, playerScene, now); "
+         "if (horde && hordeMembers.Count == 0 && ContinueHorde(player, playerScene, now)) return; "
+         "if (ContinuePack(player, now)) return;",
+         "事件先记账，空场兽潮优先于手下、巢穴、代刷和斥候使用一个可用名额"),
         ("if (ContinueBrood(player, playerScene, now)) return; if (ContinueEvents(player, playerScene, now)) return; "
          "if (ContinueMimic(player, playerScene, now)) return; lastBlock = BestiaryRules.CanSpawn(",
          "ContinueEvents 在代刷之后、ContinueMimic 在事件之后，都在普通刷怪之前（一秒最多一只）"),
     ):
         if needle not in raid_tick:
             errors.append("BestiaryRaid.Tick：" + label)
+    if "if (horde && hordeMembers.Count > 0) ContinueHorde(player, playerScene, now); return horde;" not in compact(method_body(ev, "private bool ContinueEvents(")):
+        errors.append("斥候之后只调度已有目标的兽潮，空场不能在同一秒二次尝试")
     for call in ("TickEvents", "ContinueEvents", "FrameEvents", "ForgetEvent", "DisposeEvents", "OnEventCreated", "OnEventSpawned",
                  "RedMoonPick", "AppendSharedFamilies"):
         if len(re.findall(r"\b%s\(" % call, raid)) != 1:
@@ -568,7 +605,7 @@ def main():
         "if (family.Slot != BestiarySlot.Lair && !OnEventCreated(member, family, brood)) return;",
         "member.Preset = clone; clone = null;",
         "ecology.OnSpawned(",
-        "OnEventSpawned(member, familyIndex, created, scene, leader, brood, tag, loot);",
+        "OnEventSpawned(member, familyIndex, created, scene, leader, brood, tag);",
         "if (packSize > 0)",
     ], "Spawn 的事件接点（装身体在入列之前、装不上这只不刷；记账在入列之后）", errors)
     in_order(recall, ["pins.RemoveOn(m.Member.Character);", "ForgetEvent(m.Member);", "go.SetActive(false);"],
@@ -601,8 +638,22 @@ def main():
     horde_body = compact(method_body(ev, "private bool ContinueHorde("))
     if "BestiaryEventRules.HordeBatch(BestiaryRules.RoomOf(aliveCap, census), hordeKilled, hordeMembers.Count," not in horde_body:
         errors.append("兽潮一批的只数按空出来的名额定（HordeBatch(RoomOf(...))），不突破存活上限与性能上限")
-    if len(re.findall(r"(?<![\w.])Recall\(", ev)) != 1 or "Recall(" not in (method_body(ev, "private void EscapeScout(") or ""):
-        errors.append("事件文件里只许斥候逃掉（EscapeScout）一处 Recall")
+    release_room = compact(method_body(ev, "private void YieldRoomForHorde("))
+    in_order(horde, ["if (hordeMembers.Count == 0 && (lastBlock == BestiarySpawnBlock.AliveCap || lastBlock == BestiarySpawnBlock.OfficialActive))",
+                     "YieldRoomForHorde(player.transform.position, playerScene);", "if (lastBlock != BestiarySpawnBlock.None) return true;",
+                     "int generation = hordeCount;", "stillRequested: () => horde && hordeCount == generation"],
+             "兽潮没有成员可打且名额已满才让位，另一次清点才补刷，异步返回仍需同场兽潮", errors)
+    in_order(release_room, ["!AmbientRoomMember(m)", "ecology.Chasing(m)", "!FullHealth(c)", "c.Health.Invincible",
+                           "!BestiaryEventRules.OpensHordeSlot(census, aliveCap, c.gameObject.activeInHierarchy)",
+                           "!BestiaryRules.OverflowRecallable(", "camera.WorldToViewportPoint(", "if (index < 0) return;", "Recall(index, live[index]);"],
+             "兽潮让位保护特殊、正在交手、受伤和镜头里的成员，两个上限必须允许下一批", errors)
+    ambient = compact(method_body(ev, "private bool AmbientRoomMember("))
+    in_order(ambient, ["m.Ecology != ecology", "!BestiaryRules.Regular(families[m.FamilyIndex])", "m.Leader != null",
+                       "BestiaryEcology.IsBrood(m)", "m.Mech.Mounted", "m.Mech.Rider != null", "m.Mech.Loot >= 0",
+                       "!ReferenceEquals(scout, m) && !hunters.Contains(m) && !hordeMembers.Contains(m)"],
+             "腾位覆盖普通、夜行和天气居民，并保护其他在运行的玩法", errors)
+    if len(re.findall(r"(?<![\w.])Recall\(", ev)) != 2 or "Recall(" not in (method_body(ev, "private void EscapeScout(") or ""):
+        errors.append("事件只有斥候逃脱及空兽潮为下一批腾位可直接收回成员")
     for banned in (r"CreateCharacterAsync\(", r"\bDestroy\(", r"dropBoxOnDead", r"\blootUsed\b", r"\binFlight\s*[-+]",
                    r"setActiveByPlayerDistance", r"\bcensus\.\w+\s*[-+]?=(?!=)", r"\baliveCap\s*=(?!=)", r"\bOfficialCeiling\b"):
         if re.search(banned, ev):

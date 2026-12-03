@@ -769,7 +769,13 @@ namespace BossRush
 
                 spawnRuntime.EnsureModeEFSpawnPoolsReady("ModeF.RespawnModeFBoss");
                 profiler.Mark("EnsureSpawnPools");
-                Vector3 spawnPos = FindSpawnPointAwayFromPlayer(50f);
+                Vector3 spawnPos;
+                if (!TryFindModeFRespawnPosition(out spawnPos))
+                {
+                    profiler.Complete("deferred: no reachable spawn point");
+                    CompleteModeFBossRespawnAttempt(false, true);
+                    return;
+                }
                 profiler.Mark("ResolveSpawnPoint");
                 EnemyPresetInfo preset = GetRandomModeFRespawnBossPreset();
                 if (preset == null)
@@ -933,6 +939,17 @@ namespace BossRush
             }
         }
 
+        private bool TryFindModeFRespawnPosition(out Vector3 resolved)
+        {
+            resolved = Vector3.zero;
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null) return false;
+            Vector3[] points = spawnPreparation.GetModeEFlattenedSpawnPoints();
+            const float minDistance = 50f;
+            Vector3? preferred = points.Length > 0 ? (Vector3?)FindSpawnPointAwayFromPlayer(minDistance) : null;
+            return SpawnPositionHelper.TryFindReachableCombatPoint(preferred, player.transform.position, points, out resolved, minDistance);
+        }
+
         private EnemyPresetInfo GetRandomModeFRespawnBossPreset()
         {
             spawnRuntime.EnsureModeEFSpawnPoolsReady("ModeF.GetRandomModeFRespawnBossPreset");
@@ -979,6 +996,41 @@ namespace BossRush
             return modeFRespawnBossPresetScratch[UnityEngine.Random.Range(0, modeFRespawnBossPresetScratch.Count)];
         }
 
+        private int modeFHiddenBossId;
+
+        private void RecoverHiddenModeFBoss(CharacterMainControl candidate)
+        {
+            // 整场连续两次没有活动的敌人才唤醒一只，避免打断场景交接和配装。
+            int id = candidate != null ? candidate.GetInstanceID() : 0;
+            if (id == 0 || id != modeFHiddenBossId)
+            {
+                modeFHiddenBossId = id;
+                return;
+            }
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null) return;
+            Vector3 position;
+            Vector3? relocation = null;
+            if (!SpawnPositionHelper.TryResolveReachableFrom(candidate.transform.position, player.transform.position,
+                2f, SpawnPositionHelper.DefaultLiftOffset, out position))
+            {
+                if (!TryFindModeFRespawnPosition(out position)) return;
+                relocation = position;
+            }
+            if (SpawnedEnemyActivationHelper.TryRestoreInactiveEnemy(candidate, relocation)) modeFHiddenBossId = 0;
+        }
+
+        private void EnsureModeFEncounterPopulation()
+        {
+            // 整个首批都失败时没有死亡事件可触发补位。只恢复一个名额，等现有队列完成。
+            if (modeFActive && modeFState.ActiveBosses.Count == 0 &&
+                modeFPendingRespawnCount == 0 && modeFRespawnInFlightCount == 0 &&
+                spawnRuntime.SpawnResolved >= spawnRuntime.TotalSpawnExpected)
+            {
+                modeFPendingRespawnCount = 1;
+            }
+        }
+
         private void ModeFBossIntegrityCheck()
         {
             try
@@ -988,6 +1040,8 @@ namespace BossRush
                     return;
                 }
 
+                CharacterMainControl inactiveBoss = null;
+                bool hasActiveBoss = false;
                 for (int i = modeFState.ActiveBosses.Count - 1; i >= 0; i--)
                 {
                     CharacterMainControl boss = modeFState.ActiveBosses[i];
@@ -1028,9 +1082,13 @@ namespace BossRush
                             }
                         }
                     }
+                    else if (boss.gameObject.activeInHierarchy) hasActiveBoss = true;
+                    else inactiveBoss = boss;
                 }
 
+                RecoverHiddenModeFBoss(hasActiveBoss ? null : inactiveBoss);
                 RefreshModeFBountyLeaderIfDirty();
+                EnsureModeFEncounterPopulation();
                 TryFulfillModeFPendingRespawns();
             }
             catch (Exception e)

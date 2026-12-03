@@ -78,7 +78,9 @@ namespace BossRush
                         return;
                     case BestiaryFxStyle.Fire:
                         ArenaTrialsFx.Impact(at, ArenaTrialsFx.EmberDeep, r, 16, HazeColor(style));
-                        Play(ground + Vector3.up * 0.2f, Rising(ArenaTrialsFx.Ember, 14, r * 0.6f));
+                        BossRushFxBurst embers = Rising(ArenaTrialsFx.Ember, 14, r * 0.6f);
+                        BestiaryFxAtlas.Use(ref embers, BestiaryFxTex.Ash2x2);
+                        Play(ground + Vector3.up * 0.2f, embers);
                         ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxEmberFlare, at);
                         return;
                     case BestiaryFxStyle.Flare:
@@ -282,6 +284,12 @@ namespace BossRush
         /// </summary>
         internal static void Blink(Vector3 from, Vector3 to, BestiaryFxStyle style)
         {
+            BlinkWithDeparture(from, to, style);
+        }
+
+        internal static ParticleSystem BlinkWithDeparture(Vector3 from, Vector3 to, BestiaryFxStyle style)
+        {
+            ParticleSystem departure = null;
             try
             {
                 Color glow = Glow(style);
@@ -297,7 +305,7 @@ namespace BossRush
                 bits.SpeedMin = 2.5f;
                 bits.SpeedMax = 4.5f;
                 bits.ShapeRadius = 0.4f;
-                Play(from + Vector3.up * 0.8f, bits);
+                departure = TryPlayBurst(from + Vector3.up * 0.8f, bits);
 
                 BossRushFxBurst gather = BossRushFxKit.Dust(haze, 10);
                 gather.ShellOnly = true;
@@ -320,6 +328,7 @@ namespace BossRush
             {
                 Warn("闪现", e);
             }
+            return departure;
         }
 
         /// <summary>偷粮鸭撒一地谷粒：从腰间往外抛出一把麦粒（会转、落地前淡掉）、一缕谷糠尘、一声沙沙。</summary>
@@ -549,6 +558,7 @@ namespace BossRush
                 puff.LifeMin = 0.5f;
                 puff.LifeMax = 0.8f;
                 puff.ShapeRadius = 0.15f;
+                BestiaryFxAtlas.Use(ref puff, Earthy(style) ? BestiaryFxTex.DustCloud : BestiaryFxTex.MistPuff);
                 Play(at, puff);
             }
             catch (Exception e)

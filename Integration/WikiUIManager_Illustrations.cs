@@ -20,8 +20,8 @@ namespace BossRush
         private const float CardGap = 10f;
         private const float MinTextHeight = 64f;
 
-        private static readonly Color CardPaperFill = new Color(0.845f, 0.785f, 0.678f, 0.96f);
-        private static readonly Color CardMatFill = new Color(0.925f, 0.885f, 0.805f, 0.96f);
+        private static readonly Color CardPaperFill = new Color(0.985f, 0.955f, 0.895f, 1f);
+        private static readonly Color CardMatFill = new Color(0.940f, 0.890f, 0.800f, 0.96f);
         private static readonly Color LightboxBackdropColor = new Color(0.02f, 0.015f, 0.012f, 0.84f);
 
         private RectTransform leftIllustrationHost = null;
@@ -657,7 +657,7 @@ namespace BossRush
             matImg.pixelsPerUnitMultiplier = 1.6f;
             matImg.color = CardMatFill;
             matImg.raycastTarget = false;
-            BossRushInkSkin.AddInkFrame(matImg, Fade(BossRushInkColors.Gold, 0.65f), 2.5f);
+            BossRushInkSkin.AddInkFrame(matImg, Fade(BossRushUIColors.Accent, 0.65f), 2.5f);
 
             GameObject imgObj = ZombieModeUIHelper.CreateRect("LightboxSprite", matObj.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(880f, 516f));
@@ -667,7 +667,7 @@ namespace BossRush
             lightboxImage.raycastTarget = false;
 
             lightboxCaption = ZombieModeUIHelper.CreateText("LightboxCaption", panelObj.transform, string.Empty, 18f,
-                new Vector2(0f, -248f), new Vector2(880f, 44f), TextAlignmentOptions.Center, BossRushInkColors.Paper);
+                new Vector2(0f, -248f), new Vector2(880f, 44f), TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
             BossRushUI.ApplyGameFont(lightboxCaption);
             lightboxCaption.fontStyle = FontStyles.Bold;
             lightboxCaption.enableWordWrapping = true;
@@ -675,7 +675,7 @@ namespace BossRush
             lightboxCaption.raycastTarget = false;
 
             lightboxCounter = ZombieModeUIHelper.CreateText("LightboxCounter", panelObj.transform, string.Empty, 14f,
-                new Vector2(-120f, -314f), new Vector2(120f, 34f), TextAlignmentOptions.Center, BossRushInkColors.GoldSoft);
+                new Vector2(-120f, -314f), new Vector2(120f, 34f), TextAlignmentOptions.Center, BossRushUIColors.Stroke);
             BossRushUI.ApplyGameFont(lightboxCounter);
             lightboxCounter.raycastTarget = false;
 
@@ -692,7 +692,7 @@ namespace BossRush
         {
             Button btn = ZombieModeUIHelper.CreateButton(name, lightboxPanel, text,
                 new Vector2(0.5f, 0.5f), pos, size,
-                BossRushInkColors.SurfaceRaised, 17f, size, () => { if (onClick != null) onClick(); }, true);
+                BossRushUIColors.SurfaceRaised, 17f, size, () => { if (onClick != null) onClick(); }, true);
             DisableUnityNavigation(btn);
             BossRushInkSkin.StyleInkButton(btn, role);
             return btn;

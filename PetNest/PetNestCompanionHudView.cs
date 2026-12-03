@@ -14,7 +14,7 @@
 //
 // 2026-09-23 审美审查 UA-01：两行裸字浮在世界画面上、血量只有「血量 72%」、4Hz 跳数，
 // 还和随机事件徽章重叠。现在是一张卡：左侧立绘、名字、血条（按血量分三档颜色、平滑过渡）、
-// 「Lv · 战痕」一行；左对齐排在随机事件徽章正下方，与徽章同左缘。
+// 「Lv · 行动方式」一行；左对齐排在随机事件徽章正下方，与徽章同左缘。
 // 血条的平滑由独立的 PetNestHudBarSmoother 做（只改 fillAmount，到位就停），不动 Update 的节流早返结构。
 // ============================================================================
 
@@ -30,22 +30,21 @@ namespace BossRush
     {
         internal bool Visible;
         internal float HealthRatio;
-        internal int ScarCount;
         internal int Level;
         internal int Exp;
         internal int Behaviour;
-        internal bool Downed;
+        /// <summary>被打趴后歇着还剩几秒；0 = 没在歇。</summary>
+        internal int RestSeconds;
         internal bool Chinese;
 
         internal bool SameAs(PetNestHudModel other)
         {
             return Visible == other.Visible
                 && Mathf.Approximately(HealthRatio, other.HealthRatio)
-                && ScarCount == other.ScarCount
                 && Level == other.Level
                 && Exp == other.Exp
                 && Behaviour == other.Behaviour
-                && Downed == other.Downed
+                && RestSeconds == other.RestSeconds
                 && Chinese == other.Chinese;
         }
     }
@@ -140,7 +139,7 @@ namespace BossRush
             // 卡片底板（Card 档 + 描边 + 投影）：亮场景里字不再裸浮在世界上。左侧色条是这只崽的身份色。
             _panel = BossRushUI.CreateCard(
                 "Panel", _canvas.transform, Vector2.zero, new Vector2(PanelWidth, PanelHeight),
-                BossRushUIColors.Surface, BossRushUIColors.Accent, true);
+                BossRushHudColors.Surface, BossRushHudColors.Accent, true);
             RectTransform panelRect = _panel.GetComponent<RectTransform>();
             panelRect.anchorMin = new Vector2(0f, 1f);
             panelRect.anchorMax = new Vector2(0f, 1f);
@@ -162,7 +161,7 @@ namespace BossRush
                 "Portrait", _panel.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(_portraitX, 0f), new Vector2(PortraitSize, PortraitSize), new Vector2(0f, 0.5f));
             Image frameImage = _portraitFrame.AddComponent<Image>();
-            frameImage.color = BossRushUIColors.SurfaceRaised;
+            frameImage.color = BossRushHudColors.SurfaceRaised;
             frameImage.raycastTarget = false;
             BossRushUI.ApplyFramedPanelSkin(frameImage, 6, BossRushUISkinPart.Button);
             GameObject clip = ZombieModeUIHelper.CreateRect(
@@ -176,12 +175,12 @@ namespace BossRush
             _portrait.raycastTarget = false;
             _portraitFrame.SetActive(false);
 
-            // 名字 17（常驻 HUD 正文 15–18）、「Lv · 战痕」14；单行框高 ≥ 字号×1.45+4
+            // 名字 17（常驻 HUD 正文 15–18）、状态行 14；单行框高 ≥ 字号×1.45+4
             _nameText = ZombieModeUIHelper.CreateText(
                 "Name", _panel.transform, string.Empty, 17f,
                 new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(0f, -7f), new Vector2(200f, 30f),
-                TextAlignmentOptions.Left, BossRushUIColors.TextPrimary);
+                TextAlignmentOptions.Left, BossRushHudColors.TextPrimary);
             _nameText.rectTransform.pivot = new Vector2(0f, 1f);
             BossRushUI.ApplyGameFont(_nameText);
 
@@ -193,7 +192,7 @@ namespace BossRush
             trackImage.sprite = BossRushInkSkin.GetSurfaceSprite();
             trackImage.type = Image.Type.Sliced;
             trackImage.pixelsPerUnitMultiplier = 2f;
-            trackImage.color = BossRushUIColors.Divider;
+            trackImage.color = BossRushHudColors.Divider;
             trackImage.raycastTarget = false;
             GameObject fill = ZombieModeUIHelper.CreateRect(
                 "HpFill", track.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Vector2(0f, 0.5f));
@@ -203,7 +202,7 @@ namespace BossRush
             _barFill.fillMethod = Image.FillMethod.Horizontal;
             _barFill.fillOrigin = (int)Image.OriginHorizontal.Left;
             _barFill.fillAmount = 1f;
-            _barFill.color = BossRushUIColors.SuccessText;
+            _barFill.color = BossRushHudColors.SuccessText;
             _barFill.raycastTarget = false;
             _barSmoother = fill.AddComponent<PetNestHudBarSmoother>();
 
@@ -215,7 +214,7 @@ namespace BossRush
             expTrackImage.sprite = BossRushInkSkin.GetSurfaceSprite();
             expTrackImage.type = Image.Type.Sliced;
             expTrackImage.pixelsPerUnitMultiplier = 2f;
-            expTrackImage.color = BossRushUIColors.Divider;
+            expTrackImage.color = BossRushHudColors.Divider;
             expTrackImage.raycastTarget = false;
             GameObject expFill = ZombieModeUIHelper.CreateRect(
                 "ExpFill", expTrack.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Vector2(0f, 0.5f));
@@ -226,7 +225,7 @@ namespace BossRush
             _expFill.fillMethod = Image.FillMethod.Horizontal;
             _expFill.fillOrigin = (int)Image.OriginHorizontal.Left;
             _expFill.fillAmount = 0f;
-            _expFill.color = BossRushUIColors.Accent;
+            _expFill.color = BossRushHudColors.Accent;
             _expFill.raycastTarget = false;
             _expSmoother = expFill.AddComponent<PetNestHudBarSmoother>();
             _expSmoother.SetTarget(0f);
@@ -235,7 +234,7 @@ namespace BossRush
                 "Status", _panel.transform, string.Empty, 14f,
                 new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(0f, -54f), new Vector2(200f, 24f),
-                TextAlignmentOptions.Left, BossRushUIColors.TextSecondary);
+                TextAlignmentOptions.Left, BossRushHudColors.TextSecondary);
             _statusText.rectTransform.pivot = new Vector2(0f, 1f);
             BossRushUI.ApplyGameFont(_statusText);
             // 状态行加了经验与行动方式，英文最长一档会超出 206 宽：自动缩到 11 号，不让 TMP 省略号把整行吞掉
@@ -314,11 +313,11 @@ namespace BossRush
                     PetNestCompanionRuntime.ActiveCompanionPetId);
                 if (pet != null)
                 {
-                    model.ScarCount = (pet.scars != null ? pet.scars.Count : 0) + pet.mergedOldScarCount;
                     model.Level = pet.level;
                     model.Exp = pet.exp;
                     model.Behaviour = pet.behaviour;
-                    model.Downed = pet.state == (int)PetNestPetState.Downed;
+                    PetNestCompanionAgent agent = PetNestCompanionRuntime.CompanionAgent;
+                    model.RestSeconds = agent != null ? agent.RestSecondsLeft : 0;
                 }
             }
             catch (Exception)
@@ -349,7 +348,7 @@ namespace BossRush
                     PetNestPetRecord pet = PetNestService.TryGetPet(petId);
                     if (_nameText != null)
                     {
-                        _nameText.text = pet != null ? PetNestService.GetDecoratedPetName(pet) : string.Empty;
+                        _nameText.text = pet != null ? PetNestService.GetDecoratedPetName(pet, onHud: true) : string.Empty;
                     }
                     if (petChanged) ApplyIdentity(pet);
                 }
@@ -361,7 +360,7 @@ namespace BossRush
                 if (_statusText != null)
                 {
                     _statusText.text = BuildStatusText(model);
-                    _statusText.color = model.Downed ? BossRushUIColors.DangerText : BossRushUIColors.TextSecondary;
+                    _statusText.color = model.RestSeconds > 0 ? BossRushHudColors.WarningText : BossRushHudColors.TextSecondary;
                 }
             }
             catch (Exception)
@@ -374,7 +373,7 @@ namespace BossRush
         {
             if (_expFill == null || _expSmoother == null) return;
             bool adult = model.Level >= PetNestTuning.PetMaxLevel;
-            _expFill.color = adult ? BossRushUIColors.Success : BossRushUIColors.Accent;
+            _expFill.color = adult ? BossRushHudColors.Success : BossRushHudColors.Accent;
             float ratio = adult ? 1f : Mathf.Clamp01(model.Exp / (float)Mathf.Max(1, PetNestTuning.PetExpPerLevel));
             _expSmoother.SetTarget(ratio);
         }
@@ -425,16 +424,16 @@ namespace BossRush
             LayoutText(portrait != null);
 
             if (_rail == null) return;
-            Color identity = BossRushUIColors.Accent;
+            Color identity = BossRushHudColors.Accent;
             if (pet != null && pet.shiny)
             {
-                identity = BossRushUIColors.RarityLegendary;
+                identity = BossRushHudColors.RarityLegendary;
             }
             else if (pet != null)
             {
                 PetNestChromaColor a = PetNestChroma.Find(pet.chromaA);
                 int r, g, b;
-                if (a != null && PetNestChroma.HasChroma(pet) && PetNestChroma.TryParseHex(a.TextHex, out r, out g, out b))
+                if (a != null && PetNestChroma.HasChroma(pet) && PetNestChroma.TryParseHex(a.HudHex, out r, out g, out b))
                 {
                     identity = new Color(r / 255f, g / 255f, b / 255f, 1f);
                 }
@@ -444,38 +443,37 @@ namespace BossRush
 
         /// <summary>
         /// 血条：目标值交给平滑组件（MoveTowards，unscaled，暂停时不动），颜色按三档只在跨档时改：
-        /// &gt;50% SuccessText、25–50% WarningText、&lt;25% 或重伤 DangerText。
+        /// &gt;50% SuccessText、25–50% WarningText、&lt;25% DangerText；歇着时改显示还要歇多久。
         /// </summary>
         private void ApplyHealthBar(PetNestHudModel model)
         {
             if (_barFill == null) return;
-            float ratio = model.Downed ? 0f : Mathf.Clamp01(model.HealthRatio);
+            bool resting = model.RestSeconds > 0;
+            float ratio = resting
+                ? Mathf.Clamp01(1f - model.RestSeconds / PetNestTuning.CompanionRestSeconds)
+                : Mathf.Clamp01(model.HealthRatio);
             if (_barSmoother != null) _barSmoother.SetTarget(ratio);
             else _barFill.fillAmount = ratio;
 
-            int tier = model.Downed || ratio < 0.25f ? 2 : (ratio <= 0.5f ? 1 : 0);
+            int tier = resting ? 1 : (ratio < 0.25f ? 2 : (ratio <= 0.5f ? 1 : 0));
             if (tier == _barTier) return;
             _barTier = tier;
-            _barFill.color = tier == 0 ? BossRushUIColors.SuccessText
-                : (tier == 1 ? BossRushUIColors.WarningText : BossRushUIColors.DangerText);
+            _barFill.color = tier == 0 ? BossRushHudColors.SuccessText
+                : (tier == 1 ? BossRushHudColors.WarningText : BossRushHudColors.DangerText);
         }
 
         private static string BuildStatusText(PetNestHudModel model)
         {
-            if (model.Downed)
+            if (model.RestSeconds > 0)
             {
-                return L10n.T("重伤退场", "Carried off");
+                return L10n.T("歇一会儿 · " + model.RestSeconds + " 秒", "Catching its breath · " + model.RestSeconds + "s");
             }
-            // 血量交给血条，文字只留等级与战痕（UA-01：「血量 72%」4Hz 跳数读起来吃力）。
+            // 血量交给血条，文字只留等级（UA-01：「血量 72%」4Hz 跳数读起来吃力）。
             // 等级摆在最前：养成的回报现在真的作用在属性上，局内得看得见它长到几级了
             // 经验进度与行动方式（2026-10-12）：带出去打一架长了多少、它现在会不会主动开打，都要看得见
-            // 经验进度交给血条下的经验条（审查 F-3），文字只留等级、行动方式与战痕
+            // 经验进度交给血条下的经验条（审查 F-3），文字只留等级与行动方式
             string text = "Lv" + model.Level;
             text += " · " + PetNestCareService.Describe((PetNestBehaviour)Mathf.Clamp(model.Behaviour, 0, 2));
-            if (model.ScarCount > 0)
-            {
-                text += " · " + L10n.T("战痕", "Scars") + " " + model.ScarCount;
-            }
             return text;
         }
 

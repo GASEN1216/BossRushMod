@@ -208,6 +208,10 @@ internal static partial class Program
         Check(BestiaryConsumableRules.ClampFall(false, -2.51f, out v), "2.51 压");
         Check(!BestiaryConsumableRules.ClampFall(false, 5f, out v) && v == 5f, "起跳不压");
         Check(!BestiaryConsumableRules.ClampFall(true, -9f, out v) && v == -9f, "地面上不压");
+        Check(BestiaryConsumableRules.DevPumiceProof(0f, 0f, 0, 0.6f) == "no_treatment_fall_observed", "无浮石粉离地样本不能通过");
+        Check(BestiaryConsumableRules.DevPumiceProof(2.5f, 20f, 0, 0.6f) == "pumice_clamp_not_observed", "未走浮石粉实际限速不能通过");
+        Check(BestiaryConsumableRules.DevPumiceProof(3.11f, 20f, 1, 0.6f) == "fall_not_slowed", "有实际限速但峰值超阈仍失败");
+        Check(BestiaryConsumableRules.DevPumiceProof(2.5f, 20f, 1, 0.6f) == null, "有离地样本和实际限速且达阈值通过");
     }
 
     private static void ConsumableInsulationHalves()

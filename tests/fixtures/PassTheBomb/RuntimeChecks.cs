@@ -22,6 +22,8 @@ internal static class RuntimeChecks
         character.Team = team;
         character.Health = go.AddComponent<Health>();
         character.Health.Character = character;
+        character.mainDamageReceiver = go.AddComponent<DamageReceiver>();
+        character.mainDamageReceiver.health = character.Health;
         return character;
     }
 
@@ -242,6 +244,22 @@ internal static class RuntimeChecks
 
         Fresh(); Arm(); player.Health.DirectHit(enemyA, 1f); Tick(15f);
         Check(player.Health.Hits.Count == 1 && player.Health.Hits[0].damageValue == 40f, "player carrying bomb receives player base damage even without overlap hit");
+
+        foreach (float scale in new[] { 0.28f, 1f })
+        {
+            Fresh(); Arm();
+            enemyA.mainDamageReceiver.Scale = scale;
+            var core = Receiver(enemyB.Health, new Vector3(2, 0, 0));
+            core.GetComponent<DamageReceiver>().Scale = scale;
+            var driver = Receiver(player.Health, new Vector3());
+            driver.GetComponent<DamageReceiver>().Protected = true;
+            Physics.Hits = new[] { core, core, driver, driver };
+            Tick(15f);
+            Check(enemyA.Health.Hits.Count == 1 && Math.Abs(enemyA.Health.Hits[0].damageValue - 160 * scale) < .001f &&
+                enemyB.Health.Hits.Count == 1 && Math.Abs(enemyB.Health.Hits[0].damageValue - 160 * scale) < .001f &&
+                core.GetComponent<DamageReceiver>().Calls == 1 && driver.GetComponent<DamageReceiver>().Calls == 1 &&
+                player.Health.Hits.Count == 0, "holder and splash respect petals, protected driver and per-health deduplication");
+        }
 
         Fresh(); Arm();
         enemyA.Health.OnReceive = info => SceneLoader.Begin();

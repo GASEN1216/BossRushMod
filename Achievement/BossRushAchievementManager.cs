@@ -237,9 +237,11 @@ namespace BossRush
                 "孵出一只异色幼崽", "Hatch a shiny hatchling",
                 AchievementCategory.Taming, 300000, 4);
 
-            Register("petnest_memorial", "碑上有名", "A Name on the Stone",
-                "在阵亡纪念碑上刻下第一个名字", "Carve the first name into the memorial",
-                AchievementCategory.Taming, 120000, 2, true);
+            // id 沿用旧名：已解锁的玩家不受影响。旧图标是墓碑，先借用第一次孵化的图标。
+            Register("petnest_memorial", "自己会回家", "Finds Its Way Home",
+                "让崽自己出门一趟，平安回来", "Send a hatchling out on its own and have it come home",
+                AchievementCategory.Taming, 120000, 2);
+            allAchievements["petnest_memorial"].iconFile = "petnest_first_hatch.png";
 
             // ========== 图鉴成就（鸭皇图鉴）==========
             // 现金数额必须与 Integration/Codex/CodexTuning.cs 的 MilestoneCash* 台账一致。

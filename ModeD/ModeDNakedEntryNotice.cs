@@ -81,7 +81,7 @@ namespace BossRush
                 case NakedEntryBlockKind.DogBackpack:
                     cn = "狗子背包里还有「" + item + "」"; en = "Your dog's pack still holds \"" + item + "\""; break;
                 case NakedEntryBlockKind.PetNestBackpack:
-                    cn = "出战的遗种崽背包里有东西"; en = "Your deployed pet's pack has items"; break;
+                    cn = "跟着你的崽背包里有东西"; en = "Your hatchling's backpack has items"; break;
                 default:
                     return bloodHunt
                         ? L10n.T("狗子背包还在读取，稍等一下再出发才能进入血猎追击", "Your dog's pack is still loading. Wait a moment before departing to enter Blood Hunt")
@@ -103,8 +103,8 @@ namespace BossRush
                     return L10n.T("狗子背包里还有「" + item + "」，这次不会进入白手起家（只有船票可以留着）",
                         "Your dog's pack still holds \"" + item + "\", so this run won't be From Scratch (only the ticket may stay)");
                 case NakedEntryBlockKind.PetNestBackpack:
-                    return L10n.T("出战的遗种崽背包里有东西，这次不会进入白手起家；先清空它的背包",
-                        "Your deployed pet's pack has items, so this run won't be From Scratch. Empty its pack first");
+                    return L10n.T("跟着你的崽背包里有东西，这次不会进入白手起家；先清空它的背包",
+                        "Your hatchling's backpack has items, so this run won't be From Scratch. Empty it first");
                 case NakedEntryBlockKind.AccessorySlot:
                     return L10n.T("身上还戴着「" + item + "」，这次不会进入白手起家（面罩、耳机、图腾也要摘掉）",
                         "You're still wearing \"" + item + "\", so this run won't be From Scratch (take off masks, headsets and totems too)");

@@ -112,6 +112,29 @@ namespace BossRush
             return horizontalDistSqr > enrageRadius * enrageRadius;
         }
 
+        /// <summary>岸上落点的候选数（RiseCandidate 的 k 取 0 到 RiseTries − 1）。</summary>
+        internal const int RiseTries = 12;
+        /// <summary>岸上落点离主角至少这么远（米，水平）：不刷在主角脚边。</summary>
+        internal const float RiseMinFromPlayer = 4f;
+
+        /// <summary>
+        /// 钓出来的东西（冠军之影、赤月夜家族）落在岸上的第 k 个候选：从落钩点朝主角方向 4 / 6 / 8 m、左右错开 0、−2.5、+5、−7.5 m。
+        /// 高度取主角脚下（py），不取落钩点：落钩点在水面上，农场镇 FishingPoint_7 的水面比岸低约 3.5 m（离线解关卡：
+        /// TargetPoint y=−1.97、Interact y=1.49），按水面高度去吸导航面会超出 2 m 高差、全部落空（2026-12-01 实机
+        /// no_ground_by_the_water / failed:RedMoon）。
+        /// </summary>
+        internal static void RiseCandidate(float bx, float bz, float px, float py, float pz, int k, out float x, out float y, out float z)
+        {
+            float tx = px - bx, tz = pz - bz;
+            float d = (float)System.Math.Sqrt(tx * tx + tz * tz);
+            float dx = d > 0.1f ? tx / d : 0f, dz = d > 0.1f ? tz / d : 1f;
+            float along = 4f + (k % 3) * 2f;
+            float lateral = ((k / 3) % 2 == 0 ? 1f : -1f) * (k / 3) * 2.5f;
+            x = bx + dx * along - dz * lateral;
+            y = py;
+            z = bz + dz * along + dx * lateral;
+        }
+
         /// <summary>认钓点：子场景名对、离 FishingPoint_7 的坐标在 FarmSpotTolerance 米内（水平）。</summary>
         internal static bool IsFarmSpot(string sceneName, float x, float z)
         {

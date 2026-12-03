@@ -314,7 +314,7 @@ namespace BossRush
             return result;
         }
 
-        private static bool IsFallbackShell(Item item)
+        internal static bool IsFallbackShell(Item item)
         {
             return item != null && item.name == FallbackNamePrefix + item.TypeID;
         }

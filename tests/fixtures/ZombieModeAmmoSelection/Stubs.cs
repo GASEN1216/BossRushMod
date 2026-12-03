@@ -109,9 +109,22 @@ namespace ItemStatsSystem
     }
 }
 
-public static class ItemUtilities
+public sealed class CharacterMainControl
 {
-    public static void SendToPlayer(ItemStatsSystem.Item item, bool dontMerge = false, bool sendToStorage = true) { ItemStatsSystem.Table.Sent.Add(item); }
+    public static CharacterMainControl Main = new CharacterMainControl();
+}
+
+internal static class SkyIslandInventoryTransaction
+{
+    internal static int FailAfter = int.MaxValue;
+    internal static bool TryDeliver(ItemStatsSystem.Item item, CharacterMainControl player)
+    {
+        if (player == null || ItemStatsSystem.Table.Sent.Count >= FailAfter) return false;
+        ItemStatsSystem.Table.Sent.Add(item);
+        return true;
+    }
+
+    internal static void DestroyUnowned(ItemStatsSystem.Item item) { }
 }
 
 namespace BossRush

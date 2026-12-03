@@ -64,13 +64,29 @@ namespace BossRush
             NoticeCrownwormCaught, "捧起了一条{0}。", "You scooped up a {0}.",
         };
 
+        internal static string StormNameKey(BestiaryFamily family)
+        {
+            return family.NameKey + BestiaryLedgerRules.StormSuffix;
+        }
+
+        internal static string StormName(BestiaryFamily family)
+        {
+            return family.Slot == BestiarySlot.Lair
+                ? L10n.T("岚化 · " + family.NameCN, "Storm-warped " + family.NameEN)
+                : L10n.T("岚染 · " + family.NameCN, "Storm-touched " + family.NameEN);
+        }
+
         internal static void Inject()
         {
             try
             {
                 BestiaryCatalogData catalog = BestiaryData.Catalog;
                 foreach (BestiaryFamily family in catalog.Families)
+                {
                     LocalizationHelper.InjectLocalization(family.NameKey, L10n.T(family.NameCN, family.NameEN));
+                    if (family.Slot != BestiarySlot.Event)
+                        LocalizationHelper.InjectLocalization(StormNameKey(family), StormName(family));
+                }
                 // 小动物与冠菌蚓的名字（P9，图鉴「小动物」栏）：同样写在数据表里。
                 foreach (BestiaryCritter critter in catalog.Critters)
                     LocalizationHelper.InjectLocalization(critter.NameKey, L10n.T(critter.NameCN, critter.NameEN));
@@ -78,6 +94,15 @@ namespace BossRush
                     LocalizationHelper.InjectLocalization(Texts[i], L10n.T(Texts[i + 1], Texts[i + 2]));
                 // 物品 225 件的名字与说明（P3）：文本在 Integration/Bestiary/BestiaryItemCatalogText.cs，键 BossRush_Bestiary_<物品键> 与 _Desc。
                 BestiaryItems.InjectLocalization();
+                // 官方已存在的血条只在首次绑定时读取名字；重新请求只更新偏移。
+                var module = BestiaryRuntimeModule.Current;
+                if (module != null && module.Raid != null)
+                    foreach (var bar in UnityEngine.Object.FindObjectsOfType<Duckov.UI.HealthBar>())
+                    {
+                        CharacterMainControl actor = bar.target == null ? null : bar.target.TryGetCharacter();
+                        if (actor != null && actor.GetComponent<BestiaryMember>() != null)
+                            bar.SendMessage("RefreshCharacterIcon", UnityEngine.SendMessageOptions.DontRequireReceiver);
+                    }
             }
             catch (Exception e)
             {

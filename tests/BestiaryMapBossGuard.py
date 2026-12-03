@@ -324,10 +324,12 @@ def main():
         errors.append("F 遭遇 Frame 第一句要 O(1) 早返（没在找点时一次 bool 与一次时间比较，§4.12）")
     tick = compact(method_body(driver, "internal void Tick(BestiaryRuntimeModule module, BestiaryRaid raid, CharacterMainControl player)"))
     in_order(tick, [
-        "if (consumed || spawning || module == null || raid == null || player == null || !module.OfficialRaidNow()) return;",
+        "if (consumed || module == null || raid == null || player == null || !module.OfficialRaidNow()) return;",
         "if (!BossEncounterPlacement.TryGetSiteScene(site, out scene)) return;",
         "home = BossEncounterRules.RollHome(site, Roll());",
         "present = BossEncounterRules.Present(site, home, StormSurgeState.AfterFlip, raid.AtNightNow, save != null && save.DescendantSlainInMap, ForceHome);",
+        "if (!present) { if (wasPresent) { generation++; spawning = pinned = false; BossEncounterPins.Clear(site.BossId); } return; }",
+        "if (spawning) return;",
         "if (!pinned || !BossEncounterPins.Has(site.BossId))",
         "pinned = BossEncounterPins.Home(",
         "armed = true;",

@@ -42,6 +42,13 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - **2%** of each kind are golden and also drop **Golden Fluff** (worth 8,000, sell only).
 - No banners for critters; they go in the critter row of the Bestiary tab.
 
+### What they carry
+
+- Many families carry what their name says: Tally Ducks swing crowbars, Leaky Sparkies stun batons, Paddy Ducks shovels, Switchmen car wrenches, Rain Drifters baseball bats, Corpse Gaffers worn fishing rods.
+- Ranchers carry the MP-155, Snowball Ducks the Snowball Gun, Sniper Team Leads the Mosin-Nagant.
+- Slingshot Brats carry slingshots, and a hit slows you down. Night-Watch Farmers carry pitchforks, Signalmen and Track Captains flare guns, Sluice Bosses harpoon guns, Containment Captains injector guns.
+- Their regional weapons, slingshots and snowball guns never end up in the loot box, so craft your own regional weapon. Other vanilla weapons drop as usual.
+
 ### Drops
 
 - Common families: 1 common material, **60%**.
@@ -49,6 +56,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - Rare families: 1 rare material, guaranteed.
 - Elite leaders: 2 common + 1 seasonal, guaranteed.
 - Lair lords: 2 lair cores + lair blueprint (see above).
+- Slingshot Brats have an **8%** chance to also drop a **Slingshot** with 12 Wooden Arrows. It fires one shot at a time and loads Wooden Arrows; half the time a hit slows the target.
 - Headshot kills drop 1 extra (common and seasonal materials only). Anything split off, summoned or hatched drops nothing.
 - Creatures killed by other creatures still drop loot, so go pick it up; kill counts only include your own kills.
 

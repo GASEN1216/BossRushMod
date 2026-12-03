@@ -620,36 +620,19 @@ namespace BossRush
                     return false;
                 }
 
-                Item ammoItem = ItemAssetsCollection.InstantiateSync(chosenTypeId);
-                if (ammoItem == null)
-                {
-                    return false;
-                }
+                if (totalCount <= 0) return false;
+                CharacterMainControl player = CharacterMainControl.Main;
+                if (player == null) return false;
+                int granted = GiveAmmoStack(chosenTypeId, totalCount, player);
+                if (granted <= 0) return false;
 
-                // 官方 StackCount 会夹到 MaxStackCount：普通子弹给一整组，火箭弹这类不堆叠 / 小堆叠的重弹药只剩一两发。
-                // 不堆叠的物品设数量会报官方错误日志，只给可堆叠的设。
-                if (ammoItem.Stackable)
-                {
-                    try { ammoItem.StackCount = totalCount; } catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] ammoItem.StackCount 设置失败: " + e.Message); }
-                }
-                int granted = ammoItem.StackCount;
-                ItemUtilities.SendToPlayer(ammoItem, true, true);
-
+                // 重弹药的单堆容量很小，已交付的弹量要计入本次购买，即使后续补堆失败。
                 int minimumRounds = Mathf.Min(totalCount, ZombieModeTuning.HeavyAmmoMinimumRounds);
-                for (int guard = 0; granted < minimumRounds && guard < minimumRounds; guard++)
+                while (granted < minimumRounds)
                 {
-                    Item extra = ItemAssetsCollection.InstantiateSync(chosenTypeId);
-                    if (extra == null)
-                    {
-                        break;
-                    }
-
-                    if (extra.Stackable)
-                    {
-                        try { extra.StackCount = minimumRounds - granted; } catch (System.Exception) { }
-                    }
-                    granted += Mathf.Max(1, extra.StackCount);
-                    ItemUtilities.SendToPlayer(extra, true, true);
+                    int extra = GiveAmmoStack(chosenTypeId, minimumRounds - granted, player);
+                    if (extra <= 0) break;
+                    granted += extra;
                 }
                 return true;
             }
@@ -658,6 +641,22 @@ namespace BossRush
                 ModBehaviour.DevLog("[ZombieMode] 发放起始弹药失败: " + e.Message);
                 return false;
             }
+        }
+
+        private static int GiveAmmoStack(int typeId, int requested, CharacterMainControl player)
+        {
+            Item item = null;
+            try
+            {
+                item = ItemAssetsCollection.InstantiateSync(typeId);
+                if (item == null) return 0;
+                if (item.Stackable) item.StackCount = requested;
+                int rounds = item.StackCount;
+                if (rounds > 0 && SkyIslandInventoryTransaction.TryDeliver(item, player)) return rounds;
+            }
+            catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] 弹药投递失败: " + e.Message); }
+            SkyIslandInventoryTransaction.DestroyUnowned(item);
+            return 0;
         }
 
         /// <summary>

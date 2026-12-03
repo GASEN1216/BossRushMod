@@ -88,6 +88,9 @@ namespace BossRush
             rolled = home = present = armed = spawning = consumed = relaxed = pinned = false;
             anchor = candidate = inBandRound = 0;
             retryAt = 0f;
+#if BOSSRUSH_DEV
+            devHomePinObserved = false;
+#endif
         }
 
         /// <summary>每秒（BestiaryRuntimeModule.Tick）：判在不在、钉圈心图钉、开放每帧找点。</summary>
@@ -95,7 +98,7 @@ namespace BossRush
         {
             if (!Refresh() || site == null) return;
             armed = false;
-            if (consumed || spawning || module == null || raid == null || player == null || !module.OfficialRaidNow()) return;
+            if (consumed || module == null || raid == null || player == null || !module.OfficialRaidNow()) return;
             Scene scene;
             if (!BossEncounterPlacement.TryGetSiteScene(site, out scene)) return;
             if (!rolled)
@@ -103,14 +106,24 @@ namespace BossRush
                 rolled = true;
                 home = BossEncounterRules.RollHome(site, Roll());
             }
+            bool wasPresent = present;
+            BestiarySaveData save = BestiaryLedger.Data;
+            present = BossEncounterRules.Present(site, home, StormSurgeState.AfterFlip, raid.AtNightNow,
+                save != null && save.DescendantSlainInMap, ForceHome);
             if (!present)
             {
-                BestiarySaveData save = BestiaryLedger.Data;
-                present = BossEncounterRules.Present(site, home, StormSurgeState.AfterFlip, raid.AtNightNow,
-                    save != null && save.DescendantSlainInMap, ForceHome);
-                if (!present) return;
-                Debug.Log(BestiaryData.LogPrefix + "MAP_BOSS_PRESENT id=" + site.BossId + " home=" + home + " forced=" + ForceHome);
+                if (wasPresent)
+                {
+                    // 女巫未现身就到了白天：撤销圈心图钉和在途生成，下一次入夜沿用本趟的掷点。
+                    generation++;
+                    spawning = pinned = false;
+                    BossEncounterPins.Clear(site.BossId);
+                }
+                return;
             }
+            if (!wasPresent)
+                Debug.Log(BestiaryData.LogPrefix + "MAP_BOSS_PRESENT id=" + site.BossId + " home=" + home + " forced=" + ForceHome);
+            if (spawning) return;
             target = scene;
             if (!pinned || !BossEncounterPins.Has(site.BossId))
             {
@@ -207,6 +220,15 @@ namespace BossRush
                 retryAt = Time.unscaledTime + BossEncounterRules.SpawnFailRetrySeconds;
                 return;
             }
+#if BOSSRUSH_DEV
+            // Boss 可能比 Dev 用例先生成并移动。保存真正登记的固定图钉，随后仍由生产入口换成跟随图钉。
+            Vector3 homePin;
+            if (BossEncounterPins.DevReadPublishedPin(bossId, scene, null, out homePin))
+            {
+                devHomePin = homePin;
+                devHomePinObserved = true;
+            }
+#endif
             boss = created;
             consumed = true;
             BossEncounterPins.OnBoss(bossId, LabelOf(bossId), created);
@@ -234,6 +256,18 @@ namespace BossRush
         }
 
 #if BOSSRUSH_DEV
+        private bool devHomePinObserved;
+        private Vector3 devHomePin;
+
+        internal bool DevReadHomePin(out Vector3 position)
+        {
+            position = Vector3.zero;
+            if (site == null) return false;
+            if (!consumed) return BossEncounterPins.DevReadPublishedPin(site.BossId, target, null, out position);
+            position = devHomePin;
+            return devHomePinObserved;
+        }
+
         /// <summary>F3：强制「在家」（跳过掷骰与时段 / 前置，仍要岚潮后）。只在内存。</summary>
         internal static bool DevForceHome;
         private static bool ForceHome { get { return DevForceHome; } }

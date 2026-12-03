@@ -26,7 +26,7 @@ namespace BossRush
             lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);
             if (lastBlock != BestiarySpawnBlock.None) return true;
             BestiaryBroodRequest brood;
-            if (!ecology.TakeBrood(now, out brood)) return false;
+            if (!ecology.TakeBrood(out brood)) return false;
             attempts++;
             Vector3 position;
             if (!TryBroodPoint(brood.At, out position))
@@ -103,6 +103,12 @@ namespace BossRush
         internal string DevCastAbility(BestiaryMember member, CharacterMainControl player)
         {
             return disposed ? "raid_closed" : ecology.DevCastAbility(member, player);
+        }
+
+        /// <summary>全自动验收 ability：伏击型已在镜头外现过身的再潜下去，等主角走近照常现身（只改这一趟的内存）。</summary>
+        internal string DevRearmAmbush(BestiaryMember member)
+        {
+            return disposed ? "raid_closed" : ecology.DevRearmAmbush(member);
         }
 #endif
     }

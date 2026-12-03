@@ -49,9 +49,9 @@ namespace BossRush
             prompt.card.anchoredPosition = new Vector2(4f, 8f);
             prompt.card.sizeDelta = new Vector2(width, 0f);
             Image back = panel.GetComponent<Image>();
-            back.color = new Color(BossRushUIColors.Surface.r, BossRushUIColors.Surface.g, BossRushUIColors.Surface.b, 0.9f);
+            back.color = new Color(BossRushHudColors.Surface.r, BossRushHudColors.Surface.g, BossRushHudColors.Surface.b, 0.9f);
             BossRushUI.ApplyPanelSkin(back, 8, BossRushUISkinPart.Card);
-            BossRushUI.ApplyPanelStroke(back, 8, BossRushUISkinPart.Card, BossRushUIColors.Warning);
+            BossRushUI.ApplyPanelStroke(back, 8, BossRushUISkinPart.Card, BossRushHudColors.Warning);
             VerticalLayoutGroup layout = panel.GetComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(10, 10, 8, 8);
             layout.spacing = 6;
@@ -69,10 +69,10 @@ namespace BossRush
             rowLayout.childControlWidth = rowLayout.childControlHeight = true;
             rowLayout.childForceExpandWidth = rowLayout.childForceExpandHeight = true;
             row.GetComponent<LayoutElement>().preferredHeight = 32f;
-            makeButton(row.transform, L10n.T("通过", "Pass"), BossRushUIColors.AccentFill, 30f, pass);
-            makeButton(row.transform, L10n.T("不通过", "Fail"), BossRushUIColors.Danger, 30f, fail);
-            prompt.againButton = makeButton(row.transform, L10n.T("再演一次", "Again"), BossRushUIColors.SurfaceRaised, 30f, again).transform.parent.gameObject;
-            makeButton(row.transform, L10n.T("跳过", "Skip"), BossRushUIColors.SurfaceRaised, 30f, skip);
+            makeButton(row.transform, L10n.T("通过", "Pass"), BossRushHudColors.AccentFill, 30f, pass);
+            makeButton(row.transform, L10n.T("不通过", "Fail"), BossRushHudColors.Danger, 30f, fail);
+            prompt.againButton = makeButton(row.transform, L10n.T("再演一次", "Again"), BossRushHudColors.SurfaceRaised, 30f, again).transform.parent.gameObject;
+            makeButton(row.transform, L10n.T("跳过", "Skip"), BossRushHudColors.SurfaceRaised, 30f, skip);
             prompt.root.SetActive(false);
             return prompt;
         }

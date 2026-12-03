@@ -13,7 +13,7 @@ internal static class Program
         UnityEngine.Random.ValueCalls = 0; UnityEngine.Random.RangeCalls = 0; UnityEngine.Random.SphereCalls = 0;
         BackMountainItems.Registered = true; BackMountainUnlocks.Unlocked = true;
         ItemAssetsCollection.Last = null; ItemAssetsCollection.Creates = 0;
-        ItemAssetsCollection.ReturnNull = false;
+        ItemAssetsCollection.ReturnNull = false; ItemAssetsCollection.TemplateNoLoot = false;
         AchievementTracker.Collections = 0; ModBehaviour.Logs.Clear();
     }
     private static Inventory Full()
@@ -22,6 +22,49 @@ internal static class Program
         for (int i = 0; i < 8; i++) inv.AddItem(new Item { TypeID = i + 1 });
         return inv;
     }
+    private static void BestiaryDeaths()
+    {
+        const int material = 500223;
+        var at = new UnityEngine.Vector3(3, 0, 4);
+        Reset(); var full = Full();
+        var noLoot = Duckov.Utilities.GameplayDataSettings.Tags.DestroyOnLootBox;
+        ItemAssetsCollection.TemplateNoLoot = true;
+        full.Content[0].Tags.Add(noLoot);
+        Check(BestiaryDrops.DropStack(material, 33, at, full) == 2, "full corpse inventory lost a Bestiary stack");
+        Check(full.Growths == 2 && full.Content[0].TypeID == 1 && full.Content[8].StackCount == 30
+            && full.Content[9].StackCount == 3 && !ItemAssetsCollection.Last.Dropped, "Bestiary split, expansion, or route was wrong");
+        Check(full.Content[0].Tags.Contains(noLoot) && !full.Content[8].Tags.Contains(noLoot) && !full.Content[9].Tags.Contains(noLoot),
+            "corpse-box filter must keep new Bestiary loot without changing the owner's built-in items");
+
+        Reset(); var shrunk = Full();
+        shrunk.SetCapacity(4);
+        shrunk.Content[6] = null;
+        Check(shrunk.GetFirstEmptyPosition(0) == 6, "fixture needs the official out-of-capacity hole");
+        Check(BestiaryDrops.DropStack(material, 2, at, shrunk) == 1 && shrunk.Content[6] != null && shrunk.Content[6].TypeID == material
+            && shrunk.Content[6].StackCount == 2 && !ItemAssetsCollection.Last.Dropped && shrunk.Growths == 2,
+            "after shrinking, an existing hole above capacity should expand and receive the stack");
+
+        Reset(); var attended = Full(); attended.ThrowAfter = true;
+        Check(BestiaryDrops.DropStack(material, 3, at, attended) == 1 && attended.Content.Count == 9
+            && ItemAssetsCollection.Creates == 1 && !ItemAssetsCollection.Last.Dropped && !ItemAssetsCollection.Last.Destroyed,
+            "exception after attachment lost or duplicated the delivered stack");
+
+        Reset(); var rejected = Full(); rejected.FailGrowth = true;
+        Check(BestiaryDrops.DropStack(material, 3, at, rejected) == 1 && rejected.Content.Count == 8
+            && ItemAssetsCollection.Creates == 1 && ItemAssetsCollection.Last.Dropped && ItemAssetsCollection.Last.StackCount == 3,
+            "growth failure must land the original stack once");
+
+        Reset(); rejected = Full(); rejected.Reject = true;
+        Check(BestiaryDrops.DropStack(material, 3, at, rejected) == 1 && rejected.Content.Count == 8
+            && ItemAssetsCollection.Creates == 1 && ItemAssetsCollection.Last.Dropped,
+            "inventory refusal must land the original stack once");
+
+        Reset(); Item.ThrowOnDrop = true;
+        Check(BestiaryDrops.DropStack(material, 3, at) == 0 && ItemAssetsCollection.Creates == 1
+            && ItemAssetsCollection.Last.Destroyed && ModBehaviour.Logs.Exists(x => x.Contains("500223")),
+            "impossible delivery must be logged and cleaned up");
+    }
+
     private static void Main()
     {
         var owner = new ModBehaviour();
@@ -114,6 +157,7 @@ internal static class Program
             && !attached.Destroyed && attached.InInventory == original, "helper stole already owned item");
         var orphan = new Item();
         Check(!InteractableLootboxInventoryHelper.TryAddExtraItem(null, orphan) && orphan.Destroyed, "missing destination leaked item");
+        BestiaryDeaths();
         Console.WriteLine("BossRewardDelivery: " + checks + " assertions PASS");
     }
 }

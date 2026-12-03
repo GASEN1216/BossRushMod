@@ -18,6 +18,9 @@
 - **水墨主题（2026-11-25 起全项目统一）的描边是墨笔边**（`BossRushInkTheme.TryApplyFrame`，贴图是
   `BossRushInkSkin.BuildFrameSprite`，有飞白断口）。九宫格拉伸时，玩家看到的长直边就是贴图中段那几十列被拉长，
   所以覆盖率取「中段每列横截面最亮纹素」的**中位数**、四条边里取最弱的一条——这里逐行照抄生产的噪声与笔画算式求出来。
+- **两套色板（2026-12-03 起）**：面板与弹窗是浅纸深字（`BossRushUIColors`），直接压在战斗画面上的 HUD 是深底浅字
+  （`BossRushHudColors`）。大标题 / 字幕 / 右上卡片按后者复算，剧情面板与按钮按前者复算。
+  owner 嫌满屏描边土，卡片与行的外框只是淡淡一笔，不再要求 3:1；焦点环（朱砂）仍要过 3:1。
 - **字幕按行首行尾算**。字幕压暗底按实测文字宽反算，行首行尾正好落在平台边上；旧版只算正中心（F-04）。
 
 ## 它证明什么、不证明什么
@@ -53,19 +56,20 @@ sys.path.insert(0, str(ROOT / "tests"))
 from cs_source_util import clean_source
 
 UI = "Common/UI/BossRushUI.cs"
+HUDCOLORS = "Common/UI/BossRushHudColors.cs"
 ART = "SkyIsland/SkyIslandUiArt.cs"
 HUD = "SkyIsland/SkyIslandHud.cs"
 CONTROLS = "SkyIsland/SkyIslandControls.cs"
 PANEL = "SkyIsland/SkyIslandStoryPresentation.cs"
 INK = "Common/UI/BossRushInkSkin.cs"
 THEME = "Common/UI/BossRushInkTheme.cs"
-PATHS = [UI, ART, HUD, CONTROLS, PANEL, INK, THEME]
+PATHS = [UI, ART, HUD, CONTROLS, PANEL, INK, THEME, HUDCOLORS]
 
 SCENE_P90 = 0.679
 SCENE_P99 = 0.839
 DARK_TERRAIN = 0.20
 PANEL_BG_P99 = 0.747
-HERO_ART_WORST = 1.0
+HERO_ART_WORST = 0.0
 SCENES = (("场景 p90", SCENE_P90), ("场景 p99", SCENE_P99), ("暗地形 0.20", DARK_TERRAIN))
 
 # 审核报告（docs/reports/reviews/2026-09-14-UI优化对照审核.md 第四节 F-01）复算表里「线性」一列：
@@ -224,9 +228,9 @@ INK_FORMULA_TOKENS = (
 )
 
 
-def hover_color(rgb, lift, darken, cap, guarded):
-    """BossRushUI.GetHoverColor 的复算：向白提亮 lift；白字底（Y ≤ cap）提亮会越过 cap 时改成压暗 darken。"""
-    hover = lerp_white(rgb, lift)
+def hover_color(rgb, lift, darken, cap, guarded, paper_lift, threshold):
+    """BossRushUI.GetHoverColor 的复算：向白提亮（浅底用 paper_lift）；白字底（Y ≤ cap）提亮会越过 cap 时改成压暗 darken。"""
+    hover = lerp_white(rgb, paper_lift if luminance(rgb) > threshold else lift)
     if guarded and luminance(rgb) <= cap and luminance(hover) > cap:
         hover = tuple(c * (1.0 - darken) for c in rgb)
     return hover
@@ -269,7 +273,7 @@ def check(raw_sources):
             errors.append(message)
 
     # 常量与结构一律读剥掉注释的源码：注释里记着旧值（「旧值 0.72」一类），按原文读会读到注释。
-    ui, art, hud, controls, panel, ink, theme = (clean_source(raw_sources[p]) for p in PATHS)
+    ui, art, hud, controls, panel, ink, theme, hudcolors = (clean_source(raw_sources[p]) for p in PATHS)
 
     # ---------- 0. 合成模型钉 ----------
     for label, fg, scrim_rgb, alpha, scene, expected in MODEL_PINS:
@@ -277,19 +281,22 @@ def check(raw_sources):
         require(abs(value - expected) < 0.03,
                 "合成模型钉失效：%s 应为 %.2f:1，算出 %.2f:1——合成是不是退回了 sRGB 数值混合？" % (label, expected, value))
 
-    tokens = {}
-    for m in COLOR.finditer(ui):
-        rgb = tuple(float(v) for v in m.group(2, 3, 4))
-        alpha = float(m.group(5)) if m.group(5) else 1.0
-        tokens[m.group(1)] = rgb + (alpha,)
+    tokens, hud_tokens = {}, {}
+    for source, target in ((ui, tokens), (hudcolors, hud_tokens)):
+        for m in COLOR.finditer(source):
+            target[m.group(1)] = tuple(float(v) for v in m.group(2, 3, 4)) + (float(m.group(5)) if m.group(5) else 1.0,)
     for name in ("Backdrop", "Surface", "SurfaceRaised", "Stroke", "TextPrimary", "TextSecondary", "Accent",
                  "Success", "Warning", "Danger", "WarningText", "SuccessText", "TextOnAccent", "Divider"):
         require(name in tokens, UI + " 缺少设计 token " + name)
+        require(name in hud_tokens, HUDCOLORS + " 缺少设计 token " + name)
     if errors:
         return errors
 
     def rgb(name):
         return tokens[name][:3]
+
+    def hud_rgb(name):
+        return hud_tokens[name][:3]
 
     # ---------- 描边：厚度 → 覆盖率 → 有效不透明度 ----------
     build_stroke = body_of(ui, "private static Sprite BuildStrokeSprite(int radius)")
@@ -311,28 +318,27 @@ def check(raw_sources):
         for token in INK_FORMULA_TOKENS:
             require(token in ink, INK + " 的墨笔边 / 噪声算式变了（缺 " + token + "）：守卫移植的覆盖率对不上生产")
         coverage = ink_frame_coverage()
-    stroke_alpha = tokens["Stroke"][3] * coverage
     accent_ring_alpha = tokens["Accent"][3] * coverage
 
     # ---------- 1. 区域大标题：三行文字各坐在多厚的压暗底上 ----------
     add_scrim = body_of(hud, "private static RectTransform AddScrim(")
-    require("Color color = BossRushUIColors.Backdrop;" in add_scrim,
+    require("Color color = BossRushHudColors.Backdrop;" in add_scrim,
             HUD + " 的压暗底不再取 Backdrop 的颜色：守卫按 Backdrop 复算")
     require("peak * 0.8f" not in add_scrim,
             HUD + " 的压暗底贴图兜底又把峰值打了折：纯色兜底也要罩得住 4.5:1 的小字")
-    scrim_rgb = rgb("Backdrop")
+    scrim_rgb = hud_rgb("Backdrop")
     peak = const(art, "ScrimPeak", ART)
     vedge = const(art, "ScrimEdge", ART)
     hedge = const(art, "ScrimHorizontalEdge", ART)
     scrim_h = const(hud, "BannerScrimHeight", HUD)
     for row in ("BannerOverline", "BannerTitle", "BannerHint"):
-        m = re.search(r"BossRushUIColors\.(\w+),\s*" + row + r"Y,\s*" + row + r"Height\)", hud)
-        require(m is not None and m.group(1) in tokens, HUD + " 找不到 " + row + " 这一行的字色")
-        if m is None or m.group(1) not in tokens:
+        m = re.search(r"BossRushHudColors\.(\w+),\s*" + row + r"Y,\s*" + row + r"Height\)", hud)
+        require(m is not None and m.group(1) in hud_tokens, HUD + " 找不到 " + row + " 这一行的字色")
+        if m is None or m.group(1) not in hud_tokens:
             continue
         font = {"BannerOverline": "AreaOverlineFont", "BannerTitle": "AreaTitleFont", "BannerHint": "BannerHintFont"}[row]
         y, height, px = const(hud, row + "Y", HUD), const(hud, row + "Height", HUD), const(hud, font, HUD)
-        fg = luminance(rgb(m.group(1)))
+        fg = luminance(hud_rgb(m.group(1)))
         for scene_name, scene in SCENES[:2]:
             # 文字框的上下两端都要算：只算中心的话，一行高 60 的大标题可以有半边滑出平台。
             worst = min(ratio(fg, blend(scene, scrim_rgb, plateau((edge_y + scrim_h / 2.0) / scrim_h, vedge) * peak))
@@ -352,7 +358,7 @@ def check(raw_sources):
     caption_hedge = const(art, "CaptionScrimHorizontalEdge", ART)
     caption_font = const(hud, "CaptionFont", HUD)
     start_caption = body_of(hud, "private void StartCaption(string text, bool warning)")
-    require("captionText.color = warning ? BossRushUIColors.WarningText : BossRushUIColors.TextPrimary;" in start_caption,
+    require("captionText.color = warning ? BossRushHudColors.WarningText : BossRushHudColors.TextPrimary;" in start_caption,
             HUD + " 的字幕字色不再是「警示 WarningText / 普通 TextPrimary」：守卫复算的对象对不上生产")
     require("FitCaptionScrim(height);" in start_caption,
             HUD + " 的字幕压暗底不再按实测文字宽反算：宽度写死时一行 800px 的字幕行尾压暗只剩 0.40（审核 F-04）")
@@ -371,7 +377,7 @@ def check(raw_sources):
         alpha = plateau(v_edge, vedge) * plateau(caption_hedge, caption_hedge) * caption_peak
         for token, label in (("TextPrimary", "普通字幕"), ("WarningText", "警示字幕")):
             for scene_name, scene in SCENES[:2]:
-                value = ratio(luminance(rgb(token)), blend(scene, scrim_rgb, alpha))
+                value = ratio(luminance(hud_rgb(token)), blend(scene, scrim_rgb, alpha))
                 require(value >= required(caption_font),
                         "%s（字高 %.0f）的行首行尾在%s下只有 %.2f:1（需要 %.1f:1）。警示字幕尤其不能省——"
                         "噬风的预警窗口只有 1.4 秒" % (label, text_h, scene_name, value, required(caption_font)))
@@ -380,30 +386,24 @@ def check(raw_sources):
     require(re.search(r"cardSurface\.a\s*=\s*CardSurfaceAlpha;", hud) is not None,
             HUD + " 的卡片底不再按 CardSurfaceAlpha 取不透明度：守卫复算的对象对不上生产")
     card_alpha = const(hud, "CardSurfaceAlpha", HUD)
-    card_texts = re.findall(r'Text\("(\w+)", card\.transform, (\w+), BossRushUIColors\.(\w+)', hud)
+    card_texts = re.findall(r'Text\("(\w+)", card\.transform, (\w+), BossRushHudColors\.(\w+)', hud)
     require(len(card_texts) >= 4, HUD + " 找不到卡片上的几行文字（Region / Objective / Chips / Extraction / Status）")
-    require("BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);" in hud,
+    require("BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushHudColors.Stroke);" in hud,
             HUD + " 右上卡片没有描边：卡底 Surface 在暗地形上对背景只有 1.50:1，没有边就没有轮廓")
     for scene_name, scene in SCENES:
-        card_bg = blend(scene, rgb("Surface"), card_alpha)
+        card_bg = blend(scene, hud_rgb("Surface"), card_alpha)
         for name, font_const, token in card_texts:
-            if token not in tokens:
+            if token not in hud_tokens:
                 errors.append(HUD + " 卡片文字 " + name + " 用了未知 token " + token)
                 continue
             px = const(hud, font_const, HUD)
-            value = ratio(luminance(rgb(token)), card_bg)
+            value = ratio(luminance(hud_rgb(token)), card_bg)
             require(value >= required(px),
                     "右上卡片的 %s（%s %.0fpx）在%s下只有 %.2f:1（需要 %.1f:1）：CardSurfaceAlpha=%.2f 压不住"
                     % (name, token, px, scene_name, value, required(px), card_alpha))
-        value = ratio(blend(card_bg, rgb("Stroke"), stroke_alpha), card_bg)
-        require(value >= 3.0, "右上卡片外框在%s下只有 %.2f:1（WCAG 1.4.11 非文本 3:1）" % (scene_name, value))
-        # 模态面板：Backdrop 垫底、面板底 Surface。
-        modal_bg = blend(blend(scene, rgb("Backdrop"), tokens["Backdrop"][3]), rgb("Surface"), tokens["Surface"][3])
-        value = ratio(blend(modal_bg, rgb("Stroke"), stroke_alpha), modal_bg)
-        require(value >= 3.0, "面板外框在%s下只有 %.2f:1（WCAG 1.4.11 非文本 3:1）" % (scene_name, value))
 
     # ---------- 4. 剧情面板：整屏底图之上的正文、选项行与焦点 ----------
-    tint = const(panel, "BackgroundTintAlpha", PANEL)
+    art_alpha = const(panel, "BackgroundArtAlpha", PANEL)
     row_alpha = const(panel, "ChoiceRowAlpha", PANEL)
     band_alpha = const(panel, "HeroTitleBandAlpha", PANEL)
     body_font = const(panel, "BodyFont", PANEL)
@@ -418,7 +418,7 @@ def check(raw_sources):
     body_rgb = rgb(body_token.group(1)) if body_token and body_token.group(1) in tokens else rgb("TextSecondary")
     require("BossRushUI.GetButtonTextColor(BossRushUIColors.SurfaceRaised)" in panel,
             PANEL + " 的选项标签不再按行底 SurfaceRaised 挑字色：守卫复算的对象对不上生产")
-    label_rgb = rgb("TextOnAccent") if luminance(rgb("SurfaceRaised")) > threshold else rgb("TextPrimary")
+    label_rgb = rgb("TextPrimary") if luminance(rgb("SurfaceRaised")) > threshold else rgb("TextOnAccent")
 
     worst = {}
 
@@ -426,35 +426,35 @@ def check(raw_sources):
         if key not in worst or value < worst[key][0]:
             worst[key] = (value, at)
 
-    # 底图亮度从 0 扫到最亮那张的 p99：边与焦点对比最差在亮底（底图透出来把行底抬亮），标签最差也在亮底。
+    require("art.color = new Color(1f, 1f, 1f, BackgroundArtAlpha);" in panel,
+            PANEL + " 的区域底图不再按 BackgroundArtAlpha 淡淡铺在纸上：守卫复算的对象对不上生产")
+    # 底图亮度从 0 扫到最亮那张的 p99：纸上写深字，最差在暗底（底图把纸面压暗）。
     for step in range(0, 76):
         bg_l = min(PANEL_BG_P99, step / 100.0)
-        base = blend(bg_l, rgb("Surface"), tint)
+        base = luminance(rgb("Surface")) * (1.0 - art_alpha) + bg_l * art_alpha
         row = blend(base, rgb("SurfaceRaised"), row_alpha)
         focus_fill = blend(base, lerp_white(rgb("SurfaceRaised"), lift), focus_alpha)
         track("正文", ratio(luminance(body_rgb), base), bg_l)
         track("选项标签", ratio(luminance(label_rgb), row), bg_l)
-        track("选项行边", ratio(blend(row, rgb("Stroke"), stroke_alpha), row), bg_l)
         track("焦点环", ratio(blend(focus_fill, rgb("Accent"), accent_ring_alpha), focus_fill), bg_l)
         track("焦点行标签", ratio(luminance(label_rgb), focus_fill), bg_l)
-    for key, need, why in (("正文", 4.5, "BackgroundTintAlpha=%.2f 压不住最亮那张底图（正文按 4.5:1 要求，不按大字放宽）" % tint),
+    for key, need, why in (("正文", 4.5, "BackgroundArtAlpha=%.2f 把纸面压得太暗（正文按 4.5:1 要求，不按大字放宽）" % art_alpha),
                            ("选项标签", required(choice_font), "行底 ChoiceRowAlpha=%.2f 太透" % row_alpha),
-                           ("选项行边", 3.0, "那圈边是「这一行是可点控件」的唯一证据，ChoiceRowAlpha=%.2f 透过头了" % row_alpha),
                            ("焦点环", 3.0, "焦点指示物（Accent 行边）对焦点行底要过 WCAG 1.4.11 的 3:1"),
                            ("焦点行标签", required(choice_font), "ChoiceFocusLift=%.2f 抬过头了" % lift)):
         value, at = worst[key]
         require(value >= need, "剧情面板%s最差只有 %.2f:1（底图亮度 %.2f，需要 %.1f:1）：%s" % (key, value, at, need, why))
 
-    # 主视觉标题压在实底带上，而带子底下是没模糊过的插图：最坏按纯白算。
+    # 主视觉标题压在纸色实底带上，而带子底下是没模糊过的插图：深字最坏按纯黑算。
     band_bg = blend(HERO_ART_WORST, rgb("Surface"), band_alpha)
     value = ratio(luminance(rgb("TextPrimary")), band_bg)
     require(value >= required(title_font_min),
-            "主视觉标题压在实底带上只有 %.2f:1（需要 %.1f:1）：HeroTitleBandAlpha=%.2f 连白底都压不住"
+            "主视觉标题压在实底带上只有 %.2f:1（需要 %.1f:1）：HeroTitleBandAlpha=%.2f 连黑底都压不住"
             % (value, required(title_font_min), band_alpha))
     require('MakeRect(hero, "TitleBand"' in panel,
             PANEL + " 主视觉没有标题实底带：单靠渐变的话标题最上面那行等于直接压在插图上")
 
-    # ESC 键帽压在没模糊过的插图右上角（最亮处接近纯白）：常态与悬停两种底色上，13px 的字都要 4.5:1。
+    # ESC 键帽压在没模糊过的插图右上角（最暗处接近纯黑）：常态与悬停两种底色上，13px 的字都要 4.5:1。
     hero = body_of(panel, "private static void BuildHero(")
     esc = re.search(r'KeyCap\(hero, "ESC",.*?BossRushUIColors\.(\w+)\);', hero, re.S)
     require(esc is not None and esc.group(1) in tokens, PANEL + " 找不到 ESC 键帽的字色")
@@ -465,22 +465,23 @@ def check(raw_sources):
             PANEL + " 的 ESC 键帽三态不再是 Surface / GetHoverColor(Surface)：守卫复算的对象对不上生产")
     hover_body = body_of(ui, "internal static Color GetHoverColor(Color background)")
     hover_lift = const(ui, "HoverLift", UI)
+    paper_lift = const(ui, "PaperHoverLift", UI)
     hover_darken = const(ui, "HoverDarken", UI)
     white_cap = const(ui, "WhiteLabelMaxLuminance", UI)
     guarded = ("RelativeLuminance(background) <= WhiteLabelMaxLuminance" in hover_body
                and "RelativeLuminance(hover) > WhiteLabelMaxLuminance" in hover_body
                and "hover = Color.Lerp(background, Color.black, HoverDarken);" in hover_body)
-    # 上限本身要按 TextPrimary 的真实亮度算（按纯白算是 0.183，TextPrimary 压在上面只有 4.10:1）。
-    white_label_limit = (luminance(rgb("TextPrimary")) + 0.05) / 4.5 - 0.05
+    # 上限本身要按 TextOnAccent（纸白）的真实亮度算，不能按纯白。
+    white_label_limit = (luminance(rgb("TextOnAccent")) + 0.05) / 4.5 - 0.05
     require(white_cap <= white_label_limit + 1e-4,
-            UI + " 的 WhiteLabelMaxLuminance=%.3f 高于 TextPrimary 在 4.5:1 下允许的 %.3f" % (white_cap, white_label_limit))
+            UI + " 的 WhiteLabelMaxLuminance=%.3f 高于 TextOnAccent 在 4.5:1 下允许的 %.3f" % (white_cap, white_label_limit))
     if esc is not None and esc.group(1) in tokens:
         glyph = luminance(rgb(esc.group(1)))
         surface_alpha = tokens["Surface"][3]
         for state, fill in (("常态", rgb("Surface")),
-                            ("悬停", hover_color(rgb("Surface"), hover_lift, hover_darken, white_cap, guarded))):
+                            ("悬停", hover_color(rgb("Surface"), hover_lift, hover_darken, white_cap, guarded, paper_lift, threshold))):
             value = ratio(glyph, blend(HERO_ART_WORST, fill, surface_alpha))
-            require(value >= 4.5, "ESC 键帽%s时字（%s 13px）压在白插图上只有 %.2f:1（需要 4.5:1）" % (state, esc.group(1), value))
+            require(value >= 4.5, "ESC 键帽%s时字（%s 13px）压在黑插图上只有 %.2f:1（需要 4.5:1）" % (state, esc.group(1), value))
 
     # ---------- 5. 焦点与悬停的结构：复算的算式就是生产的算式 ----------
     focus_fn = body_of(panel, "private static Color FocusColor(Color row)")
@@ -517,11 +518,11 @@ def check(raw_sources):
             CONTROLS + " 的按钮标签写死字色，没有走 GetButtonTextColor：白字压在 Accent 上只有 2.23:1")
     for name in ("Accent", "Success", "Warning", "Danger", "SurfaceRaised"):
         background = rgb(name)
-        picked = "TextOnAccent" if luminance(background) > threshold else "TextPrimary"
+        picked = "TextPrimary" if luminance(background) > threshold else "TextOnAccent"
         fg = luminance(rgb(picked))
         value = ratio(fg, luminance(background))
         require(value >= 4.5, "按钮底色 %s 上，GetButtonTextColor 选的 %s 只有 %.2f:1（需要 4.5:1）" % (name, picked, value))
-        hover = hover_color(background, hover_lift, hover_darken, white_cap, guarded)
+        hover = hover_color(background, hover_lift, hover_darken, white_cap, guarded, paper_lift, threshold)
         value = ratio(fg, luminance(hover))
         require(value >= 4.5,
                 "按钮底色 %s 悬停之后，标签 %s 只有 %.2f:1（需要 4.5:1）：GetHoverColor 对白字底又向白提亮了"
@@ -531,28 +532,28 @@ def check(raw_sources):
         require(state_step >= 1.1,
                 "按钮底色 %s 的悬停与常态只差 %.2f 倍，几乎看不出悬停" % (name, state_step))
 
-    # ---------- 6b. 水墨主题的危险按钮：墨底 + 浅朱字（Danger 底被 ApplyButtonColors 换成 DangerFill） ----------
+    # ---------- 6b. 危险按钮：浅纸 + 红边红字（Danger 底被 ApplyButtonColors 换成 DangerFill） ----------
     if ink_active:
         m = re.search(r"Color DangerFill = new Color\(\s*([\d.]+)f\s*,\s*([\d.]+)f\s*,\s*([\d.]+)f", theme)
-        require(m is not None, THEME + " 缺少危险按钮墨底 DangerFill")
+        require(m is not None, THEME + " 缺少危险按钮浅纸底 DangerFill")
         require("if (BossRushInkTheme.IsDangerFill(background)) return BossRushUIColors.DangerText;" in ui,
-                UI + " 的 GetButtonTextColor 不再给危险墨底配浅朱字：守卫复算的字色对不上生产")
+                UI + " 的 GetButtonTextColor 不再给危险按钮配红字：守卫复算的字色对不上生产")
         if m is not None:
             fill = tuple(float(v) for v in m.group(1, 2, 3))
             fg = luminance(rgb("DangerText"))
-            hover = hover_color(fill, hover_lift, hover_darken, white_cap, guarded)
+            hover = hover_color(fill, hover_lift, hover_darken, white_cap, guarded, paper_lift, threshold)
             for state, bg in (("常态", fill), ("悬停", hover)):
                 value = ratio(fg, luminance(bg))
-                require(value >= 4.5, "水墨危险按钮%s时浅朱字（DangerText）只有 %.2f:1（需要 4.5:1）" % (state, value))
-            require(ratio(luminance(hover), luminance(fill)) >= 1.1, "水墨危险按钮的悬停与常态几乎分不开")
+                require(value >= 4.5, "危险按钮%s时红字（DangerText）只有 %.2f:1（需要 4.5:1）" % (state, value))
+            require(ratio(luminance(hover), luminance(fill)) >= 1.1, "危险按钮的悬停与常态几乎分不开")
 
     # ---------- 7. 描边不许用 Divider ----------
     require("Color Stroke = new Color(" in ui,
-            UI + " 缺少专用描边 token Stroke：直接用 Divider(a=0.32) 铺描边只有 1.54:1，画了等于没画")
+            UI + " 缺少专用描边 token Stroke：描边与分隔线要能分开调")
     for rel, source in ((HUD, hud), (CONTROLS, controls), (PANEL, panel)):
         for line in source.splitlines():
-            if "ApplyPanelStroke(" in line and "BossRushUIColors.Divider" in line:
-                errors.append(rel + " 的描边调用还在用 Divider（a=0.32），达不到非文本 3:1：" + line.strip())
+            if "ApplyPanelStroke(" in line and re.search(r"BossRush(UI|Hud)Colors\.Divider", line):
+                errors.append(rel + " 的描边调用还在用 Divider，要用 Stroke：" + line.strip())
     return errors
 
 
@@ -578,29 +579,31 @@ def main():
         (ART, "CaptionScrimPeak = 0.90f", "CaptionScrimPeak = 0.60f"),        # 字幕失守
         (HUD, "FitBannerScrim();", ""),                                       # 大标题宽度不再反算
         (HUD, "FitCaptionScrim(height);", ""),                                # 字幕宽度又写死（F-04）
-        (HUD, "BossRushUIColors.TextPrimary, BannerHintY, BannerHintHeight);",
-              "BossRushUIColors.TextSecondary, BannerHintY, BannerHintHeight);"),  # 落地提示退回次级色
-        (HUD, "Color color = BossRushUIColors.Backdrop;", "Color color = BossRushUIColors.Header;"),
+        (HUD, "BossRushHudColors.TextPrimary, BannerHintY, BannerHintHeight);",
+              "BossRushHudColors.TextSecondary, BannerHintY, BannerHintHeight);"),  # 落地提示退回次级色
+        (HUD, "Color color = BossRushHudColors.Backdrop;", "Color color = BossRushHudColors.Header;"),
         (HUD, "CardSurfaceAlpha = 0.96f", "CardSurfaceAlpha = 0.60f"),        # 卡片底太透
         (CONTROLS, "BossRushUI.GetButtonTextColor(color)", "BossRushUIColors.TextPrimary"),
-        (UI, "Color Stroke = new Color(0.788f, 0.635f, 0.290f, 0.70f)",
-             "Color Stroke = new Color(0.788f, 0.635f, 0.290f, 0.32f)"),        # 描边退回 Divider 的透明度
+        (UI, "Color Accent = new Color(0.665f, 0.215f, 0.150f, 1f)",
+             "Color Accent = new Color(0.930f, 0.800f, 0.700f, 1f)"),           # 焦点环和纸面分不开
+        (UI, "Color TextPrimary = new Color(0.185f, 0.120f, 0.085f, 1f)",
+             "Color TextPrimary = new Color(0.945f, 0.915f, 0.840f, 1f)"),      # 纸上写了浅字
+        (HUDCOLORS, "Color TextPrimary = new Color(0.945f, 0.915f, 0.840f, 1f)",
+                    "Color TextPrimary = new Color(0.185f, 0.120f, 0.085f, 1f)"),   # 战斗画面上写了墨字
         (INK, "alpha *= 0.18f + 0.82f * Smooth01((gap - 0.28f) / 0.18f);",
               "alpha *= 0.05f + 0.95f * Smooth01((gap - 0.28f) / 0.18f);"),     # 飞白断口改了，移植对不上
         (UI, "stroke.sprite = BossRushInkTheme.TryApplyFrame(stroke, radius, part) ? stroke.sprite : ",
              "stroke.sprite = "),                                              # 描边不再走墨笔边
-        (THEME, "internal static readonly Color DangerFill = new Color(0.110f, 0.055f, 0.048f, 0.96f);",
-                "internal static readonly Color DangerFill = new Color(0.300f, 0.150f, 0.130f, 0.96f);"),  # 危险墨底太亮，浅朱字读不清
+        (THEME, "internal static readonly Color DangerFill = new Color(0.975f, 0.900f, 0.840f, 0.97f);",
+                "internal static readonly Color DangerFill = new Color(0.600f, 0.420f, 0.380f, 0.97f);"),  # 危险按钮底太暗，红字读不清
         (UI, "RelativeLuminance(background) <= WhiteLabelMaxLuminance", "false"),  # 悬停不再给白字底封顶
         (UI, "Color Success = new Color(0.150f, 0.420f, 0.300f, 1f)",
-             "Color Success = new Color(0.166f, 0.484f, 0.335f, 1f)"),         # 宣纸字标签跌到 4.5 以下
+             "Color Success = new Color(0.190f, 0.540f, 0.380f, 1f)"),         # 纸白标签跌到 4.5 以下
         (UI, "Color Warning = new Color(0.490f, 0.350f, 0.135f, 1f)",
-             "Color Warning = new Color(0.539f, 0.390f, 0.158f, 1f)"),
-        (PANEL, "BackgroundTintAlpha = 0.82f", "BackgroundTintAlpha = 0.36f"),
-        (PANEL, "ChoiceRowAlpha = 0.78f", "ChoiceRowAlpha = 0.30f"),
-        (PANEL, "HeroTitleBandAlpha = 0.82f", "HeroTitleBandAlpha = 0.10f"),
+             "Color Warning = new Color(0.600f, 0.440f, 0.180f, 1f)"),
+        (PANEL, "BackgroundArtAlpha = 0.14f", "BackgroundArtAlpha = 0.75f"),
+                (PANEL, "HeroTitleBandAlpha = 0.82f", "HeroTitleBandAlpha = 0.10f"),
         (PANEL, 'MakeRect(hero, "TitleBand"', 'MakeRect(hero, "Removed"'),
-        (PANEL, "ChoiceFocusLift = 0.12f", "ChoiceFocusLift = 0.60f"),        # 焦点行抬太亮，标签读不清
         (PANEL, "if (stroke != null) stroke.CrossFadeColor(focused ? BossRushUIColors.Accent : RestStroke(index), focusFade, true, true);", ""),
         (PANEL, "stroke.CrossFadeColor(RestStroke(index), 0f, true, true);", ""),   # 行边渲染色不落定（白圈）
         (PANEL, "look != null && look.Current ? BossRushUIColors.WarningText : BossRushUIColors.Stroke",
@@ -612,9 +615,9 @@ def main():
         (PANEL, "FocusColor(rowColor),", "BossRushUI.GetHoverColor(rowColor),"),
         (PANEL, "SetFocused(index, true);", "buttons[index].image.color = Color.white;"),
         (PANEL, "KeyCapSize * 0.5f), BossRushUIColors.TextPrimary);",
-                "KeyCapSize * 0.5f), BossRushUIColors.TextSecondary);"),     # ESC 键帽退回次级色（F-19）
+                "KeyCapSize * 0.5f), BossRushUIColors.SurfaceSelected);"),   # ESC 键帽写成浅字
         (PANEL, "BodyFont,\n                BossRushUIColors.TextPrimary, TextAlignmentOptions.TopLeft);",
-                "BodyFont,\n                BossRushUIColors.TextSecondary, TextAlignmentOptions.TopLeft);"),
+                "BodyFont,\n                BossRushUIColors.SurfaceSelected, TextAlignmentOptions.TopLeft);"),   # 正文写成浅字
     ]
     for path, before, after in probes:
         if before not in sources[path]:
@@ -631,8 +634,8 @@ def main():
     if errors:
         print("SkyIslandUiContrastGuard: FAIL\n  " + "\n  ".join(errors))
         return 1
-    print("SkyIslandUiContrastGuard: PASS（线性光合成 + 水墨墨笔边覆盖率 %.2f；大标题三行 / 字幕行首行尾 / 右上卡片 / "
-          "面板正文·选项·焦点环 / ESC 键帽 / 按钮悬停 / 水墨危险按钮；%d 个反向检查；非 Unity 实机）"
+    print("SkyIslandUiContrastGuard: PASS（线性光合成 + 墨笔边覆盖率 %.2f；浅纸面板 + 深底 HUD 两套色板；大标题三行 / 字幕行首行尾 / 右上卡片 / "
+          "面板正文·选项·焦点环 / ESC 键帽 / 按钮悬停 / 危险按钮；%d 个反向检查；非 Unity 实机）"
           % (ink_frame_coverage(), len(probes)))
     return 0
 

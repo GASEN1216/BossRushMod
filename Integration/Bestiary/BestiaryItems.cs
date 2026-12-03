@@ -68,6 +68,8 @@ namespace BossRush
         /// <summary>本模块物品的图标名（声明在 BestiaryItemCatalogText），由 ModItemIcons 统一取用。</summary>
         internal static string IconNameOf(int typeId)
         {
+            // 弹弓在百兽志号段外，图标名在 BestiarySlingshot 里
+            if (typeId == BestiarySlingshot.TypeId) return BestiarySlingshot.IconName;
             return BestiaryItemCatalog.IconName(typeId);
         }
 
@@ -119,6 +121,24 @@ namespace BossRush
             }
         }
 
+        /// <summary>
+        /// 敌人手里能不能换上这把 Mod 武器（群系武器或弹弓）：先经注册计划载包、克隆注册，再看模型确实载入了。
+        /// 不行就保留官方原武器（不拿克隆源的官方模型顶替）。第一次调用会同步载 bestiary_gear（之后只查表）。
+        /// </summary>
+        internal static bool EnemyWeaponReady(int typeId)
+        {
+            try
+            {
+                if (!BossRushDynamicItemRegistry.EnsureRegistered(typeId)) return false;
+                return typeId == BestiarySlingshot.TypeId ? BestiarySlingshot.IsModelReady() : IsGearModelReady(typeId);
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(LogPrefix + "敌人武器准备失败 " + typeId + ": " + e.Message);
+                return false;
+            }
+        }
+
         #region 注册与配置
 
         /// <summary>幂等注册全部 225 件的 ItemFactory 配置器（Integration/Items/ItemContentRegistry.cs 调用）。</summary>
@@ -131,7 +151,9 @@ namespace BossRush
                 int typeId = id;
                 ItemFactory.RegisterConfigurator(typeId, delegate(Item item) { Configure(typeId, item); });
             }
-            ModBehaviour.DevLog(LogPrefix + "物品配置器已注册 " + BestiaryItemIds.Count + " 件");
+            // 弹弓 500448 在百兽志号段外（段已冻结），配置器与注册计划同样挂在百兽志这条线上。
+            ItemFactory.RegisterConfigurator(BestiarySlingshot.TypeId, BestiarySlingshot.Configure);
+            ModBehaviour.DevLog(LogPrefix + "物品配置器已注册 " + BestiaryItemIds.Count + " 件 + 弹弓");
         }
 
         /// <summary>供 BossRushDynamicItemRegistry 的 FallbackLoader 调用：克隆、配置、发布。</summary>
@@ -280,6 +302,7 @@ namespace BossRush
             if (stats == null) return;
             int biome = BestiaryItemCatalog.BiomeOf(typeId);
             SetStat(stats, "Damage", BestiaryItemCatalog.WeaponDamageOf(typeId));
+            EquipmentHelper.SetItemConstant(item, "RepairLossRatio", 0.2f);
             if (BestiaryItemCatalog.IsMeleeWeapon(biome))
             {
                 SetStat(stats, "AttackSpeed", BestiaryItemCatalog.WeaponFireRate[biome]);
@@ -340,6 +363,7 @@ namespace BossRush
                 map[key + "_Desc"] = L10n.T(BestiaryItemCatalog.Text(id, 2), BestiaryItemCatalog.Text(id, 3));
             }
             LocalizationHelper.InjectLocalizations(map);
+            BestiarySlingshot.InjectLocalization();
         }
 
         internal static void ResetStaticCaches()

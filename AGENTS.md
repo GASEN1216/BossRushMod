@@ -15,7 +15,7 @@
 ## 2. 常用命令
 
 在仓库根目录用 PowerShell 的 `& "$PWD\compile_official.bat"` 正式构建；Dev 构建先设 `$env:BOSSRUSH_DEV_BUILD="1"`，再调同一完整路径。`cmd /c` 在沙箱下可能误报找不到命令。守卫：`python tools/run_guards.py --changed-only`（全量去参数）；回归：`python tools/run_runtime_regressions.py --filter <名字>`（全量去参数）；语法探针：`python tools/verify_syntax.py --with-bcl`；改 Wiki 时 `npm --prefix wiki-site run build`。
-构建自动探测 `GAME_PATH` / `WORKSHOP_PATH`，正式部署写游戏 Mod 目录；游戏锁文件时复制可能静默失败，按实际目标 SHA-256 核对。`BOSSRUSH_NO_PAUSE=1` 跳过等待。隔离构建的 `GAME_PATH` 指向游戏 Managed 的**拷贝**，不用 junction；交付部署用正式构建，不把 Dev DLL 留在游戏目录；正式构建前移除 `BOSSRUSH_DEV_BUILD`，设为 `0` 仍会启用 Dev。依赖游戏 DLL 的夹具环境变量见 `tests/AGENTS.md`。
+构建自动探测 `GAME_PATH` / `WORKSHOP_PATH`。默认复制 DLL 并逐字节核对游戏目录中的目标，复制或核验失败返回非零。仅编译时设 `BOSSRUSH_COMPILE_ONLY=1`，需要部署时移除此变量。`BOSSRUSH_NO_PAUSE=1` 跳过等待。隔离构建的 `GAME_PATH` 指向游戏 Managed 的**拷贝**，不用 junction；交付部署用正式构建，不把 Dev DLL 留在游戏目录；正式构建前移除 `BOSSRUSH_DEV_BUILD`，设为 `0` 仍会启用 Dev。依赖游戏 DLL 的夹具环境变量见 `tests/AGENTS.md`。
 Git Bash 的 heredoc 会把连续反斜杠折半，含 `\\n` 之类转义的补丁写成脚本文件再运行，写完按字节复核。`.bat` 保持 CRLF，修改勿用 `sed -i`；`compile_official.bat` 的注释用 ASCII 标点，避免 `chcp 65001` 下尾段被当命令执行。
 
 ## 3. 子系统地图
@@ -44,9 +44,9 @@ python tools/run_guards.py --filter OfficialCompileList
 
 自定义物品 / 装备 TypeID 用 500xxx 区间，严格递增，不回填删掉的号。TypeID 会进存档键、掉落表、Wiki 与调试流程，复用会破坏存档。
 
-- 当前登记范围：`500001-500447`。
+- 当前登记范围：`500001-500448`。
 - 保留空洞：`500009`、`500047`，不回填。
-- 下一可用：`500448`。
+- 下一可用：`500449`。
 - 新增时同时更新本节、`docs/contracts.md` §1 与 `docs/reference/Bossrush使用物品ID表.md`（`TypeIdLedgerGuard` 交叉核对前两处），接线清单见 `Integration/AGENTS.md`。Boss、NPC、建筑的字符串 ID 不占这个序列。
 
 ### 4.4 `DisplayNameRaw` 必须配本地化注入

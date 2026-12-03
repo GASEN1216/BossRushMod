@@ -177,6 +177,18 @@ namespace BossRush
             catch (Exception) { }
         }
 
+        /// <summary>大型怪落招落地（owner 2026-12-02「出招要有力量感」）：冲击环、闷响、向下震屏，巢穴主重档留裂痕；不顿帧、不推人（命中主角走 HeavyHitsPlayer）。</summary>
+        internal static void PlayLanding(Vector3 at, float radius, BestiaryFxStyle style, bool heavy, float now)
+        {
+            try
+            {
+                FeedbackCount++;
+                CharacterMainControl main = CharacterMainControl.Main;
+                BestiaryHitFx.Landing(at, radius, style, heavy, main != null ? main.transform.position : at, now);
+            }
+            catch (Exception) { }
+        }
+
         // ---------------- 群系武器（PC3）：9 把 × 开火 / 命中 / 击杀 ----------------
         // 和登记表 weaponFeel 同序同档（BestiaryGearTraitsGuard 逐条比对）。6.14：开火轻、命中轻、击杀中；
         // 单发重的（霰弹、草叉、鱼叉、狙、浮石）命中给中。草叉走「近战与草叉」场合（带局部顿帧），其余走「群系武器」场合。

@@ -6,15 +6,16 @@
 // 在家：开图时每处掷一次（BestiaryLairRules.AtHome）；巢穴信物待生效的那张图全部在家，用掉即清。
 // 图钉：在家开图就标朱砂（子场景还没加载时等加载了再标）；不在家或已打倒的，发现过的留淡色；走到 75 m 内算发现。
 // 刷：主角与巢穴同一子场景、离巢穴 25–75 m；存活或性能上限满了先收回一只没交手的，下一秒再刷（巢穴主优先）。
-// 拴绳：主角在巢穴半径加余量内才追（BestiaryMember.LairTarget 交给习性层当交战目标，放招式），否则回巢；
+// 拴绳：每秒找同层、进了巢圈的敌对角色（BestiaryMember.LairTarget 交给习性层放招），离开余量后回巢；
 //   移动经官方 SetForceMoveVelocity（重力、贴地、碰撞归官方），朝向经官方 ForceTurnTo，不 SetPosition。
-//   手下照精英的做法跟着领队（官方 leader 字段），领队倒下由习性层让手下四散。「任何阵营进圈都打」还没做。
+//   手下跟着领队，用官方寻路返巢；领队倒下由习性层让手下四散。
 // 倒下：巢穴图钉转淡色、记「发现过」，打击感按「打倒巢穴主」重档，身体散架。
 // 记忆：发现过的巢穴点、巢穴信物待生效与岚潮世界阶段都在本槽存档里（P1），经 BestiaryLairMemory 读写。
 // ============================================================================
 
 using System;
 using System.Collections.Generic;
+using Duckov.Utilities;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -72,7 +73,7 @@ namespace BossRush
             internal BestiaryBody Body;
             internal Vector3 Center;
             internal float Radius;
-            internal bool Down;
+            internal bool Down, Burning;
         }
 
         internal readonly int BossIndex;
@@ -82,6 +83,7 @@ namespace BossRush
         private readonly BestiaryMapPins pins;
         private readonly List<Site> sites = new List<Site>();
         private readonly List<Lair> lairs = new List<Lair>();
+        private readonly Collider[] targetHits = new Collider[64];
         private int spawning = NoSpawn;
         private bool disposed, warned, bodyUnavailable, preparedBody;
         private float retryAt;
@@ -137,6 +139,14 @@ namespace BossRush
                 }
                 if (pins.Has(s.Pin)) pins.Restyle(s.Pin, style);
                 else if (scene != NotLoaded && boss != null) s.Pin = pins.PinAt(s.Center, scene, boss.NameKey, style);
+            }
+            for (int i = 0; i < lairs.Count; i++)
+            {
+                Lair lair = lairs[i];
+                BestiaryMember member = lair.Member;
+                if (member == null || !member.Alive || !member.Character.gameObject.activeInHierarchy) continue;
+                member.LairTarget = FindTarget(member, player);
+                if (boss.Id == BestiaryLairRules.HaystackId) TickHaystackFire(lair);
             }
         }
 
@@ -236,13 +246,15 @@ namespace BossRush
             ReleasePreparedBody();
             member.Body = body;
             bool anchored = site >= 0 && site < sites.Count;
+            member.LairCenter = anchored ? sites[site].Center : at;
+            member.LairRadius = anchored ? sites[site].Data.Radius : DevRadius;
             lairs.Add(new Lair
             {
                 Site = anchored ? site : DevAnchor,
                 Member = member,
                 Body = body,
-                Center = anchored ? sites[site].Center : at,
-                Radius = anchored ? sites[site].Data.Radius : DevRadius,
+                Center = member.LairCenter,
+                Radius = member.LairRadius,
             });
             if (anchored) sites[site].Boss = member;
             Spawned++;
@@ -270,7 +282,7 @@ namespace BossRush
 
         // ---------------- 每帧 ----------------
 
-        /// <summary>每帧：拴绳内追主角、出了就回巢；身体动作；倒下转图钉、散架。没有巢穴主在场时只判一次计数。</summary>
+        /// <summary>每帧：拴绳内追目标、出了就回巢；身体动作；倒下转图钉、散架。没有巢穴主在场时只判一次计数。</summary>
         internal void Frame(float now, float dt)
         {
             if (lairs.Count == 0) return;
@@ -291,24 +303,35 @@ namespace BossRush
             }
         }
 
+        private static void TickHaystackFire(Lair lair)
+        {
+            CharacterMainControl c = lair.Member.Character;
+            var burn = GameplayDataSettings.Buffs.Burn;
+            bool hasBurn = burn != null && c.HasBuff(burn.ID);
+            if (hasBurn && !lair.Burning) BestiaryAbilityFx.FrenzyFlare(c.transform.position, BestiaryFxStyle.Fire);
+            lair.Burning = hasBurn;
+        }
+
         private void Drive(Lair l, CharacterMainControl player, float now, float dt)
         {
             CharacterMainControl c = l.Member.Character;
             Vector3 pos = c.transform.position;
-            bool chase = player != null && player.Health != null && !player.Health.IsDead && Team.IsEnemy(l.Member.Team, player.Team)
-                && BestiaryLairRules.Chases(Horizontal(player.transform.position, l.Center), l.Radius);
-            l.Member.LairTarget = chase ? player : null;
-            Vector3 goal = chase ? ClampToCircle(player.transform.position, l.Center, l.Radius) : l.Center;
+            CharacterMainControl target = l.Member.LairTarget;
+            bool chase = CanTarget(l.Member, target, true);
+            if (!chase) l.Member.LairTarget = null;
+            bool breach = l.Body.Breaching;
+            Vector3 goal = breach ? l.Body.BreachGoal : chase ? ClampToCircle(target.transform.position, l.Center, l.Radius) : l.Center;
             Vector3 to = goal - pos;
             to.y = 0f;
             float distance = to.magnitude;
-            bool moving = distance > (chase ? ChaseStop : BestiaryLairRules.HomeArrive);
+            bool moving = distance > (breach ? 0.01f : chase ? ChaseStop : BestiaryLairRules.HomeArrive);
             float factor = l.Body.Frame(now, dt, moving, distance);
-            Vector3 velocity = moving && factor > 0f && distance > 1e-3f ? to / distance * (BestiaryBodyGaits.SpeedOf(l.Body.Kind) * factor) : Vector3.zero;
+            float speed = breach ? BestiaryLairRules.BreachSpeed(distance, dt) : BestiaryBodyGaits.SpeedOf(l.Body.Kind) * BestiaryLairRules.MoveSpeedFactor(l.Burning);
+            Vector3 velocity = moving && factor > 0f && distance > 1e-3f ? to / distance * (speed * factor) : Vector3.zero;
             try
             {
                 c.SetForceMoveVelocity(velocity);
-                Vector3 face = chase ? player.transform.position - pos : to;
+                Vector3 face = chase && !breach ? target.transform.position - pos : to;
                 face.y = 0f;
                 if (face.sqrMagnitude > 0.01f && c.movementControl != null) c.movementControl.ForceTurnTo(face.normalized);
             }
@@ -344,6 +367,7 @@ namespace BossRush
             if (l.Member != null)
             {
                 l.Member.LairTarget = null;
+                l.Member.LairRadius = 0f;
                 l.Member.Body = null;
                 BestiaryFxLairPresence.Detach(l.Member);
                 CharacterMainControl c = l.Member.Character;
@@ -371,6 +395,45 @@ namespace BossRush
         }
 
         // ---------------- 小工具 ----------------
+
+        private CharacterMainControl FindTarget(BestiaryMember member, CharacterMainControl player)
+        {
+            CharacterMainControl tracked = member.LairTarget;
+            if (CanTarget(member, tracked, true)) return tracked;
+            CharacterMainControl closest = CanTarget(member, player, false) ? player : null;
+            Vector3 from = member.Character.transform.position;
+            float closestDistance = closest != null ? (closest.transform.position - from).sqrMagnitude : float.MaxValue;
+            int count = Physics.OverlapSphereNonAlloc(member.LairCenter, member.LairRadius + BestiaryLairRules.TargetHeight,
+                targetHits, GameplayDataSettings.Layers.damageReceiverLayerMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = targetHits[i];
+                targetHits[i] = null;
+                DamageReceiver receiver;
+                if (hit == null || !hit.TryGetComponent(out receiver) || receiver.health == null) continue;
+                CharacterMainControl candidate = receiver.health.TryGetCharacter();
+                if (!CanTarget(member, candidate, false)) continue;
+                BestiaryMember other;
+                if (candidate.TryGetComponent(out other) && other.Dormant) continue;
+                float distance = (candidate.transform.position - from).sqrMagnitude;
+                if (distance >= closestDistance) continue;
+                closest = candidate;
+                closestDistance = distance;
+            }
+            return closest;
+        }
+
+        internal static bool CanTarget(BestiaryMember guard, CharacterMainControl target, bool tracked)
+        {
+            CharacterMainControl guardCharacter = guard.Character;
+            if (guardCharacter == null || !guardCharacter.gameObject.activeInHierarchy || target == null || target == guardCharacter
+                || target.Health == null || target.Health.IsDead || !target.gameObject.activeInHierarchy
+                || (!target.IsMainCharacter && target.gameObject.scene != guardCharacter.gameObject.scene)
+                || !Team.IsEnemy(guard.Team, target.Team)) return false;
+            Vector3 at = target.transform.position;
+            return BestiaryLairRules.CanFocus(Horizontal(at, guard.LairCenter), Mathf.Abs(at.y - guard.LairCenter.y),
+                guard.LairRadius, tracked);
+        }
 
         private static float Horizontal(Vector3 a, Vector3 b)
         {
@@ -414,6 +477,26 @@ namespace BossRush
         internal int PinOfSite(int site) { return site >= 0 && site < sites.Count ? sites[site].Pin : 0; }
 
         internal bool HomeAt(int site) { return site >= 0 && site < sites.Count && sites[site].Home; }
+
+#if BOSSRUSH_DEV
+        /// <summary>只读（全自动验收）：这处巢穴所在的子场景名，以及它现在加载了没有（没加载时按设计不挂图钉、不刷巢穴主）。</summary>
+        internal string DevSceneOf(int site, out bool loaded)
+        {
+            loaded = false;
+            if (site < 0 || site >= sites.Count) return null;
+            string scene = sites[site].Data.Scene;
+            loaded = SceneIndexOf(scene) != NotLoaded;
+            return scene;
+        }
+
+        /// <summary>只读（全自动验收）：这处巢穴的巢穴主还在场上没有（进图落点已在距离带里时，它可能早于 lair_approach 刷出）。</summary>
+        internal bool DevBossAlive(int site)
+        {
+            if (site < 0 || site >= sites.Count) return false;
+            BestiaryMember b = sites[site].Boss;
+            return !ReferenceEquals(b, null) && b != null && !b.Down && b.Alive;
+        }
+#endif
 
         internal BestiaryBody BodyOf(BestiaryMember member)
         {

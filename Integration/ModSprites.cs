@@ -7,7 +7,7 @@
 //   2. Get 的顺序：自身缓存 → production_icons 压缩包（ProductionIconCache 借出）
 //      → 不许散图（ProductionIconCache.AllowRawFallback 为 false：正式构建且包在）就返回 null → 解码散图。
 //      解码：RGBA32、markNonReadable（不留 CPU 像素副本）、DontSave、Clamp、PPU 100，名字取文件名。
-//   3. GetUnpacked 只给不进压缩包、正式构建也必须读散图的美术（目前只有潮闸镇信件插画 jpg）。
+//   3. GetUnpacked 只给不进压缩包、正式构建也必须读散图的美术（潮闸镇信件插画 jpg、面板纸底 skyisland_paper.png）。
 //   4. 取到的 Sprite / Texture 对调用方一律是借用的，调用方不 Destroy：
 //      压缩包里的归 ProductionIconCache（包卸载时一起销毁），解码出来的归本类。
 //      要改采样参数的调用方（云蚋精灵表改点采样）改的是共享贴图，同一路径只给一个用途。

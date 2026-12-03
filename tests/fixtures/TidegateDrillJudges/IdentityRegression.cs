@@ -8,8 +8,57 @@ namespace BossRush
 {
     internal static class IdentityRegression
     {
+        private static void FixedWeaponTransactions()
+        {
+            var actor = CharacterMainControl.Create("fixed weapon");
+            var slot = actor.CharacterItem.Mounts["PrimaryWeapon"];
+            actor.characterPreset = new CharacterRandomPreset { nameKey = "family" };
+            var original = new Item { TypeID = 12, Gun = new ItemSetting_Gun { AmmoId = 632 } };
+            var oldAmmo = new Item { TypeID = 632, FromInfoKey = "family" };
+            var otherLoot = new Item { TypeID = 632, FromInfoKey = "other" };
+            actor.CharacterItem.Inventory.Add(oldAmmo);
+            actor.CharacterItem.Inventory.Add(otherLoot);
+            slot.Content = original;
+            actor.agentHolder.ChangeHoldItem(original);
+            Action equip = () => EnemyOutfitKit.EquipFixedWeapon(actor, "PrimaryWeapon", 250, "Item_Shot_MP155_Lv_2", 631, true, true);
+            for (int failure = 0; failure < 4; failure++)
+            {
+                ItemAssetsCollection.Missing = failure == 0 ? 250 : 0;
+                slot.Reject = failure == 1;
+                actor.agentHolder.RejectId = failure == 2 ? 250 : 0;
+                SkyIslandEnemyArmory.RejectAmmo = failure == 3;
+                bool rejected = false;
+                try { equip(); } catch (InvalidOperationException) { rejected = true; }
+                Check(rejected && slot.Content == original && !original.Destroyed && !oldAmmo.Destroyed && actor.CurrentHoldItemAgent.Item == original, "fixed weapon rollback " + failure);
+            }
+            SkyIslandEnemyArmory.RejectAmmo = false;
+            equip();
+            Item gun = slot.Content;
+            Check(original.Destroyed && actor.CurrentHoldItemAgent.Item == gun && gun.Gun.buff == null
+                && gun.Tags.Contains(Duckov.Utilities.GameplayDataSettings.Tags.DestroyOnLootBox), "gun equipped without buffs and marked on instance");
+            equip();
+            Check(slot.Content == gun && actor.CharacterItem.Inventory.FindAll(i => i.TypeID == 631).Count == 1, "same gun reused without duplicate reserve");
+            Check(oldAmmo.Destroyed && !otherLoot.Destroyed, "retire only previous gun’s own reserve");
+            for (int mode = 0; mode < 2; mode++)
+            {
+                var fresh = CharacterMainControl.Create("reserve ownership");
+                fresh.characterPreset = new CharacterRandomPreset { nameKey = "family" };
+                var retired = new Item { Gun = new ItemSetting_Gun { AmmoId = 632 } };
+                fresh.CharacterItem.Mounts["PrimaryWeapon"].Content = retired;
+                var reserve = new Item { TypeID = 632, FromInfoKey = "family" };
+                fresh.CharacterItem.Inventory.Add(reserve);
+                if (mode == 0) fresh.CharacterItem.Mounts["SecondaryWeapon"].Content = new Item { Gun = new ItemSetting_Gun { AmmoId = 632 } };
+                else fresh.CharacterItem.Inventory.Add(new Item { TypeID = 632, FromInfoKey = "family" });
+                EnemyOutfitKit.EquipFixedWeapon(fresh, "PrimaryWeapon", 250, "Item_Shot_MP155_Lv_2", 631, false, false);
+                Check(!reserve.Destroyed, "keep reserve for sidearm or ambiguous source");
+            }
+            EnemyOutfitKit.EquipFixedWeapon(actor, "MeleeWeapon", 98, "Item_Shovel", 0, false, false);
+            Check(actor.CurrentHoldItemAgent.Item.TypeID == 98 && actor.CurrentHoldItemAgent.Item.Tags.Count == 0, "official melee remains lootable");
+        }
+
         internal static void Run()
         {
+            FixedWeaponTransactions();
             var cases = new[] {
                 new object[]{"town","scav",TidegateEnemyRole.Regular,"突击队员",42,33,30,9,0xA4AE64},
                 new object[]{"town","scav",TidegateEnemyRole.Captain,"突击队长",43,2,1,5,0x8E4659},
@@ -167,6 +216,14 @@ namespace BossRush
         internal static Dictionary<string,string> Labels = new Dictionary<string,string>();
         internal static void InjectLocalization(string key, string text) { Labels[key] = text; }
     }
+    internal static class EquipmentHelper
+    {
+        internal static void AddTagToItem(Item item, string tag)
+        {
+            Duckov.Utilities.Tag known = Duckov.Utilities.GameplayDataSettings.Tags.DestroyOnLootBox;
+            item.Tags.Add(tag == known.name ? known : new Duckov.Utilities.Tag { name = tag });
+        }
+    }
     internal static class SkyIslandBossForge
     { internal static Slot FindSlot(Item item, string key) { return item == null ? null : item.Mounts[key]; } }
 }
@@ -176,11 +233,40 @@ namespace Duckov.Utilities
     {
         internal static BossRush.CustomFaceData CustomFaceData=new BossRush.CustomFaceData();
         internal static class Layers { internal const int wallLayerMask = 1; }
+        internal static class Tags { internal static readonly Tag DestroyOnLootBox = new Tag { name = "DestroyOnLootBox" }; }
     }
+    internal sealed class Tag { internal string name; }
+    internal sealed class RandomContainer<T>
+    {
+        internal struct Entry { internal T value; internal float weight; }
+        internal List<Entry> entries = new List<Entry>();
+        internal void AddEntry(T value, float weight) { entries.Add(new Entry { value = value, weight = weight }); }
+    }
+}
+internal struct RandomItemGenerateDescription
+{
+    internal struct Entry { internal int itemTypeID; }
+    internal float chance;
+    internal UnityEngine.Vector2Int randomCount;
+    internal bool controlDurability, randomFromPool;
+    internal UnityEngine.Vector2 durability, durabilityIntegrity;
+    internal Duckov.Utilities.RandomContainer<Entry> itemPool;
+    internal Duckov.Utilities.RandomContainer<Duckov.Utilities.Tag> tags;
+    internal List<Duckov.Utilities.Tag> addtionalRequireTags, excludeTags;
+    internal Duckov.Utilities.RandomContainer<int> qualities;
+}
+internal sealed class ItemSetting_Gun
+{
+    internal object buff;
+    internal Item GetCurrentLoadedBullet() { return null; }
+    internal int AmmoId = 631;
+    internal bool IsValidBullet(Item item) { return item != null && item.TypeID == AmmoId; }
 }
 namespace UnityEngine
 {
     internal struct Color { internal float r,g,b,a; internal Color(float r,float g,float b,float a) { this.r=r;this.g=g;this.b=b;this.a=a; } }
+    internal struct Vector2 { internal float x, y; }
+    internal struct Vector2Int { internal int x, y; internal Vector2Int(int x, int y) { this.x = x; this.y = y; } }
 }
 namespace ItemStatsSystem
 {
@@ -189,25 +275,35 @@ namespace ItemStatsSystem
         internal int TypeID;
         internal string DisplayNameRaw;
         internal bool UseDurability, Destroyed;
-        internal float Durability, MaxDurability;
+        internal float Durability, MaxDurability, DurabilityLoss;
+        internal string FromInfoKey;
+        internal ItemSetting_Gun Gun;
         internal Dictionary<string,Slot> Mounts = new Dictionary<string,Slot> {
-            {"Helmat",new Slot()}, {"Armor",new Slot()}, {"FaceMask",new Slot()}, {"Headset",new Slot()}
+            {"SecondaryWeapon",new Slot()}, {"PrimaryWeapon",new Slot()}, {"MeleeWeapon",new Slot()}, {"Helmat",new Slot()}, {"Armor",new Slot()}, {"FaceMask",new Slot()}, {"Headset",new Slot()}
         };
         internal void DestroyTree() { Destroyed = true; }
         internal void Detach() { }
+        // 公开槽位、同口径备弹与装备代理的最小替身。
+        internal TagSet Tags = new TagSet();
+        internal IEnumerable<Slot> Slots { get { return Mounts.Values; } }
+        internal List<Item> Inventory = new List<Item>();
+        internal bool GetBool(string key, bool fallback) { return key == "IsBullet" && (TypeID == 631 || TypeID == 632); }
+        internal T GetComponent<T>() where T : class { return Gun as T; }
     }
+    internal sealed class TagSet : List<Duckov.Utilities.Tag>
+    { internal bool Contains(string name) { return Exists(t => t != null && t.name == name); } }
     internal static class ItemAssetsCollection
     {
         internal static int Missing;
         internal static Item Last;
         private static readonly Dictionary<int,string> Names = new Dictionary<int,string> {
-            {2,"ArmorLV3"},{26,"GasMask_01"},{27,"Goggle"},{32,"ArmorLV1"},{33,"ArmorLV2"},{34,"ArmorLV4"},
+            {250,"Shot_MP155_Lv_2"}, {631,"Ammo"}, {98,"Shovel"}, {2,"ArmorLV3"},{26,"GasMask_01"},{27,"Goggle"},{32,"ArmorLV1"},{33,"ArmorLV2"},{34,"ArmorLV4"},
             {42,"HelmatLV2"},{43,"HelmatLV3"},{44,"HelmatLV4"},{59,"Pot"},{104,"Hat"},{138,"HeadLantern"},
             {679,"HeadsetLV1"},{741,"Glass"},{744,"SunGlass"},{1142,"ArmorLV3_3"},{1143,"HelmatLV1_2"},
             {1144,"HelmatLV2_2"},{1145,"HelmatLV3_2"},{1146,"HelmatLV3_UN"}
         };
         internal static Item GetPrefab(int id) { return id == Missing ? null : new Item { TypeID=id, DisplayNameRaw="Item_"+Names[id] }; }
-        internal static Item InstantiateSync(int id) { Last = GetPrefab(id); return Last; }
+        internal static Item InstantiateSync(int id) { Last = GetPrefab(id); if (Last != null && id == 250) Last.Gun = new ItemSetting_Gun { buff = new object() }; return Last; }
     }
 }
 namespace ItemStatsSystem.Items
@@ -217,6 +313,7 @@ namespace ItemStatsSystem.Items
         internal Item Content;
         internal bool Reject;
         internal int Refreshes;
+        internal Item Unplug() { Item previous = Content; Content = null; return previous; }
         internal bool CanPlug(Item item) { return !Reject; }
         // 与官方一致：插上成功就触发 onSlotContentChanged（装备外观随之重建一次）。
         internal bool Plug(Item item, out Item previous) { previous = Content; if (Reject) return false; Content = item; Refreshes++; return true; }

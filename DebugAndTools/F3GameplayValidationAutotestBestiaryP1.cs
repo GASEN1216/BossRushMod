@@ -100,24 +100,29 @@ namespace BossRush
         }
 
         /// <summary>
-        /// assert:bestiary_portraits：每个家族的本体立绘都在包里；统计里打倒过岚染的，岚染立绘也要在。缺一张就 FAIL（计划 13.4，
+        /// assert:bestiary_portraits：核对全部家族、小动物和可出现的岚染立绘。缺一张就 FAIL（计划 13.4，
         /// 页签不画替身，只画空框）。只问包里有没有，不加载贴图。
         /// </summary>
         private static F3AutotestAssertion BestiaryP1Portraits(string label)
         {
             BestiaryCatalogData catalog = BestiaryData.Catalog;
             if (catalog == null) return AutotestAssertion(label, "FAIL", "bestiary_catalog_missing", null);
-            BestiarySaveData ledger = BestiaryLedger.Data;
             var missing = new List<string>();
             int checkedCount = 0;
             foreach (BestiaryFamily family in catalog.Families)
             {
                 checkedCount++;
                 if (!CodexPortraitCache.DevBestiaryPortraitInBundle(CodexPortraitCache.BestiaryPortraitAssetName(family.Id, false))) missing.Add(family.Id);
-                if (BestiaryLedgerRules.StormKills(ledger, family.Id) <= 0) continue;
+                if (family.Slot == BestiarySlot.Event) continue;
                 checkedCount++;
                 if (!CodexPortraitCache.DevBestiaryPortraitInBundle(CodexPortraitCache.BestiaryPortraitAssetName(family.Id, true)))
                     missing.Add(family.Id + BestiaryLedgerRules.StormSuffix);
+            }
+            foreach (BestiaryCritter critter in catalog.Critters)
+            {
+                checkedCount++;
+                if (!CodexPortraitCache.DevBestiaryPortraitInBundle(CodexPortraitCache.BestiaryPortraitAssetName(critter.Id, false)))
+                    missing.Add(critter.Id);
             }
             string metrics = "checked=" + checkedCount + ",missing=" + missing.Count + ",bundle=" + CodexTuning.PortraitBundleName
                 + (missing.Count > 0 ? ",first=" + string.Join("|", missing.GetRange(0, Math.Min(8, missing.Count)).ToArray()) : string.Empty);
@@ -159,6 +164,8 @@ namespace BossRush
                 AutotestFail(record, label, player == null ? "no_player" : "no_target", "candidates=" + members.Count, true);
                 yield break;
             }
+            yield return BestiaryFrameActor(record, target.Character, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
             if (storm) target.Storm = true;
             bool killed = HurtAutotestToDeath(target.Character, player);
             record.Notes.Add(label + ":killed=" + killed);
@@ -200,8 +207,46 @@ namespace BossRush
             var s0 = new BestiaryGuideSnapshot();
             raid.DevObserve(ref s0);
             int kills0 = BestiaryLedger.Kills(familyId);
-            BestiaryFar(record, meters);
-            if (_autotest.StepFailed) yield break;
+            var eligible = new List<BestiaryMember>();
+            raid.DevCollectRecallTargets(eligible);
+            BestiaryMember target = eligible.Find(m => m.FamilyId == familyId &&
+                (_priorTrialResidents == null || !_priorTrialResidents.Contains(m)));
+            if (target == null) { AutotestFail(record, label, "no_fresh_recall_target", familyId, true); yield break; }
+            float required = Mathf.Max(meters, raid.Biome.RecallDistance + 2f);
+            Vector3 center = target.Character.transform.position;
+            var candidates = new List<Vector3> { _bestiaryRaidStart };
+            for (int ring = 1; ring <= 3; ring++)
+                for (int i = 0; i < 24; i++)
+                    candidates.Add(center + Quaternion.Euler(0f, i * 15f, 0f) * Vector3.forward * (required + ring * 12f));
+            Vector3 best;
+            float clearance;
+            CharacterMainControl player = CharacterMainControl.Main;
+            raid.DevFarthestLanding(player.transform.position, candidates, out best, out clearance, center);
+            if (clearance < required)
+            {
+                // 起点可能位于独立小岛；候选环沿原高度采样会漏掉整片坡地。用已登记的本图刷点选真实连通的两端。
+                for (int i = candidates.Count - 1; i >= 0 && clearance < required; i--)
+                {
+                    Vector3 start = candidates[i], landing;
+                    if (!BestiarySolidFloor(start) || !SpawnPositionHelper.IsReachableAnchor(start)) continue;
+                    foreach (Vector3 end in candidates)
+                    {
+                        if ((end - start).sqrMagnitude < required * required || !BestiarySolidFloor(end)
+                            || !SpawnPositionHelper.TryResolveReachableFrom(end, start, 2f, 0f, out landing)
+                            || Vector3.Distance(start, landing) < required) continue;
+                        target.Character.SetPosition(start);
+                        player.SetPosition(start);
+                        record.Notes.Add("recall_course_start=" + start);
+                        best = landing;
+                        clearance = Vector3.Distance(target.Character.transform.position, best);
+                        break;
+                    }
+                }
+            }
+            if (clearance < required)
+            { AutotestFail(record, label, "no_connected_recall_landing", "distance=" + clearance + ",required=" + required + ",from=" + center, true); yield break; }
+            player.SetPosition(best);
+            record.Notes.Add("recall_target=" + target.GetInstanceID() + ",distance=" + clearance + ",landing=" + best);
 
             float until = Time.realtimeSinceStartup + BestiaryP1RecallSeconds;
             var s = s0;
@@ -211,13 +256,13 @@ namespace BossRush
                 s = new BestiaryGuideSnapshot();
                 raid.DevObserve(ref s);
                 alive1 = BestiaryP1Alive(familyId);
-                if ((s.Recalled > s0.Recalled && alive1 < alive0) || Time.realtimeSinceStartup >= until) break;
+                if ((target.DevRecalledForDistance && s.Recalled > s0.Recalled) || Time.realtimeSinceStartup >= until) break;
                 yield return WaitAutotestReal(1f);
             }
             int kills1 = BestiaryLedger.Kills(familyId);
             string metrics = "recalled=" + s0.Recalled + "->" + s.Recalled + ",alive=" + alive0 + "->" + alive1 + ",down=" + s0.Dead + "->" + s.Dead
                 + ",kills=" + kills0 + "->" + kills1;
-            record.Assertions.Add(AutotestBool(label + ":recalled", s.Recalled > s0.Recalled && alive1 < alive0,
+            record.Assertions.Add(AutotestBool(label + ":recalled", target.DevRecalledForDistance && s.Recalled > s0.Recalled,
                 "not_recalled_within_" + BestiaryP1RecallSeconds.ToString("F0", CultureInfo.InvariantCulture) + "s", metrics));
             record.Assertions.Add(AutotestBool(label + ":not_counted", kills1 == kills0, "recall_counted_as_kill", metrics));
         }

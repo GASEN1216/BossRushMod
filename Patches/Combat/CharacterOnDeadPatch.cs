@@ -5,6 +5,7 @@
 // Mode G 门控（加法分支）：Mode G run-scoped 额外死亡掉落抑制注册表命中时
 // 跳过两个 handler；查询默认 false、no-throw、异常 fail-open=false。
 // 百兽志岚潮（P6）：加官方 OnDead 的 DamageInfo dmgInfo 参数，转一行给 StormSurgeRuntime.OnCharacterDead 判翻转。
+// 百兽志成员死亡按本趟配额和库存结算，在官方建尸体箱之前。
 // 百兽志地图版 Boss（P10）：紧接着一行 BestiaryMapBossLoot.OnCharacterDead，专属掉落统一结算与每日上限（建尸体箱之前改角色物品）。
 // 百兽志偷东西（P11）：主角倒下时一行转给 BestiaryLostItems.OnCharacterDead，在官方 LevelManager 记遗体（CharacterDieTask）之前送回失物。
 // ============================================================================
@@ -37,6 +38,7 @@ namespace BossRush
             BestiaryMapBossLoot.OnCharacterDead(__instance);
             // 百兽志 P11：主角倒下时把小偷摸走的失物送回背包（不是主角、没有在外的失物都 O(1) 返回）。
             BestiaryLostItems.OnCharacterDead(__instance);
+            BestiaryDrops.OnCharacterDead(__instance, dmgInfo);
 
             // Mode G 额外死亡掉落抑制（加法分支）：
             // 先读静态 bool 快速早返，未激活时不建集合、不分配；

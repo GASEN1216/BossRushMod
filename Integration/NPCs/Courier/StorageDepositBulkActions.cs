@@ -122,7 +122,7 @@ namespace BossRush
                         emptyText = L10n.T("空", "Empty");
                     }
                     retrieveAllText.text = emptyText;
-                    retrieveAllText.color = BossRushUIColors.TextSecondary;
+                    retrieveAllText.color = BossRushHudColors.TextSecondary;
                 }
                 else
                 {
@@ -168,7 +168,7 @@ namespace BossRush
                     );
 
                     retrieveAllText.text = displayText;
-                    retrieveAllText.color = BossRushUIColors.TextPrimary;  // 基础颜色，实际颜色由富文本控制
+                    retrieveAllText.color = BossRushHudColors.TextPrimary;  // 基础颜色，实际颜色由富文本控制
 
                     ModBehaviour.DevLog("[StorageDepositService] 更新操作按钮: 总费用=" + totalFee + ", 物品数=" + itemCount + ", 可支付=" + canAfford);
                 }

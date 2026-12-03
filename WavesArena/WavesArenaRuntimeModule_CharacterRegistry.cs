@@ -231,6 +231,9 @@ namespace BossRush
                         continue;
                     }
 
+                    // 血猎首批与战中补位都登记在 E/F 共用的存活表。
+                    if (owner.IsModeFActive && owner.IsModeETrackedEnemyForArena(c)) continue;
+
                     // BossRush 自己生成的大兴兴：保留
                     bool isOwnedByBossRush = false;
                     try

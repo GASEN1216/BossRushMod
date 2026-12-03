@@ -5,8 +5,7 @@
 // 入口两个，都不新开订阅、不新开补丁：
 //   Apply：受击前缀 ModeHFriendlyFireReceiverPatch（DamageReceiver.Hurt）的第五个消费者。热路径：不分配、不写日志、不调 Hurt。
 //     只就地改这一下的伤害信息（流血几率、点燃、穿甲、标记增伤），其余（减速、钉住、拉近、连锁、溅射、触电、打击感）记进定长队列，
-//     下一帧在 Frame 里做（不在别人的 Hurt 里再结算 Hurt）。顺带转给两件套：主角挨打 → BestiaryGearSetEffects.OnMainHurt（当场），
-//     主角近战打中 → 记进队列、Frame 里转 OnMeleeHit（击退）。
+//     下一帧在 Frame 里结算。主角近战命中也经队列转给 OnMeleeHit 做套装击退。
 //   Frame：BestiaryRuntimeModule.OnUpdate 每帧一行。先看主角手里拿的是不是百兽志武器（引用没变就只比一次），
 //     手里不是、也没有标记 / 减速 / 推动 / 待处理在跑时到这里就返回（§4.12：关着时每帧 O(1)）。
 // 开火与挥砍不订阅官方静态事件（计划 13.4 新的全局订阅只许 AIMainBrain.OnSoundSpawned）：枪看弹匣数变少、近战看官方攻击动作
@@ -72,7 +71,7 @@ namespace BossRush
         private static readonly Shock[] shocks = new Shock[ShockSlots];
         private static readonly Collider[] overlap = new Collider[OverlapSlots];
         /// <summary>连锁这一串 / 溅射这一下挑中的（溅射最多 8 只）。</summary>
-        private static readonly Health[] picked = new Health[8];
+        private static readonly DamageReceiver[] picked = new DamageReceiver[8];
         private static int pendingCount, slowCount, markCount, shoveCount, recentCount, shockNext;
 
         private static CharacterMainControl lastMain;
@@ -129,11 +128,7 @@ namespace BossRush
                 CharacterMainControl from = info.fromCharacter;
                 CharacterMainControl main = CharacterMainControl.Main;
                 if (from == null || main == null) return;
-                if (!ReferenceEquals(from, main))
-                {
-                    if (receiver.IsMainCharacter) BestiaryGearSetEffects.OnMainHurt(Time.time);
-                    return;
-                }
+                if (!ReferenceEquals(from, main)) return;
                 Health health = receiver.health;
                 CharacterMainControl victim = health != null ? health.TryGetCharacter() : null;
                 if (victim == null || ReferenceEquals(victim, main)) return;
@@ -503,15 +498,14 @@ namespace BossRush
 
         private static void Chain(Pending p, CharacterMainControl main, float now)
         {
-            picked[0] = p.Health;
-            int count = 1;
+            int count = 0;
             Vector3 at = p.Point;
             for (int jump = 0; jump < BestiaryItemCatalog.ChainJumps; jump++)
             {
-                Health next = Nearest(at, BestiaryItemCatalog.ChainRadius, main, count);
+                DamageReceiver next = Nearest(at, BestiaryItemCatalog.ChainRadius, main, p.Health, count);
                 if (next == null) break;
                 picked[count++] = next;
-                CharacterMainControl c = next.TryGetCharacter();
+                CharacterMainControl c = next.health.TryGetCharacter();
                 Vector3 to = c != null ? c.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift : at;
                 BestiaryAbilityFx.Beam(at, to, BestiaryFxStyle.Lightning);
                 Hurt(next, main, BestiaryItemCatalog.ChainDamage(p.Damage, jump), to, at, p.Weapon, true);
@@ -519,7 +513,7 @@ namespace BossRush
                 at = to;
             }
             for (int i = 0; i < picked.Length; i++) picked[i] = null;
-            if (count > 1) TraitProcs[BestiaryItemCatalog.TraitChain]++;
+            if (count > 0) TraitProcs[BestiaryItemCatalog.TraitChain]++;
         }
 
         private static void Burst(Pending p, CharacterMainControl main)
@@ -529,53 +523,50 @@ namespace BossRush
             int hits = 0;
             for (int i = 0; i < n && hits < picked.Length; i++)
             {
-                Health h = EnemyHealth(overlap[i], main);
-                if (h == null || ReferenceEquals(h, p.Health) || HitThisBurst(h, hits)) continue;
-                picked[hits++] = h;
+                DamageReceiver receiver = EnemyReceiver(overlap[i], main);
+                if (receiver == null || ReferenceEquals(receiver.health, p.Health) || AlreadyPicked(receiver.health, hits)) continue;
+                picked[hits++] = receiver;
             }
             for (int i = 0; i < n; i++) overlap[i] = null;
             // 先挑齐再结算：Hurt 可能让别的东西（官方掉落、亡语）动到碰撞体，挑的时候不夹着结算。
             for (int i = 0; i < hits; i++)
             {
-                Health h = picked[i];
+                DamageReceiver receiver = picked[i];
                 picked[i] = null;
-                if (h == null || h.IsDead) continue;
-                CharacterMainControl c = h.TryGetCharacter();
+                if (receiver == null || receiver.health == null || receiver.health.IsDead) continue;
+                CharacterMainControl c = receiver.health.TryGetCharacter();
                 Vector3 to = c != null ? c.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift : p.Point;
-                Hurt(h, main, BestiaryItemCatalog.BurstDamage(p.Damage), to, p.Point, p.Weapon, false);
+                Hurt(receiver, main, BestiaryItemCatalog.BurstDamage(p.Damage), to, p.Point, p.Weapon, false);
                 BurstHits++;
             }
             TraitProcs[BestiaryItemCatalog.TraitBurst]++;
         }
 
-        private static bool HitThisBurst(Health h, int hits)
+        private static bool AlreadyPicked(Health h, int hits)
         {
-            for (int i = 0; i < hits; i++) if (ReferenceEquals(picked[i], h)) return true;
+            for (int i = 0; i < hits; i++) if (picked[i] != null && ReferenceEquals(picked[i].health, h)) return true;
             return false;
         }
 
         /// <summary>at 周围 radius 内最近的、和主角敌对、活着、还没被这一串挑过的那只。</summary>
-        private static Health Nearest(Vector3 at, float radius, CharacterMainControl main, int pickedCount)
+        private static DamageReceiver Nearest(Vector3 at, float radius, CharacterMainControl main, Health primary, int pickedCount)
         {
             int n = Physics.OverlapSphereNonAlloc(at, radius, overlap, GameplayDataSettings.Layers.damageReceiverLayerMask);
-            Health best = null;
+            DamageReceiver best = null;
             float bestD2 = float.MaxValue;
             for (int i = 0; i < n; i++)
             {
                 Collider col = overlap[i];
                 overlap[i] = null;
-                Health h = EnemyHealth(col, main);
-                if (h == null) continue;
-                bool seen = false;
-                for (int k = 0; k < pickedCount; k++) if (ReferenceEquals(picked[k], h)) { seen = true; break; }
-                if (seen) continue;
+                DamageReceiver receiver = EnemyReceiver(col, main);
+                if (receiver == null || ReferenceEquals(receiver.health, primary) || AlreadyPicked(receiver.health, pickedCount)) continue;
                 float d2 = (col.transform.position - at).sqrMagnitude;
-                if (d2 < bestD2) { bestD2 = d2; best = h; }
+                if (d2 < bestD2) { bestD2 = d2; best = receiver; }
             }
             return best;
         }
 
-        private static Health EnemyHealth(Collider col, CharacterMainControl main)
+        private static DamageReceiver EnemyReceiver(Collider col, CharacterMainControl main)
         {
             if (col == null) return null;
             DamageReceiver r = col.GetComponent<DamageReceiver>();
@@ -583,11 +574,11 @@ namespace BossRush
             if (h == null || h.IsDead) return null;
             CharacterMainControl c = h.TryGetCharacter();
             if (c == null || ReferenceEquals(c, main) || !Team.IsEnemy(main.Team, c.Team)) return null;
-            return h;
+            return r;
         }
 
         /// <summary>主角打出的效果伤害：照官方受击（护甲照算），标成效果伤害，不再触发特性；连锁带电。</summary>
-        private static void Hurt(Health h, CharacterMainControl main, float damage, Vector3 at, Vector3 from, int weapon, bool electric)
+        private static void Hurt(DamageReceiver receiver, CharacterMainControl main, float damage, Vector3 at, Vector3 from, int weapon, bool electric)
         {
             if (!(damage > 0f)) return;
             DamageInfo info = new DamageInfo(main);
@@ -599,7 +590,7 @@ namespace BossRush
             normal.y = 0f;
             info.damageNormal = normal.sqrMagnitude > 1e-4f ? normal.normalized : Vector3.forward;
             if (electric) info.AddElementFactor(ElementTypes.electricity, 1f);
-            h.Hurt(info);
+            receiver.Hurt(info);
         }
 
         // ---------------- 岚染触电冷却、击杀反馈 ----------------

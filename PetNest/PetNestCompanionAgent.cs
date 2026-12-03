@@ -107,8 +107,8 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 致死钳制命中计数（PoC 探针与诊断读取）。步骤 7 接入 PetNestDownedHandler
-        /// 之后，退场与战痕落档由该 handler 承接，本计数只保留为可观测量。
+        /// 致死钳制命中计数（PoC 探针与诊断读取）。被打趴之后怎么办由 PetNestDownedHandler
+        /// 承接，本计数只保留为可观测量。
         /// </summary>
         internal static int LethalClampHitCount { get { return _lethalClampHitCount; } }
 
@@ -122,7 +122,7 @@ namespace BossRush
             try
             {
                 _lethalClampHitCount++;
-                ModBehaviour.DevLog("[PetNest] 拦截随从致死伤害，钳至 1 血（重伤不死）");
+                ModBehaviour.DevLog("[PetNest] 拦截随从致死伤害，钳至 1 血");
             }
             catch (Exception)
             {
@@ -166,6 +166,10 @@ namespace BossRush
         private DuckNpcMovement _movement;
         private bool _movementUnavailable;
         private bool _aiNotSuspendable;
+        // —— 被打趴之后歇一会儿（PetNestDownedHandler 登记，BeginRest 进入）——
+        private bool _resting;
+        private float _restUntil;
+        private float _recallUntil;
 
         /// <summary>
         /// 本只崽的跟随传送阈值（平方值，省掉每次维护的一次开方）。
@@ -176,8 +180,36 @@ namespace BossRush
         /// <summary>当前主人（玩家）。</summary>
         internal CharacterMainControl Master { get { return _master; } }
 
+        /// <summary>歇着还剩几秒（向上取整）；0 = 没在歇。</summary>
+        internal int RestSecondsLeft
+        {
+            get { return _resting ? Mathf.Max(1, Mathf.CeilToInt(_restUntil - Time.time)) : 0; }
+        }
+
         /// <summary>当前行动方式。</summary>
         internal PetNestBehaviour Behaviour { get { return _behaviour; } }
+
+        /// <summary>手上没有架要打（PetNestLife 只在这时让它做小动作）。歇着也算闲着。</summary>
+        internal bool Calm
+        {
+            get
+            {
+                if (!_allowCombat || _ai == null || _aiSuspended) return true;
+                return _ai.searchedEnemy == null && !_ai.noticed;
+            }
+        }
+
+        /// <summary>家伙收起来了，可以坐下、睡觉（在家永远算；局内要等行动方式收手）。</summary>
+        internal bool Relaxed { get { return !_allowCombat || _ai == null || _aiSuspended; } }
+
+        /// <summary>主人喊它：丢下手上的架先回来，几秒内不再自己冲出去。</summary>
+        internal void Recall()
+        {
+            if (!_allowCombat || _resting) return;
+            _recallUntil = Time.time + PetNestTuning.RecallSeconds;
+            _engagedUntil = 0f;
+            ApplyBehaviourState();
+        }
 
         /// <summary>绑定的幼体角色。</summary>
         internal CharacterMainControl Self { get { return _self; } }
@@ -196,6 +228,12 @@ namespace BossRush
                 ? profile.FollowTeleportDistance
                 : TeleportDistance;
             _teleportDistanceSqr = distance * distance;
+        }
+
+        /// <summary>留在窝边：主人走多远都不瞬移过去。在 <see cref="Bind"/> 之前调。</summary>
+        internal void StayPut()
+        {
+            _teleportDistanceSqr = float.PositiveInfinity;
         }
 
         /// <summary>
@@ -311,12 +349,38 @@ namespace BossRush
         }
 
         /// <summary>
+        /// 被打趴：不退场、不留伤，跟在主人身边歇一会儿（不出手、不掉血），到点自己爬起来接着打。
+        /// 歇着的时候再改行动方式只记下来，歇完才按新方式行动。
+        /// </summary>
+        internal void BeginRest()
+        {
+            _resting = true;
+            _restUntil = Time.time + PetNestTuning.CompanionRestSeconds;
+            _engagedUntil = 0f;
+            _nextCleanseAt = 0f;
+            ApplyBehaviourState();
+            PetNestLife.NotifyRest(_self, true);
+        }
+
+        private void EndRest()
+        {
+            _resting = false;
+            try
+            {
+                float target = _health != null ? _health.MaxHealth * PetNestTuning.CompanionRestHealRatio : 0f;
+                if (_health != null && !_health.IsDead && _health.CurrentHealth < target) _health.SetHealth(target);
+            }
+            catch (Exception) { /* 回血失败照样起来 */ }
+            PetNestLife.NotifyRest(_self, false);
+        }
+
+        /// <summary>
         /// 主人或崽卷入战斗（PetNestCareService.NotifyHurt 调）。跟随档在这一刻放开战斗、锁定这个敌人，
         /// <see cref="PetNestTuning.BehaviourEngageWindowSeconds"/> 秒内没有新的交战就收手回到主人身边。
         /// </summary>
         internal void NotifyEngaged(CharacterMainControl enemy)
         {
-            if (!_allowCombat || _behaviour != PetNestBehaviour.Follow || enemy == null) return;
+            if (!_allowCombat || _resting || Time.time < _recallUntil || _behaviour != PetNestBehaviour.Follow || enemy == null) return;
             _engagedUntil = Time.time + PetNestTuning.BehaviourEngageWindowSeconds;
             ResumeAi();
             try
@@ -333,16 +397,18 @@ namespace BossRush
         /// <summary>4Hz 维护里按行动方式收放战斗 AI、跟随、无敌与回避清理。未变化时只有几次 bool 比较。</summary>
         private void ApplyBehaviourState()
         {
+            if (_resting && Time.time >= _restUntil) EndRest();
+            // 无敌先于 AI 判空：这一帧没拿到 AI 也不能让歇着的崽继续挨打
+            bool avoid = _resting || _behaviour == PetNestBehaviour.Avoid;
+            if (_allowCombat && _self != null) SetAvoidInvincible(avoid);
             if (!_allowCombat || _ai == null || _self == null) return;
-            bool wantAi = _behaviour == PetNestBehaviour.Active
-                || (_behaviour == PetNestBehaviour.Follow && Time.time < _engagedUntil);
+            bool wantAi = !_resting && Time.time >= _recallUntil && (_behaviour == PetNestBehaviour.Active
+                || (_behaviour == PetNestBehaviour.Follow && Time.time < _engagedUntil));
             // 跟随档若这张图没法挂寻路跟随，就退回老行为，免得崽原地站桩（40 米传送兜底仍在）
-            if (!wantAi && _behaviour == PetNestBehaviour.Follow && !EnsureMovement()) wantAi = true;
+            if (!wantAi && !_resting && _behaviour == PetNestBehaviour.Follow && !EnsureMovement()) wantAi = true;
             if (wantAi) ResumeAi();
             else SuspendAi();
 
-            bool avoid = _behaviour == PetNestBehaviour.Avoid;
-            SetAvoidInvincible(avoid);
             if (avoid && Time.time >= _nextCleanseAt)
             {
                 _nextCleanseAt = Time.time + PetNestTuning.AvoidCleanseIntervalSeconds;
@@ -392,6 +458,8 @@ namespace BossRush
                 _ai.noticed = false;
                 _self.Trigger(false, false, false);
                 _self.SetMoveInput(Vector2.zero);
+                // 不打架就把家伙收起来；AI 重新启用时会自己掏出来（官方 AICharacterController.Update）
+                _ai.PutBackWeapon();
                 _ai.gameObject.SetActive(false);
                 _aiSuspended = true;
                 if (EnsureMovement() && _master != null)
@@ -428,7 +496,7 @@ namespace BossRush
             if (_health == null || on == _ownsInvincible) return;
             try
             {
-                // 只撤自己加的无敌：重伤退场那条路径有自己的无敌 owner（PetNestDownedHandler）
+                // 只撤自己加的无敌：被打趴那一帧的短无敌归 PetNestDownedHandler
                 if (on && _health.Invincible) return;
                 _health.SetInvincible(on);
                 _ownsInvincible = on;

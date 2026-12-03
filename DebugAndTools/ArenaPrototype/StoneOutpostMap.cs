@@ -55,8 +55,8 @@ namespace BossRush
             texture = new Texture2D(StoneOutpostMapRaster.Resolution, StoneOutpostMapRaster.Resolution, TextureFormat.RGBA32, false);
             texture.name = "StoneOutpost_TacticalMap";
             texture.wrapMode = TextureWrapMode.Clamp;
-            texture.SetPixels32(StoneOutpostMapRaster.Draw(footprints, Opaque(BossRushUIColors.SurfaceRaised),
-                Opaque(BossRushUIColors.Header), Opaque(BossRushUIColors.TextSecondary), Opaque(BossRushUIColors.TextPrimary)));
+            texture.SetPixels32(StoneOutpostMapRaster.Draw(footprints, Opaque(BossRushHudColors.SurfaceRaised),
+                Opaque(BossRushHudColors.Header), Opaque(BossRushHudColors.TextSecondary), Opaque(BossRushHudColors.TextPrimary)));
             texture.Apply(false, true);
             sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 1f);
             var ownedMaps = new List<MiniMapSettings.MapEntry> { new MiniMapSettings.MapEntry
@@ -71,14 +71,14 @@ namespace BossRush
             foreach (Transform marker in arena.GetComponentsInChildren<Transform>(true))
             {
                 if (marker.GetComponent<StoneOutpostSearchPoint>() != null)
-                    searches.Add(marker.name, CreatePoint(marker.position, SearchLabel(marker.name), BossRushUIColors.WarningText));
+                    searches.Add(marker.name, CreatePoint(marker.position, SearchLabel(marker.name), BossRushHudColors.WarningText));
                 else if (marker.name == "Exit")
-                    CreatePoint(marker.position, L10n.T("撤离 · 停留3秒", "Extract · hold 3s"), BossRushUIColors.RarityRare);
+                    CreatePoint(marker.position, L10n.T("撤离 · 停留3秒", "Extract · hold 3s"), BossRushHudColors.RarityRare);
                 else if (marker.name == "PlayerSpawn")
-                    CreatePoint(marker.position, L10n.T("入口", "Entry"), BossRushUIColors.TextSecondary);
+                    CreatePoint(marker.position, L10n.T("入口", "Entry"), BossRushHudColors.TextSecondary);
             }
-            CreatePoint(origin + new Vector3(0, 0, 46), L10n.T("北 N", "North N"), BossRushUIColors.TextPrimary);
-            playerPoint = CreatePoint(CharacterMainControl.Main.transform.position, L10n.T("你", "You"), BossRushUIColors.Accent);
+            CreatePoint(origin + new Vector3(0, 0, 46), L10n.T("北 N", "North N"), BossRushHudColors.TextPrimary);
+            playerPoint = CreatePoint(CharacterMainControl.Main.transform.position, L10n.T("你", "You"), BossRushHudColors.Accent);
             playerPoint.ScaleFactor = 1.25f;
             MiniMapView view = MiniMapView.Instance;
             if (view != null)
@@ -106,7 +106,7 @@ namespace BossRush
             obj.transform.position = position;
             var point = obj.AddComponent<SimplePointOfInterest>();
             point.Color = color;
-            point.ShadowColor = BossRushUIColors.Surface;
+            point.ShadowColor = BossRushHudColors.Surface;
             point.Setup(displayName: label, overrideSceneID: sceneID);
             obj.SetActive(true);
             return point;
@@ -130,7 +130,7 @@ namespace BossRush
         {
             SimplePointOfInterest point;
             if (!searches.TryGetValue(key, out point) || point == null) return;
-            point.Color = BossRushUIColors.SuccessText;
+            point.Color = BossRushHudColors.SuccessText;
             point.Setup(displayName: SearchLabel(key) + L10n.T(" · 已搜索", " · searched"), overrideSceneID: sceneID);
         }
         internal void PlacePin(Vector3 position)
@@ -138,7 +138,7 @@ namespace BossRush
             Vector3 local = position - origin;
             if (Mathf.Abs(local.x) > 50 || Mathf.Abs(local.z) > 50) return;
             if (pin != null) { pin.gameObject.SetActive(false); Object.Destroy(pin.gameObject); }
-            pin = CreatePoint(position, L10n.T("临时标记", "Session pin"), BossRushUIColors.RarityEpic);
+            pin = CreatePoint(position, L10n.T("临时标记", "Session pin"), BossRushHudColors.RarityEpic);
         }
         internal void RefreshTitle(MiniMapView view)
         {

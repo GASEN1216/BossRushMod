@@ -17,8 +17,9 @@ namespace BossRush
     {
         // ---------------- 结算 ----------------
 
-        /// <summary>center 周围 radius（水平）、高度差 VerticalReach 内与 team 敌对的玩家与成员各结算一次。返回打到几个。</summary>
-        private int HitArea(BestiaryAbility a, Teams team, CharacterMainControl source, float familyDamage, Vector3 center, float radius, bool dodgeable, float now)
+        /// <summary>攻击范围内的玩家、登记成员、巢穴招式锁定的场景角色各结算一次。返回打到几个。</summary>
+        private int HitArea(BestiaryAbility a, Teams team, CharacterMainControl source, float familyDamage, Vector3 center, float radius,
+            bool dodgeable, float now, CharacterMainControl lairVictim = null)
         {
             float r2 = radius * radius;
             int hits = 0;
@@ -32,6 +33,9 @@ namespace BossRush
                 if (c == null || ReferenceEquals(c, p) || ReferenceEquals(c, source) || !c.gameObject.activeInHierarchy) continue;
                 if (Hittable(c, team, center, r2) && HitOne(a, c, false, source, familyDamage, center, dodgeable, now)) hits++;
             }
+            if (lairVictim != null && lairVictim != p && lairVictim != source && lairVictim.gameObject.activeInHierarchy
+                && MemberOf(lairVictim) == null && Hittable(lairVictim, team, center, r2)
+                && HitOne(a, lairVictim, false, source, familyDamage, center, dodgeable, now)) hits++;
             return hits;
         }
 
@@ -56,7 +60,26 @@ namespace BossRush
             else if (a.Buff != BestiaryAbilityBuff.None && UnityEngine.Random.value < a.BuffChance) AddBuff(victim, a.Buff, source);
             if (isPlayer && damage > 0f) PlayerHitFeel(a, victim, source, damage, h.MaxHealth, from); // 6.14 打中主角那一下
             if (a.Slow > 0f) ApplySlow(victim, a.Slow, now + a.SlowSeconds, now);
+            if (isPlayer && a.Pull != 0f) PullPlayer(a, victim, source, from);
             return true;
+        }
+
+        /// <summary>
+        /// 拽 / 推玩家一下（2026-12-02：捞钩、渔灯往施放者拽，扑浪往外推）：方向按施放者位置（没有施放者按招式落点），
+        /// 距离按 PullTravel，经群系武器共用的官方强制移动队列（BestiaryWeaponTraits.StartShove）走 PullSeconds 秒。
+        /// </summary>
+        private static void PullPlayer(BestiaryAbility a, CharacterMainControl p, CharacterMainControl source, Vector3 from)
+        {
+            Vector3 anchor = source != null ? source.transform.position : from;
+            Vector3 to = anchor - p.transform.position;
+            to.y = 0f;
+            float dist = to.magnitude;
+            if (dist < 0.01f) return;
+            float travel = BestiaryAbilityRules.PullTravel(a.Pull, dist);
+            if (!(travel > 0f)) return;
+            Vector3 dir = (a.Pull > 0f ? to : -to) / dist;
+            float now = Time.time;
+            BestiaryWeaponTraits.StartShove(p, dir * (travel / a.PullSeconds), now + a.PullSeconds);
         }
 
         /// <summary>同 ArenaTrials.HurtNeutral 的写法：无视护甲、算难度、按元素结算、标成效果伤害（不触发挨打型招式的连锁）。</summary>
@@ -290,12 +313,12 @@ namespace BossRush
         private CharacterMainControl TargetOf(BestiaryMember m, AICharacterController ai, out bool engaged)
         {
             engaged = false;
-            // 巢穴主的官方 AI 停了：拴绳里的目标由 BestiaryLairs 交来，算交战。
-            CharacterMainControl lair = m.LairTarget;
-            if (lair != null && lair.Health != null && !lair.Health.IsDead && Team.IsEnemy(m.Team, lair.Team))
+            // 巢穴主和有领队的手下只对巢圈内的目标发招。
+            BestiaryMember guard = m.LairRadius > 0f ? m : m.LairLeader;
+            if (guard != null)
             {
-                engaged = true;
-                return lair;
+                engaged = BestiaryLairs.CanTarget(guard, guard.LairTarget, true);
+                return engaged ? guard.LairTarget : null;
             }
             DamageReceiver r = ai.searchedEnemy;
             if (r != null && r.health != null)
@@ -379,6 +402,21 @@ namespace BossRush
         {
             int i = (int)kind;
             return i >= 0 && i < abilityUses.Length ? abilityUses[i] : 0;
+        }
+
+        /// <summary>只读（全自动招式用例失败时的读数）：每秒判定此刻看到的目标、交战、水平距离、冷却与忙碌状态。</summary>
+        internal string DevAbilityProbe(BestiaryMember m)
+        {
+            if (m == null || m.Character == null) return "member_gone";
+            AICharacterController ai = AiOf(m);
+            if (ai == null) return "no_ai";
+            bool engaged;
+            CharacterMainControl t = TargetOf(m, ai, out engaged);
+            float d = t == null ? -1f : Mathf.Sqrt(HorizontalD2(m.Character.transform.position, t.transform.position));
+            return "target=" + (t == null ? "none" : ReferenceEquals(t, player) ? "player" : "other") + ",engaged=" + engaged
+                + ",searched=" + (ai.searchedEnemy != null) + ",d_m=" + d.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                + ",ready_in_s=" + (m.AbilityReadyAt - Time.time).ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                + ",rush=" + m.RushPhase + ",shield=" + (m.ShieldUntil > 0f) + ",dormant=" + m.Dormant + ",active=" + m.Character.gameObject.activeInHierarchy;
         }
 #endif
     }

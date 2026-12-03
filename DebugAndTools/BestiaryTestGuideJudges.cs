@@ -41,6 +41,7 @@ namespace BossRush
         OtherBiomes,
         MapPins,
         Lairs,
+        OfficialTradeAndQuest,
     }
 
     internal enum BestiaryGuideState { Waiting, Pass, Fail, Manual }
@@ -61,10 +62,11 @@ namespace BossRush
         internal int FamiliesTotal, FamiliesSeen; // 本趟参与的普通家族、其中刷出过的（01b 只看普通槽位）
         internal int Alive, AliveCap;    // 百兽志存活只数与本趟存活上限
         internal int Dead, Recalled, NotHostile;
+        internal bool DistanceRecallConfirmed;
         internal int LootDown, NoLootDown; // 倒下的：掉箱的、不掉箱的
         internal float LastSpawnDistance; // 最近一只出生时离玩家多远（米），还没刷过为 -1
         internal float RingMin, RingMax, RecallDistance;
-        internal int LootBudget, LootUsed, NoLootSpawned;
+        internal int LootBudget, LootUsed;
         internal int OfficialAlive, OfficialActive, Active; // 官方存活、官方醒着的、百兽志醒着的
         internal int OfficialCeiling;    // 性能上限：原版本趟最挤处同时醒着的数
         internal int OverTicks;          // 醒着的官方 + 百兽志超过上限、又收不回的秒数
@@ -94,6 +96,24 @@ namespace BossRush
 
     internal static class BestiaryGuideJudges
     {
+        // 出图时必须同时有仓库两端的实测值；局内只按背包与未归还件数判。
+        internal static string PackEvidenceError(bool inRaid, bool hasBaseline, bool hasFinal)
+        {
+            if (inRaid) return null;
+            if (!hasBaseline) return "storage_no_baseline";
+            return hasFinal ? null : "storage_unreadable";
+        }
+
+        internal static bool PackMatches(int expected, int carried, int away, int depotBefore, int depotAfter)
+        {
+            return (long)carried + away + depotAfter - depotBefore == expected;
+        }
+
+        internal static bool PropsMatch(int declared, int registeredAndShowing, int officialShowing, int wrongSlots)
+        {
+            return registeredAndShowing == declared && officialShowing == 0 && wrongSlots == 0;
+        }
+
         /// <summary>进图后等多久才把「还没出现」判成失败。</summary>
         internal const float SettleSeconds = 10f;
 
@@ -165,8 +185,11 @@ namespace BossRush
                 case BestiaryGuideStep.OfficialKept:
                     if (!s.RaidOpen) return NeedRaid();
                     return V(BestiaryGuideState.Manual,
-                        "本趟记到官方角色 " + s.Officials + " 个；看完商人、蘑菇和原版拾荒者，回基地看任务进度，再按 = / - 键",
-                        s.Officials + " official characters recorded this raid; check the merchant, mushrooms and scavengers and the quest progress at the base, then press = / -");
+                        "已记到官方角色 " + s.Officials + " 个；核对四类角色与商店后按 = / -",
+                        s.Officials + " official characters recorded; check all four types and the shop, then press = / -");
+                case BestiaryGuideStep.OfficialTradeAndQuest:
+                    return V(BestiaryGuideState.Manual, "回基地核实成交和任务进度后按 = / -",
+                        "Return to base, verify the trade and quest progress, then press = / -");
                 case BestiaryGuideStep.NightFamily: return NightFamily(s);
                 case BestiaryGuideStep.WeatherFamily: return WeatherFamily(s);
                 case BestiaryGuideStep.RareRunsAway: return RareRunsAway(s);
@@ -243,8 +266,8 @@ namespace BossRush
                 return V(BestiaryGuideState.Pass, "打倒了 " + s.LootDown + " 只掉箱的家族怪：倒下处应有尸体箱（没有就按 - 键）",
                     s.LootDown + " box-dropping family enemies down: each should leave a loot box (none: press -)");
             if (s.NoLootDown > 0)
-                return V(BestiaryGuideState.Waiting, "打倒的 " + s.NoLootDown + " 只是掉落预算用完后刷出的，本来就不掉箱；再打倒一只",
-                    "The " + s.NoLootDown + " taken down spawned after the loot budget ran out and drop nothing; take down another");
+                return V(BestiaryGuideState.Waiting, "打倒时尸体箱名额已经用完；想看掉箱请重新出击",
+                    "The loot box budget was exhausted when they died; start a new raid to check a box");
             return V(BestiaryGuideState.Waiting, "打倒任意一只家族怪", "Take down any family enemy");
         }
 
@@ -279,8 +302,8 @@ namespace BossRush
         private static BestiaryGuideVerdict Recall(BestiaryGuideSnapshot s)
         {
             if (!s.RaidOpen) return NeedRaid();
-            if (s.Recalled > 0)
-                return V(BestiaryGuideState.Pass, "收回了 " + s.Recalled + " 只没交手的家族怪", s.Recalled + " unengaged family enemies recalled");
+            if (s.DistanceRecallConfirmed)
+                return V(BestiaryGuideState.Pass, "本步登记的未交战目标已因距离被收回", "A tracked unengaged enemy was recalled for distance");
             string far = s.RecallDistance.ToString("0");
             return V(BestiaryGuideState.Waiting, "别打家族怪，跑到离它们 " + far + " m 外，等 10 秒（交过手的不收回）",
                 "Leave the family enemies alone, run " + far + " m away and wait 10 s (fought ones stay)");
@@ -297,11 +320,8 @@ namespace BossRush
             if (s.NoLootDown > 0)
                 return V(BestiaryGuideState.Pass, "打倒了 " + s.NoLootDown + " 只不掉箱的：倒下处应没有尸体箱（有就按 - 键）",
                     s.NoLootDown + " no-box family enemies down: none should leave a loot box (one does: press -)");
-            if (s.NoLootSpawned > 0)
-                return V(BestiaryGuideState.Waiting, "预算 " + used + " 用完了，已刷出 " + s.NoLootSpawned + " 只不掉箱的，打倒一只",
-                    "Budget " + used + " used up, " + s.NoLootSpawned + " no-box ones spawned; take one down");
-            return V(BestiaryGuideState.Waiting, "前 2 只掉箱、之后刷出的不掉箱：继续打（预算 " + used + "）",
-                "The first 2 drop a box, later ones don't: keep fighting (budget " + used + ")");
+            return V(BestiaryGuideState.Waiting, "按倒下顺序，前 2 只掉箱；继续打（预算 " + used + "）",
+                "The first 2 to die drop a box; keep fighting (budget " + used + ")");
         }
 
         private static BestiaryGuideVerdict ArenaSkips(BestiaryGuideSnapshot s)

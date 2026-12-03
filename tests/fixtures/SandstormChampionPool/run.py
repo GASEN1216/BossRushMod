@@ -35,6 +35,7 @@ def run_fixture(source_root=ROOT, output_root=None):
     output_root = output_root or ROOT / "Build/runtime-regressions/SandstormChampionPool"
     output_root.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="source-", dir=output_root))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     controller_path = source_root / "Integration/SandstormChampion/SandstormChampionAbilityController.cs"
     controller = controller_path.read_text(encoding="utf-8-sig")
     reward = invocation / "ProductionReward.cs"

@@ -92,6 +92,11 @@ namespace BossRush
     public partial class BufferRestoreProbe
     {
         private const string AutotestSnapshotKey = "snapshot";
+        private static readonly BufferRestoreProbe _instance = new BufferRestoreProbe();
+        internal static bool LoanReturned = true, BaitReturned = true;
+        private bool RestoreBestiaryTestLoans() { return LoanReturned; }
+        private static bool TryRestoreBestiaryP11Bait(AutotestSnapshot snapshot, out string detail)
+        { detail = BaitReturned ? "bait_none" : "bait_ledger_not_settled"; return BaitReturned; }
         private sealed class AutotestSnapshot
         {
             public int Slot;
@@ -116,6 +121,7 @@ namespace BossRush
             return TryReclaimAutotestItems(snapshot, out Detail) && ClearAutotestSnapshotKey();
         }
         public static int CountBadges() { string where; return CountOwnedItems(BossRushItemIds.SkyIslandHomecomingBadge, out where); }
+        public static int ReclaimByDestination(int total, int fromStorage) { return RemoveOwnedItems(42, total, fromStorage); }
         public static int Count() { string where; return CountOwnedItems(42, out where); }
         public static string CountDetail() { string where; CountOwnedItems(42, out where); return where; }
     }
@@ -146,6 +152,16 @@ namespace BossRush
             Reset();
             var old = Tree(1, 42, 2); var unrelated = Tree(2, 99); var reward = Tree(3);
             PlayerStorageBuffer.Buffer.AddRange(new[] { old, unrelated, reward });
+            BufferRestoreProbe.LoanReturned = false;
+            Check(!probe.Restore(2) && probe.Detail == "bestiary_loans_pending_recovery"
+                && PlayerStorageBuffer.Buffer.Count == 3 && Saves.SavesSystem.AssetWrites == 0
+                && Saves.SavesSystem.PhysicalWrites == 0, "unreturned equipment blocks item removal, asset saves and snapshot clearing");
+            BufferRestoreProbe.LoanReturned = true;
+            BufferRestoreProbe.BaitReturned = false;
+            Check(!probe.Restore(2) && probe.Detail == "bait_ledger_not_settled"
+                && PlayerStorageBuffer.Buffer.Count == 3 && Saves.SavesSystem.AssetWrites == 0
+                && Saves.SavesSystem.PhysicalWrites == 0, "unsettled bait also preserves buffer rewards and the recovery key for retry");
+            BufferRestoreProbe.BaitReturned = true;
             Check(BufferRestoreProbe.Count() == 3, "readonly count includes official pending buffer");
             Check(probe.Restore(2) && PlayerStorageBuffer.Buffer.Count == 2
                 && ReferenceEquals(PlayerStorageBuffer.Buffer[0], old) && ReferenceEquals(PlayerStorageBuffer.Buffer[1], unrelated),
@@ -155,6 +171,15 @@ namespace BossRush
             Reset(); old = Tree(1); reward = Tree(2, 42, 5); PlayerStorageBuffer.Buffer.AddRange(new[] { old, reward });
             Check(probe.Restore(3) && ReferenceEquals(PlayerStorageBuffer.Buffer[0], old)
                 && reward.RootData.StackCount == 2, "partial buffered stack removal retains baseline quantity");
+
+            Reset(); old = Tree(1, 42, 5); reward = Tree(2); PlayerStorageBuffer.Buffer.AddRange(new[] { old, reward });
+            var warehouseStock = new Item(42, 7);
+            var warehouseReward = new Item(42, 2);
+            PlayerStorage.Inventory.Content.AddRange(new[] { warehouseStock, warehouseReward });
+            Check(BufferRestoreProbe.ReclaimByDestination(3, 2) == 3 && PlayerStorageBuffer.Buffer.Count == 1
+                && ReferenceEquals(PlayerStorageBuffer.Buffer[0], old) && old.RootData.StackCount == 5
+                && PlayerStorage.Inventory.Content.Count == 1 && ReferenceEquals(PlayerStorage.Inventory.Content[0], warehouseStock)
+                && warehouseStock.StackCount == 7, "explicit warehouse delta removes only the two staged destinations and preserves both baselines");
 
             Reset(); old = Tree(1); reward = Tree(2); PlayerStorageBuffer.Buffer.AddRange(new[] { old, reward });
             PlayerStorageBuffer.FailSave = true;

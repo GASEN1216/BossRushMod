@@ -178,16 +178,10 @@ namespace BossRush
         private const float HeroFadeMin = 56f;
 
         /// <summary>
-        /// 整屏底图的压暗量。**不烤进图里**，因为压暗量是跟正文对比度绑定的，
-        /// 必须跟着 <see cref="BossRushUIColors.Surface"/> 走（口径同 BossRushUI_图集规格.md
-        /// 里「描边不要烤进九宫格」那条）。
-        ///
-        /// 0.82 按**实测**最坏情况、按游戏的线性色彩空间定：13 张模糊底图里最亮那张（skyisland_bg_S2）的
-        /// p99 相对亮度是 0.747，压完之后正文 TextPrimary 5.07:1，过 4.5:1。
-        /// 旧值 0.72 是按 sRGB 口径算的（还把相对亮度当 sRGB 灰度代入），线性复算正文只有 3.64:1（2026-09-14 审核 F-01）。
-        /// 中位亮度只有 0.098–0.397，所以绝大多数区域余量大得多，区域底图的色调仍透得出来。
+        /// 区域底图铺在纸面上的不透明度：只给这一区染一点自己的色调（钟庭偏暖、听雨洞偏青），纸上的远景还看得见。
+        /// 正文写在它上面，SkyIslandUiContrastGuard 按最暗的底图复算对比度。
         /// </summary>
-        private const float BackgroundTintAlpha = 0.82f;
+        private const float BackgroundArtAlpha = 0.14f;
 
         /// <summary>
         /// 选项行底的不透明度。**刻意不满**：让区域底图从行底透出来，行才像「浮在这张图上」，
@@ -659,13 +653,7 @@ namespace BossRush
                 art.type = Image.Type.Simple;
                 // 底图已经模糊过，非等比拉伸看不出来；preserveAspect 反而会在两侧留出空档。
                 art.preserveAspect = false;
-
-                // 压暗层：压暗量跟正文对比度绑定，所以归代码管、不烤进图里
-                // （同 BossRushUI_图集规格.md 里「描边不要烤进九宫格」那条）。
-                Image tint = Stretched(clip, "Tint");
-                Color tinted = BossRushUIColors.Surface;
-                tinted.a = BackgroundTintAlpha;
-                tint.color = tinted;
+                art.color = new Color(1f, 1f, 1f, BackgroundArtAlpha);
             }
             return clip;
         }
@@ -796,7 +784,7 @@ namespace BossRush
                                     PortraitSize * PortraitShadowHeight));
                     Image shadowImage = shadow.gameObject.AddComponent<Image>();
                     shadowImage.sprite = glow;
-                    shadowImage.color = BossRushUIColors.Backdrop;
+                    shadowImage.color = new Color(BossRushUIColors.TextSecondary.r, BossRushUIColors.TextSecondary.g, BossRushUIColors.TextSecondary.b, 0.30f);
                     shadowImage.raycastTarget = false;
                 }
 

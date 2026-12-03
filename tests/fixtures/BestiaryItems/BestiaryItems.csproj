@@ -29,6 +29,8 @@
     <Compile Include="../../../Integration/Bestiary/CraftingRecipeRegistry.cs" />
     <Compile Include="../../../Bestiary/BestiaryCatalog.cs" />
     <Compile Include="../../../Bestiary/BestiaryCatalogBuiltIn.cs" />
+    <Compile Include="../../../Bestiary/BestiaryCatalogProps.cs" />
+    <Compile Include="../../../Bestiary/BestiaryWeaponRules.cs" />
     <Compile Include="../../../Bestiary/Critters/BestiaryCritterCatalog.cs" />
     <Compile Include="../../../Bestiary/StormSurge/StormSurgeRules.cs" />
     <Compile Include="../../../Bestiary/BestiaryRules.cs" />

@@ -287,7 +287,7 @@ def main():
                 "ApplyPanelSkin(image, 10, BossRushUISkinPart.Button)"),      # 选项行又穿按钮图
         (PANEL, "BossRushUI.ApplyPanelStroke(image, 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);",
                 ""),                                                          # 选项行又变回没有边
-        (HUD, "BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);",
+        (HUD, "BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushHudColors.Stroke);",
               ""),                                                            # 卡片又变回没有边
         (SKIN, "obj.AddComponent<LayoutElement>().ignoreLayout = true;", ""),  # 描边又被 LayoutGroup 排进去（F-16）
         (SKIN, "(part == BossRushUISkinPart.Rule ? GetRuleSprite() : GetRoundedSprite(radius))",

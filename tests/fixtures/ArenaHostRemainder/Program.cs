@@ -44,6 +44,7 @@ namespace BossRush
         private static EnemyPresetInfo Info(string key) { return new EnemyPresetInfo{name=key,displayName=key,team=(int)Teams.wolf}; }
         private static async Task Run()
         {
+            await VerifyExpeditionAffixOwnership();
             Reset();var owner=new Owner();var enemy=new CharacterMainControl("enemy");var preset=Preset("daxing",enemy);
             enemy.characterPreset=preset;var ai=enemy.gameObject.Add(new AICharacterController());ObjectCache.Presets=new[]{preset};
             owner.Runtime.InfiniteHellMode=true;owner.Runtime.InfiniteHellWaveIndex=5;owner.Runtime.BossesPerWave=2;
@@ -111,6 +112,8 @@ namespace BossRush
             owner.HasConfig=true;owner.BlocksBullets=true;owner.Runtime.ApplyLootBoxCoverSetting(fallback);Check(!col.isTrigger,"enabled cover preserves colliders");
             owner.Runtime.ApplyLootBoxCoverSetting(fallback,true);Check(col.isTrigger&&child.isTrigger,"forced cover policy updates self and child colliders");
             TestCampaignFinalBossPreclear();
+            TestBloodHuntPreclear();
+            SamplePreparationScan();
             TestCorpseLootboxPairing();
             ArenaTrials.TestLateStatAttachment(Check);
             TestRegeneration();
@@ -155,6 +158,58 @@ namespace BossRush
             Check(!expiredPending.DecoratedForBossRush && current.DecoratedForBossRush,
                 "an expired recorded box cannot suppress the current request for the same source");
         }
+        private static void SamplePreparationScan()
+        {
+            Reset();
+            var owner = new Owner();
+            owner.Host.IsBossRushArenaActive = true;
+            var routine = owner.Runtime.ContinuousClearEnemiesUntilWaveStart();
+            int scans = UnityEngine.Object.SceneScans;
+            UnityEngine.Object.CharacterQueryMs = 0;
+            int arrivals = 0;
+            for (int tick = 0; tick < 600; tick++)
+            {
+                var late = tick == 2 || tick == 13 || tick == 58 ? SceneEnemy("late") : null;
+                bool arrived = late != null;
+                if (arrived) arrivals++;
+                Check(routine.MoveNext(), "preparation still waiting");
+                if (arrived) Check(late == null, "late actor cleared on next sample");
+            }
+            Console.WriteLine("Arena preparation: 600 half-second ticks, scans=" + (UnityEngine.Object.SceneScans - scans)
+                + ", injected arrivals=" + arrivals + " at 1/6.5/29s, host query ms=" + UnityEngine.Object.CharacterQueryMs);
+            Check(UnityEngine.Object.SceneScans - scans == 600, "one scan per populated preparation tick including the first");
+            Check(!routine.MoveNext(), "bounded preparation coroutine");
+        }
+
+        private static void TestBloodHuntPreclear()
+        {
+            Reset();
+            var owner = new Owner();
+            owner.Host.IsBossRushArenaActive = true;
+            var preclear = owner.Runtime.ContinuousClearEnemiesUntilWaveStart();
+            var vanilla = SceneEnemy("vanilla");
+            Check(preclear.MoveNext() && vanilla == null, "pre-entry vanilla cleanup still runs");
+
+            owner.Host.IsModeFActive = true;
+            var staging = SceneEnemy("first-batch-before-registration");
+            var refill = SceneEnemy("refill");
+            refill.ModeEOwned = true;
+            int scans = UnityEngine.Object.SceneScans;
+            int disables = owner.Runtime.SpawnerDisableCalls;
+            Check(!preclear.MoveNext(), "existing preclear stops when blood hunt takes over");
+            Check(!owner.Runtime.ContinuousClearEnemiesUntilWaveStart().MoveNext(), "late preclear never starts");
+            WavesArenaRuntimeModule.CharacterCacheNeedsRefresh = true;
+            owner.Runtime.ClearEnemiesForBossRush();
+            Check(staging != null && refill != null && scans == UnityEngine.Object.SceneScans &&
+                disables == owner.Runtime.SpawnerDisableCalls, "blood hunt protects staging and committed bodies before any scan or spawner mutation");
+
+            refill.characterPreset = Preset("daxing", refill);
+            var outsider = SceneEnemy("vanilla-daxing");
+            outsider.characterPreset = Preset("daxing", outsider);
+            owner.Runtime.TryCleanNonBossRushDaXingXing();
+            Check(refill != null && outsider == null, "targeted cleanup preserves the registered blood hunt boss and removes a vanilla copy");
+        }
+
         private static void TestCampaignFinalBossPreclear()
         {
             Reset();var owner=new Owner();owner.Host.IsBossRushArenaActive=true;
@@ -231,6 +286,21 @@ namespace BossRush
             f=false;arena=true;arenaCount=2;MutatorManager.RegenCalls.Clear();regen.Tick();Check(MutatorManager.RegenCalls.Single().SequenceEqual(wave),"multi-boss arena uses the complete wave list");
             arenaCount=1;UnityEngine.Object.Destroy(single.gameObject);MutatorManager.RegenCalls.Clear();regen.Tick();Check(MutatorManager.RegenCalls.Count==0,"destroyed single boss is skipped with Unity null semantics");
             MutatorManager.BossRegenEnabled=false;
+        }
+        private static async Task VerifyExpeditionAffixOwnership()
+        {
+            Reset();
+            var owner = new Owner();
+            owner.Host.IsActive = true;
+            var affix = new CharacterMainControl("affix");
+            var native = new CharacterMainControl("native");
+            affix.characterPreset = Preset("daxing", affix);
+            native.characterPreset = Preset("daxing", native);
+            var spawned = await owner.Runtime.SpawnExpeditionAffixBodyAsync(Info("daxing"), affix.characterPreset,
+                Teams.wolf, Vector3.zero, () => true);
+            Check(spawned == affix && owner.Runtime.OwnedDaXingXing.Contains(affix), "expedition affix factory registers its exact instance");
+            owner.Runtime.TryCleanNonBossRushDaXingXing();
+            Check(affix != null && native == null, "native scanner preserves the matching affix and removes only the native duplicate");
         }
         private static void Main() { Run().GetAwaiter().GetResult(); }
     }

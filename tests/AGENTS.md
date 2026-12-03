@@ -37,7 +37,7 @@ python tools/run_runtime_regressions.py --jobs 1          # 串行排查
 - 入口显式登记 `tests/fixtures/` 下的工程，聚合结果；日志与 `results.json` 写入 `Build/runtime-regressions/`。新增夹具要同步入口清单，并在夹具 README 里写清「真实生产逻辑」与「宿主替身」的边界。
 - 上面的物品恢复组合在 PR 和 main 推送的 Guards 工作流中自动执行。它覆盖角色与仓库冷启动、装备和模型、资源预载交接、特殊物品及克隆。新增物品时，公开编号台账与生产注册计划必须同时通过校验。
 - `PROJECT_FIXTURES` 每次使用独立输出目录，显式构建成功后只执行 MSBuild 返回的本次 `TargetPath`；日志记录路径与 SHA-256。通过后删掉这个目录，失败时保留供排查。
-- 夹具用 `mkdtemp` 建的 `run-` / `probe-` / `snapshot-` 一类目录不必自己删：聚合入口跑完后会回收 `Build/` 下这类目录，每组只留最新一份，1 小时内新建的不动；`--prune-only` 只做回收。2026-11-30 前这类目录积了 5 万多个，遍历仓库的守卫每个都要多花几秒。夹具要复用的固定状态（`bin`、`obj`、`UnityProject`）不要起成 `前缀-8位随机` 的名字。不能用 `dotnet run` 配输出属性覆盖来推定执行对象，也不能以默认 bin 中已有 exe 充当本次回归。
+- 夹具用 `mkdtemp` 建的 `run-` / `probe-` / `snapshot-` 一类目录不必自己删：聚合入口跑完后只回收由夹具创建、带 `.bossrush-fixture-run` 且记录路径与目录绝对路径一致的目录。夹具创建临时目录后应立即写入该标记，旧版未标记目录及人工基线保留，每组只留最新一份，1 小时内新建的不动；`--prune-only` 只做回收。2026-11-30 前这类目录积了 5 万多个，遍历仓库的守卫每个都要多花几秒。夹具要复用的固定状态（`bin`、`obj`、`UnityProject`）不要起成 `前缀-8位随机` 的名字。不能用 `dotnet run` 配输出属性覆盖来推定执行对象，也不能以默认 bin 中已有 exe 充当本次回归。
 - 需要本机 .NET SDK。依赖官方程序集的夹具这样找 DLL：`GAME_PATH`（游戏根目录；不设时读 Windows 编译生成的 `Build/BossRush.rsp`）；Harmony 类夹具另读 `BOSSRUSH_GAME_MANAGED`、`BOSSRUSH_HARMONY_DLL`。报「缺少官方 DLL」是环境没配好，不能据此宣称通过，也不算代码失败。
 - 只用聚合入口跑，不要在夹具目录里直接 `dotnet run`：会留下 `bin/obj`。`tests/fixtures/Directory.Build.props` 已把夹具本地的 `obj/`、`bin/` 排除出编译（编辑器的设计时构建也会生成 `obj/Debug`，2026-09-25 曾让整组回归报 CS0579 特性重复）；自带 `Directory.Build.props` 的夹具（如 F3ValidationExecution）不继承它，仍要守这条。
 - 中文断言名在输出里可能是乱码，按栈帧 `Program.cs:line N` 核对是哪一条。

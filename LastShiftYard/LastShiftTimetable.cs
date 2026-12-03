@@ -130,6 +130,13 @@ namespace BossRush
         /// <summary>本帧推进前车头所在的 z：车头正面撞击按这一帧扫过的窄带判（列车 owner 判玩家，刷怪 owner 判押运队）。</summary>
         internal double SweptFromZ { get; private set; }
         private readonly int seed;
+        private static readonly int[] NormalModels = { 0, 1, 2, 3 };
+        private static readonly int[] HeavyModels = { 0, 1, 2, 4, 3 };
+        private readonly List<LastShiftCar> currentCars = new List<LastShiftCar>(5);
+        private double carsLead = double.NaN;
+        private char carsLine;
+        private LastShiftPhase carsPhase;
+        private bool carsHeavy;
         /// <summary>这一趟的末班是第几班：恒为 <see cref="LastTrip"/>；只有 Dev 演练快进时往后推（见 LastShiftDrillHooks.cs）。</summary>
         private int lastTrip = LastTrip;
 
@@ -363,19 +370,32 @@ namespace BossRush
         /// <summary>按车头位置排每节车厢（车头在前，往 +z 一节节往后）；车体模型的车鼻是本地 -Z。</summary>
         internal List<LastShiftCar> Cars()
         {
-            return Phase == LastShiftPhase.Clear ? new List<LastShiftCar>() : BuildCars(LineUsed, LeadZ, IsHeavy);
+            // 返回本班次表借出的当前姿态。调用方只在本次同步更新内读取。
+            double lead = LeadZ;
+            char line = LineUsed;
+            if (carsLead != lead || carsLine != line || carsHeavy != IsHeavy || carsPhase != Phase)
+            {
+                currentCars.Clear();
+                if (Phase != LastShiftPhase.Clear) BuildCars(currentCars, line, lead, IsHeavy);
+                carsLead = lead;
+                carsLine = line;
+                carsHeavy = IsHeavy;
+                carsPhase = Phase;
+            }
+            return currentCars;
         }
 
         internal static LastShiftParkedTrain ParkedTrain(char line, bool heavy)
         {
-            return new LastShiftParkedTrain(BuildCars(line, DwellLeadZ, heavy));
+            var cars = new List<LastShiftCar>(5);
+            BuildCars(cars, line, DwellLeadZ, heavy);
+            return new LastShiftParkedTrain(cars);
         }
 
-        private static List<LastShiftCar> BuildCars(char line, double lead, bool heavy)
+        private static void BuildCars(List<LastShiftCar> cars, char line, double lead, bool heavy)
         {
-            var cars = new List<LastShiftCar>(5);
             double offset = 0;
-            int[] models = heavy ? new[] { 0, 1, 2, 4, 3 } : new[] { 0, 1, 2, 3 };
+            int[] models = heavy ? HeavyModels : NormalModels;
             for (int i = 0; i < models.Length; i++)
             {
                 int m = models[i], shape = m == 4 ? 2 : m;
@@ -390,7 +410,6 @@ namespace BossRush
                     Width = CarWidths[shape], Depth = CarDepths[shape],
                 });
             }
-            return cars;
         }
 
         /// <summary>

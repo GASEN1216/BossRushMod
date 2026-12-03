@@ -76,6 +76,9 @@ namespace BossRush
             if (roster.Level != level) roster.Reset(level);
             roster.Add(character, scene);
             surge.OnOfficialCreated(character);
+#if BOSSRUSH_DEV
+            if (!level.IsBaseLevel) F3GameplayValidationRunner.ObserveBestiaryOfficialMushroom(character, scene);
+#endif
         }
 
         /// <summary>只读后置转发：官方刷怪器初始化时，敌人表里有家族底模的，把它关卡设计放的点位记成刷点。基地不记。</summary>
@@ -187,7 +190,7 @@ namespace BossRush
             CharacterMainControl player;
             Scene scene;
             string modNow;
-            raid.Tick(TryGetRaidNow(out player, out scene, out modNow) ? player : null, Time.time);
+            raid.Tick(TryGetRaidNow(out player, out scene, out modNow) ? player : null, Time.time, owner.GetBestiaryDensity());
             if (encounters != null) encounters.Tick(this, Raid, CharacterMainControl.Main);
         }
 
@@ -291,7 +294,7 @@ namespace BossRush
             BestiaryMapBossLoot.ResetStaticCaches();
             StormSurgeMapBuff.ResetStaticCaches();
 #if BOSSRUSH_DEV
-            BestiaryMapChampion.DevForceCampaignBeaten = false;
+            BestiaryMapChampion.DevForceCampaignBeaten = null;
             BestiaryFishingRuntime.DevRedMoonRoll = -1.0;
             BestiaryBossEncounters.DevForceHome = false;
 #endif
@@ -308,6 +311,7 @@ namespace BossRush
             BestiaryData.ResetStaticCaches();
             BestiaryItemIds.ResetStaticCaches();
             BestiaryBodyAssets.ResetStaticCaches();
+            BestiaryAppearance.ResetStaticCaches();
             BestiaryRecipes.ResetStaticCaches();
             BestiaryItems.ResetStaticCaches();
             BestiaryBanners.ResetStaticCaches();

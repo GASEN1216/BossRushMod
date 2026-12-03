@@ -221,6 +221,8 @@ namespace BossRush
                 AutotestFail(record, label, player == null ? "no_player" : "need_two_members", "candidates=" + members.Count, true);
                 yield break;
             }
+            yield return BestiaryFrameActor(record, members[0].Character, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
             BestiaryMember second = members[1];
             if (!HurtAutotestToDeath(members[0].Character, player)) { AutotestFail(record, label, "not_killed", null, true); yield break; }
             _autotest.LastKilled++;
@@ -242,6 +244,8 @@ namespace BossRush
                 List<BestiaryMember> rest = BestiaryMembers(familyId);
                 second = rest.Count > 0 ? rest[0] : null;
             }
+            yield return BestiaryFrameActor(record, second == null ? null : second.Character, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
             if (second == null || !HurtAutotestToDeath(second.Character, player))
             {
                 AutotestFail(record, label + ":once", second == null ? "no_second_member" : "not_killed", null, false);
@@ -390,7 +394,12 @@ namespace BossRush
             int now = CountOwnedItems(typeId, out where), removed = 0;
             bool issuedOnce = BestiaryLedger.Data.BannersIssued.Contains(familyId) && now == _bestiaryP4Baseline + 1
                 && BestiaryBanners.DevIssued == _bestiaryP4IssuedBefore + 1 && BestiaryBanners.DevLastIssued == familyId;
-            record.Assertions.Add(AutotestBool(label + ":issued", issuedOnce, "banner_not_delivered_exactly_once", "owned=" + now + "(" + where + ")"));
+            // 没到门槛就不该发旗：分清是前面 light 没把这只打倒（2026-12-01 实机 P4_LIGHT 刷不出金冠鸭，击杀停在门槛减一），还是发旗本身出错。
+            int kills = BestiaryLedger.Kills(familyId), threshold = BestiaryBanners.ThresholdOf(familyId);
+            string issuedWhy = kills < threshold ? "banner_threshold_not_reached" : "banner_not_delivered_exactly_once";
+            record.Assertions.Add(AutotestBool(label + ":issued", issuedOnce, issuedWhy, "owned=" + now + "(" + where + "),kills=" + kills + "/" + threshold
+                + ",lit=" + BestiaryBanners.IsLit(familyId) + ",issued_flag=" + BestiaryLedger.Data.BannersIssued.Contains(familyId)
+                + ",issued_count=" + _bestiaryP4IssuedBefore + "->" + BestiaryBanners.DevIssued + ",last=" + BestiaryBanners.DevLastIssued));
             if (now > _bestiaryP4Baseline) removed = RemoveOwnedItems(typeId, now - _bestiaryP4Baseline);
             string after;
             int left = CountOwnedItems(typeId, out after);

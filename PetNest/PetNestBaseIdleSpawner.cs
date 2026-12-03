@@ -44,8 +44,17 @@ namespace BossRush
         /// </summary>
         private static int _deployGeneration;
 
+        /// <summary>基地已经就绪时的宿主；不在基地返回 null（PetNestDen 用它判断能不能叫崽出来）。</summary>
+        internal static ModBehaviour BaseOwner { get { return _lastIsBaseScene ? _lastOwner : null; } }
+
         /// <summary>当前在场的闲逛崽数量。</summary>
         internal static int ActiveCount { get { return _handles.Count; } }
+
+        /// <summary>基地里跟着走的那只（出战席位上的崽）；还没生成返回 null。</summary>
+        internal static CharacterMainControl ActiveCharacter
+        {
+            get { return _handles.Count > 0 && _handles[0] != null ? _handles[0].Character : null; }
+        }
 
         /// <summary>基地喂食升级时只刷新实际交互的那只宠物，复用随从的成长表现。</summary>
         internal static void RefreshProgression(CharacterMainControl character, PetNestPetRecord pet)
@@ -94,7 +103,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 只取**出战席位**上的那一只（owner 2026-09-20）。远征中 / 重伤退场的不出。
+        /// 只取**出战席位**上的那一只（owner 2026-09-20）。外出中的不出。
         /// 返回空表 = 这次一只都不生成，调用方直接返回。
         /// </summary>
         private static List<PetNestPetRecord> CollectCandidates()
@@ -105,7 +114,6 @@ namespace BossRush
                 PetNestPetRecord deployed = PetNestService.DeployedPet;
                 if (deployed != null
                     && deployed.state != (int)PetNestPetState.OnExpedition
-                    && deployed.state != (int)PetNestPetState.Downed
                     && !string.IsNullOrEmpty(deployed.lineageKey)
                     && candidates.Count < PetNestTuning.MaxBaseIdleCompanions)
                 {
@@ -173,7 +181,6 @@ namespace BossRush
                 || !_lastIsBaseScene || owner == null || owner != _lastOwner
                 || CharacterMainControl.Main == null || CharacterMainControl.Main != player
                 || deployed == null || !string.Equals(deployed.id, pet.id, StringComparison.Ordinal)
-                || deployed.state == (int)PetNestPetState.Downed
                 || deployed.state == (int)PetNestPetState.OnExpedition)
             {
                 PetNestCompanionSpawner.CleanupOnce(handle);

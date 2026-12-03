@@ -86,7 +86,7 @@ namespace BossRush
             }
         }
 
-        /// <summary>记一次远征出发。</summary>
+        /// <summary>记一次外出。</summary>
         internal static void RecordExpedition(PetNestPetRecord pet)
         {
             if (pet == null || string.IsNullOrEmpty(pet.lineageKey)) return;
@@ -150,7 +150,7 @@ namespace BossRush
                 {
                     BossRushAchievementManager.TryUnlock("petnest_shiny");
                 }
-                if (MemorialCount >= 1)
+                if (HasTripHome)
                 {
                     BossRushAchievementManager.TryUnlock("petnest_memorial");
                 }
@@ -215,20 +215,19 @@ namespace BossRush
             }
         }
 
-        /// <summary>纪念碑上的名字数（含碑林计数）。</summary>
-        internal static int MemorialCount
+        /// <summary>有没有崽自己出过门又回来。旧版远征里没回来的也算出过门，不让老玩家补一遍。</summary>
+        private static bool HasTripHome
         {
             get
             {
-                try
+                PetNestMuseumData museum = PetNestPersistenceAccess.Museum;
+                if (museum.memorials.Count + museum.mergedMemorialCount > 0) return true;
+                List<PetNestPetRecord> pets = PetNestService.Pets;
+                for (int i = 0; pets != null && i < pets.Count; i++)
                 {
-                    PetNestMuseumData museum = PetNestPersistenceAccess.Museum;
-                    return museum.memorials.Count + museum.mergedMemorialCount;
+                    if (pets[i] != null && pets[i].expeditionCount > 0) return true;
                 }
-                catch (Exception)
-                {
-                    return 0;
-                }
+                return false;
             }
         }
 

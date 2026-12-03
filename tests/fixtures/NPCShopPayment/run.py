@@ -27,6 +27,7 @@ def extract(source, signature):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="snapshot-", dir=OUT)).resolve()
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     source = SHOP.read_text(encoding="utf-8-sig")
     code = "using System; using System.Collections.Generic; using System.Reflection; using UnityEngine; namespace BossRush {\n"
     code += extract(source, "internal sealed class NPCShopPaymentStrategy") + "\n"

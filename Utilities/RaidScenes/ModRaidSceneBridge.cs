@@ -395,6 +395,13 @@ namespace BossRush
 
         private static bool SaveBeforeLoadPrefix(LevelManager __instance)
         {
+            if (!ShouldSaveBeforeLoad(__instance)) return false;
+            BestiaryLostItems.OnBeforeSceneSave(__instance);
+            return true;
+        }
+
+        private static bool ShouldSaveBeforeLoad(LevelManager __instance)
+        {
             // 失败返航重试时，基地可能已激活却只恢复了半个角色；继续沿用离开 Mod 地图前的完整快照。
             // 若尚未离开 Mod 地图，仍允许原图上的角色走官方保存。
             if (__instance != null && preserveTargetSnapshot && visualLoadOwner != null && visualLoadTarget != null)

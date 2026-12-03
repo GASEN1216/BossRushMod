@@ -53,6 +53,7 @@ def run_fixture(source_root=ROOT, output_root=None):
     output_root = output_root or ROOT / "Build/runtime-regressions/EclipseBloomRuntime"
     output_root.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="source-", dir=output_root))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     official = ROOT / "鸭科夫源码/TeamSoda.Duckov.Core"
     health = invocation / "HealthSimpleBase.cs"
     health.write_text("using Random = UnityEngine.Random;\n" +
@@ -76,6 +77,7 @@ def run_introduction_fixture(source_root=ROOT, output_root=None):
     output_root = output_root or ROOT / "Build/runtime-regressions/EclipseBloomRuntime/Introduction"
     output_root.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="source-", dir=output_root))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     sources = [source_root / name for name in INTRO_PRODUCTION]
     sources += [HERE / name for name in ("IntroductionRegression.cs", "IntroductionStubs.cs", "UnityStubs.cs")]
     project = invocation / "EclipseBloomIntroduction.csproj"
@@ -104,6 +106,7 @@ def run_asset_fixture(source_root=ROOT, output_root=None):
     output_root = output_root or ROOT / "Build/runtime-regressions/EclipseBloomRuntime/AuthoredAssets"
     output_root.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="source-", dir=output_root))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     sources = [source_root / name for name in ASSET_PRODUCTION]
     sources += [HERE / name for name in ("AssetLeaseRegression.cs", "AssetLeaseStubs.cs", "UnityStubs.cs")]
     project = invocation / "EclipseBloomAuthoredAssets.csproj"

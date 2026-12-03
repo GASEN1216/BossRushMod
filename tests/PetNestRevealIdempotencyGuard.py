@@ -105,12 +105,12 @@ def check_expedition_specific(errors):
     # 待翻列表来源
     if "PetNestExpeditionService.GetPendingReveals()" not in code:
         errors.append("[翻牌] 待翻记录必须来自 GetPendingReveals()")
-    # 死亡率刻在牌面上
-    # 2026-10-12：牌面显示结算真正用的那个值（出发时固化、被当前档常量封顶）
-    if "EffectiveDeathRate(record)" not in code:
-        errors.append("[明示] 翻牌必须显示出发时固化的死亡率")
+    # 2026-12-03：外出必定平安。牌面不得再演概率、负伤与阵亡；旧档里结算过、没来得及看的「没回来」写成走散了，指路去图鉴接
+    for forbidden in ["outcomeInjured", "deathRate", "successRate", "DeathLottery", "阵亡", "负伤"]:
+        if forbidden in code:
+            errors.append("[必定平安] 翻牌不得再演: " + forbidden)
     # 2026-09-24 UI 共识对照审查 A-40（CR-2026-09-24-002）：播放中「跳过」/ ESC 跳到一屏结果汇总，再由「关闭」收起。
-    # 旧版跳过把剩下的记录标成已翻就直接关窗，哪只阵亡、负伤一张都没显示。
+    # 旧版跳过把剩下的记录标成已翻就直接关窗，带回了什么一张都没显示。
     skip = re.search(r"private void SkipToSummary\(\)[\s\S]*?\n        \}", code)
     if skip is None or "MarkRevealed(" not in skip.group(0) or "ShowSummary();" not in skip.group(0) \
             or "CloseByPlayer" in skip.group(0):

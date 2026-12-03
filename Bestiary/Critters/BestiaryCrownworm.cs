@@ -27,7 +27,7 @@ namespace BossRush
         private const float SinkSeconds = 0.35f;
 
         private BestiaryCritter kind;
-        private bool armed, done, leased, awake;
+        private bool armed, done, leased, awake, collecting;
         private GameObject root, receiver;
         private Transform body;
         private HealthSimpleBase health;
@@ -206,31 +206,61 @@ namespace BossRush
         }
 
         /// <summary>捧起来（交互读条完成）：放进背包，背包满了掉在脚边；这一趟不再出。</summary>
-        internal void OnPickedUp()
+        internal Item OnPickedUp()
         {
-            if (!Pickable) return;
+            if (collecting || !Pickable) return null;
+            CharacterMainControl player = CharacterMainControl.Main;
+            Inventory pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+            if (pack == null) return null;
+            collecting = true;
+            try { return DeliverPickup(player, pack); }
+            finally { collecting = false; }
+        }
+
+        private Item DeliverPickup(CharacterMainControl player, Inventory pack)
+        {
             Item item = null;
+            string name = null;
             try
             {
                 if (!BossRushDynamicItemRegistry.EnsureRegistered(BestiaryItemIds.CrowncapWorm)) throw new InvalidOperationException("crowncap_worm_unregistered");
                 item = ItemAssetsCollection.InstantiateSync(BestiaryItemIds.CrowncapWorm);
                 if (item == null) throw new InvalidOperationException("crowncap_worm_instantiate_failed");
-                if (!ItemUtilities.SendToPlayerCharacter(item, false)) item.Drop(CharacterMainControl.Main, true);
-                string name = item.DisplayName;
-                item = null;
-                Pickups++;
-                BestiaryLedger.MarkCritterSeen(kind.Id);
-                try { NotificationText.Push(string.Format(LocalizationHelper.GetLocalizedText(BestiaryLocalization.NoticeCrownwormCaught), name)); }
-                catch (Exception e) { ModBehaviour.DevLog(LogPrefix + "提示失败: " + e.Message); }
+                name = item.DisplayName;
+                // 冠菌蚓每格一条。保留这次新建的原件，可核对具体归属。
+                ItemUtilities.SendToPlayerCharacterInventory(item, true);
+                if (item.InInventory != pack) item.Drop(player, true);
             }
-            catch (Exception e)
+            catch (Exception e) { Debug.LogWarning(LogPrefix + "捧冠菌蚓交付异常: " + e.Message); }
+            if (item == null || item.IsBeingDestroyed || (item.InInventory != pack && GroundPickup(item) == null))
             {
-                Debug.LogWarning(LogPrefix + "捧冠菌蚓失败（它还在原地）: " + e.Message);
-                if (item != null) UnityEngine.Object.Destroy(item.gameObject);
-                return;
+                Debug.LogWarning(LogPrefix + "捧冠菌蚓缺少交付证据，它仍在原地");
+                if (item != null && !item.IsBeingDestroyed)
+                {
+                    try { item.AgentUtilities.ReleaseActiveAgent(); item.Detach(); item.DestroyTree(); }
+                    catch (Exception e) { Debug.LogWarning(LogPrefix + "清理未交付的物品失败: " + e.Message); }
+                }
+                return null;
             }
+            Pickups++;
             done = true;
             Despawn();
+            try
+            {
+                BestiaryLedger.MarkCritterSeen(kind.Id);
+                NotificationText.Push(string.Format(LocalizationHelper.GetLocalizedText(BestiaryLocalization.NoticeCrownwormCaught), name));
+            }
+            catch (Exception e) { ModBehaviour.DevLog(LogPrefix + "记录捧起失败: " + e.Message); }
+            return item;
+        }
+
+        internal static InteractablePickup GroundPickup(Item item)
+        {
+            if (item == null || item.IsBeingDestroyed || item.AgentUtilities == null || item.InInventory != null || item.PluggedIntoSlot != null) return null;
+            ItemAgent agent = item.AgentUtilities.ActiveAgent;
+            if (agent == null || agent.Item != item) return null;
+            InteractablePickup ground = agent.GetComponent<InteractablePickup>();
+            return ground != null && ground.isActiveAndEnabled ? ground : null;
         }
 
         /// <summary>被主角打死：不掉东西，记一只。</summary>

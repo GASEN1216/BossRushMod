@@ -8,7 +8,7 @@
 //
 // 硬约束（AGENTS 4.14 UI 共享库）：
 //   1. 寄生官方 ItemDecomposeView 的 Canvas，不新建 Canvas，故不涉及 sortingOrder。
-//   2. 颜色一律 BossRushUIColors，底图一律 BossRushUI.ApplyPanelSkin，
+//   2. 颜色一律 BossRushHudColors，底图一律 BossRushUI.ApplyPanelSkin，
 //      文本一律 ZombieModeUIHelper.CreateTMPText（内部已 GetGameFont），
 //      按钮一律 ZombieModeUIHelper.CreateButton + ApplyButtonColors。
 //   3. 锁定按钮回调是命名方法（GetLockButtonHandler 返回三个薄包装之一），不捕获 Item。
@@ -66,7 +66,7 @@ namespace BossRush
                 new Vector2(AFFIX_PANEL_WIDTH, AFFIX_ROW_HEIGHT));
 
             Image background = panel.AddComponent<Image>();
-            background.color = BossRushUIColors.Surface;
+            background.color = BossRushHudColors.Surface;
             background.raycastTarget = false;
             BossRushUI.ApplyFramedPanelSkin(background, AFFIX_PANEL_CORNER_RADIUS, BossRushUISkinPart.Card);
 
@@ -169,7 +169,7 @@ namespace BossRush
                 string.Empty,
                 AFFIX_STONE_FONT_SIZE,
                 TextAlignmentOptions.MidlineLeft,
-                BossRushUIColors.TextPrimary);
+                BossRushHudColors.TextPrimary);
 
             affixStoneContainer = row;
         }
@@ -186,7 +186,7 @@ namespace BossRush
                 new Vector2(AFFIX_PANEL_WIDTH - AFFIX_PANEL_PADDING * 2, AFFIX_ROW_HEIGHT));
 
             Image rowBackground = row.AddComponent<Image>();
-            rowBackground.color = BossRushUIColors.SurfaceRaised;
+            rowBackground.color = BossRushHudColors.SurfaceRaised;
             rowBackground.raycastTarget = false;
             BossRushUI.ApplyFramedPanelSkin(rowBackground, AFFIX_PANEL_CORNER_RADIUS, BossRushUISkinPart.Card);
 
@@ -247,7 +247,7 @@ namespace BossRush
                 string.Empty,
                 AFFIX_NAME_FONT_SIZE,
                 TextAlignmentOptions.MidlineLeft,
-                BossRushUIColors.TextPrimary);
+                BossRushHudColors.TextPrimary);
 
             GameObject descObj = ZombieModeUIHelper.CreateRect(
                 "Desc",
@@ -260,7 +260,7 @@ namespace BossRush
                 string.Empty,
                 AFFIX_DESC_FONT_SIZE,
                 TextAlignmentOptions.MidlineLeft,
-                BossRushUIColors.TextSecondary);
+                BossRushHudColors.TextSecondary);
 
             widgets.NameText.enableAutoSizing = false;
             // 词缀名固定一行，框高按一行中文行高给（RefreshAffixPanel 再按实测放大）：
@@ -296,7 +296,7 @@ namespace BossRush
                 L10n.T("已锁定", "Locked"),
                 AFFIX_LOCKED_TAG_FONT_SIZE,
                 TextAlignmentOptions.Center,
-                BossRushUIColors.WarningText);
+                BossRushHudColors.WarningText);
             widgets.LockedTag.enableWordWrapping = false;
             tagObj.SetActive(false);
 
@@ -308,7 +308,7 @@ namespace BossRush
                 new Vector2(0.5f, 0.5f),
                 Vector2.zero,
                 new Vector2(AFFIX_LOCK_BUTTON_WIDTH, AFFIX_LOCK_BUTTON_HEIGHT),
-                BossRushUIColors.SurfaceRaised,
+                BossRushHudColors.SurfaceRaised,
                 AFFIX_LOCK_FONT_SIZE,
                 new Vector2(AFFIX_LOCK_BUTTON_WIDTH - 6, AFFIX_LOCK_BUTTON_HEIGHT - 6),
                 GetLockButtonHandler(slotIndex),

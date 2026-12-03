@@ -1,126 +1,94 @@
 ## Relic Nest
 
 ### Overview
-
-- Base-side raising and collecting: **kill bosses, bring their relics home, raise the hatchlings, take one along, or send them somewhere you would not go yourself.** On by default; build the nest and it works.
+- Beat a boss, bring its egg home, hatch it, and take it out with you.
+- Hatchlings fight beside you and carry your things. Knocked down, they rest and get back up. **They never die and never get lost.**
 
 ### Getting Started
 
-#### 1. Kill bosses, collect relics
+#### 1. Find an egg
+- **Relic Egg**: a low-chance boss drop. In the **loot crate** in the standard arena and From Scratch, **on the ground** in Infinite Hell.
+- In Faction War and Blood Hunt it stays **on the boss body**; search it.
+- **Relic Souls**: from every kill; the more health the boss had, the more you get. **240** souls of one bloodline condense an egg.
+- All three War Writ lineups, From Scratch, Faction War and Blood Hunt drop them; **Fate Echo, the Black Market Duck Cup and Zombie Mode don't**.
 
-- **Relic Egg (the lucky track)**: low-chance drop; **loot crate** in standard arena and From Scratch, **on the ground** in Infinite Hell.
-- In Faction War and Blood Hunt eggs stay **on the boss body**; search it.
-- **Boss Relic Soul (the guaranteed track)**: **every kill**, scaled by the boss's max health. Spent on condensing eggs, treating scars and offerings; not currency.
-- Drops in War Writ's three lineups, From Scratch, Faction War and Blood Hunt; **Fate Echo, the Black Market Duck Cup and Zombie Mode drop none.**
+#### 2. Build the nest
+- Build "Relic Nest" from the bunker build menu. Walk up and press once to open it.
+- Three pages: **Partners**, **Hatch**, **Bloodlines**.
 
-#### 2. Build a Relic Nest in your base
-- Build "Relic Nest" from the bunker build menu. It offers:
-- **Open Relic Nest** — roster, deployment slot, soul ledger
-- **Hatch Relic Egg** — hatch, or condense an egg (**240** souls of one bloodline)
-- **Send on Expedition** — three disaster destinations
-- **Relic Museum** — bloodline index and memorial
+#### 3. Hatch
+- Set at hatching, no rerolls:
+- **Two gifts**: small bonuses to speed, damage, health, backpack slots and so on
+- **One temperament**:
+  - **Reckless**: sees farther, +10% melee damage, -8% armor
+  - **Cautious**: sees less far, +10% armor, -5% gun damage
+  - **Lazy**: chases less, -6% run speed, +1 backpack slot
+  - **Loyal**: stays close, +8% max health
+- **Shiny**: about **0.4%**, looks only. After 99 without one, the **100th** is shiny.
+- **Chroma**: about **10%**, two of ten colours, 90 combinations. After 9 without one, the **10th** is chroma.
 
-#### 3. Hatching
-- Locked at hatch, **no rerolls**:
-- **Two endowments** — small bonuses: move speed, damage, health, backpack slots, etc.
-- **One temperament** — Reckless / Cautious / Lazy / Loyal
-- **Shiny** — about **0.4%**; cosmetic only
-- **Chroma** — about **10%**, two of ten colours, 90 combos; rolled separately from shiny
-- **Pity**: 9 hatches without chroma → the **10th** is chroma; 99 without shiny → the **100th** is shiny.
-- **Hatch all** appears with two or more hatchable eggs, capped by free nest places; with a full nest, release or expand first.
-- **Reckless** — longer sight, +10% melee damage, -8% armor
-- **Cautious** — shorter sight, +10% armor, -5% gun damage
-- **Lazy** — chases less, -6% run speed, +1 backpack slot
-- **Loyal** — stays close, +8% max health
+### Taking a Hatchling Out
+- Pick one and press "Come along". **One** at a time; it takes no room in your pack.
+- To feed it or change how it acts while you're out, open your backpack and pick "Partners".
 
-### Taking a Hatchling Into a Run
+#### How it acts
+- **Follow**: joins in when you fight, back at your side **10 seconds** after.
+- **Aggressive**: attacks on sight.
+- **Evasive**: never attacks, takes no damage, and shakes off bleeding, poison, burn, freeze and stun every **5 seconds**. Good for carrying.
 
-#### Deployment slot
-- **One hatchling per run.** Set it as deployed in the nest; takes **no** inventory slot; spawns beside you.
-- Its damage is a bonus; it's there for pressure and finishing blows.
-- Size: **62%** of the base model at Lv.1 (**64%** Dragon Lord), about **90%** at Lv.10 (**93%** Dragon Lord).
+#### Backpack
+- Interact with the hatchling to open its backpack.
+- **4 slots** to start; levels, gifts and Lazy add more. Everything stays put when you change maps, swap hatchlings, or it gets knocked down.
 
-#### Behavior, feeding and petting
-- **Behavior** (per hatchling, default Follow; click in-raid to cycle):
-  - **Follow**: joins in once you attack or either of you is hit; back off **10 seconds** after combat.
-  - **Aggressive**: attacks on sight.
-  - **Evasive**: never attacks, **takes no damage**, clears bleeding, poison, burn, freeze, stun and similar every **5 seconds**. Good pack mule.
-- **Feed**: eats the **cheapest food** in your pack: **+20 experience**, **10%** health, **10-minute** real-time cooldown per hatchling.
-- Multi-use foods are skipped; **Pet** just gives a line of dialogue, no stats.
+#### Knocked down
+- It lies down for **45 seconds**, can't be hurt while resting, and gets up with **60%** health.
+- As many times as it takes. Nothing else is lost.
 
-#### Hatchling backpack
-- **4 slots** base, more from levels, endowments and Lazy. Open via **Backpack** above its head; contents persist across maps, swaps and knockouts.
-- **Empty it before releasing it or sending it out.**
+#### Where it can go
+- All three War Writ lineups, From Scratch, Faction War, Blood Hunt, Fate Echo, Zombie Mode, the Sky Islands and every raid map.
+- The Black Market Duck Cup is for watching, so no hatchlings there.
 
-#### While you are there, it does not die
-- A downed hatchling **does not die**: it's **carried off wounded** and recovers at base.
-- Each knockdown leaves a **scar**: -2%, filling walk speed, then run speed, then health, max -10% per stat.
-- **Scars can be treated**: "Treat a scar" on the nest page, **40** souls of its bloodline per scar (oldest first). Not while on an expedition.
+### Day to Day
+- Stop for a moment and it sits down next to you. Stay longer and it falls asleep; it wakes up when you move.
+- Press **Quack!** and it answers. If it's far away, it runs back to you.
+- When it wants a pat or a bite, "Backpack" on it turns into "Pet it" or "Feed it". Same key.
+- It comes to look when you open a crate, frets when you're nearly down, and looks toward enemies nearby.
+- Go out together, feed it and pat it, and it warms up to you: **Still shy**, **Used to you**, **Fond of you**, **Never leaves your side**.
+- Once it's **Fond of you**, it brings you little things back at base, once a day at most.
+- It remembers the bosses you took down together. Click it on the Partners page and it recalls one.
+- Of the ones you leave at home, the **4** closest to you stay out and about: they wander, nap and play together. Walk up and pet them.
+- Come back from a raid and they run to meet you. If you went down out there, they sit with you for a while.
+- Clingy ones follow you around the base and give you a kiss whenever you stop.
+- They dance to your music, and react when you shoot, roll, eat or play on the console. **Quack!** three times and the whole family comes over.
+- Now and then two of them get into a play fight. Walk over and they stop.
 
-#### Where hatchlings are not allowed
-- **Allowed**: War Writ's three lineups, From Scratch, Faction War, Blood Hunt, Fate Echo, Zombie Mode, the Sky Islands and all raid maps.
-- **Only barred in**: the Black Market Duck Cup, which is spectator mode.
-- **Base**: it idles near the nest, no combat.
+### Letting It Wander
+- Pick one and press "Send out". It chooses where to go and comes back on time, **never empty-handed, never hurt**.
+- Real time, and it keeps counting with the game closed.
+- **Short stroll**: **10 minutes**, +15 experience, 10 souls, `300–800` cash
+- **Day out**: **30 minutes**, +30 experience, 30 souls, `1000–2800` cash, one quality-3 item
+- **Long haul**: **60 minutes**, +60 experience, 70 souls, `3500–9000` cash, one quality-4 item, **15%** for a Relic Egg of its bloodline
+- **2** out at once, +1 at **10 / 20** hatched bloodlines, up to **4**.
+- Empty its backpack before sending it out.
 
-### Disaster Expeditions
+### Raising It
+- **100** experience per level; fully grown at Lv.10, and it gets bigger as it goes.
+- Each level: +6% health, +8% gun and melee damage. Lv.3 / 6 / 9 each add a backpack slot.
+- Where experience comes from:
+  - Coming home together: **+20**
+  - A kill by the hatchling, or by you within 30 m of it: **+4**, plus 1 per **100** max health, up to **16** each and **80** per trip
+  - Wandering on its own: **+15 / +30 / +60**
+  - **Feeding**: eats the cheapest food in your pack, **+20** experience, **10%** health, every **10 minutes** per hatchling
+  - **Offering souls**: 2 souls of its bloodline per experience, straight to the next level, once a day per hatchling
 
-- The **only** place a hatchling can truly die.
+### Bloodlines
+- 47 bloodlines. Ones you haven't met are silhouettes; hatch one to unlock it.
+- Hatching **10 / 20 / 30** bloodlines adds 4 places each, from 12 up to 24.
+- Hatchlings that never made it back from old trips show up here. Press "Bring them home".
 
-#### Three destinations
-- **Storm Sea**: suits **Electric**, **Space**
-- **Acid Rain Ruins**: suits **Poison**, **Physical**
-- **Frozen Waste**: suits **Ice**, **Fire**, **Ghost**
-- A bloodline's element is what its source boss resists best (Physical if none).
-- A match (★) adds `12` points to loot success; death rate unchanged.
-
-#### How many at once
-- **2** out at once, +1 at **10 / 20** unlocked bloodlines, up to **4**. Teams waiting for their card flip don't count.
-
-#### Three risk tiers
-- Real-time waits. Base loot success: Safe **85%**, Rough **70%**, Desperate **80%** (after the death roll).
-- **Safe**: **10 minutes**, **0%** death, +15 experience
-- **Rough**: **30 minutes**, **never fatal**, ~25% wounded, +30 experience
-- **Desperate**: **60 minutes**, ~**12%** death, **the only tier with real death**, +60 experience
-- Success money: Safe `300–900`, Rough `1200–3600`, Desperate `4000–12000`.
-- Success souls: Safe `10`, Rough `40`, Desperate `90`; Rough adds **one quality-3 item**, Desperate **one quality-4 item**.
-- A surviving, successful Desperate trip has a further `20%` for a Relic Egg of that bloodline.
-- Empty-handed still gives experience; death gives nothing.
-
-[tip] Safe gives 1.5 experience per minute, Rough and Desperate give 1. Desperate does not level faster.
-
-#### Countdown and settlement
-- **Real time**: keeps running with the game closed.
-- Settles when you reach base, then flips cards; due while in base → notification, press "See results".
-- Death is **irreversible**; the name goes on the memorial.
-
-### Relic Museum
-
-- **Bloodline index** — unseen bloodlines show "???"; hatching one unlocks it.
-- **Memorial** — expedition deaths, carved with the tier you chose and its death rate.
-- **Taming achievements** — First Hatch, Bloodline Collector, Every Last One, The Pale Purple One (shiny), A Name on the Stone.
-
-### Levels
-
-- **Experience**:
-  - Deploying and coming home alive: **+20** (wounded counts)
-  - Each kill by it, **or by you within 30 m of it**: **+4**, plus **1 per 100 max health**, up to **16** per kill
-  - Kill experience caps at **80** per run
-  - Feeding **+20**; expeditions Safe **+15**, Rough **+30**, Desperate **+60**
-  - **Offering souls**: under Growth, **2 souls per XP** of its bloodline, straight to the next level; once per hatchling per in-game day
-- **100 experience per level**, cap Lv.10 (Adult).
-- Bloodline strength follows the source boss, in about three tiers (0.22 / 0.29 / 0.80); custom bloodlines inherit boss base health and signature gear.
-- **Combat growth**: +6% max HP and +8% gun and melee damage per level (+54% / +72% at Lv.10).
-- Levelling mid-raid applies at once, HP ratio kept.
-- **Backpack growth**: +1 slot at Lv.3 / 6 / 9.
-
-### Nest capacity and releasing
-
-- **Starts at 12 slots**, +4 at 10 / 20 / 30 unlocked bloodlines (max 24).
-- **Release** — idle hatchling with an empty bag; refunds **60** souls, no memorial.
-- **Batch release** — Select → "Tick all common hatchlings" (skips deployed, shiny, chroma, favorited).
-- **Favorite** — can't be released or sent on Desperate.
-- **Sort** — arrival / level / bloodline / rarity.
+### When the Nest Is Full
+- "Tidy" lets you release hatchlings for **60** souls each. Empty their backpacks first.
+- Starred hatchlings are never released.
 
 ### Tips
-- Four releases (4 × 60) pay for one targeted 240-soul egg, so bad luck can't block the index.
-- A hatchling on an expedition can't be deployed or removed.
+- Four releases pay for one egg of the bloodline you want, so you can always finish the collection.

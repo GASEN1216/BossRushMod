@@ -88,7 +88,7 @@ namespace BossRush
             titleText.fontSize = 26f;
             titleText.fontStyle = FontStyles.Bold;
             titleText.alignment = TextAlignmentOptions.Center;
-            titleText.color = BossRushInkColors.Paper;
+            titleText.color = BossRushUIColors.TextPrimary;
             titleText.characterSpacing = BossRushInkWidgets.IsMostlyLatin(titleText.text) ? 2f : 6f;
             titleText.raycastTarget = false;
             RectTransform titleTextRect = titleTextObj.GetComponent<RectTransform>();
@@ -96,7 +96,7 @@ namespace BossRush
             titleTextRect.anchorMax = Vector2.one;
             titleTextRect.offsetMin = new Vector2(44f, 0f);
             titleTextRect.offsetMax = new Vector2(-44f, 0f);
-            BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushInkColors.Gold, 7f);
+            BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushUIColors.Accent, 7f);
 
             // 关闭按钮（共享幽灵水墨关闭键，消除官方 Button prefab 混搭）
             BossRushInkWidgets.CreateInkCloseButton(

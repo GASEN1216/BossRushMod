@@ -208,7 +208,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 移除崽（远征真死 / 玩家放生）。远征锁定期间拒绝移除。
+        /// 移除崽。外出锁定期间拒绝移除。
         /// </summary>
         internal static bool TryRemovePet(string petId, out string failureReasonId)
         {
@@ -263,7 +263,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 放生一只崽：移出巢并返还一部分同血脉遗魂，不刻碑（放生不是阵亡）。
+        /// 放生一只崽：移出巢并返还一部分同血脉遗魂。
         ///
         /// 单事务实现而非「TryRemovePet + AddSouls」两段提交：那样在第一段成功、
         /// 第二段失败时会把崽和遗魂一起弄丢。这里在候选包内完成
@@ -378,7 +378,13 @@ namespace BossRush
         {
             error = null;
             PetNestPetRecord pet = TryGetPet(petId);
-            if (pet == null) { error = "pet_not_found"; return false; }
+            if (pet == null)
+            {
+                // 崽已经放生，包也是空的：没有东西要记。否则这只空包会一直封存失败，挡住整个巢存盘。
+                if (json == null) return true;
+                error = "pet_not_found";
+                return false;
+            }
             if (string.Equals(pet.backpackJson, json, StringComparison.Ordinal)) return true;
             if (!BeginCandidate(out error)) return false;
             try
@@ -444,12 +450,12 @@ namespace BossRush
         /// （PetNestChroma.Decorate 是这套富文本的唯一出处）。
         /// 只给 TMP 富文本控件用；日志、存档、输入框一律用 GetPetDisplayName。
         /// </summary>
-        internal static string GetDecoratedPetName(PetNestPetRecord pet)
+        internal static string GetDecoratedPetName(PetNestPetRecord pet, bool onHud = false)
         {
             string raw = GetPetDisplayName(pet);
             try
             {
-                return PetNestChroma.Decorate(pet, raw, L10n.IsChinese);
+                return PetNestChroma.Decorate(pet, raw, L10n.IsChinese, onHud);
             }
             catch (Exception)
             {
@@ -483,7 +489,7 @@ namespace BossRush
 
         /// <summary>
         /// 设置出战席位。单席契约：设置新席位自动把旧席位复位为 InNest。
-        /// 远征锁定 / 本局已重伤退场的崽不可上席。
+        /// 外出中的崽不可上席。
         /// </summary>
         internal static bool TrySetDeployedPet(string petId, out string failureReasonId)
         {
@@ -497,11 +503,6 @@ namespace BossRush
             if (pet.state == (int)PetNestPetState.OnExpedition)
             {
                 failureReasonId = "pet_locked_by_expedition";
-                return false;
-            }
-            if (pet.state == (int)PetNestPetState.Downed)
-            {
-                failureReasonId = "pet_downed";
                 return false;
             }
 
@@ -591,48 +592,6 @@ namespace BossRush
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[PetNest] 席位变化同步在场随从失败: " + e.Message);
-            }
-        }
-
-        /// <summary>
-        /// 回基地时把「本局重伤退场」复位为在巢待命。幂等。
-        /// </summary>
-        internal static void RestoreDownedPetsOnReturnToBase()
-        {
-            try
-            {
-                string transactionError;
-                if (!BeginCandidate(out transactionError)) return;
-                PetNestNestData nest = Nest;
-                List<PetNestPetRecord> pets = nest.pets;
-                if (pets == null)
-                {
-                    PetNestPersistenceAccess.AbortTransaction();
-                    return;
-                }
-                bool changed = false;
-                for (int i = 0; i < pets.Count; i++)
-                {
-                    PetNestPetRecord p = pets[i];
-                    if (p != null && p.state == (int)PetNestPetState.Downed)
-                    {
-                        p.state = string.Equals(p.id, nest.deployedPetId, StringComparison.Ordinal)
-                            ? (int)PetNestPetState.Deployed
-                            : (int)PetNestPetState.InNest;
-                        changed = true;
-                    }
-                }
-                if (changed)
-                {
-                    string ignored;
-                    CommitCandidate(out ignored);
-                }
-                else PetNestPersistenceAccess.AbortTransaction();
-            }
-            catch (Exception e)
-            {
-                PetNestPersistenceAccess.AbortTransaction();
-                ModBehaviour.DevLog("[PetNest] 重伤状态复位失败: " + e.Message);
             }
         }
 
@@ -753,7 +712,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 收藏 / 取消收藏（2026-10-17）。收藏的崽不能放生、不走亡命档；远征途中也能改，不影响在途结算。
+        /// 收藏 / 取消收藏（2026-10-17）。点了星星的崽不能放生；外出途中也能改，不影响在途结算。
         /// </summary>
         internal static bool TrySetFavorite(string petId, bool favorite, out string failureReasonId)
         {
@@ -782,71 +741,6 @@ namespace BossRush
             {
                 PetNestPersistenceAccess.AbortTransaction();
                 failureReasonId = "favorite_failed:" + e.GetType().Name;
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// 花同血脉遗魂治好一道战痕（2026-10-17）。治的是最早那道：移出 scars、并进
-        /// mergedOldScarCount 记作「旧伤」——履历照旧计数，减益没了。不加存档字段。
-        /// 远征途中的崽不在巢里，不能治。扣遗魂与移疤在同一候选包里，要么都成、要么都不动。
-        /// </summary>
-        internal static bool TryHealScar(string petId, out string failureReasonId)
-        {
-            failureReasonId = null;
-            PetNestPetRecord pet = TryGetPet(petId);
-            if (pet == null)
-            {
-                failureReasonId = "pet_not_found";
-                return false;
-            }
-            if (pet.state == (int)PetNestPetState.OnExpedition)
-            {
-                failureReasonId = "pet_locked_by_expedition";
-                return false;
-            }
-            if (pet.scars == null || pet.scars.Count == 0)
-            {
-                failureReasonId = "no_scars";
-                return false;
-            }
-            if (GetSouls(pet.lineageKey) < PetNestTuning.ScarHealSoulCost)
-            {
-                failureReasonId = "souls_insufficient";
-                return false;
-            }
-
-            try
-            {
-                if (!BeginCandidate(out failureReasonId)) return false;
-                // 从候选包重新解析实体；候选包与权威内存是两份对象。
-                pet = TryGetPet(petId);
-                PetNestSoulLedgerEntry ledger = null;
-                List<PetNestSoulLedgerEntry> entries = Nest.soulLedger;
-                for (int i = 0; pet != null && i < entries.Count; i++)
-                {
-                    if (entries[i] != null && string.Equals(entries[i].lineageKey, pet.lineageKey, StringComparison.Ordinal))
-                    {
-                        ledger = entries[i];
-                        break;
-                    }
-                }
-                if (pet == null || pet.scars == null || pet.scars.Count == 0
-                    || ledger == null || ledger.souls < PetNestTuning.ScarHealSoulCost)
-                {
-                    PetNestPersistenceAccess.AbortTransaction();
-                    failureReasonId = pet == null ? "pet_not_found" : "souls_insufficient";
-                    return false;
-                }
-                ledger.souls -= PetNestTuning.ScarHealSoulCost;
-                pet.scars.RemoveAt(0);
-                pet.mergedOldScarCount++;
-                return CommitCandidate(out failureReasonId);
-            }
-            catch (Exception e)
-            {
-                PetNestPersistenceAccess.AbortTransaction();
-                failureReasonId = "heal_scar_failed:" + e.GetType().Name;
                 return false;
             }
         }

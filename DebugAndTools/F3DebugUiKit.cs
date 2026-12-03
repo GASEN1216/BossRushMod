@@ -3,7 +3,7 @@
 // ============================================================================
 // 宿主 partial 里只留一行转发；新页面（录制模式）直接调这里。
 // 质感走共享层：面板 ApplyFramedPanelSkin，按钮 ApplyPanelSkin + SetButtonBaseColor（悬停 / 点击音效与按下回弹），
-// 颜色用 BossRushUIColors token。按钮宽度按文字量自动加宽，长标签不再溢出到按钮外。
+// 颜色用 BossRushHudColors token。按钮宽度按文字量自动加宽，长标签不再溢出到按钮外。
 // ============================================================================
 
 using UnityEngine;
@@ -49,7 +49,7 @@ namespace BossRush
         {
             GameObject section = CreateUIObject("Section_" + title, parent);
             Image sectionImage = section.AddComponent<Image>();
-            sectionImage.color = BossRushUIColors.SurfaceRaised;
+            sectionImage.color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyFramedPanelSkin(sectionImage, 10, BossRushUISkinPart.Card);
             VerticalLayoutGroup layout = section.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(18, 18, 14, 16);
@@ -61,10 +61,10 @@ namespace BossRush
             section.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             section.AddComponent<LayoutElement>().minHeight = 100f;
 
-            CreateLabel(section.transform, font, title, 22, BossRushUIColors.TextPrimary, FontStyle.Bold);
+            CreateLabel(section.transform, font, title, 22, BossRushHudColors.TextPrimary, FontStyle.Bold);
             if (!string.IsNullOrEmpty(description))
             {
-                CreateLabel(section.transform, font, description, 16, BossRushUIColors.TextSecondary, FontStyle.Normal);
+                CreateLabel(section.transform, font, description, 16, BossRushHudColors.TextSecondary, FontStyle.Normal);
             }
             return section;
         }
@@ -146,7 +146,7 @@ namespace BossRush
             label.font = font;
             label.text = text;
             label.fontSize = fontSize;
-            label.color = BossRushUIColors.TextPrimary;
+            label.color = BossRushHudColors.TextPrimary;
             label.alignment = TextAnchor.MiddleLeft;
             label.raycastTarget = false;
             return label;
@@ -204,7 +204,7 @@ namespace BossRush
 
         internal static Button CreatePresetButton(Transform parent, Font font, string text, UnityEngine.Events.UnityAction onClick)
         {
-            return CreateButton(parent, font, text, BossRushUIColors.Header, onClick, 76f, 36f, 16);
+            return CreateButton(parent, font, text, BossRushHudColors.Header, onClick, 76f, 36f, 16);
         }
 
         /// <summary>左侧导航的选中态：AccentFill 填充；其余次级底色。</summary>
@@ -212,7 +212,7 @@ namespace BossRush
         {
             Button button = image != null ? image.GetComponent<Button>() : null;
             if (button == null) return;
-            ZombieModeUIHelper.SetButtonBaseColor(button, selected ? BossRushUIColors.AccentFill : BossRushUIColors.Header);
+            ZombieModeUIHelper.SetButtonBaseColor(button, selected ? BossRushHudColors.AccentFill : BossRushHudColors.Header);
         }
 
         internal static InputField CreateInputField(Transform parent, Font font, string text, float width)
@@ -223,14 +223,14 @@ namespace BossRush
             element.minWidth = width;
             element.preferredHeight = 40f;
             Image image = root.AddComponent<Image>();
-            image.color = BossRushUIColors.Surface;
+            image.color = BossRushHudColors.Surface;
             BossRushUI.ApplyFramedPanelSkin(image, 6, BossRushUISkinPart.Button);
             InputField inputField = root.AddComponent<InputField>();
 
-            Text placeholderText = CreateFillText(root.transform, font, 17, BossRushUIColors.TextSecondary, TextAnchor.MiddleLeft);
+            Text placeholderText = CreateFillText(root.transform, font, 17, BossRushHudColors.TextSecondary, TextAnchor.MiddleLeft);
             placeholderText.gameObject.name = "Placeholder";
             placeholderText.text = text;
-            Text fieldText = CreateFillText(root.transform, font, 17, BossRushUIColors.TextPrimary, TextAnchor.MiddleLeft);
+            Text fieldText = CreateFillText(root.transform, font, 17, BossRushHudColors.TextPrimary, TextAnchor.MiddleLeft);
             fieldText.text = text;
 
             inputField.textComponent = fieldText;

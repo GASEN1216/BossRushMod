@@ -102,5 +102,6 @@ namespace BossRush
     /// <summary>百兽志 P10 地图版 Boss 专属掉落统一结算的转发（生产里没有地图版 Boss 时一次计数早返）；这里只记次数。</summary>
     internal static class BestiaryMapBossLoot { internal static int Calls; internal static void OnCharacterDead(CharacterMainControl value) { Calls++; } }
     /// <summary>百兽志 P11 失物送回的转发（生产里不是主角或没有在外的失物 O(1) 返回）；这里只记次数。</summary>
+    internal static class BestiaryDrops { internal static void OnCharacterDead(CharacterMainControl value, DamageInfo info) { } }
     internal static class BestiaryLostItems { internal static int Calls; internal static void OnCharacterDead(CharacterMainControl value) { Calls++; } }
 }

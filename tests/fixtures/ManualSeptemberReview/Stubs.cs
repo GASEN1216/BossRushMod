@@ -210,8 +210,6 @@ namespace BossRush
         public static void StageCommit() { string ignored; PetNestPersistence.CommitTransaction(out ignored); }
         public static List<PetNestPetRecord> Pets { get { return PetNestPersistence.ActivePets; } }
         public static bool Commit(out string reason) { return PetNestPersistence.CommitTransaction(out reason); }
-        public static void RestoreDownedPetsOnReturnToBase()
-        { foreach(var pet in AuthoritativePets) if(pet.state==(int)PetNestPetState.Downed)pet.state=(int)PetNestPetState.Deployed; }
     }
     enum PetNestBehaviour { Follow, Active, Avoid }
     class PetNestCompanionAgent { public CharacterMainControl Master; public PetNestBehaviour Behaviour; public void SetBehaviour(PetNestBehaviour b) { Behaviour=b; } public static bool IsCompanionHealth(Health h) { return h.IsCompanion; } public static bool IsCompanionCharacter(CharacterMainControl c) { return c.IsCompanion; } }
@@ -301,7 +299,7 @@ namespace BossRush
         public bool Complete { get { return _finished && _detailText.text==BuildDetailText(); } }
         public static IEnumerator Wait() { return WaitForPresentation(1); }
     }
-    class PetNestExpeditionRecord { public string id; public bool outcomeDead; }
+    class PetNestExpeditionRecord { public string id; }
     static class PetNestExpeditionService
     {
         public static int Revealed;
@@ -314,10 +312,7 @@ namespace BossRush
     partial class PetNestExpeditionRevealView
     {
         const float CardEnterSeconds = .3f, CardFlipSeconds = .55f, CardHoldSeconds = 1.4f;
-        // 2026-10-17（1170e834）阵亡牌的压暗与结果音效：替身不播，阵亡分支由 outcomeDead=false 不进
-        const float DeadHoldSeconds = 2.2f, DeadDimSeconds = .6f;
         void PlayOutcomeSound(PetNestExpeditionRecord record) { }
-        IEnumerator DimDeadCard() { yield break; }
         Label _cardText = new Label(), _detailText = new Label(), _skipLabel = new Label();
         object _skipButton = new object();
         bool _finished;

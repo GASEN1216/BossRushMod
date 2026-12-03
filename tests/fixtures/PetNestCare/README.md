@@ -2,9 +2,9 @@
 
 运行 `python tools/run_runtime_regressions.py --filter PetNestCare`。
 
-直接链接完整生产 `PetNestCompanionCare.cs`、共享存档协调引擎和落盘节流器；逐次原样抽取天空岛库存事务的预留、提交、回滚，以及 PetNest 的 `StageCommit`、资产采集、资产保存、语言注入入口、历史死亡率判据。菜单名使用官方 `InteractableBase.InteractName` 属性。
+直接链接完整生产 `PetNestCompanionCare.cs`、`PetNestBond.cs`、共享存档协调引擎和落盘节流器；逐次原样抽取天空岛库存事务的预留、提交、回滚，以及 PetNest 的 `StageCommit`、资产采集与资产保存。
 
-覆盖部分堆叠/末件移除后的通知异常、变更前失败、候选提交拒绝、物理保存失败重试、提交后表现异常、基地三个正式子选项、实例及存档槽归属、切换语言无需重生宠物、已结算历史概率与未结算旧风浪保护。
+覆盖部分堆叠/末件移除后的通知异常、变更前失败、候选提交拒绝、物理保存失败重试、提交后表现异常、面板喂食的结果文案与冷却、行动方式一次选定并落档、两种语言即时切换；崽有多亲（四档门槛、喂食加亲近）、记得的事（同类只记第一次、最多六条）与每天最多送一次的小东西（记档失败不掉东西）。
 
 2026-10-29 补充：对照官方 `LootView.OnOpen`，覆盖 `SavePet=false` 的隐藏官方宠物包不会阻塞独立崽包、`SavePet=true` 的可见包仍等待 Loading 完成且同批采集；共同前置闸逐项给出原因，官方采集回调在 `IsSaving=true` 期间仍可只更新缓存。
 

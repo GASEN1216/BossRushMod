@@ -1,5 +1,9 @@
 通过 `python tools/run_runtime_regressions.py --filter ArenaHostRemainder` 执行。
 
+血猎用例从普通待机清场开始，在同一协程两次执行之间启动 Mode F，验证迟到的清场调用与新起协程均保护配装中的敌人和已登记敌人，大兴兴专项仍清除场内的原生副本。
+
+出征令词缀用例执行真实的词缀身体生成方法，再运行大兴兴专项清理，核对词缀身体存活、同场同预设的原生副本被清除。
+
 完整编译 Arena 的 LegacySpawn、LootTemplates、CharacterRegistry 和 EnemyMaintenance 四份生产文件，并抽取同一模块真实 OnAwake/OnDestroy。验证标准生成分支、迟到取消、队伍安全网、既有倍率和回调顺序、归属及范围清理、共享缓存和场景失效、奖励模板及碰撞配置。
 
 Unity 对象、官方角色工厂、异步任务桥、Stats/AI/资源查找是可控制替身。销毁会销毁组件并模拟 Unity 假 null；Recovery 和掉落追踪为记录调用顺序的替身，不替代其它夹具或真实地图实测。生产 SHA-256 随执行结果保存。

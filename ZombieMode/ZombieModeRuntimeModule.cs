@@ -1115,7 +1115,6 @@ namespace BossRush
         public override void OnDestroy()
         {
             ZombieModeEntryDebt.ResetStaticCaches();
-            ZombieModeBossVisuals.ResetStaticCaches();
             if (ReferenceEquals(projectileSpreadOwner, this)) projectileSpreadOwner = null;
             ModBehaviour currentOwner = owner;
             owner = null;

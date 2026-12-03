@@ -30,10 +30,10 @@ namespace BossRush
         private const float NameTop = -22f;
         private const float StampStagger = 0.1f;
 
-        private static readonly Color IdleFill = BossRushInkColors.SurfaceRaised;
-        private static readonly Color LitFill = new Color(0.20f, 0.085f, 0.065f, 0.97f);
-        private static readonly Color IdleFrame = new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.26f);
-        private static readonly Color LitFrame = new Color(BossRushInkColors.Cinnabar.r, BossRushInkColors.Cinnabar.g, BossRushInkColors.Cinnabar.b, 0.85f);
+        private static readonly Color IdleFill = BossRushUIColors.SurfaceRaised;
+        private static readonly Color LitFill = new Color(0.985f, 0.865f, 0.800f, 1f);
+        private static readonly Color IdleFrame = new Color(0f, 0f, 0f, 0f);
+        private static readonly Color LitFrame = new Color(BossRushUIColors.Accent.r, BossRushUIColors.Accent.g, BossRushUIColors.Accent.b, 0.55f);
 
         private sealed class Rung
         {
@@ -114,7 +114,7 @@ namespace BossRush
                     ? L10n.T("噩梦已是顶档，无码可加", "Nightmare is the summit; nothing left to raise")
                     : L10n.T("轻松是宽限档，不设加码", "Relaxed is the grace tier; no raises");
                 TextMeshProUGUI label = ZombieModeUIHelper.CreateText("NoRaise", ladder, note, 15f, new Vector2(centerX, 4f),
-                    new Vector2(Span, 26f), TextAlignmentOptions.Center, BossRushInkColors.PaperDim);
+                    new Vector2(Span, 26f), TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
                 BossRushUI.ApplyGameFont(label);
                 label.fontStyle = FontStyles.Italic;
                 label.enableWordWrapping = false;
@@ -130,9 +130,9 @@ namespace BossRush
 
             // 底下一道淡金的台阶线；朱笔压在它上面，从「不加」写到当前级
             BossRushInkSkin.CreateBrushStroke(ladder, "Rail", new Vector2(trailFull, 4f), new Vector2(x0 + trailFull * 0.5f, RungY),
-                new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.2f));
+                BossRushUIColors.Stroke);
             trail = BossRushInkSkin.CreateBrushStroke(ladder, "Trail", new Vector2(trailFull, 7f), Vector2.zero,
-                new Color(BossRushInkColors.Cinnabar.r, BossRushInkColors.Cinnabar.g, BossRushInkColors.Cinnabar.b, 0.72f));
+                new Color(BossRushUIColors.Accent.r, BossRushUIColors.Accent.g, BossRushUIColors.Accent.b, 0.72f));
             trail.pivot = new Vector2(0f, 0.5f);
             trail.anchoredPosition = new Vector2(x0, RungY);
             trail.sizeDelta = new Vector2(TrailLength(raise), trail.sizeDelta.y);
@@ -182,7 +182,7 @@ namespace BossRush
             string numeral = level == 0 ? L10n.T("不加", "NONE") : ArenaExpeditionRaise.Numeral(level);
             float glyph = level == 0 ? (chinese ? 15f : 11f) : (chinese ? 26f : 19f);
             rung.Numeral = ZombieModeUIHelper.CreateText("Numeral", rung.Rect, numeral, glyph, Vector2.zero,
-                new Vector2(size.x - 6f, size.y - 6f), TextAlignmentOptions.Center, BossRushInkColors.PaperDim);
+                new Vector2(size.x - 6f, size.y - 6f), TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
             BossRushUI.ApplyGameFont(rung.Numeral);
             rung.Numeral.fontStyle = FontStyles.Bold;
             rung.Numeral.enableWordWrapping = false;
@@ -196,7 +196,7 @@ namespace BossRush
             {
                 float nameSize = chinese ? 13f : 10f;
                 rung.Name = ZombieModeUIHelper.CreateText("RungName", ladder, rule.Name, nameSize, Vector2.zero,
-                    new Vector2(step - 6f, 10f), TextAlignmentOptions.Top, BossRushInkColors.PaperDim);
+                    new Vector2(step - 6f, 10f), TextAlignmentOptions.Top, BossRushUIColors.TextSecondary);
                 BossRushUI.ApplyGameFont(rung.Name);
                 rung.Name.raycastTarget = false;
                 rung.Name.enableWordWrapping = true;
@@ -214,7 +214,7 @@ namespace BossRush
             // 紧贴在印的上沿：再往上就碰到战帖卡的下边
             TextMeshProUGUI mark = ZombieModeUIHelper.CreateText("Best", ladder, L10n.T("最高", "BEST"), L10n.IsChinese ? 12f : 10f,
                 rung.Rect.anchoredPosition + new Vector2(0f, RungSize * 0.5f + 9f), new Vector2(step, 18f),
-                TextAlignmentOptions.Center, BossRushInkColors.Gold);
+                TextAlignmentOptions.Center, BossRushUIColors.Accent);
             BossRushUI.ApplyGameFont(mark);
             mark.fontStyle = FontStyles.Bold;
             mark.characterSpacing = L10n.IsChinese ? 4f : 3f;
@@ -244,12 +244,12 @@ namespace BossRush
             bool lit = rung.Level > 0 && rung.Level <= raise;
             bool top = rung.Level == raise;
             ZombieModeUIHelper.SetButtonBaseColor(rung.Button, lit ? LitFill : IdleFill);
-            BossRushInkSkin.SetFrameColor(rung.Button.targetGraphic, top ? BossRushInkColors.Gold : lit ? LitFrame : IdleFrame);
-            if (rung.Numeral != null) rung.Numeral.color = lit || top ? BossRushInkColors.Paper : BossRushInkColors.PaperDim;
+            BossRushInkSkin.SetFrameColor(rung.Button.targetGraphic, top ? BossRushUIColors.Accent : lit ? LitFrame : IdleFrame);
+            if (rung.Numeral != null) rung.Numeral.color = lit || top ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
             if (rung.Name != null)
             {
-                Color dim = BossRushInkColors.PaperDim;
-                rung.Name.color = lit ? BossRushInkColors.Paper : new Color(dim.r, dim.g, dim.b, 0.72f);
+                Color dim = BossRushUIColors.TextSecondary;
+                rung.Name.color = lit ? BossRushUIColors.TextPrimary : new Color(dim.r, dim.g, dim.b, 0.72f);
             }
             if (rung.Embers != null && !(top && rung.Level == max)) rung.Embers.SetBurning(false);
         }
@@ -352,7 +352,7 @@ namespace BossRush
             {
                 if (rect == null || shownRaise != rungs.Count - 1) return;
                 if (embers != null) embers.SetBurning(true);
-                BossRushInkSkin.SpawnRing(rect.parent, BossRushInkSkin.CenterInParent(rect), RungSize * 1.2f, BossRushInkColors.Gold, 0.5f, 2.1f, 0.7f);
+                BossRushInkSkin.SpawnRing(rect.parent, BossRushInkSkin.CenterInParent(rect), RungSize * 1.2f, BossRushUIColors.Accent, 0.5f, 2.1f, 0.7f);
                 BossRushInkSkin.PlaySfx(hard ? BossRushInkSkin.SfxTempleBell : BossRushInkSkin.SfxChimeStone);
             });
         }

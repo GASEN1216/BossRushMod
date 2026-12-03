@@ -8,7 +8,7 @@
 //   - Canvas 一律 BossRushUI.CreateCanvasRoot(..., interactive:false)：
 //     内部已配好 CanvasScaler 并关掉 GraphicRaycaster，本文件不得自己 AddComponent。
 //   - sortingOrder 复用 BossRushUILayers.HudOverlay 常量，禁止魔法数字。
-//   - 颜色只用 BossRushUIColors token；文本一律 TMP + 共享字体解析器。
+//   - 颜色只用 BossRushHudColors token；文本一律 TMP + 共享字体解析器。
 //   - 全部 Graphic 的 raycastTarget 置 false：HUD 必须让点击穿透。
 //
 // 【性能】Tick 是每帧路径：只在文本真的变化时才写 TMP.text，
@@ -56,9 +56,9 @@ namespace BossRush
         private static readonly StringBuilder _builder = new StringBuilder(160);
 
         // 行着色（审美审查 UA-24）：完成 / 失败 / 进行中不再只靠行首符号区分。token 预先转成十六进制，不每帧拼。
-        private static readonly string DoneHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
-        private static readonly string FailedHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText);
-        private static readonly string CountHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextPrimary);
+        private static readonly string DoneHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText);
+        private static readonly string FailedHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText);
+        private static readonly string CountHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextPrimary);
 
         /// <summary>进度推进时面板上叠的一层 Accent 闪光（0.35→0，0.6 秒）。只在推进那一刻播，常态关着、零开销。</summary>
         private static Image _flash;
@@ -298,7 +298,7 @@ namespace BossRush
                     new Vector2(1f, 1f));
 
                 Image background = _panel.AddComponent<Image>();
-                background.color = BossRushUIColors.Surface;
+                background.color = BossRushHudColors.Surface;
                 background.raycastTarget = false;
                 BossRushUI.ApplyFramedPanelSkin(background, 10, BossRushUISkinPart.Card);
 
@@ -307,7 +307,7 @@ namespace BossRush
                     "ProgressFlash", _panel.transform, Vector2.zero, Vector2.one,
                     Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f));
                 _flash = flashObj.AddComponent<Image>();
-                _flash.color = new Color(BossRushUIColors.Accent.r, BossRushUIColors.Accent.g, BossRushUIColors.Accent.b, 0f);
+                _flash.color = new Color(BossRushHudColors.Accent.r, BossRushHudColors.Accent.g, BossRushHudColors.Accent.b, 0f);
                 _flash.raycastTarget = false;
                 BossRushUI.ApplyPanelSkin(_flash, 10, BossRushUISkinPart.Card);
                 _flash.enabled = false;
@@ -317,7 +317,7 @@ namespace BossRush
                     "Title", _panel.transform, string.Empty, 17f,
                     new Vector2(0f, 1f), new Vector2(1f, 1f),
                     new Vector2(0f, -24f), new Vector2(-24f, 40f),
-                    TextAlignmentOptions.Left, BossRushUIColors.Accent);
+                    TextAlignmentOptions.Left, BossRushHudColors.Accent);
                 _titleText.fontStyle = FontStyles.Bold;
                 _titleText.raycastTarget = false;
                 BossRushUI.ApplyGameFont(_titleText);
@@ -334,7 +334,7 @@ namespace BossRush
                     "Body", _panel.transform, string.Empty, 15f,
                     new Vector2(0f, 1f), new Vector2(1f, 1f),
                     new Vector2(0f, -52f), new Vector2(-24f, 36f),
-                    TextAlignmentOptions.TopLeft, BossRushUIColors.TextSecondary);
+                    TextAlignmentOptions.TopLeft, BossRushHudColors.TextSecondary);
                 _bodyText.richText = true;
                 _bodyText.rectTransform.pivot = new Vector2(0.5f, 1f);
                 _bodyText.raycastTarget = false;

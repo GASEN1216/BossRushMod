@@ -384,13 +384,10 @@ namespace BossRush
                 if (ItemAssetsCollection.GetPrefab(BossRushItemIds.LastShiftTicketStub) == null) return false;
                 item = ItemAssetsCollection.InstantiateSync(BossRushItemIds.LastShiftTicketStub);
                 if (item == null || item.TypeID != BossRushItemIds.LastShiftTicketStub) { if (item != null) item.DestroyTree(); return false; }
-                ItemUtilities.SendToPlayer(item, true, false);
+                if (SkyIslandInventoryTransaction.TryDeliver(item, player)) return true;
             }
-            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 票根投递通知：" + e.Message); }
-            if (item == null) return false;
-            if (item.InInventory != null || item.PluggedIntoSlot != null) return true;
-            try { item.Drop(player, true); return true; }
-            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 票根落地失败：" + e.Message); }
+            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 票根投递失败：" + e.Message); }
+            SkyIslandInventoryTransaction.DestroyUnowned(item);
             return false;
         }
 

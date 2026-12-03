@@ -277,7 +277,15 @@ namespace BossRush
         internal static void ApplyLook(CharacterMainControl c) { }
     }
     internal enum SkyIslandEnemyTier { Elite }
-    internal static class SkyIslandEnemyArmory { internal static void Arm(CharacterMainControl c, SkyIslandEnemyTier tier) { } }
+    internal static class SkyIslandEnemyArmory
+    {
+        internal static void Arm(CharacterMainControl c, SkyIslandEnemyTier tier) { }
+        internal static bool RejectAmmo;
+        internal static void TopUpReserve(ItemStatsSystem.Item body, ItemSetting_Gun gun, int ammoTypeId, string nameKey)
+        {
+            if (!RejectAmmo) body.Inventory.Add(ItemStatsSystem.ItemAssetsCollection.InstantiateSync(ammoTypeId));
+        }
+    }
     internal static class SpawnedEnemyActivationHelper { internal static void ReleaseFromPlayerDistanceSleep(CharacterMainControl c) { } }
     internal static class TidegateRaidScene { internal const string LogTag = "[Tidegate]"; }
     internal sealed class TidegatePresetOwner : Component { internal CharacterRandomPreset Preset; }
@@ -307,10 +315,24 @@ namespace BossRush
         internal static void OnModGarrison(CharacterMainControl character, string bossId) { Calls++; if (bossId != null) Bosses++; }
     }
     internal static class MapBossIds { internal const string TidegateHead = "tidegate_head"; }
+    internal sealed class TestWeaponAgent { internal ItemStatsSystem.Item Item; }
+    internal sealed class TestWeaponHolder
+    {
+        internal TestWeaponAgent Held;
+        internal int RejectId;
+        internal TestWeaponAgent ChangeHoldItem(ItemStatsSystem.Item item)
+        {
+            Held = item != null && item.TypeID != RejectId ? new TestWeaponAgent { Item = item } : null;
+            return Held;
+        }
+    }
     internal sealed class CharacterMainControl : Component
     {
         internal ItemStatsSystem.Item CharacterItem;
+        internal readonly TestWeaponHolder agentHolder = new TestWeaponHolder();
+        internal TestWeaponAgent CurrentHoldItemAgent { get { return agentHolder.Held; } }
         internal CharacterModel characterModel;
+        internal CharacterRandomPreset characterPreset;
         internal TestHealth Health;
         internal Teams Team;
         internal void SetTeam(Teams team) { Team = team; }

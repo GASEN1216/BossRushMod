@@ -85,6 +85,7 @@ namespace BossRush
                 MarkModeFPlayerNameTagDirty();
                 modeFBossRetargetTimer = 0f;
                 modeFBossIntegrityTimer = 0f;
+                modeFHiddenBossId = 0;
                 modeFPlayerDeathHandled = false;
                 modeFPendingRespawnCount = 0;
                 modeFRespawnInFlightCount = 0;
@@ -167,7 +168,6 @@ namespace BossRush
                     modeFBossIntegrityTimer = 0f;
                     // Mode F Boss 自检是兜底逻辑，不需要每帧扫描全部 Boss。
                     ModeFBossIntegrityCheck();
-                    TryFulfillModeFPendingRespawns();
                 }
             }
             catch (Exception e)

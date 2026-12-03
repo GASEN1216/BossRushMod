@@ -1,7 +1,7 @@
 // ============================================================================
 // PetNestCompanionRuntime.cs - 遗种巢随从局内生命周期（实施计划 步骤 6）
 // ============================================================================
-// 一局最多一只：入场生成 -> 跟随作战 -> 重伤退场 -> 离场清理。
+// 一局最多一只：入场生成 -> 跟随作战（被打趴就歇一会儿） -> 离场清理。
 //
 // 硬约束（tests/PetNestCompanionLifecycleGuard.py 守卫）：
 //   - 入场/退场/清理成对且幂等：任何一条路径（切图、玩家死亡、模式中止、宿主销毁）
@@ -52,9 +52,6 @@ namespace BossRush
         /// <summary>入场重试间隔（秒）。</summary>
         internal const float SpawnRetryIntervalSeconds = 1f;
 
-        /// <summary>本局已重伤退场（回基地才复位）。</summary>
-        internal const string ReasonPetDowned = "pet_downed_this_run";
-
         /// <summary>当前是否有随从在场。</summary>
         internal static bool HasCompanion
         {
@@ -71,7 +68,7 @@ namespace BossRush
         private static string _notifiedBlockReasonId;
         private static int _notifiedBlockGeneration = -1;
 
-        /// <summary>在场随从的角色引用（HUD / 重伤处理读取）。</summary>
+        /// <summary>在场随从的角色引用（HUD 读取）。</summary>
         internal static CharacterMainControl CompanionCharacter
         {
             get { return _handle != null ? _handle.Character : null; }
@@ -114,16 +111,6 @@ namespace BossRush
             // petCharacter 赋值覆盖，容量也可能挂到过图前的 CharacterItem 上。
             // 留在现有重试窗口中，等完整关卡就绪后再创建随从。
             if (!IsCompanionWorldReady()) return;
-            // 本局已重伤退场：局中途换图也不能让它重新入场
-            //（Downed 只在回基地由 RestoreDownedPetsOnReturnToBase 复位）
-            if (pet.state == (int)PetNestPetState.Downed)
-            {
-                _lastBlockReasonId = ReasonPetDowned;
-                NotifyBlockReasonOnce(owner, sceneGeneration);
-                CloseSpawnRetryWindow();
-                return;
-            }
-
             string blockReasonId;
             if (!PetNestModeGate.IsCompanionAllowed(owner, out blockReasonId))
             {
@@ -262,7 +249,6 @@ namespace BossRush
                 PetNestPetRecord deployed = PetNestService.DeployedPet;
                 if (requestGeneration != _requestGeneration
                     || deployed == null || !string.Equals(deployed.id, pet.id, StringComparison.Ordinal)
-                    || deployed.state == (int)PetNestPetState.Downed
                     || deployed.state == (int)PetNestPetState.OnExpedition
                     || !IsRequestStillValid(owner, player, sceneGeneration))
                 {
@@ -287,7 +273,7 @@ namespace BossRush
 
                 // 背包在 TryActivate 中绑定 pet.id，基地与出击共用官方格子 UI。
 
-                // 战痕要刻"被谁打倒"：只在随从在场期间订阅官方 OnHurt，离场立刻退订
+                // 跟随档靠受伤事件判断开打没有：只在随从在场期间订阅官方 OnHurt，离场立刻退订
                 PetNestDownedHandler.EnsureHurtSubscribed();
                 // 击杀经验同理：只在随从在场窗口内订阅 OnDead
                 PetNestProgressionService.EnsureKillTrackingSubscribed();
@@ -366,39 +352,6 @@ namespace BossRush
         #endregion
 
         #region 退场与清理
-
-        /// <summary>
-        /// 重伤退场：本局不再出场，崽状态置 Downed（回基地自动复位）。
-        /// 战痕落档由 PetNestDownedHandler 承接（步骤 7）。
-        /// </summary>
-        internal static void NotifyDowned()
-        {
-            try
-            {
-                if (!string.IsNullOrEmpty(_deployedPetId))
-                {
-                    string transactionError;
-                    if (!PetNestPersistenceAccess.BeginTransaction(out transactionError))
-                    {
-                        CleanupOnce();
-                        return;
-                    }
-                    PetNestPetRecord pet = PetNestService.TryGetPet(_deployedPetId);
-                    if (pet != null)
-                    {
-                        pet.state = (int)PetNestPetState.Downed;
-                        PetNestService.StageCommit();
-                    }
-                    else PetNestPersistenceAccess.AbortTransaction();
-                }
-            }
-            catch (Exception e)
-            {
-                PetNestPersistenceAccess.AbortTransaction();
-                ModBehaviour.DevLog("[PetNest] 标记重伤退场失败: " + e.Message);
-            }
-            CleanupOnce();
-        }
 
         /// <summary>
         /// 幂等清理：还席 -> 摘容量 Modifier -> 回收随从。

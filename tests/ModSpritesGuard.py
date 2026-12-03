@@ -10,7 +10,7 @@
    RawImageLoader.cs 不在编译清单、不在磁盘；IsBorrowed 不再出现（借用关系由 ModSprites 自己记）。
 4. ModSprites.Get 的顺序：自身缓存 → ProductionIconCache.Get → AllowRawFallback 为 false 即返回 null → 解码；
    解码 RGBA32 + markNonReadable + DontSave + Clamp；Exists 只读（不解码、不 LoadAsset、不写缓存）；
-   GetUnpacked 只给潮闸镇信件插画用。
+   GetUnpacked 只给潮闸镇信件插画与面板纸底（整张大图，超过图标包的单图上限）用。
 5. 释放顺序：ItemFactory.Shutdown 调 ModSprites.ResetStaticCaches，
    宿主清理里 ItemFactory.ResetStaticCaches 先于 ProductionIconCache.ResetStaticCaches。
 
@@ -32,7 +32,7 @@ ENTRY = "Integration/ModSprites.cs"
 CACHE = "Integration/ProductionIconCache.cs"
 ITEM_FACTORY = "Integration/ItemFactory.cs"
 HOST_CLEANUP = "Integration/BossRushIntegration_StartAndScene.cs"
-UNPACKED_CALLERS = {"Integration/Tidegate/TidegateLetterUsage.cs"}
+UNPACKED_CALLERS = {"Integration/Tidegate/TidegateLetterUsage.cs", "Common/UI/BossRushPaperSheet.cs"}
 
 IMAGE_EXTENSION = re.compile(r"\.(?:png|jpe?g|tga|bmp)\"", re.IGNORECASE)
 LEGACY_TOKENS = ("RawImageLoader", "GetSpriteFromFile", "IsBorrowed")
@@ -84,7 +84,7 @@ def validate(root=ROOT):
             for m in CACHE_MEMBERS.finditer(code):
                 errors.append(path + ": 不得手抄 ProductionIconCache." + m.group(1) + " 取图三段式，改调 ModSprites")
         if "ModSprites.GetUnpacked(" in code and path not in UNPACKED_CALLERS:
-            errors.append(path + ": GetUnpacked 只给不进压缩包的潮闸镇信件插画用；其它图登记 production_icons 后走 ModSprites.Get")
+            errors.append(path + ": GetUnpacked 只给不进压缩包的潮闸镇信件插画与面板纸底用；其它图登记 production_icons 后走 ModSprites.Get")
 
     if not any("ModSprites.GetUnpacked(" in clean_source(raw(p)) for p in UNPACKED_CALLERS if (root / p).exists()):
         errors.append("潮闸镇信件插画必须经 ModSprites.GetUnpacked 读散图（正式构建也要读）")

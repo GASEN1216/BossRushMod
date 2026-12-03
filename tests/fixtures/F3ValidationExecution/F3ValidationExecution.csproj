@@ -9,6 +9,12 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="PerformanceWindows.cs" />
+    <Compile Include="BestiaryTrialGround.cs" />
+    <Compile Include="BestiarySubjectEvidence.cs" />
+    <Compile Include="BestiaryWeaponLoanFixture.cs" />
+    <Compile Include="BestiaryBaitReceipts.cs" />
+    <Compile Include="BestiaryHordeSchedulingFixture.cs" />
+    <Compile Include="BestiarySamplingFixture.cs" />
     <Compile Include="../../../DebugAndTools/ResourcePerformanceMetrics.cs" />
     <Compile Include="../../../Build/f3-validation-execution/ProductionCase.cs" />
     <Compile Include="../../../DebugAndTools/ValidationCoroutineStack.cs" />

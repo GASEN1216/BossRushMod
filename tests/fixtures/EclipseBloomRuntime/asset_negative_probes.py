@@ -62,6 +62,7 @@ def main():
     results = {}
     for name, target, original, replacement, expected in probes:
         copy_root = Path(tempfile.mkdtemp(prefix=name + "-", dir=OUT))
+        (copy_root / ".bossrush-fixture-run").write_text(str(copy_root.resolve()), encoding="utf-8")
         for source in fixture.ASSET_PRODUCTION:
             path = copy_root / source
             path.parent.mkdir(parents=True, exist_ok=True)

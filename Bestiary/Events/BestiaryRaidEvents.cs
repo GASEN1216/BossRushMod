@@ -4,7 +4,7 @@
 // 判据都在 BestiaryEventRules.cs（纯函数，回归夹具 BestiaryRules 逐条执行）；这里只记账与接线，BestiaryRaid.cs 里各一行：
 //   构造：全图共用的家族（斥候无人机）也进本趟家族表（AppendSharedFamilies）；
 //   每秒（Tick 里挑环境之后、补手下之前）记账 TickEvents：开图第一秒掷骰、天亮收赤月夜、黎明掷兽潮、破门、斥候逃没逃、猎杀队与兽潮盯人、兽潮计数；
-//   每秒（代刷之后、普通刷怪之前）刷事件要的那一只 ContinueEvents；CanSpawn 的「离上一只几秒」经 SinceLastSpawn（赤月夜 ×2）；
+//   空场兽潮优先取首个可用名额，其余事件在代刷之后调度；CanSpawn 的「离上一只几秒」经 SinceLastSpawn（赤月夜 ×2）；
 //   TrySpawn 挑出的家族经 RedMoonPick（赤月夜每两只换一只赤月夜家族）；Spawn 造好后 OnEventCreated（事件家族装身体，装不上这只不刷）、
 //   入列后 OnEventSpawned（记账、图钉）；Recall 前 ForgetEvent；每帧 FrameEvents（画事件身体、判斥候被打下）；Dispose 里 DisposeEvents。
 // 刷怪一律经同一个 Spawn，挡法一律 CanSpawnFollower（存活上限、性能上限 BestiaryCeiling、在途、冻结）：事件只加快、只换家族，不加上限。
@@ -35,8 +35,6 @@ namespace BossRush
         private const float ScoutGiveUpSeconds = 60f, HunterGiveUpSeconds = 120f;
         /// <summary>兽潮来向的落脚点吸附到导航面的搜索半径（米）。</summary>
         private const float HordeAnchorSnap = 6f;
-        /// <summary>钓上来的赤月夜家族：从浮标往岸上吸几米找落脚点（是从水里钓上来的，不受刷怪环 25 m 限制）。</summary>
-        private const float FishedSnap = 6f;
 
         // ---- 掷骰与下标 ----
         private bool eventsReady, eventsRolled, lairKilled;
@@ -58,7 +56,7 @@ namespace BossRush
         private readonly List<BestiaryMember> hunters = new List<BestiaryMember>();
         // ---- 兽潮 ----
         private bool horde, hordeAnchored;
-        private int hordeKilled, hordeIndex, hordeCount, hordeBatchLeft, hordeSpawned, hordeAnchors, hordePin, hordeScene, hordeRewards;
+        private int hordeKilled, hordeIndex, hordeCount, hordeBatchLeft, hordeSpawned, hordeAnchors, hordePin, hordeScene, hordeRewards, hordeRoomYields;
         private float hordeBatchAt = float.NegativeInfinity;
         private Vector3 hordeAnchor;
         private readonly List<BestiaryMember> hordeMembers = new List<BestiaryMember>();
@@ -249,8 +247,10 @@ namespace BossRush
             for (int i = hordeMembers.Count - 1; i >= 0; i--)
             {
                 BestiaryMember m = hordeMembers[i];
-                if (m == null || !m.Alive) { hordeMembers.RemoveAt(i); hordeKilled++; continue; }
-                ecology.Engage(m, player);
+                if (m != null && m.Alive) { ecology.Engage(m, player); continue; }
+                hordeMembers.RemoveAt(i);
+                // 官方死亡先写结算，再停用并延迟销毁。Unity 对已销毁组件返回 == null，托管字段仍保留这次结算。
+                if (!ReferenceEquals(m, null)) hordeKilled = BestiaryEventRules.HordeKillsAfterExit(hordeKilled, m.LootDeath);
             }
             if (hordeHud != null) hordeHud.Set(hordeKilled, BestiaryEventRules.HordeTotal);
             if (BestiaryEventRules.HordeDone(hordeKilled, BestiaryEventRules.HordeTotal)) EndHorde(true, player);
@@ -263,8 +263,8 @@ namespace BossRush
         {
             if (scoutPhase == BestiaryScoutPhase.Pending && now >= scoutDueAt) return SpawnScout(player, playerScene, now);
             if (scoutPhase == BestiaryScoutPhase.Escaped && BestiaryEventRules.HuntersDue(scoutEscapedAt, now)) return SpawnHunters(player, playerScene, now);
-            if (horde) return ContinueHorde(player, playerScene, now);
-            return false;
+            if (horde && hordeMembers.Count > 0) ContinueHorde(player, playerScene, now);
+            return horde;
         }
 
         private bool SpawnScout(CharacterMainControl player, int playerScene, float now)
@@ -313,7 +313,8 @@ namespace BossRush
             lastBlock = SpawnBlockNow();
             if (lastBlock != BestiarySpawnBlock.None) return false;
             Vector3 position;
-            if (!SpawnPositionHelper.TryResolveReachableFrom(bobber, playerAt, FishedSnap, 0f, out position)) { lastBlock = BestiarySpawnBlock.NoPoint; return false; }
+            // 落钩点在水面上（比岸低，农场镇 FishingPoint_7 低约 3.5 m），按它的高度直接吸附超出 2 m 高差：和冠军之影同一套岸上选点。
+            if (!BestiaryMapChampion.TryRiseAt(bobber, playerAt, 0f, out position)) { lastBlock = BestiarySpawnBlock.NoPoint; return false; }
             attempts++;
             lastSpawnAt = now;
             Spawn(redMoonFamily, PickSource(redMoonFamily), position, playerScene, Facing(playerAt, position), null, 0,
@@ -324,8 +325,10 @@ namespace BossRush
         /// <summary>兽潮：一批的只数在名额空出来时定（HordeBatch），批里一秒一只在落脚点身边补；批与批之间至少隔 HordeBatchGap 秒。</summary>
         private bool ContinueHorde(CharacterMainControl player, int playerScene, float now)
         {
-            if (hordeBatchLeft <= 0 && now - hordeBatchAt < BestiaryEventRules.HordeBatchGap) return true;
+            if (hordeBatchLeft <= 0 && now - hordeBatchAt < BestiaryEventRules.HordeBatchGap) return false;
             lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);
+            if (hordeMembers.Count == 0 && (lastBlock == BestiarySpawnBlock.AliveCap || lastBlock == BestiarySpawnBlock.OfficialActive))
+                YieldRoomForHorde(player.transform.position, playerScene);
             if (lastBlock != BestiarySpawnBlock.None) return true;
             if (hordeBatchLeft <= 0)
             {
@@ -337,7 +340,7 @@ namespace BossRush
                 hordeBatchAt = now;
             }
             Vector3 at = player.transform.position, position;
-            if (!EnsureHordeAnchor(at, playerScene, now)) { lastBlock = BestiarySpawnBlock.NoPoint; return true; }
+            if (!EnsureHordeAnchor(at, playerScene, now)) { lastBlock = BestiarySpawnBlock.NoPoint; return false; }
             int pick = BestiaryEventRules.HordePick(Seed, hordeIndex, hordeWeights);
             if (pick < 0) { EndHorde(false, player); return false; }
             attempts++;
@@ -345,13 +348,53 @@ namespace BossRush
             {
                 hordeAnchored = false;
                 lastBlock = BestiarySpawnBlock.NoPoint;
-                return true;
+                return false;
             }
             hordeIndex++;
             hordeBatchLeft--;
             lastSpawnAt = now;
-            Spawn(pick, PickSource(pick), position, hordeScene, Facing(at, position), null, 0, default(BestiaryBroodRequest), BestiaryEventTag.Horde);
+            int generation = hordeCount;
+            Spawn(pick, PickSource(pick), position, hordeScene, Facing(at, position), null, 0, default(BestiaryBroodRequest), BestiaryEventTag.Horde,
+                stillRequested: () => horde && hordeCount == generation);
             return true;
+        }
+
+        // 领队、事件成员、幼体、坐骑和带着失物的小偷各有自己的结算或同伴，不能拿来腾位。
+        private bool AmbientRoomMember(BestiaryMember m)
+        {
+            if (m == null || !m.Alive || m.Ecology != ecology || m.FamilyIndex < 0 || m.FamilyIndex >= families.Count
+                || !BestiaryRules.Regular(families[m.FamilyIndex]) || m.Leader != null || BestiaryEcology.IsBrood(m)) return false;
+            if (m.Mech != null && (m.Mech.Mounted || m.Mech.Rider != null || m.Mech.Loot >= 0)) return false;
+            return !ReferenceEquals(scout, m) && !hunters.Contains(m) && !hordeMembers.Contains(m);
+        }
+
+        // 没有兽潮成员可打时，从刷怪环以外的闲置成员中选最远的一只。下一秒重新点数后才允许补刷。
+        private void YieldRoomForHorde(Vector3 at, int playerScene)
+        {
+            int index = -1;
+            float farthest = -1f;
+            Camera camera = GameCamera.Instance == null ? null : GameCamera.Instance.renderCamera;
+            for (int i = 0; i < live.Count; i++)
+            {
+                Live entry = live[i];
+                BestiaryMember m = entry.Member;
+                if (!AmbientRoomMember(m) || m.Mode != BestiaryEcoMode.Normal || ecology.Chasing(m)) continue;
+                CharacterMainControl c = m.Character;
+                if (!FullHealth(c) || c.Health.Invincible || !BestiaryEventRules.OpensHordeSlot(census, aliveCap, c.gameObject.activeInHierarchy)) continue;
+                float distance = (c.transform.position - at).sqrMagnitude;
+                if (distance <= farthest || !BestiaryRules.OverflowRecallable(Biome, distance, true, SameScene(entry.Scene, playerScene))) continue;
+                if (c.gameObject.activeInHierarchy && SameScene(entry.Scene, playerScene))
+                {
+                    if (camera == null) continue;
+                    Vector3 view = camera.WorldToViewportPoint(c.transform.position + Vector3.up);
+                    if (view.z > 0f && view.x >= -0.1f && view.x <= 1.1f && view.y >= -0.1f && view.y <= 1.1f) continue;
+                }
+                index = i;
+                farthest = distance;
+            }
+            if (index < 0) return;
+            Recall(index, live[index]);
+            hordeRoomYields++;
         }
 
         /// <summary>兽潮来向的落脚点：按种子取方向、刷怪环中间的距离，吸到导航面并与玩家连通；不行就用刷怪环的选点。图钉与扬尘跟着换。</summary>
@@ -399,12 +442,12 @@ namespace BossRush
 
         /// <summary>Spawn 入列之后：赤月夜计数、斥候与猎杀队、兽潮成员与图钉。</summary>
         private void OnEventSpawned(BestiaryMember member, int familyIndex, CharacterMainControl created, int scene, BestiaryMember leader,
-            BestiaryBroodRequest brood, BestiaryEventTag tag, bool loot)
+            BestiaryBroodRequest brood, BestiaryEventTag tag)
         {
             BestiaryFamily family = families[familyIndex];
             if (brood.Kind != BestiaryBroodKind.None)
             {
-                if (familyIndex == redMoonFamily) { redMoonBrood++; if (loot) redMoonBroodLoot++; }
+                if (familyIndex == redMoonFamily) redMoonBrood++;
             }
             else if (redMoon && tag == BestiaryEventTag.None && leader == null)
             {
@@ -541,6 +584,9 @@ namespace BossRush
             horde = true;
             hordeCount++;
             hordeKilled = 0;
+            hordeSpawned = 0;
+            hordeRewards = 0;
+            hordeRoomYields = 0;
             hordeBatchLeft = 0;
             hordeBatchAt = float.NegativeInfinity;
             hordeAnchored = false;
@@ -643,6 +689,14 @@ namespace BossRush
             return why;
         }
 
+        /// <summary>收掉这一趟还开着的赤月夜（复核门）、兽潮（不给奖励）、斥候与猎杀队的记账（同 EndEvents，场上成员照留）。</summary>
+        internal string DevEndEvents()
+        {
+            if (disposed) return "raid_closed";
+            EndEvents();
+            return null;
+        }
+
         /// <summary>开 / 关赤月夜（不看夜里与门槛；开着时不按天亮收场）。返回原因，成功为 null。</summary>
         internal string DevForceRedMoon(bool on)
         {
@@ -740,7 +794,7 @@ namespace BossRush
                 + ",hunter_delay=" + (float.IsNaN(huntersAt) || float.IsNaN(scoutEscapedAt) ? -1f : huntersAt - scoutEscapedAt).ToString("0.0")
                 + ",hunter_pinned=" + (hunterLeader != null && hunterLeader.Character != null && pins.IdOn(hunterLeader.Character) != 0)
                 + ",horde=" + horde + ",horde_killed=" + hordeKilled + ",horde_alive=" + hordeMembers.Count + ",horde_spawned=" + hordeSpawned
-                + ",horde_pin=" + (hordePin != 0 && pins.Has(hordePin)) + ",horde_hud=" + (hordeHud != null)
+                + ",horde_room_yields=" + hordeRoomYields + ",horde_pin=" + (hordePin != 0 && pins.Has(hordePin)) + ",horde_hud=" + (hordeHud != null)
                 + ",horde_hud_killed=" + (hordeHud != null ? hordeHud.ShownKilled : -1) + ",horde_rewards=" + hordeRewards
                 + ",event_alive_over=" + eventAliveOver + ",over_ticks=" + overTicks + ",alive=" + census.Alive + "/" + aliveCap
                 + ",bodies=" + eventBodies.Count + ",bodies_attached=" + eventBodies.Attached + ",body_failures=" + eventBodies.Failures
@@ -765,9 +819,33 @@ namespace BossRush
         internal bool DevHunterPinned { get { return hunterLeader != null && hunterLeader.Character != null && pins.IdOn(hunterLeader.Character) != 0; } }
         /// <summary>猎杀队刷出时刻离斥候逃掉过了几秒（没刷出为 -1）。</summary>
         internal float DevHunterDelay { get { return float.IsNaN(huntersAt) || float.IsNaN(scoutEscapedAt) ? -1f : huntersAt - scoutEscapedAt; } }
+        // 复用本趟名册与常规家族判据。夜行/天气也占存活名额。
+        internal BestiaryMember DevAmbientRoomTarget(CharacterMainControl player)
+        {
+            int scene;
+            if (player == null || !TryPlayerScene(out scene)) return null;
+            float nearest = float.PositiveInfinity;
+            BestiaryMember target = null;
+            foreach (Live entry in live)
+            {
+                BestiaryMember m = entry.Member;
+                if (!SameScene(entry.Scene, scene) || !AmbientRoomMember(m)) continue;
+                CharacterMainControl c = m.Character;
+                if (!c.gameObject.activeInHierarchy || c.Health.Invincible || !Team.IsEnemy(c.Team, player.Team)) continue;
+                float distance = (c.transform.position - player.transform.position).sqrMagnitude;
+                if (distance >= nearest) continue;
+                nearest = distance;
+                target = m;
+            }
+            return target;
+        }
+
+        internal bool DevAmbientRoomMember(BestiaryMember member) { return AmbientRoomMember(member); }
+
         internal bool DevHordeActive { get { return horde; } }
         internal int DevHordeKilled { get { return hordeKilled; } }
         internal int DevHordeSpawned { get { return hordeSpawned; } }
+        internal int DevHordeRoomYields { get { return hordeRoomYields; } }
         internal bool DevHordePinned { get { return hordePin != 0 && pins.Has(hordePin); } }
         internal BestiaryHordeHud DevHordeHud { get { return hordeHud; } }
         internal int DevHordeRewards { get { return hordeRewards; } }

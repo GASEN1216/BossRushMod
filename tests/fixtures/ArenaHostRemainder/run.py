@@ -39,8 +39,17 @@ trial_members.append(trial_member('private static readonly string[] ElementFacto
     'using ItemStatsSystem.Stats; namespace BossRush {\n'+'\n'.join(trial_types)
     +'\ninternal sealed partial class ArenaTrials {\n'+trial_fields+'\n'+'\n'.join(trial_members)+'\n}}',encoding='utf8')
 sources=production+[HERE/'Stubs.cs',HERE/'Async.cs',HERE/'Program.cs',HERE/'ArenaTrialStatCases.cs',OUT/'Lifecycle.cs',OUT/'ArenaTrialStats.cs']
+expedition_file=ROOT/'WavesArena/WavesArenaRuntimeModule_Expedition.cs'
+expedition_source=expedition_file.read_text(encoding='utf8')
+marker='internal async UniTask<CharacterMainControl> SpawnExpeditionAffixBodyAsync('
+start=expedition_source.index(marker)
+body_start=expedition_source.index('{', start)
+affix_method=expedition_source[start:body_start]+extract_method_body(expedition_source, marker)
+affix_probe=OUT/'AffixSpawn.cs'
+affix_probe.write_text('using System; using UnityEngine; using Cysharp.Threading.Tasks; namespace BossRush { internal sealed partial class WavesArenaRuntimeModule {'+affix_method+'}}',encoding='utf8')
+sources.append(affix_probe)
 includes=''.join('<Compile Include="'+escape(str(p),{'"':'&quot;'})+'" />' for p in sources)
 project=OUT/'Regression.csproj'
 project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0414</NoWarn></PropertyGroup><ItemGroup>'+includes+'</ItemGroup></Project>',encoding='utf8')
-(OUT/'production-sha256.json').write_text(json.dumps({str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in production+[lifecycle,trials_file]},indent=2),encoding='utf8')
+(OUT/'production-sha256.json').write_text(json.dumps({str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in production+[lifecycle,trials_file,expedition_file]},indent=2),encoding='utf8')
 raise SystemExit(subprocess.call(['dotnet','run','--project',str(project),'--configuration','Release'],cwd=ROOT))

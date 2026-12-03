@@ -65,6 +65,16 @@ namespace BossRush
             return sleep != null && sleep.Distance > 0f ? sleep.Distance : BestiaryRules.SleepDistance;
         }
 
+        /// <summary>
+        /// 官方角色此刻算不算「醒着」：在场景里激活，且在官方休眠半径内。官方距离休眠只管登记在当前活动场景的角色，
+        /// 角色归到别的子场景时整张图都保持激活（2026-12-02 实机：37 号实验区官方醒着数一直顶满上限 9，整趟一只没刷）；
+        /// 性能上限记的是原版最挤处休眠半径内的人数，醒着数按同一半径数才对得上。
+        /// </summary>
+        internal static bool Awake(CharacterMainControl c, Vector3 player, float sleep)
+        {
+            return c.gameObject.activeInHierarchy && (c.transform.position - player).sqrMagnitude < sleep * sleep;
+        }
+
         /// <summary>只读：记下官方刚创建的角色，登记进性能上限，出生位置记成刷点。</summary>
         internal void Add(CharacterMainControl character, int scene)
         {

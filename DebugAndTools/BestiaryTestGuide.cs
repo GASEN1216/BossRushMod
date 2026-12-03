@@ -60,8 +60,8 @@ namespace BossRush
                 "Ducklings are small, pups a size below normal wolves, brats wear goggles; health bars show family names, not *BossRush_Bestiary_…*; no duck family name on a wolf model"),
             S(BestiaryGuideStep.KillOne, "01d", "打倒一只", "Take one down",
                 "打倒任意一只家族怪", "Take down any family enemy",
-                "能正常打死；本趟前 2 只刷出的倒下处留下尸体箱（没有箱子就按 - 键改记不通过）",
-                "It dies normally; the first 2 spawned this raid leave a loot box (no box: press - to mark fail)"),
+                "能正常打死；本趟最先倒下的 2 只家族怪留下尸体箱（没有箱子就按 - 键改记不通过）",
+                "It dies normally; the first 2 family enemies to die this raid leave a loot box (no box: press - to mark fail)"),
             S(BestiaryGuideStep.EnglishNames, "01e", "英文名字", "English names",
                 "到设置里把语言切成英文，再看一眼血条；看完可以切回中文", "Switch the language to English in Settings and look at a health bar; switch back afterwards",
                 "家族名都换成英文", "Family names turn into English"),
@@ -74,9 +74,9 @@ namespace BossRush
                 "没交过手的家族怪悄悄消失（读数「收回」加一），不掉东西；交过手的留着",
                 "Unfought family enemies quietly vanish (the recalled reading goes up) and drop nothing; fought ones stay"),
             S(BestiaryGuideStep.LootBudget, "04", "掉落预算", "Loot budget",
-                "继续打，等本趟第 3 只以后刷出的家族怪，打倒一只", "Keep fighting until family enemies past the first 2 of this raid appear, then take one down",
-                "引导开着时预算是 2：第 3 只起刷出的倒下后没有尸体箱（有就按 - 键改记不通过）",
-                "With the guide on the budget is 2: from the 3rd spawn on, a fallen one leaves no loot box (one does: press - to mark fail)"),
+                "继续打，观察本趟第 3 只倒下的家族怪", "Keep fighting and watch the third family enemy to die this raid",
+                "引导开着时预算是 2：第 3 次有效死亡起，材料落地且没有尸体箱（有就按 - 键改记不通过）",
+                "With the guide on the budget is 2: from the third eligible death, materials land on the ground and there is no loot box (one does: press - to mark fail)"),
             S(BestiaryGuideStep.ArenaSkips, "05a", "竞技场里不刷", "No spawns in the arena",
                 "回基地，用 BossRush 地图选择进零号区竞技场，开打后等几秒", "Go back and enter the Ground Zero arena through the BossRush map selection, wait a few seconds after it starts",
                 "竞技场里只有 BossRush 自己的敌人，一只家族怪都不刷，Boss 池里没有家族名字的 Boss",
@@ -84,11 +84,11 @@ namespace BossRush
             S(BestiaryGuideStep.ResumesAfterArena, "05b", "回到正常出击又开始刷", "Spawning resumes after the arena",
                 "打完回基地，再正常出击零号区", "Finish, go back, then start a normal Ground Zero raid",
                 "百兽志重新开始刷", "The Bestiary starts spawning again"),
-            S(BestiaryGuideStep.OfficialKept, "06", "原版敌人与任务照常", "Official enemies and quests as usual",
-                "去神秘商人、蘑菇和原版拾荒者出现的地方看一眼；接一个零号区击杀拾荒者的官方任务，杀几个原版拾荒者，回基地看进度",
-                "Look where the mystery merchant, mushrooms and official scavengers appear; take an official Ground Zero quest to kill scavengers, kill a few, then check the progress at the base",
-                "商人照常在、能交易、不敌对；蘑菇、原版拾荒者照原版出现，一个不少；任务进度随击杀照涨",
-                "The merchant is there, trades and stays friendly; mushrooms and official scavengers appear as usual, none missing; quest progress goes up with each kill"),
+            S(BestiaryGuideStep.OfficialKept, "06", "原版角色与商店", "Official characters and shop",
+                "在零号区寻找原版拾荒者、蘑菇、狼和神秘商人，打开商店查看库存",
+                "Find the official scavenger, mushroom, wolf and mystery merchant in Ground Zero, then open the shop",
+                "四类均有实物，商人保持友善，商店可打开且有可售商品",
+                "All four appear, the merchant stays friendly, and the shop opens with available goods"),
             S(BestiaryGuideStep.NightFamily, "07a", "夜行家族", "Night family",
                 "在零号区四处走走。这一项让百兽志当成夜里挑家族（游戏里的时间不变）",
                 "Walk around Ground Zero. For this step the Bestiary picks families as if it were night (the game clock stays as it is)",
@@ -149,12 +149,17 @@ namespace BossRush
                 "Start a normal raid on Storm Zone and press M to see the lair pin; stop 25–75 m from the lair until its boss appears, hit it, run out of the lair to see it go home, defeat it, look at the map again, then press = / -",
                 "开图就有朱砂巢穴图钉；巢穴主是非鸭形身体、按自己的方式动，挨打闪白抖一下，不追出巢穴；倒下有重击反馈、身体散架、手下四散、图钉变淡。不合格：没有图钉、鸭子外形或看不见、追出很远、图钉不变",
                 "A cinnabar lair pin is on the map from the start; the boss has a non-duck body with its own motion, flashes and shakes when hit, and stays in its lair; its death lands with a heavy hit, the body falls apart, the pack scatters and the pin fades. Fail if there is no pin, it looks like a duck or is invisible, it chases far out, or the pin does not change"),
+            S(BestiaryGuideStep.OfficialTradeAndQuest, "90", "成交与任务回读", "Trade and quest persistence",
+                "在专用测试档接零号区拾荒者击杀任务，记下进度；在神秘商店买一件商品，杀一名原版任务目标，回基地核对",
+                "On the dedicated slot, note an active Ground Zero scavenger quest's progress, buy an item from the mystery shop, kill an official quest target and return to base",
+                "实收商品、扣款和任务增量均正确，回基地仍保留；按 = 或 - 记录",
+                "Verify delivery, debit and quest progress at the base, then press = or -"),
         };
 
-        private static readonly string PassHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
-        private static readonly string FailHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText);
-        private static readonly string WaitHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText);
-        private static readonly string DimHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
+        private static readonly string PassHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText);
+        private static readonly string FailHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText);
+        private static readonly string WaitHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText);
+        private static readonly string DimHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary);
 
         private ModBehaviour host;
         private GameObject overlayRoot;
@@ -174,6 +179,32 @@ namespace BossRush
         private BestiaryGuideState pendingState;
         private int pendingPolls;
         private int arenaLevel;
+        internal readonly BestiaryRecallTrial RecallTrial = new BestiaryRecallTrial();
+        internal bool AutotestOwnsGuide;
+        private int hideThroughCaptureFrame = -1;
+
+        internal void HideForAutotestCapture()
+        {
+            if (!AutotestOwnsGuide || canvas == null) return;
+            hideThroughCaptureFrame = Time.frameCount + 1;
+            canvas.enabled = false;
+        }
+
+        private string autoStepId, autoStepTitle, damageReading;
+        internal void SetAutoStep(string id, string title)
+        {
+            autoStepId = id;
+            autoStepTitle = title;
+            damageReadingUntil = 0f;
+            Refresh(null);
+        }
+        private float damageReadingUntil;
+        internal void ShowDamage(string family, float before, float after)
+        {
+            damageReading = family + "   HP " + before.ToString("0.#") + " → " + after.ToString("0.#");
+            damageReadingUntil = Time.realtimeSinceStartup + 2f;
+            Refresh(null);
+        }
         private int lastLevelId;
         private float levelSince;
 
@@ -249,9 +280,10 @@ namespace BossRush
         private void Update()
         {
             if (host == null || overlayRoot == null) { Destroy(this); return; }
-            bool visible = !BossRushUI.IsOfficialHudHidden() && !BossRushUI.IsGamePaused() && PromoRecordingDirector.Find(host) == null;
+            bool visible = !BossRushUI.IsOfficialHudHidden() && !BossRushUI.IsGamePaused() && PromoRecordingDirector.Find(host) == null
+                && (!AutotestOwnsGuide || Time.frameCount > hideThroughCaptureFrame);
             canvas.enabled = visible;
-            if (visible) HandleKeys();
+            if (visible && !AutotestOwnsGuide) HandleKeys();
             pollTimer -= Time.unscaledDeltaTime;
             if (pollTimer > 0f) return;
             pollTimer = PollSeconds;
@@ -271,6 +303,12 @@ namespace BossRush
         private void StartStep(int next)
         {
             index = next;
+            RecallTrial.Reset();
+            if (AutotestOwnsGuide || Steps[next].Step == BestiaryGuideStep.Recall)
+            {
+                marks[next] = BestiaryGuideMark.Untested;
+                manual[next] = false;
+            }
             // 新一项还没取过数：先清掉上一项的判定，免得同一帧里按 = / - 记成上一项的理由。
             live = new BestiaryGuideVerdict { State = BestiaryGuideState.Waiting, ReasonCn = string.Empty, ReasonEn = string.Empty };
             pendingState = BestiaryGuideState.Waiting;
@@ -323,6 +361,8 @@ namespace BossRush
                 {
                     raid = current;
                     current.DevObserve(ref s);
+                    if (Steps[index].Step == BestiaryGuideStep.Recall)
+                        s.DistanceRecallConfirmed = RecallTrial.Confirmed(current, AutotestOwnsGuide);
                 }
             }
             // 08：零号区以外刷出过百兽志的官方群系，按群系 id 去重累计（引导开着期间）。
@@ -376,8 +416,12 @@ namespace BossRush
             sb.Length = 0;
             sb.Append("<b>").Append(L10n.T("百兽志验收 ", "Bestiary check ")).Append(index + 1).Append('/').Append(Steps.Length)
                 .Append("　").Append(CaseId(index)).Append("</b>\n");
-            sb.Append("<b>").Append(L10n.T(step.TitleCn, step.TitleEn)).Append("</b>\n");
-            sb.Append(L10n.T("做：", "Do: ")).Append(L10n.T(step.DoCn, step.DoEn)).Append('\n');
+            if (AutotestOwnsGuide && !string.IsNullOrEmpty(autoStepId))
+                sb.Append("<b>").Append(L10n.T("自动 ", "Auto ")).Append(L10n.T(autoStepTitle, autoStepId)).Append("</b>\n");
+            else sb.Append("<b>").Append(L10n.T(step.TitleCn, step.TitleEn)).Append("</b>\n");
+            if (AutotestOwnsGuide && Time.realtimeSinceStartup < damageReadingUntil)
+                sb.Append(L10n.T("主角命中 ", "Player hit ")).Append(damageReading).Append('\n');
+            else sb.Append(L10n.T("做：", "Do: ")).Append(L10n.T(step.DoCn, step.DoEn)).Append('\n');
             sb.Append(L10n.T("预期：", "Expect: ")).Append(L10n.T(step.ExpectCn, step.ExpectEn)).Append('\n');
             sb.Append(L10n.T("现在：", "Now: ")).Append("<color=").Append(StateHex(live.State)).Append('>').Append(StateLabel(live.State))
                 .Append("</color> ").Append(L10n.T(live.ReasonCn, live.ReasonEn)).Append('\n');

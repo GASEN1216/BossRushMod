@@ -16,6 +16,7 @@ internal static partial class Program
         LairDataWiring();
         LairCatalogRejects();
         BodyGaits();
+        AttackPoses();
     }
 
     private static void LairConstants()
@@ -60,8 +61,13 @@ internal static partial class Program
         Check(BestiaryLairRules.PinOf(false, false, true, out style) && style == BestiaryPinStyle.Faded, "不在家、发现过：淡色");
         Check(!BestiaryLairRules.PinOf(false, false, false, out style), "不在家、没发现过：不标");
         Check(BestiaryLairRules.PinOf(true, true, false, out style) && style == BestiaryPinStyle.Faded, "这一趟打倒了：转淡色");
-        Check(BestiaryLairRules.Chases(18f + BestiaryLairRules.LeashSlack, 18f) && !BestiaryLairRules.Chases(18f + BestiaryLairRules.LeashSlack + 0.1f, 18f),
-            "拴绳：主角在半径加余量内才追");
+        Check(BestiaryLairRules.CanFocus(18f, 0f, 18f, false) && !BestiaryLairRules.CanFocus(18.1f, 0f, 18f, false),
+            "进入巢圈才交战");
+        float leash = 18f + BestiaryLairRules.LeashSlack;
+        Check(BestiaryLairRules.CanFocus(leash, 0f, 18f, true) && !BestiaryLairRules.CanFocus(leash + 0.1f, 0f, 18f, true),
+            "已经交战的目标离开余量才丢失");
+        Check(BestiaryLairRules.CanFocus(1f, BestiaryLairRules.TargetHeight, 18f, true)
+            && !BestiaryLairRules.CanFocus(1f, BestiaryLairRules.TargetHeight + 0.1f, 18f, true), "不跨楼层追目标");
     }
 
     private static void LairHealthAndExp()
@@ -71,6 +77,11 @@ internal static partial class Program
         Check(BestiaryLairRules.HealthOf(5, true, 1f) == 42000f && BestiaryLairRules.HealthOf(1, true, 1f) == 18000f, "岚化 ×3：18000–42000");
         Check(BestiaryLairRules.HealthOf(3, true, 0.5f) == 13500f && BestiaryLairRules.HealthOf(3, false, 0.5f) == 9000f, "岚潮生命系数只乘岚化的");
         Check(BestiaryLairRules.ExpOf(10, 500f, 6000f) == 120, "经验按生命倍率折算");
+        Check(BestiaryLairRules.BreachArrived(0.4f * 0.4f, 0.2f)
+            && !BestiaryLairRules.BreachArrived(1f, 0f) && !BestiaryLairRules.BreachArrived(0f, 1f),
+            "淤泥鳗只在同层抵达预警点后兑现伤害");
+        Check(BestiaryLairRules.BreachSpeed(12f, 0.1f) == 12f && BestiaryLairRules.BreachSpeed(0.2f, 0.1f) == 2f
+            && BestiaryLairRules.BreachSpeed(1f, 0f) == 0f, "钻地前进有限速、不越过落点、暂停不动");
         Check(BestiaryLairRules.ExpOf(0, 500f, 6000f) == 1 && BestiaryLairRules.ExpOf(10, 0f, 6000f) == 10, "经验至少 1，底模生命读不出时不放大");
     }
 
@@ -82,6 +93,14 @@ internal static partial class Program
         var lairs = new List<BestiaryFamily>();
         foreach (BestiaryFamily f in data.Families) if (f.Slot == BestiarySlot.Lair) lairs.Add(f);
         Check(lairs.Count == 9, "九只巢穴主（名册 1.1）：" + lairs.Count);
+        var haystack = data.Family(BestiaryLairRules.HaystackId);
+        Check(BestiaryLairRules.MoveSpeedFactor(true) == 1.25f && BestiaryLairRules.MoveSpeedFactor(false) == 1f,
+            "着火的麦垛怪提速，熄灭后恢复原速度");
+        var vat = data.Family("jl_lair_vat");
+        Check(haystack.Affixes.Contains("death_field") && BestiaryAbilityRules.Find(haystack.Ability).Element == BestiaryAbilityElement.Fire,
+            "麦垛怪死亡后留下火场");
+        Check(vat.Affixes.Contains("death_field") && BestiaryAbilityRules.Find(vat.Ability).Element == BestiaryAbilityElement.Poison,
+            "漂浮培养舱死亡后留下毒雾");
         var biomes = new HashSet<string>();
         foreach (BestiaryFamily f in lairs)
         {
@@ -167,5 +186,73 @@ internal static partial class Program
         Check(lift == -BestiaryBodyGaits.BurrowDepth, "钻下去到底就停");
         for (int i = 0; i < 2; i++) lift = BestiaryBodyGaits.BurrowLift(lift, false, 0.1f);
         Check(lift > -BestiaryBodyGaits.BurrowDepth && lift < 0f, "冒出来按时长线性过渡");
+    }
+
+    // 大型怪出招（owner 2026-12-02「出招要有力量感」）：蓄力慢起渐快、出手一甩、收势减速归位且不回弹。
+    private static void AttackPoses()
+    {
+        float l, s, p, u;
+        BestiaryBodyKind[] kinds = { BestiaryBodyKind.Bounce, BestiaryBodyKind.Segmented, BestiaryBodyKind.Stack, BestiaryBodyKind.Float, BestiaryBodyKind.Burrow };
+        BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Swarm, 1f, -1f, out l, out s, out p, out u);
+        Check(l == 0f && s == 0f && p == 0f && u == 0f, "群体身体不演出招");
+        BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Segmented, -1f, -1f, out l, out s, out p, out u);
+        Check(l == 0f && s == 0f && p == 0f && u == 0f && BestiaryBodyGaits.WindupShiver(-1f) == 0f, "不出招时姿态归零、不抖");
+        Check(BestiaryBodyGaits.WindupShiver(1f) > BestiaryBodyGaits.WindupShiver(0.3f) && BestiaryBodyGaits.WindupShiver(0f) == 0f, "越接近出手抖得越厉害");
+
+        // 蓄力：慢起渐快（前半程攒不到一半的劲），单调走向满姿态。
+        float half, full, q;
+        BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Segmented, 0.5f, -1f, out l, out s, out half, out u);
+        BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Segmented, 1f, -1f, out l, out s, out full, out u);
+        Check(full < 0f && Math.Abs(half) < Math.Abs(full) * 0.5f, "蓄力慢起渐快：前半程攒不到一半");
+        float prev = 0f;
+        bool mono = true;
+        for (int i = 1; i <= 20; i++)
+        {
+            BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Stack, i / 20f, -1f, out l, out s, out q, out u);
+            if (q > prev + 1e-5f) mono = false;
+            prev = q;
+        }
+        Check(mono, "蓄力单调攒劲、不来回晃");
+        BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Bounce, 1f, -1f, out l, out s, out p, out u);
+        Check(Math.Abs(l - BestiaryBodyGaits.BounceHopHeight) < 1e-4f && s < 0f, "弹跳蓄满：拉长着跳到最高点");
+        BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Bounce, BestiaryBodyGaits.BounceHopFrom - 0.01f, -1f, out l, out s, out p, out u);
+        Check(l == 0f && s > 0.25f, "弹跳先压成一摊攒劲再跳");
+
+        // 出手：StrikeSnap 秒内甩到出手姿态；之后各量单调减速归零，全程不越过零点（不回弹）。
+        foreach (BestiaryBodyKind kind in kinds)
+        {
+            float sl, ss, sp, su;
+            BestiaryBodyGaits.AttackPose(kind, -1f, BestiaryBodyGaits.StrikeSnap, out sl, out ss, out sp, out su);
+            Check(Math.Abs(sl) + Math.Abs(ss) + Math.Abs(sp) + Math.Abs(su) > 0.1f, "出手姿态够大 " + kind);
+            float pl = sl, ps = ss, pp = sp, pu = su;
+            bool settle = true;
+            int steps = 40;
+            for (int i = 1; i <= steps; i++)
+            {
+                float age = BestiaryBodyGaits.StrikeSnap + (BestiaryBodyGaits.StrikeSeconds - BestiaryBodyGaits.StrikeSnap) * i / steps - 1e-4f;
+                BestiaryBodyGaits.AttackPose(kind, -1f, age, out l, out s, out p, out u);
+                if (!Settles(pl, l) || !Settles(ps, s) || !Settles(pp, p) || !Settles(pu, u)) settle = false;
+                pl = l; ps = s; pp = p; pu = u;
+            }
+            Check(settle && Math.Abs(pl) < 0.02f && Math.Abs(pp) < 0.5f, "收势减速归位、不回弹 " + kind);
+            BestiaryBodyGaits.AttackPose(kind, 0.4f, BestiaryBodyGaits.StrikeSeconds, out l, out s, out p, out u);
+            float wl, ws, wp, wu;
+            BestiaryBodyGaits.AttackPose(kind, 0.4f, -1f, out wl, out ws, out wp, out wu);
+            Check(l == wl && s == ws && p == wp && u == wu, "收势结束后让给下一次蓄力 " + kind);
+        }
+        // 分节与叠罗汉：蓄力往后缩、出手往前扑（前后方向相反才有甩的感觉）。
+        BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Segmented, 1f, -1f, out l, out s, out p, out u);
+        float back = u;
+        BestiaryBodyGaits.AttackPose(BestiaryBodyKind.Segmented, -1f, BestiaryBodyGaits.StrikeSnap, out l, out s, out p, out u);
+        Check(back < 0f && u > 0f && p > 0f, "分节：昂起后缩，出手砸下前扑");
+        // 甩得快：出手用时远短于蓄力与收势。
+        Check(BestiaryBodyGaits.StrikeSnap * 5f < BestiaryBodyGaits.StrikeSeconds, "出手一甩远快于收势");
+    }
+
+    /// <summary>收势一步：不越过零点、绝对值不变大。</summary>
+    private static bool Settles(float before, float after)
+    {
+        if (before == 0f) return Math.Abs(after) < 1e-5f;
+        return after * before >= -1e-6f && Math.Abs(after) <= Math.Abs(before) + 1e-5f;
     }
 }

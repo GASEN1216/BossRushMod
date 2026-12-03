@@ -27,6 +27,25 @@ namespace BossRush
     /// </summary>
     internal static class SpawnedEnemyActivationHelper
     {
+        /// <summary>恢复已登记的休眠敌人。官方停用子场景父物体时，先转入当前子场景再唤醒。</summary>
+        internal static bool TryRestoreInactiveEnemy(CharacterMainControl character, Vector3? relocation = null)
+        {
+            if (character == null) return false;
+            if (character.gameObject.activeInHierarchy) return true;
+            var core = Duckov.Scenes.MultiSceneCore.Instance;
+            if (core != null && core.IsLoading) return false;
+            Transform parent = character.transform.parent;
+            if (parent != null && !parent.gameObject.activeInHierarchy)
+            {
+                var scene = Duckov.Scenes.MultiSceneCore.ActiveSubScene;
+                if (!scene.HasValue || !scene.Value.isLoaded || scene.Value.buildIndex < 0) return false;
+                character.SetRelatedScene(scene.Value.buildIndex, false);
+            }
+            if (relocation.HasValue) character.SetPosition(relocation.Value);
+            ReleaseFromPlayerDistanceSleep(character);
+            return character.gameObject.activeInHierarchy;
+        }
+
         /// <summary>
         /// 把角色从官方距离休眠系统里摘出来，并确保它处于激活、非休眠状态。
         /// 逐项 try/catch：任一步失败都不应阻断刷怪流程。

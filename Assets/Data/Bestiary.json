@@ -55,172 +55,207 @@
   "families": [
     {
       "id": "gz_scav_duckling", "biome": "GroundZero", "slot": "common", "when": "any",
+      "face": {"hair": 14, "eye": 9, "brow": 1, "bill": 15, "feather": "C8AE78", "accent": "686046", "beak": "EAB168", "head": 0.22, "billScale": 1.1, "eyeScale": 1.45},
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74", "EnemyPreset_Scav_Melee"],
       "team": "scav", "weight": 5,
       "cn": "拾荒雏鸭", "en": "Scavenger Duckling",
       "ability": "duckling_mob", "gait": "infantry",
       "health": 0.6, "damage": 0.7, "speed": 1.1, "sight": 0.9, "gunDistance": 1, "scale": 0.82,
-      "outfit": { "Helmat": 59, "Armor": 0, "FaceMask": 0 },
+      "outfit": { "Helmat": 59, "Armor": 0, "FaceMask": 0, "Backpack": 37 },
+      "props": [{"model": "scav_canvas_pack", "at": "back", "pos": [0, -0.3, -0.3], "rot": [0, 180, 0], "size": 0.62}],
       "traits": ["skittish", "scavenger"]
     },
     {
       "id": "gz_grass_pup", "biome": "GroundZero", "slot": "common", "when": "any",
+      "fur": {"colors": ["D8CBA4", "B49A5E", "8F7744", "3F3524"]},
       "bases": ["EnemyPreset_Animal_Wolf"],
       "team": "wolf", "weight": 3,
       "cn": "草狼崽", "en": "Grass Wolf Pup",
       "ability": "pup_pounce", "gait": "leap",
       "health": 0.7, "damage": 0.75, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 0.78,
       "outfit": {},
+      "props": [{"model": "grass_pup_grass_stalk", "at": "face", "pos": [0.12, -0.29, 0.23], "rot": [0, 0, 40], "size": 0.45}],
       "traits": ["hunter"], "prey": ["gz_scav_duckling", "gz_golden_duck"]
     },
     {
       "id": "gz_slingshot_brat", "biome": "GroundZero", "slot": "common", "when": "any",
-      "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74"],
+      "face": {"hair": 18, "eye": 5, "brow": 6, "bill": 23, "feather": "9BB47C", "accent": "3E4851", "beak": "B56A3D", "head": -0.09, "billScale": 0.84, "eyeScale": 1.18},
+      "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74"], "weapon": 500448,
       "team": "scav", "weight": 3,
       "cn": "弹弓顽童", "en": "Slingshot Brat",
       "ability": "sling_sting", "gait": "orbit",
       "health": 0.75, "damage": 0.85, "speed": 1, "sight": 1.25, "gunDistance": 1.15, "scale": 0.88,
-      "outfit": { "Helmat": 104, "Armor": 0, "FaceMask": 27 }
+      "outfit": { "Helmat": 1635, "Armor": 0, "FaceMask": 27 },
+      "props": [{"model": "slingshot_pebble_pouch", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.15}]
     },
     {
       "id": "gz_lantern_duck", "biome": "GroundZero", "slot": "night", "when": "night",
+      "face": {"hair": 13, "eye": 11, "brow": 3, "bill": 25, "feather": "666171", "accent": "E8B35E", "beak": "C58A56", "head": 0.01, "billScale": 1.03, "eyeScale": 1.3},
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74"],
       "team": "scav", "weight": 4,
       "cn": "提灯鸭", "en": "Lantern Duck",
       "ability": "lantern_smash", "gait": "infantry", "affixes": ["death_field"],
       "health": 0.9, "damage": 0.85, "speed": 0.95, "sight": 1.2, "gunDistance": 1, "scale": 0.95,
       "outfit": { "Helmat": 138, "FaceMask": 0 },
+      "props": [{"model": "kerosene_lantern", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.25}, {"model": "lantern_duck_bedroll", "at": "back", "pos": [0, 0.05, -0.25], "size": 0.45}],
       "traits": ["caller"]
     },
     {
       "id": "gz_puddle_duck", "biome": "GroundZero", "slot": "weather", "when": "any", "weather": "wet",
+      "face": {"hair": 15, "eye": 12, "brow": 5, "bill": 21, "feather": "827D51", "accent": "494E41", "beak": "BAA873", "head": -0.12, "billScale": 1.12, "eyeScale": 1.27},
       "bases": ["EnemyPreset_Scav_Melee", "EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "泥塘鸭", "en": "Puddle Duck",
       "ability": "puddle_ambush", "gait": "infantry", "affixes": ["mud"],
       "health": 1.1, "damage": 0.9, "speed": 0.9, "sight": 0.8, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 104, "FaceMask": 0 }
+      "outfit": { "Helmat": 0, "FaceMask": 0 },
+      "props": [{"model": "puddle_lotus_leaf_hat", "at": "head", "pos": [0, 0.02, 0], "size": 0.55}, {"src": "gear", "model": "500284", "at": "chest", "size": 1}]
     },
     {
       "id": "gz_golden_duck", "biome": "GroundZero", "slot": "rare", "when": "any",
+      "face": {"hair": 9, "eye": 10, "brow": 1, "bill": 24, "feather": "F2C954", "accent": "FBF2A0", "beak": "BD7534", "head": 0.12, "billScale": 1.04, "eyeScale": 1.5},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "金羽鸭", "en": "Golden-Feather Duck",
       "ability": "gold_glare", "gait": "infantry",
       "health": 0.7, "damage": 0.6, "speed": 1.35, "sight": 1.3, "gunDistance": 1, "scale": 0.78,
       "outfit": { "Helmat": 0, "FaceMask": 744 },
+      "props": [{"model": "golden_feathers", "at": "back", "pos": [0, 0, -0.25], "rot": [-20, 0, 0], "size": 0.45}],
       "traits": ["flee"]
     },
     {
       "id": "gz_duckling_foreman", "biome": "GroundZero", "slot": "elite", "when": "any",
+      "face": {"hair": 16, "eye": 13, "brow": 4, "bill": 26, "feather": "936D4F", "accent": "E2C59B", "beak": "755344", "head": 0.18, "billScale": 1.13, "eyeScale": 1.2},
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_Melee"],
       "team": "scav", "weight": 2, "exp": 2,
       "cn": "雏鸭领班", "en": "Duckling Foreman",
       "ability": "foreman_whistle", "gait": "infantry", "affixes": ["summon"],
       "health": 2.2, "damage": 1.1, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.08,
       "outfit": { "Helmat": 42, "Armor": 32, "FaceMask": 0 },
+      "props": [{"model": "foreman_hard_hat", "at": "head", "pos": [0, 0.03, 0], "size": 0.36}, {"src": "collectible", "model": "gz_scout_whistle", "at": "chest", "pos": [0.06, -0.05, 0.2], "size": 0.12}],
       "pack": { "family": "gz_scav_duckling", "min": 2, "max": 3 }
     },
     {
       "id": "wh_tally_duck", "biome": "Warehouse", "slot": "common", "when": "any",
-      "bases": ["EnemyPreset_Scav_Melee"],
+      "face": {"hair": 14, "eye": 9, "brow": 3, "bill": 23, "feather": "B2AD9A", "accent": "696158", "beak": "976F4D", "head": -0.06, "billScale": 0.91, "eyeScale": 1.2},
+      "bases": ["EnemyPreset_Scav_Melee"], "weapon": 101,
       "team": "scav", "weight": 5,
       "cn": "理货鸭", "en": "Tally Duck",
-      "ability": "crowbar_gash", "gait": "infantry",
+      "ability": "crowbar_gash", "gait": "infantry", "affixes": ["armor_gnaw"],
       "health": 1, "damage": 1, "speed": 1.15, "sight": 1, "gunDistance": 1, "scale": 0.95,
       "outfit": { "Helmat": 104, "FaceMask": 0 },
+      "props": [{"src": "collectible", "model": "wh_stock_clipboard", "at": "chest", "pos": [0.1, -0.2, 0.2], "rot": [-15, 0, 0], "size": 0.3}],
       "traits": ["scavenger"]
     },
     {
       "id": "wh_packing_spider", "biome": "Warehouse", "slot": "common", "when": "any",
+      "tint": "F2C75C",
       "bases": ["EnemyPreset_Spider_Rifle"],
       "team": "lab", "weight": 3,
       "cn": "打包机器蛛", "en": "Packing Spider",
       "ability": "tape_spit", "gait": "infantry", "affixes": ["armor_gnaw"],
       "health": 0.9, "damage": 0.85, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 0.85,
       "outfit": {},
+      "props": [{"model": "packing_spider_strapper", "at": "head", "pos": [0, -0.03, 0], "size": 0.45}, {"model": "packing_tape_roll", "at": "head", "pos": [0, 0.3, 0], "rot": [0, 90, 0], "size": 0.2}],
       "traits": ["hunter"], "prey": ["wh_tally_duck", "wh_porter"]
     },
     {
       "id": "wh_porter", "biome": "Warehouse", "slot": "common", "when": "any",
+      "face": {"hair": 8, "eye": 13, "brow": 2, "bill": 25, "feather": "A67755", "accent": "51565B", "beak": "D6A665", "head": 0.19, "billScale": 1.2, "eyeScale": 1.15},
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74"],
       "team": "scav", "weight": 3,
       "cn": "搬运工", "en": "Porter",
       "ability": "crate_shield", "gait": "infantry", "affixes": ["half_morph"],
       "health": 1.5, "damage": 0.9, "speed": 0.85, "sight": 0.9, "gunDistance": 1, "scale": 1.12,
-      "outfit": { "Helmat": 1143, "Armor": 32, "FaceMask": 0 }
+      "outfit": { "Helmat": 1143, "Armor": 32, "FaceMask": 0 },
+      "props": [{"model": "porter_wooden_crate", "at": "back", "pos": [0, -0.25, -0.33], "rot": [0, 180, 0], "size": 0.5}]
     },
     {
       "id": "wh_night_guard", "biome": "Warehouse", "slot": "night", "when": "night",
+      "face": {"hair": 13, "eye": 5, "brow": 4, "bill": 1, "feather": "516477", "accent": "A6BAC1", "beak": "B68551", "head": 0.06, "billScale": 1.45, "eyeScale": 1.21},
       "bases": ["EnemyPreset_USEC_HiddenWareHouse"],
       "team": "usec", "weight": 4,
       "cn": "夜班保安", "en": "Night-Shift Guard",
       "ability": "flashlight_sweep", "gait": "turret",
       "health": 1.1, "damage": 1, "speed": 1, "sight": 1.25, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 138, "FaceMask": 0 },
+      "props": [{"src": "item", "model": "25", "at": "chest", "pos": [0.27, -0.3, 0.02], "rot": [90, 0, 0], "size": 0.25}, {"model": "night_guard_radio", "at": "chest", "pos": [-0.12, -0.02, 0.22], "size": 0.15}],
       "traits": ["caller"]
     },
     {
       "id": "wh_leaky_sparky", "biome": "Warehouse", "slot": "weather", "when": "any", "weather": "wet",
-      "bases": ["EnemyPreset_Scav"],
+      "face": {"hair": 17, "eye": 11, "brow": 7, "bill": 29, "feather": "93A6A0", "accent": "D3B940", "beak": "615360", "head": -0.04, "billScale": 0.99, "eyeScale": 1.46},
+      "bases": ["EnemyPreset_Scav_Melee"], "weapon": 1510,
       "team": "scav", "weight": 4,
       "cn": "漏电工", "en": "Leaky Sparky",
       "ability": "leak_arc", "gait": "infantry",
       "health": 1.2, "damage": 1.1, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 1144, "FaceMask": 27 }
+      "outfit": { "Helmat": 1144, "FaceMask": 27 },
+      "props": [{"model": "leaky_sparky_tool_pouch", "at": "chest", "pos": [0.27, -0.3, 0], "rot": [0, 90, 0], "size": 0.3}, {"model": "sparky_cable_coil", "at": "back", "pos": [0, -0.2, -0.28], "rot": [0, 180, 0], "size": 0.38}]
     },
     {
       "id": "wh_box_ambusher", "biome": "Warehouse", "slot": "rare", "when": "any",
+      "face": {"hair": 15, "eye": 12, "brow": 5, "bill": 26, "feather": "BE9D70", "accent": "71604A", "beak": "856E50", "head": -0.13, "billScale": 1.05, "eyeScale": 1.53},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "纸箱伏兵", "en": "Cardboard Lurker",
       "ability": "box_ambush", "gait": "infantry",
       "health": 1, "damage": 0.9, "speed": 1.3, "sight": 1.1, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 0 },
+      "props": [{"model": "ambusher_cardboard_box", "at": "chest", "pos": [0, -0.45, 0], "size": 0.75}],
       "traits": ["flee"]
     },
     {
       "id": "wh_tally_chief", "biome": "Warehouse", "slot": "elite", "when": "any",
+      "face": {"hair": 16, "eye": 13, "brow": 8, "bill": 30, "feather": "875344", "accent": "D8C6A3", "beak": "B78A64", "head": 0.13, "billScale": 1.04, "eyeScale": 1.28},
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74"],
       "team": "scav", "weight": 2, "exp": 2,
       "cn": "理货组长", "en": "Tally Chief",
-      "ability": "chief_whistle", "gait": "infantry",
+      "ability": "chief_whistle", "gait": "infantry", "affixes": ["summon"],
       "health": 2.4, "damage": 1.15, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.1,
       "outfit": { "Helmat": 42, "Armor": 33, "FaceMask": 0 },
+      "props": [{"src": "gear", "model": "500287", "at": "chest", "size": 1}, {"src": "collectible", "model": "wh_stock_clipboard", "at": "chest", "pos": [0.1, -0.2, 0.24], "rot": [-15, 0, 0], "size": 0.3}],
       "pack": { "family": "wh_tally_duck", "min": 2, "max": 3 }
     },
     {
       "id": "fm_beekeeper", "biome": "Farm", "slot": "common", "when": "any",
+      "face": {"hair": 14, "eye": 9, "brow": 3, "bill": 25, "feather": "E3B552", "accent": "494339", "beak": "A37242", "head": 0.09, "billScale": 1.04, "eyeScale": 1.2},
       "bases": ["EnemyPreset_Scav_Farm"],
       "team": "scav", "weight": 4,
       "cn": "养蜂鸭", "en": "Beekeeper Duck",
       "ability": "hive_burst", "gait": "tether",
       "health": 1, "damage": 0.95, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 104, "FaceMask": 26 }
+      "outfit": { "Helmat": 0, "FaceMask": 0 },
+      "props": [{"model": "beekeeper_veil_hat", "at": "head", "pos": [0, -0.4, 0], "size": 0.85}, {"model": "beekeeper_hive_box", "at": "back", "pos": [0, -0.22, -0.3], "rot": [0, 180, 0], "size": 0.5}, {"model": "beekeeper_honey_jar", "at": "chest", "pos": [-0.27, -0.35, 0.02], "size": 0.14}]
     },
     {
       "id": "fm_grain_thief", "biome": "Farm", "slot": "common", "when": "any",
+      "face": {"hair": 18, "eye": 12, "brow": 5, "bill": 23, "feather": "AE9362", "accent": "564E46", "beak": "D4A351", "head": -0.14, "billScale": 0.9, "eyeScale": 1.55},
       "bases": ["EnemyPreset_Scav_Farm", "EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "偷粮鸭", "en": "Grain Thief",
       "ability": "grain_spill", "gait": "infantry", "affixes": ["thief"],
       "health": 0.85, "damage": 0.9, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.9,
       "outfit": { "Helmat": 0, "FaceMask": 0 },
+      "props": [{"model": "grain_thief_sack", "at": "back", "pos": [0, -0.25, -0.32], "rot": [-10, 0, 0], "size": 0.55}],
       "traits": ["skittish", "scavenger"]
     },
     {
       "id": "fm_herd_wolf", "biome": "Farm", "slot": "common", "when": "any",
+      "fur": {"colors": ["D6CCB4", "B89C62", "7A6A55", "3A3229"]},
       "bases": ["EnemyPreset_Animal_Wolf_Farm"],
       "team": "wolf", "weight": 3,
       "cn": "牧狼", "en": "Herding Wolf",
       "ability": "night_howl", "gait": "charge", "affixes": ["night_morph"],
       "health": 0.9, "damage": 0.9, "speed": 1.05, "sight": 1, "gunDistance": 1, "scale": 0.95,
       "outfit": {},
+      "props": [{"model": "herd_wolf_collar", "at": "head", "pos": [0, -0.2, -0.03], "rot": [40, 0, 0], "size": 0.44}, {"src": "collectible", "model": "farm_market_bell", "at": "head", "pos": [0, -0.32, 0.08], "size": 0.1}],
       "traits": ["hunter"], "prey": ["fm_grain_thief", "fm_golden_hen"]
     },
     {
       "id": "fm_night_farmer", "biome": "Farm", "slot": "night", "when": "night",
-      "bases": ["EnemyPreset_Scav_Farm", "EnemyPreset_Scav_Melee"],
+      "face": {"hair": 15, "eye": 5, "brow": 4, "bill": 26, "feather": "686E55", "accent": "A09878", "beak": "B28460", "head": 0.13, "billScale": 1.05, "eyeScale": 1.28},
+      "bases": ["EnemyPreset_Scav_Melee"], "weapon": 500294,
       "team": "scav", "weight": 4,
       "cn": "守夜农夫", "en": "Night-Watch Farmer",
       "ability": "pitchfork_lunge", "gait": "infantry", "affixes": ["night_morph"],
@@ -230,112 +265,135 @@
     },
     {
       "id": "fm_paddy_duck", "biome": "Farm", "slot": "weather", "when": "any", "weather": "wet",
-      "bases": ["EnemyPreset_Scav_Farm"],
+      "face": {"hair": 17, "eye": 9, "brow": 6, "bill": 21, "feather": "77936D", "accent": "E3CD88", "beak": "A79466", "head": -0.11, "billScale": 1.1, "eyeScale": 1.39},
+      "bases": ["EnemyPreset_Scav_Melee"], "weapon": 98,
       "team": "scav", "weight": 4,
       "cn": "泥田鸭", "en": "Paddy Duck",
       "ability": "mud_wade", "gait": "leap", "affixes": ["mud"],
       "health": 1.2, "damage": 1, "speed": 0.9, "sight": 0.9, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 104, "FaceMask": 0 }
+      "outfit": { "Helmat": 1636, "FaceMask": 0 },
+      "props": [{"model": "paddy_seedling_bundle", "at": "back", "pos": [0.12, -0.1, -0.22], "rot": [0, 0, -15], "size": 0.5}]
     },
     {
       "id": "fm_golden_hen", "biome": "Farm", "slot": "rare", "when": "any",
+      "face": {"hair": 9, "eye": 10, "brow": 2, "bill": 15, "feather": "F3D68F", "accent": "BD603F", "beak": "DC9749", "head": 0.19, "billScale": 1.19, "eyeScale": 1.46},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "金冠母鸭", "en": "Gold-Crest Duck",
       "ability": "egg_toss", "gait": "infantry",
       "health": 1.1, "damage": 0.6, "speed": 1.45, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 744 },
+      "props": [{"model": "golden_hen_brass_crest", "at": "head", "pos": [0, 0.1, 0], "size": 0.35}, {"model": "golden_egg_clutch", "at": "chest", "pos": [0, -0.2, 0.22], "size": 0.3}],
       "traits": ["flee"]
     },
     {
       "id": "fm_rancher", "biome": "Farm", "slot": "elite", "when": "any",
-      "bases": ["EnemyPreset_USEC_Farm"],
+      "face": {"hair": 16, "eye": 13, "brow": 4, "bill": 1, "feather": "985F46", "accent": "C4AE85", "beak": "8A623D", "head": 0.16, "billScale": 1.55, "eyeScale": 1.25},
+      "bases": ["EnemyPreset_USEC_Farm"], "weapon": 250,
       "team": "wolf", "weight": 2, "exp": 2,
       "cn": "农场主", "en": "Rancher",
       "ability": "rancher_whistle", "gait": "mount", "affixes": ["summon"],
       "health": 2, "damage": 1.1, "speed": 1, "sight": 1.1, "gunDistance": 1, "scale": 1.1,
       "outfit": { "Helmat": 104, "Armor": 33, "FaceMask": 0 },
+      "props": [{"model": "rancher_leather_vest", "at": "chest", "pos": [0, -0.32, 0], "size": 0.68}],
       "pack": { "family": "fm_herd_wolf", "min": 2, "max": 2 }
     },
     {
       "id": "jl_escaped_subject", "biome": "JLab", "slot": "common", "when": "any",
+      "face": {"feather": "A9AC8E"},
       "bases": ["EnemyPreset_Zombie"],
       "team": "wolf", "weight": 5,
       "cn": "逃逸实验体", "en": "Escaped Subject",
       "ability": "mutant_lunge", "gait": "infantry",
       "health": 1.2, "damage": 0.9, "speed": 1.15, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {},
+      "props": [{"model": "escaped_restraints", "at": "chest", "pos": [0.22, -0.35, 0.08], "rot": [0, 60, 0], "size": 0.25}],
       "traits": ["scavenger"]
     },
     {
       "id": "jl_spitter", "biome": "JLab", "slot": "common", "when": "any",
+      "face": {"feather": "B5AE6A"},
       "bases": ["EnemyPreset_Zombie_Range"],
       "team": "wolf", "weight": 3,
       "cn": "喷吐实验体", "en": "Spitter Subject",
       "ability": "acid_spit", "gait": "caster_blink", "affixes": ["split", "death_field"],
       "health": 1.5, "damage": 1, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "spitter_acid_sac", "at": "chest", "pos": [0, 0, 0.22], "size": 0.3}]
     },
     {
       "id": "jl_sweeper_spider", "biome": "JLab", "slot": "common", "when": "any",
+      "tint": "F4F6F8",
       "bases": ["EnemyPreset_Spider_Rifle_JLab"],
       "team": "lab", "weight": 3,
       "cn": "清扫机器蛛", "en": "Sweeper Spider",
       "ability": "flame_sweep", "gait": "infantry", "affixes": ["armor_gnaw"],
       "health": 0.9, "damage": 0.95, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 0.9,
       "outfit": {},
+      "props": [{"model": "sweeper_spider_brush", "at": "chest", "pos": [0, -0.37, 0], "size": 0.47}, {"model": "sweeper_fuel_tank", "at": "head", "pos": [0, -0.03, -0.05], "size": 0.35}],
       "traits": ["hunter"], "prey": ["jl_escaped_subject", "jl_spitter", "jl_night_subject"]
     },
     {
       "id": "jl_night_subject", "biome": "JLab", "slot": "night", "when": "night",
+      "face": {"feather": "C9C3B4"},
       "bases": ["EnemyPreset_Zombie"],
       "team": "wolf", "weight": 4,
       "cn": "夜班实验体", "en": "Night-Ward Subject",
       "ability": "night_screech", "gait": "blind_hearing",
       "health": 1.6, "damage": 1, "speed": 1.2, "sight": 1.2, "gunDistance": 1, "scale": 1.05,
       "outfit": {},
+      "props": [{"model": "night_subject_blindfold", "at": "face", "pos": [0, -0.43, 0], "size": 0.57}],
       "traits": ["scavenger"]
     },
     {
       "id": "jl_static_mutant", "biome": "JLab", "slot": "weather", "when": "any", "weather": "storm", "indoor": true,
+      "face": {"feather": "6E6A62"},
       "bases": ["EnemyPreset_Zombie_SelfDestruction"],
       "team": "wolf", "weight": 4,
       "cn": "漏电变异体", "en": "Static Mutant",
       "ability": "static_burst", "gait": "infantry", "affixes": ["explode"],
       "health": 1, "damage": 1.1, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "static_torn_cables", "at": "back", "pos": [0, -0.05, -0.2], "rot": [-90, 0, 0], "size": 0.4}]
     },
     {
       "id": "jl_specimen_duck", "biome": "JLab", "slot": "rare", "when": "any",
+      "face": {"hair": 8, "eye": 11, "brow": 7, "bill": 24, "feather": "C6E3CC", "accent": "88AFA6", "beak": "BFB0AC", "head": -0.16, "billScale": 0.95, "eyeScale": 1.65},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "lab", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "标本鸭", "en": "Specimen Duck",
       "ability": "jar_ambush", "gait": "infantry", "affixes": ["egg"],
       "health": 1.6, "damage": 0.7, "speed": 1.3, "sight": 1.2, "gunDistance": 1, "scale": 0.9,
       "outfit": { "Helmat": 0, "FaceMask": 26 },
+      "props": [{"src": "collectible", "model": "jlab_control_jar", "at": "chest", "pos": [-0.27, -0.3, 0], "size": 0.25}],
       "traits": ["flee"]
     },
     {
       "id": "jl_containment_captain", "biome": "JLab", "slot": "elite", "when": "any",
-      "bases": ["EnemyPreset_USEC_HiddenWareHouse"],
+      "face": {"hair": 13, "eye": 5, "brow": 8, "bill": 26, "feather": "778891", "accent": "DDCBAF", "beak": "695F69", "head": 0.09, "billScale": 1.09, "eyeScale": 1.21},
+      "bases": ["EnemyPreset_USEC_HiddenWareHouse"], "weapon": 500300,
       "team": "lab", "weight": 2, "exp": 2,
       "cn": "收容队长", "en": "Containment Captain",
       "ability": "stun_shield", "gait": "infantry", "affixes": ["heal"],
       "health": 2.6, "damage": 1.2, "speed": 1, "sight": 1.1, "gunDistance": 1, "scale": 1.1,
       "outfit": { "Helmat": 43, "Armor": 2, "FaceMask": 26 },
+      "props": [{"model": "containment_riot_shield", "at": "back", "pos": [0, -0.35, -0.3], "rot": [0, 180, 0], "size": 0.75}, {"src": "gear", "model": "500299", "at": "chest", "size": 1}],
       "pack": { "family": "jl_sweeper_spider", "min": 2, "max": 2 }
     },
     {
       "id": "ta_snow_sentry", "biome": "TestArea37", "slot": "common", "when": "any",
+      "face": {"hair": 8, "eye": 13, "brow": 8, "bill": 23, "feather": "C6D5D8", "accent": "617681", "beak": "667380", "head": -0.05, "billScale": 1.06, "eyeScale": 1.15},
       "bases": ["EnemyPreset_USEC_SnowMilitary"],
       "team": "usec", "weight": 4,
       "cn": "雪地哨兵", "en": "Snowfield Sentry",
-      "ability": "frost_round", "gait": "infantry",
+      "ability": "frost_round", "gait": "turret",
       "health": 0.85, "damage": 1, "speed": 1, "sight": 1.3, "gunDistance": 1.15, "scale": 1,
-      "outfit": { "Helmat": 1144, "FaceMask": 27 }
+      "outfit": { "Helmat": 1144, "FaceMask": 27 },
+      "props": [{"src": "gear", "model": "500301", "at": "head", "size": 1}]
     },
     {
       "id": "ta_white_bear", "biome": "TestArea37", "slot": "common", "when": "any",
+      "fur": {"colors": ["AB9283", "F4F1E8", "DDD7CA", "29231F"]},
       "bases": ["EnemyPreset_Animal_Bear"],
       "team": "wolf", "weight": 2,
       "cn": "白熊", "en": "White Bear",
@@ -346,82 +404,99 @@
     },
     {
       "id": "ta_frostbitten_scav", "biome": "TestArea37", "slot": "common", "when": "any",
+      "face": {"hair": 18, "eye": 9, "brow": 5, "bill": 26, "feather": "A2B2BE", "accent": "716378", "beak": "7F7180", "head": -0.12, "billScale": 0.94, "eyeScale": 1.35},
       "bases": ["EnemyPreset_Scav_Snow", "EnemyPreset_Scav_Ice"],
       "team": "scav", "weight": 4,
       "cn": "冻伤拾荒者", "en": "Frostbitten Scavenger",
       "ability": "ice_trap", "gait": "infantry",
       "health": 1, "damage": 1, "speed": 0.95, "sight": 1, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 104, "FaceMask": 0 },
+      "outfit": { "Helmat": 1312, "FaceMask": 0 },
+      "props": [{"model": "frostbitten_blanket", "at": "chest", "pos": [0, -0.3, -0.02], "size": 0.58}, {"model": "frostbitten_kettle", "at": "chest", "pos": [0.27, -0.38, 0.02], "rot": [0, 90, 0], "size": 0.22}],
       "traits": ["skittish", "scavenger"]
     },
     {
       "id": "ta_frozen_corpse", "biome": "TestArea37", "slot": "night", "when": "night",
+      "face": {"feather": "D3DCDD"},
       "bases": ["EnemyPreset_Zombie_Snow"],
       "team": "wolf", "weight": 4,
       "cn": "冻尸", "en": "Frozen Corpse",
       "ability": "frost_aura", "gait": "blind_hearing",
       "health": 1.2, "damage": 1, "speed": 0.95, "sight": 1, "gunDistance": 1, "scale": 1,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "frozen_corpse_ice_shell", "at": "chest", "pos": [0, -0.25, -0.05], "size": 0.62}]
     },
     {
       "id": "ta_snowball_duck", "biome": "TestArea37", "slot": "weather", "when": "any", "weather": "wet",
-      "bases": ["EnemyPreset_Scav_Ice", "EnemyPreset_Scav_Snow"],
+      "face": {"hair": 14, "eye": 10, "brow": 1, "bill": 15, "feather": "E1EAE7", "accent": "82A8B6", "beak": "DEB17B", "head": 0.24, "billScale": 1.1, "eyeScale": 1.53},
+      "bases": ["EnemyPreset_Scav_Ice", "EnemyPreset_Scav_Snow"], "weapon": 1462,
       "team": "scav", "weight": 4,
       "cn": "雪球鸭", "en": "Snowball Duck",
       "ability": "snowball", "gait": "orbit",
       "health": 0.9, "damage": 0.85, "speed": 1.1, "sight": 1.1, "gunDistance": 1.1, "scale": 0.9,
-      "outfit": { "Helmat": 104, "FaceMask": 27 }
+      "outfit": { "Helmat": 104, "FaceMask": 27 },
+      "props": [{"model": "snowball_red_scarf", "at": "chest", "pos": [0, -0.25, 0.03], "size": 0.45}]
     },
     {
       "id": "ta_aurora_duck", "biome": "TestArea37", "slot": "rare", "when": "night", "weather": "clear",
+      "face": {"hair": 17, "eye": 11, "brow": 9, "bill": 24, "feather": "A5DCD6", "accent": "9B81B2", "beak": "586C87", "head": 0.02, "billScale": 1.12, "eyeScale": 1.56},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "极光鸭", "en": "Aurora Duck",
       "ability": "aurora_blink", "gait": "infantry",
       "health": 1.8, "damage": 0.6, "speed": 1.45, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 741 },
+      "props": [{"src": "fx", "model": "aurora_veil", "at": "back", "pos": [0, 0.05, -0.28], "size": 1}],
       "traits": ["flee"]
     },
     {
       "id": "ta_sniper_lead", "biome": "TestArea37", "slot": "elite", "when": "any",
-      "bases": ["EnemyPreset_USEC_SnowMilitary"],
+      "face": {"hair": 16, "eye": 12, "brow": 4, "bill": 1, "feather": "81909C", "accent": "C9D0BC", "beak": "64626C", "head": -0.09, "billScale": 1.5, "eyeScale": 1.14},
+      "bases": ["EnemyPreset_USEC_SnowMilitary"], "weapon": 781,
       "team": "usec", "weight": 2, "exp": 2,
       "cn": "狙击组长", "en": "Sniper Team Lead",
       "ability": "flare_mark", "gait": "orbit",
       "health": 1.7, "damage": 1.15, "speed": 1, "sight": 1.45, "gunDistance": 1.25, "scale": 1.05,
       "outfit": { "Helmat": 43, "Armor": 33, "FaceMask": 27 },
+      "props": [{"src": "gear", "model": "500302", "at": "chest", "size": 1}, {"model": "sniper_binoculars", "at": "chest", "pos": [0.27, -0.3, 0.05], "size": 0.18}],
       "pack": { "family": "ta_snow_sentry", "min": 2, "max": 2 }
     },
     {
       "id": "sz_rod_duck", "biome": "StormZone", "slot": "common", "when": "any",
+      "face": {"hair": 13, "eye": 5, "brow": 6, "bill": 29, "feather": "788199", "accent": "D3AF60", "beak": "846243", "head": 0.04, "billScale": 1.03, "eyeScale": 1.27},
       "bases": ["EnemyPreset_USEC_Ice"],
       "team": "scav", "weight": 4,
       "cn": "避雷针鸭", "en": "Lightning-Rod Duck",
       "ability": "rod_lightning", "gait": "tether",
       "health": 1.2, "damage": 1, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 1145, "FaceMask": 0 }
+      "outfit": { "Helmat": 1145, "FaceMask": 0 },
+      "props": [{"src": "gear", "model": "500304", "at": "head", "size": 1}, {"src": "collectible", "model": "storm_lightning_rod", "at": "back", "pos": [0.12, -0.15, -0.27], "size": 0.6}, {"model": "rod_duck_copper_reel", "at": "back", "pos": [-0.08, -0.3, -0.28], "rot": [0, 180, 0], "size": 0.3}]
     },
     {
       "id": "sz_storm_spider", "biome": "StormZone", "slot": "common", "when": "any",
+      "tint": "3A3532",
       "bases": ["EnemyPreset_Spider_Rifle_JLab"],
       "team": "lab", "weight": 3,
       "cn": "风暴机器蛛", "en": "Storm Spider",
       "ability": "arc_round", "gait": "infantry", "affixes": ["explode"],
       "health": 1.4, "damage": 1.2, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "storm_spider_coil_antennas", "at": "head", "pos": [0, -0.03, -0.05], "size": 0.45}]
     },
     {
       "id": "sz_storm_hound", "biome": "StormZone", "slot": "common", "when": "any",
+      "fur": {"colors": ["8C8C8E", "5C5D61", "3A3B3F", "1F2023"]},
       "bases": ["EnemyPreset_Animal_Wolf_Ice"],
       "team": "wolf", "weight": 4,
       "cn": "暴风猎犬", "en": "Storm Hound",
       "ability": "storm_pounce", "gait": "charge",
       "health": 1, "damage": 1, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": {},
+      "props": [{"src": "fx", "model": "spine_sparks", "at": "back", "size": 1}],
       "traits": ["hunter"], "prey": ["sz_rod_duck", "sz_eye_duck", "sz_thunderbird_duck"]
     },
     {
       "id": "sz_thunder_ghost", "biome": "StormZone", "slot": "night", "when": "night",
+      "face": {"feather": "B8B0A4"},
       "bases": ["EnemyPreset_Animal_Ghost"],
       "team": "wolf", "weight": 4,
       "cn": "雷光幽灵", "en": "Thunderlight Ghost",
@@ -431,51 +506,60 @@
     },
     {
       "id": "sz_eye_duck", "biome": "StormZone", "slot": "weather", "when": "any", "weather": "storm",
+      "face": {"hair": 18, "eye": 11, "brow": 7, "bill": 21, "feather": "647B92", "accent": "B5D4C8", "beak": "665779", "head": 0.12, "billScale": 1.07, "eyeScale": 1.69},
       "bases": ["EnemyPreset_USEC_Ice"],
       "team": "scav", "weight": 5,
       "cn": "风眼鸭", "en": "Storm-Eye Duck",
       "ability": "eye_gust", "gait": "caster_blink",
       "health": 1, "damage": 1.05, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 1144, "FaceMask": 27 },
+      "props": [{"src": "gear", "model": "500305", "at": "chest", "size": 1}],
       "traits": ["caller"]
     },
     {
       "id": "sz_thunderbird_duck", "biome": "StormZone", "slot": "rare", "when": "any",
+      "face": {"hair": 9, "eye": 5, "brow": 6, "bill": 1, "feather": "525C85", "accent": "EBC25A", "beak": "AEA0C7", "head": 0.18, "billScale": 1.65, "eyeScale": 1.39},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "雷鸟鸭", "en": "Thunderbird Duck",
       "ability": "thunder_call", "gait": "infantry",
       "health": 3, "damage": 0.7, "speed": 1.5, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
       "outfit": { "Helmat": 0, "FaceMask": 744 },
+      "props": [{"src": "fx", "model": "thunder_cloud", "at": "head", "pos": [0, 0.45, 0], "size": 1}],
       "traits": ["flee"]
     },
     {
       "id": "sz_hulking_warden", "biome": "StormZone", "slot": "elite", "when": "any",
+      "face": {"feather": "8A6A50"},
       "bases": ["EnemyPreset_Zombie_Big"],
       "team": "wolf", "weight": 2, "exp": 2,
       "cn": "大个子尸卫", "en": "Hulking Warden",
       "ability": "warden_slam", "gait": "infantry", "affixes": ["half_morph", "bone_crack"],
       "health": 2, "damage": 1.2, "speed": 1.1, "sight": 1, "gunDistance": 1, "scale": 1.15,
       "outfit": {},
+      "props": [{"model": "warden_door_chains", "at": "back", "pos": [0, -0.25, -0.25], "rot": [0, 180, 0], "size": 0.55}],
       "pack": { "family": "sz_storm_hound", "min": 2, "max": 2 }
     },
     {
       "id": "ls_switchman", "biome": "LastShift", "slot": "common", "when": "any",
-      "bases": ["EnemyPreset_Scav_Melee"],
+      "face": {"hair": 15, "eye": 13, "brow": 2, "bill": 30, "feather": "986E50", "accent": "B8A686", "beak": "70564A", "head": 0.08, "billScale": 0.98, "eyeScale": 1.2},
+      "bases": ["EnemyPreset_Scav_Melee"], "weapon": 47,
       "team": "scav", "weight": 4,
       "cn": "扳道工", "en": "Switchman",
-      "ability": "wrench_knee", "gait": "infantry",
+      "ability": "wrench_knee", "gait": "infantry", "affixes": ["bone_crack"],
       "health": 1.5, "damage": 1.25, "speed": 1, "sight": 0.95, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 1143, "FaceMask": 0 }
+      "outfit": { "Helmat": 1312, "FaceMask": 0 }
     },
     {
       "id": "ls_signalman", "biome": "LastShift", "slot": "common", "when": "any",
-      "bases": ["EnemyPreset_Scav"],
+      "face": {"hair": 17, "eye": 10, "brow": 6, "bill": 24, "feather": "BA825A", "accent": "F1CB83", "beak": "815344", "head": -0.06, "billScale": 1.05, "eyeScale": 1.42},
+      "bases": ["EnemyPreset_Scav"], "weapon": 500291,
       "team": "scav", "weight": 4,
       "cn": "信号员", "en": "Signalman",
       "ability": "flag_signal", "gait": "infantry",
       "health": 1.3, "damage": 1.15, "speed": 1.05, "sight": 1.25, "gunDistance": 1.05, "scale": 0.95,
-      "outfit": { "Helmat": 104, "FaceMask": 0 }
+      "outfit": { "Helmat": 104, "FaceMask": 0 },
+      "props": [{"src": "collectible", "model": "ls_signal_flags", "at": "back", "pos": [0.1, -0.15, -0.27], "rot": [0, 0, -10], "size": 0.5}, {"model": "railway_hand_lamp", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.22}]
     },
     {
       "id": "ls_boxcar_bear", "biome": "LastShift", "slot": "common", "when": "any",
@@ -484,109 +568,132 @@
       "cn": "车皮熊", "en": "Boxcar Bear",
       "ability": "boxcar_ambush", "gait": "infantry", "affixes": ["shell"],
       "health": 1.2, "damage": 1, "speed": 1, "sight": 0.9, "gunDistance": 1, "scale": 1,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "boxcar_bear_cinder_tarp", "at": "back", "pos": [0, 0, 0.47], "rot": [-88, 0, 0], "size": 0.79}]
     },
     {
       "id": "ls_platform_haunt", "biome": "LastShift", "slot": "night", "when": "night",
+      "face": {"hair": 8, "eye": 11, "brow": 7, "bill": 23, "feather": "687985", "accent": "B5CCCF", "beak": "5B6873", "head": -0.14, "billScale": 1.15, "eyeScale": 1.58},
       "bases": ["EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "站台幽客", "en": "Platform Haunt",
       "ability": "lamp_out_blink", "gait": "infantry",
       "health": 1.4, "damage": 1.2, "speed": 1.05, "sight": 1.2, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 104, "FaceMask": 0 }
+      "outfit": { "Helmat": 104, "FaceMask": 0 },
+      "props": [{"model": "platform_dead_lamp", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.25}]
     },
     {
       "id": "ls_rain_drifter", "biome": "LastShift", "slot": "weather", "when": "any", "weather": "wet",
-      "bases": ["EnemyPreset_Scav_low"],
+      "face": {"hair": 14, "eye": 9, "brow": 5, "bill": 25, "feather": "848A78", "accent": "545B55", "beak": "C0A887", "head": 0.06, "billScale": 1.05, "eyeScale": 1.27},
+      "bases": ["EnemyPreset_Scav_Melee"], "weapon": 1074,
       "team": "scav", "weight": 4,
       "cn": "避雨流浪汉", "en": "Rain Drifter",
       "ability": "bottle_toss", "gait": "infantry",
       "health": 1.6, "damage": 1.15, "speed": 0.95, "sight": 0.9, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 59, "FaceMask": 0 }
+      "outfit": { "Helmat": 59, "FaceMask": 0 },
+      "props": [{"model": "newspaper_hat", "at": "head", "pos": [0, 0.05, 0], "size": 0.4}, {"model": "drifter_rag_poncho", "at": "chest", "pos": [0, -0.32, 0], "size": 0.6}]
     },
     {
       "id": "ls_escort_runner", "biome": "LastShift", "slot": "rare", "when": "any",
+      "face": {"hair": 16, "eye": 12, "brow": 3, "bill": 29, "feather": "B57953", "accent": "655A4A", "beak": "D2A35C", "head": -0.07, "billScale": 1.06, "eyeScale": 1.31},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "押运员", "en": "Escort Runner",
       "ability": "spike_scatter", "gait": "infantry", "affixes": ["thief"],
       "health": 1.2, "damage": 0.7, "speed": 1.4, "sight": 1.3, "gunDistance": 1, "scale": 0.9,
       "outfit": { "Helmat": 0, "FaceMask": 741 },
+      "props": [{"model": "escort_tin_safe", "at": "back", "pos": [0, -0.2, -0.28], "rot": [0, 180, 0], "size": 0.42}, {"src": "collectible", "model": "ls_escort_armband", "at": "chest", "pos": [0.25, 0.05, 0], "rot": [0, 90, 0], "size": 0.12}],
       "traits": ["flee"]
     },
     {
       "id": "ls_track_captain", "biome": "LastShift", "slot": "elite", "when": "any",
-      "bases": ["EnemyPreset_Scav"],
+      "face": {"hair": 13, "eye": 5, "brow": 9, "bill": 26, "feather": "955847", "accent": "CBC1A2", "beak": "775E52", "head": 0.15, "billScale": 1.12, "eyeScale": 1.18},
+      "bases": ["EnemyPreset_Scav"], "weapon": 500291,
       "team": "scav", "weight": 2, "exp": 2,
       "cn": "巡道队长", "en": "Track Captain",
-      "ability": "signal_flare", "gait": "infantry",
+      "ability": "signal_flare", "gait": "infantry", "affixes": ["summon"],
       "health": 2.6, "damage": 1.25, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.1,
       "outfit": { "Helmat": 42, "Armor": 33, "FaceMask": 27 },
+      "props": [{"src": "gear", "model": "500289", "at": "head", "size": 1}, {"src": "gear", "model": "500290", "at": "chest", "size": 1}, {"src": "collectible", "model": "ls_headlamp", "at": "chest", "pos": [0.27, -0.3, 0.02], "size": 0.18}],
       "pack": { "family": "ls_signalman", "min": 2, "max": 2 }
     },
     {
       "id": "tg_shell_picker", "biome": "Tidegate", "slot": "common", "when": "any",
+      "face": {"hair": 14, "eye": 10, "brow": 1, "bill": 21, "feather": "CBBBA4", "accent": "6A9893", "beak": "C49A87", "head": 0.07, "billScale": 1.09, "eyeScale": 1.41},
       "bases": ["EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "拾贝鸭", "en": "Shell Picker",
       "ability": "conch_toss", "gait": "infantry", "affixes": ["shell"],
       "health": 1.5, "damage": 1.2, "speed": 1, "sight": 1, "gunDistance": 1.05, "scale": 0.95,
-      "outfit": { "Helmat": 104, "FaceMask": 0 }
+      "outfit": { "Helmat": 1636, "FaceMask": 0 },
+      "props": [{"model": "shell_picker_creel", "at": "chest", "pos": [-0.27, -0.3, 0], "rot": [0, -90, 0], "size": 0.35}, {"model": "shell_picker_scallop", "at": "back", "pos": [0, -0.25, -0.3], "rot": [0, 180, 0], "size": 0.5}]
     },
     {
       "id": "tg_corpse_hooker", "biome": "Tidegate", "slot": "common", "when": "any",
-      "bases": ["EnemyPreset_Scav_Melee"],
+      "face": {"hair": 15, "eye": 12, "brow": 8, "bill": 1, "feather": "586D69", "accent": "9FAE92", "beak": "92756B", "head": -0.1, "billScale": 1.62, "eyeScale": 1.36},
+      "bases": ["EnemyPreset_Scav_Melee"], "weapon": 343,
       "team": "scav", "weight": 3,
       "cn": "捞尸人", "en": "Corpse Gaffer",
       "ability": "drag_hook", "gait": "blind_hearing",
       "health": 1.6, "damage": 1.3, "speed": 0.95, "sight": 0.8, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 0, "FaceMask": 0 }
+      "outfit": { "Helmat": 0, "FaceMask": 0 },
+      "props": [{"model": "corpse_hooker_rain_hood", "at": "head", "pos": [0, -0.45, -0.02], "size": 0.68}]
     },
     {
       "id": "tg_tide_hound", "biome": "Tidegate", "slot": "common", "when": "any",
+      "fur": {"colors": ["8E867A", "6A6358", "4E4840", "26231F"]},
       "bases": ["EnemyPreset_Animal_Wolf"],
       "team": "wolf", "weight": 3,
       "cn": "潮狗", "en": "Tide Hound",
       "ability": "surf_pounce", "gait": "infantry",
       "health": 1.3, "damage": 1.2, "speed": 1.05, "sight": 1, "gunDistance": 1, "scale": 0.95,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "tide_hound_seaweed_barnacles", "at": "back", "pos": [0, -0.07, -0.17], "size": 0.38}]
     },
     {
       "id": "tg_lamp_fisher", "biome": "Tidegate", "slot": "night", "when": "night",
+      "face": {"hair": 13, "eye": 9, "brow": 2, "bill": 25, "feather": "758276", "accent": "D8B774", "beak": "C39860", "head": 0.09, "billScale": 1.13, "eyeScale": 1.22},
       "bases": ["EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "提灯渔夫", "en": "Lamp Fisher",
       "ability": "fishlamp_aura", "gait": "infantry",
       "health": 1.5, "damage": 1.15, "speed": 0.95, "sight": 1.2, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 138, "FaceMask": 0 }
+      "outfit": { "Helmat": 138, "FaceMask": 0 },
+      "props": [{"src": "item", "model": "343", "at": "back", "pos": [0.05, 0, -0.3], "rot": [-110, 0, 20], "size": 1.1}, {"model": "shell_picker_creel", "at": "chest", "pos": [-0.27, -0.3, 0], "rot": [0, -90, 0], "size": 0.35}, {"model": "fisher_pole_lantern", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.25}]
     },
     {
       "id": "tg_drowned", "biome": "Tidegate", "slot": "weather", "when": "any", "weather": "wet",
+      "face": {"feather": "B9C0AE"},
       "bases": ["EnemyPreset_Zombie"],
       "team": "wolf", "weight": 4,
       "cn": "溺尸", "en": "Drowned",
       "ability": "drown_pool", "gait": "infantry",
       "health": 1.8, "damage": 1.25, "speed": 0.85, "sight": 0.8, "gunDistance": 1, "scale": 1.05,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "drowned_fishing_net", "at": "chest", "pos": [0, -0.25, 0], "size": 0.6}]
     },
     {
       "id": "tg_pearl_diver", "biome": "Tidegate", "slot": "rare", "when": "any",
+      "face": {"hair": 17, "eye": 11, "brow": 9, "bill": 21, "feather": "D6D5C5", "accent": "84B8BC", "beak": "A393AF", "head": -0.04, "billScale": 1.12, "eyeScale": 1.52},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "scav", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "采珠鸭", "en": "Pearl Diver",
       "ability": "pearl_dive", "gait": "infantry",
       "health": 1.3, "damage": 0.6, "speed": 1.45, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
-      "outfit": { "Helmat": 0, "FaceMask": 27 },
+      "outfit": { "Helmat": 0, "FaceMask": 0 },
+      "props": [{"model": "pearl_diver_net_bag", "at": "chest", "pos": [0.26, -0.3, 0.02], "rot": [0, 90, 0], "size": 0.3}, {"src": "gear", "model": "500295", "at": "head", "size": 1}],
       "traits": ["flee"]
     },
     {
       "id": "tg_sluice_boss", "biome": "Tidegate", "slot": "elite", "when": "any",
-      "bases": ["EnemyPreset_USEC_Farm"],
+      "face": {"hair": 16, "eye": 13, "brow": 4, "bill": 30, "feather": "747E69", "accent": "C7A779", "beak": "83694E", "head": 0.18, "billScale": 1.16, "eyeScale": 1.25},
+      "bases": ["EnemyPreset_USEC_Farm"], "weapon": 500297,
       "team": "scav", "weight": 2, "exp": 2,
       "cn": "闸工头", "en": "Sluice Boss",
       "ability": "sluice_call", "gait": "infantry", "affixes": ["heal"],
       "health": 2.6, "damage": 1.25, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.12,
       "outfit": { "Helmat": 1144, "Armor": 33, "FaceMask": 0 },
+      "props": [{"model": "sluice_handwheel", "at": "back", "pos": [0, -0.2, -0.25], "rot": [0, 180, 0], "size": 0.55}],
       "pack": { "family": "tg_shell_picker", "min": 2, "max": 2 }
     },
     {
@@ -609,21 +716,25 @@
     },
     {
       "id": "si_fog_wanderer", "biome": "SkyIsland", "slot": "weather", "when": "any", "weather": "wet",
+      "face": {"hair": 8, "eye": 12, "brow": 7, "bill": 24, "feather": "ABBCC6", "accent": "857EAD", "beak": "74748D", "head": -0.12, "billScale": 0.98, "eyeScale": 1.42},
       "bases": ["EnemyPreset_USEC_Ice"],
       "team": "wolf", "weight": 4,
       "cn": "雾中旅人", "en": "Fog Wanderer",
       "ability": "fog_blink", "gait": "infantry",
       "health": 1.8, "damage": 1.3, "speed": 1.05, "sight": 0.9, "gunDistance": 1, "scale": 1,
-      "outfit": { "Helmat": 0, "FaceMask": 741 }
+      "outfit": { "Helmat": 0, "FaceMask": 741, "Backpack": 38 },
+      "props": [{"src": "gear", "model": "500308", "at": "chest", "size": 1}, {"model": "kerosene_lantern", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.25}]
     },
     {
       "id": "si_dove_courier", "biome": "SkyIsland", "slot": "rare", "when": "any",
+      "face": {"hair": 9, "eye": 10, "brow": 1, "bill": 23, "feather": "F2EFE1", "accent": "A5B8C4", "beak": "CB9D91", "head": 0.04, "billScale": 0.87, "eyeScale": 1.52},
       "bases": ["EnemyPreset_Scav_low"],
       "team": "wolf", "weight": 1, "chance": 0.35, "exp": 3,
       "cn": "白羽信鸽鸭", "en": "Dove Courier",
       "ability": "dove_alarm", "gait": "infantry",
       "health": 1.5, "damage": 0.6, "speed": 1.5, "sight": 1.3, "gunDistance": 1, "scale": 0.85,
-      "outfit": { "Helmat": 0, "FaceMask": 0 },
+      "outfit": { "Helmat": 0, "FaceMask": 0, "Backpack": 36 },
+      "props": [{"model": "white_dove", "at": "chest", "pos": [0.2, 0.12, -0.02], "rot": [0, 90, 0], "size": 0.22}, {"src": "collectible", "model": "sky_pigeon_band", "at": "chest", "pos": [-0.25, 0.05, 0], "rot": [0, -90, 0], "size": 0.1}],
       "traits": ["flee"]
     },
     {
@@ -661,7 +772,7 @@
       "bases": ["EnemyPreset_Animal_Bear"],
       "team": "wolf", "weight": 1,
       "cn": "麦垛怪", "en": "Haystack Brute",
-      "ability": "straw_blaze", "body": "stack",
+      "ability": "straw_blaze", "body": "stack", "affixes": ["death_field"],
       "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.7,
       "outfit": {},
       "pack": { "family": "fm_herd_wolf", "min": 2, "max": 3 }
@@ -681,7 +792,7 @@
       "bases": ["EnemyPreset_Animal_Bear"],
       "team": "wolf", "weight": 1,
       "cn": "漂浮培养舱", "en": "Floating Vat",
-      "ability": "vat_spray", "body": "float",
+      "ability": "vat_spray", "body": "float", "affixes": ["death_field"],
       "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.4,
       "outfit": {},
       "pack": { "family": "jl_escaped_subject", "min": 2, "max": 3 }
@@ -814,7 +925,8 @@
       "cn": "咬人木箱", "en": "Biting Crate",
       "ability": "splinter_spray", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "gz_mimic_crate", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "wh_mimic", "biome": "Warehouse", "slot": "mimic", "when": "any",
@@ -823,7 +935,8 @@
       "cn": "咬人货箱", "en": "Biting Carton",
       "ability": "carton_crush", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "wh_mimic_cargo_box", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "ls_mimic", "biome": "LastShift", "slot": "mimic", "when": "any",
@@ -832,7 +945,8 @@
       "cn": "咬人行李", "en": "Biting Luggage",
       "ability": "strap_lash", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "ls_mimic_suitcase", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "fm_mimic", "biome": "Farm", "slot": "mimic", "when": "any",
@@ -841,7 +955,8 @@
       "cn": "咬人谷箱", "en": "Biting Grain Bin",
       "ability": "chaff_burst", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "fm_mimic_grain_chest", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "tg_mimic", "biome": "Tidegate", "slot": "mimic", "when": "any",
@@ -850,7 +965,8 @@
       "cn": "咬人鱼箱", "en": "Biting Fish Crate",
       "ability": "brine_slosh", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "tg_mimic_fish_crate", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "jl_mimic", "biome": "JLab", "slot": "mimic", "when": "any",
@@ -859,7 +975,8 @@
       "cn": "咬人器材箱", "en": "Biting Gear Case",
       "ability": "spark_short", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "jl_mimic_equipment_case", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "ta_mimic", "biome": "TestArea37", "slot": "mimic", "when": "any",
@@ -868,7 +985,8 @@
       "cn": "咬人补给箱", "en": "Biting Supply Crate",
       "ability": "frost_seal", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "ta_mimic_supply_crate", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "sz_mimic", "biome": "StormZone", "slot": "mimic", "when": "any",
@@ -877,7 +995,8 @@
       "cn": "咬人电箱", "en": "Biting Fuse Box",
       "ability": "breaker_arc", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "sz_mimic_electric_box", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "si_mimic", "biome": "SkyIsland", "slot": "mimic", "when": "any",
@@ -886,7 +1005,8 @@
       "cn": "咬人云箱", "en": "Biting Cloud Chest",
       "ability": "cloud_puff", "gait": "mimic",
       "health": 1.4, "damage": 1.1, "speed": 1.2, "sight": 1, "gunDistance": 1, "scale": 0.8,
-      "outfit": {}
+      "outfit": {},
+      "props": [{"model": "si_mimic_cloud_box", "at": "chest", "pos": [0, -0.07, 0.23], "rot": [-72, 0, 0], "size": 0.79}]
     },
     {
       "id": "all_windscar", "biome": "all", "slot": "event", "when": "any",

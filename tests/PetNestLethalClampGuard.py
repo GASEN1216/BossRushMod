@@ -146,33 +146,33 @@ def check_handler(errors):
             errors.append("[性能] Tick 无待办时必须 O(1) 早返")
         if "ReleaseStaleInvincibility()" not in body:
             errors.append("[兜底] Tick 停摆时必须能解除超时的短无敌，否则随从会永久无敌")
-        if "PetNestCompanionRuntime.NotifyDowned()" not in body:
-            errors.append("[执行] Tick 必须走统一的退场清理入口")
+        if "agent.BeginRest()" not in body:
+            errors.append("[执行] Tick 必须把被打趴的崽切到「歇着」，不得让它退场")
 
-    # 战痕上限与封顶
-    if "PetNestTuning.MaxScarsPerPet" not in code:
-        errors.append("[存档体积] 战痕必须有每崽上限")
-    if "pet.mergedOldScarCount++" not in code:
-        errors.append("[存档体积] 溢出的战痕必须合并为旧伤计数，不得静默丢弃")
-    if "PetNestTuning.ScarModifierCapFraction" not in code:
-        errors.append("[数值] 战痕减益必须有叠加封顶")
-    if "PetNestTuning.ScarModifierFraction" not in code:
-        errors.append("[数值] 战痕减益必须走常量")
+    # 2026-12-03：被打趴不退场、不留战痕、不写存档，歇满就回来
+    for forbidden in ["scars", "Commit(", "BeginTransaction", "CleanupOnce(", "NotifyDowned()"]:
+        if forbidden in code:
+            errors.append("[不会死] 被打趴的处理不得退场、留伤或写存档: " + forbidden)
+    agent = strip_cs_comments(read_petnest("PetNestCompanionAgent.cs") or "")
+    rest = re.search(r"internal void BeginRest\(\)[\s\S]{0,700}?\n        \}", agent)
+    if rest is None or "PetNestTuning.CompanionRestSeconds" not in rest.group(0):
+        errors.append("[不会死] 歇多久必须走 PetNestTuning.CompanionRestSeconds")
+    if "if (_resting && Time.time >= _restUntil) EndRest();" not in agent:
+        errors.append("[不会死] 歇满必须自己起来继续跟着打")
+    if not re.search(r"bool avoid = _resting \|\|[^;]+;\s*if \([^)]*\) SetAvoidInvincible\(avoid\);", agent):
+        errors.append("[不会死] 歇着的崽必须无敌")
 
-    # 凶手记录：只在随从在场期间订阅官方 OnHurt（全场热路径，不得常驻订阅）
+    # 主人开打判定：只在随从在场期间订阅官方 OnHurt（全场热路径，不得常驻订阅）
     if "Health.OnHurt += HandleAnyHurt;" not in code:
-        errors.append("[战痕] 缺少 Health.OnHurt 订阅（凶手来源）")
+        errors.append("[跟随] 缺少 Health.OnHurt 订阅（主人开打了没有）")
     if "Health.OnHurt -= HandleAnyHurt;" not in code:
         errors.append("[事件纪律] Health.OnHurt 订阅必须成对退订")
     if "if (_hurtSubscribed) return;" not in code:
         errors.append("[事件纪律] OnHurt 订阅必须有防重复 bool")
-    handler = re.search(
-        r"private static void HandleAnyHurt\(Health health, DamageInfo damageInfo\)[\s\S]{0,700}?\n        \}",
-        code)
-    if handler is None:
-        errors.append("[战痕] 缺少 OnHurt 回调 HandleAnyHurt")
-    elif "if (!PetNestCompanionAgent.IsCompanionHealth(health)) return;" not in handler.group(0):
-        errors.append("[性能] OnHurt 回调必须对非随从零分配早返")
+    care = strip_cs_comments(read_petnest("PetNestCompanionCare.cs") or "")
+    hurt = re.search(r"internal static void NotifyHurt\(Health victim, DamageInfo info\)\s*\{([\s\S]{0,400})", care)
+    if hurt is None or "followAgent.Behaviour != PetNestBehaviour.Follow) return;" not in hurt.group(1):
+        errors.append("[性能] OnHurt 回调对非跟随档必须第一步早返")
 
     runtime = read_petnest("PetNestCompanionRuntime.cs")
     if runtime is not None:

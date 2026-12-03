@@ -24,6 +24,7 @@ def main():
         old, new = old.replace("\n", newline), new.replace("\n", newline)
         assert source.count(old) == 1, name
         isolated = Path(tempfile.mkdtemp(prefix=name + "-", dir=output))
+        (isolated / ".bossrush-fixture-run").write_text(str(isolated.resolve()), encoding="utf-8")
         target = isolated / SOURCE
         target.parent.mkdir(parents=True)
         target.write_bytes(source.replace(old, new).encode("utf-8"))

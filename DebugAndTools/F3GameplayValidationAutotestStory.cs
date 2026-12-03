@@ -62,6 +62,7 @@ namespace BossRush
             internal float TimeScale;
             internal bool BufferCountsIncluded;
             internal bool HasBestiary;
+            internal int BestiaryBaitLimit;
             internal string BestiaryLedgerRaw, BestiarySurgeRaw;
         }
 
@@ -157,6 +158,7 @@ namespace BossRush
                 RunId = snapshot.RunId, Slot = snapshot.Slot, RawExists = snapshot.RawExists, Raw = snapshot.Raw, Money = snapshot.Money,
                 Language = snapshot.Language.ToString(), ForceNight = snapshot.ForceNight, TimeScale = snapshot.TimeScale,
                 BufferCountsIncluded = snapshot.BufferCountsIncluded,
+                BestiaryBaitLimit = snapshot.BestiaryBaitLimit,
                 HasBestiary = snapshot.HasBestiary, BestiaryLedgerRaw = snapshot.BestiaryLedgerRaw, BestiarySurgeRaw = snapshot.BestiarySurgeRaw
             };
             record.OfficialUnlocked.AddRange(snapshot.OfficialUnlocked);
@@ -174,6 +176,7 @@ namespace BossRush
                 RunId = record.RunId, Slot = record.Slot, RawExists = record.RawExists, Raw = record.Raw, Data = data,
                 Money = record.Money, ForceNight = record.ForceNight, TimeScale = record.TimeScale,
                 BufferCountsIncluded = record.BufferCountsIncluded,
+                BestiaryBaitLimit = record.BestiaryBaitLimit,
                 HasBestiary = record.HasBestiary, BestiaryLedgerRaw = record.BestiaryLedgerRaw, BestiarySurgeRaw = record.BestiarySurgeRaw
             };
             try { snapshot.Language = (SystemLanguage)Enum.Parse(typeof(SystemLanguage), string.IsNullOrEmpty(record.Language) ? "Unknown" : record.Language, false); }
@@ -621,6 +624,9 @@ namespace BossRush
                 if (snapshot.Slot != SavesSystem.CurrentSlot || SavesSystem.IsSaving ||
                     CharacterMainControl.Main == null || CharacterMainControl.Main.CharacterItem == null ||
                     PlayerStorage.Inventory == null || PlayerStorageBuffer.Instance == null) return false;
+                // 三条收尾路径共用这一处。原装备或容量还未归位时，不能按 TypeID 收物、保存主角或清快照。
+                if (_instance != null && !_instance.RestoreBestiaryTestLoans())
+                { detail = "bestiary_loans_pending_recovery"; return false; }
                 // 旧快照没有记录缓冲区基线，不能把原有待收取物误当成验收奖励删除。
                 foreach (int typeId in AutotestSnapshotItemIds(snapshot))
                 {
@@ -633,6 +639,7 @@ namespace BossRush
                     if (!snapshot.BufferCountsIncluded && buffered > 0)
                     { detail = "legacy_snapshot_buffer_baseline_missing:" + typeId; return false; }
                 }
+                if (!TryRestoreBestiaryP11Bait(snapshot, out detail)) return false;
                 detail = ReclaimAutotestItems(snapshot);
                 bool matches = true;
                 foreach (int typeId in AutotestSnapshotItemIds(snapshot))
@@ -668,21 +675,24 @@ namespace BossRush
             return keepsake ? Math.Min(before, 1) : before;
         }
 
-        private static int RemoveOwnedItems(int typeId, int count)
+        private static int RemoveOwnedItems(int typeId, int count, int? storageUnits = null)
         {
             // 纪念品在岛上由官方寄入缓冲区，先收回追加的尾部记录，保留原有记录。
-            int removed = RemoveFromBuffer(typeId, count);
+            // 已有仓库基线的用例可以限定从仓库收回的数量，保持原有仓库存量。
+            int localUnits = count - (storageUnits ?? 0);
+            int removed = RemoveFromBuffer(typeId, localUnits);
             try
             {
                 CharacterMainControl main = CharacterMainControl.Main;
-                if (removed < count && main != null && main.CharacterItem != null)
-                    removed += RemoveFromInventory(main.CharacterItem.Inventory, typeId, count - removed, 0);
+                if (removed < localUnits && main != null && main.CharacterItem != null)
+                    removed += RemoveFromInventory(main.CharacterItem.Inventory, typeId, localUnits - removed, 0);
             }
             catch (Exception e) { ModBehaviour.DevLog("[Validation] 收回背包物品失败: " + e.Message); }
             try
             {
-                if (removed < count && PlayerStorage.Inventory != null)
-                    removed += RemoveFromInventory(PlayerStorage.Inventory, typeId, count - removed, 0);
+                int fromStorage = storageUnits ?? count - removed;
+                if (fromStorage > 0 && PlayerStorage.Inventory != null)
+                    removed += RemoveFromInventory(PlayerStorage.Inventory, typeId, fromStorage, 0);
             }
             catch (Exception e) { ModBehaviour.DevLog("[Validation] 收回仓库物品失败: " + e.Message); }
             return removed;
@@ -790,8 +800,8 @@ namespace BossRush
                 _autotestRecoveryRetryAt = Time.unscaledTime + 5f;
             }
             string nextStatus = ok ? "检测到上一轮全自动验收中断，已按快照还原测试档数据" : "上一轮全自动验收的快照还原失败：" + detail;
-            if (_status != nextStatus)
-                UnityEngine.Debug.Log("[BossRushValidation] AUTOTEST_RECOVERY | " + (ok ? "PASS" : "FAIL") + " | " + detail);
+            if (!ok && _status != nextStatus)
+                UnityEngine.Debug.Log("[BossRushValidation] AUTOTEST_RECOVERY | FAIL | " + detail);
             _status = nextStatus;
         }
 
@@ -826,8 +836,7 @@ namespace BossRush
                     string bestiary;
                     if (!RestoreBestiaryAutotestSave(snapshot, out bestiary)) { detail = bestiary; return false; }
                     if (!ClearAutotestSnapshotKey()) { detail = "snapshot_clear_failed"; return false; }
-                    detail = "recovered_run=" + snapshot.RunId + "," + restore + ",items=" + items + "," + bestiary;
-                    return true;
+                    detail = "recovered_run=" + snapshot.RunId + ",slot=" + snapshot.Slot + "," + restore + ",items=" + items + "," + bestiary;
                 }
                 finally { _autotestRecovering = false; }
             }
@@ -836,6 +845,9 @@ namespace BossRush
                 detail = "recovery_threw:" + e.GetType().Name + ":" + e.Message;
                 return false;
             }
+            // 空闲重查和开跑前恢复共用这条回执。快照已经核对并清除，同一次恢复只记录一次。
+            UnityEngine.Debug.Log("[BossRushValidation] AUTOTEST_RECOVERY | PASS | " + detail);
+            return true;
         }
 
         #endregion

@@ -88,7 +88,7 @@ namespace BossRush
         public Color GetZombieModeHudSafeZoneColor(int runId)
         {
             ZombieModeRuntimeModule module = zombieModeRuntimeModule;
-            return module != null ? module.GetZombieModeHudSafeZoneColor(runId) : BossRushUIColors.TextSecondary;
+            return module != null ? module.GetZombieModeHudSafeZoneColor(runId) : BossRushHudColors.TextSecondary;
         }
 
         internal bool SetZombieModeHudVisibilityForRuntimeModule(ZombieModeHudController controller, bool hidden)

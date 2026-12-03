@@ -259,14 +259,8 @@ namespace BossRush
                 return false;
             }
 
-            int maxQuality = Mathf.Min(entry.GrantMaxQuality, runState.GuaranteedMerchantPurchaseMinQuality);
-            maxQuality = Mathf.Max(maxQuality, runState.GuaranteedMerchantPurchaseMinQuality);
-            int minQuality = Mathf.Max(entry.GrantMinQuality, 1);
-            if (maxQuality < minQuality)
-            {
-                return false;
-            }
-
+            int minQuality = Mathf.Max(entry.GrantMinQuality, runState.GuaranteedMerchantPurchaseMinQuality);
+            int maxQuality = Mathf.Max(entry.GrantMaxQuality, runState.GuaranteedMerchantPurchaseMinQuality);
             int[] poolIds = GetZombieModeMerchantModeECategoryPoolIds(entry);
             for (int quality = maxQuality; quality >= minQuality; quality--)
             {
@@ -496,44 +490,24 @@ namespace BossRush
                 return false;
             }
 
-            try
+            CharacterMainControl player = CharacterMainControl.Main;
+            var pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+            bool delivered = SkyIslandInventoryTransaction.TryDeliver(item, pack, remaining =>
             {
-                bool sent = false;
-                try
+                if (pack != null)
                 {
-                    sent = ItemUtilities.SendToPlayerCharacterInventory(item, false);
+                    try { pack.AddItem(remaining); }
+                    catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] 入包通知异常: " + logContext + ", " + e.Message); }
+                    if (remaining.InInventory == pack) return true;
                 }
-                catch (System.Exception e)
-                {
-                    ModBehaviour.DevLog("[ZombieMode] SendToPlayerCharacterInventory 失败: " + e.Message);
-                }
-
-                if (sent)
-                {
-                    return true;
-                }
-
-                CharacterMainControl player = CharacterMainControl.Main;
                 Vector3 dropPosition = player != null
                     ? player.transform.position + Vector3.up * 0.3f
                     : (runState.ActiveSafeZoneActive ? runState.ActiveSafeZoneCenter + Vector3.up * 0.3f : Vector3.up * 0.3f);
-                item.Drop(dropPosition, true, UnityEngine.Random.insideUnitSphere.normalized, 20f);
-                return true;
-            }
-            catch (System.Exception e)
-            {
-                ModBehaviour.DevLog("[ZombieMode] reward item deliver failed: " + logContext + ", " + e.Message);
-                try
-                {
-                    item.DestroyTree();
-                }
-                catch (System.Exception destroyEx)
-                {
-                    ModBehaviour.DevLog("[ZombieMode] reward item DestroyTree 失败: " + destroyEx.Message);
-                }
-
-                return false;
-            }
+                remaining.Drop(dropPosition, true, UnityEngine.Random.insideUnitSphere.normalized, 20f);
+                return remaining.ActiveAgent != null;
+            });
+            if (!delivered) SkyIslandInventoryTransaction.DestroyUnowned(item);
+            return delivered;
         }
 
         private void GrantZombieModeFallbackPurificationReward(string reason, int points)

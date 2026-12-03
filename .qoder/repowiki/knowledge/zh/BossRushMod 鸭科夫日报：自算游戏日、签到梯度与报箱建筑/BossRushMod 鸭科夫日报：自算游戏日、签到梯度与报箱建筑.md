@@ -265,6 +265,8 @@ Dev F3 在专用测试档真实执行签到、跨日、物理保存、清缓存�
 
 ## 2026-11-25 古宣水墨邸报 UI 重构（COMPAT）
 
+> 2026-12-03 起版面换成亮纸配色（深墨底板、木轴与横笔标题底衬去掉），坐标表、图标与签到逻辑不变，见「UI 系统集成」附录六。
+
 为消除浅色烤图报纸与全项目水墨主题的混搭，`DailyReportUI.cs` 与 `DailyReportUI_Dashboard.cs` 全面重制为深墨古宣邸报：沿用 `DailyReportLayoutTable` 与 `DailyReportBackground` 运行时图标/吉祥物坐标，运行时以 `BossRushInkSkin.ApplyInkPanel` 绘制外盘与四张墨纸卡、双端卷轴杆装饰、古宣标题「邸报」朱砂印、暗朱铜横向毛笔标题底衬、墨金描边签到格与朱砂主操作按钮；签到成功播放「阅」字印章落地与金墨波纹（`PlaySignedStamp`）。所有状态机、存档、悬赏、里程碑欠奖、滚轮/ESC/三档字号规范不变，`DailyReportArtPropertyTest` 原有资产契约保持完整，`DailyReportPresentationGuard` 同步更新水墨对比度与构造校验。
 
 ## 2026-11-29 漏签自动代签（COMPAT，L1/L2，未实机）

@@ -45,8 +45,8 @@ namespace BossRush
         /// <summary>剩余多少秒起计时转金色（阶段即将切换、压力要升级）。</summary>
         private const int TimerWarnSeconds = 10;
 
-        private static readonly string WarningTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText) + ">";
-        private static readonly string DangerTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText) + ">";
+        private static readonly string WarningTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText) + ">";
+        private static readonly string DangerTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText) + ">";
 
         private static Canvas _canvas;
         private static TextMeshProUGUI _phaseText;
@@ -140,11 +140,11 @@ namespace BossRush
                 if (_fireLabel != null)
                 {
                     _fireLabel.text = overload ? L10n.T("命火过载", "Overload") : L10n.T("命火", "Bloodfire");
-                    _fireLabel.color = overload ? BossRushUIColors.DangerText : BossRushUIColors.TextSecondary;
+                    _fireLabel.color = overload ? BossRushHudColors.DangerText : BossRushHudColors.TextSecondary;
                 }
                 if (_barFillImage != null)
                 {
-                    _barFillImage.color = overload ? BossRushUIColors.DangerText : BossRushUIColors.WarningText;
+                    _barFillImage.color = overload ? BossRushHudColors.DangerText : BossRushHudColors.WarningText;
                 }
             }
             if (fire != _shownFire && _fireValue != null)
@@ -188,10 +188,10 @@ namespace BossRush
                 // 这里按 Unity 判空重建。
                 _canvas = BossRushUI.CreateCanvasRoot(RootName, BossRushUILayers.Hud, false);
 
-                Color surface = BossRushUIColors.Surface;
+                Color surface = BossRushHudColors.Surface;
                 surface.a = 0.85f;
                 GameObject card = BossRushUI.CreateCard("ModeF_StatusCard", _canvas.transform, Vector2.zero,
-                    new Vector2(CardWidth, CardHeight), surface, BossRushUIColors.DangerText, true);
+                    new Vector2(CardWidth, CardHeight), surface, BossRushHudColors.DangerText, true);
                 RectTransform cardRect = card.GetComponent<RectTransform>();
                 cardRect.anchorMin = cardRect.anchorMax = cardRect.pivot = new Vector2(0f, 1f);
                 cardRect.anchoredPosition = new Vector2(CardLeft, -CardTop);
@@ -199,13 +199,13 @@ namespace BossRush
 
                 float inner = CardWidth - PadLeft - PadRight;
                 _phaseText = CreateLine("Phase", card.transform, 18f, TextAlignmentOptions.MidlineLeft,
-                    BossRushUIColors.WarningText, PadLeft, 10f, inner - 110f, 30f, false);
+                    BossRushHudColors.WarningText, PadLeft, 10f, inner - 110f, 30f, false);
                 _timerText = CreateLine("Timer", card.transform, 24f, TextAlignmentOptions.MidlineRight,
-                    BossRushUIColors.TextPrimary, CardWidth - PadRight, 6f, 120f, 39f, true);
+                    BossRushHudColors.TextPrimary, CardWidth - PadRight, 6f, 120f, 39f, true);
                 _fireLabel = CreateLine("FireLabel", card.transform, 13f, TextAlignmentOptions.MidlineLeft,
-                    BossRushUIColors.TextSecondary, PadLeft, 49f, inner * 0.5f, 23f, false);
+                    BossRushHudColors.TextSecondary, PadLeft, 49f, inner * 0.5f, 23f, false);
                 _fireValue = CreateLine("FireValue", card.transform, 13f, TextAlignmentOptions.MidlineRight,
-                    BossRushUIColors.TextPrimary, CardWidth - PadRight, 49f, inner * 0.5f, 23f, true);
+                    BossRushHudColors.TextPrimary, CardWidth - PadRight, 49f, inner * 0.5f, 23f, true);
 
                 // 进度条：墨槽 + 水墨笔触填充，填充长度由 anchorMax.x 驱动
                 GameObject track = ZombieModeUIHelper.CreateRect("FireTrack", card.transform,
@@ -220,7 +220,7 @@ namespace BossRush
                 _barFill.offsetMax = Vector2.zero;
                 _barFillImage = fill.AddComponent<Image>();
                 BossRushInkWidgets.StyleInkBarPair(
-                    trackImage, _barFillImage, BossRushUIColors.Divider, BossRushUIColors.WarningText);
+                    trackImage, _barFillImage, BossRushHudColors.Divider, BossRushHudColors.WarningText);
                 fill.SetActive(false);
                 _barShown = 0f;
                 _barTarget = 0f;

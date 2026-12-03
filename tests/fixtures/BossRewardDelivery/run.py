@@ -40,7 +40,12 @@ def main():
     extracted.write_text('using System; using System.Collections; using ItemStatsSystem; '
                          'namespace BossRush { internal sealed partial class WavesArenaRuntimeModule {\n' + methods + '\n} }',
                          encoding='utf-8')
-    sources = [ROOT / 'Utilities/InteractableLootboxInventoryHelper.cs',
+    bestiary = (ROOT / 'Integration/Bestiary/BestiaryDrops.cs').read_text(encoding='utf-8-sig')
+    bestiary_stack = OUT / 'BestiaryStack.cs'
+    bestiary_stack.write_text(
+        'using System; using UnityEngine; using Duckov.Utilities; using ItemStatsSystem; namespace BossRush { internal static class BestiaryDrops {\n'
+        + member(bestiary, 'internal static int DropStack(') + '\n} }', encoding='utf-8')
+    sources = [ROOT / 'Utilities/InteractableLootboxInventoryHelper.cs', bestiary_stack,
                ROOT / 'Integration/BackMountain/BackMountainSeedDrops.cs',
                materialize_host(ROOT, OUT / "SeedHost.cs", "BackMountainSeedDropsHostBridge", "using ItemStatsSystem;"),
                HERE / 'Program.cs', HERE / 'Stubs.cs', extracted]

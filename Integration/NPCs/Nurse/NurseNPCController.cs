@@ -590,6 +590,12 @@ namespace BossRush
             return "NurseNPCController.TriggerStoryDialogue.MarkStoryTriggered_" + storyLevel;
         }
 
+        internal void RetrySeenStoryRewards()
+        {
+            if (AffinityManager.HasTriggeredStory(NurseAffinityConfig.NPC_ID, 3)) TryGrantStoryReward(3);
+            if (AffinityManager.HasTriggeredStory(NurseAffinityConfig.NPC_ID, 8)) TryGrantStoryReward(8);
+        }
+
         private void TryGrantStoryReward(int storyLevel)
         {
             string rewardKey = null;
@@ -633,16 +639,23 @@ namespace BossRush
             }
         }
 
+        private bool rewardDeliveryInProgress;
+
         public bool TryGiveRewardItem(int typeId, int stackCount, string successBanner = null, string fullInventoryBanner = null)
         {
+            if (rewardDeliveryInProgress) return false;
+            rewardDeliveryInProgress = true;
+            Item rewardItem = null;
+            bool delivered = false;
             try
             {
                 EnsureRewardItemLoaded(typeId);
+                if (ItemAssetsCollection.GetPrefab(typeId) == null) return false;
 
-                Item rewardItem = ItemAssetsCollection.InstantiateSync(typeId);
-                if (rewardItem == null)
+                rewardItem = ItemAssetsCollection.InstantiateSync(typeId);
+                if (rewardItem == null || rewardItem.TypeID != typeId || BossRushEquipmentRescue.IsFallbackShell(rewardItem))
                 {
-                    ModBehaviour.DevLog("[NurseNPC] [WARNING] Reward item instantiate returned null: typeId=" + typeId);
+                    ModBehaviour.DevLog("[NurseNPC] [WARNING] Invalid reward instance: typeId=" + typeId);
                     return false;
                 }
 
@@ -653,24 +666,31 @@ namespace BossRush
                 }
 
                 CharacterMainControl player = CharacterMainControl.Main;
-                if (player != null && player.CharacterItem != null && player.CharacterItem.Inventory != null)
+                var pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+                bool dropped = false;
+                delivered = SkyIslandInventoryTransaction.TryDeliver(rewardItem, pack, remaining =>
                 {
-                    bool added = player.CharacterItem.Inventory.AddAndMerge(rewardItem, 0);
-                    if (added)
+                    if (pack != null)
                     {
-                        ShowRewardBanner(successBanner);
-                        return true;
+                        try { pack.AddItem(remaining); }
+                        catch (Exception e) { ModBehaviour.DevLog("[NurseNPC] 入包通知异常: " + e.Message); }
+                        if (remaining.InInventory == pack) return true;
                     }
-
-                    return DropRewardItemAtNpc(rewardItem, fullInventoryBanner);
-                }
-
-                return DropRewardItemAtNpc(rewardItem, fullInventoryBanner);
+                    dropped = DropRewardItemAtNpc(remaining, fullInventoryBanner);
+                    return dropped;
+                });
+                if (delivered && !dropped) ShowRewardBanner(successBanner);
+                return delivered;
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[NurseNPC] [ERROR] Failed to grant story reward: " + e.Message);
                 return false;
+            }
+            finally
+            {
+                try { if (!delivered) SkyIslandInventoryTransaction.DestroyUnowned(rewardItem); }
+                finally { rewardDeliveryInProgress = false; }
             }
         }
 
@@ -721,12 +741,14 @@ namespace BossRush
             }
 
             Vector3 dropPosition = selfTransform.position + Vector3.up * 0.15f;
-            rewardItem.Drop(dropPosition, true, dropDirection.normalized, 0f);
+            try { rewardItem.Drop(dropPosition, true, dropDirection.normalized, 0f); }
+            catch (Exception e) { ModBehaviour.DevLog("[NurseNPC] 落地通知异常: " + e.Message); }
+            if (rewardItem.ActiveAgent == null) return false;
 
             string fallbackMessage = L10n.T("背包已满，奖励已掉落在羽织脚边。", "Inventory full. The reward was dropped at Yu Zhi's feet.");
             if (string.IsNullOrEmpty(fullInventoryBanner))
             {
-                NotificationText.Push(fallbackMessage);
+                ShowRewardBanner(fallbackMessage);
             }
             else
             {

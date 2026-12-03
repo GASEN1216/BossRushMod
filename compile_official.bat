@@ -153,6 +153,8 @@ echo(Common\UI\BossRushUIAnimation.cs
 echo(Common\UI\BossRushUIFeel.cs
 echo(Common\UI\BossRushInkSkin.cs
 echo(Common\UI\BossRushInkTheme.cs
+echo(Common\UI\BossRushPaperSheet.cs
+echo(Common\UI\BossRushHudColors.cs
 echo(Common\UI\BossRushInkWidgets.cs
 echo(Common\UI\BossRushLocalPrefs.cs
 echo(Common\UI\BossRushUIFoundation.cs
@@ -415,6 +417,7 @@ echo(DebugAndTools\BestiaryTestBenchEyes.cs
 echo(DebugAndTools\BestiaryTestBenchCases.cs
 echo(DebugAndTools\BestiaryTestBenchTravel.cs
 echo(DebugAndTools\BestiaryTestBenchSegments.cs
+echo(DebugAndTools\BestiaryShowcase.cs
 echo(DebugAndTools\F3DebugCheatMenuPlayerStats.cs
 echo(DebugAndTools\F3DebugCheatMenuActions.cs
 echo(DebugAndTools\F3GameplayValidationRunner.cs
@@ -452,6 +455,7 @@ echo(DebugAndTools\F3GameplayValidationSkyIslandRuntimeCases.cs
 echo(DebugAndTools\F3GameplayValidationSkyIslandDrill.cs
 echo(DebugAndTools\F3GameplayValidationTidegateDrill.cs
 echo(DebugAndTools\F3BaseLootboxProbe.cs
+echo(DebugAndTools\F3SceneTransitionHealthBarPatch.cs
 echo(DebugAndTools\F3TidegateAiProbe.cs
 echo(DebugAndTools\F3GameplayValidationTidegateDrillCases.cs
 echo(DebugAndTools\F3GameplayValidationTidegateDrillKeyLead.cs
@@ -470,6 +474,9 @@ echo(DebugAndTools\F3GameplayValidationAutotestStory.cs
 echo(DebugAndTools\F3GameplayValidationAutotestReport.cs
 echo(DebugAndTools\F3GameplayValidationAutotestBestiary.cs
 echo(DebugAndTools\F3GameplayValidationAutotestBestiaryTargets.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryField.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryOfficials.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryMovingActor.cs
 echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP2.cs
 echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP5.cs
 echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP3.cs
@@ -630,6 +637,7 @@ echo(Utilities\RaidScenes\ModRaidSceneBridge.cs
 echo(Config\Config.cs
 echo(Config\BossPoolFactorJson.cs
 echo(Config\ConfigModeG.cs
+echo(Config\BestiaryDensityConfig.cs
 echo(Config\NPCSpawnConfig.cs
 echo(Config\LootBlacklistRegistry.cs
 echo(Config\LootExcludeTagPolicy.cs
@@ -915,6 +923,8 @@ echo(ZombieMode\ZombieModePollution_RuntimeComponents.cs
 echo(ZombieMode\ZombieModeBossController.cs
 echo(ZombieMode\ZombieModeDamageRuntime.cs
 echo(ZombieMode\ZombieModeBossVisuals.cs
+echo(ZombieMode\ZombieModeBossGear.cs
+echo(ZombieMode\ZombieModeBossZoneArt.cs
 echo(ZombieMode\ZombieModePlayerSlowRuntime.cs
 echo(ZombieMode\ZombieModeSpawner.cs
 echo(ZombieMode\ZombieModeRuntimeModule_WaveController.cs
@@ -1415,12 +1425,20 @@ echo(PetNest\PetNestHatchService.cs
 echo(PetNest\PetNestModeGate.cs
 echo(PetNest\PetNestCompanionRuntime.cs
 echo(PetNest\PetNestBackpack.cs
+echo(PetNest\PetNestBody.cs
+echo(PetNest\PetNestBond.cs
+echo(PetNest\PetNestEmote.cs
+echo(PetNest\PetNestLife.cs
+echo(PetNest\PetNestDen.cs
+echo(PetNest\PetNestDenCub.cs
+echo(PetNest\PetNestDenScenes.cs
 echo(PetNest\PetNestBackpackSnapshot.cs
 echo(PetNest\PetNestBackpackRestoration.cs
 echo(PetNest\PetNestDeathSuppressionRegistry.cs
 echo(PetNest\PetNestDownedHandler.cs
 echo(PetNest\PetNestExpeditionService.cs
 echo(PetNest\PetNestExpeditionSlots.cs
+echo(PetNest\PetNestLostCubs.cs
 echo(PetNest\PetNestUIBridge.cs
 echo(PetNest\PetNestInteractable.cs
 echo(PetNest\PetNestBuilder.cs
@@ -1430,6 +1448,10 @@ echo(PetNest\PetNestUIPages.cs
 echo(PetNest\PetNestUINestPage.cs
 echo(PetNest\PetNestUI.cs
 echo(PetNest\PetNestUILayout.cs
+echo(PetNest\PetNestPartnerGraphics.cs
+echo(PetNest\PetNestUIPartnerPage.cs
+echo(PetNest\PetNestUIPartnerSheet.cs
+echo(PetNest\PetNestTabEntry.cs
 echo(PetNest\PetNestUISoulFeed.cs
 echo(PetNest\PetNestUIMotion.cs
 echo(PetNest\PetNestUIMotionParts.cs
@@ -1601,6 +1623,8 @@ echo(Integration\Collectibles\CollectiblesRuntimeModule.cs
 echo(Localization\CollectiblesLocalization.cs
 echo(Bestiary\BestiaryCatalog.cs
 echo(Bestiary\BestiaryCatalogBuiltIn.cs
+echo(Bestiary\BestiaryCatalogProps.cs
+echo(Bestiary\BestiaryWeaponRules.cs
 echo(Bestiary\BestiaryRules.cs
 echo(Bestiary\BestiaryEcologyRules.cs
 echo(Bestiary\BestiaryAbilityRules.cs
@@ -1610,6 +1634,7 @@ echo(Bestiary\BestiaryMember.cs
 echo(Bestiary\BestiaryRoster.cs
 echo(Bestiary\Save\BestiarySaveData.cs
 echo(Bestiary\BestiaryActors.cs
+echo(Bestiary\BestiaryAppearance.cs
 echo(Bestiary\BestiaryNews.cs
 echo(Bestiary\BestiaryRaid.cs
 echo(Bestiary\BestiaryEcology.cs
@@ -1636,6 +1661,7 @@ echo(Bestiary\Lair\BestiaryLairRules.cs
 echo(Bestiary\Lair\BestiaryLairs.cs
 echo(Bestiary\Body\BestiaryBodyGaits.cs
 echo(Bestiary\Body\BestiaryBodyAssets.cs
+echo(Bestiary\Body\BestiaryProps.cs
 echo(Bestiary\Body\BestiaryBody.cs
 echo(Bestiary\BestiarySpawnerPatches.cs
 echo(Bestiary\BestiaryRuntimeModule.cs
@@ -1646,6 +1672,7 @@ echo(Bestiary\Mechanics\BestiaryEcologyMechanics.cs
 echo(Bestiary\Mechanics\BestiaryEcologyMechanicEffects.cs
 echo(Bestiary\Mechanics\BestiaryRaidBrood.cs
 echo(Bestiary\Mechanics\BestiaryRaidMimic.cs
+echo(Bestiary\BestiaryRaidDevTrial.cs
 echo(Bestiary\Mechanics\BestiaryLostItems.cs
 echo(Bestiary\Mechanics\BestiaryMimics.cs
 echo(Bestiary\Mechanics\BestiaryMounts.cs
@@ -1653,6 +1680,7 @@ echo(Bestiary\Mechanics\BestiarySealingTapeUsage.cs
 echo(Integration\Bestiary\BestiaryItemCatalog.cs
 echo(Integration\Bestiary\BestiaryItemCatalogText.cs
 echo(Integration\Bestiary\BestiaryItems.cs
+echo(Integration\Bestiary\BestiarySlingshot.cs
 echo(Integration\Bestiary\BestiaryItemFacts.cs
 echo(Integration\Bestiary\BestiaryDropRules.cs
 echo(Integration\Bestiary\BestiaryDrops.cs
@@ -1702,6 +1730,7 @@ echo(Bestiary\Consumables\BestiaryConsumableRules.cs
 echo(Bestiary\Consumables\BestiaryRaidConsumables.cs
 echo(Bestiary\Consumables\BestiaryEcologyWards.cs
 echo(Bestiary\Consumables\BestiaryConsumables.cs
+echo(Bestiary\Consumables\BestiaryDeployableProp.cs
 echo(Bestiary\Consumables\BestiaryConsumableUsage.cs
 echo(Bestiary\StormSurge\BestiaryRaidWindscar.cs
 echo(Bestiary\Fx\BestiaryFxSurgeSky.cs
@@ -1717,6 +1746,7 @@ echo(Bestiary\Fx\BestiaryFxPhaseVeil.cs
 echo(Bestiary\Fx\BestiaryFxAffixShots.cs
 echo(Bestiary\Fx\BestiaryFxFuseSwell.cs
 echo(Bestiary\Fx\BestiaryFxShellGlow.cs
+echo(Bestiary\Fx\BestiaryFxSignature.cs
 echo(Bestiary\Fx\BestiaryFxEggPulse.cs
 echo(Bestiary\Fx\BestiaryFxThiefBundle.cs
 echo(Bestiary\Fx\BestiaryFxB2Counts.cs
@@ -1744,11 +1774,19 @@ if %BUILD_EXIT_CODE% EQU 0 (
     echo.
     echo Output: %OUTPUT_DIR%\%MOD_NAME%.dll
 
+    if defined BOSSRUSH_COMPILE_ONLY goto :build_finished
     REM Auto deploy to the game mod load path
     copy /Y "%OUTPUT_DIR%\%MOD_NAME%.dll" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\%MOD_NAME%.dll" >nul 2>nul
     if errorlevel 1 (
-        echo WARNING: Auto deploy failed. Please copy DLL manually.
+        echo ERROR: DLL deployment failed.
+        set "BUILD_EXIT_CODE=1"
     ) else (
+        fc /b "%OUTPUT_DIR%\%MOD_NAME%.dll" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\%MOD_NAME%.dll" >nul
+        if errorlevel 1 (
+            echo ERROR: Deployed DLL differs from build output.
+            set "BUILD_EXIT_CODE=1"
+            goto :build_finished
+        )
         echo Deployed to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\%MOD_NAME%.dll
         REM Optional developer arena prototype bundle
         if exist "Assets\arenas\sky_island_raid" (
@@ -1851,6 +1889,16 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo WARNING: collectible model deploy failed.
             ) else (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
+            )
+        )
+        REM Zombie boss gear (.brcm) is read on demand by ZombieModeBossGear from <modDir>\Assets\ZombieMode\BossGear.
+        if exist "Assets\ZombieMode\BossGear\*.brcm" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ZombieMode\BossGear" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ZombieMode\BossGear"
+            xcopy /Y /I "Assets\ZombieMode\BossGear\*.brcm" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ZombieMode\BossGear\" >nul
+            if errorlevel 1 (
+                echo WARNING: zombie boss gear deploy failed.
+            ) else (
+                echo Deployed zombie boss gear to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ZombieMode\BossGear
             )
         )
         REM Body meshes have a numbered inventory per family. Require matching source and destination hashes.
@@ -2099,6 +2147,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
     echo Check errors above.
 )
 
+:build_finished
 if not defined BOSSRUSH_NO_PAUSE pause
 exit /b %BUILD_EXIT_CODE%
 

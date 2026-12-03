@@ -56,6 +56,16 @@ IDENTIFIERS = (
     # 2026-12-01 百兽志全自动验收（DebugAndTools/F3GameplayValidationAutotestBestiary.cs）。
     "TryStartBestiaryAutotest",
     "BestiaryAutotest.json",
+    "BestiaryArmRecall",
+    "F3SceneTransitionHealthBarPatch",
+    "BestiaryNameplate",
+    "BestiaryFrameActor",
+    "BestiaryVisibleStrike",
+    "BestiaryPrepareHabit",
+    "DevCalledToPlayer",
+    "BestiaryOfficialNeighbors",
+    "BestiarySpawnFrames",
+    "DevRecalledForDistance",
     # 2026-12-01 百兽志 P3 物品的全自动用例（DebugAndTools/F3GameplayValidationAutotestBestiaryP3.cs）。
     "BestiaryP3Items",
     "BestiaryP3Drop",
@@ -118,7 +128,7 @@ IDENTIFIERS = (
     "DevPresentNow",
     "DevBodyOf",
     # 2026-12-01 百兽志 Z 收尾：日报头条与 NPC 见闻（DebugAndTools/F3GameplayValidationAutotestBestiaryZ.cs）。
-    "BestiaryZAssertNews",
+    "BestiaryZSummary",
     # 2026-12-01 百兽志特效复审 FX-A：通用特效换手绘图（DebugAndTools/F3GameplayValidationAutotestBestiaryFxA.cs）。
     "BestiaryFxAAssertFx",
     # 2026-12-01 百兽志 PC3 群系武器与两件套（DebugAndTools/F3GameplayValidationAutotestBestiaryPC3.cs、BestiaryWeaponTraits 的 Dev 区块）。

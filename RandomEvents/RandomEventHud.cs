@@ -11,7 +11,7 @@
 //     本文件**不得**自己 AddComponent<CanvasScaler>，也不得手写缩放模式参数。
 //   - sortingOrder 复用 BossRushUILayers.HudOverlay 常量，禁止魔法数字，
 //     也禁止在共享 UI 库里新增本系统专属层级（那不是本任务的文件）。
-//   - 颜色只用 BossRushUIColors 设计 token；文本一律走 TMP 与共享字体解析器，
+//   - 颜色只用 BossRushHudColors 设计 token；文本一律走 TMP 与共享字体解析器，
 //     禁止 legacy 文本组件、禁止内置英文字体（渲染不了中文）。
 //   - 全部 Graphic 的 raycastTarget 置 false：HUD 必须让点击穿透。
 //
@@ -156,7 +156,7 @@ namespace BossRush
                 if (warning != _shownWarning)
                 {
                     _shownWarning = warning;
-                    Color tint = warning ? BossRushUIColors.WarningText : BossRushUIColors.Accent;
+                    Color tint = warning ? BossRushHudColors.WarningText : BossRushHudColors.Accent;
                     if (_timerText != null) _timerText.color = tint;
                     if (_progressFill != null) _progressFill.color = tint;
                 }
@@ -314,8 +314,8 @@ namespace BossRush
                     _canvas.transform,
                     Vector2.zero,
                     new Vector2(RandomEventsTuning.HudBadgeWidth, RandomEventsTuning.HudBadgeHeight),
-                    BossRushUIColors.SurfaceRaised,
-                    BossRushUIColors.Accent,
+                    BossRushHudColors.SurfaceRaised,
+                    BossRushHudColors.Accent,
                     true);
                 if (_badge == null)
                 {
@@ -378,7 +378,7 @@ namespace BossRush
                     new Vector2(textLeft + textWidth * 0.5f, 2f),
                     new Vector2(textWidth, RandomEventsTuning.HudBadgeHeight - 16f),
                     TextAlignmentOptions.Left,
-                    BossRushUIColors.TextPrimary);
+                    BossRushHudColors.TextPrimary);
                 if (_nameText != null)
                 {
                     _nameText.raycastTarget = false;
@@ -394,7 +394,7 @@ namespace BossRush
                     new Vector2(-32f, 2f),
                     new Vector2(56f, RandomEventsTuning.HudBadgeHeight - 16f),
                     TextAlignmentOptions.Right,
-                    BossRushUIColors.Accent);
+                    BossRushHudColors.Accent);
                 if (_timerText != null)
                 {
                     _timerText.raycastTarget = false;
@@ -414,7 +414,7 @@ namespace BossRush
                 trackImage.sprite = BossRushInkSkin.GetSurfaceSprite();
                 trackImage.type = Image.Type.Sliced;
                 trackImage.pixelsPerUnitMultiplier = 3f;
-                trackImage.color = BossRushUIColors.Divider;
+                trackImage.color = BossRushHudColors.Divider;
                 trackImage.raycastTarget = false;
 
                 GameObject fillObj = ZombieModeUIHelper.CreateRect(
@@ -432,7 +432,7 @@ namespace BossRush
                 _progressFill.fillMethod = Image.FillMethod.Horizontal;
                 _progressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
                 _progressFill.fillAmount = 1f;
-                _progressFill.color = BossRushUIColors.Accent;
+                _progressFill.color = BossRushHudColors.Accent;
                 _progressFill.raycastTarget = false;
 
                 _shownId = RandomEventId.None;

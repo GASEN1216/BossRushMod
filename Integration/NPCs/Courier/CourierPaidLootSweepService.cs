@@ -44,8 +44,8 @@ namespace BossRush
         private static int serviceGeneration = 0;
 
         // 富文本颜色走共享 token 的十六进制（审美审查 UA-31）。
-        private static readonly string SweepHighlightHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText);
-        private static readonly string SweepSuccessHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
+        private static readonly string SweepHighlightHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText);
+        private static readonly string SweepSuccessHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText);
 
         private sealed class PaidSweepBoxPlan
         {

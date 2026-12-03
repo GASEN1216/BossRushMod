@@ -56,6 +56,7 @@ def main():
     source = PRODUCTION.read_text(encoding="utf-8")
     for name, mutations, expected_failure in probes:
         copy_root = Path(tempfile.mkdtemp(prefix=name + "-", dir=OUT))
+        (copy_root / ".bossrush-fixture-run").write_text(str(copy_root.resolve()), encoding="utf-8")
         copied_production = copy_root / PRODUCTION.relative_to(ROOT)
         copied_fixture = copy_root / HERE.relative_to(ROOT)
         copied_production.parent.mkdir(parents=True)

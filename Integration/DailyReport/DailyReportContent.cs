@@ -121,6 +121,26 @@ namespace BossRush
             }
         }
 
+#if BOSSRUSH_DEV
+        /// <summary>按实际翻转日预览对应的一期。当天未结算时，只读取今天的统计作为下一期素材。</summary>
+        internal static DailyReportIssue DevBuildHeadlinePreview(int issueNumber)
+        {
+            DailyReportData data = DailyReportService.Data;
+            if (data == null || issueNumber <= 1) return null;
+
+            DailyReportStats reported;
+            if (issueNumber == data.DayIndex && data.HasYesterday) reported = data.Yesterday;
+            else if (issueNumber - 1 == data.DayIndex) reported = data.Today;
+            else return null;
+
+            // 新档的预览也不冻结悬赏种子。选中哪份备用稿不影响头条是否报道岚潮。
+            long seed = data.BountySeed == 0L ? 1L : data.BountySeed;
+            var issue = new DailyReportIssue { IssueNumber = issueNumber, HasYesterday = true };
+            BuildHeadline(issue, reported ?? new DailyReportStats(), seed, issueNumber - 1, true);
+            return issue;
+        }
+#endif
+
         private static DailyReportIssue BuildEmptyIssue(DailyReportIssue issue)
         {
             if (issue.StatLines == null) issue.StatLines = new List<string>();
@@ -159,11 +179,13 @@ namespace BossRush
                 issue.Headline = surgePick == 0
                     ? L10n.T("风暴区的云漫出来了", "Storm Zone Clouds Spill Over")
                     : L10n.T("天边那团云，不走了", "The Cloud on the Horizon Isn't Leaving");
-                issue.HeadlineBody = surgePick == 0
-                    ? L10n.T("昨夜起各处都听得见闷雷。拾荒的说，野外的兽群毛色发暗，身上闪着金光。",
-                        "Distant thunder has rolled over every district since last night. Scavengers say the wild packs have gone dark, with gold sparks on their hides.")
+                string surgeNews = surgePick == 0
+                    ? L10n.T("昨夜各处都听得见闷雷，野外的兽群毛色发暗，身上闪着金光。",
+                        "Thunder rolled through every district last night, and wild packs now have dark coats flecked with gold.")
                     : L10n.T("气象站连夜改了三次预报，最后只写了四个字：出门带伞。",
                         "The weather station revised its forecast three times overnight, then settled on three words: bring an umbrella.");
+                issue.HeadlineBody = surgeNews + L10n.T("有拾荒者看见零号区洞口外闪着火光。",
+                    " A scavenger reported flashes of fire outside the Ground Zero cave.");
                 return;
             }
 

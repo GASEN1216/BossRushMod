@@ -141,6 +141,47 @@ namespace BossRush
             return surfaceSprite;
         }
 
+        private static Sprite paperSprite;
+
+        /// <summary>
+        /// 卡片与按钮的纸面：边缘微微起毛的一张纸，软影烤在贴图里（乘色后是同色系的暗影），所以不用画框也浮得起来。
+        /// 九宫格，border 36。深底（HUD）同样用它：影子融进底色里。
+        /// </summary>
+        internal static Sprite GetPaperSprite()
+        {
+            if (paperSprite != null) return paperSprite;
+            const int size = 160;
+            const int border = 36;
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // 纸边：四边各留出影子的位置，下边留得最多（y 向上）。
+                    float left = 6f + 2.4f * Fbm(y * 0.045f, 3.1f, Seed + 31, 3);
+                    float right = size - 1 - 6f - 2.4f * Fbm(y * 0.045f, 8.3f, Seed + 32, 3);
+                    float bottom = 10f + 2.6f * Fbm(x * 0.045f, 5.7f, Seed + 33, 3);
+                    float top = size - 1 - 3.5f - 2.4f * Fbm(x * 0.045f, 9.9f, Seed + 34, 3);
+                    float d = Mathf.Min(Mathf.Min(x - left, right - x), Mathf.Min(y - bottom, top - y));
+                    float paper = Mathf.Clamp01(d + 0.5f);
+                    // 影子：以纸块下移 4 像素为中心，向外 9 像素收净。
+                    float sx = Mathf.Max(0f, Mathf.Max(left - x, x - right));
+                    float sy = Mathf.Max(0f, Mathf.Max(bottom - 3f - y, y - (top - 3f)));
+                    float fall = Mathf.Clamp01(1f - Mathf.Sqrt(sx * sx + sy * sy) / 9f);
+                    float shadow = 0.34f * fall * fall;
+                    float alpha = paper + shadow * (1f - paper);
+                    float rim = 1f - 0.045f * Mathf.Clamp01(1f - d / 5f);   // 纸边略旧
+                    float lum = alpha > 0.001f ? (paper * rim + shadow * (1f - paper) * 0.16f) / alpha : 0f;
+                    pixels[y * size + x] = ToPixel(lum, alpha);
+                }
+            }
+            paperSprite = BuildSprite("BossRushInk_Paper", size, size, pixels, new Vector4(border, border, border, border));
+            return paperSprite;
+        }
+
+        /// <summary>面板打开时背后散开的一团云气（以前是一滴墨）。</summary>
+        internal static readonly Color BloomTint = new Color(0.930f, 0.900f, 0.840f, 1f);
+
         /// <summary>宣纸纤维：可平铺的淡纤维与纸纹，用很低的 alpha 叠在墨底上。</summary>
         internal static Sprite GetFiberSprite()
         {
@@ -418,23 +459,13 @@ namespace BossRush
         internal static void ApplyInkPanel(Image surface, bool raised, Color frameColor = default(Color))
         {
             if (surface == null) return;
-            surface.sprite = GetSurfaceSprite();
+            surface.sprite = raised ? GetPaperSprite() : GetSurfaceSprite();
             surface.type = Image.Type.Sliced;
             surface.fillCenter = true;
             surface.pixelsPerUnitMultiplier = raised ? 1.6f : 1f;
-            surface.color = raised ? BossRushInkColors.SurfaceRaised : BossRushInkColors.Surface;
-            Transform host = surface.transform;
-            if (host.Find(FiberName) == null)
-            {
-                Image fiber = CreateLayer(host, FiberName, GetFiberSprite());
-                fiber.type = Image.Type.Tiled;
-                fiber.color = new Color(1f, 0.93f, 0.80f, raised ? 0.035f : 0.045f);
-                RectTransform rect = fiber.rectTransform;
-                rect.offsetMin = new Vector2(10f, 10f);
-                rect.offsetMax = new Vector2(-10f, -10f);
-                fiber.transform.SetSiblingIndex(0);
-            }
-            AddInkFrame(surface, frameColor.a > 0f ? frameColor : BossRushInkColors.GoldSoft, raised ? 1.6f : 1f);
+            surface.color = raised ? BossRushUIColors.SurfaceRaised : BossRushUIColors.Surface;
+            if (!raised && BossRushPaperSheet.Attach(surface)) return;   // 大面板：撕边纸自己收边
+            AddInkFrame(surface, frameColor.a > 0f ? frameColor : BossRushUIColors.Stroke, raised ? 1.6f : 1f);
         }
 
         /// <summary>只加墨笔边（卡片选中态换色时调 <see cref="SetFrameColor"/>）。幂等。</summary>
@@ -482,20 +513,21 @@ namespace BossRush
             Image image = button.targetGraphic as Image;
             if (image != null)
             {
-                image.sprite = GetSurfaceSprite();
+                image.sprite = GetPaperSprite();
                 image.type = Image.Type.Sliced;
                 image.pixelsPerUnitMultiplier = 2.4f;
                 SuppressBevel(image.transform);
             }
-            Color baseColor = role == BossRushInkButtonRole.Primary ? BossRushInkColors.CinnabarFill : BossRushInkColors.SurfaceRaised;
+            Color baseColor = role == BossRushInkButtonRole.Primary ? BossRushUIColors.AccentFill
+                : role == BossRushInkButtonRole.Danger ? BossRushInkTheme.DangerFill : BossRushUIColors.ButtonSurface;
             ZombieModeUIHelper.SetButtonBaseColor(button, baseColor);
             if (image != null)
             {
-                Color frame = role == BossRushInkButtonRole.Primary ? BossRushInkColors.Gold
-                    : role == BossRushInkButtonRole.Danger ? BossRushInkColors.Cinnabar : BossRushInkColors.GoldSoft;
+                Color frame = role == BossRushInkButtonRole.Primary ? new Color(0f, 0f, 0f, 0f)
+                    : role == BossRushInkButtonRole.Danger ? BossRushUIColors.Danger : BossRushUIColors.Stroke;
                 AddInkFrame(image, frame, 2.4f);
             }
-            Color text = role == BossRushInkButtonRole.Danger ? BossRushInkColors.CinnabarText : BossRushInkColors.Paper;
+            Color text = BossRushUI.GetButtonTextColor(baseColor);
             TextMeshProUGUI[] labels = button.GetComponentsInChildren<TextMeshProUGUI>(true);
             for (int i = 0; i < labels.Length; i++)
             {
@@ -505,18 +537,22 @@ namespace BossRush
             }
         }
 
+        /// <summary>英文小字：比次级字再淡一档的墨。</summary>
+        internal static readonly Color SubtitleInk = new Color(0.395f, 0.275f, 0.205f, 0.78f);
+
         /// <summary>
-        /// 毛笔标题：墨笔底衬 + 宣纸大字（字距拉开）+ 鎏金一笔 + 英文小字。返回根节点，调用方定位。
-        /// 金笔会在 <see cref="PlayInkReveal"/> 时从左到右写出来。
+        /// 毛笔标题：墨色大字（字距拉开）+ 朱砂一笔 + 英文小字。返回根节点，调用方定位。
+        /// 那一笔会在 <see cref="PlayInkReveal"/> 时从左到右写出来。
+        /// onScene = 直接压在战斗画面上：垫一道墨笔底衬，字用宣纸色。
         /// </summary>
-        internal static RectTransform CreateBrushTitle(Transform parent, string zh, string en, float fontSize)
+        internal static RectTransform CreateBrushTitle(Transform parent, string zh, string en, float fontSize, bool onScene = false)
         {
             GameObject root = ZombieModeUIHelper.CreateRect("InkTitle", parent, new Vector2(0.5f, 0.5f), new Vector2(900f, fontSize * 2.4f));
             RectTransform rootRect = root.GetComponent<RectTransform>();
 
             bool latinTitle = BossRushInkWidgets.IsMostlyLatin(zh);
             TextMeshProUGUI title = ZombieModeUIHelper.CreateText("Title", root.transform, zh, fontSize,
-                new Vector2(0f, fontSize * 0.28f), new Vector2(900f, fontSize * 1.45f + 4f), TextAlignmentOptions.Center, BossRushInkColors.Paper);
+                new Vector2(0f, fontSize * 0.28f), new Vector2(900f, fontSize * 1.45f + 4f), TextAlignmentOptions.Center, onScene ? BossRushHudColors.TextPrimary : BossRushUIColors.TextPrimary);
             title.characterSpacing = latinTitle ? 4f : 28f;
             title.fontStyle = FontStyles.Bold;
             title.enableWordWrapping = false;
@@ -529,25 +565,28 @@ namespace BossRush
                 title.fontSizeMax = fontSize;
             }
 
-            Image underlay = CreateLayer(root.transform, "TitleUnderlay", GetBrushSprite());
-            underlay.type = Image.Type.Sliced;
-            underlay.pixelsPerUnitMultiplier = 0.7f;
-            underlay.color = new Color(BossRushInkColors.InkWash.r, BossRushInkColors.InkWash.g, BossRushInkColors.InkWash.b, 0.82f);
-            RectTransform underlayRect = underlay.rectTransform;
-            underlayRect.anchorMin = underlayRect.anchorMax = new Vector2(0.5f, 0.5f);
-            underlayRect.sizeDelta = new Vector2(Mathf.Min(860f, textWidth + fontSize * (latinTitle ? 2.4f : 3.2f)), fontSize * 1.9f);
-            underlayRect.anchoredPosition = new Vector2(-fontSize * 0.2f, fontSize * 0.22f);
-            underlay.transform.SetSiblingIndex(0);
+            if (onScene)
+            {
+                Image underlay = CreateLayer(root.transform, "TitleUnderlay", GetBrushSprite());
+                underlay.type = Image.Type.Sliced;
+                underlay.pixelsPerUnitMultiplier = 0.7f;
+                underlay.color = new Color(BossRushInkColors.InkWash.r, BossRushInkColors.InkWash.g, BossRushInkColors.InkWash.b, 0.82f);
+                RectTransform underlayRect = underlay.rectTransform;
+                underlayRect.anchorMin = underlayRect.anchorMax = new Vector2(0.5f, 0.5f);
+                underlayRect.sizeDelta = new Vector2(Mathf.Min(860f, textWidth + fontSize * (latinTitle ? 2.4f : 3.2f)), fontSize * 1.9f);
+                underlayRect.anchoredPosition = new Vector2(-fontSize * 0.2f, fontSize * 0.22f);
+                underlay.transform.SetSiblingIndex(0);
+            }
 
             RectTransform stroke = CreateBrushStroke(root.transform, "TitleStroke", new Vector2(Mathf.Min(800f, textWidth + fontSize * 1.2f), 12f),
-                new Vector2(0f, -fontSize * 0.62f), BossRushInkColors.Gold);
+                new Vector2(0f, -fontSize * 0.62f), onScene ? BossRushInkColors.Gold : BossRushUIColors.Accent);
             stroke.gameObject.AddComponent<BossRushInkRevealStroke>();
 
             if (!string.IsNullOrEmpty(en))
             {
                 TextMeshProUGUI sub = ZombieModeUIHelper.CreateText("Subtitle", root.transform, en.ToUpperInvariant(), Mathf.Round(fontSize * 0.36f),
                     new Vector2(0f, -fontSize * 0.98f), new Vector2(900f, Mathf.Round(fontSize * 0.36f) * 1.45f + 4f),
-                    TextAlignmentOptions.Center, BossRushInkColors.GoldSoft);
+                    TextAlignmentOptions.Center, onScene ? BossRushInkColors.GoldSoft : SubtitleInk);
                 sub.characterSpacing = latinTitle ? 16f : 36f;
                 sub.enableWordWrapping = false;
             }
@@ -602,13 +641,13 @@ namespace BossRush
             Image image = seal.AddComponent<Image>();
             image.sprite = GetSealSprite();
             image.type = Image.Type.Simple;
-            image.color = BossRushInkColors.Cinnabar;
+            image.color = BossRushUIColors.Accent;
             image.raycastTarget = false;
             string text = zh ?? string.Empty;
             if (text.Length == 4 && !BossRushInkWidgets.IsMostlyLatin(text)) text = text.Substring(0, 2) + "\n" + text.Substring(2, 2);
             float glyph = text.Length <= 1 ? size * 0.56f : (text.Contains("\n") ? size * 0.30f : (BossRushInkWidgets.IsMostlyLatin(text) ? size * 0.24f : size * 0.34f));
             TextMeshProUGUI label = ZombieModeUIHelper.CreateText("SealText", seal.transform, text, glyph,
-                Vector2.zero, new Vector2(size * 0.86f, size * 0.86f), TextAlignmentOptions.Center, BossRushInkColors.Paper);
+                Vector2.zero, new Vector2(size * 0.86f, size * 0.86f), TextAlignmentOptions.Center, BossRushUIColors.TextOnAccent);
             label.fontStyle = FontStyles.Bold;
             label.enableWordWrapping = false;
             // 2026-11-25 复核：CreateText 默认左右各留 4 px 边距，36~40 px 的英文印（SLAIN / DONE / RARE）
@@ -627,7 +666,7 @@ namespace BossRush
         internal static RectTransform CreateInkDivider(Transform parent, float width, Vector2 position)
         {
             return CreateBrushStroke(parent, "InkDivider", new Vector2(width, 8f), position,
-                new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.32f));
+                BossRushUIColors.Divider);
         }
 
         // ------------------------------------------------------------------
@@ -661,13 +700,13 @@ namespace BossRush
                 bloom.SetSiblingIndex(panel.GetSiblingIndex());
                 Image blot = bloomObject.AddComponent<Image>();
                 blot.sprite = GetBlotSprite();
-                blot.color = new Color(BossRushInkColors.InkWash.r, BossRushInkColors.InkWash.g, BossRushInkColors.InkWash.b, 0f);
+                blot.color = new Color(BloomTint.r, BloomTint.g, BloomTint.b, 0f);
                 blot.raycastTarget = false;
                 motion.Add(0f, 0.6f, true, t =>
                 {
                     if (bloom == null) return;
                     bloom.localScale = Vector3.one * Mathf.Lerp(0.3f, 1f, t);
-                    blot.color = new Color(blot.color.r, blot.color.g, blot.color.b, Mathf.Lerp(0f, 0.55f, Mathf.Min(1f, t * 1.6f)));
+                    blot.color = new Color(blot.color.r, blot.color.g, blot.color.b, Mathf.Lerp(0f, 0.16f, Mathf.Min(1f, t * 1.6f)));
                 });
             }
             motion.Add(0.06f, 0.45f, false, t => { if (group != null) group.alpha = t; });
@@ -743,7 +782,7 @@ namespace BossRush
                 if (seal == null) return;
                 if (playSfx) PlaySfx(SfxSealStamp);
                 Image sealImage = seal.GetComponent<Image>();
-                Color ringColor = sealImage != null && sealImage.color.a > 0.05f ? sealImage.color : BossRushInkColors.Cinnabar;
+                Color ringColor = sealImage != null && sealImage.color.a > 0.05f ? sealImage.color : BossRushUIColors.Accent;
                 SpawnRing(seal.parent, CenterInParent(seal), seal.sizeDelta.x * 1.1f, ringColor, 0.42f, 1.7f, 0.42f);
                 // 震动按「落定时的位置」写回：入场动画还在推进时取到的是半路的位置，写回去卡片就永久沉在那里
                 // （Mode G 契约卡开场即点，2026-11-25 复核），所以入场没走完就不震。
@@ -1001,7 +1040,9 @@ namespace BossRush
         {
             // 全局主题的 Sprite 壳引用这里的纹理，先清壳。
             BossRushInkTheme.ResetStaticCaches();
+            BossRushPaperSheet.ResetStaticCaches();
             DestroySprite(ref surfaceSprite);
+            DestroySprite(ref paperSprite);
             DestroySprite(ref fiberSprite);
             DestroySprite(ref frameSprite);
             DestroySprite(ref brushSprite);

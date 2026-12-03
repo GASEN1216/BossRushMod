@@ -259,6 +259,17 @@ namespace BossRush
             return pins != null && entries.TryGetValue(bossId, out e) && e.Pins == pins && pins.TryPosition(e.Id, out position);
         }
 
+#if BOSSRUSH_DEV
+        internal static bool DevReadPublishedPin(string bossId, Scene scene, CharacterMainControl actor, out Vector3 position)
+        {
+            position = Vector3.zero;
+            Entry e;
+            BestiaryMapPins pins = Current();
+            return scene.IsValid() && pins != null && entries.TryGetValue(bossId, out e) && e.Pins == pins
+                && pins.DevReadEncounterPin(e.Id, scene.buildIndex, actor != null ? actor.transform : null, out position);
+        }
+#endif
+
         internal static void ResetStaticCaches()
         {
             entries.Clear();

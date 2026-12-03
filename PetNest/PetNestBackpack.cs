@@ -1,5 +1,5 @@
 // 遗种崽独立背包：官方 Inventory / LootView.LootItem 格子与拖拽，物品树按 pet.id 随 Bundle_v2 保存。
-// 仅在点击“背包”时恢复物品；切图 / 重伤先封存再回收，异步恢复必须核对 owner 和存档槽。
+// 仅在点击“背包”时恢复物品；切图 / 离场先封存再回收，异步恢复必须核对 owner 和存档槽。
 using System;
 using System.Collections.Generic;
 using BossRush.Utils;
@@ -15,6 +15,8 @@ namespace BossRush
     internal sealed class PetNestBackpack : InteractableBase
     {
         private const string InteractKey = "BossRush_PetNest_Backpack";
+        private const string PatKey = "BossRush_PetNest_Pat";
+        private const string FeedKey = "BossRush_PetNest_Feed";
         private static readonly HashSet<PetNestBackpack> Active = new HashSet<PetNestBackpack>();
         private string _petId;
         private int _slot;
@@ -33,6 +35,7 @@ namespace BossRush
         private CharacterMainControl _assetOwner;
         private float _nextSaveTime;
         private string _lastFailure;
+        private int _renameFrame;
 
         internal static PetNestBackpack Attach(CharacterMainControl character, PetNestPetRecord pet)
         {
@@ -69,14 +72,29 @@ namespace BossRush
 
         protected override bool IsInteractable()
         {
-            return !_disposed && !_retired && !_loading && _slot == SavesSystem.CurrentSlot
+            return !_disposed && !_retired && !_loading && Time.frameCount > _renameFrame && _slot == SavesSystem.CurrentSlot
                 && !SceneLoader.IsSceneLoading && !string.IsNullOrEmpty(_petId) && PetNestPersistenceAccess.CanStoreAll;
         }
 
         protected override void OnTimeOut()
         {
             base.OnTimeOut();
+            PetNestLife life = PetNestLife.For(GetComponentInParent<CharacterMainControl>());
+            if (life != null && life.TryAnswer()) return;
+            if (life != null) life.Touch();
             OpenAsync().Forget();
+        }
+
+        /// <summary>
+        /// 它想被摸 / 想吃的时候，同一个键换成对应的字。官方交互牌只在目标变化时读名字，
+        /// 所以先让这一项消失几帧再出现。
+        /// </summary>
+        internal void ShowWish(PetNestWish wish)
+        {
+            string key = wish == PetNestWish.Pat ? PatKey : wish == PetNestWish.Food ? FeedKey : InteractKey;
+            if (string.Equals(_overrideInteractNameKey, key, StringComparison.Ordinal)) return;
+            _overrideInteractNameKey = key;
+            _renameFrame = Time.frameCount + 6;
         }
 
         private async UniTaskVoid OpenAsync()
@@ -242,7 +260,9 @@ namespace BossRush
                     if (item != null) snapshot.Items.Add(new PetNestBackpackEntry { Position = i, Tree = ItemTreeData.FromItem(item) });
                 }
                 snapshot.Locks.AddRange(_inventory.lockedIndexes);
-                string json = snapshot.Items.Count == 0 && snapshot.Locks.Count == 0 ? null : snapshot.Encode();
+                bool nothingToKeep = snapshot.Items.Count == 0
+                    && (snapshot.Locks.Count == 0 || PetNestService.TryGetPet(_petId) == null);
+                string json = nothingToKeep ? null : snapshot.Encode();
                 if (!PetNestService.StoreBackpack(_petId, json, out error)) return false;
                 _dirty = false;
                 return true;

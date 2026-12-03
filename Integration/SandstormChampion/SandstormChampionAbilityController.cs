@@ -16,6 +16,9 @@ namespace BossRush
         private CharacterRandomPreset _preset;
         private Item _reward;
         private SandstormChampionBody _body;
+#if BOSSRUSH_DEV
+        internal SandstormChampionBody DevVisualBody { get { return _body; } }
+#endif
         private SandstormAmbience _ambience;
         private SandstormChampionMinions _minions;
         private SandstormDashWarning _warning;

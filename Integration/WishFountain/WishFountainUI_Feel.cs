@@ -63,7 +63,7 @@ namespace BossRush
             {
                 return;
             }
-            BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushInkColors.Gold, 8f, true);
+            BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushUIColors.Accent, 8f, true);
         }
 
         /// <summary>状态行在全水墨方案下取消现代细竖条，保留状态文字与轻微墨环呼吸。</summary>
@@ -261,7 +261,7 @@ namespace BossRush
                 }
                 wishSuccessSeal = BossRushInkWidgets.CreateSealBadge(
                     panelRectTransform, L10n.T("愿成", "WISHED"), 84f,
-                    BossRushInkColors.Gold, new Vector2(215f, 152f), -9f,
+                    BossRushUIColors.Accent, new Vector2(215f, 152f), -9f,
                     true, panelRectTransform, 0.04f, BossRushInkColors.InkWash);
                 if (wishEmberField == null)
                 {

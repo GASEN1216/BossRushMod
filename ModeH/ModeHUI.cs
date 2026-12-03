@@ -144,7 +144,7 @@ namespace BossRush
 
         /// <summary>HUD 行首标签的次级色（富文本用，按 token 预先转好，不每次刷新都拼）。</summary>
         private static readonly string HudLabelOpen =
-            "<size=" + HudLabelFontSize + "><color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary) + ">";
+            "<size=" + HudLabelFontSize + "><color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary) + ">";
         private const string HudLabelClose = "</color></size>  ";
 
         /// <summary>
@@ -167,7 +167,7 @@ namespace BossRush
                 new Vector2(StatusMargin + StatusSize.x * 0.5f, -(HudTop + StatusSize.y * 0.5f)),
                 StatusSize, new Vector2(0.5f, 0.5f));
             Image statusBackground = status.AddComponent<Image>();
-            statusBackground.color = BossRushUIColors.Surface;
+            statusBackground.color = BossRushHudColors.Surface;
             statusBackground.raycastTarget = false;
             BossRushUI.ApplyFramedPanelSkin(statusBackground, 10, BossRushUISkinPart.Card);
 
@@ -182,13 +182,13 @@ namespace BossRush
                 new Vector2(0f, -(StatusMargin + TimerSize.y * 0.5f)),
                 TimerSize, new Vector2(0.5f, 0.5f));
             Image timerBackground = timer.AddComponent<Image>();
-            timerBackground.color = BossRushUIColors.Surface;
+            timerBackground.color = BossRushHudColors.Surface;
             timerBackground.raycastTarget = false;
             BossRushUI.ApplyFramedPanelSkin(timerBackground, 10, BossRushUISkinPart.Card);
             _hudTimerCaption = CreateHudLine(timer.transform, "TimerCaption", 22f, TimerSize.x - 32f,
                 HudLabelFontSize, TimerCaptionHeight);
             _hudTimerCaption.alignment = TextAlignmentOptions.Center;
-            _hudTimerCaption.color = BossRushUIColors.TextSecondary;
+            _hudTimerCaption.color = BossRushHudColors.TextSecondary;
             _hudTimer = CreateHudLine(timer.transform, "TimerText", -8f, TimerSize.x - 32f,
                 TimerFontSize, TimerDigitsHeight);
             _hudTimer.alignment = TextAlignmentOptions.Center;
@@ -207,22 +207,22 @@ namespace BossRush
                 "ModeH_Surrender", _hudRoot.transform,
                 L10n.T("投降", "Surrender"),
                 new Vector2(1f, 0.5f), new Vector2(x, SpectatorActionGap * 0.5f),
-                SpectatorActionSize, BossRushUIColors.SurfaceRaised, 17f,
+                SpectatorActionSize, BossRushHudColors.SurfaceRaised, 17f,
                 new Vector2(SpectatorActionSize.x - 16f, SpectatorActionSize.y - 8f),
                 onSurrender != null ? new UnityEngine.Events.UnityAction(onSurrender) : null,
                 onSurrender != null);
             BossRushUIKit.StyleSecondaryButton(_surrenderButton);
             Image surrenderImage = _surrenderButton != null ? _surrenderButton.targetGraphic as Image : null;
             if (surrenderImage != null)
-                BossRushUI.ApplyPanelStroke(surrenderImage, 8, BossRushUISkinPart.Button, BossRushUIColors.DangerText);
+                BossRushUI.ApplyPanelStroke(surrenderImage, 8, BossRushUISkinPart.Button, BossRushHudColors.DangerText);
             TextMeshProUGUI surrenderLabel = _surrenderButton != null ? _surrenderButton.GetComponentInChildren<TextMeshProUGUI>() : null;
-            if (surrenderLabel != null) surrenderLabel.color = BossRushUIColors.DangerText;
+            if (surrenderLabel != null) surrenderLabel.color = BossRushHudColors.DangerText;
 
             _exitButton = ZombieModeUIHelper.CreateButton(
                 "ModeH_SpectatorExit", _hudRoot.transform,
                 L10n.T("退出", "Exit"),
                 new Vector2(1f, 0.5f), new Vector2(x, -SpectatorActionGap * 0.5f),
-                SpectatorActionSize, BossRushUIColors.SurfaceRaised, 17f,
+                SpectatorActionSize, BossRushHudColors.SurfaceRaised, 17f,
                 new Vector2(SpectatorActionSize.x - 16f, SpectatorActionSize.y - 8f),
                 onExit != null ? new UnityEngine.Events.UnityAction(onExit) : null,
                 onExit != null);
@@ -246,7 +246,7 @@ namespace BossRush
                 new Vector2(0f, offsetY), new Vector2(width, height),
                 new Vector2(0.5f, 0.5f));
             TextMeshProUGUI text = ZombieModeUIHelper.CreateTMPText(
-                obj, string.Empty, fontSize, TextAlignmentOptions.Left, BossRushUIColors.TextPrimary);
+                obj, string.Empty, fontSize, TextAlignmentOptions.Left, BossRushHudColors.TextPrimary);
             BossRushUI.ApplyGameFont(text);
             text.enableAutoSizing = false;
             text.enableWordWrapping = false;
@@ -271,7 +271,7 @@ namespace BossRush
             Image background = card.AddComponent<Image>();
             BossRushUI.ApplyPanelSkin(background, 10, BossRushUISkinPart.Card);
             // 描边先于按钮配色挂上：投影与斜面按卡片档（圆角与卡片底图一致）生成，按钮配色那一步见到已有的就跳过
-            _bellStroke = BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushUIColors.Accent);
+            _bellStroke = BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushHudColors.Accent);
             _bellButton = card.AddComponent<Button>();
             _bellButton.targetGraphic = background;
             _bellButton.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -289,13 +289,13 @@ namespace BossRush
                     new Vector2(BellBadgeSize, BellBadgeSize), new Vector2(0.5f, 0.5f));
                 _bellBadgeRect = badge.GetComponent<RectTransform>();
                 _bellBadge = badge.AddComponent<Image>();
-                _bellBadge.color = BossRushUIColors.Header;
+                _bellBadge.color = BossRushHudColors.Header;
                 _bellBadge.raycastTarget = false;
                 _bellBadge.sprite = BossRushUI.GetRoundedSprite((int)(BellBadgeSize * 0.5f));
                 _bellBadge.type = Image.Type.Sliced;
                 // 细环走细条档：它按调用方半径取程序化圆环，与圆底严丝合缝（卡片档注入图集后弧半径会变成 14，圆会变圆角方）
                 _bellBadgeRing = BossRushUI.ApplyPanelStroke(_bellBadge, (int)(BellBadgeSize * 0.5f),
-                    BossRushUISkinPart.Hairline, BossRushUIColors.Accent);
+                    BossRushUISkinPart.Hairline, BossRushHudColors.Accent);
                 RectTransform emblemRect = BossRushUIHero.CreateEmblem(badge.transform, "Emblem", emblem, BellEmblemSize);
                 _bellEmblem = emblemRect != null ? emblemRect.GetComponent<Image>() : null;
                 textLeft = BellInnerPadding + BellBadgeSize + 12f;
@@ -329,7 +329,7 @@ namespace BossRush
             // 3px 倒计时槽用实心填充：横笔贴图压到这么细会断成虚线（2026-11-25 复核）
             _bellWindowFillImage.sprite = BossRushUI.GetSolidSprite();
             _bellWindowFillImage.type = Image.Type.Simple;
-            _bellWindowFillImage.color = BossRushUIColors.SuccessText;
+            _bellWindowFillImage.color = BossRushHudColors.SuccessText;
             _bellWindowFillImage.raycastTarget = false;
             _bellWindowFillImage.enabled = false;
             _bellWindowShown = -1f;
@@ -349,7 +349,7 @@ namespace BossRush
             GameObject obj = ZombieModeUIHelper.CreateRect(name, parent, anchor, anchor, position, size,
                 new Vector2(anchor.x, 0.5f));
             TextMeshProUGUI text = ZombieModeUIHelper.CreateTMPText(
-                obj, value, fontSize, alignment, BossRushUIColors.TextPrimary);
+                obj, value, fontSize, alignment, BossRushHudColors.TextPrimary);
             text.enableWordWrapping = false;
             text.enableAutoSizing = false;
             BossRushUI.ApplyGameFont(text);
@@ -441,8 +441,8 @@ namespace BossRush
                 if (tone != _timerTone)
                 {
                     _timerTone = tone;
-                    _hudTimer.color = tone == 2 ? BossRushUIColors.DangerText
-                        : (tone == 1 ? BossRushUIColors.WarningText : BossRushUIColors.TextPrimary);
+                    _hudTimer.color = tone == 2 ? BossRushHudColors.DangerText
+                        : (tone == 1 ? BossRushHudColors.WarningText : BossRushHudColors.TextPrimary);
                 }
             }
             if (_hudStarter != null)
@@ -506,20 +506,20 @@ namespace BossRush
             {
                 _bellButton.interactable = false;
                 SetBellCard(L10n.T(prefix + "Command_WindowActive") + name, string.Empty, plain,
-                    BossRushUIColors.SuccessText, BossRushUIColors.SuccessText, BossRushUIHero.ArtTint);
+                    BossRushHudColors.SuccessText, BossRushHudColors.SuccessText, BossRushUIHero.ArtTint);
             }
             else if (state == BellStateUsed)
             {
                 _bellButton.interactable = false;
                 SetBellCard(L10n.T(prefix + "Command_BellConsumed"), string.Empty,
                     L10n.T(prefix + "Hud_BellUsedHint"),
-                    BossRushUIColors.Stroke, BossRushUIColors.TextSecondary, BellEmblemDimmed);
+                    BossRushHudColors.Stroke, BossRushHudColors.TextSecondary, BellEmblemDimmed);
             }
             else
             {
                 _bellButton.interactable = true;
                 SetBellCard(L10n.T(prefix + "Button_RingBell") + name, L10n.T(prefix + "Hud_BellOncePerMatch"),
-                    plain, BossRushUIColors.Accent, BossRushUI.GetButtonTextColor(BellCardBase), BossRushUIHero.ArtTint);
+                    plain, BossRushHudColors.Accent, BossRushUI.GetButtonTextColor(BellCardBase), BossRushUIHero.ArtTint);
             }
 
             if (previous == -1)
@@ -535,7 +535,7 @@ namespace BossRush
                     _bellPunchElapsed = 0f;
                     BossRushInkWidgets.PlayActionRipple(
                         _bellButton.transform, Vector2.zero, 160f,
-                        BossRushUIColors.SuccessText, BossRushInkSkin.SfxChimeStone);
+                        BossRushHudColors.SuccessText, BossRushInkSkin.SfxChimeStone);
                 }
             }
             UpdateBellWindowBar(windowRemaining);
@@ -549,8 +549,8 @@ namespace BossRush
             _bellRingTo = stateColor;
             if (_bellEmblem != null) _bellEmblem.color = emblemTint;
             if (_bellTitle != null) { _bellTitle.text = title; _bellTitle.color = titleColor; }
-            if (_bellHint != null) { _bellHint.text = hint; _bellHint.color = BossRushUIColors.TextSecondary; }
-            if (_bellSubtitle != null) { _bellSubtitle.text = subtitle; _bellSubtitle.color = BossRushUIColors.TextSecondary; }
+            if (_bellHint != null) { _bellHint.text = hint; _bellHint.color = BossRushHudColors.TextSecondary; }
+            if (_bellSubtitle != null) { _bellSubtitle.text = subtitle; _bellSubtitle.color = BossRushHudColors.TextSecondary; }
         }
 
         private void StartBellTween()
@@ -1074,7 +1074,7 @@ namespace BossRush
         /// <summary>口令倒计时细条高度。</summary>
         internal const float BellWindowHeight = 3f;
         /// <summary>拍铃卡底色：与卡片同一档深色（按钮三态由 ColorBlock 派生）。</summary>
-        internal static readonly Color BellCardBase = BossRushUIColors.SurfaceRaised;
+        internal static readonly Color BellCardBase = BossRushHudColors.SurfaceRaised;
         /// <summary>「已用完」态的徽记压暗（插图乘色）。</summary>
         internal static readonly Color BellEmblemDimmed = new Color(1f, 1f, 1f, 0.35f);
         internal const float BellTweenSeconds = 0.2f;
@@ -1139,9 +1139,9 @@ namespace BossRush
         internal const float RingWidth = 0.22f;
         internal const float FadeSeconds = 0.3f;
         /// <summary>掩体圈：本 Mod 主色青，压一点透明（细带，不是大面积平涂）。</summary>
-        internal static readonly Color CoverColor = WithAlpha(BossRushUIColors.Accent, 0.85f);
+        internal static readonly Color CoverColor = WithAlpha(BossRushHudColors.Accent, 0.85f);
         /// <summary>危险边界：警示暖金，落在原版暖琥珀画风的色相带里。</summary>
-        internal static readonly Color HazardColor = WithAlpha(BossRushUIColors.WarningText, 0.9f);
+        internal static readonly Color HazardColor = WithAlpha(BossRushHudColors.WarningText, 0.9f);
 
         private static Color WithAlpha(Color color, float alpha)
         {

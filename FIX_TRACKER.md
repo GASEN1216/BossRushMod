@@ -1,6 +1,241 @@
 # FIX_TRACKER.md — 修复状态与兼容性流水账
 
-更早的完整记录见 `archive/`；近期已闭环的大篇幅审计正文也按月份存档，当前文件保留索引与未闭环条目。
+更早的完整记录见 `archive/`。
+
+## 2026-12-03 丧尸模式五只 Boss 外观与招式特效重做（COMPAT，L2 + 隔离进程 L3）
+
+- **来由**：owner「这几个丧尸 boss 是不是特效太差了？需要重做」。原来是荧光绿丧尸插几片纯色锥体，脚下套一圈霓虹光。
+- **外观**：24 件自建低模跟着骨骼走：巨坦石肩石拳、追猎宽檐帽与爪、尸群三颗寄生头（分裂时逐颗爆掉）、盾卫牛角盔与骨盾、腐蚀蘑菇帽。官方有五种丧尸共用 `Cname_Zombie`，身子先统一再穿部件，取到哪一种都一样。
+- **招式**：地裂岩浆、血痕爪印、毒沼长蘑菇、黏液毒径、毒云，护身石块与骨墙，碎块与死亡散落。手绘贴图进图标包；换画失败时原来的预警圆盘照旧显示。
+- **不变**：数值、判定半径、起手与冷却时间、掉落、图鉴键。
+- **资源**：`production_icons` 重打为 786 张（新增 5 张，其余名单不变）；五张图鉴立绘按新外观重拍，`codex_portraits` 重打；作者工程里两张立绘的导入上限 2048 改回 512。
+- **验证**：隔离副本里逐招截图看过，没碰玩家存档与正式安装。`ZombieModeBossPresentationGuard` 10 处破坏全部转红；全量守卫 826/826；丧尸模式 9 项与相关执行回归通过（`IntegrationThirdReviewFixes` 夹具补了新类型的桩）。
+- **L3（owner 看）**：打到第 5 波起的 Boss 波。不合格：Boss 是荧光绿、身上缺件、预警圈看不清或消失、毒沼在场太黑看不见自己、Boss 出场那一下明显卡顿。官方爆炸特效叠在砸地上的合成效果没看过。
+- **部署**：正式构建 DLL `53B833FD`，图标包、立绘包与 24 件模型逐件哈希一致；带着同一工作区里百兽志、遗种巢与界面换纸底的未提交改动。换下的 DLL 在 `Build/deploy-backup-20261203/BossRush-2CC09043.dll`。
+- **待办**：下一版更新日志要写。
+
+## 2026-12-03 全项目界面换成天空岛纸底（COMPAT，L2 + 离线画面，正式构建已部署，鸭皇图鉴在隔离进程看过）
+
+- **来由**：owner 嫌满屏金边土、黑底方板普通；看过几版后选天空岛的亮调子：背景自然铺满、不为图留空、不改布局。鸭皇图鉴按认可的示意图重做。
+- **做法**：只动共享层与颜色。面板由 `BossRushPaperSheet` 铺撕边纸（底画 `skyisland_paper.png`，缺图退成渐变）；`BossRushUIColors` 改浅纸深字；新增 `BossRushHudColors` 给战斗画面、深色遮罩、插图与官方深色界面（重铸台）上的字；分段与页签不描框，选中是朱砂下划线。
+- **刻意不变**：战斗中的常驻 HUD、头顶条、横幅仍是深底浅字；各页布局不动（图鉴除外）。
+- **守卫**：`BossRushInkThemeGuard`、`SkyIslandUiContrastGuard`、`PetNestChromaGuard`、`DailyReportPresentationGuard`、`ModSpritesGuard` 等随结构更新，各带反向用例。7 个夹具桩补 `BossRushHudColors`。
+- **验证**：全量守卫 826/826；正式真编译（仅编译）0 错误；受影响的执行回归全过（缺 Unity 包的两组粒子回归未跑）。用真实界面代码在 Unity 里离线画了 40 张页面逐张看过。
+- **图鉴立绘（同日追加）**：目录 55 条里缺图的只有冠军之影、蚀日花冠两条；泥巴、老吴是带底色的方形截图，5 只丧尸 Boss 是手绘。9 张都改成在隔离游戏进程里刷出真 Boss 拍摄、抠底（512² 透明），`codex_portraits` 重打为 276 张（新增 2、改 7、其余逐字节不变）并已部署；旧图在 `Build/codex-portrait-backup-20261203/`。站点立绘同步。百兽志页签仍用画师立绘。
+- **部署**：正式构建 DLL `2CC09043`（不含 F3 与测试台；带着同一工作区里百兽志、遗种巢的未提交改动），换下的 Dev DLL 在 `Build/deploy-backup-20261203/`。
+- **L3（owner 看）**：逐页打开鸭皇图鉴、出征令、冒险家日志、收藏册、日报、许愿台、遗种巢、鸭王争霸、丧尸模式各面板、天空岛对话。不合格：浅字压浅纸、深字压夜景看不清，面板仍是黑底金框，撕边被裁成直线，小弹窗里岛挤成一团，HUD 变成浅底。
+
+## 2026-12-03 遗种巢重做成「伙伴」（SCHEMA+ / COMPAT，L2 + 隔离进程 L3）
+
+- **来由**：owner「不想交互按键这么多」「明确宠物的定位」「出征会死亡这种请直接删掉」「参照洛克王国的界面、交互和优点」，另要自家 Boss 的立绘换成游戏内实际模型。
+- **规则**：崽不会死也不会丢。被打趴躺下歇 45 秒，起来回到 60% 生命；战痕、治疤、重伤退场、远征真死与成败全部取消。自己出门三档（10 / 30 / 60 分钟）都平安回来且有收获。老档走丢的崽在图鉴页「接它们回家」。存档键、版本、枚举取值不变。
+- **交互**：巢一项、崽身上一项「背包」；其余进面板或 Tab 菜单的「伙伴」。面板四页签变三页签，伙伴页改成头像盒子 + 大立绘 + 六维属性卡，一屏一个主操作。
+- **立绘**：龙皇、龙裔、幽灵女巫在隔离的游戏进程里按真实底模与装备生成后拍摄，替换 `Assets/ui/Codex` 三张与站点三张 webp；`codex_portraits` 重打，274 张里只有这三张字节变化。
+- **隔离实机（未碰玩家存档与正式安装）**：物理副本 + `-batchmode -force-d3d11`，无窗口也能渲染。跑过孵化入巢、点「跟我走」、基地与零号区跟随、被打趴后 45.6 秒起身到 622/1036.8、三页面板与状态牌截图。发现并修掉：提示条压住「派出去」按钮（520 → 420 宽），歇着的崽看不出在歇（改为躺平）。
+- **待办**：成就「自己会回家」图标暂借「第一声嘎」，等画师；下一版更新日志要写；手感、演出与声音由 owner 看（清单 `M_PETNEST_*`）。明细见 repowiki《遗种巢系统》同日节。
+
+## 2026-12-03 崽的活人感与陪伴（SCHEMA+ / COMPAT，L2 + 隔离进程 L3）
+
+- **来由**：owner「学习洛克王国里面是如何让精灵有活着的感觉的，全面优化我们崽的活人感，并尽可能的弄成一个可以陪伴你的伙伴」。
+- **内容**：崽会坐到你身边、睡着、应「嘎嘎叫！」并跑回来、翻箱子时凑近看、血低时着急、见敌示警、放倒 Boss 后庆祝；想被摸 / 想吃时，身上那一项「背包」临时换成「摸摸它 / 喂它」，不加按键。亲近四档只改它怎么待你，不给数值；亲近后每游戏日最多送一次原版小物件。旁白句子全部撤掉。
+- **存档**：`PetNestPetRecord` 加 `bond`、`memories`、`lastGiftDay`，旧档按 0 / 空。
+- **隔离实机修掉的问题**：应完声立刻又睡；想要东西时站原地不跟人；凑太近挡路；打完还端着枪坐下。
+- **窝边（同日追加，owner「要」）**：没带出门的崽里最亲的 4 只在家活动，走近能摸；带走或派出门的半秒内收走。再追加（owner「再多元化一点」）：撤离回来跑来迎、随机两只打架、粘人的在基地里跟着你亲（同时最多 2 只），对放音乐、开枪、翻滚、打游戏机等十几种行为有反应。新增 `PetNestDen.cs`、`PetNestDenCub.cs`、`PetNestDenScenes.cs`。
+- **待办**：下一版更新日志要写；叫声与手感由 owner 看（`M_PETNEST_LIFE_01`、`M_PETNEST_DEN_01`）。明细见 repowiki《遗种巢系统》同日节。
+
+## 2026-12-03 遗种巢改版审核全修（CR-2026-12-03-019～028；COMPAT，L2 + 隔离进程 L3）
+
+- **来由**：owner「全面审核一遍」。逐条现象与位置见 `CODE_REVIEW_FINDINGS.md` 同名节。
+- **共用组件**：`DuckNpcMovement` 的跟随改为旧路线先走着、新路线算好再换；`IntegrationThirdReviewFixes` 的断言随之改为「旧回调不能顶掉新请求」，破坏所有权判断仍转红。
+- **实机**：隔离副本里真去零号区一趟再回来，四只依次来迎；进出卧室 14 条路线、跟随 16 处落点、到点自动翻牌均通过，没碰玩家存档与正式安装。副本已删。
+- **未做**：没部署（游戏目录里的 DLL `2CC09043` 不含本节修复）；建好的游戏机、官方菜地旁的反应没实测。
+
+## 2026-12-03 提交前收尾：F3 大文件拆分与刷怪守卫同步（SAFE，L2）
+
+- `F3GameplayValidationAutotestActions.cs`、`…Bestiary.cs`、`…BestiaryField.cs` 超过 1200 行，代码原样拆到同一 partial 的 `…Asserts.cs`、`…BestiaryZ.cs` 与新文件 `…BestiaryOfficials.cs`，编译清单、守卫与夹具取源路径同步。
+- `BestiarySpawnBudgetGuard` 按现码更新：`BestiaryRaid.Frame` 每帧至多准备一层冲击材质，五层备齐后直接返回。
+- 验证：隔离正式 / Dev 真编译 0 错误 0 警告，相关守卫与 `F3ValidationExecution`、`F3AutotestJudges` 通过。
+
+## 2026-12-03 百兽志 032448 七项失败与截图复核（COMPAT）
+
+- 核对 402 步、99 项清单和 380 张图。捕猎目击、自然偷取、极光鸭、超距收回、驻军站位、天空岛下降和兽潮取景已修改。另修屋顶与矮障碍遮挡、两项步态取景、特效场地与岚潮横幅落盘时机。
+- 隔离 D3D11 完整轮 095731 留下 352 张图，原七项均取得对应的实机动作或结算证据，天空岛下降 2.98 米、峰值 2.50 米/秒，兽潮结算 24/24。该轮另有 5 步失败，回放继续发现首帧材质加载超过 2 毫秒。独立测试档已实测现金成交、任务 111 跨进程读回，以及使用冠菌蚓真实咬钩后生成存活的冠军之影。L3 与主观体验分列在同一份截图报告中。
+- Windows 正式和 Dev 构建通过，102 个 Dev 标识分离正确。全量守卫 826/826、四组相关执行回归通过。单独去掉地面和矮障碍掩码的两个反例均在预期断言转红。[截图索引与实机复验记录](docs/reports/reviews/百兽志截图与隔离复验-2026-12-03.md)。
+
+
+更早的完整记录见 `archive/`；近期已闭环的大篇幅审计正文也按月份存档，当前文件保留索引与未闭环条目。 2026-12-02 百兽志 CR-011～019 已修至 L1/L2，CR-020～022 未闭环，本轮 L3 为零。四项巢穴动作、掉落、配方、恢复和最终验收逐项见[本轮修复流水](docs/reports/bestiary-autonomous-2026-12-02.md)。 2026-12-03 百兽志修复与逐项证据见[第六轮流水](docs/reports/bestiary-autonomous-2026-12-03.md)，旧轮 395 个有结论步骤与修复后证据分开记录。 测试槽 1 后续 28 项失败、2 项缺样的修复、逐步门槛和目检清单见[第七轮方案](docs/reports/reviews/百兽志第七轮修复与实机验收-2026-12-03.md)。 2026-12-03 全项目审核 009–018 及 12-02-015 局部复开共 11 项均已修至 L1/L2（COMPAT）。Windows 正式和 Dev 构建、18 组隔离回归、826/826 全量守卫及 5 项守卫反向验证全部通过。竞技场单独获隔离 L3 首扫与迟到角色样本，[逐项反例、采样与实机步骤](tests/fixtures/AuditDecemberWorld/README.md)。
+
+## 2026-12-02 百兽志三项复审修复（COMPAT / SAFE，L1/L2）
+- 新增 CR-010：小偷摘下原件先记账，关闭出击时官方待领取收据核销余量。CR-001–009 逐条状态见 CODE_REVIEW_FINDINGS 同日节。陈列和逐个拍照严查招牌、装备与缺图，排队不再逐帧延期；15 种招式都有表现。固定武器使用公开槽，换装失败回退；招牌逐网格注册，替换头盔保留耳机。两处 F3 入口已合入：家族逐件核外观、基地核仓库双端证据与未结失物；两处入口的 19 个离线输入通过，撤去接线的反例转红。全量守卫 826/826、正式 / Dev 仅编译、专项 5/5、全回归 174/177（三项环境失败），未部署或启动游戏。第五轮恢复、失物和拟态仍待同版 L3。逐项复验与实机步骤见 [修复复验](docs/reports/reviews/百兽志三项任务修复复验-2026-12-02.md)。
+
+## 2026-12-02 百兽志 F3 第五轮中断与错误取景（COMPAT，实机复验待做）
+
+- 槽 1，运行 `20261202_043102_040`，DLL MVID `f91b7503-1a30-4ff9-89c7-fbbc7bbfd43e`。表内 401 步，已结束 298 步（208 PASS、29 FAIL、61 SKIP），第 299 步 `BEST_AUTO_PC1_NEXT` 没有结果。140 张截图中可见第一人称界面、农场拟态两张照片准星附近都是同一远处带牙箱形、无法分辨现形前后、坐骑照片里主体出框。60 项等待目检，日报一项在翻潮当天，下一期才刊发。环境还原通过，测试槽快照待回基地恢复。旧日志中较早的恢复成功属于另一轮。
+- 15 个取景失败涉及 12 次找不到站位和 3 次主体出屏或被墙挡。Dev 在拍摄前通过第一人称插件公开接口临时切回俯视，退出时恢复视角。家族、拟态和骑乘照在拍摄前重新锁定同一主体。拟态按真箱壳取景，骑乘状态变化会报错。招式期间持续持有官方输入，日志记录同一实例的实际施放数与可见施放数，弹弓自然命中的限时调到 90 秒。
+- 天空岛 19 个固定出没点全部被拒，120 秒自然首刷和 150 秒自然拟态均无产物。大三角面内未经修饰的 ABPath 返回节点中心；现按实际起终三角面投影端点，跨面保留原拐点，沿路扫实体墙。Dev 对小岛补近环站位，J-Lab 的演练在登记刷点附近分帧寻找站位，保留正常距离、容量和导航检验。
+- 炮台、拴桩在取景后再站到真正触发脱战的边界外，召唤上限只认可本个体已经召满的活随从。P3 发 8 件样品时只回收本步骤刚建的独立实例来腾格，分开报告实例化和入包失败。普通掉落实例在展示和击杀之间受保护，攻击前解除保护。浮石粉在 ECM2 实际位移入口按本帧速度限速。
+- 切图归还 `500014` 的旧日志只记到 3→2。Dev 现在覆盖实际装备槽和嵌套容器，记录失物实例、件数、交付归属及实收差值；旧日志无法判明这一件最终去了哪里。两处单目标击杀已在当前表改为 1，旧轮用的是要求 2 次的表。报告把已开始未判定的步骤单列，恢复提示给出同轮 runId。
+- 本地验证（L2）：Windows Dev 与正式构建均通过。已检查 Dev 包含本轮截图库与百兽志全自动入口，正式包去除该入口。全库 825 项守卫（含百兽志专项 18 项）、6 组隔离回归通过。寻路夹具在独立副本恢复单三角面拒绝逻辑及跳过末节点投影时，对应断言各自转红；共 14 项反向验证通过，生产源码的 SHA-256 前后一致。
+- 实机复验条件：槽 1 回基地，先见 `AUTOTEST_RECOVERY | PASS | recovered_run=20261202_043102_040`；再确认新 Dev DLL 与用例表，运行 F3 百兽志至还原完成。优先对照 `BEST_AUTO_P11_MIMIC_FM`（箱、现形两张）、`BEST_AUTO_P11_MOUNT`（骑手与坐骑同框）、`BEST_AUTO_P11_FARM_LEAVE`（实收与基线）、`BEST_AUTO_P7_SI_FIRST`、`BEST_AUTO_P11_MIMIC_NATURAL_SI` 和 `BEST_AUTO_PC1_PUMICE`。日志中的其他模组报错各按来源归属，保留原始错误。
+
+## 2026-12-02 百兽化外观：Tripo 第五批 33 件（官方没有模型的物品、七个拟态外壳、对照立绘补做）（COMPAT）
+
+- **来由**：煤油灯、电线、对讲机等 12 种官方物品地上只有图标，借不到模型。owner：「用 Tripo 做」「凑够 1000 积分的量」。Tripo 网页版 33 件共 990 积分（H3.5、2K、关 PBR、关超清、去光、3 万面，余额 1260 → 270）；输入图经生图网关从画师立绘抠成单件，原件、输入图、提示词与任务 uuid 存 `ArtSource/Bestiary/tripo/glb_img/`（107–139）。`tools/bestiary_prop_mesh.py` 加第五批（白鸽转 90° 朝前），打成 `Assets/Bestiary/Bodies/prop_<键>/`。
+- **接线**（数据表 `props` 与 `BestiaryCatalogProps` 内置表同步改 32 家）：马灯（提灯鸭、雾中旅人）、手信号灯（信号员）、熄灭的站台灯（站台幽客）、渔灯（提灯渔夫）、对讲机（夜班保安）、电线卷（漏电工）、铜线盘（避雷针鸭）、断电线（漏电变异体）、断束缚带（逃逸实验体）、胶带卷（打包机器蛛）、金蛋窝（金冠母鸭）、金羽（金羽鸭）、望远镜（狙击组长）、冻水壶（冻伤拾荒者）、燃料罐（清扫机器蛛）、蜂蜜罐（养蜂鸭）；七个群系的拟态外壳（行李、谷箱、鱼箱、器材箱、补给箱、电箱、云箱，挂法同零号区、仓库区）；对照立绘换掉借来的件：大帆布包（拾荒雏鸭）、弹丸袋（弹弓顽童）、铺盖卷（提灯鸭）、白鸽（换云雀）、纸箱（纸箱伏兵，原先借带牙的拟态货箱）、报纸帽与破布雨披（避雨流浪汉，原先借粮袋）、荷叶帽（泥塘鸭，换芦苇斗笠）、黄安全帽（雏鸭领班，换叉车工帽）、扇贝壳（拾贝鸭，换官方贝壳 1646）。
+- **运行时**：挂头、背插槽的 Tripo 件顶替同插槽官方帽、背包的外观（`BestiaryProps.ReplacesOfficial`，同群系装备停用官方模型），官方件仍在槽里，护甲与尸体箱不变（雏鸭领班 42、流浪汉锅 59、拾荒雏鸭小学背包 37）；Dev 读回 `officialUnderGear` 一并数这些件。outfit、编号、掉落、数值不动。
+- **结果**：挂招牌件的家族 49 → 63，件数 63 → 91，Tripo 模型 30 → 63，`prop_*` 目录全部有家族在用；同一模型至多两家（马灯、鱼篓、盘点夹板）。`BestiaryRules` PropTests 改计数，加「九个拟态都有外壳」「顶替件的官方件留在槽里」「不再借贝壳与云雀」。
+- **验证**：全量守卫 825/825；百兽志相关守卫 18/18；隔离正式 / Dev 真编译（仅编译）0 错误 0 警告；回归 BestiaryRules、BestiaryItems PASS；Blender 出网格 BODY_PASS 33、打包 BODY_PACK_PASS 33。L2；未部署、未实机。
+- **L3（owner 看）**：部署后在测试台「家族展示」逐家看这 32 家：不合格条件是招牌件漂浮、穿模、朝向反、尺寸离谱，头 / 背顶替件下面还露出官方帽或背包，迷雾里招牌件还露在外面。摆位是按插槽约定估的，尤其要看断电线（背上绕 X 转 −90°）、胶带卷（叠在打包机上）、燃料罐、白鸽、纸箱、报纸帽。
+
+## 2026-12-02 百兽志 F3 第四轮余项九条：取景按住官方输入、拟态留距、表里两处击杀数、仓库计入失物核对（Dev 专用，SAFE）
+
+接第四轮实机（`20261202_025042_525`）未修的九条线索，另对照同日第五轮半程（`20261202_043102_040`，已带上午的修复）。只动 Dev 代码（`#if BOSSRUSH_DEV`）与 F3 用例表，正式构建无变化。
+- **贴身目标出画（`P5_LEAP`、`P11_MIMIC_LS` 0.1 m，第五轮 `P5_FLANK` / `P5_FARM_CLEAN` 第二次取景同因）**：官方镜头跟着鼠标偏（`GameCamera.UpdateAimOffsetNormal`），鼠标停在屏幕上沿时贴身 1 m 的目标落在画面 y≈0.13–0.2。取景期间 `InputManager.DisableInput` 按住官方输入（按层数计，嵌套只在最外层归还；关卡换了 InputManager 不在新的上面放开；`EndBestiaryTrial` 统一归还），镜头偏移收回 0。副作用：取景那几秒（最多约 8.5 秒）鼠标显示、引导热键不响应，F3 菜单与取消走原生按键不受影响。`F3GameplayValidationAutotestBestiaryField.cs`。
+- **拟态提前现形（`P11_MIMIC_WH`）**：取景时离还装着箱子的拟态至少现形距离 + 1 m（`BestiaryMimicFrameMin`）；新失败原因 `revealed_before_trigger` / `revealed_while_framing` 带血量与距离，再红能分清是挨打还是走近。
+- **挨打后同族不见（`P11_MIMIC_HIT`）**：`P11_MIMIC_*` 用例显式挨打之后到本步结束临时无敌（复用 `BestiaryShelterSubjects`），`kill` 照常先放开；为什么不见仍未查明。
+- **表里击杀数写多（`P11_THIEF_LS`、`P11_VEIL_DOWN`）**：只刷一只却要杀两只，`BestiaryAutotest.json` 两处 `kill:…:2` → `:1`。
+- **失物核对少 3 个（`P11_FARM_LEAVE`）**：生产侧还失物先填背包、满了进仓库，`p11_pack` 没算仓库。进图前在基地记一份仓库件数（只读），出图后把仓库的增减算进去，读数加 `storage=delta`。第五轮的寒淬液 500014 少 1 个是另一原因，未查。
+- **已被上午修复覆盖**：`GZ_CALL`、`FAM_FM_RANCHER` 出画与 `GZ_ELITE`、`P1_LEDGER_KILL` 迷雾，第五轮已通过。货堆长虫 `FAM_WH_LAIR_STACKWORM` 的两项取景断言通过，整步为 SKIP（owner_review_pending），须评图。第四轮 20261202_025042_525 的 52 红在第五轮 20261202_043102_040 为 24 PASS / 13 FAIL / 15 SKIP。
+验证：相关守卫（BestiaryAutotestTableGuard、F3AutotestOrchestratorGuard、EmptyCatchGuard、StaticCacheLifecycleGuard、GameplayValidation 三条、BestiaryTestGuideGuard 等）PASS；本会话补跑 Dev / 正式仅编译 0 错误 0 警告、全量守卫 825/825、回归 F3AutotestJudges、F3ValidationExecution PASS。证据级别 L2（判据依据两轮日志，L1 接线），未部署、未实机。L3：owner 部署 Dev 构建复跑百兽志全自动，看贴身目标取景读数的 viewport 在 0.35–0.65、没有 0.0–0.2 m 的 `no_reachable_viewpoint`；`P11_MIMIC_WH` 触发时 `uses_before=0`；`P11_FARM_LEAVE` 读数带 `storage=delta` 且不再少件。
+
+## 2026-12-02 百兽化外观：招牌件第二批（群系装备、收集品、官方物品、小动物、共用 Tripo、招牌特效）（COMPAT）
+
+外观方案第二步剩下的来源全部接上，没有新做 Tripo 模型。招牌件数据 `props` 加来源 `src`（缺省 tripo，旧表照读）：`gear` 百兽志群系装备的头 / 甲模型 13 件挂 11 家，`collectible` 收集品陈列模型 10 件挂 10 家，`item` 官方物品 3 家（夜班保安手电 25、拾贝鸭背贝壳 1646、提灯渔夫背破旧鱼竿 343），`body` 白羽信鸽鸭肩上云雀（另挂收集品信鸽脚环当臂章；云雀没换白羽），`tripo` 已有模型借给第二家（货箱给纸箱伏兵、麻袋给避雨流浪汉、鱼篓给提灯渔夫），`fx` 招牌特效 3 家（极光鸭背后流光、雷鸟鸭头顶雷云、暴风猎犬背脊电火花，特效库新类 `BestiaryFxSignature`，登记表 `family_signature`）。挂招牌件的家族 29 → 49，件数 30 → 63。方案表里喷吐实验体「酸囊用收集品 `jlab_glow_vial` 先试」不用做：第四批已新做 `spitter_acid_sac`。泥塘鸭摘牛仔帽 104、采珠鸭摘滑雪镜 27（换成群系装备头，装饰件不留在槽里藏着掉落）。
+
+做法：不在运行时查找。官方物品与群系装备不实例化预制体，只按离线读出的子物体下标复制网格与材质（`BestiaryPropLook.OfficialModel`：手电 [2][3]、贝壳 [1]、鱼竿 [1]；bestiary_gear 18 件头甲都是空根 + [0]，UnityPy 读包核过；手电的光晕球与聚光灯不带）。官方 DisplayNameRaw 运行时再对一次。群系装备照官方 `ChangeEquipmentModel` 挂在插槽原点，同插槽官方装备的模型（带 ItemAgent 的直接子物体）停用，官方件仍在槽里，护甲与尸体箱不变（官方 ItemAgent 没有启用 / 停用回调；头插槽下的 HeadCollider 没有 ItemAgent，不动）。收集品与小动物 `.brcm` 经 `BestiaryBodyAssets.AcquireFile` / `Acquire` 借模板同一套租约。招牌特效被官方迷雾藏起来或离主角 35 米外不画（判据由玩法侧给，表现层不读角色）；`MemberDown` 统一调一次 `BestiaryFxShared.Release`，所有挂在怪身上的持续特效倒下当帧收尾（走法 / 词条那几份原本由 MechanicDown 收，重复调用是空操作）。`tools/Deploy-BestiaryBodies.ps1` 只核 Tripo 招牌件的部件。Dev 读回：家族展示多一项 `officialUnderGear`（挂群系装备的插槽下还开着的官方模型数，应为 0），`props=` 把招牌特效算在内。
+
+验证：`BestiaryRules` 的 PropTests 改成 49 家 63 件、Tripo 仍是 30 个、一件模型最多两家共用、群系装备一件一家、三家挂招牌特效，坏表加 6 条（来源不认识、官方物品不在白名单 / 不是数字、群系装备填武器或岚染版、特效键不认识 / 带旋转 / 太小）；反向 6 处（拿掉白名单、拿掉头甲判定、来源不认识也放行、第三家借麻袋、数据表与内置表不同步、采珠鸭面罩没摘）全部转红并按哈希还原；特效登记表删掉 `family_signature` 后 `BestiaryFxManifestGuard` 报没登记。第一版复制官方模型用了层级搜索，三条守卫（运行时查找、百兽志号段字面量）转红后改成上面的写死下标与按群系前缀算编号。全量守卫 825/825，正式 / Dev 仅编译 0 错误 0 警告，回归 `BestiaryRules`、`BestiaryItems`、`TidegateDrillJudges`、`F3AutotestJudges`、`F3ValidationExecution` PASS。
+
+未部署，未实机。没有 3D 模型、留给 owner 定是否新做的：煤油灯 97（提灯鸭、信号员、站台幽客、提灯渔夫、雾中旅人）、对讲机 64、电线 337（漏电工、避雷针鸭、漏电变异体）、绳子 87、胶带 765、报纸 116、鸭蛋 84、羽毛 368、望远镜 99、水壶 107、金属桶 93、蜂蜜 70；武器弹弓、草叉、信号枪、鱼叉枪仍待 weapon。L3 清单（owner，Dev 构建测试台「家族展示」）：群系装备 11 家是否盖住官方帽 / 甲、没有两层叠穿；手电、贝壳、鱼竿、夹板、标本罐、避雷针、信号旗、臂章、头灯、哨子、铜铃、云雀的位置与大小；三种特效的高度与颜色（极光的月白 + 苔绿要 owner 拍板）。不合格条件：招牌件浮空、穿模、朝向反；官方帽甲还露在外面（`officialUnderGear` 不为 0）；迷雾里招牌件或特效还露着；受击不闪；击杀后特效还在尸体上跳。
+
+## 2026-12-02 百兽化外观：官方装备位一批（帽子五家、背包三家）（COMPAT）
+
+外观方案（`docs/design/bestiary/百兽化外观方案-2026-12-02.md`）第二步的「官方装备位」来源。`outfit` 新增 `Backpack` 槽（官方槽名，官方 `CharacterEquipmentController` 照这个槽在 `BackpackSocket` 建外观），`EnemyOutfitKit.OfficialKey` 加 36 / 37 / 38 背包与 1312 毛帽、1635 头巾、1636 草帽，`BestiaryDataRegistryGuard.OUTFIT_SLOTS` 加 `Backpack`。编号与官方名经离线探针 `probe_item_typeid.py` 核对，价值、品质、标签从 resources.assets 解出。换装：弹弓顽童 104 → 头巾 1635，泥田鸭、拾贝鸭 104 → 草帽 1636，冻伤拾荒者 104 → 毛帽 1312，扳道工 1143 → 毛帽 1312；拾荒雏鸭背小学背包 37，雾中旅人背旅行包 38，白羽信鸽鸭背装饰包 36。内置表与 `Bestiary.json` 同改，背包排在各家 `outfit` 末位。
+
+与方案表不同的两处及理由：鸭舌帽 1136 带 `Special` / `ShowCase`、5 级、价值 965，是陈列品，挂在零号区常见家族身上就成了能刷的陈列品，弹弓顽童改戴头巾 1635（价值 678，与草帽同为 `DecorateEquipment`）；拾荒雏鸭原定旅行包 38（价值 995），新手图常见家族、成群刷，改小学背包 37（价值 338）。官方件照常进尸体箱（官方只在主角死亡时过滤 `DontDropOnDeadInSlot`），同现有帽子；每只多掉的价值：帽子 +142～+511，背包 87 / 338 / 995，不改存档键、TypeID 与掉落表。
+
+验证：BestiaryDataRegistryGuard 反向 4 处（JSON 槽名改 `Bag`、背包编号改 39、对照表删草帽、守卫不认 `Backpack`）全部转红并按字节还原；`BestiaryRules` 夹具加「三家背上官方背包」「头巾、草帽、毛帽换掉牛仔帽，鸭舌帽不进普通家族」两条。全量守卫 825/825，正式 / Dev 仅编译（不部署）0 错误，回归 `BestiaryRules`、`TidegateDrillJudges` PASS。
+顺手修两个回归夹具（只动测试，SAFE）：`TidegateDrillJudges` 编译 `EnemyOutfitKit.cs`，同日固定武器加了 `RandomItemGenerateDescription` / `Tag` / `ItemSetting_Gun` 等用法后夹具一直编不过（固定武器两批只跑了别的回归），补齐桩类型后 PASS；`BestiaryItems` 的 csproj 漏登记招牌件新文件 `Bestiary/BestiaryCatalogProps.cs`（同日招牌件只跑了守卫与编译），补登记后 PASS。全量回归 172/177 → 修后余下 4 项：`AuditCombatSeptember`（要官方 ItemStatsSystem.dll 环境变量）、`SkyIslandCombatRuntime`（要 BOSSRUSH_HARMONY_DLL），本机环境原因；`AuditModeLifecycle`、`ModeEFEnemySpawnRuntime` 编不过，报 `TryFindModeFRespawnPosition`、`SpawnPositionHelper.TryFindReachableCombatPoint` 不存在，是工作区里另一写入方正在改的 Mode F / `SpawnPositionHelper`，本会话未动。
+未部署，未实机。L3 清单（owner）：Dev 构建进零号区、农场镇、37 号、末班编组站、潮闸镇、天空岛，测试台各家「家族展示」；看弹弓顽童头巾、泥田鸭与拾贝鸭草帽、冻伤拾荒者与扳道工毛帽、雏鸭 / 雾中旅人 / 信鸽鸭背包是否在头 / 背上；不合格条件：仍是牛仔帽或光头、背包悬空或穿进招牌件（泥田鸭秧苗在背、拾贝鸭鱼篓在胸）、迷雾里背包还露着、击杀后尸体箱里没有这件或多出两件。
+
+## 2026-12-02 血猎刷怪后消失、出征令龙皇护卫失联（COMPAT）
+
+血猎接管即停止普通竞技场的待机和直接清场。大兴兴专项清理按 E/F 存活表保护血猎已登记实例。出征令每只龙皇在自己的起飞点附近召唤龙裔，若该点与玩家导航区隔绝则改在玩家附近选点。保护期间沿用三秒棱彩弹节拍，唤醒停用的龙裔，连续两次不可达才移动原实例。子亡父随按各自实例幂等结算。
+
+扩展修复覆盖同类失效路径。血猎先初始化再登记，首批生成等到有可达点才占用预设，过期会话自动放弃等候。一旦整批结案仍为空且没有待补或在途工作，自检只申请一个应急名额。场上只剩停用角色时，连续两次确认后唤醒一只；若原地隔断则移动该实例，保留血量和击杀归属。出征令的词缀大兴兴在激活前登记为本局实例。龙裔死亡或召唤超时遇到官方场景加载时，龙皇保留结算请求，直至普通出征令的官方死亡完成；托管对决只接收一次有效淘汰。
+
+交付 DLL 由 Windows 正式编译生成，已核对 1608 个源码输入，其中 10 个为此次修复，其余匹配 `9fb2e969`。全量守卫 825/825 通过。独立复测件 `Build/hotfix-bloodhunt-expedition-9fb2e969-r2/BossRush.dll`，SHA-256 为 `14510da2a5d8f60c93365ff7abd60373d6dad64c5d9f6753049b421b9086cf21`。
+
+L2 执行回归 13 组通过：`ArenaHostRemainder`、`AuditCombatSeptember`、`AuditModeLifecycle`、`ModeEFEnemySpawnRuntime`、`LegacyArenaEntry`、`BossHealthScaling`、`SpawnPositionPolicy`、`EnemyRecoveryRuntime`、`ModeEFEnemyRegistry`、`ModeEFSpawnPostprocessScheduler`、`CampaignPlayability`、`ZombieModeSpawnRuntime`、`ModeDestroyLifecycle`。隔离撤掉待机清场门控、词缀归属、空场补位、延后结算、等待导航、龙裔失联恢复、血猎全停用恢复，七项均在对应行为断言失败。另在隔离源码中分别断开初始化、空场检查、活体恢复，三次守卫均转红，按字节还原后通过。
+
+L3 待验（正式构建未部署）。BH-01：裸装携船票与血猎收发器进 DEMO，沿地图标记找到首批敌人，击杀后再找补位敌人；抵达标记处仍反复空场为失败。DK-49：在玩家反馈的出征令第 49 波把龙皇打到飞升，观察对应地面护卫出现并可受击；同场有两只龙皇时，击杀一只龙裔应只结束对应龙皇，清完本波敌人应推进波次或进入通关结算。记录失败时的地图、战帖、加码和 `Player.log`。
+
+## 2026-12-02 百兽志 F3 第四轮实机 52 个红项：已修约 30 项，余项待下一轮（COMPAT / SAFE）
+
+- **证据**：`20261202_025042_525` 与同轮 Player.log（10:50–11:18，manifest 最后写到第 186 步 `BEST_AUTO_P4_ENTER`，RUNNING，103 PASS / 52 FAIL / 31 SKIP；同轮逐步日志另有 P4_GIFT、P4_PRIME 两条 PASS，共 188 个有结果的步骤，105 PASS / 52 FAIL / 31 SKIP；后续在基地读回第四轮 recovered_run=20261202_025042_525 为 PASS）。分簇：37 号 10 步 `blocked_OfficialActive`（`quiet_relocate:officials_near=0->0` 仍挡）；J-Lab 10 步 `no_reachable_point` / `blocked_pack_room`（开图 `ceiling=1 points=1`）；取景 19 步（出画 7、无机位 3、迷雾 2、跟丢 7）；引导超时 2；其余为拟态、小偷、包抄、叫人、炮台、伏击。
+- **已修（原会话 11:37 被删前改完，本会话核对接手）**：官方醒着数只算休眠半径内（`BestiaryRoster.Awake`，生产 census 与补手下两处，`BestiarySpawnBudgetGuard` 同步；原先跨子场景的官方角色整张图保持激活、全算醒着，**COMPAT**）；以下均 Dev：近景展示室内无点改回通常距离、编队放不下先离开人多处；取景期间目标 `SetInvincible`（6 步 2 秒内被打倒或自爆）；迷雾里取景 1.5 秒仍藏就官方 `Show` 一次；07f / 07g 同家族任一只做到都算；伏击现身判可见改按身体所在处（纸箱伏兵 23 次扑出 0 次算见）；叫人已叫满不算没放；炮台 / 冲锋 / 高跳发起前挪进射程，包抄在最终站位重挑后排、拴绳放到绳长边缘、啃甲临时戴本群系头盔；`DevRearmAmbush`、`DevAbilityProbe` 读数。
+- **本会话加（Dev，SAFE）**：ability 用例取景与挑衅后拉开距离封顶 7 m（`BestiaryAbilityFrameMax`；雷云巢穴主按射程 0.6 倍站到 9.8 m 出画）。
+- **余项已由下面「F3 第四轮余项九条」接手**（2026-12-02 同日）。原记的线索：`GZ_CALL`、`FAM_FM_RANCHER`、`FAM_WH_LAIR_STACKWORM` 连挪 7 次仍出画（2.2–4 m，非距离问题，疑似自制身体或成对展示的可见判定）；`P5_LEAP`、`P11_MIMIC_LS` 目标贴在主角身上 0.1 m 时 `no_reachable_viewpoint`；`P11_MIMIC_WH` 走到 6 m 前已现形（`uses_before=1`）；`P11_THIEF_LS` 得手后找不到活的小偷；`P5_FLANK` 两只牧狼常规距离刷不出、连带 `P5_FARM_CLEAN`；`P11_MIMIC_HIT` 挨打后同族不在、`P11_MIMIC_WALK_UP` 跟丢；`P11_FARM_LEAVE` 背包 327 号少 3 个；`P11_VEIL_DOWN` 30 秒内无目标；`GZ_ELITE`、`P1_LEDGER_KILL` 迷雾 `hidden=True`（显形一次的修复可能已覆盖）。
+- **验证**：全量守卫 825/825（含取景上限改动后重跑），正式 / Dev 仅编译（BOSSRUSH_COMPILE_ONLY=1，不部署）均 0 错误，回归 F3AutotestJudges、F3ValidationExecution PASS。未部署（工作区里另有 Codex 正在改 DragonKing / WavesArena 的未完成改动，部署会一起带进游戏），未实机；L3 待 owner 部署 Dev 构建后复跑百兽志全自动，先看 37 号与 J-Lab 两段是否刷得出来。
+
+## 2026-12-02 百兽志逐家族加强：招式名副其实、五家补词条（COMPAT）
+
+接「名字说什么就做什么」（同日固定武器两批之后）。招式表加三个可选参数：`Pull` / `PullSeconds` 打中玩家时拽一下或推开（经 `BestiaryWeaponTraits.StartShove` 走官方强制移动，一下 ≤ 4 m、0.1–0.4 秒，拽到离施放者 1.8 m 为止；只许抛物、落招、扑击、光环，光环两次之间留 4 倍时长），`Vanish` 闪现前先隐身（模型沉下、定住、清目标，到点按 Blink 去处现身，≤ 4 秒，只许闪现），`Area` 号令附带区域（号令成功后在目标脚下预警放区域，半径经 `BestiaryAbilityRules.CastRadius`；带效果的号令必须写）。改动：举旗报位叫来的同伴加速 30% 4 秒（`Rally` 带加成）；灯灭一闪先隐身 1.2 秒再闪到身后；捞钩由命中附带改为落招（往脚下甩钩、预警 0.9 秒、钩中拽 3.5 m、40% 流血）；扑浪撞开 2.5 m；渔灯由减速光环改为每 1.5 秒往灯下扯 1.2 m；潜水先潜 3 秒再从远处冒头（冷却 6 → 8）；开闸号令同时放 3.5 m 积水 6 秒、减速 40%。五家补词条 / 走法：理货鸭 `armor_gnaw`、扳道工 `bone_crack`、理货组长与巡道队长 `summon`、雪地哨兵 `turret`。`Bestiary.json` 与内置兜底同步，图鉴破法文案（`CodexBestiaryText`）中英改写；`BestiaryAbilityGuard` 的伏击模型根写入次数 4 → 6（隐身两处）、落招预警半径改认 `CastRadius`。不改伤害公式、存档、TypeID、本地化键。
+
+本会话接手时这项代码已写完但没记账、没验证（原会话 11:37 被删）。接手补做：`BestiaryRules` 夹具新增 `AbilityPullVanishArea`（拽距与封顶、7 条名副其实、5 家词条走法、13 条拒收）；全量守卫首跑 824/825，唯一红项 `EmptyCatchGuard` 969 > 968（同日击打感、陈列、Field 新加的空 catch 合计超预算），把陈列 `OnDestroy` 恢复截图隐藏那处补成 `Debug.LogWarning`（Dev 专用文件），回到 968；隔离正式 / Dev 仅编译 0 错误；回归 BestiaryRules、F3AutotestJudges、F3ValidationExecution PASS。未部署、未实机。L3 待 owner（潮闸镇、末班编组站）：捞尸人往脚下甩钩先有预警圈、走开躲得过、钩中被拽过去；潮狗扑中被撞开；提灯渔夫灯光里隔一会儿被扯一下、退出灯光就不扯；采珠鸭被发现后消失约 3 秒再从远处冒出；闸工头吹号时脚下先有预警再冒积水；站台幽客先黑掉约 1 秒再从身后出现；信号员举旗后叫来的同伴明显跑得快。不合格：被拽时长按方向键超过半秒没反应、拽进墙里、隐身时还在开枪、隐身结束不现身。
+
+## 2026-12-02 百兽志测试台加陈列出招：全部一起 / 逐个排队（Dev 专用，SAFE）
+
+owner 要求「查看预设的时候让它们出招看看力量感？可以全部一起同时出招 / 逐个排队出招」。`DebugAndTools/BestiaryShowcase.cs` 加 `Perform(queue)` / `StopPerform`：摆好的陈列里招式是落招、抛物、区域的假人各放一次自己的招，预警圈、抛物、区域走正式特效，带自制身体的照正式喂 `Windup`、到点 `Strike`、落点 `BestiaryHitFeel.PlayLanding`（巢穴主重档）；只演不打，不经习性层、不调 HitArea、不建伤害区域；排队一只演完隔 0.8 秒下一只，收起陈列时一并停。测试台首页与群系页在陈列下面加「陈列出招：全部一起」「陈列出招：逐个排队」两个看图项（读数显示正在演哪只）。整份 Dev，正式构建无变化。隔离 Dev / 正式真编译 0 错误 0 警告；全量守卫 824/825，唯一红项 BestiaryAbilityGuard D/F 来自另一会话正在改的 BestiaryEcologyAbilities.cs（潜伏下沉、落招结算时刻），与本项无关；未实机。
+
+## 2026-12-02 百兽志大型怪出招力量感：蓄力、出手一甩、落地冲击（COMPAT）
+
+owner 要求「我们自己的大型怪出招要有力量感」。自制身体（巢穴主、风痕、红月史莱姆等）原来出招时姿态不动、只有地面符环。`BestiaryBodyGaits.AttackPose` 加按身体种类的蓄力 / 出手两套满姿态（升降、压扁、俯仰、前后扑）：蓄力正弦缓入并加抖，弹跳蓄满拉长跳起；出手 0.08 秒甩到位，0.57 秒正弦减速归零、不回弹。`BestiaryBody` 加 `Windup` / `Strike` / `Attacking`，每帧叠到外形上，出招时移动系数归零（原地站定），停喂 0.25 秒算撤招；读数加 `StrikeCount`。`BestiaryEcologyAbilities`：落招预警期间每帧喂蓄力进度，到点 `BigBodyStrike` 甩身子；抛物出手时甩；落招与抛物落地在落点经打击感入口新加的 `BestiaryHitFeel.PlayLanding` 调 `BestiaryHitFx.Landing`（贴地冲击环不小于招式半径、闷响、向下震屏按距离衰减；巢穴主重档并留裂痕，其余中档），先于命中判定放，与命中主角的重招震屏 0.15 秒内合并成一下。区域型招只甩不放冲击，亡语与无自制身体的怪不变。不改伤害、预警时长与判定。BestiaryRules 夹具加 `AttackPoses`（慢起渐快、单调攒劲、弹跳先压后跳、五种身体收势单调归零不回弹、收势后让给下一次蓄力、分节后缩前扑；反向：收势相位放大到越过零点转红、按字节还原）。全量守卫 825/825、隔离正式 / Dev 真编译 0 错误 0 警告、回归 BestiaryRules、F3AutotestJudges PASS；游戏开着未部署，未实机（实机看：巢穴主放招前有无明显蓄力、落地有无尘环与震屏、浆团砸地是否从跳起最高点落下）。
+
+## 2026-12-02 百兽志固定武器第二批：Mod 武器与新弹弓 500448（COMPAT / SCHEMA+）
+
+owner 定「按建议做」：上一批待定的 6 个家族改拿 Mod 武器——弹弓顽童拿新做的弹弓，守夜农夫拿草叉 500294（底模改为 `EnemyPreset_Scav_Melee`），信号员、巡道队长拿信号枪 500291，闸工头拿鱼叉枪 500297，收容队长拿注射枪 500300。`BestiaryWeaponRules` 白名单加 `Mod` 标记（原始名称即本地化键，兜底弹按口径：信号枪 / 注射枪 595、鱼叉枪 622、弹弓 648）。敌人手里那把 Mod 武器由 `BestiaryActors.ArmModWeapon` 经 `EnemyOutfitKit.MarkNoDrop` 挂官方 `DestroyOnLootBox`（官方只对主角过滤 `DontDropOnDeadInSlot`，敌人只认这个标签），挂不上就整把拿掉；模型没载入（`BestiaryItems.EnemyWeaponReady` 为否）时不换，保留官方原武器。
+
+新物品 500448 弹弓（`Integration/Bestiary/BestiarySlingshot.cs`，编译清单已登记；常量 `BossRushItemIds.Slingshot`，百兽志号段冻结所以单独占号）：克隆官方劣质弓 357（ARR 口径装官方木矢 648），借格洛克 254 的弹头；单发、每发 24、打中 50% 挂官方 Cold 减速；品质 2、价值 900、耐久 60，Special、可修。弹弓顽童那把清掉 Cold（减速由招式给，免得叠两份）。来路：弹弓顽童倒下 8% 另掉一把，连同 12 支木矢（`BestiaryDropRules.DropsSlingshot`），记进图鉴见过的掉落；在掉落黑名单里（兜底数组与 JSON 同序）。模型进 `bestiary_gear`（`BestiarySlingshot_Gun_Model`），图标 `bestiary_item_slingshot`；TypeID 台账三处已改（下一可用 500449）。
+
+守卫：`BestiaryItemIdsGuard` 第 4 条由「百兽志最大号 = 台账上限」放宽为「不超过台账上限」（号段外的单件由 `TypeIdLedgerGuard` 按字面量核），反向（台账上限改 500446）转红后按字节还原；`LootBlacklistDataRegistryGuard` 登记 `BossRushItemIds.Slingshot` 常量来源，反向（JSON 删 500448）转红后还原；`ModItemIconGuard` 同收藏册按常量认弹弓图标并要求 `BestiaryItems.IconNameOf` 交出，反向（删交出行）转红后还原。夹具：`BestiaryRules.FamilyWeapons` 加 6 个家族、Mod 标记与本地化键核对、3 条新拒收；`BestiaryItems.DropSlingshot` 钉掉法。
+
+同批 Tripo（owner：「一次性整理所有需要 tripo 的地方我们一次性建完所有的模型」，选 33 件 990 积分，实花 990，余额 2303 → 1313）：74 弹弓、75–102 家族道具（交给百兽志敌怪预设那条线挂）、103 蜂蜡蜡烛与 104 道钉夹、105 / 106 零号区与仓库区拟态外壳；输入图经生图网关按立绘抠成单件（78 粮袋、84 围巾、102 酸囊各重画一次），GLB、输入图、任务 uuid 归档在 `ArtSource/Bestiary/tripo/glb_img/`（README 第四批）。
+
+弹弓模型：`tools/bestiary_gear_import.py` 加 `SLINGS` 表与 `place_sling`（叉口朝前放平再抬 15°，握点离柄尾两成，全长 0.36 m，枪口在两叉之间、握把前 0.24 m），作者工程 `BestiaryGearBundleBuilder` 加这一件，`bestiary_gear` 重打（28 个模型，BUILD PASS），仓库 `Assets/Equipment/bestiary_gear` 与 `tools/item_bundle_inventory.json` 已更新；`BestiaryItemsGuard` 4b 要求 `SLINGS` 恰为弹弓、包清单加 `BestiarySlingshot_Gun_Model`。图标 `bestiary_item_slingshot` 从输入图抠出、斜放成 512 透明图，登记 `production_icon_manifest` 并重打 `production_icons`（781 张，UnityPy 核到这张）。夹具 `DynamicItemInitialization` 补弹弓替身（TypeId 从生产源码抄）——加注册计划后它曾红。
+
+布置物：蜂蜡烛、道钉夹用了以后在原地摆模型（新文件 `Bestiary/Consumables/BestiaryDeployableProp.cs`，编译清单已登记；`tools/bestiary_deployable_mesh.py` 出网格、`bestiary_critter_pack.py` 打成 `Assets/Bestiary/Bodies/deploy_*/part_00.brcm`，`Deploy-BestiaryBodies.ps1` 加这两个 id）。到点、夹住、整份撤掉时销毁并退租约；缺模型只警告不摆，效果照常。
+
+验证：全量守卫 825/825，隔离正式 / Dev 仅编译 0 错误 0 警告，回归 BestiaryRules、BestiaryItems、DynamicItemInitialization、F3AutotestJudges PASS。两个包与布置物模型都没部署到游戏目录。L3 待 owner（部署后）：零号区弹弓顽童手里是 Y 形弹弓、打中会减速、偶尔倒下掉弹弓 + 12 支木矢、尸体箱里没有那把弹弓；捡到的弹弓在背包里有图标、能装木矢开火、打中敌人偶尔减速；守夜农夫挥草叉、信号员与巡道队长拿信号枪、闸工头拿鱼叉枪、收容队长拿注射枪，五家倒下尸体箱里都没有这几把；点蜂蜡烛脚下出现一根蜡烛、60 秒后消失；放道钉夹地上有夹子、有怪踩上后夹子消失。不合格：弹弓顽童仍拿随机枪、弹弓朝向反了或插在地里、尸体箱里出现 Mod 武器、图标显示空白、蜡烛 / 夹子悬空或不消失。
+
+Wiki（同日补）：`WikiContent/zh|en/system__bestiary.md` 加「手里的家伙 / What they carry」一节，列 15 个家族手里拿什么（官方武器用官方译名），写明群系武器、弹弓与敌人版雪球枪不进尸体箱；「掉什么 / Drops」加弹弓顽童 8% 掉弹弓 + 12 支木矢。站点生成页 `wiki-site/docs/(en/)systems/bestiary.md` 同步重生成，`npm --prefix wiki-site run build` 通过，Wiki 守卫 18/18、PlayerFacingGlyph PASS；在线站点未发布。
+
+## 2026-12-02 百兽志家族招牌件：Tripo 第四批 30 件挂上 29 个家族（COMPAT / SCHEMA+）
+
+外观方案第二步的新做部分。数据表家族加可选字段 `props`（插槽 head/face/chest/back、插槽局部 pos/rot、最长边 size，每家至多 3 件），旧表缺字段按家族 ID 走 `BestiaryCatalog.BuiltInProps`（新文件 `Bestiary/BestiaryCatalogProps.cs`），写空数组即不挂。运行时 `Bestiary/Body/BestiaryProps.cs` 在 `BestiaryActors.Adopt` 外形之后，经 `BestiaryBodyAssets` 借 `Assets/Bestiary/Bodies/prop_<键>/part_00.brcm` 模板复制到官方 `CharacterModel` 插槽下，挂 `CharacterSubVisuals` 接受击闪白与迷雾，`BestiaryPropLease` 随角色销毁还租约；只挂模型、不进装备槽（不改掉落、数值、AI），失败只记一次警告。模型由新工具 `tools/bestiary_prop_mesh.py` / `bestiary_prop_pack.py` 从 `ArtSource/Bestiary/tripo/glb_img/75–102、105、106` 打包（30 件 × 5000 面、512 贴图，共约 8.2 MB；蒙眼布转 180° 让结在脑后），`tools/Deploy-BestiaryBodies.ps1` 按 props 计数部署（保留布置物计数）。插槽朝向按 2026-12-02 离线探针读的官方预制体：鸭形 / 丧尸 / 机器蛛不转，狼背约 62°、熊背约 88°。拟态 105/106 是现形后狼身上的咬人箱（潜伏时仍是官方箱子）。养蜂鸭 outfit 改成 Helmat 0、FaceMask 0（纱网帽代替牛仔帽与防毒面具，头部防护随之没了，普通家族、影响小）。摆放是按探针尺寸推的初值，等逐个拍照的照片再调（只改数据表，不用重编译）。BestiaryRules 夹具加 `FamilyProps`（数据表 = 兜底、旧表恢复、7 种写坏报错、空数组不回退；反向：改一个 size 转红、按字节还原）。外观陈列日志加 `props=挂上/应挂`。全量守卫 825/825，隔离正式 / Dev 真编译 0 错误 0 警告，回归 BestiaryRules、F3AutotestJudges PASS；部署时游戏开着、DLL 被占用，未部署、未实机。
+
+## 2026-12-02 百兽志测试台加外观陈列（Dev 专用，SAFE）
+
+owner：「加上把所有百兽志的敌人刷出的按钮，根据可达空间自动排列展示预设，这样我方便看样子」。测试台首页加「外观陈列：全部百兽志敌人」与「收起陈列」，每个群系页加「外观陈列：这一群系」。不要求百兽志这一趟开着，基地和任意出击里都能摆（owner 追加「改，基地也能用」；Mod 图沿用子场景 -1，其余放主角所在子场景，取不到时放当前活动场景）。新文件 `DebugAndTools/BestiaryShowcase.cs`（整份 Dev，已登记编译清单）：主角为原点、镜头朝向为前，每排 10 格、格距 3.5 米往前铺，每格经 `SpawnPositionHelper.TryResolveReachableFrom` 吸到与主角 A* 连通的可走面，高差 > 4 米、离墙 < 0.5 米、和已占格子挤在一起的跳过顺延，前 24 排铺不满翻到身后 12 排；每个群系另起一排。逐只克隆官方底模，走正式 `BestiaryActors.Tune` / `Adopt`（换装、羽色、毛色、机身色、体型），带身体的家族装 `BestiaryBody`，造好后 `EclipseBloomBoss.StopVanillaAI`、无敌、不掉箱、解除距离休眠；不经 `BestiaryRaid`，不占这一趟的名额、掉落预算与图鉴计数。关面板（`AddRestore`）、换图或按「收起陈列」时撤身体、销毁角色。自动项报「摆出 N/M」与没摆出的原因，再停下等 owner 逐只看样子；每只的位置与外观核对写 Player.log `[Bestiary] SHOWCASE`。同日追加两项：一是原地动态（owner「补上原地动态」）——带自制身体的假人（巢穴主、赤月浆团、无人机、风痕、群飞）每帧按「原地待着」驱动同一个 `BestiaryBody.Frame`，出错就停在当前姿势不撤身体；二是逐个拍照（owner「所有百兽在玩家面前逐个刷出并截图」）——首页与群系页各加「逐个拍照」，`BestiaryShowcase.Parade` 一次一只摆到当前镜头正前方、面朝镜头，等 0.9 秒、藏起测试台、帧末截屏存 `BossRushTestReports/bestiary-photos-<时间>/<序号>_<id>.jpg` 与 `index.tsv`，拍完收走再下一只，视角用 owner 当时的镜头。`BestiaryTestGuideGuard` 加 6e（造假人的八个约束、格子连通、销毁收干净、不碰百兽志刷怪入口 / 计数 / 存档 / 阵营、测试项经 `Show` 发起并登记收起），内置反向 8 条（逐个拍照的收走与藏面板也在内，Dispose 按最后一处删）；外部反向（删停 AI 与登记收起）实跑转红后按字节还原。
+
+验证：全量守卫 825/825，正式、Dev 仅编译通过（未部署）。L3 待 owner：Dev 构建在基地或任意出击里 → F3 测试工具开测试台 → 首页「外观陈列：全部百兽志敌人」。看：前方空地上按群系一排排站好、都不动不打人、打不死；头上名字对；草狼崽 / 牧狼 / 潮狗 / 暴风猎犬毛色各不相同，白熊暖白，三种机器蛛机身色不同，丧尸与幽灵羽色不同。不合格：有人站进墙里或悬空、开枪打人、摆出数远小于总数、关面板后还留在场上。
+
+## 2026-12-02 百兽志家族「名字说拿什么就拿什么」：固定武器第一批（SCHEMA+ / COMPAT）
+
+owner：「名字是弹弓啥的武器也应该是弹弓才对」。原来家族武器全是官方预设随机池，理货鸭「撬棍豁口」拿随机刀、狙击组长拿普通步枪、雪球鸭拿步枪。`Bestiary.json` 家族加可选字段 `weapon`（官方编号，0 / 不写 = 官方随机），旧表缺字段按家族 ID 取 `BuiltInWeapon`；白名单与底模校验在新文件 `Bestiary/BestiaryWeaponRules.cs`（纯规则，编译清单与 `BestiaryRules` 夹具已登记）。运行时走 `Utilities/EnemyOutfitKit`：官方创建前 `UseFixedWeapon` 换掉克隆 preset 的武器生成条目（官方照常按口径配弹），创建后 `EnsureAmmo` 只在官方没配到能装的弹时补兜底弹（复用 `SkyIslandEnemyArmory.TopUpReserve`）；任一步失败保留官方原武器。编号查自 escapefromduckov.net 物品表（同表 254 / 782 / 1074 与仓库已核编号一致），运行时再按 `DisplayNameRaw` 核一次。
+
+第一批 9 个家族：理货鸭 101 撬棍、漏电工 1510 电棍、泥田鸭 98 铲子、扳道工 47 汽车扳手、避雨流浪汉 1074 棒球棍（木棍 365 的 prefab 没有近战组件，AI 挥不出来；带钉棒球棍 3669 太贵，都不收）、捞尸人 343 破旧鱼竿（以上近战；漏电工、泥田鸭、避雨流浪汉底模改为 `EnemyPreset_Scav_Melee`），农场主 250 MP-155、雪球鸭 1462 敌人版雪球枪、狙击组长 781 Mosin-Nagant。掉落：手里这把照官方尸体箱掉（官方只在主角死亡时过滤 `DontDropOnDeadInSlot`，敌人身上的近战照样进箱），替换的是原来同样会掉的随机武器，按价位相当挑件：近战 282–1062、MP-155 1703、精英狙击组长 Mosin 7993（对官方 AK-103 6049）；1462 带 `DestroyOnLootBox` 不进箱。待 owner 定：弹弓顽童（新做弹弓）、守夜农夫（草叉）、信号员 / 巡道队长（信号枪）、闸工头（鱼叉枪）、收容队长——官方没有对得上的武器，要不要给敌人用群系武器（死后不掉）与新做弹弓。
+
+验证：`BestiaryRules` 夹具新增 `FamilyWeapons`（归属表、兜底一致、白名单全被使用、旧表恢复、白名单外 / 近战底模拿枪 / 枪械底模配近战 / 野兽配枪 / 类型错误 5 条拒收），反向（兜底把理货鸭改成 47）实跑转红后按字节还原；全量守卫 825/825；正式、Dev 仅编译 0 错误（未部署）。L3 待 owner：仓库区理货鸭手里是撬棍、漏电工是电棍；农场镇泥田鸭拿铲子、农场主拿猎枪；末班编组站扳道工拿扳手、避雨流浪汉拿棒球棍；潮闸镇捞尸人拿鱼竿并会挥；37 号雪球鸭打雪球、狙击组长拿栓动狙并开得了火。不合格：手里仍是随机枪刀、近战家族站着不动不挥、持枪家族喊「没子弹了」不开火、Player.log（Dev 构建）出现「换武器失败」或「补弹失败」。
+
+## 2026-12-02 百兽志外形第一步：狼换毛、丧尸与幽灵换羽色、机器蛛换机身色（SCHEMA+ / COMPAT）
+
+方案见 `docs/design/bestiary/百兽化外观方案-2026-12-02.md` 第 2 节。`Bestiary.json` 家族加可选字段 `fur`（熊、狼毛皮调色板前 4 列）与 `tint`（机器蛛机身 `_Tint`），`face` 允许只写 `feather`（丧尸、幽灵；鸭形仍须写全），旧表缺字段按家族 ID 取内置同一份；`BestiaryCatalog.ValidateLook` 按底模把关。白熊的雪白毛皮并入通用 `fur`，颜色不变。离线探针：`EnemyPreset_Animal_Wolf` / `_Farm` 用 `0_CharacterModel_Beast_Template`、`_Ice` 用 `_WolfIce`，网格 `Wolf/Mesh_LOD1`，贴图 `T_Wolf` / `T_WolfIce` 16×4，主毛第 3 列约 64%；丧尸各预设与幽灵（`CharacterModel_Custom_Ghost`）都带 `CustomFaceInstance`；机器蛛普通与 J-Lab 暗色同层级，暗色只把腿和躯干材质 `_Tint` 压到 0.349。机身三块按写死路径取，不做运行时查找。Dev 家族展示的外观断言改走 `BestiaryAppearance.Has`，覆盖毛皮与换色。
+
+验证：`BestiaryRules` 夹具新增毛皮 / 换色归属、兜底一致、旧表恢复与 6 条坏数据反例，反向（关掉机器蛛底模检查）实跑转红后按字节还原；百兽志守卫 18/18；正式、Dev 仅编译通过（未部署）。L3 待 owner：零号区草狼崽草黄、农场镇牧狼麦秆黄、潮闸镇潮狗泥灰褐、风暴区暴风猎犬炭灰；J-Lab 丧尸各有羽色而五官仍是丧尸；打包机器蛛发黄、清扫机器蛛发白、风暴机器蛛焦黑，红眼不变；受击闪白后颜色恢复。任一只仍是原版颜色或日志出现「家族外观未应用」即不合格。
+
+## 2026-12-02 百兽志 F3 第三轮剩余红项：招式站位、同图事件收尾、群飞身体（SAFE）
+
+- **证据**：`20261201_145540_627` 同轮 Player.log。招式步骤里雷光幽灵、风痕、岚雀群都是官方幽灵底模，挑衅后贴在主角身上（0.1 m）；风痕 90 秒里放了 8 次金光晃眼，但 `pc2_windscar_ability` 不在「盯招式」名单里，一次也没记成可见。草狼崽扑咬要隔开 3 m，主角被追到 0.3–1.7 m。农场镇 P8 兽潮清场失败后兽潮与赤月一直开着，同图合趟的 P11 里拟态 `tries=0`、名额被兽潮补刷占满。岚雀群贴近后 1.5 秒被天空岛 Patrol5 巡逻队打掉。
+- **修复（全部 Dev）**：`pc2_windscar_ability` 也开招式可见观测；招式用例挑衅后对方重叠或进了最小施放距离，就把主角挪到离它 stand 米的连通点（`BestiaryKeepCastGap`），失败时附每秒判定输入读数（`DevAbilityProbe`）；新动词 `p8_events_end` 收掉本趟赤月 / 兽潮 / 斥候（`BestiaryRaid.DevEndEvents` → 生产 `EndEvents`），步骤表在每段 P8 之后的同图下一段第一步先做；拟态强刷被性能上限挡住时离开营地一次，失败与天空岛首刷失败附刷怪管线读数（`DevPipeline`、`blocks_seen`）；`PC2_SI_*` 群飞身体用例刷出后到步骤结束临时无敌，`EndBestiaryTrial` 还原。GZ_CALL 的同伴入镜今早已有（展示灯笼鸭时同框弹弓崽），本次未改。
+- **验证**：全量守卫 825/825；隔离正式真编译通过；Dev 真编译并部署，DLL SHA-256 `68E8B5958C90F82EF4BF217E902AE9AECA739D464CBC7ECC5249D2DCA9A208F9`，步骤表已同步到游戏目录；回归 F3AutotestJudges、BestiaryRules、F3ValidationExecution、BestiaryItems PASS。未实机（L3 待 owner 复跑全自动）。UNVERIFIED：雷光幽灵挪开后是否放出闪背后（若仍红，看 `probe=` 里 engaged / searched）；天空岛首刷是否靠今早的路线校验修好（若仍红，看 `blocks_seen` 与 `pipeline`）。
+
+## 2026-12-02 百兽志外形复核：白熊主毛改暖白（COMPAT）
+
+复核工作区里的鸭形家族捏脸与白熊换毛（`Bestiary/BestiaryAppearance.cs`）。41 个鸭形家族的发型、眼、眉、喙编号经离线探针确认在官方部件预制体里都存在；熊模型 `0_CharacterModel_Beast_Bear/Bear_LOD1/Mesh` 只有一级，`T_Bear_Black` 为 16×4；官方 `HurtVisual` 先读后写属性块，受击闪白不会冲掉换上的毛皮。按熊网格三角面积量出调色板上排第二列占表面约 60%（身体主毛）、第三列约 34%，原改动把第二列填成灰蓝 `BCC8CE`，游戏里会是一只灰蓝熊，现改为第二列 `F4F1E8`、第三列 `DDD7CA`，其余色块不变。全量守卫 825/825；正式、Dev 仅编译通过（未部署）。L3 待 owner：37 号刷白熊，主体应为暖白、受击闪白后恢复白色；灰蓝或变黑即不合格。百兽化后续方案见 `docs/design/bestiary/百兽化外观方案-2026-12-02.md`。
+
+## 2026-12-02 百兽志 F3 第三轮 401 步（COMPAT，修后 L3 待复跑）
+
+实机 `20261201_145540_627` 为 223 PASS、99 FAIL、79 SKIP。切图血条异常打断迷雾注销，随后该轮内超过十一万次访问失效 Transform。修复 Dev 切图保护、近景战斗与刷怪名额、真实路线及巢穴坐标系、偷窃诱饵拆叠、岚染距离、三帧截图计数与粒子归属；套装在实际位移前限速，涉水改在潮闸镇真实水域测。步骤与验证入口见知识库《鸭科夫百兽志》“F3 专用测试档的实机复验”。旧包还原读回通过；新包的耗时、异常数与 99 项结论待同一套件复跑。 Windows Dev / 正式编译通过，全量守卫 825/825、相关隔离回归 7/7。交付 Dev MVID 为 `7aed3deb-572b-42dd-929a-f047e8e0701b`。
+
+## 2026-12-02 全项目审核 031–040（COMPAT / OPERATIONAL）
+
+完成四项 P1 和六项 P2，覆盖回归清理、奖励到账与补领、受击结算、满包投递、商店和构建退出码。逐项复验、夹具和实机观察条件见 `CODE_REVIEW_FINDINGS.md` 的「2026-12-02 修复与复验 031–040」。 全量守卫 825/825，隔离回归 174/177，三项环境阻塞与审核基线一致；Windows 正式版、Dev 版真编译通过，正式版在隔离目录部署并核对 SHA-256。
+
+## 2026-12-01 百兽志全自动第二轮实机：提速与 105 个红项整改（SAFE / COMPAT）
+
+- **证据**：`BossRushValidation_20261201_125838_818.log` 与同轮 Player.log（20:58–21:51，284/400 步，PASS 149 / FAIL 105 / SKIP 30，中途被打死后游戏退出，还原段未跑）。进图 33 次 18.5 分钟；风暴区 4 次进图各白等约 100 秒；失败步骤共 26 分钟。
+- **提速**：步骤表同图合趟（省 21 次进图）；`enter_raid` 改认本群系百兽志出击已建立（风暴区子场景名不再误判）；07a / 07b 先清场（230 秒 → 等一只自然刷出）；展示刷怪请求接下后另起 12 秒，不和重试共用期限。
+- **执行器（Dev，SAFE）**：挨打期间生命上限缓冲 2000，防一帧多枪打死；取景与刷点新算法、官方刷点兜底、按住自然刷怪与巢穴补刷（新文件 `Bestiary/BestiaryRaidDevTrial.cs`，已登记）；血条名字轮询 1.5 秒；`elite` 找不到带手下的领队退到领队本人；冲锋 / 高跳拉开距离；啃甲测试头盔；地图 Boss 分次补刀；夹子、诱饵走开、天空岛出没点逐个换站位、巢穴子场景先经官方 LoadAndTeleport 下去、伏击重新潜伏、骑乘看护期间无敌并记 `cause=`、小偷诱饵换官方止血绷带、商人判据改核「百兽志没动它」、Z_NEWS 等 NPC 刷出并在出击图里另探一次。
+- **步骤表**：P5 四步自带刷怪；GZ_HUNT 先展示猎手再放猎物；P2_SZ_LAIR_PINS 挪到风暴区这一趟最后、先下到 B0；新增 `BEST_AUTO_Z_NEWS_RAID`；击杀数按实际刷出数改（P5_FARM_CLEAN、P11_THIEF_DOWN / DEAD、P11_MOUNT_DROP）；P3_DROP_COMMON 先靠近。
+- **生产（COMPAT）**：冠军之影与赤月夜钓出落点高度取主角脚下（`BestiaryFishingRules.RiseCandidate`、`BestiaryMapChampion.TryRiseAt`、`BestiaryRaidEvents`），`BestiaryFishingGuard` 第 5 节与 `FishingTests` 同步；小动物 Dev 刷点多试几轮。
+- **验证**：全量守卫 825/825（`BestiaryAutotestTableGuard` 本阶段刷过规则、`BestiaryFishingGuard`、`F3AutotestOrchestratorGuard` 各做反向验证）；回归 F3AutotestJudges、BestiaryRules、F3ValidationExecution PASS；隔离正式真编译、Dev 真编译 0 错误。Dev DLL 已部署，SHA-256 `E9E73331A90ED87880760107CDCF4DFAB5E4CE6985C37C83556CB93265142FDA`。未实机（L3 待 owner 重跑全自动）；UNVERIFIED：天空岛 a1 出没点运行时是否可达、农场镇岸边落点能否吸到导航面、P10 两只 Boss 能否在 25 秒内打完、潮闸镇警觉驻军是否会休眠让出名额。
+
+## 2026-12-01 百兽志 F3 实机中断后的近景和推进修复（COMPAT）
+
+- 旧 Dev 实机证据见 `BossRushValidation_20261201_113518_651.log` 和同轮 Player.log。零号区草狼崽首刷耗时 3.607 秒、距离 55.3 米。稀有逃跑、精英编队、领队倒下溃散分别用时 240.626、240.624、240.637 秒，均超时。中断时正处于呼救步骤。
+- 自然首刷先验原条件再展示。单体展示先挑可达的屏内近点，编队等真实手下完成后再移动观察者。近景用真实主相机、模型投影、墙体射线和连续停留判定。自动扣血和击倒走官方 Health.Hurt，目标、扣血结果和可视读数进报告。
+- 六项习性由用例准备角色并读取当前试验的行为。捕猎和拾尸临时降低观察者被 AI 看见的距离，结束或中断移除修饰。呼救需要同伴实际响应主角造成的伤害。07i 单独展示三个家族的招式。官方现存百兽志血条在语言重注入后刷新名称。
+- 运行期间在步骤结束时定期写进度。中断的旧轮次与修复后的验证分开记账，修复后的实际画面、游戏内耗时和整轮结论仍待新进程采样。旧轮还有英文官方血条未匹配、神秘商人阵营判断失败，商店实际打开且有 47 项在售；后者继续单列。
+- 本次验证通过 825 个守卫、4 组隔离回归及 Windows Dev / 正式编译。已核对两份隔离部署 DLL 与各自构建一致。Dev 包 `Bestiary-F3-Visible-Autotest.zip` 内 DLL SHA-256 为 `15DFC2E656E26EAF0AEF1D6AFC0ED04F812380D37BAF2D3D04350FB284428764`。
+
+## 2026-12-01 百兽志 F3 全自动验收整改（CR-2026-12-01-026 至 030）
+
+- **026、027 · 结果可信度**。必测断言跳过会使本轮 INCOMPLETE。自动步骤要有实际通过的断言。截图按声明张数核对落盘；缺帧失败。截图类完整落盘后仍待目检，测试台确认后记结果。manifest 的可选字段 `visualReview` 独立保留画面结论，summary 和离线 review 列出待看步骤与文件。
+- **028、029 · 入口与收回**。成套入口仅复用发起测试台和绑定的专用档。独立按钮跳过人工热键。03 先登记本趟同场景的满血近距成员，再检查传送后的实际距离，并等待同一实例走生产距离收回分支。此前收回、超限清理与清场均不能充当证据。
+- **030 · 原版共存、性能和覆盖**。官方拾荒者、蘑菇、狼、神秘商人分项观测，各自报告缺样。商人另验中立、真实商店界面和在售库存，第 90 项记录实际成交与回基地后的任务进度。性能分别核人数上限和实际刷怪窗口的帧耗。三张 Mod 图增加 24 个家族招式用例，九图共覆盖 87 个本地家族；两个跨图家族保留专项。75 个步骤读取官方血条文本。
+- **验证边界**。流程与判定为 OPERATIONAL，报告扩展为 SCHEMA+。按 Dev 与正式构建、源码守卫、隔离回归及 L3 分开记录。新代码的整轮 L3 尚待专用测试档产生本轮 manifest；此前截断的实机报告不算通过。
+- **本轮结果**。全量守卫 825/825，百兽志表 72 条反向样本、F3 编排 41 条反向样本均如预期转红。BestiaryRules、BestiaryItems、F3AutotestJudges、F3ValidationExecution 四组隔离回归通过。Windows 下使用游戏程序集副本编译 Dev 和正式版，97 个 Dev 标识在两版分别全部存在、全部缺席。游戏安装目录复核仍为修前的 375 步。
 
 ## 2026-12-01 百兽志全链路审核整改（CR-2026-12-01-001 至 025）
 
@@ -839,210 +1074,6 @@
   - owner 复跑 F3 看 BOSS_MAP_BEACON、ZOMBIE_CROWD_NAVIGATION，并在 ModConfig 面板切一次语言看标题。
   - 交付前换回正式构建，用 `check_dll_identifiers --expect absent` 实查。
 
-## 2026-11-24 玩家反馈：尸潮抽搐扎堆与打不死、龙裔卡墙、叮当停留（COMPAT / WIRE+；L1/L2，L3 待 owner）
-
-- **尸潮第 5 波起抽搐、不贴身、挤拐角和门外**（CR-2026-11-24-001）：官方 `TraceTarget` 每 0.15 秒调一次 `AI_PathControl.MoveToPos`，后者先取消在途寻路再排队。上百只丧尸同时追玩家时 A* 队列积压超过 0.15 秒，路径几乎都在算完前被取消，丧尸只能沿旧输入直走。新文件 `ZombieMode/ZombieModeCrowdNavigation.cs` 给 `MoveToPos(Vector3)` 加前缀，只拦本局在册、未结算的丧尸：
-  - 在途请求不取消，超过 2.5 秒没回调才重发。
-  - 近身保持官方 0.15 秒；8–40 米按距离插值到 1 秒，比较时留 0.03 秒一帧余量。
-  - 没有路径、走到终点、被瞬移，或玩家挪位超过距离的两成（至少 2 米）时立即重算。
-  - 模式未激活时第一句就放行；判定异常也放行官方寻路。
-- **叠罗汉、打不到**（CR-2026-11-24-002）：最近刷怪点会让一波几十只在同一坐标出生，恢复监控也把掉队的拉回同一点。叠在别人头顶的丧尸高出子弹平面，看着打中实际打不到，还堵门卡住整波。
-  - 普通 / 分裂丧尸的出生点和远距恢复点记 2 秒。目标点已被占时，按 1.6 / 3.0 / 4.4 米三环找可达、同层、不隔墙、不更贴近玩家的空位，每只最多 8 次查询；找不到就用原点。
-  - 每秒一次的恢复巡检连续两次看到丧尸脚下是别的角色，就用 ECM2 `SetPositionAndRotation` 把它拨到下面那只旁边的可达地面，并立即重新寻路。不新增 Update。
-  - 安全区兜底弹出原来也把多只丧尸送到同一个最近刷怪点，提交前复查补上，同样走散开入口。
-  - 复查补源头预防：登记丧尸时给它的 ECM2 移动组件挂 `collisionBehaviourCallback`，别的角色（刚体上有 ECM2 `CharacterMovement`）不可站、不可跨上、不可停在边缘、不随其移动，叠上去会顺着胶囊滑下；聚怪奖励每 0.2 秒往一点拉也不再摞起来。回调全体共用一个静态委托，ECM2 只在脚下命中、台阶、停靠、平台判定时调用，地面和墙没有刚体时一次属性读取就返回。上面的巡检拨离只兜卡在两只中间缝里的少数情况。
-- **鸭王杯龙皇召唤龙裔卡墙**（CR-2026-11-24-003）：后备落点固定取起飞点世界 +Z 5 米，不做落地校验。现在从起飞点向 8 个方向、按 5 / 3.5 / 2.2 米找点，要求在导航面上、与起飞点连通、同层、射线不隔墙；都不行就落在起飞点。
-- **叮当重铸时乱跑**（CR-2026-11-24-004）：对话、重铸、商店结束后只站 10 秒。`DEFAULT_DIALOGUE_STAY_DURATION` 改为 150 秒，聊天与重铸入口改用这个常量；商店和重铸界面关闭（`showFarewell`）时至少站这么久。再次交互、剧情触发照旧会打断；婚礼与跟随的短停留不变。
-  - 提交前复查发现：停留期间移动组件丢弃寻路结果，停留结束还会恢复闲逛，召唤道具在这 2.5 分钟里会像失效一样。两个召唤入口现在先打断停留；剧情对话和婚礼教堂站桩不打断。
-- **守卫与回归**：
-  - 新守卫 `ZombieModeCrowdNavigationGuard`、`DragonKingDescendantSpawnPlacementGuard`、`GoblinPostDialogueStayGuard`；`ZombieModeBossRushSpawnPointsOnlyGuard`、`EnemyRecoveryOwnershipGuard` 随结构同步。
-  - 新执行回归 `ZombieModeCrowdNavigation`：覆盖节流判定，并用 0.4 秒回调延迟模拟队列积压，不节流时一条路径都送不到。
-  - `ZombieModeSpawnRuntime` 新增散开用例：占位、三环、隔墙、查询上限、记忆过期、贴安全距离、恢复散开。`EnemyRecoveryRuntime` 断言巡检逐只调用拨离，`ZombieModeSafeZoneRuntime` 断言兜底弹出走散开入口。
-  - 反向验证 15 处破坏全部转红，按 SHA 还原。
-  - 源头预防复查：守卫补断言（共享静态委托、四个标志、回调里不记日志 / 不分配 / 不查场景、不覆盖别的系统已挂的回调、登记入口必挂）；`AuditModeLifecycle` 断言登记只挂一次；6 处破坏全部转红，按 SHA 还原。
-- **性能复查**（owner 要求「是优化、不卡顿、最优实现」）：
-  - 寻路前缀：模式未激活读一个属性就返回；激活时 HashSet、Dictionary 各查一次加几次字段读取，不分配。原来每只每秒 6.7 次请求、在途的全被取消；现在每只最多一个在途请求，远处约 1 秒一次，算出来的路径都被用上，A* 总请求量下降。
-  - 可达性查询走 A* `GetNearest` 加连通区比较，不发起寻路。散开先用落点记忆排除已占格子，只在目标点被占时查，每只最多 8 次；拨离只在连续两次叠住时查。
-  - 叠罗汉回调不新增帧循环；巡检复用原有每秒一次的恢复巡检。龙裔落点每次召唤算一次，先射线后可达；叮当停留只是协程计时。
-  - 以上是静态分析与离线回归，实机帧耗未采样。
-- **验证**：
-  - 变更相关守卫 545 项 PASS；`GameplayValidationCoverageGuard` 在全量里瞬时转红一次（另一会话正在改覆盖数据），单独复跑 PASS。
-  - 相关回归 16/16 PASS（含 Reforge、Goblin、Zombie、Mode H 各组）。
-  - Windows 正式编译 0 错误，只有既有的 Mode H 两条 CS0649。部署 DLL 与 `Build/BossRush.dll` 的 SHA-256 一致（`E8A418A8C0CCBCAA…`）。
-  - 归档：台账将超 1500 行，2026-10-09 / 10 五节逐字移入 `archive/FIX_TRACKER_2026-10.md`。
-  - 源头预防复查后：干净签出（HEAD + 本次改动）正式编译通过（ECM2 回调按真实程序集编过）；全量守卫失败集合与 HEAD 相同（16 条缺本地资源）；相关回归 12/12 PASS。主工作区正式构建已部署，游戏目录 DLL 与 `Build/BossRush.dll` 一致（`289682D2…`，含其他会话未提交的改动）。
-  - 没有启动游戏、没有读写存档。实机清单见 CR 条目，性能未采样。
-
-## 2026-11-24 F3 验收补用例：许愿七项 + 尸潮 / 龙裔 / 叮当（SAFE 为主；龙裔落点函数改 internal static 属 COMPAT；L2，L3 待 owner 跑 F3）
-
-- 覆盖：本会话批 0–E 的许愿七项，以及 `d21fe965`、`f7747bbb` 两个提交（尸潮寻路节流、落点散开、叠罗汉；龙裔落点避墙；叮当关店后停留 2.5 分钟、召唤可打断）。
-- 新文件 `DebugAndTools/F3GameplayValidationWishes.cs`：整份 `#if BOSSRUSH_DEV`，不写存档。共 14 条用例，另有 2 条清场核对。
-  - 基地阶段接在 `RunReviewFixBaseCases()` 后面，宿主 partial 只多一行。
-    - `INK_SKIN_ASSETS`
-    - `ARENA_EXPEDITION_TUNING`
-    - `MUTATOR_SWARM_WEIGHT`：生产加权抽取 20 万次，群鼠频率与权重 1 的平均之比要落在 0.4–0.6。
-    - `WISH_FOUNTAIN_RULES`
-    - `PETNEST_SOUL_FEED_RULES`
-    - `AFFINITY_GIFT_JOURNAL_ROUNDTRIP`
-    - `NPC_NAMEPLATE_SETTING`
-    - `GOBLIN_POST_DIALOGUE_STAY`：照关店调用传 10 秒加告别，等 11.5 秒仍在站，召唤后停留清掉、开始跑向玩家。
-  - 竞技场阶段接在 `MODE_ZOMBIE_REWARD_FIXES` 后面。
-    - `ZOMBIE_CROWD_NAVIGATION`：
-      - 节流前缀已挂上，每只丧尸都挂着尸潮碰撞回调。
-      - 12 秒采样内，没有丧尸连续 3 秒站在别的角色身上且高出半米。
-      - 20 米外的丧尸平均每秒重算不超过 3.5 次。
-    - `ARENA_EXPEDITION_ORDER`、`BOSS_MAP_BEACON`、`EQ_SILENCE_BELL_WARD`、`ARENA_EXPEDITION_CLEANUP`：开「单挑 · 困难 · 短征」这一局后依次核对。
-      - 钟罩走受击扣血前的共享入口，并核对 `Health.Hurt` 的转写补丁。原因：套件每帧给玩家开无敌，`Hurt` 在无敌判定处就返回了。
-      - 收尾时调 `ArenaExpeditionState.End()`，与切图时的收尾相同，免得后面的用例带着困难战帖。
-    - `DRAGON_DESCENDANT_SPAWN_PLACEMENT`：从玩家脚下和贴墙处各取 16 次落点。
-- 生产代码只动一处：`DragonKingAbilityController.ResolveDescendantSpawnNear` 由 `private` 改为 `internal static`。它本来就不读实例状态，F3 直接调它。`DragonKingDescendantSpawnPlacementGuard` 跟着改签名；把签名改回 `private` 后守卫转红，按 SHA 还原。
-- 接线：
-  - `compile_official.bat` 登记新文件。
-  - `ArenaCaseIds` 补 6 个场内 ID，进不了竞技场时这些用例一起记 SKIP。
-  - `GameplayCoverage.json` 把 16 个 ID 分进 11 个功能的 `automatic`。
-- 验证：
-  - 全量守卫 788/788 PASS。
-  - `AuditCombatSeptember`、`BossHealthScaling` 两个编译龙皇文件的回归 PASS。
-  - Dev 构建 0 错误，已部署，游戏目录 DLL 与 `Build/BossRush.dll` 一致（`418686A3D6254241…`）。`check_dll_identifiers --expect present` PASS。
-- 结论（2026-11-24 首跑 `20261124_150538_879`）：见上面「F3 首跑结论」一节。新增用例 11 条 PASS、1 条 SKIP（叮当在婚礼教堂）、2 条 FAIL 已修（烽烟圈漏标内容 Boss 是产品缺陷，尸潮用例被初始流派面板卡住是脚手架问题）。交付前要换回正式构建，并用 `check_dll_identifiers --expect absent` 实查。
-
-## 2026-11-24 玩家许愿七项 · 批 E 止语钟罩 500220（COMPAT；L1/L2，L3 待 owner，未提交）
-
-- **止语钟罩**（第 10 项「自充能护盾」）：新增 `Integration/NewWeapons/SilenceBell/`，含 Config、Rules、Runtime、Fx、WeaponConfig、Shop 六个文件。
-  - 图腾，品质 5。80 点护罩先于生命吃敌方直接与爆炸伤害；持续伤害、装备效果不吃。最后一次挨打 5 秒后每秒回 20，打碎后至少 9 秒。
-  - 接在现有致死前入口 `ZombieModeDamageRuntime.ReduceFinalDamage`，顺序：残日盾片 → 钟罩 → 丧尸模式门，所以对全模式生效。
-  - 未佩戴时首行 O(1) 返回；驱动只在出击场景实际佩戴时存在。卸下只撤驱动、余量保留（穿脱不能补满）；死亡、换场景、宿主销毁才满罩。
-  - 表现：头顶铜条压在官方血条上沿，过官方 HUD 显隐与暂停双门并登记 `PersistentHudVisibilityGuard`。另有铜钟虚影、碎裂金屑墨烟、回满金环、三声钟声。只用共享 FX 材质与水墨色板，不新建材质或着色器。
-  - 来路：无声钟守好感 5 级的第二只匣子「钟守的铜钟罩」，30 枚背包贝壳；本人、钟庭装置、婚后基地一致。节拍器的兑换事务提成 `ReloadMetronomeTrade.TryExchangeForShells(typeId, shellCost)`，门槛提成 `CanTradeAt`，两只匣子共用；节拍器行为不变。不进叮当商店，登记掉落黑名单。
-  - 不新增配置键或存档字段。TypeID 台账三处改为下一可用 500221。
-- **图标**：暂借 `collectible_sky_bronze_windbell`。正式图标 `silence_bell.png` 的说明已追加到 `docs/guides/出征令与许愿七项_生图说明.md` 末节：照现有物品图标的玩具感 3D 渲染画风，钟舌被布条缠住，轮廓必须和铜风铃分得开。交付后换声明、登记 `production_icon_manifest`、重打图标包、补 Wiki 页图标。Wiki 页暂用首字字牌。
-- **守卫**：
-  - 新守卫 `SilenceBellWiringGuard`。
-  - 同步修改 `ReloadMetronomeWiringGuard`（钟守货架两件、事务转发）、`EquipmentFactoryConfiguratorRegistrationGuard`、`LootBlacklistDataRegistryGuard`、`PersistentHudVisibilityGuard`。
-  - 反向验证：在生产代码里做 7 处破坏，全部转红，按 SHA 还原。
-    - 护罩改 60
-    - 卸下时重置护罩
-    - 入口挪到盾片前
-    - 货架门槛改 4 级
-    - 铜条不跟官方显隐
-    - 配置器名错位
-    - 打碎只顺延 5 秒（执行回归转红）
-- **执行回归**：
-  - 新增 `SilenceBellRules`，直接编译生产状态机，23 项断言，含「打碎后不挨打第 13 秒回满」时间线。
-  - `ResidualSunShield`、`IntegrationThirdReviewFixes` 两个夹具编译真实伤害入口，补钟罩替身。前者新增断言：钟罩收到的是盾片挡完之后的伤害。
-  - `DynamicItemInitialization`、`PassTheBomb`、`ReloadMetronome` 同跑 PASS。
-  - 终验全量时又发现两个夹具没跟上钟守的第二只匣子，已同步：
-    - `PermanentDuckNpcDialogue`：钟守蓝图改断言两件（节拍器、钟罩），都是 5 级、各一件。
-    - `SkyIslandInteraction`：生成器带上钟罩匣子字段，链接真实 `SilenceBellConfig`。新增断言：装置上有第二只匣子，5 级前隐藏，5 级打开贝壳兑换而不是现金商店，销毁时一起释放。反向验证：把装置子节点名改错后转红，按 SHA 还原。
-- **终验（批 0–E 合计）**：
-  - 全量守卫 788/788 PASS。首轮全量查出 `ModBehaviourInstanceClassificationGuard` 红：批 A 的出征令让 `Interactables/` 净减 1、`WavesArena/` 新增 2，总数 414 → 415。`--changed-only` 跑不到这条守卫。已同步守卫基线与分类文档，往生产文件加一行探针后转红，按 SHA 还原。
-  - 全量执行回归（带 DLL 环境变量）170 PASS / 3 FAIL。其中两项是上面那两个夹具，修好后单独重跑都 PASS。第三项 `FieldAdventureVisuals` 和批 D 一样，Unity 没出报告；本批没有改它涉及的文件。
-  - Windows 正式编译 0 错误，部署 DLL 与 `Build/BossRush.dll` 的 SHA-256 一致（`66FAFBEF8C32EAAF…`）。
-  - Wiki 构建 PASS。
-  - 台账超过 1500 行：把 10-11 至 10-17 已闭环的 16 节逐字归档到 `archive/FIX_TRACKER_2026-10.md`，核对零丢失。10-18、10-16 玩家反馈、10-14 三节带 UNVERIFIED，留在正文。
-- **文档**：
-  - Wiki 新增中英 `equipment__silence_bell`，并接入目录、导航、信息框；装备总览加一条，件数改为 42 / 25。
-  - repowiki 新增专题「止语钟罩（SilenceBell）」，挂进「自定义武器系统」，节拍器专题补一行事务提取说明。
-  - 实机用例 `M_EQ_SILENCE_BELL_01`–`05`。
-  - 没有启动游戏，没有读写存档；铜条位置、虚影观感、钟声与性能都待 L3。
-
-## 2026-11-24 玩家许愿七项 · 批 D 烽烟圈（COMPAT；L1/L2，L3 待 owner，未提交）
-
-- **烽烟圈**（第 8 项「Boss 地图标记」）：新增 `Utilities/BossMapBeacon/`，含纯规则、表现、RuntimeModule 三个文件；宿主只注册一行。
-  - 适用模式：标准 / 无间、Mode D、E、G。
-  - 地图标记：每只 Boss 一个官方 `SimplePointOfInterest`。
-    - 先画朱砂区域圈，35 / 20 / 10 米三档；圆心偏开 Boss，偏移不超过半径的 15/35，每 8 秒重落一次。
-    - 安静满 60 秒收一档；主角打到这只 Boss，安静计时从头算。
-    - 主角走到 40 米内，或者圈收到 10 米后又安静 60 秒，就显形：圈换成点标记，换水墨烽火图标并放大 1.3 倍。显形时 Boss 身上冲起一道暗红墨烟光柱，配一声战鼓，全场同一时刻最多一道。
-    - 同屏最多 8 个，按距离由近到远补位；只标敌对的 Boss（Mode E 不标自己阵营）。
-  - 数据只读现成登记表，不做场景查找：竞技场 / Mode D 读 `CopyTrackedBossCharactersTo`，Mode E 读 `ModeEAliveEnemies`，Mode G 读 `CollectTrackedBosses`。
-  - 三种模式都不在时 O(1) 早返。`Health.OnHurt` 只在有标记时订阅；最后一个标记移除、ClearAll、换场景、销毁时都会退订。
-  - 不新增 TypeID、配置键或存档字段。
-- **批 A 漏跑的夹具**：本批跑全量回归时才发现，批 A 在竞技场模块加了出征令调用，两个整编 `WavesArenaRuntimeModule` 的夹具缺替身，一直编不过。
-  - `ModuleOwnerCleanup`：替身补上 `ApplyExpeditionTierToContentBoss`，并断言每个内容 Boss 登记前都先乘战帖。
-  - `AuditModeLifecycle`：
-    - `wave_ordering`：补出征令替身，断言定队列发生在洗牌与前 20 波保护之后，全征仍按过滤池计数。
-    - `wave_owner`：补 `EndExpeditionRun` 与两处 `ResetStaticCaches` 计数，断言换场景结束本局、销毁时同时清两份缓存。
-- **守卫**：新守卫 `BossMapBeaconGuard`。反向验证：在生产代码里做 4 处破坏（订阅布尔、敌对过滤、重落常量、宿主来源），守卫全部转红，按 SHA 还原。执行回归 `BossMapBeaconRules` 约 2025 项断言；把显形边界的 `<=` 改成 `<` 后转红，按 SHA 还原。
-- **验证**：
-  - 变更相关守卫 534/534 PASS。
-  - 全量执行回归 166 PASS / 5 FAIL，5 项都是环境原因：
-    - `AuditCombatSeptember`、`SkyIslandCombatRuntime` 缺 `GAME_PATH` / `BOSSRUSH_HARMONY_DLL`；`EnemyRecoveryRuntime`、`ZombieModeSpawnRuntime` 受 NuGet 缓存内存不足（OutOfMemory）影响。这四项补齐 DLL 环境变量后单独重跑，全部 PASS。
-    - `FieldAdventureVisuals` 两次都是 Unity 的 `Library/SourceAssetDB` 被另一进程锁住、没出报告；本批没有改它涉及的文件。
-  - Windows 正式编译 0 错误，部署 DLL 与 `Build/BossRush.dll` 的 SHA-256 一致（`75135C493D29F5CA…`）。
-  - Wiki 构建 PASS。
-- **文档**：
-  - Wiki 中英「游戏模式总览 · 通用规则」新增一条。
-  - repowiki 新增专题「Boss 地图烽烟圈」，并在「高级功能」挂上链接。
-  - 实机用例 `M_BOSS_BEACON_01`。
-  - 没有启动游戏，没有读写存档；圈在 M 图上的观感、光柱与战鼓、8 个上限、性能都待 L3。
-
-## 2026-11-24 玩家许愿七项 · 批 C 献魂 + 心意簿 + 友好 NPC 名牌（COMPAT / SCHEMA+；L1/L2，L3 待 owner，未提交）
-
-- **献魂**（第 5 项）：巢页「成长」下一行「献魂（N 遗魂）」，水墨确认框。只扣这只崽自己血脉的遗魂，2 魂换 1 经验，一次补到下一级；每只崽每个游戏日一次（`lastSoulFeedDay` = `GameClock.Day + 1`，0 = 从没献过，SCHEMA+、bundle 版本不变）；满级、远征中、拿不到游戏时钟时拒绝。事务照治疤的候选包。演出 `PetNestSoulFeedFx`：魂火绕头像汇入、墨环、磬声、「Lv.N」朱印。
-- **心意簿**（第 6 项）：`NPCGiftSystem.ResolveGiftPreference` 成为反应类型与心意簿共用的唯一判定（厌恶物品 → 喜欢物品 → 收集品 LikedBy → 喜欢的标签）；普通礼物路径第一次命中就记进 `AffinityData.knownLikes` / `knownDislikes`（SCHEMA+，旧档读成空），好感浮字贴纸笺「心意簿添了一笔」。好感页详情加「心意」一节，按当前配置对照，未摸清的只写剩几样。
-- **友好 NPC 名牌**（第 6 项）：ModConfig 下拉「不显示（默认）/ 走近时显示 / 一直显示」，默认关延续 CR-2026-10-21-003。选项状态在静态类型 `FriendlyNpcNameplateSettings`：第一版写成 ModBehaviour partial，被 `ModBehaviourPartialBudgetGuard` 拦下，按 AGENTS 4.15 改成独立类型，`Config.cs` 只留三行转发。显示 `FriendlyNpcNameplates` 只读 `NPCNameTagHelper` 登记快照，每帧先过 HUD 显隐与暂停两道门；关时 O(1)，不建任何东西。
-- **守卫**：
-  - 新守卫 `PetNestSoulFeedGuard`、`AffinityGiftJournalGuard`、`FriendlyNpcNameplateGuard`。
-  - `PetNestUILayerGuard` 纳入献魂文件；`PersistentHudVisibilityGuard` 登记名牌。
-  - `CollectiblesCatalogGuard` 改为在解析器里查收集品偏好，并要求反应类型转发给解析器（同步改动，不是放宽）。
-  - `ModConfigOptionChangeGuard` 能识别「静态设置类型」形状：白名单要写 `ModName + 类名.常量`，单键 loader 要写类名转发，未接线时扫描报盲。
-  - 新增与改动的断言全部做了反向验证：共 32 处破坏都转红，按 SHA 还原。其中一处破坏写在注释里，守卫先剥注释，所以没转红，这是一次无效探针；改成真实代码后转红。
-- **回归**：
-  - `ContentTransactions` 的 `PetNestSoulFeed` 13 项。
-  - `NpcAuditFixes` 的 Affinity 组，心意簿用例共 56 项。
-  - `SkyIslandInteraction` 的名牌快照 3 项。
-  - 三处生产变异（删日戳、删去重、删 2.2 米缺省高度）各自让对应夹具转红。
-  - `PetNest` 四组仍 PASS。
-- **验证**：
-  - 变更相关守卫 487/487 PASS。
-  - Windows 正式编译一次报 CS0165（名牌屏幕坐标 `local` 在 `&&` 短路后未确定赋值）；初始化后 0 错误。部署 DLL 与 `Build/BossRush.dll` 的 SHA-256 一致（`4A3DB955CFDA5839…`）。
-  - Wiki 源中英同步了遗种巢（献魂）、好感与婚姻（心意簿）、配置选项（名牌）；repowiki 更新了「遗种巢系统」「好感度框架核心」「功能开关配置」。
-  - 实机用例：`M_PETNEST_SOULFEED_01`、`M_AFFINITY_JOURNAL_01`、`M_NPC_NAMEPLATE_01`。
-  - 没有启动游戏，没有读写存档；献魂数值手感、演出位置、纸笺与名牌观感都待 L3。
-
-## 2026-11-24 玩家许愿七项 · 批 0 水墨套件 + 批 A 出征令与群鼠战术 + 批 B 许愿台星宿与星灯（COMPAT / SCHEMA+；L1/L2，L3 待 owner，未提交）
-
-- **背景**：许愿台优先级表第 1、2、4 项，owner 逐项拍板（方案 `.claude/plans/toasty-frolicking-fern-*.md`）；美术方向水墨东方，UI、交互、特效要史诗、无塑料感。第 7 项天空岛刷新不做（已经削过一次）。
-- **批 0 水墨套件**：`Common/UI/BossRushInkSkin.cs`（墨底、金框、朱印、笔势揭示、落印、`BossRushInkMotion` 不受 timeScale 影响、暂停时冻结）；`tools/gen_ink_ui_sfx.py` 程序化生成 11 个低频音效到 `Assets/Sounds/InkUI`（钟、磬、纸、笔、战鼓、余烬）；`UI制作共识.md` 新增第 12 节。
-- **出征令**：路牌主选项改为「出征令」，打开水墨面板 `ArenaExpeditionOrderPanel`，三栏为阵容 × 战帖（轻松 / 标准 / 困难 / 噩梦）× 征程（短征 12 / 长征 24 / 全征）。
-  - 数值只在 `ArenaExpeditionTuning.cs`，是本局临时倍率：不进 ModConfig，Mode D 借用竞技场模块时不生效。
-  - 本局快照 `ArenaExpeditionRun` 由竞技场模块持有。短征、长征在洗牌之后定队列，末波是强 Boss 压轴。出场、倒计时预告与完成判定都经 `ResolveRunPresets` 读队列。
-  - 战帖倍率：普通 Boss 在全局倍率之后乘，内容 Boss 在 `RegisterContentWaveBoss` 登记时乘。乘法用修饰器，来源是 `ArenaExpeditionBossScaling`，保持当前血量比例，并调低 AI 反应时间。
-  - 不随战帖变的奖励：Boss 自带掉落和无间奖金按未乘战帖的生命计算。
-  - 通关箱：件数按 `ceil(基数 × √(L/N))` 折算再按战帖增减；困难起品质下限 6。
-  - 成就：旧通关、无伤、速通、累计只认全征 + 标准及以上；无间成就轻松档不计。新成就 `nightmare_clear`，图标待画，说明见 `docs/guides/出征令与许愿七项_生图说明.md`，没交之前用默认图标。
-  - 面板记住上次选择：`BossRushLocalPrefs`，写入 `<Mod>/Cache/LocalPrefs.txt`（SCHEMA+）。
-  - 演出：局内右侧有战帖小朱印 `ArenaExpeditionHud`（登记为 PERSISTENT 常驻 HUD）；压轴与噩梦登场有水墨标题幕 `ArenaInkTitleCard`（登记为 EXCLUDED）。
-- **群鼠战术**：`MutatorDefinition` 加 `Weight` / `ExclusiveGroup`，`RollAndApply` 改为按权重不放回抽取，抽中后剔除同组。群鼠权重 0.5、体型 ×0.75、移速 +30%（原 ×0.6 / +45%），与巨灵兵同在 `enemy_size` 组。
-- **许愿台（批 B，第 3 项）**：
-  - 最少字数 20 → 4，按标准化后的有效字（字母、数字、汉字）数；提交校验与面板计数同一口径（`CountWishChars`），修掉旧版两边口径不一致。提示改成玩家视角，删掉「请不要输入无效/垃圾内容哦~」。
-  - 星宿祈向：标题下一道十二宿穹顶（`WishFountainConstellations.cs` + `WishFountainUI_Constellations.cs`），一宿对应一个奖励类别。点亮后关面板开抽时经 `AddChosenWishCategory` 并进 `matchedCategoryIds`，等同写中关键词；品质概率与偏置上限不变。抽奖前先建奖池，关键词匹配不再依赖预热是否已完成。祈向只在本地，不进发送管线。送出时流星从点亮的一宿划进星泉。
-  - 星灯：`WishFountainDanmakuView` 保留类名与公开入口，横向弹幕改成从面板两侧升起的纸灯，三层景深，同屏最多 12 盏，本层嵌套 Canvas 隔离批次重建。上墙前经 `FilterLanternWishes` 重跑联系方式 / 敏感词 / 字符多样性、压三遍以上的连续重复片段、按规范化文本去重。
-  - 「星灯」开关在面板右上角，记在 `BossRushLocalPrefs` 的 `wish.starRiver`；熄灯后不拉取、不预热。
-- **重铸注释**（SAFE）：`ReforgeSystem.cs` 三处与代码不符的注释改正：费用是价值的 1/100 不是 1/1000，没有保底，最终值夹在预制体值的 30%~200%。数值维持现状。
-- **守卫与回归**：
-  - 新守卫 `tests/ArenaExpeditionOrderGuard.py`：6 处破坏都在预期断言上转红，按字节还原。
-  - `NonWaveBossSpawnGuard` 逐字钉住的 `RegisterContentWaveBoss` 方法体同步加入战帖调用，删掉这行即转红。
-  - `PersistentHudVisibilityGuard` 登记了三个新文件。
-  - 新守卫 `tests/WishConstellationLanternGuard.py`：最少字数、计数口径、十二宿与类别一致、抽奖顺序、清洗、开关门控共 7 处破坏都转红，按字节还原。
-  - 执行回归 `ArenaHostRemainder`：替身记录调用顺序，断言「全局倍率 → 战帖 → 激活」和「销毁收掉快照与面板」。在 scratchpad 稀疏副本里两处破坏都转红，共享生产文件没有被改动。
-- **文档**：Wiki 源 `WikiContent` 中英同步了标准 BossRush（出征令）、变异词条、成就大全（46 个）、许愿台（星宿祈向、星灯、4 字）；repowiki「许愿台系统」已更新；实机用例新增 `M_WISH_02`、`M_WISH_03`；repowiki「难度级别系统」「功能开关配置」和竞技场「架构设计」已更新；`GameplayCoverage.json` 新增实机用例 `M_STANDARD_03`–`06`、`M_MUTATORS_03`。
-- **验证**：
-  - 已通过：变更相关守卫全部 PASS；Windows 正式编译 0 错误（只有 2 条既有 CS0649），游戏目录 DLL 的 SHA-256 与 `Build/BossRush.dll` 一致；执行回归 10 项 PASS（含 `ArenaHostRemainder`、`AchievementRuntime`、`HostMapArenaOwners`、`BossHealthScaling`）；Wiki 站点构建通过。
-  - 批 B：变更相关守卫 430 PASS；正式编译 0 错误，游戏目录 DLL 与 `Build/BossRush.dll` SHA-256 一致（`7261404191d77e6c…`）；Wiki 站点构建通过。许愿台没有可隔离的执行回归夹具，行为只到 L1/L2；星灯同屏开销未采样。
-  - 未做：没有启动游戏，也没有读写存档；面板手感、角标位置、压轴标题幕、星宿穹顶与星灯观感都待 L3。
-  - 待定：更新日志等发版时定版本号再写。
-
-## 2026-11-21 玩家反馈四项 + v2.6.2 发版准备（COMPAT；L1/L2，L3 待 owner）
-
-- **收藏册没鼠标**：`BossRushUIKit.EnforceModalInputPause` 每帧把未归还租约的 token 补进当前 InputManager（`ReassertModalInputBlocks`；`blockInputSources` 是 HashSet，幂等），记下实际挡住的那个 InputManager，归还时只在它身上放开。官方 `InputManager.UpdateCursor` 每帧按「输入是否被挡」重写光标，token 一丢就和租约来回拉扯。执行回归 `SharedModalInput` 新增晚到的 InputManager、token 丢失补占、已归还不补占三项；去掉补占调用实跑转红，还原后转绿。
-- **出击图崽背包反复「背包与仓库还没就绪」**：官方 `OnCollectSaveData` 采集成功且巢数据进了缓存后，`PetNestSaveCoordinator.SettleOfficiallyCollectedAssets` 只撤采集那一刻 owner 的基地资产义务，降为引擎「还欠一次 SaveFile」；失败提示只在原因变了或玩家主动操作时弹。`AssetSnapshotBoundaryGuard` 同步；`ContentTransactions` 新增 `PetNestOfficialCollectSettlesBaseObligation`（基地采集后出击可封存 / 出击图采集不降级 / 巢数据没进缓存不降级），去掉降级调用实跑转红。
-- **首次登记格子没弹出**：`CollectionRegisterContainer` 逐个调用 `OnStartLoot` 订阅者、各自 try；调完 LootView 没开就直接设 `targetLootBox` 再开；打不开、3 秒超时、按钮没建出来都走 `Fail()`，提示并回到收藏册。收藏册页脚写真实原因（`RegisterBlockedReason`），人在基地却登记不了时打 `Debug.LogWarning`；「能不能登记」变了就重刷。根因没在实机复现，这是对所有失败路径的加固。`CollectiblesCatalogGuard` 新增 5 条断言，4 处破坏实跑转红。
-- **许愿抽奖削弱**（玩法数值，owner 要求「狠狠削弱，按游玩时长限制品质」）：下限 Q3，权重 Q3..Q8 = 45/33/15/5.5/1.2/0.3（旧表 Q4 起步 13:9:5:3:2，Q7 以上约 16%）；按本档游玩时长封顶，不满 5/15/30/60 小时最高 Q4/Q5/Q6/Q7，读不出按 Q4；品质改为对整个奖池掷，关键词筛出的池子只决定同品质里挑哪件。品质掷骰原样提到新 partial `WishFountainRewardOdds.cs`（Selection 超了 1200 行新文件预算），已登记编译清单。新守卫 `tests/WishRewardOddsGuard.py`，5 处破坏实跑转红。
-- **发版准备**：`info.ini` 升 2.6.2 并拷进游戏目录（SHA-256 一致）；WikiContent 新增中英 `changelog__v2_6_2`，补总览与 catalog；收藏册、许愿台 Wiki 中英同步；工坊简介 `../a.md` / `../b.md` 换成 v2.6.2，超预算按规则删掉 v2.6.1 段（7587 / 7648 ≤ 7700）；repowiki 收集品、许愿台、遗种巢、UI 系统集成四篇同步。
-- **验证**：全量守卫 778 PASS；Windows 正式编译 0 错误（2 条既有 CS0649），游戏目录 DLL SHA-256 与 `Build/BossRush.dll` 一致；全量执行回归 167/170，补设游戏程序集环境变量后 `AuditCombatSeptember`、`SkyIslandCombatRuntime` PASS，`FieldAdventureVisuals` 因本机 Unity 批处理没有许可证（No ULF license）产不出报告，它不编译本次改动的任何文件，记为未验证；Wiki 站点构建通过。没有启动游戏，也没有读写玩家存档，四项都待 L3。
-
 ## 2026-10-21 丧尸模式专项审查与修复（COMPAT，L1/L2，未部署）
 
 本轮修复五项新发现与一项既有问题：CR-2026-10-21-004 撤离工厂接受结算回执后才返程；005 现金到账先提交点数、异常时核对官方余额，通知故障不重复发钱；006 开波回收已销毁星点登记，即使实体掉落列表为空也执行；007 三种预警自然过期补结算，避免低帧率漏触发；008 骚扰弹按帧轨迹检测并停在原目标点；CR-2026-10-20-001 三叉/散射移除二次削伤，保留选卡代价。Mode F 未提供新回执时沿用既有工厂行为，新增字段为可选、无存档格式变化。
@@ -1076,6 +1107,13 @@ L3 验收：Z1，单弹枪选三叉/散射后对同种敌人比较全中伤害�
 
 ## 归档索引
 
+- 2026-11-24 玩家反馈：尸潮抽搐扎堆与打不死、龙裔卡墙、叮当停留（COMPAT / WIRE+；L1/L2，L3 待 owner）（2026-12-03 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-24 F3 验收补用例：许愿七项 + 尸潮 / 龙裔 / 叮当（SAFE 为主；龙裔落点函数改 internal static 属 COMPAT；L2，L3 待 owner 跑 F3）（2026-12-03 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-24 玩家许愿七项 · 批 E 止语钟罩 500220（COMPAT；L1/L2，L3 待 owner，未提交）（2026-12-02 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-24 玩家许愿七项 · 批 D 烽烟圈（COMPAT；L1/L2，L3 待 owner，未提交）（2026-12-02 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-24 玩家许愿七项 · 批 C 献魂 + 心意簿 + 友好 NPC 名牌（COMPAT / SCHEMA+；L1/L2，L3 待 owner，未提交）（2026-12-02 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-24 玩家许愿七项 · 批 0 水墨套件 + 批 A 出征令与群鼠战术 + 批 B 许愿台星宿与星灯（COMPAT / SCHEMA+；L1/L2，L3 待 owner，未提交）（2026-12-02 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-21 玩家反馈四项 + v2.6.2 发版准备（COMPAT；L1/L2，L3 待 owner）（2026-12-02 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-17 潮闸镇背向门前区：门背对镜头时站到门前也收起本栋上部（COMPAT；L1/L2，L3 待 owner）（2026-12-01 月初归档，台账超 1500 行） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-13 官方室内补光与去装饰草（COMPAT / WIRE+；L1/L2，未部署 / 新画面待验）（2026-12-01 月初归档，台账超 1500 行） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-13 末班编组站验收缺陷修复（COMPAT；L1/L2 完成，未部署 / L3 待验）（2026-12-01 月初归档，台账超 1500 行） → `archive/FIX_TRACKER_2026-11.md`

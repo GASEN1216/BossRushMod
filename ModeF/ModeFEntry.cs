@@ -370,6 +370,10 @@ namespace BossRush
                 owner.TryRollMutatorsForArena("ModeF");
                 profiler.Mark("RollMutators");
 
+                // 首批生成可能同步登记死亡回调，先完成本局状态初始化。
+                StartModeFRun();
+                profiler.Mark("StartRuntime");
+
                 // 一次性生成所有 Boss（复用 Mode E 逻辑）
                 #pragma warning disable CS4014
                 spawnRuntime.ModeESpawnAllBosses(modeFSessionToken, relatedScene);
@@ -385,10 +389,6 @@ namespace BossRush
                 // 生成快递员
                 owner.SpawnCourierNPC();
                 profiler.Mark("SpawnCourier");
-
-                // 启动状态机
-                StartModeFRun();
-                profiler.Mark("StartRuntime");
 
                 owner.ShowMessage(L10n.T(
                     "血猎追击模式已激活！持续掉血，击杀Boss回血续命！",

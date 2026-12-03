@@ -2,16 +2,39 @@
 from pathlib import Path
 import sys
 import tempfile
+import os
+import time
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
-from run_runtime_regressions import run_command, run_project_fixture
+from run_runtime_regressions import prune_invocation_dirs, run_command, run_project_fixture
+
+
+def verify_prune_ownership():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        parent = root / "custom"
+        parent.mkdir()
+        names = ("manual-baseline", "manual-snapshot", "run-old00001", "run-new00002", "run-copy0000")
+        directories = [parent / name for name in names]
+        for index, directory in enumerate(directories):
+            directory.mkdir()
+            if index >= 2:
+                owner = directory if index < 4 else directories[2]
+                (directory / ".bossrush-fixture-run").write_text(str(owner.resolve()), encoding="utf-8")
+            timestamp = time.time() - 8000 + index
+            os.utime(directory, (timestamp, timestamp))
+        assert prune_invocation_dirs(root) == 1
+        assert [d.is_dir() for d in directories] == [True, True, False, True, True]
+        print("PASS manual baselines and copied receipts survive pruning; old owned output is removed")
 
 
 def main():
+    verify_prune_ownership()
     output = ROOT / "Build/runtime-runner-self-test"
     output.mkdir(parents=True, exist_ok=True)
     here = Path(tempfile.mkdtemp(prefix="probe-", dir=output))
+    (here / ".bossrush-fixture-run").write_text(str(here.resolve()), encoding="utf-8")
     project = here / "DifferentProjectName.csproj"
     project.write_text('''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType>

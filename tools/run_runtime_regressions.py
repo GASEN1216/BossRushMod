@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,7 @@ import time
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_FIXTURES = (
-    "TidegateReturnAndFrames",
+    "AuditDecemberWorld", "CombatAndSaleReceipts", "TidegateReturnAndFrames",
     "TidegateHazardFatality",
     "TidegateStoryTransactions",
     "TidegateExportOrigin",
@@ -97,6 +98,7 @@ def run_project_fixture(project, output_root, cwd):
     """
     output_root.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="run-", dir=output_root)).resolve()
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     binary_dir = invocation / "bin"
     code, output = run_command([
         "dotnet", "build", str(project), "--configuration", "Release", "--nologo",
@@ -131,13 +133,9 @@ _INVOCATION = re.compile(r"^(?P<prefix>.+[-_])(?P<token>[a-z0-9_]{8})$")
 _PRUNE_NEVER_DESCEND = {"bin", "obj", "UnityProject", "Library", "node_modules", "resource-release-backups"}
 
 
-def _invocation_prefix(name, top_level):
+def _invocation_prefix(name):
     match = _INVOCATION.match(name)
     if not match or match.group("token").isdigit():
-        return None
-    # Directly under Build/ human-named folders also end in 8-letter words ("snapshot", "baseline"):
-    # only treat them as temporary when the token has a digit, as nearly all mkdtemp tokens do.
-    if top_level and not any(ch.isdigit() for ch in match.group("token")):
         return None
     return match.group("prefix")
 
@@ -152,13 +150,15 @@ def prune_invocation_dirs(build_root, keep=1, min_age=3600, max_depth=3):
     seconds are left alone so a concurrent run in another session is never pulled out
     from under it.
     """
+    build_root = Path(build_root).resolve()
     now = time.time()
     removed = 0
     pending = [(Path(build_root), 1)]
     while pending:
         parent, depth = pending.pop()
         try:
-            children = [entry for entry in os.scandir(parent) if entry.is_dir(follow_symlinks=False)]
+            children = [entry for entry in os.scandir(parent) if entry.is_dir(follow_symlinks=False)
+                        and not getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT]
         except OSError:
             continue
         protected = set()
@@ -170,10 +170,17 @@ def prune_invocation_dirs(build_root, keep=1, min_age=3600, max_depth=3):
                 pass
         groups = {}
         for entry in children:
-            prefix = _invocation_prefix(entry.name, depth == 1)
+            prefix = _invocation_prefix(entry.name)
             if prefix is None:
                 if depth < max_depth and entry.name not in _PRUNE_NEVER_DESCEND:
                     pending.append((Path(entry.path), depth + 1))
+                continue
+            directory = Path(entry.path)
+            marker = directory / ".bossrush-fixture-run"
+            try:
+                if marker.is_symlink() or marker.read_text(encoding="utf-8") != str(directory.resolve()):
+                    continue
+            except (OSError, UnicodeError):
                 continue
             groups.setdefault(prefix, []).append(entry)
         for entries in groups.values():
@@ -181,7 +188,10 @@ def prune_invocation_dirs(build_root, keep=1, min_age=3600, max_depth=3):
             for entry in entries[keep:]:
                 if entry.name in protected or now - entry.stat().st_mtime < min_age:
                     continue
-                shutil.rmtree(entry.path, ignore_errors=True)
+                target = Path(entry.path).resolve()
+                if build_root not in target.parents or target != Path(entry.path):
+                    continue
+                shutil.rmtree(target, ignore_errors=True)
                 removed += not os.path.exists(entry.path)
     return removed
 

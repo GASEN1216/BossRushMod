@@ -53,6 +53,9 @@ namespace BossRush
         /// <summary>炮台的出生朝向（扇面中心）。</summary>
         internal Vector3 Facing;
         internal bool Rooted, Morphed, NightOn, Leaping, Flanking, Hatched, HeadshotKill;
+#if BOSSRUSH_DEV
+        internal int DevLeapSequence;
+#endif
         internal float LeapStart, LeapEnd, FlankUntil, HatchAt;
         internal Vector3 FlankPoint;
         internal DamageReceiver FlankTarget;
@@ -491,7 +494,7 @@ namespace BossRush
             BestiaryAbility a = BestiaryMechanicJudge.LeapSlam;
             Vector3 tp = target.transform.position;
             if (!StartStrike(m, a, tp, a.Warn, now, false, target)) return;
-            BestiaryAbilityFx.GaitLeap(m.Character.transform.position, a.Radius, false);
+            PlayMemberLeapFx(m, st, false);
             ApplyBoost(m, BestiaryAbilityRules.MaxSpeed, 0f, now + a.Warn);
             ai.MoveToPos(tp);
             st.GaitReadyAt = now + a.Cooldown;
@@ -566,7 +569,11 @@ namespace BossRush
                 RecordMechanicUse(m, BestiaryMechanic.Egg);
                 BestiaryAbilityFx.Puff(pos, BestiaryFxStyle.Acid);
             }
-            if (st.Summon != null && BestiaryMechanicJudge.SummonDue(st.Summon, true, CountBrood(m, BestiaryBroodKind.Summon), st.SummonReadyAt, now))
+            if (st.Summon != null
+#if BOSSRUSH_DEV
+                && (DevDeferSummon == null || !DevDeferSummon(m))
+#endif
+                && BestiaryMechanicJudge.SummonDue(st.Summon, true, CountBrood(m, BestiaryBroodKind.Summon), st.SummonReadyAt, now))
                 CallBrood(m, st, pos, now);
         }
 
@@ -749,19 +756,32 @@ namespace BossRush
             return true;
         }
 
-        /// <summary>BestiaryRaid 每秒调：取出排在最前、还没过期的一项（过期的丢掉）。没有返回 false。</summary>
-        internal bool TakeBrood(float now, out BestiaryBroodRequest r)
+        // 每秒先清过期队首，即使满额或其它事件占用这一秒，过期请求也会释放亲代引用与队列名额。
+        private void ExpireBrood(float now)
         {
             while (broodCount > 0)
             {
-                r = broodQueue[broodHead];
-                broodQueue[broodHead].Parent = null;
-                broodHead = (broodHead + 1) % broodQueue.Length;
-                broodCount--;
-                if (now <= r.Until && r.Family >= 0 && r.Family < families.Count) return true;
+                BestiaryBroodRequest r = broodQueue[broodHead];
+                if (now <= r.Until && r.Family >= 0 && r.Family < families.Count) break;
+                RemoveBroodHead();
             }
+        }
+
+        private void RemoveBroodHead()
+        {
+            broodQueue[broodHead] = default(BestiaryBroodRequest);
+            broodHead = (broodHead + 1) % broodQueue.Length;
+            broodCount--;
+        }
+
+        /// <summary>本秒生态清点后才调度代刷，此时队首仍新鲜。</summary>
+        internal bool TakeBrood(out BestiaryBroodRequest r)
+        {
             r = default(BestiaryBroodRequest);
-            return false;
+            if (broodCount == 0) return false;
+            r = broodQueue[broodHead];
+            RemoveBroodHead();
+            return true;
         }
 
         /// <summary>队列里还有没有要刷的（BestiaryRaid 判这一秒归不归代刷）。</summary>
@@ -963,6 +983,15 @@ namespace BossRush
             return "stale_states=" + states + ",player_effects=" + playerEffects + ",listening=" + listening + ",brood_queue=" + broodCount;
         }
 
+        // 真实召唤特效验收取景时留住首次召唤；执行器释放后仍走 TickAffixes 和通常的代刷队列。
+        internal Func<BestiaryMember, bool> DevDeferSummon;
+
+        internal bool DevSummonFull(BestiaryMember m)
+        {
+            return m != null && m.Alive && m.Mech != null && m.Mech.Summon != null
+                && CountBrood(m, BestiaryBroodKind.Summon) >= m.Mech.Summon.CountMax;
+        }
+
         /// <summary>
         /// F3 全自动验收 bestiary_trigger:&lt;机制&gt;：把这只的这条机制当场发起一次（走法清冷却并盯上主角、词条没有就挂上），只改这一趟的内存。
         /// 当场就该生效的（冲锋、高跳、闪走、变身、下蛋、召唤、治疗、命中词条、包抄、闻声、盲听）当场核计数涨没涨；
@@ -1038,6 +1067,8 @@ namespace BossRush
                     break;
                 case BestiaryMechanic.Summon:
                     if (st.Summon == null) st.Summon = BestiaryMechanicRules.FindAffix("summon");
+                    // 刷出后已经叫满、叫出来的还活着（2026-12-02 实机 uses_before=1、d=8.7）：生产规则本来就不再叫，不算没放。
+                    if (m.DevMechanicUses(mech) > 0 && CountBrood(m, BestiaryBroodKind.Summon) >= st.Summon.CountMax) { immediate = false; break; }
                     st.SummonReadyAt = 0f;
                     TickAffixes(m, st, pos, p, now);
                     break;
@@ -1151,6 +1182,10 @@ namespace BossRush
 
         /// <summary>只读：主角脸上那片墨（没有为 null）。</summary>
         internal BestiaryFxLatchVeil DevVeil { get { return latchVeil; } }
+        internal bool DevLatchFrom(BestiaryMember member, CharacterMainControl target)
+        {
+            return member != null && target != null && ReferenceEquals(latchBy, member) && ReferenceEquals(latchOn, target);
+        }
 
         /// <summary>只读：这一趟用上过几卷封箱胶带。</summary>
         internal int DevTapes { get { return tapes; } }

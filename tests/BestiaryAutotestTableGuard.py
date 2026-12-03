@@ -21,7 +21,7 @@ owner 2026-11-30：「百兽志一个全自动验收、一个需要人工的，�
 6. 隔离（计划 13.9「全流程自动验收不引用这张表」）：表名、口径、会话与开跑入口只出现在百兽志全自动那一个文件里，
    面板入口只由 F3 百兽志区调；共用执行器只经三处口径分流调到百兽志（那三个名字不在这里管）。
 7. 机制库 A 档（2026-12-01 P5，动作与断言在 F3GameplayValidationAutotestBestiaryP5.cs）：bestiary_trigger 只能在出击里、
-   机制 id 在 BestiaryMechanicJudge.Ids 里、家族写明且属于推演到的那张图、这一趟（上一次进图以来）先 spawn 过它；
+   机制 id 在 BestiaryMechanicJudge.Ids 里、家族写明且属于推演到的那张图、本阶段内先 spawn 过它（同图各段合成一趟出击，前一段刷的不算）；
    mech_ge 的机制 id 同样核、次数是整数。判据里每条有运行时的机制（Ids 去掉 Deferred）都要有一步「触发 → mech_ge → 截图」；
    Deferred 与本守卫的 DEFERRED（写明为什么没做）一致；mech_clean 在出击里（倒下 / 收回之后）与回到基地之后各至少一处。
    mech_ge / mech_clean 由 EvaluateBestiaryP5Assert 求值。
@@ -62,6 +62,8 @@ JUDGES = "DebugAndTools/F3GameplayValidationAutotestJudges.cs"
 GUIDE = "DebugAndTools/BestiaryTestGuide.cs"
 ITEM_IDS = "Integration/Bestiary/BestiaryItemIds.cs"
 P5 = "DebugAndTools/F3GameplayValidationAutotestBestiaryP5.cs"
+FIELD = "DebugAndTools/F3GameplayValidationAutotestBestiaryField.cs"
+P9 = "DebugAndTools/F3GameplayValidationAutotestBestiaryP9.cs"
 P11 = "DebugAndTools/F3GameplayValidationAutotestBestiaryP11.cs"
 JUDGE = "Bestiary/Mechanics/BestiaryMechanicJudge.cs"
 DATA = "Assets/Data/Bestiary.json"
@@ -74,12 +76,13 @@ SLOT_SELECTORS = {"any", "common", "night", "weather", "rare", "elite", "followe
 MANUAL_KEYWORDS = ("手感", "声音", "好不好玩")
 # 引导剧本里没进全自动表的项：编号 → 理由（这些只在「开始百兽志验收引导」里按人工走）。
 NOT_AUTOMATED = {
-    "06": "商人能交易、击杀原版拾荒者后任务进度照涨要人看；全自动只核原版敌人照常刷（BEST_AUTO_GZ_OFFICIALS）与离线守卫",
+    "90": "专用测试档实际成交并回基地核对任务持久化，由 owner 完成",
+    "06": "全自动逐类核原版角色、神秘商人阵营、官方商店与库存。实际成交与官方任务存档另列 90",
 }
 # 只能在出击里做的动词（enter_* 只能从基地出发；guide_item / guide_verdict / assert / wait_real / shot 哪里都行）。
-RAID_ONLY = {"approach", "far", "kill", "hurt", "spawn", "ability", "bestiary_trigger", "first_spawn", "lair_approach",
+RAID_ONLY = {"prepare_habit", "show_member", "recall_target", "family_nameplate", "spawn_frames", "official_neighbors", "approach", "far", "kill", "hurt", "spawn", "ability", "bestiary_trigger", "first_spawn", "lair_approach",
              "p11_mimic_force", "p11_tape", "p11_mount_watch", "p11_mount_drop", "p11_thief_bait", "p11_lost_pickup",
-             "p11_lost_recall", "p11_lost_return", "p11_dodge", "pc3_weapon", "pc3_set", "pc3_feel"}
+             "p11_lost_recall", "p11_lost_return", "p11_dodge", "pc3_weapon", "pc3_set", "pc3_feel", "fxb1_real_summon"}
 # first_spawn 认的刷点来源（BestiaryPointSource 去掉 None）。
 POINT_SOURCES = {"official", "garrison", "ring", "haunt"}
 # 机制库这一版没做的（与 BestiaryMechanicJudge.Deferred 一致），不要求全自动用例；理由进交付说明。
@@ -129,7 +132,7 @@ def cases(body):
 
 def load_sources():
     src = {}
-    for rel in (BESTIARY, ACTIONS, ASSERTS, JUDGES, GUIDE, P5, JUDGE, P11):
+    for rel in (BESTIARY, ACTIONS, ASSERTS, JUDGES, GUIDE, P5, JUDGE, P9, P11, FIELD):
         path = ROOT / rel
         src[rel] = strip_comments(path.read_text(encoding="utf-8-sig")) if path.is_file() else ""
     return src
@@ -172,6 +175,28 @@ def check(table, src, ctx):
     mech_ids = [i for i in (string_array(src[JUDGE], "Ids") or []) if i]
     mech_deferred = string_array(src[JUDGE], "Deferred") or []
 
+    # 核对家族外观与失物交付两条实际入口；判据自身跑绿时，入口仍可能漏调用。
+    nameplate = " ".join(method_body(src[FIELD], "BestiaryNameplate").split())
+    if not all(call in nameplate for call in (
+            "BestiaryProps.DevAttached(member.Character, family)", "BestiaryProps.DevOfficialUnderGear(member.Character, family)",
+            "BestiaryProps.DevOutfitMismatches(member.Character, family)",
+            'record.Assertions.Add(AutotestBool("family_props", BestiaryGuideJudges.PropsMatch(')):
+        errors.append("family_nameplate 必须对同一活体核对招牌、官方外观和槽位，并将结果加入断言")
+    pack = " ".join(method_body(src[P11], "BestiaryP11AssertPack").split())
+    if not all(call in pack for call in (
+            "raid != null && !IsBaseScene()", "BestiaryGuideJudges.PackEvidenceError(",
+            'if (error != null) return AutotestAssertion(label, "FAIL", error,',
+            "(!inRaid && away != 0) || !BestiaryGuideJudges.PackMatches(")):
+        errors.append("p11_pack 必须拒绝缺失的仓库证据和返回基地后的未结失物")
+    bait = " ".join(method_body(src[P11], "BestiaryP11ThiefBait").split())
+    if not all(part in bait for part in ("BestiaryLostItems.DevStealable(player, tier, BestiaryP11BaitTypeId, out existingBait);",
+            "for (int n = existingBait; n < want; n++)", "baitStealable >= want")):
+        errors.append("p11_thief_bait 须先按生产口径数现有诱饵、只补差额、再核可偷堆数")
+    worm = " ".join(method_body(src[P9], "BestiaryP9WormPickup").split())
+    if not all(part in worm for part in ("Item caught = w.OnPickedUp();", "caught.InInventory == pack", "BestiaryCrownworm.GroundPickup(caught)",
+            "room ? inPack && owned1 == owned0 + 1 : nearby && owned1 == owned0", "caught.DestroyTree();")):
+        errors.append("p9_worm_pickup 必须按背包容量核对本次原件进入背包或落地，收回同一实例")
+
     # 1. 名单与实现
     whens = string_array(best, "BestiaryAutotestWhens")
     verbs = string_array(best, "BestiaryAutotestVerbs")
@@ -210,6 +235,9 @@ def check(table, src, ctx):
         if name in shared_asserts:
             errors.append("百兽志断言 %s 与天空岛断言重名：EvaluateAutotestAssert 先求值，百兽志的实现永远走不到" % name)
     assists = cases(method_body(best, "BestiaryAssist"))
+    assist_wait = method_body(best, "BestiaryWaitGuideVerdict")
+    if 'yield return BestiaryVisibleStrike(' in assist_wait:
+        assists.update(re.findall(r'mode == "(kill|hurt)"', assist_wait))
     if not assists:
         errors.append("找不到 BestiaryAssist 的辅助动作分派")
     guide_ids = set(re.findall(r'S\(BestiaryGuideStep\.\w+,\s*"(\w+)"', guide))
@@ -253,6 +281,8 @@ def check(table, src, ctx):
         if step.get("stage") not in stage_ids:
             errors.append("步骤 %s 的阶段 %s 不存在" % (step.get("id"), step.get("stage")))
     for stage in order:
+        # 触发与 pc 类动作的家族要在本阶段内刷过：同图各段合成一趟出击后，前一段刷的会被独立家族用例清场收回。
+        spawned_leg = set()
         for step in steps_by_stage.get(stage["id"], []):
             sid = step.get("id") or "(no id)"
             where = "步骤 " + sid
@@ -264,9 +294,10 @@ def check(table, src, ctx):
             if step.get("class") not in ("auto", "shot"):
                 errors.append(where + "：class 只能是 auto 或 shot")
             budget = step.get("budget", 60)
-            if not isinstance(budget, (int, float)) or budget <= 0 or budget > 600:
-                errors.append(where + "：预算要在 0–600 秒")
-                budget = 600
+            max_budget = 2040 if sid == "BEST_AUTO_Z_NEWS" and "z_news:published" in step.get("actions", []) else 600
+            if not isinstance(budget, (int, float)) or budget <= 0 or budget > max_budget:
+                errors.append(where + "：预算要在 0–%d 秒" % max_budget)
+                budget = max_budget
             checklist = step.get("checklist") or []
             if not checklist:
                 errors.append(where + "：没有清单编号")
@@ -276,6 +307,10 @@ def check(table, src, ctx):
                 elif cid not in ctx["manual"]:
                     errors.append(where + "：清单编号 %s 不在 GameplayCoverage.json 的百兽志人工项里" % cid)
             counted, shots, switched = 0, 0, False
+            if sid == "BEST_AUTO_FXB1_REAL_LEAP":
+                expected = ["fxb1_mark", "bestiary_trigger:leap:gz_grass_pup", "assert:fxb1_plays:gait_leap:2", "assert:fxb1_leap"]
+                if [action for action in step["actions"] if action in expected] != expected:
+                    errors.append(where + "：真实高跳需先记样、触发本只草狼，再核两次全局播放与同一跳的起落回执")
             base_stage = stage_when.get(stage["id"]) in ("base_before", "base_after")
             for action in step.get("actions") or []:
                 parts = action.split(":")
@@ -371,6 +406,12 @@ def check(table, src, ctx):
                         errors.append(where + "：bestiary_trigger 的家族 %s 属于 %s，推演到这里主角在 %s" % (fam, ctx["family_biome"].get(fam), biome_here))
                     elif fam not in spawned_leg:
                         errors.append(where + "：bestiary_trigger 之前这一趟要先 spawn:%s（不靠环带碰巧刷到）" % fam)
+                elif verb == "fxb1_real_summon":
+                    if len(args) != 1 or ctx["family_biome"].get(args[0]) != biome_here:
+                        errors.append(where + "：真实召唤要用本群系的家族：" + action)
+                    tail = step["actions"][step["actions"].index(action) + 1:]
+                    if not {"assert:fxb1_summoned", "assert:fxb1_plays:affix_summon:2"}.issubset(tail):
+                        errors.append(where + "：首次号令后要同时核真实召唤随从与至少两次特效播放")
                 elif verb in ("spawn", "ability"):
                     fam = args[0] if args else ""
                     if fam not in ctx["families"]:
@@ -417,7 +458,7 @@ def check(table, src, ctx):
                             errors.append(where + "：带辅助的等待只能在出击里：" + action)
                     if not any(a.startswith("guide_item:") for a in (step.get("actions") or [])[:step["actions"].index(action)]):
                         errors.append(where + "：guide_verdict 之前要先 guide_item 跳到那一项")
-                elif verb in ("approach", "kill", "hurt"):
+                elif verb in ("approach", "kill", "hurt", "family_nameplate", "show_member"):
                     selector = args[0] if args else ""
                     if selector not in SLOT_SELECTORS and selector not in ctx["families"]:
                         errors.append(where + "：选择器 %s 不是槽位名、follower、any 或家族 id" % selector)
@@ -461,6 +502,36 @@ def check(table, src, ctx):
             if switched:
                 errors.append(where + "：language:en 之后同一步里要 language:restore 换回")
             acts = step.get("actions") or []
+            if sid == "BEST_AUTO_GZ_RECALL" and not all(a in acts for a in ("guide_item:03", "recall_target", "far:90")):
+                errors.append(where + "：必须在移动前登记距离收回目标")
+            elif sid == "BEST_AUTO_GZ_RECALL" and not acts.index("guide_item:03") < acts.index("recall_target") < acts.index("far:90"):
+                errors.append(where + "：先跳到 03、登记目标，再跑远")
+            if sid in {"BEST_AUTO_GZ_" + name for name in ("RARE", "ELITE", "ROUT", "SCAVENGE", "HUNT", "CALL")}:
+                step_verbs = [a.split(":")[0] for a in acts]
+                if not all(v in step_verbs for v in ("prepare_habit", "spawn", "show_member", "guide_verdict")) or not (
+                    step_verbs.index("prepare_habit") < step_verbs.index("spawn") < step_verbs.index("show_member") < step_verbs.index("guide_verdict")
+                ):
+                    errors.append(where + "：习性须在本步准备角色、显示、读取新行为")
+            required_action = {
+                "BEST_AUTO_GZ_KILL_ONE": "kill:any:1",
+                "BEST_AUTO_GZ_ROUT": "kill:elite:1",
+                "BEST_AUTO_GZ_CALL": "hurt:gz_lantern_duck:0.65",
+                "BEST_AUTO_GZ_SCAVENGE": "kill:gz_slingshot_brat:1",
+            }.get(sid)
+            if required_action and (required_action not in acts or not any(a.startswith("guide_verdict:") for a in acts[acts.index(required_action) + 1:])):
+                errors.append(where + "：须对本项目标实际命中，再读结论")
+            if sid == "BEST_AUTO_GZ_ABILITIES" and any(action not in acts for action in
+                    ("ability:gz_scav_duckling:25", "ability:gz_grass_pup:25", "ability:gz_slingshot_brat:90")):
+                errors.append(where + "：三个白天家族分别展示并核到本只招式")
+            if sid == "BEST_AUTO_GZ_FIRST_SPAWN" and (any(a.startswith("spawn:") for a in acts) or "show_member:any" not in acts
+                    or not any(a.startswith("guide_verdict:") for a in acts[:acts.index("show_member:any")])):
+                errors.append(where + "：首刷先验自然出生，再找镜头")
+            if sid.startswith("BEST_AUTO_FAM_"):
+                family = next((a.split(":")[1] for a in acts if a.startswith("spawn:")), "")
+                if "show_member:" + family not in acts or "family_nameplate:" + family in acts and acts.index("show_member:" + family) > acts.index("family_nameplate:" + family):
+                    errors.append(where + "：先让本家族模型入镜再验血条")
+                if "family_nameplate:" + family not in acts:
+                    errors.append(where + "：缺本家族官方血条断言")
             for k, action in enumerate(acts):
                 if action.startswith("bestiary_trigger:mimic:"):
                     fam = action.split(":")[2] if len(action.split(":")) > 2 else ""
@@ -484,6 +555,13 @@ def check(table, src, ctx):
                 errors.append(where + "：class=shot 的步骤没有截图")
 
     # 5. 覆盖
+    horde = next((s.get("actions") or [] for s in table["steps"] if s.get("id") == "BEST_AUTO_FXB2_REAL_HORDE"), [])
+    # 奖励发放失败仍会播放收场特效。特效计数须与本次兽潮的实战结算分别核对。
+    evidence = iter(horde)
+    if not (any(a.startswith("p8_horn:") for a in evidence)
+            and any(a.startswith("p8_horde_clear:") for a in evidence)
+            and "assert:p8_horde:done" in evidence and "assert:fxb2_count:HordeClose:1" in evidence):
+        errors.append("真实兽潮须在本次号角和清场后先核击杀、奖励与 HUD，再验收场特效")
     covered = set()
     for row in table.get("coverage", []):
         cid = row.get("checklist")
@@ -498,7 +576,8 @@ def check(table, src, ctx):
             errors.append(where + "：class 只能是 auto / shot / manual")
             continue
         if cls == "manual":
-            if not any(k in (row.get("reason") or "") for k in MANUAL_KEYWORDS):
+            persistent = cid == "M_BESTIARY_90" and "官方存档" in (row.get("reason") or "")
+            if not persistent and not any(k in (row.get("reason") or "") for k in MANUAL_KEYWORDS):
                 errors.append(where + "：只能人工的理由要写明手感、声音或好不好玩")
             continue
         evidence = row.get("evidence") or []
@@ -589,7 +668,7 @@ def check(table, src, ctx):
 
     for fam, biome in sorted(ctx["family_biome"].items()):
         b = ctx["biomes"].get(biome) or {}
-        if not b.get("official") or "ambient" not in b:
+        if "ambient" not in b:
             continue
         seen = family_cases.get(fam, set())
         if ("spawn", biome) not in seen or ("ability", biome) not in seen:
@@ -672,13 +751,19 @@ def both(first, second):
 
 
 PROBES = [
+    ("兽潮漏发奖励却只验收场特效", drop_action("BEST_AUTO_FXB2_REAL_HORDE", "assert:p8_horde:done")),
+    ("家族外观未进入断言", edit_source(FIELD, 'AutotestBool("family_props", BestiaryGuideJudges.PropsMatch(', 'AutotestBool("family_props", true || BestiaryGuideJudges.PropsMatch(')),
+    ("缺仓库证据仍签收", edit_source(P11, 'if (error != null) return AutotestAssertion(label, "FAIL", error,', 'if (error != null) return AutotestAssertion(label, "PASS", error,')),
+    ("基地用旧失物账抵数", edit_source(P11, '(!inRaid && away != 0) || !BestiaryGuideJudges.PackMatches(', '!BestiaryGuideJudges.PackMatches(')),
+    ("满包已有诱饵仍发样品", edit_source(P11, 'for (int n = existingBait; n < want; n++)', 'for (int n = 0; n < want; n++)')),
+    ("满包未查地面拾取体", edit_source(P9, 'room ? inPack && owned1 == owned0 + 1 : nearby && owned1 == owned0', 'room ? inPack && owned1 == owned0 + 1 : owned1 == owned0')),
     ("未知动词", replace_action("BEST_AUTO_GZ_RECALL", "far:90", "faar:90")),
     ("引导编号写错", replace_action("BEST_AUTO_GZ_NIGHT", "guide_item:07a", "guide_item:07z")),
     ("群系写错", replace_action("BEST_AUTO_OTHER_ENTER", "enter_raid:Warehouse", "enter_raid:Wearhouse")),
     ("进 Mod 图", replace_action("BEST_AUTO_OTHER_ENTER", "enter_raid:Warehouse", "enter_raid:Tidegate")),
     ("不回基地就切图", drop_action("BEST_AUTO_ARENA_RESUME", "return_base")),
-    ("选择器写错", replace_action("BEST_AUTO_GZ_CALL", "guide_verdict:240:hurt.night", "guide_verdict:240:hurt.nite")),
-    ("辅助动作写错", replace_action("BEST_AUTO_GZ_ROUT", "guide_verdict:240:kill.elite", "guide_verdict:240:smash.elite")),
+    ("选择器写错", replace_action("BEST_AUTO_GZ_CALL", "show_member:gz_lantern_duck", "show_member:nite")),
+    ("辅助动作写错", replace_action("BEST_AUTO_GZ_FAMILIES", "guide_verdict:300:kill.common", "guide_verdict:300:smash.common")),
     ("收回等待不再甩开", replace_action("BEST_AUTO_GZ_RECALL", "guide_verdict:90:far", "guide_verdict:90")),
     ("甩开的辅助没人分派", edit_source(BESTIARY, 'case "far": return BestiaryFar(record, 0f, true);', "")),
     ("等待超过预算", replace_action("BEST_AUTO_GZ_FIRST_SPAWN", "guide_verdict:90", "guide_verdict:200")),
@@ -691,8 +776,17 @@ PROBES = [
     ("步骤 id 前缀错", lambda t, s: step_of(t, "BEST_AUTO_GZ_HUNT").__setitem__("id", "SKY_AUTO_GZ_HUNT")),
     ("基地阶段动手", lambda t, s: step_of(t, "BEST_AUTO_BASE_READY")["actions"].append("kill:any:1")),
     ("刷别的图的家族", replace_action("BEST_AUTO_FAM_GZ_GRASS_PUP", "spawn:gz_grass_pup:30", "spawn:wh_porter:30")),
+    ("跑远前没登记目标", drop_action("BEST_AUTO_GZ_RECALL", "recall_target")),
+    ("呼救没有受击", drop_action("BEST_AUTO_GZ_CALL", "hurt:gz_lantern_duck:0.65")),
+    ("三招漏验草狼", drop_action("BEST_AUTO_GZ_ABILITIES", "ability:gz_grass_pup:25")),
+    ("展示缺本组准备", drop_action("BEST_AUTO_GZ_CALL", "prepare_habit")),
+    ("家族血条前不入镜", drop_action("BEST_AUTO_FAM_LS_SIGNALMAN", "show_member:ls_signalman")),
+    ("漏核家族的实际血条", drop_action("BEST_AUTO_FAM_LS_SIGNALMAN", "family_nameplate:ls_signalman")),
+    ("漏测 Mod 图家族技能", drop_action("BEST_AUTO_FAM_LS_SIGNALMAN", "ability:ls_signalman:90")),
     ("家族少了用例", lambda t, s: t["steps"].remove(step_of(t, "BEST_AUTO_FAM_SZ_EYE_DUCK"))),
     ("等放招超过预算", replace_action("BEST_AUTO_FAM_JL_SPITTER", "ability:jl_spitter:90", "ability:jl_spitter:175")),
+    ("普通步骤不能借日报出刊时间", lambda t, s: step_of(t, "BEST_AUTO_GZ_OFFICIALS").__setitem__("budget", 601)),
+    ("不能无限等日报出刊", lambda t, s: step_of(t, "BEST_AUTO_Z_NEWS").__setitem__("budget", 2041)),
     ("家族 id 写错", replace_action("BEST_AUTO_FAM_TA_WHITE_BEAR", "ability:ta_white_bear:90", "ability:ta_white_baer:90")),
     ("名单多了没人分派的动词", edit_source(BESTIARY, '"wait_real", "shot", "burst", "assert",', '"wait_real", "shot", "burst", "assert", "fly",')),
     ("专属动词与天空岛重名", both(edit_source(BESTIARY, 'case "far": BestiaryFar(', 'case "far": case "teleport": BestiaryFar('),
@@ -713,6 +807,7 @@ PROBES = [
     ("末班不从仓库区上车", replace_action("BEST_AUTO_P7_LS_ENTER", "enter_raid:Warehouse", "wait_real:1")),
     ("末班出击后不回基地就去天空岛", drop_action("BEST_AUTO_P7_SI_ENTER", "return_base")),
     ("没进 Mod 图就等第一只", drop_action("BEST_AUTO_P7_SI_ENTER", "enter_mod:SkyIsland:lair")),
+    ("弹弓自然命中被截在 25 秒", replace_action("BEST_AUTO_GZ_ABILITIES", "ability:gz_slingshot_brat:90", "ability:gz_slingshot_brat:25")),
     ("天空岛等环带", replace_action("BEST_AUTO_P7_SI_FIRST", "first_spawn:120:haunt", "first_spawn:120:ring")),
     ("潮闸镇等出没点", replace_action("BEST_AUTO_P7_TG_FIRST", "first_spawn:120:garrison|ring", "first_spawn:120:garrison|haunt")),
     ("刷点来源写错", replace_action("BEST_AUTO_P7_LS_FIRST", "first_spawn:120:garrison|ring", "first_spawn:120:garison|ring")),
@@ -738,6 +833,9 @@ PROBES = [
     ("PC3 少了一把武器", lambda t, s: t["steps"].remove(step_of(t, "BEST_AUTO_PC3_WEAPON_TA"))),
     ("PC3 在基地里穿套", lambda t, s: step_of(t, "BEST_AUTO_PC3_ENTER")["actions"].insert(1, "pc3_set:gz:base")),
     ("PC3 断言没人求值", edit_source(BESTIARY, 'case "pc3_clean":', 'case "pc3_cleen":')),
+    ("真实召唤只核号令特效", lambda t, s: step_of(t, "BEST_AUTO_FXB1_REAL_SUMMON")["actions"].remove("assert:fxb1_plays:affix_summon:2")),
+    ("真实高跳只核全局播放", lambda t, s: step_of(t, "BEST_AUTO_FXB1_REAL_LEAP")["actions"].remove("assert:fxb1_leap")),
+    ("真实召唤只核特效计数", lambda t, s: step_of(t, "BEST_AUTO_FXB1_REAL_SUMMON")["actions"].remove("assert:fxb1_summoned")),
 ]
 
 

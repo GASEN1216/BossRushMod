@@ -11,6 +11,9 @@ namespace BossRush {
  public static class ModBehaviour {public static void DevLog(string s){}}
  public partial class RestoreProbe {
   private const string AutotestSnapshotKey="snapshot";
+  private static readonly RestoreProbe _instance = new RestoreProbe();
+  private bool RestoreBestiaryTestLoans() { return true; }
+  private static bool TryRestoreBestiaryP11Bait(AutotestSnapshot snapshot, out string detail) { detail = "bait_none"; return true; }
   private class AutotestSnapshot {public int Slot=1;public bool BufferCountsIncluded=true, HasBestiary;public Dictionary<int,int> Items=new Dictionary<int,int>{{42,2}};}
   private static readonly int[] AutotestLedgerTypeIds={42};
   public static int Reclaimed,Saved,Count=2;public static bool Gate=true, CountFailed;

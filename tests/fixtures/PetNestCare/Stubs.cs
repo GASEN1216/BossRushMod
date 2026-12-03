@@ -41,16 +41,11 @@ namespace UnityEngine
         public T GetComponentInChildren<T>() where T:Component{var own=GetComponent<T>();if(own!=null)return own;foreach(var child in transform.Children){var found=child.gameObject.GetComponentInChildren<T>();if(found!=null)return found;}return null;}
     }
     public class Transform:Object {public GameObject gameObject;public readonly List<Transform> Children=new List<Transform>();public Vector3 position;public void SetParent(Transform parent){parent.Children.Add(this);}}
-    public struct Vector3 {public float x,y,z;public float sqrMagnitude{get{return x*x+y*y+z*z;}}public static Vector3 operator-(Vector3 a,Vector3 b){return new Vector3{x=a.x-b.x,y=a.y-b.y,z=a.z-b.z};}}
+    public struct Vector3 {public float x,y,z;public static Vector3 up{get{return new Vector3{y=1};}}public float sqrMagnitude{get{return x*x+y*y+z*z;}}public static Vector3 operator-(Vector3 a,Vector3 b){return new Vector3{x=a.x-b.x,y=a.y-b.y,z=a.z-b.z};}}
     public static class Time{public static int frameCount=1;public static float unscaledTime;}
-    public static class Mathf{public static float Min(float a,float b){return Math.Min(a,b);}}
+    public static class Random{public static int Range(int a,int b){return a;}}
+    public static class Mathf{public static int Clamp(int v,int a,int b){return Math.Max(a,Math.Min(b,v));}public static int Abs(int v){return Math.Abs(v);}public static float Min(float a,float b){return Math.Min(a,b);}}
     public static class Debug{public static void LogWarning(string s){}}
-}
-public partial class InteractableBase:MonoBehaviour
-{
-    public bool interactableGroup,overrideInteractName,MarkerActive;public string _overrideInteractNameKey;private string defaultInteractNameKey="UI_Interact";
-    public readonly List<InteractableBase> Group=new List<InteractableBase>();
-    protected virtual void Awake(){}protected virtual bool IsInteractable(){return true;}protected virtual void OnTimeOut(){}
 }
 public static class SceneLoader{public static bool IsSceneLoading;}
 public enum Teams{player,wolf}
@@ -85,11 +80,11 @@ namespace ItemStatsSystem
         public int TypeID=42,Value=10;public string DisplayName="food";public bool Stackable=true;public float MaxDurability;public Inventory Inventory,InInventory;public object PluggedIntoSlot;public AgentUtilities AgentUtilities;
         public bool IsBeingDestroyed{get{return Destroyed;}}public bool ThrowBeforeCount,ThrowAfterCount;private int count=1;public readonly Dictionary<string,string> Variables=new Dictionary<string,string>();
         public int StackCount{get{return count;}set{if(ThrowBeforeCount){ThrowBeforeCount=false;throw new Exception("before count");}count=value;if(ThrowAfterCount){ThrowAfterCount=false;throw new Exception("after count");}}}
-        public void SetInt(string key,int value,bool b){count=value;}public void Drop(CharacterMainControl player,bool b){AgentUtilities=new AgentUtilities{ActiveAgent=new object()};}
+        public void SetInt(string key,int value,bool b){count=value;}public static readonly List<int> Dropped=new List<int>();public void Drop(Vector3 at,bool rigid,Vector3 direction,float angle){Dropped.Add(TypeID);}public void Drop(CharacterMainControl player,bool b){AgentUtilities=new AgentUtilities{ActiveAgent=new object()};}
         public void DestroyTree(){Object.Destroy(gameObject);}
         public void Save(string key){PetNestSaveCoordinator.Captures++;SavesSystem.Cache[key]=Inventory.Content.Where(x=>x!=null).Sum(x=>x.StackCount);}
     }
-    public static class ItemAssetsCollection{public static Item InstantiateSync(int id){return Program.Food(id,1);}}
+    public static class ItemAssetsCollection{public static object GetPrefab(int id){return id==0?null:(object)id;}public static Item InstantiateSync(int id){return Program.Food(id,1);}}
     public static class ItemUtilities{public static void SendToPlayer(Item item){CharacterMainControl.Main.CharacterItem.Inventory.AddItem(item);}}
 }
 namespace Saves
@@ -100,31 +95,23 @@ namespace Saves
         public static void Save<T>(string key,T value){Cache[key]=value;}public static void SaveFile(bool b){saving=true;Attempts++;if(FailAt==Attempts)throw new Exception("physical write");Disk=new Dictionary<string,object>(Cache);saving=false;}
     }
 }
-namespace SodaCraft.Localizations{public static class PlainText{public static string ToPlainText(this string key){string text;return LocalizationHelper.Texts.TryGetValue(key,out text)?text:key;}}}
-namespace BossRush.Utils
-{
-    public static class NPCInteractionGroupHelper
-    {
-        public static List<InteractableBase> GetOrCreateGroupList(InteractableBase host,string log){return host.Group;}
-        public static T AddSubInteractable<T>(Transform parent,string name,List<InteractableBase> group,Action<T> setup=null)where T:InteractableBase,new(){var go=new GameObject();go.transform.SetParent(parent);var value=go.AddComponent<T>();setup?.Invoke(value);group.Add(value);typeof(T).GetMethod("Awake",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(value,null);return value;}
-    }
-}
 namespace BossRush
 {
     internal class ModBehaviour{public static void DevLog(string s){}}
     internal static class L10n{public static bool IsChinese=true;public static string T(string cn,string en){return IsChinese?cn:en;}}
-    public static class LocalizationHelper{public static readonly Dictionary<string,string> Texts=new Dictionary<string,string>();public static void InjectLocalization(string key,string text){Texts[key]=text;}public static void InjectLocalizations(Dictionary<string,string> values){foreach(var entry in values)Texts[entry.Key]=entry.Value;}}
-    internal class PetNestPetRecord{public int exp,level=1,behaviour;public long lastFeedUtcTicks;public string personalityId;public PetNestPetRecord Clone(){return(PetNestPetRecord)MemberwiseClone();}}
+    internal class PetNestPetRecord{public int exp,level=1,behaviour,bond,careerCount;public long lastFeedUtcTicks,birthTicks,lastGiftDay;public string personalityId,memories;public PetNestPetRecord Clone(){return(PetNestPetRecord)MemberwiseClone();}}
     internal static class PetNestTuning{public const int FeedExp=20;public const double FeedCooldownMinutes=10;public const float FeedHealRatio=.1f;public const string PersonalityReckless="reckless",PersonalityCautious="cautious",PersonalityLazy="lazy",PersonalityLoyal="loyal";}
-    internal static partial class PetNestService{public static PetNestPetRecord Pet;public static PetNestPetRecord DeployedPet{get{return Pet;}}public static bool Pending;public static PetNestPetRecord TryGetPet(string id){return id=="pet"?(PetNestPersistenceAccess.Active?PetNestPersistenceAccess.Candidate:Pet):null;}}
+    internal static partial class PetNestService{public static PetNestPetRecord Pet;public class NestState{public string deployedPetId;}public static NestState Nest=new NestState();public static PetNestPetRecord DeployedPet{get{return Pet;}}public static bool Pending;public static long Day;public static long SoulFeedDayStamp(){return Day;}public static PetNestPetRecord TryGetPet(string id){return id=="pet"?(PetNestPersistenceAccess.Active?PetNestPersistenceAccess.Candidate:Pet):null;}}
     internal static class PetNestPersistenceAccess{public static bool Active,RejectCommit;public static PetNestPetRecord Candidate;public static bool IsTransactionActive{get{return Active;}}public static bool CanStoreAll{get{return true;}}public static bool BeginTransaction(out string e){e=null;if(Active)return false;Active=true;Candidate=PetNestService.Pet.Clone();return true;}public static void AbortTransaction(){Active=false;}public static bool CommitTransaction(out string e){e=null;Active=false;if(RejectCommit)return false;PetNestService.Pet=Candidate;PetNestService.Pending=true;return true;}}
     internal static class PetNestProgressionService{public static void AddExp(PetNestPetRecord pet,int value){pet.exp+=value;if(pet.exp>=100){pet.exp-=100;pet.level++;}}}
     internal class PetNestCompanionAgent{public PetNestBehaviour Behaviour;public CharacterMainControl Self;public void NotifyEngaged(CharacterMainControl enemy){}}
-    // 2026-10-17：摸摸的小动作走 PetNestUIMotionParts 的脉冲组件（Unity 侧表现），本夹具只记次数
-    internal static class PetNestPulse{public static int Plays;public static void Play(UnityEngine.Transform t,float peak,float seconds){Plays++;}}
-    internal static class PetNestCompanionRuntime{public static CharacterMainControl CompanionCharacter;public static PetNestCompanionAgent CompanionAgent;public static bool ThrowRefresh;public static void ApplyBehaviour(string id,PetNestBehaviour value){}public static void RefreshProgression(PetNestPetRecord pet){if(ThrowRefresh)throw new Exception("presentation");}}
+    // 动作与表情在 PetNestLife（Unity 侧表现），本夹具只记次数
+    internal class PetNestLife{public static readonly PetNestLife One=new PetNestLife();public static int Meals;public static PetNestLife For(CharacterMainControl c){return c!=null?One:null;}public void Fed(){Meals++;}}
+    internal class PetNestLineageInfo{public string DisplayName;}
+    internal static class PetNestLineageCatalog{public static bool TryGet(string key,out PetNestLineageInfo info){info=key=="boss"?new PetNestLineageInfo{DisplayName="BOSS"}:null;return info!=null;}}
+    internal static class PetNestCompanionRuntime{public static CharacterMainControl CompanionCharacter;public static string ActiveCompanionPetId;public static PetNestCompanionAgent CompanionAgent;public static bool ThrowRefresh;public static void ApplyBehaviour(string id,PetNestBehaviour value){}public static void RefreshProgression(PetNestPetRecord pet){if(ThrowRefresh)throw new Exception("presentation");}}
     internal static class PetNestBackpack{public static bool CollectAll(out string e){e=null;return true;}}
-    internal static class PetNestBaseIdleSpawner{public static int ActiveCount;public static void RefreshProgression(CharacterMainControl character,PetNestPetRecord pet){}}
+    internal static class PetNestBaseIdleSpawner{public static int ActiveCount;public static CharacterMainControl ActiveCharacter;public static void RefreshProgression(CharacterMainControl character,PetNestPetRecord pet){}}
     internal static partial class PetNestSaveCoordinator
     {
         private static readonly object _lock=new object();private static bool _assetSnapshotRequired,_backpackAssetSnapshotRequired;public static int Captures;
@@ -136,13 +123,6 @@ namespace BossRush
         }
     }
     internal struct SkyIslandIngredient{internal int TypeId,Count;internal SkyIslandIngredient(int type,int count){TypeId=type;Count=count;}}
-    internal enum PetNestRiskTier{Safe,Rough,Desperate}
-    internal class PetNestExpeditionRecord{public float deathRate;public int riskTier;public bool settled;}
-    internal static class RelicEggConfig{public static void InjectLocalization(){}}
-    internal static partial class PetNestLocalization
-    {
-        private static void AddCore(Dictionary<string,string> m){}private static void AddDropAndSouls(Dictionary<string,string> m){}private static void AddFailureReasons(Dictionary<string,string> m){}private static void AddPersonalities(Dictionary<string,string> m){}private static void AddStatsAndTalents(Dictionary<string,string> m){}private static void AddDestinationsAndRisk(Dictionary<string,string> m){}public static void InjectBuildingKeys(){}
-    }
     // Compatibility double only lets the pre-fix executable expose ConsumeItem's actual failure contract.
     internal static class ItemFactory{public static bool ConsumeItem(int type,int count){try{var bag=CharacterMainControl.Main.CharacterItem.Inventory;var food=bag.Content.Last(x=>x!=null&&x.TypeID==type);if(food.StackCount>count)food.StackCount-=count;else bag.RemoveItem(food);return true;}catch{return false;}}}
 }

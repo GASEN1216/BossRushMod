@@ -10,7 +10,8 @@
 //   （Quest / Special 标签或官方愿望单的任务需求）、不是粘手的（官方 Sticky）、格子没锁、价值（官方 GetTotalRawValue）
 //   不超过群系档位 × 2000 的那些里按种子挑一件（口径照 GreedyMimicInventory.Eligible）。整件摸走（一堆就整堆）。
 // 摸走时官方 Item.Detach 出包，物品移到主场景根下（同官方 Drop 的前两步），不挂在小偷身上——小偷被销毁时物品不跟着没。
-// 官方事件：撤离 LevelManager.OnEvacuated（官方 NotifyEvacuated 在存主角之前广播）、切图 SceneLoader.onStartedLoadingScene，
+// 官方切图先经 ModRaidSceneBridge 的 NotifySaveBeforeLoadScene 前缀归还，再收集角色与仓库快照。
+// 官方事件：撤离 LevelManager.OnEvacuated 在存主角之前广播，SceneLoader.onStartedLoadingScene 是切图的后备入口，
 //   只在有没结的失物时订阅（私有布尔防重复、委托缓存在字段），全结了、出击关闭时退订（BestiaryEcologyGuard D4 钉这两对）。
 // 主角倒下：Patches/Combat/CharacterOnDeadPatch 的前缀一行转到 OnCharacterDead（官方 CharacterMainControl.OnDead 订在
 //   Health.OnDeadEvent 上的时机早于 LevelManager 订主角倒下，所以在官方记遗体 DeadBodyManager.RecordDeath 之前送回）；不是主角 O(1) 返回。
@@ -18,6 +19,9 @@
 // ============================================================================
 
 using System;
+#if BOSSRUSH_DEV
+using System.Collections.Generic;
+#endif
 using Duckov.Scenes;
 using ItemStatsSystem;
 using UnityEngine;
@@ -54,7 +58,7 @@ namespace BossRush
         private readonly Entry[] entries = new Entry[Capacity];
         private readonly BestiaryMapPins pins;
         private int open, playerScene = -1;
-        private bool listening, disposed, warned, sending;
+        private bool listening, disposed, closing, leaving, warned, sending;
         private Action<EvacuationInfo> evacHandler;
         private Action<SceneLoadingContext> loadingHandler;
         /// <summary>读数（F3 与全自动验收读回）：摸走、落地、捡回、送回、送回没核上的件数。</summary>
@@ -78,7 +82,7 @@ namespace BossRush
         /// </summary>
         internal int Steal(CharacterMainControl player, CharacterMainControl thief, int tier, int seed, int salt)
         {
-            if (disposed || player == null || thief == null) return -1;
+            if (disposed || closing || leaving || sending || player == null || thief == null) return -1;
             int slot = FreeSlot();
             if (slot < 0) return -1;
             try
@@ -98,36 +102,51 @@ namespace BossRush
                 }
                 if (item == null) return -1;
                 int amount = item.Stackable ? item.StackCount : 1;
-                item.Detach();
-                if (item.InInventory != null || item.PluggedIntoSlot != null) return -1;
-                item.transform.SetParent(null);
-                Scene? main = MultiSceneCore.MainScene;
-                if (main.HasValue) SceneManager.MoveGameObjectToScene(item.gameObject, main.Value);
+                int typeId = item.TypeID;
+                Vector3 position = thief.transform.position;
+                sending = true;
+                try { item.Detach(); }
+                catch (Exception ex) { WarnOnce("摘下失物", ex); }
+                finally { sending = false; }
+                if (item == null || item.IsBeingDestroyed || HasInventoryOwner(item)) return -1;
                 Entry e = entries[slot];
                 e.Clear();
                 e.Item = item;
-                e.TypeId = item.TypeID;
+                e.TypeId = typeId;
                 e.Count = amount;
                 e.State = BestiaryLostState.Held;
                 e.Thief = thief;
-                e.LastPos = thief.transform.position;
+                e.LastPos = position;
                 e.Scene = playerScene;
-                // 稀有小偷本来就挂着家族图钉：不另挂，也不归这里摘。
-                if (!pins.HasOn(thief))
-                {
-                    e.Pin = pins.PinOn(thief, playerScene, BestiaryLocalization.PinThief, BestiaryPinStyle.Rare);
-                    e.OwnPin = e.Pin != 0;
-                }
                 open++;
                 stolen++;
                 Listen();
+                try
+                {
+                    item.transform.SetParent(null);
+                    Scene? main = MultiSceneCore.MainScene;
+                    if (main.HasValue) SceneManager.MoveGameObjectToScene(item.gameObject, main.Value);
+                }
+                catch (Exception ex) { WarnOnce("移动失物", ex); }
+                // 稀有小偷本来就挂着家族图钉：不另挂，也不归这里摘。
+                try
+                {
+                    if (!pins.HasOn(thief))
+                    {
+                        e.Pin = pins.PinOn(thief, playerScene, BestiaryLocalization.PinThief, BestiaryPinStyle.Rare);
+                        e.OwnPin = e.Pin != 0;
+                    }
+                }
+                catch (Exception ex) { WarnOnce("标记小偷", ex); }
+                ModBehaviour.DevLog(BestiaryData.LogPrefix + "失物摸走 type=" + e.TypeId + ",count=" + amount
+                    + ",instance=" + item.GetInstanceID() + ",slot=" + slot);
                 Notice(BestiaryLocalization.NoticeStolen);
                 return slot;
             }
             catch (Exception ex)
             {
                 WarnOnce("摸走", ex);
-                return -1;
+                return Holding(slot, thief) ? slot : -1;
             }
         }
 
@@ -236,6 +255,25 @@ namespace BossRush
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "主角倒下时送回失物失败：" + e.Message); }
         }
 
+        /// <summary>在官方快照之前结清当前关卡的失物，旧角色卸载后同一份库存才能被新角色读回。</summary>
+        internal static void OnBeforeSceneSave(LevelManager level)
+        {
+            try
+            {
+                BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+                BestiaryRaid raid = module != null ? module.Raid : null;
+                if (level == null || level != LevelManager.Instance || raid == null || raid.Level != level) return;
+                raid.LostItems.ReturnForDeparture(BestiaryLostEvent.SceneChange);
+            }
+            catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "切图保存前送回失物失败：" + e.Message); }
+        }
+
+        private void ReturnForDeparture(BestiaryLostEvent cause)
+        {
+            leaving = true;
+            ReturnAll(cause);
+        }
+
         // ---------------- 状态机一步 ----------------
 
         private void Step(Entry e, BestiaryLostEvent ev)
@@ -317,6 +355,21 @@ namespace BossRush
                     if (!TrimRemainder(item, e.Count)) return false;
                 }
                 ok = owned || received >= remaining;
+                if (!ok && (leaving || closing) && item != null && !item.IsBeingDestroyed)
+                {
+                    // 关卡即将释放。只把核过的剩余原件交给官方待领取缓冲，并读回同实例收据。
+                    try { PlayerStorage.Push(item, true); }
+                    catch (Exception ex) { WarnOnce("关闭时交仓库", ex); }
+                    owned = SkyIslandInventoryTransaction.HasBufferReceipt(instanceId, e.TypeId);
+                    ok = owned || HasInventoryOwner(item);
+                }
+                // 官方先登记缓冲，再销毁来源。通知中途抛错时，收据对应的无主原件不能再供拾取。
+                if (owned && item != null && !HasInventoryOwner(item))
+                    SkyIslandInventoryTransaction.DestroyUnowned(item);
+                ModBehaviour.DevLog(BestiaryData.LogPrefix + "失物归还 type=" + e.TypeId + ",count=" + remaining + ",instance=" + instanceId
+                    + ",destination=" + (item != null && item.PluggedIntoSlot != null ? "equipped"
+                        : item != null && item.InInventory != null ? (item.InInventory == PlayerStorage.Inventory ? "storage" : "inventory")
+                        : owned ? "buffer" : "merge") + ",delta=" + received + ",verified=" + ok);
             }
             catch (Exception ex) { WarnOnce("核对送回", ex); }
             finally { sending = false; }
@@ -326,11 +379,20 @@ namespace BossRush
                 e.MissingAfterReturn = item == null || item.IsBeingDestroyed;
                 unverified++;
                 Debug.LogWarning(BestiaryData.LogPrefix + "失物送回没核上：类型 " + e.TypeId + " × " + e.Count);
-                // 官方释放了旧拾取体却没有收走物品时，把它恢复到可拾取状态。
-                if (e.State == BestiaryLostState.Ground && item != null && !item.IsBeingDestroyed
+                // 普通归还失败时恢复原拾取体；出击关闭时，仍在小偷身上的原件也要留在现场可拾取。
+                if ((e.State == BestiaryLostState.Ground || closing) && item != null && !item.IsBeingDestroyed
                     && !SkyIslandInventoryTransaction.HasOwner(item))
                 {
-                    try { item.Drop(e.LastPos + Vector3.up * 0.4f, true, Vector3.forward, 360f); }
+                    try
+                    {
+                        item.Drop(e.LastPos + Vector3.up * 0.4f, true, Vector3.forward, 360f);
+                        if (e.State == BestiaryLostState.Held)
+                        {
+                            e.State = BestiaryLostState.Ground;
+                            e.Thief = null;
+                            dropped++;
+                        }
+                    }
                     catch (Exception ex) { WarnOnce("恢复失物拾取", ex); }
                 }
             }
@@ -371,7 +433,8 @@ namespace BossRush
 
         private void UnpinOwn(Entry e)
         {
-            if (e.OwnPin) pins.Remove(e.Pin);
+            try { if (e.OwnPin) pins.Remove(e.Pin); }
+            catch (Exception ex) { WarnOnce("移除图钉", ex); }
             e.Pin = 0;
             e.OwnPin = false;
         }
@@ -417,26 +480,27 @@ namespace BossRush
 
         private void Evacuated(EvacuationInfo info)
         {
-            try { ReturnAll(BestiaryLostEvent.Evacuated); }
+            try { ReturnForDeparture(BestiaryLostEvent.Evacuated); }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "撤离时送回失物失败：" + e.Message); }
         }
 
         private void LoadingScene(SceneLoadingContext context)
         {
-            try { ReturnAll(BestiaryLostEvent.SceneChange); }
+            try { ReturnForDeparture(BestiaryLostEvent.SceneChange); }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "切图时送回失物失败：" + e.Message); }
         }
 
         /// <summary>出击关闭：没结的兜底送回（正常早在撤离 / 切图 / 倒下时结了），退订，清引用。幂等。</summary>
         public void Dispose()
         {
-            if (disposed) return;
+            if (disposed || closing || sending) return;
+            closing = true;
             try { ReturnAll(BestiaryLostEvent.ReturnCall); }
             catch (Exception e) { WarnOnce("关闭", e); }
             disposed = true;
             Unlisten();
-            for (int i = 0; i < entries.Length; i++) entries[i].Clear();
-            open = 0;
+            if (open > 0)
+                Debug.LogWarning(BestiaryData.LogPrefix + "出击关闭仍有 " + open + " 件失物未确认交付");
         }
 
         private static void Notice(string key)
@@ -486,20 +550,40 @@ namespace BossRush
             return -1;
         }
 
-        /// <summary>全自动验收：这一类还在外（在小偷身上或在地上）的件数（按堆叠数）。</summary>
-        internal int DevOutstanding(int typeId)
+        /// <summary>验收取样时仍在外的实物。部分合堆按剩余数量，已入包但尚未轮到 Tick 结账的实例由背包计数。</summary>
+        internal Dictionary<int, int> DevOutstandingCounts()
         {
-            int n = 0;
-            for (int i = 0; i < entries.Length; i++)
+            var counts = new Dictionary<int, int>();
+            foreach (Entry e in entries)
             {
-                Entry e = entries[i];
-                if ((e.State == BestiaryLostState.Held || e.State == BestiaryLostState.Ground) && e.TypeId == typeId) n += e.Count;
+                if (e.State != BestiaryLostState.Held && e.State != BestiaryLostState.Ground) continue;
+                Item item = e.Item;
+                if (item == null || item.IsBeingDestroyed || HasInventoryOwner(item)) continue;
+                int previous;
+                counts.TryGetValue(e.TypeId, out previous);
+                counts[e.TypeId] = previous + (item.Stackable ? item.StackCount : 1);
             }
-            return n;
+            return counts;
         }
 
         /// <summary>全自动验收「送回」：照撤离同一条路把没结的全送回（只改这一趟的内存与主角背包，不写存档）。</summary>
         internal void DevReturnAll() { ReturnAll(BestiaryLostEvent.ReturnCall); }
+
+        /// <summary>只读（全自动验收 p11_thief_bait）：主角背包里按生产口径（Stealable）能被摸走的件数与其中 typeId 这一类的件数。</summary>
+        internal static int DevStealable(CharacterMainControl player, int tier, int typeId, out int ofType)
+        {
+            ofType = 0;
+            Inventory pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+            if (pack == null) return -1;
+            int cap = BestiaryMechanicRules.ThiefCap(tier), count = 0;
+            for (int i = 0; i < pack.Content.Count; i++)
+            {
+                if (!Stealable(pack, i, cap)) continue;
+                count++;
+                if (pack.Content[i].TypeID == typeId) ofType++;
+            }
+            return count;
+        }
 #endif
     }
 }

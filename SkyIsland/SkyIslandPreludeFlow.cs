@@ -507,7 +507,7 @@ namespace BossRush
                 if (mapMarker != null)
                 {
                     // 与岛上「当前目标」同一个颜色（UE-12）：旧值是 token 之外的一套青色。
-                    mapMarker.Color = BossRushUIColors.WarningText;
+                    mapMarker.Color = BossRushHudColors.WarningText;
                     mapMarker.ScaleFactor = 1.35f;
                     // 画成一个圈：坠落点 + 守卫要占一小片地方，只画一个点在零号区那张图上很容易被漏看
                     // （owner 2026-09-20 反馈「地图上好像没标出来」）。撤离点那种 3 米触发区不适用，仍然只画点。

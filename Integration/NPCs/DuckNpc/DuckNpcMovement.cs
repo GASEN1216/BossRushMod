@@ -69,6 +69,21 @@ namespace BossRush
         private bool _pathPending;
         private int _pathRevision;
         private Transform _followTarget;
+        private float _nextFollowPath;
+        private Vector3 _visitPoint;
+        private float _visitUntil;
+
+        /// <summary>跟随时靠到多近就停（米）。崽按性格贴近或离远一点。</summary>
+        internal float FollowStop { get; set; } = FollowStopDistance;
+
+        /// <summary>离目标超过这个距离就跑起来，追上再走；0 = 从不跑（NPC 一直是走）。</summary>
+        internal float RunBeyond { get; set; }
+
+        /// <summary>
+        /// 路线拉直了（挂着 FunnelModifier）：拐点贴着墙角，走到跟前再转。
+        /// 官方离拐点 3 米就转向下一段，斜切过去会顶在墙上；最后一段仍从 3 米起收步。
+        /// </summary>
+        internal bool TurnAtCorners { get; set; }
 
         // ====================================================================
         // 装配
@@ -154,6 +169,7 @@ namespace BossRush
                 // 官方 Movement.UpdateAiming 每帧按 aimPoint 推朝向，
                 // 停刷就会被生成时那个陈旧的 aimPoint 锁死（NPC 横着站/横着走）。
                 UpdateFacing();
+                if (TurnAtCorners) _pathControl.nextWaypointDistance = OnLastLeg() ? 3f : 0.5f;
 
                 if (IsHeld || Time.time < _pauseUntil)
                 {
@@ -203,6 +219,18 @@ namespace BossRush
             _character.SetAimPoint(transform.position + velocity.normalized * AimLookAheadDistance);
         }
 
+        private bool OnLastLeg()
+        {
+            if (_pathControl.path == null) return true;
+            System.Collections.Generic.List<Vector3> way = _pathControl.path.vectorPath;
+            if (way.Count < 3) return true;
+            Vector3 corner = way[way.Count - 2];
+            Vector3 end = way[way.Count - 1];
+            // 到两头的距离加起来正好是这一段的长度：已经走在最后一段上了
+            return Vector3.Distance(corner, transform.position) + Vector3.Distance(transform.position, end)
+                < Vector3.Distance(corner, end) + 0.2f;
+        }
+
         private void UpdateWander()
         {
             // 跟随在走路期间也要检查新目标；暂停/驻留已由 Update 优先拦截。
@@ -244,11 +272,17 @@ namespace BossRush
         /// </summary>
         private void MoveTowardFollowTarget()
         {
-            Vector3 targetPos = _followTarget.position;
+            // 主人走远了就不在那边待着了
+            bool visiting = Time.time < _visitUntil && (_followTarget.position - _visitPoint).sqrMagnitude < 30f;
+            Vector3 targetPos = visiting ? _visitPoint : _followTarget.position;
             float distance = Vector3.Distance(transform.position, targetPos);
-            _nextMoveTime = Time.time + FollowRepathSeconds;
+            float stop = visiting ? 0.7f : FollowStop;
+            // 快到了就早点回来看一眼，免得一路冲到人身上才停
+            _nextMoveTime = Time.time + (distance <= stop ? FollowRepathSeconds
+                : Mathf.Clamp((distance - stop) / 6f, 0.1f, FollowRepathSeconds));
+            if (RunBeyond > 0f) _character.SetRunInput(distance > RunBeyond);
 
-            if (distance <= FollowStopDistance)
+            if (distance <= stop)
             {
                 CancelMovement();
                 return;
@@ -272,7 +306,10 @@ namespace BossRush
             // 计算尚未完成时保留这次请求，避免慢图被每 0.6 秒取消而永远算不完。
             // 距离过近/过远的分支仍可立即取消；异常超时后允许重试。
             if (_pathPending && Time.time <= _pathDeadline) return;
-            RequestMovement(targetPos);
+            // 快到时只是看距离看得勤，重新寻路仍按原来的间隔
+            if (Time.time < _nextFollowPath) return;
+            _nextFollowPath = Time.time + (TurnAtCorners ? FollowRepathSeconds * 0.5f : FollowRepathSeconds);
+            RequestMovement(targetPos, true);
         }
 
         private void MoveToRandomPointNearHome()
@@ -284,10 +321,14 @@ namespace BossRush
             ScheduleNextMove();
         }
 
-        /// <summary>只接管请求所有权；路径跟随仍由官方 AI_PathControl 完成。</summary>
-        private void RequestMovement(Vector3 target)
+        /// <summary>
+        /// 只接管请求所有权；路径跟随仍由官方 AI_PathControl 完成。
+        /// keepWalking：跟随时一直在重新寻路，旧路线先走着，新的算好再换，不一步一刹。
+        /// </summary>
+        private void RequestMovement(Vector3 target, bool keepWalking = false)
         {
-            CancelMovement();
+            if (keepWalking) CancelRequest();
+            else CancelMovement();
             int revision = _pathRevision;
             _pathPending = true;
             _pathDeadline = Time.time + PathTimeoutSeconds;
@@ -304,7 +345,8 @@ namespace BossRush
             });
         }
 
-        private void CancelMovement()
+        /// <summary>作废还没算完的寻路，脚下的路线不动。</summary>
+        private void CancelRequest()
         {
             unchecked { _pathRevision++; }
             _pathPending = false;
@@ -320,6 +362,12 @@ namespace BossRush
             {
                 ModBehaviour.DevLog(LogPrefix + " [WARNING] 取消寻路失败: " + e.Message);
             }
+        }
+
+        private void CancelMovement()
+        {
+            CancelRequest();
+            if (_pathControl == null) return;
             // 取消失败也要归零输入；所有权版本已经令旧回调失效。
             try
             {
@@ -357,6 +405,22 @@ namespace BossRush
             CancelMovement();
             _followTarget = target;
             _nextMoveTime = 0f;
+            _nextFollowPath = 0f;
+        }
+
+        /// <summary>先去一个地方待 seconds 秒，再接着跟。只在跟随中有效，重复调用以最后一次为准。</summary>
+        internal void VisitThenFollow(Vector3 point, float seconds)
+        {
+            _visitPoint = point;
+            _visitUntil = Time.time + seconds;
+            _nextMoveTime = 0f;
+            _nextFollowPath = 0f;
+        }
+
+        /// <summary>自己走到一个点就停（不跟随、不漫步的角色用；走不到由调用方超时后 PauseFor 叫停）。</summary>
+        internal void Stroll(Vector3 point)
+        {
+            if (_ready && !IsHeld) RequestMovement(point);
         }
 
         /// <summary>停止跟随，回到以 home 为中心的漫步。</summary>

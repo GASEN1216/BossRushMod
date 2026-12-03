@@ -29,13 +29,203 @@ class Program {
   pending.Prepared.SetResult(new ManagedBossPrepareResult{Character=rejected,Handle=rejectedHandle});
   Require(rejected.Destroyed&&!rejectedHandle.Activated&&commits==1,"cancelled Mode G proxy was activated or not released");
   Console.WriteLine("PASS PhaseProxy commit-before-activation and cancelled prepare cleanup");
+  ExpeditionPair();
+  LinkedDeathDuringLoading();
+  HiddenBloodHuntEnemy();
+ }
+
+ static void HiddenBloodHuntEnemy()
+ {
+  var hunt = new ModeFRuntimeModule();
+  CharacterMainControl.Main = new CharacterMainControl();
+  var enemy = new CharacterMainControl();
+  enemy.Health.SetHealth(0.42f);
+  enemy.transform.parent = new Transform();
+  enemy.transform.parent.gameObject.activeSelf = false;
+  enemy.SetPosition(new Vector3(-10));
+  hunt.Tick(enemy);
+  hunt.Tick(null); // 其他敌人已经活动，撤销先前观察。
+  hunt.Tick(enemy);
+  Require(!enemy.gameObject.activeInHierarchy, "a single hidden sample cannot interrupt activation");
+  Duckov.Scenes.MultiSceneCore.Instance.IsLoading = true;
+  hunt.Tick(enemy);
+  Require(!enemy.gameObject.activeInHierarchy && enemy.transform.position.x == -10, "do not wake or move a body while loading");
+  Duckov.Scenes.MultiSceneCore.Instance.IsLoading = false;
+  hunt.GroundReady = false;
+  hunt.Tick(enemy);
+  Require(!enemy.gameObject.activeInHierarchy, "no recovery point keeps the same body pending");
+  hunt.GroundReady = true;
+  hunt.Tick(enemy);
+  Require(enemy.gameObject.activeInHierarchy && enemy.RelatedScene == 7 && enemy.transform.position.x == 30 &&
+      enemy.Health.hp == 0.42f && !enemy.Health.IsDead, "recover original blood hunt enemy on connected ground with HP intact");
+  enemy.gameObject.activeSelf = false;
+  enemy.SetPosition(new Vector3(7));
+  hunt.Tick(enemy);
+  hunt.Tick(enemy);
+  Require(enemy.gameObject.activeInHierarchy && enemy.transform.position.x == 7, "reachable sleeping enemy wakes in place");
+  Console.WriteLine("PASS blood hunt hidden-body recovery, loaded scene, HP retention and no unnecessary relocation");
+ }
+
+ static void LinkedDeathDuringLoading()
+ {
+  foreach (bool timeout in new[]{false,true})
+  {
+   var core = Duckov.Scenes.MultiSceneCore.Instance;
+   Time.time = 10f;
+   core.IsLoading = true;
+   DragonKingAbilityController king;
+   if (timeout)
+   {
+    king = new DragonKingAbilityController();
+    ModBehaviour.Instance = new ModBehaviour();
+    var pending = king.Begin();
+    Time.deltaTime = 10f;
+    Require(pending.MoveNext() && !pending.MoveNext(), "spawn times out during loading");
+   }
+   else
+   {
+    CharacterMainControl child;
+    king = Summon(4, out child);
+    child.Health.OnDeadEvent.Fire();
+    child.Health.OnDeadEvent.Fire();
+   }
+   Time.time += 1f;
+   king.Tick();
+   Require(king.Hp > 0 && king.Deaths == 0, "unload cannot leave a half-settled king at zero HP");
+   core.IsLoading = false;
+   king.RejectOneHit = true;
+   Time.time += 1f;
+   king.Tick();
+   Require(king.Deaths == 0, "rejected official damage needs another attempt");
+   Time.time += 1f;
+   king.Tick();
+   Time.time += 1f;
+   king.Tick();
+   Require(king.Deaths == 1, "loading and a rejected hit eventually settle this king exactly once");
+  }
+  Console.WriteLine("PASS scene loading and transient damage refusal after child death or spawn timeout");
+  foreach (bool validAfterLoad in new[]{false,true})
+  {
+   var king = new DragonKingAbilityController();
+   ModBehaviour.Instance = new ModBehaviour();
+   bool valid = true;
+   king.ModeGChildSpawnContext = new ManagedBossSpawnContext{IsOwnerValid=()=>valid};
+   var core = Duckov.Scenes.MultiSceneCore.Instance;
+   core.IsLoading = true;
+   var pending = king.Begin();
+   Time.deltaTime = 10f;
+   Require(pending.MoveNext() && !pending.MoveNext(),"managed timeout arms linked death");
+   valid = validAfterLoad;
+   king.RejectOneHit = true;
+   core.IsLoading = false;
+   Time.time += 1f;
+   king.Tick();
+   Time.time += 1f;
+   king.Tick();
+   Require(king.Deaths == 0 && (king.Hp == 0f) == validAfterLoad, "retired owner receives no late hit, active duel consumes its own elimination once");
+  }
+ }
+
+ static DragonKingAbilityController Summon(int ground, out CharacterMainControl child)
+ {
+  var king = new DragonKingAbilityController();
+  king.Ground = ground;
+  ModBehaviour.Instance = new ModBehaviour();
+  child = new CharacterMainControl();
+  ModBehaviour.Instance.Request.SetResult(child);
+  Require(!king.Begin().MoveNext() && king.Child == child, "king must adopt its own child");
+  child.SetPosition(ModBehaviour.Instance.LastSpawn);
+  return king;
+ }
+
+ static void ExpeditionPair()
+ {
+  ArenaExpeditionState.Current = new object();
+  CharacterMainControl.Main = new CharacterMainControl();
+  CharacterMainControl.Main.transform.position = new Vector3(10);
+  CharacterMainControl firstChild, secondChild;
+  var first = Summon(0, out firstChild);
+  var second = Summon(20, out secondChild);
+  Require(firstChild.transform.position.x == 1 && secondChild.transform.position.x == 21,
+      "each expedition summon uses its own takeoff ground, including the world origin");
+  Require(first.Bolts.MoveNext() && second.Bolts.MoveNext(), "both kings begin their protection cadence");
+  firstChild.SetPosition(new Vector3(-100));
+  secondChild.gameObject.activeSelf = false;
+  secondChild.transform.parent = new Transform();
+  secondChild.transform.parent.gameObject.activeSelf = false;
+  Require(first.Bolts.MoveNext() && firstChild.transform.position.x == -100, "one failed path sample leaves a living child in place");
+  Require(second.Bolts.MoveNext() && secondChild.gameObject.activeInHierarchy && secondChild.RelatedScene == 7 &&
+      secondChild.transform.position.x == 21, "an inactive child in a disabled subscene returns to play in place");
+  Require(first.Bolts.MoveNext() && firstChild.transform.position.x == 1, "persistent loss returns that same child to its king");
+  Require(first.Deaths == 0 && second.Deaths == 0, "recovering a living child awards neither king a kill");
+  firstChild.Health.OnDeadEvent.Fire();
+  firstChild.Health.OnDeadEvent.Fire();
+  Require(first.Deaths == 1 && first.Position.x == 0 && second.Deaths == 0, "first child only resolves its own king once and returns it to the origin");
+  secondChild.Health.IsDead = true;
+  Require(!second.Bolts.MoveNext() && second.Deaths == 1, "missing death callback is caught by its own king");
+  var isolated = Summon(-20, out firstChild);
+  Require(firstChild.transform.position.x == 11 && isolated.Deaths == 0, "disconnected takeoff falls back to the player's navigable island");
+  ArenaExpeditionState.Current = null;
+  Summon(5, out secondChild);
+  Require(secondChild.transform.position.x == 99, "ordinary map encounters keep their configured points");
+  Console.WriteLine("PASS expedition pair placement, recovery, independent linked deaths and legacy map spawn");
  }
 }
 namespace BossRush {
- public struct Vector3{} public static class Time{public static float deltaTime;}
- public class DeathEvent{public int Listeners;public void AddListener(Action<object> f){Listeners++;}}
- public class Health{public bool IsDead;public DeathEvent OnDeadEvent=new DeathEvent();}
- public class CharacterMainControl{public bool Destroyed;public Health Health=new Health();}
+ public struct Vector3{
+  public int x; public float y; public Vector3(int x){this.x=x;y=0f;}
+  public static Vector3 zero=>new Vector3(0); public static Vector3 down=>zero;
+  public static Vector3 operator +(Vector3 a,Vector3 b)=>new Vector3(a.x+b.x);
+  public static Vector3 operator *(Vector3 a,float b)=>new Vector3((int)(a.x*b));
+ }
+ public class Transform{
+  public Vector3 position;public Transform parent;public readonly GameObject gameObject;
+  public Transform(){gameObject=new GameObject(this);}
+ }
+ public class GameObject{
+  private readonly Transform transform;public bool activeSelf=true;
+  public GameObject(Transform transform){this.transform=transform;}
+  public bool activeInHierarchy=>activeSelf&&(transform.parent==null||transform.parent.gameObject.activeInHierarchy);
+ }
+ public class WaitForSeconds{public WaitForSeconds(float seconds){}}
+ public static class Mathf{public static bool Approximately(float a,float b)=>Math.Abs(a-b)<0.001f;}
+ public static class Time{public static float deltaTime,time;}
+ public class DamageInfo{public float damageValue;public DamageInfo(CharacterMainControl from=null){}}
+ public class DeathEvent{private Action<DamageInfo> handlers;public int Listeners;public void AddListener(Action<DamageInfo> f){handlers+=f;Listeners++;} public void Fire()=>handlers?.Invoke(new DamageInfo());}
+ public class Health{
+  public bool IsDead;public DeathEvent OnDeadEvent=new DeathEvent();
+  private bool invincible=true;public float hp=1f;public int LethalHits;public bool RejectOneHit;
+  public void SetInvincible(bool value){invincible=value;}public void SetHealth(float value){hp=value;}
+  public void Hurt(DamageInfo damage){if(Duckov.Scenes.MultiSceneCore.Instance.IsLoading)return;if(RejectOneHit){RejectOneHit=false;return;}if(!invincible && hp-damage.damageValue<=0){LethalHits++;IsDead=true;}}
+ }
+ public class CharacterMainControl{
+  private static int nextId;private readonly int id=++nextId;public int GetInstanceID()=>id;
+  public static CharacterMainControl Main;
+  public bool Destroyed;public Health Health=new Health();public Transform transform=new Transform();
+  public GameObject gameObject=>transform.gameObject;public void SetPosition(Vector3 p){transform.position=p;}
+  public int RelatedScene=-1;
+  public void SetRelatedScene(int scene,bool distanceSleep){if(distanceSleep)throw new Exception("restored sleep");RelatedScene=scene;transform.parent=null;}
+ }
+ public static class ArenaExpeditionState{public static object Current;}
+ public static class SpawnPositionHelper{
+  public const float DefaultLiftOffset=0.15f;
+  public static bool IsReachableAnchor(Vector3 p)=>p.x>=0;
+  public static bool TryResolveReachableFrom(Vector3 p,Vector3 anchor,float radius,float lift,out Vector3 result){
+   result=p;return p.x>=0 && anchor.x>=0;
+  }
+ }
+ public static class SpawnedEnemyActivationHelper{
+  /* RESTORE_INACTIVE */
+  public static void ReleaseFromPlayerDistanceSleep(CharacterMainControl child){child.gameObject.activeSelf=true;}
+ }
+ public class ModeFRuntimeModule{
+  private int modeFHiddenBossId;
+  public bool GroundReady=true;
+  public void Tick(CharacterMainControl onlyHidden)=>RecoverHiddenModeFBoss(onlyHidden);
+  private bool TryFindModeFRespawnPosition(out Vector3 result){result=new Vector3(30);return GroundReady;}
+  /* RECOVER_HIDDEN */
+ }
+ public static class DragonKingConfig{public const float ChildProtectionFlyHeight=10f,ChildProtectionBoltInterval=3f;}
  public enum ManagedBossRole{PhaseProxy} public enum ManagedBossCleanupReason{OwnerInvalid,SpawnRejected}
  public enum ManagedBossOwner{Legacy,ModeG,ModeH}
  public class ManagedBossSpawnContext{
@@ -52,7 +242,9 @@ namespace BossRush {
  public static class DragonDescendantConfig{public const string BOSS_NAME_KEY="dragon";}
  public class ModBehaviour {
   public static ModBehaviour Instance; public TaskCompletionSource<CharacterMainControl> Request=new TaskCompletionSource<CharacterMainControl>();
-  public Task<CharacterMainControl> SpawnDragonDescendant(Vector3 p,bool isChildProtectionSummon,bool notifyBossRushOnFailure,Func<bool> isActiveCheck){return Request.Task;}
+  public Vector3 LastSpawn;
+  public Vector3[] GetCurrentSceneSpawnPoints()=>new[]{new Vector3(99)};
+  public Task<CharacterMainControl> SpawnDragonDescendant(Vector3 p,bool isChildProtectionSummon,bool notifyBossRushOnFailure,Func<bool> isActiveCheck){LastSpawn=p;return Request.Task;}
   public TaskCompletionSource<ManagedBossPrepareResult> Prepared=new TaskCompletionSource<ManagedBossPrepareResult>();
   public Task<ManagedBossPrepareResult> PrepareManagedDragonDescendantAsync(Vector3 p,ManagedBossSpawnContext c){return Prepared.Task;}
   public static bool IsManagedOwnerValid(ManagedBossSpawnContext c){return c==null||c.IsOwnerValid==null||c.IsOwnerValid();}
@@ -62,10 +254,31 @@ namespace BossRush {
  public class DragonKingAbilityController {
   private int childSpawnGeneration;internal ManagedBossSpawnContext ModeGChildSpawnContext;private ManagedBossRuntimeHandle managedChildHandle;private bool managedChildCommitted;
   private CharacterMainControl spawnedDescendant;private CharacterMainControl bossCharacter=new CharacterMainControl();private Health bossHealth=new Health();private bool isInChildProtection=true;
-  private object childProtectionBoltCoroutine;public CharacterMainControl Child=>spawnedDescendant;public int Deaths;
-  public IEnumerator Begin(){return SpawnDescendantForProtection();}private Vector3 GetRandomSpawnPoint(){return new Vector3();}
-  private void TriggerLinkedDeath(){Deaths++;bossHealth.IsDead=true;}private void ApplyDescendantStatReduction(CharacterMainControl c){}private void ShowDescendantDialogue(){}private void OnDescendantDeath(object d){}
-  private IEnumerator ChildProtectionBoltLoop(){yield break;}private object StartCoroutine(IEnumerator e){return e;}
+  private object childProtectionBoltCoroutine;public CharacterMainControl Child=>spawnedDescendant;public int Deaths=>bossHealth.LethalHits;
+  public Vector3 Position=>BossTransform.position;
+  private bool linkedDeathPending;private float nextLinkedDeathAttempt;
+  public float Hp=>bossHealth.hp;public bool RejectOneHit{set{bossHealth.RejectOneHit=value;}}public void Tick(){LateUpdate();}
+  public IEnumerator Begin(){return SpawnDescendantForProtection();}
+  private bool IsFactionTargetMode()=>false;
+  private Transform BossTransform=>bossCharacter.transform;
+  private float lockedMinY=10f;private Vector3 preFlyPosition;
+  public int Ground{set{preFlyPosition=new Vector3(value);BossTransform.position=new Vector3(value+10);}}
+  private bool ModeGPreserveLinkedKillAttribution=>false;
+  private CharacterMainControl playerCharacter=>CharacterMainControl.Main;
+  private const float DescendantSpawnSnapRadius=1.5f,DescendantSpawnLiftOffset=.05f;
+  private static Vector3 ResolveDescendantSpawnNear(Vector3 ground)=>new Vector3(ground.x+1);
+  private readonly WaitForSeconds wait3s=new WaitForSeconds(3f);
+  public IEnumerator Bolts=>(IEnumerator)childProtectionBoltCoroutine;
+  private void DestroyFlightPlatform(){}private void ApplyDescendantStatReduction(CharacterMainControl c){}private void ShowDescendantDialogue(){}
+  private void FireChildProtectionBolt(){} private object StartCoroutine(IEnumerator e){return e;}
   /* CHILD_METHODS */
+ }
+}
+namespace UnityEngine{public static class Random{public static int Range(int start,int end)=>start;}}
+namespace Duckov.Scenes{
+ public struct Scene{public bool isLoaded;public int buildIndex;}
+ public class MultiSceneCore{
+  public static MultiSceneCore Instance=new MultiSceneCore();public bool IsLoading;
+  public static Scene? ActiveSubScene=>new Scene{isLoaded=true,buildIndex=7};
  }
 }

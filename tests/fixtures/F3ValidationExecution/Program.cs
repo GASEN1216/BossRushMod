@@ -73,28 +73,54 @@ internal static class Program
         Check(recovery.ListenerCount == 1, "Dev runner keeps exactly one file-change observer when idle");
         for (int i = 0; i < 10; i++) recovery.Tick();
         Check(recovery.SnapshotReads == 1 && recovery.Restores == 0, "an idle slot without a snapshot is checked only once");
-        recovery.ReplaceSameSlotWithSnapshot();
+        var messages = UnityEngine.Debug.Messages;
+        Check(messages.Count == 0, "no snapshot does not emit a recovery receipt");
+        recovery.ReplaceSameSlotWithSnapshot("run_a");
         Check(!recovery.SlotChanged, "an idle reload does not cancel a session that is not running");
         for (int i = 0; i < 10; i++) recovery.Tick();
         Check(recovery.SnapshotReads == 2 && recovery.Restores == 1,
             "a backup in the same slot is checked again exactly once and recovered");
+        Check(messages.Count == 1 && messages[0].Contains("AUTOTEST_RECOVERY | PASS | recovered_run=run_a,slot=3,"),
+            "idle recovery emits one receipt for the recovered run and slot");
         recovery.Disable();
         recovery.Disable();
         Check(recovery.ListenerCount == 0, "idle disable removes the file-change observer");
-        recovery.ReplaceSameSlotWithSnapshot();
+        recovery.ReplaceSameSlotWithSnapshot("run_b");
         recovery.Enable();
         recovery.Tick();
         Check(recovery.SnapshotReads == 3 && recovery.Restores == 2, "enable checks a replacement made while disabled");
+        Check(messages.Count == 2 && messages[1].Contains("AUTOTEST_RECOVERY | PASS | recovered_run=run_b,slot=3,"),
+            "a second recovery gets its own receipt even when the UI status is unchanged");
+
+        recovery.ReplaceSameSlotWithSnapshot("wrong_slot", 4);
+        string detail;
+        Check(!recovery.RecoverBeforeSnapshot(out detail) && detail == "snapshot_slot_mismatch" && messages.Count == 2,
+            "wrong-slot snapshot cannot emit a successful receipt");
         recovery.Running = true;
-        recovery.ReplaceSameSlotWithSnapshot();
+        recovery.ReplaceSameSlotWithSnapshot("run_c");
         Check(recovery.SlotChanged, "a same-slot backup replacement still aborts a running test");
+        recovery.RejectClear = true;
+        Check(!recovery.RecoverBeforeSnapshot(out detail) && detail == "snapshot_clear_failed" && messages.Count == 2,
+            "unsaved recovery completion cannot emit a successful receipt");
+        recovery.RejectClear = false;
+        Check(recovery.RecoverBeforeSnapshot(out detail) && messages.Count == 3 &&
+            messages[2].Contains("AUTOTEST_RECOVERY | PASS | recovered_run=run_c,slot=3,"),
+            "recovery before a new snapshot emits the same receipt with the previous run ID");
+        Check(recovery.RecoverBeforeSnapshot(out detail) && detail == "no_snapshot" && messages.Count == 3,
+            "the cleared snapshot cannot emit a duplicate receipt");
         recovery.Disable();
         Check(recovery.ListenerCount == 0 && !recovery.Running, "active disable ends the session and releases the observer");
     }
 
     private static void Main()
     {
+        TrialGround.Stage.CheckCases(Check);
+        HordeScheduling.Raid.Verify(Check);
+        SubjectEvidence.Runner.Verify(Check);
         VerifyIdleRecovery();
+        F3GameplayValidationRunner.RunBestiaryLoanFixtures(Check);
+        BaitReceipts.Runner.Run(Check);
+        Sampling.Runner.Verify(Check);
         cleanup.Clear();
         using (var stack = new ValidationCoroutineStack(Parent(false)))
         {
@@ -190,6 +216,7 @@ internal static class Program
             while (stack.MoveNext()) { }
         Check(factoryCase.Reclaimed && factoryCase.Results.Contains("CASE:FAIL"), "factory exception records failure and reclaims");
 
+        CheckpointFile();
         SkyIslandShell();
         PerformanceWindows.Run(Check);
         Console.WriteLine("PASS: " + assertions + " assertions; production coroutine stack, main and Sky Island case wrappers, no Unity smoke");
@@ -208,6 +235,25 @@ internal static class Program
     {
         using (var stack = new ValidationCoroutineStack(routine))
             while (stack.MoveNext()) { }
+    }
+
+    private static void CheckpointFile()
+    {
+        string dir = System.IO.Directory.CreateTempSubdirectory().FullName;
+        string file = System.IO.Path.Combine(dir, "manifest.json");
+        try
+        {
+            ProductionReport.Store(file, "first");
+            ProductionReport.Store(file, "second");
+            Check(System.IO.File.ReadAllText(file) == "second", "checkpoint replaces the previous complete report");
+            System.IO.Directory.CreateDirectory(file + ".tmp");
+            bool blocked = false;
+            try { ProductionReport.Store(file, "incomplete"); }
+            catch (UnauthorizedAccessException) { blocked = true; }
+            catch (System.IO.IOException) { blocked = true; }
+            Check(blocked && System.IO.File.ReadAllText(file) == "second", "a failed write preserves the previous checkpoint");
+        }
+        finally { System.IO.Directory.Delete(dir, true); }
     }
 
     private static void SkyIslandShell()

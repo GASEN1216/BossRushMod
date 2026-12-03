@@ -136,7 +136,10 @@ def check_pages(errors):
             ("PetNestUIMotion.cs", ["CreateCanvasRoot", "sortingOrder", "AddComponent<Canvas>", "BossRushUILayers."]),
             ("PetNestUIMotionParts.cs", ["CreateCanvasRoot", "sortingOrder", "AddComponent<Canvas>", "BossRushUILayers."]),
             ("PetNestUIMuseumDetail.cs", ["CreateCanvasRoot", "sortingOrder", "AddComponent<Canvas>", "BossRushUILayers."]),
-            # 2026-11-24：献魂的确认、内嵌行与魂火演出也是同一 partial 的画法文件，演出挂在立绘框下
+            # 2026-12-03：伙伴页三栏是同一 partial 的画法文件
+            ("PetNestUIPartnerPage.cs", ["CreateCanvasRoot", "sortingOrder", "AddComponent<Canvas>", "BossRushUILayers."]),
+            ("PetNestUIPartnerSheet.cs", ["CreateCanvasRoot", "sortingOrder", "AddComponent<Canvas>", "BossRushUILayers."]),
+            # 2026-11-24：献魂的魂火演出也是同一 partial 的画法文件，演出挂在立绘下
             ("PetNestUISoulFeed.cs", ["CreateCanvasRoot", "sortingOrder", "AddComponent<Canvas>", "BossRushUILayers.", "new GameObject("])):
         other = read_petnest(name)
         if other is None:
@@ -156,9 +159,9 @@ def check_pages(errors):
         if "internal sealed class " + cls not in code:
             errors.append("[单向数据流] 缺少数据类: " + cls)
 
-    # 四页齐全（巢页的组装在同一个 partial 类的 PetNestUINestPage.cs）
-    for builder in ["BuildNestPage", "BuildHatchPage", "BuildExpeditionPage", "BuildMuseumPage"]:
-        if builder not in code + nest_code + museum_code:
+    # 伙伴页由 PetNestUIPartnerPage / PartnerSheet 直接画，孵化与图鉴走组装
+    for builder in ["BuildHatchPage", "BuildMuseumPage"]:
+        if builder not in code + museum_code:
             errors.append("[页面] 缺少构建器: " + builder)
 
     # 失败原因必须落到玩家可读文案，DescribeFailure 不能是死代码
@@ -169,36 +172,20 @@ def check_pages(errors):
     if re.search(r"string (?:reason|failure);\s*\n\s*PetNest\w+\.(?:Try\w+|ClearDeployedPet)\([^;]*out (?:reason|failure)\);",
                  code + nest_code):
         errors.append("[反馈] 存在直接丢弃 out reason 的调用")
-    if nest_code and "NoteFailure(PetNestService.TrySetDeployedPet(" not in nest_code:
-        errors.append("[反馈] 巢页的出战 / 取消出战必须把失败原因交给 NoteFailure")
-
-    # 远征出发页必须明示死亡率。2026-09-20 改成目的地 -> 风险档两级卡片；
-    # 2026-09-24 交互重排改成一屏选完（目的地分段按钮 + 风险档对比卡 + 一个「出发」），断言随结构一起改。
-    depart = re.search(r"private static void AppendDepartCards\([\s\S]{0,6000}?\n        \}", code)
-    if depart is None:
-        errors.append("[明示] 缺少 AppendDepartCards")
-    else:
-        body = depart.group(0)
-        if 'T("DeathRateLabel")' not in body or "FormatPercent(deathRate)" not in body:
-            errors.append("[明示] 远征出发卡片必须写明死亡率（赌的知情权是底线）")
-        if "FormatDuration(PetNestExpeditionService.GetDurationHours(tier))" not in body:
-            errors.append("[明示] 远征出发卡片必须写明时长")
-        if "_expeditionDestinationId" not in body or "_expeditionTier" not in body:
-            errors.append("[选择] 远征出发必须先选定目的地与风险档，再按「出发」")
-        # 真死不可逆：亡命档出发必须先过确认弹窗（PetNestUI.ConfirmDepart → 共享 BossRushConfirmDialog），
-        # 不能在按钮回调里直接 TryDepart。确认弹窗那一侧的断言在 check_confirms。
-        confirm = re.search(
-            r"if \(picked == PetNestRiskTier\.Desperate\)\s*\{\s*PetNestUI\.ConfirmDepart\([^;]*\);\s*return;\s*\}",
-            body)
-        if confirm is None:
-            errors.append("[确认] 亡命档出发必须先弹确认（PetNestUI.ConfirmDepart），确认后才出发")
-
-    # 纪念碑必须刻风险档位
-    memorial = re.search(r"private static void AppendMemorialCards\([\s\S]{0,1600}?\n        \}", code + museum_code)
-    if memorial is None:
-        errors.append("[纪念碑] 缺少 AppendMemorialCards")
-    if memorial is not None and "DescribeRisk(m.riskTier)" not in memorial.group(0):
-        errors.append("[纪念碑] 碑文必须刻风险档位")
+    # 2026-12-03 伙伴页：每个落档操作都把失败原因说出来（底部提示）
+    sheet = strip_cs_comments(read_petnest("PetNestUIPartnerSheet.cs") or "")
+    for call in ["PetNestService.TrySetDeployedPet(petId, out failure);", "PetNestService.ClearDeployedPet(out failure);",
+                 "PetNestExpeditionService.TryDepart(petId, tier, out record, out reason);"]:
+        at = sheet.find(call)
+        if at < 0 or "ReportAction(ok, " not in sheet[at:at + 220]:
+            errors.append("[反馈] 伙伴页必须把这一步的成败交给 ReportAction: " + call)
+    panel = strip_cs_comments(read_petnest("PetNestUI.cs") or "")
+    if not re.search(r"RenderPartner\(\);\s*string failure = PetNestUIPages\.LastFailureText;[\s\S]{0,200}?ShowToast\(failure, true\);", panel):
+        errors.append("[反馈] 改名、放生弹窗记下的失败原因，伙伴页必须用提示说出来")
+    # 出门要多久、带回什么写在路上，玩家自己选；没有死亡率可写，也不再弹确认
+    picker = re.search(r"private void RenderTripPicker\([\s\S]{0,2600}?\n        \}", sheet)
+    if picker is None or "GetDurationHours(tier)" not in picker.group(0) or "DescribeTripGain(tier)" not in picker.group(0):
+        errors.append("[选择] 三条路必须各写时长与收获")
 
 
 def method_body(code, signature):
@@ -262,8 +249,6 @@ def check_confirms(errors):
         errors.append("[确认] 巢页的放生（单只 / 批量）必须先弹 ConfirmRelease，确认后才放生")
     check_confirm_body(errors, "放生", method_body(code, "internal static void ConfirmRelease("),
                        "PetNestService.TryReleasePets(ids, out reason)")
-    check_confirm_body(errors, "亡命出发", method_body(code, "internal static void ConfirmDepart("),
-                       "PetNestUIPages.TryDepartAndNote(petId, destinationId, tier)")
 
     show = method_body(code, "private static void ShowConfirm(")
     if show is None:
@@ -323,12 +308,12 @@ def check_failure_reasons(errors):
 
     core_reasons = [
         "nest_full", "pet_not_found", "pet_duplicate", "pet_locked_by_expedition",
-        "pet_downed", "pet_invalid", "souls_insufficient", "invalid_request",
+        "pet_invalid", "souls_insufficient", "invalid_request",
         "lineage_unknown", "egg_missing", "egg_owner_missing", "egg_detach_failed",
-        "roll_failed", "hatch_stats_failed", "add_pet_failed", "destination_unknown",
+        "roll_failed", "hatch_stats_failed", "add_pet_failed", "backpack_not_empty", "expedition_slots_full", "bring_home_failed",
         "record_missing", "not_settled", "not_due", "depart_failed", "settle_failed",
         "mode_g_banned", "zombie_mode_banned", "mode_h_banned", "no_run_active",
-        "mode_query_failed", "pet_downed_this_run", "lineage_preset_missing",
+        "mode_query_failed", "lineage_preset_missing",
         "companion_handle_invalid", "companion_activate_failed", "save_write_barrier",
         "save_store_faulted", "transaction_missing", "nested_transaction",
         "transaction_clone_failed", "asset_save_not_ready", "commit_failed",

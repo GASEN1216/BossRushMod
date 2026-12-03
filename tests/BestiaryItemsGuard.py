@@ -13,13 +13,14 @@ BestiaryItemIdsGuard 核号段本身；本守卫核 225 件「接得上」与配
 4b. 装备模型包 bestiary_gear（2026-12-01）：本体 27 个键 = 导入脚本 tools/bestiary_gear_import.py 的 27 件（头 / 甲 / 远程 / 草叉
    各归各表）；ModelBaseName = "Bestiary" + 本体键 + _Helmet / _Armor / _Melee / _Gun，岚染版取本体；ConfigureGear 头甲走
    TryBindLoadedEquipmentModel、草叉走 TryBindLoadedMeleeModel、枪走 TryBindLoadedGunModel（强制换掉克隆源的官方图形）；
-   注册计划先载 GearBundleName；包登记在发布清单、物品包清单（27 个 _Model、无 Item）；头盔校准表恰好 9 条 bestiary_gear。
+   注册计划先载 GearBundleName；包登记在发布清单、物品包清单（27 个 _Model 加弹弓 BestiarySlingshot_Gun_Model、无 Item；弹弓 2026-12-02 进包，导入脚本 SLINGS 表只有它）；
+   头盔校准表恰好 9 条 bestiary_gear。
 5. 迁移后不留第二份：
    - 配方：官方配方表的 list 字段只有 CraftingRecipeRegistry 反射（编译清单里别处不许 AccessTools.Field(typeof(CraftingFormulaCollection)）。
    - 冰霜 / 雷霆：SetBonusManager 不再有 FROST_/THUNDER_*_TYPE_ID 常量，成套只经 GearSetRegistry.IsWorn；GearSetRegistry 的号取
      FrostThunderSetConfig 常量，不写字面量。
    - 龙套 / 龙王套：DragonSetBonus 不再有 DRAGON_*_NAME 常量与 .Contains(DRAGON_ 判式，头甲只经 GearSetRegistry.DragonHelmKind / DragonArmorKind。
-6. 运行时接线：死亡一行钩子（BestiaryEcology.OnMemberDead → BestiaryDrops.OnMemberDown，2026-12-01 合并 P5 后：代刷的经 IsBrood 挡掉、
+6. 运行时接线：官方 OnDead 前缀委托给本趟死亡结算（代刷的经 IsBrood 挡掉、
    爆头经机制库同一条 IsHeadshotKill 判据给）、每秒 BestiaryRecipes.Tick、
    owner 销毁两处 ResetStaticCaches、本地化注入、ItemContentRegistry 注册配置器、SetBonusManager 刷新 / 清百兽志套装效果。
    BestiaryItemFacts 是 P1 存档门面 BestiaryLedger 的读写口（2026-12-01 合并 P1 后）：没有委托钩子与静态字段，
@@ -206,8 +207,21 @@ def main():
     recipes_rel = B + "BestiaryRecipes.cs"
     recipes = clean_source(read(recipes_rel))
     entries = need_body(recipes_rel, recipes, "internal static List<CraftingRecipe> Entries()")
-    if "entry.IsAvailable=delegate{returnBestiaryItems.IsGearModelReady(gear)&&BestiaryItemFacts.Available;};" not in entries:
-        err("装备配方进表前要 IsGearModelReady（bestiary_gear 没载入就不进表，硬失败不顶替）")
+    readiness = ("IsAvailable=delegate{returnBestiaryItemFacts.Available"
+                 "&&(!spec.NeedsGearModel||BestiaryItems.IsGearModelReady(spec.ResultTypeId))"
+                 "&&BossRushDynamicItemRegistry.EnsureRegistered(spec.ResultTypeId);}")
+    if readiness not in entries:
+        err("配方进表前要档可用、装备模型就绪、产物可实例化，避免扣料后造不出")
+    blueprint_submit = need_body(recipes_rel, recipes, "private static bool TryRegisterBlueprint(")
+    check = "if(!BlueprintRecipesReady(typeId)||!BestiaryItemFacts.TryRecordBlueprint(typeId))returnfalse;"
+    if check not in blueprint_submit or blueprint_submit.index(check) > blueprint_submit.find("submitSlot.Unplug();"):
+        err("蓝图先核三条配方齐全且记住录入，再收原件")
+    ready = need_body(recipes_rel, recipes, "private static bool BlueprintRecipesReady(")
+    for token in ("slot=BestiaryItemIds.GearHead;slot<=BestiaryItemIds.GearWeapon;",
+                  "if(entry==null||!entry.IsAvailable())returnfalse;", "CraftingRecipeRegistry.EnsureInjected(id);",
+                  "if(!CraftingFormulaCollection.TryGetFormula(id,outformula)||formula.result.id!=gearTypeId)returnfalse;"):
+        if token not in ready:
+            err("蓝图须核同群系同版本的头、甲、武器全部进入官方表：" + token)
     if "entry.BlueprintTypeId=blueprint;" not in entries or "GearSlotOf(spec.ResultTypeId)==BestiaryItemIds.GearHead" not in entries:
         err("一张蓝图的登记事务只挂在头那一条")
     if "Specs" in recipes.replace("BestiaryRecipeRules.Specs", ""):
@@ -249,6 +263,12 @@ def main():
         err("导入脚本 GUNS 要正好是 8 把远程武器的键")
     if sorted(k for k, _ in py_table("MELEE")) != sorted(melee_keys):
         err("导入脚本 MELEE 要正好是近战群系（MeleeWeaponBiome）那一件")
+    # 弹弓 500448（号段外的单件）同进 bestiary_gear：导入脚本 SLINGS 只有它，基础名与 BestiarySlingshot.ModelBaseName 一致
+    if [k for k, _ in py_table("SLINGS")] != ["Slingshot"]:
+        err("导入脚本 SLINGS 要正好是 Slingshot 一件")
+    sling_src = clean_source(read("Integration/Bestiary/BestiarySlingshot.cs"))
+    if string_literal(sling_src, r'const\s+string\s+ModelBaseName\s*=\s*"([^"]+)"', "BestiarySlingshot.ModelBaseName") != "BestiarySlingshot_Gun":
+        err("BestiarySlingshot.ModelBaseName 应为 BestiarySlingshot_Gun（导入脚本按 Bestiary<键>_Gun 出件）")
     if string_literal(items, r'const\s+string\s+GearBundleName\s*=\s*"([^"]+)"', "BestiaryItems.GearBundleName") != "bestiary_gear":
         err("BestiaryItems.GearBundleName 应为 bestiary_gear")
     model_name = need_body(items_rel, items, "internal static string ModelBaseName(int typeId)")
@@ -280,13 +300,14 @@ def main():
     except ValueError as e:
         err("发布清单解析失败：%s" % e)
     want_models = sorted(["Bestiary%s_Helmet_Model" % k for k in heads] + ["Bestiary%s_Armor_Model" % k for k in armors]
-                         + ["Bestiary%s_Gun_Model" % k for k in gun_keys] + ["Bestiary%s_Melee_Model" % k for k in melee_keys])
+                         + ["Bestiary%s_Gun_Model" % k for k in gun_keys] + ["Bestiary%s_Melee_Model" % k for k in melee_keys]
+                         + ["BestiarySlingshot_Gun_Model"])
     try:
         entry = json.loads(read("tools/item_bundle_inventory.json") or "{}").get("bundles", {}).get(bundle_key)
         if entry is None:
             err("物品包清单 item_bundle_inventory.json 没登记 " + bundle_key)
         elif entry.get("items") != [] or entry.get("models") != want_models:
-            err("物品包清单里 %s 要无 Item、正好 27 个 Bestiary<键>_<类型>_Model" % bundle_key)
+            err("物品包清单里 %s 要无 Item、正好 27 个 Bestiary<键>_<类型>_Model 加弹弓 BestiarySlingshot_Gun_Model" % bundle_key)
     except ValueError as e:
         err("物品包清单解析失败：%s" % e)
     try:
@@ -344,14 +365,35 @@ def main():
     if re.search(r"\.(?:Add|Remove|Clear|UnionWith)\s*\(", facts):
         err("BestiaryItemFacts 不原地改 BestiaryLedger.Data 的集合（缓存只读，写走写入口）")
 
+    weapon_stats = need_body(B + "BestiaryItems.cs", clean_source(read(B + "BestiaryItems.cs")), "private static void ApplyWeaponStats(")
+    if 'EquipmentHelper.SetItemConstant(item,"RepairLossRatio",0.2f);' not in weapon_stats:
+        err("群系武器（含草叉和岚染版）要按名册的 0.2 修理损耗写入官方常量")
+
     # 6. 运行时接线
     eco = clean_source(read("Bestiary/BestiaryEcology.cs"))
     dead = need_body("Bestiary/BestiaryEcology.cs", eco, "internal void OnMemberDead(BestiaryMember m, DamageInfo info)")
-    if dead.count("BestiaryDrops.OnMemberDown(") != 1:
-        err("BestiaryEcology.OnMemberDead 要恰好一行 BestiaryDrops.OnMemberDown")
-    if not re.search(r"if\s*\(\s*!\s*IsBrood\s*\(\s*m\s*\)\s*\)\s*BestiaryDrops\.OnMemberDown\([^;]*IsHeadshotKill\s*\(\s*info\s*,\s*player\s*\)\s*,\s*m\.Storm\s*,\s*m\s*\)\s*;", dead):
-        err("BestiaryEcology.OnMemberDead 的掉落要写成 if (!IsBrood(m)) BestiaryDrops.OnMemberDown(…, IsHeadshotKill(info, player), m.Storm, m)："
-            "代刷的不掉、爆头与机制库同一口径、岚染 / 岚化看这只成员自己的 Storm（P6，不按 id 后缀猜）")
+    if "BestiaryDrops." in dead:
+        err("官方箱子已建好，BestiaryEcology.OnMemberDead 不得再执行掉落")
+    prefix_rel = "Patches/Combat/CharacterOnDeadPatch.cs"
+    prefix = need_body(prefix_rel, clean_source(read(prefix_rel)), "public static void Prefix(")
+    if prefix.count("BestiaryDrops.OnCharacterDead(__instance,dmgInfo);") != 1:
+        err("CharacterOnDeadPatch.Prefix 必须在建箱前恰好调一次百兽志成员结算")
+    drops_rel = B + "BestiaryDrops.cs"
+    drops = clean_source(read(drops_rel))
+    member_down = need_body(drops_rel, drops, "internal static void OnMemberDown(")
+    for token in ("BestiaryEcology.IsHeadshotKill(info, CharacterMainControl.Main)", "headshot, member.Storm",
+                  "character.dropBoxOnDead && character.CharacterItem != null ? character.CharacterItem.Inventory : null",
+                  "Grant(context, at, family.Id, member, inventory);"):
+        if compact(token) not in member_down:
+            err("成员原生掉落、爆头与岚染投放缺 " + token)
+    grant = need_body(drops_rel, drops, "internal static int Grant(")
+    if grant.count("BestiaryDropRules.Roll(c,UnityRoll,drops);") != 1:
+        err("同一只成员的掉落只在死亡时掷一次")
+    stack = need_body(drops_rel, drops, "internal static int DropStack(")
+    if "InteractableLootboxInventoryHelper.TryAddExtraItem(inventory,item,keepUnownedOnFailure:true)" not in stack or "item.Drop(" not in stack:
+        err("预算内走官方角色库存追加，超额走 Item.Drop")
+    if "item.Tags.Remove(deny);" not in stack or "GameplayDataSettings.Tags.DestroyOnLootBox" not in stack:
+        err("新建的奖励入库存之前要摘掉会被官方尸体箱过滤的克隆标签")
     module = clean_source(read("Bestiary/BestiaryRuntimeModule.cs"))
     if "BestiaryRecipes.Tick();" not in module:
         err("BestiaryRuntimeModule.Tick 要调 BestiaryRecipes.Tick()")

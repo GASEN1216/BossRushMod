@@ -263,7 +263,10 @@ namespace BossRush
                 if (string.IsNullOrEmpty(step.Title)) errors.Add("step_title_missing:" + label);
                 if (step.Stage == null || !stageIds.Contains(step.Stage)) errors.Add("step_stage_unknown:" + label + "=" + step.Stage);
                 if (step.Class != "auto" && step.Class != "shot") errors.Add("step_class_must_be_auto_or_shot:" + label);
-                if (step.BudgetSeconds <= 0f || step.BudgetSeconds > 600f) errors.Add("step_budget_out_of_range:" + label);
+                // 日报的游玩时钟在默认倍率下一期约 24 分钟，只有等待正式出刊的用例需要这一窗口。
+                float maxBudget = profile.StepPrefix == BestiaryStepPrefix && step.Id == "BEST_AUTO_Z_NEWS"
+                    && step.Actions.Contains("z_news:published") ? 2040f : 600f;
+                if (step.BudgetSeconds <= 0f || step.BudgetSeconds > maxBudget) errors.Add("step_budget_out_of_range:" + label);
                 if (step.Checklist.Count == 0) errors.Add("step_without_checklist:" + label);
                 foreach (string id in step.Checklist)
                 {
@@ -302,7 +305,7 @@ namespace BossRush
                 if (Array.IndexOf(CoverageClasses, row.Class) < 0) { errors.Add("coverage_class_invalid:" + label); continue; }
                 if (row.Class == "manual")
                 {
-                    if (!MentionsManualReason(row.Reason)) errors.Add("coverage_manual_reason_must_be_feel_sound_or_fun:" + label);
+                    if (!MentionsManualReason(row.Reason) && !(row.Checklist == "M_BESTIARY_90" && (row.Reason ?? "").Contains("官方存档"))) errors.Add("coverage_manual_reason_must_be_feel_sound_or_fun:" + label);
                     continue;
                 }
                 if (row.Evidence.Count == 0) errors.Add("coverage_without_evidence:" + label);
@@ -566,6 +569,7 @@ namespace BossRush
             if (snapshot.HasBestiary)
                 w.Bool("hasBestiary", true).Str("bestiaryLedger", snapshot.BestiaryLedgerRaw ?? string.Empty)
                     .Str("bestiarySurge", snapshot.BestiarySurgeRaw ?? string.Empty);
+            if (snapshot.BestiaryBaitLimit > 0) w.Int("bestiaryBaitLimit", snapshot.BestiaryBaitLimit);
             w.BeginArray("officialUnlocked");
             foreach (string key in snapshot.OfficialUnlocked) w.ItemStr(key);
             w.EndArray().BeginArray("items");
@@ -593,6 +597,10 @@ namespace BossRush
                 HasBestiary = root.GetBool("hasBestiary", false),
             };
             string raw;
+            if (root.GetProperty("bestiaryBaitLimit") != null
+                && (!snapshot.HasBestiary || string.IsNullOrEmpty(snapshot.RunId)
+                    || !root.TryGetInt("bestiaryBaitLimit", out snapshot.BestiaryBaitLimit)
+                    || snapshot.BestiaryBaitLimit < 0)) return null;
             snapshot.Raw = root.TryGetString("raw", out raw) ? raw : null;
             if (snapshot.HasBestiary)
             {
@@ -989,6 +997,7 @@ namespace BossRush
                 w.BeginObject().Str("id", step.Id).Str("title", step.Title).Str("stage", step.Stage).Str("location", step.Location)
                     .Str("class", step.Class).Str("language", step.Language).Str("result", step.Result).Str("reason", step.Reason)
                     .Str("startedUtc", step.StartedUtc).Long("durationMs", step.DurationMs);
+                if (step.VisualReview != null) w.Str("visualReview", step.VisualReview);
                 StringArray(w, "checklist", step.Checklist);
                 StringArray(w, "actions", step.Actions);
                 w.BeginArray("assertions");
@@ -1040,14 +1049,15 @@ namespace BossRush
                 string outcome = null;
                 if (IsAutotestStepId(evidence))
                 {
-                    foreach (F3AutotestStepRecord step in steps) if (step.Id == evidence) outcome = step.Result;
+                    foreach (F3AutotestStepRecord step in steps) if (step.Id == evidence)
+                        outcome = step.Result == "SKIP" && step.Reason == OwnerReviewPending ? "PENDING_REVIEW" : step.Result;
                 }
                 else if (caseOutcomes != null) caseOutcomes.TryGetValue(evidence, out outcome);
-                int rank = outcome == "FAIL" ? 3 : outcome == null ? 2 : outcome == "SKIP" ? 1 : 0;
+                int rank = outcome == "FAIL" ? 4 : outcome == null ? 3 : outcome == "SKIP" ? 2 : outcome == "PENDING_REVIEW" ? 1 : 0;
                 if (rank > worst) worst = rank;
             }
             if (!observed) return "OFFLINE";
-            return worst == 3 ? "FAIL" : worst == 2 ? "NOT_RUN" : worst == 1 ? "SKIP" : "PASS";
+            return worst == 4 ? "FAIL" : worst == 3 ? "NOT_RUN" : worst == 2 ? "SKIP" : worst == 1 ? "PENDING_REVIEW" : "PASS";
         }
 
         /// <summary>summary.md：还原失败在最顶上标红；然后是总数、红项、清单覆盖表（自动 / 截图 / 人工）与人工行理由。</summary>
@@ -1057,24 +1067,26 @@ namespace BossRush
             var text = new StringBuilder();
             if (RestoreNeedsAttention(info.RestoreStory))
             {
-                text.AppendLine("> ❌ **测试档天空岛剧情还原状态：" + info.RestoreStory + "**（" + info.RestoreDetail + "）");
+                text.AppendLine("> ❌ **测试槽快照还原状态：" + info.RestoreStory + "**（" + info.RestoreDetail + "）");
                 text.AppendLine("> 处理：不要在这个槽上继续玩。回到基地后重启游戏读这个槽，运行器会按存档里的快照键 `BossRush_Validation_AutotestSnapshot_v1` 自动还原；");
-                text.AppendLine("> 仍失败时把本目录的 `story_snapshot.json` 交给 AI，按其中 `raw` 字段手工写回 `BossRush_SkyIsland_Story_v1`。");
+                text.AppendLine("> 在 Player.log 核对 `AUTOTEST_RECOVERY | PASS | recovered_run=" + info.RunId
+                    + "`。若仍失败，请保留本目录的 `story_snapshot.json` 与对应 FAIL 日志。");
                 text.AppendLine();
             }
             if (info.EnvironmentRestore != "PASS" && info.EnvironmentRestore != "NOT_NEEDED")
                 text.AppendLine("> ⚠️ 环境还原（语言 / 强制夜里 / 时间流速 / 无敌）：" + info.EnvironmentRestore).AppendLine();
-            int pass = 0, fail = 0, skip = 0;
+            int pass = 0, fail = 0, skip = 0, unfinished = 0;
             foreach (F3AutotestStepRecord step in steps)
             {
                 if (step.Result == "PASS") pass++;
                 else if (step.Result == "FAIL") fail++;
-                else skip++;
+                else if (step.Result == "SKIP") skip++;
+                else unfinished++;
             }
             text.AppendLine("# 全自动实机验收 " + info.RunId + (string.IsNullOrEmpty(info.Title) ? string.Empty : "（" + info.Title + "）"));
             text.AppendLine();
-            text.AppendLine("- 状态：**" + info.Status + "**；步骤 PASS=" + pass + " FAIL=" + fail + " SKIP=" + skip + "；槽位 " + info.Slot + "；DLL MVID " + info.Mvid);
-            text.AppendLine("- 语言：" + info.Language + " → 复拍 " + info.AltLanguage + "；开始 " + info.StartedUtc + "，结束 " + info.EndedUtc);
+            text.AppendLine("- 状态：**" + info.Status + "**；步骤 PASS=" + pass + " FAIL=" + fail + " SKIP=" + skip + "；已开始未判定 " + unfinished + "；槽位 " + info.Slot + "；DLL MVID " + info.Mvid);
+            text.AppendLine("- 语言：" + info.Language + " → 复拍 " + info.AltLanguage + "；开始 " + info.StartedUtc + (info.Status == "RUNNING" ? "，最近写入 " : "，结束 ") + info.EndedUtc);
             text.AppendLine("- 截图：" + info.ShotCount + " 张，" + (info.ShotBytes / (1024 * 1024)) + " MB / 预算 " + (ShotBudgetBytes / (1024 * 1024))
                 + " MB（降级 " + info.ShotsDegraded + "、超预算只分析不落盘 " + info.ShotsSkipped + "）；Steam 截图不用，理由见 manifest。");
             text.AppendLine("- 物品记账：" + info.ItemLedger + "；金钱：" + info.MoneyLedger);
@@ -1096,6 +1108,13 @@ namespace BossRush
                     if (pair.Value == "FAIL") { anyRed = true; text.AppendLine("- 用例 `" + pair.Key + "` FAIL（详见 .log）"); }
             if (!anyRed) text.AppendLine("- 无");
             text.AppendLine();
+            foreach (F3AutotestStepRecord step in steps)
+                if (step.VisualReview == "PENDING")
+                {
+                    text.AppendLine("- 待目检 `" + step.Id + "` " + step.Title);
+                    foreach (F3AutotestShot shot in step.Shots) text.AppendLine("  - `" + shot.File + "`");
+                }
+            text.AppendLine();
             text.AppendLine("## 清单覆盖");
             text.AppendLine();
             if (table != null)
@@ -1107,7 +1126,7 @@ namespace BossRush
                     else if (row.Class == "shot") shot++;
                     else manual++;
                 }
-                text.AppendLine("自动断言 " + auto + " 行 · 截图待 AI 看 " + shot + " 行 · 只能人工 " + manual + " 行。");
+                text.AppendLine("自动断言 " + auto + " 行 · 截图待目检 " + shot + " 行 · 只能人工 " + manual + " 行。");
                 text.AppendLine();
                 text.AppendLine("| 清单 | 归类 | 本轮 | 证据 / 理由 |");
                 text.AppendLine("| --- | --- | --- | --- |");
@@ -1134,7 +1153,7 @@ namespace BossRush
 
         private static string ClassLabel(string value)
         {
-            return value == "auto" ? "自动断言" : value == "shot" ? "截图待 AI 看" : "只能人工";
+            return value == "auto" ? "自动断言" : value == "shot" ? "截图待目检" : "只能人工";
         }
 
         /// <summary>
@@ -1148,16 +1167,23 @@ namespace BossRush
             if (!restoreOk) return "RESTORE_FAILED";
             if (cancelled) return "CANCELLED";
             if (aborted) return "ABORTED";
-            bool anyPass = false;
+            bool anyPass = false, requiredSkipped = false, reviewPending = false;
             foreach (F3AutotestStepRecord step in steps)
             {
                 if (step.Result == "FAIL") return "FAIL";
                 if (step.Result == "PASS") anyPass = true;
+                if (step.Result == "SKIP" && step.Id != null && step.Id.StartsWith(BestiaryStepPrefix, StringComparison.Ordinal))
+                {
+                    if (step.Reason == OwnerReviewPending) reviewPending = true;
+                    else requiredSkipped = true;
+                }
             }
             if (caseOutcomes != null)
                 foreach (string outcome in caseOutcomes.Values)
                     if (outcome == "FAIL") return "FAIL";
-            return steps.Count < expectedSteps || (steps.Count > 0 && !anyPass) ? "INCOMPLETE" : "PASS";
+            if (steps.Count < expectedSteps || requiredSkipped) return "INCOMPLETE";
+            if (reviewPending) return "PENDING_REVIEW";
+            return steps.Count > 0 && !anyPass ? "INCOMPLETE" : "PASS";
         }
 
         #endregion

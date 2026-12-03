@@ -60,7 +60,7 @@
 - Bloodline Collector: Unlock 10 bloodline entries. Reward `$200,000`, difficulty `★★★`
 - Every Last One: Unlock 30 bloodline entries. Reward `$600,000`, difficulty `★★★★`
 - The Pale Purple One: Hatch a shiny hatchling. Reward `$300,000`, difficulty `★★★★`
-- A Name on the Stone (Hidden): Carve the first name into the memorial. Reward `$120,000`, difficulty `★★`
+- Finds Its Way Home: Send a hatchling out on its own and have it come home. Reward `$120,000`, difficulty `★★`
 
 ### Codex (Duckov Codex)
 - First Entry: Log your first boss in the codex. Reward `$50,000`, difficulty `★`
@@ -75,5 +75,5 @@
 - Completionist: Unlock all achievements. Reward `$5,000,000`, difficulty `★★★★★`
 
 ### Statistics
-- Total achievements: 46 (including 3 hidden)
+- Total achievements: 46 (including 2 hidden)
 - Total reward amount: `$20,640,000`

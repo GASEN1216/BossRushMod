@@ -47,7 +47,7 @@ namespace BossRush
             private readonly int phase = StormSurgeState.DevPhase;
             private readonly int storm = StormSurgeVariants.DevForceStorm;
             private readonly bool bossHome = BestiaryBossEncounters.DevForceHome;
-            private readonly bool campaign = BestiaryMapChampion.DevForceCampaignBeaten;
+            private readonly bool? campaign = BestiaryMapChampion.DevForceCampaignBeaten;
             private readonly double fishing = BestiaryFishingRuntime.DevRedMoonRoll;
             private readonly bool banner = BestiaryFxInkBanner.DevHoldHidden;
             private readonly bool weapon = BestiaryWeaponTraits.DevForceRolls;
@@ -68,6 +68,9 @@ namespace BossRush
 
         private void RestoreBestiaryAutotestOverrides()
         {
+            RestoreBestiaryTestLoans();
+            BestiaryReturnCamera();
+            EndBestiaryTrial();
             EndBestiaryAutotestGuide();
             if (_bestiaryOverrides == null) return;
             BestiaryP9ClearOverrides();
@@ -144,7 +147,7 @@ namespace BossRush
             while (!ShouldAbort())
             {
                 encounters = BestiaryP10Encounters();
-                pinned = BossEncounterPins.TryPosition(id, out pin);
+                pinned = encounters != null && encounters.DevReadHomePin(out pin);
                 if (encounters != null && encounters.DevPresent && pinned) break;
                 if (Time.realtimeSinceStartup >= until) break;
                 yield return WaitAutotestReal(0.5f);
@@ -161,7 +164,8 @@ namespace BossRush
                     nearest = Mathf.Min(nearest, Mathf.Sqrt(dx * dx + dz * dz));
                 }
             }
-            string metrics = BestiaryP10Describe() + ",pin=" + (pinned ? pin.ToString("F1") : "none")
+            string metrics = BestiaryP10Describe() + ",home_pin=" + (pinned ? pin.ToString("F1") : "none")
+                + ",home_pin_read=" + (encounters != null && encounters.DevConsumed ? "before_spawn" : "live")
                 + ",pin_to_anchor_m=" + (nearest < float.MaxValue ? nearest.ToString("F1", CultureInfo.InvariantCulture) : "-");
             string reason = site == null ? "not_a_map_boss_map"
                 : !string.Equals(site.BossId, id, StringComparison.Ordinal) ? "site_is_" + site.BossId
@@ -243,10 +247,10 @@ namespace BossRush
             // 图钉挪到它身上；竞技场掉落登记（bossSpawnTimes）里没有它。
             BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
             BestiaryMapPins pins = module != null && module.Raid != null ? module.Raid.Pins : null;
-            Vector3 home;
-            bool onBoss = pins != null && pins.HasOn(boss);
+            Vector3 pin;
+            bool onBoss = BossEncounterPins.DevReadPublishedPin(id, boss.gameObject.scene, boss, out pin);
             record.Assertions.Add(AutotestBool(label + ":pin", onBoss, pins == null ? "no_raid_pins" : "pin_not_on_boss",
-                "pins=" + (pins != null ? pins.Count : 0) + ",home_pin_left=" + BossEncounterPins.TryPosition(id, out home)));
+                "pins=" + (pins != null ? pins.Count : 0) + ",following_pin=" + (onBoss ? pin.ToString("F1") : "none")));
             var tracked = new HashSet<CharacterMainControl>();
             if (_host != null) _host.CopyArenaTrackedBossCharactersTo(tracked);
             record.Assertions.Add(AutotestBool(label + ":not_arena_loot", !tracked.Contains(boss), "map_boss_in_arena_loot_registration",
@@ -298,15 +302,29 @@ namespace BossRush
             var pickups = new HashSet<int>();
             foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
                 if (pickup != null) pickups.Add(pickup.GetInstanceID());
+            yield return BestiaryFrameActor(record, boss, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
             Vector3 at = boss.transform.position;
             SetAutotestInvincible(true);
-            if (!HurtAutotestToDeath(boss, player)) { AutotestFail(record, label, "boss_survived_kill", BestiaryP10Describe(), true); yield break; }
+            // 结算在官方 OnDead 前缀里同步做完；标记随尸体销毁，倒下那一帧就抄下读数（KillThrough 在同一帧调 OnDead）。
+            bool settled = false, delivered = false;
+            MapBossLootOutcome outcome = MapBossLootOutcome.None;
+            int typeId = 0, crystals = 0, stripped = 0;
+            var kill = new BestiaryP10KillState();
+            kill.OnDead = () =>
+            {
+                settled = mark != null && mark.Settled;
+                outcome = settled ? mark.Outcome : MapBossLootOutcome.None;
+                typeId = settled ? mark.ExclusiveTypeId : 0;
+                crystals = settled ? mark.Crystals : 0;
+                stripped = settled ? mark.Stripped : 0;
+                delivered = settled && mark.Delivered;
+            };
+            yield return BestiaryP10KillThrough(boss, player, kill);
+            if (ShouldAbort()) yield break;
+            record.Notes.Add("kill:" + kill.Describe());
+            if (!kill.Dead) { AutotestFail(record, label, "boss_survived_kill", kill.Describe() + "," + BestiaryP10Describe(), true); yield break; }
             _autotest.LastKilled++;
-            // 结算在官方 OnDead 前缀里同步做完；标记随尸体销毁，先抄下读数。
-            bool settled = mark != null && mark.Settled;
-            MapBossLootOutcome outcome = settled ? mark.Outcome : MapBossLootOutcome.None;
-            int typeId = settled ? mark.ExclusiveTypeId : 0, crystals = settled ? mark.Crystals : 0, stripped = settled ? mark.Stripped : 0;
-            bool delivered = settled && mark.Delivered;
             yield return WaitAutotestReal(BestiaryP10SettleSeconds);
 
             InteractableLootbox crate = null;
@@ -367,6 +385,102 @@ namespace BossRush
             record.Assertions.Add(AutotestAssertion(label, reason == null ? "PASS" : "FAIL", reason, metrics));
         }
 
+        // ---------------- 打倒：照玩家的打法过一次性保命 ----------------
+
+        /// <summary>打倒的读数：倒没倒、打了几下、等保命演出等了多久、龙皇护身时打的是不是召出来的龙裔。</summary>
+        private sealed class BestiaryP10KillState
+        {
+            internal bool Dead, TimedOut;
+            internal int Hits, GuardHits;
+            internal float WaitedInvincible;
+            /// <summary>倒下那一帧调（同步读 OnDead 前缀刚写的结算标记）。</summary>
+            internal Action OnDead;
+
+            internal string Describe()
+            {
+                return "dead=" + Dead + ",hits=" + Hits + ",guard_hits=" + GuardHits + ",waited_invincible_s="
+                    + WaitedInvincible.ToString("F1", CultureInfo.InvariantCulture) + ",timed_out=" + TimedOut;
+            }
+        }
+
+        /// <summary>龙裔复活约 2 秒、龙皇「孩儿护我」飞升召子再加龙裔复活约 10 秒；给足但留在步骤预算（40 秒）里。</summary>
+        private const float BestiaryP10KillSeconds = 25f, BestiaryP10KillGap = 0.25f;
+
+        /// <summary>
+        /// 打倒地图 Boss 与同名异版。龙裔遗族的复活、焚天龙皇的「孩儿护我」是一次性保命：生产 BossLethalHealthProtectionPatch
+        /// 在官方 Health.Hurt 写致死血量前把血钳回阈值，控制器开演出并开官方无敌（实机 2026-12-01：一下致死后「拦截致死伤害」，
+        /// boss_survived_kill）。这里照玩家的打法走完：每次以主角为来源打一下致死伤害（不碰无敌开关、不绕过保命）；
+        /// 演出期间官方无敌就等；龙皇护身时改打它召出的那只龙裔（龙裔倒下龙皇联动倒下，生产 TriggerLinkedDeath）。
+        /// 倒下那一帧调 state.OnDead。
+        /// </summary>
+        private IEnumerator BestiaryP10KillThrough(CharacterMainControl boss, CharacterMainControl player, BestiaryP10KillState state)
+        {
+            var before = new HashSet<int>();
+            foreach (DragonDescendantAbilityController c in UnityEngine.Object.FindObjectsOfType<DragonDescendantAbilityController>())
+                if (c != null) before.Add(c.GetInstanceID());
+            bool king = boss != null && boss.GetComponent<DragonKingAbilityController>() != null;
+            float until = Time.realtimeSinceStartup + BestiaryP10KillSeconds;
+            string gate;
+            while (!ShouldAbort())
+            {
+                if (boss == null || boss.Health == null || boss.Health.IsDead) break;
+                if (Time.realtimeSinceStartup >= until) { state.TimedOut = true; break; }
+                if (!AutotestWriteAllowed(out gate)) break;
+                CharacterMainControl target = boss;
+                if (boss.Health.Invincible)
+                {
+                    target = king ? BestiaryP10KingGuard(boss, before) : null;
+                    if (target == null || target.Health == null || target.Health.IsDead || target.Health.Invincible)
+                    {
+                        state.WaitedInvincible += BestiaryP10KillGap;
+                        yield return WaitAutotestReal(BestiaryP10KillGap);
+                        continue;
+                    }
+                }
+                if (BestiaryP10LethalHit(target, player))
+                {
+                    state.Hits++;
+                    if (target != boss) state.GuardHits++;
+                }
+                if (boss != null && boss.Health != null && boss.Health.IsDead) break;
+                yield return WaitAutotestReal(BestiaryP10KillGap);
+            }
+            state.Dead = boss != null && boss.Health != null && boss.Health.IsDead;
+            if (state.Dead && state.OnDead != null) state.OnDead();
+        }
+
+        /// <summary>龙皇护身时召出来的那只龙裔：开打之前不在场、还活着的龙裔遗族（不认场上原有的）。</summary>
+        private static CharacterMainControl BestiaryP10KingGuard(CharacterMainControl boss, HashSet<int> before)
+        {
+            foreach (DragonDescendantAbilityController c in UnityEngine.Object.FindObjectsOfType<DragonDescendantAbilityController>())
+            {
+                if (c == null || before.Contains(c.GetInstanceID())) continue;
+                CharacterMainControl child = c.GetComponent<CharacterMainControl>();
+                if (child != null && child != boss && child.Health != null && !child.Health.IsDead) return child;
+            }
+            return null;
+        }
+
+        /// <summary>以主角为来源一下致死伤害（无视护甲；不改无敌开关，官方无敌时 Hurt 自己返回 false）。</summary>
+        private static bool BestiaryP10LethalHit(CharacterMainControl target, CharacterMainControl player)
+        {
+            try
+            {
+                Health health = target.Health;
+                DamageInfo damage = new DamageInfo(player);
+                damage.damageValue = health.MaxHealth * 20f;
+                damage.ignoreArmor = true;
+                damage.toDamageReceiver = target.mainDamageReceiver;
+                damage.damagePoint = target.transform.position;
+                return health.Hurt(damage);
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[Validation] P10 打倒失败: " + e.Message);
+                return false;
+            }
+        }
+
         // ---------------- p10_twin ----------------
 
         private IEnumerator BestiaryP10Twin(F3AutotestStepRecord record, string id)
@@ -414,7 +528,13 @@ namespace BossRush
             record.Assertions.Add(AutotestBool(label + ":not_map_version", !marked && !armed && !recorded,
                 marked ? "twin_has_map_boss_mark" : armed ? "twin_skill_armed" : "twin_buffed",
                 "life=" + life.ToString("F0", CultureInfo.InvariantCulture) + ",mark=" + marked + ",skill=" + armed + ",buff_record=" + recorded));
-            bool killed = HurtAutotestToDeath(twin, player);
+            yield return BestiaryFrameActor(record, twin, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
+            var kill = new BestiaryP10KillState();
+            yield return BestiaryP10KillThrough(twin, player, kill);
+            if (ShouldAbort()) yield break;
+            record.Notes.Add("kill:" + kill.Describe());
+            bool killed = kill.Dead;
             if (killed) _autotest.LastKilled++;
             yield return WaitAutotestReal(BestiaryP10SettleSeconds);
             bool settled = BestiaryMapBossLoot.DevSettled.Count != settledBefore;
@@ -440,9 +560,26 @@ namespace BossRush
             if (head == null) { AutotestFail(record, label, "no_tidegate_boss_slot", null, true); yield break; }
             if (!head.Started)
             {
-                Vector3 landed;
-                float distance;
-                if (!BestiaryP7LairLanding(head.Home, player.transform.position, out landed, out distance))
+                Vector3 landed = player.transform.position;
+                bool found = false;
+                // 守备队按玩家到出生点的直线距离激活。出生标记可在障碍物内，玩家站位须与玩家自己连通。
+                float deadline = Time.realtimeSinceStartup + Mathf.Min(10f, seconds);
+                do
+                {
+                    if (ShouldAbort() || !AutotestWriteAllowed(out gate)) yield break;
+                    float current = Vector3.Distance(player.transform.position, head.Home);
+                    if (current >= 26f && current < 74f) { landed = player.transform.position; found = true; break; }
+                    for (int k = 0; k < 72 && !found; k++)
+                    {
+                        Vector3 raw = head.Home + Quaternion.Euler(0f, (k % 24) * 15f, 0f) * Vector3.forward * (32f + (k / 24) * 16f);
+                        if (!SpawnPositionHelper.TryResolveReachableFrom(raw, player.transform.position, 4f, 0f, out landed)) continue;
+                        float d = Vector3.Distance(landed, head.Home);
+                        found = d >= 26f && d < 74f;
+                    }
+                    if (!found) yield return WaitAutotestReal(0.5f);
+                } while (!found && Time.realtimeSinceStartup < deadline);
+                float distance = Vector3.Distance(landed, head.Home);
+                if (!found)
                 {
                     AutotestFail(record, label, "no_reachable_landing_near_boss_slot", head.Home.ToString("F1"), true);
                     yield break;

@@ -153,7 +153,7 @@ namespace BossRush
                     float span = st.LeapEnd - st.LeapStart;
                     if (m.Down || !m.Alive || m.Character.characterModel == null || !ReferenceEquals(m.SunkModel, null) || now >= st.LeapEnd || !(span > 0f))
                     {
-                        if (now >= st.LeapEnd && !m.Down && m.Alive) BestiaryAbilityFx.GaitLeap(m.Character.transform.position, BestiaryMechanicJudge.LeapSlam.Radius, true);
+                        if (now >= st.LeapEnd && !m.Down && m.Alive) PlayMemberLeapFx(m, st, true);
                         Land(m, st);
                         continue;
                     }
@@ -169,6 +169,17 @@ namespace BossRush
                 }
             }
             return live;
+        }
+
+        private static void PlayMemberLeapFx(BestiaryMember member, BestiaryMechanicState state, bool landing)
+        {
+#if BOSSRUSH_DEV
+            bool emitted = BestiaryAbilityFx.GaitLeap(member.Character.transform.position, BestiaryMechanicJudge.LeapSlam.Radius, landing);
+            if (landing) member.DevLeapFx.Land(state.DevLeapSequence, emitted);
+            else state.DevLeapSequence = member.DevLeapFx.Begin(emitted);
+#else
+            BestiaryAbilityFx.GaitLeap(member.Character.transform.position, BestiaryMechanicJudge.LeapSlam.Radius, landing);
+#endif
         }
 
         /// <summary>落地：模型根写回官方原位（Vector3.zero）；伏击沉着的不动（归招式层）。幂等。</summary>

@@ -28,13 +28,12 @@ Buy one particular ammo type **10 times** in a single visit to the arena ammo sh
 
 > Hey, are you here to stock up?
 
-## The three hidden achievements
+## The two hidden achievements
 
-**3** achievements show `???` until unlocked:
+**2** achievements show `???` until unlocked:
 
 - **Iron Man** — clear 10 waves of Infinite Hell without any healing item
 - **Instant Kill** — clear Standard BossRush, or reach wave 10 of Infinite Hell / From Scratch, within 1 minute
-- **A Name on the Stone** — carve the first name into the Relic Nest memorial (a hatchling has to die first)
 
 ## Dingdang and Yu Zhi already knew each other
 
@@ -43,10 +42,7 @@ Buy one particular ammo type **10 times** in a single visit to the arena ammo sh
 
 ## The crownworm of Farm Town nights
 
-- After the Storm Surge, a crownworm sometimes pokes out of the soil beside a Farm Town fishing spot at night, wearing a little mushroom crown.
-- It hates footsteps: if anyone runs nearby it ducks back underground and takes a while to peek out again. **Walk slowly** up to it and hold interact to scoop it up. Killing it gets you nothing.
-- Put the crownworm in your rod's bait slot and cast at a Farm Town fishing spot. If you've beaten the Shadow of the Champion in the Duck King Campaign, what bites won't be a fish.
-- The Shadow of the Champion fights you right there by the water and goes berserk if you run too far. It can drop the Astral Staff, at most once per in-game day.
+After the Storm Surge, anglers in Farm Town sometimes spot a moving mushroom cap by the water. Look for “The Crownworm and the Champion” in this section.
 
 ::: tip
 There are more not written here. Whatever you find is yours.

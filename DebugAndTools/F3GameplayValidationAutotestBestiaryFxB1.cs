@@ -10,6 +10,7 @@
 //                                   变体：affix_death_field 是 fire / acid / lightning（亡语留场按家族的风格换色），gait_swarm 可写 fireflies（星屑萤群）。
 //     fxb1_fall                    等这一次演到「收」前（承 + 六成），拍 fxb1_<id>_fall，再等演出走完、记下读数
 //     fxb1_mark                    记下 25 条特效此刻各演过几次（BestiaryFxShared.Plays），真实玩法触发前用
+//     fxb1_real_summon:<家族>       刷出并取景，记录首次真实召唤和号令特效，代刷幼体由生产队列处理
 //   断言（只读）
 //     fxb1_fx:<特效 id>[:<变体>]   这一次演完了、计数 +1、有粒子；新出现的粒子系统（演出点 16 米内）的粒子上限之和 + 用到的共享发射器层与
 //                                   群飞微尘池的上限 ≤ 预算表，新出现的灯 ≤ 预算表（预算表与 Assets/Data/BestiaryFxManifest.json 同数，
@@ -137,18 +138,23 @@ namespace BossRush
         {
             internal string Id, Variant, Key, File, Error;
             internal BestiaryFxB1 Which;
-            internal float Peak, End, Born, Clock, FirstSeen = -1f;
+            internal float Peak, End, Born, Clock, NextAnchorSample, FirstSeen = -1f;
             internal Vector3 At, Ahead, Right, From;
             internal GameObject Anchor;
             internal int Step, Bursts, Particles, Pooled, Lights, TouchMark, CapMark, PlaysBefore, PlaysAfter;
             internal BestiaryFxShared.Slot SlotFirst = BestiaryFxShared.Slot.Count, SlotLast = BestiaryFxShared.Slot.Count;
             internal bool Done, Aborted;
+            internal int CueFrame = -1;
             internal readonly HashSet<int> Skip = new HashSet<int>(), Seen = new HashSet<int>(), LightSkip = new HashSet<int>(), LightSeen = new HashSet<int>();
         }
 
         private AutotestRun _bestiaryFxB1Run;
         private BestiaryFxB1Play _bestiaryFxB1Live;
         private int[] _bestiaryFxB1Marks;
+        private BestiaryMember _bestiaryFxB1Summoner;
+        private BestiaryMember _bestiaryFxB1Leaper;
+        private F3AutotestStepRecord _bestiaryFxB1LeapStep;
+        private int _bestiaryFxB1ExpectedLeap;
         private readonly Dictionary<string, BestiaryFxB1Play> _bestiaryFxB1 = new Dictionary<string, BestiaryFxB1Play>(StringComparer.Ordinal);
 
         private void BestiaryFxB1Own()
@@ -157,6 +163,9 @@ namespace BossRush
             _bestiaryFxB1Run = _autotest;
             _bestiaryFxB1Live = null;
             _bestiaryFxB1Marks = null;
+            _bestiaryFxB1Summoner = null;
+            _bestiaryFxB1Leaper = null;
+            _bestiaryFxB1LeapStep = null;
             _bestiaryFxB1.Clear();
         }
 
@@ -186,21 +195,17 @@ namespace BossRush
             }
             BestiaryFxB1Sweep();
 
-            Vector3 ahead = player.transform.forward;
-            ahead.y = 0f;
-            ahead = ahead.sqrMagnitude > 0.01f ? ahead.normalized : Vector3.forward;
+            Vector3 ahead, floor;
+            if (!BestiaryTryFxStage(record, player, BestiaryFxB1Ahead, out ahead, out floor))
+            { AutotestFail(record, label, "no_clear_fx_ground", id, true); yield break; }
             var play = new BestiaryFxB1Play
             {
                 Id = id, Variant = variant ?? string.Empty, Key = key, File = key.Replace(':', '_'), Which = which, Peak = beat.Peak, End = beat.End,
                 Ahead = ahead, Right = Vector3.Cross(Vector3.up, ahead).normalized,
-                At = player.transform.position + ahead * BestiaryFxB1Ahead, From = player.transform.position + Vector3.up,
+                At = floor, From = player.transform.position + Vector3.up,
             };
             BestiaryFxB1Slots(play);
             BestiaryFxShared.Ear = player.transform;
-            foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
-                if (ps != null) play.Skip.Add(ps.GetInstanceID());
-            foreach (Light light in UnityEngine.Object.FindObjectsOfType<Light>())
-                if (light != null) play.LightSkip.Add(light.GetInstanceID());
             play.TouchMark = BestiaryFxShared.Touches;
             play.CapMark = BestiaryFxShared.TouchedCap;
             play.PlaysBefore = BestiaryFxShared.Plays(which);
@@ -243,13 +248,103 @@ namespace BossRush
             record.Notes.Add("fxb1_mark");
         }
 
+        private IEnumerator BestiaryFxB1RealSummon(F3AutotestStepRecord record, string familyId)
+        {
+            const string label = "action:fxb1_real_summon";
+            string gate;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
+            BestiaryRaid raid = BestiaryP7Raid();
+            if (raid == null) { AutotestFail(record, label, "bestiary_raid_not_open", null, true); yield break; }
+            BestiaryFxB1Own();
+            _bestiaryFxB1Summoner = null;
+            BestiaryMember summoner = null;
+            Func<BestiaryMember, bool> defer = m => ReferenceEquals(_activeBestiaryStep, record) && m.FamilyId == familyId;
+            raid.Ecology.DevDeferSummon = defer;
+            try
+            {
+                yield return BestiarySpawn(record, familyId, 30f, 1);
+                if (ShouldAbort() || _autotest.StepFailed) yield break;
+                foreach (BestiaryMember candidate in BestiaryMembers(familyId))
+                {
+                    if (_priorTrialResidents.Contains(candidate)) continue;
+                    summoner = candidate;
+                    break;
+                }
+                if (summoner == null) { AutotestFail(record, label, "new_summoner_not_found", familyId, true); yield break; }
+                // 领队发令后还要等子代真正落地。外部交火可以杀死领队；只保护该实例至本步 finally。
+                BestiaryProtectView(summoner.Character.Health);
+                // 精英原配的手下优先于召唤代刷。先在通常距离等它们补齐或到期，再走到领队面前。
+                float packDeadline = Time.realtimeSinceStartup + BestiaryRules.PackGiveUpSeconds + 2f;
+                while (!ShouldAbort() && Time.realtimeSinceStartup < packDeadline && raid.DevPackPending(summoner))
+                    yield return WaitAutotestReal(0.25f);
+                if (ShouldAbort()) yield break;
+                if (raid.DevPackPending(summoner)) { AutotestFail(record, label, "authored_pack_still_pending", raid.DevPipeline(), true); yield break; }
+                yield return BestiaryFrameActor(record, summoner.Character, familyId);
+            }
+            finally
+            {
+                if (ReferenceEquals(raid.Ecology.DevDeferSummon, defer)) raid.Ecology.DevDeferSummon = null;
+            }
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
+            if (summoner == null || !summoner.Alive) { AutotestFail(record, label, "summoner_lost", familyId, true); yield break; }
+
+            int usesBefore = summoner.DevMechanicUses(BestiaryMechanic.Summon);
+            if (usesBefore != 0 || summoner.Mech == null || summoner.Mech.Summon == null)
+            { AutotestFail(record, label, "summoner_not_ready_for_first_call", "uses=" + usesBefore, true); yield break; }
+            // 同一帧记基线并走生产词条，避免取景时已把召唤名额占满，也不会把别只怪的计数当成号令。
+            BestiaryFxB1Mark(record);
+            int fxBefore = BestiaryFxShared.Plays(BestiaryFxB1.AffixSummon);
+            string why = raid.DevTriggerMechanic(BestiaryMechanic.Summon, summoner, CharacterMainControl.Main);
+            int usesAfter = summoner.DevMechanicUses(BestiaryMechanic.Summon);
+            int fxAfter = BestiaryFxShared.Plays(BestiaryFxB1.AffixSummon);
+            string metrics = "family=" + familyId + ",instance=" + summoner.Character.GetInstanceID()
+                + ",uses=" + usesBefore + "->" + usesAfter + ",caller_fx=" + fxBefore + "->" + fxAfter;
+            if (why == null && usesAfter <= usesBefore) why = "summon_use_not_recorded";
+            if (why == null && fxAfter <= fxBefore) why = "summon_caller_fx_missing";
+            if (why != null) { AutotestFail(record, label, why, metrics, true); yield break; }
+            _bestiaryFxB1Summoner = summoner;
+            record.Assertions.Add(AutotestBool(label, true, null, metrics));
+        }
+
+        private F3AutotestAssertion BestiaryFxB1AssertSummoned(string label)
+        {
+            BestiaryFxB1Own();
+            BestiaryMember summoner = _bestiaryFxB1Summoner;
+            if (summoner == null || !summoner.Alive) return AutotestAssertion(label, "FAIL", "summoner_lost", null);
+            int children = 0;
+            foreach (BestiaryMember child in BestiaryMembers("follower"))
+                if (child.Mech != null && child.Mech.Brood == BestiaryBroodKind.Summon && ReferenceEquals(child.Mech.Parent, summoner)) children++;
+            BestiaryRaid raid = BestiaryP7Raid();
+            return AutotestBool(label, children > 0, "summoned_follower_missing", "instance=" + summoner.Character.GetInstanceID()
+                + ",summoned=" + children + ",pipeline=" + (raid != null ? raid.DevPipeline() : "no_raid"));
+        }
+
+        private void BestiaryFxB1WatchLeap(F3AutotestStepRecord record, BestiaryMember member)
+        {
+            BestiaryFxB1Own();
+            _bestiaryFxB1LeapStep = record;
+            _bestiaryFxB1Leaper = member;
+            _bestiaryFxB1ExpectedLeap = member.DevLeapFx.Sequence + 1;
+        }
+
+        private F3AutotestAssertion BestiaryFxB1AssertLeap(string label)
+        {
+            BestiaryMember subject = _bestiaryFxB1Leaper;
+            if (!ReferenceEquals(_bestiaryFxB1LeapStep, _activeBestiaryStep) || subject == null || !subject.Alive)
+                return AutotestAssertion(label, "FAIL", "tracked_leaper_lost", null);
+            BestiaryLeapFxReceipt fx = subject.DevLeapFx;
+            return AutotestBool(label, fx.Complete(_bestiaryFxB1ExpectedLeap), "leap_visual_pair_incomplete",
+                "instance=" + subject.GetInstanceID() + ",expected=" + _bestiaryFxB1ExpectedLeap + ",takeoff=" + fx.Takeoff + ",landing=" + fx.Landing);
+        }
+
         #endregion
 
         #region 编排（后台协程，fxb1_fx 起）
 
         private IEnumerator BestiaryFxB1Direct(BestiaryFxB1Play play)
         {
-            float nextSample = 0f;
+
             while (true)
             {
                 if (ShouldAbort()) { play.Aborted = true; break; }
@@ -257,22 +352,23 @@ namespace BossRush
                 play.Clock = t;
                 try
                 {
+                    int priorStep = play.Step;
                     BestiaryFxB1Cue(play, t);
+                    bool cue = play.Step != priorStep;
+                    if (cue || t >= play.NextAnchorSample)
+                    {
+                        BestiaryFxB1Sample(play, t, cue);
+                        play.NextAnchorSample = t + BestiaryFxB1SampleGap;
+                    }
                 }
                 catch (Exception e)
                 {
                     play.Error = e.GetType().Name + ":" + e.Message;
                     break;
                 }
-                if (Time.realtimeSinceStartup >= nextSample)
-                {
-                    BestiaryFxB1Sample(play, t);
-                    nextSample = Time.realtimeSinceStartup + BestiaryFxB1SampleGap;
-                }
                 if (t >= play.End + 0.2f) break;
                 yield return null;
             }
-            BestiaryFxB1Sample(play, play.Clock);
             play.Pooled = BestiaryFxShared.TouchedCap - play.CapMark + BestiaryFxShared.SlotCapSince(play.TouchMark, play.SlotFirst, play.SlotLast);
             play.PlaysAfter = BestiaryFxShared.Plays(play.Which);
             if (play.Anchor != null)
@@ -397,6 +493,17 @@ namespace BossRush
         private static bool BestiaryFxB1Due(BestiaryFxB1Play p, int step, float t, float at)
         {
             if (p.Step != step || t < at) return false;
+            // 同一个同步 Cue 前后比较，避免把其它帧的环境、脚步和枪火记入特效预算。
+            if (p.CueFrame != Time.frameCount)
+            {
+                p.CueFrame = Time.frameCount;
+                p.Skip.Clear();
+                p.LightSkip.Clear();
+                foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
+                    if (ps != null) p.Skip.Add(ps.GetInstanceID());
+                foreach (Light light in UnityEngine.Object.FindObjectsOfType<Light>())
+                    if (light != null) p.LightSkip.Add(light.GetInstanceID());
+            }
             p.Step = step + 1;
             return true;
         }
@@ -440,14 +547,14 @@ namespace BossRush
             }
         }
 
-        /// <summary>采一次：演出点 16 米内新出现的粒子系统（池化的跳过）与灯各记一次。</summary>
-        private static void BestiaryFxB1Sample(BestiaryFxB1Play p, float t)
+        /// <summary>同步拍读本拍新增的组件，拍间只读演出锚点下的组件；池化粒子由池自身的计数结算。</summary>
+        private static void BestiaryFxB1Sample(BestiaryFxB1Play p, float t, bool cue)
         {
-            foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
+            foreach (ParticleSystem ps in cue ? UnityEngine.Object.FindObjectsOfType<ParticleSystem>() : p.Anchor.GetComponentsInChildren<ParticleSystem>(true))
             {
                 if (ps == null) continue;
                 int id = ps.GetInstanceID();
-                if (p.Skip.Contains(id) || p.Seen.Contains(id)) continue;
+                if (p.Seen.Contains(id) || (cue && p.Skip.Contains(id) && !ps.transform.IsChildOf(p.Anchor.transform))) continue;
                 if (BestiaryFxB1Pooled(ps.transform) || !BestiaryFxB1Within(p.At, ps.transform.position))
                 {
                     p.Skip.Add(id);
@@ -458,11 +565,11 @@ namespace BossRush
                 p.Particles += ps.main.maxParticles;
                 if (p.FirstSeen < 0f) p.FirstSeen = t;
             }
-            foreach (Light light in UnityEngine.Object.FindObjectsOfType<Light>())
+            foreach (Light light in cue ? UnityEngine.Object.FindObjectsOfType<Light>() : p.Anchor.GetComponentsInChildren<Light>(true))
             {
                 if (light == null) continue;
                 int id = light.GetInstanceID();
-                if (p.LightSkip.Contains(id) || p.LightSeen.Contains(id)) continue;
+                if (p.LightSeen.Contains(id) || (cue && p.LightSkip.Contains(id) && !light.transform.IsChildOf(p.Anchor.transform))) continue;
                 if (!BestiaryFxB1Within(p.At, light.transform.position))
                 {
                     p.LightSkip.Add(id);
@@ -539,6 +646,7 @@ namespace BossRush
             {
                 case "fxb1_fx": return BestiaryFxB1AssertFx(label, Arg(args, 1), Arg(args, 2));
                 case "fxb1_plays": return BestiaryFxB1AssertPlays(label, Arg(args, 1), ArgInt(args, 2, 1));
+                case "fxb1_leap": return BestiaryFxB1AssertLeap(label);
             }
             return AutotestAssertion(label, "FAIL", "assert_not_implemented", null);
         }

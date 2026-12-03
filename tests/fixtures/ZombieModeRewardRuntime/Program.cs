@@ -10,6 +10,24 @@ internal static class Program
         var npc=new ZombieModeTemporaryNpc {ServiceType=name,GameObject=new GameObject(name),ServiceState=new ZombieModeNpcServiceState()};
         npc.ServiceState.MerchantStockRemaining.Add(2); npc.ServiceState.NurseUsesRemaining.Add(2); return npc;
     }
+    private static void TestPurchaseGuarantee()
+    {
+        var state = new ZombieModeRunState { RunId = 7, PurificationPoints = 40, CurrentWave = 1,
+            GuaranteedMerchantPurchasePending = true, GuaranteedMerchantPurchaseMinQuality = 6 };
+        var module = new ZombieModeRuntimeModule(state);
+        state.TemporaryNpcs.Add(Service("Merchant"));
+        ZombieModeNpcCatalog.NormalWaveStock = new[] { new ZombieModeNpcCatalog.MerchantStockEntry {
+            BasePrice = 10, GrantTag = "Armor", GrantMinQuality = 1, GrantMaxQuality = 5, DisplayKey = "armor" } };
+        int delivered = 0;
+        module.ItemGrant = id => { if (id <= 0) return false; delivered = id; return true; };
+        module.AvailableQuality = 4;
+        Assert(module.TryPurchaseZombieModeMerchantStock(7, "Merchant", 0) && delivered == 4
+            && state.GuaranteedMerchantPurchasePending, "ordinary stock keeps the pending guarantee");
+        module.AvailableQuality = 6;
+        Assert(module.TryPurchaseZombieModeMerchantStock(7, "Merchant", 0) && delivered == 6
+            && !state.GuaranteedMerchantPurchasePending, "qualified stock consumes the guarantee once");
+    }
+
     private static void TestServiceTransactions()
     {
         var state=new ZombieModeRunState {RunId=7,PurificationPoints=100,CurrentWave=1};
@@ -71,6 +89,7 @@ internal static class Program
     }
     public static int Main()
     {
+        TestPurchaseGuarantee();
         TestServiceTransactions(); TestEventOwnership(); TestNpcBindingAndRecycle(); SpreadRegression.Run();
         Console.WriteLine("ZombieModeRewardRuntime PASS: service deduction/refund, event ownership, cleanup order, NPC binding/recycling"); return 0;
     }

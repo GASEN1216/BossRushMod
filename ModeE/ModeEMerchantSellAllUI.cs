@@ -76,6 +76,7 @@ namespace BossRush
         private static bool lotteryCountDownOriginalActiveSelf;
         private static bool lotteryCountDownLayoutCaptured;
         private static bool isSelling;
+        private static Action<StockShop, Item, int> activeSaleListener;
         private static long sellAllOperationCounter;
         private static long activeSellAllOperationID;
         private static ModBehaviour modeEShellOwner;
@@ -447,7 +448,7 @@ namespace BossRush
 
         private static void OnSellAllButtonClicked()
         {
-            if (currentShop == null || isSelling ||
+            if (currentShop == null || currentShop.Busy || isSelling ||
                 (modeEShellOwner != null && modeEShellOwner.IsModeEShellTransactionGateBusy))
             {
                 return;
@@ -459,7 +460,7 @@ namespace BossRush
         private static async UniTaskVoid SellAllInventoryItemsAsync()
         {
             StockShop targetShop = currentShop;
-            if (targetShop == null)
+            if (targetShop == null || targetShop.Busy)
             {
                 UpdateButtonState();
                 return;
@@ -496,8 +497,7 @@ namespace BossRush
             {
                 for (int i = 0; i < itemsToSell.Count; i++)
                 {
-                    if (capturedShellOwner != null &&
-                        !IsCurrentSellAllOperation(sellAllOperationID, targetShop))
+                    if (!IsCurrentSellAllOperation(sellAllOperationID, targetShop) || targetShop.Busy)
                     {
                         break;
                     }
@@ -508,6 +508,13 @@ namespace BossRush
                         continue;
                     }
 
+                    bool sold = false;
+                    void RecordSale(StockShop shop, Item soldItem, int price)
+                    {
+                        if (ReferenceEquals(shop, targetShop) && ReferenceEquals(soldItem, item)) sold = true;
+                    }
+                    activeSaleListener = RecordSale;
+                    StockShop.OnItemSoldByPlayer += activeSaleListener;
                     try
                     {
                         if (capturedShellOwner != null)
@@ -521,15 +528,21 @@ namespace BossRush
                         {
                             await SellItemAsync(targetShop, item);
                         }
-                        soldCount++;
                     }
                     catch (Exception e)
                     {
-                        failedCount++;
-                        ModBehaviour.DevLog("[ModeE] [WARNING] 一键卖出失败: " + item.DisplayName + ", " + e.Message);
+                        ModBehaviour.DevLog("[ModeE] [WARNING] 一键卖出失败: " + e.Message);
                     }
+                    finally
+                    {
+                        // 关闭窗口会立即退订；旧调用返回时不能清掉另一扇窗口的回执。
+                        if (IsCurrentSellAllOperation(sellAllOperationID, targetShop)) ClearSaleListener();
+                    }
+                    if (sold) soldCount++;
+                    else failedCount++;
                 }
 
+                if (!IsCurrentSellAllOperation(sellAllOperationID, targetShop)) return;
                 if (soldCount > 0 && failedCount > 0)
                 {
                     NotificationText.Push(L10n.T(
@@ -617,8 +630,16 @@ namespace BossRush
             Cleanup(false);
         }
 
+        private static void ClearSaleListener()
+        {
+            if (activeSaleListener == null) return;
+            StockShop.OnItemSoldByPlayer -= activeSaleListener;
+            activeSaleListener = null;
+        }
+
         private static void Cleanup(bool destroyUiObjects)
         {
+            ClearSaleListener();
             UnregisterEvents();
 
             ModBehaviour capturedShellOwner = modeEShellOwner;

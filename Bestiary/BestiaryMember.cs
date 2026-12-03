@@ -20,11 +20,36 @@ using UnityEngine.Events;
 
 namespace BossRush
 {
+#if BOSSRUSH_DEV
+    internal struct BestiaryLeapFxReceipt
+    {
+        internal int Sequence, Takeoff, Landing;
+
+        internal int Begin(bool emitted)
+        {
+            Sequence++;
+            if (emitted) Takeoff = Sequence;
+            return Sequence;
+        }
+
+        internal void Land(int sequence, bool emitted)
+        {
+            if (emitted && sequence == Sequence) Landing = sequence;
+        }
+
+        internal bool Complete(int expected)
+        {
+            return expected > 0 && Takeoff == expected && Landing == expected;
+        }
+    }
+#endif
+
     internal sealed class BestiaryMember : MonoBehaviour
     {
         internal string FamilyId;
         internal CharacterMainControl Character;
         internal CharacterRandomPreset Preset;
+        internal BestiaryLootDeath LootDeath;
         /// <summary>岚染 / 岚化变种（BestiaryRaid.Spawn 经 StormSurgeVariants 置位）：百兽志击杀合计进本体 id，另记一份岚染数与岚染的「第一次打倒」。</summary>
         internal bool Storm;
         /// <summary>岚染词条（StormSurgeRules.Affixes 的下标，-1 表示没有）与它的冷却（游戏时间；0 表示还没起算）。只由 BestiaryEcology 的岚染词条分部读写。</summary>
@@ -83,6 +108,9 @@ namespace BossRush
         internal bool RushHit;
         internal float ShieldUntil;
         internal BestiaryFxShield ShieldFx;
+        /// <summary>闪现前隐身（招式 Vanish，2026-12-02）：到点按 VanishTarget 现身；0 = 没在隐身。</summary>
+        internal float VanishUntil;
+        internal CharacterMainControl VanishTarget;
         /// <summary>岚染贴身雾与细弧（PC2，StormSurgeVariants.OnCreated 挂上，倒下时 StormAffixDown 交还特效库）。</summary>
         internal BestiaryFxStormTaint StormFx;
         /// <summary>登记在 ReceiverDamageScaling 里的官方受击体（正面减伤 / 护盾）；没登记为 null。</summary>
@@ -91,6 +119,13 @@ namespace BossRush
         // 巢穴主（P2）：自制身体与拴绳里的交战目标（BestiaryLairs 写，习性层 TargetOf 读；巢穴主的官方 AI 停了，没有 searchedEnemy）。
         internal IBestiaryHitBody Body;
         internal CharacterMainControl LairTarget;
+        internal Vector3 LairCenter;
+        internal float LairRadius;
+        internal bool LairReturning;
+        internal BestiaryMember LairLeader
+        {
+            get { return Leader != null && Leader.LairRadius > 0f && !Leader.Down && Leader.Alive ? Leader : null; }
+        }
 
         // ---- 机制库状态（只由 Bestiary/Mechanics/BestiaryEcologyMechanics*.cs 读写） ----
         /// <summary>走法 / 被动词条的状态（池化：登记时取、注销 / 清点 / 关闭时还）；没有为 null。</summary>
@@ -100,13 +135,23 @@ namespace BossRush
 
 #if BOSSRUSH_DEV
         private readonly int[] devAbilityUses = new int[(int)BestiaryAbilityKind.Spill + 1];
+        private readonly int[] devVisibleUses = new int[(int)BestiaryAbilityKind.Spill + 1];
         private readonly int[] devMechanicUses = new int[(int)BestiaryMechanic.Thief + 1];
         internal bool DevDeathObserved, DevDropEligible, DevDropRolled;
         internal int DevExpectedDropStacks, DevDroppedStacks;
 
+        internal bool DevRecalledForDistance;
+        internal int DevVisibleBlinkDepartures;
+        internal BestiaryLeapFxReceipt DevLeapFx;
+        internal bool DevFledOnSight, DevRoutedFollower, DevCalledToPlayer, DevHunted, DevScavenged;
         internal int DevAbilityUses(BestiaryAbilityKind kind) { return devAbilityUses[(int)kind]; }
         internal int DevMechanicUses(BestiaryMechanic kind) { return devMechanicUses[(int)kind]; }
-        internal void DevRecordAbility(BestiaryAbilityKind kind) { devAbilityUses[(int)kind]++; }
+        internal int DevVisibleAbilityUses(BestiaryAbilityKind kind) { return devVisibleUses[(int)kind]; }
+        internal void DevRecordAbility(BestiaryAbilityKind kind)
+        {
+            devAbilityUses[(int)kind]++;
+            if (F3GameplayValidationRunner.BestiaryActingInView(Character)) devVisibleUses[(int)kind]++;
+        }
         internal void DevRecordMechanic(BestiaryMechanic kind) { devMechanicUses[(int)kind]++; }
 #endif
 

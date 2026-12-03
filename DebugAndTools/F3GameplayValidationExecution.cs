@@ -203,6 +203,7 @@ namespace BossRush
             // 全自动实机验收收尾阶段没跑到时（宿主销毁、阶段超时、异常）的同步兜底：语言、强制夜里、无敌、时间流速与剧情快照。
             // 出发时的进岛放行窗口也在这里再关一次（出发协程被 Dispose 时 finally 已关，这里防万一）。
             _autotestDepartureOpen = false;
+            BestiaryP11ReleaseMount();
             FinishAutotestRestoreSynchronously();
             // 潮闸镇演练自己的还原没跑到时（取消、异常、超时）在这里同步还原一次：潮相、游泳覆盖、机关、增援、主角位置。
             if (tidegate) FinishTidegateDrillRestoreSynchronously();
@@ -234,6 +235,17 @@ namespace BossRush
                 "查看 RUNTIME_DIAGNOSTIC；含测试故障注入，须结合用例复核");
             Finish(_failed == 0, _cancelRequested);
             _closingSession = false;
+        }
+
+        // 在 CompleteSession 登记运行异常后，才可判定会话的终态。
+        private string FinalSessionStatus(bool passed, bool cancelled)
+        {
+            if (_slotChanged) return "ABORTED_SLOT_CHANGED";
+            if (_hostLost) return "ABORTED_HOST_DESTROYED";
+            if (cancelled && _cancelRequested) return "CANCELLED";
+            if (_fatalAbort) return "ABORTED_DIRTY";
+            if (_suiteTimedOut) return "TIMEOUT";
+            return passed ? "PASS" : "FAIL";
         }
 
         private void Update()
@@ -373,7 +385,8 @@ namespace BossRush
         {
 #if BOSSRUSH_DEV
             // 百兽志全自动 fight 那一步要主角真的挨打（无敌时官方 Hurt 直接返回，「挨打减速」这类招式触发不了）；那一步由它自己回血，步骤结束恢复。
-            if (_autotest != null && _autotest.PlayerExposed) return;
+            if (_autotest != null && _autotest.PlayerExposed) { BestiaryExposedBuffer(true); return; }
+            BestiaryExposedBuffer(false);
 #endif
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null || player.Health == null || player.Health.IsDead
@@ -389,6 +402,9 @@ namespace BossRush
 
         private void RestoreProtectedPlayers()
         {
+#if BOSSRUSH_DEV
+            if (_autotest == null || !_autotest.PlayerExposed) BestiaryExposedBuffer(false);
+#endif
             foreach (KeyValuePair<Health, bool> pair in _protectedPlayers)
             {
                 try { if (pair.Key != null) pair.Key.SetInvincible(pair.Value); }

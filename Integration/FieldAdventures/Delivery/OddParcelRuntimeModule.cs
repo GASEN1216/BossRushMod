@@ -251,7 +251,7 @@ namespace BossRush
         {
             LocalizationHelper.InjectLocalization(key, name);
             var marker = target.AddComponent<SimplePointOfInterest>();
-            marker.Color = BossRushUIColors.WarningText;
+            marker.Color = BossRushHudColors.WarningText;
             marker.ScaleFactor = 1.25f;
             marker.IsArea = false;
             // Setup 必须在激活后调用，避免 OnEnable 与 Setup 双重登记。

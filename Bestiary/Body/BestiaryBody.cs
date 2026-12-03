@@ -10,6 +10,9 @@
 // 换色（PC2：风痕按群系）：SetTint 乘在材质主颜色上，经同一个 MaterialPropertyBlock；受击闪从换过的色往白提，闪完回到换过的色。
 // 受击：实现 IBestiaryHitBody，自己闪（MaterialPropertyBlock 提亮材质的主颜色：官方 SodaLit 是 _Color，也认 _BaseColor / _Tint）、
 //   自己抖、硬直时停步后仰；由打击感入口 BestiaryHitFeel 调。
+// 出招（owner 2026-12-02「大型怪出招要有力量感」）：习性层在招式预警期间每帧给 Windup(进度)、结算那一下给 Strike，
+//   姿态数学在 BestiaryBodyGaits.AttackPose（蓄力慢起渐快地攒劲并抖、出手一甩、收势正弦减速归位，不回弹）；蓄力与出手期间原地站定。
+//   落地的冲击（尘土环、裂痕、闷鼓、震屏）由习性层经特效库 BestiaryHitFx.Landing 放，身体这边只管姿态。
 // 倒下：身体从壳上摘下来散架落地、缩小淡出约 1.4 秒后销毁（官方 0.5 秒后会销毁尸体，挂在壳下面会跟着一起没）。
 // 不是 MonoBehaviour：每帧由 BestiaryLairs.Frame 驱动；不在运行时查找（部件按下标取模板的直接子物体）。
 // ============================================================================
@@ -31,6 +34,7 @@ namespace BossRush
 
         internal readonly BestiaryBodyKind Kind;
         private readonly CharacterMainControl shell;
+        private readonly string familyId;
         private readonly CharacterShellVisuals shellVisuals;
         private GameObject root;
         private GameObject trail;
@@ -44,17 +48,28 @@ namespace BossRush
         private readonly Vector3[] collapseVelocity;
         private bool leased, flashing, underground, collapsing, wasAirborne, tinted;
         private Color tint = Color.white;
+        /// <summary>出招：蓄力进度（-1 = 不在蓄力）与最近一次喂进度的时刻、最近一次出手的时刻。</summary>
+        private float windupProgress = -1f, windupSeen = float.NegativeInfinity, strikeAt = float.NegativeInfinity;
+        /// <summary>蓄力喂进度断了多久就算撤招（施法者被打断、招式作罢）。</summary>
+        private const float WindupLapse = 0.25f;
         private float phase, lift, flashUntil, flashFor, shakeUntil, shakeAmp, staggerUntil, staggerFor, surfacedAt, collapseStart, lastPuff;
         private Vector3 shakeDir;
+        private bool breaching, surfaceBreach, pumiceBorrowed;
+        internal Vector3 BreachGoal { get; private set; }
+        internal bool Breaching { get { return breaching; } }
+        private Quaternion attackTilt = Quaternion.identity;
         /// <summary>整具身体的缩放（分裂出来的小只按幼体倍率缩，SetScale 设；弹跳的压扁乘在它上面）。</summary>
         private float rootScale = 1f;
 
         /// <summary>读数（F3 与全自动验收读回）。</summary>
-        internal int FlashCount, ShakeCount, StaggerCount;
+        internal int FlashCount, ShakeCount, StaggerCount, StrikeCount;
 
         internal bool Alive { get { return root != null && !collapsing; } }
         internal bool Collapsing { get { return collapsing; } }
         internal bool Underground { get { return underground; } }
+#if BOSSRUSH_DEV
+        internal float DevSurfaceOffset { get { return Kind == BestiaryBodyKind.Burrow ? Mathf.Max(0f, -lift) : 0f; } }
+#endif
         internal int PartCount { get { return parts.Length; } }
         internal bool Staggered(float now) { return now < staggerUntil; }
 
@@ -87,7 +102,7 @@ namespace BossRush
             catch (Exception e) { reason = e.Message; return null; }
             try
             {
-                return new BestiaryBody(shell, family.Body, prefab);
+                return new BestiaryBody(shell, family.Id, family.Body, prefab);
             }
             catch (Exception e)
             {
@@ -98,8 +113,9 @@ namespace BossRush
             }
         }
 
-        private BestiaryBody(CharacterMainControl shell, BestiaryBodyKind kind, GameObject prefab)
+        private BestiaryBody(CharacterMainControl shell, string familyId, BestiaryBodyKind kind, GameObject prefab)
         {
+            this.familyId = familyId;
             this.shell = shell;
             Kind = kind;
             leased = true;
@@ -181,6 +197,96 @@ namespace BossRush
             StaggerCount++;
         }
 
+        // ---------------- 出招 ----------------
+
+        /// <summary>招式预警期间每帧喂一次蓄力进度（0–1）；停喂 WindupLapse 秒就当撤招、姿态归位。</summary>
+        internal void Windup(float progress, float now)
+        {
+            if (!Alive) return;
+            windupProgress = progress < 0f ? 0f : progress > 1f ? 1f : progress;
+            windupSeen = now;
+        }
+
+        /// <summary>出手那一下（落招结算、抛物出手）：从蓄力姿态甩到出手姿态再收势。</summary>
+        internal void Strike(float now)
+        {
+            if (!Alive) return;
+            strikeAt = now;
+            windupProgress = -1f;
+            StrikeCount++;
+        }
+
+        /// <summary>这一刻在不在出招（蓄力或收势中）。</summary>
+        internal bool Attacking(float now)
+        {
+            return now - strikeAt < BestiaryBodyGaits.StrikeSeconds || windupProgress >= 0f && now - windupSeen < WindupLapse;
+        }
+
+        internal bool TryPumiceOrigin(out Vector3 origin)
+        {
+            origin = Vector3.zero;
+            if (familyId != BestiaryLairRules.FloatstoneId || !Alive || pumiceBorrowed || parts.Length < 2) return false;
+            Transform part = parts[parts.Length - 1];
+            if (part == null || !part.gameObject.activeSelf) return false;
+            origin = part.position;
+            return true;
+        }
+
+        internal GameObject BorrowPumice(Transform parent)
+        {
+            Vector3 ignored;
+            if (!TryPumiceOrigin(out ignored)) return null;
+            Transform part = parts[parts.Length - 1];
+            BestiaryBodyAssets.Acquire(familyId, Kind);
+            GameObject copy = null;
+            try
+            {
+                copy = UnityEngine.Object.Instantiate(part.gameObject, parent, false);
+                copy.transform.localPosition = Vector3.zero;
+                copy.transform.rotation = part.rotation;
+                copy.transform.localScale = part.lossyScale;
+                Renderer renderer = copy.GetComponent<Renderer>();
+                if (renderer != null) renderer.enabled = true;
+                ModEntityFogVisibility.Attach(copy, shell.transform);
+                part.gameObject.SetActive(false);
+                pumiceBorrowed = true;
+                return copy;
+            }
+            catch
+            {
+                if (copy != null) UnityEngine.Object.Destroy(copy);
+                BestiaryBodyAssets.Release();
+                throw;
+            }
+        }
+
+        internal void ReturnPumice()
+        {
+            if (!pumiceBorrowed) return;
+            pumiceBorrowed = false;
+            try
+            {
+                Transform part = parts[parts.Length - 1];
+                if (Alive && part != null) part.gameObject.SetActive(true);
+            }
+            finally { BestiaryBodyAssets.Release(); }
+        }
+
+        internal void BeginBreach(Vector3 at)
+        {
+            BreachGoal = at;
+            breaching = true;
+        }
+
+        internal bool EndBreach(bool complete)
+        {
+            if (!breaching) return false;
+            breaching = false;
+            Vector3 offset = shell.transform.position - BreachGoal;
+            surfaceBreach = complete && BestiaryLairRules.BreachArrived(offset.x * offset.x + offset.z * offset.z, Mathf.Abs(offset.y));
+            return surfaceBreach;
+        }
+
         // ---------------- 每帧 ----------------
 
         /// <summary>
@@ -239,11 +345,13 @@ namespace BossRush
                 }
                 case BestiaryBodyKind.Burrow:
                 {
-                    bool next = BestiaryBodyGaits.BurrowNext(underground, moving ? distanceToGoal : 0f, now, surfacedAt);
+                    bool next = !surfaceBreach && (breaching || BestiaryBodyGaits.BurrowNext(underground, moving ? distanceToGoal : 0f, now, surfacedAt));
+                    surfaceBreach = false;
                     if (underground && !next)
                     {
                         surfacedAt = now;
-                        BestiaryAbilityFx.GaitBurrow(shell.transform.position, shell.transform.forward, true);
+                        BestiaryAbilityFx.GaitBurrow(shell.transform.position, shell.transform.forward, true,
+                            familyId == BestiaryLairRules.IcewormId);
                     }
                     underground = next;
                     lift = BestiaryBodyGaits.BurrowLift(lift, underground, dt);
@@ -277,6 +385,24 @@ namespace BossRush
                     break;
                 }
             }
+            float strikeAge = now - strikeAt;
+            float windup = windupProgress >= 0f && now - windupSeen < WindupLapse ? windupProgress : -1f;
+            if (strikeAge < BestiaryBodyGaits.StrikeSeconds || windup >= 0f)
+            {
+                float aLift, aSquash, aPitch, aLunge;
+                BestiaryBodyGaits.AttackPose(Kind, windup, strikeAge < BestiaryBodyGaits.StrikeSeconds ? strikeAge : -1f, out aLift, out aSquash, out aPitch, out aLunge);
+                local.y += aLift;
+                local.z += aLunge;
+                local.x += BestiaryBodyGaits.WindupShiver(windup) * Mathf.Sin(now * 47f);
+                scale = Vector3.Scale(scale, new Vector3(1f + aSquash * 0.5f, 1f - aSquash, 1f + aSquash * 0.5f));
+                attackTilt = Quaternion.Euler(aPitch, 0f, 0f);
+                if (!breaching) move = 0f;   // 除钻地冲出外，出招时原地站定
+            }
+            else
+            {
+                attackTilt = Quaternion.identity;
+                windupProgress = -1f;
+            }
             if (now < shakeUntil)
                 local += shakeDir * shakeAmp * ((shakeUntil - now) / ShakeSeconds) * Mathf.Sin(now * 60f);
             Quaternion tilt = Quaternion.identity;
@@ -286,7 +412,7 @@ namespace BossRush
                 move = 0f;
             }
             t.localPosition = local;
-            t.localRotation = tilt;
+            t.localRotation = attackTilt * tilt;
             t.localScale = scale * rootScale;
             if (flashing) ApplyFlash(now);
             return move;

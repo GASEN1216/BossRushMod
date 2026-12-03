@@ -46,6 +46,7 @@ DECLARATIONS = {
     "SkyIslandBossRules": ["SkyIsland/SkyIslandBossRules.cs"],
     "ZhurongConfig": ["Integration/NewWeapons/Zhurong/ZhurongConfig.cs"],
     "BestiaryItemIds": ["Integration/Bestiary/BestiaryItemIds.cs"],
+    "BestiarySlingshot": ["Integration/Bestiary/BestiarySlingshot.cs"],
     "BossRushItemIds": [
         "Config/ConfigItemIds.cs", "Config/ConfigAffixForge.cs", "Config/ConfigCodex.cs",
         "Config/ConfigPetNest.cs", "Integration/BackMountain/BackMountainItems.cs",

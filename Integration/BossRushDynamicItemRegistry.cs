@@ -605,6 +605,12 @@ namespace BossRush
                 EquipmentBundles = new string[] { BestiaryItems.GearBundleName },
                 FallbackLoader = delegate(int typeId) { return BestiaryItems.EnsureRuntimeRegistration(typeId); }
             }, BestiaryTypeIds());
+            // 弹弓（500448，百兽志号段外）：模型同在 bestiary_gear，克隆官方劣质弓。
+            Add(plans, new RegistrationPlan
+            {
+                EquipmentBundles = new string[] { BestiaryItems.GearBundleName },
+                FallbackLoader = BestiarySlingshot.EnsureRuntimeRegistration
+            }, BestiarySlingshot.TypeId);
 
             return plans;
         }

@@ -595,6 +595,8 @@ BossRushUI.ApplyPanelStroke(surface, 18, BossRushUISkinPart.Panel, BossRushUICol
 
 ## 附录五：全项目统一水墨主题（2026-11-25，COMPAT，L2，未实机）
 
+> 2026-12-03 起面板观感换成天空岛纸底，见附录六；本节的接管点、动效与构件仍有效，配色与「墨笔边 / 金边」的描述只适用于战斗中的 HUD。
+
 owner 看过出征令后要求「项目已有的 UI……都改成出征令这种 UI……统一一下我们项目的风格……极简化，但是已有的功能都要有」。
 全项目的界面都经过共享库的几个入口，所以 `Common/UI/BossRushInkTheme.cs` 只接管入口，调用方一行不改：
 
@@ -639,3 +641,19 @@ owner 看过出征令后要求「项目已有的 UI……都改成出征令这�
   - 英文印章（SLAIN / DONE / RARE）字号是印宽×0.24，`CreateSeal` 已把边距归零、缩字下限压到不高于上限；新加的英文印不要再给 `CreateText` 默认边距。
 
 守卫 `tests/BossRushInkThemeGuard.py` 锁住全部接管点、动效时长与起始缩放（慢而沉、不回弹）、墨晕自毁、缓存清理链与色板同色，16 个内存反向检查；`tests/DailyReportPresentationGuard.py` 复算古宣邸报水墨对比度与结构契约。观感与动画节奏需在实机内由 owner 最终确认。
+
+## 附录六：天空岛纸底（2026-12-03，COMPAT，L2，未实机）
+
+owner 嫌全项目那圈金边土，也不喜欢又黑又方的背景；看过几版后选了天空岛的亮调子：背景自然铺满、不为图留空、不动界面布局。接管点仍是共享库那几个入口，调用方不改。
+
+| 部件 | 做法 |
+| --- | --- |
+| 面板 | [BossRushPaperSheet](file://Common/UI/BossRushPaperSheet.cs)：一张撕边纸，底画 `Assets/ui/SkyIsland/skyisland_paper.png`（淡淡的天、岛、云海），按铺满不变形取景；投影、白茬、底画一次绘制。由 `BossRushInkTheme.TryApplyFrame` 与 `BossRushInkSkin.ApplyInkPanel` 挂上，同时收掉墨笔外框。面板底色是深色时不铺 |
+| 卡片、按钮 | 纸片九宫格 `BossRushInkSkin.GetPaperSprite()`，边是淡淡一笔 |
+| 配色 | [BossRushUIColors](file://Common/UI/BossRushUI.cs)：浅纸、墨字、朱砂（标题一笔、选中、焦点、每屏一个主操作） |
+| HUD 配色 | [BossRushHudColors](file://Common/UI/BossRushHudColors.cs)：成员名与上面一一对应，深底浅字。战斗画面、深色遮罩、插图、官方深色界面（重铸台）上的字和条用它 |
+| 分段、页签 | `IntegrationUIFeedback.StyleSegment`：透明底，选中加粗加朱砂下划线 |
+| 鸭皇图鉴 | 一行放下筛选、说明与进度；卡片四列，未遇到的是淡影，打过的盖一枚小红印；去掉进度条与里程碑刻度 |
+| 日报 | 亮纸版面，分区标题是墨字，图标垫一个小圆盘 |
+
+守卫：`BossRushInkThemeGuard`（接管点、两套色板成员一致、纸底接线）、`SkyIslandUiContrastGuard`（面板按浅纸、HUD 按深底各自复算）、`PetNestChromaGuard`（炫彩两档字色各对各的底）、`DailyReportPresentationGuard`。观感由 owner 实机确认。

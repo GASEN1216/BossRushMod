@@ -8,8 +8,8 @@
 4. 事务：BeginCandidate → 候选包里重新解析崽与账本并复核 → 扣魂、加经验、写印记 → CommitCandidate；
    复核失败与异常都 AbortTransaction。
 5. 存档：lastSoulFeedDay 编码进崽的记录，解码缺字段读成 0（旧档 = 从没献过），Clone 带上它。
-6. 界面：按钮挂在「成长」区下面的内嵌行，不进底栏；点了先过共享确认框（非危险样式），确认后才调服务；
-   远征中不挂；今天献过 / 没有时钟只留一句话，不挂灰按钮。演出在详情头部建好后触发。
+6. 界面：伙伴属性卡上一格「献魂」，花多少写在格子上，点了就献、不弹确认（2026-12-03 owner：少按键）；
+   外出中、出击中不给献；今天献过 / 没有时钟只写一句话，不挂灰按钮。魂火挂在大立绘上。
 7. 执行回归 ContentTransactions 的 SoulFeedRegression 已登记并在 Main 里调用。
 
 文本守卫防不住「保留 token、杀掉执行路径」，规则本身由 SoulFeedRegression 执行验证，
@@ -129,44 +129,25 @@ def check_persistence(errors):
 
 def check_ui(errors):
     nest = read("PetNest", "PetNestUINestPage.cs")
-    detail = compact(body_of(nest, "private static PetNestDetailData BuildPetDetail("))
-    require(errors, ordered(detail, ["L10n.T(\"成长\",\"Growth\")", "if(!onExpedition)AddSoulFeedRow(detail,pet,ctx);",
-                                     "L10n.T(\"性格\",\"Temperament\")"]),
-            "[界面] 献魂一行紧跟「成长」区，远征中不挂")
-    row = compact(body_of(nest, "private static void AddSoulFeedRow("))
-    require(errors, bool(row) and "detail.Actions" not in row,
-            "[界面] 献魂按钮不进底栏（底栏已有放生 / 治疤 / 远征 / 出战）")
-    require(errors, ordered(row, ["PetNestProgressionService.IsAdult(pet)", "detail.InlineAfterSection=detail.Sections.Count-1;",
-                                  "SoulFeedDayStamp()<=0L", "\"soul_feed_clock_missing\"",
-                                  "PetNestService.SoulFedToday(pet)", "\"soul_fed_today\"",
-                                  "detail.InlineAction=newPetNestActionData", "feed(petId);"]),
-            "[界面] 满级不挂；没有时钟 / 今天献过只写一句话；否则挂内嵌按钮，点了交给 ctx.FeedSouls")
-    require(errors, "TryFeedSouls(" not in row and "Interactable=false" not in row,
-            "[界面] 内嵌按钮不直接落档、不挂灰按钮（先确认，再由确认框调服务）")
-    note = compact(body_of(nest, "internal static bool TryFeedSoulsAndNote(string petId, out int level)"))
-    require(errors, "PetNestService.TryFeedSouls(petId,outfailure)" in note and "NoteResult(ok,failure," in note,
-            "[界面] 确认后经 TryFeedSoulsAndNote 调服务并把失败原因记回面板")
+    gate = compact(body_of(nest, "internal static bool DescribeSoulFeed(PetNestPetRecord pet, bool home, out string note)"))
+    require(errors, bool(gate) and "PetNestProgressionService.IsAdult(pet)" in gate and "PetNestPetState.OnExpedition" in gate
+            and "PetNestService.SoulFedToday(pet)" in gate and "SoulFeedDayStamp()<=0L" in gate
+            and "PetNestService.SoulFeedCost(pet)" in gate,
+            "[界面] DescribeSoulFeed 要认满级、外出、今天献过、没有时钟与花费")
+    require(errors, "TryFeedSouls(" not in (gate or "TryFeedSouls("), "[界面] 取文案的函数不得落档")
+    sheet = read("PetNest", "PetNestUIPartnerSheet.cs")
+    feeding = compact(body_of(sheet, "private void RenderFeeding(PetNestPetRecord pet, CharacterMainControl body, bool reachable, bool home)"))
+    require(errors, ordered(feeding, ["canOffer=PetNestUIPages.DescribeSoulFeed(pet,home,outsoulNote);", "canOffer,", "FeedSouls(petId);"]),
+            "[界面] 献魂格能不能点只看 DescribeSoulFeed，点了交给 FeedSouls")
+    tile = compact(body_of(sheet, "private void FeedTile(string name, string title, string note, float x, float y, float width, float height, bool enabled, Action onClick)"))
+    require(errors, "if(enabled){Buttontile=" in tile and "interactable" not in tile.lower(),
+            "[界面] 献不了就不建按钮，只留一句话，不挂灰按钮")
 
     soul = read("PetNest", "PetNestUISoulFeed.cs")
-    request = compact(body_of(soul, "private void RequestSoulFeed(string petId)"))
-    require(errors, ordered(request, ["newBossRushConfirmDialog.Options", "Danger=false",
-                                      "PetNestUIPages.TryFeedSoulsAndNote(petId,outlevel)", "ShowConfirm(options,Refresh);"]),
-            "[确认] 献魂先过共享确认框（非危险样式），确认后才落档")
-    require(errors, "PetNestCompanionRuntime.RefreshProgression(" in request,
-            "[表现] 献魂升级后刷新正跟着出战那只的成长表现")
-    fx = compact(body_of(soul, "private void PlayPendingSoulFeedFx(Transform header)"))
-    require(errors, "_pendingSoulFeedPetId=null;" in fx and "header.Find(\"Portrait\")" in fx,
-            "[演出] 魂火只播一次，挂在立绘框下")
-
-    ui = compact(read("PetNest", "PetNestUI.cs"))
-    require(errors, "context.FeedSouls=RequestSoulFeed;" in ui, "[界面] 巢页上下文要接上 RequestSoulFeed")
-    layout = read("PetNest", "PetNestUILayout.cs")
-    render = compact(body_of(layout, "private void RenderDetail(PetNestDetailData detail)"))
-    require(errors, "if(i==detail.InlineAfterSection)RenderInlineAction(detail);" in render,
-            "[界面] RenderDetail 要在对应分区后画内嵌行")
-    header = compact(body_of(layout, "private void SpawnDetailHeader(PetNestDetailData detail)"))
-    require(errors, header.endswith("PlayPendingSoulFeedFx(header.transform);"),
-            "[演出] 详情头部建好（立绘就位）后再触发魂火")
+    feed = compact(body_of(soul, "private void FeedSouls(string petId)"))
+    require(errors, ordered(feed, ["PetNestService.TryFeedSouls(petId,outreason)", "ReportAction(ok,reason,", "if(ok&&pet!=null)",
+                                   "PetNestCompanionRuntime.RefreshProgression(pet)", "PetNestSoulFeedFx.Play(_stagePortrait,"]),
+            "[界面] 献魂要先落档、说明成败，成了再刷新出战那只并在立绘上放魂火")
 
 
 def check_regression(errors):

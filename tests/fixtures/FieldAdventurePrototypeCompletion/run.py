@@ -66,6 +66,7 @@ def run():
     evidence = ROOT / "Build/runtime-regressions/FieldAdventurePrototypeCompletion"
     evidence.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="evidence-", dir=evidence))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     hashes = {str(path): sha(ROOT / path) for path in (RUNTIME, RULES)}
     (invocation / "production-sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
     code, text = execute(ROOT, invocation / "baseline")

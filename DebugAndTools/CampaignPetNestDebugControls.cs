@@ -15,7 +15,7 @@ namespace BossRush
         {
             GameObject panel = new GameObject("CampaignPetNestDebugControls", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(parent, false);
-            panel.GetComponent<Image>().color = BossRushUIColors.SurfaceRaised;
+            panel.GetComponent<Image>().color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(panel.GetComponent<Image>(), 10);
             VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
@@ -68,7 +68,6 @@ namespace BossRush
 
             int lineageIndex = 0;
             int petIndex = 0;
-            int destinationIndex = 0;
             Func<PetNestLineageInfo> lineage = () => {
                 IList<PetNestLineageInfo> all = PetNestLineageCatalog.All;
                 if (all == null || all.Count == 0) throw new InvalidOperationException(L10n.T("血脉目录尚未就绪", "Lineage catalog is not ready"));
@@ -81,16 +80,13 @@ namespace BossRush
             };
             Func<string> describe = () => {
                 string petName = PetNestService.PetCount > 0 ? PetNestService.GetPetDisplayName(pet()) : L10n.T("无", "none");
-                return L10n.T("血脉：", "Lineage: ") + lineage().DisplayName + L10n.T("；崽：", "; pet: ") + petName
-                    + L10n.T("；远征：", "; destination: ") + PetNestExpeditionService.Destinations[destinationIndex].Id;
+                return L10n.T("血脉：", "Lineage: ") + lineage().DisplayName + L10n.T("；崽：", "; pet: ") + petName;
             };
             Label(panel.transform, L10n.T("遗种巢 · 选择与材料", "Pet Nest · selection and materials"), 22, 34);
             Button(panel.transform, L10n.T("查看当前选择与余额", "Show selection and souls"), host, report,
                 () => describe() + L10n.T("；遗魂：", "; souls: ") + PetNestService.GetSouls(lineage().LineageKey));
             Button(panel.transform, L10n.T("下一种血脉", "Next lineage"), host, report, () => { lineageIndex++; return describe(); });
             Button(panel.transform, L10n.T("下一只崽", "Next pet"), host, report, () => { petIndex++; return describe(); });
-            Button(panel.transform, L10n.T("下一个远征目的地", "Next expedition destination"), host, report,
-                () => { destinationIndex = (destinationIndex + 1) % PetNestExpeditionService.Destinations.Length; return describe(); });
             Button(panel.transform, L10n.T("所选血脉：加一枚蛋所需遗魂", "Selected lineage: add one egg's souls"), host, report, () => {
                 string key = lineage().LineageKey;
                 int before = PetNestService.GetSouls(key);
@@ -130,29 +126,25 @@ namespace BossRush
                 string reason; if (!PetNestService.ClearDeployedPet(out reason)) throw new InvalidOperationException(reason);
                 return L10n.T("已召回", "Recalled");
             });
-            for (int risk = 0; risk <= 2; risk++)
+            for (int i = 0; i <= (int)PetNestTripTier.Long; i++)
             {
-                PetNestRiskTier tier = (PetNestRiskTier)risk;
-                string riskLabel = tier == PetNestRiskTier.Safe ? L10n.T("平安", "Safe")
-                    : tier == PetNestRiskTier.Rough ? L10n.T("风浪", "Rough") : L10n.T("亡命", "Desperate");
-                Button(panel.transform, L10n.T("所选崽远征 · ", "Send selected pet · ") + riskLabel, host, report, () => {
+                PetNestTripTier tier = (PetNestTripTier)i;
+                Button(panel.transform, L10n.T("所选崽外出 · ", "Send selected pet · ") + PetNestLocalization.DescribeTrip(i), host, report, () => {
                     PetNestExpeditionRecord record; string reason;
-                    if (!PetNestExpeditionService.TryDepart(pet().id, PetNestExpeditionService.Destinations[destinationIndex].Id,
-                        tier, out record, out reason)) throw new InvalidOperationException(reason);
+                    if (!PetNestExpeditionService.TryDepart(pet().id, tier, out record, out reason)) throw new InvalidOperationException(reason);
                     return L10n.T("已出发：", "Departed: ") + record.id;
                 });
             }
-            Button(panel.transform, L10n.T("全部远征：立即到期并正常结算", "Finish and settle all expeditions"), host, report, FinishExpeditions);
-            Button(panel.transform, L10n.T("重试未到账的远征奖励", "Retry pending expedition rewards"), host, report,
+            Button(panel.transform, L10n.T("全部外出：立即到期并正常结算", "Finish and settle all trips"), host, report, FinishExpeditions);
+            Button(panel.transform, L10n.T("重试未到账的外出收获", "Retry pending expedition rewards"), host, report,
                 () => L10n.T("完成补发：", "Rewards granted: ") + PetNestExpeditionService.TryGrantPendingRewards());
-            Button(panel.transform, L10n.T("播放待揭晓的远征结果", "Reveal pending expedition results"), host, report,
+            Button(panel.transform, L10n.T("播放待揭晓的外出收获", "Reveal pending expedition results"), host, report,
                 () => { close(); PetNestExpeditionRevealView.PlayPending(); return L10n.T("已请求揭晓", "Reveal requested"); });
             foreach (PetNestUIPage page in Enum.GetValues(typeof(PetNestUIPage)))
             {
                 PetNestUIPage selected = page;
-                string pageLabel = page == PetNestUIPage.Nest ? L10n.T("巢", "Nest")
-                    : page == PetNestUIPage.Hatch ? L10n.T("孵化", "Hatch")
-                    : page == PetNestUIPage.Expedition ? L10n.T("远征", "Expedition") : L10n.T("博物馆", "Museum");
+                string pageLabel = page == PetNestUIPage.Nest ? L10n.T("伙伴", "Partners")
+                    : page == PetNestUIPage.Hatch ? L10n.T("孵化", "Hatch") : L10n.T("图鉴", "Album");
                 Button(panel.transform, L10n.T("打开遗种巢页面 · ", "Open Pet Nest page · ") + pageLabel, host, report,
                     () => { close(); PetNestUI.Open(selected); return L10n.T("已打开", "Opened"); });
             }
@@ -415,7 +407,7 @@ namespace BossRush
             GameObject child = new GameObject("Action", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             child.transform.SetParent(parent, false);
             Image image = child.GetComponent<Image>();
-            image.color = BossRushUIColors.Surface;
+            image.color = BossRushHudColors.Surface;
             BossRushUI.ApplyPanelSkin(image, 8);
             child.GetComponent<LayoutElement>().preferredHeight = 44;
             child.GetComponent<Button>().targetGraphic = image;
@@ -442,7 +434,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(text);
             text.text = value;
             text.fontSize = size;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.raycastTarget = false;
             child.GetComponent<LayoutElement>().preferredHeight = height;
             return text;

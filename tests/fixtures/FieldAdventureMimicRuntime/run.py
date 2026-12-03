@@ -29,6 +29,7 @@ def main():
     output = Path(os.environ.get("BOSSRUSH_MIMIC_RUNTIME_EVIDENCE_DIR", str(ROOT / "Build/runtime-regressions/FieldAdventureMimicRuntime")))
     output.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="evidence-", dir=output))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     hashes = {name: sha(ROOT / name) for name in SOURCES}
     (invocation / "production-sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
     code, text = run_project_fixture(HERE / "FieldAdventureMimicRuntime.csproj", invocation / "baseline", ROOT)

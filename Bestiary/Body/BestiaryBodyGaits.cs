@@ -111,6 +111,88 @@ namespace BossRush
             return current + Math.Sign(target - current) * step;
         }
 
+        // ---------------- 出招（owner 2026-12-02「我们自己的大型怪出招要有力量感」） ----------------
+        // 三段：蓄力（招式预警那段时间，进度 0–1，慢起渐快地压低 / 后仰 / 升起 / 下沉）→ 出手（结算那一下，StrikeSnap 秒内甩到出手姿态）
+        // → 收势（余下的 StrikeSeconds 里按正弦减速回到原位，不过冲、不回弹）。弹跳的蓄力后段先离地跳起，结算那一下砸回地面。
+        // 量：lift 抬升（米，向上为正）、squash 压扁（正为扁、负为拉长）、pitch 俯仰（度，正为前扑、负为后仰）、lunge 前冲（米）。
+        internal const float StrikeSeconds = 0.65f, StrikeSnap = 0.08f;
+        internal const float BounceHopFrom = 0.7f, BounceHopHeight = 1f, WindupTremble = 0.035f;
+
+        /// <summary>
+        /// 出招姿态。windup：蓄力进度 0–1（负数 = 不在蓄力）；strikeAge：出手后几秒（负数或超过 StrikeSeconds = 不在出手）。
+        /// 出手优先于蓄力。都不在时四个量全为 0。
+        /// </summary>
+        internal static void AttackPose(BestiaryBodyKind kind, float windup, float strikeAge, out float lift, out float squash, out float pitch, out float lunge)
+        {
+            lift = squash = pitch = lunge = 0f;
+            if (kind == BestiaryBodyKind.Swarm || kind == BestiaryBodyKind.None) return;
+            if (strikeAge >= 0f && strikeAge < StrikeSeconds)
+            {
+                // 出手：StrikeSnap 秒内从蓄力的满姿态甩到出手姿态，之后正弦减速归零。
+                float snap = Clamp01(strikeAge / StrikeSnap);
+                float settle = strikeAge <= StrikeSnap ? 1f : 1f - (float)Math.Sin((strikeAge - StrikeSnap) / (StrikeSeconds - StrikeSnap) * Math.PI * 0.5);
+                float wl, ws, wp, wu, sl, ss, sp, su;
+                WindupFull(kind, out wl, out ws, out wp, out wu);
+                StrikeFull(kind, out sl, out ss, out sp, out su);
+                if (kind == BestiaryBodyKind.Bounce) { wl = BounceHopHeight; ws = -0.15f; }   // 从跳起的最高点砸下来
+                lift = Lerp(wl, sl, snap) * (strikeAge <= StrikeSnap ? 1f : settle);
+                squash = Lerp(ws, ss, snap) * (strikeAge <= StrikeSnap ? 1f : settle);
+                pitch = Lerp(wp, sp, snap) * (strikeAge <= StrikeSnap ? 1f : settle);
+                lunge = Lerp(wu, su, snap) * (strikeAge <= StrikeSnap ? 1f : settle);
+                return;
+            }
+            if (windup < 0f) return;
+            float p = Clamp01(windup);
+            if (kind == BestiaryBodyKind.Bounce && p >= BounceHopFrom)
+            {
+                // 弹跳：蓄满了先离地拉长着跳起，结算那一下再砸回来。
+                float h = (float)Math.Sin((p - BounceHopFrom) / (1f - BounceHopFrom) * Math.PI * 0.5);
+                lift = BounceHopHeight * h;
+                squash = Lerp(0.3f, -0.15f, h);
+                return;
+            }
+            // 慢起渐快（正弦缓入）：越到出手前越压得狠。
+            float w = kind == BestiaryBodyKind.Bounce ? p / BounceHopFrom : p;
+            w = 1f - (float)Math.Cos(Clamp01(w) * Math.PI * 0.5);
+            float fl, fs, fp, fu;
+            WindupFull(kind, out fl, out fs, out fp, out fu);
+            lift = fl * w; squash = fs * w; pitch = fp * w; lunge = fu * w;
+        }
+
+        /// <summary>蓄力抖动的幅度（米）：越接近出手抖得越厉害；不在蓄力为 0。</summary>
+        internal static float WindupShiver(float windup)
+        {
+            return windup < 0f ? 0f : WindupTremble * Clamp01(windup);
+        }
+
+        private static void WindupFull(BestiaryBodyKind kind, out float lift, out float squash, out float pitch, out float lunge)
+        {
+            switch (kind)
+            {
+                case BestiaryBodyKind.Bounce: lift = 0f; squash = 0.3f; pitch = 0f; lunge = 0f; return;           // 压成一摊攒劲
+                case BestiaryBodyKind.Segmented: lift = 0.35f; squash = 0f; pitch = -24f; lunge = -0.3f; return;  // 箱嘴昂起往后缩
+                case BestiaryBodyKind.Stack: lift = 0f; squash = 0.08f; pitch = -12f; lunge = -0.2f; return;      // 整垛后仰、往下坐
+                case BestiaryBodyKind.Float: lift = 0.7f; squash = 0f; pitch = -10f; lunge = 0f; return;          // 升高、往后仰
+                case BestiaryBodyKind.Burrow: lift = -0.5f; squash = 0.05f; pitch = 0f; lunge = 0f; return;       // 往地里沉
+                default: lift = squash = pitch = lunge = 0f; return;
+            }
+        }
+
+        private static void StrikeFull(BestiaryBodyKind kind, out float lift, out float squash, out float pitch, out float lunge)
+        {
+            switch (kind)
+            {
+                case BestiaryBodyKind.Bounce: lift = 0f; squash = 0.45f; pitch = 0f; lunge = 0f; return;          // 砸地摊平
+                case BestiaryBodyKind.Segmented: lift = -0.1f; squash = 0f; pitch = 18f; lunge = 0.8f; return;    // 箱嘴砸下去、往前扑
+                case BestiaryBodyKind.Stack: lift = 0f; squash = 0.12f; pitch = 14f; lunge = 0.5f; return;        // 整垛往前压
+                case BestiaryBodyKind.Float: lift = -0.45f; squash = 0.15f; pitch = 12f; lunge = 0.2f; return;    // 往下一沉、前倾
+                case BestiaryBodyKind.Burrow: lift = 0.9f; squash = -0.12f; pitch = -10f; lunge = 0f; return;     // 破土拔起
+                default: lift = squash = pitch = lunge = 0f; return;
+            }
+        }
+
+        private static float Lerp(float a, float b, float t) { return a + (b - a) * t; }
+
         private static float Clamp01(float v) { return v < 0f ? 0f : v > 1f ? 1f : v; }
     }
 }

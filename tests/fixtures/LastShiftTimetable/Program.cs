@@ -224,6 +224,13 @@ internal static class Program
         Check(!t.FrontHit(old, engine.X, engine.Z + 3, 0), "车身中段侧擦不算正面撞击");
         Check(LastShiftTimetable.InEnvelope(LastShiftTimetable.RailX(-30, 'E'), -30, 'E')
             && !LastShiftTimetable.InEnvelope(LastShiftTimetable.RailX(-30, 'E') + 8, -30, 'E'), "车体包络只罩股道两侧 3 m");
+        t.Cars();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        double checksum = 0;
+        for (int i = 0; i < 4000; i++) checksum += t.Cars()[3].Z;
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine("Cars x4000 bytes=" + bytes + " tailSum=" + checksum.ToString("R"));
+        Check(bytes == 0, "同一姿态的重复读取不重新分配");
         Check(t.Cars().Count == 4, "普通货列四节");
         var heavy = FindReturn(LastShiftEvent.Heavy, LastShiftPhase.Approach, out seed);
         heavy.TrySwitch('E', out reason);

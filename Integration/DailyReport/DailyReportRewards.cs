@@ -140,7 +140,8 @@ namespace BossRush
                     // （它是场景级 MonoBehaviour，没有 DontDestroyOnLoad）。吞掉这个返回值
                     // 会让调用方置 claimed 并落盘，补发被闸死 = 现金永久丢失，
                     // 与本系统「先发后标记、宁可重发不吞奖」的纪律相悖。
-                    added = Duckov.Economy.EconomyManager.Add(amount);
+                    added = Duckov.Economy.EconomyManager.Money <= long.MaxValue - amount
+                        && BossRushMoneyTransfer.TryAdd(amount, "DailyReport");
                 }
                 finally
                 {

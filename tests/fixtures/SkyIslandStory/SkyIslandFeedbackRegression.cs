@@ -8,6 +8,8 @@ namespace BossRush
     // 只替换 Unity 物体的创建和表现资源；重建决策、旗标、顺序与文案均逐字运行生产方法。
     internal static class BossRushUIColors
     { internal const int Success = 1, WarningText = 2, Accent = 3; }
+    internal static class BossRushHudColors
+    { internal const int Success = 1, WarningText = 2, Accent = 3; }
 
     internal sealed partial class SkyIslandFeedbackHarness
     {

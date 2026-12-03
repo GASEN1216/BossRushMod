@@ -250,7 +250,7 @@ namespace BossRush
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.alignment = TextAlignmentOptions.Center;
             text.rectTransform.sizeDelta = new Vector2(size.x - 0.2f, size.y - 0.15f);
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.sortingOrder = BossRushUILayers.WorldOverlay;
             text.richText = false;
             text.raycastTarget = false;
@@ -394,7 +394,7 @@ namespace BossRush
                 foreach (TextMeshPro label in gate.Labels)
                 {
                     label.text = Notice(gate.Id, open, story);
-                    label.color = open ? BossRushUIColors.SuccessText : BossRushUIColors.WarningText;
+                    label.color = open ? BossRushHudColors.SuccessText : BossRushHudColors.WarningText;
                 }
             }
             foreach (KeyValuePair<string, TextMeshPro> point in pointLabels)

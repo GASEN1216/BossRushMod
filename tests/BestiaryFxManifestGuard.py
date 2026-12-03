@@ -8,7 +8,7 @@
    灯不超过 2；形质光声四层、起承收三段都有键；声音键都在特效库源码里以 BossRushInkSkin.<键> 出现；
    code 指向库里真实的入口（BestiaryAbilityFx.<方法> 或 BestiaryFx<类>），而且库里每个一次性入口、每个持续对象类都登记了一条。
    一次性入口 = Bestiary/Fx/ 下所有 BestiaryFx*Shots.cs（BestiaryFxOneShots.cs 与各类别拆出去的 BestiaryFxGaitShots.cs 等）里的
-   internal static void 方法（2026-12-01 特效复审轮起按类别拆文件，计划 6.13「按类别拆文件」）。
+   internal static void 方法与按坐标播放并返回 bool 回执的入口。按字符串 id 选择其它演出的 bool 分派方法不单独登记。
    review 必须写 todo（还差什么）；passed 必须四层都不写「无」、有声音键、起承收都是秒数、todo 清空，
    且用到它的招式的风格都有色板主色（带 issue 的风格不能出现在 passed 里）。
 4. kinds：BestiaryAbilityKind 除 None 外每种都有，外加 Lob+Field；列的特效都在 fx 里。
@@ -127,7 +127,9 @@ def main():
         err("找不到 %s（一次性入口的主文件）" % ONESHOTS.relative_to(ROOT).as_posix())
     lib_methods = set()
     for n in shot_files:
-        for m_name in re.findall(r"internal\s+static\s+void\s+(\w+)\s*\(", fx_src[n]):
+        for returns, m_name, first_type in re.findall(r"internal\s+static\s+(void|bool)\s+(\w+)\s*\(\s*(\w*)", fx_src[n]):
+            if returns == "bool" and first_type == "string":
+                continue
             if m_name in lib_methods:
                 err("一次性入口 %s 在 %s 里又定义了一次（各类别文件不许重名）" % (m_name, n))
             lib_methods.add(m_name)

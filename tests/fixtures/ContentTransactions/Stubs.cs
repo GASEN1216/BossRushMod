@@ -29,8 +29,6 @@ namespace UnityEngine
     public class GameObject : Object { public readonly List<Object> Children = new List<Object>(); }
     static class Debug { public static void LogWarning(string value) { } public static void Log(string value) { } }
     static class Time { public static int frameCount; public static float unscaledTime; }
-    // 2026-09-23：遗种巢卡片数据带一张图（PetNestCardData.Icon，UA-10）；事务逻辑不碰它，替身只要能编译。
-    class Sprite { }
     static class Random { public static float value = 0; public static int Range(int min, int max) { return min; } }
     static class Mathf { public static int Min(int a, int b) { return Math.Min(a, b); } public static float Clamp01(float v) { return Math.Max(0, Math.Min(1, v)); } }
     static class JsonUtility
@@ -414,16 +412,6 @@ namespace BossRush
     }
     static class L10n { public static bool IsChinese { get { return false; } } public static string T(string cn, string en) { return en; } }
     static class PetNestLocalization { public static string DescribeFailure(string reason) { return reason; } }
-    internal static partial class PetNestUIPages
-    {
-        internal static int DepartCardRequests;
-        private static string T(string key) { return key; }
-        private static PetNestCardData BuildExpeditionCard(PetNestExpeditionRecord record, Action showResults) { return new PetNestCardData(); }
-        private static void AppendDepartCards(PetNestPageContent page, PetNestPetRecord pet, Action refresh) { DepartCardRequests++; }
-        // 远征页的选崽区（2026-09-24）：只在面板传了换人回调时画，本夹具传 null，替身不参与断言
-        private static void AppendPetPicker(PetNestPageContent page, string selectedPetId, Action<string> select, Action refresh) { }
-    }
-
     // 2026-09-20：席位变化的表现层同步入口。本夹具只验数据事务，
     // 生成 / 回收随从是 Unity 侧行为，这里用记次数的替身，保证生产方法体原样可编译可执行。
     internal static class PetNestBaseIdleSpawner
@@ -528,7 +516,6 @@ namespace BossRush
         private static int _runKillExpGranted;
         private static readonly HashSet<object> _countedVictims = new HashSet<object>();
     }
-    static class PetNestDownedHandler { public static void AppendScar(PetNestPetRecord pet, string id, string reason) { } }
     static class BossRushAchievementManager
     {
         public static HashSet<string> Unlocked = new HashSet<string>();

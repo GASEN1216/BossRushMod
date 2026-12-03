@@ -371,9 +371,9 @@ namespace BossRush
         /// </summary>
         private static Color WorldLight(Color token)
         {
-            if (token == BossRushUIColors.Success) return new Color(0.72f, 0.92f, 0.76f);        // 风标、菜畦：柔和的叶绿
-            if (token == BossRushUIColors.WarningText) return new Color(1.0f, 0.86f, 0.58f);     // 星灯、钟庭：暖金
-            if (token == BossRushUIColors.Accent) return new Color(0.66f, 0.88f, 0.90f);          // 星图、风眼、腰牌、归航船：浅天青
+            if (token == BossRushHudColors.Success) return new Color(0.72f, 0.92f, 0.76f);        // 风标、菜畦：柔和的叶绿
+            if (token == BossRushHudColors.WarningText) return new Color(1.0f, 0.86f, 0.58f);     // 星灯、钟庭：暖金
+            if (token == BossRushHudColors.Accent) return new Color(0.66f, 0.88f, 0.90f);          // 星图、风眼、腰牌、归航船：浅天青
             return token;
         }
 

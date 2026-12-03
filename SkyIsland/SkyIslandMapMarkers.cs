@@ -78,10 +78,10 @@ namespace BossRush
             Clear();
             // 撤离点借官方出口的图标（UE-21）：和原版地图上的出口一个样子，一眼认得出「从这里走」；取不到就退回默认图标。
             Sprite exit = ExitIcon();
-            Add(dock, L10n.T("码头撤离点", "Dock extraction"), BossRushUIColors.Accent, 0f, exit);
-            Add(bell, L10n.T("归航钟庭撤离点", "Bell Court extraction"), BossRushUIColors.SuccessText, 0f, exit);
-            Add(wind, L10n.T("悬根林广场撤离点", "Hanging Root Wood extraction"), BossRushUIColors.SuccessText, 0f, exit);
-            Add(star, L10n.T("残星工坊广场撤离点", "Fallen Star Workshop extraction"), BossRushUIColors.SuccessText, 0f, exit);
+            Add(dock, L10n.T("码头撤离点", "Dock extraction"), BossRushHudColors.Accent, 0f, exit);
+            Add(bell, L10n.T("归航钟庭撤离点", "Bell Court extraction"), BossRushHudColors.SuccessText, 0f, exit);
+            Add(wind, L10n.T("悬根林广场撤离点", "Hanging Root Wood extraction"), BossRushHudColors.SuccessText, 0f, exit);
+            Add(star, L10n.T("残星工坊广场撤离点", "Fallen Star Workshop extraction"), BossRushHudColors.SuccessText, 0f, exit);
             SkyIslandOfficialQuestDefinition contact = SkyIslandOfficialQuestTable.NextContactQuest(data);
             foreach (string target in ObjectiveTargets(data))
             {
@@ -90,12 +90,12 @@ namespace BossRush
                 // 圈上的字跟着圈住的东西走：人在写找他，人不在写兜底装置（ContactTask）。
                 string task = contact != null ? ContactTask(contact.GiverId, resident) : TargetTask(target);
                 GameObject point = Add(resident ? contactAnchor : root.Find(target), ObjectiveLabel(task),
-                    BossRushUIColors.WarningText, ObjectiveRadius, null);
+                    BossRushHudColors.WarningText, ObjectiveRadius, null);
                 if (resident) followPoint = point;
             }
             // 支线 / 可选挑战用紫（UE-21）：旧写法和码头撤离点同为 Accent 青，地图上一眼分不开。
             foreach (string target in SideTargets(data))
-                Add(root.Find(target), SideLabel(target, data), BossRushUIColors.RarityEpic, ObjectiveRadius, null);
+                Add(root.Find(target), SideLabel(target, data), BossRushHudColors.RarityEpic, ObjectiveRadius, null);
             if (notify == null) return;
             if ((opened & 2) != 0)
                 notify(L10n.T("风标亮了：悬根林广场多了一个返航点，站进绿环即可撤离",

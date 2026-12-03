@@ -420,7 +420,8 @@ namespace BossRush
         /// </summary>
         private void EnsurePetNestFunctionPoints(GameObject buildingGO)
         {
-            if (buildingGO == null) return;
+            // 已经齐全的不再关一次开一次：窝边的崽会跟着消失又出来
+            if (buildingGO == null || !NeedsPetNestFunctionPointRepair(buildingGO)) return;
             try
             {
                 Transform functionTr = buildingGO.transform.Find("Function");

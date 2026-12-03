@@ -481,7 +481,7 @@ namespace BossRush
             RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Projectile, telegraph, runtime, null);
         }
 
-        internal void StartZombieModeTelegraphedAreaDamage(
+        internal GameObject StartZombieModeTelegraphedAreaDamage(
             int runId,
             CharacterMainControl source,
             Vector3 origin,
@@ -493,7 +493,7 @@ namespace BossRush
         {
             if (!IsZombieModeRunValid(runId) || ZombieModePhaseGuards.ShouldPauseModePressure(runState.CombatPhase))
             {
-                return;
+                return null;
             }
 
             if (source != null && !string.IsNullOrEmpty(label))
@@ -512,6 +512,7 @@ namespace BossRush
             ZombieModeTelegraphedAreaDamageRuntime runtime = telegraph.AddComponent<ZombieModeTelegraphedAreaDamageRuntime>();
             runtime.Initialize(runId, source, origin, radius, damage, delay, followSourcePosition);
             RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Projectile, telegraph, runtime, null);
+            return telegraph;
         }
 
         private void StartZombieModeTelegraphedPlayerSlow(

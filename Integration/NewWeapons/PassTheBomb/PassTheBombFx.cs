@@ -56,7 +56,7 @@ namespace BossRush
             if (marker.sprite == null)
             {
                 marker.sprite = BossRushFxKit.GetSoftCircleSprite();
-                marker.color = BossRushUIColors.WarningText;
+                marker.color = BossRushHudColors.WarningText;
             }
             fuseRing = CreateImage(root.transform, "FuseRing", BossRushProceduralSprites.GetRingSprite(),
                 new Vector2(59f, 59f), new Vector2(0f, 8f));
@@ -64,7 +64,7 @@ namespace BossRush
             fuseRing.fillMethod = Image.FillMethod.Radial360;
             fuseRing.fillOrigin = 2;
             fuseRing.fillClockwise = false;
-            fuseRing.color = BossRushUIColors.WarningText;
+            fuseRing.color = BossRushHudColors.WarningText;
 
             GameObject label = new GameObject("Seconds", typeof(RectTransform));
             label.transform.SetParent(root.transform, false);
@@ -75,7 +75,7 @@ namespace BossRush
             countdown.fontSize = 28f;
             countdown.fontStyle = FontStyles.Bold;
             countdown.alignment = TextAlignmentOptions.Center;
-            countdown.color = BossRushUIColors.TextPrimary;
+            countdown.color = BossRushHudColors.TextPrimary;
             countdown.raycastTarget = false;
             BossRushUIKit.ApplyWorldTextOutline(countdown);
             canvas.enabled = false;
@@ -124,12 +124,12 @@ namespace BossRush
             {
                 shownSeconds = second;
                 countdown.text = Seconds[second];
-                countdown.color = second <= 1 ? BossRushUIColors.Danger : BossRushUIColors.TextPrimary;
+                countdown.color = second <= 1 ? BossRushHudColors.Danger : BossRushHudColors.TextPrimary;
             }
             if (wasOnPlayer != onPlayer)
             {
                 wasOnPlayer = onPlayer;
-                fuseRing.color = onPlayer ? BossRushUIColors.Danger : BossRushUIColors.WarningText;
+                fuseRing.color = onPlayer ? BossRushHudColors.Danger : BossRushHudColors.WarningText;
             }
             float fill = Mathf.Clamp01(remaining / PassTheBombConfig.FuseSeconds);
             fuseRing.fillAmount = fill;

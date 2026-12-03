@@ -52,6 +52,17 @@ internal static partial class Program
 
     private static void BestiaryTableCases()
     {
+        Check(F3AutotestJudges.BestiaryInFrame(0.08f, 0.9f, 3f, 0.1f, 100f), "nearby subject inside frame margins");
+        Check(!F3AutotestJudges.BestiaryInFrame(0.5f, 0.5f, -2f, 0.1f, 100f), "behind camera");
+        Check(!F3AutotestJudges.BestiaryInFrame(0.93f, 0.5f, 3f, 0.1f, 100f), "horizontal edge");
+        Check(!F3AutotestJudges.BestiaryInFrame(0.5f, 0.09f, 3f, 0.1f, 100f), "vertical edge");
+        Check(!F3AutotestJudges.BestiaryInFrame(float.NaN, 0.5f, 3f, 0.1f, 100f), "invalid projection");
+        float visibleSince = -1f, seconds;
+        Check(!F3AutotestJudges.BestiaryContinuousView(true, 1f, ref visibleSince, out seconds), "first visible frame is not a continuous view");
+        Check(!F3AutotestJudges.BestiaryContinuousView(true, 1.76f, ref visibleSince, out seconds), "0.76 seconds is shorter than the visibility window");
+        Check(!F3AutotestJudges.BestiaryContinuousView(false, 1.80f, ref visibleSince, out seconds) && seconds == 0f, "one occluded frame discards the window");
+        Check(!F3AutotestJudges.BestiaryContinuousView(true, 1.81f, ref visibleSince, out seconds) && seconds == 0f, "visibility intervals cannot be combined across occlusion");
+        Check(F3AutotestJudges.BestiaryContinuousView(true, 2.62f, ref visibleSince, out seconds), "0.81 continuous seconds passes");
         F3AutotestProfile profile = F3GameplayValidationRunner.BestiaryAutotestProfile;
         // 名单与口径写在同一个文件里、按书写顺序初始化：顺序一乱，口径里的名单就是 null，游戏里读表当场 NullReference。
         Check(profile != null && profile.Whens != null && profile.Verbs != null && profile.Asserting != null && profile.Asserts != null,
@@ -124,13 +135,11 @@ internal static partial class Program
         Check(errors.Contains("step_checklist_id_malformed:BEST_AUTO_GZ_PERF=2.15.37"), "sky checklist id is malformed here: " + Dump(errors));
 
         t = FreshBestiaryTable();
-        // 取一个格式合法、覆盖表里还没登记的编号（各包陆续登记新行，不写死某个号）。
-        string unregistered = null;
-        for (int i = 99; i >= 1 && unregistered == null; i--)
-            if (!manual.Contains("M_BESTIARY_" + i.ToString("00"))) unregistered = "M_BESTIARY_" + i.ToString("00");
-        Check(unregistered != null, "there is a well-formed bestiary id left unregistered for the red sample");
+        const string unregistered = "M_BESTIARY_90";
+        var reducedChecklist = new HashSet<string>(manual);
+        Check(reducedChecklist.Remove(unregistered), "red sample removes an otherwise registered id");
         F3AutotestJudges.FindStep(t, "BEST_AUTO_GZ_PERF").Checklist[0] = unregistered;
-        errors = ValidateBestiary(t, profile, manual);
+        errors = ValidateBestiary(t, profile, reducedChecklist);
         Check(errors.Contains("step_checklist_id_unknown:BEST_AUTO_GZ_PERF=" + unregistered), "unregistered bestiary id is unknown: " + Dump(errors));
 
         t = FreshBestiaryTable();

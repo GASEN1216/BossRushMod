@@ -105,7 +105,7 @@ namespace BossRush
         private BestiaryPC2Surge _bestiaryPC2Surge;
         /// <summary>assert:pc2_taint 核过的那份贴身特效与它挂着的那只（pc2_taint_kill 打倒它、assert:pc2_taint_pool 看去向）。</summary>
         private BestiaryFxStormTaint _bestiaryPC2Taint;
-        private CharacterMainControl _bestiaryPC2TaintTarget;
+        private BestiaryMember _bestiaryPC2TaintMember;
         private bool _bestiaryPC2TaintKilled;
         private readonly Dictionary<string, BestiaryPC2FxShot> _bestiaryPC2Fx = new Dictionary<string, BestiaryPC2FxShot>(StringComparer.Ordinal);
 
@@ -117,7 +117,7 @@ namespace BossRush
             _bestiaryPC2Down = null;
             _bestiaryPC2Surge = null;
             _bestiaryPC2Taint = null;
-            _bestiaryPC2TaintTarget = null;
+            _bestiaryPC2TaintMember = null;
             _bestiaryPC2TaintKilled = false;
             _bestiaryPC2Fx.Clear();
         }
@@ -231,32 +231,30 @@ namespace BossRush
             };
             int pin = raid.WindscarPin;
             down.PinnedBefore = pin != 0 && raid.Pins.Has(pin) && raid.Pins.HasOn(c);
+            yield return BestiaryFrameActor(record, c, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
             Vector3 at = c.transform.position;
-            var pickups = new HashSet<int>();
-            foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
-                if (pickup != null) pickups.Add(pickup.GetInstanceID());
+            HashSet<int> pickups = BestiaryNearbyDropBaseline();
             var lights = new HashSet<int>();
             foreach (Light light in UnityEngine.Object.FindObjectsOfType<Light>())
                 if (light != null) lights.Add(light.GetInstanceID());
             if (!HurtAutotestToDeath(c, player)) { AutotestFail(record, label, "kill_failed", null, true); yield break; }
             _autotest.LastKilled++;
-            // 掉落在官方 OnDead 里同步结算（BestiaryEcology.OnMemberDead → BestiaryDrops），那盏 0.8 秒的灯这一帧就在。
+            bool expectedBox = m.LootDeath.WithBox;
+            // 掉落在官方 OnDead 前缀同步结算，那盏 0.8 秒的灯这一帧就在。
             foreach (Light light in UnityEngine.Object.FindObjectsOfType<Light>())
                 if (light != null && !lights.Contains(light.GetInstanceID()) && light.gameObject.name == BestiaryPC2GlowLight
                     && (light.transform.position - at).sqrMagnitude <= BestiaryPC2GlowRadius * BestiaryPC2GlowRadius) down.Glow++;
             yield return WaitAutotestReal(BestiaryPC2DropSettleSeconds);
 
             var described = new List<string>();
-            foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
+            var observed = new List<BestiaryDrop>();
+            string routeProblem = BestiaryReadMemberDrops(record, pickups, at, BestiaryPC2DropRadius, expectedBox, observed, described);
+            if (routeProblem != null) { AutotestFail(record, label, routeProblem, "expected_box=" + expectedBox, true); yield break; }
+            foreach (BestiaryDrop drop in observed)
             {
-                if (pickup == null || pickups.Contains(pickup.GetInstanceID())) continue;
-                if ((pickup.transform.position - at).sqrMagnitude > BestiaryPC2DropRadius * BestiaryPC2DropRadius) continue;
-                Item item = pickup.ItemAgent != null ? pickup.ItemAgent.Item : null;
-                if (item == null || !BestiaryItemIds.Contains(item.TypeID)) continue;
-                int count = Math.Max(1, item.StackCount);
-                described.Add(BestiaryItemIds.Key(item.TypeID) + "x" + count);
-                if (item.TypeID == BestiaryItemIds.StormCrystal) down.Crystals += count;
-                else down.Others += count;
+                if (drop.TypeId == BestiaryItemIds.StormCrystal) down.Crystals += drop.Count;
+                else down.Others += drop.Count;
             }
             down.Observed = described.Count == 0 ? "none" : string.Join("+", described.ToArray());
             down.KillsAfter = BestiaryLedger.Kills(StormSurgeRules.WindscarId);
@@ -266,7 +264,39 @@ namespace BossRush
                 + ",kills=" + down.KillsBefore + "->" + down.KillsAfter + ",pin=" + down.PinnedBefore + "->" + down.PinnedAfter + ",glow=" + down.Glow);
         }
 
-        /// <summary>pc2_taint_kill：主角打倒 assert:pc2_taint 核过的那只岚染，等贴身雾走完余韵。</summary>
+        /// <summary>PC2 的远距测量保留近测那只岚染，落点须超过剔除距离，且在常规收回距离之内。</summary>
+        private bool BestiaryPC2TaintDistance(F3AutotestStepRecord record, CharacterMainControl player, float meters, float recall)
+        {
+            string gate;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, "action:far", gate, null, true); return false; }
+            BestiaryMember member = _bestiaryPC2TaintMember;
+            if (member != null && member.Alive)
+            {
+                CharacterMainControl target = member.Character;
+                Vector3 at = target.transform.position;
+                for (int i = 0; i < 16; i++)
+                {
+                    Vector3 spot = at + Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward * (meters + 2f);
+                    Vector3 landed;
+                    if (!SpawnPositionHelper.TryResolveReachableFrom(spot, player.transform.position, 2f, 0f, out landed)) continue;
+                    float distance = Vector3.ProjectOnPlane(landed - at, Vector3.up).magnitude;
+                    if (distance < meters || Vector3.Distance(landed, at) >= recall) continue;
+                    // 零号区刷怪环从 35 m 开始，和特效剔除同为 35 m。官方补刷超上限时会收回环外满血对象。
+                    // 只让这只试件处于非满血，仍走原来的距离、子场景与性能判定。直接设生命避免额外的受击特效。
+                    Health health = target.Health;
+                    float before = health.CurrentHealth;
+                    if (before >= health.MaxHealth * 0.999f) health.SetHealth(health.MaxHealth * 0.99f);
+                    player.SetPosition(landed);
+                    if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                    record.Notes.Add(string.Format(CultureInfo.InvariantCulture, "taint_distance_m={0:F1},instance={1},hp={2:F2}->{3:F2}",
+                        distance, target.GetInstanceID(), before, health.CurrentHealth));
+                    return true;
+                }
+            }
+            AutotestFail(record, "action:far", "no_reachable_taint_distance", null, true);
+            return false;
+        }
+
         private IEnumerator BestiaryPC2TaintKill(F3AutotestStepRecord record)
         {
             const string label = "action:pc2_taint_kill";
@@ -274,12 +304,18 @@ namespace BossRush
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
             BestiaryPC2Own();
             CharacterMainControl player = CharacterMainControl.Main;
-            CharacterMainControl target = _bestiaryPC2TaintTarget;
+            BestiaryMember member = _bestiaryPC2TaintMember;
+            CharacterMainControl target = member != null && member.Alive ? member.Character : null;
             if (player == null || target == null || target.Health == null || target.Health.IsDead)
             {
                 AutotestFail(record, label, player == null ? "no_player" : "no_checked_storm_member", null, true);
                 yield break;
             }
+            yield return BestiaryFrameActor(record, target, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
+            if (target == null || _bestiaryPC2Taint == null || _bestiaryPC2Taint.Target != target.transform)
+            { AutotestFail(record, label, "checked_taint_lost_before_kill", null, true); yield break; }
             if (!HurtAutotestToDeath(target, player)) { AutotestFail(record, label, "kill_failed", null, true); yield break; }
             _autotest.LastKilled++;
             _bestiaryPC2TaintKilled = true;
@@ -327,6 +363,15 @@ namespace BossRush
                 if (light != null && !lights.Contains(light.GetInstanceID())) shot.Lights++;
             _bestiaryPC2Fx[id] = shot;
             record.Notes.Add("pc2_fx:" + id + ",bursts=" + shot.Bursts + ",particles=" + shot.Particles + ",lights=" + shot.Lights);
+        }
+
+        private bool BestiaryPC2SurgeCaptionVisible()
+        {
+            var module = BestiaryRuntimeModule.Current;
+            var banner = BestiaryFxInkBanner.Current;
+            return _bestiaryPC2Surge != null && module != null && module.Surge != null
+                && module.Surge.Banners > _bestiaryPC2Surge.Banners && banner != null && banner.CanvasVisible && banner.Alpha >= 0.8f
+                && BestiaryFxInkBanner.LastText == L10n.T(StormSurgeRuntime.BannerCN, StormSurgeRuntime.BannerEN);
         }
 
         /// <summary>pc2_surge_present[:&lt;秒&gt;]：记下读数，把岚潮演出排到下一拍，等天边辉光亮起（模块每秒 Tick 一次）。</summary>
@@ -452,33 +497,34 @@ namespace BossRush
                 + ",factor_applied=" + (withRule && !plain ? "yes" : plain && !withRule ? "no" : "same");
         }
 
-        /// <summary>pc2_taint:&lt;家族&gt;:&lt;near|far&gt;：这家族离主角最近的一只岚染身上的贴身特效（见文件头）。</summary>
+        /// <summary>近测记录这只岚染及其特效，远测复核同一个实例。</summary>
         private F3AutotestAssertion BestiaryPC2AssertTaint(string label, string familyId, string mode)
         {
             if (mode != "near" && mode != "far") return AutotestAssertion(label, "FAIL", "mode_must_be_near_or_far", mode);
             CharacterMainControl player = CharacterMainControl.Main;
-            BestiaryMember m = null;
-            if (mode == "far" && _bestiaryPC2TaintTarget != null && _bestiaryPC2TaintTarget.Health != null && !_bestiaryPC2TaintTarget.Health.IsDead)
-            {
-                foreach (BestiaryMember x in BestiaryMembers(familyId))
-                    if (x != null && x.Character == _bestiaryPC2TaintTarget) m = x;
-            }
-            if (m == null) m = BestiaryP6StormMember(familyId);
-            if (player == null || m == null) return AutotestAssertion(label, "FAIL", player == null ? "no_player" : "no_storm_member", "family=" + familyId);
-            BestiaryFxStormTaint taint = null;
-            foreach (BestiaryFxStormTaint fx in UnityEngine.Object.FindObjectsOfType<BestiaryFxStormTaint>())
-                if (fx != null && fx.Target == m.Character.transform) taint = fx;
+            bool near = mode == "near";
+            BestiaryMember m = near ? BestiaryP6StormMember(familyId) : _bestiaryPC2TaintMember;
+            if (player == null || m == null || !m.Alive || m.FamilyId != familyId)
+                return AutotestAssertion(label, "FAIL", player == null ? "no_player" : near ? "no_storm_member" : "checked_storm_member_lost", "family=" + familyId);
+            BestiaryFxStormTaint taint = m.StormFx;
+            bool attached = taint != null && taint.isActiveAndEnabled && taint.Target == m.Character.transform;
             Vector3 d = m.Character.transform.position - player.transform.position;
             float meters = Mathf.Sqrt(d.x * d.x + d.z * d.z);
             int lightCount = taint != null ? taint.GetComponentsInChildren<Light>(true).Length : -1;
-            string metrics = "family=" + familyId + ",mode=" + mode + ",meters=" + meters.ToString("F1", CultureInfo.InvariantCulture)
-                + ",attached=" + (taint != null) + ",shown=" + (taint != null && taint.Shown) + ",cap=" + (taint != null ? taint.ParticleCap : -1)
+            string metrics = "family=" + familyId + ",instance=" + m.Character.GetInstanceID() + ",mode=" + mode + ",meters=" + meters.ToString("F1", CultureInfo.InvariantCulture)
+                + ",attached=" + attached + ",shown=" + (taint != null && taint.Shown) + ",cap=" + (taint != null ? taint.ParticleCap : -1)
                 + "(max " + BestiaryFxStormTaint.MaxParticles + "),lights=" + lightCount + ",live=" + BestiaryFxStormTaint.Live + ",pooled=" + BestiaryFxStormTaint.Pooled;
-            if (taint != null && mode == "near") { _bestiaryPC2Taint = taint; _bestiaryPC2TaintTarget = m.Character; _bestiaryPC2TaintKilled = false; }
-            string why = taint == null ? "storm_taint_not_attached" : taint.ParticleCap > BestiaryFxStormTaint.MaxParticles || taint.ParticleCap <= 0 ? "storm_taint_particle_cap"
+            string why = !attached ? "storm_taint_not_attached" : !near && !ReferenceEquals(taint, _bestiaryPC2Taint) ? "storm_taint_instance_changed"
+                : taint.ParticleCap > BestiaryFxStormTaint.MaxParticles || taint.ParticleCap <= 0 ? "storm_taint_particle_cap"
                 : lightCount != 0 ? "storm_taint_has_light"
-                : mode == "near" ? (meters > BestiaryFxStormTaint.CullMeters ? "player_not_near" : !taint.Shown ? "storm_taint_hidden_when_near" : null)
+                : near ? (meters > BestiaryFxStormTaint.CullMeters ? "player_not_near" : !taint.Shown ? "storm_taint_hidden_when_near" : null)
                 : (meters <= BestiaryFxStormTaint.CullMeters ? "player_not_far_enough" : taint.Shown ? "storm_taint_drawn_beyond_cull" : null);
+            if (near)
+            {
+                _bestiaryPC2Taint = why == null ? taint : null;
+                _bestiaryPC2TaintMember = why == null ? m : null;
+                _bestiaryPC2TaintKilled = false;
+            }
             return AutotestBool(label, why == null, why, metrics);
         }
 
@@ -537,15 +583,17 @@ namespace BossRush
         }
 
         /// <summary>pc2_swarm_body:&lt;家族&gt;：离主角最近的一只装的是群飞身体（Swarm，BestiaryFxSwarm.Clumps 团、活着）。</summary>
-        private static F3AutotestAssertion BestiaryPC2AssertSwarm(string label, BestiaryRaid raid, string familyId)
+        private F3AutotestAssertion BestiaryPC2AssertSwarm(string label, BestiaryRaid raid, string familyId)
         {
             if (raid == null) return AutotestAssertion(label, "FAIL", "bestiary_raid_not_open", null);
             BestiaryFamily family = null;
             for (int i = 0; i < raid.DevFamilies.Count; i++)
                 if (string.Equals(raid.DevFamilies[i].Id, familyId, StringComparison.Ordinal)) family = raid.DevFamilies[i];
             List<BestiaryMember> found = BestiaryMembers(familyId);
-            BestiaryMember m = found.Count > 0 ? found[0] : null;
+            BestiaryMember m = found.Find(candidate => _priorTrialResidents == null || !_priorTrialResidents.Contains(candidate));
             if (family == null || m == null) return AutotestAssertion(label, "FAIL", family == null ? "family_not_in_raid" : "no_member_of_family", "family=" + familyId);
+            _shownRecord = _activeBestiaryStep;
+            _shownMember = m;
             BestiaryBody body = raid.DevBodyOf(m);
             string metrics = "family=" + familyId + ",data_body=" + family.Body + ",gait=" + family.Gait + ",body=" + (body == null ? "none" : body.Kind + "/" + body.PartCount)
                 + "(want Swarm/" + BestiaryFxSwarm.Clumps + "),alive=" + (body != null && body.Alive);

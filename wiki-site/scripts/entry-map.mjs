@@ -107,6 +107,7 @@ export const ENTRY_TO_PATH = {
   'tips__mode_f_strategy':      'guides/mode-f-strategy.md',
   'tips__mode_g_strategy':      'guides/mode-g-strategy.md',
   'easter__kunkun':             'easter-eggs.md',
+  'easter__crownworm':          'easter-eggs/crownworm.md',
   'system__donor_items':        'donor-items.md',
   'changelog__highlights':      'changelog/index.md',
   'changelog__legacy_archive':  'changelog/legacy-archive.md',

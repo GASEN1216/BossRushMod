@@ -18,6 +18,7 @@ def main():
     if not manifest.is_file():
         raise SystemExit("先运行 python tools/run_runtime_regressions.py --filter SkyIslandInteraction")
     destination = Path(tempfile.mkdtemp(prefix="name-visibility-negative-", dir=ROOT / "Build"))
+    (destination / ".bossrush-fixture-run").write_text(str(destination.resolve()), encoding="utf-8")
     paths = set(json.loads(manifest.read_text(encoding="utf-8")))
     paths.update(("tools/run_runtime_regressions.py", "tools/run_guards.py",
                   "tests/NPCNameTagHotPathTransformGuard.py", "tests/cs_source_util.py"))

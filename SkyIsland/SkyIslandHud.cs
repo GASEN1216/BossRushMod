@@ -347,7 +347,7 @@ namespace BossRush
             cardGroup.blocksRaycasts = false;
             cardGroup.interactable = false;
             Image background = card.AddComponent<Image>();
-            Color cardSurface = BossRushUIColors.Surface;
+            Color cardSurface = BossRushHudColors.Surface;
             cardSurface.a = CardSurfaceAlpha;
             background.color = cardSurface;
             background.raycastTarget = false;
@@ -356,7 +356,7 @@ namespace BossRush
             // 描边必须是独立 Image：图集里烤进 panel_raised 的那圈内描边被 Surface 乘完只剩
             // 2.9/255 的通道差（实算），看不见。而这张卡没有 Backdrop 垫底，直接压在场景上——
             // 暗地形下卡底对背景只有 1.50:1，没有边就等于没有轮廓。
-            BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);
+            BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushHudColors.Stroke);
 
             // 左侧的一条 accent 竖线：只有 3 px，但它把「这是一块有主的信息」说清楚了。
             GameObject bar = ZombieModeUIHelper.CreateRect("AccentBar", card.transform,
@@ -364,7 +364,7 @@ namespace BossRush
                 new Vector2(AccentBarWidth * 0.5f + 4f, 0f), new Vector2(AccentBarWidth, -16f),
                 new Vector2(0.5f, 0.5f));
             Image barImage = bar.AddComponent<Image>();
-            barImage.color = BossRushUIColors.Accent;
+            barImage.color = BossRushHudColors.Accent;
             barImage.raycastTarget = false;
             // 细条档：3px 宽的竖条一律走程序化半径。注入图集后若按旧的两档落进按钮图
             // （32×32 / border 10），Unity 会把 10+10 等比压进 3px 并把中心区归零，
@@ -384,22 +384,22 @@ namespace BossRush
             card.SetActive(false);
 
             // 地名是眉题：12px 强调色、拉开字距；目标是主角：15px 正文色（UE-01，字号梯度见 RegionFont）。
-            regionText = Text("Region", card.transform, RegionFont, BossRushUIColors.Accent,
+            regionText = Text("Region", card.transform, RegionFont, BossRushHudColors.Accent,
                 TextAlignmentOptions.Left);
             regionText.characterSpacing = RegionSpacing;
-            objectiveText = Text("Objective", card.transform, BodyFont, BossRushUIColors.TextPrimary,
+            objectiveText = Text("Objective", card.transform, BodyFont, BossRushHudColors.TextPrimary,
                 TextAlignmentOptions.TopLeft);
             // 进度是另一类信息：靠一道细线和留白分组，不再套一层盒子。
             GameObject rule = ZombieModeUIHelper.CreateSeparator("ChipsRule", card.transform,
-                new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, CardRuleHeight, BossRushUIColors.Divider);
+                new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, CardRuleHeight, BossRushHudColors.Divider);
             chipRule = rule.GetComponent<RectTransform>();
             chipRule.pivot = new Vector2(0f, 1f);
             rule.SetActive(false);
-            chipText = Text("Chips", card.transform, ChipFont, BossRushUIColors.TextSecondary,
+            chipText = Text("Chips", card.transform, ChipFont, BossRushHudColors.TextSecondary,
                 TextAlignmentOptions.Left);
-            extractionText = Text("Extraction", card.transform, TitleFont, BossRushUIColors.SuccessText,
+            extractionText = Text("Extraction", card.transform, TitleFont, BossRushHudColors.SuccessText,
                 TextAlignmentOptions.Left);
-            statusText = Text("Status", card.transform, BodyFont, BossRushUIColors.WarningText,
+            statusText = Text("Status", card.transform, BodyFont, BossRushHudColors.WarningText,
                 TextAlignmentOptions.TopLeft);
             rowTexts[0] = regionText;
             rowTexts[1] = objectiveText;
@@ -431,11 +431,11 @@ namespace BossRush
             // 三行都用 TextPrimary，层级靠字号与字距：游戏是 Linear 色彩空间，TextSecondary 的小字压在云海高光上，
             // 压暗底加到 0.84 也只有 2.9:1，过不了正文 4.5:1（2026-09-14 审核 F-01）。
             bannerOverline = CenteredText("Overline", root.transform, AreaOverlineFont,
-                BossRushUIColors.TextPrimary, BannerOverlineY, BannerOverlineHeight);
+                BossRushHudColors.TextPrimary, BannerOverlineY, BannerOverlineHeight);
             bannerOverline.characterSpacing = AreaOverlineSpacing;
 
             bannerTitle = CenteredText("Title", root.transform, AreaTitleFont,
-                BossRushUIColors.TextPrimary, BannerTitleY, BannerTitleHeight);
+                BossRushHudColors.TextPrimary, BannerTitleY, BannerTitleHeight);
             bannerTitle.characterSpacing = AreaTitleSpacing;
 
             // 细分隔线：大标题下方一道短横，是「区域名」这类仪式感元素的通用写法。
@@ -446,7 +446,7 @@ namespace BossRush
                 new Vector2(0f, -24f), new Vector2(BannerRuleWidth, BannerRuleHeight),
                 new Vector2(0.5f, 0.5f));
             Image ruleImage = rule.AddComponent<Image>();
-            Color ruleColor = BossRushUIColors.WarningText;
+            Color ruleColor = BossRushHudColors.WarningText;
             ruleColor.a = BannerRuleAlpha;
             ruleImage.color = ruleColor;
             ruleImage.raycastTarget = false;
@@ -455,7 +455,7 @@ namespace BossRush
 
             // 落地提示是 15px 小字，按线性色彩空间复算，TextSecondary 压在 0.84 的压暗底上亮云海里只有 2.8:1（审核 F-01），用 TextPrimary。
             bannerHint = CenteredText("Hint", root.transform, BannerHintFont,
-                BossRushUIColors.TextPrimary, BannerHintY, BannerHintHeight);
+                BossRushHudColors.TextPrimary, BannerHintY, BannerHintHeight);
         }
 
         private void BuildCaption()
@@ -475,7 +475,7 @@ namespace BossRush
                 SkyIslandUiArt.GetCaptionScrim(), SkyIslandUiArt.CaptionScrimPeak);
             captionText = ZombieModeUIHelper.CreateText("Text", root.transform, string.Empty, CaptionFont,
                 new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
-                TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
+                TextAlignmentOptions.Center, BossRushHudColors.TextPrimary);
             captionText.raycastTarget = false;
             // 字幕字号固定：长句折行，而不是缩成小字。高度由 StartCaption 实测，封顶两行、再长省略号收尾。
             captionText.enableAutoSizing = false;
@@ -489,7 +489,7 @@ namespace BossRush
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(0f, WarningRuleOffset), new Vector2(120f, WarningRuleHeight), new Vector2(0.5f, 1f));
             Image warningImage = warningRule.AddComponent<Image>();
-            Color warningColor = BossRushUIColors.WarningText;
+            Color warningColor = BossRushHudColors.WarningText;
             warningColor.a = BannerRuleAlpha;
             warningImage.sprite = BossRushInkSkin.GetBrushSprite();
             warningImage.type = Image.Type.Simple;
@@ -500,7 +500,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 压暗底。贴图只存形状，颜色取 <see cref="BossRushUIColors.Backdrop"/>、峰值不透明度由调用方给。
+        /// 压暗底。贴图只存形状，颜色取 <see cref="BossRushHudColors.Backdrop"/>、峰值不透明度由调用方给。
         /// 贴图生成失败时退成同色纯色块并告警：没有柔边难看，但文字总算垫着——
         /// 旧写法直接返回 null，大标题裸压在亮云海上且不报错（CR-2026-09-13-003 点名、2026-09-14 审核 F-25）。
         /// </summary>
@@ -510,7 +510,7 @@ namespace BossRush
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, size, new Vector2(0.5f, 0.5f));
             Image image = shade.AddComponent<Image>();
-            Color color = BossRushUIColors.Backdrop;
+            Color color = BossRushHudColors.Backdrop;
             color.a = peak;
             if (scrim != null)
             {
@@ -798,7 +798,7 @@ namespace BossRush
             int step = Mathf.Clamp(Mathf.RoundToInt(level * ObjectiveFlashSteps), 0, ObjectiveFlashSteps);
             if (step == cardAccentStep) return;
             cardAccentStep = step;
-            cardAccentBar.color = Color.Lerp(BossRushUIColors.Accent, Color.white,
+            cardAccentBar.color = Color.Lerp(BossRushHudColors.Accent, Color.white,
                 ObjectiveFlashLift * step / ObjectiveFlashSteps);
         }
 
@@ -1094,7 +1094,7 @@ namespace BossRush
             if (captionGroup != null) captionGroup.alpha = 0f;
             if (captionRect != null) captionRect.anchoredPosition = new Vector2(0f, CaptionY - CaptionRise);
             if (captionText == null) return;
-            captionText.color = warning ? BossRushUIColors.WarningText : BossRushUIColors.TextPrimary;
+            captionText.color = warning ? BossRushHudColors.WarningText : BossRushHudColors.TextPrimary;
             captionText.text = text;
             // 先量后排：一行就是一行高，两行就给两行，压暗底跟着文字高度走；再长封顶两行、省略号收尾。
             float height = Mathf.Clamp(

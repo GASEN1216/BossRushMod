@@ -11,6 +11,7 @@ ROOT=HERE.parents[2]
 OUTPUT_ROOT=ROOT/'Build'/'runtime-regressions'/'SkyIslandRaidLease'
 OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
 OUT=Path(tempfile.mkdtemp(prefix='run-',dir=OUTPUT_ROOT)).resolve()
+(OUT / ".bossrush-fixture-run").write_text(str(OUT.resolve()), encoding="utf-8")
 session=(ROOT/'SkyIsland/SkyIslandSession.cs').read_text(encoding='utf-8-sig')
 start='        private void DispatchReturnIfReady()'
 end='        private void CancelPendingInitialization()'

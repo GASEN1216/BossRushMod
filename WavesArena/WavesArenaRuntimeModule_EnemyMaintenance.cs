@@ -127,6 +127,8 @@ namespace BossRush
         {
             // 征程从对白起就占用竞技场；工厂在途时尚无可按实例过滤的 Boss。
             if (owner.IsCampaignFinalBossActive || EclipseBloomRuntimeModule.IsEncounterActive) return;
+            // 血猎的首批角色可能还在分帧配装，尚未进入阵营登记表。
+            if (owner.IsModeFActive) return;
 
             try
             {
@@ -292,7 +294,8 @@ namespace BossRush
         {
             ModBehaviour.DevLog("[BossRush] ContinuousClearEnemiesUntilWaveStart: 协程已启动");
 
-            if (!owner.IsCampaignFinalBossActive && !EclipseBloomRuntimeModule.IsEncounterActive) RefreshCharacterCache();
+            if (owner.IsModeFActive) yield break;
+            // 首次刷新与后续轮次都在占场门之后；进入循环前再扫一次会重复同帧工作。
 
             int loopCount = 0;
             const int MAX_SPAWNER_DISABLE_ATTEMPTS = 5;
@@ -300,7 +303,7 @@ namespace BossRush
 
             // Mode G 门控（加法分支）：Mode G run 期间（含 Starting）停止 Legacy 持续清怪，
             // 避免误删 Mode G 首波；查询 no-throw、未运行时条件与当前完全相同。
-            while (!owner.IsActive && owner.IsBossRushArenaActive && !owner.IsModeEActive && !ModBehaviour.IsModeGRunInProgressSafe() && !ModBehaviour.IsModeHRunInProgressSafe() && loopCount < MAX_LOOP_COUNT)
+            while (!owner.IsActive && owner.IsBossRushArenaActive && !owner.IsModeEActive && !owner.IsModeFActive && !ModBehaviour.IsModeGRunInProgressSafe() && !ModBehaviour.IsModeHRunInProgressSafe() && loopCount < MAX_LOOP_COUNT)
             {
                 // 暂停预清场，退出/召唤失败后仍由原协程继续；决战不消耗清场预算。
                 if (owner.IsCampaignFinalBossActive || EclipseBloomRuntimeModule.IsEncounterActive)

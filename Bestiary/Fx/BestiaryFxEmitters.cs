@@ -315,8 +315,13 @@ namespace BossRush
 
         internal static void Play(Vector3 at, BossRushFxBurst spec)
         {
-            try { BossRushFxKit.PlayBurst(at, spec); }
-            catch (Exception e) { Warn("粒子", e); }
+            TryPlayBurst(at, spec);
+        }
+
+        private static ParticleSystem TryPlayBurst(Vector3 at, BossRushFxBurst spec)
+        {
+            try { return BossRushFxKit.PlayBurst(at, spec); }
+            catch (Exception e) { Warn("粒子", e); return null; }
         }
 
         internal static void Warn(string what, Exception e)

@@ -62,9 +62,33 @@ namespace BossRush
             {
                 case "gz_habits":
                 case "gz_families":
-                case "gz_pins": return "BEST_AUTO_GZ_ENTER";
-                case "wh_families": return "BEST_AUTO_OTHER_ENTER";
-                case "p11_lastshift": return "BEST_AUTO_P11_WH_ENTER";
+                case "gz_pins":
+                // 全自动里同图各段合成一趟出击（2026-12-01），这些段的第一步只核「出击还开着」，单独测时借本图的进图步骤。
+                case "p11_gz":
+                case "p8_gz":
+                case "p5_gz": return "BEST_AUTO_GZ_ENTER";
+                case "wh_families":
+                case "p5_wh":
+                case "p8_wh":
+                case "p11_wh":
+                case "p11_lastshift": return "BEST_AUTO_OTHER_ENTER";
+                case "p5_farm":
+                case "p8_farm":
+                case "p11_farm": return "BEST_AUTO_FARM_ENTER";
+                case "p5_jlab":
+                case "p8_jlab":
+                case "p11_jlab": return "BEST_AUTO_JLAB_ENTER";
+                case "p8_ta37":
+                case "p11_ta37": return "BEST_AUTO_TA37_ENTER";
+                case "p8_storm":
+                case "p11_storm":
+                case "p1_ledger": return "BEST_AUTO_STORM_ENTER";
+                case "p11_tidegate": return "BEST_AUTO_P7_TG_ENTER";
+                case "pc2_sky":
+                case "p11_skyisland": return "BEST_AUTO_P7_SI_ENTER";
+                case "fxb1_fx": return "BEST_AUTO_PC3_ENTER";
+                // 官方样本可能已在本轮取得；只有这一项自己知道是否还需要出击。
+                case "official_sample": return "BEST_AUTO_OFFICIAL_MUSHROOM";
                 default: return null;
             }
         }
@@ -73,7 +97,7 @@ namespace BossRush
         private const string BenchLedgerRestoreStep = "BEST_AUTO_P1_LEDGER_RESTORE";
 
         /// <summary>「再演一次」不重跑的动词（含这些片段即跳过）：换图、换语言、发 / 收物品、还原、存档基准、引导跳项与读结论、改岚潮阶段。</summary>
-        private static readonly string[] BenchNoReplay = { "enter_", "return_base", "language", "restore", "reclaim", "give", "guide_", "bestiary_phase", "p10_home", "ledger_" };
+        private static readonly string[] BenchNoReplay = { "enter_", "return_base", "language", "restore", "reclaim", "give", "guide_", "prepare_habit", "bestiary_phase", "p10_home", "ledger_" };
 
         private BestiaryBenchSegment _benchSegment;
         private string _benchEyesStepId;
@@ -198,7 +222,7 @@ namespace BossRush
             if (bench != null) bench.HideForShot(true);
             try { yield return capture; }
             finally { if (bench != null) bench.HideForShot(false); }
-            if (bench == null || index < 0 || ShouldAbort()) yield break;
+            if (bench == null || index < 0 || step.Class != "shot" || ShouldAbort()) yield break;
             yield return AutotestBenchEyes(record, step.Title, step, index);
         }
 
@@ -260,6 +284,8 @@ namespace BossRush
             if (_autotest == null || step == null) yield break;
             var scratch = new F3AutotestStepRecord { Id = step.Id, Title = step.Title, Stage = step.Stage, Location = step.Location, Class = step.Class };
             bool failed = _autotest.StepFailed;
+            F3AutotestStepRecord original = _activeBestiaryStep;
+            _activeBestiaryStep = scratch;
             _autotest.StepFailed = false;
             try
             {
@@ -272,7 +298,12 @@ namespace BossRush
                     if (run != null) yield return run;
                 }
             }
-            finally { _autotest.StepFailed = failed; }
+            finally
+            {
+                _activeBestiaryStep = original;
+                if (ReferenceEquals(_shownRecord, scratch)) _shownRecord = original;
+                _autotest.StepFailed = failed;
+            }
             AutotestLog(step.Id, "replay", scratch.Assertions.Count == 0 ? "ok" : F3AutotestJudges.AggregateResult(scratch.Assertions, 0, false));
         }
 

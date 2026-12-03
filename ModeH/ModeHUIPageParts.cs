@@ -38,28 +38,29 @@ namespace BossRush
             Sprite banner = ModeHPresentationAssetCache.GetBannerSprite();
             if (banner == null) return false;
 
-            Color tone = ResolveResultColor(content.ResultTone);
+            // 这一条的字压在深色插图上，用 HUD 那套亮色；同一个结果在纸面卡片上用 ResolveResultColor
+            Color tone = ResolveHeroResultColor(content.ResultTone);
             float height = result ? ResultHeroHeight : EntryHeroHeight;
             Vector2 size = new Vector2(panelSize.x - HeroInset * 2f, height);
             RectTransform hero = BossRushUIHero.CreateBanner(surface, "ModeH_Hero", banner,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -HeroInset), size,
-                HeroRadius, HeroFocusY, result ? tone : BossRushUIColors.Stroke);
+                HeroRadius, HeroFocusY, result ? tone : BossRushHudColors.Stroke);
             if (hero == null) return false;
 
             float rowY = result ? -10f : 0f;
             TextMeshProUGUI title = CreateHeroText(hero, "ModeH_Title", result ? content.Body : content.Title,
-                result ? ResultFontSize : ModeHUI.TitleFontSize, result ? tone : BossRushUIColors.TextPrimary, size.x - 48f);
+                result ? ResultFontSize : ModeHUI.TitleFontSize, result ? tone : BossRushHudColors.TextPrimary, size.x - 48f);
             RectTransform emblem = BossRushUIHero.CreateEmblem(hero, "ModeH_TitleEmblem",
                 ModeHPresentationAssetCache.GetEmblemSprite(), result ? 56f : 48f);
             BossRushUIHero.PlaceTitleRow(title, emblem, 14f, size.x - 96f, new Vector2(0f, rowY));
             BossRushInkSkin.CreateBrushStroke(
                 hero, "HeroTitleBrush", new Vector2(result ? 340f : 280f, 5f),
                 new Vector2(0f, rowY - (result ? 28f : 24f)),
-                result ? tone : BossRushInkColors.Gold);
+                result ? tone : BossRushUIColors.Accent);
             if (result)
             {
                 TextMeshProUGUI caption = CreateHeroText(hero, "ModeH_TitleCaption", content.Title, 16f,
-                    BossRushUIColors.TextSecondary, size.x - 48f);
+                    BossRushHudColors.TextSecondary, size.x - 48f);
                 caption.rectTransform.anchoredPosition = new Vector2(0f, rowY + 46f);
                 bool victory = content.ResultTone == ModeHResultTone.Victory;
                 RectTransform seal = BossRushInkWidgets.CreateSealBadge(
@@ -135,6 +136,13 @@ namespace BossRush
                 victory ? (Color?)BossRushInkColors.InkWash : null);
             if (!content.Refresh) BossRushUIEntranceAnimation.Play(card, 0f, 0.28f, 12f);
             return topY - ResultCardHeight - 16f;
+        }
+
+        private static Color ResolveHeroResultColor(ModeHResultTone tone)
+        {
+            if (tone == ModeHResultTone.Victory) return BossRushHudColors.SuccessText;
+            if (tone == ModeHResultTone.Defeat) return BossRushHudColors.DangerText;
+            return BossRushHudColors.TextPrimary;
         }
 
         private static Color ResolveResultColor(ModeHResultTone tone)

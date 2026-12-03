@@ -325,7 +325,7 @@ namespace BossRush
             var marker = new GameObject("LastShiftMapMarker");
             marker.transform.SetParent(root, false);
             SimplePointOfInterest poi = marker.AddComponent<SimplePointOfInterest>();
-            poi.Color = BossRushUIColors.WarningText;
+            poi.Color = BossRushHudColors.WarningText;
             poi.ScaleFactor = 1.25f;
             poi.IsArea = false;
             return poi;
@@ -346,17 +346,15 @@ namespace BossRush
             {
                 item = ItemAssetsCollection.InstantiateSync(BandageTypeId);
                 if (item == null) return false;
-                ItemUtilities.SendToPlayer(item, false, false);
+                if (SkyIslandInventoryTransaction.TryDeliver(item, player))
+                {
+                    bandageRaid = raid;
+                    return true;
+                }
             }
-            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 绷带投递通知：" + e.Message); }
-            if (item == null) return false;
-            if (item.InInventory == null && item.PluggedIntoSlot == null)
-            {
-                try { item.Drop(player, true); }
-                catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 绷带落地失败：" + e.Message); return false; }
-            }
-            bandageRaid = raid;
-            return true;
+            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 绷带投递失败：" + e.Message); }
+            SkyIslandInventoryTransaction.DestroyUnowned(item);
+            return false;
         }
 
     }

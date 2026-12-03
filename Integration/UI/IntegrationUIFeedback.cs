@@ -25,14 +25,14 @@ namespace BossRush
 {
     internal static class IntegrationUIFeedback
     {
-        // ---------------- token → 富文本色串（只算一次） ----------------
-        internal static readonly string SuccessHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
-        internal static readonly string WarningHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText);
-        internal static readonly string DangerHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText);
-        internal static readonly string SecondaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
-        internal static readonly string PrimaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextPrimary);
-        internal static readonly string AccentHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.Accent);
-        internal static readonly string LegendaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityLegendary);
+        // ---------------- token → 富文本色串（只算一次）：写在深色面上（官方分解界面、HUD、演出遮罩）的字 ----------------
+        internal static readonly string SuccessHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText);
+        internal static readonly string WarningHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText);
+        internal static readonly string DangerHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText);
+        internal static readonly string SecondaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary);
+        internal static readonly string PrimaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextPrimary);
+        internal static readonly string AccentHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.Accent);
+        internal static readonly string LegendaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityLegendary);
 
         // ---------------- 官方 UI 事件音效 ----------------
         /// <summary>确认 / 成功提交。</summary>
@@ -167,9 +167,9 @@ namespace BossRush
         // ---------------- 分段按钮 / 危险次级按钮（UI 共识第 4、6 节） ----------------
 
         /// <summary>
-        /// 分段按钮（页签、「全部 / 待收集」这类互斥视图）的选中态：选中压一点 Accent 底色 + WarningText 描边 + 粗体，
-        /// 未选中是次级按钮（SurfaceRaised + Stroke）。选中态不置灰；可原地反复调用（切换时只改颜色，不重建）。
-        /// 口径照遗种巢 SpawnSegments；图鉴筛选与 Boss 池页签共用这一份（2026-09-24 UI 共识对照审查 A-18 / A-28）。
+        /// 分段按钮（页签、「全部 / 待收集」这类互斥视图）：只有字，没有底也没有框；选中的加粗、底下一笔朱砂。
+        /// 悬停才浮出一点纸色。选中态不置灰；可原地反复调用（切换时只改颜色，不重建）。
+        /// 图鉴页签与筛选、Boss 池页签、收藏册分册共用这一份。
         /// </summary>
         internal static void StyleSegment(Button button, bool selected)
         {
@@ -177,16 +177,15 @@ namespace BossRush
             {
                 return;
             }
-            BossRushUIKit.StyleSecondaryButton(button);   // 幂等：保证有描边、底色回到次级、标签色按底色复位
-            if (selected)
-            {
-                ZombieModeUIHelper.SetButtonBaseColor(button,
-                    Color.Lerp(BossRushUIColors.SurfaceRaised, BossRushUIColors.Accent, 0.22f));
-            }
-            Color strokeColor = selected
-                ? (BossRushInkTheme.Active ? BossRushInkColors.Gold : BossRushUIColors.WarningText)
-                : (BossRushInkTheme.Active ? new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.30f) : BossRushUIColors.Stroke);
-            SetButtonStrokeColor(button, strokeColor);
+            Color paper = BossRushUIColors.SurfaceSelected;
+            Color rest = new Color(paper.r, paper.g, paper.b, 0f);
+            ZombieModeUIHelper.ApplyButtonColors(button, rest, new Color(paper.r, paper.g, paper.b, 0.62f), rest);
+            ColorBlock colors = button.colors;
+            colors.pressedColor = new Color(paper.r, paper.g, paper.b, 0.85f);
+            colors.selectedColor = rest;   // 点过之后不要一直停在悬停底上
+            button.colors = colors;
+            BossRushButtonFeel.Attach(button);   // 透明底不会自动挂手感
+            SetButtonStrokeColor(button, Color.clear);
             if (BossRushInkTheme.Active)
             {
                 BossRushInkWidgets.SetSegmentUnderline(button, selected, true);
@@ -195,10 +194,7 @@ namespace BossRush
             if (label != null)
             {
                 label.fontStyle = selected ? FontStyles.Bold : FontStyles.Normal;
-                if (BossRushInkTheme.Active)
-                {
-                    label.color = selected ? BossRushInkColors.Paper : BossRushInkColors.PaperDim;
-                }
+                label.color = selected ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
             }
         }
 
@@ -213,7 +209,7 @@ namespace BossRush
                 return;
             }
             BossRushUIKit.StyleSecondaryButton(button);
-            SetButtonStrokeColor(button, BossRushInkTheme.Active ? BossRushInkColors.Cinnabar : BossRushUIColors.DangerText);
+            SetButtonStrokeColor(button, BossRushUIColors.Danger);
             TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
             if (label != null)
             {

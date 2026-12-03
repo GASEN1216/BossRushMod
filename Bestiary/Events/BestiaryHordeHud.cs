@@ -40,7 +40,7 @@ namespace BossRush
                 GameObject panel = ZombieModeUIHelper.CreateRect("Panel", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                     new Vector2(0f, -92f), new Vector2(Width, Height), new Vector2(0.5f, 1f));
                 Image background = panel.AddComponent<Image>();
-                background.color = BossRushUIColors.Surface;
+                background.color = BossRushHudColors.Surface;
                 background.raycastTarget = false;
                 BossRushUI.ApplyFramedPanelSkin(background, 8, BossRushUISkinPart.Card);
                 CanvasGroup group = panel.AddComponent<CanvasGroup>();
@@ -49,14 +49,14 @@ namespace BossRush
 
                 TextMeshProUGUI label = ZombieModeUIHelper.CreateText("Label", panel.transform, string.Empty, 15f,
                     new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(BarWidth, 22f),
-                    TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
+                    TextAlignmentOptions.Center, BossRushHudColors.TextPrimary);
                 BossRushUI.ApplyGameFont(label);
                 label.raycastTarget = false;
 
                 GameObject track = ZombieModeUIHelper.CreateRect("Track", panel.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                     new Vector2(0f, 10f), new Vector2(BarWidth, 6f), new Vector2(0.5f, 0f));
                 Image trackImage = track.AddComponent<Image>();
-                trackImage.color = BossRushUIColors.Stroke;
+                trackImage.color = BossRushHudColors.Stroke;
                 trackImage.raycastTarget = false;
                 GameObject bar = ZombieModeUIHelper.CreateRect("Fill", track.transform, new Vector2(0f, 0f), new Vector2(0f, 1f),
                     Vector2.zero, new Vector2(0f, 0f), new Vector2(0f, 0.5f));

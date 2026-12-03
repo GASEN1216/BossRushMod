@@ -51,13 +51,13 @@ namespace BossRush
         }
 
         // 分类颜色：全走 token（旧版纯红 / 薄荷绿 / 橙三色都不在 token 里）
-        private static readonly Color ColorEnemyBuff = BossRushUIColors.DangerText;
-        private static readonly Color ColorPlayerBoon = BossRushUIColors.SuccessText;
-        private static readonly Color ColorEnvironmentRule = BossRushUIColors.WarningText;
-        private static readonly Color ColorPanel = BossRushUIColors.Surface;
+        private static readonly Color ColorEnemyBuff = BossRushHudColors.DangerText;
+        private static readonly Color ColorPlayerBoon = BossRushHudColors.SuccessText;
+        private static readonly Color ColorEnvironmentRule = BossRushHudColors.WarningText;
+        private static readonly Color ColorPanel = BossRushHudColors.Surface;
         // 行底：Divider 同一系蓝灰降 alpha。叠在 Surface 上，常态比面板亮半档，悬停亮两档，不另起一套灰。
-        private static readonly Color ColorRow = WithAlpha(BossRushUIColors.Divider, 0.08f);
-        private static readonly Color ColorRowHover = WithAlpha(BossRushUIColors.Divider, 0.26f);
+        private static readonly Color ColorRow = WithAlpha(BossRushHudColors.Divider, 0.08f);
+        private static readonly Color ColorRowHover = WithAlpha(BossRushHudColors.Divider, 0.26f);
 
         // 布局常量（1920x1080 参考分辨率下的设计值，由 CanvasScaler 统一缩放）
         private const float PanelWidth = 260f;
@@ -289,7 +289,7 @@ namespace BossRush
                 new Vector2(PanelPadding, -PanelPadding),
                 new Vector2(-PanelPadding * 2f, HeaderHeight),
                 TextAlignmentOptions.MidlineLeft,
-                BossRushUIColors.TextSecondary);
+                BossRushHudColors.TextSecondary);
             // 全大写英文标题拉开字距；中文同样受益（小字号标签挤在一起时更难扫读）。
             header.characterSpacing = 4f;
             header.enableWordWrapping = false;
@@ -306,7 +306,7 @@ namespace BossRush
                 new Vector2(PanelPadding, -PanelPadding),
                 new Vector2(-PanelPadding * 2f, HeaderHeight),
                 TextAlignmentOptions.MidlineRight,
-                BossRushUIColors.TextPrimary);
+                BossRushHudColors.TextPrimary);
             count.enableWordWrapping = false;
 
             // 标题与列表之间一条细分隔线（分隔线档，rect 自动撑到 ≥8 高、看到的是 1–2px）。
@@ -317,7 +317,7 @@ namespace BossRush
                 new Vector2(1f, 1f),
                 new Vector2(0f, -(PanelPadding + HeaderHeight + HeaderGap * 0.5f)),
                 1f,
-                BossRushUIColors.Divider);
+                BossRushHudColors.Divider);
             RectTransform ruleRect = rule.GetComponent<RectTransform>();
             ruleRect.sizeDelta = new Vector2(-PanelPadding * 2f, ruleRect.sizeDelta.y);
         }
@@ -373,7 +373,7 @@ namespace BossRush
                     new Vector2(RowTextLeft, 0f),
                     new Vector2(-(RowTextLeft + CategoryColumnWidth + 6f), 0f),
                     TextAlignmentOptions.MidlineLeft,
-                    BossRushUIColors.TextPrimary);
+                    BossRushHudColors.TextPrimary);
                 nameText.enableWordWrapping = false;
                 nameText.overflowMode = TextOverflowModes.Ellipsis;
 
@@ -448,7 +448,7 @@ namespace BossRush
                 new Vector2(0f, 1f));
             _detailRect = _detailRoot.GetComponent<RectTransform>();
             Image detailImage = _detailRoot.AddComponent<Image>();
-            detailImage.color = BossRushUIColors.Surface;
+            detailImage.color = BossRushHudColors.Surface;
             detailImage.raycastTarget = false;
             BossRushUI.ApplyFramedPanelSkin(detailImage, 10, BossRushUISkinPart.Card);
 
@@ -469,7 +469,7 @@ namespace BossRush
                 new Vector2(DetailPadding, -(DetailPadding - 4f)),
                 new Vector2(-DetailPadding * 2f, DetailTitleHeight),
                 TextAlignmentOptions.MidlineLeft,
-                BossRushUIColors.TextPrimary);
+                BossRushHudColors.TextPrimary);
             _detailTitleText.enableWordWrapping = false;
             _detailTitleText.overflowMode = TextOverflowModes.Ellipsis;
             RectTransform detailBrush = BossRushInkSkin.CreateBrushStroke(
@@ -495,7 +495,7 @@ namespace BossRush
                 new Vector2(DetailPadding, -(DetailPadding - 4f + DetailTitleHeight + 4f)),
                 new Vector2(DetailWidth - DetailPadding * 2f, 24f),
                 TextAlignmentOptions.TopLeft,
-                BossRushUIColors.TextSecondary);
+                BossRushHudColors.TextSecondary);
             _detailBodyText.enableWordWrapping = true;
             _detailBodyText.lineSpacing = 4f;
 
@@ -748,7 +748,7 @@ namespace BossRush
                 case MutatorCategory.EnemyBuff: return ColorEnemyBuff;
                 case MutatorCategory.PlayerBoon: return ColorPlayerBoon;
                 case MutatorCategory.EnvironmentRule: return ColorEnvironmentRule;
-                default: return BossRushUIColors.TextPrimary;
+                default: return BossRushHudColors.TextPrimary;
             }
         }
 

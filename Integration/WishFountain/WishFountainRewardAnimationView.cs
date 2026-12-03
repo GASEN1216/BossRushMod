@@ -226,7 +226,7 @@ namespace BossRush
             BossRushInkSkin.CreateBrushStroke(stageRect, "MarkerBotStroke",
                 new Vector2(24f, 5f), new Vector2(0f, -MarkerHeight * 0.5f - 10f), BossRushInkColors.Cinnabar);
 
-            hintText = CreateRevealLabel("Hint", stageRect, 15f, BossRushUIColors.TextSecondary, new Vector2(0f, -262f), new Vector2(720f, 28f));
+            hintText = CreateRevealLabel("Hint", stageRect, 15f, BossRushHudColors.TextSecondary, new Vector2(0f, -262f), new Vector2(720f, 28f));
             hintText.text = L10n.T("按 Esc 直接揭晓", "Press Esc to reveal now");
 
             BuildSlots();

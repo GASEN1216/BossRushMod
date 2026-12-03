@@ -7,9 +7,9 @@
 //
 // 条件效果（PC3，§4.12 按实际穿戴门控）：
 //   Frame 由 SetBonusRuntimeModule.OnUpdate 每帧调；没穿齐时第一句 O(1) 返回。穿齐时每 0.1 秒看一次条件（不奔跑、站定、挨打后、
-//   涉水、暴风天），条件翻转才换修饰（PercentageMultiply，挂在主角 CharacterItem 上，换物件 / 死亡时先摘）；天空岛的下落减速每帧判
-//   （照浮石粉：BestiaryConsumableRules.ClampFall + 官方 Movement.SetYVelocity）。
-//   受击类两条（仓库区近战击退、末班编组站挨打加速）不另开订阅：受击前缀的 BestiaryWeaponTraits.Apply 转到 OnMainHurt / OnMeleeHit，
+//   涉水、暴风天），条件翻转才换修饰（PercentageMultiply，挂在主角 CharacterItem 上，换物件 / 死亡时先摘）；天空岛的下落减速在实际位移入口判
+//   （浮石粉同款 ClampFall 判据，ECM2.Move 消费本帧速度前执行）。
+//   末班编组站套装监听穿戴者的 Health.OnHurtEvent，卸下即退订。仓库区击退由武器命中队列转给 OnMeleeHit，
 //   击退经 BestiaryWeaponTraits.StartShove（官方 SetForceMoveVelocity），Boss 不吃。
 // ============================================================================
 
@@ -21,6 +21,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [HarmonyLib.HarmonyPatch(typeof(ECM2.CharacterMovement), "Move", new[] { typeof(Vector3), typeof(float) })]
     internal sealed class BestiaryGearSetEffects
     {
         private readonly List<Stat> stats = new List<Stat>(4);
@@ -28,6 +29,8 @@ namespace BossRush
         private readonly List<Stat> condStats = new List<Stat>(2);
         private readonly List<Modifier> condModifiers = new List<Modifier>(2);
         private Item appliedTo;
+        private Health hurtOwner;
+        private static ECM2.CharacterMovement fallOwner;
         private int activeSet = -1;
         private int condMask;
         private float nextPoll, lastMovedAt = float.MaxValue;
@@ -65,6 +68,15 @@ namespace BossRush
             appliedTo = characterItem;
             activeSet = set;
             hitSet = GearSetRegistry.ListensToHits(set) ? set : -1;
+            var player = CharacterMainControl.Main;
+            if (GearSetRegistry.SlowsFall(set) && player != null && ReferenceEquals(player.CharacterItem, appliedTo))
+                fallOwner = player.GetComponent<ECM2.CharacterMovement>();
+            if (biome == GearSetRegistry.LastShiftBiome && CharacterMainControl.Main != null)
+            {
+                hurtOwner = CharacterMainControl.Main.Health;
+                if (hurtOwner != null && hurtOwner.OnHurtEvent != null)
+                    hurtOwner.OnHurtEvent.AddListener(OnMainHurt);
+            }
             WornSet = set;
             WornStats = stats.Count;
             return activeSet;
@@ -89,6 +101,10 @@ namespace BossRush
 
         internal void Clear()
         {
+            if (hurtOwner != null && hurtOwner.OnHurtEvent != null)
+                hurtOwner.OnHurtEvent.RemoveListener(OnMainHurt);
+            hurtOwner = null;
+            fallOwner = null;
             SetConditions(0);
             for (int i = 0; i < stats.Count; i++)
             {
@@ -122,15 +138,6 @@ namespace BossRush
             try
             {
                 Movement movement = main.movementControl;
-                if (GearSetRegistry.SlowsFall(activeSet) && movement != null)
-                {
-                    float clamped;
-                    if (BestiaryConsumableRules.ClampFall(main.IsOnGround, main.Velocity.y, out clamped))
-                    {
-                        movement.SetYVelocity(clamped);
-                        FallClamps++;
-                    }
-                }
                 if (now < nextPoll) return;
                 nextPoll = now + GearSetRegistry.ConditionPollSeconds;
                 bool moving = movement != null && movement.Moving;
@@ -200,12 +207,30 @@ namespace BossRush
             }
         }
 
-        // ---------------- 受击前缀转来的两条（热路径：不分配、不写日志） ----------------
+        // 官方 Movement 在送入 ECM2.Move 前刚加完本帧重力。在这里限制真正用于位移的速度。
+        [HarmonyLib.HarmonyPrefix]
+        private static void ClampWornFall(ECM2.CharacterMovement __instance, ref Vector3 newVelocity)
+        {
+            if (!ReferenceEquals(__instance, fallOwner))
+            {
+                BestiaryConsumableRuntime.ClampPumiceFall(__instance, ref newVelocity);
+                return;
+            }
+            var main = CharacterMainControl.Main;
+            float clamped;
+            if (main == null || main.Health == null || main.Health.IsDead
+                || !BestiaryConsumableRules.ClampFall(__instance.isGrounded, newVelocity.y, out clamped)) return;
+            newVelocity.y = clamped;
+            FallClamps++;
+        }
+
+        // ---------------- 穿戴者实际受击与近战命中 ----------------
 
         /// <summary>主角挨了一下（不是效果伤害）：末班编组站那套记下时间，下一次条件判断时开加速。</summary>
-        internal static void OnMainHurt(float now)
+        private void OnMainHurt(DamageInfo info)
         {
-            if (GearSetRegistry.SetBiome(hitSet) == GearSetRegistry.LastShiftBiome) mainHurtAt = now;
+            if (info.finalDamage > 0f && !info.isFromBuffOrEffect && info.fromCharacter != null
+                && info.fromCharacter != CharacterMainControl.Main) mainHurtAt = Time.time;
         }
 
         /// <summary>主角近战打中（BestiaryWeaponTraits.Frame 里转来，已在受击之后）：仓库区那套把目标往外推，Boss 不吃。</summary>

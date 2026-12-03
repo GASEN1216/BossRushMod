@@ -22,6 +22,8 @@ namespace BossRush
 
         // ========== 孩儿护我系统方法 ==========
         private int childSpawnGeneration;
+        private bool linkedDeathPending;
+        private float nextLinkedDeathAttempt;
         internal ManagedBossSpawnContext ModeGChildSpawnContext;
         private ManagedBossRuntimeHandle managedChildHandle;
         private bool managedChildCommitted;
@@ -310,6 +312,16 @@ namespace BossRush
         /// </summary>
         private void LateUpdate()
         {
+            if (linkedDeathPending)
+            {
+                if (ModeGChildSpawnContext != null && !ModBehaviour.IsManagedOwnerValid(ModeGChildSpawnContext))
+                {
+                    linkedDeathPending = false;
+                    return;
+                }
+                if (Time.time >= nextLinkedDeathAttempt) CompletePendingLinkedDeath();
+                return;
+            }
             // 只在孩儿护我阶段且有有效锁定高度时执行
             if (!isInChildProtection || lockedMinY <= float.MinValue + 1f) return;
             Transform bossRoot = BossTransform;
@@ -497,6 +509,7 @@ namespace BossRush
                 ? wait3s
                 : new WaitForSeconds(DragonKingConfig.ChildProtectionBoltInterval);
 
+            bool previouslyUnreachable = false;
             while (isInChildProtection && bossCharacter != null && bossHealth != null && !bossHealth.IsDead)
             {
                 yield return waitInterval;
@@ -511,6 +524,8 @@ namespace BossRush
                     break;
                 }
 
+                try { RecoverExpeditionDescendant(ref previouslyUnreachable); }
+                catch (Exception e) { ModBehaviour.DevLog("[DragonKing] 护卫龙裔位置恢复失败: " + e.Message); }
                 // 发射单个棱彩弹
                 FireChildProtectionBolt();
             }
@@ -569,8 +584,8 @@ namespace BossRush
         {
             try
             {
-                // Mode E / 鸭王杯 / 宿命回响：龙裔落在龙皇脚下附近（下面的后备方案），不去地图另一头的 BossRush 刷怪点
-                Vector3[] spawnPoints = IsFactionTargetMode() || ModeGChildSpawnContext != null
+                // 出征令与托管对决都在龙皇近处召唤。其它遭遇保留原有场景刷点策略。
+                Vector3[] spawnPoints = ArenaExpeditionState.Current != null || IsFactionTargetMode() || ModeGChildSpawnContext != null
                     ? null : ModBehaviour.Instance?.GetCurrentSceneSpawnPoints();
                 if (spawnPoints != null && spawnPoints.Length > 0)
                 {
@@ -588,13 +603,64 @@ namespace BossRush
             Transform bossRoot = BossTransform;
             if (bossRoot != null)
             {
-                Vector3 ground = preFlyPosition != Vector3.zero
+                Vector3 ground = lockedMinY != float.MinValue
                     ? preFlyPosition
                     : bossRoot.position + Vector3.down * DragonKingConfig.ChildProtectionFlyHeight;
+                // 龙皇可能在冲刺/位移过程中起飞。出征令玩家也在场内，可用其导航区校验起飞点。
+                CharacterMainControl player = CharacterMainControl.Main;
+                if (ModeGChildSpawnContext == null && ArenaExpeditionState.Current != null && player != null)
+                {
+                    Vector3 anchor = player.transform.position;
+                    Vector3 reachable;
+                    if (SpawnPositionHelper.IsReachableAnchor(anchor) &&
+                        !SpawnPositionHelper.TryResolveReachableFrom(ground, anchor, DescendantSpawnSnapRadius,
+                            DescendantSpawnLiftOffset, out reachable))
+                        ground = anchor;
+                }
                 return ResolveDescendantSpawnNear(ground);
             }
 
             return Vector3.zero;
+        }
+
+        // 召唤物不占波次席位，标准波次的定时位置巡检不会扫到它。只在本龙皇的发弹节拍检查。
+        private void RecoverExpeditionDescendant(ref bool previouslyUnreachable)
+        {
+            if (ModeGChildSpawnContext != null || ArenaExpeditionState.Current == null) return;
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null)
+            {
+                previouslyUnreachable = false;
+                return;
+            }
+
+            if (!spawnedDescendant.gameObject.activeInHierarchy &&
+                !SpawnedEnemyActivationHelper.TryRestoreInactiveEnemy(spawnedDescendant)) return;
+
+            Vector3 reachable;
+            Vector3 anchor = player.transform.position;
+            if (!SpawnPositionHelper.IsReachableAnchor(anchor) ||
+                SpawnPositionHelper.TryResolveReachableFrom(spawnedDescendant.transform.position, anchor,
+                    DescendantSpawnSnapRadius, DescendantSpawnLiftOffset, out reachable))
+            {
+                previouslyUnreachable = false;
+                return;
+            }
+
+            // 连续两次不可达才纠位，给正常位移、击退和导航更新留一个节拍。
+            if (!previouslyUnreachable)
+            {
+                previouslyUnreachable = true;
+                return;
+            }
+            Vector3 destination = GetRandomSpawnPoint();
+            if (SpawnPositionHelper.TryResolveReachableFrom(destination, anchor,
+                    DescendantSpawnSnapRadius, DescendantSpawnLiftOffset, out reachable))
+            {
+                spawnedDescendant.SetPosition(reachable);
+                previouslyUnreachable = false;
+                ModBehaviour.DevLog("[DragonKing] 已将失去可达路径的护卫龙裔移回战场");
+            }
         }
 
         private static readonly float[] DescendantSpawnRadii = { 5f, 3.5f, 2.2f };
@@ -765,25 +831,39 @@ namespace BossRush
         private void TriggerLinkedDeath()
         {
             Transform bossRoot = BossTransform;
-            if (bossRoot == null || bossHealth == null) return;
+            if (!isInChildProtection || bossRoot == null || bossHealth == null || bossHealth.IsDead) return;
 
             ModBehaviour.DevLog("[DragonKing] 执行联动死亡");
 
-            // 移除无敌状态
-            bossHealth.SetInvincible(false);
+            // 先认领本次结算。官方 Health.Hurt 在加载中直接返回，留下的请求由 LateUpdate 重试。
             isInChildProtection = false;
+            linkedDeathPending = true;
 
             // 清理飞行平台
             DestroyFlightPlatform();
 
             // 将龙王传送回起飞前的位置（确保掉落物生成在地面）
-            if (preFlyPosition != Vector3.zero)
+            if (lockedMinY != float.MinValue)
             {
                 bossRoot.position = preFlyPosition;
                 ModBehaviour.DevLog($"[DragonKing] 已将龙王传送回起飞前位置: {preFlyPosition}");
             }
 
-            // 设置血量为0触发死亡
+            CompletePendingLinkedDeath();
+        }
+
+        private void CompletePendingLinkedDeath()
+        {
+            if (bossHealth == null || bossHealth.IsDead)
+            {
+                linkedDeathPending = false;
+                return;
+            }
+            nextLinkedDeathAttempt = Time.time + 0.5f;
+            var core = Duckov.Scenes.MultiSceneCore.Instance;
+            if (core != null && core.IsLoading) return;
+
+            bossHealth.SetInvincible(false);
             bossHealth.SetHealth(0f);
 
             // 创建伤害信息触发死亡事件
@@ -794,6 +874,8 @@ namespace BossRush
             DamageInfo deathDamage = new DamageInfo(attributionSource);
             deathDamage.damageValue = 1f;
             bossHealth.Hurt(deathDamage);
+            // 托管对决有独立的淘汰/冻结结算，交给它一次即可。
+            if (ModeGChildSpawnContext != null || bossHealth == null || bossHealth.IsDead) linkedDeathPending = false;
         }
 
         /// <summary>
@@ -801,6 +883,7 @@ namespace BossRush
         /// </summary>
         private void CleanupChildProtection()
         {
+            linkedDeathPending = false;
             childSpawnGeneration++;
             // 取消龙裔遗族死亡事件订阅
             if (spawnedDescendant != null && spawnedDescendant.Health != null)

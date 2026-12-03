@@ -22,13 +22,11 @@ namespace BossRush
     /// </summary>
     public enum PetNestUIPage
     {
-        /// <summary>巢：崽列表、出战席位、命名。</summary>
+        /// <summary>伙伴：头像盒子、立绘、属性卡。</summary>
         Nest = 0,
         /// <summary>孵化：蛋列表、凝蛋。</summary>
         Hatch = 1,
-        /// <summary>天灾远征：派遣、倒计时、翻牌。</summary>
-        Expedition = 2,
-        /// <summary>遗种博物馆：图鉴、纪念碑。</summary>
+        /// <summary>图鉴：遇到过、孵过的血脉。</summary>
         Museum = 3,
     }
 

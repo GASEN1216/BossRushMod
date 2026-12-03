@@ -132,6 +132,15 @@ namespace BossRush
         internal int Crowd, Count = 1;
         /// <summary>蓄力 / 预警期间定住（移速压到 1 − RootSlow）。</summary>
         internal bool Root;
+        /// <summary>
+        /// 打中玩家时拽一下（米，2026-12-02）：正数往施放者那边拽（停在 PullStop 米外），负数往外推。
+        /// 走官方强制移动，期间玩家按键不起作用，所以只许短促的一下（PullSeconds 在 [MinPullSeconds, MaxPullSeconds]）。
+        /// </summary>
+        internal float Pull, PullSeconds;
+        /// <summary>闪现前先隐身几秒（模型沉下、不动不开火），到点再按 Blink 去处现身（2026-12-02）。0 = 当场闪。</summary>
+        internal float Vanish;
+        /// <summary>号令附带的区域半径（米）：号令成功后在目标脚下预警 Warn 秒放一块区域，效果取本招的伤害 / 减速（2026-12-02）。0 = 不放。</summary>
+        internal float Area;
     }
 
     /// <summary>判断 Triggered 要的这一刻的状态（由 BestiaryEcologyAbilities 每秒填）。</summary>
@@ -187,6 +196,12 @@ namespace BossRush
         internal const int MaxCasts = 12, MaxFields = 12, MaxSlows = 16;
         /// <summary>正面减伤 / 护盾挡下一发时，两次闪光之间至少隔几秒。</summary>
         internal const float GuardFlashGap = 0.25f;
+        /// <summary>拽 / 推：一下最多几米、拽到离施放者几米就停、一下持续多久（官方强制移动期间玩家按键无效，所以要短）。</summary>
+        internal const float MaxPull = 4f, PullStop = 1.8f, MinPullSeconds = 0.1f, MaxPullSeconds = 0.4f;
+        /// <summary>光环拽人时，两次之间玩家至少有这么多倍的时间能自己走（Tick ≥ PullSeconds × 它）。</summary>
+        internal const float AuraPullFreeRatio = 4f;
+        /// <summary>闪现前隐身最长几秒。</summary>
+        internal const float MaxVanish = 4f;
 
         // ---------------- 招式表 ----------------
         internal static readonly BestiaryAbility[] Catalog = BuildCatalog();
@@ -334,13 +349,16 @@ namespace BossRush
                 // ---- 末班编组站（Mod 图，档位 2）----
                 new BestiaryAbility { Id = "wrench_knee", NameCN = "扳手砸腿", NameEN = "Wrench to the Knee", Kind = BestiaryAbilityKind.OnHit,
                     Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Slam, Cooldown = 1.5f, Slow = 0.35f, SlowSeconds = 2.5f },
+                // 举旗：叫来的同伴还一起加速冲过来（2026-12-02，和夜班保安的手电区分开）。
                 new BestiaryAbility { Id = "flag_signal", NameCN = "举旗报位", NameEN = "Flag Signal", Kind = BestiaryAbilityKind.Alarm,
-                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Flare, Range = 16f, Cooldown = 20f },
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Flare, Range = 16f, Cooldown = 20f, Speed = 0.3f,
+                    BoostSeconds = 4f },
                 new BestiaryAbility { Id = "boxcar_ambush", NameCN = "车皮里扑出", NameEN = "Boxcar Ambush", Kind = BestiaryAbilityKind.Ambush,
                     Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Dust, Range = 6f, Speed = 0.3f, BoostSeconds = 3f },
+                // 灯灭：先黑下去不见人 1.2 秒，再在你当时的身后亮出来（2026-12-02，和雷光幽灵的当场闪区分开）。
                 new BestiaryAbility { Id = "lamp_out_blink", NameCN = "灯灭一闪", NameEN = "Lights Out", Kind = BestiaryAbilityKind.Blink,
                     Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Ink, Blink = BestiaryBlinkMode.Behind, Range = 12f,
-                    Cooldown = 11f, Radius = 2.5f },
+                    Cooldown = 11f, Radius = 2.5f, Vanish = 1.2f },
                 new BestiaryAbility { Id = "bottle_toss", NameCN = "扔酒瓶", NameEN = "Bottle Toss", Kind = BestiaryAbilityKind.Lob,
                     Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Glass, Then = BestiaryLobThen.Strike, Range = 14f, Cooldown = 5f,
                     Velocity = 12f, Radius = 1.6f, Damage = 0.05f, Buff = BestiaryAbilityBuff.Bleed, BuffChance = 0.2f },
@@ -355,24 +373,30 @@ namespace BossRush
                 new BestiaryAbility { Id = "conch_toss", NameCN = "甩海螺", NameEN = "Conch Toss", Kind = BestiaryAbilityKind.Lob,
                     Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Water, Then = BestiaryLobThen.Strike, Range = 15f, Cooldown = 5f,
                     Velocity = 13f, Radius = 1.5f, Damage = 0.05f, Slow = 0.3f, SlowSeconds = 1.5f },
-                new BestiaryAbility { Id = "drag_hook", NameCN = "捞钩", NameEN = "Drag Hook", Kind = BestiaryAbilityKind.OnHit,
-                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Water, Cooldown = 1.5f, Buff = BestiaryAbilityBuff.Bleed,
-                    BuffChance = 0.4f },
+                // 捞钩：往你脚下甩钩子，钩中把人拽到跟前、可能流血（2026-12-02 名副其实：原先只是打中流血）。
+                //   落点先预警、走开或翻滚躲得开；用落招不用抛物，同图普通家族的招式类别不撞（拾贝鸭是抛物）。
+                new BestiaryAbility { Id = "drag_hook", NameCN = "捞钩", NameEN = "Drag Hook", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Water, Center = BestiaryStrikeCenter.Target, Range = 10f,
+                    Cooldown = 9f, Warn = 0.9f, Radius = 1.4f, Damage = 0.04f, Buff = BestiaryAbilityBuff.Bleed, BuffChance = 0.4f,
+                    Pull = 3.5f, PullSeconds = 0.3f },
                 new BestiaryAbility { Id = "surf_pounce", NameCN = "扑浪", NameEN = "Surf Pounce", Kind = BestiaryAbilityKind.Rush,
                     Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Water, Range = 9f, Cooldown = 8f, Warn = 0.45f, Speed = 0.8f,
-                    BoostSeconds = 1.4f, Damage = 0.07f, Slow = 0.3f, SlowSeconds = 1.5f, Root = true },
+                    BoostSeconds = 1.4f, Damage = 0.07f, Slow = 0.3f, SlowSeconds = 1.5f, Root = true, Pull = -2.5f, PullSeconds = 0.25f },
+                // 渔灯：灯光里每隔一会儿被往灯下扯一把（2026-12-02，原先是和冻尸一样的减速光环）。
                 new BestiaryAbility { Id = "fishlamp_aura", NameCN = "渔灯", NameEN = "Fishing Lamp", Kind = BestiaryAbilityKind.Aura,
-                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Gold, Radius = 3f, Tick = 0.25f, Slow = 0.3f,
-                    SlowSeconds = 0.6f },
+                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Gold, Radius = 4.5f, Tick = 1.5f, Pull = 1.2f,
+                    PullSeconds = 0.2f },
                 new BestiaryAbility { Id = "drown_pool", NameCN = "一滩积水", NameEN = "Drowning Pool", Kind = BestiaryAbilityKind.Field,
                     Trigger = BestiaryAbilityTrigger.Hurt, Style = BestiaryFxStyle.Water, Center = BestiaryStrikeCenter.Self, Cooldown = 12f,
                     Radius = 2.8f, Duration = 7f, Tick = 0.25f, Slow = 0.4f, SlowSeconds = 0.6f },
+                // 潜水：潜下去 3 秒不见人，再从远处冒出来（2026-12-02，原先和极光鸭的闪走一模一样）。
                 new BestiaryAbility { Id = "pearl_dive", NameCN = "潜水", NameEN = "Pearl Dive", Kind = BestiaryAbilityKind.Blink,
                     Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Water, Blink = BestiaryBlinkMode.Away, Range = 10f,
-                    Cooldown = 6f, Radius = 12f },
+                    Cooldown = 8f, Radius = 12f, Vanish = 3f },
+                // 开闸：号令手下的同时在你脚下放水，积水里走不快（2026-12-02，原先只有号令）。
                 new BestiaryAbility { Id = "sluice_call", NameCN = "开闸号令", NameEN = "Open the Sluice", Kind = BestiaryAbilityKind.Command,
-                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Gold, Range = 20f, Cooldown = 15f, Radius = 25f, Speed = 0.4f,
-                    Power = 0.25f, BoostSeconds = 3.5f },
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Water, Range = 20f, Cooldown = 15f, Radius = 25f, Speed = 0.4f,
+                    Power = 0.25f, BoostSeconds = 3.5f, Area = 3.5f, Warn = 1f, Duration = 6f, Tick = 0.25f, Slow = 0.4f, SlowSeconds = 0.6f },
 
                 // ---- 天空岛（Mod 图，档位 5）----
                 new BestiaryAbility { Id = "flock_dive", NameCN = "成群俯冲", NameEN = "Flock Dive", Kind = BestiaryAbilityKind.Rush,
@@ -698,7 +722,17 @@ namespace BossRush
             if (a.Guard != 0f && a.Kind != BestiaryAbilityKind.Guard && a.Kind != BestiaryAbilityKind.Shield) return "只有正面减伤与护盾写 guard: " + id;
             if (a.Linger > 0f && a.Kind != BestiaryAbilityKind.Aura) return "只有光环写 linger: " + id;
             if (a.Root && a.Kind != BestiaryAbilityKind.Rush && a.Kind != BestiaryAbilityKind.Strike) return "只有扑击与落招能蓄力定住: " + id;
-            bool hits = a.Damage > 0f || a.Slow > 0f || a.Buff != BestiaryAbilityBuff.None;
+            if (a.Pull != 0f)
+            {
+                if (a.Kind != BestiaryAbilityKind.Lob && a.Kind != BestiaryAbilityKind.Strike && a.Kind != BestiaryAbilityKind.Rush && a.Kind != BestiaryAbilityKind.Aura)
+                    return "只有抛物、落招、扑击与光环能拽人: " + id;
+                if (Math.Abs(a.Pull) > MaxPull || a.PullSeconds < MinPullSeconds || a.PullSeconds > MaxPullSeconds) return "拽人距离或时长超出范围: " + id;
+                if (a.Kind == BestiaryAbilityKind.Aura && a.Tick < a.PullSeconds * AuraPullFreeRatio) return "光环拽人太密，玩家走不出去: " + id;
+            }
+            else if (a.PullSeconds != 0f) return "拽人时长与距离要一起写: " + id;
+            if (a.Vanish != 0f && (a.Kind != BestiaryAbilityKind.Blink || a.Vanish < 0f || a.Vanish > MaxVanish)) return "只有闪现能先隐身，且不超过上限: " + id;
+            if (a.Area != 0f && a.Kind != BestiaryAbilityKind.Command) return "只有号令写附带区域: " + id;
+            bool hits = a.Damage > 0f || a.Slow > 0f || a.Buff != BestiaryAbilityBuff.None || a.Pull != 0f;
             switch (a.Kind)
             {
                 case BestiaryAbilityKind.OnHit:
@@ -755,8 +789,10 @@ namespace BossRush
                     break;
                 case BestiaryAbilityKind.Command:
                     if (a.Trigger != BestiaryAbilityTrigger.Spotted || !(a.Radius > 0f) || !(a.Range > 0f) || !(a.BoostSeconds > 0f)
-                        || !(a.Speed > 0f || a.Power > 0f) || !(a.Cooldown > a.BoostSeconds) || hits)
-                        return "号令：见人触发、半径、时长、加成、冷却长于时长: " + id;
+                        || !(a.Speed > 0f || a.Power > 0f) || !(a.Cooldown > a.BoostSeconds) || (hits != (a.Area > 0f)))
+                        return "号令：见人触发、半径、时长、加成、冷却长于时长；带效果的必须附带区域: " + id;
+                    if (a.Area > 0f && (!(a.Duration > 0f) || !(a.Tick > 0f) || a.Warn < MinTelegraphTarget || !(a.Cooldown > a.Duration * 0.5f)))
+                        return "号令附带区域要有时长、结算间隔、够长的预警，冷却不能太短: " + id;
                     break;
                 case BestiaryAbilityKind.Flare:
                     if (a.Trigger != BestiaryAbilityTrigger.Spotted || !(a.Velocity > 0f) || !(a.Duration > 0f) || !(a.Radius > 0f)
@@ -784,6 +820,20 @@ namespace BossRush
                     break;
             }
             return null;
+        }
+
+        /// <summary>拽 / 推这一下走多远：pull 为正时往施放者拽、离它 distance 米，拽到 PullStop 为止（已在那以内返回 0）；为负时往外推 −pull 米。</summary>
+        internal static float PullTravel(float pull, float distance)
+        {
+            if (pull < 0f) return Math.Min(-pull, MaxPull);
+            if (!(pull > 0f) || !(distance > PullStop)) return 0f;
+            return Math.Min(Math.Min(pull, MaxPull), distance - PullStop);
+        }
+
+        /// <summary>这一招预警 / 区域的半径：号令附带的区域用 Area（Radius 是叫手下的范围），其余用 Radius。</summary>
+        internal static float CastRadius(BestiaryAbility a)
+        {
+            return a.Kind == BestiaryAbilityKind.Command ? a.Area : a.Radius;
         }
 
         /// <summary>整张招式表：每条合法、id 不重复。合法返回 null。</summary>

@@ -50,6 +50,7 @@ namespace BossRush
             public float bossStatMultiplier = 1f;
             /// <summary>Boss 生命比例，100 保持原值；仅在生成时应用。</summary>
             public int bossHealthPercent = 100;
+            public float bestiaryDensity = BestiaryRules.DefaultSpawnDensity;
 
             /// <summary>每5波额外休息时间（秒），0=不额外休息</summary>
             public float milestoneRestBonusSeconds = 30f;
@@ -160,6 +161,7 @@ namespace BossRush
                             if (json.IndexOf("\"bossHealthPercent\"", StringComparison.OrdinalIgnoreCase) < 0)
                                 loaded.bossHealthPercent = 100;
                             loaded.bossHealthPercent = Mathf.Clamp(loaded.bossHealthPercent, 10, 200);
+                            loaded.bestiaryDensity = BestiaryRules.NormalizeSpawnDensity(loaded.bestiaryDensity);
 
                             config = loaded;
                         }
@@ -379,6 +381,7 @@ namespace BossRush
                     // 恒开的内容总开关不读取历史 false；随机事件保留玩家选择，
                     // 读回来会把玩家永久关在系统外面（UI 已撤，无处改回）。
                     LoadRandomEventsConfigFromModConfig(intLoadMethod, boolLoadMethod);
+                    BestiaryDensityConfig.Load(ModName, floatLoadMethod, ref config.bestiaryDensity);
                     DevLog("[BossRush] 从 ModConfig 加载配置: waveIntervalSeconds=" + loadedWave + ", enableRandomBossLoot=" + loadedLoot + ", useLegacyBossLootProbabilities=" + loadedLegacyLoot + ", useInteractBetweenWaves=" + loadedInteract + ", lootBoxBlocksBullets=" + loadedCover + ", infiniteHellBossesPerWave=" + loadedHell + ", bossStatMultiplier=" + loadedBossStat + ", milestoneRestBonusSeconds=" + loadedMilestone + ", modeDEnemiesPerWave=" + loadedModeD + ", enableDragonDash=" + loadedDragonDash + ", achievementHotkey=" + loadedHotkey + ", useWolfModelForWildHorn=" + loadedWolfModel + ", enableDeathWraithSystem=" + loadedDeathWraith + ", enableMutators=" + loadedMutators + ", mutatorCount=" + loadedMutatorCount);
                 }
                 else
@@ -580,6 +583,7 @@ namespace BossRush
                 if (TryLoadCodexSingleModConfigValue(changedKey, loadMethod)) return true;
                 if (TryLoadAffixForgeSingleModConfigValue(changedKey, loadMethod)) return true;
                 if (TryLoadRandomEventsSingleModConfigValue(changedKey, loadMethod)) return true;
+                return BestiaryDensityConfig.TryLoad(ModName, changedKey, loadMethod, ref config.bestiaryDensity);
             }
             catch (Exception ex)
             {
@@ -871,6 +875,7 @@ namespace BossRush
                 // 暴露给玩家（恒为开启，见 Config/ConfigContentSystemSwitches.cs）。
                 // 频率档这类调参旋钮照常暴露。
                 RegisterRandomEventsModConfigOptions(addSliderMethod, addBoolMethod);
+                BestiaryDensityConfig.Register(ModName, addSliderMethod, config.bestiaryDensity);
                 // ========== 数值滑条类配置 ==========
                 
                 // 波次间休息时间
@@ -1088,6 +1093,8 @@ namespace BossRush
 
             return value;
         }
+
+        internal float GetBestiaryDensity() => config?.bestiaryDensity ?? BestiaryRules.DefaultSpawnDensity;
 
         /// <summary>
         /// 获取每5波额外休息时间（秒）

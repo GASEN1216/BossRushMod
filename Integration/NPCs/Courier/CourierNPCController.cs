@@ -400,6 +400,10 @@ namespace BossRush
                 // 如果已经触发过首次见面，永久跳过（DevMode 和非 DevMode 统一逻辑）
                 if (HasTriggeredFirstMeet) return;
 
+#if BOSSRUSH_DEV
+                // 专用百兽志验收会主动移动观察者；结束后再由玩家走近触发，保留首次见面的存档状态。
+                if (F3GameplayValidationRunner.BestiaryAutotestActive) return;
+#endif
                 // 触发首次见面对话
                 ModBehaviour.DevLog("[CourierNPC] 玩家进入范围，触发首次见面对话");
                 TriggerFirstMeetDialogue().Forget();

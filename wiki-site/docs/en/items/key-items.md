@@ -47,7 +47,7 @@
 ## Relic Egg
 
 - An egg of one Boss bloodline; hatch it at the Relic Nest into a hatchling that fights beside you. Used up on hatching; doesn't stack.
-- **Source**: about **4%** from arena Bosses; condense one at the Relic Nest for **240** souls of that bloodline; a surviving Desperate expedition has a **20%** chance to bring one back.
+- **Source**: about **4%** from arena Bosses; condense one at the Relic Nest for **240** souls of that bloodline; a hatchling sent on a Long haul has a **15%** chance to bring one back.
 
 ## Achievement Medal
 

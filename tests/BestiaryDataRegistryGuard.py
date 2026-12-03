@@ -59,7 +59,7 @@ OFFICIAL_BASES = {
     "EnemyPreset_Zombie": "zombie", "EnemyPreset_Zombie_Snow": "zombie", "EnemyPreset_Zombie_Range": "zombie",
     "EnemyPreset_Zombie_SelfDestruction": "zombie", "EnemyPreset_Zombie_Big": "zombie",
 }
-OUTFIT_SLOTS = {"Helmat", "Armor", "FaceMask", "Headset"}
+OUTFIT_SLOTS = {"Helmat", "Armor", "FaceMask", "Headset", "Backpack"}
 MAX_ALIVE_CAP = 12
 SHARED_BIOME = "all"
 OFFICIAL_MIN_SPAWN = 25
@@ -253,6 +253,13 @@ def main():
     loc = clean_source(read("Localization/BestiaryLocalization.cs"))
     if "LocalizationHelper.InjectLocalization(family.NameKey, L10n.T(family.NameCN, family.NameEN))" not in loc:
         errors.append("BestiaryLocalization 必须按数据表为每个家族的 nameKey 注入中英文")
+    clone_name = "clone.nameKey = storm ? BestiaryLocalization.StormNameKey(family) : family.NameKey;"
+    if clone_name not in actors:
+        errors.append("造怪必须给岚染克隆分配独立名字，本体保留家族名字")
+    flat_loc = " ".join(loc.split())
+    if ("return family.NameKey + BestiaryLedgerRules.StormSuffix;" not in flat_loc
+            or "if (family.Slot != BestiarySlot.Event) LocalizationHelper.InjectLocalization(StormNameKey(family), StormName(family));" not in flat_loc):
+        errors.append("可岚染家族的名字键须使用 _storm 后缀并按当前语言注入")
     if "host.Register(new BestiaryRuntimeModule());" not in clean_source(read("Integration/FieldAdventures/ExplorationRuntimeRegistration.cs")):
         errors.append("BestiaryRuntimeModule 必须在 ExplorationRuntimeRegistration 里注册")
 

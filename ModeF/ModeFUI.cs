@@ -63,10 +63,10 @@ namespace BossRush
         private static Sprite modeFBountyRadarArrowSprite = null;
         // 雷达配色走 token（UI 共识对照审查 B-31）：普通悬赏 DangerText、榜首 WarningText（与状态卡的红竖条、金进度条同色系），
         // 距离底板是 Surface 压到 0.55。
-        private static readonly Color ModeFBountyRadarRegularColor = BossRushUIColors.DangerText;
-        private static readonly Color ModeFBountyRadarLeaderColor = BossRushUIColors.WarningText;
+        private static readonly Color ModeFBountyRadarRegularColor = BossRushHudColors.DangerText;
+        private static readonly Color ModeFBountyRadarLeaderColor = BossRushHudColors.WarningText;
         private static readonly Color ModeFBountyRadarDistancePanelColor = new Color(
-            BossRushUIColors.Surface.r, BossRushUIColors.Surface.g, BossRushUIColors.Surface.b, 0.55f);
+            BossRushHudColors.Surface.r, BossRushHudColors.Surface.g, BossRushHudColors.Surface.b, 0.55f);
 
         private struct ModeFBountyRadarTarget
         {

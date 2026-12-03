@@ -63,7 +63,7 @@ def step(step_id, result, checklist, assertions=(), shots=(), reason=None, cls="
     return {"id": step_id, "title": step_id + " 的标题", "stage": "landing", "location": "PlayerSpawn", "class": cls,
             "language": "ChineseSimplified", "result": result, "reason": reason, "startedUtc": "2026-09-14T10:00:01.0000000Z",
             "durationMs": 1234, "checklist": list(checklist), "actions": ["assert:overflow_none"],
-            "assertions": list(assertions), "shots": list(shots), "notes": []}
+            "assertions": list(assertions), "shots": list(shots), "notes": [], "visualReview": None}
 
 
 def manifest(run_id, started, steps, story="PASS", detail="", environment="PASS", coverage=None):
@@ -150,6 +150,8 @@ def build_fixture(base):
         {"checklist": "2.14.14", "class": "shot", "reason": None, "status": "PASS", "evidence": ["SKY_AUTO_BASE_MODEG_BUTTON"]},
         {"checklist": "2.17.9", "class": "manual", "reason": "手感：跑图节奏只能人工 | 原样保留", "status": "MANUAL", "evidence": []},
     ]
+    cur_steps[4]["visualReview"] = "PENDING"  # 一个断言已失败，画面仍需独立确认。
+    cur_steps[0].pop("visualReview")  # 旧报告没有该可选字段。
     cur = manifest("run_cur", "2026-09-14T10:00:00.0000000Z", cur_steps, story="FAIL",
                    detail="codec_decode_rejected:slot=3\n第二行原样", environment="FAIL:language_not_restored", coverage=coverage)
     later = manifest("run_later", "2026-09-14T11:00:00.0000000Z", [
@@ -234,6 +236,29 @@ def check_manifest_fields(sample):
     return "字段与 RenderManifest 一致（%d 个键）" % len(written)
 
 
+def check_interrupted_journal(base):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("autotest_review", TOOL)
+    reader = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reader)
+    rid = "20261202_232735_696"
+    meta = {"status": "RUNNING", "runId": rid, "mvid": "test-build"}
+    steps = [{"id": "BEST_AUTO_A", "result": "PASS"}]
+    path = base / ("BossRushValidation_" + rid + ".log")
+    contents = ("Run | runId=" + rid + " | UTC=example\nBUILD | mvid=test-build\n"
+                "BEST_AUTO_A | PASS | 50ms | Base | details\n"
+                "BEST_AUTO_B | FAIL | 30ms | Farm | details\n"
+                "BESTIARY_STEP_BEGIN | BEST_AUTO_C\nBEST_AUTO_C | PASS | 0ms | truncated")
+    path.write_text(contents, encoding="utf-8")
+    journal = reader.bestiary_journal(base / rid, meta, steps)
+    expect(journal and journal["completed"] == 2 and journal["outsideCheckpoint"] == {"BEST_AUTO_B": "FAIL"}
+           and journal["pending"] == ["BEST_AUTO_C"], "断点外的终态、正在执行及被截断的末行未区分")
+    expect(reader.bestiary_journal(base / rid, dict(meta, mvid="other-build"), steps) is None,
+           "混用了同名但不同构建的日志")
+    path.write_text(contents.replace("runId=" + rid, "runId=other"), encoding="utf-8")
+    expect(reader.bestiary_journal(base / rid, meta, steps) is None, "混用了别轮日志")
+
+
 def main():
     tmp = Path(tempfile.mkdtemp(prefix="autotest_review_"))
     try:
@@ -242,6 +267,7 @@ def main():
             return 1
         base = tmp / "BossRushTestReports"
         base.mkdir()
+        check_interrupted_journal(base)
         cur_dir, prev_dir, later_dir, cur_manifest = build_fixture(base)
         field_note = check_manifest_fields(cur_manifest)
         review_dir = cur_dir / "review"
@@ -266,6 +292,8 @@ def main():
         rank = {"FAIL": 0, "SKIP": 1, "PASS": 2}
         order = [rank.get(s["result"], 1) for s in data["steps"]]
         expect(order == sorted(order) and data["steps"][0]["result"] == "FAIL", "review.json 步骤顺序不是红在前：%s" % order)
+        expect("## 待目检" in md and any(s.get("visualReview") == "PENDING" and s["result"] == "FAIL" for s in data["steps"]),
+               "待看的截图与同一步的红项要一起保留")
         groups = {g["checklist"]: g for g in data["checklists"]}
         g2 = groups.get("2.14.2", {"tiles": [], "steps": []})
         expect([t["stepId"] for t in g2["tiles"]][:1] == ["SKY_AUTO_LAND_BANNER"], "拼图 2.14.2 组内 FAIL 没排在最前")

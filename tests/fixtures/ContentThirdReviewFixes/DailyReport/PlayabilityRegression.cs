@@ -215,9 +215,31 @@ partial class Program
         BestiaryNews.FlipDay = 4;
         var surge = DailyReportContent.BuildCurrentIssue();
         Check(surge.Headline.Contains("云") && !surge.HeadlineBody.Contains("首领"), "storm surge on the reported day outranks a boss kill");
-        Check(DailyReportContent.BuildCurrentIssue().Headline == surge.Headline, "surge headline is stable across reopen");
+        Check(surge.HeadlineBody.Contains("零号区洞口外"), "surge report includes the map boss clue");
+        var reopened = DailyReportContent.BuildCurrentIssue();
+        Check(reopened.Headline == surge.Headline && reopened.HeadlineBody == surge.HeadlineBody, "surge headline is stable across reopen");
+        L10n.Chinese = false;
+        Check(DailyReportContent.BuildCurrentIssue().HeadlineBody.Contains("outside the Ground Zero cave"), "surge map boss clue is translated");
+        L10n.Chinese = true;
         BestiaryNews.FlipDay = 5;
-        Check(DailyReportContent.BuildCurrentIssue().HeadlineBody.Contains("首领"), "surge flipped today waits for the next issue");
+        var beforeSurge = DailyReportContent.BuildCurrentIssue();
+        Check(beforeSurge.HeadlineBody.Contains("首领") && !beforeSurge.HeadlineBody.Contains("零号区洞口外"), "surge flipped today waits for the next issue");
+        long originalSeed = data.BountySeed;
+        data.BountySeed = 0;
+        string beforePreview = DailyReportCodec.Encode(data);
+        var preview = DailyReportContent.DevBuildHeadlinePreview(6);
+        Check(preview != null && preview.IssueNumber == 6 && preview.Headline.Contains("云")
+            && preview.HeadlineBody.Contains("零号区洞口外"), "same-day preview reads the published flip fact for the next issue");
+        Check(ReferenceEquals(data, DailyReportPersistence.Current) && DailyReportCodec.Encode(data) == beforePreview,
+            "headline preview does not settle the actual issue, freeze a seed, or change any saved field");
+        Check(DailyReportContent.DevBuildHeadlinePreview(7) == null
+            && DailyReportContent.DevBuildHeadlinePreview(4) == null, "preview declines unavailable issues");
+        data.BountySeed = originalSeed;
+        data.DayIndex = 6;
+        var actual = DailyReportContent.BuildCurrentIssue();
+        Check(DailyReportContent.DevBuildHeadlinePreview(6).Headline == actual.Headline && actual.Headline.Contains("云"),
+            "after publication, the same article is selected by the production issue");
+        data.DayIndex = 5;
         BestiaryNews.FlipDay = -1;
         data.Yesterday = new DailyReportStats { Kills = 80 };
         BestiaryNews.TallyToday = 5; BestiaryNews.Lair = 2;

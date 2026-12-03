@@ -96,12 +96,13 @@ namespace BossRush
             // 上下文在打倒之前取（第一次打倒、蓝图录入都是倒下那一刻的事实）；storm 与生产同一个来源（BestiaryMember.Storm）。
             BestiaryDropContext context = BestiaryDrops.ContextFor(family.Id, (int)family.Slot, false, target.Storm);
             int kills0 = BestiaryLedger.Kills(familyId), storm0 = BestiaryLedger.StormKills(familyId);
+            yield return BestiaryFrameActor(record, target.Character, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
             Vector3 at = target.Character.transform.position;
-            var before = new HashSet<int>();
-            foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
-                if (pickup != null) before.Add(pickup.GetInstanceID());
+            HashSet<int> before = BestiaryNearbyDropBaseline();
             if (!HurtAutotestToDeath(target.Character, player)) { AutotestFail(record, label, "kill_failed", null, true); yield break; }
             _autotest.LastKilled++;
+            bool expectedBox = target.LootDeath.WithBox;
             yield return WaitAutotestReal(BestiaryP6DropSettleSeconds);
 
             int kills1 = BestiaryLedger.Kills(familyId), storm1 = BestiaryLedger.StormKills(familyId);
@@ -113,18 +114,10 @@ namespace BossRush
             var observed = new List<BestiaryDrop>();
             var described = new List<string>();
             int crystals = 0;
-            foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
-            {
-                if (pickup == null || before.Contains(pickup.GetInstanceID())) continue;
-                if ((pickup.transform.position - at).sqrMagnitude > BestiaryP6DropRadius * BestiaryP6DropRadius) continue;
-                Item item = pickup.ItemAgent != null ? pickup.ItemAgent.Item : null;
-                if (item == null || !BestiaryItemIds.Contains(item.TypeID)) continue;
-                int count = Math.Max(1, item.StackCount);
-                observed.Add(new BestiaryDrop(item.TypeID, count));
-                described.Add(BestiaryItemIds.Key(item.TypeID) + "x" + count);
-                if (item.TypeID == BestiaryItemIds.StormCrystal) crystals += count;
-            }
-            string problem = !context.StormVariant ? "context_not_storm_variant" : crystals < 1 ? "no_storm_crystal" : BestiaryDropRules.CheckObserved(context, observed);
+            string routeProblem = BestiaryReadMemberDrops(record, before, at, BestiaryP6DropRadius, expectedBox, observed, described);
+            foreach (BestiaryDrop drop in observed)
+                if (drop.TypeId == BestiaryItemIds.StormCrystal) crystals += drop.Count;
+            string problem = routeProblem ?? (!context.StormVariant ? "context_not_storm_variant" : crystals < 1 ? "no_storm_crystal" : BestiaryDropRules.CheckObserved(context, observed));
             string metrics = "family=" + familyId + ",source=" + context.Source + ",storm_variant=" + context.StormVariant + ",after_flip=" + context.AfterFlip
                 + ",crystals=" + crystals + ",observed=" + (described.Count == 0 ? "none" : string.Join("+", described.ToArray()));
             if (problem == null) record.Assertions.Add(AutotestAssertion(label + ":drop", "PASS", null, metrics));
@@ -190,6 +183,8 @@ namespace BossRush
             }
             if (boss == null || boss.Health == null) { record.Assertions.Add(AutotestAssertion(label, "FAIL", "storm_boss_missing", how)); yield break; }
 
+            yield return BestiaryFrameActor(record, boss, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
             int flips0 = module.Surge.Flips;
             bool killed = HurtAutotestToDeath(boss, player);
             record.Notes.Add("storm_boss=" + how + ",killed=" + killed);
@@ -331,7 +326,8 @@ namespace BossRush
                 else if (!ReferenceEquals(c.characterPreset, r.Preset) || r.Preset == null || r.Preset.nameKey != r.NameKey) why = "preset_swapped";
                 else if (r.Preset.isBoss) why = "boss_took_grunt_formula";
                 else if (!BestiaryP6Ratio(r.HealthAfter, r.HealthBefore, r.Buff.HealthFactor * extra)) why = "health_factor";
-                else if (r.GunBefore > 0f && !BestiaryP6Ratio(r.GunAfter, r.GunBefore, r.Buff.DamageFactor)) why = "gun_factor";
+                else if (r.GunBefore > 0f && !BestiaryP6Ratio(r.GunAfter, r.GunBefore,
+                    StormSurgeRules.InsuredMultiplier(r.GunBefore, r.GunBefore * r.Buff.DamageFactor, r.GunPull) / r.GunBefore)) why = "gun_factor";
                 else if (r.MeleeBefore > 0f && !BestiaryP6Ratio(r.MeleeAfter, r.MeleeBefore, r.Buff.DamageFactor)) why = "melee_factor";
                 else if (r.ExpAfter != Math.Max(r.ExpBefore, Mathf.RoundToInt(r.ExpBefore * r.Buff.ExpFactor))) why = "exp_factor";
                 else if (Mathf.Abs(StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth) - r.HealthAfter) > 0.01f * Mathf.Max(1f, r.HealthAfter)) why = "health_overwritten";
@@ -420,16 +416,19 @@ namespace BossRush
             bool meleeOk = Mathf.Abs(melee - StormSurgeRules.StormDamage) <= 0.01f;
             BestiaryAbility affix = StormSurgeRules.AffixAt(m.StormAffix);
             bool affixOk = affix != null && StormSurgeRules.AffixFits(affix, BestiaryAbilityRules.Find(family.Ability));
+            string actualKey = c.characterPreset != null ? c.characterPreset.nameKey : null;
+            bool nameOk = actualKey == BestiaryLocalization.StormNameKey(family)
+                && LocalizationHelper.GetLocalizedText(actualKey) == BestiaryLocalization.StormName(family);
             string metrics = "family=" + familyId + ",slot=" + family.Slot + ",storm=" + m.Storm + ",health=" + health.ToString("F1", CultureInfo.InvariantCulture)
                 + ",table=" + table.ToString("F0", CultureInfo.InvariantCulture) + ",enemy_health_factor=" + factor.ToString("R", CultureInfo.InvariantCulture)
                 + ",factor_applied=" + (healthWithRule && !healthPlain ? "yes" : healthPlain && !healthWithRule ? "no" : "same")
                 + ",gun=" + gun.ToString("F3", CultureInfo.InvariantCulture) + ",melee=" + melee.ToString("F3", CultureInfo.InvariantCulture)
                 + ",insured_floor=" + floor.ToString("F3", CultureInfo.InvariantCulture)
                 + ",pull_per_mul=" + pull.ToString("F2", CultureInfo.InvariantCulture) + ",pull=" + (gun * pull).ToString("F2", CultureInfo.InvariantCulture)
-                + ",affix=" + (affix != null ? affix.Id : "none");
+                + ",affix=" + (affix != null ? affix.Id : "none") + ",name_key=" + actualKey;
             string reason = !m.Storm ? "not_storm" : !(healthWithRule || healthPlain) ? "health_not_table" : !gunOk ? "gun_multiplier_or_insurance"
-                : !meleeOk ? "melee_multiplier" : "affix_missing_or_clashes";
-            return AutotestBool(label, m.Storm && (healthWithRule || healthPlain) && gunOk && meleeOk && affixOk, reason, metrics);
+                : !meleeOk ? "melee_multiplier" : !affixOk ? "affix_missing_or_clashes" : "storm_name_or_localization";
+            return AutotestBool(label, m.Storm && (healthWithRule || healthPlain) && gunOk && meleeOk && affixOk && nameOk, reason, metrics);
         }
 
         /// <summary>

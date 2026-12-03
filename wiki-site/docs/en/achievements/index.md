@@ -78,7 +78,7 @@ War Writ on the Relaxed challenge or a Short / Long March doesn't count for clea
 | Bloodline Collector | Unlock 10 bloodline entries | $200,000 | ★★★ |
 | Every Last One | Unlock 30 bloodline entries | $600,000 | ★★★★ |
 | The Pale Purple One | Hatch a shiny hatchling | $300,000 | ★★★★ |
-| A Name on the Stone (Hidden) | Carve the first name into the memorial | $120,000 | ★★ |
+| Finds Its Way Home | Send a hatchling out on its own and have it come home | $120,000 | ★★ |
 
 ## Codex (Duckov Codex)
 | Achievement | Requirement | Reward | Difficulty |
@@ -99,5 +99,5 @@ Kills in the Black Market Duck Cup do not enter the codex and do not advance thi
 | Completionist | Unlock all achievements | $5,000,000 | ★★★★★ |
 
 ## Statistics
-- Total achievements: 46 (including 3 hidden)
+- Total achievements: 46 (including 2 hidden)
 - Total reward amount: `$20,640,000`

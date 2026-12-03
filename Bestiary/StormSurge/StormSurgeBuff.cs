@@ -6,7 +6,7 @@
 // 只改这只角色自己的角色物品，不换、不改共享的官方 preset，也不改名字键：官方击杀任务按 characterPreset.nameKey 计数
 //   （QuestTask_KillCount.cs:408），加强后照常计数。三处落点（11-30 用 il_refs 核过官方 CreateCharacterAsync 的状态机）：
 //   生命      角色物品 MaxHealth 的 BaseValue（官方写入时已乘难度规则 EnemyHealthFactor）再乘一次，补满。
-//   伤害      GunDamageMultiplier / MeleeDamageMultiplier 两个属性的 BaseValue 再乘一次。
+//   伤害      GunDamageMultiplier / MeleeDamageMultiplier 两个属性的 BaseValue 再乘一次，枪伤新增部分套单次扣扳机保险。
 //   经验      角色物品的 Exp（官方创建时 SetInt("Exp")，主角打倒时 EXPManager.AddExp 读它）重写一次。
 //   每样写完都读回核对，对不上记一次警告。
 // 门：世界已翻转（StormSurgeState 开图快照）+ 正常出击（FieldAdventureSupport.TryGetRaid 的口径）+ 主场景在七张图的白名单里。
@@ -85,8 +85,8 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 门槛公式（StormSurgeRules.GruntBuff）写进这只角色：生命 × 系数 × extra（百兽志本体精英传 2）并补满；两个伤害倍率 × 伤害系数；
-        /// 经验 × 经验系数。输入取这只的 preset（难度系数之前的数）；近战怪（手上没枪）的强度按近战倍率。返回是否写成并读回一致。
+        /// 门槛公式（StormSurgeRules.GruntBuff）写进这只角色：生命 × 系数 × extra（百兽志本体精英传 2）并补满，
+        /// 枪伤新增部分套单次扣扳机保险，近战伤害与经验照门槛公式。近战怪（手上没枪）的强度按近战倍率。
         /// </summary>
         internal static bool TryBuffGrunt(CharacterMainControl c, float extra)
         {
@@ -96,13 +96,24 @@ namespace BossRush
             bool melee = !HasGun(c);
             float strengthMul = melee ? (preset.setMeleeDamageMultiplier ? preset.meleeDamageMultiplier : 1f) : preset.damageMultiplier;
             StormGruntBuff b = StormSurgeRules.GruntBuff(preset.health, strengthMul, StormSurgeTuning.LifeFactor);
+            float gunPull = 0f, gunFactor = b.DamageFactor;
+            if (!melee && b.DamageFactor > 1f)
+            {
+                float original = BaseValueOf(c, StatGun);
+                if (original > 0f)
+                {
+                    gunPull = PullPerMultiplier(c);
+                    float target = StormSurgeRules.InsuredMultiplier(original, original * b.DamageFactor, gunPull);
+                    gunFactor = target / original;
+                }
+            }
 #if BOSSRUSH_DEV
-            DevBuffRecord record = DevBegin(c, preset, item, b, extra);
+            DevBuffRecord record = DevBegin(c, preset, item, b, extra, gunPull);
 #endif
             bool ok = ScaleHealth(c, item, b.HealthFactor * (extra > 0f ? extra : 1f));
             if (b.DamageFactor != 1f)
             {
-                ok &= ScaleStat(item, GunHash, b.DamageFactor);
+                ok &= ScaleStat(item, GunHash, gunFactor);
                 ok &= ScaleStat(item, MeleeHash, b.DamageFactor);
             }
             ok &= ScaleExp(item, b.ExpFactor);
@@ -268,7 +279,7 @@ namespace BossRush
             internal CharacterRandomPreset Preset;
             internal string NameKey;
             internal StormGruntBuff Buff;
-            internal float Extra;
+            internal float Extra, GunPull;
             internal float HealthBefore, HealthAfter, GunBefore, GunAfter, MeleeBefore, MeleeAfter;
             internal int ExpBefore, ExpAfter;
             internal bool Ok;
@@ -278,11 +289,11 @@ namespace BossRush
         internal const int DevRecordCap = 256;
         internal static readonly System.Collections.Generic.List<DevBuffRecord> DevRecords = new System.Collections.Generic.List<DevBuffRecord>(DevRecordCap);
 
-        private static DevBuffRecord DevBegin(CharacterMainControl c, CharacterRandomPreset preset, Item item, StormGruntBuff b, float extra)
+        private static DevBuffRecord DevBegin(CharacterMainControl c, CharacterRandomPreset preset, Item item, StormGruntBuff b, float extra, float gunPull)
         {
             var r = new DevBuffRecord
             {
-                Character = c, Preset = preset, NameKey = preset.nameKey, Buff = b, Extra = extra,
+                Character = c, Preset = preset, NameKey = preset.nameKey, Buff = b, Extra = extra, GunPull = gunPull,
                 HealthBefore = StatBase(item, HealthHash), GunBefore = StatBase(item, GunHash), MeleeBefore = StatBase(item, MeleeHash),
                 ExpBefore = item.GetInt(ExpKey, 0),
             };

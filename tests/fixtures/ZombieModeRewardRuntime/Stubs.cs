@@ -157,7 +157,8 @@ namespace BossRush
     }
     internal sealed class ZombieModeRunState
     {
-        internal int RunId, CurrentWave, PurificationPoints;
+        internal int RunId, CurrentWave, PurificationPoints, GuaranteedMerchantPurchaseMinQuality;
+        internal bool GuaranteedMerchantPurchasePending;
         internal int LifecyclePhase;
         internal readonly List<ZombieModeTemporaryNpc> TemporaryNpcs = new List<ZombieModeTemporaryNpc>();
         internal readonly List<ZombieModeTemporaryRealNpcRecord> TemporaryRealNpcs = new List<ZombieModeTemporaryRealNpcRecord>();
@@ -165,7 +166,7 @@ namespace BossRush
     }
     internal static class ZombieModeNpcCatalog
     {
-        internal sealed class MerchantStockEntry { internal int BasePrice, TypeId; internal string GrantTag, DisplayKey; }
+        internal sealed class MerchantStockEntry { internal int BasePrice, TypeId, GrantMinQuality, GrantMaxQuality; internal string GrantTag, DisplayKey; }
         internal sealed class NurseServiceEntry { internal int BasePrice; internal string ServiceKey; }
         internal static MerchantStockEntry[] NormalWaveStock, BossNodeStock;
         internal static NurseServiceEntry[] NurseServices;
@@ -185,8 +186,12 @@ namespace BossRush
         private bool ApplyZombieModeNurseServiceEffect(int id) { return NurseEffect(id); }
         private bool IsZombieModeMerchantBulletStock(ZombieModeNpcCatalog.MerchantStockEntry entry) { return false; }
         private bool TryGiveZombieModeMerchantAmmoForEquippedWeapon(ZombieModeNpcCatalog.MerchantStockEntry entry) { throw new InvalidOperationException("Unexpected ammo branch"); }
-        private bool TryPurchaseZombieModeGuaranteedMerchantStockFromPool(ZombieModeNpcCatalog.MerchantStockEntry entry) { throw new InvalidOperationException("Unexpected guarantee branch"); }
-        private bool TryGiveRandomZombieModeMerchantItemFromModeEPool(ZombieModeNpcCatalog.MerchantStockEntry entry) { throw new InvalidOperationException("Unexpected pool branch"); }
+        internal int AvailableQuality;
+        private int[] GetZombieModeMerchantModeECategoryPoolIds(ZombieModeNpcCatalog.MerchantStockEntry entry) { return new[] { AvailableQuality }; }
+        private int PickZombieModeStrictQualityCandidate(int[] pool, int min, int max) { return min <= pool[0] && pool[0] <= max ? pool[0] : -1; }
+        private string[] GetZombieModeMerchantGrantTagAliases(string tag) { return new[] { tag }; }
+        private int FindRandomItemTypeByTags(string[] tags, int min, int max) { return -1; }
+        private bool TryGiveRandomZombieModeMerchantItemFromModeEPool(ZombieModeNpcCatalog.MerchantStockEntry entry) { return TryGiveZombieModeItemToPlayerOrDrop(AvailableQuality); }
         private void RegisterZombieModeRunOnlyObject(int id,ZombieModeRunOnlyObjectKind kind,GameObject obj,UnityEngine.Object target,Action cleanup) { Cleanups.Add(cleanup); }
         private void RemoveZombieModeRunOnlyObjectRecord(GameObject target)
         {

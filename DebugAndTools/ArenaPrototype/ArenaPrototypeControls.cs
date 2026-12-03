@@ -11,7 +11,7 @@ namespace BossRush
         {
             GameObject panel = new GameObject("ArenaPrototypeControls", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(parent, false);
-            panel.GetComponent<Image>().color = BossRushUIColors.SurfaceRaised;
+            panel.GetComponent<Image>().color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(panel.GetComponent<Image>(), 10);
             VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
@@ -22,7 +22,7 @@ namespace BossRush
             Label(panel.transform, L10n.T("自建场景实验 · 石砌遗迹", "Custom Arena · Stone Ruins"), 24, 34);
             Label(panel.transform, L10n.T("30 米场地；仅空闲时进入。金环出生，红环刷敌，走入蓝环返回。测试敌人无掉落。",
                 "30 m arena; enter while idle. Gold: spawn; red: enemy; blue: return. Test enemies have no loot."), 17, 52);
-            Button(panel.transform, L10n.T("从基地出发 · 100 米石堡前哨", "Depart base · 100 m Stone Outpost"), BossRushUIColors.Success, delegate
+            Button(panel.transform, L10n.T("从基地出发 · 100 米石堡前哨", "Depart base · 100 m Stone Outpost"), BossRushHudColors.Success, delegate
             {
                 string reason;
                 if (!ArenaPrototypeSession.CanEnter(host, out reason)) { report(reason, true); return; }
@@ -33,21 +33,21 @@ namespace BossRush
             row.transform.SetParent(panel.transform, false);
             row.GetComponent<HorizontalLayoutGroup>().spacing = 10;
             row.AddComponent<LayoutElement>().preferredHeight = 44;
-            Button(row.transform, L10n.T("进入自建场地", "Enter arena"), BossRushUIColors.Success, delegate
+            Button(row.transform, L10n.T("进入自建场地", "Enter arena"), BossRushHudColors.Success, delegate
             {
                 string reason;
                 if (!ArenaPrototypeSession.CanEnter(host, out reason)) { report(reason, true); return; }
                 closeMenu();
                 ArenaPrototypeSession.Enter(host, report);
             });
-            Button(row.transform, L10n.T("生成测试敌人", "Spawn test enemy"), BossRushUIColors.Warning, delegate
+            Button(row.transform, L10n.T("生成测试敌人", "Spawn test enemy"), BossRushHudColors.Warning, delegate
             {
                 ArenaPrototypeSession session = host.GetComponent<ArenaPrototypeSession>();
                 if (session == null) { report(L10n.T("请先进入自建场地", "Enter the arena first"), true); return; }
                 closeMenu();
                 session.SpawnEnemy();
             });
-            Button(row.transform, L10n.T("退出并回收场地", "Return and clean up"), BossRushUIColors.Danger, delegate
+            Button(row.transform, L10n.T("退出并回收场地", "Return and clean up"), BossRushHudColors.Danger, delegate
             {
                 ArenaPrototypeSession session = host.GetComponent<ArenaPrototypeSession>();
                 if (session == null) { report(L10n.T("当前没有试验场", "No active arena"), false); return; }
@@ -95,7 +95,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(text);
             text.text = value;
             text.fontSize = size;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.raycastTarget = false;
             child.GetComponent<LayoutElement>().preferredHeight = height;
             return text;

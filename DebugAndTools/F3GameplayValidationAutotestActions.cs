@@ -105,6 +105,15 @@ namespace BossRush
             _autotest.Records.Add(record);
             Stopwatch sw = Stopwatch.StartNew();
             AutotestLog(step.Id, "begin", null);
+            if (_autotest.IncludeBestiarySnapshot)
+            {
+                if (record.Id != "BEST_AUTO_P11_MOUNT_WATCH") BestiaryP11ReleaseMount();
+                _activeBestiaryStep = record;
+                WriteRaw("BESTIARY_STEP_BEGIN | " + step.Id);
+                _watchBestiaryEffects = step.Actions.Contains("prepare_habit") || step.Actions.Exists(a => a.StartsWith("ability:", StringComparison.Ordinal) || a.StartsWith("pc2_windscar_ability:", StringComparison.Ordinal));
+                BestiaryTestGuide guide = BestiaryTestGuide.Find(_host);
+                if (guide != null) guide.SetAutoStep(step.Id, step.Title);
+            }
             string skip = AutotestStepSkipReason(stage);
             if (skip != null)
             {
@@ -143,13 +152,17 @@ namespace BossRush
                 }
                 finally
                 {
+                    if (_autotest.IncludeBestiarySnapshot) EndBestiaryTrial();
                     try { stack.Dispose(); }
                     catch (Exception e) { record.Notes.Add("dispose_threw:" + e.GetType().Name); }
                 }
                 AutotestCheckFooting(record);
                 int written = 0;
                 foreach (F3AutotestShot shot in record.Shots) if (!string.IsNullOrEmpty(shot.File)) written++;
-                if (error == null && ShouldAbort() && record.Assertions.Count == 0 && written == 0)
+                bool interrupted = ShouldAbort();
+                if (_autotest.IncludeBestiarySnapshot && error == null && interrupted)
+                    record.Assertions.Add(AutotestAssertion("step_interrupted", "SKIP", DescribeAbortReason(), null));
+                if (error == null && interrupted && record.Assertions.Count == 0 && written == 0)
                 {
                     record.Result = "SKIP";
                     record.Reason = DescribeAbortReason();
@@ -158,7 +171,8 @@ namespace BossRush
                 {
                     record.Result = F3AutotestJudges.AggregateResult(record.Assertions, written, error != null);
                     record.Reason = error ?? FirstAutotestProblem(record);
-                    ApplyBestiaryFxAReviewResult(record, written);
+                    if (_autotest.IncludeBestiarySnapshot)
+                        F3AutotestJudges.CompleteBestiaryEvidence(record, written);
                 }
                 // 步骤之间不留模态：剧情面板与官方对话把时间压到 0，下一步的交互读条会永远走不完。
                 CloseAutotestPanels();
@@ -166,6 +180,11 @@ namespace BossRush
             record.DurationMs = sw.ElapsedMilliseconds;
             Record(step.Id, record.Result, record.DurationMs, AutotestRecordMetrics(record), record.Reason ?? string.Empty);
             AutotestLog(step.Id, "end", record.Result);
+            if (_autotest.IncludeBestiarySnapshot && Time.realtimeSinceStartup >= _nextBestiaryCheckpoint)
+            {
+                _nextBestiaryCheckpoint = Time.realtimeSinceStartup + 20f;
+                WriteAutotestReport();
+            }
         }
 
         private IEnumerator RunAutotestActions(F3AutotestStepRecord record, F3AutotestStep step)
@@ -181,6 +200,7 @@ namespace BossRush
                     else record.Notes.Add("skipped_after_failure:" + action);
                     continue;
                 }
+                if (_autotest.IncludeBestiarySnapshot && _autotest.SnapshotPersisted && !BestiaryUseOverhead(record)) yield break;
                 if (verb == "assert")
                 {
                     record.Assertions.Add(EvaluateAutotestAssert(args));
@@ -188,6 +208,30 @@ namespace BossRush
                 }
                 if (verb == "shot")
                 {
+                    if (record.Id == "BEST_AUTO_P8_SWARM")
+                    {
+                        yield return BestiaryFrameSwarmPhoto(record);
+                        if (_autotest.StepFailed || ShouldAbort()) continue;
+                    }
+                    if (_autotest.IncludeBestiarySnapshot && BestiaryNeedsMechanicPhoto(record))
+                    {
+                        yield return BestiaryFrameMechanicPhoto(record);
+                        if (_autotest.StepFailed || ShouldAbort()) continue;
+                    }
+                    if (_autotest.IncludeBestiarySnapshot && (record.Id.StartsWith("BEST_AUTO_FAM_", StringComparison.Ordinal)
+                        || record.Id.StartsWith("BEST_AUTO_P11_MIMIC_", StringComparison.Ordinal)
+                        || record.Id == "BEST_AUTO_P11_MOUNT" || record.Id == "BEST_AUTO_P11_MOUNT_DROP"))
+                    {
+                        if (record.Id == "BEST_AUTO_FAM_TA_AURORA_DUCK") yield return BestiaryFrameAuroraShot(record, action);
+                        else yield return BestiaryFrameForShot(record, action);
+                        if (_autotest.StepFailed || ShouldAbort()) continue;
+                        if (record.Id == "BEST_AUTO_P11_MOUNT")
+                        {
+                            string mountProblem = BestiaryP11MountBreak(_bestiaryMountRider, _bestiaryMountSteed);
+                            if (mountProblem != null || !ReferenceEquals(_shownMember, _bestiaryMountRider))
+                            { AutotestFail(record, "shot", mountProblem ?? "wrong_tracked_rider", action, true); continue; }
+                        }
+                    }
                     yield return AutotestShotOrEyes(record, step, i, CaptureAutotestShot(record, Arg(args, 0), Arg(args, 1), Arg(args, 2),
                         AutotestProbeArgs(step, i, "contrast_min"), AutotestProbeArgs(step, i, "visible_min")));
                     continue;
@@ -205,22 +249,12 @@ namespace BossRush
                 }
                 IEnumerator run = RunAutotestVerb(record, verb, args);
                 if (run != null) yield return run;
+                if (verb == "fxa_fx" && !_autotest.StepFailed && BestiaryFxAHasSequence(step, i))
+                {
+                    yield return BestiaryFxACapturePhases(record, step, i, Arg(args, 0));
+                    i += 5;
+                }
             }
-        }
-
-        /// <summary>这一张截图之后、下一张截图之前的断言里，<paramref name="assertName"/> 要取样的路径 / 目标：截图时只取这些，免得逐字逐像素分析整屏。</summary>
-        private static List<string> AutotestProbeArgs(F3AutotestStep step, int shotIndex, string assertName)
-        {
-            var result = new List<string>();
-            for (int i = shotIndex + 1; i < step.Actions.Count; i++)
-            {
-                string verb = F3AutotestJudges.VerbOf(step.Actions[i]);
-                if (verb == "shot" || verb == "burst") break;
-                if (verb != "assert") continue;
-                string[] args = F3AutotestJudges.ArgsOf(step.Actions[i]);
-                if (args.Length >= 2 && args[0] == assertName && !result.Contains(args[1])) result.Add(args[1]);
-            }
-            return result;
         }
 
         private IEnumerator RunAutotestVerb(F3AutotestStepRecord record, string verb, string[] args)
@@ -1076,32 +1110,6 @@ namespace BossRush
             return labels.Count == 0 ? "none" : string.Join(" / ", labels.ToArray());
         }
 
-        private static string AutotestPanelBody()
-        {
-            GameObject root = AutotestPanelRoot();
-            if (root == null) return null;
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(false))
-            {
-                if (t.name != "Body") continue;
-                TextMeshProUGUI text = t.GetComponentInChildren<TextMeshProUGUI>(false);
-                if (text != null) return AutotestPlainText(text.text);
-            }
-            return null;
-        }
-
-        private static string[] AutotestAlternatives(string value)
-        {
-            return string.IsNullOrEmpty(value) ? new string[0] : value.Split('|');
-        }
-
-        private static bool AutotestContainsAny(string text, string[] alternatives)
-        {
-            if (text == null) return false;
-            foreach (string alternative in alternatives)
-                if (!string.IsNullOrEmpty(alternative) && text.IndexOf(alternative, StringComparison.Ordinal) >= 0) return true;
-            return false;
-        }
-
         private static string AutotestShort(string value, int max)
         {
             if (value == null) return "null";
@@ -1167,31 +1175,6 @@ namespace BossRush
         {
             record.Assertions.Add(AutotestAssertion(name, "FAIL", reason, metrics));
             if (critical) _autotest.StepFailed = true;
-        }
-
-        private static string FirstAutotestProblem(F3AutotestStepRecord record)
-        {
-            foreach (F3AutotestAssertion assertion in record.Assertions)
-                if (assertion.Result == "FAIL") return assertion.Name + ":" + assertion.Reason;
-            if (record.Result == "SKIP")
-                foreach (F3AutotestAssertion assertion in record.Assertions)
-                    if (assertion.Result == "SKIP") return assertion.Name + ":" + assertion.Reason;
-            return null;
-        }
-
-        private static string AutotestRecordMetrics(F3AutotestStepRecord record)
-        {
-            int pass = 0, fail = 0, skip = 0;
-            foreach (F3AutotestAssertion assertion in record.Assertions)
-            {
-                if (assertion.Result == "PASS") pass++;
-                else if (assertion.Result == "FAIL") fail++;
-                else skip++;
-            }
-            var files = new List<string>();
-            foreach (F3AutotestShot shot in record.Shots) if (!string.IsNullOrEmpty(shot.File)) files.Add(shot.File);
-            return "stage=" + record.Stage + ",checklist=" + string.Join("+", record.Checklist.ToArray()) + ",asserts=" + pass + "/" + fail + "/" + skip
-                + ",shots=" + (files.Count == 0 ? "none" : string.Join("+", files.ToArray()));
         }
 
         #endregion

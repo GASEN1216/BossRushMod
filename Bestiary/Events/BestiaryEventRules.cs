@@ -133,6 +133,22 @@ namespace BossRush
             return n > 0 ? n : 0;
         }
 
+        /// <summary>仅官方死亡路径留下的结算计入进度，即使这只没领到尸体箱。回收和纯销毁没有结算。</summary>
+        internal static int HordeKillsAfterExit(int killed, BestiaryLootDeath death)
+        {
+            return death.Settled ? killed + 1 : killed;
+        }
+
+        /// <summary>试算一个常规成员离场后是否真能放下下一只兽潮怪。两个上限必须同时有空位。</summary>
+        internal static bool OpensHordeSlot(BestiaryCensus census, int aliveCap, bool awake)
+        {
+            if (census.Alive <= 0 || (awake && census.Active <= 0) || BestiaryRules.RoomOf(aliveCap, census) > 0)
+                return false;
+            census.Alive--;
+            if (awake) census.Active--;
+            return BestiaryRules.CanSpawnFollower(aliveCap, census, false) == BestiarySpawnBlock.None;
+        }
+
         internal static bool HordeDone(int killed, int total) { return killed >= total; }
 
         internal static bool ReuseHordeAnchor(bool sameScene, float distanceSquared)

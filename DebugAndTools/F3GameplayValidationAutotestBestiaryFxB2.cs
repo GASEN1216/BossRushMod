@@ -159,7 +159,9 @@ namespace BossRush
             BestiaryFxB2OwnForWrite();
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null) { AutotestFail(record, label, "no_player", null, true); return; }
-            Vector3 forward = BestiaryFxB2Forward(player);
+            Vector3 forward, at;
+            if (!BestiaryTryFxStage(record, player, BestiaryFxB2Ahead, out forward, out at))
+            { AutotestFail(record, label, "no_clear_fx_ground", id, true); return; }
             Vector3 feet = player.transform.position;
             var systems = new HashSet<int>();
             foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
@@ -167,7 +169,7 @@ namespace BossRush
             var lights = new HashSet<int>();
             foreach (Light light in UnityEngine.Object.FindObjectsOfType<Light>())
                 if (light != null) lights.Add(light.GetInstanceID());
-            string why = BestiaryFxB2Fire(id, variant, feet, forward);
+            string why = BestiaryFxB2Fire(id, variant, feet, forward, at);
             if (why != null) { AutotestFail(record, label, why, key, true); return; }
             var shot = new BestiaryFxB2Shot();
             foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>())
@@ -183,9 +185,8 @@ namespace BossRush
         }
 
         /// <summary>按特效 id 调特效库的入口（与玩法里的调用同一个函数）；不认得返回原因。</summary>
-        private static string BestiaryFxB2Fire(string id, string variant, Vector3 feet, Vector3 forward)
+        private static string BestiaryFxB2Fire(string id, string variant, Vector3 feet, Vector3 forward, Vector3 at)
         {
-            Vector3 at = feet + forward * BestiaryFxB2Ahead;
             if (id.StartsWith("lair_", StringComparison.Ordinal) && id != "lair_presence")
             {
                 BestiaryLairBeat beat;

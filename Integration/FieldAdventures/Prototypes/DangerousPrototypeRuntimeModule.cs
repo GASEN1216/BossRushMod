@@ -642,7 +642,7 @@ namespace BossRush
                 LocalizationHelper.InjectLocalization(key, L10n.T("叮当的试验台", "Dingdang's prototype bench"));
                 bench.SetActive(false);
                 var marker = bench.AddComponent<SimplePointOfInterest>();
-                marker.Color = BossRushUIColors.WarningText;
+                marker.Color = BossRushHudColors.WarningText;
                 marker.ScaleFactor = 1.25f;
                 marker.IsArea = false;
                 bench.SetActive(true);

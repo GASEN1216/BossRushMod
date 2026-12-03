@@ -55,6 +55,17 @@ internal static class Program
         Assert(module.Give("9mm", 120, 5, 6) && Table.Sent.Count == 1 && Table.Sent[0].TypeID == 2,
             "A band above every quality of the caliber falls back to the nearest (highest) quality, not the lowest");
 
+        Seed();
+        CharacterMainControl.Main = null;
+        Assert(!module.Give("9mm", 20, 1, 2) && Table.Sent.Count == 0, "Missing in-raid delivery cannot spend the purchase");
+        CharacterMainControl.Main = new CharacterMainControl();
+
+        Seed();
+        SkyIslandInventoryTransaction.FailAfter = 1;
+        Assert(module.Give("Rocket", 4, 1, 2) && Table.Sent.Count == 1,
+            "Failure to top up a heavy round keeps the first delivery settled");
+        SkyIslandInventoryTransaction.FailAfter = int.MaxValue;
+
         // 商人保底 (6,6)：该口径没有 6 品就什么都不发，保底留给下次（调用方再按普通区间买）。
         Seed();
         Assert(!module.GiveStrict("9mm", 200, 6, 6) && Table.Sent.Count == 0,

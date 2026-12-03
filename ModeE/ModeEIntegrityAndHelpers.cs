@@ -198,12 +198,12 @@ namespace BossRush
         }
 
         // 阵营后缀的字色：每个阵营一个 token 色（审美审查 UB-30），类型初始化时算一次；自己人（独狼）用成功色。
-        private static readonly string ModeEFactionTagNeutral = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary) + ">";
-        private static readonly string ModeEFactionTagUsec = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityRare) + ">";
-        private static readonly string ModeEFactionTagBear = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText) + ">";
-        private static readonly string ModeEFactionTagLab = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityEpic) + ">";
-        private static readonly string ModeEFactionTagWolf = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText) + ">";
-        private static readonly string ModeEFactionTagPlayer = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText) + ">";
+        private static readonly string ModeEFactionTagNeutral = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary) + ">";
+        private static readonly string ModeEFactionTagUsec = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityRare) + ">";
+        private static readonly string ModeEFactionTagBear = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText) + ">";
+        private static readonly string ModeEFactionTagLab = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityEpic) + ">";
+        private static readonly string ModeEFactionTagWolf = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText) + ">";
+        private static readonly string ModeEFactionTagPlayer = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText) + ">";
 
         private static string GetModeEFactionTag(Teams faction)
         {
@@ -252,7 +252,7 @@ namespace BossRush
             {
                 // 官方字段改名 / 类型变了：走下面的 token 回退
             }
-            return interactable ? BossRushUIColors.AccentFill : BossRushUIColors.Disabled;
+            return interactable ? BossRushHudColors.AccentFill : BossRushHudColors.Disabled;
         }
 
         private void ClearModeEHealthBarOverrideCache(HealthBar healthBar)

@@ -36,7 +36,7 @@ namespace BossRush
             rect.anchoredPosition = new Vector2(-4f, -top);
             rect.sizeDelta = new Vector2(width, 0f);
             Image image = panel.GetComponent<Image>();
-            image.color = new Color(BossRushUIColors.Surface.r, BossRushUIColors.Surface.g, BossRushUIColors.Surface.b, 0.82f);
+            image.color = new Color(BossRushHudColors.Surface.r, BossRushHudColors.Surface.g, BossRushHudColors.Surface.b, 0.82f);
             image.raycastTarget = false;
             BossRushUI.ApplyPanelSkin(image, 8, BossRushUISkinPart.Card);
             VerticalLayoutGroup layout = panel.GetComponent<VerticalLayoutGroup>();
@@ -52,7 +52,7 @@ namespace BossRush
             BossRush.BossRushUI.ApplyGameFont(text);
             text.fontSize = 15f;
             text.lineSpacing = -4f;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.enableWordWrapping = true;
             text.raycastTarget = false;
             BossRushUIKit.ApplyWorldTextOutline(text);

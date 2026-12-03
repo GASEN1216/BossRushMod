@@ -515,7 +515,7 @@ namespace BossRush
                     if (main != null)
                     {
                         FX.PopText.Pop("+" + amount.ToString("F0"), main.transform.position + Vector3.up * 2f,
-                            BossRushUIColors.SuccessText, 1.2f, null);
+                            BossRushHudColors.SuccessText, 1.2f, null);
                     }
                 }
                 catch { }

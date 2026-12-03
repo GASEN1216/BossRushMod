@@ -11,9 +11,11 @@
 //                               LastShiftSession.Enter），跳过的只是对白界面。
 //   :lair 进图前把巢穴信物记成待生效（玩家用巢穴信物写的同一个存档字段），开局用掉，这张图的巢穴主就在家；
 //         原本就待生效的进图后记回去，没进成图的撤掉，不多耗也不多给玩家一枚。
-//   first_spawn:<秒>:<来源|来源>  不动主角，等这一趟第一只按刷点刷出来；读回群系、性能上限 > 0、守备槽位或出没点 > 0、第一只的刷点来源
-//                               在给的几种里（official / garrison / ring / haunt）。
+//   first_spawn:<秒>:<来源|来源>  先不动主角，等这一趟第一只按刷点刷出来；读回群系、性能上限 > 0、守备槽位或出没点 > 0、第一只的刷点来源
+//                               在给的几种里（official / garrison / ring / haunt）。只认出没点的图（天空岛）原地等 8 秒没刷，
+//                               就每次先找通往出没点的真路线，成功后等 12 秒（像玩家往岛上走），挪过哪些记进 haunt_hops。
 //   lair_approach:<秒>           主角传到在家那处巢穴 25–75 m 带里、A* 连得过去的可走点，等巢穴主刷出、巢穴图钉在。
+//                                巢穴在没加载的子场景（风暴区地下 B0）时先经官方 LoadAndTeleport 下去；巢穴主进图时已刷出的照样算。
 //                               巢穴主身体资源缺失时照 P2 硬失败不刷，这一步记 FAIL 并带上原因。
 // 写入纪律（tests/F3AutotestOrchestratorGuard.py 的 MUST_GATE）：enter_mod、lair_approach 第一句过 AutotestWriteAllowed。
 // 证明的只是「这一趟、这台机器上」的行为；画面与手感照旧人看截图。
@@ -118,6 +120,11 @@ namespace BossRush
         /// </summary>
         private IEnumerator BestiaryP7BoardRaft(List<string> notes)
         {
+            if (!TidegateStory.RouteUnlocked)
+            {
+                notes.Add("tidegate_route_locked:read_zhabo_letter_in_test_slot");
+                yield break;
+            }
             TidegateRaftInteractable raft = BestiaryP7FindActive<TidegateRaftInteractable>();
             if (raft == null)
             {
@@ -189,13 +196,13 @@ namespace BossRush
             notes.Add("depart_tries=" + tries + ",session_created=" + (LastShiftSessionOrNull() != null));
         }
 
-        private IEnumerator BestiaryP7LoadAndTeleport(string sceneId, Vector3 position, List<string> notes)
+        private IEnumerator BestiaryP7LoadAndTeleport(string sceneId, Vector3 position, List<string> notes, bool subSceneLocation = true)
         {
             UniTask<bool> teleport = default(UniTask<bool>);
             bool started = false;
             try
             {
-                teleport = MultiSceneCore.Instance.LoadAndTeleport(sceneId, position, true);
+                teleport = MultiSceneCore.Instance.LoadAndTeleport(sceneId, position, subSceneLocation);
                 started = true;
             }
             catch (Exception e) { notes.Add("load_and_teleport_threw:" + e.GetType().Name); }
@@ -238,18 +245,35 @@ namespace BossRush
                 foreach (BestiaryPointSource source in Enum.GetValues(typeof(BestiaryPointSource)))
                     if (source != BestiaryPointSource.None && string.Equals(source.ToString(), name, StringComparison.OrdinalIgnoreCase)) allowed.Add(source);
             if (allowed.Count == 0) { record.Assertions.Add(AutotestAssertion(label, "FAIL", "source_list_unknown:" + sources, null)); yield break; }
-            float until = Time.realtimeSinceStartup + Mathf.Clamp(seconds, 5f, 590f);
+            float started = Time.realtimeSinceStartup, until = started + Mathf.Clamp(seconds, 5f, 590f);
+            // 只认固定出没点的图（天空岛）：出没点按岛分散，主角站着不动时环带（25–60 m）里往往只有一处或没有。
+            // 2026-12-01 实机：主角停在登云码头 120 秒，环里只有 si_haunt_a1，两次真算路都没过（unreachable=2），一只没刷。
+            // 先原地等 BestiaryP7HauntStillSeconds 秒（码头开局能刷就该在这里刷），再像玩家往岛上走一样，每 BestiaryP7HauntHopSeconds 秒
+            // 换到下一处出没点的环带中段（由近到远），记下每次挪到哪一处。
+            var hops = new List<string>();
+            var tried = new HashSet<int>();
+            var blocks = new HashSet<string>();
+            float nextHop = started + BestiaryP7HauntStillSeconds;
             while (!ShouldAbort() && Time.realtimeSinceStartup < until && raid != null && raid.FirstSource == BestiaryPointSource.None)
             {
                 yield return WaitAutotestReal(0.5f);
                 BestiaryRaid now = BestiaryP7Raid();
-                if (!ReferenceEquals(now, raid)) raid = null;
+                if (!ReferenceEquals(now, raid)) { raid = null; break; }
+                blocks.Add(raid.DevLastBlock.ToString());
+                if (raid.Biome.UsesHaunts && Time.realtimeSinceStartup >= nextHop && raid.FirstSource == BestiaryPointSource.None)
+                {
+                    string hop = BestiaryP7HauntHop(raid.Biome, tried);
+                    if (hop != null) hops.Add(hop);
+                    nextHop = Time.realtimeSinceStartup + (hop != null && hop.Contains("@") ? BestiaryP7HauntHopSeconds : 0.5f);
+                }
             }
             if (raid == null) { record.Assertions.Add(AutotestAssertion(label, "FAIL", "raid_closed_while_waiting", null)); yield break; }
             string metrics = "biome=" + raid.Biome.Id + ",ceiling=" + raid.CeilingValue + ",garrison_slots=" + raid.GarrisonSlots
+                + ",haunt_hops=" + (hops.Count == 0 ? "none" : string.Join(";", hops.ToArray()))
                 + ",haunts=" + raid.HauntCount + ",first=" + raid.FirstSource + ",from_garrison=" + raid.SpawnedFrom(BestiaryPointSource.Garrison)
                 + ",from_ring=" + raid.SpawnedFrom(BestiaryPointSource.Ring) + ",from_haunt=" + raid.SpawnedFrom(BestiaryPointSource.Haunt)
-                + ",from_official=" + raid.SpawnedFrom(BestiaryPointSource.Official) + ",summary=" + AutotestShort(raid.Summary(), 400);
+                + ",from_official=" + raid.SpawnedFrom(BestiaryPointSource.Official) + ",blocks_seen=" + string.Join("|", new List<string>(blocks).ToArray())
+                + ",pipeline={" + raid.DevPipeline() + "},summary=" + AutotestShort(raid.Summary(), 400);
             string reason = null;
             if (raid.FirstSource == BestiaryPointSource.None) reason = ShouldAbort() ? DescribeAbortReason() : "no_natural_spawn_within_" + seconds.ToString("F0", CultureInfo.InvariantCulture) + "s";
             else if (raid.CeilingValue <= 0) reason = "ceiling_zero";
@@ -257,6 +281,67 @@ namespace BossRush
             else if (!allowed.Contains(raid.FirstSource)) reason = "first_spawn_from_unexpected_source";
             string outcome = reason == null ? "PASS" : ShouldAbort() ? "SKIP" : "FAIL";
             record.Assertions.Add(AutotestAssertion(label, outcome, reason, metrics));
+        }
+
+        /// <summary>只认固定出没点的图：原地先等几秒，之后每隔几秒换到下一处出没点旁边（真实秒）。</summary>
+        private const float BestiaryP7HauntStillSeconds = 8f, BestiaryP7HauntHopSeconds = 12f;
+
+        /// <summary>
+        /// 挪到还没去过的、离主角最近的那处出没点的环带中段（先验落点和通向出没点的实际路线）。
+        /// 返回「出没点 id@落点离它多远」，挪不过去返回「id:原因」，出没点都去过了返回 null。
+        /// </summary>
+        private static string BestiaryP7HauntHop(BestiaryBiome biome, HashSet<int> tried)
+        {
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null) return null;
+            Vector3 at = player.transform.position;
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < biome.Haunts.Count; i++)
+            {
+                if (tried.Contains(i)) continue;
+                BestiaryHauntSite h = biome.Haunts[i];
+                float d = (new Vector3(h.X, at.y, h.Z) - at).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            if (best < 0) return null;
+            tried.Add(best);
+            BestiaryHauntSite site = biome.Haunts[best];
+            Vector3 haunt = new Vector3(site.X, site.Y, site.Z);
+            AstarPath astar = AstarPath.active;
+            if (astar == null || astar.isScanning) { tried.Remove(best); return site.Id + ":navigation_not_ready"; }
+            NNInfo node = astar.GetNearest(haunt, NNConstraint.Walkable);
+            if (node.node == null || (node.position - haunt).sqrMagnitude > 16f || Mathf.Abs(node.position.y - haunt.y) > 2.5f)
+                return site.Id + ":no_walkable_haunt";
+            Vector3 toward = Vector3.ProjectOnPlane(at - haunt, Vector3.up).normalized;
+            if (toward.sqrMagnitude < 0.01f) toward = Vector3.forward;
+            int snapped = 0, inRing = 0;
+            for (int i = 0; i < 32; i++)
+            {
+                // 小浮岛只容得下环带内沿；仍然用正式距离和整段路线验收。
+                float radius = i < 16 ? biome.RingMin + 1f : Mathf.Lerp(biome.RingMin, biome.RingMax, i < 24 ? 0.3f : 0.65f);
+                Vector3 raw = node.position + Quaternion.AngleAxis(i < 16 ? 22.5f * i : 45f * i + 22.5f, Vector3.up) * toward * radius;
+                Vector3 landed;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(raw, node.position, 4f, 0f, out landed)) continue;
+                snapped++;
+                if (!BestiaryRules.InRing(biome, (haunt - landed).sqrMagnitude)
+                    || !BestiaryRules.InRing(biome, (node.position - landed).sqrMagnitude)) continue;
+                inRing++;
+                if (!FieldAdventureRoute.IsWalkable(landed, node.position)) continue;
+                string gate;
+                if (!AutotestWriteAllowed(out gate)) return site.Id + ":" + gate;
+                player.SetPosition(landed);
+                if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                return site.Id + "@" + BestiaryP7Horizontal(landed, haunt).ToString("F0", CultureInfo.InvariantCulture) + "m";
+            }
+            return site.Id + ":no_route_to_haunt(snapped=" + snapped + ",in_ring=" + inRing + ")";
+        }
+
+        private static float BestiaryP7Horizontal(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
         }
 
         // ---------------- lair_approach ----------------
@@ -277,6 +362,31 @@ namespace BossRush
                 yield break;
             }
             Vector3 center = lairs.Center(site), landed;
+            // 巢穴在别的子场景（风暴区的巢穴在地下 Level_StormZone_B0，进图落在地面 Level_StormZone_1）：生产按设计只在那一层加载了才挂图钉、
+            // 才刷巢穴主。先经官方 MultiSceneCore.LoadAndTeleport 下到那一层（与 BossRush 进风暴区地下同一个入口），再找距离带里的落点。
+            bool sceneLoaded;
+            string lairScene = lairs.DevSceneOf(site, out sceneLoaded);
+            if (!sceneLoaded && lairScene != null && MultiSceneCore.Instance != null)
+            {
+                record.Notes.Add("lair_subscene_load=" + lairScene);
+                string sceneId = null;
+                foreach (var entry in MultiSceneCore.Instance.SubScenes)
+                    if (entry != null && (entry.sceneID == lairScene || (entry.Info != null && entry.Info.SceneReference.Name == lairScene)))
+                    { sceneId = entry.sceneID; break; }
+                if (sceneId == null) { AutotestFail(record, label, "lair_scene_id_not_registered", lairScene, true); yield break; }
+                record.Notes.Add("lair_scene_id=" + sceneId);
+                // 巢穴表里的中心直接用于世界刷点。官方传 true 会额外经小地图转换，缺映射时返回 false。
+                yield return BestiaryP7LoadAndTeleport(sceneId, center, record.Notes, subSceneLocation: false);
+                float settle = Time.realtimeSinceStartup + 10f;
+                while (!ShouldAbort() && Time.realtimeSinceStartup < settle && !(lairs.DevSceneOf(site, out sceneLoaded) != null && sceneLoaded)) yield return null;
+                yield return WaitAutotestReal(1f);
+                if (!ReferenceEquals(BestiaryP7Raid(), raid)) { record.Assertions.Add(AutotestAssertion(label, "FAIL", "raid_closed_while_loading_lair_subscene", lairScene)); yield break; }
+            }
+            if (!sceneLoaded)
+            {
+                record.Assertions.Add(AutotestAssertion(label, "FAIL", "lair_subscene_not_loaded:" + lairScene, lairs.Describe()));
+                yield break;
+            }
             float distance;
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null || !BestiaryP7LairLanding(center, player.transform.position, out landed, out distance))
@@ -284,6 +394,9 @@ namespace BossRush
                 record.Assertions.Add(AutotestAssertion(label, "FAIL", player == null ? "no_player" : "no_reachable_landing_in_trigger_band", lairs.Describe()));
                 yield break;
             }
+            // 进图落点已在距离带里时（enter_mod:<图>:lair），巢穴主在这一步之前就按生产规则刷出来了（2026-12-01 实机末班编组站：
+            // 进图时离 74 m 刷出煤块魔像，这一步只数「新刷的」就等满 60 秒判没刷）。已在场的照样算刷出，图钉照核。
+            bool already = lairs.DevBossAlive(site);
             player.SetPosition(landed);
             int spawnedBefore = lairs.Spawned, failuresBefore = lairs.BodyFailures;
             float until = Time.realtimeSinceStartup + Mathf.Clamp(seconds, 5f, 590f);
@@ -291,14 +404,14 @@ namespace BossRush
             while (!ShouldAbort() && Time.realtimeSinceStartup < until)
             {
                 if (!ReferenceEquals(BestiaryP7Raid(), raid)) break;
-                spawned = lairs.Spawned > spawnedBefore;
+                spawned = lairs.Spawned > spawnedBefore || (already && lairs.DevBossAlive(site));
                 pinned = lairs.PinOfSite(site) != 0;
                 if (spawned && pinned) break;
                 if (lairs.BodyFailures > failuresBefore) break;
                 yield return WaitAutotestReal(0.5f);
             }
-            string metrics = "site=" + site + ",distance_m=" + distance.ToString("F0", CultureInfo.InvariantCulture) + ",spawned=" + lairs.Spawned
-                + ",pin=" + lairs.PinOfSite(site) + ",body_failures=" + lairs.BodyFailures + ",last_failure=" + lairs.LastFailure + "," + lairs.Describe();
+            string metrics = "site=" + site + ",scene=" + lairScene + ",distance_m=" + distance.ToString("F0", CultureInfo.InvariantCulture) + ",spawned=" + lairs.Spawned
+                + ",already_on_field=" + already + ",pin=" + lairs.PinOfSite(site) + ",body_failures=" + lairs.BodyFailures + ",last_failure=" + lairs.LastFailure + "," + lairs.Describe();
             string reason = spawned && pinned ? null
                 : lairs.BodyFailures > failuresBefore ? "lair_boss_body_failed:" + lairs.LastFailure
                 : !spawned ? "lair_boss_not_spawned" : "lair_pin_missing";

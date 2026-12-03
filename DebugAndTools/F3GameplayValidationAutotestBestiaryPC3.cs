@@ -5,8 +5,8 @@
 // 步骤在 Assets/Data/BestiaryAutotest.json 的 pc3_gz 阶段（BEST_AUTO_PC3_*，清单 M_BESTIARY_09–10），排在 p1_ledger 之前；
 // 动词 / 断言由 F3GameplayValidationAutotestBestiary.cs 的分派转进来（tests/BestiaryAutotestTableGuard.py 核三方一致）。
 //   动词
-//     pc3_give                              9 把本体武器 + 岚染电弧手枪各一件进主角背包（走共用的 GiveAutotestItems）；发之前按件记下件数
-//     pc3_weapon:<群系>:<base|storm>:<家族>  从背包拿这把到手上（官方 ChangeHoldItem），断言 HeldTrait；把主角放到这个家族最近一只旁边，
+//     pc3_give                              逐件核 9 把本体武器与岚染电弧手枪经官方背包入口交付并收回。
+//     pc3_weapon:<群系>:<base|storm>:<家族>  从背包借一件到手上（官方 ChangeHoldItem），断言 HeldTrait；把主角放到这个家族最近一只旁边，
 //                                             以主角为来源、带这把的 TypeID 经官方 DamageReceiver.Hurt 打几下小伤害（走真受击前缀），
 //                                             按特性读回：流血几率 / 钉住 / 点燃 / 穿甲 / 拉近 / 标记增伤 / 减速 / 连锁 / 溅射 / 岚染触电，
 //                                             再一下打倒读击杀反馈；草叉另经官方 Attack() 真挥一次读挥砍反馈。连锁与溅射先把两只别的
@@ -18,7 +18,7 @@
 //                                             然后插回原来的头甲、销毁测试件，断言修饰全部摘掉。换下来的原件这一步里 finally 一定插回。
 //     pc3_feel[:<群系>]                      不带参数：9 把 × 开火 / 命中 / 击杀 27 次逐一经 BestiaryHitFeel.PlayWeapon 演一遍，核反馈计数；
 //                                             带群系：只演这一把的三下（紧接着截图）
-//     pc3_reclaim                           手上与头甲没换回的兜底换回、DevForceRolls 复位，按 pc3_give 记下的件数收回多出来的
+//     pc3_reclaim                           兜底收回本轮的确切借用品，核手上、头甲和临时设置已还原。
 //   断言（只读）
 //     pc3_clean                             没有在跑的减速 / 推动 / 标记、几率不再判中、手里不是测试武器、套装读数与身上头甲一致
 // 写入纪律：五个动词第一句过 AutotestWriteAllowed（tests/F3AutotestOrchestratorGuard.py 的 MUST_GATE）。
@@ -29,7 +29,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using Duckov.Utilities;
 using Duckov.Weathers;
+using HarmonyLib;
 using ItemStatsSystem;
 using ItemStatsSystem.Items;
 using ItemStatsSystem.Stats;
@@ -37,6 +39,17 @@ using UnityEngine;
 
 namespace BossRush
 {
+    // 正常切图与撤离都会先序列化主角树。先结束当前借用，避免写入测试件或漏写暂时卸下的原头甲。
+    [HarmonyPatch(typeof(LevelManager), "SaveMainCharacter")]
+    internal static class F3BestiaryLoanCharacterSavePatch
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(LevelManager __instance)
+        {
+            return F3GameplayValidationRunner.RestoreBestiaryLoansBeforeCharacterSave(__instance);
+        }
+    }
+
     internal sealed partial class F3GameplayValidationRunner
     {
         /// <summary>pc3_weapon 把主角放在目标多远处（米）：拉近要在 PullStopMeters 外，别的贴近一点。</summary>
@@ -49,26 +62,11 @@ namespace BossRush
         private const float BestiaryPC3SetSettle = 0.4f;
         private const float BestiaryPC3Eps = 1e-3f;
 
-        private AutotestRun _bestiaryPC3Run;
-        /// <summary>pc3_give 发之前每件的件数（背包、仓库、缓冲区合计）；pc3_reclaim 按它收回。</summary>
-        private readonly Dictionary<int, int> _bestiaryPC3GiveBaseline = new Dictionary<int, int>();
-        /// <summary>换手前拿着的物件（没换手时 _bestiaryPC3HoldSaved 为 false）。</summary>
-        private Item _bestiaryPC3OrigHold;
-        private bool _bestiaryPC3HoldSaved;
+        private BestiaryPackLoan _bestiaryPC3Loan;
         /// <summary>套装段换下来的原头甲与插上去的测试件（插回之前不为空；pc3_reclaim 兜底插回）。</summary>
         private Item _bestiaryPC3OrigHelmet, _bestiaryPC3OrigArmor, _bestiaryPC3TestHelmet, _bestiaryPC3TestArmor;
+        private Slot _bestiaryPC3HelmetSlot, _bestiaryPC3ArmorSlot;
         private bool _bestiaryPC3GearSwapped;
-
-        private void BestiaryPC3Own()
-        {
-            if (ReferenceEquals(_bestiaryPC3Run, _autotest)) return;
-            _bestiaryPC3Run = _autotest;
-            _bestiaryPC3GiveBaseline.Clear();
-            _bestiaryPC3OrigHold = null;
-            _bestiaryPC3HoldSaved = false;
-            _bestiaryPC3OrigHelmet = _bestiaryPC3OrigArmor = _bestiaryPC3TestHelmet = _bestiaryPC3TestArmor = null;
-            _bestiaryPC3GearSwapped = false;
-        }
 
         /// <summary>9 把本体武器 + 岚染电弧手枪（岚染那一档电只验一把：九把共用同一段代码）。</summary>
         private static int[] BestiaryPC3GiveIds()
@@ -81,23 +79,29 @@ namespace BossRush
 
         #region 动词（第一句过写入门）
 
-        /// <summary>pc3_give：武器各一件进背包；发之前记下件数。</summary>
+        /// <summary>pc3_give：逐件验证官方入包和归还，后续每个用例只借自己要用的一件。</summary>
         private void BestiaryPC3Give(F3AutotestStepRecord record)
         {
             const string label = "pc3_give";
             string gate;
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); return; }
-            BestiaryPC3Own();
             int[] ids = BestiaryPC3GiveIds();
             var failed = new List<string>();
+            int given = 0, extended = 0;
+            CharacterMainControl main = CharacterMainControl.Main;
             foreach (int id in ids)
             {
-                string reason, where;
-                if (!BossRushDynamicItemRegistry.EnsureRegistered(id)) { failed.Add(id + ":not_registered"); continue; }
-                if (!_bestiaryPC3GiveBaseline.ContainsKey(id)) _bestiaryPC3GiveBaseline[id] = CountOwnedItems(id, out where);
-                if (!GiveAutotestItems(id, 1, out reason)) failed.Add(id + ":" + reason);
+                string reason = BestiaryPC3BorrowWeapon(main, id);
+                if (reason == null)
+                {
+                    given++;
+                    if (_bestiaryPC3Loan.Expanded) extended++;
+                }
+                else failed.Add(id + ":" + reason);
+                string restore = BestiaryPC3ReturnWeapon();
+                if (restore != null) { failed.Add(id + ":" + restore); break; }
             }
-            string metrics = "given=" + (ids.Length - failed.Count) + "/" + ids.Length;
+            string metrics = "given=" + given + "/" + ids.Length + ",temporary_pack_slots=" + extended;
             if (failed.Count == 0) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics));
             else AutotestFail(record, label, "give_failed:" + string.Join(";", failed.ToArray()), metrics, true);
         }
@@ -107,14 +111,11 @@ namespace BossRush
         {
             string label = "pc3_weapon:" + prefix + ":" + variant, gate;
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
-            BestiaryPC3Own();
             int biome = BestiaryItemIds.BiomeIndex(prefix);
             bool storm = variant == "storm";
             CharacterMainControl main = CharacterMainControl.Main;
             if (biome < 0 || main == null) { AutotestFail(record, label, biome < 0 ? "biome_unknown" : "no_player", null, true); yield break; }
             int typeId = BestiaryItemIds.Gear(biome, BestiaryItemIds.GearWeapon, storm);
-            Item weapon = BestiaryPC3FindInPack(main, typeId);
-            if (weapon == null) { AutotestFail(record, label, "weapon_not_in_pack:" + typeId, null, true); yield break; }
             List<BestiaryMember> found = BestiaryMembers(familyId);
             BestiaryMember target = found.Count > 0 ? found[0] : null;
             if (target == null || target.Character == null) { AutotestFail(record, label, "no_member_of_family", "family=" + familyId, true); yield break; }
@@ -123,8 +124,14 @@ namespace BossRush
             var notes = new List<string>();
             try
             {
-                string why = BestiaryPC3Hold(main, weapon);
+                string why = BestiaryPC3BorrowWeapon(main, typeId);
+                if (why == null)
+                {
+                    notes.Add("temporary_pack_slot=" + _bestiaryPC3Loan.Expanded);
+                    why = _bestiaryPC3Loan.Hold();
+                }
                 if (why == null) yield return WaitAutotestReal(0.3f);
+                if (why == null && (_bestiaryPC3Loan == null || !_bestiaryPC3Loan.Held)) why = "loan_no_longer_held";
                 if (why == null && BestiaryWeaponTraits.HeldTrait != trait) why = "held_trait=" + BestiaryWeaponTraits.HeldTrait;
                 record.Assertions.Add(AutotestBool(label + ":held", why == null, why, "type=" + typeId + ",trait=" + BestiaryPC3TraitName(trait)));
                 if (why != null) { _autotest.StepFailed = true; yield break; }
@@ -132,10 +139,11 @@ namespace BossRush
                 float meters = trait == BestiaryItemCatalog.TraitPull ? BestiaryPC3PullMeters : BestiaryPC3NearMeters;
                 Vector3 landed;
                 if (!BestiaryTeleportNear(victim.transform.position, meters, out landed, out why)) { AutotestFail(record, label, "teleport:" + why, null, true); yield break; }
-                int neighbors = 0;
-                if (trait == BestiaryItemCatalog.TraitChain || trait == BestiaryItemCatalog.TraitBurst) neighbors = BestiaryPC3GatherNeighbors(main, target);
-                notes.Add("neighbors=" + neighbors);
                 yield return WaitAutotestReal(0.2f);
+                bool needsNeighbors = trait == BestiaryItemCatalog.TraitChain || trait == BestiaryItemCatalog.TraitBurst;
+                int neighbors = needsNeighbors ? BestiaryPC3GatherNeighbors(main, target) : 0;
+                notes.Add("neighbors=" + neighbors);
+                if (needsNeighbors && neighbors < 2) { AutotestFail(record, label, "trait_targets_missing", "neighbors=" + neighbors, true); yield break; }
 
                 BestiaryPC3Counters before = BestiaryPC3Counters.Read(trait);
                 float walkBefore = BestiaryPC3StatValue(victim, GearSetRegistry.StatWalk);
@@ -148,10 +156,15 @@ namespace BossRush
                     // 拉近在打的那一刻量距离：先摆好位置再打（同一帧），下一帧 Frame 结算。
                     if (trait == BestiaryItemCatalog.TraitPull)
                     {
-                        BestiaryTeleportNear(victim.transform.position, BestiaryPC3PullMeters, out landed, out why);
+                        if (!BestiaryTeleportNear(victim.transform.position, BestiaryPC3PullMeters, out landed, out why))
+                        {
+                            AutotestFail(record, label, "pull_teleport:" + why, null, true);
+                            yield break;
+                        }
                         distBefore = BestiaryPC3Flat(main.transform.position, victim.transform.position);
                     }
-                    if (!BestiaryPC3Hit(main, victim, typeId, false)) { AutotestFail(record, label, "hit_threw", null, true); yield break; }
+                    string hitProblem = BestiaryPC3Hit(main, victim, typeId, false);
+                    if (hitProblem != null) { AutotestFail(record, label, hitProblem, null, true); yield break; }
                     yield return null;
                     yield return null;
                 }
@@ -161,40 +174,53 @@ namespace BossRush
                 BestiaryPC3Counters after = BestiaryPC3Counters.Read(trait);
                 notes.Add("walk=" + BestiaryPC3F(walkBefore) + "->" + BestiaryPC3F(walkAfter));
                 if (trait == BestiaryItemCatalog.TraitPull) notes.Add("dist=" + BestiaryPC3F(distBefore) + "->" + BestiaryPC3F(distAfter));
-                record.Assertions.Add(BestiaryPC3TraitAssert(label + ":trait", trait, before, after, walkBefore, walkAfter, neighbors, notes));
+                record.Assertions.Add(BestiaryPC3TraitAssert(label + ":trait", trait, before, after, walkBefore, walkAfter, notes));
                 record.Assertions.Add(AutotestBool(label + ":hit_feel", after.HitFeels > before.HitFeels, "no_hit_feel",
                     "hit_feels=" + (after.HitFeels - before.HitFeels)));
-                if (storm)
-                    record.Assertions.Add(AutotestBool(label + ":storm_shock", after.Shocks > before.Shocks, "no_storm_shock",
-                        "shocks=" + (after.Shocks - before.Shocks)));
-
-                // 草叉：官方 Attack() 真挥一下，读挥砍的上升沿反馈（枪的开火反馈要真扣弹匣，全自动不装弹，交 pc3_feel 与人工）。
-                if (biome == BestiaryItemCatalog.MeleeWeaponBiome)
+                if (trait == BestiaryItemCatalog.TraitIgnite)
                 {
-                    int fireBefore = BestiaryWeaponTraits.FireFeels;
-                    bool swung = false;
-                    try { swung = main.Attack(); }
-                    catch (Exception e) { notes.Add("attack_threw:" + e.GetType().Name); }
-                    yield return WaitAutotestReal(0.4f);
-                    int fired = BestiaryWeaponTraits.FireFeels - fireBefore;
-                    record.Assertions.Add(swung
-                        ? AutotestBool(label + ":swing_feel", fired > 0, "swing_not_seen", "fire_feels=" + fired)
-                        : AutotestAssertion(label + ":swing_feel", "SKIP", "attack_not_ready", null));
+                    var burn = GameplayDataSettings.Buffs.Burn;
+                    bool burning = victim != null && burn != null && victim.HasBuff(burn.ID);
+                    record.Assertions.Add(AutotestBool(label + ":burn", burning, "official_burn_missing", null));
+                }
+                if (storm)
+                {
+                    var electric = GameplayDataSettings.Buffs.Electric;
+                    bool shocked = victim != null && electric != null && victim.HasBuff(electric.ID);
+                    record.Assertions.Add(AutotestBool(label + ":storm_shock", after.Shocks > before.Shocks && shocked,
+                        after.Shocks > before.Shocks ? "official_electric_missing" : "no_storm_shock", "shocks=" + (after.Shocks - before.Shocks)));
                 }
 
                 // 一下打倒：击杀反馈（打中后 0.6 秒内倒下算这把的击杀）。
                 int killBefore = BestiaryWeaponTraits.KillFeels;
-                if (victim != null && victim.Health != null && !victim.Health.IsDead) BestiaryPC3Hit(main, victim, typeId, true);
+                string lethalProblem = BestiaryPC3Hit(main, victim, typeId, true);
                 yield return WaitAutotestReal(0.3f);
                 bool dead = victim == null || victim.Health == null || victim.Health.IsDead;
-                record.Assertions.Add(AutotestBool(label + ":kill_feel", dead && BestiaryWeaponTraits.KillFeels > killBefore,
-                    dead ? "no_kill_feel" : "not_killed", "kill_feels=" + (BestiaryWeaponTraits.KillFeels - killBefore)));
+                record.Assertions.Add(AutotestBool(label + ":kill_feel", lethalProblem == null && dead && BestiaryWeaponTraits.KillFeels > killBefore,
+                    lethalProblem ?? (dead ? "no_kill_feel" : "not_killed"), "kill_feels=" + (BestiaryWeaponTraits.KillFeels - killBefore)));
+
+                // 草叉经官方 Attack() 验挥砍反馈，等击杀判定完成后再挥，免得这一挥抢了上面的目标。
+                if (biome == BestiaryItemCatalog.MeleeWeaponBiome)
+                {
+                    int fireBefore = BestiaryWeaponTraits.FireFeels;
+                    float deadline = Time.realtimeSinceStartup + 2f;
+                    while (!ShouldAbort() && main != null && main.attackAction != null && !main.attackAction.IsReady()
+                        && Time.realtimeSinceStartup < deadline) yield return null;
+                    if (ShouldAbort()) yield break;
+                    bool swung = false;
+                    try { swung = main != null && main.Attack(); }
+                    catch (Exception e) { notes.Add("attack_threw:" + e.GetType().Name); }
+                    yield return WaitAutotestReal(0.4f);
+                    int fired = BestiaryWeaponTraits.FireFeels - fireBefore;
+                    record.Assertions.Add(AutotestBool(label + ":swing_feel", swung && fired > 0,
+                        swung ? "swing_not_seen" : "attack_not_ready", "fire_feels=" + fired));
+                }
                 record.Notes.Add(label + ":" + string.Join(",", notes.ToArray()));
             }
             finally
             {
                 BestiaryWeaponTraits.DevForceRolls = false;
-                BestiaryPC3RestoreHold();
+                BestiaryPC3RecordWeaponReturn(record, label);
             }
         }
 
@@ -203,12 +229,12 @@ namespace BossRush
         {
             string label = "pc3_set:" + prefix + ":" + variant, gate;
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
-            BestiaryPC3Own();
             int biome = BestiaryItemIds.BiomeIndex(prefix);
             bool storm = variant == "storm";
             CharacterMainControl main = CharacterMainControl.Main;
             if (biome < 0 || main == null || main.CharacterItem == null) { AutotestFail(record, label, biome < 0 ? "biome_unknown" : "no_player", null, true); yield break; }
-            if (_bestiaryPC3GearSwapped) BestiaryPC3RestoreGear();
+            string restorePrevious = BestiaryPC3RestoreGear();
+            if (restorePrevious != null) { AutotestFail(record, label, restorePrevious, null, true); yield break; }
             Slot helmSlot = main.HelmatSlot(), armorSlot = main.ArmorSlot();
             if (helmSlot == null || armorSlot == null) { AutotestFail(record, label, "no_gear_slots", null, true); yield break; }
             int set = biome + (storm ? BestiaryItemIds.BiomeCount : 0);
@@ -221,19 +247,20 @@ namespace BossRush
                 AutotestFail(record, label, "gear_not_registered", "helmet=" + helmId + ",armor=" + armorId, true);
                 yield break;
             }
+            _bestiaryPC3HelmetSlot = helmSlot;
+            _bestiaryPC3ArmorSlot = armorSlot;
+            _bestiaryPC3OrigHelmet = origHelm;
+            _bestiaryPC3OrigArmor = origArmor;
+            _bestiaryPC3GearSwapped = true;
+            bool restored = false;
             try
             {
-                Item helm = ItemAssetsCollection.InstantiateSync(helmId);
-                Item armor = ItemAssetsCollection.InstantiateSync(armorId);
-                _bestiaryPC3OrigHelmet = origHelm;
-                _bestiaryPC3OrigArmor = origArmor;
-                _bestiaryPC3TestHelmet = helm;
-                _bestiaryPC3TestArmor = armor;
-                _bestiaryPC3GearSwapped = true;
+                Item helm = _bestiaryPC3TestHelmet = ItemAssetsCollection.InstantiateSync(helmId);
+                Item armor = _bestiaryPC3TestArmor = ItemAssetsCollection.InstantiateSync(armorId);
                 if (helm == null || armor == null) { AutotestFail(record, label, "gear_instantiate_failed", null, true); yield break; }
                 Item unplugged;
-                if (!helmSlot.Plug(helm, out unplugged)) { AutotestFail(record, label, "helmet_slot_rejected", null, true); yield break; }
-                if (!armorSlot.Plug(armor, out unplugged)) { AutotestFail(record, label, "armor_slot_rejected", null, true); yield break; }
+                if (!helmSlot.Plug(helm, out unplugged) || helmSlot.Content != helm) { AutotestFail(record, label, "helmet_slot_rejected", null, true); yield break; }
+                if (!armorSlot.Plug(armor, out unplugged) || armorSlot.Content != armor) { AutotestFail(record, label, "armor_slot_rejected", null, true); yield break; }
                 yield return WaitAutotestReal(BestiaryPC3SetSettle);
 
                 string why = BestiaryPC3CheckWorn(main, set, notes);
@@ -243,8 +270,11 @@ namespace BossRush
             }
             finally
             {
-                BestiaryPC3RestoreGear();
+                string restore = BestiaryPC3RestoreGear();
+                restored = restore == null;
+                if (!restored) AutotestFail(record, label + ":restore", restore, null, true);
             }
+            if (!restored) yield break;
             yield return WaitAutotestReal(BestiaryPC3SetSettle);
             string left = BestiaryPC3CheckRemoved(main, expectedAfter);
             record.Assertions.Add(AutotestBool(label + ":removed", left == null, left,
@@ -260,13 +290,16 @@ namespace BossRush
             if (main == null) { AutotestFail(record, label, "no_player", null, true); yield break; }
             int only = string.IsNullOrEmpty(prefix) ? -1 : BestiaryItemIds.BiomeIndex(prefix);
             if (!string.IsNullOrEmpty(prefix) && only < 0) { AutotestFail(record, label, "biome_unknown", null, true); yield break; }
+            Vector3 photoDirection = main.CurrentAimDirection, floor;
+            if (record.Id == "BEST_AUTO_PC3_FEEL_SHOT" && !BestiaryTryFxStage(record, main, 3f, out photoDirection, out floor))
+            { AutotestFail(record, label, "no_clear_fx_ground", prefix, true); yield break; }
             int before = BestiaryHitFeel.FeedbackCount, played = 0;
             for (int b = 0; b < BestiaryItemIds.BiomeCount; b++)
             {
                 if (only >= 0 && b != only) continue;
                 for (int occasion = BestiaryHitFeel.WeaponFire; occasion <= BestiaryHitFeel.WeaponKill; occasion++)
                 {
-                    Vector3 dir = main.CurrentAimDirection;
+                    Vector3 dir = record.Id == "BEST_AUTO_PC3_FEEL_SHOT" ? photoDirection : main.CurrentAimDirection;
                     dir.y = 0f;
                     if (dir.sqrMagnitude < 1e-4f) dir = main.transform.forward;
                     Vector3 at = main.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift + dir.normalized * (occasion == BestiaryHitFeel.WeaponFire ? 0.8f : 3f);
@@ -279,32 +312,19 @@ namespace BossRush
             record.Assertions.Add(AutotestBool(label, delta == played, "feedback_count=" + delta + "/" + played, "played=" + played));
         }
 
-        /// <summary>pc3_reclaim：兜底换回手上与头甲、几率复位，按 pc3_give 记下的件数收回。</summary>
+        /// <summary>pc3_reclaim：兜底换回手上与头甲、几率复位，核本段借用品均已归还。</summary>
         private void BestiaryPC3Reclaim(F3AutotestStepRecord record)
         {
             const string label = "pc3_reclaim";
             string gate;
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); return; }
-            BestiaryPC3Own();
             BestiaryWeaponTraits.DevForceRolls = false;
-            bool gearWasSwapped = _bestiaryPC3GearSwapped, holdWasSaved = _bestiaryPC3HoldSaved;
-            BestiaryPC3RestoreHold();
-            BestiaryPC3RestoreGear();
-            if (_bestiaryPC3GiveBaseline.Count == 0) { AutotestFail(record, label, "not_given", null, false); return; }
-            var parts = new List<string>();
-            var wrong = new List<string>();
-            foreach (KeyValuePair<int, int> kv in _bestiaryPC3GiveBaseline)
-            {
-                string where, after;
-                int now = CountOwnedItems(kv.Key, out where), removed = 0;
-                if (now > kv.Value) removed = RemoveOwnedItems(kv.Key, now - kv.Value);
-                int leftCount = CountOwnedItems(kv.Key, out after);
-                parts.Add(kv.Key + ":" + kv.Value + "->" + now + ",removed=" + removed + ",after=" + leftCount);
-                if (leftCount != kv.Value) wrong.Add(kv.Key + (leftCount > kv.Value ? ":not_reclaimed" : ":below_baseline") + "(" + after + ")");
-            }
-            _bestiaryPC3GiveBaseline.Clear();
-            string metrics = "late_hold_restore=" + holdWasSaved + ",late_gear_restore=" + gearWasSwapped + ";" + string.Join(";", parts.ToArray());
-            record.Assertions.Add(AutotestBool(label, wrong.Count == 0, "reclaim_mismatch:" + string.Join(";", wrong.ToArray()), metrics));
+            bool gearWasSwapped = _bestiaryPC3GearSwapped, weaponWasLoaned = _bestiaryPC3Loan != null;
+            string problem = BestiaryPC3ReturnWeapon();
+            string gearProblem = BestiaryPC3RestoreGear();
+            if (problem == null) problem = gearProblem;
+            string metrics = "late_weapon_return=" + weaponWasLoaned + ",late_gear_restore=" + gearWasSwapped;
+            record.Assertions.Add(AutotestBool(label, problem == null, problem, metrics));
         }
 
         #endregion
@@ -323,7 +343,7 @@ namespace BossRush
                     if (BestiaryWeaponTraits.ActiveSlows != 0) problems.Add("slows=" + BestiaryWeaponTraits.ActiveSlows);
                     if (BestiaryWeaponTraits.ActiveShoves != 0) problems.Add("shoves=" + BestiaryWeaponTraits.ActiveShoves);
                     if (BestiaryWeaponTraits.ActiveMarks != 0) problems.Add("marks=" + BestiaryWeaponTraits.ActiveMarks);
-                    if (_bestiaryPC3HoldSaved) problems.Add("hold_not_restored");
+                    if (_bestiaryPC3Loan != null) problems.Add("weapon_not_returned");
                     if (_bestiaryPC3GearSwapped) problems.Add("gear_not_restored");
                     int heldId = 0, helmId = 0, armorId = 0;
                     if (main != null)
@@ -369,7 +389,7 @@ namespace BossRush
         }
 
         private static F3AutotestAssertion BestiaryPC3TraitAssert(string label, int trait, BestiaryPC3Counters a, BestiaryPC3Counters b,
-            float walkBefore, float walkAfter, int neighbors, List<string> notes)
+            float walkBefore, float walkAfter, List<string> notes)
         {
             int procs = b.Procs - a.Procs;
             notes.Add("procs=" + procs);
@@ -384,16 +404,14 @@ namespace BossRush
                     return AutotestBool(label, b.Marked > a.Marked, "mark_bonus_not_applied", metrics + ",marked_hits=" + (b.Marked - a.Marked));
                 case BestiaryItemCatalog.TraitFrost:
                 {
-                    // 只在走路速度读得到时比比例：被减速后应接近 ×(1 − 0.35)（Boss 减半；目标是普通家族怪）。
-                    bool slowed = procs > 0 && (float.IsNaN(walkBefore) || float.IsNaN(walkAfter) || walkBefore <= 0f
-                        || walkAfter <= walkBefore * (1f - BestiaryItemCatalog.FrostSlow) + 0.05f);
+                    // 普通家族怪的走路速度应接近 ×(1 − 0.35)。
+                    bool slowed = procs > 0 && walkBefore > 0f
+                        && Math.Abs(walkAfter - walkBefore * (1f - BestiaryItemCatalog.FrostSlow)) <= 0.05f;
                     return AutotestBool(label, slowed, procs > 0 ? "walk_speed_not_slowed" : "frost_not_applied", metrics);
                 }
                 case BestiaryItemCatalog.TraitChain:
-                    if (neighbors == 0) return AutotestAssertion(label, "SKIP", "no_neighbor_to_chain", metrics);
                     return AutotestBool(label, b.Chain > a.Chain && procs > 0, "not_chained", metrics + ",chain_hits=" + (b.Chain - a.Chain));
                 case BestiaryItemCatalog.TraitBurst:
-                    if (neighbors == 0) return AutotestBool(label, procs > 0, "burst_not_triggered", metrics + ",no_neighbor");
                     return AutotestBool(label, procs > 0 && b.Burst > a.Burst, "burst_missed_neighbors", metrics + ",burst_hits=" + (b.Burst - a.Burst));
                 default:
                     // 流血（改流血几率）、点燃（挂官方点燃，这一步几率判中）、穿甲（加穿甲）：受击前缀里就地改了这一下。
@@ -402,13 +420,18 @@ namespace BossRush
         }
 
         /// <summary>以主角为来源、带这把的 TypeID，经官方 DamageReceiver.Hurt 打一下（走受击前缀）；lethal 时一下打倒。</summary>
-        private static bool BestiaryPC3Hit(CharacterMainControl main, CharacterMainControl victim, int weaponId, bool lethal)
+        private string BestiaryPC3Hit(CharacterMainControl main, CharacterMainControl victim, int weaponId, bool lethal)
         {
             try
             {
+                string gate;
+                if (!AutotestWriteAllowed(out gate)) return gate;
+                if (main == null || victim == null) return "hit_actor_missing";
+                if (_bestiaryPC3Loan == null || !_bestiaryPC3Loan.Held) return "loan_no_longer_held";
                 DamageReceiver receiver = victim.mainDamageReceiver;
                 Health health = victim.Health;
-                if (receiver == null || health == null) return false;
+                if (receiver == null || health == null) return "target_receiver_or_health_missing";
+                if (health.IsDead) return "target_already_dead";
                 if (lethal) health.SetInvincible(false);
                 DamageInfo info = new DamageInfo(main);
                 info.damageValue = lethal ? health.MaxHealth * 20f : BestiaryPC3HitDamage;
@@ -420,12 +443,12 @@ namespace BossRush
                 info.damageNormal = normal.sqrMagnitude > 1e-4f ? normal.normalized : Vector3.forward;
                 info.toDamageReceiver = receiver;
                 receiver.Hurt(info);
-                return true;
+                return null;
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[Validation] PC3 模拟命中失败: " + e.Message);
-                return false;
+                return "hit_threw:" + e.GetType().Name;
             }
         }
 
@@ -440,7 +463,8 @@ namespace BossRush
             foreach (BestiaryMember other in BestiaryMembers("any"))
             {
                 if (moved >= 2) break;
-                if (other == null || other == target || other.Character == null) continue;
+                if (other == null || other == target || other.Character == null || other.Character.Health == null
+                    || other.Character.Health.IsDead || !Team.IsEnemy(main.Team, other.Character.Team)) continue;
                 try
                 {
                     other.Character.SetPosition(at + side * (moved == 0 ? BestiaryPC3NeighborMeters : -BestiaryPC3NeighborMeters));
@@ -451,70 +475,214 @@ namespace BossRush
                     ModBehaviour.DevLog("[Validation] PC3 挪邻居失败: " + e.Message);
                 }
             }
+            if (moved > 0) Physics.SyncTransforms();
             return moved;
         }
 
-        /// <summary>背包（含容器，最多 4 层）里找这个 TypeID 的一件。</summary>
-        private static Item BestiaryPC3FindInPack(CharacterMainControl main, int typeId)
+        private string BestiaryPC3BorrowWeapon(CharacterMainControl main, int typeId)
         {
-            Item root = main != null ? main.CharacterItem : null;
-            return root != null ? BestiaryPC3FindIn(root.Inventory, typeId, 0) : null;
-        }
-
-        private static Item BestiaryPC3FindIn(Inventory inventory, int typeId, int depth)
-        {
-            if (inventory == null || inventory.Content == null || depth > 4) return null;
-            foreach (Item item in inventory.Content)
-            {
-                if (item == null) continue;
-                if (item.TypeID == typeId) return item;
-                Item inner = BestiaryPC3FindIn(item.Inventory, typeId, depth + 1);
-                if (inner != null) return inner;
-            }
-            return null;
-        }
-
-        /// <summary>换到手上；第一次换手时记下原来拿着的（换回用）。返回 null 表示拿上了。</summary>
-        private string BestiaryPC3Hold(CharacterMainControl main, Item item)
-        {
+            if (_bestiaryPC3Loan != null) return "previous_weapon_loan_active";
+            Inventory pack = main != null && main.CharacterItem != null ? main.CharacterItem.Inventory : null;
+            if (pack == null) return "player_pack_missing";
             try
             {
-                if (!_bestiaryPC3HoldSaved)
-                {
-                    DuckovItemAgent agent = main.CurrentHoldItemAgent;
-                    _bestiaryPC3OrigHold = agent != null ? agent.Item : null;
-                    _bestiaryPC3HoldSaved = true;
-                }
-                if (main.ChangeHoldItem(item)) return null;
-                DuckovItemAgent now = main.CurrentHoldItemAgent;
-                return now != null && now.Item == item ? null : "change_hold_refused";
+                if (!BossRushDynamicItemRegistry.EnsureRegistered(typeId)) return "weapon_not_registered";
+                Item item = ItemAssetsCollection.InstantiateSync(typeId);
+                if (item == null) return "weapon_instantiate_failed";
+                _bestiaryPC3Loan = new BestiaryPackLoan(main, pack, item);
+                return _bestiaryPC3Loan.Deliver(typeId);
             }
             catch (Exception e)
             {
-                return "change_hold_threw:" + e.GetType().Name;
+                return "weapon_delivery_threw:" + e.GetType().Name;
             }
         }
 
-        private void BestiaryPC3RestoreHold()
+        private string BestiaryPC3ReturnWeapon()
         {
-            if (!_bestiaryPC3HoldSaved) return;
-            CharacterMainControl main = CharacterMainControl.Main;
-            try
+            if (_bestiaryPC3Loan == null) return null;
+            string problem = _bestiaryPC3Loan.Return();
+            if (problem == null) _bestiaryPC3Loan = null;
+            return problem;
+        }
+
+        private void BestiaryPC3RecordWeaponReturn(F3AutotestStepRecord record, string label)
+        {
+            string problem = BestiaryPC3ReturnWeapon();
+            if (problem != null) AutotestFail(record, label + ":return", problem, null, true);
+        }
+
+        private bool RestoreBestiaryTestLoans(CharacterMainControl player = null)
+        {
+            bool restored = true;
+            if (_bestiaryP3Loan != null && (player == null || _bestiaryP3Loan.BelongsTo(player)))
+                restored &= RecordBestiaryLoanRestore(BestiaryP3ReturnLoan(), "p3_item_restore=true");
+            if (_bestiaryP5HelmetSlot != null && (player == null || _bestiaryP5HelmetSlot.Master == player.CharacterItem))
+                restored &= RecordBestiaryLoanRestore(BestiaryP5RestoreHelmet(), "p5_helmet_restore=true");
+            if (_bestiaryPC3Loan != null && (player == null || _bestiaryPC3Loan.BelongsTo(player)))
+                restored &= RecordBestiaryLoanRestore(BestiaryPC3ReturnWeapon(), "pc3_weapon_restore=true");
+            if (_bestiaryPC3GearSwapped && (player == null || _bestiaryPC3HelmetSlot.Master == player.CharacterItem))
+                restored &= RecordBestiaryLoanRestore(BestiaryPC3RestoreGear(), "pc3_gear_restore=true");
+            return restored;
+        }
+
+        private bool RecordBestiaryLoanRestore(string problem, string metrics)
+        {
+            if (problem != null) Record("SUITE_EXECUTION", "FAIL", 0L, metrics, problem);
+            return problem == null;
+        }
+
+        internal static bool RestoreBestiaryLoansBeforeCharacterSave(LevelManager level)
+        {
+            F3GameplayValidationRunner runner = _instance;
+            if (runner == null || level == null) return true;
+            CharacterMainControl player = level.MainCharacter;
+            return player == null || player.CharacterItem == null || runner.RestoreBestiaryTestLoans(player);
+        }
+
+        /// <summary>只追踪本次实例与它的原持有者。满包时借一个格子，归还后恢复原容量。</summary>
+        private sealed class BestiaryPackLoan
+        {
+            private readonly CharacterMainControl _player;
+            private readonly Inventory _pack;
+            private Item _loan;
+            private Item _originalHold;
+            private bool _changedHold;
+            private Stat _capacityStat;
+            private Modifier _capacityBonus;
+            private int _originalLastIndex;
+
+            internal BestiaryPackLoan(CharacterMainControl player, Inventory pack, Item item)
             {
-                if (main != null)
+                _player = player;
+                _pack = pack;
+                _loan = item;
+            }
+
+            internal bool Expanded { get { return _capacityBonus != null; } }
+            internal bool Held { get { return _loan != null && CurrentHold() == _loan && _loan.InInventory == _pack; } }
+            internal bool BelongsTo(CharacterMainControl player) { return player == _player; }
+
+            internal string Deliver(int typeId, bool allowStackable = false)
+            {
+                string gate;
+                if (!AutotestWriteAllowed(out gate)) return gate;
+                if (_loan.TypeID != typeId || (!allowStackable && _loan.Stackable)) return "invalid_loan_instance";
+                int empty = _pack.GetFirstEmptyPosition();
+                if (empty < 0 || empty >= _pack.Capacity)
                 {
-                    Item orig = _bestiaryPC3OrigHold;
-                    DuckovItemAgent agent = main.CurrentHoldItemAgent;
-                    Item current = agent != null ? agent.Item : null;
-                    if (current != orig) main.ChangeHoldItem(orig);
+                    _originalLastIndex = _pack.GetLastItemPosition();
+                    _capacityStat = _player.CharacterItem.GetStat("InventoryCapacity");
+                    if (_capacityStat == null) return "inventory_capacity_stat_missing";
+                    int needed = (empty >= 0 ? empty : _pack.Content.Count) + 1;
+                    // LateUpdate 会按角色属性校正实际格数。最后叠加的临时修饰只属于本次借用。
+                    if (Mathf.RoundToInt(_capacityStat.Value) < needed)
+                    {
+                        _capacityBonus = new Modifier(ModifierType.Add, needed - _capacityStat.Value, true, int.MaxValue, this);
+                        _capacityStat.AddModifier(_capacityBonus);
+                    }
+                    _pack.SetCapacity(Mathf.RoundToInt(_capacityStat.Value));
+                }
+                if (!ItemUtilities.SendToPlayerCharacterInventory(_loan, true) || _loan.InInventory != _pack)
+                    return Expanded ? "expanded_player_pack_rejected" : "player_pack_rejected";
+                return _loan.GetCharacterItem() == _player.CharacterItem ? null : "weapon_owner_mismatch";
+            }
+
+            private Item CurrentHold()
+            {
+                DuckovItemAgent agent = _player.CurrentHoldItemAgent;
+                return agent != null ? agent.Item : null;
+            }
+
+            internal string Hold()
+            {
+                if (_loan == null || _player == null || _loan.GetCharacterItem() != _player.CharacterItem) return "weapon_owner_mismatch";
+                try
+                {
+                    _originalHold = CurrentHold();
+                    _changedHold = true;
+                    if (!_player.ChangeHoldItem(_loan)) return "change_hold_refused";
+                    return CurrentHold() == _loan ? null : "held_weapon_agent_missing";
+                }
+                catch (Exception e)
+                {
+                    return "change_hold_threw:" + e.GetType().Name;
                 }
             }
-            catch (Exception e)
+
+            internal string Return()
             {
-                ModBehaviour.DevLog("[Validation] PC3 换回手上物件失败: " + e.Message);
+                string holdProblem = null;
+                try
+                {
+                    if (_changedHold && _player != null)
+                    {
+                        Item held = CurrentHold();
+                        if (held != _originalHold && (held == _loan || held == null))
+                        {
+                            // 中止时可能正在挥砍，角色入口会锁背包。官方持有器仍能撤下这个用例的武器。
+                            if (!_player.ChangeHoldItem(_originalHold) && _player.agentHolder != null)
+                                _player.agentHolder.ChangeHoldItem(_originalHold);
+                            if (CurrentHold() != _originalHold) holdProblem = "original_hold_not_restored";
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    holdProblem = "original_hold_restore_threw:" + e.GetType().Name;
+                }
+                _changedHold = holdProblem != null;
+                try
+                {
+                    if (_loan != null)
+                    {
+                        _loan.Detach();
+                        if (_loan.ParentObject != null) return "loan_still_attached";
+                        _loan.DestroyTree();
+                        _loan = null;
+                    }
+                    if (Expanded)
+                    {
+                        int restored = Mathf.RoundToInt(_capacityStat.Value - _capacityBonus.Value);
+                        if (_pack != null && !FitPackToRestoredCapacity(restored))
+                            return "temporary_pack_slot_occupied";
+                        _capacityStat.RemoveModifier(_capacityBonus);
+                        _capacityBonus = null;
+                        if (_pack != null) _pack.SetCapacity(Mathf.RoundToInt(_capacityStat.Value));
+                    }
+                    return holdProblem;
+                }
+                catch (Exception e)
+                {
+                    return "weapon_return_threw:" + e.GetType().Name;
+                }
             }
-            _bestiaryPC3OrigHold = null;
-            _bestiaryPC3HoldSaved = false;
+
+            private bool FitPackToRestoredCapacity(int capacity)
+            {
+                int keepThrough = Math.Max(capacity - 1, _originalLastIndex);
+                int last = _pack.GetLastItemPosition();
+                if (last <= keepThrough) return true;
+                List<Item> content = _pack.Content;
+                int spaces = 0;
+                for (int i = 0; i < capacity; i++)
+                    if (content[i] == null) spaces++;
+                for (int i = keepThrough + 1; i <= last; i++)
+                    if (content[i] != null && --spaces < 0) return false;
+
+                // 官方按 Content 的索引保存物品，容量变化后重建格子。同一背包内移位保留物品归属与手持代理。
+                int next = 0;
+                for (int i = keepThrough + 1; i <= last; i++)
+                {
+                    if (content[i] == null) continue;
+                    while (content[next] != null) next++;
+                    content[next++] = content[i];
+                    content[i] = null;
+                }
+                int end = _pack.GetLastItemPosition() + 1;
+                content.RemoveRange(end, content.Count - end);
+                return true;
+            }
         }
 
         private static string BestiaryPC3TraitName(int trait)
@@ -527,51 +695,41 @@ namespace BossRush
         #region 套装：穿脱、修饰读回、条件
 
         /// <summary>插回原来的头甲（换下来的测试件销毁）；没换过直接返回。</summary>
-        private void BestiaryPC3RestoreGear()
+        private string BestiaryPC3RestoreGear()
         {
-            if (!_bestiaryPC3GearSwapped) return;
-            CharacterMainControl main = CharacterMainControl.Main;
-            try
-            {
-                if (main != null)
-                {
-                    BestiaryPC3PutBack(main.HelmatSlot(), _bestiaryPC3OrigHelmet, _bestiaryPC3TestHelmet);
-                    BestiaryPC3PutBack(main.ArmorSlot(), _bestiaryPC3OrigArmor, _bestiaryPC3TestArmor);
-                }
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[Validation] PC3 插回原头甲失败: " + e.Message);
-            }
-            BestiaryPC3Discard(_bestiaryPC3TestHelmet);
-            BestiaryPC3Discard(_bestiaryPC3TestArmor);
+            if (!_bestiaryPC3GearSwapped) return null;
+            string helm = BestiaryPC3PutBack(_bestiaryPC3HelmetSlot, _bestiaryPC3OrigHelmet, _bestiaryPC3TestHelmet);
+            string armor = BestiaryPC3PutBack(_bestiaryPC3ArmorSlot, _bestiaryPC3OrigArmor, _bestiaryPC3TestArmor);
+            if (helm == null) _bestiaryPC3TestHelmet = null;
+            if (armor == null) _bestiaryPC3TestArmor = null;
+            if (helm != null || armor != null) return "gear_restore_failed:helmet=" + helm + ",armor=" + armor;
             _bestiaryPC3OrigHelmet = _bestiaryPC3OrigArmor = _bestiaryPC3TestHelmet = _bestiaryPC3TestArmor = null;
+            _bestiaryPC3HelmetSlot = _bestiaryPC3ArmorSlot = null;
             _bestiaryPC3GearSwapped = false;
+            return null;
         }
 
-        private static void BestiaryPC3PutBack(Slot slot, Item orig, Item test)
+        private static string BestiaryPC3PutBack(Slot slot, Item orig, Item test)
         {
-            if (slot == null) return;
-            if (orig != null)
-            {
-                if (slot.Content == orig) return;
-                Item unplugged;
-                if (!slot.Plug(orig, out unplugged)) ModBehaviour.DevLog("[Validation] PC3 原件插不回槽位 " + slot.Key);
-                return;
-            }
-            if (slot.Content != null && slot.Content == test) slot.Unplug();
-        }
-
-        private static void BestiaryPC3Discard(Item test)
-        {
-            if (test == null) return;
             try
             {
-                if (test.PluggedIntoSlot == null) test.DestroyTree();
+                if (slot == null) return "slot_missing";
+                Item current = slot.Content;
+                if (current != orig && current != null && current != test) return "slot_occupied_by_other_item";
+                if (current != orig && orig != null)
+                {
+                    Item unplugged;
+                    if (!slot.Plug(orig, out unplugged) || slot.Content != orig) return "original_slot_rejected";
+                }
+                if (test == null) return null;
+                test.Detach();
+                if (test.ParentObject != null) return "gear_loan_still_attached";
+                test.DestroyTree();
+                return slot.Content == orig ? null : "original_gear_not_restored";
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[Validation] PC3 测试件销毁失败: " + e.Message);
+                return "gear_restore_threw:" + e.GetType().Name;
             }
         }
 
@@ -713,26 +871,41 @@ namespace BossRush
                 }
                 case GearSetRegistry.LastShiftBiome:
                 {
-                    why = BestiaryPC3CheckCondition(main, GearSetRegistry.CondHurtBoost, false);
-                    string from;
-                    if (why == null && !BestiaryPC3HurtMain(main, out from))
+                    Health health = main.Health;
+                    if (health == null) { AutotestFail(record, cond, "no_health", null, true); yield break; }
+                    bool invincible = health.Invincible;
+                    string from = null;
+                    try
                     {
-                        record.Assertions.Add(AutotestAssertion(cond, "SKIP", "no_attacker_nearby", null));
-                        break;
+                        // 两个观察窗里隔离杂兵的重复受击，否则会合法地刷新这 2.5 秒。仅指定的一击开放受伤。
+                        health.SetInvincible(true);
+                        float deadline = Time.realtimeSinceStartup + 8f;
+                        while (BestiaryPC3CheckCondition(main, GearSetRegistry.CondHurtBoost, false) != null
+                            && !ShouldAbort() && Time.realtimeSinceStartup < deadline) yield return null;
+                        why = BestiaryPC3CheckCondition(main, GearSetRegistry.CondHurtBoost, false);
+                        string gate;
+                        if (ShouldAbort() || !AutotestWriteAllowed(out gate)) yield break;
+                        if (why == null)
+                        {
+                            health.SetInvincible(false);
+                            bool hit = BestiaryPC3HurtMain(main, out from);
+                            health.SetInvincible(true);
+                            if (!hit) why = "controlled_hit_did_not_reduce_health";
+                        }
+                        yield return WaitAutotestReal(0.3f);
+                        if (why == null) why = BestiaryPC3CheckCondition(main, GearSetRegistry.CondHurtBoost, true);
+                        float expires = Time.time + GearSetRegistry.HurtBoostSeconds + GearSetRegistry.ConditionPollSeconds;
+                        deadline = Time.realtimeSinceStartup + 10f;
+                        while (!ShouldAbort() && Time.time < expires && Time.realtimeSinceStartup < deadline) yield return null;
+                        if (why == null) why = BestiaryPC3CheckCondition(main, GearSetRegistry.CondHurtBoost, false);
                     }
-                    yield return WaitAutotestReal(0.3f);
-                    if (why == null) why = BestiaryPC3CheckCondition(main, GearSetRegistry.CondHurtBoost, true);
-                    yield return WaitAutotestReal(GearSetRegistry.HurtBoostSeconds + 0.3f);
-                    if (why == null) why = BestiaryPC3CheckCondition(main, GearSetRegistry.CondHurtBoost, false);
-                    record.Assertions.Add(AutotestBool(cond, why == null, why, "boost=" + GearSetRegistry.HurtBoostSpeed + ",for=" + GearSetRegistry.HurtBoostSeconds + "s"));
+                    finally { if (health != null) health.SetInvincible(invincible); }
+                    record.Assertions.Add(AutotestBool(cond, why == null, why, "attacker=" + from + ",for=" + GearSetRegistry.HurtBoostSeconds + "s"));
                     break;
                 }
                 case GearSetRegistry.TidegateBiome:
                 {
-                    bool wading = GearSetRegistry.Wading(main.BodyInWater, main.HeadInWater, main.Swimming);
-                    why = BestiaryPC3CheckCondition(main, GearSetRegistry.CondWade, wading);
-                    record.Assertions.Add(AutotestBool(cond + ":consistent", why == null, why, "wading=" + wading));
-                    if (!wading) record.Assertions.Add(AutotestAssertion(cond + ":in_water", "SKIP", "no_water_at_test_spot", "compensation=" + BestiaryPC3F(GearSetRegistry.WadeCompensation())));
+                    yield return BestiaryPC3Wade(record, cond, main);
                     break;
                 }
                 case GearSetRegistry.StormZoneBiome:
@@ -747,6 +920,64 @@ namespace BossRush
                 default:
                     // J-Lab、37 号：只有常驻属性，已在 :worn 里核。
                     break;
+            }
+        }
+
+        private IEnumerator BestiaryPC3Wade(F3AutotestStepRecord record, string label, CharacterMainControl main)
+        {
+            var session = TidegateSessionOrNull();
+            var water = session == null ? null : session.DevWater;
+            if (water == null) { AutotestFail(record, label, "tidegate_water_missing", null, true); yield break; }
+            Vector3 origin = main.transform.position;
+            int previous = water.DevSwimOverride, mask = LayerMask.GetMask("Water");
+            float head = main.characterModel != null && main.characterModel.FaceMaskSocket != null
+                ? main.characterModel.FaceMaskSocket.position.y - origin.y : 1f;
+            bool initiallyWading = GearSetRegistry.Wading(main.BodyInWater, main.HeadInWater, main.Swimming);
+            string initial = BestiaryPC3CheckCondition(main, GearSetRegistry.CondWade, initiallyWading);
+            record.Assertions.Add(AutotestBool(label + ":baseline", initial == null, initial, "wading=" + initiallyWading));
+            int tried = 0;
+            try
+            {
+                // 复用潮闸镇演练的负重条件；水面、官方涉水标志和实际套装修饰均由生产逻辑计算。
+                water.DevSwimOverride = 2;
+                for (int ring = 1; ring <= 20 && !ShouldAbort(); ring++)
+                {
+                    string gate;
+                    if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
+                    for (int n = 0; n < 32; n++)
+                    {
+                        Vector3 raw = origin + Quaternion.AngleAxis(n * 11.25f + ring * 3f, Vector3.up) * Vector3.forward * (ring * 4f);
+                        RaycastHit floor;
+                        if (!Physics.Raycast(raw + Vector3.up * 16f, Vector3.down, out floor, 48f,
+                            Duckov.Utilities.GameplayDataSettings.Layers.groundLayerMask, QueryTriggerInteraction.Ignore)
+                            || floor.normal.y < 0.7f || !Physics.CheckSphere(floor.point + Vector3.up * 0.35f, 0.2f, mask, QueryTriggerInteraction.Collide)
+                            || Physics.CheckSphere(floor.point + Vector3.up * head, 0.2f, mask, QueryTriggerInteraction.Collide)) continue;
+                        if (!AutotestWriteAllowed(out gate) || ShouldAbort()) yield break;
+                        main.SetPosition(floor.point + Vector3.up * 0.05f);
+                        if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                        tried++;
+                        yield return WaitAutotestReal(0.8f);
+                        if (main != null && GearSetRegistry.Wading(main.BodyInWater, main.HeadInWater, main.Swimming))
+                        {
+                            string why = BestiaryPC3CheckCondition(main, GearSetRegistry.CondWade, true);
+                            record.Assertions.Add(AutotestBool(label + ":in_water", why == null, why, "ground=" + floor.point + ",tried=" + tried));
+                            yield break;
+                        }
+                        if (tried >= 10) break;
+                    }
+                    if (tried >= 10) break;
+                    yield return null;
+                }
+                if (!ShouldAbort()) AutotestFail(record, label, "no_verified_wading_spot", "tried=" + tried, false);
+            }
+            finally
+            {
+                water.DevSwimOverride = previous;
+                if (main != null && ReferenceEquals(session, TidegateSessionOrNull()) && main == CharacterMainControl.Main)
+                {
+                    main.SetPosition(origin);
+                    if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                }
             }
         }
 
@@ -784,28 +1015,30 @@ namespace BossRush
         private IEnumerator BestiaryPC3Knock(F3AutotestStepRecord record, string cond, CharacterMainControl main, string familyId)
         {
             int forkId = BestiaryItemIds.Gear(BestiaryItemCatalog.MeleeWeaponBiome, BestiaryItemIds.GearWeapon, false);
-            Item fork = BestiaryPC3FindInPack(main, forkId);
+            string gate;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, cond, gate, null, true); yield break; }
             List<BestiaryMember> found = BestiaryMembers(string.IsNullOrEmpty(familyId) ? "any" : familyId);
             BestiaryMember target = found.Count > 0 ? found[0] : null;
-            if (fork == null || target == null || target.Character == null)
+            if (target == null || target.Character == null)
             {
-                record.Assertions.Add(AutotestAssertion(cond, "SKIP", fork == null ? "pitchfork_not_in_pack" : "no_member_nearby", null));
+                AutotestFail(record, cond, "no_member_nearby", "family=" + familyId, true);
                 yield break;
             }
             try
             {
-                string why = BestiaryPC3Hold(main, fork);
+                string why = BestiaryPC3BorrowWeapon(main, forkId);
+                if (why == null) why = _bestiaryPC3Loan.Hold();
                 if (why == null) yield return WaitAutotestReal(0.3f);
                 if (why == null && !BestiaryGearSetEffects.KnockArmed) why = "knock_not_armed";
                 int before = BestiaryGearSetEffects.Knocks;
-                if (why == null && !BestiaryPC3Hit(main, target.Character, forkId, false)) why = "hit_threw";
+                if (why == null) why = BestiaryPC3Hit(main, target.Character, forkId, false);
                 if (why == null) yield return WaitAutotestReal(0.3f);
                 if (why == null && BestiaryGearSetEffects.Knocks <= before) why = "not_knocked";
                 record.Assertions.Add(AutotestBool(cond, why == null, why, "knocks=" + (BestiaryGearSetEffects.Knocks - before) + ",meters=" + GearSetRegistry.KnockMeters));
             }
             finally
             {
-                BestiaryPC3RestoreHold();
+                BestiaryPC3RecordWeaponReturn(record, cond);
             }
         }
 
@@ -813,17 +1046,38 @@ namespace BossRush
         private IEnumerator BestiaryPC3Fall(F3AutotestStepRecord record, string cond, CharacterMainControl main)
         {
             Vector3 origin = main.transform.position;
-            if (Physics.Raycast(origin + Vector3.up * 2.2f, Vector3.up, BestiaryPC1DropMeters, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-            {
-                record.Assertions.Add(AutotestAssertion(cond, "SKIP", "roof_overhead", null));
-                yield break;
-            }
             int before = BestiaryGearSetEffects.FallClamps;
-            var fall = new float[2];
-            yield return BestiaryPC1Drop(main, origin, fall);
+            var fall = new float[3];
+            bool found = false;
+            var layers = Duckov.Utilities.GameplayDataSettings.Layers;
+            int solid = layers.wallLayerMask | layers.groundLayerMask | layers.halfObsticleLayer;
+            for (int i = 0; i <= 8 && !ShouldAbort(); i++)
+            {
+                Vector3 raw = i == 0 ? origin : origin + Quaternion.Euler(0f, (i - 1) * 45f, 0f) * Vector3.forward * 5f;
+                Vector3 ground;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(raw, origin, 2f, 0f, out ground)
+                    || Physics.CheckCapsule(ground + Vector3.up * 0.55f, ground + Vector3.up * (BestiaryPC1DropMeters + 1.6f),
+                        0.35f, solid, QueryTriggerInteraction.Ignore)) continue;
+                string gate;
+                if (!AutotestWriteAllowed(out gate) || main != CharacterMainControl.Main) yield break;
+                found = true;
+                main.SetPosition(ground);
+                float settle = Time.realtimeSinceStartup + 2f;
+                do { yield return null; } while (!ShouldAbort() && !main.IsOnGround && Time.realtimeSinceStartup < settle);
+                if (ShouldAbort()) yield break;
+                if (!main.IsOnGround) continue;
+                fall = new float[3];
+                before = BestiaryGearSetEffects.FallClamps;
+                yield return BestiaryPC1Drop(main, ground, fall);
+                // 真的走过一段垂直位移才算一次落体；发生了自由落体但没有限速必须保留失败。
+                if (fall[2] >= 0.5f) break;
+            }
+            if (ShouldAbort()) yield break;
+            if (!found || fall[2] < 0.5f)
+            { AutotestFail(record, cond, found ? "no_downward_displacement" : "no_open_drop_column", "drop_m=" + fall[2], true); yield break; }
             int clamps = BestiaryGearSetEffects.FallClamps - before;
             string why = clamps <= 0 ? "fall_not_clamped" : fall[0] > BestiaryConsumableRules.PumiceFallSpeed + BestiaryPC1FallSlack ? "fall_not_slowed" : null;
-            record.Assertions.Add(AutotestBool(cond, why == null, why, "clamps=" + clamps + ",max_fall=" + BestiaryPC3F(fall[0]) + ",air_frames=" + fall[1]));
+            record.Assertions.Add(AutotestBool(cond, why == null, why, "clamps=" + clamps + ",max_fall=" + BestiaryPC3F(fall[0]) + ",air_frames=" + fall[1] + ",drop_m=" + BestiaryPC3F(fall[2])));
         }
 
         /// <summary>末班编组站：以最近一只家族怪（没有就随便一个别的角色）为来源，经主角的 DamageReceiver.Hurt 打 1 点（走受击前缀）。</summary>
@@ -851,9 +1105,11 @@ namespace BossRush
                 info.damagePoint = main.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift;
                 info.damageNormal = Vector3.forward;
                 info.toDamageReceiver = receiver;
+                float before = main.Health.CurrentHealth;
+                if (before <= 1f) return false;
                 receiver.Hurt(info);
                 from = source.name;
-                return true;
+                return main.Health.CurrentHealth < before;
             }
             catch (Exception e)
             {

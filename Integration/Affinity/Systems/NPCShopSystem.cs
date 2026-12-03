@@ -936,8 +936,8 @@ namespace BossRush
                             priceText.text = disabledText;
                             // 「不可出售」是拒绝，用危险字色；「选择商品」只是提示，用次级字（UD-44：不再写死 (1,0.4,0.4)）。
                             priceText.color = selected != null && selected.Target != null
-                                ? BossRushUIColors.DangerText
-                                : BossRushUIColors.TextSecondary;
+                                ? BossRushHudColors.DangerText
+                                : BossRushHudColors.TextSecondary;
                         }
                     }
 
@@ -974,7 +974,7 @@ namespace BossRush
                         priceText.text = priceAvailable
                             ? L10n.T("净化点 ", "Purification ") + price.ToString("N0")
                             : L10n.T("价格不可用", "Price unavailable");
-                        priceText.color = canAfford ? BossRushUIColors.TextPrimary : BossRushUIColors.DangerText;
+                        priceText.color = canAfford ? BossRushHudColors.TextPrimary : BossRushHudColors.DangerText;
                     }
                 }
 

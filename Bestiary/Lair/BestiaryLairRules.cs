@@ -27,6 +27,12 @@ namespace BossRush
         internal const float StormHealthFactor = 3f;
         /// <summary>拴绳余量：主角离巢穴超过半径加这么多米，巢穴主就丢下目标回巢。</summary>
         internal const float LeashSlack = 6f;
+        internal const float TargetHeight = 3f;
+        internal const string HaystackId = "fm_lair_haystack";
+        internal const string IcewormId = "ta_lair_iceworm", FloatstoneId = "si_lair_floatstone";
+        internal const string MudBreachAbility = "mud_burst", PumiceTossAbility = "pumice_toss";
+        private const float BreachMaxSpeed = 12f, BreachArrival = 0.45f, BreachArrivalHeight = 0.65f;
+        private const float BurningSpeedBonus = 0.25f;
         /// <summary>回巢时离中心这么近就算到家。</summary>
         internal const float HomeArrive = 2f;
 
@@ -81,10 +87,25 @@ namespace BossRush
             return discovered || defeated;
         }
 
-        /// <summary>巢穴主追不追：主角在巢穴半径加余量以内就追，否则回巢。</summary>
-        internal static bool Chases(float playerToCenter, float radius)
+        internal static bool BreachArrived(float distanceSquared, float height)
         {
-            return playerToCenter <= radius + LeashSlack;
+            return distanceSquared <= BreachArrival * BreachArrival && height <= BreachArrivalHeight;
+        }
+
+        internal static float BreachSpeed(float distance, float dt)
+        {
+            return dt > 0f ? System.Math.Min(BreachMaxSpeed, distance / dt) : 0f;
+        }
+
+        internal static float MoveSpeedFactor(bool burning)
+        {
+            return burning ? 1f + BurningSpeedBonus : 1f;
+        }
+
+        /// <summary>进入巢圈才交战，已经交战的目标走出余量才丢失。高度限制避免追上、下层的角色。</summary>
+        internal static bool CanFocus(float distance, float height, float radius, bool tracked)
+        {
+            return height <= TargetHeight && distance <= radius + (tracked ? LeashSlack : 0f);
         }
     }
 }

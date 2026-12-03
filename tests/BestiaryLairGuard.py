@@ -24,7 +24,9 @@
    Assets/Bestiary/Bodies 在本机时（不进公开仓库，干净签出跳过这一小项）再逐只核文件：部件连号、块数合运动原型
    （弹跳 / 悬浮 / 钻地 / 群飞恰好 1 块，分节 5 块、叠罗汉 3 块），每个文件头是 BRCM v1、贴图段长度自洽且正好读到末尾，
    part_00 带 ≥256 的整张贴图、其余部件是 4×4 占位贴图（共用 part_00 的材质）。
-9. 巢穴记忆在存档里（2026-12-01 合并 P1 后）：BestiaryLairMemory 不建集合、不留字段、没有 Clear，发现过的巢穴点经
+9. 巢穴主在每秒 Tick 选同层敌对角色，Frame 只验证并追击；手下离巢经官方 AI 返巢；巢穴招式会结算锁定的场景角色。
+10. 淤泥鳗要抵达锁定落点才兑现落招，冰虫在真实出土位置播冰屑，浮石巨像抛出实际身体部件且每条收尾都归还。
+11. 巢穴记忆在存档里（2026-12-01 合并 P1 后）：BestiaryLairMemory 不建集合、不留字段、没有 Clear，发现过的巢穴点经
    BestiaryLedger.MarkLairDiscovered、巢穴信物经 SetLairTokenPending(false) 用掉、岚潮读 StormSurgeState.AfterFlip（P6 开图快照）；模块不再清记忆；
    BestiaryLairs 开图经 memory.ConsumeToken() 用掉信物。
 """
@@ -213,6 +215,75 @@ def check_hard_fail():
             err("%s 用 CreatePrimitive 凑替身；缺身体资源必须硬失败" % p.relative_to(ROOT).as_posix())
 
 
+def check_lair_combat():
+    src = read(LAIRS)
+    tick = block_after(src, "internal void Tick(") or ""
+    target = block_after(src, "private CharacterMainControl FindTarget(") or ""
+    can_target = block_after(src, "internal static bool CanTarget(") or ""
+    drive = block_after(src, "private void Drive(") or ""
+    if ("member.LairTarget = FindTarget(member, player);" not in tick
+            or "Physics.OverlapSphereNonAlloc(" not in target or "receiver.health.TryGetCharacter()" not in target
+            or "CanTarget(member, candidate, false)" not in target or "BestiaryLairRules.CanFocus(" not in can_target
+            or "Team.IsEnemy(guard.Team, target.Team)" not in can_target
+            or "CanTarget(l.Member, target, true)" not in drive or "FindTarget(" in drive):
+        err("巢穴主须每秒寻找同层敌对角色，逐帧只核旧目标并按巢圈移动")
+    fire = block_after(src, "private static void TickHaystackFire(") or ""
+    if ("if (boss.Id == BestiaryLairRules.HaystackId) TickHaystackFire(lair);" not in tick
+            or "GameplayDataSettings.Buffs.Burn" not in fire or "c.HasBuff(burn.ID)" not in fire
+            or "lair.Burning = hasBurn;" not in fire or "BestiaryLairRules.MoveSpeedFactor(l.Burning)" not in drive):
+        err("仅麦垛怪在官方点燃存在时加快运动，并在熄灭后恢复")
+    eco = read(DIR / "BestiaryEcology.cs")
+    follower = block_after(eco, "private bool HoldLairFollower(") or ""
+    if ("m.LairLeader" not in follower or "ai.MoveToPos(guard.LairCenter);" not in follower
+            or "RestorePerception(m, ai);" not in follower or "Engage(m, target);" not in follower):
+        err("活巢穴主的手下须经官方 AI 返巢、还原或接战")
+    ability = read(DIR / "BestiaryEcologyAbilities.cs")
+    effects = read(DIR / "BestiaryEcologyAbilityEffects.cs")
+    cast = block_after(ability, "private void ResolveCast(") or ""
+    areas = block_after(ability, "private void FrameAreas(") or ""
+    hit = block_after(effects, "private int HitArea(") or ""
+    if ("!c.FromDeath && c.Owner != null && (c.Owner.LairRadius > 0f || c.Owner.LairLeader != null) ? c.Target : null" not in cast or "field.LairVictim = lairVictim;" not in cast
+            or "now, lairVictim)" not in cast or "now, s.LairVictim)" not in areas
+            or "MemberOf(lairVictim) == null" not in hit or "HitOne(a, lairVictim, false," not in hit):
+        err("巢穴招式锁定的场景角色须走落点与持续区域的同一伤害结算，并避开已有的成员结算")
+
+
+def check_lair_specials():
+    body = read(BODY)
+    ability = read(DIR / "BestiaryEcologyAbilities.cs")
+    lairs = read(LAIRS)
+    strike = block_after(ability, "private bool CastStrike(") or ""
+    start = block_after(ability, "private bool StartStrike(") or ""
+    resolve = block_after(ability, "private void ResolveCast(") or ""
+    cancel = block_after(ability, "private void CancelCast(") or ""
+    drive = block_after(lairs, "private void Drive(") or ""
+    breach = block_after(body, "internal bool EndBreach(") or ""
+    if ("SpawnPositionHelper.TryResolveReachableFrom(tp, pos, 0.5f, 0f, out center)" not in strike
+            or "body.BeginBreach(center)" not in start or "body.EndBreach(false)" not in cancel
+            or "BestiaryLairRules.BreachArrived(" not in breach or "l.Body.BreachGoal" not in drive
+            or not 0 <= resolve.find("!body.EndBreach(true)") < resolve.find("HitArea(")):
+        err("淤泥鳗要沿同一个预警点移动，抵达检查通过才结算，取消也要解除运动")
+    frame = block_after(body, "internal float Frame(") or ""
+    ice = block_after(read(DIR / "Fx" / "BestiaryFxGaitShots.cs"), "internal static void GaitBurrow(") or ""
+    if (not re.search(r"if\s*\(underground\s*&&\s*!next\).*?GaitBurrow\(shell\.transform\.position,\s*"
+                      r"shell\.transform\.forward,\s*true,\s*familyId\s*==\s*BestiaryLairRules\.IcewormId\)", frame, re.S)
+            or "ice ? Flakes(shards, 8, 0.45f)" not in ice):
+        err("冰虫实际出土的这一帧要在受击壳坐标播冰屑")
+    lob = block_after(ability, "private bool CastLob(") or ""
+    borrow = block_after(body, "internal GameObject BorrowPumice(") or ""
+    restore = block_after(body, "internal void ReturnPumice(") or ""
+    projectile = read(DIR / "Fx" / "BestiaryFxLob.cs")
+    finish = block_after(projectile, "private void Finish(") or ""
+    destroy = block_after(projectile, "private void OnDestroy(") or ""
+    if ("body.TryPumiceOrigin(out from)" not in lob or "throwsStone ? body : null" not in lob
+            or "BestiaryBodyAssets.Acquire(familyId, Kind)" not in borrow
+            or "UnityEngine.Object.Instantiate(part.gameObject, parent, false)" not in borrow
+            or "part.gameObject.SetActive(false)" not in borrow or "part.gameObject.SetActive(true)" not in restore
+            or "finally { BestiaryBodyAssets.Release(); }" not in restore
+            or "ReturnStone();" not in finish or "ReturnStone();" not in destroy):
+        err("浮石投掷要借实际身体网格，归还部件和租约覆盖正常结算、取消与场景销毁")
+
+
 def check_single_sites():
     hide_hits = []
     for d in SCAN_DIRS:
@@ -376,6 +447,8 @@ def main():
     n = check_hitfeel()
     check_rules()
     check_hard_fail()
+    check_lair_combat()
+    check_lair_specials()
     check_single_sites()
     check_lifecycle()
     check_lair_memory()

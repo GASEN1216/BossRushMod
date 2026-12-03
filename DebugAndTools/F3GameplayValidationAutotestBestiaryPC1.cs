@@ -112,6 +112,43 @@ namespace BossRush
             return Vector3.Distance(a, b);
         }
 
+        /// <summary>
+        /// 主角从 from 走开约 meters 米：8 个方向（先朝主角原来那一侧、再沿镜头左右）各试一次，落点要和 from 同一层（高差 ≤ 2 m）、
+        /// 从 from 走得到、离 from 至少 0.7 × meters。草籽饵撒在主角脚下，「朝主角那一侧」没有方向，只试一个方向会落到楼上
+        /// （2026-12-01 实机 cannot_step_away:landing_on_other_floor）。
+        /// </summary>
+        private static bool BestiaryPC1StepAway(Vector3 from, float meters, out Vector3 landed, out string why)
+        {
+            landed = from;
+            why = "no_same_floor_point";
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null) { why = "no_player"; return false; }
+            Vector3 first = player.transform.position - from;
+            first.y = 0f;
+            if (first.sqrMagnitude < 0.01f)
+            {
+                Camera camera = GameCamera.Instance != null ? GameCamera.Instance.renderCamera : Camera.main;
+                first = camera != null ? Vector3.ProjectOnPlane(camera.transform.right, Vector3.up) : Vector3.right;
+                if (first.sqrMagnitude < 0.01f) first = Vector3.right;
+            }
+            first.Normalize();
+            for (int k = 0; k < 8; k++)
+            {
+                // 0、180、90、270、45、225、135、315 度
+                float yaw = (k % 2 == 0 ? 0f : 180f) + (k / 2 == 1 ? 90f : k / 2 == 2 ? 45f : k / 2 == 3 ? 135f : 0f);
+                Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * first;
+                Vector3 point;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(from + dir * meters, from, 3f, 0f, out point)) continue;
+                if (Mathf.Abs(point.y - from.y) > 2f || BestiaryPC1Flat(point, from) < meters * 0.7f) continue;
+                landed = point;
+                player.SetPosition(point);
+                if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                why = null;
+                return true;
+            }
+            return false;
+        }
+
         // ---------------- 诱饵 ----------------
 
         private void BestiaryPC1Lure(F3AutotestStepRecord record)
@@ -455,6 +492,7 @@ namespace BossRush
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
             CharacterMainControl player = CharacterMainControl.Main;
             BestiaryConsumableRuntime runtime = BestiaryPC1Runtime();
+            _bestiaryPC1TrapVictim = null;
             List<BestiaryMember> found = BestiaryMembers(family);
             BestiaryMember m = found.Count > 0 ? found[0] : null;
             if (player == null || runtime == null || m == null)
@@ -482,6 +520,12 @@ namespace BossRush
                 float until = Time.realtimeSinceStartup + 1.5f;
                 while (runtime.TrapsSprung == sprung0 && Time.realtimeSinceStartup < until && !ShouldAbort()) yield return null;
                 notes.Add("armed=" + runtime.DevTrapsArmed + ",rooted=" + runtime.DevRooted + ",feel=" + (BestiaryHitFeel.FeedbackCount - feel0));
+                if (runtime.TrapsSprung != sprung0)
+                {
+                    _bestiaryPC1TrapVictim = runtime.LastTrapped;
+                    _bestiaryPC1TrapSprung = runtime.TrapsSprung;
+                    _bestiaryPC1TrapAt = Time.time;
+                }
                 if (runtime.TrapsSprung == sprung0) why = "trap_not_sprung";
                 else if (!ReferenceEquals(runtime.LastTrapped, m.Character)) why = "trap_caught_someone_else:" + (runtime.LastTrapped != null ? runtime.LastTrapped.name : "null");
                 else if (runtime.DevRooted < 1) why = "victim_not_rooted";
@@ -492,7 +536,17 @@ namespace BossRush
             record.Assertions.Add(AutotestBool(label, why == null, why, string.Join(",", notes.ToArray())));
         }
 
-        /// <summary>道钉夹放开：定身 3 秒到点撤掉；少了一个夹子，又能放。</summary>
+        /// <summary>pc1_trap 夹住的那只、夹住时的计数与游戏时间（pc1_trap_free 只看这一只的定身放没放）。</summary>
+        private CharacterMainControl _bestiaryPC1TrapVictim;
+        private int _bestiaryPC1TrapSprung;
+        private float _bestiaryPC1TrapAt;
+
+        /// <summary>
+        /// 道钉夹放开：pc1_trap 夹住的那只定身满 3 秒到点撤掉；少了一个夹子，又能放。
+        /// 三个夹子都放在主角脚下同一处，那只一放开就站在下一个夹子上、当场又被夹（生产 Steps 只跳过还被定着的，实机
+        /// sprung 1→2、rooted 一直是 1）。所以不看全场定身数：这一只不再被定着，或者它又被夹了一次（新的一次夹住只会发生在放开之后），
+        /// 都算放开；放开不能早于 3 秒（按游戏时间，同生产 Until）。
+        /// </summary>
         private IEnumerator BestiaryPC1TrapFree(F3AutotestStepRecord record)
         {
             const string label = "pc1_trap_free";
@@ -501,10 +555,21 @@ namespace BossRush
             CharacterMainControl player = CharacterMainControl.Main;
             BestiaryConsumableRuntime runtime = BestiaryPC1Runtime();
             if (player == null || runtime == null) { AutotestFail(record, label, "no_player_or_runtime", null, true); yield break; }
-            float until = Time.realtimeSinceStartup + BestiaryConsumableRules.TrapRootSeconds + 1.5f;
-            while (runtime.DevRooted > 0 && Time.realtimeSinceStartup < until && !ShouldAbort()) yield return WaitAutotestReal(0.2f);
+            CharacterMainControl victim = _bestiaryPC1TrapVictim;
+            if (victim == null) { AutotestFail(record, label, "no_trapped_victim_from_pc1_trap", runtime.DevDescribe(), true); yield break; }
+            float until = Time.realtimeSinceStartup + BestiaryConsumableRules.TrapRootSeconds + 1.5f, releasedAt = -1f;
+            bool recaught = false;
+            while (!ShouldAbort() && Time.realtimeSinceStartup < until)
+            {
+                recaught = runtime.TrapsSprung > _bestiaryPC1TrapSprung && ReferenceEquals(runtime.LastTrapped, victim);
+                if (!runtime.DevIsRooted(victim) || recaught) { releasedAt = Time.time; break; }
+                yield return null;
+            }
             var notes = new List<string>();
-            string why = runtime.DevRooted > 0 ? "still_rooted_after_3s" : null;
+            float held = releasedAt < 0f ? -1f : releasedAt - _bestiaryPC1TrapAt;
+            notes.Add("held_s=" + held.ToString("F2", CultureInfo.InvariantCulture) + ",recaught=" + recaught);
+            string why = releasedAt < 0f ? "still_rooted_after_3s"
+                : held < BestiaryConsumableRules.TrapRootSeconds - 0.15f ? "released_early" : null;
             if (why == null) why = BestiaryPC1Use(BestiaryConsumable.SpikeTrap, player, true, false, notes);
             notes.Add(runtime.DevDescribe());
             record.Assertions.Add(AutotestBool(label, why == null, why, string.Join(",", notes.ToArray())));
@@ -572,33 +637,37 @@ namespace BossRush
             float hp0 = player.Health.CurrentHealth;
             var control = new float[2];
             yield return BestiaryPC1Drop(player, origin, control);
+            int clampsBefore = runtime.DevPumiceClamps;
             string why = BestiaryPC1Use(BestiaryConsumable.PumicePowder, player, true, true, notes);
             var slowed = new float[2];
             if (why == null) yield return BestiaryPC1Drop(player, origin, slowed);
+            int clamps = runtime.DevPumiceClamps - clampsBefore;
             if (why == null) why = BestiaryPC1Use(BestiaryConsumable.PumicePowder, player, false, false, notes);
             runtime.DevExpire(BestiaryConsumable.PumicePowder);
             notes.Add("fall_speed=" + control[0].ToString("F2", CultureInfo.InvariantCulture) + "->" + slowed[0].ToString("F2", CultureInfo.InvariantCulture)
-                + ",air_frames=" + control[1] + "/" + slowed[1] + ",hp=" + hp0.ToString("F1", CultureInfo.InvariantCulture) + "->"
+                + ",air_frames=" + control[1] + "/" + slowed[1] + ",pumice_clamps=" + clamps + ",hp=" + hp0.ToString("F1", CultureInfo.InvariantCulture) + "->"
                 + player.Health.CurrentHealth.ToString("F1", CultureInfo.InvariantCulture));
             if (why == null && control[0] < BestiaryPC1FreeFallSeen)
             {
                 record.Assertions.Add(AutotestAssertion(label, "SKIP", "no_free_fall_observed", string.Join(",", notes.ToArray())));
                 yield break;
             }
-            if (why == null && slowed[0] > BestiaryConsumableRules.PumiceFallSpeed + BestiaryPC1FallSlack) why = "fall_not_slowed";
+            if (why == null) why = BestiaryConsumableRules.DevPumiceProof(slowed[0], slowed[1], clamps, BestiaryPC1FallSlack);
             record.Assertions.Add(AutotestBool(label, why == null, why, string.Join(",", notes.ToArray())));
         }
 
         /// <summary>从 origin 正上方 3 米落下，逐帧记最大下落速度（result[0]）与离地帧数（result[1]），落地或 3 秒为止。</summary>
         private IEnumerator BestiaryPC1Drop(CharacterMainControl player, Vector3 origin, float[] result)
         {
-            player.SetPosition(origin + Vector3.up * BestiaryPC1DropMeters);
+            Vector3 release = origin + Vector3.up * BestiaryPC1DropMeters;
+            player.SetPosition(release);
             float until = Time.realtimeSinceStartup + 3f;
             bool airborne = false;
             while (Time.realtimeSinceStartup < until && !ShouldAbort())
             {
                 yield return null;
                 if (player == null) yield break;
+                if (result.Length > 2) result[2] = Mathf.Max(result[2], release.y - player.transform.position.y);
                 if (!player.IsOnGround)
                 {
                     airborne = true;
@@ -629,6 +698,23 @@ namespace BossRush
             var notes = new List<string>();
             critters.DevClear();
             int made = critters.DevSpawnNear(3, 9f, 14f, false, null);
+            if (made == 0)
+            {
+                BestiarySnapToNavmesh(record);
+                Vector3 home = player.transform.position;
+                for (int k = 0; k < 24 && made == 0 && !ShouldAbort(); k++)
+                {
+                    Vector3 stand, nearby;
+                    Vector3 raw = home + Quaternion.Euler(0f, (k % 8) * 45f, 0f) * Vector3.forward * (8f + 8f * (k / 8));
+                    if (!SpawnPositionHelper.TryResolveReachableFrom(raw, home, 2f, 0f, out stand)
+                        || !FieldAdventureSupport.TryFindGround(stand, 9f, 14f, out nearby)) continue;
+                    if (!AutotestWriteAllowed(out gate)) yield break;
+                    player.SetPosition(stand);
+                    if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                    yield return null;
+                    made = critters.DevSpawnNear(3, 9f, 14f, false, null);
+                }
+            }
             if (made < 1) { record.Assertions.Add(AutotestAssertion(label, "FAIL", "no_critter_spawned", critters.DevDescribe())); yield break; }
             yield return WaitAutotestReal(0.5f);
             string why = BestiaryPC1Use(BestiaryConsumable.SeedBait, player, true, true, notes);
@@ -636,7 +722,7 @@ namespace BossRush
             // 主角走开 22 米（站着的受惊半径 8 米），免得把它们吓跑。
             Vector3 landed;
             string moved;
-            if (why == null && !BestiaryTeleportNear(bait, 22f, out landed, out moved)) why = "cannot_step_away:" + moved;
+            if (why == null && !BestiaryPC1StepAway(bait, 22f, out landed, out moved)) why = "cannot_step_away:" + moved;
             int gathered = 0, near = 0;
             if (why == null)
             {
@@ -661,7 +747,7 @@ namespace BossRush
             }
             if (why == null) why = BestiaryPC1Use(BestiaryConsumable.SeedBait, player, false, false, notes);
             // 截图：主角站到饵 10 米外（受惊半径外），画面里看得到饵和围着的小动物。
-            if (why == null) BestiaryTeleportNear(bait, 10f, out landed, out moved);
+            if (why == null && !BestiaryPC1StepAway(bait, 10f, out landed, out moved)) notes.Add("shot_stand:" + moved);
             notes.Add(critters.DevDescribe());
             record.Assertions.Add(AutotestBool(label, why == null, why, string.Join(",", notes.ToArray())));
         }

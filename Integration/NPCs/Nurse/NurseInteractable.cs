@@ -314,6 +314,7 @@ namespace BossRush
                 int level = AffinityManager.GetLevel(NurseAffinityConfig.NPC_ID);
                 if (controller != null)
                 {
+                    controller.RetrySeenStoryRewards();
                     if (level >= 3 && !AffinityManager.HasTriggeredStory(NurseAffinityConfig.NPC_ID, 3))
                     {
                         controller.TriggerStoryDialogue(3);

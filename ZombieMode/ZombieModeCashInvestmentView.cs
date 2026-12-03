@@ -153,7 +153,7 @@ namespace BossRush
             // 落在左对齐标题的右侧、右段伸到余额下面（2026-11-25 复核）。
             RectTransform cashBrush = BossRushInkSkin.CreateBrushStroke(
                 panel.transform, "AccentLine", new Vector2(240f, 5f), Vector2.zero,
-                new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.80f));
+                new Color(BossRushUIColors.Accent.r, BossRushUIColors.Accent.g, BossRushUIColors.Accent.b, 0.80f));
             if (cashBrush != null)
             {
                 cashBrush.anchorMin = cashBrush.anchorMax = new Vector2(0f, 1f);

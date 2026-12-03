@@ -45,7 +45,7 @@ namespace BossRush
         {
             GameObject panel = new GameObject("BestiaryDebugControls", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(parent, false);
-            panel.GetComponent<Image>().color = BossRushUIColors.SurfaceRaised;
+            panel.GetComponent<Image>().color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(panel.GetComponent<Image>(), 10);
             VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
@@ -60,11 +60,11 @@ namespace BossRush
                     "Auto check: raids, moves, fights and changes maps by itself, results go to the test report folder. Guide: a strip top right, ] / [ to move, = / - to mark pass / fail, \\ to finish. Test saves only."),
                 18, 66);
             string startLabel = L10n.T("开始百兽志验收引导", "Start the Bestiary check guide");
-            Button(panel.transform, L10n.T("百兽志全自动验收", "Bestiary auto check"), BossRushUIColors.Warning,
+            Button(panel.transform, L10n.T("百兽志全自动验收", "Bestiary auto check"), BossRushHudColors.Warning,
                 () => F3GameplayValidationRunner.StartBestiaryAutotestFromPanel(host));
             TextMeshProUGUI caption = null;
             caption = Button(panel.transform, running ? L10n.T("结束验收引导并看汇总", "Finish the guide and show the summary") : startLabel,
-                BossRushUIColors.AccentFill, () =>
+                BossRushHudColors.AccentFill, () =>
             {
                 if (F3GameplayValidationRunner.IsRunning)
                 {
@@ -95,17 +95,17 @@ namespace BossRush
                 L10n.T("发的东西会进存档，只用测试档；背包放不下的进仓库。刷怪只在正常出击里，刷在正前方约 30 米，照挡存活与性能上限。",
                     "Items go into the save, so use a test save; what doesn't fit goes to storage. Spawning only works in a normal raid, about 30 m ahead, and still respects the alive and performance caps."),
                 16, 48);
-            Button(parent, L10n.T("给我全部百兽志装备（本体 + 岚染 54 件）", "Give me all Bestiary gear (54, base + storm)"), BossRushUIColors.AccentFill,
+            Button(parent, L10n.T("给我全部百兽志装备（本体 + 岚染 54 件）", "Give me all Bestiary gear (54, base + storm)"), BossRushHudColors.AccentFill,
                 () => GiveForTest(GiveGear, report));
-            Button(parent, L10n.T("给我材料、消耗品与蓝图", "Give me materials, consumables and blueprints"), BossRushUIColors.AccentFill,
+            Button(parent, L10n.T("给我材料、消耗品与蓝图", "Give me materials, consumables and blueprints"), BossRushHudColors.AccentFill,
                 () => GiveForTest(GiveSupplies, report));
-            Button(parent, L10n.T("刷下一种家族", "Spawn the next family"), BossRushUIColors.Warning, () =>
+            Button(parent, L10n.T("刷下一种家族", "Spawn the next family"), BossRushHudColors.Warning, () =>
             {
                 string message;
                 bool ok = SpawnNext(out message);
                 report(message, !ok);
             });
-            Button(parent, L10n.T("本图家族各刷一只", "Spawn one of each family on this map"), BossRushUIColors.Warning, () =>
+            Button(parent, L10n.T("本图家族各刷一只", "Spawn one of each family on this map"), BossRushHudColors.Warning, () =>
             {
                 string message;
                 bool ok = StartSpawnEach(host, out message);
@@ -114,7 +114,7 @@ namespace BossRush
             bool benchOpen = BestiaryTestBench.Find(host) != null;
             Button(parent, benchOpen ? L10n.T("关闭百兽志测试台", "Close the Bestiary test bench")
                     : L10n.T("打开百兽志测试台（左侧面板：按群系逐个怪测招式、走法、词条）", "Open the Bestiary test bench (left panel: test moves, gaits and affixes per family)"),
-                BossRushUIColors.AccentFill, () =>
+                BossRushHudColors.AccentFill, () =>
                 {
                     if (BestiaryTestBench.Find(host) != null)
                     {
@@ -354,7 +354,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(text);
             text.text = value;
             text.fontSize = size;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.raycastTarget = false;
             child.GetComponent<LayoutElement>().preferredHeight = height;
             return text;

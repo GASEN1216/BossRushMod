@@ -58,13 +58,13 @@ namespace BossRush
             SetCardHeight(Mathf.Max(48f, -y + CardPadY), appearing || !live);
         }
 
-        private static readonly string AccentHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.Accent);
-        private static readonly string SecondaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
+        private static readonly string AccentHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.Accent);
+        private static readonly string SecondaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary);
         private static readonly string[] ClauseSeparator = { " · " };
         /// <summary>进度行里的「3/12」：正文色 + 等宽（数字跳动时不抖），在一行灰字里跳得出来（UE-01）。</summary>
         private static readonly Regex CountPattern = new Regex(@"\d+/\d+", RegexOptions.CultureInvariant);
         private static readonly string CountMarkup =
-            "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextPrimary) + "><mspace=0.55em>$0</mspace></color>";
+            "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextPrimary) + "><mspace=0.55em>$0</mspace></color>";
 
         /// <summary>进度行此刻的显示文本（带标签）。只在 <see cref="SetChips"/> 里内容真的变了才重算。</summary>
         private string chipsDisplay = string.Empty;

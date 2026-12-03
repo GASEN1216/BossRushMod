@@ -271,7 +271,7 @@ def main():
     if hit_sites != expect_sites:
         errors.append("D 结算只在 ResolveCast、区域结算、冲撞贴身与警报减速四处（外加 HitArea 自己），实际 %s" % hit_sites)
     start_strike = compact(method_body(abil, "private bool StartStrike("))
-    if "c.Telegraph = BestiaryFxTelegraph.Create(center, a.Radius, a.Style);" not in start_strike or "c.End = now + Mathf.Max(0.05f, warn);" not in start_strike:
+    if "c.Telegraph = BestiaryFxTelegraph.Create(center, BestiaryAbilityRules.CastRadius(a), a.Style);" not in start_strike or "c.End = now + Mathf.Max(0.05f, warn);" not in start_strike:
         errors.append("D 落招一律先建地面预警、到 now + warn 才结算")
     cast_lob = compact(method_body(abil, "private bool CastLob("))
     if "c.Telegraph = BestiaryFxTelegraph.Create(c.To, a.Radius, a.Style);" not in cast_lob or "BestiaryAbilityRules.LobFlight(" not in cast_lob \
@@ -323,8 +323,9 @@ def main():
             if re.search(banned, src):
                 errors.append("F %s 出现 %s：伏击只沉模型根，不碰官方显隐（雾里的 DuckovHider 会把它显出来）" % (name, banned))
     local_writes = re.findall(r"(\w+)\.localPosition\s*=(?!=)\s*([^;]+);", abil)
-    if sorted(set(r for r, _ in local_writes)) != ["model"] or len(local_writes) != 4:
-        errors.append("F 只许改成员模型根（model）的 localPosition：潜伏两处、升起一处、还原一处，实际 %s" % local_writes)
+    # 2026-12-02 闪现前隐身（BlinkOrVanish / FrameVanish）同伏击沉模型根，多两处。
+    if sorted(set(r for r, _ in local_writes)) != ["model"] or len(local_writes) != 6:
+        errors.append("F 只许改成员模型根（model）的 localPosition：潜伏两处、隐身两处、升起一处、还原一处，实际 %s" % local_writes)
     if "if (model != null) model.localPosition = Vector3.zero;" not in compact(method_body(abil, "private static void Unsink(")):
         errors.append("F Unsink 把模型根升回官方原位 Vector3.zero")
     if "Transform model = c.characterModel.transform;" not in compact(method_body(abil, "private void StartAmbush(")):

@@ -978,6 +978,13 @@ export const CATEGORIES: WikiCategory[] = [
         blurbZh: '等你自己撞上的那些细节',
         blurbEn: 'The details you are meant to stumble into',
       },
+      {
+        path: '/easter-eggs/crownworm',
+        zh: '冠菌蚓与冠军之影',
+        en: 'The Crownworm and the Champion',
+        blurbZh: '农场镇夜里的菌冠和水边的来客',
+        blurbEn: 'A mushroom by the bank and a visitor from the water',
+      },
     ],
   },
   {

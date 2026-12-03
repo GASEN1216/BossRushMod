@@ -35,6 +35,7 @@ CONSTANT_SOURCES = {
     "BossRushItemIds.TidegateSoundingLead": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.LastShiftStamp": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.LastShiftTicketStub": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.Slingshot": Path("Config/ConfigItemIds.cs"),
 }
 
 CONSTANT_VALUES = {

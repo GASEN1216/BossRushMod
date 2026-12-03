@@ -6,9 +6,8 @@
 // 名单与分派各加一行在 F3GameplayValidationAutotestBestiary.cs（tests/BestiaryAutotestTableGuard.py 核三方一致）。
 //   p3_items[:names]  每类抽一件：注册得上、实例化出来号对、名字键对、当前语言的名字和说明与目录一致（不是原始键、不带星号）、
 //                     品质与价值照名册、挂 Special；只读（实例化看完就销毁，不进背包）。
-//   p3_give           每类一件进主角背包（走共用的 GiveAutotestItems，过写入门）；发之前按件记下背包、仓库、缓冲区里的件数。
-//   p3_reclaim        按 p3_give 记下的件数收回多出来的（先缓冲区、再背包、再仓库），断言每件回到基准。
-//                     共用收尾 ReclaimAutotestItems 只管天空岛物品，百兽志物品要本段自己收。
+//   p3_give           各类物品逐件从官方接口进背包，堆叠件在同一帧归还，最后的单件旗帜交给 p3_reclaim。
+//   p3_reclaim        归还这轮剩余的测试件，记录已验收的交付数。
 //   p3_drop:<家族>    打倒最近的一只这个家族的怪（以主角为伤害来源走官方 Health.Hurt），等一秒半，
 //                     收集倒下处 8 米内新出现的百兽志物品，按 BestiaryDropRules.CheckObserved 核种类与件数在名册范围里。
 //   p3_recipes        注册表 102 条、祝融第一条；存档事实已绑（P1）时核每条百兽志配方按「要不要模型」进了官方配方表，没绑记 SKIP。
@@ -27,16 +26,15 @@ namespace BossRush
 {
     internal sealed partial class F3GameplayValidationRunner
     {
-        /// <summary>p3_give 属于哪一轮（每轮新建 AutotestRun；不是这一轮的基准一律作废）。</summary>
         private AutotestRun _bestiaryP3Run;
-        /// <summary>p3_give 发之前每件的件数（背包、仓库、缓冲区合计）；p3_reclaim 按它收回。</summary>
-        private readonly Dictionary<int, int> _bestiaryP3GiveBaseline = new Dictionary<int, int>();
+        private BestiaryPackLoan _bestiaryP3Loan;
+        private int _bestiaryP3Delivered;
 
         private void BestiaryP3Own()
         {
             if (ReferenceEquals(_bestiaryP3Run, _autotest)) return;
             _bestiaryP3Run = _autotest;
-            _bestiaryP3GiveBaseline.Clear();
+            _bestiaryP3Delivered = 0;
         }
 
         /// <summary>p3_drop 收集掉落的半径（米）：官方 Item.Drop 带随机抛掷，落点离倒下处几米。</summary>
@@ -67,7 +65,7 @@ namespace BossRush
         {
             BestiaryItemIds.Material(0, BestiaryItemIds.MaterialCommon), BestiaryItemIds.StormCrystal, BestiaryItemIds.SeedBait,
             BestiaryItemIds.Gear(0, BestiaryItemIds.GearHead, false), BestiaryItemIds.Gear(0, BestiaryItemIds.GearWeapon, false),
-            BestiaryItemIds.Blueprint(0, false), BestiaryItemIds.BannerFirst, BestiaryItemIds.RawMeat,
+            BestiaryItemIds.Blueprint(0, false), BestiaryItemIds.RawMeat, BestiaryItemIds.BannerFirst,
         };
 
         /// <summary>p3_items：注册、实例化、名字与说明、品质、价值、Special 标签。只读。</summary>
@@ -128,7 +126,7 @@ namespace BossRush
             }
         }
 
-        /// <summary>p3_give：每类一件进主角背包；发之前记下件数，p3_reclaim 按它收回。</summary>
+        /// <summary>p3_give：走官方接口逐件入包，按实例归还后再次使用同一个格子。</summary>
         private void BestiaryP3Give(F3AutotestStepRecord record)
         {
             const string label = "p3_give";
@@ -136,44 +134,104 @@ namespace BossRush
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); return; }
             BestiaryP3Own();
             var failed = new List<string>();
+            var player = CharacterMainControl.Main;
+            Inventory pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+            if (pack == null) { AutotestFail(record, label, "no_player_pack", null, true); return; }
+            _bestiaryP3Delivered = 0;
+            string previous = BestiaryP3ReturnLoan();
+            if (previous != null) { AutotestFail(record, label, "previous:" + previous, null, true); return; }
             foreach (int id in BestiaryP3GiveIds)
             {
-                string reason, where;
                 if (!BossRushDynamicItemRegistry.EnsureRegistered(id)) { failed.Add(id + ":not_registered"); continue; }
-                // 同一轮重复 give 只记第一次的基准，收回时连同前几次一起收。
-                if (!_bestiaryP3GiveBaseline.ContainsKey(id)) _bestiaryP3GiveBaseline[id] = CountOwnedItems(id, out where);
-                if (!GiveAutotestItems(id, 1, out reason)) failed.Add(id + ":" + reason);
+                Item item = ItemAssetsCollection.InstantiateSync(id);
+                if (item == null) { failed.Add(id + ":instantiate_failed"); continue; }
+                _bestiaryP3Loan = new BestiaryPackLoan(player, pack, item);
+                bool keepForReclaim = false;
+                string restore = null;
+                try
+                {
+                    string problem = _bestiaryP3Loan.Deliver(id, true);
+                    if (problem == null)
+                    {
+                        _bestiaryP3Delivered++;
+                        keepForReclaim = id == BestiaryP3GiveIds[BestiaryP3GiveIds.Length - 1] && !item.Stackable;
+                    }
+                    else failed.Add(id + ":" + problem);
+                }
+                finally
+                {
+                    // 官方整理会按 TypeID 合并并销毁堆叠实例。把测试件留到下一帧会丢失归属凭据。
+                    if (!keepForReclaim) restore = BestiaryP3ReturnLoan();
+                }
+                if (restore != null) { failed.Add(id + ":return:" + restore); break; }
             }
-            string metrics = "given=" + (BestiaryP3GiveIds.Length - failed.Count) + "/" + BestiaryP3GiveIds.Length;
+            string metrics = "given=" + _bestiaryP3Delivered + "/" + BestiaryP3GiveIds.Length;
             if (failed.Count == 0) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics));
             else record.Assertions.Add(AutotestAssertion(label, "FAIL", "give_failed:" + string.Join(";", failed.ToArray()), metrics));
         }
 
-        /// <summary>p3_reclaim：按 p3_give 记下的件数收回本段发出的物品，断言每件回到基准。</summary>
+        private string BestiaryP3ReturnLoan()
+        {
+            if (_bestiaryP3Loan == null) return null;
+            string problem = _bestiaryP3Loan.Return();
+            if (problem == null) _bestiaryP3Loan = null;
+            return problem;
+        }
+
+        /// <summary>p3_reclaim：回收本段借用品实例，避免销毁玩家已有的同类装备。</summary>
         private void BestiaryP3Reclaim(F3AutotestStepRecord record)
         {
             const string label = "p3_reclaim";
             string gate;
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); return; }
             BestiaryP3Own();
-            if (_bestiaryP3GiveBaseline.Count == 0) { AutotestFail(record, label, "not_given", null, false); return; }
-            var parts = new List<string>();
-            var wrong = new List<string>();
-            foreach (KeyValuePair<int, int> kv in _bestiaryP3GiveBaseline)
-            {
-                string where, after;
-                int now = CountOwnedItems(kv.Key, out where), removed = 0;
-                if (now > kv.Value) removed = RemoveOwnedItems(kv.Key, now - kv.Value);
-                int left = CountOwnedItems(kv.Key, out after);
-                parts.Add(kv.Key + ":" + kv.Value + "->" + now + ",removed=" + removed + ",after=" + left);
-                if (left != kv.Value) wrong.Add(kv.Key + (left > kv.Value ? ":not_reclaimed" : ":below_baseline") + "(" + after + ")");
-            }
-            _bestiaryP3GiveBaseline.Clear();
-            string metrics = string.Join(";", parts.ToArray());
-            record.Assertions.Add(AutotestBool(label, wrong.Count == 0, "reclaim_mismatch:" + string.Join(";", wrong.ToArray()), metrics));
+            string problem = BestiaryP3ReturnLoan();
+            string metrics = "given=" + _bestiaryP3Delivered + "/" + BestiaryP3GiveIds.Length;
+            record.Assertions.Add(AutotestBool(label, problem == null && _bestiaryP3Delivered == BestiaryP3GiveIds.Length,
+                problem ?? "give_incomplete", metrics));
         }
 
-        /// <summary>p3_drop：打倒最近的一只这个家族的怪，核倒下处新出现的百兽志物品在名册范围里。</summary>
+        private static HashSet<int> BestiaryNearbyDropBaseline()
+        {
+            var ids = new HashSet<int>();
+            foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
+                if (pickup != null) ids.Add(pickup.GetInstanceID());
+            foreach (InteractableLootbox box in UnityEngine.Object.FindObjectsOfType<InteractableLootbox>())
+                if (box != null) ids.Add(box.GetInstanceID());
+            return ids;
+        }
+
+        private static string BestiaryReadMemberDrops(F3AutotestStepRecord record, HashSet<int> before, Vector3 at, float radius, bool expectedBox,
+            List<BestiaryDrop> observed, List<string> described)
+        {
+            InteractableLootbox box = NewAutotestLootboxNear(before, at, 2f);
+            string contents;
+            int ground = 0;
+            foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
+            {
+                if (pickup == null || before.Contains(pickup.GetInstanceID()) || (pickup.transform.position - at).sqrMagnitude > radius * radius) continue;
+                Item item = pickup.ItemAgent != null ? pickup.ItemAgent.Item : null;
+                if (item == null || !BestiaryItemIds.Contains(item.TypeID)) continue;
+                int units = Math.Max(1, item.StackCount);
+                observed.Add(new BestiaryDrop(item.TypeID, units));
+                described.Add(BestiaryItemIds.Key(item.TypeID) + "x" + units + "@ground");
+                ground += units;
+            }
+            if (box != null)
+            {
+                Dictionary<int, int> counts = CountAutotestLootbox(box, record, out contents);
+                foreach (KeyValuePair<int, int> pair in counts)
+                {
+                    if (!BestiaryItemIds.Contains(pair.Key)) continue;
+                    observed.Add(new BestiaryDrop(pair.Key, pair.Value));
+                    described.Add(BestiaryItemIds.Key(pair.Key) + "x" + pair.Value + "@box");
+                }
+            }
+            if (expectedBox != (box != null)) return expectedBox ? "corpse_box_missing" : "unexpected_corpse_box";
+            return expectedBox && ground > 0 ? "planned_box_drops_on_ground" : null;
+        }
+
+        /// <summary>p3_drop：打倒最近的一只这个家族的怪，核新尸体箱或落地点的百兽志物品与分流。</summary>
         private IEnumerator BestiaryP3Drop(F3AutotestStepRecord record, string familyId)
         {
             const string label = "p3_drop";
@@ -194,28 +252,23 @@ namespace BossRush
             }
             // 上下文在打倒之前取（第一次打倒、蓝图录入都是倒下那一刻的事实）。
             BestiaryDropContext context = BestiaryDrops.ContextFor(family.Id, (int)family.Slot, false, target.Storm);
+            yield return BestiaryFrameActor(record, target.Character, label);
+            if (ShouldAbort() || _autotest.StepFailed) yield break;
             Vector3 at = target.Character.transform.position;
-            var before = new HashSet<int>();
-            foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
-                if (pickup != null) before.Add(pickup.GetInstanceID());
+            HashSet<int> before = BestiaryNearbyDropBaseline();
+            if (target.Character != null && _shelteredSubjects.Remove(target.Character.Health))
+                target.Character.Health.SetInvincible(false);
             if (!HurtAutotestToDeath(target.Character, player))
             {
                 record.Assertions.Add(AutotestAssertion(label, "FAIL", "kill_failed", "family=" + familyId));
                 yield break;
             }
+            bool expectedBox = target.LootDeath.WithBox;
             yield return WaitAutotestReal(BestiaryP3DropSettleSeconds);
             var observed = new List<BestiaryDrop>();
             var described = new List<string>();
-            foreach (InteractablePickup pickup in UnityEngine.Object.FindObjectsOfType<InteractablePickup>())
-            {
-                if (pickup == null || before.Contains(pickup.GetInstanceID())) continue;
-                if ((pickup.transform.position - at).sqrMagnitude > BestiaryP3DropRadius * BestiaryP3DropRadius) continue;
-                Item item = pickup.ItemAgent != null ? pickup.ItemAgent.Item : null;
-                if (item == null || !BestiaryItemIds.Contains(item.TypeID)) continue;
-                observed.Add(new BestiaryDrop(item.TypeID, Math.Max(1, item.StackCount)));
-                described.Add(BestiaryItemIds.Key(item.TypeID) + "x" + Math.Max(1, item.StackCount));
-            }
-            string problem = BestiaryDropRules.CheckObserved(context, observed);
+            string routeProblem = BestiaryReadMemberDrops(record, before, at, BestiaryP3DropRadius, expectedBox, observed, described);
+            string problem = routeProblem ?? BestiaryDropRules.CheckObserved(context, observed);
             List<int> seen;
             BestiaryLedger.Data.SeenDrops.TryGetValue(familyId, out seen);
             foreach (BestiaryDrop drop in observed)
@@ -233,7 +286,7 @@ namespace BossRush
             else record.Assertions.Add(AutotestAssertion(label, "FAIL", "drop_out_of_range:" + problem, metrics));
         }
 
-        /// <summary>p3_recipes：注册表结构；存档事实已绑时核每条百兽志配方是否按「要不要模型」进了官方配方表。只读。</summary>
+        /// <summary>p3_recipes：读官方表的配方、实物成本和工作台会看到的解锁列表。只读。</summary>
         private void BestiaryP3Recipes(F3AutotestStepRecord record)
         {
             const string label = "p3_recipes";
@@ -248,20 +301,38 @@ namespace BossRush
                 record.Assertions.Add(AutotestAssertion(label, "SKIP", "bestiary_save_unavailable", "registry=" + all.Count));
                 return;
             }
-            int expectedIn = 0, actualIn = 0;
+            int expectedIn = 0, actualIn = 0, expectedUnlocked = 0;
             var wrong = new List<string>();
+            var unlocked = new HashSet<string>(CraftingManager.UnlockedFormulaIDs, StringComparer.Ordinal);
             foreach (BestiaryRecipeSpec spec in BestiaryRecipeRules.Specs)
             {
-                bool want = !spec.NeedsGearModel || BestiaryItems.IsGearModelReady(spec.ResultTypeId);
+                bool want = BossRushDynamicItemRegistry.HasRegisteredPrefabWithoutEnsuring(spec.ResultTypeId)
+                    && (!spec.NeedsGearModel || BestiaryItems.IsGearModelReady(spec.ResultTypeId));
                 CraftingFormula formula;
                 bool have = CraftingFormulaCollection.TryGetFormula(spec.Id, out formula);
                 if (want) expectedIn++;
                 if (have) actualIn++;
-                if (want != have || (have && formula.result.id != spec.ResultTypeId)) wrong.Add(spec.Id);
+                bool shouldUnlock = want && (spec.UnlockBlueprint != 0
+                    ? BestiaryItemFacts.IsBlueprintRecorded(spec.UnlockBlueprint)
+                    : BestiaryRecipeRules.UnlockedBySeen(spec, BestiaryItemFacts.IsSeen));
+                if (shouldUnlock) expectedUnlocked++;
+                if (want != have || (have && !BestiaryFormulaMatches(spec, formula)) || unlocked.Contains(spec.Id) != shouldUnlock)
+                    wrong.Add(spec.Id);
             }
-            string metrics = "registry=" + all.Count + ",expected_in_table=" + expectedIn + ",in_table=" + actualIn;
+            string metrics = "registry=" + all.Count + ",expected_in_table=" + expectedIn + ",in_table=" + actualIn
+                + ",expected_bestiary_unlocked=" + expectedUnlocked;
             if (wrong.Count == 0) record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics));
             else record.Assertions.Add(AutotestAssertion(label, "FAIL", "recipe_table_mismatch:" + string.Join(",", wrong.GetRange(0, Math.Min(5, wrong.Count)).ToArray()), metrics));
+        }
+
+        private static bool BestiaryFormulaMatches(BestiaryRecipeSpec spec, CraftingFormula formula)
+        {
+            if (formula.result.id != spec.ResultTypeId || formula.result.amount != spec.ResultAmount || formula.cost.money != 0L
+                || formula.tags == null || Array.IndexOf(formula.tags, BestiaryRecipes.WorkbenchTag) < 0 || formula.cost.items == null
+                || formula.cost.items.Length != spec.CostIds.Length) return false;
+            for (int i = 0; i < spec.CostIds.Length; i++)
+                if (formula.cost.items[i].id != spec.CostIds[i] || formula.cost.items[i].amount != spec.CostCounts[i]) return false;
+            return true;
         }
 
         /// <summary>

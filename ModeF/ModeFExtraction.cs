@@ -41,7 +41,7 @@ namespace BossRush
                     position, sceneId, label, null, false);
                 if (modeFExtractionMapMarker != null)
                 {
-                    modeFExtractionMapMarker.Color = BossRushUIColors.SuccessText;   // 旧值 (0.2,1,0.2) 荧光绿，和官方地图标记不是一套（UB-25）
+                    modeFExtractionMapMarker.Color = BossRushHudColors.SuccessText;   // 旧值 (0.2,1,0.2) 荧光绿，和官方地图标记不是一套（UB-25）
                     modeFExtractionMapMarker.ScaleFactor = 1.5f;
                 }
                 ModBehaviour.DevLog("[ModeF] 撤离点地图标记已创建: " + position);

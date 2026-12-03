@@ -24,6 +24,7 @@ def main():
     out = ROOT / "Build/sandstorm-combat-timing"
     out.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix="source-", dir=out))
+    (run / ".bossrush-fixture-run").write_text(str(run.resolve()), encoding="utf-8")
     source = (ROOT / "Integration/SandstormChampion/SandstormChampionAbilityController.cs").read_text(encoding="utf-8-sig")
     generated = "using System; using System.Collections; using System.Collections.Generic; using UnityEngine; namespace BossRush { partial class SandstormChampionController {\n"
     for signature in ("private void Update()", "private void TickFight()", "private IEnumerator RunFight()",

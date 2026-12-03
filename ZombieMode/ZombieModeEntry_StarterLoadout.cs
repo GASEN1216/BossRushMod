@@ -299,7 +299,7 @@ namespace BossRush
             title.fontStyle = FontStyles.Bold;
             RectTransform starterBrush = BossRushInkSkin.CreateBrushStroke(
                 panel.transform, "AccentLine", new Vector2(360f, 5f), new Vector2(0f, -64f),
-                new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.80f));
+                new Color(BossRushUIColors.Accent.r, BossRushUIColors.Accent.g, BossRushUIColors.Accent.b, 0.80f));
             if (starterBrush != null) starterBrush.anchorMin = starterBrush.anchorMax = new Vector2(0.5f, 1f);
             ZombieModeUIHelper.CreateText("Subtitle", panel.transform,
                 L10n.T("BossRush_ZombieMode_Starter_Subtitle"), 15,

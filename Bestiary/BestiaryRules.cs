@@ -13,12 +13,12 @@
 //   开局玩家身边醒着的官方不多，百兽志马上有空位；走进原版营地、官方醒着的变多时，先收回没交手的百兽志怪让位（OverflowRecallable）。
 //   官方自己补刷（时段刷怪根到点、触发区）让总数超过上限时同样先收回；收不回（都在交手）才记一秒超出。
 //   2026-11-30 前一版用「本趟官方到过的存活峰值」：开局官方满员，要先打倒原版敌人才刷，owner 否了。
-//   造角色的开销（官方实例化模型与装备）另由「一次只造一只」「两只之间至少隔 spawnInterval 秒」摊开，这部分要实机对比。
+//   造角色的开销（官方实例化模型与装备）另由「一次只造一只」和普通刷怪间隔摊开；间隔允许玩家调密度，这部分要实机对比。
 // 刷点：官方普通敌人刷怪器上关卡设计放的全部点位（这趟没用上的也算，只读官方 Points）与官方角色的出生位置；
 //   刷怪环里一个能用的都没有时，在环上按散列取点、吸到 A* 可走面上，过同一套可达判据，通过的记成已核刷点（BestiaryRaid.TryPickPoint）。
 // 其它门槛：进图先等 firstDelay；同时存活上限；玩家附近敌对角色太多不刷（泰拉瑞亚也是附近怪多就少刷）。
 // 收回：不在玩家所在子场景、或离玩家超过官方 100 m 休眠距离、或满血（没交手）且超过收回距离，连续 RecallHoldSeconds 秒就收回；
-//   收回直接销毁，不掉东西、不算击杀，占用的掉落预算退回。
+//   收回直接销毁，不掉东西、不算击杀，不占死亡时才结算的尸体箱配额。
 // 刷什么（2026-11-30 铺到六张官方图）：每次刷之前取一份 BestiaryPickContext（时段、天气、室内外、本趟稀有掷骰、已刷的稀有与精英、
 //   这一秒还放得下几只），Eligible 判每个家族能不能出，再按权重挑。普通、夜行、天气三种「本趟还没露面的优先」；稀有与精英不参与这条，
 //   免得一趟里早早就把稀有逼出来。稀有每趟开图时按 chance 掷一次、一趟最多 RarePerRaid 只；精英进图 EliteAfterSeconds 后才出、
@@ -88,6 +88,22 @@ namespace BossRush
         internal int NearbyHostiles;
     }
 
+    /// <summary>一只成员的死亡结算，只在官方死亡入口尝试一次。</summary>
+    internal struct BestiaryLootDeath
+    {
+        internal bool Settled { get; private set; }
+        internal bool WithBox { get; private set; }
+
+        internal bool TrySettle(bool eligible, int budget, ref int used)
+        {
+            if (Settled) return false;
+            Settled = true;
+            WithBox = eligible && used < budget;
+            if (WithBox) used++;
+            return true;
+        }
+    }
+
     internal static class BestiaryRules
     {
         internal const int BlockCount = (int)BestiarySpawnBlock.NoPoint + 1;
@@ -104,6 +120,7 @@ namespace BossRush
         internal const float RecallHoldSeconds = 5f;
         /// <summary>多久点一次数（游戏时间：暂停时不跑）。</summary>
         internal const float TickSeconds = 1f;
+        internal const float DefaultSpawnDensity = 1f, MinSpawnDensity = 0.5f, MaxSpawnDensity = 1.5f;
         /// <summary>每一秒最多试几个刷点的连通性；其中真算路（同步）最多一次。</summary>
         internal const int MaxPointTriesPerTick = 3;
         /// <summary>真算路没通过的点隔多久再试；累计这么多次没通过，本趟不再用。</summary>
@@ -131,16 +148,25 @@ namespace BossRush
         // ---------------- 刷不刷 ----------------
 
         /// <summary>按顺序报第一个挡住的原因；None 表示这一秒可以刷一只。aliveCap 是这一趟实际用的存活上限。</summary>
-        internal static BestiarySpawnBlock CanSpawn(BestiaryBiome b, int aliveCap, BestiaryCensus c, float sinceOpen, float sinceLastSpawn, bool frozen)
+        internal static BestiarySpawnBlock CanSpawn(BestiaryBiome b, int aliveCap, BestiaryCensus c, float sinceOpen, float sinceLastSpawn,
+            bool frozen, float density = DefaultSpawnDensity)
         {
             if (frozen) return BestiarySpawnBlock.Frozen;
             if (c.InFlight > 0) return BestiarySpawnBlock.InFlight;
             if (sinceOpen < b.FirstDelay) return BestiarySpawnBlock.Warmup;
-            if (sinceLastSpawn < b.SpawnInterval) return BestiarySpawnBlock.Interval;
+            float interval = System.Math.Max(TickSeconds, b.SpawnInterval / NormalizeSpawnDensity(density));
+            if (sinceLastSpawn < interval) return BestiarySpawnBlock.Interval;
             if (c.Alive >= aliveCap) return BestiarySpawnBlock.AliveCap;
             if (c.OfficialActive + c.Active >= c.OfficialCeiling) return BestiarySpawnBlock.OfficialActive;
             if (c.NearbyHostiles >= b.NearbyHostileCap) return BestiarySpawnBlock.Crowded;
             return BestiarySpawnBlock.None;
+        }
+
+        /// <summary>旧本地配置缺字段时会读到 0，按默认倍率处理。</summary>
+        internal static float NormalizeSpawnDensity(float density)
+        {
+            if (density <= 0f || float.IsNaN(density) || float.IsInfinity(density)) return DefaultSpawnDensity;
+            return System.Math.Max(MinSpawnDensity, System.Math.Min(MaxSpawnDensity, density));
         }
 
         /// <summary>这一趟的存活上限：数据表的值，不超过硬顶。</summary>
@@ -254,12 +280,6 @@ namespace BossRush
         }
 
         // ---------------- 掉落预算 ----------------
-
-        /// <summary>这一只掉不掉尸体箱：本趟已用的预算没到上限才掉（收回的退回预算）。</summary>
-        internal static bool DropsLoot(int used, int budget)
-        {
-            return used < budget;
-        }
 
         // ---------------- 刷什么 ----------------
 

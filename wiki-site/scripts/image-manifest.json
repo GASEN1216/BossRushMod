@@ -13,6 +13,18 @@
       "en": "Phantom Witch"
     },
     {
+      "key": "bossrush_campaign_finalboss_name",
+      "src": "/images/codex/bossrush-campaign-finalboss-name.webp",
+      "zh": "冠军之影",
+      "en": "Shadow of the Champion"
+    },
+    {
+      "key": "bossrush_eclipsebloom_name",
+      "src": "/images/codex/bossrush-eclipsebloom-name.webp",
+      "zh": "蚀日花冠",
+      "en": "Eclipse Bloom"
+    },
+    {
       "key": "character_alex",
       "src": "/images/codex/character-alex.webp",
       "zh": "艾力克斯",

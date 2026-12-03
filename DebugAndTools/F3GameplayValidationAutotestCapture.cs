@@ -28,14 +28,19 @@ namespace BossRush
 {
     internal sealed partial class F3GameplayValidationRunner
     {
-        private static void ApplyBestiaryFxAReviewResult(F3AutotestStepRecord record, int written)
+        /// <summary>这一张截图之后、下一张截图之前的断言里，<paramref name="assertName"/> 要取样的路径 / 目标：截图时只取这些，免得逐字逐像素分析整屏。</summary>
+        private static List<string> AutotestProbeArgs(F3AutotestStep step, int shotIndex, string assertName)
         {
-            string missingReview = BestiaryFxAReviewMissing(record, written);
-            if (record.Result != "FAIL" && missingReview != null)
+            var result = new List<string>();
+            for (int i = shotIndex + 1; i < step.Actions.Count; i++)
             {
-                record.Result = "SKIP";
-                record.Reason = missingReview;
+                string verb = F3AutotestJudges.VerbOf(step.Actions[i]);
+                if (verb == "shot" || verb == "burst") break;
+                if (verb != "assert") continue;
+                string[] args = F3AutotestJudges.ArgsOf(step.Actions[i]);
+                if (args.Length >= 2 && args[0] == assertName && !result.Contains(args[1])) result.Add(args[1]);
             }
+            return result;
         }
 
         private sealed class AutotestMeasure
@@ -106,6 +111,11 @@ namespace BossRush
         private static bool EnsureAutotestOverlaysHidden(out string blocking)
         {
             blocking = null;
+            if (BestiaryAutotestActive && (DialogueManager.IsDialogueActive || Dialogues.DialogueUI.Active))
+            {
+                blocking = "DialogueUI";
+                return false;
+            }
             foreach (string name in AutotestOverlayRoots)
             {
                 GameObject overlay = GameObject.Find(name);
@@ -119,7 +129,7 @@ namespace BossRush
         }
 
         private IEnumerator CaptureAutotestShot(F3AutotestStepRecord record, string name, string kind, string canvasFilter,
-            List<string> contrastPaths, List<string> worldTargets)
+            List<string> contrastPaths, List<string> worldTargets, Texture2D capturedFrame = null, long capturedAtMs = 0)
         {
             var shot = new F3AutotestShot { Name = string.IsNullOrEmpty(name) ? "shot" : name, Kind = kind == "world" ? "world" : "ui" };
             record.Shots.Add(shot);
@@ -141,8 +151,21 @@ namespace BossRush
             List<AutotestWorldProbe> worlds = CollectAutotestWorldProbes(worldTargets);
             List<Rect> rows = CollectAutotestRowRects();
 
+            bool surgeCaption = record.Id == "BEST_AUTO_PC2_SURGE" && name == "pc2_surge_banner";
+            if (surgeCaption)
+            {
+                float captionUntil = Time.realtimeSinceStartup + 12f;
+                while (!ShouldAbort() && !BestiaryPC2SurgeCaptionVisible() && Time.realtimeSinceStartup < captionUntil) yield return null;
+            }
+            // 右侧测试引导可能盖住已通过世界遮挡检查的角色；只隐藏它，保留游戏血条、横幅与商店。
+            if (_autotest.IncludeBestiarySnapshot)
+            {
+                var guide = BestiaryTestGuide.Find(_host);
+                if (guide != null) guide.HideForAutotestCapture();
+                var bench = BestiaryTestBench.Find(_host);
+                if (bench != null) bench.HideForCaptureFrame();
+            }
             yield return new WaitForEndOfFrame();
-
             if (!EnsureAutotestOverlaysHidden(out blocking))
             {
                 shot.Encoding = "skipped";
@@ -150,12 +173,41 @@ namespace BossRush
                 _autotest.Info.ShotsSkipped++;
                 yield break;
             }
+            if ((record.Id.StartsWith("BEST_AUTO_FAM_", StringComparison.Ordinal) || BestiaryNeedsMechanicPhoto(record))
+                && !BestiaryPhotoSubjectVisible(record))
+            {
+                shot.Encoding = "skipped";
+                _autotest.Info.ShotsSkipped++;
+                AutotestFail(record, "shot:" + name, "body_occluded_at_capture", name, true);
+                yield break;
+            }
+            if (surgeCaption && (ShouldAbort() || !BestiaryPC2SurgeCaptionVisible()))
+            {
+                shot.Encoding = "skipped";
+                _autotest.Info.ShotsSkipped++;
+                AutotestFail(record, "shot:pc2_surge_banner", "surge_caption_missing_from_capture_frame", name, true);
+                yield break;
+            }
+            if (record.Id == "BEST_AUTO_P8_SWARM")
+            {
+                Camera camera = GameCamera.Instance == null ? Camera.main : GameCamera.Instance.renderCamera;
+                int bees = BestiaryVisibleBeeClumps(camera);
+                if (bees != BestiaryFxSwarm.Clumps)
+                {
+                    shot.Encoding = "skipped";
+                    _autotest.Info.ShotsSkipped++;
+                    AutotestFail(record, "shot:" + name, "swarm_not_in_capture_frame", "clumps=" + bees, true);
+                    yield break;
+                }
+                record.Notes.Add("capture:visible_bee_clumps=" + bees);
+            }
+
             Texture2D texture = null, half = null;
             // 这一张在本步里的时刻：连拍判「0.15 秒提亮、0.5 秒内落回」这类时长要用（第五轮 manifest 没有逐张时间）。
-            long atMs = AutotestStepElapsedMs(record);
+            long atMs = capturedFrame != null ? capturedAtMs : AutotestStepElapsedMs(record);
             try
             {
-                texture = ScreenCapture.CaptureScreenshotAsTexture();
+                texture = capturedFrame != null ? capturedFrame : ScreenCapture.CaptureScreenshotAsTexture();
                 Color32[] pixels = texture.GetPixels32();
                 var analysis = new AutotestShotAnalysis { Width = texture.width, Height = texture.height };
                 AnalyzeAutotestText(pixels, analysis, texts, contrastPaths);
@@ -197,7 +249,7 @@ namespace BossRush
             }
             finally
             {
-                if (texture != null) UnityEngine.Object.Destroy(texture);
+                if (texture != null && capturedFrame == null) UnityEngine.Object.Destroy(texture);
                 if (half != null) UnityEngine.Object.Destroy(half);
             }
         }

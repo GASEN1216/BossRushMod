@@ -176,7 +176,11 @@ public class LevelManager
     public CharacterMainControl MainCharacter;
     public LevelManager(string name) { gameObject = new UnityEngine.GameObject(name); }
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public void NotifySaveBeforeLoadScene(bool saveToFile) { SaveBeforeLoadCalls++; }
+    public void NotifySaveBeforeLoadScene(bool saveToFile)
+    {
+        SaveBeforeLoadCalls++;
+        BossRush.BestiaryLostItems.Capture?.Invoke(this);
+    }
 }
 public class SceneLoader
 {
@@ -287,6 +291,11 @@ namespace Duckov.Scenes
 
 namespace BossRush
 {
+    internal static class BestiaryLostItems
+    {
+        internal static System.Action<LevelManager> BeforeSave, Capture;
+        internal static void OnBeforeSceneSave(LevelManager level) { BeforeSave?.Invoke(level); }
+    }
     public static class ModBehaviour { public static readonly List<string> Errors = new List<string>(); public static void CriticalLog(string key, string text) { Errors.Add(text); } }
     public static class L10n { public static string T(string zh, string en) { return zh; } }
     public static class LocalizationHelper { public static void InjectLocalization(string key, string value) { } }

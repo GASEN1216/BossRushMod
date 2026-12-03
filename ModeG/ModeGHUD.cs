@@ -77,10 +77,10 @@ namespace BossRush
     /// </summary>
     internal static class ModeGRichText
     {
-        internal static readonly string WarningTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText) + ">";
-        internal static readonly string DangerTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText) + ">";
-        internal static readonly string SuccessTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText) + ">";
-        internal static readonly string SecondaryTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary) + ">";
+        internal static readonly string WarningTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText) + ">";
+        internal static readonly string DangerTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText) + ">";
+        internal static readonly string SuccessTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText) + ">";
+        internal static readonly string SecondaryTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary) + ">";
     }
 
     /// <summary>
@@ -159,10 +159,10 @@ namespace BossRush
                 UnityEngine.Object.DontDestroyOnLoad(root);
 
                 // 底板：Surface 压到 0.85，仍在共享库投影的门槛（0.75）之上；强调竖条取 Mode G 的金色。
-                Color surface = BossRushUIColors.Surface;
+                Color surface = BossRushHudColors.Surface;
                 surface.a = 0.85f;
                 GameObject card = BossRushUI.CreateCard("ModeG_HudCard", root.transform, Vector2.zero,
-                    new Vector2(CardWidth, 64f), surface, BossRushUIColors.WarningText, true);
+                    new Vector2(CardWidth, 64f), surface, BossRushHudColors.WarningText, true);
                 _cardRect = card.GetComponent<RectTransform>();
                 _cardRect.anchorMin = _cardRect.anchorMax = _cardRect.pivot = new Vector2(0f, 1f);
                 _cardRect.anchoredPosition = new Vector2(CardLeft, -CardTop);
@@ -179,7 +179,7 @@ namespace BossRush
                     new Vector2(TextInsetLeft, -TextInsetY),
                     new Vector2(CardWidth - TextInsetLeft - TextInsetRight, 30f),
                     TextAlignmentOptions.TopLeft,
-                    BossRushUIColors.TextPrimary);
+                    BossRushHudColors.TextPrimary);
                 _statusText.rectTransform.pivot = new Vector2(0f, 1f);
                 _statusText.richText = true;
                 CreateProgressBar(card.transform);
@@ -206,7 +206,7 @@ namespace BossRush
             track.sprite = BossRushInkSkin.GetSurfaceSprite();
             track.type = Image.Type.Sliced;
             track.pixelsPerUnitMultiplier = 2f;
-            track.color = BossRushUIColors.Divider;
+            track.color = BossRushHudColors.Divider;
             track.raycastTarget = false;
 
             GameObject fill = ZombieModeUIHelper.CreateRect("ModeG_ObjectiveFill", _barTrack.transform,
@@ -218,7 +218,7 @@ namespace BossRush
             // 4px 细条用实心填充：横笔贴图压到这么细会断成虚线，满格右端还收尖像没满（2026-11-25 复核）
             _barFillImage.sprite = BossRushUI.GetSolidSprite();
             _barFillImage.type = Image.Type.Simple;
-            _barFillImage.color = BossRushUIColors.WarningText;
+            _barFillImage.color = BossRushHudColors.WarningText;
             _barFillImage.raycastTarget = false;
             fill.SetActive(false);
             _barTrack.SetActive(false);
@@ -252,7 +252,7 @@ namespace BossRush
             if (_barFillImage != null)
             {
                 Color color = m.objectiveState == ModeGObjectiveState.ThresholdsMet
-                    ? BossRushUIColors.SuccessText : BossRushUIColors.WarningText;
+                    ? BossRushHudColors.SuccessText : BossRushHudColors.WarningText;
                 if (_barFillImage.color != color) _barFillImage.color = color;
             }
             if (show == _barVisible) return;

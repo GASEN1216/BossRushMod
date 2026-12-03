@@ -36,37 +36,32 @@ namespace BossRush
     /// <summary>《鸭科夫日报》阅读面板。</summary>
     public partial class DailyReportView : View
     {
-        #region 水墨古宣邸报配色（与 BossRushInkColors 同系，由 DailyReportPresentationGuard 复算对比度）
+        #region 邸报配色（纸面与 BossRushUIColors 同系，由 DailyReportPresentationGuard 复算对比度）
 
-        private static readonly Color PaperBase = new Color(0.070f, 0.068f, 0.072f, 0.99f);
-        private static readonly Color PaperCard = new Color(0.105f, 0.098f, 0.096f, 0.99f);
-        private static readonly Color PaperInk = BossRushInkColors.Paper;
-        private static readonly Color PaperInkSoft = new Color(0.80f, 0.75f, 0.65f, 1f);
-        private static readonly Color CellEmpty = new Color(0.145f, 0.138f, 0.142f, 1f);
-        private static readonly Color CellSigned = new Color(0.49f, 0.12f, 0.10f, 1f);
-        private static readonly Color CellMilestone = new Color(0.80f, 0.62f, 0.24f, 1f);
-        private static readonly Color CellMilestoneDone = new Color(0.38f, 0.27f, 0.10f, 1f);
-        /// <summary>今天还没签时，下一格（今天要签的那一格）点亮成鎏金，配深墨黑字。</summary>
-        private static readonly Color CellToday = new Color(0.82f, 0.65f, 0.25f, 1f);
-        /// <summary>今日可签那一格呼吸到的最亮金（两端都走深墨字）。</summary>
-        private static readonly Color CellTodayBright = new Color(0.92f, 0.77f, 0.36f, 1f);
-        /// <summary>标题笔触底衬上的字色（宣纸浅象牙白）。</summary>
-        private static readonly Color PillInk = new Color(0.96f, 0.93f, 0.87f, 1f);
-        /// <summary>分区标题横向毛笔底衬的暗朱铜色。</summary>
-        private static readonly Color PillInkBrushBg = new Color(0.36f, 0.12f, 0.10f, 0.94f);
-        /// <summary>今日已签状态字（鎏金亮字，在深墨卡面上高对比清晰可读）。</summary>
-        private static readonly Color SignedTagInk = BossRushInkColors.Gold;
-        /// <summary>签到按钮：朱砂主漆底 + 宣纸白字。取 StyleInkButton（Primary）实际铺的 CinnabarFill，守卫按它复算字色。</summary>
-        private static readonly Color ButtonIdle = BossRushInkColors.CinnabarFill;
-        private static readonly Color ButtonDisabled = new Color(0.22f, 0.20f, 0.19f, 1f);
-        /// <summary>签到按钮的鎏金描边。</summary>
-        private static readonly Color ButtonEdge = new Color(0.86f, 0.70f, 0.34f, 0.92f);
+        private static readonly Color PaperBase = new Color(0.945f, 0.890f, 0.795f, 1f);
+        /// <summary>分区卡面：比底纸亮一档，略透，背后的远景还看得见一点。</summary>
+        private static readonly Color PaperCard = new Color(0.985f, 0.955f, 0.895f, 0.86f);
+        private static readonly Color PaperInk = BossRushUIColors.TextPrimary;
+        private static readonly Color PaperInkSoft = new Color(0.395f, 0.275f, 0.205f, 1f);
+        private static readonly Color CellEmpty = new Color(0.905f, 0.845f, 0.745f, 1f);
+        private static readonly Color CellSigned = new Color(0.640f, 0.190f, 0.130f, 1f);
+        private static readonly Color CellMilestone = new Color(0.930f, 0.745f, 0.370f, 1f);
+        private static readonly Color CellMilestoneDone = new Color(0.470f, 0.335f, 0.170f, 1f);
+        /// <summary>今天还没签时，下一格（今天要签的那一格）换成暖桃色，配墨字。</summary>
+        private static readonly Color CellToday = new Color(0.955f, 0.690f, 0.540f, 1f);
+        /// <summary>今日可签那一格呼吸到的最亮色（两端都走墨字）。</summary>
+        private static readonly Color CellTodayBright = new Color(0.990f, 0.815f, 0.690f, 1f);
+        /// <summary>分区标题图标身后的圆盘：这三张图标里有白色的，直接放在纸上看不见。</summary>
+        private static readonly Color IconDisc = new Color(0.455f, 0.325f, 0.240f, 1f);
+        /// <summary>今日已签状态字。</summary>
+        private static readonly Color SignedTagInk = BossRushUIColors.Accent;
+        /// <summary>签到按钮：朱砂底 + 宣纸白字。取 StyleInkButton（Primary）实际铺的 AccentFill，守卫按它复算字色。</summary>
+        private static readonly Color ButtonIdle = BossRushUIColors.AccentFill;
+        private static readonly Color ButtonDisabled = new Color(0.800f, 0.745f, 0.655f, 1f);
         /// <summary>富文本里的次要墨色（标签、注脚）。预先转好，不每次刷新拼。</summary>
         private static readonly string InkSoftHex = "#" + ColorUtility.ToHtmlStringRGB(PaperInkSoft);
-        /// <summary>
-        /// 纸面上的失败提示色（A-14）：深墨底上的浅朱红。
-        /// </summary>
-        private static readonly Color PaperInkDanger = BossRushInkColors.CinnabarText;
+        /// <summary>纸面上的失败提示色（A-14）。</summary>
+        private static readonly Color PaperInkDanger = BossRushUIColors.DangerText;
         private static readonly string InkDangerHex = "#" + ColorUtility.ToHtmlStringRGB(PaperInkDanger);
 
         #endregion
@@ -191,9 +186,23 @@ namespace BossRush
         #endregion
 
 #if BOSSRUSH_DEV
-        internal void DevOpenHeadlinePreview()
+        private bool devHeadlinePreview;
+        private int devPreviewIssue;
+
+        internal void DevOpenCurrentHeadline()
         {
             Refresh();
+            if (!open) Open();
+        }
+
+        internal void DevOpenHeadlinePreview(DailyReportIssue issue)
+        {
+            devHeadlinePreview = true;
+            devPreviewIssue = issue.IssueNumber;
+            RefreshLabels();
+            SetText(metaIssueText, L10n.T("第 " + devPreviewIssue + " 期", "Issue " + devPreviewIssue));
+            RenderHeadline(issue);
+            FitPaper();
             if (!open) Open();
         }
 
@@ -204,9 +213,9 @@ namespace BossRush
 
         internal bool DevReadDisplayedHeadline(out int issue, out string headline)
         {
-            issue = displayedDay;
+            issue = devHeadlinePreview ? devPreviewIssue : displayedDay;
             headline = editorText != null ? editorText.text : null;
-            return open && editorText != null && editorText.gameObject.activeInHierarchy && !string.IsNullOrEmpty(headline);
+            return open && ActiveView == this && editorText != null && editorText.gameObject.activeInHierarchy && !string.IsNullOrEmpty(headline);
         }
 #endif
 
@@ -264,8 +273,7 @@ namespace BossRush
                 SetText(headlineText, BuildBountyBlock(issue));
                 SetText(headlineBodyText, JoinColumns(issue.StatLines));
                 SetText(fortuneText, issue.FortuneLine);
-                SetText(editorText, issue.Headline);
-                SetText(sideText, issue.HeadlineBody);
+                RenderHeadline(issue);
                 SetText(gossipText, issue.GossipLine);
 
                 RefreshSignInGrid(data);
@@ -276,6 +284,12 @@ namespace BossRush
             {
                 ModBehaviour.DevLog(DailyReportTuning.LogPrefix + "[WARNING] 面板刷新失败: " + e.Message);
             }
+        }
+
+        private void RenderHeadline(DailyReportIssue issue)
+        {
+            SetText(editorText, issue.Headline);
+            SetText(sideText, issue.HeadlineBody);
         }
 
         /// <summary>
@@ -459,6 +473,9 @@ namespace BossRush
         private void Update()
         {
             if (!open) return;
+#if BOSSRUSH_DEV
+            if (devHeadlinePreview) return;
+#endif
             PulseTodayCell();
             if (displayedChinese == L10n.IsChinese
                 && (BossRushUI.IsGamePaused() || Time.unscaledTime < nextRefreshTime)) return;
@@ -497,7 +514,7 @@ namespace BossRush
             // 2026-11-25 复核：旧印 30 px、中心落在格内 (-12,-12)，左半压住 18 号粗体天号的右侧。
             // 改为 24 px 斜钤在右上角、略出格（出格 4 px 落在 10 px 格缝里），天号整块露出。
             RectTransform seal = BossRushInkWidgets.CreateSealBadge(
-                cellRect, L10n.T("阅", "OK"), SignedSealSize, BossRushInkColors.Cinnabar,
+                cellRect, L10n.T("阅", "OK"), SignedSealSize, BossRushUIColors.Accent,
                 Vector2.zero, -10f, true, paperFrame, 0.02f);
             if (seal != null)
             {
@@ -506,7 +523,7 @@ namespace BossRush
                 seal.anchoredPosition = new Vector2(-8f, -8f);
             }
             // 落印声由 StampSeal 放，墨环不再带一声。
-            BossRushInkWidgets.PlayActionRipple(cellRect, Vector2.zero, 90f, BossRushInkColors.Gold, null);
+            BossRushInkWidgets.PlayActionRipple(cellRect, Vector2.zero, 90f, BossRushUIColors.Accent, null);
         }
 
         private void FitPaper()
@@ -538,6 +555,9 @@ namespace BossRush
 
         private void OnSignInClicked()
         {
+#if BOSSRUSH_DEV
+            if (devHeadlinePreview) return;
+#endif
             try
             {
                 DailyReportSignInResult result = DailyReportService.SignInAndClaim();
@@ -633,6 +653,10 @@ namespace BossRush
         protected override void OnClose()
         {
             base.OnClose();
+#if BOSSRUSH_DEV
+            devHeadlinePreview = false;
+            devPreviewIssue = 0;
+#endif
             if (fadeGroup == null) return;
             if (closingForCleanup) fadeGroup.SkipHide();
             else fadeGroup.Hide();

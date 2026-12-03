@@ -49,6 +49,16 @@ namespace UnityEngine
         public static Vector3 operator *(Vector3 a, float k) { return new Vector3(a.x * k, a.y * k, a.z * k); }
     }
     public class Transform : Object { public Vector3 position; }
+    public static class Debug { public static void LogWarning(string text) { BossRush.ModBehaviour.DevLog(text); } }
+}
+
+namespace Duckov.Utilities
+{
+    internal static class GameplayDataSettings
+    {
+        internal static readonly LootTags Tags = new LootTags();
+        internal sealed class LootTags { internal readonly object DestroyOnLootBox = new object(); }
+    }
 }
 
 public class InteractableLootbox : UnityEngine.Object
@@ -71,6 +81,8 @@ namespace ItemStatsSystem
     public class Item : UnityEngine.Object
     {
         public int TypeID;
+        public int StackCount = 1;
+        public HashSet<object> Tags = new HashSet<object>();
         public object ParentObject;
         public Inventory InInventory;
         public float MaxDurability = 100, Durability, DurabilityLoss = 10;
@@ -79,10 +91,11 @@ namespace ItemStatsSystem
         public static bool ThrowOnDrop;
         public bool Dropped;
         public UnityEngine.Vector3 DropPosition;
-        public void Drop(UnityEngine.Vector3 position, bool createRigidbody, UnityEngine.Vector3 direction, float randomAngle)
+        public UnityEngine.Object Drop(UnityEngine.Vector3 position, bool createRigidbody, UnityEngine.Vector3 direction, float randomAngle)
         {
             if (ThrowOnDrop) throw new Exception("drop fault");
             Dropped = true; DropPosition = position;
+            return new UnityEngine.Object();
         }
         public void DestroyTree() { Destroyed = true; }
     }
@@ -98,16 +111,16 @@ namespace ItemStatsSystem
         }
         public int GetFirstEmptyPosition(int start)
         {
-            for (int i = start; i < Capacity; i++)
-                if (i >= Content.Count || Content[i] == null) return i;
-            return -1;
+            for (int i = start; i < Content.Count; i++)
+                if (Content[i] == null) return i;
+            return Content.Count < Capacity ? Content.Count : -1;
         }
         // 官方 Inventory.AddItem / AddAt 的容量与挂载时序边界；不模拟 Unity 渲染。
         public bool AddItem(Item item)
         {
             if (ThrowBefore) throw new Exception("before attachment");
             int at = GetFirstEmptyPosition(0);
-            if (Reject || at < 0 || item == null || item.ParentObject != null) return false;
+            if (Reject || at < 0 || at >= Capacity || item == null || item.ParentObject != null) return false;
             while (Content.Count <= at) Content.Add(null);
             Content[at] = item;
             item.ParentObject = this; item.InInventory = this;
@@ -118,12 +131,13 @@ namespace ItemStatsSystem
     public static class ItemAssetsCollection
     {
         public static Item Last;
-        public static bool ReturnNull;
+        public static bool ReturnNull, TemplateNoLoot;
         public static int Creates;
         public static Item InstantiateSync(int id)
         {
             Creates++;
             Last = ReturnNull ? null : new Item { TypeID = id };
+            if (Last != null && TemplateNoLoot) Last.Tags.Add(Duckov.Utilities.GameplayDataSettings.Tags.DestroyOnLootBox);
             return Last;
         }
     }
@@ -172,6 +186,9 @@ namespace BossRush
         private void CheckDragonKingCollectionAchievement() { }
         private void LogLootWarningLimited(string key, string message, Exception error) { ModBehaviour.DevLog(message); }
     }
+    internal static class BossRushDynamicItemRegistry { internal static bool EnsureRegistered(int id) { return true; } }
+    internal static class BestiaryItemCatalog { internal static int MaxStackOf(int id) { return 30; } }
+    internal static class BestiaryItems { internal const string LogPrefix = "[BestiaryItems] "; }
     public static class BackMountainItems
     {
         public static bool Registered = true;

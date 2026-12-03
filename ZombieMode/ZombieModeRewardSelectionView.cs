@@ -132,7 +132,7 @@ namespace BossRush
 
             RectTransform rewardBrush = BossRushInkSkin.CreateBrushStroke(
                 panel.transform, "AccentLine", new Vector2(420f, 5f), new Vector2(0f, -yPos),
-                new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.80f));
+                new Color(BossRushUIColors.Accent.r, BossRushUIColors.Accent.g, BossRushUIColors.Accent.b, 0.80f));
             if (rewardBrush != null) rewardBrush.anchorMin = rewardBrush.anchorMax = new Vector2(0.5f, 1f);
             yPos += 8f;
 

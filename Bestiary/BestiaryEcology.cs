@@ -138,6 +138,7 @@ namespace BossRush
         {
             if (disposed) return;
             this.player = player;
+            ExpireBrood(now);
             WatchPlayer(player);
             bool hasPlayer = player != null;
             Vector3 at = hasPlayer ? player.transform.position : Vector3.zero;
@@ -182,6 +183,7 @@ namespace BossRush
             m.LastHealth = hp;
             // 所在子场景被官方隐藏（玩家不在那里）时官方 AI 不跑：只走计时（到点照样还原），不发寻路、不起新习性。
             bool active = c.gameObject.activeInHierarchy;
+            if (active && HoldLairFollower(m, ai, pos)) return;
             if (IsUnhatchedEgg(m) && (!active || TickEgg(m, ai, pos, now))) return;
             // 专属招式在计时之前放（逃跑中的也照放）；返回 true 表示伏击潜伏中：计时照走，不起逃跑 / 捕猎 / 拾尸。
             bool dormant = active && TickAbility(m, ai, pos, hasPlayer, at, now);
@@ -246,11 +248,6 @@ namespace BossRush
                 Vector3 at = m.Character != null ? m.Character.transform.position : m.LastSeen;
                 MechanicKilled(m, info);
                 MemberDown(m, at, info.fromCharacter, Time.time);
-                // 掉落（P3）：代刷出来的（分裂 / 蛋 / 召唤）不掉；爆头与机制库的爆头击杀同一条判据（P5）；岚染 / 岚化看这只自己的 Storm（P6）。
-#if BOSSRUSH_DEV
-                m.DevDropEligible = !IsBrood(m);
-#endif
-                if (!IsBrood(m)) BestiaryDrops.OnMemberDown(families[m.FamilyIndex], at, IsHeadshotKill(info, player), m.Storm, m);
 #if BOSSRUSH_DEV
                 m.DevDeathObserved = true;
 #endif
@@ -311,10 +308,15 @@ namespace BossRush
         {
             m.Down = true;
             corpses.Add(at.x, at.y, at.z, now);
+#if BOSSRUSH_DEV
+            F3GameplayValidationRunner.BestiaryObserveTrialCorpse(m, at);
+#endif
             ReleaseCorpse(m);
             AbilityDown(m, at, now);
             if (m.Storm) StormAffixDown(m, at, now);
             MechanicDown(m, at, now);
+            // 挂在它身上的持续特效（招牌特效等）当帧收尾；走法 / 词条那几份 MechanicDown 已收过，这里再调一次是空操作。
+            BestiaryFxShared.Release(m.Character != null ? m.Character.transform : null);
             for (int i = 0; i < members.Count; i++)
             {
                 BestiaryMember f = members[i];
@@ -351,6 +353,9 @@ namespace BossRush
             ai.patrolPosition = m.Destination;
             if (m.Character.gameObject.activeInHierarchy) ai.MoveToPos(m.Destination);
             m.Character.SetRunInput(true);
+#if BOSSRUSH_DEV
+            if (cause == BestiaryFleeCause.Spotted && F3GameplayValidationRunner.BestiaryActingInView(m.Character)) m.DevFledOnSight = true;
+#endif
             fleeStarts++;
             if (families[m.FamilyIndex].Slot == BestiarySlot.Rare) rareFlees++;
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "习性：" + families[m.FamilyIndex].Id + " 开始逃（" + cause + "）");
@@ -459,6 +464,56 @@ namespace BossRush
             m.LeaderLinked = true;
         }
 
+        private bool HoldLairFollower(BestiaryMember m, AICharacterController ai, Vector3 pos)
+        {
+            BestiaryMember guard = m.LairLeader;
+            if (guard == null)
+            {
+                if (m.LairReturning && m.Mode != BestiaryEcoMode.Flee)
+                {
+                    RestorePerception(m, ai);
+                    m.Character.SetRunInput(false);
+                }
+                m.LairReturning = false;
+                return false;
+            }
+            Vector3 offset = pos - guard.LairCenter;
+            offset.y = 0f;
+            float radius = m.LairReturning ? guard.LairRadius - BestiaryLairRules.HomeArrive : guard.LairRadius;
+            if (offset.sqrMagnitude > radius * radius)
+            {
+                bool start = !m.LairReturning;
+                m.LairReturning = true;
+                if (m.LeaderLinked) Unlink(m, false);
+                SuppressPerception(m, ai);
+                ai.searchedEnemy = null;
+                ai.noticed = false;
+                ai.patrolPosition = guard.LairCenter;
+                m.Character.SetRunInput(true);
+                if (start || (!ai.WaitingForPathResult() && !ai.IsMoving())) ai.MoveToPos(guard.LairCenter);
+                return true;
+            }
+            if (m.LairReturning)
+            {
+                m.LairReturning = false;
+                if (m.Mode != BestiaryEcoMode.Flee)
+                {
+                    RestorePerception(m, ai);
+                    m.Character.SetRunInput(false);
+                    Link(m, guard);
+                }
+            }
+            CharacterMainControl target = guard.LairTarget;
+            if (BestiaryLairs.CanTarget(guard, target, true)) Engage(m, target);
+            else if (ai.searchedEnemy != null && ai.searchedEnemy.health != null
+                && !BestiaryLairs.CanTarget(guard, ai.searchedEnemy.health.TryGetCharacter(), false))
+            {
+                ai.searchedEnemy = null;
+                ai.noticed = false;
+            }
+            return false;
+        }
+
         /// <summary>摘掉习性层设的官方 leader / leaderAI，写回设之前的原值；patrolHere 时巡逻点改成当前位置（不再被拉回领队身边）。</summary>
         private static void Unlink(BestiaryMember m, bool patrolHere)
         {
@@ -474,11 +529,17 @@ namespace BossRush
         private void Rout(BestiaryMember f, CharacterMainControl killer, float now)
         {
             bool due = BestiaryEcologyRules.RoutDue(!ReferenceEquals(f.Leader, null), false, f.Routed);
+#if BOSSRUSH_DEV
+            BestiaryMember routedLeader = f.Leader;
+#endif
             if (f.LeaderLinked && f.Alive) Unlink(f, false);
             f.LeaderLinked = false;
             f.Leader = null;
             if (!due || f.Down || !f.Alive) return;
             f.Routed = true;
+#if BOSSRUSH_DEV
+            if (!ReferenceEquals(routedLeader, null) && F3GameplayValidationRunner.BestiaryActingInView(f.Character)) routedLeader.DevRoutedFollower = true;
+#endif
             routs++;
             StartFlee(f, BestiaryFleeCause.Rout, killer, now);
         }
@@ -494,6 +555,9 @@ namespace BossRush
             DamageReceiver target = source.mainDamageReceiver;
             Vector3 at = caller.Character.transform.position;
             int answered = 0;
+#if BOSSRUSH_DEV
+            bool sawAnswer = false;
+#endif
             for (int i = 0; i < members.Count; i++)
             {
                 BestiaryMember o = members[i];
@@ -507,7 +571,13 @@ namespace BossRush
                 ai.searchedEnemy = target;
                 ai.SetNoticedToTarget(target);
                 answered++;
+#if BOSSRUSH_DEV
+                if (!sawAnswer && F3GameplayValidationRunner.BestiaryActingInView(oc)) sawAnswer = true;
+#endif
             }
+#if BOSSRUSH_DEV
+            if (sawAnswer && attacker != null && attacker == player && source == attacker && F3GameplayValidationRunner.BestiaryActingInView(caller.Character)) caller.DevCalledToPlayer = true;
+#endif
             calls++;
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "习性：" + families[caller.FamilyIndex].Id + " 呼救，" + answered + " 个同伴来帮");
         }
@@ -539,6 +609,9 @@ namespace BossRush
         /// <summary>捕猎：没目标、冷却过了，找捕猎半径内最近的、活着、醒着、阵营不同的猎物家族成员。</summary>
         private void TryHunt(BestiaryMember m, AICharacterController ai, Vector3 pos, float now)
         {
+#if BOSSRUSH_DEV
+            F3GameplayValidationRunner.BestiaryStageIdleHunter(m, ai);
+#endif
             if (!BestiaryEcologyRules.CanHunt(ai.searchedEnemy != null, m.Mode, m.HuntReadyAt, now)) return;
             int[] prey = preyOf[m.FamilyIndex];
             if (prey.Length == 0) return;
@@ -557,11 +630,18 @@ namespace BossRush
                 bestD2 = d2;
             }
             if (ReferenceEquals(best, null)) return;
+#if BOSSRUSH_DEV
+            // 镜头尚未同时对准指定猎手和猎物时，保留这一次自然索敌机会。
+            if (!F3GameplayValidationRunner.BestiaryHuntViewReady(m, best)) return;
+#endif
             DamageReceiver target = best.Character.mainDamageReceiver;
             if (target == null) return;
             ai.searchedEnemy = target;
             ai.SetNoticedToTarget(target);
             m.HuntReadyAt = now + BestiaryEcologyRules.HuntCooldown;
+#if BOSSRUSH_DEV
+            if (F3GameplayValidationRunner.BestiaryActingInView(m.Character) && F3GameplayValidationRunner.BestiaryActingInView(best.Character)) m.DevHunted = true;
+#endif
             hunts++;
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "习性：" + families[m.FamilyIndex].Id + " 捕猎 " + families[best.FamilyIndex].Id);
         }
@@ -576,9 +656,17 @@ namespace BossRush
         private void TryScavenge(BestiaryMember m, AICharacterController ai, Vector3 pos, float now)
         {
             bool following = m.LeaderLinked && !ReferenceEquals(m.Leader, null) && !m.Leader.Down && m.Leader.Alive;
+#if BOSSRUSH_DEV
+            F3GameplayValidationRunner.BestiaryStageIdleScavenger(m, ai);
+#endif
             if (!BestiaryEcologyRules.CanScavenge(ai.searchedEnemy != null, m.Mode, following)) return;
             int slot = corpses.Find(pos.x, pos.y, pos.z, now, BestiaryEcologyRules.ScavengeRadius, m.LastCorpseSerial);
             if (slot < 0) return;
+#if BOSSRUSH_DEV
+            float seenX, seenY, seenZ;
+            corpses.PositionAt(slot, out seenX, out seenY, out seenZ);
+            if (!F3GameplayValidationRunner.BestiaryScavengeViewReady(m, new Vector3(seenX, seenY, seenZ))) return;
+#endif
             int serial = corpses.SerialAt(slot);
             if (!corpses.Claim(slot, serial)) return;
             m.CorpseSlot = slot;
@@ -591,6 +679,9 @@ namespace BossRush
             m.ModeUntil = now + BestiaryEcologyRules.ScavengeSeconds;
             ai.patrolPosition = corpse;
             ai.MoveToPos(corpse);
+#if BOSSRUSH_DEV
+            if (F3GameplayValidationRunner.BestiaryActingInView(m.Character)) m.DevScavenged = true;
+#endif
             scavenges++;
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "习性：" + families[m.FamilyIndex].Id + " 去拾尸");
         }
@@ -631,6 +722,12 @@ namespace BossRush
                 ai.patrolPosition = m.Home;
             }
             if (m.LeaderLinked) Unlink(m, true);
+            if (m.LairReturning)
+            {
+                ai.patrolPosition = pos;
+                m.Character.SetRunInput(false);
+                m.LairReturning = false;
+            }
             m.Mode = BestiaryEcoMode.Normal;
             m.Threat = null;
             m.Leader = null;

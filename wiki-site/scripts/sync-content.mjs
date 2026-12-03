@@ -39,7 +39,7 @@ const HUB_DIR = join(__dirname, '..', 'hubs');
 const CONTENT_DIRS = [
   'getting-started', 'game-modes', 'bosses', 'equipment',
   'items', 'npcs', 'maps', 'systems', 'achievements',
-  'guides', 'changelog',
+  'guides', 'changelog', 'easter-eggs',
 ];
 const CONTENT_FILES = ['easter-eggs.md', 'donor-items.md'];
 
@@ -323,7 +323,9 @@ function syncLanguage(wikiDir, outBase, langLabel, langKey) {
     const outPath = join(outBase, route);
 
     mkdirSync(dirname(outPath), { recursive: true });
-    writeFileSync(outPath, transformed, 'utf-8');
+    // 图片与表格片段来自生成器，输出统一沿用正文的换行格式。
+    const newline = raw.includes('\r\n') ? '\r\n' : '\n';
+    writeFileSync(outPath, transformed.replace(/\r\n|\n/g, newline), 'utf-8');
     count++;
   }
 

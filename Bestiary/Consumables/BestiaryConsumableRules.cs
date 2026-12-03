@@ -284,6 +284,15 @@ namespace BossRush
             return true;
         }
 
+#if BOSSRUSH_DEV
+        internal static string DevPumiceProof(float peak, float airFrames, int clamps, float slack)
+        {
+            if (!(airFrames > 0f && peak > 0f)) return "no_treatment_fall_observed";
+            if (clamps <= 0) return "pumice_clamp_not_observed";
+            return peak > PumiceFallSpeed + slack ? "fall_not_slowed" : null;
+        }
+#endif
+
         // ---------------- 绝缘贴 ----------------
 
         /// <summary>

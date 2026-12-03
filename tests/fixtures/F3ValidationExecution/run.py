@@ -30,6 +30,8 @@ if __name__ == "__main__":
     performance = (root / 'DebugAndTools/F3GameplayValidationResourcePerformance.cs').read_text(encoding='utf-8-sig')
     runtime = (root / 'DebugAndTools/F3GameplayValidationSkyIslandRuntimeCases.cs').read_text(encoding='utf-8-sig')
     story = (root / 'DebugAndTools/F3GameplayValidationAutotestStory.cs').read_text(encoding='utf-8-sig')
+    reports = (root / 'DebugAndTools/F3GameplayValidationAutotestReport.cs').read_text(encoding='utf-8-sig')
+    checkpoint = extract(reports, 'private static void WriteAutotestCheckpointFile(')
     methods = extract(stages, 'private IEnumerator RunIsolatedCase(') + '\n' + extract(execution, 'private static bool TryStep(')
     island_methods = '\n'.join((
         extract(island, 'private bool SkyIslandSessionStillValid(out string reason)'),
@@ -114,52 +116,147 @@ internal IEnumerator Run(float seconds = 5f, bool baseline = true) { return Samp
         extract(execution, 'private void OnDisable()'),
         extract(story, 'private void InvalidateAutotestRecoverySlot()'),
         extract(story, 'private void RecoverInterruptedAutotestIfNeeded()'),
+        extract(story, 'private bool TryRecoverAutotestSnapshot(out string detail)'),
     ))
     generated += '''
 namespace BossRush { internal sealed class ProductionAutotestRecovery {
-internal int SnapshotReads, Restores;
+internal int SnapshotReads { get { return SavesSystem.SnapshotReads; } }
+internal int Restores;
+internal bool RejectClear;
 internal bool Running { get { return _running; } set { _running = value; } }
 internal bool SlotChanged { get { return _slotChanged; } }
 internal int ListenerCount { get { return SavesSystem.ListenerCount; } }
-private bool _saveFileSubscribed, _running, _slotChanged, _hostLost, hasSnapshot;
+private bool _saveFileSubscribed, _running, _slotChanged, _hostLost;
+private static bool _autotestRecovering;
 private int _autotestRecoveryCheckedSlot = int.MinValue;
 private float _autotestRecoveryRetryAt;
 private string _status;
+private const string AutotestSnapshotKey = "snapshot";
+private sealed class AutotestSnapshot {
+    internal string RunId;
+    internal int Slot, Language;
+    internal bool ForceNight;
+    internal object Data;
+}
 private static class ModBehaviour { internal static bool DevModeEnabled = true; }
 private static class SavesSystem {
     internal const int CurrentSlot = 3;
     internal static bool IsSaving = false;
+    internal static AutotestSnapshot Snapshot;
+    internal static int SnapshotReads;
     internal static event Action OnSetFile;
     internal static int ListenerCount { get { return OnSetFile == null ? 0 : OnSetFile.GetInvocationList().Length; } }
     internal static void RestoreBackup() { if (OnSetFile != null) OnSetFile(); }
+    internal static bool KeyExisits(string key) { SnapshotReads++; return Snapshot != null; }
+    internal static T Load<T>(string key) { return (T)(object)Snapshot.RunId; }
 }
 private sealed class LevelManager {
     internal static readonly LevelManager Instance = new LevelManager();
     internal static bool AfterInit = true;
 }
 private static class SkyIslandStorySaveRecovery { internal static bool IsPending() { return false; } }
+private static class SkyIslandNight { internal static bool DevForceNight; }
+private static class LocalizationManager {
+    internal static int CurrentLanguage;
+    internal static void SetLanguage(int language) { CurrentLanguage = language; }
+}
 private static class Time { internal static float unscaledTime = 1f; }
 private bool IsBaseScene() { return true; }
+private bool IsDedicatedCurrentSlot() { return true; }
 private object SkyIslandSessionOrNull() { return null; }
-private bool TryRecoverAutotestSnapshot(out string detail) {
-    SnapshotReads++;
-    detail = hasSnapshot ? "recovered" : "no_snapshot";
-    if (hasSnapshot) { Restores++; hasSnapshot = false; }
+private static AutotestSnapshot DecodeAutotestSnapshot(string json) { return SavesSystem.Snapshot; }
+private static bool SameAutotestLanguage(int current, int target) { return current == target; }
+private static bool RestoreAutotestStoryAtBase(object data, out string detail) { detail = "story"; return _autotestRecovering; }
+private static bool TryReclaimAutotestItems(AutotestSnapshot snapshot, out string detail) { detail = "items"; return true; }
+private static bool RestoreBestiaryAutotestSave(AutotestSnapshot snapshot, out string detail) { detail = "bestiary"; return true; }
+private bool ClearAutotestSnapshotKey() {
+    if (RejectClear) return false;
+    SavesSystem.Snapshot = null;
+    Restores++;
     return true;
 }
 private void CompleteSession() { _running = false; }
 internal void Enable() { OnEnable(); }
 internal void Disable() { OnDisable(); }
 internal void Tick() { RecoverInterruptedAutotestIfNeeded(); }
-internal void ReplaceSameSlotWithSnapshot() { hasSnapshot = true; SavesSystem.RestoreBackup(); }
+internal void ReplaceSameSlotWithSnapshot(string runId, int slot = 3) {
+    SavesSystem.Snapshot = new AutotestSnapshot { RunId = runId, Slot = slot, Language = 1, ForceNight = true, Data = new object() };
+    SavesSystem.RestoreBackup();
+}
+internal bool RecoverBeforeSnapshot(out string detail) { return TryRecoverAutotestSnapshot(out detail); }
 ''' + recovery_methods + '''
 } }
-namespace UnityEngine { internal static class Debug { internal static void Log(string message) { } } }
+namespace UnityEngine { internal static class Debug {
+    internal static readonly List<string> Messages = new List<string>();
+    internal static void Log(string message) { Messages.Add(message); }
+} }
 '''
+    generated += '''
+namespace BossRush { internal static class ProductionReport {
+    private static readonly System.Text.UTF8Encoding AutotestUtf8 = new System.Text.UTF8Encoding(false);
+    internal static void Store(string path, string content) { WriteAutotestCheckpointFile(path, content); }
+''' + checkpoint + "\n} }"
+    generated = "using System.IO;\n" + generated
+    pc3_source = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryPC3.cs').read_text(encoding='utf-8-sig')
+    p3_source = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryP3.cs').read_text(encoding='utf-8-sig')
+    p5_source = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryP5.cs').read_text(encoding='utf-8-sig')
+    p10_source = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs').read_text(encoding='utf-8-sig')
+    p11_source = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryP11.cs').read_text(encoding='utf-8-sig')
+    weapon_loan = "\n".join(extract(pc3_source, signature) for signature in (
+        'private sealed class BestiaryPackLoan', 'private static string BestiaryPC3PutBack(',
+        'private bool RestoreBestiaryTestLoans(', 'private bool RecordBestiaryLoanRestore(',
+        'internal static bool RestoreBestiaryLoansBeforeCharacterSave(',
+    ))
+    weapon_loan += "\n" + extract(p3_source, 'private string BestiaryP3ReturnLoan(')
+    weapon_loan += "\n" + extract(p3_source, 'private void BestiaryP3Give(')
+    weapon_loan += "\n" + extract(p5_source, 'private Slot _bestiaryP5HelmetSlot;')
+    weapon_loan += "\n" + extract(p5_source, 'private string BestiaryP5RestoreHelmet(')
+    weapon_loan += "\n" + extract(p10_source, 'private void RestoreBestiaryAutotestOverrides(')
+    weapon_loan += "\n" + extract(p11_source, 'private void BestiaryP11SnapshotPack(')
+    bait_methods = "\n".join(extract(p11_source, signature) for signature in (
+        'private static bool TryRestoreBestiaryP11Bait(', 'private static void BestiaryP11CollectBait(',
+        'private static string BestiaryP11BaitOwner(', 'private static class BestiaryP11BaitStackLimit',
+        'private static class BestiaryP11BaitSort', 'private static class BestiaryP11BaitCombine',
+        'private bool BestiaryP11ReserveBait('))
+    generated += "\nnamespace BaitReceipts { internal sealed partial class Runner {\n" + bait_methods + "\n} }\n"
+    generated += "\nnamespace BossRush { internal sealed partial class F3GameplayValidationRunner {\n" + weapon_loan + "\n} }\n"
+    field_methods = (
+        extract((root / 'Bestiary/BestiaryRaidDevTrial.cs').read_text(encoding='utf-8-sig'), 'internal IEnumerator DevFindTrialStand(')
+        + '\n' + extract((root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryMovingActor.cs').read_text(encoding='utf-8-sig'),
+                         'private static bool BestiaryPointInShiftedView(')
+    )
+    generated += '\nnamespace TrialGround { internal partial class Stage {\n' + field_methods + '\n} }\n'
+    member = (root / 'Bestiary/BestiaryMember.cs').read_text(encoding='utf-8-sig')
+    fx = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryFxB1.cs').read_text(encoding='utf-8-sig')
+    effects = (root / 'Bestiary/Mechanics/BestiaryEcologyMechanicEffects.cs').read_text(encoding='utf-8-sig')
+    gait_fx = (root / 'Bestiary/Fx/BestiaryFxGaitShots.cs').read_text(encoding='utf-8-sig')
+    generated += ('\nnamespace SubjectEvidence {\n' + extract(member, 'internal struct BestiaryLeapFxReceipt')
+                  + '\ninternal partial class Runner {\n' + extract(p11_source, 'private bool BestiaryP11SelectMimic(')
+                  + '\n' + extract(effects, 'private static void PlayMemberLeapFx(')
+                  + '\n' + extract(fx, 'private void BestiaryFxB1WatchLeap(')
+                  + '\n' + extract(fx, 'private F3AutotestAssertion BestiaryFxB1AssertLeap(')
+                  + '\n} internal static partial class BestiaryAbilityFx {\n' + extract(gait_fx, 'internal static bool GaitLeap(') + '\n} }\n')
     out = root / 'Build/f3-validation-execution'
+    news = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryZ.cs').read_text(encoding='utf-8')
+    field = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryOfficials.cs').read_text(encoding='utf-8')
+    samples = '\n'.join((extract(news, 'private IEnumerator BestiaryWaitForPublishedIssue('),
+                         extract(field, 'internal static void ObserveBestiaryOfficialMushroom('),
+                         extract(field, 'private IEnumerator BestiaryWaitForMushroomSpawn('),
+                         extract(field, 'private IEnumerator BestiaryOfficialMushroomTrial(')))
+    generated += '\nnamespace Sampling { internal sealed partial class Runner {\n' + samples + '\n} }\n'
+    raid = (root / 'Bestiary/BestiaryRaid.cs').read_text(encoding='utf-8-sig')
+    events = (root / 'Bestiary/Events/BestiaryRaidEvents.cs').read_text(encoding='utf-8-sig')
+    mechanics = (root / 'Bestiary/Mechanics/BestiaryEcologyMechanics.cs').read_text(encoding='utf-8-sig')
+    tick = extract(raid, 'internal void Tick(')
+    dispatch = tick[tick.index('TickEvents(player, playerScene, now);'):tick.index('lastBlock = BestiaryRules.CanSpawn(')]
+    brood_queue = '\n'.join(extract(mechanics, signature) for signature in (
+        'private void ExpireBrood(', 'private void RemoveBroodHead(', 'internal bool TakeBrood('))
+    generated += ('\nnamespace HordeScheduling { internal sealed partial class Raid {\n' + brood_queue +
+                  '\n' + extract(events, 'private bool ContinueEvents(') +
+                  '\nprivate void Dispatch(CharacterMainControl player, int playerScene, float now) {\n' + dispatch + '\n} } }\n')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'ProductionCase.cs').write_text(generated, encoding='utf-8')
-    (out / 'source.sha256').write_text(hashlib.sha256((methods + island_methods + skip_signal + performance_methods + recovery_methods).encode('utf-8')).hexdigest(), encoding='utf-8')
+    (out / 'source.sha256').write_text(hashlib.sha256(generated.encode('utf-8')).hexdigest(), encoding='utf-8')
     sys.path.insert(0, str(root / 'tools'))
     from run_runtime_regressions import run_project_fixture
     code, output = run_project_fixture(HERE / "F3ValidationExecution.csproj", out / 'runs', root)

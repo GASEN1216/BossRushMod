@@ -28,6 +28,7 @@ def main():
     base = ROOT / 'Build/runtime-regressions/TidegateHazardFatality'
     base.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix='run-', dir=base))
+    (out / ".bossrush-fixture-run").write_text(str(out.resolve()), encoding="utf-8")
     spec = importlib.util.spec_from_file_location('death_broadcast_helpers', DEATH / 'run.py')
     shared = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(shared)

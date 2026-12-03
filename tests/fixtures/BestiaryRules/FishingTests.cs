@@ -10,6 +10,7 @@ internal static partial class Program
         FishingTiers();
         FishingWaitAndBait();
         FishingChampionArena();
+        FishingRiseCandidates();
     }
 
     private static void FishingTiers()
@@ -81,5 +82,29 @@ internal static partial class Program
         Check(!BestiaryFishingRules.IsFarmSpot("Level_Farm_01", x + tol + 0.1f, z), "偏差超过 12 m 不算");
         Check(!BestiaryFishingRules.IsFarmSpot("Level_GroundZero_Main", x, z), "别的子场景同坐标不算");
         Check(!BestiaryFishingRules.IsFarmSpot(null, x, z), "没有子场景名不算");
+    }
+
+    private static void FishingRiseCandidates()
+    {
+        // 农场镇 FishingPoint_7 离线解关卡：TargetPoint（落钩点）(781.85, -1.97, 569.55)，Interact（主角站位）(783.16, 1.49, 562.70)。
+        // 候选高度要取主角脚下：落钩点水面比岸低约 3.5 m，按水面高度去吸导航面超出 2 m 高差会全部落空（2026-12-01 实机）。
+        const float bx = 781.85f, bz = 569.55f, px = 783.16f, py = 1.49f, pz = 562.70f;
+        int far = 0;
+        for (int k = 0; k < BestiaryFishingRules.RiseTries; k++)
+        {
+            float x, y, z;
+            BestiaryFishingRules.RiseCandidate(bx, bz, px, py, pz, k, out x, out y, out z);
+            Check(y == py, "岸上候选取主角脚下高度，不取水面: k=" + k + " y=" + y);
+            float ax = x - bx, az = z - bz, tx = px - bx, tz = pz - bz;
+            float tl = (float)Math.Sqrt(tx * tx + tz * tz);
+            float along = (ax * tx + az * tz) / tl;
+            Check(Math.Abs(along - (4f + (k % 3) * 2f)) < 1e-3, "沿落钩点→主角方向 4 / 6 / 8 m: k=" + k);
+            float gx = x - px, gz = z - pz;
+            if (gx * gx + gz * gz >= BestiaryFishingRules.RiseMinFromPlayer * BestiaryFishingRules.RiseMinFromPlayer) far++;
+        }
+        Check(far >= 4, "主角站在钓点交互处时，至少几个候选离主角 4 m 以上（左右错开那几档）: " + far);
+        float cx, cy, cz;
+        BestiaryFishingRules.RiseCandidate(0f, 0f, 0f, 0f, 0f, 0, out cx, out cy, out cz);
+        Check(Math.Abs(cx) < 1e-4 && Math.Abs(cz - 4f) < 1e-4, "主角就在落钩点上时朝 +z 取（同 Vector3.forward）");
     }
 }

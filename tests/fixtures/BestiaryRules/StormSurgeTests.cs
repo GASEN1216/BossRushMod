@@ -189,6 +189,9 @@ internal static partial class Program
         // 点射三发 + 子弹爆炸都算进这一下。
         var burst = new StormTriggerPull { GunDamage = 16f, ShotCount = 1, BurstCount = 3, CritDamageFactor = 1f, ArmorPiercing = 0f, ExplosionDamage = 2f };
         Check(Math.Abs(StormSurgeRules.PullDamagePerMultiplier(burst, 1f) - (3 * 16f * 0.25f + 3 * 2f)) < 1e-3f, "点射与爆炸都算进一次扣扳机");
+        burst.ShotCount = 4;
+        Check(Math.Abs(StormSurgeRules.PullDamagePerMultiplier(burst, 1f) - (3 * 16f * 0.25f + 3 * 4 * 2f)) < 1e-3f,
+            "官方每颗弹丸保留爆炸全值，只有直接命中伤害分给弹丸");
         // 只压加上去的部分：原倍率本来就过线的不往下压。
         Check(StormSurgeRules.InsuredMultiplier(1.5f, 2.2f, 20f) == 1.5f, "压完不低于原版倍率");
         Check(StormSurgeRules.InsuredMultiplier(1f, 2.2f, 1f) == 2.2f, "没过线不压");

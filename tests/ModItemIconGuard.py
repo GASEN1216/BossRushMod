@@ -244,6 +244,16 @@ def validate(root=ROOT):
         bestiary_of = body("Integration/Bestiary/BestiaryItems.cs", "internal static string IconNameOf(int typeId)")
         if "BestiaryItemCatalog.IconName(typeId)" not in bestiary_of:
             errors.append("BestiaryItems.IconNameOf 必须交出 IconNames 表里的图标名")
+        # 弹弓（百兽志号段外的单件）：同收藏册，物品号与图标名各一个常量，经 BestiaryItems.IconNameOf 交出。
+        sling = source("Integration/Bestiary/BestiarySlingshot.cs")
+        sling_id = re.search(r"const int TypeId = ([\w.]+);", sling)
+        sling_icon = re.search(r"const string IconName = \"([a-z0-9_]+)\";", sling)
+        if not sling_id or not sling_icon or ref_value(sling_id.group(1)) is None:
+            errors.append("弹弓的物品号或图标名解析失败")
+        else:
+            declare(ref_value(sling_id.group(1)), sling_icon.group(1), "BestiarySlingshot")
+        if "return BestiarySlingshot.IconName;" not in bestiary_of:
+            errors.append("BestiaryItems.IconNameOf 必须交出弹弓的图标名")
 
     for type_id in sorted(expected):
         rows = declared.get(type_id, [])

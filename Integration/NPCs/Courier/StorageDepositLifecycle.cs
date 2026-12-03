@@ -88,11 +88,6 @@ namespace BossRush
             await CreateDepositShopAsync();
             if (session != depositSessionGeneration || !isServiceActive) return;
 
-            // 【关键】在打开 UI 之前，将所有寄存物品解锁
-            // 这样原版 StockShopItemEntry.Refresh() 中的 EconomyManager.IsUnlocked() 会返回 true
-            // 从根源阻止物品被隐藏，而不是事后补救
-            UnlockAllDepositedItems();
-
             // 注册事件
             RegisterEvents();
 
@@ -115,7 +110,6 @@ namespace BossRush
                     if (session != depositSessionGeneration || !isServiceActive) return;
 
                     // 更新每个商品条目的 ItemDisplay（使用正确的物品实例）
-                    // 注意：由于已经在 ShowUI 之前解锁了所有物品，这里不需要强制激活
                     UpdateAllItemDisplays();
                 }
                 catch (Exception e)
@@ -342,38 +336,6 @@ namespace BossRush
         // ============================================================================
         // 私有方法 - 初始化
         // ============================================================================
-
-        /// <summary>
-        /// 将所有寄存物品解锁（从根源阻止原版隐藏机制）
-        /// 原版 StockShopItemEntry.Refresh() 会根据 EconomyManager.IsUnlocked() 隐藏未解锁的物品
-        /// 通过在 ShowUI 之前解锁所有物品，可以从根源阻止隐藏行为
-        /// </summary>
-        private static void UnlockAllDepositedItems()
-        {
-            var depositedItems = DepositDataManager.GetAllItems();
-            int unlockedCount = 0;
-
-            foreach (var item in depositedItems)
-            {
-                if (item == null || item.itemData == null) continue;
-
-                int typeID = item.itemData.RootTypeID;
-
-                // 检查是否已解锁
-                if (!EconomyManager.IsUnlocked(typeID))
-                {
-                    // 解锁物品（needConfirm=false 直接解锁，showUI=false 不显示通知）
-                    EconomyManager.Unlock(typeID, false, false);
-                    unlockedCount++;
-                    ModBehaviour.DevLog("[StorageDepositService] 解锁物品: TypeID=" + typeID);
-                }
-            }
-
-            if (unlockedCount > 0)
-            {
-                ModBehaviour.DevLog("[StorageDepositService] 已解锁 " + unlockedCount + " 个物品，从根源阻止隐藏");
-            }
-        }
 
         /// <summary>
         /// 初始化反射缓存

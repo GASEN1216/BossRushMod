@@ -16,6 +16,10 @@ internal static partial class Program
     private static void Main()
     {
         DataFileMatchesBuiltIn();
+        FamilyFaces();
+        FamilyFurAndTint();
+        FamilyWeapons();
+        FamilyProps();
         ParserRejectsBrokenTables();
         SlotRulesRejectBrokenFamilies();
         SpawnGateOrder();
@@ -25,7 +29,7 @@ internal static partial class Program
         RingSamples();
         RouteRetry();
         RecallRules();
-        LootBudgetWithRefund();
+        LootBudgetByDeathOrder();
         FamilyPickFollowsWeights();
         UnseenFamiliesFirst();
         BasePick();
@@ -74,6 +78,187 @@ internal static partial class Program
     }
 
     // ---------------- 数据表 ----------------
+
+    private static void FamilyFaces()
+    {
+        var doc = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(DataPath())).AsObject();
+        var families = doc["families"].AsArray();
+        var colors = new HashSet<int>();
+        var shapes = new HashSet<string>();
+        int rares = 0;
+        BestiaryCatalogData catalog;
+        string error;
+        Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out catalog, out error), "捏脸表解析");
+        foreach (var entry in families)
+        {
+            string id = entry["id"].GetValue<string>();
+            BestiaryFamily family = catalog.Family(id);
+            bool duck = family.Bases.TrueForAll(b => b.StartsWith("EnemyPreset_Scav") || b.StartsWith("EnemyPreset_USEC"));
+            // 丧尸与雷光幽灵也是捏脸模型，只换羽色；有自制身体的（群飞、风痕）不捏脸。
+            bool featherOnly = entry["body"] == null
+                && family.Bases.TrueForAll(b => b.StartsWith("EnemyPreset_Zombie") || b == "EnemyPreset_Animal_Ghost");
+            Check((entry["face"] != null) == (duck || featherOnly) && (family.Face != null) == (duck || featherOnly), "家族外形归属 " + id);
+            if (featherOnly)
+            {
+                Check(family.Face.Valid && !family.Face.Complete && family.Face.Hair == -1 && family.Face.Bill == -1, "丧尸与幽灵只换羽色 " + id);
+                entry.AsObject().Remove("face");
+                continue;
+            }
+            if (!duck) continue;
+            Check(family.Face.Complete, "鸭形家族捏脸写全 " + id);
+            BestiaryFaceLook face = family.Face;
+            string shape = face.Eye + "/" + face.Brow + "/" + face.Bill;
+            Check(colors.Add(face.Feather), "独立羽色 " + id);
+            Check(shapes.Add(shape), "家族眼眉喙组合不应相同 " + id);
+            if (family.Slot == BestiarySlot.Rare) rares++;
+            entry.AsObject().Remove("face");
+        }
+        Check(colors.Count == 41 && rares == 9, "鸭形家族造型覆盖");
+        BestiaryCatalogData legacy;
+        Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error)
+            && BestiaryCatalog.Describe(legacy) == BestiaryCatalog.Describe(catalog), "旧版表按家族恢复独立造型");
+        families[0]["face"] = System.Text.Json.Nodes.JsonNode.Parse("{}");
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "显式损坏的造型必须报错");
+        families[0]["face"] = "scav";
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "捏脸类型错误不能按旧表处理");
+        families[0]["face"] = System.Text.Json.Nodes.JsonNode.Parse("{\"feather\": \"C8AE78\"}");
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "鸭形家族只写羽色必须报错");
+        families[0].AsObject().Remove("face");
+        var zombie = Entry(families, "jl_escaped_subject");
+        zombie["face"] = System.Text.Json.Nodes.JsonNode.Parse("{\"feather\": \"A9AC8E\", \"accent\": \"zz\"}");
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "写了但不合法的颜色不能当沿用");
+    }
+
+    private static System.Text.Json.Nodes.JsonObject Entry(System.Text.Json.Nodes.JsonArray families, string id)
+    {
+        foreach (var entry in families)
+            if (entry["id"].GetValue<string>() == id) return entry.AsObject();
+        throw new InvalidOperationException("缺家族 " + id);
+    }
+
+    // 熊、狼换毛皮，机器蛛换机身色：数据与内置兜底一致，旧表缺字段时按家族 ID 恢复，用错底模或写坏要报错。
+    private static void FamilyFurAndTint()
+    {
+        var doc = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(DataPath())).AsObject();
+        var families = doc["families"].AsArray();
+        BestiaryCatalogData catalog;
+        string error;
+        Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out catalog, out error), "毛皮换色表解析 " + error);
+        var furs = new HashSet<string> { "ta_white_bear", "gz_grass_pup", "fm_herd_wolf", "tg_tide_hound", "sz_storm_hound" };
+        var tints = new HashSet<string> { "wh_packing_spider", "jl_sweeper_spider", "sz_storm_spider" };
+        var mains = new HashSet<int>();
+        foreach (var entry in families)
+        {
+            string id = entry["id"].GetValue<string>();
+            BestiaryFamily family = catalog.Family(id);
+            Check((entry["fur"] != null) == furs.Contains(id) && (family.Fur != null) == furs.Contains(id), "毛皮归属 " + id);
+            Check((entry["tint"] != null) == tints.Contains(id) && (family.Tint >= 0) == tints.Contains(id), "换色归属 " + id);
+            Check((family.Fur != null) == (BestiaryCatalog.BuiltInFur(id) != null) && family.Tint == BestiaryCatalog.BuiltInTint(id), "兜底同表 " + id);
+            if (family.Fur != null)
+            {
+                bool wolf = family.Bases.TrueForAll(b => b.StartsWith("EnemyPreset_Animal_Wolf"));
+                Check(mains.Add(family.Fur.Colors[wolf ? 2 : 1]), "主毛色互不相同 " + id);
+                entry.AsObject().Remove("fur");
+            }
+            entry.AsObject().Remove("tint");
+        }
+        Check(mains.Count == furs.Count, "毛皮覆盖");
+        BestiaryCatalogData legacy;
+        Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error)
+            && BestiaryCatalog.Describe(legacy) == BestiaryCatalog.Describe(catalog), "旧版表按家族恢复毛皮与换色");
+        var bear = Entry(families, "ta_white_bear");
+        bear["fur"] = System.Text.Json.Nodes.JsonNode.Parse("{\"colors\": [\"AB9283\", \"F4F1E8\", \"DDD7CA\"]}");
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "毛皮少一列必须报错");
+        bear["fur"] = "white";
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "毛皮类型错误不能按旧表处理");
+        bear.Remove("fur");
+        Entry(families, "gz_scav_duckling")["fur"] = System.Text.Json.Nodes.JsonNode.Parse("{\"colors\": [\"AB9283\", \"F4F1E8\", \"DDD7CA\", \"29231F\"]}");
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "鸭形家族不能换毛皮");
+        Entry(families, "gz_scav_duckling").Remove("fur");
+        Entry(families, "gz_grass_pup")["tint"] = "F2C75C";
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "狼不能换机身色");
+        Entry(families, "gz_grass_pup").Remove("tint");
+        Entry(families, "wh_packing_spider")["tint"] = "yellow";
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "换色写坏必须报错");
+    }
+
+    /// <summary>
+    /// owner 2026-12-02「名字是弹弓啥的武器也应该是弹弓才对」：名字 / 招式说了拿什么，手里就固定拿那一把（weapon 字段）。
+    /// 归属表钉死；旧表缺字段时按家族恢复；白名单外、近战配给枪械底模、枪配给近战或非鸭形底模都必须报错。
+    /// </summary>
+    private static void FamilyWeapons()
+    {
+        var doc = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(DataPath())).AsObject();
+        var families = doc["families"].AsArray();
+        BestiaryCatalogData catalog;
+        string error;
+        Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out catalog, out error), "武器表解析 " + error);
+        var expected = new Dictionary<string, int>
+        {
+            { "wh_tally_duck", 101 }, { "wh_leaky_sparky", 1510 }, { "fm_paddy_duck", 98 }, { "fm_rancher", 250 },
+            { "ta_snowball_duck", 1462 }, { "ta_sniper_lead", 781 }, { "ls_switchman", 47 }, { "ls_rain_drifter", 1074 },
+            { "tg_corpse_hooker", 343 },
+            // Mod 的武器（敌人那一把死后销毁）：群系武器按群系下标算，弹弓在百兽志号段外
+            { "gz_slingshot_brat", BossRushItemIds.Slingshot }, { "fm_night_farmer", BestiaryItemIds.Gear(3, BestiaryItemIds.GearWeapon, false) },
+            { "ls_signalman", BestiaryItemIds.Gear(2, BestiaryItemIds.GearWeapon, false) },
+            { "ls_track_captain", BestiaryItemIds.Gear(2, BestiaryItemIds.GearWeapon, false) },
+            { "tg_sluice_boss", BestiaryItemIds.Gear(4, BestiaryItemIds.GearWeapon, false) },
+            { "jl_containment_captain", BestiaryItemIds.Gear(5, BestiaryItemIds.GearWeapon, false) },
+        };
+        foreach (var entry in families)
+        {
+            string id = entry["id"].GetValue<string>();
+            BestiaryFamily family = catalog.Family(id);
+            int want;
+            if (!expected.TryGetValue(id, out want)) want = 0;
+            Check(family.Weapon == want && BestiaryCatalog.BuiltInWeapon(id) == want, "武器归属 " + id);
+            Check((entry["weapon"] != null) == (want != 0), "数据表写了武器 " + id);
+            BestiaryWeaponSpec spec;
+            if (want != 0)
+            {
+                Check(BestiaryWeaponRules.TryGet(want, out spec) && !string.IsNullOrEmpty(spec.OfficialKey), "武器在白名单 " + id);
+                Check(spec.Melee == family.Bases.TrueForAll(b => b == BestiaryWeaponRules.MeleeBase), "近战武器配近战底模、枪配枪械底模 " + id);
+                Check(spec.Melee || spec.Ammo > 0, "枪带兜底弹药 " + id);
+                // Mod 的武器必须标 Mod（运行时据此挂 DestroyOnLootBox、看模型），原始名称就是它的本地化键；官方的不许标。
+                bool mod = want >= 500000;
+                Check(spec.Mod == mod, "Mod 武器才标 Mod " + id);
+                if (mod) Check(spec.OfficialKey == (want == BossRushItemIds.Slingshot ? BestiaryWeaponRules.SlingshotKey : BestiaryItemIds.NameKey(want)),
+                    "Mod 武器按本地化键核对 " + id);
+            }
+            entry.AsObject().Remove("weapon");
+        }
+        foreach (int known in BestiaryWeaponRules.Known)
+        {
+            BestiaryWeaponSpec spec;
+            Check(BestiaryWeaponRules.TryGet(known, out spec) && spec.TypeId == known, "白名单可查 " + known);
+            Check(expected.ContainsValue(known), "白名单里的武器都有家族在用 " + known);
+        }
+        BestiaryCatalogData legacy;
+        Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error)
+            && BestiaryCatalog.Describe(legacy) == BestiaryCatalog.Describe(catalog), "旧版表按家族恢复武器");
+        Entry(families, "wh_tally_duck")["weapon"] = 999999;
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "白名单外的武器必须报错");
+        Entry(families, "wh_tally_duck")["weapon"] = 781;
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "近战底模拿枪必须报错");
+        Entry(families, "wh_tally_duck").Remove("weapon");
+        Entry(families, "gz_slingshot_brat")["weapon"] = 101;
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "枪械底模配近战必须报错");
+        Entry(families, "gz_slingshot_brat").Remove("weapon");
+        Entry(families, "ta_white_bear")["weapon"] = 781;
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "野兽不能配枪");
+        Entry(families, "ta_white_bear").Remove("weapon");
+        Entry(families, "ta_white_bear")["weapon"] = BossRushItemIds.Slingshot;
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "野兽不能配弹弓");
+        Entry(families, "ta_white_bear").Remove("weapon");
+        Entry(families, "wh_tally_duck")["weapon"] = BestiaryItemIds.Gear(4, BestiaryItemIds.GearWeapon, false);
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "近战底模拿鱼叉枪必须报错");
+        Entry(families, "wh_tally_duck").Remove("weapon");
+        Entry(families, "wh_tally_duck")["weapon"] = BestiaryItemIds.Gear(0, BestiaryItemIds.GearHead, false);
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "群系头盔不是武器必须报错");
+        Entry(families, "wh_tally_duck").Remove("weapon");
+        Entry(families, "ta_sniper_lead")["weapon"] = "Mosin";
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "武器写成字符串必须报错");
+    }
 
     private static void DataFileMatchesBuiltIn()
     {
@@ -672,21 +857,26 @@ internal static partial class Program
         Check(!BestiaryRules.OverflowRecallable(b, 90f * 90f, false, true), "交过手的不为上限收回");
     }
 
-    private static void LootBudgetWithRefund()
+    private static void LootBudgetByDeathOrder()
     {
         int used = 0;
         const int budget = 2;
-        var loot = new List<bool>();
-        for (int i = 0; i < 4; i++)
-        {
-            bool drop = BestiaryRules.DropsLoot(used, budget);
-            if (drop) used++;
-            loot.Add(drop);
-        }
-        Check(loot[0] && loot[1] && !loot[2] && !loot[3], "预算 2：前 2 只掉箱，第 3 只起不掉");
-        used--; // 收回一只掉箱的：预算退回
-        Check(BestiaryRules.DropsLoot(used, budget), "收回掉箱的那只后，下一只又掉箱");
-        Check(!BestiaryRules.DropsLoot(0, 0), "预算 0 一只都不掉");
+        var firstSpawned = new BestiaryLootDeath();
+        var laterSpawned = new BestiaryLootDeath();
+        var latestSpawned = new BestiaryLootDeath();
+        var recalled = new BestiaryLootDeath();
+        var brood = new BestiaryLootDeath();
+
+        Check(used == 0 && !firstSpawned.Settled && !recalled.Settled, "刷出与收回都不预占尸体箱");
+        Check(brood.TrySettle(false, budget, ref used) && !brood.WithBox && used == 0, "幼体倒下不掉箱、不占名额");
+        Check(latestSpawned.TrySettle(true, budget, ref used) && latestSpawned.WithBox && used == 1, "最后刷出先死，抢到第一个名额");
+        Check(!latestSpawned.TrySettle(true, budget, ref used) && used == 1, "同一只重复死亡不再结算");
+        Check(laterSpawned.TrySettle(true, budget, ref used) && laterSpawned.WithBox && used == 2, "第 N 次有效死亡仍掉箱");
+        Check(firstSpawned.TrySettle(true, budget, ref used) && !firstSpawned.WithBox && used == 2, "最先刷出最后死，N+1 次只落地");
+        Check(!recalled.Settled, "收回没有走死亡结算");
+        var noBudget = new BestiaryLootDeath();
+        used = 0;
+        Check(noBudget.TrySettle(true, 0, ref used) && !noBudget.WithBox && used == 0, "零配额只落地");
     }
 
     // ---------------- 刷什么 ----------------
@@ -987,7 +1177,7 @@ internal static partial class Program
         Check(BestiaryGuideJudges.GuideLootBudget == 2, "剧本里写的「前 2 只掉箱」与引导的掉落预算一致");
         Check(BestiaryGuideJudges.PerfWatchSeconds == 60f && BestiaryGuideJudges.PerfWatchSpawns == 3, "提示里写的「60 秒、3 只」与判据常量一致");
         Check(BestiaryGuideJudges.FirstSpawnSeconds == 60f, "提示里写的「进图 60 秒还没刷出就判不通过」与判据常量一致");
-        Check(Enum.GetValues(typeof(BestiaryGuideStep)).Length == 23, "剧本 23 项（01a–06 共 11 项、07a–07i 共 9 项、08，P2 加 21 地图图钉、22 巢穴）");
+        Check(Enum.GetValues(typeof(BestiaryGuideStep)).Length == 24, "剧本 24 项，含地图图钉、巢穴和实际成交与任务回读");
         BestiaryGuideSnapshot spawned = Gz();
         spawned.Spawned = 4; spawned.Alive = 2; spawned.LastSpawnDistance = 40f; spawned.SecondsInLevel = 90f;
         var shapes = new[] { new BestiaryGuideSnapshot(), Gz(), spawned };
@@ -1115,6 +1305,8 @@ internal static partial class Program
         BestiaryGuideVerdict v = BestiaryGuideJudges.Judge(BestiaryGuideStep.Recall, s, 0);
         Check(v.State == BestiaryGuideState.Waiting && v.ReasonCn.Contains("80 m"), "还没收回时等，提示写出收回距离");
         s.Recalled = 1;
+        Check(J(BestiaryGuideStep.Recall, s) == BestiaryGuideState.Waiting, "先前收回或超限收回不能替本次目标通过");
+        s.DistanceRecallConfirmed = true;
         Check(J(BestiaryGuideStep.Recall, s) == BestiaryGuideState.Pass, "收回了一只判通过");
 
         s = Gz(); s.RaidOpen = false;
@@ -1123,8 +1315,8 @@ internal static partial class Program
         Check(J(BestiaryGuideStep.LootBudget, s) == BestiaryGuideState.Waiting, "预算不是引导的 2 时要求重新出击，不判通过");
         s = Gz(); s.LootUsed = 1;
         Check(J(BestiaryGuideStep.LootBudget, s) == BestiaryGuideState.Waiting, "预算还没用完时等");
-        s.LootUsed = 2; s.NoLootSpawned = 1;
-        Check(J(BestiaryGuideStep.LootBudget, s) == BestiaryGuideState.Waiting, "刷出了不掉箱的、还没打倒时等");
+        s.LootUsed = BestiaryGuideJudges.GuideLootBudget;
+        Check(J(BestiaryGuideStep.LootBudget, s) == BestiaryGuideState.Waiting, "名额刚好用完、还没有超额死亡时等");
         s.NoLootDown = 1;
         Check(J(BestiaryGuideStep.LootBudget, s) == BestiaryGuideState.Pass, "打倒一只不掉箱的判通过");
         s.LootUsed = 3;

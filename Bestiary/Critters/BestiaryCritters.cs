@@ -582,8 +582,13 @@ namespace BossRush
                 if (!string.IsNullOrEmpty(kindId)) kind = BestiaryCatalog.CritterOf(BestiaryData.Catalog, kindId);
                 else if (kinds.Count > 0) kind = kinds[(attempts + n) % kinds.Count];
                 if (kind == null) break;
-                Vector3 position;
-                if (!FieldAdventureSupport.TryFindGround(player.transform.position, min, max, out position) || TooClose(position)) continue;
+                // 一只最多找 PlaceTries 轮（每轮 TryFindGround 自己 12 个候选，起始角随机）：场上已有几只时，
+                // 一轮落下的点常被 6 m 间距挡掉（2026-12-01 实机 5 只在场时放金色的一只 made=0）。生产节拍走 TryPlace，不经这里。
+                Vector3 position = Vector3.zero;
+                bool placed = false;
+                for (int t = 0; t < BestiaryCritterRules.PlaceTries && !placed; t++)
+                    placed = FieldAdventureSupport.TryFindGround(player.transform.position, min, max, out position) && !TooClose(position);
+                if (!placed) continue;
                 if (Spawn(kind, position, scene, golden, 100 + Spawned, player, Time.time) != null) made++;
             }
             return made;

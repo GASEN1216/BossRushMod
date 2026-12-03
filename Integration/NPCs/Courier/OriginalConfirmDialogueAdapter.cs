@@ -356,9 +356,9 @@ namespace BossRush
                 messageText.text = message ?? string.Empty;
             }
 
-            ApplyButtonText(confirmButtonText, confirmText ?? L10n.T("确认", "Confirm"), BossRushInkColors.Paper);
-            ApplyButtonText(dangerConfirmButtonText, confirmText ?? L10n.T("确认", "Confirm"), BossRushInkColors.CinnabarText);
-            ApplyButtonText(cancelButtonText, cancelText ?? L10n.T("取消", "Cancel"), BossRushInkColors.Paper);
+            ApplyButtonText(confirmButtonText, confirmText ?? L10n.T("确认", "Confirm"), BossRushUIColors.TextOnAccent);
+            ApplyButtonText(dangerConfirmButtonText, confirmText ?? L10n.T("确认", "Confirm"), BossRushUIColors.DangerText);
+            ApplyButtonText(cancelButtonText, cancelText ?? L10n.T("取消", "Cancel"), BossRushUIColors.TextPrimary);
             // 不可逆：危险实心键在左、「取消」在右并拉开（A-37）；可逆：官方按钮、原间距
             bool destructive = defaultToCancel;
             if (confirmButton != null) confirmButton.gameObject.SetActive(!destructive);

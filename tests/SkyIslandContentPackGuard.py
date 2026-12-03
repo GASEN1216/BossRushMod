@@ -210,7 +210,7 @@ def main():
     # ---- 5. 归航船名册与纪念品 ----
     # 纪念物整组在 RebuildFeedback 里按旗标重建：旗标变化与岛上切语言共用（2026-09-15）。
     rebuild = need_body(world, "private void RebuildFeedback()", "纪念物重建")
-    require(rebuild, 'Beacon("Lamp_A_02", L10n.T("归航船 · 船员名册", "Homecoming boat · crew roster"), BossRushUIColors.Accent,',
+    require(rebuild, 'Beacon("Lamp_A_02", L10n.T("归航船 · 船员名册", "Homecoming boat · crew roster"), BossRushHudColors.Accent,',
             "结局后码头要挂归航船名册")
     crew_choices = need_body(world, "private List<SkyIslandStoryPresentation.Choice> CrewChoices()", "名册选项")
     require(crew_choices, "story.RecordNote(SkyIslandCrew.NoteId(page), out message)", "名册翻页要记进手记")

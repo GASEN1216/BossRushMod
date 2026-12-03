@@ -136,15 +136,15 @@ namespace BossRush
 
     internal sealed class BestiaryTestBench : MonoBehaviour
     {
-        private const float PanelWidth = 380f, PanelTop = 64f, PanelBottom = 64f;
+        private const float PanelWidth = 380f, PanelTop = 132f, PanelBottom = 64f;
         private const float ProbeSeconds = 0.25f, StatusSeconds = 0.5f;
         private const float IdleAlpha = 0.62f, HoverAlpha = 1f;
         private const int LogTailLines = 7;
 
-        private static readonly string PassHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
-        private static readonly string FailHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText);
-        private static readonly string WaitHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText);
-        private static readonly string DimHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
+        private static readonly string PassHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText);
+        private static readonly string FailHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText);
+        private static readonly string WaitHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText);
+        private static readonly string DimHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary);
 
         private ModBehaviour host;
         private BestiaryTestSave testSave;
@@ -254,7 +254,7 @@ namespace BossRush
         {
             if (root == null || !OwnsTestSave) { Stop(); return; }
             bool visible = !BossRushUI.IsOfficialHudHidden() && !BossRushUI.IsGamePaused();
-            if (shotHidden) visible = false;
+            if (shotHidden || Time.frameCount <= captureFrame) visible = false;
             canvas.enabled = visible;
             bool over = (visible && PointerOver()) || prompt.Hovered();
             float bottom = prompt.Shown ? PanelBottom + BestiaryBenchEyesPrompt.Reserve : PanelBottom;
@@ -458,6 +458,13 @@ namespace BossRush
         }
 
         /// <summary>全自动截图那一帧把面板与提示都藏起来。</summary>
+        private int captureFrame = -1;
+        internal void HideForCaptureFrame()
+        {
+            captureFrame = Time.frameCount + 1;
+            if (canvas != null) canvas.enabled = false;
+        }
+
         internal void HideForShot(bool value)
         {
             shotHidden = value;
@@ -704,21 +711,21 @@ namespace BossRush
             pageInfo.gameObject.SetActive(!string.IsNullOrEmpty(info));
             caseLabels.Clear();
             for (int i = listContent.childCount - 1; i >= 0; i--) Destroy(listContent.GetChild(i).gameObject);
-            if (stack.Count > 1) MakeButton(listContent, L10n.T("← 返回", "← Back"), BossRushUIColors.SurfaceRaised, 34f, Back);
+            if (stack.Count > 1) MakeButton(listContent, L10n.T("← 返回", "← Back"), BossRushHudColors.SurfaceRaised, 34f, Back);
             foreach (BenchLink link in page.Links)
             {
                 BenchLink captured = link;
-                MakeButton(listContent, L10n.T(link.LabelCn, link.LabelEn) + "  →", BossRushUIColors.SurfaceRaised, 34f,
+                MakeButton(listContent, L10n.T(link.LabelCn, link.LabelEn) + "  →", BossRushHudColors.SurfaceRaised, 34f,
                     () => Push(SafeOpen(captured)));
             }
             if (page.Cases.Count > 1)
                 MakeButton(listContent, L10n.T("本页全部依次测（要看的停下等你判）", "Run every item here (stops for the ones you judge)"),
-                    BossRushUIColors.AccentFill, 36f, () => RunAll(page));
+                    BossRushHudColors.AccentFill, 36f, () => RunAll(page));
             foreach (BenchCase c in page.Cases)
             {
                 BenchCase captured = c;
                 known[c.Id] = c;
-                TextMeshProUGUI text = MakeButton(listContent, CaseText(c), BossRushUIColors.SurfaceRaised, 34f, () => Run(captured));
+                TextMeshProUGUI text = MakeButton(listContent, CaseText(c), BossRushHudColors.SurfaceRaised, 34f, () => Run(captured));
                 text.alignment = TextAlignmentOptions.MidlineLeft;
                 caseLabels[c.Id] = text;
             }
@@ -796,9 +803,9 @@ namespace BossRush
             panelRect.offsetMax = new Vector2(4f + PanelWidth, -PanelTop);
             panelGroup = panelGo.AddComponent<CanvasGroup>();
             Image back = panelGo.AddComponent<Image>();
-            back.color = new Color(BossRushUIColors.Surface.r, BossRushUIColors.Surface.g, BossRushUIColors.Surface.b, 0.7f);
+            back.color = new Color(BossRushHudColors.Surface.r, BossRushHudColors.Surface.g, BossRushHudColors.Surface.b, 0.7f);
             BossRushUI.ApplyPanelSkin(back, 8, BossRushUISkinPart.Card);
-            BossRushUI.ApplyPanelStroke(back, 8, BossRushUISkinPart.Card, BossRushUIColors.Stroke);
+            BossRushUI.ApplyPanelStroke(back, 8, BossRushUISkinPart.Card, BossRushHudColors.Stroke);
             VerticalLayoutGroup layout = panelGo.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(10, 10, 8, 8);
             layout.spacing = 6;
@@ -811,13 +818,13 @@ namespace BossRush
             TextMeshProUGUI title = Text(head.transform, L10n.T("百兽志测试台", "Bestiary test bench"), 18f);
             title.fontStyle = FontStyles.Bold;
             title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            Fixed(MakeButton(head.transform, L10n.T("停止", "Stop"), BossRushUIColors.SurfaceRaised, 28f, StopAll), 56f);
-            Fixed(MakeButton(head.transform, L10n.T("收起", "Hide"), BossRushUIColors.SurfaceRaised, 28f, () => SetCollapsed(true)), 64f);
-            Fixed(MakeButton(head.transform, L10n.T("关闭", "Close"), BossRushUIColors.Danger, 28f, () => Destroy(this)), 64f);
+            Fixed(MakeButton(head.transform, L10n.T("停止", "Stop"), BossRushHudColors.SurfaceRaised, 28f, StopAll), 56f);
+            Fixed(MakeButton(head.transform, L10n.T("收起", "Hide"), BossRushHudColors.SurfaceRaised, 28f, () => SetCollapsed(true)), 64f);
+            Fixed(MakeButton(head.transform, L10n.T("关闭", "Close"), BossRushHudColors.Danger, 28f, () => Destroy(this)), 64f);
 
             pageTitle = Text(panelGo.transform, string.Empty, 16f);
             pageInfo = Text(panelGo.transform, string.Empty, 13f);
-            pageInfo.color = BossRushUIColors.TextSecondary;
+            pageInfo.color = BossRushHudColors.TextSecondary;
             statusText = Text(panelGo.transform, string.Empty, 13f);
 
             GameObject view = new GameObject("List", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect), typeof(LayoutElement));
@@ -848,7 +855,7 @@ namespace BossRush
             prompt = BestiaryBenchEyesPrompt.Create(PanelWidth, PromptPass, PromptFail, PromptAgain, PromptSkip, MakeButton, Text);
 
             logText = Text(panelGo.transform, string.Empty, 12f);
-            logText.color = BossRushUIColors.TextSecondary;
+            logText.color = BossRushHudColors.TextSecondary;
             logText.enableWordWrapping = false;
             logText.overflowMode = TextOverflowModes.Ellipsis;
             logText.gameObject.AddComponent<LayoutElement>().preferredHeight = LogTailLines * 15f;
@@ -856,7 +863,7 @@ namespace BossRush
             tabGo = ZombieModeUIHelper.CreateRect("Tab", root.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(4f, 0f), new Vector2(44f, 150f), new Vector2(0f, 0.5f));
             tabRect = tabGo.GetComponent<RectTransform>();
-            TextMeshProUGUI tabText = MakeButton(tabGo.transform, L10n.T("百\n兽\n志\n测\n试", "Bench"), BossRushUIColors.SurfaceRaised, 150f, () => SetCollapsed(false));
+            TextMeshProUGUI tabText = MakeButton(tabGo.transform, L10n.T("百\n兽\n志\n测\n试", "Bench"), BossRushHudColors.SurfaceRaised, 150f, () => SetCollapsed(false));
             RectTransform tabButton = (RectTransform)tabText.transform.parent;
             tabButton.anchorMin = Vector2.zero;
             tabButton.anchorMax = Vector2.one;
@@ -881,7 +888,9 @@ namespace BossRush
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = true;
-            row.GetComponent<LayoutElement>().preferredHeight = height;
+            LayoutElement rowSize = row.GetComponent<LayoutElement>();
+            rowSize.minHeight = rowSize.preferredHeight = height;
+            rowSize.flexibleHeight = 0f;
             return row;
         }
 
@@ -901,7 +910,7 @@ namespace BossRush
             text.text = value;
             text.fontSize = size;
             text.lineSpacing = -4f;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.enableWordWrapping = true;
             text.raycastTarget = false;
             BossRushUIKit.ApplyWorldTextOutline(text);
@@ -916,7 +925,7 @@ namespace BossRush
             BossRushUI.ApplyPanelSkin(image, 6);
             Button button = child.GetComponent<Button>();
             button.targetGraphic = image;
-            if (color == BossRushUIColors.SurfaceRaised) BossRushUIKit.StyleSecondaryButton(button);
+            if (color == BossRushHudColors.SurfaceRaised) BossRushUIKit.StyleSecondaryButton(button);
             else ZombieModeUIHelper.SetButtonBaseColor(button, color);
             button.onClick.AddListener(onClick);
             LayoutElement element = child.GetComponent<LayoutElement>();
@@ -930,7 +939,7 @@ namespace BossRush
             inner.childForceExpandWidth = true;
             inner.childForceExpandHeight = false;
             TextMeshProUGUI text = Text(child.transform, label, 14f);
-            text.color = BossRush.BossRushUI.GetButtonTextColor(color);
+            text.color = BossRush.BossRushUI.GetButtonTextColor(color == BossRushHudColors.SurfaceRaised ? BossRushUIColors.ButtonSurface : color);
             text.alignment = TextAlignmentOptions.Center;
             return text;
         }

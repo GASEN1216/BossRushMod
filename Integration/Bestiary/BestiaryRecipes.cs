@@ -7,7 +7,7 @@
 //   普通配方：第一次捡到它要的任一种百兽志材料（或生肉）时解锁——主角背包 Inventory.onContentChanged 幂等记「见过」（先例 CourierService_Buttons）；
 //   装备三条：录入本群系巢穴蓝图；岚染版三条：录入本群系岚化蓝图。一张蓝图解锁的三条共用这张蓝图的一个录入状态。
 // 进官方表：每秒一次（BestiaryRuntimeModule.Tick）把可进的追加进去，全部进了以后只剩一次整数比较；
-//   装备与岚染版要 bestiary_gear 里的模型已载入（BestiaryItems.IsGearModelReady），没载入就不进表、蓝图登记不上（硬失败，不顶替）。
+//   产物必须已注册；装备还要求 bestiary_gear 的模型。蓝图的三条配方都可用后才收原件。
 // ============================================================================
 
 using System;
@@ -48,6 +48,12 @@ namespace BossRush
                     UnlockFailedWarning = "这条配方只能靠捡到材料或录入蓝图解锁: " + spec.Id,
                     ListMissingWarning = "官方配方表字段 list 不在了，百兽志配方未登记",
                     ResultTypeId = spec.ResultTypeId,
+                    IsAvailable = delegate
+                    {
+                        return BestiaryItemFacts.Available
+                            && (!spec.NeedsGearModel || BestiaryItems.IsGearModelReady(spec.ResultTypeId))
+                            && BossRushDynamicItemRegistry.EnsureRegistered(spec.ResultTypeId);
+                    },
                 };
                 if (spec.UnlockBlueprint != 0)
                 {
@@ -63,15 +69,6 @@ namespace BossRush
                 else
                 {
                     entry.IsUnlocked = delegate { return BestiaryRecipeRules.UnlockedBySeen(spec, SeenFact); };
-                }
-                if (spec.NeedsGearModel)
-                {
-                    int gear = spec.ResultTypeId;
-                    entry.IsAvailable = delegate { return BestiaryItems.IsGearModelReady(gear) && BestiaryItemFacts.Available; };
-                }
-                else
-                {
-                    entry.IsAvailable = delegate { return BestiaryItemFacts.Available; };
                 }
                 entries.Add(entry);
             }
@@ -180,7 +177,7 @@ namespace BossRush
             if (view == null || submitSlot == null || blueprint == null || submitSlot.Content != blueprint) return false;
             int typeId = blueprint.TypeID;
             if (BestiaryItemCatalog.KindOf(typeId) != BestiaryItemKind.Blueprint) return false;
-            if (!BestiaryItemFacts.TryRecordBlueprint(typeId)) return false;
+            if (!BlueprintRecipesReady(typeId) || !BestiaryItemFacts.TryRecordBlueprint(typeId)) return false;
             try
             {
                 submitSlot.Unplug();
@@ -190,6 +187,23 @@ namespace BossRush
             injectedCount = 0;
             InjectAvailable();
             BestiaryHitFeel.PlayUi(); // 蓝图录入那一下（6.14「页签点亮、旗帜落印、蓝图录入」）
+            return true;
+        }
+
+        private static bool BlueprintRecipesReady(int blueprintTypeId)
+        {
+            int biome = BestiaryItemCatalog.BiomeOf(blueprintTypeId);
+            bool storm = BestiaryItemCatalog.IsStormBlueprint(blueprintTypeId);
+            for (int slot = BestiaryItemIds.GearHead; slot <= BestiaryItemIds.GearWeapon; slot++)
+            {
+                int gearTypeId = BestiaryItemIds.Gear(biome, slot, storm);
+                string id = BestiaryRecipeRules.RecipeId(gearTypeId, -1);
+                CraftingRecipe entry = CraftingRecipeRegistry.Find(id);
+                if (entry == null || !entry.IsAvailable()) return false;
+                CraftingRecipeRegistry.EnsureInjected(id);
+                CraftingFormula formula;
+                if (!CraftingFormulaCollection.TryGetFormula(id, out formula) || formula.result.id != gearTypeId) return false;
+            }
             return true;
         }
 

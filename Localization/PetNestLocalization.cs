@@ -28,15 +28,13 @@ namespace BossRush
             AddFailureReasons(map);
             AddPersonalities(map);
             AddStatsAndTalents(map);
-            AddDestinationsAndRisk(map);
+            AddDestinationsAndTrips(map);
             LocalizationHelper.InjectLocalizations(map);
 
             // 遗种蛋物品自身的键（含 Var_ 展示名）由物品配置注入
             RelicEggConfig.InjectLocalization();
             // 建筑与交互点的键（官方 Building_ 前缀，不带本模块前缀）
             InjectBuildingKeys();
-            // 复用宿主语言变化管线，现存宠物无需重新生成就能换照料选项的语言。
-            PetNestCareService.RefreshOptionLocalization();
         }
 
         private static void Add(Dictionary<string, string> map, string suffix, string cn, string en)
@@ -48,33 +46,27 @@ namespace BossRush
 
         private static void AddCore(Dictionary<string, string> map)
         {
-            Add(map, "SystemName", "遗种巢", "Relic Nest");
-            Add(map, "SystemDesc",
-                "打过的 Boss 可能留下遗种。孵出来养着，带去打架或派去天灾区。",
-                "Bosses you defeat may leave relics. Hatch them, raise them, take them into fights, or send them into disaster zones.");
-            Add(map, "Page_Nest", "巢", "Nest");
+            Add(map, "Page_Nest", "伙伴", "Partners");
             Add(map, "Page_Hatch", "孵化", "Hatch");
-            Add(map, "Page_Expedition", "天灾远征", "Disaster Expedition");
-            Add(map, "Page_Museum", "遗种博物馆", "Relic Museum");
-            Add(map, "Page_Memorial", "阵亡纪念碑", "Memorial");
+            Add(map, "Page_Museum", "图鉴", "Bloodlines");
             Add(map, "Backpack", "背包", "Backpack");
+            Add(map, "Pat", "摸摸它", "Pet it");
+            Add(map, "Feed", "喂它", "Feed it");
 
-            // 命名弹窗（SystemDesc 对玩家承诺过"起个名字"，入口在 PetNestRenameModal）
+            // 命名弹窗（PetNestRenameModal）
             Add(map, "Rename_Title", "给它起个名字", "Name this hatchling");
             Add(map, "Rename_Confirm", "就叫这个", "Confirm");
             Add(map, "Rename_Reset", "用回血脉名", "Use bloodline name");
 
             // 放生与巢扩建
-            Add(map, "Release_Action", "放生选中的崽", "Release selected hatchling");
             Add(map, "Release_Title", "放生确认", "Release this hatchling?");
             Add(map, "Release_Warn",
-                "放了就不回来了，也不进纪念碑。能收回一部分遗魂。",
-                "Let it go and it never comes back or enters the memorial. You get some relic souls back.");
+                "放了就不回来了。能收回一部分遗魂。",
+                "Let it go and it never comes back. You get some relic souls back.");
             Add(map, "Release_Confirm", "放生", "Release");
             Add(map, "Release_Cancel", "再想想", "Keep it");
             Add(map, "CapacityMilestoneHint",
                 "解锁更多血脉可以扩建巢", "Unlock more bloodlines to expand the nest");
-            Add(map, "Level_Adult", "成年", "Adult");
         }
 
         #endregion
@@ -84,14 +76,9 @@ namespace BossRush
         private static void AddDropAndSouls(Dictionary<string, string> map)
         {
             // 说明：遗魂没有实体道具，只有账本，因此不需要单独的物品名 key。
-            Add(map, "SoulDesc",
-                "每杀一个 Boss 必得的遗魂。只能在巢里凝成同血脉的遗种蛋，不能当钱花，商店也不收。",
-                "Every boss kill leaves some of these behind. They only condense into a relic egg "
-                + "of the same bloodline. Not currency; no shop will take them.");
             Add(map, "SoulGained", "获得遗魂", "Relic souls gained");
             Add(map, "SoulLedger", "遗魂账本", "Relic Soul Ledger");
             Add(map, "CondenseEgg", "凝成遗种蛋", "Condense Relic Egg");
-            Add(map, "CondenseProgress", "凝蛋进度", "Condense Progress");
         }
 
         #endregion
@@ -112,24 +99,20 @@ namespace BossRush
             Add(map, "Fail_nest_full", "巢已经满了", "The nest is full");
             Add(map, "Fail_pet_not_found", "找不到这只崽", "That hatchling cannot be found");
             Add(map, "Fail_pet_duplicate", "这只崽已经在巢里了", "That hatchling is already in the nest");
-            Add(map, "Fail_pet_locked_by_expedition", "它正在远征途中", "It is away on an expedition");
-            Add(map, "Fail_pet_downed", "它本局已经重伤退场", "It has already been carried off this run");
-            Add(map, "Fail_backpack_not_empty", "先取出这只崽背包里的物品，再放生或派去远征", "Empty this hatchling's backpack before releasing it or sending it on an expedition");
+            Add(map, "Fail_pet_locked_by_expedition", "它出门还没回来", "It is still out on its own");
+            Add(map, "Fail_backpack_not_empty", "先取出这只崽背包里的物品", "Empty this hatchling's backpack first");
             Add(map, "Fail_backpack_unavailable", "背包暂时打不开，物品记录已保留，请稍后重试", "The backpack is unavailable. Its saved contents are intact; try again later");
             Add(map, "Fail_backpack_save_failed", "背包保存失败，请稍后重试", "The backpack could not be saved; try again later");
-            Add(map, "Fail_pet_invalid", "这只崽的数据不完整，无法入巢",
-                "This hatchling's data is incomplete and cannot enter the nest");
+            Add(map, "Fail_pet_invalid", "这只崽的记录坏了，没能进巢",
+                "This hatchling's record is damaged, so it couldn't move in");
             Add(map, "Fail_souls_insufficient", "遗魂不够", "Not enough relic souls");
-            Add(map, "Fail_no_scars", "它身上没有要治的战痕", "This hatchling has no scars to treat");
-            Add(map, "Fail_heal_scar_failed", "治疗未能保存", "The treatment could not be stored");
             Add(map, "Fail_pet_max_level", "它已经长成了，魂火添不进去", "It's fully grown; the soul fire won't take");
             Add(map, "Fail_soul_fed_today", "今日魂火已燃，明天再来", "Its soul fire already burned today; come back tomorrow");
             Add(map, "Fail_soul_feed_clock_missing", "此刻辨不清时辰，回基地再献", "Can't tell the hour right now; try again at base");
             Add(map, "Fail_soul_feed_failed", "献魂未能保存", "The offering could not be stored");
-            Add(map, "Fail_pet_favorite", "收藏的崽不能放生，先取消收藏", "Favorite hatchlings can't be released; unfavorite it first");
-            Add(map, "Fail_pet_favorite_desperate", "收藏的崽不走亡命档", "Favorite hatchlings don't take Desperate runs");
-            Add(map, "Fail_favorite_failed", "收藏未能保存", "The favorite could not be stored");
-            Add(map, "Fail_invalid_request", "这个操作的参数不对", "That request was not valid");
+            Add(map, "Fail_pet_favorite", "点了星星的崽不能放生", "Starred hatchlings can't be released");
+            Add(map, "Fail_favorite_failed", "星星没点上，再试一次", "Couldn't star it; try again");
+            Add(map, "Fail_invalid_request", "没弄成，再试一次", "That didn't work; try again");
 
             // —— 孵化 ——
             Add(map, "Fail_lineage_unknown", "这枚蛋的血脉无法识别，已原样保留",
@@ -146,17 +129,17 @@ namespace BossRush
             Add(map, "Fail_add_pet_failed", "入巢失败，本次改动未保存",
                 "The hatchling could not enter the nest; nothing was saved");
 
-            // —— 远征 ——
-            Add(map, "Fail_destination_unknown", "没有这个远征目的地", "No such expedition destination");
-            Add(map, "Fail_record_missing", "找不到这条远征记录", "That expedition record is gone");
-            Add(map, "Fail_not_settled", "这趟远征还没结算", "That expedition has not been settled yet");
+            // —— 外出 ——
+            Add(map, "Fail_record_missing", "找不到这趟外出的记录", "That trip's record is gone");
+            Add(map, "Fail_not_settled", "它还没回来", "It isn't back yet");
             Add(map, "Fail_not_due", "还没到回来的时间", "It is not due back yet");
-            Add(map, "Fail_depart_failed", "派遣失败，本次改动未保存",
-                "Dispatch failed; nothing was saved");
-            Add(map, "Fail_settle_failed", "远征结算失败，稍后会重试",
-                "Settling the expedition failed; it will be retried");
-            Add(map, "Fail_expedition_slots_full", "远征队伍都派出去了，等在途的回来再派",
-                "Every expedition team is out; wait for one to come back");
+            Add(map, "Fail_depart_failed", "没能出门，本次改动未保存",
+                "It couldn't set out; nothing was saved");
+            Add(map, "Fail_settle_failed", "带回来的东西还没点清，稍后会重试",
+                "Its haul hasn't been counted yet; it will be retried");
+            Add(map, "Fail_expedition_slots_full", "已经有崽在外面了，等它们回来再出门",
+                "Enough hatchlings are out already; wait for one to come back");
+            Add(map, "Fail_bring_home_failed", "没能接回来，稍后再试", "Couldn't bring them home; try again later");
 
             // —— 随从进局（模式门控与入场）——
             Add(map, "Fail_mode_g_banned", "宿命回响不能带崽：宿敌的账只算你自己打出来的伤害",
@@ -165,18 +148,16 @@ namespace BossRush
                 "No hatchlings in Zombie Mode: it runs its own in-run reward system");
             Add(map, "Fail_mode_h_banned", "黑市鸭王杯是观战模式，你不下场，崽也不上场",
                 "Black Market Duck Cup is a spectator mode: you stay out of the ring, and so does your hatchling");
-            Add(map, "Fail_no_run_active", "这张图不支持带崽出战",
-                "Hatchlings cannot be deployed on this map");
-            Add(map, "Fail_mode_query_failed", "没能判断当前模式，本局不带崽",
-                "Could not identify the current mode; the hatchling stays home this run");
-            Add(map, "Fail_pet_downed_this_run", "它本局已经重伤退场，回基地才会恢复",
-                "It was carried off this run and only recovers back at base");
-            Add(map, "Fail_lineage_preset_missing", "这条血脉的角色模板不可用，本局不带崽",
-                "This bloodline's character preset is unavailable; the hatchling stays home this run");
-            Add(map, "Fail_companion_handle_invalid", "随从生成失败，本局不带崽",
-                "The hatchling could not be created; it stays home this run");
-            Add(map, "Fail_companion_activate_failed", "随从入场失败，本局不带崽",
-                "The hatchling failed to enter the field; it stays home this run");
+            Add(map, "Fail_no_run_active", "这张图带不了崽",
+                "Hatchlings can't come to this map");
+            Add(map, "Fail_mode_query_failed", "它没跟上来，这趟先不带",
+                "It couldn't keep up, so it stays home this run");
+            Add(map, "Fail_lineage_preset_missing", "它今天起不来，这趟先不带",
+                "It won't get up today, so it stays home this run");
+            Add(map, "Fail_companion_handle_invalid", "它没跟上来，这趟先不带",
+                "It couldn't keep up, so it stays home this run");
+            Add(map, "Fail_companion_activate_failed", "它没跟上来，这趟先不带",
+                "It couldn't keep up, so it stays home this run");
 
             // —— 存档 ——
             Add(map, "Fail_save_write_barrier", "存档暂时写不进去，本次改动没保存",
@@ -197,10 +178,10 @@ namespace BossRush
             Add(map, "Fail_release_failed", "放生未能保存", "The release could not be stored");
             Add(map, "Fail_rename_pet_failed", "改名未能保存", "The new name could not be stored");
             Add(map, "Fail_rename_failed", "改名未能保存", "The new name could not be stored");
-            Add(map, "Fail_set_deployed_failed", "设为出战未能保存",
-                "Deploying the hatchling could not be stored");
-            Add(map, "Fail_clear_deployed_failed", "清空出战席位未能保存",
-                "Clearing the deploy slot could not be stored");
+            Add(map, "Fail_set_deployed_failed", "没能带上它，再试一次",
+                "Couldn't bring it along; try again");
+            Add(map, "Fail_clear_deployed_failed", "没能让它留下，再试一次",
+                "Couldn't leave it home; try again");
             Add(map, "Fail_spend_souls_failed", "扣除遗魂失败，本次改动未保存",
                 "Spending relic souls failed; nothing was stored");
 
@@ -237,17 +218,17 @@ namespace BossRush
             // 效果说明：性格此前只是个词，接上实际效果之后必须让玩家知道它在做什么。
             // 文案与 PetNest/PetNestPersonality.cs 的那张表一一对应，改表要同步改这里。
             Add(map, "Personality_reckless_Desc",
-                "看得更远、扑得更凶，近战更疼；代价是皮更薄。",
-                "Spots trouble further out and dives in hard; hits harder in melee, but takes more.");
+                "看见谁都想冲上去，打人疼，自己也不经打。",
+                "Charges at anything it sees. Hits hard, bruises easily.");
             Add(map, "Personality_cautious_Desc",
-                "不轻易扑上去，更耐揍；代价是枪械输出略低。",
-                "Picks its fights and soaks more damage; slightly weaker with guns.");
+                "先躲好再开枪，很耐打，枪法一般。",
+                "Finds cover first. Tough, but not much of a shot.");
             Add(map, "Personality_lazy_Desc",
-                "攻击欲最低、跑得慢；但多带一格独立背包。",
-                "Least eager to fight and slower on its feet; carries one extra hatchling backpack slot.");
+                "懒得打架，跑得也慢，倒是肯多背一格东西。",
+                "Would rather not fight or run, but carries one more thing for you.");
             Add(map, "Personality_loyal_Desc",
-                "贴着主人不乱跑，命也更硬。",
-                "Sticks close to you and is tougher to put down.");
+                "总贴着你走，命也硬。",
+                "Never strays far from you, and hard to knock down.");
         }
 
         #endregion
@@ -264,7 +245,7 @@ namespace BossRush
         private static void AddStatsAndTalents(Dictionary<string, string> map)
         {
             // stat key -> 玩家可读属性名。key 必须与 PetNestHatchService.TalentPool、
-            // PetNestDownedHandler.PickScarStatKey、PetNestPersonality 用的 statKey 完全一致。
+            // PetNestPersonality 用的 statKey 完全一致。
             Add(map, "Stat_WalkSpeed", "步行速度", "Walk speed");
             Add(map, "Stat_RunSpeed", "奔跑速度", "Run speed");
             Add(map, "Stat_MaxHealth", "生命上限", "Max health");
@@ -287,7 +268,7 @@ namespace BossRush
 
         #endregion
 
-        #region 远征目的地与档位
+        #region 外出目的地与档位
 
         /// <summary>
         /// 建筑与交互点的键。官方约定 BuildingInfo.DisplayNameKey = "Building_" + id，
@@ -300,21 +281,14 @@ namespace BossRush
             {
                 string name = L10n.T("遗种巢", "Relic Nest");
                 string desc = L10n.T(
-                    "把 Boss 留下的遗种孵成幼崽，带着打下一场，或者派去天灾区远征。",
-                    "Hatch the relics bosses leave behind, take a hatchling along for your next run, "
-                    + "or send it into a disaster you would not face yourself.");
+                    "把 Boss 留下的遗种孵成幼崽，带着一起出门。",
+                    "Hatch the relics bosses leave behind and take a hatchling along on your runs.");
 
                 LocalizationHelper.InjectLocalization("Building_petnest_relic_nest", name);
                 LocalizationHelper.InjectLocalization("Building_petnest_relic_nest_Desc", desc);
 
                 LocalizationHelper.InjectLocalization(
                     "BossRush_PetNest_Interact", L10n.T("查看遗种巢", "Open Relic Nest"));
-                LocalizationHelper.InjectLocalization(
-                    "BossRush_PetNest_Interact_Hatch", L10n.T("孵化遗种蛋", "Hatch Relic Egg"));
-                LocalizationHelper.InjectLocalization(
-                    "BossRush_PetNest_Interact_Expedition", L10n.T("派遣天灾远征", "Send on Expedition"));
-                LocalizationHelper.InjectLocalization(
-                    "BossRush_PetNest_Interact_Museum", L10n.T("遗种博物馆", "Relic Museum"));
             }
             catch (Exception e)
             {
@@ -322,18 +296,15 @@ namespace BossRush
             }
         }
 
-        private static void AddDestinationsAndRisk(Dictionary<string, string> map)
+        private static void AddDestinationsAndTrips(Dictionary<string, string> map)
         {
             Add(map, "Dest_storm_sea", "风暴海域", "Storm Sea");
             Add(map, "Dest_acid_ruins", "酸雨废墟", "Acid Rain Ruins");
             Add(map, "Dest_frozen_waste", "极寒荒原", "Frozen Waste");
 
-            Add(map, "Risk_safe", "平安", "Safe");
-            Add(map, "Risk_rough", "风浪", "Rough");
-            Add(map, "Risk_desperate", "亡命", "Desperate");
-
-            Add(map, "DeathRateLabel", "死亡率", "Death rate");
-            Add(map, "ElementAffinity", "元素亲和", "Element affinity");
+            Add(map, "Trip_short", "近处转转", "Short stroll");
+            Add(map, "Trip_medium", "出趟门", "Day out");
+            Add(map, "Trip_long", "跑远路", "Long haul");
         }
 
         #endregion
@@ -363,7 +334,7 @@ namespace BossRush
 
         /// <summary>
         /// 一条属性增减的完整文案，例如「生命上限 +12%」。
-        /// **唯一入口**：巢页天赋、巢页战痕、孵化揭晓三处共用，避免哪一处又拼回英文 statKey。
+        /// **唯一入口**：伙伴页天赋与孵化揭晓共用，避免哪一处又拼回英文 statKey。
         /// 未登记的 statKey 回落原样显示，宁可露出 key 也不吞掉这一条。
         /// </summary>
         internal static string DescribeStatDelta(string statKey, float value, bool percentage)
@@ -411,24 +382,15 @@ namespace BossRush
             return IsMissingKey(text, key) ? string.Empty : text;
         }
 
-        /// <summary>
-        /// 风险档位 -> 稳定 key 后缀。**唯一实现**：面板与翻牌演出共用，
-        /// 此前两边各写了一份 switch，加档位时必然漏改一处。
-        /// </summary>
-        internal static string GetRiskSuffix(int riskTier)
+        /// <summary>外出走多远的玩家可读名。面板与归来演出共用。</summary>
+        internal static string DescribeTrip(int tier)
         {
-            switch ((PetNestRiskTier)riskTier)
+            switch ((PetNestTripTier)tier)
             {
-                case PetNestRiskTier.Rough: return "rough";
-                case PetNestRiskTier.Desperate: return "desperate";
-                default: return "safe";
+                case PetNestTripTier.Medium: return T("Trip_medium");
+                case PetNestTripTier.Long: return T("Trip_long");
+                default: return T("Trip_short");
             }
-        }
-
-        /// <summary>风险档位的玩家可读名。</summary>
-        internal static string DescribeRisk(int riskTier)
-        {
-            return T("Risk_" + GetRiskSuffix(riskTier));
         }
 
         /// <summary>目的地的玩家可读名。未登记时原样返回 id。</summary>
@@ -438,12 +400,6 @@ namespace BossRush
             string key = PetNestTuning.LocalizationPrefix + "Dest_" + destinationId;
             string text = LocalizationHelper.GetLocalizedText(key);
             return IsMissingKey(text, key) ? destinationId : text;
-        }
-
-        /// <summary>0-1 概率 -> 整数百分比文本。面板与翻牌演出共用同一口径。</summary>
-        internal static string FormatPercent(float rate)
-        {
-            return ((int)Math.Round(rate * 100f)) + "%";
         }
 
         /// <summary>

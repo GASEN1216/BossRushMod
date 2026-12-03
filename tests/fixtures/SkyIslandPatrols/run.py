@@ -68,6 +68,7 @@ def main():
     fingerprint = digest(original)
     OUT.mkdir(parents=True, exist_ok=True)
     isolation = Path(tempfile.mkdtemp(prefix="snapshot-", dir=OUT)).resolve()
+    (isolation / ".bossrush-fixture-run").write_text(str(isolation.resolve()), encoding="utf-8")
     source = isolation / "SkyIslandPatrolSchedule.cs"
     source.write_bytes(original)
     method = navigation_method()

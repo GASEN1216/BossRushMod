@@ -73,7 +73,7 @@ namespace BossRush
 
             // 垂直淡金分隔笔：隔开左侧典籍栏与右侧篇目栏
             BossRushInkSkin.CreateVerticalBrushStroke(surface.transform, "ColumnDivider", new Vector2(4f, 540f),
-                new Vector2(-69f, ListAreaCenterY), Fade(BossRushInkColors.Gold, 0.22f));
+                new Vector2(-69f, ListAreaCenterY), BossRushUIColors.Stroke);
 
             categoryScroll = CreateInkScrollArea(surface.transform, "Scroll_Categories",
                 new Vector2(CategoryColumnX, ListAreaCenterY), new Vector2(CategoryColumnWidth, ListAreaHeight), out categoryContainer);
@@ -83,7 +83,7 @@ namespace BossRush
             txtEmptyHint = ZombieModeUIHelper.CreateText("Txt_EmptyHint", surface.transform,
                 L10n.T("此卷暂无条目。", "No entries in this chapter."), 15f,
                 new Vector2(EntryColumnX, ListAreaCenterY), new Vector2(EntryColumnWidth - 28f, 60f),
-                TextAlignmentOptions.Center, BossRushInkColors.PaperDim);
+                TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
             BossRushUI.ApplyGameFont(txtEmptyHint);
             txtEmptyHint.enableWordWrapping = true;
             txtEmptyHint.overflowMode = TextOverflowModes.Ellipsis;
@@ -121,7 +121,7 @@ namespace BossRush
         private static TextMeshProUGUI BuildColumnHeader(Transform parent, string text, float x, float y, float width, TextAlignmentOptions align)
         {
             TextMeshProUGUI header = ZombieModeUIHelper.CreateText("ColHeader", parent, text, 14f,
-                new Vector2(x, y), new Vector2(width, 24f), align, BossRushInkColors.Gold);
+                new Vector2(x, y), new Vector2(width, 24f), align, BossRushUIColors.Accent);
             BossRushUI.ApplyGameFont(header);
             header.fontStyle = FontStyles.Bold;
             header.characterSpacing = L10n.IsChinese ? 6f : 3f;
@@ -192,7 +192,7 @@ namespace BossRush
             paperImage.color = NoticePaper;
             paperImage.raycastTarget = true;
 
-            Image fiber = CreatePaperLayer(paper, "Fiber", BossRushInkSkin.GetFiberSprite(), new Color(0.30f, 0.20f, 0.10f, 0.20f), 10f);
+            Image fiber = CreatePaperLayer(paper, "Fiber", BossRushInkSkin.GetFiberSprite(), new Color(0.30f, 0.20f, 0.10f, 0.07f), 10f);
             fiber.type = Image.Type.Tiled;
             CreateStain(paper, new Vector2(-340f, 290f), 250f, 18f);
             CreateStain(paper, new Vector2(350f, -260f), 290f, -28f);
@@ -271,7 +271,7 @@ namespace BossRush
         private Button CreateScrollButton(string name, string text, Vector2 pos, Vector2 size, float fontSize,
             BossRushInkButtonRole role, UnityEngine.Events.UnityAction onClick)
         {
-            Color bg = role == BossRushInkButtonRole.Primary ? BossRushInkColors.CinnabarFill : BossRushInkColors.SurfaceRaised;
+            Color bg = role == BossRushInkButtonRole.Primary ? BossRushUIColors.AccentFill : BossRushUIColors.ButtonSurface;
             Button button = ZombieModeUIHelper.CreateButton(name, paper, text, new Vector2(0.5f, 0.5f), pos, size,
                 bg, fontSize, new Vector2(size.x - 16f, size.y - 10f), onClick, true);
             DisableUnityNavigation(button);
@@ -317,7 +317,7 @@ namespace BossRush
             wood.pixelsPerUnitMultiplier = 3.2f;
             wood.color = RodWood;
             wood.raycastTarget = false;
-            BossRushInkSkin.CreateBrushStroke(rod, "Sheen", new Vector2(width - 36f, 3f), new Vector2(0f, 4f), Fade(BossRushInkColors.Gold, 0.30f));
+            BossRushInkSkin.CreateBrushStroke(rod, "Sheen", new Vector2(width - 36f, 3f), new Vector2(0f, 4f), Fade(BossRushHudColors.TextSecondary, 0.30f));
             for (int side = -1; side <= 1; side += 2)
             {
                 GameObject capObject = ZombieModeUIHelper.CreateRect("Cap", rod, new Vector2(0.5f, 0.5f), new Vector2(16f, 32f));
@@ -495,7 +495,7 @@ namespace BossRush
         {
             Button button = ZombieModeUIHelper.CreateButton(objectName, container, string.Empty,
                 new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, height),
-                BossRushInkColors.SurfaceRaised, 16f, new Vector2(width, height),
+                BossRushUIColors.SurfaceRaised, 16f, new Vector2(width, height),
                 () => { if (!closing && onClick != null) onClick(); }, true);
             DisableUnityNavigation(button);
             BossRushInkSkin.StyleInkButton(button, BossRushInkButtonRole.Secondary);
@@ -506,7 +506,7 @@ namespace BossRush
 
             TextMeshProUGUI label = ZombieModeUIHelper.CreateText("Name", button.transform, displayText, 16f,
                 Vector2.zero, Vector2.one, new Vector2(0f, 0f), new Vector2(width - 26f, height - 8f),
-                TextAlignmentOptions.Left, BossRushInkColors.PaperDim);
+                TextAlignmentOptions.Left, BossRushUIColors.TextSecondary);
             BossRushUI.ApplyGameFont(label);
             label.rectTransform.anchorMin = Vector2.zero;
             label.rectTransform.anchorMax = Vector2.one;
@@ -521,7 +521,7 @@ namespace BossRush
 
             float underlineWidth = Mathf.Max(64f, width * 0.52f);
             RectTransform underline = BossRushInkSkin.CreateBrushStroke(button.transform, "Underline",
-                new Vector2(underlineWidth, 5f), Vector2.zero, BossRushInkColors.Gold);
+                new Vector2(underlineWidth, 5f), Vector2.zero, BossRushUIColors.Accent);
             underline.anchorMin = new Vector2(0f, 0f);
             underline.anchorMax = new Vector2(0f, 0f);
             underline.pivot = new Vector2(0f, 0.5f);
@@ -550,11 +550,11 @@ namespace BossRush
         private static void ApplyCardVisual(NavCard card, bool selected, bool animate)
         {
             if (card == null || card.Button == null) return;
-            ZombieModeUIHelper.SetButtonBaseColor(card.Button, selected ? SelectedFill : BossRushInkColors.SurfaceRaised);
-            BossRushInkSkin.SetFrameColor(card.Button.targetGraphic, selected ? BossRushInkColors.Gold : IdleFrame);
+            ZombieModeUIHelper.SetButtonBaseColor(card.Button, selected ? SelectedFill : BossRushUIColors.SurfaceRaised);
+            BossRushInkSkin.SetFrameColor(card.Button.targetGraphic, selected ? BossRushUIColors.Accent : IdleFrame);
             if (card.Label != null)
             {
-                card.Label.color = selected ? BossRushInkColors.Paper : BossRushInkColors.PaperDim;
+                card.Label.color = selected ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
                 card.Label.fontStyle = selected ? FontStyles.Bold : FontStyles.Normal;
             }
 

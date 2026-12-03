@@ -160,13 +160,6 @@ namespace BossRush
             BossRushUI.ApplyGameFont(title);
             BossRushInkTheme.AddTitleStroke(title);
 
-            TextMeshProUGUI hint = ZombieModeUIHelper.CreateText(
-                "Hint", surface.transform,
-                LocalizationHelper.GetLocalizedText(PetNestTuning.LocalizationPrefix + "Rename_Hint"),
-                17f, new Vector2(0f, 62f), new Vector2(560f, 34f),
-                TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
-            BossRushUI.ApplyGameFont(hint);
-
             BuildInput(surface.transform, pet);
 
             // 三颗按钮：取消（次级）/ 恢复默认（次级）/ 确认（唯一主按钮 AccentFill）。
@@ -206,7 +199,7 @@ namespace BossRush
             // 圆角面板里夹着一道 2px 直角线（UA-19）。
             GameObject inputObj = ZombieModeUIHelper.CreateRect(
                 "Input", parent, new Vector2(0.5f, 0.5f), new Vector2(520f, 52f));
-            inputObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 8f);
+            inputObj.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 20f);
             Image inputBg = inputObj.AddComponent<Image>();
             inputBg.color = BossRushUIColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(inputBg, 8, BossRushUISkinPart.Button);

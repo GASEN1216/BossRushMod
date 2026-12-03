@@ -96,9 +96,9 @@ def check_models(errors):
         (r"Deployed = 1", "PetNestPetState.Deployed = 1"),
         (r"OnExpedition = 2", "PetNestPetState.OnExpedition = 2"),
         (r"Downed = 3", "PetNestPetState.Downed = 3"),
-        (r"Safe = 0", "PetNestRiskTier.Safe = 0"),
-        (r"Rough = 1", "PetNestRiskTier.Rough = 1"),
-        (r"Desperate = 2", "PetNestRiskTier.Desperate = 2"),
+        (r"Short = 0", "PetNestTripTier.Short = 0"),
+        (r"Medium = 1", "PetNestTripTier.Medium = 1"),
+        (r"Long = 2", "PetNestTripTier.Long = 2"),
     ]:
         if not re.search(pattern, code):
             errors.append("[枚举稳定性] 缺少或改动了序列化取值: " + desc)
@@ -133,10 +133,10 @@ def check_tuning(errors):
         if not re.search(pattern, code):
             errors.append("[Tuning] 缺少契约常量: " + desc)
 
-    # 死亡率三档必须成文（远征出发前明示的数据来源）
-    for pattern in ["DeathRateSafe", "DeathRateRough", "DeathRateDesperate"]:
-        if pattern not in code:
-            errors.append("[Tuning] 缺少远征死亡率常量: " + pattern)
+    # 2026-12-03 owner：「出征会死亡这种请直接删掉」。概率常量不得再长回来
+    for pattern in ["DeathRate", "InjuryRate", "SuccessRate", "ScarModifier"]:
+        if pattern in code:
+            errors.append("[Tuning] 外出必定平安、必有收获，不得再有: " + pattern)
 
 
 def check_catalog(errors):

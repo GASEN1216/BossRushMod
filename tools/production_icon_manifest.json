@@ -3007,6 +3007,10 @@
       "maxSize": 512
     },
     {
+      "path": "Assets/Items/bestiary_item_slingshot.png",
+      "maxSize": 512
+    },
+    {
       "path": "Assets/wiki_bestiary/bestiary_biome_groundzero.png",
       "maxSize": 1024
     },
@@ -3120,6 +3124,26 @@
     },
     {
       "path": "Assets/ui/BestiaryFx/bestiary_fx_water_splash.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ZombieMode/BossGear/ground_bog.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ZombieMode/BossGear/ground_crack.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ZombieMode/BossGear/ground_ember.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ZombieMode/BossGear/ground_rim.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ZombieMode/BossGear/ground_slime.png",
       "maxSize": 512
     }
   ],

@@ -232,11 +232,11 @@ namespace BossRush
 
         // HUD 富文本配色（审美审查 UC-04）：正文底色是 TextSecondary（标签），数值包成 TextPrimary，
         // 标题行 20 号、模式名用 Accent；阶位 / 警示用 token 预先转好的 hex，不每帧拼。
-        private static readonly string ZombieModeHudValueOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextPrimary) + ">";
-        private static readonly string ZombieModeHudAccentOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.Accent) + ">";
-        private static readonly string ZombieModeHudWarningOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText) + ">";
-        private static readonly string ZombieModeHudDangerOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText) + ">";
-        private static readonly string ZombieModeHudSuccessOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText) + ">";
+        private static readonly string ZombieModeHudValueOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextPrimary) + ">";
+        private static readonly string ZombieModeHudAccentOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.Accent) + ">";
+        private static readonly string ZombieModeHudWarningOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText) + ">";
+        private static readonly string ZombieModeHudDangerOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText) + ">";
+        private static readonly string ZombieModeHudSuccessOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText) + ">";
 
         private static string ZombieModeHudValue(int value)
         {
@@ -442,10 +442,10 @@ namespace BossRush
 
         // 安全区面板字色走 token（审美审查 UC-16）：区内 SuccessText、区外 WarningText；
         // 最后几秒在 WarningText 与 TextPrimary 之间平滑呼吸（SmoothStep），由 HUD 每帧取色，不再 0.1 s 一跳的线性三角波。
-        private static readonly Color ZombieModeHudSafeZoneInactiveColor = BossRushUIColors.TextSecondary;
-        private static readonly Color ZombieModeHudSafeZoneInsideColor = BossRushUIColors.SuccessText;
-        private static readonly Color ZombieModeHudSafeZoneFlashTargetColor = BossRushUIColors.TextPrimary;
-        private static readonly Color ZombieModeHudSafeZoneOutsideColor = BossRushUIColors.WarningText;
+        private static readonly Color ZombieModeHudSafeZoneInactiveColor = BossRushHudColors.TextSecondary;
+        private static readonly Color ZombieModeHudSafeZoneInsideColor = BossRushHudColors.SuccessText;
+        private static readonly Color ZombieModeHudSafeZoneFlashTargetColor = BossRushHudColors.TextPrimary;
+        private static readonly Color ZombieModeHudSafeZoneOutsideColor = BossRushHudColors.WarningText;
 
         internal bool IsZombieModeHudSafeZoneWarning(int runId)
         {

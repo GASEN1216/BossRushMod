@@ -132,6 +132,17 @@ namespace BossRush.Utils
 
 namespace BossRush
 {
+    internal static class SkyIslandInventoryTransaction
+    {
+        internal static bool TryDeliver(ItemStatsSystem.Item item, CharacterMainControl player)
+        {
+            if (player == null) return false;
+            Utils.ItemUtilities.SendToPlayer(item, true, false);
+            return item.InInventory != null;
+        }
+        internal static void DestroyUnowned(ItemStatsSystem.Item item) { }
+    }
+
     public abstract class BossRushRuntimeModuleBase
     {
         public abstract string ModuleName { get; }
@@ -414,6 +425,7 @@ namespace BossRush
     }
 
     public static class BossRushUIColors { public static Color WarningText; }
+    public static class BossRushHudColors { public static Color WarningText; }
     public static class BossRushItemIds { public const int LastShiftTicketStub = 500118, LastShiftStamp = 500117; }
     public static class TidegateInventory
     {

@@ -27,25 +27,35 @@ namespace BossRush
         private ParticleSystem halo;
         private LineRenderer streak;
         private BossRushFxLightFade lightFade;
+        private BestiaryBody stoneOwner;
+        private GameObject stone;
         private BestiaryFxStyle style;
         private float age;
         private bool lightOut;
         private bool done;
 
-        internal static BestiaryFxLob Create(Vector3 from, BestiaryFxStyle style)
+        internal static BestiaryFxLob Create(Vector3 from, BestiaryFxStyle style, BestiaryBody thrower = null)
         {
             GameObject root = null;
+            BestiaryFxLob lob = null;
             try
             {
                 root = new GameObject("BossRush_BestiaryLob");
                 root.transform.position = from;
-                BestiaryFxLob lob = root.AddComponent<BestiaryFxLob>();
+                lob = root.AddComponent<BestiaryFxLob>();
+                if (thrower != null)
+                {
+                    lob.stone = thrower.BorrowPumice(root.transform);
+                    if (lob.stone == null) { Destroy(root); return null; }
+                    lob.stoneOwner = thrower;
+                }
                 lob.Build(from, style);
                 return lob;
             }
             catch (Exception e)
             {
                 BestiaryAbilityFx.Warn("抛物创建", e);
+                if (lob != null) lob.ReturnStone();
                 if (root != null) Destroy(root);
                 return null;
             }
@@ -59,7 +69,7 @@ namespace BossRush
             BestiaryFxEmitSpec spec;
             float streakAlpha = 0.32f;
             bool light = false;
-            switch (s)
+            if (stone == null) switch (s)
             {
                 case BestiaryFxStyle.Tape:
                     // 一团灰胶带，胶面一点琥珀反光；不拖粒子
@@ -173,6 +183,7 @@ namespace BossRush
             try
             {
                 transform.position = at;
+                if (stone != null) stone.transform.Rotate(90f * Time.deltaTime, 120f * Time.deltaTime, 0f);
                 trail[0] = at;
                 if ((at - trail[1]).sqrMagnitude >= TrailStep * TrailStep)
                 {
@@ -224,9 +235,28 @@ namespace BossRush
             if (done) return;
             done = true;
             enabled = false;
+            ReturnStone();
             if (body != null) body.Clear(true);
             if (halo != null) halo.Clear(true);
             ArenaTrialsFx.Retire(gameObject, seconds);
+        }
+
+        private void ReturnStone()
+        {
+            BestiaryBody owner = stoneOwner;
+            stoneOwner = null;
+            if (stone != null)
+            {
+                stone.SetActive(false);
+                Destroy(stone);
+                stone = null;
+            }
+            if (owner != null) owner.ReturnPumice();
+        }
+
+        private void OnDestroy()
+        {
+            ReturnStone();
         }
 
         private void Update()

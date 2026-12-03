@@ -36,13 +36,14 @@ public sealed class InteractableLootbox : UnityEngine.Object
     public Inventory Inventory;
     public UnityEngine.GameObject gameObject = new UnityEngine.GameObject();
 }
-public sealed class CharacterMainControl : UnityEngine.Object
+public sealed partial class CharacterMainControl : UnityEngine.Object
 {
     public static CharacterMainControl Main;
     public Item CharacterItem;
 }
 public static class PlayerStorage
 {
+    public static Inventory Inventory;
     public static readonly List<ItemStatsSystem.Data.ItemTreeData> IncomingItemBuffer = new List<ItemStatsSystem.Data.ItemTreeData>();
 }
 namespace ItemStatsSystem.Data { public sealed class ItemTreeData { public int rootInstanceID; public int RootTypeID; } }
@@ -50,6 +51,7 @@ namespace ItemStatsSystem
 {
     public sealed partial class Item : UnityEngine.Object
     {
+        internal string name;
         private static int nextId = 10;
         public int TypeID, Id = nextId++, MaxStackCount = 99;
         public bool IsBeingDestroyed { get { return Destroyed; } }
@@ -85,7 +87,7 @@ namespace ItemStatsSystem
         }
     }
     public sealed class AgentUtilities { public object ActiveAgent; }
-    public sealed class Inventory : UnityEngine.Object
+    public sealed partial class Inventory : UnityEngine.Object
     {
         public readonly List<Item> Content = new List<Item>();
         public int Capacity = 8, Growths;
@@ -115,10 +117,10 @@ namespace ItemStatsSystem
     }
     public static class ItemAssetsCollection
     {
-        public static bool MissingPrefab;
+        public static bool MissingPrefab, ReturnShell;
         public static Item Last;
         public static Item GetPrefab(int typeId) { return MissingPrefab ? null : new Item { TypeID = typeId }; }
-        public static Item InstantiateSync(int typeId) { return Last = new Item { TypeID = typeId }; }
+        public static Item InstantiateSync(int typeId) { return Last = new Item { TypeID = typeId, name = MissingPrefab || ReturnShell ? "FallbackItem_" + typeId : "real_item" }; }
     }
 }
 namespace BossRush
@@ -166,7 +168,7 @@ namespace BossRush
         internal SkyIslandStoryService story = new SkyIslandStoryService();
         internal readonly SkyIslandFieldcraft owner = new SkyIslandFieldcraft();
     }
-    public static class ItemUtilities
+    public static partial class ItemUtilities
     {
         public static bool ThrowBefore, ThrowAfterOwnership, ThrowAfterBuffer, ForceBuffer;
         public static void SendToPlayer(Item item, bool drop = false, bool combine = true)
@@ -177,7 +179,15 @@ namespace BossRush
             if (!pack.AddItem(item)) { if (drop) item.Drop(CharacterMainControl.Main, true); }
             if (ThrowAfterOwnership) throw new InvalidOperationException("notification failed");
         }
-        public static void SendToPlayerStorage(Item item)
+        public static bool SendToPlayerCharacter(Item item, bool dontMerge)
+        {
+            if (ThrowBefore) return false;
+            var pack = CharacterMainControl.Main.CharacterItem.Inventory;
+            bool added = pack.AddItem(item);
+            if (added && ThrowAfterOwnership) throw new InvalidOperationException("after adding item");
+            return added;
+        }
+        public static void SendToPlayerStorage(Item item, bool direct = false)
         {
             PlayerStorage.IncomingItemBuffer.Add(new ItemStatsSystem.Data.ItemTreeData { rootInstanceID = item.GetInstanceID(), RootTypeID = item.TypeID });
             if (ThrowAfterBuffer) throw new InvalidOperationException("buffer notification failed");

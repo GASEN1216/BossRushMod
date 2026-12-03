@@ -55,7 +55,17 @@ namespace BossRush
                 AstarPath.StartPath(path);
                 path.BlockUntilCalculated();
                 if (path.error || path.CompleteState != PathCompleteState.Complete
-                    || path.vectorPath == null || path.vectorPath.Count < 2) return false;
+                    || path.path == null || path.path.Count == 0 || path.vectorPath == null || path.vectorPath.Count == 0) return false;
+                // 原始 ABPath.Trace 只写节点中心；浮岛的大三角面内可离真实终点几十米。
+                // 仅修正导航三角面的端点。未投影到目标附近的路线仍要被后面的到达和扫墙检查拒绝。
+                if (path.path[0] is TriangleMeshNode && path.path[path.path.Count - 1] is TriangleMeshNode)
+                {
+                    Vector3 first = path.path[0].ClosestPointOnNode(from);
+                    Vector3 last = path.path[path.path.Count - 1].ClosestPointOnNode(to);
+                    if (path.path.Count == 1) path.vectorPath[0] = first;
+                    else path.vectorPath.Insert(0, first); // 跨面时保留原路线，不用端点直连截掉墙角。
+                    path.vectorPath.Add(last);
+                }
                 return IsRouteAcceptable(path.vectorPath, from, to);
             }
             finally

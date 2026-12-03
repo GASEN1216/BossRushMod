@@ -71,7 +71,8 @@ internal static class Program
         Check(seeker.Requests.Count == 1, "follow does not replan before interval");
         Time.time = 0.6f; Invoke(movement, "Update");
         Check(seeker.Requests.Count == 2 && seeker.Requests[1].Target.x == 25, "moving follower replans to current target at 0.6 seconds");
-        seeker.Deliver(0); Check(path.path == null, "prior moving-path callback cannot undo replan");
+        var walking = path.path; seeker.Deliver(0);
+        Check(walking != null && object.ReferenceEquals(path.path, walking), "replan keeps walking the old path and its late callback cannot replace it");
         Time.time = 1.2f; Invoke(movement, "Update"); Check(seeker.Requests.Count == 2, "pending slow path is not starved by replan timer");
         Time.time = 13; Invoke(movement, "Update"); Check(seeker.Requests.Count == 3, "timed-out pending path retries");
         target.position = new Vector3(1, 0, 0); Time.time = 14; Invoke(movement, "Update"); seeker.Deliver(2);

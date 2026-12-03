@@ -214,7 +214,7 @@ namespace BossRush
                 banner.transform, "BannerBotBrush", new Vector2(460f, 7f), new Vector2(0f, -46f), BossRushInkColors.Gold);
 
             // 品质行：「品质」用次要字色，星级用品质色；星级字符 ★ 在 GBK 内，官方中文字体有字形
-            TextMeshProUGUI qualityLine = CreateRevealLabel("Quality", banner.transform, 18f, BossRushUIColors.TextSecondary,
+            TextMeshProUGUI qualityLine = CreateRevealLabel("Quality", banner.transform, 18f, BossRushHudColors.TextSecondary,
                 new Vector2(0f, 26f), new Vector2(1200f, 32f));
             qualityLine.richText = true;
             qualityLine.text = L10n.T("品质", "Quality") + "  <color=#" + ColorUtility.ToHtmlStringRGB(qualityColor) + ">"
@@ -340,13 +340,13 @@ namespace BossRush
         {
             switch (quality)
             {
-                case 1: return BossRushUIColors.RarityCommon;
-                case 2: return BossRushUIColors.RarityUncommon;
-                case 3: return BossRushUIColors.RarityRare;
-                case 4: return BossRushUIColors.RarityEpic;
-                case 5: return BossRushUIColors.RarityLegendary;
-                case 6: return BossRushUIColors.DangerText;
-                default: return quality > 6 ? BossRushUIColors.WarningText : BossRushUIColors.RarityCommon;
+                case 1: return BossRushHudColors.RarityCommon;
+                case 2: return BossRushHudColors.RarityUncommon;
+                case 3: return BossRushHudColors.RarityRare;
+                case 4: return BossRushHudColors.RarityEpic;
+                case 5: return BossRushHudColors.RarityLegendary;
+                case 6: return BossRushHudColors.DangerText;
+                default: return quality > 6 ? BossRushHudColors.WarningText : BossRushHudColors.RarityCommon;
             }
         }
 

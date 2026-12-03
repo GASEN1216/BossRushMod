@@ -160,6 +160,7 @@ namespace BossRush
     public enum BossRushUISkinPart { Card }
     public static class BossRushUILayers { public const int Hud = 1; }
     public static class BossRushUIColors { public static UnityEngine.Color Accent, TextSecondary, WarningText, DangerText, Surface, TextPrimary; }
+    public static class BossRushHudColors { public static UnityEngine.Color Accent, TextSecondary, WarningText, DangerText, Surface, TextPrimary; }
     public static class BossRushUIKit { public static bool IsModalInputPaused; public static void ApplyWorldTextOutline(TMPro.TextMeshProUGUI text) { } }
     public static class ZombieModeUIHelper { public static void ConfigureCanvasScaler(UnityEngine.UI.CanvasScaler scaler) { } }
     public static class FieldAdventureSupport

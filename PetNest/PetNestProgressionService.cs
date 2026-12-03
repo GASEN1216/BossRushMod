@@ -3,8 +3,8 @@
 // ============================================================================
 // 设计稿只写了两句机制（「等级/天赋以 Modifier 形式加 PetCapcity」「满级后成年体不再成长」），
 // 数值由 owner 2026-08-29 拍板：Lv10 封顶、每级 100 exp 线性，
-// 经验来源＝进局存活归巢 +20 / 随从击杀 +4 起（每 100 MaxHealth 加 1，单局封顶 +80）/ 远征存活按风险档
-// 15 / 30 / 60（PetNestTuning.PetExpExpeditionSurvive{Safe|Rough|Desperate}）。
+// 经验来源＝一起回家 +20 / 随从击杀 +4 起（每 100 MaxHealth 加 1，单局封顶 +80）/ 自己出门按远近
+// 15 / 30 / 60（PetNestTuning.OutingExp{Short|Medium|Long}）。
 // 等级的回报有两条，都走既有管线、都不占新存档字段：
 //   每 3 级给玩家 +1 格捡漏背包（PetNestCompanionRuntime.ResolveCapacityBonus），
 //   以及每级的生命 / 伤害成长（PetNestCompanionSpawner.ApplyLevelModifiers）。
@@ -95,9 +95,7 @@ namespace BossRush
         /// <summary>
         /// 回基地时结算这一局带崽的收益：存活归巢 +经验、生涯场次 +1。
         ///
-        /// 受益者两类，天然不相交：
-        ///   a) 仍在场上的随从（activeCompanionPetId）——必须在 CleanupOnce 清掉它之前读；
-        ///   b) 重伤退场（Downed）的崽——必须在 RestoreDownedPetsOnReturnToBase 复位之前读。
+        /// 受益者是仍在场上的随从（activeCompanionPetId）——必须在 CleanupOnce 清掉它之前读，
         /// 因此本方法要挂在基地分支的最前面。
         /// </summary>
         internal static bool SettleRunHomecoming(string activeCompanionPetId)
@@ -106,39 +104,17 @@ namespace BossRush
             {
                 string transactionError;
                 if (!PetNestPersistenceAccess.BeginTransaction(out transactionError)) return false;
-                List<PetNestPetRecord> settled = new List<PetNestPetRecord>();
-
-                PetNestPetRecord active = PetNestService.TryGetPet(activeCompanionPetId);
-                if (active != null) settled.Add(active);
-
-                List<PetNestPetRecord> pets = PetNestService.Pets;
-                if (pets != null)
-                {
-                    for (int i = 0; i < pets.Count; i++)
-                    {
-                        PetNestPetRecord p = pets[i];
-                        if (p == null) continue;
-                        if (p.state != (int)PetNestPetState.Downed) continue;
-                        if (settled.Contains(p)) continue;
-                        settled.Add(p);
-                    }
-                }
-
-                if (settled.Count == 0)
+                PetNestPetRecord pet = PetNestService.TryGetPet(activeCompanionPetId);
+                if (pet == null)
                 {
                     PetNestPersistenceAccess.AbortTransaction();
                     ResetRunKillBudget();
                     return true;
                 }
-
-                for (int i = 0; i < settled.Count; i++)
-                {
-                    PetNestPetRecord pet = settled[i];
-                    AddExp(pet, PetNestTuning.PetExpHomecoming);
-                    // 生涯场次的契约是「进局 + 远征」，此前只有远征侧在数
-                    long next = (long)pet.careerCount + 1L;
-                    pet.careerCount = next > int.MaxValue ? int.MaxValue : (int)next;
-                }
+                AddExp(pet, PetNestTuning.PetExpHomecoming);
+                // 生涯场次的契约是「进局 + 外出」，此前只有外出侧在数
+                long next = (long)pet.careerCount + 1L;
+                pet.careerCount = next > int.MaxValue ? int.MaxValue : (int)next;
 
                 string ignored;
                 if (!PetNestService.Commit(out ignored)) return false;
@@ -216,6 +192,7 @@ namespace BossRush
         private static void HandleAnyDead(Health health, DamageInfo info)
         {
             if (!PetNestCompanionAgent.IsCompanionArmed) return;
+            PetNestLife.NotifyDead(health, info);
             if (_runKillExpGranted >= PetNestTuning.PetExpCompanionKillRunCap) return;
             if (health == null) return;
 

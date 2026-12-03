@@ -23,6 +23,7 @@ internal static partial class Program
         AbilitySlowMerge();
         AbilityTriggers();
         AbilityGuideStep();
+        AbilityPullVanishArea();
     }
 
     // ---------------- 常量（钉数值） ----------------
@@ -427,5 +428,53 @@ internal static partial class Program
         s.OnGroundZero = false;
         GuideScenarioExpect(step, s, BestiaryGuideState.Waiting, "不在零号区不判");
         Check(BestiaryGuideJudges.GuideAbilityKinds == 3, "07i 要见到 3 种");
+    }
+    // ---------------- 2026-12-02 逐家族加强：拽人、先隐身、号令放区域、举旗加速与五家的词条 / 走法 ----------------
+
+    private static void AbilityPullVanishArea()
+    {
+        // 拽多远：往施放者拽停在 PullStop 外、推开不看距离、都封顶。
+        Check(Near(BestiaryAbilityRules.PullTravel(3.5f, 8f), 3.5f), "远处钩中拽满 3.5 米");
+        Check(Near(BestiaryAbilityRules.PullTravel(3.5f, 3f), 3f - BestiaryAbilityRules.PullStop), "近处只拽到停步距离");
+        Check(BestiaryAbilityRules.PullTravel(3.5f, 1.5f) == 0f, "已在停步距离以内不拽");
+        Check(Near(BestiaryAbilityRules.PullTravel(-2.5f, 0.5f), 2.5f), "推开不看距离");
+        Check(Near(BestiaryAbilityRules.PullTravel(9f, 30f), BestiaryAbilityRules.MaxPull), "拽人封顶");
+        Check(BestiaryAbilityRules.PullTravel(0f, 30f) == 0f, "不拽的招不拽");
+
+        // 名副其实（owner：名字说什么就做什么）与不再撞车。
+        BestiaryAbility hook = BestiaryAbilityRules.Find("drag_hook");
+        Check(hook.Kind == BestiaryAbilityKind.Strike && hook.Center == BestiaryStrikeCenter.Target && hook.Pull > 0f
+            && hook.Buff == BestiaryAbilityBuff.Bleed, "捞钩：往脚下甩钩，钩中拽过去、可能流血");
+        Check(BestiaryAbilityRules.Find("fishlamp_aura").Pull > 0f && BestiaryAbilityRules.Find("fishlamp_aura").Slow == 0f, "渔灯：往灯下扯，不再和冻尸一样减速");
+        Check(BestiaryAbilityRules.Find("surf_pounce").Pull < 0f, "扑浪：扑中撞开");
+        Check(BestiaryAbilityRules.Find("lamp_out_blink").Vanish > 0f && BestiaryAbilityRules.Find("ghost_blink").Vanish == 0f, "灯灭先隐身，雷光幽灵当场闪");
+        Check(BestiaryAbilityRules.Find("pearl_dive").Vanish > 0f && BestiaryAbilityRules.Find("aurora_blink").Vanish == 0f, "采珠鸭潜水先隐身，极光鸭当场闪");
+        BestiaryAbility sluice = BestiaryAbilityRules.Find("sluice_call");
+        Check(sluice.Area > 0f && sluice.Slow > 0f && Near(BestiaryAbilityRules.CastRadius(sluice), sluice.Area), "开闸：号令同时放一块积水，预警半径用 Area");
+        Check(Near(BestiaryAbilityRules.CastRadius(BestiaryAbilityRules.Find("drown_pool")), BestiaryAbilityRules.Find("drown_pool").Radius), "别的招预警半径照旧用 Radius");
+        Check(BestiaryAbilityRules.Find("flag_signal").Speed > 0f && BestiaryAbilityRules.Find("flashlight_sweep").Speed == 0f, "举旗叫来的同伴加速，手电不加");
+
+        BestiaryCatalogData data = BestiaryCatalog.BuiltIn();
+        Check(data.Family("ls_switchman").Affixes.Contains("bone_crack"), "扳道工砸腿会骨折");
+        Check(data.Family("wh_tally_duck").Affixes.Contains("armor_gnaw"), "理货鸭的撬棍撬护甲");
+        Check(data.Family("ta_snow_sentry").Gait == "turret", "雪地哨兵守点（炮台走法）");
+        Check(data.Family("wh_tally_chief").Affixes.Contains("summon"), "理货组长叫人");
+        Check(data.Family("ls_track_captain").Affixes.Contains("summon"), "巡道队长叫人");
+
+        // 拒收：拽人只许短促的一下、不能让玩家一直走不出；隐身有上限；号令带效果必须附带区域。
+        BestiaryAbility a;
+        a = Copy("drag_hook"); a.PullSeconds = 1f; Rejects(a, "拽人一下太久（玩家失控）");
+        a = Copy("drag_hook"); a.PullSeconds = 0f; Rejects(a, "拽人没写时长");
+        a = Copy("drag_hook"); a.Pull = 6f; Rejects(a, "拽人超过上限");
+        a = Copy("fishlamp_aura"); a.Tick = 0.5f; Rejects(a, "光环拽人太密，玩家走不出去");
+        a = Copy("frost_round"); a.Pull = 1f; a.PullSeconds = 0.2f; Rejects(a, "命中附带不能拽人");
+        a = Copy("frost_round"); a.PullSeconds = 0.2f; Rejects(a, "只写拽人时长不写距离");
+        a = Copy("pearl_dive"); a.Vanish = 5f; Rejects(a, "隐身太久");
+        a = Copy("rod_lightning"); a.Vanish = 1f; Rejects(a, "落招不能先隐身");
+        a = Copy("sluice_call"); a.Area = 0f; Rejects(a, "号令带效果却没附带区域");
+        a = Copy("sluice_call"); a.Warn = 0.5f; Rejects(a, "号令附带区域预警太短");
+        a = Copy("sluice_call"); a.Tick = 0f; Rejects(a, "号令附带区域没写结算间隔");
+        a = Copy("foreman_whistle"); a.Area = 3f; Rejects(a, "号令附带区域却没有效果");
+        a = Copy("drown_pool"); a.Area = 3f; Rejects(a, "只有号令写附带区域");
     }
 }

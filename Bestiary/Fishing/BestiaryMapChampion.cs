@@ -48,7 +48,7 @@ namespace BossRush
         internal static bool CampaignBeaten()
         {
 #if BOSSRUSH_DEV
-            if (DevForceCampaignBeaten) return true;
+            if (DevForceCampaignBeaten.HasValue) return DevForceCampaignBeaten.Value;
 #endif
             try
             {
@@ -77,7 +77,7 @@ namespace BossRush
                     && SavesSystem.CurrentSlot == slot && ownerScene.IsValid() && ownerScene.isLoaded
                     && (stillRequested == null || stillRequested());
                 if (stillRequested == null || !isCurrent()) throw new InvalidOperationException("not_in_raid");
-                if (!TryRiseAt(bobber, player, out position)) throw new InvalidOperationException("no_ground_by_the_water");
+                if (!TryRiseAt(bobber, player, 0.15f, out position)) throw new InvalidOperationException("no_ground_by_the_water");
                 Vector3 center = new Vector3(BestiaryFishingRules.FarmSpotX, BestiaryFishingRules.FarmSpotY, BestiaryFishingRules.FarmSpotZ);
                 created = await SandstormChampionBoss.SpawnAsync(owner, position, isCurrent, false, ownerScene, center, BestiaryFishingRules.ChampionEnrageRadius);
                 if (created == null) throw new InvalidOperationException("factory_returned_null");
@@ -124,25 +124,23 @@ namespace BossRush
             }
         }
 
-        /// <summary>落点：从落钩点朝主角方向 4–8 m、左右错开，取第一个从主角那里走得到、离主角至少 4 m 的点。</summary>
-        private static bool TryRiseAt(Vector3 bobber, Vector3 player, out Vector3 position)
+        /// <summary>
+        /// 岸上落点（冠军之影与赤月夜家族共用）：从落钩点朝主角方向 4–8 m、左右错开，候选高度取主角脚下
+        /// （BestiaryFishingRules.RiseCandidate：落钩点在水面，比岸低），取第一个从主角那里走得到、离主角至少 4 m 的点。
+        /// </summary>
+        internal static bool TryRiseAt(Vector3 bobber, Vector3 player, float lift, out Vector3 position)
         {
             position = Vector3.zero;
-            Vector3 toPlayer = player - bobber;
-            toPlayer.y = 0f;
-            float d = toPlayer.magnitude;
-            Vector3 dir = d > 0.1f ? toPlayer / d : Vector3.forward;
-            Vector3 side = new Vector3(-dir.z, 0f, dir.x);
-            for (int k = 0; k < 12; k++)
+            float minimum = BestiaryFishingRules.RiseMinFromPlayer * BestiaryFishingRules.RiseMinFromPlayer;
+            for (int k = 0; k < BestiaryFishingRules.RiseTries; k++)
             {
-                float along = 4f + (k % 3) * 2f;
-                float lateral = ((k / 3) % 2 == 0 ? 1f : -1f) * (k / 3) * 2.5f;
-                Vector3 raw = bobber + dir * along + side * lateral;
+                float x, y, z;
+                BestiaryFishingRules.RiseCandidate(bobber.x, bobber.z, player.x, player.y, player.z, k, out x, out y, out z);
                 Vector3 resolved;
-                if (!SpawnPositionHelper.TryResolveReachableFrom(raw, player, 3f, 0.15f, out resolved)) continue;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(x, y, z), player, 3f, lift, out resolved)) continue;
                 Vector3 gap = resolved - player;
                 gap.y = 0f;
-                if (gap.sqrMagnitude < 16f) continue;
+                if (gap.sqrMagnitude < minimum) continue;
                 position = resolved;
                 return true;
             }
@@ -194,7 +192,7 @@ namespace BossRush
 
 #if BOSSRUSH_DEV
         /// <summary>F3：把「征程里打赢过冠军之影」当成真（只在内存，不写征程存档）。</summary>
-        internal static bool DevForceCampaignBeaten;
+        internal static bool? DevForceCampaignBeaten;
 
         /// <summary>F3：清场（不算击杀，不经伤害与死亡）。</summary>
         internal void DevClear()

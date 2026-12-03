@@ -45,11 +45,6 @@ namespace BossRush
         private const float CardPadY = 12f;
         private const int CardRadius = 10;
         /// <summary>
-        /// 选中卡片向 WarningText（本模式的金色强调色）染色的比例（UI 共识对照审查 B-24：选中态统一金色描边，
-        /// 不再混第二种强调色 Accent）。0.10 时白字 14.6:1、次级字 7.2:1（线性亮度实算）。
-        /// </summary>
-        private const float CardSelectedTint = 0.10f;
-        /// <summary>
         /// 卡片悬停提亮比例。不用 BossRushUI.GetHoverColor 的 0.22：那会把 16px 次级说明字压到 4.4:1，
         /// 0.12 时常态卡 6.3:1、选中卡 4.9:1，都过正文 4.5:1。
         /// </summary>
@@ -293,10 +288,10 @@ namespace BossRush
             // 徽记 + 标题同一行、整组居中（展示缓存提供徽记；缺失时标题单独居中）
             RectTransform emblemRect = CreateEmblem(st, EmblemSize);
             cursor += PlaceTitleRow(st, emblemRect, cursor, L10n.T("宿命回响", "Fate Echo"), 32f,
-                BossRushUIColors.WarningText, ContentWidth, EmblemSize) + 8f;
+                BossRushUIColors.TextPrimary, ContentWidth, EmblemSize) + 8f;
             // cursor 是从面板顶边往下量的：金笔要锚在顶边中央，否则 y 按面板中心算，落到面板中段（同下面分隔笔）。
             RectTransform titleBrush = BossRushInkSkin.CreateBrushStroke(
-                st, "TitleBrush", new Vector2(260f, 6f), new Vector2(0f, -(cursor - 4f)), BossRushInkColors.Gold);
+                st, "TitleBrush", new Vector2(260f, 6f), new Vector2(0f, -(cursor - 4f)), BossRushUIColors.Accent);
             titleBrush.anchorMin = titleBrush.anchorMax = new Vector2(0.5f, 1f);
             cursor += 6f;
 
@@ -383,8 +378,9 @@ namespace BossRush
                 new Vector2(1f, 1f), new Vector2(-(HeroInset + 22f), -(HeroInset + 22f)), new Vector2(36f, 36f),
                 ghost, 24f, new Vector2(36f, 36f),
                 CloseModal, true);
-            IntegrationUIFeedback.StyleGhostCloseButton(
-                closeButton, closeButton.GetComponentInChildren<TextMeshProUGUI>(true));
+            TextMeshProUGUI closeLabel = closeButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            IntegrationUIFeedback.StyleGhostCloseButton(closeButton, closeLabel);
+            if (closeLabel != null && st.Find("Hero") != null) closeLabel.color = BossRushHudColors.TextPrimary;   // 压在暗色横幅上
 
             // 面板收到内容高度。子物体都挂在顶边上，改高度不会挪动它们。
             RectTransform surfaceRect = surface.GetComponent<RectTransform>();
@@ -569,7 +565,7 @@ namespace BossRush
         /// <summary>
         /// 一张契约卡：Card 档底图 + 描边（照 SkyIslandStoryPresentation.BuildChoice 的口径）。
         /// 名称左上、「已选」角标右上、说明在下。选中态由 <see cref="RefreshContractCards"/> 画：
-        /// 描边换 WarningText、底色染一点 WarningText、角标出现（UI 制作共识第 6 节：选中统一金色描边）。navigation 设 None：点过之后 EventSystem 不再把它挂成
+        /// 描边换 Accent、底色换成最亮的白纸、角标出现（UI 制作共识第 6 节）。navigation 设 None：点过之后 EventSystem 不再把它挂成
         /// 选中态，焦点移开时也不会出现一张「看起来还亮着」的卡。
         /// </summary>
         private RectTransform BuildContractCard(Transform parent, int index, ModeGFateContract.ContractDef def,
@@ -621,7 +617,7 @@ namespace BossRush
             return height;
         }
 
-        /// <summary>「契合」鎏金印章角标：选中契约后盖章落印。</summary>
+        /// <summary>「契合」印章角标：选中契约后盖章落印。</summary>
         private static GameObject BuildSelectedBadge(Transform card)
         {
             RectTransform seal = BossRushInkSkin.CreateSeal(card, L10n.T("契合", "SET"), 40f);
@@ -633,9 +629,9 @@ namespace BossRush
             seal.anchoredPosition = new Vector2(-CardPadX + 4f, -CardPadY + 8f);
             seal.localRotation = Quaternion.Euler(0f, 0f, -9f);
             Image bg = seal.GetComponent<Image>();
-            if (bg != null) bg.color = BossRushInkColors.Gold;
+            if (bg != null) bg.color = BossRushUIColors.Accent;
             TextMeshProUGUI label = seal.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (label != null) label.color = BossRushInkColors.InkWash;
+            if (label != null) label.color = BossRushUIColors.TextOnAccent;
             return seal.gameObject;
         }
 
@@ -643,9 +639,7 @@ namespace BossRush
         {
             Color raised = BossRushUIColors.SurfaceRaised;
             if (!selected) return raised;
-            Color tinted = Color.Lerp(raised, BossRushUIColors.WarningText, CardSelectedTint);
-            tinted.a = raised.a;
-            return tinted;
+            return BossRushUIColors.SurfaceSelected;
         }
 
         private static void ApplyCardColors(Button button, bool selected)
@@ -665,7 +659,7 @@ namespace BossRush
                 bool selected = i == _selectedCandidateIndex;
                 ApplyCardColors(_cardButtons[i], selected);
                 if (_cardStrokes != null && i < _cardStrokes.Length && _cardStrokes[i] != null)
-                    _cardStrokes[i].color = selected ? BossRushUIColors.WarningText : BossRushUIColors.Stroke;
+                    _cardStrokes[i].color = selected ? BossRushUIColors.Accent : BossRushUIColors.Stroke;
                 if (_cardBadges != null && i < _cardBadges.Length && _cardBadges[i] != null)
                     _cardBadges[i].SetActive(selected);
             }
@@ -692,7 +686,7 @@ namespace BossRush
                     RectTransform cardRect = _cardButtons[index].GetComponent<RectTransform>();
                     BossRushInkSkin.StampSeal(badgeRect, cardRect, 0f);
                     BossRushInkWidgets.PlayActionRipple(
-                        cardRect, Vector2.zero, 120f, BossRushInkColors.Gold, BossRushInkSkin.SfxSealStamp);
+                        cardRect, Vector2.zero, 120f, BossRushUIColors.Accent, BossRushInkSkin.SfxSealStamp);
                 }
             }
             catch (Exception e)
@@ -912,7 +906,7 @@ namespace BossRush
                 L10n.T("放弃宿命回响挑战？", "Abandon the Fate Echo run?"), 28f, BossRushUIColors.TextPrimary,
                 ContentWidth, EmblemSize) + 10f;
             RectTransform abandonBrush = BossRushInkSkin.CreateBrushStroke(
-                st, "AbandonTitleBrush", new Vector2(240f, 6f), new Vector2(0f, -(cursor - 2f)), BossRushInkColors.Cinnabar);
+                st, "AbandonTitleBrush", new Vector2(240f, 6f), new Vector2(0f, -(cursor - 2f)), BossRushUIColors.Accent);
             abandonBrush.anchorMin = abandonBrush.anchorMax = new Vector2(0.5f, 1f);
             cursor += 8f;
 

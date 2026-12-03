@@ -63,6 +63,8 @@ namespace BossRush
             internal F3AutotestProfile Profile = F3AutotestJudges.Sky;
             /// <summary>百兽志「命中附带」那几步要让主角真的挨打：为真时主套件不再每帧上无敌，由那一步自己回血。</summary>
             internal bool PlayerExposed;
+            // 仅属于本次出击序列。只保存官方刷怪根已经创建的活体收据，不跨图持有 Unity 对象。
+            internal string OfficialMushroomReceipt;
         }
 
         private AutotestRun _autotest;

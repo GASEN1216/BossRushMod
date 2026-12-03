@@ -14,6 +14,7 @@ using System.Text;
 using Dialogues;
 using Duckov.UI;
 using SodaCraft.Localizations;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -429,6 +430,32 @@ namespace BossRush
         }
 
         #endregion
+
+        private static string AutotestPanelBody()
+        {
+            GameObject root = AutotestPanelRoot();
+            if (root == null) return null;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(false))
+            {
+                if (t.name != "Body") continue;
+                TextMeshProUGUI text = t.GetComponentInChildren<TextMeshProUGUI>(false);
+                if (text != null) return AutotestPlainText(text.text);
+            }
+            return null;
+        }
+
+        private static string[] AutotestAlternatives(string value)
+        {
+            return string.IsNullOrEmpty(value) ? new string[0] : value.Split('|');
+        }
+
+        private static bool AutotestContainsAny(string text, string[] alternatives)
+        {
+            if (text == null) return false;
+            foreach (string alternative in alternatives)
+                if (!string.IsNullOrEmpty(alternative) && text.IndexOf(alternative, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
     }
 }
 #endif

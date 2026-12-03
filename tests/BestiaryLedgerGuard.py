@@ -373,8 +373,20 @@ def main():
 
     drops = read(ROOT / "Integration/Bestiary/BestiaryDrops.cs")
     member_down = body_after(drops, r"internal\s+static\s+void\s+OnMemberDown\s*\(", "BestiaryDrops.OnMemberDown")
-    if not re.search(r"\bGrant\(c,\s*at,\s*family\.Id,\s*member\);", member_down):
-        err("家族的掉落生成必须携带 Family.Id")
+    member_down = " ".join(member_down.split())
+    context = "BestiaryDropContext context = ContextFor(family.Id, (int)family.Slot, headshot, member.Storm);"
+    deliver = "Grant(context, at, family.Id, member, inventory);"
+    settlement = " ".join(body_after(raid, r"internal\s+void\s+SettleMemberLoot\s*\(", "BestiaryRaid.SettleMemberLoot").split())
+    if member_down.count(context) != 1 or member_down.count(deliver) != 1 or member_down.find(context) >= member_down.find(deliver) \
+            or "BestiaryDrops.OnMemberDown(families[live[i].Family], character, info, member);" not in settlement:
+        err("家族掉落必须取本趟已登记成员的 Family.Id，先读取本体/岚化首杀与蓝图状态，再带同一 Family.Id 和库存交付")
+    facts = " ".join(body_after(drops, r"internal\s+static\s+BestiaryDropContext\s+ContextFor\s*\(", "BestiaryDrops.ContextFor").split())
+    required = ("BestiaryLedgerRules.FirstKillKey(familyId, storm)", "c.FirstKill = !BestiaryItemFacts.HasKilled(killKey);",
+                "c.FirstStormLairKill = c.Source == BestiaryDropSource.StormLair && c.FirstKill;",
+                "BestiaryItemFacts.IsBlueprintRecorded(BestiaryItemIds.Blueprint(c.Biome, false))",
+                "BestiaryItemFacts.IsBlueprintRecorded(BestiaryItemIds.Blueprint(c.Biome, true))")
+    if any(token not in facts for token in required):
+        err("死亡配额交付要用当场本体/岚化首杀与两张蓝图各自的录入事实")
     grant = " ".join(body_after(drops, r"internal\s+static\s+int\s+Grant\s*\(", "BestiaryDrops.Grant").split())
     calls = [grant.find(text) for text in ("int n = DropStack(", "if (n <= 0) continue;", "seen.Add(typeId);",
                                              "if (seen != null) BestiaryLedger.RecordSeenDrops(familyId, seen);")]

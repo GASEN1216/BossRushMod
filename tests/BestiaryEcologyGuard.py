@@ -14,11 +14,11 @@ A. 只改百兽志成员自己的官方 AI，不碰官方角色：
       不存 AICharacterController 字段；AiOf 只从 BestiaryMember.Character 取 aiCharacterController，aiCharacterController 全目录只此一处。
    3. SetRunInput 只对 m.Character；MoveToPos / SetNoticedToTarget / StopMove 只对 ai。
    4. 习性层不读官方角色名单（roster / Officials / LevelManager / CharacterSpawnerRoot / CharacterMainControl.Main）：
-      猎物、来帮忙的同伴与招式打到的人都从登记的 members 与 Tick 交来的玩家里挑。
+      猎物和同伴来自 members；巢穴招式还可结算 BestiaryLairs 锁定的场景角色。
 B. 改过的字段在结束与 Dispose 时还原：
    1. 三个感知字段在习性层里各只写两次：SuppressPerception 先保存原值（只在没保存过时）再写逃跑值，
       RestorePerception 原样写回并清标志。
-   2. SuppressPerception 只在 StartFlee 与 StartAmbush（伏击潜伏）调；RestorePerception 只在 EndFlee、Emerge（现身）与 RestoreMember 调；
+   2. 逃跑、伏击潜伏和巢穴手下返巢复用 SuppressPerception / RestorePerception；
       EndFlee 在逃跑到点时调；RestoreMember 在 Forget 与 Dispose 调。
    3. 官方 leader / leaderAI 只在 Link（先保存原值）与 Unlink（写回原值）里写。
    4. Dispose 先置 disposed、先关招式（AbilityDispose）、对活着的成员 RestoreMember、逐个退订并清引用，再清空登记与尸体；不销毁任何东西。
@@ -185,7 +185,7 @@ def main():
     if assigned != declared:
         errors.append("A2 ai 只许在声明时由 AiOf 赋值（声明 %d 处、赋值 %d 处）" % (declared, assigned))
     takes_ai = re.findall(r"(?m)^\s*(?:private|internal)\s+(?:static\s+)?[\w<>\[\]]+\s+(\w+)\([^)]*\bAICharacterController ai\b[^)]*\)", eco)
-    expect_takes = ["Blink", "Disengage", "HoldAmbush", "HoldEgg", "HoldFlank", "HoldFlee", "RestorePerception", "StartLeap", "SteerMember",
+    expect_takes = ["Blink", "BlinkOrVanish", "Disengage", "HoldAmbush", "HoldEgg", "HoldFlank", "HoldFlee", "HoldLairFollower", "RestorePerception", "StartLeap", "SteerMember",
                     "SuppressPerception", "TargetOf", "TickAbility", "TickEgg", "TickGait", "TickMechanic", "TryCast", "TryFlank", "TryHeed",
                     "TryHunt", "TryScavenge"]
     if sorted(takes_ai) != expect_takes:
@@ -242,8 +242,8 @@ def main():
         writes = len(re.findall(r"\bai\.%s\s*=(?!=)" % field, eco))
         if writes != 2:
             errors.append("B1 ai.%s 只许写两次（逃跑值、还原值），实际 %d 次" % (field, writes))
-    for name, where in (("SuppressPerception", ["private void StartFlee(", "private void StartAmbush("]),
-                        ("RestorePerception", ["private void EndFlee(", "private void RestoreMember(", "private void Emerge("]),
+    for name, where in (("SuppressPerception", ["private void StartFlee(", "private void StartAmbush(", "private bool HoldLairFollower("]),
+                        ("RestorePerception", ["private void EndFlee(", "private void RestoreMember(", "private void Emerge(", "private bool HoldLairFollower("]),
                         ("EndFlee", ["private void TickMember("]),
                         ("RestoreMember", ["internal void Forget(", "public void Dispose("])):
         got = callers(eco, name, sigs)
@@ -385,6 +385,7 @@ def main():
     member_allocations = (
         r"(?m)^#if BOSSRUSH_DEV\s+"
         r"private readonly int\[\] devAbilityUses = new int\[\(int\)BestiaryAbilityKind\.Spill \+ 1\];\s+"
+        r"private readonly int\[\] devVisibleUses = new int\[\(int\)BestiaryAbilityKind\.Spill \+ 1\];\s+"
         r"private readonly int\[\] devMechanicUses = new int\[\(int\)BestiaryMechanic\.Thief \+ 1\];"
     )
     member_release = re.sub(member_allocations, "", clean_source(raw["BestiaryMember.cs"]), count=1)
@@ -404,6 +405,7 @@ def main():
         "if (!ReferenceEquals(m.Leader, null) && (m.Leader.Down || !m.Leader.Alive)) Rout(m, null, now);",
         "if (!m.Subscribed && hp < m.LastHealth - 0.01f)",
         "bool active = c.gameObject.activeInHierarchy;",
+        "if (active && HoldLairFollower(m, ai, pos)) return;",
         "bool dormant = active && TickAbility(m, ai, pos, hasPlayer, at, now);",
         "if (m.Mode == BestiaryEcoMode.Flee)",
         "else if (m.Mode == BestiaryEcoMode.Scavenge) { if (ai.searchedEnemy != null || BestiaryEcologyRules.Over(m.ModeUntil, now)) EndScavenge(m); }",
@@ -413,13 +415,15 @@ def main():
         "if (family.Has(BestiaryTrait.Hunter)) TryHunt(m, ai, pos, now);",
         "if (family.Has(BestiaryTrait.Scavenger)) TryScavenge(m, ai, pos, now);",
     ], "F2 TickMember（领队兜底 → 血量兜底 → 招式 → 计时 → 隐藏 / 潜伏不起新习性 → 逃跑 → 捕猎 → 拾尸）", errors)
-    # 单独门控未孵蛋；其余隐藏与伏击潜伏成员须经过到点还原后才能早返。
+    # 未孵蛋和正在返巢的可见手下有各自门控；其余隐藏与伏击潜伏成员须经过到点还原后才能早返。
     egg_gate = "if (IsUnhatchedEgg(m) && (!active || TickEgg(m, ai, pos, now))) return;"
+    lair_gate = "if (active && HoldLairFollower(m, ai, pos)) return;"
     gate_from = tick_member.find("bool active = c.gameObject.activeInHierarchy;")
     gate_to = tick_member.find("if (m.Mode == BestiaryEcoMode.Flee)")
     before_timers = tick_member[gate_from:gate_to]
     if (tick_member.count("if (!active") != 1 or tick_member.count("TickAbility(") != 1
-            or before_timers.count(egg_gate) != 1 or "return" in before_timers.replace(egg_gate, "", 1)):
+            or before_timers.count(egg_gate) != 1 or before_timers.count(lair_gate) != 1
+            or "return" in before_timers.replace(egg_gate, "", 1).replace(lair_gate, "", 1)):
         errors.append("F2 TickMember 的隐藏 / 潜伏门只许一道 if (!active || dormant) return;，放在逃跑 / 拾尸计时之后（隐藏时到点照样还原感知）")
     hold = compact(method_body(eco, "private void HoldFlee("))
     for needle in ("ai.searchedEnemy = null;", "m.Character.SetRunInput(true);", "ai.patrolPosition = m.Destination;",
@@ -628,6 +632,13 @@ def main():
         if re.search(banned, mounts):
             errors.append("G5 BestiaryMounts 出现 %s：骑乘只挪骑手自己、不改官方显隐与载具动画" % banned)
     lost_src = sources.get("BestiaryLostItems.cs", "")
+    bridge = clean_source((ROOT / "Utilities/RaidScenes/ModRaidSceneBridge.cs").read_text(encoding="utf-8-sig"))
+    in_order(compact(method_body(bridge, "private static bool SaveBeforeLoadPrefix(")),
+             ["if (!ShouldSaveBeforeLoad(__instance)) return false;", "BestiaryLostItems.OnBeforeSceneSave(__instance);", "return true;"],
+             "G5 切图前缀获准保存后，须在官方角色快照之前归还失物", errors)
+    in_order(compact(method_body(lost_src, "internal static void OnBeforeSceneSave(")),
+             ["level != LevelManager.Instance", "raid.Level != level", "raid.LostItems.ReturnForDeparture(BestiaryLostEvent.SceneChange);"],
+             "G5 只给即将保存的本关卡归还失物", errors)
     listen_lost = compact(method_body(lost_src, "private void Listen()"))
     in_order(listen_lost, ["if (listening || disposed) return;", "if (evacHandler == null) evacHandler = Evacuated;",
                            "if (loadingHandler == null) loadingHandler = LoadingScene;", THEFT_SUBS[0][0], THEFT_SUBS[1][0], "listening = true;"],
@@ -635,11 +646,11 @@ def main():
     unlisten_lost = compact(method_body(lost_src, "private void Unlisten()"))
     in_order(unlisten_lost, ["if (!listening) return;", "listening = false;", THEFT_SUBS[0][1], THEFT_SUBS[1][1]],
              "G5 失物账 Unlisten（先清布尔再退订，幂等）", errors)
-    in_order(compact(method_body(lost_src, "public void Dispose()")), ["ReturnAll(BestiaryLostEvent.ReturnCall);", "disposed = true;", "Unlisten();"],
+    in_order(compact(method_body(lost_src, "public void Dispose()")), ["closing = true;", "ReturnAll(BestiaryLostEvent.ReturnCall);", "disposed = true;", "Unlisten();", "if (open > 0)"],
              "G5 失物账关闭（先送回没结的再退订）", errors)
     steal = compact(method_body(lost_src, "internal int Steal("))
     in_order(steal, ["int cap = BestiaryMechanicRules.ThiefCap(tier);", "BestiaryMechanicJudge.PickSteal(count, seed, salt);", "item.Detach();",
-                     "e.State = BestiaryLostState.Held;", "Listen();"], "G5 失物账 Steal（档位上限、散列挑一件、整件摘下、记账、订阅）", errors)
+                     "e.State = BestiaryLostState.Held;", "open++;", "stolen++;", "Listen();", "item.transform.SetParent(null);", "pins.PinOn("], "G5 失物账 Steal（档位上限、散列挑一件、整件摘下、记账、订阅）", errors)
     in_order(compact(method_body(lost_src, "private void Step(")),
              ["BestiaryMechanicJudge.LostStep(e.State, ev, out next);", "case BestiaryLostAction.SendBack:",
               "if (!SendBack(e)) break;", "e.State = next;", "Close(e);"],
@@ -654,7 +665,9 @@ def main():
               "sending = true;", "if (!HasInventoryOwner(item)) ItemUtilities.SendToPlayer(item, false, true);",
               "bool owned = HasInventoryOwner(item) || SkyIslandInventoryTransaction.HasBufferReceipt(instanceId, e.TypeId);",
               "e.Count = Math.Max(0, remaining - received);", "if (!TrimRemainder(item, e.Count)) return false;",
-              "ok = owned || received >= remaining;",
+              "ok = owned || received >= remaining;", "if (!ok && (leaving || closing) && item != null && !item.IsBeingDestroyed)",
+               "PlayerStorage.Push(item, true);", "owned = SkyIslandInventoryTransaction.HasBufferReceipt(instanceId, e.TypeId);",
+               "ok = owned || HasInventoryOwner(item);",
               "finally { sending = false; }", "return ok;"],
              "G5 只用官方投递无主原件，按实际交付确认，避免已入包的失物进入自合堆", errors)
     if len(re.findall(r"(?<![\w.])Lost\.Steal\(", mech)) != 1 or len(re.findall(r"(?<![\w.])Lost\.ThiefGone\(", mech)) != 1:

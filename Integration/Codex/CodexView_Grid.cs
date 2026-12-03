@@ -183,16 +183,7 @@ namespace BossRush
                 new Vector2(CodexTuning.CardWidth, CodexTuning.CardHeight));
 
             Image background = card.AddComponent<Image>();
-            background.color = locked ? BossRushUIColors.Surface : BossRushUIColors.SurfaceRaised;
-            BossRushUI.ApplyFramedPanelSkin(background, 10, BossRushUISkinPart.Card);
-
-            Button button = card.AddComponent<Button>();
-            button.targetGraphic = background;
-            ZombieModeUIHelper.ApplyButtonColors(
-                button,
-                background.color,
-                Color.Lerp(background.color, BossRushUIColors.Accent, 0.22f),
-                BossRushUIColors.Disabled);
+            Button button = StyleCard(card, background, locked);
 
             // 闭包捕获的是本地副本，卡片销毁后不会回指已销毁的 UI 对象
             CodexBossInfo capturedInfo = info;
@@ -234,49 +225,62 @@ namespace BossRush
                 return card;
             }
 
-            TextMeshProUGUI killsText = ZombieModeUIHelper.CreateText(
+            CreateCardInfo(
                 "Kills",
                 card.transform,
-                L10n.T("击杀 ", "Kills ") + entry.Kills.ToString(),
-                BodyFontSize,
-                new Vector2(0f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(0f, -183f),
-                new Vector2(-8f, CardTextHeight),
-                TextAlignmentOptions.Center,
-                BossRushUIColors.Accent);
-            killsText.enableAutoSizing = false;
-            killsText.raycastTarget = false;
+                L10n.T("击杀 ", "Kills ") + entry.Kills.ToString()
+                    + L10n.T(" · 最快 ", " · Best ") + FormatFastest(entry.FastestKillSeconds));
+            CreateSlainSeal(card.transform);
+            return card;
+        }
 
-            TextMeshProUGUI fastestText = ZombieModeUIHelper.CreateText(
-                "Fastest",
-                card.transform,
-                L10n.T("最快 ", "Best ") + FormatFastest(entry.FastestKillSeconds),
-                BodyFontSize,
+        /// <summary>卡片底：记录过的是一张白纸；没记录的只在纸面上压出一块浅印，不描边。</summary>
+        private static Button StyleCard(GameObject card, Image background, bool locked)
+        {
+            Color paper = locked ? LockedCardColor : BossRushUIColors.SurfaceSelected;
+            background.color = paper;
+            BossRushUI.ApplyFramedPanelSkin(background, 10, BossRushUISkinPart.Card);
+
+            Button button = card.AddComponent<Button>();
+            button.targetGraphic = background;
+            ZombieModeUIHelper.ApplyButtonColors(
+                button, paper, Color.Lerp(paper, BossRushUIColors.Accent, 0.10f), BossRushUIColors.Disabled);
+            BossRushInkSkin.SetFrameColor(background, locked ? Color.clear : BossRushUIColors.Divider);
+            return button;
+        }
+
+        private static readonly Color LockedCardColor = new Color(0.800f, 0.715f, 0.600f, 0.42f);
+
+        /// <summary>名字下面的一行统计：两页签共用一个位置与字号。</summary>
+        private static void CreateCardInfo(string name, Transform card, string text)
+        {
+            TextMeshProUGUI info = ZombieModeUIHelper.CreateText(
+                name,
+                card,
+                text,
+                NoteFontSize,
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(0f, -210f),
+                new Vector2(0f, -184f),
                 new Vector2(-8f, CardTextHeight),
                 TextAlignmentOptions.Center,
                 BossRushUIColors.TextSecondary);
-            fastestText.enableAutoSizing = false;
-            fastestText.raycastTarget = false;
+            info.enableWordWrapping = false;
+            info.enableAutoSizing = true;
+            info.fontSizeMin = 12f;
+            info.fontSizeMax = NoteFontSize;
+            info.overflowMode = TextOverflowModes.Ellipsis;
+            info.raycastTarget = false;
+        }
 
-            RectTransform slainSeal = BossRushInkWidgets.CreateSealBadge(
-                card.transform,
-                L10n.T("已诛", "SLAIN"),
-                36f,
-                BossRushInkColors.Cinnabar,
-                Vector2.zero,
-                -10f,
-                false);
-            if (slainSeal != null)
-            {
-                slainSeal.anchorMin = slainSeal.anchorMax = new Vector2(1f, 1f);
-                slainSeal.anchoredPosition = new Vector2(-24f, -24f);
-            }
-
-            return card;
+        /// <summary>卡角小印：只压一个字，不和名字、立绘抢。</summary>
+        private static void CreateSlainSeal(Transform card)
+        {
+            RectTransform seal = BossRushInkWidgets.CreateSealBadge(
+                card, L10n.T("诛", "KO"), 28f, BossRushUIColors.Accent, Vector2.zero, -6f, false);
+            if (seal == null) return;
+            seal.anchorMin = seal.anchorMax = new Vector2(1f, 1f);
+            seal.anchoredPosition = new Vector2(-20f, -20f);
         }
 
         /// <summary>
@@ -425,7 +429,7 @@ namespace BossRush
                     surface.transform,
                     locked ? L10n.T("未逢", "UNSEEN") : L10n.T("已诛", "SLAIN"),
                     64f,
-                    locked ? BossRushInkParchmentColors.Bronze : BossRushInkColors.Cinnabar,
+                    locked ? BossRushUIColors.TextSecondary : BossRushUIColors.Accent,
                     new Vector2(DetailPanelWidth * 0.5f - 62f, DetailPanelHeight * 0.5f - 62f),
                     -9f,
                     !locked,
@@ -455,7 +459,7 @@ namespace BossRush
                     "DetailDivider",
                     new Vector2(DetailPanelWidth - 84f, 6f),
                     new Vector2(0f, -(DetailPortraitSize + 92f)),
-                    locked ? BossRushUIColors.Stroke : BossRushInkColors.Gold);
+                    locked ? BossRushUIColors.Stroke : BossRushUIColors.Accent);
                 if (detailBrush != null)
                 {
                     detailBrush.anchorMin = detailBrush.anchorMax = new Vector2(0.5f, 1f);
@@ -573,7 +577,15 @@ namespace BossRush
         private string ResolveInitial(string displayName)
         {
             if (string.IsNullOrEmpty(displayName)) return "?";
-            return displayName.Substring(0, 1);
+            // 彩色名字以 <color=...> 开头：跳过标签再取第一个字
+            int at = 0;
+            while (at < displayName.Length && displayName[at] == '<')
+            {
+                int close = displayName.IndexOf('>', at);
+                if (close < 0) break;
+                at = close + 1;
+            }
+            return at < displayName.Length ? displayName.Substring(at, 1) : "?";
         }
 
         /// <summary>初见日期。0 表示未解锁，显示破折号。</summary>

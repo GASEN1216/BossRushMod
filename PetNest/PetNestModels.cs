@@ -26,24 +26,26 @@ namespace BossRush
         InNest = 0,
         /// <summary>已设为出战席位（进局时生成）。</summary>
         Deployed = 1,
-        /// <summary>派出远征中（锁定：不可出战、不可陈列）。</summary>
+        /// <summary>外出中（锁定：不可出战、不可陈列）。</summary>
         OnExpedition = 2,
-        /// <summary>本局已重伤退场（回基地后自动复位为 InNest）。</summary>
+        /// <summary>旧档「本局重伤退场」。2026-12-03 起不再写入，读档时由 PetNestNestData.Normalize 还原。</summary>
         Downed = 3,
     }
 
-    /// <summary>远征风险档位。序列化用 int，禁止调整既有取值。</summary>
-    internal enum PetNestRiskTier
+    /// <summary>
+    /// 外出走多远（只决定时长与收获）。序列化用 int（存档字段名仍是 riskTier），禁止调整既有取值。
+    /// </summary>
+    internal enum PetNestTripTier
     {
-        /// <summary>平安：0 死亡率，最多空手。</summary>
-        Safe = 0,
-        /// <summary>风浪：低死亡率，可能负伤。</summary>
-        Rough = 1,
-        /// <summary>亡命：真实死亡率，押命换稀有产出。</summary>
-        Desperate = 2,
+        /// <summary>短途：10 分钟。</summary>
+        Short = 0,
+        /// <summary>中途：30 分钟。</summary>
+        Medium = 1,
+        /// <summary>长途：60 分钟。</summary>
+        Long = 2,
     }
 
-    /// <summary>一条战痕。崽的履历，不是单纯惩罚。</summary>
+    /// <summary>旧档战痕。2026-12-03 起不再产生、不再生效，只随存档原样保留。</summary>
     [Serializable]
     internal sealed class PetNestScarRecord
     {
@@ -171,11 +173,11 @@ namespace BossRush
         public int careerCount;
         /// <summary>远征次数。</summary>
         public int expeditionCount;
-        /// <summary>被合并掉的旧伤条数（战痕上限溢出计数）。</summary>
+        /// <summary>旧档合并掉的旧伤条数，只随存档保留。</summary>
         public int mergedOldScarCount;
         /// <summary>出身天赋（孵化即锁定，固定 2 条）。</summary>
         public List<PetNestTalentEntry> talents;
-        /// <summary>战痕列表（上限见 PetNestTuning.MaxScarsPerPet）。</summary>
+        /// <summary>旧档战痕列表，只随存档保留。</summary>
         public List<PetNestScarRecord> scars;
         /// <summary>成年体快照（未成年为 null）。</summary>
         public PetNestAdultSnapshot adultSnapshot;
@@ -186,7 +188,7 @@ namespace BossRush
         /// <summary>上次喂食的 UTC ticks（冷却用）。SCHEMA+：旧档为 0，随时可喂。</summary>
         public long lastFeedUtcTicks;
         /// <summary>
-        /// 收藏（2026-10-17）。收藏的崽不能放生、不走亡命档、不进一键勾选——像宝可梦 GO 的收藏，防手滑。
+        /// 收藏（2026-10-17）。收藏的崽不能放生、不进一键勾选——像宝可梦 GO 的收藏，防手滑。
         /// SCHEMA+：旧档缺字段即未收藏。
         /// </summary>
         public bool favorite;
@@ -195,6 +197,12 @@ namespace BossRush
         /// SCHEMA+（2026-11-24）：旧档缺字段即从没献过。
         /// </summary>
         public long lastSoulFeedDay;
+        /// <summary>亲近分（PetNestBond）。SCHEMA+（2026-12-03）：旧档为 0，亲近程度按一起出过的门起算。</summary>
+        public int bond;
+        /// <summary>它记得的事（PetNestBond 的一行文本）。SCHEMA+（2026-12-03）：旧档为空。</summary>
+        public string memories;
+        /// <summary>上次送东西的游戏日戳，口径同 lastSoulFeedDay。SCHEMA+（2026-12-03）：旧档为 0，从没送过。</summary>
+        public long lastGiftDay;
 
         /// <summary>容器兜底，反序列化后必须调用。</summary>
         public void Normalize()
@@ -204,6 +212,8 @@ namespace BossRush
             if (behaviour < 0 || behaviour > 2) behaviour = 0;
             if (lastFeedUtcTicks < 0) lastFeedUtcTicks = 0;
             if (lastSoulFeedDay < 0) lastSoulFeedDay = 0;
+            if (bond < 0) bond = 0;
+            if (lastGiftDay < 0) lastGiftDay = 0;
             if (level < 1) level = 1;
             if (level > PetNestTuning.PetMaxLevel) level = PetNestTuning.PetMaxLevel;
             if (exp < 0) exp = 0;
@@ -240,6 +250,9 @@ namespace BossRush
             clone.lastFeedUtcTicks = lastFeedUtcTicks;
             clone.favorite = favorite;
             clone.lastSoulFeedDay = lastSoulFeedDay;
+            clone.bond = bond;
+            clone.memories = memories;
+            clone.lastGiftDay = lastGiftDay;
 
             clone.talents = new List<PetNestTalentEntry>(talents != null ? talents.Count : 0);
             if (talents != null)
@@ -318,7 +331,15 @@ namespace BossRush
             if (hatchesSinceShiny < 0) hatchesSinceShiny = 0;
             for (int i = 0; i < pets.Count; i++)
             {
-                if (pets[i] != null) pets[i].Normalize();
+                if (pets[i] == null) continue;
+                pets[i].Normalize();
+                // 旧档里「本局重伤退场」的崽：那套规则已经取消，读进来就还原成在巢 / 出战
+                if (pets[i].state == (int)PetNestPetState.Downed)
+                {
+                    pets[i].state = string.Equals(pets[i].id, deployedPetId, StringComparison.Ordinal)
+                        ? (int)PetNestPetState.Deployed
+                        : (int)PetNestPetState.InNest;
+                }
             }
             if (capacity <= 0) capacity = PetNestTuning.DefaultNestCapacity;
         }
@@ -372,8 +393,8 @@ namespace BossRush
         /// <summary>派出的崽 id。</summary>
         public string petId;
         /// <summary>
-        /// 出发时固化的崽显示名。真死结算会把 PetRecord 从巢里移除，
-        /// 之后 TryGetPet 必然返回 null——恰好就是最需要显示名字的那张黑边卡。
+        /// 出发时固化的崽显示名。崽回来以后可能被放生，之后 TryGetPet 返回 null，
+        /// 延迟补发的奖励与没看过的归来卡仍要叫得出它的名字。
         /// 老档缺失时回落 petId。
         /// </summary>
         public string petDisplayName;
@@ -383,8 +404,7 @@ namespace BossRush
         /// </summary>
         public string petLineageKey;
         /// <summary>
-        /// 出发时固化的异色标记。与 petDisplayName 同理：真死结算会把 PetRecord 从巢里移除，
-        /// 之后再也查不到这只崽是不是异色，而远征列表与翻牌卡恰恰是最需要显示它的地方。
+        /// 出发时固化的异色标记。与 petDisplayName 同理：崽离巢以后就查不到它是不是异色了。
         /// 老档缺失时是 false，显示成普通名字（不猜、不冒充）。SCHEMA+，schemaVersion 不变。
         /// </summary>
         public bool petShiny;
@@ -394,18 +414,17 @@ namespace BossRush
         public string petChromaB;
         /// <summary>目的地 id。</summary>
         public string destinationId;
-        /// <summary>风险档位（PetNestRiskTier 的 int）。</summary>
+        /// <summary>走多远（PetNestTripTier 的 int；字段名沿用旧档）。</summary>
         public int riskTier;
         /// <summary>出发时间（现实 UTC ticks）。</summary>
         public long departTicks;
         /// <summary>可结算时间（现实 UTC ticks）。</summary>
         public long returnTicks;
         /// <summary>
-        /// 出发时固化的死亡率（0-1）。**随出发记录固化**：
-        /// 供纪念碑刻档与"出发前明示"的事后追溯，后续调数值不影响已出发的远征。
+        /// 旧档字段：出发时固化的死亡率。外出已经不会死，新记录恒为 0，结算不读它。
         /// </summary>
         public float deathRate;
-        /// <summary>出发时固化的成功率（含元素亲和加成，0-1）。</summary>
+        /// <summary>旧档字段：出发时固化的成功率。新记录恒为 1，结算不读它。</summary>
         public float successRate;
         /// <summary>是否已结算（结算结果先落档，翻牌只回放）。</summary>
         public bool settled;
@@ -434,9 +453,9 @@ namespace BossRush
         /// 发奖尝试次数（诊断与退避用）。它不再是放弃奖励的上限；欠账会一直保留到成功。
         /// </summary>
         public int rewardGrantAttempts;
-        /// <summary>结算结果：崽是否阵亡。</summary>
+        /// <summary>旧档字段：这趟没能回来。新结算恒为 false；旧的未翻牌记录据此提示去接它回家。</summary>
         public bool outcomeDead;
-        /// <summary>结算结果：崽是否负伤（留战痕）。</summary>
+        /// <summary>旧档字段：负伤。新结算恒为 false。</summary>
         public bool outcomeInjured;
         /// <summary>结算结果：战利品 TypeID 列表。</summary>
         public List<int> outcomeLootTypeIds;
@@ -534,7 +553,10 @@ namespace BossRush
         }
     }
 
-    /// <summary>阵亡纪念碑的一行。风险档位**一定要刻**：那是玩家自己按下的选择。</summary>
+    /// <summary>
+    /// 一只没能回来的崽（旧版远征留下的）。2026-12-03 起不再新增，玩家可以在图鉴页把它们接回家
+    /// （PetNestLostCubs）。
+    /// </summary>
     [Serializable]
     internal sealed class PetNestMemorialEntry
     {
@@ -542,21 +564,20 @@ namespace BossRush
         public string displayName;
         /// <summary>血脉 key。</summary>
         public string lineageKey;
-        /// <summary>殁于何处（远征目的地 id）。</summary>
+        /// <summary>在哪走散的（目的地 id）。</summary>
         public string destinationId;
-        /// <summary>当时选的风险档位（PetNestRiskTier 的 int）。</summary>
+        /// <summary>当时走多远（PetNestTripTier 的 int）。</summary>
         public int riskTier;
-        /// <summary>出发时固化的死亡率。</summary>
+        /// <summary>旧档字段，只随存档保留。</summary>
         public float deathRate;
-        /// <summary>阵亡时间（UTC ticks）。</summary>
+        /// <summary>走散时间（UTC ticks）。</summary>
         public long deathTicks;
         /// <summary>生涯场次。</summary>
         public int careerCount;
         /// <summary>是否异色。</summary>
         public bool shiny;
         /// <summary>
-        /// 炫彩 A / B 色 id。碑文与远征卡同理：崽已经被移除，颜色只能刻在碑上。
-        /// 老档缺失时是空串，碑文退回普通名字。SCHEMA+，schemaVersion 不变。
+        /// 炫彩 A / B 色 id，接它回家时原样还给它。老档缺失时是空串。SCHEMA+，schemaVersion 不变。
         /// </summary>
         public string chromaA;
         public string chromaB;
@@ -622,9 +643,9 @@ namespace BossRush
     {
         /// <summary>按血脉的图鉴统计。</summary>
         public List<PetNestLineageStats> lineages;
-        /// <summary>阵亡纪念碑（上限见 PetNestTuning.MaxMemorialEntries）。</summary>
+        /// <summary>旧版远征里没能回来的崽，等玩家接回家。</summary>
         public List<PetNestMemorialEntry> memorials;
-        /// <summary>溢出上限后转入"碑林"的计数。</summary>
+        /// <summary>旧档字段：超出旧上限、没留下资料的数量。</summary>
         public int mergedMemorialCount;
 
         /// <summary>容器兜底，反序列化后必须调用。</summary>

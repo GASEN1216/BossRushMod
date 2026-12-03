@@ -8,6 +8,7 @@
 // ============================================================================
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -15,6 +16,20 @@ namespace BossRush
 {
     internal sealed partial class F3GameplayValidationRunner
     {
+        private IEnumerator BestiaryOfficialNeighborTrials(F3AutotestStepRecord record)
+        {
+            yield return BestiaryOfficialNeighbors(record);
+            if (!ShouldAbort() && !_autotest.StepFailed)
+                record.Assertions.Add(F3AutotestJudges.BestiaryOfficialCoreResult(record.Assertions));
+        }
+
+        private static bool BestiaryRoamAnchor(CharacterMainControl character, CharacterMainControl player)
+        {
+            if (character == null || character == player || !character.isActiveAndEnabled || character.Health == null || character.Health.IsDead) return false;
+            if (PetNestCompanionAgent.IsCompanionCharacter(character)) return false;
+            return character.GetComponent<BestiaryMember>() == null;
+        }
+
         /// <summary>选择器：any、common / night / weather / rare（按家族槽位）、elite（领队本人）、follower（跟着领队的手下）或家族 id。</summary>
         private static bool BestiarySelects(BestiaryMember member, IList<BestiaryFamily> families, string selector)
         {

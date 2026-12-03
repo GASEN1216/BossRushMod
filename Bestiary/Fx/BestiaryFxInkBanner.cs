@@ -71,7 +71,7 @@ namespace BossRush
                 if (root == null) return;
                 GameObject holder = ZombieModeUIHelper.CreateRect("Banner", root.transform, new Vector2(0.5f, AnchorY), new Vector2(900f, FontSize * 2.4f));
                 RectTransform rect = holder.GetComponent<RectTransform>();
-                RectTransform title = BossRushInkSkin.CreateBrushTitle(holder.transform, text, null, FontSize);
+                RectTransform title = BossRushInkSkin.CreateBrushTitle(holder.transform, text, null, FontSize, onScene: true);
                 title.anchoredPosition = Vector2.zero;
                 BestiaryFxInkBanner fx = root.gameObject.AddComponent<BestiaryFxInkBanner>();
                 fx.canvas = root;

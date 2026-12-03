@@ -551,18 +551,18 @@ namespace BossRush
             }
         }
 
-        // 拾取气泡的品质色（审美审查 UC-24）：走 BossRushUIColors 的稀有度 token，色相顺序对齐官方品质（白 / 绿 / 蓝 / 紫 / 橙 / 红 / 金），
+        // 拾取气泡的品质色（审美审查 UC-24）：走 BossRushHudColors 的稀有度 token，色相顺序对齐官方品质（白 / 绿 / 蓝 / 紫 / 橙 / 红 / 金），
         // 不再自带第三套色表（旧表 2 级浅蓝、5 级粉，和背包里的官方品质色、奖励卡的稀有度色三处对不上）。启动时转一次 hex，不在热路径拼。
         private static readonly string[] ZombieModeDropQualityHex =
         {
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityCommon),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityUncommon),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityRare),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityEpic),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityLegendary),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText)
+            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityCommon),
+            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityUncommon),
+            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityRare),
+            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityEpic),
+            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityLegendary),
+            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText),
+            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText),
+            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText)
         };
 
         private string GetZombieModeDropQualityColorHex(int quality)

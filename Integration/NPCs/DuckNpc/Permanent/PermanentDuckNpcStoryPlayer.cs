@@ -34,6 +34,7 @@ namespace BossRush
         private const string RewardKeyPrefix = "duck_story_reward_";
 
         private readonly string _npcId;
+        private bool grantingReward;
         private CancellationTokenSource _cancellation;
 
         internal PermanentDuckNpcStoryPlayer(string npcId)
@@ -207,9 +208,19 @@ namespace BossRush
             TryGrantReward(story, displayName);
         }
 
+        internal void RetrySeenRewards(PermanentDuckNpcData data, string displayName)
+        {
+            if (data == null || data.StoryEvents == null) return;
+            foreach (PermanentDuckNpcStoryEvent story in data.StoryEvents)
+            {
+                if (story != null && story.rewardTypeId > 0 && AffinityManager.HasTriggeredEvent(_npcId, SeenKey(story.level)))
+                    TryGrantReward(story, displayName);
+            }
+        }
+
         private void TryGrantReward(PermanentDuckNpcStoryEvent story, string displayName)
         {
-            if (story.rewardTypeId <= 0)
+            if (grantingReward || story.rewardTypeId <= 0)
             {
                 return;
             }
@@ -219,9 +230,13 @@ namespace BossRush
                 return;
             }
 
+            grantingReward = true;
+            Item reward = null;
+            bool delivered = false;
             try
             {
-                Item reward = ItemAssetsCollection.InstantiateSync(story.rewardTypeId);
+                if (ItemAssetsCollection.GetPrefab(story.rewardTypeId) == null) return;
+                reward = ItemAssetsCollection.InstantiateSync(story.rewardTypeId);
                 if (reward == null)
                 {
                     ModBehaviour.DevLog(LogPrefix + " [WARNING] 剧情奖励实例化失败 typeId=" + story.rewardTypeId);
@@ -236,7 +251,10 @@ namespace BossRush
                 int count = reward.StackCount;
 
                 // 官方 SendToPlayer：先进背包，放不下进仓库或快递缓冲。抛异常时不写已领取键，下次补发。
-                ItemUtilities.SendToPlayer(reward, false, true);
+                CharacterMainControl main = CharacterMainControl.Main;
+                var pack = main != null && main.CharacterItem != null ? main.CharacterItem.Inventory : null;
+                delivered = SkyIslandInventoryTransaction.TryDeliver(reward, pack, remaining => OfficialQuestItems.TryPlace(remaining, false));
+                if (!delivered) return;
                 AffinityManager.MarkRewardClaimed(_npcId, rewardKey);
                 NotificationText.Push(L10n.T(
                     displayName + " 送你：" + itemName + " ×" + count,
@@ -245,6 +263,11 @@ namespace BossRush
             catch (Exception e)
             {
                 ModBehaviour.DevLog(LogPrefix + " [WARNING] 剧情奖励发放失败: " + e.Message);
+            }
+            finally
+            {
+                grantingReward = false;
+                if (!delivered) SkyIslandInventoryTransaction.DestroyUnowned(reward);
             }
         }
     }

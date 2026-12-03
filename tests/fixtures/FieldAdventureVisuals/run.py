@@ -245,6 +245,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     project = output / "UnityProject"
     invocation = Path(tempfile.mkdtemp(prefix="run-", dir=output))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     mod_root, hashes = prepare(project, invocation)
     fingerprint, fingerprint_inputs = probe_fingerprint(hashes, editor)
     force_probes = args.force_mimic_negative_probe or os.environ.get("BOSSRUSH_FULL_PROBES") == "1"

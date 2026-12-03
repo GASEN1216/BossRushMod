@@ -7,6 +7,29 @@ using UnityEngine;
 using Cysharp.Threading.Tasks;
 using Random = UnityEngine.Random;
 
+internal partial class Refill
+{
+    private Refill spawnPreparation { get { return this; } }
+    private readonly Vector3[] points = { new Vector3(51), new Vector3(2), new Vector3(80) };
+    private Vector3[] GetModeEFlattenedSpawnPoints() { return points; }
+    private Vector3 FindSpawnPointAwayFromPlayer(float minDistance) { return points[0]; }
+
+    internal bool CheckDistances(bool farReachable)
+    {
+        SpawnPositionHelper.Walkable = p => p.x == 2 || (farReachable && p.x == 80);
+        bool passed = true;
+        for (int start = 0; start < points.Length; start++)
+        {
+            Random.NextInt = start;
+            Vector3 hit;
+            bool found = TryFindModeFRespawnPosition(out hit);
+            Console.WriteLine("refill far=" + farReachable + " start=" + start + " x=" + hit.x);
+            passed &= found && hit.x == (farReachable ? 80 : 2);
+        }
+        return passed;
+    }
+}
+
 internal static class Program
 {
     private static int checks;
@@ -138,6 +161,40 @@ internal static class Program
     private static void Main()
     {
         CacheAndClassification();CadenceAndAccounting();FactionsAndRandomness();FailureAndLateCallbacks();CancellationAndPosition();
+        var session=new Session();
+        session.Bosses.Add(Preset("dragon",Teams.scav));
+        SpawnPositionHelper.AnchorReady=false;
+        Task waiting=session.Start(Teams.scav,100);
+        Check(session.Core.Requests.Count==0 && session.Runtime.TotalSpawnExpected==1 && session.Runtime.SpawnResolved==0 && !session.Runtime.DragonDescendantSpawned,
+            "unavailable navigation retains the faction's opening slot without reserving a dragon");
+        SpawnPositionHelper.AnchorReady=true;
+        session.Drain(waiting);
+        Check(session.Core.Requests.Count==1 && session.Runtime.SpawnResolved==1 && session.Runtime.DragonDescendantSpawned,
+            "navigation recovery dispatches the original dragon and completes the original slot once");
+        session=new Session();
+        session.Bosses.Add(Preset("ordinary",Teams.scav));
+        SpawnPositionHelper.AnchorReady=false;
+        waiting=session.Start(Teams.scav,100);
+        session.Active=false;
+        session.Drain(waiting);
+        Check(session.Core.Requests.Count==0,"retired session discards delayed placement");
+        session=new Session();
+        session.Bosses.Add(Preset("ordinary",Teams.scav));
+        SpawnPositionHelper.AnchorReady=true;
+        SpawnPositionHelper.Walkable=p=>p.x==180;
+        session.Drain(session.Start(Teams.scav,100,180));
+        Check(session.Core.Requests.First().Position.x==180,"opening avoids disconnected point and chooses reachable map point");
+        Vector3 result;
+        CharacterMainControl.Main.transform.position = Vector3.zero;
+        var refill = new Refill();
+        Check(refill.CheckDistances(true) & refill.CheckDistances(false), "refill keeps 50m across random starts and relaxes only on a near-only map");
+        Random.NextInt = 0;
+        SpawnPositionHelper.Walkable=p=>p.z==4;
+        Check(SpawnPositionHelper.TryFindReachableCombatPoint(null,Vector3.zero,new Vector3[0],out result) && result.z==4,
+            "map without configured points finds only connected ground in a small room");
+        SpawnPositionHelper.Walkable=p=>false;
+        Check(!SpawnPositionHelper.TryFindReachableCombatPoint(null,Vector3.zero,new Vector3[0],out result),
+            "no connected ground leaves the spawn deferred");
         Console.WriteLine("ModeEFEnemySpawnRuntime: "+checks+" assertions PASS");
     }
 }

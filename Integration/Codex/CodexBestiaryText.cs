@@ -187,7 +187,7 @@ namespace BossRush
                 case "warden_slam": return Pick(zh, "脚下起圈就要震地，退出圈外。", "A ring under it means a slam. Step out.");
                 // ---- LastShift ----
                 case "wrench_knee": return Pick(zh, "扳手砸腿会瘸，别让它近身。", "The wrench lames you. Keep it off you.");
-                case "flag_signal": return Pick(zh, "举旗就是在报位，先打举旗的。", "The flag gives you away. Shoot the flagger.");
+                case "flag_signal": return Pick(zh, "举旗叫来的都加速冲来，先打举旗的。", "The flag rallies others at a run. Shoot the flagger.");
                 case "boxcar_ambush": return Pick(zh, "车皮门口别久站，里面可能扑出来。", "Don't linger by boxcars. Something jumps out.");
                 case "lamp_out_blink": return Pick(zh, "灯一灭它就到你身后，靠墙站。", "When the lights die it's behind you. Back to a wall.");
                 case "bottle_toss": return Pick(zh, "酒瓶抛过来，看准了躲开。", "Bottles come in an arc. Watch and dodge.");
@@ -195,12 +195,12 @@ namespace BossRush
                 case "signal_flare": return Pick(zh, "信号弹打到脚边，赶紧换位置。", "A flare at your feet marks you. Relocate.");
                 // ---- Tidegate ----
                 case "conch_toss": return Pick(zh, "海螺砸中会慢，看着弧线挪开。", "Conchs slow you. Watch the arc and move.");
-                case "drag_hook": return Pick(zh, "捞钩带伤会流血，保持距离。", "The hook makes you bleed. Keep distance.");
-                case "surf_pounce": return Pick(zh, "扑浪前会蓄一下，等它扑了再闪。", "It winds up first. Dodge when it leaps.");
-                case "fishlamp_aura": return Pick(zh, "渔灯照着的地方走不快，退出灯光。", "You slow in the lamplight. Step out of it.");
+                case "drag_hook": return Pick(zh, "钩子落脚下会被拽过去，看准预警走开。", "The hook drags you in. Step off the marked spot.");
+                case "surf_pounce": return Pick(zh, "扑浪会把你撞开，等它扑了再闪。", "Its pounce knocks you back. Dodge when it leaps.");
+                case "fishlamp_aura": return Pick(zh, "灯光里会被一把把扯过去，退出灯光。", "The lamplight keeps tugging you in. Step out of it.");
                 case "drown_pool": return Pick(zh, "挨打留一滩积水，别站进去。", "Hit it and water pools. Don't stand in it.");
-                case "pearl_dive": return Pick(zh, "被发现就潜走，悄悄摸近再打。", "It dives off when seen. Creep close first.");
-                case "sluice_call": return Pick(zh, "号令一下手下齐冲，先打发号的。", "On its order the crew charges. Drop it first.");
+                case "pearl_dive": return Pick(zh, "被发现就潜水，再从远处冒头，悄悄摸近。", "Spotted, it dives and surfaces far off. Sneak up.");
+                case "sluice_call": return Pick(zh, "号令一下手下齐冲、脚下冒水，先打它。", "Its order sends the crew in and floods your feet.");
                 // ---- SkyIsland ----
                 case "flock_dive": return Pick(zh, "成群俯冲直线下来，横着跑开。", "The flock dives in lines. Run sideways.");
                 case "stardust_fall": return Pick(zh, "星屑落处会亮，见亮就挪。", "The ground glows where stardust falls. Move.");

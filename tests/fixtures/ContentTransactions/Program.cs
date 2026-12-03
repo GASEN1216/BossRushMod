@@ -56,7 +56,6 @@ partial class Program
         ItemAssetsCollection.MissingPrefabId = ItemAssetsCollection.InstantiateCalls = 0;
         ItemAssetsCollection.BeforeGetPrefab = null;
         PetNestBaseIdleSpawner.DeployNotifications = PetNestCompanionRuntime.Cleanups = 0;
-        PetNestUIPages.DepartCardRequests = 0;
         BackMountainBossMorphService.Reject = BackMountainBossMorphService.Throw = false; BackMountainBossMorphService.Started = 0;
         DailyReportPersistence.Current = new DailyReportData { BountyCompleted = true, BountyKindId = "bounty", BountyDayIndex = 1 };
         DailyReportPersistence.ResetStaticCaches();
@@ -233,6 +232,13 @@ partial class Program
         Check((bool)SavesSystem.Disk["BountyClaimed"] && DiskMoney == 100700, "daily claimed and cash share physical snapshot");
         DailyReportService.TryRedeliverPendingBountyReward();
         Check(EconomyManager.Adds == 1 && !DailyReportStatsCollector.Suppressed, "daily reward is once and stats suppression exits");
+
+        Reset();
+        EconomyManager.AfterAdd = () => { throw new InvalidOperationException("post-credit observer"); };
+        DailyReportService.TryRedeliverPendingBountyReward();
+        DailyReportService.TryRedeliverPendingBountyReward();
+        Check(DailyReportPersistence.Current.BountyRewardClaimed && EconomyManager.Money == 100700
+            && EconomyManager.Adds == 1 && !DailyReportStatsCollector.Suppressed, "daily retry cannot pay twice after a post-credit exception");
 
         Reset(); EconomyManager.Instance = null; DailyReportService.TryRedeliverPendingBountyReward();
         Check(!DailyReportPersistence.Current.BountyRewardClaimed && EconomyManager.Adds == 0, "daily unavailable economy keeps reward unclaimed");
@@ -446,15 +452,17 @@ partial class Program
 
         Reset(); PrepareExpeditionDebt(true, true);
         PetNestExpeditionRecord next;
-        Check(PetNestExpeditionService.TryDepart("original", PetNestTuning.DestinationStormSea,
-            PetNestRiskTier.Desperate, out next, out error) && next.petLineageKey == "test",
+        Check(PetNestExpeditionService.TryDepart("original", PetNestTripTier.Long, out next, out error) && next.petLineageKey == "test",
             "new expedition freezes lineage at departure");
+        // 旧版本写下的「必死」概率不再生效：到点就平安回来
         next.returnTicks = 0; next.deathRate = 1;
         Check(PetNestExpeditionService.TrySettle(next, out error)
-            && PetNestService.TryGetPet("original") == null, "later expedition can kill original cub");
+            && PetNestService.TryGetPet("original") != null, "a trip can never cost the cub its life");
+        Check(PetNestService.TryReleasePet("original", out error), "the same cub can be released afterwards");
         PetNestExpeditionService.TryGrantPendingRewards();
-        Check(ItemUtilities.Delivered.Count == 1 && ItemUtilities.Delivered[0].Lineage == "test",
-            "earlier reward survives original cub death on later expedition");
+        Check(PetNestExpeditionService.Records.TrueForAll(x => x.rewardsGranted)
+            && ItemUtilities.Delivered.Exists(x => x.Lineage == "test"),
+            "earlier reward survives the original cub leaving the nest");
 
         Reset(); PrepareExpeditionDebt(true, false);
         PetNestPersistence.Bundle.Current.nest.pets.Add(new PetNestPetRecord { id = "other", lineageKey = "test" });
@@ -603,7 +611,8 @@ partial class Program
         PetNestBackpackPersistence();
         PetNestBackpackTreeRoundTrip();
         PetNestBackpackOwnedRestoration();
-        PetNestScarTreatmentAndExpeditionSlots();
+        PetNestExpeditionSlotsCap();
+        PetNestBringLostCubsHome();
         PetNestFavoriteAndHatchAll();
         Console.WriteLine("ContentTransactions: " + checks + " assertions passed");
     }
@@ -622,40 +631,75 @@ partial class Program
         Check(PetNestPersistenceAccess.BeginTransaction(out error), "next care action can open after rejected StageCommit");
         PetNestPersistenceAccess.AbortTransaction();
 
-        Reset(); PrepareNest();
-        var pet = new PetNestPetRecord { id = "rough-care", lineageKey = "test",
-            state = (int)PetNestPetState.OnExpedition, lockedByExpeditionId = "rough-trip" };
-        pet.Normalize();
-        var bundle = PetNestPersistence.Bundle.Current;
-        bundle.nest.pets.Add(pet);
-        var trip = new PetNestExpeditionRecord { id = "rough-trip", petId = pet.id, petLineageKey = "test",
-            destinationId = PetNestTuning.DestinationStormSea, riskTier = (int)PetNestRiskTier.Rough,
-            returnTicks = 0, deathRate = .06f, successRate = 0 };
-        trip.Normalize(); bundle.expedition.records.Add(trip);
-        Check(PetNestExpeditionService.TrySettle(trip, out error), "legacy in-flight Rough settles through formal service");
-        var settled = PetNestExpeditionService.Records[0];
-        Check(settled.settled && !settled.outcomeDead && settled.deathRate == 0f
-            && PetNestService.TryGetPet(pet.id) != null,
-            "formal settlement freezes protected Rough probability before marking settled");
-        var reloaded = PetNestCodec.DecodeBundle(BossRushJsonParser.ParseOrNull(
-            PetNestCodec.EncodeBundle(PetNestPersistence.Bundle.Current)));
-        Check(reloaded.expedition.records[0].deathRate == 0f
-            && PetNestExpeditionService.EffectiveDeathRate(reloaded.expedition.records[0]) == 0f,
-            "protected settlement probability survives actual Bundle codec round trip");
+        // 旧版本已经出发、写着死亡概率的记录：到点照样平安回来，收获照发
+        foreach (PetNestTripTier tier in new[] { PetNestTripTier.Short, PetNestTripTier.Medium, PetNestTripTier.Long })
+        {
+            Reset(); PrepareNest();
+            var pet = new PetNestPetRecord { id = "on-the-road", lineageKey = "test", level = 1,
+                state = (int)PetNestPetState.OnExpedition, lockedByExpeditionId = "old-trip" };
+            pet.Normalize();
+            var bundle = PetNestPersistence.Bundle.Current;
+            bundle.nest.pets.Add(pet);
+            var trip = new PetNestExpeditionRecord { id = "old-trip", petId = pet.id, petLineageKey = "test",
+                destinationId = PetNestTuning.DestinationStormSea, riskTier = (int)tier,
+                returnTicks = 0, deathRate = 1f, successRate = 0 };
+            trip.Normalize(); bundle.expedition.records.Add(trip);
+            Check(PetNestExpeditionService.TrySettle(trip, out error), "an old in-flight trip settles through the formal service");
+            var settled = PetNestExpeditionService.Records[0];
+            pet = PetNestService.TryGetPet("on-the-road");
+            Check(settled.settled && !settled.outcomeDead && !settled.outcomeInjured && settled.outcomeCash > 0
+                && pet != null && pet.state == (int)PetNestPetState.InNest && pet.lockedByExpeditionId == null
+                && pet.expeditionCount == 1 && pet.scars.Count == 0,
+                "an old record that promised death or failure still brings the cub and its haul home: " + tier);
+            Check(pet.exp + (pet.level - 1) * PetNestTuning.PetExpPerLevel == PetNestExpeditionService.GetExpeditionExpReward(tier),
+                "the trip pays its own experience: " + tier);
+        }
 
         Reset(); PrepareNest();
-        var historical = new PetNestExpeditionRecord { id = "historical-rough", petId = "gone",
-            petLineageKey = "test", riskTier = (int)PetNestRiskTier.Rough, deathRate = .06f,
+        var historical = new PetNestExpeditionRecord { id = "historical", petId = "gone",
+            petLineageKey = "test", riskTier = (int)PetNestTripTier.Medium, deathRate = .06f,
             settled = true, outcomeDead = true };
         historical.Normalize(); PetNestPersistence.Bundle.Current.expedition.records.Add(historical);
-        Check(PetNestExpeditionService.TrySettle(historical, out error)
-            && PetNestExpeditionService.EffectiveDeathRate(historical) == .06f && PetNestService.PetCount == 0,
-            "formal replay retains historical 6 percent death without recreating deleted pet");
-        reloaded = PetNestCodec.DecodeBundle(BossRushJsonParser.ParseOrNull(
+        Check(PetNestExpeditionService.TrySettle(historical, out error) && PetNestService.PetCount == 0,
+            "replaying an already settled old loss does not recreate the cub by itself");
+        var reloaded = PetNestCodec.DecodeBundle(BossRushJsonParser.ParseOrNull(
             PetNestCodec.EncodeBundle(PetNestPersistence.Bundle.Current)));
-        Check(reloaded.expedition.records[0].outcomeDead
-            && PetNestExpeditionService.EffectiveDeathRate(reloaded.expedition.records[0]) == .06f,
-            "historical outcome and probability survive actual Bundle codec round trip");
+        Check(reloaded.expedition.records[0].outcomeDead, "the old outcome survives the bundle codec round trip");
+    }
+
+    // 2026-12-03：旧版远征里没回来的崽留在 memorials，玩家点一下接回家；名字与颜色原样还给它。
+    static void PetNestBringLostCubsHome()
+    {
+        string error; int returned;
+        Reset(); PrepareNest();
+        Check(PetNestLostCubs.Count == 0 && !PetNestLostCubs.TryBringHome(out returned, out error) && returned == 0
+            && !PetNestPersistenceAccess.IsTransactionActive, "with nobody missing the action does nothing and releases its transaction");
+        var museum = PetNestPersistence.Bundle.Current.museum;
+        museum.memorials.Add(new PetNestMemorialEntry { displayName = "阿花", lineageKey = "test", shiny = true,
+            chromaA = "black", chromaB = "white", careerCount = 7 });
+        museum.memorials.Add(new PetNestMemorialEntry { displayName = "test", lineageKey = "test" });
+        museum.memorials.Add(new PetNestMemorialEntry { displayName = "?", lineageKey = "removed-boss" });
+        SetPrivate(PetNestPersistence.Bundle, "_storeFaulted", true);
+        Check(!PetNestLostCubs.TryBringHome(out returned, out error) && returned == 0 && PetNestService.PetCount == 0
+            && PetNestLostCubs.Count == 2, "a rejected save neither returns nor forgets anyone");
+        SetPrivate(PetNestPersistence.Bundle, "_storeFaulted", false);
+        Check(PetNestLostCubs.TryBringHome(out returned, out error) && returned == 2 && PetNestService.PetCount == 2
+            && PetNestLostCubs.Count == 0 && PetNestPersistenceAccess.Museum.memorials.Count == 1, "every cub with a known bloodline comes home at once; unknown ones keep waiting");
+        PetNestPetRecord named = PetNestService.Pets.Find(x => x.displayName == "阿花");
+        Check(named != null && named.shiny && named.chromaA == "black" && named.chromaB == "white" && named.careerCount == 7
+            && named.level == 1 && named.state == (int)PetNestPetState.InNest, "name, colours and record come back with the cub");
+        Check(PetNestService.Pets.Exists(x => string.IsNullOrEmpty(x.displayName)), "a cub that never had a name of its own stays unnamed");
+        Check(PetNestService.Pets[0].id != PetNestService.Pets[1].id, "returned cubs have their own ids");
+
+        Reset(); PrepareNest();
+        for (int i = 0; i < PetNestTuning.DefaultNestCapacity - 1; i++)
+            PetNestService.Nest.pets.Add(new PetNestPetRecord { id = "fill-" + i, lineageKey = "test", level = 1 });
+        museum = PetNestPersistence.Bundle.Current.museum;
+        for (int i = 0; i < 3; i++) museum.memorials.Add(new PetNestMemorialEntry { displayName = "lost" + i, lineageKey = "test" });
+        Check(PetNestLostCubs.TryBringHome(out returned, out error) && returned == 1 && PetNestLostCubs.Count == 2
+            && PetNestService.PetCount == PetNestTuning.DefaultNestCapacity, "a nearly full nest takes who fits and keeps the rest waiting");
+        Check(!PetNestLostCubs.TryBringHome(out returned, out error) && error == "nest_full" && PetNestLostCubs.Count == 2,
+            "a full nest asks for room first");
     }
 
     static void HomecomingStoreRecovery()
@@ -684,10 +728,9 @@ partial class Program
             Check(!PetNestPersistence.Bundle.IsStoreFaulted && !PetNestPersistence.Bundle.HasPendingWrite
                 && DiskNest().nest.pets[0].exp==4,"same-slot Save and matching readback recover the real pet store and physical save");
             Check(PetNestProgressionService.SettleRunHomecoming("returning"),"recovered real store accepts homecoming without a reset or mock flag change");
-            PetNestService.RestoreDownedPetsOnReturnToBase();
             UnityEngine.Time.frameCount++; PetNestSaveCoordinator.Tick();
             var pet=DiskNest().nest.pets[0];
-            Check(pet.exp==24 && pet.careerCount==1,"real recovery awards a returning downed pet once and preserves prior combat XP");
+            Check(pet.exp==24 && pet.careerCount==1,"real recovery awards a returning pet once and preserves prior combat XP");
             Check(PetNestProgressionService.SettleRunHomecoming(null),"empty later homecoming is a completed no-op");
             Check(PetNestService.TryGetPet("returning").exp==24,"later maintenance cannot duplicate recovered XP");
         }
@@ -707,60 +750,25 @@ partial class Program
             "slot change discards old accepted pending instead of replaying it into the new slot");
     }
 
-    // 2026-10-17：远征同时在途队数上限与遗魂治疗战痕。
-    static void PetNestScarTreatmentAndExpeditionSlots()
+    // 2026-10-17：同时在外的队数上限。
+    static void PetNestExpeditionSlotsCap()
     {
         string error;
         PetNestExpeditionRecord record;
         Reset(); PrepareNest();
         for (int i = 0; i < 3; i++) PetNestService.Nest.pets.Add(new PetNestPetRecord { id = "slot-" + i, lineageKey = "test", level = 1 });
         Check(PetNestExpeditionSlots.GetCap() == PetNestTuning.ExpeditionBaseSlots, "an empty codex starts with the base expedition teams");
-        Check(PetNestExpeditionService.TryDepart("slot-0", PetNestTuning.DestinationStormSea, PetNestRiskTier.Safe, out record, out error)
-            && PetNestExpeditionService.TryDepart("slot-1", PetNestTuning.DestinationAcidRuins, PetNestRiskTier.Rough, out record, out error),
+        Check(PetNestExpeditionService.TryDepart("slot-0", PetNestTripTier.Short, out record, out error)
+            && PetNestExpeditionService.TryDepart("slot-1", PetNestTripTier.Medium, out record, out error),
             "two teams can be out at once");
-        Check(!PetNestExpeditionService.TryDepart("slot-2", PetNestTuning.DestinationFrozenWaste, PetNestRiskTier.Desperate, out record, out error)
+        Check(!PetNestExpeditionService.TryDepart("slot-2", PetNestTripTier.Long, out record, out error)
             && error == "expedition_slots_full" && PetNestExpeditionService.Records.Count == 2
             && PetNestService.TryGetPet("slot-2").state == (int)PetNestPetState.InNest,
             "a third team is refused without locking the cub or adding a record");
         PetNestExpeditionService.Records[0].settled = true;
         Check(PetNestExpeditionSlots.CountActive() == 1
-            && PetNestExpeditionService.TryDepart("slot-2", PetNestTuning.DestinationFrozenWaste, PetNestRiskTier.Safe, out record, out error),
+            && PetNestExpeditionService.TryDepart("slot-2", PetNestTripTier.Short, out record, out error),
             "a settled expedition waiting for its reveal frees its team");
-
-        Reset(); PrepareNest();
-        var pet = new PetNestPetRecord { id = "scarred", lineageKey = "test", level = 1 };
-        pet.Normalize();
-        pet.scars.Add(new PetNestScarRecord { place = "first", statKey = "WalkSpeed", percent = PetNestTuning.ScarModifierFraction });
-        pet.scars.Add(new PetNestScarRecord { place = "second", statKey = "WalkSpeed", percent = PetNestTuning.ScarModifierFraction });
-        PetNestService.Nest.pets.Add(pet);
-        int souls = PetNestService.GetSouls("test");
-        Check(PetNestService.TryHealScar("scarred", out error), "a cub with scars and enough souls can be treated");
-        pet = PetNestService.TryGetPet("scarred");
-        Check(pet.scars.Count == 1 && pet.scars[0].place == "second" && pet.mergedOldScarCount == 1
-            && PetNestService.GetSouls("test") == souls - PetNestTuning.ScarHealSoulCost,
-            "treatment spends lineage souls, heals the oldest scar and keeps it as an old wound");
-        SetPrivate(PetNestPersistence.Bundle, "_storeFaulted", true);
-        Check(!PetNestService.TryHealScar("scarred", out error) && PetNestService.TryGetPet("scarred").scars.Count == 1
-            && PetNestService.GetSouls("test") == souls - PetNestTuning.ScarHealSoulCost,
-            "a rejected save keeps both the scar and the souls");
-
-        Reset(); PrepareNest();
-        pet = new PetNestPetRecord { id = "poor", lineageKey = "test", level = 1 };
-        pet.Normalize();
-        pet.scars.Add(new PetNestScarRecord { place = "only", statKey = "RunSpeed", percent = PetNestTuning.ScarModifierFraction });
-        PetNestService.Nest.pets.Add(pet);
-        PetNestService.Nest.soulLedger[0].souls = PetNestTuning.ScarHealSoulCost - 1;
-        Check(!PetNestService.TryHealScar("poor", out error) && error == "souls_insufficient" && pet.scars.Count == 1,
-            "treatment needs the full soul cost");
-        PetNestService.Nest.soulLedger[0].souls = PetNestTuning.ScarHealSoulCost;
-        pet.state = (int)PetNestPetState.OnExpedition;
-        Check(!PetNestService.TryHealScar("poor", out error) && error == "pet_locked_by_expedition" && pet.scars.Count == 1,
-            "a cub away on an expedition cannot be treated");
-        pet.state = (int)PetNestPetState.InNest;
-        pet.scars.Clear();
-        Check(!PetNestService.TryHealScar("poor", out error) && error == "no_scars"
-            && PetNestService.GetSouls("test") == PetNestTuning.ScarHealSoulCost,
-            "a cub without scars costs nothing");
     }
 
     // 2026-10-17：收藏保护与「全部孵化」。
@@ -777,11 +785,8 @@ partial class Program
         Check(decoded.nest.pets[0].favorite, "favorite survives the bundle codec round trip");
         Check(!PetNestService.TryReleasePet("fav", out error) && error == "pet_favorite" && PetNestService.PetCount == 1,
             "a favorite cub cannot be released");
-        Check(!PetNestExpeditionService.TryDepart("fav", PetNestTuning.DestinationStormSea, PetNestRiskTier.Desperate, out record, out error)
-            && error == "pet_favorite_desperate" && PetNestExpeditionService.Records.Count == 0,
-            "a favorite cub cannot take the only lethal tier");
-        Check(PetNestExpeditionService.TryDepart("fav", PetNestTuning.DestinationStormSea, PetNestRiskTier.Rough, out record, out error),
-            "a favorite cub can still take a non-lethal tier");
+        Check(PetNestExpeditionService.TryDepart("fav", PetNestTripTier.Long, out record, out error),
+            "a favorite cub can take any trip, none of them is dangerous");
 
         Reset(); PrepareNest();
         for (int i = 0; i < PetNestTuning.DefaultNestCapacity - 1; i++)
@@ -945,11 +950,18 @@ partial class Program
             else ItemUtilities.AfterRewardDelivery = () => { throw new InvalidOperationException("after item delivery"); };
             PetNestPersistence.Bundle.Current.expedition.records.Add(pending);
             PetNestExpeditionService.TryGrantPendingRewards();
-            Check(cash ? EconomyManager.Adds == 1 && !PetNestExpeditionService.Records[0].cashGranted
+            if (cash)
+            {
+                PetNestExpeditionService.TryGrantPendingRewards();
+                Check(EconomyManager.Money == 100250 && EconomyManager.Adds == 1,
+                    "expedition settles credited cash only once after a throwing observer");
+            }
+            Check(cash ? PetNestExpeditionService.Records[0].cashGranted
                 : ItemUtilities.Delivered.Count == 1 && PetNestExpeditionService.Records[0].grantedLootUnits == 0,
-                "external delivery can mutate before throwing without advancing cursor: " + cash);
-            Check(!FlushBackpackAfterLeavingBase(out error) && error == "asset_save_not_ready:storage_instance",
-                "unchanged cursor cannot release a possibly delivered asset obligation: " + cash);
+                "record observed cash receipt while retaining uncertain item delivery: " + cash);
+            bool flushed = FlushBackpackAfterLeavingBase(out error);
+            Check(cash ? flushed && DiskMoney == 100250 : !flushed && error == "asset_save_not_ready:storage_instance",
+                "persisted cash receipt releases the obligation; uncertain item delivery retains it: " + cash);
         }
     }
 
@@ -1388,9 +1400,9 @@ partial class Program
                 pairs.Add(string.CompareOrdinal(x, y) < 0 ? x + "/" + y : y + "/" + x);
             }
         Check(pairs.Count == 45, "all forty-five chroma pairs are reachable");
-        Check(Math.Abs(PetNestExpeditionService.GetDurationHours(PetNestRiskTier.Safe) * 60 - 10) < .001
-            && Math.Abs(PetNestExpeditionService.GetDurationHours(PetNestRiskTier.Rough) * 60 - 30) < .001
-            && Math.Abs(PetNestExpeditionService.GetDurationHours(PetNestRiskTier.Desperate) * 60 - 60) < .001,
+        Check(Math.Abs(PetNestExpeditionService.GetDurationHours(PetNestTripTier.Short) * 60 - 10) < .001
+            && Math.Abs(PetNestExpeditionService.GetDurationHours(PetNestTripTier.Medium) * 60 - 30) < .001
+            && Math.Abs(PetNestExpeditionService.GetDurationHours(PetNestTripTier.Long) * 60 - 60) < .001,
             "expedition durations remain 10 / 30 / 60 minutes");
 
         // 2026-09-20 第三轮：远征卡、翻牌卡与纪念碑显示的往往是**已经不在巢里**的崽
@@ -1399,7 +1411,7 @@ partial class Program
         {
             id = "exp_dead", petId = "gone", petDisplayName = "阿花",
             petShiny = true, petChromaA = "black", petChromaB = "white",
-            destinationId = "d", riskTier = (int)PetNestRiskTier.Desperate, outcomeDead = true,
+            destinationId = "d", riskTier = (int)PetNestTripTier.Long, outcomeDead = true,
         };
         dead.Normalize();
         Check(PetNestService.TryGetPet("gone") == null, "fixture models a pet already removed from the nest");
@@ -1475,8 +1487,7 @@ partial class Program
                 PetNestExpeditionRecord record;
                 bool ok = action == 0 ? PetNestService.TryRemovePet(hatch.Pet.id, out error)
                     : action == 1 ? PetNestService.TryReleasePet(hatch.Pet.id, out error)
-                    : PetNestExpeditionService.TryDepart(hatch.Pet.id, PetNestTuning.DestinationStormSea,
-                        PetNestRiskTier.Safe, out record, out error);
+                    : PetNestExpeditionService.TryDepart(hatch.Pet.id, PetNestTripTier.Short, out record, out error);
                 Check(ok == (reject == 0), "seat-removing transaction reports acceptance or rejection");
                 Check(PetNestBaseIdleSpawner.DeployNotifications == notifications + (ok ? 1 : 0)
                     && PetNestCompanionRuntime.Cleanups == cleanups + (ok ? 1 : 0),
@@ -1487,28 +1498,9 @@ partial class Program
             }
         }
 
-        Reset(); PrepareNest();
-        var bundle = PetNestPersistence.Bundle.Current;
         var pet = new PetNestPetRecord { id = "old-cub", lineageKey = "test", displayName = "OldCub",
-            shiny = true, chromaA = "black", chromaB = "white", state = (int)PetNestPetState.OnExpedition,
-            lockedByExpeditionId = "old-trip" };
-        pet.Normalize(); bundle.nest.pets.Add(pet);
-        var oldTrip = new PetNestExpeditionRecord { id = "old-trip", petId = pet.id,
-            petDisplayName = "OldCub", petLineageKey = "test", destinationId = PetNestTuning.DestinationStormSea,
-            riskTier = (int)PetNestRiskTier.Desperate, returnTicks = 0, deathRate = 1, successRate = 0 };
-        oldTrip.Normalize(); bundle.expedition.records.Add(oldTrip);
-        Check(PetNestExpeditionService.TrySettle(oldTrip, out error), "legacy colored expedition settles through production death path");
-        Check(PetNestService.TryGetPet(pet.id) == null, "legacy death removes original cub");
-        var afterDeath = PetNestExpeditionService.Records[0];
-        Check(afterDeath.petShiny && afterDeath.petChromaA == "black" && afterDeath.petChromaB == "white",
-            "legacy expedition freezes known original colors before removal even with existing lineage");
-        var reloaded = PetNestCodec.DecodeBundle(BossRushJsonParser.ParseOrNull(
-            PetNestCodec.EncodeBundle(PetNestPersistence.Bundle.Current)));
-        Check(PetNestExpeditionService.DescribeDecoratedPetName(reloaded.expedition.records[0]).Contains("Shiny")
-            && StripRichText(PetNestExpeditionService.DescribeDecoratedPetName(reloaded.expedition.records[0])).Contains("Black-White"),
-            "legacy death reveal retains shiny and chroma after bundle round trip");
-        Check(reloaded.museum.memorials[0].shiny && reloaded.museum.memorials[0].chromaA == "black",
-            "legacy death memorial agrees with reveal colors");
+            shiny = true, chromaA = "black", chromaB = "white" };
+        pet.Normalize();
         Reset(); PrepareNest();
         var snapshot = PetNestPersistence.Bundle.Current;
         pet.state = (int)PetNestPetState.InNest; pet.lockedByExpeditionId = null;
@@ -1571,25 +1563,28 @@ partial class Program
         Check(!PetNestExpeditionService.CanDepart(null, out error), "missing cub has no departure action");
         pet = new PetNestPetRecord { id = "selectable", lineageKey = "test" }; pet.Normalize();
         PetNestPersistence.Bundle.Current.nest.pets.Add(pet);
-        foreach (PetNestPetState state in new[] { PetNestPetState.InNest, PetNestPetState.Deployed,
-            PetNestPetState.OnExpedition, PetNestPetState.Downed })
+        foreach (PetNestPetState state in new[] { PetNestPetState.InNest, PetNestPetState.Deployed, PetNestPetState.OnExpedition })
         {
             PetNestService.TryGetPet(pet.id).state = (int)state;
-            bool expected = state == PetNestPetState.InNest || state == PetNestPetState.Deployed;
+            bool expected = state != PetNestPetState.OnExpedition;
             Check(PetNestExpeditionService.CanDepart(PetNestService.TryGetPet(pet.id), out error) == expected,
-                "shared departure predicate distinguishes eligible from locked and downed cubs");
-            PetNestUIPages.DepartCardRequests = 0;
-            PetNestUIPages.BuildExpeditionPage(null, pet.id);
-            Check(PetNestUIPages.DepartCardRequests == (expected ? 1 : 0),
-                "production expedition page only appends departure cards for eligible cubs");
-            if (!expected)
-            {
-                PetNestExpeditionRecord blocked;
-                Check(!PetNestExpeditionService.TryDepart(pet.id, PetNestTuning.DestinationStormSea,
-                    PetNestRiskTier.Safe, out blocked, out error) && PetNestExpeditionService.Records.Count == 0,
-                    "execution rejects the same locked or downed cub hidden by the page");
-            }
+                "shared departure predicate only refuses a cub that is already away");
+            if (expected) continue;
+            PetNestExpeditionRecord blocked;
+            Check(!PetNestExpeditionService.TryDepart(pet.id, PetNestTripTier.Short, out blocked, out error)
+                && PetNestExpeditionService.Records.Count == 0, "execution rejects the same cub the page refuses");
         }
+
+        // 旧档里「本局重伤退场」的崽读进来就还原：出战位上的仍在出战，其余回巢
+        Reset();
+        var old = PetNestCodec.CreateDefaultBundle();
+        old.nest.deployedPetId = "seat";
+        old.nest.pets.Add(new PetNestPetRecord { id = "seat", lineageKey = "test", level = 1, state = (int)PetNestPetState.Downed });
+        old.nest.pets.Add(new PetNestPetRecord { id = "home", lineageKey = "test", level = 1, state = (int)PetNestPetState.Downed });
+        SavesSystem.Save(PetNestTuning.BundleStorageKey, PetNestCodec.EncodeBundle(old));
+        Check(PetNestService.TryGetPet("seat").state == (int)PetNestPetState.Deployed
+            && PetNestService.TryGetPet("home").state == (int)PetNestPetState.InNest,
+            "cubs an old save left knocked out are back on their feet");
     }
 
     static void PetNestAchievements()
@@ -1620,7 +1615,7 @@ partial class Program
             Check(PetNestService.TryReleasePet(PetNestService.Pets[0].id, out error), "release through production service leaves museum progress");
         }
         Check(!BossRushAchievementManager.Unlocked.Contains("petnest_shiny") && !BossRushAchievementManager.Unlocked.Contains("petnest_memorial"),
-            "normal hatches cannot unlock shiny or memorial achievements");
+            "normal hatches cannot unlock shiny or trip achievements");
         PetNestMuseumStats.EvaluatePersistedAchievements(); PetNestMuseumStats.EvaluatePersistedAchievements();
         foreach (string id in new[] { "petnest_first_hatch", "petnest_lineage_10", "petnest_lineage_30" })
             Check(BossRushAchievementManager.Grants[id] == 1, id + " grants once after repeated checks and releases");
@@ -1634,21 +1629,20 @@ partial class Program
         Check(BossRushAchievementManager.Grants["petnest_shiny"] == 1, "shiny achievement grants once");
 
         Reset(); PrepareNest(); UnityEngine.Random.value = .99f;
-        Check(PetNestHatchService.TryHatchEgg(Egg(), out result, out error), "memorial test starts with a real hatched pet");
+        Check(PetNestHatchService.TryHatchEgg(Egg(), out result, out error), "trip test starts with a real hatched pet");
         PetNestExpeditionRecord expedition;
         UnityEngine.Time.frameCount++;
-        Check(PetNestExpeditionService.TryDepart(result.Pet.id, PetNestTuning.DestinationStormSea,
-            PetNestRiskTier.Desperate, out expedition, out error), "real desperate expedition starts");
-        Check(!BossRushAchievementManager.Unlocked.Contains("petnest_memorial"), "departure is not a memorial");
+        Check(PetNestExpeditionService.TryDepart(result.Pet.id, PetNestTripTier.Long, out expedition, out error), "real trip starts");
+        Check(!BossRushAchievementManager.Unlocked.Contains("petnest_memorial"), "leaving home is not coming home");
         expedition.returnTicks = 0; UnityEngine.Random.value = 0; UnityEngine.Time.frameCount++;
         SavesSystem.FailPhysical = 1;
         PetNestExpeditionService.TrySettle(expedition, out error);
-        Check(!BossRushAchievementManager.Unlocked.Contains("petnest_memorial"), "memorial candidate never unlocks before physical persistence");
+        Check(!BossRushAchievementManager.Unlocked.Contains("petnest_memorial"), "coming home never unlocks before physical persistence");
         UnityEngine.Time.frameCount++; PetNestSaveCoordinator.Tick();
-        Check(PetNestMuseumStats.MemorialCount == 1 && BossRushAchievementManager.Unlocked.Contains("petnest_memorial"),
-            "persisted expedition death unlocks memorial achievement");
+        Check(PetNestService.TryGetPet(result.Pet.id) != null && BossRushAchievementManager.Unlocked.Contains("petnest_memorial"),
+            "a persisted safe return unlocks the achievement");
         PetNestExpeditionService.TrySettle(PetNestExpeditionService.Records[0], out error);
         PetNestMuseumStats.EvaluatePersistedAchievements();
-        Check(BossRushAchievementManager.Grants["petnest_memorial"] == 1, "repeated settlement cannot grant a second memorial achievement");
+        Check(BossRushAchievementManager.Grants["petnest_memorial"] == 1, "repeated settlement cannot grant it twice");
     }
 }

@@ -22,7 +22,7 @@ namespace BossRush
         {
             GameObject panel = new GameObject("CollectiblesDebugControls", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(parent, false);
-            panel.GetComponent<Image>().color = BossRushUIColors.SurfaceRaised;
+            panel.GetComponent<Image>().color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(panel.GetComponent<Image>(), 10);
             VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
@@ -35,21 +35,21 @@ namespace BossRush
                 L10n.T("必出与倍率只影响这次运行；给物品直接进背包。全登记 / 清空会写存档，只限专用测试档、在基地用。",
                     "Force and multiplier only affect this session; given items go straight to your backpack. Register-all / clear write the save: test save only, at base."),
                 18, 64);
-            Button(panel.transform, L10n.T("下一只箱子必出收集品", "Next crate always has a collectible"), BossRushUIColors.SurfaceRaised, () =>
+            Button(panel.transform, L10n.T("下一只箱子必出收集品", "Next crate always has a collectible"), BossRushHudColors.SurfaceRaised, () =>
             {
                 CollectibleLootRuntime.DevForceNext = true;
                 report(L10n.T("下一只第一次打开的箱子必出一件", "The next first-opened crate will hold one"), false);
             });
-            Button(panel.transform, L10n.T("出现倍率 ×10 / 恢复 ×1", "Chance ×10 / back to ×1"), BossRushUIColors.SurfaceRaised, () =>
+            Button(panel.transform, L10n.T("出现倍率 ×10 / 恢复 ×1", "Chance ×10 / back to ×1"), BossRushHudColors.SurfaceRaised, () =>
             {
                 CollectibleLootRuntime.DevChanceMultiplier = CollectibleLootRuntime.DevChanceMultiplier > 1f ? 1f : 10f;
                 report(L10n.T("出现倍率：×", "Chance multiplier: ×") + CollectibleLootRuntime.DevChanceMultiplier, false);
             });
-            Button(panel.transform, L10n.T("给一件 1–6 档收集品", "Give a tier 1–6 collectible"), BossRushUIColors.SurfaceRaised, () => Give(report, 1, 6));
-            Button(panel.transform, L10n.T("给一件 7 档珍品", "Give a tier 7 treasure"), BossRushUIColors.SurfaceRaised, () => Give(report, 7, 7));
-            Button(panel.transform, L10n.T("给初代鸭王金蛋（8 档）", "Give the First Duck King's Golden Egg (tier 8)"), BossRushUIColors.SurfaceRaised, () => Give(report, 8, 8));
-            Button(panel.transform, L10n.T("收藏册全部登记", "Register the whole album"), BossRushUIColors.SurfaceRaised, () => Confirm(host, report, panel, true));
-            Button(panel.transform, L10n.T("清空收藏册与杰夫引导", "Clear the album and Jeff's quest"), BossRushUIColors.Danger, () => Confirm(host, report, panel, false));
+            Button(panel.transform, L10n.T("给一件 1–6 档收集品", "Give a tier 1–6 collectible"), BossRushHudColors.SurfaceRaised, () => Give(report, 1, 6));
+            Button(panel.transform, L10n.T("给一件 7 档珍品", "Give a tier 7 treasure"), BossRushHudColors.SurfaceRaised, () => Give(report, 7, 7));
+            Button(panel.transform, L10n.T("给初代鸭王金蛋（8 档）", "Give the First Duck King's Golden Egg (tier 8)"), BossRushHudColors.SurfaceRaised, () => Give(report, 8, 8));
+            Button(panel.transform, L10n.T("收藏册全部登记", "Register the whole album"), BossRushHudColors.SurfaceRaised, () => Confirm(host, report, panel, true));
+            Button(panel.transform, L10n.T("清空收藏册与杰夫引导", "Clear the album and Jeff's quest"), BossRushHudColors.Danger, () => Confirm(host, report, panel, false));
         }
 
         private static void Give(Action<string, bool> report, int minQuality, int maxQuality)
@@ -127,7 +127,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(text);
             text.text = value;
             text.fontSize = size;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.raycastTarget = false;
             child.GetComponent<LayoutElement>().preferredHeight = height;
             return text;

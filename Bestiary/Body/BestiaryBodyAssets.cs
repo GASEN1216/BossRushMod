@@ -11,6 +11,7 @@
 // 模板挂在一个停用的 DontDestroyOnLoad 根下（照 CollectibleShowcaseModels）：模板自身 activeSelf 为真，BestiaryBody 复制到受击壳下就显示。
 // 缺文件、格式不对、部件数不对、拿不到官方材质：硬失败（这只巢穴主不刷，记一次警告），不退回官方外形或简化外形（owner 否决着色器降级）。
 // 不在运行时查找：只按约定路径读文件、按下标取子物体。
+// 2026-12-02 招牌件借用：AcquireFile 把 Mod 根下任意一个 .brcm（收集品陈列模型）借成单块模板，同一套租约与销毁（BestiaryProps）。
 // ============================================================================
 
 using System;
@@ -51,13 +52,24 @@ namespace BossRush
         /// <summary>借一具身体的模板：成功时租约 +1（之后必须 Release 一次）；失败抛出带原因的异常，不加租约。</summary>
         internal static GameObject Acquire(string familyId, BestiaryBodyKind kind)
         {
+            return AcquireCore(familyId, kind, null);
+        }
+
+        /// <summary>借 Mod 根下一个 .brcm 文件（相对路径，如收集品陈列模型）做单块模板；租约同 Acquire。</summary>
+        internal static GameObject AcquireFile(string relativePath)
+        {
+            return AcquireCore("file:" + relativePath, BestiaryBodyKind.Bounce, relativePath);
+        }
+
+        private static GameObject AcquireCore(string key, BestiaryBodyKind kind, string file)
+        {
             try
             {
                 GameObject template;
-                if (!templates.TryGetValue(familyId, out template) || template == null)
+                if (!templates.TryGetValue(key, out template) || template == null)
                 {
-                    template = Build(familyId, kind);
-                    templates[familyId] = template;
+                    template = Build(key, kind, file);
+                    templates[key] = template;
                 }
                 references++;
                 LastFailure = null;
@@ -83,13 +95,14 @@ namespace BossRush
             return templateRoot.transform;
         }
 
-        /// <summary>读一只巢穴主的全部部件、拼成模板。半路失败时把这次建的网格、贴图、材质、物体全部销毁再抛出。</summary>
-        private static GameObject Build(string familyId, BestiaryBodyKind kind)
+        /// <summary>读一只巢穴主的全部部件、拼成模板（file 非空时只读这一个文件）。半路失败时把这次建的网格、贴图、材质、物体全部销毁再抛出。</summary>
+        private static GameObject Build(string familyId, BestiaryBodyKind kind, string file)
         {
             string modPath = ModBehaviour.GetModPath();
             if (string.IsNullOrEmpty(modPath)) throw new InvalidOperationException("bestiary_body_mod_path_missing");
             int count = 0;
-            while (count <= MaxParts && File.Exists(PartPath(modPath, familyId, count))) count++;
+            if (file != null) count = File.Exists(Path.Combine(modPath, file)) ? 1 : 0;
+            else while (count <= MaxParts && File.Exists(PartPath(modPath, familyId, count))) count++;
             if (count == 0) throw new InvalidDataException("bestiary_body_files_missing_" + familyId);
             if (!PartCountFits(kind, count)) throw new InvalidDataException("bestiary_body_part_count_" + familyId + "_" + count);
             if (!SystemInfo.SupportsTextureFormat(TextureFormat.DXT1)) throw new NotSupportedException("bestiary_body_dxt1_unsupported");
@@ -104,7 +117,8 @@ namespace BossRush
                 {
                     Mesh mesh;
                     Texture2D texture;
-                    bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(PartPath(modPath, familyId, i)), "Bestiary_" + familyId + "_" + i, out mesh, out texture);
+                    string path = file != null ? Path.Combine(modPath, file) : PartPath(modPath, familyId, i);
+                    bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), "Bestiary_" + familyId + "_" + i, out mesh, out texture);
                     if (mesh != null) created.Add(mesh);
                     if (!ok || mesh == null || texture == null)
                     {

@@ -135,6 +135,7 @@ public class CharacterMainControl : UnityEngine.Object
     public T GetComponent<T>() where T : class { return Component as T; }
     public void PopText(string text) { }
     public void SetMoveInput(Vector3 value) { LastMove = value; }
+    public void SetRunInput(bool run) { }
     public void SetAimPoint(Vector3 value) { }
     public void SetPosition(Vector3 value) { transform.position = value; }
     public Item GetHelmatItem() { return Helmet; }

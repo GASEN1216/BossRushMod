@@ -8,6 +8,8 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="InventoryCases.cs" />
+    <Compile Include="RouteCases.cs" />
+    <Compile Include="../../../Integration/FieldAdventures/FieldAdventureRoute.cs" />
     <Compile Include="InventoryStubs.cs" />
     <Compile Include="../../../Integration/FieldAdventures/Mimic/GreedyMimicRules.cs" />
     <Compile Include="../../../Integration/FieldAdventures/Delivery/OddParcelRules.cs" />

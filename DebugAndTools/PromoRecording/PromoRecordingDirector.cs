@@ -173,10 +173,10 @@ namespace BossRush
         {
             if (overlayText == null) return;
             StringBuilder sb = new StringBuilder();
-            string accent = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.Accent);
-            string muted = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
-            string warn = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText);
-            string danger = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText);
+            string accent = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.Accent);
+            string muted = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary);
+            string warn = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText);
+            string danger = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText);
             if (phase == Phase.Waiting)
             {
                 sb.Append("<color=").Append(accent).Append("><b>").Append(L10n.T("录制模式", "Recording")).Append("</b></color>\n");

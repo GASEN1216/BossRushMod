@@ -23,7 +23,7 @@ namespace BossRush
         /// 起承收：起 0（起跳）、承 0.8（落地，= 走法表 Warn）、收 1.9（尘与墨渍淡尽）。
         /// 颜色：暖灰（尘）、墨（环、墨渍）、宣纸米（土石亮面）；判定半径 R = LeapSlam.Radius（1.8 米）。峰值粒子 13 + 18 = 31，不出灯。
         /// </summary>
-        internal static void GaitLeap(Vector3 at, float radius, bool landing)
+        internal static bool GaitLeap(Vector3 at, float radius, bool landing)
         {
             try
             {
@@ -32,21 +32,23 @@ namespace BossRush
                 Vector3 ground = at + Vector3.up * ArenaTrialsFx.GroundLift;
                 if (!landing)
                 {
-                    BestiaryFxShared.Play(ground, BestiaryFxShared.Puffs(BestiaryFxTex.DustCloud, BestiaryFxShared.WarmGrey, 0.42f, 6, 1.6f, 2.8f, 0.5f, 0.8f, 0.7f, 1.0f));
-                    BestiaryFxShared.Play(ground + Vector3.up * 0.2f, BestiaryFxShared.Chips(Color.Lerp(BestiaryFxShared.WarmGrey, BestiaryFxShared.PaperRice, 0.3f), 6, 2.5f, 4.5f, 1.6f));
-                    BestiaryFxShared.Play(ground, BestiaryFxShared.Ring(BestiaryFxTex.BrushRing, BestiaryFxShared.Ink, 0.3f, 0.35f, 0.9f, 0.6f, false));
+                    bool dust = TryPlayBurst(ground, BestiaryFxShared.Puffs(BestiaryFxTex.DustCloud, BestiaryFxShared.WarmGrey, 0.42f, 6, 1.6f, 2.8f, 0.5f, 0.8f, 0.7f, 1.0f)) != null;
+                    bool chips = TryPlayBurst(ground + Vector3.up * 0.2f, BestiaryFxShared.Chips(Color.Lerp(BestiaryFxShared.WarmGrey, BestiaryFxShared.PaperRice, 0.3f), 6, 2.5f, 4.5f, 1.6f)) != null;
+                    bool ring = TryPlayBurst(ground, BestiaryFxShared.Ring(BestiaryFxTex.BrushRing, BestiaryFxShared.Ink, 0.3f, 0.35f, 0.9f, 0.6f, false)) != null;
                     ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxBrushSweep, at);
-                    return;
+                    return dust && chips && ring;
                 }
-                BestiaryFxShared.Play(ground, BestiaryFxShared.Ring(BestiaryFxTex.BrushRing, BestiaryFxShared.Ink, 0.45f, r * 0.4f, r, 0.7f, false));
-                BestiaryFxShared.Play(ground, BestiaryFxShared.Decal(BestiaryFxTex.InkSplatter, BestiaryFxShared.Ink, 0.35f, r * 0.6f, 1.6f, 0.05f));
-                BestiaryFxShared.Play(ground, BestiaryFxShared.Puffs(BestiaryFxTex.DustCloud, BestiaryFxShared.WarmGrey, 0.45f, 8, 2.2f, 3.6f, 0.55f, 0.9f, 0.8f, 1.2f));
-                BestiaryFxShared.Play(ground + Vector3.up * 0.2f, BestiaryFxShared.Chips(Color.Lerp(BestiaryFxShared.WarmGrey, BestiaryFxShared.PaperRice, 0.3f), 8, 3f, 5.5f, 1.8f));
+                bool landedRing = TryPlayBurst(ground, BestiaryFxShared.Ring(BestiaryFxTex.BrushRing, BestiaryFxShared.Ink, 0.45f, r * 0.4f, r, 0.7f, false)) != null;
+                bool ink = TryPlayBurst(ground, BestiaryFxShared.Decal(BestiaryFxTex.InkSplatter, BestiaryFxShared.Ink, 0.35f, r * 0.6f, 1.6f, 0.05f)) != null;
+                bool landedDust = TryPlayBurst(ground, BestiaryFxShared.Puffs(BestiaryFxTex.DustCloud, BestiaryFxShared.WarmGrey, 0.45f, 8, 2.2f, 3.6f, 0.55f, 0.9f, 0.8f, 1.2f)) != null;
+                bool landedChips = TryPlayBurst(ground + Vector3.up * 0.2f, BestiaryFxShared.Chips(Color.Lerp(BestiaryFxShared.WarmGrey, BestiaryFxShared.PaperRice, 0.3f), 8, 3f, 5.5f, 1.8f)) != null;
                 ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxWarDrum, at);
+                return landedRing && ink && landedDust && landedChips;
             }
             catch (Exception e)
             {
                 Warn("高跳", e);
+                return false;
             }
         }
 
@@ -244,7 +246,7 @@ namespace BossRush
         /// 颜色：泥、暖灰；冒头土浪 2.4 米（同原来的冒头环，不是伤害判定）。
         /// 峰值粒子：犁土共享发射器 土块 16 + 土尘 8，冒头 19，合 43；35 米外不画。
         /// </summary>
-        internal static void GaitBurrow(Vector3 at, Vector3 heading, bool surfacing)
+        internal static void GaitBurrow(Vector3 at, Vector3 heading, bool surfacing, bool ice = false)
         {
             try
             {
@@ -268,10 +270,13 @@ namespace BossRush
                     BestiaryFxShared.Emit(BestiaryFxShared.Slot.BurrowDust, dust, ground, Vector3.zero, BestiaryFxShared.A(soil, 0.36f), 1, float.NaN);
                     return;
                 }
-                BestiaryFxShared.Play(ground, BestiaryFxShared.Puffs(BestiaryFxTex.DustCloud, soil, 0.45f, 10, 2.6f, 4f, 0.55f, 0.9f, 0.9f, 1.3f));
-                BestiaryFxShared.Play(ground + Vector3.up * 0.2f, BestiaryFxShared.Chips(soil, 8, 3f, 5f, 2f));
-                BestiaryFxShared.Play(ground, BestiaryFxShared.Ring(BestiaryFxTex.BrushRing, BestiaryFxShared.Mud, 0.42f, 0.8f, 2.4f, 0.8f, false));
-                ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxWarDrum, at);
+                Color shards = ice ? Glow(BestiaryFxStyle.Frost) : soil;
+                BestiaryFxShared.Play(ground, BestiaryFxShared.Puffs(BestiaryFxTex.DustCloud, shards, 0.45f, 10, 2.6f, 4f, 0.55f, 0.9f, 0.9f, 1.3f));
+                BossRushFxBurst debris = ice ? Flakes(shards, 8, 0.45f) : BestiaryFxShared.Chips(shards, 8, 3f, 5f, 2f);
+                BestiaryFxShared.Play(ground + Vector3.up * 0.2f, debris);
+                BestiaryFxShared.Play(ground, BestiaryFxShared.Ring(BestiaryFxTex.BrushRing, ice ? shards : BestiaryFxShared.Mud,
+                    0.42f, 0.8f, 2.4f, 0.8f, false));
+                ArenaTrialsFx.SoundAt(ice ? BossRushInkSkin.SfxChimeStone : BossRushInkSkin.SfxWarDrum, at);
             }
             catch (Exception e)
             {

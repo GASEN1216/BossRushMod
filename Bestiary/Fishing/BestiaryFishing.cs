@@ -49,6 +49,7 @@ namespace BossRush
         private Cast cast;
         /// <summary>咬钩后正在异步刷的竿，留场后才决定是否扣饵。</summary>
         private Cast resolving;
+        private readonly System.Random redMoonRandom = new System.Random();
 
         // ---- 读数（F3 读回；正式构建也有，几个整数） ----
         internal int Casts, Rewritten, Cancelled, Bites, Spawns, Fizzles, Failures, BaitConsumed;
@@ -72,38 +73,45 @@ namespace BossRush
             // 新落钩：上一竿（不管是不是改写的）都已结束。正在刷的那一竿不动（它的饵在刷完后结算）。
             cast = null;
             Casts++;
-            LevelManager level = LevelManager.Instance;
-            CharacterMainControl player = CharacterMainControl.Main;
-            if (owner == null || action == null || level == null || level.IsBaseLevel || player == null)
+            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+            Scene? activeSubScene = MultiSceneCore.ActiveSubScene;
+            if (owner == null || action == null || bait == null || module == null || !module.OfficialRaidNow()
+                || (activeSubScene.HasValue && action.gameObject.scene.handle != activeSubScene.Value.handle))
             {
                 LastTier = BestiaryFishingTier.Official;
                 return true;
             }
-            bool crownworm = bait != null && bait.TypeID == BestiaryItemIds.CrowncapWorm;
+            bool crownworm = bait.TypeID == BestiaryItemIds.CrowncapWorm;
             Vector3 at = action.transform.position;
             bool farmSpot = crownworm && BestiaryFishingRules.IsFarmSpot(action.gameObject.scene.name, at.x, at.z);
             bool championReady = farmSpot && resolving == null && !champion.Busy
                 && BestiaryFishingRules.ChampionUnlocked(StormSurgeState.AfterFlip, BestiaryMapChampion.CampaignBeaten());
             // 赤月夜第 2 档（P8）：这一刻赤月夜在、本趟群系有赤月夜家族才进；本趟群系取当前出击（Mod 图按身份认的那一条）。
-            BestiaryRaid raid = RaidNow();
+            BestiaryRaid raid = module.Raid;
             bool redMoon = raid != null && BestiaryRedMoon.Active;
             string redMoonFamily = redMoon ? BestiaryRedMoon.FamilyFor(raid.Biome.Id) : null;
-            double roll = UnityEngine.Random.value;
-#if BOSSRUSH_DEV
-            if (DevRedMoonRoll >= 0.0) roll = DevRedMoonRoll;
-#endif
+            double roll = !crownworm && !string.IsNullOrEmpty(redMoonFamily) ? RollRedMoon() : 1.0;
             BestiaryFishingTier tier = BestiaryFishingRules.Decide(crownworm, farmSpot, championReady, redMoon, redMoonFamily, roll);
             LastTier = tier;
             if (!BestiaryFishingRules.SkipsOfficialSpawn(tier)) return true;
             cast = new Cast
             {
                 Action = action, Tier = tier, Bait = bait, Family = redMoonFamily, Scene = action.gameObject.scene,
-                Level = level, Player = player, Slot = SavesSystem.CurrentSlot,
+                Level = LevelManager.Instance, Player = CharacterMainControl.Main, Slot = SavesSystem.CurrentSlot,
                 Bobber = action.targetPoint != null ? action.targetPoint.position : at,
             };
             Rewritten++;
             ModBehaviour.DevLog(LogPrefix + "这一竿改写 tier=" + tier + " bait=" + (bait != null ? bait.TypeID.ToString() : "-") + " spot=" + action.name);
             return false;
+        }
+
+        private double RollRedMoon()
+        {
+#if BOSSRUSH_DEV
+            if (DevRedMoonRoll >= 0.0) return DevRedMoonRoll;
+#endif
+            // 赤月夜掷空时，官方的出鱼仍使用自己的随机序列。
+            return redMoonRandom.NextDouble();
         }
 
         /// <summary>官方 OnUpdateAction 之前（每帧，只在钓鱼动作进行中）：只管改写过的那一竿，其余一次引用比较就返回。</summary>

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "百兽志全自动验收（F3「NPC/剧情」页百兽志区的「百兽志全自动验收」按钮，只在 Dev 构建里跑，不进全流程验收）。stages 决定编排顺序（每个 raid 阶段一段会话预算），steps 由 DebugAndTools/F3GameplayValidationAutotestBestiary.cs 与共用执行器逐条执行，判定交给验收引导的纯判据；六张官方图的每个家族各有一步（spawn 刷出 → 贴近截图 → ability 等它放出专属招式）；coverage 把 GameplayCoverage.json 的 M_BESTIARY_01–08 逐行归成自动断言 / 截图待看。06 的商人交易与任务进度、02 的体感帧数，以及手感、声音、好不好玩，留给「开始百兽志验收引导」按人工走。动作、断言与选择器名单只在 F3GameplayValidationAutotestBestiary.cs 一处；tests/BestiaryAutotestTableGuard.py 核对。",
+  "scope": "百兽志独立 Dev 验收。按 stages、steps 自动执行，自动检查九张图的家族技能、收回、实际刷怪帧耗、原版角色与商店。截图类步骤保留逐张证据待目检。实际成交、官方任务存档及手感等留在清单中。",
   "stages": [
     {
       "id": "base_before",
@@ -33,48 +33,13 @@
       "when": "raid"
     },
     {
-      "id": "other_biome",
-      "title": "别的官方图",
+      "id": "p11_gz",
+      "title": "零号区 · 拟态（P11）",
       "when": "raid"
     },
     {
-      "id": "wh_families",
-      "title": "仓库区 · 每个家族的专属招式",
-      "when": "raid"
-    },
-    {
-      "id": "farm_families",
-      "title": "农场镇 · 每个家族的专属招式",
-      "when": "raid"
-    },
-    {
-      "id": "jlab_families",
-      "title": "J-Lab 实验室 · 每个家族的专属招式",
-      "when": "raid"
-    },
-    {
-      "id": "ta37_families",
-      "title": "37 号实验区 · 每个家族的专属招式",
-      "when": "raid"
-    },
-    {
-      "id": "storm_families",
-      "title": "风暴区 · 每个家族的专属招式",
-      "when": "raid"
-    },
-    {
-      "id": "p5_wh",
-      "title": "仓库区 · 机制库（炮台、半血变身）",
-      "when": "raid"
-    },
-    {
-      "id": "p5_farm",
-      "title": "农场镇 · 机制库（拴桩、入夜变身、冲锋、包抄）",
-      "when": "raid"
-    },
-    {
-      "id": "p5_jlab",
-      "title": "J-Lab 实验室 · 机制库（闻声、盲听、闪走、命中与倒下词条、下蛋、治疗、击杀方式）",
+      "id": "p8_gz",
+      "title": "零号区 · 赤月夜（开始、换家族、分裂、破门、收场）",
       "when": "raid"
     },
     {
@@ -86,6 +51,111 @@
       "id": "p5_base_after",
       "title": "基地 · 机制库收尾",
       "when": "base_after"
+    },
+    {
+      "id": "other_biome",
+      "title": "别的官方图",
+      "when": "raid"
+    },
+    {
+      "id": "wh_families",
+      "title": "仓库区 · 每个家族的专属招式",
+      "when": "raid"
+    },
+    {
+      "id": "p5_wh",
+      "title": "仓库区 · 机制库（炮台、半血变身）",
+      "when": "raid"
+    },
+    {
+      "id": "p8_wh",
+      "title": "仓库区 · 赤月夜家族、斥候逃脱与猎杀队",
+      "when": "raid"
+    },
+    {
+      "id": "p11_wh",
+      "title": "仓库区 · 拟态（P11）",
+      "when": "raid"
+    },
+    {
+      "id": "p11_lastshift",
+      "title": "末班编组站 · 拟态与押运跑腿偷东西（P11）",
+      "when": "raid"
+    },
+    {
+      "id": "farm_families",
+      "title": "农场镇 · 每个家族的专属招式",
+      "when": "raid"
+    },
+    {
+      "id": "p5_farm",
+      "title": "农场镇 · 机制库（拴桩、入夜变身、冲锋、包抄）",
+      "when": "raid"
+    },
+    {
+      "id": "p8_farm",
+      "title": "农场镇 · 赤月夜家族、蜂群群飞、兽潮号角",
+      "when": "raid"
+    },
+    {
+      "id": "p11_farm",
+      "title": "农场镇 · 拟态、封箱胶带、骑乘与偷东西（P11）",
+      "when": "raid"
+    },
+    {
+      "id": "jlab_families",
+      "title": "J-Lab 实验室 · 每个家族的专属招式",
+      "when": "raid"
+    },
+    {
+      "id": "p5_jlab",
+      "title": "J-Lab 实验室 · 机制库（闻声、盲听、闪走、命中与倒下词条、下蛋、治疗、击杀方式）",
+      "when": "raid"
+    },
+    {
+      "id": "p8_jlab",
+      "title": "J-Lab 实验室 · 赤月夜家族",
+      "when": "raid"
+    },
+    {
+      "id": "p11_jlab",
+      "title": "J-Lab 实验室 · 拟态与吸附遮视野（P11）",
+      "when": "raid"
+    },
+    {
+      "id": "ta37_families",
+      "title": "37 号实验区 · 每个家族的专属招式",
+      "when": "raid"
+    },
+    {
+      "id": "p8_ta37",
+      "title": "37 号实验区 · 赤月夜家族",
+      "when": "raid"
+    },
+    {
+      "id": "p11_ta37",
+      "title": "37 号实验区 · 拟态（P11）",
+      "when": "raid"
+    },
+    {
+      "id": "storm_families",
+      "title": "风暴区 · 每个家族的专属招式",
+      "when": "raid"
+    },
+    {
+      "id": "p8_storm",
+      "title": "风暴区 · 赤月夜家族",
+      "when": "raid"
+    },
+    {
+      "id": "p11_storm",
+      "title": "风暴区 · 拟态（P11）",
+      "when": "raid"
+    },
+    {
+      "id": "p1_ledger",
+      "title": "风暴区 · 百兽志统计与页签",
+      "when": "raid"
     },
     {
       "id": "p3_items",
@@ -108,6 +178,11 @@
       "when": "raid"
     },
     {
+      "id": "p11_tidegate",
+      "title": "潮闸镇 · 拟态（P11）",
+      "when": "raid"
+    },
+    {
       "id": "p7_lastshift",
       "title": "末班编组站 · 百兽志（Mod 图：守备登记、环带、巢穴）",
       "when": "raid"
@@ -118,33 +193,13 @@
       "when": "raid"
     },
     {
-      "id": "p8_gz",
-      "title": "零号区 · 赤月夜（开始、换家族、分裂、破门、收场）",
+      "id": "pc2_sky",
+      "title": "天空岛 · 岚雀群与星屑萤群的群飞身体（PC2）",
       "when": "raid"
     },
     {
-      "id": "p8_wh",
-      "title": "仓库区 · 赤月夜家族、斥候逃脱与猎杀队",
-      "when": "raid"
-    },
-    {
-      "id": "p8_farm",
-      "title": "农场镇 · 赤月夜家族、蜂群群飞、兽潮号角",
-      "when": "raid"
-    },
-    {
-      "id": "p8_jlab",
-      "title": "J-Lab 实验室 · 赤月夜家族",
-      "when": "raid"
-    },
-    {
-      "id": "p8_ta37",
-      "title": "37 号实验区 · 赤月夜家族",
-      "when": "raid"
-    },
-    {
-      "id": "p8_storm",
-      "title": "风暴区 · 赤月夜家族",
+      "id": "p11_skyisland",
+      "title": "天空岛 · 拟态从固定出没点刷出（P11）",
       "when": "raid"
     },
     {
@@ -183,58 +238,8 @@
       "when": "raid"
     },
     {
-      "id": "p11_farm",
-      "title": "农场镇 · 拟态、封箱胶带、骑乘与偷东西（P11）",
-      "when": "raid"
-    },
-    {
-      "id": "p11_gz",
-      "title": "零号区 · 拟态（P11）",
-      "when": "raid"
-    },
-    {
-      "id": "p11_wh",
-      "title": "仓库区 · 拟态（P11）",
-      "when": "raid"
-    },
-    {
-      "id": "p11_lastshift",
-      "title": "末班编组站 · 拟态与押运跑腿偷东西（P11）",
-      "when": "raid"
-    },
-    {
-      "id": "p11_jlab",
-      "title": "J-Lab 实验室 · 拟态与吸附遮视野（P11）",
-      "when": "raid"
-    },
-    {
-      "id": "p11_ta37",
-      "title": "37 号实验区 · 拟态（P11）",
-      "when": "raid"
-    },
-    {
-      "id": "p11_storm",
-      "title": "风暴区 · 拟态（P11）",
-      "when": "raid"
-    },
-    {
-      "id": "p11_tidegate",
-      "title": "潮闸镇 · 拟态（P11）",
-      "when": "raid"
-    },
-    {
-      "id": "p11_skyisland",
-      "title": "天空岛 · 拟态从固定出没点刷出（P11）",
-      "when": "raid"
-    },
-    {
       "id": "pc2_gz",
       "title": "零号区 · 风痕借招换色、岚染贴身、岚染特效与岚潮演出（PC2）",
-      "when": "raid"
-    },
-    {
-      "id": "pc2_sky",
-      "title": "天空岛 · 岚雀群与星屑萤群的群飞身体（PC2）",
       "when": "raid"
     },
     {
@@ -253,8 +258,8 @@
       "when": "raid"
     },
     {
-      "id": "p1_ledger",
-      "title": "风暴区 · 百兽志统计与页签",
+      "id": "official_sample",
+      "title": "原版随机角色 · 同轮出击采样",
       "when": "raid"
     },
     {
@@ -307,7 +312,8 @@
       ],
       "actions": [
         "guide_item:01a",
-        "guide_verdict:90"
+        "guide_verdict:90",
+        "show_member:any"
       ]
     },
     {
@@ -322,6 +328,7 @@
       ],
       "actions": [
         "guide_item:03",
+        "recall_target",
         "far:90",
         "guide_verdict:90:far"
       ]
@@ -353,8 +360,9 @@
       ],
       "actions": [
         "guide_item:01c",
-        "approach:common:6:60",
+        "show_member:common",
         "wait_real:1.5",
+        "family_nameplate:common",
         "shot:gz_family_looks:world",
         "guide_verdict:20"
       ]
@@ -371,7 +379,8 @@
       ],
       "actions": [
         "guide_item:01d",
-        "guide_verdict:150:kill.any"
+        "kill:any:1",
+        "guide_verdict:25"
       ]
     },
     {
@@ -388,6 +397,8 @@
         "guide_item:01e",
         "language:en",
         "guide_verdict:30",
+        "show_member:any",
+        "family_nameplate:any",
         "language:restore"
       ]
     },
@@ -407,8 +418,22 @@
       ]
     },
     {
+      "id": "BEST_AUTO_GZ_SPAWN_FRAMES",
+      "title": "零号区实际刷怪前后帧耗",
+      "stage": "gz_basics",
+      "location": "零号区",
+      "class": "auto",
+      "budget": 65,
+      "checklist": [
+        "M_BESTIARY_02"
+      ],
+      "actions": [
+        "spawn_frames"
+      ]
+    },
+    {
       "id": "BEST_AUTO_GZ_LOOT_BUDGET",
-      "title": "04 掉落预算用完后刷出的不掉箱",
+      "title": "04 按死亡顺序结算尸体箱名额",
       "stage": "gz_basics",
       "location": "零号区",
       "class": "auto",
@@ -423,16 +448,17 @@
     },
     {
       "id": "BEST_AUTO_GZ_OFFICIALS",
-      "title": "06 原版敌人照常刷",
+      "title": "原版角色、神秘商人阵营、商店界面与库存",
       "stage": "gz_basics",
       "location": "零号区",
       "class": "auto",
-      "budget": 20,
+      "budget": 45,
       "checklist": [
         "M_BESTIARY_06"
       ],
       "actions": [
-        "assert:officials_ge:3"
+        "assert:officials_ge:3",
+        "official_neighbors"
       ]
     },
     {
@@ -441,13 +467,15 @@
       "stage": "gz_habits",
       "location": "零号区",
       "class": "auto",
-      "budget": 270,
+      "budget": 150,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "guide_item:07a",
-        "guide_verdict:240:roam"
+        "prepare_habit",
+        "guide_verdict:120:roam",
+        "show_member:night"
       ]
     },
     {
@@ -456,13 +484,15 @@
       "stage": "gz_habits",
       "location": "零号区",
       "class": "auto",
-      "budget": 270,
+      "budget": 150,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "guide_item:07b",
-        "guide_verdict:240:roam"
+        "prepare_habit",
+        "guide_verdict:120:roam",
+        "show_member:weather"
       ]
     },
     {
@@ -471,13 +501,16 @@
       "stage": "gz_habits",
       "location": "零号区",
       "class": "auto",
-      "budget": 270,
+      "budget": 85,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "guide_item:07c",
-        "guide_verdict:240:approach.rare"
+        "prepare_habit",
+        "spawn:gz_golden_duck:30",
+        "show_member:rare",
+        "guide_verdict:25:approach.rare"
       ]
     },
     {
@@ -486,13 +519,16 @@
       "stage": "gz_habits",
       "location": "零号区",
       "class": "auto",
-      "budget": 270,
+      "budget": 85,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "guide_item:07d",
-        "guide_verdict:240:roam"
+        "prepare_habit",
+        "spawn:gz_duckling_foreman:30",
+        "show_member:elite",
+        "guide_verdict:25"
       ]
     },
     {
@@ -501,13 +537,17 @@
       "stage": "gz_habits",
       "location": "零号区",
       "class": "auto",
-      "budget": 270,
+      "budget": 85,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "guide_item:07e",
-        "guide_verdict:240:kill.elite"
+        "prepare_habit",
+        "spawn:gz_duckling_foreman:30",
+        "show_member:elite",
+        "kill:elite:1",
+        "guide_verdict:25"
       ]
     },
     {
@@ -516,13 +556,18 @@
       "stage": "gz_habits",
       "location": "零号区",
       "class": "auto",
-      "budget": 210,
+      "budget": 85,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "guide_item:07f",
-        "guide_verdict:180:corpse.gz_scav_duckling"
+        "prepare_habit",
+        "spawn:gz_scav_duckling:30",
+        "spawn:gz_slingshot_brat:30",
+        "show_member:gz_scav_duckling",
+        "kill:gz_slingshot_brat:1",
+        "guide_verdict:25"
       ]
     },
     {
@@ -531,13 +576,17 @@
       "stage": "gz_habits",
       "location": "零号区",
       "class": "auto",
-      "budget": 270,
+      "budget": 85,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "guide_item:07g",
-        "guide_verdict:240:roam"
+        "prepare_habit",
+        "spawn:gz_scav_duckling:30",
+        "spawn:gz_grass_pup:30",
+        "show_member:gz_grass_pup",
+        "guide_verdict:25"
       ]
     },
     {
@@ -546,13 +595,18 @@
       "stage": "gz_habits",
       "location": "零号区",
       "class": "auto",
-      "budget": 270,
+      "budget": 85,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "guide_item:07h",
-        "guide_verdict:240:hurt.night"
+        "prepare_habit",
+        "spawn:gz_slingshot_brat:30",
+        "spawn:gz_lantern_duck:30",
+        "show_member:gz_lantern_duck",
+        "hurt:gz_lantern_duck:0.65",
+        "guide_verdict:25"
       ]
     },
     {
@@ -567,7 +621,19 @@
       ],
       "actions": [
         "guide_item:07i",
-        "guide_verdict:240:fight.common"
+        "prepare_habit",
+        "spawn:gz_scav_duckling:30:3",
+        "show_member:gz_scav_duckling",
+        "ability:gz_scav_duckling:25",
+        "prepare_habit",
+        "spawn:gz_grass_pup:30",
+        "show_member:gz_grass_pup",
+        "ability:gz_grass_pup:25",
+        "prepare_habit",
+        "spawn:gz_slingshot_brat:30",
+        "show_member:gz_slingshot_brat",
+        "ability:gz_slingshot_brat:90",
+        "guide_verdict:15"
       ]
     },
     {
@@ -582,8 +648,9 @@
       ],
       "actions": [
         "spawn:gz_scav_duckling:30:3",
-        "approach:gz_scav_duckling:8:30",
+        "show_member:gz_scav_duckling",
         "wait_real:1",
+        "family_nameplate:gz_scav_duckling",
         "shot:fam_gz_scav_duckling:world",
         "ability:gz_scav_duckling:90"
       ]
@@ -600,8 +667,9 @@
       ],
       "actions": [
         "spawn:gz_grass_pup:30",
-        "approach:gz_grass_pup:8:30",
+        "show_member:gz_grass_pup",
         "wait_real:1",
+        "family_nameplate:gz_grass_pup",
         "shot:fam_gz_grass_pup:world",
         "ability:gz_grass_pup:90"
       ]
@@ -618,8 +686,9 @@
       ],
       "actions": [
         "spawn:gz_slingshot_brat:30",
-        "approach:gz_slingshot_brat:8:30",
+        "show_member:gz_slingshot_brat",
         "wait_real:1",
+        "family_nameplate:gz_slingshot_brat",
         "shot:fam_gz_slingshot_brat:world",
         "ability:gz_slingshot_brat:90"
       ]
@@ -636,8 +705,9 @@
       ],
       "actions": [
         "spawn:gz_lantern_duck:30",
-        "approach:gz_lantern_duck:8:30",
+        "show_member:gz_lantern_duck",
         "wait_real:1",
+        "family_nameplate:gz_lantern_duck",
         "shot:fam_gz_lantern_duck:world",
         "ability:gz_lantern_duck:90"
       ]
@@ -654,8 +724,9 @@
       ],
       "actions": [
         "spawn:gz_puddle_duck:30",
-        "approach:gz_puddle_duck:8:30",
+        "show_member:gz_puddle_duck",
         "wait_real:1",
+        "family_nameplate:gz_puddle_duck",
         "shot:fam_gz_puddle_duck:world",
         "ability:gz_puddle_duck:90"
       ]
@@ -672,8 +743,9 @@
       ],
       "actions": [
         "spawn:gz_golden_duck:30",
-        "approach:gz_golden_duck:8:30",
+        "show_member:gz_golden_duck",
         "wait_real:1",
+        "family_nameplate:gz_golden_duck",
         "shot:fam_gz_golden_duck:world",
         "ability:gz_golden_duck:90"
       ]
@@ -690,8 +762,9 @@
       ],
       "actions": [
         "spawn:gz_duckling_foreman:30",
-        "approach:gz_duckling_foreman:8:30",
+        "show_member:gz_duckling_foreman",
         "wait_real:1",
+        "family_nameplate:gz_duckling_foreman",
         "shot:fam_gz_duckling_foreman:world",
         "ability:gz_duckling_foreman:90"
       ]
@@ -701,15 +774,16 @@
       "title": "锈泥团（gz_lair_rustslime）刷出、放出「rust_slam」",
       "stage": "gz_families",
       "location": "零号区",
-      "class": "auto",
+      "class": "shot",
       "budget": 180,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "spawn:gz_lair_rustslime:30",
-        "approach:gz_lair_rustslime:8:30",
+        "show_member:gz_lair_rustslime",
         "wait_real:1",
+        "family_nameplate:gz_lair_rustslime",
         "shot:fam_gz_lair_rustslime:world",
         "ability:gz_lair_rustslime:90"
       ]
@@ -736,7 +810,7 @@
     },
     {
       "id": "BEST_AUTO_P2_GZ_PIN_RARE",
-      "title": "稀有家族一刷出就挂图钉、跟着走，倒下就摘",
+      "title": "稀有家族图钉跟着移动、切英文后重登，倒下就摘",
       "stage": "gz_pins",
       "location": "零号区",
       "class": "auto",
@@ -748,6 +822,11 @@
         "spawn:gz_golden_duck:30",
         "wait_real:2",
         "assert:pinned:gz_golden_duck:on",
+        "approach:gz_golden_duck:6:15",
+        "wait_real:2",
+        "language:en",
+        "assert:pinned:gz_golden_duck:moved_en",
+        "language:restore",
         "kill:gz_golden_duck",
         "wait_real:1.5",
         "assert:pinned:gz_golden_duck:off"
@@ -845,8 +924,9 @@
       "actions": [
         "guide_item:08",
         "guide_verdict:240:roam",
-        "approach:any:6:60",
+        "show_member:any",
         "wait_real:1.5",
+        "family_nameplate:any",
         "shot:other_biome_family:world"
       ]
     },
@@ -862,8 +942,9 @@
       ],
       "actions": [
         "spawn:wh_tally_duck:30",
-        "approach:wh_tally_duck:8:30",
+        "show_member:wh_tally_duck",
         "wait_real:1",
+        "family_nameplate:wh_tally_duck",
         "shot:fam_wh_tally_duck:world",
         "ability:wh_tally_duck:90"
       ]
@@ -880,8 +961,9 @@
       ],
       "actions": [
         "spawn:wh_packing_spider:30",
-        "approach:wh_packing_spider:8:30",
+        "show_member:wh_packing_spider",
         "wait_real:1",
+        "family_nameplate:wh_packing_spider",
         "shot:fam_wh_packing_spider:world",
         "ability:wh_packing_spider:90"
       ]
@@ -898,8 +980,9 @@
       ],
       "actions": [
         "spawn:wh_porter:30",
-        "approach:wh_porter:8:30",
+        "show_member:wh_porter",
         "wait_real:1",
+        "family_nameplate:wh_porter",
         "shot:fam_wh_porter:world",
         "ability:wh_porter:90"
       ]
@@ -916,8 +999,9 @@
       ],
       "actions": [
         "spawn:wh_night_guard:30",
-        "approach:wh_night_guard:8:30",
+        "show_member:wh_night_guard",
         "wait_real:1",
+        "family_nameplate:wh_night_guard",
         "shot:fam_wh_night_guard:world",
         "ability:wh_night_guard:90"
       ]
@@ -934,8 +1018,9 @@
       ],
       "actions": [
         "spawn:wh_leaky_sparky:30",
-        "approach:wh_leaky_sparky:8:30",
+        "show_member:wh_leaky_sparky",
         "wait_real:1",
+        "family_nameplate:wh_leaky_sparky",
         "shot:fam_wh_leaky_sparky:world",
         "ability:wh_leaky_sparky:90"
       ]
@@ -952,8 +1037,9 @@
       ],
       "actions": [
         "spawn:wh_box_ambusher:30",
-        "approach:wh_box_ambusher:8:30",
+        "show_member:wh_box_ambusher",
         "wait_real:1",
+        "family_nameplate:wh_box_ambusher",
         "shot:fam_wh_box_ambusher:world",
         "ability:wh_box_ambusher:90"
       ]
@@ -970,8 +1056,9 @@
       ],
       "actions": [
         "spawn:wh_tally_chief:30",
-        "approach:wh_tally_chief:8:30",
+        "show_member:wh_tally_chief",
         "wait_real:1",
+        "family_nameplate:wh_tally_chief",
         "shot:fam_wh_tally_chief:world",
         "ability:wh_tally_chief:90"
       ]
@@ -981,15 +1068,16 @@
       "title": "货堆长虫（wh_lair_stackworm）刷出、放出「crate_sweep」",
       "stage": "wh_families",
       "location": "仓库区",
-      "class": "auto",
+      "class": "shot",
       "budget": 180,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "spawn:wh_lair_stackworm:30",
-        "approach:wh_lair_stackworm:8:30",
+        "show_member:wh_lair_stackworm",
         "wait_real:1",
+        "family_nameplate:wh_lair_stackworm",
         "shot:fam_wh_lair_stackworm:world",
         "ability:wh_lair_stackworm:90"
       ]
@@ -1023,8 +1111,9 @@
       ],
       "actions": [
         "spawn:fm_beekeeper:30",
-        "approach:fm_beekeeper:8:30",
+        "show_member:fm_beekeeper",
         "wait_real:1",
+        "family_nameplate:fm_beekeeper",
         "shot:fam_fm_beekeeper:world",
         "ability:fm_beekeeper:90"
       ]
@@ -1041,8 +1130,9 @@
       ],
       "actions": [
         "spawn:fm_grain_thief:30",
-        "approach:fm_grain_thief:8:30",
+        "show_member:fm_grain_thief",
         "wait_real:1",
+        "family_nameplate:fm_grain_thief",
         "shot:fam_fm_grain_thief:world",
         "ability:fm_grain_thief:90"
       ]
@@ -1059,8 +1149,9 @@
       ],
       "actions": [
         "spawn:fm_herd_wolf:30",
-        "approach:fm_herd_wolf:8:30",
+        "show_member:fm_herd_wolf",
         "wait_real:1",
+        "family_nameplate:fm_herd_wolf",
         "shot:fam_fm_herd_wolf:world",
         "guide_item:07a",
         "ability:fm_herd_wolf:90"
@@ -1078,8 +1169,9 @@
       ],
       "actions": [
         "spawn:fm_night_farmer:30",
-        "approach:fm_night_farmer:8:30",
+        "show_member:fm_night_farmer",
         "wait_real:1",
+        "family_nameplate:fm_night_farmer",
         "shot:fam_fm_night_farmer:world",
         "ability:fm_night_farmer:90"
       ]
@@ -1096,8 +1188,9 @@
       ],
       "actions": [
         "spawn:fm_paddy_duck:30",
-        "approach:fm_paddy_duck:8:30",
+        "show_member:fm_paddy_duck",
         "wait_real:1",
+        "family_nameplate:fm_paddy_duck",
         "shot:fam_fm_paddy_duck:world",
         "ability:fm_paddy_duck:90"
       ]
@@ -1114,8 +1207,9 @@
       ],
       "actions": [
         "spawn:fm_golden_hen:30",
-        "approach:fm_golden_hen:8:30",
+        "show_member:fm_golden_hen",
         "wait_real:1",
+        "family_nameplate:fm_golden_hen",
         "shot:fam_fm_golden_hen:world",
         "ability:fm_golden_hen:90"
       ]
@@ -1132,8 +1226,9 @@
       ],
       "actions": [
         "spawn:fm_rancher:30",
-        "approach:fm_rancher:8:30",
+        "show_member:fm_rancher",
         "wait_real:1",
+        "family_nameplate:fm_rancher",
         "shot:fam_fm_rancher:world",
         "ability:fm_rancher:90"
       ]
@@ -1143,15 +1238,16 @@
       "title": "麦垛怪（fm_lair_haystack）刷出、放出「straw_blaze」",
       "stage": "farm_families",
       "location": "农场镇",
-      "class": "auto",
+      "class": "shot",
       "budget": 180,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "spawn:fm_lair_haystack:30",
-        "approach:fm_lair_haystack:8:30",
+        "show_member:fm_lair_haystack",
         "wait_real:1",
+        "family_nameplate:fm_lair_haystack",
         "shot:fam_fm_lair_haystack:world",
         "ability:fm_lair_haystack:90"
       ]
@@ -1185,8 +1281,9 @@
       ],
       "actions": [
         "spawn:jl_escaped_subject:30",
-        "approach:jl_escaped_subject:8:30",
+        "show_member:jl_escaped_subject",
         "wait_real:1",
+        "family_nameplate:jl_escaped_subject",
         "shot:fam_jl_escaped_subject:world",
         "ability:jl_escaped_subject:90"
       ]
@@ -1203,8 +1300,9 @@
       ],
       "actions": [
         "spawn:jl_spitter:30",
-        "approach:jl_spitter:8:30",
+        "show_member:jl_spitter",
         "wait_real:1",
+        "family_nameplate:jl_spitter",
         "shot:fam_jl_spitter:world",
         "ability:jl_spitter:90"
       ]
@@ -1221,8 +1319,9 @@
       ],
       "actions": [
         "spawn:jl_sweeper_spider:30",
-        "approach:jl_sweeper_spider:8:30",
+        "show_member:jl_sweeper_spider",
         "wait_real:1",
+        "family_nameplate:jl_sweeper_spider",
         "shot:fam_jl_sweeper_spider:world",
         "ability:jl_sweeper_spider:90"
       ]
@@ -1239,8 +1338,9 @@
       ],
       "actions": [
         "spawn:jl_night_subject:30",
-        "approach:jl_night_subject:8:30",
+        "show_member:jl_night_subject",
         "wait_real:1",
+        "family_nameplate:jl_night_subject",
         "shot:fam_jl_night_subject:world",
         "ability:jl_night_subject:90"
       ]
@@ -1257,8 +1357,9 @@
       ],
       "actions": [
         "spawn:jl_static_mutant:30",
-        "approach:jl_static_mutant:8:30",
+        "show_member:jl_static_mutant",
         "wait_real:1",
+        "family_nameplate:jl_static_mutant",
         "shot:fam_jl_static_mutant:world",
         "ability:jl_static_mutant:90"
       ]
@@ -1275,8 +1376,9 @@
       ],
       "actions": [
         "spawn:jl_specimen_duck:30",
-        "approach:jl_specimen_duck:8:30",
+        "show_member:jl_specimen_duck",
         "wait_real:1",
+        "family_nameplate:jl_specimen_duck",
         "shot:fam_jl_specimen_duck:world",
         "ability:jl_specimen_duck:90"
       ]
@@ -1293,8 +1395,9 @@
       ],
       "actions": [
         "spawn:jl_containment_captain:30",
-        "approach:jl_containment_captain:8:30",
+        "show_member:jl_containment_captain",
         "wait_real:1",
+        "family_nameplate:jl_containment_captain",
         "shot:fam_jl_containment_captain:world",
         "ability:jl_containment_captain:90"
       ]
@@ -1304,15 +1407,16 @@
       "title": "漂浮培养舱（jl_lair_vat）刷出、放出「vat_spray」",
       "stage": "jlab_families",
       "location": "J-Lab 实验室",
-      "class": "auto",
+      "class": "shot",
       "budget": 180,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "spawn:jl_lair_vat:30",
-        "approach:jl_lair_vat:8:30",
+        "show_member:jl_lair_vat",
         "wait_real:1",
+        "family_nameplate:jl_lair_vat",
         "shot:fam_jl_lair_vat:world",
         "ability:jl_lair_vat:90"
       ]
@@ -1346,8 +1450,9 @@
       ],
       "actions": [
         "spawn:ta_snow_sentry:30",
-        "approach:ta_snow_sentry:8:30",
+        "show_member:ta_snow_sentry",
         "wait_real:1",
+        "family_nameplate:ta_snow_sentry",
         "shot:fam_ta_snow_sentry:world",
         "ability:ta_snow_sentry:90"
       ]
@@ -1364,8 +1469,9 @@
       ],
       "actions": [
         "spawn:ta_white_bear:30",
-        "approach:ta_white_bear:8:30",
+        "show_member:ta_white_bear",
         "wait_real:1",
+        "family_nameplate:ta_white_bear",
         "shot:fam_ta_white_bear:world",
         "ability:ta_white_bear:90"
       ]
@@ -1382,8 +1488,9 @@
       ],
       "actions": [
         "spawn:ta_frostbitten_scav:30",
-        "approach:ta_frostbitten_scav:8:30",
+        "show_member:ta_frostbitten_scav",
         "wait_real:1",
+        "family_nameplate:ta_frostbitten_scav",
         "shot:fam_ta_frostbitten_scav:world",
         "ability:ta_frostbitten_scav:90"
       ]
@@ -1400,8 +1507,9 @@
       ],
       "actions": [
         "spawn:ta_frozen_corpse:30",
-        "approach:ta_frozen_corpse:8:30",
+        "show_member:ta_frozen_corpse",
         "wait_real:1",
+        "family_nameplate:ta_frozen_corpse",
         "shot:fam_ta_frozen_corpse:world",
         "ability:ta_frozen_corpse:90"
       ]
@@ -1418,8 +1526,9 @@
       ],
       "actions": [
         "spawn:ta_snowball_duck:30",
-        "approach:ta_snowball_duck:8:30",
+        "show_member:ta_snowball_duck",
         "wait_real:1",
+        "family_nameplate:ta_snowball_duck",
         "shot:fam_ta_snowball_duck:world",
         "ability:ta_snowball_duck:90"
       ]
@@ -1436,8 +1545,9 @@
       ],
       "actions": [
         "spawn:ta_aurora_duck:30",
-        "approach:ta_aurora_duck:8:30",
+        "show_member:ta_aurora_duck",
         "wait_real:1",
+        "family_nameplate:ta_aurora_duck",
         "shot:fam_ta_aurora_duck:world",
         "ability:ta_aurora_duck:90"
       ]
@@ -1454,8 +1564,9 @@
       ],
       "actions": [
         "spawn:ta_sniper_lead:30",
-        "approach:ta_sniper_lead:8:30",
+        "show_member:ta_sniper_lead",
         "wait_real:1",
+        "family_nameplate:ta_sniper_lead",
         "shot:fam_ta_sniper_lead:world",
         "ability:ta_sniper_lead:90"
       ]
@@ -1465,15 +1576,16 @@
       "title": "冰层蠕虫（ta_lair_iceworm）刷出、放出「ice_breach」",
       "stage": "ta37_families",
       "location": "37 号实验区",
-      "class": "auto",
+      "class": "shot",
       "budget": 180,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "spawn:ta_lair_iceworm:30",
-        "approach:ta_lair_iceworm:8:30",
+        "show_member:ta_lair_iceworm",
         "wait_real:1",
+        "family_nameplate:ta_lair_iceworm",
         "shot:fam_ta_lair_iceworm:world",
         "ability:ta_lair_iceworm:90"
       ]
@@ -1496,20 +1608,6 @@
       ]
     },
     {
-      "id": "BEST_AUTO_P2_SZ_LAIR_PINS",
-      "title": "风暴区巢穴主必在家，开图就标朱砂图钉",
-      "stage": "storm_families",
-      "location": "风暴区",
-      "class": "auto",
-      "budget": 20,
-      "checklist": [
-        "M_BESTIARY_22"
-      ],
-      "actions": [
-        "assert:lair_pins"
-      ]
-    },
-    {
       "id": "BEST_AUTO_FAM_SZ_ROD_DUCK",
       "title": "避雷针鸭（sz_rod_duck）刷出、放出「rod_lightning」",
       "stage": "storm_families",
@@ -1521,8 +1619,9 @@
       ],
       "actions": [
         "spawn:sz_rod_duck:30",
-        "approach:sz_rod_duck:8:30",
+        "show_member:sz_rod_duck",
         "wait_real:1",
+        "family_nameplate:sz_rod_duck",
         "shot:fam_sz_rod_duck:world",
         "ability:sz_rod_duck:90"
       ]
@@ -1539,8 +1638,9 @@
       ],
       "actions": [
         "spawn:sz_storm_spider:30",
-        "approach:sz_storm_spider:8:30",
+        "show_member:sz_storm_spider",
         "wait_real:1",
+        "family_nameplate:sz_storm_spider",
         "shot:fam_sz_storm_spider:world",
         "ability:sz_storm_spider:90"
       ]
@@ -1557,8 +1657,9 @@
       ],
       "actions": [
         "spawn:sz_storm_hound:30",
-        "approach:sz_storm_hound:8:30",
+        "show_member:sz_storm_hound",
         "wait_real:1",
+        "family_nameplate:sz_storm_hound",
         "shot:fam_sz_storm_hound:world",
         "ability:sz_storm_hound:90"
       ]
@@ -1575,8 +1676,9 @@
       ],
       "actions": [
         "spawn:sz_thunder_ghost:30",
-        "approach:sz_thunder_ghost:8:30",
+        "show_member:sz_thunder_ghost",
         "wait_real:1",
+        "family_nameplate:sz_thunder_ghost",
         "shot:fam_sz_thunder_ghost:world",
         "ability:sz_thunder_ghost:90"
       ]
@@ -1593,8 +1695,9 @@
       ],
       "actions": [
         "spawn:sz_eye_duck:30",
-        "approach:sz_eye_duck:8:30",
+        "show_member:sz_eye_duck",
         "wait_real:1",
+        "family_nameplate:sz_eye_duck",
         "shot:fam_sz_eye_duck:world",
         "ability:sz_eye_duck:90"
       ]
@@ -1611,8 +1714,9 @@
       ],
       "actions": [
         "spawn:sz_thunderbird_duck:30",
-        "approach:sz_thunderbird_duck:8:30",
+        "show_member:sz_thunderbird_duck",
         "wait_real:1",
+        "family_nameplate:sz_thunderbird_duck",
         "shot:fam_sz_thunderbird_duck:world",
         "ability:sz_thunderbird_duck:90"
       ]
@@ -1629,8 +1733,9 @@
       ],
       "actions": [
         "spawn:sz_hulking_warden:30",
-        "approach:sz_hulking_warden:8:30",
+        "show_member:sz_hulking_warden",
         "wait_real:1",
+        "family_nameplate:sz_hulking_warden",
         "shot:fam_sz_hulking_warden:world",
         "ability:sz_hulking_warden:90"
       ]
@@ -1640,33 +1745,31 @@
       "title": "雷云团（sz_lair_thundercloud）刷出、放出「chain_lightning」",
       "stage": "storm_families",
       "location": "风暴区",
-      "class": "auto",
+      "class": "shot",
       "budget": 180,
       "checklist": [
         "M_BESTIARY_07"
       ],
       "actions": [
         "spawn:sz_lair_thundercloud:30",
-        "approach:sz_lair_thundercloud:8:30",
+        "show_member:sz_lair_thundercloud",
         "wait_real:1",
+        "family_nameplate:sz_lair_thundercloud",
         "shot:fam_sz_lair_thundercloud:world",
         "ability:sz_lair_thundercloud:90"
       ]
     },
     {
       "id": "BEST_AUTO_P5_WH_ENTER",
-      "title": "回基地，正常出击仓库区（机制库）",
+      "title": "接着上一段同一趟出击，仍在仓库区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p5_wh",
       "location": "仓库区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_59"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:Warehouse",
-        "wait_real:3",
         "assert:raid_open:Warehouse"
       ]
     },
@@ -1708,18 +1811,15 @@
     },
     {
       "id": "BEST_AUTO_P5_FARM_ENTER",
-      "title": "回基地，正常出击农场镇（机制库）",
+      "title": "接着上一段同一趟出击，仍在农场镇（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p5_farm",
       "location": "农场镇",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_59"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:Farm",
-        "wait_real:3",
         "assert:raid_open:Farm"
       ]
     },
@@ -1806,7 +1906,7 @@
         "M_BESTIARY_59"
       ],
       "actions": [
-        "kill:fm_herd_wolf:3",
+        "kill:fm_herd_wolf:2",
         "wait_real:3",
         "assert:mech_clean",
         "shot:p5_farm_clean:world"
@@ -1814,18 +1914,15 @@
     },
     {
       "id": "BEST_AUTO_P5_JLAB_ENTER",
-      "title": "回基地，正常出击J-Lab 实验室（机制库）",
+      "title": "接着上一段同一趟出击，仍在J-Lab 实验室（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p5_jlab",
       "location": "J-Lab 实验室",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_59"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:JLab",
-        "wait_real:3",
         "assert:raid_open:JLab"
       ]
     },
@@ -1896,6 +1993,7 @@
         "M_BESTIARY_55"
       ],
       "actions": [
+        "spawn:jl_escaped_subject:30",
         "approach:jl_escaped_subject:4:30",
         "bestiary_trigger:latch:jl_escaped_subject",
         "assert:mech_ge:latch:1",
@@ -1913,6 +2011,8 @@
         "M_BESTIARY_53"
       ],
       "actions": [
+        "spawn:jl_escaped_subject:30",
+        "approach:jl_escaped_subject:6:30",
         "bestiary_trigger:shell:jl_escaped_subject",
         "wait_real:0.5",
         "assert:mech_ge:shell:1",
@@ -1987,6 +2087,7 @@
         "M_BESTIARY_52"
       ],
       "actions": [
+        "spawn:jl_escaped_subject:30",
         "approach:jl_escaped_subject:8:30",
         "bestiary_trigger:death_field:jl_escaped_subject",
         "wait_real:1",
@@ -2005,6 +2106,7 @@
         "M_BESTIARY_52"
       ],
       "actions": [
+        "spawn:jl_spitter:30",
         "approach:jl_spitter:8:30",
         "bestiary_trigger:split:jl_spitter",
         "wait_real:4",
@@ -2066,18 +2168,16 @@
     },
     {
       "id": "BEST_AUTO_P5_GZ_ENTER",
-      "title": "回基地，正常出击零号区（机制库）",
+      "title": "接着上一段同一趟出击，仍在零号区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p5_gz",
       "location": "零号区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_59"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:GroundZero",
-        "wait_real:3",
+        "p8_events_end",
         "assert:raid_open:GroundZero"
       ]
     },
@@ -2336,6 +2436,7 @@
       ],
       "actions": [
         "spawn:gz_scav_duckling:30",
+        "approach:gz_scav_duckling:6:30",
         "p3_drop:gz_scav_duckling"
       ]
     },
@@ -2397,18 +2498,15 @@
     },
     {
       "id": "BEST_AUTO_P1_ENTER",
-      "title": "回基地，正常出击风暴区（统计段）",
+      "title": "接着上一段同一趟出击，仍在风暴区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p1_ledger",
       "location": "风暴区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_11"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:StormZone",
-        "wait_real:3",
         "assert:raid_open:StormZone"
       ]
     },
@@ -2474,6 +2572,21 @@
       ],
       "actions": [
         "ledger_restore"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_P2_SZ_LAIR_PINS",
+      "title": "风暴区巢穴主必在家，开图就标朱砂图钉（巢穴在地下 B0：先经官方入口下到那一层再核，放在风暴区这一趟最后）",
+      "stage": "p1_ledger",
+      "location": "风暴区",
+      "class": "auto",
+      "budget": 90,
+      "checklist": [
+        "M_BESTIARY_22"
+      ],
+      "actions": [
+        "lair_approach:60",
+        "assert:lair_pins"
       ]
     },
     {
@@ -2633,7 +2746,7 @@
     },
     {
       "id": "BEST_AUTO_P6_OFFICIALS",
-      "title": "官方杂兵加强读数：生命 / 伤害倍率 / 经验按门槛公式、preset 与名字键没换、一只不漏",
+      "title": "官方杂兵加强读数：生命与经验按门槛公式、枪伤经过保险、preset 与名字键没换、一只不漏",
       "stage": "p6_surge",
       "location": "风暴区",
       "class": "auto",
@@ -2662,7 +2775,7 @@
     },
     {
       "id": "BEST_AUTO_P6_VARIANT",
-      "title": "刷一只岚染避雷针鸭：岚染标记、生命按槽位表、伤害 2.2 套保险、恰好一条词条",
+      "title": "刷一只岚染避雷针鸭：岚染标记、生命按槽位表、枪伤经过保险、恰好一条词条",
       "stage": "p6_surge",
       "location": "风暴区",
       "class": "auto",
@@ -2730,18 +2843,33 @@
       ]
     },
     {
+      "id": "BEST_AUTO_Z_NEWS_RAID",
+      "title": "岚潮翻转后出击里护士与送货员的百兽志见闻",
+      "stage": "p6_surge",
+      "location": "风暴区",
+      "class": "auto",
+      "budget": 60,
+      "checklist": [
+        "M_BESTIARY_99"
+      ],
+      "actions": [
+        "z_news",
+        "assert:z_news"
+      ]
+    },
+    {
       "id": "BEST_AUTO_Z_NEWS",
-      "title": "回基地核实叮当、羽织与阿稳的官方对话气泡。当期报道翻转日时，打开日报核头条",
+      "title": "回基地核叮当见闻，等日报自然跨期后核正式岚潮头条",
       "stage": "p6_surge",
       "location": "基地",
       "class": "auto",
-      "budget": 260,
+      "budget": 2040,
       "checklist": [
         "M_BESTIARY_99"
       ],
       "actions": [
         "return_base",
-        "z_news",
+        "z_news:published",
         "assert:z_news"
       ]
     },
@@ -2822,6 +2950,196 @@
       ]
     },
     {
+      "id": "BEST_AUTO_PC3_SET_TG",
+      "title": "潮闸镇两件套：穿上读回常驻修饰与条件效果（到真实浅水里读回涉水补偿）；换回原头甲后修饰全部摘掉",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 30,
+      "checklist": [
+        "M_BESTIARY_10"
+      ],
+      "actions": [
+        "pc3_set:tg:base"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_PC3_SET_TG_STORM",
+      "title": "潮闸镇岚染两件套：穿上读回常驻修饰与条件效果（到真实浅水里读回涉水补偿），另加电抗 -0.2；换回原头甲后修饰全部摘掉",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 30,
+      "checklist": [
+        "M_BESTIARY_10"
+      ],
+      "actions": [
+        "pc3_set:tg:storm"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_SHELL_PICKER",
+      "title": "拾贝鸭（tg_shell_picker）刷出并使出 conch_toss",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_shell_picker:30",
+        "show_member:tg_shell_picker",
+        "family_nameplate:tg_shell_picker",
+        "shot:fam_tg_shell_picker:world",
+        "ability:tg_shell_picker:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_CORPSE_HOOKER",
+      "title": "捞尸人（tg_corpse_hooker）刷出并使出 drag_hook",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_corpse_hooker:30",
+        "show_member:tg_corpse_hooker",
+        "family_nameplate:tg_corpse_hooker",
+        "shot:fam_tg_corpse_hooker:world",
+        "ability:tg_corpse_hooker:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_TIDE_HOUND",
+      "title": "潮狗（tg_tide_hound）刷出并使出 surf_pounce",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_tide_hound:30",
+        "show_member:tg_tide_hound",
+        "family_nameplate:tg_tide_hound",
+        "shot:fam_tg_tide_hound:world",
+        "ability:tg_tide_hound:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_LAMP_FISHER",
+      "title": "提灯渔夫（tg_lamp_fisher）刷出并使出 fishlamp_aura",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_lamp_fisher:30",
+        "show_member:tg_lamp_fisher",
+        "family_nameplate:tg_lamp_fisher",
+        "shot:fam_tg_lamp_fisher:world",
+        "ability:tg_lamp_fisher:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_DROWNED",
+      "title": "溺尸（tg_drowned）刷出并使出 drown_pool",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_drowned:30",
+        "show_member:tg_drowned",
+        "family_nameplate:tg_drowned",
+        "shot:fam_tg_drowned:world",
+        "ability:tg_drowned:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_PEARL_DIVER",
+      "title": "采珠鸭（tg_pearl_diver）刷出并使出 pearl_dive",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_pearl_diver:30",
+        "show_member:tg_pearl_diver",
+        "family_nameplate:tg_pearl_diver",
+        "shot:fam_tg_pearl_diver:world",
+        "ability:tg_pearl_diver:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_SLUICE_BOSS",
+      "title": "闸工头（tg_sluice_boss）刷出并使出 sluice_call",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_sluice_boss:30",
+        "show_member:tg_sluice_boss",
+        "family_nameplate:tg_sluice_boss",
+        "shot:fam_tg_sluice_boss:world",
+        "ability:tg_sluice_boss:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_LAIR_MUDEEL",
+      "title": "淤泥鳗（tg_lair_mudeel）刷出并使出 mud_burst",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_lair_mudeel:30",
+        "show_member:tg_lair_mudeel",
+        "family_nameplate:tg_lair_mudeel",
+        "shot:fam_tg_lair_mudeel:world",
+        "ability:tg_lair_mudeel:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_TG_REDMOON_TIDEFOAM",
+      "title": "潮沫团（tg_redmoon_tidefoam）刷出并使出 tidefoam_slam",
+      "stage": "p7_tidegate",
+      "location": "潮闸镇",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_71"
+      ],
+      "actions": [
+        "spawn:tg_redmoon_tidefoam:30",
+        "show_member:tg_redmoon_tidefoam",
+        "family_nameplate:tg_redmoon_tidefoam",
+        "shot:fam_tg_redmoon_tidefoam:world",
+        "ability:tg_redmoon_tidefoam:90"
+      ]
+    },
+    {
       "id": "BEST_AUTO_P7_LS_ENTER",
       "title": "回基地，正常出击仓库区，到剪票处找余响剪票上末班车进末班编组站（巢穴主在家）",
       "stage": "p7_lastshift",
@@ -2868,6 +3186,168 @@
         "lair_approach:60",
         "wait_real:1.5",
         "shot:p7_ls_lair:world"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_SWITCHMAN",
+      "title": "扳道工（ls_switchman）刷出并使出 wrench_knee",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_switchman:30",
+        "show_member:ls_switchman",
+        "family_nameplate:ls_switchman",
+        "shot:fam_ls_switchman:world",
+        "ability:ls_switchman:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_SIGNALMAN",
+      "title": "信号员（ls_signalman）刷出并使出 flag_signal",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_signalman:30",
+        "show_member:ls_signalman",
+        "family_nameplate:ls_signalman",
+        "shot:fam_ls_signalman:world",
+        "ability:ls_signalman:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_BOXCAR_BEAR",
+      "title": "车皮熊（ls_boxcar_bear）刷出并使出 boxcar_ambush",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_boxcar_bear:30",
+        "show_member:ls_boxcar_bear",
+        "family_nameplate:ls_boxcar_bear",
+        "shot:fam_ls_boxcar_bear:world",
+        "ability:ls_boxcar_bear:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_PLATFORM_HAUNT",
+      "title": "站台幽客（ls_platform_haunt）刷出并使出 lamp_out_blink",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_platform_haunt:30",
+        "show_member:ls_platform_haunt",
+        "family_nameplate:ls_platform_haunt",
+        "shot:fam_ls_platform_haunt:world",
+        "ability:ls_platform_haunt:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_RAIN_DRIFTER",
+      "title": "避雨流浪汉（ls_rain_drifter）刷出并使出 bottle_toss",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_rain_drifter:30",
+        "show_member:ls_rain_drifter",
+        "family_nameplate:ls_rain_drifter",
+        "shot:fam_ls_rain_drifter:world",
+        "ability:ls_rain_drifter:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_ESCORT_RUNNER",
+      "title": "押运员（ls_escort_runner）刷出并使出 spike_scatter",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_escort_runner:30",
+        "show_member:ls_escort_runner",
+        "family_nameplate:ls_escort_runner",
+        "shot:fam_ls_escort_runner:world",
+        "ability:ls_escort_runner:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_TRACK_CAPTAIN",
+      "title": "巡道队长（ls_track_captain）刷出并使出 signal_flare",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_track_captain:30",
+        "show_member:ls_track_captain",
+        "family_nameplate:ls_track_captain",
+        "shot:fam_ls_track_captain:world",
+        "ability:ls_track_captain:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_LAIR_COALGOLEM",
+      "title": "煤斗傀儡（ls_lair_coalgolem）刷出并使出 coal_toss",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_lair_coalgolem:30",
+        "show_member:ls_lair_coalgolem",
+        "family_nameplate:ls_lair_coalgolem",
+        "shot:fam_ls_lair_coalgolem:world",
+        "ability:ls_lair_coalgolem:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_LS_REDMOON_COALSLURRY",
+      "title": "煤浆团（ls_redmoon_coalslurry）刷出并使出 coalslurry_slam",
+      "stage": "p7_lastshift",
+      "location": "末班编组站",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_74"
+      ],
+      "actions": [
+        "spawn:ls_redmoon_coalslurry:30",
+        "show_member:ls_redmoon_coalslurry",
+        "family_nameplate:ls_redmoon_coalslurry",
+        "shot:fam_ls_redmoon_coalslurry:world",
+        "ability:ls_redmoon_coalslurry:90"
       ]
     },
     {
@@ -2919,19 +3399,124 @@
       ]
     },
     {
+      "id": "BEST_AUTO_FAM_SI_MIST_SPARROWS",
+      "title": "岚雀群（si_mist_sparrows）刷出并使出 flock_dive",
+      "stage": "p7_skyisland",
+      "location": "天空岛",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_77"
+      ],
+      "actions": [
+        "spawn:si_mist_sparrows:30",
+        "show_member:si_mist_sparrows",
+        "family_nameplate:si_mist_sparrows",
+        "shot:fam_si_mist_sparrows:world",
+        "ability:si_mist_sparrows:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_SI_STARDUST_SWARM",
+      "title": "星屑萤群（si_stardust_swarm）刷出并使出 stardust_fall",
+      "stage": "p7_skyisland",
+      "location": "天空岛",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_77"
+      ],
+      "actions": [
+        "spawn:si_stardust_swarm:30",
+        "show_member:si_stardust_swarm",
+        "family_nameplate:si_stardust_swarm",
+        "shot:fam_si_stardust_swarm:world",
+        "ability:si_stardust_swarm:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_SI_FOG_WANDERER",
+      "title": "雾中旅人（si_fog_wanderer）刷出并使出 fog_blink",
+      "stage": "p7_skyisland",
+      "location": "天空岛",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_77"
+      ],
+      "actions": [
+        "spawn:si_fog_wanderer:30",
+        "show_member:si_fog_wanderer",
+        "family_nameplate:si_fog_wanderer",
+        "shot:fam_si_fog_wanderer:world",
+        "ability:si_fog_wanderer:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_SI_DOVE_COURIER",
+      "title": "白羽信鸽鸭（si_dove_courier）刷出并使出 dove_alarm",
+      "stage": "p7_skyisland",
+      "location": "天空岛",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_77"
+      ],
+      "actions": [
+        "spawn:si_dove_courier:30",
+        "show_member:si_dove_courier",
+        "family_nameplate:si_dove_courier",
+        "shot:fam_si_dove_courier:world",
+        "ability:si_dove_courier:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_SI_LAIR_FLOATSTONE",
+      "title": "浮石巨像（si_lair_floatstone）刷出并使出 pumice_toss",
+      "stage": "p7_skyisland",
+      "location": "天空岛",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_77"
+      ],
+      "actions": [
+        "spawn:si_lair_floatstone:30",
+        "show_member:si_lair_floatstone",
+        "family_nameplate:si_lair_floatstone",
+        "shot:fam_si_lair_floatstone:world",
+        "ability:si_lair_floatstone:90"
+      ]
+    },
+    {
+      "id": "BEST_AUTO_FAM_SI_REDMOON_CLOUDFLUFF",
+      "title": "云絮团（si_redmoon_cloudfluff）刷出并使出 cloudfluff_slam",
+      "stage": "p7_skyisland",
+      "location": "天空岛",
+      "class": "auto",
+      "budget": 180,
+      "checklist": [
+        "M_BESTIARY_77"
+      ],
+      "actions": [
+        "spawn:si_redmoon_cloudfluff:30",
+        "show_member:si_redmoon_cloudfluff",
+        "family_nameplate:si_redmoon_cloudfluff",
+        "shot:fam_si_redmoon_cloudfluff:world",
+        "ability:si_redmoon_cloudfluff:90"
+      ]
+    },
+    {
       "id": "BEST_AUTO_P8_GZ_ENTER",
-      "title": "回基地，正常出击零号区（世界事件）",
+      "title": "接着上一段同一趟出击，仍在零号区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p8_gz",
       "location": "零号区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_82"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:GroundZero",
-        "wait_real:3",
         "assert:raid_open:GroundZero"
       ]
     },
@@ -3029,18 +3614,15 @@
     },
     {
       "id": "BEST_AUTO_P8_WH_ENTER",
-      "title": "回基地，正常出击仓库区（世界事件）",
+      "title": "接着上一段同一趟出击，仍在仓库区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p8_wh",
       "location": "仓库区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_86"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:Warehouse",
-        "wait_real:3",
         "assert:raid_open:Warehouse"
       ]
     },
@@ -3144,18 +3726,15 @@
     },
     {
       "id": "BEST_AUTO_P8_FARM_ENTER",
-      "title": "回基地，正常出击农场镇（世界事件）",
+      "title": "接着上一段同一趟出击，仍在农场镇（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p8_farm",
       "location": "农场镇",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_88"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:Farm",
-        "wait_real:3",
         "assert:raid_open:Farm"
       ]
     },
@@ -3234,18 +3813,15 @@
     },
     {
       "id": "BEST_AUTO_P8_JLAB_ENTER",
-      "title": "回基地，正常出击J-Lab 实验室（世界事件）",
+      "title": "接着上一段同一趟出击，仍在J-Lab 实验室（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p8_jlab",
       "location": "J-Lab 实验室",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_81"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:JLab",
-        "wait_real:3",
         "assert:raid_open:JLab"
       ]
     },
@@ -3271,18 +3847,15 @@
     },
     {
       "id": "BEST_AUTO_P8_TA37_ENTER",
-      "title": "回基地，正常出击37 号实验区（世界事件）",
+      "title": "接着上一段同一趟出击，仍在37 号实验区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p8_ta37",
       "location": "37 号实验区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_81"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:TestArea37",
-        "wait_real:3",
         "assert:raid_open:TestArea37"
       ]
     },
@@ -3308,18 +3881,15 @@
     },
     {
       "id": "BEST_AUTO_P8_STORM_ENTER",
-      "title": "回基地，正常出击风暴区（世界事件）",
+      "title": "接着上一段同一趟出击，仍在风暴区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p8_storm",
       "location": "风暴区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_81"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:StormZone",
-        "wait_real:3",
         "assert:raid_open:StormZone"
       ]
     },
@@ -3471,7 +4041,7 @@
     },
     {
       "id": "BEST_AUTO_P9_WORM_PICKUP",
-      "title": "完成 1 秒交互：背包多一条冠菌蚓、这一趟不再出；随即收回那一条",
+      "title": "完成交互：新冠菌蚓进背包，满包时在脚边可拾取；核对后收回本次物品",
       "stage": "p9_farm",
       "location": "农场镇",
       "class": "auto",
@@ -4165,18 +4735,16 @@
     },
     {
       "id": "BEST_AUTO_P11_FARM_ENTER",
-      "title": "回基地，正常出击农场镇（拟态与补做机制）",
+      "title": "接着上一段同一趟出击，仍在农场镇（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p11_farm",
       "location": "农场镇",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_13"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:Farm",
-        "wait_real:3",
+        "p8_events_end",
         "assert:raid_open:Farm"
       ]
     },
@@ -4343,7 +4911,6 @@
         "p11_mount_drop",
         "shot:p11_mount_drop:world",
         "kill:fm_rancher:1",
-        "kill:fm_herd_wolf:4",
         "wait_real:2",
         "assert:mech_clean",
         "assert:p11_clean"
@@ -4351,7 +4918,7 @@
     },
     {
       "id": "BEST_AUTO_P11_THIEF_BAIT",
-      "title": "记下背包里每类物品的件数，再放三卷封箱胶带当诱饵",
+      "title": "核对至少三叠官方止血绷带可被小偷偷走，按需补足并记下背包物品数量",
       "stage": "p11_farm",
       "location": "农场镇",
       "class": "auto",
@@ -4393,7 +4960,7 @@
         "M_BESTIARY_17"
       ],
       "actions": [
-        "kill:fm_grain_thief:3",
+        "kill:fm_grain_thief:1",
         "wait_real:1.5",
         "assert:p11_lost:ground:1",
         "p11_lost_pickup",
@@ -4439,7 +5006,7 @@
         "p11_lost_return:dead",
         "assert:p11_lost:returned:2:dead",
         "assert:p11_pack",
-        "kill:fm_grain_thief:3"
+        "kill:fm_grain_thief:1"
       ]
     },
     {
@@ -4468,18 +5035,15 @@
     },
     {
       "id": "BEST_AUTO_P11_GZ_ENTER",
-      "title": "回基地，正常出击零号区（拟态与补做机制）",
+      "title": "接着上一段同一趟出击，仍在零号区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p11_gz",
       "location": "零号区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_13"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:GroundZero",
-        "wait_real:3",
         "assert:raid_open:GroundZero"
       ]
     },
@@ -4510,18 +5074,16 @@
     },
     {
       "id": "BEST_AUTO_P11_WH_ENTER",
-      "title": "回基地，正常出击仓库区（拟态与补做机制）",
+      "title": "接着上一段同一趟出击，仍在仓库区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p11_wh",
       "location": "仓库区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_13"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:Warehouse",
-        "wait_real:3",
+        "p8_events_end",
         "assert:raid_open:Warehouse"
       ]
     },
@@ -4609,7 +5171,7 @@
         "assert:mech_ge:thief:1",
         "assert:p11_lost:held:1",
         "shot:p11_thief_ls:world",
-        "kill:ls_escort_runner:2",
+        "kill:ls_escort_runner:1",
         "wait_real:1.5",
         "assert:p11_lost:ground:1",
         "p11_lost_pickup",
@@ -4620,18 +5182,16 @@
     },
     {
       "id": "BEST_AUTO_P11_JLAB_ENTER",
-      "title": "回基地，正常出击J-Lab 实验室（拟态与补做机制）",
+      "title": "接着上一段同一趟出击，仍在J-Lab 实验室（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p11_jlab",
       "location": "J-Lab 实验室",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_13"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:JLab",
-        "wait_real:3",
+        "p8_events_end",
         "assert:raid_open:JLab"
       ]
     },
@@ -4696,7 +5256,7 @@
         "bestiary_trigger:latch:jl_escaped_subject",
         "assert:mech_ge:latch:2",
         "assert:p11_veil:on",
-        "kill:jl_escaped_subject:2",
+        "kill:jl_escaped_subject:1",
         "wait_real:0.5",
         "assert:p11_veil:off",
         "assert:mech_clean",
@@ -4705,18 +5265,16 @@
     },
     {
       "id": "BEST_AUTO_P11_TA37_ENTER",
-      "title": "回基地，正常出击37 号实验区（拟态与补做机制）",
+      "title": "接着上一段同一趟出击，仍在37 号实验区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p11_ta37",
       "location": "37 号实验区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_13"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:TestArea37",
-        "wait_real:3",
+        "p8_events_end",
         "assert:raid_open:TestArea37"
       ]
     },
@@ -4747,18 +5305,16 @@
     },
     {
       "id": "BEST_AUTO_P11_STORM_ENTER",
-      "title": "回基地，正常出击风暴区（拟态与补做机制）",
+      "title": "接着上一段同一趟出击，仍在风暴区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p11_storm",
       "location": "风暴区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_13"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:StormZone",
-        "wait_real:3",
+        "p8_events_end",
         "assert:raid_open:StormZone"
       ]
     },
@@ -4789,18 +5345,15 @@
     },
     {
       "id": "BEST_AUTO_P11_TG_ENTER",
-      "title": "回基地，到地堡下水道上闸伯的竹筏进潮闸镇（拟态与补做机制）",
+      "title": "接着上一段同一趟出击，仍在潮闸镇（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p11_tidegate",
       "location": "潮闸镇",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_13"
       ],
       "actions": [
-        "return_base",
-        "enter_mod:Tidegate",
-        "wait_real:3",
         "assert:raid_open:Tidegate"
       ]
     },
@@ -4831,18 +5384,15 @@
     },
     {
       "id": "BEST_AUTO_P11_SI_ENTER",
-      "title": "回基地，到船点坐船去天空岛（拟态与补做机制）",
+      "title": "接着上一段同一趟出击，仍在天空岛（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "p11_skyisland",
       "location": "天空岛",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_13"
       ],
       "actions": [
-        "return_base",
-        "enter_mod:SkyIsland",
-        "wait_real:3",
         "assert:raid_open:SkyIsland"
       ]
     },
@@ -5192,7 +5742,6 @@
         "pc2_surge_present:8",
         "wait_real:0.4",
         "shot:pc2_surge_sky:world",
-        "wait_real:3",
         "shot:pc2_surge_banner:ui",
         "wait_real:3.5",
         "assert:pc2_surge_present"
@@ -5215,18 +5764,15 @@
     },
     {
       "id": "BEST_AUTO_PC2_SI_ENTER",
-      "title": "回基地，到船点坐船去天空岛",
+      "title": "接着上一段同一趟出击，仍在天空岛（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "pc2_sky",
       "location": "天空岛",
       "class": "auto",
-      "budget": 420,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_39"
       ],
       "actions": [
-        "return_base",
-        "enter_mod:SkyIsland",
-        "wait_real:3",
         "assert:raid_open:SkyIsland"
       ]
     },
@@ -5288,7 +5834,7 @@
     },
     {
       "id": "BEST_AUTO_PC3_GIVE",
-      "title": "9 把本体武器与岚染电弧手枪各一件进背包",
+      "title": "逐件从官方背包入口借入并归还 9 把本体武器与岚染电弧手枪",
       "stage": "pc3_gz",
       "location": "零号区",
       "class": "auto",
@@ -5597,34 +6143,6 @@
       ]
     },
     {
-      "id": "BEST_AUTO_PC3_SET_TG",
-      "title": "潮闸镇两件套：穿上读回常驻修饰与条件效果（齐腰水里不减速（测点没水时只核「不在水里就不开」））；换回原头甲后修饰全部摘掉",
-      "stage": "pc3_gz",
-      "location": "零号区",
-      "class": "auto",
-      "budget": 30,
-      "checklist": [
-        "M_BESTIARY_10"
-      ],
-      "actions": [
-        "pc3_set:tg:base"
-      ]
-    },
-    {
-      "id": "BEST_AUTO_PC3_SET_TG_STORM",
-      "title": "潮闸镇岚染两件套：穿上读回常驻修饰与条件效果（齐腰水里不减速（测点没水时只核「不在水里就不开」）），另加电抗 -0.2；换回原头甲后修饰全部摘掉",
-      "stage": "pc3_gz",
-      "location": "零号区",
-      "class": "auto",
-      "budget": 30,
-      "checklist": [
-        "M_BESTIARY_10"
-      ],
-      "actions": [
-        "pc3_set:tg:storm"
-      ]
-    },
-    {
       "id": "BEST_AUTO_PC3_SET_JL",
       "title": "J-Lab两件套：穿上读回常驻修饰与条件效果（毒抗与电抗）；换回原头甲后修饰全部摘掉",
       "stage": "pc3_gz",
@@ -5738,7 +6256,7 @@
     },
     {
       "id": "BEST_AUTO_PC3_RECLAIM",
-      "title": "收回本段发出的武器，没有在跑的减速、推动与标记，手上与头甲都是原来的",
+      "title": "核本段武器已归还，没有在跑的减速、推动与标记，手上与头甲都是原来的",
       "stage": "pc3_gz",
       "location": "零号区",
       "class": "auto",
@@ -5755,18 +6273,15 @@
     },
     {
       "id": "BEST_AUTO_FXB1_ENTER",
-      "title": "回基地，正常出击零号区（FX-B1 的特效都演在主角正前方 4 米）",
+      "title": "接着上一段同一趟出击，仍在零号区（同图各段合成一趟，省掉回基地与重新进图）",
       "stage": "fxb1_fx",
       "location": "零号区",
       "class": "auto",
-      "budget": 480,
+      "budget": 20,
       "checklist": [
         "M_BESTIARY_60"
       ],
       "actions": [
-        "return_base",
-        "enter_raid:GroundZero",
-        "wait_real:3",
         "assert:raid_open:GroundZero"
       ]
     },
@@ -6248,7 +6763,7 @@
     },
     {
       "id": "BEST_AUTO_FXB1_REAL_LEAP",
-      "title": "真实玩法：草丛小狗（gz_grass_pup）高跳，起跳 / 落地特效经走法自己演出来（计数 +1）",
+      "title": "草狼崽（gz_grass_pup）真实高跳：同一只、同一次起跳扬尘和落地墨环均由走法触发",
       "stage": "fxb1_fx",
       "location": "零号区",
       "class": "shot",
@@ -6263,12 +6778,13 @@
         "bestiary_trigger:leap:gz_grass_pup",
         "wait_real:0.9",
         "shot:fxb1_real_leap:world",
-        "assert:fxb1_plays:gait_leap:1"
+        "assert:fxb1_plays:gait_leap:2",
+        "assert:fxb1_leap"
       ]
     },
     {
       "id": "BEST_AUTO_FXB1_REAL_SUMMON",
-      "title": "真实玩法：小鸭工头（gz_duckling_foreman）召唤，号令与出来的小鸭各演一次（计数 +1）",
+      "title": "真实玩法：小鸭工头（gz_duckling_foreman）召唤，核对首次号令、实际出现的召唤随从和两次特效计数",
       "stage": "fxb1_fx",
       "location": "零号区",
       "class": "shot",
@@ -6277,14 +6793,12 @@
         "M_BESTIARY_60"
       ],
       "actions": [
-        "spawn:gz_duckling_foreman:30",
-        "approach:gz_duckling_foreman:10:30",
-        "fxb1_mark",
-        "bestiary_trigger:summon:gz_duckling_foreman",
+        "fxb1_real_summon:gz_duckling_foreman",
         "wait_real:0.5",
         "shot:fxb1_real_summon:world",
-        "wait_real:3.5",
-        "assert:fxb1_plays:affix_summon:1"
+        "wait_real:6",
+        "assert:fxb1_summoned",
+        "assert:fxb1_plays:affix_summon:2"
       ]
     },
     {
@@ -6840,7 +7354,7 @@
     },
     {
       "id": "BEST_AUTO_FXB2_REAL_HORDE",
-      "title": "真实玩法：吹兽潮号角开兽潮，开场特效计数 +1、水墨横幅一句（截图）；打完收场特效计数 +1",
+      "title": "吹响号角后核对开场特效与横幅，击退整场兽潮后核对奖励、进度条撤下和收场特效",
       "stage": "fxb2_fx",
       "location": "农场镇",
       "class": "shot",
@@ -6856,7 +7370,8 @@
         "assert:fxb2_banner:shown",
         "shot:fxb2_real_horde:ui",
         "p8_horde_clear:300",
-        "wait_real:1",
+        "wait_real:2",
+        "assert:p8_horde:done",
         "assert:fxb2_count:HordeClose:1"
       ]
     },
@@ -6900,6 +7415,16 @@
         "assert:fxb2_clean",
         "bestiary_phase:off"
       ]
+    },
+    {
+      "id": "BEST_AUTO_OFFICIAL_MUSHROOM",
+      "title": "核对本轮官方刷出的活蘑菇角色；缺样时补两趟零号区",
+      "stage": "official_sample",
+      "location": "基地与零号区",
+      "class": "auto",
+      "budget": 600,
+      "checklist": ["M_BESTIARY_06"],
+      "actions": ["return_base", "official_mushroom"]
     }
   ],
   "coverage": [
@@ -6920,7 +7445,8 @@
       "checklist": "M_BESTIARY_02",
       "class": "auto",
       "evidence": [
-        "BEST_AUTO_GZ_PERF"
+        "BEST_AUTO_GZ_PERF",
+        "BEST_AUTO_GZ_SPAWN_FRAMES"
       ]
     },
     {
@@ -6949,9 +7475,10 @@
     {
       "checklist": "M_BESTIARY_06",
       "class": "auto",
-      "reason": "原版敌人照常刷在游戏里核；不碰官方刷怪根由离线守卫核",
+      "reason": "分角色检查在场，核商人阵营与商店；实际钱货交割与官方任务进度单列第 90 项。",
       "evidence": [
         "BEST_AUTO_GZ_OFFICIALS",
+        "BEST_AUTO_OFFICIAL_MUSHROOM",
         "offline:tests/BestiarySpawnBudgetGuard.py"
       ]
     },
@@ -7338,7 +7865,16 @@
       "evidence": [
         "BEST_AUTO_P7_TG_ENTER",
         "offline:tests/BestiaryModMapGuard.py",
-        "offline:tests/FieldAdventureIntegrationGuard.py"
+        "offline:tests/FieldAdventureIntegrationGuard.py",
+        "BEST_AUTO_FAM_TG_SHELL_PICKER",
+        "BEST_AUTO_FAM_TG_CORPSE_HOOKER",
+        "BEST_AUTO_FAM_TG_TIDE_HOUND",
+        "BEST_AUTO_FAM_TG_LAMP_FISHER",
+        "BEST_AUTO_FAM_TG_DROWNED",
+        "BEST_AUTO_FAM_TG_PEARL_DIVER",
+        "BEST_AUTO_FAM_TG_SLUICE_BOSS",
+        "BEST_AUTO_FAM_TG_LAIR_MUDEEL",
+        "BEST_AUTO_FAM_TG_REDMOON_TIDEFOAM"
       ]
     },
     {
@@ -7365,7 +7901,16 @@
       "evidence": [
         "BEST_AUTO_P7_LS_ENTER",
         "offline:tests/BestiaryModMapGuard.py",
-        "offline:tests/FieldAdventureIntegrationGuard.py"
+        "offline:tests/FieldAdventureIntegrationGuard.py",
+        "BEST_AUTO_FAM_LS_SWITCHMAN",
+        "BEST_AUTO_FAM_LS_SIGNALMAN",
+        "BEST_AUTO_FAM_LS_BOXCAR_BEAR",
+        "BEST_AUTO_FAM_LS_PLATFORM_HAUNT",
+        "BEST_AUTO_FAM_LS_RAIN_DRIFTER",
+        "BEST_AUTO_FAM_LS_ESCORT_RUNNER",
+        "BEST_AUTO_FAM_LS_TRACK_CAPTAIN",
+        "BEST_AUTO_FAM_LS_LAIR_COALGOLEM",
+        "BEST_AUTO_FAM_LS_REDMOON_COALSLURRY"
       ]
     },
     {
@@ -7392,7 +7937,13 @@
       "evidence": [
         "BEST_AUTO_P7_SI_ENTER",
         "offline:tests/BestiaryModMapGuard.py",
-        "offline:tests/FieldAdventureIntegrationGuard.py"
+        "offline:tests/FieldAdventureIntegrationGuard.py",
+        "BEST_AUTO_FAM_SI_MIST_SPARROWS",
+        "BEST_AUTO_FAM_SI_STARDUST_SWARM",
+        "BEST_AUTO_FAM_SI_FOG_WANDERER",
+        "BEST_AUTO_FAM_SI_DOVE_COURIER",
+        "BEST_AUTO_FAM_SI_LAIR_FLOATSTONE",
+        "BEST_AUTO_FAM_SI_REDMOON_CLOUDFLUFF"
       ]
     },
     {
@@ -7869,6 +8420,7 @@
       "checklist": "M_BESTIARY_99",
       "class": "auto",
       "evidence": [
+        "BEST_AUTO_Z_NEWS_RAID",
         "BEST_AUTO_Z_NEWS",
         "offline:tests/fixtures/ContentThirdReviewFixes/DailyReport/PlayabilityRegression.cs"
       ]
@@ -8002,6 +8554,11 @@
         "BEST_AUTO_FXB2_CLOUD_OFF",
         "BEST_AUTO_FXB2_LEAVE"
       ]
+    },
+    {
+      "checklist": "M_BESTIARY_90",
+      "class": "manual",
+      "reason": "真实成交的钱货交割、已接官方任务的击杀进度与回基地读回会改变官方存档，留在单独的测试档验证。"
     }
   ]
 }

@@ -277,7 +277,7 @@ namespace BossRush
                     MapPointSceneResolver.Resolve(EclipseBloomEncounterPlacement.SceneName), ObjectiveKey, null, false);
                 if (marker == null) return;
                 EclipseBloomEncounterPlacement.BindToScene(marker.gameObject, target);
-                marker.Color = BossRushUIColors.WarningText;
+                marker.Color = BossRushHudColors.WarningText;
                 marker.ScaleFactor = 1.35f;
                 marker.IsArea = true;
                 marker.AreaRadius = 22f;

@@ -71,7 +71,7 @@ namespace BossRush
             constellationBand = band.GetComponent<RectTransform>();
             constellationBandLayout = band.GetComponent<LayoutElement>();
 
-            springGlow = CreateGlowImage("SpringGlow", constellationBand, new Vector2(300f, 54f), BossRushInkColors.Gold, 0f);
+            springGlow = CreateGlowImage("SpringGlow", constellationBand, new Vector2(300f, 54f), BossRushUIColors.Accent, 0f);
 
             constellationChips.Clear();
             for (int i = 0; i < WishConstellations.All.Length; i++)
@@ -102,7 +102,7 @@ namespace BossRush
             WishConstellationHover hover = chipObject.AddComponent<WishConstellationHover>();
             hover.Changed = inside => chip.Hover = inside;
 
-            chip.Halo = CreateGlowImage("Halo", chip.Rect, new Vector2(84f, 62f), BossRushInkColors.Gold, 0f);
+            chip.Halo = CreateGlowImage("Halo", chip.Rect, new Vector2(84f, 62f), BossRushUIColors.Accent, 0f);
             chip.Halo.rectTransform.anchoredPosition = new Vector2(0f, 10f);
 
             GameObject glyphObject = ZombieModeUIHelper.CreateRect("Glyph", chip.Rect, new Vector2(0.5f, 0.5f),
@@ -137,7 +137,7 @@ namespace BossRush
             for (int i = 0; i < points.Length; i++)
             {
                 float size = i == 0 ? 15f : 10f;   // 第一个是主星
-                Image star = CreateGlowImage("Star", chip.Glyph, new Vector2(size, size), BossRushInkColors.Paper, 0f);
+                Image star = CreateGlowImage("Star", chip.Glyph, new Vector2(size, size), BossRushUIColors.TextSecondary, 0f);
                 star.rectTransform.anchoredPosition = points[i];
                 chip.Stars.Add(star);
                 chip.StarSizes.Add(size);
@@ -257,7 +257,7 @@ namespace BossRush
             }
             else
             {
-                BossRushInkSkin.SpawnRing(constellationBand, ChipGlyphPosition(chip), 40f, BossRushInkColors.Gold, 0.75f, 2.4f, 0.65f);
+                BossRushInkSkin.SpawnRing(constellationBand, ChipGlyphPosition(chip), 40f, BossRushUIColors.Accent, 0.75f, 2.4f, 0.65f);
                 BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxChimeStone);
                 springFlash = 1f;
             }
@@ -341,7 +341,7 @@ namespace BossRush
         private void ApplyChipVisual(ConstellationChip chip, float time)
         {
             float g = Mathf.Clamp01(chip.Glow);
-            Color tone = Color.Lerp(BossRushInkColors.PaperDim, BossRushInkColors.Gold, g);
+            Color tone = Color.Lerp(BossRushUIColors.TextSecondary, BossRushUIColors.Accent, g);
             for (int i = 0; i < chip.Stars.Count; i++)
             {
                 Image star = chip.Stars[i];
@@ -360,7 +360,7 @@ namespace BossRush
             if (chip.Halo != null) chip.Halo.color = new Color(tone.r, tone.g, tone.b, 0.3f * g);
             if (chip.Label != null)
             {
-                Color label = Color.Lerp(BossRushInkColors.PaperDim, BossRushInkColors.Gold, g);
+                Color label = Color.Lerp(BossRushUIColors.TextSecondary, BossRushUIColors.Accent, g);
                 label.a = Mathf.Lerp(0.85f, 1f, g);
                 chip.Label.color = label;
             }
@@ -385,7 +385,7 @@ namespace BossRush
             }
             if (chosen == null)
             {
-                BossRushInkSkin.SpawnRing(constellationBand, spring, 56f, BossRushInkColors.Gold, 0.55f, 2.8f, 0.7f);
+                BossRushInkSkin.SpawnRing(constellationBand, spring, 56f, BossRushUIColors.Accent, 0.55f, 2.8f, 0.7f);
                 springFlash = 1f;
                 return;
             }
@@ -398,7 +398,7 @@ namespace BossRush
             for (int k = TrailCount - 1; k >= 0; k--)
             {
                 float size = 24f * (1f - k * 0.1f);
-                Color tint = k == 0 ? new Color(1f, 0.9f, 0.62f, 1f) : BossRushInkColors.Gold;
+                Color tint = k == 0 ? BossRushUIColors.WarningText : BossRushUIColors.Accent;
                 parts[k] = CreateGlowImage("Trail" + k, host, new Vector2(size, size), tint, 0f);
             }
 
@@ -425,7 +425,7 @@ namespace BossRush
             {
                 if (constellationBand != null)
                 {
-                    BossRushInkSkin.SpawnRing(constellationBand, spring, 48f, BossRushInkColors.Gold, 0.8f, 3f, 0.75f);
+                    BossRushInkSkin.SpawnRing(constellationBand, spring, 48f, BossRushUIColors.Accent, 0.8f, 3f, 0.75f);
                     BossRushInkSkin.SpawnRing(constellationBand, spring, 30f, BossRushInkColors.Ember, 0.5f, 2f, 0.5f);
                 }
                 springFlash = 1f;
@@ -467,13 +467,13 @@ namespace BossRush
             if (starRiverLabel != null)
             {
                 starRiverLabel.text = enable ? L10n.T("星灯 亮", "Lanterns on") : L10n.T("星灯 熄", "Lanterns off");
-                starRiverLabel.color = enable ? BossRushInkColors.Gold : BossRushInkColors.PaperDim;
+                starRiverLabel.color = enable ? BossRushUIColors.Accent : BossRushUIColors.TextSecondary;
             }
             if (starRiverDot != null)
             {
                 starRiverDot.color = enable
                     ? BossRushInkColors.Ember
-                    : new Color(BossRushInkColors.PaperDim.r, BossRushInkColors.PaperDim.g, BossRushInkColors.PaperDim.b, 0.35f);
+                    : new Color(BossRushUIColors.TextSecondary.r, BossRushUIColors.TextSecondary.g, BossRushUIColors.TextSecondary.b, 0.35f);
             }
         }
     }

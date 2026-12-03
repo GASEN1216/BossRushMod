@@ -109,8 +109,12 @@ def main() -> int:
         require(inventory_bridge, "module.RollbackZombieModeInventoryTransfer()", "host rollback compatibility method must forward to runtime module")
 
         require(rewards, "ReforgeDataPersistence.SyncCurrentReforgeState(item);", "ZombieMode insurance/storage handoff must sync reforge state")
-        require(rewards, "ItemUtilities.SendToPlayerCharacterInventory(item, false)", "ZombieMode rewards must use Duckov inventory helper first")
-        require(rewards, "item.Drop(dropPosition, true", "ZombieMode reward fallback must use Duckov item.Drop")
+        delivery = extract_method(clean_source(rewards), "TryDeliverZombieModeItemToPlayerOrDrop") or ""
+        require(delivery, "SkyIslandInventoryTransaction.TryDeliver(item, pack, remaining =>", "工事补给必须核对实际合堆数量")
+        require(delivery, "pack.AddItem(remaining);", "余量先尝试直接入包")
+        require(delivery, "if (remaining.InInventory == pack) return true;", "通知异常后按归属确认已经入包")
+        require(delivery, "remaining.Drop(dropPosition, true", "未入包的余量按局内坐标落地")
+        forbid(delivery, "SendToPlayerCharacterInventory", "事务回调不得再次合堆")
 
         require(marker, "public readonly System.Collections.Generic.List<BossRushStatModifierRecord> RuntimeModifierRecords", "ZombieMode enemies must track runtime stat modifiers")
         require(pollution, "RuntimeStatModifierTracker.TryAdd", "ZombieMode pollution/enemy buffs must use shared runtime modifier tracker")

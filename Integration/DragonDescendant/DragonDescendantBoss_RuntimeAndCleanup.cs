@@ -494,7 +494,7 @@ namespace BossRush
                     {
                         FX.PopText.Pop("+" + amount.ToString("F0"),
                             dragonDescendantInstance.transform.position + Vector3.up * 2.5f,
-                            BossRushUIColors.SuccessText, 1.2f, null);
+                            BossRushHudColors.SuccessText, 1.2f, null);
                     }
                 }
                 catch { }

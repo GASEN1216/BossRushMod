@@ -564,7 +564,7 @@ namespace BossRush
             GameObject hintObj = ZombieModeUIHelper.CreateRect("SkipHint", parent,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-48f, 36f), new Vector2(420f, 28f), new Vector2(1f, 0f));
             TMPro.TextMeshProUGUI hint = ZombieModeUIHelper.CreateTMPText(hintObj,
-                L10n.T("按 Esc 跳过", "Press Esc to skip"), 16f, TMPro.TextAlignmentOptions.BottomRight, BossRushUIColors.TextSecondary);
+                L10n.T("按 Esc 跳过", "Press Esc to skip"), 16f, TMPro.TextAlignmentOptions.BottomRight, BossRushHudColors.TextSecondary);
             hint.enableAutoSizing = false;
             hint.enableWordWrapping = false;
             hint.margin = Vector4.zero;

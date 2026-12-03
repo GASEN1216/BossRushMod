@@ -108,7 +108,7 @@ namespace BossRush
             if (f3DebugCheatStatusText != null)
             {
                 f3DebugCheatStatusText.text = message;
-                f3DebugCheatStatusText.color = isError ? BossRushUIColors.DangerText : BossRushUIColors.SuccessText;
+                f3DebugCheatStatusText.color = isError ? BossRushHudColors.DangerText : BossRushHudColors.SuccessText;
             }
 
             if (!string.IsNullOrEmpty(message))

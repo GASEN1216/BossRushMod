@@ -57,7 +57,7 @@ namespace BossRush
             f = Family(d, "gz_scav_duckling", "GroundZero", BestiarySlot.Common, BestiaryWhen.Any, "scav", 5, "拾荒雏鸭", "Scavenger Duckling",
                 0.6f, 0.7f, 1.1f, 0.9f, 1f, 0.82f,
                 "EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74", "EnemyPreset_Scav_Melee");
-            Piece(f, "Helmat", 59); Piece(f, "Armor", 0); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Skittish | BestiaryTrait.Scavenger;
+            Piece(f, "Helmat", 59); Piece(f, "Armor", 0); Piece(f, "FaceMask", 0); Piece(f, "Backpack", 37); f.Traits = BestiaryTrait.Skittish | BestiaryTrait.Scavenger;
             f.Ability = "duckling_mob"; f.Gait = "infantry";
             f = Family(d, "gz_grass_pup", "GroundZero", BestiarySlot.Common, BestiaryWhen.Any, "wolf", 3, "草狼崽", "Grass Wolf Pup",
                 0.7f, 0.75f, 1f, 1f, 1f, 0.78f,
@@ -66,7 +66,7 @@ namespace BossRush
             f = Family(d, "gz_slingshot_brat", "GroundZero", BestiarySlot.Common, BestiaryWhen.Any, "scav", 3, "弹弓顽童", "Slingshot Brat",
                 0.75f, 0.85f, 1f, 1.25f, 1.15f, 0.88f,
                 "EnemyPreset_Scav", "EnemyPreset_Scav_low", "EnemyPreset_Scav_low_ak74");
-            Piece(f, "Helmat", 104); Piece(f, "Armor", 0); Piece(f, "FaceMask", 27); f.Ability = "sling_sting"; f.Gait = "orbit";
+            Piece(f, "Helmat", 1635); Piece(f, "Armor", 0); Piece(f, "FaceMask", 27); f.Ability = "sling_sting"; f.Gait = "orbit";
             f = Family(d, "gz_lantern_duck", "GroundZero", BestiarySlot.Night, BestiaryWhen.Night, "scav", 4, "提灯鸭", "Lantern Duck",
                 0.9f, 0.85f, 0.95f, 1.2f, 1f, 0.95f,
                 "EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74");
@@ -74,7 +74,7 @@ namespace BossRush
             f = Family(d, "gz_puddle_duck", "GroundZero", BestiarySlot.Weather, BestiaryWhen.Any, "scav", 4, "泥塘鸭", "Puddle Duck",
                 1.1f, 0.9f, 0.9f, 0.8f, 1f, 1f,
                 "EnemyPreset_Scav_Melee", "EnemyPreset_Scav");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Weather = BestiaryWeather.Wet; f.Ability = "puddle_ambush"; f.Gait = "infantry"; Affix(f, "mud");
+            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 0); f.Weather = BestiaryWeather.Wet; f.Ability = "puddle_ambush"; f.Gait = "infantry"; Affix(f, "mud");
             f = Family(d, "gz_golden_duck", "GroundZero", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "金羽鸭", "Golden-Feather Duck",
                 0.7f, 0.6f, 1.35f, 1.3f, 1f, 0.78f,
                 "EnemyPreset_Scav_low");
@@ -89,7 +89,7 @@ namespace BossRush
             f = Family(d, "wh_tally_duck", "Warehouse", BestiarySlot.Common, BestiaryWhen.Any, "scav", 5, "理货鸭", "Tally Duck",
                 1f, 1f, 1.15f, 1f, 1f, 0.95f,
                 "EnemyPreset_Scav_Melee");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Scavenger; f.Ability = "crowbar_gash"; f.Gait = "infantry";
+            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Scavenger; f.Ability = "crowbar_gash"; f.Gait = "infantry"; Affix(f, "armor_gnaw");
             f = Family(d, "wh_packing_spider", "Warehouse", BestiarySlot.Common, BestiaryWhen.Any, "lab", 3, "打包机器蛛", "Packing Spider",
                 0.9f, 0.85f, 1f, 1f, 1f, 0.85f,
                 "EnemyPreset_Spider_Rifle");
@@ -104,7 +104,7 @@ namespace BossRush
             Piece(f, "Helmat", 138); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Caller; f.Ability = "flashlight_sweep"; f.Gait = "turret";
             f = Family(d, "wh_leaky_sparky", "Warehouse", BestiarySlot.Weather, BestiaryWhen.Any, "scav", 4, "漏电工", "Leaky Sparky",
                 1.2f, 1.1f, 1f, 1f, 1f, 1f,
-                "EnemyPreset_Scav");
+                "EnemyPreset_Scav_Melee");
             Piece(f, "Helmat", 1144); Piece(f, "FaceMask", 27); f.Weather = BestiaryWeather.Wet; f.Ability = "leak_arc"; f.Gait = "infantry";
             f = Family(d, "wh_box_ambusher", "Warehouse", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "纸箱伏兵", "Cardboard Lurker",
                 1f, 0.9f, 1.3f, 1.1f, 1f, 0.85f,
@@ -114,13 +114,13 @@ namespace BossRush
                 2.4f, 1.15f, 1f, 1.1f, 1.05f, 1.1f,
                 "EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74");
             Piece(f, "Helmat", 42); Piece(f, "Armor", 33); Piece(f, "FaceMask", 0); f.Exp = 2f; Pack(f, "wh_tally_duck", 2, 3);
-            f.Ability = "chief_whistle"; f.Gait = "infantry";
+            f.Ability = "chief_whistle"; f.Gait = "infantry"; Affix(f, "summon");
 
             // ---- Farm ----
             f = Family(d, "fm_beekeeper", "Farm", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "养蜂鸭", "Beekeeper Duck",
                 1f, 0.95f, 1f, 1f, 1f, 1f,
                 "EnemyPreset_Scav_Farm");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 26); f.Ability = "hive_burst"; f.Gait = "tether";
+            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 0); f.Ability = "hive_burst"; f.Gait = "tether";
             f = Family(d, "fm_grain_thief", "Farm", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "偷粮鸭", "Grain Thief",
                 0.85f, 0.9f, 1.2f, 1f, 1f, 0.9f,
                 "EnemyPreset_Scav_Farm", "EnemyPreset_Scav");
@@ -131,12 +131,12 @@ namespace BossRush
             f.Traits = BestiaryTrait.Hunter; f.Prey.AddRange(new[] { "fm_grain_thief", "fm_golden_hen" }); f.Ability = "night_howl"; f.Gait = "charge"; Affix(f, "night_morph");
             f = Family(d, "fm_night_farmer", "Farm", BestiarySlot.Night, BestiaryWhen.Night, "scav", 4, "守夜农夫", "Night-Watch Farmer",
                 1.3f, 1.05f, 1f, 1.2f, 1f, 1.05f,
-                "EnemyPreset_Scav_Farm", "EnemyPreset_Scav_Melee");
+                "EnemyPreset_Scav_Melee");
             Piece(f, "Helmat", 138); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Caller; f.Ability = "pitchfork_lunge"; f.Gait = "infantry"; Affix(f, "night_morph");
             f = Family(d, "fm_paddy_duck", "Farm", BestiarySlot.Weather, BestiaryWhen.Any, "scav", 4, "泥田鸭", "Paddy Duck",
                 1.2f, 1f, 0.9f, 0.9f, 1f, 1f,
-                "EnemyPreset_Scav_Farm");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Weather = BestiaryWeather.Wet; f.Ability = "mud_wade"; f.Gait = "leap"; Affix(f, "mud");
+                "EnemyPreset_Scav_Melee");
+            Piece(f, "Helmat", 1636); Piece(f, "FaceMask", 0); f.Weather = BestiaryWeather.Wet; f.Ability = "mud_wade"; f.Gait = "leap"; Affix(f, "mud");
             f = Family(d, "fm_golden_hen", "Farm", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "金冠母鸭", "Gold-Crest Duck",
                 1.1f, 0.6f, 1.45f, 1.3f, 1f, 0.85f,
                 "EnemyPreset_Scav_low");
@@ -183,7 +183,7 @@ namespace BossRush
             f = Family(d, "ta_snow_sentry", "TestArea37", BestiarySlot.Common, BestiaryWhen.Any, "usec", 4, "雪地哨兵", "Snowfield Sentry",
                 0.85f, 1f, 1f, 1.3f, 1.15f, 1f,
                 "EnemyPreset_USEC_SnowMilitary");
-            Piece(f, "Helmat", 1144); Piece(f, "FaceMask", 27); f.Ability = "frost_round"; f.Gait = "infantry";
+            Piece(f, "Helmat", 1144); Piece(f, "FaceMask", 27); f.Ability = "frost_round"; f.Gait = "turret";
             f = Family(d, "ta_white_bear", "TestArea37", BestiarySlot.Common, BestiaryWhen.Any, "wolf", 2, "白熊", "White Bear",
                 0.8f, 0.9f, 1f, 1f, 1f, 0.9f,
                 "EnemyPreset_Animal_Bear");
@@ -191,7 +191,7 @@ namespace BossRush
             f = Family(d, "ta_frostbitten_scav", "TestArea37", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "冻伤拾荒者", "Frostbitten Scavenger",
                 1f, 1f, 0.95f, 1f, 1f, 1f,
                 "EnemyPreset_Scav_Snow", "EnemyPreset_Scav_Ice");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Skittish | BestiaryTrait.Scavenger; f.Ability = "ice_trap"; f.Gait = "infantry";
+            Piece(f, "Helmat", 1312); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Skittish | BestiaryTrait.Scavenger; f.Ability = "ice_trap"; f.Gait = "infantry";
             f = Family(d, "ta_frozen_corpse", "TestArea37", BestiarySlot.Night, BestiaryWhen.Night, "wolf", 4, "冻尸", "Frozen Corpse",
                 1.2f, 1f, 0.95f, 1f, 1f, 1f,
                 "EnemyPreset_Zombie_Snow");
@@ -247,7 +247,7 @@ namespace BossRush
             f = Family(d, "ls_switchman", "LastShift", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "扳道工", "Switchman",
                 1.5f, 1.25f, 1f, 0.95f, 1f, 1f,
                 "EnemyPreset_Scav_Melee");
-            Piece(f, "Helmat", 1143); Piece(f, "FaceMask", 0); f.Ability = "wrench_knee"; f.Gait = "infantry";
+            Piece(f, "Helmat", 1312); Piece(f, "FaceMask", 0); f.Ability = "wrench_knee"; f.Gait = "infantry"; Affix(f, "bone_crack");
             f = Family(d, "ls_signalman", "LastShift", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "信号员", "Signalman",
                 1.3f, 1.15f, 1.05f, 1.25f, 1.05f, 0.95f,
                 "EnemyPreset_Scav");
@@ -262,7 +262,7 @@ namespace BossRush
             Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Ability = "lamp_out_blink"; f.Gait = "infantry";
             f = Family(d, "ls_rain_drifter", "LastShift", BestiarySlot.Weather, BestiaryWhen.Any, "scav", 4, "避雨流浪汉", "Rain Drifter",
                 1.6f, 1.15f, 0.95f, 0.9f, 1f, 1f,
-                "EnemyPreset_Scav_low");
+                "EnemyPreset_Scav_Melee");
             Piece(f, "Helmat", 59); Piece(f, "FaceMask", 0); f.Weather = BestiaryWeather.Wet; f.Ability = "bottle_toss"; f.Gait = "infantry";
             f = Family(d, "ls_escort_runner", "LastShift", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "押运员", "Escort Runner",
                 1.2f, 0.7f, 1.4f, 1.3f, 1f, 0.9f,
@@ -271,13 +271,13 @@ namespace BossRush
             f = Family(d, "ls_track_captain", "LastShift", BestiarySlot.Elite, BestiaryWhen.Any, "scav", 2, "巡道队长", "Track Captain",
                 2.6f, 1.25f, 1f, 1.1f, 1.05f, 1.1f,
                 "EnemyPreset_Scav");
-            Piece(f, "Helmat", 42); Piece(f, "Armor", 33); Piece(f, "FaceMask", 27); f.Exp = 2f; Pack(f, "ls_signalman", 2, 2); f.Ability = "signal_flare"; f.Gait = "infantry";
+            Piece(f, "Helmat", 42); Piece(f, "Armor", 33); Piece(f, "FaceMask", 27); f.Exp = 2f; Pack(f, "ls_signalman", 2, 2); f.Ability = "signal_flare"; f.Gait = "infantry"; Affix(f, "summon");
 
             // ---- Tidegate（潮闸镇，Mod 图，P7 接入前不刷）----
             f = Family(d, "tg_shell_picker", "Tidegate", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "拾贝鸭", "Shell Picker",
                 1.5f, 1.2f, 1f, 1f, 1.05f, 0.95f,
                 "EnemyPreset_Scav");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Ability = "conch_toss"; f.Gait = "infantry"; Affix(f, "shell");
+            Piece(f, "Helmat", 1636); Piece(f, "FaceMask", 0); f.Ability = "conch_toss"; f.Gait = "infantry"; Affix(f, "shell");
             f = Family(d, "tg_corpse_hooker", "Tidegate", BestiarySlot.Common, BestiaryWhen.Any, "scav", 3, "捞尸人", "Corpse Gaffer",
                 1.6f, 1.3f, 0.95f, 0.8f, 1f, 1f,
                 "EnemyPreset_Scav_Melee");
@@ -297,7 +297,7 @@ namespace BossRush
             f = Family(d, "tg_pearl_diver", "Tidegate", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "采珠鸭", "Pearl Diver",
                 1.3f, 0.6f, 1.45f, 1.3f, 1f, 0.85f,
                 "EnemyPreset_Scav_low");
-            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 27); f.Chance = 0.35f; f.Exp = 3f; f.Traits = BestiaryTrait.Flee; f.Ability = "pearl_dive"; f.Gait = "infantry";
+            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 0); f.Chance = 0.35f; f.Exp = 3f; f.Traits = BestiaryTrait.Flee; f.Ability = "pearl_dive"; f.Gait = "infantry";
             f = Family(d, "tg_sluice_boss", "Tidegate", BestiarySlot.Elite, BestiaryWhen.Any, "scav", 2, "闸工头", "Sluice Boss",
                 2.6f, 1.25f, 1f, 1.1f, 1.05f, 1.12f,
                 "EnemyPreset_USEC_Farm");
@@ -316,11 +316,11 @@ namespace BossRush
             f = Family(d, "si_fog_wanderer", "SkyIsland", BestiarySlot.Weather, BestiaryWhen.Any, "wolf", 4, "雾中旅人", "Fog Wanderer",
                 1.8f, 1.3f, 1.05f, 0.9f, 1f, 1f,
                 "EnemyPreset_USEC_Ice");
-            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 741); f.Weather = BestiaryWeather.Wet; f.Ability = "fog_blink"; f.Gait = "infantry";
+            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 741); Piece(f, "Backpack", 38); f.Weather = BestiaryWeather.Wet; f.Ability = "fog_blink"; f.Gait = "infantry";
             f = Family(d, "si_dove_courier", "SkyIsland", BestiarySlot.Rare, BestiaryWhen.Any, "wolf", 1, "白羽信鸽鸭", "Dove Courier",
                 1.5f, 0.6f, 1.5f, 1.3f, 1f, 0.85f,
                 "EnemyPreset_Scav_low");
-            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 0); f.Chance = 0.35f; f.Exp = 3f; f.Traits = BestiaryTrait.Flee; f.Ability = "dove_alarm"; f.Gait = "infantry";
+            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 0); Piece(f, "Backpack", 36); f.Chance = 0.35f; f.Exp = 3f; f.Traits = BestiaryTrait.Flee; f.Ability = "dove_alarm"; f.Gait = "infantry";
 
             // ---- 巢穴主（招牌怪物，计划 6.2；名册 1.1）----
             f = Family(d, "gz_lair_rustslime", "GroundZero", BestiarySlot.Lair, BestiaryWhen.Any, "wolf", 1, "锈泥团", "Rust Slime",
@@ -338,7 +338,7 @@ namespace BossRush
             f = Family(d, "fm_lair_haystack", "Farm", BestiarySlot.Lair, BestiaryWhen.Any, "wolf", 1, "麦垛怪", "Haystack Brute",
                 1f, 1.2f, 1f, 1.2f, 1f, 1.7f,
                 "EnemyPreset_Animal_Bear");
-            f.Ability = "straw_blaze"; f.Body = BestiaryBodyKind.Stack; Pack(f, "fm_herd_wolf", 2, 3);
+            f.Ability = "straw_blaze"; f.Body = BestiaryBodyKind.Stack; Pack(f, "fm_herd_wolf", 2, 3); Affix(f, "death_field");
             f = Family(d, "tg_lair_mudeel", "Tidegate", BestiarySlot.Lair, BestiaryWhen.Any, "wolf", 1, "淤泥鳗", "Mudflat Eel",
                 1f, 1.2f, 1f, 1.2f, 1f, 1.5f,
                 "EnemyPreset_Animal_Bear");
@@ -346,7 +346,7 @@ namespace BossRush
             f = Family(d, "jl_lair_vat", "JLab", BestiarySlot.Lair, BestiaryWhen.Any, "wolf", 1, "漂浮培养舱", "Floating Vat",
                 1f, 1.2f, 1f, 1.2f, 1f, 1.4f,
                 "EnemyPreset_Animal_Bear");
-            f.Ability = "vat_spray"; f.Body = BestiaryBodyKind.Float; Pack(f, "jl_escaped_subject", 2, 3);
+            f.Ability = "vat_spray"; f.Body = BestiaryBodyKind.Float; Pack(f, "jl_escaped_subject", 2, 3); Affix(f, "death_field");
             f = Family(d, "ta_lair_iceworm", "TestArea37", BestiarySlot.Lair, BestiaryWhen.Any, "wolf", 1, "冰层蠕虫", "Ice Worm",
                 1f, 1.2f, 1f, 1.2f, 1f, 1.6f,
                 "EnemyPreset_Animal_Bear");
@@ -510,9 +510,130 @@ namespace BossRush
             var family = new BestiaryFamily { Id = id, Biome = biome, Slot = slot, When = when, Team = team,
                 Weight = weight, NameCN = cn, NameEN = en, Health = health, Damage = damage, Speed = speed,
                 Sight = sight, GunDistance = gunDistance, Scale = scale };
+            family.Face = BuiltInFace(id);
+            family.Fur = BuiltInFur(id);
+            family.Tint = BuiltInTint(id);
+            family.Weapon = BuiltInWeapon(id);
+            var props = BuiltInProps(id);
+            if (props != null) family.Props.AddRange(props);
             family.Bases.AddRange(bases);
             d.Families.Add(family);
             return family;
+        }
+
+        // 旧版外置表没有 face 时也按原家族 ID 取同一造型。
+        internal static BestiaryFaceLook BuiltInFace(string id)
+        {
+            switch (id)
+            {
+                case "gz_scav_duckling": return new BestiaryFaceLook(14, 9, 1, 15, 0xC8AE78, 0x686046, 0xEAB168, 0.22f, 1.10f, 1.45f);
+                case "gz_slingshot_brat": return new BestiaryFaceLook(18, 5, 6, 23, 0x9BB47C, 0x3E4851, 0xB56A3D, -0.09f, 0.84f, 1.18f);
+                case "gz_lantern_duck": return new BestiaryFaceLook(13, 11, 3, 25, 0x666171, 0xE8B35E, 0xC58A56, 0.01f, 1.03f, 1.30f);
+                case "gz_puddle_duck": return new BestiaryFaceLook(15, 12, 5, 21, 0x827D51, 0x494E41, 0xBAA873, -0.12f, 1.12f, 1.27f);
+                case "gz_golden_duck": return new BestiaryFaceLook(9, 10, 1, 24, 0xF2C954, 0xFBF2A0, 0xBD7534, 0.12f, 1.04f, 1.50f);
+                case "gz_duckling_foreman": return new BestiaryFaceLook(16, 13, 4, 26, 0x936D4F, 0xE2C59B, 0x755344, 0.18f, 1.13f, 1.20f);
+                case "wh_tally_duck": return new BestiaryFaceLook(14, 9, 3, 23, 0xB2AD9A, 0x696158, 0x976F4D, -0.06f, 0.91f, 1.20f);
+                case "wh_porter": return new BestiaryFaceLook(8, 13, 2, 25, 0xA67755, 0x51565B, 0xD6A665, 0.19f, 1.20f, 1.15f);
+                case "wh_night_guard": return new BestiaryFaceLook(13, 5, 4, 1, 0x516477, 0xA6BAC1, 0xB68551, 0.06f, 1.45f, 1.21f);
+                case "wh_leaky_sparky": return new BestiaryFaceLook(17, 11, 7, 29, 0x93A6A0, 0xD3B940, 0x615360, -0.04f, 0.99f, 1.46f);
+                case "wh_box_ambusher": return new BestiaryFaceLook(15, 12, 5, 26, 0xBE9D70, 0x71604A, 0x856E50, -0.13f, 1.05f, 1.53f);
+                case "wh_tally_chief": return new BestiaryFaceLook(16, 13, 8, 30, 0x875344, 0xD8C6A3, 0xB78A64, 0.13f, 1.04f, 1.28f);
+                case "fm_beekeeper": return new BestiaryFaceLook(14, 9, 3, 25, 0xE3B552, 0x494339, 0xA37242, 0.09f, 1.04f, 1.20f);
+                case "fm_grain_thief": return new BestiaryFaceLook(18, 12, 5, 23, 0xAE9362, 0x564E46, 0xD4A351, -0.14f, 0.90f, 1.55f);
+                case "fm_night_farmer": return new BestiaryFaceLook(15, 5, 4, 26, 0x686E55, 0xA09878, 0xB28460, 0.13f, 1.05f, 1.28f);
+                case "fm_paddy_duck": return new BestiaryFaceLook(17, 9, 6, 21, 0x77936D, 0xE3CD88, 0xA79466, -0.11f, 1.10f, 1.39f);
+                case "fm_golden_hen": return new BestiaryFaceLook(9, 10, 2, 15, 0xF3D68F, 0xBD603F, 0xDC9749, 0.19f, 1.19f, 1.46f);
+                case "fm_rancher": return new BestiaryFaceLook(16, 13, 4, 1, 0x985F46, 0xC4AE85, 0x8A623D, 0.16f, 1.55f, 1.25f);
+                case "jl_specimen_duck": return new BestiaryFaceLook(8, 11, 7, 24, 0xC6E3CC, 0x88AFA6, 0xBFB0AC, -0.16f, 0.95f, 1.65f);
+                case "jl_containment_captain": return new BestiaryFaceLook(13, 5, 8, 26, 0x778891, 0xDDCBAF, 0x695F69, 0.09f, 1.09f, 1.21f);
+                case "ta_snow_sentry": return new BestiaryFaceLook(8, 13, 8, 23, 0xC6D5D8, 0x617681, 0x667380, -0.05f, 1.06f, 1.15f);
+                case "ta_frostbitten_scav": return new BestiaryFaceLook(18, 9, 5, 26, 0xA2B2BE, 0x716378, 0x7F7180, -0.12f, 0.94f, 1.35f);
+                case "ta_snowball_duck": return new BestiaryFaceLook(14, 10, 1, 15, 0xE1EAE7, 0x82A8B6, 0xDEB17B, 0.24f, 1.10f, 1.53f);
+                case "ta_aurora_duck": return new BestiaryFaceLook(17, 11, 9, 24, 0xA5DCD6, 0x9B81B2, 0x586C87, 0.02f, 1.12f, 1.56f);
+                case "ta_sniper_lead": return new BestiaryFaceLook(16, 12, 4, 1, 0x81909C, 0xC9D0BC, 0x64626C, -0.09f, 1.50f, 1.14f);
+                case "sz_rod_duck": return new BestiaryFaceLook(13, 5, 6, 29, 0x788199, 0xD3AF60, 0x846243, 0.04f, 1.03f, 1.27f);
+                case "sz_eye_duck": return new BestiaryFaceLook(18, 11, 7, 21, 0x647B92, 0xB5D4C8, 0x665779, 0.12f, 1.07f, 1.69f);
+                case "sz_thunderbird_duck": return new BestiaryFaceLook(9, 5, 6, 1, 0x525C85, 0xEBC25A, 0xAEA0C7, 0.18f, 1.65f, 1.39f);
+                case "ls_switchman": return new BestiaryFaceLook(15, 13, 2, 30, 0x986E50, 0xB8A686, 0x70564A, 0.08f, 0.98f, 1.20f);
+                case "ls_signalman": return new BestiaryFaceLook(17, 10, 6, 24, 0xBA825A, 0xF1CB83, 0x815344, -0.06f, 1.05f, 1.42f);
+                case "ls_platform_haunt": return new BestiaryFaceLook(8, 11, 7, 23, 0x687985, 0xB5CCCF, 0x5B6873, -0.14f, 1.15f, 1.58f);
+                case "ls_rain_drifter": return new BestiaryFaceLook(14, 9, 5, 25, 0x848A78, 0x545B55, 0xC0A887, 0.06f, 1.05f, 1.27f);
+                case "ls_escort_runner": return new BestiaryFaceLook(16, 12, 3, 29, 0xB57953, 0x655A4A, 0xD2A35C, -0.07f, 1.06f, 1.31f);
+                case "ls_track_captain": return new BestiaryFaceLook(13, 5, 9, 26, 0x955847, 0xCBC1A2, 0x775E52, 0.15f, 1.12f, 1.18f);
+                case "tg_shell_picker": return new BestiaryFaceLook(14, 10, 1, 21, 0xCBBBA4, 0x6A9893, 0xC49A87, 0.07f, 1.09f, 1.41f);
+                case "tg_corpse_hooker": return new BestiaryFaceLook(15, 12, 8, 1, 0x586D69, 0x9FAE92, 0x92756B, -0.10f, 1.62f, 1.36f);
+                case "tg_lamp_fisher": return new BestiaryFaceLook(13, 9, 2, 25, 0x758276, 0xD8B774, 0xC39860, 0.09f, 1.13f, 1.22f);
+                case "tg_pearl_diver": return new BestiaryFaceLook(17, 11, 9, 21, 0xD6D5C5, 0x84B8BC, 0xA393AF, -0.04f, 1.12f, 1.52f);
+                case "tg_sluice_boss": return new BestiaryFaceLook(16, 13, 4, 30, 0x747E69, 0xC7A779, 0x83694E, 0.18f, 1.16f, 1.25f);
+                case "si_fog_wanderer": return new BestiaryFaceLook(8, 12, 7, 24, 0xABBCC6, 0x857EAD, 0x74748D, -0.12f, 0.98f, 1.42f);
+                case "si_dove_courier": return new BestiaryFaceLook(9, 10, 1, 23, 0xF2EFE1, 0xA5B8C4, 0xCB9D91, 0.04f, 0.87f, 1.52f);
+                // 丧尸与雷光幽灵只换羽色（照画师说明的立绘），五官沿用官方丧尸 / 幽灵原样。
+                case "jl_escaped_subject": return Feathers(0xA9AC8E);
+                case "jl_spitter": return Feathers(0xB5AE6A);
+                case "jl_night_subject": return Feathers(0xC9C3B4);
+                case "jl_static_mutant": return Feathers(0x6E6A62);
+                case "ta_frozen_corpse": return Feathers(0xD3DCDD);
+                case "tg_drowned": return Feathers(0xB9C0AE);
+                case "sz_hulking_warden": return Feathers(0x8A6A50);
+                case "sz_thunder_ghost": return Feathers(0xB8B0A4);
+                default: return null;
+            }
+        }
+
+        private static BestiaryFaceLook Feathers(int rgb)
+        {
+            return new BestiaryFaceLook(-1, -1, -1, -1, rgb, -1, -1, float.NaN, float.NaN, float.NaN);
+        }
+
+        // 毛皮前 4 列：浅、次、主（狼）/ 次（熊）、深。熊主毛在第 2 列，狼在第 3 列。
+        internal static BestiaryFurLook BuiltInFur(string id)
+        {
+            switch (id)
+            {
+                case "ta_white_bear": return new BestiaryFurLook(0xAB9283, 0xF4F1E8, 0xDDD7CA, 0x29231F);
+                case "gz_grass_pup": return new BestiaryFurLook(0xD8CBA4, 0xB49A5E, 0x8F7744, 0x3F3524);
+                case "fm_herd_wolf": return new BestiaryFurLook(0xD6CCB4, 0xB89C62, 0x7A6A55, 0x3A3229);
+                case "tg_tide_hound": return new BestiaryFurLook(0x8E867A, 0x6A6358, 0x4E4840, 0x26231F);
+                case "sz_storm_hound": return new BestiaryFurLook(0x8C8C8E, 0x5C5D61, 0x3A3B3F, 0x1F2023);
+                default: return null;
+            }
+        }
+
+        // 机器蛛机身 _Tint：官方 J-Lab 暗色蛛就是把它压到 0.349。
+        internal static int BuiltInTint(string id)
+        {
+            switch (id)
+            {
+                case "wh_packing_spider": return 0xF2C75C;
+                case "jl_sweeper_spider": return 0xF4F6F8;
+                case "sz_storm_spider": return 0x3A3532;
+                default: return -1;
+            }
+        }
+
+        // 手里固定拿的武器（名字说的那一把，白名单与掉落口径见 BestiaryWeaponRules）；没列的家族保留官方预设的随机武器。
+        internal static int BuiltInWeapon(string id)
+        {
+            switch (id)
+            {
+                case "wh_tally_duck": return 101;      // 撬棍豁口 → 撬棍
+                case "wh_leaky_sparky": return 1510;   // 漏电工 → 电棍
+                case "fm_paddy_duck": return 98;       // 泥田鸭 → 铲子
+                case "fm_rancher": return 250;         // 农场主 → MP-155 猎枪
+                case "ta_snowball_duck": return 1462;  // 雪球鸭 → 敌人版雪球枪
+                case "ta_sniper_lead": return 781;     // 狙击组长 → Mosin-Nagant
+                case "ls_switchman": return 47;        // 扳手砸腿 → 汽车扳手
+                case "ls_rain_drifter": return 1074;   // 避雨流浪汉 → 棒球棍
+                case "tg_corpse_hooker": return 343;   // 捞钩 → 破旧鱼竿
+                // Mod 的武器（敌人那一把死后销毁，见 BestiaryWeaponRules 文件头）
+                case "gz_slingshot_brat": return BestiaryWeaponRules.Slingshot;          // 弹弓打腿 → 弹弓
+                case "fm_night_farmer": return BestiaryWeaponRules.Pitchfork;            // 草叉突刺 → 草叉
+                case "ls_signalman": return BestiaryWeaponRules.FlareGun;                // 信号弹 → 信号枪
+                case "ls_track_captain": return BestiaryWeaponRules.FlareGun;            // 信号弹 → 信号枪
+                case "tg_sluice_boss": return BestiaryWeaponRules.HarpoonGun;            // 闸工头 → 鱼叉枪
+                case "jl_containment_captain": return BestiaryWeaponRules.InjectorGun;   // 收容队长 → 注射枪
+                default: return 0;
+            }
         }
 
         private static void Piece(BestiaryFamily family, string slot, int typeId)

@@ -511,7 +511,7 @@ namespace BossRush
                         parent,
                         AchievementUIStrings.IsChinese() ? "已授" : "DONE",
                         38f,
-                        BossRushInkColors.Cinnabar,
+                        BossRushUIColors.Accent,
                         Vector2.zero,
                         -9f,
                         false);
@@ -657,7 +657,7 @@ namespace BossRush
                         claimedText.transform.parent,
                         BossRushInkSkin.CenterInParent(sealRect),
                         110f,
-                        BossRushInkColors.Gold,
+                        BossRushUIColors.Accent,
                         null);
                 }
             }

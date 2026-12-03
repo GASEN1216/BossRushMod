@@ -195,7 +195,7 @@ namespace BossRush
             if (IsLocked && CanUnlock)
             {
                 // 持有回火液时已固定行改成蓝色，表示「点得动」；悬停 / 待确认加亮。
-                Color unlockColor = BossRushUIColors.RarityRare;
+                Color unlockColor = BossRushHudColors.RarityRare;
                 SetValueColor(unlockColor);
                 if (fx != null) fx.SetState(unlockColor, pending || hovered ? 1f : 0.9f, unlockColor, pending ? 0.18f : hovered ? 0.08f : 0f);
                 return;
@@ -203,8 +203,8 @@ namespace BossRush
 
             if (IsLocked)
             {
-                SetValueColor(BossRushUIColors.RarityLegendary);
-                if (fx != null) fx.SetState(BossRushUIColors.RarityLegendary, 0.9f, BossRushUIColors.RarityLegendary, 0f);
+                SetValueColor(BossRushHudColors.RarityLegendary);
+                if (fx != null) fx.SetState(BossRushHudColors.RarityLegendary, 0.9f, BossRushHudColors.RarityLegendary, 0f);
                 return;
             }
 
@@ -217,20 +217,20 @@ namespace BossRush
 
             if (pending)
             {
-                SetValueColor(BossRushUIColors.Accent);
-                if (fx != null) fx.SetState(BossRushUIColors.Accent, 1f, BossRushUIColors.Accent, 0.18f);
+                SetValueColor(BossRushHudColors.Accent);
+                if (fx != null) fx.SetState(BossRushHudColors.Accent, 1f, BossRushHudColors.Accent, 0.18f);
                 return;
             }
 
             if (hovered)
             {
-                SetValueColor(BossRushUIColors.Accent);
-                if (fx != null) fx.SetState(BossRushUIColors.Accent, 0.9f, BossRushUIColors.Accent, 0.08f);
+                SetValueColor(BossRushHudColors.Accent);
+                if (fx != null) fx.SetState(BossRushHudColors.Accent, 0.9f, BossRushHudColors.Accent, 0.08f);
                 return;
             }
 
             RestoreValueColor();
-            if (fx != null) fx.SetState(BossRushUIColors.Accent, 0.5f, BossRushUIColors.Accent, 0f);
+            if (fx != null) fx.SetState(BossRushHudColors.Accent, 0.5f, BossRushHudColors.Accent, 0f);
         }
 
         /// <summary>清理前调用：撤回待确认文本、还原官方数值色、收起行底表现。</summary>
@@ -1059,7 +1059,7 @@ namespace BossRush
                         {
                             probabilityText.fontSize = COST_BASE_FONT_SIZE;
                             probabilityText.enableAutoSizing = false;
-                            probabilityText.color = BossRushUIColors.TextPrimary;
+                            probabilityText.color = BossRushHudColors.TextPrimary;
                         }
 
                         // 隐藏原版结果显示

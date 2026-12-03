@@ -1,16 +1,14 @@
 // ============================================================================
-// BestiaryDrops.cs - 百兽志掉落落地（判据在 BestiaryDropRules，本文件只把结果造成物品丢到地上）
+// BestiaryDrops.cs - 百兽志掉落实物交付（判据在 BestiaryDropRules）
 // ============================================================================
-// 接线：Bestiary/BestiaryEcology.cs 的 OnMemberDead 一行调用 OnMemberDown（成员自己的官方 OnDeadEvent，不另订死亡事件）。
-//   其它来路（小动物、官方杂兵、风痕、兽潮奖励、巢穴主）由各自的包调 Grant(context, position)。
-// 落地方式照 Integration/BackMountain/BackMountainSeedDrops.cs：ItemAssetsCollection.InstantiateSync + Item.Drop，堆叠件一次造一叠。
-// 跟尸体箱的关系：官方在 OnDeadEvent 之前已经建好尸体箱（CharacterMainControl.OnDead），材料丢在尸体位置旁的地上；
-//   名册 3.2「跟箱子一起掉」要放进箱子，得在 BeforeCharacterSpawnLootOnDead 里塞进角色库存，那是成员订阅的事（交付说明列出）。
-// 第一次打倒：按 BestiaryItemFacts.HasKilled 判，必须在 P1 记击杀之前调（OnMemberDead 早于全局死亡转发，满足）。
+// 接线：CharacterOnDeadPatch 先转给本趟 BestiaryRaid，按死亡顺序决定箱子配额，再一次掷掉落。
+// 有箱就把本次战利品加进角色库存，由官方 CreateFromItem 搬入箱内；超额在尸体位置落地。
+// 其它来路（小动物、官方杂兵、兽潮奖励）走 Grant；分裂、召唤、蛋里孵出的不结算成员掉落。
 // ============================================================================
 
 using System;
 using System.Collections.Generic;
+using Duckov.Utilities;
 using ItemStatsSystem;
 using UnityEngine;
 
@@ -18,24 +16,28 @@ namespace BossRush
 {
     internal static class BestiaryDrops
     {
-        private static readonly List<BestiaryDrop> Buffer = new List<BestiaryDrop>(8);
         private static readonly Func<float> UnityRoll = delegate { return UnityEngine.Random.value; };
 
-        /// <summary>
-        /// 百兽志成员倒下（BestiaryEcology.OnMemberDead 调）。分裂、召唤、蛋里孵出来的由调用方挡掉（BestiaryEcology.IsBrood）；
-        /// 爆头由调用方按机制库的同一条判据给（BestiaryEcology.IsHeadshotKill：主角亲手、非效果伤害、暴击），掉落与爆头计数口径一致。
-        /// </summary>
-        internal static void OnMemberDown(BestiaryFamily family, Vector3 at, bool headshot, bool storm, BestiaryMember member)
+        internal static void OnCharacterDead(CharacterMainControl character, DamageInfo info)
         {
-            if (family == null) return;
-            try
+            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+            if (module == null || module.Raid == null) return;
+            try { module.Raid.SettleMemberLoot(character, info); }
+            catch (Exception e) { ModBehaviour.DevLog(BestiaryItems.LogPrefix + "死亡结算失败：" + e.Message); }
+        }
+
+        internal static void OnMemberDown(BestiaryFamily family, CharacterMainControl character, DamageInfo info, BestiaryMember member)
+        {
+            bool headshot = BestiaryEcology.IsHeadshotKill(info, CharacterMainControl.Main);
+            BestiaryDropContext context = ContextFor(family.Id, (int)family.Slot, headshot, member.Storm);
+            Vector3 at = character.transform.position;
+            Inventory inventory = character.dropBoxOnDead && character.CharacterItem != null ? character.CharacterItem.Inventory : null;
+            Grant(context, at, family.Id, member, inventory);
+            // 角色手持的敌人版弹弓不会进箱，独立的概率奖励照常落地。
+            if (BestiaryDropRules.DropsSlingshot(family.Id, UnityRoll()) && DropStack(BestiarySlingshot.TypeId, 1, at) > 0)
             {
-                BestiaryDropContext c = ContextFor(family.Id, (int)family.Slot, headshot, storm);
-                Grant(c, at, family.Id, member);
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(BestiaryItems.LogPrefix + "掉落失败 " + family.Id + ": " + e.Message);
+                DropOfficial(BestiaryDropRules.WoodArrowTypeId, BestiaryDropRules.SlingshotArrows, at);
+                BestiaryLedger.RecordSeenDrops(family.Id, new List<int> { BestiarySlingshot.TypeId });
             }
         }
 
@@ -75,17 +77,17 @@ namespace BossRush
             return Grant(c, at);
         }
 
-        /// <summary>掷一次并把结果丢在 at 处；返回丢下的件数（一叠算一件）。</summary>
-        internal static int Grant(BestiaryDropContext c, Vector3 at, string familyId = null, BestiaryMember member = null)
+        /// <summary>掷一次，交付原本的结果。返回实际交付的堆数。</summary>
+        internal static int Grant(BestiaryDropContext c, Vector3 at, string familyId = null, BestiaryMember member = null, Inventory inventory = null)
         {
-            Buffer.Clear();
-            BestiaryDropRules.Roll(c, UnityRoll, Buffer);
+            var drops = new List<BestiaryDrop>(8);
+            BestiaryDropRules.Roll(c, UnityRoll, drops);
             int dropped = 0;
 #if BOSSRUSH_DEV
             if (!ReferenceEquals(member, null))
             {
                 member.DevExpectedDropStacks = 0;
-                foreach (BestiaryDrop entry in Buffer)
+                foreach (BestiaryDrop entry in drops)
                 {
                     int max = Math.Max(1, BestiaryItemCatalog.MaxStackOf(entry.TypeId));
                     member.DevExpectedDropStacks += (entry.Count + max - 1) / max;
@@ -96,10 +98,10 @@ namespace BossRush
             bool crystal = false;
             int blueprints = 0;
             List<int> seen = null;
-            for (int i = 0; i < Buffer.Count; i++)
+            for (int i = 0; i < drops.Count; i++)
             {
-                int typeId = Buffer[i].TypeId;
-                int n = DropStack(typeId, Buffer[i].Count, at);
+                int typeId = drops[i].TypeId;
+                int n = DropStack(typeId, drops[i].Count, at, inventory);
                 dropped += n;
 #if BOSSRUSH_DEV
                 if (!ReferenceEquals(member, null)) member.DevDroppedStacks = dropped;
@@ -107,13 +109,12 @@ namespace BossRush
                 if (n <= 0) continue;
                 if (familyId != null)
                 {
-                    if (seen == null) seen = new List<int>(Buffer.Count);
+                    if (seen == null) seen = new List<int>(drops.Count);
                     seen.Add(typeId);
                 }
                 if (typeId == BestiaryItemIds.StormCrystal) crystal = true;
                 if (typeId >= BestiaryItemIds.BlueprintFirst && typeId < BestiaryItemIds.BannerFirst) blueprints++;
             }
-            Buffer.Clear();
             if (seen != null) BestiaryLedger.RecordSeenDrops(familyId, seen);
             for (int i = 0; i < blueprints; i++) BestiaryAbilityFx.BlueprintWisp(at);
             // 岚晶落地的光（PC2，特效库 BestiaryAbilityFx.StormCrystalGlow）：一次掉落演一次，不按叠数重复。
@@ -121,8 +122,35 @@ namespace BossRush
             return dropped;
         }
 
-        /// <summary>造一叠（超过堆叠上限就分几叠）丢到地上。没注册上的 TypeID 不丢。</summary>
-        internal static int DropStack(int typeId, int count, Vector3 at)
+        /// <summary>官方物品造一叠丢到地上（弹弓附带的木矢）。失败只写日志。</summary>
+        private static void DropOfficial(int typeId, int count, Vector3 at)
+        {
+            Item item = null;
+            try
+            {
+                item = ItemAssetsCollection.InstantiateSync(typeId);
+                if (item == null) return;
+                item.StackCount = Math.Max(1, Math.Min(count, item.MaxStackCount));
+                if (item.Drop(at + Vector3.up * 0.1f, true, UnityEngine.Random.insideUnitSphere.normalized, UnityEngine.Random.Range(30f, 60f)) == null)
+                    throw new InvalidOperationException("掉落物没有可拾取对象");
+                item = null;
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(BestiaryItems.LogPrefix + "丢出官方物品失败 " + typeId + ": " + e.Message);
+                if (item != null)
+                {
+                    try { item.DestroyTree(); }
+                    catch (Exception)
+                    {
+                        // 造出来却没丢出去的那件销毁失败：留给官方随场景回收
+                    }
+                }
+            }
+        }
+
+        /// <summary>按堆叠上限交付到尸体库存或地上。没注册上的 TypeID 不丢。</summary>
+        internal static int DropStack(int typeId, int count, Vector3 at, Inventory inventory = null)
         {
             int dropped = 0;
             int max = Math.Max(1, BestiaryItemCatalog.MaxStackOf(typeId));
@@ -137,6 +165,21 @@ namespace BossRush
                     item = ItemAssetsCollection.InstantiateSync(typeId);
                     if (item == null) return dropped;
                     if (n > 1) item.StackCount = n;
+                    if (inventory != null)
+                    {
+                        // 额外奖励可能继承克隆源的销毁标签。只摘新建的这一叠，敌人手持武器的标签仍由换装管理。
+                        var deny = GameplayDataSettings.Tags.DestroyOnLootBox;
+                        if (deny != null && item.Tags.Contains(deny)) item.Tags.Remove(deny);
+                        if (InteractableLootboxInventoryHelper.TryAddExtraItem(inventory, item, keepUnownedOnFailure: true))
+                        {
+                            item = null;
+                            dropped++;
+                            continue;
+                        }
+                    }
+                    // 官方拒收或容量通知异常且尚未入袋：只把这一叠原件交到地上，既不重掷也不再造物品。
+                    if (item == null || item.ParentObject != null)
+                        throw new InvalidOperationException("无法核对尸体库存拒收后的物品归属");
                     if (item.Drop(at + Vector3.up * 0.1f, true, UnityEngine.Random.insideUnitSphere.normalized, UnityEngine.Random.Range(30f, 60f)) == null)
                         throw new InvalidOperationException("掉落物没有可拾取对象");
                     item = null;
@@ -144,8 +187,8 @@ namespace BossRush
                 }
                 catch (Exception e)
                 {
-                    ModBehaviour.DevLog(BestiaryItems.LogPrefix + "丢出物品失败 " + typeId + ": " + e.Message);
-                    if (item != null)
+                    Debug.LogWarning(BestiaryItems.LogPrefix + "交付掉落失败 " + typeId + " × " + n + "：" + e.Message);
+                    if (item != null && item.ParentObject == null)
                     {
                         try { item.DestroyTree(); }
                         catch (Exception)

@@ -16,6 +16,22 @@ internal static partial class Program
         DropExpectationsMatchRoster();
         DropOfficialBossCrystals();
         DropObservedRange();
+        DropSlingshot();
+    }
+
+    /// <summary>弹弓（500448）只从弹弓顽童偶尔掉，带一叠官方木矢；别的家族、roll 不中都不掉。</summary>
+    private static void DropSlingshot()
+    {
+        Check(BestiaryDropRules.SlingshotChance > 0f && BestiaryDropRules.SlingshotChance <= 0.15f, "弹弓是偶尔掉");
+        Check(BestiaryDropRules.DropsSlingshot("gz_slingshot_brat", 0f), "弹弓顽童 roll 中了掉弹弓");
+        Check(!BestiaryDropRules.DropsSlingshot("gz_slingshot_brat", BestiaryDropRules.SlingshotChance), "roll 不中不掉");
+        Check(!BestiaryDropRules.DropsSlingshot("gz_scav_duckling", 0f), "别的家族不掉弹弓");
+        Check(!BestiaryDropRules.DropsSlingshot(null, 0f), "没有家族不掉弹弓");
+        Check(BestiaryDropRules.WoodArrowTypeId == 648 && BestiaryDropRules.SlingshotArrows > 0, "附带官方木矢");
+        BestiaryWeaponSpec spec;
+        Check(BestiaryWeaponRules.TryGet(BossRushItemIds.Slingshot, out spec) && spec.Mod && spec.Ammo == BestiaryDropRules.WoodArrowTypeId,
+            "敌人那把弹弓标 Mod（死后销毁），兜底弹就是掉的那种木矢");
+        Check(!BestiaryItemIds.Contains(BossRushItemIds.Slingshot), "弹弓不在冻结的百兽志号段里");
     }
 
     /// <summary>F3 全自动拿地上实际掉的东西核范围：最少（全不中、不爆头）到最多（全中、爆头），范围外的物品算错。</summary>

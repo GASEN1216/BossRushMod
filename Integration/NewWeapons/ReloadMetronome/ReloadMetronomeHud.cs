@@ -33,25 +33,25 @@ namespace BossRush
                 hud.rootGroup.interactable = hud.rootGroup.blocksRaycasts = false;
                 hud.rootGroup.alpha = 0f;
                 Image background = go.AddComponent<Image>();
-                background.color = BossRushUIColors.Surface;
+                background.color = BossRushHudColors.Surface;
                 background.raycastTarget = false;
                 BossRushUI.ApplyFramedPanelSkin(background, 6, BossRushUISkinPart.Card);
-                Image track = Bar(go.transform, "Track", TrackWidth, 4f, BossRushUIColors.Stroke);
+                Image track = Bar(go.transform, "Track", TrackWidth, 4f, BossRushHudColors.Stroke);
                 track.rectTransform.anchoredPosition = new Vector2(0f, 6f);
                 for (int i = 0; i <= 10; i++)
                 {
-                    Image tick = Bar(track.transform, "Tick", 1f, i % 5 == 0 ? 4f : 2f, BossRushUIColors.TextSecondary);
+                    Image tick = Bar(track.transform, "Tick", 1f, i % 5 == 0 ? 4f : 2f, BossRushHudColors.TextSecondary);
                     tick.rectTransform.anchoredPosition = new Vector2((i / 10f - 0.5f) * TrackWidth, 7f);
                 }
                 // 判定窗口是按键时机的依据：纯色硬边，不用两端软化的墨笔（宽度运行时才定，也不能按尺寸猜朝向）。
-                hud.windowImage = SolidBar(track.transform, "TimingWindow", 0f, 4f, BossRushUIColors.WarningText);
+                hud.windowImage = SolidBar(track.transform, "TimingWindow", 0f, 4f, BossRushHudColors.WarningText);
                 hud.window = hud.windowImage.rectTransform;
                 hud.trailImage = Art(track.transform, "NeedleTrail", ReloadMetronomeAssets.Trail, 22f, 12f);
                 hud.trailRect = hud.trailImage.rectTransform;
                 hud.trailImage.color = new Color(1f, 0.84f, 0.57f, 0.38f);
                 // 指针 2px 宽用实心条：竖笔贴图压到这么细会闪、看不清对准了没有（2026-11-25 复核）
-                hud.marker = SolidBar(track.transform, "Needle", 2f, 11f, BossRushUIColors.TextPrimary).rectTransform;
-                Image cap = Bar(hud.marker, "NeedleCap", 4f, 2f, BossRushUIColors.TextPrimary);
+                hud.marker = SolidBar(track.transform, "Needle", 2f, 11f, BossRushHudColors.TextPrimary).rectTransform;
+                Image cap = Bar(hud.marker, "NeedleCap", 4f, 2f, BossRushHudColors.TextPrimary);
                 cap.rectTransform.anchoredPosition = new Vector2(0f, 6f);
                 hud.glint = Art(track.transform, "BeatGlint", ReloadMetronomeAssets.Glint, 30f, 22f);
                 hud.glint.color = Color.clear;
@@ -63,7 +63,7 @@ namespace BossRush
                 BossRushUI.ApplyGameFont(hud.label);
                 hud.label.fontSize = 12f;
                 hud.label.alignment = TextAlignmentOptions.Center;
-                hud.label.color = BossRushUIColors.TextPrimary;
+                hud.label.color = BossRushHudColors.TextPrimary;
                 hud.label.raycastTarget = false;
                 BossRushUIKit.ApplyWorldTextOutline(hud.label);
                 hud.audioSource = go.AddComponent<AudioSource>();
@@ -118,7 +118,7 @@ namespace BossRush
         {
             if (next == result || next == ReloadMetronomeResult.Inactive) return;
             result = next;
-            windowImage.color = next == ReloadMetronomeResult.Perfect ? BossRushUIColors.WarningText : BossRushUIColors.Stroke;
+            windowImage.color = next == ReloadMetronomeResult.Perfect ? BossRushHudColors.WarningText : BossRushHudColors.Stroke;
             if (next != ReloadMetronomeResult.Perfect) return;
             flashAge = 0f;
             glint.rectTransform.anchoredPosition = marker.anchoredPosition;

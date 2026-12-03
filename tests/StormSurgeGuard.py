@@ -237,6 +237,11 @@ def check(texts, data_text):
             err("StormSurgeVariants 只许改 BestiaryRaid 交给它的克隆：" + m.group(0))
     if "StormSurgeVariants.TuneClone(clone, family, storm, Biome.Tier);" not in texts[RAID]:
         err("TuneClone 只在 BestiaryRaid.Spawn 里对克隆调")
+    grunt = compact(body_after(buff, r"internal\s+static\s+bool\s+TryBuffGrunt\s*\(") or "")
+    if "if (!melee && b.DamageFactor > 1f)" not in grunt or "gunPull = PullPerMultiplier(c);" not in grunt \
+            or "StormSurgeRules.InsuredMultiplier(original, original * b.DamageFactor, gunPull)" not in grunt \
+            or "ScaleStat(item, GunHash, gunFactor)" not in grunt:
+        err("杂兵枪伤增强要经当前枪弹的单次扳机保险，写入压过的倍率")
     for name, back in (("ScaleHealth", "return Mathf.Abs(stat.BaseValue - want)"), ("ScaleStat", "return Mathf.Abs(stat.BaseValue - want)"),
                        ("ScaleExp", "return item.GetInt(ExpKey, 0) == want;")):
         b = body_after(buff, r"internal\s+static\s+bool\s+" + name + r"\s*\(") or ""

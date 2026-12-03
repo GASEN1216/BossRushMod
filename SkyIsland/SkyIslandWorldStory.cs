@@ -596,24 +596,24 @@ namespace BossRush
             foreach (GameObject go in feedback) if (go != null) UnityEngine.Object.Destroy(go);
             feedback.Clear();
             if (story.Current.Has(SkyIslandStoryFlag.WindBeacon))
-                Beacon("Search_D", L10n.T("风标已校准", "Wind beacon calibrated"), BossRushUIColors.Success);
+                Beacon("Search_D", L10n.T("风标已校准", "Wind beacon calibrated"), BossRushHudColors.Success);
             if (story.Current.Has(SkyIslandStoryFlag.StarLamp))
-                Beacon("Search_G", L10n.T("星灯已点亮", "Star lamp lit"), BossRushUIColors.WarningText);
+                Beacon("Search_G", L10n.T("星灯已点亮", "Star lamp lit"), BossRushHudColors.WarningText);
             if (story.Current.Has(SkyIslandStoryFlag.Telescope))
-                Beacon("Search_S4", L10n.T("星图重新连接", "Star chart reconnected"), BossRushUIColors.Accent);
+                Beacon("Search_S4", L10n.T("星图重新连接", "Star chart reconnected"), BossRushHudColors.Accent);
             if (story.Current.Has(SkyIslandStoryFlag.PlantingDelivered))
-                Beacon("Search_C", L10n.T("晴禾的归航菜畦", "Qinghe's homecoming garden"), BossRushUIColors.Success);
+                Beacon("Search_C", L10n.T("晴禾的归航菜畦", "Qinghe's homecoming garden"), BossRushHudColors.Success);
             if (story.Current.Has(SkyIslandStoryFlag.StormSlain))
-                Beacon("Search_E", L10n.T("风眼已散 · 航路重开", "The eye is gone · the lanes reopen"), BossRushUIColors.Accent);
+                Beacon("Search_E", L10n.T("风眼已散 · 航路重开", "The eye is gone · the lanes reopen"), BossRushHudColors.Accent);
             // 折翎被战胜后本趟休整（见 SkyIslandSession 的 SetVisible），原地留下旧腰牌，下次出击恢复本人。
             // 走的是同一条「按持久 flag 重建」的路子，跨局重进仍在。
             if (story.Current.Has(SkyIslandStoryFlag.ZhelingDefeated))
-                Beacon("EnemySpawn_F", L10n.T("折翎的旧腰牌", "Zheling's old badge"), BossRushUIColors.Accent, ZhelingBadgeText);
+                Beacon("EnemySpawn_F", L10n.T("折翎的旧腰牌", "Zheling's old badge"), BossRushHudColors.Accent, ZhelingBadgeText);
             if (story.Current.Has(SkyIslandStoryFlag.Ending))
-                Beacon("Search_H", L10n.T("归航钟声 · 欢迎回家", "The Homecoming Bell · welcome home"), BossRushUIColors.WarningText);
+                Beacon("Search_H", L10n.T("归航钟声 · 欢迎回家", "The Homecoming Bell · welcome home"), BossRushHudColors.WarningText);
             // 归航船名册：结局之后系在码头灯旁（Lamp_A_02，离码头撤离环 26 m、不进环）；四页内容随本存档的选择变化。
             if (story.Current.Has(SkyIslandStoryFlag.Ending))
-                Beacon("Lamp_A_02", L10n.T("归航船 · 船员名册", "Homecoming boat · crew roster"), BossRushUIColors.Accent,
+                Beacon("Lamp_A_02", L10n.T("归航船 · 船员名册", "Homecoming boat · crew roster"), BossRushHudColors.Accent,
                     () => SkyIslandCrew.Intro(story.Current), CrewChoices);
         }
         /// <summary>

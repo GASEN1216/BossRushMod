@@ -577,7 +577,7 @@ namespace BossRush
             if (byPlayer && view.Root != null)
             {
                 BossRushInkWidgets.PlayActionRipple(
-                    view.Root.transform, Vector2.zero, 96f, BossRushInkColors.Gold, BossRushInkSkin.SfxBrushSweep);
+                    view.Root.transform, Vector2.zero, 96f, BossRushUIColors.Accent, BossRushInkSkin.SfxBrushSweep);
             }
             ShowDetail(view.Def, view.Registered);
         }
@@ -591,7 +591,7 @@ namespace BossRush
             detailName.text = CollectiblesLocalization.Name(def);
             detailName.color = registered ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
             BossRushInkWidgets.AddLeftOrAlignedStroke(
-                detailName, registered ? BossRushInkColors.Gold : BossRushUIColors.Stroke, 8f, true);
+                detailName, registered ? BossRushUIColors.Accent : BossRushUIColors.Stroke, 8f, true);
             string tier = "<color=#" + ColorUtility.ToHtmlStringRGB(RarityColor(def.Quality)) + ">"
                 + def.Quality + L10n.T(" 档", "-tier") + "</color>";
             string status = registered

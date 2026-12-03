@@ -56,6 +56,7 @@ def main():
     results = []
     for name, kind, target, original, replacement, expected in probes:
         copy = Path(tempfile.mkdtemp(prefix=name + '-', dir=output))
+        (copy / ".bossrush-fixture-run").write_text(str(copy.resolve()), encoding="utf-8")
         for relative in paths:
             destination = copy / relative
             destination.parent.mkdir(parents=True, exist_ok=True)

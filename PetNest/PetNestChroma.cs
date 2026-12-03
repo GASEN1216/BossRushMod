@@ -38,8 +38,10 @@ namespace BossRush
         internal string NameEN;
         /// <summary>粒子色（真实颜色，0..1）。</summary>
         internal float ParticleR, ParticleG, ParticleB;
-        /// <summary>面板文字色（深色面板上可读的那一档，#RRGGBB）。</summary>
+        /// <summary>面板文字色（浅纸上可读的深档，#RRGGBB）。</summary>
         internal string TextHex;
+        /// <summary>HUD 文字色（深底上可读的亮档，#RRGGBB）：随从血条一类直接压在战斗画面上的字。</summary>
+        internal string HudHex;
     }
 
     /// <summary>炫彩 / 异色的调色板、roll 与名字装饰。静态、无状态、无 Unity 依赖。</summary>
@@ -49,28 +51,28 @@ namespace BossRush
 
         /// <summary>
         /// 十色调色板。任意两种不同颜色按先后组成一种炫彩，共 90 种有序搭配。
-        /// TextHex 全部经过「深色面板（BossRushUIColors.Surface）上正文 ≥ 4.5:1」的挑选：
-        /// 黑与蓝、紫这类深色**不能**按本色写，否则在面板上就是一团看不见的字。
+        /// 最后两格是字色：TextHex 在浅纸面板（BossRushUIColors.Surface）上、HudHex 在深底 HUD（BossRushHudColors.Surface）上
+        /// 正文都 ≥ 4.5:1。白、黄这类浅色**不能**按本色写在纸上，黑、蓝、紫**不能**按本色写在深底上，否则就是一团看不见的字。
         /// </summary>
         private static readonly PetNestChromaColor[] Palette =
         {
-            Make("black",  "黑", "Black",   0.08f, 0.08f, 0.10f, "#858B95"),
+            Make("black",  "黑", "Black",   0.08f, 0.08f, 0.10f, "#26272D", "#858B95"),
             // 白：略带冰蓝，和蓝色搭配时能看到两端的层次，不是一整条纯白。
-            Make("white",  "白", "White",   0.96f, 0.985f, 1.00f, "#F8FCFF"),
-            Make("red",    "赤", "Crimson", 0.95f, 0.22f, 0.22f, "#FF8A80"),
-            Make("orange", "橙", "Amber",   1.00f, 0.55f, 0.12f, "#FFB74D"),
-            Make("yellow", "黄", "Gold",    1.00f, 0.88f, 0.25f, "#FFE066"),
+            Make("white",  "白", "White",   0.96f, 0.985f, 1.00f, "#4A6577", "#F8FCFF"),
+            Make("red",    "赤", "Crimson", 0.95f, 0.22f, 0.22f, "#B3261E", "#FF8A80"),
+            Make("orange", "橙", "Amber",   1.00f, 0.55f, 0.12f, "#984400", "#FFB74D"),
+            Make("yellow", "黄", "Gold",    1.00f, 0.88f, 0.25f, "#7A5800", "#FFE066"),
             // 绿：把蓝绿色相压开，粒子更像荧光叶片，文字仍保持深色面板上的 4.5:1 对比。
-            Make("green",  "绿", "Verdant", 0.20f, 0.95f, 0.50f, "#78E8A0"),
-            Make("cyan",   "青", "Cyan",    0.25f, 0.88f, 0.90f, "#7DE3E8"),
+            Make("green",  "绿", "Verdant", 0.20f, 0.95f, 0.50f, "#1E6F3E", "#78E8A0"),
+            Make("cyan",   "青", "Cyan",    0.25f, 0.88f, 0.90f, "#0B6A70", "#7DE3E8"),
             // 蓝：提高青蓝通道并保留深蓝核心，渐变时不会发灰或变成普通薄荷色。
-            Make("blue",   "蓝", "Azure",   0.16f, 0.52f, 1.00f, "#83B7FF"),
-            Make("purple", "紫", "Violet",  0.62f, 0.32f, 0.92f, "#C29BFF"),
-            Make("silver", "银", "Silver",  0.78f, 0.82f, 0.88f, "#D7DCE4"),
+            Make("blue",   "蓝", "Azure",   0.16f, 0.52f, 1.00f, "#1F5AB0", "#83B7FF"),
+            Make("purple", "紫", "Violet",  0.62f, 0.32f, 0.92f, "#7338B4", "#C29BFF"),
+            Make("silver", "银", "Silver",  0.78f, 0.82f, 0.88f, "#565F6B", "#D7DCE4"),
         };
 
         private static PetNestChromaColor Make(string id, string cn, string en,
-            float r, float g, float b, string textHex)
+            float r, float g, float b, string textHex, string hudHex)
         {
             PetNestChromaColor color = new PetNestChromaColor();
             color.Id = id;
@@ -80,11 +82,14 @@ namespace BossRush
             color.ParticleG = g;
             color.ParticleB = b;
             color.TextHex = textHex;
+            color.HudHex = hudHex;
             return color;
         }
 
-        /// <summary>异色的金色文字色（深色面板上可读）。</summary>
-        internal const string ShinyTextHex = "#FFC93C";
+        /// <summary>异色的金色文字色（浅纸上可读）。</summary>
+        internal const string ShinyTextHex = "#7E4F00";
+        /// <summary>异色的金色文字色（深底 HUD 上可读）。</summary>
+        internal const string ShinyHudHex = "#FFC93C";
 
         /// <summary>异色粒子色（金）。</summary>
         internal const float ShinyParticleR = 1.00f;
@@ -160,8 +165,8 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 搭配名的**脱离 PetRecord** 重载。远征记录与纪念碑只有两个色 id：
-        /// 崽真死后 PetRecord 已经被移出巢，再也 new 不出一份来。
+        /// 搭配名的**脱离 PetRecord** 重载。外出记录里只有两个色 id：
+        /// 崽放生以后 PetRecord 已经不在巢里，再也 new 不出一份来。
         /// </summary>
         internal static string DescribePair(string chromaA, string chromaB, bool chinese)
         {
@@ -178,23 +183,20 @@ namespace BossRush
         ///   - 两者同时命中：异色优先，但搭配名仍然带上（异色的炫彩崽是双稀有）。
         /// rawName 已经是玩家看到的名字（PetNestService.GetPetDisplayName 的结果）。
         /// </summary>
-        internal static string Decorate(PetNestPetRecord pet, string rawName, bool chinese)
+        internal static string Decorate(PetNestPetRecord pet, string rawName, bool chinese, bool onHud = false)
         {
             if (pet == null) return rawName ?? string.Empty;
-            return Decorate(pet.shiny, pet.chromaA, pet.chromaB, rawName, chinese);
+            return Decorate(pet.shiny, pet.chromaA, pet.chromaB, rawName, chinese, onHud);
         }
 
         /// <summary>
         /// 名字装饰的**脱离 PetRecord** 重载：只吃 shiny + 两个色 id。
         ///
-        /// 为什么需要它（2026-09-20 第三轮）：远征列表、翻牌卡与阵亡纪念碑显示的往往是
-        /// **已经不在巢里**的崽——真死结算会把 PetRecord 移除，而那正是最需要把
-        /// 「金灿灿的异色」「黑白炫彩」显示出来的三个地方。只认 PetRecord 的旧签名
-        /// 在这条路径上必然退化成裸名字，玩家看到的就是「炫彩/异色信息丢了」。
-        /// 于是把颜色三格随记录固化（petShiny / petChromaA / petChromaB、碑文的
-        /// chromaA / chromaB），这里按同一套规则渲染，两条路径的观感完全一致。
+        /// 为什么需要它（2026-09-20 第三轮）：翻牌卡显示的崽可能**已经不在巢里**（回来以后被放生、旧版走散），
+        /// 只认 PetRecord 就会退化成裸名字，玩家看到的就是「炫彩/异色信息丢了」。
+        /// 于是把颜色三格随记录固化（petShiny / petChromaA / petChromaB），按同一套规则渲染。
         /// </summary>
-        internal static string Decorate(bool shiny, string chromaA, string chromaB, string rawName, bool chinese)
+        internal static string Decorate(bool shiny, string chromaA, string chromaB, string rawName, bool chinese, bool onHud = false)
         {
             if (string.IsNullOrEmpty(rawName)) return rawName ?? string.Empty;
 
@@ -204,31 +206,34 @@ namespace BossRush
 
             if (shiny)
             {
+                string gold = onHud ? ShinyHudHex : ShinyTextHex;
                 string prefix = chroma
-                    ? Gradient(DescribePair(chromaA, chromaB, chinese), a, b) + " - "
+                    ? Gradient(DescribePair(chromaA, chromaB, chinese), a, b, onHud) + " - "
                     : string.Empty;
                 // ★ 是 GBK 收录字符（AGENTS 4.14 的字形白名单），不会变豆腐块
-                return "<color=" + ShinyTextHex + "><b>★ " + (chinese ? "异色" : "Shiny")
-                    + "</b></color> " + prefix + "<color=" + ShinyTextHex + "><b>" + rawName + " ★</b></color>";
+                return "<color=" + gold + "><b>★ " + (chinese ? "异色" : "Shiny")
+                    + "</b></color> " + prefix + "<color=" + gold + "><b>" + rawName + " ★</b></color>";
             }
 
             if (!chroma) return rawName;
-            return Gradient(DescribePair(chromaA, chromaB, chinese), a, b) + " - " + Gradient(rawName, a, b);
+            return Gradient(DescribePair(chromaA, chromaB, chinese), a, b, onHud) + " - " + Gradient(rawName, a, b, onHud);
         }
 
         /// <summary>
         /// 逐字线性插值成两色渐变。TMP 的 &lt;gradient&gt; 需要预制的 ColorGradient 资产，
         /// 运行时拿不到，所以这里用逐字 &lt;color&gt; 自己拼——同样是官方字体能渲染的富文本。
-        /// 两端色都取自 TextHex（可读档），因此渐变全程可读。
+        /// 两端色都取自可读档（浅纸 TextHex / 深底 HudHex），因此渐变全程可读。
         /// </summary>
-        internal static string Gradient(string text, PetNestChromaColor a, PetNestChromaColor b)
+        internal static string Gradient(string text, PetNestChromaColor a, PetNestChromaColor b, bool onHud = false)
         {
             if (string.IsNullOrEmpty(text) || a == null || b == null) return text ?? string.Empty;
-            if (text.Length == 1) return "<color=" + a.TextHex + ">" + text + "</color>";
+            string from = onHud ? a.HudHex : a.TextHex;
+            string to = onHud ? b.HudHex : b.TextHex;
+            if (text.Length == 1) return "<color=" + from + ">" + text + "</color>";
 
             int ar, ag, ab, br, bg, bb;
-            if (!TryParseHex(a.TextHex, out ar, out ag, out ab)
-                || !TryParseHex(b.TextHex, out br, out bg, out bb))
+            if (!TryParseHex(from, out ar, out ag, out ab)
+                || !TryParseHex(to, out br, out bg, out bb))
             {
                 return text;
             }

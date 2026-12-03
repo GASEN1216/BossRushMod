@@ -464,6 +464,7 @@ namespace BossRush
                     return true;
                 }
 
+                _storyPlayer.RetrySeenRewards(config.Data, config.DisplayName);
                 PermanentDuckNpcStoryEvent story = PermanentDuckNpcStoryPlayer.FindPending(
                     _npcId, config.Data, AffinityManager.GetLevel(_npcId));
                 if (story == null)

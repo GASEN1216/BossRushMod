@@ -201,6 +201,7 @@ namespace BossRush
                     ModBehaviour.DevLog("[BossRush] [WARNING] 出征令词缀身体阵营兜底失败: " + teamEx.Message);
                 }
                 character.gameObject.name = "BossRush_Affix_" + preset.displayName;
+                if (IsDaXingXingPreset(preset)) bossRushOwnedDaXingXing.Add(character);
                 character.dropBoxOnDead = false;
                 if (InfiniteHellMode) ApplyInfiniteHellScaling(character, preset);
                 ApplyBossStatMultiplier(character);

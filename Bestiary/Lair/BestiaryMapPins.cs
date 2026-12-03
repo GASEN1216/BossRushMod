@@ -36,6 +36,9 @@ namespace BossRush
             internal BestiaryPinStyle Style;
             /// <summary>跟人的图钉（目标被销毁后 Target 与 Health 都成了 Unity 的空，不能拿它们判是不是固定图钉）。</summary>
             internal bool Follows;
+#if BOSSRUSH_DEV
+            internal int Published;
+#endif
         }
 
         private readonly List<Pin> pins = new List<Pin>();
@@ -82,8 +85,9 @@ namespace BossRush
         {
             Pin pin = Find(id);
             if (pin == null || pin.Style == style) return;
+            BestiaryPinStyle previous = pin.Style;
             pin.Style = style;
-            Apply(pin);
+            if (!Apply(pin)) pin.Style = previous;
         }
 
         internal void Remove(int id)
@@ -130,6 +134,40 @@ namespace BossRush
             return pin != null && pin.Root != null;
         }
 
+#if BOSSRUSH_DEV
+        /// <summary>读取这一枚遭遇标记在官方对应地图层的登记，核对是固定图钉还是跟随指定角色。</summary>
+        internal bool DevReadEncounterPin(int id, int scene, Transform target, out Vector3 position)
+        {
+            position = Vector3.zero;
+            Pin pin = Find(id);
+            if (pin == null || pin.Poi == null || pin.Style != BestiaryPinStyle.Head || pin.Follows != (target != null)
+                || !ReferenceEquals(pin.Target, target) || !PointsOfInterests.Points.Contains(pin.Poi)) return false;
+            int index = pin.Poi.OverrideScene;
+            if (index < 0) index = pin.Poi.gameObject.scene.buildIndex;
+            if (index != scene) return false;
+            position = pin.Poi.transform.position;
+            return true;
+        }
+
+        /// <summary>按官方地图的场景规则读取已登记的真实图钉。</summary>
+        internal bool DevReadPublishedPin(int id, out Vector3 position, out string label, out int revision)
+        {
+            position = Vector3.zero;
+            label = null;
+            revision = 0;
+            Pin pin = Find(id);
+            Scene? scene = MultiSceneCore.ActiveSubScene;
+            if (pin == null || pin.Poi == null || !PointsOfInterests.Points.Contains(pin.Poi) || !scene.HasValue) return false;
+            int index = pin.Poi.OverrideScene;
+            if (index < 0) index = pin.Poi.gameObject.scene.buildIndex;
+            if (index != scene.Value.buildIndex) return false;
+            position = pin.Poi.transform.position;
+            label = pin.Poi.DisplayName;
+            revision = pin.Published;
+            return true;
+        }
+#endif
+
         /// <summary>每帧：跟人的图钉挪到目标身上；目标没了或倒下就摘（赶在官方 0.5 秒销毁尸体之前）。</summary>
         internal void Frame()
         {
@@ -153,8 +191,9 @@ namespace BossRush
         {
             bool now = L10n.IsChinese;
             if (now == chinese) return;
-            chinese = now;
-            for (int i = 0; i < pins.Count; i++) Apply(pins[i]);
+            bool applied = true;
+            for (int i = 0; i < pins.Count; i++) applied &= Apply(pins[i]);
+            if (applied) chinese = now;
         }
 
         public void Dispose()
@@ -189,7 +228,11 @@ namespace BossRush
                     Style = style,
                     Follows = target != null,
                 };
-                Apply(pin);
+                if (!Apply(pin))
+                {
+                    UnityEngine.Object.Destroy(root);
+                    return 0;
+                }
                 pins.Add(pin);
                 return pin.Id;
             }
@@ -201,12 +244,12 @@ namespace BossRush
             }
         }
 
-        private static void Apply(Pin pin)
+        private static bool Apply(Pin pin)
         {
             try
             {
                 SimplePointOfInterest poi = pin.Poi;
-                if (poi == null) return;
+                if (poi == null) return false;
                 Color color = ColorOf(pin.Style);
                 poi.Color = color;
                 poi.ShadowColor = color;
@@ -214,10 +257,15 @@ namespace BossRush
                 poi.IsArea = false;
                 poi.HideIcon = false;
                 poi.Setup(BossMapBeaconFx.GetIcon(), pin.LabelKey, false, pin.SceneId);
+#if BOSSRUSH_DEV
+                pin.Published++;
+#endif
+                return true;
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog(BestiaryData.LogPrefix + "[WARNING] 地图图钉登记失败: " + e.Message);
+                return false;
             }
         }
 

@@ -16,9 +16,9 @@ namespace BossRush
             GameObject panel = new GameObject("SkyIslandControls", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(parent, false);
             Image background = panel.GetComponent<Image>();
-            background.color = BossRushUIColors.SurfaceRaised;
+            background.color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(background, 10, BossRushUISkinPart.Card);
-            BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);
+            BossRushUI.ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushHudColors.Stroke);
             VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
             layout.spacing = 8;
@@ -27,19 +27,19 @@ namespace BossRush
             panel.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             Label(panel.transform, L10n.T("天空岛 · 晴岚群岛", "Sky Islands · Qinglan Archipelago"), 24, 34);
             // 撤离点由 SkyIslandExtractionRings 画出贴地圆环，半径等于 SkyIslandSession.ExtractionRadius。
-            // 颜色写实际色：码头用 BossRushUIColors.Accent（青绿），其余三处用 SuccessText（薄荷绿）。
+            // 颜色写实际色：码头用 BossRushHudColors.Accent（青绿），其余三处用 SuccessText（薄荷绿）。
             // 布局 v2：悬根林 / 残星工坊广场随各自航标点亮出现，钟庭在两端航标都亮之后出现（与撤离判定同一事实源 *ExitIfUnlocked）。
             // 以前写的「蓝环」与画出来的颜色对不上，照着找的人会以为环没刷出来。
             Label(panel.transform, L10n.T("从基地的船点出发。岛上按地图键看全岛；站进码头的青色环停 3 秒就能返航。修好风标或星灯，悬根林或残星工坊广场会出现绿环；两端航标都亮了，归航钟庭的绿环也能用。",
                 "Leave from the boat at base. Press the map key on the island to see all of it; stand in the teal ring at the dock for 3 seconds to head back. Fixing the wind beacon or the star lamp opens a green ring on the Hanging Root Wood or Fallen Star Workshop plaza; once both beacons are lit, the green ring at the Homecoming Bell Court works too."), 17, 66);
-            Button(panel.transform, L10n.T("从基地前往天空岛", "Depart base for Sky Islands"), BossRushUIColors.Success, delegate
+            Button(panel.transform, L10n.T("从基地前往天空岛", "Depart base for Sky Islands"), BossRushHudColors.Success, delegate
             {
                 string reason;
                 if (!SkyIslandSession.CanEnter(host, out reason)) { report(reason, true); return; }
                 closeMenu();
                 SkyIslandSession.Enter(host, report);
             });
-            Button(panel.transform, L10n.T("打开天空岛地图", "Open the Sky Islands map"), BossRushUIColors.Accent, delegate
+            Button(panel.transform, L10n.T("打开天空岛地图", "Open the Sky Islands map"), BossRushHudColors.Accent, delegate
             {
                 SkyIslandSession session = host.GetComponent<SkyIslandSession>();
                 if (session == null) { report(EnterFirst, true); return; }
@@ -48,7 +48,7 @@ namespace BossRush
             SkyIslandSession currentSession = host.GetComponent<SkyIslandSession>();
             string lightName = currentSession == null ? L10n.T("晴昼", "Daylight") : currentSession.LightingPresetName;
             Button lightButton = Button(panel.transform, L10n.T("光色：", "Lighting: ") + lightName +
-                L10n.T(" · 点击切换", " · Cycle preset"), BossRushUIColors.Accent, delegate
+                L10n.T(" · 点击切换", " · Cycle preset"), BossRushHudColors.Accent, delegate
             {
                 SkyIslandSession session = host.GetComponent<SkyIslandSession>();
                 if (session == null || !session.CanChangeLighting)
@@ -59,7 +59,7 @@ namespace BossRush
 #if BOSSRUSH_DEV
             // 开发构建：强制夜里，验收云蚋与夜风用。只改本 Mod 读到的钟点（SkyIslandLighting.ClockHours），不拨官方时钟——时钟随存档保存。
             Button(panel.transform, L10n.T("强制夜里：", "Force night: ") + (SkyIslandNight.DevForceNight ? L10n.T("开", "on") : L10n.T("关", "off")) +
-                L10n.T(" · 点击切换", " · toggle"), BossRushUIColors.Warning, delegate
+                L10n.T(" · 点击切换", " · toggle"), BossRushHudColors.Warning, delegate
             {
                 SkyIslandNight.DevForceNight = !SkyIslandNight.DevForceNight;
                 report(SkyIslandNight.DevForceNight ? L10n.T("已强制夜里（只改本 Mod 读数）", "Night forced (mod reading only)")
@@ -71,19 +71,19 @@ namespace BossRush
             row.transform.SetParent(panel.transform, false);
             row.GetComponent<HorizontalLayoutGroup>().spacing = 8;
             row.AddComponent<LayoutElement>().preferredHeight = 44;
-            Button(row.transform, L10n.T("巡览下一地标", "Visit next landmark"), BossRushUIColors.Accent, delegate
+            Button(row.transform, L10n.T("巡览下一地标", "Visit next landmark"), BossRushHudColors.Accent, delegate
             {
                 SkyIslandSession session = host.GetComponent<SkyIslandSession>();
                 if (session == null) { report(EnterFirst, true); return; }
                 closeMenu(); session.VisitNextLandmark();
             });
-            Button(row.transform, L10n.T("本区测试敌人", "Local test enemy"), BossRushUIColors.Warning, delegate
+            Button(row.transform, L10n.T("本区测试敌人", "Local test enemy"), BossRushHudColors.Warning, delegate
             {
                 SkyIslandSession session = host.GetComponent<SkyIslandSession>();
                 if (session == null) { report(EnterFirst, true); return; }
                 closeMenu(); session.SpawnEnemy();
             });
-            Button(row.transform, L10n.T("立即返回基地", "Return to base"), BossRushUIColors.Danger, delegate
+            Button(row.transform, L10n.T("立即返回基地", "Return to base"), BossRushHudColors.Danger, delegate
             {
                 SkyIslandSession session = host.GetComponent<SkyIslandSession>();
                 if (session == null)
@@ -100,7 +100,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(text);
             text.text = value;
             text.fontSize = size;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.raycastTarget = false;
             // 只给下限、不钉死高度：LayoutElement 的布局优先级高于 TMP，钉死 preferredHeight 会让
             // 纵向布局永远取这个数，长说明（尤其英文）折行后多出来的行直接画到下面的按钮上。

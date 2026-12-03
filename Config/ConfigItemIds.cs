@@ -156,5 +156,7 @@ namespace BossRush
         public const int ZhurongFlamethrower = 500221;
         /// <summary>蓝图：祝融喷火器。小明任务 590218 的奖励，工作台登记后能做祝融喷火器；交过任务后小明处可补买。</summary>
         public const int ZhurongBlueprint = 500222;
+        /// <summary>弹弓：弹弓顽童手里那把，偶尔掉；玩家也能用，打中让对方减速。配置在 Integration/Bestiary/BestiarySlingshot.cs。</summary>
+        public const int Slingshot = 500448;
     }
 }

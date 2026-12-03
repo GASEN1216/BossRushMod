@@ -12,6 +12,55 @@ internal static partial class Program
         UnconfirmedLostItemCanBeRetried();
         PartialMergeBeforeInventoryException();
         MissingAfterFailedDeliveryDoesNotBecomePickup();
+        DetachedItemKeepsCustodyAfterNotification();
+        CloseConfirmsBufferOnce();
+        ClosePreservesFailedCount(true);
+        ClosePreservesFailedCount(false);
+        SceneSnapshotIncludesReturnedStack(false);
+        SceneSnapshotIncludesReturnedStack(true);
+    }
+
+    private static void SceneSnapshotIncludesReturnedStack(bool buffer)
+    {
+        using (var lost = new BestiaryLostItems(new BestiaryMapPins()))
+        {
+            var player = new CharacterMainControl();
+            var original = new Item { TypeID = 918, StackCount = 120 };
+            SetUpTheft(lost, player, new CharacterMainControl(), false, original);
+            LevelManager leaving = LevelManager.Instance;
+            int capturedBuffer = 0;
+            if (buffer)
+            {
+                ItemUtilities.Receive = incoming => { };
+                PlayerStorage.AfterBuffer = incoming => { if (incoming.TypeID == 918) capturedBuffer += incoming.StackCount; };
+            }
+
+            BestiaryLostItems.OnBeforeSceneSave(null);
+            BestiaryLostItems.OnBeforeSceneSave(new LevelManager { MainCharacter = player });
+            LevelManager.Instance = new LevelManager { MainCharacter = new CharacterMainControl() };
+            BestiaryLostItems.OnBeforeSceneSave(leaving);
+            LevelManager.Instance = leaving;
+            Check(lost.Open == 1 && ItemUtilities.SendCalls == 0, "缺少关卡或保存其它关卡时不结当前失物账");
+            BestiaryLostItems.OnBeforeSceneSave(leaving);
+            // 宿主在 startedLoading 事件前采集角色和仓库；新角色只能读回这份快照。
+            Item saved = player.CharacterItem.Inventory.Content.Find(item => item.TypeID == 918);
+            int capturedPack = saved != null ? saved.StackCount : 0;
+            var reloaded = new CharacterMainControl();
+            if (capturedPack > 0) reloaded.CharacterItem.Inventory.Put(new Item { TypeID = 918, StackCount = capturedPack });
+            LevelManager.Instance = new LevelManager { MainCharacter = reloaded };
+            BestiaryLostItems.OnBeforeSceneSave(leaving);
+            SceneLoader.StartLoading();
+
+            int restoredPack = reloaded.CharacterItem.Inventory.Content.Find(item => item.TypeID == 918)?.StackCount ?? 0;
+            Check(restoredPack + capturedBuffer == 120 && restoredPack == (buffer ? 0 : 120),
+                "旧角色快照捕获 918 全部 120 件，新场景能从背包或待领取区取回");
+            Check(!buffer || PlayerStorage.Receipts.ContainsKey(original.GetInstanceID()), "满包时只确认本件原物的待领取收据");
+            Check(lost.Open == 0 && lost.DevReturned == 1 && lost.DevUnverified == 0
+                && lost.DevLastReturn == BestiaryLostEvent.SceneChange && ItemUtilities.SendCalls == 1,
+                "保存入口重复触发，后续 startedLoading 到达时仍只归还一次");
+            player.CharacterItem.Inventory.Put(new Item());
+            Check(lost.Steal(player, new CharacterMainControl(), 1, 0, 0) < 0, "旧出击采集快照后不会再偷走物品");
+        }
     }
 
     private static void LostItemPickedUpInDeathFrame()
@@ -21,9 +70,12 @@ internal static partial class Program
         {
             var player = new CharacterMainControl { IsMainCharacter = true };
             var thief = new CharacterMainControl();
-            Item item = SetUpGroundTheft(lost, player, thief);
+            Item item = SetUpTheft(lost, player, thief);
+            Check(lost.DevOutstandingCounts()[item.TypeID] == 4, "拾回前，失物原堆按实物数量计入在外");
             player.CharacterItem.Inventory.Put(item);
             item.AgentUtilities.ReleaseActiveAgent();
+            Check(lost.Open == 1 && !lost.DevOutstandingCounts().ContainsKey(item.TypeID),
+                "拾回后仍待 Tick 结账时，同一堆只由背包计数");
 
             BestiaryLostItems.OnCharacterDead(player);
             Check(ItemUtilities.SendCalls == 0, "拾取与阵亡同帧：不能把在背包里的原件传给官方合堆");
@@ -38,10 +90,12 @@ internal static partial class Program
         using (var lost = new BestiaryLostItems(new BestiaryMapPins()))
         {
             var player = new CharacterMainControl();
-            Item item = SetUpGroundTheft(lost, player, new CharacterMainControl());
+            Item item = SetUpTheft(lost, player, new CharacterMainControl());
             var inPack = new Item { StackCount = 2 };
             player.CharacterItem.Inventory.Put(inPack);
             item.StackCount = 2;
+            Check(lost.DevOutstandingCounts()[item.TypeID] == 2,
+                "地面余量已经部分合堆时，只把尚未收回的两件计为在外");
             var inStorage = new Item { StackCount = 5 };
             PlayerStorage.Inventory.Put(inStorage);
             ItemUtilities.Receive = incoming =>
@@ -64,7 +118,7 @@ internal static partial class Program
         using (var lost = new BestiaryLostItems(pins))
         {
             var player = new CharacterMainControl();
-            Item item = SetUpGroundTheft(lost, player, new CharacterMainControl());
+            Item item = SetUpTheft(lost, player, new CharacterMainControl());
             ItemUtilities.Receive = incoming => throw new InvalidOperationException("库存没有收走物品");
             Check(!lost.ReturnAll(BestiaryLostEvent.SceneChange), "交付失败时，切图调用方必须收到未结清");
             Check(lost.Open == 1 && lost.DevReturned == 0 && pins.Active.Count == 1 && item.AgentUtilities.ActiveAgent != null, "失败保留失物账和可拾取体");
@@ -86,7 +140,7 @@ internal static partial class Program
     {
         using (var lost = new BestiaryLostItems(new BestiaryMapPins()))
         {
-            SetUpGroundTheft(lost, new CharacterMainControl(), new CharacterMainControl());
+            SetUpTheft(lost, new CharacterMainControl(), new CharacterMainControl());
             ItemUtilities.Receive = incoming =>
             {
                 incoming.Destroyed = true;
@@ -103,7 +157,7 @@ internal static partial class Program
         using (var lost = new BestiaryLostItems(new BestiaryMapPins()))
         {
             var player = new CharacterMainControl();
-            Item item = SetUpGroundTheft(lost, player, new CharacterMainControl());
+            Item item = SetUpTheft(lost, player, new CharacterMainControl());
             var target = new Item { StackCount = 2 };
             player.CharacterItem.Inventory.Put(target);
             ItemUtilities.Receive = incoming =>
@@ -119,19 +173,75 @@ internal static partial class Program
         }
     }
 
-    private static Item SetUpGroundTheft(BestiaryLostItems lost, CharacterMainControl player, CharacterMainControl thief)
+    private static void DetachedItemKeepsCustodyAfterNotification()
+    {
+        var player = new CharacterMainControl();
+        var thief = new CharacterMainControl();
+        using (var lost = new BestiaryLostItems(new BestiaryMapPins { ThrowOnPin = true }))
+        {
+            LevelManager.Instance = new LevelManager { MainCharacter = player };
+            ItemUtilities.Receive = player.CharacterItem.Inventory.Put;
+            var item = new Item();
+            player.CharacterItem.Inventory.Put(item);
+            item.ThrowAfterDetach = true;
+            int slot = lost.Steal(player, thief, 1, 0, 0);
+            Check(lost.Holding(slot, thief) && lost.Open == 1 && lost.DevStolen == 1, "出包后通知和图钉都抛错仍返回已登记的格号");
+            Check(lost.ReturnAll(BestiaryLostEvent.SceneChange) && item.InInventory == player.CharacterItem.Inventory
+                && lost.DevReturned == 1 && lost.Open == 0, "异常后仍只归还原实例一次");
+        }
+    }
+
+    private static void CloseConfirmsBufferOnce()
+    {
+        var lost = new BestiaryLostItems(new BestiaryMapPins());
+        var player = new CharacterMainControl();
+        Item original = SetUpTheft(lost, player, new CharacterMainControl());
+        var target = new Item { StackCount = 1 };
+        player.CharacterItem.Inventory.Put(target);
+        ItemUtilities.Receive = incoming => { target.StackCount++; throw new InvalidOperationException("目标先合一件"); };
+        int buffered = 0;
+        PlayerStorage.AfterBuffer = incoming =>
+        {
+            buffered = incoming.StackCount;
+            lost.Dispose();
+            throw new InvalidOperationException("已登记收据，原件尚未销毁");
+        };
+        lost.Dispose();
+        lost.Dispose();
+        Check(PlayerStorage.BufferCalls == 1 && PlayerStorage.Receipts.Count == 1 && buffered == 3 && original.Destroyed && target.StackCount == 2,
+            "待领取已收后监听抛错或重入不会重复投递、遗留可拾原件");
+        Check(lost.DevReturned == 1 && lost.Open == 0 && LevelManager.EvacuationSubscribers == 0, "仅在同实例收据核对后结清退订");
+    }
+
+    private static void ClosePreservesFailedCount(bool dropBeforeClosing)
+    {
+        var lost = new BestiaryLostItems(new BestiaryMapPins());
+        Item original = SetUpTheft(lost, new CharacterMainControl(), new CharacterMainControl(), dropBeforeClosing);
+        ItemUtilities.Receive = incoming => { };
+        PlayerStorage.RefuseBuffer = true;
+        lost.Dispose();
+        Check(PlayerStorage.BufferCalls == 1 && lost.Open == 1 && lost.DevReturned == 0 && lost.DevUnverified > 0
+            && original.AgentUtilities.ActiveAgent != null && lost.DevDropped == 1, "两个去向均无收据时保留失败计数和可拾取原件");
+        Check(LevelManager.EvacuationSubscribers == 0 && SceneLoader.LoadingSubscribers == 0, "关闭后不留下跨出击订阅");
+    }
+
+    private static Item SetUpTheft(BestiaryLostItems lost, CharacterMainControl player, CharacterMainControl thief, bool drop = true, Item item = null)
     {
         LevelManager.Instance = new LevelManager { MainCharacter = player };
-        BestiaryRuntimeModule.Current = new BestiaryRuntimeModule { Raid = new BestiaryRaid { LostItems = lost } };
+        BestiaryRuntimeModule.Current = new BestiaryRuntimeModule { Raid = new BestiaryRaid { Level = LevelManager.Instance, LostItems = lost } };
         PlayerStorage.Inventory = new Inventory();
+        PlayerStorage.Receipts.Clear();
+        PlayerStorage.BufferCalls = 0;
+        PlayerStorage.RefuseBuffer = false;
+        PlayerStorage.AfterBuffer = null;
         ItemUtilities.SendCalls = 0;
         ItemUtilities.Receive = player.CharacterItem.Inventory.Put;
-        var item = new Item();
+        if (item == null) item = new Item();
         player.CharacterItem.Inventory.Put(item);
         lost.Tick(17);
         int slot = lost.Steal(player, thief, 1, 0, 0);
         Check(slot >= 0 && item.InInventory == null && lost.Open == 1, "从背包偷走一堆并登记");
-        lost.ThiefGone(slot, thief, Vector3.zero, true);
+        if (drop) lost.ThiefGone(slot, thief, Vector3.zero, true);
         return item;
     }
 }

@@ -9,15 +9,22 @@
 //   - Plug 成功才销毁旧件；失败时新件当场销毁，不会塞进背包变成额外掉落。
 //   - 穿上的件按 65% 耐久，尸体里搜到的就是这件。
 //   - typeId == 0 表示清空这个槽（去掉随机面罩 / 耳机）。
+//   - 2026-12-02 百兽化外观：对照表加背包 36–38 与毛帽 1312、头巾 1635、草帽 1636，槽名照官方 "Backpack"；
+//     穿上的背包同帽子一样进尸体箱（官方只在主角死亡时过滤 DontDropOnDeadInSlot）。
 // 2026-11-30 百兽志实机：官方 Slot.Plug / Unplug 本身就触发 onSlotContentChanged，装备外观建一次；原来插完再手动
 // ForceInvokeSlotContentChangedEvent，同一件装备会再建一个外观代理换掉第一个。角色还在官方距离休眠里（没激活过）时，
 // 第一个代理销毁时不走 OnDestroy、不退订，死亡掉箱时官方报「release的对象与调用者不一致」并打整段堆栈
 // （拾荒雏鸭 7 次击杀 7 次）。所以插拔只交给官方事件，不再手动刷新。
+//
+// 2026-12-02 百兽志「名字说拿什么就拿什么」：固定武器使用官方武器槽。
+// 备弹与防掉落在交付实例前验证，缺模型或弹药时保留原装。
 // ============================================================================
 
 using System;
+using Duckov.Utilities;
 using ItemStatsSystem;
 using ItemStatsSystem.Items;
+using UnityEngine;
 
 namespace BossRush
 {
@@ -51,6 +58,115 @@ namespace BossRush
             finally { if (piece != null) piece.DestroyTree(); }
         }
 
+        /// <summary>只替换已知主武器/近战槽。先准备实例、备弹和掉落标签，成功插入后才收走旧件。</summary>
+        internal static void EquipFixedWeapon(CharacterMainControl character, string slotName, int typeId, string key,
+            int ammoTypeId, bool noDrop, bool clearHitBuff)
+        {
+            Item body = character.CharacterItem;
+            Slot slot = body != null ? SkyIslandBossForge.FindSlot(body, slotName) : null;
+            if (slot == null) throw new InvalidOperationException("缺少固定武器槽 " + slotName);
+            Item old = slot.Content;
+            bool reuse = old != null && old.TypeID == typeId;
+            Item weapon = reuse ? old : ItemAssetsCollection.InstantiateSync(typeId);
+            Item held = character.CurrentHoldItemAgent != null ? character.CurrentHoldItemAgent.Item : null;
+            bool committed = false;
+            try
+            {
+                if (weapon == null || weapon.TypeID != typeId || weapon.DisplayNameRaw != key || (!reuse && !slot.CanPlug(weapon)))
+                    throw new InvalidOperationException("武器不可用 " + typeId);
+                if (noDrop)
+                {
+                    Tag destroy = GameplayDataSettings.Tags.DestroyOnLootBox;
+                    if (destroy == null) throw new InvalidOperationException("缺少尸体箱销毁标签");
+                    weapon.Tags.Add(destroy);
+                }
+                if (!reuse && old != null && old.UseDurability && old.MaxDurability > 0f && weapon.UseDurability)
+                {
+                    weapon.DurabilityLoss = old.DurabilityLoss;
+                    weapon.Durability = weapon.MaxDurability * (old.Durability / old.MaxDurability);
+                }
+                if (!reuse && character.characterPreset != null) weapon.FromInfoKey = character.characterPreset.nameKey;
+                ItemSetting_Gun gun = null;
+                if (ammoTypeId > 0)
+                {
+                    gun = weapon.GetComponent<ItemSetting_Gun>();
+                    if (gun == null) throw new InvalidOperationException("不是枪 " + typeId);
+                    if (clearHitBuff) gun.buff = null;
+                }
+                if (!reuse)
+                {
+                    Item previous;
+                    if (!slot.Plug(weapon, out previous) || character.agentHolder.ChangeHoldItem(weapon) == null)
+                        throw new InvalidOperationException("无法装备固定武器 " + typeId);
+                }
+                Item oldReserve = null;
+                if (gun != null)
+                {
+                    if (!reuse && old != null && character.characterPreset != null)
+                        oldReserve = DisplacedReserve(body, old, gun, character.characterPreset.nameKey);
+                    EnsureAmmo(body, gun, ammoTypeId, weapon.FromInfoKey);
+                }
+                committed = true;
+                try
+                {
+                    if (oldReserve != null) { oldReserve.Detach(); oldReserve.DestroyTree(); }
+                }
+                finally { if (!reuse && old != null) old.DestroyTree(); }
+            }
+            finally
+            {
+                if (!committed && !reuse && weapon != null)
+                {
+                    // Plug 会在更新槽后发事件；回调抛错时也按实际所有权撤销。
+                    if (slot.Content == weapon) slot.Unplug();
+                    if (slot.Content == null && old != null)
+                    {
+                        Item displaced;
+                        slot.Plug(old, out displaced);
+                    }
+                    if (held != (character.CurrentHoldItemAgent != null ? character.CurrentHoldItemAgent.Item : null))
+                        character.agentHolder.ChangeHoldItem(held);
+                    if (slot.Content != weapon) weapon.DestroyTree();
+                }
+            }
+        }
+
+        // 当前九种底模的普通生成条目不出子弹。官方 AddBullet 最后为原主枪生成一叠、标记 preset.nameKey。
+        // 只在换枪和补弹成功后收走这份旧备弹；仍可使用、不同来源或来源有歧义的弹均保留。
+        private static Item DisplacedReserve(Item body, Item displaced, ItemSetting_Gun next, string source)
+        {
+            ItemSetting_Gun previous = displaced.GetComponent<ItemSetting_Gun>();
+            if (previous == null || body.Inventory == null || string.IsNullOrEmpty(source)) return null;
+            Slot secondary = SkyIslandBossForge.FindSlot(body, "SecondaryWeapon");
+            Item sidearm = secondary != null ? secondary.Content : null;
+            ItemSetting_Gun other = sidearm != null ? sidearm.GetComponent<ItemSetting_Gun>() : null;
+            Item candidate = null;
+            foreach (Item ammo in body.Inventory)
+            {
+                if (ammo == null || !ammo.GetBool("IsBullet", false) || ammo.FromInfoKey != source
+                    || !previous.IsValidBullet(ammo) || next.IsValidBullet(ammo) || (other != null && other.IsValidBullet(ammo))) continue;
+                if (candidate != null) return null;
+                candidate = ammo;
+            }
+            return candidate;
+        }
+
+        private static void EnsureAmmo(Item body, ItemSetting_Gun gun, int ammoTypeId, string source)
+        {
+            Item loaded = gun.GetCurrentLoadedBullet();
+            if (loaded != null && gun.IsValidBullet(loaded)) return;
+            if (body.Inventory == null) throw new InvalidOperationException("没有备弹背包");
+            foreach (Item item in body.Inventory)
+                if (item != null && item.GetBool("IsBullet", false) && gun.IsValidBullet(item)) return;
+            Item ammo = ItemAssetsCollection.GetPrefab(ammoTypeId);
+            if (ammo == null || ammo.TypeID != ammoTypeId || !gun.IsValidBullet(ammo))
+                throw new InvalidOperationException("兜底弹药不匹配 " + ammoTypeId);
+            SkyIslandEnemyArmory.TopUpReserve(body, gun, ammoTypeId, source);
+            foreach (Item item in body.Inventory)
+                if (item != null && item.TypeID == ammoTypeId && gun.IsValidBullet(item)) return;
+            throw new InvalidOperationException("没有收到备弹 " + ammoTypeId);
+        }
+
         // ID / 原始名称对照本机官方 resources.assets 的 ItemAssetsCollection 核过（潮闸镇 2026-11 首次核对，末班编组站沿用）。
         // 只收普通 1–4 级件：穿在身上的就是尸体可搜到的装备，外形差异不靠额外奖励。
         private static string OfficialKey(int typeId)
@@ -63,6 +179,9 @@ namespace BossRush
                 case 32: return "Item_ArmorLV1";
                 case 33: return "Item_ArmorLV2";
                 case 34: return "Item_ArmorLV4";
+                case 36: return "Item_BackpackLV1";
+                case 37: return "Item_BackpackLV2";
+                case 38: return "Item_BackpackLV3";
                 case 42: return "Item_HelmatLV2";
                 case 43: return "Item_HelmatLV3";
                 case 44: return "Item_HelmatLV4";
@@ -77,6 +196,9 @@ namespace BossRush
                 case 1144: return "Item_HelmatLV2_2";
                 case 1145: return "Item_HelmatLV3_2";
                 case 1146: return "Item_HelmatLV3_UN";
+                case 1312: return "Item_HelmatLV1_Snow";
+                case 1635: return "Item_Helmat_Island_Headscarf";
+                case 1636: return "Item_Helmat_Island_Straw";
                 default: throw new InvalidOperationException("未登记的岗位装备 " + typeId);
             }
         }

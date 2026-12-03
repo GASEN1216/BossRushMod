@@ -2,7 +2,7 @@
   "schema": 1,
   "bundles": {
     "Assets/Equipment/bestiary_gear": {
-      "sha256": "d24d09feffcfab8d2587ce7be637ec290eeaaea32b4dbdfb7583e21acdfb3db2",
+      "sha256": "cf413a52d2ce5a22e2ae61b6c5ca1eb74bbea7fe274d39d2235e3c6da2ac63f4",
       "items": [],
       "models": [
         "BestiaryArcPistol_Gun_Model",
@@ -27,6 +27,7 @@
         "BestiaryRustyNailShotgun_Gun_Model",
         "BestiaryScarecrowCloak_Armor_Model",
         "BestiaryScarecrowHood_Helmet_Model",
+        "BestiarySlingshot_Gun_Model",
         "BestiaryTidalFrogmanSuit_Armor_Model",
         "BestiaryTrackwalkerCap_Helmet_Model",
         "BestiaryTrackwalkerHiVisCoat_Armor_Model",

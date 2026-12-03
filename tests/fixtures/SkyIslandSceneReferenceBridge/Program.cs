@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BossRush;
 using Duckov.Scenes;
 using Eflatun.SceneReference;
@@ -164,11 +165,17 @@ internal static class Program
         Check(Duckov.UI.BlackScreen.Counter == 0, "failed island load releases its unmatched black screen reference");
         Check(RunLoad(foreignReference) == null, "cancellation never leaks into other maps' loads");
         int saves = LevelManager.SaveBeforeLoadCalls;
+        var saveTrace = new List<string>();
+        BestiaryLostItems.BeforeSave = level => saveTrace.Add("return:" + level.gameObject.name);
+        BestiaryLostItems.Capture = level => saveTrace.Add("snapshot:" + level.gameObject.name);
         manager.NotifySaveBeforeLoadScene(true);
         Check(LevelManager.SaveBeforeLoadCalls == saves,
             "a half-initialized character must not overwrite the official pre-departure snapshot");
+        Check(saveTrace.Count == 0, "suppressed saves do not dispatch a departure");
         foreignManager.NotifySaveBeforeLoadScene(true);
         Check(LevelManager.SaveBeforeLoadCalls == saves + 1, "other maps' pre-departure save is never suppressed");
+        Check(string.Join(",", saveTrace) == "return:OtherLevelManager,snapshot:OtherLevelManager", "notify loss owner before the official snapshot");
+        BestiaryLostItems.BeforeSave = BestiaryLostItems.Capture = null;
         manager.MainCharacter.Health.IsDead = true;
         manager.NotifySaveBeforeLoadScene(true);
         Check(LevelManager.SaveBeforeLoadCalls == saves + 2, "official death still owns its own save");

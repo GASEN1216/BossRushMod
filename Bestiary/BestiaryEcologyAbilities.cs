@@ -31,7 +31,7 @@ namespace BossRush
     /// <summary>一次预警中的落招 / 一枚飞行中的抛物（池化）。</summary>
     internal sealed class BestiaryAbilityCast
     {
-        internal bool Live, FromDeath, IsLob, Resolving;
+        internal bool Live, FromDeath, IsLob, Resolving, TravelBreach;
         internal BestiaryAbility A;
         internal BestiaryMember Owner;
         internal CharacterMainControl Source, Target;
@@ -48,7 +48,7 @@ namespace BossRush
         internal bool Live, Effects;
         internal BestiaryAbility A;
         internal BestiaryMember Follow;
-        internal CharacterMainControl Source;
+        internal CharacterMainControl Source, LairVictim;
         internal Teams Team;
         internal float FamilyDamage, Radius, Until, NextTick;
         internal Vector3 Center;
@@ -136,6 +136,8 @@ namespace BossRush
             m.Dormant = false;
             m.RushPhase = 0;
             m.RushTarget = null;
+            m.VanishUntil = 0f;
+            m.VanishTarget = null;
             EndBoost(m);
             UnregisterGuard(m);
             BestiaryFxShield shield = m.ShieldFx;
@@ -213,7 +215,7 @@ namespace BossRush
                 HoldFrenzy(m, a, BestiaryAbilityRules.Triggered(a, s), pos, now);
                 return false;
             }
-            if (!BestiaryAbilityRules.Ready(m.AbilityReadyAt, now) || m.RushPhase != 0 || m.ShieldUntil > 0f) return false;
+            if (!BestiaryAbilityRules.Ready(m.AbilityReadyAt, now) || m.RushPhase != 0 || m.ShieldUntil > 0f || m.VanishUntil > 0f) return false;
             if (!BestiaryAbilityRules.Triggered(a, s)) return false;
             if (TryCast(m, ai, a, target, pos, now))
             {
@@ -239,7 +241,7 @@ namespace BossRush
                     BestiaryAbilityFx.FrenzyFlare(pos, a.Style);
                     return true;
                 case BestiaryAbilityKind.Command: return Command(m, a, target, pos, now);
-                case BestiaryAbilityKind.Blink: return Blink(m, ai, a, target, pos);
+                case BestiaryAbilityKind.Blink: return BlinkOrVanish(m, ai, a, target, pos, now);
                 case BestiaryAbilityKind.Alarm: return Alarm(m, a, target, pos, now);
                 case BestiaryAbilityKind.Shield: return StartShield(m, a, pos, now);
             }
@@ -282,7 +284,7 @@ namespace BossRush
                 {
                     AICharacterController ai = AiOf(m);
                     CharacterMainControl from = attacker != null ? attacker : player;
-                    done = ai != null && from != null && Blink(m, ai, a, from, pos);
+                    done = ai != null && from != null && m.VanishUntil <= 0f && BlinkOrVanish(m, ai, a, from, pos, now);
                     break;
                 }
             }
@@ -358,6 +360,13 @@ namespace BossRush
         private bool CastStrike(BestiaryMember m, BestiaryAbility a, CharacterMainControl target, Vector3 pos, Vector3 tp, float now)
         {
             Vector3 center;
+            if (a.Id == BestiaryLairRules.MudBreachAbility && m.LairRadius > 0f && m.Body is BestiaryBody)
+            {
+                if (!BestiaryLairs.CanTarget(m, target, false)
+                    || !SpawnPositionHelper.TryResolveReachableFrom(tp, pos, 0.5f, 0f, out center)
+                    || HorizontalD2(center, m.LairCenter) > m.LairRadius * m.LairRadius) return false;
+                return StartStrike(m, a, center, a.Warn, now, false, target, true);
+            }
             if (a.Center == BestiaryStrikeCenter.Target) center = tp;
             else if (a.Center == BestiaryStrikeCenter.Self) center = pos;
             else center = pos + FlatDirection(pos, tp, m.Character) * (a.Radius * 0.9f);
@@ -377,12 +386,14 @@ namespace BossRush
         }
 
         /// <summary>开始一次预警（落招、落在目标脚下的区域、护盾结束放电、亡语）：地面符环从中心长满，到点在锁定的落点结算。</summary>
-        private bool StartStrike(BestiaryMember m, BestiaryAbility a, Vector3 center, float warn, float now, bool fromDeath, CharacterMainControl target)
+        private bool StartStrike(BestiaryMember m, BestiaryAbility a, Vector3 center, float warn, float now, bool fromDeath,
+            CharacterMainControl target, bool travelBreach = false)
         {
             BestiaryAbilityCast c = AllocCast();
             if (c == null) return false;
             c.FromDeath = fromDeath;
             c.IsLob = false;
+            c.TravelBreach = travelBreach;
             c.A = a;
             c.Owner = m;
             c.Source = fromDeath || m.Character == null ? null : m.Character;
@@ -392,12 +403,17 @@ namespace BossRush
             c.Start = now;
             c.End = now + Mathf.Max(0.05f, warn);
             c.To = center;
-            c.Telegraph = BestiaryFxTelegraph.Create(center, a.Radius, a.Style);
+            c.Telegraph = BestiaryFxTelegraph.Create(center, BestiaryAbilityRules.CastRadius(a), a.Style);
+            if (travelBreach && m.Body is BestiaryBody body) body.BeginBreach(center);
             return true;
         }
 
         private bool CastLob(BestiaryMember m, BestiaryAbility a, CharacterMainControl target, Vector3 pos, Vector3 tp, float now)
         {
+            BestiaryBody body = m.Body as BestiaryBody;
+            Vector3 from = pos + Vector3.up * 1.3f;
+            bool throwsStone = a.Id == BestiaryLairRules.PumiceTossAbility;
+            if (throwsStone && (body == null || !body.TryPumiceOrigin(out from))) return false;
             float flight = BestiaryAbilityRules.LobFlight(Mathf.Sqrt(HorizontalD2(pos, tp)), a.Velocity);
             Vector3 v = target.Velocity;
             float lx, lz;
@@ -414,10 +430,12 @@ namespace BossRush
             c.FamilyDamage = families[m.FamilyIndex].Damage;
             c.Start = now;
             c.End = now + flight;
-            c.From = pos + Vector3.up * 1.3f;
+            c.From = from;
             c.To = new Vector3(lx, tp.y, lz);
-            c.Lob = BestiaryFxLob.Create(c.From, a.Style);
+            c.Lob = BestiaryFxLob.Create(c.From, a.Style, throwsStone ? body : null);
+            if (throwsStone && c.Lob == null) { CancelCast(c); return false; }
             c.Telegraph = BestiaryFxTelegraph.Create(c.To, a.Radius, a.Style);
+            if (body != null) body.Strike(now);   // 大型怪抛物：出手那一下整个身子甩出去
             return true;
         }
 
@@ -440,6 +458,7 @@ namespace BossRush
             {
                 if (c.Telegraph != null) c.Telegraph.Cancel();
                 if (c.Lob != null) c.Lob.Cancel();
+                if (c.TravelBreach && c.Owner != null && c.Owner.Body is BestiaryBody body) body.EndBreach(false);
             }
             finally { ReleaseCast(c); }
         }
@@ -450,6 +469,7 @@ namespace BossRush
             liveCasts--;
             c.Telegraph = null;
             c.Lob = null;
+            c.TravelBreach = false;
             c.Owner = null;
             c.Source = null;
             c.Target = null;
@@ -460,27 +480,52 @@ namespace BossRush
         private void ResolveCast(BestiaryAbilityCast c, float now)
         {
             BestiaryAbility a = c.A;
+            if (c.TravelBreach && (c.Owner == null || !(c.Owner.Body is BestiaryBody body) || !body.EndBreach(true)))
+            {
+                if (c.Telegraph != null) c.Telegraph.Cancel();
+                return;
+            }
             if (c.Lob != null) c.Lob.Land();
+            CharacterMainControl lairVictim = !c.FromDeath && c.Owner != null && (c.Owner.LairRadius > 0f || c.Owner.LairLeader != null) ? c.Target : null;
             if (a.Kind == BestiaryAbilityKind.Flare)
             {
                 if (c.Telegraph != null) c.Telegraph.Cancel();
                 CreateArea(a, c.Team, null, 0f, c.To, a.Radius, null, now + a.Duration, false, now);
                 if (c.Target != null) Rally(c.Owner, c.Team, c.To, BestiaryAbilityRules.FlareRally, c.Target);
             }
-            else if (a.Kind == BestiaryAbilityKind.Field || (a.Kind == BestiaryAbilityKind.Lob && a.Then == BestiaryLobThen.Field))
+            else if (a.Kind == BestiaryAbilityKind.Field || a.Kind == BestiaryAbilityKind.Command || (a.Kind == BestiaryAbilityKind.Lob && a.Then == BestiaryLobThen.Field))
             {
+                // 号令附带的区域（开闸放水）也走这里：半径是 Area，不是叫手下的 Radius。
                 if (c.Telegraph != null) c.Telegraph.Cancel();
-                CreateArea(a, c.Team, c.Source, c.FamilyDamage, c.To, a.Radius, null, now + a.Duration, false, now);
+                BestiaryAbilityArea field = CreateArea(a, c.Team, c.Source, c.FamilyDamage, c.To, BestiaryAbilityRules.CastRadius(a),
+                    null, now + a.Duration, false, now);
+                if (field != null) field.LairVictim = lairVictim;
+                BigBodyStrike(c, false, now);
             }
             else
             {
                 if (c.Telegraph != null) c.Telegraph.Fire();
                 else BestiaryAbilityFx.Impact(c.To, a.Style, a.Radius);
-                HitArea(a, c.Team, c.Source, c.FamilyDamage, c.To, a.Radius, true, now);
+                BigBodyStrike(c, true, now);   // 先放落地冲击，命中主角的重招震屏在 0.15 秒内与它合并
+                HitArea(a, c.Team, c.Source, c.FamilyDamage, c.To, a.Radius, true, now, lairVictim);
                 if (ReferenceEquals(a, BestiaryMechanicJudge.ExplodeStrike)) // 6.14「自爆」炸开那一瞬
                     BestiaryHitFeel.Play(BestiaryHitScene.SplitExplodeDeath, BestiaryHitTier.Medium, c.To + Vector3.up * 0.5f, Vector3.up,
                         BestiaryHitMaterial.Flesh, null, null, null);
             }
+        }
+
+        /// <summary>
+        /// 大型怪（自制身体：巢穴主、红月史莱姆等）的招到点（owner 2026-12-02「出招要有力量感」）：落招这一下身体从蓄力姿态甩出去
+        /// （抛物在出手时已甩过）；landing 时在落点补落地冲击（巢穴主重档留裂痕，其余中档）。亡语与没有自制身体的不演。
+        /// </summary>
+        private void BigBodyStrike(BestiaryAbilityCast c, bool landing, float now)
+        {
+            if (c.FromDeath) return;
+            BestiaryMember m = c.Owner;
+            BestiaryBody body = m != null ? m.Body as BestiaryBody : null;
+            if (body == null) return;
+            if (!c.IsLob) body.Strike(now);
+            if (landing) BestiaryHitFeel.PlayLanding(c.To, c.A.Radius, c.A.Style, families[m.FamilyIndex].Slot == BestiarySlot.Lair, now);
         }
 
         // ---------------- 区域与光环 ----------------
@@ -511,7 +556,7 @@ namespace BossRush
             s.Follow = follow;
             s.Until = until;
             s.NextTick = now + 0.1f;
-            s.Effects = !quiet && (a.Damage > 0f || a.Slow > 0f || a.Buff != BestiaryAbilityBuff.None)
+            s.Effects = !quiet && (a.Damage > 0f || a.Slow > 0f || a.Buff != BestiaryAbilityBuff.None || a.Pull != 0f)
                 && a.Kind != BestiaryAbilityKind.Flare && a.Kind != BestiaryAbilityKind.Spill;
             s.Fx = BestiaryFxField.Create(center, radius, a.Style);
             if (quiet && s.Fx != null) s.Fx.SetStrength(BestiaryAbilityRules.AmbushTelltale);
@@ -527,6 +572,7 @@ namespace BossRush
             s.Fx = null;
             s.Follow = null;
             s.Source = null;
+            s.LairVictim = null;
             s.A = null;
             if (fx != null) fx.Retire(fade);
         }
@@ -627,6 +673,8 @@ namespace BossRush
             }
             if (n == 0) return false;
             BestiaryAbilityFx.Whistle(pos, a.Radius, a.Style);
+            // 开闸（2026-12-02）：号令的同时在目标脚下预警放一块区域；放不出（池子满）不影响号令本身。
+            if (a.Area > 0f) StartStrike(m, a, tp, a.Warn, now, false, target);
             return true;
         }
 
@@ -636,12 +684,15 @@ namespace BossRush
             if (a.Style == BestiaryFxStyle.Flare) BestiaryAbilityFx.Beam(pos + Vector3.up * 1.4f, target.transform.position + Vector3.up, a.Style);
             else BestiaryAbilityFx.Whistle(pos, a.Radius > 0f ? a.Radius : BestiaryEcologyRules.CallRadius, a.Style);
             if (a.Slow > 0f) HitArea(a, m.Team, m.Character, families[m.FamilyIndex].Damage, pos, a.Radius, false, now);
-            Rally(m, m.Team, pos, BestiaryEcologyRules.CallRadius, target);
+            Rally(m, m.Team, pos, BestiaryEcologyRules.CallRadius, target, a, now);
             return true;
         }
 
-        /// <summary>叫 radius 内与 team 同阵营、醒着、不在逃、不是 Flee 家族、没在潜伏的同伴把目标设成 target。</summary>
-        private int Rally(BestiaryMember source, Teams team, Vector3 at, float radius, CharacterMainControl target)
+        /// <summary>
+        /// 叫 radius 内与 team 同阵营、醒着、不在逃、不是 Flee 家族、没在潜伏的同伴把目标设成 target。
+        /// boost 带移速 / 伤害加成时（举旗报位），叫到的同伴一起加 BoostSeconds 秒。
+        /// </summary>
+        private int Rally(BestiaryMember source, Teams team, Vector3 at, float radius, CharacterMainControl target, BestiaryAbility boost = null, float now = 0f)
         {
             DamageReceiver r = target.mainDamageReceiver;
             if (r == null) return 0;
@@ -659,6 +710,7 @@ namespace BossRush
                 if (ai == null) continue;
                 ai.searchedEnemy = r;
                 ai.SetNoticedToTarget(r);
+                if (boost != null && (boost.Speed > 0f || boost.Power > 0f)) ApplyBoost(o, boost.Speed, boost.Power, now + boost.BoostSeconds);
                 n++;
             }
             return n;
@@ -690,7 +742,12 @@ namespace BossRush
                 }
             }
             if (!ok) return false;
+#if BOSSRUSH_DEV
+            ParticleSystem departure = BestiaryAbilityFx.BlinkWithDeparture(pos, to, a.Style);
+            F3GameplayValidationRunner.BestiaryObserveBlink(m, departure);
+#else
             BestiaryAbilityFx.Blink(pos, to, a.Style);
+#endif
             m.Character.SetPosition(to);
             ai.StopMove();
             if (m.Mode == BestiaryEcoMode.Flee)
@@ -700,6 +757,63 @@ namespace BossRush
                 ai.MoveToPos(m.Destination);
             }
             return true;
+        }
+
+        /// <summary>
+        /// 家族招式的闪现（2026-12-02）：Vanish 为 0 当场闪；否则先隐身——模型沉下去（同伏击）、定住、清掉目标（隐身时不开火），
+        /// Vanish 秒后由 FrameVanish 按 Blink 去处在目标当时的位置附近现身。走法借用的闪身（施法闪身）不走这里。
+        /// </summary>
+        private bool BlinkOrVanish(BestiaryMember m, AICharacterController ai, BestiaryAbility a, CharacterMainControl target, Vector3 pos, float now)
+        {
+            CharacterMainControl c = m.Character;
+            if (!(a.Vanish > 0f) || c.characterModel == null) return Blink(m, ai, a, target, pos);
+            m.VanishUntil = now + a.Vanish;
+            m.VanishTarget = target;
+            Transform model = c.characterModel.transform;
+            model.localPosition = new Vector3(0f, -SinkDepth, 0f);
+            m.SunkModel = model;
+            m.Rising = false;
+            ai.searchedEnemy = null;
+            ai.noticed = false;
+            ai.StopMove();
+            ApplyBoost(m, -BestiaryAbilityRules.RootSlow, 0f, m.VanishUntil);
+            BestiaryAbilityFx.Emerge(pos, a.Style);
+            frameMembers = true;
+            return true;
+        }
+
+        /// <summary>隐身中每帧：清目标、模型按在地下（官方换模型时会写回原位）；到点按 Blink 去处现身（找不到去处就原地），模型升回，不是逃跑型的盯上目标。</summary>
+        private void FrameVanish(BestiaryMember m, float now)
+        {
+            AICharacterController ai = AiOf(m);
+            if (now < m.VanishUntil)
+            {
+                if (ai != null)
+                {
+                    ai.searchedEnemy = null;
+                    ai.noticed = false;
+                }
+                Transform model = m.SunkModel;
+                if (model != null) model.localPosition = new Vector3(0f, -SinkDepth, 0f);
+                return;
+            }
+            CharacterMainControl target = m.VanishTarget;
+            m.VanishUntil = 0f;
+            m.VanishTarget = null;
+            EndBoost(m);
+            BestiaryAbility a = m.Ability;
+            bool alive = target != null && target.Health != null && !target.Health.IsDead;
+            if (ai != null && a != null && alive) Blink(m, ai, a, target, m.Character.transform.position);
+            if (!ReferenceEquals(m.SunkModel, null))
+            {
+                m.Rising = true;
+                m.RiseStart = now;
+            }
+            if (ai != null && alive && target.mainDamageReceiver != null && !families[m.FamilyIndex].Has(BestiaryTrait.Flee) && Team.IsEnemy(m.Team, target.Team))
+            {
+                ai.searchedEnemy = target.mainDamageReceiver;
+                ai.SetNoticedToTarget(target.mainDamageReceiver);
+            }
         }
 
         /// <summary>护盾：Duration 秒全向减伤，结束时在自己脚下预警放电（有伤害时）。</summary>
@@ -816,6 +930,11 @@ namespace BossRush
                         c.Lob.SetPosition(new Vector3(x, y, z));
                     }
                     if (c.Telegraph != null) c.Telegraph.SetProgress(p);
+                    if (!c.IsLob && !c.FromDeath && !c.TravelBreach)
+                    {
+                        BestiaryBody body = owner.Body as BestiaryBody;   // 大型怪蓄力：随预警慢慢攒劲（姿态在 BestiaryBodyGaits.AttackPose）
+                        if (body != null) body.Windup(p, now);
+                    }
                     if (now < c.End) continue;
                     // Health.Hurt 同步触发亡语；当前条目到回调返回后才可复用。
                     c.Resolving = true;
@@ -855,7 +974,7 @@ namespace BossRush
                     if (s.Effects && now >= s.NextTick)
                     {
                         s.NextTick = now + s.A.Tick;
-                        if (HitArea(s.A, s.Team, s.Source, s.FamilyDamage, s.Center, s.Radius, false, now) > 0 && s.Fx != null) s.Fx.Pulse();
+                        if (HitArea(s.A, s.Team, s.Source, s.FamilyDamage, s.Center, s.Radius, false, now, s.LairVictim) > 0 && s.Fx != null) s.Fx.Pulse();
                     }
                 }
                 catch (Exception e)
@@ -889,12 +1008,13 @@ namespace BossRush
                 if (m == null || m.Down) continue;
                 try
                 {
+                    if (m.VanishUntil > 0f) FrameVanish(m, now);
                     if (m.Rising) Rise(m, now);
                     if (m.RushPhase != 0) FrameRush(m, now);
                     if (m.ShieldUntil > 0f) FrameShield(m, now);
                     if (m.Boosted && now >= m.BoostUntil) EndBoost(m);
                     // 伏击潜伏的定身挂到现身为止（截止 MaxValue）：不为它每帧扫成员，现身时 Emerge 摘掉。
-                    if (m.Rising || m.RushPhase != 0 || m.ShieldUntil > 0f || (m.Boosted && m.BoostUntil < float.MaxValue)) busy = true;
+                    if (m.VanishUntil > 0f || m.Rising || m.RushPhase != 0 || m.ShieldUntil > 0f || (m.Boosted && m.BoostUntil < float.MaxValue)) busy = true;
                 }
                 catch (Exception e) { WarnOnce("每帧成员", e); }
             }
@@ -1036,6 +1156,24 @@ namespace BossRush
             m.AbilityReadyAt = now + a.Cooldown;
             Used(m, a);
             return null;
+        }
+
+        /// <summary>
+        /// 全自动验收 / 测试台：伏击型已经现过身的，按刷出时同一个 StartAmbush 再潜下去（不现身、不计数），
+        /// 之后主角走进招式半径由每秒的 TickAbility 照常现身。展示刷点可能就落在伏击半径里，第一秒镜头还没对上就扑出来了。
+        /// 返回 null 表示潜下去了，否则是原因。
+        /// </summary>
+        internal string DevRearmAmbush(BestiaryMember m)
+        {
+            if (disposed) return "ecology_closed";
+            if (m == null || m.Ecology != this || m.Down || !m.Alive) return "member_not_registered";
+            BestiaryAbility a = m.Ability;
+            if (a == null || a.Kind != BestiaryAbilityKind.Ambush) return "not_ambush";
+            if (m.Dormant) return null;
+            if (m.Mech != null && m.Mech.Brood == BestiaryBroodKind.Egg) return "unhatched_egg";
+            if (AiOf(m) == null) return "no_ai";
+            StartAmbush(m, a, Time.time);
+            return m.Dormant ? null : "ambush_not_started";
         }
 #endif
     }

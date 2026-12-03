@@ -65,7 +65,7 @@ internal static partial class BundleSourceAudit
                     CheckModel(check, typeId, equipment, inventory, ShieldModelKey);
                     continue;
                 }
-                // Bestiary items are runtime clones; bestiary_gear only carries the 27 gear models (pinned by BestiaryItemsGuard).
+                // Bestiary items are runtime clones; bestiary_gear only carries the 27 gear models plus the slingshot (pinned by BestiaryItemsGuard).
                 if (equipment.Contains(EquipmentRoot + "/" + BestiaryGearBundle) && items.Length == 0 && specialPath == null)
                 {
                     check(fallbackLoader != null, "TypeID " + typeId + ": model-only bestiary_gear requires the runtime item fallback");

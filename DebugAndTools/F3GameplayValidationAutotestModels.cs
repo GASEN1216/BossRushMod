@@ -69,7 +69,7 @@ namespace BossRush
     /// <summary>manifest 里的一步：步骤表里的静态信息 + 这一轮实际跑出来的结果。</summary>
     internal sealed class F3AutotestStepRecord
     {
-        internal string Id, Title, Stage, Location, Class, Language, Result, Reason, StartedUtc;
+        internal string Id, Title, Stage, Location, Class, Language, Result, Reason, StartedUtc, VisualReview;
         internal long DurationMs;
         internal readonly List<string> Checklist = new List<string>();
         internal readonly List<string> Actions = new List<string>();
@@ -101,6 +101,7 @@ namespace BossRush
         internal bool HasBestiary;
         internal string BestiaryLedgerRaw, BestiarySurgeRaw;
         internal int Slot;
+        internal int BestiaryBaitLimit;
         internal bool RawExists, ForceNight, BufferCountsIncluded;
         internal long Money;
         internal float TimeScale = 1f;

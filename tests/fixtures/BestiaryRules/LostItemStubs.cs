@@ -102,10 +102,11 @@ namespace ItemStatsSystem
         internal Inventory Inventory, InInventory;
         internal object PluggedIntoSlot;
         internal int StackCount = 4;
+        internal bool ThrowAfterDetach;
         internal bool IsBeingDestroyed { get { return Destroyed; } }
         internal bool Stackable { get { return true; } }
         internal bool Sticky { get { return false; } }
-        internal int TypeID { get { return 11; } }
+        internal int TypeID = 11;
         internal List<object> Slots { get { return null; } }
         internal int GetInstanceID() { return instanceId; }
         internal int GetTotalRawValue() { return 10; }
@@ -115,6 +116,11 @@ namespace ItemStatsSystem
             if (InInventory != null) InInventory.Content.Remove(this);
             InInventory = null;
             PluggedIntoSlot = null;
+            if (ThrowAfterDetach)
+            {
+                ThrowAfterDetach = false;
+                throw new InvalidOperationException("摘下后库存监听报错");
+            }
         }
 
         internal void Drop(Vector3 position, bool createRigidbody, Vector3 direction, float randomAngle)
@@ -142,6 +148,20 @@ internal static class ItemUtilities
 internal static class PlayerStorage
 {
     internal static Inventory Inventory;
+    internal static readonly Dictionary<int, int> Receipts = new Dictionary<int, int>();
+    internal static Action<Item> AfterBuffer;
+    internal static bool RefuseBuffer;
+    internal static int BufferCalls;
+    internal static void Push(Item item, bool direct)
+    {
+        if (!direct) throw new InvalidOperationException("关闭只可直送待领取缓冲");
+        BufferCalls++;
+        if (RefuseBuffer) return;
+        Receipts.Add(item.GetInstanceID(), item.TypeID);
+        if (AfterBuffer != null) AfterBuffer(item);
+        item.Destroyed = true;
+        item.gameObject.Destroyed = true;
+    }
 }
 
 internal sealed class CharacterMainControl : UnityEngine.Object
@@ -165,6 +185,7 @@ internal static class SceneLoader
 {
     internal static event Action<Duckov.Scenes.SceneLoadingContext> onStartedLoadingScene;
     internal static int LoadingSubscribers { get { return onStartedLoadingScene?.GetInvocationList().Length ?? 0; } }
+    internal static void StartLoading() { onStartedLoadingScene?.Invoke(new Duckov.Scenes.SceneLoadingContext()); }
 }
 
 internal static class ItemWishlist
@@ -175,6 +196,12 @@ internal static class ItemWishlist
 
 namespace BossRush
 {
+    internal static class ModBehaviour
+    {
+        internal static readonly List<string> Messages = new List<string>();
+        internal static void DevLog(string message) { Messages.Add(message); }
+    }
+
     internal sealed class BestiaryRuntimeModule
     {
         internal static BestiaryRuntimeModule Current;
@@ -183,6 +210,7 @@ namespace BossRush
 
     internal sealed class BestiaryRaid
     {
+        internal LevelManager Level;
         internal BestiaryLostItems LostItems;
     }
 
@@ -190,8 +218,13 @@ namespace BossRush
     {
         private int nextPin;
         internal readonly HashSet<int> Active = new HashSet<int>();
+        internal bool ThrowOnPin;
         internal bool HasOn(CharacterMainControl character) { return false; }
-        internal int PinOn(CharacterMainControl character, int scene, string key, BestiaryPinStyle style) { return Pin(); }
+        internal int PinOn(CharacterMainControl character, int scene, string key, BestiaryPinStyle style)
+        {
+            if (ThrowOnPin) throw new InvalidOperationException("图钉不可用");
+            return Pin();
+        }
         internal int PinAt(Vector3 position, int scene, string key, BestiaryPinStyle style) { return Pin(); }
         internal void Remove(int pin) { Active.Remove(pin); }
 
@@ -206,7 +239,11 @@ namespace BossRush
     internal static class SkyIslandInventoryTransaction
     {
         internal static bool HasOwner(Item item) { return item.InInventory != null || item.PluggedIntoSlot != null || item.AgentUtilities.ActiveAgent != null; }
-        internal static bool HasBufferReceipt(int instanceId, int typeId) { return false; }
+        internal static bool HasBufferReceipt(int instanceId, int typeId)
+        {
+            int receivedType;
+            return PlayerStorage.Receipts.TryGetValue(instanceId, out receivedType) && receivedType == typeId;
+        }
         internal static void DestroyUnowned(Item item)
         {
             if (item == null || HasOwner(item)) return;

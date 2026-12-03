@@ -932,8 +932,8 @@ namespace BossRush
     internal static class ModeHGroupTeamTags
     {
         private static bool _active;
-        private static readonly string BlueOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.RarityRare) + ">";
-        private static readonly string RedOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText) + ">";
+        private static readonly string BlueOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityRare) + ">";
+        private static readonly string RedOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText) + ">";
         // 四条后缀只取决于两种字色与两种语言的队名，类型初始化时拼好（须排在 BlueOpen / RedOpen 之后）；
         // 以前每处理一条血条都现拼 5 次后缀再比较（发布前审查 P3：血条名字每次都重新拼字符串）。
         private static readonly string BlueSuffixCn = Suffix(false, "蓝队");

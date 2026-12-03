@@ -1,13 +1,9 @@
 // ============================================================================
-// PetNestUISoulFeed.cs - 遗种巢「献魂」的确认、内嵌按钮与魂火演出
+// PetNestUISoulFeed.cs - 伙伴页「献魂」：落档与魂火演出
 // ============================================================================
-// 模块说明（2026-11-24 玩家许愿第 5 项）：
-//   - 巢页详情「成长」区下面一行：没满级、今天还没献过就挂一颗「献魂（N 遗魂）」，旁边写这条血脉还剩多少；
-//     今天献过了只留一句「今日魂火已燃」。按钮不挂在底栏：有疤、能远征时底栏已经挤满。
-//   - 点了先走共享确认框（写清花多少、从几级长到几级、每天一次），确认后由 PetNestService.TryFeedSouls 一笔落档。
-//   - 演出（水墨东方）：几缕魂火从立绘下方升起，绕立绘三圈没入；随后立绘外散开一圈金环与一圈余烬环，响一声磬，
-//     右下角落一枚朱印「Lv.N」，停一会儿淡去。演出挂在立绘框（不是它里面带裁切的那层）下，面板刷新 / 关闭时
-//     随立绘一起销毁。详情在滚动视口里、立绘贴着视口顶边，所以绕圈是压扁的椭圆（像斜看一圈环），不会被视口裁掉。
+// 2026-11-24 玩家许愿第 5 项；2026-12-03 改成属性卡里的一格，花多少写在格子上，点了就献，不再弹确认。
+// 演出（水墨东方）：几缕魂火从立绘脚下升起，绕身三圈没入；随后外散一圈金环与一圈余烬环，响一声磬，
+// 右下角落一枚朱印「Lv.N」，停一会儿淡去。演出挂在立绘节点下，换一只崽、关面板就随它一起销毁。
 // ============================================================================
 
 using System;
@@ -19,93 +15,20 @@ namespace BossRush
 {
     internal sealed partial class PetNestUI
     {
-        private string _pendingSoulFeedPetId;
-        private int _pendingSoulFeedLevel;
-
-        /// <summary>巢页详情的「献魂」：先确认，再落档；成功后在下一次刷新的详情头部播魂火。</summary>
-        private void RequestSoulFeed(string petId)
+        private void FeedSouls(string petId)
         {
+            string reason;
+            bool ok = PetNestService.TryFeedSouls(petId, out reason);
+            ReportAction(ok, reason, null);
             PetNestPetRecord pet = PetNestService.TryGetPet(petId);
-            if (pet == null) return;
-            int cost = PetNestService.SoulFeedCost(pet);
-            int souls = PetNestService.GetSouls(pet.lineageKey);
-            int nextLevel = Mathf.Min(PetNestTuning.PetMaxLevel, pet.level + 1);
-            BossRushConfirmDialog.Options options = new BossRushConfirmDialog.Options
+            if (ok && pet != null)
             {
-                Title = string.Format(L10n.T("献 {0} 遗魂？", "Offer {0} relic souls?"), cost),
-                Target = PetNestService.GetDecoratedPetName(pet),
-                Body = string.Format(L10n.T(
-                        "同脉遗魂化作魂火，它会从 Lv{0} 长到 Lv{1}。每只崽每天（游戏里的一天）只能献一次。",
-                        "Souls of its own bloodline turn to soul fire: it grows from Lv{0} to Lv{1}. Each cub takes one offering per in-game day."),
-                    pet.level, nextLevel),
-                Warning = souls >= cost
-                    ? string.Format(L10n.T("这条血脉的遗魂 {0} → {1}", "Souls of this bloodline: {0} → {1}"), souls, souls - cost)
-                    : string.Format(L10n.T("这条血脉只有 {0} 遗魂，不够", "This bloodline has only {0} souls; not enough"), souls),
-                ConfirmLabel = L10n.T("献魂", "Offer souls"),
-                CancelLabel = L10n.T("再想想", "Not now"),
-                Danger = false,
-                OnConfirm = delegate
-                {
-                    int level;
-                    if (!PetNestUIPages.TryFeedSoulsAndNote(petId, out level)) return;
-                    _pendingSoulFeedPetId = petId;
-                    _pendingSoulFeedLevel = level;
-                    // 正跟着出战的那只立刻换上新等级的血量、伤害与体型（同击杀升级的接法）
-                    try { PetNestCompanionRuntime.RefreshProgression(PetNestService.TryGetPet(petId)); }
-                    catch (Exception e) { ModBehaviour.DevLog("[PetNest] 献魂升级表现刷新失败: " + e.Message); }
-                },
-            };
-            if (pet.shiny) options.DecorateTarget = PetNestShinyTextShimmer.Attach;
-            ShowConfirm(options, Refresh);
-        }
-
-        /// <summary>「成长」区下方一行：一颗内嵌按钮 + 一句说明；两样都没有就不画。</summary>
-        private void RenderInlineAction(PetNestDetailData detail)
-        {
-            if (detail.InlineAction == null && string.IsNullOrEmpty(detail.InlineCaption)) return;
-            const float RowHeight = 44f;
-            const float ButtonWidth = 220f;
-            GameObject row = ZombieModeUIHelper.CreateRect("InlineAction", _nestDetailRoot,
-                new Vector2(0.5f, 0.5f), new Vector2(NestDetailTextWidth, RowHeight));
-            _spawned.Add(row);
-            SetLayoutHeight(row, RowHeight);
-
-            float left = 0f;
-            if (detail.InlineAction != null)
-            {
-                Button button = CreateActionButton(row.transform, "InlineButton", detail.InlineAction, new Vector2(ButtonWidth, RowHeight - 4f));
-                RectTransform rect = button.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(0f, 0.5f);
-                rect.anchorMax = new Vector2(0f, 0.5f);
-                rect.pivot = new Vector2(0f, 0.5f);
-                rect.anchoredPosition = Vector2.zero;
-                left = ButtonWidth + 14f;
+                // 正跟着你的那只立刻换上新等级的血量、伤害与体型（同击杀升级的接法）
+                try { PetNestCompanionRuntime.RefreshProgression(pet); }
+                catch (Exception e) { ModBehaviour.DevLog("[PetNest] 献魂升级表现刷新失败: " + e.Message); }
+                if (_stagePortrait != null) PetNestSoulFeedFx.Play(_stagePortrait, StagePortraitSize * 0.72f, pet.level);
             }
-            if (!string.IsNullOrEmpty(detail.InlineCaption))
-            {
-                TextMeshProUGUI caption = ZombieModeUIHelper.CreateText(
-                    "InlineCaption", row.transform, detail.InlineCaption, 16f,
-                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(left, 0f), new Vector2(NestDetailTextWidth - left, RowHeight),
-                    TextAlignmentOptions.Left, BossRushUIColors.TextSecondary);
-                caption.rectTransform.pivot = new Vector2(0f, 0.5f);
-                caption.rectTransform.anchoredPosition = new Vector2(left, 0f);
-                caption.enableWordWrapping = true;
-                BossRushUI.ApplyGameFont(caption);
-            }
-        }
-
-        /// <summary>刚献过魂、详情又正好是那只崽：在立绘上播一次魂火。只播一次。</summary>
-        private void PlayPendingSoulFeedFx(Transform header)
-        {
-            if (string.IsNullOrEmpty(_pendingSoulFeedPetId) || header == null) return;
-            string petId = _pendingSoulFeedPetId;
-            _pendingSoulFeedPetId = null;
-            if (!string.Equals(ResolveSelectedPetId(), petId, StringComparison.Ordinal)) return;
-            // 立绘框本身不裁切（裁切在它的 _Clip 子层），演出挂在框下、居中，详情布局怎么变都跟着立绘走
-            RectTransform portrait = header.Find("Portrait") as RectTransform;
-            if (portrait == null) return;
-            PetNestSoulFeedFx.Play(portrait, NestPortraitSize, _pendingSoulFeedLevel);
+            Refresh();
         }
     }
 
@@ -180,7 +103,7 @@ namespace BossRush
             {
                 if (rootRect == null) return;
                 // 环长到比立绘大一圈就淡尽：再大顶上会被滚动视口裁掉
-                BossRushInkSkin.SpawnRing(rootRect, center, portraitSize * 0.95f, BossRushInkColors.Gold, 0.85f, 1.45f, 0.75f);
+                BossRushInkSkin.SpawnRing(rootRect, center, portraitSize * 0.95f, BossRushUIColors.Accent, 0.85f, 1.45f, 0.75f);
                 BossRushInkSkin.SpawnRing(rootRect, center, portraitSize * 0.7f, BossRushInkColors.Ember, 0.5f, 1.5f, 0.55f);
                 BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxChimeStone);
                 StampLevelSeal(rootRect, center + new Vector2(portraitSize * 0.40f, -portraitSize * 0.36f), level);
@@ -198,7 +121,7 @@ namespace BossRush
             seal.anchoredPosition = position;
             seal.localRotation = Quaternion.Euler(0f, 0f, -6f);
             TextMeshProUGUI label = ZombieModeUIHelper.CreateText("Level", seal, "Lv." + level, 17f,
-                Vector2.zero, new Vector2(48f, 30f), TextAlignmentOptions.Center, BossRushInkColors.Paper);
+                Vector2.zero, new Vector2(48f, 30f), TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
             label.fontStyle = FontStyles.Bold;
             label.enableWordWrapping = false;
             BossRushUI.ApplyGameFont(label);

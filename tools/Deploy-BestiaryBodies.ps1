@@ -4,9 +4,17 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# The build may launch Windows PowerShell from PowerShell 7 with a different module path.
+function Get-BodySha256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)) }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
 $catalog = Get-Content -LiteralPath (Join-Path $SourceRoot 'Assets/Data/Bestiary.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $catalog.families -or -not $catalog.critters) { throw 'Missing bestiary body catalog' }
-$counts = @{ fm_beekeeper = 1 }
+# Deployables placed by BestiaryConsumables (tools/bestiary_deployable_mesh.py).
+$counts = @{ fm_beekeeper = 1; deploy_beeswax_candle = 1; deploy_spike_trap = 1 }
 foreach ($family in $catalog.families) {
     if (-not $family.body -or $family.body -eq 'none') { continue }
     $counts[$family.id] = switch ($family.body) {
@@ -16,6 +24,16 @@ foreach ($family in $catalog.families) {
     }
 }
 foreach ($critter in $catalog.critters) { $counts[$critter.id] = 1 }
+# Family signature props (tools/bestiary_prop_mesh.py): one part each, shared by every family that wears them.
+# Only Tripo props (no src, or src = tripo) live here; body / collectible / item / gear props borrow models
+# deployed elsewhere (critter bodies above, collectible showcase models, official items, bestiary gear bundle).
+foreach ($family in $catalog.families) {
+    foreach ($prop in @($family.props)) {
+        if (-not $prop -or -not $prop.model) { continue }
+        if ($prop.src -and $prop.src -ne 'tripo') { continue }
+        $counts['prop_' + $prop.model] = 1
+    }
+}
 $source = Join-Path $SourceRoot 'Assets/Bestiary/Bodies'
 $target = Join-Path $TargetRoot 'Assets/Bestiary/Bodies'
 # Preflight the whole source so a missing piece cannot produce a partial installation.
@@ -38,7 +56,7 @@ foreach ($id in $counts.Keys) {
         $from = Join-Path (Join-Path $source $id) $name
         $to = Join-Path $dir $name
         Copy-Item -LiteralPath $from -Destination $to -Force
-        if ((Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash) {
+        if ((Get-BodySha256 $from) -ne (Get-BodySha256 $to)) {
             throw "Bestiary body hash mismatch: $to"
         }
         $verified++
