@@ -319,7 +319,7 @@ namespace BossRush
             text.text = title; text.fontSize = 3; text.alignment = TextAlignmentOptions.Center;
             // 纪念物上方的字不再是远远就亮着的黄字：点位上的光已经把「那里有东西」说清楚了，
             // 字只在走近时浮现，用正文色而不是警示色（它不是警告）。
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.rectTransform.sizeDelta = new Vector2(18, 5);
             // 压在砂岩与云海高光上的世界字要有描边托住（UE-14），共享材质按字体一份。
             Material outlined = BossRushUIKit.GetOutlinedFontMaterial(text.font);

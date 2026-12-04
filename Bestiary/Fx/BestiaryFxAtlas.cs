@@ -81,28 +81,6 @@ namespace BossRush
 
         private static readonly bool[] reported = new bool[names.Length];
         private static readonly Sprite[] sprites = new Sprite[names.Length];
-        private static int preparedImpactLayers;
-
-        // 首次冲击会同步生成四张程序贴图和加载一张手绘图。仅在百兽志出击期间分帧准备共享材质。
-        internal static void PrepareNextImpactLayer()
-        {
-            if (preparedImpactLayers >= 5) return;
-            try
-            {
-                switch (preparedImpactLayers++)
-                {
-                    case 0: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Ring, BossRushFxBlend.Additive, BossRushFxKit.GainBright); break;
-                    case 1: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainHot); break;
-                    case 2: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Wisp, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft); break;
-                    case 3: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Star, BossRushFxBlend.Additive, BossRushFxKit.GainHot); break;
-                    case 4: MaterialOf(BestiaryFxTex.Ash2x2, BossRushFxBlend.Additive, BossRushFxKit.GainHot); break;
-                }
-            }
-            catch (Exception e)
-            {
-                BestiaryAbilityFx.Warn("准备冲击材质", e);
-            }
-        }
 
         /// <summary>图集里的张数（不含 None）。</summary>
         internal static int Count { get { return names.Length - 1; } }
@@ -210,7 +188,7 @@ namespace BossRush
 
         internal static void ResetStaticCaches()
         {
-            preparedImpactLayers = 0;
+            BestiaryFxPreparation.Release();
             Array.Clear(reported, 0, reported.Length);
             Array.Clear(sprites, 0, sprites.Length);
         }

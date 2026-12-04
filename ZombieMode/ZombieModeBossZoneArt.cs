@@ -29,10 +29,15 @@ namespace BossRush
         private static readonly Color Soot = new Color(0.13f, 0.09f, 0.07f, 1f);
         private static readonly Color Blood = new Color(0.40f, 0.09f, 0.06f, 1f);
         private static readonly Color CloudBog = new Color(0.95f, 0.78f, 0.95f, 1f);
+        private static readonly Color BogRim = new Color(0.20f, 0.22f, 0.09f, 1f);
+        private static readonly Color CloudRim = new Color(0.27f, 0.14f, 0.27f, 1f);
+        private static readonly Color BogGlow = new Color(0.62f, 0.66f, 0.18f, 1f);
+        private static readonly Color CloudGlow = new Color(0.60f, 0.34f, 0.58f, 1f);
         private static readonly Color Spore = new Color(0.58f, 0.60f, 0.38f, 1f);
         private static readonly Color DustColor = new Color(0.62f, 0.53f, 0.42f, 1f);
         private static readonly float[] CrackReach = { 0.45f, 0.75f, 1f };
         private const float ScarRadius = 2.56f * 0.95f;  // 自己画的地面贴图：512 像素、每单位 100 像素，图形占半幅的 0.95
+        private const float BogSpill = 1.05f;         // 毒沼 / 黏渍的外沿凹凸不平，放大一点，凹处也盖到真实半径附近
         private const float BlotFill = 0.54f;         // 墨团 / 泼溅图里实际有墨的半径，占半幅的比例
 
         private Transform zone;
@@ -105,18 +110,21 @@ namespace BossRush
             if (kind == ZombieModeBossGround.Rot || kind == ZombieModeBossGround.Trail || kind == ZombieModeBossGround.Cloud)
             {
                 stain = Scar("Bog", kind == ZombieModeBossGround.Trail ? "ground_slime" : "ground_bog", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 0, radius, turned);
-                if (kind != ZombieModeBossGround.Trail) Mist(kind == ZombieModeBossGround.Cloud);
+                if (kind != ZombieModeBossGround.Trail)
+                {
+                    // 毒沼是慢慢漫开的，边线从第一帧就在真实半径上。
+                    Border(turned);
+                    Mist(kind == ZombieModeBossGround.Cloud);
+                }
                 Update();
                 return;
             }
             stain = Paint("Stain", BestiaryFxTex.InkBlot, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 0, out stainRadius);
             stainRadius *= BlotFill;
-            rim = Scar("Rim", "ground_rim", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 2, radius, turned);
+            Border(turned);
             if (kind == ZombieModeBossGround.Slam)
             {
                 // 地皮分三回裂开：先中间，再到边。缝里透一点火光。
-                edge = Scar("Edge", "ground_rim", BossRushFxBlend.Additive, BossRushFxKit.GainBright, 9, radius, 0f);
-                edge.transform.localRotation = rim.transform.localRotation;
                 cracks = new SpriteRenderer[CrackReach.Length];
                 glow = new SpriteRenderer[CrackReach.Length];
                 for (int i = 0; i < cracks.Length; i++)
@@ -132,6 +140,23 @@ namespace BossRush
             slick = Paint("Slick", BestiaryFxTex.InkSplatter, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 1, out slickRadius);
             slickRadius *= BlotFill;
             Update();
+        }
+
+        /// <summary>真实半径上的边线：一圈深色，再叠一圈暗光，夜里也看得清。</summary>
+        private void Border(float turned)
+        {
+            rim = Scar("Rim", "ground_rim", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 2, radius, turned);
+            edge = Scar("Edge", "ground_rim", BossRushFxBlend.Additive, BossRushFxKit.GainBright, 9, radius, 0f);
+            edge.transform.localRotation = rim.transform.localRotation;
+        }
+
+        /// <summary>Boss 出场时先把它招式要用的贴图读进来，第一次出手不卡。</summary>
+        internal static void Preload(ZombieModeBossKind boss)
+        {
+            if (boss == ZombieModeBossKind.Splitter || boss == ZombieModeBossKind.Shielder) return;
+            string[] files = boss == ZombieModeBossKind.Titan ? new[] { "ground_rim", "ground_crack", "ground_ember" }
+                : boss == ZombieModeBossKind.Hunter ? new[] { "ground_rim" } : new[] { "ground_rim", "ground_bog", "ground_slime" };
+            foreach (string file in files) ModSprites.Get(ZombieModeBossGear.Folder + file + ".png");
         }
 
         /// <summary>沼面上飘的孢雾；死亡毒云是同一种雾，浓得多、高得多。</summary>
@@ -252,7 +277,7 @@ namespace BossRush
 
         private void Update()
         {
-            if (BossRushUI.IsGamePaused()) return;
+            if (ZombieModeBossGear.Paused) return;
             float dt = Time.unscaledDeltaTime;
             age += dt;
             if (ended || zone == null)
@@ -285,10 +310,13 @@ namespace BossRush
                     ArenaTrialsFx.SetRadius(slick, radius * (0.35f + 0.65f * progress), slickRadius);
                     ArenaTrialsFx.Tint(slick, Blood, 0.55f * appear);
                     ArenaTrialsFx.Tint(rim, Blood, 0.92f * appear);
+                    ArenaTrialsFx.Tint(edge, ArenaTrialsFx.EmberDeep, 0.18f * appear);
                     break;
                 case ZombieModeBossGround.Rot:
-                    ArenaTrialsFx.SetRadius(stain, radius * Mathf.Lerp(0.2f, 1f, BossRushUI.EaseOut(progress)), ScarRadius);
+                    ArenaTrialsFx.SetRadius(stain, radius * BogSpill * Mathf.Lerp(0.2f, 1f, BossRushUI.EaseOut(progress)), ScarRadius);
                     ArenaTrialsFx.Tint(stain, Color.white, 0.95f * appear);
+                    ArenaTrialsFx.Tint(rim, BogRim, 0.92f * appear);
+                    ArenaTrialsFx.Tint(edge, BogGlow, 0.24f * appear);
                     ArenaTrialsFx.Spin(stain, dt * 2.5f);
                     if (progress >= 0.9f && !bloomed) Bloom();
                     for (int i = 0; i < sprouts.Length; i++)
@@ -298,12 +326,14 @@ namespace BossRush
                     }
                     break;
                 case ZombieModeBossGround.Trail:
-                    ArenaTrialsFx.SetRadius(stain, radius * Mathf.Lerp(0.5f, 1f, appear), ScarRadius);
+                    ArenaTrialsFx.SetRadius(stain, radius * BogSpill * Mathf.Lerp(0.5f, 1f, appear), ScarRadius);
                     ArenaTrialsFx.Tint(stain, Color.white, 0.90f * appear);
                     break;
                 default:
-                    ArenaTrialsFx.SetRadius(stain, radius * Mathf.Lerp(0.3f, 1f, BossRushUI.EaseOut(Mathf.Clamp01(age / 0.8f))), ScarRadius);
+                    ArenaTrialsFx.SetRadius(stain, radius * BogSpill * Mathf.Lerp(0.3f, 1f, BossRushUI.EaseOut(Mathf.Clamp01(age / 0.45f))), ScarRadius);
                     ArenaTrialsFx.Tint(stain, CloudBog, 0.85f * appear);
+                    ArenaTrialsFx.Tint(rim, CloudRim, 0.92f * appear);
+                    ArenaTrialsFx.Tint(edge, CloudGlow, 0.24f * appear);
                     break;
             }
         }

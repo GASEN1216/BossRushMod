@@ -224,43 +224,102 @@ namespace BossRush
         /// <summary>落点冲击：贴地冲击波 + 火星 + 一缕尘 + 亮芯 + 一盏瞬时灯。radius 是真实判定半径。</summary>
         internal static void Impact(Vector3 at, Color color, float radius, int sparks, Color dust)
         {
+            PlayImpact(at, color, radius, sparks, dust, null);
+        }
+
+        internal const int ImpactLayerCount = 4;
+
+        internal static BossRushFxBurst ImpactLayer(int layer, Color color, float radius, int sparks, Color dust)
+        {
+            switch (layer)
+            {
+                case 0:
+                    // 细环纹的外沿约为粒子尺寸的 0.45，展开后落在真实判定半径上。
+                    return BossRushFxKit.Shockwave(new Color(color.r, color.g, color.b, 0.85f), radius * 0.85f, 2.4f, 0.45f, true);
+                case 1:
+                    BossRushFxBurst spark = BossRushFxKit.Sparks(color, sparks);
+                    spark.Upward = true;
+                    spark.SpeedMin = 4f;
+                    spark.SpeedMax = 9f;
+                    spark.SizeMin = 0.07f;
+                    spark.SizeMax = 0.12f;
+                    spark.Gravity = 1.1f;
+                    spark.LifeMin = 0.35f;
+                    spark.LifeMax = 0.7f;
+                    return spark;
+                case 2:
+                    BossRushFxBurst smoke = BossRushFxKit.Dust(dust, 7);
+                    smoke.SpeedMin = radius * 0.9f;
+                    smoke.SpeedMax = radius * 1.4f;
+                    smoke.SizeMin = radius * 0.35f;
+                    smoke.SizeMax = radius * 0.6f;
+                    return smoke;
+                case 3:
+                    return BossRushFxKit.Glint(color, radius * 1.1f, 0.22f);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(layer));
+            }
+        }
+
+        internal static void PlayImpact(Vector3 at, Color color, float radius, int sparks, Color dust, ParticleSystem[] staged, Light preparedFlash = null)
+        {
             try
             {
                 Vector3 ground = at + Vector3.up * GroundLift;
-                // 细环贴图的环在约 0.45 倍粒子尺寸处：0.85R 起、长到 2.4 倍，正好停在判定边界上
-                BossRushFxKit.PlayBurst(ground, BossRushFxKit.Shockwave(new Color(color.r, color.g, color.b, 0.85f),
-                    radius * 0.85f, 2.4f, 0.45f, true));
-                BossRushFxBurst spark = BossRushFxKit.Sparks(color, sparks);
-                spark.Upward = true;
-                spark.SpeedMin = 4f;
-                spark.SpeedMax = 9f;
-                spark.SizeMin = 0.07f;
-                spark.SizeMax = 0.12f;
-                spark.Gravity = 1.1f;
-                spark.LifeMin = 0.35f;
-                spark.LifeMax = 0.7f;
-                BossRushFxKit.PlayBurst(ground + Vector3.up * 0.2f, spark);
-                BossRushFxBurst smoke = BossRushFxKit.Dust(dust, 7);
-                smoke.SpeedMin = radius * 0.9f;
-                smoke.SpeedMax = radius * 1.4f;
-                smoke.SizeMin = radius * 0.35f;
-                smoke.SizeMax = radius * 0.6f;
-                BossRushFxKit.PlayBurst(ground, smoke);
-                BossRushFxKit.PlayBurst(ground + Vector3.up * 0.4f, BossRushFxKit.Glint(color, radius * 1.1f, 0.22f));
-                Flash(ground + Vector3.up * 1.2f, color, 3.2f, radius * 2.6f, 0.45f);
+                for (int i = 0; i < ImpactLayerCount; i++)
+                {
+                    Vector3 position = ground;
+                    if (i == 1) position.y += 0.2f;
+                    if (i == 3) position.y += 0.4f;
+                    BossRushFxBurst spec = ImpactLayer(i, color, radius, sparks, dust);
+                    ParticleSystem ps = staged == null ? null : staged[i];
+                    if (ps == null) BossRushFxKit.PlayBurst(position, spec);
+                    else
+                    {
+                        staged[i] = null;
+                        try
+                        {
+                            var main = ps.main;
+                            main.startSize = new ParticleSystem.MinMaxCurve(spec.SizeMin, spec.SizeMax);
+                            main.startSpeed = new ParticleSystem.MinMaxCurve(spec.SpeedMin, spec.SpeedMax);
+                            BossRushFxKit.StartBurst(ps, position);
+                        }
+                        catch { UnityEngine.Object.Destroy(ps.gameObject); throw; }
+                    }
+                }
+                PlayFlash(preparedFlash, ground + Vector3.up * 1.2f, color, 3.2f, radius * 2.6f, 0.45f);
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[BossRush] [WARNING] 出征令天灾冲击表现失败: " + e.Message);
+                ModBehaviour.DevLog("[BossRush] [WARNING] 天灾冲击演出创建失败: " + e.Message);
             }
         }
 
         /// <summary>一盏瞬时点光：当帧亮起、seconds 内淡出后自毁（URP Deferred 下照得到地面）。</summary>
         internal static void Flash(Vector3 at, Color color, float intensity, float range, float seconds)
         {
-            GameObject go = new GameObject("BossRush_TrialFlash");
+            PlayFlash(null, at, color, intensity, range, seconds);
+        }
+
+        internal static Light PrepareFlash()
+        {
+            var go = new GameObject("BossRush_TrialFlash");
+            go.SetActive(false);
+            try
+            {
+                var light = go.AddComponent<Light>();
+                go.AddComponent<BossRushFxLightFade>();
+                return light;
+            }
+            catch { UnityEngine.Object.Destroy(go); throw; }
+        }
+
+        internal static void PlayFlash(Light light, Vector3 at, Color color, float intensity, float range, float seconds)
+        {
+            bool staged = light != null;
+            GameObject go = staged ? light.gameObject : new GameObject("BossRush_TrialFlash");
             go.transform.position = at;
-            Light light = go.AddComponent<Light>();
+            if (!staged) light = go.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = color;
             light.range = Mathf.Max(1f, range);
@@ -270,6 +329,7 @@ namespace BossRush
             BossRushFxLightFade fade = BossRushFxLightFade.Attach(light, intensity, 0f);
             if (fade != null) fade.FadeOut(Mathf.Max(0.1f, seconds), true);
             else UnityEngine.Object.Destroy(go, seconds);
+            if (staged) go.SetActive(true);
         }
 
         /// <summary>天上落下的一道火流星：一颗拉长的亮粒带拖尾，flightSeconds 后落在 target。</summary>

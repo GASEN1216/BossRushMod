@@ -675,7 +675,7 @@ namespace BossRush
             lightboxCaption.raycastTarget = false;
 
             lightboxCounter = ZombieModeUIHelper.CreateText("LightboxCounter", panelObj.transform, string.Empty, 14f,
-                new Vector2(-120f, -314f), new Vector2(120f, 34f), TextAlignmentOptions.Center, BossRushUIColors.Stroke);
+                new Vector2(-120f, -314f), new Vector2(120f, 34f), TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
             BossRushUI.ApplyGameFont(lightboxCounter);
             lightboxCounter.raycastTarget = false;
 

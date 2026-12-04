@@ -121,7 +121,7 @@ namespace BossRush
             seal.anchoredPosition = position;
             seal.localRotation = Quaternion.Euler(0f, 0f, -6f);
             TextMeshProUGUI label = ZombieModeUIHelper.CreateText("Level", seal, "Lv." + level, 17f,
-                Vector2.zero, new Vector2(48f, 30f), TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
+                Vector2.zero, new Vector2(48f, 30f), TextAlignmentOptions.Center, BossRushUIColors.TextOnAccent);
             label.fontStyle = FontStyles.Bold;
             label.enableWordWrapping = false;
             BossRushUI.ApplyGameFont(label);

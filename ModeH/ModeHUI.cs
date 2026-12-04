@@ -211,7 +211,7 @@ namespace BossRush
                 new Vector2(SpectatorActionSize.x - 16f, SpectatorActionSize.y - 8f),
                 onSurrender != null ? new UnityEngine.Events.UnityAction(onSurrender) : null,
                 onSurrender != null);
-            BossRushUIKit.StyleSecondaryButton(_surrenderButton);
+            BossRushUIKit.StyleSecondaryButton(_surrenderButton, true);
             Image surrenderImage = _surrenderButton != null ? _surrenderButton.targetGraphic as Image : null;
             if (surrenderImage != null)
                 BossRushUI.ApplyPanelStroke(surrenderImage, 8, BossRushUISkinPart.Button, BossRushHudColors.DangerText);
@@ -226,7 +226,7 @@ namespace BossRush
                 new Vector2(SpectatorActionSize.x - 16f, SpectatorActionSize.y - 8f),
                 onExit != null ? new UnityEngine.Events.UnityAction(onExit) : null,
                 onExit != null);
-            BossRushUIKit.StyleSecondaryButton(_exitButton);
+            BossRushUIKit.StyleSecondaryButton(_exitButton, true);
         }
 
         private TextMeshProUGUI CreateHudLine(Transform parent, string name, float offsetY, float width)

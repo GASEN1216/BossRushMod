@@ -336,6 +336,29 @@ namespace BossRush
         /// </summary>
         internal static ParticleSystem PlayBurst(Vector3 position, BossRushFxBurst spec)
         {
+            ParticleSystem ps = CreateInactiveBurst(spec);
+            if (ps != null) StartBurst(ps, position);
+            return ps;
+        }
+
+        internal static void StartBurst(ParticleSystem ps, Vector3 position)
+        {
+            ps.transform.position = position;
+            ps.gameObject.SetActive(true);
+            ps.Play(true);
+        }
+
+        // 未启动的粒子不会出现在场景画面里，调用方可先备好固定的发射参数。
+        internal static void PrepareBurstCode()
+        {
+            System.Func<BossRushFxBurst, ParticleSystem> create = CreateInactiveBurst;
+            System.Func<GameObject, BossRushFxBurst, Material, ParticleSystem> configure = ConfigureBurst;
+            create.Method.MethodHandle.GetFunctionPointer();
+            configure.Method.MethodHandle.GetFunctionPointer();
+        }
+
+        internal static ParticleSystem CreateInactiveBurst(BossRushFxBurst spec)
+        {
             if (spec.Count <= 0) return null;
             Material material = spec.Texture != null
                 ? GetMaterial(spec.Blend, spec.Texture, spec.Gain)
@@ -344,7 +367,16 @@ namespace BossRush
 
             GameObject go = new GameObject("BossRushFxBurst");
             go.SetActive(false);
-            go.transform.position = position;
+            try { return ConfigureBurst(go, spec, material); }
+            catch
+            {
+                UnityEngine.Object.Destroy(go);
+                throw;
+            }
+        }
+
+        private static ParticleSystem ConfigureBurst(GameObject go, BossRushFxBurst spec, Material material)
+        {
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
@@ -474,8 +506,6 @@ namespace BossRush
 
             if (spec.Texture != null && spec.Tiles > 1) ApplyTileSheet(ps, spec.Tiles);
 
-            go.SetActive(true);
-            ps.Play(true);
             return ps;
         }
 

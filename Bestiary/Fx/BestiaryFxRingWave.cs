@@ -33,8 +33,33 @@ namespace BossRush
         private float age;
         private Vector3 center;
 
+        internal static BestiaryFxRingWave PrepareInk()
+        {
+            var go = new GameObject("BossRush_BestiaryRingWave");
+            go.SetActive(false);
+            try
+            {
+                var ring = go.AddComponent<BestiaryFxRingWave>();
+                ring.Build(Vector3.zero, 1f, BestiaryFxStyle.Ink);
+                return ring;
+            }
+            catch { Destroy(go); throw; }
+        }
+
         internal static void Launch(Vector3 at, float radius, BestiaryFxStyle style)
         {
+            var ring = style == BestiaryFxStyle.Ink ? BestiaryFxPreparation.TakeInkRing() : null;
+            if (ring != null)
+            {
+                try
+                {
+                    ring.transform.position = at;
+                    ring.Place(at, radius);
+                    ring.gameObject.SetActive(true);
+                }
+                catch (Exception e) { Destroy(ring.gameObject); BestiaryAbilityFx.Warn("号令环", e); }
+                return;
+            }
             GameObject go = new GameObject("BossRush_BestiaryRingWave");
             go.transform.position = at;
             try
@@ -50,9 +75,6 @@ namespace BossRush
 
         private void Build(Vector3 at, float radius, BestiaryFxStyle style)
         {
-            center = at;
-            maxRadius = Mathf.Max(1f, radius);
-            seconds = Mathf.Clamp(0.9f + radius * 0.035f, 0.9f, 1.8f);
             for (int i = 0; i < Segments; i++)
             {
                 float a = i * Mathf.PI * 2f / Segments;
@@ -84,6 +106,14 @@ namespace BossRush
             }
             if (edge != null) { edge.loop = true; edge.positionCount = Segments; }
             if (halo != null) { halo.loop = true; halo.positionCount = Segments; }
+            Place(at, radius);
+        }
+
+        private void Place(Vector3 at, float radius)
+        {
+            center = at;
+            maxRadius = Mathf.Max(1f, radius);
+            seconds = Mathf.Clamp(0.9f + radius * 0.035f, 0.9f, 1.8f);
             Apply(0f);
         }
 

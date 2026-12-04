@@ -56,7 +56,8 @@ namespace Sampling
         {
             internal static DailyReportData Data;
             internal static double CarrySeconds;
-            internal static int GetRemainingPlayMinutes() { return 1; }
+            internal static int RemainingMinutes = 1;
+            internal static int GetRemainingPlayMinutes() { return RemainingMinutes; }
         }
         private static class BestiaryData
         {
@@ -86,7 +87,7 @@ namespace Sampling
         { return result + " " + reason + " " + metrics; }
         private void AutotestFail(F3AutotestStepRecord record, string label, string reason, string metrics, bool stop)
         { _autotest.StepFailed = stop; record.Assertions.Add("FAIL " + reason); }
-        private void Run(IEnumerator routine)
+        private void Run(IEnumerator routine, int stopAfter = 1810)
         {
             using (var stack = new BossRush.ValidationCoroutineStack(routine))
             {
@@ -95,7 +96,7 @@ namespace Sampling
                     Time.realtimeSinceStartup++;
                     TimeOfDayController.Instance.Update();
                     if (tick != null) tick();
-                    if (Time.realtimeSinceStartup > 1810) throw new Exception("sampling coroutine did not stop");
+                    if (Time.realtimeSinceStartup > stopAfter) throw new Exception("sampling coroutine did not stop");
                 }
             }
         }
@@ -158,6 +159,26 @@ namespace Sampling
             runner.Run(runner.BestiaryWaitForPublishedIssue(record, 86));
             check(record.Notes.Exists(s => s.Contains("publication_wait_expired")) && Time.realtimeSinceStartup == 1800,
                 "a moving clock without publication stops within the declared wait");
+
+            record = new F3AutotestStepRecord();
+            Time.realtimeSinceStartup = 0;
+            DailyReportService.RemainingMinutes = 34;
+            runner.tick = () => {
+                DailyReportService.CarrySeconds++;
+                DailyReportService.RemainingMinutes = Math.Max(0, 34 - (int)Time.realtimeSinceStartup / 60);
+                if (Time.realtimeSinceStartup == 2040) DailyReportService.Data.DayIndex++;
+            };
+            runner.Run(runner.BestiaryWaitForPublishedIssue(record, 86), 2050);
+            check(DailyReportService.Data.DayIndex == 86 && Time.realtimeSinceStartup == 2040
+                && record.Notes.Exists(s => s.Contains("natural_rollover")), "a 34-minute edition waits for actual publication");
+            record = new F3AutotestStepRecord();
+            Time.realtimeSinceStartup = 0;
+            DailyReportService.RemainingMinutes = int.MaxValue;
+            runner.tick = () => DailyReportService.CarrySeconds++;
+            runner.Run(runner.BestiaryWaitForPublishedIssue(record, 87), 3070);
+            check(Time.realtimeSinceStartup == 3000 && record.Notes.Exists(s => s.Contains("publication_wait_expired")),
+                "a very slow clock leaves time for returning to base and checking the headline");
+            DailyReportService.RemainingMinutes = 1;
         }
 
         private static void VerifyMushroomWeatherExits(CharacterMainControl npc, Action<bool, string> check)

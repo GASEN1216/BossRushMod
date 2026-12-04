@@ -245,12 +245,8 @@ namespace BossRush
             bool top = rung.Level == raise;
             ZombieModeUIHelper.SetButtonBaseColor(rung.Button, lit ? LitFill : IdleFill);
             BossRushInkSkin.SetFrameColor(rung.Button.targetGraphic, top ? BossRushUIColors.Accent : lit ? LitFrame : IdleFrame);
-            if (rung.Numeral != null) rung.Numeral.color = lit || top ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
-            if (rung.Name != null)
-            {
-                Color dim = BossRushUIColors.TextSecondary;
-                rung.Name.color = lit ? BossRushUIColors.TextPrimary : new Color(dim.r, dim.g, dim.b, 0.72f);
-            }
+            if (rung.Numeral != null) rung.Numeral.color = lit ? BossRushUIColors.TextOnAccent : top ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
+            if (rung.Name != null) rung.Name.color = lit ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
             if (rung.Embers != null && !(top && rung.Level == max)) rung.Embers.SetBurning(false);
         }
 

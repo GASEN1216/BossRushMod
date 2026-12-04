@@ -43,5 +43,11 @@ namespace BossRush
         internal static readonly Color RarityRare = new Color(0.32f, 0.62f, 0.92f, 0.95f);
         internal static readonly Color RarityEpic = new Color(0.68f, 0.42f, 0.92f, 0.95f);
         internal static readonly Color RarityLegendary = new Color(0.95f, 0.68f, 0.22f, 1f);
+
+        /// <summary>深色底：常驻 HUD、战斗横幅、官方深色面板里的自绘块。朱砂、石绿这些填充色（亮度约 0.1）不算。</summary>
+        internal static bool IsDark(Color surface) { return BossRushUI.RelativeLuminance(surface) < 0.035f; }
+
+        /// <summary>配这块底的描边：深底用浅线，纸底用淡墨。</summary>
+        internal static Color StrokeOn(Color surface) { return IsDark(surface) ? Stroke : BossRushUIColors.Stroke; }
     }
 }

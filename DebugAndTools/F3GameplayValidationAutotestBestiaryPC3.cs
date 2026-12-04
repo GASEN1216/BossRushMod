@@ -293,7 +293,8 @@ namespace BossRush
             Vector3 photoDirection = main.CurrentAimDirection, floor;
             if (record.Id == "BEST_AUTO_PC3_FEEL_SHOT" && !BestiaryTryFxStage(record, main, 3f, out photoDirection, out floor))
             { AutotestFail(record, label, "no_clear_fx_ground", prefix, true); yield break; }
-            int before = BestiaryHitFeel.FeedbackCount, played = 0;
+            int startCount = BestiaryHitFeel.FeedbackCount, played = 0, observed = 0;
+            string mismatch = null;
             for (int b = 0; b < BestiaryItemIds.BiomeCount; b++)
             {
                 if (only >= 0 && b != only) continue;
@@ -303,13 +304,21 @@ namespace BossRush
                     dir.y = 0f;
                     if (dir.sqrMagnitude < 1e-4f) dir = main.transform.forward;
                     Vector3 at = main.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift + dir.normalized * (occasion == BestiaryHitFeel.WeaponFire ? 0.8f : 3f);
+                    int before = BestiaryHitFeel.FeedbackCount;
                     BestiaryHitFeel.PlayWeapon(b, occasion, at, dir, null, null);
+                    int delta = BestiaryHitFeel.FeedbackCount - before;
+                    if (delta != 1 && mismatch == null)
+                        mismatch = "biome=" + b + ",occasion=" + occasion + ",feedback=" + delta;
+                    observed += delta;
                     played++;
                     yield return WaitAutotestReal(only >= 0 ? 0.1f : 0.15f);
                 }
             }
-            int delta = BestiaryHitFeel.FeedbackCount - before;
-            record.Assertions.Add(AutotestBool(label, delta == played, "feedback_count=" + delta + "/" + played, "played=" + played));
+            // 两次演出之间会让出游戏帧，场内角色也可能触发同一全局反馈计数。
+            int between = BestiaryHitFeel.FeedbackCount - startCount - observed;
+            int expected = (only >= 0 ? 1 : BestiaryItemIds.BiomeCount) * (BestiaryHitFeel.WeaponKill - BestiaryHitFeel.WeaponFire + 1);
+            record.Assertions.Add(AutotestBool(label, mismatch == null && played == expected, mismatch ?? "played=" + played + "/" + expected,
+                "played=" + played + ",feedback=" + observed + ",between_actions=" + between));
         }
 
         /// <summary>pc3_reclaim：兜底换回手上与头甲、几率复位，核本段借用品均已归还。</summary>

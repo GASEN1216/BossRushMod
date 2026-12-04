@@ -633,7 +633,7 @@ namespace BossRush
             }
 
             // 幂等：保证描边存在、底色回到次级口径（同时把标签色按底色复位）。
-            BossRushUIKit.StyleSecondaryButton(button);
+            BossRushUIKit.StyleSecondaryButton(button, true);
 
             Graphic target = button.targetGraphic;
             Transform strokeTransform = target != null ? target.transform.Find("Stroke") : null;

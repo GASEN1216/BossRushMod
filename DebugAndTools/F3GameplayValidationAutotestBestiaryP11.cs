@@ -253,8 +253,8 @@ namespace BossRush
         private static string BestiaryP11TapeMimic(BestiaryRaid raid, CharacterMainControl player, Item item, out string metrics)
         {
             metrics = "target=mimic";
-            BestiaryMember m = BestiaryP11NearestMimic(true) ?? BestiaryP11NearestMimic(false);
-            if (m == null) return "no_mimic_alive";
+            BestiaryMember m = BestiaryP11NearestMimic(true);
+            if (m == null) return "no_disguised_mimic";
             bool wasDisguised = m.Mech.Disguised;
             Vector3 landed;
             string why;

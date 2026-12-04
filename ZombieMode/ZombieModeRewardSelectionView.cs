@@ -442,8 +442,7 @@ namespace BossRush
                 chipImage.raycastTarget = false;
                 BossRushUI.ApplyPanelSkin(chipImage, 9, BossRushUISkinPart.Button);
                 TextMeshProUGUI chipText = ZombieModeUIHelper.CreateText("Text", chip.transform, category, 13,
-                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center,
-                    new Color(accentColor.r, accentColor.g, accentColor.b, 1f));
+                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
                 chipText.enableAutoSizing = false;
                 chipText.enableWordWrapping = false;
                 chipText.overflowMode = TextOverflowModes.Overflow;

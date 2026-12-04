@@ -537,8 +537,8 @@ namespace BossRush
             }
         }
 
-        /// <summary>英文小字：比次级字再淡一档的墨。</summary>
-        internal static readonly Color SubtitleInk = new Color(0.395f, 0.275f, 0.205f, 0.78f);
+        /// <summary>英文小字：字号小，用不透明的次级墨色。</summary>
+        internal static readonly Color SubtitleInk = BossRushUIColors.TextSecondary;
 
         /// <summary>
         /// 毛笔标题：墨色大字（字距拉开）+ 朱砂一笔 + 英文小字。返回根节点，调用方定位。
@@ -852,11 +852,21 @@ namespace BossRush
         /// <summary>在指定发声体上放一声（世界里的钟罩、光柱用）。</summary>
         internal static void PlaySfxAt(string file, GameObject emitter)
         {
+            PlaySfxAtPath(file, emitter, null);
+        }
+
+        internal static string ResolveSfxFile(string file)
+        {
+            return Path.Combine(Path.Combine(Path.Combine(ModBehaviour.GetModPath(), "Assets"), "Sounds"), Path.Combine(SoundFolder, file));
+        }
+
+        internal static void PlaySfxAtPath(string file, GameObject emitter, string preparedPath)
+        {
             if (emitter == null || string.IsNullOrEmpty(file)) return;
             try
             {
                 if (!BossRushOfficialAudio.HasPostCustomSfx) throw new InvalidOperationException("官方音效入口缺失");
-                string path = Path.Combine(Path.Combine(Path.Combine(ModBehaviour.GetModPath(), "Assets"), "Sounds"), Path.Combine(SoundFolder, file));
+                string path = preparedPath ?? ResolveSfxFile(file);
                 if (!File.Exists(path)) throw new FileNotFoundException("水墨界面音效未部署", file);
                 object instance;
                 Exception error;

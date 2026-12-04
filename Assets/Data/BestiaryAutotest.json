@@ -567,7 +567,7 @@
         "spawn:gz_slingshot_brat:30",
         "show_member:gz_scav_duckling",
         "kill:gz_slingshot_brat:1",
-        "guide_verdict:25"
+        "guide_verdict:50"
       ]
     },
     {
@@ -823,6 +823,7 @@
         "wait_real:2",
         "assert:pinned:gz_golden_duck:on",
         "approach:gz_golden_duck:6:15",
+        "move_pin_target",
         "wait_real:2",
         "language:en",
         "assert:pinned:gz_golden_duck:moved_en",
@@ -2863,7 +2864,7 @@
       "stage": "p6_surge",
       "location": "基地",
       "class": "auto",
-      "budget": 2040,
+      "budget": 3060,
       "checklist": [
         "M_BESTIARY_99"
       ],

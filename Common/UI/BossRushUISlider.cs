@@ -50,7 +50,7 @@ namespace BossRush
             handleColors.highlightedColor = Color.Lerp(BossRushUIColors.TextPrimary, BossRushUIColors.Accent, 0.45f);
             handleColors.pressedColor = BossRushUIColors.Accent;
             handleColors.selectedColor = BossRushUIColors.TextPrimary;
-            handleColors.disabledColor = BossRushUI.GetDisabledColor(BossRushUIColors.TextPrimary);
+            handleColors.disabledColor = BossRushUIColors.Disabled;   // 手柄本身是墨色，不能拖时褪成纸色
             handleColors.colorMultiplier = 1f;
             handleColors.fadeDuration = 0.08f;
             slider.colors = handleColors;

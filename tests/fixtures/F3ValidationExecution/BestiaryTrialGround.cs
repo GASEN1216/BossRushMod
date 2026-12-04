@@ -46,9 +46,19 @@ namespace TrialGround
             find = stage.DevFindTrialStand(home, 30, true, () => true, (a, b) => count++);
             while (find.MoveNext()) { }
             check(count == 1, "narrow room cannot qualify as a full-distance pack location");
+
             find = stage.DevFindTrialStand(home, 30, false, () => true, (a, b) => count++);
             while (find.MoveNext()) { }
             check(count == 2, "same room supports a regular spawn without companions");
+
+            Vector3 bend = new Vector3(0, 0, 8), far = new Vector3(0, 0, 40);
+            BossRushMapRuntime.Points = new[] { far };
+            SpawnPositionHelper.Floor = new[] { home, bend, far };
+            FieldAdventureRoute.Walk = (a, b) => (a.Equals(home) && b.Equals(bend)) || (a.Equals(bend) && b.Equals(far));
+            bool reached = false;
+            find = stage.DevFindTrialStand(home, 30, true, () => true, (a, b) => reached = a.Equals(bend) && b.Equals(far));
+            while (find.MoveNext()) { }
+            check(reached, "pack can use a connected hallway bend without an authored spawn marker at the bend");
 
             Camera camera = new Camera();
             Vector3 subject = new Vector3(7, 2, 10), cameraShift = new Vector3(3, 0, 0);

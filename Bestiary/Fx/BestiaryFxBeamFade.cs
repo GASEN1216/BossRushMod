@@ -23,8 +23,34 @@ namespace BossRush
         private float tailAlpha;
         private float age;
 
+        internal static BestiaryFxBeamFade PrepareFlare()
+        {
+            var go = new GameObject("BossRush_BestiaryBeam");
+            go.SetActive(false);
+            try
+            {
+                var beam = go.AddComponent<BestiaryFxBeamFade>();
+                beam.Build(Vector3.zero, Vector3.forward, BestiaryFxStyle.Flare);
+                return beam.line == null ? null : beam;
+            }
+            catch { Destroy(go); throw; }
+        }
+
         internal static void Launch(Vector3 from, Vector3 to, BestiaryFxStyle style)
         {
+            var beam = style == BestiaryFxStyle.Flare ? BestiaryFxPreparation.TakeFlareBeam() : null;
+            if (beam != null)
+            {
+                try
+                {
+                    beam.transform.position = from;
+                    beam.line.SetPosition(0, from);
+                    beam.line.SetPosition(1, to);
+                    beam.gameObject.SetActive(true);
+                }
+                catch (Exception e) { Destroy(beam.gameObject); BestiaryAbilityFx.Warn("光束", e); }
+                return;
+            }
             GameObject go = new GameObject("BossRush_BestiaryBeam");
             go.transform.position = from;
             try

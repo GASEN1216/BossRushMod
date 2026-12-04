@@ -577,15 +577,14 @@ namespace BossRush
         {
             ModBehaviour.DevLog("[ReforgeUI] CloseUI 调用");
 
-            isReforgeMode = false;
-            originalProperties.Clear();
-            selectedItem = null;
-
             // 关闭原版UI
             if (decomposeView != null && decomposeView.open)
             {
                 decomposeView.Close();
             }
+
+            // 监控器只在重铸模式里清理，这里主动关闭要自己清，否则词缀面板和订阅会留在官方界面上。
+            Cleanup();
 
             // 通知哥布林对话结束，显示告别对话
             if (currentController != null)

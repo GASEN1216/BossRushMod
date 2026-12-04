@@ -628,7 +628,7 @@ namespace BossRush
         internal static Image ApplyFramedPanelSkin(Image image, int radius, BossRushUISkinPart part)
         {
             ApplyPanelSkin(image, radius, part);
-            return ApplyPanelStroke(image, radius, part, BossRushUIColors.Stroke);
+            return ApplyPanelStroke(image, radius, part, BossRushHudColors.StrokeOn(image != null ? image.color : BossRushUIColors.Surface));
         }
 
         /// <summary>
@@ -872,8 +872,11 @@ namespace BossRush
         /// <summary>禁用色：往中性灰收并降透明度，和"可点但未悬停"明确区分。</summary>
         internal static Color GetDisabledColor(Color background)
         {
-            Color disabled = Color.Lerp(background, BossRushUIColors.Disabled, 0.55f);
-            disabled.a = background.a * 0.85f;
+            // 深底往深里收、纸底往浅里收；彩色填充褪成灰褐且不透明，上面的浅字才读得出。
+            bool fill = !BossRushHudColors.IsDark(background) && RelativeLuminance(background) <= WhiteLabelMaxLuminance;
+            Color muted = fill ? new Color(0.46f, 0.40f, 0.35f) : BossRushHudColors.IsDark(background) ? BossRushHudColors.Disabled : BossRushUIColors.Disabled;
+            Color disabled = Color.Lerp(background, muted, 0.55f);
+            disabled.a = background.a * (fill ? 1f : 0.85f);
             return disabled;
         }
 
@@ -1111,7 +1114,7 @@ namespace BossRush
             Image background = card.AddComponent<Image>();
             background.color = surfaceColor;
             ApplyPanelSkin(background, 10, BossRushUISkinPart.Card);
-            ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);
+            ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushHudColors.StrokeOn(surfaceColor));
 
             if (showAccentRail)
             {

@@ -243,8 +243,21 @@ def main():
                   "tickTimer -= deltaTime; if (tickTimer > 0f) return; tickTimer = BestiaryRules.TickSeconds; Tick();"):
         errors.append("OnUpdate 每帧只许判空、出击的 Frame、小动物与钓鱼的 Frame、地图 Boss 遭遇的 Frame（P10）、消耗品的 Frame（PC1）、打击感的 Frame（顿帧与推力到点还原）、群系武器特性的 Frame（PC3）与计时（§4.12），到点才 Tick，实际: " + update)
     if compact(method_body(raid, "internal void Frame(float now)")) != \
-            "if (disposed) return; if (!frozen && Time.deltaTime > 0f) BestiaryFxAtlas.PrepareNextImpactLayer(); ecology.Frame(now); lairs.Frame(now, Time.deltaTime); pins.Frame(); FrameEvents(now);":
-        errors.append("BestiaryRaid.Frame 只许在没关闭时分帧准备冲击材质（每帧至多一层，5 层备齐后 O(1) 早返），再转给习性层、巢穴（P2）、地图图钉（P2）与世界事件（P8）的 Frame")
+            "if (disposed) return; if (!frozen && Time.deltaTime > 0f) BestiaryFxPreparation.PrepareNextLayer(); ecology.Frame(now); lairs.Frame(now, Time.deltaTime); pins.Frame(); FrameEvents(now);":
+        errors.append("BestiaryRaid.Frame 只许在没关闭时分帧准备特效（每帧至多一层，备齐后 O(1) 早返），再转给习性层、巢穴（P2）、地图图钉（P2）与世界事件（P8）的 Frame")
+    atlas = sources.get("BestiaryFxAtlas.cs", "")
+    preparation = sources.get("BestiaryFxPreparation.cs", "")
+    release = compact(method_body(preparation, "internal static void Release()"))
+    if ("BestiaryFxPreparation.Release();" not in compact(method_body(raid, "public void Dispose()"))
+            or "BestiaryFxPreparation.Release();" not in compact(method_body(atlas, "internal static void ResetStaticCaches()"))):
+        errors.append("结束出击和清缓存时都必须回收未播放的特效")
+    for field in ("stagedEmbers", "stagedFlash", "stagedSound", "stagedFire[i]", "stagedInkRing", "stagedFlareBeam"):
+        target = field if field == "stagedSound" else field + ".gameObject"
+        if "Destroy(" + target + ")" not in release or field + " = null;" not in release:
+            errors.append("回收未播放的对象并清引用：" + field)
+    if ("Interlocked.Increment(ref preparationOwner);" not in release or "preparedImpactLayers = 0;" not in release
+            or "firePath = null;" not in release):
+        errors.append("退出出击时必须停止方法准备并清除本趟准备进度和音效路径")
     if "internal const float TickSeconds = 1f;" not in rules:
         errors.append("环带刷怪每秒点一次数（BestiaryRules.TickSeconds = 1f）")
     scene_loaded = compact(method_body(module, "public override void OnSceneLoaded("))

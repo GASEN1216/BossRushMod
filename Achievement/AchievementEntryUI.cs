@@ -62,8 +62,7 @@ namespace BossRush
             BossRushUIColors.Stroke.r, BossRushUIColors.Stroke.g, BossRushUIColors.Stroke.b, BossRushUIColors.Stroke.a * 0.5f);
         private static readonly Color TextColor = BossRushUIColors.TextPrimary;
         private static readonly Color DescColor = BossRushUIColors.TextSecondary;
-        private static readonly Color DisabledColor = new Color(
-            BossRushUIColors.TextSecondary.r, BossRushUIColors.TextSecondary.g, BossRushUIColors.TextSecondary.b, 0.7f);
+        private static readonly Color DisabledColor = BossRushUIColors.TextSecondary;
         private static readonly Color GoldColor = BossRushUIColors.WarningText;
         /// <summary>领取反馈：描边从金色淡回 Stroke 的时长；奖励数字从 1.2 倍回弹的时长。</summary>
         private const float ClaimStrokeFadeSeconds = 0.5f;

@@ -505,7 +505,7 @@ namespace BossRush
             placeholderText = placeholderGO.GetComponent<TextMeshProUGUI>();
             ConfigureTMPText(placeholderText, defaultFont, BODY_FONT_SIZE, TextAlignmentOptions.TopLeft);
             placeholderText.enableWordWrapping = true;
-            placeholderText.color = WithAlpha(BossRushUIColors.TextSecondary, 0.7f);
+            placeholderText.color = BossRushUIColors.TextSecondary;
 
             inputField = inputContainer.AddComponent<TMP_InputField>();
             inputField.textViewport = inputViewportRect;

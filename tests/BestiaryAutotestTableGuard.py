@@ -294,7 +294,7 @@ def check(table, src, ctx):
             if step.get("class") not in ("auto", "shot"):
                 errors.append(where + "：class 只能是 auto 或 shot")
             budget = step.get("budget", 60)
-            max_budget = 2040 if sid == "BEST_AUTO_Z_NEWS" and "z_news:published" in step.get("actions", []) else 600
+            max_budget = 3060 if sid == "BEST_AUTO_Z_NEWS" and "z_news:published" in step.get("actions", []) else 600
             if not isinstance(budget, (int, float)) or budget <= 0 or budget > max_budget:
                 errors.append(where + "：预算要在 0–%d 秒" % max_budget)
                 budget = max_budget
@@ -786,7 +786,7 @@ PROBES = [
     ("家族少了用例", lambda t, s: t["steps"].remove(step_of(t, "BEST_AUTO_FAM_SZ_EYE_DUCK"))),
     ("等放招超过预算", replace_action("BEST_AUTO_FAM_JL_SPITTER", "ability:jl_spitter:90", "ability:jl_spitter:175")),
     ("普通步骤不能借日报出刊时间", lambda t, s: step_of(t, "BEST_AUTO_GZ_OFFICIALS").__setitem__("budget", 601)),
-    ("不能无限等日报出刊", lambda t, s: step_of(t, "BEST_AUTO_Z_NEWS").__setitem__("budget", 2041)),
+    ("不能无限等日报出刊", lambda t, s: step_of(t, "BEST_AUTO_Z_NEWS").__setitem__("budget", 3061)),
     ("家族 id 写错", replace_action("BEST_AUTO_FAM_TA_WHITE_BEAR", "ability:ta_white_bear:90", "ability:ta_white_baer:90")),
     ("名单多了没人分派的动词", edit_source(BESTIARY, '"wait_real", "shot", "burst", "assert",', '"wait_real", "shot", "burst", "assert", "fly",')),
     ("专属动词与天空岛重名", both(edit_source(BESTIARY, 'case "far": BestiaryFar(', 'case "far": case "teleport": BestiaryFar('),

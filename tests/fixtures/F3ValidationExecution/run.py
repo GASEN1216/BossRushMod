@@ -230,8 +230,13 @@ namespace BossRush { internal static class ProductionReport {
     fx = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryFxB1.cs').read_text(encoding='utf-8-sig')
     effects = (root / 'Bestiary/Mechanics/BestiaryEcologyMechanicEffects.cs').read_text(encoding='utf-8-sig')
     gait_fx = (root / 'Bestiary/Fx/BestiaryFxGaitShots.cs').read_text(encoding='utf-8-sig')
-    generated += ('\nnamespace SubjectEvidence {\n' + extract(member, 'internal struct BestiaryLeapFxReceipt')
+    targets = (root / 'DebugAndTools/F3GameplayValidationAutotestBestiaryTargets.cs').read_text(encoding='utf-8-sig')
+    lost_items = (root / 'Bestiary/Mechanics/BestiaryLostItems.cs').read_text(encoding='utf-8-sig')
+    generated += ('\nnamespace SubjectEvidence {\nusing CharacterMainControl = SubjectEvidence.Character;\n'
+                  + 'internal sealed partial class BestiaryLostItems {\n' + extract(lost_items, 'internal bool Holding(') + '\n}\n'
+                  + extract(member, 'internal struct BestiaryLeapFxReceipt')
                   + '\ninternal partial class Runner {\n' + extract(p11_source, 'private bool BestiaryP11SelectMimic(')
+                  + '\n' + extract(targets, 'private static bool BestiaryHoldsStolenItem(')
                   + '\n' + extract(effects, 'private static void PlayMemberLeapFx(')
                   + '\n' + extract(fx, 'private void BestiaryFxB1WatchLeap(')
                   + '\n' + extract(fx, 'private F3AutotestAssertion BestiaryFxB1AssertLeap(')

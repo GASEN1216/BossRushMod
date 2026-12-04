@@ -859,7 +859,8 @@ namespace BossRush
             TextMeshProUGUI[] texts = reforgeButton.GetComponentsInChildren<TextMeshProUGUI>(true);
             for (int i = 0; i < texts.Length; i++)
             {
-                if (texts[i] != null)
+                // 按键提示（InputIndicator）里的「F」也是文字，只写按钮自己的那一段。
+                if (texts[i] != null && texts[i].transform.parent == reforgeButton.transform)
                 {
                     texts[i].text = label;
                 }

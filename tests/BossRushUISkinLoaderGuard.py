@@ -255,7 +255,7 @@ def check(sources):
             SKIN + " 描边圆角又直接按图集 border 取：border 是九宫格切线，比画出来的弧大一圈，四角错开约 0.8 单位（F-14）")
     card = extract_method(skin, "internal static GameObject CreateCard(")
     for token in ("ApplyPanelSkin(background, 10, BossRushUISkinPart.Card);",
-                  "ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);",
+                  "ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushHudColors.StrokeOn(surfaceColor));",
                   "ApplyPanelSkin(railImage, 2, BossRushUISkinPart.Hairline);"):
         require(bool(card) and token in card,
                 SKIN + " 共享 CreateCard 缺 " + token + "：卡片落进按钮档、没有边，征程板 / 展柜 / 遗种巢一起受影响（F-15）")
@@ -296,7 +296,7 @@ def main():
                "Mathf.RoundToInt(injected.border.x)"),                         # 描边圆角又按 border 取（F-14）
         (SKIN, "ApplyPanelSkin(background, 10, BossRushUISkinPart.Card);",
                "ApplyPanelSkin(background, 10);"),                             # 共享卡片又走 Auto（F-15）
-        (SKIN, "ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);", ""),
+        (SKIN, "ApplyPanelStroke(background, 10, BossRushUISkinPart.Card, BossRushHudColors.StrokeOn(surfaceColor));", ""),
     ]
     for path, before, after in probes:
         if before not in sources[path]:

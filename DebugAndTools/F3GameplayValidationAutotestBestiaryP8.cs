@@ -332,7 +332,15 @@ namespace BossRush
             record.Notes.Add("horn:" + metrics);
             if (why != null) { AutotestFail(record, label, why, metrics + "," + raid.DevEventSummary(), true); yield break; }
             float until = Time.realtimeSinceStartup + Mathf.Clamp(seconds, 1f, 60f);
-            while (!ShouldAbort() && Time.realtimeSinceStartup < until && !raid.DevHordeActive) yield return WaitAutotestReal(0.25f);
+            // 号角先登记兽潮；第一处合法落脚点可能在后续生态 Tick 才找到，地图图钉到那时才有坐标。
+            bool watchBanner = record.Id == "BEST_AUTO_FXB2_REAL_HORDE";
+            while (!ShouldAbort() && Time.realtimeSinceStartup < until)
+            {
+                var banner = BestiaryFxInkBanner.Current;
+                // 收场演练先拍真实开场横幅；地图用例单独核对图钉。官方 HUD 恢复显示后才开始横幅淡入。
+                if (raid.DevHordeActive && (watchBanner ? banner != null && banner.CanvasVisible && banner.Alpha >= 0.5f : raid.DevHordePinned)) break;
+                yield return WaitAutotestReal(0.25f);
+            }
             if (!raid.DevHordeActive) AutotestFail(record, label, "horde_not_started", raid.DevEventSummary(), true);
         }
 

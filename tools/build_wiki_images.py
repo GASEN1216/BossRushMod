@@ -76,6 +76,22 @@ MOD_BOSS_NAMES = {
     "zombie_boss_corruptor": ("腐蚀地面", "Corruptor"),
     "bossrush_campaign_finalboss_name": ("冠军之影", "Shadow of the Champion"),
     "bossrush_eclipsebloom_name": ("蚀日花冠", "Eclipse Bloom"),
+    "bossrush_skyisland_lord_foreman": ("残星匠首", "Starforge Foreman"),
+    "bossrush_skyisland_lord_roothunter": ("悬根猎首", "Hanging-Root Huntmaster"),
+    "bossrush_skyisland_lord_sickle": ("穗镰", "Grain Sickle"),
+    "bossrush_skyisland_chief_stargazer": ("瞭台观星手", "Overlook Stargazer"),
+    "bossrush_skyisland_chief_waylayer": ("截信人", "The Waylayer"),
+    "bossrush_skyisland_chief_listener": ("听雨人", "Rain Listener"),
+    "bossrush_skyisland_chief_piper": ("蚋笛翁", "Gnat Piper"),
+    "bossrush_skyisland_chief_mirror": ("镜中客", "Mirror Guest"),
+    "bossrush_skyisland_chief_windhunterchaser": ("断风游猎 · 追", "Galebreaker Chaser"),
+    "bossrush_skyisland_chief_windhunterstalker": ("断风游猎 · 伏", "Galebreaker Stalker"),
+    "bossrush_skyisland_chief_windhunterwarden": ("断风游猎 · 守", "Galebreaker Warden"),
+    "bossrush_skyisland_foe_zheling": ("折翎", "Zheling"),
+    "bossrush_skyisland_foe_bellkeeper": ("失控的守钟装置", "Runaway Bell Engine"),
+    "bossrush_skyisland_enemy_storm": ("噬风", "Windeater"),
+    "bossrush_tidegatemap_boss": ("沙老大·铅锤", "Leadline, the Dredge Boss"),
+    "bossrush_lastshiftenemy_chief": ("押运长", "Chief Escort"),
 }
 
 # ── 章节海报与立绘（战役）────────────────────────────────────────────

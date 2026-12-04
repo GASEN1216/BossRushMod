@@ -132,9 +132,7 @@ namespace BossRush
 
             if (placeholderText != null && !successDisplayed)
             {
-                placeholderText.color = inputFocused
-                    ? BossRushUIColors.TextSecondary
-                    : WithAlpha(BossRushUIColors.TextSecondary, 0.7f);
+                placeholderText.color = BossRushUIColors.TextSecondary;
             }
 
             if (inputFocusHintText != null)
@@ -262,7 +260,7 @@ namespace BossRush
                 wishSuccessSeal = BossRushInkWidgets.CreateSealBadge(
                     panelRectTransform, L10n.T("愿成", "WISHED"), 84f,
                     BossRushUIColors.Accent, new Vector2(215f, 152f), -9f,
-                    true, panelRectTransform, 0.04f, BossRushInkColors.InkWash);
+                    true, panelRectTransform, 0.04f);
                 if (wishEmberField == null)
                 {
                     // 只放一簇不常燃：面板会被复用，常燃的话之后每次打开都在冒火星。

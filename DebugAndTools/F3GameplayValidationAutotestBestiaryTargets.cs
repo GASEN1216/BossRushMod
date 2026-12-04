@@ -53,6 +53,13 @@ namespace BossRush
         }
 
         /// <summary>合选择器、活着、在搜索半径内的百兽志怪，按离主角由近到远排。</summary>
+        // 场上可能有多只同家族粮贼；击倒掉物必须找回失物表中实际持有该物品的那只。
+        private static bool BestiaryHoldsStolenItem(BestiaryMember member)
+        {
+            var raid = BestiaryP7Raid();
+            return raid != null && raid.LostItems != null && member.Mech != null && raid.LostItems.Holding(member.Mech.Loot, member.Character);
+        }
+
         private static List<BestiaryMember> BestiaryMembers(string selector)
         {
             var result = new List<BestiaryMember>();

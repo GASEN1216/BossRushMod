@@ -182,6 +182,8 @@ namespace BossRush
         private IEnumerator BestiaryWaitForPublishedIssue(F3AutotestStepRecord record, int targetIssue)
         {
             float started = Time.realtimeSinceStartup, lastProgress = started, nextLog = started;
+            // 半速时一期约 48 分钟。用当前余时再留两分钟，另给回基地和问候留一分钟；停表仍提前退出。
+            double waitLimit = Math.Min(3000d, Math.Max(1800d, (DailyReportService.GetRemainingPlayMinutes() + 2d) * 60d));
             double previous = DailyReportService.CarrySeconds;
             string outcome = "natural_rollover";
             while (!ShouldAbort())
@@ -194,7 +196,7 @@ namespace BossRush
                 previous = carry;
                 int minutes = DailyReportService.GetRemainingPlayMinutes();
                 if (minutes < 0 || now - lastProgress >= 30f) { outcome = "publication_clock_stalled"; break; }
-                if (now - started >= 1800f) { outcome = "publication_wait_expired"; break; }
+                if (now - started >= waitLimit) { outcome = "publication_wait_expired"; break; }
                 if (now >= nextLog)
                 {
                     WriteRaw("BESTIARY_PUBLICATION_WAIT | target_issue=" + targetIssue + ",remaining_play_minutes=" + minutes);
@@ -206,7 +208,7 @@ namespace BossRush
                 yield return WaitAutotestReal(1f);
             }
             record.Notes.Add("publication_wait=" + (ShouldAbort() ? "cancelled" : outcome) + ",target_issue=" + targetIssue
-                + ",elapsed_s=" + (int)(Time.realtimeSinceStartup - started));
+                + ",elapsed_s=" + (int)(Time.realtimeSinceStartup - started) + ",limit_s=" + waitLimit);
         }
 
         private IEnumerator BestiaryZGreeting(F3AutotestStepRecord record, string npcId, Transform target, CourierNPCController courier)

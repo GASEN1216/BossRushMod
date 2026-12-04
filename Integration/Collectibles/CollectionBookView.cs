@@ -592,7 +592,7 @@ namespace BossRush
             detailName.color = registered ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
             BossRushInkWidgets.AddLeftOrAlignedStroke(
                 detailName, registered ? BossRushUIColors.Accent : BossRushUIColors.Stroke, 8f, true);
-            string tier = "<color=#" + ColorUtility.ToHtmlStringRGB(RarityColor(def.Quality)) + ">"
+            string tier = "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(RarityColor(def.Quality), BossRushUIColors.TextPrimary, 0.4f)) + ">"
                 + def.Quality + L10n.T(" 档", "-tier") + "</color>";
             string status = registered
                 ? "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText) + ">" + L10n.T("已登记", "Logged") + "</color>"

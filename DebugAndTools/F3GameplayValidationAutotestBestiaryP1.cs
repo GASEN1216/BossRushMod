@@ -251,17 +251,28 @@ namespace BossRush
             float until = Time.realtimeSinceStartup + BestiaryP1RecallSeconds;
             var s = s0;
             int alive1 = alive0;
-            while (!ShouldAbort())
+            // 本步核的是距离收回。防止其他阵营先杀死这只样本，仍只认生产收回路径给同一对象写的回执。
+            Health protectedTarget = BestiaryProtectView(target.Character.Health);
+            float nearestObserved = clearance;
+            try
             {
-                s = new BestiaryGuideSnapshot();
-                raid.DevObserve(ref s);
-                alive1 = BestiaryP1Alive(familyId);
-                if ((target.DevRecalledForDistance && s.Recalled > s0.Recalled) || Time.realtimeSinceStartup >= until) break;
-                yield return WaitAutotestReal(1f);
+                using (new BestiaryStationarySubject(target.Character))
+                {
+                    while (!ShouldAbort())
+                    {
+                        s = new BestiaryGuideSnapshot();
+                        raid.DevObserve(ref s);
+                        alive1 = BestiaryP1Alive(familyId);
+                        if (target != null && target.Alive) nearestObserved = Mathf.Min(nearestObserved, Vector3.Distance(player.transform.position, target.Character.transform.position));
+                        if ((target.DevRecalledForDistance && s.Recalled > s0.Recalled) || Time.realtimeSinceStartup >= until) break;
+                        yield return WaitAutotestReal(1f);
+                    }
+                }
             }
+            finally { BestiaryReleaseView(protectedTarget); }
             int kills1 = BestiaryLedger.Kills(familyId);
             string metrics = "recalled=" + s0.Recalled + "->" + s.Recalled + ",alive=" + alive0 + "->" + alive1 + ",down=" + s0.Dead + "->" + s.Dead
-                + ",kills=" + kills0 + "->" + kills1;
+                + ",kills=" + kills0 + "->" + kills1 + ",min_distance_m=" + nearestObserved.ToString("F1", CultureInfo.InvariantCulture);
             record.Assertions.Add(AutotestBool(label + ":recalled", target.DevRecalledForDistance && s.Recalled > s0.Recalled,
                 "not_recalled_within_" + BestiaryP1RecallSeconds.ToString("F0", CultureInfo.InvariantCulture) + "s", metrics));
             record.Assertions.Add(AutotestBool(label + ":not_counted", kills1 == kills0, "recall_counted_as_kill", metrics));

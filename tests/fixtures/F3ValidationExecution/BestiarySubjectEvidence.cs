@@ -5,13 +5,21 @@ namespace SubjectEvidence
 {
     internal sealed class F3AutotestStepRecord { internal string Id; }
     internal sealed class F3AutotestAssertion { internal bool Passed; }
-    internal sealed class BestiaryMechanicState { internal int DevLeapSequence; }
+    internal sealed class BestiaryMechanicState { internal int DevLeapSequence; internal int Loot = -1; }
+    internal enum BestiaryLostState { Held, Ground }
+    internal sealed partial class BestiaryLostItems
+    {
+        internal sealed class Entry { internal BestiaryLostState State; internal Character Thief; }
+        internal readonly Entry[] entries = { new Entry() };
+    }
+    internal sealed class BestiaryRaid { internal readonly BestiaryLostItems LostItems = new BestiaryLostItems(); }
     internal sealed class BestiaryMember
     {
         internal string FamilyId = "wh_mimic";
         internal bool Alive = true, Destroyed;
         internal readonly Character Character = new Character();
         internal readonly BestiaryMechanicState State = new BestiaryMechanicState();
+        internal BestiaryMechanicState Mech { get { return State; } }
         internal BestiaryLeapFxReceipt DevLeapFx;
         internal int GetInstanceID() { return GetHashCode(); }
         public static bool operator ==(BestiaryMember a, BestiaryMember b)
@@ -66,6 +74,8 @@ namespace SubjectEvidence
 
     internal partial class Runner
     {
+        private static readonly BestiaryRaid raid = new BestiaryRaid();
+        private static BestiaryRaid BestiaryP7Raid() { return raid; }
         private F3AutotestStepRecord _shownRecord, _activeBestiaryStep, _bestiaryFxB1LeapStep;
         private BestiaryMember _shownMember, _bestiaryFxB1Leaper;
         private int _bestiaryFxB1ExpectedLeap;
@@ -77,6 +87,18 @@ namespace SubjectEvidence
 
         internal static void Verify(Action<bool, string> check)
         {
+            var bystander = new BestiaryMember { FamilyId = "fm_grain_thief" };
+            var carrier = new BestiaryMember { FamilyId = "fm_grain_thief" };
+            var entry = raid.LostItems.entries[0];
+            entry.State = BestiaryLostState.Held;
+            entry.Thief = carrier.Character;
+            bystander.Mech.Loot = carrier.Mech.Loot = 0;
+            var thieves = new List<BestiaryMember> { bystander, carrier };
+            thieves.RemoveAll(m => !BestiaryHoldsStolenItem(m));
+            check(thieves.Count == 1 && ReferenceEquals(thieves[0], carrier), "only the registered carrier survives selection even when the closer thief references the same slot");
+            entry.State = BestiaryLostState.Ground;
+            check(!BestiaryHoldsStolenItem(carrier), "a previously dropped item cannot designate a carrier");
+
             var runner = new Runner();
             var step = new F3AutotestStepRecord { Id = "BEST_AUTO_P11_MIMIC_WH" };
             var first = new BestiaryMember();

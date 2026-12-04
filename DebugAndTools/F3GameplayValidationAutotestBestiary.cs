@@ -44,7 +44,7 @@ namespace BossRush
         internal static readonly string[] BestiaryAutotestVerbs =
         {
             "enter_raid", "enter_arena", "return_base", "guide_item", "guide_verdict", "approach", "far", "kill", "hurt", "language",
-            "spawn", "ability", "bestiary_trigger", "spawn_frames", "official_neighbors", "official_mushroom", "family_nameplate", "recall_target", "show_member", "prepare_habit",
+            "spawn", "ability", "bestiary_trigger", "spawn_frames", "official_neighbors", "official_mushroom", "family_nameplate", "recall_target", "show_member", "prepare_habit", "move_pin_target",
             "p3_items", "p3_give", "p3_reclaim", "p3_drop", "p3_recipes", "p3_gear_models",
             // P1 存档与页签（F3GameplayValidationAutotestBestiaryP1.cs）
             "ledger_kill", "ledger_recall", "ledger_restore", "codex_open", "codex_close",
@@ -457,6 +457,7 @@ namespace BossRush
                     case "return_base": return BestiaryReturnBase(record);
                     case "spawn_frames": return BestiarySpawnFrames(record);
                     case "show_member": return BestiaryShowMember(record, Arg(args, 0));
+                    case "move_pin_target": return BestiaryP2MovePinTarget(record);
                     case "prepare_habit": return BestiaryPrepareHabit(record);
                     case "recall_target": return BestiaryArmRecall(record);
                     case "family_nameplate": return BestiaryNameplate(record, Arg(args, 0));
@@ -592,6 +593,8 @@ namespace BossRush
                 {
                     string biome = Arg(args, 1);
                     bool open = raid != null && string.Equals(raid.Biome.Id, biome, StringComparison.Ordinal);
+                    // 同一阶段可能先返程再查残留，趁目标群系仍开着保存这一次的真实对象。
+                    if (open) _bestiaryP5Raid = raid;
                     return AutotestBool(label, open, raid == null ? "bestiary_raid_not_open" : "bestiary_raid_on_other_biome",
                         raid == null ? "raid=none" : raid.Summary());
                 }
@@ -1056,8 +1059,11 @@ namespace BossRush
             float started = Time.realtimeSinceStartup, until = started + Mathf.Clamp(seconds, 5f, 590f), next = started;
             float guardBefore = m.GuardFlashAt;
             string how = null;
-            Health observed = m.Mech != null && m.Mech.BaseGait != null && m.Mech.BaseGait.Id == "mimic"
-                && !m.Mech.Disguised && a.Trigger == BestiaryAbilityTrigger.Near ? BestiaryProtectView(m.Character.Health) : null;
+            bool rushApproach = a.Kind == BestiaryAbilityKind.Rush && a.Trigger == BestiaryAbilityTrigger.Near;
+            bool revealedMimic = m.Mech != null && m.Mech.BaseGait != null && m.Mech.BaseGait.Id == "mimic" && !m.Mech.Disguised;
+            Health observed = a.Trigger == BestiaryAbilityTrigger.Near && (revealedMimic || rushApproach)
+                ? BestiaryProtectView(m.Character.Health) : null;
+            float nextGapCheck = started;
             BestiaryHoldFramingInput();
             try
             {
@@ -1071,25 +1077,26 @@ namespace BossRush
                     if (m != null && a.Kind == BestiaryAbilityKind.Aura && m.Aura != null && m.Aura.Live && BestiaryActingInView(m.Character)) { how = "aura_live"; break; }
                     if (m != null && a.Kind == BestiaryAbilityKind.Guard && m.GuardFlashAt > guardBefore && BestiaryActingInView(m.Character)) { how = "guard_flash"; break; }
                     if (m == null || (!m.Alive && a.Trigger != BestiaryAbilityTrigger.Death)) break;
+                    // 近身扑击按生态时钟判距。高速底模能在两次挑衅之间追上主角；起手前让主角后撤，保留真实起手和命中。
+                    if (rushApproach && pokes > 0 && m.RushPhase == 0 && Time.realtimeSinceStartup >= nextGapCheck)
+                    {
+                        nextGapCheck = Time.realtimeSinceStartup + 0.4f;
+                        BestiaryKeepCastGap(record, m, a, Mathf.Min(a.Range - 0.5f, BestiaryAbilityFrameMax));
+                    }
                     if (Time.realtimeSinceStartup >= next)
                     {
                         next = Time.realtimeSinceStartup + BestiaryProvokeSeconds;
-                        float range = a.Range > 0f ? a.Range : 4f;
-                        float stand = a.Kind == BestiaryAbilityKind.Ambush ? Mathf.Max(1.5f, range * 0.5f)
-                            : Mathf.Clamp(range * 0.6f, BestiaryAbilityRules.MinCastRange + 1.5f, Mathf.Max(BestiaryAbilityRules.MinCastRange + 1.5f, range - 1f));
-                        float minimum = BestiaryAbilityRules.NeedsGap(a) ? BestiaryAbilityRules.MinCastRange : 0f;
-                        float maximum = a.Range > minimum ? Mathf.Min(stand + 2f, a.Range) : stand + 2f;
-                        maximum = Mathf.Max(minimum, Mathf.Min(maximum, BestiaryAbilityFrameMax));
-                        stand = Mathf.Clamp(stand, minimum, maximum);
+                        float stand, minimum, maximum;
+                        bool melee = BestiaryCastDistances(m, a, out stand, out minimum, out maximum);
                         bool gel = (record.Id == "BEST_AUTO_P8_RED_MOON_JL" && familyId == "jl_redmoon_gel")
                             || (record.Id == "BEST_AUTO_P8_RED_MOON_SZ" && familyId == "sz_redmoon_thunderslush");
                         if (gel) yield return BestiaryFrameMovingActor(record, m.Character, m.FamilyId, 4.5f);
-                        else yield return BestiaryFrameActor(record, m.Character, m.FamilyId, stand, minimum, maximum);
+                        else yield return BestiaryFrameActor(record, m.Character, m.FamilyId, stand, minimum, maximum, abilityOwnerOnly: true);
                         if (ShouldAbort() || _autotest.StepFailed) yield break;
                         if (m != null && m.Alive && (!gel || BestiaryWithinGelCastRange(m, a)) && BestiaryProvoke(record, m, a))
                         {
                             pokes++;
-                            if (!gel) BestiaryKeepCastGap(record, m, a, BestiaryAbilityRules.NeedsGap(a) ? maximum : stand);
+                            if (!gel && !melee) BestiaryKeepCastGap(record, m, a, BestiaryAbilityRules.NeedsGap(a) ? maximum : stand);
                         }
                     }
                     yield return null;
@@ -1145,6 +1152,8 @@ namespace BossRush
                 ai.SetNoticedToTarget(player.mainDamageReceiver);
                 m.Character.SetAimPoint(player.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift);
             }
+            if (a.Kind == BestiaryAbilityKind.Blink && a.Blink == BestiaryBlinkMode.Behind)
+                BestiaryLeaveBlinkLanding(record, player, m.Character, a);
             if (a.Kind == BestiaryAbilityKind.Guard)
             {
                 Vector3 at = m.Character.transform.position;
@@ -1162,6 +1171,7 @@ namespace BossRush
                 }
             }
             if (a.Trigger == BestiaryAbilityTrigger.Near && health.Invincible) return BestiaryActingInView(m.Character);
+            if (a.Kind == BestiaryAbilityKind.OnHit && m.Character.GetMeleeWeapon() != null) return BestiaryActingInView(m.Character);
             if (!BestiaryActingInView(m.Character) || health.CurrentHealth < health.MaxHealth * 0.4f) return false;
             try
             {

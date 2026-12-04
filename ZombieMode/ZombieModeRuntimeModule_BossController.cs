@@ -193,7 +193,6 @@ namespace BossRush
             {
                 titan.NextDamageReductionTime = now + ZombieModeTuning.TitanDamageReductionCooldownSeconds;
                 titan.DamageReductionActive = true;
-                ZombieModeBossVisuals.Pulse(instance.Marker);
                 titan.DamageReductionEndTime = now
                     + ZombieModeTuning.TitanDamageReductionStartupSeconds
                     + ZombieModeTuning.TitanDamageReductionDurationSeconds;

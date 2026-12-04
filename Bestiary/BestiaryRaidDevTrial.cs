@@ -110,6 +110,10 @@ namespace BossRush
             var subScene = Duckov.Scenes.MultiSceneCore.ActiveSubScene;
             Vector3[] authored = subScene.HasValue ? BossRushMapRuntime.GetSpawnPointsForScene(subScene.Value.name) : null;
             if (authored != null) raw.AddRange(authored);
+            // 狭窄走廊的转弯处通常没有出生标记，也可作为观察者站位；后面仍须实走校验两段路径。
+            for (int i = 0; i < 16; i++)
+                raw.Add(from + Quaternion.Euler(0f, (i % 8) * 45f, 0f) * Vector3.forward * (i < 8 ? 8f : 16f));
+            raw.Sort((a, b) => (a - from).sqrMagnitude.CompareTo((b - from).sqrMagnitude));
 
             // 先用当前站位。编队需要在领队周围再补手下，给官方起刷距离留足一圈。
             var points = new List<Vector3> { from };
@@ -123,35 +127,41 @@ namespace BossRush
             float minimum = BestiaryRules.OfficialMinSpawnDistance + (needsPack ? BestiaryRules.FollowerRadiusMax : 0f) + 1f;
             float aim = Mathf.Max(minimum + 1f, distance);
             int probes = 0;
-            for (int i = 0; i < points.Count && current(); i++)
+            // 先为每一处站位试少量优选方向，避免在第一条死胡同耗尽整步时间；第二遍再穷举。
+            for (int pass = 0; pass < 2 && current(); pass++)
             {
-                Vector3 stand = points[i];
-                if (i != 0)
+                for (int i = 0; i < points.Count && current(); i++)
                 {
-                    yield return null;
-                    if (!current() || !FieldAdventureRoute.IsWalkable(from, stand)) continue;
-                }
-                var candidates = new List<Vector3>(points);
-                candidates.Sort((a, b) => Mathf.Abs(Vector3.Distance(a, stand) - aim).CompareTo(Mathf.Abs(Vector3.Distance(b, stand) - aim)));
-                for (int j = 0; j < 16; j++)
-                    candidates.Add(stand + Quaternion.Euler(0f, j * 22.5f, 0f) * Vector3.forward * aim);
-                foreach (Vector3 candidate in candidates)
-                {
-                    Vector3 spawn;
-                    if (Vector3.Distance(stand, candidate) < minimum) continue;
-                    if (++probes % 2 == 0) yield return null;
-                    if (!current()) yield break;
-                    if (!SpawnPositionHelper.TryResolveReachableFrom(candidate, stand, 3f, 0f, out spawn)
-                        || Vector3.Distance(stand, spawn) < minimum || !FieldAdventureRoute.IsWalkable(stand, spawn)) continue;
-                    found(stand, spawn);
-                    yield break;
+                    Vector3 stand = points[i];
+                    if (i != 0)
+                    {
+                        yield return null;
+                        if (!current() || !FieldAdventureRoute.IsWalkable(from, stand)) continue;
+                    }
+                    var candidates = new List<Vector3>(points);
+                    candidates.RemoveAll(p => Vector3.Distance(p, stand) < minimum);
+                    candidates.Sort((a, b) => Mathf.Abs(Vector3.Distance(a, stand) - aim).CompareTo(Mathf.Abs(Vector3.Distance(b, stand) - aim)));
+                    if (pass == 0 && candidates.Count > 4) candidates.RemoveRange(4, candidates.Count - 4);
+                    for (int j = 0; j < 16; j += pass == 0 ? 4 : 1)
+                        candidates.Add(stand + Quaternion.Euler(0f, j * 22.5f, 0f) * Vector3.forward * aim);
+                    foreach (Vector3 candidate in candidates)
+                    {
+                        Vector3 spawn;
+                        if (Vector3.Distance(stand, candidate) < minimum) continue;
+                        if (++probes % 2 == 0) yield return null;
+                        if (!current()) yield break;
+                        if (!SpawnPositionHelper.TryResolveReachableFrom(candidate, stand, 3f, 0f, out spawn)
+                            || Vector3.Distance(stand, spawn) < minimum || !FieldAdventureRoute.IsWalkable(stand, spawn)) continue;
+                        found(stand, spawn);
+                        yield break;
+                    }
                 }
             }
         }
 
         /// <summary>
-        /// 全自动刷怪被性能上限挡住（blocked_OfficialActive）时找个清静的落点（只读）：本趟玩家所在子场景的刷点里，
-        /// 挑和 from 连通、SleepRadius 内活着的官方角色最少的一处；crowd 是那里的数，here 是 from 这里的数。
+        /// 全自动刷怪被性能上限挡住时，从当前子场景的刷点、地图配置点与休眠半径附近寻找安静的连通落点。
+        /// crowd 是实际落点的官方角色数，here 是 from 这里的数。
         /// 只是把主角带离醒着的营地，让官方 / Mod 图自己的距离休眠把它们放回去；上限本身不放宽。
         /// </summary>
         internal bool DevQuietLanding(Vector3 from, out Vector3 best, out int crowd, out int here)
@@ -173,16 +183,28 @@ namespace BossRush
             crowd = here;
             int scene;
             if (!TryPlayerScene(out scene)) return false;
-            bool found = false;
+            var candidates = new List<Vector3>();
             foreach (BestiaryPoint p in haunts ?? roster.Points)
+                if (SameScene(p.Scene, scene)) candidates.Add(p.Position);
+            var subScene = Duckov.Scenes.MultiSceneCore.ActiveSubScene;
+            Vector3[] authored = subScene.HasValue ? BossRushMapRuntime.GetSpawnPointsForScene(subScene.Value.name) : null;
+            if (authored != null) candidates.AddRange(authored);
+            for (int i = 0; i < 16; i++)
             {
-                if (!SameScene(p.Scene, scene)) continue;
-                int n = count(p.Position);
+                Vector3 dir = Quaternion.Euler(0f, (i % 8) * 45f, 0f) * Vector3.forward;
+                candidates.Add(from + dir * (sleep * (i < 8 ? 1.1f : 0.6f)));
+            }
+            bool found = false;
+            foreach (Vector3 candidate in candidates)
+            {
                 Vector3 landed;
-                if (n >= crowd || !SpawnPositionHelper.TryResolveReachableFrom(p.Position, from, 3f, 0f, out landed)) continue;
+                if (count(candidate) >= crowd || !SpawnPositionHelper.TryResolveReachableFrom(candidate, from, 3f, 0f, out landed)) continue;
+                int n = count(landed);
+                if (n >= crowd || !FieldAdventureRoute.IsWalkable(from, landed)) continue;
                 crowd = n;
                 best = landed;
                 found = true;
+                if (crowd == 0) break;
             }
             return found;
         }

@@ -23,8 +23,8 @@ namespace BossRush
         private const float GridSpacing = 12f;
         private const float GridPortraitSize = 96f;
 
-        /// <summary>进度条的槽：一层浅灰，空的就是空的（淡金槽在线性混合下看着像已经满了）。</summary>
-        internal static readonly Color BarTrack = new Color(0.690f, 0.640f, 0.560f, 0.10f);
+        /// <summary>进度条的槽：一层淡墨，空的就是空的，也看得出总长。</summary>
+        internal static readonly Color BarTrack = BossRushUIColors.Divider;
 
         /// <summary>一个分区：区头 + 一排格子。</summary>
         private void SpawnSection(PetNestSection section)

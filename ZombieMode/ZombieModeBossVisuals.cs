@@ -26,6 +26,7 @@ namespace BossRush
         private Transform budA;
         private Transform budB;
         private ZombieModeBossWard ward;
+        private bool wardMissing;
         private ParticleSystem ambience;
         private TrailRenderer[] clawTrails = new TrailRenderer[0];
         private bool ambiencePaused;
@@ -35,7 +36,9 @@ namespace BossRush
         private CharacterRandomPreset originalPreset;
         private CharacterRandomPreset displayPreset;
 
-        private float Scale { get { return transform.lossyScale.y; } }
+        private float bodyScale = 1f;  // 大块头丧尸的放大做在模型里面一层
+
+        private float Scale { get { return transform.lossyScale.y * bodyScale; } }
 
         internal static void Attach(ModBehaviour owner, ZombieModeBossInstance instance)
         {
@@ -84,8 +87,22 @@ namespace BossRush
                 instance.Character.characterPreset = displayPreset;
             }
             KeepCorpseForResidualZones(instance.Character);
+            lastPosition = transform.position;
+            marker.VisualIdentityApplied = true;
+            // 部件读不出来只少部件：血条名字与图标照常，错误照报。
+            try { Dress(); }
+            catch (Exception e)
+            {
+                ModBehaviour.CriticalLog("zombie-boss-gear-" + instance.Kind, "[ZombieMode] Boss gear failed: " + instance.Kind + " " + e.Message);
+                TakeOff();
+            }
+        }
+
+        private void Dress()
+        {
             CharacterModel model = instance.Character.characterModel;
             ZombieModeBossGear.Body(model, SkinColor(instance.Kind));
+            bodyScale = model.CustomFace.transform.localScale.y;
             string kit = KitName(instance.Kind);
             body = ZombieModeBossGear.Wear(instance.Character, model.ArmorSocket, kit + "_body");
             head = ZombieModeBossGear.Wear(instance.Character, model.HelmatSocket, kit + "_head");
@@ -93,8 +110,8 @@ namespace BossRush
             {
                 case ZombieModeBossKind.Titan:
                 case ZombieModeBossKind.Hunter:
-                    rightHand = ZombieModeBossGear.Wear(instance.Character, model.RightHandSocket, kit + "_rhand");
-                    leftHand = ZombieModeBossGear.Wear(instance.Character, model.LefthandSocket, kit + "_lhand");
+                    rightHand = ZombieModeBossGear.Wear(instance.Character, model.CustomFace.righthandSocket, kit + "_rhand");
+                    leftHand = ZombieModeBossGear.Wear(instance.Character, model.CustomFace.leftHandSocket, kit + "_lhand");
                     break;
                 case ZombieModeBossKind.Splitter:
                     budA = ZombieModeBossGear.Wear(instance.Character, model.ArmorSocket, kit + "_bud_a");
@@ -102,10 +119,9 @@ namespace BossRush
                     break;
             }
             CreateAmbience();
+            ZombieModeBossZoneArt.Preload(instance.Kind);
             if (instance.Kind == ZombieModeBossKind.Hunter)
                 clawTrails = new[] { CreateClawTrail(rightHand), CreateClawTrail(leftHand) };
-            lastPosition = transform.position;
-            marker.VisualIdentityApplied = true;
             Arrive();
         }
 
@@ -235,10 +251,14 @@ namespace BossRush
             ZombieModeTitanState titan = instance.SkillState as ZombieModeTitanState;
             bool guarded = titan != null ? titan.DamageReductionActive
                 : instance.Kind == ZombieModeBossKind.Shielder && marker.AllyShield != null && marker.AllyShield.IsShieldActive();
-            if (guarded && ward == null)
+            if (!guarded) wardMissing = false;
+            if (guarded && ward == null && !wardMissing)
+            {
                 ward = titan != null
                     ? ZombieModeBossWard.Raise(instance.Character, "ward_rock", "chunk_rock", 7, 0.92f * Scale, 0.95f * Scale)
                     : ZombieModeBossWard.Raise(instance.Character, "ward_plank", "chunk_bone", 6, 1.05f * Scale, 1.6f * Scale);
+                wardMissing = ward == null;  // 建不出来这一轮就不再试，别每帧重来
+            }
             else if (!guarded && ward != null)
             {
                 ward.Drop();
@@ -297,6 +317,7 @@ namespace BossRush
                     Lift(body, transform.forward * (0.16f * hold * Scale));
                     break;
                 default:
+                    if (body == null) break;
                     Vector3 swell = Vector3.one * (1f + 0.14f * hold);
                     body.localScale = swell;
                     if (budA != null) budA.localScale = swell;

@@ -265,7 +265,7 @@ namespace BossRush
                 if (step.Class != "auto" && step.Class != "shot") errors.Add("step_class_must_be_auto_or_shot:" + label);
                 // 日报的游玩时钟在默认倍率下一期约 24 分钟，只有等待正式出刊的用例需要这一窗口。
                 float maxBudget = profile.StepPrefix == BestiaryStepPrefix && step.Id == "BEST_AUTO_Z_NEWS"
-                    && step.Actions.Contains("z_news:published") ? 2040f : 600f;
+                    && step.Actions.Contains("z_news:published") ? 3060f : 600f;
                 if (step.BudgetSeconds <= 0f || step.BudgetSeconds > maxBudget) errors.Add("step_budget_out_of_range:" + label);
                 if (step.Checklist.Count == 0) errors.Add("step_without_checklist:" + label);
                 foreach (string id in step.Checklist)

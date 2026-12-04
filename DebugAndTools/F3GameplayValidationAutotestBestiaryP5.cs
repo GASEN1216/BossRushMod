@@ -30,6 +30,8 @@ namespace BossRush
     {
         /// <summary>机制库验收最后见过的出击：出图后 mech_clean 读它的残留（习性层对象关了还在）。</summary>
         private BestiaryRaid _bestiaryP5Raid;
+        private int _healUsesBeforeInjury;
+        private float _injuredFollowerHp;
 
         /// <summary>取景时离还装着箱子的拟态至少这么远：现形距离（走法表 RangeMax，水平）再加 1 m。</summary>
         private static float BestiaryMimicFrameMin
@@ -64,6 +66,14 @@ namespace BossRush
             }
             // 包抄要「后面那只」、治疗要「没挨打的那只」：挑离主角最远的（最近的那只正面咬 / 是 hurt 打过的那只）。
             BestiaryMember m = mechanic == BestiaryMechanic.Flank || mechanic == BestiaryMechanic.Heal ? found[found.Count - 1] : found[0];
+            bool trackedHeal = record.Id == "BEST_AUTO_P5_HEAL" && mechanic == BestiaryMechanic.Heal;
+            if (trackedHeal)
+            {
+                if (!ReferenceEquals(_shownRecord, record) || _shownMember == null || !found.Contains(_shownMember)
+                    || _shownFollower == null || !_shownFollower.Alive || !ReferenceEquals(_shownFollower.Leader, _shownMember))
+                { AutotestFail(record, label, "injured_follower_or_leader_lost", selector, true); yield break; }
+                m = _shownMember;
+            }
             if (mechanic == BestiaryMechanic.Mimic && !BestiaryP11SelectMimic(record, selector, found, ref m))
             { AutotestFail(record, label, "tracked_mimic_lost", selector, true); yield break; }
             bool watchMount = mechanic == BestiaryMechanic.Mount && record.Id == "BEST_AUTO_P11_MOUNT";
@@ -85,7 +95,7 @@ namespace BossRush
             if (lurking) stand = Mathf.Max(stand, BestiaryMimicFrameMin + 1f);
             bool verifyLatchSource = mechanic == BestiaryMechanic.Latch && record.Id == "BEST_AUTO_P11_VEIL_DOWN";
             if (verifyLatchSource) yield return BestiaryFrameMovingActor(record, m.Character, m.FamilyId, 4.5f);
-            else yield return BestiaryFrameActor(record, m.Character, m.FamilyId, stand, lurking ? BestiaryMimicFrameMin : 0f, stand + 2f);
+            else yield return BestiaryFrameActor(record, m.Character, m.FamilyId, stand, lurking ? BestiaryMimicFrameMin : 0f, stand + 2f, abilityOwnerOnly: trackedHeal);
             if (ShouldAbort() || _autotest.StepFailed) yield break;
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
             if (m == null || !m.Alive) { AutotestFail(record, label, "subject_lost", selector, true); yield break; }
@@ -145,7 +155,7 @@ namespace BossRush
                 if (!placed) { AutotestFail(record, label, "no_stand_outside_" + id, selector, true); yield break; }
                 record.Notes.Add("outside_" + id + "=" + BestiaryP5Flat(landed, center).ToString("F1", CultureInfo.InvariantCulture));
             }
-            int before = m.DevMechanicUses(mechanic);
+            int before = trackedHeal ? _healUsesBeforeInjury : m.DevMechanicUses(mechanic);
             if (mechanic == BestiaryMechanic.Leap && record.Id == "BEST_AUTO_FXB1_REAL_LEAP")
                 BestiaryFxB1WatchLeap(record, m);
             // 自然摸走与主动试招走同一失物账本。只认本次生成的原角色正在持有的那一格。
@@ -156,6 +166,17 @@ namespace BossRush
             bool killed = false;
             switch (mechanic)
             {
+                case BestiaryMechanic.Heal:
+                    if (trackedHeal && _shownFollower != null && _shownFollower.Alive)
+                    {
+                        if (m.DevMechanicUses(mechanic) > before && _shownFollower.Character.Health.CurrentHealth > _injuredFollowerHp)
+                        { why = null; break; }
+                        Vector3 origin = m.Character.transform.position, landed;
+                        if (SpawnPositionHelper.TryResolveReachableFrom(origin + Vector3.right * 1.5f, origin, 2f, 0f, out landed)
+                            && FieldAdventureRoute.IsWalkable(origin, landed)) _shownFollower.Character.SetPosition(landed);
+                    }
+                    why = raid.DevTriggerMechanic(mechanic, m, player);
+                    break;
                 case BestiaryMechanic.Thief:
                     why = naturalTheft ? null : raid.DevTriggerMechanic(mechanic, m, player);
                     break;
@@ -209,6 +230,12 @@ namespace BossRush
             while (!naturalTheft && !BestiaryP5Observed(m, mechanic, before) && !ShouldAbort() && Time.realtimeSinceStartup < until) yield return null;
             bool observed = naturalTheft || BestiaryP5Observed(m, mechanic, before)
                 || (mechanic == BestiaryMechanic.Summon && before > 0 && raid.Ecology.DevSummonFull(m));
+            if (trackedHeal)
+            {
+                float healedHp = _shownFollower != null && _shownFollower.Alive ? _shownFollower.Character.Health.CurrentHealth : 0f;
+                metrics += ",follower_hp=" + _injuredFollowerHp.ToString("F1", CultureInfo.InvariantCulture) + "->" + healedHp.ToString("F1", CultureInfo.InvariantCulture);
+                observed &= healedHp > _injuredFollowerHp;
+            }
             if (observed && watchMount) observed = BestiaryP11RetainMount(m);
             if (observed && verifyLatchSource)
             {
@@ -219,7 +246,13 @@ namespace BossRush
                 AutotestFail(record, label, "target_mechanic_not_seen", metrics + ",uses_after=" + m.DevMechanicUses(mechanic), true);
             else if (observed)
             {
-                if (BestiaryNeedsMechanicPhoto(record)) { _shownRecord = record; _shownMember = m; }
+                if (BestiaryNeedsMechanicPhoto(record))
+                {
+                    _shownRecord = record;
+                    _shownMember = m;
+                    // 已从原角色读到机制回执。保护这只角色直到拍完，避免等截图时被附近另一营地击倒。
+                    if (m != null && m.Alive) BestiaryProtectView(m.Character.Health);
+                }
                 record.Assertions.Add(AutotestAssertion(label, "PASS", null, metrics + ",uses_after=" + m.DevMechanicUses(mechanic)));
             }
             yield return WaitAutotestReal(0.6f);

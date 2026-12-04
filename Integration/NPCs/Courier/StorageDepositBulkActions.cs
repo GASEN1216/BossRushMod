@@ -247,7 +247,7 @@ namespace BossRush
             int session = depositSessionGeneration;
             try
             {
-                string countText = "<color=" + DepositDangerHex + ">" + itemCount + "</color>";
+                string countText = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText) + ">" + itemCount + "</color>";
                 // 标题写成问句（A-38），正文只写后果，不重复问一遍
                 OriginalConfirmDialogueResult result = await OriginalConfirmDialogueAdapter.ExecuteOverActiveView(
                     L10n.T("丢弃全部寄存物？", "Discard all stored items?"),

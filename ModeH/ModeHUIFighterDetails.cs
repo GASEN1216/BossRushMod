@@ -572,7 +572,7 @@ namespace BossRush
             {
                 TextMeshProUGUI count = ZombieModeUIHelper.CreateText("Count", tile.transform, data.Count.ToString(),
                     size >= 60f ? 18f : 12f, new Vector2(size * 0.5f - 18f, -size * 0.5f + 16f),
-                    new Vector2(32f, 31f), TextAlignmentOptions.BottomRight, BossRushUIColors.TextPrimary);
+                    new Vector2(32f, 31f), TextAlignmentOptions.BottomRight, BossRushHudColors.TextPrimary);
                 count.enableAutoSizing = false;
                 BossRushUI.ApplyGameFont(count);
                 BossRushUIKit.ApplyWorldTextOutline(count);

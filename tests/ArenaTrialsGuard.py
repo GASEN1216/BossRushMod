@@ -377,7 +377,11 @@ def check_hazards(errors):
     require(errors, "ElementTypes.physics,true)" in compact(body_of(runs, "private void Sweep(float along)")),
             "[Hazard] 墨潮必须翻滚可穿（HurtShare 的 dodgeable=true）")
     flash = compact(body_of(fx, "internal static void Flash(Vector3 at, Color color, float intensity, float range, float seconds)"))
-    require(errors, "BossRushFxLightFade.Attach(light,intensity,0f);" in flash,
+    play_flash = compact(body_of(fx, "internal static void PlayFlash(Light light, Vector3 at, Color color, float intensity, float range, float seconds)"))
+    require(errors, "PlayFlash(null,at,color,intensity,range,seconds);" in flash,
+            "[Fx] 普通闪光入口须把位置、颜色、亮度、半径与时长完整交给共用播放入口")
+    require(errors, "BossRushFxLightFade.Attach(light,intensity,0f);" in play_flash
+            and "fade.FadeOut(Mathf.Max(0.1f,seconds),true);" in play_flash,
             "[Fx] 瞬时灯的淡入必须是 0：带淡入时 level 从 0 起步，紧跟 FadeOut 会当帧自毁、一下都不亮")
     neutral = compact(body_of(read(*TRIALS, "ArenaTrials.cs"),
                               "internal static bool HurtNeutral(Health health, float damage, Vector3 from, bool dodgeable,"))

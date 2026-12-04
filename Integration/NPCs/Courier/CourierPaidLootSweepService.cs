@@ -407,8 +407,8 @@ namespace BossRush
             bool usePurification = activeServiceController != null &&
                 ModBehaviour.Instance != null &&
                 ModBehaviour.Instance.IsZombieModeTemporaryRealNpc(activeServiceController);
-            // 数字高亮走 WarningText token（审美审查 UA-31：旧写法 #FFD700 纯金，和快递那边的纯红各写各的）。
-            string hl = SweepHighlightHex;
+            // 确认框是纸底，数字用纸面上的提示色；SweepHighlightHex 留给头顶气泡。
+            string hl = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText);
             string message = usePurification
                 ? L10n.T(
                     "当前可扫箱子：<color=" + hl + ">" + plans.Count + "</color> 个\n本次费用：<color=" + hl + ">净化点 " + cost + "</color>\n阿稳会把场上的战利品统一整理进代收箱。",

@@ -40,6 +40,8 @@ def main():
     kits = dict(re.findall(r'case ZombieModeBossKind\.(\w+): return "(\w+)";', body(look, "internal static string KitName(")))
     kits["Corruptor"] = re.search(r'default: return "(\w+)";', body(look, "internal static string KitName(")).group(1)
     init = body(look, "private void Initialize(")
+    assert init.index("instance.Character.characterPreset = displayPreset;") < init.index("try { Dress(); }"),         "missing gear must not cost the boss its name and icon"
+    init += body(look, "private void Dress(")
     for suffix in ("_body", "_head", "_rhand", "_lhand", "_bud_a", "_bud_b"):
         assert 'kit + "' + suffix + '"' in init, "boss gear not worn: " + suffix
     wanted = {kit + suffix for kit in kits.values() for suffix in ("_body", "_head")}
@@ -53,6 +55,11 @@ def main():
         for trigger in triggers:
             if "NextPoisonPathTime" in trigger:
                 continue  # 持续毒径已有地面表现，不重复每段播施法脉冲。
+            if "NextDamageReductionTime" in trigger:
+                # 巨坦的起手动作是举拳砸地；硬化只升起护身石块，不能演成一次没有震地的砸地。
+                assert "titan.DamageReductionActive" in body(look, "private void Guard("), "fortify must raise the ward"
+                assert "ZombieModeBossVisuals.Pulse(" not in body(tick, trigger), "fortify must not play the slam"
+                continue
             assert "ZombieModeBossVisuals.Pulse(instance.Marker);" in body(tick, trigger), kind + " missing pulse: " + trigger
     assert "displayPreset = Instantiate(originalPreset);" in init
     assert 'displayPreset.nameKey = "BossRush_ZombieMode_Boss_" + instance.Kind;' in init
@@ -80,8 +87,10 @@ def main():
     # Boss 底子按 Cname_Zombie 取，官方有五种丧尸同名：身子必须统一，官方头盔只藏模型，不动装备槽（护甲值照旧）。
     assert "ZombieModeBossGear.Body(model, SkinColor(instance.Kind));" in init, "boss body must be normalised"
     skin = body(gear, "internal static void Body(")
-    for token in ("face.headSetting.headScaleOffset =", "face.wingID =", "face.footID =", "EdgeLightId", "Open(model.RightHandSocket", "Bare(model.HelmatSocket)"):
+    for token in ("face.headSetting.headScaleOffset =", "face.wingID =", "face.footID =", "EdgeLightId", "Open(instance.righthandSocket", "hit.transform.localScale *= headScale / model.HelmatSocket.lossyScale.y", "Bare(model.HelmatSocket)"):
         assert token in skin, "boss body: " + token
+    # 远程丧尸的官方右手插槽长在头上，手部部件必须挂捏脸实例的手。
+    assert "model.RightHandSocket" not in look + gear and "model.LefthandSocket" not in look + gear, "hand gear must use the face instance sockets"
     assert ".Unplug" not in gear and ".Slots" not in gear, "boss gear must not touch equipment slots"
     # 招式地面：先画好再把通用圆盘换掉，画不出来圆盘还在，预警不会消失。
     dress = body(ground, "internal static void Dress(")
@@ -96,7 +105,11 @@ def main():
     destroy = body(look, "private void OnDestroy()")
     assert "TakeOff();" in destroy and "Destroy(displayPreset)" in destroy, "instance resource cleanup"
     for text in (look, gear, ground):
-        assert "Shader.Find" not in text and "new Material(" not in text and "Collider" not in text, "presentation only"
+        # 唯一碰到碰撞体的地方是把官方爆头判定缩回原来大小（上面已断言）。
+        assert "Shader.Find" not in text and "new Material(" not in text and "Collider" not in text.replace("HeadCollider", ""), "presentation only"
+        assert "BossRushUI.IsGamePaused()" not in text.replace("|| BossRushUI.IsGamePaused() ||", ""), "boss fx must stop with combat"
+    for rim in ("ArenaTrialsFx.Tint(rim, BogRim,", "ArenaTrialsFx.Tint(rim, CloudRim,"):
+        assert rim in ground, "bog telegraph needs a true-radius rim: " + rim
     hunter = body(boss, "internal void TickZombieModeHunterState(")
     assert "boss.transform.position =" not in hunter, "Hunter must not teleport before warning"
     assert "dash.Initialize(runId, boss, player.transform.position," in hunter

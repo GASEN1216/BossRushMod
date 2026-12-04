@@ -10,6 +10,7 @@
 // ============================================================================
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -21,6 +22,32 @@ namespace BossRush
         private Vector3 bestiaryP2PinStart;
         private int bestiaryP2PinRevision;
         private bool bestiaryP2PinStartedInChinese;
+
+        // 只移动这一步已核对的活角色；图钉的坐标、登记与刷新仍由生产逻辑处理。
+        private IEnumerator BestiaryP2MovePinTarget(F3AutotestStepRecord record)
+        {
+            const string label = "action:move_pin_target";
+            string gate;
+            if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
+            BestiaryRaid raid = BestiaryP7Raid();
+            BestiaryMember m = ReferenceEquals(_shownRecord, record) ? _shownMember : null;
+            if (raid == null || m == null || !m.Alive || m.Character == null || bestiaryP2LastPin == 0
+                || raid.Pins.IdOn(m.Character) != bestiaryP2LastPin)
+            { AutotestFail(record, label, "recorded_pin_target_lost", null, true); yield break; }
+            Vector3 start = m.Character.transform.position;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 want = start + Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * 4f;
+                Vector3 at;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(want, start, 1.5f, 0f, out at)
+                    || Mathf.Abs(at.y - start.y) > 1f || (at - start).sqrMagnitude < 4f
+                    || (at - bestiaryP2PinStart).sqrMagnitude < 4f || !FieldAdventureRoute.IsWalkable(start, at)) continue;
+                m.Character.SetPosition(at);
+                record.Notes.Add("pin_target=" + m.Character.GetInstanceID() + ",from=" + start + ",to=" + at);
+                yield break;
+            }
+            AutotestFail(record, label, "no_walkable_pin_target_position", start.ToString(), true);
+        }
 
         private F3AutotestAssertion BestiaryP2AssertPinned(string label, string[] args)
         {
@@ -36,7 +63,8 @@ namespace BossRush
             for (int i = 0; i < found.Count; i++)
             {
                 BestiaryMember m = found[i];
-                if (m == null || m.Leader != null || m.Character == null) continue;
+                if (m == null || m.Leader != null || m.Character == null
+                    || (_priorTrialResidents != null && _priorTrialResidents.Contains(m))) continue;
                 int id = raid.Pins.IdOn(m.Character);
                 if (id == 0 || (moved && id != bestiaryP2LastPin)) continue;
                 Vector3 at;
@@ -48,6 +76,8 @@ namespace BossRush
                 string metrics = "pin=" + id + ",offset=" + offset.ToString("0.00");
                 if (!moved)
                 {
+                    _shownRecord = _activeBestiaryStep;
+                    _shownMember = m;
                     bestiaryP2LastPin = id;
                     bestiaryP2PinStart = at;
                     bestiaryP2PinRevision = revision;

@@ -231,7 +231,10 @@ namespace BossRush
             };
             int pin = raid.WindscarPin;
             down.PinnedBefore = pin != 0 && raid.Pins.Has(pin) && raid.Pins.HasOn(c);
-            yield return BestiaryFrameActor(record, c, label);
+            Renderer[] model = c.GetComponentsInChildren<Renderer>(true);
+            // 风痕会飘到玩家身上，再沿墙移动。跟住同一只的可见模型，并在九米内连续观察后才击倒。
+            yield return BestiaryFrameMovingActor(record, c, label, 5f, camera => !c.Hidden
+                && (c.transform.position - player.transform.position).sqrMagnitude <= 81f && BestiaryPhotoBodyVisible(camera, model));
             if (ShouldAbort() || _autotest.StepFailed) yield break;
             Vector3 at = c.transform.position;
             HashSet<int> pickups = BestiaryNearbyDropBaseline();

@@ -63,6 +63,24 @@ namespace BossRush
         /// </summary>
         internal static void Impact(Vector3 at, BestiaryFxStyle style, float radius)
         {
+            if (style != BestiaryFxStyle.Fire)
+            {
+                StyledImpact(at, style, radius);
+                return;
+            }
+            try
+            {
+                float r = Mathf.Clamp(radius, 0.5f, 12f);
+                Vector3 ground = at + Vector3.up * ArenaTrialsFx.GroundLift;
+                BestiaryFxPreparation.FireImpact(at, r);
+                BestiaryFxPreparation.PlayFireEmbers(ground + Vector3.up * 0.2f, r * 0.6f);
+                BestiaryFxPreparation.FireSound(at);
+            }
+            catch (Exception e) { Warn("落点", e); }
+        }
+
+        private static void StyledImpact(Vector3 at, BestiaryFxStyle style, float radius)
+        {
             try
             {
                 float r = Mathf.Clamp(radius, 0.5f, 12f);
@@ -75,13 +93,6 @@ namespace BossRush
                         ArenaTrialsFx.Impact(at, glow, r, 12, HazeColor(style));
                         Play(ground, InkRing(r, 0.5f, 0.8f));
                         ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxWarDrum, at);
-                        return;
-                    case BestiaryFxStyle.Fire:
-                        ArenaTrialsFx.Impact(at, ArenaTrialsFx.EmberDeep, r, 16, HazeColor(style));
-                        BossRushFxBurst embers = Rising(ArenaTrialsFx.Ember, 14, r * 0.6f);
-                        BestiaryFxAtlas.Use(ref embers, BestiaryFxTex.Ash2x2);
-                        Play(ground + Vector3.up * 0.2f, embers);
-                        ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxEmberFlare, at);
                         return;
                     case BestiaryFxStyle.Flare:
                         ArenaTrialsFx.Impact(at, glow, r, 12, HazeColor(style));
@@ -150,6 +161,13 @@ namespace BossRush
             {
                 Warn("落点", e);
             }
+        }
+
+        internal static BossRushFxBurst FireEmbers(float spread)
+        {
+            BossRushFxBurst embers = Rising(ArenaTrialsFx.Ember, 14, spread);
+            BestiaryFxAtlas.Use(ref embers, BestiaryFxTex.Ash2x2);
+            return embers;
         }
 
         /// <summary>

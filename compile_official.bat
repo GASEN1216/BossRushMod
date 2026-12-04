@@ -1736,6 +1736,7 @@ echo(Bestiary\StormSurge\BestiaryRaidWindscar.cs
 echo(Bestiary\Fx\BestiaryFxSurgeSky.cs
 echo(Bestiary\Fx\BestiaryFxStormTaint.cs
 echo(Bestiary\Fx\BestiaryFxAtlas.cs
+echo(Bestiary\Fx\BestiaryFxPreparation.cs
 echo(Bestiary\Fx\BestiaryFxShared.cs
 echo(Bestiary\Fx\BestiaryFxGaitShots.cs
 echo(Bestiary\Fx\BestiaryFxChargeTrail.cs

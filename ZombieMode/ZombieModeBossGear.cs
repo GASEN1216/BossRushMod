@@ -14,6 +14,9 @@ namespace BossRush
     {
         internal const string Folder = "Assets/ZombieMode/BossGear/";
 
+        /// <summary>和战斗同一个暂停口径：暂停菜单、模态面板、拍照模式都停。</summary>
+        internal static bool Paused { get { return ZombieModeUIHelper.IsModalInputPaused || BossRushUI.IsGamePaused() || CameraMode.Active; } }
+
         /// <summary>借一件模型复制到 parent 下。租约随复制品销毁归还；读不出来就抛错，由调用方决定怎么收场。</summary>
         internal static GameObject Copy(string part, Transform parent)
         {
@@ -87,7 +90,11 @@ namespace BossRush
             face.footInfo.color = limbs;
             face.wingID = 0;
             face.wingInfo.color = skin;
+            // 官方爆头碰撞体挂在头盔插槽下，会跟着头一起放大；量前后比例缩回去，判定大小不变。
+            float headScale = model.HelmatSocket != null ? model.HelmatSocket.lossyScale.y : 0f;
             model.SetFaceFromData(face);
+            HeadCollider hit = headScale > 0f ? model.HelmatSocket.GetComponentInChildren<HeadCollider>(true) : null;
+            if (hit != null) hit.transform.localScale *= headScale / model.HelmatSocket.lossyScale.y;
             foreach (Renderer renderer in instance.mainRenderers)
             {
                 if (renderer == null) continue;
@@ -96,8 +103,8 @@ namespace BossRush
                 renderer.SetPropertyBlock(skinBlock);
             }
             foreach (ParticleSystem glow in instance.GetComponentsInChildren<ParticleSystem>(true)) glow.gameObject.SetActive(false);
-            Open(model.RightHandSocket, model.transform);
-            Open(model.LefthandSocket, model.transform);
+            Open(instance.righthandSocket, model.transform);
+            Open(instance.leftHandSocket, model.transform);
             Bare(model.HelmatSocket);
             Bare(model.ArmorSocket);
             Bare(model.FaceMaskSocket);
@@ -234,7 +241,7 @@ namespace BossRush
 
         private void Update()
         {
-            if (BossRushUI.IsGamePaused()) return;
+            if (ZombieModeBossGear.Paused) return;
             float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
             age += dt;
             if (!thrown) { Simmer(dt); return; }
@@ -323,7 +330,7 @@ namespace BossRush
         private void Update()
         {
             if (body == null) { Destroy(gameObject); return; }
-            if (BossRushUI.IsGamePaused()) return;
+            if (ZombieModeBossGear.Paused) return;
             age += Time.unscaledDeltaTime;
             Place();
         }

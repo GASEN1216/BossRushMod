@@ -557,7 +557,7 @@ namespace BossRush
 
         private static Color TierColor(int riskTier)
         {
-            return riskTier == (int)PetNestTripTier.Long ? BossRushUIColors.RarityLegendary : BossRushUIColors.Accent;
+            return riskTier == (int)PetNestTripTier.Long ? BossRushUIColors.WarningText : BossRushUIColors.Accent;
         }
 
         private static Color OutcomeColor(PetNestExpeditionRecord record)

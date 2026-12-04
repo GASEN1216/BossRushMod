@@ -70,6 +70,7 @@ namespace BossRush
                 if (_observerStat == null) { AutotestFail(record, "prepare_habit", "observer_stat_missing", null, true); yield break; }
                 _observerModifier = new Modifier(ModifierType.PercentageMultiply, -1f, this);
                 _observerStat.AddModifier(_observerModifier);
+                if (record.Id == "BEST_AUTO_GZ_SCAVENGE") yield return BestiarySeekQuietStand(player, record);
             }
             _habitRecord = record;
             _huntIdleStaged = false;
@@ -203,7 +204,10 @@ namespace BossRush
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
             BestiaryMember target = null;
             _shownFollower = null;
-            float until = Time.realtimeSinceStartup + 9f;
+            // 01b 会击倒普通家族。01c 给下一只自然刷新留出时间，沿现有巡访路线换点。
+            bool naturalPortrait = record.Id == "BEST_AUTO_GZ_LOOKS" && selector == "common";
+            float nextRoam = Time.realtimeSinceStartup + 9f;
+            float until = Time.realtimeSinceStartup + (naturalPortrait ? 80f : 9f);
             while (target == null && !ShouldAbort() && Time.realtimeSinceStartup < until)
             {
                 if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
@@ -225,6 +229,11 @@ namespace BossRush
                     else foreach (BestiaryMember follower in BestiaryMembers("follower"))
                         if (members.Contains(follower.Leader) && follower.LeaderLinked) { target = follower.Leader; _shownFollower = follower; break; }
                 }
+                if (target == null && naturalPortrait && Time.realtimeSinceStartup >= nextRoam)
+                {
+                    BestiaryRoam(record);
+                    nextRoam = Time.realtimeSinceStartup + 12f;
+                }
                 if (target == null) yield return WaitAutotestReal(0.25f);
             }
             if (ShouldAbort()) yield break;
@@ -233,6 +242,14 @@ namespace BossRush
             _shownMember = target;
             if (_shownFollower != null && _shownFollower.Alive && record.Id.StartsWith("BEST_AUTO_FAM_", StringComparison.Ordinal))
                 BestiaryProtectView(_shownFollower.Character.Health);
+            if (record.Id.StartsWith("BEST_AUTO_FAM_", StringComparison.Ordinal) && target.Dormant
+                && target.Ability != null && target.Ability.Kind == BestiaryAbilityKind.Ambush)
+            {
+                Vector3 landed;
+                string why;
+                if (BestiaryTeleportNear(target.Character.transform.position, target.Ability.Range * 0.6f, out landed, out why))
+                    record.Notes.Add("view:approached_dormant_ambusher");
+            }
             yield return BestiaryFrameActor(record, target.Character, target.FamilyId);
         }
 
@@ -241,13 +258,19 @@ namespace BossRush
         /// 就被打倒或自爆（subject_lost）。后面的挨打、击杀、亡语用例看的仍是原来的血量规则；中断时由 EndBestiaryTrial 统一还原。
         /// </summary>
         private IEnumerator BestiaryFrameActor(F3AutotestStepRecord record, CharacterMainControl actor, string selector,
-            float stand = 4.5f, float minimum = 0f, float maximum = 9f, Action onHordeVisible = null)
+            float stand = 4.5f, float minimum = 0f, float maximum = 9f, Action onHordeVisible = null, bool abilityOwnerOnly = false)
         {
             string gate;
             if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, "show_member", gate, null, true); yield break; }
             Health guarded = BestiaryProtectView(actor == null ? null : actor.Health);
             BestiaryHoldFramingInput();
-            try { yield return BestiaryFrameActorCore(record, actor, selector, stand, minimum, maximum, onHordeVisible); }
+            try
+            {
+                // 01b/01c 观察已遇到的原家族。暂时定住拍摄对象，近照后归还原来的追路与 AI 状态。
+                bool still = record.Id == "BEST_AUTO_GZ_LOOKS" || record.Id == "BEST_AUTO_GZ_FAMILIES";
+                using (still && actor != null ? new BestiaryStationarySubject(actor) : null)
+                    yield return BestiaryFrameActorCore(record, actor, selector, stand, minimum, maximum, onHordeVisible, abilityOwnerOnly);
+            }
             finally
             {
                 BestiaryFreeFramingInput(false);
@@ -267,9 +290,6 @@ namespace BossRush
                 yield return BestiaryFrameSeparatedPortrait(record, subject);
                 yield break;
             }
-            if (record.Id == "BEST_AUTO_FAM_LS_ESCORT_RUNNER" || record.Id == "BEST_AUTO_FAM_LS_REDMOON_COALSLURRY"
-                || record.Id == "BEST_AUTO_FAM_SI_REDMOON_CLOUDFLUFF")
-                BestiaryCollectPhotoProps(record, subject.Character.transform.position);
             bool crate = subject.Mech != null && subject.Mech.Disguised;
             if (record.Id.StartsWith("BEST_AUTO_P11_MIMIC_", StringComparison.Ordinal) && crate != _shownMimicDisguised)
             { AutotestFail(record, "shot", "tracked_mimic_state_changed", action, true); yield break; }
@@ -367,7 +387,7 @@ namespace BossRush
         }
 
         private IEnumerator BestiaryFrameActorCore(F3AutotestStepRecord record, CharacterMainControl actor, string selector,
-            float stand, float minimum, float maximum, Action onHordeVisible)
+            float stand, float minimum, float maximum, Action onHordeVisible, bool abilityOwnerOnly)
         {
             const string label = "show_member";
             string gate;
@@ -379,7 +399,8 @@ namespace BossRush
             var member = actor.GetComponent<BestiaryMember>();
             var box = member != null && member.Mech != null && member.Mech.Disguised ? member.Mech.Box : null;
             Renderer[] renderers = box != null ? box.GetComponentsInChildren<Renderer>(true) : actor.GetComponentsInChildren<Renderer>(true);
-            bool needsCompanion = ReferenceEquals(_shownRecord, record) && _shownMember != null
+            // 编队展示与截图已独立核对两只。读取领队的实际招式时，同伴走出画面不会改变领队的施法。
+            bool needsCompanion = !abilityOwnerOnly && ReferenceEquals(_shownRecord, record) && _shownMember != null
                 && actor == _shownMember.Character && !ReferenceEquals(_shownFollower, null);
             CharacterMainControl companion = needsCompanion && _shownFollower != null && _shownFollower.Alive ? _shownFollower.Character : null;
             if (needsCompanion && companion == null)
@@ -401,21 +422,25 @@ namespace BossRush
             bool playerInPhoto = bodyPhoto && BestiaryNeedsMechanicPhoto(record);
             bool separated = bodyPhoto && minimum >= 3f && BestiaryNeedsSeparatedPortrait(record);
             bool hordeTarget = onHordeVisible != null && member != null && selector == member.FamilyId;
+            bool scavengePair = companion != null && record.Id == "BEST_AUTO_GZ_SCAVENGE" && !_scavengeBodyAt.HasValue;
             bool revealed = false;
             string why = "no_visible_model";
             Vector3 viewport = Vector3.zero;
             var tried = new List<Vector3>();
             Vector3 triedFor = actor.transform.position;
             float until = Time.realtimeSinceStartup + (record.Id == "BEST_AUTO_FAM_TG_LAIR_MUDEEL" ? 14f : 6f);
-            while (!ShouldAbort() && actor != null && actor.Health != null && !actor.Health.IsDead && Time.realtimeSinceStartup < until)
+            // 截止时间限制寻找站位。已经开始的连续观测多给到下一次采样，仍须完整看满 0.8 秒。
+            while (!ShouldAbort() && actor != null && actor.Health != null && !actor.Health.IsDead
+                && (Time.realtimeSinceStartup < until || visibleSince >= 0f))
             {
                 if (!AutotestWriteAllowed(out gate)) { AutotestFail(record, label, gate, null, true); yield break; }
                 if (_autotest.PlayerExposed) BestiaryKeepPlayerAlive();
                 float now = Time.realtimeSinceStartup;
                 Vector3 at = actor.transform.position;
-                // 07f/g 同框的两只可能位于主角瞄准线的两侧。迷雾会反复藏起配角，即使原先已显示。
+                // 编队与习性合影的两只可能位于主角瞄准线的两侧。迷雾会反复藏起配角，即使原先已显示。
                 // 只在演练取景期间维持两只可画，连续时间、网格、墙体和后续行为见证仍分别核对。
-                if (ReferenceEquals(_habitRecord, record) && companion != null && now - started >= 1.5f)
+                if (companion != null && now - started >= 1.5f
+                    && (ReferenceEquals(_habitRecord, record) || record.Id.StartsWith("BEST_AUTO_FAM_", StringComparison.Ordinal)))
                 {
                     if (actor.Hidden) actor.Show();
                     if (companion.Hidden) companion.Show();
@@ -425,7 +450,8 @@ namespace BossRush
                 if (record.Id.StartsWith("BEST_AUTO_FAM_", StringComparison.Ordinal) && burrow != null
                     && burrow.Underground && actor.GetComponentInChildren<AICharacterController>() is AICharacterController ai && ai.IsMoving())
                     ai.StopMove();
-                player.SetAimPoint(at + Vector3.up * BestiaryAbilityFx.BodyLift);
+                Vector3 aimAt = companion == null ? at : Vector3.Lerp(at, companion.transform.position, 0.5f);
+                player.SetAimPoint(aimAt + Vector3.up * BestiaryAbilityFx.BodyLift);
                 float distance = Vector3.Distance(player.transform.position, at);
                 Vector3 otherView;
                 // 距离窗只在连续可见开始时核对：近身追击的怪在 0.8 秒里必然贴上来，窗口是给后续挑衅摆站位用的，
@@ -433,6 +459,8 @@ namespace BossRush
                 if (!actor.Hidden && (visibleSince >= 0f || (distance >= minimum && distance <= maximum)) && BestiaryVisibleModel(camera, renderers, out viewport)
                     && (!bodyPhoto || BestiaryPhotoBodyVisible(camera, renderers))
                     && (!separated || BestiaryPortraitDetailsVisible(camera, member))
+                    && (!scavengePair || (companion != null && (companion.transform.position - at).sqrMagnitude <= 6.25f
+                        && FieldAdventureRoute.IsWalkable(at, companion.transform.position)))
                     && (!playerInPhoto || BestiaryPointInView(camera, player.transform.position + Vector3.up * 0.8f))
                     && (pair == null || (companion != null && !companion.Hidden && _shownFollower.Alive && BestiaryVisibleModel(camera, pair, out otherView))))
                 {
@@ -452,6 +480,7 @@ namespace BossRush
                 else
                 {
                     visibleSince = -1f;
+                    if (now >= until) break;
                     if (now >= nextMove)
                     {
                         nextMove = now + 0.8f;
@@ -471,7 +500,7 @@ namespace BossRush
                         {
                             stagingTried = true;
                             bool staged = false;
-                            yield return BestiaryStageView(record, camera, player, actor, renderers, companion, pair, stand, minimum, maximum, () => staged = true);
+                            yield return BestiaryStageView(record, camera, player, actor, renderers, companion, pair, bodyPhoto, stand, minimum, maximum, () => staged = true);
                             if (staged)
                             {
                                 record.Notes.Add("view:placed_subject_on_visible_ground");
@@ -482,13 +511,15 @@ namespace BossRush
                         }
                         Vector3 focus = companion == null ? at : Vector3.Lerp(at, companion.transform.position, 0.5f);
                         if ((focus - triedFor).sqrMagnitude > 4f) { tried.Clear(); triedFor = focus; }
-                        bool found = BestiaryFindViewpoint(camera, player, focus, stand, minimum, maximum, tried, out landed);
+                        bool found = BestiaryFindViewpoint(camera, player, focus, stand, minimum, maximum, tried, out landed, bodyPhoto ? renderers : null);
                         // 拴桩的养蜂鸭可以从更远的无遮挡地面交战；只移动观察者，仍需看见同一只活体。
                         if (!found && hordeTarget)
                         {
                             maximum = 24f;
                             found = BestiaryFindViewpoint(camera, player, focus, 18f, 2f, maximum, tried, out landed);
                         }
+                        if (!found && (hordeTarget || record.Id == "BEST_AUTO_GZ_FAMILIES" || record.Id == "BEST_AUTO_GZ_LOOKS"))
+                            found = BestiaryFindViewpoint(camera, player, focus, stand, minimum, maximum, tried, out landed, probeFromGround: true);
                         if (found)
                         {
                             moves++;
@@ -504,7 +535,8 @@ namespace BossRush
             }
             if (onHordeVisible != null)
             {
-                record.Notes.Add("horde_view_missed=" + selector + ",reason=" + (actor == null || actor.Health == null || actor.Health.IsDead ? "subject_lost" : why));
+                record.Notes.Add("horde_view_missed=" + selector + ",reason=" + (actor == null || actor.Health == null || actor.Health.IsDead ? "subject_lost"
+                    : why + ",at=" + actor.transform.position + ",eye=" + player.transform.position + ",moves=" + moves + ",meshes=" + BestiaryVisibilityDiag(camera, renderers)));
                 yield break;
             }
             if (!ShouldAbort()) AutotestFail(record, label, actor == null || actor.Health == null || actor.Health.IsDead ? "subject_lost" : why,
@@ -513,11 +545,12 @@ namespace BossRush
                     actor == null ? "none" : BestiaryVisibilityDiag(camera, renderers) + ",at=" + actor.transform.position + ",eye=" + player.transform.position + ",continuous_s=" + longestView.ToString("F2", CultureInfo.InvariantCulture)
                         + ",distance_window=" + minimum.ToString("F1", CultureInfo.InvariantCulture) + "-" + maximum.ToString("F1", CultureInfo.InvariantCulture),
                     pair == null ? string.Empty : ",companion=" + (companion == null || companion.Health == null || companion.Health.IsDead ? "lost"
-                        : BestiaryVisibilityDiag(camera, pair) + ",companion_hidden=" + companion.Hidden)), true);
+                        : BestiaryVisibilityDiag(camera, pair) + ",companion_hidden=" + companion.Hidden + ",companion_at=" + companion.transform.position))
+                + (bodyPhoto ? ",body_framed=" + BestiaryPhotoBodyVisible(camera, renderers) : string.Empty), true);
         }
 
         /// <summary>沿目标周围 16 个方向找同层、连通且符合指定距离的站位，再移动玩家。</summary>
-        private static bool BestiaryTeleportNear(Vector3 target, float meters, out Vector3 landed, out string why)
+        private static bool BestiaryTeleportNear(Vector3 target, float meters, out Vector3 landed, out string why, float minimumHorizontal = 0f)
         {
             landed = target;
             why = null;
@@ -532,7 +565,7 @@ namespace BossRush
             {
                 Vector3 want = target + Quaternion.AngleAxis(i * 22.5f, Vector3.up) * away.normalized * radius;
                 if (!SpawnPositionHelper.TryResolveReachableFrom(want, anchor, 3f, 0f, out landed)
-                    || Mathf.Abs(landed.y - target.y) > 3.5f
+                    || Mathf.Abs(landed.y - target.y) > 3.5f || BestiaryP7Horizontal(landed, target) < minimumHorizontal
                     || Mathf.Abs(BestiaryP7Horizontal(landed, target) - radius) > Mathf.Min(2.5f, radius * 0.5f)) continue;
                 string gate;
                 if (!AutotestWriteAllowed(out gate)) { why = gate; return false; }
@@ -551,7 +584,7 @@ namespace BossRush
         /// 试过的站位跳过，目标走开 2 m 后重来；全都试过就从头再给。
         /// </summary>
         private static bool BestiaryFindViewpoint(Camera camera, CharacterMainControl player, Vector3 focus, float stand,
-            float minimum, float maximum, List<Vector3> tried, out Vector3 landed)
+            float minimum, float maximum, List<Vector3> tried, out Vector3 landed, Renderer[] photoBody = null, bool probeFromGround = false)
         {
             landed = Vector3.zero;
             Vector3 here = player.transform.position;
@@ -573,6 +606,7 @@ namespace BossRush
             if (aim.sqrMagnitude > 0.25f) directions.Add(-aim.normalized);
             for (int k = 0; k < 8; k++) directions.Add(Quaternion.Euler(0f, k * 45f, 0f) * back);
             Vector3 eye = focus + Vector3.up * 0.8f;
+            Renderer body = photoBody == null ? null : BestiaryLargestVisibleMesh(camera, photoBody);
             Vector3 first = Vector3.zero;
             bool any = false;
             foreach (Vector3 direction in directions)
@@ -583,7 +617,9 @@ namespace BossRush
                     float d = Vector3.Distance(point, focus);
                     if (Mathf.Abs(point.y - focus.y) > 2f || d < minimum || d > maximum) continue;
                     Vector3 shift = point - here;
-                    if (!BestiaryPointInShiftedView(camera, eye, shift) || !BestiaryPhotoPropsClear(camera, eye, shift)
+                    if (body != null && !BestiaryPhotoBodyVisible(camera, body, Vector3.zero, shift)) continue;
+                    // 室内屋顶显隐会随玩家进屋改变。最后可先试地面视线连通的站位；落地后仍用真相机连续观察。
+                    if ((!probeFromGround && (!BestiaryPointInShiftedView(camera, eye, shift) || !BestiaryPhotoPropsClear(camera, eye, shift)))
                         || Physics.Linecast(point + Vector3.up * 1.2f, eye, Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) continue;
                     bool seen = false;
                     foreach (Vector3 old in tried) if ((old - point).sqrMagnitude < 1f) { seen = true; break; }
@@ -612,7 +648,9 @@ namespace BossRush
             bool fresh = _priorTrialResidents == null;
             if (fresh) _priorTrialResidents = raid.DevTrialResidents();
             raid.DevHoldNatural = currentTrial;
-            if (fresh && (family || record.Id.StartsWith("BEST_AUTO_P5_", StringComparison.Ordinal)
+            bool stagedMimic = record.Id.StartsWith("BEST_AUTO_P11_MIMIC_", StringComparison.Ordinal) || record.Id == "BEST_AUTO_P11_TAPE_MIMIC";
+            if (fresh && (family || stagedMimic
+                || record.Id.StartsWith("BEST_AUTO_P5_", StringComparison.Ordinal)
                 || record.Id.StartsWith("BEST_AUTO_FXB1_REAL_", StringComparison.Ordinal)))
             {
                 // 独立家族展示这一步里按住巢穴补刷与普通刷怪（补手下、代刷、事件与拟态照常）：清场后巢穴不再当场补刷占性能上限，
@@ -626,20 +664,23 @@ namespace BossRush
                 || record.Id.StartsWith("BEST_AUTO_FXB1_REAL_", StringComparison.Ordinal) || record.Id == "BEST_AUTO_GZ_LOOT_BUDGET"
                 || record.Id == "BEST_AUTO_PC1_CANDLE" || record.Id == "BEST_AUTO_PC1_SMOKE";
             bool showcase = family || ReferenceEquals(_habitRecord, record) || record.Id == "BEST_AUTO_P5_HEAL" || record.Id == "BEST_AUTO_P8_SWARM"
+                || record.Id == "BEST_AUTO_P11_MOUNT"
                 || (stagedCombat && definition != null && definition.PackFamily == null);
             int want = Mathf.Clamp(count, 1, 6), made = 0;
             string why = null;
             bool relocated = false, standTried = false, snapped = false;
-            int fights = 0;
+            int fights = 0, completionRetries = 0;
             for (int n = 0; n < want && !ShouldAbort(); n++)
             {
                 bool? retained = null;
                 Vector3? trialPosition = null;
-                if (fresh && n == 0 && (BestiaryNeedsMechanicPhoto(record) || record.Id == "BEST_AUTO_FAM_TG_LAIR_MUDEEL")
+                if (fresh && n == 0 && (stagedMimic || BestiaryNeedsMechanicPhoto(record) || record.Id == "BEST_AUTO_FAM_TG_LAIR_MUDEEL")
                     && CharacterMainControl.Main != null)
                 {
                     Vector3 direction, visibleFloor;
-                    if (BestiaryTryFxStage(record, CharacterMainControl.Main, 5f, out direction, out visibleFloor))
+                    float exhibitDistance = record.Id == "BEST_AUTO_P5_ORBIT" ? 15f : 5f;
+                    if (stagedMimic) exhibitDistance = BestiaryMimicFrameMin + 3f;
+                    if (BestiaryTryFxStage(record, CharacterMainControl.Main, exhibitDistance, out direction, out visibleFloor))
                         trialPosition = visibleFloor;
                 }
                 float until = Time.realtimeSinceStartup + BestiarySpawnWaitSeconds;
@@ -662,9 +703,20 @@ namespace BossRush
                     {
                         standTried = true;
                         Vector3? standAt = null;
+                        // 等待在途名额与枚举两段可走路线是两件事。给分帧寻路单独留时间，受整步预算和取消门保护。
+                        until = Mathf.Max(until, Time.realtimeSinceStartup + 2f * BestiarySpawnWaitSeconds);
                         yield return raid.DevFindTrialStand(CharacterMainControl.Main.transform.position, meters,
                             definition != null && definition.PackFamily != null, () => currentTrial() && Time.realtimeSinceStartup < until,
                             (stand, spawn) => { standAt = stand; trialPosition = spawn; });
+                        if (!standAt.HasValue && currentTrial() && CharacterMainControl.Main != null
+                            && (CharacterMainControl.Main.transform.position - _bestiaryRaidStart).sqrMagnitude > 64f && BestiarySolidFloor(_bestiaryRaidStart))
+                        {
+                            until = Time.realtimeSinceStartup + BestiarySpawnWaitSeconds;
+                            record.Notes.Add("placement:try_raid_entrance");
+                            yield return raid.DevFindTrialStand(_bestiaryRaidStart, meters, definition != null && definition.PackFamily != null,
+                                () => currentTrial() && Time.realtimeSinceStartup < until,
+                                (stand, spawn) => { standAt = stand; trialPosition = spawn; });
+                        }
                         if (standAt.HasValue && currentTrial() && CharacterMainControl.Main != null && AutotestWriteAllowed(out gate))
                         {
                             CharacterMainControl.Main.SetPosition(standAt.Value);
@@ -704,7 +756,20 @@ namespace BossRush
                 // 发起之后另起一段等待：请求可能在重试快到期时才被接下（巢穴主先备身体），不和请求重试共用期限。
                 float done = Time.realtimeSinceStartup + BestiarySpawnWaitSeconds;
                 while (!retained.HasValue && Time.realtimeSinceStartup < done && currentTrial()) yield return null;
-                if (retained != true) { why = retained.HasValue ? "spawn_discarded" : "spawn_completion_timeout"; break; }
+                if (retained != true)
+                {
+                    why = retained.HasValue ? "spawn_discarded" : "spawn_completion_timeout";
+                    record.Notes.Add("spawn_completion=" + why + ",last_block=" + raid.DevLastBlock + ",current_block=" + raid.DevBlockNow);
+                    // 异步造怪期间官方角色可能醒来。只有生产管线明确退回本只和预算，才能再请求同一个名额。
+                    if (retained == false && raid.DevLastBlock == BestiarySpawnBlock.OfficialActive
+                        && currentTrial() && completionRetries++ < 2)
+                    {
+                        yield return WaitAutotestReal(0.5f);
+                        n--;
+                        continue;
+                    }
+                    break;
+                }
                 if (record.Id == "BEST_AUTO_P3_DROP_COMMON" || (record.Id == "BEST_AUTO_GZ_HUNT" && familyId == "gz_scav_duckling"))
                     BestiaryShelterSubjects(record, familyId);
                 made++;
@@ -774,12 +839,16 @@ namespace BossRush
         {
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null) return false;
-            Vector3 best, landed = Vector3.zero;
+            Vector3 best;
             int crowd, here;
             string why = null;
             bool found = raid.DevQuietLanding(player.transform.position, out best, out crowd, out here);
-            bool moved = found && BestiaryTeleportNear(best, 2f, out landed, out why);
-            if (moved && GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+            bool moved = found && AutotestWriteAllowed(out why);
+            if (moved)
+            {
+                player.SetPosition(best);
+                if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+            }
             record.Notes.Add("quiet_relocate:officials_near=" + here + "->" + crowd + ",moved=" + (moved ? "true" : found ? why : "no_quieter_point"));
             return moved;
         }
@@ -787,7 +856,8 @@ namespace BossRush
         private bool BestiaryApproachNow(F3AutotestStepRecord record, string selector, float meters, bool failOnLanding)
         {
             List<BestiaryMember> members = BestiaryMembers(selector);
-            BestiaryMember target = BestiaryPickTarget(members, selector);
+            BestiaryMember target = ReferenceEquals(_shownRecord, record) && _shownMember != null && members.Contains(_shownMember)
+                ? _shownMember : BestiaryPickTarget(members, selector);
             // 精英优先挑还带着手下的；性能上限或编队空位不够时领队可能一个手下都没补上（2026-12-01 实机 P8_HUNTERS），
             // 贴近这一步就退到最近的领队本人，并记下来。
             if (target == null && selector == "elite" && members.Count > 0)
@@ -796,14 +866,20 @@ namespace BossRush
                 record.Notes.Add("approach_elite_without_followers=" + target.FamilyId);
             }
             if (!BestiaryP11SelectMimic(record, selector, members, ref target) || target == null) return false;
+            // 贴近到见证机制之间有一段反应时间。挡住旁人提前击倒原对象，演练规定的击杀仍走官方伤害。
+            if (record.Id == "BEST_AUTO_P11_THIEF_STEAL" || record.Id == "BEST_AUTO_P11_VEIL_DOWN")
+                BestiaryProtectView(target.Character.Health);
             Vector3 landed;
             string why;
-            if (!BestiaryTeleportNear(target.Character.transform.position, meters, out landed, out why))
+            // 看箱子时保留现形半径外的落脚点；专门走近触发的两米步骤仍可走进半径内。
+            float minimum = target.Mech != null && target.Mech.Disguised && meters >= BestiaryMimicFrameMin ? BestiaryMimicFrameMin : 0f;
+            if (!BestiaryTeleportNear(target.Character.transform.position, meters, out landed, out why, minimum))
             {
                 if (failOnLanding) AutotestFail(record, "action:approach:" + selector, why, target.FamilyId, false);
                 return false;
             }
             record.Notes.Add("approach=" + target.FamilyId);
+            if (minimum > 0f) record.Notes.Add("crate_observation_distance_m=" + BestiaryP7Horizontal(landed, target.Character.transform.position).ToString("F1", CultureInfo.InvariantCulture));
             return true;
         }
 
@@ -819,6 +895,11 @@ namespace BossRush
                 do
                 {
                     List<BestiaryMember> candidates = BestiaryMembers(selector);
+                    if (kill && record.Id == "BEST_AUTO_P11_THIEF_DOWN")
+                        candidates.RemoveAll(x => !BestiaryHoldsStolenItem(x));
+                    if (!kill && record.Id == "BEST_AUTO_P5_HEAL" && selector == "follower")
+                        candidates.RemoveAll(x => x.Leader == null || !x.Leader.Alive || x.Leader.FamilyId != "jl_containment_captain"
+                            || (_priorTrialResidents != null && _priorTrialResidents.Contains(x.Leader)));
                     if (hurtOnce != null && !kill) candidates.RemoveAll(x => hurtOnce.Contains(x.GetInstanceID()));
                     member = ReferenceEquals(_shownRecord, record) && _shownMember != null && candidates.Contains(_shownMember)
                         ? _shownMember : BestiaryPickTarget(candidates, selector);
@@ -839,19 +920,31 @@ namespace BossRush
                 bool scavenging = kill && record.Id == "BEST_AUTO_GZ_SCAVENGE";
                 if (scavenging && (_shownMember == null || !_shownMember.Alive || !ReferenceEquals(member, _shownFollower)))
                 { AutotestFail(record, action, "scavenger_or_bait_lost", family, true); yield break; }
+                bool hitCrate = !kill && record.Id == "BEST_AUTO_P11_MIMIC_HIT";
                 if (scavenging) yield return BestiaryFrameActor(record, _shownMember.Character, _shownMember.FamilyId);
+                else if (hitCrate) yield return BestiaryFrameActor(record, actor, family, BestiaryMimicFrameMin + 1f, BestiaryMimicFrameMin, BestiaryMimicFrameMin + 3f);
                 else yield return BestiaryFrameActor(record, actor, family);
                 if (ShouldAbort() || _autotest.StepFailed) yield break;
                 if (member == null || !member.Alive) { AutotestFail(record, action, "subject_lost", family, true); yield break; }
+                if (hitCrate && (member.Mech == null || !member.Mech.Disguised))
+                { AutotestFail(record, action, "crate_revealed_before_damage", family, true); yield break; }
                 CharacterMainControl player = CharacterMainControl.Main;
                 Health health = actor.Health;
                 float before = health.CurrentHealth;
+                if (!kill && record.Id == "BEST_AUTO_P5_HEAL" && member.Leader != null)
+                {
+                    _shownRecord = record;
+                    _shownMember = member.Leader;
+                    _shownFollower = member;
+                    _healUsesBeforeInjury = member.Leader.DevMechanicUses(BestiaryMechanic.Heal);
+                }
                 bool worked = kill ? BestiaryKill(record, member, player) : BestiaryHurt(record, member, player, fraction);
                 float after = health == null ? 0f : health.CurrentHealth;
                 string metrics = string.Format(CultureInfo.InvariantCulture, "source=player,family={0},instance={1},hp={2:F1}->{3:F1}",
                     family, instance, before, after);
                 AutotestLog(record.Id, action, metrics);
                 if (!worked) { AutotestFail(record, action, "expected_health_change_missing", metrics, true); yield break; }
+                if (!kill && record.Id == "BEST_AUTO_P5_HEAL") _injuredFollowerHp = after;
                 if (hurtOnce != null && !kill) hurtOnce.Add(memberId);
                 // 拟态挨这一下就现形扑人，本步接着要核它现形、再动手打倒：2026-12-02 实机挨打后 1 秒内就查无此怪（日志里没有本用例的击杀，
                 // 扑到主角身边后来路不明地没了）。到本步结束临时无敌（EndBestiaryTrial 还原），kill 照常经 HurtAutotestToDeath 先放开。
@@ -873,7 +966,8 @@ namespace BossRush
             if (runner == null || runner._habitRecord == null || runner._habitRecord.Id != "BEST_AUTO_GZ_SCAVENGE"
                 || !ReferenceEquals(victim, runner._shownFollower)) return;
             runner._scavengeBodyAt = at;
-            runner._habitRecord.Notes.Add("scavenge_corpse=" + at);
+            runner._habitRecord.Notes.Add("scavenge_corpse=" + at + ",scavenger_m=" + (runner._shownMember == null || !runner._shownMember.Alive
+                ? "lost" : Vector3.Distance(at, runner._shownMember.Character.transform.position).ToString("F2", CultureInfo.InvariantCulture)));
         }
 
         internal static void BestiaryStageIdleScavenger(BestiaryMember scavenger, AICharacterController ai)
@@ -917,20 +1011,6 @@ namespace BossRush
             BestiaryMember member = actor.GetComponent<BestiaryMember>();
             return member != null && !ReferenceEquals(member.SunkModel, null) && !actor.Hidden
                 && BestiaryPointInView(camera, actor.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift);
-        }
-
-        private static bool BestiaryVisibleModel(Camera camera, Renderer[] renderers, out Vector3 viewport)
-        {
-            viewport = Vector3.zero;
-            foreach (Renderer r in renderers)
-            {
-                if (!BestiaryMeshVisibleToCamera(camera, r)) continue;
-                Vector3 center = r.bounds.center;
-                if (!BestiaryPointInView(camera, center)) continue;
-                viewport = camera.WorldToViewportPoint(center);
-                return true;
-            }
-            return false;
         }
 
         /// <summary>07i：轮流贴近各个家族（选择器内），主角此时不无敌，被打中的附带效果（减速等）才会真的触发。</summary>

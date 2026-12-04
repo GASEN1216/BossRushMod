@@ -117,6 +117,8 @@ namespace BossRush
                     foreach (Vector3 obstacle in occupied)
                         if ((obstacle - floor).sqrMagnitude < 144f || (obstacle - stand).sqrMagnitude < 36f) { clear = false; break; }
                     if (!clear || !FieldAdventureRoute.IsWalkable(stand, floor)) continue;
+                    // 绕行截图要同时看见玩家和 12–18 米外的移动角色。5 米宽的平台只够近照。
+                    if (orbit && !BestiaryHasOrbitArc(camera, stand, floor, stand - home)) continue;
                     // 零号区入场有时在高出的集装箱上。可沿真实通路下到地面，岸外负高度仍不作为舞台。
                     if (isolatedFx && (stand.y < Mathf.Min(_bestiaryRaidStart.y, 0f) - 1.2f
                         || !FieldAdventureRoute.IsWalkable(native ? nativeGround : _bestiaryRaidStart, stand))) continue;
@@ -194,7 +196,7 @@ namespace BossRush
         }
 
         private static bool BestiaryStagePoint(Camera camera, Vector3 stand, Vector3 cameraShift,
-            CharacterMainControl actor, Renderer[] renderers, Vector3 raw, out Vector3 point)
+            CharacterMainControl actor, Renderer[] renderers, Vector3 raw, out Vector3 point, bool bodyPhoto = false)
         {
             if (!SpawnPositionHelper.TryResolveReachableFrom(raw, stand, 1.5f, 0f, out point)
                 || Mathf.Abs(point.y - stand.y) > 1.5f
@@ -204,6 +206,15 @@ namespace BossRush
             var member = actor.GetComponent<BestiaryMember>();
             var body = member == null ? null : member.Body as BestiaryBody;
             if (body != null) offset += Vector3.up * body.DevSurfaceOffset;
+            // 雾里的领队在原地可能没有可画的网格。先按角色胸口预测候选站位；
+            // 传送后仍由 BestiaryFrameActorCore 要求同一实例的真实身体连续可见。
+            Renderer visibleBody = BestiaryLargestVisibleMesh(camera, renderers);
+            if (visibleBody == null)
+            {
+                Vector3 eye = point + Vector3.up * 0.8f;
+                return BestiaryPointInShiftedView(camera, eye, cameraShift) && BestiaryPhotoPropsClear(camera, eye, cameraShift);
+            }
+            if (bodyPhoto) return BestiaryPhotoBodyVisible(camera, visibleBody, offset, cameraShift);
             foreach (Renderer r in renderers)
             {
                 if (!BestiaryMeshVisibleToCamera(camera, r)) continue;
@@ -216,23 +227,31 @@ namespace BossRush
         // 先找齐能从当前位置走到、能同时入镜的站位。任何一个角色缺位都不移动，下一帧仍用原实例实测视野。
         private IEnumerator BestiaryStageView(F3AutotestStepRecord record, Camera camera, CharacterMainControl player,
             CharacterMainControl actor, Renderer[] renderers, CharacterMainControl companion, Renderer[] pair,
-            float stand, float minimum, float maximum, Action staged)
+            bool bodyPhoto, float stand, float minimum, float maximum, Action staged)
         {
             Vector3 home = player.transform.position;
             Vector3 right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
             if (right.sqrMagnitude < 0.01f) right = Vector3.right;
             int probes = 0;
-            int positions = companion == null ? 16 : 40;
-            for (int i = 0; i <= positions; i++)
+            // 仓库连片屋顶可能盖住附近全部站位。也从同趟可达的入场点寻找露天地面。
+            const int positions = 41;
+            bool useEntry = (home - _bestiaryRaidStart).sqrMagnitude > 256f
+                && BestiarySolidFloor(_bestiaryRaidStart) && FieldAdventureRoute.IsWalkable(home, _bestiaryRaidStart);
+            for (int candidate = 0; candidate < positions * (useEntry ? 2 : 1); candidate++)
             {
-                Vector3 eyeAt = home;
+                if (candidate != 0 && candidate % 8 == 0) yield return null;
+                if (ShouldAbort() || player == null || camera == null) yield break;
+                int i = candidate % positions;
+                Vector3 origin = candidate < positions ? home : _bestiaryRaidStart;
+                Vector3 eyeAt = origin;
                 if (i > 0)
                 {
                     float radius = i <= 16 ? (i <= 8 ? 4f : 8f) : 8f * ((i - 1) / 8);
-                    Vector3 raw = home + Quaternion.AngleAxis((i - 1) * 45f, Vector3.up) * right * radius;
-                    if (!SpawnPositionHelper.TryResolveReachableFrom(raw, home, 1.5f, 0f, out eyeAt)
-                        || Mathf.Abs(eyeAt.y - home.y) > 1.5f || !FieldAdventureRoute.IsWalkable(home, eyeAt)) continue;
+                    Vector3 raw = origin + Quaternion.AngleAxis((i - 1) * 45f, Vector3.up) * right * radius;
+                    if (!SpawnPositionHelper.TryResolveReachableFrom(raw, origin, 1.5f, 0f, out eyeAt)
+                        || Mathf.Abs(eyeAt.y - origin.y) > 1.5f || !FieldAdventureRoute.IsWalkable(origin, eyeAt)) continue;
                 }
+                if (!BestiaryPointInShiftedView(camera, eyeAt + Vector3.up * 0.8f, eyeAt - player.transform.position)) continue;
                 for (int j = 0; j < 16; j++)
                 {
                     if (++probes % 8 == 0) yield return null;
@@ -245,7 +264,15 @@ namespace BossRush
                     float radius = Mathf.Clamp(j < 8 ? stand : 3f, minimum, maximum);
                     Vector3 side = Quaternion.AngleAxis(j * 45f, Vector3.up) * right;
                     Vector3 spot;
-                    if (!BestiaryStagePoint(camera, eyeAt, shift, actor, renderers, eyeAt + side * radius, out spot)) continue;
+                    if (!BestiaryStagePoint(camera, eyeAt, shift, actor, renderers, eyeAt + side * radius, out spot, bodyPhoto)) continue;
+                    if (record.Id == "BEST_AUTO_P5_ORBIT" && bodyPhoto && minimum >= 12f)
+                    {
+                        // 同一只绕行者还在移动。两侧各留一段真实可走、主体无遮挡的弧，避免刚走半秒就进树冠。
+                        Vector3 radial = spot - eyeAt, left, rightArc;
+                        if (!BestiaryStagePoint(camera, eyeAt, shift, actor, renderers, eyeAt + Quaternion.AngleAxis(-15f, Vector3.up) * radial, out left, true)
+                            || !BestiaryStagePoint(camera, eyeAt, shift, actor, renderers, eyeAt + Quaternion.AngleAxis(15f, Vector3.up) * radial, out rightArc, true)
+                            || !FieldAdventureRoute.IsWalkable(left, spot) || !FieldAdventureRoute.IsWalkable(spot, rightArc)) continue;
+                    }
                     float distance = Vector3.Distance(eyeAt, spot);
                     if (distance < minimum || distance > maximum) continue;
                     Vector3 partner = Vector3.zero;
@@ -262,7 +289,7 @@ namespace BossRush
                     }
                     if (!FieldAdventureRoute.IsWalkable(eyeAt, spot)
                         || (pair != null && !FieldAdventureRoute.IsWalkable(spot, partner))) continue;
-                    if (i != 0) player.SetPosition(eyeAt);
+                    if ((eyeAt - player.transform.position).sqrMagnitude > 0.01f) player.SetPosition(eyeAt);
                     actor.SetPosition(spot);
                     if (pair != null) companion.SetPosition(partner);
                     player.SetAimPoint(spot + Vector3.up * BestiaryAbilityFx.BodyLift);
@@ -271,6 +298,50 @@ namespace BossRush
                     yield break;
                 }
             }
+        }
+
+        // 闻声调查和拾尸都让小鸭离开原地。在交火的出击里先选安静的可达地面观察拾尸，两个生产机制照常运行。
+        private IEnumerator BestiarySeekQuietStand(CharacterMainControl player, F3AutotestStepRecord record)
+        {
+            Vector3 origin = player.transform.position;
+            var nearbyCombat = new List<Vector3>();
+            foreach (var ai in UnityEngine.Object.FindObjectsOfType<AICharacterController>())
+                if (ai != null && ai.searchedEnemy != null) nearbyCombat.Add(ai.transform.position);
+            float quietRadius = BestiaryMechanicJudge.HeedRadius + 12f;
+            if (!nearbyCombat.Exists(at => (at - origin).sqrMagnitude < quietRadius * quietRadius)) yield break;
+            for (int i = 0; i < 24; i++)
+            {
+                if (i % 4 == 0) yield return null;
+                string gate;
+                if (ShouldAbort() || player == null || !AutotestWriteAllowed(out gate)) yield break;
+                Vector3 raw = origin + Quaternion.AngleAxis(i * 45f, Vector3.up) * Vector3.forward * (40f + 40f * (i / 8)), stand;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(raw, origin, 3f, 0f, out stand) || !BestiarySolidFloor(stand)
+                    || nearbyCombat.Exists(at => (at - stand).sqrMagnitude < quietRadius * quietRadius)) continue;
+                player.SetPosition(stand);
+                if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                record.Notes.Add("scavenge_quiet_stand=" + stand + ",active_fights=" + nearbyCombat.Count);
+                yield break;
+            }
+        }
+
+        // 按招式和当下手持武器确定观察者站位。近战命中必须进真武器的射程。
+        private static bool BestiaryCastDistances(BestiaryMember m, BestiaryAbility a, out float stand, out float minimum, out float maximum)
+        {
+            float range = a.Range > 0f ? a.Range : 4f;
+            stand = a.Kind == BestiaryAbilityKind.Ambush ? Mathf.Max(1.5f, range * 0.5f)
+                : Mathf.Clamp(range * 0.6f, BestiaryAbilityRules.MinCastRange + 1.5f, Mathf.Max(BestiaryAbilityRules.MinCastRange + 1.5f, range - 1f));
+            minimum = BestiaryAbilityRules.NeedsGap(a) ? BestiaryAbilityRules.MinCastRange : 0f;
+            maximum = a.Range > minimum ? Mathf.Min(stand + 2f, a.Range) : stand + 2f;
+            maximum = Mathf.Max(minimum, Mathf.Min(maximum, BestiaryAbilityFrameMax));
+            stand = Mathf.Clamp(stand, minimum, maximum);
+            var melee = a.Kind == BestiaryAbilityKind.OnHit ? m.Character.GetMeleeWeapon() : null;
+            if (melee != null && melee.AttackRange > 0f)
+            {
+                minimum = 0f;
+                maximum = Mathf.Max(0.3f, melee.AttackRange * 0.9f);
+                stand = maximum * 0.8f;
+            }
+            return melee != null;
         }
 
         private static bool BestiaryWithinGelCastRange(BestiaryMember member, BestiaryAbility ability)
@@ -339,7 +410,8 @@ namespace BossRush
         private static bool BestiaryNeedsSeparatedPortrait(F3AutotestStepRecord record)
         {
             return record.Id == "BEST_AUTO_PC2_SI_SPARROWS" || record.Id == "BEST_AUTO_PC2_SI_STARDUST"
-                || record.Id == "BEST_AUTO_FAM_LS_REDMOON_COALSLURRY" || record.Id == "BEST_AUTO_FAM_SI_REDMOON_CLOUDFLUFF";
+                || record.Id == "BEST_AUTO_FAM_LS_ESCORT_RUNNER" || record.Id == "BEST_AUTO_FAM_LS_REDMOON_COALSLURRY"
+                || record.Id == "BEST_AUTO_FAM_SI_REDMOON_CLOUDFLUFF";
         }
 
         private static bool BestiaryPortraitDetailsVisible(Camera camera, BestiaryMember subject)
@@ -369,28 +441,106 @@ namespace BossRush
             Vector3 direction, at;
             if (player != null && _priorTrialResidents != null && !_priorTrialResidents.Contains(subject)
                 && BestiaryTryFxStage(record, player, 7f, out direction, out at)) actor.SetPosition(at);
-            var ai = actor.GetComponentInChildren<AICharacterController>();
-            bool wasEnabled = ai != null && ai.enabled;
-            try
+            using (new BestiaryStationarySubject(actor))
             {
-                if (wasEnabled) { ai.StopMove(); ai.enabled = false; }
                 BestiaryCollectPhotoProps(record, actor.transform.position);
                 yield return BestiaryFrameActor(record, actor, subject.FamilyId, 7f, 3f, 11f);
             }
-            finally { if (wasEnabled && ai != null) ai.enabled = true; }
+        }
+
+        private sealed class BestiaryStationarySubject : IDisposable
+        {
+            private readonly AICharacterController ai;
+            private readonly AI_PathControl path;
+
+            internal BestiaryStationarySubject(CharacterMainControl actor)
+            {
+                var controller = actor.GetComponentInChildren<AICharacterController>(true);
+                var movement = actor.GetComponentInChildren<AI_PathControl>(true);
+                ai = controller != null && controller.enabled ? controller : null;
+                path = movement != null && movement.enabled ? movement : null;
+                try
+                {
+                    // StopMove 之后仍可能收到旧寻路回调；只暂停原本开启的组件，保留角色与生态 Tick。
+                    if (ai != null) { ai.StopMove(); ai.enabled = false; }
+                    if (path != null) { path.enabled = false; actor.SetMoveInput(Vector3.zero); }
+                }
+                catch { Dispose(); throw; }
+            }
+
+            public void Dispose()
+            {
+                if (path != null) path.enabled = true;
+                if (ai != null) ai.enabled = true;
+            }
+        }
+
+        private static bool BestiaryVisibleModel(Camera camera, Renderer[] renderers, out Vector3 viewport)
+        {
+            viewport = Vector3.zero;
+            foreach (Renderer r in renderers)
+            {
+                if (!BestiaryMeshVisibleToCamera(camera, r)) continue;
+                Vector3 center = r.bounds.center;
+                if (!BestiaryPointInView(camera, center)) continue;
+                viewport = camera.WorldToViewportPoint(center);
+                return true;
+            }
+            return false;
         }
 
         private static bool BestiaryPhotoBodyVisible(Camera camera, Renderer[] renderers)
         {
+            return BestiaryPhotoBodyVisible(camera, BestiaryLargestVisibleMesh(camera, renderers), Vector3.zero, Vector3.zero);
+        }
+
+        // 绕背演练要给目标身后留出真实落脚点；站位合适时不动，施法判定仍由生态 Tick 自己完成。
+        private static void BestiaryLeaveBlinkLanding(F3AutotestStepRecord record, CharacterMainControl player,
+            CharacterMainControl caster, BestiaryAbility ability)
+        {
+            Vector3 from = player.transform.position, at = caster.transform.position;
+            Vector3 facing = player.CurrentAimDirection;
+            for (int i = 0; i <= 8; i++)
+            {
+                Vector3 stand = from;
+                if (i != 0)
+                {
+                    Vector3 raw = at + Quaternion.Euler(0f, (i - 1) * 45f, 0f) * Vector3.forward * Mathf.Min(5f, ability.Range * 0.6f);
+                    if (!SpawnPositionHelper.TryResolveReachableFrom(raw, from, 1.5f, 0f, out stand)
+                        || !FieldAdventureRoute.IsWalkable(from, stand)) continue;
+                    facing = at - stand;
+                }
+                float x, z;
+                BestiaryAbilityRules.BehindPoint(stand.x, stand.z, facing.x, facing.z, at.x, at.z, ability.Radius, out x, out z);
+                Vector3 behind;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(x, stand.y, z), stand, BestiaryAbilityRules.BlinkSnap, 0f, out behind)) continue;
+                if (i == 0) return;
+                player.SetPosition(stand);
+                player.SetAimPoint(at + Vector3.up * BestiaryAbilityFx.BodyLift);
+                if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                record.Notes.Add("blink_landing:stand=" + stand + ",behind=" + behind);
+                return;
+            }
+        }
+
+        private static Renderer BestiaryLargestVisibleMesh(Camera camera, Renderer[] renderers)
+        {
             Renderer body = null;
             foreach (Renderer r in renderers)
                 if (BestiaryMeshVisibleToCamera(camera, r) && (body == null || r.bounds.size.sqrMagnitude > body.bounds.size.sqrMagnitude)) body = r;
+            return body;
+        }
+
+        // 摆位用预测坐标，落地与保存帧用实际坐标，两者检查同一块主体网格与三个取样点。
+        private static bool BestiaryPhotoBodyVisible(Camera camera, Renderer body, Vector3 bodyShift, Vector3 cameraShift)
+        {
             if (body == null) return false;
             var bounds = body.bounds;
+            Vector3 center = bounds.center + bodyShift;
             Vector3 side = camera.transform.right * (Mathf.Min(bounds.extents.x, bounds.extents.z) * 0.4f);
-            return BestiaryPhotoPropsClear(camera, bounds.center, Vector3.zero)
-                && BestiaryPointInView(camera, bounds.center) && BestiaryPointInView(camera, bounds.center - side)
-                && BestiaryPointInView(camera, bounds.center + side);
+            return BestiaryPhotoPropsClear(camera, center, cameraShift)
+                && BestiaryPointInShiftedView(camera, center, cameraShift) && BestiaryPointInShiftedView(camera, center - side, cameraShift)
+                && BestiaryPointInShiftedView(camera, center + side, cameraShift);
         }
 
         private List<Bounds> _photoProps;
@@ -428,6 +578,20 @@ namespace BossRush
                     break;
                 }
             }
+        }
+
+        private static bool BestiaryHasOrbitArc(Camera camera, Vector3 stand, Vector3 center, Vector3 cameraShift)
+        {
+            Vector3 radial = center - stand;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 edge;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(stand + Quaternion.AngleAxis(side * 15f, Vector3.up) * radial, stand, 1f, 0f, out edge)
+                    || Mathf.Abs(edge.y - center.y) > 0.6f || !BestiarySolidFloor(edge) || !FieldAdventureRoute.IsWalkable(center, edge)
+                    || !BestiaryPointInShiftedView(camera, edge + Vector3.up * 0.8f, cameraShift)
+                    || !BestiaryPhotoPropsClear(camera, edge + Vector3.up * 0.8f, cameraShift)) return false;
+            }
+            return true;
         }
 
         private static bool BestiaryPhotoPropsClear(Camera camera, Vector3 point, Vector3 shift)
@@ -500,12 +664,12 @@ namespace BossRush
             BestiaryMember subject = _shownMember;
             if (!ReferenceEquals(_shownRecord, record) || subject == null || !subject.Alive || subject.FamilyId != "ta_aurora_duck")
             { AutotestFail(record, "shot", "capture_subject_missing", action, true); yield break; }
-            yield return BestiaryFrameMovingActor(record, subject.Character, subject.FamilyId, 5f);
+            yield return BestiaryFrameMovingActor(record, subject.Character, subject.FamilyId, 5f, requirePhotoBody: true);
         }
 
         // 快速移动的角色需要逐帧采样。找站位可以重试，连续取景期间始终锁定原角色。
         private IEnumerator BestiaryFrameMovingActor(F3AutotestStepRecord record, CharacterMainControl actor, string selector,
-            float stand, Func<Camera, bool> customVisual = null)
+            float stand, Func<Camera, bool> customVisual = null, bool requirePhotoBody = false)
         {
             const string label = "show_member";
             string gate;
@@ -535,7 +699,8 @@ namespace BossRush
                     player.SetAimPoint(at + Vector3.up * BestiaryAbilityFx.BodyLift);
                     float distance = Vector3.Distance(at, player.transform.position);
                     bool visible = (visibleSince >= 0f || distance <= 9f) && (customVisual != null ? customVisual(camera)
-                        : !actor.Hidden && BestiaryVisibleModel(camera, renderers, out viewport));
+                        : !actor.Hidden && BestiaryVisibleModel(camera, renderers, out viewport)
+                            && (!requirePhotoBody || BestiaryPhotoBodyVisible(camera, renderers)));
                     float seconds;
                     if (F3AutotestJudges.BestiaryContinuousView(visible, now, ref visibleSince, out seconds))
                     {

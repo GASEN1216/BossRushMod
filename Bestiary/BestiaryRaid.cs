@@ -258,7 +258,7 @@ namespace BossRush
         internal void Frame(float now)
         {
             if (disposed) return;
-            if (!frozen && Time.deltaTime > 0f) BestiaryFxAtlas.PrepareNextImpactLayer();
+            if (!frozen && Time.deltaTime > 0f) BestiaryFxPreparation.PrepareNextLayer();
             ecology.Frame(now);
             lairs.Frame(now, Time.deltaTime);
             pins.Frame();
@@ -1187,6 +1187,7 @@ namespace BossRush
             live.Clear();
             candidates.Clear();
             officialLastSeen.Clear();
+            BestiaryFxPreparation.Release();
         }
     }
 }

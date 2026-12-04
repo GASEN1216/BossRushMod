@@ -727,18 +727,19 @@ namespace BossRush
         /// Success 只表示「已完成 / 已达成」这类状态，不当主按钮底色。
         /// 幂等：已有描边子物体就不再加一圈。
         /// </summary>
-        internal static void StyleSecondaryButton(Button button)
+        internal static void StyleSecondaryButton(Button button, bool onDark = false)
         {
             if (button == null)
             {
                 return;
             }
-            ZombieModeUIHelper.SetButtonBaseColor(button, BossRushUIColors.ButtonSurface);
+            // onDark：按钮在 HUD 或官方深色面板上，浅纸会成为一块亮斑。
+            ZombieModeUIHelper.SetButtonBaseColor(button, onDark ? BossRushHudColors.ButtonSurface : BossRushUIColors.ButtonSurface);
             Image image = button.targetGraphic as Image;
             if (image != null && image.transform.Find("Stroke") == null)
             {
                 int radius = image.sprite != null && image.sprite.border.x >= 1f ? Mathf.RoundToInt(image.sprite.border.x) : 8;
-                BossRushUI.ApplyPanelStroke(image, radius, BossRushUISkinPart.Button, BossRushUIColors.Stroke);
+                BossRushUI.ApplyPanelStroke(image, radius, BossRushUISkinPart.Button, onDark ? BossRushHudColors.Stroke : BossRushUIColors.Stroke);
             }
         }
 

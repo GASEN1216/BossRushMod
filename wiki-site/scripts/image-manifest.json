@@ -25,6 +25,102 @@
       "en": "Eclipse Bloom"
     },
     {
+      "key": "bossrush_lastshiftenemy_chief",
+      "src": "/images/codex/bossrush-lastshiftenemy-chief.webp",
+      "zh": "押运长",
+      "en": "Chief Escort"
+    },
+    {
+      "key": "bossrush_skyisland_chief_listener",
+      "src": "/images/codex/bossrush-skyisland-chief-listener.webp",
+      "zh": "听雨人",
+      "en": "Rain Listener"
+    },
+    {
+      "key": "bossrush_skyisland_chief_mirror",
+      "src": "/images/codex/bossrush-skyisland-chief-mirror.webp",
+      "zh": "镜中客",
+      "en": "Mirror Guest"
+    },
+    {
+      "key": "bossrush_skyisland_chief_piper",
+      "src": "/images/codex/bossrush-skyisland-chief-piper.webp",
+      "zh": "蚋笛翁",
+      "en": "Gnat Piper"
+    },
+    {
+      "key": "bossrush_skyisland_chief_stargazer",
+      "src": "/images/codex/bossrush-skyisland-chief-stargazer.webp",
+      "zh": "瞭台观星手",
+      "en": "Overlook Stargazer"
+    },
+    {
+      "key": "bossrush_skyisland_chief_waylayer",
+      "src": "/images/codex/bossrush-skyisland-chief-waylayer.webp",
+      "zh": "截信人",
+      "en": "The Waylayer"
+    },
+    {
+      "key": "bossrush_skyisland_chief_windhunterchaser",
+      "src": "/images/codex/bossrush-skyisland-chief-windhunterchaser.webp",
+      "zh": "断风游猎 · 追",
+      "en": "Galebreaker Chaser"
+    },
+    {
+      "key": "bossrush_skyisland_chief_windhunterstalker",
+      "src": "/images/codex/bossrush-skyisland-chief-windhunterstalker.webp",
+      "zh": "断风游猎 · 伏",
+      "en": "Galebreaker Stalker"
+    },
+    {
+      "key": "bossrush_skyisland_chief_windhunterwarden",
+      "src": "/images/codex/bossrush-skyisland-chief-windhunterwarden.webp",
+      "zh": "断风游猎 · 守",
+      "en": "Galebreaker Warden"
+    },
+    {
+      "key": "bossrush_skyisland_enemy_storm",
+      "src": "/images/codex/bossrush-skyisland-enemy-storm.webp",
+      "zh": "噬风",
+      "en": "Windeater"
+    },
+    {
+      "key": "bossrush_skyisland_foe_bellkeeper",
+      "src": "/images/codex/bossrush-skyisland-foe-bellkeeper.webp",
+      "zh": "失控的守钟装置",
+      "en": "Runaway Bell Engine"
+    },
+    {
+      "key": "bossrush_skyisland_foe_zheling",
+      "src": "/images/codex/bossrush-skyisland-foe-zheling.webp",
+      "zh": "折翎",
+      "en": "Zheling"
+    },
+    {
+      "key": "bossrush_skyisland_lord_foreman",
+      "src": "/images/codex/bossrush-skyisland-lord-foreman.webp",
+      "zh": "残星匠首",
+      "en": "Starforge Foreman"
+    },
+    {
+      "key": "bossrush_skyisland_lord_roothunter",
+      "src": "/images/codex/bossrush-skyisland-lord-roothunter.webp",
+      "zh": "悬根猎首",
+      "en": "Hanging-Root Huntmaster"
+    },
+    {
+      "key": "bossrush_skyisland_lord_sickle",
+      "src": "/images/codex/bossrush-skyisland-lord-sickle.webp",
+      "zh": "穗镰",
+      "en": "Grain Sickle"
+    },
+    {
+      "key": "bossrush_tidegatemap_boss",
+      "src": "/images/codex/bossrush-tidegatemap-boss.webp",
+      "zh": "沙老大·铅锤",
+      "en": "Leadline, the Dredge Boss"
+    },
+    {
       "key": "character_alex",
       "src": "/images/codex/character-alex.webp",
       "zh": "艾力克斯",

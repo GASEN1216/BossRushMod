@@ -151,7 +151,7 @@ namespace BossRush
             }
             Color danger = BossRushUIColors.Danger;
             Color rest = new Color(danger.r, danger.g, danger.b, 0f);
-            Color hover = new Color(danger.r, danger.g, danger.b, 0.85f);
+            Color hover = new Color(danger.r, danger.g, danger.b, 0.18f);   // 字是墨色，底只染一层淡红
             ZombieModeUIHelper.ApplyButtonColors(button, rest, hover, rest);
             ColorBlock colors = button.colors;
             colors.pressedColor = BossRushUI.GetPressedColor(hover);

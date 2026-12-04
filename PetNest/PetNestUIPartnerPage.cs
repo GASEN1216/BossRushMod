@@ -345,7 +345,7 @@ namespace BossRush
             if (onTheRoad)
             {
                 TextMeshProUGUI left = TextAt(cell, "Clock", string.Empty, 17f, 0f, 27f, CellSize, 30f,
-                    TextAlignmentOptions.Center, BossRushUIColors.TextPrimary, true);
+                    TextAlignmentOptions.Center, BossRushHudColors.TextPrimary, true);
                 TripClock clock = new TripClock { Text = left, Trip = trip, Short = true };
                 WriteClock(clock);
                 _boxClocks.Add(clock);
@@ -360,7 +360,7 @@ namespace BossRush
             {
                 Image tick = CreateDisc(cell, "Ticked", new Color(BossRushUIColors.Danger.r, BossRushUIColors.Danger.g, BossRushUIColors.Danger.b, 0.72f));
                 tick.raycastTarget = false;
-                TextAt(cell, "Tick", "√", 34f, 0f, 14f, CellSize, 54f, TextAlignmentOptions.Center, BossRushUIColors.TextPrimary, true);
+                TextAt(cell, "Tick", "√", 34f, 0f, 14f, CellSize, 54f, TextAlignmentOptions.Center, BossRushUIColors.TextOnAccent, true);
             }
         }
 
