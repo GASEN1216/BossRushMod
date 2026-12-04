@@ -1,4 +1,4 @@
-"""Execute real lock/unlock clicks and NPC reward delivery with the shared inventory transaction."""
+"""Execute real lock/unlock transactions and NPC reward delivery with the shared inventory transaction."""
 from pathlib import Path
 import hashlib
 import json
@@ -16,12 +16,9 @@ from run_runtime_regressions import run_project_fixture
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    ui = "Integration/Reforge/ReforgeUIManager.cs"
     npc = "Integration/NPCs/Goblin/GoblinNPCReward.cs"
     code = ["using System; using UnityEngine; using ItemStatsSystem; namespace BossRush { public partial class Row {"]
-    code += [extract(ui, s) for s in ("public void OnPointerClick(", "private void HandleUnlockClick(")]
-    if "private bool TryChangeLockWithMaterial(" in (ROOT / ui).read_text(encoding="utf-8-sig"):
-        code += [extract(ui, "private bool TryChangeLockWithMaterial(")]
+    code += [extract("Integration/Reforge/ReforgePropertyRow.cs", "internal bool TryChangeLockWithMaterial(")]
     code += ["} public partial class GoblinNPCController {"]
     code += [extract(npc, s) for s in ("public bool TryGiveRewardItem(", "private bool DropRewardItemAtNpc(", "private void ShowRewardBanner(")]
     code += ["} public static partial class ItemFactory {", extract("Integration/ItemFactory.cs", "public static bool ConsumeItem("), "}}"]

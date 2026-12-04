@@ -54,7 +54,6 @@ UI_ICON_FIELD_FILES = {
     "PetNest/PetNestUIMuseumPage.cs",
     "PetNest/PetNestUINestPage.cs",
     "PetNest/PetNestUIPages.cs",
-    "Integration/Reforge/ReforgeUIManager_AffixForgePanel.cs",
 }
 
 # 可以出现 "Assets/Items/" 字面量的文件：只有统一入口本身（ItemFactory.GetSprite 里恒 miss 的按路径兜底已删）。

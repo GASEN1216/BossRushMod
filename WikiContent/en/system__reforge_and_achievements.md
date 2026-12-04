@@ -16,6 +16,10 @@
 ### Reforge Process
 - Dingdang → "Reforge" → place the item → set investment and benefit tendency → lock stats with Cold Quench Fluid if needed → Reforge.
 - More investment means bigger changes; tendency toward benefit makes helpful changes more likely (lower recoil counts as a benefit).
+- When a stat hits Max / Min the button pauses for 1 second, so you can lock it with Cold Quench Fluid first.
+- The button above Reforge **keeps going until Max**: click a stat to wait for that one, click the button again to stop. Every reforge still costs money.
+- Clicking a stat also shows how far its pity has built up.
+- Gear you are wearing or holding can be reforged without taking it off.
 
 ### Reforge Cost
 - Bench fee = **equipment value / 100**, minimum **100**.

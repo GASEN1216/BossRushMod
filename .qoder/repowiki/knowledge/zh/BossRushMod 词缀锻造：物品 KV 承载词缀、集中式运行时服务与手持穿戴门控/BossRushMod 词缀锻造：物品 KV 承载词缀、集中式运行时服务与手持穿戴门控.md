@@ -16,7 +16,6 @@ source_files:
     - Integration/AffixForge/GoblinAffixForgeInteractable.cs
     - Integration/IntegrationHostCompatibility.cs
     - Integration/Reforge/ReforgeUIManager_AffixForge.cs
-    - Integration/Reforge/ReforgeUIManager_AffixForgePanel.cs
     - Config/ConfigAffixForge.cs
     - Localization/AffixForgeLocalization.cs
     - tests/AffixForgeInvariantGuard.py

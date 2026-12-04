@@ -47,8 +47,7 @@ def read_storage_deposit_service() -> str:
 NPC_SHOP = Path("Integration/Affinity/Systems/NPCShopSystem.cs")
 REFORGE_PARTS = [
     Path("Integration/Reforge/ReforgeUIManager.cs"),
-    Path("Integration/Reforge/ReforgeUIManager_ComparisonAndState.cs"),
-    Path("Integration/Reforge/ReforgeUIManager_RuntimeAndCleanup.cs"),
+    Path("Integration/Reforge/ReforgeUIManager_Reforge.cs"),
 ]
 
 

@@ -236,8 +236,7 @@ namespace BossRush
                     groupList);
             }
 
-            // 词缀锻造与重铸并列挂在同一个 group 里：两者共用 ReforgeUIManager 的
-            // View 与关闭路径，互斥由 UI 侧的模式标志负责。开关关闭与丧尸模式临时
+            // 词缀锻造与重铸并列挂在同一个 group 里，各开 ReforgeUIManager 的一页。开关关闭与丧尸模式临时
             // 哥布林的过滤都在 GoblinAffixForgeInteractable.IsInteractable 内部，
             // 这里只负责把组件挂上去（挂载本身幂等：AddSubInteractable 复用同名子节点）。
             if (affixForgeInteractable == null)

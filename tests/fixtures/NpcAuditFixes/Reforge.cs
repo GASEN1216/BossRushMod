@@ -54,20 +54,22 @@ namespace BossRush
     }
     public class BossRushAudioManager { public static BossRushAudioManager Instance = new BossRushAudioManager(); public void PlayReforgeSFX() { } }
     public static class L10n { public static string T(string cn, string en) { return en; } }
-    public static partial class ReforgeUIManager
+    public sealed partial class ReforgeUIManager
     {
-        private static bool isReforgeMode = true, isReforging;
-        private static Item selectedItem;
-        private static int currentMoney = 40;
-        private static float currentTendencyChance = 0.5f;
-        private static object currentController = new object();
-        private static bool AffixForge_HandleButtonClick() { return false; }
-        private static int GetTendencyCost() { return 10; }
-        private static long GetPlayerMoney() { return ModBehaviour.UsesPurification ? ModBehaviour.Purification : Duckov.Economy.EconomyManager.Money; }
-        private static void UpdateUIStateKeepSlider(long money) { }
-        private static object RefreshUIAfterReforgeDelayed() { return null; }
-        private static void ShowPropertyChanges() { }
-        public static void Click(Item item) { selectedItem = item; OnReforgeButtonClick(); }
+        private static readonly ReforgeUIManager View = new ReforgeUIManager();
+        private bool isReforging;
+        private Item selectedItem;
+        private int currentMoney = 40;
+        private float currentTendencyChance = 0.5f;
+        private object currentController = new object();
+        private string reforgeNotice;
+        private bool IsPaidWithPurification() { return ModBehaviour.UsesPurification; }
+        private int GetTendencyCost() { return 10; }
+        private void RefreshReforgeCosts() { }
+        private void RefreshPropertyRows() { }
+        private void PlayStrike() { }
+        private void OnReforgeSettled(int totalCost) { }
+        public static void Click(Item item) { View.selectedItem = item; View.OnReforgeButtonClick(); }
     }
 }
 class Program

@@ -39,10 +39,10 @@ namespace BossRush
                 Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-12f, 0f), new Vector2(0.5f, 0.5f));
             GameObject handle = ZombieModeUIHelper.CreateRect("Handle", handleArea.transform,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(20f, 20f), new Vector2(0.5f, 0.5f));
+                Vector2.zero, new Vector2(14f, 4f), new Vector2(0.5f, 0.5f));   // Slider 会把手柄高度撑到滑条高度再加 sizeDelta.y
             Image handleImage = handle.AddComponent<Image>();
             handleImage.color = Color.white;
-            BossRushUI.ApplyPanelSkin(handleImage, 10, BossRushUISkinPart.Button);
+            BossRushUI.ApplyPanelSkin(handleImage, 4, BossRushUISkinPart.ScrollHandle);   // 一粒墨，不是方块
             slider.handleRect = handle.GetComponent<RectTransform>();
             slider.targetGraphic = handleImage;
             ColorBlock handleColors = slider.colors;

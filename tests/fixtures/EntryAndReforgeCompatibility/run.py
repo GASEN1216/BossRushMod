@@ -52,10 +52,11 @@ def main():
         "public static int GetBeneficialValueDirection(", "public static bool IsBeneficialChange(",
         "private class ReforgeableProperty")]
     code += ["}", extract(apply, "public class ReforgeResult"), extract(apply, "public class ModifiedStatInfo")]
-    code += ["public static partial class ReforgeUIManager {", extract(
-        "Integration/Reforge/ReforgeUIManager_Feel.cs", "private struct ReforgeRevealRow")]
-    code += [extract("Integration/Reforge/ReforgeUIManager_Feel.cs", "private static void QueueReforgeReveal(")]
-    code += [extract("Integration/Reforge/ReforgeUIManager_ComparisonAndState.cs", "private static string GetReforgeBoundLabelMarkup(")]
+    code += ["public sealed partial class ReforgeUIManager {",
+             extract("Integration/Reforge/ReforgeUIManager_Reforge.cs", "private static string GetReforgeBoundLabelMarkup(")]
+    # 出 Max / Min 后停手（2026-12-04）：哪些极值该停
+    code += [extract("Integration/Reforge/ReforgeUIManager_AutoReforge.cs", sig) for sig in (
+        "private string DescribeExtremes(", "private bool IsExtreme(", "private string DescribeExtreme(ReforgePropertyRow", "private int GetWantedDirection(")]
     code += ["} public static partial class BossRushMapSelectionHelper {"]
     code += [extract(maps, sig) for sig in ("public static string GetPendingTargetSubSceneName(",
         "public static string GetPendingMainSceneName(", "internal static bool IsPendingTargetScene(",

@@ -19,8 +19,7 @@ def read_rewards() -> str:
 
 REFORGE_UI_PARTS = [
     Path("Integration/Reforge/ReforgeUIManager.cs"),
-    Path("Integration/Reforge/ReforgeUIManager_ComparisonAndState.cs"),
-    Path("Integration/Reforge/ReforgeUIManager_RuntimeAndCleanup.cs"),
+    Path("Integration/Reforge/ReforgeUIManager_Reforge.cs"),
 ]
 
 
@@ -145,7 +144,7 @@ def main() -> int:
         if result:
             return result
 
-    reforge_click = extract_method(reforge_ui, "private static void OnReforgeButtonClick")
+    reforge_click = extract_method(reforge_ui, "private void OnReforgeButtonClick")
     for snippet in [
         "paidWithPurification",
         "reforgeCompleted",

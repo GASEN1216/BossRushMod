@@ -65,7 +65,6 @@ namespace ItemStatsSystem
 }
 namespace BossRush
 {
-    public class PointerEventData { }
     public static class TemperingSolventConfig { public const int TYPE_ID = 500108; }
     public static class ColdQuenchFluidConfig { public const int TYPE_ID = 500014; }
     public static class L10n { public static string T(string cn, string en) { return en; } }
@@ -74,23 +73,19 @@ namespace BossRush
         public static bool Throw;
         public static void Push(string text) { if (Throw) throw new Exception("banner"); }
     }
-    public static class ReforgeUIManager
-    {
-        private static Row pending;
-        public static bool IsPropertyLockPending(Row row) { return pending == row; }
-        public static void BeginPropertyLockPending(Row row) { pending = row; }
-        public static void CancelPendingPropertyLock() { pending = null; }
-        public static void PlayPropertyLockedFeedback(Row row) { }
-        public static void NotifyPropertyLocked() { }
-    }
     public partial class Row
     {
         public Item TargetItem;
         public string PropertyKey = "damage";
         public PropertyType PropType = PropertyType.Stat;
-        public bool IsLocked = true, CanLock = true, CanUnlock = true;
+        public bool IsLocked { get { return PropertyLockSystem.IsPropertyLocked(TargetItem, PropertyKey, PropType); } }
         private bool applyingPropertyChange;
-        private void ApplyVisualState() { }
+        public void Click()
+        {
+            bool locking = !IsLocked;
+            try { TryChangeLockWithMaterial(locking, locking ? ColdQuenchFluidConfig.TYPE_ID : TemperingSolventConfig.TYPE_ID); }
+            catch (Exception) { }
+        }
     }
     public partial class GoblinNPCController
     {

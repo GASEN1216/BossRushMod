@@ -116,11 +116,9 @@ def main():
     assert "return Mathf.Clamp01((float)money / GetFullMagnitudeCost(itemValue));" in method(core_file, "public static float MagnitudeFill("), "投入按占拉满的比例算"
     full_cost = method(core_file, "public static int GetFullMagnitudeCost(")
     assert "Mathf.RoundToInt(itemValue * FULL_MAGNITUDE_VALUE_MULTIPLIER)" in full_cost and "Mathf.Max(GetBaseCost(itemValue), fullCost)" in full_cost, "拉满价按价值倍数算、不低于手续费"
-    ui_file = "Integration/Reforge/ReforgeUIManager_ComparisonAndState.cs"
-    slider_max = "optimalMagMaxSliderValue = Mathf.Max(baseCost, ReforgeSystem.GetFullMagnitudeCost(ReforgeSystem.GetItemValue(selectedItem)));"
-    for signature in ("private static void ResetUIState(", "private static void UpdateUIStateKeepSlider("):
-        assert slider_max in method(ui_file, signature), signature + " 滑块上限要读拉满价"
-    assert "CalculateMoneyForBonus" not in read(ui_file), "界面不能再按旧曲线逆算拉满"
+    ui_file = "Integration/Reforge/ReforgeUIManager_Reforge.cs"
+    assert "Mathf.Max(baseCost, ReforgeSystem.GetFullMagnitudeCost(ReforgeSystem.GetItemValue(selectedItem)))" \
+        in method(ui_file, "private void ShowReforgeItem("), "滑条上限要读拉满价"
     prefixes = re.findall(r'public const string PITY_\w+_PREFIX = "([^"]+)";', pity_src)
     assert len(prefixes) == 3, "三类属性各有计数前缀"
     tracking = method("Integration/Reforge/ReforgeSystem.cs", "public static bool IsRuntimeTrackingVariableKey(")
@@ -131,17 +129,16 @@ def main():
     record_body = method(pity_file, "public static void RecordPityResult(")
     assert "entry.Display = false;" in record_body, "计数不在物品详情里显示"
     assert re.search(r"if \(item\.Variables\.GetEntry\(pityKey\) != null\)\s*\{\s*item\.SetFloat\(pityKey, 0f, false\);", record_body), "从没记过数的属性顶格不新建条目"
-    # 重铸面板只显示原始值：Stat 文本按 BaseValue 写，重铸后即时揭晓与刷新同口径
-    display = method("Integration/Reforge/ReforgeUIManager_ComparisonAndState.cs", "private static bool TryGetCurrentItemPropertyDisplayText(")
-    assert "stat.BaseValue.ToString(StatInfoDatabase.Get(stat.Key).DisplayFormat)" in display and "stat.Value" not in display, "面板 Stat 数字不能叠配件"
-    show = method("Integration/Reforge/ReforgeUIManager_ComparisonAndState.cs", "private static void ShowPropertyChanges(")
-    assert "TryGetCurrentItemPropertyDisplayText(selectedItem, key, propType, entryOrdinal, out baseText)" in show and "string baseText = valueText.text;" not in show, "重铸后揭晓也要换成原始值"
+    # 重铸面板只显示原始值：Stat.Value 叠着配件修正，会把配件算成重铸差值、Max/Min 判错
+    row_file = "Integration/Reforge/ReforgePropertyRow.cs"
+    row = read(row_file)
+    assert "((Stat)Source).BaseValue" in method(row_file, "internal float ReadValue(") \
+        and "((Stat)Source).BaseValue.ToString(" in method(row_file, "internal string ReadText(") \
+        and "((Stat)Source).Value" not in row, "面板 Stat 数字不能叠配件"
+    assert "row.FactoryValue = ReforgeSystem.GetPrefabPropertyValue(" in method(ui_file, "private void AddPropertyRow("), "界面与核心用同一份出厂值"
     item_value = method("Integration/Reforge/ReforgeSystem.cs", "public static float GetItemValue(")
     assert item_value.index("prefab.Value > 0") < item_value.index("item.GetTotalRawValue()"), "自身价值为 0 时先回退预制体，不拿配件价值顶"
-    # 详情对比与重铸核心同口径：Stat 一律比 BaseValue；Value 叠着配件修正，会把配件算成重铸差值、Max/Min 判错
-    setup = method("Integration/Reforge/ReforgeUIManager_RuntimeAndCleanup.cs", "private static void SetupDetailsWithPrefabComparison(")
-    assert setup.count("= stat.BaseValue;") == 2 and "= stat.Value;" not in setup, "预制体与玩家 Stat 都要按 BaseValue 比"
-    threshold = re.search(r"private const float DIFF_THRESHOLD = ([0-9.]+)f;", read("Integration/Reforge/ReforgeUIManager.cs"))
+    threshold = re.search(r"private const float DIFF_THRESHOLD = ([0-9.]+)f;", read(ui_file))
     assert threshold and 0 < float(threshold.group(1)) <= 0.005, "差值阈值必须小于 0.01 的一格，否则一格变化与小数值的 Max 会被吞"
     persistence = read("Integration/Reforge/ReforgeDataPersistenceCleanup.cs")
     for signature in ("private static bool TryRestoreModifier(", "private static bool TryRestoreStat(", "private static bool TryRestoreVariable("):
@@ -150,14 +147,9 @@ def main():
     sync = method("Integration/Reforge/ReforgeDataPersistence.cs", "public static void SyncCurrentReforgeState(")
     assert sync.count("SyncTrackedReforgeValue(item, ") == 3 and "SaveReforgeData" not in sync, "存档同步不能把被夹住的旧差值改写掉"
     assert "ReforgeSystem.ClampToReforgeBounds(propertyKey, prefabValue, prefabValue + storedDelta)" in persistence
-    for file, signature in (("ReforgeUIManager_ComparisonAndState.cs", "private static void ShowPropertyChanges("),
-                            ("ReforgeUIManager_RuntimeAndCleanup.cs", "private static System.Collections.IEnumerator ModifyPropertyTextsDelayed(")):
-        body = method("Integration/Reforge/" + file, signature)
-        assert "ReforgeSystem.IsBeneficialChange(key, diff)" in body, file + " 颜色仍按数值正负"
-        assert "diff > 0 ? IntegrationUIFeedback.SuccessHex" not in body
-    reveal = method("Integration/Reforge/ReforgeUIManager_Feel.cs", "private static void QueueReforgeReveal(")
-    assert "Beneficial = ReforgeSystem.IsBeneficialChange(key, diff)" in reveal
-    assert "ReforgeSystem.IsValueAtLowerBound(key, prefabValue, newValue)" in reveal, "后坐力最优边界应为下限"
+    refresh = method(ui_file, "private void RefreshPropertyRows(")
+    assert refresh.count("ReforgeSystem.IsBeneficialChange(row.PropertyKey, ") == 2, "颜色按变好变坏，不按数值正负"
+    assert not re.search(r"(diff|change) > 0f? \? BossRushUIColors", refresh)
     print("EntryAndReforgeCompatibilityGuard: PASS")
 
 

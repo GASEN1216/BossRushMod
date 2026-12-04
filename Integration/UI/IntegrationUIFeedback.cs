@@ -217,7 +217,7 @@ namespace BossRush
             }
         }
 
-        private static void SetButtonStrokeColor(Button button, Color color)
+        internal static void SetButtonStrokeColor(Button button, Color color)
         {
             Image image = button.targetGraphic as Image;
             Transform strokeTransform = image != null ? image.transform.Find("Stroke") : null;

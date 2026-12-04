@@ -187,16 +187,33 @@ namespace BossRush
         }
         private static void IncrementReforgeCount(Item item) { }
     }
-    public static class IntegrationUIFeedback { public const string LegendaryHex = "best", SecondaryHex = "neutral"; }
-    public static partial class ReforgeUIManager
+    public static class BossRushUIColors { public const string RarityLegendary = "best", TextSecondary = "neutral"; }
+    public sealed class ReforgePropertyRow
     {
+        public string PropertyKey;
+        public string DisplayName { get { return PropertyKey; } }
+        public float FactoryValue, Value;
+        public bool IsLocked;
+        public float ReadValue() { return Value; }
+    }
+    public sealed partial class ReforgeUIManager
+    {
+        private static readonly ReforgeUIManager View = new ReforgeUIManager();
+        private static string Paint(string text, string color) { return color + ">" + text; }
         public static string Bound(string key, float original, float current, float diff)
         { return GetReforgeBoundLabelMarkup(key, original, current, diff); }
-        private static readonly List<ReforgeRevealRow> pendingRevealRows = new List<ReforgeRevealRow>();
-        private static float baseline;
-        private static bool TryGetCachedPrefabValue(string key, PropertyType type, int ordinal, out float value) { value = baseline; return true; }
+        /// <summary>变好了没有，是不是到了好的那头。</summary>
         public static bool[] Reveal(string key, float original, float value, float diff)
-        { baseline = original; pendingRevealRows.Clear(); QueueReforgeReveal(key, PropertyType.Stat, 0, value, diff); var row = pendingRevealRows[0]; return new[] { row.Beneficial, row.AtMax }; }
+        { return new[] { ReforgeSystem.IsBeneficialChange(key, diff), Bound(key, original, value, diff).Contains("best>") }; }
+
+        private ReforgePropertyRow extremeTarget;
+        private float currentTendencyChance;
+        private List<ReforgePropertyRow> propertyRows;
+        public static string Extremes(float tendency, ReforgePropertyRow target, params ReforgePropertyRow[] rows)
+        {
+            View.currentTendencyChance = tendency; View.extremeTarget = target; View.propertyRows = new List<ReforgePropertyRow>(rows);
+            return View.DescribeExtremes();
+        }
     }
     public class BossRushMapConfig { public string sceneName, sceneID; public Vector3? customSpawnPos; }
     public enum BossRushPendingEntryKind { None, ModeG, ModeH }

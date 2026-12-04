@@ -198,6 +198,7 @@ MODAL = {
     "Common/UI/BossRushConfirmDialog.cs": "共享确认弹窗（ModalConfirm，调用方可传更高的模态层）：不可逆操作前玩家主动触发",
     "Achievement/AchievementView.cs": "成就界面（Panel）：玩家主动打开",
     "BossFilter/BossFilterUi.cs": "Boss 筛选界面（Panel）：玩家主动打开",
+    "Integration/Reforge/ReforgeUIManager.cs": "重铸与词缀锻造界面（Panel，丧尸模式临时叮当用 ZombieService）：玩家和叮当对话主动打开",
     "DebugAndTools/F3DebugCheatMenuUi.cs": "F3 调试菜单（Modal）：Dev 构建里玩家主动打开",
     "DebugAndTools/BestiaryTestBenchEyes.cs": "百兽志测试台的「等你看」提示（Toast 层）：Dev 构建里测试项停下等 owner 判时才出现、判完即收；"
         "要看的常是图鉴 / 日报等弹窗，所以画在弹窗之上，截图那一帧由测试台藏起",

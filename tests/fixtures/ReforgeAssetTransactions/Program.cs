@@ -9,13 +9,11 @@ class Program
     { checks++; if (!result) { failures++; Console.WriteLine("FAIL " + text); } }
     static Inventory Reset()
     {
-        ReforgeUIManager.CancelPendingPropertyLock();
         Item.DropReject = Item.DropThrowAfter = NotificationText.Throw = false;
         ItemAssetsCollection.MissingPrefab = false;
         CharacterMainControl.Main = new CharacterMainControl { CharacterItem = new Item { Inventory = new Inventory() } };
         return CharacterMainControl.Main.CharacterItem.Inventory;
     }
-    static void Click(Row row) { row.OnPointerClick(null); row.OnPointerClick(null); }
     static void Locks()
     {
         foreach (bool locking in new[] { false, true })
@@ -25,20 +23,20 @@ class Program
             Inventory pack = Reset();
             int typeId = locking ? ColdQuenchFluidConfig.TYPE_ID : TemperingSolventConfig.TYPE_ID;
             Item material = new Item { TypeID = typeId, StackCount = count }; pack.AddItem(material);
-            var row = new Row { TargetItem = new Item(), IsLocked = !locking };
+            var row = new Row { TargetItem = new Item() };
             row.TargetItem.SetFloat(PropertyLockSystem.LOCK_STAT_PREFIX + "damage", locking ? 0 : 1, true);
             if (notification)
             {
                 if (count == 1) pack.AfterRemove = i => { throw new Exception("remove notification"); };
                 else material.OnCount = i => { throw new Exception("count notification"); };
             }
-            Click(row);
+            row.Click();
             Check(ItemFactory.GetItemCountInInventory(typeId) == (notification ? count : count - 1), "material conservation " + locking + "/" + count + "/" + notification);
             Check(PropertyLockSystem.IsPropertyLocked(row.TargetItem, "damage", PropertyType.Stat) == (notification ? !locking : locking), "lock matches charge " + locking + "/" + count + "/" + notification);
             if (notification)
             {
                 pack.AfterRemove = null; material.OnCount = null;
-                Click(row);
+                row.Click();
                 Check(ItemFactory.GetItemCountInInventory(typeId) == count - 1, "retry consumes exactly one");
             }
         }
@@ -48,21 +46,15 @@ class Program
             var row = new Row { TargetItem = new Item() };
             row.TargetItem.SetFloat(PropertyLockSystem.LOCK_STAT_PREFIX + "damage", 1, true);
             row.TargetItem.FloatThrowBefore = !after; row.TargetItem.FloatThrowAfter = after;
-            Click(row);
+            row.Click();
             Check(ItemFactory.GetItemCountInInventory(500108) == (after ? 0 : 1), "variable commit boundary " + after);
         }
-        Inventory rebound = Reset(); var solvent = new Item { TypeID = 500108 }; rebound.AddItem(solvent);
-        var original = new Item(); original.SetFloat(PropertyLockSystem.LOCK_STAT_PREFIX + "damage", 1, true);
-        var rebinding = new Row { TargetItem = original };
-        rebound.AfterRemove = i => { rebinding.TargetItem = new Item(); };
-        Click(rebinding);
-        Check(solvent.InInventory == rebound && PropertyLockSystem.IsPropertyLocked(original, "damage", PropertyType.Stat), "row rebound during reservation restores original solvent");
         Inventory reentrant = Reset(); reentrant.AddItem(new Item { TypeID = 500108, StackCount = 2 });
         var sameRow = new Row { TargetItem = new Item() };
         sameRow.TargetItem.SetFloat(PropertyLockSystem.LOCK_STAT_PREFIX + "damage", 1, true);
         bool entered = false;
-        reentrant.Content[0].OnCount = i => { if (!entered) { entered = true; Click(sameRow); } };
-        Click(sameRow);
+        reentrant.Content[0].OnCount = i => { if (!entered) { entered = true; sameRow.Click(); } };
+        sameRow.Click();
         Check(ItemFactory.GetItemCountInInventory(500108) == 1
             && !PropertyLockSystem.IsPropertyLocked(sameRow.TargetItem, "damage", PropertyType.Stat), "inventory notification cannot reenter the same lock transaction");
     }

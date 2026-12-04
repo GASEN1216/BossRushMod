@@ -1262,9 +1262,11 @@ echo(Integration\Reforge\ReforgeSystem.cs
 echo(Integration\Reforge\ReforgeSystem_ApplyAndResults.cs
 echo(Integration\Reforge\ReforgeSystem_Pity.cs
 echo(Integration\Reforge\ReforgeUIManager.cs
-echo(Integration\Reforge\ReforgeUIManager_Feel.cs
-echo(Integration\Reforge\ReforgeUIManager_ComparisonAndState.cs
-echo(Integration\Reforge\ReforgeUIManager_RuntimeAndCleanup.cs
+echo(Integration\Reforge\ReforgeUIManager_Reforge.cs
+echo(Integration\Reforge\ReforgeUIManager_Stage.cs
+echo(Integration\Reforge\ReforgeStageGraphics.cs
+echo(Integration\Reforge\ReforgePropertyRow.cs
+echo(Integration\Reforge\ReforgeUIManager_AutoReforge.cs
 echo(Integration\Reforge\ReforgeDataPersistence.cs
 echo(Integration\Reforge\ReforgeDataPersistenceCleanup.cs
 echo(Integration\Reforge\CustomItemRuntimeStateHelperStaticCacheReset.cs
@@ -1537,7 +1539,6 @@ echo(Integration\AffixForge\AffixRuntimeTicker.cs
 echo(Integration\AffixForge\AffixBuffFactory.cs
 echo(Integration\AffixForge\GoblinAffixForgeInteractable.cs
 echo(Integration\Reforge\ReforgeUIManager_AffixForge.cs
-echo(Integration\Reforge\ReforgeUIManager_AffixForgePanel.cs
 echo(Localization\AffixForgeLocalization.cs
 echo(Audio\BossBgmCoordinator.cs
 echo(Audio\BossBgmTrackTable.cs

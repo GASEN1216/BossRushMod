@@ -613,7 +613,7 @@ namespace BossRush
             catch (Exception) { return null; }
         }
 
-        private static Color RarityColor(int quality)
+        internal static Color RarityColor(int quality)
         {
             if (quality >= 6) return BossRushUIColors.RarityLegendary;
             if (quality == 5) return BossRushUIColors.RarityEpic;
