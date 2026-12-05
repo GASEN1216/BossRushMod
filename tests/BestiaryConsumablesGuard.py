@@ -199,7 +199,7 @@ def check(texts, raws, others):
     slow = compact(body_after(texts[EFFECTS], r"private\s+void\s+ApplySlow\s*\("))
     if not slow.startswith("if (who == null || !(amount > 0f) || BestiaryWards.Immune(who, BestiaryWard.Slow)) return;"):
         err("3 ApplySlow 第一句的守卫要问 BestiaryWards.Immune(who, BestiaryWard.Slow)")
-    if "StartStrike(m, a, BestiaryWards.BoltPoint(a, new Vector3(center.x + dx, center.y, center.z + dz), warn), warn, now, false, target)" not in t[ABILITIES]:
+    if "StartStrike(m, a, BestiaryWards.BoltPoint(a, new Vector3(center.x + dx, center.y, center.z + dz), warn), warn, now, false, next != null ? next : target)" not in t[ABILITIES]:
         err("3 CastStrike 的逐道落点要经 BestiaryWards.BoltPoint")
     tick = compact(body_after(texts[ECOLOGY], r"private\s+void\s+TickMember\s*\("))
     want = ("BestiaryFamily family = families[m.FamilyIndex]; if (WardRepel(m, family, pos, now)) return; bool spotted")

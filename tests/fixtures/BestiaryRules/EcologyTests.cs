@@ -15,6 +15,7 @@ internal static partial class Program
         EcologyCorpseRandomWalk();
         EcologyGates();
         EcologyDataFits();
+        EcologySceneTiming();
     }
 
     // ---------------- 常量（钉数值，不只钉名字） ----------------
@@ -313,6 +314,25 @@ internal static partial class Program
         Check(BestiaryEcologyRules.Following(true, true, true), "活着、挂着领队、领队活着：在跟");
         for (int bits = 0; bits < 7; bits++)
             Check(!BestiaryEcologyRules.Following((bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0), "缺一条就不算在跟: " + bits);
+    }
+
+    // ---------------- 追猎入镜 ----------------
+
+    private static void EcologySceneTiming()
+    {
+        for (int seed = -40; seed < 40; seed++)
+        {
+            float first = BestiaryEcologyRules.SceneFirst(seed);
+            Check(first >= 90f && first <= 180f, "第一场在开局 90–180 秒: " + seed + " " + first);
+        }
+        Check(BestiaryEcologyRules.SceneDue(0, 100f, 80f, 100f), "到点且安静够久就演");
+        Check(!BestiaryEcologyRules.SceneDue(0, 100f, 80f, 99f), "没到点不演");
+        Check(!BestiaryEcologyRules.SceneDue(0, 100f, 100f - BestiaryEcologyRules.SceneQuiet + 1f, 100f), "刚交过火不演");
+        Check(!BestiaryEcologyRules.SceneDue(BestiaryEcologyRules.SceneLimit, 100f, 0f, 500f), "一趟最多两场");
+        Check(!BestiaryEcologyRules.SceneOffscreen(5f * 5f) && BestiaryEcologyRules.SceneOffscreen(30f * 30f) && !BestiaryEcologyRules.SceneOffscreen(200f * 200f),
+            "演员在屏幕外、又没远得跑不过来");
+        Check(BestiaryEcologyRules.SceneClose < BestiaryEcologyRules.SceneNear && BestiaryEcologyRules.SceneFront < BestiaryEcologyRules.SceneClose + 0.01f,
+            "从屏幕外起跑、跑到玩家跟前才算一场");
     }
 
     // ---------------- 与数据表的配合 ----------------

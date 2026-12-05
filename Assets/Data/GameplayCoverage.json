@@ -3036,6 +3036,69 @@
           "expected": "拟态扑出来那一下吓人但躲得开；胶带缠上去有一下中等的手感；坐骑倒下骑手摔下来有一下顿挫；被偷时那一下能察觉到。不合格：拟态扑人躲不开或一下打掉大半血、手感太轻像没发生、被偷了完全没察觉。"
         }
       ]
+    },
+    {
+      "id": "ARCHAEOLOGIST",
+      "title": "考古学家（基地常驻、开场送图鉴、闲聊、百兽志五条任务）",
+      "sources": [
+        "Integration/Archaeologist"
+      ],
+      "automatic": [],
+      "wiki": [],
+      "manual": [
+        {
+          "id": "M_ARCHAEOLOGIST_01",
+          "steps": "没见过考古学家的存档进基地，等开场对话走完；再用同一个存档重进一次基地。",
+          "expected": "第一次进基地自动开始对话并收到鸭皇图鉴，图鉴不重复发；第二次进基地不再自动开口。走近他只有「任务」「聊天」两个交互，他自己会走动、蹲下看东西、偶尔说一句。"
+        },
+        {
+          "id": "M_ARCHAEOLOGIST_02",
+          "steps": "在他那里依次接完五条任务，按任务要求出击、交付；中途换存档槽、重进游戏。",
+          "expected": "任务页显示给予者「考古学家」，五条按顺序解锁，奖励只发一次；重进后进度还在；卸载 Mod 后官方存档里没有残留任务。"
+        }
+      ]
+    },
+    {
+      "id": "BEAST_HOLLOW",
+      "title": "百兽厅（和考古学家聊天进的隐藏空间、百兽陈列、彩蛋）",
+      "sources": [
+        "Integration/BeastHollow",
+        "Assets/Data/BeastHollow.json"
+      ],
+      "automatic": [],
+      "wiki": [],
+      "manual": [
+        {
+          "id": "M_BEASTHOLLOW_01",
+          "steps": "和考古学家聊天两次，在弹窗里先选不去、再聊一次选去；进去后逛一圈，再和他说话回来。",
+          "expected": "第二次聊天一定会问；选去之后画面向中间卷进去，考古学家也在里面；没见过的百兽是黑的、不动，见过的有颜色、会动，走近了头顶有名字；和他说话能回基地，回来后天色、灯光和界面都正常。"
+        }
+      ]
+    },
+    {
+      "id": "BESTIARY_SIGNATURES",
+      "title": "百兽志巢穴主招牌动作与追猎入镜",
+      "sources": [
+        "Bestiary/Lair/BestiaryLairAct.cs",
+        "Bestiary/BestiaryEcologyScenes.cs",
+        "Bestiary/BestiaryRaidScenes.cs"
+      ],
+      "automatic": [],
+      "wiki": [
+        "system__bestiary"
+      ],
+      "manual": [
+        {
+          "id": "M_BEASTLAIR_01",
+          "steps": "在零号区、仓库区、J-Lab、风暴区各打一次巢穴主。",
+          "expected": "锈泥团打碎裂成两只，再裂成更小的；货堆长虫打哪截就断哪截，越短爬得越快，打尾巴也掉血；培养舱会沉进地里再从脚下冲出来；雷云打到六成和两成半血各散一次，飘到别处用一道雷聚起来。贴着它们打也会还手。"
+        },
+        {
+          "id": "M_BEASTSCENE_01",
+          "steps": "在任意出击图正常走动，开局一分半到三分钟之间留意身边，安静待一会儿。",
+          "expected": "能看到一只百兽追着另一只从不远处跑过去；一趟最多两场，正在交火时不出现。"
+        }
+      ]
     }
   ]
 }

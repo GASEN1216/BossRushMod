@@ -277,7 +277,8 @@ namespace BossRush
         {
             bool zh = L10n.IsChinese;
             int kills = BestiaryLedgerRules.Kills(ledger, family.Id);
-            bool locked = kills <= 0;
+            bool noted = kills <= 0 && ArchaeologistRuntimeModule.IsNoted(family.Id);
+            bool locked = kills <= 0 && !noted;
 
             GameObject card = ZombieModeUIHelper.CreateRect("Beast_" + family.Id, parent, new Vector2(0.5f, 0.5f),
                 new Vector2(CodexTuning.CardWidth, CodexTuning.CardHeight));
@@ -302,8 +303,8 @@ namespace BossRush
 
             // 卡片只写地图名与总数；小地名和岚染那一笔在详情里
             CreateCardInfo("BeastKills", card.transform, BestiaryMapName(family.Biome, zh)
-                + L10n.T(" · 击杀 ", " · Kills ") + kills.ToString());
-            CreateSlainSeal(card.transform);
+                + (noted ? " · " + ArchaeologistText.NotedCard : L10n.T(" · 击杀 ", " · Kills ") + kills.ToString()));
+            if (!noted) CreateSlainSeal(card.transform);
             return card;
         }
 
@@ -347,7 +348,8 @@ namespace BossRush
                 BestiarySaveData ledger = BestiaryLedger.Data;
                 int kills = BestiaryLedgerRules.Kills(ledger, family.Id);
                 int storm = BestiaryLedgerRules.StormKills(ledger, family.Id);
-                bool locked = kills <= 0;
+                bool noted = kills <= 0 && ArchaeologistRuntimeModule.IsNoted(family.Id);
+                bool locked = kills <= 0 && !noted;
 
                 Canvas canvas = BossRushUI.CreateCanvasRoot("CodexDetailCanvas", BossRushUILayers.ModalConfirm, true);
                 canvas.transform.SetParent(transform, false);
@@ -371,7 +373,7 @@ namespace BossRush
                 CreateBestiaryPortrait(surface.transform, family.Id, false, locked, new Vector2(0f, -24f), DetailPortraitSize);
                 if (storm > 0) CreateBestiaryStormPortrait(surface.transform, family.Id, zh);
 
-                BossRushInkWidgets.CreateSealBadge(surface.transform, locked ? L10n.T("未逢", "UNSEEN") : L10n.T("已诛", "SLAIN"), 64f,
+                BossRushInkWidgets.CreateSealBadge(surface.transform, locked ? L10n.T("未逢", "UNSEEN") : noted ? ArchaeologistText.NotedSeal : L10n.T("已诛", "SLAIN"), 64f,
                     locked ? BossRushUIColors.TextSecondary : BossRushUIColors.Accent,
                     new Vector2(DetailPanelWidth * 0.5f - 62f, DetailPanelHeight * 0.5f - 62f), -9f, !locked, surfaceRect, 0.08f,
                     locked ? (Color?)BossRushInkParchmentColors.Paper : null);

@@ -41,10 +41,7 @@ namespace BossRush
                 if (!Team.IsEnemy(character.Team, Teams.player)) character.SetTeam(Teams.wolf);
             }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "定阵营失败 " + family.Id + "：" + e.Message); }
-            Dress(character, family);
-            Arm(character, family);
-            BestiaryAppearance.Apply(character.characterModel, family);
-            BestiaryProps.Attach(character, family);
+            Outfit(character, family);
             try
             {
                 if (character.characterModel != null && family.Scale != 1f)
@@ -58,9 +55,20 @@ namespace BossRush
             return member;
         }
 
+        /// <summary>照家族打扮：换装、固定武器、羽色毛皮、招牌件。孵出来的小崽（PetNestBeasts）也走这里。</summary>
+        internal static void Outfit(CharacterMainControl character, BestiaryFamily family)
+        {
+            Dress(character, family);
+            Arm(character, family);
+            BestiaryAppearance.Apply(character.characterModel, family);
+            BestiaryProps.Attach(character, family);
+        }
+
         private static void Dress(CharacterMainControl character, BestiaryFamily family)
         {
-            if (family.Outfit.Count == 0 || character.CharacterItem == null) return;
+            if (character.CharacterItem == null) return;
+            // 官方的狼有两成戴着南瓜；装成箱子的不能戴。
+            if (family.Slot == BestiarySlot.Mimic) EnemyOutfitKit.Equip(character, "Helmat", 0);
             foreach (BestiaryOutfitPiece piece in family.Outfit)
             {
                 try { EnemyOutfitKit.Equip(character, piece.Slot, piece.TypeId); }

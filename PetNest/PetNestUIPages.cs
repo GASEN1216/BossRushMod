@@ -149,6 +149,8 @@ namespace BossRush
             if (string.IsNullOrEmpty(lineageKey)) return null;
             try
             {
+                BestiaryFamily beast = PetNestBeasts.FamilyOf(lineageKey);
+                if (beast != null) return CodexPortraitCache.GetBestiaryPortrait(beast.Id, false);
                 UnityEngine.Sprite portrait = CodexPortraitCache.GetPortrait(lineageKey);
                 return portrait != null ? portrait : CodexPortraitCache.GetOfficialIcon(lineageKey);
             }

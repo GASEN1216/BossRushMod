@@ -23,8 +23,8 @@ namespace BossRush
     /// <summary>成员这一刻在做什么：照常（官方行为树）、逃跑、拾尸。</summary>
     internal enum BestiaryEcoMode { Normal = 0, Flee, Scavenge }
 
-    /// <summary>为什么开始逃：见人、挨打（Flee 家族）、血少（Skittish）、领队倒下（溃散）、被蜂蜡烛 / 驱兽烟赶开（PC1 消耗品）。</summary>
-    internal enum BestiaryFleeCause { None = 0, Spotted, Hurt, LowHealth, Rout, Ward }
+    /// <summary>为什么开始逃：见人、挨打（Flee 家族）、血少（Skittish）、领队倒下（溃散）、被蜂蜡烛 / 驱兽烟赶开（PC1 消耗品）、被猎手撵着跑（入镜）。</summary>
+    internal enum BestiaryFleeCause { None = 0, Spotted, Hurt, LowHealth, Rout, Ward, Chased }
 
     internal static class BestiaryEcologyRules
     {
@@ -62,6 +62,51 @@ namespace BossRush
         internal const float CorpseLifetime = 90f;
         internal const int CorpseCapacity = 16;
         internal const int ScavengersPerCorpse = 2;
+
+        // ---------------- 入镜（BestiaryEcologyScenes） ----------------
+        /// <summary>一趟最多演几场；第一场在开局后 90～180 秒，之后隔 SceneGap 秒；凑不齐角色就过 SceneRetry 秒再看。</summary>
+        internal const int SceneLimit = 2;
+        internal const float SceneGap = 240f, SceneRetry = 3f;
+        /// <summary>追到半路散了（猎手被打倒、猎物被打倒），隔这么久重来。</summary>
+        internal const float SceneRetake = 15f;
+        /// <summary>凑不齐角色时一趟最多补几只。</summary>
+        internal const int SceneCasts = 8;
+        /// <summary>玩家要先安静这么久（没掉血、没有成员盯着他）。</summary>
+        internal const float SceneQuiet = 10f;
+        /// <summary>演员要在屏幕外头、又走得过来（离玩家多远，米）；猎手与猎物之间最远。</summary>
+        internal const float SceneNear = 18f, SceneFar = 75f, ScenePairRange = 80f;
+        /// <summary>猎手逼近到这么近，猎物才撒腿。</summary>
+        internal const float SceneBolt = 22f;
+        /// <summary>猎物从玩家面前几米处穿过；离玩家这么近算已经到跟前。</summary>
+        internal const float SceneFront = 7f, SceneClose = 9f;
+        internal const float SceneSeconds = 25f;
+        /// <summary>抢食：尸体离玩家最远；远道来的每米多给几秒路上时间。</summary>
+        internal const float SceneFeastRange = 14f, SceneWalkSecondsPerMeter = 0.5f;
+
+        internal static float SceneFirst(int seed)
+        {
+            return 90f + (BestiaryRules.Mix(seed ^ 0x51C3A9, 7) % 91u);
+        }
+
+        internal static bool SceneDue(int done, float readyAt, float quietSince, float now)
+        {
+            return done < SceneLimit && now >= readyAt && now - quietSince >= SceneQuiet;
+        }
+
+        internal static bool SceneOffscreen(float distSqr)
+        {
+            return distSqr >= SceneNear * SceneNear && distSqr <= SceneFar * SceneFar;
+        }
+
+        internal static bool SceneBolts(float gapSqr)
+        {
+            return gapSqr <= SceneBolt * SceneBolt;
+        }
+
+        internal static bool SceneArrived(float distSqr)
+        {
+            return distSqr <= SceneClose * SceneClose;
+        }
 
         // ---------------- 逃跑判定 ----------------
 
@@ -102,6 +147,7 @@ namespace BossRush
                 case BestiaryFleeCause.LowHealth: return SkittishSeconds;
                 case BestiaryFleeCause.Rout: return RoutSeconds;
                 case BestiaryFleeCause.Ward: return BestiaryConsumableRules.RepelFleeSeconds;
+                case BestiaryFleeCause.Chased: return SceneSeconds;
                 default: return 0f;
             }
         }

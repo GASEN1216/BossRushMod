@@ -39,6 +39,34 @@ namespace BossRush
             return hits;
         }
 
+        /// <summary>闪电的下一跳：离上一个最近、没劈过的敌人（主角或别的阵营的成员），ChainReach 米内。</summary>
+        private CharacterMainControl NextInChain(BestiaryMember m, CharacterMainControl first, CharacterMainControl last)
+        {
+            CharacterMainControl best = null;
+            float bestD2 = BestiaryLairRules.ChainReach * BestiaryLairRules.ChainReach;
+            for (int i = -1; i < members.Count; i++)
+            {
+                CharacterMainControl c = i < 0 ? player : members[i] != null && !members[i].Down && !members[i].Dormant ? members[i].Character : null;
+                if (c == null || ReferenceEquals(c, first) || ReferenceEquals(c, last) || c.Health == null || c.Health.IsDead
+                    || !c.gameObject.activeInHierarchy || !Team.IsEnemy(m.Team, c.Team)) continue;
+                float d2 = HorizontalD2(c.transform.position, last.transform.position);
+                if (d2 > bestD2) continue;
+                best = c;
+                bestD2 = d2;
+            }
+            return best;
+        }
+
+        /// <summary>沉下去，赶到目标脚下再冲出来（淤泥鳗、培养舱）：落点要走得到、在巢圈里，没赶到就不结算。</summary>
+        private bool Surge(BestiaryMember m, BestiaryAbility a, CharacterMainControl target, Vector3 pos, Vector3 tp, float now)
+        {
+            Vector3 center;
+            if (!BestiaryLairs.CanTarget(m, target, false)
+                || !SpawnPositionHelper.TryResolveReachableFrom(tp, pos, 0.5f, 0f, out center)
+                || HorizontalD2(center, m.LairCenter) > m.LairRadius * m.LairRadius) return false;
+            return StartStrike(m, a, center, a.Warn, now, false, target, true);
+        }
+
         private static bool Hittable(CharacterMainControl c, Teams team, Vector3 center, float r2)
         {
             Health h = c.Health;
@@ -243,7 +271,7 @@ namespace BossRush
 
         // ---------------- 正面减伤 / 护盾 ----------------
 
-        private static void RegisterGuard(BestiaryMember m)
+        internal static void RegisterGuard(BestiaryMember m)
         {
             DamageReceiver r = m.Character != null ? m.Character.mainDamageReceiver : null;
             if (r == null || !ReferenceEquals(m.GuardReceiver, null)) return;
@@ -265,6 +293,8 @@ namespace BossRush
             BestiaryAbility a = m.Ability;
             CharacterMainControl c = m.Character;
             float now = Time.time;
+            // 长虫的身子多几颗受击球：同一刀碰到的后几下不算。
+            if (m.LairCut != null && !(m.LairCut(info) > 0f)) return 0f;
             // 缩壳词条（机制库）与招式的正面减伤 / 护盾共用这一个登记，倍率相乘。
             float shell = ShellMultiplier(m, info, now);
             if (a == null || c == null) return shell;

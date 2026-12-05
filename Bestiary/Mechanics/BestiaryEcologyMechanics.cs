@@ -50,6 +50,8 @@ namespace BossRush
         internal BestiaryMember Parent;
         internal float GaitReadyAt, FuseReadyAt, EggReadyAt, SummonReadyAt, HealAt, GnawReadyAt, MoveAt, FlankReadyAt;
         internal int Casts, Sign;
+        /// <summary>巢穴主裂出来的第几代（0 = 不是）。</summary>
+        internal int Generation;
         /// <summary>炮台的出生朝向（扇面中心）。</summary>
         internal Vector3 Facing;
         internal bool Rooted, Morphed, NightOn, Leaping, Flanking, Hatched, HeadshotKill;
@@ -81,7 +83,7 @@ namespace BossRush
             Brood = BestiaryBroodKind.None;
             Parent = null;
             GaitReadyAt = FuseReadyAt = EggReadyAt = SummonReadyAt = HealAt = GnawReadyAt = MoveAt = FlankReadyAt = 0f;
-            Casts = Sign = 0;
+            Casts = Sign = Generation = 0;
             Rooted = Morphed = NightOn = Leaping = Flanking = Hatched = HeadshotKill = false;
             LeapStart = LeapEnd = FlankUntil = HatchAt = 0f;
             FlankTarget = null;
@@ -94,18 +96,6 @@ namespace BossRush
             Loot = -1;
             StealReadyAt = MountCallAt = 0f;
         }
-    }
-
-    /// <summary>代刷队列的一项（值类型，不分配）。</summary>
-    internal struct BestiaryBroodRequest
-    {
-        internal BestiaryBroodKind Kind;
-        internal int Family;
-        internal Vector3 At;
-        internal BestiaryMember Parent;
-        /// <summary>幼体相对本家族的体型与生命倍率。</summary>
-        internal float Scale, Health;
-        internal float Until;
     }
 
     internal sealed partial class BestiaryEcology
@@ -271,6 +261,7 @@ namespace BossRush
             BestiaryMechanicState st = TakeState(m);
             if (st == null) return;
             st.Brood = r.Kind;
+            st.Generation = r.Generation;
             st.Parent = r.Parent;
             CharacterMainControl c = m.Character;
             if (c != null && c.characterModel != null && r.Scale > 0f && r.Scale != 1f)
@@ -394,12 +385,16 @@ namespace BossRush
                 BestiaryHitFeel.Play(BestiaryHitScene.SplitExplodeDeath, BestiaryHitTier.Medium, at + Vector3.up * 0.5f, Vector3.up, BestiaryHitMaterial.Flesh,
                     null, null, null); // 6.14「亡语」那一瞬
             }
-            if (st.Split != null && BestiaryMechanicJudge.MayBreed(st.Brood))
+            bool again = BestiaryMechanicJudge.SplitsAgain(st.Brood, st.Generation);
+            if (st.Split != null && (again || BestiaryMechanicJudge.MayBreed(st.Brood)))
             {
-                int n = BestiaryMechanicJudge.SplitCount(st.Split, seed, ++mechSalt);
+                // 锈泥团打碎裂两代：第二代更小、更少；别的家族只裂一代。
+                int generation = families[m.FamilyIndex].Slot == BestiarySlot.Lair ? st.Generation + 1 : 0;
+                int n = generation > 0 ? st.Split.CountMin : BestiaryMechanicJudge.SplitCount(st.Split, seed, ++mechSalt);
+                float scale = again ? st.Split.Scale * st.Split.Scale : st.Split.Scale, health = generation > 0 ? BestiaryLairRules.PieceHealth(generation) : st.Split.Threshold;
                 int queued = 0;
                 for (int k = 0; k < n; k++)
-                    if (EnqueueBrood(BestiaryBroodKind.Split, m.FamilyIndex, at, null, st.Split.Scale, st.Split.Threshold, now)) queued++;
+                    if (EnqueueBrood(BestiaryBroodKind.Split, m.FamilyIndex, at, null, scale, health, now, generation)) queued++;
                 if (queued > 0)
                 {
                     RecordMechanicUse(m, BestiaryMechanic.Split);
@@ -744,13 +739,13 @@ namespace BossRush
 
         // ---------------- 代刷队列（BestiaryRaid 每秒取一只） ----------------
 
-        private bool EnqueueBrood(BestiaryBroodKind kind, int family, Vector3 at, BestiaryMember parent, float scale, float health, float now)
+        private bool EnqueueBrood(BestiaryBroodKind kind, int family, Vector3 at, BestiaryMember parent, float scale, float health, float now, int generation = 0)
         {
             if (broodCount >= broodQueue.Length) return false;
             int slot = (broodHead + broodCount) % broodQueue.Length;
             broodQueue[slot] = new BestiaryBroodRequest
             {
-                Kind = kind, Family = family, At = at, Parent = parent, Scale = scale, Health = health, Until = now + BroodPatience,
+                Kind = kind, Family = family, At = at, Parent = parent, Scale = scale, Health = health, Generation = generation, Until = now + BroodPatience,
             };
             broodCount++;
             return true;

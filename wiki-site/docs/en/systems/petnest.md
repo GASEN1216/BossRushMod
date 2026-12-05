@@ -25,6 +25,7 @@
 
 - **Relic Egg**: a low-chance boss drop. In the **loot crate** in the standard arena and From Scratch, **on the ground** in Infinite Hell.
 - In Faction War and Blood Hunt it stays **on the boss body**; search it.
+- Creatures you defeat on raids have a small chance to drop their own egg.
 - **Relic Souls**: from every kill; the more health the boss had, the more you get. **240** souls of one bloodline condense an egg.
 - All three War Writ lineups, From Scratch, Faction War and Blood Hunt drop them; **Fate Echo, the Black Market Duck Cup and Zombie Mode don't**.
 

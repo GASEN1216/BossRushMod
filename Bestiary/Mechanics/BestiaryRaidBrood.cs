@@ -14,6 +14,20 @@ using UnityEngine;
 
 namespace BossRush
 {
+    /// <summary>代刷队列的一项（值类型，不分配）。</summary>
+    internal struct BestiaryBroodRequest
+    {
+        internal BestiaryBroodKind Kind;
+        internal int Family;
+        internal Vector3 At;
+        internal BestiaryMember Parent;
+        /// <summary>幼体相对本家族的体型与生命倍率。</summary>
+        internal float Scale, Health;
+        /// <summary>巢穴主裂出来的第几代。</summary>
+        internal int Generation;
+        internal float Until;
+    }
+
     internal sealed partial class BestiaryRaid
     {
         /// <summary>

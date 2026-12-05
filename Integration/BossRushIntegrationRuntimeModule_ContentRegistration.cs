@@ -69,7 +69,7 @@ namespace BossRush
             // 文案不在那边另写一份，取的就是 SkyIslandPointText.Name / Lore。
             SkyIslandNoteBridge.InjectNoteKeys();
             // Jeff 序章与岛上三条主线的官方 Quest 标题与说明；任务进度由 Mod 分槽故事事实驱动。
-            SkyIslandPreludeFlow.InjectLocalizations(); SkyIslandOfficialQuestTable.InjectLocalizations();
+            SkyIslandPreludeFlow.InjectLocalizations(); SkyIslandOfficialQuestTable.InjectLocalizations(); SkyIslandOfficialQuestBridge.InjectGiverNames();
             RespawnItemConfig.InjectLocalization();
             LocalizationInjector.InjectZombieModeLocalization();
             InjectModeFItemLocalization();

@@ -28,10 +28,19 @@ namespace BossRush
         /// <summary>拴绳余量：主角离巢穴超过半径加这么多米，巢穴主就丢下目标回巢。</summary>
         internal const float LeashSlack = 6f;
         internal const float TargetHeight = 3f;
+        /// <summary>扔东西的巢穴主和目标隔开多远（米）。</summary>
+        internal const float ThrowDistance = 6.5f;
         internal const string HaystackId = "fm_lair_haystack";
         internal const string IcewormId = "ta_lair_iceworm", FloatstoneId = "si_lair_floatstone";
         internal const string StackwormId = "wh_lair_stackworm", ThundercloudId = "sz_lair_thundercloud";
         internal const string MudBreachAbility = "mud_burst", PumiceTossAbility = "pumice_toss";
+        internal const string VatSprayAbility = "vat_spray", ChainLightningAbility = "chain_lightning";
+        /// <summary>长虫身上每一节的受击球半径（米）；每掉一节快这么多。</summary>
+        internal const float LinkRadius = 0.7f, LinkSpeedBonus = 0.08f;
+        /// <summary>雷云散开后最多飘多久、飘得多快（米 / 秒），退到巢圈的几成远处。</summary>
+        internal const float ScatterSeconds = 2.6f, ScatterSpeed = 9f, RefugeFactor = 0.7f;
+        /// <summary>培养舱隔多久从脚底下冒一次；闪电一跳最远多远。</summary>
+        internal const float SurgeEvery = 16f, ChainReach = 9f;
         private const float BreachMaxSpeed = 12f, BreachArrival = 0.45f, BreachArrivalHeight = 0.65f;
         private const float BurningSpeedBonus = 0.25f;
         /// <summary>回巢时离中心这么近就算到家。</summary>
@@ -72,6 +81,9 @@ namespace BossRush
             return storm ? h * StormHealthFactor * (surgeFactor > 0f ? surgeFactor : 1f) : h;
         }
 
+        /// <summary>锈泥团裂出来的小块：底模生命的几倍（第一代扛几枪，第二代一两下）。</summary>
+        internal static float PieceHealth(int generation) { return generation > 1 ? 0.8f : 2.2f; }
+
         /// <summary>经验照普通家族的折算：底模经验 × 生命倍率（BestiaryActors.Tune 同一个式子），至少 1。</summary>
         internal static int ExpOf(int baseExp, float baseHealth, float health)
         {
@@ -86,6 +98,24 @@ namespace BossRush
             if (home && !defeated) { style = BestiaryPinStyle.Head; return true; }
             style = BestiaryPinStyle.Faded;
             return discovered || defeated;
+        }
+
+        /// <summary>长虫该断几节：血量均分给头和各节，最后一截归头。</summary>
+        internal static int LinksLost(float ratio, int links)
+        {
+            int kept = (int)System.Math.Ceiling(System.Math.Max(0f, ratio) * (links + 1) - 1e-4) - 1;
+            return links - (kept < 0 ? 0 : kept > links ? links : kept);
+        }
+
+        /// <summary>雷云到这个血量一共该散过几次（六成、两成五各一次）。</summary>
+        internal static int ScattersDue(float ratio)
+        {
+            return ratio <= 0f ? 0 : ratio <= 0.25f ? 2 : ratio <= 0.6f ? 1 : 0;
+        }
+
+        internal static bool ScattersAt(float ratio, int done)
+        {
+            return ScattersDue(ratio) > done;
         }
 
         internal static bool BreachArrived(float distanceSquared, float height)

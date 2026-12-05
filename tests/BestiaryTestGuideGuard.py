@@ -72,6 +72,7 @@ BENCH_TRAVEL = "DebugAndTools/BestiaryTestBenchTravel.cs"
 BENCH_SEGMENTS = "DebugAndTools/BestiaryTestBenchSegments.cs"
 BENCH_EYES = "DebugAndTools/BestiaryTestBenchEyes.cs"
 BENCH_SHOWCASE = "DebugAndTools/BestiaryShowcase.cs"
+EXHIBIT = "Integration/BeastHollow/BestiaryExhibit.cs"
 AUTOTEST_BENCH = "DebugAndTools/F3GameplayValidationAutotestBestiaryBench.cs"
 AUTOTEST_BESTIARY = "DebugAndTools/F3GameplayValidationAutotestBestiary.cs"
 AUTOTEST_ACTIONS = "DebugAndTools/F3GameplayValidationAutotestActions.cs"
@@ -396,7 +397,7 @@ def bench_segment_errors(sources):
 # 6e. 外观陈列：只看样子的假人（停 AI、无敌、不掉箱、不进百兽志这一趟的计数），格子与主角连通，销毁时收干净。
 SHOWCASE_MAKE = (
     "clone.setActiveByPlayerDistance = false;", "clone.dropBoxOnDead = false;", "BestiaryActors.Tune(clone, family);",
-    "created = await clone.CreateCharacterAsync(slot.Position, slot.Facing, scene, null, false);",
+    "created = await clone.CreateCharacterAsync(position, facing, scene, null, false);",
     "SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(created);", "BestiaryActors.Adopt(created, family);",
     "EclipseBloomBoss.StopVanillaAI(created);", "created.Health.SetInvincible(true);",
 )
@@ -404,14 +405,16 @@ SHOWCASE_BANNED = ("DevSpawnFamily", "SavesSystem", "BestiaryLedger", "SetTeam("
                    "FindObjectOfType", "GetComponentsInChildren")
 
 
-def showcase_errors(showcase, cases):
+def showcase_errors(showcase, cases, exhibit):
     errors = []
-    make = body_of(showcase, "private async Cysharp.Threading.Tasks.UniTask<string> Make(Slot slot)") or ""
+    make = body_of(exhibit, "internal static async UniTask<BestiaryExhibit> Create(BestiaryFamily family, Vector3 position, Vector3 facing, int scene, bool bar, Func<bool> cancelled)") or ""
+    if "await BestiaryExhibit.Create(family, slot.Position, slot.Facing, scene, true, () => closed)" not in showcase:
+        errors.append("外观陈列要经 BestiaryExhibit.Create 造假人（与地底百兽厅同一份）")
     for token in SHOWCASE_MAKE:
         if token not in make:
             errors.append("外观陈列造假人缺 %s（只看样子：关距离休眠与掉箱、走正式 Tune / Adopt、停 AI、无敌）" % token)
-    if len(re.findall(r"CreateCharacterAsync\(", showcase)) != 1:
-        errors.append("外观陈列只许 Make 一处 CreateCharacterAsync")
+    if "CreateCharacterAsync(" in showcase or len(re.findall(r"CreateCharacterAsync\(", exhibit)) != 1:
+        errors.append("陈列只许 BestiaryExhibit.Create 一处 CreateCharacterAsync")
     row = body_of(showcase, "private static void Row(int index, Vector3 anchor, Vector3 forward, Vector3 right, int wall, List<Vector3> taken, List<Vector3> row)") or ""
     if "SpawnPositionHelper.TryResolveReachableFrom(raw, anchor, Snap, 0f, out at)" not in row:
         errors.append("外观陈列的格子要经 TryResolveReachableFrom 吸到与主角连通的可走面")
@@ -446,7 +449,7 @@ def drop_last(source, token, replacement=""):
 def main():
     errors = []
     sources = {rel: read(rel) for rel in (GUIDE, JUDGES, OVERLAY, CONTROLS, CALLSITE, PROMO, RAID, MODULE, BENCH, BENCH_CASES, BENCH_TRAVEL, BREED, ABILITIES, TIDEGATE,
-                                          BENCH_SEGMENTS, BENCH_EYES, BENCH_SHOWCASE, AUTOTEST_BENCH, AUTOTEST_BESTIARY, AUTOTEST_ACTIONS, NEWS)}
+                                          BENCH_SEGMENTS, BENCH_EYES, BENCH_SHOWCASE, EXHIBIT, AUTOTEST_BENCH, AUTOTEST_BESTIARY, AUTOTEST_ACTIONS, NEWS)}
     # 生态那份由另一条线在写：还没有文件时按空源码处理，靠它填的字段会在第 7 节报没人填。
     sources[ECOLOGY] = read(ECOLOGY) if (ROOT / ECOLOGY).exists() else ""
     guide, judges, overlay, controls = sources[GUIDE], sources[JUDGES], sources[OVERLAY], sources[CONTROLS]
@@ -748,15 +751,15 @@ def main():
         errors.append("%s 的 DevBoard 要在 #if BOSSRUSH_DEV 里，并走竹筏交互同一个会话入口与光照委托" % TIDEGATE)
 
     # 6e. 外观陈列（测试台唯一直接造角色的地方），带内置反向：削掉任一关键约束都要转红。
-    errors += showcase_errors(sources[BENCH_SHOWCASE], cases)
+    errors += showcase_errors(sources[BENCH_SHOWCASE], cases, sources[EXHIBIT])
     for good, bad in (("EclipseBloomBoss.StopVanillaAI(created);", ""), ("created.Health.SetInvincible(true);", ""),
                       ("clone.dropBoxOnDead = false;", ""), ("s.Body.Dispose();", ""),
                       ("SpawnPositionHelper.TryResolveReachableFrom(raw, anchor, Snap, 0f, out at)", "true"),
                       ("RemoveNewest();", ""), ("hideForShot(true);", "")):
         # 取最后一处：s.Body.Dispose() 在 RemoveNewest 与 OnDestroy 都有，OnDestroy 在后；其余只有一处。
-        if not showcase_errors(drop_last(sources[BENCH_SHOWCASE], good, bad), cases):
+        if not showcase_errors(drop_last(sources[BENCH_SHOWCASE], good, bad), cases, drop_last(sources[EXHIBIT], good, bad)):
             errors.append("削掉外观陈列的 %s 时应转红" % good)
-    if not showcase_errors(sources[BENCH_SHOWCASE] + "\n// raid.DevSpawnFamily(", cases):
+    if not showcase_errors(sources[BENCH_SHOWCASE] + "\n// raid.DevSpawnFamily(", cases, sources[EXHIBIT]):
         errors.append("外观陈列碰百兽志这一趟的刷怪入口时应转红")
 
     # 6d. 成套项与全部连测：借全自动只跑选中的步骤，截图停下等人判；按钮写的 id 都在步骤表里。

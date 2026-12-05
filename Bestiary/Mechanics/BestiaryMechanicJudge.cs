@@ -98,6 +98,13 @@ namespace BossRush
             Id = "mech_blink", NameCN = "施法瞬移", NameEN = "Caster Blink", Kind = BestiaryAbilityKind.Blink, Trigger = BestiaryAbilityTrigger.Near,
             Style = BestiaryFxStyle.Ink, Radius = BlinkRadius, Blink = BestiaryBlinkMode.Away,
         };
+        /// <summary>漂浮培养舱从脚底下冒出来那一下（和它喷的培养液同一种毒）。</summary>
+        internal static readonly BestiaryAbility VatSurge = new BestiaryAbility
+        {
+            Id = "vat_surge", NameCN = "破地而出", NameEN = "Vat Surge", Kind = BestiaryAbilityKind.Strike, Trigger = BestiaryAbilityTrigger.Near,
+            Style = BestiaryFxStyle.Acid, Center = BestiaryStrikeCenter.Target, Range = 15f, Cooldown = 16f, Warn = 1.3f, Radius = 2.8f, Damage = 0.11f,
+            Element = BestiaryAbilityElement.Poison, Buff = BestiaryAbilityBuff.Poison, BuffChance = 0.4f,
+        };
         internal static readonly BestiaryAbility ExplodeStrike = BuildExplode(BestiaryMechanicRules.FindAffix("explode"));
         internal static readonly BestiaryAbility FireField = BuildField(BestiaryMechanicRules.FindAffix("death_field"), BestiaryAbilityElement.Fire, BestiaryFxStyle.Fire, "mech_field_fire");
         internal static readonly BestiaryAbility PoisonField = BuildField(BestiaryMechanicRules.FindAffix("death_field"), BestiaryAbilityElement.Poison, BestiaryFxStyle.Acid, "mech_field_poison");
@@ -413,6 +420,12 @@ namespace BossRush
             return self == BestiaryBroodKind.None;
         }
 
+        /// <summary>分裂能不能再来一代：只有巢穴主裂出来的第一代能再裂一次（两代到头），其余代刷的照旧不连锁。</summary>
+        internal static bool SplitsAgain(BestiaryBroodKind self, int generation)
+        {
+            return self == BestiaryBroodKind.Split && generation == 1;
+        }
+
         // ---------------- P11 拟态 ----------------
 
         /// <summary>这一趟有没有拟态：开图时按种子掷一次（同一趟结果固定），chance ≤ 0 恒否、≥ 1 恒是。</summary>
@@ -538,7 +551,7 @@ namespace BossRush
         /// <summary>机制招式与参数表自洽（夹具调；返回 null 表示通过）。</summary>
         internal static string ValidateMechanicAbilities()
         {
-            BestiaryAbility[] checkedAbilities = { ChargeRush, LeapSlam, ExplodeStrike, FireField, PoisonField, ElectricField, LatchBite, MimicLurk, MimicPounce };
+            BestiaryAbility[] checkedAbilities = { ChargeRush, LeapSlam, ExplodeStrike, VatSurge, FireField, PoisonField, ElectricField, LatchBite, MimicLurk, MimicPounce };
             for (int i = 0; i < checkedAbilities.Length; i++)
             {
                 string invalid = BestiaryAbilityRules.Validate(checkedAbilities[i]);

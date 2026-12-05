@@ -226,6 +226,8 @@ namespace BossRush
                 }
                 if (bossId != null) { RecordKill(bossId, false, BestiarySlot.Common); return; }
                 BestiaryFamily family = BestiaryData.Catalog != null ? BestiaryData.Catalog.Family(member.FamilyId) : null;
+                // 巢穴主裂出来的小块不算又打倒一只巢穴主。
+                if (family != null && family.Slot == BestiarySlot.Lair && BestiaryEcology.IsBrood(member)) return;
                 RecordKill(member.FamilyId, member.Storm, family != null ? family.Slot : BestiarySlot.Common);
             }
             catch (Exception)

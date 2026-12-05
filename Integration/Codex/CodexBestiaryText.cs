@@ -152,7 +152,7 @@ namespace BossRush
                 case "flashlight_sweep": return Pick(zh, "被手电照到会招人，先打拿灯的。", "The beam brings friends. Shoot the light first.");
                 case "leak_arc": return Pick(zh, "身边一圈带电，别近身。", "The air around it sparks. Don't close in.");
                 case "box_ambush": return Pick(zh, "可疑的纸箱，先开一枪再过去。", "Shoot suspicious boxes before walking up.");
-                case "chief_whistle": return Pick(zh, "点完名手下更凶，先收拾领头的。", "After roll call the crew hits harder. Boss first.");
+                case "chief_whistle": return Pick(zh, "他一喊，头顶就要掉货，看脚下的圈挪开。", "He shouts and cargo drops on you. Leave the ring.");
                 // ---- Farm ----
                 case "hive_burst": return Pick(zh, "蜂箱一破毒蜂绕身，打完马上拉开。", "Crack the hive and bees swarm. Back off fast.");
                 case "grain_spill": return Pick(zh, "撒的粮会引来同伴，别守在粮堆边。", "Spilled grain draws others. Don't wait by it.");
@@ -186,25 +186,25 @@ namespace BossRush
                 case "thunder_call": return Pick(zh, "雷连劈三下，一直走别停。", "Three bolts in a row. Keep moving.");
                 case "warden_slam": return Pick(zh, "脚下起圈就要震地，退出圈外。", "A ring under it means a slam. Step out.");
                 // ---- LastShift ----
-                case "wrench_knee": return Pick(zh, "扳手砸腿会瘸，别让它近身。", "The wrench lames you. Keep it off you.");
+                case "wrench_knee": return Pick(zh, "扳手砸一下就迈不开腿，别让他近身。", "One whack and you can't step. Keep him off you.");
                 case "flag_signal": return Pick(zh, "举旗叫来的都加速冲来，先打举旗的。", "The flag rallies others at a run. Shoot the flagger.");
                 case "boxcar_ambush": return Pick(zh, "车皮门口别久站，里面可能扑出来。", "Don't linger by boxcars. Something jumps out.");
                 case "lamp_out_blink": return Pick(zh, "灯一灭它就到你身后，靠墙站。", "When the lights die it's behind you. Back to a wall.");
                 case "bottle_toss": return Pick(zh, "酒瓶抛过来，看准了躲开。", "Bottles come in an arc. Watch and dodge.");
-                case "spike_scatter": return Pick(zh, "追它时留神身后撒的道钉。", "Chasing it? Mind the spikes it drops.");
-                case "signal_flare": return Pick(zh, "信号弹打到脚边，赶紧换位置。", "A flare at your feet marks you. Relocate.");
+                case "spike_scatter": return Pick(zh, "追他时留神身后撒的道钉，踩上会流血。", "Chasing him? The spikes he drops make you bleed.");
+                case "signal_flare": return Pick(zh, "信号弹一连三发，落地就烧，别停下。", "Three flares in a row, and they burn. Keep moving.");
                 // ---- Tidegate ----
                 case "conch_toss": return Pick(zh, "海螺砸中会慢，看着弧线挪开。", "Conchs slow you. Watch the arc and move.");
                 case "drag_hook": return Pick(zh, "钩子落脚下会被拽过去，看准预警走开。", "The hook drags you in. Step off the marked spot.");
                 case "surf_pounce": return Pick(zh, "扑浪会把你撞开，等它扑了再闪。", "Its pounce knocks you back. Dodge when it leaps.");
                 case "fishlamp_aura": return Pick(zh, "灯光里会被一把把扯过去，退出灯光。", "The lamplight keeps tugging you in. Step out of it.");
-                case "drown_pool": return Pick(zh, "挨打留一滩积水，别站进去。", "Hit it and water pools. Don't stand in it.");
+                case "drown_pool": return Pick(zh, "挨打会淌一滩臭水，站进去会中毒。", "Hit it and foul water spills. Step out or be poisoned.");
                 case "pearl_dive": return Pick(zh, "被发现就潜水，再从远处冒头，悄悄摸近。", "Spotted, it dives and surfaces far off. Sneak up.");
                 case "sluice_call": return Pick(zh, "号令一下手下齐冲、脚下冒水，先打它。", "Its order sends the crew in and floods your feet.");
                 // ---- SkyIsland ----
                 case "flock_dive": return Pick(zh, "成群俯冲直线下来，横着跑开。", "The flock dives in lines. Run sideways.");
                 case "stardust_fall": return Pick(zh, "星屑落处会亮，见亮就挪。", "The ground glows where stardust falls. Move.");
-                case "fog_blink": return Pick(zh, "一被盯上就闪开，换个角度再打。", "It blinks away when targeted. Try another angle.");
+                case "fog_blink": return Pick(zh, "打中一下就散进雾里，接着回头看。", "Hit it and it fades into fog. Then look behind you.");
                 case "dove_alarm": return Pick(zh, "放出鸽子就会招人，先打放鸽的。", "The doves bring help. Shoot the handler first.");
                 // ---- 巢穴主 ----
                 case "rust_slam": return Pick(zh, "它一顿就砸地，退到三步外再打。", "It pauses, then slams. Back off three steps.");

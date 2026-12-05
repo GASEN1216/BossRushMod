@@ -71,6 +71,7 @@ namespace BossRush
             internal int Site;
             internal BestiaryMember Member;
             internal BestiaryBody Body;
+            internal BestiaryLairAct Act;
             internal Vector3 Center;
             internal float Radius;
             internal bool Down, Burning;
@@ -253,6 +254,7 @@ namespace BossRush
                 Site = anchored ? site : DevAnchor,
                 Member = member,
                 Body = body,
+                Act = BestiaryLairAct.For(boss.Id, member, body),
                 Center = member.LairCenter,
                 Radius = member.LairRadius,
             });
@@ -319,19 +321,25 @@ namespace BossRush
             CharacterMainControl target = l.Member.LairTarget;
             bool chase = CanTarget(l.Member, target, true);
             if (!chase) l.Member.LairTarget = null;
-            bool breach = l.Body.Breaching;
-            Vector3 goal = breach ? l.Body.BreachGoal : chase ? ClampToCircle(target.transform.position, l.Center, l.Radius) : l.Center;
+            bool breach = l.Body.Breaching, scattered = l.Act != null && l.Act.Drive(l.Center, l.Radius, now);
+            // 扔东西的（培养舱、浮石）隔着一段距离，被逼近就往后飘；别的直接贴上去。
+            bool thrower = chase && l.Member.Ability != null && l.Member.Ability.Kind == BestiaryAbilityKind.Lob;
+            Vector3 hunt = chase ? target.transform.position : l.Center, off = pos - hunt;
+            off.y = 0f;
+            if (thrower) hunt += (off.sqrMagnitude > 0.01f ? off.normalized : -c.transform.forward) * BestiaryLairRules.ThrowDistance;
+            Vector3 goal = breach ? l.Body.BreachGoal : scattered ? l.Act.Refuge : chase ? ClampToCircle(hunt, l.Center, l.Radius) : l.Center;
             Vector3 to = goal - pos;
             to.y = 0f;
             float distance = to.magnitude;
-            bool moving = distance > (breach ? 0.01f : chase ? ChaseStop : BestiaryLairRules.HomeArrive);
+            bool moving = distance > (breach ? 0.01f : scattered ? 0.5f : thrower ? 1f : chase ? ChaseStop : BestiaryLairRules.HomeArrive);
             float factor = l.Body.Frame(now, dt, moving, distance);
-            float speed = breach ? BestiaryLairRules.BreachSpeed(distance, dt) : BestiaryBodyGaits.SpeedOf(l.Body.Kind) * BestiaryLairRules.MoveSpeedFactor(l.Burning);
+            float speed = breach ? BestiaryLairRules.BreachSpeed(distance, dt) : scattered ? BestiaryLairRules.ScatterSpeed
+                : BestiaryBodyGaits.SpeedOf(l.Body.Kind) * BestiaryLairRules.MoveSpeedFactor(l.Burning) * (1f + l.Body.ShedCount * BestiaryLairRules.LinkSpeedBonus);
             Vector3 velocity = moving && factor > 0f && distance > 1e-3f ? to / distance * (speed * factor) : Vector3.zero;
             try
             {
                 c.SetForceMoveVelocity(velocity);
-                Vector3 face = chase && !breach ? target.transform.position - pos : to;
+                Vector3 face = chase && !breach && !scattered ? target.transform.position - pos : to;
                 face.y = 0f;
                 if (face.sqrMagnitude > 0.01f && c.movementControl != null) c.movementControl.ForceTurnTo(face.normalized);
             }
@@ -342,6 +350,7 @@ namespace BossRush
         private void OnDown(Lair l, float now)
         {
             l.Down = true;
+            if (l.Act != null) l.Act.End();
             Defeated++;
             l.Member.LairTarget = null;
             CharacterMainControl c = l.Member.Character;
@@ -364,6 +373,7 @@ namespace BossRush
 
         private void Release(Lair l)
         {
+            if (l.Act != null) l.Act.End();
             if (l.Member != null)
             {
                 l.Member.LairTarget = null;

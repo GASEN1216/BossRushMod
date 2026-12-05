@@ -152,6 +152,8 @@ namespace BossRush
                 }
                 catch (Exception e) { WarnOnce("每秒处理", e); }
             }
+            try { TickScenes(hasPlayer, at, now); }
+            catch (Exception e) { WarnOnce("入镜", e); }
         }
 
         /// <summary>倒下或被销毁的成员出列：事件漏了的按最后见到的位置记尸体、让手下溃散；再退订。</summary>
@@ -667,8 +669,14 @@ namespace BossRush
             corpses.PositionAt(slot, out seenX, out seenY, out seenZ);
             if (!F3GameplayValidationRunner.BestiaryScavengeViewReady(m, new Vector3(seenX, seenY, seenZ))) return;
 #endif
+            GoScavenge(m, ai, slot, 0f, now);
+        }
+
+        /// <summary>认领这具尸体走过去，转 ScavengeSeconds 秒；travel 是远道来的另给的路上时间。</summary>
+        private bool GoScavenge(BestiaryMember m, AICharacterController ai, int slot, float travel, float now)
+        {
             int serial = corpses.SerialAt(slot);
-            if (!corpses.Claim(slot, serial)) return;
+            if (!corpses.Claim(slot, serial)) return false;
             m.CorpseSlot = slot;
             m.CorpseSerial = serial;
             m.LastCorpseSerial = serial;
@@ -676,7 +684,7 @@ namespace BossRush
             corpses.PositionAt(slot, out x, out y, out z);
             Vector3 corpse = new Vector3(x, y, z);
             m.Mode = BestiaryEcoMode.Scavenge;
-            m.ModeUntil = now + BestiaryEcologyRules.ScavengeSeconds;
+            m.ModeUntil = now + BestiaryEcologyRules.ScavengeSeconds + travel;
             ai.patrolPosition = corpse;
             ai.MoveToPos(corpse);
 #if BOSSRUSH_DEV
@@ -684,6 +692,7 @@ namespace BossRush
 #endif
             scavenges++;
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "习性：" + families[m.FamilyIndex].Id + " 去拾尸");
+            return true;
         }
 
         /// <summary>拾尸结束（到点或交上手）：退还认领、巡逻点回出生处。</summary>

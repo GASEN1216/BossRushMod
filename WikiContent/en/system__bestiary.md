@@ -9,6 +9,12 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - They appear around the edge of your view. Only so many are out at once; far-off ones you never fought wander away.
 - On the Sky Islands they only show up at a few fixed spots.
 
+### The Archaeologist
+
+- He lives in your base, greets you the first time you return, and hands you a Duckov Codex.
+- He has five errands for you, one at a time, and they tell the story behind the Bestiary.
+- Drop by for a chat now and then.
+
 ### Rare families
 
 - About **35%** per raid, at most one; it runs from you on sight, and always drops the region's rare material.
@@ -26,6 +32,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - Home **40%** of raids, **60%** after the Storm Surge, always in the Storm Zone; a **Lair Token** makes the lord on your next raid's map certain to be home.
 - It only appears when you get close to the lair, and goes back if you lead it too far.
 - **6,000–14,000** health, rising with the map's difficulty.
+- The Rust Slime splits when broken; the Stack Worm gets shorter and faster; the Floating Vat sinks into the ground and bursts up under you; the Thundercloud scatters and gathers again elsewhere.
 - Drops **2** lair cores and the region's lair blueprint: guaranteed on your first kill, **25%** each time until you record it, then 1 extra lair core instead.
 
 ### Mimics
@@ -41,6 +48,10 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - Each drops 1 **Raw Meat**; roast it at the workbench into **Roasted Meat** (restores 35 hunger).
 - **2%** of each kind are golden and also drop **Golden Fluff** (worth 8,000, sell only).
 - No banners for critters; they go in the critter row of the Bestiary tab.
+
+### They have lives too
+
+- Wolves chase ducks, drifters pick over bodies. Sit and watch when you see it; something usually gets left behind.
 
 ### What they carry
 
@@ -58,6 +69,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - Lair lords: 2 lair cores + lair blueprint (see above).
 - Slingshot Brats have an **8%** chance to also drop a **Slingshot** with 12 Wooden Arrows. It fires one shot at a time and loads Wooden Arrows; half the time a hit slows the target.
 - Headshot kills drop 1 extra (common and seasonal materials only). Anything split off, summoned or hatched drops nothing.
+- Every creature has a small chance to drop its own **Relic Egg**. Hatch it at your base for a little one of its kind. The prettier it is, the rarer the egg.
 - Creatures killed by other creatures still drop loot, so go pick it up; kill counts only include your own kills.
 
 ### Materials and gear

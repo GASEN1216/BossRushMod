@@ -82,7 +82,7 @@ namespace BossRush
                 string lineageKey = ResolveLineageKey(character);
                 if (string.IsNullOrEmpty(lineageKey)) return;
                 // fail-closed：不在血脉目录里的 Boss 不产蛋也不记遗魂
-                if (!PetNestLineageCatalog.IsKnownLineage(lineageKey)) return;
+                if (!PetNestLineageCatalog.IsBossLineage(lineageKey)) return;
 
                 CharacterMainControl captured = character;
                 ModBehaviour capturedOwner = owner;
@@ -314,6 +314,31 @@ namespace BossRush
             }
         }
 
+        /// <summary>百兽留蛋（PetNestBeasts）：盖好血脉丢在脚边。遗种巢没开或造不出来返回 false。</summary>
+        internal static bool TryDropEgg(ModBehaviour owner, string lineageKey, Vector3 position)
+        {
+            if (!IsEnabled(owner) || !PetNestLineageCatalog.IsKnownLineage(lineageKey)) return false;
+            return DropEggToWorld(lineageKey, position);
+        }
+
+        private static bool DropEggToWorld(string lineageKey, Vector3 position)
+        {
+            Item egg = TryCreateStampedEgg(lineageKey);
+            if (egg == null) return false;
+            try
+            {
+                egg.Drop(position, true, UnityEngine.Random.insideUnitSphere.normalized, UnityEngine.Random.Range(30f, 60f));
+                ModBehaviour.DevLog("[PetNest] 掉落遗种蛋（世界掉落），血脉=" + lineageKey);
+                return true;
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[PetNest] 遗种蛋世界掉落失败: " + e.Message);
+                DestroyEggQuietly(egg);
+                return false;
+            }
+        }
+
         private static void DestroyEggQuietly(Item egg)
         {
             if (egg == null) return;
@@ -401,19 +426,7 @@ namespace BossRush
             if (!_pendingLootboxDrops.TryGetValue(boss, out lineageKey)) return;
             _pendingLootboxDrops.Remove(boss);
 
-            Item egg = TryCreateStampedEgg(lineageKey);
-            if (egg == null) return;
-            try
-            {
-                Vector3 dir = UnityEngine.Random.insideUnitSphere.normalized;
-                egg.Drop(position, true, dir, UnityEngine.Random.Range(30f, 60f));
-                ModBehaviour.DevLog("[PetNest] 掉落遗种蛋（世界掉落），血脉=" + lineageKey);
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[PetNest] 遗种蛋世界掉落失败: " + e.Message);
-                DestroyEggQuietly(egg);
-            }
+            DropEggToWorld(lineageKey, position);
         }
 
         /// <summary>

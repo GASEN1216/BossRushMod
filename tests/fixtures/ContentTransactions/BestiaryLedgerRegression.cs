@@ -135,6 +135,7 @@ namespace BossRush
         internal static BestiaryCatalogData Catalog { get { return null; } }
     }
     internal sealed class BestiaryMember { internal string FamilyId; internal bool Storm; }
+    internal static class BestiaryEcology { internal static bool IsBrood(BestiaryMember member) { return false; } }
     internal static class BestiaryMapChampion { internal static string KillIdOf(CharacterMainControl character) { return null; } }
     internal static class PetNestCompanionAgent { internal static bool IsCompanionHealth(Health health) { return false; } }
     internal static class BestiaryHitFeel { internal static void PlayUi() { } }

@@ -115,7 +115,8 @@ namespace BossRush
         {
             m.Team = m.Character.Team;
             if (IsUnhatchedEgg(m)) return;
-            BestiaryAbility a = abilityOf[m.FamilyIndex];
+            // 巢穴主裂出来的小块只会扑咬，不会它的招。
+            BestiaryAbility a = m.Mech != null && m.Mech.Generation > 0 ? null : abilityOf[m.FamilyIndex];
             m.Ability = a;
             if (a == null) return;
             m.AbilityReadyAt = now + BestiaryAbilityRules.FirstReadySeconds;
@@ -205,7 +206,9 @@ namespace BossRush
             {
                 HasTarget = target != null,
                 Engaged = engaged,
-                TargetDistance2 = target != null ? HorizontalD2(pos, target.transform.position) : float.MaxValue,
+                // 巢穴主贴到脸上也照样出招：隔开一段才放的规矩只管普通家族，不然贴着它打就不还手。
+                TargetDistance2 = target == null ? float.MaxValue : Mathf.Max(HorizontalD2(pos, target.transform.position),
+                    m.LairRadius > 0f ? BestiaryAbilityRules.MinCastRange * BestiaryAbilityRules.MinCastRange : 0f),
                 Fleeing = m.Mode == BestiaryEcoMode.Flee,
                 Night = AtNight,
                 Crowd = a.Trigger == BestiaryAbilityTrigger.Crowd ? CountCrowd(m, pos) : 0,
@@ -360,25 +363,29 @@ namespace BossRush
         private bool CastStrike(BestiaryMember m, BestiaryAbility a, CharacterMainControl target, Vector3 pos, Vector3 tp, float now)
         {
             Vector3 center;
-            if (a.Id == BestiaryLairRules.MudBreachAbility && m.LairRadius > 0f && m.Body is BestiaryBody)
-            {
-                if (!BestiaryLairs.CanTarget(m, target, false)
-                    || !SpawnPositionHelper.TryResolveReachableFrom(tp, pos, 0.5f, 0f, out center)
-                    || HorizontalD2(center, m.LairCenter) > m.LairRadius * m.LairRadius) return false;
-                return StartStrike(m, a, center, a.Warn, now, false, target, true);
-            }
+            if (a.Id == BestiaryLairRules.MudBreachAbility && m.LairRadius > 0f && m.Body is BestiaryBody) return Surge(m, a, target, pos, tp, now);
             if (a.Center == BestiaryStrikeCenter.Target) center = tp;
             else if (a.Center == BestiaryStrikeCenter.Self) center = pos;
             else center = pos + FlatDirection(pos, tp, m.Character) * (a.Radius * 0.9f);
             abilitySalt++;
             int made = 0;
+            CharacterMainControl link = target;
+            bool chain = a.Id == BestiaryLairRules.ChainLightningAbility;
             for (int k = 0; k < a.Count; k++)
             {
                 float dx, dz;
                 BestiaryAbilityRules.StaggerOffset(seed, abilitySalt, k, out dx, out dz);
                 float warn = a.Warn + k * BestiaryAbilityRules.StaggerSeconds;
+                // 连锁闪电：第一下劈盯着的人，之后一个接一个跳到附近别的敌人身上；没人可跳了就在原地乱劈。
+                CharacterMainControl next = chain && k > 0 && link != null ? NextInChain(m, target, link) : null;
+                if (chain && k > 0) link = next;
+                if (next != null)
+                {
+                    center = next.transform.position;
+                    dx = dz = 0f;
+                }
                 // 引雷桩（PC1）：落雷这一道落在桩 8 米内就改劈桩（BestiaryWards.BoltPoint；不是落雷或没有桩时原样返回）。
-                if (StartStrike(m, a, BestiaryWards.BoltPoint(a, new Vector3(center.x + dx, center.y, center.z + dz), warn), warn, now, false, target)) made++;
+                if (StartStrike(m, a, BestiaryWards.BoltPoint(a, new Vector3(center.x + dx, center.y, center.z + dz), warn), warn, now, false, next != null ? next : target)) made++;
             }
             if (made == 0) return false;
             if (a.Root) ApplyBoost(m, -BestiaryAbilityRules.RootSlow, 0f, now + a.Warn);
@@ -411,6 +418,13 @@ namespace BossRush
         private bool CastLob(BestiaryMember m, BestiaryAbility a, CharacterMainControl target, Vector3 pos, Vector3 tp, float now)
         {
             BestiaryBody body = m.Body as BestiaryBody;
+            // 培养舱：隔一阵不喷了，沉进地里从脚底下冒出来。
+            if (a.Id == BestiaryLairRules.VatSprayAbility && body != null && m.LairRadius > 0f && now >= m.SurgeReadyAt
+                && Surge(m, BestiaryMechanicJudge.VatSurge, target, pos, tp, now))
+            {
+                m.SurgeReadyAt = now + BestiaryLairRules.SurgeEvery;
+                return true;
+            }
             Vector3 from = pos + Vector3.up * 1.3f;
             bool throwsStone = a.Id == BestiaryLairRules.PumiceTossAbility;
             if (throwsStone && (body == null || !body.TryPumiceOrigin(out from))) return false;

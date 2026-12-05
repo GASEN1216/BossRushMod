@@ -241,11 +241,13 @@ namespace BossRush
             // 全自动独立家族展示期间（DevHoldNatural）巢穴补刷与普通刷怪让位；补手下、代刷、事件与拟态照常（各自一次性、由各自阶段验）。
             bool hold = DevHolding();
             if (hold) lair = -1;
+            ecology.ScenesHeld = hold;
 #endif
             if (lair >= 0) { TrySpawnLair(lair, player, playerScene); return; }
             if (ContinueBrood(player, playerScene, now)) return;
             if (ContinueEvents(player, playerScene, now)) return;
             if (ContinueMimic(player, playerScene, now)) return;
+            if (ContinueScene(player, playerScene, now)) return;
             lastBlock = BestiaryRules.CanSpawn(Biome, aliveCap, census, now - openedAt,
                 BestiaryEventRules.SinceLastSpawn(now - lastSpawnAt, redMoon), frozen, redMoon ? BestiaryRules.DefaultSpawnDensity : density);
 #if BOSSRUSH_DEV
@@ -546,7 +548,7 @@ namespace BossRush
             if (!TryFollowerPoint(leaderAt, at, out position))
             {
                 lastBlock = BestiarySpawnBlock.NoPoint;
-                return true;
+                return !ecology.BroodPending; // 贴脸打时手下补不出来：先让裂开的小块出来
             }
             packLeft--;
             lastSpawnAt = now;
@@ -750,7 +752,8 @@ namespace BossRush
             pendingSource = BestiaryPointSource.None;
             CharacterRandomPreset clone = null;
             CharacterMainControl created = null;
-            bool retained = false, reserved = false;
+            // 巢穴主裂出来的小块不是巢穴主：不归巢穴登记，走官方 AI，身体照装。
+            bool retained = false, reserved = false, boss = family.Slot == BestiarySlot.Lair && brood.Kind == BestiaryBroodKind.None;
             try
             {
                 lastBlock = SpawnBlockNow();
@@ -766,7 +769,7 @@ namespace BossRush
                 clone.setActiveByPlayerDistance = false;
                 clone.dropBoxOnDead = false;
                 BestiaryActors.Tune(clone, family, storm);
-                if (family.Slot == BestiarySlot.Lair) lairs.TuneBoss(clone);
+                if (boss) lairs.TuneBoss(clone);
                 StormSurgeVariants.TuneClone(clone, family, storm, Biome.Tier);
                 TuneMechanics(clone, family, brood);
                 // 3. 官方创建：传点的子场景，角色归到那个子场景下。
@@ -784,8 +787,8 @@ namespace BossRush
                 if (member == null) return;
                 StormSurgeVariants.OnCreated(created, member, family, source, storm, leader == null, brood.Kind != BestiaryBroodKind.None, Seed, spawned);
                 // 巢穴主：停官方 AI、装自制身体；缺资源硬失败，这只不刷（finally 里销毁）。
-                if (family.Slot == BestiarySlot.Lair && !lairs.OnBossCreated(member, created.transform.position)) return;
-                if (family.Slot != BestiarySlot.Lair && !OnEventCreated(member, family, brood)) return;
+                if (boss && !lairs.OnBossCreated(member, created.transform.position)) return;
+                if (!boss && !OnEventCreated(member, family, brood)) return;
                 if (stillRequested != null && !stillRequested()) return;
                 member.Preset = clone;
                 clone = null;
@@ -830,7 +833,7 @@ namespace BossRush
             {
                 if (!retained)
                 {
-                    if (family.Slot == BestiarySlot.Lair) lairs.SpawnFailed();
+                    if (boss) lairs.SpawnFailed();
                     if (created != null) { created.gameObject.SetActive(false); UnityEngine.Object.Destroy(created.gameObject); }
                 }
                 if (clone != null) UnityEngine.Object.Destroy(clone, created != null ? 0.1f : 0f);

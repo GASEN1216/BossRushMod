@@ -12,7 +12,9 @@ namespace HordeScheduling
         private sealed class Lairs { internal int Due(object player, int scene) { return -1; } }
         internal struct BestiaryBroodRequest { internal int Family; internal float Until; internal object Parent; }
 
+        private sealed class Ecology { internal bool ScenesHeld; }
         private readonly Lairs lairs = new Lairs();
+        private readonly Ecology ecology = new Ecology();
         private readonly List<int> families = new List<int> { 0 };
         private readonly List<int> hordeMembers = new List<int>();
         private readonly BestiaryBroodRequest[] broodQueue = new BestiaryBroodRequest[3];
@@ -26,6 +28,7 @@ namespace HordeScheduling
         private void TickEvents(CharacterMainControl player, int scene, float now) { }
         private bool ContinuePack(CharacterMainControl player, float now) { return false; }
         private void TrySpawnLair(int site, CharacterMainControl player, int scene) { }
+        private bool ContinueScene(CharacterMainControl player, int scene, float now) { return false; }
         private bool ContinueMimic(CharacterMainControl player, int scene, float now) { return false; }
         private bool ContinueBrood(CharacterMainControl player, int scene, float now)
         {

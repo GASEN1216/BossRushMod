@@ -54,8 +54,19 @@ namespace BossRush
                 page.Cards.Add(BuildLineageCard(lineage, stats, openLineage));
             }
 
+            // 百兽有八十多种，孵过的才上页，不拿一墙问号占地方。
+            int beasts = 0;
+            foreach (PetNestLineageStats stats in museum.lineages)
+            {
+                PetNestLineageInfo beast;
+                if (stats == null || !stats.unlocked || !PetNestLineageCatalog.TryGet(stats.lineageKey, out beast) || !beast.IsBeast) continue;
+                beasts++;
+                page.Cards.Add(BuildLineageCard(beast, stats, openLineage));
+            }
+
             page.Body = L10n.T("孵过 ", "Hatched ") + unlocked + " / " + lineages.Count
-                + L10n.T(" · 遇到过 ", " · Met ") + seen;
+                + L10n.T(" · 遇到过 ", " · Met ") + seen
+                + (beasts > 0 ? L10n.T(" · 百兽 ", " · Beasts ") + beasts : string.Empty);
             string milestone = DescribeCapacityMilestone();
             if (milestone != null) page.Body += " · " + milestone;
 

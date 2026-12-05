@@ -33,6 +33,7 @@ namespace BossRush
             Vector3 at = character.transform.position;
             Inventory inventory = character.dropBoxOnDead && character.CharacterItem != null ? character.CharacterItem.Inventory : null;
             Grant(context, at, family.Id, member, inventory);
+            PetNestBeasts.RollEgg(BestiaryRuntimeModule.Current.Host, family, at);
             // 角色手持的敌人版弹弓不会进箱，独立的概率奖励照常落地。
             if (BestiaryDropRules.DropsSlingshot(family.Id, UnityRoll()) && DropStack(BestiarySlingshot.TypeId, 1, at) > 0)
             {

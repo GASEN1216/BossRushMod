@@ -60,7 +60,7 @@ NPC：
 
 场景与地图：
 
-- [新地图制作全流程（文件夹）](guides/new-map/README.md)：调研问答 → three.js 原型与精修 → Blender（MCP）→ Unity 打包 → 游戏接入 → 验收发布 → 宣传片 → B 站投稿，附潮闸镇时间线与教训；**做新地图从这里开始**
+- [新地图制作全流程（文件夹）](guides/new-map/README.md)：调研问答 → three.js 原型与精修 → Blender（MCP）→ Unity 打包 → 游戏接入 → 验收发布 → 宣传片 → B 站投稿，附潮闸镇时间线与教训；**做新地图从这里开始**。three.js、Blender 场景建完先过[场景自审清单](guides/new-map/10_场景自审清单.md)
 - [官方能力复用与自定义地图接入规范](architecture/官方能力复用与自定义地图接入规范.md)：画白模前先对照官方能力，制作各阶段回查相应接入与验收项
 - [从零搭建自定义场景：Blender → Unity → Mod](guides/从零搭建自定义场景_Blender到Unity到Mod完整教程.md)：首次做场景从这里开始
 - [自建场景原型试用：石砌遗迹与石堡前哨](guides/石堡前哨独立场景试用.md)

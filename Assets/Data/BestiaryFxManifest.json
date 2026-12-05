@@ -2564,8 +2564,8 @@
       "style": "Dust"
     },
     "chief_whistle": {
-      "kind": "Command",
-      "style": "Gold"
+      "kind": "Strike",
+      "style": "Slam"
     },
     "hive_burst": {
       "kind": "Aura",
@@ -2704,7 +2704,7 @@
       "style": "Dust"
     },
     "signal_flare": {
-      "kind": "Flare",
+      "kind": "Strike",
       "style": "Flare"
     },
     "conch_toss": {

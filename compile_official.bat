@@ -1429,6 +1429,7 @@ echo(PetNest\PetNestCompanionRuntime.cs
 echo(PetNest\PetNestBackpack.cs
 echo(PetNest\PetNestBody.cs
 echo(PetNest\PetNestBond.cs
+echo(PetNest\PetNestBeasts.cs
 echo(PetNest\PetNestEmote.cs
 echo(PetNest\PetNestLife.cs
 echo(PetNest\PetNestDen.cs
@@ -1638,9 +1639,11 @@ echo(Bestiary\BestiaryActors.cs
 echo(Bestiary\BestiaryAppearance.cs
 echo(Bestiary\BestiaryNews.cs
 echo(Bestiary\BestiaryRaid.cs
+echo(Bestiary\BestiaryRaidScenes.cs
 echo(Bestiary\BestiaryEcology.cs
 echo(Bestiary\BestiaryEcologyAbilities.cs
 echo(Bestiary\BestiaryEcologyAbilityEffects.cs
+echo(Bestiary\BestiaryEcologyScenes.cs
 echo(Bestiary\Fx\BestiaryAbilityFx.cs
 echo(Bestiary\Fx\BestiaryFxEmitters.cs
 echo(Bestiary\Fx\BestiaryFxOneShots.cs
@@ -1660,6 +1663,7 @@ echo(Utilities\CharacterShellVisuals.cs
 echo(Bestiary\Lair\BestiaryMapPins.cs
 echo(Bestiary\Lair\BestiaryLairRules.cs
 echo(Bestiary\Lair\BestiaryLairs.cs
+echo(Bestiary\Lair\BestiaryLairAct.cs
 echo(Bestiary\Body\BestiaryBodyGaits.cs
 echo(Bestiary\Body\BestiaryBodyAssets.cs
 echo(Integration\BeastHollow\BestiaryExhibit.cs

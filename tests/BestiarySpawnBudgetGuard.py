@@ -453,6 +453,7 @@ def main():
         "module.RaidNow(out player, out current, out modScene) && TryPlayerScene(out playerScene) && SameScene(scene, playerScene);",
     ], "留场前核对本趟关卡、模式与当前子场景", errors)
     in_order(spawn, [
+        "boss = family.Slot == BestiarySlot.Lair && brood.Kind == BestiaryBroodKind.None;",
         "lastBlock = SpawnBlockNow();", "if (lastBlock != BestiarySpawnBlock.None || !TrySpawnPlayer(scene, out main)) return;",
         "inFlight++; reserved = true;",
         "clone = UnityEngine.Object.Instantiate(source);",
@@ -460,7 +461,7 @@ def main():
         "clone.setActiveByPlayerDistance = false;",
         "clone.dropBoxOnDead = false;",
         "BestiaryActors.Tune(clone, family, storm);",
-        "if (family.Slot == BestiarySlot.Lair) lairs.TuneBoss(clone);",
+        "if (boss) lairs.TuneBoss(clone);",
         "TuneMechanics(clone, family, brood);",
         "created = await clone.CreateCharacterAsync(position, facing, scene, null, false);",
         "if (created == null || created.Health == null || created.Health.IsDead || !TrySpawnPlayer(scene, out main) || (stillRequested != null && !stillRequested())) return;",
@@ -469,7 +470,7 @@ def main():
         "if ((created.transform.position - main.transform.position).sqrMagnitude < min * min) return;",
         "SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(created);",
         "BestiaryMember member = BestiaryActors.Adopt(created, family);",
-        "if (family.Slot == BestiarySlot.Lair && !lairs.OnBossCreated(member, created.transform.position)) return;",
+        "if (boss && !lairs.OnBossCreated(member, created.transform.position)) return;",
         "if (stillRequested != null && !stillRequested()) return;",
         "member.Preset = clone; clone = null;",
         "live.Add(new Live { Member = member, Family = familyIndex, Scene = scene, FarSince = -1f });",
@@ -478,7 +479,7 @@ def main():
         "if (brood.Kind != BestiaryBroodKind.None) ecology.MarkBrood(member, brood);",
         "ecology.OnSpawned(member, familyIndex, leader != null && leader.Alive ? leader : null);",
         "if (packSize > 0) { packLeader = member; packFamily = packIndex[familyIndex]; packLeft = packSize;",
-        "finally { if (!retained) { if (family.Slot == BestiarySlot.Lair) lairs.SpawnFailed(); "
+        "finally { if (!retained) { if (boss) lairs.SpawnFailed(); "
         "if (created != null) { created.gameObject.SetActive(false); UnityEngine.Object.Destroy(created.gameObject); } }",
         "if (clone != null) UnityEngine.Object.Destroy(clone, created != null ? 0.1f : 0f); if (reserved) inFlight--;",
         "if (completed != null) { try { completed(retained); }",
@@ -600,8 +601,8 @@ def main():
          "if (ContinuePack(player, now)) return;",
          "事件先记账，空场兽潮优先于手下、巢穴、代刷和斥候使用一个可用名额"),
         ("if (ContinueBrood(player, playerScene, now)) return; if (ContinueEvents(player, playerScene, now)) return; "
-         "if (ContinueMimic(player, playerScene, now)) return; lastBlock = BestiaryRules.CanSpawn(",
-         "ContinueEvents 在代刷之后、ContinueMimic 在事件之后，都在普通刷怪之前（一秒最多一只）"),
+         "if (ContinueMimic(player, playerScene, now)) return; if (ContinueScene(player, playerScene, now)) return; lastBlock = BestiaryRules.CanSpawn(",
+         "ContinueEvents 在代刷之后、ContinueMimic 在事件之后、追猎补角色最后，都在普通刷怪之前（一秒最多一只）"),
     ):
         if needle not in raid_tick:
             errors.append("BestiaryRaid.Tick：" + label)
@@ -614,8 +615,8 @@ def main():
     if "int pick = RedMoonPick(BestiaryRules.PickFamily(families, pickWeights, spawnedByFamily, rareRolled, context, Seed, attempts));" not in try_spawn:
         errors.append("TrySpawn 挑出的家族经 RedMoonPick（赤月夜每两只换一只赤月夜家族），只换家族、不绕开挑选")
     in_order(spawn, [
-        "if (family.Slot == BestiarySlot.Lair && !lairs.OnBossCreated(member, created.transform.position)) return;",
-        "if (family.Slot != BestiarySlot.Lair && !OnEventCreated(member, family, brood)) return;",
+        "if (boss && !lairs.OnBossCreated(member, created.transform.position)) return;",
+        "if (!boss && !OnEventCreated(member, family, brood)) return;",
         "member.Preset = clone; clone = null;",
         "ecology.OnSpawned(",
         "OnEventSpawned(member, familyIndex, created, scene, leader, brood, tag);",
@@ -769,7 +770,7 @@ def main():
         "if (leader == null || !leader.Alive || now > packUntil) { EndPack(); return false; }",
         "lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);",
         "if (lastBlock != BestiarySpawnBlock.None) return true;",
-        "if (!TryFollowerPoint(leaderAt, at, out position)) { lastBlock = BestiarySpawnBlock.NoPoint; return true; }",
+        "if (!TryFollowerPoint(leaderAt, at, out position)) { lastBlock = BestiarySpawnBlock.NoPoint; return !ecology.BroodPending; }",
         "packLeft--;",
         "lastSpawnAt = now;",
         "Spawn(packFamily, PickSource(packFamily), position, packScene, Facing(at, position), leader, 0);",

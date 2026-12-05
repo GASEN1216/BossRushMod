@@ -17,6 +17,28 @@ internal static partial class Program
         LairCatalogRejects();
         BodyGaits();
         AttackPoses();
+        LairSignatures();
+    }
+
+    /// <summary>四只巢穴主的招牌动作：断节、散开、分裂两代。</summary>
+    private static void LairSignatures()
+    {
+        Check(BestiaryLairRules.LinksLost(1f, 4) == 0 && BestiaryLairRules.LinksLost(0.81f, 4) == 0, "长虫满血不断节");
+        Check(BestiaryLairRules.LinksLost(0.8f, 4) == 1 && BestiaryLairRules.LinksLost(0.5f, 4) == 2, "血量每掉两成断一节");
+        Check(BestiaryLairRules.LinksLost(0.2f, 4) == 4 && BestiaryLairRules.LinksLost(0f, 4) == 4, "最后一截归头");
+        int last = 0;
+        for (float r = 1f; r >= 0f; r -= 0.01f)
+        {
+            int lost = BestiaryLairRules.LinksLost(r, 4);
+            Check(lost >= last, "断了的节不会长回来");
+            last = lost;
+        }
+        Check(!BestiaryLairRules.ScattersAt(0.61f, 0) && BestiaryLairRules.ScattersAt(0.6f, 0), "雷云六成血第一次散开");
+        Check(!BestiaryLairRules.ScattersAt(0.4f, 1) && BestiaryLairRules.ScattersAt(0.25f, 1) && !BestiaryLairRules.ScattersAt(0.1f, 2), "两成五第二次，之后不再散");
+        Check(BestiaryLairRules.ScattersDue(0.1f) == 2 && !BestiaryLairRules.ScattersAt(0f, 0), "一口气打穿两道线只散一次，打死了不散");
+        Check(BestiaryMechanicJudge.SplitsAgain(BestiaryBroodKind.Split, 1) && !BestiaryMechanicJudge.SplitsAgain(BestiaryBroodKind.Split, 2)
+            && !BestiaryMechanicJudge.SplitsAgain(BestiaryBroodKind.Split, 0) && !BestiaryMechanicJudge.SplitsAgain(BestiaryBroodKind.Summon, 1), "锈泥团裂两代到头，别的家族只裂一代");
+        Check(BestiaryLairRules.PieceHealth(1) > BestiaryLairRules.PieceHealth(2) && BestiaryLairRules.PieceHealth(2) > 0f, "第二代更脆");
     }
 
     private static void LairConstants()

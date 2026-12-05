@@ -205,7 +205,8 @@ def check_hard_fail():
             or not 0 <= fade.find("Tint(wash, washColor, washAlpha)") < fade.find("Retire(seconds)")
             or not 0 <= fade.find("Tint(edge, edgeColor, edgeAlpha)") < fade.find("Retire(seconds)")):
         err("重击墨迹在同帧退场前必须写入墨面和边缘透明度")
-    if not re.search(r"BestiarySlot\.Lair\s*&&\s*!lairs\.OnBossCreated\([^;]*\)\)\s*return;", raid):
+    if "boss = family.Slot == BestiarySlot.Lair && brood.Kind == BestiaryBroodKind.None;" not in raid \
+            or not re.search(r"if\s*\(boss\s*&&\s*!lairs\.OnBossCreated\([^;]*\)\)\s*return;", raid):
         err("BestiaryRaid.Spawn 要在 lairs.OnBossCreated 失败时 return（finally 销毁这只）")
     fin = block_after(raid, "finally")
     if fin is None or "lairs.SpawnFailed()" not in fin or "Destroy(created.gameObject)" not in fin:
@@ -258,7 +259,9 @@ def check_lair_specials():
     cancel = block_after(ability, "private void CancelCast(") or ""
     drive = block_after(lairs, "private void Drive(") or ""
     breach = block_after(body, "internal bool EndBreach(") or ""
-    if ("SpawnPositionHelper.TryResolveReachableFrom(tp, pos, 0.5f, 0f, out center)" not in strike
+    surge = block_after(read(DIR / "BestiaryEcologyAbilityEffects.cs"), "private bool Surge(") or ""
+    if ("return Surge(m, a, target, pos, tp, now);" not in strike
+            or "SpawnPositionHelper.TryResolveReachableFrom(tp, pos, 0.5f, 0f, out center)" not in surge
             or "body.BeginBreach(center)" not in start or "body.EndBreach(false)" not in cancel
             or "BestiaryLairRules.BreachArrived(" not in breach or "l.Body.BreachGoal" not in drive
             or not 0 <= resolve.find("!body.EndBreach(true)") < resolve.find("HitArea(")):

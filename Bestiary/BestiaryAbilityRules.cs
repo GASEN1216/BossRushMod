@@ -247,9 +247,10 @@ namespace BossRush
                     Element = BestiaryAbilityElement.Electric, Buff = BestiaryAbilityBuff.Electric, BuffChance = 0.12f },
                 new BestiaryAbility { Id = "box_ambush", NameCN = "箱底偷袭", NameEN = "Under the Box", Kind = BestiaryAbilityKind.Ambush,
                     Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Dust, Range = 5f },
-                new BestiaryAbility { Id = "chief_whistle", NameCN = "点名开工", NameEN = "Roll Call", Kind = BestiaryAbilityKind.Command,
-                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Gold, Range = 20f, Cooldown = 16f, Radius = 25f,
-                    Speed = 0.35f, Power = 0.3f, BoostSeconds = 4f },
+                // 卸货：喊一声，一箱货砸在你头顶（2026-12-04，原先和雏鸭领班一样只会吹哨）。
+                new BestiaryAbility { Id = "chief_whistle", NameCN = "当头卸货", NameEN = "Drop Shipment", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Slam, Range = 18f, Cooldown = 9f, Warn = 1.3f,
+                    Radius = 3f, Damage = 0.1f, Slow = 0.35f, SlowSeconds = 2f },
 
                 // ---- 农场镇（档位 3）----
                 new BestiaryAbility { Id = "hive_burst", NameCN = "蜂箱炸窝", NameEN = "Hive Burst", Kind = BestiaryAbilityKind.Aura,
@@ -347,8 +348,9 @@ namespace BossRush
                     Cooldown = 9f, Warn = 0.9f, Radius = 3.4f, Damage = 0.12f, Slow = 0.35f, SlowSeconds = 2f, Root = true },
 
                 // ---- 末班编组站（Mod 图，档位 2）----
+                // 扳手：一下砸得迈不开腿，但只有一小会儿（弹弓打腿是轻轻地、久久地拖着）。
                 new BestiaryAbility { Id = "wrench_knee", NameCN = "扳手砸腿", NameEN = "Wrench to the Knee", Kind = BestiaryAbilityKind.OnHit,
-                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Slam, Cooldown = 1.5f, Slow = 0.35f, SlowSeconds = 2.5f },
+                    Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Slam, Cooldown = 4f, Slow = 0.55f, SlowSeconds = 0.9f },
                 // 举旗：叫来的同伴还一起加速冲过来（2026-12-02，和夜班保安的手电区分开）。
                 new BestiaryAbility { Id = "flag_signal", NameCN = "举旗报位", NameEN = "Flag Signal", Kind = BestiaryAbilityKind.Alarm,
                     Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Flare, Range = 16f, Cooldown = 20f, Speed = 0.3f,
@@ -362,12 +364,15 @@ namespace BossRush
                 new BestiaryAbility { Id = "bottle_toss", NameCN = "扔酒瓶", NameEN = "Bottle Toss", Kind = BestiaryAbilityKind.Lob,
                     Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Glass, Then = BestiaryLobThen.Strike, Range = 14f, Cooldown = 5f,
                     Velocity = 12f, Radius = 1.6f, Damage = 0.05f, Buff = BestiaryAbilityBuff.Bleed, BuffChance = 0.2f },
+                // 道钉：踩上去扎脚流血，不减速（冻伤拾荒者的冰才是走不动）。
                 new BestiaryAbility { Id = "spike_scatter", NameCN = "撒道钉", NameEN = "Spike Scatter", Kind = BestiaryAbilityKind.Field,
                     Trigger = BestiaryAbilityTrigger.Hurt, Style = BestiaryFxStyle.Dust, Center = BestiaryStrikeCenter.Self, Cooldown = 8f,
-                    Radius = 2.4f, Duration = 6f, Tick = 0.25f, Slow = 0.45f, SlowSeconds = 0.6f },
-                new BestiaryAbility { Id = "signal_flare", NameCN = "信号弹", NameEN = "Signal Flare", Kind = BestiaryAbilityKind.Flare,
-                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Flare, Range = 30f, Cooldown = 25f, Velocity = 12f,
-                    Radius = 3f, Duration = 8f },
+                    Radius = 2.4f, Duration = 6f, Tick = 0.6f, Damage = 0.015f, Buff = BestiaryAbilityBuff.Bleed, BuffChance = 0.2f },
+                // 信号弹连着打三发，落地就烧（2026-12-04，原先和狙击组长的照明弹一模一样）。
+                new BestiaryAbility { Id = "signal_flare", NameCN = "信号弹连射", NameEN = "Flare Volley", Kind = BestiaryAbilityKind.Strike,
+                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Flare, Range = 22f, Cooldown = 12f, Warn = 1.1f,
+                    Radius = 2.2f, Count = 3, Damage = 0.06f, Element = BestiaryAbilityElement.Fire, Buff = BestiaryAbilityBuff.Burn,
+                    BuffChance = 0.25f },
 
                 // ---- 潮闸镇（Mod 图，档位 3）----
                 new BestiaryAbility { Id = "conch_toss", NameCN = "甩海螺", NameEN = "Conch Toss", Kind = BestiaryAbilityKind.Lob,
@@ -386,9 +391,11 @@ namespace BossRush
                 new BestiaryAbility { Id = "fishlamp_aura", NameCN = "渔灯", NameEN = "Fishing Lamp", Kind = BestiaryAbilityKind.Aura,
                     Trigger = BestiaryAbilityTrigger.Passive, Style = BestiaryFxStyle.Gold, Radius = 4.5f, Tick = 1.5f, Pull = 1.2f,
                     PullSeconds = 0.2f },
-                new BestiaryAbility { Id = "drown_pool", NameCN = "一滩积水", NameEN = "Drowning Pool", Kind = BestiaryAbilityKind.Field,
+                // 臭水：站进去会中毒，不减速（和结冰、道钉分开）。
+                new BestiaryAbility { Id = "drown_pool", NameCN = "一滩臭水", NameEN = "Foul Pool", Kind = BestiaryAbilityKind.Field,
                     Trigger = BestiaryAbilityTrigger.Hurt, Style = BestiaryFxStyle.Water, Center = BestiaryStrikeCenter.Self, Cooldown = 12f,
-                    Radius = 2.8f, Duration = 7f, Tick = 0.25f, Slow = 0.4f, SlowSeconds = 0.6f },
+                    Radius = 2.8f, Duration = 7f, Tick = 0.7f, Damage = 0.012f, Element = BestiaryAbilityElement.Poison,
+                    Buff = BestiaryAbilityBuff.Poison, BuffChance = 0.2f },
                 // 潜水：潜下去 3 秒不见人，再从远处冒出来（2026-12-02，原先和极光鸭的闪走一模一样）。
                 new BestiaryAbility { Id = "pearl_dive", NameCN = "潜水", NameEN = "Pearl Dive", Kind = BestiaryAbilityKind.Blink,
                     Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Water, Blink = BestiaryBlinkMode.Away, Range = 10f,
@@ -405,9 +412,10 @@ namespace BossRush
                 new BestiaryAbility { Id = "stardust_fall", NameCN = "星屑撒落", NameEN = "Stardust Fall", Kind = BestiaryAbilityKind.Field,
                     Trigger = BestiaryAbilityTrigger.Near, Style = BestiaryFxStyle.Gold, Center = BestiaryStrikeCenter.Target, Range = 12f,
                     Cooldown = 9f, Warn = 0.9f, Radius = 2.6f, Duration = 4f, Tick = 0.5f, Damage = 0.02f, Slow = 0.25f, SlowSeconds = 0.6f },
-                new BestiaryAbility { Id = "fog_blink", NameCN = "雾里一闪", NameEN = "Fog Step", Kind = BestiaryAbilityKind.Blink,
-                    Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Wind, Blink = BestiaryBlinkMode.Away, Range = 10f,
-                    Cooldown = 7f, Radius = 10f },
+                // 雾里走：挨一下就散进雾里，再从打它的人身后走出来（2026-12-04，原先和极光鸭一样见人就闪开）。
+                new BestiaryAbility { Id = "fog_blink", NameCN = "雾里走", NameEN = "Walk the Fog", Kind = BestiaryAbilityKind.Blink,
+                    Trigger = BestiaryAbilityTrigger.Hurt, Style = BestiaryFxStyle.Wind, Blink = BestiaryBlinkMode.Behind, Range = 14f,
+                    Cooldown = 7f, Radius = 3f, Vanish = 0.9f },
                 new BestiaryAbility { Id = "dove_alarm", NameCN = "放鸽报信", NameEN = "Dove Alarm", Kind = BestiaryAbilityKind.Alarm,
                     Trigger = BestiaryAbilityTrigger.Spotted, Style = BestiaryFxStyle.Wind, Range = 18f, Cooldown = 20f },
 
@@ -807,7 +815,7 @@ namespace BossRush
                     if (a.Trigger != BestiaryAbilityTrigger.Spotted && a.Trigger != BestiaryAbilityTrigger.Near && a.Trigger != BestiaryAbilityTrigger.Hurt)
                         return "闪现只在 spotted / near / hurt 触发: " + id;
                     if (!(a.Radius > 0f) || !(a.Cooldown > 0f) || hits) return "闪现要有距离与冷却、不带伤害: " + id;
-                    if (a.Blink == BestiaryBlinkMode.Behind && (a.Trigger != BestiaryAbilityTrigger.Near || a.Radius > MinCastRange)) return "绕背要 near 触发、落在目标身边: " + id;
+                    if (a.Blink == BestiaryBlinkMode.Behind && (a.Trigger == BestiaryAbilityTrigger.Spotted || a.Radius > MinCastRange)) return "绕背只在 near / hurt 触发、落在目标身边: " + id;
                     break;
                 case BestiaryAbilityKind.Alarm:
                     if (a.Trigger != BestiaryAbilityTrigger.Spotted || !(a.Cooldown > 0f) || !(a.Range > 0f) || a.Damage > 0f || a.Buff != BestiaryAbilityBuff.None)

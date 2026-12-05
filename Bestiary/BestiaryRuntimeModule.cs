@@ -42,6 +42,7 @@ namespace BossRush
         /// <summary>12 种消耗品用掉以后的效果（PC1，Bestiary/Consumables/）：只存这一趟的内存，出图、换关卡、主角倒下、销毁时整份撤掉。</summary>
         private readonly BestiaryConsumableRuntime consumables = new BestiaryConsumableRuntime();
         private ModBehaviour owner;
+        internal ModBehaviour Host { get { return owner; } }
         private BestiaryRaid raid;
         private LevelManager rejectedLevel;
         private float tickTimer;

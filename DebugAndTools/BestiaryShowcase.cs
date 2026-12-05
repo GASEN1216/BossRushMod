@@ -50,20 +50,10 @@ namespace BossRush
             internal Vector3 Facing;
         }
 
-        private sealed class Shown
-        {
-            internal string FamilyId;
-            internal BestiaryFamily Family;
-            internal CharacterMainControl Character;
-            internal BestiaryBody Body;
-            /// <summary>原地动态出过错就停在当前姿势（身体留着，收起时照常撤）。</summary>
-            internal bool Still;
-        }
-
         private static BestiaryShowcase current;
 
         private readonly List<Slot> slots = new List<Slot>();
-        private readonly List<Shown> shown = new List<Shown>();
+        private readonly List<BestiaryExhibit> shown = new List<BestiaryExhibit>();
         private readonly List<string> failures = new List<string>();
         private int scene, next;
         private bool closed, parade;
@@ -351,10 +341,10 @@ namespace BossRush
         private void RemoveNewest()
         {
             if (shown.Count == 0) return;
-            Shown s = shown[shown.Count - 1];
+            BestiaryExhibit s = shown[shown.Count - 1];
             shown.RemoveAt(shown.Count - 1);
             try { if (s.Body != null) s.Body.Dispose(); }
-            catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "PARADE 撤身体失败 " + s.FamilyId + "：" + e.Message); }
+            catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "PARADE 撤身体失败 " + s.Family.Id + "：" + e.Message); }
             if (s.Character != null) { s.Character.gameObject.SetActive(false); Destroy(s.Character.gameObject); }
         }
 
@@ -382,57 +372,20 @@ namespace BossRush
         private async Cysharp.Threading.Tasks.UniTask<string> Make(Slot slot)
         {
             BestiaryFamily family = slot.Family;
-            CharacterRandomPreset source = null;
-            foreach (string name in family.Bases)
-            {
-                source = BestiaryData.OfficialPreset(name);
-                if (source != null) break;
-            }
-            if (source == null) return "no_base";
-            CharacterRandomPreset clone = Instantiate(source);
-            CharacterMainControl created = null;
-            bool kept = false;
-            try
-            {
-                clone.name = source.name + "(Clone) BossRush_BestiaryShowcase_" + family.Id;
-                clone.setActiveByPlayerDistance = false;
-                clone.dropBoxOnDead = false;
-                BestiaryActors.Tune(clone, family);
-                created = await clone.CreateCharacterAsync(slot.Position, slot.Facing, scene, null, false);
-                if (closed) return "closed";
-                if (created == null || created.Health == null) return "create_failed";
-                SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(created);
-                BestiaryMember member = BestiaryActors.Adopt(created, family);
-                if (member == null) return "adopt_failed";
-                EclipseBloomBoss.StopVanillaAI(created);
-                created.Health.SetInvincible(true);
-                var entry = new Shown { FamilyId = family.Id, Family = family, Character = created };
-                if (family.Body != BestiaryBodyKind.None)
-                {
-                    string reason;
-                    entry.Body = BestiaryBody.Attach(created, family, out reason);
-                    if (entry.Body == null) return "body: " + reason;
-                }
-                member.Preset = clone;
-                clone = null;
-                shown.Add(entry);
-                kept = true;
-                int props = BestiaryProps.DevAttached(created, family);
-                int official = BestiaryProps.DevOfficialUnderGear(created, family);
-                int wrongSlots = BestiaryProps.DevOutfitMismatches(created, family);
-                if (!BestiaryGuideJudges.PropsMatch(family.Props.Count, props, official, wrongSlots))
-                    failures.Add(family.Id + "(props=" + props + "/" + family.Props.Count + ",official=" + official + ",wrong_slots=" + wrongSlots + ")");
-                Debug.Log(BestiaryData.LogPrefix + "SHOWCASE family=" + family.Id + " biome=" + family.Biome + " base=" + source.name
-                    + " at=" + slot.Position.ToString("F1") + " appearance=" + (BestiaryAppearance.Has(family) ? (BestiaryAppearance.DevMatches(created.characterModel, family) ? "ok" : "mismatch") : "none")
-                    + " props=" + props + "/" + family.Props.Count
-                    + " officialUnderGear=" + official + " wrongSlots=" + wrongSlots);
-                return null;
-            }
-            finally
-            {
-                if (!kept && created != null) { created.gameObject.SetActive(false); Destroy(created.gameObject); }
-                if (clone != null) Destroy(clone, created != null ? 0.1f : 0f);
-            }
+            BestiaryExhibit entry = await BestiaryExhibit.Create(family, slot.Position, slot.Facing, scene, true, () => closed);
+            if (entry.Error != null) return entry.Error;
+            CharacterMainControl created = entry.Character;
+            shown.Add(entry);
+            int props = BestiaryProps.DevAttached(created, family);
+            int official = BestiaryProps.DevOfficialUnderGear(created, family);
+            int wrongSlots = BestiaryProps.DevOutfitMismatches(created, family);
+            if (!BestiaryGuideJudges.PropsMatch(family.Props.Count, props, official, wrongSlots))
+                failures.Add(family.Id + "(props=" + props + "/" + family.Props.Count + ",official=" + official + ",wrong_slots=" + wrongSlots + ")");
+            Debug.Log(BestiaryData.LogPrefix + "SHOWCASE family=" + family.Id + " biome=" + family.Biome + " preset=" + created.characterPreset.name
+                + " at=" + slot.Position.ToString("F1") + " appearance=" + (BestiaryAppearance.Has(family) ? (BestiaryAppearance.DevMatches(created.characterModel, family) ? "ok" : "mismatch") : "none")
+                + " props=" + props + "/" + family.Props.Count
+                + " officialUnderGear=" + official + " wrongSlots=" + wrongSlots);
+            return null;
         }
 
         /// <summary>
@@ -445,17 +398,7 @@ namespace BossRush
             if (closed) return;
             float now = Time.time, dt = Time.deltaTime;
             if (performQueue >= 0 || demos.Count > 0) FrameDemos(now);
-            for (int i = 0; i < shown.Count; i++)
-            {
-                BestiaryBody body = shown[i].Body;
-                if (body == null || shown[i].Still || !body.Alive || shown[i].Character == null) continue;
-                try { body.Frame(now, dt, false, 0f); }
-                catch (Exception e)
-                {
-                    shown[i].Still = true;
-                    Debug.LogWarning(BestiaryData.LogPrefix + "SHOWCASE 原地动态停了 " + shown[i].FamilyId + "：" + e.Message);
-                }
-            }
+            for (int i = 0; i < shown.Count; i++) shown[i].Frame(now, dt);
         }
 
         // ---------------- 陈列出招 ----------------
@@ -464,7 +407,7 @@ namespace BossRush
 
         private sealed class Demo
         {
-            internal Shown Who;
+            internal BestiaryExhibit Who;
             internal BestiaryAbility A;
             internal Vector3 From, To;
             internal float Start, End;
@@ -497,9 +440,9 @@ namespace BossRush
             if (!s.Done) return "还在摆（" + s.Attempted + "/" + s.Requested + "），摆完再出招";
             s.StopDemos();
             int total = 0;
-            foreach (Shown x in s.shown)
+            foreach (BestiaryExhibit x in s.shown)
             {
-                if (x.Character == null || DemoAbility(x.Family) == null) return "陈列成员或招式缺失：" + x.FamilyId;
+                if (x.Character == null || DemoAbility(x.Family) == null) return "陈列成员或招式缺失：" + x.Family.Id;
                 total++;
             }
             if (total == 0) return "陈列里没有可演示的家族招式";
@@ -512,7 +455,7 @@ namespace BossRush
                 s.performQueue = 0;
                 s.performNextAt = now;
             }
-            else foreach (Shown x in s.shown) s.TryBegin(x, now);
+            else foreach (BestiaryExhibit x in s.shown) s.TryBegin(x, now);
             Debug.Log(BestiaryData.LogPrefix + "SHOWCASE_PERFORM_START mode=" + (queue ? "queue" : "all") + " total=" + total + " placed=" + s.shown.Count);
             return null;
         }
@@ -528,7 +471,7 @@ namespace BossRush
             return "演了 " + Performed + "/" + PerformTotal + " 只（陈列 " + shown.Count + " 只），错误 " + PerformErrors;
         }
 
-        private bool TryBegin(Shown x, float now)
+        private bool TryBegin(BestiaryExhibit x, float now)
         {
             int first = demos.Count;
             try
@@ -537,7 +480,7 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                Debug.LogWarning(BestiaryData.LogPrefix + "SHOWCASE 起手出错 " + x.FamilyId + "：" + e.Message);
+                Debug.LogWarning(BestiaryData.LogPrefix + "SHOWCASE 起手出错 " + x.Family.Id + "：" + e.Message);
             }
             while (demos.Count > first)
             {
@@ -550,7 +493,7 @@ namespace BossRush
         }
 
         /// <summary>这一只起手：落点按招式的中心取（自己脚下 / 面前），抛物往面前扔；多段落招按正式的错开时间与偏移。</summary>
-        private bool Begin(Shown x, float now)
+        private bool Begin(BestiaryExhibit x, float now)
         {
             BestiaryAbility a = DemoAbility(x.Family);
             if (a == null || x.Character == null) return false;
@@ -596,7 +539,7 @@ namespace BossRush
             if (lob && x.Body != null && x.Body.Alive) x.Body.Strike(now);   // 抛物：出手那一下甩
             Performed++;
             PerformingName = x.Family.NameCN;
-            Debug.Log(BestiaryData.LogPrefix + "SHOWCASE_PERFORM family=" + x.FamilyId + " ability=" + a.Id + " kind=" + a.Kind
+            Debug.Log(BestiaryData.LogPrefix + "SHOWCASE_PERFORM family=" + x.Family.Id + " ability=" + a.Id + " kind=" + a.Kind
                 + " count=" + count + " body=" + (x.Body != null ? x.Body.Kind.ToString() : "none"));
             return true;
         }
@@ -676,7 +619,7 @@ namespace BossRush
                     PerformErrors++;
                     demos.Remove(d);
                     Cancel(d);
-                    Debug.LogWarning(BestiaryData.LogPrefix + "SHOWCASE 出招演示出错 " + d.Who.FamilyId + "：" + e.Message);
+                    Debug.LogWarning(BestiaryData.LogPrefix + "SHOWCASE 出招演示出错 " + d.Who.Family.Id + "：" + e.Message);
                 }
             }
             if (demos.Count > 0) return;
@@ -747,10 +690,10 @@ namespace BossRush
                 catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "SHOWCASE 恢复截图隐藏失败：" + e.Message); }
             }
             if (ReferenceEquals(current, this)) current = null;
-            foreach (Shown s in shown)
+            foreach (BestiaryExhibit s in shown)
             {
                 try { if (s.Body != null) s.Body.Dispose(); }
-                catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "SHOWCASE 撤身体失败 " + s.FamilyId + "：" + e.Message); }
+                catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "SHOWCASE 撤身体失败 " + s.Family.Id + "：" + e.Message); }
                 if (s.Character != null) { s.Character.gameObject.SetActive(false); Destroy(s.Character.gameObject); }
             }
             shown.Clear();

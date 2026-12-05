@@ -199,7 +199,7 @@ namespace BossRush
             if (character == null || !Team.IsEnemy(killer.Team, character.Team)) return;
             CharacterRandomPreset preset = character.characterPreset;
             PetNestLineageInfo boss = null;
-            bool isBoss = preset != null && PetNestLineageCatalog.TryGet(preset.nameKey, out boss) && boss != null;
+            bool isBoss = preset != null && PetNestLineageCatalog.TryGet(preset.nameKey, out boss) && boss != null && !boss.IsBeast;
             for (int i = 0; i < Living.Count; i++)
             {
                 PetNestLife life = Living[i];

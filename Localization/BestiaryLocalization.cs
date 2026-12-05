@@ -94,6 +94,7 @@ namespace BossRush
                     LocalizationHelper.InjectLocalization(Texts[i], L10n.T(Texts[i + 1], Texts[i + 2]));
                 // 物品 225 件的名字与说明（P3）：文本在 Integration/Bestiary/BestiaryItemCatalogText.cs，键 BossRush_Bestiary_<物品键> 与 _Desc。
                 BestiaryItems.InjectLocalization();
+                ArchaeologistRuntimeModule.InjectLocalization();
                 // 官方已存在的血条只在首次绑定时读取名字；重新请求只更新偏移。
                 var module = BestiaryRuntimeModule.Current;
                 if (module != null && module.Raid != null)

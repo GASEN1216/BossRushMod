@@ -105,7 +105,7 @@ namespace BossRush
             f = Family(d, "wh_leaky_sparky", "Warehouse", BestiarySlot.Weather, BestiaryWhen.Any, "scav", 4, "漏电工", "Leaky Sparky",
                 1.2f, 1.1f, 1f, 1f, 1f, 1f,
                 "EnemyPreset_Scav_Melee");
-            Piece(f, "Helmat", 1144); Piece(f, "FaceMask", 27); f.Weather = BestiaryWeather.Wet; f.Ability = "leak_arc"; f.Gait = "infantry";
+            Piece(f, "Helmat", 1144); Piece(f, "FaceMask", 27); f.Weather = BestiaryWeather.Wet; f.Ability = "leak_arc"; f.Gait = "infantry"; Affix(f, "death_field");
             f = Family(d, "wh_box_ambusher", "Warehouse", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "纸箱伏兵", "Cardboard Lurker",
                 1f, 0.9f, 1.3f, 1.1f, 1f, 0.85f,
                 "EnemyPreset_Scav_low");
@@ -114,7 +114,7 @@ namespace BossRush
                 2.4f, 1.15f, 1f, 1.1f, 1.05f, 1.1f,
                 "EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74");
             Piece(f, "Helmat", 42); Piece(f, "Armor", 33); Piece(f, "FaceMask", 0); f.Exp = 2f; Pack(f, "wh_tally_duck", 2, 3);
-            f.Ability = "chief_whistle"; f.Gait = "infantry"; Affix(f, "summon");
+            f.Ability = "chief_whistle"; f.Gait = "infantry"; Affix(f, "bone_crack");
 
             // ---- Farm ----
             f = Family(d, "fm_beekeeper", "Farm", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "养蜂鸭", "Beekeeper Duck",
@@ -247,23 +247,23 @@ namespace BossRush
             f = Family(d, "ls_switchman", "LastShift", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "扳道工", "Switchman",
                 1.5f, 1.25f, 1f, 0.95f, 1f, 1f,
                 "EnemyPreset_Scav_Melee");
-            Piece(f, "Helmat", 1312); Piece(f, "FaceMask", 0); f.Ability = "wrench_knee"; f.Gait = "infantry"; Affix(f, "bone_crack");
+            Piece(f, "Helmat", 1312); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Caller; f.Ability = "wrench_knee"; f.Gait = "infantry"; Affix(f, "bone_crack");
             f = Family(d, "ls_signalman", "LastShift", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "信号员", "Signalman",
                 1.3f, 1.15f, 1.05f, 1.25f, 1.05f, 0.95f,
                 "EnemyPreset_Scav");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Ability = "flag_signal"; f.Gait = "infantry";
+            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Skittish; f.Ability = "flag_signal"; f.Gait = "orbit";
             f = Family(d, "ls_boxcar_bear", "LastShift", BestiarySlot.Common, BestiaryWhen.Any, "wolf", 2, "车皮熊", "Boxcar Bear",
                 1.2f, 1f, 1f, 0.9f, 1f, 1f,
                 "EnemyPreset_Animal_Bear");
-            f.Ability = "boxcar_ambush"; f.Gait = "infantry"; Affix(f, "shell");
+            f.Traits = BestiaryTrait.Hunter; f.Prey.AddRange(new[] { "ls_rain_drifter", "ls_switchman", "ls_escort_runner" }); f.Ability = "boxcar_ambush"; f.Gait = "infantry"; Affix(f, "shell");
             f = Family(d, "ls_platform_haunt", "LastShift", BestiarySlot.Night, BestiaryWhen.Night, "scav", 4, "站台幽客", "Platform Haunt",
                 1.4f, 1.2f, 1.05f, 1.2f, 1f, 1f,
                 "EnemyPreset_Scav");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Ability = "lamp_out_blink"; f.Gait = "infantry";
+            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Ability = "lamp_out_blink"; f.Gait = "infantry"; Affix(f, "latch");
             f = Family(d, "ls_rain_drifter", "LastShift", BestiarySlot.Weather, BestiaryWhen.Any, "scav", 4, "避雨流浪汉", "Rain Drifter",
                 1.6f, 1.15f, 0.95f, 0.9f, 1f, 1f,
                 "EnemyPreset_Scav_Melee");
-            Piece(f, "Helmat", 59); Piece(f, "FaceMask", 0); f.Weather = BestiaryWeather.Wet; f.Ability = "bottle_toss"; f.Gait = "infantry";
+            Piece(f, "Helmat", 59); Piece(f, "FaceMask", 0); f.Weather = BestiaryWeather.Wet; f.Traits = BestiaryTrait.Skittish | BestiaryTrait.Scavenger; f.Ability = "bottle_toss"; f.Gait = "infantry"; Affix(f, "half_morph");
             f = Family(d, "ls_escort_runner", "LastShift", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "押运员", "Escort Runner",
                 1.2f, 0.7f, 1.4f, 1.3f, 1f, 0.9f,
                 "EnemyPreset_Scav_low");
@@ -277,23 +277,23 @@ namespace BossRush
             f = Family(d, "tg_shell_picker", "Tidegate", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "拾贝鸭", "Shell Picker",
                 1.5f, 1.2f, 1f, 1f, 1.05f, 0.95f,
                 "EnemyPreset_Scav");
-            Piece(f, "Helmat", 1636); Piece(f, "FaceMask", 0); f.Ability = "conch_toss"; f.Gait = "infantry"; Affix(f, "shell");
+            Piece(f, "Helmat", 1636); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Skittish | BestiaryTrait.Scavenger; f.Ability = "conch_toss"; f.Gait = "infantry"; Affix(f, "shell");
             f = Family(d, "tg_corpse_hooker", "Tidegate", BestiarySlot.Common, BestiaryWhen.Any, "scav", 3, "捞尸人", "Corpse Gaffer",
                 1.6f, 1.3f, 0.95f, 0.8f, 1f, 1f,
                 "EnemyPreset_Scav_Melee");
-            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 0); f.Ability = "drag_hook"; f.Gait = "blind_hearing";
+            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Scavenger; f.Ability = "drag_hook"; f.Gait = "blind_hearing";
             f = Family(d, "tg_tide_hound", "Tidegate", BestiarySlot.Common, BestiaryWhen.Any, "wolf", 3, "潮狗", "Tide Hound",
                 1.3f, 1.2f, 1.05f, 1f, 1f, 0.95f,
                 "EnemyPreset_Animal_Wolf");
-            f.Ability = "surf_pounce"; f.Gait = "infantry";
+            f.Traits = BestiaryTrait.Hunter; f.Prey.AddRange(new[] { "tg_shell_picker", "tg_corpse_hooker", "tg_pearl_diver" }); f.Ability = "surf_pounce"; f.Gait = "leap";
             f = Family(d, "tg_lamp_fisher", "Tidegate", BestiarySlot.Night, BestiaryWhen.Night, "scav", 4, "提灯渔夫", "Lamp Fisher",
                 1.5f, 1.15f, 0.95f, 1.2f, 1f, 1f,
                 "EnemyPreset_Scav");
-            Piece(f, "Helmat", 138); Piece(f, "FaceMask", 0); f.Ability = "fishlamp_aura"; f.Gait = "infantry";
+            Piece(f, "Helmat", 138); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Caller; f.Ability = "fishlamp_aura"; f.Gait = "tether";
             f = Family(d, "tg_drowned", "Tidegate", BestiarySlot.Weather, BestiaryWhen.Any, "wolf", 4, "溺尸", "Drowned",
                 1.8f, 1.25f, 0.85f, 0.8f, 1f, 1.05f,
                 "EnemyPreset_Zombie");
-            f.Weather = BestiaryWeather.Wet; f.Ability = "drown_pool"; f.Gait = "infantry";
+            f.Weather = BestiaryWeather.Wet; f.Ability = "drown_pool"; f.Gait = "infantry"; Affix(f, "latch");
             f = Family(d, "tg_pearl_diver", "Tidegate", BestiarySlot.Rare, BestiaryWhen.Any, "scav", 1, "采珠鸭", "Pearl Diver",
                 1.3f, 0.6f, 1.45f, 1.3f, 1f, 0.85f,
                 "EnemyPreset_Scav_low");
@@ -308,15 +308,15 @@ namespace BossRush
             f = Family(d, "si_mist_sparrows", "SkyIsland", BestiarySlot.Common, BestiaryWhen.Any, "wolf", 4, "岚雀群", "Mist Sparrows",
                 0.5f, 1f, 1.4f, 1.2f, 1f, 0.6f,
                 "EnemyPreset_Animal_Ghost");
-            f.Ability = "flock_dive"; f.Gait = "swarm"; f.Body = BestiaryBodyKind.Swarm;
+            f.Traits = BestiaryTrait.Skittish; f.Ability = "flock_dive"; f.Gait = "swarm"; f.Body = BestiaryBodyKind.Swarm;
             f = Family(d, "si_stardust_swarm", "SkyIsland", BestiarySlot.Night, BestiaryWhen.Night, "wolf", 4, "星屑萤群", "Stardust Swarm",
                 0.5f, 0.9f, 1.3f, 1.1f, 1f, 0.6f,
                 "EnemyPreset_Animal_Ghost");
-            f.Ability = "stardust_fall"; f.Gait = "swarm"; Affix(f, "latch"); f.Body = BestiaryBodyKind.Swarm;
-            f = Family(d, "si_fog_wanderer", "SkyIsland", BestiarySlot.Weather, BestiaryWhen.Any, "wolf", 4, "雾中旅人", "Fog Wanderer",
+            f.Traits = BestiaryTrait.Scavenger; f.Ability = "stardust_fall"; f.Gait = "swarm"; Affix(f, "latch"); f.Body = BestiaryBodyKind.Swarm;
+            f = Family(d, "si_fog_wanderer", "SkyIsland", BestiarySlot.Weather, BestiaryWhen.Any, "scav", 4, "雾中旅人", "Fog Wanderer",
                 1.8f, 1.3f, 1.05f, 0.9f, 1f, 1f,
                 "EnemyPreset_USEC_Ice");
-            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 741); Piece(f, "Backpack", 38); f.Weather = BestiaryWeather.Wet; f.Ability = "fog_blink"; f.Gait = "infantry";
+            Piece(f, "Helmat", 0); Piece(f, "FaceMask", 741); Piece(f, "Backpack", 38); f.Weather = BestiaryWeather.Wet; f.Traits = BestiaryTrait.Hunter; f.Prey.AddRange(new[] { "si_mist_sparrows", "si_dove_courier" }); f.Ability = "fog_blink"; f.Gait = "infantry";
             f = Family(d, "si_dove_courier", "SkyIsland", BestiarySlot.Rare, BestiaryWhen.Any, "wolf", 1, "白羽信鸽鸭", "Dove Courier",
                 1.5f, 0.6f, 1.5f, 1.3f, 1f, 0.85f,
                 "EnemyPreset_Scav_low");
@@ -326,7 +326,7 @@ namespace BossRush
             f = Family(d, "gz_lair_rustslime", "GroundZero", BestiarySlot.Lair, BestiaryWhen.Any, "wolf", 1, "锈泥团", "Rust Slime",
                 1f, 1.2f, 1f, 1.2f, 1f, 1.6f,
                 "EnemyPreset_Animal_Bear");
-            f.Ability = "rust_slam"; f.Body = BestiaryBodyKind.Bounce; Pack(f, "gz_grass_pup", 2, 3);
+            f.Ability = "rust_slam"; f.Body = BestiaryBodyKind.Bounce; Pack(f, "gz_grass_pup", 2, 3); Affix(f, "split");
             f = Family(d, "wh_lair_stackworm", "Warehouse", BestiarySlot.Lair, BestiaryWhen.Any, "lab", 1, "货堆长虫", "Stack Worm",
                 1f, 1.2f, 1f, 1.2f, 1f, 1.5f,
                 "EnemyPreset_Animal_Bear");

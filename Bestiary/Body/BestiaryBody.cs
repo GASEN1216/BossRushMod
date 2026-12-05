@@ -54,12 +54,18 @@ namespace BossRush
         private const float WindupLapse = 0.25f;
         private float phase, lift, flashUntil, flashFor, shakeUntil, shakeAmp, staggerUntil, staggerFor, surfacedAt, collapseStart, lastPuff;
         private Vector3 shakeDir;
-        private bool breaching, surfaceBreach, pumiceBorrowed;
+        private bool breaching, surfaceBreach, pumiceBorrowed, scattered;
+        /// <summary>悬浮的散开程度（0 聚着、1 散尽）；分节的每一节什么时候脱落的（0 = 还在身上）。</summary>
+        private float scatter;
+        private float[] shedAt;
         internal Vector3 BreachGoal { get; private set; }
         internal bool Breaching { get { return breaching; } }
         private Quaternion attackTilt = Quaternion.identity;
         /// <summary>整具身体的缩放（分裂出来的小只按幼体倍率缩，SetScale 设；弹跳的压扁乘在它上面）。</summary>
         private float rootScale = 1f;
+        /// <summary>当崽养时整体缩到多小（分节的尾段挂在场景根下，要自己乘）；场上的一律 1。</summary>
+        private float cubScale = 1f;
+        private bool cub;
 
         /// <summary>读数（F3 与全自动验收读回）。</summary>
         internal int FlashCount, ShakeCount, StaggerCount, StrikeCount;
@@ -78,6 +84,21 @@ namespace BossRush
         {
             rootScale = scale > 0.05f ? scale : 1f;
             if (root != null && !collapsing) root.transform.localScale = Vector3.one * rootScale;
+        }
+
+        /// <summary>当崽养（遗种巢）：挂到官方模型下面，跟着它一起缩放、坐卧、打滚；缩到 size 米大，落地与钻土的特效不放。</summary>
+        internal void RideOn(Transform model, float size)
+        {
+            if (root == null || model == null) return;
+            Bounds all = new Bounds(root.transform.position, Vector3.zero);
+            for (int i = 0; i < renderers.Length; i++) if (renderers[i] != null && (Kind != BestiaryBodyKind.Segmented || i == 0)) all.Encapsulate(renderers[i].bounds);
+            float biggest = Mathf.Max(all.size.y, Mathf.Max(all.size.x, all.size.z) * 0.75f);
+            root.transform.SetParent(model, false);
+            cub = true;
+            SetScale(biggest > 0.01f ? size / biggest : 1f);
+            cubScale = root.transform.lossyScale.y;
+            if (trail != null)
+                for (int i = 1; i < parts.Length; i++) parts[i].localScale *= cubScale;
         }
 
         /// <summary>整具身体换色（乘在材质主颜色上，0..1；PC2 风痕按群系）。白色等于不换。</summary>
@@ -278,6 +299,48 @@ namespace BossRush
             finally { BestiaryBodyAssets.Release(); }
         }
 
+        // ---------------- 断节与散开（BestiaryLairAct） ----------------
+
+        /// <summary>断了几节。</summary>
+        internal int ShedCount { get; private set; }
+
+        /// <summary>第 index 节（1 起）还在不在身上，在的话在哪。</summary>
+        internal bool TryLink(int index, out Vector3 at)
+        {
+            bool on = Alive && index > 0 && index < parts.Length && parts[index] != null && (shedAt == null || shedAt[index] <= 0f);
+            at = on ? parts[index].position : Vector3.zero;
+            return on;
+        }
+
+        /// <summary>离 near 最近的一节脱落，滚到一边散掉；后面的接到前一节上。没有可断的返回 false。</summary>
+        internal bool ShedLink(Vector3 near, float now)
+        {
+            int cut = -1;
+            float best = float.MaxValue;
+            for (int i = 1; i < parts.Length; i++)
+            {
+                Vector3 at;
+                if (!TryLink(i, out at)) continue;
+                float d2 = (at - near).sqrMagnitude;
+                if (d2 >= best) continue;
+                best = d2;
+                cut = i;
+            }
+            if (cut < 0) return false;
+            if (shedAt == null) shedAt = new float[parts.Length];
+            shedAt[cut] = now;
+            ShedCount++;
+            Vector3 side = Vector3.Cross(Vector3.up, parts[cut].forward);
+            collapseVelocity[cut] = side.normalized * (cut % 2 == 0 ? 2.4f : -2.4f) + Vector3.up * 3f;
+            BestiaryFxRingWave.Launch(parts[cut].position, 2f, BestiaryFxStyle.Dust);
+            BestiaryHitFeel.Play(BestiaryHitScene.BreakInterrupt, BestiaryHitTier.Medium, parts[cut].position + Vector3.up * 0.5f, side, BestiaryHitMaterial.Flesh,
+                null, shell, this);
+            return true;
+        }
+
+        /// <summary>悬浮的散开 / 聚拢。</summary>
+        internal void Scatter(bool on) { scattered = on; }
+
         internal void BeginBreach(Vector3 at)
         {
             BreachGoal = at;
@@ -314,7 +377,7 @@ namespace BossRush
                     phase += dt / (BestiaryBodyGaits.BounceCycle * (moving ? 1f : 1.6f));
                     float p = phase - Mathf.Floor(phase);
                     bool air = BestiaryBodyGaits.Airborne(p);
-                    if (wasAirborne && !air) BestiaryAbilityFx.GaitBounce(shell.transform.position);
+                    if (wasAirborne && !air && !cub) BestiaryAbilityFx.GaitBounce(shell.transform.position);
                     wasAirborne = air;
                     local.y = BestiaryBodyGaits.BounceLift(p);
                     float squash = BestiaryBodyGaits.BounceSquashOf(p);
@@ -324,29 +387,45 @@ namespace BossRush
                 }
                 case BestiaryBodyKind.Segmented:
                 {
+                    Transform prev = parts[0];
                     for (int i = 1; i < parts.Length; i++)
                     {
-                        Transform prev = parts[i - 1], cur = parts[i];
+                        Transform cur = parts[i];
                         if (prev == null || cur == null) continue;
-                        Vector3 follow = Follow(prev.position, cur.position, BestiaryBodyGaits.SegmentSpacing);
-                        follow.y = shell.transform.position.y + baseLocalPos[i].y;
+                        if (shedAt != null && shedAt[i] > 0f) { Fall(i, (now - shedAt[i]) / CollapseSeconds, shell.transform.position.y, dt); continue; }
+                        Vector3 follow = Follow(prev.position, cur.position, BestiaryBodyGaits.SegmentSpacing * cubScale);
+                        follow.y = shell.transform.position.y + baseLocalPos[i].y * cubScale;
                         Vector3 side = Vector3.Cross(Vector3.up, prev.position - follow);
                         if (side.sqrMagnitude > 1e-4f) follow += side.normalized * BestiaryBodyGaits.SegmentOffset(i, now) * dt * 4f;
                         cur.position = follow;
                         Vector3 look = prev.position - follow;
                         look.y = 0f;
                         if (look.sqrMagnitude > 1e-4f) cur.rotation = Quaternion.LookRotation(look) * baseLocalRot[i];
+                        prev = cur;
                     }
                     move = moving ? 1f : 0f;
                     break;
                 }
                 case BestiaryBodyKind.Float:
                 {
-                    local.y = BestiaryBodyGaits.FloatLift(now);
+                    // 沉进地里赶路（培养舱）：一口气沉下去才动身，到了脚下一下子顶上来。
+                    if (underground && !breaching)
+                        BestiaryAbilityFx.GaitBurrow(shell.transform.position, shell.transform.forward, true);
+                    underground = breaching;
+                    lift = Mathf.MoveTowards(lift, underground ? -BestiaryBodyGaits.BurrowDepth : 0f, dt * BestiaryBodyGaits.BurrowDepth * 6f);
+                    if (underground && now - lastPuff >= PuffEvery)
+                    {
+                        lastPuff = now;
+                        BestiaryAbilityFx.GaitBurrow(shell.transform.position, shell.transform.forward, false);
+                    }
+                    local.y = BestiaryBodyGaits.FloatLift(now) * (1f + lift / BestiaryBodyGaits.BurrowDepth) + lift;
+                    // 打散（雷云）：缩成一小缕压低了飘走，聚起来再胀回去。
+                    scatter = Mathf.MoveTowards(scatter, scattered ? 1f : 0f, dt * 3f);
+                    if (scatter > 0f) scale = Vector3.one * Mathf.Lerp(1f, 0.16f, Mathf.SmoothStep(0f, 1f, scatter));
                     for (int i = 0; i < parts.Length; i++)
                         if (parts[i] != null)
                             parts[i].localRotation = baseLocalRot[i] * Quaternion.Euler(0f, Mathf.Sin(now * 0.7f + i) * BestiaryBodyGaits.FloatSpin * 0.4f, 0f);
-                    move = moving ? 1f : 0f;
+                    move = underground ? (lift < -BestiaryBodyGaits.BurrowDepth * 0.7f ? 1f : 0f) : moving ? 1f : 0f;
                     break;
                 }
                 case BestiaryBodyKind.Burrow:
@@ -487,12 +566,20 @@ namespace BossRush
             {
                 Transform p = parts[i];
                 if (p == null) continue;
-                collapseVelocity[i] += Vector3.down * 9.8f * dt;
-                Vector3 next = p.position + collapseVelocity[i] * dt;
-                if (next.y < ground) { next.y = ground; collapseVelocity[i] = new Vector3(collapseVelocity[i].x * 0.5f, 0f, collapseVelocity[i].z * 0.5f); }
-                p.position = next;
-                p.localScale = Vector3.one * (Kind == BestiaryBodyKind.Swarm ? BestiaryFxSwarm.ClumpScale : 1f) * Mathf.Lerp(1f, 0f, Mathf.Clamp01((k - 0.45f) / 0.55f));
+                if (shedAt == null || shedAt[i] <= 0f) Fall(i, k, ground, dt);
             }
+        }
+
+        /// <summary>一块散架的部件这一帧怎么落：抛出去、落地滑两下、后半段缩没。k 是散架进度 0–1。</summary>
+        private void Fall(int i, float k, float ground, float dt)
+        {
+            Transform p = parts[i];
+            if (k >= 1f) { if (p.gameObject.activeSelf) p.gameObject.SetActive(false); return; }
+            collapseVelocity[i] += Vector3.down * 9.8f * dt;
+            Vector3 next = p.position + collapseVelocity[i] * dt;
+            if (next.y < ground) { next.y = ground; collapseVelocity[i] = new Vector3(collapseVelocity[i].x * 0.5f, 0f, collapseVelocity[i].z * 0.5f); }
+            p.position = next;
+            p.localScale = Vector3.one * (Kind == BestiaryBodyKind.Swarm ? BestiaryFxSwarm.ClumpScale : 1f) * Mathf.Lerp(1f, 0f, Mathf.Clamp01((k - 0.45f) / 0.55f));
         }
 
         /// <summary>撤掉身体（收回、出图、拼装后放弃）：销毁自己建的物体，壳还活着就还原它的外形，还租约。幂等。</summary>

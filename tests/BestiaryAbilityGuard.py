@@ -146,10 +146,10 @@ def main():
               "result[i] = a;", "if (a != null && a.Kind == BestiaryAbilityKind.OnHit) anyOnHit = true;"], "A AbilitiesOf", errors)
     in_order(compact(method_body(abil, "private void AbilitySpawned(")),
              ["m.Team = m.Character.Team;", "if (IsUnhatchedEgg(m)) return;",
-              "BestiaryAbility a = abilityOf[m.FamilyIndex];", "m.Ability = a;", "m.AbilityReadyAt = now + BestiaryAbilityRules.FirstReadySeconds;",
+              "BestiaryAbility a = m.Mech != null && m.Mech.Generation > 0 ? null : abilityOf[m.FamilyIndex];", "m.Ability = a;", "m.AbilityReadyAt = now + BestiaryAbilityRules.FirstReadySeconds;",
               "if (a.Kind == BestiaryAbilityKind.Guard) RegisterGuard(m);",
               "else if (a.Kind == BestiaryAbilityKind.Ambush && (m.Mech == null || m.Mech.Brood != BestiaryBroodKind.Egg)) StartAmbush(m, a, now);"],
-             "A AbilitySpawned（蛋孵化前不挂招式；取招式、记阵营、第一招等待、减伤登记、非蛋伏击）", errors)
+             "A AbilitySpawned（蛋孵化前、巢穴主裂出来的小块不挂招式；取招式、记阵营、第一招等待、减伤登记、非蛋伏击）", errors)
     if re.search(r"\bUnityEngine\b|\bMathf\b|\bVector3\b|\bTime\.", rules):
         errors.append("A BestiaryAbilityRules.cs 是纯判据（回归夹具直接执行），不许引用 Unity")
 
@@ -296,7 +296,7 @@ def main():
     if tracker_adds != 6:
         errors.append("E 官方修饰只在 ApplySlow（2）与 ApplyBoost（4）里挂，实际 %d 处" % tracker_adds)
     reg = [(n, len(re.findall(r"ReceiverDamageScaling\.Register\(", s))) for n, s in sources.items() if "ReceiverDamageScaling.Register(" in s]
-    if reg != [("BestiaryEcologyAbilityEffects.cs", 1)] or "ReceiverDamageScaling.Register(r, m.GuardScaler); m.GuardReceiver = r;" not in compact(method_body(abil, "private static void RegisterGuard(")):
+    if reg != [("BestiaryEcologyAbilityEffects.cs", 1)] or "ReceiverDamageScaling.Register(r, m.GuardScaler); m.GuardReceiver = r;" not in compact(method_body(abil, "internal static void RegisterGuard(")):
         errors.append("E 减伤只在 RegisterGuard 里登记一处、记下受击体，实际 %s" % reg)
     unreg = sorted((n, len(re.findall(r"ReceiverDamageScaling\.Unregister\(", s))) for n, s in sources.items() if "ReceiverDamageScaling.Unregister(" in s)
     if unreg != [("BestiaryEcologyAbilityEffects.cs", 1), ("BestiaryMember.cs", 1)]:

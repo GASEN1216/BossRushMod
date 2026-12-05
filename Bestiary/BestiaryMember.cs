@@ -118,7 +118,11 @@ namespace BossRush
 
         // 巢穴主（P2）：自制身体与拴绳里的交战目标（BestiaryLairs 写，习性层 TargetOf 读；巢穴主的官方 AI 停了，没有 searchedEnemy）。
         internal IBestiaryHitBody Body;
+        /// <summary>货堆长虫：这一下算不算数（同一刀碰到几节只算一次）；别的都是 null。</summary>
+        internal System.Func<DamageInfo, float> LairCut;
         internal CharacterMainControl LairTarget;
+        /// <summary>培养舱下一次能从地里冒出来的时刻。</summary>
+        internal float SurgeReadyAt;
         internal Vector3 LairCenter;
         internal float LairRadius;
         internal bool LairReturning;

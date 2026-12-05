@@ -190,6 +190,7 @@ namespace BossRush
                 // 血脉身份戳：自定义血脉的底模是官方角色（Cname_Boss_Red / Cname_Ghost），
                 // 不改 nameKey 的话名条会显示底模名。官方血脉本就等值，写入无害且幂等。
                 if (!string.IsNullOrEmpty(lineageKey)) clone.nameKey = lineageKey;
+                PetNestBeasts.Tune(clone, lineageKey);
                 NeutralizeClonePreset(clone);
                 // 在家不打架，头上不挂血条（官方创建途中就会请求血条，之后再关来不及）
                 if (LevelManager.Instance != null && LevelManager.Instance.IsBaseLevel) clone.showHealthBar = false;
@@ -238,6 +239,7 @@ namespace BossRush
                 // 三个自定义 Boss 血脉沿用 Boss 本人的专属装备；先在 staging 阶段装好，
                 // 激活后玩家看到的第一帧就是完整造型。其它血脉保留官方 preset 的随机装备。
                 await EquipCustomBossGearAsync(character, lineageKey);
+                PetNestBeasts.Dress(character, lineageKey);
                 character.gameObject.name = "PetNest_Companion_" + (string.IsNullOrEmpty(lineageKey) ? "unknown" : lineageKey);
                 character.gameObject.SetActive(false);
             }
@@ -908,6 +910,7 @@ namespace BossRush
         {
             CharacterRandomPreset custom = ResolveCustomLineageBasePreset(lineageKey);
             if (custom != null) return custom;
+            if (PetNestBeasts.FamilyOf(lineageKey) != null) return PetNestBeasts.SourcePreset(lineageKey);
             return ResolveSourcePreset(lineageKey);
         }
 

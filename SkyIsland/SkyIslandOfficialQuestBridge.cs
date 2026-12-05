@@ -30,7 +30,15 @@ namespace BossRush
             if (projection == null)
                 ModBehaviour.CriticalLog("sky-island-quest-core-missing", LogPrefix + " [ERROR] 官方任务投影核心未就绪，晴岚任务不会注入官方任务页。");
             SkyIslandOfficialQuestTable.InjectLocalizations();
+            InjectGiverNames();
             foreach (SkyIslandOfficialQuestDefinition definition in SkyIslandOfficialQuestTable.Island) Register(definition);
+        }
+
+        /// <summary>官方任务页按 Character_&lt;给予者编号&gt; 写名字，不注入就显示星号键名。切语言时由内容注册链再走一次。</summary>
+        internal static void InjectGiverNames()
+        {
+            for (int id = SkyIslandOfficialQuestTable.WeibaiGiverId; id <= SkyIslandOfficialQuestTable.BellKeeperGiverId; id++)
+                LocalizationHelper.InjectLocalization("Character_" + id, SkyIslandWorldStory.ResidentName(SkyIslandOfficialQuestTable.ResidentOfGiver(id)));
         }
 
         /// <summary>登记一条定义并交给核心注册官方模板。同 ID 重复登记忽略。</summary>

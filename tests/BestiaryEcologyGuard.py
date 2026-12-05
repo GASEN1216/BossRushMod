@@ -73,7 +73,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "Bestiary"
 
 ECO_FILES = ("BestiaryEcology.cs", "BestiaryEcologyAbilities.cs", "BestiaryEcologyAbilityEffects.cs",
-             "BestiaryEcologyMechanics.cs", "BestiaryEcologyMechanicEffects.cs")
+             "BestiaryEcologyMechanics.cs", "BestiaryEcologyMechanicEffects.cs", "BestiaryEcologyScenes.cs")
 MECH_FILES = ("BestiaryEcologyMechanics.cs", "BestiaryEcologyMechanicEffects.cs")
 # 机制库唯一的全局订阅（官方静态事件）：这一对之外百兽志不许有任何事件 += / -=（D4）。
 SOUND_SUB = "AIMainBrain.OnSoundSpawned += soundHandler;"
@@ -155,8 +155,9 @@ def main():
     eco_only = sources.get("BestiaryEcology.cs", "")
     abil = sources.get("BestiaryEcologyAbilities.cs", "") + "\n" + sources.get("BestiaryEcologyAbilityEffects.cs", "")
     mech = sources.get("BestiaryEcologyMechanics.cs", "") + "\n" + sources.get("BestiaryEcologyMechanicEffects.cs", "")
-    # 习性层的五个 partial 合起来看：方法体、调用点与写字段次数都跨文件。
-    eco = eco_only + "\n" + abil + "\n" + mech
+    scenes = sources.get("BestiaryEcologyScenes.cs", "")
+    # 习性层的六个 partial 合起来看：方法体、调用点与写字段次数都跨文件。
+    eco = eco_only + "\n" + abil + "\n" + mech + "\n" + scenes
     rules = sources.get("BestiaryEcologyRules.cs", "")
     member = sources.get("BestiaryMember.cs", "")
     sigs = method_signatures(eco)
@@ -185,7 +186,7 @@ def main():
     if assigned != declared:
         errors.append("A2 ai 只许在声明时由 AiOf 赋值（声明 %d 处、赋值 %d 处）" % (declared, assigned))
     takes_ai = re.findall(r"(?m)^\s*(?:private|internal)\s+(?:static\s+)?[\w<>\[\]]+\s+(\w+)\([^)]*\bAICharacterController ai\b[^)]*\)", eco)
-    expect_takes = ["Blink", "BlinkOrVanish", "Disengage", "HoldAmbush", "HoldEgg", "HoldFlank", "HoldFlee", "HoldLairFollower", "RestorePerception", "StartLeap", "SteerMember",
+    expect_takes = ["Blink", "BlinkOrVanish", "Disengage", "GoScavenge", "HoldAmbush", "HoldEgg", "HoldFlank", "HoldFlee", "HoldLairFollower", "RestorePerception", "StartLeap", "SteerMember",
                     "SuppressPerception", "TargetOf", "TickAbility", "TickEgg", "TickGait", "TickMechanic", "TryCast", "TryFlank", "TryHeed",
                     "TryHunt", "TryScavenge"]
     if sorted(takes_ai) != expect_takes:
@@ -456,8 +457,21 @@ def main():
     scav = compact(method_body(eco, "private void TryScavenge("))
     in_order(scav, ["BestiaryEcologyRules.CanScavenge(ai.searchedEnemy != null, m.Mode, following)",
                     "corpses.Find(pos.x, pos.y, pos.z, now, BestiaryEcologyRules.ScavengeRadius, m.LastCorpseSerial);",
-                    "if (!corpses.Claim(slot, serial)) return;", "m.ModeUntil = now + BestiaryEcologyRules.ScavengeSeconds;",
-                    "ai.patrolPosition = corpse;", "scavenges++;"], "F6 TryScavenge（门槛、最近新尸体、认领、转一会儿）", errors)
+                    "GoScavenge(m, ai, slot, 0f, now);"], "F6 TryScavenge（门槛、最近新尸体）", errors)
+    in_order(compact(method_body(eco, "private bool GoScavenge(")),
+             ["if (!corpses.Claim(slot, serial)) return false;", "m.ModeUntil = now + BestiaryEcologyRules.ScavengeSeconds + travel;",
+              "ai.patrolPosition = corpse;", "scavenges++;"], "F6 GoScavenge（认领、转一会儿）", errors)
+    # 入镜（BestiaryEcologyScenes）：每秒在成员循环之后看一次；有场数上限与安静门；只挑屏幕外的现成成员，不造怪、不瞬移、不分配。
+    if tick.count("TickScenes(hasPlayer, at, now);") != 1 or tick.find("TickScenes(") < tick.find("TickMember(") \
+            or callers(eco, "TickScenes", sigs) != ["internal void Tick("]:
+        errors.append("F10 TickScenes 只在 Tick 的成员循环之后调一次")
+    in_order(compact(method_body(scenes, "private void TickScenes(")),
+             ["if (!hasPlayer || scenes >= BestiaryEcologyRules.SceneLimit) return;",
+              "if (!BestiaryEcologyRules.SceneDue(scenes, sceneReadyAt, sceneQuietSince, now)) return;", "scenes++;"],
+             "F10 TickScenes（场数上限、时机、记一场）", errors)
+    if scenes.count("BestiaryEcologyRules.SceneOffscreen(") != 3 \
+            or re.search(r"\bforeach\b|=>|\bSetPosition\b|\bInstantiate\b|\bnew\s+(?!Vector3\b)", scenes):
+        errors.append("F10 BestiaryEcologyScenes 的演员都要从屏幕外挑（三处），不造怪、不瞬移、不分配")
     if compact(method_body(eco, "private void EndScavenge(")) != \
             "m.Mode = BestiaryEcoMode.Normal; ReleaseCorpse(m); AICharacterController ai = AiOf(m); if (ai != null) ai.patrolPosition = m.Home;":
         errors.append("F6 EndScavenge 退还认领、巡逻点回出生处")

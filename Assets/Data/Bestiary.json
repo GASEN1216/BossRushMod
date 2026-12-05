@@ -188,7 +188,7 @@
       "bases": ["EnemyPreset_Scav_Melee"], "weapon": 1510,
       "team": "scav", "weight": 4,
       "cn": "漏电工", "en": "Leaky Sparky",
-      "ability": "leak_arc", "gait": "infantry",
+      "ability": "leak_arc", "gait": "infantry", "affixes": ["death_field"],
       "health": 1.2, "damage": 1.1, "speed": 1, "sight": 1, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 1144, "FaceMask": 27 },
       "props": [{"model": "leaky_sparky_tool_pouch", "at": "chest", "pos": [0.27, -0.3, 0], "rot": [0, 90, 0], "size": 0.3}, {"model": "sparky_cable_coil", "at": "back", "pos": [0, -0.2, -0.28], "rot": [0, 180, 0], "size": 0.38}]
@@ -211,7 +211,7 @@
       "bases": ["EnemyPreset_Scav", "EnemyPreset_Scav_low_ak74"],
       "team": "scav", "weight": 2, "exp": 2,
       "cn": "理货组长", "en": "Tally Chief",
-      "ability": "chief_whistle", "gait": "infantry", "affixes": ["summon"],
+      "ability": "chief_whistle", "gait": "infantry", "affixes": ["bone_crack"],
       "health": 2.4, "damage": 1.15, "speed": 1, "sight": 1.1, "gunDistance": 1.05, "scale": 1.1,
       "outfit": { "Helmat": 42, "Armor": 33, "FaceMask": 0 },
       "props": [{"src": "gear", "model": "500287", "at": "chest", "size": 1}, {"src": "collectible", "model": "wh_stock_clipboard", "at": "chest", "pos": [0.1, -0.2, 0.24], "rot": [-15, 0, 0], "size": 0.3}],
@@ -547,6 +547,7 @@
       "team": "scav", "weight": 4,
       "cn": "扳道工", "en": "Switchman",
       "ability": "wrench_knee", "gait": "infantry", "affixes": ["bone_crack"],
+      "traits": ["caller"],
       "health": 1.5, "damage": 1.25, "speed": 1, "sight": 0.95, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 1312, "FaceMask": 0 }
     },
@@ -556,7 +557,8 @@
       "bases": ["EnemyPreset_Scav"], "weapon": 500291,
       "team": "scav", "weight": 4,
       "cn": "信号员", "en": "Signalman",
-      "ability": "flag_signal", "gait": "infantry",
+      "ability": "flag_signal", "gait": "orbit",
+      "traits": ["skittish"],
       "health": 1.3, "damage": 1.15, "speed": 1.05, "sight": 1.25, "gunDistance": 1.05, "scale": 0.95,
       "outfit": { "Helmat": 104, "FaceMask": 0 },
       "props": [{"src": "collectible", "model": "ls_signal_flags", "at": "back", "pos": [0.1, -0.15, -0.27], "rot": [0, 0, -10], "size": 0.5}, {"model": "railway_hand_lamp", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.22}]
@@ -567,6 +569,7 @@
       "team": "wolf", "weight": 2,
       "cn": "车皮熊", "en": "Boxcar Bear",
       "ability": "boxcar_ambush", "gait": "infantry", "affixes": ["shell"],
+      "traits": ["hunter"], "prey": ["ls_rain_drifter", "ls_switchman", "ls_escort_runner"],
       "health": 1.2, "damage": 1, "speed": 1, "sight": 0.9, "gunDistance": 1, "scale": 1,
       "outfit": {},
       "props": [{"model": "boxcar_bear_cinder_tarp", "at": "back", "pos": [0, 0, 0.47], "rot": [-88, 0, 0], "size": 0.79}]
@@ -577,7 +580,7 @@
       "bases": ["EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "站台幽客", "en": "Platform Haunt",
-      "ability": "lamp_out_blink", "gait": "infantry",
+      "ability": "lamp_out_blink", "gait": "infantry", "affixes": ["latch"],
       "health": 1.4, "damage": 1.2, "speed": 1.05, "sight": 1.2, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 104, "FaceMask": 0 },
       "props": [{"model": "platform_dead_lamp", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.25}]
@@ -588,7 +591,8 @@
       "bases": ["EnemyPreset_Scav_Melee"], "weapon": 1074,
       "team": "scav", "weight": 4,
       "cn": "避雨流浪汉", "en": "Rain Drifter",
-      "ability": "bottle_toss", "gait": "infantry",
+      "ability": "bottle_toss", "gait": "infantry", "affixes": ["half_morph"],
+      "traits": ["skittish", "scavenger"],
       "health": 1.6, "damage": 1.15, "speed": 0.95, "sight": 0.9, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 59, "FaceMask": 0 },
       "props": [{"model": "newspaper_hat", "at": "head", "pos": [0, 0.05, 0], "size": 0.4}, {"model": "drifter_rag_poncho", "at": "chest", "pos": [0, -0.32, 0], "size": 0.6}]
@@ -624,6 +628,7 @@
       "team": "scav", "weight": 4,
       "cn": "拾贝鸭", "en": "Shell Picker",
       "ability": "conch_toss", "gait": "infantry", "affixes": ["shell"],
+      "traits": ["skittish", "scavenger"],
       "health": 1.5, "damage": 1.2, "speed": 1, "sight": 1, "gunDistance": 1.05, "scale": 0.95,
       "outfit": { "Helmat": 1636, "FaceMask": 0 },
       "props": [{"model": "shell_picker_creel", "at": "chest", "pos": [-0.27, -0.3, 0], "rot": [0, -90, 0], "size": 0.35}, {"model": "shell_picker_scallop", "at": "back", "pos": [0, -0.25, -0.3], "rot": [0, 180, 0], "size": 0.5}]
@@ -635,6 +640,7 @@
       "team": "scav", "weight": 3,
       "cn": "捞尸人", "en": "Corpse Gaffer",
       "ability": "drag_hook", "gait": "blind_hearing",
+      "traits": ["scavenger"],
       "health": 1.6, "damage": 1.3, "speed": 0.95, "sight": 0.8, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 0, "FaceMask": 0 },
       "props": [{"model": "corpse_hooker_rain_hood", "at": "head", "pos": [0, -0.45, -0.02], "size": 0.68}]
@@ -645,7 +651,8 @@
       "bases": ["EnemyPreset_Animal_Wolf"],
       "team": "wolf", "weight": 3,
       "cn": "潮狗", "en": "Tide Hound",
-      "ability": "surf_pounce", "gait": "infantry",
+      "ability": "surf_pounce", "gait": "leap",
+      "traits": ["hunter"], "prey": ["tg_shell_picker", "tg_corpse_hooker", "tg_pearl_diver"],
       "health": 1.3, "damage": 1.2, "speed": 1.05, "sight": 1, "gunDistance": 1, "scale": 0.95,
       "outfit": {},
       "props": [{"model": "tide_hound_seaweed_barnacles", "at": "back", "pos": [0, -0.07, -0.17], "size": 0.38}]
@@ -656,7 +663,8 @@
       "bases": ["EnemyPreset_Scav"],
       "team": "scav", "weight": 4,
       "cn": "提灯渔夫", "en": "Lamp Fisher",
-      "ability": "fishlamp_aura", "gait": "infantry",
+      "ability": "fishlamp_aura", "gait": "tether",
+      "traits": ["caller"],
       "health": 1.5, "damage": 1.15, "speed": 0.95, "sight": 1.2, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 138, "FaceMask": 0 },
       "props": [{"src": "item", "model": "343", "at": "back", "pos": [0.05, 0, -0.3], "rot": [-110, 0, 20], "size": 1.1}, {"model": "shell_picker_creel", "at": "chest", "pos": [-0.27, -0.3, 0], "rot": [0, -90, 0], "size": 0.35}, {"model": "fisher_pole_lantern", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.25}]
@@ -667,7 +675,7 @@
       "bases": ["EnemyPreset_Zombie"],
       "team": "wolf", "weight": 4,
       "cn": "溺尸", "en": "Drowned",
-      "ability": "drown_pool", "gait": "infantry",
+      "ability": "drown_pool", "gait": "infantry", "affixes": ["latch"],
       "health": 1.8, "damage": 1.25, "speed": 0.85, "sight": 0.8, "gunDistance": 1, "scale": 1.05,
       "outfit": {},
       "props": [{"model": "drowned_fishing_net", "at": "chest", "pos": [0, -0.25, 0], "size": 0.6}]
@@ -702,6 +710,7 @@
       "team": "wolf", "weight": 4,
       "cn": "岚雀群", "en": "Mist Sparrows",
       "ability": "flock_dive", "gait": "swarm", "body": "swarm",
+      "traits": ["skittish"],
       "health": 0.5, "damage": 1, "speed": 1.4, "sight": 1.2, "gunDistance": 1, "scale": 0.6,
       "outfit": {}
     },
@@ -711,6 +720,7 @@
       "team": "wolf", "weight": 4,
       "cn": "星屑萤群", "en": "Stardust Swarm",
       "ability": "stardust_fall", "gait": "swarm", "affixes": ["latch"], "body": "swarm",
+      "traits": ["scavenger"],
       "health": 0.5, "damage": 0.9, "speed": 1.3, "sight": 1.1, "gunDistance": 1, "scale": 0.6,
       "outfit": {}
     },
@@ -718,9 +728,10 @@
       "id": "si_fog_wanderer", "biome": "SkyIsland", "slot": "weather", "when": "any", "weather": "wet",
       "face": {"hair": 8, "eye": 12, "brow": 7, "bill": 24, "feather": "ABBCC6", "accent": "857EAD", "beak": "74748D", "head": -0.12, "billScale": 0.98, "eyeScale": 1.42},
       "bases": ["EnemyPreset_USEC_Ice"],
-      "team": "wolf", "weight": 4,
+      "team": "scav", "weight": 4,
       "cn": "雾中旅人", "en": "Fog Wanderer",
       "ability": "fog_blink", "gait": "infantry",
+      "traits": ["hunter"], "prey": ["si_mist_sparrows", "si_dove_courier"],
       "health": 1.8, "damage": 1.3, "speed": 1.05, "sight": 0.9, "gunDistance": 1, "scale": 1,
       "outfit": { "Helmat": 0, "FaceMask": 741, "Backpack": 38 },
       "props": [{"src": "gear", "model": "500308", "at": "chest", "size": 1}, {"model": "kerosene_lantern", "at": "chest", "pos": [0.27, -0.35, 0.02], "size": 0.25}]
@@ -742,7 +753,7 @@
       "bases": ["EnemyPreset_Animal_Bear"],
       "team": "wolf", "weight": 1,
       "cn": "锈泥团", "en": "Rust Slime",
-      "ability": "rust_slam", "body": "bounce",
+      "ability": "rust_slam", "body": "bounce", "affixes": ["split"],
       "health": 1, "damage": 1.2, "speed": 1, "sight": 1.2, "gunDistance": 1, "scale": 1.6,
       "outfit": {},
       "pack": { "family": "gz_grass_pup", "min": 2, "max": 3 }

@@ -458,7 +458,8 @@ internal static partial class Program
         Check(data.Family("ls_switchman").Affixes.Contains("bone_crack"), "扳道工砸腿会骨折");
         Check(data.Family("wh_tally_duck").Affixes.Contains("armor_gnaw"), "理货鸭的撬棍撬护甲");
         Check(data.Family("ta_snow_sentry").Gait == "turret", "雪地哨兵守点（炮台走法）");
-        Check(data.Family("wh_tally_chief").Affixes.Contains("summon"), "理货组长叫人");
+        Check(data.Family("wh_tally_chief").Affixes.Contains("bone_crack")
+            && BestiaryAbilityRules.Find("chief_whistle").Kind == BestiaryAbilityKind.Strike, "理货组长当头卸货、砸断骨头，不再和雏鸭领班一样吹哨");
         Check(data.Family("ls_track_captain").Affixes.Contains("summon"), "巡道队长叫人");
 
         // 拒收：拽人只许短促的一下、不能让玩家一直走不出；隐身有上限；号令带效果必须附带区域。
