@@ -3,6 +3,8 @@
 读 ArtSource/BeastHall/export/scene/（layout.json、height.bin、reach.bin、walk.bin），写同目录 collision.npz。
 地面越平三角形越大；台阶处压成 35 度左右的缓坡，走上去不磕脚。
 挡墙只沿人真正走得到的范围立：进不去的缝直接封平，不会卡在里面。最后和原型的可达点逐个对照。
+墙线从栅格里描出来是锯齿（0.125 米一级台阶，九成折角超过 10 度），贴墙斜着走会被一个个小折角绊住：
+按 5 厘米重采样、沿线高斯磨平再精简，直墙就是直的，拐角磨成圆角。
 """
 import json
 from pathlib import Path
@@ -10,11 +12,14 @@ from pathlib import Path
 import contourpy
 import numpy as np
 from scipy import ndimage
+from scipy.ndimage import gaussian_filter1d
 
 SCENE = Path(__file__).resolve().parent.parent / 'ArtSource/BeastHall/export/scene'
 BODY = 0.3          # 官方角色半径
 SKIN = 0.1          # 原型按 0.42 米的身位验过，实物往外垫这么多，画面上的间隙才一样
 WALL = 2.6
+ROUND = 0.25        # 墙线沿线磨平的尺度（米）：盖过栅格锯齿，拐角磨成这么大的圆角
+NOTCH = 0.19        # 人中心能到的范围里，比两倍这个还窄的尖角磨掉：墙上的 V 形小凹口斜着一顶就卡住
 
 
 def simplify(p, tol):
@@ -32,6 +37,21 @@ def simplify(p, tol):
             keep[a + 1 + k] = True
             stack += [(a, a + 1 + k), (a + 1 + k, b)]
     return p[keep]
+
+
+def smooth(line):
+    """墙线去锯齿：等距重采样，沿线高斯平滑（闭合环首尾相接），再精简。"""
+    closed = np.hypot(*(line[0] - line[-1])) < 1e-6
+    if closed: line = line[:-1]
+    ring = np.vstack([line, line[:1]]) if closed else line
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(ring, axis=0).T))])
+    n = max(int(s[-1] / 0.05), 8)
+    u = np.linspace(0, s[-1], n, endpoint=not closed)
+    p = np.stack([np.interp(u, s, ring[:, 0]), np.interp(u, s, ring[:, 1])], 1)
+    # 小环（柱子、石墩）磨狠了会整圈往里缩，人就贴进实物里：尺度不超过周长的 1/25。
+    p = gaussian_filter1d(p, min(ROUND, s[-1] / 25) / (s[-1] / n), axis=0, mode='wrap' if closed else 'nearest')
+    if closed: p = np.vstack([p, p[:1]])
+    return simplify(p, 0.012)
 
 
 def build():
@@ -103,14 +123,23 @@ def build():
     gap = np.median(np.diff(np.unique(np.round(walk[:, 0], 3)))) / step2
     was = ndimage.binary_closing(np.pad(was, 8), iterations=max(1, int(np.ceil(gap))))[8:-8, 8:-8]
     body &= ndimage.distance_transform_edt(~was) * step2 < 0.28
+    # 开运算：中心范围里窄于 2×NOTCH 的尖、内角都磨圆，墙上对应的 V 形凹口没了；磨断的小块不再连着出生点，一并封掉。
+    r = int(round(NOTCH / step2)); jj, ii = np.mgrid[-r:r + 1, -r:r + 1]
+    body = ndimage.binary_opening(body, structure=ii ** 2 + jj ** 2 <= r * r)
+    parts, _ = ndimage.label(body)
+    body = parts == parts[np.searchsorted(zs, doc['spawn']['z']), np.searchsorted(xs, doc['spawn']['x'])]
     free = ndimage.gaussian_filter(BODY - np.where(body, -ndimage.distance_transform_edt(body), ndimage.distance_transform_edt(~body)) * step2, 1.0)
     wall_v, wall_t, length, rings = [], [], 0.0, 0
     for line in contourpy.contour_generator(xs, zs, free).lines(0.0):
         if len(line) < 8: continue
-        line = simplify(line, 0.018)
+        # 墙面朝着人：网格碰撞体是单面的，反了就从背面穿进去、再从里面出不来。
+        # 在磨平前的原线上逐段看左手边 10 厘米是不是人待的地方，按多数定（只看一段的话，磨平后小环一缩就判反）。
+        d = np.diff(line, axis=0); k = np.hypot(*d.T) > 1e-9
+        side = (line[:-1] + line[1:])[k] / 2 + np.stack([-d[k, 1], d[k, 0]], 1) / np.hypot(*d[k].T)[:, None] * 0.1
+        inside = free[np.clip(np.searchsorted(zs, side[:, 1]), 0, len(zs) - 1), np.clip(np.searchsorted(xs, side[:, 0]), 0, len(xs) - 1)] < 0
+        if inside.mean() > 0.5: line = line[::-1]
+        line = smooth(line)
         rings += 1; length += np.hypot(*np.diff(line, axis=0).T).sum()
-        a, b = line[0], line[1]; side = (a + b) / 2 + np.array([-(b - a)[1], (b - a)[0]]) / np.hypot(*(b - a)) * 0.1
-        if free[np.searchsorted(zs, side[1]), np.searchsorted(xs, side[0])] < 0: line = line[::-1]      # 墙面朝着人
         for k, (x, z) in enumerate(line):
             j, i = int(np.clip(round((z - g['z']) / step), 0, h - 1)), int(np.clip(round((x - g['x']) / step), 0, w - 1))
             y = ground[j, i]
@@ -118,12 +147,21 @@ def build():
             if k:
                 n = len(wall_v)
                 wall_t += [(n - 4, n - 2, n - 3), (n - 3, n - 2, n - 1)]
-    out = dict(ground_v=np.array(verts, np.float32), ground_t=np.array(tris, np.int32), wall_v=np.array(wall_v, np.float32), wall_t=np.array(wall_t, np.int32))
+    out = dict(ground_v=np.array(verts, np.float32), ground_t=np.array(tris, np.int32), wall_v=np.array(wall_v, np.float32), wall_t=np.array(wall_t, np.int32),
+               body=np.packbits(body), body_shape=np.array(body.shape), body_origin=np.array([xs[0], zs[0], step2]))   # 人中心真正到得了的范围，局内自审拿它挑起点
     np.savez_compressed(SCENE / 'collision.npz', **out)
     v = out['ground_v'][out['ground_t']]
     n = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
     slope = np.degrees(np.arccos(np.abs(n[:, 1]) / np.linalg.norm(n, axis=1)))
     up = float((n[:, 1] > 0).mean())
+    turn = []
+    for k in range(2, len(wall_v) // 2):
+        a, b, c = (np.array(wall_v[2 * q])[[0, 2]] for q in (k - 2, k - 1, k))
+        if np.hypot(*(b - a)) < 1e-6 or np.hypot(*(c - b)) < 1e-6: continue
+        d0, d1 = (b - a) / np.hypot(*(b - a)), (c - b) / np.hypot(*(c - b))
+        turn.append(np.degrees(np.arccos(np.clip(d0 @ d1, -1, 1))))
+    turn = np.array(turn)
+    print('墙线折角 >10° %.1f%%，>20° %.1f%%，>35° %.1f%%' % tuple(100 * (turn > a).mean() for a in (10, 20, 35)))
     print('HALL_COLLISION_OK', json.dumps({'ground': len(tris), 'up': round(up, 3), 'steepest': round(float(slope.max()), 1), 'over45': int((slope > 45).sum()), 'wallRings': rings, 'wallMetres': round(length), 'wallTris': len(wall_t)}))
     mid = v.mean(1)
     here = body[np.clip(np.searchsorted(zs, mid[:, 2]), 0, len(zs) - 1), np.clip(np.searchsorted(xs, mid[:, 0]), 0, len(xs) - 1)]

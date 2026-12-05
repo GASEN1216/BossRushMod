@@ -380,5 +380,17 @@
     [15.3,2.8,63.35,4.6,3.8,3.6,0.34,-0.52,-0.11,0.888,0.468,0.386,0.031,23,0,0],
     [-11.9,3.7,74.15,4.6,3.8,3.6,0.34,-0.52,-0.11,0.888,0.468,0.386,0.031,23,0,0]
   ],
-  "bays": ["GroundZero","Warehouse","Farm","LastShift","Tidegate","JLab","TestArea37","StormZone","SkyIsland"]
+  "bays": ["GroundZero","Warehouse","Farm","LastShift","Tidegate","JLab","TestArea37","StormZone","SkyIsland"],
+  "map": [141.0,0.348,0.104,-30.06,29.94,-63.06,79.44],
+  "zones": [
+    ["GroundZero",-12.37,-9.4],
+    ["Warehouse",17.44,-9.76],
+    ["Farm",-14.39,7.12],
+    ["LastShift",14.79,7.39],
+    ["Tidegate",-16.75,24.23],
+    ["JLab",12.68,24.41],
+    ["TestArea37",-17.17,41.32],
+    ["StormZone",12.44,41.41],
+    ["SkyIsland",0.16,67.19]
+  ]
 }

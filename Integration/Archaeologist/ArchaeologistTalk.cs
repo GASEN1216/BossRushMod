@@ -1,7 +1,8 @@
 // ============================================================================
 // ArchaeologistTalk.cs - 和考古学家的一次对话（官方 DialogueUI）
 // ============================================================================
-// 开场：说外头的变化、给图鉴。聊天：先说没说过的见闻，再随机说一段；第二次聊天必带「底下有人打呼噜」，以后偶尔。
+// 开场：说外头的变化、给图鉴。聊天：头一回聊就说「底下有人打呼噜」并问下不下去；以后先说没说过的见闻，再随机说一段。
+// 提过以后，下去走他身上第三个选项「百兽厅」（ArchaeologistRuntimeModule.OfferHollow）。
 // 厅里聊天只问回不回。按 ESC 取消、人走开、切图都从取消源收场；弹窗与卷入在对话框关掉以后才出现。
 // ============================================================================
 
@@ -16,7 +17,6 @@ namespace BossRush
     internal sealed class ArchaeologistTalk
     {
         private const string Key = "BossRush_Archaeologist_Line";
-        private const float HollowChance = 0.25f;
 
         private readonly ArchaeologistRuntimeModule owner;
         private readonly DuckovDialogueActor actor;
@@ -128,13 +128,12 @@ namespace BossRush
             if (data == null) return;
             if (!data.Book) GiveBook(OwnsBook());
             int count = data.Chats + 1;
-            bool hollow = count == 2 || (count > 2 && UnityEngine.Random.value < HollowChance);
+            bool hollow = !data.HollowKnown;
             int topic = hollow ? -1 : NextTopic(data);
-            owner.Commit(d => { d.Chats = Math.Min(count, 1000000); if (topic >= 0) d.Told |= 1 << topic; });
+            owner.Commit(d => { d.Chats = Math.Min(count, 1000000); if (hollow) d.Invited = true; if (topic >= 0) d.Told |= 1 << topic; });
             if (hollow)
             {
-                bool been = data.Visits > 0;
-                if (await Say(ArchaeologistText.HollowInvite(been), been ? "_HollowAgain" : "_Hollow")) then(Ask);
+                if (await Say(ArchaeologistText.HollowInvite, "_Hollow")) then(owner.OfferHollow);
                 return;
             }
             if (topic >= 0) { await Say(ArchaeologistText.Topic(topic), "_Topic" + topic); return; }
@@ -169,28 +168,7 @@ namespace BossRush
             }
         }
 
-        // ---------------- 基地底下 ----------------
-
-        private void Ask()
-        {
-            if (owner.Npc == null || !ArchaeologistRuntimeModule.PlayerFree()) return;
-            BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options
-            {
-                Title = ArchaeologistText.HollowTitle, Body = ArchaeologistText.HollowBody,
-                ConfirmLabel = ArchaeologistText.HollowConfirm, CancelLabel = ArchaeologistText.HollowCancel,
-                Danger = false, Anchor = owner.Npc.gameObject, OnConfirm = Descend
-            });
-        }
-
-        private void Descend()
-        {
-            if (owner.Npc == null || owner.Data == null) return;
-            BeastHollowSession session = BeastHollowSession.Enter(owner.Npc, owner.Data.Visits > 0, visited =>
-            {
-                if (visited) owner.Say(ArchaeologistText.HollowReturned, 3f);
-            });
-            if (session != null) owner.Commit(d => d.Visits++);
-        }
+        // ---------------- 百兽厅里 ----------------
 
         private async UniTask InHollow(Action<Action> then)
         {

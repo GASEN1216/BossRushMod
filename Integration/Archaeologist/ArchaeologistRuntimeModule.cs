@@ -2,7 +2,8 @@
 // ArchaeologistRuntimeModule.cs - 考古学家的唯一 owner：基地常驻、嘀咕、开场、任务与百兽厅的入口
 // ============================================================================
 // 只在基地里存在。每秒看四次该不该在场；人不在基地、读档、切图时整个撤掉。进百兽厅算还在基地，人跟着走。
-// 身上两个交互：聊天（主）、任务（官方 QuestGiver，编号 5910）。对话在 ArchaeologistTalk，任务在 ArchaeologistQuests。
+// 身上三个交互：聊天（主）、任务（官方 QuestGiver，编号 5910）、百兽厅（他提过以后才有，厅里不显示）。
+// 对话在 ArchaeologistTalk，任务在 ArchaeologistQuests。
 // ============================================================================
 
 using System;
@@ -43,6 +44,7 @@ namespace BossRush
         private CharacterMainControl npc;
         private DuckNpcMovement movement;
         private InteractableBase talkOwner;
+        private ArchaeologistHallInteractable hallOption;
         private List<InteractableBase> group;
         private QuestGiver giver;
         private int openedSlot = -1, spawnTicket, lastMutter = -1, lastChat = -1;
@@ -90,6 +92,7 @@ namespace BossRush
             LocalizationHelper.InjectLocalization("Character_" + ArchaeologistQuests.GiverId, ArchaeologistText.Name); // 官方任务页按这个键写给予者名字
             LocalizationHelper.InjectLocalization(QuestVerbKey, ArchaeologistText.QuestVerb);
             LocalizationHelper.InjectLocalization(ArchaeologistTalkInteractable.NameKey, ArchaeologistText.TalkVerb);
+            LocalizationHelper.InjectLocalization(ArchaeologistHallInteractable.NameKey, ArchaeologistText.HollowPlace);
             ArchaeologistQuests.InjectLocalization();
         }
 
@@ -160,6 +163,7 @@ namespace BossRush
                 return;
             }
             AttachGiver();
+            ShowHallOption();
             if (BeastHollowSession.Current != null || talk != null) return;
             if (!data.Met) Approach(now);
             else Mutter(now);
@@ -219,7 +223,17 @@ namespace BossRush
                 if (other != capsule) Physics.IgnoreCollision(capsule, other, true);
             talkOwner = child.AddComponent<ArchaeologistTalkInteractable>();
             group = NPCInteractionGroupHelper.PrepareGroupedInteractionOwner(talkOwner, LogTag);
+            hallOption = NPCInteractionGroupHelper.AddSubInteractable<ArchaeologistHallInteractable>(child.transform, "ArchaeologistHall", group);
+            if (hallOption != null) hallOption.gameObject.SetActive(false);
             child.SetActive(true);
+        }
+
+        /// <summary>官方交互组只列激活着的组员：他提过底下那一层、人在基地上面时才亮出来。</summary>
+        private void ShowHallOption()
+        {
+            if (hallOption == null) return;
+            bool show = data != null && data.HollowKnown && BeastHollowSession.Current == null;
+            if (hallOption.gameObject.activeSelf != show) hallOption.gameObject.SetActive(show);
         }
 
         /// <summary>官方任务页比人晚就绪时，下一拍再挂。</summary>
@@ -236,6 +250,8 @@ namespace BossRush
                 component.finishWhenTimeOut = false;
             });
             if (giver != null) quests.Prepare(giver);
+            // 任务比「百兽厅」挂得晚，挪到它后面，选项顺序才是 聊天、任务、百兽厅。
+            if (giver != null && hallOption != null && group.Remove(hallOption)) group.Add(hallOption);
         }
 
         private void Despawn()
@@ -249,6 +265,7 @@ namespace BossRush
             npc = null;
             movement = null;
             talkOwner = null;
+            hallOption = null;
             group = null;
             giver = null;
             if (old == null) return;
@@ -341,6 +358,32 @@ namespace BossRush
 
         internal bool CanTalk { get { return npc != null && talk == null && data != null && InBase(); } }
 
+        internal bool CanOfferHollow { get { return CanTalk && data.HollowKnown && BeastHollowSession.Current == null && !BossRushConfirmDialog.IsOpen; } }
+
+        /// <summary>问下不下去：头一回聊天说完，或者按他身上的「百兽厅」。</summary>
+        internal void OfferHollow()
+        {
+            if (npc == null || data == null || BeastHollowSession.Current != null || !PlayerFree()) return;
+            if (movement != null) movement.PauseFor(6f);
+            npc.SetAimPoint(CharacterMainControl.Main.transform.position);
+            BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options
+            {
+                Title = ArchaeologistText.HollowTitle, Body = ArchaeologistText.HollowBody,
+                ConfirmLabel = ArchaeologistText.HollowConfirm, CancelLabel = ArchaeologistText.HollowCancel,
+                Danger = false, Anchor = npc.gameObject, OnConfirm = Descend
+            });
+        }
+
+        private void Descend()
+        {
+            if (npc == null || data == null || BeastHollowSession.Current != null) return;
+            BeastHollowSession session = BeastHollowSession.Enter(npc, data.Visits > 0, visited =>
+            {
+                if (visited) Say(ArchaeologistText.HollowReturned, 3f);
+            });
+            if (session != null) Commit(d => d.Visits++);
+        }
+
         internal void StartTalk(bool introduction)
         {
             if (!CanTalk || DialogueManager.IsDialogueActive) return;
@@ -394,6 +437,35 @@ namespace BossRush
         {
             ArchaeologistRuntimeModule module = ArchaeologistRuntimeModule.Current;
             if (module != null) module.StartTalk(module.Data != null && !module.Data.Met);
+        }
+    }
+
+    /// <summary>考古学家身上第三个选项：直接问下不下百兽厅。</summary>
+    public sealed class ArchaeologistHallInteractable : BossRushBuildingInteractableBase
+    {
+        internal const string NameKey = "BossRush_Archaeologist_Hall";
+
+        protected override string InteractNameKey
+        {
+            get
+            {
+                LocalizationHelper.InjectLocalization(NameKey, ArchaeologistText.HollowPlace);
+                return NameKey;
+            }
+        }
+
+        protected override string LogPrefix { get { return ArchaeologistRuntimeModule.LogTag + " "; } }
+
+        protected override bool IsBuildingInteractable()
+        {
+            ArchaeologistRuntimeModule module = ArchaeologistRuntimeModule.Current;
+            return module != null && module.CanOfferHollow;
+        }
+
+        protected override void OnInteractCompleted()
+        {
+            ArchaeologistRuntimeModule module = ArchaeologistRuntimeModule.Current;
+            if (module != null) module.OfferHollow();
         }
     }
 }

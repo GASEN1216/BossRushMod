@@ -415,6 +415,13 @@ def layout_files(textures, doc, layout):
     out['lamps'] = [flip(l['at']) + [round(v, 3) for v in l['color']] + [l['power'], l['reach']] for l in layout['lamps']]
     out['motes'] = [flip([m['at'][0] + m['box'][0] / 2, m['at'][1] + m['box'][1] / 2, m['at'][2] + m['box'][2] / 2]) + m['box'] + flip(m['speed']) + m['color'] + [m['size'], m['count'], int(m['streak']), int(m['glow'])] for m in layout['motes']]
     out['bays'] = [b['id'] for b in layout['bays']]      # 前九盏灯照这个顺序各管一处
+    # 按 M 的地图：底图边长与中心（厅内坐标，tools/beast_hall_map.py 出），九处群系的标签放在各处百兽的正中。
+    frame = json.loads((SRC.parent / 'map/hall_map.json').read_text(encoding='utf-8'))
+    out['map'] = [frame['size'], *frame['centre'], *frame['rect']]     # 边长、中心 x z、外框 x0 x1 z0 z1
+    out['zones'] = []
+    for bay in layout['bays']:
+        at = [flip([b['x'], 0, b['z']]) for b in layout['beasts'] if b['biome'] == bay['id']]
+        if at: out['zones'].append([bay['id'], round(sum(p[0] for p in at) / len(at), 2), round(sum(p[2] for p in at) / len(at), 2)])
     return out
 
 

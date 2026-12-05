@@ -29,6 +29,7 @@ namespace BossRush
         private BeastHollowLife life;
         private BeastHollowGuide escort;
         private BeastHollowSecrets secrets;
+        private BeastHollowMap map;
         internal HollowAmbience Ambience { get; private set; }
         private GameCamera visitCamera;
         private float homeFov;
@@ -121,6 +122,9 @@ namespace BossRush
             escort = new BeastHollowGuide(guide, player, scenery, exhibits);
             secrets = new BeastHollowSecrets(player, scenery);
             Ambience = new HollowAmbience(scenery, exhibits.Spots.Count > 0 && exhibits.KnownCount == exhibits.Spots.Count);
+            // 地图接不上不拦人：厅照常逛，按 M 还是基地那张。
+            try { map = new BeastHollowMap(scenery, exhibits); }
+            catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "百兽厅地图没接上：" + e.Message); }
             for (int i = 0; i < 20; i++) yield return null;
             for (IEnumerator step = warp.Out(); step.MoveNext();) yield return step.Current;
             InputManager.ActiveInput(gameObject);
@@ -224,6 +228,7 @@ namespace BossRush
             Safe("input", delegate { InputManager.ActiveInput(gameObject); });
             Safe("guide", delegate { if (escort != null) escort.Dispose(); });
             Safe("secrets", delegate { if (secrets != null) secrets.Dispose(); });
+            Safe("map", delegate { if (map != null) map.Dispose(); });
             Safe("ambience", delegate { if (Ambience != null) Ambience.Set(false); });
             Safe("exhibits", delegate { if (exhibits != null) exhibits.Dispose(); });
             Safe("scenery", delegate { if (scenery != null) scenery.Dispose(); });

@@ -224,21 +224,13 @@ namespace BossRush
 
         // ---------------- 基地底下那一层 ----------------
 
-        internal static string[][] HollowInvite(bool been)
+        /// <summary>头一回聊天就说；以后想下去，按他身上的「百兽厅」。</summary>
+        internal static readonly string[][] HollowInvite =
         {
-            return been
-                ? new[]
-                {
-                    L("先别说话。你听，底下又打呼噜了。", "Quiet a second. Hear that? They're snoring down there again."),
-                    L("我正要下去给它们掸掸灰。一起？", "I was about to go dust them off. Coming?")
-                }
-                : new[]
-                {
-                    L("等等，先别说话。你听，地板底下是不是有谁在打呼噜？", "Wait, hush. Listen. Is someone snoring under the floor?"),
-                    L("基地底下还有一层，图纸上没画。我头一回是掉下去的。", "There's another level under this base. It isn't on the plans. The first time, I fell into it."),
-                    L("我把见过的、听说过的，都照原样摆在那儿了。走，带你看。", "Everything I've seen or heard of, I've set out down there, just as they are. Come on, I'll show you.")
-                };
-        }
+            L("等等，先别说话。你听，地板底下是不是有谁在打呼噜？", "Wait, hush. Listen. Is someone snoring under the floor?"),
+            L("基地底下还有一层，图纸上没画。我头一回是掉下去的。", "There's another level under this base. It isn't on the plans. The first time, I fell into it."),
+            L("我把见过的、听说过的，都照原样摆在那儿了。走，带你看。", "Everything I've seen or heard of, I've set out down there, just as they are. Come on, I'll show you.")
+        };
 
         internal static string HollowTitle { get { return L10n.T("进入基地的隐藏空间？", "Enter the hidden space under the base?"); } }
         internal static string HollowPlace { get { return L10n.T("百兽厅", "The Beast Hall"); } }

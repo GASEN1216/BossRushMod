@@ -14,10 +14,10 @@ namespace BossRush
     /// <summary>
     /// COMPAT / WIRE+：会话持有的地图数据租约。复用官方地图窗口和 POI prefab，
     /// 临时接管地图数据并返还原引用；不修改官方场景身份、不写地堡地图标记存档。
+    /// 官方地图窗口的四个钩子在 Utilities/MiniMapLeaseHooks.cs，和百兽厅共用。
     /// </summary>
-    internal sealed class StoneOutpostMap : IDisposable
+    internal sealed class StoneOutpostMap : IDisposable, IMiniMapLeaseOwner
     {
-        internal static StoneOutpostMap Active { get; private set; }
         private StoneOutpostMapDataLease dataLease;
         private Sprite sprite;
         private Texture2D texture;
@@ -35,7 +35,7 @@ namespace BossRush
 
         internal void Apply(GameObject arena, Vector3 center)
         {
-            if (Active != null) throw new InvalidOperationException("前哨地图已有 owner");
+            if (MiniMapLeaseHooks.Active != null) throw new InvalidOperationException("前哨地图已有 owner");
             MiniMapSettings settings = MiniMapSettings.Instance;
             sceneID = MultiSceneCore.ActiveSubSceneID;
             if (settings == null || string.IsNullOrEmpty(sceneID) || SceneInfoCollection.GetSceneInfo(sceneID) == null)
@@ -65,7 +65,7 @@ namespace BossRush
                 mapWorldCenter = origin, hide = false, noSignal = false
             } };
             dataLease = new StoneOutpostMapDataLease(settings, ownedMaps, origin, StoneOutpostMapRaster.WorldSize);
-            Active = this;
+            MiniMapLeaseHooks.Take(this);
             pointsRoot = new GameObject("StoneOutpost_MapPoints");
             pointsRoot.transform.SetParent(arena.transform, false);
             foreach (Transform marker in arena.GetComponentsInChildren<Transform>(true))
@@ -100,24 +100,23 @@ namespace BossRush
         }
         private SimplePointOfInterest CreatePoint(Vector3 position, string label, Color color)
         {
+            // 先启用再 Setup：官方登记表是 List，停用状态下 Setup 再启用会登记两回，离场后留下空目标条目。
             var obj = new GameObject("OutpostPOI_" + label);
-            obj.SetActive(false);
             obj.transform.SetParent(pointsRoot.transform, false);
             obj.transform.position = position;
             var point = obj.AddComponent<SimplePointOfInterest>();
             point.Color = color;
             point.ShadowColor = BossRushHudColors.Surface;
             point.Setup(displayName: label, overrideSceneID: sceneID);
-            obj.SetActive(true);
             return point;
         }
 
-        internal bool OwnsDisplay(MiniMapDisplay display)
+        public bool OwnsDisplay(MiniMapDisplay display)
         {
             return !disposed && display != null && MiniMapView.Instance != null &&
                 display.GetComponentInParent<MiniMapView>() == MiniMapView.Instance;
         }
-        internal bool OwnsPoint(MonoBehaviour point)
+        public bool OwnsPoint(MonoBehaviour point)
         {
             return point != null && pointsRoot != null && point.transform.IsChildOf(pointsRoot.transform);
         }
@@ -133,14 +132,15 @@ namespace BossRush
             point.Color = BossRushHudColors.SuccessText;
             point.Setup(displayName: SearchLabel(key) + L10n.T(" · 已搜索", " · searched"), overrideSceneID: sceneID);
         }
-        internal void PlacePin(Vector3 position)
+        public void BeforeOpen() { }
+        public void PlacePin(Vector3 position)
         {
             Vector3 local = position - origin;
             if (Mathf.Abs(local.x) > 50 || Mathf.Abs(local.z) > 50) return;
             if (pin != null) { pin.gameObject.SetActive(false); Object.Destroy(pin.gameObject); }
             pin = CreatePoint(position, L10n.T("临时标记", "Session pin"), BossRushHudColors.RarityEpic);
         }
-        internal void RefreshTitle(MiniMapView view)
+        public void RefreshTitle(MiniMapView view)
         {
             if (disposed || view == null) return;
             TMP_Text title = nameField.GetValue(view) as TMP_Text;
@@ -154,7 +154,7 @@ namespace BossRush
         {
             if (disposed) return;
             disposed = true;
-            if (ReferenceEquals(Active, this)) Active = null;
+            MiniMapLeaseHooks.Release(this);
             // 先停用 POI，官方显示池同步退还条目，再销毁目标与地图纹理。
             if (pointsRoot != null) { pointsRoot.SetActive(false); Object.Destroy(pointsRoot); }
             searches.Clear();
@@ -178,54 +178,6 @@ namespace BossRush
             if (texture != null) Object.Destroy(texture);
             dataLease = null;
             Debug.Log("[StoneOutpost] MAP_RESTORED");
-        }
-    }
-
-    [HarmonyPatch(typeof(MiniMapView), "OnOpen")]
-    internal static class StoneOutpostMapTitlePatch
-    {
-        private static void Postfix(MiniMapView __instance)
-        {
-            if (StoneOutpostMap.Active != null) StoneOutpostMap.Active.RefreshTitle(__instance);
-        }
-    }
-
-    [HarmonyPatch(typeof(MiniMapDisplay), "AutoSetup")]
-    internal static class StoneOutpostMapSetupPatch
-    {
-        private static bool Prefix(MiniMapDisplay __instance)
-        {
-            StoneOutpostMap map = StoneOutpostMap.Active;
-            if (map == null || !map.OwnsDisplay(__instance)) return true;
-            __instance.Setup(MiniMapSettings.Instance);
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(MiniMapDisplay), "HandlePointOfInterest")]
-    internal static class StoneOutpostMapPointsPatch
-    {
-        private static bool Prefix(MiniMapDisplay __instance, MonoBehaviour poi)
-        {
-            StoneOutpostMap map = StoneOutpostMap.Active;
-            return map == null || !map.OwnsDisplay(__instance) || map.OwnsPoint(poi);
-        }
-    }
-
-    [HarmonyPatch(typeof(MiniMapDisplayEntry), "OnPointerClick")]
-    internal static class StoneOutpostMapPinPatch
-    {
-        private static bool Prefix(MiniMapDisplayEntry __instance, UnityEngine.EventSystems.PointerEventData eventData)
-        {
-            StoneOutpostMap map = StoneOutpostMap.Active;
-            if (map == null || !map.OwnsDisplay(__instance.Master)) return true;
-            if (eventData.button == UnityEngine.EventSystems.PointerEventData.InputButton.Right)
-            {
-                Vector3 world;
-                if (__instance.Master.TryConvertToWorldPosition(eventData.position, out world)) map.PlacePin(world);
-                eventData.Use();
-            }
-            return false;
         }
     }
 }

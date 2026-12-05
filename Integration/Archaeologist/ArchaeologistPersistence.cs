@@ -14,10 +14,12 @@ namespace BossRush
 {
     internal sealed class ArchaeologistData
     {
-        internal bool Met, Book;
+        internal bool Met, Book, Invited;
         internal int Chats, Visits, Told, Accepted, Done;
 
         internal ArchaeologistData Clone() { return (ArchaeologistData)MemberwiseClone(); }
+        /// <summary>他提过底下那一层：从此身上多一个「百兽厅」。旧档没有 invited 键，按以前「第二次聊天必提」和去过推出来。</summary>
+        internal bool HollowKnown { get { return Invited || Visits > 0 || Chats >= 2; } }
         internal bool IsDone(int index) { return (Done & (1 << index)) != 0; }
     }
 
@@ -135,6 +137,8 @@ namespace BossRush
                 || !root.TryGetInt("chats", out d.Chats) || !root.TryGetInt("visits", out d.Visits)
                 || !root.TryGetInt("told", out d.Told) || !root.TryGetInt("accepted", out d.Accepted)
                 || !root.TryGetInt("done", out d.Done)) return null;
+            bool invited;
+            if (root.TryGetBool("invited", out invited)) d.Invited = invited; // 后加的键，旧档没有
             bool valid = d.Chats >= 0 && d.Visits >= 0 && d.Told >= 0 && d.Accepted >= 0 && d.Accepted <= QuestCount
                 && d.Done >= 0 && d.Done < (1 << QuestCount) && (d.Accepted == 0 || !d.IsDone(d.Accepted - 1));
             return valid ? d : null;
@@ -145,7 +149,7 @@ namespace BossRush
             if (d == null) return null;
             return new BossRushJsonWriter().BeginObject().Int("schemaVersion", 1)
                 .Bool("met", d.Met).Bool("book", d.Book).Int("chats", d.Chats).Int("visits", d.Visits)
-                .Int("told", d.Told).Int("accepted", d.Accepted).Int("done", d.Done).EndObject().ToString();
+                .Int("told", d.Told).Int("accepted", d.Accepted).Int("done", d.Done).Bool("invited", d.Invited).EndObject().ToString();
         }
     }
 }

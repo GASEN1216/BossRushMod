@@ -1,7 +1,7 @@
 // ============================================================================
 // BeastHollowGuide.cs - 厅里的考古学家：跟在你旁边走，走到哪只跟前就忍不住说两句
 // ============================================================================
-// 厅里没有寻路图，沿着你走过的路跟；迎面走来就让开，落得太远就在你身后的路上赶上来。闲逛组件全程挂起，出厅时放开。
+// 厅里没有寻路图，沿着你走过的路跟；你走近了就站住看着你，好让你跟他说话；落得太远就在你身后的路上赶上来。闲逛组件全程挂起，出厅时放开。
 // ============================================================================
 
 using System;
@@ -14,7 +14,7 @@ namespace BossRush
 {
     internal sealed class BeastHollowGuide : IDisposable
     {
-        private const float Near = 2.4f, Far = 3.6f, Close = 1.15f, Lost = 16f, Step = 0.55f, RemarkWithin = 3.6f, RemarkGap = 9f;
+        private const float Near = 2.4f, Far = 3.6f, Lost = 16f, Step = 0.55f, RemarkWithin = 3.6f, RemarkGap = 9f;
         private readonly CharacterMainControl guide, player;
         private readonly BeastHollowScenery scenery;
         private readonly BeastHollowExhibits exhibits;
@@ -63,15 +63,8 @@ namespace BossRush
                 guide.SetPosition(trail[Mathf.Max(0, trail.Count - 9)] + Vector3.up * 0.1f);
                 return;
             }
-            if (distance < Close)
-            {
-                // 你往这边挤，就退开让路。
-                walking = true;
-                guide.SetRunInput(false);
-                guide.SetMoveInput(Steer(distance > 0.05f ? -to / distance : guide.transform.right));
-                guide.SetAimPoint(here);
-            }
-            else if (walking ? distance < Near : distance < Far)
+            // 你走过来就站住看着你，不躲：躲开一步你就按不到「聊天」了。
+            if (walking ? distance < Near : distance < Far)
             {
                 Stop();
                 guide.SetAimPoint(here);
@@ -111,18 +104,6 @@ namespace BossRush
             Vector3 from = guide.transform.position + Vector3.up * 0.6f, way = to + Vector3.up * 0.6f - from;
             float length = way.magnitude;
             return length < 0.1f || !Physics.SphereCast(from, 0.26f, way / length, out _, length, wallMask, QueryTriggerInteraction.Ignore);
-        }
-
-        private Vector3 Steer(Vector3 want)
-        {
-            Vector3 from = guide.transform.position + Vector3.up * 0.6f;
-            for (int i = 0; i < 6; i++)
-            {
-                float angle = (i + 1) / 2 * 35f * (i % 2 == 0 ? 1f : -1f);
-                Vector3 direction = Quaternion.Euler(0f, angle, 0f) * want;
-                if (!Physics.SphereCast(from, 0.35f, direction, out _, 1.6f, wallMask, QueryTriggerInteraction.Ignore)) return direction;
-            }
-            return want;
         }
 
         private void Stop()

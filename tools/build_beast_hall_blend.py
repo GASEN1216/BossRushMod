@@ -1,6 +1,7 @@
 """把百兽厅组装成可编辑的 Blender 场景，并导出给打包脚本的网格。
 
   D:/blender/blender.exe -b --factory-startup --python-exit-code 1 --python tools/build_beast_hall_blend.py -- [--skip-render] [--only 机位]
+  ... -- --map      只从现有 .blend 渲 M 图原图（正上方正交，图片上方 = 厅内 +z = 天空岛那头），再跑 tools/beast_hall_map.py
 
 输入是 ArtSource/BeastHall/export/（原型导出的件、展开好的贴图坐标、烘好的贴图、碰撞）。成功标记 BEAST_HALL_BLEND_OK。
 改东西：在 .blend 里挪、删、改摆件，再用 --pack 从现有 .blend 重新导网格；改布局要回原型的 layout.js。
@@ -265,6 +266,29 @@ def render(only=None):
         bpy.ops.render.render(write_still=True)
 
 
+MAP = {'x': (-40, 40), 'z': (-70, 90), 'px': 16}       # M 图原图覆盖的厅内范围（米）和每米像素
+
+
+def render_map():
+    """正上方正交原图，厅内坐标对齐（Blender y = 厅内 z）。转成世界北向、羽化、画边界由 beast_hall_map.py 做。"""
+    s = bpy.context.scene
+    for engine in ('BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE'):
+        try: s.render.engine = engine; break
+        except TypeError: pass
+    s.view_settings.view_transform = 'Standard'
+    try: s.eevee.taa_render_samples = 32
+    except AttributeError: pass
+    (x0, x1), (z0, z1) = MAP['x'], MAP['z']
+    s.render.resolution_x, s.render.resolution_y = (x1 - x0) * MAP['px'], (z1 - z0) * MAP['px']
+    cam = bpy.data.objects.new('MapCamera', bpy.data.cameras.new('MapCamera')); collection('BH_Cameras').objects.link(cam)
+    cam.data.type = 'ORTHO'; cam.data.ortho_scale = max(x1 - x0, z1 - z0); cam.data.clip_end = 300
+    cam.location = ((x0 + x1) / 2, (z0 + z1) / 2, 120); cam.rotation_euler = (0, 0, 0); s.camera = cam
+    os.makedirs(os.path.join(OUT, 'map'), exist_ok=True)
+    s.render.image_settings.file_format = 'PNG'; s.render.filepath = os.path.join(OUT, 'map', 'hall_ortho.png')
+    bpy.ops.render.render(write_still=True)
+    json.dump(MAP, open(os.path.join(OUT, 'map', 'hall_ortho.json'), 'w', encoding='utf-8'))
+
+
 def export_pack():
     """按贴图把网格摊开，交给 tools/beast_hall_pack.py 打包。坐标换回原型的。"""
     os.makedirs(PACK, exist_ok=True)
@@ -318,6 +342,11 @@ def open_backs(out):
 def main():
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     path = os.path.join(OUT, 'BeastHall.blend')
+    if '--map' in args:
+        bpy.ops.wm.open_mainfile(filepath=path); render_map()
+        print('BEAST_HALL_MAP_RENDER_OK', flush=True)
+        if bpy.app.background: os._exit(0)
+        return
     if '--pack' in args:
         bpy.ops.wm.open_mainfile(filepath=path); report = {}
     else:

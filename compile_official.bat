@@ -578,6 +578,7 @@ echo(Utilities\BossRushWaitCache.cs
 echo(Utilities\BossStatScaling.cs
 echo(Utilities\BossSkillDamageRules.cs
 echo(Utilities\RaidHalfCover.cs
+echo(Utilities\MiniMapLeaseHooks.cs
 echo(Utilities\AlwaysOnRuntimeHooks.cs
 echo(Utilities\PlayerLifecycleRuntimeHooks.cs
 echo(Utilities\EntityModelFactory.cs
@@ -1674,6 +1675,7 @@ echo(Integration\BeastHollow\BeastHollowWarp.cs
 echo(Integration\BeastHollow\BeastHollowSession.cs
 echo(Integration\BeastHollow\BeastHollowGuide.cs
 echo(Integration\BeastHollow\BeastHollowSecrets.cs
+echo(Integration\BeastHollow\BeastHollowMap.cs
 echo(Integration\Archaeologist\ArchaeologistText.cs
 echo(Integration\Archaeologist\ArchaeologistPersistence.cs
 echo(Integration\Archaeologist\ArchaeologistTalk.cs
@@ -1928,6 +1930,16 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo WARNING: beast hollow pieces deploy failed.
             ) else (
                 echo Deployed beast hollow pieces to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow
+            )
+        )
+        REM The beast hall map image hall_map.png is read by BeastHollowMap via ModSprites.GetUnpacked.
+        if exist "Assets\Bestiary\Hollow\*.png" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow"
+            xcopy /Y /I "Assets\Bestiary\Hollow\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow\" >nul
+            if errorlevel 1 (
+                echo WARNING: beast hall map deploy failed.
+            ) else (
+                echo Deployed beast hall map to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow
             )
         )
         REM Body meshes have a numbered inventory per family. Require matching source and destination hashes.
