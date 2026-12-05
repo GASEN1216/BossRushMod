@@ -30,6 +30,7 @@ namespace BossRush
         internal const float TargetHeight = 3f;
         internal const string HaystackId = "fm_lair_haystack";
         internal const string IcewormId = "ta_lair_iceworm", FloatstoneId = "si_lair_floatstone";
+        internal const string StackwormId = "wh_lair_stackworm", ThundercloudId = "sz_lair_thundercloud";
         internal const string MudBreachAbility = "mud_burst", PumiceTossAbility = "pumice_toss";
         private const float BreachMaxSpeed = 12f, BreachArrival = 0.45f, BreachArrivalHeight = 0.65f;
         private const float BurningSpeedBonus = 0.25f;

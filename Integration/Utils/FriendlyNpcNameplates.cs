@@ -233,6 +233,7 @@ namespace BossRush
             plate.Group.interactable = false;
             plate.Label = label;
             plate.Name = name;
+            root.SetActive(true); // 官方对象池会把血条原件关掉，克隆出来的也是关着的
             return plate;
         }
 

@@ -191,7 +191,7 @@ namespace BossRush
         }
 
         /// <summary>解析 .brcm（布局见 tools/collectible_showcase_pack.py）；任何一处不自洽都返回 false。</summary>
-        internal static bool Parse(byte[] data, string name, out Mesh mesh, out Texture2D texture)
+        internal static bool Parse(byte[] data, string name, out Mesh mesh, out Texture2D texture, bool readable = false)
         {
             mesh = null;
             texture = null;
@@ -261,7 +261,7 @@ namespace BossRush
             mesh.uv = uvs;
             mesh.triangles = indices;
             mesh.RecalculateBounds();
-            mesh.UploadMeshData(true);
+            mesh.UploadMeshData(!readable);   // 当碰撞用或还要切开的网格得留着可读
 
             texture = new Texture2D(width, height, TextureFormat.DXT1, mipCount, false);
             texture.name = "BossRush_Collectible_" + name;

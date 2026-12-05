@@ -118,9 +118,9 @@ def main():
                              "NameTextField.GetValue(bar)asTextMeshProUGUI",
                              "bar.enabled=false;", "Object.Destroy(bar);",
                              "if(graphics[i].transform.IsChildOf(label.transform))continue;", "graphics[i].enabled=false;",
-                             "label.text=name;"]),
+                             "label.text=name;", "root.SetActive(true);"]),
             "[外观] 名牌克隆官方血条、只留官方那行名字（血条逻辑拆掉、别的图形不画；"
-            "名字自己与它底下回退字体的 TMP_SubMeshUI 整棵子树都不关）")
+            "名字自己与它底下回退字体的 TMP_SubMeshUI 整棵子树都不关；原件是关着的，克隆后要点亮）")
     for forbidden in ("CreateBrushStroke", "AddComponent<Image>", "CreateImage", "BossRushInkSkin.", "ZombieModeUIHelper.CreateText",
                       "ApplyGameFont", "fontSize="):
         require(forbidden not in create, "[外观] 名牌用官方那行名字，不自己画字、不画线、不改字号：" + forbidden)

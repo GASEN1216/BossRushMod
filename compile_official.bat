@@ -1662,6 +1662,19 @@ echo(Bestiary\Lair\BestiaryLairRules.cs
 echo(Bestiary\Lair\BestiaryLairs.cs
 echo(Bestiary\Body\BestiaryBodyGaits.cs
 echo(Bestiary\Body\BestiaryBodyAssets.cs
+echo(Integration\BeastHollow\BestiaryExhibit.cs
+echo(Integration\BeastHollow\BeastHollowScenery.cs
+echo(Integration\BeastHollow\BeastHollowLife.cs
+echo(Integration\BeastHollow\BeastHollowExhibits.cs
+echo(Integration\BeastHollow\BeastHollowWarp.cs
+echo(Integration\BeastHollow\BeastHollowSession.cs
+echo(Integration\BeastHollow\BeastHollowGuide.cs
+echo(Integration\BeastHollow\BeastHollowSecrets.cs
+echo(Integration\Archaeologist\ArchaeologistText.cs
+echo(Integration\Archaeologist\ArchaeologistPersistence.cs
+echo(Integration\Archaeologist\ArchaeologistTalk.cs
+echo(Integration\Archaeologist\ArchaeologistQuests.cs
+echo(Integration\Archaeologist\ArchaeologistRuntimeModule.cs
 echo(Bestiary\Body\BestiaryProps.cs
 echo(Bestiary\Body\BestiaryBody.cs
 echo(Bestiary\BestiarySpawnerPatches.cs
@@ -1901,6 +1914,16 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo WARNING: zombie boss gear deploy failed.
             ) else (
                 echo Deployed zombie boss gear to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ZombieMode\BossGear
+            )
+        )
+        REM Beast hollow scenery (.brcm) is read on demand by BeastHollowScenery from <modDir>\Assets\Bestiary\Hollow.
+        if exist "Assets\Bestiary\Hollow\*.brcm" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow"
+            xcopy /Y /I "Assets\Bestiary\Hollow\*.brcm" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow\" >nul
+            if errorlevel 1 (
+                echo WARNING: beast hollow pieces deploy failed.
+            ) else (
+                echo Deployed beast hollow pieces to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Bestiary\Hollow
             )
         )
         REM Body meshes have a numbered inventory per family. Require matching source and destination hashes.

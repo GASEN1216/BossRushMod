@@ -213,6 +213,7 @@ MODAL = {
     "Integration/UI/ImageViewerUI.cs": "看图器（Modal）：玩家主动打开",
     "Integration/Wedding/NPCMarriageSystem.cs": "婚礼过场（WeddingCutscene）：全屏演出",
     "Integration/WishFountain/WishFountainRewardAnimationView.cs": "许愿奖励演出（Modal）：玩家操作后播放",
+    "Integration/BeastHollow/BeastHollowWarp.cs": "进出隐藏空间的全屏卷入过场（Cutscene）：玩家确认后播放，演完即销毁",
     "ModeG/ModeGInteractable.cs": "Mode G 入口确认页（ModeGEntry）：交互打开的模态",
     "ModeG/ModeGRecapPanel.cs": "Mode G 战后回顾（ModeGRecap）：模态",
     "ModeH/ModeHRecoveryPanel.cs": "Mode H 恢复壳（ModeHRecovery）：应急模态",

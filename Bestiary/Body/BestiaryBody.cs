@@ -169,6 +169,12 @@ namespace BossRush
             }
         }
 
+        /// <summary>身体各部件的渲染器（分节的尾段在场景根下，从角色身上找不到）。</summary>
+        internal Renderer[] Renderers { get { return renderers; } }
+
+        /// <summary>跟着角色一起收起 / 亮出：分节的尾段不挂在角色下面。</summary>
+        internal void ShowTrail(bool on) { if (trail != null) trail.SetActive(on); }
+
         // ---------------- 受击（IBestiaryHitBody） ----------------
 
         public void Flash(BestiaryHitTier tier)

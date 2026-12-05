@@ -2138,6 +2138,24 @@
       "canWander": false,
       "wanderRadius": 0.0,
       "scenes": []
+    },
+    {
+      "id": "bestiary_archaeologist",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.95,\"g\":0.86,\"b\":0.66,\"a\":1.0},\"headScaleOffset\":0.02,\"foreheadHeight\":0.07,\"foreheadRound\":0.86},\"hairID\":7,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.5,\"g\":0.36,\"b\":0.24,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.35,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.5,\"g\":0.36,\"b\":0.24,\"a\":1.0},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.84,\"g\":0.7,\"b\":0.48,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.84,\"g\":0.7,\"b\":0.48,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.96,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [1636, 1251, 38],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
     }
   ]
 }

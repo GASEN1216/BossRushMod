@@ -1572,6 +1572,8 @@
       "paths": [
         "Bestiary/**/*.cs",
         "Integration/Bestiary/**/*.cs",
+        "Integration/Archaeologist/**/*.cs",
+        "Integration/BeastHollow/**/*.cs",
         "Localization/BestiaryLocalization.cs",
         "DebugAndTools/BestiaryDebugControls.cs",
         "DebugAndTools/BestiaryTestGuide.cs",
@@ -1584,7 +1586,8 @@
         "BestiaryData"
       ],
       "data": [
-        "Assets/Data/Bestiary.json"
+        "Assets/Data/Bestiary.json",
+        "Assets/Data/BeastHollow.json"
       ],
       "tests": [
         "tests/Bestiary*",
