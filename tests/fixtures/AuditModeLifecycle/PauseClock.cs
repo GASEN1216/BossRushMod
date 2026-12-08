@@ -28,6 +28,8 @@ namespace BossRush
         private void TickZombieModeDropsAndPerformance(float deltaTime) { owner.TickZombieModeDropsAndPerformanceForRuntimeModule(deltaTime); }
         private void TickZombieModeTemporaryNpcProtection() { owner.TickZombieModeTemporaryNpcProtectionForRuntimeModule(); }
         private void TickZombieModeOptionRuntime() { }
+        // 尸团与组合技（ZombieModeRuntimeModule_Horde.cs）：排在 Boss 之后，只记顺序与 deltaTime。
+        private void TickZombieModeHorde(float deltaTime) { owner.RecordHordeTick(deltaTime); }
     }
 
     public partial class ModBehaviour
@@ -54,6 +56,8 @@ namespace BossRush
         internal void UpdateModeFFortificationHighlightsForRuntimeModule() { TickOrder.Add("fort"); }
         internal void UpdateFortPlacementMode() { TickOrder.Add("placement"); }
         internal void UpdateModeFRepairSelection() { TickOrder.Add("repair"); }
+
+        internal void RecordHordeTick(float deltaTime) { RecordTick("horde", deltaTime); }
 
         private void RecordTick(string name, float deltaTime)
         {
@@ -85,8 +89,8 @@ namespace BossRush
             owner.TickClock(10f);
             Check(owner.GetZombieModeRuntimeNow() == 10f, "normal runtime clock advances on unscaled time");
             owner.RunTick(0.25f);
-            Check(Order(owner) == "wave,drops,boss,npc,fort,placement,repair", "active tick retains controller and fortification order");
-            Check(owner.TickDeltas.Count == 3 && owner.TickDeltas[0] == 0.25f && owner.TickDeltas[1] == 0.25f && owner.TickDeltas[2] == 0.25f,
+            Check(Order(owner) == "wave,drops,boss,horde,npc,fort,placement,repair", "active tick retains controller and fortification order");
+            Check(owner.TickDeltas.Count == 4 && owner.TickDeltas[0] == 0.25f && owner.TickDeltas[1] == 0.25f && owner.TickDeltas[2] == 0.25f && owner.TickDeltas[3] == 0.25f,
                 "active tick forwards the original deltaTime to time-based controllers");
 
             owner.TickOrder.Clear(); owner.TickDeltas.Clear();
@@ -100,7 +104,7 @@ namespace BossRush
             owner.TickClock(30f); owner.RunTick(0.5f);
             Check(!owner.IsZombieModeRuntimePaused() && owner.GetZombieModeRuntimeNow() == 20f,
                 "leaving photo mode resumes without charging paused duration");
-            Check(Order(owner) == "wave,drops,boss,npc,fort,placement,repair", "active tick resumes in its original order");
+            Check(Order(owner) == "wave,drops,boss,horde,npc,fort,placement,repair", "active tick resumes in its original order");
 
             owner.TickOrder.Clear(); owner.TickDeltas.Clear();
             ZombieModeUIHelper.IsModalInputPaused = true;
@@ -110,7 +114,7 @@ namespace BossRush
                 "reward-modal pause blocks the tick body");
             ZombieModeUIHelper.IsModalInputPaused = false;
             owner.TickClock(35f); owner.RunTick(0.5f);
-            Check(owner.GetZombieModeRuntimeNow() == 21f && owner.TickOrder.Count == 7,
+            Check(owner.GetZombieModeRuntimeNow() == 21f && owner.TickOrder.Count == 8,
                 "reward-modal pause is excluded from runtime deadlines and resumes ticking");
 
             owner.TickOrder.Clear();
@@ -120,7 +124,7 @@ namespace BossRush
                 "official pause-menu state blocks tick updates");
             Duckov.UI.PauseMenu.Instance.Shown = false;
             owner.TickClock(45f); owner.RunTick(0.5f);
-            Check(owner.GetZombieModeRuntimeNow() == 26f && owner.TickOrder.Count == 7,
+            Check(owner.GetZombieModeRuntimeNow() == 26f && owner.TickOrder.Count == 8,
                 "leaving the pause menu excludes its duration from runtime deadlines");
 
             owner.TickOrder.Clear();
@@ -130,7 +134,7 @@ namespace BossRush
                 "inactive tick resets pause-clock state and skips runtime controllers");
             run.LifecyclePhase = ZombieModeLifecyclePhase.Active;
             owner.TickClock(55f); owner.RunTick(0.5f);
-            Check(owner.GetZombieModeRuntimeNow() == 55f && owner.TickOrder.Count == 7,
+            Check(owner.GetZombieModeRuntimeNow() == 55f && owner.TickOrder.Count == 8,
                 "new active run starts a clean unscaled runtime clock");
 
             Console.WriteLine("AuditModeLifecycle pause clock/tick: " + checks + " PASS / 0 FAIL");

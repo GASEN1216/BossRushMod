@@ -266,7 +266,8 @@ def main() -> int:
         if result: return result
         if "DepositDataManager.ClearAll();" in body:
             return fail(label + " retrieve must preserve failed records")
-    for token in ["DepositDataManager.RemoveItem(restored.DepositData);", "RefundRetrieveFee(paidFee - deliveredFee, paidFee > deliveredFee, transaction);",
+    for token in ["DepositDataManager.RemoveItem(restored.DepositData);", "int refundFee = transaction.Requisition && deliveredFee > 0 ? 0 : paidFee - deliveredFee;",
+                  "RefundRetrieveFee(refundFee, refundFee > 0, transaction);",
                   "if (ReferenceEquals(transactionOwner, transaction))", "CleanupRestoredRetrieveAllItems(restoredItems);"]:
         result = require(retrieve_all_body, token, "bulk uses stable records and cannot release a replacement owner")
         if result: return result

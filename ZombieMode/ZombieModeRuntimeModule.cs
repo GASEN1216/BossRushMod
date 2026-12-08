@@ -95,6 +95,7 @@ namespace BossRush
             TickZombieModeDropsAndPerformance(deltaTime);
             TickZombieModeOptionRuntime();
             owner.TickZombieModeBossControllerForRuntimeModule(deltaTime);
+            TickZombieModeHorde(deltaTime);
             TickZombieModeTemporaryNpcProtection();
             owner.UpdateModeFFortificationHighlightsForRuntimeModule();
             owner.UpdateFortPlacementMode();
@@ -834,6 +835,7 @@ namespace BossRush
                 SettleZombieModeRunMedals(false);
             }
 
+            ResetZombieModeHorde();
             RemoveZombieModeAttributeModifiers();
             RemoveZombieModeOptionRuntimeEffects();
             CleanupZombieModeWaveObjectiveState(destroyGameObjects);
@@ -1128,6 +1130,8 @@ namespace BossRush
 
         public override void OnDestroy()
         {
+            ResetZombieModeHorde();
+            horde = null;
             ZombieModeCombatVfx.ResetStaticCaches();
             ZombieModeEntryDebt.ResetStaticCaches();
             ZombieModeMetaService.TryFlushOnHostDestroy();

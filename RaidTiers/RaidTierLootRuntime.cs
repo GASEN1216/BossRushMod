@@ -63,7 +63,7 @@ namespace BossRush
         private const int MaxExtraPerCrate = 4;
         private static readonly List<int> templateQualities = new List<int>(16);
 
-        internal static void OnCharacterDead(CharacterMainControl c)
+        internal static void OnCharacterDead(CharacterMainControl c, bool forceBoss = false)
         {
             try
             {
@@ -76,7 +76,7 @@ namespace BossRush
                 if (inv == null) return;
 
                 CharacterRandomPreset preset = c.characterPreset;
-                bool isBoss = preset != null && preset.isBoss;
+                bool isBoss = forceBoss || (preset != null && preset.isBoss);
                 int floor = RaidTierConfig.QualityFloorBonus(tier);
                 int minQuality = isBoss ? Mathf.Clamp(3 + floor, 1, 8) : Mathf.Clamp(1 + floor, 1, 8);
                 // 首领身上常只有装备不带背包件，按至少 2 件算基数，保证打首领有感。

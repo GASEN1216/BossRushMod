@@ -366,24 +366,25 @@ namespace BossRush
             return zombieModeRuntimeModule.IsZombieModeTemporaryRealNpc(component);
         }
 
+        // 兼容已有调用者。临时 NPC 服务现在统一结算战地支援令。
         public bool CanAffordZombieModePurificationPointsForRealNpc(Component component, int cost)
         {
-            return zombieModeRuntimeModule.CanAffordZombieModePurificationPointsForRealNpc(component, cost);
+            return zombieModeRuntimeModule.CanAffordZombieModeRequisitionForRealNpc(component, cost);
         }
 
         public bool TrySpendZombieModePurificationPointsForRealNpc(Component component, int cost, string reason)
         {
-            return zombieModeRuntimeModule.TrySpendZombieModePurificationPointsForRealNpc(component, cost, reason);
+            return zombieModeRuntimeModule.TrySpendZombieModeRequisitionForRealNpc(component, cost, reason);
         }
 
         public void RefundZombieModePurificationPointsForRealNpc(Component component, int cost, bool shouldRefund)
         {
-            zombieModeRuntimeModule.RefundZombieModePurificationPointsForRealNpc(component, cost, shouldRefund);
+            zombieModeRuntimeModule.RefundZombieModeRequisitionForRealNpc(component, cost, shouldRefund);
         }
 
         public int GetZombieModePurificationPointsForRealNpcUi(Component component)
         {
-            return zombieModeRuntimeModule.GetZombieModePurificationPointsForRealNpcUi(component);
+            return zombieModeRuntimeModule.GetZombieModeRequisitionsForRealNpcUi(component);
         }
 
         public string GetZombieModeNpcHealCurrencyLabel(Component component, int cost)

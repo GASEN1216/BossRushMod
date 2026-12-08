@@ -114,7 +114,20 @@ public static class CourierPaidLootSweepService { public static void CloseServic
 
 namespace BossRush
 {
-    public sealed class ModBehaviour { public static void DevLog(string value) { } }
+    public sealed class ModBehaviour
+    {
+        private readonly ZombieModeRunState state;
+        internal ModBehaviour(ZombieModeRunState state) { this.state = state; }
+        public static void DevLog(string value) { }
+        internal void BeginZombieModePreparationForRewardRuntimeModule(int runId, bool first, bool reserve)
+        {
+            state.CombatPhase = ZombieModeCombatPhase.Preparation;
+        }
+        internal void BeginZombieModeExtractionOpportunityForRewardRuntimeModule(int runId)
+        {
+            state.CombatPhase = ZombieModeCombatPhase.ExtractionOpportunity;
+        }
+    }
     internal sealed class BossRushStatModifierRecord
     {
         internal ItemStatsSystem.Item CharacterItem;
@@ -160,6 +173,10 @@ namespace BossRush
         internal int RunId, CurrentWave, PurificationPoints, FieldRequisitionCharges, RemainingInvestedPoints, EarnedPurificationPoints, LastSpendFromInvestedPoints, GuaranteedMerchantPurchaseMinQuality;
         internal long InvestedCashRemainder;
         internal bool GuaranteedMerchantPurchasePending;
+        internal bool StarterFreePickPending;
+        internal ZombieModeCombatPhase CombatPhase;
+        internal ZombieModeRewardNode CurrentRewardNode;
+        internal int FreeRefreshesRemainingCurrentNode, PaidRefreshIndexCurrentNode;
         internal int LifecyclePhase;
         internal readonly List<ZombieModeTemporaryNpc> TemporaryNpcs = new List<ZombieModeTemporaryNpc>();
         internal readonly List<ZombieModeTemporaryRealNpcRecord> TemporaryRealNpcs = new List<ZombieModeTemporaryRealNpcRecord>();
@@ -179,7 +196,29 @@ namespace BossRush
         internal readonly Dictionary<GameObject,Action> ObjectCleanups = new Dictionary<GameObject,Action>();
         internal Func<int,bool> ItemGrant;
         internal Func<int,bool> NurseEffect;
-        internal ZombieModeRuntimeModule(ZombieModeRunState value) { runState=value; }
+        private readonly ModBehaviour owner;
+        internal readonly List<string> DeliveredNpcRewards = new List<string>();
+        internal bool RewardDeliveryFailed;
+        internal ZombieModeRewardType RerolledReward;
+        internal ZombieModeRuntimeModule(ZombieModeRunState value) { runState=value; owner=new ModBehaviour(value); }
+        private bool IsZombieModeRewardUnaffordable(ZombieModeRewardType reward) { return false; }
+        private bool ApplyZombieModeReward(ZombieModeRewardType reward) { return !RewardDeliveryFailed; }
+        private void RecordZombieModeRewardSynergyPick(ZombieModeRewardType reward) { }
+        private void RollZombieModeRewardOptions()
+        {
+            runState.CurrentRewardNode.Options.Clear();
+            runState.CurrentRewardNode.Options.Add(RerolledReward);
+        }
+        private void ShowZombieModeRewardSelection(int runId, bool bossNode) { }
+        private void ClearZombieModeRewardShell() { }
+        private void SpawnZombieModeTemporaryNpc(int runId, string type, bool bossStock)
+        {
+            DeliveredNpcRewards.Add(runState.CombatPhase + ":" + type + ":" + bossStock);
+        }
+        private void SpawnZombieModeTemporaryRealNpc(int runId, string type)
+        {
+            DeliveredNpcRewards.Add(runState.CombatPhase + ":" + type);
+        }
         internal bool TrySpendZombieModeFieldRequisitionCharge(string reason)
         {
             if (runState == null || runState.FieldRequisitionCharges <= 0) return false;

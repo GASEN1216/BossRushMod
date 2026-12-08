@@ -400,19 +400,21 @@ namespace BossRush
             stageRingTarget = magnitude;
             magnitudeText.color = magnitude > 0.999f ? BossRushUIColors.RarityLegendary : BossRushUIColors.TextPrimary;
 
-            int tendencyCost = GetTendencyCost();
             bool leansUp = currentTendencyChance > 0.5f;
+            string tendencyFormat = IsPaidWithRequisition()
+                ? (leansUp ? L10n.T("增益 {0}", "{0} benefit") : L10n.T("减益 {0}", "{0} penalty"))
+                : (leansUp ? L10n.T("增益 {0} · 另加 {1}", "{0} benefit · +{1}") : L10n.T("减益 {0} · 另加 {1}", "{0} penalty · +{1}"));
             tendencyText.text = Mathf.Abs(currentTendencyChance - 0.5f) < 0.001f
                 ? L10n.T("增益减益各半", "Benefit / penalty 50/50")
-                : string.Format(leansUp ? L10n.T("增益 {0} · 另加 {1}", "{0} benefit · +{1}") : L10n.T("减益 {0} · 另加 {1}", "{0} penalty · +{1}"),
-                    FormatPercent(leansUp ? currentTendencyChance : 1f - currentTendencyChance), FormatAmount(tendencyCost));
+                : string.Format(tendencyFormat, FormatPercent(leansUp ? currentTendencyChance : 1f - currentTendencyChance),
+                    FormatAmount(GetTendencyCost()));
 
             float lean = (currentTendencyChance - 0.5f) / 0.8f;
             tendencyFill.anchorMin = new Vector2(0.5f + Mathf.Min(0f, lean), 0f);
             tendencyFill.anchorMax = new Vector2(0.5f + Mathf.Max(0f, lean), 1f);
             tendencyFill.GetComponent<Image>().color = leansUp ? BossRushUIColors.Success : BossRushUIColors.Danger;
 
-            int totalCost = currentMoney + tendencyCost;
+            int totalCost = GetReforgePrice();
             long shortfall = totalCost - GetPlayerMoney();
             bool executable = ReforgeSystem.CanExecuteReforge(selectedItem);
             statusText.text = !executable ? L10n.T("能重铸的属性都固定了", "Every reforgeable stat is locked")
@@ -432,12 +434,19 @@ namespace BossRush
             return string.Format(L10n.T("{0}的保底攒到 {1}%", "{0} guarantee at {1}%"), extremeTarget.DisplayName, Mathf.FloorToInt(progress));
         }
 
+        private int GetReforgePrice()
+        {
+            return IsPaidWithRequisition()
+                ? ZombieModeTuning.FieldRequisitionCostPerService
+                : currentMoney + GetTendencyCost();
+        }
+
         private void OnReforgeButtonClick()
         {
             if (selectedItem == null) return;
             if (isReforging || !ReforgeSystem.CanExecuteReforge(selectedItem)) return;
 
-            int totalCost = currentMoney + GetTendencyCost();
+            int totalCost = GetReforgePrice();
             if (totalCost < 0) return;
 
             BossRushAudioManager.Instance.PlayReforgeSFX();
@@ -445,7 +454,7 @@ namespace BossRush
             isReforging = true;
             reforgeNotice = string.Empty;
 
-            bool paidWithPurification = false;
+            bool paidWithRequisition = false;
             bool paidWithGold = false;
             long goldDebited = 0L;
             bool reforgeCompleted = false;
@@ -455,13 +464,13 @@ namespace BossRush
                 if (totalCost > 0)
                 {
                     bool paid;
-                    if (IsPaidWithPurification())
+                    if (IsPaidWithRequisition())
                     {
                         paid = ModBehaviour.Instance.TrySpendZombieModePurificationPointsForRealNpc(
                             currentController,
                             totalCost,
                             "ZombieModeTempGoblinReforge");
-                        paidWithPurification = paid;
+                        paidWithRequisition = paid;
                     }
                     else
                     {
@@ -501,7 +510,7 @@ namespace BossRush
                 {
                     if (!reforgeCompleted)
                     {
-                        if (paidWithPurification && ModBehaviour.Instance != null)
+                        if (paidWithRequisition && ModBehaviour.Instance != null)
                             ModBehaviour.Instance.RefundZombieModePurificationPointsForRealNpc(currentController, totalCost, true);
                         if (paidWithGold) EconomyManager.Add(goldDebited);
                     }

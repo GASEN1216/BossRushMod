@@ -6,7 +6,7 @@
 //     要的是变好的那头（后坐力是 Min）；倾向偏向减益时反过来。
 //   - 停手：抽到目标后两颗按钮停用 EXTREME_HOLD_SECONDS 秒，主按钮写出是哪条。
 //   - 连洗：按当前两根滑条逐次走 OnReforgeButtonClick（扣费、退款只有那一份），
-//     出目标、付不起、换物品、关界面或再点一下就停。
+//     出目标、固定目标、付不起、换物品、关界面或再点一下就停。
 // ============================================================================
 
 using ItemStatsSystem;
@@ -64,7 +64,8 @@ namespace BossRush
             reforgeReady = executable && affordable;
             if (extremeTarget != null && extremeTarget.IsLocked)
             {
-                extremeTarget = null;   // 目标已经固定，不会再变，盯着它会一直洗下去
+                StopAutoReforge();
+                extremeTarget = null;
             }
 
             bool running = autoReforgeItem != null;
@@ -74,7 +75,7 @@ namespace BossRush
             mainButton.interactable = reforgeReady && !held && !running;
             holdFill.gameObject.SetActive(held);
             mainButtonLabel.text = held ? extremeHoldLabel
-                : string.Format(IsPaidWithPurification() ? L10n.T("重铸 · {0} 净化点", "Reforge · {0} Purification") : L10n.T("重铸 · {0}", "Reforge · {0}"),
+                : string.Format(IsPaidWithRequisition() ? L10n.T("重铸 · {0} 战地支援令", "Reforge · {0} Field Requisition") : L10n.T("重铸 · {0}", "Reforge · {0}"),
                     FormatAmount(totalCost));
 
             autoReforgeButton.gameObject.SetActive(executable);

@@ -176,6 +176,15 @@ namespace BossRush
             recoveryOwner.ReliablePoint = new Vector3(float.NaN, 0, 0); zombie.transform.rotation = new Quaternion(); recoveryOwner.Tick(1);
             Check(zombie.Teleports == 0 && Same(zombie.transform.rotation, new Quaternion()), "even a selector success flag cannot admit a nonfinite target");
 
+            Reset(); recoveryOwner = new Owner { ZombieActive = true }; zombie = TrackedZombie(recoveryOwner, "horde");
+            recoveryOwner.Runtime.RegisterEnemyRecoveryAnchor(zombie, zombie.transform.position);
+            recoveryOwner.Zombie.HordeControlled.Add(zombie);
+            zombie.transform.position = new Vector3(float.PositiveInfinity, 0, 0); recoveryOwner.Tick(1);
+            Check(zombie.Teleports == 0 && zombie.Controller.SafeTeleports == 0 && recoveryOwner.Zombie.StackChecks == 0,
+                "horde-controlled zombies are neither recovered nor un-stacked while the formation places them");
+            recoveryOwner.Zombie.HordeControlled.Clear(); zombie.transform.position = Vector3.zero; recoveryOwner.Tick(1);
+            Check(recoveryOwner.Zombie.StackChecks > 0 && recoveryOwner.Zombie.LastStackCheck == zombie, "released horde zombies are monitored again");
+
             Reset(); recoveryOwner = new Owner { DActive = true }; zombie = Enemy("tracked D"); recoveryOwner.D.Add(zombie);
             recoveryOwner.Runtime.RegisterEnemyRecoveryAnchor(zombie, zombie.transform.position);
             zombie.transform.position = new Vector3(float.PositiveInfinity, 0, 0); recoveryOwner.Tick(1);

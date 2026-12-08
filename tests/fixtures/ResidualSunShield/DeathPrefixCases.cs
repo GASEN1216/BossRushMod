@@ -25,8 +25,9 @@ internal static class DeathPrefixCases
         Order.Clear(); ExtraDropCalls = 0;
         bloom.InvokeOfficialDeath(new DamageInfo(main));
         expect(ReferenceEquals(bloom.characterPreset, original), "prefix restored original preset before official death");
-        expect(Order.Count == 3 && Order[0] == "counter:Cname_Boss_Red" && Order[1] == "reward" && Order[2] == "box",
-            "official counter precedes reward preparation and corpse creation with original identity");
+        expect(Order.Count == 4 && Order[0] == "raid-loot:boss" && Order[1] == "counter:Cname_Boss_Red"
+            && Order[2] == "reward" && Order[3] == "box",
+            "flower receives one boss-tier raid bonus and preserves official counter and exclusive corpse reward order");
         expect(ExtraDropCalls == 0, "bloom skips inherited boss extra drop handlers");
         expect(runtime.nameKey == "BossRush_EclipseBloom_Name", "restoring character identity does not mutate runtime preset");
 
@@ -37,7 +38,8 @@ internal static class DeathPrefixCases
         Order.Clear(); ExtraDropCalls = 0;
         normal.InvokeOfficialDeath(new DamageInfo(main));
         expect(ExtraDropCalls == 4, "normal boss retains all four extra drop handlers");
-        expect(Order.Count == 3 && Order[0] == "counter:Cname_Boss_Red" && Order[1] == "reward" && Order[2] == "box",
+        expect(Order.Count == 4 && Order[0] == "raid-loot:default" && Order[1] == "counter:Cname_Boss_Red"
+            && Order[2] == "reward" && Order[3] == "box",
             "normal boss official order is unchanged");
         var incomplete = new GameObject("incomplete").AddComponent<CharacterMainControl>();
         incomplete.gameObject.AddComponent<EclipseBloomAbilityController>();
@@ -104,5 +106,13 @@ namespace BossRush
     /// <summary>百兽志 P11 失物送回的转发（生产里不是主角或没有在外的失物 O(1) 返回）；这里只记次数。</summary>
     internal static class BestiaryDrops { internal static void OnCharacterDead(CharacterMainControl value, DamageInfo info) { } }
     internal static class BestiaryLostItems { internal static int Calls; internal static void OnCharacterDead(CharacterMainControl value) { Calls++; } }
-    internal static class RaidTierLootRuntime { internal static void OnCharacterDead(CharacterMainControl value) { } }
+    /// <summary>断界戟挑飞落地的转发（生产里没有挑飞中的目标时 O(1) 返回，只挪坐标）；这里只记次数。</summary>
+    internal static class FenHuangComboManager { internal static int Calls; internal static void SettleAirborneTargetBeforeDeathLoot(CharacterMainControl value) { Calls++; } }
+    internal static class RaidTierLootRuntime
+    {
+        internal static void OnCharacterDead(CharacterMainControl value, bool forceBoss = false)
+        {
+            DeathPrefixCases.Order.Add(forceBoss ? "raid-loot:boss" : "raid-loot:default");
+        }
+    }
 }

@@ -970,11 +970,11 @@ namespace BossRush
             }
         }
 
-        private static int CalculateZombieModeLootboxStarValue(InteractableLootbox lootbox, int fallbackMin)
+        private static int CalculateZombieModeLootboxStarValue(InteractableLootbox lootbox, int unreadableInventoryValue)
         {
             if (lootbox == null || lootbox.Inventory == null || lootbox.Inventory.Content == null)
             {
-                return fallbackMin;
+                return unreadableInventoryValue;
             }
 
             long totalRaw = 0L;
@@ -990,7 +990,7 @@ namespace BossRush
 
             if (totalRaw <= 0L)
             {
-                return fallbackMin;
+                return 0;
             }
 
             return Mathf.Clamp(Mathf.CeilToInt(totalRaw / 150f), 15, 120);

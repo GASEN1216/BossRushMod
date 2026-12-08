@@ -134,6 +134,7 @@ echo(Localization\PetNestLocalization.cs
 echo(Localization\RandomEventsLocalization.cs
 echo(Localization\ModConfigOptionLocalization.cs
 echo(Localization\DailyReportLocalization.cs
+echo(Localization\ZombieModeHordeLocalization.cs
 echo(Common\Lifecycle\IBossRushRuntimeModule.cs
 echo(Common\Lifecycle\SceneRuntimeContext.cs
 echo(Common\Lifecycle\BossRushRuntimeModuleHost.cs
@@ -939,6 +940,18 @@ echo(ZombieMode\ZombieModeDamageRuntime.cs
 echo(ZombieMode\ZombieModeBossVisuals.cs
 echo(ZombieMode\ZombieModeBossGear.cs
 echo(ZombieMode\ZombieModeBossZoneArt.cs
+echo(ZombieMode\ZombieModeRuntimeModule_Horde.cs
+echo(ZombieMode\ZombieModeHordeRules.cs
+echo(ZombieMode\ZombieModeHordeMember.cs
+echo(ZombieMode\ZombieModeHordeCorpse.cs
+echo(ZombieMode\ZombieModeHordeFx.cs
+echo(ZombieMode\ZombieModeHordeFormation.cs
+echo(ZombieMode\ZombieModeHordeRuntime.cs
+echo(ZombieMode\ZombieModeHordeWall.cs
+echo(ZombieMode\ZombieModeHordeSnake.cs
+echo(ZombieMode\ZombieModeHordeBall.cs
+echo(ZombieMode\ZombieModeHordeMountain.cs
+echo(ZombieMode\ZombieModeHordeCombos.cs
 echo(ZombieMode\ZombieModePlayerSlowRuntime.cs
 echo(ZombieMode\ZombieModeSpawner.cs
 echo(ZombieMode\ZombieModeRuntimeModule_WaveController.cs

@@ -65,6 +65,9 @@ namespace UnityEngine
         public static int Max(int a, int b) { return Math.Max(a, b); }
         public static float Max(float a, float b) { return Math.Max(a, b); }
         public static float Min(float a, float b) { return Math.Min(a, b); }
+        public static int Min(int a, int b) { return Math.Min(a, b); }
+        public static int Clamp(int value, int min, int max) { return Math.Min(Math.Max(value, min), max); }
+        public static int CeilToInt(float value) { return (int)Math.Ceiling(value); }
     }
     public static class Debug
     {
@@ -147,11 +150,10 @@ namespace BossRush
         public bool IsBoss, DeathSettled, RemovedFromRuntime;
         public ZombieModeEnemyKind EnemyKind;
     }
-    public enum ZombieModeWaveObjectiveType { KillCount = 0 }
     public sealed class ZombieModeRunState
     {
         public int RunId, SceneBuildIndex, CurrentWave, LastCompletedWave, CurrentWaveKills, CurrentWaveKillTarget;
-        public int CurrentWaveBossesRemaining, LivingZombieCount, LivingNormalZombieCount, TotalRunKills;
+        public int CurrentWaveBossesRemaining, LivingZombieCount, LivingNormalZombieCount, TotalRunKills, PendingNormalZombieSpawns;
         public int PollutionFromNatural, NextSpawnPointIndex;
         public bool ObjectiveTimedOut;
         public bool IsCleaningUp, BeaconChanneling, ExtractionChanneling, ObjectiveActive, NextWaveRiftOverdrivePending;
@@ -300,7 +302,12 @@ namespace BossRush
         }
         internal bool IsZombieModePlayerInsideActiveSafeZone()
         { return AnyZombieModeSafeZoneActive && (CharacterMainControl.Main.transform.position - runState.ActiveSafeZoneCenter).sqrMagnitude <= runState.ActiveSafeZoneRadius * runState.ActiveSafeZoneRadius; }
-        private void TickZombieModeAmbientZombiePressure(int id, float delta) { owner.Stage("ambient-pressure"); }
+        private void ReconcileZombieModeLivingEnemyCounts(int id) { owner.Stage("ambient-pressure"); }
+        private Cysharp.Threading.Tasks.UniTask SpawnZombieModeWaveAcrossMapAsync(int id, int count, bool adjustKillTargetOnFailure)
+        {
+            owner.Stage("ambient-spawn");
+            return new Cysharp.Threading.Tasks.UniTask();
+        }
         private void CleanupZombieModePreparationObjects(int id)
         { owner.Stage("cleanup-preparation"); runState.ActiveSafeZoneActive = runState.PortableSafeZoneActive = false; }
         private void CleanupZombieModeExpiredDropCandidates(bool all) { owner.Stage("cleanup-drops"); }

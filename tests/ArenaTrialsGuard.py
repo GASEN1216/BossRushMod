@@ -4,7 +4,7 @@
 战规表（哪档几条、叫什么）由 ArenaExpeditionOrderGuard 钉；本守卫钉局内实现里容易被后续改动悄悄打断的点：
 
 1. 归属：唯一 owner 是 WavesArenaRuntimeModule_Expedition——BeginExpeditionRun 在开本局快照之后 Begin，
-   EndExpeditionRun 第一句 End（切图、模块销毁都走它）；IsExpeditionTrialLive 认竞技场激活、非 Mode D 借用、快照还在。
+   EndExpeditionRun 只关闭出征令战规（切图、模块销毁都走它）；IsExpeditionTrialLive 认竞技场激活、非 Mode D 借用、快照还在。
 2. 接线：开波在 SpawnNextEnemy 出完标题幕之后、收波在 ProceedAfterWaveFinished 推进波次之前；
    普通 Boss 与内容 Boss 两处乘战帖的入口都把首领登记进战规；掉落入口加词缀件数、断补减半弹药（两条路径都要）。
 3. 生命周期（AGENTS §4.6 / §4.12）：全局 Health.OnHurt / OnDead 由私有布尔守着只订一次、Shutdown 退订；
@@ -98,8 +98,8 @@ def check_ownership(errors):
     require(errors, 0 <= state_at < trials_at,
             "[Owner] BeginExpeditionRun 必须在 ArenaExpeditionState.Begin 之后 ArenaTrials.Begin(this, run, IsExpeditionTrialLive)")
     end = compact(body_of(expedition, "private static void EndExpeditionRun()"))
-    require(errors, end.startswith("ArenaTrials.End();"),
-            "[Owner] EndExpeditionRun 第一句必须 ArenaTrials.End()（切图 / 模块销毁都经这里收掉战规）")
+    require(errors, end.startswith("if(ArenaTrials.Active!=null&&!ArenaTrials.Active.IsRaidMode)ArenaTrials.End();"),
+            "[Owner] EndExpeditionRun 只可关闭出征令战规，普通出击换层时保留险境战规")
     live = compact(body_of(expedition, "private bool IsExpeditionTrialLive()"))
     require(errors, live == "returnIsActive&&owner!=null&&!owner.IsModeDActive&&ArenaExpeditionState.Current!=null;",
             "[Owner] IsExpeditionTrialLive 必须认竞技场激活、非 Mode D 借用、本局快照还在")

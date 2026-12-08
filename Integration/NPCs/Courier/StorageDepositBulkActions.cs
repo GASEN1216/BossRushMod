@@ -150,7 +150,7 @@ namespace BossRush
                     string retrieveColor = canAfford
                         ? (retrieveHovered ? DepositSuccessHoverHex : DepositSuccessHex)
                         : (retrieveHovered ? DepositTextHex : DepositMutedHex);
-                    string feeText = GetRetrieveFeePrefix() + totalFee.ToString("N0");
+                    string feeText = FormatRetrieveFeeText(totalFee, true);
                     if (!canAfford)
                     {
                         feeText = "<color=" + DepositDangerHex + ">" + feeText + "</color>";
@@ -530,8 +530,8 @@ namespace BossRush
             int totalFee = CalculateTotalRetrieveFee();
             if (!CanAffordRetrieveFee(totalFee))
             {
-                string msg = IsZombieModeTemporaryCourierPurificationService()
-                    ? GetTemporaryCourierPurificationInsufficientText()
+                string msg = IsZombieModeTemporaryCourierRequisitionService()
+                    ? GetTemporaryCourierRequisitionInsufficientText()
                     : LocalizationHelper.GetLocalizedText("BossRush_StorageService_InsufficientFunds");
                 NotificationText.Push(msg);
                 ModBehaviour.DevLog("[StorageDepositService] 全部取出余额不足，已跳过物品恢复");
@@ -570,7 +570,7 @@ namespace BossRush
                 int payableFee = CalculateRetrieveAllRestoredFee(restoredItems);
                 if (!TryPayRetrieveFee(payableFee, "ZombieModeTempCourierDepositRetrieveAll", transaction))
                 {
-                    NotificationText.Push(transaction.Purification ? GetTemporaryCourierPurificationInsufficientText()
+                    NotificationText.Push(transaction.Requisition ? GetTemporaryCourierRequisitionInsufficientText()
                         : LocalizationHelper.GetLocalizedText("BossRush_StorageService_InsufficientFunds"));
                     return;
                 }
@@ -602,7 +602,9 @@ namespace BossRush
             }
             finally
             {
-                RefundRetrieveFee(paidFee - deliveredFee, paidFee > deliveredFee, transaction);
+                // 征用令按一次取回结算，有收费物品交付后不按原现金估值返钱。
+                int refundFee = transaction.Requisition && deliveredFee > 0 ? 0 : paidFee - deliveredFee;
+                RefundRetrieveFee(refundFee, refundFee > 0, transaction);
                 CleanupRestoredRetrieveAllItems(restoredItems);
                 if (ReferenceEquals(transactionOwner, transaction))
                 {
@@ -695,8 +697,8 @@ namespace BossRush
             }
 
             Transform npc = transaction != null ? transaction.Npc : courierNPCTransform;
-            bool purification = transaction != null ? transaction.Purification : IsZombieModeTemporaryCourierPurificationService();
-            if (purification && ModBehaviour.Instance != null)
+            bool requisition = transaction != null ? transaction.Requisition : IsZombieModeTemporaryCourierRequisitionService();
+            if (requisition && ModBehaviour.Instance != null)
             {
                 return ModBehaviour.Instance.TrySpendZombieModePurificationPointsForRealNpc(
                     npc,
@@ -725,8 +727,8 @@ namespace BossRush
             {
                 if (transaction != null && transaction.Slot != Saves.SavesSystem.CurrentSlot) return;
                 Transform npc = transaction != null ? transaction.Npc : courierNPCTransform;
-                bool purification = transaction != null ? transaction.Purification : IsZombieModeTemporaryCourierPurificationService();
-                if (purification && ModBehaviour.Instance != null)
+                bool requisition = transaction != null ? transaction.Requisition : IsZombieModeTemporaryCourierRequisitionService();
+                if (requisition && ModBehaviour.Instance != null)
                 {
                     ModBehaviour.Instance.RefundZombieModePurificationPointsForRealNpc(npc, totalFee, true);
                     return;
@@ -867,30 +869,26 @@ namespace BossRush
             }
         }
 
-        private static string FormatRetrieveFeeText(int fee)
+        private static string FormatRetrieveFeeText(int fee, bool showCashSymbol = false)
         {
-            return IsZombieModeTemporaryCourierPurificationService()
-                ? GetRetrieveFeePrefix() + fee.ToString("N0")
-                : fee.ToString("N0");
+            if (IsZombieModeTemporaryCourierRequisitionService())
+            {
+                return L10n.T("战地支援令 ", "Field Requisitions ") + ZombieModeTuning.RequisitionFeeForService(fee);
+            }
+
+            return (showCashSymbol ? L10n.T("￥", "$") : string.Empty) + fee.ToString("N0");
         }
 
-        private static string GetRetrieveFeePrefix()
-        {
-            return IsZombieModeTemporaryCourierPurificationService()
-                ? L10n.T("净化点 ", "Purification ")
-                : L10n.T("￥", "$");
-        }
-
-        private static bool IsZombieModeTemporaryCourierPurificationService()
+        private static bool IsZombieModeTemporaryCourierRequisitionService()
         {
             return courierNPCTransform != null &&
                    ModBehaviour.Instance != null &&
                    ModBehaviour.Instance.IsZombieModeTemporaryRealNpc(courierNPCTransform);
         }
 
-        private static string GetTemporaryCourierPurificationInsufficientText()
+        private static string GetTemporaryCourierRequisitionInsufficientText()
         {
-            return L10n.T("净化点不足。打倒敌人后捡起掉落的净化星就能攒点，攒够再来。", "Not enough Purification. Pick up the Purification stars enemies drop to earn more, then come back.");
+            return L10n.T("战地支援令不足。", "Not enough Field Requisitions.");
         }
 
         private static IEnumerator UpdateSingleRetrieveUiNextFrame()
@@ -901,7 +899,7 @@ namespace BossRush
 
         private static void UpdateSingleRetrieveUiDeferred()
         {
-            if (!IsZombieModeTemporaryCourierPurificationService() || ModBehaviour.Instance == null)
+            if (!IsZombieModeTemporaryCourierRequisitionService() || ModBehaviour.Instance == null)
             {
                 return;
             }
@@ -911,7 +909,7 @@ namespace BossRush
 
         private static void UpdateSingleRetrieveUi()
         {
-            if (!IsZombieModeTemporaryCourierPurificationService())
+            if (!IsZombieModeTemporaryCourierRequisitionService())
             {
                 return;
             }
@@ -956,14 +954,14 @@ namespace BossRush
                     if (interactionText != null)
                     {
                         interactionText.text = canAfford
-                            ? L10n.T("取回（净化点）", "Retrieve (Purification)")
-                            : L10n.T("净化点不足", "Not enough Purification");
+                            ? L10n.T("取回（战地支援令）", "Retrieve (Field Requisition)")
+                            : L10n.T("战地支援令不足", "Not enough Field Requisitions");
                     }
                 }
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[StorageDepositService] [WARNING] 更新单件取回净化点 UI 失败: " + e.Message);
+                ModBehaviour.DevLog("[StorageDepositService] [WARNING] 更新单件取回战地支援令 UI 失败: " + e.Message);
             }
         }
 

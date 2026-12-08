@@ -7,9 +7,11 @@
 
 using System;
 using System.Collections;
+using System.Reflection;
 using Cysharp.Threading.Tasks;
 using Duckov.UI.DialogueBubbles;
 using Duckov.Utilities;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -19,10 +21,14 @@ namespace BossRush
     {
         internal static BeastHollowSession Current { get; private set; }
 
+        private static readonly FieldInfo RecoveryHistoryField = AccessTools.Field(typeof(PlayerPositionBackupManager), "backups");
+
         private CharacterMainControl player, guide;
         private Health playerHealth;
         private Scene entryScene;
         private Vector3 playerHome, guideHome;
+        private PlayerPositionBackupManager recoveryManager;
+        private object baseRecoveryHistory;
         private BeastHollowWarp warp;
         private BeastHollowScenery scenery;
         private BeastHollowExhibits exhibits;
@@ -104,8 +110,10 @@ namespace BossRush
             exhibits = new BeastHollowExhibits(scenery, entryScene.buildIndex);
             life = new BeastHollowLife(scenery, exhibits.KnownCount, exhibits.Spots.Count);
             yield return null;
+            IsolateRecoveryHistory();
             moved = true;
             player.SetPosition(scenery.World(scenery.PlayerSpawn) + Vector3.up * 0.1f);
+            if (recoveryManager != null) recoveryManager.BackupCurrentPos();
             guide.SetPosition(scenery.World(scenery.GuideSpawn) + Vector3.up * 0.1f);
             visitCamera = GameCamera.Instance;
             if (visitCamera != null)
@@ -178,7 +186,30 @@ namespace BossRush
             moved = false;
             if (escort != null) escort.Dispose();
             if (player != null) player.SetPosition(playerHome);
+            RestoreRecoveryHistory();
             if (guide != null) guide.SetPosition(guideHome);
+        }
+
+        private void IsolateRecoveryHistory()
+        {
+            LevelManager level = LevelManager.Instance;
+            PlayerPositionBackupManager manager = level == null ? null : level.GetComponentInChildren<PlayerPositionBackupManager>();
+            if (manager == null) return;
+
+            // 百兽厅和基地共用同一官方场景。保留基地的历史，用一张独立的表让厅内也能正常脱困。
+            if (RecoveryHistoryField == null) throw new MissingFieldException(nameof(PlayerPositionBackupManager), "backups");
+            object history = RecoveryHistoryField.GetValue(manager);
+            if (!(history is IList)) throw new InvalidOperationException("官方脱困位置记录尚未就绪");
+            RecoveryHistoryField.SetValue(manager, Activator.CreateInstance(RecoveryHistoryField.FieldType));
+            recoveryManager = manager;
+            baseRecoveryHistory = history;
+        }
+
+        private void RestoreRecoveryHistory()
+        {
+            if (recoveryManager != null) RecoveryHistoryField.SetValue(recoveryManager, baseRecoveryHistory);
+            recoveryManager = null;
+            baseRecoveryHistory = null;
         }
 
         // 使用官方跟随相机。营地向头骨前看，沿颈椎离开时平滑交回玩家原有的瞄准偏移。
@@ -225,6 +256,7 @@ namespace BossRush
                 if (playerHealth != null) playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);
             }
             Safe("home", SendHome);
+            Safe("recovery", RestoreRecoveryHistory);
             Safe("input", delegate { InputManager.ActiveInput(gameObject); });
             Safe("guide", delegate { if (escort != null) escort.Dispose(); });
             Safe("secrets", delegate { if (secrets != null) secrets.Dispose(); });

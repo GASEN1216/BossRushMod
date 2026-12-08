@@ -103,6 +103,15 @@ internal static class Program
         Check(services.HealReadiness(out price, out wait) == SkyIslandServiceReadiness.Ready && price == 240,
             "injury quote follows missing health ratio");
         world.ShowHealForTest();
+        ArenaTrialsCurses.HealingBlocked = true;
+        world.presentation.ClickForTest(0);
+        Check(EconomyManager.Payments == 0 && player.Health.CurrentHealth == 50,
+            "blood debt at click time prevents a previously quoted remedy from charging or healing");
+        Check(services.HealReadiness(out price, out wait) == SkyIslandServiceReadiness.BloodDebt && price == 0
+            && world.presentation.LabelForTest(0).Contains(L10n.T("血债", "Blood Debt")),
+            "blocked remedy displays blood debt without quoting a price");
+        ArenaTrialsCurses.HealingBlocked = false;
+        world.ShowHealForTest();
         int before = BossRushUI.Canvases;
         world.presentation.ClickForTest(0);
         Check(player.Health.CurrentHealth == 100 && EconomyManager.Payments == 1, "remedy pays and heals once");

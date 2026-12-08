@@ -67,6 +67,26 @@ namespace BossRush
         private bool hasPendingEffects;
         private const int MaxEffectsPerFrame = 2;
 
+        // ========== 挑飞落地 ==========
+        // 二段上挑直接改根坐标把目标抬离地面（半空再挑会从当前高度继续往上叠）。
+        // 目标死在半空时，官方尸体箱与 BossRush 奖励箱都按角色当前坐标 +0.1 m 生成，
+        // 而官方 CA_Interact 只在玩家脚下 0.5 m 处画 0.3 m 的球找交互物，箱子就够不着了。
+        // 这里按实例 id 记下第一次离地时的地面高度，官方 OnDead 前缀先把尸体放回地面再建箱。
+        private struct AirborneTarget
+        {
+            public float GroundY;
+            public float ExpireTime;
+        }
+
+        private readonly Dictionary<int, AirborneTarget> airborneTargets = new Dictionary<int, AirborneTarget>();
+        private readonly List<int> expiredAirborneTargets = new List<int>();
+        // 挑飞协程结束后仍按「可能在半空」处理的时长：拉扯可能把目标停在半空，交给官方重力落地要一点时间。
+        private const float AirborneGraceSeconds = 1.5f;
+        // 比离地前高出不到这个值就当作已经落地，不挪尸体。
+        private const float AirborneMinHeight = 0.25f;
+        // 往下找地面时比离地前的地面再多探这么深（斜坡、台阶边缘）。
+        private const float AirborneGroundProbeSlack = 2f;
+
         private static Buff combo3BurnBuff;
         private static FieldInfo buffTotalLifeTimeField;
         private static FieldInfo buffLimitedLifeTimeField;
@@ -121,6 +141,8 @@ namespace BossRush
             activeComboAttacks.Clear();
             pendingHitEffects.Clear();
             hasPendingEffects = false;
+            airborneTargets.Clear();
+            expiredAirborneTargets.Clear();
             DragonFlameMarkTracker.ClearAll();
 
             if (combo3BurnBuff != null)
@@ -451,6 +473,12 @@ namespace BossRush
 
             while (elapsed < duration && target != null)
             {
+                // 死了就不再挪尸体：死亡掉落与延迟到下一帧的额外掉落都读尸体坐标。
+                if (IsTargetDead(target))
+                {
+                    yield break;
+                }
+
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
 
@@ -526,8 +554,19 @@ namespace BossRush
             Vector3 startPos = target.transform.position;
             float horizontalDist = 1.0f; // 向前推一小段距离
 
+            FenHuangComboManager manager = Instance;
+            if (manager != null)
+            {
+                manager.MarkAirborne(target, startPos.y, duration);
+            }
+
             while (elapsed < duration && target != null)
             {
+                if (IsTargetDead(target))
+                {
+                    yield break;
+                }
+
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
 
@@ -555,6 +594,132 @@ namespace BossRush
             {
                 target.SetForceMoveVelocity(Vector3.zero);
             }
+        }
+
+        private static bool IsTargetDead(CharacterMainControl target)
+        {
+            try
+            {
+                Health health = target.Health;
+                return health != null && health.IsDead;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private void MarkAirborne(CharacterMainControl target, float startY, float duration)
+        {
+            int id = target.GetInstanceID();
+            float now = Time.time;
+            float expireTime = now + duration + AirborneGraceSeconds;
+            AirborneTarget record;
+            if (airborneTargets.TryGetValue(id, out record) && now <= record.ExpireTime)
+            {
+                // 半空中再被挑一次：保留第一次离地时的地面高度，只延长时限。
+                record.ExpireTime = Mathf.Max(record.ExpireTime, expireTime);
+            }
+            else
+            {
+                PruneExpiredAirborneTargets(now);
+                record.GroundY = startY;
+                record.ExpireTime = expireTime;
+            }
+
+            airborneTargets[id] = record;
+        }
+
+        private void PruneExpiredAirborneTargets(float now)
+        {
+            if (airborneTargets.Count == 0)
+            {
+                return;
+            }
+
+            expiredAirborneTargets.Clear();
+            foreach (var kvp in airborneTargets)
+            {
+                if (now > kvp.Value.ExpireTime)
+                {
+                    expiredAirborneTargets.Add(kvp.Key);
+                }
+            }
+
+            for (int i = 0; i < expiredAirborneTargets.Count; i++)
+            {
+                airborneTargets.Remove(expiredAirborneTargets[i]);
+            }
+
+            expiredAirborneTargets.Clear();
+        }
+
+        /// <summary>
+        /// 官方 CharacterMainControl.OnDead 前缀调用，先于官方尸体箱和 BossRush 奖励箱：
+        /// 被断界戟挑飞的目标死在半空时，把尸体放回地面。没有挑飞中的目标时 O(1) 返回。
+        /// </summary>
+        internal static void SettleAirborneTargetBeforeDeathLoot(CharacterMainControl character)
+        {
+            FenHuangComboManager manager = Instance;
+            if (manager == null || manager.airborneTargets.Count == 0 || character == null)
+            {
+                return;
+            }
+
+            try
+            {
+                manager.SettleAirborneTarget(character);
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[FenHuang] 挑飞目标落地失败: " + e.Message);
+            }
+        }
+
+        private void SettleAirborneTarget(CharacterMainControl character)
+        {
+            int id = character.GetInstanceID();
+            AirborneTarget record;
+            if (!airborneTargets.TryGetValue(id, out record))
+            {
+                return;
+            }
+
+            airborneTargets.Remove(id);
+            if (Time.time > record.ExpireTime)
+            {
+                return;
+            }
+
+            Vector3 position = character.transform.position;
+            if (position.y - record.GroundY < AirborneMinHeight)
+            {
+                return;
+            }
+
+            // 从尸体当前位置往下找地面（推出去的那一米可能落在斜坡或台阶下）；找不到就回到离地前的高度。
+            Vector3 grounded = position;
+            grounded.y = record.GroundY;
+            RaycastHit hit;
+            float probeDistance = position.y - record.GroundY + AirborneGroundProbeSlack;
+            if (Physics.Raycast(position, Vector3.down, out hit, probeDistance,
+                    FenHuangHalberdRuntime.GroundLayerMask, QueryTriggerInteraction.Ignore) &&
+                hit.point.y <= position.y - AirborneMinHeight)
+            {
+                grounded = hit.point;
+            }
+
+            try
+            {
+                character.SetPosition(grounded);
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[FenHuang] 挑飞目标 SetPosition 失败，只改 transform: " + e.Message);
+            }
+
+            // 官方建箱读的是 transform.position，同一调用栈里不等物理步同步，直接写一遍。
+            character.transform.position = grounded;
         }
 
         private static bool ShouldSuppressBossCrowdControl(CharacterMainControl targetChar)

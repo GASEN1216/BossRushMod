@@ -8,6 +8,7 @@
 // 百兽志成员死亡按本趟配额和库存结算，在官方建尸体箱之前。
 // 百兽志地图版 Boss（P10）：紧接着一行 BestiaryMapBossLoot.OnCharacterDead，专属掉落统一结算与每日上限（建尸体箱之前改角色物品）。
 // 百兽志偷东西（P11）：主角倒下时一行转给 BestiaryLostItems.OnCharacterDead，在官方 LevelManager 记遗体（CharacterDieTask）之前送回失物。
+// 断界戟挑飞落地：第一行转给 FenHuangComboManager，把死在半空的挑飞目标放回地面，再由官方与 BossRush 建箱。
 // ============================================================================
 
 using System;
@@ -26,8 +27,15 @@ namespace BossRush
         [HarmonyPrefix]
         public static void Prefix(CharacterMainControl __instance, DamageInfo dmgInfo = default(DamageInfo))
         {
+            // 断界戟挑飞的目标死在半空时先放回地面：官方尸体箱、BossRush 奖励箱和下面各处额外掉落都读尸体坐标。
+            // 排在所有早返之前，没有挑飞中的目标时 O(1) 返回。
+            FenHuangComboManager.SettleAirborneTargetBeforeDeathLoot(__instance);
             // 花冠沿官方底模计数；专属掉落由实例 owner 准备，不能再叠底模 Boss 的额外掉落。
-            if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) return;
+            if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance))
+            {
+                RaidTierLootRuntime.OnCharacterDead(__instance, forceBoss: true);
+                return;
+            }
             // 沙暴召唤物仍执行官方死亡流程，但不进入任何额外战利品处理。
             // 唯一 preset 身份覆盖异步创建期间，组件身份覆盖生成完成之后。
             if (SandstormChampionMinionMarker.IsSummonedMinion(__instance))

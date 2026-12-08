@@ -429,11 +429,8 @@ namespace BossRush
         {
             if (Enum.IsDefined(typeof(Teams), teamValue))
             {
-                Teams team = (Teams)teamValue;
-                if (team != Teams.player)
-                {
-                    return ResolveFactionFromTeam(team);
-                }
+                CodexBossFaction faction = ResolveFactionFromTeam((Teams)teamValue);
+                if (faction != CodexBossFaction.Other) return faction;
             }
             return ResolveOfficialFactionByKey(key);
         }
@@ -441,12 +438,27 @@ namespace BossRush
         private static CodexBossFaction ResolveOfficialFactionByKey(string key)
         {
             if (string.IsNullOrEmpty(key)) return CodexBossFaction.Other;
-            CharacterRandomPreset preset = CodexPortraitCache.FindPreset(key);
-            if (preset != null)
+            CodexBossFaction fallback = CodexBossFaction.Other;
+            try
             {
-                return ResolveFactionFromTeam(preset.team);
+                // 商人、任务 NPC 与首领可以共用名字键。阵营优先取首领预设，保留未标 Boss 的官方首领。
+                CharacterRandomPreset[] presets = ObjectCache.GetCharacterPresets();
+                if (presets == null) return fallback;
+                for (int i = 0; i < presets.Length; i++)
+                {
+                    CharacterRandomPreset preset = presets[i];
+                    if (preset == null || !string.Equals(preset.nameKey, key, StringComparison.Ordinal)) continue;
+                    CodexBossFaction faction = ResolveFactionFromTeam(preset.team);
+                    if (faction == CodexBossFaction.Other) continue;
+                    if (preset.isBoss) return faction;
+                    if (fallback == CodexBossFaction.Other) fallback = faction;
+                }
             }
-            return CodexBossFaction.Other;
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(CodexTuning.LogPrefix + "读取官方阵营预设失败：" + e.Message);
+            }
+            return fallback;
         }
 
         private static CodexBossFaction ResolveCustomFaction(string key)

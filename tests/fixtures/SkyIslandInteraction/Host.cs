@@ -183,4 +183,10 @@ namespace BossRush
         }
         internal void DestroyEmitterForTest() { UnityEngine.Object.Destroy(buzzEmitter); }
     }
+
+    internal static class ArenaTrialsCurses
+    {
+        internal static bool HealingBlocked;
+        internal static bool HealBlocked(TestHealth health) { return HealingBlocked; }
+    }
 }

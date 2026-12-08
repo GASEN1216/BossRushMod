@@ -155,7 +155,7 @@ def main():
             errors.append("B 调用点 %s 只许在 %s，实际 %s" % (needle.rstrip("("), expected, where))
     death = compact(method_body(sources.get(DEATH, ""), "public static void Prefix("))
     in_order(death, [
-        "if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) return;",
+        "if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) { RaidTierLootRuntime.OnCharacterDead(__instance, forceBoss: true); return; }",
         "StormSurgeRuntime.OnCharacterDead(__instance, dmgInfo);",
         "BestiaryMapBossLoot.OnCharacterDead(__instance);",
         "IsModeGSuppressionArmed()",

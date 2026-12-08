@@ -124,11 +124,15 @@ def main() -> int:
 
     for snippet in [
         "IsZombieModeTemporaryRealNpc(",
-        "CanAffordZombieModePurificationPointsForRealNpc(",
-        "TrySpendZombieModePurificationPointsForRealNpc(",
-        "RefundZombieModePurificationPointsForRealNpc(",
-        "GetZombieModePurificationPointsForRealNpcUi(",
+        "CanAffordZombieModeRequisitionForRealNpc(",
+        "TrySpendZombieModeRequisitionForRealNpc(",
+        "RefundZombieModeRequisitionForRealNpc(",
+        "GetZombieModeRequisitionsForRealNpcUi(",
         "GetZombieModeNpcHealCurrencyLabel(",
+        "runState.FieldRequisitionCharges >= ZombieModeTuning.RequisitionFeeForService(serviceFee)",
+        "serviceFee <= 0 || TrySpendZombieModeFieldRequisitionCharge(reason)",
+        'RefundZombieModeFieldRequisitionCharge("ZombieModeRealNpcServiceFailed")',
+        "ZombieModeTuning.FieldRequisitionCostPerService,"
     ]:
         result = require(rewards, snippet, "payment helper")
         if result:
@@ -140,19 +144,19 @@ def main() -> int:
         "GetZombieModePurificationPointsForRealNpcUi",
         "IsZombieModeTemporaryRealNpc",
     ]:
-        result = require(reforge_ui, snippet, "goblin reforge purification path")
+        result = require(reforge_ui, snippet, "goblin reforge requisition path")
         if result:
             return result
 
     reforge_click = extract_method(reforge_ui, "private void OnReforgeButtonClick")
     for snippet in [
-        "paidWithPurification",
+        "paidWithRequisition",
         "reforgeCompleted",
         "if (!reforgeCompleted)",
-        "if (paidWithPurification && ModBehaviour.Instance != null)",
+        "if (paidWithRequisition && ModBehaviour.Instance != null)",
         "RefundZombieModePurificationPointsForRealNpc(currentController, totalCost, true)",
     ]:
-        result = require(reforge_click, snippet, "goblin reforge purification exception rollback")
+        result = require(reforge_click, snippet, "goblin reforge requisition exception rollback")
         if result:
             return result
 
@@ -160,7 +164,7 @@ def main() -> int:
         "GetZombieModeNpcHealCurrencyLabel",
         "IsZombieModeTemporaryRealNpc",
     ]:
-        result = require(nurse_heal, snippet, "nurse purification path")
+        result = require(nurse_heal, snippet, "nurse requisition path")
         if result:
             return result
 
@@ -178,7 +182,7 @@ def main() -> int:
         "CanAffordZombieModePurificationPointsForRealNpc",
         "IsZombieModeTemporaryRealNpc",
     ]:
-        result = require(courier_service, snippet, "courier purification delivery path")
+        result = require(courier_service, snippet, "courier requisition delivery path")
         if result:
             return result
 
@@ -188,7 +192,7 @@ def main() -> int:
         "CanAffordZombieModePurificationPointsForRealNpc",
         "IsZombieModeTemporaryRealNpc",
     ]:
-        result = require(courier_sweep, snippet, "courier sweep purification path")
+        result = require(courier_sweep, snippet, "courier sweep requisition path")
         if result:
             return result
 
@@ -198,7 +202,7 @@ def main() -> int:
         "IsZombieModeTemporaryRealNpc(courierNPCTransform)",
         "internal static async UniTask<bool> RetrieveSingleAsync(int itemTypeID, int amount)",
     ]:
-        result = require(courier_storage, snippet, "courier storage purification path")
+        result = require(courier_storage, snippet, "courier storage requisition path")
         if result:
             return result
 
@@ -207,7 +211,7 @@ def main() -> int:
         "currentPaymentStrategy.TrySpend(price)",
         "currentPaymentStrategy = paymentStrategy ?? NPCShopPaymentStrategy.Cash",
         "currentPaymentStrategy = NPCShopPaymentStrategy.Cash",
-        "return currentPaymentStrategy != null && currentPaymentStrategy.UsesPurification",
+        "return currentPaymentStrategy != null && currentPaymentStrategy.UsesRequisition",
         "private static void OnItemPurchased(StockShop shop, Item purchasedItem)",
         "private static void OnItemSoldByPlayer(StockShop shop, Item soldItem, int price)",
         "StockShop.OnItemPurchased +=",
@@ -215,14 +219,14 @@ def main() -> int:
         "StockShop.OnItemSoldByPlayer +=",
         "StockShop.OnItemSoldByPlayer -=",
     ]:
-        result = require(npc_shop, snippet, "npc shop purification path")
+        result = require(npc_shop, snippet, "npc shop requisition path")
         if result:
             return result
 
     for source, snippet, label in [
-        (rewards, "interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Purification(", "temporary NPC creator payment policy"),
-        (rewards, "CanAffordZombieModePurificationPointsForRealNpc(npc.transform, price)", "temporary NPC afford delegate"),
-        (rewards, 'TrySpendZombieModePurificationPointsForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy")', "temporary NPC spend delegate"),
+        (rewards, "interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Requisition(", "temporary NPC creator payment policy"),
+        (rewards, "CanAffordZombieModeRequisitionForRealNpc(npc.transform, price)", "temporary NPC afford delegate"),
+        (rewards, 'TrySpendZombieModeRequisitionForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy")', "temporary NPC spend delegate"),
         (goblin_interactable, "component.PaymentStrategy = shopPaymentStrategy", "goblin grouped shop policy"),
         (npc_shop_interactable, "NPCShopSystem.OpenShop(npcId, npcTransform, npcController, PaymentStrategy)", "shop interaction payment policy"),
     ]:

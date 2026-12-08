@@ -257,8 +257,11 @@ def validate(root=ROOT):
     ordered(restore, combat + " 恢复官方身份", "controller.originalPreset == null",
             "character.characterPreset = controller.originalPreset;", "return true;")
     prefix = body("Patches/Combat/CharacterOnDeadPatch.cs", "public static void Prefix(")
-    check(prefix.startswith("if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) return;"),
-          "官方死亡前缀必须先恢复花冠计数身份并跳过底模额外掉落")
+    # 断界戟挑飞落地只挪坐标、不早返，排在花冠之前让花冠尸体也落地。
+    check(prefix.startswith("FenHuangComboManager.SettleAirborneTargetBeforeDeathLoot(__instance); "
+                            "if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) "
+                            "{ RaidTierLootRuntime.OnCharacterDead(__instance, forceBoss: true); return; }"),
+          "官方死亡前缀必须先恢复花冠计数身份，只接首领档险境追加并跳过底模额外掉落")
     update = body(combat, "private void Update()")
     ordered(update, combat + " 同帧显示与伤害", "rules.Advance(", "ApplyFrame();", "SyncPetals();", "TryDamagePlayer();")
     require(combat, "private void TryDamagePlayer()", "rules.IsDangerous(offset.x, offset.z)", "Physics.Linecast(",

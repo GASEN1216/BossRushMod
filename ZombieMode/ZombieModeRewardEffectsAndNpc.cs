@@ -411,9 +411,10 @@ namespace BossRush
             }
 
             // 临时 NPC 的创建者决定支付策略；商店不推断玩法模式。
-            interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Purification(
-                price => CanAffordZombieModePurificationPointsForRealNpc(npc.transform, price),
-                price => TrySpendZombieModePurificationPointsForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy"));
+            interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Requisition(
+                ZombieModeTuning.FieldRequisitionCostPerService,
+                price => CanAffordZombieModeRequisitionForRealNpc(npc.transform, price),
+                price => TrySpendZombieModeRequisitionForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy"));
 
             return npc;
         }
@@ -546,47 +547,36 @@ namespace BossRush
                    IsZombieModeRunValid(marker.RunId);
         }
 
-        public bool CanAffordZombieModePurificationPointsForRealNpc(Component component, int cost)
-        {
-            if (!IsZombieModeTemporaryRealNpc(component))
-            {
-                return false;
-            }
-
-            return cost <= 0 || runState.PurificationPoints >= cost;
-        }
-
-        public bool TrySpendZombieModePurificationPointsForRealNpc(Component component, int cost, string reason)
-        {
-            if (!IsZombieModeTemporaryRealNpc(component))
-            {
-                return false;
-            }
-
-            return SpendZombieModePurificationPoints(cost, reason);
-        }
-
-        public void RefundZombieModePurificationPointsForRealNpc(Component component, int cost, bool shouldRefund)
-        {
-            if (!shouldRefund || cost <= 0 || !IsZombieModeTemporaryRealNpc(component))
-            {
-                return;
-            }
-
-            RefundZombieModePurificationPoints(cost, "ZombieModeRealNpcServiceFailed");
-        }
-
-        public int GetZombieModePurificationPointsForRealNpcUi(Component component)
+        internal bool CanAffordZombieModeRequisitionForRealNpc(Component component, int serviceFee)
         {
             return IsZombieModeTemporaryRealNpc(component)
-                ? runState.PurificationPoints
-                : 0;
+                && runState.FieldRequisitionCharges >= ZombieModeTuning.RequisitionFeeForService(serviceFee);
+        }
+
+        internal bool TrySpendZombieModeRequisitionForRealNpc(Component component, int serviceFee, string reason)
+        {
+            return CanAffordZombieModeRequisitionForRealNpc(component, serviceFee)
+                && (serviceFee <= 0 || TrySpendZombieModeFieldRequisitionCharge(reason));
+        }
+
+        internal void RefundZombieModeRequisitionForRealNpc(Component component, int serviceFee, bool shouldRefund)
+        {
+            if (shouldRefund && serviceFee > 0 && IsZombieModeTemporaryRealNpc(component))
+            {
+                RefundZombieModeFieldRequisitionCharge("ZombieModeRealNpcServiceFailed");
+            }
+        }
+
+        internal int GetZombieModeRequisitionsForRealNpcUi(Component component)
+        {
+            return IsZombieModeTemporaryRealNpc(component) ? runState.FieldRequisitionCharges : 0;
         }
 
         public string GetZombieModeNpcHealCurrencyLabel(Component component, int cost)
         {
             return IsZombieModeTemporaryRealNpc(component)
-                ? L10n.T("治疗（净化点 " + cost + "）", "Heal (Purification " + cost + ")")
+                ? string.Format(L10n.T("BossRush_ZombieMode_Npc_HealForRequisition"),
+                    ZombieModeTuning.RequisitionFeeForService(cost))
                 : L10n.T("治疗（￥" + cost + "）", "Heal ($" + cost + ")");
         }
 

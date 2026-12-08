@@ -173,14 +173,14 @@ namespace BossRush
                 }
                 else if (!canAfford)
                 {
-                    bool usePurification = IsZombieModeTemporaryCourierPurificationService(courierNPCTransform);
-                    displayText = sendText + " (<color=" + CourierDangerHex + ">" + GetCourierCurrencyPrefix(usePurification) + fee + "</color>)";
+                    bool useRequisition = IsZombieModeTemporaryCourierRequisitionService(courierNPCTransform);
+                    displayText = sendText + " (<color=" + CourierDangerHex + ">" + FormatDeliveryFee(fee, useRequisition) + "</color>)";
                     interactable = false;
                 }
                 else
                 {
-                    bool usePurification = IsZombieModeTemporaryCourierPurificationService(courierNPCTransform);
-                    displayText = sendText + " (" + GetCourierCurrencyPrefix(usePurification) + fee + ")";
+                    bool useRequisition = IsZombieModeTemporaryCourierRequisitionService(courierNPCTransform);
+                    displayText = sendText + " (" + FormatDeliveryFee(fee, useRequisition) + ")";
                     interactable = true;
                 }
 
@@ -245,11 +245,13 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 费用前缀：丧尸模式临时快递员收净化点（中英双语，AGENTS §4.4；旧写法英文界面也输出「净化点」），其余收现金。
+        /// 费用前缀：丧尸模式临时快递员收战地支援令（中英双语，AGENTS §4.4；旧写法英文界面也输出「战地支援令」），其余收现金。
         /// </summary>
-        private static string GetCourierCurrencyPrefix(bool usePurification)
+        private static string FormatDeliveryFee(int fee, bool useRequisition)
         {
-            return usePurification ? L10n.T("净化点 ", "Purification ") : L10n.T("￥", "$");
+            return useRequisition
+                ? L10n.T("战地支援令 ", "Field Requisitions ") + ZombieModeTuning.RequisitionFeeForService(fee)
+                : L10n.T("￥", "$") + fee;
         }
 
         /// <summary>

@@ -677,6 +677,11 @@ namespace BossRush
         public const int BaseWaveRequisitionGrant = Corruption.BaseWaveRequisitionGrant;
         public const int MaxFieldRequisitionCharges = Corruption.MaxFieldRequisitionCharges;
         public const int FieldRequisitionCostPerService = 1;
+
+        internal static int RequisitionFeeForService(int serviceFee)
+        {
+            return serviceFee > 0 ? FieldRequisitionCostPerService : 0;
+        }
         public const int CrucibleItemsPerBurst = Corruption.CrucibleItemsPerBurst;
         public const float CrucibleSingleRepairFraction = Corruption.CrucibleSingleRepairFraction;
 

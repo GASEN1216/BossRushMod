@@ -108,7 +108,12 @@ def main() -> int:
     req_path = Path("ZombieMode/ZombieModeCorruptionSystem.cs")
     req_text = req_path.read_text(encoding="utf-8", errors="ignore")
     req_body = extract_method(req_text, req_helper)
-    if not req_body or "runState.FieldRequisitionCharges--;" not in req_body:
+    required_spend = (
+        "int cost = ZombieModeTuning.FieldRequisitionCostPerService;",
+        "runState.FieldRequisitionCharges < cost",
+        "runState.FieldRequisitionCharges -= cost;",
+    )
+    if any(token not in req_body for token in required_spend):
         return fail("missing centralized Field Requisition spend helper in ZombieModeCorruptionSystem.cs")
     req_range = extract_method_line_range(req_text, req_helper)
     if req_range is None:

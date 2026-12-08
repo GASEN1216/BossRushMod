@@ -418,7 +418,7 @@ namespace BossRush
         {
             try
             {
-                if (IsZombieModeTemporaryCourierPurificationService(courierNPCTransform))
+                if (IsZombieModeTemporaryCourierRequisitionService(courierNPCTransform))
                 {
                     return ModBehaviour.Instance.CanAffordZombieModePurificationPointsForRealNpc(courierNPCTransform, fee);
                 }
@@ -436,7 +436,7 @@ namespace BossRush
             }
         }
 
-        private static bool IsZombieModeTemporaryCourierPurificationService(Transform npcTransform)
+        private static bool IsZombieModeTemporaryCourierRequisitionService(Transform npcTransform)
         {
             return npcTransform != null &&
                    ModBehaviour.Instance != null &&

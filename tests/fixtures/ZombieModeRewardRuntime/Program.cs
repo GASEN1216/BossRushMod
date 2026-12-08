@@ -87,8 +87,47 @@ internal static class Program
         Assert(state.TemporaryRealNpcs.Count==0 && created==null && retained==null,"Run completion must destroy all real NPCs");
         Assert(Probe.Trace[0]=="shop:ZombieMode_TemporaryRealNpc_Courier" && Probe.Trace[4]=="sweep:ZombieMode_TemporaryRealNpc_Courier" && Probe.Trace[5]=="destroy:ZombieMode_TemporaryRealNpc_Courier","Real NPC reverse cleanup must close all five services before destroy");
     }
+    private static void TestTemporaryNpcChoices()
+    {
+        var node = new ZombieModeRewardNode { Wave = 2, RemainingSelections = 3 };
+        var state = new ZombieModeRunState
+        {
+            RunId = 7, CurrentWave = 2, CombatPhase = ZombieModeCombatPhase.RewardSelection, CurrentRewardNode = node
+        };
+        var module = new ZombieModeRuntimeModule(state) { RerolledReward = ZombieModeRewardType.TempNurseNpc };
+        node.Options.Add(ZombieModeRewardType.TempNurseNpc);
+        module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurseNpc);
+        Assert(node.RemainingSelections == 2 && module.DeliveredNpcRewards.Count == 0,
+            "first NPC choice is held until the preparation zone is ready");
+        module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurseNpc);
+        Assert(node.RemainingSelections == 2, "a duplicate NPC option cannot consume another choice");
+        node.Options.Add(ZombieModeRewardType.TempNurse);
+        module.RerolledReward = ZombieModeRewardType.Heal;
+        module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurse);
+        module.RewardDeliveryFailed = true;
+        module.SelectZombieModeReward(7, ZombieModeRewardType.Heal);
+        Assert(state.CurrentRewardNode == node && module.DeliveredNpcRewards.Count == 0,
+            "failed last choice preserves the pending NPCs");
+        module.RewardDeliveryFailed = false;
+        module.SelectZombieModeReward(7, ZombieModeRewardType.Heal);
+        module.SelectZombieModeReward(7, ZombieModeRewardType.Heal);
+        Assert(state.CurrentRewardNode == null &&
+            string.Join(",", module.DeliveredNpcRewards) == "Preparation:NurseNpc,Preparation:Nurse:False",
+            "both pending NPCs are delivered once in selection order after entering preparation");
+
+        node = new ZombieModeRewardNode { Wave = 5, BossNode = true };
+        node.Options.Add(ZombieModeRewardType.TempNurse);
+        state.CurrentWave = 5;
+        state.CurrentRewardNode = node;
+        state.CombatPhase = ZombieModeCombatPhase.RewardSelection;
+        module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurse);
+        Assert(module.DeliveredNpcRewards.Count == 3 && module.DeliveredNpcRewards[2] == "ExtractionOpportunity:Nurse:True",
+            "the last boss choice retains the original extraction opportunity and boss stock");
+    }
+
     public static int Main()
     {
+        TestTemporaryNpcChoices();
         TestPurchaseGuarantee();
         TestServiceTransactions(); TestEventOwnership(); TestNpcBindingAndRecycle(); SpreadRegression.Run();
         Console.WriteLine("ZombieModeRewardRuntime PASS: service deduction/refund, event ownership, cleanup order, NPC binding/recycling"); return 0;

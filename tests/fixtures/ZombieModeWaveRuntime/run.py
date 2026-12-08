@@ -38,7 +38,8 @@ def main():
     sweep = read("ZombieMode/ZombieModeRuntimeModule_BossSilentDeathSweep.cs")
     objectives = read("ZombieMode/ZombieModeWaveObjectives.cs")
     source ="using System; using System.Collections; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.UI; using Cysharp.Threading.Tasks;\nnamespace BossRush {\n"
-    for name in ("ZombieModeLifecyclePhase", "ZombieModeCombatPhase", "ZombieModeEnemyKind", "ZombieModeRunOnlyObjectKind"):
+    for name in ("ZombieModeLifecyclePhase", "ZombieModeCombatPhase", "ZombieModeEnemyKind", "ZombieModeRunOnlyObjectKind",
+                 "ZombieModeWaveObjectiveType"):
         source += member(models, "public enum " + name) + "\n"
     source += member(tuning, "public static class ZombieModePhaseGuards") + "\n"
     settlement_constants = [line.strip() for line in tuning.splitlines()
@@ -49,7 +50,10 @@ def main():
                       if line.strip().startswith("public const float BossSilentDeathSweepIntervalSeconds = ")
                       and "Performance." not in line]
     assert len(sweep_interval) == 1, sweep_interval
-    source += "\n" + settlement_constants[0] + "\n" + sweep_interval[0] + "\n}\n"
+    spawn_aliases = [line.strip() for line in tuning.splitlines()
+                     if " = Spawn." in line or ("SpawnInterval" in line and " = Pacing." in line)]
+    source += "\n" + settlement_constants[0] + "\n" + sweep_interval[0] + "\n"
+    source += member(tuning, "private static class Spawn") + "\n" + "\n".join(spawn_aliases) + "\n}\n"
     source += "internal sealed partial class ZombieModeRuntimeModule {\n"
     fields = [line.strip() for line in waves.splitlines() if line.strip().startswith((
         "private float zombieModeLastWaveFailureWarningTime", "private bool zombieModeSettlementRunning",
@@ -72,8 +76,22 @@ def main():
         "private void TryStartZombieModeSettlement(",
         "private IEnumerator ZombieModeSettlementCoroutine(",
         "internal static bool IsZombieModeBossWave(",
+        "private void TickZombieModeAmbientZombiePressure(",
+        "internal static bool IsZombieModeAmbientZombieSpawnPhase(",
+        "private bool IsZombieModeKillCountWave(",
+        "private int GetZombieModeNormalZombieSpawnSlots(",
+        "private int GetZombieModePeriodicSpawnCount(",
+        "internal int GetZombieModeAmbientPressureTarget(",
+        "private int GetZombieModePreparationPressureTarget(",
+        "internal static int GetZombieModeWavePressureTarget(",
+        "private int GetZombieModeSpawnBatchSize(",
+        "private float GetZombieModeSpawnIntervalSeconds(",
+        "internal int GetZombieModePacingWave(",
+        "internal static int GetZombieModeWaveCycleIndex(",
+        "internal static int GetZombieModeNormalWaveStageIndex(",
     ):
         source += member(waves, signature) + "\n"
+    source += "internal void TickAmbientForTest(float time) { TickZombieModeAmbientZombiePressure(runState.RunId, time); }\n"
     for signature in (
         "private bool IsZombieModeActive",
         "internal bool AnyZombieModeSafeZoneActive",

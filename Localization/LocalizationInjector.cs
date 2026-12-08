@@ -478,6 +478,7 @@ namespace BossRush
             ZombieTideInvitationConfig.InjectLocalization();
             ZombieTideBeaconConfig.InjectLocalization();
             PortableSafeZoneDeviceConfig.InjectLocalization();
+            ZombieModeHordeLocalization.Inject();
             // 尸潮邀请函 / 信标的名称与描述只有一份事实来源：各自 Config 的常量（上面的 InjectLocalization）。
             // 这里不再对同一个 key 二次注入，否则写死的文案会静默覆盖配置里的版本。
             InjectZombieModeString("BossRush_PortableSafeZoneDevice", "便携安全区装置", "Portable Safe-Zone Device");
@@ -856,14 +857,11 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Pact_Seal_2", "狂", "FRZY");
             InjectZombieModeString("BossRush_ZombieMode_Pact_Seal_3", "渊", "ABYS");
             InjectZombieModeString("BossRush_ZombieMode_Pact_InitCorrupt", "{0}% 腐化", "{0}% Corrupt");
-            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_0", "稳健开局\n全额标准战果", "Steady run\nStandard bounty");
-            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_1", "+8%全伤 · +10%爆伤\n涌动 1.2x · ×1.20 结算", "+8% DMG · +10% Crit\n1.2x Surge · x1.20 Pay");
-            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_2", "+18%全伤 · 8%吸血\n掉落+1 · ×1.55 结算", "+18% DMG · 8% Leech\n+1 Loot · x1.55 Pay");
-            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_3", "+32%全伤 · 14%吸血\n掉落+2 · ×2.10 结算", "+32% DMG · 14% Leech\n+2 Loot · x2.10 Pay");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_0", "稳健开局\n×{0:0.00} 结算", "Steady run\n×{0:0.00} Pay");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_Crit", "+{0}%伤害 · +{1}%爆伤\n品质 +{2} · ×{3:0.00} 结算", "+{0}% DMG · +{1}% Crit\n+{2} Loot · ×{3:0.00} Pay");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_Leech", "+{0}%伤害 · {1}%吸血\n品质 +{2} · ×{3:0.00} 结算", "+{0}% DMG · {1}% Leech\n+{2} Loot · ×{3:0.00} Pay");
             InjectZombieModeString("BossRush_ZombieMode_Pact_Risk_0", "无额外敌方加速", "No enemy speedup");
-            InjectZombieModeString("BossRush_ZombieMode_Pact_Risk_1", "尸潮移速 +5%", "Enemy Speed +5%");
-            InjectZombieModeString("BossRush_ZombieMode_Pact_Risk_2", "尸潮移速 +12%", "Enemy Speed +12%");
-            InjectZombieModeString("BossRush_ZombieMode_Pact_Risk_3", "尸潮移速 +20% · 高危", "Speed +20% · Lethal");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Risk_Speed", "尸潮移速 +{0}%", "Enemy Speed +{0}%");
             InjectZombieModeString("BossRush_ZombieMode_Pact_ChosenSeal", "契定", "PACT");
             InjectZombieModeString("BossRush_ZombieMode_Pact_BestRecord", "最高记录：第 {0} 波", "Best Wave: {0}");
             InjectZombieModeString("BossRush_ZombieMode_Pact_NoRecord", "最高记录：尚未出征", "Best Wave: None");
@@ -909,6 +907,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Npc_InteractNurse", "按 {0} 使用战地医疗终端", "Press {0} to use Field Medical Terminal");
             InjectZombieModeString("BossRush_ZombieMode_Npc_ServicePrice", "{0} 支援令", "{0} Requisition");
             InjectZombieModeString("BossRush_ZombieMode_Npc_ServicePrice_Requisition", "{0} 支援令", "{0} Requisition");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_HealForRequisition", "治疗（战地支援令 {0}）", "Heal (Field Requisitions {0})");
             InjectZombieModeString("BossRush_ZombieMode_Npc_RequisitionBadge", "支援令 ×{0}", "Reqs x{0}");
             InjectZombieModeString("BossRush_ZombieMode_Npc_RequisitionSeal", "令", "REQ");
             InjectZombieModeString("BossRush_ZombieMode_Npc_CrucibleProgress", "熔炉锻造 {0}/{1} · 满 3 件全耐久修复 + 1 支援令", "Crucible {0}/{1} · 3 smelts = 100% repair + 1 Req");

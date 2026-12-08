@@ -515,14 +515,11 @@ namespace BossRush
                 return;
             }
 
-            if (runState.CombatPhase == ZombieModeCombatPhase.Combat)
+            if (runState.CombatPhase == ZombieModeCombatPhase.Combat &&
+                IsZombieModeKillCountWave() &&
+                runState.CurrentWaveKills >= runState.CurrentWaveKillTarget)
             {
-                bool bossWave = IsZombieModeBossWave(runState.CurrentWave);
-                int remainingToKill = runState.CurrentWaveKillTarget - runState.CurrentWaveKills;
-                if (!bossWave && remainingToKill <= 0)
-                {
-                    return;
-                }
+                return;
             }
 
             runState.PeriodicSpawnTimer += deltaTime;
@@ -610,13 +607,19 @@ namespace BossRush
                 ZombieModeTuning.MaxNormalZombieCount);
         }
 
+        private bool IsZombieModeKillCountWave()
+        {
+            return runState.CurrentWaveObjective == ZombieModeWaveObjectiveType.KillCount &&
+                   !IsZombieModeBossWave(runState.CurrentWave);
+        }
+
         internal int GetZombieModeAmbientPressureTarget()
         {
             int pacingWave = GetZombieModePacingWave();
             int target = GetZombieModeWavePressureTarget(pacingWave);
             if (runState.CombatPhase == ZombieModeCombatPhase.Combat)
             {
-                if (!IsZombieModeBossWave(runState.CurrentWave))
+                if (IsZombieModeKillCountWave())
                 {
                     int remainingToKill = Mathf.Max(
                         0,

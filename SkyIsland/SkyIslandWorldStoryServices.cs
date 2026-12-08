@@ -159,6 +159,8 @@ namespace BossRush
                     return L10n.T("（要 ", " (costs ") + price + L10n.T(" · 钱不够）", " · not enough money)");
                 case SkyIslandServiceReadiness.CoolingDown:
                     return L10n.T("（药还在熬 · ", " (still steeping · ") + waitSeconds + L10n.T(" 秒）", "s)");
+                case SkyIslandServiceReadiness.BloodDebt:
+                    return L10n.T("（血债）", " (Blood Debt)");
                 default:
                     return string.Empty;
             }

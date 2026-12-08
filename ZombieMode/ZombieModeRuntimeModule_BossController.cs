@@ -188,6 +188,7 @@ namespace BossRush
                     ZombieModeTuning.TitanShockwaveStartupSeconds,
                     L10n.T("BossRush_ZombieMode_BossSkill_TitanShockwave"));
                 ZombieModeBossZoneArt.Dress(quake, ZombieModeBossGround.Slam, ZombieModeTuning.TitanShockwaveRadius);
+                NotifyZombieModeHordeShockwave(boss.transform.position, ZombieModeTuning.TitanShockwaveRadius, ZombieModeTuning.TitanShockwaveStartupSeconds);
             }
             if (now >= titan.NextDamageReductionTime && !titan.DamageReductionActive)
             {

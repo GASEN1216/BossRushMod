@@ -6,6 +6,7 @@
 // ============================================================================
 
 using System;
+using Duckov.Scenes;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -18,7 +19,7 @@ namespace BossRush
         private ModBehaviour owner;
         private readonly RaidTierTrialHost trialHost = new RaidTierTrialHost();
         private LevelManager trackedLevel;
-        private bool evacuationSubscribed;
+        private bool lifecycleSubscribed;
         private bool raidSessionEstablished;
         private string activeMapId;
         private int activeTier;
@@ -50,10 +51,11 @@ namespace BossRush
             Current = this;
             RaidTierPersistenceService.EnsureSubscribed();
             RaidTierLootRuntime.EnsureSubscribed();
-            if (!evacuationSubscribed)
+            if (!lifecycleSubscribed)
             {
                 LevelManager.OnEvacuated += OnEvacuated;
-                evacuationSubscribed = true;
+                MultiSceneCore.OnSubSceneWillBeUnloaded += OnSubSceneWillBeUnloaded;
+                lifecycleSubscribed = true;
             }
         }
 
@@ -99,8 +101,10 @@ namespace BossRush
 
                 if (activeTier > 0)
                 {
-                    RaidTierHud.Show(activeTier);
-                    trialHost.Begin(activeTier, IsRaidTrialsLive);
+                    // 关卡主场景跨楼层存续，自研单场景则使用本次出击场景。
+                    Scene raidScene = MultiSceneCore.MainScene ?? scene;
+                    RaidTierHud.Show(activeTier, raidScene);
+                    trialHost.Begin(activeTier, raidScene, IsRaidTrialsLive);
                     RaidTierEnemyScaling.DrainPending();
                     ModBehaviour.DevLog("[RaidTiers] 进入险境: map=" + mapId + ", tier=" + activeTier);
                 }
@@ -124,7 +128,7 @@ namespace BossRush
             {
                 LevelManager level = LevelManager.Instance;
                 if (!ReferenceEquals(level, trackedLevel) || SceneLoader.IsSceneLoading) return false;
-                Duckov.Scenes.MultiSceneCore core = Duckov.Scenes.MultiSceneCore.Instance;
+                MultiSceneCore core = MultiSceneCore.Instance;
                 if (core == null || !core.IsLoading) return false;
                 CharacterMainControl main = CharacterMainControl.Main;
                 return main != null && main.Health != null && !main.Health.IsDead;
@@ -133,6 +137,14 @@ namespace BossRush
             {
                 return false;
             }
+        }
+
+        private void OnSubSceneWillBeUnloaded(MultiSceneCore core, Scene scene)
+        {
+            if (activeTier <= 0 || core != MultiSceneCore.Instance ||
+                !ReferenceEquals(trackedLevel, LevelManager.Instance)) return;
+            try { trialHost.ClearSubsceneEffects(); }
+            catch (Exception e) { ModBehaviour.DevLog("[RaidTiers] 换层天灾清理失败: " + e.Message); }
         }
 
         private void OnEvacuated(EvacuationInfo info)
@@ -168,10 +180,11 @@ namespace BossRush
 
         public override void OnDestroy()
         {
-            if (evacuationSubscribed)
+            if (lifecycleSubscribed)
             {
                 LevelManager.OnEvacuated -= OnEvacuated;
-                evacuationSubscribed = false;
+                MultiSceneCore.OnSubSceneWillBeUnloaded -= OnSubSceneWillBeUnloaded;
+                lifecycleSubscribed = false;
             }
             EndCurrentSession();
             RaidTierPersistenceService.TryFlushOnHostDestroy();

@@ -427,6 +427,7 @@ namespace BossRush
         public bool BossNode;
         public int RemainingSelections = 1;
         public readonly List<ZombieModeRewardType> Options = new List<ZombieModeRewardType>();
+        internal readonly List<ZombieModeRewardType> PendingTemporaryNpcRewards = new List<ZombieModeRewardType>();
     }
 
     public sealed class ZombieModeRewardCatalogEntry

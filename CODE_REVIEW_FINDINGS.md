@@ -2,6 +2,26 @@
 
 更早的完整记录见 `archive/`。
 
+## 2026-12-08 近期六个提交复审（015–027，已修复）
+
+范围为 89357e601..f94deb547，含 12 月 4 日至 8 日的六个提交。开始审查时工作区干净。本轮复核生产调用链和官方游戏行为，重点看 12 月 8 日合入后的边界场景。修复及复验证据见 [FIX_TRACKER.md](FIX_TRACKER.md) 的 015–027 条。
+
+- **CR-2026-12-08-015 · P1 · COMPAT · L3。官方地图换层会关掉险境战规和 HUD。** RaidTiers/RaidTierRuntimeModule.cs:71 保留会话，WavesArena/Trials/ArenaTrials.cs:181 和 RaidTiers/RaidTierHud.cs:60 却把对象留在会卸载的子场景。在隔离游戏中从 J-Lab 第一层切到第二层，档位仍是 Ⅹ，战规对象和 HUD 均消失，血债从禁止回血变为允许。将战规和 HUD 交给整局存续的场景或会话管理，复验双向换层和撤离清理。
+- **CR-2026-12-08-016 · P1 · COMPAT · L3。多选奖励先拿临时 NPC 会吞掉这张卡。** 涨满涌动后普通波有多次选卡。ZombieMode/ZombieModeRuntimeModule_RewardCatalogAndSelection.cs:989–994 在尚有选择时消耗次数并返回，临时 NPC 只在最后一选后生成。在真实进程放入普通波的两选状态，先选羽织，剩余次数从 2 减至 1，临时 NPC 仍为 0。应把已选 NPC 暂存至下一阶段交付，复验先选及末选。
+- **CR-2026-12-08-017 · P2 · COMPAT · L3。离开百兽厅后脱困会回到已拆除的厅内。** Integration/BeastHollow/BeastHollowSession.cs:177–181 把角色送回基地，官方 PlayerPositionBackupManager 仍保留同场景的厅内记录。隔离实机在厅内自然记录一次，离厅后调用脱困的官方落点方法，角色回到距已拆厅内原位置 0.08 m 的坐标。隔离厅内的脱困记录或离厅时恢复进厅前的历史，复验两侧的脱困落点。
+- **CR-2026-12-08-018 · P2 · COMPAT · L3。守塔、抢空投等战术波停止补怪。** ZombieMode/ZombieModeWaveObjectives.cs:158–161 把击杀目标设为 0，ZombieMode/ZombieModeRuntimeModule_WaveController.cs:518–525 把它当成击杀已达标，直接退出周期刷怪。真实进程注入守塔战斗态后补怪计时保持 0，歼敌对照从 0 增至 0.01 秒。只在歼敌波应用杀敌进度门控和末段降压，复验守塔及空投持续补怪。
+- **CR-2026-12-08-019 · P2 · COMPAT · L1。固定自动重铸目标后，连洗继续扣费。** Integration/Reforge/ReforgeUIManager_AutoReforge.cs:65–67 仅清除已固定的目标，继续按任意未固定属性判停，余下每次重铸仍付费。固定当前目标时结束自动重铸，复验还有其它可重铸属性时账单立即停住。
+- **CR-2026-12-08-020 · P2 · COMPAT · L1。天空岛 Ⅹ 档可付费绕过血债。** SkyIsland/SkyIslandServices.cs:341–346 眠苔先扣款再用 SetHealth 补满生命，血债只拦 AddHealth 等特定回血入口。在报价及结算前接入血债门控，分别复验常规档和 Ⅹ 档的生命、扣费与云蚋处理。
+- **CR-2026-12-08-021 · P2 · COMPAT · L1。已生成的追猎小队无法跟过子场景。** RaidTiers/RaidTierTrialHost.cs:309–310 把追猎者交给旧子场景的启用节点。官方换层停用该节点，重新定位只改坐标且不补生成已占用的名额。转移仍活着的队员并保留阵亡记录，复验 Ⅶ 档用了传送后仍会被同一队追击。
+- **CR-2026-12-08-022 · P2 · COMPAT · L1。追猎者击杀算进原版模板的计数。** RaidTiers/RaidTierTrialHost.cs:307–320 克隆 nameKey，只更改 GameObject 的名字。官方 CharacterMainControl.cs:1293–1295 按 preset.nameKey 记击杀，使用同一键的官方任务会认到这只追猎者。给追猎者独立本地化键，复验匹配官方任务的模板。
+- **CR-2026-12-08-023 · P2 · COMPAT · L1。空精英匣超出上限时仍兑换星光。** ZombieMode/ZombieModeDropsAndPerformance.cs:470–475 把开箱前估值传给折算函数，函数遇到已拿空的箱子仍返回这个估值。第七个有效精英匣生成时，最旧的空箱可能再次发奖。只有库存确实不可读才考虑估值兜底，复验满箱、拿过一半的箱和空箱。
+- **CR-2026-12-08-024 · P2 · COMPAT · L1。Ⅲ 档腐化契约卡面写错实战数值。** Localization/LocalizationInjector.cs:860–866 固定写入的中英文数值没有随 ZombieModeTuning 更新。卡面承诺奖励 ×2.10、敌人移速 +20%，实际为 ×2.00、+15%。中英文标签从调参表格式化，复验每个档位与下方动态明细一致。
+- **CR-2026-12-08-025 · P2 · COMPAT · L1。零通货说明与临时叮当的交易不一致。** ZombieMode/ZombieModeRewardEffectsAndNpc.cs:413–416 仍给商店接净化点扣款，Integration/Reforge/ReforgeUIManager_Reforge.cs:458–464 的重铸也消耗实际可获得的净化点。明确两项服务是否继续使用净化点，统一支付入口和中英文 Wiki，复验商店及重铸的报价与扣款。
+- **CR-2026-12-08-026 · P2 · COMPAT · L1。蚀日花冠按险境强化，尸体漏发险境追加掉落。** Patches/Combat/CharacterOnDeadPatch.cs:29–30 恢复它的官方击杀预设后提前返回，跳过第 42 行的险境追加。补接该 Boss 的通用险境奖励，复验专属奖励、官方模板击杀计数和高档位追加件同时正确。
+- **CR-2026-12-08-027 · P2 · COMPAT · L3。小明误归图鉴的「其它」阵营。** Integration/Codex/CodexBossCatalog.cs:441–448 按立绘缓存第一个同名键判断阵营。真实进程取到玩家方的任务 NPC，实际岛上 Boss 的预设为 scav，图鉴归类为 Other。阵营用官方 Boss 名册或首领预设，复验同名任务 NPC、商人和首领并存时的分栏。
+
+验证为正式版和 Dev 版隔离编译各 0 错误 0 警告，全量守卫 830/830，执行回归 177/177，Wiki 构建和 80 项导航检查通过。独立游戏副本另验证零号区距羽织 60 m 时用铃成功，羽织到达相距 2.60 m 的落点并启动冷却。尸潮用构造的局内状态调用生产入口，整局流程未跑。
+
 ## 2026-12-08 v2.7.5 工作区对照 12-07 定稿计划复核（COMPAT / SCHEMA+，001～014 与下列小项当日已修；L1/L2）
 
 范围为 `b346a184` 之后的全部未提交改动，含 12-08 08:14–08:24 来源不明的尸潮第二轮改动。对照 12-07 定稿的五项计划：A 图鉴阵营、B 星阙两槽、C 护士铃、D 尸潮 D1–D7、E 每图险境档位。计划主体均已落地，险境 12 档数值逐格一致，星阙未发现问题。CR-2026-12-07-002～012 的修复逐项复核成立。验证：正式与 Dev 只编译均 0 错误 0 警告；全量守卫 829/829；全量执行回归 171 通过、6 失败，其中 2 个补游戏 DLL 环境变量后通过，另 4 个见 003；Wiki 构建与 80 项导航检查通过。未进游戏。

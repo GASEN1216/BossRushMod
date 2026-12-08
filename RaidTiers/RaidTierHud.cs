@@ -8,6 +8,7 @@
 
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace BossRush
@@ -44,7 +45,7 @@ namespace BossRush
         private float flashStrength;
         private float flashAge = 99f;
 
-        internal static void Show(int tier)
+        internal static void Show(int tier, Scene raidScene)
         {
             if (tier <= 0)
             {
@@ -60,6 +61,7 @@ namespace BossRush
                 Canvas root = BossRushUI.CreateCanvasRoot(RootName, BossRushUILayers.HudOverlay, false);
                 instance = root.gameObject.AddComponent<RaidTierHud>();
                 instance.canvas = root;
+                if (root.gameObject.scene != raidScene) SceneManager.MoveGameObjectToScene(root.gameObject, raidScene);
                 instance.Build(activeTier);
             }
             catch (System.Exception e)
@@ -177,6 +179,9 @@ namespace BossRush
         private void BuildAmbienceLayer()
         {
             ambienceCanvas = BossRushUI.CreateCanvasRoot(AmbienceName, BossRushUILayers.ScreenAmbience, false);
+            // 两个 Canvas 都保留为顶层，维持各自的排序与显隐。
+            if (ambienceCanvas.gameObject.scene != gameObject.scene)
+                SceneManager.MoveGameObjectToScene(ambienceCanvas.gameObject, gameObject.scene);
             tint = CreateOverlayImage(ambienceCanvas.transform, "Tint", null);
             vignette = CreateOverlayImage(ambienceCanvas.transform, "Vignette", BossRushInkSkin.GetGlowSprite());
             flash = CreateOverlayImage(ambienceCanvas.transform, "Flash", BossRushInkSkin.GetGlowSprite());

@@ -234,8 +234,9 @@ namespace BossRush
         { if(delay!=.5f) throw new Exception("delay changed"); Probe.Events.Add("delay"); yield break; }
         internal void RegisterEnemyRecoveryAnchor(CharacterMainControl c,Vector3 position) { Probe.Events.Add("anchor"); }
     }
+    internal sealed class SceneRuntimeContext { }
     internal abstract class BossRushRuntimeModuleBase
-    { public virtual void OnAwake(ModBehaviour owner){} public virtual void OnDestroy(){} }
+    { public virtual void OnAwake(ModBehaviour owner){} public virtual void OnSceneLoaded(SceneRuntimeContext context){} public virtual void OnDestroy(){} }
     internal sealed partial class WavesArenaRuntimeModule : BossRushRuntimeModuleBase
     {
         private bool IsActive=>owner.IsActive;
@@ -257,12 +258,20 @@ namespace BossRush
         private void ReleaseBossRandomLootTrackingOnDestroy() { Probe.Events.Add("cleanup-loot"); }
         // 出征令（WavesArenaRuntimeModule_Expedition.cs）：只记调用顺序，战帖倍率本身不在本夹具范围
         private void ApplyExpeditionTierToSpawnedBoss(CharacterMainControl c, EnemyPresetInfo p) { Probe.Events.Add("tier"); }
-        private static void EndExpeditionRun() { Probe.Events.Add("expedition-end"); }
         internal void RegisterBossRandomLootTracking(CharacterMainControl c,int count)
         { if(count!=3) throw new Exception("original loot count"); Probe.Events.Add("loot"); }
     }
-    internal static class ArenaExpeditionState { internal static void ResetStaticCaches() { Probe.Events.Add("expedition-reset"); } }
-    internal static class ArenaExpeditionOrderPanel { internal static void ResetStaticCaches() { Probe.Events.Add("panel-reset"); } }
+    internal static class ArenaExpeditionState
+    {
+        internal static void End() { Probe.Events.Add("expedition-end"); }
+        internal static void ResetStaticCaches() { Probe.Events.Add("expedition-reset"); }
+    }
+    internal static class ArenaExpeditionOrderPanel
+    {
+        internal static void Close() { }
+        internal static void ResetStaticCaches() { Probe.Events.Add("panel-reset"); }
+    }
+    internal static class ArenaInkTitleCard { internal static void Stop() { } }
     internal static partial class BossRushLootboxUtility
     {
         private static void DecorateLootbox(InteractableLootbox box, ModBehaviour owner, bool track)

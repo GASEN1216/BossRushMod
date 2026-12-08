@@ -237,6 +237,9 @@ namespace BossRush
         // 叠罗汉拨离由恢复巡检逐只调用；这里只记录调用，拨离本身由实机验证。
         internal int StackChecks; internal CharacterMainControl LastStackCheck;
         internal void CheckZombieModeStackedEnemy(CharacterMainControl enemy, ZombieModeEnemyRuntimeMarker marker) { if (enemy != null && marker != null) { StackChecks++; LastStackCheck = enemy; } }
+        // 尸团接管名单（ZombieModeRuntimeModule_Horde.cs）：名单里的丧尸由编队摆位，恢复巡检整只跳过。
+        internal readonly HashSet<CharacterMainControl> HordeControlled = new HashSet<CharacterMainControl>();
+        internal bool IsZombieModeHordeControlled(CharacterMainControl enemy) { return enemy != null && HordeControlled.Contains(enemy); }
     }
     internal sealed partial class WavesArenaRuntimeModule
     {

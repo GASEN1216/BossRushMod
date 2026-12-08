@@ -84,6 +84,14 @@ namespace BossRush
             ClearTerrainEffects();
         }
 
+        /// <summary>换层时收掉依附旧场景坐标的天灾，保留本局天灾计时。</summary>
+        internal void ClearSubsceneEffects()
+        {
+            pendingSecond = ArenaTrialHazard.Count;
+            RetireAll(0f);
+            ClearTerrainEffects();
+        }
+
         internal override void Tick(float deltaTime)
         {
             if (!Enabled) return;

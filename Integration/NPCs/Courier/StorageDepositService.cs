@@ -127,7 +127,7 @@ namespace BossRush
             internal int Slot;
             internal CharacterMainControl Player;
             internal Transform Npc;
-            internal bool Purification;
+            internal bool Requisition;
         }
 
         private static bool IsTransactionBusy { get { return transactionOwner != null; } }
@@ -141,7 +141,7 @@ namespace BossRush
                 Slot = Saves.SavesSystem.CurrentSlot,
                 Player = CharacterMainControl.Main,
                 Npc = courierNPCTransform,
-                Purification = IsZombieModeTemporaryCourierPurificationService()
+                Requisition = IsZombieModeTemporaryCourierRequisitionService()
             };
             if (transaction.Player == null) return null;
             transactionOwner = transaction;

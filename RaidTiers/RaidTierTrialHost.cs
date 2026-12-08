@@ -28,6 +28,7 @@ namespace BossRush
         private const float StalkerRetrySeconds = 6f;
         private const float StalkerRelocateDistance = 65f;
         private const string StalkerNamePrefix = "BossRush_RaidStalker_";
+        private const string StalkerNameKey = "BossRush_RaidTierStalker";
         private const string AffixBodyNameKey = "BossRush_RaidTierAffixBody";
 
         private int activeTier;
@@ -55,7 +56,7 @@ namespace BossRush
         internal static int OvertimeSteps { get; private set; }
         internal static bool IsActive { get; private set; }
 
-        internal void Begin(int tier, Func<bool> isLive)
+        internal void Begin(int tier, Scene raidScene, Func<bool> isLive)
         {
             Shutdown();
             activeTier = RaidTierConfig.ClampTier(tier);
@@ -71,7 +72,7 @@ namespace BossRush
             // 压制标志要在 BeginRaid 首次配天气粒子之前就位，否则开局下雨时会叠出两层雨。
             ArenaTrials.RaidPrecipitationSuppressed = IsOfficialRainingOrSnowing();
             ArenaTrials.RaidSpawnBodyAsync = SpawnAffixBodyAsync;
-            ArenaTrials.BeginRaid(profile, activeTier >= 6, isLive);
+            ArenaTrials.BeginRaid(profile, activeTier >= 6, raidScene, isLive);
         }
 
         internal void Shutdown()
@@ -91,12 +92,24 @@ namespace BossRush
             {
                 ArenaTrials.End();
             }
+            ClearHellfires();
+            stalkers.Clear();
+        }
+
+        internal void ClearSubsceneEffects()
+        {
+            ClearHellfires();
+            ArenaTrials trials = ArenaTrials.Active;
+            if (trials != null && trials.IsRaidMode) trials.Hazards?.ClearSubsceneEffects();
+        }
+
+        private void ClearHellfires()
+        {
             for (int i = activeHellfires.Count - 1; i >= 0; i--)
             {
                 DestroyHellfireVisual(activeHellfires[i]);
             }
             activeHellfires.Clear();
-            stalkers.Clear();
         }
 
         internal void Tick(float deltaTime, float unscaledTime, ModBehaviour owner, Func<bool> isLive)
@@ -261,15 +274,29 @@ namespace BossRush
                     continue;
                 }
 
-                if (ArenaTrials.FlatSqr(c.transform.position, pPos) > StalkerRelocateDistance * StalkerRelocateDistance)
+                bool inactive = !c.gameObject.activeInHierarchy;
+                if (!inactive && ArenaTrials.FlatSqr(c.transform.position, pPos) <= StalkerRelocateDistance * StalkerRelocateDistance)
+                    continue;
+
+                Vector3 spot;
+                if (!SpawnPositionHelper.TryFindAroundPlayer(pPos, 10, 22f, out spot, 0.1f, 14f, 3f) ||
+                    !FieldAdventureRoute.IsWalkable(pPos, spot)) continue;
+
+                try
                 {
-                    Vector3 spot;
-                    if (SpawnPositionHelper.TryFindAroundPlayer(pPos, 10, 22f, out spot, 0.1f, 14f, 3f) &&
-                        FieldAdventureRoute.IsWalkable(pPos, spot))
+                    if (inactive)
                     {
-                        try { c.SetPosition(spot); }
-                        catch (Exception) { c.transform.position = spot; }
+                        // 换层后旧父物体已停用。迁移现有队员，保留伤势与本趟名额。
+                        if (!SpawnedEnemyActivationHelper.TryRestoreInactiveEnemy(c, spot)) continue;
+                        AICharacterController brain = c.GetComponentInChildren<AICharacterController>(true);
+                        if (brain != null) brain.SetNoticedToTarget(player.mainDamageReceiver);
                     }
+                    else c.SetPosition(spot);
+                }
+                catch (Exception e)
+                {
+                    if (!inactive) c.transform.position = spot;
+                    ModBehaviour.DevLog("[RaidTiers] 追猎者重定位失败: " + e.Message);
                 }
             }
         }
@@ -305,6 +332,7 @@ namespace BossRush
                     facing.y = 0f;
                     // 每个追猎者持有自己的 preset 副本：模板可能是守备队的克隆，原主死后会被销毁。
                     hunterPreset = UnityEngine.Object.Instantiate(source);
+                    hunterPreset.nameKey = StalkerNameKey;
                     hunterPreset.isBoss = false;
                     hunter = await hunterPreset.CreateCharacterAsync(pos, facing.sqrMagnitude > 0.01f ? facing.normalized : Vector3.forward,
                         scene.buildIndex, null, false);
@@ -360,7 +388,7 @@ namespace BossRush
                     // 模板只取本图的普通敌人（官方或本图守备队）；百兽志成员和词缀身体不当追猎者。
                     if (c.GetComponent<BestiaryMember>() != null || c.GetComponent<RaidTierAffixPresetOwner>() != null) continue;
                     CharacterRandomPreset p = c.characterPreset;
-                    if (p == null || p.isBoss || p.nameKey == AffixBodyNameKey) continue;
+                    if (p == null || p.isBoss || p.nameKey == AffixBodyNameKey || p.nameKey == StalkerNameKey) continue;
                     return p;
                 }
             }
@@ -452,6 +480,7 @@ namespace BossRush
         internal static void InjectLocalization()
         {
             LocalizationHelper.InjectLocalization(AffixBodyNameKey, L10n.T("险境侍从", "Raid Attendant"));
+            LocalizationHelper.InjectLocalization(StalkerNameKey, L10n.T("险境追猎者", "Raid Stalker"));
         }
 
         private static async UniTask<CharacterMainControl> SpawnAffixBodyAsync(

@@ -124,8 +124,8 @@ namespace BossRush
         private static Dictionary<int, Item> depositItemInstances = new Dictionary<int, Item>();
         private static Dictionary<Duckov.Economy.StockShop.Entry, int> entryIndexMapping = new Dictionary<Duckov.Economy.StockShop.Entry, int>();
         private static bool purification;
-        private static bool IsZombieModeTemporaryCourierPurificationService() { return purification; }
-        private static string GetTemporaryCourierPurificationInsufficientText() { return "Not enough Purification"; }
+        private static bool IsZombieModeTemporaryCourierRequisitionService() { return purification; }
+        private static string GetTemporaryCourierRequisitionInsufficientText() { return "Not enough Purification"; }
         private static void RefreshShopEntries() { }
         private static void RefreshShopUI() { }
         private static void UpdateRetrieveAllButton() { }

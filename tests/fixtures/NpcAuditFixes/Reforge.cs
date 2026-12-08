@@ -28,6 +28,7 @@ namespace Duckov.Economy
 }
 namespace BossRush
 {
+    internal static class ZombieModeTuning { internal const int FieldRequisitionCostPerService = 1; }
     public enum PropertyType { Modifier, Stat, Variable }
     public static class PropertyLockSystem { public static bool IsPropertyLocked(Item item, string key, PropertyType type) { return item.Locked.Contains(type + ":" + key); } }
     public class ReforgeResult { public bool Success, HasAppliedChanges; public string ErrorMessage; }
@@ -44,12 +45,12 @@ namespace BossRush
     public class ModBehaviour
     {
         public static ModBehaviour Instance = new ModBehaviour();
-        public static bool UsesPurification;
-        public static long Purification;
+        public static bool UsesRequisition;
+        public static long Requisitions;
         public static void DevLog(string s) { }
-        public bool IsZombieModeTemporaryRealNpc(object npc) { return UsesPurification; }
-        public bool TrySpendZombieModePurificationPointsForRealNpc(object npc, int fee, string reason) { if (Purification < fee) return false; Purification -= fee; return true; }
-        public void RefundZombieModePurificationPointsForRealNpc(object npc, int fee, bool refund) { if (refund) Purification += fee; }
+        public bool IsZombieModeTemporaryRealNpc(object npc) { return UsesRequisition; }
+        public bool TrySpendZombieModePurificationPointsForRealNpc(object npc, int fee, string reason) { if (Requisitions < fee) return false; Requisitions -= fee; return true; }
+        public void RefundZombieModePurificationPointsForRealNpc(object npc, int fee, bool refund) { if (refund) Requisitions += fee; }
         public void StartCoroutine(object routine) { }
     }
     public class BossRushAudioManager { public static BossRushAudioManager Instance = new BossRushAudioManager(); public void PlayReforgeSFX() { } }
@@ -63,7 +64,7 @@ namespace BossRush
         private float currentTendencyChance = 0.5f;
         private object currentController = new object();
         private string reforgeNotice;
-        private bool IsPaidWithPurification() { return ModBehaviour.UsesPurification; }
+        private bool IsPaidWithRequisition() { return ModBehaviour.UsesRequisition; }
         private int GetTendencyCost() { return 10; }
         private void RefreshReforgeCosts() { }
         private void RefreshPropertyRows() { }
@@ -76,24 +77,29 @@ class Program
 {
     static int checks;
     static void Check(bool ok, string message) { checks++; if (!ok) throw new Exception(message); }
-    static void Reset(bool points) { ModBehaviour.UsesPurification = points; ModBehaviour.Purification = Duckov.Economy.EconomyManager.Money = 1000; ReforgeSystem.Calls = 0; }
+    static void Reset(bool usesRequisitions) { ModBehaviour.UsesRequisition = usesRequisitions; ModBehaviour.Requisitions = Duckov.Economy.EconomyManager.Money = 1000; ReforgeSystem.Calls = 0; }
     static void Main()
     {
-        foreach (bool points in new[] { false, true })
+        foreach (bool usesRequisitions in new[] { false, true })
         {
             foreach (PropertyType type in new[] { PropertyType.Modifier, PropertyType.Stat, PropertyType.Variable })
             {
-                Reset(points); var item = new Item(); var list = type == PropertyType.Modifier ? item.Modifiers : type == PropertyType.Stat ? item.Stats : item.Variables;
+                Reset(usesRequisitions); var item = new Item(); var list = type == PropertyType.Modifier ? item.Modifiers : type == PropertyType.Stat ? item.Stats : item.Variables;
                 list.Add(new Property { Key = "power" }); item.Locked.Add(type + ":power"); ReforgeUIManager.Click(item);
-                Check(ReforgeSystem.Calls == 0 && ModBehaviour.Purification == 1000 && Duckov.Economy.EconomyManager.Money == 1000, "all locked properties must be rejected before debit");
+                Check(ReforgeSystem.Calls == 0 && ModBehaviour.Requisitions == 1000 && Duckov.Economy.EconomyManager.Money == 1000, "all locked properties must be rejected before debit");
                 item.Locked.Clear(); ReforgeSystem.NextResult = new ReforgeResult { Success = false }; ReforgeUIManager.Click(item);
-                Check(ReforgeSystem.Calls == 1 && ModBehaviour.Purification == 1000 && Duckov.Economy.EconomyManager.Money == 1000, "unsuccessful result without applied changes refunds the charged currency");
+                Check(ReforgeSystem.Calls == 1 && ModBehaviour.Requisitions == 1000 && Duckov.Economy.EconomyManager.Money == 1000, "unsuccessful result without applied changes refunds the charged currency");
                 ReforgeSystem.NextResult = new ReforgeResult { Success = true }; ReforgeUIManager.Click(item);
-                Check((points ? ModBehaviour.Purification : Duckov.Economy.EconomyManager.Money) == 950, "successful reforge charges investment plus polarity once");
+                Check((usesRequisitions ? ModBehaviour.Requisitions : Duckov.Economy.EconomyManager.Money) == (usesRequisitions ? 999 : 950), "temporary reforge spends one requisition and permanent reforge spends its cash quote");
             }
         }
         var partial = new Item(); partial.Stats.Add(new Property { Key = "one" }); partial.Stats.Add(new Property { Key = "two" }); partial.Locked.Add("Stat:one");
         Check(ReforgeSystem.CanExecuteReforge(partial), "partial lock retains unlocked property eligibility");
+        Reset(true);
+        ModBehaviour.Requisitions = 0;
+        ReforgeUIManager.Click(partial);
+        Check(ReforgeSystem.Calls == 0 && Duckov.Economy.EconomyManager.Money == 1000,
+            "cash cannot substitute for a missing requisition");
         Reset(false);
         ReforgeSystem.NextResult = new ReforgeResult { Success = false };
         Duckov.Economy.EconomyManager.ThrowAfterAdd = true;

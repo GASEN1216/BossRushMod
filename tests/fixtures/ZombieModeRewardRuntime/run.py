@@ -34,7 +34,10 @@ def main():
     effects = read('ZombieModeRewardEffects.cs')
     fields = member(effects, 'internal sealed partial class ZombieModeRuntimeModule')
     source = 'using System; using System.Collections.Generic; using UnityEngine; using ItemStatsSystem; using ItemStatsSystem.Stats;\nnamespace BossRush {\n' + fields
-    source += member(read('ZombieModeModels.cs'), 'public enum ZombieModeRewardType')
+    models = read('ZombieModeModels.cs')
+    for signature in ('public enum ZombieModeCombatPhase', 'public enum ZombieModeRewardType',
+                      'public enum ZombieModeRewardCategory', 'public sealed class ZombieModeRewardNode'):
+        source += member(models, signature) + '\n'
     source += '\ninternal sealed partial class ZombieModeRuntimeModule {\n'
     selections = {
         'ZombieModeRewardNpcServices.cs': [
@@ -47,6 +50,10 @@ def main():
         ],
         'ZombieModeRuntimeModule_RewardCatalogAndSelection.cs': [
             'public bool SpendZombieModePurificationPoints(', 'internal void RefundZombieModePurificationPoints(',
+            'public void SelectZombieModeReward(',
+        ],
+        'ZombieModeRewards.cs': [
+            'internal static ZombieModeRewardCategory GetZombieModeRewardCategory(',
         ],
         'ZombieModeRewardRuntimeModifiers.cs': [
             'private void EnsureZombieModeOptionPlayerHealthListener()', 'private void UnregisterZombieModeOptionPlayerHealthListener()',
@@ -69,6 +76,7 @@ def main():
         ],
         'ZombieModeRewardEffectsAndNpc.cs': [
             'internal void BindZombieModeTemporaryNpcServices(', 'private GameObject CreateZombieModeTemporaryCourierNpc(',
+            'internal string GetZombieModePendingTemporaryNpcServiceType(',
         ],
         'ZombieModeDropsAndPerformance.cs': [
             'internal void RecycleZombieModeTemporaryNpcs(', 'internal void RecycleZombieModeTemporaryRealNpcs(',

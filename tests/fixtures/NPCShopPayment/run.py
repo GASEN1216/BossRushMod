@@ -37,17 +37,16 @@ def main():
     code += "private static GameObject shopObject; private static string currentNpcId; private static Transform currentNpcTransform; private static ShopController currentController;\n"
     code += "private static FieldInfo textSellField, priceTextField, interactionButtonField, interactionTextField; private static bool reflectionInitialized; private static string originalTextSell;\n"
     code += "private static readonly HashSet<Item> ownedDisplayItems = new HashSet<Item>();\n"
-    code += "private static readonly Dictionary<int,float> temporaryPurificationFactors = new Dictionary<int,float>();\n"
-    code += "private static readonly Dictionary<int,int> temporaryPurificationPrices = new Dictionary<int,int>();\n"
+    code += "private static readonly Dictionary<int,int> temporaryRequisitionPrices = new Dictionary<int,int>();\n"
     code += "private static Dictionary<int, NPCShopStockSlot> currentStockSlots;\n"
-    code += 'private const string TemporaryPurificationPriceUnavailable = "TemporaryPurificationPriceUnavailable";\n'
+    code += 'private const string TemporaryRequisitionPriceUnavailable = "TemporaryRequisitionPriceUnavailable";\n'
     for signature in (
-        "private static bool IsPurificationShop()",
-        "private static bool TryGetPurificationPriceForType(int typeId, out int price)",
+        "private static bool IsRequisitionShop()",
+        "private static bool TryGetRequisitionPriceForType(int typeId, out int price)",
         "private static void OnItemPurchased(StockShop shop, Item purchasedItem)",
-        "private static void RollbackTemporaryPurificationShopPurchase(Item purchasedItem, string reason)",
+        "private static void RollbackTemporaryRequisitionShopPurchase(Item purchasedItem, string reason)",
         "private static void OnItemSoldByPlayer(StockShop shop, Item soldItem, int price)",
-        "private static void RejectTemporaryPurificationShopSell(Item soldItem, int price)",
+        "private static void RejectTemporaryRequisitionShopSell(Item soldItem, int price)",
         "public static void CloseShop()",
         "public static void CloseShopIfOwnedBy(Transform npcTransform)",
         "public static void ResetStaticCaches()",
@@ -62,7 +61,7 @@ def main():
     code += "internal static int RefreshCount;\n"
     code += "private static void UpdateTemporaryShopCurrencyUiDeferred() { RefreshCount++; }\n"
     code += "private static void RestoreShopUIText() { } private static void UnregisterShopSelectionEvent() { }\n"
-    code += "internal static void BeginTest(StockShop shop, NPCShopPaymentStrategy strategy, int price, Transform owner = null) { UnregisterEvents(); currentShop=shop; shopObject=shop.gameObject; currentNpcId=\"sky_fuzhou\"; currentNpcTransform=owner; currentController=new ShopController(); currentPaymentStrategy=strategy; isServiceActive=true; temporaryPurificationPrices.Clear(); if(price>0) temporaryPurificationPrices[500001]=price; RefreshCount=0; RegisterEvents(); }\n"
+    code += "internal static void BeginTest(StockShop shop, NPCShopPaymentStrategy strategy, bool hasQuote, Transform owner = null) { UnregisterEvents(); currentShop=shop; shopObject=shop.gameObject; currentNpcId=\"sky_fuzhou\"; currentNpcTransform=owner; currentController=new ShopController(); currentPaymentStrategy=strategy; isServiceActive=true; temporaryRequisitionPrices.Clear(); if(hasQuote && strategy.UsesRequisition) temporaryRequisitionPrices[500001]=strategy.Price; RefreshCount=0; RegisterEvents(); }\n"
     code += "internal static bool ActiveForTest { get { return isServiceActive; } } internal static ShopController ControllerForTest { get { return currentController; } } internal static void CleanupForTest() { Cleanup(); }\n"
     code += "internal static void OwnDisplayForTest(Item item) { ownedDisplayItems.Add(item); }\n"
     code += "internal static void Purchase(StockShop shop, Item item) { OnItemPurchased(shop,item); }\n"

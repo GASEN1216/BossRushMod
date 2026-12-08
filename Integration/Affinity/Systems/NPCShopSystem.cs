@@ -24,26 +24,29 @@ namespace BossRush
 {
     internal sealed class NPCShopPaymentStrategy
     {
-        internal static readonly NPCShopPaymentStrategy Cash = new NPCShopPaymentStrategy(null, null);
+        internal static readonly NPCShopPaymentStrategy Cash = new NPCShopPaymentStrategy(0, null, null);
 
         private readonly Func<int, bool> canAfford;
         private readonly Func<int, bool> trySpend;
 
-        private NPCShopPaymentStrategy(Func<int, bool> canAfford, Func<int, bool> trySpend)
+        private NPCShopPaymentStrategy(int price, Func<int, bool> canAfford, Func<int, bool> trySpend)
         {
+            Price = price;
             this.canAfford = canAfford;
             this.trySpend = trySpend;
         }
 
-        internal static NPCShopPaymentStrategy Purification(
-            Func<int, bool> canAfford, Func<int, bool> trySpend)
+        internal static NPCShopPaymentStrategy Requisition(
+            int price, Func<int, bool> canAfford, Func<int, bool> trySpend)
         {
             if (canAfford == null || trySpend == null)
                 throw new ArgumentNullException(canAfford == null ? "canAfford" : "trySpend");
-            return new NPCShopPaymentStrategy(canAfford, trySpend);
+            if (price <= 0) throw new ArgumentOutOfRangeException(nameof(price));
+            return new NPCShopPaymentStrategy(price, canAfford, trySpend);
         }
 
-        internal bool UsesPurification { get { return canAfford != null; } }
+        internal int Price { get; }
+        internal bool UsesRequisition { get { return canAfford != null; } }
         internal bool CanAfford(int price) { return canAfford != null && canAfford(price); }
         internal bool TrySpend(int price) { return trySpend != null && trySpend(price); }
     }
@@ -73,15 +76,14 @@ namespace BossRush
         private static FieldInfo interactionTextField = null;
         private static bool reflectionInitialized = false;
         private static string originalTextSell = null;
-        private static readonly Dictionary<int, float> temporaryPurificationFactors = new Dictionary<int, float>();
-        private static readonly Dictionary<int, int> temporaryPurificationPrices = new Dictionary<int, int>();
-        // 本次开店的库存记录（含当前等级没上架、但存档里已有的商品）；null 表示本店不记库存（净化点商店）。
+        private static readonly Dictionary<int, int> temporaryRequisitionPrices = new Dictionary<int, int>();
+        // 本次开店的库存记录（含当前等级没上架、但存档里已有的商品）；null 表示本店不记库存（战地支援令商店）。
         private static Dictionary<int, NPCShopStockSlot> currentStockSlots = null;
 
         // 常量
         private const float BUBBLE_Y_OFFSET = 1.2f;
         private const float BUBBLE_DURATION = 3f;
-        private const string TemporaryPurificationPriceUnavailable = "TemporaryPurificationPriceUnavailable";
+        private const string TemporaryRequisitionPriceUnavailable = "TemporaryRequisitionPriceUnavailable";
         // 官方 StockShop.merchantID 默认是 "Albert"（基地官方商人），不改的话商店开着时触发存档，
         // 会把 NPC 商品的库存写进 StockShop_Albert。换成 Mod 自己的命名空间。
         private const string MerchantIdPrefix = "BossRushNpc_";
@@ -357,8 +359,7 @@ namespace BossRush
                 UnityEngine.Object.Destroy(shopObject);
             }
 
-            temporaryPurificationFactors.Clear();
-            temporaryPurificationPrices.Clear();
+            temporaryRequisitionPrices.Clear();
 
             // 创建商店对象
             shopObject = new GameObject("NPCShop_" + npcId);
@@ -417,10 +418,10 @@ namespace BossRush
 
             if (shopConfig == null) return;
 
-            if (IsPurificationShop())
+            if (IsRequisitionShop())
             {
                 currentShop.sellFactor = 0f;
-                ModBehaviour.DevLog("[NPCShop] 临时净化点商店已禁用现金出售: sellFactor=0");
+                ModBehaviour.DevLog("[NPCShop] 临时战地支援令商店已禁用现金出售: sellFactor=0");
                 return;
             }
 
@@ -484,13 +485,9 @@ namespace BossRush
                         {
                             ownedDisplayItems.Add(item);
                             dict[typeId] = item;
-                            if (IsPurificationShop())
+                            if (IsRequisitionShop())
                             {
-                                float factor;
-                                if (temporaryPurificationFactors.TryGetValue(typeId, out factor))
-                                {
-                                    temporaryPurificationPrices[typeId] = CalculatePurificationPrice(item, factor);
-                                }
+                                temporaryRequisitionPrices[typeId] = currentPaymentStrategy.Price;
                             }
 
                             ModBehaviour.DevLog("[NPCShop] 缓存物品实例: TypeID=" + typeId);
@@ -541,8 +538,8 @@ namespace BossRush
                 return;
             }
 
-            // 现金商店的库存跟着好感存档按游戏日补货；净化点商店（丧尸模式局内）照旧每次开店满库存，不和基地共用库存。
-            currentStockSlots = IsPurificationShop()
+            // 现金商店的库存跟着好感存档按游戏日补货；战地支援令商店（丧尸模式局内）照旧每次开店满库存，不和基地共用库存。
+            currentStockSlots = IsRequisitionShop()
                 ? null
                 : NPCShopStockLedger.Parse(AffinityManager.GetShopStockTokens(npcId));
             int currentDay = NPCGiftSystem.GetCurrentGameDay();
@@ -566,9 +563,8 @@ namespace BossRush
                     itemEntry.lockInDemo = false;
                     itemEntry.possibility = item.Possibility;
 
-                    if (IsPurificationShop())
+                    if (IsRequisitionShop())
                     {
-                        temporaryPurificationFactors[item.TypeID] = adjustedPriceFactor;
                         itemEntry.priceFactor = 0f;
                     }
 
@@ -699,8 +695,8 @@ namespace BossRush
 
                     textSellField.SetValue(
                         shopView,
-                        IsPurificationShop()
-                            ? L10n.T("购买（净化点）", "Buy (Purification)")
+                        IsRequisitionShop()
+                            ? L10n.T("购买（战地支援令）", "Buy (Field Requisition)")
                             : L10n.T("购买", "Buy"));
                 }
             }
@@ -840,32 +836,21 @@ namespace BossRush
             currentNpcTransform = null;
             currentController = null;
             currentPaymentStrategy = NPCShopPaymentStrategy.Cash;
-            temporaryPurificationFactors.Clear();
-            temporaryPurificationPrices.Clear();
+            temporaryRequisitionPrices.Clear();
             currentStockSlots = null;
         }
 
-        private static bool IsPurificationShop()
+        private static bool IsRequisitionShop()
         {
-            return currentPaymentStrategy != null && currentPaymentStrategy.UsesPurification;
+            return currentPaymentStrategy != null && currentPaymentStrategy.UsesRequisition;
         }
 
-        private static int CalculatePurificationPrice(Item item, float factor)
+        private static bool TryGetRequisitionPriceForType(int typeId, out int price)
         {
-            if (item == null || factor <= 0f)
-            {
-                return 0;
-            }
-
-            return Math.Max(1, Mathf.CeilToInt(item.GetTotalRawValue() * factor));
+            return temporaryRequisitionPrices.TryGetValue(typeId, out price) && price > 0;
         }
 
-        private static bool TryGetPurificationPriceForType(int typeId, out int price)
-        {
-            return temporaryPurificationPrices.TryGetValue(typeId, out price) && price > 0;
-        }
-
-        private static bool CanPurchaseTemporaryPurificationShopSelection(StockShop.Entry entry, out int price, out bool priceAvailable)
+        private static bool CanPurchaseTemporaryRequisitionShopSelection(StockShop.Entry entry, out int price, out bool priceAvailable)
         {
             price = 0;
             priceAvailable = false;
@@ -874,7 +859,7 @@ namespace BossRush
                 return false;
             }
 
-            priceAvailable = TryGetPurificationPriceForType(entry.ItemTypeID, out price);
+            priceAvailable = TryGetRequisitionPriceForType(entry.ItemTypeID, out price);
             if (!priceAvailable)
             {
                 return false;
@@ -891,7 +876,7 @@ namespace BossRush
 
         private static void UpdateTemporaryShopCurrencyUiDeferred()
         {
-            if (!IsPurificationShop() || ModBehaviour.Instance == null)
+            if (!IsRequisitionShop() || ModBehaviour.Instance == null)
             {
                 return;
             }
@@ -901,7 +886,7 @@ namespace BossRush
 
         private static void UpdateTemporaryShopCurrencyUi()
         {
-            if (!IsPurificationShop())
+            if (!IsRequisitionShop())
             {
                 return;
             }
@@ -963,16 +948,16 @@ namespace BossRush
                 }
 
                 bool priceAvailable;
-                bool canAfford = CanPurchaseTemporaryPurificationShopSelection(selected.Target, out price, out priceAvailable);
+                bool canAfford = CanPurchaseTemporaryRequisitionShopSelection(selected.Target, out price, out priceAvailable);
 
                 if (priceTextField != null)
                 {
                     var priceText = priceTextField.GetValue(shopView) as TextMeshProUGUI;
                     if (priceText != null)
                     {
-                        // UD-44：英文玩家不再看到中文「净化点」；字色走 token。
+                        // UD-44：英文玩家不再看到中文「战地支援令」；字色走 token。
                         priceText.text = priceAvailable
-                            ? L10n.T("净化点 ", "Purification ") + price.ToString("N0")
+                            ? L10n.T("战地支援令 ", "Field Requisitions ") + price.ToString("N0")
                             : L10n.T("价格不可用", "Price unavailable");
                         priceText.color = canAfford ? BossRushHudColors.TextPrimary : BossRushHudColors.DangerText;
                     }
@@ -995,14 +980,14 @@ namespace BossRush
                         interactionText.text = !priceAvailable
                             ? L10n.T("价格不可用", "Price unavailable")
                             : canAfford
-                            ? L10n.T("购买（净化点）", "Buy (Purification)")
-                            : L10n.T("净化点不足", "Not enough Purification");
+                            ? L10n.T("购买（战地支援令）", "Buy (Field Requisition)")
+                            : L10n.T("战地支援令不足", "Not enough Field Requisitions");
                     }
                 }
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[NPCShop] [WARNING] 更新净化点商店 UI 失败: " + e.Message);
+                ModBehaviour.DevLog("[NPCShop] [WARNING] 更新战地支援令商店 UI 失败: " + e.Message);
             }
         }
 
@@ -1013,17 +998,17 @@ namespace BossRush
                 return;
             }
 
-            if (!IsPurificationShop())
+            if (!IsRequisitionShop())
             {
                 PersistShopStock();
                 return;
             }
 
             int price;
-            bool priceAvailable = TryGetPurificationPriceForType(purchasedItem.TypeID, out price);
+            bool priceAvailable = TryGetRequisitionPriceForType(purchasedItem.TypeID, out price);
             if (!priceAvailable)
             {
-                RollbackTemporaryPurificationShopPurchase(purchasedItem, TemporaryPurificationPriceUnavailable);
+                RollbackTemporaryRequisitionShopPurchase(purchasedItem, TemporaryRequisitionPriceUnavailable);
                 NotificationText.Push(L10n.T("价格不可用，请重新打开商店。", "Price unavailable. Please reopen the shop."));
                 UpdateTemporaryShopCurrencyUiDeferred();
                 return;
@@ -1031,14 +1016,14 @@ namespace BossRush
 
             if (!currentPaymentStrategy.TrySpend(price))
             {
-                RollbackTemporaryPurificationShopPurchase(purchasedItem, "NotEnoughPurification");
-                NotificationText.Push(L10n.T("净化点不足。打倒敌人后捡起掉落的净化星就能攒点，攒够再来。", "Not enough Purification. Pick up the Purification stars enemies drop to earn more, then come back."));
+                RollbackTemporaryRequisitionShopPurchase(purchasedItem, "NotEnoughRequisition");
+                NotificationText.Push(L10n.T("战地支援令不足。", "Not enough Field Requisitions."));
             }
 
             UpdateTemporaryShopCurrencyUiDeferred();
         }
 
-        private static void RollbackTemporaryPurificationShopPurchase(Item purchasedItem, string reason)
+        private static void RollbackTemporaryRequisitionShopPurchase(Item purchasedItem, string reason)
         {
             if (purchasedItem == null)
             {
@@ -1057,7 +1042,7 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[NPCShop] [WARNING] 回滚净化点商店购买物品失败: " + e.Message);
+                ModBehaviour.DevLog("[NPCShop] [WARNING] 回滚战地支援令商店购买物品失败: " + e.Message);
             }
 
             if (currentShop != null && currentShop.entries != null)
@@ -1087,24 +1072,24 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[NPCShop] [WARNING] 刷新净化点商店 UI 失败: " + e.Message);
+                ModBehaviour.DevLog("[NPCShop] [WARNING] 刷新战地支援令商店 UI 失败: " + e.Message);
             }
 
-            ModBehaviour.DevLog("[NPCShop] 临时净化点商店购买已回滚: " + reason);
+            ModBehaviour.DevLog("[NPCShop] 临时战地支援令商店购买已回滚: " + reason);
         }
 
         private static void OnItemSoldByPlayer(StockShop shop, Item soldItem, int price)
         {
-            if (!isServiceActive || shop != currentShop || soldItem == null || !IsPurificationShop())
+            if (!isServiceActive || shop != currentShop || soldItem == null || !IsRequisitionShop())
             {
                 return;
             }
 
-            RejectTemporaryPurificationShopSell(soldItem, price);
+            RejectTemporaryRequisitionShopSell(soldItem, price);
             UpdateTemporaryShopCurrencyUiDeferred();
         }
 
-        private static void RejectTemporaryPurificationShopSell(Item soldItem, int price)
+        private static void RejectTemporaryRequisitionShopSell(Item soldItem, int price)
         {
             if (soldItem == null)
             {
@@ -1123,7 +1108,7 @@ namespace BossRush
                 }
                 catch (Exception e)
                 {
-                    ModBehaviour.DevLog("[NPCShop] [WARNING] 回收临时净化点商店现金出售收益失败: " + e.Message);
+                    ModBehaviour.DevLog("[NPCShop] [WARNING] 回收临时战地支援令商店现金出售收益失败: " + e.Message);
                 }
             }
 
@@ -1133,12 +1118,12 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[NPCShop] [WARNING] 返还临时净化点商店售出物品失败: " + e.Message);
+                ModBehaviour.DevLog("[NPCShop] [WARNING] 返还临时战地支援令商店售出物品失败: " + e.Message);
             }
 
             NotificationText.Push(L10n.T(
-                "临时哥布林只接受净化点购买，不能出售物品。",
-                "Temporary goblin only accepts Purification purchases; selling is disabled."));
+                "临时哥布林只接受战地支援令购买，不能出售物品。",
+                "Temporary goblin only accepts Field Requisitions; selling is disabled."));
         }
     }
 }

@@ -365,14 +365,15 @@ namespace BossRush
 
         public bool TrySpendZombieModeFieldRequisitionCharge(string reason)
         {
-            if (runState == null || runState.FieldRequisitionCharges <= 0)
+            int cost = ZombieModeTuning.FieldRequisitionCostPerService;
+            if (runState == null || runState.FieldRequisitionCharges < cost)
             {
                 NotificationText.Push(L10n.T("BossRush_ZombieMode_Notify_RequisitionShort"));
                 return false;
             }
 
-            runState.FieldRequisitionCharges--;
-            ModBehaviour.DevLog("[ZombieMode] Requisition -1 (" + reason + ") => " + runState.FieldRequisitionCharges);
+            runState.FieldRequisitionCharges -= cost;
+            ModBehaviour.DevLog("[ZombieMode] Requisition -" + cost + " (" + reason + ") => " + runState.FieldRequisitionCharges);
             return true;
         }
 
@@ -384,10 +385,10 @@ namespace BossRush
             }
 
             runState.FieldRequisitionCharges = Mathf.Clamp(
-                runState.FieldRequisitionCharges + 1,
+                runState.FieldRequisitionCharges + ZombieModeTuning.FieldRequisitionCostPerService,
                 0,
                 ZombieModeTuning.MaxFieldRequisitionCharges);
-            ModBehaviour.DevLog("[ZombieMode] Refund requisition +1 (" + reason + ") => " + runState.FieldRequisitionCharges);
+            ModBehaviour.DevLog("[ZombieMode] Refunded requisition (" + reason + ") => " + runState.FieldRequisitionCharges);
         }
 
         // ------------------------------------------------------------------

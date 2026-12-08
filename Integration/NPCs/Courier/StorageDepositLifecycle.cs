@@ -615,11 +615,11 @@ namespace BossRush
 
                     if (valueForFactor > 0)
                     {
-                        itemEntry.priceFactor = IsZombieModeTemporaryCourierPurificationService() ? 0f : (float)fee / valueForFactor;
+                        itemEntry.priceFactor = IsZombieModeTemporaryCourierRequisitionService() ? 0f : (float)fee / valueForFactor;
                     }
                     else
                     {
-                        itemEntry.priceFactor = IsZombieModeTemporaryCourierPurificationService() ? 0f : 0.01f;  // 最小价格因子
+                        itemEntry.priceFactor = IsZombieModeTemporaryCourierRequisitionService() ? 0f : 0.01f;  // 最小价格因子
                     }
 
                     itemEntry.possibility = 1f;
@@ -825,7 +825,7 @@ namespace BossRush
                         if (depositIndex >= 0 && depositIndex < depositedItems.Count)
                         {
                             int correctFee = depositedItems[depositIndex].GetCurrentFee();
-                            float newPriceFactor = IsZombieModeTemporaryCourierPurificationService() ? 0f : (float)correctFee / actualValue;
+                            float newPriceFactor = IsZombieModeTemporaryCourierRequisitionService() ? 0f : (float)correctFee / actualValue;
 
                             // 通过缓存的反射字段修改 Entry 的 priceFactor
                             if (stockEntryInnerField != null)

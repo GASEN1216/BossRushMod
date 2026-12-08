@@ -393,12 +393,18 @@ def worst_strings():
     labels = [s for pair in re.findall(
         r'(?:choices\.Add\(new SkyIslandStoryPresentation\.Choice\(|Add\(choices,\s*|Challenge\(|'
         r'ServiceChoice\(choices,\s*|string label = )\s*' + PAIR, src) for s in pair]
-    # 付费服务按钮带状态尾巴（2026-09-14 拍板 O-3）：按最长的服务标签 + 「（要 99999 · 钱不够）」拼最坏情况。
-    tags = re.findall(PAIR, src.split('private static string ServiceTag(', 1)[1].split('private void ContractsChoice(', 1)[0])
+    # 服务选项的中英标签要覆盖每种状态。报价用五位数，苔药剩余秒数用三位数。
+    service_tag = method_body(src, 'private static string ServiceTag(')
+    tags = dict(re.findall(r'case SkyIslandServiceReadiness\.(\w+):\s*return ([^;]+);', service_tag))
+    tag_samples = {'Ready': '99999', 'ShortOfMoney': '99999', 'CoolingDown': '999', 'BloodDebt': ''}
     service_labels = re.findall(r'string label = ' + PAIR, src)
-    assert titles and bodies and labels and len(tags) == 6 and service_labels, '文案没解析到，正则与源码失步了'
-    for lang in (0, 1):
-        labels.append(max((pair[lang] for pair in service_labels), key=len) + tags[2][lang] + '99999' + tags[3][lang])
+    assert titles and bodies and labels and service_labels, '文案没解析到，正则与源码失步了'
+    assert tags.keys() == tag_samples.keys(), '付费服务状态文案与布局样本不一致'
+    for state, sample in tag_samples.items():
+        fragments = re.findall(PAIR, tags[state])
+        assert len(fragments) == (2 if sample else 1), '付费服务状态文案结构不符：' + state
+        labels.extend(label[lang] + sample.join(fragment[lang] for fragment in fragments)
+                      for label in service_labels for lang in (0, 1))
     longest = lambda xs: max(xs, key=len)
     return longest(titles), longest(bodies), labels, len(labels), titles
 

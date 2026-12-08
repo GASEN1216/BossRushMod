@@ -329,6 +329,7 @@ namespace BossRush
 
                 // 初始腐化浓度大字
                 int initCorrupt = ZombieModeTuning.PactInitialCorruption[tier];
+                int corruptionTier = ZombieModeRuntimeModule.GetZombieModeCorruptionTier(initCorrupt);
                 TextMeshProUGUI corruptTmp = ZombieModeUIHelper.CreateText(
                     "CorruptVal", card.transform,
                     string.Format(L10n.T("BossRush_ZombieMode_Pact_InitCorrupt"), initCorrupt), 22f,
@@ -345,7 +346,7 @@ namespace BossRush
                 // 增益摘要
                 TextMeshProUGUI rewardTmp = ZombieModeUIHelper.CreateText(
                     "RewardSummary", card.transform,
-                    L10n.T("BossRush_ZombieMode_Pact_Reward_" + tier), 13.5f,
+                    GetPactRewardSummary(corruptionTier), 13.5f,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                     new Vector2(4f, -34f), new Vector2(cardW - 26f, 40f),
                     TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
@@ -356,7 +357,7 @@ namespace BossRush
                 // 代价摘要
                 TextMeshProUGUI riskTmp = ZombieModeUIHelper.CreateText(
                     "RiskSummary", card.transform,
-                    L10n.T("BossRush_ZombieMode_Pact_Risk_" + tier), 12.5f,
+                    GetPactRiskSummary(corruptionTier), 12.5f,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                     new Vector2(4f, -72f), new Vector2(cardW - 26f, 32f),
                     TextAlignmentOptions.Center, tier >= 2 ? BossRushInkParchmentColors.CinnabarDark : BossRushInkParchmentColors.InkSoft);
@@ -406,6 +407,35 @@ namespace BossRush
                     Hellfire = hellfire
                 };
             }
+        }
+
+        private static string GetPactRewardSummary(int corruptionTier)
+        {
+            float payout = ZombieModeTuning.CorruptionExtractionBountyMultiplier[corruptionTier];
+            if (corruptionTier == 0)
+            {
+                return string.Format(L10n.T("BossRush_ZombieMode_Pact_Reward_0"), payout);
+            }
+
+            int damage = Mathf.RoundToInt(ZombieModeTuning.CorruptionPlayerDamageBonus[corruptionTier] * 100f);
+            float lifesteal = ZombieModeTuning.CorruptionPlayerLifestealBonus[corruptionTier];
+            int loot = ZombieModeTuning.CorruptionLootQualityBonus[corruptionTier];
+            if (lifesteal > 0f)
+            {
+                return string.Format(L10n.T("BossRush_ZombieMode_Pact_Reward_Leech"),
+                    damage, Mathf.RoundToInt(lifesteal * 100f), loot, payout);
+            }
+
+            int crit = Mathf.RoundToInt(ZombieModeTuning.CorruptionPlayerCritDamageBonus[corruptionTier] * 100f);
+            return string.Format(L10n.T("BossRush_ZombieMode_Pact_Reward_Crit"), damage, crit, loot, payout);
+        }
+
+        private static string GetPactRiskSummary(int corruptionTier)
+        {
+            int enemySpeed = Mathf.RoundToInt(ZombieModeTuning.CorruptionEnemySpeedBonus[corruptionTier] * 100f);
+            return enemySpeed > 0
+                ? string.Format(L10n.T("BossRush_ZombieMode_Pact_Risk_Speed"), enemySpeed)
+                : L10n.T("BossRush_ZombieMode_Pact_Risk_0");
         }
 
         private UnityEngine.Events.UnityAction CreateSelectPactAction(int tier)
@@ -513,7 +543,8 @@ namespace BossRush
 
         private void UpdatePreview()
         {
-            int tier = Mathf.Clamp(selectedPactTier, 0, 3);
+            int pactTier = Mathf.Clamp(selectedPactTier, 0, 3);
+            int tier = ZombieModeRuntimeModule.GetZombieModeCorruptionTier(ZombieModeTuning.PactInitialCorruption[pactTier]);
             int dmgPct = Mathf.RoundToInt(ZombieModeTuning.CorruptionPlayerDamageBonus[tier] * 100f);
             int critPct = Mathf.RoundToInt(ZombieModeTuning.CorruptionPlayerCritDamageBonus[tier] * 100f);
             int leechPct = Mathf.RoundToInt(ZombieModeTuning.CorruptionPlayerLifestealBonus[tier] * 100f);
@@ -544,9 +575,9 @@ namespace BossRush
 
             if (confirmLabel != null)
             {
-                confirmLabel.text = tier == 0
+                confirmLabel.text = pactTier == 0
                     ? L10n.T("BossRush_ZombieMode_CashPrompt_SkipZero")
-                    : string.Format(L10n.T("BossRush_ZombieMode_CashPrompt_Confirm"), L10n.T("BossRush_ZombieMode_Pact_Name_" + tier));
+                    : string.Format(L10n.T("BossRush_ZombieMode_CashPrompt_Confirm"), L10n.T("BossRush_ZombieMode_Pact_Name_" + pactTier));
             }
         }
 

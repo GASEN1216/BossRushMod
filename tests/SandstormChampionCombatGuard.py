@@ -277,10 +277,13 @@ def main():
             "gameObject.SetActive(false);", "Destroy(gameObject);")
     require(MINIONS, "internal void DismissWave()", "_generation++;", "marker.Despawn();", "_minions.Clear();")
     prefix = body(DEATH, "public static void Prefix(")
-    early_returns = ("if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) return; "
+    # 第一句是断界戟挑飞落地（只挪尸体坐标、不早返），召唤物死在半空也要落地。
+    early_returns = ("FenHuangComboManager.SettleAirborneTargetBeforeDeathLoot(__instance); "
+                     "if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) "
+                     "{ RaidTierLootRuntime.OnCharacterDead(__instance, forceBoss: true); return; } "
                      "if (SandstormChampionMinionMarker.IsSummonedMinion(__instance)) return;")
     check(prefix.startswith(early_returns),
-          DEATH + ": 必须先恢复花冠身份，再立即让小弟早返，且均先于全部额外掉落 handler")
+          DEATH + ": 必须先恢复花冠身份并单独追加险境奖励，再立即让小弟早返，且均先于通用死亡 handler")
     # 百兽志 P6 岚潮加了官方 OnDead 的同名参数 dmgInfo（仍是 void、不跳过官方方法）。
     check("public static void Prefix(CharacterMainControl __instance, DamageInfo dmgInfo = default(DamageInfo))" in source(DEATH),
           DEATH + ": 必须保留原版 void Prefix 协议（参数只有 __instance 与官方同名的 dmgInfo）")

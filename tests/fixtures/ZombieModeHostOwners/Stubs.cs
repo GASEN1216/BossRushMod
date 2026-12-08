@@ -90,6 +90,9 @@ namespace BossRush
         internal void RefundZombieModeCashIfNeeded() { Trace.Add("cash"); }
         private void SettleZombieModeFailureInsuranceShell(int runId) { Trace.Add("insurance:" + runId); }
         private void RemoveZombieModeAttributeModifiers() { Trace.Add("attributes"); }
+        // 尸团与组合技（ZombieModeRuntimeModule_Horde.cs）：清理和销毁都先收尸团，这里只记顺序。
+        private object horde;
+        internal void ResetZombieModeHorde() { Trace.Add("horde"); }
         private void ReleaseZombieModeOwnedDropCandidates() { Trace.Add("owned-drops"); }
         private void RemoveZombieModeOptionRuntimeEffects() { Trace.Add("effects"); }
         private void ClearZombieModeRewardShell() { Trace.Add("rewards"); }

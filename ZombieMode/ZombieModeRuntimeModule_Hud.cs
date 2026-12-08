@@ -307,6 +307,11 @@ namespace BossRush
             {
                 result += "\n" + kills;
             }
+            string hordeLine = GetZombieModeHordeHudText();
+            if (!string.IsNullOrEmpty(hordeLine))
+            {
+                result += "\n" + ZombieModeHudAccentOpen + hordeLine + "</color>";
+            }
             result += "\n" + GetZombieModeNextBossText();
             return result;
         }

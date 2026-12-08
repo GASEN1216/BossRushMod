@@ -3,7 +3,7 @@
 ### How It Plays
 
 - Enter naked while zombie waves escalate; draft upgrades between waves as enemies scale up.
-- Uses the **Zero-Currency Corruption Loot × Crucible** loop: no cash is staked on entry and in-run terminal currency shopping is replaced by **Corruption Pressure** (double-edged damage/crit/lifesteal & bounty multipliers), **Surge Overcharge** (absorbing orbs and smelting fills a bar for extra card drafts + Field Requisitions), and **Field Requisition Charges**. Every 5th wave features a Boss Wave where you can extract or sign **Rift Overdrive** to push deeper.
+- Uses the **Zero-Currency Corruption Loot × Crucible** loop: no cash is staked on entry and paid in-run services use Field Requisitions, and the run is driven by **Corruption Pressure** (double-edged damage/crit/lifesteal & bounty multipliers), **Surge Overcharge** (absorbing orbs and smelting fills a bar for extra card drafts + Field Requisitions), and **Field Requisition Charges**. Every 5th wave features a Boss Wave where you can extract or sign **Rift Overdrive** to push deeper.
 
 ### Entry & Corruption Pacts
 
@@ -147,6 +147,59 @@
 - **Wave 50** — 29.2% / 49.4% / 78.5%
 - **Wave 100** — 33.0% / 55.4% / 88.5%
 
+### Hordes & Teamwork
+
+#### Teamwork
+
+- **Brute**: joins the horde from wave 2; size ×1.35, HP ×2.5, speed ×0.8. One on the field at a time, +1 per cycle, up to 4.
+- **Human Cannonball** (wave 2+): a Brute grabs a nearby zombie and throws it at you; an ink mark shows the landing spot first. Within 2.5m of it: 25% of your max HP and knocked down for 0.6s. Each Brute: once every 7s.
+- **Shoulder Vault** (wave 2+): a Sprinter Zombie hops onto a Brute's shoulders and gets launched at you. A hit deals 30% of your max HP and slows you by 60% for 1.5s. Each Sprinter: once every 10s.
+- **Ignition Chain** (wave 3+): a Plague Zombie lights up Exploder Zombies within 6m. Lit ones turn red, charge for 4s, then blow up: 4m radius, 45% of your max HP, and nearby Exploders go off one after another. Kill one on the way and it explodes on the spot, dealing double damage to zombies. Each Plague Zombie: once every 12s.
+- **Encircle** (wave 4+): a **Commander** elite with 9+ zombies within 20m beats the war drum. The zombies split three ways, swing around to your front, left-rear and right-rear, then close in together with +20% speed for 8s. Kill the Commander and the net falls apart; the zombies hesitate for 1s. Each Commander: once every 20s.
+- Damage from teamwork and hordes is a share of your max HP; armor still reduces it.
+
+#### Hordes
+
+- From wave 7, waves 2 and 4 of each cycle bring a horde; from wave 16, every normal wave does; at 75%+ Corruption, every normal wave from wave 11. From wave 26, two per wave, the second 25s after the first breaks up. Only one horde at a time.
+- The first four come in order: Corpse Wall, Corpse Serpent, Corpse Ball, Corpse Mound. After that they're random, never the same twice in a row; if the ground nearby can't fit one, another comes instead. At 50%+ Corruption, hordes are 25% bigger.
+- Before one arrives, dust rises in the distance, the ground shakes, and an ink streak at the screen edge shows the direction. Zombies gather 10–13m away for 3s.
+- Kill a third of them while they gather and the horde breaks up: 30+ Surge and +1 Requisition.
+- A formed horde shows its name and an HP bar. Beat it for 70+ Surge, +2 Requisitions and 1 Elite Lootbox. Surge scales with Corruption.
+- When a horde falls apart, the rest tumble out, stay down for a moment, then get up and chase you. Members you kill still count as kills.
+- A horde still standing when the wave ends just dissolves, with no reward.
+
+**Corpse Wall**: 8 zombies with plank shields in front and 12 behind, pushing slowly toward you face-on.
+- Shields block bullets from the front; explosions deal ×3 to shields. The sides and back have no shields.
+- Break a shield and its bearer becomes a normal zombie; the back row pours through the gap. Break every shield to beat it.
+- Shield bash up close: 30% of max HP, knocked back 4m.
+- Not beaten within 50s, it falls apart with no reward.
+
+**Corpse Serpent**: a Brute for a head and 14 segments behind. It circles behind you, then tightens the loop from 7m to 2m over 4s.
+- Caught inside once it tightens: 25% of max HP per second, slowed by 40%. Kill any segment of the loop to open a gap.
+- Cut it in the middle and it splits in two; a piece under 4 segments falls apart. Kill the head and the whole serpent falls apart.
+- Head lunge: 0.6s windup, 40% of max HP.
+- Not beaten within 45s, it falls apart with no reward.
+
+**Corpse Ball**: 24 zombies roll into a ball and charge you, reaching 8.5m/s in 2s. It can't take sharp turns, so sidestep.
+- Run over: 70% of max HP, flung 6m. It overshoots for a moment before turning back.
+- Hitting an obstacle at high speed bursts it, and that counts as beating it.
+- A glowing core shows for 1.2s every 4s. It takes ×2.5 damage, and killing it bursts the ball.
+- Every chunk of damage knocks one zombie off; the ball gets smaller and faster.
+- Not beaten within 40s, it falls apart with no reward.
+
+**Corpse Mound**: 30 zombies piled in three tiers, with the Mound Lord on top. Only forms on open flat ground and never moves.
+- Only the ring at the base can be hit. Empty the base and a tier collapses; some of the fallen come at you.
+- The Mound Lord throws a zombie at you every 3s (same as Human Cannonball) and spits a poison cloud at your feet every 8s.
+- When only the Lord is left, it drops down and sets off an avalanche; that counts as beating it. Stalling for 45s also sets one off, with no reward.
+- Before the avalanche, a 60°, 12m ink fan marks the ground; 1.2s later everything left slides at you: 50% of max HP and a knockdown. Get out of the fan.
+
+**Boss Summons**: Bosses call a horde at 60% and 30% HP.
+- Titan calls a Corpse Mound; its shockwave knocks a tier off when it hits the base.
+- Hunter calls a Corpse Serpent and pounces in from outside once the loop closes around you.
+- Shielder calls a Corpse Wall and follows behind it; its front can't be hit until the wall breaks.
+- Splitter calls a Corpse Ball; zombies from the burst split again when they die.
+- Corruptor calls a Corpse Ball whose burst explodes landing spot after landing spot.
+
 ### Boss System
 
 - 5 Boss types, each dropping **8** purification stars (300–700 points total). Format: HP / damage / scale / speed multipliers:
@@ -183,20 +236,17 @@
 - **Poison Trail**: leaves a toxic path while moving, 1.2m wide, 5s, 4 DPS.
 - **Death Cloud**: 5m radius, 6s, 5 DPS.
 
-### Purification Points and Drops
+### Bounty Score and Drops
 
-- The mode's currency: terminal purchases deduct invested points FIFO first; on extraction, unspent invested points convert back 1:100 to cash plus 1:1 for combat-earned points.
-- Sources: **Purification Stars** from kills (auto-collected within 30m), cash invested at entry, the "Purification Points" reward option, and the terminal **Recycle Pack** tab.
-- Ordinary and special zombies no longer clog backpacks with junk; instead they award bonus Purification Stars and matching ammo for your active firearm via an aggregated pickup bubble. Elites drop high-quality **Elite Lootboxes** (up to 5 active; older ones auto-convert to stars).
+- **Purification Stars** from kills (auto-collected within 30 m) and crucible smelting contribute to both bounty score and Surge charge. On extraction, bounty score pays cash at the multiplier for your peak Corruption. Some reward pacts deduct bounty score.
+- Ordinary and special zombies chiefly drop Purification Stars and matching ammo for your active firearm. Elites can drop high-quality **Elite Lootboxes**, with up to 6 active. When the cap is exceeded, the oldest eligible box converts its remaining contents to stars. An empty box gives no stars.
 - Ordinary loose drops are cleared when the next wave starts (still grabbable during rewards and rest); Boss lootboxes stay until collected or the run ends.
-- High pollution pays more: +10% points per 10 pollution, up to +50%.
 
 ### Pollution System
 
 - +1 per Boss Wave cleared; some Pact rewards add more (e.g. "Pollution +1/+2, Purification -80/-150").
 - Each point: enemy HP +5%, enemy damage +4%.
 - Higher pollution means more elites and specials, with more and stronger affixes.
-- Prices rise: at pollution 5/10/15/20/25, ×1.1/1.2/1.3/1.4/1.5.
 
 ### Reward Selection & Seven-Lineage Synergies
 
@@ -210,7 +260,7 @@
 - **Attribute**: permanent HP, speed, melee / ranged damage, reload speed, damage reduction.
 - **Equipment**: random weapons, ammo, medical, armor, high-quality items, Portable Safe-Zone Device.
 - **Support & Utility**: refresh discounts, healing (legacy pure-currency cards were retired in the zero-currency overhaul).
-- **NPC**: temporarily deploy Supply/Medical terminals or summon Dingdang, Yu Zhi, or Awen to the safe zone.
+- **NPC**: deploy Supply or Medical terminals, or summon Dingdang, Yu Zhi, or Awen to the safe zone. During a multi-pick draft, the NPCs you choose arrive after your last pick.
 - **Fortification**: defensive structure supply packs; Engineer also rolls **Auto-Turret**, **Turret Overclock**, and **Fortress Protocol**.
 - **Pact**: high-risk high-reward, may add pollution or Corruption.
 - **Insurance**: keep some items on death.
@@ -222,6 +272,8 @@
 - **Battlefield**: ammo rain (Gun classes), purge aura, curse trap, black hole, gravity drag.
 
 ### Field Supply & Medical Terminals
+
+- Dingdang's shop and reforging, Yu Zhi's healing, and Awen's paid services also cost **1 Field Requisition** per transaction.
 
 #### Requisition Stock & Crucible Smelting
 
@@ -257,3 +309,4 @@
 - Smelt spare loot in groups of 3 inside the Supply Terminal's **Crucible Smelt** tab for full gear repair and a free Requisition charge.
 - When Corruption reaches 50%+, a pulsing crimson vignette warns at screen edges—use Medical **Detox** or **First Aid** to pull Corruption down by 25%.
 - Open the Supply Terminal's **Synergies** tab to check exact 7-Lineage tier bonuses matching the Resonance preview on reward selection.
+- Open fire during a horde's 3-second gathering: breaking it up is far easier than fighting it formed. Sidestep the Corpse Ball; flank the Corpse Wall or throw grenades at it.

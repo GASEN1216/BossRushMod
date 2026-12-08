@@ -44,6 +44,7 @@ namespace BossRush
         private static EnemyPresetInfo Info(string key) { return new EnemyPresetInfo{name=key,displayName=key,team=(int)Teams.wolf}; }
         private static async Task Run()
         {
+            VerifyTrialCleanupOwnership();
             await VerifyExpeditionAffixOwnership();
             Reset();var owner=new Owner();var enemy=new CharacterMainControl("enemy");var preset=Preset("daxing",enemy);
             enemy.characterPreset=preset;var ai=enemy.gameObject.Add(new AICharacterController());ObjectCache.Presets=new[]{preset};
@@ -118,6 +119,26 @@ namespace BossRush
             ArenaTrials.TestLateStatAttachment(Check);
             TestRegeneration();
             Console.WriteLine("ArenaHostRemainder: PASS "+assertions+" assertions");
+        }
+
+        private static void VerifyTrialCleanupOwnership()
+        {
+            Reset();
+            var owner = new Owner();
+            var raid = new ArenaTrials { IsRaidMode = true };
+            ArenaTrials.Active = raid;
+            owner.Runtime.OnSceneLoaded(new SceneRuntimeContext());
+            Check(ReferenceEquals(ArenaTrials.Active, raid), "arena scene cleanup leaves the active raid trial alive");
+            owner.Runtime.OnDestroy();
+            Check(ReferenceEquals(ArenaTrials.Active, raid), "arena module cleanup leaves the active raid trial to its owner");
+
+            owner = new Owner();
+            ArenaTrials.Active = new ArenaTrials();
+            owner.Runtime.OnSceneLoaded(new SceneRuntimeContext());
+            Check(ArenaTrials.Active == null, "arena scene cleanup ends an active expedition trial");
+            ArenaTrials.Active = new ArenaTrials();
+            owner.Runtime.OnDestroy();
+            Check(ArenaTrials.Active == null, "arena module cleanup ends an active expedition trial");
         }
         private static CharacterMainControl SceneEnemy(string name,Teams team=Teams.wolf)
         {

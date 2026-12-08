@@ -16,8 +16,10 @@
 
 using System;
 using System.Collections.Generic;
+using Duckov.Scenes;
 using ItemStatsSystem.Stats;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
@@ -172,7 +174,7 @@ namespace BossRush
             }
         }
 
-        internal static void BeginRaid(ArenaTrialProfile profile, bool forceEscort, Func<bool> live)
+        internal static void BeginRaid(ArenaTrialProfile profile, bool forceEscort, Scene raidScene, Func<bool> live)
         {
             End();
             if (profile == null || live == null) return;
@@ -181,6 +183,7 @@ namespace BossRush
                 GameObject root = new GameObject(RootName);
                 ArenaTrials trials = root.AddComponent<ArenaTrials>();
                 Active = trials;
+                if (root.scene != raidScene) SceneManager.MoveGameObjectToScene(root, raidScene);
                 trials.SetupRaid(profile, forceEscort, live);
             }
             catch (Exception e)
@@ -433,6 +436,7 @@ namespace BossRush
                 return;
             }
 
+            if (IsRaidMode && MultiSceneCore.Instance != null && MultiSceneCore.Instance.IsLoading) return;
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             if (WaveLive) WaveClock += dt;

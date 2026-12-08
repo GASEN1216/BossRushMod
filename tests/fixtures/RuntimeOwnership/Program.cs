@@ -42,14 +42,24 @@ public static class Program
         mod=Reset(); Check(!mod.Cleanup(300.01f,299.9f,false,false,true,false,true).Destroyed,"boss exemption kept");
 
         // 2026-12-08: a wave change clears leftover boxes; close the open view first, and pay unclaimed elite-box value out as death stars.
-        var boxes=new ZombieModeRuntimeModule(); var elite=boxes.CleanupBox(true,3);
-        Check(elite.Destroyed && boxes.ClosedBoxes==1 && boxes.StarsSpawned==3 && boxes.StarsRecorded==3,"wave cleanup refunds an unopened elite box as stars");
-        boxes=new ZombieModeRuntimeModule(); var airdrop=boxes.CleanupBox(false,3);
+        var boxes=new ZombieModeRuntimeModule(); var elite=boxes.CleanupBox(true,3000);
+        Check(elite.Destroyed && boxes.ClosedBoxes==1 && boxes.StarsSpawned==20 && boxes.StarsRecorded==20,"wave cleanup refunds an unopened elite box as stars");
+        boxes=new ZombieModeRuntimeModule(); var airdrop=boxes.CleanupBox(false,3000);
         Check(airdrop.Destroyed && boxes.ClosedBoxes==1 && boxes.StarsSpawned==0,"wave cleanup closes a non-elite box without paying stars");
         boxes=new ZombieModeRuntimeModule(); boxes.CleanupBox(true,0);
         Check(boxes.ClosedBoxes==1 && boxes.StarsSpawned==0 && boxes.StarsRecorded==0,"an emptied elite box pays nothing");
-        boxes=new ZombieModeRuntimeModule(); boxes.CleanupBox(true,3,false);
+        boxes=new ZombieModeRuntimeModule(); boxes.CleanupBox(true,3000,false);
         Check(boxes.StarsSpawned==0 && boxes.StarsRecorded==0,"a stale run never receives elite-box stars");
+
+        boxes = new ZombieModeRuntimeModule();
+        Check(boxes.EvictOldestEliteBox(0).Destroyed && boxes.StarsSpawned == 0,
+            "overflow eviction of a previously emptied elite box cannot pay creation-time value again");
+        boxes = new ZombieModeRuntimeModule();
+        Check(boxes.EvictOldestEliteBox(3000).Destroyed && boxes.StarsSpawned == 20 && boxes.StarsRecorded == 20,
+            "overflow eviction pays only the remaining inventory value");
+        boxes = new ZombieModeRuntimeModule();
+        Check(boxes.EvictOldestEliteBox(null).Destroyed && boxes.StarsSpawned == 37,
+            "overflow eviction uses the estimate if the inventory is unavailable");
 
         mod=Reset(); mod.Begin(false); mod.Begin(false);
         Check(DuckNpcSpawner.Pending.Count==1 && mod.HasPending && mod.Placeholder,"cold restore deduplicates while pending");

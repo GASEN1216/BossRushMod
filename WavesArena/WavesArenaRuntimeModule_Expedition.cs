@@ -349,7 +349,8 @@ namespace BossRush
         /// <summary>切图 / 模块销毁：本局快照与角标一起收掉。</summary>
         private static void EndExpeditionRun()
         {
-            ArenaTrials.End();
+            // 场景通知也会在普通出击换层时到达，险境战规由险境会话收尾。
+            if (ArenaTrials.Active != null && !ArenaTrials.Active.IsRaidMode) ArenaTrials.End();
             ArenaExpeditionState.End();
             ArenaInkTitleCard.Stop();
             ArenaExpeditionOrderPanel.Close();

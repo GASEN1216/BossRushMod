@@ -60,7 +60,7 @@ namespace BossRush
         private static void ModifyShopUITextOnce(){}
         private static void CreateQuickDepositButton(){}
         private static void PlayQuackSound(){}
-        private static bool IsZombieModeTemporaryCourierPurificationService(){return false;}
+        private static bool IsZombieModeTemporaryCourierRequisitionService(){return false;}
         private static class EconomyManager
         {
             internal static List<int> Unlocked=new List<int>();

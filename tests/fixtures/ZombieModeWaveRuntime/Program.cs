@@ -74,13 +74,35 @@ internal static class Program
         }
 
         World incomplete = New();
-        incomplete.Runtime.TickZombieModeWaveController(1f);
+        incomplete.Runtime.TickZombieModeWaveController(10f);
         Check(incomplete.State.CombatPhase == ZombieModeCombatPhase.Combat && incomplete.Host.Count("ambient-pressure") == 1, "incomplete ordinary goal stays combat");
         World bossAlive = New(wave: 25);
         bossAlive.State.CurrentWaveKillTarget = 0;
         bossAlive.State.CurrentWaveBossesRemaining = 1;
         bossAlive.Runtime.TickZombieModeWaveController(1f);
         Check(bossAlive.State.CombatPhase == ZombieModeCombatPhase.Combat, "live boss prevents fallback settlement");
+    }
+
+    private static void TacticalAmbientPressure()
+    {
+        World world = New(wave: 23);
+        int endOfKillWavePressure = world.Runtime.GetZombieModeAmbientPressureTarget();
+        foreach (var objective in new[] { ZombieModeWaveObjectiveType.DefendPurificationTower, ZombieModeWaveObjectiveType.GrabAirdrop })
+        {
+            world.State.CurrentWaveObjective = objective;
+            world.State.CurrentWaveKillTarget = 0;
+            int previousSpawns = world.Host.Count("ambient-spawn");
+            world.Runtime.TickAmbientForTest(10f);
+            Check(world.Host.Count("ambient-spawn") == previousSpawns + 1, "tactical wave gets reinforcements: " + objective);
+            Check(world.Runtime.GetZombieModeAmbientPressureTarget() > endOfKillWavePressure,
+                "tactical wave pressure stays above the end-of-kill-wave floor");
+        }
+
+        world.State.CurrentWaveObjective = ZombieModeWaveObjectiveType.KillCount;
+        world.State.CurrentWaveKillTarget = world.State.CurrentWaveKills;
+        int tacticalSpawns = world.Host.Count("ambient-spawn");
+        world.Runtime.TickAmbientForTest(10f);
+        Check(world.Host.Count("ambient-spawn") == tacticalSpawns, "completed kill-count wave still stops ambient spawning");
     }
 
     private static void PreparationAndPhaseGates()
@@ -471,6 +493,7 @@ internal static class Program
         ObjectiveTimeoutIsNeverLethal();
         SilentBossDeathSweep();
         FullProgressTick();
+        TacticalAmbientPressure();
         PreparationAndPhaseGates();
         DeathFailuresAndReentry();
         CompletionFailuresAndRetries();

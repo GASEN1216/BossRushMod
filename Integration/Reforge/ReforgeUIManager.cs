@@ -143,7 +143,7 @@ namespace BossRush
             instance.affixMode = affix;
             try
             {
-                if (instance.IsPaidWithPurification())
+                if (instance.IsPaidWithRequisition())
                 {
                     canvas.sortingOrder = BossRushUILayers.ZombieService;   // 丧尸模式的 HUD 层级很高，要压在它上面
                 }
@@ -266,7 +266,7 @@ namespace BossRush
             float tabLeft = Padding - 14f;
             CreateTab("ReforgeTab", L10n.T("重铸", "Reforge"), !affixMode, ref tabLeft);
             // 丧尸模式的临时叮当只重铸
-            if (affixMode || (AffixForgeSystem.IsForgeEnabled() && !IsPaidWithPurification()))
+            if (affixMode || (AffixForgeSystem.IsForgeEnabled() && !IsPaidWithRequisition()))
             {
                 CreateTab("AffixTab", L10n.T("词缀锻造", "Affix Forging"), affixMode, ref tabLeft);
             }
@@ -478,8 +478,8 @@ namespace BossRush
 
         // ---------------- 共用 ----------------
 
-        /// <summary>丧尸模式临时叮当收净化点，其余收钱。</summary>
-        private bool IsPaidWithPurification()
+        /// <summary>丧尸模式临时叮当收战地支援令，其余收钱。</summary>
+        private bool IsPaidWithRequisition()
         {
             return currentController != null &&
                 ModBehaviour.Instance != null &&
@@ -488,7 +488,7 @@ namespace BossRush
 
         private long GetPlayerMoney()
         {
-            return IsPaidWithPurification()
+            return IsPaidWithRequisition()
                 ? ModBehaviour.Instance.GetZombieModePurificationPointsForRealNpcUi(currentController)
                 : EconomyManager.Money;
         }
@@ -505,7 +505,7 @@ namespace BossRush
 
         private void WriteMoney()
         {
-            moneyText.text = (IsPaidWithPurification() ? L10n.T("净化点 ", "Purification ") : L10n.T("余额 ", "Balance "))
+            moneyText.text = (IsPaidWithRequisition() ? L10n.T("战地支援令 ", "Field Requisitions ") : L10n.T("余额 ", "Balance "))
                 + FormatAmount((long)Math.Round(moneyShown));
         }
 

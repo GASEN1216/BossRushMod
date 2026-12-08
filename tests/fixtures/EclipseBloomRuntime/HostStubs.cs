@@ -454,7 +454,9 @@ namespace BossRush
     /// <summary>百兽志 P11 失物送回的转发（生产里不是主角或没有在外的失物 O(1) 返回）；这里只记次数，钉住它不挡掉落 handler。</summary>
     internal static class BestiaryDrops { internal static void OnCharacterDead(CharacterMainControl character, DamageInfo info) { } }
     internal static class BestiaryLostItems { internal static int Calls; internal static void OnCharacterDead(CharacterMainControl character) { Calls++; } }
-    internal static class RaidTierLootRuntime { internal static void OnCharacterDead(CharacterMainControl character) { } }
+    /// <summary>断界戟挑飞落地的转发（生产里没有挑飞中的目标时 O(1) 返回，只挪坐标）；这里只记次数。</summary>
+    internal static class FenHuangComboManager { internal static int Calls; internal static void SettleAirborneTargetBeforeDeathLoot(CharacterMainControl character) { Calls++; } }
+    internal static class RaidTierLootRuntime { internal static void OnCharacterDead(CharacterMainControl character, bool forceBoss = false) { } }
 }
 
 namespace Duckov.Scenes

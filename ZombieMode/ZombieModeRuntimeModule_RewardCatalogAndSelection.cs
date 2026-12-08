@@ -504,6 +504,11 @@ namespace BossRush
 
         private bool IsZombieModeRewardAtSelectionCap(ZombieModeRewardType rewardType)
         {
+            if (runState.CurrentRewardNode?.PendingTemporaryNpcRewards.Contains(rewardType) == true)
+            {
+                return true;
+            }
+
             switch (rewardType)
             {
                 case ZombieModeRewardType.TempMerchant:
@@ -957,7 +962,8 @@ namespace BossRush
             }
 
             ZombieModeRewardNode selectedNode = runState.CurrentRewardNode;
-            if (selectedNode == null || !selectedNode.Options.Contains(rewardType))
+            if (selectedNode == null || !selectedNode.Options.Contains(rewardType) ||
+                selectedNode.PendingTemporaryNpcRewards.Contains(rewardType))
             {
                 return;
             }
@@ -975,9 +981,7 @@ namespace BossRush
                 return;
             }
 
-            bool extractionOpportunity = selectedNode != null && selectedNode.BossNode;
-            bool bonusSelection = IsZombieModeBossBonusRewardSelection(selectedNode) || selectedNode.RemainingSelections > 1;
-            string pendingTemporaryNpcServiceType = GetZombieModePendingTemporaryNpcServiceType(rewardType);
+            bool extractionOpportunity = selectedNode.BossNode;
             if (!ApplyZombieModeReward(rewardType))
             {
                 NotificationText.Push(L10n.T("BossRush_ZombieMode_Notify_RewardDeliveryFailed"));
@@ -985,8 +989,13 @@ namespace BossRush
             }
 
             RecordZombieModeRewardSynergyPick(rewardType);
+            // 临时 NPC 在准备区创建。选卡期间随当前节点保留已选奖励。
+            if (rewardType != ZombieModeRewardType.TempMerchant && GetZombieModeRewardCategory(rewardType) == ZombieModeRewardCategory.Npc)
+            {
+                selectedNode.PendingTemporaryNpcRewards.Add(rewardType);
+            }
 
-            if (bonusSelection)
+            if (selectedNode.RemainingSelections > 1)
             {
                 selectedNode.RemainingSelections = Mathf.Max(1, selectedNode.RemainingSelections - 1);
                 RollZombieModeRewardOptions();
@@ -1019,23 +1028,27 @@ namespace BossRush
                 owner.BeginZombieModePreparationForRewardRuntimeModule(runId, false, false);
             }
 
-            if (!string.IsNullOrEmpty(pendingTemporaryNpcServiceType) &&
-                !string.Equals(pendingTemporaryNpcServiceType, "Merchant", System.StringComparison.Ordinal))
+            foreach (ZombieModeRewardType npcReward in selectedNode.PendingTemporaryNpcRewards)
             {
-                SpawnZombieModeTemporaryNpc(runId, pendingTemporaryNpcServiceType, extractionOpportunity);
-            }
+                string pendingTemporaryNpcServiceType = GetZombieModePendingTemporaryNpcServiceType(npcReward);
+                if (!string.IsNullOrEmpty(pendingTemporaryNpcServiceType))
+                {
+                    SpawnZombieModeTemporaryNpc(runId, pendingTemporaryNpcServiceType, extractionOpportunity);
+                    continue;
+                }
 
-            if (rewardType == ZombieModeRewardType.TempGoblinNpc)
-            {
-                SpawnZombieModeTemporaryRealNpc(runId, "Goblin");
-            }
-            else if (rewardType == ZombieModeRewardType.TempNurseNpc)
-            {
-                SpawnZombieModeTemporaryRealNpc(runId, "NurseNpc");
-            }
-            else if (rewardType == ZombieModeRewardType.TempCourierNpc)
-            {
-                SpawnZombieModeTemporaryRealNpc(runId, "Courier");
+                switch (npcReward)
+                {
+                    case ZombieModeRewardType.TempGoblinNpc:
+                        SpawnZombieModeTemporaryRealNpc(runId, "Goblin");
+                        break;
+                    case ZombieModeRewardType.TempNurseNpc:
+                        SpawnZombieModeTemporaryRealNpc(runId, "NurseNpc");
+                        break;
+                    case ZombieModeRewardType.TempCourierNpc:
+                        SpawnZombieModeTemporaryRealNpc(runId, "Courier");
+                        break;
+                }
             }
         }
 

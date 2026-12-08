@@ -32,6 +32,8 @@ namespace BossRush
     {
         private void SettleZombieModeFailureInsuranceShell(int runId) { owner.SettleZombieModeFailureInsuranceForRuntimeModule(runId); }
         private void RemoveZombieModeAttributeModifiers() { owner.RemoveZombieModeAttributeModifiersForRuntimeModule(); }
+        // 尸团与组合技（ZombieModeRuntimeModule_Horde.cs）：失败清理先收尸团再撤属性，这里只记顺序。
+        private void ResetZombieModeHorde() { owner.Trace.Add("reset-horde"); }
         private void RemoveZombieModeOptionRuntimeEffects() { owner.RemoveZombieModeOptionRuntimeEffectsForRuntimeModule(); }
         private void ClearZombieModeRewardShell() { owner.ClearZombieModeRewardShellForRuntimeModule(); }
         internal void RestoreZombieModeMapIsolationShell() { owner.Trace.Add("restore-isolation"); }
@@ -195,7 +197,7 @@ namespace BossRush
             ZombieModeRuntimeModule.TestNextRunId = 9;
             owner.CleanupTestRunOnlyState(ZombieModeFailureReason.ManualExit, true);
             string actualOrder = string.Join(",", owner.Trace);
-            string expectedOrder = "settle:41:run=41,remove-attributes,remove-option-effects,clear-fortification,clear-support,release-owned-drops," +
+            string expectedOrder = "settle:41:run=41,reset-horde,remove-attributes,remove-option-effects,clear-fortification,clear-support,release-owned-drops," +
                 "record-c:run=-41:cleaning=True,record-b:run=-41:cleaning=True,record-a:run=-41:cleaning=True," +
                 "clear-enemy-ids,clear-reward,restore-isolation";
             Check(actualOrder == expectedOrder, "failure cleanup preserves settlement, effect, invalidation, reverse-record and shell-cleanup order");

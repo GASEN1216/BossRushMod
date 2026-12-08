@@ -852,6 +852,8 @@ namespace BossRush
             selfDamage.damageNormal = Vector3.up;
             selfDamage.isExplosion = true;
             selfDamage.isFromBuffOrEffect = true;
+            // 丧尸身上有 2 点护甲，不跳过会只掉一半血、炸完还活着接着走。
+            selfDamage.ignoreArmor = true;
             source.Health.Hurt(selfDamage);
         }
 

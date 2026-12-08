@@ -14,8 +14,14 @@ production.append(ROOT/'Common/Stats/RuntimeStatModifierTracker.cs')
 lifecycle=ROOT/'WavesArena/WavesArenaRuntimeModule.cs'
 source=lifecycle.read_text(encoding='utf8')
 parts=[]
-for sig in ('public override void OnAwake(ModBehaviour owner)','public override void OnDestroy()'):
+for sig in ('public override void OnAwake(ModBehaviour owner)',
+            'public override void OnSceneLoaded(SceneRuntimeContext context)',
+            'public override void OnDestroy()'):
     parts.append(sig+extract_method_body(source,sig))
+expedition_file=ROOT/'WavesArena/WavesArenaRuntimeModule_Expedition.cs'
+expedition_source=expedition_file.read_text(encoding='utf8')
+end_signature='private static void EndExpeditionRun()'
+parts.append(end_signature+extract_method_body(expedition_source,end_signature))
 (OUT/'Lifecycle.cs').write_text('namespace BossRush { internal sealed partial class WavesArenaRuntimeModule {\n'+'\n'.join(parts)+'\n}}',encoding='utf8')
 trials_file = ROOT/'WavesArena/Trials/ArenaTrials.cs'
 trials_source = clean_source(trials_file.read_text(encoding='utf8'))
@@ -39,8 +45,6 @@ trial_members.append(trial_member('private static readonly string[] ElementFacto
     'using ItemStatsSystem.Stats; namespace BossRush {\n'+'\n'.join(trial_types)
     +'\ninternal sealed partial class ArenaTrials {\n'+trial_fields+'\n'+'\n'.join(trial_members)+'\n}}',encoding='utf8')
 sources=production+[HERE/'Stubs.cs',HERE/'Async.cs',HERE/'Program.cs',HERE/'ArenaTrialStatCases.cs',OUT/'Lifecycle.cs',OUT/'ArenaTrialStats.cs']
-expedition_file=ROOT/'WavesArena/WavesArenaRuntimeModule_Expedition.cs'
-expedition_source=expedition_file.read_text(encoding='utf8')
 marker='internal async UniTask<CharacterMainControl> SpawnExpeditionAffixBodyAsync('
 start=expedition_source.index(marker)
 body_start=expedition_source.index('{', start)

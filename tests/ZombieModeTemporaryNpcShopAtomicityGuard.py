@@ -1,4 +1,4 @@
-"""ZombieModeTemporaryNpcShopAtomicityGuard: temporary purification shops must not free-purchase on missing price data."""
+"""ZombieModeTemporaryNpcShopAtomicityGuard: temporary requisition shops must not free-purchase on missing price data."""
 
 from pathlib import Path
 
@@ -33,28 +33,30 @@ def extract_method_body(text: str, signature: str) -> str:
 def main() -> int:
     text = SHOP.read_text(encoding="utf-8")
     required = [
-        "TryGetPurificationPriceForType(",
-        "CanPurchaseTemporaryPurificationShopSelection(",
-        "RollbackTemporaryPurificationShopPurchase(",
+        "TryGetRequisitionPriceForType(",
+        "CanPurchaseTemporaryRequisitionShopSelection(",
+        "RollbackTemporaryRequisitionShopPurchase(",
         "priceAvailable",
-        "TemporaryPurificationPriceUnavailable",
+        "TemporaryRequisitionPriceUnavailable",
+        "temporaryRequisitionPrices[typeId] = currentPaymentStrategy.Price;",
+        "if (!currentPaymentStrategy.TrySpend(price))",
     ]
     for token in required:
         if token not in text:
             return fail("missing atomic shop guard token: " + token)
 
     forbidden = [
-        "return temporaryPurificationPrices.TryGetValue(typeId, out price) ? price : 0;",
+        "return temporaryRequisitionPrices.TryGetValue(typeId, out price) ? price : 0;",
         "bool canAfford = price <= 0 || ModBehaviour.Instance.CanAffordZombieModePurificationPointsForRealNpc(currentNpcTransform, price);",
-        "int price = GetPurificationPriceForType(purchasedItem.TypeID);",
+        "int price = GetRequisitionPriceForType(purchasedItem.TypeID);",
     ]
     for token in forbidden:
         if token in text:
             return fail("shop still treats missing price as free: " + token)
 
-    rollback = extract_method_body(text, "private static void RollbackTemporaryPurificationShopPurchase")
+    rollback = extract_method_body(text, "private static void RollbackTemporaryRequisitionShopPurchase")
     if not rollback:
-        return fail("missing temporary purification shop rollback method")
+        return fail("missing temporary requisition shop rollback method")
     if "int stockRollbackCount = 1;" not in rollback:
         return fail("rollback must restore the single stock entry actually purchased")
     if "purchasedItem.StackCount" in rollback:

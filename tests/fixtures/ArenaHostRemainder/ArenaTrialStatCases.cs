@@ -8,6 +8,9 @@ namespace BossRush
     {
         private const string LogPrefix = "arena trial fixture";
         private ArenaTrialPart[] parts;
+        internal static ArenaTrials Active { get; set; }
+        internal bool IsRaidMode { get; set; }
+        internal static void End() { Active = null; }
 
         internal static void TestLateStatAttachment(Action<bool, string> check)
         {
