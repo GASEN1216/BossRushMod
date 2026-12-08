@@ -520,6 +520,7 @@ namespace BossRush
             RunSyncCase("DATA_CODEX_CATALOG", ValidateCodexCatalog);
             RunSyncCase("DATA_CODEX_FILTER_REFRESH", ValidateCodexFilterRefresh);
             RunSyncCase("DATA_BACKMOUNTAIN", ValidateBackMountainData);
+            RunSyncCase("DATA_RAID_TIERS", ValidateRaidTiersData);
 
             SetStage("2/7 基地玩法");
             RunSyncCase("DAILY_REPORT_ROLLBACK", _host.ValidateDailyReportRollback);

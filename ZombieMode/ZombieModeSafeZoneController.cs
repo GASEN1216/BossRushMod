@@ -467,7 +467,8 @@ namespace BossRush
             for (int i = 0; i < zombieModeEnemyMarkerScratch.Count; i++)
             {
                 ZombieModeEnemyRuntimeMarker marker = zombieModeEnemyMarkerScratch[i];
-                if (marker == null || marker.RunId != runId || marker.IsBoss || marker.DeathSettled || marker.RemovedFromRuntime)
+                if (marker == null || marker.RunId != runId || marker.IsBoss || marker.DeathSettled || marker.RemovedFromRuntime ||
+                    IsZombieModeObjectiveElite(marker))
                 {
                     continue;
                 }
@@ -541,7 +542,8 @@ namespace BossRush
                     continue;
                 }
 
-                if (marker.IsBoss)
+                // 猎杀目标精英和 Boss 一样只推出圈外，不能被安全区清掉后算作「已猎杀」。
+                if (marker.IsBoss || IsZombieModeObjectiveElite(marker))
                 {
                     if (TryMoveZombieModeEnemyOutsideSafeZone(marker.gameObject, marker, true))
                     {

@@ -36,7 +36,7 @@ namespace BossRush
                 case ZombieModeRewardType.PurificationPoints:
                 {
                     int points = CalculateZombieModePurificationRewardPoints(bossNode);
-                    runState.PurificationPoints += points;
+                    AddZombieModeEarnedPurificationPoints(points);
                     NotificationText.Push(string.Format(L10n.T("BossRush_ZombieMode_Notify_RewardGranted"), points));
                     return true;
                 }
@@ -90,8 +90,6 @@ namespace BossRush
                     return GrantZombieModeMedicalSupplyReward();
                 case ZombieModeRewardType.ArmorOrHelmet:
                     return GrantZombieModeArmorOrHelmetReward(bossNode);
-                case ZombieModeRewardType.RecycleBackpackJunk:
-                    return RecycleZombieModeBackpackJunkForPurification();
                 case ZombieModeRewardType.PortableSafeZoneDevice:
                     PortableSafeZoneDeviceConfig.EnsureRuntimeFallbackRegistrationShell();
                     if (TryGiveZombieModeItemToPlayerOrDrop(BossRushItemIds.PortableSafeZoneDevice))
@@ -167,6 +165,16 @@ namespace BossRush
                 case ZombieModeRewardType.BattlefieldCurseTrap:
                 case ZombieModeRewardType.BattlefieldBlackHole:
                 case ZombieModeRewardType.BattlefieldGravityDrag:
+                case ZombieModeRewardType.MeleeSweepRange:
+                case ZombieModeRewardType.MeleeFlurry:
+                case ZombieModeRewardType.MeleeDashSlash:
+                case ZombieModeRewardType.MeleeCritMastery:
+                case ZombieModeRewardType.EngineerAutoTurret:
+                case ZombieModeRewardType.EngineerTurretOverclock:
+                case ZombieModeRewardType.EngineerFortressRepair:
+                case ZombieModeRewardType.DemoMartyrBlast:
+                case ZombieModeRewardType.DemoChainDetonation:
+                case ZombieModeRewardType.DemoBlastRadius:
                     return ApplyZombieModeOptionReward(rewardType);
 
                 case ZombieModeRewardType.NextNodeFreeRefresh:
@@ -184,7 +192,7 @@ namespace BossRush
                 {
                     if (runState.FreeRefreshesRemainingCurrentNode >= ZombieModeTuning.FreeRefreshCapPerNode)
                     {
-                        runState.PurificationPoints += 30;
+                        AddZombieModeEarnedPurificationPoints(30);
                         NotificationText.Push(string.Format(L10n.T("BossRush_ZombieMode_Notify_RewardGranted"), 30));
                     }
                     else
@@ -221,6 +229,16 @@ namespace BossRush
                     {
                         granted = TryGiveRandomItemByTags(ZombieModeRewardTagMeleeWeapon, 2, ZombieModeTuning.StarterMaxQuality);
                     }
+                    else if (runState.StarterLoadout == ZombieModeStarterLoadout.Engineer)
+                    {
+                        granted = TryGiveRandomItemByTags(ZombieModeRewardTagGun, 2, ZombieModeTuning.StarterMaxQuality);
+                        PortableSafeZoneDeviceConfig.EnsureRuntimeFallbackRegistrationShell();
+                        granted |= TryGiveZombieModeItemToPlayerOrDrop(BossRushItemIds.PortableSafeZoneDevice);
+                    }
+                    else if (runState.StarterLoadout == ZombieModeStarterLoadout.Demolitionist)
+                    {
+                        granted = TryGiveZombieModeOfficialGrenades(3, false);
+                    }
 
                     granted |= TryGiveRandomItemByTags(ZombieModeRewardTagWeapon, 2, ZombieModeTuning.StarterMaxQuality);
                     if (granted)
@@ -232,22 +250,8 @@ namespace BossRush
                     return true;
                 }
 
-                case ZombieModeRewardType.RandomSupply:
                 default:
-                    bool supplyGranted = false;
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagMedic, 1, 4);
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagMedical, 1, 4);
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagHealing, 1, 4);
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagAmmo, 1, 4);
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagBullet, 1, 4);
-                    if (supplyGranted)
-                    {
-                        NotificationText.Push(L10n.T("BossRush_ZombieMode_Reward_RandomSupply"));
-                    }
-                    else
-                    {
-                        GrantZombieModeFallbackPurificationReward("RandomSupply", 60);
-                    }
+                    GrantZombieModeFallbackPurificationReward("UnknownReward", 60);
                     return true;
             }
         }
@@ -569,7 +573,7 @@ namespace BossRush
                 return;
             }
 
-            runState.PurificationPoints += cost;
+            RefundZombieModePurificationPoints(cost, "ZombieModeRealNpcServiceFailed");
         }
 
         public int GetZombieModePurificationPointsForRealNpcUi(Component component)

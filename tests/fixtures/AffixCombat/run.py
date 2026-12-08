@@ -30,6 +30,7 @@ def main():
     definitions = (ROOT / "Integration/Mutators/MutatorDefinitions.cs").read_text(encoding="utf-8-sig")
     models = (ROOT / "ZombieMode/ZombieModeModels.cs").read_text(encoding="utf-8-sig")
     runtime_module = (ROOT / "ZombieMode/ZombieModeRuntimeModule.cs").read_text(encoding="utf-8-sig")
+    class_cards = (ROOT / "ZombieMode/ZombieModeClassCardsRuntime.cs").read_text(encoding="utf-8-sig")
     volatile = definitions[definitions.index('Id = "explode_on_death"'):]
     callback = member(volatile, "OnApply = ctx =>")
     callback = callback[callback.index('{'):]
@@ -65,6 +66,8 @@ def main():
     generated += "internal void OptionExplosion() { CreateZombieModeOptionExplosion(1, new Vector3(), 3, 25); } internal void DoomPulse(int stacks) { TriggerZombieModeDoomPulse(1, stacks); } "
     generated += member(rewards, "private void CreateZombieModeOptionExplosion(") + '\n'
     generated += member(rewards, "private void TriggerZombieModeDoomPulse(") + '\n'
+    # 2026-12-08: the Demolitionist blast-radius stacks scale option explosions; take the production multiplier.
+    generated += member(class_cards, "private float GetZombieModeExplosionScale(") + '\n'
     generated += "private void DealZombieModeAreaDamageToPlayer(int runId, CharacterMainControl source, Vector3 origin, float radius, float damage) { owner.DealZombieModeAreaDamageToPlayer(runId, source, origin, radius, damage); }\n"
     for signature in (
         "internal static void DeferExplosion(",

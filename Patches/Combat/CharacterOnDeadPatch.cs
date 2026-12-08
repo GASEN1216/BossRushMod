@@ -39,6 +39,7 @@ namespace BossRush
             // 百兽志 P11：主角倒下时把小偷摸走的失物送回背包（不是主角、没有在外的失物都 O(1) 返回）。
             BestiaryLostItems.OnCharacterDead(__instance);
             BestiaryDrops.OnCharacterDead(__instance, dmgInfo);
+            RaidTierLootRuntime.OnCharacterDead(__instance);
 
             // Mode G 额外死亡掉落抑制（加法分支）：
             // 先读静态 bool 快速早返，未激活时不建集合、不分配；

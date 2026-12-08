@@ -60,6 +60,7 @@ namespace BossRush
             CollectiblesLocalization.Inject(); CollectionJeffIntro.InjectLocalizations(); CollectionRegisterContainer.InjectLocalization();
             // 鸭科夫百兽志：家族 nameKey（官方血条与击杀记录按它显示名字），名字写在 Assets/Data/Bestiary.json
             BestiaryLocalization.Inject();
+            RaidTierTrialHost.InjectLocalization();
             SkyIslandSearchPoint.InjectLocalizations();
             // 搜刮箱交互名「搜集 / Search」（官方 displayNameKey 按 key 查表，切语言时随这条链重注入）
             SkyIslandRewardCrate.InjectLocalizations();
@@ -84,6 +85,7 @@ namespace BossRush
             ResidualSunShieldWeaponConfig.InjectLocalization();
             SilenceBellWeaponConfig.InjectLocalization();
             ZhurongWeaponConfig.InjectLocalization();
+            NurseBellConfig.InjectLocalization();
             EclipseBloomLocalization.Inject();
             _owner.InjectReverseScaleLocalizationFromRuntimeModule();
             LocalizationInjector.InjectWeddingBuildingLocalization();

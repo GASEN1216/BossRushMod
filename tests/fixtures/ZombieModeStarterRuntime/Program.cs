@@ -7,7 +7,7 @@ internal static class Program
     private static void Assert(bool value,string message) { if(!value)throw new InvalidOperationException(message); }
     private static ZombieModeRuntimeModule New(out ZombieModeRunState state)
     {
-        Probe.Trace.Clear();Probe.Grants.Clear();Probe.Ammo=true;Probe.Enough=true;Probe.ThrowEconomy=false;
+        Probe.Trace.Clear();Probe.Grants.Clear();Probe.Ammo=true;Probe.Enough=true;Probe.ThrowEconomy=false;ZombieModeMetaService.Engineer=ZombieModeMetaService.Demolitionist=true;
         state=new ZombieModeRunState(); return new ZombieModeRuntimeModule(new ModBehaviour(),state);
     }
     private static void Starter()
@@ -20,6 +20,11 @@ internal static class Program
         module=New(out state);Probe.Ammo=false;module.SelectZombieModeStarterLoadout(1,ZombieModeStarterLoadout.Gunner);
         Assert(string.Join(",",Probe.Trace)=="select-gun,instantiate-gun,caliber,send-gun,ammo:9mm:2000,fail" && state.StarterAmmoCaliber=="9mm","Gunner must retain gun/caliber/ammo order and fail without active transition when ammo fails");
         module=New(out state);module.SelectZombieModeStarterLoadout(2,ZombieModeStarterLoadout.Melee);Assert(Probe.Trace.Count==0,"Stale run selection must not grant items");
+        foreach(ZombieModeStarterLoadout locked in new[]{ZombieModeStarterLoadout.Engineer,ZombieModeStarterLoadout.Demolitionist})
+        {
+            module=New(out state);ZombieModeMetaService.Engineer=ZombieModeMetaService.Demolitionist=false;Probe.Ammo=false;module.SelectZombieModeStarterLoadout(1,locked);
+            Assert(string.Join(",",Probe.Trace)=="select-gun,instantiate-gun,caliber,send-gun,ammo:9mm:2000,fail","A locked "+locked+" pick must fall back to the gunner grant at the entry, not rely on the closed picker");
+        }
     }
     private static void Cash()
     {

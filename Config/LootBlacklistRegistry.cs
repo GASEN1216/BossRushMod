@@ -234,6 +234,8 @@ namespace BossRush
                 500219,
                 // 弹弓（百兽志号段外）只从弹弓顽童偶尔掉。
                 BossRushItemIds.Slingshot,
+                // 红绳铜铃（NurseBell）为羽织好感赠礼，不进随机掉落。
+                BossRushItemIds.NurseBell,
             };
         }
     }

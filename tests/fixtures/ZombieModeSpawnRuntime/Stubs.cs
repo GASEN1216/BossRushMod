@@ -67,6 +67,7 @@ namespace UnityEngine
         public string name; public Transform transform; internal readonly List<Component> Components=new List<Component>();
         public GameObject(string value) { name=value; transform=new Transform { gameObject=this }; Components.Add(transform); }
     }
+    public struct Color { }
     public struct Vector3
     {
         public float x,y,z;
@@ -150,7 +151,7 @@ namespace BossRush
     public sealed class ZombieModeRunState
     {
         public int RunId=1,LivingNormalZombieCount,PendingNormalZombieSpawns,LivingZombieCount,NextSpawnPointIndex;
-        public int CurrentWave,CurrentWaveKills,CurrentWaveKillTarget,CurrentWaveBossesRemaining;
+        public int CurrentWave,CurrentWaveKills,CurrentWaveKillTarget,CurrentWaveBossesRemaining,TotalRunKills;
         public ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.Active;
         public ZombieModeCombatPhase CombatPhase=ZombieModeCombatPhase.Combat;
         public readonly List<ZombieModeBossInstance> CurrentWaveBossInstances=new List<ZombieModeBossInstance>();
@@ -187,6 +188,8 @@ namespace BossRush
             Requests.Enqueue(new SpawnRequest { Position=position,Boss=isBoss,Equipment=applyEquipment,Multiplier=applyBossMultiplier,Normalize=normalizeDamageMultiplier,SkipLoot=skipBossRushLootTracking,Active=isActiveCheck,Success=onSpawned,Failure=onFailed });
         }
     }
+    internal static class BossRushInkColors { internal static readonly Color Cinnabar = default(Color), Ember = default(Color), Gold = default(Color); }
+    internal static class ZombieModeCombatVfx { internal static void SpawnDeathShockwave(int runId, Vector3 pos, bool isBoss, Color tintColor) { } }
     internal sealed partial class ZombieModeRuntimeModule
     {
         private const string ZOMBIE_MODE_NORMAL_PRESET_NAME="Cname_Zombie";
@@ -219,6 +222,7 @@ namespace BossRush
         private void PruneZombieModeRunOnlyEnemyRecords(int id) { }
         private void HandleZombieModeEliteDeathEffects(int id,ZombieModeEnemyRuntimeMarker m,CharacterMainControl c) { }
         private void HandleZombieModeSpecialDeathEffects(int id,ZombieModeEnemyRuntimeMarker m,CharacterMainControl c) { }
+        private void GrantZombieModeFieldRequisitionCharges(int count, string reason) { }
         private void TrySpawnZombieModeEnemyDrop(int id,ZombieModeEnemyRuntimeMarker m,Vector3 pos) { }
         private bool ShouldPreserveZombieModeOriginalCharacter(CharacterMainControl c) { return false; }
         private bool IsZombieModeRunValid(int runId) { return !Invalid && runState.RunId==runId; }

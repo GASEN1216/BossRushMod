@@ -185,37 +185,12 @@ namespace BossRush
         /// </summary>
         private string GetFactionDisplayName(Teams faction)
         {
-            switch (faction)
-            {
-                case Teams.scav:    return L10n.T("拾荒者", "Scav");
-                case Teams.usec:    return L10n.T("USEC", "USEC");
-                case Teams.bear:    return L10n.T("BEAR", "BEAR");
-                case Teams.lab:     return L10n.T("实验室", "Lab");
-                case Teams.wolf:    return L10n.T("狼群", "Wolf");
-                case Teams.player:  return L10n.T("独狼", "Lone Wolf");
-                default:            return string.Empty;   // 未知阵营不念枚举名（UB-30）
-            }
+            return FactionDisplayHelper.GetFactionDisplayName(faction);
         }
-
-        // 阵营后缀的字色：每个阵营一个 token 色（审美审查 UB-30），类型初始化时算一次；自己人（独狼）用成功色。
-        private static readonly string ModeEFactionTagNeutral = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary) + ">";
-        private static readonly string ModeEFactionTagUsec = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityRare) + ">";
-        private static readonly string ModeEFactionTagBear = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText) + ">";
-        private static readonly string ModeEFactionTagLab = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityEpic) + ">";
-        private static readonly string ModeEFactionTagWolf = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText) + ">";
-        private static readonly string ModeEFactionTagPlayer = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText) + ">";
 
         private static string GetModeEFactionTag(Teams faction)
         {
-            switch (faction)
-            {
-                case Teams.usec:    return ModeEFactionTagUsec;
-                case Teams.bear:    return ModeEFactionTagBear;
-                case Teams.lab:     return ModeEFactionTagLab;
-                case Teams.wolf:    return ModeEFactionTagWolf;
-                case Teams.player:  return ModeEFactionTagPlayer;
-                default:            return ModeEFactionTagNeutral;
-            }
+            return FactionDisplayHelper.GetHudFactionColorTag(faction);
         }
 
         /// <summary>

@@ -225,5 +225,6 @@ namespace BossRush
         private readonly ZombieModeRunState runState;
         internal ZombieModeRuntimeModule(ZombieModeRunState state) { runState = state; }
         private void UpdateZombieModeSafeZoneVisual() { Probe.Trace.Add("visual:" + runState.RunId); }
+        internal void MarkObjectiveEliteForTest(ZombieModeEnemyRuntimeMarker marker) { activeZombieModeObjectiveElites.Add(marker); }
     }
 }

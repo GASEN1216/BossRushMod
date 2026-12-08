@@ -305,7 +305,10 @@ namespace BossRush
         protected override void OnInteractCompleted()
         {
             if (owner == null) return;
-            TidegateSession.Enter(owner, Report, prepareLighting);
+            RaidTierSelectionUI.ShowModal(
+                TidegateRaidScene.SceneId,
+                L10n.T("潮闸镇", "Tidegate"),
+                () => TidegateSession.Enter(owner, Report, prepareLighting));
         }
 
         private void Report(string message, bool error)

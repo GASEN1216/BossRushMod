@@ -40,14 +40,22 @@ namespace BossRush
 
         private bool _bestiaryTab;
         private bool _bestiaryOnlyMissing;
+        private string _selectedBestiaryBiome;
         private BestiarySaveData _renderedLedger;
         private Button _tabBossButton;
         private Button _tabBestiaryButton;
+        private GameObject _bestiaryBiomeRow;
+        private readonly List<Button> _bestiaryBiomeButtons = new List<Button>();
+        private readonly List<string> _bestiaryBiomeKeys = new List<string>();
         private int _bestiaryMissingPortraits;
         private readonly List<BestiaryFamily> _bestiaryEntries = new List<BestiaryFamily>();
         /// <summary>小动物栏（P9）：家族卡片后面接着画，单独计数，不混进家族的读数。</summary>
         private readonly List<BestiaryCritter> _bestiaryCritterEntries = new List<BestiaryCritter>();
         private int _bestiaryMissingCritterPortraits;
+
+        private const float BestiaryBiomeButtonHeight = 28f;
+        private const float BestiaryBiomeButtonGap = 6f;
+        private const int BestiaryBiomeColumns = 6;
 
         #endregion
 
@@ -107,12 +115,260 @@ namespace BossRush
         private bool RefreshBestiaryTab()
         {
             StyleBestiaryTabs();
-            if (!_bestiaryTab) return false;
+            if (!_bestiaryTab)
+            {
+                SetBestiaryBiomeBarVisible(false);
+                SetFactionBarVisible(true);
+                return false;
+            }
+            SetFactionBarVisible(false);
+            SetBestiaryBiomeBarVisible(true);
             BestiarySaveData ledger = BestiaryLedger.Data;
             _renderedLedger = ledger;
             UpdateBestiaryProgress(ledger);
             PopulateBestiaryGrid(ledger);
             return true;
+        }
+
+        private void CreateBestiaryBiomeBar()
+        {
+            if (_panelRoot == null) return;
+            GameObject row = ZombieModeUIHelper.CreateRect(
+                "BestiaryBiomeRow",
+                _panelRoot.transform,
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, -(HeaderHeight + ProgressHeight)),
+                new Vector2(0f, BestiaryBiomeBarHeight),
+                new Vector2(0.5f, 1f));
+            row.SetActive(false);
+            _bestiaryBiomeRow = row;
+            _bestiaryBiomeButtons.Clear();
+            _bestiaryBiomeKeys.Clear();
+        }
+
+        private void SetBestiaryBiomeBarVisible(bool visible)
+        {
+            if (_bestiaryBiomeRow != null && _bestiaryBiomeRow.activeSelf != visible)
+            {
+                _bestiaryBiomeRow.SetActive(visible);
+            }
+            if (visible)
+            {
+                SetScrollAreaTopBarHeight(BestiaryBiomeBarHeight);
+            }
+        }
+
+        private void SelectBestiaryBiomeFilter(string biomeId)
+        {
+            bool changed = !string.Equals(_selectedBestiaryBiome, biomeId, StringComparison.Ordinal);
+            _selectedBestiaryBiome = biomeId;
+            RefreshAll();
+            if (changed && _scrollRect != null) _scrollRect.verticalNormalizedPosition = 1f;
+        }
+
+        private bool MatchesBestiaryBiome(string entryBiomeId)
+        {
+            if (string.IsNullOrEmpty(_selectedBestiaryBiome)) return true;
+            return string.Equals(entryBiomeId, _selectedBestiaryBiome, StringComparison.Ordinal);
+        }
+
+        private List<string> CollectBestiaryBiomeKeys()
+        {
+            var keys = new List<string> { null };
+            BestiaryCatalogData catalog = BestiaryData.Catalog;
+            if (catalog == null) return keys;
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BestiaryBiome biome in SortedBestiaryBiomes(catalog))
+            {
+                if (biome != null && !string.IsNullOrEmpty(biome.Id) && seen.Add(biome.Id))
+                {
+                    keys.Add(biome.Id);
+                }
+            }
+
+            bool hasShared = false;
+            foreach (BestiaryFamily family in OrderedBestiaryFamilies())
+            {
+                if (family == null || string.IsNullOrEmpty(family.Biome)) continue;
+                if (string.Equals(family.Biome, BestiaryCatalog.SharedBiome, StringComparison.Ordinal))
+                {
+                    hasShared = true;
+                }
+                else if (seen.Add(family.Biome))
+                {
+                    keys.Add(family.Biome);
+                }
+            }
+            foreach (BestiaryCritter critter in OrderedBestiaryCritters())
+            {
+                if (critter == null || string.IsNullOrEmpty(critter.Biome)) continue;
+                if (string.Equals(critter.Biome, BestiaryCatalog.SharedBiome, StringComparison.Ordinal))
+                {
+                    hasShared = true;
+                }
+                else if (seen.Add(critter.Biome))
+                {
+                    keys.Add(critter.Biome);
+                }
+            }
+            if (hasShared) keys.Add(BestiaryCatalog.SharedBiome);
+            return keys;
+        }
+
+        private bool BiomeKeysMatch(List<string> keys)
+        {
+            if (_bestiaryBiomeKeys.Count != keys.Count || _bestiaryBiomeButtons.Count != keys.Count) return false;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (!string.Equals(_bestiaryBiomeKeys[i], keys[i], StringComparison.Ordinal)) return false;
+                if (_bestiaryBiomeButtons[i] == null) return false;
+            }
+            return true;
+        }
+
+        private void EnsureBestiaryBiomeButtons()
+        {
+            if (_bestiaryBiomeRow == null) return;
+            List<string> keys = CollectBestiaryBiomeKeys();
+            if (BiomeKeysMatch(keys)) return;
+
+            for (int i = _bestiaryBiomeRow.transform.childCount - 1; i >= 0; i--)
+            {
+                Destroy(_bestiaryBiomeRow.transform.GetChild(i).gameObject);
+            }
+            _bestiaryBiomeButtons.Clear();
+            _bestiaryBiomeKeys.Clear();
+
+            for (int i = 0; i < keys.Count; i++)
+            {
+                string captured = keys[i];
+                string suffix = string.IsNullOrEmpty(captured) ? "All" : captured;
+                Button button = ZombieModeUIHelper.CreateButton(
+                    "Biome_" + suffix,
+                    _bestiaryBiomeRow.transform,
+                    string.Empty,
+                    new Vector2(0f, 0.5f),
+                    Vector2.zero,
+                    new Vector2(100f, BestiaryBiomeButtonHeight),
+                    BossRushUIColors.SurfaceRaised,
+                    13f,
+                    new Vector2(92f, BestiaryBiomeButtonHeight),
+                    delegate { SelectBestiaryBiomeFilter(captured); },
+                    true);
+                BossRushUIKit.StyleSecondaryButton(button);
+                TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (label != null)
+                {
+                    label.enableWordWrapping = false;
+                    label.enableAutoSizing = true;
+                    label.fontSizeMin = 9.5f;
+                    label.fontSizeMax = 13f;
+                    label.overflowMode = TextOverflowModes.Ellipsis;
+                    label.rectTransform.offsetMin = new Vector2(4f, 0f);
+                    label.rectTransform.offsetMax = new Vector2(-4f, 0f);
+                }
+                _bestiaryBiomeKeys.Add(captured);
+                _bestiaryBiomeButtons.Add(button);
+            }
+        }
+
+        private static string GetBestiaryBiomeTabLabel(string biomeId, bool zh)
+        {
+            if (string.IsNullOrEmpty(biomeId)) return zh ? "全部" : "All";
+            if (string.Equals(biomeId, BestiaryCatalog.SharedBiome, StringComparison.Ordinal))
+            {
+                return zh ? "各地" : "All Maps";
+            }
+            return BestiaryMapName(biomeId, zh);
+        }
+
+        private void RefreshBestiaryBiomeBar(BestiarySaveData ledger)
+        {
+            EnsureBestiaryBiomeButtons();
+            int count = _bestiaryBiomeKeys.Count;
+            if (count == 0 || _bestiaryBiomeButtons.Count != count) return;
+
+            if (!string.IsNullOrEmpty(_selectedBestiaryBiome))
+            {
+                bool found = false;
+                for (int i = 0; i < count; i++)
+                {
+                    if (string.Equals(_bestiaryBiomeKeys[i], _selectedBestiaryBiome, StringComparison.Ordinal))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) _selectedBestiaryBiome = null;
+            }
+
+            int[] totals = new int[count];
+            int[] unlocked = new int[count];
+            foreach (BestiaryFamily family in OrderedBestiaryFamilies())
+            {
+                if (family == null) continue;
+                bool done = BestiaryLedgerRules.Kills(ledger, family.Id) > 0;
+                totals[0]++;
+                if (done) unlocked[0]++;
+                for (int i = 1; i < count; i++)
+                {
+                    if (string.Equals(family.Biome, _bestiaryBiomeKeys[i], StringComparison.Ordinal))
+                    {
+                        totals[i]++;
+                        if (done) unlocked[i]++;
+                        break;
+                    }
+                }
+            }
+            foreach (BestiaryCritter critter in OrderedBestiaryCritters())
+            {
+                if (critter == null) continue;
+                bool seen = BestiaryCritterSeen(ledger, critter);
+                totals[0]++;
+                if (seen) unlocked[0]++;
+                for (int i = 1; i < count; i++)
+                {
+                    if (string.Equals(critter.Biome, _bestiaryBiomeKeys[i], StringComparison.Ordinal))
+                    {
+                        totals[i]++;
+                        if (seen) unlocked[i]++;
+                        break;
+                    }
+                }
+            }
+
+            bool zh = L10n.IsChinese;
+            float usableWidth = Mathf.Max(400f, _panelWidth - PanelSidePadding * 2f);
+            // 栏高固定两行（BestiaryBiomeBarHeight）：地区再多也只加列、按钮变窄（标签自动缩字），不会叠到第三行。
+            int columns = Mathf.Max(BestiaryBiomeColumns, (count + 1) / 2);
+            bool twoRows = count > columns;
+            float buttonWidth = (usableWidth - BestiaryBiomeButtonGap * (columns - 1)) / columns;
+
+            for (int i = 0; i < count; i++)
+            {
+                Button button = _bestiaryBiomeButtons[i];
+                if (button == null) continue;
+
+                int col = i % columns;
+                int rowIndex = i / columns;
+                float x = PanelSidePadding + buttonWidth * 0.5f + col * (buttonWidth + BestiaryBiomeButtonGap);
+                float y = !twoRows ? 0f : (rowIndex == 0 ? 16f : -16f);
+                RectTransform rect = button.GetComponent<RectTransform>();
+                if (rect != null)
+                {
+                    rect.anchoredPosition = new Vector2(x, y);
+                    rect.sizeDelta = new Vector2(buttonWidth, BestiaryBiomeButtonHeight);
+                }
+
+                string key = _bestiaryBiomeKeys[i];
+                SetButtonLabel(button, GetBestiaryBiomeTabLabel(key, zh) + " " + unlocked[i] + "/" + totals[i]);
+                bool selected = string.IsNullOrEmpty(key)
+                    ? string.IsNullOrEmpty(_selectedBestiaryBiome)
+                    : string.Equals(_selectedBestiaryBiome, key, StringComparison.Ordinal);
+                IntegrationUIFeedback.StyleSegment(button, selected);
+            }
         }
 
         #endregion
@@ -142,6 +398,7 @@ namespace BossRush
             SetButtonLabel(_filterMissingButton, string.Format(L10n.T("待收集 · {0}", "Missing · {0}"), Mathf.Max(0, total - recorded) + unseenCritters));
             IntegrationUIFeedback.StyleSegment(_filterAllButton, !_bestiaryOnlyMissing);
             IntegrationUIFeedback.StyleSegment(_filterMissingButton, _bestiaryOnlyMissing);
+            RefreshBestiaryBiomeBar(ledger);
         }
 
         #endregion
@@ -216,6 +473,7 @@ namespace BossRush
             _bestiaryEntries.Clear();
             foreach (BestiaryFamily family in OrderedBestiaryFamilies())
             {
+                if (!MatchesBestiaryBiome(family.Biome)) continue;
                 if (_bestiaryOnlyMissing && BestiaryLedgerRules.Kills(ledger, family.Id) > 0) continue;
                 _bestiaryEntries.Add(family);
             }
@@ -223,6 +481,7 @@ namespace BossRush
             _bestiaryCritterEntries.Clear();
             foreach (BestiaryCritter critter in OrderedBestiaryCritters())
             {
+                if (!MatchesBestiaryBiome(critter.Biome)) continue;
                 if (_bestiaryOnlyMissing && BestiaryCritterSeen(ledger, critter)) continue;
                 _bestiaryCritterEntries.Add(critter);
             }
@@ -264,9 +523,23 @@ namespace BossRush
         {
             GameObject hintRoot = ZombieModeUIHelper.CreateRect("EmptyHint", _contentContainer, new Vector2(0.5f, 0.5f),
                 new Vector2(CodexTuning.CardWidth * 2f, CodexTuning.CardHeight * 0.5f));
+            string emptyMessage;
+            if (_bestiaryOnlyMissing)
+            {
+                emptyMessage = !string.IsNullOrEmpty(_selectedBestiaryBiome)
+                    ? L10n.T("该区域百兽志已记全。", "Every beast in this region is recorded.")
+                    : L10n.T("百兽志已记全。", "Every beast recorded.");
+            }
+            else if (!string.IsNullOrEmpty(_selectedBestiaryBiome))
+            {
+                emptyMessage = L10n.T("该区域暂无百兽志条目。", "No bestiary entries in this region.");
+            }
+            else
+            {
+                emptyMessage = L10n.T("百兽志暂不可用，请稍后重新打开。", "Bestiary unavailable. Please reopen later.");
+            }
             TextMeshProUGUI text = ZombieModeUIHelper.CreateTMPText(hintRoot,
-                _bestiaryOnlyMissing ? L10n.T("百兽志已记全。", "Every beast recorded.")
-                    : L10n.T("百兽志暂不可用，请稍后重新打开。", "Bestiary unavailable. Please reopen later."),
+                emptyMessage,
                 BodyFontSize, TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
             text.raycastTarget = false;
             _cards.Add(hintRoot);
@@ -682,6 +955,7 @@ namespace BossRush
             BestiaryFamily family = BestiaryData.Catalog != null ? BestiaryData.Catalog.Family(familyId) : null;
             if (family == null) { reason = "family_not_in_catalog"; return false; }
             _bestiaryOnlyMissing = false;
+            _selectedBestiaryBiome = null;
             if (!_bestiaryTab) SetBestiaryTab(true); else RefreshAll();
             ShowBestiaryDetail(family);
             if (!IsDetailOpen) { reason = "detail_not_open"; return false; }
@@ -712,6 +986,7 @@ namespace BossRush
             BestiaryCritter critter = BestiaryData.Catalog != null ? BestiaryCatalog.CritterOf(BestiaryData.Catalog, critterId) : null;
             if (critter == null) { reason = "critter_not_in_catalog"; return false; }
             _bestiaryOnlyMissing = false;
+            _selectedBestiaryBiome = null;
             if (!_bestiaryTab) SetBestiaryTab(true); else RefreshAll();
             ShowBestiaryCritterDetail(critter);
             if (!IsDetailOpen) { reason = "detail_not_open"; return false; }

@@ -340,8 +340,18 @@ namespace BossRush
         {
             if (owner == null || prelude == null) return;
             string reason;
-            if (!prelude.TryPrepareDeparture(out reason)) { Report(reason, true); return; }
-            SkyIslandSession.Enter(owner, Report);
+            // 弹窗前只看航线是否开通；序言剧情等玩家确认出发那一刻才收尾，弹窗开着时不提前关剧情。
+            if (!prelude.RouteUnlocked) { prelude.TryPrepareDeparture(out reason); Report(reason, true); return; }
+            RaidTierSelectionUI.ShowModal(
+                SkyIslandSceneReferenceBridge.SceneId,
+                L10n.T("天空岛", "Sky Islands"),
+                () =>
+                {
+                    if (owner == null || prelude == null) return;
+                    string departReason;
+                    if (!prelude.TryPrepareDeparture(out departReason)) { Report(departReason, true); return; }
+                    SkyIslandSession.Enter(owner, Report);
+                });
         }
         private void Report(string message, bool error)
         {

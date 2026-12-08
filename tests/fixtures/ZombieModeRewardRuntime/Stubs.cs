@@ -150,14 +150,15 @@ namespace BossRush
     internal sealed class ZombieModeOptionRuntimeState
     {
         internal bool MutatorBulletTimeEnabled, MutatorGuardianShieldEnabled, PlayerHealthListenerRegistered;
-        internal int ProjectileTridentStacks, ProjectileShotgunSprayStacks;
+        internal int ProjectileTridentStacks, ProjectileShotgunSprayStacks, MeleeSweepRangeStacks, ProjectileArmorBreakStacks;
         internal readonly List<BossRushStatModifierRecord> GuardianShieldRecords = new List<BossRushStatModifierRecord>();
         internal readonly List<BossRushStatModifierRecord> ModifierRecords = new List<BossRushStatModifierRecord>();
-        internal void Reset() { Probe.Trace.Add("options-reset"); PlayerHealthListenerRegistered=false; MutatorBulletTimeEnabled=false; MutatorGuardianShieldEnabled=false; ProjectileTridentStacks=0; ProjectileShotgunSprayStacks=0; }
+        internal void Reset() { Probe.Trace.Add("options-reset"); PlayerHealthListenerRegistered=false; MutatorBulletTimeEnabled=false; MutatorGuardianShieldEnabled=false; ProjectileTridentStacks=0; ProjectileShotgunSprayStacks=0; MeleeSweepRangeStacks=0; ProjectileArmorBreakStacks=0; }
     }
     internal sealed class ZombieModeRunState
     {
-        internal int RunId, CurrentWave, PurificationPoints, GuaranteedMerchantPurchaseMinQuality;
+        internal int RunId, CurrentWave, PurificationPoints, FieldRequisitionCharges, RemainingInvestedPoints, EarnedPurificationPoints, LastSpendFromInvestedPoints, GuaranteedMerchantPurchaseMinQuality;
+        internal long InvestedCashRemainder;
         internal bool GuaranteedMerchantPurchasePending;
         internal int LifecyclePhase;
         internal readonly List<ZombieModeTemporaryNpc> TemporaryNpcs = new List<ZombieModeTemporaryNpc>();
@@ -179,6 +180,16 @@ namespace BossRush
         internal Func<int,bool> ItemGrant;
         internal Func<int,bool> NurseEffect;
         internal ZombieModeRuntimeModule(ZombieModeRunState value) { runState=value; }
+        internal bool TrySpendZombieModeFieldRequisitionCharge(string reason)
+        {
+            if (runState == null || runState.FieldRequisitionCharges <= 0) return false;
+            runState.FieldRequisitionCharges--;
+            return true;
+        }
+        internal void RefundZombieModeFieldRequisitionCharge(string reason)
+        {
+            if (runState != null) runState.FieldRequisitionCharges++;
+        }
         private bool IsZombieModeRunValid(int id) { return id>0 && id==runState.RunId; }
         private bool IsZombieModeBossWave(int wave) { return wave%5==0; }
         private float GetZombieModeNpcServicePriceMultiplier() { return 1f; }
@@ -199,6 +210,8 @@ namespace BossRush
             Action cleanup;
             if(ObjectCleanups.TryGetValue(target,out cleanup)) { cleanup(); ObjectCleanups.Remove(target); }
         }
+        private void RebuildZombieModeMeleeWeaponModifiers() { }
+        private void RestoreZombieModeMeleeWeaponModifiers() { }
         private void HandleZombieModePlayerHealthChangedForOptions(Health health) { }
         private void RemoveZombieModePhase2ContractRuntimeEffects() { Probe.Trace.Add("phase2-remove"); }
         internal void RegisterEffects() { EnsureZombieModeOptionPlayerHealthListener(); EnsureZombieModeProjectileSpreadListener(); }

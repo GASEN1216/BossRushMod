@@ -41,6 +41,8 @@ namespace BossRush
 
         private const float HeaderHeight = 58f;
         private const float ProgressHeight = 46f;
+        private const float FactionBarHeight = 36f;
+        private const float BestiaryBiomeBarHeight = 68f;
         /// <summary>底部留白。分页控件已取消，这里只留一点视觉呼吸，不再放文字或按钮。</summary>
         private const float FooterHeight = 14f;
 
@@ -59,6 +61,7 @@ namespace BossRush
         private const float NameFontSize = 17f;
         private const float BodyFontSize = 15f;
         private const float NoteFontSize = 14f;
+        private const float FactionFontSize = 14f;
         private const float FilterSegmentHeight = 30f;
 
         #endregion
@@ -162,7 +165,10 @@ namespace BossRush
         private bool _destroying;
         private GameObject _panelRoot;
         private ScrollRect _scrollRect;
+        private RectTransform _scrollRectTransform;
         private RectTransform _contentContainer;
+        private GameObject _factionRow;
+        private readonly List<Button> _factionButtons = new List<Button>();
         private TextMeshProUGUI _titleText;
         private TextMeshProUGUI _progressText;
         /// <summary>筛选分段（A-18）：「全部 / 待收集 · N」两颗并排，选中的一颗压 Accent 底 + WarningText 描边。</summary>
@@ -458,6 +464,8 @@ namespace BossRush
             CreateMainPanel(canvas.transform);
             CreateHeader();
             CreateProgressBar();
+            CreateFactionBar();
+            CreateBestiaryBiomeBar();
             CreateScrollArea();
         }
 
@@ -605,10 +613,11 @@ namespace BossRush
             _scrollRect.content = _contentContainer;
 
             RectTransform scrollRectTransform = scrollViewObj.GetComponent<RectTransform>();
+            _scrollRectTransform = scrollRectTransform;
             scrollRectTransform.anchorMin = new Vector2(0f, 0f);
             scrollRectTransform.anchorMax = new Vector2(1f, 1f);
             scrollRectTransform.offsetMin = new Vector2(8f, FooterHeight);
-            scrollRectTransform.offsetMax = new Vector2(-8f, -(HeaderHeight + ProgressHeight + 4f));
+            scrollRectTransform.offsetMax = new Vector2(-8f, -(HeaderHeight + ProgressHeight + FactionBarHeight + 4f));
 
             BossRushUI.ConfigureScrollRect(_scrollRect);
             _scrollRect.horizontal = false;
@@ -697,6 +706,7 @@ namespace BossRush
             // 选中态：粗体加一笔朱砂（共享口径，与 Boss 池页签同一份）
             IntegrationUIFeedback.StyleSegment(_filterAllButton, !_onlyMissing);
             IntegrationUIFeedback.StyleSegment(_filterMissingButton, _onlyMissing);
+            RefreshFactionBar(data);
         }
 
         #endregion

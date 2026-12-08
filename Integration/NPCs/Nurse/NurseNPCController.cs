@@ -181,7 +181,7 @@ namespace BossRush
                 Transform selfTransform = CachedTransform;
                 float nearDistanceSqr = NurseNPCConstants.NEAR_DISTANCE * NurseNPCConstants.NEAR_DISTANCE;
                 float distanceSqr = (selfTransform.position - playerTransform.position).sqrMagnitude;
-                bool isMovingNow = movement != null && (movement.IsMoving || movement.IsWaitingForPath);
+                bool isMovingNow = movement != null && (movement.IsMoving || movement.IsWaitingForPath || movement.IsRunningToPlayer);
                 if (distanceSqr <= nearDistanceSqr && !isMovingNow)
                 {
                     FacePlayer();
@@ -482,7 +482,7 @@ namespace BossRush
 
                 if (movement != null)
                 {
-                    movement.StopMove();
+                    movement.StopMoveForDialogue();
                 }
 
                 FacePlayer();
@@ -701,7 +701,18 @@ namespace BossRush
 
         private static void EnsureRewardItemLoaded(int typeId)
         {
-            if (typeId <= 0 || ItemFactory.IsCustomItem(typeId))
+            if (typeId <= 0)
+            {
+                return;
+            }
+
+            if (typeId == BossRushItemIds.NurseBell)
+            {
+                BossRushDynamicItemRegistry.EnsureRegistered(BossRushItemIds.NurseBell);
+                return;
+            }
+
+            if (ItemFactory.IsCustomItem(typeId))
             {
                 return;
             }
@@ -782,6 +793,65 @@ namespace BossRush
             }
         }
 
+        private void CancelPostDialogueStayForSummon()
+        {
+            if (currentStayCoroutine == null || isInStoryDialogue)
+            {
+                return;
+            }
+
+            StopCoroutine(currentStayCoroutine);
+            currentStayCoroutine = null;
+            isInDialogue = false;
+            ModBehaviour.DevLog("[NurseNPC] 铃铛召唤打断对话后停留");
+        }
+
+        /// <summary>
+        /// 被红绳铜铃（NurseBell）召唤后快步跑向玩家。
+        /// </summary>
+        internal bool TryRunToPlayerFromBell(CharacterMainControl player, Action<bool> onCompleted)
+        {
+            if (player == null || movement == null || isInStoryDialogue) return false;
+
+            CancelPostDialogueStayForSummon();
+            if (isInDialogue) return false;
+
+            playerTransform = player.transform;
+            if (!movement.enabled) movement.enabled = true;
+            return movement.TryRunToPlayer(player, onCompleted);
+        }
+
+        internal bool IsBellSummonPending
+        {
+            get { return movement != null && movement.IsRunningToPlayer; }
+        }
+
+        /// <summary>铃铛召唤跑不过来时换到玩家附近的落脚点。</summary>
+        internal void WarpForBell(Vector3 position)
+        {
+            if (movement != null)
+            {
+                movement.WarpForBell(position);
+                return;
+            }
+            CachedTransform.position = position;
+        }
+
+        /// <summary>
+        /// 铃铛召唤赶到玩家身边时转向、说一句短话并在原地短暂驻足等待互动。
+        /// </summary>
+        internal bool TryAcceptBellArrival(CharacterMainControl player)
+        {
+            if (player == null || !isActiveAndEnabled || isInDialogue || isInStoryDialogue) return false;
+            playerTransform = player.transform;
+            isInDialogue = true;
+            FacePlayer();
+            StartIdleAnimation();
+            ShowDialogueBubble(L10n.T("我赶过来了，哪里受伤了吗？", "I ran right over—are you hurt?"));
+            EndDialogueWithStay(10f);
+            return true;
+        }
+
         public void StartDialogue()
         {
             // 停止之前的停留协程
@@ -794,10 +864,10 @@ namespace BossRush
             
             isInDialogue = true;
 
-            // 停止移动
+            // 停止移动（铃铛召唤途中被叫住也算赶到）
             if (movement != null)
             {
-                movement.StopMove();
+                movement.StopMoveForDialogue();
             }
             
             // 面向玩家

@@ -36,6 +36,7 @@ def main():
     extraction = read("ZombieMode/ZombieModeRuntimeModule_Extraction.cs")
     runtime = read("ZombieMode/ZombieModeRuntimeModule.cs")
     sweep = read("ZombieMode/ZombieModeRuntimeModule_BossSilentDeathSweep.cs")
+    objectives = read("ZombieMode/ZombieModeWaveObjectives.cs")
     source ="using System; using System.Collections; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.UI; using Cysharp.Threading.Tasks;\nnamespace BossRush {\n"
     for name in ("ZombieModeLifecyclePhase", "ZombieModeCombatPhase", "ZombieModeEnemyKind", "ZombieModeRunOnlyObjectKind"):
         source += member(models, "public enum " + name) + "\n"
@@ -91,6 +92,9 @@ def main():
     source += sweep_fields[0] + "\n"
     for signature in ("private void SweepZombieModeSilentBossDeaths(", "private void SettleZombieModeUnroutedBoss("):
         source += member(sweep, signature) + "\n"
+    # 2026-12-08: an objective timeout must never kill; the stub Health has no Hurt, so the compile also rejects routing through Hurt.
+    source += member(objectives, "private void ApplyZombieModeObjectiveTimeoutPenalty(") + "\n"
+    source += "internal void ApplyObjectiveTimeoutForTest() { ApplyZombieModeObjectiveTimeoutPenalty(runState.RunId); }\n"
     source += "}}\n"
     generated = OUT / "Production.cs"
     generated.write_text(source, encoding="utf-8")

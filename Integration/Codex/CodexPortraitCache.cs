@@ -298,7 +298,7 @@ namespace BossRush
         /// 按 nameKey 找官方 preset。只消费既有的 ObjectCache.GetCharacterPresets()
         /// 缓存（那份缓存拿的是资产而非场景实例，过图不失效），不新增扫描策略。
         /// </summary>
-        private static CharacterRandomPreset FindPreset(string nameKey)
+        internal static CharacterRandomPreset FindPreset(string nameKey)
         {
             try
             {

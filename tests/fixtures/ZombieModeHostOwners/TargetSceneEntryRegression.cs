@@ -103,12 +103,14 @@ internal static class TargetSceneEntryRegression
     private static void NormalAndDeadlineReady()
     {
         var entry = Create(); Ready(true, true, true);
+        entry.Module.State.InitialCorruptionPactTier = 2;
         var routine = entry.Module.WaitForZombieModeTargetSceneActiveThenInitialize(entry.Target, null);
         Check(routine.MoveNext() && routine.Current is WaitForSeconds, "sceneLoaded while Main is active waits normally");
         CheckNoNewRun(entry, "Main-to-target transition");
         SceneManager.Current = entry.Target;
         Check(Drain(routine) == 0, "target handle becoming active completes without another wait");
         CheckStarted(entry, "normal ready");
+        Check(entry.Module.State.InitialCorruptionPactTier == 2, "pact tier chosen in the entry writ survives the new-run reset");
 
         entry = Create();
         routine = entry.Module.WaitForZombieModeTargetSceneActiveThenInitialize(entry.Target, null);

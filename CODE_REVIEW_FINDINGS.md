@@ -1,5 +1,90 @@
 # CODE_REVIEW_FINDINGS.md — 已确认问题库
 
+更早的完整记录见 `archive/`。
+
+## 2026-12-08 v2.7.5 工作区对照 12-07 定稿计划复核（COMPAT / SCHEMA+，001～014 与下列小项当日已修；L1/L2）
+
+范围为 `b346a184` 之后的全部未提交改动，含 12-08 08:14–08:24 来源不明的尸潮第二轮改动。对照 12-07 定稿的五项计划：A 图鉴阵营、B 星阙两槽、C 护士铃、D 尸潮 D1–D7、E 每图险境档位。计划主体均已落地，险境 12 档数值逐格一致，星阙未发现问题。CR-2026-12-07-002～012 的修复逐项复核成立。验证：正式与 Dev 只编译均 0 错误 0 警告；全量守卫 829/829；全量执行回归 171 通过、6 失败，其中 2 个补游戏 DLL 环境变量后通过，另 4 个见 003；Wiki 构建与 80 项导航检查通过。未进游戏。
+
+修复状态：owner 当日定「全部修」，002 的零通货 · 腐化是 owner 自己的方向，不回现金模式；001 按授权改为按比例补件、品质跟着原有掉落走，不另开经济数值。羁绊详情按 owner 要求不加按键，改成尸潮终端的页签。全部条目与下列小项的处理和验证见 `FIX_TRACKER.md` 2026-12-08 条。
+
+- **CR-2026-12-08-001 · P1 · 经济。险境爆率做成每杀必加高品质随机件。** `RaidTiers/RaidTierLootRuntime.cs:54-81,132-139,161-165` 把「爆率 +N」当成每只敌人追加 ⌊N⌋ 件，小数部分按概率再加 1 件，上限 4。品质在下限到 8 之间均匀抽，候选来自全局 `BossRushQualityItemPool`，不是计划写的场景掉落池。官方箱子同样追加。Ⅻ 档每只小兵约 2.8 件 Q5–8。计划要求实装后再标定，属 §10 大改经济，需 owner 定口径。
+- **CR-2026-12-08-002 · P1 · 范围。尸潮第二轮「零通货 · 腐化」改造不在计划内，台账无记录。**
+  - `ZombieMode/ZombieModeCorruptionSystem.cs` 805 行整份新增。`ZombieModeCashInvestmentView.cs:620-622` 把入场投入写死为 0，D1 的投入 / 挣得分账成了死代码。
+  - 终端改收征用令，回收改成熔炼。撤离现金与勋章最高 ×2.0（`ZombieModeRuntimeModule_Extraction.cs:326`、`ZombieModeMetaPersistence.cs:534`）。D7 的「开局净化点」「终端折扣」两项升级被改，`GetStarterPurificationBonus`、`GetTerminalDiscountMultiplier` 成了死代码。
+  - Wiki 与 repowiki 的腐化、涌动、征用令、精英匣等多处数值与 `ZombieModeTuning.cs` 不一致，例如契约开局腐化：文档写 0/20/45/75，代码是 0/25/50/75。
+  - 需 owner 决定保留哪一版，再补 FIX_TRACKER。
+- **CR-2026-12-08-003 · P2 · 测试。四组执行回归被这批改动带坏。** 以下四组均编译失败：
+  - AffixCombat：缺 `GetZombieModeExplosionScale`。
+  - LegacyArenaEntry：缺 `NurseBellConfig`、`NurseBellUsage`、`NurseNpcRuntimeModule`。
+  - ModuleOwnerCleanup：缺 `NurseNpcRuntimeModule._current`。
+  - RuntimeOwnership：缺精英匣与 `RunId` 一组成员。
+
+  12-07 台账写的「26 组回归通过」不含这四组。另外，D2–D7 与险境没有计划要求的新增执行回归，新守卫以字样匹配为主。
+- **CR-2026-12-08-004 · P2。尸潮契约档位进图即清零。** 选档写进 `runState.InitialCorruptionPactTier`（`ZombieModeCashInvestmentView.cs:620`）。`BeginZombieModeRunShell` 随后调用 `ResetForNewRun`（`ZombieModeRuntimeModule.cs:517`、`ZombieModeModels.cs:910`），把它清零，只回填现金字段。开局 `ApplyInitialCorruptionPactForRunStart` 读到的是 0。
+- **CR-2026-12-08-005 · P2。尸潮目标超时惩罚能致死。** `ZombieModeWaveObjectives.cs:233-242` 按「当前血量 − 1」给伤害封顶，但官方 `Health.Hurt` 之后还要乘物理元素系数。代价卡最多让这个系数 +100%（`ZombieModeRewardRuntimeModifiers.cs:79-88`），残血时超时会直接死亡，违背计划「超时不判负」。
+- **CR-2026-12-08-006 · P2。险境切子场景会重建整局。** `RaidTierRuntimeModule.cs:67-74` 在 `MultiSceneCore.IsLoading` 时门控不通过，直接 `EndCurrentSession`，加载完再重新 `Begin`。结果是诅咒重抽、追猎再刷一批，「夜长梦多」计时与血债清零，玩家可借子场景重置压力。
+- **CR-2026-12-08-007 · P2。险境 Ⅵ–Ⅹ 档首领的护卫顶掉了唯一词缀。** `RaidTierTrialHost.cs:176-182` 把最后一条词缀替换成护卫，而 Ⅵ–Ⅹ 档 `Affixes = 1`（`RaidTierConfig.cs:167`）。首领只剩护卫，没有和 Ⅲ 档「凶相」叠加。
+- **CR-2026-12-08-008 · P2。险境尸体追加件不守自研图上限。** `RaidTierLootRuntime.cs:54-81` 不看地图品质上限（天空岛 6、潮闸镇水下箱 4），也不看天空岛单件 10 万的价值上限，岛上尸体能掉 Q7–8。
+- **CR-2026-12-08-009 · P2。护士铃叫不来远处的羽织。** `NurseMovement.cs:42` 的跑动上限是 20 秒，按 4.5 m/s 算最远约 90 m。羽织在大图另一头或另一个子场景时摇铃失败。生成兜底只在图里没有她时才走（`NurseBellUsage.cs:85`）。
+- **CR-2026-12-08-010 · P2。未婚玩家丢铃后补领不到。** 补领限定在基地（`NurseInteractable.cs:413-417`），而未婚羽织不在基地刷新。死亡丢铃、背包满时铃掉在她脚边没捡、第一次聊天发生在丧尸模式的临时羽织身上，这几种情况都拿不回来，但 Wiki 写可以回基地补领。这是计划本身的缺口。
+- **CR-2026-12-08-011 · P3。一键熔炼不跳过手雷。** `ZombieModeRewardNpcServices.cs:529-532,713-746` 的跳过表里没有投掷物，爆破手的开局手雷会被熔掉。
+- **CR-2026-12-08-012 · P3 · 版本与日志。** owner 2026-12-08 定：发版前不加版本号，下一版是 2.8.0，预计 12-16 发布。
+  - 工作区已提前建好 v2.7.5：`WikiContent/*/changelog__v2_7_5.md`、`wiki-site/docs/**/changelog/v2.7.5.md`、`catalog.tsv` 与日志高亮条目，发布日期写 2026-12-07，RSS 也带上了 v2.7.5。
+  - 日志篇幅超出样板：中文每条 72–176 字，英文每条 148–539 字符。
+  - 措辞不合样板：用了「全面改造」「A* 可达性校验」，还写出了物品编号「500449」。
+- **CR-2026-12-08-013 · P3 · 契约与知识库。**
+  - 新存档键 `BossRush_RaidTiers_v1`、`BossRush_ZombieMode_Meta_v1` 未登记到 `docs/contracts.md` §3。
+  - repowiki「鸭皇图鉴系统」没写阵营分栏，「沙暴冠军与星阙」没写两个宝石槽，违反 §4.13。
+- **CR-2026-12-08-014 · P3 · 观感待看图。** 尸潮终端与 HUD 新增了 `DarkInkSurface` 等深色底，代码注释写「黑金水墨」。这可能与 12-03 起全项目改纸底、owner 否掉深底的口径冲突。
+
+子代理还报了以下存疑与小项，修复时逐条核实，均已处理；计划外的百兽志地区栏保留，改为至多两行：
+
+- **尸潮**
+  - 爆破手雷自伤随加成一起放大（`ZombieModeClassCardsRuntime.cs:42-48`）。
+  - 工兵、爆破手不掉弹药。
+  - 安全区清场被计入猎杀进度。
+  - 空投箱开着时可能被直接销毁。
+  - 长按 Tab 可能与官方键位冲突。
+  - 职业解锁只靠界面挡，入口不校验。
+- **险境**
+  - 开局自绘雨雪可能与官方天气叠成两层。
+  - 巢穴主在创建成功前就被缩放。
+  - 局外延迟队列会攒满 128 条后一直挂着。
+  - `OnDead` 前缀里的 `PickSafeGeneralItemId` 在 try 外。
+  - 追猎小队模板可能取到百兽志克隆。
+  - 中立 NPC 没排除。
+  - Wiki 写「Ⅷ 重厄双条」，与代码不符。
+- **护士铃**
+  - 挑战图也能用。
+  - 对话打断时会报「没赶到」。
+  - 在坡地上判距可能误判失败。
+  - 说明与台词在讲机制。
+  - ID 表写「高好感赠予」，实际第一次聊天就送。
+- **图鉴与百兽志**
+  - 新增了计划外的百兽志地区栏。
+  - 阵营名在图鉴里又写了一份。
+  - `BestiaryLairAct.cs:21-22` 的两个静态集合没有 `ResetStaticCaches`。
+
+## 2026-12-07 近期提交与 v2.7.5 工作区审核
+
+范围为 `9fb2e969..713ee264` 的 7 个提交，以及实际仓库当前 v2.7.5 工作区中的已跟踪和未跟踪改动。CR-002 至 CR-012 的修复已写入工作区。CR-001 已清理公开分支并提交 GitHub 支持工单，遗留对象待平台清理。修复和验证见 `FIX_TRACKER.md`。
+
+- **CR-2026-12-07-001 · P1 · OPERATIONAL。公开分支发布了 15,560 条许愿台记录。** `713ee264` 把两份含玩家名和自由文本的导出以及反馈摘录推到公开 `main`，原始导出还包含平台记录 ID。证据为匿名仓库元数据、远端分支和聚合统计。定位 `.workbuddy-ai/tmp/wish_rows.json:5`。处理公开历史里的导出与摘录，忽略临时产物，只保留匿名汇总。复核历史和后续提交均无原始记录。
+- **CR-2026-12-07-002 · P1 · COMPAT / SCHEMA+。活着撤离可能丢失险境最高档记录。** 切回基地的首个宿主更新可能早于主角重建和关卡就绪。此时 `RaidTierRuntimeModule.cs:65` 尝试记录后立即清掉地图和档位，主角未就绪时直接跳过，关卡未就绪时无法持久化。L1。由官方成功撤离事件按局记账，验证正常撤离、死亡回城、重复通知及重启读档。
+- **CR-2026-12-07-003 · P1 · COMPAT。Ⅵ 档以上的首领亲卫会被登记成首领。** `RaidTierTrialHost.cs:429` 用原版首领预设创建词缀衍生单位，随后经 `RaidTierEnemyScaling.cs:165` 恢复首领身份。亲卫可以再召亲卫，死亡时也会优先走首领事件。风暴区目标的同预设亲卫还可能提前解锁岚潮。L1。给衍生单位独立身份，验证它只计入亲卫及对应死亡结算，击杀亲卫不计入原版首领进度。
+- **CR-2026-12-07-004 · P1 · COMPAT。猎杀精英小队不会刷出目标。** `ZombieModeWaveObjectives.cs:453` 在目标类型赋值前启动协程，协程的首次检查在等待前直接退出。隔离执行得到生成 0 次、目标 0/2、清怪兜底为 0，只剩 110 秒超时出口。L1/L2。提交目标状态后再启动，并验证生成成功、空结果及退出时的回退和清理。
+- **CR-2026-12-07-005 · P2 · COMPAT。Ⅸ 档超时加伤漏掉已在场的敌人。** `RaidTierEnemyScaling.cs:178` 只在首次缩放时读取超时层数。跨过第 5 分钟后，之前已经刷出的首领仍用旧伤害。L1。对所有存量敌人更新超时乘数，核对同一单位超时前后与新生成单位的差值。
+- **CR-2026-12-07-006 · P2 · COMPAT。Ⅶ 档追猎生成失败后整局不补刷。** `RaidTierTrialHost.cs:221` 在尝试生成前永久置位。150 秒时缺少可用敌人预设或落点，之后换位置也不重试。L1。区分生成中与已生成，确认首次失败、换位置后成功、成功后无重复。
+- **CR-2026-12-07-007 · P2 · COMPAT。Ⅹ 档可通过羽织治疗绕过血债。** 新铃在正常出击中可用，`Integration/NPCs/Nurse/NurseHealingService.cs:568` 付费后直接设置生命，绕过只挂在 `Health.AddHealth` 的血债限制。L1。在报价和扣费前应用血债规则，验证受伤时召唤羽织不会恢复生命或为未提供的治疗扣款。
+- **CR-2026-12-07-008 · P2 · COMPAT。羽织寻路失败会报已抵达。** `Integration/NPCs/Nurse/NurseMovement.cs:406` 把无路径回调清除移动状态当作抵达，铃已进入 180 秒冷却，羽织仍留在原处。L1。区分寻路结果，在可达与不可达位置验证抵达提示、落点和重试。
+- **CR-2026-12-07-009 · P2 · SCHEMA+。战死时会把未完成的波次写进最高纪录。** `ZombieModeMetaPersistence.cs:520` 用 `Combat` 判断扣掉当前波，正常死亡路径先切换成 `FailedExit`。隔离执行中首波未通关却登记最高第 1 波并发 1 枚勋章。L1/L2。用实际完成波数结算，覆盖战斗中阵亡、波间阵亡和成功撤离。
+- **CR-2026-12-07-010 · P2 · COMPAT。破片扩爆不强化爆破手的原版手雷。** `ZombieMode/ZombieModeRewardTriggerEffects.cs:247` 的范围与伤害系数只供模组自建奖励爆炸使用，原版手雷用自己的参数直接调用爆炸管理器。L1。把加成接入玩家投掷的手雷或收窄卡面描述，验证选择前后的半径与伤害。
+- **CR-2026-12-07-011 · P2 · COMPAT。百兽志满员时补猎物可能回收同一对里的猎手。** `Bestiary/BestiaryRaidScenes.cs:21` 腾位时未排除已选中的猎手，若它是第一个可回收成员，补刷仍会占用本局演出额度。L1。为已选成员保留名额，验证只缺猎物且当前满员的场景。
+- **CR-2026-12-07-012 · P2 · COMPAT。货堆长虫的尾节近战会按头部位置判定。** `Bestiary/Lair/BestiaryLairAct.cs:63` 把尾节受击球挂在头部同一变换上，官方近战按碰撞体的变换位置计算角度和着点，可能漏判或掉错节。L1。以真实尾节位置判定，验证朝尾端挥砍与一刀触及多个部位的结算。
+
+验证覆盖正式与 Dev 隔离真编译、829 项守卫、21 组执行回归、Wiki 构建、80 项导航检查及构建后链接检查。两个丧尸模式问题另用提取的生产方法及宿主替身复现。实机画面、完整过图及实机存档重启待验证。
+
 ## 2026-12-04 百兽厅与 Three.js v3 定稿的实机对照
 
 基准为审核开始时游戏目录内的正式 DLL 与地景资源。对照定稿、原安装版、修复版的原图、坐标、采样方法和验证边界见[实机对照报告](docs/reports/reviews/BeastHall-Parity-20261204.html)。
@@ -448,6 +533,7 @@ UNVERIFIED 不计入上述六项：嵌套 Sticky 押品需要 `AcceptSticky=true
 ## 归档索引
 
 - [2026-11 月已闭环审核原文](archive/CODE_REVIEW_FINDINGS_2026-11.md)。近期按原节标题保留索引，未结事项留在正文。
+- 2026-09-18 鸭王征程生产审核与体验优化（CR-2026-09-22-001～007、CR-2026-09-18-026～033，均 Fixed / documented，L3 待验）（2026-12-08 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-09.md`
 - 2026-10-29 最新代码审核与遗种崽反馈（COMPAT；L1/L2 修复，L3 待验）（2026-11-29 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-23 CR-008 补充：吞咽动画受击外沿修复（COMPAT；Fixed at L1/L2，L3 待验）（2026-11-29 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
 - 2026-10-23 CR-008 / 009 修复与交叉复审（COMPAT；Fixed at L1/L2，L3 待验）（2026-11-29 台账将超 1200 行时逐字归档） → `archive/CODE_REVIEW_FINDINGS_2026-10.md`
@@ -902,130 +988,6 @@ Mode F/G/H、Zombie、终章/BGM、最终清场与存档回读。Player.log 不�
 编译、guard、人工 smoke 或无法验证原因。
 ```
 
-
-## 2026-09-18 鸭王征程生产审核与体验优化
-
-来源：owner 要求全面审核并优化。以下为当前代码确认并已修复的问题；未做 L3，完整范围与验收见 `docs/reports/reviews/2026-09-22-鸭王征程重设计交付.md`。第三章去等待属于体验取舍，不列为缺陷。
-
-
-### CR-2026-09-22-001 · documented · COMPAT / SCHEMA+ / WIRE+ · 鸭王征程改由官方 Jeff 发放、后山三设施改接官方建筑（设计决策归档）
-
-- 状态：documented（owner 2026-09-22 拍板；不是缺陷）。
-- 位置：`Utilities/OfficialQuests/`、`Campaign/CampaignOfficialQuestClient.cs`、`Campaign/CampaignQuestTable.cs`、`Campaign/CampaignBaseObjectives.cs`、`Integration/BackMountain/GardenConstructionSite.cs`、`ShowcaseDisplayScanner.cs`、`ShowcaseTagInjector.cs`、`ShowcaseService.cs`。
-- 决定与理由：①征程六章接官方 `Duckov.Quests`（590101–590106，给予者 Jeff=1），投影核心只有一份，Mod 存档仍是权威；旧自绘公告板 / 面板退役，老档已建的保留。②官方基地菜地工地的付费交互父物体默认 inactive，玩家原本没有途径建成，Mod 只激活父物体、不写官方键；官方将来自己放出即 no-op。③自建「战利品登记簿」退役，加成改按官方陈列柜实摆计算（官方柜是基地存储，不带出击，换来真实陈列）；回退 = judges 改回读缓存、`sourceVersion` 回 1。④「建好菜地」放第二章（token 只在交付时发；上一章解锁的东西是下一章目标）。
-- 证据等级：L1 + L2；L3 待 owner（清单见 `docs/reports/reviews/2026-09-22-鸭王征程重设计交付.md`）。
-- 待 owner 决定：官方陈列柜槽位标签（需 F3 `SHOWCASE_OFFICIAL_PROBE` 实机读出）；若官方陈列柜被 `requireQuests` 门住是否改官方数据；官方将来改成任务解锁菜地时 Mod 是否让位。
-- 更正（2026-11-19，追加）：陈列柜确实被前置门住（已建 `MiningMachine` + 完成任务 940），但玩家满足前置就能照官方流程建，不需要改官方数据；槽位标签已按字节读出（12 位全要 `ShowCase`）。详见 CR-2026-09-22-006 的更正。
-
-### CR-2026-09-22-002 · P0 · COMPAT · ResourceBundleLoader 的 pending 键按字符串比较，同一 bundle 两种路径写法触发同步二次加载，全部 Mod 物品注册失败
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`Utilities/ResourceBundleLoader.cs`（`Prepare` / `LoadFromFile` / `Pending.ReleaseOwned`）。
-- 证据：owner 实机 `Player.log`（2026-09-22 12:38）47 条 `can't be loaded because another AssetBundle with the same files is already loaded`，栈为 `Prepare` consumer → `EnsureRegistered` / `ItemFactory.LoadBundleInternal` → `ResourceBundleLoader.LoadFromFile` → `AssetBundle.LoadFromFile`；随后 `PlayerStorage.Load` 与 `CreateMainCharacterAsync` 因 prefab 为 null 抛 NRE。
-- 根因：`FactoryResourceLoading.RunSpecial` 以 `Path.Combine(GetModPath(), "Assets/Items/x")` 为键，消费方以 `Path.Combine(modDir, "Assets", "Items", "x")` 查，`Dictionary<string,…>(OrdinalIgnoreCase)` 视为两个键；引入于 `60bb84b6`（09-20），此后未实机。
-- 修复：键统一经 `NormalizeKey`（`Path.GetFullPath`），`Pending.Key` 持有归一化键；夹具 `ResourceProduction` 加别名用例（旧代码转红）。
-- 兼容性：COMPAT；不改任何调用方路径写法。
-
-### CR-2026-09-22-003 · P2 · COMPAT · ShowcaseTagInjector 经补丁过的 ItemAssetsCollection.GetPrefab 枚举全部物品，等于在 bootstrap 里对每个 TypeID 强制同步按需注册
-
-- 状态：Fixed（L2）。
-- 位置：`Integration/BackMountain/ShowcaseTagInjector.cs`（`IsShowcaseTrophy` / `EnsureTagged`）。
-- 问题：文件头承诺「不 force-load bundle」，但 `ItemAssetsCollection.GetPrefab` 被 `ItemAssetsCollectionDynamicRegistrationPatch` 接管，对未注册的 TypeID 会同步跑 `EnsureRegistered`，异步预热失去意义，且在 CR-2026-09-22-002 存在时每件都撞二次加载。
-- 修复：改走 `BossRushDynamicItemRegistry.GetRegisteredPrefabWithoutEnsuring`（`prefabCheckDepth` 旁路补丁），未注册的下次进基地再补；`BackMountainPlayabilityGuard` 加断言并反向验证。
-
-### CR-2026-09-22-004 · P2 · COMPAT · 基地建筑 bundle 每次进基地被装配管线重复异步加载，Unity 每次报四条 "already loaded"
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`Integration/FactoryResourceLoading.cs`（`RunSpecial`）、`Integration/IntegrationDeferredBootstrap.cs` 四处调用、`DailyReportMailboxBuilder` / `PetNestBuilder` 新增 `IsBundleLoaded`。
-- 证据：owner 实机 `Player.log`（2026-09-22 13:29）weddingchapel / starwish_fountain / petnest_relic_nest / bossrush_daily_mailbox 各 9 条，栈在原生线程（`LoadFromFileAsync`），紧随其后是各建筑「已注入，跳过」。
-- 根因：`60bb84b6` 把建筑加载改成 `RunSpecial` 无条件 `Prepare`，但建筑注入器持有静态 bundle 不释放；`LoadDirectory` 有 `loaded(name)` 门而 `RunSpecial` 没有。
-- 修复：`RunSpecial(..., Func<bool> alreadyLoaded = null)`，持有中直接交给消费方；判据与消费方的持有字段同源。
-
-### CR-2026-09-22-005 · P3 · SAFE · F3 用例 DATA_CODEX_FILTER_REFRESH 的判据停在锁定卡之前
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`DebugAndTools/F3GameplayValidationCodex.cs`、`Integration/Codex/CodexBossCatalog.cs`（`CodexBossInfo.IsInCurrentPool`）。
-- 证据：本轮 F3 `official=45->45->45` FAIL；09-16 之前 `47->46->47` PASS；中间 e80b1c3f 让名单把筛掉的官方 Boss 补成锁定卡（owner 2026-09-20 拍板）。
-- 修复：用例改判池子给出的条目少一格再恢复，目录不缩；名单读不出（fail-open）时仍允许少一格。
-
-### CR-2026-09-22-006 · P2 · COMPAT · 陈列加成设计押在官方「陈列柜」上，而该建筑是官方废弃的、建造菜单里没有
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`Integration/BackMountain/ShowcaseTrophyCatalog.cs`（原 `ShowcaseTagInjector.cs`）、`ShowcaseDisplayScanner.cs`、征程文案（`CampaignContentCatalog` / `CampaignDialoguePlayer` / `CampaignLocalization` / `Chapters.json`）、Wiki。
-- 证据：owner 2026-09-22 实机确认；F3 `SHOWCASE_OFFICIAL_PROBE`（13:29）场上只有 Gun 架（12 槽 `Gun`）、假人（7 槽按装备类型）、基地皮肤柜，Mod 枪（500035）与护甲（500004）已经摆在架子上。
-- 根因：设计阶段从反编译源看到 `Tag_ShowCase` 与 `Showcase_01` 就当成可建，没有核对建造菜单数据。
-- 修复：撤掉 `ShowCase` 标签注入（Mod 装备自带槽位标签），加成按枪械展示架 / 假人实摆计算（采集与公式不变）；玩家可见文案全部改口；`BackMountainPlayabilityGuard` 禁止再补展示标签。
-- 教训：「官方有这个建筑类」不等于「玩家建得出来」，与菜地工地一样要先看场景 / 建造表。
-- 更正（2026-11-19，追加，不改上文原文）：本条「废弃建筑、建造菜单里没有」的判断有误。按字节读 `Duckov_Data/resources.assets` 的 `BuildingDataCollection`：陈列柜 `Showcase01` 在官方 27 条建造清单里，造价 5 万 + 物品 361 ×3 + 28 ×3，前置是已建比特币矿机 `MiningMachine` + 完成任务 940「玩具收藏家-2」；`BuildingSelectionPanel.GetBuildingsToDisplay` 对前置未满足的建筑直接隐藏，09-22 实机看不到是这个原因。12 个展示位全要 `ShowCase`，`Showcase.RefreshSlot` 以 `useSpriteIfNoGraphic: false` 摆物品自己的 ItemGraphic，没有模型就不摆。修复本身（加成按官方展示建筑实摆计算、名录不补标签）不受影响，只改了 `ShowcaseTrophyCatalog` 等注释、`BackMountainPlayabilityGuard` 文案与 repowiki；扫描器本就读全部官方 `Showcase`，带 `ShowCase` 的 Mod 物品（5 档以上收集品）摆进陈列柜也计加成。owner 同日拍板维持现状：后山战利品不补展示标签，收集品照常计入，中英 Wiki 后山页同步改口。教训补一句：建造表要连前置一起读，「菜单里没看到」不等于「不在表里」。
-
-### CR-2026-09-22-007 · P1 · COMPAT · 菜地指引写错入口（「建设面板」），造价与粑粑来源没告诉玩家；产物在菜地里长成克隆源的 3D 模型
-
-- 状态：Fixed（L2），待 L3。
-- 位置：`Campaign/CampaignDialoguePlayer.cs`（ch1 交付第 3 句）、`Campaign/CampaignContentCatalog.cs`（ch2 `GetEntryHint`、ch1 `GetDeliveredNotice`）、`Integration/BackMountain/BackMountainItems.cs`（`ConfigureItem`）、Wiki 中英。
-- 证据：`鸭科夫源码` `ConstructionSite` / `CostTaker` / `Garden` / `Crop` / `GardenView`；level5 重解 `GardenConstruct`：`dontSave=0`、`money=0`、`items=[(98,1),(938,9)]`；`resources.assets` 扫 `Item` 组件 98=Shovel（铲子）、938=Shit（粑粑 / Poop）；官方 Wiki：粑粑只掉自蝇蝇队员 / 队长，分解粑粑枪射程模组得 5。
-- 问题：①菜地是基地里的官方工地，付费交互由 Mod 打开，不在建造菜单，文案却让玩家去建设面板找；②第二章前置要 9 坨粑粑，玩家不知道去哪弄；③产物 prefab 沿克隆链带着便携安全区装置的模型，官方 `Crop.RefreshDisplayInstance` 用 `item.ItemGraphic` 摆作物，`InteractablePickup` 同理。
-- 修复：三处文案改为「带铲子 ×1、粑粑 ×9 去工地交钱动工」并在对话里点出蝇蝇；Wiki 写清造价、配方与掉落地点；`ConfigureItem` 反射清空私有 `itemGraphic`，官方退回 `spriteGraphicPfb` 图标立牌（官方无模型物品同一条路）。
-- 未核实：`GardenView.WateringTask` 状态机不在反编译源里，浇水按免费假设。
-- 待 owner：官方造价是否接受为第二章前置；改价要走 `CostTaker.SetCost`（改官方数值，§10）。
-
-### CR-2026-09-18-026 · P1 / COMPAT · 终章异步生成未与标准波次隔离，旧失败可清掉后继挑战
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignFinalBoss.cs`。
-- 原因与修复：原工厂未传 isNonWaveSpawn，使用默认波次登记；旧请求 catch 无条件清理。现在走原工厂非波次路径，成功/异常都校验生成编号；死亡、让路、切槽、卸载回收，取消独白等待。
-- 验证：L1/L2：真实编排抽取回归、非波次/旧异常/取消反向探针。
-
-### CR-2026-09-18-027 · P1 / COMPAT · 目标终点入队失败后会随离场丢失重试机会
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignProgressService.cs`。
-- 原因与修复：原目标完成只依赖局内追踪再次通知，终章死亡后立刻 ResetSession，一次性事件无法重发。服务保存会话内未入队事实，每秒重试；待交付和已达标未入队均不允许放弃，切槽清旧事实。
-- 验证：L1/L2：ContentTransactions 执行一次终点、离场重试、切槽和重复操作；重试早返变异转红。
-
-### CR-2026-09-18-028 · P2 / COMPAT · 待交付章节可被重新武装，完成计数继续变化
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignObjectiveTracker.cs`。
-- 原因与修复：原 EnsureArmedFor 只认活动章节定义，ReadyToDeliver 仍被 GetActiveChapterDef 返回；计数与无伤判断在完成后继续消费事件。改为只武装 ContractActive，完成冻结、计数封顶，并重置同模式新局的波次观察。
-- 验证：L1/L2：真实追踪器与模式桥覆盖；重新武装变异转红。
-
-### CR-2026-09-18-029 · P2 / COMPAT · 敌方目标未按实际敌我关系过滤
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignObjectiveCollector.cs`。
-- 原因与修复：原主玩家致命一击通过后直接统计，未排除友军与中立头目。复用官方 Team.IsEnemy，拒绝非敌对受害者，保留模式现有击杀归属。
-- 验证：L1/L2：友军/中立/敌对回归，移除敌对门控变异转红。
-
-### CR-2026-09-18-030 · P2 / COMPAT · 第二章近战目标缺少稳定开局工具
-
-- 状态：Fixed，待 L3。
-- 位置：`ModeD/ModeDEquipment_StarterKit.cs`。
-- 原因与修复：原近战武器只有 40% 开局概率，而契约要求五次近战击杀且入场禁止自带装备。仅 ModeD 活动近战契约保证调用原近战配装；其它模式共用整备不获得这个保证，待交付也不触发。
-- 验证：L1/L2：实际入口接线、契约判据回归、移除 ModeD 限定的反向探针；物品实例化仍待 L3。
-
-### CR-2026-09-18-031 · P2 / COMPAT · 公告板未取得模态输入，HUD 语言与高度未随内容更新
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignBoardView.cs、Campaign/CampaignHud.cs`。
-- 原因与修复：原建 Canvas 只提供 Raycaster；模态界面未占有输入，HUD 脏检查不含语言且固定高度。复用 ModalInputLease 并在 Esc/销毁/切槽释放；语言参与脏检查、正文实测量高；待交付和失败反馈明确。
-- 验证：L1；L2 结构接线及模态/语言反向探针。实际输入栈、渲染和双语布局待 L3。
-
-### CR-2026-09-18-032 · P2 / COMPAT · 线索镜像可残留旧槽状态，旧对话等待未取消
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignNoteBridge.cs、Campaign/CampaignDialoguePlayer.cs`。
-- 原因与修复：原注册只补新条目的字典，解锁只向官方单向追加；常驻 actor 的异步对话可跨槽继续。改为权威存档双向校正列表/字典/解锁，读故障不反锁；共享取消 token 与代际门保护交付反馈。
-- 验证：L1/L2：真实 Note 桥回归、取消方法/终章编排、共享 DialogueManager 回归及反向探针；官方图鉴界面待 L3。
-
-### CR-2026-09-18-033 · P2 / COMPAT · 程序化资源缺少完整归属，重复创建/卸载可残留材质和图标
-
-- 状态：Fixed，待 L3。
-- 位置：`Campaign/CampaignAssetCache.cs、Campaign/CampaignBoardBuilder.cs`。
-- 原因与修复：召唤石子件原分别 new Material，公告板运行时图标与材质未进入统一账本。共用现有 AssetCache 的材质和 ownedObjects，运行时纹理/sprite/材质随 owner 回收，染色工具从宿主原样移入资源类型；无新增缓存或调度器。
-- 验证：L1：分配与销毁路径核对；L2 资源归属接线守卫。实际 Unity 对象回收与帧耗待 L3。
-
-
-提交集成补记（OPERATIONAL，L1/L2）：上游 f3d28dc 新增 SkyIslandBossVoice.cs 未登记 compile_official.bat，当前 HEAD 的 BossForge 已引用它；由 OfficialCompileListFileExistenceGuard 可直接检出。本次仅补显式编译清单一行，使新提交可独立构建，不改该模块玩法。
 
 ## 2026-09-22：20260920 人工实测 17 项当前实现复核
 

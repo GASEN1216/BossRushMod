@@ -96,14 +96,23 @@ namespace BossRush
             // 状态机推进：LoadingMap → InitializingRun（WaitingStarterChoice 由 InitializeZombieModeRunAfterMapLoaded 末尾设置）
             runState.LifecyclePhase = ZombieModeLifecyclePhase.InitializingRun;
             runState.CombatPhase = ZombieModeCombatPhase.None;
-            runState.PurificationPoints = InitialPurificationPoints;
+            runState.RemainingInvestedPoints = 0;
+            runState.InvestedCashRemainder = 0L;
+            runState.EarnedPurificationPoints = InitialPurificationPoints;
+            runState.LastSpendFromInvestedPoints = 0;
             if (runState.ConfirmedCashInvested > 0L)
             {
-                // 100 现金 = 1 净化点数（向下取整）
-                runState.PurificationPoints = (int)System.Math.Min(
+                // 100 现金 = 1 净化点数（向下取整，记录零头防洗钱并保留非整百余数）
+                int investedPoints = (int)System.Math.Min(
                     int.MaxValue,
                     runState.ConfirmedCashInvested / ZombieModeTuning.CashToPurificationRatio);
+                runState.RemainingInvestedPoints = investedPoints;
+                runState.InvestedCashRemainder = System.Math.Max(
+                    0L,
+                    runState.ConfirmedCashInvested - (long)investedPoints * ZombieModeTuning.CashToPurificationRatio);
+                runState.EarnedPurificationPoints = 0;
             }
+            runState.PurificationPoints = runState.RemainingInvestedPoints + runState.EarnedPurificationPoints;
 
             ZombieModeMapSelectionHelper.ClearPendingZombieEntry();
             if (!InitializeZombieModeRunAfterMapLoaded(runId))

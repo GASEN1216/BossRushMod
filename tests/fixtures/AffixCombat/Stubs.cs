@@ -57,6 +57,7 @@ namespace UnityEngine
         { return new Vector3(v.x*(float)Math.Cos(q.angle)+v.z*(float)Math.Sin(q.angle), v.y, v.z*(float)Math.Cos(q.angle)-v.x*(float)Math.Sin(q.angle)); }
     }
     public static class Time { public static float time = 10f; }
+    public static class Mathf { public static int Clamp(int value, int min, int max) { return value < min ? min : value > max ? max : value; } }
     public sealed class Coroutine { internal IEnumerator Routine; }
 }
 namespace ItemStatsSystem
@@ -279,10 +280,12 @@ namespace BossRush
     }
     internal static class ZombieModeEntryDebt { internal static void Attach() { } internal static void ResetStaticCaches() { } }
     public enum ZombieModeRunOnlyObjectKind { Coroutine }
+    internal sealed class ZombieModeOptionRuntimeState { internal int DemoBlastRadiusStacks; }
     internal sealed class ZombieModeRunState
     {
         internal int RunId;
         internal bool IsCleaningUp;
+        internal readonly ZombieModeOptionRuntimeState OptionRuntime = new ZombieModeOptionRuntimeState();
         internal readonly List<ZombieModeRunOnlyRecord> RunOnlyObjects = new List<ZombieModeRunOnlyRecord>();
     }
     internal sealed class MutatorContext

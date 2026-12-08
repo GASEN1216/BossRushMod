@@ -150,6 +150,7 @@ namespace BossRush
             mark.Character = character;
             BestiaryRuntimeModule.RegisterMapBoss(character);
             if (buff) StormSurgeMapBuff.TryBuffMapBoss(character, mark);
+            if (buff) RaidTierEnemyScaling.OnMapBoss(character, bossId);
             return mark;
         }
 

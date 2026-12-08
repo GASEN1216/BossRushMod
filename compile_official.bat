@@ -188,6 +188,7 @@ echo(Common\Equipment\EquipmentAbilityManager.cs
 echo(Common\Equipment\EquipmentEffectManager.cs
 echo(Common\Equipment\AbilitySystemHelper.cs
 echo(Common\Stats\RuntimeStatModifierTracker.cs
+echo(Common\FactionDisplayHelper.cs
 echo(ModBehaviour.cs
 echo(ModConfigApi.cs
 echo(UIAndSigns\UIAndSigns.cs
@@ -390,6 +391,16 @@ echo(LastShiftYard\LastShiftTrains.cs
 echo(LastShiftYard\LastShiftWorld.cs
 echo(LastShiftYard\LastShiftYardDevices.cs
 echo(LastShiftYard\LastShiftYuXiang.cs
+echo(RaidTiers\RaidTierConfig.cs
+echo(RaidTiers\RaidTierPersistence.cs
+echo(RaidTiers\RaidTierHellfireVfx.cs
+echo(RaidTiers\RaidTierHud.cs
+echo(RaidTiers\RaidTierTrialHost.cs
+echo(RaidTiers\RaidTierEnemyScaling.cs
+echo(RaidTiers\RaidTierLootRuntime.cs
+echo(RaidTiers\RaidTierRuntimeModule.cs
+echo(RaidTiers\RaidTierSelectionUI.cs
+echo(RaidTiers\RaidTierWritModal.cs
 echo(Common\World\RaidIndoorRoofs.cs
 echo(Common\World\RaidOfficialLighting.cs
 echo(Common\World\RaidOfficialIndoorLighting.cs
@@ -431,6 +442,7 @@ echo(DebugAndTools\F3GameplayValidationReviewFixes.cs
 echo(DebugAndTools\F3GameplayValidationWishes.cs
 echo(DebugAndTools\F3GameplayValidationWishFocus.cs
 echo(DebugAndTools\F3GameplayValidationExpeditionTrials.cs
+echo(DebugAndTools\F3GameplayValidationRaidTiers.cs
 echo(DebugAndTools\F3GameplayValidationModConfigLabels.cs
 echo(DebugAndTools\F3GameplayValidationModeHKits.cs
 echo(DebugAndTools\F3GameplayValidationModeHErrorSwap.cs
@@ -536,6 +548,7 @@ echo(Patches\Combat\ModeHFriendlyFireReceiverPatch.cs
 echo(Patches\Combat\BossLethalHealthProtectionPatch.cs
 echo(Patches\Combat\DeathBroadcastIsolationPatch.cs
 echo(Patches\Combat\ProjectileHalfObstaclePatch.cs
+echo(Patches\Combat\MeleeColliderContactPatch.cs
 echo(Patches\Combat\CombatPatchGroup.cs
 echo(Patches\Death\DeadBodyAppendPatch.cs
 echo(Patches\Death\DeadBodySpawnPatch.cs
@@ -937,7 +950,6 @@ echo(ZombieMode\ZombieModeTemporaryNpcServiceView.cs
 echo(ZombieMode\ZombieModeZoneVisuals.cs
 echo(ZombieMode\ZombieModeUiWidgets.cs
 echo(ZombieMode\ZombieModeRewardEffectsAndNpc.cs
-echo(ZombieMode\ZombieModeBackpackJunkRecycle.cs
 echo(ZombieMode\ZombieModeRewardItemGrants.cs
 echo(ZombieMode\ZombieModeRewardNpcServices.cs
 echo(ZombieMode\ZombieModeRewardEffects.cs
@@ -945,6 +957,12 @@ echo(ZombieMode\ZombieModeRewardOptionCore.cs
 echo(ZombieMode\ZombieModeRewardProjectileSpread.cs
 echo(ZombieMode\ZombieModeRewardRuntimeModifiers.cs
 echo(ZombieMode\ZombieModeRewardTriggerEffects.cs
+echo(ZombieMode\ZombieModeSynergySystem.cs
+echo(ZombieMode\ZombieModeMetaPersistence.cs
+echo(ZombieMode\ZombieModeClassCardsRuntime.cs
+echo(ZombieMode\ZombieModeWaveObjectives.cs
+echo(ZombieMode\ZombieModeCorruptionSystem.cs
+echo(ZombieMode\ZombieModeCombatVfx.cs
 echo(ZombieMode\ZombieModeRewardProjectilePatch.cs
 echo(ZombieMode\ZombieModeDropsAndPerformance.cs
 echo(ZombieMode\ZombiePurificationPointController.cs
@@ -1298,6 +1316,8 @@ echo(Integration\Items\DingdangDrawingConfig.cs
 echo(Integration\Items\DingdangDrawingUsage.cs
 echo(Integration\Items\WildHornConfig.cs
 echo(Integration\Items\WildHornUsage.cs
+echo(Integration\Items\NurseBellConfig.cs
+echo(Integration\Items\NurseBellUsage.cs
 echo(Integration\Items\BloodhuntTransponderConfig.cs
 echo(Integration\Items\FateEchoRelicConfig.cs
 echo(Integration\Items\ModeFItemConfigHelper.cs

@@ -20,7 +20,7 @@ Heavy attacks break the champion's bubbles and sand sharks. Those projectiles do
 
 ### Stats and acquisition
 
-- Quality 6, base damage 42, attack speed 1.45, light range 2.3.
+- Quality 6, base damage 42, attack speed 1.45, light range 2.3, 2 Gem slots.
 - Durability 100; repairable and reforgeable. Base value 78000.
 - Light attacks cost 4 stamina; heavies cost 4 / 7 / 11. Not enough stamina, no release.
 - Accept Chapter 6, enter the arena, and use the sign-up stone while no other mode is running.

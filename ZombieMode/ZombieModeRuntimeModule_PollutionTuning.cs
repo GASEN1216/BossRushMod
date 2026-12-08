@@ -282,6 +282,7 @@ namespace BossRush
             }
 
             speedMultiplier *= owner.GetZombieModeWaveSpeedMultiplierForRuntimeModule(owner.GetZombieModePacingWaveForRuntimeModule());
+            speedMultiplier *= 1f + GetZombieModeCorruptionEnemySpeedBonus();
             float pollutionHealthScale = 1f + runState.TotalPollution * ZombieModeTuning.PollutionHealthScalePerPoint;
             float pollutionDamageScale = 1f + runState.TotalPollution * ZombieModeTuning.PollutionDamageScalePerPoint;
             marker.HealthMultiplier = healthMultiplier * pollutionHealthScale;

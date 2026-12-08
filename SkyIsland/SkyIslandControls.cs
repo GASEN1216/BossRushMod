@@ -37,7 +37,10 @@ namespace BossRush
                 string reason;
                 if (!SkyIslandSession.CanEnter(host, out reason)) { report(reason, true); return; }
                 closeMenu();
-                SkyIslandSession.Enter(host, report);
+                RaidTierSelectionUI.ShowModal(
+                    SkyIslandSceneReferenceBridge.SceneId,
+                    L10n.T("天空岛", "Sky Islands"),
+                    () => SkyIslandSession.Enter(host, report));
             });
             Button(panel.transform, L10n.T("打开天空岛地图", "Open the Sky Islands map"), BossRushHudColors.Accent, delegate
             {

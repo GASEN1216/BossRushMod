@@ -30,6 +30,19 @@ using System.Collections.Generic;
 
 namespace BossRush
 {
+    /// <summary>图鉴 Boss 阵营分组。</summary>
+    internal enum CodexBossFaction
+    {
+        Unknown = 0,
+        Scav,
+        Usec,
+        Bear,
+        Lab,
+        Wolf,
+        Zombie,
+        Other
+    }
+
     /// <summary>Boss 身份快照；显示名按取用时的游戏语言解析。</summary>
     internal sealed class CodexBossInfo
     {
@@ -44,6 +57,9 @@ namespace BossRush
             get { return CodexBossCatalog.ResolveCurrentDisplayName(Key, _fallbackName); }
             set { _fallbackName = value; }
         }
+
+        /// <summary>所属阵营分组。</summary>
+        internal CodexBossFaction Faction;
 
         /// <summary>是否是本 Mod 的自定义 Boss。</summary>
         internal bool IsCustomBoss;
@@ -199,6 +215,7 @@ namespace BossRush
                 CodexBossInfo entry = new CodexBossInfo();
                 entry.Key = info.name;
                 entry.DisplayName = ResolveOfficialDisplayName(info);
+                entry.Faction = ResolveOfficialFaction(info.name, info.team);
                 entry.IsCustomBoss = false;
                 entry.IsZombieBoss = false;
                 entry.IsHistoricalOnly = false;
@@ -262,6 +279,7 @@ namespace BossRush
                 CodexBossInfo entry = new CodexBossInfo();
                 entry.Key = key;
                 entry.DisplayName = null;      // 取用时按当前语言解析官方 key
+                entry.Faction = ResolveOfficialFactionByKey(key);
                 entry.IsCustomBoss = false;
                 entry.IsZombieBoss = false;
                 // 不是历史条目：它是**当前**官方阵容的一员，只是这一局的池子里没有
@@ -286,6 +304,7 @@ namespace BossRush
                 CodexBossInfo entry = new CodexBossInfo();
                 entry.Key = key;
                 entry.DisplayName = ResolveCustomDisplayName(key);
+                entry.Faction = ResolveCustomFaction(key);
                 entry.IsCustomBoss = true;
                 entry.IsZombieBoss = false;
                 entry.IsHistoricalOnly = false;
@@ -309,6 +328,7 @@ namespace BossRush
                 CodexBossInfo entry = new CodexBossInfo();
                 entry.Key = key;
                 entry.DisplayName = ResolveZombieDisplayName(kind);
+                entry.Faction = CodexBossFaction.Zombie;
                 entry.IsCustomBoss = false;
                 entry.IsZombieBoss = true;
                 entry.IsHistoricalOnly = false;
@@ -341,9 +361,10 @@ namespace BossRush
                 entry.DisplayName = string.IsNullOrEmpty(stored.DisplayName)
                     ? stored.Key
                     : stored.DisplayName;
-                entry.IsCustomBoss = false;
+                entry.IsCustomBoss = IsCustomBossKey(stored.Key);
                 entry.IsZombieBoss = !string.IsNullOrEmpty(stored.Key)
                     && stored.Key.StartsWith(CodexTuning.ZombieBossKeyPrefix, StringComparison.Ordinal);
+                entry.Faction = ResolveHistoricalFaction(stored.Key, entry.IsZombieBoss, entry.IsCustomBoss);
                 entry.IsHistoricalOnly = true;
 
                 byKey[entry.Key] = entry;
@@ -389,6 +410,64 @@ namespace BossRush
             for (int i = 0; i < CustomBossKeys.Length; i++)
                 if (string.Equals(key, CustomBossKeys[i], StringComparison.Ordinal)) return true;
             return false;
+        }
+
+        internal static CodexBossFaction ResolveFactionFromTeam(Teams team)
+        {
+            switch (team)
+            {
+                case Teams.scav: return CodexBossFaction.Scav;
+                case Teams.usec: return CodexBossFaction.Usec;
+                case Teams.bear: return CodexBossFaction.Bear;
+                case Teams.lab:  return CodexBossFaction.Lab;
+                case Teams.wolf: return CodexBossFaction.Wolf;
+                default:         return CodexBossFaction.Other;
+            }
+        }
+
+        private static CodexBossFaction ResolveOfficialFaction(string key, int teamValue)
+        {
+            if (Enum.IsDefined(typeof(Teams), teamValue))
+            {
+                Teams team = (Teams)teamValue;
+                if (team != Teams.player)
+                {
+                    return ResolveFactionFromTeam(team);
+                }
+            }
+            return ResolveOfficialFactionByKey(key);
+        }
+
+        private static CodexBossFaction ResolveOfficialFactionByKey(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return CodexBossFaction.Other;
+            CharacterRandomPreset preset = CodexPortraitCache.FindPreset(key);
+            if (preset != null)
+            {
+                return ResolveFactionFromTeam(preset.team);
+            }
+            return CodexBossFaction.Other;
+        }
+
+        private static CodexBossFaction ResolveCustomFaction(string key)
+        {
+            if (string.Equals(key, DragonKingConfig.BossNameKey, StringComparison.Ordinal)
+                || string.Equals(key, DragonDescendantConfig.BOSS_NAME_KEY, StringComparison.Ordinal))
+            {
+                return CodexBossFaction.Wolf;
+            }
+            if (string.Equals(key, PhantomWitchConfig.BossNameKey, StringComparison.Ordinal))
+            {
+                return CodexBossFaction.Scav;
+            }
+            return CodexBossFaction.Other;
+        }
+
+        private static CodexBossFaction ResolveHistoricalFaction(string key, bool isZombie, bool isCustom)
+        {
+            if (isZombie) return CodexBossFaction.Zombie;
+            if (isCustom) return ResolveCustomFaction(key);
+            return ResolveOfficialFactionByKey(key);
         }
 
         internal static string ResolveCurrentDisplayName(string key, string fallback)

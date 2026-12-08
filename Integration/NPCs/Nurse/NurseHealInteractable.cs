@@ -183,9 +183,12 @@ namespace BossRush
         {
             try
             {
-                int cost = NurseHealingService.CalculateHealCost();
+                NurseHealingService.HealingStatus status;
+                int cost = NurseHealingService.CalculateHealCost(out status);
                 string healText = cost <= 0
-                    ? L10n.T("治疗（不需要）", "Heal (Not needed)")
+                    ? (status == NurseHealingService.HealingStatus.BloodDebt
+                        ? L10n.T("治疗（受血债限制）", "Heal (Blood Debt)")
+                        : L10n.T("治疗（不需要）", "Heal (Not needed)"))
                     : (ModBehaviour.Instance != null && ModBehaviour.Instance.IsZombieModeTemporaryRealNpc(this)
                         ? ModBehaviour.Instance.GetZombieModeNpcHealCurrencyLabel(this, cost)
                         : L10n.T("治疗（￥" + cost + "）", "Heal ($" + cost + ")"));
@@ -259,6 +262,7 @@ namespace BossRush
                 {
                     case NurseHealingService.HealingStatus.FullHealthNoDebuff:
                     case NurseHealingService.HealingStatus.InsufficientFunds:
+                    case NurseHealingService.HealingStatus.BloodDebt:
                         if (controller != null)
                         {
                             controller.ShowDialogueBubble(NurseHealingService.GetHealingDialogue(healingStatus));

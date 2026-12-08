@@ -51,6 +51,7 @@ namespace UnityEngine
         public void SetActive(bool value) { activeSelf = value; }
     }
     public sealed class Transform { public Vector3 position; }
+    public struct Color { }
     public struct Vector3
     {
         public float x, y, z;
@@ -63,6 +64,7 @@ namespace UnityEngine
     {
         public static int Max(int a, int b) { return Math.Max(a, b); }
         public static float Max(float a, float b) { return Math.Max(a, b); }
+        public static float Min(float a, float b) { return Math.Min(a, b); }
     }
     public static class Debug
     {
@@ -119,6 +121,9 @@ namespace BossRush
         public static event Action<Health, DamageInfo> OnHurt;
         public CharacterMainControl Owner;
         public bool IsDead;
+        public float CurrentHealth = 100f, MaxHealth = 100f;
+        public int SetHealthCalls;
+        public void SetHealth(float value) { CurrentHealth = value; SetHealthCalls++; }
         public CharacterMainControl TryGetCharacter() { return Owner; }
         public static void Reset() { OnDead = null; OnHurt = null; }
         // The tested host boundary matches official Health.Hurt: mark dead, invoke
@@ -142,13 +147,16 @@ namespace BossRush
         public bool IsBoss, DeathSettled, RemovedFromRuntime;
         public ZombieModeEnemyKind EnemyKind;
     }
+    public enum ZombieModeWaveObjectiveType { KillCount = 0 }
     public sealed class ZombieModeRunState
     {
-        public int RunId, SceneBuildIndex, CurrentWave, CurrentWaveKills, CurrentWaveKillTarget;
-        public int CurrentWaveBossesRemaining, LivingZombieCount, LivingNormalZombieCount;
+        public int RunId, SceneBuildIndex, CurrentWave, LastCompletedWave, CurrentWaveKills, CurrentWaveKillTarget;
+        public int CurrentWaveBossesRemaining, LivingZombieCount, LivingNormalZombieCount, TotalRunKills;
         public int PollutionFromNatural, NextSpawnPointIndex;
-        public bool IsCleaningUp, BeaconChanneling, ExtractionChanneling;
+        public bool ObjectiveTimedOut;
+        public bool IsCleaningUp, BeaconChanneling, ExtractionChanneling, ObjectiveActive, NextWaveRiftOverdrivePending;
         public bool ActiveSafeZoneActive, PortableSafeZoneActive, PlayerInsideSafeZone;
+        public ZombieModeWaveObjectiveType CurrentWaveObjective;
         public Vector3 ActiveSafeZoneCenter;
         public float ActiveSafeZoneRadius, PreparationTimer, PeriodicSpawnTimer;
         public float BeaconChannelStartTime, BeaconChannelDuration;
@@ -229,6 +237,12 @@ namespace BossRush
         public void StartZombieModeWaveForRuntimeModule(int runId) { Module.StartZombieModeWave(runId); }
     }
 
+    internal static class BossRushInkColors { internal static readonly Color Cinnabar = default(Color), Ember = default(Color), Gold = default(Color); }
+    internal static class ZombieModeCombatVfx
+    {
+        internal static void SpawnDeathShockwave(int runId, Vector3 pos, bool isBoss, Color tintColor) { }
+        internal static void ShowWaveCalligraphyBanner(bool bossWave, bool milestoneWave, string title, string subtitle) { }
+    }
     internal sealed partial class ZombieModeRuntimeModule
     {
         private readonly ModBehaviour owner;
@@ -301,6 +315,16 @@ namespace BossRush
         private bool TryGiveZombieModeWaveClearHealingItem() { owner.Stage("clear-healing"); return true; }
         private bool HasZombieModePendingPurificationStars() { return owner.PendingStars; }
         private void ForceCollectZombieModePendingPurificationStars(int id) { owner.Stage("collect-stars"); owner.PendingStars = false; }
+        private void FlushZombieModeAggregatedDropBubble(bool forceImmediate) { }
+        private void CheckZombieModeWaveMilestone(int runId) { }
+        private bool IsZombieModeObjectiveCompleted() { return false; }
+        internal static string GetZombieModeObjectiveTitle(ZombieModeWaveObjectiveType type) { return type.ToString(); }
+        private bool IsZombieModeMilestoneWave(int wave) { return false; }
+        private void GrantZombieModeFieldRequisitionCharges(int count, string reason) { }
+        private bool TickZombieModeWaveObjective(int runId, float deltaTime) { return false; }
+        private void InitializeZombieModeWaveObjective(int runId) { }
+        private void CleanupZombieModeWaveObjectiveState(bool destroyVisuals) { }
+        private void RollNextZombieModeWaveObjective(int completedWave) { }
         private void ShowZombieModeRewardSelection(int id, bool boss)
         { owner.Stage("reward-selection"); runState.CombatPhase = ZombieModeCombatPhase.RewardSelection; }
     }

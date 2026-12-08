@@ -256,10 +256,27 @@ internal static class Program
         Assert(ground == null && lootbox == null, "Unowned drops on the ground must still be destroyed");
     }
 
+    private static void TestObjectiveEliteIsEjectedNotCleared()
+    {
+        var state = State(4);
+        state.LivingZombieCount = 2;
+        state.LivingNormalZombieCount = 2;
+        var module = new ZombieModeRuntimeModule(state);
+        var elite = Enemy(module, state, "elite", Vector3.zero, cached: true);
+        var normal = Enemy(module, state, "normal-near-elite", new Vector3(1, 0, 0), cached: true);
+        module.MarkObjectiveEliteForTest(elite);
+        module.BindEnemyRecoveryUnregister(character => { });
+        module.ClearZombieModeEnemiesInsideActiveSafeZone(state.RunId, "deployment");
+        Assert(normal == null && state.LivingNormalZombieCount == 1, "Ordinary enemies inside the zone are still cleared");
+        Assert(elite != null && !elite.RemovedFromRuntime && module.IsZombieModeKnownEnemy(elite.GetComponent<CharacterMainControl>()),
+            "A hunt-objective elite must be pushed out like a boss, never cleared and counted as hunted");
+    }
+
     public static int Main()
     {
         TestBoundaryAndThreatRestoration();
         TestRemovalOrderAndRunIsolation();
+        TestObjectiveEliteIsEjectedNotCleared();
         TestSpatialQueriesAndAiCache();
         TestGravityRejectsInvalidPhysicsInputs();
         TestEventOwnership();

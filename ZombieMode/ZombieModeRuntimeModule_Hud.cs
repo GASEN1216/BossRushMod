@@ -9,6 +9,7 @@ namespace BossRush
         internal ZombieModeHudController Controller;
         internal string LastMainText;
         internal string LastSafeZoneText;
+        internal string LastSynergyText;
         internal string LastStageText;
         internal Color LastSafeZoneColor;
         internal bool HasLastSafeZoneColor;
@@ -125,6 +126,19 @@ namespace BossRush
                 owner.GetZombieModeHudStageText(runId)))
             {
                 controller.SetStageText(state.LastStageText);
+            }
+
+            if (controller.HasSynergyText)
+            {
+                string previousSynergy = state.LastSynergyText;
+                bool synergyChanged = SetZombieModeHudText(ref state.LastSynergyText,
+                    GetZombieModeHudSynergyText(runId));
+                if (synergyChanged)
+                {
+                    controller.SetSynergyText(state.LastSynergyText,
+                        !ReferenceEquals(previousSynergy, state.LastSynergyText));
+                }
+                controller.SetSynergyPanelVisible(!string.IsNullOrEmpty(state.LastSynergyText));
             }
         }
 
@@ -257,22 +271,34 @@ namespace BossRush
             }
 
             string wave = string.Format(L10n.T("BossRush_ZombieMode_Hud_Wave"), runState.CurrentWave);
+            string corruption = GetZombieModeHudCorruptionLineText();
             string pollution = string.Format(L10n.T("BossRush_ZombieMode_Hud_Pollution"), ZombieModeHudValue(runState.TotalPollution), GetZombieModePollutionTierText());
-            int purificationValue = shownPurification >= 0 ? shownPurification : runState.PurificationPoints;
-            // 数字等宽：滚动计数与跳变时整行不左右抖。
-            string purification = string.Format(L10n.T("BossRush_ZombieMode_Hud_PurificationPoints"), ZombieModeHudValueOpen + "<mspace=0.56em>" + purificationValue + "</mspace></color>");
+            int charge = Mathf.Max(0, runState.CorruptionSurgeCharge);
+            int threshold = Mathf.Max(1, runState.CorruptionSurgeThreshold);
+            // 等宽字形显示战地支援令与异变涌动充能（仍保留 shownPurification 参数以维持模块缓存契约）。
+            string purification = string.Format(
+                L10n.T("BossRush_ZombieMode_Hud_PurificationPoints"),
+                ZombieModeHudValueOpen + "<mspace=0.56em>" + runState.FieldRequisitionCharges + "</mspace></color>",
+                ZombieModeHudValueOpen + "<mspace=0.56em>" + charge + "</mspace></color>",
+                threshold);
             string pressure = GetZombieModeHudPressureText();
             string kills = string.Empty;
             if (runState.CombatPhase == ZombieModeCombatPhase.Combat && runState.CurrentWaveKillTarget > 0)
             {
                 kills = string.Format(L10n.T("BossRush_ZombieMode_Hud_KillProgress"), ZombieModeHudValue(runState.CurrentWaveKills), ZombieModeHudValue(runState.CurrentWaveKillTarget));
             }
+            else if (runState.CombatPhase == ZombieModeCombatPhase.Combat &&
+                     runState.ObjectiveActive &&
+                     runState.CurrentWaveObjective != ZombieModeWaveObjectiveType.KillCount)
+            {
+                kills = GetZombieModeObjectiveHudText();
+            }
             else if (runState.CurrentWaveBossesRemaining > 0)
             {
                 kills = GetZombieModeBossProgressText();
             }
 
-            string result = "<size=20><b>" + ZombieModeHudAccentOpen + L10n.T("BossRush_ZombieMode_EntryName") + "</color>  " + ZombieModeHudValueOpen + wave + "</color></b></size>\n" + pollution + "\n" + purification;
+            string result = "<size=20><b>" + ZombieModeHudAccentOpen + L10n.T("BossRush_ZombieMode_EntryName") + "</color>  " + ZombieModeHudValueOpen + wave + "</color></b></size>\n" + corruption + "\n" + purification + "\n" + pollution;
             if (!string.IsNullOrEmpty(pressure))
             {
                 result += "\n" + pressure;
@@ -293,9 +319,10 @@ namespace BossRush
             }
 
             int nextWave = Mathf.Max(1, runState.CurrentWave + 1);
+            string resultText;
             if (owner.IsZombieModeBossWaveForHud(nextWave))
             {
-                return string.Format(
+                resultText = string.Format(
                     L10n.T("BossRush_ZombieMode_Reward_NextBossPreview"),
                     nextWave,
                     owner.GetZombieModeWaveCycleIndexForHud(nextWave) + 1,
@@ -305,13 +332,30 @@ namespace BossRush
                     owner.GetZombieModeWavePressureTargetForHud(nextWave),
                     Mathf.RoundToInt(owner.GetZombieModeBossRewardScaleForHud(nextWave) * 100f));
             }
+            else
+            {
+                resultText = string.Format(
+                    L10n.T("BossRush_ZombieMode_Reward_NextWavePreview"),
+                    nextWave,
+                    owner.GetZombieModeWavePressureTargetForHud(nextWave),
+                    Mathf.RoundToInt(owner.GetZombieModeWaveSpeedMultiplierForHud(nextWave) * 100f),
+                    GetZombieModeTideStageText(nextWave, false));
+            }
 
-            return string.Format(
-                L10n.T("BossRush_ZombieMode_Reward_NextWavePreview"),
-                nextWave,
-                owner.GetZombieModeWavePressureTargetForHud(nextWave),
-                Mathf.RoundToInt(owner.GetZombieModeWaveSpeedMultiplierForHud(nextWave) * 100f),
-                GetZombieModeTideStageText(nextWave, false));
+            if (IsZombieModeMilestoneWave(nextWave))
+            {
+                resultText += "  |  " + string.Format(
+                    L10n.T("BossRush_ZombieMode_Milestone_NextPreview"),
+                    nextWave,
+                    GetZombieModeMilestoneTitle(nextWave));
+            }
+            else if (!owner.IsZombieModeBossWaveForHud(nextWave))
+            {
+                resultText += "  |  " + string.Format(
+                    L10n.T("BossRush_ZombieMode_Obj_NextPreview"),
+                    ZombieModeRuntimeModule.GetZombieModeObjectiveTitle(runState.NextWaveObjective));
+            }
+            return resultText;
         }
 
         private string GetZombieModeHudPressureText()

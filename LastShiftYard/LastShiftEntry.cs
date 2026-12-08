@@ -199,7 +199,15 @@ namespace BossRush
             yield return new WaitForSecondsRealtime(0.6f);
             punching = false;
             if (!CanBoard() || !yuXiang.IsPresent || player != CharacterMainControl.Main) yield break;
-            LastShiftSession.Enter(owner, Report);
+            RaidTierSelectionUI.ShowModal(
+                LastShiftRaidScene.SceneId,
+                L10n.T("末班编组站", "Last Shift Yard"),
+                () =>
+                {
+                    // 弹窗开着时局面可能变了（鱼香走开、换了主角）：确认出发时再核一次上车条件。
+                    if (!CanBoard() || !yuXiang.IsPresent || player != CharacterMainControl.Main) return;
+                    LastShiftSession.Enter(owner, Report);
+                });
         }
 
         private void Report(string message, bool error)

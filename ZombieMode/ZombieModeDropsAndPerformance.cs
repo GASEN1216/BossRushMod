@@ -12,10 +12,20 @@ namespace BossRush
     internal sealed partial class ZombieModeRuntimeModule
     {
         private static readonly string[] ZombieModeDropTagWeapon = { "Weapon" };
+        private static readonly string[] ZombieModeDropTagGun = { "Gun" };
+        private static readonly string[] ZombieModeDropTagMeleeWeapon = { "MeleeWeapon" };
         private static readonly string[] ZombieModeDropTagArmor = { "Armor" };
+        private static readonly string[] ZombieModeDropTagHelmet = { "Helmet" };
         private static readonly string[] ZombieModeDropTagAmmo = { "Ammo" };
         private static readonly string[] ZombieModeDropTagMedical = { "Medical" };
         private static readonly string[] ZombieModeDropTagFood = { "Food" };
+        private static readonly string[] ZombieModeDropTagDrink = { "Drink" };
+
+        private int pendingDropBubbleStars;
+        private int pendingDropBubbleAmmo;
+        private int pendingDropBubbleEliteBoxes;
+        private int pendingDropBubbleConvertedBoxes;
+        private float lastDropBubbleFlushTime;
 
 
 
@@ -237,19 +247,43 @@ namespace BossRush
                 return;
             }
 
-            float chance = GetZombieModeEnemyDropChance(marker);
-            if (UnityEngine.Random.value > chance)
+            if (marker.EnemyKind == ZombieModeEnemyKind.Elite)
             {
+                if (UnityEngine.Random.value <= 0.60f && TrySpawnZombieModeEliteLootbox(runId, position))
+                {
+                    RecordZombieModeAggregatedDrop(0, 0, 1, 0);
+                }
                 return;
             }
 
-            int minQuality = 1;
-            int maxQuality = Mathf.Clamp(2 + runState.PollutionTier, 3, 7);
-            string[] tags = GetZombieModeDropTags(marker);
-            int typeId = FindRandomItemTypeByTags(tags, minQuality, maxQuality);
+            bool isSpecial = marker.EnemyKind == ZombieModeEnemyKind.Special;
+            float starChance = GetZombieModeEnemyDropChance(marker);
+            if (UnityEngine.Random.value <= starChance)
+            {
+                int bonusPoints = isSpecial
+                    ? 12 + runState.PollutionTier * 4
+                    : 5 + runState.PollutionTier * 2;
+                SpawnZombieModeDeathStars(runId, position, bonusPoints, 1);
+                RecordZombieModeAggregatedDrop(bonusPoints, 0, 0, 0);
+            }
 
-            bool highValue = marker.EnemyKind == ZombieModeEnemyKind.Elite;
-            TryDropZombieModeItemNearPosition(runId, typeId, position, highValue, false);
+            // 枪械、工兵、爆破手开局都带枪；补弹只认主 / 副武器槽里枪的口径，空手时自然不给。
+            if (runState.StarterLoadout != ZombieModeStarterLoadout.Melee &&
+                runState.StarterLoadout != ZombieModeStarterLoadout.None)
+            {
+                float ammoChance = isSpecial ? 0.40f : 0.18f;
+                if (UnityEngine.Random.value <= ammoChance)
+                {
+                    int targetRounds = isSpecial
+                        ? ZombieModeTuning.SpecialZombieDropAmmoRounds
+                        : ZombieModeTuning.NormalZombieDropAmmoRounds;
+                    int granted = TryGrantZombieModeEnemyDropCaliberAmmo(targetRounds);
+                    if (granted > 0)
+                    {
+                        RecordZombieModeAggregatedDrop(0, granted, 0, 0);
+                    }
+                }
+            }
         }
 
         private float GetZombieModeEnemyDropChance(ZombieModeEnemyRuntimeMarker marker)
@@ -272,22 +306,180 @@ namespace BossRush
             return 0.12f;
         }
 
-        private string[] GetZombieModeDropTags(ZombieModeEnemyRuntimeMarker marker)
+        private bool TrySpawnZombieModeEliteLootbox(int runId, Vector3 position)
         {
-            if (marker != null && marker.EnemyKind == ZombieModeEnemyKind.Elite)
+            if (!IsZombieModeRunValid(runId))
             {
-                return UnityEngine.Random.value < 0.5f ? ZombieModeDropTagWeapon : ZombieModeDropTagArmor;
+                return false;
             }
 
-            if (marker != null && marker.EnemyKind == ZombieModeEnemyKind.Special)
+            try
             {
-                return UnityEngine.Random.value < 0.5f ? ZombieModeDropTagAmmo : ZombieModeDropTagMedical;
+                InteractableLootbox prefab = ModBehaviour.GetDifficultyRewardLootBoxTemplate();
+                if (prefab == null)
+                {
+                    return false;
+                }
+
+                InteractableLootbox lootbox = UnityEngine.Object.Instantiate(prefab, position + Vector3.up * 0.05f, Quaternion.identity);
+                if (lootbox == null || lootbox.gameObject == null)
+                {
+                    return false;
+                }
+
+                lootbox.gameObject.name = "ZombieMode_EliteLootbox";
+                TryCreateZombieModeLootboxLocalInventory(lootbox);
+                ClearZombieModeLootboxInventory(lootbox);
+                int qualityBoost = ZombieModeMetaService.GetEliteQualityBonus() + GetZombieModeCorruptionLootQualityBonus();
+                int minQuality = Mathf.Clamp(1 + qualityBoost, 1, 6);
+                int maxQuality = Mathf.Clamp(3 + runState.PollutionTier + qualityBoost, 4, 7);
+                RefillZombieModeEliteLootboxInventory(runId, lootbox, minQuality, maxQuality);
+                try { MultiSceneCore.MoveToActiveWithScene(lootbox.gameObject, SceneManager.GetActiveScene().buildIndex); } catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 精英匣 MoveToActiveWithScene 失败: " + e.Message); }
+                try { owner.ApplyLootBoxCoverSetting(lootbox, true); } catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 精英匣 ApplyLootBoxCoverSetting 失败: " + e.Message); }
+                try { BossRushLootboxUtility.DecorateLootbox(lootbox, owner, false, false); } catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 精英匣 DecorateLootbox 失败: " + e.Message); }
+                TryAdjustZombieModeBossLootboxCapacity(lootbox);
+
+                int starValue = CalculateZombieModeLootboxStarValue(lootbox, 20);
+                ZombieModeDropCandidate candidate = new ZombieModeDropCandidate();
+                candidate.GameObject = lootbox.gameObject;
+                candidate.WaveAtSpawn = runState.CurrentWave;
+                candidate.SpawnTime = GetZombieModeRuntimeNow();
+                candidate.HighValue = true;
+                candidate.BossDrop = false;
+                candidate.EliteLootbox = true;
+                candidate.EstimatedStarValue = starValue;
+                runState.EntityDropCleanupCandidates.Add(candidate);
+                RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Unknown, lootbox.gameObject, lootbox.gameObject, null);
+
+                EnforceZombieModeEliteLootboxCap(runId);
+                return true;
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 生成精英战利品匣失败: " + e.Message);
+                return false;
+            }
+        }
+
+        private static bool IsZombieModeLootboxCurrentlyOpen(InteractableLootbox lootbox)
+        {
+            if (lootbox == null)
+            {
+                return false;
             }
 
-            float roll = UnityEngine.Random.value;
-            if (roll < 0.40f) return ZombieModeDropTagAmmo;
-            if (roll < 0.75f) return ZombieModeDropTagMedical;
-            return ZombieModeDropTagFood;
+            try
+            {
+                if (lootbox.Interacting)
+                {
+                    return true;
+                }
+
+                Duckov.UI.LootView view = Duckov.UI.LootView.Instance;
+                if (view != null && view.open && lootbox.Inventory != null && view.TargetInventory == lootbox.Inventory)
+                {
+                    return true;
+                }
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 查询 LootView 状态异常: " + e.Message);
+            }
+
+            return false;
+        }
+
+        private static void CloseZombieModeLootboxIfOpen(InteractableLootbox lootbox)
+        {
+            if (lootbox == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (lootbox.Interacting)
+                {
+                    lootbox.StopInteract();
+                }
+
+                Duckov.UI.LootView view = Duckov.UI.LootView.Instance;
+                if (view != null && view.open && lootbox.Inventory != null && view.TargetInventory == lootbox.Inventory)
+                {
+                    view.Close();
+                }
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 安全关闭精英匣失败: " + e.Message);
+            }
+        }
+
+        private void EnforceZombieModeEliteLootboxCap(int runId)
+        {
+            int activeCount = 0;
+            for (int i = 0; i < runState.EntityDropCleanupCandidates.Count; i++)
+            {
+                ZombieModeDropCandidate candidate = runState.EntityDropCleanupCandidates[i];
+                if (candidate != null && candidate.EliteLootbox && candidate.GameObject != null)
+                {
+                    activeCount++;
+                }
+            }
+
+            while (activeCount > ZombieModeTuning.MaxActiveEliteLootboxes)
+            {
+                int removeIndex = -1;
+                for (int i = 0; i < runState.EntityDropCleanupCandidates.Count; i++)
+                {
+                    ZombieModeDropCandidate candidate = runState.EntityDropCleanupCandidates[i];
+                    if (candidate == null || !candidate.EliteLootbox || candidate.GameObject == null)
+                    {
+                        continue;
+                    }
+
+                    InteractableLootbox box = candidate.GameObject.GetComponent<InteractableLootbox>();
+                    if (IsZombieModeLootboxCurrentlyOpen(box))
+                    {
+                        continue;
+                    }
+
+                    removeIndex = i;
+                    break;
+                }
+
+                if (removeIndex < 0)
+                {
+                    break;
+                }
+
+                ZombieModeDropCandidate oldest = runState.EntityDropCleanupCandidates[removeIndex];
+                runState.EntityDropCleanupCandidates.RemoveAt(removeIndex);
+                ConvertZombieModeEliteLootboxToStars(runId, oldest, true);
+                activeCount--;
+            }
+        }
+
+        private void ConvertZombieModeEliteLootboxToStars(int runId, ZombieModeDropCandidate candidate, bool destroyBox)
+        {
+            if (candidate == null || candidate.GameObject == null)
+            {
+                return;
+            }
+
+            InteractableLootbox box = candidate.GameObject.GetComponent<InteractableLootbox>();
+            int stars = CalculateZombieModeLootboxStarValue(box, candidate.EstimatedStarValue > 0 ? candidate.EstimatedStarValue : 0);
+            if (stars > 0 && IsZombieModeRunValid(runId))
+            {
+                SpawnZombieModeDeathStars(runId, candidate.GameObject.transform.position, stars, 1);
+                RecordZombieModeAggregatedDrop(stars, 0, 0, 1);
+            }
+
+            if (destroyBox)
+            {
+                RemoveZombieModeRunOnlyObjectRecord(candidate.GameObject);
+                try { UnityEngine.Object.Destroy(candidate.GameObject); } catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 精英匣超限折星销毁失败: " + e.Message); }
+            }
         }
 
         internal void TrySpawnZombieModeBossDrop(int runId, ZombieModeEnemyRuntimeMarker marker, Vector3 position)
@@ -304,10 +496,12 @@ namespace BossRush
             int maxItems = Mathf.Min(
                 ZombieModeTuning.BossLootboxMaxItemsMaximum,
                 ZombieModeTuning.BossLootboxMaxItemsBase + cycle * ZombieModeTuning.BossLootboxItemsPerCycle);
+            int corruptionQuality = GetZombieModeCorruptionLootQualityBonus();
             int minQuality = Mathf.Min(
                 ZombieModeTuning.BossLootboxMinQualityMaximum,
-                ZombieModeTuning.BossLootboxMinQualityBase + cycle / ZombieModeTuning.BossLootboxMinQualityCycleStep);
-            int maxQuality = Mathf.Clamp(5 + runState.PollutionTier + cycle, minQuality, 8);
+                ZombieModeTuning.BossLootboxMinQualityBase + cycle / ZombieModeTuning.BossLootboxMinQualityCycleStep + corruptionQuality);
+            int baseMaxQuality = Mathf.Clamp(5 + runState.PollutionTier + cycle, minQuality, 8);
+            int maxQuality = Mathf.Clamp(baseMaxQuality + corruptionQuality, minQuality, 8);
             GameObject drop = TrySpawnZombieModeBossLootbox(
                 runId,
                 marker.BossKind,
@@ -390,186 +584,6 @@ namespace BossRush
             }
         }
 
-        private GameObject TryDropZombieModeItemNearPosition(int runId, int typeId, Vector3 position, bool highValue, bool bossDrop)
-        {
-            if (!IsZombieModeRunValid(runId) || typeId <= 0)
-            {
-                return null;
-            }
-
-            try
-            {
-                Item item = ItemAssetsCollection.InstantiateSync(typeId);
-                if (item == null || item.gameObject == null)
-                {
-                    return null;
-                }
-
-                GameObject itemObject = item.gameObject;
-                string itemName = L10n.T("未知物品", "Unknown item");
-                int itemQuality = 1;
-                float itemWeight = 0f;
-                bool itemWeightAvailable = false;
-                try
-                {
-                    if (!string.IsNullOrEmpty(item.DisplayName)) itemName = item.DisplayName;
-                    itemQuality = Mathf.Clamp(item.Quality, 1, 8);
-                    itemWeight = item.TotalWeight;
-                    itemWeightAvailable = true;
-                }
-                catch (Exception e)
-                {
-                    // 名称/品质已有安全默认值；重量不可用时保留旧入包路径。
-                    ModBehaviour.DevLog("[ZombieMode] 掉落属性快照失败，跳过负重预检: " + e.Message);
-                }
-
-                CharacterMainControl player = CharacterMainControl.Main;
-                if (player != null)
-                {
-                    if (player.CharacterItem != null && player.CharacterItem.Inventory != null)
-                    {
-                        bool projectedOverweight = false;
-                        try
-                        {
-                            float maxWeight = player.MaxWeight;
-                            if (itemWeightAvailable && maxWeight > 0f)
-                            {
-                                float projectedWeight = player.CharacterItem.TotalWeight;
-                                if (player.carryAction != null && player.carryAction.Running)
-                                {
-                                    projectedWeight += player.carryAction.GetWeight();
-                                }
-                                projectedWeight += itemWeight;
-                                projectedOverweight = projectedWeight > maxWeight;
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            // 官方重量字段读取失败时保留旧入包路径，避免误吞掉落。
-                            ModBehaviour.DevLog("[ZombieMode] 掉落负重预检失败，保留入包路径: " + e.Message);
-                        }
-
-                        if (projectedOverweight)
-                        {
-                            DropZombieModeItemAtPlayerFeet(
-                                runId,
-                                item,
-                                player,
-                                highValue,
-                                bossDrop,
-                                itemName,
-                                itemQuality);
-                            return itemObject;
-                        }
-
-                        bool added = player.CharacterItem.Inventory.AddAndMerge(item, 0);
-                        if (added)
-                        {
-                            TryShowZombieModeInventoryPickupPopText(player, itemName, itemQuality);
-                            return itemObject;
-                        }
-                    }
-
-                    DropZombieModeItemAtPlayerFeet(
-                        runId,
-                        item,
-                        player,
-                        highValue,
-                        bossDrop,
-                        itemName,
-                        itemQuality);
-                    return itemObject;
-                }
-
-                Vector3 dropPosition = position + Vector3.up * 0.35f;
-                Vector3 dropDirection = UnityEngine.Random.insideUnitSphere.normalized;
-                item.Drop(dropPosition, true, dropDirection, bossDrop ? 30f : 18f);
-                GameObject fallbackObject = item.gameObject;
-                RegisterZombieModeDropCandidate(runId, fallbackObject, highValue, bossDrop);
-                return fallbackObject;
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        private void DropZombieModeItemAtPlayerFeet(
-            int runId,
-            Item item,
-            CharacterMainControl player,
-            bool highValue,
-            bool bossDrop,
-            string itemName,
-            int itemQuality)
-        {
-            if (item == null)
-            {
-                return;
-            }
-
-            try
-            {
-                if (player != null)
-                {
-                    item.Drop(player, true);
-                }
-                else
-                {
-                    item.Drop(item.transform.position, true, UnityEngine.Random.insideUnitSphere.normalized, bossDrop ? 30f : 18f);
-                }
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[ZombieMode] 负重掉落落脚边失败: " + e.Message);
-            }
-
-            GameObject obj = item.gameObject;
-            RegisterZombieModeDropCandidate(runId, obj, highValue, bossDrop);
-            TryShowZombieModeSpottedPickupPopText(player, itemName, itemQuality);
-        }
-
-        private void TryShowZombieModeInventoryPickupPopText(CharacterMainControl player, string itemName, int itemQuality)
-        {
-            if (player == null || string.IsNullOrEmpty(itemName))
-            {
-                return;
-            }
-
-            string color = GetZombieModeDropQualityColorHex(itemQuality);
-            string message = L10n.T(
-                "搜到了<color=" + color + ">" + itemName + "</color>",
-                "Found <color=" + color + ">" + itemName + "</color>");
-
-            try
-            {
-                player.PopText(message, -1f);
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[ZombieMode] 玩家拾取气泡显示失败: " + e.Message);
-            }
-        }
-
-        // 拾取气泡的品质色（审美审查 UC-24）：走 BossRushHudColors 的稀有度 token，色相顺序对齐官方品质（白 / 绿 / 蓝 / 紫 / 橙 / 红 / 金），
-        // 不再自带第三套色表（旧表 2 级浅蓝、5 级粉，和背包里的官方品质色、奖励卡的稀有度色三处对不上）。启动时转一次 hex，不在热路径拼。
-        private static readonly string[] ZombieModeDropQualityHex =
-        {
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityCommon),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityUncommon),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityRare),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityEpic),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.RarityLegendary),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText),
-            "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText)
-        };
-
-        private string GetZombieModeDropQualityColorHex(int quality)
-        {
-            return ZombieModeDropQualityHex[Mathf.Clamp(quality, 1, 8) - 1];
-        }
-
         private void RegisterZombieModeDropCandidate(int runId, GameObject gameObject, bool highValue, bool bossDrop)
         {
             if (!IsZombieModeRunValid(runId) || gameObject == null)
@@ -587,6 +601,83 @@ namespace BossRush
             RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Unknown, gameObject, gameObject, null);
         }
 
+        internal void ResetZombieModeAggregatedDropBubble()
+        {
+            pendingDropBubbleStars = 0;
+            pendingDropBubbleAmmo = 0;
+            pendingDropBubbleEliteBoxes = 0;
+            pendingDropBubbleConvertedBoxes = 0;
+            lastDropBubbleFlushTime = 0f;
+        }
+
+        private void RecordZombieModeAggregatedDrop(int stars, int ammo, int eliteBoxes, int convertedBoxes)
+        {
+            pendingDropBubbleStars += Mathf.Max(0, stars);
+            pendingDropBubbleAmmo += Mathf.Max(0, ammo);
+            pendingDropBubbleEliteBoxes += Mathf.Max(0, eliteBoxes);
+            pendingDropBubbleConvertedBoxes += Mathf.Max(0, convertedBoxes);
+        }
+
+        internal void FlushZombieModeAggregatedDropBubble(bool forceImmediate)
+        {
+            if (pendingDropBubbleStars <= 0 && pendingDropBubbleAmmo <= 0
+                && pendingDropBubbleEliteBoxes <= 0 && pendingDropBubbleConvertedBoxes <= 0)
+            {
+                return;
+            }
+
+            float now = GetZombieModeRuntimeNow();
+            if (!forceImmediate && now - lastDropBubbleFlushTime < ZombieModeTuning.AggregatedDropBubbleIntervalSeconds)
+            {
+                return;
+            }
+
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null)
+            {
+                return;
+            }
+
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            if (pendingDropBubbleStars > 0)
+            {
+                sb.Append(string.Format(L10n.T("BossRush_ZombieMode_DropBubble_Stars"), pendingDropBubbleStars));
+            }
+            if (pendingDropBubbleAmmo > 0)
+            {
+                if (sb.Length > 0) sb.Append(" · ");
+                sb.Append(string.Format(L10n.T("BossRush_ZombieMode_DropBubble_Ammo"), pendingDropBubbleAmmo));
+            }
+            if (pendingDropBubbleEliteBoxes > 0)
+            {
+                if (sb.Length > 0) sb.Append(" · ");
+                sb.Append(string.Format(L10n.T("BossRush_ZombieMode_DropBubble_EliteBox"), pendingDropBubbleEliteBoxes));
+            }
+            if (pendingDropBubbleConvertedBoxes > 0)
+            {
+                if (sb.Length > 0) sb.Append(" · ");
+                sb.Append(string.Format(L10n.T("BossRush_ZombieMode_DropBubble_EliteBoxConverted"), pendingDropBubbleConvertedBoxes));
+            }
+
+            pendingDropBubbleStars = 0;
+            pendingDropBubbleAmmo = 0;
+            pendingDropBubbleEliteBoxes = 0;
+            pendingDropBubbleConvertedBoxes = 0;
+            lastDropBubbleFlushTime = now;
+
+            if (sb.Length > 0)
+            {
+                try
+                {
+                    player.PopText(sb.ToString(), -1f);
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog("[ZombieMode] 合并掉落气泡显示失败: " + e.Message);
+                }
+            }
+        }
+
         internal void TickZombieModeDropsAndPerformance(float deltaTime)
         {
             if (!ZombieModePhaseGuards.IsRunActive(runState.LifecyclePhase) || runState.RunId <= 0)
@@ -595,30 +686,7 @@ namespace BossRush
             }
 
             CleanupZombieModeExpiredDropCandidates();
-        }
-
-        private void TryShowZombieModeSpottedPickupPopText(
-            CharacterMainControl player,
-            string itemName,
-            int itemQuality)
-        {
-            if (player == null || string.IsNullOrEmpty(itemName))
-            {
-                return;
-            }
-
-            string color = GetZombieModeDropQualityColorHex(itemQuality);
-            string message = L10n.T(
-                "看到了<color=" + color + ">" + itemName + "</color>",
-                "Spotted <color=" + color + ">" + itemName + "</color>");
-            try
-            {
-                player.PopText(message, -1f);
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[ZombieMode] 玩家落地掉落气泡显示失败: " + e.Message);
-            }
+            FlushZombieModeAggregatedDropBubble(false);
         }
 
         /// <summary>候选掉落物的拾取检查上次执行时间。见 DropPickupScanIntervalSeconds。</summary>
@@ -730,6 +798,21 @@ namespace BossRush
 
                 if (forceWaveCleanup)
                 {
+                    // 任何箱子（精英匣、空投箱）销毁前都先关掉正打开的 LootView，避免界面指向已销毁的箱子。
+                    InteractableLootbox box = candidate.GameObject.GetComponent<InteractableLootbox>();
+                    if (box != null)
+                    {
+                        CloseZombieModeLootboxIfOpen(box);
+                    }
+                    if (candidate.EliteLootbox)
+                    {
+                        int remainingStars = CalculateZombieModeLootboxStarValue(box, 0);
+                        if (remainingStars > 0 && IsZombieModeRunValid(runState.RunId))
+                        {
+                            SpawnZombieModeDeathStars(runState.RunId, candidate.GameObject.transform.position, remainingStars, 1);
+                            RecordZombieModeAggregatedDrop(remainingStars, 0, 0, 1);
+                        }
+                    }
                     RemoveZombieModeRunOnlyObjectRecord(candidate.GameObject);
                     try { UnityEngine.Object.Destroy(candidate.GameObject); } catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 下一波启动清理掉落失败: " + e.Message); }
                     runState.EntityDropCleanupCandidates.RemoveAt(i);

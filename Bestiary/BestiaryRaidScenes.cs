@@ -16,12 +16,10 @@ namespace BossRush
         {
             BestiaryMember hunter;
             int pick = ecology.SceneCast(context, now, out hunter);
-            if (pick < 0) return false;
-            Vector3 at = player.transform.position, position;
-            int need = hunter == null ? 2 : 1;
-            while (aliveCap - census.Alive < need && RecallOneForCeiling(at, playerScene)) { }
+            if (pick < 0 || basesByFamily[pick].Count == 0) return false;
             lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);
-            if (lastBlock != BestiarySpawnBlock.None) return false;
+            if (lastBlock == BestiarySpawnBlock.Frozen || lastBlock == BestiarySpawnBlock.InFlight) return false;
+            Vector3 at = player.transform.position, position;
             int scene = playerScene;
             BestiaryPointSource source = BestiaryPointSource.None;
             attempts++;
@@ -31,10 +29,18 @@ namespace BossRush
                 lastBlock = BestiarySpawnBlock.NoPoint;
                 return false;
             }
+            // 刷点确认后再腾位。正在等猎物的猎手也是满血的屏外成员，要显式保留。
+            int need = hunter == null ? 2 : 1;
+            while (aliveCap - census.Alive < need && RecallOneForCeiling(at, playerScene, hunter)) { }
+            lastBlock = BestiaryRules.CanSpawnFollower(aliveCap, census, frozen);
+            if (lastBlock != BestiarySpawnBlock.None) return false;
+
             lastSpawnAt = now;
             pendingSource = source;
-            ecology.SceneCastMade();
-            Spawn(pick, PickSource(pick), position, scene, Facing(at, position), null, 0);
+            Spawn(pick, PickSource(pick), position, scene, Facing(at, position), null, 0,
+                completed: kept => { if (kept) ecology.SceneCastMade(); },
+                stillRequested: hunter == null ? (System.Func<bool>)null
+                    : () => hunter != null && hunter.Alive && hunter.Ecology == ecology);
             return true;
         }
     }

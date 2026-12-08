@@ -294,6 +294,7 @@ namespace BossRush
             BestiaryMapBoss.ResetStaticCaches();
             BestiaryMapBossLoot.ResetStaticCaches();
             StormSurgeMapBuff.ResetStaticCaches();
+            BestiaryLairAct.ResetStaticCaches();
 #if BOSSRUSH_DEV
             BestiaryMapChampion.DevForceCampaignBeaten = null;
             BestiaryFishingRuntime.DevRedMoonRoll = -1.0;

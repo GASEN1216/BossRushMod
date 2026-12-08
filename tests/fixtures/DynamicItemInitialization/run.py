@@ -22,7 +22,7 @@ ITEM_CONFIGS = (
     "AwenLootSweepTokenConfig", "BarbedWirePackConfig", "BloodhuntTransponderConfig",
     "BrickStoneConfig", "CalmingDropsConfig", "DiamondConfig", "DiamondRingConfig",
     "DingdangDrawingConfig", "EmergencyRepairSprayConfig", "FateEchoRelicConfig",
-    "FoldableCoverPackConfig", "PeaceCharmConfig", "PortableSafeZoneDeviceConfig",
+    "FoldableCoverPackConfig", "NurseBellConfig", "PeaceCharmConfig", "PortableSafeZoneDeviceConfig",
     "ReinforcedRoadblockPackConfig", "WildHornConfig", "ZombieTideBeaconConfig",
     "ZombieTideInvitationConfig",
 )

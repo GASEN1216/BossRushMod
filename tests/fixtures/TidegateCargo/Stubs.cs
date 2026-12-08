@@ -175,4 +175,5 @@ namespace BossRush
             LastCap = qualityCap;
         }
     }
+    internal static class RaidTierLootRuntime { internal static void NotifyModBoxFirstOpened(InteractableLootbox box, int qualityCap) { } }
 }

@@ -1,4 +1,4 @@
-"""ZombieModeEnemyDropPickupBubbleGuard: inventory pickup should show a quality-colored player bubble."""
+"""ZombieModeEnemyDropPickupBubbleGuard: zombie drops merge into aggregated player pop text."""
 
 from pathlib import Path
 import sys
@@ -16,18 +16,21 @@ def main() -> int:
     text = DROPS.read_text(encoding="utf-8")
 
     required_tokens = [
-        "TryShowZombieModeInventoryPickupPopText(player, itemName, itemQuality);",
-        "player.PopText(message, -1f);",
-        "搜到了<color=",
-        "Found <color=",
-        "TryShowZombieModeSpottedPickupPopText(player, itemName, itemQuality);",
-        "看到了<color=",
-        "Spotted <color=",
-        "GetZombieModeDropQualityColorHex",
+        "FlushZombieModeAggregatedDropBubble",
+        "RecordZombieModeAggregatedDrop",
+        "BossRush_ZombieMode_DropBubble_Stars",
+        "BossRush_ZombieMode_DropBubble_Ammo",
+        "BossRush_ZombieMode_DropBubble_EliteBox",
+        "BossRush_ZombieMode_DropBubble_EliteBoxConverted",
+        "player.PopText(",
     ]
     for token in required_tokens:
         if token not in text:
-            return fail("missing pickup-bubble contract token -> " + token)
+            return fail("missing aggregated drop-bubble contract token -> " + token)
+
+    for forbidden in ("搜到了<color=", "看到了<color="):
+        if forbidden in text:
+            return fail("legacy per-item drop bubble still present -> " + forbidden)
 
     print("ZombieModeEnemyDropPickupBubbleGuard: PASS")
     return 0

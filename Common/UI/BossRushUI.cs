@@ -81,6 +81,8 @@ namespace BossRush
         internal const int ZombieModalInput = 30100;
         /// <summary>ZombieMode 临时 NPC 服务面板，压住奖励面板。</summary>
         internal const int ZombieService = 30500;
+        /// <summary>ZombieMode 终端之上的一键回收二次确认弹窗。</summary>
+        internal const int ZombieConfirm = 31000;
         /// <summary>婚礼过场视频，全 Mod 最高。</summary>
         internal const int WeddingCutscene = 32000;
     }

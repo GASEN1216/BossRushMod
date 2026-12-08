@@ -70,6 +70,7 @@ internal static class Program
             world.Runtime.TickZombieModeWaveController(5f);
             world.Runtime.StartZombieModeWave(world.State.RunId);
             Check(world.Host.Count("reward-selection") == 1 && world.State.CurrentWave == wave, "reward phase cannot resettle or start wave");
+            Check(world.State.LastCompletedWave == wave, "successful settlement records the wave for medal payout");
         }
 
         World incomplete = New();
@@ -93,6 +94,7 @@ internal static class Program
             world.Runtime.TickZombieModeWaveController(1f);
             Check(world.State.CombatPhase == ZombieModeCombatPhase.Combat && world.State.CurrentWave == 24, "preparation timeout starts next wave");
             Check(world.State.CurrentWaveKills == 0 && world.State.CurrentWaveKillTarget == 10, "start initializes ordinary wave goal");
+            Check(world.State.LastCompletedWave < world.State.CurrentWave, "starting a wave cannot count it as completed for medals");
             world.Runtime.StartZombieModeWave(world.State.RunId);
             Check(world.State.CurrentWave == 24 && world.Host.Count("cleanup-preparation") == 1, "start wave is idempotent after combat transition");
         }
@@ -433,8 +435,40 @@ internal static class Program
               && vanishedHunter.State.CombatPhase == ZombieModeCombatPhase.Combat, "vanished hunter: frenzy cleared, other boss keeps combat");
     }
 
+    private static void ObjectiveTimeoutIsNeverLethal()
+    {
+        // 2026-12-08: the timeout penalty takes 12% of max health (at least 5) but always leaves 1 HP,
+        // and it never goes through Hurt, so elemental weakness or crit patches cannot amplify it into a kill.
+        foreach (float start in new[] { 100f, 30f, 5f, 3f, 2.5f })
+        {
+            World world = New();
+            Health health = CharacterMainControl.Main.Health;
+            health.CurrentHealth = start;
+            int pollution = world.State.PollutionFromNatural;
+            world.Runtime.ApplyObjectiveTimeoutForTest();
+            float expected = Math.Max(1f, start - Math.Min(start - 1f, Math.Max(5f, 12f)));
+            Check(health.CurrentHealth >= 1f && !health.IsDead, "objective timeout killed the player from " + start + " HP");
+            Check(Math.Abs(health.CurrentHealth - expected) < 0.001f, "objective timeout took the wrong amount from " + start + " HP");
+            Check(world.State.ObjectiveTimedOut && world.State.PollutionFromNatural == pollution + 1, "objective timeout must flag the wave and add one pollution");
+        }
+
+        World low = New();
+        Health lowHealth = CharacterMainControl.Main.Health;
+        lowHealth.CurrentHealth = 2f;
+        low.Runtime.ApplyObjectiveTimeoutForTest();
+        Check(lowHealth.CurrentHealth == 2f && lowHealth.SetHealthCalls == 0, "objective timeout must leave a player at 2 HP alone");
+
+        World dead = New();
+        Health deadHealth = CharacterMainControl.Main.Health;
+        deadHealth.IsDead = true;
+        deadHealth.CurrentHealth = 50f;
+        dead.Runtime.ApplyObjectiveTimeoutForTest();
+        Check(deadHealth.SetHealthCalls == 0, "objective timeout must not touch a dead player's health");
+    }
+
     private static void Main()
     {
+        ObjectiveTimeoutIsNeverLethal();
         SilentBossDeathSweep();
         FullProgressTick();
         PreparationAndPhaseGates();

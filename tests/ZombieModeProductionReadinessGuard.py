@@ -134,13 +134,13 @@ def main() -> int:
         if token not in boss:
             return fail("ZombieModeProductionReadinessGuard: Hunter frenzy missing token -> " + token)
 
-    drop_method = extract_method(drops, "TryDropZombieModeItemNearPosition")
-    if not drop_method:
-        return fail("ZombieModeProductionReadinessGuard: TryDropZombieModeItemNearPosition not found")
-    if ".Drop(" not in drop_method:
-        return fail("ZombieModeProductionReadinessGuard: Zombie item drop does not use Item.Drop")
-    if "item.Detach()" in drop_method or "obj.SetActive(true)" in drop_method:
-        return fail("ZombieModeProductionReadinessGuard: Zombie item drop still uses manual Detach/SetActive path")
+    elite_box_method = extract_method(drops, "TrySpawnZombieModeEliteLootbox")
+    if not elite_box_method:
+        return fail("ZombieModeProductionReadinessGuard: TrySpawnZombieModeEliteLootbox not found")
+    if "InteractableLootbox" not in elite_box_method or "MoveToActiveWithScene" not in elite_box_method:
+        return fail("ZombieModeProductionReadinessGuard: elite lootbox must instantiate InteractableLootbox and move to active scene")
+    if "item.Detach()" in elite_box_method or "obj.SetActive(true)" in elite_box_method:
+        return fail("ZombieModeProductionReadinessGuard: elite lootbox still uses manual Detach/SetActive path")
 
     if "AttributeModifierCleanupRegistered" not in models:
         return fail("ZombieModeProductionReadinessGuard: run state lacks AttributeModifierCleanupRegistered")

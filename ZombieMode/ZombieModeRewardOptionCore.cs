@@ -50,6 +50,7 @@ namespace BossRush
                     break;
                 case ZombieModeRewardType.ProjectileArmorBreak:
                     options.ProjectileArmorBreakStacks = Mathf.Min(3, options.ProjectileArmorBreakStacks + 1);
+                    RebuildZombieModeMeleeWeaponModifiers();
                     break;
                 case ZombieModeRewardType.ProjectileTrident:
                     options.ProjectileTridentStacks = Mathf.Min(1, options.ProjectileTridentStacks + 1);
@@ -139,6 +140,39 @@ namespace BossRush
                 case ZombieModeRewardType.BattlefieldAmmoRain:
                     options.BattlefieldAmmoRainStacks = Mathf.Min(2, options.BattlefieldAmmoRainStacks + 1);
                     StartZombieModeAmmoRainIfNeeded(runState.RunId);
+                    break;
+                case ZombieModeRewardType.MeleeSweepRange:
+                    options.MeleeSweepRangeStacks = Mathf.Min(3, options.MeleeSweepRangeStacks + 1);
+                    RebuildZombieModeMeleeWeaponModifiers();
+                    break;
+                case ZombieModeRewardType.MeleeFlurry:
+                    options.MeleeFlurryStacks = Mathf.Min(3, options.MeleeFlurryStacks + 1);
+                    break;
+                case ZombieModeRewardType.MeleeDashSlash:
+                    options.MeleeDashSlashStacks = Mathf.Min(2, options.MeleeDashSlashStacks + 1);
+                    break;
+                case ZombieModeRewardType.MeleeCritMastery:
+                    options.MeleeCritMasteryStacks = Mathf.Min(3, options.MeleeCritMasteryStacks + 1);
+                    RebuildZombieModeOptionPersistentModifiers();
+                    break;
+                case ZombieModeRewardType.EngineerAutoTurret:
+                    options.EngineerAutoTurretStacks = Mathf.Min(3, options.EngineerAutoTurretStacks + 1);
+                    DeployZombieModeEngineerTurretNearPlayer(runState.RunId);
+                    break;
+                case ZombieModeRewardType.EngineerTurretOverclock:
+                    options.EngineerTurretOverclockStacks = Mathf.Min(3, options.EngineerTurretOverclockStacks + 1);
+                    break;
+                case ZombieModeRewardType.EngineerFortressRepair:
+                    options.EngineerFortressRepairStacks = Mathf.Min(2, options.EngineerFortressRepairStacks + 1);
+                    break;
+                case ZombieModeRewardType.DemoMartyrBlast:
+                    options.DemoMartyrBlastStacks = Mathf.Min(3, options.DemoMartyrBlastStacks + 1);
+                    break;
+                case ZombieModeRewardType.DemoChainDetonation:
+                    options.DemoChainDetonationStacks = Mathf.Min(2, options.DemoChainDetonationStacks + 1);
+                    break;
+                case ZombieModeRewardType.DemoBlastRadius:
+                    options.DemoBlastRadiusStacks = Mathf.Min(3, options.DemoBlastRadiusStacks + 1);
                     break;
                 default:
                     return false;
@@ -421,6 +455,7 @@ namespace BossRush
             ZombieModeOptionRuntimeState options = runState.OptionRuntime;
             RemoveZombieModePhase2ContractRuntimeEffects();
             RestoreZombieModeProjectileSpreadState();
+            RestoreZombieModeMeleeWeaponModifiers();
             UnregisterZombieModeOptionPlayerHealthListener();
             if (zombieModeSpreadSubscribedPlayer != null)
             {

@@ -133,6 +133,10 @@ PERSISTENT = (
     ("WavesArena/ArenaExpeditionHud.cs", None, "private void Update()",
      "canvas.enabled = visible;", ("unity", r"class ArenaExpeditionHud\s*:\s*MonoBehaviour"),
      "出征令战帖角标"),
+    # 2026-12-07 每图险境档位（E）：左上角标（HudOverlay）与天象色调（ScreenAmbience）在 Update 里同受官方隐藏/暂停双门控制
+    ("RaidTiers/RaidTierHud.cs", None, "private void Update()",
+     "canvas.enabled = visible;", ("unity", r"class RaidTierHud\s*:\s*MonoBehaviour"),
+     "每图险境档位左上角标与色调层"),
     # 2026-11-30 百兽志验收引导（Dev 专用）：画布由 DevStepOverlay 建，显隐在引导自己的 Update 里
     ("DebugAndTools/BestiaryTestGuide.cs", None, "private void Update()",
      "canvas.enabled = visible;", ("unity", r"class BestiaryTestGuide\s*:\s*MonoBehaviour"),
@@ -228,6 +232,7 @@ MODAL = {
     "ZombieMode/ZombieModeTemporaryNpcServiceView.cs": "丧尸模式补给 / 医疗终端服务面板（ZombieService）：交互打开",
     "WavesArena/ArenaExpeditionOrderPanel.cs": "出征令面板（Modal）：玩家在竞技场路牌上交互打开，立誓或等等即关",
     "Integration/WikiUIManager.cs": "冒险家日志水墨书卷面板（Modal）：玩家使用书本物品主动打开",
+    "RaidTiers/RaidTierWritModal.cs": "每图险境令双栏水墨弹窗（ModalConfirm）：进入出击前主动弹出，出发或取消即关",
 }
 
 # 写了 OnGUI 的生产文件。IMGUI 画在所有 uGUI 画布之上，常驻内容走这里同样会压住官方界面。

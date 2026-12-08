@@ -20,10 +20,12 @@ public sealed class GameObject
 {
     public Transform transform=new Transform();
     public Item Item;
+    public InteractableLootbox Lootbox;
     public DuckNpcMovement Movement=new DuckNpcMovement();
     public bool Destroyed, Marked, Following, Idle;
     public int Queries, Refreshes;
-    public T GetComponent<T>() where T:class { Queries++; return typeof(T)==typeof(Item) ? Item as T : Movement as T; }
+    public T GetComponent<T>() where T:class
+    { Queries++; return typeof(T)==typeof(Item) ? Item as T : typeof(T)==typeof(InteractableLootbox) ? Lootbox as T : Movement as T; }
     public static bool operator ==(GameObject a, GameObject b)
     { bool an=ReferenceEquals(a,null)||a.Destroyed,bn=ReferenceEquals(b,null)||b.Destroyed; return an||bn ? an==bn : ReferenceEquals(a,b); }
     public static bool operator !=(GameObject a, GameObject b) { return !(a==b); }
@@ -48,8 +50,10 @@ public sealed class CharacterMainControl
     public T GetComponent<T>() where T:class => gameObject.GetComponent<T>();
 }
 public sealed class DuckNpcMovement { public void Hold() {} }
-public sealed class ZombieModeDropCandidate { public GameObject GameObject; public bool BossDrop, HighValue; public int WaveAtSpawn; public float SpawnTime; }
-public sealed class RunState { public List<ZombieModeDropCandidate> EntityDropCleanupCandidates=new List<ZombieModeDropCandidate>(); public int CurrentWave=1; }
+// 2026-12-08: elite boxes and airdrops are ground candidates too; Stars stands in for the production star value of what is still inside.
+public sealed class InteractableLootbox { public int Stars; }
+public sealed class ZombieModeDropCandidate { public GameObject GameObject; public bool BossDrop, HighValue, EliteLootbox; public int WaveAtSpawn; public float SpawnTime; }
+public sealed class RunState { public List<ZombieModeDropCandidate> EntityDropCleanupCandidates=new List<ZombieModeDropCandidate>(); public int CurrentWave=1, RunId=1; }
 public static class ZombieModeTuning { public const float DropPickupScanIntervalSeconds=1f, DropCleanupAgeSeconds=300f; public const int DropCleanupWaveAge=3; }
 namespace UnityEngine.SceneManagement
 {
@@ -134,6 +138,20 @@ internal sealed partial class ZombieModeRuntimeModule
     private void RemoveZombieModeRunOnlyObjectRecord(GameObject o) {}
     internal int PruneCalls;
     private void PruneZombieModeUnknownRunOnlyRecords() { PruneCalls++; }
+    internal int ClosedBoxes, StarsSpawned, StarsRecorded;
+    private void CloseZombieModeLootboxIfOpen(InteractableLootbox box) { ClosedBoxes++; }
+    private int CalculateZombieModeLootboxStarValue(InteractableLootbox box, int fallbackMin) { return box == null ? fallbackMin : box.Stars; }
+    private bool IsZombieModeRunValid(int runId) { return runId == 1 && runState.RunId == 1; }
+    private void SpawnZombieModeDeathStars(int runId, Vector3 position, int totalValue, int starCount) { StarsSpawned += totalValue; }
+    private void RecordZombieModeAggregatedDrop(int stars, int ammo, int eliteBoxes, int convertedBoxes) { StarsRecorded += stars; }
+    public GameObject CleanupBox(bool elite, int stars, bool runValid=true)
+    {
+        now=10f; zombieModeLastDropPickupScanTime=9.9f;
+        if (!runValid) runState.RunId=2;
+        var obj=new GameObject {Lootbox=new InteractableLootbox {Stars=stars}};
+        runState.EntityDropCleanupCandidates.Add(new ZombieModeDropCandidate {GameObject=obj,SpawnTime=now,WaveAtSpawn=1,EliteLootbox=elite});
+        CleanupZombieModeExpiredDropCandidates(true); return obj;
+    }
     public GameObject Cleanup(float age, float lastScan, bool owned, bool equipped, bool force, bool high=false, bool boss=false)
     {
         now=300.01f; zombieModeLastDropPickupScanTime=lastScan;

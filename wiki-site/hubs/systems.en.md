@@ -42,6 +42,7 @@ What happens after the arena: loot, gear, hatchlings, story. Grouped by **what y
 ## Tuning the mod
 
 - **Boss Filter** — Ctrl+F10 to ban a boss or tune its Infinite Hell weight
+- **Map Raid Tiers** — Pick independent Tier 0–12 cumulative challenges and loot bonuses on all 10 raid maps
 - **Configuration** — Every tunable setting; changes apply right away
 
 ::: tip

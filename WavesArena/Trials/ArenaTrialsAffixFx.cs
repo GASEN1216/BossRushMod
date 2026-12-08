@@ -564,7 +564,7 @@ namespace BossRush
             rise.SizeMax = 0.12f;
             BossRushFxKit.PlayBurst(center + Vector3.up * 0.3f, rise);
             ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxWarDrum, center);
-            ArenaExpeditionHud.FlashAmbience(0.35f);
+            ArenaTrials.FlashAmbienceForActive(0.35f);
             if (Trials == null) return;
             Trials.CollectVictims(center, r, victims);
             for (int i = 0; i < victims.Count; i++)
@@ -768,5 +768,31 @@ namespace BossRush
             try { BossRushFxKit.PlayBurst(at, spec); }
             catch (Exception e) { ModBehaviour.DevLog("[BossRush] [WARNING] 出征令词缀演出失败: " + e.Message); }
         }
+    }
+
+    internal sealed class ArenaAffixTwinPair
+    {
+        internal ArenaAffixBearer Bearer;
+        internal CharacterMainControl A, B;
+        internal float Countdown = -1f;
+        internal bool FallenIsA;
+        internal Vector3 FallenAt;
+        /// <summary>先倒下那只占首领生命上限的几成（本体 1，双生 TwinHealth）。</summary>
+        internal float FallenShare;
+        internal int Revives;
+        /// <summary>拉起的那只正在刷（时限已到、还没站起来）。</summary>
+        internal bool Reviving;
+        internal bool Done;
+        internal ArenaAffixOmen Omen;
+        internal ArenaAffixTether Tether;
+    }
+
+    /// <summary>召唤的一个落点：符阵亮 SummonWindup 秒后影从从里面起来。</summary>
+    internal sealed class ArenaAffixPortal
+    {
+        internal ArenaAffixBearer Bearer;
+        internal Vector3 At;
+        internal float Remaining;
+        internal ArenaAffixOmen Omen;
     }
 }

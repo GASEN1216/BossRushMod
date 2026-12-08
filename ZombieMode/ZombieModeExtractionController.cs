@@ -12,7 +12,6 @@ using UnityEngine.UI;
 
 namespace BossRush
 {
-
     public sealed class ZombieModeExtractionController : MonoBehaviour
     {
         public int RunId;
@@ -27,11 +26,19 @@ namespace BossRush
 
     public sealed class ZombieModeExtractionOpportunityView : MonoBehaviour
     {
+        private const float PanelW = 920f;
+        private const float PanelH = 540f;
+
         private int runId;
         private ModBehaviour owner;
         private ZombieModeUIHelper.ModalInputLease inputLease;
         private PetNestCancelKey cancelKey;
         private Button extractButton;
+        private Button continueButton;
+        private RectTransform overdriveSeal;
+        private Image overdriveCardBg;
+        private TextMeshProUGUI overdriveStatusText;
+        private bool riftOverdriveSelected;
         private bool decided;
         private bool closed;
 
@@ -41,14 +48,9 @@ namespace BossRush
             owner = newOwner;
             Build();
             ClaimInputAndPause();
-            // ESC / 手柄取消 =「继续战斗」（B-28），并用掉事件，不穿透去开官方暂停菜单。
             cancelKey = PetNestCancelKey.Attach(gameObject, delegate { Choose(false); }, null);
         }
 
-        /// <summary>
-        /// 两张后果卡 + 一个主按钮（审美审查 UC-06）：旧版是两块 256×108 的半透明绿 / 橙平涂大按钮，没有任何说明。
-        /// 撤离是本屏唯一的主操作（AccentFill），放在右边；继续战斗走次级按钮放左边。两张卡整张可点（B-28）。
-        /// </summary>
         private void Build()
         {
             Canvas canvas = gameObject.AddComponent<Canvas>();
@@ -58,80 +60,256 @@ namespace BossRush
             ZombieModeUIHelper.ConfigureCanvasScaler(scaler);
             gameObject.AddComponent<GraphicRaycaster>();
 
-            GameObject panel = ZombieModeUIHelper.CreateModalSurface(
-                "Panel",
-                transform,
-                new Vector2(680f, 340f),
-                ZombieModeUIHelper.WarningColor);
+            BossRushUI.CreateBackdrop(transform);
 
-            // 标题行不再垫底色条：直角色条会在 14px 圆角外露出方角（UC-21），分区交给下面的分隔线。
+            GameObject panel = ZombieModeUIHelper.CreateRect("Panel", transform, new Vector2(0.5f, 0.5f), new Vector2(PanelW, PanelH));
+            RectTransform panelRect = panel.GetComponent<RectTransform>();
+            Image panelBg = panel.AddComponent<Image>();
+            panelBg.raycastTarget = true;
+            BossRushInkSkin.ApplyInkPanel(panelBg, false);
+
+            // ── 顶部标题 + 金笔描边 ──
             TextMeshProUGUI titleText = ZombieModeUIHelper.CreateText(
-                "Title", panel.transform, L10n.T("BossRush_ZombieMode_Extraction_Title"), 28,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -34f), new Vector2(-48f, 48f),
-                TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
+                "Title", panel.transform, L10n.T("BossRush_ZombieMode_Extraction_Title"), 28f,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(PanelW - 120f, 44f),
+                TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
             titleText.fontStyle = FontStyles.Bold;
-            ZombieModeUIHelper.CreateSeparator(
-                "HeaderDivider",
-                panel.transform,
-                Vector2.up,
-                Vector2.one,
-                new Vector2(0f, -68f),
-                2f,
-                ZombieModeUIHelper.WarningColor);
+            titleText.characterSpacing = BossRushInkWidgets.IsMostlyLatin(titleText.text) ? 3f : 8f;
+            BossRushUI.ApplyGameFont(titleText);
+            BossRushInkTheme.AddTitleStroke(titleText);
+
+            BossRushInkSkin.CreateInkDivider(panel.transform, PanelW - 72f, new Vector2(0f, PanelH * 0.5f - 66f));
+
+            // ── 四栏战报简表 ──
+            int wave;
+            int kills;
+            int overcharges;
+            float peakCorruption;
+            float multiplier;
+            ZombieModeRuntimeModule.GetUiRunStats(runId, out wave, out kills, out overcharges, out peakCorruption, out multiplier);
+            BuildTelemetryStrip(panel.transform, wave, kills, overcharges, peakCorruption, multiplier);
 
             int points = owner != null ? owner.GetZombieModePurificationPoints(runId) : 0;
-            CreateChoiceCard(panel.transform, "Continue", new Vector2(-152f, -38f), false,
+            long cashPreview = owner != null ? owner.GetZombieModeExtractionCashPreview(runId) : 0L;
+
+            CreateChoiceCard(panel.transform, "Continue", new Vector2(-212f, -72f), false,
                 L10n.T("BossRush_ZombieMode_Extraction_Continue"),
                 L10n.T("BossRush_ZombieMode_Extraction_ContinueDesc"));
-            CreateChoiceCard(panel.transform, "Extract", new Vector2(152f, -38f), true,
+
+            CreateChoiceCard(panel.transform, "Extract", new Vector2(212f, -72f), true,
                 L10n.T("BossRush_ZombieMode_Extraction_ExtractNow"),
                 string.Format(L10n.T("BossRush_ZombieMode_Extraction_ExtractDesc"),
-                    Mathf.CeilToInt(ZombieModeTuning.ExtractionCountdownSeconds), points.ToString("N0")));
-            BossRushUI.PlayOpenAnimation(panel);
+                    Mathf.CeilToInt(ZombieModeTuning.ExtractionCountdownSeconds),
+                    points.ToString("N0"),
+                    cashPreview.ToString("N0"),
+                    multiplier));
+
+            BossRushInkSkin.PlayInkReveal(panelRect);
+            BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxPaperTurn);
+        }
+
+        private void BuildTelemetryStrip(Transform parent, int wave, int kills, int overcharges, float peakCorruption, float multiplier)
+        {
+            GameObject strip = ZombieModeUIHelper.CreateRect("TelemetryStrip", parent,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -106f), new Vector2(PanelW - 72f, 56f), new Vector2(0.5f, 0.5f));
+            Image stripBg = strip.AddComponent<Image>();
+            stripBg.sprite = BossRushInkSkin.GetSurfaceSprite();
+            stripBg.type = Image.Type.Sliced;
+            stripBg.color = new Color(0.055f, 0.047f, 0.041f, 0.90f);
+            stripBg.raycastTarget = false;
+            BossRushInkSkin.AddInkFrame(stripBg, BossRushInkColors.GoldSoft, 1.5f);
+
+            string[] headers =
+            {
+                L10n.T("BossRush_ZombieMode_Extraction_Stat_Wave"),
+                L10n.T("BossRush_ZombieMode_Extraction_Stat_Kills"),
+                L10n.T("BossRush_ZombieMode_Extraction_Stat_PeakMult"),
+                L10n.T("BossRush_ZombieMode_Extraction_Stat_Overcharges")
+            };
+            string[] values =
+            {
+                wave.ToString("N0"),
+                kills.ToString("N0"),
+                string.Format("{0:F0}% · x{1:0.00}", peakCorruption, multiplier),
+                overcharges.ToString("N0")
+            };
+            Color[] colors =
+            {
+                BossRushInkColors.Paper,
+                BossRushInkColors.Gold,
+                BossRushInkColors.CinnabarText,
+                BossRushInkColors.Ember
+            };
+
+            float colW = (PanelW - 88f) / 4f;
+            float startX = -(PanelW - 88f) * 0.5f + colW * 0.5f;
+            for (int i = 0; i < 4; i++)
+            {
+                float x = startX + i * colW;
+                TextMeshProUGUI h = ZombieModeUIHelper.CreateText("StatH_" + i, strip.transform, headers[i], 11.5f,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    new Vector2(x, 12f), new Vector2(colW - 12f, 18f),
+                    TextAlignmentOptions.Center, BossRushInkColors.PaperDim);
+                BossRushUI.ApplyGameFont(h);
+
+                TextMeshProUGUI v = ZombieModeUIHelper.CreateText("StatV_" + i, strip.transform, values[i], 15f,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    new Vector2(x, -10f), new Vector2(colW - 12f, 22f),
+                    TextAlignmentOptions.Center, colors[i]);
+                v.fontStyle = FontStyles.Bold;
+                BossRushUI.ApplyGameFont(v);
+            }
         }
 
         private void CreateChoiceCard(Transform parent, string name, Vector2 position, bool extract, string title, string description)
         {
-            GameObject card = BossRushUI.CreateCard(name + "Card", parent, position, new Vector2(288f, 204f),
-                BossRushUIColors.SurfaceRaised, extract ? BossRushUIColors.Accent : BossRushUIColors.Warning);
-            TextMeshProUGUI titleText = ZombieModeUIHelper.CreateText("Title", card.transform, title, 20,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -26f), new Vector2(-40f, 30f),
-                TextAlignmentOptions.MidlineLeft, BossRushUIColors.TextPrimary);
+            const float cardW = 404f;
+            const float cardH = 316f;
+            GameObject card = ZombieModeUIHelper.CreateRect(name + "Card", parent,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), position, new Vector2(cardW, cardH), new Vector2(0.5f, 0.5f));
+            Image cardBg = card.AddComponent<Image>();
+            BossRushInkSkin.ApplyInkPanel(cardBg, true);
+            Color accent = extract ? BossRushInkColors.Cinnabar : BossRushInkColors.Gold;
+            BossRushInkSkin.SetFrameColor(card.transform, accent);
+
+            // 顶部横墨扫线 + 右上白文印章
+            RectTransform brush = BossRushInkSkin.CreateBrushStroke(card.transform, "TopBrush",
+                new Vector2(cardW - 36f, 5f), new Vector2(0f, cardH * 0.5f - 8f), accent);
+            if (brush != null) brush.anchorMin = brush.anchorMax = new Vector2(0.5f, 0.5f);
+
+            BossRushInkWidgets.CreateSealBadge(
+                card.transform,
+                L10n.T(extract ? "BossRush_ZombieMode_Extraction_Seal_Extract" : "BossRush_ZombieMode_Extraction_Seal_Continue"),
+                40f,
+                extract ? BossRushInkColors.Cinnabar : BossRushInkColors.Gold,
+                new Vector2(-cardW * 0.5f + 44f, cardH * 0.5f - 44f),
+                extract ? 6f : -6f,
+                false);
+
+            TextMeshProUGUI titleText = ZombieModeUIHelper.CreateText("Title", card.transform, title, 21f,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(26f, -44f), new Vector2(-92f, 34f),
+                TextAlignmentOptions.MidlineLeft, BossRushInkParchmentColors.Ink);
             titleText.fontStyle = FontStyles.Bold;
-            ZombieModeUIHelper.CreateText("Desc", card.transform, description, 15,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -82f), new Vector2(-40f, 72f),
-                TextAlignmentOptions.TopLeft, BossRushUIColors.TextSecondary);
+            BossRushUI.ApplyGameFont(titleText);
+
+            TextMeshProUGUI descText = ZombieModeUIHelper.CreateText("Desc", card.transform, description, 14f,
+                new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(0f, extract ? -128f : -106f),
+                new Vector2(-44f, extract ? 116f : 76f),
+                TextAlignmentOptions.TopLeft, BossRushInkParchmentColors.InkSoft);
+            descText.enableAutoSizing = true;
+            descText.fontSizeMin = 11.5f;
+            descText.fontSizeMax = 14f;
+            BossRushUI.ApplyGameFont(descText);
 
             UnityEngine.Events.UnityAction choose = delegate { Choose(extract); };
-            ZombieModeClickableCard.Make(card, choose);
+
+            if (!extract)
+            {
+                BuildOverdriveSwitch(card.transform);
+            }
+            else
+            {
+                ZombieModeClickableCard.Make(card, choose);
+            }
+
             Button button = ZombieModeUIHelper.CreateButton(
                 name,
                 card.transform,
                 title,
                 new Vector2(0.5f, 0f),
                 new Vector2(0f, 34f),
-                new Vector2(236f, 42f),
-                extract ? BossRushUIColors.AccentFill : BossRushUIColors.SurfaceRaised,
-                17,
-                new Vector2(220f, 36f),
+                new Vector2(264f, 44f),
+                extract ? BossRushInkColors.Cinnabar : BossRushInkColors.SurfaceRaised,
+                16.5f,
+                new Vector2(246f, 36f),
                 choose,
                 true);
+            BossRushInkSkin.StyleInkButton(button, extract ? BossRushInkButtonRole.Primary : BossRushInkButtonRole.Secondary);
             if (extract)
             {
                 extractButton = button;
             }
             else
             {
-                BossRushUIKit.StyleSecondaryButton(button);
+                continueButton = button;
             }
-            BossRushUIEntranceAnimation.Play(card, extract ? 0.11f : 0.06f, 0.22f, 12f);
+
+            BossRushUIEntranceAnimation.Play(card, extract ? 0.10f : 0.05f, 0.22f, 10f);
         }
 
-        /// <summary>
-        /// 两条路的唯一入口（卡片、按钮、ESC）。租约只在宿主受理、调 <see cref="ReleaseInput"/> 收页时才还（B-01）：
-        /// 宿主拒绝（信标引导中、撤离点建不出来）时页面与租约都留着，原因浮在「立即撤离」上方；
-        /// 宿主既没受理也没给原因，说明页面已失效（阶段对不上），自己还租约收掉，免得时间停着困住玩家。
-        /// </summary>
+        private void BuildOverdriveSwitch(Transform cardTransform)
+        {
+            GameObject box = ZombieModeUIHelper.CreateRect("RiftOverdriveSwitch", cardTransform,
+                new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 108f), new Vector2(364f, 78f), new Vector2(0.5f, 0.5f));
+            overdriveCardBg = box.AddComponent<Image>();
+            overdriveCardBg.sprite = BossRushInkSkin.GetSurfaceSprite();
+            overdriveCardBg.type = Image.Type.Sliced;
+            overdriveCardBg.color = new Color(0.085f, 0.068f, 0.058f, 0.92f);
+            BossRushInkSkin.AddInkFrame(overdriveCardBg, BossRushInkColors.GoldSoft, 1.5f);
+            Button toggleBtn = box.AddComponent<Button>();
+            toggleBtn.targetGraphic = overdriveCardBg;
+
+            TextMeshProUGUI overTitle = ZombieModeUIHelper.CreateText("OverTitle", box.transform,
+                L10n.T("BossRush_ZombieMode_Extraction_OverdriveTitle"), 14f,
+                new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(-24f, -18f), new Vector2(-72f, 24f),
+                TextAlignmentOptions.MidlineLeft, BossRushInkColors.Ember);
+            overTitle.fontStyle = FontStyles.Bold;
+            BossRushUI.ApplyGameFont(overTitle);
+
+            overdriveStatusText = ZombieModeUIHelper.CreateText("OverDesc", box.transform,
+                L10n.T("BossRush_ZombieMode_Extraction_OverdriveDesc"), 12f,
+                new Vector2(0f, 0f), new Vector2(1f, 1f),
+                new Vector2(-24f, -10f), new Vector2(-76f, -26f),
+                TextAlignmentOptions.TopLeft, BossRushInkColors.PaperDim);
+            overdriveStatusText.enableAutoSizing = true;
+            overdriveStatusText.fontSizeMin = 10.5f;
+            overdriveStatusText.fontSizeMax = 12f;
+            BossRushUI.ApplyGameFont(overdriveStatusText);
+
+            overdriveSeal = BossRushInkSkin.CreateSeal(
+                box.transform,
+                L10n.T("BossRush_ZombieMode_Extraction_OverdriveSeal"),
+                42f);
+            if (overdriveSeal != null)
+            {
+                overdriveSeal.anchoredPosition = new Vector2(142f, 0f);
+                overdriveSeal.localRotation = Quaternion.Euler(0f, 0f, -8f);
+                overdriveSeal.gameObject.SetActive(false);
+            }
+
+            toggleBtn.onClick.AddListener(ToggleRiftOverdrive);
+        }
+
+        private void ToggleRiftOverdrive()
+        {
+            if (decided || closed)
+            {
+                return;
+            }
+
+            riftOverdriveSelected = !riftOverdriveSelected;
+            BossRushInkSkin.SetFrameColor(overdriveCardBg != null ? overdriveCardBg.transform : null,
+                riftOverdriveSelected ? BossRushInkColors.Cinnabar : BossRushInkColors.GoldSoft);
+            if (overdriveSeal != null)
+            {
+                overdriveSeal.gameObject.SetActive(riftOverdriveSelected);
+                if (riftOverdriveSelected)
+                {
+                    BossRushInkSkin.StampSeal(overdriveSeal, null, 0f, true);
+                    BossRushInkSkin.SpawnRing(overdriveSeal.parent, overdriveSeal.anchoredPosition, 42f, BossRushInkColors.Cinnabar, 0.45f, 1.75f, 0.34f);
+                }
+            }
+            if (overdriveStatusText != null)
+            {
+                overdriveStatusText.color = riftOverdriveSelected ? BossRushInkColors.Gold : BossRushInkColors.PaperDim;
+            }
+            BossRushInkSkin.PlaySfx(riftOverdriveSelected ? BossRushInkSkin.SfxSealStamp : BossRushInkSkin.SfxChimeStone);
+        }
+
         private void Choose(bool extract)
         {
             if (owner == null || decided)
@@ -147,6 +325,10 @@ namespace BossRush
             }
             else
             {
+                if (riftOverdriveSelected)
+                {
+                    ZombieModeRuntimeModule.ApplyRiftOverdriveOnExtractionContinue(runId);
+                }
                 owner.ContinueZombieModeAfterExtractionOpportunity(runId);
             }
 
@@ -164,7 +346,6 @@ namespace BossRush
             BossRushUIKit.PlayCloseAndDestroy(gameObject);
         }
 
-        /// <summary>关闭前由宿主先还输入（UC-07：输入与时间流速当帧恢复，淡出只是表现）。</summary>
         internal void ReleaseInput()
         {
             closed = true;

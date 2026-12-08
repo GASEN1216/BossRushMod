@@ -247,6 +247,7 @@ namespace BossRush
                 BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);
                 // 百兽志 P10：岚潮后正常出击里加强（Boss 按加强表、守备队员按官方杂兵公式；翻转前 O(1) 返回）。
                 StormSurgeMapBuff.OnModGarrison(created, null);
+                RaidTierEnemyScaling.OnModGarrison(created, null);
             }
             catch (Exception e)
             {

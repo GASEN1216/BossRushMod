@@ -762,6 +762,41 @@
       ]
     },
     {
+      "id": "raid-tiers",
+      "title": "每图险境档位（7 张官方出击图与 3 张自研出击图共用的 12 档累进律令与分槽记录）",
+      "kind": "system",
+      "paths": [
+        "RaidTiers/**/*.cs"
+      ],
+      "entry": "RaidTiers/RaidTierRuntimeModule.cs",
+      "state_owner": "RaidTierRuntimeModule",
+      "public_api": [
+        "RaidTierRuntimeModule",
+        "RaidTierSelectionUI",
+        "RaidTierEnemyScaling",
+        "RaidTierLootRuntime"
+      ],
+      "data": [],
+      "tests": [
+        "tests/RaidTiersGuard.py"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/游戏模式系统/每图险境档位.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Common/UI/AGENTS.md"
+      ],
+      "depends_on": [
+        "host",
+        "common",
+        "arena",
+        "sky-island",
+        "tidegate",
+        "last-shift-yard"
+      ]
+    },
+    {
       "id": "devtools",
       "title": "F3、调试与场景原型",
       "kind": "devtools",

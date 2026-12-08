@@ -43,6 +43,7 @@ namespace BossRush
             ItemFactory.RegisterConfigurator(PhantomWitchConfig.ReservedScytheTypeId, OnPhantomWitchScytheLoaded);
             NewWeaponItemConfigurators.RegisterAll();
             ItemFactory.RegisterConfigurator(AstralStaffConfig.TypeId, item => AstralStaffWeaponConfig.TryConfigure(item));
+            NurseBellConfig.RegisterConfigurator();
             EquipmentConfiguratorBootstrap.RegisterAll();
         }
     }

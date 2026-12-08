@@ -39,6 +39,19 @@ namespace BossRush
         private const float DetailPanelHeight = 650f;
         private const float DetailPortraitSize = 180f;
         private bool _onlyMissing;
+        private CodexBossFaction? _selectedFaction;
+
+        private static readonly CodexBossFaction?[] FactionTabOrder =
+        {
+            null,
+            CodexBossFaction.Scav,
+            CodexBossFaction.Usec,
+            CodexBossFaction.Bear,
+            CodexBossFaction.Lab,
+            CodexBossFaction.Wolf,
+            CodexBossFaction.Zombie,
+            CodexBossFaction.Other,
+        };
 
         /// <summary>
         /// 本次要铺的条目。2026-09-20 起取消分页：整册一次铺完，靠滚动查看
@@ -94,6 +107,7 @@ namespace BossRush
             {
                 CodexBossInfo info = catalog[i];
                 if (info == null || string.IsNullOrEmpty(info.Key)) continue;
+                if (_selectedFaction.HasValue && info.Faction != _selectedFaction.Value) continue;
                 CodexEntry entry = data != null ? data.Find(info.Key) : null;
                 if (_onlyMissing && entry != null && entry.Kills > 0) continue;
                 _pageEntries.Add(info);
@@ -149,7 +163,172 @@ namespace BossRush
             if (changed && _scrollRect != null) _scrollRect.verticalNormalizedPosition = 1f;
         }
 
-        /// <summary>目录为空时的占位提示（Boss 池被全筛掉时会出现）。</summary>
+        private void SelectFactionFilter(CodexBossFaction? faction)
+        {
+            bool changed = _selectedFaction != faction;
+            _selectedFaction = faction;
+            RefreshAll();
+            if (changed && _scrollRect != null) _scrollRect.verticalNormalizedPosition = 1f;
+        }
+
+        private void CreateFactionBar()
+        {
+            GameObject row = ZombieModeUIHelper.CreateRect(
+                "FactionRow",
+                _panelRoot.transform,
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, -(HeaderHeight + ProgressHeight)),
+                new Vector2(0f, FactionBarHeight),
+                new Vector2(0.5f, 1f));
+            _factionRow = row;
+            _factionButtons.Clear();
+
+            for (int i = 0; i < FactionTabOrder.Length; i++)
+            {
+                CodexBossFaction? captured = FactionTabOrder[i];
+                string suffix = captured.HasValue ? captured.Value.ToString() : "All";
+                Button button = ZombieModeUIHelper.CreateButton(
+                    "Faction_" + suffix,
+                    row.transform,
+                    string.Empty,
+                    new Vector2(0f, 0.5f),
+                    Vector2.zero,
+                    new Vector2(88f, FilterSegmentHeight),
+                    BossRushUIColors.SurfaceRaised,
+                    FactionFontSize,
+                    new Vector2(82f, FilterSegmentHeight),
+                    delegate { SelectFactionFilter(captured); },
+                    true);
+                BossRushUIKit.StyleSecondaryButton(button);
+                TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (label != null)
+                {
+                    label.enableWordWrapping = false;
+                    label.enableAutoSizing = true;
+                    label.fontSizeMin = 10.5f;
+                    label.fontSizeMax = FactionFontSize;
+                    label.overflowMode = TextOverflowModes.Ellipsis;
+                }
+                _factionButtons.Add(button);
+            }
+        }
+
+        internal void SetFactionBarVisible(bool visible)
+        {
+            if (_factionRow != null && _factionRow.activeSelf != visible)
+            {
+                _factionRow.SetActive(visible);
+            }
+            SetScrollAreaTopBarHeight(visible ? FactionBarHeight : 0f);
+        }
+
+        internal void SetScrollAreaTopBarHeight(float barHeight)
+        {
+            if (_scrollRectTransform != null)
+            {
+                float top = HeaderHeight + ProgressHeight + barHeight + 4f;
+                _scrollRectTransform.offsetMax = new Vector2(-8f, -top);
+            }
+        }
+
+        private void RefreshFactionBar(CodexData data)
+        {
+            if (_factionButtons.Count != FactionTabOrder.Length) return;
+
+            IList<CodexBossInfo> catalog = CodexBossCatalog.All;
+            int[] totals = new int[FactionTabOrder.Length];
+            int[] unlocked = new int[FactionTabOrder.Length];
+
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                CodexBossInfo info = catalog[i];
+                if (info == null || string.IsNullOrEmpty(info.Key)) continue;
+                CodexEntry entry = data != null ? data.Find(info.Key) : null;
+                bool isUnlocked = entry != null && entry.Kills > 0;
+
+                totals[0]++;
+                if (isUnlocked) unlocked[0]++;
+
+                for (int t = 1; t < FactionTabOrder.Length; t++)
+                {
+                    if (FactionTabOrder[t].HasValue && info.Faction == FactionTabOrder[t].Value)
+                    {
+                        totals[t]++;
+                        if (isUnlocked) unlocked[t]++;
+                        break;
+                    }
+                }
+            }
+
+            int otherIndex = FactionTabOrder.Length - 1;
+            bool showOther = totals[otherIndex] > 0;
+            if (!showOther && _selectedFaction == CodexBossFaction.Other)
+            {
+                _selectedFaction = null;
+            }
+
+            int visibleCount = showOther ? FactionTabOrder.Length : FactionTabOrder.Length - 1;
+            float usableWidth = Mathf.Max(400f, _panelWidth - PanelSidePadding * 2f);
+            float gap = 4f;
+            float buttonWidth = (usableWidth - gap * Mathf.Max(0, visibleCount - 1)) / Mathf.Max(1, visibleCount);
+
+            int slot = 0;
+            for (int i = 0; i < FactionTabOrder.Length; i++)
+            {
+                Button button = _factionButtons[i];
+                if (button == null) continue;
+                bool visible = i != otherIndex || showOther;
+                if (button.gameObject.activeSelf != visible)
+                {
+                    button.gameObject.SetActive(visible);
+                }
+                if (!visible) continue;
+
+                RectTransform rect = button.GetComponent<RectTransform>();
+                if (rect != null)
+                {
+                    float x = PanelSidePadding + buttonWidth * 0.5f + slot * (buttonWidth + gap);
+                    rect.anchoredPosition = new Vector2(x, 0f);
+                    rect.sizeDelta = new Vector2(buttonWidth, FilterSegmentHeight);
+                }
+
+                CodexBossFaction? faction = FactionTabOrder[i];
+                SetButtonLabel(button, GetFactionTabLabel(faction) + " " + unlocked[i] + "/" + totals[i]);
+                IntegrationUIFeedback.StyleSegment(button, _selectedFaction == faction);
+                slot++;
+            }
+        }
+
+        private static string GetFactionTabLabel(CodexBossFaction? faction)
+        {
+            if (!faction.HasValue) return L10n.T("全部", "All");
+            // 五个官方阵营名只在 FactionDisplayHelper 写一份；丧尸与其他是图鉴自己的分组。
+            switch (faction.Value)
+            {
+                case CodexBossFaction.Scav:   return FactionDisplayHelper.GetFactionDisplayName(Teams.scav);
+                case CodexBossFaction.Usec:   return FactionDisplayHelper.GetFactionDisplayName(Teams.usec);
+                case CodexBossFaction.Bear:   return FactionDisplayHelper.GetFactionDisplayName(Teams.bear);
+                case CodexBossFaction.Lab:    return FactionDisplayHelper.GetFactionDisplayName(Teams.lab);
+                case CodexBossFaction.Wolf:   return FactionDisplayHelper.GetFactionDisplayName(Teams.wolf);
+                case CodexBossFaction.Zombie: return L10n.T("丧尸", "Zombie");
+                default:                      return L10n.T("其他", "Other");
+            }
+        }
+
+        private static int CountCatalogFaction(CodexBossFaction faction)
+        {
+            IList<CodexBossInfo> catalog = CodexBossCatalog.All;
+            int count = 0;
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                CodexBossInfo info = catalog[i];
+                if (info != null && info.Faction == faction) count++;
+            }
+            return count;
+        }
+
+        /// <summary>目录为空时的占位提示（Boss 池被全筛掉或 BEAR 无固定首领时会出现）。</summary>
         private void CreateEmptyHint()
         {
             GameObject hintRoot = ZombieModeUIHelper.CreateRect(
@@ -158,14 +337,38 @@ namespace BossRush
                 new Vector2(0.5f, 0.5f),
                 new Vector2(CodexTuning.CardWidth * 2f, CodexTuning.CardHeight * 0.5f));
 
+            string hint;
+            if (_selectedFaction == CodexBossFaction.Bear && CountCatalogFaction(CodexBossFaction.Bear) == 0)
+            {
+                hint = L10n.T("这一阵营没有固定首领。", "This faction has no fixed bosses.");
+            }
+            else if (_onlyMissing && _selectedFaction.HasValue)
+            {
+                hint = L10n.T("这一阵营已全部收集。", "Everything in this faction is collected.");
+            }
+            else if (_onlyMissing)
+            {
+                hint = L10n.T("已全部收集。", "Everything is collected.");
+            }
+            else if (_selectedFaction.HasValue && CodexBossCatalog.Count > 0)
+            {
+                hint = L10n.T("这一阵营没有固定首领。", "This faction has no fixed bosses.");
+            }
+            else
+            {
+                hint = L10n.T("目录暂不可用，请稍后重新打开。", "Catalog unavailable. Please reopen later.");
+            }
+
             TextMeshProUGUI text = ZombieModeUIHelper.CreateTMPText(
                 hintRoot,
-                _onlyMissing ? L10n.T("当前目录已收集齐全。", "All current entries collected.")
-                    : L10n.T("目录暂不可用，请稍后重新打开。", "Catalog unavailable. Please reopen later."),
+                hint,
                 BodyFontSize,
                 TextAlignmentOptions.Center,
                 BossRushUIColors.TextSecondary);
             text.raycastTarget = false;
+            // 提示占的是一张卡片的格子（网格单元 168 宽），折行会把一句话拆成两行；单行居中溢出到整栏。
+            text.enableWordWrapping = false;
+            text.overflowMode = TextOverflowModes.Overflow;
 
             _cards.Add(hintRoot);
         }

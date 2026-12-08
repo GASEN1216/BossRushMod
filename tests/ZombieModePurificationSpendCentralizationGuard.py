@@ -12,6 +12,7 @@ REWARD_PARTS = [
     Path("ZombieMode/ZombieModeRewardEffectsAndNpc.cs"),
     Path("ZombieMode/ZombieModeRewardItemGrants.cs"),
     Path("ZombieMode/ZombieModeRewardNpcServices.cs"),
+    Path("ZombieMode/ZombieModeCorruptionSystem.cs"),
 ]
 
 
@@ -103,13 +104,37 @@ def main() -> int:
     if offenders:
         return fail("direct purification subtraction outside SpendZombieModePurificationPoints -> " + "; ".join(offenders[:12]))
 
+    req_helper = "public bool TrySpendZombieModeFieldRequisitionCharge(string reason)"
+    req_path = Path("ZombieMode/ZombieModeCorruptionSystem.cs")
+    req_text = req_path.read_text(encoding="utf-8", errors="ignore")
+    req_body = extract_method(req_text, req_helper)
+    if not req_body or "runState.FieldRequisitionCharges--;" not in req_body:
+        return fail("missing centralized Field Requisition spend helper in ZombieModeCorruptionSystem.cs")
+    req_range = extract_method_line_range(req_text, req_helper)
+    if req_range is None:
+        return fail("could not resolve Field Requisition spend helper line range")
+    req_offenders = []
+    for root in ROOTS:
+        if not root.exists():
+            continue
+        for path in root.rglob("*.cs"):
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for line_number, line in enumerate(text.splitlines(), start=1):
+                if "FieldRequisitionCharges -=" not in line and "FieldRequisitionCharges--" not in line:
+                    continue
+                if path == req_path and req_range[0] <= line_number <= req_range[1]:
+                    continue
+                req_offenders.append(f"{path}:{line_number}: {line.strip()}")
+    if req_offenders:
+        return fail("direct FieldRequisitionCharges subtraction outside helper -> " + "; ".join(req_offenders[:12]))
+
     for token in [
         "SpendZombieModePurificationPoints(pointsCost, \"ContractPollutionDeal\")",
         "SpendZombieModePurificationPoints(pointsCost, \"ContractDevilBargain\")",
-        "SpendZombieModePurificationPoints(cost, \"ZombieModeMerchantService\")",
-        "SpendZombieModePurificationPoints(cost, \"ZombieModeNurseService\")",
-        "RefundZombieModePurificationPoints(cost, \"ZombieModeMerchantServiceFailed\")",
-        "RefundZombieModePurificationPoints(cost, \"ZombieModeNurseServiceFailed\")",
+        "TrySpendZombieModeFieldRequisitionCharge(\"ZombieModeMerchantService\")",
+        "TrySpendZombieModeFieldRequisitionCharge(\"ZombieModeNurseService\")",
+        "RefundZombieModeFieldRequisitionCharge(\"ZombieModeMerchantServiceFailed\")",
+        "RefundZombieModeFieldRequisitionCharge(\"ZombieModeNurseServiceFailed\")",
     ]:
         combined = "\n".join(
             path.read_text(encoding="utf-8", errors="ignore")

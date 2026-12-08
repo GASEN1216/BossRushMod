@@ -314,6 +314,7 @@ namespace BossRush
         internal static int Calls, Bosses;
         internal static void OnModGarrison(CharacterMainControl character, string bossId) { Calls++; if (bossId != null) Bosses++; }
     }
+    internal static class RaidTierEnemyScaling { internal static void OnModGarrison(CharacterMainControl character, string bossId) { } }
     internal static class MapBossIds { internal const string TidegateHead = "tidegate_head"; }
     internal sealed class TestWeaponAgent { internal ItemStatsSystem.Item Item; }
     internal sealed class TestWeaponHolder

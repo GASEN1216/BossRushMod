@@ -36,6 +36,9 @@ namespace BossRush
         private void ClearZombieModeRewardShell() { owner.ClearZombieModeRewardShellForRuntimeModule(); }
         internal void RestoreZombieModeMapIsolationShell() { owner.Trace.Add("restore-isolation"); }
         private void ReleaseZombieModeOwnedDropCandidates() { owner.Trace.Add("release-owned-drops"); }
+        private void SettleZombieModeRunMedals(bool extracted) { }
+        internal void CleanupZombieModeWaveObjectiveState(bool destroyVisuals = true) { }
+        internal void ResetZombieModeAggregatedDropBubble() { }
     }
 
     public partial class ModBehaviour

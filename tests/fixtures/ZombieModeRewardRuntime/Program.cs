@@ -12,7 +12,7 @@ internal static class Program
     }
     private static void TestPurchaseGuarantee()
     {
-        var state = new ZombieModeRunState { RunId = 7, PurificationPoints = 40, CurrentWave = 1,
+        var state = new ZombieModeRunState { RunId = 7, PurificationPoints = 40, FieldRequisitionCharges = 3, CurrentWave = 1,
             GuaranteedMerchantPurchasePending = true, GuaranteedMerchantPurchaseMinQuality = 6 };
         var module = new ZombieModeRuntimeModule(state);
         state.TemporaryNpcs.Add(Service("Merchant"));
@@ -30,22 +30,22 @@ internal static class Program
 
     private static void TestServiceTransactions()
     {
-        var state=new ZombieModeRunState {RunId=7,PurificationPoints=100,CurrentWave=1};
+        var state=new ZombieModeRunState {RunId=7,PurificationPoints=100,FieldRequisitionCharges=3,CurrentWave=1};
         var module=new ZombieModeRuntimeModule(state);
         var merchant=Service("Merchant"); var nurse=Service("Nurse"); state.TemporaryNpcs.Add(merchant); state.TemporaryNpcs.Add(nurse);
         ZombieModeNpcCatalog.NormalWaveStock=new[] {new ZombieModeNpcCatalog.MerchantStockEntry {BasePrice=20,TypeId=4,DisplayKey="grant"}};
         ZombieModeNpcCatalog.BossNodeStock=ZombieModeNpcCatalog.NormalWaveStock;
         ZombieModeNpcCatalog.NurseServices=new[] {new ZombieModeNpcCatalog.NurseServiceEntry {BasePrice=15,ServiceKey="heal"}};
         int calls=0;
-        module.ItemGrant=id=> {calls++; Assert(state.PurificationPoints==80,"Merchant must deduct before item delivery"); Assert(merchant.ServiceState.MerchantStockRemaining[0]==2,"Stock must not decrease before delivery"); return false;};
+        module.ItemGrant=id=> {calls++; Assert(state.FieldRequisitionCharges==2,"Merchant must deduct requisition before item delivery"); Assert(merchant.ServiceState.MerchantStockRemaining[0]==2,"Stock must not decrease before delivery"); return false;};
         Assert(!module.TryPurchaseZombieModeMerchantStock(8,"Merchant",0) && calls==0,"Stale run must not deliver rewards");
-        Assert(!module.TryPurchaseZombieModeMerchantStock(7,"Merchant",0) && state.PurificationPoints==100 && merchant.ServiceState.MerchantStockRemaining[0]==2,"Failed item delivery must refund without consuming stock");
-        module.ItemGrant=id=> {Assert(state.PurificationPoints==80,"Successful grant must also follow deduction"); return true;};
-        Assert(module.TryPurchaseZombieModeMerchantStock(7,"Merchant",0) && state.PurificationPoints==80 && merchant.ServiceState.MerchantStockRemaining[0]==1,"Successful delivery must consume exactly one stock");
-        module.NurseEffect=id=> {Assert(state.PurificationPoints==65,"Nurse effect must follow deduction"); return false;};
-        Assert(!module.TryUseZombieModeNurseService(7,"Nurse",0) && state.PurificationPoints==80 && nurse.ServiceState.NurseUsesRemaining[0]==2,"Failed healing must refund without consuming uses");
+        Assert(!module.TryPurchaseZombieModeMerchantStock(7,"Merchant",0) && state.FieldRequisitionCharges==3 && merchant.ServiceState.MerchantStockRemaining[0]==2,"Failed item delivery must refund requisition without consuming stock");
+        module.ItemGrant=id=> {Assert(state.FieldRequisitionCharges==2,"Successful grant must also follow deduction"); return true;};
+        Assert(module.TryPurchaseZombieModeMerchantStock(7,"Merchant",0) && state.FieldRequisitionCharges==2 && merchant.ServiceState.MerchantStockRemaining[0]==1,"Successful delivery must consume exactly one stock");
+        module.NurseEffect=id=> {Assert(state.FieldRequisitionCharges==1,"Nurse effect must follow deduction"); return false;};
+        Assert(!module.TryUseZombieModeNurseService(7,"Nurse",0) && state.FieldRequisitionCharges==2 && nurse.ServiceState.NurseUsesRemaining[0]==2,"Failed healing must refund requisition without consuming uses");
         module.NurseEffect=id=>true;
-        Assert(module.TryUseZombieModeNurseService(7,"Nurse",0) && state.PurificationPoints==65 && nurse.ServiceState.NurseUsesRemaining[0]==1,"Successful healing must consume one use");
+        Assert(module.TryUseZombieModeNurseService(7,"Nurse",0) && state.FieldRequisitionCharges==1 && nurse.ServiceState.NurseUsesRemaining[0]==1,"Successful healing must consume one use");
     }
     private static void TestEventOwnership()
     {

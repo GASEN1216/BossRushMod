@@ -1062,9 +1062,11 @@ namespace BossRush
                     // 收集品额外一格排在货单装货之后：货单占的是预留的末格，先塞收集品会把它挤掉。
                     // 危险箱算高价值；水下箱已有 5–6 档大奖预算，收集品最高 4 档。
                     bool risky = point.Kind == "buried" || point.Kind == "wreck" || point.Kind == "safe" || point.Kind == "locker" || point.Kind == "vault";
+                    int boxCap = IsUnderwaterContainer(point.Id, point.Kind) ? CollectibleTuning.TidegateUnderwaterQualityCap : CollectibleTuning.MaxQuality;
                     CollectibleLootRuntime.NotifyModBoxFirstOpened(box, CollectibleSeries.Tidegate,
                         risky ? CollectibleBoxTier.High : CollectibleBoxTier.Normal,
-                        IsUnderwaterContainer(point.Id, point.Kind) ? CollectibleTuning.TidegateUnderwaterQualityCap : CollectibleTuning.MaxQuality);
+                        boxCap);
+                    RaidTierLootRuntime.NotifyModBoxFirstOpened(box, boxCap);
                     if (!closed) Opened?.Invoke(point.Id);
                 }
                 catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 搜刮回调 " + point.Id + "：" + e.Message); }
@@ -1143,14 +1145,6 @@ namespace BossRush
             Say(text.ToString(), false);
         }
 
-        private static void ClearCargoPin(Shipment offer)
-        {
-            if (offer.Pin == null) return;
-            offer.Pin.SetActive(false);
-            UnityEngine.Object.Destroy(offer.Pin);
-            offer.Pin = null;
-        }
-
         private void RetireOffer(Shipment offer, bool restore)
         {
             offers.Remove(offer);
@@ -1165,12 +1159,6 @@ namespace BossRush
             if (cargoHinted) Say(offers.Count > 0
                 ? L10n.T("这处没取到货；另一批还在。", "This shipment is gone; the other one is still waiting.")
                 : L10n.T("货单上的货已经不在了。", "The shipment is already gone."), false);
-        }
-
-        private void Say(string message, bool important)
-        {
-            try { announce?.Invoke(message, important); }
-            catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 搜刮提示：" + e.Message); }
         }
 
         public void Dispose()

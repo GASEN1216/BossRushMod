@@ -874,5 +874,106 @@ namespace BossRush
 
             ModBehaviour.DevLog("[LocalizationInjector] 布满了灰尘的星愿许愿台建筑本地化注入完成");
         }
+
+        // ============================================================================
+        // 核心物品与龙裔遗族本地化（原样迁自 LocalizationInjector.cs，保持主文件 <1200 行预算）
+        // ============================================================================
+        private const string TICKET_NAME_CN = "BossRush 船票";
+        private const string TICKET_NAME_EN = "BossRush Ticket";
+        private const string TICKET_DESC_CN = "皱巴巴的单程票，上面有阿稳的签章。\n<color=#BBBBBB>带船票去路牌选图出发。空装入场为白手起家。</color>";
+        private const string TICKET_DESC_EN = "A crumpled one-way ticket stamped by Awen.\n<color=#BBBBBB>Take it to the sign and choose a map. Enter empty-handed for From Scratch.</color>";
+
+        private const string CAKE_NAME_CN = "生日蛋糕";
+        private const string CAKE_NAME_EN = "Birthday Cake";
+        private const string CAKE_DESC_CN = "奶油顶上插着一根歪歪扭扭的蜡烛，卡片上写着：祝你永远开开心心快快乐乐！——来自小猪鲨的祝福\n<color=#BBBBBB>可以吃，也可以送给叮当或羽织（好感度 +150）。</color>";
+        private const string CAKE_DESC_EN = "A crooked candle sits in the icing. The card reads: May you always be happy! — Blessings from Little Pig Shark\n<color=#BBBBBB>Eat it, or give it to Dingdang or Yu Zhi (+150 affinity).</color>";
+
+        private const string WIKI_BOOK_NAME_CN = "冒险家日志";
+        private const string WIKI_BOOK_NAME_EN = "Adventurer's Journal";
+        private const string WIKI_BOOK_DESC_CN = "封皮磨毛了的厚本子，边角卷着折痕，看得出阿稳一路翻了又翻。";
+        private const string WIKI_BOOK_DESC_EN = "A thick notebook with a scuffed cover and dog-eared corners. Awen has clearly flipped through it again and again.";
+
+        private const string DRAGON_DESCENDANT_NAME_CN = "龙裔遗族";
+        private const string DRAGON_DESCENDANT_NAME_EN = "Dragon Descendant";
+        private const string DRAGON_DESCENDANT_RESURRECTION_CN = DragonDescendantConfig.ResurrectionDialogue;
+        private const string DRAGON_DESCENDANT_RESURRECTION_EN = DragonDescendantConfig.ResurrectionDialogueEN;
+
+        private static void InjectItemLocalization(
+            int typeId,
+            string nameKeyCn,
+            string nameKeyEn,
+            string canonicalKey,
+            string displayName,
+            string description)
+        {
+            LocalizationHelper.InjectLocalization(nameKeyCn, displayName);
+            LocalizationHelper.InjectLocalization(nameKeyEn, displayName);
+            LocalizationHelper.InjectLocalization(canonicalKey, displayName);
+
+            LocalizationHelper.InjectLocalization(nameKeyCn + "_Desc", description);
+            LocalizationHelper.InjectLocalization(nameKeyEn + "_Desc", description);
+            LocalizationHelper.InjectLocalization(canonicalKey + "_Desc", description);
+
+            if (typeId > 0)
+            {
+                string itemKey = "Item_" + typeId;
+                LocalizationHelper.InjectLocalization(itemKey, displayName);
+                LocalizationHelper.InjectLocalization(itemKey + "_Desc", description);
+            }
+        }
+
+        public static void InjectTicketLocalization(int typeId)
+        {
+            InjectItemLocalization(
+                typeId,
+                TICKET_NAME_CN,
+                TICKET_NAME_EN,
+                "BossRush_Ticket",
+                L10n.T(TICKET_NAME_CN, TICKET_NAME_EN),
+                L10n.T(TICKET_DESC_CN, TICKET_DESC_EN));
+        }
+
+        public static void InjectCakeLocalization(int typeId)
+        {
+            InjectItemLocalization(
+                typeId,
+                CAKE_NAME_CN,
+                CAKE_NAME_EN,
+                "BossRush_BirthdayCake",
+                L10n.T(CAKE_NAME_CN, CAKE_NAME_EN),
+                L10n.T(CAKE_DESC_CN, CAKE_DESC_EN));
+        }
+
+        public static void InjectWikiBookLocalization(int typeId)
+        {
+            string displayName = L10n.T(WIKI_BOOK_NAME_CN, WIKI_BOOK_NAME_EN);
+            string description = L10n.T(WIKI_BOOK_DESC_CN, WIKI_BOOK_DESC_EN);
+
+            InjectItemLocalization(
+                typeId, WIKI_BOOK_NAME_CN, WIKI_BOOK_NAME_EN, "BossRush_WikiBook",
+                displayName, description);
+
+            LocalizationHelper.InjectLocalization("冒险家日志", displayName);
+            LocalizationHelper.InjectLocalization("冒险家日志_Desc", description);
+
+            ModBehaviour.DevLog("[LocalizationInjector] Wiki Book 本地化注入完成");
+        }
+
+        public static void InjectDragonDescendantLocalization()
+        {
+            string displayName = L10n.T(DRAGON_DESCENDANT_NAME_CN, DRAGON_DESCENDANT_NAME_EN);
+            string resurrection = L10n.T(DRAGON_DESCENDANT_RESURRECTION_CN, DRAGON_DESCENDANT_RESURRECTION_EN);
+
+            LocalizationHelper.InjectLocalization(DragonDescendantConfig.BOSS_NAME_KEY, displayName);
+            LocalizationHelper.InjectLocalization(DRAGON_DESCENDANT_NAME_CN, displayName);
+            LocalizationHelper.InjectLocalization(DRAGON_DESCENDANT_NAME_EN, displayName);
+            LocalizationHelper.InjectLocalization("Characters_DragonDescendant", displayName);
+
+            LocalizationHelper.InjectLocalization("DragonDescendant_Resurrection", resurrection);
+            LocalizationHelper.InjectLocalization(DRAGON_DESCENDANT_RESURRECTION_CN, resurrection);
+            LocalizationHelper.InjectLocalization(DRAGON_DESCENDANT_RESURRECTION_EN, resurrection);
+
+            ModBehaviour.DevLog("[LocalizationInjector] 龙裔遗族本地化注入完成");
+        }
     }
 }

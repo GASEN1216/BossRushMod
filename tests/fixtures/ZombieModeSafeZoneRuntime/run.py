@@ -35,6 +35,7 @@ def main():
     spatial = read("ZombieMode/ZombieModeRuntimeModule_EnemyRuntime.cs")
     extraction = read("ZombieMode/ZombieModeRuntimeModule_Extraction.cs")
     drops = read("ZombieMode/ZombieModeDropsAndPerformance.cs")
+    objectives = read("ZombieMode/ZombieModeWaveObjectives.cs")
     source = "using System; using System.Collections.Generic; using ItemStatsSystem; using UnityEngine; using UnityEngine.SceneManagement;\nnamespace BossRush {\n"
     for name in ("ZombieModeLifecyclePhase", "ZombieModeCombatPhase", "ZombieModeRunOnlyObjectKind", "ZombieModeBossKind"):
         source += member(models, "public enum " + name) + "\n"
@@ -46,6 +47,12 @@ def main():
         source += member(runtime, signature) + "\n"
     source += member(drops, "internal void ReleaseZombieModeOwnedDropCandidates()") + "\n"
     source += member(extraction, "internal bool AnyZombieModeSafeZoneActive") + "\n"
+    # 猎杀目标精英不被安全区清掉（2026-12-08）：名单字段与判断逐字抽取。
+    field = "private readonly List<ZombieModeEnemyRuntimeMarker> activeZombieModeObjectiveElites"
+    assert objectives.count(field) == 1, field
+    start = objectives.index(field)
+    source += objectives[start:objectives.index(";", start) + 1] + "\n"
+    source += member(objectives, "internal bool IsZombieModeObjectiveElite(") + "\n"
     for field in ("private readonly HashSet<int> zombieModeEnemyInstanceIds", "private readonly Dictionary<int, ZombieModeEnemyRuntimeMarker> zombieModeEnemyMarkersByInstanceId", "private readonly List<ZombieModeEnemyRuntimeMarker> zombieModeEnemyMarkerScratch"):
         start = spatial.index(field)
         source += spatial[start:spatial.index(";", start) + 1] + "\n"

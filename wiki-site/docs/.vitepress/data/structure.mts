@@ -865,6 +865,14 @@ export const CATEGORIES: WikiCategory[] = [
         blurbEn: 'Ten affinity tiers, gifts, dates, and weddings',
       },
       {
+        path: '/systems/raid-tiers',
+        zh: '每图险境档位',
+        en: 'Map Raid Tiers',
+        icon: 'sys-loot',
+        blurbZh: '7 张官方图与 3 张自研图的 0–12 档累进律令与更高掉率',
+        blurbEn: 'Tier 0–12 cumulative challenges and bonus loot across all 10 raid maps',
+      },
+      {
         path: '/systems/configuration',
         zh: '配置选项',
         en: 'Configuration',

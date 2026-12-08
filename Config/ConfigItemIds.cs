@@ -158,5 +158,7 @@ namespace BossRush
         public const int ZhurongBlueprint = 500222;
         /// <summary>弹弓：弹弓顽童手里那把，偶尔掉；玩家也能用，打中让对方减速。配置在 Integration/Bestiary/BestiarySlingshot.cs。</summary>
         public const int Slingshot = 500448;
+        /// <summary>红绳铜铃（内部标识 NurseBell）：羽织赠予的便携召唤铃（不可出售，999耐久可无限使用、冷却180秒）。配置在 Integration/Items/NurseBellConfig.cs。</summary>
+        public const int NurseBell = 500449;
     }
 }

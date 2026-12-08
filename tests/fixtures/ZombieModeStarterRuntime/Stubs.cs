@@ -57,14 +57,20 @@ namespace Duckov.Economy
 }
 namespace BossRush
 {
-    public enum ZombieModeStarterLoadout { None,Melee,Gunner }
+    internal static class ZombieModeMetaService
+    {
+        internal static bool Engineer=true, Demolitionist=true;
+        internal static bool IsEngineerUnlocked() { return Engineer; }
+        internal static bool IsDemolitionistUnlocked() { return Demolitionist; }
+    }
+    public enum ZombieModeStarterLoadout { None,Melee,Gunner,Engineer,Demolitionist }
     public enum ZombieModeLifecyclePhase { None,SelectingMap,WaitingStarterChoice,Active }
     public enum ZombieModeCombatPhase { None,InitialPreparation,ExtractionOpportunity,SuccessExit }
     public enum ZombieModeFailureReason { StarterLoadoutFailed,SuccessfulExtraction }
     public enum ZombieModeRunOnlyObjectKind { ExtractionPoint }
     public sealed class ZombieModeRunState
     {
-        public int RunId=1,PurificationPoints; public long PendingCashInvestment; public string StarterAmmoCaliber;
+        public int RunId=1,PurificationPoints,RemainingInvestedPoints,EarnedPurificationPoints,LastSpendFromInvestedPoints; public long PendingCashInvestment,InvestedCashRemainder; public string StarterAmmoCaliber;
         public ZombieModeStarterLoadout StarterLoadout; public ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.WaitingStarterChoice; public ZombieModeCombatPhase CombatPhase;
         public readonly List<ZombiePurificationStar> PendingPurificationStars=new List<ZombiePurificationStar>();
         public bool ExtractionSuccessHandled,ExtractionChanneling,BeaconChanneling,ActiveSafeZoneActive;
@@ -82,6 +88,10 @@ namespace BossRush
     public static class ZombieModeFootMarkerPool { public static void Release(GameObject marker) { Probe.Trace.Add("release:"+marker.name); } }
     public static class ZombieModePickupAbsorbFx { public static void Play(GameObject value) { Probe.Trace.Add("absorb:"+value.name); } }
     public static class ZombieModeTuning { public const int StarterMaxQuality=5,StarterGunnerExtraAmmoCount=2000,CashToPurificationRatio=100; public const float ExtractionCountdownSeconds=15,ExtractionAreaTriggerRadius=3; }
+    public static class PortableSafeZoneDeviceConfig { public static void EnsureRuntimeFallbackRegistrationShell() { } }
+    public static class BossRushItemIds { public const int PortableSafeZoneDevice = 500058; }
+    public static class BarbedWirePackConfig { public const int TYPE_ID = 500060; }
+    public static class FoldableCoverPackConfig { public const int TYPE_ID = 500059; }
     public static class L10n { public static string T(string key) { return key; } public static string T(string chinese,string english) { return english; } }
     public sealed class ModBehaviour
     {
@@ -123,6 +133,13 @@ namespace BossRush
         private void TryNotifyZombieModeExtraction() { Probe.Trace.Add("notify-extraction"); }
         private void TryNotifyZombieModeExtractionFromFactory(Vector3 position) { Probe.Trace.Add("notify-extraction"); }
         private void TryLoadBaseSceneAfterZombieModeExtraction() { Probe.Trace.Add("load-base"); }
+        private bool TryGiveZombieModeItemToPlayerOrDrop(int id) { return true; }
+        private bool TryGiveZombieModeOfficialGrenades(int count, bool showPopup) { return true; }
+        private void ApplyZombieModeMetaRunStartBonuses(int runId) { }
+        private void ApplyInitialCorruptionPactForRunStart(int runId) { }
+        private void AddZombieModeSurgeEssence(int amount, bool allowVfx) { }
+        private float GetZombieModeCorruptionMultiplier() { return 1f; }
+        private void SettleZombieModeRunMedals(bool extracted) { }
         private void RegisterZombieModeRunOnlyObject(int runId,ZombieModeRunOnlyObjectKind kind,GameObject go,UnityEngine.Object target,Action cleanup) { Probe.Trace.Add("register-extraction"); }
     }
 }

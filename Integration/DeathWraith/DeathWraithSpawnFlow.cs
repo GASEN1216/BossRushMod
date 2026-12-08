@@ -210,6 +210,7 @@ namespace BossRush
                 ApplyWraithTierStats_DeathWraith(wraith, tier);
                 // 百兽志 P10：岚潮后正常出击里按加强表（你死时的生命上限 × 30 × 岚潮生命系数）、技能 ×2；翻转前 O(1) 返回。下面照旧补满。
                 StormSurgeMapBuff.OnNamedBoss(wraith, MapBossIds.DeathWraith);
+                RaidTierEnemyScaling.OnNamedBoss(wraith, MapBossIds.DeathWraith);
 
                 try
                 {

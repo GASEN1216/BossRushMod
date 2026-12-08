@@ -33,6 +33,13 @@ namespace BossRush
                 return;
             }
 
+            // 勋章解锁在入口再核一次，不只靠选择界面挡；选择界面此时已关，未解锁就按枪械开局，不能卡在选流派阶段。
+            if ((loadout == ZombieModeStarterLoadout.Engineer && !ZombieModeMetaService.IsEngineerUnlocked()) ||
+                (loadout == ZombieModeStarterLoadout.Demolitionist && !ZombieModeMetaService.IsDemolitionistUnlocked()))
+            {
+                loadout = ZombieModeStarterLoadout.Gunner;
+            }
+
             if (!GrantZombieModeStarterLoadout(loadout))
             {
                 FailZombieModeBeforeActive(ZombieModeFailureReason.StarterLoadoutFailed);
@@ -46,6 +53,8 @@ namespace BossRush
             UnlockZombieModeContainersForActiveRun(runId);
             BeginZombieModePreparation(runId, true, false);
             owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_Started"));
+            ApplyZombieModeMetaRunStartBonuses(runId);
+            ApplyInitialCorruptionPactForRunStart(runId);
         }
 
         // Melee = 近战×1（品质≤5）+ 医疗品×5 + 食物×3 + 饮料×2
@@ -54,7 +63,10 @@ namespace BossRush
         {
             try
             {
-                if (loadout != ZombieModeStarterLoadout.Melee && loadout != ZombieModeStarterLoadout.Gunner)
+                if (loadout != ZombieModeStarterLoadout.Melee &&
+                    loadout != ZombieModeStarterLoadout.Gunner &&
+                    loadout != ZombieModeStarterLoadout.Engineer &&
+                    loadout != ZombieModeStarterLoadout.Demolitionist)
                 {
                     return false;
                 }
@@ -134,6 +146,54 @@ namespace BossRush
                     grantedAny |= TryGiveRandomItemByTagsTimes(ZombieModeRuntimeModule.ZombieModeRewardTagFood, 1, 3, 2) > 0;
                     grantedAny |= TryGiveRandomItemByTagsTimes(ZombieModeRuntimeModule.ZombieModeRewardTagDrink, 1, 3, 1) > 0;
                 }
+                else if (loadout == ZombieModeStarterLoadout.Engineer || loadout == ZombieModeStarterLoadout.Demolitionist)
+                {
+                    int gunTypeId = FindRandomItemTypeByTags(ZombieModeRuntimeModule.ZombieModeRewardTagGun, 1, ZombieModeTuning.StarterMaxQuality);
+                    bool gunGranted = false;
+                    if (gunTypeId > 0)
+                    {
+                        Item gun = ItemAssetsCollection.InstantiateSync(gunTypeId);
+                        if (gun != null)
+                        {
+                            string caliber = TryReadZombieModeItemCaliber(gun);
+                            if (!string.IsNullOrEmpty(caliber))
+                            {
+                                runState.StarterAmmoCaliber = caliber;
+                            }
+                            ItemUtilities.SendToPlayer(gun, false, false);
+                            gunGranted = true;
+                            grantedAny = true;
+                        }
+                    }
+
+                    if (!gunGranted)
+                    {
+                        return false;
+                    }
+
+                    int ammoCount = Mathf.Max(60, ZombieModeTuning.StarterGunnerExtraAmmoCount / 2);
+                    TryGiveZombieModeStarterAmmo(runState.StarterAmmoCaliber, ammoCount);
+
+                    int guaranteedHealing = TryGiveZombieModeStarterGuaranteedHealingItems();
+                    if (guaranteedHealing < 2)
+                    {
+                        return false;
+                    }
+
+                    grantedAny |= TryGiveRandomItemByTagsTimes(ZombieModeRuntimeModule.ZombieModeRewardTagFood, 1, 3, 2) > 0;
+                    grantedAny |= TryGiveRandomItemByTagsTimes(ZombieModeRuntimeModule.ZombieModeRewardTagDrink, 1, 3, 1) > 0;
+                    if (loadout == ZombieModeStarterLoadout.Engineer)
+                    {
+                        PortableSafeZoneDeviceConfig.EnsureRuntimeFallbackRegistrationShell();
+                        TryGiveZombieModeItemToPlayerOrDrop(BossRushItemIds.PortableSafeZoneDevice);
+                        TryGiveZombieModeItemToPlayerOrDrop(BarbedWirePackConfig.TYPE_ID);
+                        TryGiveZombieModeItemToPlayerOrDrop(FoldableCoverPackConfig.TYPE_ID);
+                    }
+                    else
+                    {
+                        TryGiveZombieModeOfficialGrenades(4, false);
+                    }
+                }
 
                 if (!GrantZombieModeStarterProtectionSet())
                 {
@@ -197,7 +257,17 @@ namespace BossRush
         /// </summary>
         internal Sprite GetZombieModeStarterIcon(ZombieModeStarterLoadout loadout)
         {
-            return GetZombieModeTagIcon(loadout == ZombieModeStarterLoadout.Melee ? ZombieModeRuntimeModule.ZombieModeRewardTagMeleeWeapon : ZombieModeRuntimeModule.ZombieModeRewardTagGun);
+            switch (loadout)
+            {
+                case ZombieModeStarterLoadout.Melee:
+                    return GetZombieModeTagIcon(ZombieModeRuntimeModule.ZombieModeRewardTagMeleeWeapon);
+                case ZombieModeStarterLoadout.Engineer:
+                    return GetZombieModeTypeIcon(BossRushItemIds.PortableSafeZoneDevice);
+                case ZombieModeStarterLoadout.Demolitionist:
+                    return GetZombieModeTypeIcon(DragonDescendantConfig.IncendiaryGrenadeTypeId);
+                default:
+                    return GetZombieModeTagIcon(ZombieModeRuntimeModule.ZombieModeRewardTagGun);
+            }
         }
 
         internal Sprite GetZombieModeRewardIcon(ZombieModeRewardType rewardType)
@@ -261,22 +331,39 @@ namespace BossRush
 
     public sealed class ZombieModeStarterChoiceView : MonoBehaviour
     {
-        // 2026-09-23 审美审查（UC-05 / UC-07 / UC-11）：旧版是手搓的三层直角方框 + 第二套遮罩色、图标位写着「刀」「枪」两个汉字，
-        // 按钮手写 ColorBlock 绕过共享三态（悬停白字对比跌破 4.5:1）。现在与本模式其它模态同一套：
-        // CreateModalSurface（圆角底图、描边、投影、遮罩暗角淡入）+ CreateCard + 官方物品图标，按钮走共享次级样式。
-        // 两个流派是并列的二选一，不设主按钮；卡片强调条按流派分色（近战暖铜 WarningText，枪械钢蓝 RarityRare）。
+        private const float PanelW = 1140f;
+        private const float PanelH = 580f;
+        private const float CardW = 248f;
+        private const float CardH = 386f;
+        private const float CardGap = 18f;
+        private const float KeyArmSeconds = 0.35f;
+
+        private struct LoadoutEntry
+        {
+            public string CardName;
+            public string TitleKey;
+            public string DescKey;
+            public string SealKey;
+            public Color Accent;
+            public ZombieModeStarterLoadout Loadout;
+            public bool Locked;
+        }
+
         private int runId;
         private ModBehaviour owner;
         private ZombieModeUIHelper.ModalInputLease inputLease;
         private bool chosen;
+        private float keyArmTime;
+        private RectTransform panelRect;
+        private LoadoutEntry[] entries;
 
         public void Initialize(int newRunId, ModBehaviour newOwner)
         {
             runId = newRunId;
             owner = newOwner;
+            keyArmTime = Time.unscaledTime + KeyArmSeconds;
             Build();
             ClaimInputAndPause();
-            // 开局必选、没有「取消」：ESC 只用掉事件，不穿透去开官方暂停菜单（B-28）。
             PetNestCancelKey.Attach(gameObject, delegate { }, null);
         }
 
@@ -289,100 +376,268 @@ namespace BossRush
             ZombieModeUIHelper.ConfigureCanvasScaler(scaler);
             gameObject.AddComponent<GraphicRaycaster>();
 
-            GameObject panel = ZombieModeUIHelper.CreateModalSurface(
-                "Panel", transform, new Vector2(700f, 452f), BossRushUIColors.Accent);
+            BossRushUI.CreateBackdrop(transform);
 
+            GameObject panel = ZombieModeUIHelper.CreateRect("Panel", transform, new Vector2(0.5f, 0.5f), new Vector2(PanelW, PanelH));
+            panelRect = panel.GetComponent<RectTransform>();
+            Image panelBg = panel.AddComponent<Image>();
+            panelBg.raycastTarget = true;
+            BossRushInkSkin.ApplyInkPanel(panelBg, false);
+
+            // ── 顶部书法大题 + 金笔描边 ──
             TextMeshProUGUI title = ZombieModeUIHelper.CreateText("Title", panel.transform,
-                L10n.T("BossRush_ZombieMode_Starter_Title"), 28,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -34f), new Vector2(-48f, 44f),
-                TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
+                L10n.T("BossRush_ZombieMode_Starter_Title"), 30f,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -38f), new Vector2(PanelW - 120f, 48f),
+                TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
             title.fontStyle = FontStyles.Bold;
-            RectTransform starterBrush = BossRushInkSkin.CreateBrushStroke(
-                panel.transform, "AccentLine", new Vector2(360f, 5f), new Vector2(0f, -64f),
-                new Color(BossRushUIColors.Accent.r, BossRushUIColors.Accent.g, BossRushUIColors.Accent.b, 0.80f));
-            if (starterBrush != null) starterBrush.anchorMin = starterBrush.anchorMax = new Vector2(0.5f, 1f);
-            ZombieModeUIHelper.CreateText("Subtitle", panel.transform,
-                L10n.T("BossRush_ZombieMode_Starter_Subtitle"), 15,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -90f), new Vector2(-48f, 30f),
-                TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
+            title.characterSpacing = BossRushInkWidgets.IsMostlyLatin(title.text) ? 3f : 10f;
+            BossRushUI.ApplyGameFont(title);
+            BossRushInkTheme.AddTitleStroke(title);
 
-            CreateLoadoutCard(panel.transform, "MeleeCard", new Vector2(-157f, -42f),
-                L10n.T("BossRush_ZombieMode_Starter_Melee"),
-                L10n.T("BossRush_ZombieMode_Starter_Melee_Desc"),
-                BossRushUIColors.WarningText, ZombieModeStarterLoadout.Melee, 0);
-            CreateLoadoutCard(panel.transform, "GunnerCard", new Vector2(157f, -42f),
-                L10n.T("BossRush_ZombieMode_Starter_Gunner"),
-                L10n.T("BossRush_ZombieMode_Starter_Gunner_Desc"),
-                BossRushUIColors.RarityRare, ZombieModeStarterLoadout.Gunner, 1);
-            BossRushUI.PlayOpenAnimation(panel);
-        }
+            int pactTier = ZombieModeRuntimeModule.GetInitialCorruptionPactTier();
+            string pactName = L10n.T("BossRush_ZombieMode_Pact_Name_" + pactTier);
+            int initReqs = ZombieModeTuning.BaseWaveRequisitionGrant + ZombieModeMetaService.GetBonusWaveRequisitions();
+            string subtitleStr = string.Format(
+                L10n.T("BossRush_ZombieMode_Starter_SubtitleEx"),
+                pactName,
+                ZombieModeTuning.PactInitialCorruption[pactTier],
+                initReqs);
+            TextMeshProUGUI sub = ZombieModeUIHelper.CreateText("Subtitle", panel.transform,
+                subtitleStr, 14.5f,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -82f), new Vector2(PanelW - 120f, 28f),
+                TextAlignmentOptions.Center, BossRushInkParchmentColors.Bronze);
+            sub.fontStyle = FontStyles.Bold;
+            sub.enableAutoSizing = true;
+            sub.fontSizeMin = 12f;
+            sub.fontSizeMax = 14.5f;
 
-        private void CreateLoadoutCard(
-            Transform parent, string name, Vector2 position,
-            string title, string description, Color accentColor,
-            ZombieModeStarterLoadout loadout, int index)
-        {
-            Vector2 size = new Vector2(290f, 276f);
-            GameObject card = BossRush.BossRushUI.CreateCard(name, parent, position, size, BossRushUIColors.SurfaceRaised, accentColor);
+            BossRushInkSkin.CreateInkDivider(panel.transform, PanelW - 96f, new Vector2(0f, PanelH * 0.5f - 108f));
 
-            // 图标：该流派候选池里的官方武器图标；取不到就整块去掉，标题上移（不退回汉字）。
-            float y = 18f;
-            Sprite icon = owner != null ? owner.GetZombieModeStarterIcon(loadout) : null;
-            if (icon != null)
+            entries = new[]
             {
-                GameObject iconObject = ZombieModeUIHelper.CreateRect("Icon", card.transform,
-                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -y), new Vector2(120f, 72f), new Vector2(0.5f, 1f));
-                Image iconImage = iconObject.AddComponent<Image>();
-                iconImage.sprite = icon;
-                iconImage.preserveAspect = true;
-                iconImage.raycastTarget = false;
-                y += 72f + 8f;
+                new LoadoutEntry
+                {
+                    CardName = "MeleeCard",
+                    TitleKey = "BossRush_ZombieMode_Starter_Melee",
+                    DescKey = "BossRush_ZombieMode_Starter_Melee_Desc",
+                    SealKey = "BossRush_ZombieMode_Starter_Seal_Melee",
+                    Accent = BossRushInkParchmentColors.Cinnabar,
+                    Loadout = ZombieModeStarterLoadout.Melee,
+                    Locked = false
+                },
+                new LoadoutEntry
+                {
+                    CardName = "GunnerCard",
+                    TitleKey = "BossRush_ZombieMode_Starter_Gunner",
+                    DescKey = "BossRush_ZombieMode_Starter_Gunner_Desc",
+                    SealKey = "BossRush_ZombieMode_Starter_Seal_Gunner",
+                    Accent = BossRushInkParchmentColors.Bronze,
+                    Loadout = ZombieModeStarterLoadout.Gunner,
+                    Locked = false
+                },
+                new LoadoutEntry
+                {
+                    CardName = "EngineerCard",
+                    TitleKey = "BossRush_ZombieMode_Starter_Engineer",
+                    DescKey = "BossRush_ZombieMode_Starter_Engineer_Desc",
+                    SealKey = "BossRush_ZombieMode_Starter_Seal_Engineer",
+                    Accent = new Color(0.14f, 0.48f, 0.36f, 1f),
+                    Loadout = ZombieModeStarterLoadout.Engineer,
+                    Locked = !ZombieModeMetaService.IsEngineerUnlocked()
+                },
+                new LoadoutEntry
+                {
+                    CardName = "DemolitionistCard",
+                    TitleKey = "BossRush_ZombieMode_Starter_Demolitionist",
+                    DescKey = "BossRush_ZombieMode_Starter_Demolitionist_Desc",
+                    SealKey = "BossRush_ZombieMode_Starter_Seal_Demo",
+                    Accent = new Color(0.68f, 0.30f, 0.08f, 1f),
+                    Loadout = ZombieModeStarterLoadout.Demolitionist,
+                    Locked = !ZombieModeMetaService.IsDemolitionistUnlocked()
+                }
+            };
+
+            float totalW = CardW * entries.Length + CardGap * (entries.Length - 1);
+            float startX = -totalW * 0.5f + CardW * 0.5f;
+            float cardY = -44f;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                float x = startX + i * (CardW + CardGap);
+                CreateLoadoutCard(panel.transform, entries[i], new Vector2(x, cardY), i);
             }
 
-            TextMeshProUGUI titleText = ZombieModeUIHelper.CreateText("Title", card.transform, title, 22,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -(y + 17f)), new Vector2(-32f, 34f),
-                TextAlignmentOptions.Center, BossRushUIColors.TextPrimary);
-            titleText.fontStyle = FontStyles.Bold;
-            y += 34f + 6f;
-            ZombieModeUIHelper.CreateSeparator("Sep", card.transform,
-                new Vector2(0.15f, 1f), new Vector2(0.85f, 1f), new Vector2(0f, -y), 1f, BossRushUIColors.Divider);
-            y += 8f;
+            BossRushInkSkin.PlayInkReveal(panelRect);
+        }
 
-            float buttonHeight = 42f;
-            float descHeight = size.y - y - buttonHeight - 30f;
-            ZombieModeUIHelper.CreateText("Desc", card.transform, description, 15,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(2f, -(y + descHeight * 0.5f)), new Vector2(-40f, descHeight),
-                TextAlignmentOptions.TopLeft, BossRushUIColors.TextSecondary);
+        private void CreateLoadoutCard(Transform parent, LoadoutEntry entry, Vector2 position, int index)
+        {
+            Color accent = entry.Locked ? BossRushInkColors.PaperDim : entry.Accent;
+            GameObject card = ZombieModeUIHelper.CreateRect(entry.CardName, parent, new Vector2(0.5f, 0.5f), new Vector2(CardW, CardH));
+            card.GetComponent<RectTransform>().anchoredPosition = position;
 
-            ZombieModeStarterLoadout capturedLoadout = loadout;
-            UnityEngine.Events.UnityAction choose = delegate
+            Image bg = card.AddComponent<Image>();
+            BossRushInkSkin.ApplyInkPanel(bg, true, entry.Locked ? BossRushUIColors.Divider : accent);
+
+            // 左侧竖笔色条
+            BossRushInkSkin.CreateVerticalBrushStroke(
+                card.transform,
+                "SideBrush",
+                new Vector2(6f, CardH - 36f),
+                new Vector2(-CardW * 0.5f + 11f, 0f),
+                entry.Locked ? new Color(accent.r, accent.g, accent.b, 0.35f) : accent);
+
+            // 顶角雕刻流派方印 + 右上数字键角标
+            Color sealColor = entry.Locked ? BossRushUIColors.Divider : accent;
+            BossRushInkWidgets.CreateSealBadge(
+                card.transform,
+                L10n.T(entry.SealKey),
+                38f,
+                sealColor,
+                new Vector2(-CardW * 0.5f + 42f, CardH * 0.5f - 32f),
+                -6f,
+                false);
+
+            TextMeshProUGUI keyBadge = ZombieModeUIHelper.CreateText(
+                "Hotkey", card.transform, "[" + (index + 1) + "]", 13f,
+                new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-24f, -24f), new Vector2(40f, 24f),
+                TextAlignmentOptions.MidlineRight, BossRushInkParchmentColors.InkSoft);
+            keyBadge.enableAutoSizing = false;
+
+            // 武器/装备图标 + 柔光台（无图标时保留徽印水印台座避免空旷）
+            float y = 24f;
+            Sprite icon = owner != null ? owner.GetZombieModeStarterIcon(entry.Loadout) : null;
+            if (icon != null)
             {
-                if (chosen)
-                {
-                    return;
-                }
-                chosen = true;
-                RestoreInputState();
-                if (owner != null)
-                {
-                    owner.SelectZombieModeStarterLoadout(runId, capturedLoadout);
-                }
-                BossRushUIKit.PlayCloseAndDestroy(gameObject);
-            };
-            // 整张卡可点（B-28）；卡里的按钮只是把「能点」说清楚。
+                GameObject haloObj = ZombieModeUIHelper.CreateRect("IconHalo", card.transform,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                    new Vector2(0f, -(y + 34f)), new Vector2(96f, 96f), new Vector2(0.5f, 0.5f));
+                Image haloImg = haloObj.AddComponent<Image>();
+                haloImg.sprite = BossRushInkSkin.GetGlowSprite();
+                haloImg.color = new Color(accent.r, accent.g, accent.b, entry.Locked ? 0.14f : 0.34f);
+                haloImg.raycastTarget = false;
+
+                GameObject iconObj = ZombieModeUIHelper.CreateRect("Icon", card.transform,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                    new Vector2(0f, -(y + 2f)), new Vector2(92f, 68f), new Vector2(0.5f, 1f));
+                Image iconImg = iconObj.AddComponent<Image>();
+                iconImg.sprite = icon;
+                iconImg.preserveAspect = true;
+                iconImg.color = entry.Locked ? new Color(0.6f, 0.6f, 0.6f, 0.6f) : Color.white;
+                iconImg.raycastTarget = false;
+                y += 74f;
+            }
+            else
+            {
+                GameObject emblemBg = ZombieModeUIHelper.CreateRect("EmblemRing", card.transform,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                    new Vector2(0f, -(y + 26f)), new Vector2(56f, 56f), new Vector2(0.5f, 0.5f));
+                Image embImg = emblemBg.AddComponent<Image>();
+                embImg.sprite = BossRushInkSkin.GetSealSprite();
+                embImg.color = new Color(accent.r, accent.g, accent.b, entry.Locked ? 0.14f : 0.22f);
+                embImg.raycastTarget = false;
+                TextMeshProUGUI embTxt = ZombieModeUIHelper.CreateText("EmblemGlyph", emblemBg.transform,
+                    L10n.T(entry.SealKey), 24f, Vector2.zero, new Vector2(52f, 52f), TextAlignmentOptions.Center,
+                    new Color(accent.r, accent.g, accent.b, entry.Locked ? 0.45f : 0.85f));
+                embTxt.fontStyle = FontStyles.Bold;
+                y += 62f;
+            }
+
+            // 流派名称
+            TextMeshProUGUI titleText = ZombieModeUIHelper.CreateText("Title", card.transform, L10n.T(entry.TitleKey), 21f,
+                new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(4f, -(y + 18f)), new Vector2(-30f, 36f),
+                TextAlignmentOptions.Center, entry.Locked ? BossRushInkParchmentColors.InkSoft : BossRushInkParchmentColors.Ink);
+            titleText.fontStyle = FontStyles.Bold;
+            y += 38f;
+
+            BossRushInkSkin.CreateInkDivider(card.transform, CardW - 44f, new Vector2(0f, CardH * 0.5f - y));
+            y += 10f;
+
+            // 描述正文
+            float buttonH = 42f;
+            float descH = CardH - y - buttonH - 30f;
+            TextMeshProUGUI descText = ZombieModeUIHelper.CreateText("Desc", card.transform, L10n.T(entry.DescKey), 13.5f,
+                new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(4f, -(y + descH * 0.5f)), new Vector2(-36f, descH),
+                TextAlignmentOptions.TopLeft, BossRushInkParchmentColors.InkSoft);
+            descText.enableAutoSizing = true;
+            descText.fontSizeMin = 11f;
+            descText.fontSizeMax = 13.5f;
+
+            LoadoutEntry captured = entry;
+            UnityEngine.Events.UnityAction choose = delegate { ChooseEntry(captured, card.transform as RectTransform); };
+
             ZombieModeClickableCard.Make(card, choose);
+            string buttonText = L10n.T(entry.Locked ? "BossRush_ZombieMode_Starter_LockedBtn" : "BossRush_ZombieMode_Starter_Select");
             Button button = ZombieModeUIHelper.CreateButton(
                 "SelectBtn", card.transform,
-                L10n.T("BossRush_ZombieMode_Starter_Select"),
+                buttonText,
                 new Vector2(0.5f, 0f),
-                new Vector2(0f, 16f + buttonHeight * 0.5f),
-                new Vector2(200f, buttonHeight),
-                BossRushUIColors.SurfaceRaised, 17,
-                new Vector2(188f, 36f),
+                new Vector2(0f, 16f + buttonH * 0.5f),
+                new Vector2(196f, buttonH),
+                entry.Locked ? BossRushInkColors.SurfaceRaised : BossRushInkColors.CinnabarFill, 15f,
+                new Vector2(180f, 34f),
                 choose,
                 true);
-            BossRushUIKit.StyleSecondaryButton(button);
+            BossRushInkSkin.StyleInkButton(button, entry.Locked ? BossRushInkButtonRole.Secondary : BossRushInkButtonRole.Primary);
+
+            if (entry.Locked)
+            {
+                BossRushInkWidgets.CreateSealBadge(
+                    card.transform,
+                    L10n.T("BossRush_ZombieMode_Starter_LockSeal"),
+                    44f,
+                    BossRushInkColors.Cinnabar,
+                    new Vector2(CardW * 0.5f - 40f, -86f),
+                    12f,
+                    false);
+            }
+
             BossRushUIEntranceAnimation.Play(card, 0.06f + index * 0.06f, 0.24f, 14f);
+        }
+
+        private void ChooseEntry(LoadoutEntry entry, RectTransform cardRect)
+        {
+            if (chosen)
+            {
+                return;
+            }
+
+            if (entry.Locked)
+            {
+                NotificationText.Push(L10n.T("BossRush_ZombieMode_Starter_LockedTip"));
+                ZombieModeUiNudge.Flash(cardRect, L10n.T("BossRush_ZombieMode_Starter_LockedTip"));
+                return;
+            }
+
+            chosen = true;
+            BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxWarDrum);
+            RestoreInputState();
+            if (owner != null)
+            {
+                owner.SelectZombieModeStarterLoadout(runId, entry.Loadout);
+            }
+            BossRushInkSkin.PlayInkDismiss(gameObject, panelRect);
+        }
+
+        private void Update()
+        {
+            if (chosen || entries == null || Time.unscaledTime < keyArmTime || BossRushUI.IsGamePaused())
+            {
+                return;
+            }
+
+            for (int i = 0; i < entries.Length && i < 4; i++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
+                {
+                    ChooseEntry(entries[i], null);
+                    return;
+                }
+            }
         }
 
         private void ClaimInputAndPause()

@@ -145,6 +145,11 @@ namespace BossRush
         private bool deadSubscribed;
         private bool shutDown;
 
+        internal bool IsRaidMode { get; private set; }
+        internal bool ForceEscort { get; private set; }
+        internal static bool RaidPrecipitationSuppressed;
+        internal static Func<EnemyPresetInfo, CharacterRandomPreset, Teams, Vector3, Func<bool>, Cysharp.Threading.Tasks.UniTask<CharacterMainControl>> RaidSpawnBodyAsync;
+
         // ------------------------------------------------------------------
         // 生命周期（owner：WavesArenaRuntimeModule）
         // ------------------------------------------------------------------
@@ -165,6 +170,55 @@ namespace BossRush
                 Debug.LogWarning(LogPrefix + "战规启动失败（这一局按无战规打）: " + e.Message);
                 End();
             }
+        }
+
+        internal static void BeginRaid(ArenaTrialProfile profile, bool forceEscort, Func<bool> live)
+        {
+            End();
+            if (profile == null || live == null) return;
+            try
+            {
+                GameObject root = new GameObject(RootName);
+                ArenaTrials trials = root.AddComponent<ArenaTrials>();
+                Active = trials;
+                trials.SetupRaid(profile, forceEscort, live);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning(LogPrefix + "险境战规启动失败: " + e.Message);
+                End();
+            }
+        }
+
+        private void SetupRaid(ArenaTrialProfile profile, bool forceEscort, Func<bool> live)
+        {
+            arena = null;
+            isLive = live;
+            IsRaidMode = true;
+            ForceEscort = forceEscort;
+            WaveLive = true;
+            Profile = profile;
+            Sky = new ArenaTrialsSky(this);
+            Curses = new ArenaTrialsCurses(this);
+            Hazards = new ArenaTrialsHazards(this);
+            Affixes = new ArenaTrialsAffixes(this);
+            parts = new ArenaTrialPart[] { Sky, Curses, Hazards, Affixes };
+            if (!hurtSubscribed)
+            {
+                Health.OnHurt += OnAnyHurt;
+                hurtSubscribed = true;
+            }
+            if (!deadSubscribed)
+            {
+                Health.OnDead += OnAnyDeath;
+                deadSubscribed = true;
+            }
+            for (int i = 0; i < parts.Length; i++)
+            {
+                try { parts[i].OnBegin(); }
+                catch (Exception e) { Debug.LogWarning(LogPrefix + parts[i].GetType().Name + " 启动失败: " + e.Message); }
+            }
+            NotifyWaveStart(0, false);
         }
 
         internal static void End()
@@ -237,10 +291,44 @@ namespace BossRush
             appliedPlayer = null;
             foes.Clear();
             waveBosses.Clear();
-            ArenaExpeditionHud.SetTrialLines(string.Empty, string.Empty, false);
-            ArenaExpeditionHud.SetAmbience(ArenaExpeditionAmbience.None);
+            if (!IsRaidMode)
+            {
+                ArenaExpeditionHud.SetTrialLines(string.Empty, string.Empty, false);
+                ArenaExpeditionHud.SetAmbience(ArenaExpeditionAmbience.None);
+            }
+            else
+            {
+                RaidTierHud.SetTrialLines(string.Empty, string.Empty, false);
+                RaidTierHud.SetAmbience(ArenaExpeditionAmbience.None);
+            }
             arena = null;
             isLive = null;
+        }
+
+        internal void DispatchTrialLines(string omen, string line, bool animateOmen)
+        {
+            if (IsRaidMode) RaidTierHud.SetTrialLines(omen, line, animateOmen);
+            else ArenaExpeditionHud.SetTrialLines(omen, line, animateOmen);
+        }
+
+        internal void DispatchAmbience(ArenaExpeditionAmbience mode)
+        {
+            if (IsRaidMode) RaidTierHud.SetAmbience(mode);
+            else ArenaExpeditionHud.SetAmbience(mode);
+        }
+
+        internal void DispatchFlashAmbience(float strength)
+        {
+            if (IsRaidMode) RaidTierHud.FlashAmbience(strength);
+            else ArenaExpeditionHud.FlashAmbience(strength);
+        }
+
+        /// <summary>词缀与天灾表现里的闪屏：有战规时按竞技场 / 野外分发，没有时照旧给竞技场 HUD。</summary>
+        internal static void FlashAmbienceForActive(float strength)
+        {
+            ArenaTrials active = Active;
+            if (active != null) active.DispatchFlashAmbience(strength);
+            else ArenaExpeditionHud.FlashAmbience(strength);
         }
 
         private void OnDestroy()

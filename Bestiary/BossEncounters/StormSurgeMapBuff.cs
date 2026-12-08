@@ -141,13 +141,14 @@ namespace BossRush
         {
             ResetOfficialBossLevel();
             if (officialBossCrystals.ContainsKey(c)) return true;
-            Health health = c.Health;
-            float before = health != null ? health.MaxHealth : 0f;
+            float before = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);
             bool ok = StormSurgeBuff.TryBuffOfficialBoss(c);
-            if (health != null && health.MaxHealth > before)
+            float after = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);
+            Health health = c.Health;
+            if (after > before)
             {
                 float nativeLoot = NativeLootValue(c);
-                int crystals = BestiaryDropRules.OfficialBossCrystals(health.MaxHealth, health.BodyArmor, nativeLoot);
+                int crystals = BestiaryDropRules.OfficialBossCrystals(after, health != null ? health.BodyArmor : 0f, nativeLoot);
                 officialBossCrystals.Add(c, crystals);
             }
             return Record(c, null, ok, false);

@@ -41,6 +41,16 @@ public static class Program
         mod=Reset(); Check(!mod.Cleanup(300.01f,299.9f,false,false,false,true).Destroyed,"high value exemption kept");
         mod=Reset(); Check(!mod.Cleanup(300.01f,299.9f,false,false,true,false,true).Destroyed,"boss exemption kept");
 
+        // 2026-12-08: a wave change clears leftover boxes; close the open view first, and pay unclaimed elite-box value out as death stars.
+        var boxes=new ZombieModeRuntimeModule(); var elite=boxes.CleanupBox(true,3);
+        Check(elite.Destroyed && boxes.ClosedBoxes==1 && boxes.StarsSpawned==3 && boxes.StarsRecorded==3,"wave cleanup refunds an unopened elite box as stars");
+        boxes=new ZombieModeRuntimeModule(); var airdrop=boxes.CleanupBox(false,3);
+        Check(airdrop.Destroyed && boxes.ClosedBoxes==1 && boxes.StarsSpawned==0,"wave cleanup closes a non-elite box without paying stars");
+        boxes=new ZombieModeRuntimeModule(); boxes.CleanupBox(true,0);
+        Check(boxes.ClosedBoxes==1 && boxes.StarsSpawned==0 && boxes.StarsRecorded==0,"an emptied elite box pays nothing");
+        boxes=new ZombieModeRuntimeModule(); boxes.CleanupBox(true,3,false);
+        Check(boxes.StarsSpawned==0 && boxes.StarsRecorded==0,"a stale run never receives elite-box stars");
+
         mod=Reset(); mod.Begin(false); mod.Begin(false);
         Check(DuckNpcSpawner.Pending.Count==1 && mod.HasPending && mod.Placeholder,"cold restore deduplicates while pending");
         var resident=new CharacterMainControl(); DuckNpcSpawner.Pending[0].SetResult(resident);

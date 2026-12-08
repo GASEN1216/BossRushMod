@@ -612,6 +612,12 @@ namespace BossRush
                 FallbackLoader = BestiarySlingshot.EnsureRuntimeRegistration
             }, BestiarySlingshot.TypeId);
 
+            // 红绳铜铃（500449，内部常量 NurseBell）：零新增 bundle，克隆小物品 prefab。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = NurseBellConfig.EnsureRuntimeRegistration
+            }, NurseBellConfig.TYPE_ID);
+
             return plans;
         }
 

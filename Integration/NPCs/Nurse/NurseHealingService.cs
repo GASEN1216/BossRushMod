@@ -92,6 +92,7 @@ namespace BossRush
         {
             public float HpDeficit;
             public bool HasDebuffs;
+            public bool HealthRecoveryBlocked;
             public int PlayerLevel;
             public int Cost;
             public HealingStatus Status;
@@ -200,7 +201,9 @@ namespace BossRush
                     return false;
                 }
 
-                return quote.Status == HealingStatus.DebuffOnly || quote.Status == HealingStatus.NeedsHealing;
+                return quote.Status == HealingStatus.DebuffOnly
+                    || quote.Status == HealingStatus.NeedsHealing
+                    || quote.Status == HealingStatus.BloodDebt;
             }
             catch (Exception e)
             {
@@ -391,6 +394,12 @@ namespace BossRush
 
         public static int CalculateHealCost()
         {
+            return CalculateHealCost(out _);
+        }
+
+        internal static int CalculateHealCost(out HealingStatus status)
+        {
+            status = HealingStatus.FullHealthNoDebuff;
             try
             {
                 HealingQuote quote;
@@ -399,6 +408,7 @@ namespace BossRush
                     return 0;
                 }
 
+                status = quote.Status;
                 return quote.Cost;
             }
             catch (Exception e)
@@ -521,6 +531,11 @@ namespace BossRush
                     return HealingExecutionResult.Failure;
                 }
 
+                if (quote.Status == HealingStatus.BloodDebt)
+                {
+                    return HealingExecutionResult.Failure;
+                }
+
                 if (quote.Status == HealingStatus.InsufficientFunds)
                 {
                     ModBehaviour.DevLog(LOG_PREFIX + "治疗失败: 资金不足");
@@ -565,16 +580,23 @@ namespace BossRush
                 float oldHealth = player.Health.CurrentHealth;
                 float maxHealth = player.Health.MaxHealth;
 
-                player.Health.SetHealth(maxHealth);
-                if (player.Health.CurrentHealth + HEALTH_EPSILON < maxHealth)
+                bool recoveryBlocked = ArenaTrialsCurses.HealBlocked(player.Health);
+                if (recoveryBlocked && quote.HpDeficit > HEALTH_EPSILON)
                 {
-                    ModBehaviour.DevLog(LOG_PREFIX + "治疗失败: 血量未成功恢复到上限，尝试退款");
-                    if (paymentDeducted && finalCost > 0)
-                    {
-                        TryRefundMoney(finalCost, "治疗回血未生效", paymentContext);
-                    }
+                    TryRefundMoney(finalCost, "血债禁止恢复生命", paymentContext);
                     return HealingExecutionResult.Failure;
                 }
+                if (!quote.HealthRecoveryBlocked && !recoveryBlocked)
+                {
+                    player.Health.SetHealth(maxHealth);
+                    if (player.Health.CurrentHealth + HEALTH_EPSILON < maxHealth)
+                    {
+                        ModBehaviour.DevLog(LOG_PREFIX + "治疗失败: 血量未成功恢复到上限，尝试退款");
+                        TryRefundMoney(finalCost, "治疗回血未生效", paymentContext);
+                        return HealingExecutionResult.Failure;
+                    }
+                }
+                float healthRestored = Mathf.Max(0f, player.Health.CurrentHealth - oldHealth);
 
                 int debuffsCleared = 0;
                 bool debuffsRemain = false;
@@ -584,7 +606,7 @@ namespace BossRush
                     debuffsRemain = HasDebuffsInternal(player);
                 }
 
-                bool restoredHealth = maxHealth - oldHealth > HEALTH_EPSILON;
+                bool restoredHealth = healthRestored > HEALTH_EPSILON;
                 if (shouldClearDebuffs && debuffsRemain)
                 {
                     bool partialBenefitApplied = restoredHealth || debuffsCleared > 0;
@@ -601,7 +623,7 @@ namespace BossRush
                     treatmentApplied = true;
                     ModBehaviour.DevLog(
                         LOG_PREFIX + "治疗部分成功! 费用: " + finalCost +
-                        ", HP恢复: " + (maxHealth - oldHealth).ToString("F1") +
+                        ", HP恢复: " + healthRestored.ToString("F1") +
                         ", Debuff清除: " + debuffsCleared +
                         ", 剩余Debuff: true");
                     return HealingExecutionResult.PartialSuccess;
@@ -611,7 +633,7 @@ namespace BossRush
 
                 ModBehaviour.DevLog(
                     LOG_PREFIX + "治疗成功! 费用: " + finalCost +
-                    ", HP恢复: " + (maxHealth - oldHealth).ToString("F1") +
+                    ", HP恢复: " + healthRestored.ToString("F1") +
                     ", Debuff清除: " + debuffsCleared);
 
                 return HealingExecutionResult.Success;
@@ -800,7 +822,9 @@ namespace BossRush
             /// <summary>需要治疗（HP不满，可能也有Debuff）</summary>
             NeedsHealing,
             /// <summary>资金不足</summary>
-            InsufficientFunds
+            InsufficientFunds,
+            /// <summary>血债只允许击杀回血，且当前没有可处理的减益。</summary>
+            BloodDebt
         }
 
         private static bool TryBuildHealingQuote(out HealingQuote quote, bool includeAffordability, Component paymentContext = null)
@@ -815,8 +839,15 @@ namespace BossRush
                 return false;
             }
 
-            quote.HpDeficit = hpDeficit;
+            quote.HealthRecoveryBlocked = ArenaTrialsCurses.HealBlocked(player.Health);
+            quote.HpDeficit = quote.HealthRecoveryBlocked ? 0f : hpDeficit;
             quote.HasDebuffs = HasDebuffs();
+            if (quote.HealthRecoveryBlocked && hpDeficit > HEALTH_EPSILON && !quote.HasDebuffs)
+            {
+                quote.Status = HealingStatus.BloodDebt;
+                return true;
+            }
+
             quote.PlayerLevel = GetPlayerLevel();
             quote.Cost = CalculateHealCostInternal(quote.HpDeficit, quote.HasDebuffs, quote.PlayerLevel);
 
@@ -904,6 +935,9 @@ namespace BossRush
                     return NPCDialogueSystem.GetSpecialDialogue(NurseAffinityConfig.NPC_ID, "heal_no_money", level);
                 case HealingStatus.DebuffOnly:
                     return NPCDialogueSystem.GetSpecialDialogue(NurseAffinityConfig.NPC_ID, "heal_debuff_only", level);
+                case HealingStatus.BloodDebt:
+                    return L10n.T("血债未清，我帮不了你的伤。这个时候只能靠击杀恢复生命。",
+                        "I can't heal your wounds under Blood Debt. Only kills can restore your health.");
                 default:
                     return null;
             }

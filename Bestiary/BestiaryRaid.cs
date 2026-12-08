@@ -386,11 +386,12 @@ namespace BossRush
             }
         }
 
-        private bool RecallOneForCeiling(Vector3 at, int playerScene)
+        private bool RecallOneForCeiling(Vector3 at, int playerScene, BestiaryMember keep = null)
         {
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 Live m = live[i];
+                if (ReferenceEquals(m.Member, keep)) continue;
                 CharacterMainControl c = m.Member.Character;
                 float d2 = (c.transform.position - at).sqrMagnitude;
                 if (!BestiaryRules.OverflowRecallable(Biome, d2, FullHealth(c), SameScene(m.Scene, playerScene))) continue;
@@ -790,6 +791,8 @@ namespace BossRush
                 if (boss && !lairs.OnBossCreated(member, created.transform.position)) return;
                 if (!boss && !OnEventCreated(member, family, brood)) return;
                 if (stillRequested != null && !stillRequested()) return;
+                // 险境倍率、词缀与护卫放在确认刷成之后：硬失败销毁的这只不留挂件。
+                RaidTierEnemyScaling.OnBestiaryMember(created, boss);
                 member.Preset = clone;
                 clone = null;
                 live.Add(new Live { Member = member, Family = familyIndex, Scene = scene, FarSince = -1f });

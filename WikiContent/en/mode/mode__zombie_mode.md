@@ -2,14 +2,22 @@
 
 ### How It Plays
 
-- Enter with nothing while zombies keep coming; pick an upgrade after each wave, and the enemies scale up too.
-- Every 5th wave is a Boss wave; after it you can extract and convert Purification Points 1:1 into cash. Die and you lose it all.
+- Enter naked while zombie waves escalate; draft upgrades between waves as enemies scale up.
+- Uses the **Zero-Currency Corruption Loot × Crucible** loop: no cash is staked on entry and in-run terminal currency shopping is replaced by **Corruption Pressure** (double-edged damage/crit/lifesteal & bounty multipliers), **Surge Overcharge** (absorbing orbs and smelting fills a bar for extra card drafts + Field Requisitions), and **Field Requisition Charges**. Every 5th wave features a Boss Wave where you can extract or sign **Rift Overdrive** to push deeper.
 
-### Entry Requirements
+### Entry & Corruption Pacts
 
-- Buy a **Zombie Tide Invitation** from the base merchant; entry consumes 1, and you use it to pick the map.
-- Optionally invest cash: every 100 cash = 1 starting Purification Point; 0 is fine.
+- Buy a **Zombie Tide Invitation** from the base merchant; entry consumes 1 and opens the dual-panel **Deployment Scroll** (Corruption Pact on the left, permanent **Zombie Medals Sanctuary** upgrades on the right).
+- Zero cash entry required—pick **Corruption Pact 0–III** (0% / 25% / 50% / 75% initial Corruption): higher tiers grant global weapon damage (up to +50%), crit damage, lifesteal, Surge charge acceleration (up to 1.5x), elite/Boss loot quality (+0 to +3), and extraction/medal multiplier (up to x2.00), while boosting enemy move speed (+0% to +15%).
 - Everything you carry goes to storage on entry (naked entry).
+
+### Core Run Mechanics
+
+- **Surge Overcharge**: Picking up orbs and smelting backpack items charges the Surge Gauge (base threshold 120, +60 per burst, max 420). Filling it unleashes an overcharge wave and immediately grants **+1 bonus card draft** and **+1 Field Requisition**.
+- **Field Requisitions**: Replaces old terminal point pricing. Every preparation phase grants 2 Requisitions (upgradable with permanent Medals, max 9 stacked); elite kills, completed wave objectives, Surge Overcharges, and Crucible bursts each grant +1. Claiming any item/ammo or medical service costs flat **1 Requisition**.
+- **Field Crucible (Smelting)**: Tab 2 of the Supply Terminal melts non-essential backpack loot into Surge charge + **20% equipped weapon/armor durability repair**; every 3rd smelt triggers a **Forge Burst** that repairs 100% durability and grants +1 Requisition.
+- **Corruption Suppression & Corrupted Reroll**: Medical services 3 (Detox) and 5 (First Aid) inject a **-25% Corruption Suppressant**. When out of free reward refreshes, **Corrupted Reroll** (+10% Corruption, available below 95%) lets you keep rerolling cards.
+- **Rift Overdrive**: At Boss-node extraction prompts, toggling Rift Overdrive adds **+15% Corruption** on continue to immediately grant +1 Requisition and +1 elite loot quality on the next wave.
 
 ### Other Systems
 
@@ -19,9 +27,12 @@
 
 ### Starter Loadout Choice
 
+- Choose **1 of 4** classes on entry (the latter two unlock with 30 Zombie Medals each in the pre-run tab):
 - **Melee**: random melee weapon ×1 (quality ≤5), medical items (with guaranteed healing), food ×3, drinks ×2.
 - **Gunner**: random firearm ×1, one stack of matching ammo, medical ×3, food ×2, drinks ×1.
-- Both also get body armor, helmet and headset (quality ≤5); the choice doesn't limit which weapons you use later.
+- **Engineer**: random firearm ×1, Portable Safe-Zone Device & fortification packs (cover & barbed wire); unlocks Auto-Turret cards.
+- **Demolitionist**: random firearm ×1, 4 official grenades with kill/timer recharge; unlocks Explosion cards.
+- Every class also receives body armor, helmet and headset (quality ≤5); card rolls filter by class (Melee filters out projectile and reload cards).
 
 ### Core Loop
 
@@ -37,11 +48,10 @@
 - **Zombie Tide Beacon**: 3-second channel, skips the countdown and starts the next wave.
 - 12-48 zombies stay outside the zone during preparation, at most one added every 1.65 seconds.
 
-### Extraction Opportunity
+### Extraction Opportunity & Rift Decision
 
-- After each Boss Wave, preparation lets you choose to extract or keep fighting.
-- Extracting takes **15 seconds** standing in the extraction zone; leaving it cancels and starts the next wave.
-- Success: Purification Points convert 1:1 to cash, and you return to base with what you found.
+- After each Boss Wave, the **Rift Decision** report shows wave, kills, peak Corruption, multiplier, and Overcharges.
+- Pick **Keep Fighting** (with optional Rift Overdrive for +15% Corruption, +1 Requisition, and +1 elite quality) or **Extract Now**: guided by a 26m dual-layer sky pillar and off-screen compass, holding the extraction zone for **15 seconds** secures all carried loot and multiplies your run bounty score by Corruption (`x1.00–x2.00`) for cash and 100% Zombie Medals.
 
 ### Combat Waves
 
@@ -55,6 +65,11 @@
 - **Wave 5** (Boss Tide): 24 support zombies / defeat the Boss / 1.00s / 86%
 - Each new cycle adds +18 pressure and +18 kill target, with slightly faster refills.
 - Non-Boss move speed rises 3.5% per wave, capped at 100%; at most 150 normal zombies at once.
+- Starting Wave 2, normal waves rotate 5 objective types (previewed on the previous reward panel): **Sweep Zombies**, **Defend Purification Tower** (hold inside the marked perimeter), **Destroy Zombie Nests**, **Hunt Elite Squad**, and **Secure High-Value Airdrop** (open crate or hold 2.5s). Hunt Elite Squad counts only the elites that spawn and switches to Sweep Zombies if none spawn. On timeout, contamination +1 and a non-lethal health backlash trigger before advancing cleanly.
+
+#### Milestone Waves
+
+- Reaching waves **10 / 20 / 30 / 40 / 50** grants a milestone title, **+1 bonus high-tier card pick**, and bonus **Zombie Medals**, then endless scaling continues.
 
 #### Boss Waves
 
@@ -168,10 +183,11 @@
 - **Poison Trail**: leaves a toxic path while moving, 1.2m wide, 5s, 4 DPS.
 - **Death Cloud**: 5m radius, 6s, 5 DPS.
 
-### Purification Points
+### Purification Points and Drops
 
-- The mode's currency: every terminal item costs points, and extraction pays 1 cash per point.
-- Sources: **Purification Stars** from kills (auto-collected within 30m), cash invested at entry, the "Purification Points" reward option.
+- The mode's currency: terminal purchases deduct invested points FIFO first; on extraction, unspent invested points convert back 1:100 to cash plus 1:1 for combat-earned points.
+- Sources: **Purification Stars** from kills (auto-collected within 30m), cash invested at entry, the "Purification Points" reward option, and the terminal **Recycle Pack** tab.
+- Ordinary and special zombies no longer clog backpacks with junk; instead they award bonus Purification Stars and matching ammo for your active firearm via an aggregated pickup bubble. Elites drop high-quality **Elite Lootboxes** (up to 5 active; older ones auto-convert to stars).
 - Ordinary loose drops are cleared when the next wave starts (still grabbable during rewards and rest); Boss lootboxes stay until collected or the run ends.
 - High pollution pays more: +10% points per 10 pollution, up to +50%.
 
@@ -182,72 +198,62 @@
 - Higher pollution means more elites and specials, with more and stronger affixes.
 - Prices rise: at pollution 5/10/15/20/25, ×1.1/1.2/1.3/1.4/1.5.
 
-### Reward Selection
+### Reward Selection & Seven-Lineage Synergies
 
-- Normal waves: **pick 1 of 3**; wave 5 Boss: **pick 1 of 4**.
-- From the wave 10 Boss on: **1 of 4** combat upgrades (attributes, projectiles, triggers, mutators only), then **1 of 4** from the full pool.
-- Waves 1–2 always offer one offense upgrade matching your loadout and one medical, armor or healing option.
-- **3 free refreshes** per node, then 100 → 200 → 350 → 550 → 800 points.
+- Normal waves: **pick 1 of 3**; wave 5 Boss: **pick 1 of 4**; from wave 10 Boss on: **1 of 4** combat cards then **1 of 4** full pool; milestone waves and Surge Overcharges add extra selections.
+- Waves 1–2 guarantee one offense upgrade matching your loadout and one medical, armor, or healing option.
+- Base **3 free refreshes** per node (upgradeable with Zombie Medals), followed by **Corrupted Reroll** (+10% Corruption while below 95%), with a live Synergy Resonance preview bar above the cards.
+- **Seven-Lineage Synergies**: combat cards belong to Flame / Frost / Poison / Blood / Barrage (Gun only) / Bulwark / Shadow. Hits emit lineage-colored sparks in combat, while a compact 7-seal HUD strip tracks stack counts and briefly expands when a new synergy forms; the Supply Terminal's **Synergies** tab lists all seven with both tiers.
 
 #### Reward Categories
 
 - **Attribute**: permanent HP, speed, melee / ranged damage, reload speed, damage reduction.
 - **Equipment**: random weapons, ammo, medical, armor, high-quality items, Portable Safe-Zone Device.
-- **Economy**: Purification Points, refresh discounts, healing, low-quality junk recycling (weapons, ammo, medical, food, keys and the like are kept).
-- **NPC**: temporarily summon a merchant, nurse, goblin or courier.
-- **Fortification**: defensive structure supply packs.
-- **Pact**: high-risk high-reward, may add pollution.
+- **Support & Utility**: refresh discounts, healing (legacy pure-currency cards were retired in the zero-currency overhaul).
+- **NPC**: temporarily deploy Supply/Medical terminals or summon Dingdang, Yu Zhi, or Awen to the safe zone.
+- **Fortification**: defensive structure supply packs; Engineer also rolls **Auto-Turret**, **Turret Overclock**, and **Fortress Protocol**.
+- **Pact**: high-risk high-reward, may add pollution or Corruption.
 - **Insurance**: keep some items on death.
 - **Event**: high-value airdrop, elite squad.
+- **Melee & Blast**: Melee rolls Sweep Range, Flurry, Dash Slash, and Crit Mastery (plus Flame/Frost/Poison/Armor-Break apply to melee hits); Demolitionist rolls **Martyr Blast**, **Chain Detonation**, and **Expanded Blast**. Expanded Blast also boosts the radius and damage of standard damaging grenades you throw.
 - **Projectile**: penetration, burn, cold, poison, armor break, trident, spray, stasis, ricochet, fork, return, helix, trail; most stack to 3.
 - **Trigger**: lifesteal, crit burst, purification siphon, second wind, doom pulse.
 - **Mutator**: crit focus, bullet time, guardian shield, quick reload, dash boost.
-- **Battlefield**: ammo rain, purge aura, curse trap, black hole, gravity drag.
+- **Battlefield**: ammo rain (Gun classes), purge aura, curse trap, black hole, gravity drag.
 
-### Supply Terminal
+### Field Supply & Medical Terminals
 
-#### Normal Wave Stock
+#### Requisition Stock & Crucible Smelting
 
-- Appears in the safe zone each preparation phase; everything costs Purification Points. Format: stock; price:
-- **Firearm** — stock 1; 500
-- **Melee Weapon** — stock 1; 300
-- **Accessory** — stock 1; 260
-- **Ammo** — 120 purchases; 100 each, 200 rounds
-- **Helmet** — stock 1; 350
-- **Armor** — stock 1; 400
-- **Backpack** — stock 1; 260
-- **Totem** — stock 1; 500
-- **Mask** — stock 1; 180
-- **Medical** — stock 3; 80
-- **Food** — stock 4; 30
-- **Drinks** — stock 4; 30
-- **Bait** — stock 3; 45
-- Boss nodes: quality rises to 3–6 with higher prices; drinks stock 3 at base price 50.
+- Every stock entry costs **1 Field Requisition**: firearms, melee weapons, accessories, 200 matching ammo rounds, helmets, armor, backpacks, totems, masks/headsets, medical (stock 3), food (stock 4), drinks (stock 4), and bait (stock 3); Boss-node stock rises to Quality 3–6.
+- Tab 2 (**Crucible Smelt**) keeps active gun ammo, medical, food/drink, fortifications, and slotted gear while melting other standalone loot into **Surge Essence** and **20% equipped gear repair**; every 3 smelts triggers a full 100% repair + **1 Requisition**.
 
-#### Nurse Services
+#### Medical Services
 
-- **Heal 50% HP** — 120; 5 uses
-- **Full Heal** — 300; 2 uses
-- **Detox** — 80; 4 uses
-- **Stop Bleeding** — 60; 4 uses
-- **First Aid (revive insurance)** — 500; 1 use
+- Flat **1 Field Requisition** per service across 5 stamped ink strips:
+- **Heal 50% HP** (Heal) — 5 uses
+- **Full Heal** (Full) — 2 uses
+- **Detox** (Detox) — 4 uses · injects **-25% Corruption Suppressant**
+- **Stop Bleeding** (Clot) — 4 uses
+- **First Aid (revive insurance)** (Aid) — 1 use · injects **-25% Corruption Suppressant**
 
 ### Fortification System
 
 - Fortification packs from rewards place **Foldable Cover** (cover), **Reinforced Roadblock** (blocks zombies), **Barbed Wire** (slows and damages).
 - **Emergency Repair Spray** fixes damaged fortifications; normal-wave packs have 1 of each, Boss-node packs 2.
 
+### Meta Progression (Zombie Medals Sanctuary)
+
+- Each run awards **Zombie Medals** scaled by the **Corruption Multiplier (x1.00–x2.00)** (100% on extraction, 50% on death), saved per save slot.
+- The **Sanctuary** scroll on the pre-run deployment modal offers 8 permanent upgrades: **Free Refresh +**, **Starter Card Pick**, **Starter Surge** (+25% initial Surge per level), **Card Ban Slots**, **Field Requisitions** (+1 wave Requisition per level), **Elite Loot Quality**, **Unlock Engineer**, and **Unlock Demolitionist**.
+
 ### Death
 
-- Death ends the run: Purification Points are lost, no cash, and the invitation isn't refunded.
-- Insurance rewards can keep some items.
+- Death ends the run: in-run Corruption bounties and unextracted loot are lost and the invitation isn't refunded; insured items are kept and you still earn 50% of Corruption-multiplied Zombie Medals.
 
 ### Tips
 
-- Invest some cash at entry so you can buy gear after wave 1.
-- Melee loadout has more healing for close fights; Gunner has ammo for kiting.
-- Weigh extraction after every Boss Wave: harder later, but more points.
-- Shielder's group shield makes everything tanky; kill it first.
-- Hunter stays frenzied from 30% HP until death; keep HP for its dash and burst the last stretch.
-- Don't fight Splitter in tight spaces; the small zombies block you.
-- Penetration + Burn works with almost anything; grab lifesteal triggers early.
+- Pick **Corruption Pact I–II** once comfortable: early bonus damage and faster Surge charges accelerate Wave 1–3 scaling.
+- Smelt spare loot in groups of 3 inside the Supply Terminal's **Crucible Smelt** tab for full gear repair and a free Requisition charge.
+- When Corruption reaches 50%+, a pulsing crimson vignette warns at screen edges—use Medical **Detox** or **First Aid** to pull Corruption down by 25%.
+- Open the Supply Terminal's **Synergies** tab to check exact 7-Lineage tier bonuses matching the Resonance preview on reward selection.

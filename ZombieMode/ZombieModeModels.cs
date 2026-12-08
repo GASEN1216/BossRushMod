@@ -84,14 +84,24 @@ namespace BossRush
     {
         None,
         Melee,
-        Gunner
+        Gunner,
+        Engineer,
+        Demolitionist
+    }
+
+    public enum ZombieModeWaveObjectiveType
+    {
+        KillCount = 0,
+        DefendPurificationTower,
+        DestroyNests,
+        HuntEliteSquad,
+        GrabAirdrop
     }
 
     public enum ZombieModeRewardType
     {
         PurificationPoints,
         Heal,
-        RandomSupply,
         RandomHighQualityItem,
         StarterReroll,
         RandomMeleeWeapon,
@@ -99,7 +109,6 @@ namespace BossRush
         AmmoSupply,
         MedicalSupply,
         ArmorOrHelmet,
-        RecycleBackpackJunk,
         PortableSafeZoneDevice,
         CurrentNodeFreeRefresh,
         NextNodeFreeRefresh,
@@ -159,7 +168,17 @@ namespace BossRush
         BattlefieldPurgeAura,
         BattlefieldCurseTrap,
         BattlefieldBlackHole,
-        BattlefieldGravityDrag
+        BattlefieldGravityDrag,
+        MeleeSweepRange,
+        MeleeFlurry,
+        MeleeDashSlash,
+        MeleeCritMastery,
+        EngineerAutoTurret,
+        EngineerTurretOverclock,
+        EngineerFortressRepair,
+        DemoMartyrBlast,
+        DemoChainDetonation,
+        DemoBlastRadius
     }
 
     public enum ZombieModeRewardCategory
@@ -465,6 +484,32 @@ namespace BossRush
         public float OptionTradeoffReloadSpeedPenalty;
         public float OptionTradeoffDamageTakenPenalty;
         public float OptionTradeoffMaxHealthPenalty;
+        public float CorruptionLifestealRate;
+        public int MeleeSweepRangeStacks;
+        public int MeleeFlurryStacks;
+        public int MeleeFlurryHitCounter;
+        public float LastMeleeFlurryTriggerTime = -999f;
+        public float LastMeleeSweepTriggerTime = -999f;
+        public int MeleeDashSlashStacks;
+        public float MeleeDashSlashWindowEndTime = -999f;
+        public int MeleeCritMasteryStacks;
+        public readonly int[] SynergyCounts = new int[8];
+        public float LastSynergyFlameNovaTime = -999f;
+        public float LastSynergyFrostShatterTime = -999f;
+        public float LastSynergyPoisonProcTime = -999f;
+        public float LastSynergyBloodBonusTime = -999f;
+        public float LastSynergyBastionHealTime = -999f;
+        public float SynergySwiftDashWindowEndTime = -999f;
+        public float LastSynergySwiftBonusTime = -999f;
+        public int EngineerAutoTurretStacks;
+        public int EngineerTurretOverclockStacks;
+        public int EngineerFortressRepairStacks;
+        public int DemoMartyrBlastStacks;
+        public int DemoChainDetonationStacks;
+        public int DemoBlastRadiusStacks;
+        public float LastDemoMartyrTime = -999f;
+        public float LastDemoChainTime = -999f;
+        public float LastTurretAutoDeployTime = -999f;
         public readonly List<BossRushStatModifierRecord> ModifierRecords = new List<BossRushStatModifierRecord>();
         public readonly List<BossRushStatModifierRecord> GuardianShieldRecords = new List<BossRushStatModifierRecord>();
         public readonly List<BossRushStatModifierRecord> ContractRuntimeModifierRecords = new List<BossRushStatModifierRecord>();
@@ -517,6 +562,32 @@ namespace BossRush
             OptionTradeoffReloadSpeedPenalty = 0f;
             OptionTradeoffDamageTakenPenalty = 0f;
             OptionTradeoffMaxHealthPenalty = 0f;
+            CorruptionLifestealRate = 0f;
+            MeleeSweepRangeStacks = 0;
+            MeleeFlurryStacks = 0;
+            MeleeFlurryHitCounter = 0;
+            LastMeleeFlurryTriggerTime = -999f;
+            LastMeleeSweepTriggerTime = -999f;
+            MeleeDashSlashStacks = 0;
+            MeleeDashSlashWindowEndTime = -999f;
+            MeleeCritMasteryStacks = 0;
+            System.Array.Clear(SynergyCounts, 0, SynergyCounts.Length);
+            LastSynergyFlameNovaTime = -999f;
+            LastSynergyFrostShatterTime = -999f;
+            LastSynergyPoisonProcTime = -999f;
+            LastSynergyBloodBonusTime = -999f;
+            LastSynergyBastionHealTime = -999f;
+            SynergySwiftDashWindowEndTime = -999f;
+            LastSynergySwiftBonusTime = -999f;
+            EngineerAutoTurretStacks = 0;
+            EngineerTurretOverclockStacks = 0;
+            EngineerFortressRepairStacks = 0;
+            DemoMartyrBlastStacks = 0;
+            DemoChainDetonationStacks = 0;
+            DemoBlastRadiusStacks = 0;
+            LastDemoMartyrTime = -999f;
+            LastDemoChainTime = -999f;
+            LastTurretAutoDeployTime = -999f;
             ModifierRecords.Clear();
             GuardianShieldRecords.Clear();
             ContractRuntimeModifierRecords.Clear();
@@ -573,6 +644,28 @@ namespace BossRush
         public bool SafeZoneBound;
     }
 
+    public sealed class ZombieModeTerminalRecycleCandidate
+    {
+        public ItemStatsSystem.Item Item;
+        public string Name;
+        public int Count;
+        public int Points;
+        public int SurgeEssence;
+        public Sprite Icon;
+    }
+
+    public sealed class ZombieModeSynergyHudEntry
+    {
+        public ZombieModeSynergyLineage Lineage;
+        public int Count;
+        public bool Tier2Active;
+        public bool Tier4Active;
+        public Color LineageColor;
+        public string ShortSeal;
+        public string LineageName;
+        public string ActiveDesc;
+    }
+
     public sealed class ZombieModeDropCandidate
     {
         public GameObject GameObject;
@@ -580,6 +673,8 @@ namespace BossRush
         public float SpawnTime;
         public bool HighValue;
         public bool BossDrop;
+        public bool EliteLootbox;
+        public int EstimatedStarValue;
     }
 
     public sealed class ZombieModeBossDrop
@@ -675,6 +770,7 @@ namespace BossRush
         public long ConfirmedCashInvested;
         public readonly List<ZombiePurificationStar> PendingPurificationStars = new List<ZombiePurificationStar>();
         public int CurrentWave;
+        public int LastCompletedWave;
         public int CurrentWaveKillTarget;
         public int CurrentWaveKills;
         public readonly List<ZombieModeBossInstance> CurrentWaveBossInstances = new List<ZombieModeBossInstance>();
@@ -682,6 +778,23 @@ namespace BossRush
         /// <summary>同场 Boss 伤害技能的下一个可起手时刻（丧尸模式 unscaled 时间轴），见 BossSkillGlobalSpacingSeconds。</summary>
         public float NextBossSkillWindowTime;
         public int PurificationPoints;
+        public int RemainingInvestedPoints;
+        public long InvestedCashRemainder;
+        public int EarnedPurificationPoints;
+        public int LastSpendFromInvestedPoints;
+        // Zero-currency Corruption x Surge x Field Requisition x Crucible state
+        public int InitialCorruptionPactTier;
+        public float CorruptionLevel;
+        public float PeakCorruptionLevel;
+        public int CorruptionSurgeCharge;
+        public int CorruptionSurgeThreshold = ZombieModeTuning.SurgeBaseThreshold;
+        public int CorruptionSurgeOvercharges;
+        public int BonusSurgePicksPending;
+        public int FieldRequisitionCharges;
+        public int CrucibleSmeltProgress;
+        public int TotalRunKills;
+        public int RiftOverdriveCount;
+        public bool NextWaveRiftOverdrivePending;
         public readonly List<ZombieModeSpawnPoint> EffectiveSpawnPoints = new List<ZombieModeSpawnPoint>();
         public float PeriodicSpawnTimer;
         public int NextSpawnPointIndex;
@@ -744,6 +857,26 @@ namespace BossRush
         public bool ContainersRefilled;
         public ZombieModeStarterLoadout StarterLoadout = ZombieModeStarterLoadout.None;
         public string StarterAmmoCaliber = string.Empty;
+        public int RunBossKills;
+        public int MilestoneBonusMedals;
+        public int LastMilestoneWave;
+        public int PendingMilestoneRewardWave;
+        public bool MedalsSettled;
+        public bool StarterFreePickPending;
+        public int RemainingBansThisRun;
+        public readonly HashSet<ZombieModeRewardType> BannedRewardTypes = new HashSet<ZombieModeRewardType>();
+        public int DemolitionistKillCounter;
+        public float DemolitionistNextGrenadeTime;
+        public ZombieModeWaveObjectiveType CurrentWaveObjective = ZombieModeWaveObjectiveType.KillCount;
+        public ZombieModeWaveObjectiveType NextWaveObjective = ZombieModeWaveObjectiveType.KillCount;
+        public int ObjectiveTargetCount;
+        public int ObjectiveProgressCount;
+        public float ObjectiveElapsedSeconds;
+        public float ObjectiveDurationSeconds;
+        public float ObjectiveTimeoutSeconds;
+        public bool ObjectiveTimedOut;
+        public Vector3 ObjectiveCenter;
+        public bool ObjectiveActive;
         public readonly List<ZombieModeSpawnPoint> SpawnPoints = new List<ZombieModeSpawnPoint>();
         public readonly List<ZombieModeRunOnlyRecord> RunOnlyObjects = new List<ZombieModeRunOnlyRecord>();
         public readonly ZombieModeOptionRuntimeState OptionRuntime = new ZombieModeOptionRuntimeState();
@@ -763,12 +896,29 @@ namespace BossRush
             ConfirmedCashInvested = 0L;
             PendingPurificationStars.Clear();
             CurrentWave = 0;
+            LastCompletedWave = 0;
             CurrentWaveKillTarget = 0;
             CurrentWaveKills = 0;
             CurrentWaveBossInstances.Clear();
             CurrentWaveBossesRemaining = 0;
             NextBossSkillWindowTime = 0f;
             PurificationPoints = 0;
+            RemainingInvestedPoints = 0;
+            InvestedCashRemainder = 0L;
+            EarnedPurificationPoints = 0;
+            LastSpendFromInvestedPoints = 0;
+            InitialCorruptionPactTier = 0;
+            CorruptionLevel = 0f;
+            PeakCorruptionLevel = 0f;
+            CorruptionSurgeCharge = 0;
+            CorruptionSurgeThreshold = ZombieModeTuning.SurgeBaseThreshold;
+            CorruptionSurgeOvercharges = 0;
+            BonusSurgePicksPending = 0;
+            FieldRequisitionCharges = 0;
+            CrucibleSmeltProgress = 0;
+            TotalRunKills = 0;
+            RiftOverdriveCount = 0;
+            NextWaveRiftOverdrivePending = false;
             EffectiveSpawnPoints.Clear();
             PeriodicSpawnTimer = 0f;
             NextSpawnPointIndex = 0;
@@ -820,6 +970,26 @@ namespace BossRush
             ContainersRefilled = false;
             StarterLoadout = ZombieModeStarterLoadout.None;
             StarterAmmoCaliber = string.Empty;
+            RunBossKills = 0;
+            MilestoneBonusMedals = 0;
+            LastMilestoneWave = 0;
+            PendingMilestoneRewardWave = 0;
+            MedalsSettled = false;
+            StarterFreePickPending = false;
+            RemainingBansThisRun = 0;
+            BannedRewardTypes.Clear();
+            DemolitionistKillCounter = 0;
+            DemolitionistNextGrenadeTime = 0f;
+            CurrentWaveObjective = ZombieModeWaveObjectiveType.KillCount;
+            NextWaveObjective = ZombieModeWaveObjectiveType.KillCount;
+            ObjectiveTargetCount = 0;
+            ObjectiveProgressCount = 0;
+            ObjectiveElapsedSeconds = 0f;
+            ObjectiveDurationSeconds = 0f;
+            ObjectiveTimeoutSeconds = 0f;
+            ObjectiveTimedOut = false;
+            ObjectiveCenter = Vector3.zero;
+            ObjectiveActive = false;
             SpawnPoints.Clear();
             RunOnlyObjects.Clear();
             OptionRuntime.Reset();
@@ -853,11 +1023,38 @@ namespace BossRush
             PendingCashInvestment = 0L;
             ConfirmedCashInvested = 0L;
             CurrentWave = 0;
+            LastCompletedWave = 0;
             CurrentWaveKillTarget = 0;
             CurrentWaveKills = 0;
             CurrentWaveBossesRemaining = 0;
+            CurrentWaveObjective = ZombieModeWaveObjectiveType.KillCount;
+            NextWaveObjective = ZombieModeWaveObjectiveType.KillCount;
+            ObjectiveTargetCount = 0;
+            ObjectiveProgressCount = 0;
+            ObjectiveElapsedSeconds = 0f;
+            ObjectiveDurationSeconds = 0f;
+            ObjectiveTimeoutSeconds = 0f;
+            ObjectiveTimedOut = false;
+            ObjectiveCenter = Vector3.zero;
+            ObjectiveActive = false;
             NextBossSkillWindowTime = 0f;
             PurificationPoints = 0;
+            RemainingInvestedPoints = 0;
+            InvestedCashRemainder = 0L;
+            EarnedPurificationPoints = 0;
+            LastSpendFromInvestedPoints = 0;
+            InitialCorruptionPactTier = 0;
+            CorruptionLevel = 0f;
+            PeakCorruptionLevel = 0f;
+            CorruptionSurgeCharge = 0;
+            CorruptionSurgeThreshold = ZombieModeTuning.SurgeBaseThreshold;
+            CorruptionSurgeOvercharges = 0;
+            BonusSurgePicksPending = 0;
+            FieldRequisitionCharges = 0;
+            CrucibleSmeltProgress = 0;
+            TotalRunKills = 0;
+            RiftOverdriveCount = 0;
+            NextWaveRiftOverdrivePending = false;
             PeriodicSpawnTimer = 0f;
             NextSpawnPointIndex = 0;
             PreparationTimer = 0f;
@@ -897,6 +1094,16 @@ namespace BossRush
             ContainersRefilled = false;
             StarterLoadout = ZombieModeStarterLoadout.None;
             StarterAmmoCaliber = string.Empty;
+            RunBossKills = 0;
+            MilestoneBonusMedals = 0;
+            LastMilestoneWave = 0;
+            PendingMilestoneRewardWave = 0;
+            MedalsSettled = false;
+            StarterFreePickPending = false;
+            RemainingBansThisRun = 0;
+            BannedRewardTypes.Clear();
+            DemolitionistKillCounter = 0;
+            DemolitionistNextGrenadeTime = 0f;
             OptionRuntime.Reset();
         }
 

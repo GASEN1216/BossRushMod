@@ -168,6 +168,12 @@ namespace BossRush
         }
 
         /// <summary>立即隐藏但保留对象（切场景 / 事件间隔用）。幂等。</summary>
+        /// <summary>事件徽章当前是否显示在屏幕上；险境 HUD 据此下移，不再按名字全场景查找。</summary>
+        internal static bool IsBadgeShown
+        {
+            get { return _badge != null && _badge.activeInHierarchy; }
+        }
+
         internal static void HideImmediate()
         {
             try

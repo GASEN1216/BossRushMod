@@ -31,6 +31,11 @@ namespace BossRush
             get { return pendingZombieMapEntryIndex; }
         }
 
+        internal static bool IsZombieSelectionActive()
+        {
+            return pendingZombieEntryFromMapSelection || zombieEntryObjects.Count > 0;
+        }
+
         public static string GetPendingTargetSubSceneName()
         {
             BossRushMapConfig[] configs = ModBehaviour.GetAllMapConfigs();

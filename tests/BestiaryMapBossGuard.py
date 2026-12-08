@@ -283,9 +283,13 @@ def main():
     in_order(explosion, ["skillExplosionSource = info.fromCharacter;", "manager.CreateExplosion(center, radius, info, fx, shake, false);",
                          "finally { skillExplosionSource = previous; }"], "E 仅在这次官方爆炸调用期间识别主动技能", errors)
     official = compact(method_body(mapbuff, "private static bool BuffOfficialBoss(CharacterMainControl c)"))
-    in_order(official, ["StormSurgeBuff.TryBuffOfficialBoss(c);", "health.MaxHealth > before", "NativeLootValue(c)",
-                        "BestiaryDropRules.OfficialBossCrystals(health.MaxHealth, health.BodyArmor, nativeLoot)", "officialBossCrystals.Add(c, crystals);"],
-             "E 官方 Boss 实际加强成功后按官方原生掉落价值与最终生命、身甲登记补偿", errors)
+    in_order(official, ["float before = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);",
+                        "StormSurgeBuff.TryBuffOfficialBoss(c);",
+                        "float after = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);",
+                        "after > before", "NativeLootValue(c)",
+                        "BestiaryDropRules.OfficialBossCrystals(after, health != null ? health.BodyArmor : 0f, nativeLoot)",
+                        "officialBossCrystals.Add(c, crystals);"],
+             "E 官方 Boss 实际加强成功后按官方原生掉落价值与岚潮后不含险境的基准生命、身甲登记补偿", errors)
     reward = compact(method_body(mapbuff, "internal static void OnOfficialBossDead(CharacterMainControl c)"))
     in_order(reward, ["officialBossLevel != LevelManager.Instance", "officialBossCrystals.TryGetValue(c, out crystals)",
                        "officialBossCrystals.Remove(c);", "crystals > 0 && StormSurgeBuff.InBuffRaid()",

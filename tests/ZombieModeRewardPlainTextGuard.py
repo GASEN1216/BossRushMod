@@ -8,11 +8,10 @@ LOCALIZATION = Path("Localization/LocalizationInjector.cs")
 
 EXPECTED_CN_PHRASES = {
     "BossRush_ZombieMode_Reward_Heal": ["生命回满"],
-    "BossRush_ZombieMode_Reward_RandomSupply": ["随机补给物品"],
     "BossRush_ZombieMode_Reward_RandomHighQualityItem": ["随机高品质物品"],
     "BossRush_ZombieMode_Reward_StarterReroll": ["按流派补武器"],
     "BossRush_ZombieMode_Reward_TempMerchant": ["补给终端", "保底高品质"],
-    "BossRush_ZombieMode_Reward_TempNurse": ["医疗终端", "净化点治疗"],
+    "BossRush_ZombieMode_Reward_TempNurse": ["医疗终端", "支援令治疗", "抑制腐化"],
     "BossRush_ZombieMode_Reward_FortificationPack": ["掩体", "路障", "铁丝网", "维修喷剂"],
     "BossRush_ZombieMode_Reward_ContractPollutionDeal": ["污染 +1/+2", "净化点 -80/-150"],
     "BossRush_ZombieMode_Reward_ContractGearDeal": ["污染 +2/+3", "净化点 -60/-120", "高阶枪械", "护甲/头盔"],

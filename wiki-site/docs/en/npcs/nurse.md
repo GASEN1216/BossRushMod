@@ -17,9 +17,9 @@ A nurse out of J-Lab who runs a field clinic in Duckov. **Your healer and debuff
 </div>
 
 
-- **Chat** (from start) — once a day, Affinity +30
+- **Chat** (from start) — once a day, Affinity +30; your first chat also grants the **Red-Cord Bell**. Ring it on a raid or in the Arena and she comes running; the 180-second cooldown starts when she arrives. Lost it? Chat with her again for a new one.
 - **Gift** (from start) — 1 gift/day
-- **Healing** (from start) — full HP + treatable debuffs removed; cost drops with Affinity
+- **Healing** (from start) — restores full HP and removes treatable debuffs. Higher Affinity lowers the price. Under Blood Debt, Yu Zhi only treats and charges for debuff removal.
 
 ## Affinity Rewards
 

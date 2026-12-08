@@ -28,6 +28,12 @@ namespace BossRush
         public const string DashSpeed = "DashSpeed";
         public const string ElementFactorPhysics = "ElementFactor_Physics";
 
+        // 近战武器与角色暴击 stat 名（已核对 CharacterMainControl / ItemAgent_MeleeWeapon）
+        public const string MeleeCritRateGain = "MeleeCritRateGain";
+        public const string MeleeCritDamageGain = "MeleeCritDamageGain";
+        public const string AttackRange = "AttackRange";
+        public const string ArmorPiercing = "ArmorPiercing";
+
         // 耐力与饥饿（天空岛夜风、驱风香与晴岚护符用；官方 CharacterMainControl 的 staminaRecoverRateHash / energyCostPerMinHash）。
         public const string StaminaRecoverRate = "StaminaRecoverRate";
         public const string EnergyCost = "EnergyCost";
@@ -241,8 +247,36 @@ namespace BossRush
             public const int MerchantAmmoPurchaseCount = 200;
             public const int AmmoRainSingleStackCount = 120;
             public const int AmmoRainDoubleStackCount = 180;
-            public const int BackpackJunkMaximumQuality = 2;
-            public const int BackpackJunkValuePerPurificationPoint = 100;
+            public const int MaxActiveEliteLootboxes = 6;
+            public const float AggregatedDropBubbleIntervalSeconds = 1.5f;
+            public const int NormalZombieDropAmmoRounds = 12;
+            public const int SpecialZombieDropAmmoRounds = 24;
+            public const int MaxHeavyDropAmmoRounds = 2;
+        }
+
+        private static class Corruption
+        {
+            public static readonly int[] PactInitialCorruption = { 0, 25, 50, 75 };
+            public static readonly float[] TierThresholds = { 0f, 25f, 50f, 75f };
+            public static readonly float[] PlayerDamageBonus = { 0f, 0.15f, 0.30f, 0.50f };
+            public static readonly float[] PlayerCritDamageBonus = { 0f, 0.20f, 0.35f, 0.50f };
+            public static readonly float[] PlayerLifestealBonus = { 0f, 0f, 0.08f, 0.15f };
+            public static readonly float[] SurgeChargeMultiplier = { 1.00f, 1.00f, 1.25f, 1.50f };
+            public static readonly int[] LootQualityBonus = { 0, 1, 2, 3 };
+            public static readonly float[] ExtractionBountyMultiplier = { 1.00f, 1.25f, 1.50f, 2.00f };
+            public static readonly float[] EnemySpeedBonus = { 0f, 0f, 0.08f, 0.15f };
+
+            public const float RerollDelta = 10f;
+            public const float RerollMaxAllowed = 95f;
+            public const float RiftOverdriveDelta = 15f;
+            public const float NurseSuppressDelta = 25f;
+            public const int SurgeBaseThreshold = 120;
+            public const int SurgeThresholdStep = 60;
+            public const int SurgeThresholdMax = 420;
+            public const int BaseWaveRequisitionGrant = 2;
+            public const int MaxFieldRequisitionCharges = 9;
+            public const int CrucibleItemsPerBurst = 3;
+            public const float CrucibleSingleRepairFraction = 0.20f;
         }
 
         private static class Combat
@@ -617,8 +651,34 @@ namespace BossRush
         public const int MerchantAmmoPurchaseCount = Reward.MerchantAmmoPurchaseCount;
         public const int AmmoRainSingleStackCount = Reward.AmmoRainSingleStackCount;
         public const int AmmoRainDoubleStackCount = Reward.AmmoRainDoubleStackCount;
-        public const int BackpackJunkMaximumQuality = Reward.BackpackJunkMaximumQuality;
-        public const int BackpackJunkValuePerPurificationPoint = Reward.BackpackJunkValuePerPurificationPoint;
+        public const int MaxActiveEliteLootboxes = Reward.MaxActiveEliteLootboxes;
+        public const float AggregatedDropBubbleIntervalSeconds = Reward.AggregatedDropBubbleIntervalSeconds;
+        public const int NormalZombieDropAmmoRounds = Reward.NormalZombieDropAmmoRounds;
+        public const int SpecialZombieDropAmmoRounds = Reward.SpecialZombieDropAmmoRounds;
+        public const int MaxHeavyDropAmmoRounds = Reward.MaxHeavyDropAmmoRounds;
+
+        // Corruption / Surge / Requisition / Crucible
+        public static readonly int[] PactInitialCorruption = Corruption.PactInitialCorruption;
+        public static readonly float[] CorruptionTierThresholds = Corruption.TierThresholds;
+        public static readonly float[] CorruptionPlayerDamageBonus = Corruption.PlayerDamageBonus;
+        public static readonly float[] CorruptionPlayerCritDamageBonus = Corruption.PlayerCritDamageBonus;
+        public static readonly float[] CorruptionPlayerLifestealBonus = Corruption.PlayerLifestealBonus;
+        public static readonly float[] CorruptionSurgeChargeMultiplier = Corruption.SurgeChargeMultiplier;
+        public static readonly int[] CorruptionLootQualityBonus = Corruption.LootQualityBonus;
+        public static readonly float[] CorruptionExtractionBountyMultiplier = Corruption.ExtractionBountyMultiplier;
+        public static readonly float[] CorruptionEnemySpeedBonus = Corruption.EnemySpeedBonus;
+        public const float CorruptionRerollDelta = Corruption.RerollDelta;
+        public const float CorruptionRerollMaxAllowed = Corruption.RerollMaxAllowed;
+        public const float RiftOverdriveCorruptionDelta = Corruption.RiftOverdriveDelta;
+        public const float NurseSuppressCorruptionDelta = Corruption.NurseSuppressDelta;
+        public const int SurgeBaseThreshold = Corruption.SurgeBaseThreshold;
+        public const int SurgeThresholdStep = Corruption.SurgeThresholdStep;
+        public const int SurgeThresholdMax = Corruption.SurgeThresholdMax;
+        public const int BaseWaveRequisitionGrant = Corruption.BaseWaveRequisitionGrant;
+        public const int MaxFieldRequisitionCharges = Corruption.MaxFieldRequisitionCharges;
+        public const int FieldRequisitionCostPerService = 1;
+        public const int CrucibleItemsPerBurst = Corruption.CrucibleItemsPerBurst;
+        public const float CrucibleSingleRepairFraction = Corruption.CrucibleSingleRepairFraction;
 
         // Combat - 倍率
         public const float SpecialHealthMultiplier = Combat.SpecialHealthMultiplier;

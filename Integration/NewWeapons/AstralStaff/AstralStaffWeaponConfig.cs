@@ -77,6 +77,7 @@ namespace BossRush
                 ApplyMeleeSetting(item);
                 ApplyTags(item);
                 ApplyAttributes(item);
+                EquipmentHelper.ConfigureGemSlots(item, 2);
                 DisableItemRenderers(item);
                 InjectLocalization();
                 return true;

@@ -386,7 +386,8 @@ namespace BossRush
                 return;
             }
 
-            runState.PurificationPoints += Mathf.Max(1, value);
+            AddZombieModeEarnedPurificationPoints(Mathf.Max(1, value));
+            AddZombieModeSurgeEssence(Mathf.Max(1, value), true);
         }
     }
 }

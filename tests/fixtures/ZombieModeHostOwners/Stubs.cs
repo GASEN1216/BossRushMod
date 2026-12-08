@@ -53,6 +53,16 @@ namespace BossRush
         internal static readonly List<string> Calls = new List<string>();
         internal static void Add(string value) { Calls.Add(value); }
     }
+    internal static class ZombieModeMetaService
+    {
+        internal static void EnsureSubscribed() { }
+        internal static void TryFlushOnHostDestroy() { }
+        internal static void ResetStaticCaches() { }
+    }
+    internal static class ZombieModeCombatVfx
+    {
+        internal static void ResetStaticCaches() { }
+    }
     internal static class ZombieModeEntryDebt
     {
         internal static int AttachCount, ResetCount;
@@ -84,6 +94,9 @@ namespace BossRush
         private void RemoveZombieModeOptionRuntimeEffects() { Trace.Add("effects"); }
         private void ClearZombieModeRewardShell() { Trace.Add("rewards"); }
         private void RestoreZombieModeMapIsolationShell() { Trace.Add("map-restore"); }
+        private void ResetZombieModeAggregatedDropBubble() { }
+        private void SettleZombieModeRunMedals(bool extracted) { }
+        private void CleanupZombieModeWaveObjectiveState(bool destroyVisuals) { }
         internal IEnumerator WaitForZombieModeTargetSceneActiveThenInitialize(Scene scene, Vector3? pos) { return TargetRoutine; }
         internal bool HasOwner { get { return !ReferenceEquals(owner, null); } }
     }

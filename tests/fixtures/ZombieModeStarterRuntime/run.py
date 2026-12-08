@@ -30,7 +30,8 @@ def main():
         'ZombiePurificationPointController.cs':['internal void ForceCollectZombieModePendingPurificationStars(', 'public void CollectZombieModePurificationPoint(', 'private static SoulCube TryGetSoulCubePrefab(', 'private static void PrewarmSoulCubePrefabCache(', 'internal void PrepareSoulCubePrefabCacheForZombieRun('],
         'ZombieModeMapIsolation.cs':['internal bool ApplyZombieModeMapIsolationShell(', 'internal void RestoreZombieModeMapIsolationShell(', 'private void DisableZombieModeOriginalSpawners(', 'private void RestoreZombieModeOriginalSpawners('],
         'ZombieModeRuntimeModule_EnemyRuntime.cs':['internal static void RestoreZombieModeVisualScale(', 'internal static void ReleaseZombieModeFootMarker('],
-        'ZombieModeRuntimeModule_Extraction.cs':['private bool CompleteZombieModeExtractionSuccess(', 'private bool SettleZombieModeExtractionCashShell(', 'private bool TryDispatchZombieModeExtractionSuccess(', 'internal void EnsureZombieModeExtractionArea('],
+        'ZombieModeRuntimeModule_Extraction.cs':['private bool CompleteZombieModeExtractionSuccess(', 'internal long CalculateZombieModeExtractionCashPayout(', 'private bool SettleZombieModeExtractionCashShell(', 'private bool TryDispatchZombieModeExtractionSuccess(', 'internal void EnsureZombieModeExtractionArea('],
+        'ZombieModeRuntimeModule_RewardCatalogAndSelection.cs':['internal void AddZombieModeEarnedPurificationPoints('],
     }
     source='using System; using System.Collections.Generic; using UnityEngine; using UnityEngine.Events; using Duckov.Utilities; using Duckov.Economy; using Duckov.UI; using ItemStatsSystem;\nnamespace BossRush { internal sealed partial class ZombieModeRuntimeModule {\n'
     for name, signatures in selections.items():

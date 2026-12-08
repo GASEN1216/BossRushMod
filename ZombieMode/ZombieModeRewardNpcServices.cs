@@ -127,8 +127,7 @@ namespace BossRush
             }
 
             ZombieModeNpcCatalog.MerchantStockEntry entry = stock[stockIndex];
-            int cost = GetZombieModeNpcServicePrice(runId, entry.BasePrice);
-            if (!SpendZombieModePurificationPoints(cost, "ZombieModeMerchantService"))
+            if (!TrySpendZombieModeFieldRequisitionCharge("ZombieModeMerchantService"))
             {
                 return false;
             }
@@ -157,7 +156,7 @@ namespace BossRush
 
             if (!granted)
             {
-                RefundZombieModePurificationPoints(cost, "ZombieModeMerchantServiceFailed");
+                RefundZombieModeFieldRequisitionCharge("ZombieModeMerchantServiceFailed");
                 return false;
             }
 
@@ -337,15 +336,14 @@ namespace BossRush
                 return false;
             }
 
-            int cost = GetZombieModeNpcServicePrice(runId, services[serviceIndex].BasePrice);
-            if (!SpendZombieModePurificationPoints(cost, "ZombieModeNurseService"))
+            if (!TrySpendZombieModeFieldRequisitionCharge("ZombieModeNurseService"))
             {
                 return false;
             }
 
             if (!ApplyZombieModeNurseServiceEffect(serviceIndex))
             {
-                RefundZombieModePurificationPoints(cost, "ZombieModeNurseServiceFailed");
+                RefundZombieModeFieldRequisitionCharge("ZombieModeNurseServiceFailed");
                 return false;
             }
 
@@ -378,6 +376,7 @@ namespace BossRush
 
             if (serviceIndex == 2)
             {
+                ReduceZombieModeCorruption(ZombieModeTuning.NurseSuppressCorruptionDelta, "NurseSuppressant");
                 return ClearZombieModeNurseNegativeBuffs(player, true, false, false);
             }
 
@@ -389,6 +388,7 @@ namespace BossRush
             if (serviceIndex == 4)
             {
                 player.Health.SetHealth(player.Health.MaxHealth);
+                ReduceZombieModeCorruption(ZombieModeTuning.NurseSuppressCorruptionDelta, "NurseFirstAidSuppressant");
                 return ClearZombieModeNurseNegativeBuffs(player, true, true, true);
             }
 
@@ -445,6 +445,7 @@ namespace BossRush
 
         private float GetZombieModeNpcServicePriceMultiplier()
         {
+            // 终端已改收征用令；「战地补给令」升级改为每波多发征用令，不再打折。
             return ZombieModeNpcCatalog.GetPollutionPriceMultiplier(runState.TotalPollution);
         }
 
@@ -513,11 +514,352 @@ namespace BossRush
         private void GrantZombieModeFallbackPurificationReward(string reason, int points)
         {
             points = Mathf.Max(1, points);
-            runState.PurificationPoints += points;
+            AddZombieModeEarnedPurificationPoints(points);
             NotificationText.Push(string.Format(
                 L10n.T("BossRush_ZombieMode_Notify_RewardFallbackPurification"),
                 points));
             ModBehaviour.DevLog("[ZombieMode] Reward fallback purification: " + reason + ", points=" + points);
+        }
+
+        private static readonly string[] ZombieModeTerminalProtectedTags =
+        {
+            "Key", "SpecialKey", "Special", "RunOnly", "Quest", "Task"
+        };
+
+        private static readonly string[] ZombieModeBatchRecycleSkipTags =
+        {
+            "Medical", "Medic", "Healing", "Consumable", "Injector", "Food", "Drink"
+        };
+
+        internal bool ZombieModeItemHasNestedContent(Item item)
+        {
+            try
+            {
+                if (item.Inventory != null && item.Inventory.Content != null && item.Inventory.Content.Count > 0)
+                {
+                    return true;
+                }
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 检查废品内置库存失败，按受保护物品处理: " + e.Message);
+                return true;
+            }
+
+            try
+            {
+                if (item.Slots != null)
+                {
+                    for (int i = 0; i < item.Slots.Count; i++)
+                    {
+                        Slot slot = item.Slots.GetSlotByIndex(i);
+                        if (slot != null && slot.Content != null)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 检查废品插槽内容失败，按受保护物品处理: " + e.Message);
+                return true;
+            }
+
+            return false;
+        }
+
+        internal bool IsZombieModeTerminalRecyclableItem(Item item)
+        {
+            if (item == null || item.TypeID <= 0)
+            {
+                return false;
+            }
+
+            if (item.Sticky)
+            {
+                return false;
+            }
+
+            // 只回收叶子物品。容器、带附件的武器或带插槽内容的物品不能
+            // 通过 DestroyTree 整棵销毁，避免连带删除受保护物品。
+            if (ZombieModeItemHasNestedContent(item))
+            {
+                return false;
+            }
+
+            if (item.TypeID == BossRushItemIds.ZombieTideInvitation ||
+                item.TypeID == BossRushItemIds.ZombieTideBeacon ||
+                item.TypeID == BossRushItemIds.PortableSafeZoneDevice)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < ZombieModeTerminalProtectedTags.Length; i++)
+            {
+                if (ItemHasZombieModeTag(item, ZombieModeTerminalProtectedTags[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        internal int CalculateZombieModeTerminalRecyclePoints(Item item)
+        {
+            if (item == null)
+            {
+                return 0;
+            }
+
+            long rawValue = System.Math.Max(0L, item.GetTotalRawValue());
+            int rawBase = Mathf.FloorToInt(rawValue / 200f);
+
+            // 按品类封顶且严格低于终端最低售价，杜绝低买高卖套利。
+            if (ItemHasZombieModeTag(item, "Food") || ItemHasZombieModeTag(item, "Drink"))
+            {
+                return Mathf.Clamp(rawBase, 1, 15);
+            }
+            if (ItemHasZombieModeTag(item, "Medical") || ItemHasZombieModeTag(item, "Medic")
+                || ItemHasZombieModeTag(item, "Healing") || ItemHasZombieModeTag(item, "Injector"))
+            {
+                return Mathf.Clamp(rawBase, 1, 40);
+            }
+            if (ItemHasZombieModeTag(item, "Ammo") || ItemHasZombieModeTag(item, "Bullet"))
+            {
+                int stackCap = Mathf.FloorToInt((item.Stackable ? Mathf.Max(1, item.StackCount) : 1) * 0.25f);
+                return Mathf.Clamp(Mathf.Min(stackCap, rawBase), 1, 45);
+            }
+            if (ItemHasZombieModeTag(item, "Bait"))
+            {
+                return Mathf.Clamp(rawBase, 1, 20);
+            }
+            if (ItemHasZombieModeTag(item, "Mask") || ItemHasZombieModeTag(item, "FaceMask") || ItemHasZombieModeTag(item, "Headset"))
+            {
+                return Mathf.Clamp(rawBase, 1, 120);
+            }
+            if (ItemHasZombieModeTag(item, "Accessory") || ItemHasZombieModeTag(item, "Backpack"))
+            {
+                return Mathf.Clamp(rawBase, 1, 180);
+            }
+            if (ItemHasZombieModeTag(item, "MeleeWeapon"))
+            {
+                return Mathf.Clamp(rawBase, 1, 200);
+            }
+            if (ItemHasZombieModeTag(item, "Helmet") || ItemHasZombieModeTag(item, "Helmat"))
+            {
+                return Mathf.Clamp(rawBase, 1, 240);
+            }
+            if (ItemHasZombieModeTag(item, "Armor") || ItemHasZombieModeTag(item, "BodyArmor"))
+            {
+                return Mathf.Clamp(rawBase, 1, 280);
+            }
+            if (ItemHasZombieModeTag(item, "Gun") || ItemHasZombieModeTag(item, "Weapon") || ItemHasZombieModeTag(item, "Totem"))
+            {
+                return Mathf.Clamp(rawBase, 1, 350);
+            }
+
+            return Mathf.Clamp(Mathf.FloorToInt(rawValue / 150f), 1, 200);
+        }
+
+        private HashSet<string> CollectActiveWeaponCalibersForRecycle()
+        {
+            var calibers = new HashSet<string>(System.StringComparer.Ordinal);
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null)
+            {
+                return calibers;
+            }
+
+            try
+            {
+                ItemAgent_Gun heldGun = player.GetGun();
+                Item held = heldGun != null ? heldGun.Item : null;
+                string heldCal = TryReadZombieModeItemCaliber(held);
+                if (!string.IsNullOrEmpty(heldCal)) calibers.Add(heldCal);
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 读取手持武器口径失败: " + e.Message);
+            }
+
+            try
+            {
+                Slot primarySlot = player.PrimWeaponSlot();
+                Item primary = primarySlot != null ? primarySlot.Content : null;
+                string primaryCal = TryReadZombieModeItemCaliber(primary);
+                if (!string.IsNullOrEmpty(primaryCal)) calibers.Add(primaryCal);
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 读取主武器槽口径失败: " + e.Message);
+            }
+
+            try
+            {
+                Slot secondarySlot = player.SecWeaponSlot();
+                Item secondary = secondarySlot != null ? secondarySlot.Content : null;
+                string secondaryCal = TryReadZombieModeItemCaliber(secondary);
+                if (!string.IsNullOrEmpty(secondaryCal)) calibers.Add(secondaryCal);
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 读取副武器槽口径失败: " + e.Message);
+            }
+
+            return calibers;
+        }
+
+        internal bool ShouldSkipZombieModeBatchRecycle(Item item, HashSet<string> activeWeaponCalibers)
+        {
+            if (item == null)
+            {
+                return true;
+            }
+
+            if (item.TypeID == BarbedWirePackConfig.TYPE_ID ||
+                item.TypeID == FoldableCoverPackConfig.TYPE_ID ||
+                item.TypeID == ReinforcedRoadblockPackConfig.TYPE_ID ||
+                item.TypeID == EmergencyRepairSprayConfig.TYPE_ID)
+            {
+                return true;
+            }
+
+            for (int i = 0; i < ZombieModeBatchRecycleSkipTags.Length; i++)
+            {
+                if (ItemHasZombieModeTag(item, ZombieModeBatchRecycleSkipTags[i]))
+                {
+                    return true;
+                }
+            }
+
+            // 手雷等投掷物是爆破手的主武器，一键熔炼一律保留（单件熔炼仍可手动选）。
+            ItemSetting_Skill throwable = item.GetComponent<ItemSetting_Skill>();
+            if (throwable != null && throwable.Skill is Skill_Grenade)
+            {
+                return true;
+            }
+
+            if (activeWeaponCalibers != null && activeWeaponCalibers.Count > 0 &&
+                (ItemHasZombieModeTag(item, "Ammo") || ItemHasZombieModeTag(item, "Bullet")))
+            {
+                string caliber = TryReadZombieModeItemCaliber(item);
+                if (!string.IsNullOrEmpty(caliber) && activeWeaponCalibers.Contains(caliber))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        internal void GetZombieModeTerminalRecycleCandidates(int runId, List<ZombieModeTerminalRecycleCandidate> results)
+        {
+            if (results == null)
+            {
+                return;
+            }
+
+            results.Clear();
+            if (!IsZombieModeRunValid(runId))
+            {
+                return;
+            }
+
+            CharacterMainControl player = CharacterMainControl.Main;
+            Inventory inventory = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+            if (inventory == null || inventory.Content == null)
+            {
+                return;
+            }
+
+            List<Item> content = inventory.Content;
+            for (int i = 0; i < content.Count; i++)
+            {
+                Item item = content[i];
+                if (!IsZombieModeTerminalRecyclableItem(item))
+                {
+                    continue;
+                }
+
+                string itemName = item.DisplayName;
+                if (string.IsNullOrEmpty(itemName))
+                {
+                    itemName = item.name;
+                }
+
+                results.Add(new ZombieModeTerminalRecycleCandidate
+                {
+                    Item = item,
+                    Name = itemName ?? string.Empty,
+                    Count = item.Stackable ? Mathf.Max(1, item.StackCount) : 1,
+                    Points = CalculateZombieModeTerminalRecyclePoints(item),
+                    SurgeEssence = ScaleZombieModeSurgeEssence(CalculateZombieModeCrucibleSurgeValue(item)),
+                    Icon = item.Icon
+                });
+            }
+        }
+
+        internal bool TryRecycleZombieModeBackpackItem(int runId, Item targetItem, out int gainedPoints)
+        {
+            gainedPoints = 0;
+            bool burst;
+            if (!TrySmeltZombieModeCrucibleItem(runId, targetItem, out gainedPoints, out burst))
+            {
+                return false;
+            }
+
+            NotificationText.Push(string.Format(L10n.T("BossRush_ZombieMode_Notify_TerminalRecycledSingle"), gainedPoints));
+            return true;
+        }
+
+        internal bool TryBatchRecycleZombieModeBackpack(int runId, out int recycledCount, out int totalPoints)
+        {
+            recycledCount = 0;
+            totalPoints = 0;
+            if (!IsZombieModeRunValid(runId))
+            {
+                return false;
+            }
+
+            CharacterMainControl player = CharacterMainControl.Main;
+            Inventory inventory = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+            if (inventory == null || inventory.Content == null)
+            {
+                return false;
+            }
+
+            HashSet<string> activeCalibers = CollectActiveWeaponCalibersForRecycle();
+            for (int i = inventory.Content.Count - 1; i >= 0; i--)
+            {
+                Item item = inventory.Content[i];
+                if (!IsZombieModeTerminalRecyclableItem(item) || ShouldSkipZombieModeBatchRecycle(item, activeCalibers))
+                {
+                    continue;
+                }
+
+                int count = item.Stackable ? Mathf.Max(1, item.StackCount) : 1;
+                int surgeGained;
+                bool burst;
+                if (TrySmeltZombieModeCrucibleItem(runId, item, out surgeGained, out burst))
+                {
+                    recycledCount += count;
+                    totalPoints += surgeGained;
+                }
+            }
+
+            if (totalPoints <= 0)
+            {
+                NotificationText.Push(L10n.T("BossRush_ZombieMode_Npc_RecycleEmpty"));
+                return false;
+            }
+
+            NotificationText.Push(string.Format(
+                L10n.T("BossRush_ZombieMode_Notify_TerminalRecycledBatch"),
+                recycledCount,
+                totalPoints));
+            return true;
         }
 
         internal int CalculateZombieModePurificationRewardPoints(bool bossNode)

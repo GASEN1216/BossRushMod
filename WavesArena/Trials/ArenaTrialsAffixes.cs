@@ -66,6 +66,7 @@ namespace BossRush
         internal bool Frenzied;
         internal float FrenzyGrow = -1f;
         internal float BlinkTimer;
+        internal bool IsGrunt;
         internal float BlinkWindup = -1f;
         internal float SummonTimer;
         internal bool GuardUp;
@@ -92,35 +93,10 @@ namespace BossRush
         internal Vector3 LastPosition;
         internal bool Dead;
         internal ArenaAffixVeil Veil;
+        /// <summary>野外局拉回护卫 / 影从的下次尝试时间（寻路失败时不每帧重试）。</summary>
+        internal float NextRaidLeashTime;
 
         internal bool HoldsWave { get { return Role == ArenaAffixRole.Shard || Role == ArenaAffixRole.Twin; } }
-    }
-
-    /// <summary>双生的一对：当前两个成员、先倒下那只的位置与倒计时、已经拉起过几次。</summary>
-    internal sealed class ArenaAffixTwinPair
-    {
-        internal ArenaAffixBearer Bearer;
-        internal CharacterMainControl A, B;
-        internal float Countdown = -1f;
-        internal bool FallenIsA;
-        internal Vector3 FallenAt;
-        /// <summary>先倒下那只占首领生命上限的几成（本体 1，双生 TwinHealth）。</summary>
-        internal float FallenShare;
-        internal int Revives;
-        /// <summary>拉起的那只正在刷（时限已到、还没站起来）。</summary>
-        internal bool Reviving;
-        internal bool Done;
-        internal ArenaAffixOmen Omen;
-        internal ArenaAffixTether Tether;
-    }
-
-    /// <summary>召唤的一个落点：符阵亮 SummonWindup 秒后影从从里面起来。</summary>
-    internal sealed class ArenaAffixPortal
-    {
-        internal ArenaAffixBearer Bearer;
-        internal Vector3 At;
-        internal float Remaining;
-        internal ArenaAffixOmen Omen;
     }
 
     internal sealed class ArenaTrialsAffixes : ArenaTrialPart
@@ -298,12 +274,13 @@ namespace BossRush
             ArenaAffixBearer bearer = new ArenaAffixBearer();
             bearer.Body = foe;
             bearer.Preset = preset;
-            bearer.Template = preset != null ? foe.characterPreset : null;
+            bearer.Template = preset != null ? foe.characterPreset : (Trials.IsRaidMode ? foe.characterPreset : null);
             if (bearer.Template == null) bearer.Preset = null;
             bearer.Team = foe.Team;
             bearer.MaxHealth = foe.Health != null ? Mathf.Max(1f, foe.Health.MaxHealth) : 1f;
             bearer.LastPosition = foe.transform.position;
             Roll(bearer, Trials.FinaleWave ? Trials.Profile.FinaleAffixes : Trials.Profile.Affixes);
+            if (Trials.IsRaidMode) RaidTierTrialHost.EnsureEscortOnRaidBearer(bearer);
             if (bearer.Affixes.Count == 0) return;
             bearer.NamePrefix = BuildPrefix(bearer.Affixes);
             bearers.Add(bearer);
@@ -313,7 +290,8 @@ namespace BossRush
             bearer.BlinkTimer = UnityEngine.Random.Range(ArenaTrialsTuning.BlinkIntervalMin, ArenaTrialsTuning.BlinkIntervalMax);
             bearer.SummonTimer = ArenaTrialsTuning.SummonInterval;
 
-            if (bearer.Has(ArenaAffix.Twin) && bearer.Preset != null)
+            bool canSpawnBody = bearer.Template != null && (bearer.Preset != null || Trials.IsRaidMode);
+            if (bearer.Has(ArenaAffix.Twin) && canSpawnBody)
             {
                 ArenaAffixTwinPair pair = new ArenaAffixTwinPair();
                 pair.Bearer = bearer;
@@ -324,7 +302,7 @@ namespace BossRush
                 ArenaAffixFx.TwinEmerge(at);
                 Spawn(bearer, ArenaAffixRole.Twin, at, ArenaTrialsTuning.TwinHealth, 1f, 1f);
             }
-            if (bearer.Has(ArenaAffix.Escort) && bearer.Preset != null)
+            if (bearer.Has(ArenaAffix.Escort) && canSpawnBody)
             {
                 bearer.GuardUp = true;
                 float offset = UnityEngine.Random.Range(0f, 360f);
@@ -437,9 +415,22 @@ namespace BossRush
         /// </summary>
         private bool Spawn(ArenaAffixBearer bearer, ArenaAffixRole role, Vector3 at, float share, float scale, float healthFraction)
         {
-            if (closed || bearer == null || bearer.Preset == null || bearer.Template == null || Trials.Arena == null) return false;
+            if (closed || bearer == null || bearer.Template == null) return false;
+            if (Trials.IsRaidMode ? ArenaTrials.RaidSpawnBodyAsync == null : (bearer.Preset == null || Trials.Arena == null)) return false;
             SpawnAsync(bearer, role, at, share, scale, healthFraction).Forget();
             return true;
+        }
+
+        internal void AttachRaidGruntBearer(CharacterMainControl grunt, ArenaAffix affix)
+        {
+            if (closed || grunt == null || !Trials.IsRaidMode || FindBearer(grunt) != null) return;
+            ArenaAffixBearer b = new ArenaAffixBearer { Body = grunt, IsGrunt = true, Team = grunt.Team, MaxHealth = grunt.Health != null ? Mathf.Max(1f, grunt.Health.MaxHealth) : 1f, LastPosition = grunt.transform.position };
+            b.Affixes.Add(affix);
+            b.NamePrefix = BuildPrefix(b.Affixes);
+            bearers.Add(b);
+            b.Aura = ArenaAffixAura.Create(grunt, b.Affixes);
+            ArenaTrialsHealthBarName.Refresh(grunt.Health);
+            b.BlinkTimer = UnityEngine.Random.Range(ArenaTrialsTuning.BlinkIntervalMin, ArenaTrialsTuning.BlinkIntervalMax);
         }
 
         /// <summary>全场还能再叫几只亲卫 / 影从：活着的、符阵上等着起来的、正在刷的都算。</summary>
@@ -479,8 +470,11 @@ namespace BossRush
             CharacterMainControl body = null;
             try
             {
-                body = await trials.Arena.SpawnExpeditionAffixBodyAsync(bearer.Preset, bearer.Template, bearer.Team, at,
-                    () => !closed && ArenaTrials.Active == trials);
+                body = trials.IsRaidMode && ArenaTrials.RaidSpawnBodyAsync != null
+                    ? await ArenaTrials.RaidSpawnBodyAsync(bearer.Preset, bearer.Template, bearer.Team, at,
+                        () => !closed && ArenaTrials.Active == trials)
+                    : await trials.Arena.SpawnExpeditionAffixBodyAsync(bearer.Preset, bearer.Template, bearer.Team, at,
+                        () => !closed && ArenaTrials.Active == trials);
             }
             catch (Exception e)
             {
@@ -630,7 +624,8 @@ namespace BossRush
             }
             DisperseRetinue(bearer);
 
-            if (bearer.Has(ArenaAffix.Split) && bearer.Preset != null)
+            bool canSplit = bearer.Preset != null || Trials.IsRaidMode;
+            if (bearer.Has(ArenaAffix.Split) && canSplit)
             {
                 ArenaAffixFx.SplitBurst(at);
                 Vector3 side = Vector3.Cross(Vector3.up, FlatDirection(at)).normalized;
@@ -860,6 +855,7 @@ namespace BossRush
                     continue;
                 }
                 bearer.LastPosition = bearer.Body.transform.position;
+                if (Trials.IsRaidMode && RaidTierTrialHost.IsRaidGruntOutOfRange(bearer)) continue;
                 if (bearer.Aura != null) bearer.Aura.Follow(bearer.Body, bearer.GuardUp, bearer.Frenzied, deltaTime);
                 if (live) TickBearer(bearer, deltaTime);
             }
@@ -879,6 +875,7 @@ namespace BossRush
                     continue;
                 }
                 body.LastPosition = body.Body.transform.position;
+                if (Trials.IsRaidMode) RaidTierTrialHost.LeashRaidBody(body);
                 if (body.Veil != null) body.Veil.Follow(body.Body, deltaTime);
             }
 
@@ -919,7 +916,8 @@ namespace BossRush
             CharacterMainControl body = bearer.Body;
             if (bearer.Has(ArenaAffix.Frenzy)) TickFrenzy(bearer, dt);
             if (bearer.Has(ArenaAffix.Blink)) TickBlink(bearer, dt);
-            if (bearer.Has(ArenaAffix.Summoner) && bearer.Preset != null)
+            bool canSummon = bearer.Preset != null || Trials.IsRaidMode;
+            if (bearer.Has(ArenaAffix.Summoner) && canSummon)
             {
                 bearer.SummonTimer -= dt;
                 if (bearer.SummonTimer <= 0f)
@@ -1032,7 +1030,8 @@ namespace BossRush
                 Vector3 raw = p + dir * ArenaTrialsTuning.BlinkBehind + side;
                 Vector3 resolved;
                 if (SpawnPositionHelper.TrySampleNavMesh(raw, out resolved, 0f, 1.5f) && Mathf.Abs(resolved.y - p.y) < 2.5f
-                    && ArenaTrials.FlatSqr(resolved, p) > 1.2f)
+                    && ArenaTrials.FlatSqr(resolved, p) > 1.2f
+                    && (ArenaTrials.Active == null || !ArenaTrials.Active.IsRaidMode || FieldAdventureRoute.IsWalkable(body.transform.position, resolved)))
                 {
                     target = resolved;
                     return true;
@@ -1156,7 +1155,8 @@ namespace BossRush
                 float radius = UnityEngine.Random.Range(min, max);
                 Vector3 raw = center + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
                 Vector3 resolved;
-                if (SpawnPositionHelper.TrySampleNavMesh(raw, out resolved, 0f, 1.5f) && Mathf.Abs(resolved.y - center.y) < 2.5f)
+                if (SpawnPositionHelper.TrySampleNavMesh(raw, out resolved, 0f, 1.5f) && Mathf.Abs(resolved.y - center.y) < 2.5f
+                    && (ArenaTrials.Active == null || !ArenaTrials.Active.IsRaidMode || FieldAdventureRoute.IsWalkable(center, resolved)))
                 {
                     return resolved;
                 }

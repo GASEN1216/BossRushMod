@@ -79,6 +79,7 @@ system	system__bestiary	鸭科夫百兽志	Duckov Bestiary	17
 system	system__storm_surge	岚潮外溢	Storm Surge	18
 system	system__bestiary_events	赤月夜、兽潮与斥候	Red Moon, Beast Tides & Scouts	19
 system	system__bestiary_consumables	百兽志消耗品	Bestiary Consumables	20
+system	system__raid_tiers	每图险境档位	Map Raid Tiers	21
 config	config__overview	配置选项	Configuration Options	1
 tips	tips__new_player_route	新手推荐路线	New Player Route	1
 tips	tips__hell_and_mode_d	无间炼狱与白手起家攻略	Infinite Hell & From Scratch Guide	2

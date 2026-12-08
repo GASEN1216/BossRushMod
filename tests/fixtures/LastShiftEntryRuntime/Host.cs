@@ -463,4 +463,5 @@ namespace BossRush
     }
 
     public enum LastShiftEvent { Slow, Heavy, Express }
+    public static class RaidTierSelectionUI { public static void ShowModal(string mapId, string title, Action onConfirm) { if (onConfirm != null) onConfirm(); } }
 }

@@ -99,6 +99,7 @@ export const ENTRY_TO_PATH = {
   'system__affix_forge':              'systems/affix-forge.md',
   'system__campaign':                 'systems/campaign.md',
   'system__back_mountain':            'systems/arena-backyard.md',
+  'system__raid_tiers':               'systems/raid-tiers.md',
   'config__overview':                 'systems/configuration.md',
   'tips__new_player_route':     'guides/beginner-route.md',
   'tips__hell_and_mode_d':      'guides/hell-and-mode-d.md',

@@ -61,6 +61,9 @@ namespace BossRush
             TidegateItems.ResetStaticCaches();
             LastShiftItems.ResetStaticCaches();
             CollectibleItems.ResetStaticCaches();
+            NurseBellConfig.ResetStaticCaches();
+            NurseBellUsage.ResetStaticCaches();
+            NurseNpcRuntimeModule.ResetStaticCaches();
             ModConfigOptionLocalization.ResetStaticCaches();
             _owner = null;
         }

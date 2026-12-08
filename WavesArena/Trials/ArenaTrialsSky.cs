@@ -61,7 +61,7 @@ namespace BossRush
                 if (previous == ArenaTrialOmen.EternalNight) RestoreNight();
                 if (omen == ArenaTrialOmen.EternalNight) DullAll();
                 nextChangeWave = wave + UnityEngine.Random.Range(profile.OmenWavesMin, profile.OmenWavesMax + 1);
-                ArenaExpeditionHud.SetAmbience(AmbienceOf(omen));
+                Trials.DispatchAmbience(AmbienceOf(omen));
                 if (fx != null) fx.SetAmbience(AmbienceOf(omen));
                 // 横扫留到 Tick 里：等标题幕收完（压轴 / 噩梦每波都有），也让厄运先换好签
                 sweepPending = true;
@@ -75,7 +75,7 @@ namespace BossRush
             {
                 sky = PickSky(sky);
                 nextChangeWave = wave + UnityEngine.Random.Range(ArenaTrialsTuning.SkyWavesMin, ArenaTrialsTuning.SkyWavesMax + 1);
-                ArenaExpeditionHud.SetAmbience(AmbienceOf(sky));
+                Trials.DispatchAmbience(AmbienceOf(sky));
                 if (fx != null) fx.SetAmbience(AmbienceOf(sky));
             }
         }
@@ -91,7 +91,8 @@ namespace BossRush
                     if (sweepDelay <= 0f)
                     {
                         sweepPending = false;
-                        ArenaExpeditionHud.PlayOmenSweep(ArenaTrialsTuning.OmenName(omen));
+                        if (Trials.IsRaidMode) RaidTierHud.SetTrialLines(ArenaTrialsTuning.OmenName(omen), string.Empty, true);
+                        else ArenaExpeditionHud.PlayOmenSweep(ArenaTrialsTuning.OmenName(omen));
                         Trials.Curses.RefreshHud(true);
                     }
                 }
@@ -106,7 +107,7 @@ namespace BossRush
             if (flashTimer > 0f) return;
             flashTimer = UnityEngine.Random.Range(6f, 13f);
             float strength = UnityEngine.Random.Range(0.55f, 1f);
-            ArenaExpeditionHud.FlashAmbience(strength);
+            Trials.DispatchFlashAmbience(strength);
             // 只有近的（亮的）那几道才听得见闷雷，远处的只见光
             if (strength > 0.78f) thunderIn = UnityEngine.Random.Range(0.5f, 1.4f);
         }
@@ -290,6 +291,7 @@ namespace BossRush
         private ArenaExpeditionAmbience mode = ArenaExpeditionAmbience.None;
         private float indoorTimer;
         private bool indoor;
+        private bool raidSuppressed;
 
         internal static ArenaTrialsWeatherFx Create(Transform parent)
         {
@@ -328,7 +330,7 @@ namespace BossRush
                     case ArenaExpeditionAmbience.Blizzard: snowRate = 170f; snowFall = 3.2f; snowWind = 5f; snowLife = 3.2f; break;
                     case ArenaExpeditionAmbience.BloodMoon: moteRate = 9f; break;
                 }
-                if (indoor)
+                if (indoor || (ArenaTrials.Active != null && ArenaTrials.Active.IsRaidMode && ArenaTrials.RaidPrecipitationSuppressed))
                 {
                     rainRate = 0f;
                     snowRate = 0f;
@@ -465,8 +467,11 @@ namespace BossRush
             if (indoorTimer > 0f) return;
             indoorTimer = 2f;
             bool nowIndoor = IsIndoor();
-            if (nowIndoor == indoor) return;
+            // 野外局官方下雨雪 / 血月时不画自绘降水；状态变了要重配，不能只在变天那一刻读一次。
+            bool nowSuppressed = ArenaTrials.Active != null && ArenaTrials.Active.IsRaidMode && ArenaTrials.RaidPrecipitationSuppressed;
+            if (nowIndoor == indoor && nowSuppressed == raidSuppressed) return;
             indoor = nowIndoor;
+            raidSuppressed = nowSuppressed;
             Apply();
         }
 

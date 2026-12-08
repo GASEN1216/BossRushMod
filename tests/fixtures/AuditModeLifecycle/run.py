@@ -374,6 +374,7 @@ internal enum ZombieModeFailureReason { SuccessfulExtraction }
 internal sealed class ZombieModeRunState {
  internal int RunId = 7; internal bool ExtractionSuccessHandled; internal bool ExtractionChanneling = true;
  internal bool BeaconChanneling = true; internal ZombieModeCombatPhase CombatPhase = ZombieModeCombatPhase.ExtractionOpportunity;
+ internal int RemainingInvestedPoints; internal long InvestedCashRemainder; internal int EarnedPurificationPoints; internal int LastSpendFromInvestedPoints;
  internal CountDownArea ActiveExtractionArea; internal long PurificationPoints = 41;
 }
 internal sealed class CountDownArea { internal Action<CountDownArea> onCountDownStopped; internal Action onCountDownSucceed; }
@@ -399,6 +400,8 @@ internal sealed partial class ZombieModeRuntimeModule {
  private void TryNotifyZombieModeExtraction() { ExtractionTrace.Events.Add("notify-evacuated"); }
  private void TryLoadBaseSceneAfterZombieModeExtraction() { ExtractionTrace.Events.Add("load-base"); }
  internal void CompleteForTest(int runId) { CompleteZombieModeExtractionSuccess(runId); }
+ private long CalculateZombieModeExtractionCashPayout() { return runState.PurificationPoints; }
+ private void SettleZombieModeRunMedals(bool extracted) { }
 '''+extraction_methods+'''
 }
 internal static class Program {

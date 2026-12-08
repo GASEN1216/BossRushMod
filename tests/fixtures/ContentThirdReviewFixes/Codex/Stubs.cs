@@ -19,7 +19,7 @@ namespace BossRush {
  class DragonDescendantAbilityController { }
  enum ZombieModeBossKind { Titan,Hunter,Splitter,Shielder,Corruptor }
  class ZombieModeEnemyRuntimeMarker {public bool IsBoss;public ZombieModeBossKind BossKind;}
- class EnemyPresetInfo {public string name,displayName;}
+ class EnemyPresetInfo {public string name,displayName;public int team;}
  class ModBehaviour {public static ModBehaviour Instance=new ModBehaviour();public bool IsZombieModeActive,IsModeDActive,IsModeEActive,IsModeFActive,IsActive,IsBossRushArenaActive;internal static void DevLog(string s){}internal static void CriticalLog(string id,string s){CriticalLogs.Add(id);}internal static readonly List<string> CriticalLogs=new List<string>();internal bool IsCodexConfiguredEnabled(){return true;}internal bool IsCodexInfiniteHellActive(){return false;}internal static bool ModeHRunning;internal static bool IsModeHRunInProgressSafe(){return ModeHRunning;}internal static bool IsModeGRunInProgressSafe(){return false;}internal List<EnemyPresetInfo> Pool=new List<EnemyPresetInfo>();internal List<EnemyPresetInfo> GetFilteredEnemyPresets(){return Pool;}}
  static class DragonDescendantConfig { internal const string BOSS_NAME_KEY="descendant",BOSS_NAME_CN="descendant",BOSS_NAME_EN="descendant"; }
  static class DragonKingConfig {internal const string BossNameKey="king",BossNameCN="king",BossNameEN="king";}
@@ -106,4 +106,5 @@ namespace BossRush {
  // 百兽志击杀复用图鉴的死亡订阅：CodexKillCollector.OnGlobalDead 第一句转到这里（替身只计数）。
  static class BestiaryRuntimeModule {internal static int Forwarded;internal static void OnGlobalDead(Health target,DamageInfo info){Forwarded++;}}
  static class BossRushAchievementManager {internal static HashSet<string> Unlocked=new HashSet<string>();internal static void Initialize(){}internal static bool TryUnlock(string id){return Unlocked.Add(id);}}
+ static class CodexPortraitCache { internal static CharacterRandomPreset FindPreset(string nameKey) { var presets = ObjectCache.GetCharacterPresets(); if (presets == null || string.IsNullOrEmpty(nameKey)) return null; foreach (var p in presets) if (p != null && p.nameKey == nameKey) return p; return null; } }
 }

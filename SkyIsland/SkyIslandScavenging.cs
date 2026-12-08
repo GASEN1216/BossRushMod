@@ -262,6 +262,7 @@ namespace BossRush
                 CollectibleLootRuntime.NotifyModBoxFirstOpened(box, CollectibleSeries.SkyIsland,
                     point.Anchor.Tier == SkyIslandLootTier.Starworks ? CollectibleBoxTier.High : CollectibleBoxTier.Normal,
                     CollectibleTuning.SkyIslandQualityCap);
+                RaidTierLootRuntime.NotifyModBoxFirstOpened(box, CollectibleTuning.SkyIslandQualityCap);
                 // 委托进度由会话持有的 owner 记账，本类不持有跨系统静态状态。
                 if (scavenged != null) scavenged();
                 Debug.Log("[SkyIslandLoot] POINT_OPENED id=" + point.Anchor.Id + " total=" + openedCount);

@@ -264,10 +264,13 @@ namespace BossRush
             return GetZombieModeBossRewardScale(wave);
         }
 
-        internal bool HasZombieModeRecyclableBackpackJunkForRewardRuntimeModule()
-        {
-            return HasZombieModeRecyclableBackpackJunk();
-        }
+        public long GetZombieModeExtractionCashPreview(int runId) { ZombieModeRuntimeModule module = zombieModeRuntimeModule; return module != null ? module.GetZombieModeExtractionCashPreview(runId) : 0L; }
+
+        public void GetZombieModeTerminalRecycleCandidates(int runId, List<ZombieModeTerminalRecycleCandidate> results) { if (zombieModeRuntimeModule != null) zombieModeRuntimeModule.GetZombieModeTerminalRecycleCandidates(runId, results); }
+
+        public bool TryRecycleZombieModeBackpackItem(int runId, Item targetItem, out int gainedPoints) { gainedPoints = 0; return zombieModeRuntimeModule != null && zombieModeRuntimeModule.TryRecycleZombieModeBackpackItem(runId, targetItem, out gainedPoints); }
+
+        public bool TryBatchRecycleZombieModeBackpack(int runId, out int recycledCount, out int totalPoints) { recycledCount = 0; totalPoints = 0; return zombieModeRuntimeModule != null && zombieModeRuntimeModule.TryBatchRecycleZombieModeBackpack(runId, out recycledCount, out totalPoints); }
 
         internal string GetZombieModeAttributeKeyForRewardRuntimeModule(ZombieModeRewardType rewardType)
         {
@@ -576,11 +579,6 @@ namespace BossRush
         private void RecycleZombieModeSafeZoneBoundTemporaryRealNpcs(int runId)
         {
             zombieModeRuntimeModule.RecycleZombieModeSafeZoneBoundTemporaryRealNpcs(runId);
-        }
-
-        private bool HasZombieModeRecyclableBackpackJunk()
-        {
-            return zombieModeRuntimeModule.HasZombieModeRecyclableBackpackJunk();
         }
 
         private int FindRandomItemTypeByTags(string[] requiredTags, int minQuality, int maxQuality)

@@ -890,6 +890,13 @@ namespace BossRush
         /// <summary>
         /// 设置 BossRush 传送标记
         /// </summary>
+        internal static bool IsBossRushSelectionActive()
+        {
+            return WavesArenaRuntimeModule.ArenaPlanned
+                || pendingEntryKind != BossRushPendingEntryKind.None
+                || bossRushEntryObjects.Count > 0;
+        }
+
         private static void SetBossRushArenaPlanned(bool planned)
         {
             try

@@ -302,6 +302,7 @@ namespace BossRush
             // 通知战役契约（未启用时零成本早返）。必须早于场景切换：
             // 回基地后 LifecyclePhase 会复位，武装判定就认不出这是丧尸模式了。
             owner.NotifyCampaignZombieExtracted();
+            SettleZombieModeRunMedals(true);
 
             bool dispatched = TryDispatchZombieModeExtractionSuccess(runState.ActiveExtractionArea);
             if (!dispatched)
@@ -315,14 +316,39 @@ namespace BossRush
             return true;
         }
 
+        internal long CalculateZombieModeExtractionCashPayout()
+        {
+            int invested = System.Math.Max(0, System.Math.Min(runState.RemainingInvestedPoints, runState.PurificationPoints));
+            int earned = System.Math.Max(0, runState.PurificationPoints - invested);
+            long basePayout = (long)invested * ZombieModeTuning.CashToPurificationRatio
+                + System.Math.Max(0L, runState.InvestedCashRemainder)
+                + earned;
+            float multiplier = GetZombieModeCorruptionMultiplier();
+            return (long)System.Math.Round(basePayout * multiplier);
+        }
+
+        internal long GetZombieModeExtractionCashPreview(int runId)
+        {
+            if (!IsZombieModeRunValid(runId))
+            {
+                return 0L;
+            }
+
+            return CalculateZombieModeExtractionCashPayout();
+        }
+
         private bool SettleZombieModeExtractionCashShell()
         {
-            if (runState.PurificationPoints <= 0)
+            long cashGain = CalculateZombieModeExtractionCashPayout();
+            if (cashGain <= 0L)
             {
+                runState.RemainingInvestedPoints = 0;
+                runState.InvestedCashRemainder = 0L;
+                runState.EarnedPurificationPoints = 0;
+                runState.LastSpendFromInvestedPoints = 0;
                 return true;
             }
 
-            long cashGain = runState.PurificationPoints;
             long moneyBefore = EconomyManager.Money;
             bool paid = false;
             try
@@ -344,6 +370,10 @@ namespace BossRush
 
             // 先提交到账结果，通知 UI 故障不能让玩家再次兑换同一笔净化点。
             runState.PurificationPoints = 0;
+            runState.RemainingInvestedPoints = 0;
+            runState.InvestedCashRemainder = 0L;
+            runState.EarnedPurificationPoints = 0;
+            runState.LastSpendFromInvestedPoints = 0;
             try
             {
                 NotificationText.Push(string.Format(L10n.T("BossRush_ZombieMode_Notify_ExtractionCash"), cashGain.ToString("N0")));

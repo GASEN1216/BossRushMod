@@ -89,6 +89,7 @@ static class GameplayDataSettings { public static class ItemAssets { public cons
 class DeadBodySpawnContext_DeathWraith { }
 static class MapBossIds { public const string DeathWraith = "death_wraith"; }
 static class StormSurgeMapBuff { public static int Calls; public static void OnNamedBoss(CharacterMainControl c, string bossId) { Calls++; } }
+static class RaidTierEnemyScaling { public static void OnNamedBoss(CharacterMainControl c, string bossId) { } }
 class Flow
 {
     public readonly TaskCompletionSource<bool>[] Steps = new TaskCompletionSource<bool>[5];

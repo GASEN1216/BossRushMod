@@ -20,6 +20,7 @@ namespace UnityEngine
         public override int GetHashCode() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this); }
     }
     public class Coroutine { }
+    public static class Mathf { public static int Clamp(int value, int min, int max) { return value < min ? min : (value > max ? max : value); } }
     public struct Vector3 { }
     public class WaitForSeconds { public readonly float Seconds; public WaitForSeconds(float seconds) { Seconds = seconds; } }
     public class WaitForSecondsRealtime { public readonly float Seconds; public WaitForSecondsRealtime(float seconds) { Seconds = seconds; } }
@@ -66,10 +67,10 @@ namespace BossRush
     public sealed class ZombieModeMapProfile { }
     public sealed class ZombieModeRunState
     {
-        public int RunId, SceneBuildIndex = -1, PurificationPoints, Resets;
+        public int RunId, SceneBuildIndex = -1, PurificationPoints, RemainingInvestedPoints, EarnedPurificationPoints, LastSpendFromInvestedPoints, Resets, InitialCorruptionPactTier;
         public string SceneName;
         public bool IsCleaningUp, EntryResourcesFinalized;
-        public long PendingCashInvestment, ConfirmedCashInvested;
+        public long PendingCashInvestment, ConfirmedCashInvested, InvestedCashRemainder;
         public ZombieModeLifecyclePhase LifecyclePhase;
         public ZombieModeCombatPhase CombatPhase;
         public ZombieModeMapProfile MapProfile;
@@ -78,7 +79,9 @@ namespace BossRush
             Resets++; RunId = id; SceneBuildIndex = index; SceneName = name;
             IsCleaningUp = false; EntryResourcesFinalized = false;
             PendingCashInvestment = 0; ConfirmedCashInvested = 0;
+            PurificationPoints = 0; RemainingInvestedPoints = 0; InvestedCashRemainder = 0; EarnedPurificationPoints = 0; LastSpendFromInvestedPoints = 0;
             LifecyclePhase = ZombieModeLifecyclePhase.None;
+            InitialCorruptionPactTier = 0;
         }
     }
     public static class ZombieModeMapSelectionHelper
@@ -150,5 +153,6 @@ namespace BossRush
         private bool InitializeZombieModeContainersShell(int id) { InitializeBoundary("containers"); return true; }
         private bool GrantZombieModeBeacon(int id) { InitializeBoundary("beacon"); return true; }
         private void ShowZombieModeStarterChoice(int id) { InitializeBoundary("choice"); }
+        private void ResetZombieModeAggregatedDropBubble() { }
     }
 }

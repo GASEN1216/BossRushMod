@@ -21,11 +21,13 @@ namespace Duckov.UI
 namespace BossRush
 {
     public static class ZombieModeUIHelper { public static bool IsModalInputPaused; }
+    internal static class ZombieModeMetaService { internal static void Tick() { } }
 
     internal sealed partial class ZombieModeRuntimeModule
     {
         private void TickZombieModeDropsAndPerformance(float deltaTime) { owner.TickZombieModeDropsAndPerformanceForRuntimeModule(deltaTime); }
         private void TickZombieModeTemporaryNpcProtection() { owner.TickZombieModeTemporaryNpcProtectionForRuntimeModule(); }
+        private void TickZombieModeOptionRuntime() { }
     }
 
     public partial class ModBehaviour

@@ -224,6 +224,7 @@ namespace BossRush
         internal static int Calls, Bosses;
         internal static void OnModGarrison(CharacterMainControl character, string bossId) { Calls++; if (bossId != null) Bosses++; }
     }
+    internal static class RaidTierEnemyScaling { internal static void OnModGarrison(CharacterMainControl character, string bossId) { } }
     internal static class MapBossIds { internal const string SkyIslandStorm = "sky_island_storm", SkyIslandHead = "sky_island_head"; }
     // 清场播报走 L10n.T（英文玩家不该看到中文提示）。L10n 依赖官方 LocalizationManager，
     // 隔离进程里返回中文分支即可：断言只看清场记账与生成顺序，不看文案。
