@@ -301,7 +301,7 @@ namespace BossRush
             ModeHGroupRoster roster = EnsureGroupRoster();
             if (roster == null)
             {
-                page.Body += "\n" + L10n.T("Boss 池还没准备好，稍后再试。", "The boss pool isn't ready yet; try again shortly.");
+                page.Body += "\n" + L10n.T("这一轮的参战名单还没凑齐，稍后再试。", "The bout roster isn't ready yet. Try again shortly.");
                 page.Actions.Add(new ModeHActionData
                 {
                     Label = L10n.T("重新抽", "Draw again"),
@@ -377,7 +377,7 @@ namespace BossRush
                 {
                     Title = entry.DisplayName,
                     Subtitle = L10n.T("战力 ", "Power ") + FormatMoney(entry.Power)
-                        + (entry.IsCustom ? L10n.T(" · 模组 Boss", " · Mod boss") : string.Empty),
+                        + (entry.IsCustom ? L10n.T(" · 域外强敌", " · Outsider") : string.Empty),
                     PortraitKey = entry.Key,
                 });
             }

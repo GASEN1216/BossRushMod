@@ -113,22 +113,25 @@ namespace BossRush
                 playerName = "???";
             }
 
-            string prefix;
+            string tierCN;
+            string tierEN;
             switch (tier)
             {
                 case WraithTier.Strong:
-                    prefix = L10n.T("强壮的", "Strong ");
+                    tierCN = "厉魂";
+                    tierEN = "'s Fierce Wraith";
                     break;
                 case WraithTier.Balanced:
-                    prefix = L10n.T("均衡的", "Balanced ");
+                    tierCN = "亡魂";
+                    tierEN = "'s Wraith";
                     break;
                 default:
-                    prefix = L10n.T("弱小的", "Weak ");
+                    tierCN = "残魂";
+                    tierEN = "'s Faint Wraith";
                     break;
             }
 
-            string suffix = L10n.T("的亡魂", "'s Wraith");
-            return prefix + playerName + suffix;
+            return L10n.T(playerName + "的" + tierCN, playerName + tierEN);
         }
 
         private string CreateWraithDisplayNameKey_DeathWraith(string displayName)

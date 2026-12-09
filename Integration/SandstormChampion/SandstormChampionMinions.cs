@@ -33,7 +33,7 @@ namespace BossRush
             _sceneHandle = SceneManager.GetActiveScene().handle;
             _stopped = false;
             LocalizationHelper.InjectLocalization(SandstormChampionMinionMarker.NameKey,
-                L10n.T("沙暴棍卫", "Sandstorm Staff Guard"));
+                L10n.T("星阙沙卫", "Astral Sandguard"));
         }
 
         internal bool HasActiveMinions

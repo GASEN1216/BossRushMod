@@ -514,7 +514,7 @@ namespace BossRush
             if (confirmTierLabel != null)
             {
                 confirmTierLabel.text = tier <= 0
-                    ? L10n.T("无险境 (0) · 原版出击", "No Peril (0) · Vanilla Raid")
+                    ? L10n.T("无险境 (0) · 常规出击", "No Peril (0) · Standard Raid")
                     : (RaidTierConfig.FormatShortStepTitle(tier) + " · " + RaidTierConfig.EdictShortName(tier));
                 confirmTierLabel.color = tier <= 0
                     ? BossRushHudColors.TextPrimary
@@ -598,7 +598,7 @@ namespace BossRush
                     ? string.Format(L10n.T(" · 品质+{0}", " · Min Q+{0}"), floor)
                     : string.Empty;
                 confirmBountyLabel.text = string.Format(
-                    L10n.T("额外爆率+{0}%{1}", "Bonus Loot+{0}%{1}"),
+                    L10n.T("额外掉率+{0}%{1}", "Bonus Loot+{0}%{1}"),
                     Mathf.RoundToInt(RaidTierConfig.LootBonusRate(tier) * 100f),
                     qPart);
                 confirmBountyLabel.color = tier > 0 ? BossRushHudColors.SuccessText : BossRushHudColors.TextSecondary;

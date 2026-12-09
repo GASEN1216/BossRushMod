@@ -21,6 +21,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using Duckov.UI;
 using Duckov.UI.Animations;
@@ -502,7 +503,7 @@ namespace BossRush
                 text += "\n\n" + Section(L10n.T("婚姻", "Marriage"), head);
                 text += string.IsNullOrEmpty(entry.MarriageDate)
                     ? L10n.T("你们已经结婚了", "You are married")
-                    : L10n.T("结婚于 ", "Married on ") + entry.MarriageDate;
+                    : L10n.T("结婚于 ", "Married on ") + FormatMarriageDateForDisplay(entry.MarriageDate);
             }
 
             if (entry.HasGiftJournal)
@@ -525,6 +526,20 @@ namespace BossRush
                 }
             }
             return text;
+        }
+
+        /// <summary>将中文存档的结婚日期按当前语言展示，不改动存档原串。</summary>
+        private static string FormatMarriageDateForDisplay(string rawDate)
+        {
+            if (L10n.IsChinese || string.IsNullOrEmpty(rawDate)) return rawDate;
+            DateTime parsed;
+            if (DateTime.TryParseExact(rawDate, "yyyy年M月d日", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out parsed)
+                || DateTime.TryParse(rawDate, CultureInfo.CurrentCulture, DateTimeStyles.None, out parsed))
+            {
+                return parsed.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+            }
+            return rawDate;
         }
 
         /// <summary>心意簿一行：摸清的写名字，没摸清的只写还有几样（淡字）；一样都没有写「无」。</summary>

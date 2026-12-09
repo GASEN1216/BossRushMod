@@ -1,6 +1,6 @@
 # Astral Staff
 
-The Shadow of the Champion's light staff. Get it from the Chapter 6 Campaign encounter or by beating the Champion in standard BossRush, Infinite Hell, Mode D or a random encounter; never in random item reward pools.
+The Shadow of the Champion's light staff. Get it from the Chapter 6 Campaign encounter or by beating the Champion in standard BossRush, Infinite Hell, From Scratch or a random encounter; never in random item reward pools.
 
 Sand guards wield it too, but drop nothing.
 

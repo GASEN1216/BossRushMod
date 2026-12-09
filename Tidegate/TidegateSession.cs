@@ -447,7 +447,7 @@ namespace BossRush
                     break;
                 case TidegateTidePhase.Low:
                     Status(L10n.T("低潮：滩涂、沉船货舱和排水暗渠都露出来了，淘沙帮下滩了。",
-                        "Low tide: the flats, the wreck's hold and the drain culvert are above water. The sand gang is heading out."), false);
+                        "Low tide: the flats, the wreck's hold and the drain culvert are above water. The Dredge Gang is heading out."), false);
                     break;
                 case TidegateTidePhase.Flood:
                     Status(L10n.T("涨潮了！滩涂很快就是深水，背得重的赶紧上岸。",
@@ -555,7 +555,7 @@ namespace BossRush
             if (story == null) return;
             int next = TidegateText.NextJournalLead(story.Pages, page);
             string lead = next >= 0 ? L10n.T("笔记线索：", "Notebook lead: ") + TidegateText.JournalLeadPlace(next)
-                : L10n.T("四页齐了，可在笔记图鉴重读。", "All four pages found. Reread them in your notes.");
+                : L10n.T("四页齐了，可在随身笔记里随时重读。", "All four pages found. Reread them in your notes.");
             Status(TidegateText.PageTitle(page) + " · " + lead, false);
         }
 

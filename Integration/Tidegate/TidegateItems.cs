@@ -73,7 +73,7 @@ namespace BossRush
             {
                 Make(BossRushItemIds.TidegateHandwheel, "BossRush_Tidegate_Handwheel", "阀门手轮", "Valve Handwheel",
                     "潮位站阀门上的铁手轮，被淘沙帮拆下来，扔在挖沙船的船舱里。\n拿到潮位站装回去，就能拧开第三个阀门。装上以后手轮留在阀门上。",
-                    "The iron handwheel off the tide gauge station valve. The sand gang pulled it off and dumped it in their dredger's hold.\nFit it back at the tide gauge station to open the third valve. It stays on the valve once fitted.",
+                    "The iron handwheel off the tide gauge station valve. The Dredge Gang pulled it off and dumped it in their dredger's hold.\nFit it back at the tide gauge station to open the third valve. It stays on the valve once fitted.",
                     "tidegate_handwheel", 800, 2, 1.5f, 0f),
                 Make(BossRushItemIds.TidegateTideWatch, "BossRush_Tidegate_TideWatch", "潮汐怀表", "Tide Pocket Watch",
                     "储蓄所所长锁在保险柜里的老怀表。表盘外面多一圈潮位刻度，是闸伯一刀一刀刻上去的。\n带进潮闸镇，能看准下一次涨潮、落潮还有多久。\n闸伯一直想把它要回去。",
@@ -92,7 +92,7 @@ namespace BossRush
                     "A letter tucked in the soggy parcel Awen passed along. The ink has run a little.\nRead it to find out where Old Zha's raft is tied up. Reading doesn't use it up.",
                     "tidegate_letter", 50, 1, 0.05f, 1f),
                 Make(BossRushItemIds.TidegateSoundingLead, "BossRush_Tidegate_SoundingLead", "淘沙响铊", "Dredger's Sounding Lead",
-                    "沙老大用红白结绳测量泥滩的深浅。\n在潮闸镇使用：M 图上标出离你最近的一处未搜埋货，持续 25 秒。被水淹的货仍要等退潮。可重复使用。",
+                    "沙老大用红白结绳测量泥滩的深浅。\n在潮闸镇使用：在地图上标出离你最近的一处未搜埋货，持续 25 秒。被水淹的货仍要等退潮。可重复使用。",
                     "Leadline measured the flats with this red-and-white knotted line.\nUse in Tidegate to mark the nearest unsearched buried cache on your map for 25 seconds. Flooded caches still need an ebb tide. Reusable.",
                     "tidegate_sounding_lead", 3500, 5, 0.4f, 0.8f),
             };

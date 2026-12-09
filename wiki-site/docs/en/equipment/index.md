@@ -1,6 +1,6 @@
 # Equipment Overview
 
-**45 custom equipment pieces** (sets counted per piece): 28 regular pieces from custom Bosses, official Boss extra drops and NPC shops, plus 17 Sky Islands pieces from island lords and chiefs.
+**45 custom equipment pieces** (sets counted per piece): 28 regular pieces from arena overlords, regional bosses, and NPC shops, plus 17 Sky Islands pieces from island lords and chiefs.
 
 <div class="brs-gallery">
 
@@ -28,7 +28,7 @@
 ## Full List
 
 - **Dragon Set** — Helmet + Armor (Dragon Descendant), starter gear
-- **Dragon King Set** — Helmet + Armor (Dragon Lord), **direct upgrade**
+- **Dragon Lord Set** — Helmet + Armor (Dragon Lord), **direct upgrade**
 - **Cloud Soar I** — Flight totem (Dragon Lord)
 - **Reverse Scale** — One-time near-death save totem (Dragon Lord)
 - **Residual Sun Shield Shard** — Totem, always from Eclipse Bloom; dodging opens a brief frontal guard, and a block empowers your next hit
@@ -38,16 +38,16 @@
 - **Bell Keeper's Metronome** — 20% from Speedy, or 20 seashells at Silent Bell Keeper affinity Lv.5; time a second reload press to finish early
 - **Hushbell Ward** — 30 seashells at Silent Bell Keeper affinity Lv.5; an 80-point ward takes hits first and refills after 5 quiet seconds
 - **Astral Staff** — Light melee staff, guaranteed from the Shadow of the Champion in Campaign Chapter 6; builds Focus for three heavy finishers
-- **Inferno Emperor's Realm-Breaking Halberd** — Fire melee, 3-hit combo + leap slam (Dragon Lord)
+- **Skyburner Dragon Lord's Halberd** — Fire melee, 3-hit combo + leap slam (Dragon Lord)
 - **Dragon's Breath** — Fire gun with burn DOT (Dragon Descendant)
 - **Skyburner Dragon Cannon** — 17 ammo types, each a different dragonfire barrage (Dragon Lord, 1%)
-- **Zhurong Flamethrower** — Donor item; after beating the Dragon Lord, Xiaoming's quest trades a Reverse Scale for the gun and its blueprint
-- **Soulreaper's Requiem** — Ghost scythe (Phantom Witch, 50%)
-- **Frostmourne** — Ice greatsword, right-click undead summon (vanilla "???" Boss, 50%)
+- **Zhurong Flamethrower** — Donor item; after beating the Dragon Lord, Ming's quest trades a Reverse Scale for the gun and its blueprint
+- **Soulreaper's Requiem** — Spectral scythe (Phantom Witch, 50%)
+- **Frostmourne** — Ice greatsword, right-click undead summon ("???" Boss, 50%)
 
 ## Specialty Weapons & Elemental Sets
 
-- These five weapons and two sets each have a 20% drop from designated official Bosses on vanilla raids, no BossRush needed, or can be bought in limited stock at Dingdang's Shop.
+- These five weapons and two sets each have a 20% drop from designated regional bosses during regular raids, no arena trip needed, or can be bought in limited stock at Dingdang's Shop.
 
 **Specialty Weapons (5) · Dingdang Shop at Affinity 5**
 
@@ -59,13 +59,13 @@
 
 **Elemental Sets (2 sets, 4 pieces) · Dingdang Shop at Affinity 6**
 
-- **Frost Set** (Frost Crown + Ice Armor) — Ice resistance + freeze counter; vanilla "???" boss
+- **Frost Set** (Frost Crown + Ice Armor) — Ice resistance + freeze counter; "???" boss
 - **Thunder Set** (Thunder Horn + Thunder Armor) — Electricity resistance + lightning counter; Storm Zone bosses (Four Horsemen, Koko Koko and friends)
 
 ## Sky Islands Gear (17 Pieces)
 
 - **Sky Island Starworks Gear** — Starbrass Visor Helm, Starfurnace Harness, Starfurnace Pack, Stargazer's Lens Helm: cheaper crafting and stationary scouting
-- **Sky Island Lords' Gear** — 3 rootweave + 3 straw-cloak pieces: more local goods, more greenear
+- **Sky Island Lords' Gear** — 3 rootweave + 3 Grain Sickle pieces: more local goods, more greenear
 - **Sky Island Chiefs' Gear** — Old Mailbag, Rainhush Earmuffs, Mossgauze Mask, Mirrorgrain Plate + 3 Galebreaker pieces: extra mail, longer warnings, reconciliation, faster on bridges
 - Island perks need the gear worn.
 
@@ -73,7 +73,7 @@
 
 - Both dragon sets have a fire refund: 80% of fire damage comes straight back, great against dragon Bosses.
 - **Dragon Set** — 3m dash, 1.5s cooldown, double-tap a direction
-- **Dragon King Set** — 6m dash + 3m chain dash, 0.5s cooldown, leaves a magma trail; no reason to switch back
+- **Dragon Lord Set** — 6m dash + 3m chain dash, 0.5s cooldown, leaves a magma trail; no reason to switch back
 
 ## Totems
 
@@ -83,6 +83,6 @@
 ## Progression Path
 
 1. Farm **Dragon Descendant** → Dragon Set + Dragon's Breath
-2. Farm **Skyburner Dragon Lord** → Dragon King Set + Halberd + Totems + Cannon
+2. Farm **Skyburner Dragon Lord** → Dragon Lord Set + Halberd + Totems + Cannon
 3. Farm **Phantom Witch** → Soulreaper's Requiem (melee crowd control)
-4. Watch for the vanilla "???" Boss for **Frostmourne**
+4. Watch for the "???" Boss for **Frostmourne**

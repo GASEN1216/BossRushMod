@@ -600,7 +600,7 @@ namespace BossRush
         {
             if (!IsFighting || HasPhaseTransition || _phase == 3 || !_minions.CanSummon) yield break;
             _minionSummoning = true;
-            _boss.PopText(L10n.T("星阙沙卫", "Astral sandguard"));
+            _boss.PopText(L10n.T("星阙沙卫", "Astral Sandguard"));
             _owner?.PlaySoundEffect(DragonKingConfig.Sound_RainbowSpawn);
             BossRushFxKit.PlayBurst(_boss.transform.position + Vector3.up,
                 BossRushFxKit.Dust(SandstormChampionConfig.SandLight, 32));
@@ -889,7 +889,7 @@ namespace BossRush
             }
             if (previous == _enraged) return;
             ApplyPhaseDefense();
-            _boss.PopText(_enraged ? L10n.T("越界狂沙", "Storm enraged: return to the arena")
+            _boss.PopText(_enraged ? L10n.T("沙暴狂怒——退回风眼之内！", "The storm rages - return to the eye!")
                 : L10n.T("狂沙平息", "Storm calmed"));
             Debug.Log(SandstormChampionConfig.LogPrefix + "场地激怒=" + _enraged + ", distance=" + delta.magnitude.ToString("F1"));
         }

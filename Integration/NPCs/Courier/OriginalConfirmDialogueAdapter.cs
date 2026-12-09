@@ -126,15 +126,15 @@ namespace BossRush
                 if (!EnsureUiCreated())
                 {
                     return OriginalConfirmDialogueResult.Failure(L10n.T(
-                        "确认框初始化失败，当前操作已取消。",
-                        "Confirmation UI could not be created. The operation was cancelled."));
+                        "单子这会儿打不开，过会儿再来。",
+                        "Slip won't open right now. Check back shortly."));
                 }
 
                 if (pendingCompletion != null)
                 {
                     return OriginalConfirmDialogueResult.Failure(L10n.T(
-                        "确认框忙碌中，请稍后再试。",
-                        "Confirmation UI is busy. Try again in a moment."));
+                        "这边正理着上一张单子，等会儿再来。",
+                        "Still handling the last slip. Wait a moment."));
                 }
 
                 pendingCompletion = new UniTaskCompletionSource<bool>();
@@ -154,8 +154,8 @@ namespace BossRush
                 HideDialog();
                 pendingCompletion = null;
                 return OriginalConfirmDialogueResult.Failure(L10n.T(
-                    "确认框执行失败，当前操作已取消。",
-                    "Confirmation UI failed. The operation was cancelled."));
+                    "这单没签下来，先这样。",
+                    "Couldn't get that slip through. Leaving it for now."));
             }
         }
 

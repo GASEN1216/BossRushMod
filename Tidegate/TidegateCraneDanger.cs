@@ -130,8 +130,8 @@ namespace BossRush
                 {
                     warned = true;
                     if (cycle.Trained) liveHinted = true;
-                    announce(cycle.Trained ? L10n.T("码头落货！躲开黄框，货物砸中会致命。", "Cargo dropping! Clear the yellow box; the impact is fatal.")
-                        : L10n.T("吊机鸣铃试闸：这次停在头顶。往黄框外走，下一吊会砸到地面。", "Crane brake test: this load stops overhead. Step outside the yellow box; the next load hits the ground."), true);
+                    announce(cycle.Trained ? L10n.T("码头落货！避开地上警戒线，砸中非死即残。", "Cargo dropping! Clear the ground hazard lines; the impact is fatal.")
+                        : L10n.T("吊机鸣铃试闸：这次停在半空，赶紧撤出警戒线外，下一吊会重重砸下！", "Crane brake test: this load stops mid-air. Step outside the hazard lines; the next drop slams all the way down!"), true);
                 }
             }
             else if (previous < TidegateCraneCycle.Idle + 2f && cycle.Elapsed >= TidegateCraneCycle.Idle + 2f) Ring();

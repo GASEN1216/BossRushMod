@@ -403,8 +403,8 @@ namespace BossRush
                 {
                     AffinityManager.MarkRewardClaimed(NurseAffinityConfig.NPC_ID, rewardKey);
                     controller.ShowDialogueBubble(L10n.T(
-                        "以后出门在外如果找不到我，就摇一摇这只小铃铛吧。",
-                        "If you ever can't find me out there, just give this little bell a ring."));
+                        "拿着。外头地形乱，受了伤找不到医疗站就摇响它——别死在半道上。",
+                        "Take this. It's a mess out there - ring it if you're hurt and can't find the aid station. Don't bleed out on the road."));
                     return true;
                 }
                 return false;
@@ -422,8 +422,8 @@ namespace BossRush
                 if (controller.TryGiveRewardItem(BossRushItemIds.NurseBell, 1, reclaimSuccessBanner, reclaimFullBanner))
                 {
                     controller.ShowDialogueBubble(L10n.T(
-                        "铃铛弄丢了呀？没关系，我这里还备了一只，拿好别再丢啦。",
-                        "Lost your bell? Don't worry, I kept a spare for you—hold on to it this time."));
+                        "又弄丢了？真不省心。拿好这只备用的，下回可没多的。",
+                        "Lost it again? Careless. Take this spare, and don't expect another."));
                     return true;
                 }
             }

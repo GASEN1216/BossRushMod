@@ -189,7 +189,7 @@ namespace BossRush
                 case "shadow": return L10n.T("借车影换边", "Crossed in a train's shadow");
                 case "express": return L10n.T("躲过直通快车", "Dodged the express");
                 case "bossTrain": return L10n.T("击倒随车而来的押运长", "Downed the escort chief off the train");
-                case "red": return L10n.T("带出一件红（Q5+）", "Took out a red (Q5+)");
+                case "red": return L10n.T("带出一件头等贵重货", "Extracted a top-grade find");
                 default: return L10n.T("拉响库房警铃后仍撤离", "Got out after tripping a store alarm");
             }
         }
@@ -322,10 +322,14 @@ namespace BossRush
                 "He said he'd drive the next one out himself. (She slips the stub into the desk drawer.)" },
             new[] { "那我就一直剪票，剪到有人来领。",
                 "Then I'll keep punching tickets until someone comes for it." },
-            new[] { "往后剪票，我先告诉你下一班是什么车，再让调度把首班放到加价台。",
-                "Next time you board, I'll tell you what's coming and have dispatch send the first train to the premium platform." },
-            new[] { "笔记里多了一页。", "A new page has been added to your notes." },
+            new[] { "往后你再来剪票，我先告诉你下一班拉什么货，也托调度把头班靠在好卸货的台位。",
+                "Next time you board, I'll tell you what freight is coming and have dispatch bring the first train to the closer platform." },
         };
+
+        internal static string NoteAddedNotice
+        {
+            get { return L10n.T("笔记里多了一页。", "A new page has been added to your notes."); }
+        }
 
         internal static string YuXiangCallout { get { return L10n.T("末班车，剪票上车。", "Last train. Tickets, please."); } }
 

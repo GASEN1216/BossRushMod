@@ -246,8 +246,8 @@ namespace BossRush
                     var config = AffinityManager.GetNPCConfig(npcId);
                     string npcName = config != null ? config.DisplayName : npcId;
                     string penaltyText = L10n.T(
-                        npcName + "好感度-" + penalty + "（把戒指给了别人）",
-                        npcName + " Affinity -" + penalty + " (ring given to someone else)");
+                        npcName + "的心凉了一截（好感 -" + penalty + "）",
+                        npcName + "'s trust faltered (Affinity -" + penalty + ")");
 
                     if (ModBehaviour.Instance != null)
                     {

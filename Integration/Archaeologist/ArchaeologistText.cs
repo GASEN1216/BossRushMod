@@ -127,9 +127,9 @@ namespace BossRush
                     L("我也顺着看了。……以后你别看。", "I looked too. ...Don't.") },
             // 4 领到第一面旗
             new[] { L("哟，旗子！它们那边管这个叫「那个谁」。", "Oh, a banner! Over on their side that's called 'You-Know-Who'."),
-                    L("你把它插在屋里，那一族路过都得低头。我插过一面自己画的，没用，还被笑了。", "Put it up indoors and that whole family ducks its head walking past. I put up one I drew myself. Didn't work. They laughed.") },
+                    L("只要攒出这名声，那一族见着你气势就矮半截。手里这面旗爱留着还是送人，都随你——账已经记在它们心里了。", "Once you've earned that name, that whole family ducks its head around you. Keep the banner or gift it away - they already know who you are.") },
             // 5 记下第一张巢穴里的图纸
-            new[] { L("这图纸是窝里翻出来的？你看这针脚，不是人缝的。", "This blueprint came out of a nest? Look at that stitching. No person did that."),
+            new[] { L("这图纸是窝里翻出来的？你看这笔道，不是拿笔画的，倒像爪子挠出来的。", "This blueprint came out of a nest? Look at these lines. No pen drew this."),
                     L("照着做一身，它们会以为你是亲戚。远房的。", "Make a set from it and they'll take you for family. Distant family.") },
             // 6 岚潮翻过来以后
             new[] { L("你听见了没？风换调了。", "Hear that? The wind changed key."),
@@ -173,7 +173,7 @@ namespace BossRush
             L("我单记了一本「不该在那儿的」：会喘气的箱子，天上发红那晚站成一排的，还有一只在半空嗡嗡响、老盯着人看的。写完我自己都不信。你去碰上一个，回来告诉我，我没疯。",
               "I keep a separate notebook: 'shouldn't be there'. Crates that breathe. The ones standing in a row the night the sky went red. Something that hums in mid-air and stares. I don't believe it myself. Go run into one, then come back and tell me I'm not mad."),
             L("风暴区里有一个，我翻遍了书也没找着名字，大伙儿就叫它「口口口口」。它喊一声，风就换个方向。我总觉得外头这些怪事，都是从它那儿起的头。别一个人去。……我是说，别带我去。",
-              "There's one in the storm zone I can't find a name for in any book. People just call it '口口口口'. When it calls, the wind changes direction. I've a feeling everything strange out there starts with it. Don't go alone. ...I mean, don't take me.")
+              "There's one in the storm zone I can't find a name for in any book. People just call it 'Koko Koko'. When it calls, the wind changes direction. I've a feeling everything strange out there starts with it. Don't go alone. ...I mean, don't take me.")
         };
 
         private static readonly string[][] QuestGoals =
@@ -182,7 +182,7 @@ namespace BossRush
             L("打倒两种只在夜里或坏天气出来的野兽", "Bring down two kinds that only come out at night or in bad weather"),
             L("找到一处巢穴，打倒里面当家的", "Find a nest and bring down whoever runs it"),
             L("打倒一只「不该在那儿」的家伙", "Bring down one thing that shouldn't be there"),
-            L("在风暴区打倒口口口口", "Bring down 口口口口 in the storm zone")
+            L("在风暴区打倒口口口口", "Bring down Koko Koko in the storm zone")
         };
 
         private static readonly string[][] QuestHints =
@@ -232,7 +232,7 @@ namespace BossRush
             L("我把见过的、听说过的，都照原样摆在那儿了。走，带你看。", "Everything I've seen or heard of, I've set out down there, just as they are. Come on, I'll show you.")
         };
 
-        internal static string HollowTitle { get { return L10n.T("进入基地的隐藏空间？", "Enter the hidden space under the base?"); } }
+        internal static string HollowTitle { get { return L10n.T("下百兽厅看看？", "Head down to the Beast Hall?"); } }
         internal static string HollowPlace { get { return L10n.T("百兽厅", "The Beast Hall"); } }
         internal static string HollowBody { get { return L10n.T("考古学家陪你一起下去。想回来的时候，跟考古学家说一声。", "The archaeologist goes down with you. Say the word when you want to come back."); } }
         internal static string HollowConfirm { get { return L10n.T("下去看看", "Go down"); } }
@@ -253,7 +253,7 @@ namespace BossRush
         internal static string[][] HollowLeaveChoices(bool soundOn)
         {
             return new[] { L("回基地", "Back to base"), L("再看看", "Keep looking"),
-                soundOn ? L("关掉环境声", "Turn off ambient sounds") : L("听听厅里的声音", "Listen to the hall") };
+                soundOn ? L("让厅里静一静", "Quiet the hall") : L("听听厅里的声音", "Listen to the hall") };
         }
         internal static string HollowReturned { get { return L10n.T("到了。……这是谁的床底下？", "Here we are. ...Whose bed is this?"); } }
 
@@ -275,10 +275,10 @@ namespace BossRush
             L("{0}，你打过它。它好像也记得。", "{0}. You've fought it. I think it remembers."),
             L("{0}的脚印我能认出来，别的我都认错。", "{0}: the one footprint I always get right."),
             L("别逗它。……好吧，逗一下。", "Don't tease it. ...Fine, just a little."),
-            L("我夸过{0}一回，它脸红了。也可能是气的。", "I complimented a {0} once. It blushed. Or it was furious."),
-            L("{0}吃得比我好。", "{0} eats better than I do."),
+            L("我夸过{0}一回，它脸红了。也可能是气的。", "{0} - I complimented one once. It blushed. Or it was furious."),
+            L("{0}吃得比我好。", "{0}: eats better than I do."),
             L("这只醒着的时候，我都不敢打哈欠。", "When this one's awake I don't dare yawn."),
-            L("{0}昨晚学我说话来着。", "{0} was doing impressions of me last night.")
+            L("{0}昨晚学我说话来着。", "{0} - caught them doing impressions of me last night.")
         };
 
         private static readonly string[][] MetLair =

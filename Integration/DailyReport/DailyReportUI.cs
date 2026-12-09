@@ -256,12 +256,12 @@ namespace BossRush
                 displayedMinutes = DailyReportService.GetRemainingPlayMinutes();
 
                 SetText(metaIssueText, L10n.T(
-                    "第 " + issue.IssueNumber + " 期 · 今日为第 " + data.DayIndex + " 天\n本期进度 "
+                    "第 " + issue.IssueNumber + " 期\n截稿进度 "
                         + displayedPercent + "%",
-                    "Issue " + issue.IssueNumber + " · Day " + data.DayIndex + "\nProgress " + displayedPercent + "%"));
+                    "Issue " + issue.IssueNumber + "\nPress progress " + displayedPercent + "%"));
 
                 SetText(metaDeadlineText, displayedMinutes < 0
-                    ? L10n.T("日报时钟已停", "Daily clock stopped")
+                    ? L10n.T("今日暂不截稿", "Presses on hold")
                     : displayedMinutes == 0
                     ? L10n.T("等待出刊结算", "Awaiting settlement")
                     : L10n.T("距离下期 " + displayedMinutes + " 分钟",
@@ -587,8 +587,8 @@ namespace BossRush
                         break;
 
                     case DailyReportSignInOutcome.PersistBlocked:
-                        signInFailure = L10n.T("存档暂时写不进去，这次没签上。合上报纸稍后再试",
-                            "The save can't be written right now; check-in didn't go through. Close the paper and try again later");
+                        signInFailure = L10n.T("印泥还没干，这一笔没盖上。合上报纸稍后再试",
+                            "The ink didn't take. Close the paper and try again shortly.");
                         break;
                 }
 

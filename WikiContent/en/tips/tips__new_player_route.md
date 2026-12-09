@@ -35,7 +35,7 @@
 
 ### Gear Progression
 
-- Basic gear → **Dragon Set + Dragon's Breath** → **Dragon King Set + Halberd + Totems** → **Reforge** with Cold Quench Fluid → **Affix Forging**
+- Basic gear → **Dragon Set + Dragon's Breath** → **Dragon Lord Set + Halberd + Totems** → **Reforge** with Cold Quench Fluid → **Affix Forging**
 
 ### Other Modes
 

@@ -657,7 +657,7 @@ namespace BossRush
 
                 // Visual + dialogue feedback before dropping gift item.
                 ShowLoveHeartBubble();
-                string giftMessage = L10n.T("叮当送给你一份礼物！", "Dingdang gives you a gift!");
+                string giftMessage = L10n.T("这、这个给你的！叮当蹲地上画了一晚上，不许笑，收好了！", "H-here, for you! Dingdang stayed up drawing this on the floor - don't laugh, keep it safe!");
                 NPCDialogueSystem.ShowDialogue(GoblinAffinityConfig.NPC_ID, CachedTransform, giftMessage);
 
                 Vector3 dropPosition = CachedTransform.position;

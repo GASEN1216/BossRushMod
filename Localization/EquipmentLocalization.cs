@@ -59,17 +59,17 @@ namespace BossRush
         private static readonly string DragonKingBossNameCN = "<color=red>焚天龙皇</color>";
         private static readonly string DragonKingBossNameEN = "<color=red>Skyburner Dragon Lord</color>";
         
-        // 龙王之冕（龙王专属头盔）
-        private static readonly string DragonKingHelmNameCN = "龙王之冕";
-        private static readonly string DragonKingHelmNameEN = "Dragon King's Crown";
-        private static readonly string DragonKingHelmDescCN = "龙皇遗下的冠冕，额前的王印烫得碰不得。\n<color=#FFD700>【龙王套装】</color>与龙王鳞铠同时穿戴：\n双击方向键冲刺6米，可再接一次3米冲刺。\n冲刺留下熔浆灼烧敌人。80%火焰伤害转为治疗。";
-        private static readonly string DragonKingHelmDescEN = "The crown the Dragon Lord left behind. Its royal seal is too hot to touch.\n<color=#FFD700>[Dragon King Set]</color> Wear with Dragon King's Scale Mail:\nDouble-tap movement to dash 6m, then chain a 3m dash.\nDashes leave burning lava. 80% of fire damage taken heals you.";
+        // 龙皇之冕（龙皇专属头盔）
+        private static readonly string DragonKingHelmNameCN = "龙皇之冕";
+        private static readonly string DragonKingHelmNameEN = "Dragon Lord's Crown";
+        private static readonly string DragonKingHelmDescCN = "龙皇遗下的冠冕，额前的王印烫得碰不得。\n<color=#FFD700>【龙皇套装】</color>与龙皇鳞铠同时穿戴：\n双击方向键冲刺6米，可再接一次3米冲刺。\n冲刺留下熔浆灼烧敌人。80%火焰伤害转为治疗。";
+        private static readonly string DragonKingHelmDescEN = "The crown the Dragon Lord left behind. Its royal seal is too hot to touch.\n<color=#FFD700>[Dragon Lord Set]</color> Wear with Dragon Lord's Scale Mail:\nDouble-tap movement to dash 6m, then chain a 3m dash.\nDashes leave burning lava. 80% of fire damage taken heals you.";
         
-        // 龙王鳞铠（龙王专属护甲）
-        private static readonly string DragonKingArmorNameCN = "龙王鳞铠";
-        private static readonly string DragonKingArmorNameEN = "Dragon King's Scale Mail";
-        private static readonly string DragonKingArmorDescCN = "龙皇心口的鳞甲锻成，贴近时能听到微弱的跳动。\n<color=#FFD700>【龙王套装】</color>与龙王之冕同时穿戴：\n双击方向键冲刺6米，可再接一次3米冲刺。\n冲刺留下熔浆灼烧敌人。80%火焰伤害转为治疗。";
-        private static readonly string DragonKingArmorDescEN = "Forged from scales over the Dragon Lord's heart. A faint beat remains.\n<color=#FFD700>[Dragon King Set]</color> Wear with Dragon King's Crown:\nDouble-tap movement to dash 6m, then chain a 3m dash.\nDashes leave burning lava. 80% of fire damage taken heals you.";
+        // 龙皇鳞铠（龙皇专属护甲）
+        private static readonly string DragonKingArmorNameCN = "龙皇鳞铠";
+        private static readonly string DragonKingArmorNameEN = "Dragon Lord's Scale Mail";
+        private static readonly string DragonKingArmorDescCN = "龙皇心口的鳞甲锻成，贴近时能听到微弱的跳动。\n<color=#FFD700>【龙皇套装】</color>与龙皇之冕同时穿戴：\n双击方向键冲刺6米，可再接一次3米冲刺。\n冲刺留下熔浆灼烧敌人。80%火焰伤害转为治疗。";
+        private static readonly string DragonKingArmorDescEN = "Forged from scales over the Dragon Lord's heart. A faint beat remains.\n<color=#FFD700>[Dragon Lord Set]</color> Wear with Dragon Lord's Crown:\nDouble-tap movement to dash 6m, then chain a 3m dash.\nDashes leave burning lava. 80% of fire damage taken heals you.";
         
         #endregion
 
@@ -349,9 +349,11 @@ namespace BossRush
                 // 注入原始键（Unity Prefab 中 displayName 字段值）
                 LocalizationHelper.InjectLocalization("dragonking_Helmet_Item", displayName);
                 LocalizationHelper.InjectLocalization("dragonking_Helmet_Item_Desc", description);
-                // 也注入中文键以备用
+                // 也注入旧名称与新名称键以保持兼容
                 LocalizationHelper.InjectLocalization("龙王之冕", displayName);
                 LocalizationHelper.InjectLocalization("龙王之冕_Desc", description);
+                LocalizationHelper.InjectLocalization("龙皇之冕", displayName);
+                LocalizationHelper.InjectLocalization("龙皇之冕_Desc", description);
                 
                 // 注入物品 ID 键
                 if (typeId > 0)
@@ -383,9 +385,11 @@ namespace BossRush
                 // 注入原始键（Unity Prefab 中 displayName 字段值）
                 LocalizationHelper.InjectLocalization("dragonking_Armor_Item", displayName);
                 LocalizationHelper.InjectLocalization("dragonking_Armor_Item_Desc", description);
-                // 也注入中文键以备用
+                // 也注入旧名称与新名称键以保持兼容
                 LocalizationHelper.InjectLocalization("龙王鳞铠", displayName);
                 LocalizationHelper.InjectLocalization("龙王鳞铠_Desc", description);
+                LocalizationHelper.InjectLocalization("龙皇鳞铠", displayName);
+                LocalizationHelper.InjectLocalization("龙皇鳞铠_Desc", description);
                 
                 // 注入物品 ID 键
                 if (typeId > 0)

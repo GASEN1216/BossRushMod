@@ -211,7 +211,7 @@ namespace BossRush
                 case 10: return L10n.T("血债：仅击杀回血，Boss 命中压生命上限", "Blood Debt: Only kills heal; Boss hits cap HP");
                 case 11: return L10n.T("凶煞（Boss 2 条词缀）+ 天翻地覆（变天加速）", "Baleful (Boss 2 affixes) + Rapid Omens");
                 case 12: return L10n.T("炼狱：六成小兵带词缀 + 脚下地火 + 暗红天色余烬", "Inferno: 60% affix grunts + Hellfire + Crimson sky");
-                default: return L10n.T("原版难度与掉落，不开启任何险境律令", "Vanilla raid rules and drops");
+                default: return L10n.T("常规险度与收获，不施加任何险境律令", "Standard raid rules and spoils, with no peril edicts");
             }
         }
 
@@ -220,7 +220,7 @@ namespace BossRush
             int t = ClampTier(tier);
             if (t <= 0)
             {
-                return L10n.T("原版倍率 · 无律令", "Vanilla · No Edicts");
+                return L10n.T("常规险度 · 无律令", "Standard · No Edicts");
             }
 
             int floor = QualityFloorBonus(t);
@@ -228,7 +228,7 @@ namespace BossRush
                 ? string.Format(L10n.T(" | 品质下限+{0}", " | Min Q+{0}"), floor)
                 : string.Empty;
             return string.Format(
-                L10n.T("小兵×{0:0.#} · Boss×{1:0.#} · 敌伤+{2}% · 爆率+{3}%{4}",
+                L10n.T("小兵×{0:0.#} · Boss×{1:0.#} · 敌伤+{2}% · 掉率+{3}%{4}",
                     "Grunts×{0:0.#} · Boss×{1:0.#} · Dmg+{2}% · Loot+{3}%{4}"),
                 GruntHealthMultiplier(t),
                 BossHealthMultiplier(t),
@@ -252,7 +252,7 @@ namespace BossRush
                 case 9: return L10n.T("夜长梦多", "Drawn Out");
                 case 10: return L10n.T("血债难偿", "Blood Debt");
                 case 11: return L10n.T("凶煞倾天", "Baleful Storm");
-                case 12: return L10n.T("无间炼狱", "Inferno");
+                case 12: return L10n.T("万劫炼狱", "Apex Inferno");
                 default: return L10n.T("无险境", "No Peril");
             }
         }
@@ -262,18 +262,18 @@ namespace BossRush
             switch (tier)
             {
                 case 1: return L10n.T("每 4-6 分钟轮转异常天象（暴雪/雷暴/血月/永夜/暴雨）", "Weather rotates every 4-6 min (blizzard / storm / blood moon / eclipse / deluge)");
-                case 2: return L10n.T("每次天象轮转额外抽取 1 条轻度诅咒压制主角", "Each weather shift inflicts 1 minor curse");
+                case 2: return L10n.T("每次天象轮转额外抽取 1 道轻度诅咒缠身压制", "Each weather shift inflicts 1 minor curse");
                 case 3: return L10n.T("首领携带 1 条词缀，小兵嗅觉警觉范围扩大", "Bosses gain 1 affix; grunts stay heightened and alert");
-                case 4: return L10n.T("每 30-45 秒在玩家附近降下天灾轰击", "Hazards strike nearby every 30-45s");
+                case 4: return L10n.T("每 30-45 秒在四周降下天灾轰击", "Hazards strike nearby every 30-45s");
                 case 5: return L10n.T("约 30% 小兵附带 1 条随机词缀且更耐打", "30% of grunts carry a random combat affix");
                 case 6: return L10n.T("视野受暗雾压窄；首领必带随从护驾出场", "Darkness narrows vision; bosses arrive with an escort");
                 case 7: return L10n.T("入图约 150 秒后派出 3 人精英追猎小队锁敌追击", "A 3-unit stalker squad deploys at 150s to hunt you down");
                 case 8: return L10n.T("升级为重度诅咒；天灾提速且 35% 概率连环双灾", "Curses deepen (Lv.2); hazards accelerate with 35% double-strike");
-                case 9: return L10n.T("在图内每滞留 5 分钟，场上及新刷敌人伤害额外 +5%", "Every 5 min spent in raid grants +5% enemy damage");
+                case 9: return L10n.T("在图内每滞留 5 分钟，区域内的敌人伤害额外 +5%", "Every 5 min spent in raid grants +5% enemy damage");
                 case 10: return L10n.T("禁用常规回血仅可击杀吸血；首领命中削减生命上限", "Only kills restore HP; Boss hits sear away max health");
                 case 11: return L10n.T("首领固定携带 2 条不同词缀；变天压缩至 2.5-3.5 分钟", "Bosses carry 2 distinct affixes; weather shifts every 2.5-3.5 min");
                 case 12: return L10n.T("60% 小兵带词缀 · 脚下周期爆裂地火 · 血色炼狱天幕", "60% affix grunts · Periodic hellfire rings · Crimson sky & embers");
-                default: return L10n.T("保持原版出击倍率、天象与掉落规则，无额外险境律令。", "Vanilla raid multipliers, weather, and loot rules. No peril edicts active.");
+                default: return L10n.T("保持常规出击险度、天象与收获规则，无额外险境律令。", "Standard raid intensity, weather, and loot rules. No peril edicts active.");
             }
         }
 
@@ -300,12 +300,12 @@ namespace BossRush
         internal static string TierBandSubtitle(int tier)
         {
             int t = ClampTier(tier);
-            if (t <= 0) return L10n.T("安稳常行 · 依原版规则出击", "Steady Pace · Standard Raid Rules");
+            if (t <= 0) return L10n.T("安稳常行 · 依常规风浪出击", "Steady Pace · Standard Raid Rules");
             if (t <= 3) return L10n.T("初涉险境 · 天象与首领初现异动", "Mild Peril · Shifting Skies & Alert Foes");
             if (t <= 6) return L10n.T("深陷煞潮 · 天灾与精英并起围堵", "Deep Peril · Hazards & Elite Escorts");
             if (t <= 9) return L10n.T("绝域追亡 · 追猎小队与重咒紧逼", "Grave Peril · Stalkers, Dire Hex & Overtime");
             if (t <= 11) return L10n.T("血战死地 · 血债封疗与双词缀首领", "Lethal Peril · Blood Debt & Baleful Bosses");
-            return L10n.T("极境炼狱 · 万劫叠加而爆率极巅", "Apex Inferno · All Edicts & Peak Bounty");
+            return L10n.T("极境炼狱 · 万劫叠加而重赏极巅", "Apex Inferno · All Edicts & Peak Bounty");
         }
 
         internal static string GetMapDisplayName(string mapId)

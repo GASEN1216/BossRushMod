@@ -73,13 +73,13 @@ An abandoned marshalling yard where freight still runs at night: a train every t
 
 ### The ticket nobody came for
 
-- Three clues: **the ticket punch in the cab**, **the old tape in the repair shed**, **the returns ledger in the bond store**; unfound ones are on the M map.
+- Three clues: **the ticket punch in the cab**, **the old tape in the repair shed**, **the returns ledger in the bond store**; unfound ones are marked on your map.
 - Bring one out and Talk to Yu Xiang for the next lead; all three together (earlier extractions count) give the **Last Shift Ticket Stub**.
 - Hand the stub to Yu Xiang (Talk, or automatically when boarding); clues need a safe extraction, and dying loses that run's clues and your stub.
 - Afterwards Yu Xiang tells you the next train type and premium platform each time, with the switch pre-set (you can change it). Optional; looting and extraction don't depend on it.
 
 ### Items
 
-- **Escort Steel Stamp** (500117): dropped by the chief escort; opens the sealed side cabinet once on your next trip.
-- **Last Shift Ticket Stub** (500118): from all three clues; give it to Yu Xiang. Can't be sold.
+- **Escort Steel Stamp**: dropped by the chief escort; opens the sealed side cabinet once on your next trip.
+- **Last Shift Ticket Stub**: from all three clues; give it to Yu Xiang. Can't be sold.
 - Neither item appears in random reward pools.

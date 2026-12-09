@@ -142,12 +142,12 @@ namespace BossRush
             Add(map, "Fail_bring_home_failed", "没能接回来，稍后再试", "Couldn't bring them home; try again later");
 
             // —— 随从进局（模式门控与入场）——
-            Add(map, "Fail_mode_g_banned", "宿命回响不能带崽：宿敌的账只算你自己打出来的伤害",
-                "No hatchlings in Fate Echo: the nemesis duel only counts damage you deal yourself");
-            Add(map, "Fail_zombie_mode_banned", "末日丧尸模式不能带崽：它有自己的一套局内奖励",
-                "No hatchlings in Zombie Mode: it runs its own in-run reward system");
-            Add(map, "Fail_mode_h_banned", "黑市鸭王杯是观战模式，你不下场，崽也不上场",
-                "Black Market Duck Cup is a spectator mode: you stay out of the ring, and so does your hatchling");
+            Add(map, "Fail_mode_g_banned", "宿命回响不能带崽：宿敌的旧账，得你自己一个人算",
+                "No hatchlings in Fate Echo: you have to settle scores with your nemesis alone");
+            Add(map, "Fail_zombie_mode_banned", "末日丧尸里腐气太重，崽受不住，先留它在窝里",
+                "The blight in Zombie Mode is too harsh for a hatchling - leave it safe in the nest");
+            Add(map, "Fail_mode_h_banned", "鸭王杯只许看台观赛，你都不下擂台，崽也得留在窝里",
+                "You only watch from the stands at the Duck Cup - no bringing a hatchling into the ring");
             Add(map, "Fail_no_run_active", "这张图带不了崽",
                 "Hatchlings can't come to this map");
             Add(map, "Fail_mode_query_failed", "它没跟上来，这趟先不带",

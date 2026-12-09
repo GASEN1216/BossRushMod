@@ -26,9 +26,9 @@
 
 ## Which bosses appear
 
-- **Official bosses**: every one has a slot, even if disabled or never met; arena and Infinite Hell pick randomly, so nothing is guaranteed next wave.
-- **Official elites**: high-health opponents not marked as bosses (red and blue captains, Ultraman, the Ghost, etc.), shown as "Official elite".
-- **Three custom bosses**: Dragon Descendant, Skyburner Dragon Lord, Phantom Witch.
+- **Regional bosses**: every one has a slot, even if disabled or never met; arena and Infinite Hell pick randomly, so nothing is guaranteed next wave.
+- **Regional elites**: high-health opponents not classed as bosses (red and blue captains, Ultraman, the Ghost, etc.), shown as "Regional elite".
+- **Three arena overlords**: Dragon Descendant, Skyburner Dragon Lord, Phantom Witch.
 - **Five zombie bosses**: Titan, Hunter, Splitter, Shielder, Corruptor (Zombie Mode has a boss wave every five waves).
 - Qualifying kills outside the catalog are kept too, such as the campaign's Champion's Shadow.
 - Disabling a boss in the filter never removes its record.
@@ -53,7 +53,7 @@
 ## Kill credit and timing
 
 - Only your fatal blows count; pets, Relic Nest companions and the environment don't, but **kills by your hired bosses in Faction War do**.
-- **The Black Market Duck Cup never counts**; other modes and vanilla raids do.
+- **The Black Market Duck Cup never counts**; other modes and regular raids do.
 - Best time runs from your first damaging hit to its death, pauses excluded; a one-shot has no time and shows **—**.
 - One best time per boss across all modes.
 
@@ -62,7 +62,7 @@
 - Paid through achievements, once per save slot, no book needed.
 - First entry **50,000**, 10 entries **150,000**, 20 entries **400,000**, full catalog **1,000,000**.
 - **Inside Ten Seconds**: one boss kill with a valid time of 10 seconds or less → **200,000**.
-- Full catalog means every official boss (filtered-out ones included) plus the custom and zombie bosses; extra records don't substitute.
+- Full catalog means every regional boss (filtered-out ones included) plus the arena overlords and zombie bosses; extra records don't substitute.
 - A bigger catalog never takes back earned achievements.
 
 ::: tip

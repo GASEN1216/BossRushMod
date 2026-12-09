@@ -393,12 +393,12 @@ namespace BossRush
                 CreateDragonEyeEffect(character);
 
                 // 显示提示（物理减伤已通过装备属性实现，会显示在装备详情中）
-                string titleCN = isDragonKing ? "<color=#FFD700>【龙王套装】</color>" : "<color=#FFD700>【龙之套装】</color>";
-                string titleEN = isDragonKing ? "<color=#FFD700>[Dragon King Set]</color>" : "<color=#FFD700>[Dragon Set]</color>";
+                string titleCN = isDragonKing ? "<color=#FFD700>【龙皇套装】</color>" : "<color=#FFD700>【龙裔套装】</color>";
+                string titleEN = isDragonKing ? "<color=#FFD700>[Dragon Lord Set]</color>" : "<color=#FFD700>[Dragon Set]</color>";
 
                 _owner.ShowMessage(L10n.T(
-                    titleCN + " 已生效\n火焰伤害转为治疗",
-                    titleEN + " active\nFire damage heals you"
+                    titleCN + " 已生效\n80%火焰伤害转为治疗",
+                    titleEN + " active\n80% of fire damage taken heals you"
                 ));
             }
             catch (Exception e)

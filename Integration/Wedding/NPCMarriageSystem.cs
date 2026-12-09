@@ -763,6 +763,54 @@ namespace BossRush
         {
             switch (npcId)
             {
+                case NurseAffinityConfig.NPC_ID:
+                    return new string[][]
+                    {
+                        new string[] { "（羽织停下手里的纱布，盯着戒盒看了半晌。）这是拿给我的？", "(Yu Zhi sets down her gauze and stares at the ring box for a long moment.) Is this really for me?" },
+                        new string[] { "我平时嘴上不饶人，药房又冷，你确定要跟我凑一块儿？", "I snap at people, and the dispensary's always freezing. You're sure about this?" },
+                        new string[] { "行了……别笑。既然你自己选的，往后受伤不许瞒我。", "Alright... quit grinning. You chose this, so no hiding wounds from me from now on." },
+                        new string[] { "这枚我收着。今晚那盏灯，我给你留久一点。", "I'll keep it. I'll leave that lamp lit a little longer for you tonight." }
+                    };
+                case "sky_qinghe":
+                    return new string[][]
+                    {
+                        new string[] { "等一下——我先把草帽摘了，手上的泥也还没洗干净呢。", "Wait--let me take off my straw hat first. My hands still have soil on them." },
+                        new string[] { "（她擦干净手指接过戒指，指尖轻轻一颤。）真给我戴上呀？", "(She wipes her fingers clean and takes the ring, hands trembling slightly.) Really putting this on me?" },
+                        new string[] { "田头空着的那一垄，往后就不只种青穗和蔬菜了。", "That empty row at the edge of the field won't just hold greens anymore." },
+                        new string[] { "风再大我也赶不跑的。走，咱回家烧饭去。", "Not even the worst wind could blow me away now. Come on, let's go cook dinner." }
+                    };
+                case "sky_weibai":
+                    return new string[][]
+                    {
+                        new string[] { "（苇白赶紧放下锉刀，拿袖口揩了揩指尖的铜粉。）等、等等，我手脏着呢。", "(Weibai drops his file and wipes brass dust off his fingers on his sleeve.) W-wait, my hands are filthy." },
+                        new string[] { "这串戒圈比我磨过的所有风铃都要亮……也沉多了。", "This band gleams brighter than any chime I've ever filed... and feels heavier too." },
+                        new string[] { "我把咱俩的名字早刻在铜片上了，现在可算名正言顺了。", "I carved both our names on that brass sheet ages ago. Guess it's official now." },
+                        new string[] { "以后东边的铃不用等了，门边那盏灯我一直给你点着。", "No need to wait for the east chimes anymore. The lamp by the door stays lit for you." }
+                    };
+                case "sky_fuzhou":
+                    return new string[][]
+                    {
+                        new string[] { "（浮舟低头看着戒指，顺手把缆绳在桩上又绕紧了半圈。）", "(Fuzhou looks down at the ring, quietly taking another half-turn with the mooring rope around the post.)" },
+                        new string[] { "名册最后一栏写着你的名字，以后也不用只站在码头边等了。", "Your name is in that last column of the ledger. Now I won't just be waiting from the pier." },
+                        new string[] { "海上的风浪大，可家里这根绳既然拴住了，我就不松手。", "Seas run rough out here, but now that this line is tied, I'm not letting go." },
+                        new string[] { "走多远都没关系，你那一格的勾，我亲手打一辈子。", "Sail as far as you like. I'll tick that box beside your name for life." }
+                    };
+                case "sky_miantai":
+                    return new string[][]
+                    {
+                        new string[] { "手伸出来……这次不是包扎，是换我给你戴上吗？", "Hold out your hand... Not a bandage this time--you want me to wear this?" },
+                        new string[] { "（眠苔把药臼挪到一边，指腹轻轻摩挲着戒环。）倒比我想得还要合手。", "(Miantai pushes the mortar aside and traces the band gently.) Fits better than I thought." },
+                        new string[] { "师父说过，等我连人带伤一起惦记，才算出师。", "My teacher said I'd only finish training when I cared about a person, not just their wounds." },
+                        new string[] { "往后药我照分，饭你也得照吃。就这么说定了。", "I'll keep sorting the remedies, and you'd better keep eating properly. Deal." }
+                    };
+                case "sky_zheling":
+                    return new string[][]
+                    {
+                        new string[] { "（折翎凝视着指环沉默了片刻，将配刀慢慢靠在了墙角。）", "(Zheling gazes at the ring in silence for a moment, then leans his blade carefully against the wall.)" },
+                        new string[] { "我原以为这把刀这辈子只配拿来挡路，没想到还有人肯接住我。", "I thought this blade was only meant to bar the road. Never figured anyone would stand beside me." },
+                        new string[] { "灯有人守，路也有人走……往后，我只守你一个。", "The lamps are tended, the lanes are walked... from now on, you're the only one I guard." },
+                        new string[] { "有你在的地方，就是我能回的家。", "Wherever you are, that's home enough for me." }
+                    };
                 case "sky_bellkeeper":
                     return new string[][]
                     {

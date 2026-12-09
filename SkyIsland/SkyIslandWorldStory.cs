@@ -112,14 +112,14 @@ namespace BossRush
                 case "Search_D": AddIf(choices, L10n.T("校准西侧风标", "Calibrate the west wind beacon"),
                         SkyIslandStoryAction.RepairWindBeacon);
                     // 与修好风标的回话、K1 的拒绝话和桥口门牌同名（「回程绳桥」）。
-                    AddIf(choices, L10n.T("系牢回程绳桥 K1", "Lash the K1 rope bridge home"),
+                    AddIf(choices, L10n.T("系牢回程绳桥", "Lash the rope bridge home"),
                         SkyIslandStoryAction.OpenShortcutK1); break;
                 case "Search_G": AddIf(choices, L10n.T("修复东侧星灯", "Repair the east star lamp"),
                         SkyIslandStoryAction.RepairStarLamp);
-                    AddIf(choices, L10n.T("打开工坊检修廊 K2", "Open the workshop maintenance walk K2"),
+                    AddIf(choices, L10n.T("打开工坊检修廊", "Open the workshop maintenance walk"),
                         SkyIslandStoryAction.OpenShortcutK2); break;
                 case "Search_E":
-                    AddIf(choices, L10n.T("开启中轴旧桥 K3", "Open the old centre bridge K3"),
+                    AddIf(choices, L10n.T("开启中轴旧桥", "Open the old centre bridge"),
                         SkyIslandStoryAction.OpenShortcutK3);
                     StormChoice(choices);
                     // 结局后的噬风·回响（SkyIslandWorldStoryEcho.cs）：打过噬风才会挂出，与首战那一项互斥。

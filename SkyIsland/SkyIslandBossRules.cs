@@ -876,29 +876,29 @@ namespace BossRush
                     return L10n.T("第一次打倒残星匠首：它每趟都会回到工坊，每次都穿着全套星工装备，倒下时只留下其中一件。",
                         "The Starforge Foreman is down for the first time. It returns to the workshop every raid in its full Starworks set and leaves one piece behind each time it falls.");
                 case SkyIslandBossKind.Stargazer:
-                    return L10n.T("第一次打倒瞭台观星手：它每趟都会回到瞭台，倒下时有三成机会留下观星镜盔。",
-                        "The Overlook Stargazer is down for the first time. It returns to the Overlook every raid and leaves its lens helm behind three times in ten.");
+                    return L10n.T("第一次打倒瞭台观星手：它每趟都会回到瞭台，倒下时偶会留下观星镜盔。",
+                        "The Overlook Stargazer is down for the first time. It returns to the Overlook every raid and sometimes leaves its lens helm behind.");
                 case SkyIslandBossKind.RootHunter:
                     return L10n.T("第一次打倒悬根猎首：它每趟都会回到悬根林，每次都穿着全套悬根猎装，倒下时只留下其中一件。",
                         "The Hanging-Root Huntmaster is down for the first time. It returns to the Hanging Root Wood every raid in its full rootweave hunting gear and leaves one piece behind each time it falls.");
                 case SkyIslandBossKind.Waylayer:
-                    return L10n.T("第一次打倒截信人：它每趟都会回倒挂邮亭，抢走的东西都在它身上，倒下时有三成机会留下旧邮包。",
-                        "The Waylayer is down for the first time. It returns to the Upturned Post Hut every raid, whatever it stole is on its body, and it leaves the Old Mailbag behind three times in ten.");
+                    return L10n.T("第一次打倒截信人：它每趟都会回倒挂邮亭，抢走的东西都在它身上，倒下时偶会留下旧邮包。",
+                        "The Waylayer is down for the first time. It returns to the Upturned Post Hut every raid, whatever it stole is on its body, and it sometimes leaves the Old Mailbag behind.");
                 case SkyIslandBossKind.Sickle:
-                    return L10n.T("第一次打倒穗镰：它每趟都会回到青穗梯田，每次都穿着全套蓑衣农装，倒下时只留下其中一件。",
-                        "Grain Sickle is down for the first time. It returns to the Green Terraces every raid in its full straw-cloak farm gear and leaves one piece behind each time it falls.");
+                    return L10n.T("第一次打倒穗镰：它每趟都会回到青穗梯田，每次都穿着全套穗镰农装，倒下时只留下其中一件。",
+                        "Grain Sickle is down for the first time. It returns to the Green Terraces every raid in its full Grain Sickle gear and leaves one piece behind each time it falls.");
                 case SkyIslandBossKind.Listener:
-                    return L10n.T("第一次打倒听雨人：它每趟都会回到听雨洞，倒下时有三成机会留下静听耳罩。",
-                        "The Rain Listener is down for the first time. It returns to the Rainlisten Grotto every raid and leaves its rainhush earmuffs behind three times in ten.");
+                    return L10n.T("第一次打倒听雨人：它每趟都会回到听雨洞，倒下时偶会留下静听耳罩。",
+                        "The Rain Listener is down for the first time. It returns to the Rainlisten Grotto every raid and sometimes leaves its rainhush earmuffs behind.");
                 case SkyIslandBossKind.Piper:
-                    return L10n.T("第一次打倒蚋笛翁：它只在夜里回到蛙鸣池，倒下时有三成机会留下苔纱面罩。",
-                        "The Gnat Piper is down for the first time. It returns to Frogsong Pool only at night and leaves its mossgauze mask behind three times in ten.");
+                    return L10n.T("第一次打倒蚋笛翁：它只在夜里回到蛙鸣池，倒下时偶会留下苔纱面罩。",
+                        "The Gnat Piper is down for the first time. It returns to Frogsong Pool only at night and sometimes leaves its mossgauze mask behind.");
                 case SkyIslandBossKind.Mirror:
-                    return L10n.T("第一次打倒镜中客：它只在夜里回到镜水寺，倒下时有三成机会留下镜纹甲。",
-                        "The Mirror Guest is down for the first time. It returns to Mirrorwater Temple only at night and leaves its mirrorgrain plate behind three times in ten.");
+                    return L10n.T("第一次打倒镜中客：它只在夜里回到镜水寺，倒下时偶会留下镜纹甲。",
+                        "The Mirror Guest is down for the first time. It returns to Mirrorwater Temple only at night and sometimes leaves its mirrorgrain plate behind.");
                 case SkyIslandBossKind.Windhunter:
-                    return string.Format(L10n.T("第一次打倒{0}。三位断风游猎各守一座回程中继平台，各穿一件断风装备，倒下时有四成机会留下所穿的那件。",
-                        "{0} is down for the first time. Each of the three Galebreakers holds a return relay platform and wears one set piece, and leaves it behind four times in ten."), Name(profile));
+                    return string.Format(L10n.T("第一次打倒{0}。三位断风游猎各守一座回程中继平台，各穿一件断风装备，倒下时偶会留下所穿的那件。",
+                        "{0} is down for the first time. Each of the three Galebreakers holds a return relay platform and wears one set piece, and sometimes leaves it behind."), Name(profile));
                 default:
                     return L10n.T("头目倒下了。", "The chief is down.");
             }

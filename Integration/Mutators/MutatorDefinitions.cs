@@ -470,7 +470,7 @@ namespace BossRush
             {
                 Id = "player_rapid_fire",
                 NameCn = "疾速扳机",
-                NameEn = "Trigger Discipline",
+                NameEn = "Hair Trigger",
                 DescCn = "玩家射速 +25%",
                 DescEn = "Player fire rate +25%",
                 Category = MutatorCategory.PlayerBoon,
@@ -883,7 +883,7 @@ namespace BossRush
             new MutatorDefinition
             {
                 Id = "explode_on_death",
-                NameCn = "天降殉爆",
+                NameCn = "临终殉爆",
                 NameEn = "Volatile Remains",
                 DescCn = "敌人死亡时爆炸（小心被波及！）",
                 DescEn = "Enemies explode on death (mind the blast!)",

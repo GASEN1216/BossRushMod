@@ -350,8 +350,8 @@ namespace BossRush
                 ShowSpouseFollowAffinityLossBubble();
                 string lossName = AffinityManager.GetNPCConfig(npcId)?.DisplayName ?? npcId;
                 _owner.ShowMessage(L10n.T(
-                    lossName + "的好感度跌破 Lv.10，先回家了。",
-                    lossName + "'s Affinity fell below Lv.10, so they went home."));
+                    lossName + "觉得你近来有些疏远，先独自回去了。",
+                    lossName + " felt you've grown distant and headed back home."));
             }
             catch (Exception e)
             {

@@ -1594,7 +1594,7 @@
     },
     {
       "id": "SKY_AUTO_BEACONS_K1_NAME",
-      "title": "指引指向复核（2026-10-16）：风标修好后风标装置上的 K1 按钮叫「系牢回程绳桥 K1」，与修好风标的回话、K1 门牌同名（不点）",
+      "title": "指引指向复核（2026-10-16）：风标修好后风标装置上的 K1 按钮叫「系牢回程绳桥」，与修好风标的回话、K1 门牌同名（不点）",
       "stage": "both_beacons",
       "location": "Search_D",
       "class": "auto",
@@ -1609,7 +1609,7 @@
         "clear_nearby:45:15",
         "interact:Search_D",
         "wait_panel:4",
-        "assert:choice_present:系牢回程绳桥 K1|Lash the K1 rope bridge home",
+        "assert:choice_present:系牢回程绳桥|Lash the rope bridge home",
         "assert:body_contains:风标校准好了|The wind beacon is calibrated",
         "shot:k1_choice:ui",
         "close_panel"
@@ -2456,7 +2456,7 @@
         "wait_panel:4:false",
         "assert:body_contains:风标校准好了|The wind beacon is calibrated",
         "shot:brief_D_alt:ui",
-        "assert:choice_present:系牢回程绳桥 K1|Lash the K1 rope bridge home",
+        "assert:choice_present:系牢回程绳桥|Lash the rope bridge home",
         "assert:overflow_none",
         "set_health:0.6",
         "teleport:Search_D_02:2:0",

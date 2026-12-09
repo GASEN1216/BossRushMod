@@ -24,10 +24,10 @@
 </div>
 
 
-- **Starbrass Visor Helm** (helmet): quality 5, Head Armor +3, durability 70, item ID 500086
-- **Starfurnace Harness** (body armor): quality 5, Body Armor +3, durability 100, item ID 500087
-- **Starfurnace Pack** (backpack): quality 5, pack capacity +6, item ID 500088
-- **Stargazer's Lens Helm** (helmet): quality 5, Head Armor +2, durability 50, item ID 500089
+- **Starbrass Visor Helm** (helmet): quality 5, Head Armor +3, durability 70
+- **Starfurnace Harness** (body armor): quality 5, Body Armor +3, durability 100
+- **Starfurnace Pack** (backpack): quality 5, pack capacity +6
+- **Stargazer's Lens Helm** (helmet): quality 5, Head Armor +2, durability 50
 - The three with durability can be repaired at the workbench; not bound, so they stay behind with your gear if you fall.
 
 ## How to Get It

@@ -62,7 +62,7 @@ Ring it and Yu Zhi comes to your side: nearby, she runs over; far away, she runs
 
 - Yu Zhi gives you the bell on your first chat. It has 999 durability, takes no wear from use, and cannot be sold.
 - **Cooldown**: 180 seconds after she arrives. If there's nowhere for her to stand, the ring doesn't count. Try a more open spot.
-- **Where it works**: the seven official raid maps (Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Experimental Area 37, Cold Storage, Storm Zone), Tidegate, Last Shift Yard, Sky Island, and the BossRush Arena. Not at base, on challenge maps, Zone Z, the Rift, in Zombie Mode, or in Mode D–H.
+- **Where it works**: the seven main raid maps (Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Experimental Area 37, Cold Storage, Storm Zone), Tidegate, Last Shift Yard, Sky Island, and the BossRush Arena. Not at base, on challenge maps, Zone Z, the Rift, in Zombie Mode, or in special arena modes (From Scratch through Black Market Duck Cup).
 - **Replacement**: Lost it? Chat with Yu Zhi again, at base or in the field. If you don't have one on you, in your pet backpack, storage, or incoming mail, she gives you another.
 
 ### Awen Courier Token

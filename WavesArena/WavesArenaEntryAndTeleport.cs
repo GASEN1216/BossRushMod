@@ -22,7 +22,7 @@ namespace BossRush
             {
                 if (ModeGRuntimeGates.IsModeGEntryBlocked)
                 {
-                    ShowMessage(L10n.T("宿命回响仍在结算中，暂时无法开始 Legacy 挑战。", "Fate Echo is still settling; legacy BossRush entry is blocked."));
+                    ShowMessage(L10n.T("宿命回响尚未收尾，稍后再进竞技场。", "Fate Echo is still wrapping up. Wait a moment before entering the arena."));
                     DevLog("[BossRush] StartBossRush_WavesArena 被 Mode G 门控拒绝（IsModeGEntryBlocked=true）");
                     return;
                 }
@@ -192,7 +192,7 @@ namespace BossRush
 
             if (playerCharacter == null)
             {
-                ShowMessage(L10n.T("无法找到玩家角色！请确保在游戏中！", "Player not found! Make sure you are in game!"));
+                ShowMessage(L10n.T("还没站稳脚跟，稍后再试。", "Not quite ready yet - try again in a moment."));
                 DevLog("[BossRush] [ERROR] 无法找到玩家角色！");
                 return;
             }
@@ -300,7 +300,7 @@ namespace BossRush
 
             if (!usedTicketTeleport)
             {
-                ShowMessage(L10n.T("进入BossRush场景失败，请查看日志", "Failed to enter BossRush scene, check logs"));
+                ShowMessage(L10n.T("没能进入竞技场，稍后再试一次。", "Couldn't enter the arena. Try again shortly."));
             }
         }
 

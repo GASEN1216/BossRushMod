@@ -271,10 +271,20 @@ namespace BossRush
 
             internal async UniTask<bool> Ending()
             {
-                try { if (await Show(LastShiftText.YuXiangEnding, "_Ending")) return true; }
-                catch (OperationCanceledException) when (cancelledByPlayer) { }
+                bool finished = false;
+                try
+                {
+                    if (await Show(LastShiftText.YuXiangEnding, "_Ending")) finished = true;
+                }
+                catch (OperationCanceledException) when (cancelledByPlayer) { finished = true; }
                 // 只跳过已交票后的收尾。先前明确选了上车才会继续发车。
-                return cancelledByPlayer && IsCurrent;
+                if (finished && IsCurrent)
+                {
+                    try { Duckov.UI.NotificationText.Push(LastShiftText.NoteAddedNotice); }
+                    catch { }
+                    return true;
+                }
+                return false;
             }
 
             private void OnCancel(UIInputEventData data)

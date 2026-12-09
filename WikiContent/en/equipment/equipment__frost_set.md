@@ -8,13 +8,13 @@ A 2-piece ice set built around ice healing and freeze control; less damage than 
 
 ### Set Pieces
 
-- **Frost Crown** (helmet): quality 6, Head Armor +5, Cold Protection +1, item ID 500053
-- **Ice Armor** (body armor): quality 6, Body Armor +5, Cold Protection +1, item ID 500054
+- **Frost Crown** (helmet): quality 6, Head Armor +5, Cold Protection +1
+- **Ice Armor** (body armor): quality 6, Body Armor +5, Cold Protection +1
 - Durability 100, repairable at the workbench; drops on death.
 
 ### How to Get It
 
-- **"???" boss drop**: Frost Crown and Ice Armor 20% each; vanilla raids count too.
+- **"???" boss drop**: Frost Crown and Ice Armor 20% each; regular raids count too.
 - **Dingdang's Shop**: from affinity 6, 30000 each, 1 per shop visit.
 
 ### 2-Piece Effect: Frost Ward

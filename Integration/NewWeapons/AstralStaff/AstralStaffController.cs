@@ -235,8 +235,8 @@ namespace BossRush
             if (!wasHolding && !tutorialShown)
             {
                 tutorialShown = true;
-                Hint(player, L10n.T("星阙：左键打中攒星豆 · 按住右键蓄势 · 松开放重击",
-                    "Astral Staff: land hits to build Focus · hold RMB to charge · release to strike"));
+                Hint(player, L10n.T("杖锋微颤，星势已在掌中流转",
+                    "Light hums along the staff, waiting to gather"));
             }
             wasHolding = true;
 
@@ -308,14 +308,14 @@ namespace BossRush
                     if (player.CurrentStamina < HeavyStamina(beans))
                     {
                         AstralStaffSound.PostFizzle(player);
-                        HintThrottled(player, L10n.T("体力不足，星豆保留", "Not enough stamina - Focus kept"));
+                        HintThrottled(player, L10n.T("气力不足，星势暂留", "Not enough stamina - Focus kept"));
                     }
                     else StartHeavy(player, beans);
                 }
                 else if (!wasCharging)
                 {
-                    HintThrottled(player, L10n.T("没有星豆：先用左键打中敌人，或按住右键蓄势",
-                        "No Focus yet: land light hits, or hold right-click to charge"));
+                    HintThrottled(player, L10n.T("星势未聚，先挥杖蓄势",
+                        "No Focus yet - strike or charge first"));
                 }
             }
         }

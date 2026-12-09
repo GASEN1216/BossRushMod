@@ -936,8 +936,8 @@ namespace BossRush
                 case HealingStatus.DebuffOnly:
                     return NPCDialogueSystem.GetSpecialDialogue(NurseAffinityConfig.NPC_ID, "heal_debuff_only", level);
                 case HealingStatus.BloodDebt:
-                    return L10n.T("血债未清，我帮不了你的伤。这个时候只能靠击杀恢复生命。",
-                        "I can't heal your wounds under Blood Debt. Only kills can restore your health.");
+                    return L10n.T("你身上的血债压住了药效，我的药止不住这伤。只能靠你自己杀出一条血路。",
+                        "Blood Debt rejects my medicine. No bandage of mine will hold - you'll have to fight it off yourself.");
                 default:
                     return null;
             }

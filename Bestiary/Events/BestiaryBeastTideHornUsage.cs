@@ -26,7 +26,7 @@ namespace BossRush
                 return new DisplaySettingsData
                 {
                     display = true,
-                    description = L10n.T("使用：在当前地图开一场兽潮。", "Use: start a beast tide on this map."),
+                    description = L10n.T("使用：吹响号角，引来一场兽潮。", "Use: sound the horn to draw a beast tide to the area."),
                 };
             }
         }

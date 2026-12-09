@@ -531,7 +531,7 @@ namespace BossRush
                 // 传送
                 { "BossRush_Teleport", L10n.T("<color=#00BFFF>传送</color>", "<color=#00BFFF>Teleport</color>") },
                 { "BossRush_ReturnToSpawn", L10n.T("按E键返回出生点！", "Press E to return to spawn!") },
-                { "传送", "<color=#00BFFF>传送</color>" },
+                { "传送", L10n.T("<color=#00BFFF>传送</color>", "<color=#00BFFF>Teleport</color>") },
                 { "BossRush_InitEntry", "<color=#FFD700>哎哟~你干嘛~</color>" },
 
                 // 清理箱子选项
@@ -547,7 +547,7 @@ namespace BossRush
 
                 // 弹药和维修
                 { "BossRush_AmmoShop", L10n.T("弹药店", "Ammo Shop") },
-                { "BossRush_AmmoRefill", "加油站" },
+                { "BossRush_AmmoRefill", L10n.T("加油站", "Ammo Refill") },
                 { "BossRush_Repair", L10n.T("维修", "Repair") },
 
                 // 删除和下一波

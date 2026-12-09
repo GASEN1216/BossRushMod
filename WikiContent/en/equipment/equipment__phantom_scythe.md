@@ -2,7 +2,7 @@
 
 ### Role
 
-The Phantom Witch's scythe: ghost melee with **50% curse chance on every hit** and a right-click Curse Realm. Mobility and crowd control.
+The Phantom Witch's scythe: spectral melee with **50% curse chance on every hit** and a right-click Curse Realm. Mobility and crowd control.
 
 ### Stats
 

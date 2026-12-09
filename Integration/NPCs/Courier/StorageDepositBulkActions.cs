@@ -134,12 +134,12 @@ namespace BossRush
                     string retrieveAllLabel = LocalizationHelper.GetLocalizedText("BossRush_StorageDeposit_RetrieveAll");
                     if (string.IsNullOrEmpty(retrieveAllLabel) || retrieveAllLabel.StartsWith("BossRush_"))
                     {
-                        retrieveAllLabel = "全部取出";
+                        retrieveAllLabel = L10n.T("全部取出", "Retrieve All");
                     }
                     string discardAllLabel = LocalizationHelper.GetLocalizedText("BossRush_StorageDeposit_DiscardAll");
                     if (string.IsNullOrEmpty(discardAllLabel) || discardAllLabel.StartsWith("BossRush_"))
                     {
-                        discardAllLabel = "全部丢弃";
+                        discardAllLabel = L10n.T("全部丢弃", "Discard All");
                     }
 
                     // 构建显示文本：<link=retrieve>全部取出 ￥xxx</link> | <link=discard>全部丢弃</link>

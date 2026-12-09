@@ -32,13 +32,13 @@
 </div>
 
 
-- **Old Mailbag** (backpack): quality 4, pack capacity +4, item ID 500093
-- **Rainhush Earmuffs** (headset): quality 4, Hearing +1, Sound Localization +1, durability 40, item ID 500097
-- **Mossgauze Mask** (face mask): quality 4, Head Armor +1, durability 40, item ID 500098
-- **Mirrorgrain Plate** (body armor): quality 5, Body Armor +2, durability 80, item ID 500099
-- **Galebreaker Hood** (helmet): quality 4, Head Armor +2, durability 50, item ID 500100
-- **Galebreaker Mantle** (body armor): quality 4, Body Armor +2, durability 70, item ID 500101
-- **Galebreaker Pack** (backpack): quality 4, pack capacity +5, item ID 500102
+- **Old Mailbag** (backpack): quality 4, pack capacity +4
+- **Rainhush Earmuffs** (headset): quality 4, Hearing +1, Sound Localization +1, durability 40
+- **Mossgauze Mask** (face mask): quality 4, Head Armor +1, durability 40
+- **Mirrorgrain Plate** (body armor): quality 5, Body Armor +2, durability 80
+- **Galebreaker Hood** (helmet): quality 4, Head Armor +2, durability 50
+- **Galebreaker Mantle** (body armor): quality 4, Body Armor +2, durability 70
+- **Galebreaker Pack** (backpack): quality 4, pack capacity +5
 - The five with durability can be repaired at the workbench; not bound, so they stay behind with your gear if you fall.
 
 ## How to Get It
@@ -47,7 +47,7 @@
 - **Rain Listener** (Rainlisten Grotto): Rainhush Earmuffs **30%**.
 - **Gnat Piper** (Frogsong Pool, **night only**): Mossgauze Mask **30%**.
 - **Mirror Guest** (Mirrorwater Temple, **night only**): Mirrorgrain Plate **30%**.
-- **Galebreaker Chaser / Stalker / Warden** (relay platforms K1 Hanging Root Wood, K2 Fallen Star Workshop, K3 Windsong Boardwalk): Mantle / Pack / Hood, **40%** each.
+- **Galebreaker Chaser / Stalker / Warden** (return relay platforms at Hanging Root Wood, Fallen Star Workshop, and Windsong Boardwalk): Mantle / Pack / Hood, **40%** each.
 - **Jeff's prelude (Ground Zero)**: the Galebreaker Warden guarding the lost navigation instrument also drops the Hood **40%** of the time.
 - "Night" is 22:00 to 06:00 game time; by day those two spots have only followers.
 - Drops come at full durability and never appear in any random pool.
@@ -72,7 +72,7 @@
 - Shatter the reflection (20 health) and it reels for 3 seconds; beyond 45 m of the pool it stops flipping.
 - **Galebreakers**: at 6–28 m a lunge line runs to you; when fully lit it dashes in, slams, then staggers for 1.2 seconds. Sidestep as soon as the line lights.
 - Hugging it won't stop the lunge; they fight scavengers on sight, so lead one over.
-- **Chaser (K1)**: two lunges, the second landing behind you; sidestep both.
-- **Stalker (K2)**: one lunge, then flicks back to shoot from the platform edge; don't chase it. Below half health it stops flicking back.
-- **Warden (K3)**: one lunge with the longest line, the easiest to learn on.
+- **Chaser (Hanging Root Wood relay)**: two lunges, the second landing behind you; sidestep both.
+- **Stalker (Fallen Star Workshop relay)**: one lunge, then flicks back to shoot from the platform edge; don't chase it. Below half health it stops flicking back.
+- **Warden (Windsong Boardwalk relay)**: one lunge with the longest line, the easiest to learn on.
 - They all return every raid; Fuzhou, Weibai, Qinghe or Miantai will tell you where the unbeaten ones are.

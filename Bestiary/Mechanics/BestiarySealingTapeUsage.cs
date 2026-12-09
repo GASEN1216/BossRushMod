@@ -27,8 +27,8 @@ namespace BossRush
                 return new DisplaySettingsData
                 {
                     display = true,
-                    description = L10n.T("使用：身边 6 米内有拟态时可用，缠住它，现形并定住 5 秒；普通箱子旁边用不了，也不扣。",
-                        "Use: works when a mimic is within 6 m. Wraps it up, exposing it and holding it still for 5 s. Does nothing near an ordinary crate and isn't used up."),
+                    description = L10n.T("使用：靠近伪装成物资箱的怪物（6 米内）时缠住它，迫其现形并定住 5 秒；对着普通箱子用不会消耗。",
+                        "Use: works within 6 m of a disguised crate beast. Wraps it up, forcing it out and holding it still for 5 s. Doesn't consume on ordinary crates."),
                 };
             }
         }

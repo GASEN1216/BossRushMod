@@ -11,7 +11,7 @@
 - Sidestep when it kicks up dust, roll through the rush; **keep your distance** and watch the fan sweep.
 
 #### Counters
-- Dragon Set / Dragon King Set (80% of fire damage taken comes back), ice weapons (slow it in Phase 2), Reverse Scale as a safety net.
+- Dragon Set / Dragon Lord Set (80% of fire damage taken comes back), ice weapons (slow it in Phase 2), Reverse Scale as a safety net.
 
 #### No-Hit Tips
 - Phase 2: dash to keep distance, never let it close; the set still lets HP dip, so avoid fire at low HP.
@@ -36,10 +36,10 @@
 - **Kill the summoned Descendant first**; the Lord dies with it. The Lord still fires Bolts every 3s, so don't get pinched.
 
 #### Recommended Gear
-- Dragon Set / Dragon King Set (fire refund + dash), high-DPS guns, Cloud Soar I (dodge ground skills in the air), Reverse Scale (emergency save); bring plenty of ammo and meds.
+- Dragon Set / Dragon Lord Set (fire refund + dash), high-DPS guns, Cloud Soar I (dodge ground skills in the air), Reverse Scale (emergency save); bring plenty of ammo and meds.
 
 #### No-Hit Tips
-- Dragon King dash (0.5s CD, 6m) is the best evasion tool.
+- Dragon Lord dash (0.5s CD, 6m) is the best evasion tool.
 - Boss Filter → solo practice on Phase 2.
 
 ### General Tips

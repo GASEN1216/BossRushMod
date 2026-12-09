@@ -480,7 +480,7 @@ namespace BossRush
         private static void CreateSlainSeal(Transform card)
         {
             RectTransform seal = BossRushInkWidgets.CreateSealBadge(
-                card, L10n.T("诛", "KO"), 28f, BossRushUIColors.Accent, Vector2.zero, -6f, false);
+                card, L10n.T("诛", "SLN"), 28f, BossRushUIColors.Accent, Vector2.zero, -6f, false);
             if (seal == null) return;
             seal.anchorMin = seal.anchorMax = new Vector2(1f, 1f);
             seal.anchoredPosition = new Vector2(-20f, -20f);
@@ -852,7 +852,7 @@ namespace BossRush
                 case CodexTuning.ModeIdModeG:
                     return L10n.T("宿命回响", "Fate Echo");
                 case CodexTuning.ModeIdModeH:
-                    return L10n.T("百战留痕", "Black Market Duck Cup");
+                    return L10n.T("黑市鸭王杯", "Black Market Duck Cup");
                 case CodexTuning.ModeIdZombie:
                     return L10n.T("末日丧尸", "Zombie Mode");
                 case CodexTuning.ModeIdRaid:
@@ -870,12 +870,12 @@ namespace BossRush
         private string FormatCategory(CodexBossInfo info)
         {
             if (info == null) return "—";
-            if (info.IsZombieBoss) return L10n.T("模组 Boss · 末日丧尸", "Mod boss · Zombie Mode");
-            if (info.IsCustomBoss) return L10n.T("模组 Boss · 自定义", "Mod boss · Custom");
-            if (CodexOfficialBossRegistry.IsOfficialBoss(info.Key)) return L10n.T("官方 Boss", "Official boss");
-            if (CodexOfficialBossRegistry.IsOfficialCreature(info.Key)) return L10n.T("官方精英", "Official elite");
-            if (info.IsHistoricalOnly) return L10n.T("历史记录", "Historical");
-            return L10n.T("模组 Boss", "Mod boss");
+            if (info.IsZombieBoss) return L10n.T("末日尸潮 · 首领", "Zombie Tide · Chief");
+            if (info.IsCustomBoss) return L10n.T("域外强敌", "Outsider Boss");
+            if (CodexOfficialBossRegistry.IsOfficialBoss(info.Key)) return L10n.T("区域首领", "Regional Boss");
+            if (CodexOfficialBossRegistry.IsOfficialCreature(info.Key)) return L10n.T("区域精英", "Regional Elite");
+            if (info.IsHistoricalOnly) return L10n.T("往昔旧录", "Old Record");
+            return L10n.T("域外强敌", "Outsider Boss");
         }
 
         #endregion

@@ -23,11 +23,11 @@ Armor 7 / Durability 200 / Physical damage taken -20% / Storm +1 / Cold +1 / Fir
 #### Active: Dragon Dash
 - **Dash** — Double-tap a direction, 3m, 1.5s cooldown. No invincibility frames: you can be hit mid-dash
 
-[tip] Dash can be disabled in config (`enableDragonDash`).
+[tip] Dash can be toggled off in mod settings.
 
 ### Tips
 
 - Fire refund softens Dragon Descendant's fire attacks, doesn't erase them
 - Poison vulnerability and FOV loss are the real downsides; careful around poison enemies
 - Dash out before an attack lands, don't tank it
-- Once you have the Dragon King Set, **replace this one**
+- Once you have the Dragon Lord Set, **replace this one**

@@ -387,8 +387,8 @@ namespace BossRush
             if (_statusText != null)
             {
                 _statusText.text = BestiaryLedger.HasWriteBarrier || BestiaryLedger.IsStoreFaulted
-                    ? L10n.T("记录暂不可保存，请重载后查看；原存档受保护。",
-                        "Recording unavailable. Reload to check; your saved data is protected.")
+                    ? L10n.T("册页墨迹暂凝，重整行装后再试；旧录安好无损。",
+                        "The ink won't set right now. Reopen later; your old entries are safe.")
                     : L10n.T("只记亲手打倒的 · 岚染另记一笔", "Only your own kills count · storm-touched noted apart");
             }
             SetButtonLabel(_filterAllButton, L10n.T("全部", "All"));

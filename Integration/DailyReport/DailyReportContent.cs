@@ -403,12 +403,12 @@ namespace BossRush
                 if (GameClock.Instance == null || WeatherManager.Instance == null)
                     return L10n.T("暂无天气预报。", "Forecast unavailable.");
                 if (WeatherManager.Instance.ForceWeather)
-                    return L10n.T("当前固定天气：" + DescribeWeather(WeatherManager.Instance.ForceWeatherValue),
-                        "Fixed weather: " + DescribeWeatherEn(WeatherManager.Instance.ForceWeatherValue));
+                    return L10n.T("气象站测报：" + DescribeWeather(WeatherManager.Instance.ForceWeatherValue),
+                        "Station reading: " + DescribeWeatherEn(WeatherManager.Instance.ForceWeatherValue));
                 TimeSpan tomorrow = GameClock.Now + TimeSpan.FromDays(1d);
                 Weather w = WeatherManager.GetWeather(tomorrow);
-                return L10n.T("明日此时（世界时间）：" + DescribeWeather(w),
-                    "Tomorrow at this world time: " + DescribeWeatherEn(w));
+                return L10n.T("气象台明日预报：" + DescribeWeather(w),
+                    "Tomorrow's forecast: " + DescribeWeatherEn(w));
             }
             catch (Exception)
             {
@@ -453,7 +453,7 @@ namespace BossRush
                 L10n.T("贴脸输出", "point-blank fire"),
                 L10n.T("开箱子", "opening crates"),
                 L10n.T("囤积弹药", "hoarding ammo"),
-                L10n.T("找人闲聊", "chatting up NPCs"),
+                L10n.T("找人闲聊", "chatting with locals"),
                 L10n.T("原地发呆", "standing still and thinking"),
                 L10n.T("清空仓库", "clearing out storage"),
             };
@@ -463,14 +463,14 @@ namespace BossRush
                 L10n.T("背身换弹", "reloading with your back turned"),
                 L10n.T("贪最后一个箱子", "getting greedy for one last crate"),
                 L10n.T("独自远行", "traveling alone"),
-                L10n.T("相信自己的血量", "trusting your health bar"),
+                L10n.T("硬扛枪子儿", "thinking you can shrug off one more hit"),
                 L10n.T("裸奔", "going out unarmored"),
             };
 
             string g = Pick(ref stream, good);
             string b = Pick(ref stream, bad);
-            return L10n.T("趣味运势（无加成）　宜：" + g + "　忌：" + b,
-                "Fortune (flavor only) - Do: " + g + " / Don't: " + b);
+            return L10n.T("今日老黄历（仅供一乐）　宜：" + g + "　忌：" + b,
+                "Almanac (just for fun) - Do: " + g + " / Don't: " + b);
         }
 
         private static string BuildGossipLine(long seed, int dayIndex)

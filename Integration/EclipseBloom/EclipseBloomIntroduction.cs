@@ -62,8 +62,8 @@ namespace BossRush
         {
             LocalizationHelper.InjectLocalization(NameKey, L10n.T("雪原上的蚀日", "An Eclipse in the Snow"));
             LocalizationHelper.InjectLocalization(DescriptionKey, L10n.T(
-                "杰夫发现 37 号实验区有一株异常花冠。普通出击前往地图圈出的区域，击败蚀日花冠，再回基地向杰夫报告。残日盾片归你，不用交走。死亡会自动放弃本次任务，可回基地重新接取。",
-                "Jeff located an unusual bloom out in Experimental Area 37. Head out on a normal raid to the marked zone, put down the Eclipse Bloom, and report back to Jeff at base. The Residual Sun Shield Shard is yours to keep. If you drop during the run, the commission resets; talk to Jeff again to pick it back up."));
+                "37 号实验区雪地里冒出一株邪门花冠。走一趟常规出击去地图圈出的地方，把它放倒再回来给我个准信。折下来的残日盾片你自己留着。要是折在半道，这张单子我就先划掉，缓过气再来找我重开。",
+                "An eerie bloom has sprouted out in the snows of Experimental Area 37. Head there on a regular run, put the Eclipse Bloom down, and bring me word back at base. Keep whatever shard breaks off it. If you drop on the way, I'll cross the job off until you come back ready to pick it up again."));
             LocalizationHelper.InjectLocalization(ObjectiveKey, L10n.T("蚀日花冠出没区域", "Eclipse Bloom area"));
         }
 
@@ -81,16 +81,16 @@ namespace BossRush
                 StateStamp = () => data == null ? 0 : (data.Accepted && !abandonPending ? 1 : 0)
                     | (data.Defeated && !abandonPending ? 2 : 0) | (data.Completed ? 4 : 0),
                 Accept = Accept, Deliver = Deliver, BeginDelivery = BeginDelivery, EndDelivery = EndDelivery,
-                DeliverBlocked = () => L10n.T("先在普通出击中击败 37 号实验区的蚀日花冠，再回基地找杰夫。",
-                    "Defeat the Eclipse Bloom during a normal raid to Experimental Area 37, then return to Jeff at base."),
+                DeliverBlocked = () => L10n.T("先把 37 号实验区那株蚀日花冠放倒再来找我。",
+                    "Put down that Eclipse Bloom in Experimental Area 37 first, then come back to me."),
                 Tasks = new[] { new OfficialQuestTaskBinding
                 {
                     TaskId = 1, Done = () => data != null && (data.Completed || data.Defeated) && !abandonPending,
                     Description = () => data != null && (data.Completed || data.Defeated) && !abandonPending
-                        ? L10n.T("回基地向杰夫报告；残日盾片留在你身上。", "Report to Jeff at base. Keep the Residual Sun Shield Shard.")
-                        : L10n.T("普通出击前往 37 号实验区，击败蚀日花冠。", "Defeat the Eclipse Bloom in a normal raid to Experimental Area 37."),
-                    ExtraHint = () => L10n.T("进入 37 号实验区后打开地图查看目标圈。死亡自动放弃，可回基地重新接取。",
-                        "Open the map in Experimental Area 37 to find the objective ring. Death abandons this attempt; accept it again at base.")
+                        ? L10n.T("回基地向杰夫报个信；残日盾片留着自己用。", "Bring word back to Jeff at base. Keep the Residual Sun Shield Shard.")
+                        : L10n.T("走一趟 37 号实验区，放倒蚀日花冠。", "Head into Experimental Area 37 and bring down the Eclipse Bloom."),
+                    ExtraHint = () => L10n.T("进 37 号区后看地图上的标圈。半道折了单子会撤掉，回基地找我再接。",
+                        "Check your map in Experimental Area 37 for the marked circle. Drop on the run and the job resets - come talk to me at base.")
                 } }
             };
         }
@@ -118,21 +118,21 @@ namespace BossRush
         }
         private bool Accept(out string message)
         {
-            message = L10n.T("花冠任务暂时无法接取，请稍后再试。", "The bloom quest is unavailable. Please try again shortly.");
+            message = L10n.T("这张单子暂时记不上，缓口气再来。", "Can't write this one down right now. Check back shortly.");
             if (!CanOffer() || !Commit(new EclipseBloomIntroductionData { Accepted = true })) return false;
-            message = L10n.T("普通出击前往 37 号实验区，打开地图寻找目标圈。", "Take a normal raid to Experimental Area 37 and open the map to find the objective ring.");
+            message = L10n.T("去 37 号实验区看看地图上的圈，注意脚下的雪。", "Head out to Experimental Area 37 and watch the marked circle on your map.");
             return true;
         }
         private bool Deliver(out string message)
         {
-            message = L10n.T("还不能交付这项任务。", "This quest is not ready to turn in.");
+            message = L10n.T("还不到报账的时候。", "Not ready to wrap up yet.");
             if (!CanDeliver() || !Commit(new EclipseBloomIntroductionData { Completed = true })) return false;
-            message = L10n.T("调查完成。今后普通出击前往 37 号实验区，仍可遇到蚀日花冠。", "Investigation complete. The Eclipse Bloom can appear in future normal raids to Experimental Area 37.");
+            message = L10n.T("行，这事有准信了。那一片的雪气散不了，往后你再去 37 号区，多半还得碰上它。", "Good, that settles it. The chill out there won't clear anytime soon - you'll likely cross paths with it again in Area 37.");
             return true;
         }
         private bool BeginDelivery(Func<bool> collectAssets, out string message)
         {
-            message = L10n.T("花冠任务暂时无法交付，请稍后再试。", "The bloom quest cannot be turned in yet. Please try again shortly.");
+            message = L10n.T("这会儿账本还没合上，待会儿再报给我。", "Books are tied up right now. Report back in a moment.");
             if (deliveryActive || !CanDeliver()) return false;
             // 本任务无现金、奖品或提交物；只锁住自己的事实采集，不额外保存玩家战利品。
             deliveryActive = true;

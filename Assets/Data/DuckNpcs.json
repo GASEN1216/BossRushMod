@@ -382,6 +382,36 @@
           ],
           "gift_normal_married": [
             { "cn": "我先收好了。你的心意，我记着呢。", "en": "I'll keep it safe. I won't forget this." }
+          ],
+          "marriage_chapel_required": [
+            { "cn": "先把教堂盖起来吧，庄稼人也认这个礼数。", "en": "Build the chapel first. Even farm folk care about doing things properly." }
+          ],
+          "marriage_divorce": [
+            { "cn": "（晴禾把草帽按低了些。）好，田里的活我自己照看就行。你保重。", "en": "(Qinghe pulls her straw hat down.) Alright. I'll tend the fields myself. Take care of yourself." }
+          ],
+          "marriage_bubble_date": [
+            { "cn": "记得清清楚楚呢，{date}那天，风可暖和了。", "en": "I remember {date} clear as day. The breeze was so warm." }
+          ],
+          "marriage_cheat_first": [
+            { "cn": "你把戒指递给旁人的时候，没想过家里灶上还温着汤吗？", "en": "Did you forget there's soup still simmering at home when you handed that ring out?" }
+          ],
+          "marriage_cheat_repeat": [
+            { "cn": "……菜园里的事忙得很，我今天不想多说话。", "en": "...There's plenty to do in the garden. I don't feel like talking today." }
+          ],
+          "marriage_follow_refused": [
+            { "cn": "这茬青穗刚抽苔，我得守着浇水，下回再跟你走吧。", "en": "This crop of greenear just sprouted. I need to water them today--maybe next time." }
+          ],
+          "ring_reject": [
+            { "cn": "这东西太贵重了，咱俩交情还没到这步，快收回去。", "en": "That's far too precious, and we're not quite there yet. Keep it safe." }
+          ],
+          "ring_cheater": [
+            { "cn": "家里有人等着你呢，这戒指别往我手里塞。", "en": "You have someone waiting at home. Don't put this in my hand." }
+          ],
+          "ring_spouse_repeat": [
+            { "cn": "傻气，手里都戴着你的了，还送第二枚干嘛。", "en": "Silly, I'm already wearing yours. What would I do with a second one?" }
+          ],
+          "gift_week_full": [
+            { "cn": "这几日篮子都装满啦，够吃了，留着自己用吧。", "en": "My basket's full enough for this week. Keep the rest for yourself." }
           ]
         }
       }
@@ -550,6 +580,36 @@
           ],
           "gift_normal_married": [
             { "cn": "收好了，可别和废铜片混一块儿。", "en": "I'll put it away. Best keep it out of the scrap brass." }
+          ],
+          "marriage_chapel_required": [
+            { "cn": "礼成总得有个体面地方，先把教堂建起来吧。", "en": "We should do this somewhere proper. Let's get the chapel built first." }
+          ],
+          "marriage_divorce": [
+            { "cn": "（苇白摘下铜片放在桌上。）风铃我还继续修。往后……各自照好前路吧。", "en": "(Weibai sets the brass plate down.) I'll keep fixing the chimes. Take care on your own road." }
+          ],
+          "marriage_bubble_date": [
+            { "cn": "（铜片背面多了一行新刻的小字：{date}。）", "en": "(A freshly etched date sits on the back of his brass plate: {date}.)" }
+          ],
+          "marriage_cheat_first": [
+            { "cn": "风铃听得见人撒谎……你真以为那边的响动我听不出来？", "en": "Even the chimes hear when someone lies... did you think I wouldn't notice?" }
+          ],
+          "marriage_cheat_repeat": [
+            { "cn": "灯油快见底了，你自己先出去吧。", "en": "The lamp oil's running low. You'd better head out." }
+          ],
+          "marriage_follow_refused": [
+            { "cn": "西边的长明灯罩裂了，我今天必须修完它。", "en": "The lamp cover on the west post is cracked. I have to mend it today." }
+          ],
+          "ring_reject": [
+            { "cn": "别开这种玩笑……这环太重，我还接不住。", "en": "Don't joke like that... a band this heavy isn't something I can take just yet." }
+          ],
+          "ring_cheater": [
+            { "cn": "你已经有约定的人了，别拿这种东西来试探。", "en": "You've already pledged yourself to someone else. Don't test me with this." }
+          ],
+          "ring_spouse_repeat": [
+            { "cn": "有一枚拴着就够牢了，别再破费。", "en": "One ring holds me steady enough. Save your coin." }
+          ],
+          "gift_week_full": [
+            { "cn": "工具箱抽屉都塞不下了，这几天别再带东西来啦。", "en": "My toolbox drawers are packed already. Hold off on gifts for a few days." }
           ]
         }
       }
@@ -673,8 +733,8 @@
                   "en": "Keep the knots tight and the boat steady. I can use driftwood and brass scrap."
                 },
                 {
-                  "cn": "出航前总得把人点齐。我这儿有本旧点名册，熟到三级就卖给你。",
-                  "en": "Everyone must be accounted for before departure. Reach affinity level 3 with me and I can sell you an old roll-call ledger."
+                  "cn": "出航前总得把人点齐。我这儿有本旧点名册，等咱俩熟络些再匀给你。",
+                  "en": "Everyone must be accounted for before departure. Once we know each other better, I might part with an old roll-call ledger."
                 }
               ]
             },
@@ -717,8 +777,8 @@
           ],
           "farewell": [
             {
-              "cn": "走多远都行，记得咱们一起回来。",
-              "en": "We can go as far as we like, as long as we come home together."
+              "cn": "风头紧，出去留个神。回来顺路报个平安。",
+              "en": "Keep an eye on the wind out there. Check in when you get back."
             }
           ],
           "alreadyGifted": [
@@ -781,6 +841,66 @@
             {
               "cn": "收了，挂门口那根桩子上，进出都看得见。",
               "en": "Got it. On the post by the door, where we'll see it coming and going."
+            }
+          ],
+          "marriage_chapel_required": [
+            {
+              "cn": "上船要讲规矩，成家更得体面。先把教堂搭起来。",
+              "en": "Boats follow rules, and marriage deserves a proper start. Build the chapel first."
+            }
+          ],
+          "marriage_divorce": [
+            {
+              "cn": "（浮舟合上点名册，长出一口气。）绳解了，风向不同，各自走稳。",
+              "en": "(Fuzhou closes the roll-call ledger with a slow breath.) Knot's untied. Sail steady on your own course."
+            }
+          ],
+          "marriage_bubble_date": [
+            {
+              "cn": "点名册上那格的钩，从{date}那天起就没空过。",
+              "en": "That box beside your name hasn't missed a tick since {date}."
+            }
+          ],
+          "marriage_cheat_first": [
+            {
+              "cn": "船上的绳只能拴在一根桩上。你拿外头的风浪当什么了？",
+              "en": "A mooring line ties to one post. Did you think I wouldn't mind you drifting elsewhere?"
+            }
+          ],
+          "marriage_cheat_repeat": [
+            {
+              "cn": "今天不发船，我只守着码头。",
+              "en": "No voyages today. I'm staying right here by the pier."
+            }
+          ],
+          "marriage_follow_refused": [
+            {
+              "cn": "潮信还没核完，船帮要修，我今天就留在岸上。",
+              "en": "Tide tables still need checking and the hull needs patching. I'm staying ashore today."
+            }
+          ],
+          "ring_reject": [
+            {
+              "cn": "这种诺言重如铁锚，没处稳交情前我不敢接。",
+              "en": "A promise like this weighs as much as an anchor. I won't take it lightly."
+            }
+          ],
+          "ring_cheater": [
+            {
+              "cn": "岸上有人等你的船呢，这枚戒子我接不得。",
+              "en": "Someone on shore is already waiting for your boat. Keep that ring."
+            }
+          ],
+          "ring_spouse_repeat": [
+            {
+              "cn": "绳拴一道就够结实了，这枚留着买点船油吧。",
+              "en": "One knot holds tight enough. Keep your coin for boat oil."
+            }
+          ],
+          "gift_week_full": [
+            {
+              "cn": "干仓都快被你填满了，这阵子歇歇手，别往码头搬了。",
+              "en": "The dry locker's packed full already. Give it a rest for a few days."
             }
           ]
         }
@@ -1001,6 +1121,65 @@
               "cn": "搁石臼边上晒着吧。你手背蹭破那块，回去自己敷点苔泥。",
               "en": "Leave it by the mortar to dry. Put some moss paste on that scrape on your knuckles."
             }
+          ],
+          "marriage_chapel_required": [
+            {
+              "cn": "急什么。先把教堂修起来，再谈这些。",
+              "en": "What's the rush? Build the chapel first, then we'll talk." }
+          ],
+          "marriage_divorce": [
+            {
+              "cn": "（眠苔垂下眼整理好药包。）伤还照看，别的……就到这儿吧。",
+              "en": "(Miantai lowers her eyes and ties a herb bundle.) I'll still patch your scrapes. As for the rest... this is far enough."
+            }
+          ],
+          "marriage_bubble_date": [
+            {
+              "cn": "药柜最上层写着日期：{date}。我记性不差。",
+              "en": "The top drawer is marked with the date: {date}. My memory isn't bad."
+            }
+          ],
+          "marriage_cheat_first": [
+            {
+              "cn": "……原来你会把配好的药也分给旁人。我真是看错了。",
+              "en": "...So you hand out promises the same way to others. Guess I misjudged you."
+            }
+          ],
+          "marriage_cheat_repeat": [
+            {
+              "cn": "药臼还在捣着，别站在这儿晃。",
+              "en": "I'm working the mortar. Don't stand around here."
+            }
+          ],
+          "marriage_follow_refused": [
+            {
+              "cn": "新采的云苔没晒干，发了霉就全废了，我不能走。",
+              "en": "Fresh cloudmoss is still drying. If it mildews the whole batch is ruined, so I'm staying."
+            }
+          ],
+          "ring_reject": [
+            {
+              "cn": "手都不稳就想递这个？收回去，我还不够信你。",
+              "en": "Handing me that with unsteady hands? Put it away. I don't trust you that far yet."
+            }
+          ],
+          "ring_cheater": [
+            {
+              "cn": "心里装得下两个人的人，救不回来的。",
+              "en": "There's no remedy for someone trying to hold two people at once."
+            }
+          ],
+          "ring_spouse_repeat": [
+            {
+              "cn": "手上一枚足够认人了，不必多此一举。",
+              "en": "One on my finger is enough to know who I belong to."
+            }
+          ],
+          "gift_week_full": [
+            {
+              "cn": "药架摆满了，这阵子别再塞东西过来。",
+              "en": "The herb shelves are full. Stop crowding them for the rest of the week."
+            }
           ]
         }
       }
@@ -1153,8 +1332,8 @@
           ],
           "farewell": [
             {
-              "cn": "这回不拦你。累了就回来，我在。",
-              "en": "I will not bar your way. Come home when you are tired. I will be here."
+              "cn": "路在脚下，自己当心。",
+              "en": "The road is yours. Watch your footing."
             }
           ],
           "alreadyGifted": [
@@ -1217,6 +1396,66 @@
             {
               "cn": "家里又多了一样东西。……挺好。",
               "en": "One more thing in the house. ...That's good."
+            }
+          ],
+          "marriage_chapel_required": [
+            {
+              "cn": "此等大事岂能草率。先把教堂建起来。",
+              "en": "Such a vow isn't to be made lightly. Raise the chapel first."
+            }
+          ],
+          "marriage_divorce": [
+            {
+              "cn": "（折翎起身将配刀取回手中。）前路漫长，就此别过。",
+              "en": "(Zheling rises and takes his blade back from the wall.) The road is long. Fare well."
+            }
+          ],
+          "marriage_bubble_date": [
+            {
+              "cn": "墙上的刻痕记着那一天：{date}。",
+              "en": "The notch on the timber marks that day: {date}."
+            }
+          ],
+          "marriage_cheat_first": [
+            {
+              "cn": "（折翎握紧了刀柄，声音冷了半截。）你可知守誓二字怎么写？",
+              "en": "(Zheling's grip tightens on his hilt, his voice cold.) Do you even know what keeping a vow means?"
+            }
+          ],
+          "marriage_cheat_repeat": [
+            {
+              "cn": "今日风寒，别多言了。",
+              "en": "The wind turns bitter today. Save your breath."
+            }
+          ],
+          "marriage_follow_refused": [
+            {
+              "cn": "寺里老僧托我看守灯台，今日不便同行。",
+              "en": "The old sweeper asked me to watch the lantern terrace. I can't accompany you today."
+            }
+          ],
+          "ring_reject": [
+            {
+              "cn": "交情未深，不敢轻受重礼。请收回。",
+              "en": "Our bond isn't deep enough for a gift this heavy. Take it back."
+            }
+          ],
+          "ring_cheater": [
+            {
+              "cn": "已有家室之人，莫要再做这等轻薄事。",
+              "en": "You are already wed. Do not trifle with another's vow."
+            }
+          ],
+          "ring_spouse_repeat": [
+            {
+              "cn": "一枚定情，足矣。",
+              "en": "One pledge is enough."
+            }
+          ],
+          "gift_week_full": [
+            {
+              "cn": "礼不在多。这阵子心意已足，留着自用吧。",
+              "en": "A bond isn't measured in parcels. That is plenty for now."
             }
           ]
         }
@@ -1379,8 +1618,8 @@
           ],
           "farewell": [
             {
-              "cn": "（他握了一下你的手，指向牌上的字：我等你。）",
-              "en": "(He squeezes your hand and points to the words on the plate: I will wait for you.)"
+              "cn": "（他点了点头，在铜牌上写：路上留神。）",
+              "en": "(He nods and writes on the brass plate: Watch your step out there.)"
             }
           ],
           "alreadyGifted": [
@@ -1497,6 +1736,12 @@
             {
               "cn": "（他按住你的手，写下：一枚够了。）",
               "en": "(He presses your hand and writes: One is enough.)"
+            }
+          ],
+          "gift_week_full": [
+            {
+              "cn": "（他按住小盒，在铜牌上写：这阵子收得够多了，过些日子吧。）",
+              "en": "(He sets a hand on the box and writes on the bronze plate: Plenty for now. Another time.)"
             }
           ]
         }
@@ -1880,8 +2125,8 @@
           ],
           "marriage_divorce": [
             {
-              "cn": "（老闸合上闸本，没多说什么。）",
-              "en": "(Old Zha closes his sluice logbook without a word.)"
+              "cn": "（闸伯合上闸本，没多说什么。）行，你走你的，闸我还守着。",
+              "en": "(Old Zha closes his sluice logbook.) Go on your way then. I'll keep watch on the gate."
             }
           ],
           "marriage_bubble_date": [
@@ -1892,13 +2137,13 @@
           ],
           "marriage_cheat_first": [
             {
-              "cn": "（他把烟锅磕在石阶上，头也不抬。）",
-              "en": "(He taps out his pipe on the stone step without looking up.)"
+              "cn": "（闸伯把烟锅磕在石阶上，头也不抬。）别让我在这儿替你难堪。",
+              "en": "(Old Zha taps out his pipe on the stone step without looking up.) Don't make me stand here looking foolish."
             }
           ],
           "marriage_cheat_repeat": [
             {
-              "cn": "（潮水拍着闸墩，老闸看着外海，半天没回头。）",
+              "cn": "（潮水拍着闸墩，闸伯看着外海，半天没回头。）",
               "en": "(Tidewater laps the pier; Old Zha watches the outer sea without turning round.)"
             }
           ],
@@ -1918,6 +2163,12 @@
             {
               "cn": "手指上戴着呢，一只够沉了。",
               "en": "Already wearing yours. One's heavy enough."
+            }
+          ],
+          "gift_week_full": [
+            {
+              "cn": "这几日往我这儿跑得够勤了，剩下的自己留着使。",
+              "en": "You've brought plenty already this week. Keep the rest for yourself."
             }
           ]
         }

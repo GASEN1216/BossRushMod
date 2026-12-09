@@ -165,7 +165,7 @@ namespace BossRush
         /// </summary>
         public static string DragonKingAppeared
         {
-            get { return T("焚天龙皇 出现了！", "Skyburner Dragon Lord has appeared!"); }
+            get { return T("热浪卷地而来——焚天龙皇降临战场！", "A scorching wave sweeps the ground--the Skyburner Dragon Lord descends!"); }
         }
         
         /// <summary>
@@ -173,7 +173,7 @@ namespace BossRush
         /// </summary>
         public static string DragonKingDefeated
         {
-            get { return T("焚天龙皇被击败了！", "Skyburner Dragon Lord has been defeated!"); }
+            get { return T("烈焰渐熄，焚天龙皇终于倒下了！", "The flames subside at last--the Skyburner Dragon Lord has fallen!"); }
         }
         
         /// <summary>
@@ -181,7 +181,7 @@ namespace BossRush
         /// </summary>
         public static string DragonKingEnraged
         {
-            get { return T("焚天龙皇进入狂暴状态！", "Skyburner Dragon Lord enters rage mode!"); }
+            get { return T("龙鳞怒张，焚天龙皇彻底暴怒了！", "Its scales flare crimson--the Skyburner Dragon Lord flies into a rage!"); }
         }
         
     }

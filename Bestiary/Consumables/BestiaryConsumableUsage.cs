@@ -136,8 +136,8 @@ namespace BossRush
                     why = kind == BestiaryConsumable.Lure ? L10n.T("这一趟已经用过了。", "Already used this raid.") : L10n.T("正在生效。", "Already active.");
                     break;
                 case BestiaryUseVerdict.RareAlreadyOut: why = L10n.T("这一趟的稀客已经露过面了。", "This raid's rare visitor has already shown up."); break;
-                case BestiaryUseVerdict.NoRareHere: why = L10n.T("这张图引不来稀客。", "Nothing rare comes to this map."); break;
-                case BestiaryUseVerdict.LedgerUnavailable: why = L10n.T("现在用不了，过一会儿再试。", "Can't use it right now. Try again in a moment."); break;
+                case BestiaryUseVerdict.NoRareHere: why = L10n.T("这片地界引不来稀客。", "No rare visitors answer a lure in this area."); break;
+                case BestiaryUseVerdict.LedgerUnavailable: why = L10n.T("眼下腾不出手，稍后再试。", "Can't use this right now. Try again in a moment."); break;
                 case BestiaryUseVerdict.TokenPending: why = L10n.T("已有一枚信物在等下一趟。", "A token is already waiting for your next raid."); break;
                 case BestiaryUseVerdict.TrapsFull: why = L10n.T("已经放了 3 个。", "Three are already set."); break;
             }

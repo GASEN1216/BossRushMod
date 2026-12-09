@@ -141,7 +141,7 @@ namespace BossRush
                         "There's always firelight outside the Ground Zero cave. The grass there is scorched black.");
                 if (pick == 1)
                     return L10n.T("农场镇那片麦田，半夜别去。我听见里头有人唱歌，不像人唱的。",
-                        "Stay out of the Farm Town wheat at night. I heard someone singing in there, and it didn't sound human.");
+                        "Stay out of the Farm Town wheat at night. I heard someone singing in there, and it didn't sound like one of us.");
                 return L10n.T("风暴区的云里有东西在吼，比雷还响。",
                     "Something in the Storm Zone clouds roars louder than the thunder.");
             }
@@ -161,7 +161,7 @@ namespace BossRush
                     "The runners say there's always firelight outside the Ground Zero cave. The grass there is scorched black.");
             if (pick == 1)
                 return L10n.T("听跑腿的说，农场镇那片麦田半夜有人唱歌，不像人唱的。",
-                    "The runners say something sings in the Farm Town wheat at night, and it doesn't sound human.");
+                    "The runners say something sings in the Farm Town wheat at night, and it doesn't sound like one of us.");
             return L10n.T("听跑腿的说，风暴区的云里有东西在吼，比雷还响。",
                 "The runners say something in the Storm Zone clouds roars louder than the thunder.");
         }

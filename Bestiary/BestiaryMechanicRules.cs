@@ -112,7 +112,7 @@ namespace BossRush
             new BestiaryGait { Id = "turret", NameCN = "炮台", NameEN = "Turret", Tier = BestiaryGaitTier.A,
                 RangeMax = 30f, Angle = 60f },
             // 装成官方物资箱，走近或去开它时现形扑人。
-            new BestiaryGait { Id = "mimic", NameCN = "拟态", NameEN = "Mimic", Tier = BestiaryGaitTier.A,
+            new BestiaryGait { Id = "mimic", NameCN = "伪箱", NameEN = "Mimic", Tier = BestiaryGaitTier.A,
                 RangeMax = 3f },
             // 视距很短、听力很强；放慢脚步走能溜过去，开枪会把它引来。
             new BestiaryGait { Id = "blind_hearing", NameCN = "盲听", NameEN = "Blind Hunter", Tier = BestiaryGaitTier.A,
@@ -162,7 +162,7 @@ namespace BossRush
             // 咬中时啃掉护甲耐久（能修）。
             new BestiaryAffix { Id = "armor_gnaw", NameCN = "啃护甲", NameEN = "Armor Gnawer", Damage = 0.03f, Cooldown = 1f },
             // 碰你一下，从背包摸走一件价值不超过本档上限的非装备、非任务物品就逃（计划 6.9、7）。
-            new BestiaryAffix { Id = "thief", NameCN = "偷东西", NameEN = "Pickpocket", Radius = 1.6f, Cooldown = 20f },
+            new BestiaryAffix { Id = "thief", NameCN = "顺手牵羊", NameEN = "Pickpocket", Radius = 1.6f, Cooldown = 20f },
         };
 
         internal static BestiaryGait FindGait(string id)

@@ -27,8 +27,8 @@ namespace BossRush
         private const string COURIER_NAME_EN = "Awen";
         private const string COURIER_SERVICE_CN = "快递服务";
         private const string COURIER_SERVICE_EN = "Courier Service";
-        private const string COURIER_SERVICE_UNAVAILABLE_CN = "快递服务暂未开放，敬请期待！";
-        private const string COURIER_SERVICE_UNAVAILABLE_EN = "Courier service coming soon!";
+        private const string COURIER_SERVICE_UNAVAILABLE_CN = "快递这会儿歇业，过会儿再来。";
+        private const string COURIER_SERVICE_UNAVAILABLE_EN = "Courier desk is closed for now. Check back later.";
         private const string COURIER_FLEE_CN = "退后，弄坏了要赔的。";
         private const string COURIER_FLEE_EN = "Back off. You break it, you pay.";
         private const string COURIER_CHEER_CN = "加油。我压了你，别让我亏。";
@@ -145,7 +145,7 @@ namespace BossRush
         {
             new string[] { "新面孔？我是阿稳，跑这片的快递。", "New face? I'm Awen. I run deliveries around here." },
             new string[] { "哪条路能走，哪儿有麻烦，我多少知道些。", "I know the routes. And where the trouble is." },
-            new string[] { "这本书拿着，装备和玩法都能查。", "Take this book. It covers the gear and the modes." },
+            new string[] { "这本书拿着，装备和各地的规矩都能查。", "Take this book. It covers the gear and how things work out here." },
             new string[] { "东西带不动就找我寄存，价钱写得明白。", "Need storage? Come find me. The prices are posted." }
         };
 
@@ -203,7 +203,7 @@ namespace BossRush
             new string[] { "我送货撞见过龙皇。那单差点成了最后一单。", "I met the Dragon Lord on a delivery. Nearly my last one." },
             new string[] { "龙皇的鳞片值钱，剥鳞片的活儿可别找我。", "Dragon Lord scales sell well. Don't ask me to peel them off." },
             new string[] { "龙皇一发火，半边天都红了。快递差点烤熟。", "The Dragon Lord lit up half the sky. Nearly roasted my parcels." },
-            new string[] { "龙王之冕和龙王鳞铠？得去找龙皇拿。", "Want the Dragon King's Crown and Scale Mail? Ask the dragon." },
+            new string[] { "龙皇之冕和龙皇鳞铠？得去找龙皇拿。", "Want the Dragon Lord's Crown and Scale Mail? Ask the dragon." },
             new string[] { "龙皇的单我不接。收件人烧成灰，签收栏谁来签？", "I don't take Dragon Lord orders. Who signs the slip once the recipient is ash?" },
 
             // ============ 火龙相关 ============
@@ -242,8 +242,8 @@ namespace BossRush
             new string[] { "有飞行图腾也得看路，天上可没护栏。", "Watch where you fly. No railings up there." },
 
             // ============ 成就系统相关 ============
-            new string[] { "成就勋章收了几枚？让我开开眼。", "How many medals now? Let's see them." },
-            new string[] { "成就奖励记得去领，别光顾着打下一场。", "Claim your achievement rewards before the next fight." },
+            new string[] { "勋章收了几枚？让我开开眼。", "How many medals now? Let's see them." },
+            new string[] { "攒够勋章记得去领赏，别光顾着打下一场。", "Claim your medal rewards before the next fight." },
             new string[] { "难拿的勋章慢慢来。我送急件也得认路。", "Take your time with the hard medals. Even express needs a route." },
 
             // ============ 新物品相关 ============
@@ -298,12 +298,12 @@ namespace BossRush
             new string[] { "龙裔遗族烧起来的时候，我在三条街外数单子。", "When the Dragon Descendant flares up, I'm three streets away counting slips." },
 
             // ============ 龙裔套装 ============
-            new string[] { "龙裔和龙王套装都能把火伤转成回血。得穿齐。", "Both dragon sets turn fire damage into healing. Wear the full set." },
+            new string[] { "龙裔和龙皇套装都能把火伤转成回血。得穿齐。", "Both dragon sets turn fire damage into healing. Wear the full set." },
             new string[] { "穿龙裔套的人走路带风，我送货可没这待遇。", "People in the dragon set walk like they own the road. I don't get that on deliveries." },
 
-            // ============ 龙王套装 ============
-            new string[] { "龙王套踩过的地方，路面都得重铺。这笔账谁认？", "The road needs repaving wherever the Dragon King set has stepped. Who pays for that?" },
-            new string[] { "龙王套能连冲两下，先六米再三米，冲前看脚下。", "The Dragon King set dashes twice, six meters then three. Look before you go." },
+            // ============ 龙皇套装 ============
+            new string[] { "龙皇套踩过的地方，路面都得重铺。这笔账谁认？", "The road needs repaving wherever the Dragon Lord set has stepped. Who pays for that?" },
+            new string[] { "龙皇套能连着窜出两截，落脚前先看好路。", "The Dragon Lord set dashes twice in a row. Watch where you land." },
 
             // ============ 逆鳞 ============
             new string[] { "逆鳞能救急，用一次就碎。别拿它试着玩。", "Reverse Scale can save you once. Don't waste it testing your luck." },
@@ -316,14 +316,14 @@ namespace BossRush
             new string[] { "龙息那把枪的味道，我隔着箱子都闻得见。", "I can smell that Dragon's Breath gun through the crate." },
 
             // ============ 霜之哀伤 ============
-            new string[] { "霜之哀伤右键能叫亡灵帮忙，省点自己的力气。", "Right-click with Frostmourne to call undead help." },
+            new string[] { "霜之哀伤冷得邪门，挥起来还能把亡灵招出来帮忙。", "Frostmourne is wicked cold - wield it right and it even calls up undead help." },
             new string[] { "霜之哀伤寒气太重，我送货一律戴手套。", "Frostmourne runs so cold I wear gloves whenever I carry it." },
 
             // ============ 焚天龙铳 ============
             new string[] { "龙皇那炮响过一回，我耳朵嗡嗡响了半个月。", "That cannon went off once. My ears rang for two weeks." },
 
             // ============ 地图 ============
-            new string[] { "新手先去DEMO终极挑战，场地平，好看清路。", "Start with DEMO Ultimate Challenge. Flat ground, clear sightlines." },
+            new string[] { "头一回去，先挑DEMO终极挑战，场地平，好看清路。", "First time out? Try DEMO Ultimate Challenge. Flat ground, clear sightlines." },
             new string[] { "雪地的单最难送。字迹一冻，收件人是谁都看不清。", "Snow deliveries are the worst. Once the ink freezes I can't read the name." },
             new string[] { "J-Lab的单我不爱送，总觉得背后有人看。", "I hate J-Lab deliveries. Always feels like someone's watching." },
             new string[] { "迷宫拐角多，别光盯着眼前那个Boss。", "Lots of corners in the Maze. Watch more than the boss in front." },
@@ -366,7 +366,7 @@ namespace BossRush
             new string[] { "出发前看看对手名单，不想碰的划掉。", "Check the roster before you go. Cross off anyone you don't want to meet." },
 
             // ============ 配置选项 ============
-            new string[] { "波次间隔越短，我喝可乐的时间越少。", "The shorter the wave gap, the less time I get for cola." },
+            new string[] { "一波接一波催得太紧，我连喝口可乐的空都没有。", "The waves come so tight I barely get time for cola." },
 
             // ============ 掉落/战利品 ============
             new string[] { "箱子该拿就拿，别打完一转身把战利品忘了。", "Check the crates. Don't walk off and leave your loot behind." },
@@ -398,13 +398,13 @@ namespace BossRush
             new string[] { "带尸潮信标能跳过准备读秒，想好了再用。", "A Zombie Tide Beacon skips the prep countdown. Be ready." },
 
             // ============ 变异词条系统（v2.2.0） ============
-            new string[] { "开场看看左边抽到的变异词条，别闷头冲。", "Check your mutators on the left before charging in." },
-            new string[] { "词条抽到什么算什么，我抽到过一张欠条。", "You take whatever the mutators give you. I once drew an IOU." },
+            new string[] { "开场先留意这回碰上的怪风向，别闷头冲。", "Watch for whatever strange twist each run brings before charging in." },
+            new string[] { "异变这事说不准，我上回还摸出一张欠条。", "Mutators are unpredictable. I once drew an IOU." },
             new string[] { "变异这词儿让我起鸡皮疙瘩，J-Lab 常说。", "'Mutation'... that word gives me chills. J-Lab used to say it." },
 
             // ============ 新装备货源（P0 五把武器 2026-09 已批出库；霜雷两套装同批） ============
             new string[] { "毒蛇匕首那批新武器送到叮当那儿了，熟了去问。", "Dingdang has the new weapons, Viper Dagger included. Ask once you're on good terms." },
-            new string[] { "霜雷两套甲在叮当里屋，六级交情才肯拿出来。", "Dingdang keeps the frost and thunder sets in the back. Level six to see them." },
+            new string[] { "霜雷两套甲在叮当里屋，得跟叮当处熟透了才肯拿出来。", "Dingdang keeps the frost and thunder sets in the back. You have to be good friends to see them." },
 
             // 近期内容：入口、去处与用途各说一件，旧下标不变。
             new string[] { "去会宿敌？信物、船票、自己的家伙，一样别落。", "Off to meet your nemesis? Relic, ticket, your own gear. Don't leave one behind." },
@@ -501,7 +501,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Exiting", "正在撤离", "Extracting");
             InjectZombieModeString("BossRush_ZombieMode_EntryName", "末日丧尸", "Zombie Mode");
             InjectZombieModeString("BossRush_ZombieMode_InvitationUseDesc", "使用：选择末日丧尸模式地图", "Use: choose a Zombie Mode map");
-            InjectZombieModeString("BossRush_ZombieMode_EntryDesc", "在原版地图中迎接无限尸潮，缔结腐化契约、汲取异变涌动、掌控支援令并在 Boss 节点撤离。", "Face endless zombie waves with free Corruption Pacts, Surge overcharges, Field Requisitions, and Boss-node extractions.");
+            InjectZombieModeString("BossRush_ZombieMode_EntryDesc", "深入各地战区迎接无尽尸潮，缔结腐化契约、汲取异变涌动、掌控支援令并在 Boss 节点撤离。", "Face endless zombie waves across the sectors with free Corruption Pacts, Surge overcharges, Field Requisitions, and Boss-node extractions.");
             InjectZombieModeString("BossRush_ZombieMode_MapEntryPrefix", "末日丧尸 - {0}", "Zombie Mode - {0}");
             InjectZombieModeString("BossRush_ZombieMode_NoInvitation", "需要 1 张尸潮邀请函。", "Requires 1 Zombie Tide Invitation.");
             InjectZombieModeString("BossRush_ZombieMode_NoMaps", "没有可用的末日丧尸模式地图。", "No Zombie Mode maps are available.");
@@ -580,7 +580,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Banner_PollutionUp", "<color=#bb55ff>污染上升至 {0}（{1}）</color>", "<color=#bb55ff>Pollution rose to {0} ({1})</color>");
             InjectZombieModeString("BossRush_ZombieMode_Banner_ExtractionOpen", "<color=#22aaff>撤离点已开放</color>", "<color=#22aaff>Extraction Open</color>");
             InjectZombieModeString("BossRush_ZombieMode_Banner_SafeZoneCancelled", "<color=#ff7733>安全区已取消</color>", "<color=#ff7733>Safe Zone Cancelled</color>");
-            InjectZombieModeString("BossRush_ZombieMode_Banner_PerformanceProtect", "<color=#ABB8BF>[Dev] 性能保护已启用</color>", "<color=#ABB8BF>[Dev] Performance protect</color>");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_PerformanceProtect", "<color=#ABB8BF>尸潮攻势暂缓</color>", "<color=#ABB8BF>Horde surge eased</color>");
             InjectZombieModeString("BossRush_ZombieMode_Banner_RepairPackReceived", "<color=#88dd44>已领取工事补给包</color>", "<color=#88dd44>Fortification Pack Received</color>");
             InjectZombieModeString("BossRush_ZombieMode_Banner_SealBoss", "讨伐", "BOSS");
             InjectZombieModeString("BossRush_ZombieMode_Banner_SealMilestone", "里程", "PEAK");

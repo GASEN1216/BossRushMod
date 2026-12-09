@@ -341,19 +341,19 @@ namespace BossRush
                     if (!WindBeaconGuardsCleared(source))
                         required = GuardsBlocker(source, WindBeaconGuards, LampName(true));
                     message = source.Has(SkyIslandStoryFlag.StarLamp)
-                        ? L10n.T("风标修好了，两盏灯都亮了。回风铃集交差，苇白不在就交到委托板上。顺手把回程绳桥 K1 系上，下次回村近一点。",
-                            "The wind beacon is fixed and both lights are up. Report back at Windchime Market, to Weibai or to the board if she's away. Lash the K1 rope bridge on the way; it's a shortcut home.")
-                        : L10n.T("风标修好了。还差东边残星工坊的星灯。顺手把回程绳桥 K1 系上，回村近一点。",
-                            "The wind beacon is fixed. The star lamp out east at Fallen Star Workshop is still left. Lash the K1 rope bridge while you're here; it's a shortcut home."); break;
+                        ? L10n.T("风标修好了，两盏灯都亮了。回风铃集交差，苇白不在就交到委托板上。顺手把回程绳桥系上，下次回村近一点。",
+                            "The wind beacon is fixed and both lights are up. Report back at Windchime Market, to Weibai or to the board if she's away. Lash the rope bridge on the way; it's a shortcut home.")
+                        : L10n.T("风标修好了。还差东边残星工坊的星灯。顺手把回程绳桥系上，回村近一点。",
+                            "The wind beacon is fixed. The star lamp out east at Fallen Star Workshop is still left. Lash the rope bridge while you're here; it's a shortcut home."); break;
                 case SkyIslandStoryAction.RepairStarLamp:
                     flag = SkyIslandStoryFlag.StarLamp;
                     if (!StarLampGuardsCleared(source))
                         required = GuardsBlocker(source, StarLampGuards, LampName(false));
                     message = source.Has(SkyIslandStoryFlag.WindBeacon)
-                        ? L10n.T("星灯修好了，两盏灯都亮了。回风铃集交差，苇白不在就交到委托板上。顺手把检修廊 K2 打开，下次回村近一点。",
-                            "The star lamp is fixed and both lights are up. Report back at Windchime Market, to Weibai or to the board if she's away. Open the K2 maintenance walk on the way; it's a shortcut home.")
-                        : L10n.T("星灯修好了。还差西边悬根林的风标。顺手把检修廊 K2 打开，回村近一点。",
-                            "The star lamp is fixed. The wind beacon out west in Hanging Root Wood is still left. Open the K2 maintenance walk while you're here; it's a shortcut home."); break;
+                        ? L10n.T("星灯修好了，两盏灯都亮了。回风铃集交差，苇白不在就交到委托板上。顺手把检修廊打开，下次回村近一点。",
+                            "The star lamp is fixed and both lights are up. Report back at Windchime Market, to Weibai or to the board if she's away. Open the maintenance walk on the way; it's a shortcut home.")
+                        : L10n.T("星灯修好了。还差西边悬根林的风标。顺手把检修廊打开，回村近一点。",
+                            "The star lamp is fixed. The wind beacon out west in Hanging Root Wood is still left. Open the maintenance walk while you're here; it's a shortcut home."); break;
                 case SkyIslandStoryAction.FindPlantingRecord:
                     flag = SkyIslandStoryFlag.PlantingRecord;
                     message = L10n.T("找到晴禾的种植记录了。拿回风铃集交给晴禾，或者钉在委托板上。",
@@ -508,7 +508,7 @@ namespace BossRush
         internal static string WithDetail(string prefix, string detail)
         {
             if (L10n.IsChinese) return prefix + detail;
-            return prefix + " (details in Player.log)";
+            return prefix + ".";
         }
 
         internal static bool TrySearchAction(string marker, out SkyIslandStoryAction action)

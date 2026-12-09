@@ -34,7 +34,7 @@
 ## Random Teleport Potion
 
 - Little Pig Shark's newest research. Drink it to land somewhere random on the current map, at least 15 m away, maybe right among enemies.
-- In Zombie Mode and Mode H you still land inside the arena. If there is nowhere to land, the potion is not used up.
+- In Zombie Mode and the Black Market Duck Cup you still land inside the arena. If there is nowhere to land, the potion is not used up.
 - **Source**: 3 come with the December 2026 parcel. Cannot be sold.
 
 ## Calming Drops

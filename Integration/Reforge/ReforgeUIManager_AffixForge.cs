@@ -252,7 +252,7 @@ namespace BossRush
             else
             {
                 name = L10n.T("未知词缀", "Unknown affix");
-                description = L10n.T("来自其它版本，暂不生效", "From another version, inactive for now");
+                description = L10n.T("纹路已认不清来历，眼下不起作用", "Too worn to read; dormant for now");
             }
 
             // 锁定的判据与 LockSlot 的拒绝同一份；熔石不够照挂，点了在右边写还差多少

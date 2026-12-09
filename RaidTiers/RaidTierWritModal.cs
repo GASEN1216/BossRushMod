@@ -299,7 +299,7 @@ namespace BossRush
 
             zeroTitleText = ZombieModeUIHelper.CreateText(
                 "ZeroTitle", zeroButton.transform,
-                L10n.T("0 · 无险境（原版出击）", "0 · No Peril (Vanilla Raid)"), 15.5f,
+                L10n.T("0 · 无险境（常规出击）", "0 · No Peril (Standard Raid)"), 15.5f,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(-148f, 0f), new Vector2(380f, 34f),
                 TextAlignmentOptions.MidlineLeft, BossRushUIColors.TextPrimary);
@@ -308,7 +308,7 @@ namespace BossRush
 
             zeroCueText = ZombieModeUIHelper.CreateText(
                 "ZeroCue", zeroButton.transform,
-                L10n.T("不叠加律令 · 保持原版敌人倍率与掉落", "No edicts active · Standard enemy scaling and drops"), 12.5f,
+                L10n.T("不叠加律令 · 保持常规敌人强度与收获", "No edicts active · Standard enemy strength and spoils"), 12.5f,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(204f, 0f), new Vector2(360f, 30f),
                 TextAlignmentOptions.MidlineRight, BossRushUIColors.TextSecondary);

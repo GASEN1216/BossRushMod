@@ -80,8 +80,8 @@
 
     { "kind": "gear", "zh": "赤龙首", "en": "Crimson Dragon Helm", "page": "/equipment/dragon-set", "icon": "it-dragon-helm", "src": "Items/dragon_helm.png", "tier": 6 },
     { "kind": "gear", "zh": "焰鳞甲", "en": "Flame Scale Armor", "page": "/equipment/dragon-set", "icon": "it-dragon-armor", "src": "Items/dragon_armor.png", "tier": 6 },
-    { "kind": "gear", "zh": "龙王之冕", "en": "Dragon King's Crown", "page": "/equipment/dragon-king-set", "icon": "it-dragon-king-helm", "src": "Items/dragon_king_helm.png", "tier": 8 },
-    { "kind": "gear", "zh": "龙王鳞铠", "en": "Dragon King's Scale Mail", "page": "/equipment/dragon-king-set", "icon": "it-dragon-king-armor", "src": "Items/dragon_king_armor.png", "tier": 8 },
+    { "kind": "gear", "zh": "龙皇之冕", "en": "Dragon Lord's Crown", "page": "/equipment/dragon-king-set", "icon": "it-dragon-king-helm", "src": "Items/dragon_king_helm.png", "tier": 8 },
+    { "kind": "gear", "zh": "龙皇鳞铠", "en": "Dragon Lord's Scale Mail", "page": "/equipment/dragon-king-set", "icon": "it-dragon-king-armor", "src": "Items/dragon_king_armor.png", "tier": 8 },
     { "kind": "gear", "zh": "霜冠", "en": "Frost Crown", "page": "/equipment/frost-set", "icon": "it-frost-crown", "src": "Items/frost_crown.png", "tier": 6 },
     { "kind": "gear", "zh": "寒冰铠甲", "en": "Ice Armor", "page": "/equipment/frost-set", "icon": "it-ice-armor", "src": "Items/ice_armor.png", "tier": 6 },
     { "kind": "gear", "zh": "雷神之角", "en": "Thunder Horn", "page": "/equipment/thunder-set", "icon": "it-thunder-horn", "src": "Items/thunder_horn.png", "tier": 6 },

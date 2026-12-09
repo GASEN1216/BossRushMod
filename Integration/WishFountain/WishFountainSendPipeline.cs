@@ -247,14 +247,14 @@ namespace BossRush
                 string playerName;
                 if (isAnonymous)
                 {
-                    playerName = L10n.T("匿名玩家", "Anonymous");
+                    playerName = L10n.T("无名旅鸭", "Nameless Wanderer");
                 }
                 else
                 {
                     playerName = ModBehaviour.TryGetSteamPersonaName();
                     if (string.IsNullOrEmpty(playerName))
                     {
-                        playerName = L10n.T("匿名玩家", "Anonymous");
+                        playerName = L10n.T("无名旅鸭", "Nameless Wanderer");
                     }
                 }
 

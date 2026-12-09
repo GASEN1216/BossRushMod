@@ -207,7 +207,7 @@ namespace BossRush
                 "收集龙裔遗族的全部专属掉落物", "Collect all exclusive loot from the Dragon Descendant",
                 AchievementCategory.Special, 300000, 3);
 
-            Register("collect_dragon_king_loot", "龙王宝库", "Dragon Lord Collector",
+            Register("collect_dragon_king_loot", "龙皇宝库", "Dragon Lord Collector",
                 "收集焚天龙皇的全部专属掉落物", "Collect all exclusive loot from the Skyburner Dragon Lord",
                 AchievementCategory.Special, 500000, 4);
 

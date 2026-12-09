@@ -158,7 +158,9 @@ namespace BossRush
                 // 显示提示气泡
                 if (npcTransform != null)
                 {
-                    string hint = L10n.T("这里不方便做生意...", "Not a good place for business...");
+                    string hint = string.Equals(npcId, "sky_bellkeeper", StringComparison.Ordinal)
+                        ? L10n.T("（他摇了摇头，把小匣合上。）", "(He shakes his head and closes the box.)")
+                        : L10n.T("这里不方便做生意...", "Not a good place for business...");
                     try
                     {
                         Cysharp.Threading.Tasks.UniTaskExtensions.Forget(
@@ -1122,8 +1124,8 @@ namespace BossRush
             }
 
             NotificationText.Push(L10n.T(
-                "临时哥布林只接受战地支援令购买，不能出售物品。",
-                "Temporary goblin only accepts Field Requisitions; selling is disabled."));
+                "叮当这趟只收战地支援令，暂不收货。",
+                "Dingdang only takes Field Requisitions out here - no buybacks."));
         }
     }
 }

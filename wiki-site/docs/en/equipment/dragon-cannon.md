@@ -65,7 +65,7 @@ Soak a group with Water Balloons, then switch to Energy (Electric) rounds. Soake
 ## Dragon Flame Mark Synergy
 
 - Cannon hits stack Dragon Flame Marks, up to **10 stacks** per target.
-- Switch to the **Inferno Emperor's Realm-Breaking Halberd** and slam a marked target to detonate all stacks, 30 fire damage each.
+- Switch to the **Skyburner Dragon Lord's Halberd** and slam a marked target to detonate all stacks, 30 fire damage each.
 
 ## Tips
 

@@ -140,8 +140,8 @@ namespace BossRush
                 Item wheel = DevBypassHandwheel() ? null : TidegateInventory.FindCarried(CharacterMainControl.Main, BossRushItemIds.TidegateHandwheel);
                 if (wheel == null && !DevBypassHandwheel())
                 {
-                    announce(L10n.T("潮位站的阀门手轮被人拆走了。闸伯的信里说，淘沙帮把它扔在了挖沙船船舱里。",
-                        "The tide gauge valve has no handwheel. Old Zha's letter says the sand gang tossed it in the dredger's cabin."), true);
+                    announce(L10n.T("潮位站的阀门手轮被人拆走了。闸房手记里写着，淘沙帮把它扔在了挖沙船船舱里。",
+                        "The tide gauge valve has no handwheel. The gatekeeper's log says the Dredge Gang tossed it in the dredger's cabin."), true);
                     return;
                 }
                 if (wheel != null)
@@ -201,8 +201,8 @@ namespace BossRush
             if (enemies != null) enemies.Lure(world.Lighthouse.position, LureRadius);
             if (sounds != null) sounds.Play(TidegateCue.Lighthouse, world.Lighthouse.position);
             LightBeam();
-            announce(L10n.T("灯塔亮了，附近的守卫可能听见了。M 地图显示敌情 40 秒，船 45 秒后到灯塔码头。",
-                "The lighthouse is lit. Nearby guards may have heard it. M shows contacts for 40s. Boat at the jetty in 45s."), false);
+            announce(L10n.T("灯塔亮了，附近的守卫定是听见了。地图已标出四下动静（持续 40 秒），接应船 45 秒后靠岸。",
+                "The lighthouse is lit, and nearby guards are sure to have heard. Your map tracks their movement for 40s; the boat reaches the jetty in 45s."), false);
         }
 
         /// <summary>
@@ -240,7 +240,7 @@ namespace BossRush
             {
                 reinforceAt = -1f;
                 if (enemies != null) foreach (Vector3 point in Reinforcements) enemies.SpawnExtra(point, "digger");
-                announce(L10n.T("海堤有动静：淘沙帮正往金库赶。", "Movement on the seawall: the sand gang is headed for the vault."), true);
+                announce(L10n.T("海堤有动静：淘沙帮正往金库赶。", "Movement on the seawall: the Dredge Gang is headed for the vault."), true);
             }
             if (!boatArrived && boatAt > 0f && Time.time >= boatAt)
             {

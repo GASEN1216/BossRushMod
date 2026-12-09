@@ -458,10 +458,12 @@ namespace BossRush
                 return signedThisTrain || !docked
                     ? L10n.T("扒上末班车押运车厢的尾梯撤离", "Grab the last train's brake-van step to get out")
                     : L10n.T("签下末班这一柜，再扒上押运车厢的尾梯", "Sign for the last train's cabinet, then grab the brake-van step");
+            string manifest = LastShiftText.ManifestName(Manifest);
+            string manifestSuffix = L10n.T("（" + manifest + "）", " (" + manifest + ")");
             if (docked && !signedThisTrain)
-                return L10n.T("在停靠一侧的铅封柜签收", "Sign for the sealed cargo at the platform where the train stops") + "（" + LastShiftText.ManifestName(Manifest) + "）";
+                return L10n.T("在停靠一侧的铅封柜签收", "Sign for the sealed cargo at the platform where the train stops") + manifestSuffix;
             if (signatures == 0)
-                return L10n.T("扳道岔选台，等下一班进站签收", "Throw the switch, then sign when the next train stops") + "（" + LastShiftText.ManifestName(Manifest) + "）";
+                return L10n.T("扳道岔选台，等下一班进站签收", "Throw the switch, then sign when the next train stops") + manifestSuffix;
             return L10n.T("再等一班多签一柜，或带货从北公路撤离", "Wait for another train and sign again, or leave with the cargo by the north road");
         }
 

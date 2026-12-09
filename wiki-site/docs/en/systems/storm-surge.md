@@ -16,18 +16,18 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - 2 more creatures can be out at once, 3 more in the Storm Zone.
 - Red moon families, the scout drone and the Windscar have no storm-touched variants.
 
-## Official enemies
+## Regional enemies
 
-- Official grunts in Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, the Labyrinth and the Storm Zone get tougher, hit harder and give more experience; each also has a **30%** chance to drop 1 Storm Crystal.
-- Official bosses get **×30** health and **×2** experience, and drop Storm Crystals.
-- Official kill quests still count. Challenge maps, Zone Z and the Rift are unaffected.
+- Regional grunts in Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, the Labyrinth and the Storm Zone get tougher, hit harder and give more experience; each also has a **30%** chance to drop 1 Storm Crystal.
+- Regional bosses get **×30** health and **×2** experience, and drop Storm Crystals.
+- Regional kill quests still count. Challenge maps, Zone Z and the Rift are unaffected.
 
 ## The Windscar
 
 - After the surge, every stormy raid brings one Windscar: a floating creature that attacks anyone, other creatures included. The Storm Zone gets one every raid.
 - 1,800 health, drops **3** Storm Crystals, and is marked on the map as soon as it appears.
 
-## The mod's bosses take to the maps
+## Arena overlords take to the maps
 
 - **Dragon Descendant**: outside the cave mouth in Ground Zero.
 - **Skyburner Dragon Lord**: Storm Zone, once you've beaten the Dragon Descendant in a map.

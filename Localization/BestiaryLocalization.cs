@@ -53,8 +53,8 @@ namespace BossRush
             EventScoutEscaped, "那架无人机飞远了。", "The drone is gone.",
             EventHuntersArrive, "四周响起了脚步声。", "Footsteps, all around you.",
             EventFishingNothing, "水面翻了一下，又平静了。", "The water churns, then goes still.",
-            HudHordeProgress, "兽潮 {0} / {1}", "Horde {0} / {1}",
-            PinHorde, "兽潮", "Horde",
+            HudHordeProgress, "兽潮 {0} / {1}", "Beast Tide {0} / {1}",
+            PinHorde, "兽潮", "Beast Tide",
             PinThief, "小偷", "Thief",
             PinLostItem, "失物", "Lost Item",
             NoticeStolen, "包里少了一件东西。", "Something's missing from your pack.",
@@ -72,7 +72,7 @@ namespace BossRush
         internal static string StormName(BestiaryFamily family)
         {
             return family.Slot == BestiarySlot.Lair
-                ? L10n.T("岚化 · " + family.NameCN, "Storm-warped " + family.NameEN)
+                ? L10n.T("岚化 · " + family.NameCN, "Stormbound " + family.NameEN)
                 : L10n.T("岚染 · " + family.NameCN, "Storm-touched " + family.NameEN);
         }
 

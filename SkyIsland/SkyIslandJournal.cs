@@ -283,8 +283,8 @@ namespace BossRush
             }
             if (waiting == 0) return text.ToString();
             if (text.Length == 0)
-                return L10n.T("还没有信鸽落过。每趟至多来一只，落地时会有字幕提醒。",
-                    "No pigeon has landed yet. At most one comes each trip, and a caption tells you when it does.");
+                return L10n.T("还没有信鸽落过。每趟至多来一只，落脚时留意远处传来的鸽哨。",
+                    "No pigeon has landed yet. At most one arrives per trip--listen for its whistle in the distance when it settles.");
             return text.Append("\n\n").Append(waiting == 1
                 ? L10n.T("还有 1 封信在路上。", "One more letter is on its way.")
                 : string.Format(L10n.T("还有 {0} 封信在路上。", "{0} more letters are on their way."), waiting)).ToString();

@@ -484,8 +484,8 @@ namespace BossRush
             if (string.IsNullOrEmpty(message))
             {
                 message = L10n.T(
-                    "扫箱确认框不可用，扫箱已取消。",
-                    "Sweep confirmation UI was unavailable. Sweep was cancelled.");
+                    "单子这会儿卡住了，等会儿再来找我扫箱。",
+                    "Slip's jammed up right now. Come back in a bit.");
             }
 
             ShowBubbleOrMessage(npcTransform, message);

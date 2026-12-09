@@ -286,8 +286,8 @@ export const CATEGORIES: WikiCategory[] = [
       },
       {
         path: '/equipment/dragon-king-set',
-        zh: '龙王套装',
-        en: 'Dragon King Set',
+        zh: '龙皇套装',
+        en: 'Dragon Lord Set',
         icon: 'eq-dragon-king-set',
         blurbZh: '6 米二段冲刺 + 熔浆尾迹的毕业装',
         blurbEn: 'Double 6 m dash with a magma trail — endgame set',
@@ -376,7 +376,7 @@ export const CATEGORIES: WikiCategory[] = [
       {
         path: '/equipment/halberd',
         zh: '焚皇断界戟',
-        en: "Inferno Emperor's Realm-Breaking Halberd",
+        en: "Skyburner Dragon Lord's Halberd",
         icon: 'eq-halberd',
         blurbZh: '三连击 + 地面炸裂的近战大杀器',
         blurbEn: 'Three-hit combo that cracks the ground open',

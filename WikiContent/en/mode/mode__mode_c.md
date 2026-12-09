@@ -17,7 +17,7 @@ The endless version of Standard: Bosses get stronger every wave. **No end, no cl
 
 #### Milestone Rewards
 
-- **Every 5 waves** — 1 high-quality item (Q5+, prefers value ≥ 10,000)
+- **Every 5 waves** — 1 high-quality item (Quality 5+, prefers value ≥ 10,000)
 - **Every 100 waves** — Crown(s) + cash, doubling each time:
 - **Wave 100** — 1 Crown + 10M cash
 - **Wave 200** — 2 Crowns + 20M cash

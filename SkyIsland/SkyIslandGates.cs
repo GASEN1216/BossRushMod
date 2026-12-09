@@ -267,21 +267,21 @@ namespace BossRush
             switch (id)
             {
                 case "K1":
-                    title = L10n.T("悬根林 / 风铃集 · K1", "Hanging Root Wood / Windchime Market · K1");
+                    title = L10n.T("悬根林 / 风铃集 · 回程绳桥", "Hanging Root Wood / Windchime Market · Rope Bridge");
                     condition = story.Has(SkyIslandStoryFlag.WindBeacon)
                         ? L10n.T("风标修好了\n到风标旁系牢回程绳桥",
                             "Wind beacon repaired\nLash the rope bridge at the beacon")
                         : L10n.T("先修好悬根林的风标\n再到风标旁系牢回程绳桥",
                             "Repair the Hanging Root Wood beacon first\nthen lash the rope bridge at the beacon"); break;
                 case "K2":
-                    title = L10n.T("残星工坊 / 风铃集 · K2", "Fallen Star Workshop / Windchime Market · K2");
+                    title = L10n.T("残星工坊 / 风铃集 · 检修廊", "Fallen Star Workshop / Windchime Market · Maintenance Walk");
                     condition = story.Has(SkyIslandStoryFlag.StarLamp)
                         ? L10n.T("星灯修好了\n到星灯旁打开检修廊",
                             "Star lamp repaired\nOpen the maintenance walk at the lamp")
                         : L10n.T("先修好残星工坊的星灯\n再到星灯旁打开检修廊",
                             "Repair the Fallen Star Workshop lamp first\nthen open the maintenance walk at the lamp"); break;
                 case "K3":
-                    title = L10n.T("鸣风栈道 / 风铃集 · K3", "Windsong Boardwalk / Windchime Market · K3");
+                    title = L10n.T("鸣风栈道 / 风铃集 · 中轴旧桥", "Windsong Boardwalk / Windchime Market · Old Centre Bridge");
                     // 开桥在栈道南头的双航标门装置（Search_E）上点；那儿立着一块只写地名的小木牌（AddPointSign），
                     // 写通行状态的门牌在 K3 桥头与北头钟庭门两侧（2026-10-16 指引复核；2026-10-17 补小木牌）。
                     condition = story.BothBeacons

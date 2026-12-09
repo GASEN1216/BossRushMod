@@ -1,4 +1,4 @@
-# Inferno Emperor's Realm-Breaking Halberd
+# Skyburner Dragon Lord's Halberd
 
 <div class="brs-icon">
 
@@ -31,9 +31,9 @@ Every hit: +15 fire bonus, 2s burn, +1 Dragon Flame Mark.
 ## Dragon Flame Mark
 
 - Max 5 stacks / 6s duration (refreshed on hit)
-- **Detonated by Dragon Emperor Fissure** — 30 dmg/stack (5 stacks = 150 bonus damage)
+- **Detonated by Dragon Lord Fissure** — 30 dmg/stack (5 stacks = 150 bonus damage)
 
-## Dragon Emperor Fissure (Right Click)
+## Dragon Lord Fissure (Right Click)
 
 - **Cooldown**: 5s / **Stamina**: 20
 - Hold to show the jump arc (orange = clear, red = blocked), release to leap
@@ -52,7 +52,7 @@ Every hit: +15 fire bonus, 2s burn, +1 Dragon Flame Mark.
 
 - Hit 2 launches, Hit 3 pulls: enemies end up bunched for the Fissure
 - Use the arc and land in the densest cluster; don't leap blind
-- Dragon King Set dash → close gap → combo → slam
+- Dragon Lord Set dash → close gap → combo → slam
 
 ::: tip
 High skill ceiling; learn the combo rhythm and leap timing first.

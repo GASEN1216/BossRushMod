@@ -516,7 +516,7 @@ namespace BossRush
             }
             else
             {
-                owner.ShowMessage(reason + L10n.T("，但返还失败，请查看日志。", ", but refund failed. Check the log."));
+                owner.ShowMessage(reason + L10n.T("，但未能顺利放回背包。", ", though it couldn't be returned to your pack."));
             }
         }
 

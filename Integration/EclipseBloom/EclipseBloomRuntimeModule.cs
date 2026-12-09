@@ -156,8 +156,8 @@ namespace BossRush
             active = true;
             spawning = true;
             int token = ++generation;
-            owner.ShowMessage(L10n.T("蚀日花冠正在绽放。花瓣护着核心，先击碎花瓣再打日核。",
-                "The Eclipse Bloom awakens. Its petals shield the core: break them before striking the sun."));
+            owner.ShowMessage(L10n.T("天色骤暗，蚀日花冠正于雪原深处绽放——灼目花瓣将那轮黑日严严实实护在其中。",
+                "Darkness falls over the snowfield as the Eclipse Bloom opens--blazing petals shroud the darkened sun within."));
             Spawn(token, position, target).Forget();
         }
 

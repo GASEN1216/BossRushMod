@@ -1079,7 +1079,7 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                result.ErrorMessage = L10n.T("重铸过程出错: ", "Reforge failed: ") + e.Message;
+                result.ErrorMessage = L10n.T("炉火晃了一下，这锤没落成，货和钱都没动。", "The forge sputtered - nothing was changed or charged.");
                 ModBehaviour.DevLog("[ReforgeSystem] 错误: " + e.Message + "\n" + e.StackTrace);
             }
 

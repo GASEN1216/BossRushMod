@@ -443,8 +443,8 @@ namespace BossRush
             Point cabinet = points.Find(p => p.Id == ForemanCabinet);
             PinCabinet(cabinet);
             if (cabinet != null && cabinet.Box != null && !IsFlooded(cabinet)) cabinet.Box.gameObject.SetActive(true);
-            Say(L10n.T("箱盖里挂着轮班钥匙：已取下。本趟可开码头二号仓库的领班柜，按 M 看位置。",
-                "A shift key hangs under the lid. Taken: it opens the foreman's cabinet in dock warehouse 2 this raid. Press M to find it."), true);
+            Say(L10n.T("箱盖里挂着轮班钥匙：已取下。本趟可开码头二号仓库的领班柜，地图上已标出位置。",
+                "A shift key hangs under the lid. Taken: it opens the foreman's cabinet in dock warehouse 2 this raid. Marked on your map."), true);
         }
 
         private void PinCabinet(Point cabinet)
@@ -486,8 +486,8 @@ namespace BossRush
                     var second = offers[1].Route;
                     return L10n.T("任选一处：" + first.Zh + " / " + second.Zh, "Choose one: " + first.En + " / " + second.En);
                 }
-                if (offers.Count == 2) return L10n.T("可选：按 M 看两批货，先开哪箱就留哪批", "Optional: press M for two shipments; the first seal you open is yours");
-                return L10n.T("可选：按 M 找到剩下的那批货", "Optional: press M to find the remaining shipment");
+                if (offers.Count == 2) return L10n.T("可选：地图已标出两批货，先开哪箱就留哪批", "Optional: two shipments marked on your map; the first seal you open is yours");
+                return L10n.T("可选：在地图上找到剩下的那批货", "Optional: check your map for the remaining shipment");
             }
         }
 
@@ -1141,7 +1141,7 @@ namespace BossRush
             }
             text.Append(offers.Count == 2 ? L10n.T("。先开哪箱就留哪批，另一批装船。", ". Open either seal; the other shipment sails.")
                 : L10n.T("。只剩这一批。", ". One shipment remains."));
-            if (marked) text.Append(L10n.T(" 按 M 看金圈。", " Press M for the gold circles."));
+            if (marked) text.Append(L10n.T(" 地图上已用金圈标出。", " Marked with gold circles on your map."));
             Say(text.ToString(), false);
         }
 

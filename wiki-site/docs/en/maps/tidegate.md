@@ -102,10 +102,10 @@ First trip: travel light and learn the tide before hauling loot through deep wat
 </div>
 
 
-- **Old Zha's Letter** (500115): from Awen; reading it opens the raft route; rereadable.
-- **Valve Handwheel** (500111): dredger cabin locker, one per run; used up at the tide gauge valve.
-- **Tide Pocket Watch** (500112): manager's safe, one per run; give it to Old Zha or keep it.
-- **Dry Bag** (500113): Old Zha's thanks and shop; +6 kg swim load.
-- **Duck Flippers** (500114): sometimes in buried caches, also in Old Zha's shop; faster swimming.
-- **Dredger's Sounding Lead** (500116): from Leadline's body (a spare if you already carry one). In Tidegate it marks the nearest unsearched buried cache on M for 25 seconds. Reusable.
+- **Old Zha's Letter**: from Awen; reading it opens the raft route; rereadable.
+- **Valve Handwheel**: dredger cabin locker, one per run; used up at the tide gauge valve.
+- **Tide Pocket Watch**: manager's safe, one per run; give it to Old Zha or keep it.
+- **Dry Bag**: Old Zha's thanks and shop; +6 kg swim load.
+- **Duck Flippers**: sometimes in buried caches, also in Old Zha's shop; faster swimming.
+- **Dredger's Sounding Lead**: from Leadline's body (a spare if you already carry one). In Tidegate it marks the nearest unsearched buried cache on your map for 25 seconds. Reusable.
 - None of these six come from random loot pools.

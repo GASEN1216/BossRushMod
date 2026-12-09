@@ -100,7 +100,7 @@ namespace BossRush
         {
             Transform at = spot.Exhibit.Character.transform;
             if (!on) { NPCNameTagHelper.UnregisterOriginalHealthBarName(at); return; }
-            string name = !spot.Known ? "？？？" : L10n.IsChinese ? spot.Family.NameCN : spot.Family.NameEN;
+            string name = !spot.Known ? L10n.T("？？？", "???") : L10n.IsChinese ? spot.Family.NameCN : spot.Family.NameEN;
             NPCNameTagHelper.RegisterOriginalHealthBarName(at, name, 2.2f, BestiaryData.LogPrefix);
         }
 

@@ -397,8 +397,8 @@ namespace BossRush
                 }
 
                 DialogueBubblesManager.Show(
-                    L10n.T("阿稳感谢你的箱子！", "Awen says thanks for the loot!"),
-                    player.transform,
+                    L10n.T("全清完了，谢老板赏饭！", "All cleared. Pleasure doing business!"),
+                    transform,
                     SWEEP_COMPLETED_BUBBLE_Y_OFFSET,
                     false,
                     false,
