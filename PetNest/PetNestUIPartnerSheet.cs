@@ -347,8 +347,8 @@ namespace BossRush
             TextAt(_sheetRoot, "TidyCount", L10n.T("挑了 " + picked.Count + " 只", picked.Count + " picked"), 30f, SheetPad, 150f, SheetInner, 50f,
                 TextAlignmentOptions.Center, BossRushUIColors.TextPrimary, true);
             TextAt(_sheetRoot, "TidyNote", picked.Count > 0
-                    ? L10n.T("放生能收回 " + PetNestTuning.ReleaseSoulRefund * picked.Count + " 遗魂", "Releasing returns " + PetNestTuning.ReleaseSoulRefund * picked.Count + " souls")
-                    : L10n.T("点左边的头像，挑出要放生的", "Pick the ones to release on the left"),
+                    ? L10n.T("送走能收回 " + PetNestTuning.ReleaseSoulRefund * picked.Count + " 遗魂", "Sending them away returns " + PetNestTuning.ReleaseSoulRefund * picked.Count + " souls")
+                    : L10n.T("点左边的头像，挑出要送走的", "Pick the ones to send away on the left"),
                 18f, SheetPad, 206f, SheetInner, 34f, TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
 
             bool allCommon = common.Count > 0;
@@ -365,7 +365,7 @@ namespace BossRush
                     });
             }
             if (picked.Count == 0) return;
-            ButtonAt(_sheetRoot, "Release", L10n.T("放生 " + picked.Count + " 只", "Release " + picked.Count), 20f, SheetPad, SheetFooterTop,
+            ButtonAt(_sheetRoot, "Release", L10n.T("送走 " + picked.Count + " 只", "Send away " + picked.Count), 20f, SheetPad, SheetFooterTop,
                 SheetInner, SheetFooterHeight, BossRushUIColors.Danger, delegate { OpenRelease(picked); });
         }
 

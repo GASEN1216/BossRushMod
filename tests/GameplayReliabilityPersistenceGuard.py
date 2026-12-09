@@ -56,12 +56,20 @@ def main():
     if "SavesSystem.Save<string>(PetNestTuning.NestStorageKey" in persistence:
         errors.append("v1 键只读，不得恢复运行时分拆写")
 
-    for method in ("TryCommitHatch", "TryRemovePet", "TryReleasePet", "TryRenamePet",
+    # 送走（2026-12-09 前叫放生）：单只与批量都转给带 homeNpcId 的实现，候选包检查落在实现上
+    for method in ("TryCommitHatch", "TryRemovePet", "TryReleasePets(IList<string> petIds, string homeNpcId,", "TryRenamePet",
                    "TrySetDeployedPet", "ClearDeployedPet", "TrySpendSouls"):
         start = service.find("internal static bool " + method)
         body = service[start:start + 3300] if start >= 0 else ""
         if "BeginCandidate(out failureReasonId)" not in body or "CommitCandidate(out failureReasonId" not in body:
             errors.append(method + " 未完整经过候选包提交")
+    for method, forward in (("TryReleasePet(string petId,", "return TryReleasePets(new[] { petId }, out failureReasonId);"),
+                            ("TryReleasePets(IList<string> petIds, out", "return TryReleasePets(petIds, null, out failureReasonId);")):
+        start = service.find("internal static bool " + method)
+        end = service.find("internal static", start + 20) if start >= 0 else -1
+        body = service[start:end if end > 0 else start + 400] if start >= 0 else ""
+        if forward not in body:
+            errors.append(method.split("(")[0] + " 必须原样转给候选包实现：" + forward)
 
     for token in ("cashGranted", "grantedLootUnits", "rewardsGranted"):
         if token not in models or token not in expedition:

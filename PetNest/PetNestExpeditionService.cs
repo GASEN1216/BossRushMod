@@ -405,15 +405,17 @@ namespace BossRush
                 record.outcomeCash = RollCashReward((PetNestTripTier)record.riskTier);
                 record.outcomeLootTypeIds = new List<int>();
                 record.outcomeLootCounts = new List<int>();
-                RollLoot(record, pet);
+                int trinket = RollLoot(record, pet);
                 record.settled = true;
 
                 // —— 崽回巢 ——
                 if (pet != null)
                 {
                     pet.lockedByExpeditionId = null;
-                    pet.expeditionCount++;
-                    pet.careerCount++;
+                    // 自己出的门：生涯与外出各 +1，亲近只按 1 分算（PetNestMemories，2026-12-09）
+                    PetNestMemories.CountSoloTrip(pet);
+                    pet.lastHomeTicks = DateTime.UtcNow.Ticks;
+                    PetNestMemories.Note(pet, PetNestMemories.Trip, record.destinationId + (trinket > 0 ? "," + trinket : string.Empty));
                     pet.state = (int)PetNestPetState.InNest;
                     // 图鉴的"最高等级"以履历推进点为采样时机
                     PetNestMuseumStats.RecordLevel(pet);
@@ -748,12 +750,17 @@ namespace BossRush
         /// 池暂时取不到候选（ItemAssetsCollection 未就绪）时**只跳过、不记欠账**：
         /// 记录里没有这一格，翻牌与补发都不会被一件抽不出来的奖励卡住。
         /// </summary>
-        private static void RollLoot(PetNestExpeditionRecord record, PetNestPetRecord pet)
+        /// <summary>掷收获并写进记录；返回它叼回来的那件小东西（没有返回 0）。</summary>
+        private static int RollLoot(PetNestExpeditionRecord record, PetNestPetRecord pet)
         {
-            if (pet == null) return;
+            if (pet == null) return 0;
 
             PetNestTripTier tier = (PetNestTripTier)record.riskTier;
             PetNestService.AddSouls(pet.lineageKey, GetSoulReward(tier), false);
+
+            // 它去过的地方叼回来的小东西（2026-12-09）：原版不值钱的小物件，跟着欠账游标照常补发
+            int trinket = PickTrinket(record.destinationId);
+            if (trinket > 0) AddLoot(record, trinket, 1);
 
             if (tier == PetNestTripTier.Long
                 && UnityEngine.Random.value < PetNestTuning.OutingRelicEggChanceLong)
@@ -763,7 +770,7 @@ namespace BossRush
 
             int quality = GetLootQuality(tier);
             int count = GetLootCount(tier);
-            if (quality <= 0 || count <= 0) return;
+            if (quality <= 0 || count <= 0) return trinket;
 
             // 候选池按品质缓存，一次结算只查一次
             int[] candidates = BossRushQualityItemPool.GetCandidates(quality);
@@ -771,11 +778,28 @@ namespace BossRush
             {
                 ModBehaviour.DevLog("[PetNest] 远征战利品候选池为空（品质 "
                     + quality + "），本次只发现金与遗魂");
-                return;
+                return trinket;
             }
             for (int i = 0; i < count; i++)
             {
                 AddLoot(record, candidates[UnityEngine.Random.Range(0, candidates.Length)], 1);
+            }
+            return trinket;
+        }
+
+        /// <summary>
+        /// 目的地的小东西（编号与价值 2026-12-09 离线读 resources.assets 核过，单价 10–200）：
+        /// 风暴海域 贝壳 1646 / 电线 337，酸雨废墟 胶带 765 / 绳子 87，极寒荒原 雪球 1351 / 虚化的羽毛 368。
+        /// </summary>
+        internal static int PickTrinket(string destinationId)
+        {
+            bool first = UnityEngine.Random.value < 0.5f;
+            switch (destinationId)
+            {
+                case PetNestTuning.DestinationStormSea: return first ? 1646 : 337;
+                case PetNestTuning.DestinationAcidRuins: return first ? 765 : 87;
+                case PetNestTuning.DestinationFrozenWaste: return first ? 1351 : 368;
+                default: return 0;
             }
         }
 

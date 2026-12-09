@@ -282,6 +282,15 @@ namespace BossRush
         /// </summary>
         internal static bool TryReleasePets(IList<string> petIds, out string failureReasonId)
         {
+            return TryReleasePets(petIds, null, out failureReasonId);
+        }
+
+        /// <summary>
+        /// 送走（2026-12-09 生态优化，原「放生」）：homeNpcId 非空时，同一个候选包里在图鉴记下它去了谁家
+        /// （PetNestAdoption 挑人；NPC 问候时偶尔说一句它的近况）。为空就是放回外面，不记。遗魂照退。
+        /// </summary>
+        internal static bool TryReleasePets(IList<string> petIds, string homeNpcId, out string failureReasonId)
+        {
             failureReasonId = null;
             List<string> targets = new List<string>();
             if (petIds != null)
@@ -341,6 +350,7 @@ namespace BossRush
                     string lineageKey = pet.lineageKey;
 
                     PetNestExpeditionService.FreezeAppearanceBeforeRemoval(pet);
+                    if (!string.IsNullOrEmpty(homeNpcId)) RecordAdoption(pet, homeNpcId);
                     nest.pets.Remove(pet);
                     if (string.Equals(nest.deployedPetId, petId, StringComparison.Ordinal))
                     {
@@ -431,6 +441,27 @@ namespace BossRush
         }
 
         /// <summary>崽的显示名：玩家起的名字优先，否则回落血脉名。</summary>
+        /// <summary>候选包里记一笔「送去了谁家」；满了丢最早的。调用方已开事务。</summary>
+        private static void RecordAdoption(PetNestPetRecord pet, string homeNpcId)
+        {
+            // 事务内 Museum 指向候选副本（PetNestPersistence.GetActiveBundle）
+            PetNestMuseumData museum = PetNestPersistenceAccess.Museum;
+            if (museum == null) return;
+            museum.Normalize();
+            museum.adoptions.Add(new PetNestAdoptionEntry
+            {
+                displayName = GetPetDisplayName(pet),
+                lineageKey = pet.lineageKey,
+                personalityId = pet.personalityId,
+                npcId = homeNpcId,
+                ticks = DateTime.UtcNow.Ticks,
+                shiny = pet.shiny,
+                chromaA = pet.chromaA,
+                chromaB = pet.chromaB,
+            });
+            while (museum.adoptions.Count > PetNestAdoptionEntry.MaxKept) museum.adoptions.RemoveAt(0);
+        }
+
         internal static string GetPetDisplayName(PetNestPetRecord pet)
         {
             if (pet == null) return string.Empty;

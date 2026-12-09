@@ -1472,6 +1472,10 @@ echo(PetNest\PetNestCompanionRuntime.cs
 echo(PetNest\PetNestBackpack.cs
 echo(PetNest\PetNestBody.cs
 echo(PetNest\PetNestBond.cs
+echo(PetNest\PetNestMemories.cs
+echo(PetNest\PetNestQuirks.cs
+echo(PetNest\PetNestSniff.cs
+echo(PetNest\PetNestAdoption.cs
 echo(PetNest\PetNestBeasts.cs
 echo(PetNest\PetNestEmote.cs
 echo(PetNest\PetNestLife.cs

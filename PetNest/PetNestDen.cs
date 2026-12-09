@@ -4,7 +4,7 @@
 // owner 2026-12-03：「没带出门的崽，要不要也让它们在窝边走动、睡觉？」——「要」。
 // 同日又要：「出来的不是随机而是好感度高的几只」，并按玩家在基地做的事有各种反应，粘人的一直跟着亲亲。
 //   - 挂在巢建筑的交互点上，跟建筑同寿命：拆了巢、离开基地，它们一起收走；
-//   - 按跟你有多亲排，最亲的 MaxDenCubs 只出来，一只一只来；
+//   - 最亲的 3 只先出来，第 4 个位置轮换（刚回来的、新孵的、收藏的、每天轮一只），一只一只来；
 //   - 带出门的仍然只有出战席位上那一只（2026-09-20 契约）。家里粘人的跟着走，同时最多 MaxClinging 只，出不了基地；
 //   - 派出门、设为「跟我走」、放生的，半秒内收走；
 //   - 只做表现：不借席、不挂背包、不真打。一只怎么过日子在 PetNestDenCub.cs，一起演的在 PetNestDenScenes.cs。
@@ -27,6 +27,8 @@ namespace BossRush
         private const float HomeRange = 45f;
         private const float HearRange = 18f;
         private const int MaxClinging = 2;
+        /// <summary>窝边按亲近排的位置；MaxDenCubs 里剩下的是轮换位（2026-12-09）。</summary>
+        private const int FondSlots = 3;
         private const float ClingTurnSeconds = 100f;
         /// <summary>巢本身占的半径，走路绕开它。</summary>
         private const float NestRadius = 1.35f;
@@ -36,6 +38,8 @@ namespace BossRush
         private readonly List<PetNestDenCub> _cubs = new List<PetNestDenCub>();
         /// <summary>这次回家叫不出来的（血脉缺资源等），不反复试。</summary>
         private readonly HashSet<string> _skipped = new HashSet<string>(StringComparer.Ordinal);
+        private readonly PetNestPetRecord[] _fond = new PetNestPetRecord[FondSlots];
+        private readonly float[] _fondScore = new float[FondSlots];
         private float _nextTick;
         private float _nextReconcile;
         private float _nextSpawn;
@@ -147,22 +151,70 @@ namespace BossRush
             if (next != null) SpawnAsync(owner, next).Forget();
         }
 
-        /// <summary>还没出来的里面最亲你的那只；一样亲的，收藏的先、等级高的先。</summary>
+        /// <summary>
+        /// 下一只出来的：先让最亲的 FondSlots 只出来；它们都在了，剩下的一个位置轮换（2026-12-09 生态优化）——
+        /// 不然新孵的、认生的永远进不了家，摸不到也就永远认生。轮换位的先后：一天内刚自己出门回来的、孵出三天内的、
+        /// 收藏的，再按「日期 + id」轮着来，每天换一只。
+        /// </summary>
         private PetNestPetRecord PickNext()
         {
-            PetNestPetRecord best = null;
-            float bestScore = -1f;
             List<PetNestPetRecord> pets = PetNestService.Pets;
+            PetNestPetRecord[] fond = _fond;
+            float[] fondScore = _fondScore;
+            for (int slot = 0; slot < FondSlots; slot++)
+            {
+                fond[slot] = null;
+                fondScore[slot] = -1f;
+            }
             for (int i = 0; i < pets.Count; i++)
             {
                 PetNestPetRecord pet = pets[i];
-                if (!StaysHome(pet) || _skipped.Contains(pet.id) || IndexOf(pet.id) >= 0) continue;
+                if (!StaysHome(pet) || _skipped.Contains(pet.id)) continue;
                 float score = PetNestBond.Points(pet) + (pet.favorite ? 0.5f : 0f) + pet.level * 0.01f;
+                for (int slot = 0; slot < FondSlots; slot++)
+                {
+                    if (score <= fondScore[slot]) continue;
+                    for (int move = FondSlots - 1; move > slot; move--)
+                    {
+                        fond[move] = fond[move - 1];
+                        fondScore[move] = fondScore[move - 1];
+                    }
+                    fond[slot] = pet;
+                    fondScore[slot] = score;
+                    break;
+                }
+            }
+            for (int slot = 0; slot < FondSlots; slot++)
+                if (fond[slot] != null && IndexOf(fond[slot].id) < 0) return fond[slot];
+
+            PetNestPetRecord best = null;
+            float bestScore = -1f;
+            long now = DateTime.UtcNow.Ticks;
+            int day = DateTime.Now.DayOfYear + DateTime.Now.Year * 400;
+            for (int i = 0; i < pets.Count; i++)
+            {
+                PetNestPetRecord pet = pets[i];
+                if (!StaysHome(pet) || _skipped.Contains(pet.id) || IndexOf(pet.id) >= 0
+                    || Array.IndexOf(fond, pet) >= 0) continue;
+                float score = RotationScore(pet, now, day);
                 if (score <= bestScore) continue;
                 best = pet;
                 bestScore = score;
             }
             return best;
+        }
+
+        /// <summary>轮换位的先后：刚回来 +4、孵出三天内 +3、收藏 +0.6，再加 0–0.5 的每日轮转。</summary>
+        internal static float RotationScore(PetNestPetRecord pet, long nowTicks, int day)
+        {
+            float score = 0f;
+            if (pet.lastHomeTicks > 0 && nowTicks - pet.lastHomeTicks >= 0 && nowTicks - pet.lastHomeTicks < TimeSpan.TicksPerDay) score += 4f;
+            if (pet.birthTicks > 0 && nowTicks - pet.birthTicks >= 0 && nowTicks - pet.birthTicks < TimeSpan.TicksPerDay * 3) score += 3f;
+            if (pet.favorite) score += 0.6f;
+            int hash = day * 31;
+            string id = pet.id ?? string.Empty;
+            for (int i = 0; i < id.Length; i++) hash = unchecked(hash * 31 + id[i]);
+            return score + ((hash & 0x7fffffff) % 1000) / 2000f;
         }
 
         private int IndexOf(string petId)

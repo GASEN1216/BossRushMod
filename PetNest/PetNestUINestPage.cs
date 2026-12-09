@@ -254,7 +254,7 @@ namespace BossRush
             if (pet == null) return null;
             if (pet.state == (int)PetNestPetState.OnExpedition) return L10n.T("它还在外面", "It's still out");
             if (PetNestService.HasBackpackItems(pet)) return L10n.T("它背着东西，先取出来", "Empty its backpack first");
-            return pet.favorite ? L10n.T("这只点了星星，不能放生", "It's starred, so it stays") : null;
+            return pet.favorite ? L10n.T("这只点了星星，不能送走", "It's starred, so it stays") : null;
         }
 
         /// <summary>

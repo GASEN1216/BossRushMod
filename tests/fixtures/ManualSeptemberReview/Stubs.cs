@@ -197,7 +197,7 @@ namespace BossRush
     static class MapPointSceneResolver { public static string Active="sub"; public static string Resolve() { return Active; } }
     enum PetNestPetState { InNest,Deployed,Downed,OnExpedition }
     class PetNestTalentEntry { public string statKey; public bool percentage; public float value; }
-    class PetNestPetRecord { public string id,lineageKey; public int state,level,exp,careerCount; public List<PetNestTalentEntry> talents; }
+    class PetNestPetRecord { public string id,lineageKey,memories; public int state,level,exp,careerCount,expeditionCount,soloTrips,bond; public List<PetNestTalentEntry> talents; }
     static class PetNestService
     {
         public static PetNestPetRecord DeployedPet;
@@ -233,7 +233,7 @@ namespace BossRush
         { reason=null;h.Agent=new PetNestCompanionAgent { Master=p };h.AllowCombat=allowCombat;h.Activated=true;Activated++;return true; }
         public static void CleanupOnce(PetNestCompanionHandle h) { if(h==null)return;h.Cleanups++;h.Activated=false;if(h.Character!=null)h.Character.Destroyed=true;h.Character=null; }
     }
-    static class PetNestTuning { public const int MaxBaseIdleCompanions=3,CompanionPetCapacityBonus=1,PetLevelsPerCapacityBonus=3,PetMaxLevel=10,PetExpPerLevel=100,PetExpHomecoming=20; public const float BaseIdleSpawnIntervalSeconds=.1f; }
+    static class PetNestTuning { public const int MaxBaseIdleCompanions=3,CompanionPetCapacityBonus=1,PetLevelsPerCapacityBonus=3,PetMaxLevel=10,PetExpPerLevel=100,PetExpHomecoming=20,AdultExpPerBond=10; public const float BaseIdleSpawnIntervalSeconds=.1f; }
     static class PetNestModeGate { public const string ReasonQueryFailed="query"; public static bool Allowed=true; public static bool IsCompanionAllowed(ModBehaviour o,out string reason) { reason=null;return Allowed; } }
     static class PetNestLocalization { public static string DescribeFailure(string s) { return s; } }
     static class PetNestDownedHandler

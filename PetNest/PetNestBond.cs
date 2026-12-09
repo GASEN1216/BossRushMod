@@ -2,9 +2,10 @@
 // PetNestBond.cs - 崽跟你有多亲，以及它记得的事
 // ============================================================================
 // 亲近不给数值，只改它怎么待你：认生的躲着看你，熟了会应声，亲近了贴着你睡、给你叼东西，离不开的见你就扑过来。
-//   - 分数 = 存档里的 bond + 一起出过的门（careerCount，封顶 40 趟），所以老档里带久了的崽一上来就亲；
-//   - 记得的事最多 6 条：第一次一起放倒的 Boss、第一次趴下、第一次送你的东西。点它的立绘时随口说一件；
+//   - 分数与「记得的事」的规则都在 PetNestMemories（纯逻辑，夹具直接编）：一起出门 3 分、自己出门 1 分，各封顶 40 趟；
+//     记得的事按类配额（Boss 2 条、地方 3 条、自己出门 1 条，其余一次性的各一条）。点它的立绘时随口说一件；
 //   - 每天（游戏日）回到家最多送一次小东西，第一次一定是它自己的碎蛋壳。都是原版不值钱的小物件，不影响经济；
+//     2026-12-09 起一半按性子、一半按元素（PetNestQuirks），单价都在 10–515；
 //   - 写档走遗种巢既有事务，战斗里只入队。SCHEMA+：旧档缺字段即 0 / 空。
 // ============================================================================
 
@@ -17,18 +18,17 @@ namespace BossRush
 {
     internal static class PetNestBond
     {
-        internal const int StageShy = 0;
-        internal const int StageFamiliar = 1;
-        internal const int StageClose = 2;
-        internal const int StageInseparable = 3;
+        internal const int StageShy = PetNestMemories.StageShy;
+        internal const int StageFamiliar = PetNestMemories.StageFamiliar;
+        internal const int StageClose = PetNestMemories.StageClose;
+        internal const int StageInseparable = PetNestMemories.StageInseparable;
 
-        internal const string MemoryBoss = "boss";
-        internal const string MemoryDowned = "downed";
-        internal const string MemoryGift = "gift";
-
-        private const int MaxMemories = 6;
-        private const int PointsPerTrip = 3;
-        private const int CountedTrips = 40;
+        internal const string MemoryBoss = PetNestMemories.Boss;
+        internal const string MemoryDowned = PetNestMemories.Downed;
+        internal const string MemoryGift = PetNestMemories.Gift;
+        internal const string MemoryPlace = PetNestMemories.Place;
+        internal const string MemorySleep = PetNestMemories.Sleep;
+        internal const string MemoryRescue = PetNestMemories.Rescue;
 
         /// <summary>官方物品编号（游戏内物品表核对过）：碎蛋壳。</summary>
         private const int EggshellTypeId = 1083;
@@ -37,13 +37,12 @@ namespace BossRush
 
         internal static int Points(PetNestPetRecord pet)
         {
-            return pet == null ? 0 : pet.bond + Mathf.Clamp(pet.careerCount, 0, CountedTrips) * PointsPerTrip;
+            return PetNestMemories.Points(pet);
         }
 
         internal static int Stage(PetNestPetRecord pet)
         {
-            int points = Points(pet);
-            return points >= 120 ? StageInseparable : points >= 45 ? StageClose : points >= 12 ? StageFamiliar : StageShy;
+            return PetNestMemories.Stage(pet);
         }
 
         internal static string Describe(PetNestPetRecord pet)
@@ -68,10 +67,22 @@ namespace BossRush
         /// <summary>已经开着事务时直接加。</summary>
         internal static void Add(PetNestPetRecord pet, int points)
         {
-            pet.bond = Mathf.Clamp(pet.bond + points, 0, 9999);
+            PetNestMemories.AddBond(pet, points);
         }
 
-        /// <summary>更亲一点；顺便记下一件事（同一类只记第一次，Boss 按名字算）。</summary>
+        /// <summary>这件事它记过没有：一次性的事先问一句，省掉一次事务。</summary>
+        internal static bool Knows(string petId, string memory)
+        {
+            return PetNestMemories.Knows(PetNestService.TryGetPet(petId), memory);
+        }
+
+        /// <summary>这一类里记过这个对象没有（地方按场景算）。</summary>
+        internal static bool Knows(string petId, string memory, string subject)
+        {
+            return PetNestMemories.Knows(PetNestService.TryGetPet(petId), memory, subject);
+        }
+
+        /// <summary>更亲一点；顺便记下一件事（一次性的只记第一次，Boss 与地方按对象算、满了换最新的）。</summary>
         internal static bool Grow(string petId, int points, string memory = null, string subject = null)
         {
             string error;
@@ -85,7 +96,7 @@ namespace BossRush
                     return false;
                 }
                 Add(pet, points);
-                if (memory != null) Remember(pet, memory, subject);
+                if (memory != null) PetNestMemories.Note(pet, memory, subject);
                 return PetNestService.StageCommit();
             }
             catch (Exception e)
@@ -99,23 +110,6 @@ namespace BossRush
         #endregion
 
         #region 记得的事
-
-        // 存成一行：类别|对象|UTC ticks，多条用分号隔开。对象只会是血脉 key 或物品编号，不含这两个符号。
-        private static void Remember(PetNestPetRecord pet, string memory, string subject)
-        {
-            string head = memory + "|" + (memory == MemoryBoss ? subject + "|" : string.Empty);
-            string line = memory + "|" + subject + "|" + DateTime.UtcNow.Ticks;
-            if (string.IsNullOrEmpty(pet.memories))
-            {
-                pet.memories = line;
-                return;
-            }
-            string[] kept = pet.memories.Split(';');
-            if (kept.Length >= MaxMemories) return;
-            for (int i = 0; i < kept.Length; i++)
-                if (kept[i].StartsWith(head, StringComparison.Ordinal)) return;
-            pet.memories += ";" + line;
-        }
 
         /// <summary>它记得的一件事，按 turn 轮着说；总有一句（出壳那天）。</summary>
         internal static string Recall(PetNestPetRecord pet, int turn)
@@ -133,8 +127,11 @@ namespace BossRush
                     if (line != null) lines.Add(line);
                 }
             }
-            if (pet.careerCount > 0)
-                lines.Add(L10n.T("你们一起出过 " + pet.careerCount + " 趟门", "You've been out together " + pet.careerCount + " times"));
+            int together = PetNestMemories.TogetherTrips(pet);
+            if (together > 0)
+                lines.Add(L10n.T("你们一起出过 " + together + " 趟门", "You've been out together " + together + " times"));
+            if (pet.expeditionCount > 0)
+                lines.Add(L10n.T("它自己出过 " + pet.expeditionCount + " 趟门", "It's been out on its own " + pet.expeditionCount + " times"));
             return lines.Count == 0 ? string.Empty : lines[Mathf.Abs(turn) % lines.Count];
         }
 
@@ -150,11 +147,43 @@ namespace BossRush
                 if (!PetNestLineageCatalog.TryGet(part[1], out boss) || boss == null) return null;
                 return date + L10n.T("，你们一起放倒了" + boss.DisplayName, ": you took down " + boss.DisplayName + " together");
             }
-            if (part[0] == MemoryDowned)
-                return date + L10n.T("，它第一次趴下，你等到它站起来", ": it went down, and you waited for it");
-            if (part[0] == MemoryGift)
-                return date + L10n.T("，它把自己的蛋壳送给了你", ": it gave you its own eggshell");
-            return null;
+            switch (part[0])
+            {
+                case PetNestMemories.Downed:
+                    return date + L10n.T("，它第一次趴下，你等到它站起来", ": it went down, and you waited for it");
+                case PetNestMemories.Gift:
+                    return date + L10n.T("，它把自己的蛋壳送给了你", ": it gave you its own eggshell");
+                case PetNestMemories.Place:
+                {
+                    string map = PetNestLookups.PlaceName(part[1]);
+                    return string.IsNullOrEmpty(map) ? null : date + L10n.T("，你第一次带它去了" + map, ": you took it to " + map + " for the first time");
+                }
+                case PetNestMemories.Trip:
+                    return DescribeTrip(date, part[1]);
+                case PetNestMemories.Sleep:
+                    return date + L10n.T("，它第一次在外面挨着你睡着了", ": it fell asleep next to you out there");
+                case PetNestMemories.Rescue:
+                    return date + L10n.T("，你快撑不住的时候，它替你放倒了一个", ": when you were about to drop, it took one down for you");
+                case PetNestMemories.Grown:
+                    return date + L10n.T("，它长成了", ": it grew up");
+                case PetNestMemories.Bonded:
+                    return date + L10n.T("，它开始离不开你了", ": it started following you everywhere");
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>「它自己去了风暴海域，叼回来一个贝壳」；对象是「目的地,物品编号」。</summary>
+        private static string DescribeTrip(string date, string subject)
+        {
+            string[] trip = subject.Split(',');
+            string where = trip.Length > 0 ? PetNestLookups.DestinationName(trip[0]) : null;
+            if (string.IsNullOrEmpty(where)) return null;
+            int typeId;
+            string what = trip.Length > 1 && int.TryParse(trip[1], out typeId) ? PetNestLookups.ItemName(typeId) : null;
+            return string.IsNullOrEmpty(what)
+                ? date + L10n.T("，它自己去了" + where, ": it went to " + where + " on its own")
+                : date + L10n.T("，它自己去了" + where + "，叼回来一个" + what, ": it went to " + where + " on its own and brought back " + what);
         }
 
         private static string Date(long utcTicks)
@@ -180,7 +209,7 @@ namespace BossRush
             bool first = live.lastGiftDay == 0L;
             // 12-16 起的生日活动周：今年这个存档第一次送礼换成一整块生日蛋糕（每存档每年一次，BirthdayCalendar）。
             bool birthdayCake = !first && BirthdayCalendar.PetCakeDue;
-            int typeId = first ? EggshellTypeId : birthdayCake ? BossRushItemIds.BirthdayCake : PickGift(live.personalityId);
+            int typeId = first ? EggshellTypeId : birthdayCake ? BossRushItemIds.BirthdayCake : PickGift(live.personalityId, PetNestQuirks.Of(live.lineageKey));
             Item gift = null;
             string error;
             if (!PetNestPersistenceAccess.BeginTransaction(out error)) return false;
@@ -195,7 +224,7 @@ namespace BossRush
                     return false;
                 }
                 pet.lastGiftDay = today;
-                if (first) Remember(pet, MemoryGift, typeId.ToString());
+                if (first) PetNestMemories.Note(pet, MemoryGift, typeId.ToString());
                 accepted = PetNestService.StageCommit();
                 if (!accepted) return false;
                 gift.Drop(at, true, Vector3.up, 20f);
@@ -215,9 +244,28 @@ namespace BossRush
             }
         }
 
-        // 原版小物件，单价 10–515：什么性子捡什么东西。
-        private static int PickGift(string personalityId)
+        // 原版小物件，单价 10–515：一半看性子，一半看它是什么系的（编号与价值 2026-12-09 离线读 resources.assets 核过）。
+        private static int PickGift(string personalityId, PetNestQuirk quirk)
         {
+            if (quirk != PetNestQuirk.Plain && UnityEngine.Random.value < 0.5f)
+            {
+                bool first = UnityEngine.Random.value < 0.5f;
+                switch (quirk)
+                {
+                    // 冰：雪球 10、虚化的羽毛 200
+                    case PetNestQuirk.Frost: return first ? 1351 : 368;
+                    // 火：木棍 10、报纸 347
+                    case PetNestQuirk.Ember: return first ? 365 : 116;
+                    // 电：电线 150、R6 电池 194
+                    case PetNestQuirk.Spark: return first ? 337 : 8;
+                    // 毒：蚯蚓 212、胶带 84
+                    case PetNestQuirk.Toxic: return first ? 1134 : 765;
+                    // 幽灵：虚化的羽毛 200、杯子 177
+                    case PetNestQuirk.Ghost: return first ? 368 : 131;
+                    // 空间：小石头 10、虚化的羽毛 200
+                    case PetNestQuirk.Space: return first ? 932 : 368;
+                }
+            }
             switch (personalityId)
             {
                 // 莽撞：小石头、木棍、蚯蚓

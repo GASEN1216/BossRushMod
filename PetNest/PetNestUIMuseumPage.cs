@@ -64,11 +64,15 @@ namespace BossRush
                 page.Cards.Add(BuildLineageCard(beast, stats, openLineage));
             }
 
-            page.Body = L10n.T("孵过 ", "Hatched ") + unlocked + " / " + lineages.Count
+            // 扩建按「孵过的血脉」算，Boss 与百兽都算：抬头分开写，免得以为只算 Boss（2026-12-09）
+            page.Body = L10n.T("Boss 孵过 ", "Bosses hatched ") + unlocked + " / " + lineages.Count
                 + L10n.T(" · 遇到过 ", " · Met ") + seen
                 + (beasts > 0 ? L10n.T(" · 百兽 ", " · Beasts ") + beasts : string.Empty);
             string milestone = DescribeCapacityMilestone();
             if (milestone != null) page.Body += " · " + milestone;
+
+            string homes = PetNestAdoption.DescribeHomes();
+            if (homes != null) page.Body += "\n" + homes;
 
             AppendTamingAchievements(page);
             int lost = PetNestLostCubs.Count;

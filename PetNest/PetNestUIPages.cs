@@ -304,13 +304,13 @@ namespace BossRush
             return count;
         }
 
-        /// <summary>巢满时的下一步：放生腾位，或解锁更多血脉扩建。</summary>
+        /// <summary>巢满时的下一步：送走几只腾位，或解锁更多血脉扩建。</summary>
         private static string DescribeNestFullHint()
         {
             return L10n.T("巢满了（" + PetNestService.PetCount + " / " + PetNestService.Capacity
-                    + "）。放生几只，或者多孵几种血脉，窝会变大。",
+                    + "）。送走几只，或者多孵几种血脉（Boss 与百兽都算），窝会变大。",
                 "The nest is full (" + PetNestService.PetCount + " / " + PetNestService.Capacity
-                    + "). Release a few, or hatch more bloodlines to grow it.");
+                    + "). Send a few away, or hatch more bloodlines (bosses and beasts both count) to grow it.");
         }
 
         /// <summary>保底：还差几枚必出（owner 2026-09-22 要保底，开蛋前就看得见）。</summary>

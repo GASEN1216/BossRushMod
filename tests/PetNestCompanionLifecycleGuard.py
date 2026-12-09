@@ -229,6 +229,27 @@ def check_life(errors):
             errors.append("[日常] PetNestLife 只做表现，不得改战斗: " + forbidden)
     if "PetNestLife.Attach(handle.Character, pet, agent, pack, allowCombat);" not in strip_cs_comments(spawner):
         errors.append("[日常] 基地与局内出场都要挂上 PetNestLife")
+    check_sniff(errors, code)
+
+
+def check_sniff(errors, life_code):
+    """2026-12-09 闻箱子：你开过的箱子靠官方 OnStartLoot 记，跟「嘎」同一个订阅开关；
+    不得读 InteractableLootbox.Looted / Inventory——那两个 getter 会顺手建库存、触发 LootBoxLoader.Setup，等于替玩家把箱子生成了。"""
+    sniff = read_petnest("PetNestSniff.cs")
+    if sniff is None:
+        errors.append("[闻箱子] 缺少 PetNest/PetNestSniff.cs")
+        return
+    code = strip_cs_comments(sniff)
+    for forbidden in (".Looted", ".Inventory", "LootBoxLoader", ".Interact(", "StartLoot("):
+        if forbidden in code:
+            errors.append("[闻箱子] 只能看位置，不得碰箱子的库存或交互: " + forbidden)
+    if "OverlapSphereNonAlloc(" not in code or "new Collider[" not in code:
+        errors.append("[闻箱子] 找箱子必须用固定数组的 OverlapSphereNonAlloc")
+    if life_code.count("InteractableLootbox.OnStartLoot += HandleLoot;") != 1 or life_code.count("InteractableLootbox.OnStartLoot -= HandleLoot;") != 1:
+        errors.append("[闻箱子] 开箱事件必须与声音事件同开同关（各一处）")
+    stop = method_body(life_code, "private static void StopListening()") or ""
+    if "InteractableLootbox.OnStartLoot -= HandleLoot;" not in stop or "PetNestSniff.ResetStaticCaches();" not in stop:
+        errors.append("[闻箱子] 最后一只崽离场时必须退订开箱事件并忘掉这张图的箱子")
 
 
 def check_den(errors):
@@ -250,7 +271,9 @@ def check_den(errors):
     open_scenes = method_body(scenes, "internal void Open()") or ""
     close_scenes = method_body(scenes, "internal void Close()") or ""
     required = [
-        (pick, "PetNestBond.Points(pet)", "出来的必须是跟你最亲的，不是随机的"),
+        (pick, "PetNestBond.Points(pet)", "前几个位置必须是跟你最亲的，不是随机的"),
+        # 2026-12-09：剩下一个位置轮换，新孵的、认生的也能进家被摸到
+        (pick, "RotationScore(pet, now, day)", "最后一个位置要轮换（刚回来的、新孵的、收藏的、每天轮一只）"),
         (cling, "if (clinging < MaxClinging) return true;", "同时粘着你的崽必须有上限"),
         (cub, "_den.TakeCling(now))", "粘人的必须先拿到名额才能跟着你"),
         (trail, "_movement.EnablePlayerFollow(player.transform);", "跟着你走只能经过 Trail"),

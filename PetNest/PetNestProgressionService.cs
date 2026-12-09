@@ -40,7 +40,8 @@ namespace BossRush
 
         /// <summary>
         /// 加经验并处理升级。**不落档**：调用方负责提交。
-        /// 已满级时直接返回，成年体不再成长。
+        /// 已满级时不再长属性：每 AdultExpPerBond 点经验换 1 点亲近（只改它怎么待你），余数留在 exp 里下次凑
+        /// （成年后界面一律显示「长成了」，不读 exp）。2026-12-09 生态优化。
         /// </summary>
         internal static void AddExp(PetNestPetRecord pet, int amount)
         {
@@ -49,7 +50,9 @@ namespace BossRush
             {
                 if (pet.level >= PetNestTuning.PetMaxLevel)
                 {
-                    pet.exp = 0;
+                    long total = (long)Math.Max(0, pet.exp) + amount;
+                    PetNestMemories.AddBond(pet, (int)Math.Min(int.MaxValue, total / PetNestTuning.AdultExpPerBond));
+                    pet.exp = (int)(total % PetNestTuning.AdultExpPerBond);
                     return;
                 }
 
@@ -67,6 +70,8 @@ namespace BossRush
                 {
                     pet.level = PetNestTuning.PetMaxLevel;
                     pet.exp = 0;
+                    // 长成那天记一笔（一次性，重复调用不重记）
+                    if (leveled) PetNestMemories.Note(pet, PetNestMemories.Grown, null);
                 }
                 if (pet.exp < 0) pet.exp = 0;
 

@@ -128,16 +128,44 @@ class Program
             PetNestService.Pet.careerCount=1000;Check(PetNestBond.Points(PetNestService.Pet)==132&&PetNestBond.Stage(PetNestService.Pet)==3,"old companions start close; trips stop counting at 40");
             Check(!PetNestBond.Grow("gone",1)&&!PetNestPersistenceAccess.IsTransactionActive,"a missing cub releases the transaction");
         });
-        Case("it remembers firsts, never duplicates, and keeps six",()=>{
+        Case("it remembers firsts, never duplicates, and keeps each kind in its own quota",()=>{
             PetNestBond.Grow("pet",0,PetNestBond.MemoryBoss,"boss");PetNestBond.Grow("pet",0,PetNestBond.MemoryBoss,"boss");PetNestBond.Grow("pet",0,PetNestBond.MemoryDowned);PetNestBond.Grow("pet",0,PetNestBond.MemoryDowned);
             Check(PetNestService.Pet.memories.Split(';').Length==2,"each first is written once");
             PetNestService.Pet.memories=null;PetNestBond.Grow("pet",0,PetNestBond.MemoryBoss,"boss_Ice");PetNestBond.Grow("pet",0,PetNestBond.MemoryBoss,"boss");
             Check(PetNestService.Pet.memories.Split(';').Length==2,"a boss whose name starts another boss's name is still remembered");
             PetNestService.Pet.memories=null;PetNestBond.Grow("pet",0,PetNestBond.MemoryBoss,"boss");PetNestBond.Grow("pet",0,PetNestBond.MemoryDowned);
             for(int i=0;i<9;i++)PetNestBond.Grow("pet",0,PetNestBond.MemoryBoss,"boss"+i);
-            Check(PetNestService.Pet.memories.Split(';').Length==6,"memory is capped");
+            var kept=PetNestService.Pet.memories.Split(';');
+            Check(kept.Length==3&&kept[0].StartsWith("boss|boss|")&&kept[2].StartsWith("boss|boss8|"),"bosses keep the first and roll the latest");
             Check(PetNestBond.Recall(PetNestService.Pet,0).Contains("BOSS")&&PetNestBond.Recall(PetNestService.Pet,1).Contains("趴下")&&PetNestBond.Recall(PetNestService.Pet,2)==PetNestBond.Recall(PetNestService.Pet,0),"recall cycles through readable memories and skips unknown ones");
+            // 旧规则的坑：一局连打几只 Boss 先写满，第一次趴下就永远记不进去
+            PetNestService.Pet.memories=null;for(int i=0;i<9;i++)PetNestBond.Grow("pet",0,PetNestBond.MemoryBoss,"boss"+i);
+            Check(PetNestBond.Grow("pet",0,PetNestBond.MemoryDowned)&&PetNestBond.Knows("pet",PetNestBond.MemoryDowned),"a run of bosses no longer crowds out the first time it went down");
+            PetNestService.Pet.memories=null;foreach(var map in new[]{"a","b","c","d"})PetNestBond.Grow("pet",0,PetNestBond.MemoryPlace,map);
+            kept=PetNestService.Pet.memories.Split(';');
+            Check(kept.Length==3&&kept[0].StartsWith("place|a|")&&kept[1].StartsWith("place|b|")&&kept[2].StartsWith("place|d|"),"places keep the first two and roll the third");
+            Check(PetNestBond.Knows("pet",PetNestBond.MemoryPlace,"a")&&!PetNestBond.Knows("pet",PetNestBond.MemoryPlace,"c"),"it can tell which places it remembers");
+            PetNestService.Pet.memories=null;PetNestBond.Grow("pet",0,PetNestBond.MemoryPlace,"map");
+            Check(PetNestBond.Recall(PetNestService.Pet,0).Contains("MAP"),"a remembered place is named");
+            var pet=PetNestService.Pet;pet.memories=null;
+            Check(!PetNestMemories.Note(pet,PetNestMemories.Place,"a|b")&&!PetNestMemories.Note(pet,PetNestMemories.Place,"a;b")&&pet.memories==null,"a subject with separators is refused");
+            PetNestMemories.Note(pet,PetNestMemories.Trip,"sea,1646");PetNestMemories.Note(pet,PetNestMemories.Trip,"sea,1646");
+            Check(pet.memories.Split(';').Length==1&&PetNestBond.Recall(pet,0).Contains("SEA")&&PetNestBond.Recall(pet,0).Contains("SHELL"),"only the latest solo outing is kept, with what it brought back");
+            PetNestMemories.Note(pet,PetNestMemories.Trip,"nowhere");
+            Check(PetNestBond.Recall(pet,0)=="","an outing to an unknown place is not told");
             PetNestService.Pet.memories="broken|;boss|boss|notticks";Check(PetNestBond.Recall(PetNestService.Pet,0)=="","damaged memories read as none");
+        });
+        Case("going out alone counts less than going out together",()=>{
+            var pet=PetNestService.Pet;pet.careerCount=10;
+            Check(PetNestBond.Points(pet)==30,"old trips all count as together");
+            for(int i=0;i<10;i++)PetNestMemories.CountSoloTrip(pet);
+            Check(pet.careerCount==20&&pet.expeditionCount==10&&pet.soloTrips==10&&PetNestBond.Points(pet)==40,"a solo trip is worth one point");
+            Check(PetNestMemories.TogetherTrips(pet)==10&&PetNestBond.Recall(pet,0).Contains("一起出过 10")&&PetNestBond.Recall(pet,1).Contains("自己出过 10"),"recall tells the two apart");
+            pet.soloTrips=1000;pet.careerCount=1000;pet.bond=0;Check(PetNestBond.Points(pet)==40,"solo trips stop counting at 40");
+            pet.soloTrips=0;pet.careerCount=0;pet.bond=110;pet.memories=null;PetNestMemories.AddBond(pet,20);
+            Check(PetNestBond.Stage(pet)==PetNestBond.StageInseparable&&PetNestMemories.Knows(pet,PetNestMemories.Bonded),"crossing into inseparable is remembered");
+            PetNestMemories.AddBond(pet,20);Check(pet.memories.Split(';').Length==1,"only once");
+            pet.bond=9990;PetNestMemories.AddBond(pet,50);Check(pet.bond==9999,"bond is capped");
         });
         Case("one small present a day, eggshell first",()=>{
             Item.Dropped.Clear();PetNestService.Day=5;Check(!PetNestBond.TryLeaveGift("pet",Vector3.up),"a shy cub brings nothing");

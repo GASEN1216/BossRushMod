@@ -247,8 +247,9 @@ def check_confirms(errors):
     release_open = method_body(code, "private void OpenRelease(")
     if release_open is None or not re.search(r"\bConfirmRelease\(petIds, Refresh\);", release_open):
         errors.append("[确认] 巢页的放生（单只 / 批量）必须先弹 ConfirmRelease，确认后才放生")
-    check_confirm_body(errors, "放生", method_body(code, "internal static void ConfirmRelease("),
-                       "PetNestService.TryReleasePets(ids, out reason)")
+    # 2026-12-09「放生」改「送走」：去谁家（home）在弹窗打开时定下，确认时原样传给服务层
+    check_confirm_body(errors, "送走", method_body(code, "internal static void ConfirmRelease("),
+                       "PetNestService.TryReleasePets(ids, home, out reason)")
 
     show = method_body(code, "private static void ShowConfirm(")
     if show is None:

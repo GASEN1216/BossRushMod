@@ -54,11 +54,21 @@
 - Press **Quack!** and it answers. If it's far away, it runs back to you.
 - When it wants a pat or a bite, "Backpack" on it turns into "Pet it" or "Feed it". Same key.
 - It comes to look when you open a crate, frets when you're nearly down, and looks toward enemies nearby.
-- Go out together, feed it and pat it, and it warms up to you: **Still shy**, **Used to you**, **Fond of you**, **Never leaves your side**.
-- Once it's **Fond of you**, it brings you little things back at base, once a day at most.
+- When it's idle out in a raid, it sometimes catches the scent of a crate you haven't opened, trots over for a sniff, and comes back.
+- If it takes down an enemy while you're about to drop, it runs over to nuzzle you once the fight is over.
+- Go out together, feed it and pat it, and it warms up to you: **Still shy**, **Used to you**, **Fond of you**, **Never leaves your side**. Trips it takes alone count too, just not as much as trips together.
+- Once it's **Fond of you**, it brings you little things back at base, once a day at most. What it brings depends on its temperament and its element.
 - In the week from December 16, the first thing it brings you that year is a whole birthday cake.
-- It remembers the bosses you took down together. Click it on the Partners page and it recalls one.
-- Of the ones you leave at home, the **4** closest to you stay out and about: they wander, nap and play together. Walk up and pet them.
+- It remembers what you did together: bosses you took down, the first time you took it somewhere, the first time it fell asleep next to you out there, the one it took down when you were about to drop, and where it went on its own. Click it on the Partners page and it recalls one.
+- Each element has its little habits:
+  - **Ice** rolls around in the snow
+  - **Fire** huddles up to you shivering when it snows, and shakes off the rain in a huff
+  - **Electric** spins with excitement in a storm
+  - **Poison** stomps in the puddles when it rains
+  - **Ghost** is sleepy by day and wide awake at night
+  - **Space** can't stop hopping on the Sky Island
+- Of the ones you leave at home, the **3** closest to you stay out and about: they wander, nap and play together. Walk up and pet them. The **4th** spot takes turns: one just back from wandering, a new hatchling or a starred one comes out first, otherwise a different one each day.
+- One that just got back from wandering does a little spin for you when it sees you.
 - Come back from a raid and they run to meet you. If you went down out there, they sit with you for a while.
 - Clingy ones follow you around the base and give you a kiss whenever you stop.
 - They dance to your music, and react when you shoot, roll, eat or play on the console. **Quack!** three times and the whole family comes over.
@@ -70,11 +80,13 @@
 - **Short stroll**: **10 minutes**, +15 experience, 10 souls, `300–800` cash
 - **Day out**: **30 minutes**, +30 experience, 30 souls, `1000–2800` cash, one quality-3 item
 - **Long haul**: **60 minutes**, +60 experience, 70 souls, `3500–9000` cash, one quality-4 item, **15%** for a Relic Egg of its bloodline
+- Every trip it also brings back a little something: a seashell or cables from the Storm Sea, tape or rope from the Acid Rain Ruins, a snowball or a fading feather from the Frozen Waste.
 - **2** out at once, +1 at **10 / 20** hatched bloodlines, up to **4**.
 - Empty its backpack before sending it out.
 
 ### Raising It
 - **100** experience per level; fully grown at Lv.10, and it gets bigger as it goes.
+- Once it's grown, experience stops adding stats: every **10** turns into a bit of closeness instead.
 - Each level: +6% health, +8% gun and melee damage. Lv.3 / 6 / 9 each add a backpack slot.
 - Where experience comes from:
   - Coming home together: **+20**
@@ -84,13 +96,14 @@
   - **Offering souls**: 2 souls of its bloodline per experience, straight to the next level, once a day per hatchling
 
 ### Bloodlines
-- 47 bloodlines. Ones you haven't met are silhouettes; hatch one to unlock it.
-- Hatching **10 / 20 / 30** bloodlines adds 4 places each, from 12 up to 24.
+- 47 boss bloodlines. Ones you haven't met are silhouettes; hatch one to unlock it. Beasts show up once you've hatched them.
+- Hatching **10 / 20 / 30** bloodlines (bosses and beasts both count) adds 4 places each, from 12 up to 24.
 - Hatchlings that never made it back from old trips show up here. Press "Bring them home".
 
 ### When the Nest Is Full
-- "Tidy" lets you release hatchlings for **60** souls each. Empty their backpacks first.
-- Starred hatchlings are never released.
+- "Tidy" lets you send hatchlings away for **60** souls each. Empty their backpacks first.
+- If you're close to someone, it goes to live with them: your partner first, otherwise whoever you know best at affinity **2** or higher. They'll tell you how it's doing now and then, and the Bloodlines page keeps a note. If you don't know anyone well, it goes back to the wild.
+- Starred hatchlings are never sent away.
 
 ### Tips
-- Four releases pay for one egg of the bloodline you want, so you can always finish the collection.
+- Sending four away pays for one egg of the bloodline you want, so you can always finish the collection.

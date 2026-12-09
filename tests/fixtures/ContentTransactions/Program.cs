@@ -653,7 +653,29 @@ partial class Program
                 "an old record that promised death or failure still brings the cub and its haul home: " + tier);
             Check(pet.exp + (pet.level - 1) * PetNestTuning.PetExpPerLevel == PetNestExpeditionService.GetExpeditionExpReward(tier),
                 "the trip pays its own experience: " + tier);
+            // 2026-12-09：自己出的门只算 1 分亲近；回家时间、叼回来的小东西与「这趟去了哪」一起落档
+            Check(pet.soloTrips == 1 && pet.careerCount == 1 && PetNestMemories.TogetherTrips(pet) == 0
+                && PetNestMemories.Points(pet) == pet.bond + 1 && pet.lastHomeTicks > 0,
+                "a solo trip is counted as solo: " + tier);
+            Check(settled.outcomeLootTypeIds.Contains(1646) || settled.outcomeLootTypeIds.Contains(337),
+                "it brings back a little something from the storm sea: " + tier);
+            Check(pet.memories != null && pet.memories.StartsWith("trip|storm_sea,", StringComparison.Ordinal),
+                "it remembers where it went and what it found: " + tier);
         }
+
+        // 满级以后经验换亲近：每 10 点 1 分，余数留着下次凑，属性不再长
+        Reset(); PrepareNest();
+        var adult = new PetNestPetRecord { id = "adult", lineageKey = "test", level = PetNestTuning.PetMaxLevel };
+        adult.Normalize();
+        PetNestProgressionService.AddExp(adult, 25);
+        Check(adult.level == PetNestTuning.PetMaxLevel && adult.bond == 2 && adult.exp == 5, "adult experience turns into bond, remainder kept");
+        PetNestProgressionService.AddExp(adult, 5);
+        Check(adult.bond == 3 && adult.exp == 0, "the remainder adds up next time");
+        var growing = new PetNestPetRecord { id = "growing", lineageKey = "test", level = PetNestTuning.PetMaxLevel - 1 };
+        growing.Normalize();
+        PetNestProgressionService.AddExp(growing, PetNestTuning.PetExpPerLevel);
+        Check(growing.level == PetNestTuning.PetMaxLevel && growing.exp == 0 && PetNestMemories.Knows(growing, PetNestMemories.Grown),
+            "the day it grows up is remembered");
 
         Reset(); PrepareNest();
         var historical = new PetNestExpeditionRecord { id = "historical", petId = "gone",
@@ -785,8 +807,29 @@ partial class Program
         Check(decoded.nest.pets[0].favorite, "favorite survives the bundle codec round trip");
         Check(!PetNestService.TryReleasePet("fav", out error) && error == "pet_favorite" && PetNestService.PetCount == 1,
             "a favorite cub cannot be released");
+        Check(!PetNestService.TryReleasePets(new[] { "fav" }, "goblin_dingdang", out error) && error == "pet_favorite"
+            && PetNestPersistenceAccess.Museum.adoptions.Count == 0, "a favorite cub cannot be sent to a friend either");
+
         Check(PetNestExpeditionService.TryDepart("fav", PetNestTripTier.Long, out record, out error),
             "a favorite cub can take any trip, none of them is dangerous");
+
+        // 2026-12-09：送去熟人家的崽在图鉴留一笔，放回外面的不留；两种都照退遗魂
+        Reset(); PrepareNest();
+        PetNestService.Nest.pets.Add(new PetNestPetRecord { id = "to-friend", lineageKey = "test", level = 1, personalityId = "lazy", displayName = "团子" });
+        PetNestService.Nest.pets.Add(new PetNestPetRecord { id = "to-wild", lineageKey = "test", level = 1 });
+        Check(PetNestService.TryReleasePets(new[] { "to-friend" }, "goblin_dingdang", out error) && PetNestService.PetCount == 1,
+            "a cub can go to live with a friend");
+        var adoptions = PetNestPersistenceAccess.Museum.adoptions;
+        Check(adoptions.Count == 1 && adoptions[0].npcId == "goblin_dingdang" && adoptions[0].personalityId == "lazy"
+            && adoptions[0].displayName == "团子" && adoptions[0].ticks > 0, "the museum remembers where it went");
+        Check(PetNestService.TryReleasePets(new[] { "to-wild" }, null, out error) && PetNestService.PetCount == 0
+            && PetNestPersistenceAccess.Museum.adoptions.Count == 1, "letting one go into the wild leaves no adoption note");
+        var adoptedBack = PetNestCodec.DecodeBundle(BossRushJsonParser.ParseOrNull(PetNestCodec.EncodeBundle(PetNestPersistence.Bundle.Current)));
+        Check(adoptedBack.museum.adoptions.Count == 1 && adoptedBack.museum.adoptions[0].npcId == "goblin_dingdang"
+            && adoptedBack.museum.adoptions[0].displayName == "团子", "adoptions survive the bundle codec round trip");
+        var crowded = new PetNestMuseumData(); crowded.Normalize();
+        for (int i = 0; i < PetNestAdoptionEntry.MaxKept + 5; i++) crowded.adoptions.Add(new PetNestAdoptionEntry { npcId = "n", displayName = "c" + i });
+        Check(crowded.Clone().adoptions.Count == PetNestAdoptionEntry.MaxKept + 5, "clone keeps every adoption entry");
 
         Reset(); PrepareNest();
         for (int i = 0; i < PetNestTuning.DefaultNestCapacity - 1; i++)

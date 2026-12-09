@@ -574,6 +574,8 @@ namespace BossRush
         ///   - 名单用装饰名、最多点名 6 只（文案在 PetNestUINestPage.cs），单只异色崽的名字挂流光；稀有 / 出战单独一行黄字，
         ///     「放了就不回来」黄字、返还遗魂绿字（审美审查 UA-20 的配色，用 token 转成的 hex）；
         ///   - 确认只调服务层 TryReleasePets（单只也走它），失败原因经 NoteExternalFailure 回抛给面板；确认或取消都刷新面板。
+        ///   - 2026-12-09「放生」改「送走」：有熟人（配偶优先，不然好感最高的）就送去那户人家，图鉴记一笔（PetNestAdoption）；
+        ///     谁都不熟时照旧放回外面。去谁家在弹窗打开时就定下，确认时原样传给服务层。
         /// </summary>
         internal static void ConfirmRelease(IList<string> petIds, Action refresh)
         {
@@ -591,17 +593,25 @@ namespace BossRush
             List<string> ids = new List<string>();
             for (int i = 0; i < pets.Count; i++) ids.Add(pets[i].id);
             int refund = PetNestTuning.ReleaseSoulRefund * pets.Count;
+            string home = PetNestAdoption.PickHome();
+            string homeName = PetNestAdoption.HomeName(home);
+            if (homeName == null) home = null;
+            string where = home != null
+                ? L10n.T((pets.Count > 1 ? "它们" : "它") + "会住到" + homeName + "家去，不再回窝里。",
+                    (pets.Count > 1 ? "They'll" : "It'll") + " go to live with " + homeName + " and won't come back to the nest.")
+                : LocalizationHelper.GetLocalizedText(PetNestTuning.LocalizationPrefix + "Release_Warn");
             BossRushConfirmDialog.Options options = new BossRushConfirmDialog.Options
             {
                 Title = LocalizationHelper.GetLocalizedText(PetNestTuning.LocalizationPrefix + "Release_Title"),
                 Target = PetNestUIPages.DescribeReleaseTargets(pets),
                 Body = Colorize(PetNestUIPages.DescribeReleaseRareTargets(pets), BossRushUIColors.WarningText),
-                Warning = Colorize(LocalizationHelper.GetLocalizedText(PetNestTuning.LocalizationPrefix + "Release_Warn"),
-                        BossRushUIColors.WarningText)
+                Warning = Colorize(where, BossRushUIColors.WarningText)
                     + "\n" + Colorize(L10n.T("返还遗魂 ", "Souls returned ") + "+" + refund
                         + (pets.Count > 1 ? "（" + PetNestTuning.ReleaseSoulRefund + " × " + pets.Count + "）" : string.Empty),
                         BossRushUIColors.SuccessText),
-                ConfirmLabel = LocalizationHelper.GetLocalizedText(PetNestTuning.LocalizationPrefix + "Release_Confirm"),
+                ConfirmLabel = home != null
+                    ? L10n.T("送去" + homeName + "家", "Send to " + homeName)
+                    : LocalizationHelper.GetLocalizedText(PetNestTuning.LocalizationPrefix + "Release_Confirm"),
                 CancelLabel = LocalizationHelper.GetLocalizedText(PetNestTuning.LocalizationPrefix + "Release_Cancel"),
                 Danger = true,
                 OnConfirm = delegate
@@ -610,13 +620,13 @@ namespace BossRush
                     bool ok;
                     try
                     {
-                        ok = PetNestService.TryReleasePets(ids, out reason);
+                        ok = PetNestService.TryReleasePets(ids, home, out reason);
                     }
                     catch (Exception e)
                     {
                         ok = false;
                         reason = "release_failed:" + e.GetType().Name;
-                        ModBehaviour.DevLog("[PetNest] 放生失败: " + e.Message);
+                        ModBehaviour.DevLog("[PetNest] 送走失败: " + e.Message);
                     }
                     PetNestUIPages.NoteExternalFailure(ok, reason);
                 },

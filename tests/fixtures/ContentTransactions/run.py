@@ -70,7 +70,9 @@ def main():
         "PetNestPersistence", "PetNestSaveCoordinator", "PetNestHatchService", "PetNestMuseumStats",
         "PetNestExpeditionService", "PetNestExpeditionSlots", "PetNestLostCubs", "PetNestBackpackSnapshot", "PetNestBackpackRestoration",
         # 2026-09-20：孵化 roll 与显示名都要用炫彩调色板（纯数据、无 Unity 依赖）
-        "PetNestChroma")]
+        "PetNestChroma",
+        # 2026-12-09：外出结算记「自己出门」与记忆、满级经验转亲近（纯规则、无 Unity 依赖）
+        "PetNestMemories")]
     paths = [ROOT / p for p in linked] + [HERE / "Program.cs", HERE / "Stubs.cs", HERE / "QuestDeliveryRegression.cs", HERE / "CampaignDiskRegression.cs", HERE / "CampaignReadinessRegression.cs", HERE / "CampaignResetRegression.cs", HERE / "SoulFeedRegression.cs", HERE / "BestiaryLedgerRegression.cs", OUT / "Extracted.cs"]
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><DefineConstants>BOSSRUSH_DEV</DefineConstants><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0067</NoWarn></PropertyGroup><ItemGroup>'
     project += "".join('<Compile Include="' + xml.escape(str(p), {'"': '&quot;'}) + '" />' for p in paths)

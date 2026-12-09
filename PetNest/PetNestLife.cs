@@ -13,6 +13,10 @@
 //   - 4 次 / 秒判断一次，热路径不分配；找附近敌人用固定数组，1.5 秒一次、只在局内；
 //   - 听你「嘎」用官方 AIMainBrain.OnSoundSpawned，有崽在场才订阅，最后一只离场就退订；
 //   - 走路全部交给 DuckNpcMovement，动作交给 PetNestBody，表情与叫声在 PetNestEmote。
+// 2026-12-09 生态优化：
+//   - 什么系的有什么小癖好（PetNestQuirks）：下雪冰系打滚、火系挨过来发抖，暴风天电系转圈，幽灵系夜里精神；
+//   - 局内闲着时偶尔闻到你还没开过的箱子（PetNestSniff），跑过去闻一闻；你开箱靠官方 OnStartLoot，与「嘎」同一个订阅开关；
+//   - 新记得的事：第一次带它去的地方、第一次在外面挨着你睡着、你快倒下时它替你放倒一个（PetNestMemories）。
 // ============================================================================
 
 using System;
@@ -56,6 +60,10 @@ namespace BossRush
         private string _personality;
         private int _stage;
         private bool _inRaid;
+        private PetNestQuirk _quirk;
+        private bool _sleptNoted;
+        private bool _savedYou;
+        private float _nextSniff;
 
         private float _nextTick;
         private float _playerStill;
@@ -107,6 +115,9 @@ namespace BossRush
             life._personality = pet.personalityId;
             life._stage = PetNestBond.Stage(pet);
             life._inRaid = inRaid;
+            life._quirk = PetNestQuirks.Of(pet.lineageKey);
+            life._sleptNoted = !inRaid || PetNestMemories.Knows(pet, PetNestMemories.Sleep);
+            life._savedYou = false;
             life._body = PetNestBody.For(self);
             life._emote = PetNestEmote.For(self);
             float now = Time.time;
@@ -114,6 +125,9 @@ namespace BossRush
             life._nextMoment = now + 7f;
             life._nextWish = now + UnityEngine.Random.Range(45f, 100f);
             life._nextSense = now + 6f;
+            life._nextSniff = now + UnityEngine.Random.Range(40f, 80f);
+            // 第一次带它来这张图：记一笔（同一张图不重复开事务）
+            if (inRaid) NotePlace(pet);
             // 在家不端着枪；局内由行动方式收放（PetNestCompanionAgent.SuspendAi）
             if (!inRaid && self.agentHolder != null) self.agentHolder.ChangeHoldItem(null);
             return life;
@@ -124,6 +138,7 @@ namespace BossRush
             if (!Living.Contains(this)) Living.Add(this);
             if (_listening) return;
             AIMainBrain.OnSoundSpawned += HandleSound;
+            InteractableLootbox.OnStartLoot += HandleLoot;
             _listening = true;
         }
 
@@ -138,7 +153,10 @@ namespace BossRush
         {
             if (!_listening) return;
             AIMainBrain.OnSoundSpawned -= HandleSound;
+            InteractableLootbox.OnStartLoot -= HandleLoot;
             _listening = false;
+            // 最后一只崽离场（切图）：这张图开过、闻过的箱子都忘掉
+            PetNestSniff.ResetStaticCaches();
         }
 
         /// <summary>静态状态重置（Mod 卸载 / 宿主重建）。</summary>
@@ -153,6 +171,21 @@ namespace BossRush
             return self != null ? self.GetComponent<PetNestLife>() : null;
         }
 
+        private static void NotePlace(PetNestPetRecord pet)
+        {
+            try
+            {
+                string sceneId = CodexSceneNames.Capture();
+                if (string.IsNullOrEmpty(PetNestLookups.PlaceName(sceneId))
+                    || PetNestMemories.Knows(pet, PetNestMemories.Place, sceneId)) return;
+                PetNestBond.Grow(pet.id, 0, PetNestBond.MemoryPlace, sceneId);
+            }
+            catch (Exception)
+            {
+                // 地图名没就绪：这次不记
+            }
+        }
+
         #endregion
 
         #region 外面告诉它的事
@@ -162,6 +195,13 @@ namespace BossRush
         {
             return sound.radius == QuackRadius && sound.soundType == SoundTypes.unknowNoise
                 && main != null && sound.fromCharacter == main && sound.fromObject == main.gameObject;
+        }
+
+        /// <summary>你开了一只箱子：它以后不会再去闻这只。</summary>
+        private static void HandleLoot(InteractableLootbox box)
+        {
+            try { PetNestSniff.NoteOpened(box); }
+            catch (Exception) { /* 不打断官方的开箱广播 */ }
         }
 
         private static void HandleSound(AISound sound)
@@ -200,11 +240,17 @@ namespace BossRush
             CharacterRandomPreset preset = character.characterPreset;
             PetNestLineageInfo boss = null;
             bool isBoss = preset != null && PetNestLineageCatalog.TryGet(preset.nameKey, out boss) && boss != null && !boss.IsBeast;
+            // 你快撑不住了，是它把身边的这个放倒的
+            CharacterMainControl main = CharacterMainControl.Main;
+            Health mine = main != null ? main.Health : null;
+            bool youWereDown = mine != null && !mine.IsDead && mine.CurrentHealth < mine.MaxHealth * 0.35f
+                && (character.transform.position - main.transform.position).sqrMagnitude < 15f * 15f;
             for (int i = 0; i < Living.Count; i++)
             {
                 PetNestLife life = Living[i];
                 if (!life._inRaid) continue;
                 if (isBoss) life._cheerBoss = boss.LineageKey;
+                if (youWereDown && killer == life._self) life._savedYou = true;
                 life._cheerUntil = Time.time + 20f;
             }
         }
@@ -392,6 +438,17 @@ namespace BossRush
                 return true;
             }
 
+            if (_savedYou)
+            {
+                // 打完了：跑过来蹭蹭你，看你还好不好
+                _savedYou = false;
+                PetNestBond.Grow(_petId, 2, PetNestBond.MemoryRescue);
+                ComeTo(player, 1.2f, 4f, PetNestGesture.Nuzzle);
+                Express(PetNestMood.Heart, 2.6f, false);
+                RefreshStage();
+                return true;
+            }
+
             Health health = player.Health;
             if (_inRaid && now >= _nextWorry && health != null && !health.IsDead && health.CurrentHealth < health.MaxHealth * 0.35f)
             {
@@ -466,7 +523,7 @@ namespace BossRush
                 default: sitAfter = 6f; sleepAfter = 32f; break;
             }
             bool night = TimeOfDayController.Instance != null && TimeOfDayController.Instance.AtNight;
-            if (night) sleepAfter *= 0.6f;
+            sleepAfter *= PetNestQuirks.SleepFactor(_quirk, night);
             if (_stage == PetNestBond.StageShy) sleepAfter *= 1.6f;
 
             bool settle = distance < 5f && selfStill && _agent.Relaxed && _wish == PetNestWish.None && _arriveAt <= 0f;
@@ -476,6 +533,12 @@ namespace BossRush
                 {
                     _asleep = true;
                     _nextSnore = now + 1.5f;
+                    if (!_sleptNoted)
+                    {
+                        // 第一次在外面挨着你睡着
+                        _sleptNoted = true;
+                        PetNestBond.Grow(_petId, 1, PetNestBond.MemorySleep);
+                    }
                 }
                 _body.SetPosture(PetNestPosture.Sleep);
                 if (now >= _nextSnore)
@@ -505,6 +568,8 @@ namespace BossRush
 
         private void IdleMoment(CharacterMainControl player, float distance)
         {
+            if (_inRaid && OutdoorMoment(player)) return;
+            if (_inRaid && Time.time >= _nextSniff && _body.Posture != PetNestPosture.Sit && TrySniff(player)) return;
             int roll = UnityEngine.Random.Range(0, 100);
             // 粘人的：忠诚的，或者离不开你的，动不动就凑上来亲你
             bool clingy = _stage == PetNestBond.StageInseparable
@@ -562,6 +627,45 @@ namespace BossRush
                     else _body.Play(PetNestGesture.Spin);
                     break;
             }
+        }
+
+        /// <summary>天气或地方让它想做点什么（PetNestQuirks）。只是偶尔，不是每次闲着都做。</summary>
+        private bool OutdoorMoment(CharacterMainControl player)
+        {
+            if (UnityEngine.Random.value >= 0.3f) return false;
+            bool night = TimeOfDayController.Instance != null && TimeOfDayController.Instance.AtNight;
+            PetNestGesture gesture;
+            PetNestMood mood;
+            bool huddle;
+            if (!PetNestQuirks.OutdoorMoment(_quirk, night, out gesture, out mood, out huddle)) return false;
+            if (huddle)
+            {
+                // 冷：挨到你身边发抖
+                ComeTo(player, 1.1f, 4f, gesture);
+                Express(mood, 2.4f, false);
+                return true;
+            }
+            _body.Play(gesture);
+            _body.Excite(0.7f);
+            Express(mood, 2.2f, false);
+            return true;
+        }
+
+        /// <summary>闻到附近还没开过的箱子：跑过去闻一闻，回头看看你，再跟上。</summary>
+        private bool TrySniff(CharacterMainControl player)
+        {
+            _nextSniff = Time.time + UnityEngine.Random.Range(30f, 60f);
+            // 认生的不离开你身边
+            if (_stage == PetNestBond.StageShy) return false;
+            Vector3 box;
+            if (!PetNestSniff.TryFind(transform.position, player.transform.position, out box)) return false;
+            Vector3 from = transform.position - box;
+            from.y = 0f;
+            Vector3 beside = box + (from.sqrMagnitude > 0.01f ? from.normalized : Vector3.forward) * 1.1f;
+            float far = Vector3.Distance(transform.position, beside);
+            Visit(beside, 3.5f + far / 4f, PetNestGesture.Sniff, Mathf.Clamp(far / 4.5f, 0.3f, 4f));
+            Express(PetNestMood.Ask, 2.4f, false);
+            return true;
         }
 
         #endregion

@@ -588,7 +588,7 @@ namespace BossRush
         {
             string reason;
             bool ok = PetNestService.TrySetFavorite(petId, favorite, out reason);
-            ReportAction(ok, reason, favorite ? L10n.T("点上星星了，它不会被放生", "Starred. It won't be released") : null);
+            ReportAction(ok, reason, favorite ? L10n.T("点上星星了，它不会被送走", "Starred. It won't be sent away") : null);
             Refresh();
         }
 

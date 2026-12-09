@@ -43,7 +43,7 @@ namespace UnityEngine
     public class Transform:Object {public GameObject gameObject;public readonly List<Transform> Children=new List<Transform>();public Vector3 position;public void SetParent(Transform parent){parent.Children.Add(this);}}
     public struct Vector3 {public float x,y,z;public static Vector3 up{get{return new Vector3{y=1};}}public float sqrMagnitude{get{return x*x+y*y+z*z;}}public static Vector3 operator-(Vector3 a,Vector3 b){return new Vector3{x=a.x-b.x,y=a.y-b.y,z=a.z-b.z};}}
     public static class Time{public static int frameCount=1;public static float unscaledTime;}
-    public static class Random{public static int Range(int a,int b){return a;}}
+    public static class Random{public static float value=0.9f;public static int Range(int a,int b){return a;}}
     public static class Mathf{public static int Clamp(int v,int a,int b){return Math.Max(a,Math.Min(b,v));}public static int Abs(int v){return Math.Abs(v);}public static float Min(float a,float b){return Math.Min(a,b);}}
     public static class Debug{public static void LogWarning(string s){}}
 }
@@ -102,7 +102,7 @@ namespace BossRush
     // 生日活动周的伙伴蛋糕：夹具只记「今年还该不该叼」和记过几次档
     internal static class BirthdayCalendar{public static bool CakeDue;public static int Marked;internal static bool PetCakeDue{get{return CakeDue;}}internal static void MarkPetCakeGiven(){CakeDue=false;Marked++;}}
     internal static class L10n{public static bool IsChinese=true;public static string T(string cn,string en){return IsChinese?cn:en;}}
-    internal class PetNestPetRecord{public int exp,level=1,behaviour,bond,careerCount;public long lastFeedUtcTicks,birthTicks,lastGiftDay;public string personalityId,memories;public PetNestPetRecord Clone(){return(PetNestPetRecord)MemberwiseClone();}}
+    internal class PetNestPetRecord{public int exp,level=1,behaviour,bond,careerCount,expeditionCount,soloTrips;public long lastFeedUtcTicks,birthTicks,lastGiftDay,lastHomeTicks;public string personalityId,memories,lineageKey;public PetNestPetRecord Clone(){return(PetNestPetRecord)MemberwiseClone();}}
     internal static class PetNestTuning{public const int FeedExp=20;public const double FeedCooldownMinutes=10;public const float FeedHealRatio=.1f;public const string PersonalityReckless="reckless",PersonalityCautious="cautious",PersonalityLazy="lazy",PersonalityLoyal="loyal";}
     internal static partial class PetNestService{public static PetNestPetRecord Pet;public class NestState{public string deployedPetId;}public static NestState Nest=new NestState();public static PetNestPetRecord DeployedPet{get{return Pet;}}public static bool Pending;public static long Day;public static long SoulFeedDayStamp(){return Day;}public static PetNestPetRecord TryGetPet(string id){return id=="pet"?(PetNestPersistenceAccess.Active?PetNestPersistenceAccess.Candidate:Pet):null;}}
     internal static class PetNestPersistenceAccess{public static bool Active,RejectCommit;public static PetNestPetRecord Candidate;public static bool IsTransactionActive{get{return Active;}}public static bool CanStoreAll{get{return true;}}public static bool BeginTransaction(out string e){e=null;if(Active)return false;Active=true;Candidate=PetNestService.Pet.Clone();return true;}public static void AbortTransaction(){Active=false;}public static bool CommitTransaction(out string e){e=null;Active=false;if(RejectCommit)return false;PetNestService.Pet=Candidate;PetNestService.Pending=true;return true;}}
@@ -111,6 +111,9 @@ namespace BossRush
     // 动作与表情在 PetNestLife（Unity 侧表现），本夹具只记次数
     internal class PetNestLife{public static readonly PetNestLife One=new PetNestLife();public static int Meals;public static PetNestLife For(CharacterMainControl c){return c!=null?One:null;}public void Fed(){Meals++;}}
     internal class PetNestLineageInfo{public string DisplayName;}
+    internal enum PetNestQuirk{Plain,Frost,Ember,Spark,Toxic,Ghost,Space}
+    internal static class PetNestQuirks{public static PetNestQuirk Of(string key){return PetNestQuirk.Plain;}}
+    internal static class PetNestLookups{public static string PlaceName(string id){return id=="map"?"MAP":null;}public static string DestinationName(string id){return id=="sea"?"SEA":null;}public static string ItemName(int id){return id==1646?"SHELL":null;}}
     internal static class PetNestLineageCatalog{public static bool TryGet(string key,out PetNestLineageInfo info){info=key=="boss"?new PetNestLineageInfo{DisplayName="BOSS"}:null;return info!=null;}}
     internal static class PetNestCompanionRuntime{public static CharacterMainControl CompanionCharacter;public static string ActiveCompanionPetId;public static PetNestCompanionAgent CompanionAgent;public static bool ThrowRefresh;public static void ApplyBehaviour(string id,PetNestBehaviour value){}public static void RefreshProgression(PetNestPetRecord pet){if(ThrowRefresh)throw new Exception("presentation");}}
     internal static class PetNestBackpack{public static bool CollectAll(out string e){e=null;return true;}}

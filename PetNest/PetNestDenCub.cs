@@ -49,6 +49,10 @@ namespace BossRush
         private bool _parked;
         private bool _near;
         private bool _off;
+        /// <summary>什么系的（PetNestQuirks）：窝边闲着时的招牌小动作、白天还是夜里犯困。</summary>
+        private readonly PetNestQuirk _quirk;
+        /// <summary>一天内刚自己出门回来：第一次见你先转一圈显摆。</summary>
+        private bool _showOff;
 
         // 走到之后要做的
         private PetNestGesture _arriveGesture;
@@ -85,6 +89,9 @@ namespace BossRush
             _self = handle.Character;
             _personality = pet.personalityId;
             Stage = PetNestBond.Stage(pet);
+            _quirk = PetNestQuirks.Of(pet.lineageKey);
+            long sinceHome = System.DateTime.UtcNow.Ticks - pet.lastHomeTicks;
+            _showOff = pet.lastHomeTicks > 0 && sinceHome >= 0 && sinceHome < System.TimeSpan.TicksPerDay;
             _body = PetNestBody.For(_self);
             _emote = PetNestEmote.For(_self);
             _movement = _self.GetComponent<DuckNpcMovement>();
@@ -232,6 +239,14 @@ namespace BossRush
             FaceTo(player.transform.position);
             _body.Excite(Stage * 0.34f);
             float stay = Random.Range(3f, 6f);
+            if (_showOff)
+            {
+                // 刚从外面回来：先转一圈给你看，再照常
+                _showOff = false;
+                _body.Excite(1f);
+                Act(PetNestGesture.Spin, PetNestMood.Star, stay);
+                return;
+            }
             if (Stage == PetNestBond.StageShy)
                 Act(_personality == PetNestTuning.PersonalityCautious ? PetNestGesture.Flinch : PetNestGesture.Tilt, PetNestMood.Ask, stay);
             else if (Stage == PetNestBond.StageFamiliar) Act(PetNestGesture.Nod, PetNestMood.Note, stay);
@@ -536,8 +551,8 @@ namespace BossRush
 
         private bool Sleepy()
         {
-            return _personality == PetNestTuning.PersonalityLazy
-                || (TimeOfDayController.Instance != null && TimeOfDayController.Instance.AtNight);
+            bool night = TimeOfDayController.Instance != null && TimeOfDayController.Instance.AtNight;
+            return PetNestQuirks.DenSleepy(_quirk, _personality == PetNestTuning.PersonalityLazy, night);
         }
 
         private void Choose(CharacterMainControl player, float now)
@@ -575,6 +590,14 @@ namespace BossRush
             }
             _body.SetPosture(PetNestPosture.Stand);
             _nextAt = now + Random.Range(4f, 8f);
+            PetNestGesture flourish = PetNestQuirks.DenFlourish(_quirk);
+            if (flourish != PetNestGesture.None && Random.value < 0.3f)
+            {
+                // 各系的招牌小动作：冰系打滚、火系伸懒腰、电系转圈、毒系闻地、幽灵系张望、空间系蹦一下
+                _body.Play(flourish);
+                if (_quirk == PetNestQuirk.Ember) _body.SetPosture(PetNestPosture.Sit);
+                return;
+            }
             switch (_personality)
             {
                 case PetNestTuning.PersonalityReckless: _body.Play(PetNestGesture.Stomp); break;

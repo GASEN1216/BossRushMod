@@ -53,7 +53,9 @@ def main():
     linked = [ROOT / path for path in (
         'PetNest/PetNestBaseIdleSpawner.cs', 'PetNest/PetNestCompanionRuntime.cs', 'PetNest/PetNestPetProxyBridge.cs',
         'ModeH/ModeHMapSupportRegistry.cs', 'ModeH/ModeHSeedStream.cs', 'Common/MapConfig/BossRushMapConfig.cs',
-        'Integration/Codex/CodexSceneNames.cs')]
+        'Integration/Codex/CodexSceneNames.cs',
+        # 2026-12-09：满级经验转亲近、长成那天的记忆（纯规则）
+        'PetNest/PetNestMemories.cs')]
     odds = ROOT / 'ModeH/ModeHOddsController.cs'
     code = 'using System; namespace BossRush { internal static class PreparedOdds {\n'
     code += member(odds.read_text(encoding='utf-8-sig'), 'internal static int ComputePreparedPowerEdge(') + '\n}}'

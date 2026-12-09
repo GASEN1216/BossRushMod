@@ -232,6 +232,7 @@ namespace BossRush
                 SafeRuntime.Run("PetNestCompanionRuntime.ResetStaticCaches", () => PetNestCompanionRuntime.ResetStaticCaches());
                 SafeRuntime.Run("PetNestCompanionAgent.ResetStaticCaches", () => PetNestCompanionAgent.ResetStaticCaches());
                 SafeRuntime.Run("PetNestLife.ResetStaticCaches", () => PetNestLife.ResetStaticCaches());
+                SafeRuntime.Run("PetNestSniff.ResetStaticCaches", () => PetNestSniff.ResetStaticCaches());
                 SafeRuntime.Run("PetNestDownedHandler.ResetStaticCaches", () => PetNestDownedHandler.ResetStaticCaches());
                 SafeRuntime.Run("PetNestDropService.ResetStaticCaches", () => PetNestDropService.ResetStaticCaches());
                 SafeRuntime.Run("PetNestSoulNotice.CleanupCurrentPlayer", () => PetNestSoulNotice.CleanupCurrentPlayer());

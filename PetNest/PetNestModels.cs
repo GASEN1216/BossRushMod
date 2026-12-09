@@ -203,6 +203,13 @@ namespace BossRush
         public string memories;
         /// <summary>上次送东西的游戏日戳，口径同 lastSoulFeedDay。SCHEMA+（2026-12-03）：旧档为 0，从没送过。</summary>
         public long lastGiftDay;
+        /// <summary>
+        /// 自己出门回来的趟数（PetNestMemories：亲近只按 1 分算，一起出门按 3 分）。
+        /// SCHEMA+（2026-12-09）：只从这天起计，旧档为 0，旧的外出仍按 3 分，不掉档。
+        /// </summary>
+        public int soloTrips;
+        /// <summary>上次自己出门回到家的 UTC ticks（窝边轮换位优先让它出来显摆）。SCHEMA+（2026-12-09）：旧档为 0。</summary>
+        public long lastHomeTicks;
 
         /// <summary>容器兜底，反序列化后必须调用。</summary>
         public void Normalize()
@@ -253,6 +260,8 @@ namespace BossRush
             clone.bond = bond;
             clone.memories = memories;
             clone.lastGiftDay = lastGiftDay;
+            clone.soloTrips = soloTrips;
+            clone.lastHomeTicks = lastHomeTicks;
 
             clone.talents = new List<PetNestTalentEntry>(talents != null ? talents.Count : 0);
             if (talents != null)
@@ -553,6 +562,45 @@ namespace BossRush
         }
     }
 
+    /// <summary>送去别人家的一只崽（2026-12-09）。只留文字，不在 NPC 身边刷实体。</summary>
+    [Serializable]
+    internal sealed class PetNestAdoptionEntry
+    {
+        /// <summary>图鉴里最多留几条。</summary>
+        internal const int MaxKept = 40;
+
+        /// <summary>送走时的名字（玩家起的名字或血脉名，不带富文本）。</summary>
+        public string displayName;
+        /// <summary>血脉 key。</summary>
+        public string lineageKey;
+        /// <summary>性格 id（NPC 说它近况时按性子挑句子）。</summary>
+        public string personalityId;
+        /// <summary>收养它的 NPC id（好感系统里的 id）。</summary>
+        public string npcId;
+        /// <summary>送走的 UTC ticks。</summary>
+        public long ticks;
+        /// <summary>是否异色。</summary>
+        public bool shiny;
+        /// <summary>炫彩 A / B 色 id。</summary>
+        public string chromaA;
+        public string chromaB;
+
+        /// <summary>深拷贝。字段一一对应，新增字段必须同步（PetNestModelsGuard 断言）。</summary>
+        public PetNestAdoptionEntry Clone()
+        {
+            PetNestAdoptionEntry clone = new PetNestAdoptionEntry();
+            clone.displayName = displayName;
+            clone.lineageKey = lineageKey;
+            clone.personalityId = personalityId;
+            clone.npcId = npcId;
+            clone.ticks = ticks;
+            clone.shiny = shiny;
+            clone.chromaA = chromaA;
+            clone.chromaB = chromaB;
+            return clone;
+        }
+    }
+
     /// <summary>
     /// 一只没能回来的崽（旧版远征留下的）。2026-12-03 起不再新增，玩家可以在图鉴页把它们接回家
     /// （PetNestLostCubs）。
@@ -647,12 +695,18 @@ namespace BossRush
         public List<PetNestMemorialEntry> memorials;
         /// <summary>旧档字段：超出旧上限、没留下资料的数量。</summary>
         public int mergedMemorialCount;
+        /// <summary>
+        /// 送去别人家的崽（PetNestAdoption）：NPC 问候时偶尔说一句它的近况，图鉴页列出来。
+        /// SCHEMA+（2026-12-09）：旧档为空；最多 PetNestAdoptionEntry.MaxKept 条，满了丢最早的。
+        /// </summary>
+        public List<PetNestAdoptionEntry> adoptions;
 
         /// <summary>容器兜底，反序列化后必须调用。</summary>
         public void Normalize()
         {
             if (lineages == null) lineages = new List<PetNestLineageStats>();
             if (memorials == null) memorials = new List<PetNestMemorialEntry>();
+            if (adoptions == null) adoptions = new List<PetNestAdoptionEntry>();
         }
 
         /// <summary>深拷贝。过滤规则与 PetNestCodec.DecodeMuseum 逐条对齐。</summary>
@@ -680,6 +734,16 @@ namespace BossRush
                 {
                     PetNestMemorialEntry m = memorials[i];
                     if (m != null) clone.memorials.Add(m.Clone());
+                }
+            }
+
+            clone.adoptions = new List<PetNestAdoptionEntry>(adoptions != null ? adoptions.Count : 0);
+            if (adoptions != null)
+            {
+                for (int i = 0; i < adoptions.Count; i++)
+                {
+                    PetNestAdoptionEntry a = adoptions[i];
+                    if (a != null && !string.IsNullOrEmpty(a.npcId)) clone.adoptions.Add(a.Clone());
                 }
             }
 

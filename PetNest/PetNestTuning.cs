@@ -120,6 +120,12 @@ namespace BossRush
         /// <summary>单局击杀经验上限，避免刷小怪把等级冲满。</summary>
         internal const int PetExpCompanionKillRunCap = 80;
 
+        /// <summary>
+        /// 满级以后每多少点经验换 1 点亲近（2026-12-09）。只改它怎么待你，不加属性：
+        /// 喂一次 +2、一起回家 +2、跑远路回来 +6。
+        /// </summary>
+        internal const int AdultExpPerBond = 10;
+
         /// <summary>每多少级给玩家 +1 格捡漏背包（PetCapcity）。</summary>
         internal const int PetLevelsPerCapacityBonus = 3;
 

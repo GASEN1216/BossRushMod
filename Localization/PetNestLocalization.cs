@@ -58,15 +58,15 @@ namespace BossRush
             Add(map, "Rename_Confirm", "就叫这个", "Confirm");
             Add(map, "Rename_Reset", "用回血脉名", "Use bloodline name");
 
-            // 放生与巢扩建
-            Add(map, "Release_Title", "放生确认", "Release this hatchling?");
+            // 送走（2026-12-09 前叫「放生」，键名不变）与巢扩建
+            Add(map, "Release_Title", "送走确认", "Send it away?");
             Add(map, "Release_Warn",
-                "放了就不回来了。能收回一部分遗魂。",
-                "Let it go and it never comes back. You get some relic souls back.");
-            Add(map, "Release_Confirm", "放生", "Release");
+                "放回外面就不回来了。能收回一部分遗魂。",
+                "Once it's back in the wild, it won't come back. You get some relic souls back.");
+            Add(map, "Release_Confirm", "放回外面", "Let it go");
             Add(map, "Release_Cancel", "再想想", "Keep it");
             Add(map, "CapacityMilestoneHint",
-                "解锁更多血脉可以扩建巢", "Unlock more bloodlines to expand the nest");
+                "解锁更多血脉（Boss 与百兽都算）可以扩建巢", "Unlock more bloodlines (bosses and beasts both count) to expand the nest");
         }
 
         #endregion
@@ -110,7 +110,7 @@ namespace BossRush
             Add(map, "Fail_soul_fed_today", "今日魂火已燃，明天再来", "Its soul fire already burned today; come back tomorrow");
             Add(map, "Fail_soul_feed_clock_missing", "此刻辨不清时辰，回基地再献", "Can't tell the hour right now; try again at base");
             Add(map, "Fail_soul_feed_failed", "献魂未能保存", "The offering could not be stored");
-            Add(map, "Fail_pet_favorite", "点了星星的崽不能放生", "Starred hatchlings can't be released");
+            Add(map, "Fail_pet_favorite", "点了星星的崽不能送走", "Starred hatchlings can't be sent away");
             Add(map, "Fail_favorite_failed", "星星没点上，再试一次", "Couldn't star it; try again");
             Add(map, "Fail_invalid_request", "没弄成，再试一次", "That didn't work; try again");
 
@@ -174,8 +174,8 @@ namespace BossRush
                 "Inventory and storage are not ready yet; try again in a moment");
             Add(map, "Fail_commit_failed", "本次改动未能保存", "This change could not be stored");
             Add(map, "Fail_remove_pet_failed", "本次改动未能保存", "This change could not be stored");
-            Add(map, "Fail_release_pet_failed", "放生未能保存", "The release could not be stored");
-            Add(map, "Fail_release_failed", "放生未能保存", "The release could not be stored");
+            Add(map, "Fail_release_pet_failed", "送走没能保存", "Couldn't save sending it away");
+            Add(map, "Fail_release_failed", "送走没能保存", "Couldn't save sending it away");
             Add(map, "Fail_rename_pet_failed", "改名未能保存", "The new name could not be stored");
             Add(map, "Fail_rename_failed", "改名未能保存", "The new name could not be stored");
             Add(map, "Fail_set_deployed_failed", "没能带上它，再试一次",

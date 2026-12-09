@@ -48,7 +48,7 @@ def main():
         source += member("PetNest/PetNestSaveCoordinator.cs", signature) + "\n"
     source += "}\n}\n"
     (OUT / "Production.cs").write_text(source, encoding="utf-8")
-    production = [care, ROOT / "PetNest/PetNestBond.cs", ROOT / "Common/Lifecycle/BossRushSaveCoordinatorEngine.cs", ROOT / "Common/Lifecycle/BossRushSaveFileThrottle.cs"]
+    production = [care, ROOT / "PetNest/PetNestBond.cs", ROOT / "PetNest/PetNestMemories.cs", ROOT / "Common/Lifecycle/BossRushSaveCoordinatorEngine.cs", ROOT / "Common/Lifecycle/BossRushSaveFileThrottle.cs"]
     paths = production + [OUT / "Production.cs", HERE / "Stubs.cs", HERE / "Program.cs"]
     project = OUT / "Regression.csproj"
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0169</NoWarn></PropertyGroup><ItemGroup>'
