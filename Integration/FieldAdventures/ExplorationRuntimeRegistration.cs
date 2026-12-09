@@ -17,6 +17,7 @@ namespace BossRush
             host.Register(new ZhurongMingQuest());
             host.Register(new RaidTierRuntimeModule());
             host.Register(new BirthdayRuntimeModule());
+            host.Register(new BossRushCurtainRuntimeModule());
         }
     }
 }

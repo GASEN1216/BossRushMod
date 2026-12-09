@@ -126,6 +126,13 @@ namespace BossRush
             return null;
         }
 
+        /// <summary>这个引用指向哪张已登记的 Mod 地图（sceneID）；官方场景与未登记的返回 null。切图幕布按它判目的地。</summary>
+        internal static string SceneIdOf(SceneReference reference)
+        {
+            ModRaidSceneIdentity identity = FindReference(reference);
+            return identity == null ? null : identity.SceneId;
+        }
+
         /// <summary>当前活动场景是哪张已登记的 Mod 地图；不在 Mod 地图上返回 null。</summary>
         internal static ModRaidSceneIdentity ActiveIdentity
         {

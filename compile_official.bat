@@ -650,6 +650,9 @@ echo(Utilities\OfficialQuests\OfficialQuestRuntimeModule.cs
 echo(Utilities\RaidScenes\ModRaidLease.cs
 echo(Utilities\RaidScenes\ModRaidOfficialContract.cs
 echo(Utilities\RaidScenes\ModRaidSceneBridge.cs
+echo(Utilities\Curtains\BossRushCurtainCatalog.cs
+echo(Utilities\Curtains\BossRushCurtainRuntimeModule.cs
+echo(Utilities\Curtains\BossRushCurtainStage.cs
 echo(Config\Config.cs
 echo(Config\BossPoolFactorJson.cs
 echo(Config\ConfigModeG.cs
@@ -1877,6 +1880,12 @@ if %BUILD_EXIT_CODE% EQU 0 (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
             copy /Y "Assets\arenas\lastshift_entry" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\lastshift_entry" >nul 2>nul
             echo Deployed Last Shift Yard warehouse entry bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
+        )
+        REM Scene transition curtain sets and backdrops (author project BossRushCurtainBuilder.BuildAndExit)
+        if exist "Assets\arenas\bossrush_curtains" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
+            copy /Y "Assets\arenas\bossrush_curtains" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\bossrush_curtains" >nul 2>nul
+            echo Deployed scene transition curtain bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
         )
         if exist "Assets\Data\SkyIsland" (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\SkyIsland" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Data\SkyIsland"
