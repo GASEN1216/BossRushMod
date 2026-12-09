@@ -37,6 +37,8 @@ CONSTANT_SOURCES = {
     "BossRushItemIds.LastShiftTicketStub": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.Slingshot": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.NurseBell": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.RandomTeleportPotion": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.KeepsakeResearchNotes2026": Path("Config/ConfigItemIds.cs"),
 }
 
 CONSTANT_VALUES = {

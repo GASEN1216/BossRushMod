@@ -3145,6 +3145,14 @@
     {
       "path": "Assets/ZombieMode/BossGear/ground_slime.png",
       "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/random_teleport_potion.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_keepsake_2026_research_notes.png",
+      "maxSize": 512
     }
   ],
   "legacyTextures": [

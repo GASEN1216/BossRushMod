@@ -421,6 +421,7 @@ echo(DebugAndTools\CampaignPetNestDebugControls.cs
 echo(DebugAndTools\CampaignProgressDebugControls.cs
 echo(DebugAndTools\TidegateProgressDebugControls.cs
 echo(DebugAndTools\CollectiblesDebugControls.cs
+echo(DebugAndTools\BirthdayDebugControls.cs
 echo(DebugAndTools\BestiaryDebugControls.cs
 echo(DebugAndTools\BestiaryTestGuideJudges.cs
 echo(DebugAndTools\BestiaryTestGuide.cs
@@ -1331,6 +1332,11 @@ echo(Integration\Items\WildHornConfig.cs
 echo(Integration\Items\WildHornUsage.cs
 echo(Integration\Items\NurseBellConfig.cs
 echo(Integration\Items\NurseBellUsage.cs
+echo(Integration\Items\RandomTeleportPotionConfig.cs
+echo(Integration\Items\RandomTeleportPotionUsage.cs
+echo(Integration\Birthday\BirthdayCalendar.cs
+echo(Integration\Birthday\BirthdayRuntimeModule.cs
+echo(Integration\Birthday\BirthdayNews.cs
 echo(Integration\Items\BloodhuntTransponderConfig.cs
 echo(Integration\Items\FateEchoRelicConfig.cs
 echo(Integration\Items\ModeFItemConfigHelper.cs

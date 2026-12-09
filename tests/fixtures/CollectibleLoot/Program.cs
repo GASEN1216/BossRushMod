@@ -37,13 +37,28 @@ internal static class Program
 
     private static void CatalogShape()
     {
-        Check(CollectibleCatalog.Count == 100, "100 collectibles");
+        // 开箱的 100 件连续排在前面，之后是只随 12 月生日礼包送的「年礼」，一年一件（2026-12-09）。
+        Check(CollectibleCatalog.BookTotal == 100, "100 droppable collectibles count toward the album");
         var keys = new HashSet<string>();
         var perQuality = new int[9];
         var perSeries = new int[CollectibleCatalog.SeriesCount];
+        int keepsakes = 0;
         for (int i = 0; i < CollectibleCatalog.Count; i++)
         {
             CollectibleDefinition def = CollectibleCatalog.At(i);
+            if (i >= 100)
+            {
+                keepsakes++;
+                CollectibleSeriesInfo yearly = CollectibleCatalog.GetSeries(def.Series);
+                Check(def.Series == CollectibleSeries.Keepsakes && !CollectibleCatalog.IsDroppable(def), "only yearly keepsakes follow the 100: " + def.Key);
+                Check(!yearly.CountsForSet && !yearly.Local, "yearly keepsakes are outside every set");
+                Check(def.TypeId > BossRushItemIds.CollectionBook, "keepsakes take fresh TypeIDs after the album: " + def.Key);
+                Check(CollectibleCatalog.Get(def.TypeId) == def, "Get finds a keepsake past the contiguous block: " + def.Key);
+                Check(keys.Add(def.Key), "unique key: " + def.Key);
+                Check(def.LocKey == "BossRush_Collectible_" + def.Key, "loc key follows the key");
+                continue;
+            }
+            Check(CollectibleCatalog.IsDroppable(def), "the first 100 can drop: " + def.Key);
             Check(def.TypeId == BossRushItemIds.CollectibleFirst + i, "TypeIDs are contiguous from 500119: " + def.Key);
             Check(CollectibleCatalog.Get(def.TypeId) == def, "Get by TypeID returns the same row: " + def.Key);
             Check(keys.Add(def.Key), "unique key: " + def.Key);
@@ -59,9 +74,11 @@ internal static class Program
         Check(BossRushItemIds.CollectionBook == BossRushItemIds.CollectibleLast + 1, "album follows the last collectible");
         int[] expected = { 0, 24, 22, 18, 14, 10, 6, 5, 1 };
         for (int q = 1; q <= 8; q++) Check(perQuality[q] == expected[q], "tier " + q + " count is " + expected[q] + ", got " + perQuality[q]);
+        Check(keepsakes >= 1 && CollectibleCatalog.Get(BossRushItemIds.KeepsakeResearchNotes2026) != null, "the 2026 notes are a yearly keepsake");
         for (int s = 0; s < CollectibleCatalog.SeriesCount; s++)
         {
             CollectibleSeriesInfo info = CollectibleCatalog.GetSeries((CollectibleSeries)s);
+            if (!info.Droppable) { Check(perSeries[s] == 0 && s == (int)CollectibleSeries.Keepsakes, "only the yearly series stays out of crates"); continue; }
             int size = info.Local ? 8 : (info.CountsForSet ? 11 : 6);
             Check(perSeries[s] == size, info.NameEN + " has " + size + " items, got " + perSeries[s]);
         }
@@ -228,7 +245,7 @@ internal static class Program
             "registered ids are written sorted");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"registered\":[500118]}") == null, "out-of-range id rejects the save");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"registered\":[500119,500119]}") == null, "duplicate id rejects the save");
-        Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"paidSeries\":[12]}") == null, "unknown series rejects the save");
+        Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"paidSeries\":[" + CollectibleCatalog.SeriesCount + "]}") == null, "unknown series rejects the save");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":2}") == null, "unknown schema rejects the save");
         CollectionBookData empty = CollectionBookPersistence.Decode("{\"schemaVersion\":1}");
         Check(empty != null && empty.Registered.Count == 0 && !empty.BookUnlocked, "missing keys read as nothing happened");

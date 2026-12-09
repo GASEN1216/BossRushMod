@@ -60,7 +60,8 @@ namespace BossRush
             for (int i = 0; i < CollectibleCatalog.Count; i++)
             {
                 CollectibleDefinition def = CollectibleCatalog.At(i);
-                if (def != null && def.Quality >= minQuality && def.Quality <= maxQuality) pool.Add(def);
+                // 年礼只随生日礼包送，不在随机给的范围里。
+                if (def != null && CollectibleCatalog.IsDroppable(def) && def.Quality >= minQuality && def.Quality <= maxQuality) pool.Add(def);
             }
             if (pool.Count == 0) { report(L10n.T("这一档没有收集品", "No collectible in that tier"), true); return; }
             CollectibleDefinition pick = pool[UnityEngine.Random.Range(0, pool.Count)];

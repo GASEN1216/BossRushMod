@@ -883,7 +883,9 @@ namespace BossRush
 
             sending = true;
             hasExplicitStatus = true;
-            SetStatus(L10n.T("正在将心愿送往星空…", "Sending your wish to the stars…"), BossRushUIColors.Accent, true);
+            SetStatus(BirthdayCalendar.FestivalNow
+                ? L10n.T("正在把祝福送往星空…", "Sending your kind words to the stars…")
+                : L10n.T("正在将心愿送往星空…", "Sending your wish to the stars…"), BossRushUIColors.Accent, true);
             RefreshUIState();
 
             StartCoroutine(WishFountainService.SendWish(
@@ -894,7 +896,8 @@ namespace BossRush
                     sending = false;
                     successDisplayed = true;
                     submittedThisSession = true;
-                    SetStatus(L10n.T("心愿送出去了", "Wish sent"), BossRushUIColors.SuccessText, true);
+                    SetStatus(BirthdayCalendar.FestivalNow ? L10n.T("祝福送出去了", "Sent") : L10n.T("心愿送出去了", "Wish sent"),
+                        BossRushUIColors.SuccessText, true);
                     RefreshUIState();
                     BeginSuccessBeat();   // 停 0.6 秒让「送出去了」这一拍被看到，再淡出并开始抽奖（UD-21）
                 },
@@ -917,7 +920,10 @@ namespace BossRush
         {
             if (titleText != null)
             {
-                titleText.text = L10n.T("写下你的心愿", "Write Your Wish");
+                // 12-16 起的生日活动周换成写祝福，不点破是谁的生日（2026-12-09 owner）。
+                titleText.text = BirthdayCalendar.FestivalNow
+                    ? L10n.T("写下你的祝福", "Write a Few Kind Words")
+                    : L10n.T("写下你的心愿", "Write Your Wish");
                 // 打开路径由 PlayWishInkOpen 在面板激活后算一次金笔（未激活时量不准字宽）；这里只管开着时切语言。
                 if (open) RefreshWishTitleStroke();
             }
@@ -926,9 +932,9 @@ namespace BossRush
 
             if (placeholderText != null)
             {
-                placeholderText.text = L10n.T(
-                    "在这里写下你的心愿……",
-                    "Write your wish here...");
+                placeholderText.text = BirthdayCalendar.FestivalNow
+                    ? L10n.T("今天是个特别的日子，写句祝福吧……", "Today is a special day. Write a few kind words...")
+                    : L10n.T("在这里写下你的心愿……", "Write your wish here...");
             }
 
             if (anonymousToggleLabelText != null)

@@ -422,8 +422,17 @@ namespace BossRush
                 rendered = data;
                 chinese = L10n.IsChinese;
                 titleText.text = CollectiblesLocalization.BookName;
-                int registered = data != null ? data.Registered.Count : 0;
-                progressText.text = L10n.T("已登记 ", "Logged ") + registered + " / " + CollectibleCatalog.Count;
+                // 总进度只数箱子里开得出的（不含年礼），错过某年的礼包也能满。
+                int registered = 0;
+                if (data != null)
+                {
+                    for (int i = 0; i < CollectibleCatalog.Count; i++)
+                    {
+                        CollectibleDefinition def = CollectibleCatalog.At(i);
+                        if (CollectibleCatalog.IsDroppable(def) && data.Registered.Contains(def.TypeId)) registered++;
+                    }
+                }
+                progressText.text = L10n.T("已登记 ", "Logged ") + registered + " / " + CollectibleCatalog.BookTotal;
 
                 for (int s = 0; s < seriesButtons.Count; s++)
                 {
@@ -466,6 +475,7 @@ namespace BossRush
         private static string RewardLine(CollectibleSeries series, CollectionBookData data)
         {
             CollectibleSeriesInfo info = CollectibleCatalog.GetSeries(series);
+            if (info != null && !info.Droppable) return L10n.T("年礼不算进集齐，一年一件。", "Keepsakes don't count toward a full set. One a year.");
             if (info == null || !info.CountsForSet) return L10n.T("珍品不算进集齐，见到了就是缘分。", "Treasures don't count toward a full set. Finding one is luck enough.");
             CollectibleTuning.SeriesBonus bonus = CollectibleTuning.BonusOf(series);
             string reward = L10n.T("集齐：奖金 ", "Complete: ") + CollectibleTuning.SeriesCash(series).ToString("N0")
@@ -477,6 +487,7 @@ namespace BossRush
         private static string WhereLine(CollectibleSeriesInfo info)
         {
             if (info == null) return string.Empty;
+            if (!info.Droppable) return L10n.T("每年 12 月随礼包寄来。", "Arrives with a parcel every December.");
             if (info.Local) return L10n.T("只在", "Found only in ") + info.Name + L10n.T("的箱子里出现。", " crates.");
             if (info.CountsForSet) return L10n.T("哪张图的箱子里都可能翻到。", "Can turn up in crates on any map.");
             return L10n.T("哪张图都可能有，但极少有人见过。", "Could be anywhere, but hardly anyone has seen one.");
@@ -544,25 +555,22 @@ namespace BossRush
             name.overflowMode = TextOverflowModes.Ellipsis;
             name.raycastTarget = false;
 
-            // 已登记的 6–8 档挂鎏金边框（与背包格子同一套）；金框和品质色内辉已经表明档次，顶上的品质细条收起。
-            if (registered && CollectibleSlotFrame.HasFrame(def.Quality))
-            {
-                bar.SetActive(false);
-                CollectibleSlotFrame.AttachToCard(card.GetComponent<RectTransform>(), def.Quality, iconHolder.transform, stroke);
-            }
-            // 记下描边的本色（金框卡片的描边已被改过），取消选中时还原。
+            // 卡片一律只用顶上的品质细条表示档次，不挂格子边框：纸底卡片上改描边色或在里面加线都显脏、像框中套框
+            // （2026-12-09 owner 看实机截图否掉），6–8 档的边框只留在官方物品格里。
+            // 记下描边的本色，取消选中时还原。
             view.Stroke = stroke;
             view.StrokeColor = stroke != null ? stroke.color : BossRushUIColors.Stroke;
             return card;
         }
 
         /// <summary>
-        /// 选中一张卡：上一张描边还原，这一张换 WarningText 描边（UI 共识 §6），详情卡跟着换。
+        /// 选中一张卡：上一张描边还原，这一张换成贴着纸边的 WarningText 细线（UI 共识 §6），详情卡跟着换。
+        /// 换色走 <see cref="BossRushInkTheme.SetCardStrokeColor"/>：直接把墨笔边染成选中色会露出干笔的飞白断口，看着脏。
         /// 墨环与笔扫声只在玩家点卡时放（<paramref name="byPlayer"/>）：打开、切系列、登记状态变化重建卡片时静默选中。
         /// </summary>
         private void SelectCard(CardView view, bool byPlayer = false)
         {
-            if (selectedCard != null && selectedCard.Stroke != null) selectedCard.Stroke.color = selectedCard.StrokeColor;
+            if (selectedCard != null) BossRushInkTheme.SetCardStrokeColor(selectedCard.Stroke, selectedCard.StrokeColor);
             selectedCard = view;
             if (view == null || view.Def == null)
             {
@@ -573,7 +581,7 @@ namespace BossRush
                 return;
             }
             selectedTypeId = view.Def.TypeId;
-            if (view.Stroke != null) view.Stroke.color = BossRushUIColors.WarningText;
+            BossRushInkTheme.SetCardStrokeColor(view.Stroke, BossRushUIColors.WarningText);
             if (byPlayer && view.Root != null)
             {
                 BossRushInkWidgets.PlayActionRipple(

@@ -61,6 +61,12 @@
 - Tier 7: Savings Vault Gold Bar, Solid Gold Rubber Duck, Qinglan Star Core, Duck King's Scepter, Skyburner's Dragon Pearl, worth about 340,000 to 760,000.
 - Tier 8: the **First Duck King's Golden Egg**, worth 29,470,423, more than the crown; high-value crates only.
 
+## Yearly Keepsakes
+
+- One arrives with the parcel every December; never found in crates.
+- 2026: **Little Pig Shark's Notes · 2026**, tier 6.
+- Loggable on its own album page, but not part of the 100 and not part of set rewards.
+
 ## Value
 
 - Tier 1 about 800-1,300, tier 2 1,200-2,200, tier 3 1,900-2,800.

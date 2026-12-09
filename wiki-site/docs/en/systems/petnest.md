@@ -72,6 +72,7 @@
 - It comes to look when you open a crate, frets when you're nearly down, and looks toward enemies nearby.
 - Go out together, feed it and pat it, and it warms up to you: **Still shy**, **Used to you**, **Fond of you**, **Never leaves your side**.
 - Once it's **Fond of you**, it brings you little things back at base, once a day at most.
+- In the week from December 16, the first thing it brings you that year is a whole birthday cake.
 - It remembers the bosses you took down together. Click it on the Partners page and it recalls one.
 - Of the ones you leave at home, the **4** closest to you stay out and about: they wander, nap and play together. Walk up and pet them.
 - Come back from a raid and they run to meet you. If you went down out there, they sit with you for a while.

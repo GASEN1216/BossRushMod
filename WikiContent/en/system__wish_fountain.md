@@ -24,6 +24,7 @@
 
 - Other players' wishes rise on paper lanterns beside the panel: text only, no names, 12 on screen at most.
 - The `Lanterns` switch top-right turns them off.
+- For a week from December 16 the lanterns turn red and the title asks for a few kind words; what's written that week rises first, and stops rising once the week is over.
 
 ### Wish Reward
 

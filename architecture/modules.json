@@ -1601,6 +1601,43 @@
       ]
     },
     {
+      "id": "birthday",
+      "title": "12 月生日活动（每年礼包、随机传送药剂、年礼收集品、活动周的许愿台 / NPC 见闻 / 伙伴蛋糕）",
+      "kind": "content",
+      "paths": [
+        "Integration/Birthday/**/*.cs"
+      ],
+      "entry": "Integration/Birthday/BirthdayRuntimeModule.cs",
+      "state_owner": "BirthdayRuntimeModule（日子与礼包内容在 BirthdayCalendar）",
+      "public_api": [
+        "BirthdayCalendar",
+        "BirthdayNews.TryNpcLine"
+      ],
+      "data": [],
+      "tests": [
+        "tests/DeferredIntegrationBootstrapGuard.py",
+        "tests/fixtures/BirthdayCakeGift",
+        "tests/fixtures/PetNestCare",
+        "tests/fixtures/CollectibleLoot"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/高级功能/12 月生日活动.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "items",
+        "collectibles",
+        "wish-fountain",
+        "pet-nest",
+        "npcs",
+        "affinity"
+      ]
+    },
+    {
       "id": "bestiary",
       "title": "鸭科夫百兽志（官方出击图的群系敌怪：玩家周围环带刷怪、家族克隆 preset、图鉴与岚潮外溢）",
       "kind": "content",

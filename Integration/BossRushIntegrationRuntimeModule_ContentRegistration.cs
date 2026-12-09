@@ -86,6 +86,7 @@ namespace BossRush
             SilenceBellWeaponConfig.InjectLocalization();
             ZhurongWeaponConfig.InjectLocalization();
             NurseBellConfig.InjectLocalization();
+            RandomTeleportPotionConfig.InjectLocalization();
             EclipseBloomLocalization.Inject();
             _owner.InjectReverseScaleLocalizationFromRuntimeModule();
             LocalizationInjector.InjectWeddingBuildingLocalization();

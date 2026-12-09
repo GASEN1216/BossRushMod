@@ -156,6 +156,8 @@ namespace BossRush
             TidegateProgressDebugControls.Build(parent, host, report);
             // 同页挂上收集品区（owner 2026-11-19）：必出、倍率、给物品、收藏册全登记 / 清空；同款自建面板，宿主仍不加行。
             CollectiblesDebugControls.Build(parent, host, report);
+            // 同页挂上 12 月生日活动区（2026-12-09）：当成活动周、重置今年礼包 / 伙伴蛋糕、给药剂；同款自建面板，宿主仍不加行。
+            BirthdayDebugControls.Build(parent, host, report);
             // 同页挂上百兽志区（2026-11-29 打样）：一个按钮开 / 关验收引导（2026-11-30），开引导时关掉菜单；同款自建面板，宿主仍不加行。
             BestiaryDebugControls.Build(parent, host, close, report);
         }

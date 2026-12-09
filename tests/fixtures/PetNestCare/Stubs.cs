@@ -98,6 +98,9 @@ namespace Saves
 namespace BossRush
 {
     internal class ModBehaviour{public static void DevLog(string s){}}
+    internal static class BossRushItemIds{public const int BirthdayCake=500002;}
+    // 生日活动周的伙伴蛋糕：夹具只记「今年还该不该叼」和记过几次档
+    internal static class BirthdayCalendar{public static bool CakeDue;public static int Marked;internal static bool PetCakeDue{get{return CakeDue;}}internal static void MarkPetCakeGiven(){CakeDue=false;Marked++;}}
     internal static class L10n{public static bool IsChinese=true;public static string T(string cn,string en){return IsChinese?cn:en;}}
     internal class PetNestPetRecord{public int exp,level=1,behaviour,bond,careerCount;public long lastFeedUtcTicks,birthTicks,lastGiftDay;public string personalityId,memories;public PetNestPetRecord Clone(){return(PetNestPetRecord)MemberwiseClone();}}
     internal static class PetNestTuning{public const int FeedExp=20;public const double FeedCooldownMinutes=10;public const float FeedHealRatio=.1f;public const string PersonalityReckless="reckless",PersonalityCautious="cautious",PersonalityLazy="lazy",PersonalityLoyal="loyal";}

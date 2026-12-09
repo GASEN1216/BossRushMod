@@ -23,6 +23,7 @@ ITEM_CONFIGS = (
     "BrickStoneConfig", "CalmingDropsConfig", "DiamondConfig", "DiamondRingConfig",
     "DingdangDrawingConfig", "EmergencyRepairSprayConfig", "FateEchoRelicConfig",
     "FoldableCoverPackConfig", "NurseBellConfig", "PeaceCharmConfig", "PortableSafeZoneDeviceConfig",
+    "RandomTeleportPotionConfig",
     "ReinforcedRoadblockPackConfig", "WildHornConfig", "ZombieTideBeaconConfig",
     "ZombieTideInvitationConfig",
 )

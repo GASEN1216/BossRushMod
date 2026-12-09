@@ -66,6 +66,7 @@ namespace BossRush
         private static readonly float[] DepthWeights = { 0.4f, 0.35f, 0.25f };
 
         private static readonly Color LitPaper = new Color(1f, 0.87f, 0.64f, 0.94f);      // 被火映暖的灯纸
+        private static readonly Color ShouPaper = new Color(0.96f, 0.52f, 0.40f, 0.94f);  // 生日活动周的朱红寿灯（BirthdayCalendar）
         private static readonly Color InnerLight = new Color(1f, 0.76f, 0.40f, 0.42f);
         private static readonly Color RimInk = new Color(0.16f, 0.10f, 0.06f, 0.9f);
         private static readonly Color FrameInk = new Color(0.22f, 0.13f, 0.07f, 0.75f);
@@ -79,6 +80,7 @@ namespace BossRush
             public CanvasGroup group;
             public RectTransform body;
             public Image halo;
+            public Image paper;
             public Image glow;
             public Image flame;
             public Image core;
@@ -601,6 +603,8 @@ namespace BossRush
                 lantern.rect.SetParent(layer, false);
             }
             lantern.group.alpha = 0f;
+            // 灯笼进池复用，灯纸颜色每次取灯时按当天定（池子可能在 12-16 之前就预热好了）。
+            if (lantern.paper != null) lantern.paper.color = BirthdayCalendar.FestivalNow ? ShouPaper : LitPaper;
             lantern.rect.gameObject.SetActive(true);
             lantern.active = true;
             return lantern;
@@ -632,6 +636,7 @@ namespace BossRush
             paper.pixelsPerUnitMultiplier = 1.5f;
             paper.color = LitPaper;
             paper.raycastTarget = false;
+            lantern.paper = paper;
 
             lantern.glow = CreateImage("InnerLight", lantern.body, BossRushInkSkin.GetGlowSprite(), Vector2.zero);
             Image frame = BossRushInkSkin.AddInkFrame(paper, FrameInk, 1.6f);

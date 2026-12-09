@@ -42,6 +42,9 @@ namespace BossRush
             // 岚潮外溢后，问候 / 闲聊偶尔换成一句百兽志见闻（只读存档、只说见闻；没有就照常）。
             if (category == DialogueCategory.Greeting || category == DialogueCategory.Idle)
             {
+                // 12-16 起的生日活动周，偶尔先说一句活动周见闻（BirthdayNews）。
+                string birthday = BirthdayNews.TryNpcLine(npcId);
+                if (!string.IsNullOrEmpty(birthday)) return birthday;
                 string news = BestiaryNews.TryNpcLine(npcId);
                 if (!string.IsNullOrEmpty(news)) return news;
             }

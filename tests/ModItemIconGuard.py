@@ -175,6 +175,17 @@ def validate(root=ROOT):
             errors.append("无法解析收集品物品号范围")
         else:
             expected |= set(range(first, last + 1))
+        # 连续段之后的「年礼」（每年随 12 月礼包送一件，2026-12-09 起）逐个列在 CollectibleTypeIds() 的 keepsakes 数组里。
+        keepsakes = re.search(r"int\[\]\s+keepsakes\s*=\s*\{([^}]*)\}", body(REGISTRY, "private static int[] CollectibleTypeIds()"))
+        if not keepsakes:
+            errors.append("无法解析年礼物品号（CollectibleTypeIds 的 keepsakes 数组）")
+        else:
+            for token in re.findall(r"[\w.]+", keepsakes.group(1)):
+                value = int(token) if token.isdigit() else ref_value(token)
+                if value is None:
+                    errors.append("年礼物品号解析失败: " + token)
+                else:
+                    expected.add(value)
     bestiary_first = None
     if "BestiaryTypeIds()" in plans:
         bestiary_first = ref_value("BestiaryItemIds.First")
@@ -220,8 +231,13 @@ def validate(root=ROOT):
                 current = None
 
     catalog = source("Integration/Collectibles/CollectibleCatalog.cs")
-    for m in re.finditer(r"new CollectibleDefinition\((\d+),\s*\"([a-z0-9_]+)\"", catalog):
-        declare(int(m.group(1)), "collectible_" + m.group(2), "CollectibleCatalog")
+    for m in re.finditer(r"new CollectibleDefinition\(([\w.]+),\s*\"([a-z0-9_]+)\"", catalog):
+        # 连续段写数字；年礼写 BossRushItemIds 常量名
+        type_id = int(m.group(1)) if m.group(1).isdigit() else ref_value(m.group(1))
+        if type_id is None:
+            errors.append("CollectibleCatalog: 物品号解析失败 " + m.group(1))
+        else:
+            declare(type_id, "collectible_" + m.group(2), "CollectibleCatalog")
     book = source("Integration/Collectibles/CollectionBookItem.cs")
     book_id = re.search(r"const int TypeId = ([\w.]+);", book)
     book_icon = re.search(r"const string IconName = \"([a-z0-9_]+)\";", book)

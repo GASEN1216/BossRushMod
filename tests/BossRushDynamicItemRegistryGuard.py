@@ -242,8 +242,15 @@ def main() -> int:
         return fail("Birthday Cake food value must remain unchanged")
     if "LocalizationInjector.InjectCakeLocalization(birthdayCakeTypeId);" not in birthday_cake_runtime:
         return fail("Birthday Cake localization must use its runtime-confirmed TypeID")
-    if 'private const string BIRTHDAY_CAKE_GIVEN_KEY = "BossRush_BirthdayCakeGiven_2024";' not in birthday_cake_runtime:
-        return fail("Birthday Cake must retain its existing once-per-save key")
+    # 2026-12-09 owner：12 月礼包由「每存档一次」改为「每存档每年一份」，键带年份、送到之后才写。
+    birthday_calendar = Path("Integration/Birthday/BirthdayCalendar.cs").read_text(encoding="utf-8")
+    if 'return "BossRush_BirthdayGift_" + year;' not in birthday_calendar:
+        return fail("Birthday gift key must stay BossRush_BirthdayGift_<year> (one parcel per save per year)")
+    gift_check = "".join(extract_method(birthday_cake_runtime, "private void CheckAndGiveDecemberBirthdayCake()").split())
+    if "BirthdayCalendar.GiftKey(year)" not in gift_check or "Saves.SavesSystem.Save<bool>(giftKey,true);" not in gift_check:
+        return fail("Birthday gift must check and write the yearly key")
+    if gift_check.find("ItemUtilities.SendToPlayer(") > gift_check.find("Saves.SavesSystem.Save<bool>(giftKey,true);"):
+        return fail("Birthday gift must write the yearly key only after the parcel is delivered")
     if "internal void AddTagsToItem(Item itemPrefab, string[] tagNames)" not in birthday_cake_runtime:
         return fail("Birthday Cake runtime module must own the shared dynamic-item tag helper")
     if 'AddTagsToItem(itemPrefab, new string[] { "Key", "SpecialKey" });' not in registry:

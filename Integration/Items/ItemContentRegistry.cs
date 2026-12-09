@@ -44,6 +44,7 @@ namespace BossRush
             NewWeaponItemConfigurators.RegisterAll();
             ItemFactory.RegisterConfigurator(AstralStaffConfig.TypeId, item => AstralStaffWeaponConfig.TryConfigure(item));
             NurseBellConfig.RegisterConfigurator();
+            RandomTeleportPotionConfig.RegisterConfigurator();
             EquipmentConfiguratorBootstrap.RegisterAll();
         }
     }

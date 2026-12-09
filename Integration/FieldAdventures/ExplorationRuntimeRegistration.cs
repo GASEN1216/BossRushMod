@@ -16,6 +16,7 @@ namespace BossRush
             host.Register(new ArchaeologistRuntimeModule());
             host.Register(new ZhurongMingQuest());
             host.Register(new RaidTierRuntimeModule());
+            host.Register(new BirthdayRuntimeModule());
         }
     }
 }

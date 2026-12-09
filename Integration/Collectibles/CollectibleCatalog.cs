@@ -31,6 +31,8 @@ namespace BossRush
         Arena = 9,
         Companions = 10,
         Treasures = 11,
+        /// <summary>年礼：每年 12 月生日礼包寄来的那一件（BirthdayCalendar），不进箱子、不算集齐。</summary>
+        Keepsakes = 12,
     }
 
     /// <summary>一件收集品的定义。</summary>
@@ -66,10 +68,12 @@ namespace BossRush
         internal readonly string NameCN, NameEN;
         internal readonly bool Local;
         internal readonly bool CountsForSet;
+        /// <summary>会不会从箱子里开出来；年礼只随生日礼包送。</summary>
+        internal readonly bool Droppable;
 
-        internal CollectibleSeriesInfo(CollectibleSeries series, string nameCN, string nameEN, bool local, bool countsForSet)
+        internal CollectibleSeriesInfo(CollectibleSeries series, string nameCN, string nameEN, bool local, bool countsForSet, bool droppable = true)
         {
-            Series = series; NameCN = nameCN; NameEN = nameEN; Local = local; CountsForSet = countsForSet;
+            Series = series; NameCN = nameCN; NameEN = nameEN; Local = local; CountsForSet = countsForSet; Droppable = droppable;
         }
 
         internal string Name { get { return L10n.T(NameCN, NameEN); } }
@@ -94,6 +98,7 @@ namespace BossRush
             new CollectibleSeriesInfo(CollectibleSeries.Arena, "竞技场传说", "Arena Legends", false, true),
             new CollectibleSeriesInfo(CollectibleSeries.Companions, "伙伴旧物", "Companions' Keepsakes", false, true),
             new CollectibleSeriesInfo(CollectibleSeries.Treasures, "珍品", "Treasures", false, false),
+            new CollectibleSeriesInfo(CollectibleSeries.Keepsakes, "年礼", "Yearly Keepsakes", false, false, false),
         };
 
         private static readonly CollectibleDefinition[] Items =
@@ -210,9 +215,31 @@ namespace BossRush
             new CollectibleDefinition(500216, "rare_duck_king_scepter", CollectibleSeries.Treasures, 7, 692184, 6.5f),
             new CollectibleDefinition(500217, "rare_dragon_pearl", CollectibleSeries.Treasures, 7, 761633, 4.0f),
             new CollectibleDefinition(500218, "rare_first_king_egg", CollectibleSeries.Treasures, 8, 29470423, 18.0f),
+            // 年礼（号段外，排在连续段之后，Get 走末尾的线性查找）：每年 12 月生日礼包里那一件，价值取 12-16
+            new CollectibleDefinition(BossRushItemIds.KeepsakeResearchNotes2026, "keepsake_2026_research_notes", CollectibleSeries.Keepsakes, 6, 12160, 0.1f),
         };
 
         internal static int Count { get { return Items.Length; } }
+
+        /// <summary>连续号段 500119-500218 的件数；之后是号段外的年礼。</summary>
+        private const int ContiguousCount = LastTypeId - FirstTypeId + 1;
+
+        /// <summary>收藏册总进度的分母：只数箱子里开得出的（不含年礼）。</summary>
+        internal static int BookTotal
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < Items.Length; i++) if (IsDroppable(Items[i])) count++;
+                return count;
+            }
+        }
+
+        internal static bool IsDroppable(CollectibleDefinition def)
+        {
+            CollectibleSeriesInfo info = def != null ? GetSeries(def.Series) : null;
+            return info != null && info.Droppable;
+        }
         internal static int SeriesCount { get { return SeriesTable.Length; } }
 
         internal static CollectibleDefinition At(int index)
@@ -220,13 +247,20 @@ namespace BossRush
             return index >= 0 && index < Items.Length ? Items[index] : null;
         }
 
-        /// <summary>按 TypeID 直取（表按 TypeID 连续排列）；不是收集品返回 null。</summary>
+        /// <summary>按 TypeID 取：连续号段按下标直取，号段外的年礼在表尾逐个比；不是收集品返回 null。</summary>
         internal static CollectibleDefinition Get(int typeId)
         {
             int index = typeId - FirstTypeId;
-            if (index < 0 || index >= Items.Length) return null;
-            CollectibleDefinition def = Items[index];
-            return def.TypeId == typeId ? def : null;
+            if (index >= 0 && index < ContiguousCount && index < Items.Length)
+            {
+                CollectibleDefinition def = Items[index];
+                return def.TypeId == typeId ? def : null;
+            }
+            for (int i = ContiguousCount; i < Items.Length; i++)
+            {
+                if (Items[i].TypeId == typeId) return Items[i];
+            }
+            return null;
         }
 
         internal static bool IsCollectible(int typeId) { return Get(typeId) != null; }

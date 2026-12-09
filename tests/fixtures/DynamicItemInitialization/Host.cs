@@ -581,6 +581,7 @@ namespace BossRush
     internal static class BestiaryItems { internal const string GearBundleName = "bestiary_gear"; internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static partial class BestiarySlingshot { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static partial class NurseBellConfig { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
+    internal static partial class RandomTeleportPotionConfig { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static class TemperingSolventConfig { internal static bool EnsureRuntimeRegistration() { return false; } }
     internal static class AstralStaffWeaponConfig { internal static bool EnsureRuntimeRegistration() { return false; } }
     internal static class NewWeaponPlaceholderRegistry { internal static bool EnsureRegistered(int id) { return false; } }

@@ -102,6 +102,7 @@ namespace BossRush
                 case BossRushItemIds.SilenceBell: return "collectible_sky_bronze_windbell";
                 // 复用天青铜风铃图标作为红绳铜铃（NurseBell）图标。
                 case BossRushItemIds.NurseBell: return "collectible_sky_bronze_windbell";
+                case BossRushItemIds.RandomTeleportPotion: return "random_teleport_potion";
                 default: return null;
             }
         }

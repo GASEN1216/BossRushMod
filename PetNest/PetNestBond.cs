@@ -178,7 +178,9 @@ namespace BossRush
             PetNestPetRecord live = PetNestService.TryGetPet(petId);
             if (live == null || today <= 0L || live.lastGiftDay == today || Stage(live) < StageClose) return false;
             bool first = live.lastGiftDay == 0L;
-            int typeId = first ? EggshellTypeId : PickGift(live.personalityId);
+            // 12-16 起的生日活动周：今年这个存档第一次送礼换成一整块生日蛋糕（每存档每年一次，BirthdayCalendar）。
+            bool birthdayCake = !first && BirthdayCalendar.PetCakeDue;
+            int typeId = first ? EggshellTypeId : birthdayCake ? BossRushItemIds.BirthdayCake : PickGift(live.personalityId);
             Item gift = null;
             string error;
             if (!PetNestPersistenceAccess.BeginTransaction(out error)) return false;
@@ -198,6 +200,7 @@ namespace BossRush
                 if (!accepted) return false;
                 gift.Drop(at, true, Vector3.up, 20f);
                 gift = null;
+                if (birthdayCake) BirthdayCalendar.MarkPetCakeGiven();
                 return true;
             }
             catch (Exception e)

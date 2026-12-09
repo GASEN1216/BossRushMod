@@ -160,5 +160,9 @@ namespace BossRush
         public const int Slingshot = 500448;
         /// <summary>红绳铜铃（内部标识 NurseBell）：羽织赠予的便携召唤铃（不可出售，999耐久可无限使用、冷却180秒）。配置在 Integration/Items/NurseBellConfig.cs。</summary>
         public const int NurseBell = 500449;
+        /// <summary>随机传送药剂：2026 年 12 月生日礼包里的小猪鲨新研究，喝下随机落到本图一个刷怪点。只随礼包送。配置在 Integration/Items/RandomTeleportPotionConfig.cs。</summary>
+        public const int RandomTeleportPotion = 500450;
+        /// <summary>年礼收集品「小猪鲨的研究手稿 · 2026」：随 2026 年 12 月生日礼包送，进收藏册年礼系列（不算集齐、不进掉落）。定义在 CollectibleCatalog。</summary>
+        public const int KeepsakeResearchNotes2026 = 500451;
     }
 }

@@ -232,17 +232,26 @@ def main() -> int:
     birthday_check = extract_method(birthday_cake_module_text, "private void CheckAndGiveDecemberBirthdayCake()")
     if not birthday_check:
         return fail("Birthday Cake monthly grant logic must remain in IntegrationRuntimeModule")
+    # 2026-12-09 owner：12 月礼包按年发（键带年份）；整份礼包先实例化齐、送到之后才写键。
     gift_order_error = require_order(birthday_check, [
-        "DateTime.Now.Month != 12",
-        "Saves.SavesSystem.KeyExisits(BIRTHDAY_CAKE_GIVEN_KEY)",
+        "if (!BirthdayCalendar.GiftSeasonNow)",
+        "string giftKey = BirthdayCalendar.GiftKey(year);",
+        "Saves.SavesSystem.KeyExisits(giftKey)",
         "if (birthdayCakeTypeId <= 0)",
-        "ItemAssetsCollection.InstantiateSync(birthdayCakeTypeId)",
-        "ItemUtilities.SendToPlayer(cakeItem, false, true)",
-        "Saves.SavesSystem.Save<bool>(BIRTHDAY_CAKE_GIVEN_KEY, true)",
+        "parcel = BuildBirthdayParcel(year);",
+        "ItemUtilities.SendToPlayer(item, false, true);",
+        "Saves.SavesSystem.Save<bool>(giftKey, true);",
         "ShowBirthdayBanner();",
-    ], "Birthday Cake grant semantics")
+    ], "Birthday gift grant semantics")
     if gift_order_error:
         return fail(gift_order_error)
+    birthday_parcel = extract_method(birthday_cake_module_text, "private List<Item> BuildBirthdayParcel(int year)")
+    if not birthday_parcel or require_order(birthday_parcel, [
+        "ItemAssetsCollection.InstantiateSync(birthdayCakeTypeId)",
+        "BirthdayCalendar.TryGetYearGift(year,",
+        "complete = true;",
+    ], "Birthday parcel build"):
+        return fail("Birthday parcel must build the cake first, add the year's items, and destroy partial parcels")
 
     for token in [
         "InitializeDynamicItems", "InitializeBirthdayCakeItem", "InitializeWikiBookItem", "InjectWikiBookLocalization",

@@ -145,6 +145,10 @@ class Program
             Check(PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==1&&PetNestService.Pet.memories.StartsWith("gift|1083|"),"the first present is its eggshell");
             Check(!PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==1,"once per day");
             PetNestService.Day=6;Check(PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==2&&PetNestService.Pet.memories.Split(';').Length==1,"next day another one");
+            // 生日活动周：今年第一份礼换成一整块生日蛋糕，落地后才记档，一年一次
+            PetNestService.Day=7;BirthdayCalendar.CakeDue=true;PetNestPersistenceAccess.RejectCommit=true;Check(!PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==2&&BirthdayCalendar.Marked==0&&BirthdayCalendar.CakeDue,"no save, no cake and the cake is still due");PetNestPersistenceAccess.RejectCommit=false;
+            Check(PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==3&&Item.Dropped[2]==BossRushItemIds.BirthdayCake&&BirthdayCalendar.Marked==1,"in the birthday week the year's present is a whole cake");
+            PetNestService.Day=8;Check(PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==4&&Item.Dropped[3]!=BossRushItemIds.BirthdayCake&&BirthdayCalendar.Marked==1,"one cake a year, then the usual trinkets");
             PetNestService.Day=0;PetNestService.Pet.lastGiftDay=1;Check(!PetNestBond.TryLeaveGift("pet",Vector3.up),"no clock, no present");
         });
         Console.WriteLine("PetNestCare "+checks+" assertions, "+failures+" failed cases");if(failures!=0)Environment.Exit(1);

@@ -63,6 +63,7 @@ namespace BossRush
             CollectibleItems.ResetStaticCaches();
             NurseBellConfig.ResetStaticCaches();
             NurseBellUsage.ResetStaticCaches();
+            RandomTeleportPotionConfig.ResetStaticCaches();
             NurseNpcRuntimeModule.ResetStaticCaches();
             ModConfigOptionLocalization.ResetStaticCaches();
             _owner = null;

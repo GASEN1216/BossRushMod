@@ -329,6 +329,10 @@ namespace BossRush
             new Text("rare_first_king_egg", "初代鸭王金蛋", "First Duck King's Golden Egg",
                 "传说第一位鸭王就是从这颗蛋里孵出来的。蛋壳是纯金的，里面是空的。",
                 "Legend says the first Duck King hatched from this egg. The shell is solid gold. Inside, it's empty."),
+            // 年礼（号段外，按 key 查找）
+            new Text("keepsake_2026_research_notes", "小猪鲨的研究手稿 · 2026", "Little Pig Shark's Notes · 2026",
+                "几页对折过的草稿纸，画满了箭头和问号，角上写着 2026。最后一页只有一行字：随机传送药剂，成了！",
+                "A few folded pages covered in arrows and question marks, with 2026 in the corner. The last page has a single line: Random Teleport Potion. It works!"),
         };
 
         private static Text Find(CollectibleDefinition def)
@@ -336,6 +340,11 @@ namespace BossRush
             if (def == null) return null;
             int index = def.TypeId - CollectibleCatalog.FirstTypeId;
             if (index >= 0 && index < Texts.Length && Texts[index].Key == def.Key) return Texts[index];
+            // 号段外的年礼排在表尾，按 key 找。
+            for (int i = Texts.Length - 1; i >= 0; i--)
+            {
+                if (Texts[i].Key == def.Key) return Texts[i];
+            }
             return null;
         }
 

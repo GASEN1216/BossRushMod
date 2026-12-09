@@ -618,6 +618,12 @@ namespace BossRush
                 FallbackLoader = NurseBellConfig.EnsureRuntimeRegistration
             }, NurseBellConfig.TYPE_ID);
 
+            // 随机传送药剂（500450）：生日礼包附送，零新增 bundle，克隆小物品 prefab。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = RandomTeleportPotionConfig.EnsureRuntimeRegistration
+            }, RandomTeleportPotionConfig.TYPE_ID);
+
             return plans;
         }
 
@@ -652,11 +658,17 @@ namespace BossRush
             return ids;
         }
 
-        /// <summary>收集品 TypeID 连续占 CollectibleFirst..CollectibleLast（定义表按号排列）。</summary>
+        /// <summary>
+        /// 收集品 TypeID：开箱的 100 件连续占 CollectibleFirst..CollectibleLast（定义表按号排列），
+        /// 之后是只随 12 月生日礼包送的「年礼」，每年新占一个号，在这里逐个列上（漏了重启后会退化成 FallbackItem）。
+        /// </summary>
         private static int[] CollectibleTypeIds()
         {
-            int[] ids = new int[BossRushItemIds.CollectibleLast - BossRushItemIds.CollectibleFirst + 1];
-            for (int i = 0; i < ids.Length; i++) ids[i] = BossRushItemIds.CollectibleFirst + i;
+            int[] keepsakes = { BossRushItemIds.KeepsakeResearchNotes2026 };
+            int contiguous = BossRushItemIds.CollectibleLast - BossRushItemIds.CollectibleFirst + 1;
+            int[] ids = new int[contiguous + keepsakes.Length];
+            for (int i = 0; i < contiguous; i++) ids[i] = BossRushItemIds.CollectibleFirst + i;
+            for (int i = 0; i < keepsakes.Length; i++) ids[contiguous + i] = keepsakes[i];
             return ids;
         }
 

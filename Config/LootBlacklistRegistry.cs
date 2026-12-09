@@ -236,6 +236,9 @@ namespace BossRush
                 BossRushItemIds.Slingshot,
                 // 红绳铜铃（NurseBell）为羽织好感赠礼，不进随机掉落。
                 BossRushItemIds.NurseBell,
+                // 随机传送药剂与年礼手稿只随 12 月生日礼包送，不进随机掉落。
+                BossRushItemIds.RandomTeleportPotion,
+                BossRushItemIds.KeepsakeResearchNotes2026,
             };
         }
     }
