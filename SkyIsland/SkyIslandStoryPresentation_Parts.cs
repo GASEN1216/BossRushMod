@@ -48,8 +48,14 @@ namespace BossRush
             button.colors = colors;
             // 焦点指示物是行边（见 ChoiceFocusLift）：当前项 Accent，移走换回 Stroke。
             // 和行底的 ColorTint 同一个时长渐变（UE-17），不再边框「啪」地跳、底色却在慢慢变。
+            // 焦点与选中栏的强调色画干净细线、常态换回墨笔边（BossRushInkTheme.FitCardStroke）；换回墨笔边时颜色当帧落定，
+            // 渐变途中是半浓的干笔，飞白会闪一下。
             Image stroke = index < buttonStrokes.Count ? buttonStrokes[index] : null;
-            if (stroke != null) stroke.CrossFadeColor(focused ? BossRushUIColors.Accent : RestStroke(index), focusFade, true, true);
+            if (stroke != null)
+            {
+                Color target = focused ? BossRushUIColors.Accent : RestStroke(index);
+                stroke.CrossFadeColor(target, BossRushInkTheme.FitCardStroke(stroke, target) ? focusFade : 0f, true, true);
+            }
         }
 
         /// <summary>行边的常态色：阅读页里正文正在显示的那一栏常亮 WarningText（B-32，见 MarkCurrent），其余 Stroke。</summary>

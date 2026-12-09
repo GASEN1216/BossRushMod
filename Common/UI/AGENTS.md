@@ -25,6 +25,7 @@
   - 面板是一张撕边纸，上面淡淡铺着岛和云海（`BossRushPaperSheet`，底画 `Assets/ui/SkyIsland/skyisland_paper.png`）；卡片和按钮是纸片九宫格；字用墨色；朱砂只给标题一笔、选中、焦点和每屏一个主操作。**不画金框**。
   - 面板底色是深色时不铺纸，战斗中的 HUD 仍是深底浅字。打开动效慢而沉，按钮不挂投影与斜面，危险按钮是浅纸红边红字。
   - 分段与页签用 `IntegrationUIFeedback.StyleSegment`：透明底，选中加粗加朱砂下划线，不描框。
+  - 纸底卡片的选中、焦点、悬停换色走 `BossRushInkTheme.SetCardStrokeColor`（`CrossFadeColor` 渐变的走 `FitCardStroke`）：强调色画贴着纸边的干净细线，淡墨常态色才用墨笔边。不要把墨笔边直接染成强调色，干笔的飞白断口会露出来，看着脏（`BossRushInkThemeGuard` 第 12 条）。
   - 换观感只动共享层与颜色；要动布局，先给 owner 前后对比图。接管点由 `BossRushInkThemeGuard` 守，不要绕开共享入口手写圆角描边、投影或高光。
   - 专门的面板（出征令一类）用 `Common/UI/BossRushInkSkin.cs`：`ApplyInkPanel`、`StyleInkButton`、`CreateBrushTitle`、`PlayInkReveal`、`StampSeal`；`BossRushInkColors` 是战斗特效、HUD 大标题与印章的水墨色，面板不用它。音效在 `Assets/Sounds/InkUI`。
 

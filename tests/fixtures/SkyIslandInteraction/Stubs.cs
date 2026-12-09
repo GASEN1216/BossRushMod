@@ -329,6 +329,12 @@ namespace BossRush
         internal static Color GetButtonTextColor(Color c) { return Color.white; }
         internal static void PlayOpenAnimation(GameObject go) { Opens++; }
     }
+    // 2026-12-09：选项行描边的强调色经 BossRushInkTheme.FitCardStroke 换成干净细线；夹具只看交互，不换形状，照常渐变。
+    internal static class BossRushInkTheme
+    {
+        internal static bool FitCardStroke(UnityEngine.UI.Image stroke, Color target) { return true; }
+    }
+
     internal static class ZombieModeUIHelper
     {
         internal sealed class ModalInputLease

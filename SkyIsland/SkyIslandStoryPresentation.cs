@@ -866,6 +866,8 @@ namespace BossRush
             if (stroke != null)
             {
                 stroke.color = Color.white;
+                // 阅读页里正显示的那一栏常亮 WarningText：画干净细线，不把干笔染浓（BossRushInkTheme.FitCardStroke）。
+                BossRushInkTheme.FitCardStroke(stroke, RestStroke(index));
                 stroke.CrossFadeColor(RestStroke(index), 0f, true, true);
             }
             buttonStrokes.Add(stroke);

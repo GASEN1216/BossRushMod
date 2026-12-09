@@ -16,6 +16,9 @@
 10. 两套色板：BossRushUIColors（面板，浅纸深字）与 BossRushHudColors（直接压在战斗画面上，深底浅字）成员一一对应；
    HUD 那套与 BossRushInkColors 同名语义同色，HUD 大标题等仍是原来的水墨。
 11. 纸底：浅色面板在描边入口与 ApplyInkPanel 两处铺 BossRushPaperSheet 并收掉墨笔外框；深色面板不铺（HUD 仍是深底浅字）。
+12. 卡片描边的强调色：墨笔边只配淡墨常态色，选中 / 焦点 / 悬停这类不透明色换成贴纸边的干净细线（SetCardStrokeColor /
+   FitCardStroke），换回墨笔边时颜色当帧落定。干笔染浓会露出飞白断口，看着脏（2026-12-09 owner 看收藏册截图指出）。
+   鸭王杯卡片的选中与悬停、天空岛阅读页选项行的焦点与当前栏都走这两个入口（收藏册由 CollectiblesCatalogGuard 守）。
 
 反向检查：逐条在内存里破坏生产源码，守卫必须转红。观感（墨笔边粗细、动效节奏）靠实机清单。
 """
@@ -36,6 +39,9 @@ FILES = {
     "anim": "Common/UI/BossRushUIAnimation.cs",
     "hud": "Common/UI/BossRushHudColors.cs",
     "paper": "Common/UI/BossRushPaperSheet.cs",
+    "modeh": "ModeH/ModeHUIPageParts.cs",
+    "story": "SkyIsland/SkyIslandStoryPresentation.cs",
+    "story_parts": "SkyIsland/SkyIslandStoryPresentation_Parts.cs",
 }
 MEMBER = re.compile(r"internal static readonly Color (\w+) =")
 TOKEN_PAIRS = (
@@ -193,6 +199,28 @@ def check(raw):
             "[纸底] 面板描边入口要先铺纸底，铺上了就不画墨笔外框")
     require("if(!raised&&BossRushPaperSheet.Attach(surface))return;" in compact(ink), "[纸底] ApplyInkPanel 的大面板同样先铺纸底")
     require("BossRushPaperSheet.ResetStaticCaches();" in compact(ink), "[纸底] 底画引用随水墨缓存一起清掉")
+
+    # 12. 卡片描边的强调色
+    fit = compact(body_of(theme, "internal static bool FitCardStroke(Image stroke, Color target)"))
+    require("if(target.a<=BrushMaxAlpha)" in fit and "ShapeFrame(stroke,frame);" in fit and "returnfalse;" in fit
+            and "stroke.sprite=line;" in fit,
+            "[卡片描边] FitCardStroke 要按目标色换形状：淡墨常态色换回墨笔边（返回 false），强调色换成干净细线")
+    brush_max = const_float(theme, "BrushMaxAlpha")
+    require(brush_max is not None and 0.3 <= brush_max <= 0.8,
+            "[卡片描边] BrushMaxAlpha 要落在淡墨常态色（Stroke 0.16、Divider 0.24）与不透明强调色之间")
+    set_color = compact(body_of(theme, "internal static void SetCardStrokeColor(Image stroke, Color color)"))
+    require("FitCardStroke(stroke,color);" in set_color and "stroke.color=color;" in set_color,
+            "[卡片描边] SetCardStrokeColor 先按颜色换形状再写颜色")
+    modeh = compact(src["modeh"])
+    require("BossRushInkTheme.SetCardStrokeColor(strokeImage,rest);" in modeh
+            and "strokeImage.color=" not in modeh and "_stroke.color=" not in modeh,
+            "[卡片描边] 鸭王杯卡片的选中与悬停描边要走 BossRushInkTheme.SetCardStrokeColor，不直接把墨笔边染成强调色")
+    focus = compact(body_of(src["story_parts"], "private void SetFocused(int index, bool focused)"))
+    require("stroke.CrossFadeColor(target,BossRushInkTheme.FitCardStroke(stroke,target)?focusFade:0f,true,true);" in focus,
+            "[卡片描边] 天空岛选项行的焦点要先经 FitCardStroke 换形状，换回墨笔边时颜色当帧落定")
+    choice = compact(body_of(src["story"], "private void BuildChoice("))
+    require("BossRushInkTheme.FitCardStroke(stroke,RestStroke(index));" in choice,
+            "[卡片描边] 天空岛选项行建出来时，正显示的那一栏（WarningText）要先换成干净细线")
     return errors
 
 
@@ -219,6 +247,12 @@ PROBES = (
     ("paper", "            if (host.Find(LayerName) != null) return true;\n", ""),
     ("theme", "if (BossRushPaperSheet.Attach(host.GetComponent<Image>())) stroke.enabled = false;\n                    else AddFiber(host);", "AddFiber(host);"),
     ("ink", "if (!raised && BossRushPaperSheet.Attach(surface)) return;", ""),
+    ("theme", "if (target.a <= BrushMaxAlpha)", "if (target.a <= 1f)"),
+    ("theme", "            FitCardStroke(stroke, color);\n", ""),
+    ("modeh", "BossRushInkTheme.SetCardStrokeColor(strokeImage, rest);", "if (strokeImage != null) strokeImage.color = rest;"),
+    ("modeh", "BossRushInkTheme.SetCardStrokeColor(_stroke, _rest);", "if (_stroke != null) _stroke.color = _rest;"),
+    ("story_parts", "BossRushInkTheme.FitCardStroke(stroke, target) ? focusFade : 0f", "focusFade"),
+    ("story", "                BossRushInkTheme.FitCardStroke(stroke, RestStroke(index));\n", ""),
 )
 
 
@@ -239,7 +273,7 @@ def main():
         for line in errors:
             print("  - " + line)
         return 1
-    print("BossRushInkThemeGuard: PASS（11 类接管点 + " + str(len(PROBES)) + " 个内存反向检查；观感靠实机）")
+    print("BossRushInkThemeGuard: PASS（12 类接管点 + " + str(len(PROBES)) + " 个内存反向检查；观感靠实机）")
     return 0
 
 

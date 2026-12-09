@@ -501,7 +501,10 @@ def check(raw_sources):
             PANEL + " 的键盘当前项没有走同一个 FocusColor：悬停与键盘又会是两种样子")
     # 2026-09-23 审美审查 UE-17：行边的颜色改由 CanvasRenderer 渐变承担（Graphic 置白、渲染色落在 Stroke / Accent），
     # 与行底 ColorTint 同步 0.08 秒；终值与旧写法相同，复算照旧。
-    require("stroke.CrossFadeColor(focused ? BossRushUIColors.Accent : RestStroke(index), focusFade, true, true);" in focused,
+    # 2026-12-09：焦点 / 当前栏的强调色经 BossRushInkTheme.FitCardStroke 换成干净细线（覆盖率不低于墨笔边，复算照旧偏保守），
+    # 换回墨笔边时颜色当帧落定；终值仍是 Accent / RestStroke。
+    require("Color target = focused ? BossRushUIColors.Accent : RestStroke(index);" in focused
+            and "stroke.CrossFadeColor(target, BossRushInkTheme.FitCardStroke(stroke, target) ? focusFade : 0f, true, true);" in focused,
             PANEL + " 的焦点不再把行边换成 Accent：只靠行底提亮的话焦点行对常态行在亮底图上只有 2.13:1（审核 F-01）")
     require("stroke.color = Color.white;" in choice and "stroke.CrossFadeColor(RestStroke(index), 0f, true, true);" in choice,
             PANEL + " 的选项行边没有当帧落在常态色：Graphic 置白之后渲染色不落定，行边会是一圈白（守卫按 Stroke 复算）")
@@ -604,7 +607,9 @@ def main():
         (PANEL, "BackgroundArtAlpha = 0.14f", "BackgroundArtAlpha = 0.75f"),
                 (PANEL, "HeroTitleBandAlpha = 0.82f", "HeroTitleBandAlpha = 0.10f"),
         (PANEL, 'MakeRect(hero, "TitleBand"', 'MakeRect(hero, "Removed"'),
-        (PANEL, "if (stroke != null) stroke.CrossFadeColor(focused ? BossRushUIColors.Accent : RestStroke(index), focusFade, true, true);", ""),
+        (PANEL, "stroke.CrossFadeColor(target, BossRushInkTheme.FitCardStroke(stroke, target) ? focusFade : 0f, true, true);", ""),
+        (PANEL, "Color target = focused ? BossRushUIColors.Accent : RestStroke(index);",
+                "Color target = RestStroke(index);"),   # 焦点不再换 Accent
         (PANEL, "stroke.CrossFadeColor(RestStroke(index), 0f, true, true);", ""),   # 行边渲染色不落定（白圈）
         (PANEL, "look != null && look.Current ? BossRushUIColors.WarningText : BossRushUIColors.Stroke",
                 "BossRushUIColors.Accent"),   # 常态行边不再是 Stroke
