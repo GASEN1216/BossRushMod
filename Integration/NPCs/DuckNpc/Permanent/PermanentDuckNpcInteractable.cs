@@ -291,6 +291,8 @@ namespace BossRush
                     (NPCSpouseHomeInteractable component) => component.NpcId = npcId);
             }
 
+            // 闸伯、晴禾、眠苔、折翎的委托：委托模块给这一组挂官方任务入口（幂等，别的人直接返回）。
+            NpcQuestRuntimeModule.RegisterPermanentNpc(npcId, this, groupList);
         }
 
         /// <summary>婚姻三件套的显隐。未婚时全部隐藏。</summary>

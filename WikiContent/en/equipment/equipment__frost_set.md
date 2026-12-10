@@ -15,6 +15,7 @@ A 2-piece ice set built around ice healing and freeze control; less damage than 
 ### How to Get It
 
 - **"???" boss drop**: Frost Crown and Ice Armor 20% each; regular raids count too.
+- **Craft them**: when neither piece drops, the "???" Boss sometimes drops a Frost Crown or Ice Armor blueprint instead (only ones you haven't registered and aren't carrying); register it at the Workbench.
 - **Dingdang's Shop**: from affinity 6, 30000 each, 1 per shop visit.
 
 ### 2-Piece Effect: Frost Ward

@@ -239,7 +239,7 @@ namespace BossRush
                 // 随机传送药剂与年礼手稿只随 12 月生日礼包送，不进随机掉落。
                 BossRushItemIds.RandomTeleportPotion,
                 BossRushItemIds.KeepsakeResearchNotes2026,
-                // 叮当 / 羽织 / 阿稳委托给的九张蓝图与配方只从委托来，不进随机掉落。
+                // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图只从这两条路来，不进随机掉落。
                 BossRushItemIds.BlueprintDragonHelm,
                 BossRushItemIds.BlueprintDragonArmor,
                 BossRushItemIds.BlueprintDragonBreath,
@@ -249,6 +249,28 @@ namespace BossRush
                 BossRushItemIds.BlueprintDragonCannon,
                 BossRushItemIds.BlueprintCloudSoar,
                 BossRushItemIds.RecipeCalmingDrops,
+                BossRushItemIds.BlueprintFrostmourne,
+                BossRushItemIds.BlueprintSoulreaper,
+                BossRushItemIds.BlueprintFrostCrown,
+                BossRushItemIds.BlueprintIceArmor,
+                BossRushItemIds.BlueprintThunderHorn,
+                BossRushItemIds.BlueprintThunderArmor,
+                BossRushItemIds.BlueprintFoldableCover,
+                BossRushItemIds.BlueprintRepairSpray,
+                BossRushItemIds.BlueprintRoadblock,
+                BossRushItemIds.BlueprintBarbedWire,
+                BossRushItemIds.RecipeHomecomingBento,
+                BossRushItemIds.BlueprintGreenearStrawHat,
+                BossRushItemIds.RecipeStarmossSalve,
+                BossRushItemIds.BlueprintMossgauzeMask,
+                BossRushItemIds.BlueprintVinewovenCuirass,
+                BossRushItemIds.BlueprintMirrorgrainPlate,
+                BossRushItemIds.BlueprintStarbrassVisorHelm,
+                BossRushItemIds.BlueprintRainhushEarmuffs,
+                BossRushItemIds.BlueprintOldMailbag,
+                BossRushItemIds.BlueprintWindbreakPack,
+                BossRushItemIds.BlueprintStargazerLensHelm,
+                BossRushItemIds.BlueprintWindbreakHood,
             };
         }
     }

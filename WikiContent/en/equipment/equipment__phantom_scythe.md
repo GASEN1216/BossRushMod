@@ -7,6 +7,7 @@ The Phantom Witch's scythe: spectral melee with **50% curse chance on every hit*
 ### Stats
 
 - **Type**: Melee / **Quality**: 6 / **Element**: Ghost / **Drop**: Phantom Witch (50%) / Kept on death while equipped in its slot; not if it's just in the backpack
+- **Craft it**: the Phantom Witch sometimes also drops the Soulreaper's Requiem blueprint (only if you haven't registered it and aren't carrying one); register it at the Workbench
 - Dmg 35.5 / Speed 1.56 / Range 2.22m / Crit 5.5% / Crit Dmg 1.33x / Pierce 3.8
 - Bleed 8% / Block 0.45 / Stamina 5/hit / Hit Delay 0.09s / **Move Speed 120%** / Gem Slots 2
 

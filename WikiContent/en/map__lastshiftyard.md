@@ -78,6 +78,15 @@ An abandoned marshalling yard where freight still runs at night: a train every t
 - Hand the stub to Yu Xiang (Talk, or automatically when boarding); clues need a safe extraction, and dying loses that run's clues and your stub.
 - Afterwards Yu Xiang tells you the next train type and premium platform each time, with the switch pre-set (you can change it). Optional; looting and extraction don't depend on it.
 
+### Quests: The Last Train
+
+Pick "Quests" with Yu Xiang. Two in a row; the second opens once the first is handed in.
+
+- **-1** — Bring out the three clues and give the Last Shift Ticket Stub to Yu Xiang
+- **-2** — Hand in 1 Escort Steel Stamp
+
+Each one also pays EXP and money. Clues and the stub are handed in as above; once that's done, report back to her. Earlier progress counts. A stamp you give her can't open the sealed side cabinet, so down the Chief Escort again if you want both.
+
 ### Items
 
 - **Escort Steel Stamp**: dropped by the chief escort; opens the sealed side cabinet once on your next trip.

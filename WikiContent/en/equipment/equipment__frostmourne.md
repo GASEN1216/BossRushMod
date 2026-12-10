@@ -7,6 +7,7 @@ Ice melee with a right-click **undead summon**. 50% extra drop from a vanilla Bo
 ### Stats
 
 - **Type**: Melee / **Quality**: 6 / **Element**: Ice / **Drop**: the vanilla "???" Boss (50% extra) / Kept on death while equipped in its slot; not if it's just in the backpack
+- **Craft it**: the "???" Boss sometimes also drops the Frostmourne blueprint (only if you haven't registered it and aren't carrying one); register it at the Workbench
 - Dmg 38.5 / Speed 1.54 / Range 2.0m / Crit 7% / Crit Dmg 1.4x / Pierce 4.2
 - Bleed 10.5% / Block 0.7 / Stamina 5/hit / Hit Delay 0.084s / Move Speed 107% / Cold Protection +2 / Gem Slots 2
 

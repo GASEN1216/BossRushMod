@@ -1,8 +1,9 @@
 // ============================================================================
-// NpcQuestPersistence.cs - 叮当 / 羽织 / 阿稳委托与九张蓝图的分槽事实（BossRush_NpcQuests_v1）
+// NpcQuestPersistence.cs - 常驻 NPC 委托与任务蓝图的分槽事实（BossRush_NpcQuests_v1）
 // ============================================================================
 // accepted[串]：手上那条（串内下标 + 1，0 没有）；done[串]：交过的（串内下标的位）；
-// kills[串]：手上那条「打倒 Boss」接下以后已经打倒了几回；recorded：已在工作台 / 医疗站录入的蓝图（下标 = TypeID - 500452 的位）。
+// kills[串]：手上那条「打倒 Boss」接下以后已经打倒了几回；recorded：已在工作台 / 医疗站 / 打印机录入的蓝图（下标 = TypeID - 500452 的位）。
+// 串按 NpcQuestCatalog 的序号存：旧档的数组比现在短（第一批只有 3 串），缺的按没接过读。recorded 用一个 int 的 0–30 位。
 // 存槽、写屏障与物理保存复用共享管线（形态同 ArchaeologistPersistence）。
 // 交付在 BeginDelivery / EndDelivery 之间：「交过了」、收走的物品、发下的蓝图同一批落盘；
 // 交付发了钱时，同一批再带上官方经济存档（口径同 SkyIslandStoryService.CollectPendingCash），读档不会钱和事实对不上。
@@ -182,7 +183,7 @@ namespace BossRush
             if (root == null || !root.TryGetInt("schemaVersion", out schema) || schema != 1
                 || !TryReadInts(root, "accepted", d.Accepted) || !TryReadInts(root, "done", d.Done)
                 || !TryReadInts(root, "kills", d.Kills) || !root.TryGetInt("recorded", out d.Recorded)) return null;
-            if (d.Recorded < 0 || d.Recorded >= (1 << NpcQuestCatalog.Blueprints.Length)) return null;
+            if (d.Recorded < 0 || (long)d.Recorded >= (1L << NpcQuestCatalog.Blueprints.Length)) return null;
             for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
             {
                 int length = NpcQuestCatalog.ChainLength(chain);

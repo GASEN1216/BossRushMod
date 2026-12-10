@@ -73,6 +73,16 @@ A seaside town that rises and falls with the tide; every trip lands at a differe
 - By his raft in the sewer; chat and gifts like other residents, stories at affinity 3, 5, 8 and 10.
 - He sells the **Dry Bag** from affinity 1 and **Duck Flippers** from affinity 4.
 
+### Quests: Old Tidegate
+
+The first one starts on its own when Old Zha's letter arrives; pick "Quests" at the raft for the other two. Each opens once the last one is handed in.
+
+- **-1** — Read Old Zha's letter and meet him at the raft
+- **-2** — Recover the four Gatekeeper's Log pages
+- **-3** — Give the Tide Pocket Watch to Old Zha
+
+Each one also pays EXP and money. Log pages and the watch are handed over as above; once that's done, report back at the raft. Earlier progress counts.
+
 ### Items
 
 - **Old Zha's Letter**: from Awen; reading it opens the raft route; rereadable.

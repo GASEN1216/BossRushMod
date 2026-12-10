@@ -23,7 +23,7 @@ Deliveries, storage and loot sweeping. No affinity needed; he also shares news f
 - **`Deposit All`** — All root items → Storage Point (skips locked)
 - **`Sweep Loot`** — Pay per lootbox to gather the scene's BossRush loot into one Awen pickup crate
 - **Item Retrieval** — Take stored items back
-- **Quests** — the Rush Delivery series; finish it for the Cloud Soar I blueprint
+- **Quests** — the Rush Delivery series: the Cloud Soar I blueprint and four sets of field-works printing data
 
 ## Storage Point
 
@@ -60,15 +60,19 @@ Successful extraction rewards are auto-sent to the Storage Point. Collect them f
 
 ## Quests: Rush Delivery
 
-Pick "Quests" when you talk to Awen. Five in a row; each opens once the last one is handed in.
+Pick "Quests" when you talk to Awen. Seven in a row; each opens once the last one is handed in.
 
 - **-1** — Hand in 2 Cardboard Boxes and 4 Tape
 - **-2** — Hand in 2 Walkie-Talkies and 2 PP3 Batteries
 - **-3** — Defeat the Dragon Descendant once
 - **-4** — Hand in 1 Compass and 1 Military Handheld Radio
 - **-5** — Defeat the Skyburner Dragon Lord once → Blueprint: Cloud Soar I
+- **-6** — Hand in 10 3D Printing Materials and 6 Tape → Printing Data: Foldable Cover Pack, Printing Data: Emergency Repair Spray
+- **-7** — Hand in 6 Intermediate Weapon Parts and 10 Metal Plates → Printing Data: Reinforced Roadblock Pack, Printing Data: Barbed Wire Pack
 
-Each one also pays EXP and money. Boss kills count from the moment you accept and must be your own; the Black Market Duck Cup doesn't count. Hand one in during a raid and the blueprint is sent home to your storage. Register it at the base **Workbench** to start crafting.
+Each one also pays EXP and money. Boss kills count from the moment you accept and must be your own; the Black Market Duck Cup doesn't count. Hand one in during a raid and the blueprint is sent home to your storage. Register a blueprint at the base **Workbench** to start crafting; register printing data at the **3D Printer** to start printing.
+
+Lose a quest drawing before registering it (not on you, in storage or at the courier) and Awen sends a new one to the courier when you're back at base, at most once a day.
 
 ## Locations
 

@@ -184,5 +184,50 @@ namespace BossRush
         public const int BlueprintCloudSoar = 500459;
         /// <summary>配方：安神滴剂（羽织委托「安神方 -5」，医疗站录入）。</summary>
         public const int RecipeCalmingDrops = 500460;
+        // 500461–500482：第二批委托 / Boss 掉落的蓝图与配方（同上克隆官方 286 / 396；打印机那四张配方标签 Printer）。
+        /// <summary>蓝图：霜之哀伤（「???」Boss 低概率额外掉落，没录入时才掉）。</summary>
+        public const int BlueprintFrostmourne = 500461;
+        /// <summary>蓝图：噬魂挽歌（幽灵女巫低概率额外掉落，没录入时才掉）。</summary>
+        public const int BlueprintSoulreaper = 500462;
+        /// <summary>蓝图：霜冠（「???」Boss 低概率额外掉落）。</summary>
+        public const int BlueprintFrostCrown = 500463;
+        /// <summary>蓝图：寒冰铠甲（「???」Boss 低概率额外掉落）。</summary>
+        public const int BlueprintIceArmor = 500464;
+        /// <summary>蓝图：雷神之角（风暴区 Boss 低概率额外掉落）。</summary>
+        public const int BlueprintThunderHorn = 500465;
+        /// <summary>蓝图：雷霆战甲（风暴区 Boss 低概率额外掉落）。</summary>
+        public const int BlueprintThunderArmor = 500466;
+        /// <summary>蓝图：折叠掩体包（阿稳委托「加急件 -6」，打印机）。</summary>
+        public const int BlueprintFoldableCover = 500467;
+        /// <summary>蓝图：应急维修喷剂（阿稳委托「加急件 -6」，打印机）。</summary>
+        public const int BlueprintRepairSpray = 500468;
+        /// <summary>蓝图：加固路障包（阿稳委托「加急件 -7」，打印机）。</summary>
+        public const int BlueprintRoadblock = 500469;
+        /// <summary>蓝图：阻滞铁丝网包（阿稳委托「加急件 -7」，打印机）。</summary>
+        public const int BlueprintBarbedWire = 500470;
+        /// <summary>配方：归航菜便当（晴禾委托「梯田 -1」，医疗站）。</summary>
+        public const int RecipeHomecomingBento = 500471;
+        /// <summary>蓝图：青穗斗笠（晴禾委托「梯田 -2」）。</summary>
+        public const int BlueprintGreenearStrawHat = 500472;
+        /// <summary>配方：星苔药膏（眠苔委托「药臼 -1」，医疗站）。</summary>
+        public const int RecipeStarmossSalve = 500473;
+        /// <summary>蓝图：苔纱面罩（眠苔委托「药臼 -2」）。</summary>
+        public const int BlueprintMossgauzeMask = 500474;
+        /// <summary>蓝图：藤编甲（折翎委托「守路人 -2」）。</summary>
+        public const int BlueprintVinewovenCuirass = 500475;
+        /// <summary>蓝图：镜纹甲（折翎委托「守路人 -3」）。</summary>
+        public const int BlueprintMirrorgrainPlate = 500476;
+        /// <summary>蓝图：星铜护目盔（苇白委托「风铃 -1」）。</summary>
+        public const int BlueprintStarbrassVisorHelm = 500477;
+        /// <summary>蓝图：静听耳罩（苇白委托「风铃 -2」）。</summary>
+        public const int BlueprintRainhushEarmuffs = 500478;
+        /// <summary>蓝图：旧邮包（浮舟委托「点名册 -1」）。</summary>
+        public const int BlueprintOldMailbag = 500479;
+        /// <summary>蓝图：断风行囊（浮舟委托「点名册 -2」）。</summary>
+        public const int BlueprintWindbreakPack = 500480;
+        /// <summary>蓝图：观星镜盔（钟守委托「铜牌 -1」）。</summary>
+        public const int BlueprintStargazerLensHelm = 500481;
+        /// <summary>蓝图：断风兜帽（钟守委托「铜牌 -2」）。</summary>
+        public const int BlueprintWindbreakHood = 500482;
     }
 }

@@ -1,8 +1,9 @@
 // ============================================================================
-// NpcBlueprints.cs - 委托给的九张蓝图 / 配方（500452–500460）：克隆注册、配方条目与录入
+// NpcBlueprints.cs - 委托与 Boss 给的蓝图 / 配方 / 设计图（500452–500482）：克隆注册、配方条目与录入
 // ============================================================================
-// 物品：工作台那八张克隆官方「蓝图：AK-47」286，医疗站那张克隆官方「配方：黑色药剂」396（同祝融、百兽志，零新增 bundle），
-//   ItemSetting_Formula.formulaID 改成本表的配方号；不可出售（只从委托来，卖掉就没了）。
+// 物品：工作台蓝图克隆官方「蓝图：AK-47」286，医疗站配方克隆官方「配方：黑色药剂」396，
+//   3D 打印机设计图克隆官方「设计图：电棍」1511（带 3D 打印设计图标签，在打印机录入；同祝融、百兽志，零新增 bundle），
+//   ItemSetting_Formula.formulaID 改成本表的配方号；不可出售（委托给的丢了由阿稳补寄，Boss 给的再打再掉）。
 // 配方：登记进共享配方表 CraftingRecipeRegistry（祝融、百兽志同一张），解锁事实在 BossRush_NpcQuests_v1 的 recorded，
 //   不写官方配方存档键。录入照百兽志：先把「已录入」写进本槽，写成了才收走蓝图（最坏是蓝图没收走，不会蓝图没了配方却没开）。
 // 进官方表：NpcQuestRuntimeModule 每秒补一次，已进的每条只剩一次字典查询。
@@ -28,6 +29,9 @@ namespace BossRush
 
         internal static string Description(NpcBlueprintDef def)
         {
+            if (def.Station == NpcCraftStation.Printer)
+                return L10n.T("用于在3D打印机处打印" + def.ProductZh + "的设计图。\n" + def.NoteZh,
+                    "Used at the 3D Printer to craft: " + def.ProductEn + ".\n" + def.NoteEn);
             return def.Medic
                 ? L10n.T("制作" + def.ProductZh + "的配方。录入后就能在医疗站做。\n" + def.NoteZh,
                     "Recipe for " + def.ProductEn + ". Once registered, craft it at the Medic Station.\n" + def.NoteEn)
@@ -46,7 +50,9 @@ namespace BossRush
 
         private static Item FindSource(NpcBlueprintDef def)
         {
-            try { return ItemAssetsCollection.GetPrefab(def.Medic ? NpcQuestCatalog.OfficialMedicRecipeTypeId : NpcQuestCatalog.OfficialBlueprintTypeId); }
+            int source = def.Station == NpcCraftStation.Medic ? NpcQuestCatalog.OfficialMedicRecipeTypeId
+                : def.Station == NpcCraftStation.Printer ? NpcQuestCatalog.OfficialPrinterDataTypeId : NpcQuestCatalog.OfficialBlueprintTypeId;
+            try { return ItemAssetsCollection.GetPrefab(source); }
             catch (Exception e)
             {
                 ModBehaviour.DevLog(LogPrefix + "取官方蓝图失败: " + e.Message);
@@ -93,7 +99,7 @@ namespace BossRush
 
         // ---------------- 配方表条目 ----------------
 
-        /// <summary>注册表里的这九条（CraftingRecipeRegistry.EnsureBuiltIns 调一次）。</summary>
+        /// <summary>注册表里的本表各条（CraftingRecipeRegistry.EnsureBuiltIns 调一次）。</summary>
         internal static List<CraftingRecipe> Entries()
         {
             NpcBlueprintDef[] all = NpcQuestCatalog.Blueprints;
@@ -126,7 +132,11 @@ namespace BossRush
             CraftingFormula formula = new CraftingFormula();
             formula.id = def.FormulaId;
             formula.result = new CraftingFormula.ItemEntry { id = def.ResultTypeId, amount = def.ResultAmount };
-            formula.tags = new[] { def.Medic ? NpcQuestCatalog.MedicTag : ZhurongFormula.WorkbenchTag };
+            formula.tags = new[]
+            {
+                def.Station == NpcCraftStation.Medic ? NpcQuestCatalog.MedicTag
+                    : def.Station == NpcCraftStation.Printer ? NpcQuestCatalog.PrinterTag : ZhurongFormula.WorkbenchTag
+            };
             formula.cost = new Cost { money = 0L, items = items };
             formula.unlockByDefault = false;
             formula.lockInDemo = false;
@@ -151,7 +161,7 @@ namespace BossRush
             for (int i = 0; i < all.Length; i++) CraftingRecipeRegistry.EnsureInjected(all[i].FormulaId);
         }
 
-        /// <summary>工作台「配方录入」交上本表的蓝图：先写「已录入」，写成了才收走原件。</summary>
+        /// <summary>工作台 / 医疗站 / 打印机「配方录入」交上本表的蓝图：先写「已录入」，写成了才收走原件。</summary>
         private static bool TryRegisterBlueprint(FormulasRegisterView view, Slot submitSlot, Item blueprint)
         {
             if (view == null || submitSlot == null || blueprint == null || submitSlot.Content != blueprint) return false;
@@ -171,7 +181,7 @@ namespace BossRush
             return true;
         }
 
-        /// <summary>撤回追加进官方表的九条（模块销毁时）。</summary>
+        /// <summary>撤回追加进官方表的本表各条（模块销毁时）。</summary>
         internal static void RemoveInjected()
         {
             NpcBlueprintDef[] all = NpcQuestCatalog.Blueprints;

@@ -38,7 +38,7 @@ namespace BossRush
                 case ZhurongConfig.TypeId: return "zhurong_flamethrower";
                 // 与官方蓝图同一张图（从官方 Blueprint 图标导出），一眼认得是蓝图
                 case BossRushItemIds.ZhurongBlueprint: return "zhurong_blueprint";
-                // 叮当 / 羽织 / 阿稳委托给的九张蓝图与配方：同一张官方蓝图图（原版的蓝图也共用一张）
+                // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图：同一张官方蓝图图（原版的蓝图也共用一张）
                 case BossRushItemIds.BlueprintDragonHelm: return "zhurong_blueprint";
                 case BossRushItemIds.BlueprintDragonArmor: return "zhurong_blueprint";
                 case BossRushItemIds.BlueprintDragonBreath: return "zhurong_blueprint";
@@ -48,6 +48,28 @@ namespace BossRush
                 case BossRushItemIds.BlueprintDragonCannon: return "zhurong_blueprint";
                 case BossRushItemIds.BlueprintCloudSoar: return "zhurong_blueprint";
                 case BossRushItemIds.RecipeCalmingDrops: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintFrostmourne: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintSoulreaper: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintFrostCrown: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintIceArmor: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintThunderHorn: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintThunderArmor: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintFoldableCover: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintRepairSpray: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintRoadblock: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintBarbedWire: return "zhurong_blueprint";
+                case BossRushItemIds.RecipeHomecomingBento: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintGreenearStrawHat: return "zhurong_blueprint";
+                case BossRushItemIds.RecipeStarmossSalve: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintMossgauzeMask: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintVinewovenCuirass: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintMirrorgrainPlate: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintStarbrassVisorHelm: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintRainhushEarmuffs: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintOldMailbag: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintWindbreakPack: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintStargazerLensHelm: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintWindbreakHood: return "zhurong_blueprint";
                 case BossRushItemIds.AdventureJournal: return "adventure_journal";
                 case AwenCourierTokenConfig.TYPE_ID: return "awen_courier_token";
                 case FlightConfig.TotemTypeIdBase: return "flight_totem";

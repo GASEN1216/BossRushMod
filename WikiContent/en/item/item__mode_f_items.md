@@ -15,7 +15,7 @@ Taunt Smoke and Chaos Detonator ignore the active-Boss cap; a new call waits unt
 
 ### Blood Hunt — Fortifications
 
-**Blood Hunt only.** From Boss kills or the Mystery Merchant.
+**Blood Hunt only.** From Boss kills or the Mystery Merchant; after Awen's Rush Delivery -6 / -7 you can also print all four at the base **3D Printer**.
 
 - **Foldable Cover Pack** (Green, stack 10) — Light cover, 250 HP
 - **Barbed Wire Pack** (Blue, stack 5) — Slows enemies, 200 HP

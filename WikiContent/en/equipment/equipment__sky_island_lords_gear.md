@@ -19,6 +19,7 @@
 
 - **Hanging-Root Huntmaster** (Hanging Root Wood, leading the beacon guards): there every raid, always drops one: Rootweave Mask 35%, Vinewoven Cuirass 35%, Hanging-Root Quiver 30%.
 - **Grain Sickle** (Green Terraces, the group between the waterwheel channel and the barn): there every raid, always drops one: Greenear Straw Hat 35%, Straw Raincoat 35%, Grain Sack 30%.
+- **Craft them**: Qinghe's quests give the Greenear Straw Hat blueprint and Zheling's give the Vinewoven Cuirass blueprint; register them at the Workbench.
 - Drops come at full durability and never appear in any random pool.
 
 ### Uses on the Isles

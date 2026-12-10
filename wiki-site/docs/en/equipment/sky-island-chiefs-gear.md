@@ -49,6 +49,7 @@
 - **Mirror Guest** (Mirrorwater Temple, **night only**): Mirrorgrain Plate **30%**.
 - **Galebreaker Chaser / Stalker / Warden** (return relay platforms at Hanging Root Wood, Fallen Star Workshop, and Windsong Boardwalk): Mantle / Pack / Hood, **40%** each.
 - **Jeff's prelude (Ground Zero)**: the Galebreaker Warden guarding the lost navigation instrument also drops the Hood **40%** of the time.
+- **Craft them**: quests from Miantai, Zheling, Weibai, Fuzhou and the Silent Bell Keeper give blueprints for the Mossgauze Mask, Mirrorgrain Plate, Rainhush Earmuffs, Old Mailbag, Galebreaker Pack and Galebreaker Hood; register them at the Workbench (see "Residents' quests" on the Sky Islands page).
 - "Night" is 22:00 to 06:00 game time; by day those two spots have only followers.
 - Drops come at full durability and never appear in any random pool.
 

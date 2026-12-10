@@ -1,12 +1,16 @@
 // ============================================================================
-// NpcQuestRuntimeModule.cs - 叮当 / 羽织 / 阿稳的委托（590224–590240，owner 2026-12-10 授权，AGENTS.md §10）
+// NpcQuestRuntimeModule.cs - 常驻 NPC 的委托（590224–590299，owner 2026-12-10 授权，AGENTS.md §10；现用到 590262）
 // ============================================================================
-// 走官方任务界面：三人身上各挂一个官方 QuestGiver（自定义给予者 5911 / 5912 / 5913），任务登记共享 OfficialQuestProjection。
-// Mod 分槽事实为权威（BossRush_NpcQuests_v1），官方任务快照由投影核心过滤。人在哪儿就在哪儿接、交（三人都不住基地）；死亡不撤销。
+// 走官方任务界面：每人身上挂一个官方 QuestGiver（自定义给予者，号见 NpcQuestCatalog.GiverIds），任务登记共享 OfficialQuestProjection。
+//   苇白 / 浮舟 / 钟守不另挂：接在岛上原有的航路任务给予者（5901–5903）下面，原有那条交了才出。
+// Mod 分槽事实为权威（BossRush_NpcQuests_v1），官方任务快照由投影核心过滤。人在哪儿就在哪儿接、交；死亡不撤销。
 // 目标：交物品由投影核心收（身上带够才能交）；「打倒某 Boss N 回」从接下那一刻起算，
-//   三位 Boss 自己的死亡回调经 OnBossDead 报进来（只算主角亲手打倒，基地与 Mode H 不算，同一只只算一次）。
+//   龙裔遗族 / 焚天龙皇 / 幽灵女巫自己的死亡回调经 OnBossDead 报进来，天空岛头目走 SkyIslandBossForge.Defeated
+//   （都只算主角亲手打倒，基地与 Mode H 不算，同一只只算一次）；
+//   剧情进度（闸伯、余响）只读各自剧情存档，剧情自己的交付路径不变，进度满了回去找人交差。闸伯的信寄到时第一条自己挂上。
 // 奖励：金钱在交付事实写入前发（写不进就收回，同 SkyIslandStoryService），经验在交付成功那一拍发（PayReward），
 //   蓝图 / 配方由投影核心按奖励物品发：在基地进背包（放不下进仓库），出击中寄往官方待领取区。
+// 丢图：交过的委托给的蓝图既没录入、身上 / 仓库 / 快递站也都找不到时，在基地每个游戏日最多由阿稳补寄一次（同闸伯补寄信）。
 // ============================================================================
 
 using System;
@@ -16,6 +20,8 @@ using BossRush.Utils;
 using Duckov.Quests;
 using Duckov.Quests.UI;
 using HarmonyLib;
+using ItemStatsSystem;
+using ItemStatsSystem.Data;
 using Saves;
 using UnityEngine;
 
@@ -47,6 +53,10 @@ namespace BossRush
         private int cashPaidQuest;
         private bool deliveryActive;
         private float tick;
+        private ModBehaviour owner;
+        private bool islandSubscribed;
+        /// <summary>上一次查丢图的官方游戏日（每天最多补寄一次；不进存档，重开游戏当天再查一回也只是多查一次）。</summary>
+        private long resendDay = long.MinValue;
 
         public override string ModuleName { get { return "NpcQuests"; } }
 
@@ -58,10 +68,16 @@ namespace BossRush
         public override void OnAwake(ModBehaviour host)
         {
             Current = this;
+            owner = host;
             persistence = new NpcQuestPersistence(OnSlotChanged);
+            if (!islandSubscribed)
+            {
+                SkyIslandBossForge.Defeated += OnIslandBossDefeated;
+                islandSubscribed = true;
+            }
             projection = host != null && host.OfficialQuestRuntime != null ? host.OfficialQuestRuntime.Projection : null;
             InjectLocalization();
-            if (projection == null) { Debug.LogWarning(LogTag + " 官方任务核心没准备好，叮当 / 羽织 / 阿稳的委托没注册"); return; }
+            if (projection == null) { Debug.LogWarning(LogTag + " 官方任务核心没准备好，常驻 NPC 的委托没注册"); return; }
             NpcQuestDef[] all = NpcQuestCatalog.Quests;
             for (int i = 0; i < all.Length; i++) projection.Register(Build(all[i]));
         }
@@ -70,8 +86,9 @@ namespace BossRush
         {
             LocalizationHelper.InjectLocalization(QuestVerbKey, L10n.T("任务", "Quests"));
             for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
-                LocalizationHelper.InjectLocalization("Character_" + NpcQuestCatalog.GiverIds[chain],
-                    L10n.T(NpcQuestCatalog.NpcNameZh(chain), NpcQuestCatalog.NpcNameEn(chain))); // 官方任务页按这个键写给予者名字
+                if (NpcQuestCatalog.HasOwnGiver(chain)) // 苇白 / 浮舟 / 钟守的名字由天空岛那边注入
+                    LocalizationHelper.InjectLocalization("Character_" + NpcQuestCatalog.GiverIds[chain],
+                        L10n.T(NpcQuestCatalog.NpcNameZh(chain), NpcQuestCatalog.NpcNameEn(chain))); // 官方任务页按这个键写给予者名字
             NpcQuestDef[] all = NpcQuestCatalog.Quests;
             for (int i = 0; i < all.Length; i++)
             {
@@ -95,10 +112,17 @@ namespace BossRush
             NpcBlueprints.InjectPending();
             if (!InLevel()) return;
             for (int chain = 0; chain < hosts.Length; chain++) TryAttach(chain);
+            TryAutoStart();
+            TryResendLostBlueprints();
         }
 
         public override void OnDestroy()
         {
+            if (islandSubscribed)
+            {
+                SkyIslandBossForge.Defeated -= OnIslandBossDefeated;
+                islandSubscribed = false;
+            }
             if (projection != null) projection.UnregisterClient(this);
             NpcBlueprints.RemoveInjected();
             if (persistence != null) persistence.Dispose();
@@ -107,6 +131,7 @@ namespace BossRush
             data = null;
             countedKills.Clear();
             for (int i = 0; i < hosts.Length; i++) hosts[i] = null;
+            owner = null;
             if (Current == this) Current = null;
         }
 
@@ -141,8 +166,9 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 三人不住基地：叮当、羽织在普通出击图，阿稳还跑竞技场与阵营模式，结婚的那位在婚礼教堂。
-        /// 所以人在哪儿就在哪儿接、交（官方原版的 NPC 也是人在哪儿任务就在哪儿），只要关卡已就绪、不在切图。
+        /// 大多数人不住基地：叮当、羽织在普通出击图，阿稳还跑竞技场与阵营模式，余响在剪票处，岛上的人在岛上，
+        /// 闸伯在地堡下水道，结婚的那位在婚礼教堂。所以人在哪儿就在哪儿接、交（官方原版的 NPC 也是人在哪儿任务就在哪儿），
+        /// 只要关卡已就绪、不在切图。
         /// </summary>
         private static bool InLevel()
         {
@@ -162,17 +188,37 @@ namespace BossRush
             return player != null && player.Health != null && !player.Health.IsDead;
         }
 
-        // ---------------- 任务入口（三人的交互组） ----------------
+        // ---------------- 任务入口（各人的交互组） ----------------
 
-        /// <summary>叮当 / 羽织 / 阿稳整理交互组时报到一次（幂等）；关卡就绪、官方任务页在场时挂上官方 QuestGiver。</summary>
+        /// <summary>各人整理交互组时报到一次（幂等）；关卡就绪、官方任务页在场时挂上官方 QuestGiver。</summary>
         internal static void RegisterGiverHost(int chain, InteractableBase owner, List<InteractableBase> group)
         {
             NpcQuestRuntimeModule module = Current;
             if (module == null || owner == null || group == null || chain < 0 || chain >= module.hosts.Length) return;
+            if (!NpcQuestCatalog.HasOwnGiver(chain)) return;
             GiverHost host = module.hosts[chain];
             if (host == null || host.Owner != owner || host.Group != group)
                 module.hosts[chain] = new GiverHost { Owner = owner, Group = group };
             if (InLevel()) module.TryAttach(chain);
+        }
+
+        /// <summary>永久捏脸 NPC 装配交互组时报到（闸伯、晴禾、眠苔、折翎；在岛上、婚后在基地都走这里）。别的人直接返回。</summary>
+        internal static void RegisterPermanentNpc(string npcId, InteractableBase owner, List<InteractableBase> group)
+        {
+            int chain = ChainOfPermanentNpc(npcId);
+            if (chain >= 0) RegisterGiverHost(chain, owner, group);
+        }
+
+        private static int ChainOfPermanentNpc(string npcId)
+        {
+            switch (npcId)
+            {
+                case TidegateZhabo.BlueprintId: return NpcQuestCatalog.Zhabo;
+                case "sky_qinghe": return NpcQuestCatalog.Qinghe;
+                case "sky_miantai": return NpcQuestCatalog.Miantai;
+                case "sky_zheling": return NpcQuestCatalog.Zheling;
+                default: return -1;
+            }
         }
 
         private void TryAttach(int chain)
@@ -216,19 +262,29 @@ namespace BossRush
                 RewardsToInbox = OutsideBase,
                 DeliverBlocked = () => NotYet(q.Chain),
             };
+            var tasks = new List<OfficialQuestTaskBinding>();
             if (q.IsKill)
             {
-                binding.Tasks = new[]
+                tasks.Add(new OfficialQuestTaskBinding
                 {
-                    new OfficialQuestTaskBinding
-                    {
-                        TaskId = 1,
-                        Done = () => IsDelivered(q) || (IsAccepted(q) && KillProgress(q) >= q.KillGoal),
-                        Description = () => L10n.T("打倒" + NpcQuestCatalog.BossNameZh(q.Boss), "Defeat the " + NpcQuestCatalog.BossNameEn(q.Boss))
-                            + " " + (IsDelivered(q) ? q.KillGoal : Math.Min(KillProgress(q), q.KillGoal)) + "/" + q.KillGoal,
-                    }
-                };
+                    TaskId = 1,
+                    Done = () => IsDelivered(q) || (IsAccepted(q) && KillProgress(q) >= q.KillGoal),
+                    Description = () => L10n.T("打倒" + NpcQuestCatalog.BossNameZh(q.Boss), "Defeat the " + NpcQuestCatalog.BossNameEn(q.Boss))
+                        + " " + (IsDelivered(q) ? q.KillGoal : Math.Min(KillProgress(q), q.KillGoal)) + "/" + q.KillGoal,
+                });
             }
+            for (int i = 0; i < q.Facts.Length; i++)
+            {
+                NpcQuestFact fact = q.Facts[i];
+                int goal = q.FactGoals[i];
+                tasks.Add(new OfficialQuestTaskBinding
+                {
+                    TaskId = 2 + i,
+                    Done = () => IsDelivered(q) || (IsAccepted(q) && FactProgress(fact) >= goal),
+                    Description = () => FactText(fact) + (goal > 1 ? " " + (IsDelivered(q) ? goal : Math.Min(FactProgress(fact), goal)) + "/" + goal : string.Empty),
+                });
+            }
+            if (tasks.Count > 0) binding.Tasks = tasks.ToArray();
             if (q.SubmitIds.Length > 0)
             {
                 var submissions = new OfficialQuestSubmission[q.SubmitIds.Length];
@@ -263,23 +319,122 @@ namespace BossRush
         {
             NpcQuestData d = Data;
             if (d == null) return 0;
-            if (d.Accepted[q.Chain] == q.Index + 1) return 1 + Math.Min(KillProgress(q), q.KillGoal);
-            if (d.IsDone(q.Chain, q.Index)) return 100;
-            return d.Accepted[q.Chain] == 0 && Unlocked(d, q) ? 200 : 0;
+            if (d.Accepted[q.Chain] == q.Index + 1)
+            {
+                int stamp = 1 + Math.Min(KillProgress(q), q.KillGoal);
+                for (int i = 0; i < q.Facts.Length; i++) stamp += (i + 1) * 16 * Math.Min(FactProgress(q.Facts[i]), q.FactGoals[i]);
+                return stamp;
+            }
+            if (d.IsDone(q.Chain, q.Index)) return 1000;
+            return d.Accepted[q.Chain] == 0 && Unlocked(d, q) && !q.AutoStart && GateOpen(q.Chain) ? 2000 : 0;
         }
 
         private bool CanOffer(NpcQuestDef q)
         {
             NpcQuestData d = Data;
-            return d != null && persistence.Writable && !deliveryActive && d.Accepted[q.Chain] == 0 && !d.IsDone(q.Chain, q.Index)
-                && Unlocked(d, q) && InLevel() && PlayerAlive();
+            return d != null && !q.AutoStart && persistence.Writable && !deliveryActive && d.Accepted[q.Chain] == 0 && !d.IsDone(q.Chain, q.Index)
+                && Unlocked(d, q) && InLevel() && PlayerAlive() && GateOpen(q.Chain);
         }
 
         private bool CanDeliver(NpcQuestDef q)
         {
             NpcQuestData d = Data;
             return d != null && persistence.Writable && d.Accepted[q.Chain] == q.Index + 1 && !d.IsDone(q.Chain, q.Index)
-                && (!q.IsKill || d.Kills[q.Chain] >= q.KillGoal) && InLevel() && PlayerAlive();
+                && (!q.IsKill || d.Kills[q.Chain] >= q.KillGoal) && FactsDone(q) && InLevel() && PlayerAlive();
+        }
+
+        private static bool FactsDone(NpcQuestDef q)
+        {
+            for (int i = 0; i < q.Facts.Length; i++)
+                if (FactProgress(q.Facts[i]) < q.FactGoals[i]) return false;
+            return true;
+        }
+
+        // ---------------- 剧情进度与门槛（只读各自剧情的存档） ----------------
+
+        private static int FactProgress(NpcQuestFact fact)
+        {
+            switch (fact)
+            {
+                case NpcQuestFact.ZhaboLetterRead: return TidegateStory.RouteUnlocked ? 1 : 0;
+                case NpcQuestFact.ZhaboPages:
+                {
+                    int n = 0;
+                    for (int i = 0; i < TidegateStory.PageCount; i++) if (TidegateStory.HasPage(i)) n++;
+                    return n;
+                }
+                case NpcQuestFact.ZhaboWatch: return TidegateStory.WatchDelivered ? 1 : 0;
+                case NpcQuestFact.YuXiangNotes: return LastShiftStory.Count(LastShiftStory.Notes & LastShiftStory.AllNotes);
+                case NpcQuestFact.YuXiangStub: return LastShiftStory.Journal ? 1 : 0;
+                default: return 0;
+            }
+        }
+
+        private static string FactText(NpcQuestFact fact)
+        {
+            switch (fact)
+            {
+                case NpcQuestFact.ZhaboLetterRead: return L10n.T("读闸伯的信", "Read Old Zha's letter");
+                case NpcQuestFact.ZhaboPages: return L10n.T("找回闸工日志", "Recover the Gatekeeper's Log pages");
+                case NpcQuestFact.ZhaboWatch: return L10n.T("把潮汐怀表交给闸伯", "Give the Tide Pocket Watch to Old Zha");
+                case NpcQuestFact.YuXiangNotes: return L10n.T("带出末班票的线索", "Bring out clues to the last ticket");
+                case NpcQuestFact.YuXiangStub: return L10n.T("把末班票根交给余响", "Give the Last Shift Ticket Stub to Yu Xiang");
+                default: return string.Empty;
+            }
+        }
+
+        /// <summary>苇白 / 浮舟 / 钟守接在各自原有的航路任务之后；折翎要先和解或者打赢他。其余没有门槛。</summary>
+        private bool GateOpen(int chain)
+        {
+            switch (chain)
+            {
+                case NpcQuestCatalog.Weibai: return IslandHas(SkyIslandStoryFlag.BeaconQuestDelivered);
+                case NpcQuestCatalog.Fuzhou: return IslandHas(SkyIslandStoryFlag.BellCourtQuestDelivered);
+                case NpcQuestCatalog.Bellkeeper: return IslandHas(SkyIslandStoryFlag.HomecomingQuestDelivered);
+                case NpcQuestCatalog.Zheling:
+                {
+                    SkyIslandStoryData island = IslandStory();
+                    return island != null && island.ZhelingResolved;
+                }
+                default: return true;
+            }
+        }
+
+        private bool IslandHas(SkyIslandStoryFlag flag)
+        {
+            SkyIslandStoryData island = IslandStory();
+            return island != null && island.Has(flag);
+        }
+
+        private SkyIslandStoryData IslandStory()
+        {
+            bool onIsland;
+            SkyIslandStoryService story = SkyIslandOfficialQuestStory.Resolve(owner, out onIsland);
+            return story != null ? story.Current : null;
+        }
+
+        /// <summary>剧情到了就把串首挂上（闸伯的信寄到）。每秒一拍，11 串整数比较。</summary>
+        private void TryAutoStart()
+        {
+            NpcQuestData d = Data;
+            if (d == null || deliveryActive || !persistence.Writable) return;
+            for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
+            {
+                if (d.Accepted[chain] != 0 || d.Done[chain] != 0) continue;
+                NpcQuestDef q = NpcQuestCatalog.Quest(chain, 0);
+                if (q == null || !q.AutoStart || !AutoStartReady(q)) continue;
+                int startChain = chain;
+                if (Commit(next => { next.Accepted[startChain] = 1; next.Kills[startChain] = 0; })) Changed();
+                d = Data;
+                if (d == null) return;
+            }
+        }
+
+        private static bool AutoStartReady(NpcQuestDef q)
+        {
+            if (q.Chain != NpcQuestCatalog.Zhabo || !TidegateStory.Writable) return false;
+            TidegateStoryData story = TidegateStory.Current;
+            return story != null && story.LetterDelivered;
         }
 
         private bool Accept(NpcQuestDef q, out string message)
@@ -353,16 +508,38 @@ namespace BossRush
 
         private static string Later(int chain)
         {
-            return chain == NpcQuestCatalog.Dingdang ? L10n.T("叮当的锤子卡住了，等一下再说！", "Dingdang's hammer is stuck. Hold on a sec!")
-                : chain == NpcQuestCatalog.Yuzhi ? L10n.T("手上有病人，等会儿。", "I've got a patient. Give me a minute.")
-                : L10n.T("老板稍等，我这儿在对单子。", "One sec, boss. I'm checking my orders.");
+            switch (chain)
+            {
+                case NpcQuestCatalog.Dingdang: return L10n.T("叮当的锤子卡住了，等一下再说！", "Dingdang's hammer is stuck. Hold on a sec!");
+                case NpcQuestCatalog.Yuzhi: return L10n.T("手上有病人，等会儿。", "I've got a patient. Give me a minute.");
+                case NpcQuestCatalog.Awen: return L10n.T("老板稍等，我这儿在对单子。", "One sec, boss. I'm checking my orders.");
+                case NpcQuestCatalog.Zhabo: return L10n.T("等等，水声太大，我没听清。", "Hold on. The water's too loud, I didn't catch that.");
+                case NpcQuestCatalog.YuXiang: return L10n.T("等这班车过去。", "Wait for this train to pass.");
+                case NpcQuestCatalog.Qinghe: return L10n.T("手上全是泥，等我洗洗。", "My hands are all mud. Let me wash up.");
+                case NpcQuestCatalog.Miantai: return L10n.T("药在火上，等会儿。", "The medicine's on the fire. In a bit.");
+                case NpcQuestCatalog.Zheling: return L10n.T("等一下。", "One moment.");
+                case NpcQuestCatalog.Weibai: return L10n.T("嘘，我在听风铃。", "Shh. I'm listening to the chimes.");
+                case NpcQuestCatalog.Fuzhou: return L10n.T("等我把这一页点完。", "Let me finish counting this page.");
+                default: return L10n.T("（他摆摆手，示意你等一等。）", "(He waves you to wait a moment.)");
+            }
         }
 
         private static string NotYet(int chain)
         {
-            return chain == NpcQuestCatalog.Dingdang ? L10n.T("还没好呢！叮当等着。", "Not done yet! Dingdang is waiting.")
-                : chain == NpcQuestCatalog.Yuzhi ? L10n.T("还没好。去吧。", "Not yet. Go on.")
-                : L10n.T("老板，这单还没完呢。", "Boss, this one isn't done yet.");
+            switch (chain)
+            {
+                case NpcQuestCatalog.Dingdang: return L10n.T("还没好呢！叮当等着。", "Not done yet! Dingdang is waiting.");
+                case NpcQuestCatalog.Yuzhi: return L10n.T("还没好。去吧。", "Not yet. Go on.");
+                case NpcQuestCatalog.Awen: return L10n.T("老板，这单还没完呢。", "Boss, this one isn't done yet.");
+                case NpcQuestCatalog.Zhabo: return L10n.T("不急，水又跑不了。", "No hurry. The water's not going anywhere.");
+                case NpcQuestCatalog.YuXiang: return L10n.T("还没到站。", "We haven't reached the stop yet.");
+                case NpcQuestCatalog.Qinghe: return L10n.T("还差一点，地不等人的。", "Not quite. The fields won't wait.");
+                case NpcQuestCatalog.Miantai: return L10n.T("还没好。", "Not yet.");
+                case NpcQuestCatalog.Zheling: return L10n.T("还没了结。", "It's not settled yet.");
+                case NpcQuestCatalog.Weibai: return L10n.T("音还不准呢。", "It's still out of tune.");
+                case NpcQuestCatalog.Fuzhou: return L10n.T("人还没点齐。", "Not everyone's accounted for yet.");
+                default: return L10n.T("（他摇摇头。）", "(He shakes his head.)");
+            }
         }
 
         private void Changed() { if (projection != null) projection.NotifyProgressChanged(this); }
@@ -386,16 +563,33 @@ namespace BossRush
                 if (level != null && level.IsBaseLevel) return;
                 if (module.countedKills.Count >= MaxCountedKills) module.countedKills.Clear();
                 if (!module.countedKills.Add(target.GetInstanceID())) return;
-                if (module.Commit(d =>
-                {
-                    for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
-                    {
-                        NpcQuestDef q = d.Accepted[chain] > 0 ? NpcQuestCatalog.Quest(chain, d.Accepted[chain] - 1) : null;
-                        if (q != null && q.Boss == boss && d.Kills[chain] < q.KillGoal) d.Kills[chain]++;
-                    }
-                })) module.Changed();
+                module.CountKill(boss);
             }
             catch (Exception e) { ModBehaviour.DevLog(LogTag + " 记 Boss 击倒失败: " + e.Message); }
+        }
+
+        /// <summary>天空岛头目 / 岛主被主角打倒（岛上剧情同一个事件，只算主角、每只派发一次）。</summary>
+        private void OnIslandBossDefeated(SkyIslandBossProfile profile, Vector3 position)
+        {
+            try
+            {
+                NpcQuestBoss boss = profile == null ? NpcQuestBoss.None : NpcQuestCatalog.IslandBoss(profile.Id);
+                if (boss == NpcQuestBoss.None || !WantsKill(boss)) return;
+                CountKill(boss);
+            }
+            catch (Exception e) { ModBehaviour.DevLog(LogTag + " 记岛上头目击倒失败: " + e.Message); }
+        }
+
+        private void CountKill(NpcQuestBoss boss)
+        {
+            if (Commit(d =>
+            {
+                for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
+                {
+                    NpcQuestDef q = d.Accepted[chain] > 0 ? NpcQuestCatalog.Quest(chain, d.Accepted[chain] - 1) : null;
+                    if (q != null && q.Boss == boss && d.Kills[chain] < q.KillGoal) d.Kills[chain]++;
+                }
+            })) Changed();
         }
 
         private bool WantsKill(NpcQuestBoss boss)
@@ -432,6 +626,130 @@ namespace BossRush
             return module.Commit(next => next.Recorded |= 1 << index);
         }
 
+        // ---------------- 丢图补寄 ----------------
+
+        /// <summary>
+        /// 交过的委托给的蓝图，既没录入、身上 / 仓库 / 快递站也都找不到（出击时带丢了）：在基地由阿稳补寄到快递站，
+        /// 每个游戏日最多一次（口径同闸伯补寄信，TidegateStory）。蓝图不能卖，多寄一张也只是多一张废纸。
+        /// </summary>
+        private void TryResendLostBlueprints()
+        {
+            LevelManager level = LevelManager.Instance;
+            if (level == null || !level.IsBaseLevel || deliveryActive) return;
+            long day = GameClock.Instance == null ? -1L : GameClock.Day;
+            if (day < 0 || day == resendDay) return;
+            NpcQuestData d = Data;
+            if (d == null || !persistence.Writable) return;
+            List<NpcQuestDef> owners = null;
+            List<int> lost = null;
+            NpcQuestDef[] all = NpcQuestCatalog.Quests;
+            for (int i = 0; i < all.Length; i++)
+            {
+                NpcQuestDef q = all[i];
+                if (!d.IsDone(q.Chain, q.Index)) continue;
+                for (int r = 0; r < q.RewardItemIds.Length; r++)
+                {
+                    int typeId = q.RewardItemIds[r];
+                    if (NpcQuestCatalog.Blueprint(typeId) == null || d.IsRecorded(typeId)) continue;
+                    if (lost == null) { lost = new List<int>(); owners = new List<NpcQuestDef>(); }
+                    lost.Add(typeId);
+                    owners.Add(q);
+                }
+            }
+            if (lost == null) { resendDay = day; return; }
+            HashSet<int> owned = OwnedBlueprints();
+            if (owned == null) return; // 仓库还没就绪：找不全就不下「丢了」的结论，下一拍再看
+            resendDay = day;
+            var items = new List<Item>();
+            string firstNpcZh = null, firstNpcEn = null, firstNameZh = null, firstNameEn = null;
+            try
+            {
+                for (int i = 0; i < lost.Count; i++)
+                {
+                    int typeId = lost[i];
+                    if (owned.Contains(typeId) || !NpcBlueprints.EnsureRuntimeRegistration(typeId)) continue;
+                    Item item = ItemAssetsCollection.InstantiateSync(typeId);
+                    if (item == null) continue;
+                    items.Add(item);
+                    owned.Add(typeId);
+                    if (firstNpcZh == null)
+                    {
+                        firstNpcZh = NpcQuestCatalog.NpcNameZh(owners[i].Chain);
+                        firstNpcEn = NpcQuestCatalog.NpcNameEn(owners[i].Chain);
+                        NpcBlueprintDef def = NpcQuestCatalog.Blueprint(typeId);
+                        firstNameZh = def.NameZh;
+                        firstNameEn = def.NameEn;
+                    }
+                }
+                if (items.Count == 0) return;
+                string banner = items.Count == 1
+                    ? L10n.T("阿稳：" + firstNpcZh + "说你那张「" + firstNameZh + "」多半弄丢了，又画了一张托我捎来，放快递站了。",
+                        "Awen: " + firstNpcEn + " figures you lost the \"" + firstNameEn + "\", so they drew another. It's waiting at the delivery point.")
+                    : L10n.T("阿稳：" + firstNpcZh + "他们说你有几张图纸多半弄丢了，又画了几张托我捎来，放快递站了。",
+                        "Awen: " + firstNpcEn + " and the others figure you lost a few of their drawings, so they made new ones. They're waiting at the delivery point.");
+                int fallback;
+                int sent = CourierService.QuickDeliverItems(items, banner, true, out fallback);
+                Debug.Log(LogTag + " BLUEPRINT_RESENT day=" + day + " count=" + items.Count + " sent=" + sent + " fallback=" + fallback);
+                items.Clear();
+            }
+            catch (Exception e) { Debug.LogWarning(LogTag + " 补寄蓝图失败，明天再试：" + e.Message); }
+            finally
+            {
+                for (int i = 0; i < items.Count; i++)
+                    if (items[i] != null && items[i].InInventory == null) { try { items[i].DestroyTree(); } catch (Exception) { } }
+            }
+        }
+
+        /// <summary>
+        /// Boss 额外掉落用（SetBonusBossDropHandler）：候选里等概率挑一张还没录入、主角身上也没带着的；一张都没有返回 0。
+        /// 只在 Boss 死亡那一拍调一次。存档读不了时不掉（不知道录没录过）。
+        /// </summary>
+        internal static int PickUnrecordedBlueprint(int[] candidates)
+        {
+            NpcQuestRuntimeModule module = Current;
+            NpcQuestData d = module == null ? null : module.Data;
+            if (d == null || candidates == null) return 0;
+            HashSet<int> carried = new HashSet<int>();
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player != null && player.CharacterItem != null) CollectBlueprints(player.CharacterItem, carried);
+            int pick = 0, seen = 0;
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                int typeId = candidates[i];
+                if (NpcQuestCatalog.Blueprint(typeId) == null || d.IsRecorded(typeId) || carried.Contains(typeId)) continue;
+                seen++;
+                if (UnityEngine.Random.Range(0, seen) == 0) pick = typeId;
+            }
+            return pick;
+        }
+
+        /// <summary>主角身上（含装备与里面的容器）、基地仓库与快递缓冲里有哪些本表的蓝图。仓库不在或主角没就绪时返回 null。</summary>
+        private static HashSet<int> OwnedBlueprints()
+        {
+            CharacterMainControl player = CharacterMainControl.Main;
+            Inventory storage = PlayerStorage.Inventory;
+            if (player == null || player.CharacterItem == null || storage == null) return null;
+            var owned = new HashSet<int>();
+            CollectBlueprints(player.CharacterItem, owned);
+            List<Item> stored = storage.Content;
+            for (int i = 0; i < stored.Count; i++) if (stored[i] != null) CollectBlueprints(stored[i], owned);
+            List<ItemTreeData> buffer = PlayerStorage.IncomingItemBuffer;
+            if (buffer != null)
+                foreach (ItemTreeData tree in buffer)
+                    if (tree != null && tree.entries != null)
+                        foreach (ItemTreeData.DataEntry entry in tree.entries)
+                            if (entry != null && NpcQuestCatalog.Blueprint(entry.typeID) != null) owned.Add(entry.typeID);
+            return owned;
+        }
+
+        private static void CollectBlueprints(Item root, HashSet<int> owned)
+        {
+            if (NpcQuestCatalog.Blueprint(root.TypeID) != null) owned.Add(root.TypeID);
+            List<Item> children = root.GetAllChildren(true, true);
+            for (int i = 0; i < children.Count; i++)
+                if (children[i] != null && NpcQuestCatalog.Blueprint(children[i].TypeID) != null) owned.Add(children[i].TypeID);
+        }
+
         // ---------------- IOfficialQuestClient ----------------
 
         string IOfficialQuestClient.LogTag { get { return LogTag; } }
@@ -445,6 +763,7 @@ namespace BossRush
         {
             for (int i = 0; i < hosts.Length; i++)
                 if (hosts[i] != null && hosts[i].Giver != null) OfficialQuestGiverLocator.RefreshMarker(hosts[i].Giver);
+            SkyIslandOfficialQuestGivers.RefreshMarkers(); // 苇白 / 浮舟 / 钟守挂在岛上原有的给予者下面
         }
     }
 }

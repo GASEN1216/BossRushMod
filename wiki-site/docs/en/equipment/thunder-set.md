@@ -26,6 +26,7 @@ A 2-piece lightning set built around shock healing and close-range counters; les
 ## How to Get It
 
 - **Storm Zone boss drop**: Four Horsemen, Koko Koko and similar, 20% for each piece; regular raids count too.
+- **Craft them**: when neither piece drops, these bosses sometimes drop a Thunder Horn or Thunder Armor blueprint instead (only ones you haven't registered and aren't carrying); register it at the Workbench.
 - **Dingdang's Shop**: from affinity 6, 30000 each, 1 per shop visit.
 
 ## 2-Piece Effect: Thunder's Wrath

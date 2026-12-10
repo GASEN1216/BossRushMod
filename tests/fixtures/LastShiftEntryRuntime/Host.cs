@@ -263,7 +263,9 @@ namespace BossRush
         public static void ResetStaticCaches() { }
     }
 
-    public abstract class BossRushBuildingInteractableBase : MonoBehaviour
+    public class InteractableBase : MonoBehaviour { public bool interactableGroup; }
+
+    public abstract class BossRushBuildingInteractableBase : InteractableBase
     {
         protected abstract string InteractNameKey { get; }
         protected abstract string LogPrefix { get; }
@@ -275,6 +277,21 @@ namespace BossRush
 
     public static class NPCInteractionGroupHelper
     {
+        private static readonly Dictionary<InteractableBase, List<InteractableBase>> groups = new Dictionary<InteractableBase, List<InteractableBase>>();
+
+        public static List<InteractableBase> PrepareGroupedInteractionOwner(InteractableBase owner, string logPrefix)
+        {
+            owner.interactableGroup = true;
+            return GetOrCreateGroupList(owner, logPrefix);
+        }
+
+        public static List<InteractableBase> GetOrCreateGroupList(InteractableBase owner, string logPrefix)
+        {
+            List<InteractableBase> list;
+            if (!groups.TryGetValue(owner, out list)) { list = new List<InteractableBase>(); groups[owner] = list; }
+            return list;
+        }
+
         public static T GetOrCreateStandaloneInteractable<T>(Transform parent, string name, Vector3 pos, Action<T> setup)
             where T : MonoBehaviour, new()
         {
@@ -284,6 +301,18 @@ namespace BossRush
             T result = go.AddComponent<T>();
             setup(result);
             return result;
+        }
+    }
+
+    /// <summary>生产 NpcQuestCatalog / NpcQuestRuntimeModule 的替身：余响的对话点报到一次「末班车」委托的给予者宿主。</summary>
+    internal static class NpcQuestCatalog { internal const int YuXiang = 4; }
+
+    internal static class NpcQuestRuntimeModule
+    {
+        internal static int Registered;
+        internal static void RegisterGiverHost(int chain, InteractableBase owner, List<InteractableBase> group)
+        {
+            if (chain == NpcQuestCatalog.YuXiang && owner != null && group != null && owner.interactableGroup) Registered++;
         }
     }
 

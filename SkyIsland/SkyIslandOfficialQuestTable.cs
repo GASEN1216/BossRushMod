@@ -108,7 +108,7 @@ namespace BossRush
 
         /// <summary>(int)QuestGiverID.Jeff。</summary>
         internal const int JeffGiverId = 1;
-        /// <summary>自定义给予者区间 5900–5949 归 BossRush；5904 晴禾 / 5905 折翎 / 5906 眠苔预留未用。</summary>
+        /// <summary>自定义给予者区间 5900–5949 归 BossRush；5904 晴禾 / 5905 折翎 / 5906 眠苔归 NPC 委托（NpcQuestCatalog），苇白 / 浮舟 / 钟守的后续委托也挂在下面三个号上。</summary>
         internal const int WeibaiGiverId = 5901;
         internal const int FuzhouGiverId = 5902;
         internal const int BellKeeperGiverId = 5903;

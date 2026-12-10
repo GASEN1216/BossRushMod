@@ -208,13 +208,18 @@ With a living enemy within 5 m, residents will not talk, quests cannot be handed
 The cull works standing still: set a zapper by still water such as Frogsong Pool and light a lantern (each adds 50% to gnat spawns); twelve gnats take about two minutes.
 :::
 
-## The Homecoming Bell and the ending
+## Residents' quests
 
-- With both beacons restored, talk to the Bell Keeper; to talk him down, collect the old letter and route chart, repair the telescope and **settle things with Zheling** (reconciling or defeating both count).
-- Beating the Windeater first also opens the peaceful route; you can also challenge the keeper and carry on after winning.
-- Challenging Zheling keeps the peaceful route open (the keeper accepts the old badge he leaves), but after winning you cannot reconcile with Zheling.
-- After the Bell Keeper is resolved you still have to ring the bell yourself to finish; return later for notes and side paths, the main line never needs redoing.
-- Once the bell rings, the homecoming boat ties up by the dock lamp with a crew roster, and a Qinglan Homecoming Badge waits in base storage.
+Pick "Quests" with a resident (for Weibai, Fuzhou and the Silent Bell Keeper they're under "Route quests"); each opens once the last one is handed in. Each one also pays EXP and money; chief and island-lord kills count from the moment you accept and must be your own.
+
+- **Qinghe · The Terraces**: hand in 10 Greenear Sheaf and 6 Driftwood → Recipe: Homecoming Bento; defeat the Grain Sickle → Blueprint: Greenear Straw Hat; hand in 1 Qinglan Windcrystal and 8 Cloudmoss Fiber
+- **Miantai · The Mortar**: hand in 10 Cloudmoss Fiber and 3 Windcrystal Shards → Recipe: Starmoss Salve; defeat the Gnat Piper → Blueprint: Mossgauze Mask; hand in 3 Stardust and 6 Cloudmoss Fiber
+- **Zheling · The Road Warden** (after you make peace with him or beat him): hand in 8 Brass Scrap and 4 Driftwood; defeat the Hanging-Root Huntmaster → Blueprint: Vinewoven Cuirass; defeat the Mirror Guest → Blueprint: Mirrorgrain Plate
+- **Weibai · Wind Chimes** (after Light Both Beacons): defeat the Starforge Foreman and hand in 6 Brass Scrap → Blueprint: Starbrass Visor Helm; defeat the Rain Listener → Blueprint: Rainhush Earmuffs
+- **Fuzhou · The Roll Book** (after The Bell Court Standoff): defeat the Waylayer → Blueprint: Old Mailbag; defeat the Galebreaker Stalker → Blueprint: Galebreaker Pack
+- **Silent Bell Keeper · The Slate** (after The Homecoming Bell): defeat the Overlook Stargazer → Blueprint: Stargazer's Lens Helm; defeat the Galebreaker Warden → Blueprint: Galebreaker Hood
+
+Register recipes at the base **Medic Station** and blueprints at the **Workbench**; most materials are gathered on the isles.
 
 <div class="brs-figure">
 
@@ -224,14 +229,15 @@ The cull works standing still: set a zapper by still water such as Frogsong Pool
 </div>
 
 
+## The Homecoming Bell and the ending
+
+- With both beacons restored, talk to the Bell Keeper; to talk him down, collect the old letter and route chart, repair the telescope and **settle things with Zheling** (reconciling or defeating both count).
+- Beating the Windeater first also opens the peaceful route; you can also challenge the keeper and carry on after winning.
+- Challenging Zheling keeps the peaceful route open (the keeper accepts the old badge he leaves), but after winning you cannot reconcile with Zheling.
+- After the Bell Keeper is resolved you still have to ring the bell yourself to finish; return later for notes and side paths, the main line never needs redoing.
+- Once the bell rings, the homecoming boat ties up by the dock lamp with a crew roster, and a Qinglan Homecoming Badge waits in base storage.
+
 ## Pigeon letters
-
-- Every raid **one carrier pigeon** lands with a letter; a few seconds later a caption names its region, and it is **not on the map**.
-- Read it and choose "Keep the letter" to receive it; leave without keeping it and the pigeon waits in the same spot next raid.
-- **12 letters**: the first eight arrive one per raid; the other four wait for both beacons, the star lamp and the bell, and **can arrive in the same raid**.
-- **With your first letter**, Fuzhou sends a **Wind-Vane Compass**.
-
-## Hidden-isle puzzles
 
 <div class="brs-gallery">
 
@@ -249,6 +255,13 @@ The cull works standing still: set a zapper by still water such as Frogsong Pool
 
 </div>
 
+
+- Every raid **one carrier pigeon** lands with a letter; a few seconds later a caption names its region, and it is **not on the map**.
+- Read it and choose "Keep the letter" to receive it; leave without keeping it and the pigeon waits in the same spot next raid.
+- **12 letters**: the first eight arrive one per raid; the other four wait for both beacons, the star lamp and the bell, and **can arrive in the same raid**.
+- **With your first letter**, Fuzhou sends a **Wind-Vane Compass**.
+
+## Hidden-isle puzzles
 
 - Evidence on Frogsong Pool, Upturned Post Hut, Rainlisten Grotto and Starfall Overlook takes a **three-step puzzle**; clues are in the puzzle text, notes and letters.
 - **Wrong answers cost nothing**: the first miss gives a hint, the second spells out the answer.

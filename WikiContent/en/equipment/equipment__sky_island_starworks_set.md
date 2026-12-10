@@ -17,6 +17,7 @@
 
 - **Starforge Foreman** (island lord leading the Fallen Star Workshop beacon guards): there every raid, always drops one: Starbrass Visor Helm 35%, Starfurnace Harness 35%, Starfurnace Pack 30%.
 - **Overlook Stargazer** (chief, Starfall Overlook): Stargazer's Lens Helm **30%**.
+- **Craft them**: Weibai's quests give the Starbrass Visor Helm blueprint and the Silent Bell Keeper's give the Stargazer's Lens Helm blueprint; register them at the Workbench.
 - Drops come at full durability and never appear in any random pool.
 
 ### Uses on the Isles

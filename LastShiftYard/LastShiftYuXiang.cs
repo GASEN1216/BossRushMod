@@ -141,8 +141,11 @@ namespace BossRush
                     delegate { return IsPresent && !IsTalking && entry.CanTalk(); }, delegate { Talk(entry, false); });
                 SphereCollider sensor = x.GetComponent<SphereCollider>();
                 if (sensor != null) { sensor.radius = 1f; sensor.isTrigger = true; }
+                NPCInteractionGroupHelper.PrepareGroupedInteractionOwner(x, LastShiftRaidScene.LogTag); // 「末班车」委托挂在这一组里
             });
             if (talk == null) throw new InvalidOperationException("余响对话点创建失败");
+            List<InteractableBase> group = NPCInteractionGroupHelper.GetOrCreateGroupList(talk, LastShiftRaidScene.LogTag);
+            if (group != null) NpcQuestRuntimeModule.RegisterGiverHost(NpcQuestCatalog.YuXiang, talk, group);
         }
 
         internal void Talk(LastShiftEntryInteractable entry, bool boarding)

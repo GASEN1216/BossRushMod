@@ -151,7 +151,7 @@ namespace BossRush
     }
 
     /// <summary>
-    /// 生产 NpcBlueprints.Entries() 的替身：九条的配方号与蓝图号与生产相同（NpcQuestCatalog 的键与 500452 起的连续号），
+    /// 生产 NpcBlueprints.Entries() 的替身：31 条的配方号与蓝图号与生产相同（NpcQuestCatalog 的键与 500452 起的连续号），
     /// 只用来核注册表的条数、顺序与不重名；这里永远不可进表，不影响下面百兽志 / 祝融的进表与撤回断言。
     /// </summary>
     internal static class NpcBlueprints
@@ -160,6 +160,10 @@ namespace BossRush
         {
             "DragonHelm", "DragonArmor", "DragonBreath", "DragonLordCrown", "DragonLordMail",
             "FenHuangHalberd", "DragonCannon", "CloudSoar", "CalmingDrops",
+            "Frostmourne", "Soulreaper", "FrostCrown", "IceArmor", "ThunderHorn", "ThunderArmor",
+            "FoldableCover", "RepairSpray", "Roadblock", "BarbedWire",
+            "HomecomingBento", "GreenearStrawHat", "StarmossSalve", "MossgauzeMask", "VinewovenCuirass", "MirrorgrainPlate",
+            "StarbrassVisorHelm", "RainhushEarmuffs", "OldMailbag", "WindbreakPack", "StargazerLensHelm", "WindbreakHood",
         };
 
         internal static List<CraftingRecipe> Entries()

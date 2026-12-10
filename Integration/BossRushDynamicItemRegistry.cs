@@ -534,14 +534,22 @@ namespace BossRush
                 FallbackLoader = delegate(int typeId) { return ZhurongBlueprint.EnsureRuntimeRegistration(); }
             }, BossRushItemIds.ZhurongBlueprint);
 
-            // 叮当 / 羽织 / 阿稳委托给的九张蓝图与配方：克隆官方蓝图 286 / 配方 396，零新增 bundle；
+            // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图：克隆官方蓝图 286 / 配方 396 / 设计图 1511，零新增 bundle；
             // 漏登记时背包里还没录入的蓝图重启后会退化成官方 FallbackItem。
             Add(plans, new RegistrationPlan
             {
                 FallbackLoader = delegate(int typeId) { return NpcBlueprints.EnsureRuntimeRegistration(typeId); }
             }, BossRushItemIds.BlueprintDragonHelm, BossRushItemIds.BlueprintDragonArmor, BossRushItemIds.BlueprintDragonBreath,
                 BossRushItemIds.BlueprintDragonLordCrown, BossRushItemIds.BlueprintDragonLordMail, BossRushItemIds.BlueprintFenHuangHalberd,
-                BossRushItemIds.BlueprintDragonCannon, BossRushItemIds.BlueprintCloudSoar, BossRushItemIds.RecipeCalmingDrops);
+                BossRushItemIds.BlueprintDragonCannon, BossRushItemIds.BlueprintCloudSoar, BossRushItemIds.RecipeCalmingDrops,
+                BossRushItemIds.BlueprintFrostmourne, BossRushItemIds.BlueprintSoulreaper, BossRushItemIds.BlueprintFrostCrown,
+                BossRushItemIds.BlueprintIceArmor, BossRushItemIds.BlueprintThunderHorn, BossRushItemIds.BlueprintThunderArmor,
+                BossRushItemIds.BlueprintFoldableCover, BossRushItemIds.BlueprintRepairSpray, BossRushItemIds.BlueprintRoadblock,
+                BossRushItemIds.BlueprintBarbedWire, BossRushItemIds.RecipeHomecomingBento, BossRushItemIds.BlueprintGreenearStrawHat,
+                BossRushItemIds.RecipeStarmossSalve, BossRushItemIds.BlueprintMossgauzeMask, BossRushItemIds.BlueprintVinewovenCuirass,
+                BossRushItemIds.BlueprintMirrorgrainPlate, BossRushItemIds.BlueprintStarbrassVisorHelm, BossRushItemIds.BlueprintRainhushEarmuffs,
+                BossRushItemIds.BlueprintOldMailbag, BossRushItemIds.BlueprintWindbreakPack, BossRushItemIds.BlueprintStargazerLensHelm,
+                BossRushItemIds.BlueprintWindbreakHood);
 
             // 星阙：纯代码光棍，没有任何 bundle，只走克隆兜底。
             Add(plans, new RegistrationPlan
