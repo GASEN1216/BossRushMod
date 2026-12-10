@@ -682,6 +682,8 @@ namespace BossRush
             // fallback 可使用非 Boss 官方预设；不能等预设清理后再依赖 isBossCharacter 识别。
             CodexKillCollector.OnKnownBossDead(deadKing != null ? deadKing.Health : null,
                 damageInfo, DragonKingConfig.BossNameKey);
+            // 叮当 / 阿稳「打倒焚天龙皇」的委托进度（手上没有这类委托时立即返回）。
+            NpcQuestRuntimeModule.OnBossDead(deadKing != null ? deadKing.Health : null, damageInfo, NpcQuestBoss.DragonLord);
             DevLog("[DragonKing] 龙王被击败");
             ShowMessage(L10n.DragonKingDefeated);
 

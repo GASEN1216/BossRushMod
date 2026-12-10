@@ -105,6 +105,9 @@ namespace BossRush {
  static class CodexSaveCoordinator {internal static void RequestFlush(){}}
  // 百兽志击杀复用图鉴的死亡订阅：CodexKillCollector.OnGlobalDead 第一句转到这里（替身只计数）。
  static class BestiaryRuntimeModule {internal static int Forwarded;internal static void OnGlobalDead(Health target,DamageInfo info){Forwarded++;}}
+ // 三位 Boss 的死亡回调把击倒报给 NPC 委托（替身只计数）。
+ enum NpcQuestBoss { None, DragonDescendant, DragonLord, PhantomWitch }
+ static class NpcQuestRuntimeModule {internal static int Reported;internal static void OnBossDead(Health target,DamageInfo info,NpcQuestBoss boss){Reported++;}}
  static class BossRushAchievementManager {internal static HashSet<string> Unlocked=new HashSet<string>();internal static void Initialize(){}internal static bool TryUnlock(string id){return Unlocked.Add(id);}}
  static class CodexPortraitCache { internal static CharacterRandomPreset FindPreset(string nameKey) { var presets = ObjectCache.GetCharacterPresets(); if (presets == null || string.IsNullOrEmpty(nameKey)) return null; foreach (var p in presets) if (p != null && p.nameKey == nameKey) return p; return null; } }
 }

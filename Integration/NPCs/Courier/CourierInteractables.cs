@@ -442,6 +442,9 @@ namespace BossRush
             {
                 groupList.Add(storageInteractable);
             }
+
+            // 阿稳的委托「加急件」：委托模块在基地给这一组挂官方任务入口（幂等）。
+            NpcQuestRuntimeModule.RegisterGiverHost(NpcQuestCatalog.Awen, this, groupList);
         }
 
         private void RemoveLegacyPaidSweepSubOption(List<InteractableBase> groupList)

@@ -15,6 +15,7 @@ namespace BossRush
             host.Register(new BestiaryRuntimeModule());
             host.Register(new ArchaeologistRuntimeModule());
             host.Register(new ZhurongMingQuest());
+            host.Register(new NpcQuestRuntimeModule());
             host.Register(new RaidTierRuntimeModule());
             host.Register(new BirthdayRuntimeModule());
             host.Register(new BossRushCurtainRuntimeModule());

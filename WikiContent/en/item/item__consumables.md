@@ -15,6 +15,7 @@
 
 - Clears treatable debuffs such as bleeding, fractures and poison; not the Phantom Witch's **Ghost Curse**, and can't be used if that's all you have.
 - **Source**: 5 free at Yu Zhi affinity Lv.3. Stack 20 / Use time 2.5s.
+- **Craft**: recipe from Yu Zhi (A Calming Remedy -5); Medic Station, 2 Phantom Spores, 10 Honey, 5 First Aid Kits (L), 6 Recovery Injectors and 3 Weak Space Storm Protection Injectors make 1
 
 ### Cold Quench Fluid
 

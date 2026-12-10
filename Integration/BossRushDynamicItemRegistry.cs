@@ -534,6 +534,15 @@ namespace BossRush
                 FallbackLoader = delegate(int typeId) { return ZhurongBlueprint.EnsureRuntimeRegistration(); }
             }, BossRushItemIds.ZhurongBlueprint);
 
+            // 叮当 / 羽织 / 阿稳委托给的九张蓝图与配方：克隆官方蓝图 286 / 配方 396，零新增 bundle；
+            // 漏登记时背包里还没录入的蓝图重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return NpcBlueprints.EnsureRuntimeRegistration(typeId); }
+            }, BossRushItemIds.BlueprintDragonHelm, BossRushItemIds.BlueprintDragonArmor, BossRushItemIds.BlueprintDragonBreath,
+                BossRushItemIds.BlueprintDragonLordCrown, BossRushItemIds.BlueprintDragonLordMail, BossRushItemIds.BlueprintFenHuangHalberd,
+                BossRushItemIds.BlueprintDragonCannon, BossRushItemIds.BlueprintCloudSoar, BossRushItemIds.RecipeCalmingDrops);
+
             // 星阙：纯代码光棍，没有任何 bundle，只走克隆兜底。
             Add(plans, new RegistrationPlan
             {

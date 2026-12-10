@@ -38,6 +38,16 @@ namespace BossRush
                 case ZhurongConfig.TypeId: return "zhurong_flamethrower";
                 // 与官方蓝图同一张图（从官方 Blueprint 图标导出），一眼认得是蓝图
                 case BossRushItemIds.ZhurongBlueprint: return "zhurong_blueprint";
+                // 叮当 / 羽织 / 阿稳委托给的九张蓝图与配方：同一张官方蓝图图（原版的蓝图也共用一张）
+                case BossRushItemIds.BlueprintDragonHelm: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintDragonArmor: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintDragonBreath: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintDragonLordCrown: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintDragonLordMail: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintFenHuangHalberd: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintDragonCannon: return "zhurong_blueprint";
+                case BossRushItemIds.BlueprintCloudSoar: return "zhurong_blueprint";
+                case BossRushItemIds.RecipeCalmingDrops: return "zhurong_blueprint";
                 case BossRushItemIds.AdventureJournal: return "adventure_journal";
                 case AwenCourierTokenConfig.TYPE_ID: return "awen_courier_token";
                 case FlightConfig.TotemTypeIdBase: return "flight_totem";

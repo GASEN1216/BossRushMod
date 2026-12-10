@@ -893,6 +893,39 @@
       ]
     },
     {
+      "id": "npc-quests",
+      "title": "NPC 委托（叮当 / 羽织 / 阿稳的官方任务链与九张任务蓝图 / 配方）",
+      "kind": "content",
+      "paths": [
+        "Integration/NpcQuests/**/*.cs"
+      ],
+      "entry": "Integration/NpcQuests/NpcQuestRuntimeModule.cs",
+      "state_owner": "NpcQuestRuntimeModule",
+      "public_api": [
+        "NpcQuestRuntimeModule",
+        "NpcBlueprints"
+      ],
+      "data": [],
+      "tests": [
+        "tests/OfficialQuestProjectionGuard.py",
+        "tests/LootBlacklistDataRegistryGuard.py"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/NPC 关系系统/NPC 委托与任务蓝图.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md",
+        "Utilities/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "utilities",
+        "npcs",
+        "bestiary"
+      ]
+    },
+    {
       "id": "items",
       "title": "物品内容注册",
       "kind": "content",

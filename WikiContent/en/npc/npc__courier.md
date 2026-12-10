@@ -12,6 +12,7 @@ Deliveries, storage and loot sweeping. No affinity needed; he also shares news f
 - **`Deposit All`** — All root items → Storage Point (skips locked)
 - **`Sweep Loot`** — Pay per lootbox to gather the scene's BossRush loot into one Awen pickup crate
 - **Item Retrieval** — Take stored items back
+- **Quests** — the Rush Delivery series; finish it for the Cloud Soar I blueprint
 
 ### Storage Point
 
@@ -45,6 +46,18 @@ Successful extraction rewards are auto-sent to the Storage Point. Collect them f
 - 1 per 20 Boss deaths in Faction War / Blood Hunt
 - Has Awen process the current lootboxes; separate from the always-available **`Sweep Loot`**
 - Only works in Faction War / Blood Hunt with Awen present and lootboxes on the field
+
+### Quests: Rush Delivery
+
+Pick "Quests" when you talk to Awen. Five in a row; each opens once the last one is handed in.
+
+- **-1** — Hand in 2 Cardboard Boxes and 4 Tape
+- **-2** — Hand in 2 Walkie-Talkies and 2 PP3 Batteries
+- **-3** — Defeat the Dragon Descendant once
+- **-4** — Hand in 1 Compass and 1 Military Handheld Radio
+- **-5** — Defeat the Skyburner Dragon Lord once → Blueprint: Cloud Soar I
+
+Each one also pays EXP and money. Boss kills count from the moment you accept and must be your own; the Black Market Duck Cup doesn't count. Hand one in during a raid and the blueprint is sent home to your storage. Register it at the base **Workbench** to start crafting.
 
 ### Locations
 

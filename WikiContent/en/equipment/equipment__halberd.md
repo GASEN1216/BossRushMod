@@ -7,6 +7,7 @@ The most mechanically rich melee weapon in the mod: three-hit combo, Dragon Flam
 ### Stats
 
 - **Type**: Melee / **Quality**: 7 / **Element**: Fire / **Drop**: Dragon Lord (15%) / Kept on death while equipped in its slot; not if it's just in the backpack
+- **Craft**: blueprint from Dingdang (Dragonfire Forge -6); Workbench, 6 Reverse Scales, 12 Ember Seeds, 40 Advanced Weapon Parts, 40 Crimson Core Fragments, 7 Totem: Fire RES III
 - Dmg 55 / Speed 2.2 / Range 2.5m / Crit 10% / Crit Dmg 2.0x / Pierce 6 / Bleed 15%
 - Block 1 / Stamina 6/hit / Hit Delay 0.12s / Move Speed 110% / Gem Slots 2
 

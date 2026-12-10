@@ -150,6 +150,9 @@ namespace BossRush
                     groupList,
                     (NPCSpouseHomeInteractable component) => component.NpcId = NurseAffinityConfig.NPC_ID);
             }
+
+            // 羽织的委托「安神方」：委托模块在基地给这一组挂官方任务入口（幂等）。
+            NpcQuestRuntimeModule.RegisterGiverHost(NpcQuestCatalog.Yuzhi, this, groupList);
         }
 
         private bool ShouldAddMarriageOptions()

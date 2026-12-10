@@ -273,6 +273,9 @@ namespace BossRush
                     groupList,
                     component => component.NpcId = GoblinAffinityConfig.NPC_ID);
             }
+
+            // 叮当的委托「龙火锻炉」：委托模块在基地给这一组挂官方任务入口（幂等）。
+            NpcQuestRuntimeModule.RegisterGiverHost(NpcQuestCatalog.Dingdang, this, groupList);
         }
 
         /// <summary>

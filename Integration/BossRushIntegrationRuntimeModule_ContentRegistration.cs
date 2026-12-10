@@ -85,6 +85,8 @@ namespace BossRush
             ResidualSunShieldWeaponConfig.InjectLocalization();
             SilenceBellWeaponConfig.InjectLocalization();
             ZhurongWeaponConfig.InjectLocalization();
+            // 叮当 / 羽织 / 阿稳的委托标题、说明、给予者名字与九张蓝图：切语言时整份重注入。
+            NpcQuestRuntimeModule.InjectLocalization();
             NurseBellConfig.InjectLocalization();
             RandomTeleportPotionConfig.InjectLocalization();
             EclipseBloomLocalization.Inject();

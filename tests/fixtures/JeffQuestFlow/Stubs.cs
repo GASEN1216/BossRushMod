@@ -166,8 +166,10 @@ namespace Duckov.Quests
             {
                 Reward row;
                 var money = source as OfficialQuestProjectionReward;
+                var exp = source as OfficialQuestProjectionExpReward;
                 var item = source as OfficialQuestProjectionItemReward;
                 if (money != null) { var r = root.AddComponent<OfficialQuestProjectionReward>(); r.questId = money.questId; r.amount = money.amount; row = r; }
+                else if (exp != null) { var r = root.AddComponent<OfficialQuestProjectionExpReward>(); r.questId = exp.questId; r.amount = exp.amount; row = r; }
                 else { var r = root.AddComponent<OfficialQuestProjectionItemReward>(); r.questId = item.questId; r.typeId = item.typeId; r.amount = item.amount; row = r; }
                 HarmonyLib.AccessTools.Field(typeof(Reward), "id").SetValue(row, source.RewardId);
                 HarmonyLib.AccessTools.Field(typeof(Reward), "master").SetValue(row, copy);

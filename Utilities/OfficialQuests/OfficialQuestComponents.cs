@@ -127,8 +127,52 @@ namespace BossRush
         }
     }
 
+    /// <summary>
+    /// 经验行的投影：照官方 QuestReward_EXP 显示「经验 +N」，不自己发经验（发放在客户端的 PayReward）。
+    /// 「已领取」同样读客户端的交付事实，不用官方那份写在实例上的 claimed。
+    /// </summary>
+    public sealed class OfficialQuestProjectionExpReward : Duckov.Quests.Reward
+    {
+        public int questId;
+        public int amount;
+        /// <summary>完成面板还开着：见 <see cref="OfficialQuestProjection.HoldRewardsForCompletePanel"/>。</summary>
+        [NonSerialized] internal bool presenting;
+
+        public override bool Claimed { get { return !presenting && OfficialQuestProjection.IsRewardPaid(questId); } }
+        public override bool AutoClaim { get { return true; } }
+        public override string Description { get { return OfficialQuestText.DescribeExp(amount); } }
+
+        /// <summary>发放在客户端的 PayReward 里完成，这里只收起完成面板的展示态。</summary>
+        public override void OnClaim()
+        {
+            presenting = false;
+        }
+
+        public override object GenerateSaveData() { return Claimed; }
+
+        public override void SetupSaveData(object data)
+        {
+        }
+    }
+
     internal static class OfficialQuestText
     {
+        /// <summary>经验行文案复用官方 Reward_Exp（QuestReward_EXP 的格式串），取不到时退回中英双语。</summary>
+        internal static string DescribeExp(int amount)
+        {
+            try
+            {
+                string format = L10n.T("Reward_Exp");
+                if (!string.IsNullOrEmpty(format) && format.IndexOf("{amount}", StringComparison.Ordinal) >= 0)
+                    return format.Replace("{amount}", amount.ToString());
+            }
+            catch (Exception)
+            {
+                // 官方格式串取不到时走下面的退路
+            }
+            return L10n.T("经验 +" + amount, "EXP +" + amount);
+        }
+
         /// <summary>奖励行文案复用官方 Reward_Money（各语言都有），取不到格式串时退回中英双语。</summary>
         internal static string DescribeMoney(int amount)
         {

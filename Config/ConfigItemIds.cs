@@ -164,5 +164,25 @@ namespace BossRush
         public const int RandomTeleportPotion = 500450;
         /// <summary>年礼收集品「小猪鲨的研究手稿 · 2026」：随 2026 年 12 月生日礼包送，进收藏册年礼系列（不算集齐、不进掉落）。定义在 CollectibleCatalog。</summary>
         public const int KeepsakeResearchNotes2026 = 500451;
+        // 500452–500460：叮当 / 羽织 / 阿稳委托链给的九张蓝图与配方（克隆官方蓝图 286 / 配方 396，零新增 bundle）。
+        // 定义表在 Integration/NpcQuests/NpcQuestCatalog.cs；工作台 / 医疗站录入后解锁对应配方，事实在 BossRush_NpcQuests_v1。
+        /// <summary>蓝图：赤龙首（叮当委托「龙火锻炉 -2」）。</summary>
+        public const int BlueprintDragonHelm = 500452;
+        /// <summary>蓝图：焰鳞甲（叮当委托「龙火锻炉 -3」）。</summary>
+        public const int BlueprintDragonArmor = 500453;
+        /// <summary>蓝图：龙息（叮当委托「龙火锻炉 -4」）。</summary>
+        public const int BlueprintDragonBreath = 500454;
+        /// <summary>蓝图：龙皇之冕（叮当委托「龙火锻炉 -5」）。</summary>
+        public const int BlueprintDragonLordCrown = 500455;
+        /// <summary>蓝图：龙皇鳞铠（叮当委托「龙火锻炉 -5」）。</summary>
+        public const int BlueprintDragonLordMail = 500456;
+        /// <summary>蓝图：焚皇断界戟（叮当委托「龙火锻炉 -6」）。</summary>
+        public const int BlueprintFenHuangHalberd = 500457;
+        /// <summary>蓝图：焚天龙铳（叮当委托「龙火锻炉 -7」）。</summary>
+        public const int BlueprintDragonCannon = 500458;
+        /// <summary>蓝图：腾云驾雾（阿稳委托「加急件 -5」）。</summary>
+        public const int BlueprintCloudSoar = 500459;
+        /// <summary>配方：安神滴剂（羽织委托「安神方 -5」，医疗站录入）。</summary>
+        public const int RecipeCalmingDrops = 500460;
     }
 }

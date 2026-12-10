@@ -45,6 +45,7 @@ Undoes Cold Quench Fluid: click a **locked** stat twice in the Reforge screen (l
 Clears treatable debuffs such as bleeding, fractures and poison.
 
 - **Source**: 5 free at Yu Zhi Lv.3
+- **Craft**: recipe from Yu Zhi (A Calming Remedy -5); Medic Station, 2 Phantom Spores, 10 Honey, 5 First Aid Kits (L), 6 Recovery Injectors and 3 Weak Space Storm Protection Injectors make 1
 - Stack 20 / Use time 2.5s
 - **Effect**: Removes treatable debuffs; not the Phantom Witch's **Ghost Curse**
 - **Use condition**: Needs a treatable debuff; Ghost Curse alone doesn't count

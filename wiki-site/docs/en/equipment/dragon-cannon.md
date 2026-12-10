@@ -14,6 +14,7 @@ The Skyburner Dragon Lord's own gun. Takes 17 ammo types, each firing a differen
 
 - **Type**: Firearm / **Element**: Fire
 - **Drop**: Skyburner Dragon Lord (**1%**)
+- **Craft**: blueprint from Dingdang (Dragonfire Forge -7); Workbench, 7 Reverse Scales, 15 Ember Seeds, 50 Advanced Weapon Parts, 4 Graphics Cards, 60 Crimson Core Fragments
 
 ## Base Stats
 

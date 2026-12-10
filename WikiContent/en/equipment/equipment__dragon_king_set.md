@@ -9,10 +9,12 @@ The Dragon Set, **better in every way**. Dropped by Skyburner Dragon Lord. Same 
 #### Dragon Lord's Crown
 Armor 7 / Durability 200 / Physical damage taken -15% / Storm +1 / Cold +1 / Gun Crit Dmg **+15%** / Fire damage taken -20% / Shock damage taken -20%
 - Drop: Dragon Lord (15%)
+- Craft: blueprint from Dingdang (Dragonfire Forge -5); Workbench, 1 Crimson Dragon Helm, 3 Reverse Scales, 8 Ember Seeds, 10 Golden Rings, 30 Crimson Core Fragments
 
 #### Dragon Lord's Scale Mail
 Armor 7 / Durability 200 / Physical damage taken -25% / Storm +1 / Cold +1 / Fire damage taken -25% / Shock damage taken -25%
 - Drop: Dragon Lord (15%)
+- Craft: blueprint from Dingdang (Dragonfire Forge -5); Workbench, 1 Flame Scale Armor, 3 Reverse Scales, 8 Ember Seeds, 20 Top Organic Fiber, 5 Totem: Fire RES III
 
 ### Set Effect (Both Equipped)
 

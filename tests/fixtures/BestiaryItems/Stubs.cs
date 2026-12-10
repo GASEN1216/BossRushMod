@@ -149,4 +149,36 @@ namespace BossRush
         public const int THUNDER_HELMET_ID = 500055;
         public const int THUNDER_ARMOR_ID = 500056;
     }
+
+    /// <summary>
+    /// 生产 NpcBlueprints.Entries() 的替身：九条的配方号与蓝图号与生产相同（NpcQuestCatalog 的键与 500452 起的连续号），
+    /// 只用来核注册表的条数、顺序与不重名；这里永远不可进表，不影响下面百兽志 / 祝融的进表与撤回断言。
+    /// </summary>
+    internal static class NpcBlueprints
+    {
+        internal static readonly string[] Keys =
+        {
+            "DragonHelm", "DragonArmor", "DragonBreath", "DragonLordCrown", "DragonLordMail",
+            "FenHuangHalberd", "DragonCannon", "CloudSoar", "CalmingDrops",
+        };
+
+        internal static List<CraftingRecipe> Entries()
+        {
+            var entries = new List<CraftingRecipe>();
+            for (int i = 0; i < Keys.Length; i++)
+            {
+                string id = "BossRush_NpcBlueprint_" + Keys[i];
+                entries.Add(new CraftingRecipe
+                {
+                    Id = id,
+                    LogPrefix = "[NpcBlueprints] ",
+                    Build = delegate { return new CraftingFormula { id = id }; },
+                    ListMissingWarning = "官方配方表字段 list 不在了，委托蓝图的配方未登记",
+                    IsAvailable = delegate { return false; },
+                    BlueprintTypeId = 500452 + i,
+                });
+            }
+            return entries;
+        }
+    }
 }

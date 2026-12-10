@@ -195,6 +195,8 @@ namespace BossRush
                 // 非 Boss 预设 fallback 也是真正的龙裔；在 owner 清理前提交稳定身份。
                 CodexKillCollector.OnKnownBossDead(deadDescendant != null ? deadDescendant.Health : null,
                     damageInfo, DragonDescendantConfig.BOSS_NAME_KEY);
+                // 叮当 / 阿稳「打倒龙裔遗族」的委托进度（手上没有这类委托时立即返回）。
+                NpcQuestRuntimeModule.OnBossDead(deadDescendant != null ? deadDescendant.Health : null, damageInfo, NpcQuestBoss.DragonDescendant);
 
                 // 只停自己起播的那首，别掐掉同波次其他 Boss 的曲子
                 BossRushAudioManager.Instance?.StopBossBGM(

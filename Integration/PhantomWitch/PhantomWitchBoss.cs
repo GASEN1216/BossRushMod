@@ -701,6 +701,8 @@ namespace BossRush
             CodexKillCollector.OnKnownBossDead(deadWitch != null ? deadWitch.Health : null, damageInfo,
                 presentation == PhantomWitchDeathPresentation.CampaignFinal
                     ? "BossRush_Campaign_FinalBoss_Name" : PhantomWitchConfig.BossNameKey);
+            // 羽织「打倒幽灵女巫」的委托进度（手上没有这类委托时立即返回）。
+            NpcQuestRuntimeModule.OnBossDead(deadWitch != null ? deadWitch.Health : null, damageInfo, NpcQuestBoss.PhantomWitch);
             if (presentation == PhantomWitchDeathPresentation.Standard)
                 ShowMessage(L10n.T(PhantomWitchConfig.DefeatedMessageCN, PhantomWitchConfig.DefeatedMessageEN));
 

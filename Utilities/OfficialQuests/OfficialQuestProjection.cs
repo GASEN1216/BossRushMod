@@ -33,6 +33,8 @@ namespace BossRush
         internal const int SubmissionTaskIdBase = 900;
         /// <summary>奖励行 ID：金钱固定 1，物品从 2 起。</summary>
         private const int ItemRewardIdBase = 2;
+        /// <summary>经验行的官方 Reward id：避开金钱行 1 与物品行 2 起的连续号。</summary>
+        private const int ExpRewardId = 90;
 
         private static readonly FieldInfo QuestIdField = AccessTools.Field(typeof(Quest), "id");
         private static readonly FieldInfo QuestGiverField = AccessTools.Field(typeof(Quest), "questGiverID");
@@ -311,7 +313,7 @@ namespace BossRush
             OfficialQuestItemStack[] items = entry.Binding.RewardItems;
             bool anyItem = false;
             if (items != null) for (int i = 0; i < items.Length; i++) anyItem |= items[i].TypeId > 0 && items[i].Count > 0;
-            if (entry.Binding.RewardMoney <= 0 && !anyItem) return;
+            if (entry.Binding.RewardMoney <= 0 && entry.Binding.RewardExp <= 0 && !anyItem) return;
             if (QuestRewardsField == null || RewardIdField == null || RewardMasterField == null)
             {
                 ModBehaviour.DevLog(entry.Binding.Client.LogTag + " [WARNING] 官方 Reward 字段已改名，任务页不显示奖励行（交付照常发放）。");
@@ -319,6 +321,14 @@ namespace BossRush
             }
             var rewards = QuestRewardsField.GetValue(quest) as List<Reward>;
             if (rewards == null) return;
+            if (entry.Binding.RewardExp > 0)
+            {
+                AddRewardRow<OfficialQuestProjectionExpReward>(root, quest, rewards, ExpRewardId, reward =>
+                {
+                    reward.questId = entry.Binding.QuestId;
+                    reward.amount = entry.Binding.RewardExp;
+                });
+            }
             if (entry.Binding.RewardMoney > 0)
             {
                 AddRewardRow<OfficialQuestProjectionReward>(root, quest, rewards, 1, reward =>
@@ -377,6 +387,8 @@ namespace BossRush
             {
                 var money = rewards[i] as OfficialQuestProjectionReward;
                 if (money != null) { money.presenting = true; continue; }
+                var exp = rewards[i] as OfficialQuestProjectionExpReward;
+                if (exp != null) { exp.presenting = true; continue; }
                 var item = rewards[i] as OfficialQuestProjectionItemReward;
                 if (item != null) item.presenting = true;
             }
