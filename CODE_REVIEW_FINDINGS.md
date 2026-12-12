@@ -2,6 +2,10 @@
 
 更早的完整记录见 `archive/`。
 
+## 2026-12-12 推送后检查（013 已修复，SAFE）
+
+- CR-2026-12-12-013 · P2 · L2。GitHub Windows [冷读档作业](https://github.com/GASEN1216/BossRushMod/actions/runs/48925242610) 中，TidegateTreasure 的 6 条 CS0649 晚于属性 JSON 到达，成功构建被误报为失败。现由 `tools/run_runtime_regressions.py` 从本次构建的独立文件读取 TargetPath。SkyIslandRaidLease 复用同一入口。注入尾随警告已复现原错误并验证修复。
+
 ## 2026-12-12 未推送提交及工作区复审（001–012 已修复，COMPAT）
 
 从 `7759879f` 审到 `15b8deed` 及本次工作区。验证范围与复测入口见 [修复流水](FIX_TRACKER.md)。

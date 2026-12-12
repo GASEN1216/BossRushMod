@@ -4,6 +4,7 @@ import sys
 import tempfile
 import os
 import time
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -48,8 +49,18 @@ def main():
     default_dll = here / "bin/Release/net8.0/ActualFixtureAssembly.dll"
     stale = default_dll.read_bytes()
     source.write_text('System.Console.WriteLine("fresh-success"); return 0;', encoding="utf-8")
-    code, log = run_project_fixture(project, here / "isolated", ROOT)
-    assert code == 0 and "fresh-success" in log and "stale-success" not in log, log
+    # On Windows CI a compiler warning can arrive after the MSBuild property output.
+    warning = "Program.cs(1,1): warning CS0649: unassigned test field"
+
+    def late_warning(command, cwd):
+        status, output = run_command(command, cwd)
+        if command[:2] == ["dotnet", "build"]:
+            output += "\n" + warning + "\n"
+        return status, output
+
+    with patch("run_runtime_regressions.run_command", late_warning):
+        code, log = run_project_fixture(project, here / "isolated", ROOT)
+    assert code == 0 and warning in log and "fresh-success" in log and "stale-success" not in log, log
     print("PASS execute current build with non-default AssemblyName and existing default bin/obj")
     source.write_text('System.Console.WriteLine("fresh-failure"); return 23;', encoding="utf-8")
     code, log = run_project_fixture(project, here / "isolated", ROOT)

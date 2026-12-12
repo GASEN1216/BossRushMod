@@ -89,7 +89,7 @@ def run_command(command, cwd):
     return result.returncode, result.stdout.decode("utf-8", errors="replace")
 
 
-def run_project_fixture(project, output_root, cwd):
+def run_project_fixture(project, output_root, cwd, *, build_args=()):
     """Build once in a fresh directory, then execute that build's actual TargetPath.
 
     dotnet run can select the default bin executable despite output property
@@ -100,22 +100,23 @@ def run_project_fixture(project, output_root, cwd):
     invocation = Path(tempfile.mkdtemp(prefix="run-", dir=output_root)).resolve()
     (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     binary_dir = invocation / "bin"
+    # Compiler messages and property output can interleave in the combined build log.
+    target_file = invocation / "TargetPath.txt"
     code, output = run_command([
         "dotnet", "build", str(project), "--configuration", "Release", "--nologo",
         "--output", str(binary_dir),
         "-p:BaseIntermediateOutputPath=" + str(invocation / "obj") + os.sep,
         # -getProperty alone only evaluates a project: an explicit target is required.
-        "-target:Build", "-getProperty:TargetPath,TargetFramework",
+        *build_args,
+        "-target:Build", "-getProperty:TargetPath", "-getResultOutputFile:" + str(target_file),
     ], cwd)
     if code:
         return code, output
     try:
-        # MSBuild writes the property JSON last, after warnings/custom target output.
-        properties = json.loads(output[output.rfind("\n{") + 1:].strip())["Properties"]
-        target = Path(properties["TargetPath"]).resolve()
+        target = Path(target_file.read_text(encoding="utf-8-sig").strip()).resolve()
         if not target.is_relative_to(binary_dir) or not target.is_file():
             raise ValueError("TargetPath is missing or outside this build's output: " + str(target))
-    except (KeyError, ValueError, TypeError) as error:
+    except (OSError, ValueError) as error:
         return 1, output + "\nRuntime fixture build did not provide a fresh TargetPath: " + str(error)
     output += "\nExecute fresh TargetPath: " + str(target)
     output += "\nSHA-256: " + hashlib.sha256(target.read_bytes()).hexdigest() + "\n"

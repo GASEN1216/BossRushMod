@@ -2,6 +2,10 @@
 
 更早的完整记录见 `archive/`。
 
+## 2026-12-12 Windows 回归执行器（CR-2026-12-12-013，SAFE）
+
+MSBuild 单独输出本次 DLL 路径，保留完整日志、文件存在性和目录归属检查。RuntimeRegressionRunner 在真实编译后追加一条警告，修前报 Extra data，修后运行新 DLL 且保留警告。另验证旧产物无法掩盖执行或编译失败。Windows 冷读档的 5 项回归、执行器、SkyIslandRaidLease 及另外 59 项相关回归均在本地通过。
+
 ## 2026-12-12 近期改动复审与修复（CR-2026-12-12-001～012，COMPAT）
 
 范围从 `7759879f` 至本地 3 个提交及待提交工作区。逐项位置、触发条件与修法见 [审查记录](CODE_REVIEW_FINDINGS.md)。
