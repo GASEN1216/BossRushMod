@@ -1,5 +1,9 @@
 # AI 协作文档收敛迁移记录
 
+## 2026-12-11 隔离游戏自动化测试：打开即静音（SAFE / OPERATIONAL）
+
+owner 要求把「使用隔离游戏、无窗口 Unity 自动化测试，打开时静音」写进 docs 与各 agent 记忆。新增 `docs/architecture/隔离游戏自动化测试约定.md`（授权边界、打开即静音、进程与清理），根 `AGENTS.md` §8 的隔离副本一句补上「打开即静音」并指向该文；`docs/guides/Windows隔离游戏进程与无窗口采样.md` 与 `docs/README.md` 同步入口和检查顺序。探针 `LiveBoot.cs.txt` / `ArenaSample.cs.txt` 在 `AudioListener.volume = 0` 之外把官方 FMOD `Master` 总线静音并写 `audio muted` 日志（依据 `docs/contracts.md` §7.1：`Bus.Apply` 只控制 FMOD）；`live.py up` 缺该日志时打印重建提醒。各 agent 入口仍只转发 `AGENTS.md`；工具记忆 `.cunzhi-memory/rules.md`、`.cunzhi-memory/preferences.md` 与 `.workbuddy-ai/memory/2026-12-11.md` 同步，repowiki「测试自动化」记同一专题。未启动游戏、未编译生产代码；两个探针用本机游戏 DLL 单独编译通过，静音是否实际出声仍待隔离副本 L3。
+
 ## 2026-12-10 AGENTS.md §4.3、§10：NPC 委托与九张蓝图（SCHEMA+ / COMPAT）
 
 owner：「尽可能的合理，贴近原版的逻辑」「我们mod的设为材料总价值约为成品价值的 2.6–3.0 倍」。新增 500452–500460 九张蓝图 / 配方，根 §4.3 登记范围推到 500460、下一可用 500461，`docs/contracts.md` §1 与物品 ID 表同步；根 §10 已授权例外追加 NPC 委托段 590224–590299（现用 590224–590240）；contracts 记下 `BossRush_NpcQuests_v1` 存档键与三条链的口径，`Common/UI/AGENTS.md` 的授权范围同步。

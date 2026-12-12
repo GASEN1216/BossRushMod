@@ -74,6 +74,7 @@ class Program {
    Time.time = 10f;
    core.IsLoading = true;
    DragonKingAbilityController king;
+   var killer = new CharacterMainControl();
    if (timeout)
    {
     king = new DragonKingAbilityController();
@@ -86,12 +87,14 @@ class Program {
    {
     CharacterMainControl child;
     king = Summon(4, out child);
-    child.Health.OnDeadEvent.Fire();
-    child.Health.OnDeadEvent.Fire();
+    child.Health.OnDeadEvent.Fire(killer);
+    child.Health.OnDeadEvent.Fire(new CharacterMainControl());
    }
    Time.time += 1f;
    king.Tick();
    Require(king.Hp > 0 && king.Deaths == 0, "unload cannot leave a half-settled king at zero HP");
+   Require(timeout ? !king.DescendantKillingBlow.HasValue : king.DescendantKillingBlow?.fromCharacter == killer,
+       "only the first real child kill identifies the quest attacker across loading");
    core.IsLoading = false;
    king.RejectOneHit = true;
    Time.time += 1f;
@@ -104,6 +107,31 @@ class Program {
    Require(king.Deaths == 1, "loading and a rejected hit eventually settle this king exactly once");
   }
   Console.WriteLine("PASS scene loading and transient damage refusal after child death or spawn timeout");
+  {
+   // 2026-12-12 看门狗：护子阶段一直没有儿子，20 秒后按召唤失败收尾，龙皇倒下一次
+   Duckov.Scenes.MultiSceneCore.Instance.IsLoading = false;
+   Time.time = 0f;
+   var lonely = new DragonKingAbilityController();
+   ModBehaviour.Instance = new ModBehaviour();
+   Time.time = 10f; lonely.Tick();
+   Require(lonely.Protecting && lonely.Deaths == 0, "watchdog waits 20 seconds for the child");
+   Time.time = 21f; lonely.Tick();
+   Require(!lonely.Protecting && lonely.Deaths == 1, "watchdog ends child protection when no child ever arrives");
+   // 儿子活着但发弹循环停了：重新接上，不收尾
+   CharacterMainControl son;
+   var parent = Summon(3, out son);
+   var oldBolts = parent.Bolts;
+   Time.time = 100f; parent.Tick();
+   Require(parent.Protecting && parent.Deaths == 0 && !ReferenceEquals(parent.Bolts, oldBolts), "stale bolt loop is restarted while the child lives");
+   Require(ReferenceEquals(parent.Stopped, oldBolts), "watchdog retires the stale coroutine before replacing it");
+   var restarted = parent.Bolts;
+   Time.time = 101f; parent.Tick();
+   Require(ReferenceEquals(parent.Bolts, restarted), "fresh heartbeat keeps the running bolt loop");
+   son.Health.OnDeadEvent.Fire();
+   Time.time = 102f; parent.Tick();
+   Require(!parent.Protecting && parent.Deaths == 1, "child death still settles the king exactly once");
+   Console.WriteLine("PASS child protection watchdog: no child, stale bolts, child death");
+  }
   foreach (bool validAfterLoad in new[]{false,true})
   {
    var king = new DragonKingAbilityController();
@@ -190,8 +218,9 @@ namespace BossRush {
  public class WaitForSeconds{public WaitForSeconds(float seconds){}}
  public static class Mathf{public static bool Approximately(float a,float b)=>Math.Abs(a-b)<0.001f;}
  public static class Time{public static float deltaTime,time;}
- public class DamageInfo{public float damageValue;public DamageInfo(CharacterMainControl from=null){}}
- public class DeathEvent{private Action<DamageInfo> handlers;public int Listeners;public void AddListener(Action<DamageInfo> f){handlers+=f;Listeners++;} public void Fire()=>handlers?.Invoke(new DamageInfo());}
+ public static class Debug{public static int Warnings;public static void LogWarning(object message){Warnings++;}}
+ public struct DamageInfo{public float damageValue;public CharacterMainControl fromCharacter;public DamageInfo(CharacterMainControl from){fromCharacter=from;damageValue=0;}}
+ public class DeathEvent{private Action<DamageInfo> handlers;public int Listeners;public void AddListener(Action<DamageInfo> f){handlers+=f;Listeners++;} public void Fire(CharacterMainControl from=null)=>handlers?.Invoke(new DamageInfo(from));}
  public class Health{
   public bool IsDead;public DeathEvent OnDeadEvent=new DeathEvent();
   private bool invincible=true;public float hp=1f;public int LethalHits;public bool RejectOneHit;
@@ -257,6 +286,10 @@ namespace BossRush {
   private object childProtectionBoltCoroutine;public CharacterMainControl Child=>spawnedDescendant;public int Deaths=>bossHealth.LethalHits;
   public Vector3 Position=>BossTransform.position;
   private bool linkedDeathPending;private float nextLinkedDeathAttempt;
+  internal DamageInfo? DescendantKillingBlow {get;private set;}
+  public object Stopped; private void StopCoroutine(object routine){Stopped=routine;}
+  private float childProtectionStartedAt,childProtectionBoltBeat,nextChildProtectionWatch;private const float ChildProtectionNoChildSeconds=20f;
+  public bool Protecting=>isInChildProtection;
   public float Hp=>bossHealth.hp;public bool RejectOneHit{set{bossHealth.RejectOneHit=value;}}public void Tick(){LateUpdate();}
   public IEnumerator Begin(){return SpawnDescendantForProtection();}
   private bool IsFactionTargetMode()=>false;

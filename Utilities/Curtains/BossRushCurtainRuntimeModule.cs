@@ -38,8 +38,20 @@ namespace BossRush
         private int stagedSceneHandle;
         private AssetBundle bundle;
         private bool warned;
+        // 离场一方先清了模式再切图时留下的主题：下一次切图读走即清，至迟随下一次加载完成作废。
+        private BossRushCurtainTheme heldLeavingTheme;
+        private bool heldLeavingFallen;
 
         public string ModuleName { get { return "BossRushCurtains"; } }
+
+        /// <summary>模式要在切图前清掉时调用（丧尸阵亡、交给官方撤离）：回基地那一下仍演这一套的归来或倒下。</summary>
+        internal static void NoteLeaving(BossRushCurtainTheme theme, bool fallen)
+        {
+            BossRushCurtainRuntimeModule module = active;
+            if (module == null) return;
+            module.heldLeavingTheme = theme;
+            module.heldLeavingFallen = fallen;
+        }
 
         public void OnAwake(ModBehaviour owner)
         {
@@ -87,6 +99,7 @@ namespace BossRush
             UnpatchSafely();
             ReleasePending();
             ReleaseBundle();
+            heldLeavingTheme = BossRushCurtainTheme.None;
             if (ReferenceEquals(active, this)) active = null;
             owner = null;
         }
@@ -113,14 +126,16 @@ namespace BossRush
                 module.ReleasePending();
                 module.WarnOnce("切图幕布准备失败，沿用官方幕布: " + e.Message);
             }
+            finally { module.heldLeavingTheme = BossRushCurtainTheme.None; }
         }
 
         private void TryTakeOver(SceneLoader loader, SceneReference target, ref SceneReference overrideCurtain, ref bool clickToContinue)
         {
             ReleasePending();
+            BossRushCurtainRouteInput input = ReadRouteInput(target, overrideCurtain);
             BossRushCurtainTheme theme;
             BossRushCurtainVariant variant;
-            if (!BossRushCurtainCatalog.TryRoute(ReadRouteInput(target, overrideCurtain), out theme, out variant)) return;
+            if (!BossRushCurtainCatalog.TryRoute(input, out theme, out variant)) return;
             if (!File.Exists(BundlePath())) return;
             SceneReference blackCurtain = loader.defaultCurtainScene;
             string curtainName = blackCurtain == null ? null : blackCurtain.Name;
@@ -147,7 +162,9 @@ namespace BossRush
                 TargetIsMainMenu = scenes != null && SameScene(target, scenes.MainMenuScene),
                 FailCurtain = scenes != null && SameScene(overrideCurtain, scenes.FailLoadingScreenScene),
                 ZombiePending = ZombieModeMapSelectionHelper.HasPendingZombieEntry,
-                BossRushPending = BossRushMapSelectionHelper.HasPendingEntryFlow,
+                BossRushPending = BossRushMapSelectionHelper.HasPendingEntryFlow || IsModeHResumeTarget(target),
+                HeldLeavingTheme = heldLeavingTheme,
+                HeldLeavingFallen = heldLeavingFallen,
             };
             if (scenes != null && scenes.BaseScene != null)
             {
@@ -160,6 +177,13 @@ namespace BossRush
                 input.BossRushActive = owner.IsAnyBossRushLikeModeActive();
             }
             return input;
+        }
+
+        /// <summary>从基地续赛百战留痕：恢复流程只冻结 Mode H 目标、不走通用入场流程，按冻结的目标场景名认这一次加载。</summary>
+        private static bool IsModeHResumeTarget(SceneReference target)
+        {
+            int generation;
+            return target != null && BossRushMapSelectionHelper.TryMatchModeHSceneIntent(target.Name, null, out generation);
         }
 
         private static bool SameScene(SceneReference a, SceneReference b)
@@ -211,6 +235,7 @@ namespace BossRush
         /// <summary>兜底：加载中途失败没走到幕布场景时，不让复制出来的鸭子和包留到下一次。</summary>
         private void OnFinishedLoadingScene(SceneLoadingContext context)
         {
+            heldLeavingTheme = BossRushCurtainTheme.None;
             ReleasePending();
             if (stagedSceneHandle == 0) ReleaseBundle();
         }

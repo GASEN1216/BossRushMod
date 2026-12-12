@@ -76,6 +76,9 @@ namespace BossRush
             }
         }
 
+        /// <summary>贴脸豁免只给这么多秒内挨过打的 Boss（秒）：打得着就是在交战，打不着的近身 Boss 多半是卡在几何体里。</summary>
+        private const float BossEngagedRecentHurtSeconds = 6f;
+
         internal void TickZombieModeBossController(float deltaTime)
         {
             if (!owner.IsZombieModeActive ||
@@ -106,9 +109,12 @@ namespace BossRush
                     instance.Lifecycle.LastKnownPosition = current;
                     instance.Lifecycle.LastReachableTime = now;
                 }
-                else if (IsZombieModeBossEngagedWithPlayer(current))
+                else if (IsZombieModeBossEngagedWithPlayer(current) &&
+                         now - instance.Lifecycle.LastHurtTime <= BossEngagedRecentHurtSeconds)
                 {
                     // 贴脸交战的 Boss 本来就不需要移动，不能按“位移不足”当成卡死。
+                    // 但只认最近真挨过打的：半截卡进墙里、子弹全打在墙上的 Boss 离得再近也不算交战，
+                    // 到点照常传走（2026-12-11 玩家反馈「尸潮依旧有无敌 bug、只能退出」）。
                     instance.Lifecycle.LastReachableTime = now;
                 }
 

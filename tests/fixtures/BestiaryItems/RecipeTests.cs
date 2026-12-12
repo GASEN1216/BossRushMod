@@ -60,7 +60,17 @@ internal static partial class Program
             ExpectCost(Find(specs, BestiaryItemIds.LairToken, prefix), 1, k, 1, s, 4);
             ExpectCost(Find(specs, BestiaryItemIds.BeastTideHorn, prefix), 1, k, 1, r, 2);
 
-            int[][] gearCost = { new[] { 12, 6, 1, 1 }, new[] { 16, 8, 2, 1 }, new[] { 20, 10, 3, 2 } };
+            // 名册 3.3（2026-12-09 按档位修订）：头 / 甲 / 武器 × 群系档位 1–5，4–5 档是原价，1–3 档打折。
+            int[][][] gearCostByTier =
+            {
+                null,
+                new[] { new[] { 5, 2, 1, 1 }, new[] { 6, 3, 1, 1 }, new[] { 8, 4, 1, 2 } },
+                new[] { new[] { 7, 4, 1, 1 }, new[] { 10, 5, 1, 1 }, new[] { 12, 6, 2, 2 } },
+                new[] { new[] { 10, 5, 1, 1 }, new[] { 13, 6, 2, 1 }, new[] { 16, 8, 2, 2 } },
+                new[] { new[] { 12, 6, 1, 1 }, new[] { 16, 8, 2, 1 }, new[] { 20, 10, 3, 2 } },
+                new[] { new[] { 12, 6, 1, 1 }, new[] { 16, 8, 2, 1 }, new[] { 20, 10, 3, 2 } },
+            };
+            int[][] gearCost = gearCostByTier[BestiaryItemCatalog.BiomeTier[b]];
             for (int slot = 0; slot < 3; slot++)
             {
                 int gear = BestiaryItemIds.Gear(b, slot, false), storm = BestiaryItemIds.Gear(b, slot, true);
@@ -76,11 +86,12 @@ internal static partial class Program
             Eq(BestiaryRecipeRules.RecipeId(BestiaryItemIds.Gear(b, 0, true), -1), BestiaryRecipeRules.BlueprintFormulaId(BestiaryItemIds.Blueprint(b, true)), "岚化蓝图的配方号是岚染头那一条");
             Eq("BossRush_Bestiary_Lure_" + prefix, BestiaryRecipeRules.RecipeId(BestiaryItemIds.Lure, b), "按群系写的配方带群系后缀");
         }
-        // 名册 3.3：做齐一个群系三件要普通 48、时令 24、稀有 6、巢穴核 4。
-        Eq(48 * 9, gearTotals[0], "三件普通 48");
-        Eq(24 * 9, gearTotals[1], "三件时令 24");
-        Eq(6 * 9, gearTotals[2], "三件稀有 6");
-        Eq(4 * 9, gearTotals[3], "三件巢穴核 4");
+        // 名册 3.3（12-09 按档位修订）：做齐一个群系三件，4–5 档要普通 48、时令 24、稀有 6、巢穴核 4；
+        // 1 档 19 / 9 / 3 / 4，2 档 29 / 15 / 4 / 4，3 档 39 / 19 / 5 / 4。群系档位 1,2,2,3,3,4,4,5,5 合计如下。
+        Eq(19 + 29 * 2 + 39 * 2 + 48 * 4, gearTotals[0], "九个群系三件普通合计");
+        Eq(9 + 15 * 2 + 19 * 2 + 24 * 4, gearTotals[1], "九个群系三件时令合计");
+        Eq(3 + 4 * 2 + 5 * 2 + 6 * 4, gearTotals[2], "九个群系三件稀有合计");
+        Eq(4 * 9, gearTotals[3], "三件巢穴核每个群系都是 4");
         ExpectCost(Find(specs, BestiaryItemIds.InsulatingPatch, null), 1, BestiaryItemIds.Material(1, 1), 2, BestiaryItemIds.Material(1, 0), 2);
         ExpectCost(Find(specs, BestiaryItemIds.RoastedMeat, null), 1, BestiaryItemIds.RawMeat, 1);
         Eq("BossRush_Bestiary_RoastedMeat", Find(specs, BestiaryItemIds.RoastedMeat, null).Id, "一物一配方不带后缀");

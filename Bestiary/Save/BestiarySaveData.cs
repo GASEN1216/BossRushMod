@@ -37,7 +37,7 @@ namespace BossRush
         internal const string FieldLairTokenPending = "lairTokenPending";
         internal const string FieldSeenCritters = "seenCritters";
 
-        /// <summary>家族 id → 主角亲手打倒的只数（本体与岚染合计，旗帜门槛按它；计划 6.5 的击杀口径）。岚化巢穴主记在本体 id 下。</summary>
+        /// <summary>家族 id → 记上账的打倒只数（主角或伙伴打倒，或打中过后被补刀）（本体与岚染合计，旗帜门槛按它；计划 6.5 的击杀口径）。岚化巢穴主记在本体 id 下。</summary>
         internal readonly Dictionary<string, int> Kills = new Dictionary<string, int>();
         /// <summary>家族 id → 其中岚染 / 岚化的只数（页签分开显示用）。</summary>
         internal readonly Dictionary<string, int> StormKills = new Dictionary<string, int>();

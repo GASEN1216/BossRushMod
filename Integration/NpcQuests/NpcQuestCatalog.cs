@@ -196,13 +196,6 @@ namespace BossRush
             return index >= 0 && index < Blueprints.Length ? Blueprints[index] : null;
         }
 
-        internal static NpcBlueprintDef BlueprintByFormula(string formulaId)
-        {
-            for (int i = 0; i < Blueprints.Length; i++)
-                if (Blueprints[i].FormulaId == formulaId) return Blueprints[i];
-            return null;
-        }
-
         internal static NpcQuestDef Quest(int chain, int index)
         {
             for (int i = 0; i < Quests.Length; i++)

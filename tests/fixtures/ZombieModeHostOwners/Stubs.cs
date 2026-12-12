@@ -63,6 +63,10 @@ namespace BossRush
     {
         internal static void ResetStaticCaches() { }
     }
+    internal static class ZombieModeInkBanner
+    {
+        internal static void ResetStaticCaches() { }
+    }
     internal static class ZombieModeEntryDebt
     {
         internal static int AttachCount, ResetCount;

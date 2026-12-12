@@ -128,8 +128,8 @@ namespace BossRush
 
         /// <summary>
         /// 百兽志击杀的命名 handler（计划 6.5，签名由 P0 定下）：复用鸭皇图鉴那一个全局死亡订阅（Utilities/PlayerLifecycleRuntimeHooks.cs
-        /// 挂 CodexKillCollector.OnGlobalDead，由它第一句转进来），不另订第二个死亡事件。口径与鸭皇图鉴一致：只算主角亲手打倒的；
-        /// 随从、怪打怪、环境伤害不算进击杀数和旗帜进度，材料照掉。过滤与记账在 BestiaryLedger.CollectKill。
+        /// 挂 CodexKillCollector.OnGlobalDead，由它第一句转进来），不另订第二个死亡事件。口径：主角或伙伴打倒的，或主角、伙伴
+        /// 打中过、最后被怪或环境补刀的，算进击杀数和旗帜进度；从头到尾没碰过的不算，材料照掉。过滤与记账在 BestiaryLedger.CollectKill。
         /// </summary>
         internal static void OnGlobalDead(Health target, DamageInfo info)
         {

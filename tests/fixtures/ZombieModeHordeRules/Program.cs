@@ -38,14 +38,23 @@ internal static class Program
         Ball();
         Geometry();
         Combos();
+        ShellHits();
     }
 
-    // 递进式：第 1 周期（1–5 波）只有组合技；第 2 周期起每周期第 2、4 波来一团；第 16 波起每个普通波；
+    // 递进式：第 1 周期（1–5 波）只有第 3 波一团初见尸球，其余靠组合技；第 2 周期起每周期第 2、4 波来一团；第 16 波起每个普通波；
     // Boss 波（5 的倍数）从不来；腐化 ≥ 75 时第 11 波起每个普通波；第 26 波起一波两团。
     private static void Schedule()
     {
-        for (int w = 1; w <= 6; w++) Check(!ZombieModeHordeRules.IsEventWave(w, 100f), "wave " + w + " has no horde even at max corruption");
-        Check(ZombieModeHordeRules.IsEventWave(7, 0f), "wave 7 is the first horde wave");
+        for (int w = 1; w <= 6; w++)
+        {
+            if (w == 3) continue;
+            Check(!ZombieModeHordeRules.IsEventWave(w, 100f), "wave " + w + " has no horde even at max corruption");
+        }
+        Check(ZombieModeHordeRules.IsEventWave(3, 0f) && ZombieModeHordeRules.EventsForWave(3, 0f) == 1 && ZombieModeHordeRules.EventsForWave(3, 100f) == 1,
+            "wave 3 brings exactly one opener horde at any corruption");
+        Check(ZombieModeHordeTuning.OpenerKind == ZombieModeHordeKind.Ball, "the opener is a corpse ball");
+        for (int w = 1; w <= 60; w++) Check(ZombieModeHordeRules.IsOpenerWave(w) == (w == 3), "only wave 3 is the opener (wave " + w + ")");
+        Check(ZombieModeHordeRules.IsEventWave(7, 0f), "wave 7 is the first regular horde wave");
         Check(!ZombieModeHordeRules.IsEventWave(8, 0f), "wave 8 is quiet");
         Check(ZombieModeHordeRules.IsEventWave(9, 0f), "wave 9 has a horde");
         Check(!ZombieModeHordeRules.IsEventWave(11, 0f) && ZombieModeHordeRules.IsEventWave(12, 0f) && !ZombieModeHordeRules.IsEventWave(13, 0f) && ZombieModeHordeRules.IsEventWave(14, 0f),
@@ -97,6 +106,13 @@ internal static class Program
                 seen |= 1 << (int)k;
             }
             Check(seen == (0x1E & ~(1 << failed)), "fallbacks reach all three other forms after " + (ZombieModeHordeKind)failed);
+            // 重找与 Boss 召集用 roll、roll+1、roll+2 连着抽三次：任何起点都要正好覆盖另外三种，一种不漏。
+            for (int roll = 0; roll < 3000; roll += 7)
+            {
+                int sweep = 0;
+                for (int step = 0; step < 3; step++) sweep |= 1 << (int)ZombieModeHordeRules.FallbackKind((ZombieModeHordeKind)failed, roll + step);
+                Check(sweep == (0x1E & ~(1 << failed)), "three consecutive fallback rolls cover the other three forms (failed " + (ZombieModeHordeKind)failed + ", roll " + roll + ")");
+            }
         }
 
         Check(ZombieModeHordeRules.SignatureOf(ZombieModeBossKind.Titan) == ZombieModeHordeKind.Mountain, "titan summons the mound");
@@ -196,22 +212,32 @@ internal static class Program
         Check(Math.Abs(openSamples - 1200) <= 2, "core is open 30% of the time");
 
         Check(Near(ZombieModeHordeRules.BallSpeed(0f, 0f), 0f), "the ball starts from rest");
-        Check(Near(ZombieModeHordeRules.BallSpeed(1f, 0f), 4.25f), "half speed after one second");
-        Check(Near(ZombieModeHordeRules.BallSpeed(2f, 0f), 8.5f) && Near(ZombieModeHordeRules.BallSpeed(9f, 0f), 8.5f), "top speed 8.5 m/s from two seconds");
-        Check(Near(ZombieModeHordeRules.BallSpeed(5f, 70f), 4.25f) && Near(ZombieModeHordeRules.BallSpeed(5f, 720f), 4.25f), "a hard turn halves the speed, no further");
+        Check(Near(ZombieModeHordeRules.BallSpeed(1.1f, 0f), 3.4f), "half speed after 1.1 seconds");
+        Check(Near(ZombieModeHordeRules.BallSpeed(2.2f, 0f), 6.8f) && Near(ZombieModeHordeRules.BallSpeed(9f, 0f), 6.8f), "giant ball tops out at 6.8 m/s from 2.2 seconds");
+        Check(Near(ZombieModeHordeRules.BallSpeed(5f, 42f), 3.4f) && Near(ZombieModeHordeRules.BallSpeed(5f, 720f), 3.4f), "a hard turn halves the speed, no further");
         Check(Near(ZombieModeHordeRules.BallSpeedScale(24, 24), 1f) && Near(ZombieModeHordeRules.BallSpeedScale(0, 24), 1.35f)
               && Near(ZombieModeHordeRules.BallSpeedScale(12, 24), 1.175f) && Near(ZombieModeHordeRules.BallSpeedScale(3, 0), 1f),
             "a peeled ball speeds up to x1.35");
 
-        Check(Near(ZombieModeHordeRules.BallRadius(24), 1.903f, 0.01) && Near(ZombieModeHordeRules.BallRadius(0), 0.5f), "24 members make a ~1.9 m ball");
-        for (int n = 2; n <= 40; n++) Check(ZombieModeHordeRules.BallRadius(n) > ZombieModeHordeRules.BallRadius(n - 1), "the ball shrinks as it peels");
+        Check(Near(ZombieModeHordeRules.BallRadius(24, 24), 6.5f) && Near(ZombieModeHordeRules.BallRadius(0, 24), 2.6f), "a full ball is 13 m across, a peeled one 5.2 m");
+        Check(Near(ZombieModeHordeRules.BallRadius(12, 24), 4.55f) && Near(ZombieModeHordeRules.BallRadius(5, 0), 2.6f) && Near(ZombieModeHordeRules.BallRadius(40, 24), 6.5f),
+            "the radius is linear in the skin left and clamps");
+        for (int n = 1; n <= 24; n++) Check(ZombieModeHordeRules.BallRadius(n, 24) > ZombieModeHordeRules.BallRadius(n - 1, 24), "the ball shrinks as it peels");
     }
 
     private static void Geometry()
     {
-        Check(Near(ZombieModeHordeRules.CoilRadius(0f), 7f) && Near(ZombieModeHordeRules.CoilRadius(4f), 2f) && Near(ZombieModeHordeRules.CoilRadius(9f), 2f),
-            "coil tightens 7 -> 2 m over 4 s");
-        Check(Near(ZombieModeHordeRules.CoilRadius(2f), 4.5f), "halfway through, the coil is halfway");
+        Check(Near(ZombieModeHordeRules.CoilRadius(0f), 10f) && Near(ZombieModeHordeRules.CoilRadius(4f), 4.6f) && Near(ZombieModeHordeRules.CoilRadius(9f), 4.6f),
+            "giant coil tightens 10 -> 4.6 m over 4 s");
+        Check(Near(ZombieModeHordeRules.CoilRadius(2f), 7.3f), "halfway through, the coil is halfway");
+        Check(ZombieModeHordeRules.Encloses(new float[] { 0f, 60f, 120f, 180f, 240f, 300f }, 6, 75f), "six segments all around enclose the player");
+        Check(!ZombieModeHordeRules.Encloses(new float[] { 0f, 90f, 180f, 270f }, 4, 75f), "a 90-degree gap does not enclose");
+        Check(!ZombieModeHordeRules.Encloses(new float[] { 0f, 40f, 80f, 120f, 160f, 200f }, 6, 75f), "a half-built coil on one side does not squeeze");
+        Check(ZombieModeHordeRules.Encloses(new float[] { -170f, 100f, 30f, -100f, -30f, 170f }, 6, 75f), "angles are sorted and wrap across +-180");
+        Check(!ZombieModeHordeRules.Encloses(new float[] { 0f, 120f }, 2, 75f) && !ZombieModeHordeRules.Encloses(null, 0, 75f), "fewer than three segments never enclose");
+        Check(Near(ZombieModeHordeRules.NormalHealthGrowth(1), 1f) && Near(ZombieModeHordeRules.NormalHealthGrowth(5), 1f)
+              && Near(ZombieModeHordeRules.NormalHealthGrowth(6), 1.12f) && Near(ZombieModeHordeRules.NormalHealthGrowth(26), 1.6f)
+              && Near(ZombieModeHordeRules.NormalHealthGrowth(500), 2.2f), "normal zombies gain 12% health per cycle, capped at x2.2");
         float last = 99f;
         for (int i = 0; i <= 50; i++)
         {
@@ -248,5 +274,78 @@ internal static class Program
         Check(ZombieModeHordeRules.BruteQuota(1) == 0 && ZombieModeHordeRules.BruteQuota(2) == 1 && ZombieModeHordeRules.BruteQuota(5) == 1, "one brute in the first cycle from wave 2");
         Check(ZombieModeHordeRules.BruteQuota(6) == 2 && ZombieModeHordeRules.BruteQuota(11) == 3 && ZombieModeHordeRules.BruteQuota(16) == 4, "one more brute per cycle");
         Check(ZombieModeHordeRules.BruteQuota(200) == 4, "never more than four brutes");
+    }
+
+    // 尸蛇外壳转伤去重（复审 008）：外壳与里面那只被同一下碰到只算一次。
+    // 近战 / 横扫：同一人、同一把武器、同一帧直接打中过里面那只的丢掉，先后顺序不论；子弹：同一颗按「之前撞没撞上里面那只」当场定。
+    private static void ShellHits()
+    {
+        object player = new object(), pet = new object();
+        const int sword = 1001, axe = 1002;
+        var ledger = new ZombieModeHordeShellLedger<string>();
+        var applied = new System.Collections.Generic.List<string>();
+        System.Action<string> apply = x => applied.Add(x);
+
+        ledger.Hold(7, player, sword, 10, "shell-first");
+        ledger.NoteDirect(7, player, sword, 10);
+        ledger.Flush(apply);
+        Check(applied.Count == 0, "shell hit first, inner hit later in the same swing: forwarded nothing");
+
+        ledger.NoteDirect(7, player, sword, 11);
+        ledger.Hold(7, player, sword, 11, "direct-first");
+        ledger.Flush(apply);
+        Check(applied.Count == 0, "inner hit first, shell hit later in the same swing: forwarded nothing");
+
+        ledger.Hold(7, player, sword, 12, "shell-only");
+        ledger.Flush(apply);
+        Check(applied.Count == 1 && applied[0] == "shell-only", "a swing that only reached the shell is forwarded once");
+
+        applied.Clear();
+        ledger.Hold(7, player, sword, 13, "other-weapon");
+        ledger.NoteDirect(7, player, axe, 13);
+        ledger.Hold(7, player, sword, 13, "other-attacker");
+        ledger.NoteDirect(7, pet, sword, 13);
+        ledger.Flush(apply);
+        Check(applied.Count == 2, "a direct hit by another weapon or another attacker does not cancel the shell hit");
+
+        applied.Clear();
+        ledger.NoteDirect(7, player, sword, 14);
+        ledger.Hold(7, player, sword, 15, "next-frame");
+        ledger.Flush(apply);
+        Check(applied.Count == 1 && applied[0] == "next-frame", "a direct hit from an earlier frame does not cancel this swing");
+
+        applied.Clear();
+        ledger.Hold(7, player, sword, 16, "segment-a");
+        ledger.Hold(8, player, sword, 16, "segment-b");
+        ledger.NoteDirect(7, player, sword, 16);
+        ledger.Flush(apply);
+        Check(applied.Count == 1 && applied[0] == "segment-b", "one swing over two segments: only the segment whose zombie was not hit directly is forwarded");
+
+        applied.Clear();
+        Check(ledger.HeldCount == 0 && ledger.DirectCount == 0, "flush empties both tables");
+        ledger.Flush(apply);
+        Check(applied.Count == 0, "flushing an empty ledger applies nothing");
+
+        // apply 里再压一下（打死触发的连锁）：留到下一次结算，不改正在走的表。
+        ledger.Hold(9, player, sword, 17, "outer");
+        ledger.Flush(x => { applied.Add(x); if (x == "outer") ledger.Hold(9, player, sword, 18, "nested"); });
+        Check(applied.Count == 1 && ledger.HeldCount == 1, "a hold made while flushing waits for the next flush");
+        ledger.Flush(apply);
+        Check(applied.Count == 2 && applied[1] == "nested", "the nested hold is applied on the next flush");
+
+        for (int i = 0; i < 70; i++) ledger.NoteDirect(5, player, sword, 20);
+        ledger.NoteDirect(5, player, sword, 21);
+        Check(ledger.DirectCount <= 7, "direct hits from older frames are trimmed once the table grows");
+        ledger.Clear();
+        Check(ledger.HeldCount == 0 && ledger.DirectCount == 0, "clear empties both tables");
+
+        object shell = new object(), inner = new object(), wall = new object();
+        var bullet = new System.Collections.Generic.List<object> { wall, shell };
+        Check(ZombieModeHordeShellLedger<object>.ForwardBulletHit(bullet, inner) && bullet.Contains(inner),
+            "a bullet that reaches the shell first is forwarded and marks the inner zombie as hit");
+        Check(!ZombieModeHordeShellLedger<object>.ForwardBulletHit(bullet, inner), "the same bullet is never forwarded twice to the same zombie");
+        var innerFirst = new System.Collections.Generic.List<object> { inner, shell };
+        Check(!ZombieModeHordeShellLedger<object>.ForwardBulletHit(innerFirst, inner) && innerFirst.Count == 2,
+            "a bullet that hit the inner zombie earlier in the same step is not forwarded");
     }
 }

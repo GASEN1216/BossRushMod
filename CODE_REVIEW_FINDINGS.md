@@ -2,6 +2,110 @@
 
 更早的完整记录见 `archive/`。
 
+## 2026-12-12 未推送提交及工作区复审（001–012 已修复，COMPAT）
+
+从 `7759879f` 审到 `15b8deed` 及本次工作区。验证范围与复测入口见 [修复流水](FIX_TRACKER.md)。
+
+- CR-2026-12-12-001 · P1 · L3。委托已完成，重进游戏却丢经验。隔离副本交付 590224 后增加 1,500 经验，存档仍为 0。`Integration/NpcQuests/NpcQuestPersistence.cs:136` 的交付快照补采官方经验，590231 交付后重启仍有 1,000 经验。
+- CR-2026-12-12-002 · P1 · L2。尸团拖住波次时，已完成或超时的任务仍可逐帧发支援令或扣血、加污染。`ZombieMode/ZombieModeRuntimeModule_WaveController.cs:324` 停止更新已结束的目标，继续安全区驱逐，尸团解除后结算一次。
+- CR-2026-12-12-003 · P1 · L2。龙皇联动死亡时，官方伤害来源为空，亲手击倒护卫也不计委托。`Integration/DragonKing/DragonKingBoss.cs:685` 只为委托读取该实例护卫的最后一击。重启护子循环前也会停掉旧协程。
+- CR-2026-12-12-004 · P1 · L2。生日礼包在快递入账前抛错也可能被记为已领。`Integration/BossRushIntegrationRuntimeModule_BirthdayCake.cs:452` 复用合堆回滚和快递回执，缺预制件时整份撤回。正常领取和重复领取已在隔离副本复测。
+- CR-2026-12-12-005 · P1 · L2。组合技致死可能同步清空队列，随后仍删除原下标。`ZombieMode/ZombieModeHordeCombos.cs:86` 在清场后结束本轮更新。死亡广播中断后残留的 Boss 身体由 `ZombieModeRuntimeModule_BossSilentDeathSweep.cs` 收走，异常血量计时随实例释放。
+- CR-2026-12-12-006 · P2 · L3。切档后，旧档的日期可能拦住新档同日补寄。`Integration/NpcQuests/NpcQuestRuntimeModule.cs:157` 随槽位重置日期，仓库及快递就绪后才查。隔离副本触发切档回调后补寄 500452 一张，重复检查仍为一张。
+- CR-2026-12-12-007 · P2 · L1。蓝图配置异常被内层吞掉，外层仍可发布错误克隆。`Integration/NpcQuests/NpcBlueprints.cs:59` 将失败交给注册入口回收。隔离副本已核实 31 张蓝图的正常注册及配方产物。
+- CR-2026-12-12-008 · P2 · L2。鸭王杯入场费取整少算可押上限，极大余额误判赔付溢出，零估值物品漏收最低费。`ModeH/ModeHCashBetService.cs:265、632、685` 按实际扣款与赔付核算。`ModeHRuntimeModule_GroupFlow.cs:252` 恢复战报时沿用锁盘胜率。
+- CR-2026-12-12-009 · P2 · L2。礼物未落地也消耗首礼和当日资格。`PetNest/PetNestBond.cs:204` 落地成功后提交日期和回忆，提交失败撤回实物。
+- CR-2026-12-12-010 · P2 · L2。拾荒材料混入玩家失物使 F3 对账失败。`Bestiary/Mechanics/BestiaryLostItems.cs:693` 单列未结失物。`Bestiary/BestiaryEcology.cs:759` 按序号排除已被覆盖的尸体认领，受击事件缺失时也记录首次命中。
+- CR-2026-12-12-011 · P2 · L2。尸山预警与实际落点可能相差 2.5 米。`ZombieMode/ZombieModeHordeMountain.cs:362` 先确定落点，再共用同一坐标绘制预警和判定命中。
+- CR-2026-12-12-012 · P2 · L3。传送药剂按原始点判断距离，吸附后可能不足 15 米。`Integration/Items/RandomTeleportPotionUsage.cs:191` 对实际落点检查水平距离，随机起点后依次试不同下标。隔离副本核对 14.9 米拒绝、15 米接受。
+
+## 2026-12-10 工作树质量复审：最小修改、复用、性能（001–016 已修复）
+
+范围是 `5185c7cd`（未推送）加上当前工作树：116 个修改的 `.cs` 文件和 6 个新文件，涉及尸潮巨型化与节奏、鸭王杯报价、龙铳重铸、百兽志生态、遗种巢，以及 12-09 复审 27 项的修法。owner 要求修法不改变游戏内表现。没有 P1。001–011 先按这个前提修复，012–016 涉及游戏内表现，已在后续整改中修复，详见同日修复流水。
+
+- **CR-2026-12-10-001 · P2 · COMPAT · L2。鸭王杯「官方 Boss 进了池才缓存」那道门失效。** `ModeH/ModeHRuntimeModule_GroupFlow.cs:68`。`CountOfficial` 把 `!IsCustom` 都算成官方 Boss，可小明走的是 `AddOfficial`，58 种百兽志物种也是 `IsCustom=false`，两者都不依赖宿主预设表，所以计数恒大于 0。只要建池时 `BossFilterEnemyPresets` 是空的，就会把「小明 + 百兽志 + 自定义」这一池缓存一整局，官方 Boss 一只都不出。修法：只数宿主表来的条目。正常建池时计数仍大于 0，行为不变。
+- **CR-2026-12-10-002 · P3 · COMPAT · L2。旧档押物品放弃赛季时不再提示。** `ModeH/ModeHRuntimeModule_BetFlow.cs:649`。押物品退回后，`refunded` 现在只等于入场费，旧档挂着的押物品没有 `fee`，算出来是 0，提示就被 `refunded <= 0` 吞掉了；HEAD 版是会弹的。押物品那句提示本来就不带金额，修法是物品分支不看金额。新记录最低入场费 500，照样会弹。
+- **CR-2026-12-10-003 · P3 · COMPAT · L1。重铸恢复时顺手删了一处判空。** `Integration/Reforge/ReforgeDataPersistence.cs:689`。`AfterRestore` 的判断丢了 `entry != null`，同文件另外三处都还保留着。唯一写入点总写非空，补回后行为不变。
+- **CR-2026-12-10-004 · P3 · SAFE · L2。按名字键找百兽家族与家族体型各写了两三份。** `ModeH/ModeHGroupBeasts.cs` 的 `FamilyOf` 与 `PetNest/PetNestBeasts.cs` 逐字相同；`Dress` 里那段体型缩放又照抄了 `Bestiary/BestiaryActors.cs` 的 `Adopt`。修法：前者收成 `BestiaryData.FamilyOfNameKey`（`Bestiary/BestiaryData.cs:38`），后者收成 `BestiaryActors.ApplyScale`（`:54`）。
+- **CR-2026-12-10-005 · P3 · SAFE · L1。尸潮纸面页同一个焦橙色写了四遍。** 分别是 `ZombieModeCashInvestmentView`（两处）、`ZombieModeExtractionController`、`ZombieModeTemporaryNpcServiceView`。收成 `BossRushInkParchmentColors.Ember`（`Common/UI/BossRushInkWidgets.cs:29`），色值不变。
+- **CR-2026-12-10-006 · P3 · SAFE · L2。「叫一声 + 脚下墨晕」同一行抄了 11 处。** `ZombieMode/ZombieModeRuntimeModule_PollutionSkills.cs` 9 处，`_PollutionTuning.cs` 2 处。收成 `ZombieModeHordeFx.Shout`（`ZombieModeHordeFx.cs:72`），夹具 `IntegrationThirdReviewFixes` 的替身同步加上。
+- **CR-2026-12-10-007 · P3 · SAFE · L1。尸潮横幅留着 7 个没人读的读数。** `ZombieMode/ZombieModeInkBanner.cs`：`ShownCount`、`Dropped`、`LastText`、`Current`、`Pending`、`Tone`、`CanvasVisible`。注释写「给 F3 用」，可 F3 读的其实是 `BestiaryFxInkBanner` 的同名字段，全仓没有读者。删掉，队列与显隐逻辑不变。
+- **CR-2026-12-10-008 · P3 · COMPAT · L2。尸堆合批网格常驻一份 CPU 顶点副本。** `ZombieMode/ZombieModeHordeMass.cs:262`。几百具身体合成的大网格之后只跟着根节点动，从不读回顶点。合成后调用 `UploadMeshData(true)` 放掉 CPU 侧那份，画面不变。省下的内存没有实测。
+- **CR-2026-12-10-009 · P3 · SAFE · L1。随机传送药剂把起点连通判定算了两遍。** `Integration/Items/RandomTeleportPotionUsage.cs:180`。12-09 的修法在调用方算了一次 `anchored`，`TryPickFromPoints` 里又调了一次 `IsReachableAnchor`（一次 `AstarPath.GetNearest`）。删掉里面那次，结果相同。
+- **CR-2026-12-10-010 · P3 · SAFE。注释过时或挂错了地方。** 具体四处：
+  - `ModeHCashBetService.cs:11` 写入场费「押金的 3%」，实际是 5%。
+  - `ModeHRuntimeModule_BetFlow.cs:8` 写「只扣本金」，实际押金与入场费一起扣。
+  - `BestiaryRaidDevProbe.cs` 头注写「逐字未改」，但 026 加了字段，而且新字段把 `DevSpawnFamily` 的文档注释挤到了自己身上。
+  - `PetNestService.cs` 里 `GetPetDisplayName` 的注释压在 `RecordAdoption` 上面。
+- **CR-2026-12-10-011 · P3 · SAFE。死代码。** `PetNest/PetNestAdoption.cs` 的 `CountAt` 没有调用者，删除。
+- **CR-2026-12-10-012 · P2 · COMPAT · 已修复（要改游戏内表现，owner 12-10「一起修掉」；L2 + 隔离进程 L3）。尸团放大会叠加。** `ZombieMode/ZombieModeRuntimeModule_Horde.cs:272`、`ZombieModeHordeRuntime.cs:354`。举盾者放大 ×1.8、蛇头放大 ×2.3、血量 ×2.5，散团后照原样留在场上。`Pullable` 只排除组合技大块头，所以这些丧尸还能被下一团再抽去当举盾者或蛇头，叠出 ×3.24、×5.3、血量 ×6.25。修法：在 marker 上标记「已被尸团放大」，再抽到时跳过放大或不抽。已按「不抽」修：放大时立 `HordeEnlarged`，`Pullable` 跳过，登记 marker 时复位。
+- **CR-2026-12-10-013 · P2 · COMPAT · 已修复（owner 12-10「一起修掉」；L2 + 隔离进程 L3）。尸团成型那一帧同步合批，会卡一下。** `ZombieMode/ZombieModeHordeMass.cs:218`。文件头写着作者的实测：200 具 × 5 部件 14 毫秒。尸山三层约 266 具，在同一帧合成；尸球 210 具，尸蛇约 183 具，尸墙 128～160 具。每团成型正好在演出那一下卡 10～20 毫秒，不符合 §4.12「按帧分摊」。要分摊，就得在 4.5 秒的集结期里按组预合成，姿势库因此要更早冻结，摆出来的姿势会和现在不同。已修：姿势库攒满或离成型 1.5 秒时分组，每帧合到 2 毫秒，成型时挂上。
+- **CR-2026-12-10-014 · P3 · COMPAT · 已修复（L2）。成型特效播在挪位之前。** `ZombieMode/ZombieModeHordeFormation.cs:161`。`Formed(Center)` 先播，`OnFormed` 里的 `BackOff` 后改 `Center`：尸山的翻地尘浪留在 5 米外的旧位置，尸球偏 2.5 米。已修：`Formed` 挪到 `OnFormed` 之后。
+- **CR-2026-12-10-015 · P3 · COMPAT · 已修复（L2）。旧档崽的外出次数在两句回忆里各算一次。** `PetNest/PetNestBond.cs:130`。旧档 `soloTrips` 是 0，「一起出过」用的是 `careerCount − soloTrips`，「它自己出过」读的是 `expeditionCount`。修法：只改显示，亲近分不动。已修：回忆改读 `TogetherTripsShown`（`careerCount − expeditionCount`）。
+- **CR-2026-12-10-016 · P3 · SCHEMA+ · 已修复（L2）。地方回忆是滚动的 3 格。** `PetNest/PetNestLife.cs:174`、`PetNestMemories.cs:105`。轮流跑 4 张以上的图时，被挤掉的那张再去，会又记一次「第一次带它去了 X」，每次还多开一次存档事务。已修：被挤掉的场景 id 记进新字段 `formerPlaces`，`Knows` / `Note` 都认。
+
+**线索，未定级：**
+- `ZombieModeRuntimeModule_BossController.cs` 里 Boss 单放的招式仍然冒字，经共享预警入口放的招已经改成叫一声。
+- `BestiaryEcology.cs:765` 的 `TryScoop` 读尸体格位置时没有核对序号，16 格的环被覆盖时会比错位置。
+- 订阅不上受击事件、退回每秒比较血量的路径从不立 `PlayerTouched`。
+
+**看过、没有采纳的：**
+- 击杀判据：`BestiaryLedger` 里手抄的 `IsPlayerSideAttack` 被两个守卫按原文钉着。
+- 失物账开账：`Steal` 与 `Scoop` 的开账顺序由 `BestiaryEcologyGuard` G5 钉着。
+- 赔率格式化：两份公式都读同一个常量，夹具又按方法原文抽取。
+- 改动量大于收益的：只有一行的「跨进离不开你」判定、挡体与受击面的碰撞体形状、遗种巢里恰好同值的几处独立调参。
+- 跨模块的重复，不在本次范围：数背包同类物品数量（第三份私有实现）、`Bark` 与 `PetNestEmote` 拼嗓音事件名、两套横幅骨架。
+
+**没发现问题的部分：**
+- 叼走材料的整条流程：叼走、倒下落脚下、收回落回原处，各条离场路径都会销毁。
+- 入场费账本的扣与退，`fee` 旧档默认 0。
+- 龙铳修饰器的顺序、刷新入口与撤销。
+- `ShowcaseWeaponEffectsPatch.cs` 与 HEAD 原类逐字等价。
+- 尸团各结束路径都会销毁网格与碰撞体。
+- 每秒 / 每 5 秒的新逻辑都是常数量级、无每帧分配。
+
+修复记录见 `FIX_TRACKER.md` 同名一节。
+
+## 2026-12-09 近期五个提交及当前工作树复审（002–028，已修复）
+
+以 12 月 8 日上次审查后的 `38ba5abe2` 为基线，审到 `5185c7cd9` 和当前工作树。含 5 个提交、167 个本地修改文件和 10 个未跟踪文件。两项 P1，二十五项 P2。
+
+- **CR-2026-12-09-002 · P1 · COMPAT · L3。达标后等尸团退场时，便携安全区停止驱逐。** `ZombieMode/ZombieModeRuntimeModule_WaveController.cs:882`。尸团使结算提前返回，调用方在第 328 行也直接返回，跳过每帧的安全区更新。隔离进程里带着活动尸团和圈内玩家，击杀 5/5 时驱逐计时保持 −120，改为 4/5 后同一帧路径将其推进至 117.4461。应在实际进入结算后才停战斗更新，复验达标到尸团解散之间的驱逐。
+- **CR-2026-12-09-003 · P1 · COMPAT · L3。尸球撞墙的同一帧仍能碾中墙后玩家。** `ZombieMode/ZombieModeHordeBall.cs:330`。满员尸球半径扩大到 6.5 米，碾压只查与球心的距离和高度。隔离进程中将实体墙放在球前 5 米，玩家站在球心 6.5 米外的墙后，墙挡住了路径且已触发撞毁，生命仍由 40 降至 17.6。应让墙体遮挡碾压，并以墙前、墙后两侧复验。
+- **CR-2026-12-09-004 · P2 · COMPAT · L3。尸山毒云绕过安全区。** `ZombieMode/ZombieModeHordeMountain.cs:274`。尸山向玩家脚下投放毒云，后续伤害沿普通毒云路径结算，漏掉尸团直接伤害使用的庇护判定。隔离进程识别玩家在圈内，一次毒云伤害仍将生命从 40 降到 35.2。按每次伤害发生时的位置判定庇护，复验毒云持续期间进圈与出圈。
+- **CR-2026-12-09-005 · P2 · COMPAT · L3。生日礼包中途报错后会重复发放。** `Integration/BossRushIntegrationRuntimeModule_BirthdayCake.cs:444`。按件发物品，整包结束才写年度领取标志。在隔离进程中让第二件物品入包后的库存通知抛错，已收到 1 个蛋糕和 3 瓶药，领取标志仍为空。再领后累计 2 个蛋糕、6 瓶药。应让领取进度与已交付物品一起提交，覆盖堆叠、仓库和快递交付后的异常重试。
+- **CR-2026-12-09-006 · P2 · COMPAT · L3。随机传送会把可行走的玩家送进不连通区域。** `Integration/Items/RandomTeleportPotionUsage.cs:123`。连通抽样失败后总是改为只验落点。在零号区将候选表临时限定为一个实际存在的隔离导航区，玩家位于区域 1，方法成功返回区域 2，官方寻路判定两点不连通。默认表此次抽查的 24 个点均连通。只在起点脱离导航面时放宽约束，复验两种起点。
+- **CR-2026-12-09-007 · P2 · COMPAT · L3。满栈药剂传送失败仍扣一瓶。** `Integration/Items/RandomTeleportPotionUsage.cs:93`。补偿发生在官方扣药之前，满栈无法再加一瓶。隔离进程将候选点限定在原地，从官方用药完成入口使用 10 瓶满栈，角色位移为 0，数量变为 9。正常单份活动礼包发 3 瓶。让失败结果抵销这次消耗，复验 1、3 和 10 瓶。
+- **CR-2026-12-09-008 · P2 · COMPAT · L1。穿透弹能对同一蛇节结算两次伤害。** `ZombieMode/ZombieModeHordeSnake.cs:148`。蛇节新增受击壳，把子弹伤害转给内部真丧尸，真丧尸的受击体仍启用。官方 Projectile 按碰撞体所在 GameObject 去重，有穿透余量的子弹同时命中外壳和本体时会再次调用 Hurt。应共享命中身份或消除重叠受击入口，用穿透弹沿同一节贯穿复验。
+- **CR-2026-12-09-009 · P2 · COMPAT · L1。玩家已逃出蛇圈仍触发猎手扑击。** `ZombieMode/ZombieModeHordeSnake.cs:404`。四秒收圈计时结束即调用 OnCoilClosed，实际包围判定 Enclosed 只用于后面的勒紧伤害。猎手会对已经逃出的玩家启动联动。让扑击和实际包围使用同一条件，复验玩家留在圈内、从缺口跑出两种情况。
+- **CR-2026-12-09-010 · P2 · COMPAT · L1。尸团在场时一次能发射两枚人体炮弹。** `ZombieMode/ZombieModeHordeCombos.cs:193`。外层检查限额为 1，TryCannonball 在遍历大块头时直到计数到 2 才退出。两个符合条件的大块头各自有可抛丧尸时，同一帧就会启动两次。把当前上限用于每次发射，复验有无尸团时各自的并发数。
+- **CR-2026-12-09-011 · P2 · COMPAT · L1。提前完成第 3 波会跳过固定出场的尸球。** `ZombieMode/ZombieModeHordeRuntime.cs:169`。初见事件在开波 8～14 秒后才尝试创建尸球，只有已集结或成型的尸团能延迟结算。第 3 波可抽到抢空投，开箱或在箱边守满 2.5 秒即可完成，下一波会重置尚未执行的事件。让首次出场与结束条件协调，复验快速开箱及无场地可刷的情况。
+- **CR-2026-12-09-012 · P2 · COMPAT · L1。押物品前看不到另扣的现金入场费。** `ModeH/ModeHRuntimeModule_BetFlow.cs:56`。物品分支只显示数量和估值，费率和最低费用只出现在现金分支。选择估值 20,000 的物品开打会从账户另扣 1,000，输赢均不退。应在物品确认和赛前行展示这次的现金费用，以实际扣款复验。
+- **CR-2026-12-09-013 · P2 · COMPAT · L3。名人堂把热门记作冷门，返还倍率也与当时报价不符。** `ModeH/ModeHRuntimeModule_GroupFlow.cs:1128`。名人堂用旧的离散赔率档还原倍率，并将大于 1 的档都称为冷门。隔离进程调用生产报价及格式化路径，60% 胜率一侧报价 ×1.53，转为档 3 后名人堂格式化为 ×1.67。保存当场锁定的倍率与选边胜率，分别复验新旧赛季的显示。
+- **CR-2026-12-09-014 · P2 · COMPAT · L1。点击已选中的快捷金额会改掉下一场的押注比例。** `ModeH/ModeHRuntimeModule_BetFlow.cs:84`。两档封顶后共用按钮，按钮合并选中状态，回调却固定选第一档。余额 132,280 时先选 66% 档的 87,304，切边后点选中的封顶金额 20,992，再切回只剩 43,652。保留当前档位，复验两侧赔率不同且两档在一边合并的情况。
+- **CR-2026-12-09-015 · P2 · SCHEMA+ · L3。一起归巢达到亲近门槛时漏记「离不开你」。** `PetNest/PetNestProgressionService.cs:121`。归巢直接递增生涯次数，没有触发跨越 120 分时的新记忆。隔离进程将 117 分的宠物正常走归巢结算，结算成功、亲近达到 120，记忆仍为空。将归巢纳入门槛判定，复验首次跨线和之后的重复归巢。
+- **CR-2026-12-09-016 · P2 · COMPAT · L3。升到满级的那次会吞掉剩余经验。** `PetNest/PetNestProgressionService.cs:72`。9 级 99 经验时一次给 20，隔离进程中得到 10 级、0 亲近、0 余数。同一起点分两次给 1 和 19，得到 10 级、1 亲近、9 余数。升到 10 级后应把扣除升级所需点数后的经验按成年规则结算，复验单笔与拆笔一致。
+- **CR-2026-12-09-017 · P2 · COMPAT · L1。窝边坐满四只后，轮换位不再换宠物。** `PetNest/PetNestDen.cs:149`。核对函数只移走死亡、离家或出战的宠物，四席满时在计算候选前返回。玩家留在基地时，新孵化、刚远征归来或次日应轮到的宠物都要等空位才有机会登场。定期核对第四席的当前候选，复验满员状态下的孵化、归来和换日。
+- **CR-2026-12-09-018 · P2 · COMPAT · L3。末日丧尸阵亡回基地时丢失专属过场。** `Utilities/Curtains/BossRushCurtainRuntimeModule.cs:159`。阵亡路径先清空模式，再以空幕布调用 LoadBaseScene。隔离进程在零号区的有效战斗态执行阵亡返回，模式变为未激活，路由主题为 None，实际经过 LoadingScreen_Black 回到基地。清理前保留一次性的离场主题和死亡原因，复验死亡与正常撤离各自的画面。
+- **CR-2026-12-09-019 · P2 · COMPAT · L1。从基地续赛百战留痕时漏掉出发过场。** `Utilities/Curtains/BossRushCurtainRuntimeModule.cs:150`。恢复赛季通过 FreezeModeHEntryIntent 冻结目标并调用官方切图，只读取通用 HasPendingEntryFlow 的幕布路由看不到这次续赛。按已冻结的 Mode H 目标匹配此次加载，复验从基地读档续赛和普通新开赛季。
+- **CR-2026-12-09-020 · P2 · OPERATIONAL · L1。击杀耗时统计排除了首击秒杀。** `Bestiary/BestiaryEcology.cs:285`。官方 Health 先发死亡事件再发致命一击的受伤事件，直接秒杀时 PlayerTouched 仍为假。它会算进击杀数，却不进平均耗时。9 次秒杀加 1 次耗时 10 秒的击杀会显示 10 秒。将主角方首击致死按 0 秒纳入分母，复验全秒杀和混合样本。
+- **CR-2026-12-09-021 · P2 · COMPAT · L1。百兽志全收集后还能听到只完成半本的对白。** `Integration/Archaeologist/ArchaeologistTalk.cs:169`。话题依序选择，集齐触发的话题 9 早于半本话题 11，后者只检查已收集至少一半。已有全收集存档可在获完整收集评价后听到「后半本都是难见的」。为进度话题设置适用区间，复验半本和全收集旧档。
+- **CR-2026-12-09-022 · P2 · OPERATIONAL · L2。重铸持久化文件超过仓库行数上限。** `Integration/Reforge/ReforgeDataPersistence.cs:707`。本轮加入派生状态注册与刷新后达到 1,222 行，LargeFileBudgetGuard 规定的该文件上限为 1,200 行，是全量守卫唯一失败。将这部分职责移到已有相关组件或拆分同类实现，复验行数守卫与龙铳重铸回归。
+- **CR-2026-12-09-023 · P2 · OPERATIONAL · L2。末班编组站入口回归因新增通知依赖无法编译。** `LastShiftYard/LastShiftYuXiang.cs:283`。正式版与 Dev 版可编译，LastShiftEntryRuntime 的测试替身缺少 Duckov.UI.NotificationText，CS0234 使整组场景用例都没执行。补齐该组替身并重新运行，验证对话完播和主动跳过后均能上车。
+- **CR-2026-12-09-024 · P2 · COMPAT · L2。百科把配队目标误写成最终战力范围。** `WikiContent/zh/mode/mode__mode_h.md:19`。配队额外允许目标的 5% 或至少 60 点的误差。重算仓库 150 场样本，有 6 场落在 0.83～1.20 之外，第 132 行蓝队 1,391、红队 1,730，比值约 1.244。中英文应明确这个区间用于抽取目标，核对两侧最终总战力。
+- **CR-2026-12-09-025 · P2 · COMPAT · L1。余响英文对白把加价站台说成最近的站台。** `LastShiftYard/LastShiftText.cs:326`。英语承诺首班车停在 closer platform，实际按 UpcomingPremium 选择加价台，东西侧按班次随机决定。将英文改为指向加价台，复验回访东西两侧及与中文提示的一致性。
+- **CR-2026-12-09-026 · P2 · OPERATIONAL · L1。测试台取消单刷后，禁止换班的标志会落到普通怪身上。** `Bestiary/BestiaryRaidDevProbe.cs:247`。调试入口先把家族写进共享字段，异步生成只有成功注册同一家族领队才清空。取消或校验失败会提前返回，下一只自然生成的同家族领队会误领 DevNoShift。把标志绑到这一次生成请求，复验取消后自然刷出的同类。
+- **CR-2026-12-09-027 · P2 · COMPAT · L1。蚀日花冠的任务目标漏掉常规出击条件。** `Integration/EclipseBloom/EclipseBloomIntroduction.cs:92`。完整任务描述保留了常规出击限制，跟踪目标、接取及交付失败提示却移除了它。其他模式不显示任务圈，也不记这次击败。让常用任务提示带上出击类型，分别在 37 号实验区常规局与模式局核对提示。
+- **CR-2026-12-09-028 · P2 · OPERATIONAL · L1。百兽志测试台账多记了伙伴与助攻记账的执行覆盖。** `FIX_TRACKER.md:13`。ContentTransactions 链接了生产账本，但夹具没有调用 CollectKill，伙伴识别替身始终返回 false。已有实机记录也注明当时没有带伙伴。修正台账并从死亡记账入口分别验证伙伴补刀、打中过后环境收尾、全程未参与三种结果。
+
+Windows 正式版和 Dev 版均通过编译。全量守卫 831/832，通过 179/180 组执行回归。两项失败分别见 022、023。现有 Wiki 导航 80/80 通过，VitePress 构建通过。L3 使用独立游戏副本和隔离存档，针对表中列出的状态运行生产入口或组件。其余条目标注为 L1 或 L2，未将其当作整局实测。
+
+2026-12-09 已全部修复：27 条逐条核实属实，修法、回归与反向验证、正式构建 SHA、隔离进程 L3 读数与未实测项见 `FIX_TRACKER.md`「2026-12-09 近期五个提交及工作树复审 27 项全修」；生日礼包在实机复验中另发现合堆通知报错会重发，已一并补修。008 当时留下的近战贴壳两下，同日按 owner 要求补修。
+
+## 2026-12-09 焚天龙铳重铸过图掉属性（CR-2026-12-09-001，已修复）
+
+基地重铸和龙铳弹种都写入 `Stat.BaseValue`。重铸提交后未更新弹种计算；原实例可在切弹时套回旧基准，重建实例则在进图时才应用弹种倍率。快递等同步入口还可能把已乘倍率的值作为重铸差值。修复和隔离实测见 [FIX_TRACKER.md](FIX_TRACKER.md)。
+
 ## 2026-12-08 近期六个提交复审（015–027，已修复）
 
 范围为 89357e601..f94deb547，含 12 月 4 日至 8 日的六个提交。开始审查时工作区干净。本轮复核生产调用链和官方游戏行为，重点看 12 月 8 日合入后的边界场景。修复及复验证据见 [FIX_TRACKER.md](FIX_TRACKER.md) 的 015–027 条。
@@ -377,34 +481,7 @@ Windows 使用本机游戏程序集的拷贝，对包含并行改动的工作区
 
 ## 2026-11-25 水墨 UI 改动审查（62b03a57 + 未提交工作区；002、004–021 Fixed L1/L2，003 撤回；正式真编译通过，L3 待 owner）
 
-范围：已提交 `62b03a57` 的共享水墨库与调用方，加上未提交的冒险家日志墨卷 / 插图、各集成界面、模式 HUD 与面板。002 由 owner 截图与代码坐标互证；003 已对照本机游戏 Mod 目录逐文件核对；其余由代码与坐标计算确认。审查时另一会话正在同一工作区写这些文件，未改代码。
-
-| ID / 状态 | 可复现条件与影响 | 修复与证据 |
-| --- | --- | --- |
-| CR-2026-11-25-002 · P1 / COMPAT · Fixed L1/L2 | 冒险家日志每一篇的正文都左右甩出纸面：左栏被卷轴遮罩切掉开头，右栏越过右边，底行压到页脚线；插图卡在原位。正文 TMP 是 `Page_Article_*`（已在 ±222, −27）的子物体，`ApplyColumnBox` 又写入同一组坐标，实际落在 ±444, −54。 | `WikiUIManager_InkView.cs` `CreateArticleColumn` 把正文 TMP 直接挂到 `pagesGroup`、按栏中心定位；`WikiUIManager.cs` 分页右栏只同步 `sizeDelta`，不再抄左栏偏移。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-003 · P2 / OPERATIONAL · Withdrawn（误报） | 插图清单引用的 `Assets/wiki_diagrams`（5）、`Assets/ui/Codex`（12）、`Assets/ui/ModeG`、`Assets/ui/ModeH`（各 1）没有部署规则，本机游戏目录 19 张全缺；`ResolveAssets` 静默跳过，天空岛 / 潮闸镇 / 末班编组站 / 蚀日花冠 / Mode G 战术图在游戏里不出现。`WikiImageAssetGuard` 只查网页端。 | 撤回：19 张插图都在已部署的 `production_icons` 包里（UnityPy 列包 0 缺，包与游戏目录 SHA-256 一致）；正式构建 `ModSprites.Get` 按原路径先取包、包在时不读散图，审查只查了散图目录。仍给 `WikiImageAssetGuard` 加判据 5（插图路径必须登记 `tools/production_icon_manifest.json`），反向验证转红后按字节还原。 |
-| CR-2026-11-25-004 · P2 / COMPAT · Fixed L1/L2 | `CreateButton` 先由主题挂上按钮档墨笔边（ppu 240），`StyleInkButton` 复用同一节点只把 ppum 改成 2.4，边宽从约 16.7 缩到约 6.9 单位：日志目录卡、出征令、邸报、确认框、成就页的墨笔边成了细丝，选中金边几乎看不见。 | `BossRushInkSkin.AddInkFrame` 复用分支换回 `GetFrameSprite()`、Sliced、不填中心，墨笔边恢复原宽。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-005 · P2 / COMPAT · Fixed L1/L2 | 水墨主题下 Stroke 与 Accent 同为鎏金，只差 alpha（0.70 / 1.0），在 SurfaceRaised 上约 1.35:1：遗种巢当前崽、Mode H 选卡、许愿台输入焦点的选中与未选中分不出。 | 选中 / 焦点描边改用 UI 共识的 `WarningText`：`PetNestUIMotion`、`ModeHUIPageParts`（悬停时选中卡保持）、`WishFountainUI_Feel` 输入框。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-006 · P2 / COMPAT · Fixed L1/L2 | 许愿成功后「愿成」印章、余烬粒子挂在带 `VerticalLayoutGroup` + `ContentSizeFitter` 的面板下且没设 `ignoreLayout`，被当成布局行：面板末尾多出整宽金条，粒子每颗占一行；粒子场 `startBurning=true` 不熄，复用面板后每次打开都冒。 | `CreateSeal`、`SpawnRing`、余烬 `SpawnMote` 创建时自带 `LayoutElement.ignoreLayout`；许愿台余烬场改为只爆一次、不常燃。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-007 · P2 / COMPAT · Fixed L1/L2 | 许愿台打开时同一帧调两次 `AddLeftOrAlignedStroke`，第二次 `Find` 到待销毁的旧笔，第一次新建的笔永不删除：每开一次标题下多一道金笔并泄漏对象。 | `AddLeftOrAlignedStroke` 循环找旧笔，先 `SetParent(null,false)` 再销毁；`RefreshLocalizedTexts` 只在面板开着时重画金笔。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-008 · P2 / COMPAT · Fixed L1/L2 | 宿命回响入场页、弃局页、战报的标题金笔锚在面板中心，却按「从顶边往下」的 cursor 定位，落到面板中段横穿说明或契约卡（入场页约低 350 像素）。 | 入场页、弃局页、战报的 `TitleBrush` 改 `anchorMin = anchorMax = (0.5, 1)`，与顶边 cursor 一致。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-009 · P2 / COMPAT · Fixed L1/L2 | 装填节拍器判定窗口创建时宽 0 高 4，被判成竖条选了竖笔贴图；运行时拉成横条后两端约 22% 是软边，金色判定区看着比实际窄且边界模糊，影响按键时机。 | 判定窗口改用纯色硬边条（`SolidBar`，空贴图 Image），不再按尺寸猜朝向选墨笔。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-010 · P3 / COMPAT · Fixed L1/L2 | 带 `RectMask2D` 的墨笔旋转 90° 后，裁剪框按世界角点 [0]/[2] 算出负宽，整条被剔除：日志书缝、左栏典籍 / 篇目竖分隔线、许愿抽奖指针主线不显示（截图里纸面中间确实没有书缝）。 | 新增 `BossRushInkSkin.CreateVerticalBrushStroke`（普通 Image + 竖笔贴图）；书缝、左栏竖分隔、抽奖指针主线改用它，不再把遮罩笔转 90°。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-011 · P3 / COMPAT · Fixed L1/L2 | 打开面板时墨晕叠两层（峰值约 0.75），第一层按排版前尺寸画；`ImageViewerUI` 的 imageFrame 是拉伸锚点，墨晕被算成「父尺寸 + 1.22 倍」，成了全屏暗斑。 | 删掉 Mode G 入场 / 弃局、战报、Mode H 恢复页、Codex 详情的显式 `SpawnOpenBloom`，`PlayInkSurfaceOpen` 也不再另放；`SpawnOpenBloom` 固定中心锚点、按面板实际矩形定位（拉伸的看图器框不再成全屏暗斑）。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-012 · P3 / COMPAT · Fixed L1/L2 | `SpawnRing` 拿印章的 `anchoredPosition` 当中心锚点坐标，印章改成角锚点后墨环炸在卡片中部（成就领取、Steam 弹窗、邸报、宿命回响选中印与战报印）。 | 新增 `BossRushInkSkin.CenterInParent`；`StampSeal` 落印完成时按印章实际中心落环（调用方改锚点之后才算），成就领取波纹同样换算。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-013 · P3 / COMPAT · Fixed L1/L2 | `CreateCard` 强调竖条从 x 3–7 挪到 8–11（工作区又到 9–14），调用方仍按旧位置排：异色崽第二色条压住第一条只剩一色，且高度按建卡时 80 算死；伴宠 HUD 立绘框墨边压住身份色条。 | `AddIdentityRail` 读强调竖条实际贴图、宽度与位置，按槽位排在右侧并竖向拉伸，返回右沿；立绘与文字随右沿右移；伴宠 HUD 同步 `_portraitX`。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-014 · P3 / COMPAT · Reopened → 025 | 孵化揭晓标题框占 y 256–300，卡片顶边 285 且后建在上层，「遗种破壳」下沿与金笔被挡 15–29 像素。 | 标题 y 改 `SurfaceSize.y * 0.5 − 26`（上移 16），下沿与金笔不再被卡片挡。（2026-11-25 复核：金笔仍低于卡顶、被盖住，改正见 CR-2026-11-25-025。）证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-015 · P3 / COMPAT · Fixed L1/L2 | 远征翻牌共用一张卡，阵亡时挂上的余烬场不关，之后归巢的崽（连背面）也飘红灰余烬。 | 新增 `StopCardEmbers()`，翻到背面和非阵亡正面时熄火。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-016 · P3 / COMPAT · Fixed L1/L2 | 音效重复：一键领取 N 个成就同帧 N 声落印（注释写整批一次）；收藏册 `RebuildCards` 每次刷新都走 `SelectCard`，打开、切系列、状态变化自己出声和墨环；邸报落印音放两次。 | `StampSeal` 增 `playSfx`，一键领取只第一枚出落印声；收藏册 `SelectCard(byPlayer)` 只在点卡时出墨环与笔扫；邸报签到波纹不再带音效。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-017 · P3 / COMPAT · Fixed L1/L2 | 看图器「墨藏」印章比 MainImage 先建，被图盖住大半；看图器开着时换图在 `wasVisible` 早返，标题金笔还是旧标题宽度。 | 印章在 MainImage 建好后 `SetAsLastSibling`；`ShowRoot` 在 `wasVisible` 时也按新标题重画金笔（不重放书写）。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-018 · P3 / SAFE · Fixed L1/L2 | 邸报先设 `PaperBase` / `PaperCard` 与按钮色，随后被 `ApplyInkPanel` / `StyleInkButton` 覆盖；`DailyReportPresentationGuard` 仍断言并按这些未渲染的颜色算对比度（§4.10），按其模型 `PaperInkSoft` 在实际墨底上约 3.7:1。 | 纸色、卡面色挪到 `ApplyInkPanel` 之后设，`ButtonIdle = CinnabarFill`；`DailyReportPresentationGuard` 加先后顺序与按钮色断言，守卫复算的是屏幕上的颜色，反向验证转红。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-019 · P3 / COMPAT · Fixed L1/L2 | 危险确认键标签色按调用方原始 Danger 算，底色却已换成 DangerFill，打开即宣纸白字而非设计的浅朱字。 | `CreateButton` 标签色改按 `button.colors.normalColor`（已换成 DangerFill 的实际底色）算。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-020 · P3 / COMPAT · Fixed L1/L2 | 出征令 HUD 变天时天象行先全不透明显示，0.35 秒后突然变透明再淡入，「出现、消失、再出现」。 | 加动效前先 `label.alpha = 0`。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-| CR-2026-11-25-021 · P3 / COMPAT · Fixed L1/L2 | 宿命回响「契合」印（52 像素）下沿在卡顶下 58 像素，压住从 45 像素起的契约说明第一行右端。 | 印章缩到 40 见方、上移 2，不再压说明首行。证据：正式真编译 0 错、全量守卫通过；L3 待 owner。 |
-
-未证实线索（UNVERIFIED，2026-11-25 已按防御式修法一并处理，L3 待 owner）：关面板淡出与复位不再写根画布缩放（`IntegrationUIFeedback.ScalableRect` 跳过带 CanvasScaler 的根画布）；邸报报头右侧让出 60 像素印宽，报头金笔随居中点左移 30；友好名牌关克隆体 Graphic 时跳过名字整棵子树（`FriendlyNpcNameplateGuard` 同步改断言并反向验证）；`SpawnOpenBloom` 固定中心锚点（并入 011）；`CreateHeaderTitle` 框高不低于字号×1.45+4；日志图库页脚框高 20。
-
-顺带（不影响运行，2026-11-25 已改）：天空岛警示线高度收成常量 `WarningRuleHeight = 5`，创建与字幕显示都用它；`ModeHUIPages.cs` 的滚动列表改用共享库属有意取舍，在 `Common/UI/AGENTS.md` 补「滚动列表用共享库 ScrollRect」例外并记 `docs/ai-docs-migration.md`；出征令 HUD 静态缓存注释改成与 `Hide()` 清空一致。审查时全量守卫 790 PASS / 2 FAIL（另一会话 `ArenaTrialsFx.cs` 未登记），修复后全量 796 PASS / 0 FAIL。
+原文见 [2026-11 月归档](archive/CODE_REVIEW_FINDINGS_2026-11.md)。验收状态见归档原节。
 
 ## 2026-11-25 玩家反馈：叮当重铸强度过高（001 Fixed at L1/L2；L3 待验）
 

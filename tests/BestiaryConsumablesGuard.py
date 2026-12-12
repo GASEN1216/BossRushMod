@@ -169,6 +169,11 @@ def check(texts, raws, others):
         if "new BestiaryConsumableRuntime(" in code:
             err("2 %s 也造了 BestiaryConsumableRuntime：唯一 owner 是 BestiaryRuntimeModule" % rel)
     frame = compact(body_after(texts[RUNTIME], r"internal\s+void\s+Frame\s*\("))
+    # 浮石粉轻身（2026-12-09）：同一趟只挂一份负重修饰，离图（Close）才撤。
+    if "if (weightRecords.Count == 0) RuntimeStatModifierTracker.TryAdd(main, StatMaxWeight, BestiaryConsumableRules.PumiceWeightPercent, this, weightRecords, ModifierContext);" not in t[RUNTIME]:
+        err("2 浮石粉轻身要在没挂过时才挂（weightRecords 为空），同一趟不叠")
+    if "RuntimeStatModifierTracker.RemoveAll(weightRecords, ModifierContext);" not in compact(body_after(texts[RUNTIME], r"internal\s+void\s+Close\s*\(")):
+        err("2 浮石粉轻身要在 Close（离图、倒下、关出击）里撤掉")
     if not frame.startswith("if (!busy) return;"):
         err("2 BestiaryConsumableRuntime.Frame 第一句要是 if (!busy) return;（什么都没生效时 O(1)）")
     for rel in OWN:
@@ -269,6 +274,8 @@ PROBES = [
     ("OnUse 无论效果都成功", USAGE, "TryApply(item, (CharacterMainControl)user) && ", ""),
     ("失败也继续官方扣件", FINISH, "new CodeInstruction(OpCodes.Brtrue, afterUse)", "new CodeInstruction(OpCodes.Br, afterUse)"),
     ("模块不关", MODULE, "            raid = null;\n            consumables.Close();", "            raid = null;"),
+    ("浮石粉轻身叠加", RUNTIME, "if (weightRecords.Count == 0)\n", ""),
+    ("浮石粉轻身不撤", RUNTIME, "                RuntimeStatModifierTracker.RemoveAll(weightRecords, ModifierContext);\n", ""),
     ("Frame 不早返", RUNTIME, "if (!busy) return;\n            try", "try"),
     ("多了静态状态", RUNTIME, "        private bool busy, insulatedRain;", "        private static bool busy, insulatedRain;"),
     ("订了事件", RUNTIME, "            Uses++;\n            busy = true;", "            Uses++; Health.OnDead += null;\n            busy = true;"),

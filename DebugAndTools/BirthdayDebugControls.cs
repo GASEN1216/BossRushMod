@@ -59,6 +59,8 @@ namespace BossRush
             try
             {
                 Saves.SavesSystem.Save<bool>(key, false);
+                // 重置今年的礼包时连「已送到第几件」一起清，不然重领只会接着送剩下的。
+                if (key == BirthdayCalendar.GiftKey(BirthdayCalendar.CurrentYear)) Saves.SavesSystem.Save<int>(BirthdayCalendar.GiftProgressKey(BirthdayCalendar.CurrentYear), 0);
                 Debug.Log("[Birthday] F3_RESET key=" + key);
                 report(L10n.T("已重置：", "Reset: ") + key, false);
             }

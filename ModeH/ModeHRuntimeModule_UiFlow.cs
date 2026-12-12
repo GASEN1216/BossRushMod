@@ -764,6 +764,7 @@ namespace BossRush
                         ? L10n.T(" · 押 ", " · bet ") + stake + L10n.T("，奖品补发中", ", prizes still arriving")
                         : string.Empty;
                 }
+                if (record.fee > 0) { net = ModeHCashBetService.SaturatingAdd(net, -record.fee); anyMoney = true; }
                 if (won)
                 {
                     AppendPrizeIcons(page, record);
@@ -779,10 +780,10 @@ namespace BossRush
             anyMoney = true;
             if (ModeHCashBetService.IsWinningRecord(record))
             {
-                net = ModeHCashBetService.SaturatingAdd(net, record.payout - record.amount);
+                net = ModeHCashBetService.SaturatingAdd(net, record.payout - record.amount - record.fee);
                 return L10n.T(" · 押 ", " · bet ") + stake + L10n.T("，拿回 ", ", paid ") + FormatMoney(record.payout);
             }
-            net = ModeHCashBetService.SaturatingAdd(net, -record.amount);
+            net = ModeHCashBetService.SaturatingAdd(net, -record.amount - record.fee);
             return L10n.T(" · 押 ", " · bet ") + stake + L10n.T("，输掉", ", lost");
         }
 

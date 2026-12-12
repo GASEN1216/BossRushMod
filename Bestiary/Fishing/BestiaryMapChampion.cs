@@ -8,7 +8,7 @@
 // isCurrent 绑这一趟的关卡与钓点子场景；工厂返回后把生命重设成 40000（计划 6.11 表；覆盖工厂的 5000），
 //   再标成地图版 Boss（P10 BestiaryMapBossLoot.MarkMapVersion）：倒下时官方 OnDead 前缀那一行做统一结算——当天没发过才掷星阙、
 //   真放进尸体箱才记当天发过，没出给 3 个岚晶；岚潮后技能 ×2（加强表的生命就是 40000，重设一次不变）。
-// 击杀：和百兽志家族同一口径（P1：只算主角亲手打倒），由 BestiaryLedger.CollectKill 经 KillIdOf 认出这只，记一次「目录外 Boss 击杀」
+// 击杀：和百兽志家族同一口径（只认凶手是主角或伙伴），由 BestiaryLedger.CollectKill 经 KillIdOf 认出这只，记一次「目录外 Boss 击杀」
 //   （稳定 Boss id BossId，不写征程任何存档、不上报征程目标）；鸭皇图鉴那一次由控制器自己的 OnBossDead 记（实例去重）。
 // 每帧只读一次 Health.IsDead（不订死亡事件），倒下记读数、放手。
 // 一趟同时最多一只（Busy 时钓鱼判档按前提不满足处理，水面翻一下）。
@@ -158,7 +158,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 倒下：只记读数（击杀由 BestiaryLedger.CollectKill 按主角亲手打倒记，专属掉落由 P10 统一结算在官方 OnDead 前缀里发）。
+        /// 倒下：只记读数（击杀由 BestiaryLedger.CollectKill 按凶手是主角或伙伴记，专属掉落由 P10 统一结算在官方 OnDead 前缀里发）。
         /// </summary>
         private void OnDown(Vector3 at)
         {

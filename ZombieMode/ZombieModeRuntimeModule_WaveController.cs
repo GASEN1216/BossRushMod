@@ -98,6 +98,7 @@ namespace BossRush
             {
                 TryHandleZombieModeSafeZonePlayerAttack(runId, damageInfo, victim);
                 HandleZombieModeOptionHealthHurt(runId, health, damageInfo, victim, marker);
+                if (horde != null) horde.NoteMemberHurt(victim, damageInfo);
                 if (damageInfo.fromCharacter == CharacterMainControl.Main && !damageInfo.isFromBuffOrEffect)
                 {
                     ZombieModeCombatVfx.TrySpawnLineageHitSpark(runId, victim.transform.position, runState.OptionRuntime);
@@ -309,7 +310,7 @@ namespace BossRush
             string text = initial
                 ? L10n.T("BossRush_ZombieMode_Banner_PreparationStarted")
                 : L10n.T("BossRush_ZombieMode_Banner_PreparationNextWave");
-            owner.ShowBigBanner(text);
+            ZombieModeInkBanner.Show(text, ZombieModeInkBannerTone.Info);
         }
 
         internal void TickZombieModeWaveController(float deltaTime)
@@ -319,14 +320,20 @@ namespace BossRush
                 return;
             }
 
+            // 尸团能延迟整波结算。任务成功或超时后停止计时，避免每帧重复发支援令或扣血、加污染。
+            bool objectiveFinished = runState.ObjectiveTimedOut || IsZombieModeObjectiveCompleted();
             // 达标推进不能依赖又一次死亡回调，也不能被安全区表现 / 驱逐异常挡住。
             if (ZombieModePhaseGuards.IsCombatRunning(runState.CombatPhase) &&
                 ((runState.CurrentWaveKillTarget > 0 && runState.CurrentWaveKills >= runState.CurrentWaveKillTarget) ||
                  (IsZombieModeBossWave(runState.CurrentWave) && runState.CurrentWaveBossesRemaining <= 0) ||
-                 IsZombieModeObjectiveCompleted()))
+                 objectiveFinished))
             {
                 CompleteZombieModeWave(runState.RunId);
-                return;
+                // 尸团压着本波时结算还没开始：仍在战斗阶段就照常往下跑安全区驱逐与战斗更新。
+                if (runState.CombatPhase != ZombieModeCombatPhase.Combat)
+                {
+                    return;
+                }
             }
             if (runState.CombatPhase == ZombieModeCombatPhase.Settling)
             {
@@ -342,7 +349,7 @@ namespace BossRush
             if (ZombieModePhaseGuards.IsCombatRunning(runState.CombatPhase))
             {
                 TickZombieModeAmbientZombiePressure(runState.RunId, deltaTime);
-                if (TickZombieModeWaveObjective(runState.RunId, deltaTime))
+                if (!objectiveFinished && TickZombieModeWaveObjective(runState.RunId, deltaTime))
                 {
                     CompleteZombieModeWave(runState.RunId);
                 }
@@ -402,8 +409,8 @@ namespace BossRush
 
             RunZombieModeWaveSideEffect("WaveIncomingBanner", () =>
             {
+                // 波次标题只走水墨书法横幅（HUD 上方），不再另出一条同文的大字通知。
                 string waveBannerTitle = string.Format(L10n.T("BossRush_ZombieMode_Banner_WaveIncoming"), runState.CurrentWave);
-                owner.ShowBigBanner(waveBannerTitle);
                 string objectiveSub = bossWave
                     ? string.Format(L10n.T("BossRush_ZombieMode_Banner_SubBoss"), runState.CurrentWaveBossesRemaining)
                     : (runState.ObjectiveActive
@@ -878,6 +885,13 @@ namespace BossRush
                 return;
             }
 
+            // 尸团还在（集结或成型）：本波先不结算，等它被打垮、打散或到时自己散了（每帧的达标检查会再进来）。
+            if (horde != null && horde.HoldsWave)
+            {
+                horde.HurryOpener();
+                return;
+            }
+
             runState.LastCompletedWave = runState.CurrentWave;
             runState.NextWaveRiftOverdrivePending = false;
             runState.CombatPhase = ZombieModeCombatPhase.Settling;
@@ -902,7 +916,7 @@ namespace BossRush
             });
 
             RunZombieModeWaveSideEffect("WaveClearedBanner", () =>
-                owner.ShowBigBanner(string.Format(L10n.T("BossRush_ZombieMode_Banner_WaveCleared"), runState.CurrentWave)));
+                ZombieModeInkBanner.Show(string.Format(L10n.T("BossRush_ZombieMode_Banner_WaveCleared"), runState.CurrentWave), ZombieModeInkBannerTone.Alert));
             TryStartZombieModeSettlement(runId);
         }
 
@@ -1028,7 +1042,9 @@ namespace BossRush
             }
 
             runState.CombatPhase = ZombieModeCombatPhase.FailedExit;
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_Failed"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_Failed"), ZombieModeInkBannerTone.Alert);
+            // 模式马上清掉、回基地以空幕布切图：先给切图幕布留下「丧尸 · 倒下」。
+            BossRushCurtainRuntimeModule.NoteLeaving(BossRushCurtainTheme.Zombie, true);
             owner.CleanupZombieModeForRuntimeModule(ZombieModeFailureReason.PlayerDeath);
             try
             {

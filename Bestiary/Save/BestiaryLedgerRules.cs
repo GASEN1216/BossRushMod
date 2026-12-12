@@ -24,7 +24,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 记一只主角亲手打倒的百兽志成员。day 是日报期号（BestiaryLedger.ReportDay；-1 表示读不到，不动当天小计）。
+        /// 记一只百兽志成员（口径见 BestiaryLedger.CollectKill：主角或伙伴打倒，或打中过后被补刀）。day 是日报期号（BestiaryLedger.ReportDay；-1 表示读不到，不动当天小计）。
         /// 返回 false 表示没记（参数不对或撞上限），调用方不 Store。
         /// </summary>
         internal static bool RecordKill(BestiarySaveData d, string familyId, bool storm, BestiarySlot slot, int day)

@@ -73,7 +73,7 @@ At 1 HP, back off and find the gaps in the incendiaries. Don't stand on it waiti
 - Standard BossRush: normally placed beyond the first 20 candidate positions; short pools or filtering can bring it earlier.
 - Infinite Hell: eligible for weighted draws from wave 1.
 - Faction War, Blood Hunt: max 1 per session.
-- Black Market Duck Cup: at most one per team, 1500 power, health not scaled, no ground blast.
+- Black Market Duck Cup: at most one per team, 360 power, health not scaled, no ground blast.
 
 ## Meeting It in Maps
 - After the Storm Surge it appears **outside the cave mouth in Ground Zero**: there 30% of raids, and marked on the map from the start when present.

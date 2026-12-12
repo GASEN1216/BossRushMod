@@ -111,6 +111,7 @@ namespace BossRush
                 MechanicRelease(member);
                 if (member.Alive) RestoreMember(member);
                 ReleaseCorpse(member);
+                DropCarried(member, member.LastSeen, false);
                 for (int i = 0; i < members.Count; i++)
                 {
                     BestiaryMember f = members[i];
@@ -201,6 +202,7 @@ namespace BossRush
             else if (m.Mode == BestiaryEcoMode.Scavenge)
             {
                 if (ai.searchedEnemy != null || BestiaryEcologyRules.Over(m.ModeUntil, now)) EndScavenge(m);
+                else if (active) TryScoop(m, pos);
             }
             if (!active || dormant) return;
             BestiaryFamily family = families[m.FamilyIndex];
@@ -214,7 +216,12 @@ namespace BossRush
                 StartFlee(m, cause, cause == BestiaryFleeCause.Spotted ? player : ai.lastDamageInfo.fromCharacter, now);
                 return;
             }
-            if (family.Has(BestiaryTrait.Hunter)) TryHunt(m, ai, pos, now);
+            if (ShiftOver(m, family, ai, pos, hasPlayer, at, now)) return;
+            if (family.Has(BestiaryTrait.Hunter))
+            {
+                BoltPrey(m, ai, pos, now);
+                TryHunt(m, ai, pos, now);
+            }
             if (family.Has(BestiaryTrait.Scavenger)) TryScavenge(m, ai, pos, now);
         }
 
@@ -248,6 +255,7 @@ namespace BossRush
             try
             {
                 Vector3 at = m.Character != null ? m.Character.transform.position : m.LastSeen;
+                NotePlayerSideDown(m, info.fromCharacter, Time.time);
                 MechanicKilled(m, info);
                 MemberDown(m, at, info.fromCharacter, Time.time);
 #if BOSSRUSH_DEV
@@ -256,6 +264,40 @@ namespace BossRush
                 KillFeel(m, info, at);
             }
             catch (Exception e) { WarnOnce("倒下", e); }
+        }
+
+        // ---------------- 玩家侧读数（RAID_CLOSE 一行，正式构建也写；按实机击杀秒数调岚潮系数用） ----------------
+
+        private int playerSideDowns, playerHits;
+        private float killSecondsTotal, playerDamageTaken;
+
+        /// <summary>
+        /// 主角或伙伴打倒的、或打中过后被别的打倒的，记一只，并记从第一下到倒下的秒数。
+        /// 首击秒杀按 0 秒计入：官方先发死亡事件、后发这一下的受伤事件，这时 PlayerTouched 还没立起来。
+        /// </summary>
+        private void NotePlayerSideDown(BestiaryMember m, CharacterMainControl killer, float now)
+        {
+            if (!m.PlayerTouched && !ZombieModeDamageRuntime.IsPlayerSideAttack(killer)) return;
+            playerSideDowns++;
+            if (m.PlayerTouched) killSecondsTotal += Mathf.Max(0f, now - m.FirstPlayerHitAt);
+        }
+
+        /// <summary>主角挨百兽志成员直接打中一下（OnPlayerHurt 转来；buff 跳伤那边已滤掉）。</summary>
+        private void NotePlayerHit(DamageInfo info)
+        {
+            playerHits++;
+            if (info.finalDamage > 0f) playerDamageTaken += info.finalDamage;
+        }
+
+        /// <summary>
+        /// 接在 BestiaryRaid.Summary 后面。hitsWatched=0 表示这一趟没有要听玩家挨打的家族，挨打两项不准。
+        /// 后三项是生态演出（2026-12-09）：换班撤离、猎物被追近撒腿、拾荒叼走材料各几次。
+        /// </summary>
+        internal string PlayerSideSummary()
+        {
+            return " playerSideDowns=" + playerSideDowns + " avgKillSeconds=" + (playerSideDowns > 0 ? (killSecondsTotal / playerSideDowns).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "-")
+                + " playerHits=" + playerHits + " playerDamage=" + Mathf.RoundToInt(playerDamageTaken) + " hitsWatched=" + (watchPlayerHits ? 1 : 0)
+                + " shifts=" + shifts + " bolts=" + bolts + " scoops=" + scoops;
         }
 
         /// <summary>
@@ -280,6 +322,12 @@ namespace BossRush
         /// <summary>挨了一下：Caller 第一次挨打喊人；在逃的重压目标（Flee 家族挨打再延长）；没在逃的看 Flee / Skittish 要不要逃。</summary>
         private void ReactToHurt(BestiaryMember m, CharacterMainControl attacker, bool fromEffect, float now)
         {
+            // 受击事件和未订阅时的每秒血量检查都要记录首次命中，供击杀记账和换班判断。
+            if (!m.PlayerTouched && ZombieModeDamageRuntime.IsPlayerSideAttack(attacker))
+            {
+                m.PlayerTouched = true;
+                m.FirstPlayerHitAt = now;
+            }
             if (IsUnhatchedEgg(m)) return;
             BestiaryFamily family = families[m.FamilyIndex];
             bool real = !fromEffect;
@@ -314,6 +362,7 @@ namespace BossRush
             F3GameplayValidationRunner.BestiaryObserveTrialCorpse(m, at);
 #endif
             ReleaseCorpse(m);
+            DropCarried(m, at, true);
             AbilityDown(m, at, now);
             if (m.Storm) StormAffixDown(m, at, now);
             MechanicDown(m, at, now);
@@ -646,6 +695,96 @@ namespace BossRush
 #endif
             hunts++;
             ModBehaviour.DevLog(BestiaryData.LogPrefix + "习性：" + families[m.FamilyIndex].Id + " 捕猎 " + families[best.FamilyIndex].Id);
+        }
+
+        // ---------------- 换班、追近撒腿、拾荒叼材料（2026-12-09） ----------------
+
+        /// <summary>raid 每秒写进来：挑家族用的天气（含 Dev 场景覆盖），换班判据读它；AtNight 同一处写。</summary>
+        internal BestiaryWeather Weather;
+        private int shifts, bolts, scoops;
+        private bool shiftNoticed;
+
+        /// <summary>
+        /// 换班：夜行 / 雨雪天槽位的家族，时段或天气过了（BestiaryEcologyRules.OffShift），照常活动、没交手、不跟着领队、
+        /// 没被主角方打过的，背着主角撤一段（Shift）；到点还不在班就再撤一段，跑远了走现成的远离收回。
+        /// 主角 30 米内第一次有成员撤，出一句见闻（每趟一次）。
+        /// </summary>
+        private bool ShiftOver(BestiaryMember m, BestiaryFamily family, AICharacterController ai, Vector3 pos, bool hasPlayer, Vector3 at, float now)
+        {
+            if (family.Slot != BestiarySlot.Night && family.Slot != BestiarySlot.Weather) return false;
+            if (m.Mode != BestiaryEcoMode.Normal || ai.searchedEnemy != null || m.PlayerTouched || m.LeaderLinked) return false;
+#if BOSSRUSH_DEV
+            if (m.DevNoShift) return false;
+#endif
+            if (!BestiaryEcologyRules.OffShift(family.When, family.Weather, AtNight, Weather)) return false;
+            StartFlee(m, BestiaryFleeCause.Shift, player, now);
+            shifts++;
+            if (!shiftNoticed && hasPlayer && (pos - at).sqrMagnitude <= BestiaryEcologyRules.ShiftNoticeRadius * BestiaryEcologyRules.ShiftNoticeRadius)
+            {
+                shiftNoticed = true;
+                string key = BestiaryRules.ActiveNow(family.When, AtNight) ? BestiaryLocalization.NoticeShiftWeather
+                    : AtNight ? BestiaryLocalization.NoticeShiftDusk : BestiaryLocalization.NoticeShiftDawn;
+                try { Duckov.UI.NotificationText.Push(LocalizationHelper.GetLocalizedText(key)); }
+                catch (Exception) { /* 宿主防崩：提示条不在时不提示 */ }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 猎手追的是百兽志成员、它的猎物，追到 HuntBolt 以内，猎物才撒腿（先看见追、再看见跑）。
+        /// 猎物已经在逃、或者正追着主角方的，不跑。
+        /// </summary>
+        private void BoltPrey(BestiaryMember m, AICharacterController ai, Vector3 pos, float now)
+        {
+            DamageReceiver target = ai.searchedEnemy;
+            if (target == null || target.health == null || m.Mode != BestiaryEcoMode.Normal) return;
+            CharacterMainControl chased = target.health.TryGetCharacter();
+            if (chased == null) return;
+            BestiaryMember prey = MemberOf(chased);
+            if (ReferenceEquals(prey, null) || prey.Down || !prey.Alive || prey.Ecology != this || prey.Mode == BestiaryEcoMode.Flee) return;
+            if (!IsPrey(preyOf[m.FamilyIndex], prey.FamilyIndex)) return;
+            CharacterMainControl pc = prey.Character;
+            if (!pc.gameObject.activeInHierarchy || !BestiaryEcologyRules.HuntBolts((pc.transform.position - pos).sqrMagnitude)) return;
+            AICharacterController preyAi = AiOf(prey);
+            DamageReceiver busy = preyAi != null ? preyAi.searchedEnemy : null;
+            if (busy != null && busy.health != null && ZombieModeDamageRuntime.IsPlayerSideAttack(busy.health.TryGetCharacter())) return;
+            StartFlee(prey, BestiaryFleeCause.Chased, m.Character, now);
+            bolts++;
+        }
+
+        /// <summary>拾荒走到认领的尸体跟前（ScoopReach 以内）：叼走附近地上的一叠百兽志材料（失物账 Scoop）。还叼着上一叠的不叼。</summary>
+        private void TryScoop(BestiaryMember m, Vector3 pos)
+        {
+            // 环形缓冲写满一圈后，原来的格子可能已指向另一具尸体，不能沿用旧认领。
+            if (corpses.SerialAt(m.CorpseSlot) != m.CorpseSerial)
+            {
+                EndScavenge(m);
+                return;
+            }
+            if (Lost == null) return;
+            if (m.CarrySlot >= 0)
+            {
+                if (Lost.Carrying(m.CarrySlot, m.Character)) return;
+                m.CarrySlot = -1;
+            }
+            float x, y, z;
+            corpses.PositionAt(m.CorpseSlot, out x, out y, out z);
+            Vector3 corpse = new Vector3(x, y, z);
+            if ((pos - corpse).sqrMagnitude > BestiaryEcologyRules.ScoopReach * BestiaryEcologyRules.ScoopReach) return;
+            int slot = Lost.Scoop(m.Character, corpse, BestiaryEcologyRules.ScoopRadius);
+            if (slot < 0) return;
+            m.CarrySlot = slot;
+            scoops++;
+            ModBehaviour.DevLog(BestiaryData.LogPrefix + "习性：" + families[m.FamilyIndex].Id + " 叼走地上的材料");
+        }
+
+        /// <summary>拾荒成员倒下（落在 at）或被收回（落回原处）：放下叼着的那叠。幂等。</summary>
+        private void DropCarried(BestiaryMember m, Vector3 at, bool killed)
+        {
+            if (m.CarrySlot < 0) return;
+            int slot = m.CarrySlot;
+            m.CarrySlot = -1;
+            if (Lost != null) Lost.CarrierGone(slot, m.Character, at, killed);
         }
 
         private static bool IsPrey(int[] prey, int familyIndex)

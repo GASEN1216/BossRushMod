@@ -7,7 +7,9 @@
 //
 // 赔付口径（ModeHConfig.CashBet*）：
 //   赢了拿回 = 押金 × (1000 − 抽水‰) ÷ 假定胜率‰，按赔率档取假定胜率（冷门档胜率低、拿回多）；
-//   输了押金归庄家。假定胜率取「表里的保守值」与「本档位实际胜率」（样本够了之后）两者的较大值——
+//   输了押金归庄家。群战按预测胜率报价（ModeHGroupOdds，quotedWinPermille），锁盘时冻结进账本。
+//   另收入场费（2026-12-09）：每押一场收押金的 5%（ModeHConfig.CashBetEntryFeePermille，最少 500），与押金同批扣，输赢都不退，技术退回时一起退。
+//   单挑版的假定胜率取「表里的保守值」与「本档位实际胜率」（样本够了之后）两者的较大值——
 //   实际胜率高于表里的数时赔付自动下调，长期回报恒不高于 1 − 抽水。每档的押注次数与胜场记在账本里，
 //   实机跑够场次后按它调表（owner：「赢钱概率取决于实战，要实机跑够场次再调」）。
 //
@@ -23,7 +25,7 @@
 //   放弃赛季或换季时，已开战且没有战报的押注按输结清。技术中止、挂起、崩溃重进仍沿用（技术故障绝不判负）。
 //   combatStarted 是 v3 内的可选字段：旧档缺省为 0，旧版本读到会忽略，不升 schemaVersion。
 //
-// 押背包物品（kind = KindItems，物品侧在 ModeHItemBetStake）：锁盘不扣钱或搬物，给押品盖持久身份，随主角物品树同存；
+// 押背包物品（kind = KindItems，物品侧在 ModeHItemBetStake）：锁盘只扣入场费、不搬物，给押品盖持久身份，随主角物品树同存；
 //   押什么、押多少都不限（owner：「押上的物品不要有限制，只是其品质和价钱会影响到再次给予其奖品的品质和价钱」）。
 //   赢了物品留着，另发奖品：奖品的品质 = 押上物品按估值加权的平均品质，奖品的总价值 = 「赔付 − 估值」，
 //   件数 = 押上的件数（最多 ItemBetMaxPrizeItems），凑不满的价值折成钱；输了收走押上的物品，找不到的按估值从余额扣。
@@ -82,12 +84,14 @@ namespace BossRush
         public int betSide;
         /// <summary>
         /// 名人堂「净赚」的按季累计（2026-10-01 修复：原先只数这一趟会话里记下的押注，分几次打完的赛季会少算）。
-        /// netRunId = 累计属于哪一季，runNet = 该季已结押注的「拿回 − 押金」合计，netMatchMask = 已计入的场次位图（bit = 场次号）。
+        /// netRunId = 累计属于哪一季，runNet = 该季已结押注的「拿回 − 押金 − 入场费」合计，netMatchMask = 已计入的场次位图（bit = 场次号）。
         /// 只在结清（TrySettle）时与账本同批更新；v3 内的可选字段，旧档缺省为空 / 0。
         /// </summary>
         public string netRunId = string.Empty;
         public long runNet;
         public int netMatchMask;
+        /// <summary>本场入场费（ModeHConfig.CashBetEntryFee*）：锁盘时扣，输赢都不退，技术退回时连押金一起退。v3 可选字段，旧档缺省为 0。</summary>
+        public long fee;
         /// <summary>按赔率档（下标 = 赔率 1–5）的押注次数与胜场，用来校准赔付。</summary>
         public long[] tierBets = new long[ModeHConfig.MaxOdds + 1];
         public long[] tierWins = new long[ModeHConfig.MaxOdds + 1];
@@ -214,7 +218,7 @@ namespace BossRush
 
         private static CashBetJournal _journal;
 
-        /// <summary>赛前选的押注档（ModeHConfig.CashBetAmounts 的下标，-1 为自选）。纯运行时：读档回到「不押」。</summary>
+        /// <summary>赛前选的押注档（ModeHConfig.CashBetWalletPercents 的下标，-1 为自选）。纯运行时：读档回到「不押」。</summary>
         internal static int StandingTier;
         private static long _customStandingAmount;
         internal const int CustomSliderSteps = 10000;
@@ -224,24 +228,49 @@ namespace BossRush
             get { return Math.Max(0L, EconomyManager.Money); }
         }
 
-        internal static void SelectCustomStandingAmount(long amount, int odds = ModeHConfig.MinOdds)
+        internal static void SelectCustomStandingAmount(long amount, int odds = ModeHConfig.MinOdds, int quotedWinPermille = 0)
         {
-            _customStandingAmount = Math.Max(0L, Math.Min(GetMaximumStandingAmount(MaximumStandingAmount, odds), amount));
+            _customStandingAmount = Math.Max(0L, Math.Min(GetMaximumStandingAmount(MaximumStandingAmount, odds, quotedWinPermille), amount));
             StandingTier = -1;
         }
 
-        /// <summary>赔付不超过当前余额；倍率不足 1 时本金仍不能超出钱包。</summary>
-        internal static long GetMaximumStandingAmount(long wallet, int odds)
+        /// <summary>赔付不超过当前余额，押金加入场费不超过余额。quotedWinPermille &gt; 0 时按群战的预测胜率报价。</summary>
+        internal static long GetMaximumStandingAmount(long wallet, int odds, int quotedWinPermille = 0)
         {
-            int tier = Math.Max(ModeHConfig.MinOdds, Math.Min(ModeHConfig.MaxOdds, odds));
-            return MaximumStake(wallet, 1000 - ModeHConfig.CashBetHouseCutPermille, ResolveAssumedWinPermille(tier));
+            return MaximumStake(wallet, 1000 - ModeHConfig.CashBetHouseCutPermille, ResolveWinPermille(odds, quotedWinPermille));
         }
 
         private static long MaximumStake(long wallet, int numerator, int denominator)
         {
             if (wallet <= 0 || numerator <= 0 || denominator <= 0) return 0;
             decimal limit = decimal.Floor((decimal)wallet * denominator / numerator);
-            return (long)Math.Min(wallet, limit);
+            return (long)Math.Min(StakeAffordable(wallet), limit);
+        }
+
+        /// <summary>押 stake（押物品按估值）要交的入场费：stake 的 CashBetEntryFeePermille‰，最少 CashBetEntryFeeMin，向上取整到 10；零估值押品也收最低费。</summary>
+        internal static long EntryFee(long stake, bool items = false)
+        {
+            if (!items && stake <= 0) return 0L;
+            decimal fee = decimal.Ceiling((decimal)stake * ModeHConfig.CashBetEntryFeePermille / 10000m) * 10m;
+            return (long)Math.Max(ModeHConfig.CashBetEntryFeeMin, fee);
+        }
+
+        /// <summary>押金加入场费不超过余额时最多能押多少。</summary>
+        internal static long StakeAffordable(long wallet)
+        {
+            if (wallet <= ModeHConfig.CashBetEntryFeeMin) return 0L;
+            long stake = (long)decimal.Floor((decimal)wallet * 1000m / (1000m + ModeHConfig.CashBetEntryFeePermille));
+            // 先扣最低费。按十位向上取整最多多收 9 元，逐元退到能支付的最高档，不能直接扣掉整段差额。
+            stake = Math.Min(stake, wallet - ModeHConfig.CashBetEntryFeeMin);
+            while (stake > wallet - EntryFee(stake)) stake--;
+            return stake;
+        }
+
+        /// <summary>报价用的胜率（‰）：群战传入预测胜率（quoted &gt; 0）就按它，否则按赔率档查表。</summary>
+        internal static int ResolveWinPermille(int odds, int quotedWinPermille)
+        {
+            if (quotedWinPermille > 0) return Math.Min(990, quotedWinPermille);
+            return ResolveAssumedWinPermille(odds);
         }
 
         /// <summary>滑条只传 0..10000 的整数位置，金额换算不经过 float。</summary>
@@ -272,32 +301,43 @@ namespace BossRush
             get { return EconomyManager.Instance != null; }
         }
 
-        /// <summary>当前押注档对应的金额；0 = 不押。</summary>
+        /// <summary>自选金额；快捷档按余额算，要用 StandingAmountFor。0 = 不押。</summary>
         internal static long StandingAmount
         {
-            get
-            {
-                if (IsCustomStandingBet) return _customStandingAmount;
-                long[] amounts = ModeHConfig.CashBetAmounts;
-                int tier = StandingTier < 0 || StandingTier >= amounts.Length ? 0 : StandingTier;
-                return amounts[tier];
-            }
+            get { return IsCustomStandingBet ? _customStandingAmount : StandingAmountFor(ModeHConfig.MinOdds, 0); }
+        }
+
+        /// <summary>当前押注档这一场押多少：快捷档 = 余额 × 百分比，再按本场赔率（群战按预测胜率）的上限封顶；自选照选的金额。</summary>
+        internal static long StandingAmountFor(int odds, int quotedWinPermille)
+        {
+            if (IsCustomStandingBet) return _customStandingAmount;
+            int[] percents = ModeHConfig.CashBetWalletPercents;
+            int tier = StandingTier < 0 || StandingTier >= percents.Length ? 0 : StandingTier;
+            return WalletShare(MaximumStandingAmount, percents[tier], odds, quotedWinPermille);
+        }
+
+        /// <summary>余额的 percent%（向下取整），不超过 GetMaximumStandingAmount；percent ≤ 0 为不押。</summary>
+        internal static long WalletShare(long wallet, int percent, int odds, int quotedWinPermille)
+        {
+            if (wallet <= 0 || percent <= 0) return 0L;
+            long share = (long)decimal.Floor((decimal)wallet * Math.Min(100, percent) / 100m);
+            return Math.Min(share, GetMaximumStandingAmount(wallet, odds, quotedWinPermille));
         }
 
         /// <summary>
         /// 赢了拿回多少（含押金）：押金 × (1000 − 抽水) ÷ 假定胜率，向下取整到 10。
         /// 假定胜率 = max(表里的保守值, 本档实际胜率)；样本不足时只用表。
         /// </summary>
-        internal static long ComputePayout(long stake, int odds)
+        internal static long ComputePayout(long stake, int odds, int quotedWinPermille = 0)
         {
             long payout;
-            return TryComputePayout(stake, odds, out payout) ? payout : long.MaxValue;
+            return TryComputePayout(stake, 1000 - ModeHConfig.CashBetHouseCutPermille,
+                ResolveWinPermille(odds, quotedWinPermille), out payout) ? payout : long.MaxValue;
         }
 
         internal static bool TryComputePayout(long stake, int odds, out long payout)
         {
-            int tier = odds < ModeHConfig.MinOdds ? ModeHConfig.MinOdds : (odds > ModeHConfig.MaxOdds ? ModeHConfig.MaxOdds : odds);
-            int assumed = ResolveAssumedWinPermille(tier);
+            int assumed = ResolveAssumedWinPermille(odds);
             return TryComputePayout(stake, 1000 - ModeHConfig.CashBetHouseCutPermille, assumed, out payout);
         }
 
@@ -364,9 +404,9 @@ namespace BossRush
             return record;
         }
 
-        /// <summary>锁盘时保存押品凭据与主角物品快照，不扣钱或搬动物品。</summary>
+        /// <summary>锁盘时保存押品凭据与主角物品快照，只扣入场费，不搬动物品。</summary>
         internal static bool TryReserveItems(string runId, int matchIndex, int odds, long value,
-            List<ModeHItemBetEntry> entries, out string failureReasonId, int betSide = BetSideNone)
+            List<ModeHItemBetEntry> entries, out string failureReasonId, int betSide = BetSideNone, int quotedWinPermille = 0)
         {
             failureReasonId = null;
             if (value < 0 || entries == null || entries.Count == 0)
@@ -376,7 +416,8 @@ namespace BossRush
             }
             try
             {
-                return EnsureJournal().TryReserveItems(runId, matchIndex, odds, value, ModeHItemBetEntry.Encode(entries), out failureReasonId, betSide);
+                return EnsureJournal().TryReserveItems(runId, matchIndex, odds, value, ModeHItemBetEntry.Encode(entries), out failureReasonId,
+                    betSide, quotedWinPermille);
             }
             catch (Exception e)
             {
@@ -389,14 +430,14 @@ namespace BossRush
         /// 锁盘后扣押金。钱不够、钱包不在、上一笔还没结清时不押（返回 false 并给出原因），比赛照打。
         /// </summary>
         internal static bool TryReserve(string runId, int matchIndex, int odds, long amount, out string failureReasonId,
-            int betSide = BetSideNone)
+            int betSide = BetSideNone, int quotedWinPermille = 0)
         {
             failureReasonId = null;
             if (amount < 0) { failureReasonId = "cash_bet_invalid_amount"; return false; }
             if (amount <= 0) return true;
             try
             {
-                return EnsureJournal().TryReserve(runId, matchIndex, odds, amount, out failureReasonId, betSide);
+                return EnsureJournal().TryReserve(runId, matchIndex, odds, amount, out failureReasonId, betSide, quotedWinPermille);
             }
             catch (Exception e)
             {
@@ -563,7 +604,7 @@ namespace BossRush
             }
 
             internal bool TryReserve(string runId, int matchIndex, int odds, long amount, out string failureReasonId,
-                int betSide = BetSideNone)
+                int betSide = BetSideNone, int quotedWinPermille = 0)
             {
                 failureReasonId = null;
                 if (!CanMoveMoney(out failureReasonId)) return false;
@@ -573,13 +614,14 @@ namespace BossRush
                     failureReasonId = "cash_bet_previous_unsettled";
                     return false;
                 }
-                if (EconomyManager.Money < amount)
+                long fee = EntryFee(amount);
+                if (EconomyManager.Money < amount || EconomyManager.Money - amount < fee)
                 {
                     failureReasonId = "cash_bet_not_enough_money";
                     return false;
                 }
                 int numerator = 1000 - ModeHConfig.CashBetHouseCutPermille;
-                int denominator = ResolveAssumedWinPermille(odds);
+                int denominator = ResolveWinPermille(odds, quotedWinPermille);
                 if (amount <= 0 || amount > MaximumStake(EconomyManager.Money, numerator, denominator))
                 {
                     failureReasonId = "cash_bet_limit_changed";
@@ -587,7 +629,7 @@ namespace BossRush
                 }
                 long expectedPayout;
                 if (!TryComputePayout(amount, numerator, denominator, out expectedPayout)
-                    || EconomyManager.Money - amount > long.MaxValue - expectedPayout)
+                    || EconomyManager.Money - amount - fee > long.MaxValue - expectedPayout)
                 {
                     failureReasonId = "cash_bet_overflow";
                     return false;
@@ -613,11 +655,12 @@ namespace BossRush
                 candidate.pendingItems = string.Empty;
                 candidate.missingValue = 0;
                 candidate.combatStarted = 0;
-                return Commit(previous, candidate, -amount, out failureReasonId);
+                candidate.fee = fee;
+                return Commit(previous, candidate, -(amount + fee), out failureReasonId);
             }
 
             internal bool TryReserveItems(string runId, int matchIndex, int odds, long value, string items, out string failureReasonId,
-                int betSide = BetSideNone)
+                int betSide = BetSideNone, int quotedWinPermille = 0)
             {
                 failureReasonId = null;
                 if (!CanMoveMoney(out failureReasonId)) return false;
@@ -638,7 +681,13 @@ namespace BossRush
                 candidate.amount = value;
                 candidate.odds = odds;
                 candidate.payoutNumerator = 1000 - ModeHConfig.CashBetHouseCutPermille;
-                candidate.payoutDenominator = ResolveAssumedWinPermille(odds);
+                candidate.payoutDenominator = ResolveWinPermille(odds, quotedWinPermille);
+                long fee = EntryFee(value, items: true);
+                if (EconomyManager.Money < fee)
+                {
+                    failureReasonId = "cash_bet_not_enough_money";
+                    return false;
+                }
                 long expectedPayout;
                 if (!TryComputePayout(value, candidate.payoutNumerator, candidate.payoutDenominator, out expectedPayout))
                 {
@@ -659,9 +708,10 @@ namespace BossRush
                 candidate.pendingItems = string.Empty;
                 candidate.missingValue = 0;
                 candidate.combatStarted = 0;
+                candidate.fee = fee;
                 // 锁盘的持久身份随主角物品树与账本同批保存，不能只存账本。
                 _itemSnapshotRequired = true;
-                return Commit(previous, candidate, 0, out failureReasonId);
+                return Commit(previous, candidate, -fee, out failureReasonId);
             }
 
             internal bool TrySettleItems(string runId, int matchIndex, bool won, long runSeed)
@@ -801,7 +851,7 @@ namespace BossRush
                 }
                 int bit = previous.matchIndex > 0 && previous.matchIndex < 31 ? 1 << previous.matchIndex : 0;
                 if (bit == 0 || (candidate.netMatchMask & bit) != 0) return;
-                candidate.runNet = SaturatingAdd(candidate.runNet, gross - previous.amount);
+                candidate.runNet = SaturatingAdd(candidate.runNet, gross - previous.amount - previous.fee);
                 candidate.netMatchMask |= bit;
             }
 
@@ -834,10 +884,10 @@ namespace BossRush
                 ModeHCashBetRecord candidate = previous.Clone();
                 candidate.status = StatusRefunded;
                 candidate.payout = previous.amount;
-                // 押物品退回：东西本来就没离开背包，不动钱
-                long delta = previous.kind == KindItems ? 0L : previous.amount;
+                // 押物品退回：东西本来就没离开背包，只退入场费；押钱连押金带入场费一起退
+                long delta = SaturatingAdd(previous.kind == KindItems ? 0L : previous.amount, previous.fee);
                 if (!Commit(previous, candidate, delta, out reason)) return false;
-                refunded = previous.amount;
+                refunded = delta;
                 ModBehaviour.DevLog("[ModeH] 押钱原样退回 (" + context + "): " + previous.amount);
                 return true;
             }
@@ -1005,7 +1055,8 @@ namespace BossRush
                     || !ReadOptionalLong(root, "payout", out record.payout)
                     || !ReadOptionalLong(root, "charged", out record.charged)
                     || !ReadOptionalLong(root, "prizeCash", out record.prizeCash)
-                    || !ReadOptionalLong(root, "missingValue", out record.missingValue)) return null;
+                    || !ReadOptionalLong(root, "missingValue", out record.missingValue)
+                    || !ReadOptionalLong(root, "fee", out record.fee)) return null;
                 if (root.TryGetInt("itemSettlement", out value)) record.itemSettlement = value;
                 if (root.TryGetInt("combatStarted", out value)) record.combatStarted = value != 0 ? 1 : 0;
                 if (root.TryGetInt("betSide", out value)) record.betSide = NormalizeBetSide(value);
@@ -1026,7 +1077,7 @@ namespace BossRush
                     || record.payout < 0 || record.charged < 0 || record.prizeCash < 0
                     || record.settlementResult < 0 || record.settlementResult > 2
                     || record.kind < KindCash || record.kind > KindItems
-                    || record.itemSettlement < 0 || record.itemSettlement > 2 || record.missingValue < 0) return null;
+                    || record.itemSettlement < 0 || record.itemSettlement > 2 || record.missingValue < 0 || record.fee < 0) return null;
                 if ((record.payoutNumerator != 0 || record.payoutDenominator != 0)
                     && (record.payoutNumerator <= 0 || record.payoutNumerator > 1000
                         || record.payoutDenominator <= 0 || record.payoutDenominator > 1000)) return null;
@@ -1100,6 +1151,7 @@ namespace BossRush
                 SimpleJsonHelper.EscapeString(sb, record.netRunId ?? string.Empty);
                 sb.Append("\"");
                 sb.Append(",\"missingValue\":\"").Append(record.missingValue.ToString(CultureInfo.InvariantCulture));
+                sb.Append("\",\"fee\":\"").Append(record.fee.ToString(CultureInfo.InvariantCulture));
                 sb.Append("\",\"pendingItems\":\"");
                 SimpleJsonHelper.EscapeString(sb, record.pendingItems ?? string.Empty);
                 sb.Append("\",\"tierBets\":\"").Append(JoinTier(record.tierBets));

@@ -229,6 +229,9 @@ namespace BossRush
                 if ((who & BestiaryBannerGiftee.Dingdang) != 0) AddLiked(dingdang, typeId, addedDingdang);
                 if ((who & BestiaryBannerGiftee.YuZhi) != 0) AddLiked(yuZhi, typeId, addedYuZhi);
             }
+            // 金毛团（通体发金的小动物掉的，2026-12-09）：两位都爱收；撤回同旗帜，走 RemoveLiked。
+            AddLiked(dingdang, BestiaryItemIds.GoldenFluff, addedDingdang);
+            AddLiked(yuZhi, BestiaryItemIds.GoldenFluff, addedYuZhi);
             giftsRegistered = true;
         }
 

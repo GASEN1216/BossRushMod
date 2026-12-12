@@ -12,7 +12,7 @@ Bestiary materials make 14 consumables at the advanced workbench, one job each, 
 - **Neutralizer** (J-Lab): Gel ×3 + Circuit Scrap ×1, makes 2. Clears acid and poison gas, and blocks them for 60 s.
 - **Heat Patch** (Test Area 37): Ice Crystal ×3 + Permafrost Core ×1, makes 2. Clears slows and chill, and blocks them for 60 s.
 - **Lightning Stake** (Storm Zone): Conductive Feather ×3 + Storm Shard ×1, makes 2. Plant it; for 30 s every lightning strike within 8 m hits it.
-- **Pumice Powder** (Sky Islands): Mist Sparrow Feather ×3 + Glowdust ×1, makes 2. For 10 s you fall slowly and take no fall damage.
+- **Pumice Powder** (Sky Islands): Mist Sparrow Feather ×3 + Glowdust ×1, makes 2. Your carry limit goes up 20% for the rest of the raid (using more doesn't stack), and for 10 s you fall slowly.
 
 ## Any region
 

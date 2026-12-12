@@ -984,6 +984,14 @@ namespace BossRush
         private void TickBlink(ArenaAffixBearer bearer, float dt)
         {
             CharacterMainControl body = bearer.Body;
+            // 首领自己在无敌的演出里（龙皇护子悬空、转阶段隐身等）不闪：闪过去打不动，还会把它从演出位置拽走
+            // （2026-12-11 玩家反馈「龙皇加闪现会卡」）。蓄到一半的闪现作废，演出结束后重新计时。
+            if (body.Health != null && body.Health.Invincible)
+            {
+                if (bearer.BlinkWindup >= 0f) bearer.BlinkWindup = -1f;
+                bearer.BlinkTimer = Mathf.Max(bearer.BlinkTimer, ArenaTrialsTuning.BlinkIntervalMin);
+                return;
+            }
             if (bearer.BlinkWindup >= 0f)
             {
                 bearer.BlinkWindup -= dt;

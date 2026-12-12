@@ -125,6 +125,19 @@ namespace BossRush
             }
         }
 
+        /// <summary>
+        /// 图鉴「食物链」行（2026-12-09，原「猎物」行）：「吃：A、B　怕：C」，只有一边就只写一边，两边都没有为「—」。
+        /// eats 是本家族的猎物，fears 是把本家族当猎物的家族。
+        /// </summary>
+        internal static string FoodChain(IList<string> eats, IList<string> fears, bool zh)
+        {
+            string sep = Pick(zh, "、", ", ");
+            string a = eats != null && eats.Count > 0 ? Pick(zh, "吃：", "Eats ") + string.Join(sep, eats) : null;
+            string b = fears != null && fears.Count > 0 ? Pick(zh, "怕：", "Fears ") + string.Join(sep, fears) : null;
+            if (a == null) return b ?? "—";
+            return b == null ? a : a + Pick(zh, "　", " · ") + b;
+        }
+
         /// <summary>击杀：「12」或「12（岚染 3）」。</summary>
         internal static string KillLine(int kills, int storm, bool zh)
         {

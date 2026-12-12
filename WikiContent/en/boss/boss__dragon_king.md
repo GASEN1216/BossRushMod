@@ -79,7 +79,7 @@
 - Standard BossRush: normally placed beyond the first 20 candidate positions; short pools or filtering can bring it earlier.
 - Infinite Hell: eligible for weighted draws from wave 1.
 - Faction War, Blood Hunt: does not appear.
-- Black Market Duck Cup: at most one per team, 2000 power, triple health; during "My child, protect me!" opponents switch to the Descendant, and the Lord falls with it.
+- Black Market Duck Cup: only in the 1% Dragon Lord match, alone against a whole crowd, 3100 power, triple health; during "My child, protect me!" opponents switch to the Descendant, and the Lord falls with it.
 
 ### Meeting It in Maps
 - After the Storm Surge it appears in the **Storm Zone**, once you've beaten the Dragon Descendant in a map: there 30% of raids, and marked on the map from the start when present.

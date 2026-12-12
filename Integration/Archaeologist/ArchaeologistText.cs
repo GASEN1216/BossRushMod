@@ -145,10 +145,19 @@ namespace BossRush
             // 9 认全了
             new[] { L("……满了？本子满了？", "...Full? The book is full?"),
                     L("我以为这辈子填不完的。你等会儿，我眼睛里进灰了。", "I thought I'd never fill it in this lifetime. Give me a minute, there's dust in my eye."),
-                    L("行。往后我不用再怕它们了。我可以改去怕别的了。", "Right. I don't have to be afraid of them any more. I can go and be afraid of something else.") }
+                    L("行。往后我不用再怕它们了。我可以改去怕别的了。", "Right. I don't have to be afraid of them any more. I can go and be afraid of something else.") },
+            // 10 攒到三面旗（2026-12-09）
+            new[] { L("三面了？你屋里快挂不下了吧。", "Three now? You must be running out of wall."),
+                    L("我听说它们那边也有个本子，专记你。你那页比我这一整本还厚。", "I hear they keep a book over there too, just about you. Your page is thicker than my whole notebook.") },
+            // 11 本子认过一半（2026-12-09）
+            new[] { L("本子过半了。我数了三遍，怕自己数错。", "Past halfway. I counted three times in case I got it wrong."),
+                    L("后半本都是难见的。我不催你，我就是……翻得比以前勤。", "The back half is all the hard-to-find ones. I'm not rushing you. I just... turn the pages a lot more often.") },
+            // 12 攒到十面旗（2026-12-09）
+            new[] { L("十面旗。你知道它们现在管你叫什么吗？", "Ten banners. Do you know what they call you now?"),
+                    L("我也不知道，听不懂。可它们说起你的时候，都压低了嗓子。", "Neither do I. Can't understand a word. But when they talk about you, they lower their voices.") }
         };
 
-        internal const int TopicCount = 10;
+        internal const int TopicCount = 13;
         internal static string[][] Topic(int index) { return Topics[index]; }
 
         // ---------------- 官方任务（五条，一条交了才有下一条） ----------------
@@ -172,8 +181,8 @@ namespace BossRush
               "Every place has someone who runs it, with a nest in the worst corner and the grass all flattened outward. I knocked once. It opened. Then I was here. I don't remember the middle part. Want to try knocking?"),
             L("我单记了一本「不该在那儿的」：会喘气的箱子，天上发红那晚站成一排的，还有一只在半空嗡嗡响、老盯着人看的。写完我自己都不信。你去碰上一个，回来告诉我，我没疯。",
               "I keep a separate notebook: 'shouldn't be there'. Crates that breathe. The ones standing in a row the night the sky went red. Something that hums in mid-air and stares. I don't believe it myself. Go run into one, then come back and tell me I'm not mad."),
-            L("风暴区里有一个，我翻遍了书也没找着名字，大伙儿就叫它「口口口口」。它喊一声，风就换个方向。我总觉得外头这些怪事，都是从它那儿起的头。别一个人去。……我是说，别带我去。",
-              "There's one in the storm zone I can't find a name for in any book. People just call it 'Koko Koko'. When it calls, the wind changes direction. I've a feeling everything strange out there starts with it. Don't go alone. ...I mean, don't take me.")
+            L("风暴区里有一个，我翻遍了书也没找着名字，大伙儿就叫它「口口口口」。它喊一声，风就换个方向。我总觉得外头这些怪事，都是从它那儿起的头。它一倒，风就回不去了，往后哪儿的野兽都更凶。别一个人去。……我是说，别带我去。",
+              "There's one in the storm zone I can't find a name for in any book. People just call it 'Koko Koko'. When it calls, the wind changes direction. I've a feeling everything strange out there starts with it. Once it falls, the wind won't turn back, and beasts everywhere get meaner. Don't go alone. ...I mean, don't take me.")
         };
 
         private static readonly string[][] QuestGoals =

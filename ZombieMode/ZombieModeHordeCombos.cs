@@ -72,25 +72,22 @@ namespace BossRush
 
         internal void Tick(float dt, float now)
         {
-            if (acts.Count > 0)
+            for (int i = acts.Count - 1; i >= 0; i--)
             {
-                for (int i = acts.Count - 1; i >= 0; i--)
+                Act act = acts[i];
+                bool keep;
+                try { keep = act.Tick(dt, now); }
+                catch (System.Exception e)
                 {
-                    bool keep;
-                    try { keep = acts[i].Tick(dt, now); }
-                    catch (System.Exception e)
-                    {
-                        ModBehaviour.DevLog("[ZombieMode] 组合技每帧失败: " + e.Message);
-                        try { acts[i].Release(); }
-                        catch (System.Exception re) { ModBehaviour.DevLog("[ZombieMode] 组合技放回失败: " + re.Message); }
-                        keep = false;
-                    }
-                    if (!keep)
-                    {
-                        Done(acts[i]);
-                        acts.RemoveAt(i);
-                    }
+                    ModBehaviour.DevLog("[ZombieMode] 组合技每帧失败: " + e.Message);
+                    act.Release();
+                    keep = false;
                 }
+                // 致死伤害会同步触发整局清理，ReleaseAll 已经放回全部成员并清空 acts。
+                if (acts.Count == 0) return;
+                if (keep) continue;
+                Done(act);
+                acts.RemoveAt(i);
             }
             if (wave < ZombieModeHordeTuning.CannonballUnlockWave) return;
             if (now >= nextBrute) TickBrutes(now);
@@ -174,22 +171,31 @@ namespace BossRush
                 }
                 else if (m.EnemyKind == ZombieModeEnemyKind.Elite)
                 {
-                    if (m.EliteAffixes.Contains(ZombieModeEliteAffix.Commander)) commanders.Add(m);
+                    // 合围的号令：任何精英都能擂鼓（之前只认「号令」词条，那个词条要腐化三档才解锁，第 4 波起的合围几乎见不到）。
+                    commanders.Add(m);
                 }
-                else if (!bruteIds.Contains(c.GetInstanceID()) && !runtime.Host.HordeIsObjectiveElite(m))
+                else if (bruteIds.Contains(c.GetInstanceID()))
+                {
+                    commanders.Add(m);
+                }
+                else if (!runtime.Host.HordeIsObjectiveElite(m))
                 {
                     normals.Add(m);
                 }
             }
             scan.Clear();
 
-            if (cannons < 2 && ZombieModeHordeRules.ComboUnlocked(ZombieModeHordeCombo.HumanCannonball, wave)) TryCannonball(p, now);
+            // 尸团在场时一次只演一件事：只留人体炮弹，且同时最多一只在天上。
+            bool hordeUp = runtime.Active != null;
+            int cannonCap = hordeUp ? 1 : 2;
+            if (cannons < cannonCap && ZombieModeHordeRules.ComboUnlocked(ZombieModeHordeCombo.HumanCannonball, wave)) TryCannonball(p, now, cannonCap);
+            if (hordeUp) return;
             if (!vaulting && ZombieModeHordeRules.ComboUnlocked(ZombieModeHordeCombo.ShoulderVault, wave)) TryVault(p, now);
             if (!igniting && ZombieModeHordeRules.ComboUnlocked(ZombieModeHordeCombo.IgnitionChain, wave)) TryIgnite(p, now);
             if (!encircling && ZombieModeHordeRules.ComboUnlocked(ZombieModeHordeCombo.Encircle, wave)) TryEncircle(player, p, now);
         }
 
-        private void TryCannonball(Vector3 p, float now)
+        private void TryCannonball(Vector3 p, float now, int cap)
         {
             for (int b = 0; b < brutes.Count; b++)
             {
@@ -211,7 +217,7 @@ namespace BossRush
                 cannonReady[brute.InstanceId] = now + ZombieModeHordeTuning.CannonballCooldownSeconds;
                 acts.Add(new Cannonball(this, thrower, thrown, now));
                 cannons++;
-                if (cannons >= 2) return;
+                if (cannons >= cap) return;
             }
         }
 
@@ -430,7 +436,8 @@ namespace BossRush
                 this.brute = brute;
                 this.thrown = thrown;
                 releaseAt = now + ZombieModeHordeTuning.CannonballWindupSeconds;
-                brute.Character.PopText(L10n.T("BossRush_ZombieMode_Horde_Combo_Cannonball"));
+                ZombieModeHordeFx.Bark(brute.Character);
+                ZombieModeHordeFx.Cue(brute.Position, 1.6f);
                 ModBehaviour.DevLog("[ZombieMode] 组合技: 人体炮弹");
                 ZombieModeHordeFx.Hit(BestiaryHitTier.Light, brute.Position);
             }
@@ -540,7 +547,8 @@ namespace BossRush
                             step = Step.Hop;
                             stepAt = now;
                             jumper.Flying = true;
-                            brute.Character.PopText(L10n.T("BossRush_ZombieMode_Horde_Combo_Vault"));
+                            ZombieModeHordeFx.Bark(jumper.Character);
+                            ZombieModeHordeFx.Cue(brute.Position, 1.4f);
                             ModBehaviour.DevLog("[ZombieMode] 组合技: 踩肩扑击");
                             return true;
                         }
@@ -574,6 +582,8 @@ namespace BossRush
                         if (t < 1f) return true;
                         Vector3 target = Predict(ZombieModeHordeTuning.VaultFlightSeconds, 3f);
                         arc = new ZombieModeHordeArc(jumper.Position, target, 2.5f, now, ZombieModeHordeTuning.VaultFlightSeconds);
+                        // 落点先出墨痕（照人体炮弹），扑过来之前看得见往哪躲。
+                        ZombieModeHordeFx.LandingMark(target, ZombieModeHordeTuning.VaultHitRadius, ZombieModeHordeTuning.VaultFlightSeconds + 0.15f);
                         step = Step.Fly;
                         stepAt = now;
                         jumper.Flying = true;
@@ -621,6 +631,7 @@ namespace BossRush
                 internal Vector3 LastPosition;
                 internal float BlowAt;
                 internal bool Gone;
+                internal GameObject Glow;
             }
 
             private readonly ZombieModeHordeCombos owner;
@@ -637,7 +648,8 @@ namespace BossRush
                 this.spitter = spitter;
                 litAt = now + ZombieModeHordeTuning.IgniteSpitSeconds;
                 chargeEnd = litAt + ZombieModeHordeTuning.IgniteChargeSeconds;
-                spitter.Character.PopText(L10n.T("BossRush_ZombieMode_Horde_Combo_Ignite"));
+                ZombieModeHordeFx.Bark(spitter.Character);
+                ZombieModeHordeFx.Cue(spitter.Position, 1.4f);
                 ModBehaviour.DevLog("[ZombieMode] 组合技: 点火连爆");
                 for (int i = 0; i < members.Count; i++)
                 {
@@ -670,6 +682,7 @@ namespace BossRush
                     {
                         // 玩家把点着的打死了：原地炸开，专伤丧尸（×2），旁边点着的接连引爆。
                         f.Gone = true;
+                        Douse(f);
                         owner.runtime.Forget(f.Member);
                         if (now >= litAt && f.Member.Marker != null && f.Member.Marker.DeathSettled)
                         {
@@ -685,12 +698,19 @@ namespace BossRush
                         f.Member.Hold(p - f.Member.Position);
                         continue;
                     }
-                    if (embers) ZombieModeHordeFx.Embers(f.LastPosition);
+                    // 点着了：身上一团红光，边跑边掉火星、地上留焦痕。
+                    if (f.Glow == null) f.Glow = ZombieModeHordeFx.IgniteGlow(f.Member.Character != null ? f.Member.Character.transform : null);
+                    if (embers)
+                    {
+                        ZombieModeHordeFx.Embers(f.LastPosition);
+                        ZombieModeHordeFx.Scorch(f.LastPosition);
+                    }
                     bool blow = (f.BlowAt > 0f && now >= f.BlowAt) || now >= chargeEnd ||
                                 (player != null && FlatDistance(p, f.LastPosition) <= 1.5f);
                     if (blow)
                     {
                         f.Gone = true;
+                        Douse(f);
                         owner.runtime.Forget(f.Member);
                         Blast(f.LastPosition, false, f.Member.Character);
                         owner.runtime.Host.HordeKillSelf(f.Member.Character, f.LastPosition);
@@ -733,12 +753,19 @@ namespace BossRush
                 owner.runtime.HitPlayer(source, at, ZombieModeHordeTuning.IgniteFraction, 2f, 0f, 0f, BestiaryHitTier.Heavy);
             }
 
+            private static void Douse(Fuse f)
+            {
+                if (f.Glow != null) Object.Destroy(f.Glow);
+                f.Glow = null;
+            }
+
             internal override void Release()
             {
                 if (!spitterFree) owner.runtime.Release(spitter, 0f);
                 spitterFree = true;
                 for (int i = 0; i < fuses.Count; i++)
                 {
+                    Douse(fuses[i]);
                     if (fuses[i].Gone) continue;
                     fuses[i].Gone = true;
                     owner.runtime.Release(fuses[i].Member, 0f);
@@ -780,7 +807,8 @@ namespace BossRush
                 Vector3 f = bearing.sqrMagnitude > 0.01f ? bearing : Flat(player.transform.forward);
                 front = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward;
                 AssignGroups(p);
-                commander.Character.PopText(L10n.T("BossRush_ZombieMode_Horde_Combo_Encircle"));
+                ZombieModeHordeFx.Bark(commander.Character);
+                ZombieModeHordeFx.Cue(commander.Position, 2f);
                 ModBehaviour.DevLog("[ZombieMode] 组合技: 合围收网");
                 ZombieModeHordeFx.Drum(commander.Position);
                 ring = new ZombieModeHordeRing(player.transform.position, ZombieModeHordeTuning.EncircleRingRadius);

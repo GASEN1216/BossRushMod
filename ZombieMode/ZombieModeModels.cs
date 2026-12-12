@@ -405,6 +405,7 @@ namespace BossRush
         public Vector3 LastKnownPosition;
         public float LastReachableTime;
         public float LastHurtTime;
+        internal float? BrokenHealthSince;
     }
 
     public sealed class ZombieModeBossInstance
@@ -841,7 +842,8 @@ namespace BossRush
         public int PendingFreeRefreshNextNode;
         public bool HalfPriceNextPaidRefresh;
         // 本局沿用的准备时长；默认 45 秒，玩家在任意波奖励界面修改后持续沿用。
-        public int SelectedPreparationDurationSeconds = 45;
+        // 与 ZombieModeTuning.WaveRestDefaultSeconds 一致（多个夹具单独编译本文件，这里写字面量）。
+        public int SelectedPreparationDurationSeconds = 30;
         public readonly Dictionary<string, float> AttributeBonuses = new Dictionary<string, float>();
         public readonly List<BossRushStatModifierRecord> AttributeModifierRecords = new List<BossRushStatModifierRecord>();
         public bool AttributeModifierCleanupRegistered;
@@ -954,7 +956,7 @@ namespace BossRush
             PaidRefreshIndexCurrentNode = 0;
             PendingFreeRefreshNextNode = 0;
             HalfPriceNextPaidRefresh = false;
-            SelectedPreparationDurationSeconds = 45;
+            SelectedPreparationDurationSeconds = 30;
             AttributeBonuses.Clear();
             AttributeModifierRecords.Clear();
             AttributeModifierCleanupRegistered = false;
@@ -1089,7 +1091,7 @@ namespace BossRush
             PaidRefreshIndexCurrentNode = 0;
             PendingFreeRefreshNextNode = 0;
             HalfPriceNextPaidRefresh = false;
-            SelectedPreparationDurationSeconds = 45;
+            SelectedPreparationDurationSeconds = 30;
             PendingMapEvent = ZombieModePendingMapEventType.None;
             PendingEliteSquadCount = 0;
             ContainersRefilled = false;

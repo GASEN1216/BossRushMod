@@ -97,6 +97,16 @@ namespace Duckov.MiniMaps
     }
 }
 
+namespace Duckov.UI
+{
+    public static class NotificationText
+    {
+        public static int Pushes;
+        public static string Last;
+        public static void Push(string text) { Pushes++; Last = text; }
+    }
+}
+
 namespace Duckov.UI.DialogueBubbles
 {
     public static class DialogueBubblesManager

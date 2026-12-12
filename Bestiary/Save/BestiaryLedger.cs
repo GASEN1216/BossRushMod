@@ -5,8 +5,8 @@
 //   写屏障、回读核对、未知 schema 只读不覆盖都由共享实现保证）和一个 BossRushSaveCoordinatorEngine（只在基地物理落盘，
 //   宿主销毁绕闸兜底）。编解码在 BestiarySaveCodec，记账规则在 BestiaryLedgerRules，这里只管「复制 → 改 → Store → 请求落盘」。
 // 击杀：CollectKill 由 BestiaryRuntimeModule 的命名 handler 转进来（复用鸭皇图鉴那一个全局死亡订阅：订阅在
-//   Utilities/PlayerLifecycleRuntimeHooks.cs，CodexKillCollector.OnGlobalDead 第一句转发；百兽志自己不订任何事件）。口径同鸭皇图鉴：只算主角亲手打倒的；随从、怪打怪、环境伤害、
-//   Mode H、基地、遗种巢随从都不算。被收回的成员直接销毁、不经死亡事件，天然不算。同一个角色实例只记一次。
+//   Utilities/PlayerLifecycleRuntimeHooks.cs，CodexKillCollector.OnGlobalDead 第一句转发；百兽志自己不订任何事件）。口径（2026-12-09 放宽）：主角或伙伴打倒的算；主角或伙伴
+//   打中过的（习性层记 BestiaryMember.PlayerTouched），最后被怪、被环境补刀也算；从头到尾没碰过的、Mode H、基地、遗种巢随从都不算。被收回的成员直接销毁、不经死亡事件，天然不算。同一个角色实例只记一次。
 //   岚染 / 岚化由 BestiaryMember.Storm 标记（P6 刷岚染变种时置位），合计进 Kills、另记 StormKills。
 // 生命周期（§4.6）：BestiaryRuntimeModule.OnAwake → EnsureSubscribed；每秒 Tick 重试被推迟的落盘；OnDestroy →
 //   ShutdownOnHostDestroy（先落盘、再退订、再清缓存）。
@@ -207,15 +207,18 @@ namespace BossRush
                 // Mode H 先排：ERROR 互换期间官方会把来源改写成主角（同鸭皇图鉴）。
                 if (ModBehaviour.IsModeHRunInProgressSafe()) return;
                 CharacterMainControl killer = info.fromCharacter;
-                if (killer == null || !killer.IsMainCharacter) return;
                 CharacterMainControl victim = target.TryGetCharacter();
                 if (victim == null) return;
                 BestiaryMember member = victim.GetComponent<BestiaryMember>();
-                // 钓出来的冠军之影（P9）不是家族，按同一套过滤记目录外 Boss 击杀。
+                // 口径（2026-12-09）：主角或伙伴打倒的算；主角或伙伴打中过的（习性层记的 PlayerTouched），最后被怪、被环境补刀也算。
+                bool byPlayerSide = killer != null && (killer.IsMainCharacter || PetNestCompanionAgent.IsCompanionHealth(killer.Health));
+                bool touched = member != null && member.PlayerTouched;
+                if (!byPlayerSide && !touched) return;
+                // 钓出来的冠军之影（P9）不是家族，按同一套过滤记目录外 Boss 击杀；它没有 BestiaryMember（touched 恒假），只认凶手是主角或伙伴。
                 string bossId = member == null ? BestiaryMapChampion.KillIdOf(victim) : null;
                 if (bossId == null && (member == null || string.IsNullOrEmpty(member.FamilyId))) return;
                 if (PetNestCompanionAgent.IsCompanionHealth(target)) return;
-                if (!Team.IsEnemy(killer.Team, victim.Team)) return;
+                if (!Team.IsEnemy(byPlayerSide ? killer.Team : Teams.player, victim.Team)) return;
                 if (IsBaseLevel()) return;
 
                 int victimId = victim.GetInstanceID();

@@ -84,6 +84,11 @@ namespace BossRush
         internal AICharacterController SavedLeaderAI;
         /// <summary>正在认领的尸体（格号与序号，见 BestiaryCorpses）；LastCorpseSerial 是上一次去过的那具。</summary>
         internal int CorpseSlot = -1, CorpseSerial, LastCorpseSerial;
+        /// <summary>拾荒叼着的那一叠在失物账的格号（BestiaryLostItems.Scoop 给的），-1 是没叼。只由 BestiaryEcology 读写。</summary>
+        internal int CarrySlot = -1;
+        /// <summary>主角或伙伴打中过它（击杀口径：打伤过的，最后被谁打倒都记账）；FirstPlayerHitAt 是第一下的游戏时间（RAID_CLOSE 的击杀秒数）。</summary>
+        internal bool PlayerTouched;
+        internal float FirstPlayerHitAt;
 
         // ---- 专属招式状态（只由 BestiaryEcologyAbilities 读写） ----
         internal BestiaryAbility Ability;
@@ -148,6 +153,8 @@ namespace BossRush
         internal int DevVisibleBlinkDepartures;
         internal BestiaryLeapFxReceipt DevLeapFx;
         internal bool DevFledOnSight, DevRoutedFollower, DevCalledToPlayer, DevHunted, DevScavenged;
+        /// <summary>F3 测试台单刷的（DevSpawnFamily）：不按时段 / 天气换班，测试台白天也能看夜行家族。</summary>
+        internal bool DevNoShift;
         internal int DevAbilityUses(BestiaryAbilityKind kind) { return devAbilityUses[(int)kind]; }
         internal int DevMechanicUses(BestiaryMechanic kind) { return devMechanicUses[(int)kind]; }
         internal int DevVisibleAbilityUses(BestiaryAbilityKind kind) { return devVisibleUses[(int)kind]; }

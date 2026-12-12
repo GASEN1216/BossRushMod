@@ -661,7 +661,7 @@ namespace BossRush
             ZombieModeRuntimeModule module = zombieModeRuntimeModule;
             return module != null
                 ? module.GetZombieModeSelectedPreparationDuration(runId)
-                : Mathf.RoundToInt(ZombieModeTuning.PreparationCountdownSeconds);
+                : ZombieModeTuning.WaveRestDefaultSeconds;
         }
 
         public void OpenZombieModePreparationDurationEditor(int runId)

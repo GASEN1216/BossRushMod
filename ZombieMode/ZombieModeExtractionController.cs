@@ -108,6 +108,8 @@ namespace BossRush
             BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxPaperTurn);
         }
 
+        /// <summary>纸面上的焦橙（整备卷狂乱契约同色），替代给深底配的 Ember。</summary>
+
         private void BuildTelemetryStrip(Transform parent, int wave, int kills, int overcharges, float peakCorruption, float multiplier)
         {
             GameObject strip = ZombieModeUIHelper.CreateRect("TelemetryStrip", parent,
@@ -116,9 +118,10 @@ namespace BossRush
             Image stripBg = strip.AddComponent<Image>();
             stripBg.sprite = BossRushInkSkin.GetSurfaceSprite();
             stripBg.type = Image.Type.Sliced;
-            stripBg.color = new Color(0.055f, 0.047f, 0.041f, 0.90f);
+            // 纸面上的四栏战报：焦宣底 + 青铜墨边（与整备卷数据条同一套），不再压一条黑带。
+            stripBg.color = BossRushInkParchmentColors.ScorchedPaper;
             stripBg.raycastTarget = false;
-            BossRushInkSkin.AddInkFrame(stripBg, BossRushInkColors.GoldSoft, 1.5f);
+            BossRushInkSkin.AddInkFrame(stripBg, BossRushInkParchmentColors.Bronze, 1.5f);
 
             string[] headers =
             {
@@ -136,10 +139,10 @@ namespace BossRush
             };
             Color[] colors =
             {
-                BossRushInkColors.Paper,
-                BossRushInkColors.Gold,
-                BossRushInkColors.CinnabarText,
-                BossRushInkColors.Ember
+                BossRushInkParchmentColors.Ink,
+                BossRushInkParchmentColors.Bronze,
+                BossRushInkParchmentColors.CinnabarDark,
+                BossRushInkParchmentColors.Ember
             };
 
             float colW = (PanelW - 88f) / 4f;
@@ -150,8 +153,12 @@ namespace BossRush
                 TextMeshProUGUI h = ZombieModeUIHelper.CreateText("StatH_" + i, strip.transform, headers[i], 11.5f,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                     new Vector2(x, 12f), new Vector2(colW - 12f, 18f),
-                    TextAlignmentOptions.Center, BossRushInkColors.PaperDim);
+                    TextAlignmentOptions.Center, BossRushInkParchmentColors.InkSoft);
                 BossRushUI.ApplyGameFont(h);
+                // 18 高的单行框放不下自动缩字 + 默认边距，TMP 省略号会把整串清空（栏名一直没显示）：关掉自动缩字与边距。
+                h.enableAutoSizing = false;
+                h.margin = Vector4.zero;
+                h.overflowMode = TextOverflowModes.Overflow;
 
                 TextMeshProUGUI v = ZombieModeUIHelper.CreateText("StatV_" + i, strip.transform, values[i], 15f,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -159,6 +166,9 @@ namespace BossRush
                     TextAlignmentOptions.Center, colors[i]);
                 v.fontStyle = FontStyles.Bold;
                 BossRushUI.ApplyGameFont(v);
+                v.enableAutoSizing = false;
+                v.margin = Vector4.zero;
+                v.overflowMode = TextOverflowModes.Overflow;
             }
         }
 
@@ -170,7 +180,7 @@ namespace BossRush
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), position, new Vector2(cardW, cardH), new Vector2(0.5f, 0.5f));
             Image cardBg = card.AddComponent<Image>();
             BossRushInkSkin.ApplyInkPanel(cardBg, true);
-            Color accent = extract ? BossRushInkColors.Cinnabar : BossRushInkColors.Gold;
+            Color accent = extract ? BossRushInkColors.Cinnabar : BossRushInkParchmentColors.Bronze;
             BossRushInkSkin.SetFrameColor(card.transform, accent);
 
             // 顶部横墨扫线 + 右上白文印章
@@ -182,7 +192,7 @@ namespace BossRush
                 card.transform,
                 L10n.T(extract ? "BossRush_ZombieMode_Extraction_Seal_Extract" : "BossRush_ZombieMode_Extraction_Seal_Continue"),
                 40f,
-                extract ? BossRushInkColors.Cinnabar : BossRushInkColors.Gold,
+                extract ? BossRushInkColors.Cinnabar : BossRushInkParchmentColors.Bronze,
                 new Vector2(-cardW * 0.5f + 44f, cardH * 0.5f - 44f),
                 extract ? 6f : -6f,
                 false);
@@ -247,8 +257,8 @@ namespace BossRush
             overdriveCardBg = box.AddComponent<Image>();
             overdriveCardBg.sprite = BossRushInkSkin.GetSurfaceSprite();
             overdriveCardBg.type = Image.Type.Sliced;
-            overdriveCardBg.color = new Color(0.085f, 0.068f, 0.058f, 0.92f);
-            BossRushInkSkin.AddInkFrame(overdriveCardBg, BossRushInkColors.GoldSoft, 1.5f);
+            overdriveCardBg.color = BossRushInkParchmentColors.ScorchedPaper;
+            BossRushInkSkin.AddInkFrame(overdriveCardBg, BossRushInkParchmentColors.Bronze, 1.5f);
             Button toggleBtn = box.AddComponent<Button>();
             toggleBtn.targetGraphic = overdriveCardBg;
 
@@ -256,7 +266,7 @@ namespace BossRush
                 L10n.T("BossRush_ZombieMode_Extraction_OverdriveTitle"), 14f,
                 new Vector2(0f, 1f), new Vector2(1f, 1f),
                 new Vector2(-24f, -18f), new Vector2(-72f, 24f),
-                TextAlignmentOptions.MidlineLeft, BossRushInkColors.Ember);
+                TextAlignmentOptions.MidlineLeft, BossRushInkParchmentColors.Cinnabar);
             overTitle.fontStyle = FontStyles.Bold;
             BossRushUI.ApplyGameFont(overTitle);
 
@@ -264,7 +274,7 @@ namespace BossRush
                 L10n.T("BossRush_ZombieMode_Extraction_OverdriveDesc"), 12f,
                 new Vector2(0f, 0f), new Vector2(1f, 1f),
                 new Vector2(-24f, -10f), new Vector2(-76f, -26f),
-                TextAlignmentOptions.TopLeft, BossRushInkColors.PaperDim);
+                TextAlignmentOptions.TopLeft, BossRushInkParchmentColors.InkSoft);
             overdriveStatusText.enableAutoSizing = true;
             overdriveStatusText.fontSizeMin = 10.5f;
             overdriveStatusText.fontSizeMax = 12f;
@@ -293,7 +303,7 @@ namespace BossRush
 
             riftOverdriveSelected = !riftOverdriveSelected;
             BossRushInkSkin.SetFrameColor(overdriveCardBg != null ? overdriveCardBg.transform : null,
-                riftOverdriveSelected ? BossRushInkColors.Cinnabar : BossRushInkColors.GoldSoft);
+                riftOverdriveSelected ? BossRushInkColors.Cinnabar : BossRushInkParchmentColors.Bronze);
             if (overdriveSeal != null)
             {
                 overdriveSeal.gameObject.SetActive(riftOverdriveSelected);
@@ -305,7 +315,7 @@ namespace BossRush
             }
             if (overdriveStatusText != null)
             {
-                overdriveStatusText.color = riftOverdriveSelected ? BossRushInkColors.Gold : BossRushInkColors.PaperDim;
+                overdriveStatusText.color = riftOverdriveSelected ? BossRushInkParchmentColors.CinnabarDark : BossRushInkParchmentColors.InkSoft;
             }
             BossRushInkSkin.PlaySfx(riftOverdriveSelected ? BossRushInkSkin.SfxSealStamp : BossRushInkSkin.SfxChimeStone);
         }

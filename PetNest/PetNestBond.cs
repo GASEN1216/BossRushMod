@@ -127,7 +127,7 @@ namespace BossRush
                     if (line != null) lines.Add(line);
                 }
             }
-            int together = PetNestMemories.TogetherTrips(pet);
+            int together = PetNestMemories.TogetherTripsShown(pet);
             if (together > 0)
                 lines.Add(L10n.T("你们一起出过 " + together + " 趟门", "You've been out together " + together + " times"));
             if (pet.expeditionCount > 0)
@@ -198,7 +198,7 @@ namespace BossRush
         #region 送你的小东西
 
         /// <summary>
-        /// 回到家，它要不要送你点什么：够亲、今天还没送过才会。先记档再放东西，放在 at 这个位置。
+        /// 回到家，够亲、今天还没送过才会送礼。礼物成功落地后才提交当天记录。
         /// 送了返回 true。
         /// </summary>
         internal static bool TryLeaveGift(string petId, Vector3 at)
@@ -218,29 +218,28 @@ namespace BossRush
             {
                 if (ItemAssetsCollection.GetPrefab(typeId) != null) gift = ItemAssetsCollection.InstantiateSync(typeId);
                 PetNestPetRecord pet = PetNestService.TryGetPet(petId);
-                if (gift == null || pet == null)
-                {
-                    PetNestPersistenceAccess.AbortTransaction();
-                    return false;
-                }
+                if (gift == null || pet == null) return false;
+                if (gift.Drop(at, true, Vector3.up, 20f) == null) return false;
                 pet.lastGiftDay = today;
                 if (first) PetNestMemories.Note(pet, MemoryGift, typeId.ToString());
                 accepted = PetNestService.StageCommit();
                 if (!accepted) return false;
-                gift.Drop(at, true, Vector3.up, 20f);
-                gift = null;
                 if (birthdayCake) BirthdayCalendar.MarkPetCakeGiven();
                 return true;
             }
             catch (Exception e)
             {
-                if (!accepted) PetNestPersistenceAccess.AbortTransaction();
                 ModBehaviour.DevLog("[PetNest] 送小东西失败: " + e.Message);
                 return false;
             }
             finally
             {
-                if (gift != null) UnityEngine.Object.Destroy(gift.gameObject);
+                if (!accepted)
+                {
+                    PetNestPersistenceAccess.AbortTransaction();
+                    // 官方 Item.OnDestroy 会一并释放已经创建的拾取体。
+                    if (gift != null) UnityEngine.Object.Destroy(gift.gameObject);
+                }
             }
         }
 

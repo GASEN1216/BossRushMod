@@ -7,10 +7,10 @@
 //       尸潮（含征程尸潮）、Mode E / F → 本图 modeESpawnPoints，没有就用 spawnPoints（与尸潮刷怪同口径）；
 //       其余有 Assets/SpawnPoints 配置的地图（官方出击图、标准竞技场、Mode D / G 等）→ 本图 spawnPoints；
 //       基地、天空岛、潮闸镇、末班编组站等没有刷怪点表的地方 → 在玩家周围 25–90 m 随机找一处能走到的地面。
-//   - 先挑与玩家在导航图上连通、水平距离不少于 MinJumpMeters 的点；玩家站在导航图外（屋顶、台面）时
-//     退一步只要求落点吸得上可走地面。落点不避开敌人：落进敌人堆也是这瓶药的一部分。
+//   - 玩家站在导航图上：只挑与玩家连通、水平距离不少于 MinJumpMeters 的点（不落进隔开的区域，挑不到就不传送）；
+//     只有玩家自己站在导航图外（屋顶、台面）时才退一步，只要求落点吸得上可走地面。落点不避开敌人：落进敌人堆也是这瓶药的一部分。
 //   - 找不到落点不传送：官方 CA_UseItem 喝完一定扣一瓶（可堆叠物品 StackCount - 1），这里先补回一瓶；
-//     MaxStackCount 留到 10，补回的数不会被上限截掉。
+//     这一叠已满（10 瓶）加不上去时，另给一瓶送进背包（放不下进仓库 / 快递），官方扣完总数不变。
 //   - 不引用宿主单例：模式状态经 BirthdayRuntimeModule.Current.Owner 读。
 // ============================================================================
 
@@ -85,15 +85,19 @@ namespace BossRush
             ShowPlayerFeedback(player, failure);
         }
 
-        /// <summary>传送没成：官方在 Use 之后会扣一瓶，这里先补一瓶（上限 10 留足了余量）。</summary>
+        /// <summary>传送没成：官方在 Use 之后会扣一瓶，这里先补一瓶；这一叠满了加不上，就另给一瓶。</summary>
         private static void RefundOne(Item item)
         {
             try
             {
-                if (item != null && item.Stackable && item.StackCount < item.MaxStackCount)
+                if (item == null || !item.Stackable) return;
+                if (item.StackCount < item.MaxStackCount)
                 {
                     item.StackCount = item.StackCount + 1;
+                    return;
                 }
+                Item extra = ItemAssetsCollection.InstantiateSync(item.TypeID);
+                if (extra != null) ItemUtilities.SendToPlayer(extra, false, true);
             }
             catch (Exception e)
             {
@@ -119,8 +123,9 @@ namespace BossRush
             Vector3[] points = PickPointSet(out hasPointTable);
             if (points != null && points.Length > 0)
             {
-                if (TryPickFromPoints(points, origin, true, out destination)) return true;
-                if (TryPickFromPoints(points, origin, false, out destination)) return true;
+                // 站在导航图上就只要连通的点：连通抽样落空也不放宽（放宽会把人送进隔开的区域）。
+                bool anchored = SpawnPositionHelper.IsReachableAnchor(origin);
+                if (TryPickFromPoints(points, origin, anchored, out destination)) return true;
             }
             if (!hasPointTable && TryPickAround(origin, out destination)) return true;
 
@@ -169,26 +174,31 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 随机挑表里的点。requireConnected 为真时要求与玩家在导航图上连通（不会落进隔开的屋子）；
+        /// 随机挑表里的点。requireConnected 为真时要求与玩家在导航图上连通（不会落进隔开的屋子；调用方已确认玩家站在导航图上）；
         /// 为假时只要求落点吸得上可走地面（玩家自己站在导航图外时用）。
         /// </summary>
         private static bool TryPickFromPoints(Vector3[] points, Vector3 origin, bool requireConnected, out Vector3 resolved)
         {
             resolved = Vector3.zero;
-            if (requireConnected && !SpawnPositionHelper.IsReachableAnchor(origin)) return false;
-            float minSquared = MinJumpMeters * MinJumpMeters;
-            for (int i = 0; i < PointTries; i++)
+            int start = UnityEngine.Random.Range(0, points.Length);
+            int tries = Math.Min(PointTries, points.Length);
+            for (int i = 0; i < tries; i++)
             {
-                Vector3 raw = points[UnityEngine.Random.Range(0, points.Length)];
-                Vector3 flat = raw - origin;
-                flat.y = 0f;
-                if (flat.sqrMagnitude < minSquared) continue;
+                Vector3 raw = points[(start + i) % points.Length];
                 bool ok = requireConnected
                     ? SpawnPositionHelper.TryResolveReachableFrom(raw, origin, WalkableSnapMeters, SpawnPositionHelper.DefaultLiftOffset, out resolved)
                     : TrySnapToWalkable(raw, out resolved);
-                if (ok) return true;
+                if (ok && FarEnough(origin, resolved)) return true;
             }
             return false;
+        }
+
+        // 导航吸附会移动落点，最小水平距离按实际落点判断。
+        private static bool FarEnough(Vector3 origin, Vector3 resolved)
+        {
+            Vector3 flat = resolved - origin;
+            flat.y = 0f;
+            return flat.sqrMagnitude >= MinJumpMeters * MinJumpMeters;
         }
 
         /// <summary>没有刷怪点表的地方：玩家周围 25–90 m 随机找一处与玩家连通的地面，找不到再在 15–40 m 补一圈（基地这类小场地）。</summary>
@@ -208,12 +218,8 @@ namespace BossRush
                 float angle = UnityEngine.Random.Range(0f, 360f);
                 float radius = UnityEngine.Random.Range(minRadius, maxRadius);
                 Vector3 candidate = origin + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * radius;
-                if (SpawnPositionHelper.TryResolveReachableFrom(candidate, origin, 4f, SpawnPositionHelper.DefaultLiftOffset, out resolved))
-                {
-                    Vector3 flat = resolved - origin;
-                    flat.y = 0f;
-                    if (flat.sqrMagnitude >= MinJumpMeters * MinJumpMeters) return true;
-                }
+                if (SpawnPositionHelper.TryResolveReachableFrom(candidate, origin, 4f, SpawnPositionHelper.DefaultLiftOffset, out resolved)
+                    && FarEnough(origin, resolved)) return true;
             }
             return false;
         }

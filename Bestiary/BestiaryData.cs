@@ -34,6 +34,14 @@ namespace BossRush
             }
         }
 
+        /// <summary>按名字键（BossRush_Bestiary_&lt;家族&gt;）找家族；不是百兽志的键或目录没读到返回 null。遗种巢血脉与鸭王杯名单共用。</summary>
+        internal static BestiaryFamily FamilyOfNameKey(string nameKey)
+        {
+            if (string.IsNullOrEmpty(nameKey) || !nameKey.StartsWith(BestiaryCatalog.NameKeyPrefix, StringComparison.Ordinal)) return null;
+            BestiaryCatalogData data = Catalog;
+            return data != null ? data.Family(nameKey.Substring(BestiaryCatalog.NameKeyPrefix.Length)) : null;
+        }
+
         private static BestiaryCatalogData Load()
         {
             string json;

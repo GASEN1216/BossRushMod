@@ -15,8 +15,9 @@
 //           加 10（Add；官方寒冷等级夹在 −10..10，CharacterMainControl.UpdateCold 见保护够了自己摘寒冷）。
 //   绝缘贴  主角 ElementFactor_Electricity 乘 0.5（雨天出击里再加 −0.2，让官方雨天 +0.2 之后也正好减半，BestiaryConsumableRules.InsulationModifiers）；
 //           官方所有电伤（枪、雷、buff 跳伤、百兽志招式）都走 Health.Hurt 的元素系数，不另加受击前缀。每秒看一次天气变了没有。
-//   浮石粉  10 秒内每帧：主角在空中、下落快过 2.5 米 / 秒就压到 2.5（官方 Movement.SetYVelocity）。官方与本模组都没有坠落伤害
-//           （查过 Health / Movement / CharacterMainControl 与天空岛掉落救回，救回只传送不扣血），「不受坠落伤害」天然成立。
+//   浮石粉  轻身（2026-12-09）：主角负重上限 +20%（官方 MaxWeight，PercentageAdd），到离开这张图为止（Close 撤），同一趟再用不叠；
+//           另有 10 秒慢落：每帧主角在空中、下落快过 2.5 米 / 秒就压到 2.5（官方 Movement.SetYVelocity）。
+//           （官方与本模组都没有坠落伤害，原来写的「不受坠落伤害」等于没写，所以换成轻身。）
 //   引雷桩  30 秒；百兽志落雷（落招 + 落在目标脚下 + 电）选落点那一处（CastStrike 的逐道落点）问 BestiaryWards.BoltPoint：
 //           8 米内的改落到桩上；岚潮词条招雷也走 CastStrike。官方天气落雷不碰。落下那一刻中档打击感（6.14 consumable_effect）。
 //   道钉夹  放在脚下，最多 3 个；每 0.1 秒看夹子上有没有敌对角色（本趟百兽志成员 + 官方角色清点），第一只踩上的移速乘 0（3 秒），
@@ -65,7 +66,7 @@ namespace BossRush
         internal const string LogPrefix = "[Bestiary][Consumable] ";
         private const string ModifierContext = "Bestiary consumable";
         private const string StatPoison = "ElementFactor_Poison", StatElectric = "ElementFactor_Electricity", StatCold = "ColdProtection",
-            StatWalk = "WalkSpeed", StatRun = "RunSpeed";
+            StatWalk = "WalkSpeed", StatRun = "RunSpeed", StatMaxWeight = "MaxWeight";
         /// <summary>暖炉贴的寒冷保护：官方寒冷等级夹在 −10..10（TimeOfDayController.coldLevel），加 10 就压过最冷的天。</summary>
         private const float ColdShield = 10f;
         private const float ScanSeconds = 0.1f, SweepSeconds = 1f;
@@ -90,6 +91,8 @@ namespace BossRush
         private readonly List<BossRushStatModifierRecord> poisonRecords = new List<BossRushStatModifierRecord>(1);
         private readonly List<BossRushStatModifierRecord> electricRecords = new List<BossRushStatModifierRecord>(2);
         private readonly List<BossRushStatModifierRecord> coldRecords = new List<BossRushStatModifierRecord>(1);
+        /// <summary>浮石粉的轻身：负重上限修饰，到离图（Close）才撤。</summary>
+        private readonly List<BossRushStatModifierRecord> weightRecords = new List<BossRushStatModifierRecord>(1);
         private readonly Trap[] traps = new Trap[BestiaryConsumableRules.TrapMax];
         private readonly Rooted[] rooted = new Rooted[MaxRooted];
         private readonly float[] bolts = new float[MaxBolts];
@@ -263,6 +266,8 @@ namespace BossRush
                     break;
                 case BestiaryConsumable.PumicePowder:
                     pumiceMovement = main.GetComponent<ECM2.CharacterMovement>();
+                    if (weightRecords.Count == 0)
+                        RuntimeStatModifierTracker.TryAdd(main, StatMaxWeight, BestiaryConsumableRules.PumiceWeightPercent, this, weightRecords, ModifierContext);
                     BestiaryAbilityFx.Puff(at, BestiaryFxStyle.Dust);
                     break;
                 case BestiaryConsumable.RepellentSmoke:
@@ -585,6 +590,7 @@ namespace BossRush
                 RuntimeStatModifierTracker.RemoveAll(poisonRecords, ModifierContext);
                 RuntimeStatModifierTracker.RemoveAll(electricRecords, ModifierContext);
                 RuntimeStatModifierTracker.RemoveAll(coldRecords, ModifierContext);
+                RuntimeStatModifierTracker.RemoveAll(weightRecords, ModifierContext);
                 ExpireRoots(0f, true);
                 for (int i = 0; i < traps.Length; i++)
                 {

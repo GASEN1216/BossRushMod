@@ -1,4 +1,4 @@
-"""执行真实鸭王杯群战的 Boss 池 / 左右两队抽取 / 名人堂排名；只替身宿主预设表与本地化边界。"""
+"""执行真实鸭王杯群战的 Boss 池 / 左右两队抽取 / 胜率报价 / 名人堂排名；只替身宿主预设表、百兽志家族表与本地化边界。"""
 from pathlib import Path
 import hashlib
 import json
@@ -9,7 +9,8 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 OUT = ROOT / "Build" / "runtime-regressions" / "ModeHGroupRoster"
-PRODUCTION = ["ModeH/ModeHGroupRoster.cs", "ModeH/ModeHGroupHallOfFame.cs", "ModeH/ModeHStateDtos.cs"]
+PRODUCTION = ["ModeH/ModeHGroupRoster.cs", "ModeH/ModeHGroupPowerTable.cs", "ModeH/ModeHGroupHallOfFame.cs",
+              "ModeH/ModeHStateDtos.cs", "ModeH/ModeHConfig.cs"]
 
 
 def main():

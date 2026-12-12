@@ -1002,7 +1002,7 @@ namespace BossRush
             BestiaryRaid raid = BestiaryP11Raid();
             CharacterMainControl player = CharacterMainControl.Main;
             if (raid == null || player == null) { AutotestFail(record, label, raid == null ? "bestiary_raid_not_open" : "no_player", null, true); return; }
-            if (raid.LostItems.Open == 0) { AutotestFail(record, label, "nothing_open", raid.LostItems.DevDescribe(), true); return; }
+            if (raid.LostItems.DevOpenStolen == 0) { AutotestFail(record, label, "nothing_open", raid.LostItems.DevDescribe(), true); return; }
             // dead：主角倒下前缀（Patches/Combat/CharacterOnDeadPatch）调的就是这一个入口；不真的打倒主角。
             if (cause == "dead") BestiaryLostItems.OnCharacterDead(player);
             else raid.LostItems.DevReturnAll();
@@ -1019,7 +1019,7 @@ namespace BossRush
             string state = Arg(args, 1);
             int want = ArgInt(args, 2, 1);
             string metrics = lost.DevDescribe() + ",raid_closed=" + (raid == null);
-            if (lost.DevStolen != lost.DevRecovered + lost.DevReturned + lost.Open) return AutotestAssertion(label, "FAIL", "settled_twice_or_lost", metrics);
+            if (!lost.DevTheftBalanced) return AutotestAssertion(label, "FAIL", "settled_twice_or_lost", metrics);
             Vector3 at;
             int pin;
             Item item;
@@ -1174,7 +1174,7 @@ namespace BossRush
                     int residue;
                     string metrics = seen.DevP11Residue(out residue) + ",lost={" + seen.LostItems.DevDescribe() + "},raid_closed=" + (raid == null);
                     BestiaryLostItems lost = seen.LostItems;
-                    bool ledger = lost.DevStolen == lost.DevRecovered + lost.DevReturned + lost.Open && lost.DevUnverified == 0
+                    bool ledger = lost.DevTheftBalanced && lost.DevUnverified == 0
                         && (raid != null || (lost.Open == 0 && !lost.DevListening));
                     return AutotestBool(label, residue == 0 && ledger, residue != 0 ? "p11_residue" : "lost_ledger_not_settled", metrics);
                 }

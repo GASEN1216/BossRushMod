@@ -107,10 +107,17 @@ namespace BossRush
         private float startupSeconds;
         private bool armed;
         private Duckov.Buffs.Buff damageBuff;
+        private System.Func<bool> playerSheltered;
 
         internal void SetDamageBuff(Duckov.Buffs.Buff buff)
         {
             damageBuff = buff;
+        }
+
+        /// <summary>每跳结算时问一次主角是否站在安全区里，是就这一跳不打（尸团的毒云：安全区挡尸团）。</summary>
+        internal void SetPlayerShelter(System.Func<bool> sheltered)
+        {
+            playerSheltered = sheltered;
         }
 
         public void Initialize(
@@ -161,6 +168,11 @@ namespace BossRush
             }
 
             nextTickTime = Time.unscaledTime + tickInterval;
+            if (playerSheltered != null && playerSheltered())
+            {
+                return;
+            }
+
             float tickDamage = damagePerSecond * tickInterval;
             if (tickDamage > 0f)
             {

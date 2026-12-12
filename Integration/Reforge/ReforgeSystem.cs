@@ -1055,6 +1055,7 @@ namespace BossRush
 
                 // 标记物品已恢复，防止下面 ReapplyModifiers 触发 Harmony Prefix 时重复恢复
                 ReforgeDataPersistence.MarkAsRestored(item);
+                CustomItemRuntimeStateHelper.RefreshDerivedRuntimeState(item);
                 IncrementReforgeCount(item);
 
                 // 触发物品属性更新

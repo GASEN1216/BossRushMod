@@ -23,7 +23,17 @@ namespace BossRush
         // ========== 孩儿护我系统方法 ==========
         private int childSpawnGeneration;
         private bool linkedDeathPending;
+        // 普通联动死亡的官方来源为空。仅委托按本次护卫的最后一击认领，跨加载重试时仍保留。
+        internal DamageInfo? DescendantKillingBlow { get; private set; }
         private float nextLinkedDeathAttempt;
+        // 护子兜底（TickChildProtectionWatchdog）：阶段开始时刻、发弹循环最近一拍、下次检查时刻。
+        private float childProtectionStartedAt;
+        private float childProtectionBoltBeat;
+        private float nextChildProtectionWatch;
+        /// <summary>开始护子后这么久还没有活着的龙裔，就按召唤失败收尾（等 1 秒 + 飞升最多 3 秒 + 0.5 秒 + 召唤最多等 10 秒，再留余量）。</summary>
+        private const float ChildProtectionNoChildSeconds = 20f;
+        /// <summary>飞升最长秒数：被外力压着升不到目标高度时到点就停，不让护子序列卡在半空。</summary>
+        private const float ChildProtectionFlyMaxSeconds = 3f;
         internal ManagedBossSpawnContext ModeGChildSpawnContext;
         private ManagedBossRuntimeHandle managedChildHandle;
         private bool managedChildCommitted;
@@ -42,7 +52,7 @@ namespace BossRush
                 }
                 handle.CleanupOnce(ManagedBossCleanupReason.OwnerInvalid);
             }
-            else if (child != null && ModBehaviour.Instance != null)
+            else if (ModBehaviour.Instance != null)
             {
                 ModBehaviour.Instance.CleanupCancelledDragonDescendant(child);
             }
@@ -56,6 +66,9 @@ namespace BossRush
             ModBehaviour.DevLog("[DragonKing] 触发孩儿护我机制");
 
             isInChildProtection = true;
+            childProtectionStartedAt = Time.time;
+            childProtectionBoltBeat = Time.time;
+            nextChildProtectionWatch = Time.time + 1f;
 
             // 1. 锁血并设置无敌
             if (bossHealth != null)
@@ -222,15 +235,16 @@ namespace BossRush
             float maxUpwardSpeed = DragonKingConfig.ChildProtectionFlySpeed;
             float accelerationTime = 0.3f;
             float upwardAcceleration = maxUpwardSpeed / accelerationTime;
+            float flyDeadline = Time.time + ChildProtectionFlyMaxSeconds;
 
             while (bossCharacter != null && bossRoot != null)
             {
                 float currentY = bossRoot.position.y;
 
-                // 到达目标高度
-                if (currentY >= targetY)
+                // 到达目标高度；或升了 3 秒还没到（被外力往下压），就停在当前高度，接着召唤
+                if (currentY >= targetY || Time.time >= flyDeadline)
                 {
-                    lockedMinY = targetY;
+                    lockedMinY = Mathf.Min(targetY, Mathf.Max(lockedMinY, currentY));
                     break;
                 }
 
@@ -322,6 +336,12 @@ namespace BossRush
                 if (Time.time >= nextLinkedDeathAttempt) CompletePendingLinkedDeath();
                 return;
             }
+            if (isInChildProtection && Time.time >= nextChildProtectionWatch)
+            {
+                nextChildProtectionWatch = Time.time + 1f;
+                TickChildProtectionWatchdog();
+                if (!isInChildProtection) return;
+            }
             // 只在孩儿护我阶段且有有效锁定高度时执行
             if (!isInChildProtection || lockedMinY <= float.MinValue + 1f) return;
             Transform bossRoot = BossTransform;
@@ -334,6 +354,31 @@ namespace BossRush
                 pos.y = lockedMinY;
                 bossRoot.position = pos;
             }
+        }
+
+        /// <summary>
+        /// 护子阶段兜底（每秒一次）：护子序列或发弹循环被别的路径截断（StopAllCoroutines、召唤回调丢失、龙裔被别的系统回收）时，
+        /// 龙皇会一直悬着无敌、身边没有儿子，玩家只能退出（2026-12-11 玩家反馈「不叫儿子出来、自己还无敌」）。
+        /// 龙裔活着但发弹循环停了就重启循环（循环里自带「龙裔没了就联动死亡」）；龙裔没了或一直没叫出来，就按召唤失败联动死亡。
+        /// </summary>
+        private void TickChildProtectionWatchdog()
+        {
+            if (bossHealth == null || bossHealth.IsDead || linkedDeathPending) return;
+            bool childAlive = spawnedDescendant != null && spawnedDescendant.Health != null && !spawnedDescendant.Health.IsDead;
+            if (childAlive)
+            {
+                float stale = DragonKingConfig.ChildProtectionBoltInterval + 2f;
+                if (Time.time - childProtectionBoltBeat <= stale) return;
+                if (childProtectionBoltCoroutine != null) StopCoroutine(childProtectionBoltCoroutine);
+                childProtectionBoltBeat = Time.time;
+                childProtectionBoltCoroutine = StartCoroutine(ChildProtectionBoltLoop());
+                Debug.LogWarning("[DragonKing] 护子发弹循环已中断，重新接上");
+                return;
+            }
+            if (spawnedDescendant == null && Time.time - childProtectionStartedAt < ChildProtectionNoChildSeconds) return;
+            Debug.LogWarning("[DragonKing] 护子阶段没有活着的龙裔，按召唤失败收尾");
+            childSpawnGeneration++;
+            TriggerLinkedDeath();
         }
 
         /// <summary>
@@ -512,7 +557,9 @@ namespace BossRush
             bool previouslyUnreachable = false;
             while (isInChildProtection && bossCharacter != null && bossHealth != null && !bossHealth.IsDead)
             {
+                childProtectionBoltBeat = Time.time;
                 yield return waitInterval;
+                childProtectionBoltBeat = Time.time;
 
                 // 再次检查状态（等待期间可能已结束）
                 if (!isInChildProtection || bossCharacter == null || bossHealth == null || bossHealth.IsDead) break;
@@ -821,6 +868,8 @@ namespace BossRush
         /// </summary>
         private void OnDescendantDeath(DamageInfo damageInfo)
         {
+            if (!isInChildProtection) return;
+            DescendantKillingBlow = damageInfo;
             ModBehaviour.DevLog("[DragonKing] 龙裔遗族死亡，触发龙王联动死亡");
             TriggerLinkedDeath();
         }
@@ -884,6 +933,7 @@ namespace BossRush
         private void CleanupChildProtection()
         {
             linkedDeathPending = false;
+            DescendantKillingBlow = null;
             childSpawnGeneration++;
             // 取消龙裔遗族死亡事件订阅
             if (spawnedDescendant != null && spawnedDescendant.Health != null)

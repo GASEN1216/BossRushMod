@@ -50,8 +50,8 @@ namespace BossRush
         private OfficialQuestProjection projection;
         private NpcQuestData data;
         private int openedSlot = -1;
-        private int cashPaidQuest;
-        private bool deliveryActive;
+        // 交付事实未写成且扣回失败的委托，允许不同 NPC 交错重试。
+        private readonly HashSet<int> pendingPayments = new HashSet<int>();
         private float tick;
         private ModBehaviour owner;
         private bool islandSubscribed;
@@ -105,7 +105,7 @@ namespace BossRush
 
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
-            if (persistence != null && !deliveryActive) persistence.Tick();
+            persistence.Tick();
             tick -= unscaledDeltaTime;
             if (tick > 0f) return;
             tick = 1f;
@@ -138,9 +138,7 @@ namespace BossRush
         private bool EnsureData()
         {
             if (persistence == null || !LevelManager.AfterInit) return false;
-            int slot;
-            try { slot = SavesSystem.CurrentSlot; }
-            catch (Exception) { return false; }
+            int slot = SavesSystem.CurrentSlot;
             if (slot < 0) return false;
             if (data == null || openedSlot != slot) { data = persistence.Load(); openedSlot = slot; }
             return data != null && !persistence.HasWriteBarrier;
@@ -160,8 +158,8 @@ namespace BossRush
         {
             data = null;
             openedSlot = -1;
-            cashPaidQuest = 0;
-            deliveryActive = false;
+            resendDay = long.MinValue;
+            pendingPayments.Clear();
             countedKills.Clear();
         }
 
@@ -172,7 +170,7 @@ namespace BossRush
         /// </summary>
         private static bool InLevel()
         {
-            return LevelManager.Instance != null && !SceneLoader.IsSceneLoading && LevelManager.AfterInit;
+            return !SceneLoader.IsSceneLoading && LevelManager.AfterInit;
         }
 
         /// <summary>出击中交付：蓝图寄往官方待领取区（回基地在仓库领），不进背包，免得倒在半路连图一起丢；也不为发奖提前保存整趟背包。</summary>
@@ -257,7 +255,7 @@ namespace BossRush
                 Accept = (out string message) => Accept(q, out message),
                 Deliver = (out string message) => Deliver(q, out message),
                 BeginDelivery = (Func<bool> collect, out string message) => BeginDelivery(q, collect, out message),
-                EndDelivery = EndDelivery,
+                EndDelivery = persistence.EndDelivery,
                 PayReward = () => PayExp(q),
                 RewardsToInbox = OutsideBase,
                 DeliverBlocked = () => NotYet(q.Chain),
@@ -332,7 +330,7 @@ namespace BossRush
         private bool CanOffer(NpcQuestDef q)
         {
             NpcQuestData d = Data;
-            return d != null && !q.AutoStart && persistence.Writable && !deliveryActive && d.Accepted[q.Chain] == 0 && !d.IsDone(q.Chain, q.Index)
+            return d != null && !q.AutoStart && persistence.Writable && !persistence.DeliveryActive && d.Accepted[q.Chain] == 0 && !d.IsDone(q.Chain, q.Index)
                 && Unlocked(d, q) && InLevel() && PlayerAlive() && GateOpen(q.Chain);
         }
 
@@ -340,7 +338,8 @@ namespace BossRush
         {
             NpcQuestData d = Data;
             return d != null && persistence.Writable && d.Accepted[q.Chain] == q.Index + 1 && !d.IsDone(q.Chain, q.Index)
-                && (!q.IsKill || d.Kills[q.Chain] >= q.KillGoal) && FactsDone(q) && InLevel() && PlayerAlive();
+                && (!q.IsKill || d.Kills[q.Chain] >= q.KillGoal) && FactsDone(q) && InLevel() && PlayerAlive()
+                && (q.Exp <= 0 || Duckov.EXPManager.Instance != null);
         }
 
         private static bool FactsDone(NpcQuestDef q)
@@ -417,7 +416,7 @@ namespace BossRush
         private void TryAutoStart()
         {
             NpcQuestData d = Data;
-            if (d == null || deliveryActive || !persistence.Writable) return;
+            if (d == null || persistence.DeliveryActive || !persistence.Writable) return;
             for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
             {
                 if (d.Accepted[chain] != 0 || d.Done[chain] != 0) continue;
@@ -452,30 +451,26 @@ namespace BossRush
             message = NotYet(q.Chain);
             if (!CanDeliver(q)) return false;
             bool paidNow = false;
-            if (q.Money > 0 && cashPaidQuest != q.QuestId)
+            if (q.Money > 0 && !pendingPayments.Contains(q.QuestId))
             {
                 if (!BossRushMoneyTransfer.TryAdd(q.Money, "NpcQuests")) { message = Later(q.Chain); return false; }
                 paidNow = true;
-                cashPaidQuest = q.QuestId;
+                pendingPayments.Add(q.QuestId);
             }
             if (!Commit(d => { d.Accepted[q.Chain] = 0; d.Kills[q.Chain] = 0; d.Done[q.Chain] |= 1 << q.Index; }))
             {
                 if (paidNow && BossRushMoneyTransfer.TryDebit(q.Money, true, true, "NpcQuests"))
                 {
-                    cashPaidQuest = 0;
+                    pendingPayments.Remove(q.QuestId);
                     message = L10n.T("这笔没记上，钱先收回了，过会儿再来交。", "That didn't get recorded, so the money was taken back. Hand it in again shortly.");
                 }
-                else if (cashPaidQuest == q.QuestId)
+                else if (pendingPayments.Contains(q.QuestId))
                 {
                     message = L10n.T("钱已经给你了，这笔还没记上。过会儿再交一次，不会再给钱。", "You've already been paid, but it wasn't recorded. Hand it in again shortly; you won't be paid twice.");
                 }
                 return false;
             }
-            if (cashPaidQuest == q.QuestId)
-            {
-                cashPaidQuest = 0;
-                persistence.MarkCashPaid();
-            }
+            pendingPayments.Remove(q.QuestId);
             message = L10n.T(q.FinishZh, q.FinishEn);
             Changed();
             return true;
@@ -494,16 +489,9 @@ namespace BossRush
         private bool BeginDelivery(NpcQuestDef q, Func<bool> collect, out string message)
         {
             message = Later(q.Chain);
-            if (deliveryActive || !CanDeliver(q) || !persistence.BeginDelivery(collect)) return false;
-            deliveryActive = true;
+            if (!CanDeliver(q) || !persistence.BeginDelivery(collect)) return false;
             message = null;
             return true;
-        }
-
-        private void EndDelivery(bool committed)
-        {
-            deliveryActive = false;
-            if (persistence != null) persistence.EndDelivery(committed);
         }
 
         private static string Later(int chain)
@@ -619,9 +607,9 @@ namespace BossRush
         {
             NpcQuestRuntimeModule module = Current;
             int index = blueprintTypeId - NpcQuestCatalog.FirstBlueprintTypeId;
-            if (module == null || index < 0 || index >= NpcQuestCatalog.Blueprints.Length || module.deliveryActive) return false;
+            if (module == null || index < 0 || index >= NpcQuestCatalog.Blueprints.Length) return false;
             NpcQuestData d = module.Data;
-            if (d == null) return false;
+            if (d == null || module.persistence.DeliveryActive) return false;
             if (d.IsRecorded(blueprintTypeId)) return true;
             return module.Commit(next => next.Recorded |= 1 << index);
         }
@@ -635,52 +623,42 @@ namespace BossRush
         private void TryResendLostBlueprints()
         {
             LevelManager level = LevelManager.Instance;
-            if (level == null || !level.IsBaseLevel || deliveryActive) return;
+            if (level == null || !level.IsBaseLevel || persistence.DeliveryActive) return;
             long day = GameClock.Instance == null ? -1L : GameClock.Day;
             if (day < 0 || day == resendDay) return;
             NpcQuestData d = Data;
             if (d == null || !persistence.Writable) return;
-            List<NpcQuestDef> owners = null;
-            List<int> lost = null;
-            NpcQuestDef[] all = NpcQuestCatalog.Quests;
-            for (int i = 0; i < all.Length; i++)
-            {
-                NpcQuestDef q = all[i];
-                if (!d.IsDone(q.Chain, q.Index)) continue;
-                for (int r = 0; r < q.RewardItemIds.Length; r++)
-                {
-                    int typeId = q.RewardItemIds[r];
-                    if (NpcQuestCatalog.Blueprint(typeId) == null || d.IsRecorded(typeId)) continue;
-                    if (lost == null) { lost = new List<int>(); owners = new List<NpcQuestDef>(); }
-                    lost.Add(typeId);
-                    owners.Add(q);
-                }
-            }
-            if (lost == null) { resendDay = day; return; }
-            HashSet<int> owned = OwnedBlueprints();
-            if (owned == null) return; // 仓库还没就绪：找不全就不下「丢了」的结论，下一拍再看
-            resendDay = day;
+            HashSet<int> owned = null;
             var items = new List<Item>();
             string firstNpcZh = null, firstNpcEn = null, firstNameZh = null, firstNameEn = null;
             try
             {
-                for (int i = 0; i < lost.Count; i++)
+                foreach (NpcQuestDef quest in NpcQuestCatalog.Quests)
                 {
-                    int typeId = lost[i];
-                    if (owned.Contains(typeId) || !NpcBlueprints.EnsureRuntimeRegistration(typeId)) continue;
-                    Item item = ItemAssetsCollection.InstantiateSync(typeId);
-                    if (item == null) continue;
-                    items.Add(item);
-                    owned.Add(typeId);
-                    if (firstNpcZh == null)
+                    if (!d.IsDone(quest.Chain, quest.Index)) continue;
+                    foreach (int typeId in quest.RewardItemIds)
                     {
-                        firstNpcZh = NpcQuestCatalog.NpcNameZh(owners[i].Chain);
-                        firstNpcEn = NpcQuestCatalog.NpcNameEn(owners[i].Chain);
+                        if (d.IsRecorded(typeId)) continue;
+                        if (owned == null)
+                        {
+                            // 玩家、仓库和快递都准备好才查，加载中留到下一拍。
+                            if (!OfficialQuestItems.CanCollectAssets(false)) return;
+                            owned = OwnedBlueprints();
+                        }
+                        if (owned.Contains(typeId) || !NpcBlueprints.EnsureRuntimeRegistration(typeId)) continue;
+                        Item item = ItemAssetsCollection.InstantiateSync(typeId);
+                        if (item == null) continue;
+                        items.Add(item);
+                        owned.Add(typeId);
+                        if (firstNpcZh != null) continue;
+                        firstNpcZh = NpcQuestCatalog.NpcNameZh(quest.Chain);
+                        firstNpcEn = NpcQuestCatalog.NpcNameEn(quest.Chain);
                         NpcBlueprintDef def = NpcQuestCatalog.Blueprint(typeId);
                         firstNameZh = def.NameZh;
                         firstNameEn = def.NameEn;
                     }
                 }
+                resendDay = day;
                 if (items.Count == 0) return;
                 string banner = items.Count == 1
                     ? L10n.T("阿稳：" + firstNpcZh + "说你那张「" + firstNameZh + "」多半弄丢了，又画了一张托我捎来，放快递站了。",
@@ -690,13 +668,15 @@ namespace BossRush
                 int fallback;
                 int sent = CourierService.QuickDeliverItems(items, banner, true, out fallback);
                 Debug.Log(LogTag + " BLUEPRINT_RESENT day=" + day + " count=" + items.Count + " sent=" + sent + " fallback=" + fallback);
-                items.Clear();
             }
-            catch (Exception e) { Debug.LogWarning(LogTag + " 补寄蓝图失败，明天再试：" + e.Message); }
+            catch (Exception e)
+            {
+                resendDay = day;
+                Debug.LogWarning(LogTag + " 补寄蓝图失败，明天再试：" + e.Message);
+            }
             finally
             {
-                for (int i = 0; i < items.Count; i++)
-                    if (items[i] != null && items[i].InInventory == null) { try { items[i].DestroyTree(); } catch (Exception) { } }
+                OfficialQuestItems.Discard(items);
             }
         }
 
@@ -723,22 +703,17 @@ namespace BossRush
             return pick;
         }
 
-        /// <summary>主角身上（含装备与里面的容器）、基地仓库与快递缓冲里有哪些本表的蓝图。仓库不在或主角没就绪时返回 null。</summary>
+        /// <summary>调用方已核实主角、基地仓库和快递缓冲都已就绪。</summary>
         private static HashSet<int> OwnedBlueprints()
         {
-            CharacterMainControl player = CharacterMainControl.Main;
-            Inventory storage = PlayerStorage.Inventory;
-            if (player == null || player.CharacterItem == null || storage == null) return null;
             var owned = new HashSet<int>();
-            CollectBlueprints(player.CharacterItem, owned);
-            List<Item> stored = storage.Content;
+            CollectBlueprints(CharacterMainControl.Main.CharacterItem, owned);
+            List<Item> stored = PlayerStorage.Inventory.Content;
             for (int i = 0; i < stored.Count; i++) if (stored[i] != null) CollectBlueprints(stored[i], owned);
-            List<ItemTreeData> buffer = PlayerStorage.IncomingItemBuffer;
-            if (buffer != null)
-                foreach (ItemTreeData tree in buffer)
-                    if (tree != null && tree.entries != null)
-                        foreach (ItemTreeData.DataEntry entry in tree.entries)
-                            if (entry != null && NpcQuestCatalog.Blueprint(entry.typeID) != null) owned.Add(entry.typeID);
+            foreach (ItemTreeData tree in PlayerStorage.IncomingItemBuffer)
+                if (tree != null && tree.entries != null)
+                    foreach (ItemTreeData.DataEntry entry in tree.entries)
+                        if (entry != null && NpcQuestCatalog.Blueprint(entry.typeID) != null) owned.Add(entry.typeID);
             return owned;
         }
 

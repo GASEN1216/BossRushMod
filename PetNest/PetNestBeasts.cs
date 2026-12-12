@@ -25,9 +25,7 @@ namespace BossRush
 
         internal static BestiaryFamily FamilyOf(string lineageKey)
         {
-            if (string.IsNullOrEmpty(lineageKey) || !lineageKey.StartsWith(BestiaryCatalog.NameKeyPrefix, StringComparison.Ordinal)) return null;
-            BestiaryCatalogData catalog = BestiaryData.Catalog;
-            return catalog != null ? catalog.Family(lineageKey.Substring(BestiaryCatalog.NameKeyPrefix.Length)) : null;
+            return BestiaryData.FamilyOfNameKey(lineageKey);
         }
 
         /// <summary>血脉目录构建时登记：只进按 key 查的表。</summary>

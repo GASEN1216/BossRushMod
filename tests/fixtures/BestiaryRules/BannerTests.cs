@@ -21,10 +21,10 @@ internal static partial class Program
 
     private static void BannerThresholdConstants()
     {
-        Check(BestiaryBannerRules.CommonThreshold == 50 && BestiaryBannerRules.EliteThreshold == 25
-              && BestiaryBannerRules.RareThreshold == 10 && BestiaryBannerRules.LairThreshold == 5, "banner thresholds are 50 / 25 / 10 / 5");
-        Check(BestiaryBannerRules.Threshold(BestiaryBannerTier.Common) == 50 && BestiaryBannerRules.Threshold(BestiaryBannerTier.Elite) == 25
-              && BestiaryBannerRules.Threshold(BestiaryBannerTier.Rare) == 10 && BestiaryBannerRules.Threshold(BestiaryBannerTier.Lair) == 5,
+        Check(BestiaryBannerRules.CommonThreshold == 20 && BestiaryBannerRules.EliteThreshold == 10
+              && BestiaryBannerRules.RareThreshold == 5 && BestiaryBannerRules.LairThreshold == 3, "banner thresholds are 20 / 10 / 5 / 3");
+        Check(BestiaryBannerRules.Threshold(BestiaryBannerTier.Common) == 20 && BestiaryBannerRules.Threshold(BestiaryBannerTier.Elite) == 10
+              && BestiaryBannerRules.Threshold(BestiaryBannerTier.Rare) == 5 && BestiaryBannerRules.Threshold(BestiaryBannerTier.Lair) == 3,
             "tier maps to its threshold");
         Check(BestiaryBannerRules.Threshold(BestiaryBannerTier.None) == 0, "no banner means threshold 0");
         Check(BestiaryBannerRules.GiftAffinity == 100, "a favourite banner is worth 100 affinity (quality 4 in the LikedBy table)");
@@ -91,7 +91,7 @@ internal static partial class Program
 
     private static void BannerLitBoundaries()
     {
-        foreach (int t in new[] { 50, 25, 10, 5 })
+        foreach (int t in new[] { 20, 10, 5, 3 })
         {
             Check(!BestiaryBannerRules.IsLit(t - 1, t), "one short of " + t + " is not lit");
             Check(BestiaryBannerRules.IsLit(t, t), "exactly " + t + " lights");
@@ -112,16 +112,16 @@ internal static partial class Program
         for (int i = 0; i < rare - 2; i++) BestiaryLedgerRules.RecordKill(d, "gz_golden_duck", false, BestiarySlot.Rare, 3);
         BestiaryLedgerRules.RecordKill(d, "gz_golden_duck", true, BestiarySlot.Rare, 3);
         Check(BestiaryLedgerRules.Kills(d, "gz_golden_duck") == rare - 1 && !BestiaryBannerRules.IsLit(BestiaryLedgerRules.Kills(d, "gz_golden_duck"), rare),
-            "8 base + 1 storm = 9 of 10, not lit");
+            "3 base + 1 storm = 4 of 5, not lit");
         BestiaryLedgerRules.RecordKill(d, "gz_golden_duck", true, BestiarySlot.Rare, 3);
         Check(BestiaryLedgerRules.Kills(d, "gz_golden_duck") == rare && BestiaryBannerRules.IsLit(BestiaryLedgerRules.Kills(d, "gz_golden_duck"), rare),
             "a storm kill completes the combined count");
         Check(BestiaryLedgerRules.StormKills(d, "gz_golden_duck") == 2 && !BestiaryBannerRules.IsLit(BestiaryLedgerRules.StormKills(d, "gz_golden_duck"), rare),
             "storm column alone is not the lighting count");
-        // 岚化巢穴主记在本体 id 下：5 只岚化就点亮巢穴主旗。
+        // 岚化巢穴主记在本体 id 下：3 只岚化就点亮巢穴主旗。
         int lair = BestiaryBannerRules.Threshold(BestiaryBannerTier.Lair);
         for (int i = 0; i < lair - 1; i++) BestiaryLedgerRules.RecordKill(d, "gz_lair_rustslime", true, BestiarySlot.Lair, 3);
-        Check(!BestiaryBannerRules.IsLit(BestiaryLedgerRules.Kills(d, "gz_lair_rustslime"), lair), "4 stormbound lair bosses: not lit");
+        Check(!BestiaryBannerRules.IsLit(BestiaryLedgerRules.Kills(d, "gz_lair_rustslime"), lair), "2 stormbound lair bosses: not lit");
         BestiaryLedgerRules.RecordKill(d, "gz_lair_rustslime", true, BestiarySlot.Lair, 3);
         Check(BestiaryBannerRules.IsLit(BestiaryLedgerRules.Kills(d, "gz_lair_rustslime"), lair), "5 stormbound lair bosses light the lair banner");
         // 已发记在 BannersIssued：发过就不再发。

@@ -103,6 +103,7 @@ partial class Program
             && !BestiaryLedger.RecordSeenDrops("first_family", new List<int> { 12, 34 })
             && BestiaryLedger.RecordSeenDrops("second_family", new List<int> { 12 }),
             "同一家族重复物去重，相同 TypeID 按不同家族单独记录");
+        BestiaryKillAccounting();
         LevelManager.Instance.IsBaseLevel = true;
         BestiaryLedger.Tick();
         SavesSystem.Cache.Clear();
@@ -111,6 +112,43 @@ partial class Program
         Check(BestiaryLedger.Data.SeenDrops["first_family"].Count == 2
             && BestiaryLedger.Data.SeenDrops["second_family"].Contains(12), "掉落入账经正式编码并从保存缓存读回");
         BestiaryLedger.ResetStaticCaches();
+    }
+
+    /// <summary>
+    /// 从死亡记账入口 CollectKill 走三种结果（2026-12-09 复审 028）：伙伴补刀、主角打中过后被环境收尾、全程没参与；
+    /// 另带主角直接打倒与同一只重复派发。
+    /// </summary>
+    private static void BestiaryKillAccounting()
+    {
+        const string family = "kill_accounting_family";
+        var companion = new CharacterMainControl { Team = Teams.player };
+        PetNestCompanionAgent.Companions.Add(companion.Health);
+        var bystander = new CharacterMainControl { Team = 1 };
+        Func<bool, CharacterMainControl> victim = touched =>
+        {
+            var character = new CharacterMainControl { Team = 1, Component = new BestiaryMember { FamilyId = family, PlayerTouched = touched } };
+            character.Health.Owner = character;
+            return character;
+        };
+        try
+        {
+            int before = BestiaryLedger.Kills(family);
+            var finishedByCompanion = victim(false);
+            BestiaryLedger.CollectKill(finishedByCompanion.Health, new DamageInfo { fromCharacter = companion });
+            Check(BestiaryLedger.Kills(family) == before + 1, "伙伴补刀经死亡记账入口记一只");
+            BestiaryLedger.CollectKill(finishedByCompanion.Health, new DamageInfo { fromCharacter = companion });
+            Check(BestiaryLedger.Kills(family) == before + 1, "同一只的重复死亡派发不重记");
+            BestiaryLedger.CollectKill(victim(true).Health, new DamageInfo());
+            Check(BestiaryLedger.Kills(family) == before + 2, "主角打中过、最后被环境收尾也记一只");
+            BestiaryLedger.CollectKill(victim(true).Health, new DamageInfo { fromCharacter = bystander });
+            Check(BestiaryLedger.Kills(family) == before + 3, "主角打中过、最后被别的怪补刀也记一只");
+            BestiaryLedger.CollectKill(victim(false).Health, new DamageInfo());
+            BestiaryLedger.CollectKill(victim(false).Health, new DamageInfo { fromCharacter = bystander });
+            Check(BestiaryLedger.Kills(family) == before + 3, "主角方全程没参与的不记");
+            BestiaryLedger.CollectKill(victim(false).Health, new DamageInfo { fromCharacter = CharacterMainControl.Main });
+            Check(BestiaryLedger.Kills(family) == before + 4, "主角直接打倒记一只");
+        }
+        finally { PetNestCompanionAgent.Companions.Clear(); }
     }
 
     private static bool SavedBannerIssued()
@@ -123,6 +161,7 @@ partial class Program
 
 struct DamageInfo { public CharacterMainControl fromCharacter; }
 static class Team { public static bool IsEnemy(int first, int second) { return first != second; } }
+static class Teams { public const int player = 0; }
 
 namespace BossRush
 {
@@ -134,10 +173,14 @@ namespace BossRush
         internal const string LogPrefix = "[Bestiary] ";
         internal static BestiaryCatalogData Catalog { get { return null; } }
     }
-    internal sealed class BestiaryMember { internal string FamilyId; internal bool Storm; }
+    internal sealed class BestiaryMember { internal string FamilyId; internal bool Storm; internal bool PlayerTouched; }
     internal static class BestiaryEcology { internal static bool IsBrood(BestiaryMember member) { return false; } }
     internal static class BestiaryMapChampion { internal static string KillIdOf(CharacterMainControl character) { return null; } }
-    internal static class PetNestCompanionAgent { internal static bool IsCompanionHealth(Health health) { return false; } }
+    internal static class PetNestCompanionAgent
+    {
+        internal static readonly HashSet<Health> Companions = new HashSet<Health>();
+        internal static bool IsCompanionHealth(Health health) { return health != null && Companions.Contains(health); }
+    }
     internal static class BestiaryHitFeel { internal static void PlayUi() { } }
     internal static class F3GameplayValidationRunner
     {

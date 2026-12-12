@@ -46,6 +46,8 @@ namespace BossRush
         private float[] treeZ;
         private int treeKey;
         private readonly List<ZombieModeBossInstance> pendingSummons = new List<ZombieModeBossInstance>();
+        private int summonsThisWave;
+        private float nextSummonAt;
         private readonly Dictionary<int, int> bossSummonBits = new Dictionary<int, int>();
         internal readonly ZombieModeHordeCombos Combos;
 
@@ -55,6 +57,7 @@ namespace BossRush
         private int eventsLeft;
         private int eventIndex;
         private int attempts;
+        private bool openerWave;
         private ZombieModeHordeKind failedKind;
         private float nextEventAt;
         private float nextBossCheck;
@@ -72,6 +75,39 @@ namespace BossRush
 
         internal float Now { get { return now; } }
         internal ZombieModeHordeFormation Active { get { return active; } }
+
+        /// <summary>
+        /// 有一团正在集结或成型：本波不结算（尸团是这一波的一部分，不能打到一半被波次结算化墨散掉）。
+        /// 第 3 波的初见尸球还没登场（开场延时没到、或正在找地方）也压着：抢空投开箱快、守满 2.5 秒就达标，不能把初见跳过去；
+        /// 连找 <see cref="ZombieModeHordeTuning.OpenerHoldAttempts"/> 次都摆不下就放行。
+        /// </summary>
+        internal bool HoldsWave
+        {
+            get
+            {
+                if (active != null && (active.Phase == ZombieModeHordePhase.Gathering || active.Phase == ZombieModeHordePhase.Active)) return true;
+                return OpenerPending;
+            }
+        }
+
+        private bool OpenerPending
+        {
+            get { return openerWave && active == null && eventsLeft > 0 && attempts < ZombieModeHordeTuning.OpenerHoldAttempts && wave == Host.HordeWave; }
+        }
+
+        /// <summary>某只丧尸挨了一下：交给手上的尸团（没有尸团时 O(1) 返回）。</summary>
+        internal void NoteMemberHurt(CharacterMainControl victim, DamageInfo info)
+        {
+            if (active != null && active.Active) active.NoteMemberHurt(victim, info);
+        }
+
+        /// <summary>本波目标已达成、在等初见尸球：开场延时没到就提前（只往前挪，不推后），不让玩家干等十几秒。</summary>
+        internal void HurryOpener()
+        {
+            if (!OpenerPending || attempts > 0) return;
+            float soon = now + ZombieModeHordeTuning.OpenerHurrySeconds;
+            if (nextEventAt > soon) nextEventAt = soon;
+        }
 
         /// <summary>手上还有没收尾的东西（尸团、接管、摔倒、击退）：离开战斗阶段时要 EndWave。</summary>
         internal bool Busy
@@ -111,17 +147,34 @@ namespace BossRush
             if (active != null)
             {
                 active.Tick(dt, now);
-                if (active != null && active.Phase == ZombieModeHordePhase.Ended) active = null;
+                if (active == null) return; // 伤害回调结束本局，Reset 已清理尸团与组合技。
+                if (active.Phase == ZombieModeHordePhase.Ended) active = null;
             }
-            else if (pendingSummons.Count > 0)
+            else if (pendingSummons.Count > 0 && now >= nextSummonAt)
             {
                 ZombieModeBossInstance boss = pendingSummons[0];
                 pendingSummons.RemoveAt(0);
-                if (boss != null && boss.Character != null)
+                // Boss 已经死了就不召（多 Boss 波里排着队的召集，不让死人隔 20 秒再叫一团）；每波最多 3 团、两团至少隔 20 秒。
+                CharacterMainControl bc = boss != null ? boss.Character : null;
+                bool alive = bc != null && bc.Health != null && bc.Health.CurrentHealth > 0f;
+                if (alive && summonsThisWave < ZombieModeHordeTuning.BossSummonsPerWave)
                 {
-                    // 招牌形态摆不下（巨坦的尸山要大片平地）就换一种召，不白丢这次召集。
+                    // 招牌形态摆不下（巨坦的尸山要大片平地）就把另外三种挨个试一遍，不白丢这次召集。
                     ZombieModeHordeKind signature = ZombieModeHordeRules.SignatureOf(boss.Kind);
-                    if (!TryStart(signature, boss)) TryStart(ZombieModeHordeRules.FallbackKind(signature, UnityEngine.Random.Range(0, 3000)), boss);
+                    bool started = TryStart(signature, boss);
+                    int roll = UnityEngine.Random.Range(0, 3000);
+                    for (int step = 0; !started && step < 3; step++) started = TryStart(ZombieModeHordeRules.FallbackKind(signature, roll + step), boss);
+                    if (started)
+                    {
+                        summonsThisWave++;
+                        nextSummonAt = now + ZombieModeHordeTuning.BossSummonGapSeconds;
+                    }
+                    else
+                    {
+                        // 四种都摆不下（主角被挤进洼地、林子边）：放回队尾过一会儿再找，不白丢这次召集；Boss 死了或换波时自然作废。
+                        pendingSummons.Add(boss);
+                        nextSummonAt = now + ZombieModeHordeTuning.PlaceRetrySeconds;
+                    }
                 }
             }
             else if (eventsLeft > 0 && now >= nextEventAt)
@@ -140,9 +193,12 @@ namespace BossRush
             float corruption = Host.HordeCorruption;
             eventsLeft = ZombieModeHordeRules.EventsForWave(currentWave, corruption);
             attempts = 0;
+            openerWave = ZombieModeHordeRules.IsOpenerWave(currentWave);
             nextEventAt = now + UnityEngine.Random.Range(ZombieModeHordeTuning.EventDelayMinSeconds, ZombieModeHordeTuning.EventDelayMaxSeconds);
             pendingSummons.Clear();
             bossSummonBits.Clear();
+            summonsThisWave = 0;
+            nextSummonAt = 0f;
             Combos.OnWave(currentWave);
         }
 
@@ -152,20 +208,36 @@ namespace BossRush
             // 上一次的形态摆不下就换一种再找（第四团固定尸山，林子边上常摆不下，不能卡在它身上整局没有尸团）。
             ZombieModeHordeKind kind = attempts > 0
                 ? ZombieModeHordeRules.FallbackKind(failedKind, roll)
-                : ZombieModeHordeRules.KindForEvent(eventIndex, lastKind, roll);
-            if (TryStart(kind, null))
+                : openerWave ? ZombieModeHordeTuning.OpenerKind : ZombieModeHordeRules.KindForEvent(eventIndex, lastKind, roll);
+            bool started = TryStart(kind, null);
+            if (!started && attempts >= 3)
+            {
+                // 找了三次还不行：之后每次四种都试一遍，只要有一种摆得下就来，不在随机抽签上干等。
+                for (int step = 1; !started && step < 3; step++)
+                {
+                    kind = ZombieModeHordeRules.FallbackKind(failedKind, roll + step);
+                    started = TryStart(kind, null);
+                }
+                if (!started)
+                {
+                    kind = failedKind;
+                    started = TryStart(kind, null);
+                }
+            }
+            if (started)
             {
                 eventsLeft--;
-                eventIndex++;
+                // 第 3 波的初见不占登场顺序：第 7 波起照旧尸墙、尸蛇、尸球、尸山。
+                if (!openerWave) eventIndex++;
                 lastKind = kind;
                 attempts = 0;
                 return;
             }
-            // 找不到地方：隔 3 秒换一种再找，三次都不行本波跳过，不硬刷。
+            // 找不到地方：先隔 3 秒换一种再找，三次以后每 5 秒把四种都找一遍，直到这一波结束。
+            // 不整波放弃：主角被尸群挤进洼地、林子边时，挪出来尸团照样来。
             failedKind = kind;
             attempts++;
-            if (attempts >= 3) eventsLeft = 0;
-            else nextEventAt = now + 3f;
+            nextEventAt = now + (attempts < 3 ? 3f : ZombieModeHordeTuning.PlaceRetrySeconds);
         }
 
         /// <summary>Boss 血量掉到 60% / 30% 各召一次；手上有尸团就排队，散了再来。</summary>
@@ -284,6 +356,8 @@ namespace BossRush
         {
             if (m == null || m.RunId != runId || m.IsBoss || m.DeathSettled || m.RemovedFromRuntime) return false;
             if (m.EnemyKind != ZombieModeEnemyKind.Normal || m.SpecialKind != ZombieModeSpecialKind.None) return false;
+            // 当过举盾者、蛇头、大块头的身子已经放大过，再抽会叠着放大（复审 2026-12-10-012）。
+            if (m.HordeEnlarged) return false;
             CharacterMainControl c = m.Owner != null ? m.Owner : m.GetComponent<CharacterMainControl>();
             if (c == null || !c.gameObject.activeInHierarchy || c.Health == null || c.Health.CurrentHealth <= 0f) return false;
             int id = c.GetInstanceID();
@@ -334,9 +408,9 @@ namespace BossRush
                 if (Mathf.Abs(resolved.y - anchor.y) > 2.5f) continue;
                 if (Host.HordeInsideSafeZone(resolved)) continue;
                 float room = kind == ZombieModeHordeKind.Mountain ? ZombieModeHordeTuning.MountainFlatRadius
-                    : kind == ZombieModeHordeKind.Ball ? 3f : 2f;
-                // 树冠会把整团挡住（实测尸山成型在林子里只露出几只）：周围有树的地方不集结。
-                if (NearTree(resolved, room + 1.5f)) continue;
+                    : kind == ZombieModeHordeKind.Ball ? 4f : 2f;
+                // 树冠会把集结的那一小团挡住：核心一圈不能有树。巨型成型后的身子盖过树冠是允许的（零号区大片无树的空地太少）。
+                if (NearTree(resolved, ZombieModeHordeTuning.GatherTreeClearance)) continue;
                 if (water != 0 && Physics.CheckSphere(resolved + Vector3.up * 0.3f, room * 0.6f, water, QueryTriggerInteraction.Collide)) continue;
                 if (cam != null)
                 {
@@ -351,13 +425,16 @@ namespace BossRush
             return false;
         }
 
-        /// <summary>尸墙一字排开的半宽：腐化大时的人数 × 间距的一半，再留半米。</summary>
+        /// <summary>
+        /// 尸墙一字排开要查的半宽：腐化大时的人数 × 间距的一半的七成，再留半米。
+        /// 巨型以后整排约 21 米，全宽都查几乎找不到地方；两头偏出去的举盾者赶不上会被丢下（盾碎、不给奖）。
+        /// </summary>
         private static float WallHalfWidth
         {
             get
             {
                 int bearers = Mathf.RoundToInt(ZombieModeHordeTuning.WallBearers * ZombieModeHordeTuning.LargeScale);
-                return (bearers - 1) * ZombieModeHordeTuning.WallSpacing * 0.5f + 0.5f;
+                return (bearers - 1) * ZombieModeHordeTuning.WallSpacing * 0.5f * 0.7f + 0.5f;
             }
         }
 
@@ -377,8 +454,9 @@ namespace BossRush
                 if (Mathf.Abs(end.y - center.y) > 0.8f) return false;
                 if (!ClearLine(center, end) || !ClearLine(end, anchor)) return false;
                 // 推进线上每 2 米看一眼有没有树（树干不在挡路的图层里，只能查树表）。
+                // 主角跟前 3 米不查：墙停在主角前 2.4 米，几条线又都汇到主角脚下，主角身边一棵树就会把所有方向判死。
                 float length = Flat(anchor - end).magnitude;
-                for (float d = 0f; d < length; d += 2f)
+                for (float d = 0f; d < length - 3f; d += 2f)
                 {
                     if (NearTree(Vector3.Lerp(end, anchor, d / length), 1.2f)) return false;
                 }
@@ -644,7 +722,7 @@ namespace BossRush
         /// 打中主角一下：最大生命 fraction（护甲照常减）；knockMeters &gt; 0 时朝 from→主角 方向击飞；
         /// downSeconds &gt; 0 时按 slowPercent 减速（击倒 / 压倒）。tier 决定震屏与声音的档。
         /// </summary>
-        internal void HitPlayer(CharacterMainControl source, Vector3 from, float fraction, float knockMeters, float downSeconds, float slowPercent, BestiaryHitTier tier)
+        internal void HitPlayer(CharacterMainControl source, Vector3 from, float fraction, float knockMeters, float downSeconds, float slowPercent, BestiaryHitTier tier, float armorPiercing = 0f)
         {
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null || player.Health == null || player.Health.CurrentHealth <= 0f) return;
@@ -652,8 +730,8 @@ namespace BossRush
             Vector3 dir = Flat(at - from);
             if (dir.sqrMagnitude < 0.01f) dir = player.transform.forward;
             float damage = ZombieModeHordeRules.PlayerDamage(player.Health.MaxHealth, fraction);
+            if (!Host.HordeDamagePlayer(source, at, 1f, damage, armorPiercing)) return;
             ModBehaviour.DevLog("[ZombieMode] 尸团打中主角: " + fraction.ToString("P0") + " 击退 " + knockMeters + " 倒地 " + downSeconds + " " + tier + (active != null ? " 形态 " + active.Kind + "/" + active.Phase : ""));
-            Host.HordeDamagePlayer(source, at, 1f, damage);
             if (knockMeters > 0f) KnockPlayer(dir, knockMeters);
             if (downSeconds > 0f) Host.HordeSlowPlayer(slowPercent, downSeconds);
             try
@@ -693,7 +771,7 @@ namespace BossRush
 
         internal void OnFormed(ZombieModeHordeFormation formation)
         {
-            Host.HordeBanner(L10n.T(formation.NameKey));
+            ZombieModeInkBanner.Show(L10n.T(formation.NameKey), ZombieModeInkBannerTone.Horde);
         }
 
         internal void OnEnded(ZombieModeHordeFormation formation, ZombieModeHordePhase was, ZombieModeHordeEndReason reason, float time)
@@ -701,12 +779,12 @@ namespace BossRush
             if (reason == ZombieModeHordeEndReason.Interrupted)
             {
                 Host.HordeReward(false, formation.Center);
-                Host.HordeBanner(L10n.T("BossRush_ZombieMode_Horde_Scattered"));
+                ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Horde_Scattered"), ZombieModeInkBannerTone.Alert);
             }
             else if (reason == ZombieModeHordeEndReason.Defeated || reason == ZombieModeHordeEndReason.Crashed)
             {
                 Host.HordeReward(true, formation.Center);
-                Host.HordeBanner(L10n.T("BossRush_ZombieMode_Horde_Defeated"));
+                ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Horde_Defeated"), ZombieModeInkBannerTone.Alert);
             }
             if (eventsLeft > 0) nextEventAt = Mathf.Max(nextEventAt, time + ZombieModeHordeTuning.SecondEventGapSeconds);
             ModBehaviour.DevLog("[ZombieMode] 尸团结束: " + formation.Kind + " " + was + " → " + reason);
@@ -781,6 +859,7 @@ namespace BossRush
             eventsLeft = 0;
             eventIndex = 0;
             attempts = 0;
+            openerWave = false;
             lastKind = ZombieModeHordeKind.None;
             knockUntil = 0f;
         }
@@ -794,7 +873,12 @@ namespace BossRush
             ZombieModeHordeFormation f = active;
             if (f == null || f.Phase == ZombieModeHordePhase.Ended) return string.Empty;
             string name = L10n.T(f.NameKey);
-            if (f.Gathering) return string.Format(L10n.T("BossRush_ZombieMode_Horde_HudGathering"), name);
+            if (f.Gathering)
+            {
+                // 集结时给出打断进度：还差几只就能打散。
+                return string.Format(L10n.T("BossRush_ZombieMode_Horde_HudGathering"), name)
+                    + "  " + string.Format(L10n.T("BossRush_ZombieMode_Horde_HudInterrupt"), Mathf.Min(f.GatherDeaths, f.InterruptTarget), f.InterruptTarget);
+            }
             int cells = Mathf.Clamp(Mathf.CeilToInt(f.Health01 * 10f), 0, 10);
             return name + "  " + new string('■', cells) + new string('□', 10 - cells);
         }

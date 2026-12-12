@@ -782,6 +782,10 @@ namespace BossRush
                         tcs.TrySetResult(boss);
                     },
                     onFailed: () => tcs.TrySetResult(null),
+                    // 第一次没生成出来时，刷怪核心会从 BossRush 的 Boss 池随机换人重试；龙皇（护子悬空无敌）与龙裔遗族
+                    // 自带无敌演出，混进尸潮只会打不死、卡住 Boss 波（2026-12-11 玩家反馈「尸潮依旧有无敌 bug」），重试时跳过它们。
+                    skipDragonDescendant: true,
+                    skipDragonKing: true,
                     applyEquipment: false,
                     applyBossMultiplier: false,
                     skipBossRushLootTracking: true,

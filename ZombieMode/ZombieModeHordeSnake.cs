@@ -7,7 +7,12 @@
 // 运动（定稿 §4.3）：6 m/s 左右摆着走，先绕到主角侧后；离主角 8 米内开始缠：半径 4 秒内从 7 米收到 2 米（缓入缓出），
 //   勒紧后 3 秒里主角还在圈内就每秒掉最大生命 25%、减速 40%；松开后蛇头往外甩出 2 秒（方向挑走得通的），再来一轮。
 //   蛇头冲咬：前摇 0.6 秒，2.2 米内最大生命 40%，3.5 秒一次。
-// 各节的站位：蛇头每走 0.25 米记一个点，第 i 节站在沿这串点往回 (i+1)×0.95 米处。
+// 各节的站位：蛇头每走 0.25 米记一个点，第 i 节站在沿这串点往回 (i+1)×2 米处。
+// 巨型（owner 2026-12-08，占屏八成）：每一节外面裹一圈烘焙尸体（粗约 2.7 米，蛇头 3.6 米、蛇头的大块头 ×2.3），
+//   缠绕从 10 米收到 4.6 米，整条约 30 米。每节一个横卧的受击面（打中就转给那一节的真丧尸，照常结算）和一根 Default 层挡体
+//  （人钻不过去，打死那一节挡体随之没了，缺口才真是缺口）；蛇自己的成员互相忽略挡体。
+// 受击面与里面那只同吃一下只算一次（2026-12-09 复审 008）：子弹按颗当场去重，近战与横扫压到下一次 Tick 再定（ZombieModeHordeShellLedger）。
+// 勒紧判定：主角四周各节的方位角最大缺口不超过 75° 才算圈住（之前只量离圈心多远，圈还没合拢、蛇身拖在一边也会勒）。
 // 猎手召来的蛇：每勒紧一次，猎手从圈外扑进来（ZombieModeHordeRuntime.OnCoilClosed）。
 // ============================================================================
 
@@ -34,14 +39,41 @@ namespace BossRush
             internal float BiteAt;
             internal float NextBite;
             internal float NextSqueeze;
+            internal bool PounceSent;
             internal float Wiggle;
             /// <summary>这次退开的方向（进退开时挑一次，零向量 = 还没挑）。</summary>
             internal Vector3 RecoilDir;
         }
 
+        /// <summary>一节的巨型外观：锚点跟着真丧尸走，下面挂尸堆、受击面、挡体。</summary>
+        private sealed class SegmentBody
+        {
+            internal Transform Anchor;
+            internal ZombieModeHordeMass Mass;
+            internal ZombieModeHordeHitShell Hit;
+            internal Collider Blocker;
+            internal float Radius;
+            internal Vector3 Dir;
+        }
+
         private const float TrailStep = 0.25f;
         private readonly List<Chain> chains = new List<Chain>();
+        private readonly Dictionary<int, SegmentBody> bodies = new Dictionary<int, SegmentBody>();
+        private float[] angleScratch = new float[32];
+        private GameObject root;
         private int initialCount;
+
+        /// <summary>外壳挨的、还没定转不转的一下（近战、横扫）。</summary>
+        private struct HeldShellHit
+        {
+            internal ZombieModeHordeMember Member;
+            internal DamageInfo Info;
+        }
+
+        private readonly ZombieModeHordeShellLedger<HeldShellHit> shellHits = new ZombieModeHordeShellLedger<HeldShellHit>();
+        private System.Action<HeldShellHit> applyHeld;
+        /// <summary>正在把外壳的伤害转给里面那只：这一下经全局受击回调回来时不算「直接打中」。</summary>
+        private bool forwarding;
 
         internal ZombieModeHordeSnake(ZombieModeHordeRuntime runtime, Vector3 center, int planned, ZombieModeBossInstance boss)
             : base(runtime, ZombieModeHordeKind.Snake, center, planned, boss)
@@ -80,7 +112,7 @@ namespace BossRush
             }
             Chain chain = new Chain();
             chain.Head = Members[headIndex];
-            Runtime.Host.HordePromoteBrute(chain.Head.Character, chain.Head.Marker);
+            Runtime.Host.HordePromoteBrute(chain.Head.Character, chain.Head.Marker, ZombieModeHordeTuning.SnakeHeadScale);
             Vector3 headAt = chain.Head.Position;
             List<ZombieModeHordeMember> rest = new List<ZombieModeHordeMember>(Members);
             rest.RemoveAt(headIndex);
@@ -96,10 +128,188 @@ namespace BossRush
             chain.NextBite = now + 1.5f;
             chains.Add(chain);
             initialCount = Members.Count;
+
+            root = new GameObject("ZombieMode_HordeSnake");
+            Runtime.Track(root);
+            Dress(chain.Head, true, 0, -toPlayer);
+            for (int i = 0; i < chain.Segments.Count; i++) Dress(chain.Segments[i], false, i + 1, -toPlayer);
+            // 挡体只挡外人：蛇自己的每一节都忽略全部挡体。
+            foreach (SegmentBody b in bodies.Values)
+            {
+                if (b.Blocker == null) continue;
+                for (int i = 0; i < Members.Count; i++) ZombieModeHordeBlocker.Ignore(b.Blocker, Members[i].Character);
+            }
+            UpdateBodies(chain, 1f);
+        }
+
+        private static float SegmentRadius(bool head) { return head ? ZombieModeHordeTuning.SnakeHeadRadius : ZombieModeHordeTuning.SnakeBodyRadius; }
+
+        private static float SegmentLength(bool head) { return head ? 2.8f : ZombieModeHordeTuning.SnakeSpacing * 1.2f; }
+
+        /// <summary>蛇头一堆、每节一堆，按集结时的规模预备。</summary>
+        protected override int PlannedMasses { get { return Planned; } }
+
+        /// <summary>第 0 堆是蛇头，其余是各节。</summary>
+        protected override List<ZombieModeHordeBody> MassBodies(int index, System.Random rng)
+        {
+            bool head = index == 0;
+            List<ZombieModeHordeBody> list = new List<ZombieModeHordeBody>();
+            ZombieModeHordeShapes.Tube(list, head ? ZombieModeHordeTuning.SnakeHeadBodies : ZombieModeHordeTuning.SnakeBodiesPerSegment,
+                SegmentRadius(head), SegmentLength(head), head ? 1.7f : 1.35f, head ? 2.2f : 1.75f, rng);
+            return list;
+        }
+
+        /// <summary>给一节裹上尸堆（第 massIndex 堆）、受击面和挡体。</summary>
+        private void Dress(ZombieModeHordeMember m, bool head, int massIndex, Vector3 dir)
+        {
+            if (m == null || bodies.ContainsKey(m.InstanceId)) return;
+            SegmentBody b = new SegmentBody();
+            b.Radius = SegmentRadius(head);
+            float length = SegmentLength(head);
+            b.Dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
+            GameObject anchor = new GameObject(head ? "Head" : "Segment");
+            anchor.transform.SetParent(root.transform, false);
+            b.Anchor = anchor.transform;
+            b.Mass = TakeMass(massIndex, b.Anchor, "Mass");
+            ZombieModeHordeMember captured = m;
+            SegmentBody shell = b;
+            b.Hit = ZombieModeHordeHitShell.Capsule(b.Anchor, "Hit", b.Radius + 0.15f, length, Vector3.zero, 2,
+                (d, info) => Forward(captured, info, shell.Hit != null ? shell.Hit.Root : null));
+            b.Blocker = ZombieModeHordeBlocker.Capsule(b.Anchor, "Blocker", b.Radius * 0.72f, length * 0.9f, Vector3.zero, 2);
+            bodies[m.InstanceId] = b;
+        }
+
+        /// <summary>
+        /// 打在一节的尸堆上：转给里面那只真丧尸（经它自己的受击口，照常算护甲、击杀）。爆炸本来就范围打到它，不再转。
+        /// 外壳把里面那只整个包住，一下伤害常常两个都碰得到，去重规则见 <see cref="ZombieModeHordeShellLedger{T}"/>：
+        /// 子弹按颗当场定；近战一刀、Mod 武器的横扫先压着，这一刀扫完（下一次 Tick）再定。
+        /// </summary>
+        private void Forward(ZombieModeHordeMember m, DamageInfo info, GameObject shell)
+        {
+            if (info.isExplosion || m == null || !m.Alive) return;
+            CharacterMainControl c = m.Character;
+            if (c == null || c.mainDamageReceiver == null) return;
+            List<GameObject> bullet = BulletOnShell(shell, info.fromCharacter);
+            if (bullet != null)
+            {
+                if (ZombieModeHordeShellLedger<GameObject>.ForwardBulletHit(bullet, c.mainDamageReceiver.gameObject)) Apply(m, info);
+                return;
+            }
+            shellHits.Hold(m.InstanceId, info.fromCharacter, info.fromWeaponItemID, Time.frameCount, new HeldShellHit { Member = m, Info = info });
+        }
+
+        private void Apply(ZombieModeHordeMember m, DamageInfo info)
+        {
+            if (m == null || !m.Alive) return;
+            CharacterMainControl c = m.Character;
+            if (c == null || c.mainDamageReceiver == null) return;
+            DamageInfo forwarded = info;
+            forwarded.crit = 0;
+            forwarded.damagePoint = m.Position + Vector3.up;
+            forwarding = true;
+            try { c.mainDamageReceiver.Hurt(forwarded); }
+            finally { forwarding = false; }
+        }
+
+        private void ApplyHeld(HeldShellHit hit)
+        {
+            Apply(hit.Member, hit.Info);
+        }
+
+        /// <summary>直接打在某一节真丧尸身上的一下（丧尸模式的全局受击回调转来；外壳转过去的那下不算）。</summary>
+        internal override void NoteMemberHurt(CharacterMainControl victim, DamageInfo info)
+        {
+            if (forwarding || victim == null || bodies.Count == 0) return;
+            int id = victim.GetInstanceID();
+            if (!bodies.ContainsKey(id)) return;
+            shellHits.NoteDirect(id, info.fromCharacter, info.fromWeaponItemID, Time.frameCount);
+        }
+
+        /// <summary>
+        /// 正在打这层外壳的那颗子弹的已打中列表：官方子弹先把碰撞体记进 damagedObjects 再结算，
+        /// 所以最后一个是这层外壳、又是同一人打的就是它（子弹都挂在 LevelManager.BulletPool 下）。不是子弹打的返回 null。
+        /// </summary>
+        private static List<GameObject> BulletOnShell(GameObject shell, CharacterMainControl from)
+        {
+            if (shell == null) return null;
+            BulletPool pool = LevelManager.Instance != null ? LevelManager.Instance.BulletPool : null;
+            if (pool == null) return null;
+            Transform t = pool.transform;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                Transform child = t.GetChild(i);
+                if (child == null || !child.gameObject.activeSelf) continue;
+                Projectile bullet = child.GetComponent<Projectile>();
+                List<GameObject> hits = bullet != null ? bullet.damagedObjects : null;
+                if (hits == null || hits.Count == 0 || hits[hits.Count - 1] != shell) continue;
+                if (bullet.context.fromCharacter != from) continue;
+                return hits;
+            }
+            return null;
+        }
+
+        /// <summary>锚点跟着各节走：蛇头顺着路径前进的方向，其余各节朝前一节。</summary>
+        private void UpdateBodies(Chain chain, float follow)
+        {
+            ZombieModeHordeMember ahead = null;
+            for (int i = -1; i < chain.Segments.Count; i++)
+            {
+                ZombieModeHordeMember m = i < 0 ? chain.Head : chain.Segments[i];
+                SegmentBody b;
+                if (m == null || !bodies.TryGetValue(m.InstanceId, out b) || b.Anchor == null) { ahead = m; continue; }
+                Vector3 dir;
+                if (ahead != null) dir = Flat(ahead.Position - m.Position);
+                else dir = chain.Trail.Count > 2 ? Flat(chain.Trail[0] - chain.Trail[2]) : b.Dir;
+                if (dir.sqrMagnitude > 0.01f) b.Dir = Vector3.Slerp(b.Dir, dir.normalized, follow).normalized;
+                b.Anchor.position = m.Position + Vector3.up * (b.Radius * 0.85f);
+                if (b.Dir.sqrMagnitude > 0.01f) b.Anchor.rotation = Quaternion.LookRotation(b.Dir, Vector3.up);
+                ahead = m;
+            }
+        }
+
+        /// <summary>一节没了（被打死、散了）：外观拆掉，死的那一节炸一团尸块。</summary>
+        private void DropBody(ZombieModeHordeMember m, bool burst)
+        {
+            SegmentBody b;
+            if (m == null || !bodies.TryGetValue(m.InstanceId, out b)) return;
+            bodies.Remove(m.InstanceId);
+            Vector3 at = b.Anchor != null ? b.Anchor.position : m.Position;
+            if (burst)
+            {
+                ZombieModeHordeFx.Burst(at, b.Radius * 1.6f);
+                ZombieModeHordeFx.Debris("chunk_flesh", at, 10, b.Radius, 6f);
+            }
+            else
+            {
+                ZombieModeHordeFx.Scattered(at, b.Radius * 1.5f);
+            }
+            if (b.Mass != null) b.Mass.Destroy();
+            if (b.Hit != null) b.Hit.Dispose();
+            ZombieModeHordeBlocker.Destroy(b.Blocker);
+            if (b.Anchor != null) Object.Destroy(b.Anchor.gameObject);
+        }
+
+        private void DropAllBodies()
+        {
+            List<SegmentBody> all = new List<SegmentBody>(bodies.Values);
+            bodies.Clear();
+            for (int i = 0; i < all.Count; i++)
+            {
+                SegmentBody b = all[i];
+                if (b.Mass != null) b.Mass.Destroy();
+                if (b.Hit != null) b.Hit.Dispose();
+                ZombieModeHordeBlocker.Destroy(b.Blocker);
+                if (b.Anchor != null) Object.Destroy(b.Anchor.gameObject);
+            }
+            if (root != null) Object.Destroy(root);
+            root = null;
         }
 
         protected override void TickActive(float dt, float now)
         {
+            // 上一刀已经扫完：压着的外壳伤害这时定转不转。
+            if (applyHeld == null) applyHeld = ApplyHeld;
+            shellHits.Flush(applyHeld);
             if (now - FormedAt >= ZombieModeHordeTuning.SnakeLifetimeSeconds)
             {
                 End(ZombieModeHordeEndReason.TimedOut, now);
@@ -114,6 +324,7 @@ namespace BossRush
                     continue;
                 }
                 TickChain(chain, dt, now);
+                if (!Active) return; // 致死命中已清空所有链。
             }
             if (chains.Count == 0) End(ZombieModeHordeEndReason.Defeated, now);
         }
@@ -208,7 +419,8 @@ namespace BossRush
                     chain.NextBite = now + ZombieModeHordeTuning.BiteCooldownSeconds;
                     if (hasPlayer && FlatDistance(h, p) <= ZombieModeHordeTuning.BiteReach)
                     {
-                        Runtime.HitPlayer(head.Character, h, ZombieModeHordeTuning.BiteFraction, 1.5f, 0f, 0f, BestiaryHitTier.Heavy);
+                        Runtime.HitPlayer(head.Character, h, ZombieModeHordeTuning.BiteFraction, 2.5f, 0f, 0f, BestiaryHitTier.Heavy,
+                            ZombieModeHordeTuning.HeavyArmorPiercing);
                     }
                 }
             }
@@ -229,6 +441,7 @@ namespace BossRush
 
             RecordTrail(chain);
             FollowTrail(chain, dt);
+            UpdateBodies(chain, Mathf.Clamp01(dt * 8f));
         }
 
         private void MoveHead(Chain chain, Vector3 p, float dt, float now)
@@ -241,13 +454,13 @@ namespace BossRush
                 case Mode.Approach:
                 {
                     // 绕到主角侧后：主角朝向的后方偏一侧 4 米。
-                    Vector3 face = PlayerForward(p);
+                    Vector3 face = PlayerForward();
                     Vector3 side = Vector3.Cross(Vector3.up, face) * chain.Side;
-                    Vector3 flank = p - face * 4f + side * 4f;
+                    Vector3 flank = p - face * 7f + side * 7f;
                     Vector3 dir = Flat(flank - h);
                     if (dir.sqrMagnitude < 0.01f) dir = Flat(p - h);
                     dir = Quaternion.Euler(0f, Mathf.Sin(chain.Wiggle * 4f) * 28f, 0f) * dir.normalized;
-                    head.DriveTo(h + dir * 2f, speed, dt, dir);
+                    head.DriveTo(h + dir * 3f, speed, dt, dir);
                     if (FlatDistance(h, p) <= ZombieModeHordeTuning.CoilStartDistance)
                     {
                         chain.Mode = Mode.Coil;
@@ -275,12 +488,19 @@ namespace BossRush
                         chain.Mode = Mode.Hold;
                         chain.ModeAt = now;
                         chain.NextSqueeze = now;
+                        chain.PounceSent = false;
                         ZombieModeHordeFx.Shake(BestiaryHitTier.Medium, chain.CoilCenter, Vector3.down);
-                        Runtime.OnCoilClosed(this, chain.CoilCenter, radius);
                     }
                     if (chain.Mode == Mode.Hold)
                     {
-                        if (now >= chain.NextSqueeze && FlatDistance(p, chain.CoilCenter) <= radius + 0.9f)
+                        // 猎手扑击与勒紧用同一个「真圈住了」：合拢时主角已从缺口跑出去就不扑，这一圈里被圈住时再扑（每圈一次）。
+                        bool enclosed = (!chain.PounceSent || now >= chain.NextSqueeze) && Enclosed(chain, p, radius);
+                        if (enclosed && !chain.PounceSent)
+                        {
+                            chain.PounceSent = true;
+                            Runtime.OnCoilClosed(this, chain.CoilCenter, radius);
+                        }
+                        if (enclosed && now >= chain.NextSqueeze)
                         {
                             chain.NextSqueeze = now + 0.5f;
                             Runtime.HitPlayer(head.Character, chain.CoilCenter, ZombieModeHordeTuning.SqueezeFractionPerSecond * 0.5f,
@@ -312,6 +532,24 @@ namespace BossRush
             }
         }
 
+        /// <summary>主角真被这条蛇圈住了：离主角不远的各节（含蛇头）绕他一周，最大缺口不超过 75°。</summary>
+        private bool Enclosed(Chain chain, Vector3 p, float radius)
+        {
+            int count = chain.Segments.Count + 1;
+            if (angleScratch.Length < count) angleScratch = new float[count * 2];
+            float near = radius + ZombieModeHordeTuning.SnakeBodyRadius + 1.5f;
+            int n = 0;
+            for (int i = -1; i < chain.Segments.Count; i++)
+            {
+                ZombieModeHordeMember m = i < 0 ? chain.Head : chain.Segments[i];
+                if (m == null || !m.Alive) continue;
+                Vector3 d = Flat(m.Position - p);
+                if (d.magnitude > near) continue;
+                angleScratch[n++] = Mathf.Atan2(d.z, d.x) * Mathf.Rad2Deg;
+            }
+            return ZombieModeHordeRules.Encloses(angleScratch, n, ZombieModeHordeTuning.SqueezeMaxGapDegrees);
+        }
+
         private static readonly float[] RecoilYaws = { 50f, -50f, 100f, -100f, 0f, 150f, -150f };
 
         /// <summary>从「背离主角偏 50°」起依次试，取第一个 6 米内踩得到、中间不隔墙和矮墙的方向；都不行就按原方向。</summary>
@@ -324,14 +562,14 @@ namespace BossRush
             {
                 Vector3 dir = Quaternion.Euler(0f, RecoilYaws[i] * side, 0f) * away;
                 Vector3 end;
-                if (!SpawnPositionHelper.TryResolveReachableFrom(h + dir * 6f, h, 1.5f, 0f, out end)) continue;
-                if (FlatDistance(end, h) < 4f || !ZombieModeHordeRuntime.ClearLine(h, end)) continue;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(h + dir * 9f, h, 1.5f, 0f, out end)) continue;
+                if (FlatDistance(end, h) < 6f || !ZombieModeHordeRuntime.ClearLine(h, end)) continue;
                 return dir;
             }
             return Quaternion.Euler(0f, 50f * side, 0f) * away;
         }
 
-        private static Vector3 PlayerForward(Vector3 p)
+        private static Vector3 PlayerForward()
         {
             CharacterMainControl player = CharacterMainControl.Main;
             Vector3 f = player != null ? Flat(player.transform.forward) : Vector3.forward;
@@ -391,24 +629,30 @@ namespace BossRush
 
         private void ReleaseMember(ZombieModeHordeMember m, float stun)
         {
+            DropBody(m, false);
             Members.Remove(m);
             Runtime.Release(m, stun);
         }
 
         private void ForgetMember(ZombieModeHordeMember m)
         {
+            DropBody(m, true);
             Members.Remove(m);
             Runtime.Forget(m);
         }
 
         protected override void OnEnd(ZombieModeHordeEndReason reason, float now)
         {
+            shellHits.Clear();
             chains.Clear();
+            DropAllBodies();
         }
 
         protected override void OnAbort()
         {
+            shellHits.Clear();
             chains.Clear();
+            DropAllBodies();
         }
     }
 }

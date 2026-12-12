@@ -62,7 +62,8 @@ def main():
     for signature in ('public static void RegisterRuntimeConfiguredItem(', 'public static void RegisterMeleeRuntimeConfiguredItem(',
                       'public static void RegisterGunRuntimeConfiguredItem(', 'public static bool NeedsGunRuntimeConfig(',
                       'public static bool IsRuntimeConfiguredType(', 'public static bool EnsureCustomItemConfigured(',
-                      'public static bool RestoreRuntimeState(', 'public static bool NeedsMeleeRuntimeConfig('):
+                      'public static bool RestoreRuntimeState(', 'internal static void RefreshDerivedRuntimeState(',
+                      'public static bool NeedsMeleeRuntimeConfig('):
         generated += member(restore, signature) + '\n'
     generated += '} partial class SummonStaffAction {\n'
     for signature in ('protected override bool OnAbilityStart(', 'protected override void OnAbilityUpdate(',

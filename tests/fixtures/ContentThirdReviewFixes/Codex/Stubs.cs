@@ -15,7 +15,7 @@ class DeathEvent { public void RemoveListener(UnityEngine.Events.UnityAction<Dam
 class Health { public bool IsDead,IsMainCharacterHealth,IsCompanion;public DeathEvent OnDeadEvent=new DeathEvent();public CharacterMainControl Character;public CharacterMainControl TryGetCharacter(){return Character;}public int GetInstanceID(){return GetHashCode();} }
 struct DamageInfo { public CharacterMainControl fromCharacter;public float finalDamage; }
 namespace BossRush {
- class DragonKingAbilityController { public void OnBossDeath() {} }
+ class DragonKingAbilityController { public DamageInfo? DescendantKillingBlow; public void OnBossDeath() {DescendantKillingBlow=null;} }
  class DragonDescendantAbilityController { }
  enum ZombieModeBossKind { Titan,Hunter,Splitter,Shielder,Corruptor }
  class ZombieModeEnemyRuntimeMarker {public bool IsBoss;public ZombieModeBossKind BossKind;}
@@ -43,7 +43,10 @@ namespace BossRush {
   readonly Dictionary<CharacterMainControl,UnityEngine.Events.UnityAction<DamageInfo>> dragonKingDeathEventHandlers=new Dictionary<CharacterMainControl,UnityEngine.Events.UnityAction<DamageInfo>>();
   static void DevLog(string message){}static void ShowMessage(string message){}static void UnregisterDragonKingSetBonus(CharacterMainControl boss){}static void ReleaseDragonKingInstance(){}
   static bool CheckBossKillAchievementsOnce(CharacterMainControl boss,string key){return true;}
-  internal void DieForTest(CharacterMainControl boss,DamageInfo hit){OnDragonKingDeath(boss,hit);}
+  internal void DieForTest(CharacterMainControl boss,DamageInfo hit){
+   dragonKingInstances[boss]=boss.Component as DragonKingAbilityController;
+   OnDragonKingDeath(boss,hit);
+  }
  }
  partial class DragonDescendantRuntimeModule {
   static CharacterRandomPreset cachedFallbackPreset;static bool fallbackPresetSearched;
@@ -107,7 +110,7 @@ namespace BossRush {
  static class BestiaryRuntimeModule {internal static int Forwarded;internal static void OnGlobalDead(Health target,DamageInfo info){Forwarded++;}}
  // 三位 Boss 的死亡回调把击倒报给 NPC 委托（替身只计数）。
  enum NpcQuestBoss { None, DragonDescendant, DragonLord, PhantomWitch }
- static class NpcQuestRuntimeModule {internal static int Reported;internal static void OnBossDead(Health target,DamageInfo info,NpcQuestBoss boss){Reported++;}}
+ static class NpcQuestRuntimeModule {internal static int Reported;internal static CharacterMainControl Source;internal static void OnBossDead(Health target,DamageInfo info,NpcQuestBoss boss){Reported++;Source=info.fromCharacter;}}
  static class BossRushAchievementManager {internal static HashSet<string> Unlocked=new HashSet<string>();internal static void Initialize(){}internal static bool TryUnlock(string id){return Unlocked.Add(id);}}
  static class CodexPortraitCache { internal static CharacterRandomPreset FindPreset(string nameKey) { var presets = ObjectCache.GetCharacterPresets(); if (presets == null || string.IsNullOrEmpty(nameKey)) return null; foreach (var p in presets) if (p != null && p.nameKey == nameKey) return p; return null; } }
 }

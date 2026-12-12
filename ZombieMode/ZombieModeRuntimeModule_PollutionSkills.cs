@@ -223,7 +223,7 @@ namespace BossRush
                         new Color(0.46f, 0.74f, 0.38f, 0.50f));
                     break;
                 case ZombieModeSpecialKind.Summoner:
-                    character.PopText(L10n.T("BossRush_ZombieMode_Special_Summoner"));
+                    ZombieModeHordeFx.Shout(character);
                     for (int i = 0; i < ZombieModeTuning.SummonerSpawnCount; i++)
                     {
                         Vector3 offset = Quaternion.Euler(0f, 360f * i / ZombieModeTuning.SummonerSpawnCount, 0f) * Vector3.forward * 1.5f;
@@ -254,7 +254,7 @@ namespace BossRush
         {
             if (marker.EliteAffixes.Contains(ZombieModeEliteAffix.Commander))
             {
-                character.PopText(L10n.T("BossRush_ZombieMode_Affix_Commander"));
+                ZombieModeHordeFx.Shout(character);
             }
 
             if (marker.EliteAffixes.Contains(ZombieModeEliteAffix.ToxicAura) ||
@@ -280,7 +280,7 @@ namespace BossRush
 
             if (marker.EliteAffixes.Contains(ZombieModeEliteAffix.Shielded))
             {
-                character.PopText(L10n.T("BossRush_ZombieMode_Affix_Shielded"));
+                ZombieModeHordeFx.Shout(character);
                 if (character.Health != null && character.Health.CurrentHealth > 0f)
                 {
                     float shieldAmount = Mathf.Max(1f, character.Health.MaxHealth * ZombieModeTuning.ShieldedAffixShieldPercent);
@@ -296,7 +296,7 @@ namespace BossRush
 
             if (marker.EliteAffixes.Contains(ZombieModeEliteAffix.Adaptive))
             {
-                character.PopText(L10n.T("BossRush_ZombieMode_Affix_Adaptive"));
+                ZombieModeHordeFx.Shout(character);
             }
         }
 
@@ -462,7 +462,7 @@ namespace BossRush
                 return;
             }
 
-            source.PopText(L10n.T("BossRush_ZombieMode_Special_Sprinter"));
+            ZombieModeHordeFx.Shout(source);
             GameObject telegraph = CreateZombieModeFlatZoneVisual(
                 "ZombieMode_SprinterDashTelegraph",
                 source.transform.position + Vector3.up * 0.035f,
@@ -498,7 +498,7 @@ namespace BossRush
 
             if (source != null && !string.IsNullOrEmpty(label))
             {
-                source.PopText(label);
+                ZombieModeHordeFx.Shout(source);
             }
 
             // 共享 disk mesh 替代 CreatePrimitive(Cylinder)（审查 §3.3）。
@@ -532,7 +532,7 @@ namespace BossRush
 
             if (source != null && !string.IsNullOrEmpty(label))
             {
-                source.PopText(label);
+                ZombieModeHordeFx.Shout(source);
             }
 
             GameObject telegraph = CreateZombieModeFlatZoneVisual(
@@ -560,7 +560,8 @@ namespace BossRush
             string cloudName,
             Color cloudColor,
             bool followSourceDuringTelegraph = false,
-            bool followSourceAfterSpawn = false)
+            bool followSourceAfterSpawn = false,
+            bool shelteredBySafeZone = false)
         {
             if (!IsZombieModeRunValid(runId) || ZombieModePhaseGuards.ShouldPauseModePressure(runState.CombatPhase))
             {
@@ -569,7 +570,7 @@ namespace BossRush
 
             if (source != null && !string.IsNullOrEmpty(label))
             {
-                source.PopText(label);
+                ZombieModeHordeFx.Shout(source);
             }
 
             GameObject telegraph = CreateZombieModeFlatZoneVisual(
@@ -593,6 +594,7 @@ namespace BossRush
                 cloudColor,
                 followSourceDuringTelegraph,
                 followSourceAfterSpawn);
+            runtime.SetShelteredBySafeZone(shelteredBySafeZone);
             RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Projectile, telegraph, runtime, null);
         }
 
@@ -606,7 +608,8 @@ namespace BossRush
             float tickInterval,
             string cloudName,
             Color cloudColor,
-            bool followSourcePosition)
+            bool followSourcePosition,
+            bool shelteredBySafeZone = false)
         {
             if (!IsZombieModeRunValid(runId) || ZombieModePhaseGuards.ShouldPauseModePressure(runState.CombatPhase))
             {
@@ -634,6 +637,8 @@ namespace BossRush
             // 此入口只用于毒疫 / 毒性光环。官方 Health.Hurt 仅从 DamageInfo.buff 施加状态，
             // 普通区域伤害或 element_Poison 都不会自动补上中毒 Buff。
             runtime.SetDamageBuff(GameplayDataSettings.Buffs != null ? GameplayDataSettings.Buffs.Poison : null);
+            // 尸团吐的云：每跳按主角当时的位置判庇护（进圈就不挨，出圈照挨）。
+            if (shelteredBySafeZone) runtime.SetPlayerShelter(HordePlayerSheltered);
             RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Projectile, cloud, runtime, null);
         }
 
@@ -656,7 +661,7 @@ namespace BossRush
 
             if (source != null && !string.IsNullOrEmpty(label))
             {
-                source.PopText(label);
+                ZombieModeHordeFx.Shout(source);
             }
 
             Vector3 origin = source != null ? source.transform.position + Vector3.up * 0.35f : targetPosition + Vector3.up * 0.35f;
@@ -884,7 +889,7 @@ namespace BossRush
             DealZombieModeAreaDamageToPlayer(runId, null, origin, radius, damage);
         }
 
-        internal void DealZombieModeAreaDamageToPlayer(int runId, CharacterMainControl source, Vector3 origin, float radius, float damage, Buff buff = null)
+        internal void DealZombieModeAreaDamageToPlayer(int runId, CharacterMainControl source, Vector3 origin, float radius, float damage, Buff buff = null, float armorPiercing = 0f)
         {
             if (!IsZombieModeRunValid(runId) || IsZombieModeRuntimePaused())
             {
@@ -912,6 +917,7 @@ namespace BossRush
             damageInfo.damagePoint = player.transform.position;
             damageInfo.damageNormal = delta.sqrMagnitude > 0.0001f ? delta.normalized : Vector3.up;
             damageInfo.isFromBuffOrEffect = source == null;
+            damageInfo.armorPiercing = Mathf.Max(0f, armorPiercing);
 
             DamageReceiver receiver = player.mainDamageReceiver;
             receiver.Hurt(damageInfo);

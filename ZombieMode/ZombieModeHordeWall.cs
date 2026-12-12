@@ -8,6 +8,9 @@
 // 运动：墙心以 2.2 m/s 朝主角平推，正面始终朝主角、每秒最多转 35°；举盾者追不上站位（卡墙角）时墙心停下等。
 // 盾击：主角贴到盾前 1.4 米内，最大生命 30% + 击退 4 米（全墙共用 1.6 秒冷却）。
 // 盾卫 Boss 召来的墙：盾卫被接管在墙后 2.5 米处跟着走，墙不破就吃不到正面伤害（子弹被盾挡下）。
+// 巨型（owner 2026-12-08，占屏八成）：举盾者 ×1.8、间距 2.1 米、木板 ×2.9，每个盾后一垛 4.6 米高的烘焙尸浪（ZombieModeHordeMass），
+//   整面墙 8 人约 17 米、腐化大时 10 人约 21 米宽。每块盾带一块 Default 层挡体（人从盾缝钻不过去，子弹照样打盾），墙自己的人忽略它。
+//   破一块盾，那一垛尸浪在尘浪里塌掉。
 // ============================================================================
 
 using System.Collections.Generic;
@@ -27,11 +30,15 @@ namespace BossRush
             internal bool Broken;
             /// <summary>从什么时候开始离站位太远（-1 表示跟得上）。</summary>
             internal float StuckSince = -1f;
+            internal Transform Anchor;
+            internal ZombieModeHordeMass Heap;
+            internal Collider Blocker;
         }
 
         private readonly List<Shield> shields = new List<Shield>();
         private readonly List<ZombieModeHordeMember> followers = new List<ZombieModeHordeMember>();
         private ZombieModeHordeMember guard;
+        private GameObject root;
         private Vector3 forward = Vector3.forward;
         private float shieldTotal;
         private float nextBash;
@@ -55,6 +62,20 @@ namespace BossRush
 
         protected override float FormedRadius { get { return 4f; } }
 
+        /// <summary>每个举盾者身后一垛：按集结时的规模预备（成型时到得少就拆掉多的）。</summary>
+        protected override int PlannedMasses
+        {
+            get { return Mathf.Min(Planned, ZombieModeHordeRules.MemberCount(ZombieModeHordeKind.Wall, Runtime.Host.HordeCorruption)); }
+        }
+
+        protected override List<ZombieModeHordeBody> MassBodies(int index, System.Random rng)
+        {
+            List<ZombieModeHordeBody> bodies = new List<ZombieModeHordeBody>();
+            ZombieModeHordeShapes.Heap(bodies, ZombieModeHordeTuning.WallHeapBodies, ZombieModeHordeTuning.WallSpacing * 1.3f,
+                ZombieModeHordeTuning.WallHeapDepth, ZombieModeHordeTuning.WallHeapHeight, rng);
+            return bodies;
+        }
+
         protected override void OnFormed(float now)
         {
             CharacterMainControl player;
@@ -65,6 +86,8 @@ namespace BossRush
             forward.Normalize();
 
             // 离主角最近的一排举盾，其余跟在后面。
+            root = new GameObject("ZombieMode_HordeWall");
+            Runtime.Track(root);
             Members.Sort((a, b) => Vector3.Dot(b.Position - Center, forward).CompareTo(Vector3.Dot(a.Position - Center, forward)));
             int wanted = Mathf.Min(Members.Count, ZombieModeHordeRules.MemberCount(ZombieModeHordeKind.Wall, Runtime.Host.HordeCorruption));
             bearerSlots = Mathf.Max(1, wanted);
@@ -79,6 +102,28 @@ namespace BossRush
             {
                 guard = Runtime.Claim(Boss.Character, Boss.Marker);
             }
+            // 盾缝的挡体只挡外人：墙上的人（举盾的、后排、护盾统御）全部忽略。
+            for (int i = 0; i < shields.Count; i++)
+            {
+                Collider blocker = shields[i].Blocker;
+                if (blocker == null) continue;
+                for (int k = 0; k < Members.Count; k++) ZombieModeHordeBlocker.Ignore(blocker, Members[k].Character);
+                if (guard != null) ZombieModeHordeBlocker.Ignore(blocker, guard.Character);
+            }
+            FollowHeaps();
+        }
+
+        /// <summary>每垛尸浪跟着它的举盾者走，朝向跟整面墙。</summary>
+        private void FollowHeaps()
+        {
+            Quaternion facing = Quaternion.LookRotation(forward, Vector3.up);
+            for (int i = 0; i < shields.Count; i++)
+            {
+                Shield s = shields[i];
+                if (s.Broken || s.Anchor == null || !s.Bearer.Alive) continue;
+                s.Anchor.position = s.Bearer.Position;
+                s.Anchor.rotation = facing;
+            }
         }
 
         private void RaiseShield(ZombieModeHordeMember bearer, int index)
@@ -91,16 +136,17 @@ namespace BossRush
             shieldTotal += shield.Max;
             try
             {
+                Runtime.Host.HordeScaleModel(bearer.Character, bearer.Marker, ZombieModeHordeTuning.WallBearerScale);
                 shield.Root = new GameObject("ZombieMode_HordeShield");
                 shield.Root.transform.SetParent(bearer.Character.transform, false);
-                shield.Root.transform.localPosition = new Vector3(0f, 0f, 0.62f);
+                shield.Root.transform.localPosition = new Vector3(0f, 0f, 1.05f);
                 shield.Root.transform.localRotation = Quaternion.identity;
                 try
                 {
                     GameObject plank = ZombieModeBossGear.Copy("ward_plank", shield.Root.transform);
-                    plank.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+                    plank.transform.localPosition = new Vector3(0f, 0.3f, 0f);
                     plank.transform.localRotation = Quaternion.Euler(-6f, 0f, 0f);
-                    plank.transform.localScale = Vector3.one * 1.45f;
+                    plank.transform.localScale = Vector3.one * 2.9f;
                     ZombieModeBossGear.Bind(plank, bearer.Character);
                 }
                 catch (System.Exception e)
@@ -109,8 +155,13 @@ namespace BossRush
                     ModBehaviour.DevLog("[ZombieMode] 尸墙木板模型失败: " + e.Message);
                 }
                 Shield captured = shield;
-                shield.Shell = ZombieModeHordeHitShell.Box(shield.Root.transform, "Hit", new Vector3(1.1f, 1.7f, 0.3f), new Vector3(0f, 0.85f, 0.05f),
+                shield.Shell = ZombieModeHordeHitShell.Box(shield.Root.transform, "Hit", new Vector3(2.2f, 3.4f, 0.5f), new Vector3(0f, 1.7f, 0.1f),
                     (damage, info) => HurtShield(captured, damage, info));
+                shield.Blocker = ZombieModeHordeBlocker.Box(shield.Root.transform, "Blocker", new Vector3(2f, 3f, 0.5f), new Vector3(0f, 1.5f, -0.2f));
+                GameObject anchor = new GameObject("Heap");
+                anchor.transform.SetParent(root.transform, false);
+                shield.Anchor = anchor.transform;
+                shield.Heap = TakeMass(index, shield.Anchor, "Mass");
                 if (shield.Shell != null)
                 {
                     // 别让盾挡住举盾者自己和身后的队友。
@@ -144,7 +195,9 @@ namespace BossRush
             shield.Shell = null;
             if (shield.Root != null) Object.Destroy(shield.Root);
             shield.Root = null;
-            ZombieModeHordeFx.ShieldBroken(at + Vector3.up * 0.8f);
+            shield.Blocker = null;
+            DropHeap(shield);
+            ZombieModeHordeFx.ShieldBroken(at + Vector3.up * 1.6f);
             if (!byPlayer) return;
             // 举盾者变普通丧尸，缺口两侧最近的两只后排一拥而出。
             if (shield.Bearer.Alive)
@@ -153,6 +206,21 @@ namespace BossRush
                 Runtime.Release(shield.Bearer, 0f);
             }
             ReleaseFollowersNear(at, 2);
+        }
+
+        /// <summary>那一垛尸浪塌掉：尘浪 + 尸块，网格拆掉。</summary>
+        private static void DropHeap(Shield shield)
+        {
+            if (shield.Anchor != null)
+            {
+                Vector3 at = shield.Anchor.position - shield.Anchor.forward * (ZombieModeHordeTuning.WallHeapDepth * 0.5f);
+                ZombieModeHordeFx.Collapse(at, ZombieModeHordeTuning.WallSpacing * 1.2f);
+                ZombieModeHordeFx.Debris("chunk_flesh", at + Vector3.up * 1.5f, 8, ZombieModeHordeTuning.WallSpacing, 5f);
+            }
+            if (shield.Heap != null) shield.Heap.Destroy();
+            shield.Heap = null;
+            if (shield.Anchor != null) Object.Destroy(shield.Anchor.gameObject);
+            shield.Anchor = null;
         }
 
         private void ReleaseFollowersNear(Vector3 at, int count)
@@ -291,7 +359,7 @@ namespace BossRush
                 ZombieModeHordeMember m = followers[k];
                 int row = k / 6;
                 int col = k % 6;
-                Vector3 slot = Center - forward * (1.4f + row * 1.0f) + right * ((col - 2.5f) * 1.1f);
+                Vector3 slot = Center - forward * (ZombieModeHordeTuning.WallHeapDepth + 1f + row * 1.2f) + right * ((col - 2.5f) * 1.6f);
                 float speed = Mathf.Clamp(FlatDistance(m.Position, slot) * 3f, ZombieModeHordeTuning.WallSpeed, m.RunSpeed);
                 m.DriveTo(slot, speed, dt, forward);
             }
@@ -299,7 +367,7 @@ namespace BossRush
             {
                 if (guard.Alive)
                 {
-                    Vector3 slot = Center - forward * 2.6f;
+                    Vector3 slot = Center - forward * (ZombieModeHordeTuning.WallHeapDepth + 1.5f);
                     guard.DriveTo(slot, Mathf.Clamp(FlatDistance(guard.Position, slot) * 3f, ZombieModeHordeTuning.WallSpeed, guard.RunSpeed), dt, forward);
                 }
                 else
@@ -309,6 +377,7 @@ namespace BossRush
                 }
             }
 
+            FollowHeaps();
             if (hasPlayer && now >= nextBash) TryBash(p, now);
         }
 
@@ -319,10 +388,10 @@ namespace BossRush
         }
 
         /// <summary>墙心离主角多近就不再往前推。</summary>
-        private const float WallStopDistance = 1.2f;
+        private const float WallStopDistance = 2.4f;
 
         /// <summary>墙心离主角不超过 停点 + 这么远就算贴脸：举盾者被挤住不算掉队、墙不算推不动。</summary>
-        private const float WallEngageSlack = 1.8f;
+        private const float WallEngageSlack = 2.4f;
 
         /// <summary>推不动多久就散开。</summary>
         private const float WallStallSeconds = 2.5f;
@@ -360,6 +429,8 @@ namespace BossRush
                 Runtime.Release(guard, 0f);
                 guard = null;
             }
+            if (root != null) Object.Destroy(root);
+            root = null;
         }
 
         protected override void OnAbort()
@@ -370,8 +441,12 @@ namespace BossRush
                 s.Broken = true;
                 if (s.Shell != null) s.Shell.Dispose();
                 if (s.Root != null) Object.Destroy(s.Root);
+                if (s.Heap != null) s.Heap.Destroy();
+                s.Heap = null;
             }
             shields.Clear();
+            if (root != null) Object.Destroy(root);
+            root = null;
             followers.Clear();
             if (guard != null)
             {

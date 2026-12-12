@@ -3,11 +3,14 @@
 // ============================================================================
 // 假体路线（定稿 §8）：上层高过子弹平面，真身做不到。成型时到场的丧尸悄悄收走，每只留一具外形复制品堆成三层（14:10:5，
 //   ZombieModeHordeRules.SplitMountain）加顶上一只大的山主；受击只有底座一圈（竖胶囊受击面），上层纯表现。
+// 巨型（owner 2026-12-08，占屏八成）：底径 18 米、三段圆台各高 3.3 米，每段一堆烘焙尸体（ZombieModeHordeMass）撑体量，
+//   复制品贴在各段表面蹬腿；山主 ×2.6 坐在顶上。成型时往背离主角的方向挪 5 米。山体里有一根 Default 层的挡体，人走不进去。
+//   塌一层：底段尸堆在尘浪里散掉，上面两段整块落下来。
 // 坍塌（§4.2）：当前底层吃满「这一层只数 × 每只的血 × 0.7」就塌：冲击环 + 重档震屏，掉下来的三分之一甩出去变真丧尸冲出，
 //   其余化开；上一层落下来成新底层。塌到只剩顶层时山主落地 → 雪崩。巨坦砸地落在山脚也会让它当场塌一层。
 // 山主：每 3 秒从顶上往主角扔一只（落点先出墨痕，落地 2.5 米内最大生命 25% + 击倒 0.6 秒，扔下来的爬起来接着追），
 //   每 8 秒朝主角脚下吐一团毒云（瘟疫者那团）。
-// 雪崩：山主落地，或存在满 45 秒：扇形墨痕预警 1.2 秒（60°、12 米），剩下的全部朝主角扇形滑冲，扇内最大生命 50% + 击倒；
+// 雪崩：山主落地，或存在满 45 秒：扇形墨痕预警 1.2 秒（60°、20 米），剩下的全部朝主角扇形滑冲，扇内最大生命 50% + 击倒；
 //   滑出去的都变真丧尸。山主落地引发的雪崩算击溃（给奖），拖满 45 秒的不给。
 // ============================================================================
 
@@ -18,10 +21,13 @@ namespace BossRush
 {
     internal sealed class ZombieModeHordeMountain : ZombieModeHordeFormation
     {
-        private static readonly float[] RingRadius = { 2.2f, 1.45f, 0.8f };
-        private static readonly float[] RingHeight = { 0.05f, 0.85f, 1.6f };
+        /// <summary>四道圈（三段圆台的上下沿）占底半径的比例。</summary>
+        private static readonly float[] RimFraction = { 1f, 0.7f, 0.42f, 0.14f };
 
         private GameObject root;
+        private readonly ZombieModeHordeMass[] masses = new ZombieModeHordeMass[3];
+        private Collider blocker;
+        private float slideStarted;
         private readonly List<ZombieModeHordeCorpse>[] layers =
         {
             new List<ZombieModeHordeCorpse>(), new List<ZombieModeHordeCorpse>(), new List<ZombieModeHordeCorpse>()
@@ -61,10 +67,36 @@ namespace BossRush
             }
         }
 
-        protected override float FormedRadius { get { return ZombieModeHordeTuning.MountainFlatRadius * 0.7f; } }
+        protected override float FormedRadius { get { return ZombieModeHordeTuning.MountainBaseRadius * 0.8f; } }
+
+        private static float Rim(int i)
+        {
+            return ZombieModeHordeTuning.MountainBaseRadius * RimFraction[Mathf.Clamp(i, 0, RimFraction.Length - 1)];
+        }
+
+        private static float RimHeight(int i)
+        {
+            return ZombieModeHordeTuning.MountainLayerHeight * i;
+        }
+
+        /// <summary>塌了几层，上面的就整体往下落几层。</summary>
+        private float Drop { get { return RimHeight(baseLayer); } }
+
+        protected override int PlannedMasses { get { return masses.Length; } }
+
+        /// <summary>第 l 层的尸堆：圆台侧面，三层按 1.2 : 1 : 0.6 分。</summary>
+        protected override List<ZombieModeHordeBody> MassBodies(int l, System.Random rng)
+        {
+            float share = l == 0 ? 1.2f : l == 1 ? 1f : 0.6f;
+            List<ZombieModeHordeBody> bodies = new List<ZombieModeHordeBody>();
+            ZombieModeHordeShapes.Frustum(bodies, Mathf.RoundToInt(ZombieModeHordeTuning.MountainMassPerLayer * share),
+                Rim(l) * 0.95f, RimHeight(l) + 0.4f, Rim(l + 1) * 0.95f, RimHeight(l + 1) + 0.4f, 1.5f, 2.05f, rng);
+            return bodies;
+        }
 
         protected override void OnFormed(float now)
         {
+            BackOff(ZombieModeHordeTuning.MountainFormBackoff);
             root = new GameObject("ZombieMode_HordeMountain");
             root.transform.position = Center;
             Runtime.Track(root);
@@ -93,12 +125,13 @@ namespace BossRush
                     if (i == lordIndex)
                     {
                         corpse.Elite = true;
-                        corpse.Root.localScale = Vector3.one * 1.3f;
+                        corpse.Root.localScale = Vector3.one * ZombieModeHordeTuning.MountainLordScale;
                         lord = corpse;
                     }
                     else
                     {
                         int layer = cursor < bottom ? 0 : cursor < bottom + middle ? 1 : 2;
+                        corpse.Root.localScale = Vector3.one * ZombieModeHordeTuning.GiantCorpseScale;
                         layers[layer].Add(corpse);
                         cursor++;
                     }
@@ -108,12 +141,28 @@ namespace BossRush
             }
             Members.Clear();
             for (int l = 0; l < layers.Length; l++) initial += layers[l].Count;
+            for (int l = 0; l < masses.Length; l++) masses[l] = TakeMass(l, root.transform, "Layer" + l);
             for (int l = 0; l < layers.Length; l++) LayOut(l, true);
             PlaceLord(true, 0f);
             layerHealth = LayerHealth(0);
-            hit = ZombieModeHordeHitShell.Capsule(root.transform, "Hit", RingRadius[0] + 0.45f, 2.2f, new Vector3(0f, 1.1f, 0f), (d, info) => layerDamage += d);
+            hit = ZombieModeHordeHitShell.Capsule(root.transform, "Hit", Rim(0) + 0.45f, ZombieModeHordeTuning.MountainLayerHeight + 1f,
+                new Vector3(0f, (ZombieModeHordeTuning.MountainLayerHeight + 1f) * 0.5f, 0f), (d, info) => layerDamage += d);
+            ResizeBlocker();
             nextThrow = now + 1.5f;
             nextSpit = now + 4f;
+        }
+
+        /// <summary>挡体跟着当前底层的半径收（比受击面小一圈，子弹先打到受击面）。</summary>
+        private void ResizeBlocker()
+        {
+            float height = RimHeight(layers.Length - baseLayer);
+            float radius = Mathf.Max(1f, Rim(baseLayer) - 1.2f);
+            if (blocker == null) blocker = ZombieModeHordeBlocker.Capsule(root.transform, "Blocker", radius, height, new Vector3(0f, height * 0.5f, 0f), 1);
+            CapsuleCollider capsule = blocker as CapsuleCollider;
+            if (capsule == null) return;
+            capsule.radius = radius;
+            capsule.height = Mathf.Max(height, radius * 2f);
+            capsule.center = new Vector3(0f, height * 0.5f, 0f);
         }
 
         private float LayerHealth(int layer)
@@ -122,19 +171,20 @@ namespace BossRush
             return Mathf.Max(30f, count * average * ZombieModeHordeTuning.MountainLayerHealthFraction);
         }
 
-        /// <summary>第 layer 层按它现在离地第几层摆成一圈：身子靠向山心、乱蹬。</summary>
+        /// <summary>第 layer 层的复制品贴在这一段圆台的表面（塌过几层就整体往下落几层）：身子靠向山心、乱蹬。</summary>
         private void LayOut(int layer, bool snap)
         {
             List<ZombieModeHordeCorpse> list = layers[layer];
-            int v = Mathf.Clamp(layer - baseLayer, 0, RingRadius.Length - 1);
-            float r = RingRadius[v];
-            float y = RingHeight[v];
+            int v = Mathf.Clamp(layer - baseLayer, 0, RimFraction.Length - 2);
             for (int i = 0; i < list.Count; i++)
             {
                 ZombieModeHordeCorpse c = list[i];
                 float a = (i + 0.5f * layer) / Mathf.Max(1, list.Count) * Mathf.PI * 2f;
                 Vector3 outward = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                float jitter = Mathf.Sin(c.Phase * 3f) * 0.18f;
+                float t = 0.2f + 0.6f * Mathf.Repeat(i * 0.618f, 1f);
+                float r = Mathf.Lerp(Rim(layer), Rim(layer + 1), t);
+                float y = Mathf.Lerp(RimHeight(layer), RimHeight(layer + 1), t) - Drop;
+                float jitter = Mathf.Sin(c.Phase * 3f) * 0.35f;
                 c.Slot = outward * (r + jitter) + Vector3.up * (y + Mathf.Abs(jitter) * 0.5f);
                 if (snap)
                 {
@@ -148,10 +198,7 @@ namespace BossRush
 
         private Vector3 LordSlot()
         {
-            int top = layers.Length - 1;
-            while (top > baseLayer && layers[top].Count == 0) top--;
-            int v = Mathf.Clamp(top - baseLayer, 0, RingHeight.Length - 1);
-            return Vector3.up * (RingHeight[v] + 0.85f);
+            return Vector3.up * (RimHeight(layers.Length) - Drop + 0.2f);
         }
 
         private void PlaceLord(bool snap, float dt)
@@ -170,13 +217,14 @@ namespace BossRush
         internal void QueueQuake(Vector3 origin, float radius, float at)
         {
             if (avalanche) return;
-            if (FlatDistance(origin, Center) > radius + RingRadius[0] + 1f) return;
+            if (FlatDistance(origin, Center) > radius + Rim(baseLayer) + 1f) return;
             quakeAt = at;
         }
 
         protected override void TickActive(float dt, float now)
         {
             TickFlying(now);
+            if (!Active) return;
             if (avalanche)
             {
                 TickAvalanche(now);
@@ -199,8 +247,13 @@ namespace BossRush
                 if (avalanche) return;
             }
 
-            // 上层落下来的那一下：慢慢挪到新位置。
-            float step = 4f * dt;
+            // 上层落下来的那一下：尸堆和复制品一起挪到新高度。
+            float step = 5f * dt;
+            for (int l = baseLayer; l < masses.Length; l++)
+            {
+                Transform m = masses[l] != null ? masses[l].Transform : null;
+                if (m != null) m.localPosition = Vector3.MoveTowards(m.localPosition, Vector3.down * Drop, step);
+            }
             for (int l = baseLayer; l < layers.Length; l++)
             {
                 List<ZombieModeHordeCorpse> list = layers[l];
@@ -218,7 +271,7 @@ namespace BossRush
             if (now >= nextThrow)
             {
                 nextThrow = now + ZombieModeHordeTuning.MountainThrowEverySeconds;
-                ThrowOne(player, p, now);
+                ThrowOne(player, p);
             }
             if (now >= nextSpit)
             {
@@ -230,7 +283,7 @@ namespace BossRush
 
         private Vector3 LordWorld()
         {
-            return lord != null && lord.Root != null ? lord.Root.position + Vector3.up * 0.6f : Center + Vector3.up * 2.5f;
+            return lord != null && lord.Root != null ? lord.Root.position + Vector3.up * 1.6f : Center + Vector3.up * RimHeight(layers.Length);
         }
 
         // ---------------- 坍塌 ----------------
@@ -240,13 +293,18 @@ namespace BossRush
             if (baseLayer >= layers.Length) return;
             List<ZombieModeHordeCorpse> falling = layers[baseLayer];
             int spill = ZombieModeHordeRules.CollapseSpill(falling.Count);
+            float rim = Rim(baseLayer);
             for (int i = 0; i < falling.Count; i++)
             {
-                if (i < spill) Launch(falling[i], RandomAround(2.5f, 5f), 0.9f, 0.55f, 0f, false);
+                if (i < spill) Launch(falling[i], RandomAround(rim + 0.5f, rim + 3.5f), 1.6f, 0.7f, 0f, false);
                 else falling[i].Destroy();
             }
             falling.Clear();
-            ZombieModeHordeFx.Collapse(Center, RingRadius[0] + 1.5f);
+            if (masses[baseLayer] != null) masses[baseLayer].Destroy();
+            masses[baseLayer] = null;
+            ZombieModeHordeFx.Collapse(Center, rim + 1.5f);
+            ZombieModeHordeFx.Debris("chunk_flesh", Center + Vector3.up * 1.5f, 22, rim, 7f);
+            ZombieModeHordeFx.Shake(BestiaryHitTier.Heavy, Center, Vector3.down);
             baseLayer++;
             layerDamage = 0f;
             for (int l = baseLayer; l < layers.Length; l++) LayOut(l, false);
@@ -260,8 +318,9 @@ namespace BossRush
             if (hit != null && hit.Root != null)
             {
                 CapsuleCollider capsule = hit.Root.GetComponent<CapsuleCollider>();
-                if (capsule != null) capsule.radius = RingRadius[0] + 0.25f;
+                if (capsule != null) capsule.radius = Rim(baseLayer) + 0.45f;
             }
+            ResizeBlocker();
         }
 
         private Vector3 RandomAround(float inner, float outer)
@@ -272,7 +331,7 @@ namespace BossRush
 
         // ---------------- 山主扔丧尸 ----------------
 
-        private void ThrowOne(CharacterMainControl player, Vector3 p, float now)
+        private void ThrowOne(CharacterMainControl player, Vector3 p)
         {
             // 从最上面一层拿；只剩底层时不扔（底层是山的身子）。
             ZombieModeHordeCorpse c = null;
@@ -288,8 +347,7 @@ namespace BossRush
             lead.y = 0f;
             Vector3 target = p + lead * ZombieModeHordeTuning.CannonballFlightSeconds;
             if (FlatDistance(target, p) > 4f) target = p + (target - p).normalized * 4f;
-            ZombieModeHordeFx.LandingMark(target, ZombieModeHordeTuning.CannonballRadius, ZombieModeHordeTuning.CannonballFlightSeconds + 0.2f);
-            Launch(c, target, 3f, ZombieModeHordeTuning.CannonballFlightSeconds, 0f, true);
+            Launch(c, target, 2.5f, ZombieModeHordeTuning.CannonballFlightSeconds + 0.2f, 0f, true);
             ZombieModeHordeFx.Hit(BestiaryHitTier.Light, LordWorld());
         }
 
@@ -302,6 +360,8 @@ namespace BossRush
             Vector3 anchor = player != null ? player.transform.position : Center;
             Vector3 resolved;
             Vector3 landing = SpawnPositionHelper.TryResolveReachableFrom(target, anchor, 2.5f, 0f, out resolved) ? resolved : target;
+            // 预警与伤害共用寻路修正后的落点，避免标记与实际命中区域错开。
+            if (hurts) ZombieModeHordeFx.LandingMark(landing, ZombieModeHordeTuning.CannonballRadius, seconds);
             c.Root.SetParent(null, true);
             c.Flight = new ZombieModeHordeArc(from, landing, apex, Runtime.Now + delay, seconds);
             c.Flail(true);
@@ -336,6 +396,7 @@ namespace BossRush
                     if (player != null && FlatDistance(player.transform.position, at) <= ZombieModeHordeTuning.CannonballRadius)
                     {
                         Runtime.HitPlayer(null, at, ZombieModeHordeTuning.CannonballFraction, 0f, 0.6f, 90f, BestiaryHitTier.Medium);
+                        if (!Active) return; // 主角阵亡会同步清空飞行列表。
                     }
                 }
                 Runtime.SpawnEjected(at, hurts ? 0.6f : 0.4f, false);
@@ -359,10 +420,12 @@ namespace BossRush
             ZombieModeHordeFx.Shake(BestiaryHitTier.Medium, Center, fanDir);
             if (hit != null) hit.Dispose();
             hit = null;
+            ZombieModeHordeBlocker.Destroy(blocker);
+            blocker = null;
             if (lord != null)
             {
                 lord.Flail(true);
-                if (reason == ZombieModeHordeEndReason.Defeated) ZombieModeHordeFx.Impact(Center, 2.5f);
+                if (reason == ZombieModeHordeEndReason.Defeated) ZombieModeHordeFx.Impact(Center, 4f);
             }
         }
 
@@ -378,11 +441,30 @@ namespace BossRush
                 Slide(now);
                 return;
             }
-            if (flying.Count == 0) End(avalancheReason, now);
+            // 尸堆顺着扇形泻下去：往前滑、压扁，0.8 秒后没进尘浪里。
+            float k = Mathf.Clamp01((now - slideStarted) / 0.8f);
+            bool any = false;
+            Vector3 local = root != null ? root.transform.InverseTransformDirection(fanDir) : fanDir;
+            for (int l = 0; l < masses.Length; l++)
+            {
+                ZombieModeHordeMass m = masses[l];
+                if (m == null) continue;
+                if (k >= 1f || m.Transform == null)
+                {
+                    m.Destroy();
+                    masses[l] = null;
+                    continue;
+                }
+                any = true;
+                m.Transform.localPosition = Vector3.down * Mathf.Lerp(Drop, RimHeight(l), k) + local * (ZombieModeHordeTuning.AvalancheReach * 0.45f * k);
+                m.Transform.localScale = new Vector3(1f + 0.3f * k, Mathf.Max(0.05f, 1f - k), 1f + 0.3f * k);
+            }
+            if (flying.Count == 0 && !any) End(avalancheReason, now);
         }
 
         private void Slide(float now)
         {
+            slideStarted = now;
             float half = ZombieModeHordeTuning.AvalancheAngleDegrees * 0.5f;
             int n = 0;
             for (int l = baseLayer; l < layers.Length; l++)
@@ -391,25 +473,27 @@ namespace BossRush
                 for (int i = 0; i < list.Count; i++)
                 {
                     Vector3 dir = Quaternion.Euler(0f, Random.Range(-half, half), 0f) * fanDir;
-                    Vector3 target = Center + dir * Random.Range(4f, ZombieModeHordeTuning.AvalancheReach);
+                    Vector3 target = Center + dir * Random.Range(Rim(baseLayer) * 0.6f, ZombieModeHordeTuning.AvalancheReach);
                     Launch(list[i], target, 0.35f, Random.Range(0.55f, 0.85f), (n++) * 0.02f, false);
                 }
                 list.Clear();
             }
             if (lord != null)
             {
-                Launch(lord, Center + fanDir * 3f, 0.4f, 0.6f, 0f, false);
+                Launch(lord, Center + fanDir * Rim(baseLayer), 1.2f, 0.7f, 0f, false);
                 lord = null;
             }
-            ZombieModeHordeFx.Collapse(Center, RingRadius[0] + 2f);
-            ZombieModeHordeFx.DustWall(Center + fanDir * 4f, ZombieModeHordeTuning.AvalancheReach * 0.6f);
+            ZombieModeHordeFx.Collapse(Center, Rim(baseLayer) + 2f);
+            ZombieModeHordeFx.DustWall(Center + fanDir * (ZombieModeHordeTuning.AvalancheReach * 0.4f), ZombieModeHordeTuning.AvalancheReach * 0.6f);
+            ZombieModeHordeFx.Shake(BestiaryHitTier.Heavy, Center, fanDir);
             CharacterMainControl player = CharacterMainControl.Main;
             if (player != null)
             {
                 Vector3 d = Flat(player.transform.position - Center);
                 if (ZombieModeHordeRules.InFan(d.x, d.z, fanDir.x, fanDir.z, ZombieModeHordeTuning.AvalancheAngleDegrees, ZombieModeHordeTuning.AvalancheReach))
                 {
-                    Runtime.HitPlayer(null, Center, ZombieModeHordeTuning.AvalancheFraction, 3f, 1f, 90f, BestiaryHitTier.Heavy);
+                    Runtime.HitPlayer(null, Center, ZombieModeHordeTuning.AvalancheFraction, 3f, 1f, 90f, BestiaryHitTier.Heavy,
+                        ZombieModeHordeTuning.HeavyArmorPiercing);
                 }
             }
         }
@@ -430,6 +514,13 @@ namespace BossRush
         {
             if (hit != null) hit.Dispose();
             hit = null;
+            ZombieModeHordeBlocker.Destroy(blocker);
+            blocker = null;
+            for (int l = 0; l < masses.Length; l++)
+            {
+                if (masses[l] != null) masses[l].Destroy();
+                masses[l] = null;
+            }
             if (fan != null) fan.Retire();
             fan = null;
             for (int i = 0; i < flying.Count; i++) flying[i].Destroy();

@@ -596,6 +596,7 @@ partial class Program
     {
         if (args.Length == 0) HomecomingStoreRecovery();
         if (RunCampaignDiskRegression(args)) return;
+        BirthdayGrantTransactions();
         QuestDeliveryTransactions();
         BestiaryLedgerTransactions();
         CampaignResetTransactions(); CampaignExplicitCodecRegression(); CampaignReadinessLifecycle(); CampaignRestartLifecycle(); CampaignGuideLifecycle(); GuideCash(); CampaignCash(); DailyCash(); OfficialStickySaving(); Condense(); Hatch(); PetNestAchievements(); Meals(); ExpeditionEggIdentity(); ShowcaseSnapshot();

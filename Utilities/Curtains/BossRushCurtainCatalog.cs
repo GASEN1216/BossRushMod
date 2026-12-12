@@ -23,6 +23,10 @@ namespace BossRush
         public bool ZombiePending;
         public bool BossRushActive;
         public bool BossRushPending;
+        /// <summary>模式在切图前已经清掉时（丧尸阵亡、交给官方撤离），离场一方事先留下的主题；只对回基地有效。</summary>
+        public BossRushCurtainTheme HeldLeavingTheme;
+        /// <summary>留下的离场是倒下：官方以空幕布回基地，FailCurtain 看不出来。</summary>
+        public bool HeldLeavingFallen;
     }
 
     /// <summary>
@@ -48,6 +52,14 @@ namespace BossRush
             BossRushCurtainVariant leaving = input.FailCurtain ? BossRushCurtainVariant.Fallen : BossRushCurtainVariant.Back;
             theme = ThemeOfRaid(input.ActiveRaidSceneId);
             if (theme != BossRushCurtainTheme.None) { variant = leaving; return true; }
+
+            // 模式已先清掉的离场：按事先留下的主题回基地。
+            if (input.TargetIsBase && input.HeldLeavingTheme != BossRushCurtainTheme.None)
+            {
+                theme = input.HeldLeavingTheme;
+                variant = input.HeldLeavingFallen ? BossRushCurtainVariant.Fallen : leaving;
+                return true;
+            }
 
             // 模式局：丧尸先判，因为它也算 BossRush 系。
             if (!input.InBase && input.ZombieActive) return Mode(BossRushCurtainTheme.Zombie, input, out theme, out variant);

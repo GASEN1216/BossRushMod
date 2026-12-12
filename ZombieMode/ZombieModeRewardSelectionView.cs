@@ -163,15 +163,16 @@ namespace BossRush
             infoTmp.fontSizeMax = 15f;
             yPos += infoH + 6f;
 
-            // ── 下波战术情报横带（深墨衬底+暖纸高亮）──
+            // ── 下波战术情报横带（焦宣衬底 + 青铜墨边 + 浓墨字，纸面上不再压一条黑带）──
             float previewH = 34f;
             string nextPreview = owner != null ? owner.GetZombieModeNextWavePreviewText(runId) : string.Empty;
             TextMeshProUGUI previewBar = ZombieModeUIHelper.CreateHighlightBar("NextWavePreview", panel.transform,
                 nextPreview, 14.5f,
                 new Vector2(0f, 1f), new Vector2(1f, 1f),
                 new Vector2(0f, -(yPos + previewH * 0.5f)), new Vector2(-56f, previewH),
-                TextAlignmentOptions.Center, BossRushInkColors.Paper,
-                new Color(0.08f, 0.065f, 0.055f, 0.88f));
+                TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink,
+                BossRushInkParchmentColors.ScorchedPaper);
+            BossRushInkSkin.AddInkFrame(previewBar.transform.parent.GetComponent<Image>(), BossRushInkParchmentColors.Bronze, 1.5f);
             previewBar.fontStyle = FontStyles.Bold;
             previewBar.enableAutoSizing = true;
             previewBar.fontSizeMin = 11.5f;
@@ -420,9 +421,11 @@ namespace BossRush
             int syTriggerTier;
             ZombieModeRuntimeModule.GetUiRewardSynergyPreview(runId, rewardType, out syLineage, out syCurrent, out syTriggerTier);
 
+            // 类别色本是给深底配的浅色，落在宣纸上压三成墨；羁绊成型用朱砂。
+            Color inkedAccent = Color.Lerp(accentColor, BossRushUIColors.TextPrimary, 0.35f);
             Color strokeTint = syTriggerTier > 0
-                ? BossRushInkColors.Gold
-                : (bossNode ? (legendary ? BossRushUIColors.RarityLegendary : BossRushUIColors.RarityEpic) : accentColor);
+                ? BossRushUIColors.Accent
+                : (bossNode ? (legendary ? BossRushUIColors.RarityLegendary : BossRushUIColors.RarityEpic) : inkedAccent);
 
             GameObject card = ZombieModeUIHelper.CreateRect("Reward_" + rewardType, panel.transform,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
@@ -462,10 +465,11 @@ namespace BossRush
                 Image chipImage = chip.AddComponent<Image>();
                 chipImage.sprite = BossRushInkSkin.GetSurfaceSprite();
                 chipImage.type = Image.Type.Sliced;
-                chipImage.color = new Color(0.11f, 0.085f, 0.07f, 0.90f);
+                chipImage.color = new Color(strokeTint.r, strokeTint.g, strokeTint.b, 0.14f);
                 chipImage.raycastTarget = false;
                 TextMeshProUGUI chipText = ZombieModeUIHelper.CreateText("ChipText", chip.transform, category, 12.5f,
-                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center, BossRushInkColors.Gold);
+                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center,
+                    Color.Lerp(strokeTint, BossRushUIColors.TextPrimary, 0.3f));
                 chipText.fontStyle = FontStyles.Bold;
                 chipText.enableAutoSizing = false;
                 chipText.enableWordWrapping = false;
@@ -498,10 +502,10 @@ namespace BossRush
                 synergyImage.sprite = BossRushInkSkin.GetSurfaceSprite();
                 synergyImage.type = Image.Type.Sliced;
                 synergyImage.color = activatesSynergyTier
-                    ? BossRushInkColors.CinnabarFill
-                    : new Color(0.12f, 0.095f, 0.08f, 0.90f);
+                    ? BossRushUIColors.AccentFill
+                    : BossRushInkParchmentColors.ScorchedPaper;
                 synergyImage.raycastTarget = false;
-                Color badgeTextColor = activatesSynergyTier ? BossRushInkColors.Gold : BossRushInkColors.Paper;
+                Color badgeTextColor = activatesSynergyTier ? BossRushUIColors.TextOnAccent : BossRushInkParchmentColors.Ink;
                 TextMeshProUGUI synergyChipText = ZombieModeUIHelper.CreateText("SynergyChipText", synergyChip.transform,
                     activatesSynergyTier
                         ? string.Format(L10n.T("BossRush_ZombieMode_Reward_SynergyResonate"), synergyBadge, syTriggerTier)
@@ -569,11 +573,11 @@ namespace BossRush
                 Image pillBg = costPill.AddComponent<Image>();
                 pillBg.sprite = BossRushInkSkin.GetSurfaceSprite();
                 pillBg.type = Image.Type.Sliced;
-                pillBg.color = new Color(0.24f, 0.05f, 0.05f, 0.90f);
+                pillBg.color = new Color(BossRushUIColors.Accent.r, BossRushUIColors.Accent.g, BossRushUIColors.Accent.b, 0.12f);
                 pillBg.raycastTarget = false;
                 TextMeshProUGUI costText = ZombieModeUIHelper.CreateText("Cost", costPill.transform, cost, 13f,
                     Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-12f, 0f),
-                    TextAlignmentOptions.MidlineLeft, BossRushInkColors.CinnabarText);
+                    TextAlignmentOptions.MidlineLeft, BossRushUIColors.DangerText);
                 costText.enableAutoSizing = true;
                 costText.fontSizeMin = 10.5f;
                 costText.fontSizeMax = 13f;
@@ -596,15 +600,13 @@ namespace BossRush
                 GameObject banObj = ZombieModeUIHelper.CreateRect("BanBtn", card.transform,
                     new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-12f, 8f), new Vector2(64f, 22f), new Vector2(1f, 0f));
                 Image banBg = banObj.AddComponent<Image>();
-                banBg.color = new Color(BossRushInkColors.CinnabarFill.r, BossRushInkColors.CinnabarFill.g, BossRushInkColors.CinnabarFill.b, 0.72f);
-                BossRushUI.ApplyPanelSkin(banBg, 6, BossRushUISkinPart.Button);
                 Button banBtn = banObj.AddComponent<Button>();
                 banBtn.targetGraphic = banBg;
-                ZombieModeUIHelper.SetButtonBaseColor(banBtn, banBg.color);
                 TextMeshProUGUI banText = ZombieModeUIHelper.CreateText("BanLabel", banObj.transform,
                     L10n.T("BossRush_ZombieMode_Reward_BanBtn"), 11.5f,
-                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center, BossRushInkColors.Paper);
+                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center, BossRushUIColors.DangerText);
                 banText.margin = Vector4.zero;
+                BossRushInkSkin.StyleInkButton(banBtn, BossRushInkButtonRole.Danger);
                 ZombieModeRewardType capturedType = rewardType;
                 banBtn.onClick.AddListener(delegate
                 {
@@ -633,7 +635,7 @@ namespace BossRush
             BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxSealStamp);
             if (cardRect != null && panel != null)
             {
-                BossRushInkSkin.SpawnRing(panel.transform, cardRect.anchoredPosition, 110f, BossRushInkColors.Gold, 0.48f, 1.75f, 0.36f);
+                BossRushInkSkin.SpawnRing(panel.transform, cardRect.anchoredPosition, 110f, BossRushUIColors.Accent, 0.48f, 1.75f, 0.36f);
             }
             owner.SelectZombieModeReward(runId, rewardType);
             if (!closing)

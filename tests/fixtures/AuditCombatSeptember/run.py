@@ -64,7 +64,7 @@ def main():
             "private IEnumerator SpawnDescendantForProtection(", "private async void SpawnDescendantAsync(",
             "private void ReleaseChild(", "private Vector3 GetRandomSpawnPoint(", "private IEnumerator ChildProtectionBoltLoop(",
             "private void RecoverExpeditionDescendant(", "private void OnDescendantDeath(", "private void TriggerLinkedDeath(",
-            "private void CompletePendingLinkedDeath(", "private void LateUpdate("]),
+            "private void CompletePendingLinkedDeath(", "private void LateUpdate(", "private void TickChildProtectionWatchdog("]),
             "RESTORE_INACTIVE": member("Utilities/SpawnedEnemyActivationHelper.cs", "internal static bool TryRestoreInactiveEnemy("),
             "RECOVER_HIDDEN": member("ModeF/ModeFRespawn.cs", "private void RecoverHiddenModeFBoss(")},
         "Pool": {"POOL_METHODS": methods(pool, ["internal static void RequestFireExplosionEffectWarmup(", "private static async UniTaskVoid WarmFireExplosionEffectPoolAsync(", "internal static void ClearFireExplosionEffectPool("]).replace("async UniTaskVoid", "async Task")},

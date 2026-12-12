@@ -26,7 +26,7 @@ internal static class Program
     {
         const int material = 500223;
         var at = new UnityEngine.Vector3(3, 0, 4);
-        Reset(); var full = Full();
+        Reset(); BestiaryLostItems.Noted = 0; var full = Full();
         var noLoot = Duckov.Utilities.GameplayDataSettings.Tags.DestroyOnLootBox;
         ItemAssetsCollection.TemplateNoLoot = true;
         full.Content[0].Tags.Add(noLoot);
@@ -35,6 +35,7 @@ internal static class Program
             && full.Content[9].StackCount == 3 && !ItemAssetsCollection.Last.Dropped, "Bestiary split, expansion, or route was wrong");
         Check(full.Content[0].Tags.Contains(noLoot) && !full.Content[8].Tags.Contains(noLoot) && !full.Content[9].Tags.Contains(noLoot),
             "corpse-box filter must keep new Bestiary loot without changing the owner's built-in items");
+        Check(BestiaryLostItems.Noted == 0, "stacks delivered into the corpse box must not be offered to scavengers");
 
         Reset(); var shrunk = Full();
         shrunk.SetCapacity(4);
@@ -53,6 +54,7 @@ internal static class Program
         Check(BestiaryDrops.DropStack(material, 3, at, rejected) == 1 && rejected.Content.Count == 8
             && ItemAssetsCollection.Creates == 1 && ItemAssetsCollection.Last.Dropped && ItemAssetsCollection.Last.StackCount == 3,
             "growth failure must land the original stack once");
+        Check(BestiaryLostItems.Noted == 1, "a stack landed on the ground must be noted once for scavengers");
 
         Reset(); rejected = Full(); rejected.Reject = true;
         Check(BestiaryDrops.DropStack(material, 3, at, rejected) == 1 && rejected.Content.Count == 8

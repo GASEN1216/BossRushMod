@@ -59,6 +59,9 @@ namespace BossRush
         /// <summary>每个存档每年一份礼包。旧版的「BossRush_BirthdayCakeGiven_2024」只送过一次蛋糕，不再读写。</summary>
         internal static string GiftKey(int year) { return "BossRush_BirthdayGift_" + year; }
 
+        /// <summary>今年的礼包已经送出几件（按礼包顺序）。中途报错时下次从这里接着送，送过的不再重发（SCHEMA+，旧档缺键为 0）。</summary>
+        internal static string GiftProgressKey(int year) { return "BossRush_BirthdayGiftSent_" + year; }
+
         /// <summary>伙伴叼蛋糕：每个存档每年一次。</summary>
         internal static string PetCakeKey(int year) { return "BossRush_BirthdayPetCake_" + year; }
 

@@ -232,8 +232,8 @@ namespace BossRush
             "A short stake bristling with conductive feathers.\nPlant it: for 30 s, lightning within 8 m strikes the stake.",
             // 54 PumicePowder
             "浮石粉", "Pumice Powder",
-            "磨细的浮石粉，撒上身轻飘飘的。\n10 秒内下落变慢，不受坠落伤害。",
-            "Finely ground pumice that makes you feel light.\nFor 10 s you fall slowly and take no fall damage.",
+            "磨细的浮石粉，撒上身轻飘飘的。\n这一趟背得动的多两成；撒上后 10 秒内下落变慢。",
+            "Finely ground pumice that makes you feel light.\nCarry 20% more for the rest of this raid; for 10 s you also fall slowly.",
             // 55 Lure
             "诱饵", "Lure",
             "裹着稀罕料香气的饵包，闻着就叫兽群躁动。\n这一趟碰上稀客的机会翻倍。",
@@ -900,16 +900,16 @@ namespace BossRush
             "Earned by downing plenty of Scout Drones. Still stamped with a serial number.\nDingdang and Yu Zhi both love receiving it. They'd fight over it.",
             // 221 RawMeat
             "生肉", "Raw Meat",
-            "小动物身上的一块生肉。\n工作台烤熟更顶饿；直接吃回得少。",
-            "A cut of raw meat from a small animal.\nRoast it at the workbench; raw, it barely fills you.",
+            "小动物身上的一块生肉。\n工作台烤熟更顶饿；直接吃回得少。遗种巢的崽最爱吃生的。",
+            "A cut of raw meat from a small animal.\nRoast it at the workbench; raw, it barely fills you. Nest cubs love it raw.",
             // 222 RoastedMeat
             "烤肉", "Roasted Meat",
             "烤得焦香的一块肉，油还在滋滋响。\n吃下能扎实顶饿（恢复 35 饱食）。",
             "A piece of meat roasted crisp, still sizzling.\nHearty and filling (+35 hunger).",
             // 223 GoldenFluff
             "金毛团", "Golden Fluff",
-            "通体发金的小动物身上掉的一撮金屑，毛、羽、壳都有。\n做不成装备，但商贩肯出高价收。",
-            "A pinch of gold flecks from a gilded critter: fur, feather or shell.\nToo soft for crafting, though traders pay well for it.",
+            "通体发金的小动物身上掉的一撮金屑，毛、羽、壳都有。\n做不成装备，但商贩肯出高价收。叮当和羽织都爱收。",
+            "A pinch of gold flecks from a gilded critter: fur, feather or shell.\nToo soft for crafting, though traders pay well for it. Dingdang and Yu Zhi both love receiving it.",
             // 224 CrowncapWorm
             "冠菌蚓", "Crowncap Worm",
             "头顶长着小菌冠的蚯蚓，还在扭。\n挂在鱼竿上，在农场镇的水边下竿。",

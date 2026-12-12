@@ -232,7 +232,8 @@ class Program
             Restart(); Settle(true); Tick();
             Check(Bag.Count == 2 && ModeHCashBetService.Current.status == ModeHCashBetService.StatusSettled
                 && ModeHCashBetService.Current.tierBets[5] == 1
-                && EconomyManager.Money == 100000 + ModeHCashBetService.Current.prizeCash,
+                && ModeHCashBetService.Current.fee == ModeHCashBetService.EntryFee(ModeHCashBetService.Current.amount)
+                && EconomyManager.Money == 100000 - ModeHCashBetService.Current.fee + ModeHCashBetService.Current.prizeCash,
                 "crash at plan, inventory or money save recovers exactly once: " + failureStep);
         }
 
@@ -261,7 +262,7 @@ class Program
     {
         Reset(); Item other = Add(), selected = Add(); var entries = Reserve(selected);
         Restart(); Item restoredOther = Bag[0], restoredSelected = Bag[1]; Settle(false);
-        Check(restoredOther != null && restoredSelected == null && Bag.Count == 1 && EconomyManager.Money == 100000,
+        Check(restoredOther != null && restoredSelected == null && Bag.Count == 1 && EconomyManager.Money == 100000 - ModeHCashBetService.Current.fee,
             "same-type recovery forfeits only the selected persistent identity");
         Check(((Snapshot)SavesSystem.Disk[ItemKey]).Children.Count == 1, "loss saves removed stake with settled ledger");
 
@@ -273,14 +274,14 @@ class Program
             && SavesSystem.Writes == SavesSystem.FailAt - 1,
             "loss asset-save failure reached and releases its own saving latch");
         Restart(); Settle(false); Tick();
-        Check(Bag.Count == 0 && EconomyManager.Money == 100000 && ModeHCashBetService.Current.tierBets[5] == 1,
+        Check(Bag.Count == 0 && EconomyManager.Money == 100000 - ModeHCashBetService.Current.fee && ModeHCashBetService.Current.tierBets[5] == 1,
             "loss crash replays matching disk inventory without charging missing value twice");
 
         Reset(); selected = Add(count: 4); Reserve(selected); selected.StackCount = 2;
         // 保存玩家已使用的数量，然后模拟读档；身份仍属于原先那一组。
         CharacterMainControl.Main.CharacterItem.Save("MainCharacterItemData"); SavesSystem.SaveFile(false);
         Restart(); Settle(false);
-        Check(Bag.Count == 0 && ModeHCashBetService.Current.charged == 1000 && EconomyManager.Money == 99000,
+        Check(Bag.Count == 0 && ModeHCashBetService.Current.charged == 1000 && EconomyManager.Money == 99000 - ModeHCashBetService.Current.fee,
             "reduced stack recovery removes remaining units and charges only consumed units");
 
         Reset(); selected = Add(count: 2); Reserve(selected); selected.StackCount = 5; Settle(false);
@@ -290,24 +291,24 @@ class Program
         Reset(); selected = Add(count: 2); Reserve(selected); selected.StackCount = 5;
         selected.ThrowAfterStackChange = true; Settle(false); Tick();
         Check(selected != null && selected.StackCount == 3 && ModeHCashBetService.Current.charged == 0
-            && EconomyManager.Money == 100000,
+            && EconomyManager.Money == 100000 - ModeHCashBetService.Current.fee,
             "stack notification failure after forfeiture never also charges cash");
 
         Reset(); selected = Add(count: 2); Reserve(selected); selected.StackCount = 5;
         selected.ThrowBeforeStackChange = true; Settle(false);
         Check(selected != null && selected.StackCount == 5 && ModeHCashBetService.Current.charged == 1000
-            && EconomyManager.Money == 99000,
+            && EconomyManager.Money == 99000 - ModeHCashBetService.Current.fee,
             "failed stack mutation compensates only units actually left with the player");
 
         Reset(); selected = Add(); Reserve(selected); selected.ThrowAfterDetach = true; Settle(false); Tick();
         Check(selected == null && Bag.Count == 0 && ModeHCashBetService.Current.charged == 0
-            && EconomyManager.Money == 100000,
+            && EconomyManager.Money == 100000 - ModeHCashBetService.Current.fee,
             "detach notification failure still cleans removed stake and never double charges");
 
         Reset(); selected = Add(count: 4); Reserve(selected); selected.StackCount = 2;
         selected.ThrowAfterDetach = true; Settle(false);
         Check(selected == null && Bag.Count == 0 && ModeHCashBetService.Current.charged == 1000
-            && EconomyManager.Money == 99000,
+            && EconomyManager.Money == 99000 - ModeHCashBetService.Current.fee,
             "partial stack detach failure charges only units consumed before settlement");
 
         Reset(); selected = Add(); other = Add(); entries = Reserve(selected);
@@ -395,7 +396,7 @@ class Program
             EconomyManager.Instance = new EconomyManager(); runtime.LevelReady = true;
             if (lateStart == 0) runtime.OnReady(); else runtime.OnStart();
             Check(ModeHCashBetService.Current.status == ModeHCashBetService.StatusSettled
-                && EconomyManager.Money == 99000 + ModeHCashBetService.ComputePayout(1000, 5),
+                && EconomyManager.Money == LeftAfter(1000) + ModeHCashBetService.ComputePayout(1000, 5),
                 "restored cash win reconciles when level is ready, late start=" + lateStart);
             long paid = EconomyManager.Money; runtime.OnReady(); runtime.OnStart();
             Check(EconomyManager.Money == paid && ModeHCashBetService.Current.tierBets[5] == 1,
@@ -408,7 +409,7 @@ class Program
             matchReports = new List<ModeHMatchReportDto> { new ModeHMatchReportDto { matchIndex = 1, winner = (int)ModeHMatchOutcome.PlayerVictory } } };
         var ended = new ModeHRuntimeModule(42); ended.Configure(null); ended.OnReady();
         Check(ModeHCashBetService.Current.status == ModeHCashBetService.StatusSettled
-            && EconomyManager.Money == 99000 + ModeHCashBetService.ComputePayout(1000, 5),
+            && EconomyManager.Money == LeftAfter(1000) + ModeHCashBetService.ComputePayout(1000, 5),
             "ended season keeps its recorded win instead of refunding only the stake");
         SavesSystem.ChangeSlot(2); ModeHProfilePersistence.Saved = null;
         EconomyManager.Money = 23000; ended.OnReady();
@@ -440,7 +441,7 @@ class Program
         {
             Reset(); string reason;
             Check(ModeHCashBetService.TryReserve("run", 1, 5, 1000, out reason), "reserve bet before refund check");
-            long beforeStake = EconomyManager.Money + 1000;
+            long beforeStake = EconomyManager.Money + 1000 + ModeHCashBetService.EntryFee(1000);
             ModeHProfilePersistence.Saved = new ModeHSeasonDto { runState = new ModeHRunStateDto {
                     runId = variant == "other_run" ? "another" : "run",
                     lifecycle = variant == "other_run" ? (int)ModeHLifecycle.MatchFighting : (int)ModeHLifecycle.SeasonEnded },
@@ -507,7 +508,7 @@ class Program
                 "missing wallet preserves outstanding bet and prevents abandonment");
             EconomyManager.Instance = new EconomyManager();
             Check(runtime.ResolveBeforeAbandon(), "bet resolves before abandonment after wallet recovery");
-            long expected = outcome == 0 ? 100000L : outcome == 1 ? 99000L + ModeHCashBetService.ComputePayout(1000, 5) : 99000L;
+            long expected = outcome == 0 ? 100000L : outcome == 1 ? LeftAfter(1000) + ModeHCashBetService.ComputePayout(1000, 5) : LeftAfter(1000);
             Check(EconomyManager.Money == expected && ModeHCashBetService.Current.status ==
                 (outcome == 0 ? ModeHCashBetService.StatusRefunded : ModeHCashBetService.StatusSettled),
                 "abandon refunds only undecided bets and honors recorded win or loss, outcome=" + outcome);
@@ -545,7 +546,7 @@ class Program
         ModeHCashBetService.ResetStaticCaches();
         Check(ModeHCashBetService.ReservedFor("run", 1).betSide == ModeHCashBetService.BetSideRed, "bet side survives the journal round trip");
         Check(ModeHCashBetService.TrySettle("run", 1, true, 0L, 0L, string.Empty, out payout) && payout > 1000, "first match won");
-        long first = payout - 1000;
+        long first = payout - 1000 - ModeHCashBetService.EntryFee(1000);
         ModeHCashBetRecord afterFirst = ModeHCashBetService.Current;
         Check(afterFirst.netRunId == "run" && afterFirst.runNet == first && afterFirst.netMatchMask == (1 << 1),
             "settlement accumulates the season net in the ledger");
@@ -555,13 +556,13 @@ class Program
         Check(ModeHCashBetService.TrySettle("run", 2, false, 0L, 0L, string.Empty, out payout), "second match lost");
         ModeHCashBetService.ResetStaticCaches();
         ModeHCashBetRecord afterSecond = ModeHCashBetService.Current;
-        Check(afterSecond.runNet == first - 1000 && afterSecond.netMatchMask == ((1 << 1) | (1 << 2)),
+        Check(afterSecond.runNet == first - 1000 - ModeHCashBetService.EntryFee(1000) && afterSecond.netMatchMask == ((1 << 1) | (1 << 2)),
             "season net spans game sessions");
         Check(!ModeHCashBetService.TrySettle("run", 2, true, 0L, 0L, string.Empty, out payout)
-            && ModeHCashBetService.Current.runNet == first - 1000, "a settled match is never counted twice");
+            && ModeHCashBetService.Current.runNet == first - 1000 - ModeHCashBetService.EntryFee(1000), "a settled match is never counted twice");
         Check(ModeHCashBetService.TryReserve("next", 1, 5, 1000, out reason)
             && ModeHCashBetService.TrySettle("next", 1, false, 0L, 0L, string.Empty, out payout)
-            && ModeHCashBetService.Current.netRunId == "next" && ModeHCashBetService.Current.runNet == -1000
+            && ModeHCashBetService.Current.netRunId == "next" && ModeHCashBetService.Current.runNet == -1000 - ModeHCashBetService.EntryFee(1000)
             && ModeHCashBetService.Current.netMatchMask == (1 << 1), "a new season starts its own net");
         // 修复前写的账本没有这几个字段：缺省为未记录方向 / 空累计
         Reset();
@@ -586,7 +587,7 @@ class Program
         string reason; long payout;
         Check(ModeHCashBetService.TryReserve("custom", 1, 3, ModeHCashBetService.StandingAmount, out reason),
             "custom amount reserves through the existing transaction");
-        Check(ModeHCashBetService.Current.amount == 12300 && EconomyManager.Money == 87700,
+        Check(ModeHCashBetService.Current.amount == 12300 && EconomyManager.Money == LeftAfter(12300),
             "custom amount is the actual deduction and stored principal");
         ModeHCashBetService.SelectCustomStandingAmount(20000);
         Check(ModeHCashBetService.Current.amount == 12300, "editing next-match stake cannot rewrite a reserved stake");
@@ -595,6 +596,21 @@ class Program
             "custom stake uses unchanged payout rules");
         ModeHCashBetService.ResetStaticCaches();
         Check(ModeHCashBetService.StandingAmount == 0, "custom selector resets on runtime cleanup");
+
+        // 2026-12-09 快捷档按余额百分比（33% / 66%），超过本场上限（赔付不超过余额、留出入场费）时按上限押
+        Reset();
+        ModeHCashBetService.StandingTier = 1;
+        Check(ModeHCashBetService.StandingAmountFor(5, 500) == 33000, "33% tier bets a third of the wallet");
+        ModeHCashBetService.StandingTier = 2;
+        Check(ModeHCashBetService.StandingAmountFor(5, 800) == 66000, "66% tier bets two thirds when the cap allows it");
+        Check(ModeHCashBetService.StandingAmountFor(5, 500) == 54347, "66% tier is capped so a win never pays more than the wallet");
+        Check(ModeHCashBetService.WalletShare(1000, 66, 5, 500) == 500, "a small wallet keeps room for the minimum entry fee");
+        long share = ModeHCashBetService.StandingAmountFor(5, 500);
+        Check(ModeHCashBetService.TryReserve("share", 1, 5, share, out reason, ModeHCashBetService.BetSideBlue, 500)
+            && EconomyManager.Money == LeftAfter(share), "a capped percentage stake reserves without a limit failure");
+        ModeHCashBetService.StandingTier = 0;
+        Check(ModeHCashBetService.StandingAmountFor(5, 500) == 0 && ModeHCashBetService.WalletShare(-5, 33, 5, 500) == 0,
+            "no-bet tier and an empty wallet stake nothing");
     }
 
     static void SeedCashStats(long bets, long wins)
@@ -622,7 +638,7 @@ class Program
         string reason; long payout;
         Check(ModeHCashBetService.StandingAmount == 50000
             && ModeHCashBetService.TryReserve("large", 1, 5, 50000, out reason, ModeHCashBetService.BetSideRed)
-            && EconomyManager.Money == 50000, "maximum stake deducts principal once, not principal times payout multiplier");
+            && EconomyManager.Money == LeftAfter(50000), "maximum stake deducts principal once, not principal times payout multiplier");
         Check(!ModeHCashBetService.TryReserve("large", 1, 1, 1000, out reason, ModeHCashBetService.BetSideBlue)
             && ModeHCashBetService.Current.betSide == ModeHCashBetService.BetSideRed,
             "relocking or selecting another team cannot replace the reserved direction or debit again");
@@ -637,10 +653,10 @@ class Program
             "carried-bet display uses the frozen multiplier while new bets show current calibration");
         Check(!ModeHCashBetService.TrySettle("other", 1, true, 0, 0, "", out payout)
             && ModeHCashBetService.TrySettle("large", 1, true, 0, 0, "", out payout)
-            && payout == 100000 && EconomyManager.Money == 150000,
+            && payout == 100000 && EconomyManager.Money == LeftAfter(50000) + 100000,
             "win uses frozen payout and original match identity");
         Check(!ModeHCashBetService.TrySettle("large", 1, true, 0, 0, "", out payout)
-            && EconomyManager.Money == 150000, "frozen payout is delivered at most once");
+            && EconomyManager.Money == LeftAfter(50000) + 100000, "frozen payout is delivered at most once");
 
         Reset(); SeedCashStats(1000, 460);
         ModeHCashBetService.SelectCustomStandingAmount(50000, 5);
@@ -657,7 +673,7 @@ class Program
         {
             Reset(); EconomyManager.Money = wallet;
             long maximum = ModeHCashBetService.GetMaximumStandingAmount(wallet, 5);
-            Check(maximum >= 0 && maximum <= wallet && ModeHCashBetService.ComputePayout(maximum, 5) <= wallet,
+            Check(maximum >= 0 && maximum + ModeHCashBetService.EntryFee(maximum) <= wallet && ModeHCashBetService.ComputePayout(maximum, 5) <= wallet,
                 "stake cap and payout remain within wallet across integer boundaries: " + wallet);
             Check(ModeHCashBetService.AmountAtProgress(maximum, 0) == 0
                 && ModeHCashBetService.AmountAtProgress(maximum, 10000) == maximum,
@@ -677,19 +693,21 @@ class Program
             else if (maximum > 0)
             {
                 Check(ModeHCashBetService.TryReserve("boundary", 1, 5, maximum, out reason)
-                    && EconomyManager.Money == wallet - maximum, "integer stake debit remains exact: " + wallet);
+                    && EconomyManager.Money == wallet - maximum - ModeHCashBetService.EntryFee(maximum), "integer stake debit remains exact: " + wallet);
                 Check(ModeHCashBetService.TrySettle("boundary", 1, false, 0, 0, "", out payout)
-                    && payout == 0 && EconomyManager.Money == wallet - maximum, "loss never deducts stake a second time");
+                    && payout == 0 && EconomyManager.Money == wallet - maximum - ModeHCashBetService.EntryFee(maximum), "loss never deducts stake a second time");
             }
         }
         Reset(); SeedCashStats(long.MaxValue, long.MaxValue); EconomyManager.Money = long.MaxValue;
-        Check(ModeHCashBetService.ResolveAssumedWinPermille(5) == 990
-            && ModeHCashBetService.GetMaximumStandingAmount(long.MaxValue, 5) == long.MaxValue,
-            "calibrated multiplier below one permits the whole wallet without overflow");
-        Check(ModeHCashBetService.TryReserve("whole", 1, 5, long.MaxValue, out reason)
-            && EconomyManager.Money == 0
+        long whole = ModeHCashBetService.StakeAffordable(long.MaxValue);
+        long left = long.MaxValue - whole - ModeHCashBetService.EntryFee(whole);
+        Check(ModeHCashBetService.ResolveAssumedWinPermille(5) == 990 && whole > 0 && left >= 0
+            && ModeHCashBetService.GetMaximumStandingAmount(long.MaxValue, 5) == whole,
+            "calibrated multiplier below one permits everything but the entry fee without overflow");
+        Check(ModeHCashBetService.TryReserve("whole", 1, 5, whole, out reason)
+            && EconomyManager.Money == left
             && ModeHCashBetService.TrySettle("whole", 1, true, 0, 0, "", out payout)
-            && EconomyManager.Money == payout && ModeHCashBetService.Current.tierBets[5] == long.MaxValue,
+            && EconomyManager.Money == left + payout && ModeHCashBetService.Current.tierBets[5] == long.MaxValue,
             "whole-long wallet can settle below-one multiplier and saturated stats do not wrap");
         Check(!ModeHCashBetService.TryComputePayout(long.MaxValue, 1, out payout), "impossible payout reports overflow");
         Check(ModeHItemBetEntry.PrizeQuality(new List<ModeHItemBetEntry> {
@@ -699,7 +717,7 @@ class Program
         Check(ModeHRuntimeModule.FormatSignedMoney(long.MinValue) == "-9,223,372,036,854,775,808"
             && ModeHRuntimeModule.FormatSignedMoney(long.MaxValue) == "+9,223,372,036,854,775,807",
             "session and hall-of-fame net formatting supports both signed long endpoints");
-        foreach (string field in new[] { "amount", "payout", "charged", "prizeCash", "missingValue", "runNet" })
+        foreach (string field in new[] { "amount", "payout", "charged", "prizeCash", "missingValue", "runNet", "fee" })
         {
             Reset(); string corrupt = "{\"schemaVersion\":3,\"" + field + "\":\"92233720368547758080\"}";
             SavesSystem.Cache[BetKey] = corrupt;
@@ -711,11 +729,13 @@ class Program
 
     static void SmallBetsAndFrozenRecovery()
     {
-        Reset(); EconomyManager.Money = 9;
-        long maximum = ModeHCashBetService.GetMaximumStandingAmount(9, 5);
+        Reset(); EconomyManager.Money = 509;
         string reason; long payout;
-        Check(maximum == 2 && ModeHCashBetService.TryReserve("small", 1, 5, maximum, out reason)
-            && EconomyManager.Money == 7, "small wallet can stake its exact two-cash maximum");
+        Check(ModeHCashBetService.GetMaximumStandingAmount(500, 5) == 0
+            && ModeHCashBetService.GetMaximumStandingAmount(509, 5) == 9,
+            "a wallet that cannot cover the minimum entry fee offers no stake");
+        Check(ModeHCashBetService.TryReserve("small", 1, 5, 2, out reason)
+            && EconomyManager.Money == 7, "small wallet stakes two cash plus the minimum entry fee");
         Check(ModeHCashBetService.TrySettle("small", 1, true, 0, 0, "", out payout)
             && payout == 0 && EconomyManager.Money == 7 && ModeHCashBetService.Current.settlementResult == 1
             && ModeHCashBetService.IsWinningRecord(ModeHCashBetService.Current),
@@ -724,6 +744,7 @@ class Program
         Check(ModeHCashBetService.IsWinningRecord(ModeHCashBetService.Current)
             && ModeHCashBetService.Current.tierWins[5] == 1,
             "zero-return victory and calibration survive journal recovery");
+        EconomyManager.Money = 1000;
         Check(ModeHCashBetService.TryReserve("small", 2, 5, 1, out reason)
             && ModeHCashBetService.Current.settlementResult == 0
             && ModeHCashBetService.TrySettle("small", 2, false, 0, 0, "", out payout)
@@ -762,7 +783,7 @@ class Program
             && payout == 3060 && EconomyManager.Money == long.MaxValue - 6940,
             "freeing wallet capacity completes the original exact payout");
 
-        foreach (string fields in new[] { "\"payoutNumerator\":920", "\"payoutNumerator\":920,\"payoutDenominator\":0",
+        foreach (string fields in new[] { "\"fee\":\"-5\"", "\"payoutNumerator\":920", "\"payoutNumerator\":920,\"payoutDenominator\":0",
             "\"payoutNumerator\":\"bad\",\"payoutDenominator\":460", "\"settlementResult\":99" })
         {
             Reset(); string corrupt = "{\"schemaVersion\":3," + fields + "}";
@@ -781,19 +802,21 @@ class Program
         Check(!EconomyManager.Pay(new Cost(1000), true, false) && EconomyManager.Money == long.MaxValue,
             "official cost precheck overflows wallet plus cash even with cash payment disabled");
         int calls = EconomyManager.PayCalls;
-        Check(ModeHCashBetService.TryReserve("cash-overflow", 1, 5, long.MaxValue, out reason)
-            && EconomyManager.Money == 0 && EconomyManager.Cash == 1
+        long whole = ModeHCashBetService.StakeAffordable(long.MaxValue);
+        long left = long.MaxValue - whole - ModeHCashBetService.EntryFee(whole);
+        Check(ModeHCashBetService.TryReserve("cash-overflow", 1, 5, whole, out reason)
+            && EconomyManager.Money == left && EconomyManager.Cash == 1
             && EconomyManager.PayCalls == calls + 1 && EconomyManager.AddCalls == 1,
             "whole-wallet stake tries Pay once and recovers its overflowing precheck with one account debit");
         Check(ModeHCashBetService.TrySettle("cash-overflow", 1, true, 0, 0, "", out payout)
-            && EconomyManager.Money == payout && EconomyManager.Cash == 1,
+            && EconomyManager.Money == left + payout && EconomyManager.Cash == 1,
             "overflow-boundary stake settles its frozen return once");
         Check(!ModeHCashBetService.TrySettle("cash-overflow", 1, true, 0, 0, "", out payout),
             "overflow-boundary payment cannot settle twice");
 
         Reset(); EconomyManager.Cash = 100;
         Check(ModeHCashBetService.TryReserve("normal-cash", 1, 5, 1000, out reason)
-            && EconomyManager.Money == 99000 && EconomyManager.Cash == 100 && EconomyManager.PayCalls == 1,
+            && EconomyManager.Money == LeftAfter(1000) && EconomyManager.Cash == 100 && EconomyManager.PayCalls == 1,
             "ordinary bank debit retains official payment notifications and leaves cash items alone");
     }
 
@@ -821,30 +844,30 @@ class Program
             else SavesSystem.FailReadback = BetKey;
             string reason; long payout;
             Check(ModeHCashBetService.TryReserve("fault", 1, 5, 50000, out reason)
-                && EconomyManager.Money == 50000, "accepted reservation retains one debit after transient key failure");
+                && EconomyManager.Money == LeftAfter(50000), "accepted reservation retains one debit after transient key failure");
             Tick();
             Check(SavesSystem.Disk.ContainsKey(BetKey)
                 && SavedBet().GetInt("status", -1) == ModeHCashBetService.StatusReserved
                 && SavedBet().GetString("amount", "") == "50000"
-                && DiskMoney() == 50000,
+                && DiskMoney() == LeftAfter(50000),
                 "journal tick recovers the accepted reservation and cash obligation after transient key failure");
             Check(!ModeHCashBetService.TryReserve("fault", 1, 5, 1000, out reason)
-                && EconomyManager.Money == 50000, "reservation recovery never takes the principal twice");
+                && EconomyManager.Money == LeftAfter(50000), "reservation recovery never takes the principal twice");
             // 冻结分数不从变化后的统计重算，覆盖恢复接回过程而不只测普通反序列化。
             Check(ModeHCashBetService.Current.payoutNumerator == 920
                 && ModeHCashBetService.Current.payoutDenominator == 460, "reservation recovery preserves the frozen payout fraction");
             if (failBeforeWrite) SavesSystem.FailWrite = BetKey;
             else SavesSystem.FailReadback = BetKey;
             Check(ModeHCashBetService.TrySettle("fault", 1, true, 0, 0, "", out payout)
-                && payout == 100000 && EconomyManager.Money == 150000,
+                && payout == 100000 && EconomyManager.Money == LeftAfter(50000) + 100000,
                 "settlement accepts its exact frozen payment before the transient ledger failure");
             Tick();
             Check(SavedBet().GetInt("status", -1) == ModeHCashBetService.StatusSettled
-                && DiskMoney() == 150000 && ModeHCashBetService.Current.tierBets[5] == 1001,
+                && DiskMoney() == LeftAfter(50000) + 100000 && ModeHCashBetService.Current.tierBets[5] == 1001,
                 "settlement recovery publishes payment and settled status together");
             ReloadCashJournal();
             Check(!ModeHCashBetService.TrySettle("fault", 1, true, 0, 0, "", out payout)
-                && EconomyManager.Money == 150000, "recovered cash settlement stays paid once after reload");
+                && EconomyManager.Money == LeftAfter(50000) + 100000, "recovered cash settlement stays paid once after reload");
         }
 
         Reset(); Reserve(Add());
@@ -873,8 +896,11 @@ class Program
             && EconomyManager.Money == 23000 && !SavesSystem.Disk.ContainsKey(BetKey),
             "store replacement after slot change does not adopt old accepted money or bet");
         Check(ModeHCashBetService.TryReserve("new-slot", 1, 5, 1000, out failure)
-            && EconomyManager.Money == 22000, "old store fault does not permanently block the new slot");
+            && EconomyManager.Money == 22000 - ModeHCashBetService.EntryFee(1000), "old store fault does not permanently block the new slot");
     }
+
+    // 2026-12-09 起押钱锁盘时连入场费一起扣；押物品只扣入场费
+    static long LeftAfter(long stake) { return 100000 - stake - ModeHCashBetService.EntryFee(stake); }
 
     static long DiskMoney()
     {
@@ -887,16 +913,18 @@ class Program
         Reset(); SeedCashStats(long.MaxValue, long.MaxValue);
         EconomyManager.Money = long.MaxValue; EconomyManager.Cash = 1;
         string reason;
-        Check(ModeHCashBetService.TryReserve("cash-overflow", 1, 5, long.MaxValue, out reason)
-            && EconomyManager.Money == 0 && EconomyManager.Cash == 1
+        long whole = ModeHCashBetService.StakeAffordable(long.MaxValue);
+        long left = long.MaxValue - whole - ModeHCashBetService.EntryFee(whole);
+        Check(ModeHCashBetService.TryReserve("cash-overflow", 1, 5, whole, out reason)
+            && EconomyManager.Money == left && EconomyManager.Cash == 1
             && EconomyManager.PayCalls == 1 && EconomyManager.AddCalls == 1,
             "official Money plus pocket Cash overflow cannot reject an affordable account-only stake");
-        Check(DiskMoney() == 0 && SavedBet().GetString("amount", "") == long.MaxValue.ToString(),
+        Check(DiskMoney() == left && SavedBet().GetString("amount", "") == whole.ToString(),
             "overflow fallback commits the original principal with its cash snapshot");
 
         Reset(); EconomyManager.Cash = 1;
         Check(ModeHCashBetService.TryReserve("normal-pay", 1, 5, 1000, out reason)
-            && EconomyManager.Money == 99000 && EconomyManager.Cash == 1
+            && EconomyManager.Money == LeftAfter(1000) && EconomyManager.Cash == 1
             && EconomyManager.PayCalls == 1 && EconomyManager.AddCalls == 1,
             "ordinary payment still uses Pay and never adds another debit");
         Reset(); EconomyManager.Reject = true;
@@ -906,11 +934,11 @@ class Program
             "ordinary unchanged payment rejection cannot enable overflow fallback");
         Reset(); EconomyManager.RejectAfterPay = true;
         Check(ModeHCashBetService.TryReserve("paid-but-false", 1, 5, 1000, out reason)
-            && EconomyManager.Money == 99000 && EconomyManager.AddCalls == 1,
+            && EconomyManager.Money == LeftAfter(1000) && EconomyManager.AddCalls == 1,
             "false return after a real debit cannot debit the account a second time");
         Reset(); EconomyManager.ThrowAfter = true;
         Check(ModeHCashBetService.TryReserve("paid-then-throw", 1, 5, 1000, out reason)
-            && EconomyManager.Money == 99000 && EconomyManager.AddCalls == 1,
+            && EconomyManager.Money == LeftAfter(1000) && EconomyManager.AddCalls == 1,
             "money notification exception after debit preserves the one accepted payment");
     }
 

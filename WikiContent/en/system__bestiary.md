@@ -45,13 +45,16 @@ Raids now have packs of wild creatures and small critters, each with their own m
 ### Critters
 
 - 4–6 per raid. They never attack, and flee when you walk within 8 m or run within 13 m.
-- Each drops 1 **Raw Meat**; roast it at the workbench into **Roasted Meat** (restores 35 hunger).
-- **2%** of each kind are golden and also drop **Golden Fluff** (worth 8,000, sell only).
+- Each drops 1 **Raw Meat**; roast it at the workbench into **Roasted Meat** (restores 35 hunger). Nest cubs love raw meat.
+- **2%** of each kind are golden and also drop **Golden Fluff** (worth 8,000; sell it, or gift it: Dingdang and Yu Zhi both love it).
 - No banners for critters; they go in the critter row of the Bestiary tab.
 
 ### They have lives too
 
-- Wolves chase ducks, drifters pick over bodies. Sit and watch when you see it; something usually gets left behind.
+- Wolves chase ducks, and the ducks only bolt once the wolf gets close. Sit and watch when you see it.
+- Drifters and their kind pick over bodies and carry off materials lying nearby. The map marks them "Carrying loot". Bring one down and the loot drops at its feet; if it wanders off for good, the loot falls back where it was.
+- Night creatures head home at dawn; rain and snow creatures head home when the weather turns. Ones you've already hit stay and fight.
+- The "Food web" row in the codex shows what each one eats and what hunts it.
 
 ### What they carry
 
@@ -70,16 +73,18 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - Slingshot Brats have an **8%** chance to also drop a **Slingshot** with 12 Wooden Arrows. It fires one shot at a time and loads Wooden Arrows; half the time a hit slows the target.
 - Headshot kills drop 1 extra (common and seasonal materials only). Anything split off, summoned or hatched drops nothing.
 - Every creature has a small chance to drop its own **Relic Egg**. Hatch it at your base for a little one of its kind. The prettier it is, the rarer the egg.
-- Creatures killed by other creatures still drop loot, so go pick it up; kill counts only include your own kills.
+- Creatures killed by other creatures still drop loot, so go pick it up before a scavenger carries it off.
 
 ### Materials and gear
 
 - Each region has 4 materials: common, seasonal, rare and lair core. All recipes are at the advanced workbench and cost no money; each unlocks the first time you pick up any material it uses.
 - Recording a lair blueprint unlocks that region's head, body and weapon:
-- Head: common ×12 + seasonal ×6 + rare ×1 + lair core ×1.
-- Body: common ×16 + seasonal ×8 + rare ×2 + lair core ×1.
-- Weapon: common ×20 + seasonal ×10 + rare ×3 + lair core ×2.
-- A full regional set takes roughly fifteen to twenty raids.
+- Later maps ask for more. The numbers below are common / seasonal / rare / lair core:
+  - Ground Zero: head 5 / 2 / 1 / 1, body 6 / 3 / 1 / 1, weapon 8 / 4 / 1 / 2.
+  - Warehouse, Last Shift Yard: head 7 / 4 / 1 / 1, body 10 / 5 / 1 / 1, weapon 12 / 6 / 2 / 2.
+  - Farm Town, Tidegate: head 10 / 5 / 1 / 1, body 13 / 6 / 2 / 1, weapon 16 / 8 / 2 / 2.
+  - J-Lab, Test Area 37, Storm Zone, Sky Islands: head 12 / 6 / 1 / 1, body 16 / 8 / 2 / 1, weapon 20 / 10 / 3 / 2.
+- A full Ground Zero set takes about five or six raids; Storm Zone and Sky Islands sets take fifteen to twenty.
 
 ### The nine regional sets
 
@@ -97,13 +102,15 @@ Raids now have packs of wild creatures and small critters, each with their own m
 
 ### Banners
 
-- One per hostile family, issued automatically at a kill count: **50** for common, night and rain/snow families, **25** for elites, **10** for rare families, **5** for lair lords; mimics and the scout drone count as rare, red moon families and the Windscar as elite.
+- One per hostile family, issued automatically at a kill count: **20** for common, night and rain/snow families, **10** for elites, **5** for rare families, **3** for lair lords; mimics and the scout drone count as rare, red moon families and the Windscar as elite.
 - Once earned, you deal **+15%** damage to that family and take **-10%** from it; only you, not your companions. Storm-touched variants share the same banner.
 - The bonus takes effect as soon as you reach the threshold. On return to base, the banner goes to your backpack or to storage if your backpack is full. Dingdang loves banners from Ground Zero, Warehouse, Last Shift Yard, J-Lab and Storm Zone; Yu Zhi loves those from Farm Town, Tidegate, Test Area 37 and the Sky Islands; both love the Windscar and scout drone banners. Banners are worth 500 and can be sold.
 
 ### Kill credit
 
-- Only kills you land yourself count; companions, creature-on-creature kills and the environment don't.
+- Kills by you or your partner count.
+- If you or your partner hit it first, it still counts when another creature or the environment finishes it off.
+- Ones you never touched don't count.
 - Families you've defeated show their habits, moves, counters and drops in the tab; the rest show only a silhouette and where they live.
 
 [tip] For consumables see "Bestiary Consumables"; for the red moon, beast tides and scout drones see "Red Moon, Beast Tides & Scouts".

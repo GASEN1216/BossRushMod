@@ -1,7 +1,7 @@
 // ============================================================================
 // ModeHRuntimeModule_GroupFlow.cs - 鸭王杯群战的玩家流程（2026-09-29 owner 改版，第二轮）
 // ============================================================================
-// 每场：一张页面同时摆出蓝队（左）与红队（右），两队一起抽、按战力配平（差 ≤ 500），战力与人数随场次爬升；
+// 每场：一张页面同时摆出蓝队（左）与红队（右），两队一起抽、按双方战力估算胜率，战力与人数随场次爬升；
 //     玩家选押哪一队赢 + 押多少 →「开打」（两群同时上场）→ 结算 → 下一场；6 场打完进名人堂看排名。
 //     「换一批」两队一起重抽，页面原地换内容（同一标题走 ModeHUI 的同页刷新，不重播打开 / 入场动画）。
 // 沿用原有冻结状态机与落盘点：
@@ -36,6 +36,7 @@ namespace BossRush
         private bool _groupBetOnRed;
         /// <summary>锁盘那一刻押的队（本场结算按它，开打后改页面选择不影响本场）。</summary>
         private bool _groupLockedBetOnRed;
+        private int _groupLockedWinPermille; // 锁盘时押的那一队的预测胜率（‰），押注按它冻结赔付
 
         /// <summary>群战页面当前对应的场次：第 1 场在 Drafting 时 MatchIndex 还是 0。</summary>
         private int GroupMatchIndex
@@ -63,10 +64,12 @@ namespace BossRush
             return _groupPool;
         }
 
+        /// <summary>宿主预设表来的官方 Boss 有几只：小明与百兽志物种不靠这张表，不算（不然表没就绪时这道门恒为真）。</summary>
         private static int CountOfficial(List<ModeHGroupEntry> pool)
         {
             int count = 0;
-            for (int i = 0; pool != null && i < pool.Count; i++) if (pool[i] != null && !pool[i].IsCustom) count++;
+            for (int i = 0; pool != null && i < pool.Count; i++)
+                if (pool[i] != null && !pool[i].IsCustom && !pool[i].IsBeast && pool[i].Key != ModeHGroupConfig.XiaoMingKey) count++;
             return count;
         }
 
@@ -220,14 +223,17 @@ namespace BossRush
             }
         }
 
-        /// <summary>页面展示用的返还倍率：只看押的那一队与对面的合计战力（与单挑版同一条分差公式与档位）。</summary>
-        private int ResolveGroupOdds(bool red)
+        /// <summary>押这一队的预测胜率（‰）：两队合计战力代入 ModeHGroupOdds；倍率、押注上限与赔付都按它。</summary>
+        private int ResolveGroupWinPermille(bool red)
         {
-            if (_groupRoster == null) return ModeHConfig.MinOdds;
+            if (_groupRoster == null) return ModeHConfig.CashBetAssumedWinPermilleByOdds[ModeHConfig.MinOdds];
             int mine = red ? _groupRoster.EnemyPower : _groupRoster.AllyPower;
             int theirs = red ? _groupRoster.AllyPower : _groupRoster.EnemyPower;
-            return ModeHStateModel.ResolveOddsTier(ModeHOddsController.ComputePreparedPowerEdge(mine, theirs));
+            return ModeHGroupOdds.WinPermille(mine, theirs);
         }
+
+        /// <summary>旧赔率档（锁盘 DTO、分档统计与名人堂沿用）。</summary>
+        private int ResolveGroupOdds(bool red) { return ModeHGroupOdds.TierFor(ResolveGroupWinPermille(red)); }
 
         /// <summary>锁盘用的报价：押哪队就按哪队的角度算分差。</summary>
         private bool EnsureGroupOddsQuote(out string failureReasonId)
@@ -239,15 +245,17 @@ namespace BossRush
                 failureReasonId = "group_roster_not_ready";
                 return false;
             }
-            RestoreCarriedGroupBetSide(); // 沿用押注：锁盘与结算都按押注时那一边
+            ModeHCashBetRecord carried = RestoreCarriedGroupBetSide(); // 沿用押注时，战报也要沿用押注时的胜率
             int mine = _groupBetOnRed ? _groupRoster.EnemyPower : _groupRoster.AllyPower;
             int theirs = _groupBetOnRed ? _groupRoster.AllyPower : _groupRoster.EnemyPower;
             int edge = ModeHOddsController.ComputePreparedPowerEdge(mine, theirs);
+            _groupLockedWinPermille = carried == null ? ModeHGroupOdds.WinPermille(mine, theirs)
+                : carried.payoutDenominator > 0 ? carried.payoutDenominator : ModeHCashBetService.ResolveAssumedWinPermille(carried.odds);
             ModeHOddsQuote quote = new ModeHOddsQuote();
             quote.PlayerPublicScore = 100 + edge;
             quote.EnemyPublicScore = 100;
             quote.PublicEdge = edge;
-            quote.Odds = ModeHStateModel.ResolveOddsTier(edge);
+            quote.Odds = ModeHGroupOdds.TierFor(_groupLockedWinPermille);
             quote.ToneKey = string.Empty;
             quote.Breakdown = new List<ModeHOddsBreakdownEntry>();
             _currentOddsQuote = quote;
@@ -315,32 +323,20 @@ namespace BossRush
             page.TeamColorSides = true;
             AppendGroupSide(page.PlayerFighters, roster.Allies);
             AppendGroupSide(page.EnemyFighters, roster.Enemies);
-            page.PlayerSideNote = DescribeGroupSide(roster.Allies.Count, roster.AllyPower);
-            page.EnemySideNote = DescribeGroupSide(roster.Enemies.Count, roster.EnemyPower);
+            page.PlayerSideNote = DescribeGroupSide(roster.Allies.Count, roster.AllyPower, ResolveGroupWinPermille(false));
+            page.EnemySideNote = DescribeGroupSide(roster.Enemies.Count, roster.EnemyPower, ResolveGroupWinPermille(true));
             page.MatchNote = L10n.T("两队同时上场，一边全倒就分胜负；拍铃是一次全场天灾，两队都挨。",
                 "Both teams fight at once; the side left standing wins. The bell calls one disaster on everyone.");
             // 中断后重打沿用押注：押哪边恢复成押注时那一边，倍率按押注时定下的那一档（结算就按它赔）
             ModeHCashBetRecord carried = RestoreCarriedGroupBetSide();
             page.Headline = L10n.T("押" + ModeHGroupTeamTags.TeamName(_groupBetOnRed) + "赢 · 返还倍率",
                 "Back " + ModeHGroupTeamTags.TeamName(_groupBetOnRed) + " · payout");
-            page.HeadlineValue = carried != null ? FormatPayoutMultiplier(carried) : FormatPayoutMultiplier(ResolveGroupOdds(_groupBetOnRed));
+            page.HeadlineValue = carried != null ? FormatPayoutMultiplier(carried) : ModeHGroupOdds.FormatPayout(ResolveGroupWinPermille(_groupBetOnRed));
 
-            if (!IsGroupBetSideLocked(carried))
-            {
-                ModeHOptionRow side = new ModeHOptionRow();
-                side.Label = L10n.T("押哪边赢", "Back");
-                for (int i = 0; i < 2; i++)
-                {
-                    bool red = i == 1;
-                    side.Options.Add(new ModeHActionData
-                    {
-                        Label = ModeHGroupTeamTags.TeamName(red) + " " + FormatPayoutMultiplier(ResolveGroupOdds(red)),
-                        IsSelected = _groupBetOnRed == red,
-                        OnClick = delegate { SelectGroupBetSide(red); },
-                    });
-                }
-                page.OptionRows.Add(side);
-            }
+            // 押哪边：点队伍列头（2026-12-09 owner 选方案 A，去掉单独一行「押哪边赢」）；沿用押注记了方向时列头不能点
+            bool sideOpen = !IsGroupBetSideLocked(carried);
+            page.PlayerSidePick = BuildGroupSidePick(false, sideOpen, carried);
+            page.EnemySidePick = BuildGroupSidePick(true, sideOpen, carried);
             AppendCashBetRow(page);
 
             int left = ModeHGroupConfig.RerollsPerMatch - roster.RerollsUsed;
@@ -361,9 +357,10 @@ namespace BossRush
             return page;
         }
 
-        private static string DescribeGroupSide(int count, int power)
+        private static string DescribeGroupSide(int count, int power, int winPermille)
         {
-            return L10n.T(count + " 人 · 合计战力 ", count + " fighters · Power ") + FormatMoney(power);
+            return L10n.T(count + " 人 · 合计战力 ", count + " fighters · Power ") + FormatMoney(power)
+                + L10n.T(" · 预测胜率 ", " · Win chance ") + ((winPermille + 5) / 10) + "%";
         }
 
         /// <summary>群战卡片只放立绘、名字与战力（二十个人一人一张大卡放不下），UI 按紧凑网格排。</summary>
@@ -376,8 +373,8 @@ namespace BossRush
                 cards.Add(new ModeHCardData
                 {
                     Title = entry.DisplayName,
-                    Subtitle = L10n.T("战力 ", "Power ") + FormatMoney(entry.Power)
-                        + (entry.IsCustom ? L10n.T(" · 域外强敌", " · Outsider") : string.Empty),
+                    Subtitle = L10n.T("战力 ", "Power ") + FormatMoney(entry.Power) + (entry.IsCustom ? L10n.T(" · 域外强敌", " · Outsider")
+                        : entry.IsBeast ? L10n.T(" · 百兽志", " · Bestiary") : string.Empty),
                     PortraitKey = entry.Key,
                 });
             }
@@ -516,7 +513,8 @@ namespace BossRush
                         customSlots.Add(slots[i]);
                         continue;
                     }
-                    CharacterRandomPreset preset = ModeHProductionCertification.ResolveAuditedPreset(entry.Key);
+                    CharacterRandomPreset preset = entry.IsBeast ? ModeHGroupBeasts.Preset(entry.Key)
+                        : ModeHProductionCertification.ResolveAuditedPreset(entry.Key);
                     if (preset == null)
                     {
                         AbortMatchSpawning("group_preset_missing:" + entry.Key);
@@ -667,6 +665,7 @@ namespace BossRush
                 ModeHSpawnHandle handle = handles[i];
                 if (handle == null || handle.Character == null) continue;
                 handle.ProfileId = enemy ? "enemy|" + i : "group|" + i;
+                ModeHGroupBeasts.Dress(handle.Character, entries[i]);
                 battle.AddUnit(new ModeHGroupUnit
                 {
                     Entry = entries[i],
@@ -694,7 +693,9 @@ namespace BossRush
                     delegate { return IsCallbackStillValid(ownerToken, generation) && ReferenceEquals(_groupBattle, battle); });
                 ctx.TryCommitAuxiliaryBeforeActivation = delegate(CharacterMainControl child, ManagedBossRole role)
                 {
-                    return ReferenceEquals(_groupBattle, battle) && battle.RegisterAuxiliary(child, team, summoner[0]);
+                    if (!ReferenceEquals(_groupBattle, battle)) return false;
+                    ApplyGroupCustomCombatFactor(child); // 龙王「孩儿护我」召唤的龙裔
+                    return battle.RegisterAuxiliary(child, team, summoner[0]);
                 };
                 ctx.OnAuxiliaryReleased = delegate(CharacterMainControl child, ManagedBossRole role) { };
                 prepared = await ModeHGroupBattle.PrepareCustomAsync(_owner, entry.Key, slot, ctx);
@@ -735,6 +736,7 @@ namespace BossRush
                 }
                 catch (Exception e) { LogFailure("group_custom_register", e); }
                 ScaleGroupCustomHealth(character, entry.Key);
+                ApplyGroupCustomCombatFactor(character);
                 battle.AddUnit(unit);
                 summoner[0] = unit;
                 ticket.Unit = unit;
@@ -761,6 +763,17 @@ namespace BossRush
                 character.Health.SetHealth(character.Health.MaxHealth);
             }
             catch (Exception e) { LogFailure("group_custom_health", e); }
+        }
+
+        /// <summary>
+        /// 官方 Boss 在生成桥里统一是 1，自定义 Boss 按 <see cref="ModeHGroupConfig.CustomAiCombatFactor"/> 改。只认 nameKey 是
+        /// 三只自定义 Boss 的：它们的 preset 是托管工厂给每只单独克隆的；女巫的幽灵随从用官方共享 preset，不碰。
+        /// </summary>
+        private static void ApplyGroupCustomCombatFactor(CharacterMainControl character)
+        {
+            CharacterRandomPreset preset = character != null ? character.characterPreset : null;
+            if (preset != null && ModeHGroupPool.IsCustomKey(preset.nameKey))
+                preset.aiCombatFactor = ModeHGroupConfig.CustomAiCombatFactor(preset.nameKey);
         }
 
         /// <summary>托管激活（开能力、开 AI），然后改回本边阵营、放到站位、摘掉强追玩家与距离休眠。</summary>
@@ -901,8 +914,8 @@ namespace BossRush
                 ModeHMatchReportDto report = new ModeHMatchReportDto();
                 report.reportStatus = (int)ModeHMatchReportStatus.SettledPendingArchive;
                 report.matchIndex = _runState.MatchIndex;
-                report.resultToken = "result|" + _runState.MatchIndex + "|" + (int)outcome + "|"
-                    + Mathf.RoundToInt(battle.Elapsed * 1000f);
+                report.resultToken = ModeHGroupHallOfFame.AppendWinPermille("result|" + _runState.MatchIndex + "|" + (int)outcome + "|"
+                    + Mathf.RoundToInt(battle.Elapsed * 1000f), _groupLockedWinPermille);
                 report.winner = (int)outcome;
                 report.timeout = battle.Timeout;
                 report.cowardiceType = battle.Surrendered ? "player_surrender" : string.Empty;
@@ -1020,6 +1033,7 @@ namespace BossRush
             int wins = 0;
             int matches = 0;
             int maxOddsWin = 0;
+            int bestQuoted = 0; // 押中过的、锁盘时最不被看好的一边的预测胜率（‰）；0 = 战报里没记（旧战报）
             Dictionary<string, int> picks = new Dictionary<string, int>(StringComparer.Ordinal);
             List<string> tokens = new List<string>();
             if (_season.matchReports != null)
@@ -1035,6 +1049,9 @@ namespace BossRush
                     {
                         wins++;
                         if (report.lockedOdds > maxOddsWin) maxOddsWin = report.lockedOdds;
+                        int quoted;
+                        if (ModeHGroupHallOfFame.TryReadWinPermille(report.resultToken, out quoted) && (bestQuoted == 0 || quoted < bestQuoted))
+                            bestQuoted = quoted;
                     }
                     if (report.entrantIds == null) continue;
                     for (int j = 0; j < report.entrantIds.Count; j++)
@@ -1072,7 +1089,8 @@ namespace BossRush
             record.scarIds = new List<string>();
             record.matchReportIds = tokens;
             record.substituteHistory = new List<string>();
-            record.maxOddsWin = maxOddsWin;
+            // 有锁盘胜率就存它（名人堂写当场的倍率，只把胜率不到一半的叫冷门）；全是旧战报才退回旧档位
+            record.maxOddsWin = bestQuoted > 0 ? ModeHGroupHallOfFame.QuotedUpsetBase + bestQuoted : maxOddsWin;
             record.maxVirtualStakeWin = 0;
             record.finalVirtualStakeCredits = wins;
             record.maxRealStakeWin = 0;
@@ -1110,9 +1128,10 @@ namespace BossRush
                     List<string> body = new List<string>();
                     if (!string.IsNullOrEmpty(record.signatureCommandId))
                         body.Add(L10n.T("头号功臣：", "MVP: ") + ResolveOfficialBossName(record.signatureCommandId));
-                    if (record.maxOddsWin > 1)
-                        body.Add(L10n.T("赢过 " + FormatPayoutMultiplier(record.maxOddsWin) + " 的冷门",
-                            "Won an upset at " + FormatPayoutMultiplier(record.maxOddsWin)));
+                    int upsetPermille;
+                    if (ModeHGroupHallOfFame.TryGetUpsetWinPermille(record.maxOddsWin, out upsetPermille))
+                        body.Add(L10n.T("赢过 " + ModeHGroupOdds.FormatPayout(upsetPermille) + " 的冷门",
+                            "Won an upset at " + ModeHGroupOdds.FormatPayout(upsetPermille)));
                     if (!string.IsNullOrEmpty(record.createdUtc) && record.createdUtc.Length >= 10)
                         body.Add(record.createdUtc.Substring(0, 10));
                     card.Body = string.Join(L10n.T("；", "; "), body.ToArray());

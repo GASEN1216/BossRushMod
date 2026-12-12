@@ -188,6 +188,7 @@ namespace BossRush
     }
     internal static class BossRushDynamicItemRegistry { internal static bool EnsureRegistered(int id) { return true; } }
     internal static class BestiaryItemCatalog { internal static int MaxStackOf(int id) { return 30; } }
+    internal sealed class BestiaryLostItems { internal static int Noted; internal static void NoteDropped(Item item) { Noted++; } }
     internal static class BestiaryItems { internal const string LogPrefix = "[BestiaryItems] "; }
     public static class BackMountainItems
     {

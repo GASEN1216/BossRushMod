@@ -5,7 +5,7 @@ A standalone exploration map launched from the base dock: restore the wind beaco
 ### Setting out
 
 - Unlock the route first: find **Jeff** at base and accept **Coordinates Above the Clouds** from the "Available" tab of his quest screen.
-- Raid Ground Zero and head for the **Lost Navigation Instrument** circle on the map; within 70 m the chief **Galebreaker Warden** wakes up (2,000 base HP, bring ammo).
+- Raid Ground Zero and head for the **Lost Navigation Instrument** circle in the middle of the map, near the Mysterious Merchant; within 70 m the chief **Galebreaker Warden** wakes up (2,000 base HP, bring ammo).
 - It always drops a good firearm; loot the **Lost Navigation Instrument** from its loot box (or salvage the wrecked instrument at the center) and bring it to Jeff.
 - Quest reward: **5,000 cash + Starmoss Salve ×2, Windward Incense ×2, Wind Lantern ×1**.
 - Once unlocked, walk to the boat you normally raid from and pick **"Depart for Sky Islands · Qinglan"**, **no BossRush ticket required**.

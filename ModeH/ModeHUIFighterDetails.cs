@@ -180,11 +180,11 @@ namespace BossRush
             CreateFighterColumn(surface, panelSize, content.PlayerFighters,
                 content.PlayerSideTitle ?? L10n.T("我方", "Your side"),
                 content.PlayerSideNote, -(columnWidth + VersusGap) * 0.5f, columnWidth, topY, height, tall,
-                content.TeamColorSides ? BlueTeamColor : BossRushUIColors.Accent);
+                content.TeamColorSides ? BlueTeamColor : BossRushUIColors.Accent, content.PlayerSidePick);
             CreateFighterColumn(surface, panelSize, content.EnemyFighters,
                 content.EnemySideTitle ?? L10n.T("敌方", "Opponents"),
                 content.EnemySideNote, (columnWidth + VersusGap) * 0.5f, columnWidth, topY, height, tall,
-                content.TeamColorSides ? RedTeamColor : EnemySideColor);
+                content.TeamColorSides ? RedTeamColor : EnemySideColor, content.EnemySidePick);
             TextMeshProUGUI versus = DetailText(surface, "Versus", "VS",
                 new Vector2(-VersusGap * 0.5f, topY - panelSize.y * 0.5f), new Vector2(VersusGap, ColumnHeaderHeight - 8f),
                 20f, BossRushUIColors.TextSecondary, TextAlignmentOptions.Center);
@@ -192,31 +192,43 @@ namespace BossRush
             versus.enableAutoSizing = false;
         }
 
-        /// <summary>一列：列头（队名 + 右侧合计战力 + 一道细分隔线），下面每名选手一张横卡；放不下才进滚动区。</summary>
+        /// <summary>
+        /// 一列：列头（队名 + 右侧合计战力 + 一道细分隔线），下面每名选手一张横卡；放不下才进滚动区。
+        /// 群战给了 <paramref name="pick"/> 时列头整块是按钮：点哪队押哪队，选中那队描本队颜色的边（2026-12-09 owner 选的方案 A，
+        /// 去掉单独一行「押哪边赢」）；队名后跟一行小字（倍率）。
+        /// </summary>
         private static void CreateFighterColumn(Transform surface, Vector2 panelSize,
             List<ModeHCardData> fighters, string title, string sideNote, float x, float width, float topY, float height,
-            bool tall, Color sideColor)
+            bool tall, Color sideColor, ModeHActionData pick)
         {
             GameObject column = ZombieModeUIHelper.CreateRect("FighterColumn", surface,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(x, 0f), panelSize, new Vector2(0.5f, 0.5f));
             float headerTop = topY - panelSize.y * 0.5f;
-            TextMeshProUGUI team = DetailText(column.transform, "Team", title,
-                new Vector2(-width * 0.5f, headerTop), new Vector2(width * 0.5f, 35f),
+            float inset = pick != null ? SidePickInset : 0f;
+            if (pick != null) CreateSidePickHeader(column.transform, pick, width, headerTop, sideColor);
+            string heading = pick != null && !string.IsNullOrEmpty(pick.Label)
+                ? title + "  <size=16>" + pick.Label + "</size>" : title;
+            TextMeshProUGUI team = DetailText(column.transform, "Team", heading,
+                new Vector2(-width * 0.5f + inset, headerTop), new Vector2(width * 0.5f - inset, 35f),
                 21f, sideColor, TextAlignmentOptions.MidlineLeft);
             team.enableAutoSizing = false;
+            team.enableWordWrapping = false;
             if (!string.IsNullOrEmpty(sideNote))
             {
                 TextMeshProUGUI note = DetailText(column.transform, "TeamNote", sideNote,
-                    new Vector2(0f, headerTop), new Vector2(width * 0.5f, 32f),
+                    new Vector2(0f, headerTop), new Vector2(width * 0.5f - inset, 32f),
                     15f, BossRushUIColors.TextSecondary, TextAlignmentOptions.MidlineRight);
                 note.enableAutoSizing = false;
             }
-            GameObject rule = ZombieModeUIHelper.CreateSeparator("TeamRule", column.transform,
-                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, headerTop - 36f), 1f,
-                BossRushUIColors.Divider);
-            RectTransform ruleRect = rule.GetComponent<RectTransform>();
-            ruleRect.sizeDelta = new Vector2(width, ruleRect.sizeDelta.y);
+            if (pick == null)
+            {
+                GameObject rule = ZombieModeUIHelper.CreateSeparator("TeamRule", column.transform,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, headerTop - 36f), 1f,
+                    BossRushUIColors.Divider);
+                RectTransform ruleRect = rule.GetComponent<RectTransform>();
+                ruleRect.sizeDelta = new Vector2(width, ruleRect.sizeDelta.y);
+            }
 
             topY -= ColumnHeaderHeight;
             height -= ColumnHeaderHeight;
@@ -249,6 +261,21 @@ namespace BossRush
                 cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 1f);
                 BuildFighterRowCard(card.transform, fighter, cardWidth, tall, sideColor);
             }
+        }
+
+        /// <summary>列头底下那块按钮：先建，队名与小字后建压在上面（DetailText 不接射线，点击落到按钮上）。</summary>
+        private static void CreateSidePickHeader(Transform column, ModeHActionData pick, float width, float headerTop, Color sideColor)
+        {
+            bool enabled = pick.Interactable && pick.OnClick != null;
+            Button button = ZombieModeUIHelper.CreateButton("SidePick", column, string.Empty,
+                new Vector2(0.5f, 1f), Vector2.zero, new Vector2(width, ColumnHeaderHeight - 6f),
+                BossRushUIColors.SurfaceRaised, 18f, new Vector2(width - 24f, ColumnHeaderHeight - 12f),
+                enabled ? new UnityEngine.Events.UnityAction(pick.OnClick) : null, enabled);
+            RectTransform rect = button.GetComponent<RectTransform>();
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, headerTop + 1f);
+            if (pick.IsSelected) StyleSelectedButton(button, sideColor, sideColor);
+            else BossRushUIKit.StyleSecondaryButton(button);
         }
 
         /// <summary>群战名单：卡上只有立绘、名字与战力（没有属性格与装备），按紧凑网格排。</summary>
@@ -610,6 +637,8 @@ namespace BossRush
         private const float CompactTileGap = 8f;
         /// <summary>列头：队名 21 号一行 + 细分隔线。</summary>
         private const float ColumnHeaderHeight = 44f;
+        /// <summary>列头是按钮时，队名与小字离按钮左右边的距离。</summary>
+        private const float SidePickInset = 14f;
         private const float FighterCardPadding = 14f;
         private const float FighterPortraitSize = 52f;
         /// <summary>高卡：立绘行 + 两行四列属性；矮卡：立绘行 + 一行八列（标签在上、数字在下）。</summary>

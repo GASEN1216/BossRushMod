@@ -262,6 +262,8 @@ namespace BossRush
                     if (!item.Stackable && item.MaxDurability > 0f) continue;
                     FoodDrink food = item.GetComponent<FoodDrink>();
                     if (food == null || food.energyValue <= 0f) continue;
+                    // 崽爱吃百兽志小动物掉的生肉（2026-12-09）：包里有就先喂它，没有再挑最便宜的吃的。
+                    if (item.TypeID == BestiaryItemIds.RawMeat) return item;
                     if (best == null || item.Value < best.Value) best = item;
                 }
                 catch (Exception) { /* 单件读取失败跳过 */ }

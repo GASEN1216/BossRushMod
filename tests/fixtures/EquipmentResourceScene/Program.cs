@@ -23,9 +23,24 @@ internal static class Program
     }
     private static void Main()
     {
+        // 2026-12-11 开局动画 / 选难度 / 片尾掉帧：这些场景没有关卡服务，场景门必须早返，且不能每帧去扫描找 LevelManager。
+        SceneManager.ActiveScene = new Scene { name = "Intro_EggPlanet" };
+        Time.frameCount = 90;
+        Check(!SceneRuntimeGate.CanRunGameplayRuntimeCached() && LevelManager.InstanceReads == 1,
+            "Scene without LevelManager is rejected after one probe");
+        for (int i = 0; i < 5; i++)
+        {
+            Time.frameCount++;
+            SceneRuntimeGate.CanRunGameplayRuntimeCached();
+        }
+        Check(!SceneRuntimeGate.CanRunGameplayRuntimeCached() && LevelManager.InstanceReads == 1,
+            "Missing LevelManager is probed at most once per second, not every frame");
+        LevelManager.SetForFixture(new LevelManager());
         SceneManager.ActiveScene = new Scene { name = "Base_SceneV2" };
+        SceneManager.ActiveSceneReads = 0;
         Time.frameCount = 100;
         Check(SceneRuntimeGate.CanRunGameplayRuntimeCached(), "Frame cache accepts gameplay scene");
+        Check(LevelManager.InstanceReads == 1, "Cached official LevelManager field is read without the scanning getter");
         Check(SceneManager.ActiveSceneReads == 1, "First frame evaluates the active scene once");
         SceneManager.ActiveScene = new Scene { name = "MainMenu" };
         Check(SceneRuntimeGate.CanRunGameplayRuntimeCached() && SceneManager.ActiveSceneReads == 1,

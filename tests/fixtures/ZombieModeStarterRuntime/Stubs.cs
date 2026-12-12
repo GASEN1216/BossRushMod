@@ -93,6 +93,10 @@ namespace BossRush
     public static class BarbedWirePackConfig { public const int TYPE_ID = 500060; }
     public static class FoldableCoverPackConfig { public const int TYPE_ID = 500059; }
     public static class L10n { public static string T(string key) { return key; } public static string T(string chinese,string english) { return english; } }
+    internal enum ZombieModeInkBannerTone { Info, Alert, Horde }
+    internal static class ZombieModeInkBanner { internal static void Show(string text, ZombieModeInkBannerTone tone) { Probe.Trace.Add("banner"); } }
+    internal enum BossRushCurtainTheme { None, Zombie }
+    internal static class BossRushCurtainRuntimeModule { internal static void NoteLeaving(BossRushCurtainTheme theme, bool fallen) { Probe.Trace.Add("curtain"); } }
     public sealed class ModBehaviour
     {
         public static void DevLog(string text) { }

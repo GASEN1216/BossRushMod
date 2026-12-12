@@ -46,7 +46,7 @@ namespace BossRush
             catch (Exception) { return false; }
         }
 
-        /// <summary>日报第 today 期读「昨天」的巢穴主 / 稀有击杀小计（只算主角亲手打倒的）。</summary>
+        /// <summary>日报第 today 期读「昨天」的巢穴主 / 稀有击杀小计（击杀口径同 BestiaryLedger.CollectKill）。</summary>
         internal static void YesterdayTally(int today, out int lair, out int rare)
         {
             lair = 0;

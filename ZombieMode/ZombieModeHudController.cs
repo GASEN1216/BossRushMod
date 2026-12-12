@@ -259,7 +259,10 @@ namespace BossRush
                 Vector2.zero, new Vector2(148f, 44f), new Vector2(0.5f, 0.5f));
             compassRect = compassRoot.GetComponent<RectTransform>();
             compassBadgeBg = compassRoot.AddComponent<Image>();
-            BossRushInkSkin.ApplyInkPanel(compassBadgeBg, true);
+            // 罗盘压在战斗画面上：HUD 深底浅字（不是宣纸卡）；墨笔边保留，按目标类别换色（SetFrameColor）。
+            compassBadgeBg.color = BossRushHudColors.Surface;
+            BossRushUI.ApplyPanelSkin(compassBadgeBg, 6, BossRushUISkinPart.Card);
+            BossRushInkSkin.AddInkFrame(compassBadgeBg, BossRushHudColors.Stroke, 1.6f);
             compassBadgeBg.raycastTarget = false;
 
             GameObject arrowObj = ZombieModeUIHelper.CreateRect("Arrow", compassRoot.transform,
@@ -271,11 +274,12 @@ namespace BossRush
             BossRushUIKit.ApplyWorldTextOutline(arrowTxt);
 
             compassText = ZombieModeUIHelper.CreateText("Label", compassRoot.transform, string.Empty, 12f,
-                Vector2.zero, new Vector2(140f, 36f), TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
+                Vector2.zero, new Vector2(140f, 36f), TextAlignmentOptions.Center, BossRushHudColors.TextPrimary);
             compassText.enableAutoSizing = true;
             compassText.fontSizeMin = 10f;
             compassText.fontSizeMax = 12f;
             compassText.fontStyle = FontStyles.Bold;
+            BossRushUIKit.ApplyWorldTextOutline(compassText);
 
             compassRoot.SetActive(false);
         }
@@ -326,6 +330,8 @@ namespace BossRush
             panelColor.a = stagePanel ? 0.44f : 0.62f;
             panelBackground.color = panelColor;
             BossRushUI.ApplyPanelSkin(panelBackground, 8, BossRushUISkinPart.Card);
+            // 与险境角标等常驻 HUD 同一套：深底 + HUD 描边。
+            BossRushUI.ApplyPanelStroke(panelBackground, 8, BossRushUISkinPart.Card, BossRushHudColors.Stroke);
             panelBackground.raycastTarget = false;
 
             GameObject textObject = ZombieModeUIHelper.CreateRect(
@@ -392,7 +398,7 @@ namespace BossRush
                 int bonusPicks;
                 ZombieModeRuntimeModule.GetUiSurgeProgress(RunId, out current, out threshold, out bonusPicks);
                 float fill = threshold > 0 ? Mathf.Clamp01((float)current / threshold) : 0f;
-                Color surgeColor = bonusPicks > 0 ? BossRushInkColors.Gold : new Color(0.32f, 0.86f, 0.72f, 1f);
+                Color surgeColor = bonusPicks > 0 ? BossRushHudColors.Accent : BossRushHudColors.SuccessText;
                 surgeBar.SetTarget(true, fill, surgeColor);
                 surgeBar.Tick(dt);
             }

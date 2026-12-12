@@ -1,6 +1,7 @@
 """Guard: BossRush 自定义物品必须通过统一按需注册表兜底。"""
 
 from pathlib import Path
+from cs_source_util import clean_source
 import sys
 
 
@@ -246,10 +247,11 @@ def main() -> int:
     birthday_calendar = Path("Integration/Birthday/BirthdayCalendar.cs").read_text(encoding="utf-8")
     if 'return "BossRush_BirthdayGift_" + year;' not in birthday_calendar:
         return fail("Birthday gift key must stay BossRush_BirthdayGift_<year> (one parcel per save per year)")
-    gift_check = "".join(extract_method(birthday_cake_runtime, "private void CheckAndGiveDecemberBirthdayCake()").split())
+    gift_check = "".join(extract_method(clean_source(birthday_cake_runtime), "private void CheckAndGiveDecemberBirthdayCake()").split())
     if "BirthdayCalendar.GiftKey(year)" not in gift_check or "Saves.SavesSystem.Save<bool>(giftKey,true);" not in gift_check:
         return fail("Birthday gift must check and write the yearly key")
-    if gift_check.find("ItemUtilities.SendToPlayer(") > gift_check.find("Saves.SavesSystem.Save<bool>(giftKey,true);"):
+    delivery = gift_check.find("if(!SkyIslandInventoryTransaction.TryDeliver(parcel[i],inventory,")
+    if not 0 <= delivery < gift_check.find("Saves.SavesSystem.Save<bool>(giftKey,true);"):
         return fail("Birthday gift must write the yearly key only after the parcel is delivered")
     if "internal void AddTagsToItem(Item itemPrefab, string[] tagNames)" not in birthday_cake_runtime:
         return fail("Birthday Cake runtime module must own the shared dynamic-item tag helper")

@@ -31,6 +31,7 @@
 - [官方能力复用与自定义地图接入规范](architecture/官方能力复用与自定义地图接入规范.md)：在立项时对照官方入口和资源归属，涵盖场景、天气、室内、搜刮、AI、撤离和验收
 - [自研着色器与官方渲染管线约定](architecture/自研着色器与官方渲染管线约定.md)：URP Deferred 的不透明与透明 pass、官方光照、数据通道与实包排查
 - [事件订阅生命周期约定](architecture/事件订阅生命周期约定.md) · [Hooks 分层约定](architecture/Hooks分层约定.md) · [Config 归位约定](architecture/Config归位约定.md) · [Utilities 去重约定](architecture/Utilities去重约定.md)
+- [隔离游戏自动化测试约定](architecture/隔离游戏自动化测试约定.md)：AI 会话与脚本打开真实游戏做无窗口验证时的授权边界、打开即静音、进程与清理要求
 - [BOSS 模板约定](architecture/BOSS模板约定.md) · [NPC 共性对比记录](architecture/NPC共性对比记录.md) · [长期架构目标](architecture/长期架构目标.md)（non-goal 登记）
 - [收集品格子边框与陈列模型](architecture/收集品格子边框与陈列模型.md)：6–8 档物品格边框（唯一接点 `ItemDisplay.Setup`）与收集品 3D 模型（唯一接点 `ItemGraphicInfo.CreateAGraphic`）的运行时设计、档次与配色、生命周期、守卫
 
@@ -38,7 +39,7 @@
 
 ## guides/ — 教程与操作手册
 
-- [Windows 隔离游戏进程与无窗口采样](guides/Windows隔离游戏进程与无窗口采样.md) — 后台跑真实游戏，不影响玩家用电脑：截图、模拟按键、改代码 2–5 秒见效，附现成脚本与踩过的坑；另有计时采样样例。
+- [Windows 隔离游戏进程与无窗口采样](guides/Windows隔离游戏进程与无窗口采样.md) — 后台跑真实游戏，不影响玩家用电脑：截图、模拟按键、改代码 2–5 秒见效，附现成脚本与踩过的坑；打开即静音，见[约定](architecture/隔离游戏自动化测试约定.md)；另有计时采样样例。
 
 内容与装备：
 

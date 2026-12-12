@@ -37,10 +37,10 @@ namespace BossRush
     {
         #region 纯判据
 
-        internal const int CommonThreshold = 50;
-        internal const int EliteThreshold = 25;
-        internal const int RareThreshold = 10;
-        internal const int LairThreshold = 5;
+        internal const int CommonThreshold = 20;
+        internal const int EliteThreshold = 10;
+        internal const int RareThreshold = 5;
+        internal const int LairThreshold = 3;
 
         /// <summary>点亮后主角对这个家族造成的伤害倍率。</summary>
         internal const float DamageDealtMultiplier = 1.15f;

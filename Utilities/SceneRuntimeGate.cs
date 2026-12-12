@@ -15,10 +15,45 @@ namespace BossRush
             if (frame != _staticCanRunFrame)
             {
                 _staticCanRunFrame = frame;
-                _staticCanRunResult = SceneRuntimeGate.CanRunGameplayRuntimeNow(
-                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+                string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                _staticCanRunResult = SceneRuntimeGate.CanRunGameplayRuntimeNow(sceneName) &&
+                                      SceneRuntimeGate.HasLevelManagerThrottled(sceneName);
             }
             return _staticCanRunResult;
+        }
+
+        private const int LevelManagerProbeIntervalMs = 1000;
+        private static readonly System.Reflection.FieldInfo _levelManagerInstanceField = typeof(LevelManager).GetField(
+            "instance", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        private static int _nextLevelManagerProbeTick;
+        private static string _levelManagerProbeScene;
+
+        /// <summary>
+        /// 当前有没有官方 LevelManager（关卡服务）。官方开局动画、选难度、片尾这几个场景没有它，
+        /// 而官方 <c>LevelManager.Instance</c> 在实例为空时<b>每读一次都整场景扫描</b>（FindFirstObjectByType），
+        /// <c>CharacterMainControl.Main</c> 也经过它；Mod 各模块每帧读十几次，过场动画就成了幻灯片
+        /// （2026-12-11 玩家反馈「开新档的开局动画、通关动画、选难度界面帧数极低」）。
+        /// 这里先读官方缓存的私有静态字段（不扫描）；为空时每个场景每秒最多扫一次，扫到后官方自己会缓存。
+        /// 字段没解析到（官方改名）时放行，退回旧行为，不把正常关卡挡住。
+        /// </summary>
+        internal static bool HasLevelManagerThrottled(string sceneName)
+        {
+            if (_levelManagerInstanceField == null || _levelManagerInstanceField.GetValue(null) as LevelManager != null)
+                return true;
+
+            int now = Environment.TickCount;
+            if (!string.Equals(sceneName, _levelManagerProbeScene, StringComparison.Ordinal))
+            {
+                _levelManagerProbeScene = sceneName;
+                _nextLevelManagerProbeTick = now;
+            }
+            if (unchecked(now - _nextLevelManagerProbeTick) < 0)
+            {
+                return false;
+            }
+
+            _nextLevelManagerProbeTick = unchecked(now + LevelManagerProbeIntervalMs);
+            return LevelManager.Instance != null;
         }
 
         internal const string StoneOutpostResourceScenePath = "Assets/StoneOutpost/StoneOutpost.unity";

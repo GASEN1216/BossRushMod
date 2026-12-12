@@ -166,13 +166,13 @@ namespace BossRush
     public enum DamageTypes { normal }
     public struct DamageInfo
     {
-        public CharacterMainControl fromCharacter; public DamageTypes damageType; public float damageValue,buffChance; public Vector3 damagePoint,damageNormal; public bool isFromBuffOrEffect; public Duckov.Buffs.Buff buff;
+        public CharacterMainControl fromCharacter; public DamageTypes damageType; public float damageValue,buffChance; public Vector3 damagePoint,damageNormal; public bool isFromBuffOrEffect; public Duckov.Buffs.Buff buff; public float armorPiercing;
         public DamageInfo(CharacterMainControl source):this() { fromCharacter=source; }
     }
     public sealed class DamageReceiver { public int Calls; public DamageInfo Last; public void Hurt(DamageInfo info) { Last=info; Calls++; } }
     public sealed class SpawnRequest
     {
-        public bool Boss,Equipment,Multiplier,Normalize,SkipLoot; public Vector3 Position; public Func<bool> Active; public Action<EnemySpawnContext> Success; public Action Failure;
+        public bool Boss,Equipment,Multiplier,Normalize,SkipLoot,SkipDragons; public Vector3 Position; public Func<bool> Active; public Action<EnemySpawnContext> Success; public Action Failure;
         public void Complete(CharacterMainControl value) { Success(new EnemySpawnContext { character=value }); }
     }
     public sealed class ModBehaviour
@@ -182,10 +182,10 @@ namespace BossRush
         public void EnsureCharacterPresetsCacheReady() { Probe.Trace.Add("ensure"); }
         public void SanitizeBossRushZombieSpawn(CharacterMainControl character,string context) { Probe.Trace.Add("sanitize"); }
         public void RegisterZombieModeEnemyRecoveryAnchorForRuntimeModule(CharacterMainControl character,Vector3 position) { Probe.Trace.Add("anchor"); }
-        public void SpawnEnemyCore(EnemyPresetInfo preset,Vector3 position,bool isBoss,Func<bool> isActiveCheck,Action<EnemySpawnContext> onSpawned,Action onFailed,bool applyEquipment,bool applyBossMultiplier,bool normalizeDamageMultiplier,bool skipBossRushLootTracking=false)
+        public void SpawnEnemyCore(EnemyPresetInfo preset,Vector3 position,bool isBoss,Func<bool> isActiveCheck,Action<EnemySpawnContext> onSpawned,Action onFailed,bool applyEquipment,bool applyBossMultiplier,bool normalizeDamageMultiplier,bool skipBossRushLootTracking=false,bool skipDragonDescendant=false,bool skipDragonKing=false)
         {
             Probe.Trace.Add(isBoss?"spawn:boss":"spawn:normal");
-            Requests.Enqueue(new SpawnRequest { Position=position,Boss=isBoss,Equipment=applyEquipment,Multiplier=applyBossMultiplier,Normalize=normalizeDamageMultiplier,SkipLoot=skipBossRushLootTracking,Active=isActiveCheck,Success=onSpawned,Failure=onFailed });
+            Requests.Enqueue(new SpawnRequest { Position=position,Boss=isBoss,Equipment=applyEquipment,Multiplier=applyBossMultiplier,Normalize=normalizeDamageMultiplier,SkipLoot=skipBossRushLootTracking,SkipDragons=skipDragonDescendant&&skipDragonKing,Active=isActiveCheck,Success=onSpawned,Failure=onFailed });
         }
     }
     internal static class BossRushInkColors { internal static readonly Color Cinnabar = default(Color), Ember = default(Color), Gold = default(Color); }

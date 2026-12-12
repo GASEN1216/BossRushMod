@@ -32,6 +32,9 @@ namespace BossRush
         private const float ClingTurnSeconds = 100f;
         /// <summary>巢本身占的半径，走路绕开它。</summary>
         private const float NestRadius = 1.35f;
+        /// <summary>四席坐满后隔多久看一次轮换位该不该换人；换下去的那只要离你这么远（不在眼前凭空消失）。</summary>
+        private const float RotateCheckSeconds = 5f;
+        private const float QuietSwapRange = 10f;
 
         private static PetNestDen _current;
 
@@ -43,6 +46,7 @@ namespace BossRush
         private float _nextTick;
         private float _nextReconcile;
         private float _nextSpawn;
+        private float _nextRotateCheck;
         private int _generation;
         private bool _spawning;
 
@@ -146,9 +150,64 @@ namespace BossRush
                 if (!_cubs[i].Alive || !StaysHome(PetNestService.TryGetPet(_cubs[i].PetId))) Remove(i);
 
             ModBehaviour owner = PetNestBaseIdleSpawner.BaseOwner;
-            if (!near || _spawning || owner == null || now < _nextSpawn || _cubs.Count >= PetNestTuning.MaxDenCubs) return;
+            if (!near || _spawning || owner == null || now < _nextSpawn) return;
+            if (_cubs.Count >= PetNestTuning.MaxDenCubs)
+            {
+                // 坐满了也要轮：新孵的、刚回来的、今天轮到的，换下轮换位上那只（不然要等谁走了才有位置）
+                if (now >= _nextRotateCheck)
+                {
+                    _nextRotateCheck = now + RotateCheckSeconds;
+                    if (TryFreeRotationSeat()) _nextSpawn = now;
+                }
+                return;
+            }
             PetNestPetRecord next = PickNext();
             if (next != null) SpawnAsync(owner, next).Forget();
+        }
+
+        /// <summary>
+        /// 四席坐满时：该出来的那只（PickNext）比轮换位上的更该在，就把轮换位上那只收回去，下次核对时它出来。
+        /// 最亲的几只不动；换下去的要闲着、没粘着你、离你 QuietSwapRange 以外。该出来的是最亲的几只之一时，顶掉不在最亲之列的那只。
+        /// </summary>
+        private bool TryFreeRotationSeat()
+        {
+            PetNestPetRecord next = PickNext();
+            if (next == null) return false;
+            bool nextIsFond = IsFond(next.id);
+            long ticks = DateTime.UtcNow.Ticks;
+            int day = DayKey();
+            CharacterMainControl player = CharacterMainControl.Main;
+            int retire = -1;
+            float lowest = float.MaxValue;
+            for (int i = 0; i < _cubs.Count; i++)
+            {
+                PetNestDenCub cub = _cubs[i];
+                PetNestPetRecord pet = PetNestService.TryGetPet(cub.PetId);
+                if (pet == null || IsFond(pet.id) || !cub.Free || cub.Clinging) continue;
+                if (player != null && (player.transform.position - cub.Position).sqrMagnitude < QuietSwapRange * QuietSwapRange) continue;
+                float score = RotationScore(pet, ticks, day);
+                if (score < lowest)
+                {
+                    lowest = score;
+                    retire = i;
+                }
+            }
+            if (retire < 0) return false;
+            if (!nextIsFond && RotationScore(next, ticks, day) <= lowest) return false;
+            Remove(retire);
+            return true;
+        }
+
+        private bool IsFond(string petId)
+        {
+            for (int slot = 0; slot < FondSlots; slot++)
+                if (_fond[slot] != null && string.Equals(_fond[slot].id, petId, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        private static int DayKey()
+        {
+            return DateTime.Now.DayOfYear + DateTime.Now.Year * 400;
         }
 
         /// <summary>
@@ -190,7 +249,7 @@ namespace BossRush
             PetNestPetRecord best = null;
             float bestScore = -1f;
             long now = DateTime.UtcNow.Ticks;
-            int day = DateTime.Now.DayOfYear + DateTime.Now.Year * 400;
+            int day = DayKey();
             for (int i = 0; i < pets.Count; i++)
             {
                 PetNestPetRecord pet = pets[i];

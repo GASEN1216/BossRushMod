@@ -577,7 +577,7 @@ namespace BossRush
         {
             if (!IsZombieModeRunValid(runId))
             {
-                return Mathf.RoundToInt(ZombieModeTuning.PreparationCountdownSeconds);
+                return ZombieModeTuning.WaveRestDefaultSeconds;
             }
 
             if (runState.SelectedPreparationDurationSeconds > 0)
@@ -588,7 +588,7 @@ namespace BossRush
                     ZombieModePreparationDurationMaximumSeconds);
             }
 
-            return Mathf.RoundToInt(ZombieModeTuning.PreparationCountdownSeconds);
+            return ZombieModeTuning.WaveRestDefaultSeconds;
         }
 
         internal void OpenZombieModePreparationDurationEditor(int runId)
@@ -1133,6 +1133,7 @@ namespace BossRush
             ResetZombieModeHorde();
             horde = null;
             ZombieModeCombatVfx.ResetStaticCaches();
+            ZombieModeInkBanner.ResetStaticCaches();
             ZombieModeEntryDebt.ResetStaticCaches();
             ZombieModeMetaService.TryFlushOnHostDestroy();
             ZombieModeMetaService.ResetStaticCaches();

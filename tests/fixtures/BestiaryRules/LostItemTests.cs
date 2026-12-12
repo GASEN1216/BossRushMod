@@ -18,6 +18,121 @@ internal static partial class Program
         ClosePreservesFailedCount(false);
         SceneSnapshotIncludesReturnedStack(false);
         SceneSnapshotIncludesReturnedStack(true);
+        ScavengerCarriesGroundMaterial();
+        ScavengerCarryCapAndDeparture();
+        ReturnStolenWhileScavenging();
+    }
+
+    /// <summary>拾荒叼地上的材料（2026-12-09）：只叼半径内最近的材料，倒下落在脚下、收回落回原处，落地即结账并能再被叼。</summary>
+    private static void ScavengerCarriesGroundMaterial()
+    {
+        var pins = new BestiaryMapPins();
+        using (var lost = new BestiaryLostItems(pins))
+        {
+            SetUpRaid(lost);
+            var far = new Item { TypeID = 500300 };
+            var near = new Item { TypeID = 500301 };
+            var junk = new Item { TypeID = 11 };
+            far.Drop(new Vector3(2.5f, 0f, 0f), true, Vector3.forward, 0f);
+            near.Drop(new Vector3(1f, 0f, 0f), true, Vector3.forward, 0f);
+            junk.Drop(new Vector3(0.2f, 0f, 0f), true, Vector3.forward, 0f);
+            var outOfReach = new Item { TypeID = 500302 };
+            outOfReach.Drop(new Vector3(9f, 0f, 0f), true, Vector3.forward, 0f);
+            BestiaryLostItems.NoteDropped(far);
+            BestiaryLostItems.NoteDropped(near);
+            BestiaryLostItems.NoteDropped(junk);
+            BestiaryLostItems.NoteDropped(outOfReach);
+            var scavenger = new CharacterMainControl();
+            BestiaryFxThiefBundle.Plays = BestiaryFxThiefBundle.Noted = 0;
+            int slot = lost.Scoop(scavenger, Vector3.zero, 3f);
+            Check(slot >= 0 && near.AgentUtilities.ActiveAgent == null && far.AgentUtilities.ActiveAgent != null
+                && junk.AgentUtilities.ActiveAgent != null && lost.Carrying(slot, scavenger) && lost.Open == 1,
+                "只叼半径内最近的一叠百兽志材料，像官方捡起那样只收拾取体，不碰别的东西");
+            Check(pins.Active.Count == 1 && BestiaryFxThiefBundle.Plays == 1 && BestiaryFxThiefBundle.Noted == 0
+                && lost.DevStolen == 0 && lost.DevScooped == 1, "叼走挂图钉、播特效但不计进小偷读数");
+            Check(lost.DevTheftBalanced && lost.DevOpenStolen == 0, "仅有拾荒材料时失物账仍应平衡");
+            Check(!lost.Holding(slot, scavenger), "拾荒叼的材料不能被小偷行为或验收当成主角失物");
+            lost.ThiefGone(slot, scavenger, Vector3.zero, true);
+            Check(lost.Carrying(slot, scavenger), "同一成员的小偷槽号碰巧复用时，不得释放拾荒材料");
+            Check(!lost.DevOutstandingCounts().ContainsKey(500301) && lost.DevFind(BestiaryLostState.Held, out _, out _, out _) < 0,
+                "叼着的地上材料不算主角的失物");
+            lost.CarrierGone(slot, new CharacterMainControl(), new Vector3(5f, 0f, 0f), true);
+            Check(lost.Carrying(slot, scavenger) && near.AgentUtilities.ActiveAgent == null, "别的成员放不下这一叠");
+            lost.CarrierGone(slot, scavenger, new Vector3(5f, 0f, 0f), true);
+            Check(near.AgentUtilities.ActiveAgent != null && near.DroppedAt.x == 5f && lost.Open == 0 && pins.Active.Count == 0
+                && lost.DevCarryDropped == 1 && ItemUtilities.SendCalls == 0, "拾荒者倒下：那叠落在它脚下、结账摘图钉，不送给主角");
+            int again = lost.Scoop(scavenger, new Vector3(5f, 0f, 0f), 3f);
+            Check(again >= 0 && near.AgentUtilities.ActiveAgent == null, "落地后重新记进地上，还能再被叼");
+            lost.CarrierGone(again, scavenger, Vector3.zero, false);
+            Check(near.AgentUtilities.ActiveAgent != null && near.DroppedAt.x == 5f && lost.Open == 0, "被收回：那叠落回叼走前躺的地方");
+            lost.Tick(17);
+            Check(LevelManager.EvacuationSubscribers == 0 && SceneLoader.LoadingSubscribers == 0, "叼着的都结了就退订");
+        }
+    }
+
+    /// <summary>拾荒最多同时叼两叠（给小偷留格）；撤离时叼着的直接销毁，不送给主角。</summary>
+    private static void ScavengerCarryCapAndDeparture()
+    {
+        using (var lost = new BestiaryLostItems(new BestiaryMapPins()))
+        {
+            SetUpRaid(lost);
+            var stacks = new Item[3];
+            for (int i = 0; i < stacks.Length; i++)
+            {
+                stacks[i] = new Item { TypeID = 500310 + i };
+                stacks[i].Drop(new Vector3(i * 0.5f, 0f, 0f), true, Vector3.forward, 0f);
+                BestiaryLostItems.NoteDropped(stacks[i]);
+            }
+            int a = lost.Scoop(new CharacterMainControl(), Vector3.zero, 3f);
+            int b = lost.Scoop(new CharacterMainControl(), Vector3.zero, 3f);
+            int c = lost.Scoop(new CharacterMainControl(), Vector3.zero, 3f);
+            Check(a >= 0 && b >= 0 && c < 0 && lost.Open == 2 && stacks[2].AgentUtilities.ActiveAgent != null, "同时最多叼两叠");
+            var player = LevelManager.Instance.MainCharacter;
+            player.CharacterItem.Inventory.Put(new Item());
+            Check(lost.Steal(player, new CharacterMainControl(), 1, 0, 0) >= 0, "叼满两叠后小偷仍有格子");
+            Check(lost.DevTheftBalanced && lost.DevOpenStolen == 1, "两叠拾荒材料和一件主角失物分别核账");
+            ItemUtilities.Receive = player.CharacterItem.Inventory.Put;
+            SceneLoader.StartLoading();
+            Check(lost.Open == 0 && stacks[0].Destroyed && stacks[1].Destroyed && ItemUtilities.SendCalls == 1 && lost.DevReturned == 1,
+                "切图：叼着的地上材料销毁，只把小偷摸走的那件送回");
+            var late = new Item { TypeID = 500320 };
+            late.Drop(Vector3.zero, true, Vector3.forward, 0f);
+            BestiaryLostItems.NoteDropped(late);
+            Check(lost.Scoop(new CharacterMainControl(), Vector3.zero, 3f) < 0, "切图后不再记、不再叼");
+        }
+    }
+
+    private static void ReturnStolenWhileScavenging()
+    {
+        using (var lost = new BestiaryLostItems(new BestiaryMapPins()))
+        {
+            var player = new CharacterMainControl();
+            var stolen = SetUpTheft(lost, player, new CharacterMainControl(), false);
+            var material = new Item { TypeID = 500240 };
+            material.Drop(Vector3.zero, true, Vector3.forward, 0f);
+            BestiaryLostItems.NoteDropped(material);
+            var carrier = new CharacterMainControl();
+            int slot = lost.Scoop(carrier, Vector3.zero, 3f);
+            lost.DevReturnAll();
+            Check(stolen.InInventory == player.CharacterItem.Inventory && lost.DevOpenStolen == 0 && lost.DevTheftBalanced,
+                "主动归还送回主角的原件");
+            Check(lost.Carrying(slot, carrier) && lost.Open == 1 && !material.Destroyed && lost.DevListening,
+                "主动归还不销毁拾荒者的材料，继续监听离场");
+            SceneLoader.StartLoading();
+            Check(material.Destroyed && !lost.DevListening && lost.Open == 0 && lost.DevLastReturn == BestiaryLostEvent.ReturnCall,
+                "切图只清掉拾荒材料，保留主角失物原本的归还原因");
+        }
+    }
+
+    private static void SetUpRaid(BestiaryLostItems lost)
+    {
+        LevelManager.Instance = new LevelManager { MainCharacter = new CharacterMainControl() };
+        BestiaryRuntimeModule.Current = new BestiaryRuntimeModule { Raid = new BestiaryRaid { Level = LevelManager.Instance, LostItems = lost } };
+        PlayerStorage.Inventory = new Inventory();
+        PlayerStorage.Receipts.Clear();
+        ItemUtilities.SendCalls = 0;
+        ItemUtilities.Receive = LevelManager.Instance.MainCharacter.CharacterItem.Inventory.Put;
+        lost.Tick(17);
     }
 
     private static void SceneSnapshotIncludesReturnedStack(bool buffer)

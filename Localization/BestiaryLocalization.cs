@@ -34,6 +34,11 @@ namespace BossRush
         internal const string PinThief = "BossRush_Bestiary_Pin_Thief";
         internal const string PinLostItem = "BossRush_Bestiary_Pin_LostItem";
         internal const string NoticeStolen = "BossRush_Bestiary_Notice_Stolen";
+        // ---- 生态（2026-12-09）：拾荒成员叼着材料时的图钉；夜行 / 雨雪天家族换班撤离时的见闻（每趟最多一句） ----
+        internal const string PinCarrying = "BossRush_Bestiary_Pin_Carrying";
+        internal const string NoticeShiftDawn = "BossRush_Bestiary_Notice_ShiftDawn";
+        internal const string NoticeShiftDusk = "BossRush_Bestiary_Notice_ShiftDusk";
+        internal const string NoticeShiftWeather = "BossRush_Bestiary_Notice_ShiftWeather";
         // ---- 提示（官方右侧提示条，P4 旗帜）：{0} 是旗帜的物品名 ----
         internal const string NoticeBannerEarned = "BossRush_Bestiary_Notice_BannerEarned";
         internal const string NoticeBannerStored = "BossRush_Bestiary_Notice_BannerStored";
@@ -58,6 +63,10 @@ namespace BossRush
             PinThief, "小偷", "Thief",
             PinLostItem, "失物", "Lost Item",
             NoticeStolen, "包里少了一件东西。", "Something's missing from your pack.",
+            PinCarrying, "叼着东西", "Carrying loot",
+            NoticeShiftDawn, "天亮了，夜里那拨在往回撤。", "Dawn. The night prowlers are heading home.",
+            NoticeShiftDusk, "天黑了，白天那拨在往回撤。", "Dusk. The day crowd is heading home.",
+            NoticeShiftWeather, "天变了，跟着天气出来的那拨在往回撤。", "The weather's turned. The ones that came with it are heading home.",
             NoticeBannerEarned, "得了一面{0}。", "You earned the {0}.",
             NoticeBannerStored, "得了一面{0}，放在仓库里。", "You earned the {0}. It's in your storage.",
             InteractCrownworm, "捧起来", "Scoop up",

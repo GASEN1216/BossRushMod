@@ -149,7 +149,7 @@ python tools/run_guards.py --filter OfficialCompileList
 
 ## 8. 验证与如实交付
 
-代码改动依次跑相关守卫（大改动全量）、Windows 真编译、可隔离的执行回归；改 Wiki 再跑站点构建，改变专题时更新 `.qoder/repowiki/`，运行时行为、界面和观感能在隔离副本里验的自己验，不留给 owner：`python -X utf8 docs/guides/isolated-sampling/live/live.py`（无参数看用法；无窗口，不碰正式安装与玩家存档，owner 已授权）。先用文字检查，改了观感再看图，用完 `down`。语法探针只证明语法，不等于正式编译。
+代码改动依次跑相关守卫（大改动全量）、Windows 真编译、可隔离的执行回归；改 Wiki 再跑站点构建，改变专题时更新 `.qoder/repowiki/`，运行时行为、界面和观感能在隔离副本里验的自己验，不留给 owner：`python -X utf8 docs/guides/isolated-sampling/live/live.py`（无参数看用法；无窗口、打开即静音、不碰正式安装与玩家存档，owner 已授权；静音与进程边界见 `docs/architecture/隔离游戏自动化测试约定.md`）。先用文字检查，改了观感再看图，用完 `down`。语法探针只证明语法，不等于正式编译。
 证据分级：L1 为玩家入口到生产逻辑的静态接线；L2 为守卫、回归和离线属性测试；L3 为真实游戏进程。编译、守卫与部署成功不得写成「已生效 / 已验证可玩」。拿不到 L3 时给按键、观察位置和不合格条件的人工清单；未采样不宣称无性能问题，无法验证写明原因。
 纯文档至少核对引用路径与规则冲突；脚本、守卫、资源路径或文档命令按影响范围验证。
 

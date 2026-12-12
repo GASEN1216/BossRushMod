@@ -478,6 +478,10 @@ internal static partial class Program
         }
         BestiaryFamily plain = catalog.Families.First(f => f.Traits == BestiaryTrait.None && f.Affixes.Count == 0 && f.Gait == BestiaryMechanicRules.DefaultGait);
         Check(CodexBestiaryText.Habits(plain, true) == "见人就打" && CodexBestiaryText.Habits(plain, false) == "fights on sight", "什么习性都没有：见人就打");
+        Check(CodexBestiaryText.FoodChain(new[] { "甲", "乙" }, new[] { "丙" }, true) == "吃：甲、乙　怕：丙"
+            && CodexBestiaryText.FoodChain(new[] { "A" }, new[] { "B", "C" }, false) == "Eats A · Fears B, C", "食物链：吃谁、怕谁一行写完");
+        Check(CodexBestiaryText.FoodChain(new string[0], new[] { "丙" }, true) == "怕：丙" && CodexBestiaryText.FoodChain(new[] { "甲" }, null, true) == "吃：甲"
+            && CodexBestiaryText.FoodChain(null, new string[0], false) == "—", "食物链：只有一边写一边，都没有写「—」");
         Check(CodexBestiaryText.Habits(null, true) == "见人就打", "空家族不出错");
         Check(CodexBestiaryText.KillLine(12, 0, true) == "12" && CodexBestiaryText.KillLine(12, 3, true) == "12（岚染 3）"
             && CodexBestiaryText.KillLine(12, 3, false) == "12 (storm-touched 3)", "击杀一行：岚染单写");

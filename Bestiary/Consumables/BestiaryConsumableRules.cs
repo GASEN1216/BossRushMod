@@ -79,6 +79,8 @@ namespace BossRush
         internal const float TrapRadius = 0.9f, TrapHeight = 1.2f;
         /// <summary>浮石粉：下落速度不超过这个（米 / 秒）；官方重力约 9.8，跳一下的初速约 5，所以只压下落、不压起跳。</summary>
         internal const float PumiceFallSpeed = 2.5f;
+        /// <summary>浮石粉轻身（2026-12-09）：负重上限 +20%（官方 MaxWeight，PercentageAdd），一直到离开这张图；同一趟再用不叠。</summary>
+        internal const float PumiceWeightPercent = 0.2f;
         /// <summary>官方雨天在出击图里给电的元素系数额外 +0.2（Health.ElementFactor，Health.cs:233–237）。</summary>
         internal const float OfficialRainElectricBonus = 0.2f;
         /// <summary>小动物围着饵站的那一圈（米）：按序号错开，免得叠成一只。</summary>

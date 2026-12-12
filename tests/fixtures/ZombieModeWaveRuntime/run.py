@@ -37,11 +37,12 @@ def main():
     runtime = read("ZombieMode/ZombieModeRuntimeModule.cs")
     sweep = read("ZombieMode/ZombieModeRuntimeModule_BossSilentDeathSweep.cs")
     objectives = read("ZombieMode/ZombieModeWaveObjectives.cs")
-    source ="using System; using System.Collections; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.UI; using Cysharp.Threading.Tasks;\nnamespace BossRush {\n"
+    source ="using System; using System.Collections; using System.Collections.Generic; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.UI; using Cysharp.Threading.Tasks;\nnamespace BossRush {\n"
     for name in ("ZombieModeLifecyclePhase", "ZombieModeCombatPhase", "ZombieModeEnemyKind", "ZombieModeRunOnlyObjectKind",
                  "ZombieModeWaveObjectiveType"):
         source += member(models, "public enum " + name) + "\n"
     source += member(tuning, "public static class ZombieModePhaseGuards") + "\n"
+    source += member(models, "public sealed class ZombieModeBossLifecycleTrack") + "\n"
     settlement_constants = [line.strip() for line in tuning.splitlines()
                             if line.strip().startswith("public const float SettlementMaxWaitSeconds = Pacing.")]
     assert len(settlement_constants) == 1, settlement_constants
@@ -103,15 +104,18 @@ def main():
     ):
         source += member(extraction, signature) + "\n"
     source += member(runtime, "internal bool IsZombieModeRunValid(") + "\n"
-    # Boss 波死亡兜底（2026-11-06）：字段与两个方法逐字取自生产文件。
+    # 死亡轮询和宽限时间取自生产文件。补刀由 Stubs 代替（替身 Health 没有 Hurt）。
     sweep_fields = [line.strip() for line in sweep.splitlines()
-                    if line.strip().startswith("private float zombieModeBossSilentDeathSweepNextTime;")]
-    assert len(sweep_fields) == 1, sweep_fields
-    source += sweep_fields[0] + "\n"
+                    if line.strip().startswith(("private float zombieModeBossSilentDeathSweepNextTime;",
+                                                "private const float BossBrokenHealthGraceSeconds = "))]
+    assert len(sweep_fields) == 2, sweep_fields
+    source += "\n".join(sweep_fields) + "\n"
     for signature in ("private void SweepZombieModeSilentBossDeaths(", "private void SettleZombieModeUnroutedBoss("):
         source += member(sweep, signature) + "\n"
     # 2026-12-08: an objective timeout must never kill; the stub Health has no Hurt, so the compile also rejects routing through Hurt.
-    source += member(objectives, "private void ApplyZombieModeObjectiveTimeoutPenalty(") + "\n"
+    for signature in ("private bool IsZombieModeObjectiveCompleted(", "private bool TickZombieModeWaveObjective(",
+                      "private void TickDefendTowerObjective(", "private void ApplyZombieModeObjectiveTimeoutPenalty("):
+        source += member(objectives, signature) + "\n"
     source += "internal void ApplyObjectiveTimeoutForTest() { ApplyZombieModeObjectiveTimeoutPenalty(runState.RunId); }\n"
     source += "}}\n"
     generated = OUT / "Production.cs"

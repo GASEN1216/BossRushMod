@@ -164,7 +164,12 @@ namespace BossRush
                 case 6: return StormSurgeState.FlippedNow;
                 case 7: return d.SeenCritters.Count > 0;
                 case 8: return ArchaeologistQuests.KnownBiomes() >= BestiaryItemIds.BiomeCount;
-                default: return ArchaeologistQuests.Known(f => true) >= BestiaryData.Catalog.Families.Count;
+                case 9: return ArchaeologistQuests.Known(f => true) >= BestiaryData.Catalog.Families.Count;
+                // 进度话题按区间：顺序选题时前面的档位早于后面的，旧档已经越过的那一档不再补说（三面旗之于十面旗，半本之于全本）。
+                case 10: return d.BannersIssued.Count >= 3 && d.BannersIssued.Count < 10;
+                case 11: { int known = ArchaeologistQuests.Known(f => true), total = BestiaryData.Catalog.Families.Count; return known * 2 >= total && known < total; }
+                case 12: return d.BannersIssued.Count >= 10;
+                default: return false;
             }
         }
 

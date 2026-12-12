@@ -1,13 +1,14 @@
 // ============================================================================
 // ZombieModeHordeRules.cs - 尸团与组合技的数值与纯规则（定稿 docs/design/zombie-mode/尸团与组合技设计_2026-12-08.md）
 // ============================================================================
-// 这里只有常量与纯函数，不碰 Unity：哪一波出尸团、出哪一种、多大、打断要杀几只、尸山怎么分层、尸蛇断在哪、
+// 这里只有常量、纯函数和尸蛇外壳转伤去重的小账本（纯数据），不碰 Unity：哪一波出尸团、出哪一种、多大、打断要杀几只、尸山怎么分层、尸蛇断在哪、
 // 剥皮按多少伤害掉一只、各招伤主角最大生命的几成。运行时（ZombieModeHordeRuntime 与各形态）只读这里，
 // 离线夹具 tests/fixtures/ZombieModeHordeRules 直接编译本文件逐条核对。
 // 难度按 owner 2026-12-08 拍板的「明显更难」：尸团是额外压力，被碾可以致死；击溃奖励同步加重。
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
 
 namespace BossRush
 {
@@ -56,6 +57,9 @@ namespace BossRush
     internal static class ZombieModeHordeTuning
     {
         // ---------------- 出场节奏（递进式）----------------
+        /// <summary>第 3 波固定来一团尸球当初见（owner 2026-12-08：第 7 波才见到第一团太晚）；第 7 波起照旧。</summary>
+        internal const int OpenerWave = 3;
+        internal const ZombieModeHordeKind OpenerKind = ZombieModeHordeKind.Ball;
         internal const int FirstEventWave = 7;
         internal const int EveryWaveFromWave = 16;
         internal const int HighCorruptionEveryWaveFromWave = 11;
@@ -68,14 +72,22 @@ namespace BossRush
         /// <summary>第 26 波起，第一团散了之后隔这么久再来一团。</summary>
         internal const int SecondEventFromWave = 26;
         internal const float SecondEventGapSeconds = 25f;
+        /// <summary>摆不下时：先隔 3 秒换一种找，三次以后每隔这么久再找，直到这一波结束（Boss 召集同样）。</summary>
+        internal const float PlaceRetrySeconds = 5f;
+        /// <summary>第 3 波的初见尸球还没登场时压着本波结算；连找这么多次都摆不下就放行，不把这一波卡死。</summary>
+        internal const int OpenerHoldAttempts = 4;
+        /// <summary>本波目标已达成、初见尸球还在等开场延时：提前到这么久以后登场。</summary>
+        internal const float OpenerHurrySeconds = 1.5f;
         internal const float BossSummonFirstRatio = 0.6f;
         internal const float BossSummonSecondRatio = 0.3f;
 
         // ---------------- 集结与打断 ----------------
         internal const float WarnSeconds = 1.5f;
         internal const float GatherSeconds = 3f;
-        internal const float GatherDistanceMin = 10f;
-        internal const float GatherDistanceMax = 13f;
+        internal const float GatherDistanceMin = 11f;
+        internal const float GatherDistanceMax = 14f;
+        /// <summary>集结点周围多大一圈不能有树（只查核心；巨型的身子盖过树冠是允许的，零号区大片空地太少）。</summary>
+        internal const float GatherTreeClearance = 2.5f;
         internal const float GatherPullRadius = 26f;
         internal const float GatherSpeed = 6.5f;
         internal const float GatherArriveRadius = 3.2f;
@@ -83,16 +95,52 @@ namespace BossRush
         /// <summary>就近抽人占一半，另一半在集结点外围新刷（额外压力）。</summary>
         internal const float PulledFraction = 0.5f;
 
+        // ---------------- 巨型化（owner 2026-12-08：整个露出来要占屏幕八成；一屏约 28×20 米地面、高度按 0.57 投影）----------------
+        /// <summary>尸球满员时的半径（直径 13 米，约占屏高八成）；剥光时缩到 BallMinRadius。</summary>
+        internal const float BallGiantRadius = 6.5f;
+        internal const float BallMinRadius = 2.6f;
+        /// <summary>尸堆里烘焙身体的数目（外层贴满、里层填缝）。</summary>
+        internal const int BallMassOuter = 170;
+        internal const int BallMassInner = 40;
+        /// <summary>会动、会被剥落的那几十具复制品的缩放。</summary>
+        internal const float GiantCorpseScale = 1.7f;
+        /// <summary>尸球成型时往背离主角的方向挪多远（直径 13 米，留出起步的距离）。</summary>
+        internal const float BallFormBackoff = 2.5f;
+        /// <summary>撞墙判定的探测球半径上限（整颗球去探会擦到路边每一堵墙）。</summary>
+        internal const float BallCrashProbeRadius = 2.8f;
+        internal const float BallCoreRadius = 2f;
+        /// <summary>尸山：底层到顶层三段圆台（底半径、顶半径、底高），山主坐在顶上。</summary>
+        internal const float MountainBaseRadius = 9f;
+        internal const float MountainLayerHeight = 3.3f;
+        internal const float MountainLordScale = 2.6f;
+        internal const int MountainMassPerLayer = 95;
+        internal const float MountainFormBackoff = 5f;
+        /// <summary>尸墙：举盾者放大、间距拉开，盾后一垛尸浪。</summary>
+        internal const float WallBearerScale = 1.8f;
+        internal const float WallHeapHeight = 4.6f;
+        internal const float WallHeapDepth = 3.2f;
+        internal const int WallHeapBodies = 16;
+        /// <summary>尸蛇：每一节一圈尸体（半径、身体数），蛇头大一圈。</summary>
+        internal const float SnakeBodyRadius = 1.35f;
+        internal const int SnakeBodiesPerSegment = 11;
+        internal const float SnakeHeadRadius = 1.8f;
+        internal const int SnakeHeadBodies = 18;
+        internal const float SnakeHeadScale = 2.3f;
+        /// <summary>勒紧判定：圈上各节绕主角一周，最大的缺口不超过这么多度才算真被圈住。</summary>
+        internal const float SqueezeMaxGapDegrees = 75f;
+        /// <summary>碾压、雪崩、冲咬的穿甲（官方减伤 ×2/(护甲−穿甲+2)，6 级头甲也挡不住一半）。</summary>
+        internal const float HeavyArmorPiercing = 3f;
+
         // ---------------- 尸球 ----------------
         internal const int BallMembers = 24;
-        internal const float BallTopSpeed = 8.5f;
-        internal const float BallAccelerateSeconds = 2f;
-        internal const float BallTurnDegreesPerSecond = 70f;
+        internal const float BallTopSpeed = 6.8f;
+        internal const float BallAccelerateSeconds = 2.2f;
+        internal const float BallTurnDegreesPerSecond = 42f;
         internal const float BallCrushFraction = 0.70f;
-        internal const float BallCrushKnockMeters = 6f;
+        internal const float BallCrushKnockMeters = 8f;
         internal const float BallCrushCooldownSeconds = 1.2f;
-        /// <summary>碾过去以后收不住、直冲多久才开始掉头（侧甩 6 米加急转半径约 3.5 米，不冲一段 1.5 秒就又碾上来了）。</summary>
-        internal const float BallCrushCarrySeconds = 1f;
+        /// <summary>碾过去以后收不住、直冲多久才开始掉头（球直径 13 米，不冲一段就又碾上来了）。</summary>
+        internal const float BallCrushCarrySeconds = 1.4f;
         internal const float BallCrashSpeed = 5f;
         internal const float BallCrashHitStopSeconds = 0.4f;
         internal const float BallCoreCycleSeconds = 4f;
@@ -111,18 +159,18 @@ namespace BossRush
         internal const float MountainLifetimeSeconds = 45f;
         internal const float AvalancheWarnSeconds = 1.2f;
         internal const float AvalancheAngleDegrees = 60f;
-        internal const float AvalancheReach = 12f;
+        internal const float AvalancheReach = 20f;
         internal const float AvalancheFraction = 0.50f;
         /// <summary>每塌一层，掉下来的三分之一变真丧尸冲出。</summary>
         internal const float CollapseSpillFraction = 1f / 3f;
 
         // ---------------- 尸蛇 ----------------
         internal const int SnakeSegments = 14;
-        internal const float SnakeSpeed = 6f;
-        internal const float SnakeSpacing = 0.95f;
-        internal const float CoilStartDistance = 8f;
-        internal const float CoilRadiusStart = 7f;
-        internal const float CoilRadiusEnd = 2f;
+        internal const float SnakeSpeed = 7f;
+        internal const float SnakeSpacing = 2f;
+        internal const float CoilStartDistance = 12f;
+        internal const float CoilRadiusStart = 10f;
+        internal const float CoilRadiusEnd = 4.6f;
         internal const float CoilShrinkSeconds = 4f;
         internal const float CoilHoldSeconds = 3f;
         internal const float SqueezeFractionPerSecond = 0.25f;
@@ -130,21 +178,21 @@ namespace BossRush
         internal const int SnakeMinimumSegments = 4;
         internal const float BiteWindupSeconds = 0.6f;
         internal const float BiteFraction = 0.40f;
-        internal const float BiteReach = 2.2f;
+        internal const float BiteReach = 3.6f;
         internal const float BiteCooldownSeconds = 3.5f;
         internal const float SnakeLifetimeSeconds = 45f;
 
         // ---------------- 尸墙 ----------------
         internal const int WallBearers = 8;
         internal const int WallFollowers = 12;
-        internal const float WallSpacing = 1.05f;
+        internal const float WallSpacing = 2.1f;
         internal const float WallSpeed = 2.2f;
         internal const float WallTurnDegreesPerSecond = 35f;
         internal const float WallShieldHealthPerBearerFraction = 1.6f;
         internal const float WallExplosionMultiplier = 3f;
         internal const float WallBashFraction = 0.30f;
         internal const float WallBashKnockMeters = 4f;
-        internal const float WallBashReach = 1.6f;
+        internal const float WallBashReach = 2.8f;
         internal const float WallBashCooldownSeconds = 1.6f;
         internal const float WallLifetimeSeconds = 50f;
 
@@ -210,6 +258,11 @@ namespace BossRush
         internal const int InterruptRequisitions = 1;
         internal const int DefeatSurge = 70;
         internal const int DefeatRequisitions = 2;
+        /// <summary>击溃一团额外多给的选卡次数（owner 要击溃奖励同步加重）。</summary>
+        internal const int DefeatExtraCardPicks = 1;
+        /// <summary>Boss 召集：每波最多几团、两团至少隔多久。</summary>
+        internal const int BossSummonsPerWave = 3;
+        internal const float BossSummonGapSeconds = 20f;
     }
 
     internal static class ZombieModeHordeRules
@@ -219,9 +272,16 @@ namespace BossRush
             return wave > 0 && wave % 5 == 0;
         }
 
-        /// <summary>这一波有没有尸团事件：第 2 周期起每周期第 2、4 波；第 16 波起每个普通波；腐化 ≥ 75 时第 11 波起每个普通波。</summary>
+        /// <summary>第 3 波的初见尸团（固定尸球、不占登场顺序）。</summary>
+        internal static bool IsOpenerWave(int wave)
+        {
+            return wave == ZombieModeHordeTuning.OpenerWave;
+        }
+
+        /// <summary>这一波有没有尸团事件：第 3 波初见；第 2 周期起每周期第 2、4 波；第 16 波起每个普通波；腐化 ≥ 75 时第 11 波起每个普通波。</summary>
         internal static bool IsEventWave(int wave, float corruption)
         {
+            if (IsOpenerWave(wave)) return true;
             if (wave < ZombieModeHordeTuning.FirstEventWave || IsBossWave(wave)) return false;
             if (wave >= ZombieModeHordeTuning.EveryWaveFromWave) return true;
             if (corruption >= ZombieModeHordeTuning.HighCorruptionLevel && wave >= ZombieModeHordeTuning.HighCorruptionEveryWaveFromWave) return true;
@@ -385,14 +445,15 @@ namespace BossRush
             return 1f + 0.35f * shed;
         }
 
-        /// <summary>尸球的视觉半径：按成员数立方根放大（24 只约 1.9 米）。</summary>
-        internal static float BallRadius(int members)
+        /// <summary>尸球的半径：满员 6.5 米，按剩下的外皮比例线性缩到 2.6 米（剥光时）。</summary>
+        internal static float BallRadius(int remaining, int initial)
         {
-            if (members <= 0) return 0.5f;
-            return (float)(0.66 * Math.Pow(members, 1.0 / 3.0));
+            if (initial <= 0) return ZombieModeHordeTuning.BallMinRadius;
+            float left = Math.Min(1f, Math.Max(0f, remaining / (float)initial));
+            return ZombieModeHordeTuning.BallMinRadius + (ZombieModeHordeTuning.BallGiantRadius - ZombieModeHordeTuning.BallMinRadius) * left;
         }
 
-        /// <summary>尸蛇缠绕的当前半径：4 秒从 7 米收到 2 米（缓入缓出）。</summary>
+        /// <summary>尸蛇缠绕的当前半径：4 秒从 10 米收到 4.6 米（缓入缓出）。</summary>
         internal static float CoilRadius(float coilSeconds)
         {
             float t = Math.Min(1f, Math.Max(0f, coilSeconds / ZombieModeHordeTuning.CoilShrinkSeconds));
@@ -409,6 +470,26 @@ namespace BossRush
             float dist = (float)Math.Sqrt(dist2);
             float cos = (dx * forwardX + dz * forwardZ) / dist;
             return cos >= (float)Math.Cos(angleDegrees * 0.5 * Math.PI / 180.0);
+        }
+
+        /// <summary>
+        /// 勒紧判定：各节绕主角的方位角（度，任意顺序），最大缺口不超过 maxGap 才算圈住。
+        /// 少于 3 节不算；方位角数组会被排序。
+        /// </summary>
+        internal static bool Encloses(float[] angles, int count, float maxGap)
+        {
+            if (angles == null || count < 3) return false;
+            Array.Sort(angles, 0, count);
+            float worst = angles[0] + 360f - angles[count - 1];
+            for (int i = 1; i < count; i++) worst = Math.Max(worst, angles[i] - angles[i - 1]);
+            return worst <= maxGap;
+        }
+
+        /// <summary>普通丧尸每个周期（5 波）的生命成长：第 1 周期 ×1，之后每周期 +12%，最多 ×2.2。</summary>
+        internal static float NormalHealthGrowth(int wave)
+        {
+            int cycle = Math.Max(0, (wave - 1) / 5);
+            return Math.Min(2.2f, 1f + 0.12f * cycle);
         }
 
         /// <summary>主角最大生命的几成（护甲照常减，不在这里算）。</summary>
@@ -444,6 +525,112 @@ namespace BossRush
         {
             t = Math.Min(1f, Math.Max(0f, t));
             return 4f * apex * t * (1f - t);
+        }
+    }
+
+    /// <summary>
+    /// 尸蛇外壳转伤去重（2026-12-09）：一节外壳把里面那只真丧尸整个包住，一下伤害常常两个都碰得到，外壳再转一次就算了两下。
+    /// 子弹按颗去重（<see cref="ForwardBulletHit"/>）；近战一刀、Mod 武器的横扫这类不是子弹的，扫范围里每个受击体各砍一次，
+    /// 先砍外壳还是先砍里面那只不一定：外壳挨的先压着（<see cref="Hold"/>），这一刀扫完（下一次 Tick 的 <see cref="Flush"/>）
+    /// 再看同一人、同一把武器、同一帧有没有直接打中里面那只（<see cref="NoteDirect"/>），打中过就丢掉，没有才转。
+    /// </summary>
+    internal sealed class ZombieModeHordeShellLedger<T>
+    {
+        private const int DirectSoftCap = 64;
+
+        private struct Held
+        {
+            internal int Target;
+            internal object From;
+            internal int Weapon;
+            internal int Frame;
+            internal T Payload;
+        }
+
+        private struct Direct
+        {
+            internal int Target;
+            internal object From;
+            internal int Weapon;
+            internal int Frame;
+        }
+
+        private readonly List<Held> held = new List<Held>();
+        private readonly List<Direct> direct = new List<Direct>();
+        private Held[] flushing = new Held[8];
+
+        internal int HeldCount { get { return held.Count; } }
+        internal int DirectCount { get { return direct.Count; } }
+
+        /// <summary>外壳挨了一下不是子弹的：先压着，等这一刀扫完再定转不转。</summary>
+        internal void Hold(int target, object from, int weapon, int frame, T payload)
+        {
+            held.Add(new Held { Target = target, From = from, Weapon = weapon, Frame = frame, Payload = payload });
+        }
+
+        /// <summary>里面那只被直接打中（外壳转过去的那下由调用方挡掉，不记）。</summary>
+        internal void NoteDirect(int target, object from, int weapon, int frame)
+        {
+            // 平时每次 Tick 都清；万一很久没 Tick（暂停着又挨打），只留这一帧的。
+            if (direct.Count >= DirectSoftCap) direct.RemoveAll(d => d.Frame < frame);
+            direct.Add(new Direct { Target = target, From = from, Weapon = weapon, Frame = frame });
+        }
+
+        /// <summary>
+        /// 结算压着的：同一人、同一把武器、同一帧直接打中过同一只的丢掉，其余交给 apply；结算完两张表都清空。
+        /// 先拷出来再清，apply 里打出的伤害、击杀回调再记账也不会改到正在走的表。
+        /// </summary>
+        internal void Flush(Action<T> apply)
+        {
+            if (held.Count == 0)
+            {
+                direct.Clear();
+                return;
+            }
+            int count = held.Count;
+            if (flushing.Length < count) flushing = new Held[Math.Max(count, flushing.Length * 2)];
+            int kept = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Held h = held[i];
+                if (!HitDirectly(h)) flushing[kept++] = h;
+            }
+            held.Clear();
+            direct.Clear();
+            for (int i = 0; i < kept; i++)
+            {
+                T payload = flushing[i].Payload;
+                flushing[i] = default(Held);
+                if (apply != null) apply(payload);
+            }
+        }
+
+        internal void Clear()
+        {
+            held.Clear();
+            direct.Clear();
+        }
+
+        private bool HitDirectly(Held h)
+        {
+            for (int i = 0; i < direct.Count; i++)
+            {
+                Direct d = direct[i];
+                if (d.Target == h.Target && d.Frame == h.Frame && d.Weapon == h.Weapon && ReferenceEquals(d.From, h.From)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 子弹打在外壳上要不要转给里面那只。hits 是正在打外壳的那颗子弹的已打中列表（官方先记再结算，最后一个就是外壳）。
+        /// 这颗之前已经撞上里面那只（同一步里射线命中不保证由近到远）→ 不转；没撞上 → 转，并把里面那只记成已打中，穿透过去不再打一次。
+        /// </summary>
+        internal static bool ForwardBulletHit(IList<T> hits, T inner)
+        {
+            if (hits == null || inner == null) return true;
+            if (hits.Contains(inner)) return false;
+            hits.Add(inner);
+            return true;
         }
     }
 }

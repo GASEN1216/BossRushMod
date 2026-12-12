@@ -15,6 +15,17 @@ ZombieMode/ZombieModeHordeRules.cs，执行回归 ZombieModeHordeRules 直接编
    都在 Localization/ZombieModeHordeLocalization.cs 注入且中英都非空；注入入口挂在 InjectZombieModeLocalization。
 7. 尸团文件没有静态可变字段（只允许 const 与 static readonly 的颜色、哈希、小数组），状态全在 runtime 实例上，
    随模块销毁。
+8. 尸团与组合技不往丧尸头顶冒字（PopText）：出手是叫一声加脚下墨晕（owner：游玩里不要 AI 感）。
+9. 摆不下不整波放弃：TickSchedule 失败只排下一次重找（不把 eventsLeft 清零）；Boss 召集两种都摆不下时放回队列。
+   主角被尸群挤进洼地、林子边时整波没有尸团，是 12-08 实测出来的缺陷。
+10. 尸蛇外壳转伤去重（复审 008）：外壳与里面那只被同一下碰到只算一次。转伤只经 Apply（转的时候 forwarding 挡住、
+   不记成直接命中）；子弹走 ForwardBulletHit 当场定，近战与横扫 Hold 压着、TickActive 一开头 Flush；
+   丧尸模式全局受击回调把直接命中经 horde.NoteMemberHurt 记进账本；收场 / 整局清理清账本。
+11. 放大过的不再抽（复审 2026-12-10-012）：大块头 / 蛇头（HordePromoteBrute）与举盾者（HordeScaleModel）放大时立
+   marker.HordeEnlarged，Pullable 跳过它；登记 marker 时复位（marker 随角色复用）。不然散团后还能被下一团抽去叠着放大。
+12. 成型特效在 OnFormed 之后（复审 2026-12-10-014）：尸球、尸山在 OnFormed 里 BackOff 挪中心，尘浪要落在挪过的位置。
+13. 尸堆集结期预合成（复审 2026-12-10-013）：姿势库定下后 PlanPrebuild，之后每帧 StepPrebuild 限时；
+   形态只经 TakeMass 取尸堆（不在成型那一帧 ZombieModeHordeMass.Build）；End / Abort 先 ReleasePrebuild 再拆姿势库。
 """
 import io
 import os
@@ -29,6 +40,7 @@ HORDE_FILES = (
     "ZombieModeHordeRules.cs",
     "ZombieModeHordeMember.cs",
     "ZombieModeHordeCorpse.cs",
+    "ZombieModeHordeMass.cs",
     "ZombieModeHordeFx.cs",
     "ZombieModeHordeFormation.cs",
     "ZombieModeHordeRuntime.cs",
@@ -163,7 +175,10 @@ def main():
         used.update("BossRush_ZombieMode_Horde_Name_" + k for k in KINDS)
     else:
         failures.append('ZombieModeHordeFormation.NameKey 应为 "BossRush_ZombieMode_Horde_Name_" + Kind')
-    need(len(used) >= 11, "尸团代码里找到的本地化键太少（%d），抽取规则可能失效" % len(used))
+    need(len(used) >= 8, "尸团代码里找到的本地化键太少（%d），抽取规则可能失效" % len(used))
+    for name in HORDE_FILES:
+        text = read(ZM, name) or ""
+        need("PopText(" not in text, "%s 里不该再往头顶冒字（PopText），出手用 ZombieModeHordeFx.Bark + Cue" % name)
     for key in sorted(set(injected) - used):
         failures.append("ZombieModeHordeLocalization 注入了尸团代码里没用到的键 %s" % key)
     for key in sorted(used):
@@ -193,6 +208,72 @@ def main():
                 continue
             if static_field.search(stripped):
                 failures.append("ZombieMode/%s 有静态可变字段（状态要放在 runtime 实例上）：%s" % (name, stripped))
+
+    # 9. 摆不下不整波放弃
+    schedule = compact(body_of(runtime, "private void TickSchedule()"))
+    need(schedule and "eventsLeft=0" not in schedule and "eventsLeft--;" in schedule
+         and ordered(schedule, ["failedKind=kind;", "attempts++;", "nextEventAt=now+"]),
+         "TickSchedule 摆不下时只能排下一次重找（nextEventAt = now + ...），不许把 eventsLeft 清零整波放弃")
+    summon = compact(body_of(runtime, "internal void Tick(float dt, float time)"))
+    need(summon and ordered(summon, ["pendingSummons.RemoveAt(0);", "summonsThisWave++;", "else{", "pendingSummons.Add(boss);", "nextSummonAt=now+"]),
+         "Boss 召集招牌与备选都摆不下时要 pendingSummons.Add(boss) 放回队列并推迟 nextSummonAt，不能丢掉这次召集")
+
+    # 10. 尸蛇外壳转伤去重
+    snake = read(ZM, "ZombieModeHordeSnake.cs")
+    forward = compact(body_of(snake, "private void Forward(ZombieModeHordeMember m, DamageInfo info, GameObject shell)"))
+    need(forward and ordered(forward, ["ZombieModeHordeShellLedger<GameObject>.ForwardBulletHit(", "Apply(m,info);", "return;", "shellHits.Hold("])
+         and "mainDamageReceiver.Hurt(" not in forward,
+         "尸蛇 Forward：子弹走 ForwardBulletHit 当场定、近战与横扫 shellHits.Hold 压着，不许直接 Hurt（只经 Apply）")
+    apply = compact(body_of(snake, "private void Apply(ZombieModeHordeMember m, DamageInfo info)"))
+    need(apply and ordered(apply, ["forwarding=true;", "c.mainDamageReceiver.Hurt(forwarded);", "finally{forwarding=false;}"]),
+         "尸蛇 Apply 转伤时要 forwarding = true 挡住全局受击回调，finally 里复位")
+    need(compact(snake or "").count("mainDamageReceiver.Hurt(") == 1, "尸蛇文件里转给真丧尸的伤害只能有 Apply 一处")
+    note = compact(body_of(snake, "internal override void NoteMemberHurt(CharacterMainControl victim, DamageInfo info)"))
+    need(note and note.startswith("if(forwarding") and "shellHits.NoteDirect(" in note,
+         "尸蛇 NoteMemberHurt 先挡掉自己转过去的那下，再 shellHits.NoteDirect 记直接命中")
+    snake_tick = compact(body_of(snake, "protected override void TickActive(float dt, float now)"))
+    need(snake_tick and ordered(snake_tick, ["shellHits.Flush(applyHeld);", "if(now-FormedAt>=ZombieModeHordeTuning.SnakeLifetimeSeconds)"]),
+         "尸蛇 TickActive 一开头就 Flush 压着的外壳伤害（收场之前定完）")
+    for sig in ("protected override void OnEnd(ZombieModeHordeEndReason reason, float now)", "protected override void OnAbort()"):
+        need("shellHits.Clear();" in (compact(body_of(snake, sig)) or ""), "尸蛇 %s 要清账本 shellHits.Clear();" % sig.split("(")[0].split()[-1])
+    route = compact(body_of(runtime, "internal void NoteMemberHurt(CharacterMainControl victim, DamageInfo info)"))
+    need(route and "active.NoteMemberHurt(victim,info);" in route, "ZombieModeHordeRuntime.NoteMemberHurt 要转给手上的尸团")
+    hurt = compact(body_of(read(ZM, "ZombieModeRuntimeModule_WaveController.cs"), "private void HandleZombieModeHealthHurt(int runId, Health health, DamageInfo damageInfo)"))
+    need(hurt and ordered(hurt, ["if(marker!=null&&marker.RunId==runId)", "if(horde!=null)horde.NoteMemberHurt(victim,damageInfo);"]),
+         "丧尸模式全局受击回调要在本局丧尸分支里 horde.NoteMemberHurt(victim, damageInfo)，尸蛇才知道哪一节被直接打中")
+
+    # 11. 放大过的不再抽
+    pullable = compact(body_of(runtime, "internal bool Pullable(ZombieModeEnemyRuntimeMarker m)"))
+    need(pullable and "if(m.HordeEnlarged)returnfalse;" in pullable,
+         "ZombieModeHordeRuntime.Pullable 要跳过 HordeEnlarged：当过举盾者、蛇头、大块头的再抽会叠着放大")
+    horde_module = read(ZM, "ZombieModeRuntimeModule_Horde.cs")
+    for sig in ("internal void HordePromoteBrute(CharacterMainControl character, ZombieModeEnemyRuntimeMarker marker, float visualScale)",
+                "internal void HordeScaleModel(CharacterMainControl character, ZombieModeEnemyRuntimeMarker marker, float visualScale)"):
+        need("marker.HordeEnlarged=true;" in (compact(body_of(horde_module, sig)) or ""),
+             "%s 放大身子时要立 marker.HordeEnlarged" % sig.split("(")[0].split()[-1])
+    shell = compact(body_of(read(ZM, "ZombieModeRuntimeModule_EnemyRuntime.cs"), "internal ZombieModeEnemyRuntimeMarker RegisterZombieModeEnemyRuntimeShell("))
+    need(shell and "marker.HordeEnlarged=false;" in shell, "RegisterZombieModeEnemyRuntimeShell 要复位 marker.HordeEnlarged（marker 随角色复用）")
+
+    # 12 / 13. 成型特效在 OnFormed 之后；尸堆集结期预合成
+    form_src = read(ZM, "ZombieModeHordeFormation.cs")
+    gathering_tick = compact(body_of(form_src, "private void TickGathering(float dt, float now)"))
+    need(gathering_tick and ordered(gathering_tick, ["OnFormed(now);", "ZombieModeHordeFx.Formed(Center,FormedRadius);", "ReleasePrebuild();", "Palette.Dispose();"]),
+         "成型时先 OnFormed（巨型形态在里面 BackOff 挪中心）再播 Formed 尘浪，之后拆没用上的预合成尸堆、拆姿势库")
+    need(gathering_tick and ordered(gathering_tick, ["if(!prebuildPlanned&&!Palette.Full", "PlanPrebuild();", "elseif(prebuilt!=null)StepPrebuild();", "OnFormed(now);"]),
+         "集结期姿势库定下后 PlanPrebuild，之后每帧 StepPrebuild（开始预合成后不再烘姿势）")
+    for sig in ("internal void End(ZombieModeHordeEndReason reason, float now)", "internal void Abort()"):
+        need(ordered(compact(body_of(form_src, sig)) or "", ["ReleasePrebuild();", "Palette.Dispose();"]),
+             "ZombieModeHordeFormation.%s 要先 ReleasePrebuild 再拆姿势库" % sig.split("(")[0].split()[-1])
+    step = compact(body_of(form_src, "private void StepPrebuild()"))
+    need(step and "Stopwatch.GetTimestamp()-started>=budget)return;" in step, "StepPrebuild 每帧按 PrebuildBudgetSeconds 限时")
+    mass_step = compact(body_of(read(ZM, "ZombieModeHordeMass.cs"), "internal bool Step(long startedAt, long budget)"))
+    need(mass_step and "Stopwatch.GetTimestamp()-startedAt>=budget)break;" in mass_step, "ZombieModeHordeMass.Step 每合完一组看一次表，用满预算就停")
+    for kind in KINDS:
+        text = read(ZM, "ZombieModeHorde%s.cs" % kind) or ""
+        need("ZombieModeHordeMass.Build(" not in text and "TakeMass(" in text,
+             "ZombieModeHorde%s 的尸堆要经 TakeMass 取（集结期预合成），不在成型那一帧 ZombieModeHordeMass.Build" % kind)
+        need("protected override int PlannedMasses" in text and "protected override List<ZombieModeHordeBody> MassBodies(" in text,
+             "ZombieModeHorde%s 要给出 PlannedMasses 与 MassBodies（预合成的身体清单）" % kind)
 
     if failures:
         print("ZombieModeHordeFormationGuard: FAIL")

@@ -110,8 +110,10 @@ namespace BossRush
     {
         private const float PanelW = 920f;
         private const float PanelH = 650f;
-        private static readonly Color SuppressantTagBg = new Color(0.24f, 0.14f, 0.28f, 0.92f);
-        private static readonly Color SuppressantTagText = new Color(0.86f, 0.68f, 1.00f, 1f);
+        // 纸面配色：抑制剂标签是浅朱晕底 + 深朱字（原深紫底浅紫字压在宣纸上是一块异色补丁）；
+        // 回收熔炉用狂乱契约卡那种焦橙，替代给深底配的 Ember。
+        private static readonly Color SuppressantTagBg = new Color(0.56f, 0.13f, 0.10f, 0.12f);
+        private static readonly Color SuppressantTagText = BossRushInkParchmentColors.CinnabarDark;
         private static readonly Color MedicalJade = new Color(0.14f, 0.48f, 0.34f, 1f);
 
         private sealed class ServiceCell
@@ -193,7 +195,7 @@ namespace BossRush
 
             BossRushUI.CreateBackdrop(transform);
 
-            serviceAccent = IsNurse ? MedicalJade : BossRushInkColors.Gold;
+            serviceAccent = IsNurse ? MedicalJade : BossRushInkParchmentColors.Bronze;
             GameObject panel = ZombieModeUIHelper.CreateRect("Panel", transform, new Vector2(0.5f, 0.5f), new Vector2(PanelW, PanelH));
             panelRect = panel.GetComponent<RectTransform>();
             Image panelBg = panel.AddComponent<Image>();
@@ -412,7 +414,7 @@ namespace BossRush
             crucibleBarFill.sprite = BossRushInkSkin.GetBrushSprite();
             crucibleBarFill.type = Image.Type.Filled;
             crucibleBarFill.fillMethod = Image.FillMethod.Horizontal;
-            crucibleBarFill.color = BossRushInkColors.Ember;
+            crucibleBarFill.color = BossRushInkParchmentColors.Ember;
 
             GridLayoutGroup grid = recycleContent.gameObject.AddComponent<GridLayoutGroup>();
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
@@ -738,7 +740,7 @@ namespace BossRush
                     : BossRushInkSkin.SfxSealStamp);
                 BossRushInkSkin.SpawnRing(cell.Button.transform.parent,
                     (cell.Button.transform as RectTransform).anchoredPosition,
-                    48f, cell.Nurse ? MedicalJade : BossRushInkColors.Gold, 0.45f, 1.85f, 0.34f);
+                    48f, cell.Nurse ? MedicalJade : BossRushInkParchmentColors.Bronze, 0.45f, 1.85f, 0.34f);
                 RefreshCells();
             }
             else
@@ -999,7 +1001,7 @@ namespace BossRush
             accentImage.sprite = BossRushInkSkin.GetVerticalBrushSprite();
             accentImage.type = Image.Type.Sliced;
             accentImage.pixelsPerUnitMultiplier = 3f;
-            accentImage.color = BossRushInkColors.Ember;
+            accentImage.color = BossRushInkParchmentColors.Ember;
             accentImage.raycastTarget = false;
 
             float nameLeft = 18f;
@@ -1009,7 +1011,7 @@ namespace BossRush
                     new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(32f, -32f), new Vector2(50f, 50f), new Vector2(0.5f, 0.5f));
                 Image haloImg = haloObj.AddComponent<Image>();
                 haloImg.sprite = BossRushInkSkin.GetGlowSprite();
-                haloImg.color = new Color(BossRushInkColors.Ember.r, BossRushInkColors.Ember.g, BossRushInkColors.Ember.b, 0.24f);
+                haloImg.color = new Color(BossRushInkParchmentColors.Ember.r, BossRushInkParchmentColors.Ember.g, BossRushInkParchmentColors.Ember.b, 0.24f);
                 haloImg.raycastTarget = false;
 
                 GameObject iconObject = ZombieModeUIHelper.CreateRect("Icon", obj.transform,

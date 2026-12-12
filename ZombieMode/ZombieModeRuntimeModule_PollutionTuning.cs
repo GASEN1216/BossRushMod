@@ -281,6 +281,12 @@ namespace BossRush
                 ApplyZombieModeEliteAffixTuning(enemy, marker, ref healthMultiplier, ref damageMultiplier, ref speedMultiplier);
             }
 
+            else
+            {
+                // 普通丧尸每个周期涨一截血（之前只随腐化涨，后期一枪一只，尸团也跟着一碰就散）。
+                healthMultiplier *= ZombieModeHordeRules.NormalHealthGrowth(owner.GetZombieModePacingWaveForRuntimeModule());
+            }
+
             speedMultiplier *= owner.GetZombieModeWaveSpeedMultiplierForRuntimeModule(owner.GetZombieModePacingWaveForRuntimeModule());
             speedMultiplier *= 1f + GetZombieModeCorruptionEnemySpeedBonus();
             float pollutionHealthScale = 1f + runState.TotalPollution * ZombieModeTuning.PollutionHealthScalePerPoint;
@@ -418,7 +424,7 @@ namespace BossRush
                         marker.AdaptiveReductionEndTime = GetZombieModeRuntimeNow() + ZombieModeTuning.AdaptiveAffixDurationSeconds;
                         marker.AdaptiveMeleeHitCount = 0;
                         CharacterMainControl ch = marker.Owner;
-                        if (ch != null) ch.PopText(L10n.T("BossRush_ZombieMode_Affix_Adaptive"));
+                        ZombieModeHordeFx.Shout(ch);
                     }
                     if (marker.AdaptiveMeleeActive)
                     {
@@ -436,7 +442,7 @@ namespace BossRush
                         marker.AdaptiveReductionEndTime = GetZombieModeRuntimeNow() + ZombieModeTuning.AdaptiveAffixDurationSeconds;
                         marker.AdaptiveRangedHitCount = 0;
                         CharacterMainControl ch = marker.Owner;
-                        if (ch != null) ch.PopText(L10n.T("BossRush_ZombieMode_Affix_Adaptive"));
+                        ZombieModeHordeFx.Shout(ch);
                     }
                     if (marker.AdaptiveRangedActive)
                     {
@@ -655,7 +661,6 @@ namespace BossRush
             if (!string.IsNullOrEmpty(label))
             {
                 enemy.gameObject.name = enemy.gameObject.name + "_" + label;
-                enemy.PopText(label);
             }
         }
 

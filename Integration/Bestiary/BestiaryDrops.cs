@@ -183,6 +183,8 @@ namespace BossRush
                         throw new InvalidOperationException("无法核对尸体库存拒收后的物品归属");
                     if (item.Drop(at + Vector3.up * 0.1f, true, UnityEngine.Random.insideUnitSphere.normalized, UnityEngine.Random.Range(30f, 60f)) == null)
                         throw new InvalidOperationException("掉落物没有可拾取对象");
+                    // 落在地上的材料记进本趟失物账的地上环，拾荒家族翻尸体时会叼走（2026-12-09；自身不抛）。
+                    BestiaryLostItems.NoteDropped(item);
                     item = null;
                     dropped++;
                 }

@@ -740,3 +740,357 @@ owner 新 L3 日志 `20261107_170000_978` 已确认上一版码头/镇区 P95 38
 - 待办：
   - owner 复跑 F3 看 BOSS_MAP_BEACON、ZOMBIE_CROWD_NAVIGATION，并在 ModConfig 面板切一次语言看标题。
   - 交付前换回正式构建，用 `check_dll_identifiers --expect absent` 实查。
+
+## 2026-11-25 成就页截图与水墨 UI 复核全修（CR-2026-11-25-022～038，014 复开改正；COMPAT；L2 + 正式真编译；L3 待 owner）
+
+- 依据：owner 成就页截图「你看还有这些问题，请你再次确保UI显示都正确的哈」。先按截图几何定根因，再分三路只读复核全部水墨界面，确认项全修，C4、C8 两条核实不成立（理由见 `CODE_REVIEW_FINDINGS.md` 同日节）。
+- 共享库：
+  - 内容节点宽度：成就、Boss 池、图鉴三处手搭 ScrollRect 的内容 `sizeDelta` 归零（022）；新守卫 `RectTransformDefaultSizeGuard` 拦住以后再漏设（反向验证三处转红，按字节还原）。
+  - 底槽与细条：共享滑条、共享滚动条槽改淡金 `Divider`（023）。
+  - `BossRushInkSkin.CreateSeal`：边距归零、自动缩字下限不超过上限，英文印最低 7（035）。
+  - `StampSeal` 入场动画没走完就不震（`BossRushUIEntranceAnimation.IsPlaying`，029）。
+- 调用方：成就 / 图鉴 / 收藏册 / 遗种巢 / Mode H 诊断条底槽改 `Divider`（023）；Mode H 钟窗口与选手详情、伴宠经验、随机事件、Mode G HUD 细条填充改纯色，节拍器指针改 `SolidBar`（024）；孵化卡 224 见方、中心 152（025）；远征总结轴身换古铜、正面名字让出结果印（026）；天空岛 HUD 竖条挪到 x 9–14（027）；丧尸投资标题金笔左对齐 240 宽（028）；Steam 成就弹窗落印不震弹窗（029）；日志标题金笔位置取常量、英文标题笔身同步收窄、卷首朱笔按字宽让位（030）；灯箱遮罩可点暗处关闭、去掉整屏金边（031）；许愿台先排版再放墨（032）；许愿墨环套在中奖格上（033）；邸报三张深色图标垫浅纸（034）、「阅」印缩到 24 斜钤右上角并随跨期收走（036）；图鉴刻度与变异词条强调笔倍率按宽度换算（037）；Boss 池行底补 α 0.3 细边（038）。
+- 台账：两本台账将超行数上限，先把已闭环旧节逐字归档——修复流水 11-05～11-06 潮闸镇八节 → `archive/FIX_TRACKER_2026-11.md`（新建），9 月四节 → `archive/FIX_TRACKER_2026-09.md`；审查台账 10 月九节 → `archive/CODE_REVIEW_FINDINGS_2026-10.md`。带 Open / UNVERIFIED 的节留在正文；「旧文件每一非空行要么在正文要么在归档」核对 0 丢失。
+- 验证：
+  - 守卫：全量 `python tools/run_guards.py` `PASS=797 NEW-FAIL=0 KNOWN-RED=0`（含新守卫）；回填台账后 `--changed-only` 与 `LedgerSize` 复跑。
+  - 正式编译：去掉 `BOSSRUSH_DEV_BUILD` 后 `& "$PWD\compile_official.bat"` 0 错误 0 警告，81 个资源包 SHA-256 校验通过；`Build\BossRush.dll` 与游戏目录同为 `DF819996F49A18A63D176A37DE791DA799D8FB7A401BC5510ADA8F31F7AA0242`，两份 `check_dll_identifiers --expect absent` PASS。
+  - 隔离执行回归：ManualSeptemberReview、AchievementRuntime、AchievementIcons、BossFilterRuntime、DailyReportHostUI、ModeGCombat、ModeHPlayerFlow、ModeHReviewFixes、PetNestCompanionActivation、RandomEventTempo、ReloadMetronome、SharedModalInput、SkyIslandHudPolicy 等 17 个 17 PASS。
+  - 未进游戏，以下为 L3 待 owner。
+- L3 实机清单（正式构建；不合格即记回本节）：
+  - [L3-INK-16] 成就页（L 键）：卡片左侧图标完整，右侧「已授」印与「√ 已领取」完整；每张卡四边墨笔边都在，卡与卡之间不再是两道孤立金线；统计栏进度条看得见淡金底槽，填充在槽里。不合格：图标或印章被切、统计栏只有一截金色胶囊。
+  - [L3-INK-17] Ctrl+F10 Boss 池：列表行左右不被切，行与行之间有一道淡淡的细边分开；勾选 / 悬停只改行底颜色。不合格：行越出面板、整片连成一块。
+  - [L3-INK-18] 图鉴与收藏册：进度条有淡金底槽；图鉴里程碑刻度是细竖笔，不是压扁的墨团；图鉴「已击败」英文印读得出 SLAIN，成就 DONE、成就弹窗 RARE / FEAT 不带省略号。
+  - [L3-INK-19] 遗种巢：孵化揭晓「遗种破壳」下的金笔完整露在卡片上方；远征总结卷轴上下轴身是古铜色；翻牌正面长名字不压右上角结果印；伴宠 HUD 经验细条连贯、不断成虚线。
+  - [L3-INK-20] HUD 细条：鸭王杯钟窗口与选手详情血条、随机事件进度、Mode G HUD 进度条、装填节拍器指针都是连贯实线，切分辨率不闪；天空岛 HUD 卡片左侧竖条不压卡片墨边。
+  - [L3-INK-21] 冒险家日志：连续切换 5 篇以上，标题下金笔始终在标题正下方、长度完整；切英文后长分类名（EQUIPMENT & POWERS）两侧朱笔不压字；点开插图后点暗处能关，屏幕四边没有一圈金线。
+  - [L3-INK-22] 许愿台：进游戏后第一次打开，标题金笔紧贴标题、有墨晕；许愿揭晓时墨环套在中奖格上。
+  - [L3-INK-23] Mode G 宿命回响入场页：开场动画没放完就点契约卡，卡片最终回到原位，不停在半路；Steam 式成就弹窗落印时弹窗不跳。
+  - [L3-INK-24] 邸报：期号、截止、提示三处图标看得清（身后有浅纸底）；签到后「阅」印斜钤在格子右上角，不压天号。
+  - [L3-INK-25] 丧尸投资页：标题下金笔从标题左缘起笔，不伸到余额下面；任一共享滚动条与滑条能看见淡金底槽。
+
+## 2026-11-25 水墨 UI 审查全修（CR-2026-11-25-002～021 与线索、顺带项；COMPAT / SAFE；L2 + 正式真编译；L3 待 owner）
+
+- 依据：owner「等它停下就全修」。另一会话停下后改；只动本批的行，不碰别的会话同文件里的其它改动。
+- 共享库（一处改、全项目受益）：
+  - `BossRushInkSkin`：新增 `CreateVerticalBrushStroke`（普通 Image + 竖笔贴图，代替转 90° 的遮罩笔，010）；`AddInkFrame` 复用主题按钮边时换回原图（004）；新增 `CenterInParent`，`StampSeal` 墨环按印章实际中心落（012），可选不出声（016）；印章、墨环、余烬粒子一律 `ignoreLayout`（006）。
+  - `BossRushInkWidgets`：`AddLeftOrAlignedStroke` 先摘下再销毁旧笔（007）；`PlayInkSurfaceOpen` 不再多放一滴墨（011）；`CreateHeaderTitle` 框高不低于字号×1.45+4。
+  - `BossRushInkTheme.SpawnOpenBloom`：固定中心锚点、按面板实际矩形定位（拉伸 / 非中心轴心面板不再成全屏暗斑）。
+  - `IntegrationUIFeedback`：关闭淡出与复位不写根画布缩放（成就、收藏册、图鉴的根画布由 CanvasScaler 驱动）。
+- 调用方：日志正文挂到 pagesGroup、右栏不再抄左栏偏移、书缝与竖分隔改竖笔、图库页脚框高 20（002 / 010）；宿命回响三处标题金笔锚顶边（008）、「契合」印 40 见方上移（021）；节拍器判定窗口纯色硬边（009）；身份色条读强调竖条实际位置排在右侧、竖向拉伸，立绘与文字随之右移（013）；孵化标题上移 16（014）；远征翻下一张前熄余烬（015）；一键领取只第一枚出落印声、收藏册只在点卡时出墨环与笔扫、邸报不再双响（016）；看图器印章挪到图上层、开着换图重画标题金笔（017）；邸报纸色在皮肤之后设、`ButtonIdle` 取实际铺的 `CinnabarFill`（018）；危险键字色按落下的底色算（019）；天象行先藏再淡入（020）；遗种巢 / 鸭王杯 / 许愿输入框选中改 `WarningText`（005，照 UI 共识）；Codex 详情、宿命回响三面板、鸭王杯恢复页删掉多放的一滴墨（011）；报头让出印宽（线索）；友好名牌不关名字底下的回退字形（线索）。
+- 顺带：天空岛警示线高度常量改 5；出征令 HUD 静态缓存注释改成与 `Hide()` 一致；`Common/UI/AGENTS.md` 补「滚动列表用共享库」例外并记 `docs/ai-docs-migration.md`；repowiki《UI 系统集成》附录五补「审查全修后的用法约定」。
+- 003 撤回：19 张插图都在已部署的 `production_icons` 包里（UnityPy 列包 0 缺，包与游戏目录 SHA-256 一致），正式构建按路径取图走包、不读散图，审查时只查了散图目录。`WikiImageAssetGuard` 加判据 5「游戏内插图都登记进 production_icons 清单」，防真正会漏的那种情况。
+- 守卫：`WikiImageAssetGuard` 加判据 5；`DailyReportPresentationGuard` 加「纸色在皮肤之后设 / ButtonIdle 是 CinnabarFill」；`FriendlyNpcNameplateGuard` 改为断言跳过名字整棵子树。三处都做了反向验证（破坏转红，按字节还原后 SHA-256 一致）。
+- 验证：
+  - 守卫：全量 `python tools/run_guards.py` `PASS=796 NEW-FAIL=0 KNOWN-RED=0`；回填台账、补夹具替身后 `--changed-only` 与 `LedgerSize` 复跑通过。
+  - 正式编译：去掉 `BOSSRUSH_DEV_BUILD` 后 `& "$PWD\compile_official.bat"` 0 错误 0 警告，81 个资源包 SHA-256 校验通过；`Build\BossRush.dll` 与游戏目录同为 `69E867781C2C2595170BF3DC0D16FE18A1759A23A6072B000F8CB14141AE4B9D`，`check_dll_identifiers --expect absent` 两份都 PASS（无 Dev 标识）。
+  - 隔离执行回归：相关 17 个夹具 17 PASS。`ManualSeptemberReview` 首跑红：另一会话给孵化揭晓新增 `PlayInkResultAccents()`，夹具只抽 `ShowResult` 等五个方法，不认识它；在夹具 `Stubs.cs` 补惰性替身（与 `PlayRevealBurst` 同类，纯表现），复跑通过。
+  - 未进游戏，以下为 L3 待 owner。
+- L3 实机清单（正式构建；不合格即记回本节）：
+  - [L3-INK-01] 冒险家日志任翻一篇：两栏正文都在纸面内，纸中间有书缝、左栏典籍 / 篇目之间有竖分隔。不合格：正文越出纸边或压到页脚线，纸中间没有书缝。
+  - [L3-INK-02] 装填节拍器：金色判定窗两端是硬边，宽度与实际判定一致。不合格：两端发虚、看着比判定窄。
+  - [L3-INK-03] 遗种巢异色 / 炫彩崽的卡片与伴宠 HUD：两条身份色条都看得见、贯通卡高，立绘和文字不压色条。不合格：只剩一色或色条只到半高。
+  - [L3-INK-04] 孵化揭晓：「遗种破壳」标题与金笔完整，不被卡片挡；远征翻牌出现阵亡后，后面归巢的崽与卡背不飘红灰余烬。
+  - [L3-INK-05] 许愿台连开三次：标题下始终只有一道金笔；许愿成功后「愿成」印不在面板末尾多出整宽金条，粒子不排成一列，再开面板不冒火星；抽奖指针主线可见。
+  - [L3-INK-06] 成就页一键领取多个：只响一声落印，墨环落在各自印章上（不在卡片中部）；收藏册打开、切系列时无声无墨环，点卡才有。
+  - [L3-INK-07] 邸报：签到只响一声；切英文后报头 "THE DUCKOV DAILY" 不压右侧「NEWS」印；纸面是暖宣纸色，签到按钮是朱砂底。
+  - [L3-INK-08] 宿命回响入场页、弃局页、战报：标题金笔紧贴标题下方，不横穿说明或契约卡；选中卡的「契合」印不压说明首行右端。
+  - [L3-INK-09] 任一带危险键（朱红底）的确认框：危险键文字是浅朱色。不合格：宣纸白字。
+  - [L3-INK-10] 出征令变天：天象行直接淡入。不合格：先整行显示、突然消失、再淡入。
+  - [L3-INK-11] 2560×1440 或 4K：反复开关成就、收藏册、图鉴，关闭时不闪、不缩错。
+  - [L3-INK-12] 友好 NPC 名牌：带回退字形的名字（生僻字、日文假名等）完整显示，不缺字。
+  - [L3-INK-13] 看图器：「墨藏」印在图片上层；开着时切换图片，标题金笔宽度跟着新标题变。
+  - [L3-INK-14] 日志目录卡、出征令、确认框、成就页的按钮：墨笔边是粗笔触，不是细丝；遗种巢当前崽、鸭王杯选中卡、许愿输入框获得焦点时的描边明显比未选中亮。
+  - [L3-INK-15] 打开宿命回响、鸭王杯恢复页、图鉴详情、看图器：只有一层墨晕，没有全屏暗斑；天空岛警示字幕下的警示线约 5 像素高。
+
+## 2026-11-25 文案去 AI 味与机制对齐（COMPAT；不改 Key / TypeID / 存档；L2 + 正式隔离真编译；L3 待 owner）
+
+- 依据：owner 2026-11-25 审定的文案优化方案（同条数改写，梗、彩虹字、颜文字与配色保留；机制照代码写，不许诺没有的东西；中英逐句对应）。
+- 第一次提交 `9d2f73ab`：
+  - 路牌主交互与长按改为「出征令」，彩蛋「哎哟~你干嘛~」降为子选项、原文不动；两类子选项原样提到 `Interactables/BossRushSignOptionInteractables.cs`。
+  - Mode E / F 带阵营旗或血猎收发器却没脱光时，提示写明是哪件挡住，仍放行进标准竞技场（`NotifyBloodHuntBlocked`，D 的提示压 8 秒）。
+  - 小满经 `PermanentDuckNpcRegistry.AllowsAutoSpawn` 只在 Dev 构建自动出现（含配偶恢复），F3 照常刷；JSON 与存档不改。
+  - 设置标题写清作用；成就与宿命回响热键加「禁用 / None」（存 0，不再退回 L）。
+  - 丧尸投资卡与保险卡按代码写实（保住的是首次领保险时背包第一件）；报错给下一步，英文货币 `$`，贝壳官方英文名 Seashells。
+  - 叮当 123 行、羽织 120 行、天空岛居民 66 句改写，条数不变，「人类」清零；README 中英更新到 v2.6.2，掉落保底改为 Q5+、最大生命超过 250。
+  - 新守卫 `TestNpcDevOnlySpawnGuard`、`AchievementWikiStatsGuard`、`NpcDialogueHumanWordGuard`，均做反向验证。顺带收入另一会话已改好的成就 Wiki 统计行（46 个、奖金合计 20,640,000），新守卫依赖它。
+- 本次补完（当时文件在另一会话的未提交改动里，只改本批的行、只暂存本批的行）：
+  - `WavesArenaRuntimeModule_BossSpawning.cs` 第三处 Boss 池为空的提示改指「Boss池设置」；`ArenaExpeditionTuning.cs` 悬赏令「不计通关成就」改为「不计通关/无伤/速通成就」（与 `ExpeditionCountsForClearAchievements` 一致）。
+  - 新守卫 `BossPoolHotkeyHintGuard`：带 Ctrl+F10 的提示必须写明「Boss池设置」/ Boss Pool Settings，并核对窗口标题；三处破坏转红、只改注释不误报，文件按字节还原。
+  - Wiki 中英：装备 / 武器 / 模式 / 系统页的模板小标题「这是啥？/ 这是什么 / What Is It?」与「怎么进？」改为武器定位 / 装备定位 / 玩法机制 / 入场条件 / 概述（Role / At a Glance / How It Plays / Overview）；六处口水句改写，婚后送戒指改按代码写递增扣分；新手路线、首局指引、模式总览、无间炼狱入场改为「出征令选阵容」；地图数补潮闸镇与末班编组站；成就大全 19 条描述按出征令后的计数口径；配置总览补禁用热键、Q5+ 保底条件、倍率影响反应与伤害上限、烟花巡游不占次数；后山页引用的设置旧名、逆鳞开场句同步。生成页按同一行手改，没跑整站同步。
+- 验证：快照（HEAD + 本批）单独正式编译 0 错误；全量守卫与 HEAD 基线比无新增红项；相关执行回归通过；`npx vitepress build docs` 通过。游戏目录 DLL 未动。
+- L3 待 owner：①竞技场路牌提示为「出征令」、长按开面板，子选项仍能生小鸡；②阵营旗 + 背心进竞技场有具体提示且能进；③ModConfig 成就热键选「禁用」后按 L 不开面板；④正式构建基地里没有小满；⑤叮当、羽织、岛民气泡与丧尸卡面无方块字、不溢出；⑥出征令选短征时悬赏令那行写「不计通关/无伤/速通成就」且不溢出框。
+
+## 2026-11-25 出征令困难 / 噩梦战规机制化：天象、诅咒、天灾、首领词缀、焚城（COMPAT，不改存档；L2 + Dev 隔离真编译；L3 待 owner）
+
+- 来由：交接单「出征令困难 / 噩梦战规机制化」分四批（① 天象 + 诅咒，② 天灾 + 临时地形，③ 首领词缀 + 额外掉落，④ 焚城）；owner 追加「所有特效交互逻辑都要高级高端大气史诗感，不要塑料廉价感」。
+- 各档战规（悬赏令与 Wiki 标准模式页同口径）：
+  - 轻松 / 标准：只换天色（每 3–4 波），不改数值。
+  - 困难：磨刀、凶相（1 条词缀，压轴 2 条）、厄运（轻）、急行军、天象无常（每 4–5 波变天）、天灾（30–45 秒一阵）。
+  - 噩梦：杀心、凶煞（3 条，压轴 4 条）、失明、断补、血债、厄运（重）、急行军、焚城、天翻地覆（每 2–3 波变天）、天灾连环（15–25 秒一阵，25% 叠两种）。
+- 结构：新目录 `WavesArena/Trials/`（13 个 .cs，全部登记 `compile_official.bat`）。局内服务对象 `ArenaTrials` 的唯一 owner 是 `WavesArenaRuntimeModule_Expedition`：开局 Begin、收局 End，开波 / 收波 / 首领登记经 `ArenaTrials.Notify*` 转入；不是出征令的局不建对象，每帧零成本。各部分按 Sky → Curses → Hazards → Affixes → FireRing 的固定顺序驱动；伤害一律经 `ArenaTrials.HurtNeutral`（不吃难度倍率、不看护甲），属性修饰记在 `ArenaTrials` 的记录表里，Shutdown 逐条摘。没有新增 ModBehaviour partial，也没有新增 `ModBehaviour.Instance` 引用。
+- 取舍与理由：
+  - 天象全部自绘，不调官方 `WeatherManager`：官方雨天会改元素系数，等于暗改数值。
+  - 天灾做了九种（交接单写的是八种），九种都能被抽到；暴雨减半毒雾 / 熔缝。首领只吃天灾三成伤害，免得天灾替玩家打 Boss。
+  - 词缀身体是首领预设的小号复制（亲卫 / 影从体型 0.6、生命为首领上限的 12%、伤害 ×0.5、主将倒下随之散去）；内容 Boss 没有可复制的预设，只挂身法 / 死相两类。
+  - 双生一对最多拉起 2 次，否则两只轮流倒下永远打不完；分身 / 双生压收波上限 150 秒，超时散掉剩下的身体照常收波（兜底防卡波）。
+  - 亡魂、殉爆不随收波消失，各自走完时长才收（下一波开打也不打断），收局 Shutdown 时一并收掉；伤害都能翻滚躲开。
+  - 额外掉落：挂 1–2 条词缀的首领本体多掉 1 件，挂 3–4 条的多掉 2 件，从它自己的掉落池出；身体一律 0、死了不掉箱。
+  - 焚城只烧玩家（不让首领被风筝到圈外烧死）；圈心是刷新点重心贴 NavMesh，落不下改用最近刷新点；半径取最远刷新点（开波时玩家更远就按玩家）+10 米，下限 24 米；开打 30 秒起用 14 秒收到 60%（压轴 40%），收紧前 6 秒地上与 M 图先画落点圈；圈外每 0.5 秒结算一跳，合每秒 4% 生命上限的火伤，翻滚躲不掉；收波 4 秒退去。
+- 表现（按「史诗、不塑料」做）：天象横扫是墨书天象名加一方朱印、一声低钟；焚城是三笔地面火线（焦痕、余烬床、炽缝），火舌、浓烟、火星只在玩家看得见的那段弧上发，配三盏随噪声明灭的暖光；燃起从离玩家最近的点向两头烧合拢；收紧时战鼓、合拢时盖印；屏幕热浪画在 `ArenaExpeditionHud` 色调层，跟官方 HUD 显隐与暂停双门。M 图用两枚官方区域 POI（火圈、落点）。
+- 第四批完成后请独立审查（只读代码），报 6 个问题和 1 个推测，全部修了：
+  1. 词缀身体的血量基准与狂暴体型取得太早：首领入场通知在变异词条挂上之前（`LegacySpawn` 先乘战帖并通知、后 `MutatorManager.ApplyToEnemy`）。现在身体血量在落地登记时按首领当时的生命上限折算（`MasterMaxHealth` 现读，首领倒下时再读一次，读不到用上次的值）；狂暴以进入狂暴那一刻的体型为底长大，收尾也还原到它。巨灵兵首领狂暴不会再先缩回 1.0，群鼠首领长到 0.75×1.3。
+  2. 燃起最后一帧没补画整圈：帧率低于约 40 时火墙停在开口的弧上，一直到 30 秒收紧才补上。现在燃起结束的那一帧也重画（`wasIgniting`）。
+  3. 双生拉起途中幸存者倒下，先演了「封住」，被拉起的那只却照样落地、压着收波。现在这一对封住后，在路上的那只落地即散（`pairSealed`）。
+  4. `OnBossSpawnFailed` 两处推波和批量刷怪最终校验绕过了压收波，同波另一只首领刷不出来时会把先倒下那只的分身一起收掉。三处都补了 `ExpeditionHoldsWaveEnd(null)`。
+  5. 燃起火头按帧发粒子：144 帧时占满火舌粒子上限，30 帧时只有一半。改按秒计量（每个火头每秒 54 条火舌、22 颗火星）。
+  6. 退场把关着的灯以旧亮度重新点亮，在原位置闪一下。现在关灯前先把亮度清零。
+  7. （推测）身体的生命修饰记录只在收局时摘，无间长局会越攒越多。现在身体移出列表时一并丢掉它那条记录（`ForgetBodyAt`）。
+  - 另附 HUD 一处：HUD 不在时焚城的第一次收紧连鼓声都没有。`PlayOmenSweep` 改为返回是否真的演出来，演不出来就只擂鼓、下回再写横扫。
+- 守卫：新增 `tests/ArenaTrialsGuard.py`，覆盖 owner 与生命周期、补丁早返、各档开关、天象、诅咒、天灾、词缀、焚城与编译登记 11 组不变式；夹具 `ArenaHostRemainder/Stubs.cs` 跟着 `ApplyExpeditionTierToSpawnedBoss` 签名补。反向验证 112 条，全部实跑转红、按字节还原并核对 SHA-256：① 20、② 21、③ 28、④ 26、审查修复 17。
+- 验证（最后一轮，审查修复之后）：
+  - `python tests/ArenaTrialsGuard.py` PASS；`python tools/run_guards.py --changed-only` PASS=475 NEW-FAIL=0 KNOWN-RED=0。
+  - Dev 真编译在隔离签出（HEAD 9d2f73ab + 本条文件，`GAME_PATH` 指 Managed 拷贝）上 0 错误。
+  - 提交 dab03116 之后在主工作区正式构建并部署：0 错误，81 个资源包 SHA-256 校验通过；游戏目录 `BossRush.dll` SHA-256 `4139F1D5796FCBEEE2FA12AFDE37E89A129865B989E80352F87C212DC29596B7` 与 `Build/` 一致，`check_dll_identifiers --expect absent` PASS。主工作区里另一个会话未提交的 UI 水墨升级与 Wiki 插图改动也编进了这个包。
+  - 本条涉及的文件：`WavesArena/Trials/`（13 个新文件）、`ArenaExpeditionHud.cs`、`ArenaExpeditionTuning.cs`、`ArenaInkTitleCard.cs`（只加 `Playing`，变天横扫等标题幕收完再出）、`WavesArenaRuntimeModule_` 的 BossLootEvent / BossSpawning / Expedition / LegacySpawn / Tick / WaveDeaths、`compile_official.bat` 的 13 行 Trials、`tests/ArenaTrialsGuard.py`、夹具 `ArenaHostRemainder/Stubs.cs`、Wiki 四页、repowiki 一篇。
+  - 执行回归 15/15 PASS：ArenaHostRemainder、AuditModeLifecycle、LegacyArenaEntry、ModuleOwnerCleanup、HostMapArenaOwners、WavesArenaPresetWeight、BossRewardDelivery、ModeDEntryOwnership、ModeRuntimeDispatch、ModeDestroyLifecycle、EnemyRecoveryRuntime、AchievementRuntime、AudioRuntime、EclipseBloomRuntime、EntryAndReforgeCompatibility。
+  - 文档：Wiki 中英「标准 BossRush 模式」新增「战规细则」节、各档条目改写，「变异词条」页改成只有轻松借妙手回春；`npm --prefix wiki-site run build` 通过（会重写受跟踪的生成页）。repowiki《标准 BossRush 模式》加 2026-11-25 一段和 6 个文件引用。
+- 遗留：
+  - repowiki《难度级别系统》第 31 行的出征令描述已过时，但这份文件已被另一个会话暂存，本条没有动。
+  - 局内表现、手感与数值都没有实机采样，性能也没测。
+- L3 待 owner（游戏目录已是上面那个正式包；正式包里没有 DevLog，全程看屏幕即可，不需要截图）：
+  - T1 天象：标准档打 8 波，每 3–4 波天色换一次，数值不变。不合格：天色不换，或伤害 / 移速有变化。
+  - T2 变天横扫：困难档变天时，屏幕上方出现墨色横扫（天象名 + 朱印 + 低钟），屏幕右侧中线偏上、战帖印下方的「天象 · 名」一行随之更新。不合格：横扫和标题卡叠在一起，或那一行没换。
+  - T3 雾天：困难档遇到雾，雾里的敌人在玩家视野里被遮住，散雾后恢复。不合格：雾里的敌人照常清楚可见，或雾散后 AI 仍然半瞎。
+  - T4 推力类天灾：站着会被推动，翻滚中不被推，收波当帧停止推。不合格：翻滚中被推，或收波后还在推。
+  - T5 词缀名缀：困难档首领血条名字前面有彩色词缀名（如「分裂 」），不截断、不显示 `*BossRush_*`。不合格：缺字、出现省略号或键名。
+  - T6 分裂 / 双生压波：打倒带分裂的首领后出现两只分身，分身没打完不进下一波。不合格：分身还在就收波，或分身全倒后 10 秒内还不收波。
+  - T7 双生拉起：只打倒一只，10 秒内地上倒计时符阵转满，那只半血站起来；同一对最多站起 2 次；拉起途中打倒另一只，演「封住」且不再有身体站起来。不合格：站起第 3 次，或封住后仍有双生落地。
+  - T8 护驾：三名亲卫在时首领明显难打（减伤 80%），打掉最后一名时首领身上的护罩碎裂。不合格：亲卫全倒后仍然减伤。
+  - T9 闪现：首领蓄势约 0.5 秒后落到玩家身后约 2.6 米，落点在地面上，不卡墙、不悬空。不合格：落进墙里、掉下地面或闪到别的楼层。
+  - T10 狂暴：首领半血时 0.6 秒内平滑长大到 1.3 倍、移速加快。另开一局带巨灵兵（以及一局带群鼠），以开局体型为底长大。不合格：先缩小再长大，或长完小于开局体型。
+  - T11 亡魂：首领倒下后亡魂追玩家约 15 秒，翻滚能躲开碰撞伤害。不合格：亡魂穿墙瞬移，或翻滚中仍然掉血。
+  - T12 殉爆：倒地 3 秒后爆炸，地上的预警圈与实际伤害范围（6 米）一致。不合格：站在圈外挨炸，或站在圈内没事。
+  - T13 额外掉落：挂 1–2 条词缀的首领多掉 1 件、3–4 条的多掉 2 件；分身、双生、亲卫、影从死了都不掉箱。不合格：身体掉箱，或件数不对。
+  - T14 焚城燃起：噩梦开波时火线从离玩家最近的点烧向两头，约 3 秒合拢成整圈，不留缺口。不合格：留缺口，或从远端起火。
+  - T15 预告与收紧：开打 24 秒时地上与 M 图出现金色落点圈；30 秒时战鼓响，首次收紧（与压轴）有「焚城」横扫，14 秒收到落点圈，合拢时盖印。不合格：M 图没圈，横扫与标题卡重叠，或第一次收紧时没有鼓声。
+  - T16 圈外灼烧：站到圈外，每 0.5 秒掉一跳火伤，屏幕四周出现橙红热浪晕，回到圈内后逐渐消退；敌人站在圈外不掉血。不合格：圈内也掉血，翻滚能躲开灼烧，或敌人被烧。
+  - T17 退去与清理：收波后火墙 4 秒内退去、热浪归零，M 图上两枚圈都消失；切图或中途退出不残留火线和灯光。不合格：残留任何火线、光斑或 M 图圈。
+  - T18 性能：噩梦第 10 波以后（天灾 + 焚城 + 4 条词缀同屏）帧率与不开出征令时对比。本条未采样，没有数据。
+
+## 2026-11-26 路牌出征令不见了，只剩「哎哟~你干嘛~」（COMPAT；L2 + 正式真编译；L3 待 owner）
+
+- 依据：owner 反馈「出征令选项现在没有在路牌上出现了，现在只有哎哟你干嘛了」。
+- 根因：`9d2f73ab` 把生小鸡 `BossRushEntryInteractable` 挂成路牌子选项，它的 Awake 沿用旧写法把自身碰撞体置为 `enabled = true`（其余子选项都关掉）。该碰撞体与路牌碰撞体同点、同在 Interactable 层；官方 `CA_Interact.SearchInteractableAround` 按碰撞体距离取最近、平局取先到，常选中这个非组交互，菜单只剩它一项，出征令主交互与交互组整体不可见，长按也走生小鸡。
+- 修复：`Interactables/BossRushSignOptionInteractables.cs` 生小鸡子选项改为关闭自身碰撞体，只经路牌交互组菜单出现。
+- 守卫：`ArenaExpeditionOrderGuard` 新增 `[Entry]` 断言；反向验证（改回 `true` 转红，按字节还原后转绿）。
+- 证据：`--changed-only` 守卫 PASS；正式真编译成功，`Build\BossRush.dll` 与游戏目录 SHA-256 同为 `D44FEE84…DEF2`。未进游戏。
+- [L3-SIGN-01] 进竞技场走到路牌：主交互名是「出征令」，切换可见「哎哟~你干嘛~」；长按主交互打开出征令面板。不合格：只有「哎哟~你干嘛~」一项，或长按直接下蛋。
+
+## 2026-11-26 外部复审第二轮四项（CR-2026-11-26-005～008；COMPAT；L2 + 正式真编译；L3 待 owner）
+
+- 依据：对 f32a1bd4 的外部复审四条，逐条核实成立；owner 原话「全部修复」。根因与证据见 `CODE_REVIEW_FINDINGS.md` 同日第二轮节。
+- 启动：宿主 Awake 的 `RegisterRuntimeModules`、Start 的 `StartIntegrationRuntime` 改为单行隔离；`BossRushStartupGuard.CompleteStart` 在 Start 末尾打印启动自检，`CompleteAwake` 只接装备抢救。
+- 迟到激活：`BeginAwake` 以 `LevelManager.Instance != null` 判迟到（关卡在加载也算）。
+- 装备抢救：重建完成后 `SameContext` 核对存档槽、关卡、主角、角色物品与原父物品，变了就作废；孤儿扫描改 `FindObjectsByType`（含未激活、不排序）。
+- Harmony：`FindHarmonyCopies` 验文件头、前置第一、版本从高到低；`EnsureHarmonyLoaded` 逐个尝试。
+- 守卫：`HostStartupIsolationGuard`（22 探针）、`EquipmentRescueEvidenceGuard`（18 探针）同步；`CustomBossArenaPresetAwakeRegistrationGuard` 的 Start 精确比较随写法更新，顺序不变式不变。
+- 夹具：新增 `EquipmentRescueTiming`（登记进 `tools/run_runtime_regressions.py`，五个用例，四种生产回退都红在预期断言）；`HostDestroyOwnership` 抽取真实 Start，加两种抛错用例，三种生产回退都转红。生产文件均按字节还原、SHA-256 一致。
+- 证据：正式真编译 0 错 0 警告，`Build\BossRush.dll` 与游戏目录 SHA-256 同为 `9C2236AE…4470`，Dev 标识缺席；全量守卫 800 PASS；22 个相关隔离回归 PASS；Mono 六种目录布局实测见台账。未进游戏，未读写玩家存档。
+- repowiki：《运行时模块系统》《物品注册表与动态加载》2026-11-26 节就地改为现行行为（不再写「RegisterRuntimeModules 保持直调」）。
+
+## 2026-11-26 玩家反馈两项：重进加载不出来 / Mod 装备消失；「云上的坐标」交不了（CR-2026-11-26-001～004；COMPAT / OPERATIONAL；L2 + 正式真编译；L3 待 owner）
+
+- 依据：两条玩家反馈；owner 原话「问题1已经反复出现多次请你看看如何一次性解决？结合"鸭科夫源码"文件夹」。外部审查意见作参考：读档前就绪门控、保留原始物品树、奖金幂等可重试、修正 Harmony 前置 ID。根因与证据见 `CODE_REVIEW_FINDINGS.md` 同日节。
+- 钱：新增 `BossRushMoneyTransfer`。天空岛 `TryDeliverQuest`、成就 `TryPay`、征程章节 / 引导的发钱与退款、鸭王杯 `Commit` 统一按「官方返回 true 或余额确实变了即到账」判定。
+- 装备：新增 `BossRushEquipmentRescue`；`NeedsFallback` 交出空壳前记一笔。
+- 启动：新增 `BossRushStartupGuard`。宿主 Awake 五段改成单行 try/catch，结尾 `CompleteAwake`，OnDestroy 调 `Shutdown`；`RegisterRuntimeModules`、`runtimeModuleHost.OnAwake`、Start 保持直调，以满足既有结构守卫。
+- 构建：`compile_official.bat` 的 HARMONY_MOD_ID 改为 3589088839；三个新 `.cs` 登记进编译清单。
+- 守卫：新增 `HostStartupIsolationGuard`、`EquipmentRescueEvidenceGuard`、`MoneyDeliveryNetDeltaGuard`，以及共用的 `tests/guard_mutation_util.py`（内存变异探针，要求红在预期的那条断言上，不碰工作区）。`ModeHCashBetGuard`、`CampaignGuideLifecycleGuard`、`CampaignSkeletonGuard`、`ContentCashSnapshotGuard` 的锚点随调用同步，不变式不变；在工作区变异后确认转红，再按字节还原，SHA-256 一致。
+- 夹具：`SkyIslandStory` 加 `AfterAdd` 两条用例；`HostDestroyOwnership` 覆盖启动顺序和三种阶段抛错；`DynamicItemInitialization` 断言「记一笔」；`ContentTransactions`、`F3AutotestJudges`、`SkyIslandValidationJudges` 补链接；README 写明替身边界。反向验证：天空岛、成就、鸭王杯 Pay-false 三条，把生产改回旧判定后都红在预期断言上。`TryDebit` 的「Pay 返回 false 但已扣」没有夹具经过，只有守卫覆盖。
+- 证据：正式真编译 0 错 0 警告，`Build\BossRush.dll` 与游戏目录 SHA-256 同为 `F4AB0362…653E`，Dev 标识缺席；全量守卫 800 PASS；20 个相关隔离回归 PASS。未进游戏，未读写玩家存档。L3 清单见 `CODE_REVIEW_FINDINGS.md` 同日节。
+- repowiki：《物品注册表与动态加载》《运行时模块系统》《天空岛剧情与持久化》《开发环境搭建》各补 2026-11-26 节。
+
+## 2026-11-27 出征令改进三批：补强、天象双刃与新诅咒、加码阶梯（COMPAT；本地偏好 SCHEMA+；L2 + Dev / 正式真编译；L3 待 owner）
+
+- 依据：复审后 owner 要改进方案，随后「都做，第三批搞成杀戮尖塔那种，战规简单到难排序，玩家自己选择加码。确保UI，交互逻辑，局内特效都是高端高级大气符合逻辑，具有史诗感」。
+- 第一批（补强）：狂暴另加伤害 +25%；全场亲卫 + 影从共用上限 12；血债同一只敌人 0.6 秒内连中只记一次。`ArenaTrialsAffixes.cs`、`ArenaTrialsCurses.cs`、`ArenaTrialsTuning.cs`。
+- 第二批（天象双刃与新诅咒）：雷暴下落雷劈敌 ×2 并演银色电弧（`ArenaTrialsHazards.HitLightning`、`ArenaTrialsFx.Smite`）；血月下倒下的波次首领多掉 1 件，掉落入口问到时演血月献祭（`ArenaTrialsSky.ClaimBloodMoonLoot`、`ArenaTrialsFx.BloodOffering`）；永夜压慢敌方反应 ×1.5 / 开火间隔 ×1.35，换天与收尾只在值仍是本战规写的那份时写回（`ArenaTrialNightDull`）。厄运池 5 → 8：回响（紫印收缩后再震，翻滚可躲）、沉疴（墨絮随身流血，翻滚即清）、破绽（玩家元素系数 ×1.15 / ×1.25，朱砂火星），新文件 `WavesArena/Trials/ArenaTrialsCurseActs.cs`。
+- 第三批（加码）：新文件 `WavesArena/ArenaExpeditionRaise.cs`（梯子、`ApplyTo`、奖励、本地偏好两组键）与 `WavesArena/ArenaExpeditionRaiseRow.cs`（朱印台阶：逐枚落印、朱笔、褪印、加满燃余烬加金环与钟磬）；`ArenaExpeditionOrder` 带 `Raise`；`ArenaTrialsTuning.ProfileFor(tier, raise)` 复制后改；`ArenaExpeditionTuning` 加双参数休整 / 额外休整 / 烽烟圈 / 无间奖金 / 通关箱重载与 `RaiseRule`、`IsSuperseded`；模块经 `LiveExpeditionRaise`，通关记最高级、横幅写级数；面板左栏加高到 840、悬赏令加「加码」一节并略去被换掉的档位战规、立誓落级数小印；局内角标右上一枚级数小印。两个新 `.cs` 登记 `compile_official.bat`（CRLF 保持）。
+- 守卫：`ArenaExpeditionOrderGuard` 新增 `check_raise`（梯子顺序、`RaiseRule` 按名对表、`ApplyTo` 十二级、复制语义、`LiveExpeditionRaise`、奖励与通关记录、面板接线），休整 / 烽烟圈 / 赏格断言随双参数更新；`ArenaTrialsGuard` 补厄运 8 种、新诅咒只经 `HurtNeutral` 且翻滚可躲 / 可清、不放碰撞体、血月 / 永夜 / 雷暴三处。反向验证 10 种改法（梯子换序、`RaiseRule` 错下标、删 `Clone`、焚城级不生效、悬赏令不略去、`LiveExpeditionRaise` 不认 Mode D、`CurseKinds` 改 5、沉疴不认翻滚、永夜无条件写回、雷暴不加倍）全部转红，按字节还原、SHA-256 一致后转绿。
+- F3：`ARENA_EXPEDITION_TUNING` 加 `WishRaiseMismatch`（梯子 0/5/8/0、标准 +5 与困难 / 困难 +8 与噩梦机制逐项相同、共享配置未被改、急行军第 3 级与失明第 2 级、困难 +8 悬赏令 10 条、奖励、厄运 8 种都有名字）。
+- Wiki / repowiki：`WikiContent/{zh,en}/mode/mode__mode_a.md` 与受跟踪的 `wiki-site/docs/{,en/}game-modes/standard.md` 逐段手改（加码一节、天象双刃、三种新诅咒、狂暴 / 召唤 / 血债），没跑整站同步；《标准 BossRush 模式》《难度级别系统》补 2026-11-27 段。
+- 证据：全量守卫 800 PASS、0 新红；Dev 与正式真编译均 0 错 0 警告；正式 DLL 与游戏目录 SHA-256 同为 `C747A9EF…B1C9`，30 个 Dev 标识缺席；`ArenaHostRemainder`、`LegacyArenaEntry` 隔离回归 PASS；`vitepress build docs` 通过（未跑 sync）。未进游戏，未读写玩家存档。
+- 工作区：`ArenaExpeditionTuning.cs`、`ArenaTrialsCurses.cs`、`ArenaExpeditionHud.cs` 等与别的会话未提交的改动并存，本次只动上面列出的段落；编译含那些改动。
+- [L3-RAISE-01] 路牌打开出征令选标准：战帖卡下一排「不加 · Ⅰ–Ⅴ」，每枚下写战规名；点 Ⅲ，Ⅰ→Ⅲ 从左到右依次落印、只响一声、朱笔写到 Ⅲ；悬赏令出现「加码」一节列出三条、战帖大字旁落 Ⅲ 小印、赏格多一行「加码 Ⅲ：通关箱件数 +15%」；再点「不加」，印慢慢褪去。不合格：落印顺序乱、台阶与战帖卡或征程卡相叠、名字被截、悬赏令压到「等等 / 立誓」。
+- [L3-RAISE-02] 选困难点 Ⅷ：最高一级燃起余烬、外圈金环、一声古钟；悬赏令列磨刀、急行军与八条加码，不再出现天象无常 / 厄运 / 天灾 / 凶相，整张不截字。不合格：被换掉的那几条仍在，或正文缩到读不清。
+- [L3-RAISE-03] 选轻松、噩梦：加码一栏整体压暗，只写一句为什么不加码，点不动。
+- [L3-RAISE-04] 困难加 Ⅱ 立誓：档印之后再落一枚 Ⅱ 小印；开局右侧角标右上有 Ⅱ；M 图不标首领烽烟圈；每 2–3 波变天。不合格：小印与档印同时落下，或 M 图仍有烽烟圈。
+- [L3-RAISE-05] 标准加 Ⅰ 打短征通关：通关横幅带「加码 Ⅰ」；再开出征令，标准的 Ⅰ 上方有「最高」，并停在 Ⅰ。
+- [L3-OMEN-01] 雷暴下把首领引进落雷：首领身上炸开冷银电弧、掉血明显多于平时。血月下打死波次首领：尸身一圈血色余烬升起，掉落多 1 件。永夜下敌人开火变慢、换天后恢复。
+- [L3-CURSE-01] 回响：挨打处亮紫印、收缩约 1 秒后震一下，翻滚出圈不掉血。沉疴：挨打后身上墨絮跟随、按跳掉血，翻滚一次墨尘散开即止。破绽：挨打溅朱砂火星，同一下伤害明显变大。
+- [L3-RAISE-06] Dev 构建跑 F3 `ARENA_EXPEDITION_TUNING`：PASS，`wrong` 里没有 `raise_` 开头的码。
+
+## 2026-11-27 出征令战规复审三项（CR-2026-11-27-001～003；COMPAT；L2 + Dev / 正式真编译；L3 待 owner）
+
+- 依据：owner「请你审核一下我们出证令做的那些改动，看看是否词条什么的都足够有趣多变并且都实装了效果也好」，随后「登记并全修」。根因见 `CODE_REVIEW_FINDINGS.md` 同日节。
+- F3（001）：`DebugAndTools/F3GameplayValidationWishes.cs` 改战规条数、强制词条口径，加逐档战规开关、词缀抽取、血债补丁装上核对与清理后战规自毁；四个判定函数原样挪进新文件 `DebugAndTools/F3GameplayValidationExpeditionTrials.cs`，登记 `compile_official.bat`（CRLF 保持）。
+- 血债（002）：`WavesArena/Trials/ArenaTrialsPatches.cs` 新增 `Drug.CanBeUsed`、`CharacterMainControl.UseItem` 两个前置。
+- 词缀（003）：`WavesArena/Trials/ArenaTrialsAffixes.cs` 抽取提成 `RollInto`；`WavesArena/ArenaExpeditionTuning.cs` 凶煞一行改文案。
+- 守卫：`tests/ArenaTrialsGuard.py` 补两个补丁目标、药品前置门控、提示前置只截「因血债不可用且含回血药」、`Roll` 只委托 `RollInto`、补齐循环在取类之后、文案不再写「四类各一」。反向验证 10 种改法（药品前置不认主玩家、药品前置放行、删掉药品补丁、提示不看可用性、提示判反、提示对任何药都截、不补齐、无视预设、补齐挪到取类前、文案改回四类各一）全部红在预期断言，按字节还原、SHA-256 一致后转绿。
+- Wiki / repowiki：`WikiContent/{zh,en}/mode/mode__mode_a.md` 与受跟踪的 `wiki-site/docs/{,en/}game-modes/standard.md` 逐行手改（凶煞条数、血债不扣药、内容首领补法），没跑整站同步；《标准 BossRush 模式》补 2026-11-27 段。
+- 证据：台账写完后全量守卫 800 PASS、0 新红；Dev 与正式真编译均 0 错 0 警告；正式 DLL 与游戏目录 SHA-256 同为 `CAAB5CF7…582C`，Dev 标识缺席；`ArenaHostRemainder`、`LegacyArenaEntry` 隔离回归 PASS。未进游戏。
+- 工作区：`ArenaExpeditionHud.cs`、`ArenaExpeditionTuning.cs`、`ArenaInkTitleCard.cs`、`ArenaTrialsCurses.cs`、`ArenaTrialsPatches.cs` 与英文 Wiki 两份同时有别的会话未提交的改动，本次只动上面列出的行；本次两次编译都含那些改动。
+- [L3-TRIALS-01] 噩梦出征令，被 Boss 打掉血、血债生效时用医疗包 / 绷带：出「血债未清，伤药不灵」，读条不开始、药不少。不合格：读条走完药被扣，或官方「无法使用」与它叠出。再用只止血不回血的药：照常能用。
+- [L3-TRIALS-02] 噩梦出征令，Boss 池只开内容首领（如冠军之影）：普通波首领名牌前 3 个词缀前缀，压轴 4 个；压轴打死多掉 2 件。不合格：只有 2 个前缀，或压轴只多掉 1 件。
+- [L3-TRIALS-03] Dev 构建跑 F3 `ARENA_EXPEDITION_TUNING`、`ARENA_EXPEDITION_ORDER`、`ARENA_EXPEDITION_CLEANUP`：三条 PASS，TUNING 指标含 `blood_debt_patches=installed/installed`。不合格：任一 FAIL（附失败码）。
+- [L3-TRIALS-04] 路牌打开出征令选噩梦：悬赏令「凶煞」一行是「每只首领带 3 条词缀，压轴带 4 条」。
+
+## 2026-11-27 全项目 AI 味美术重画安装（COMPAT / OPERATIONAL；不改 Key / TypeID / 存档；L2 + 正式构建部署；L3 待 owner）
+
+- 依据：owner「全部检查一遍……都加进来重绘」→ 生图师交回 138 张 →「现在装」。说明与验收记录见 `docs/guides/images/codex-redraw/重绘说明.md`。
+- 验收：138 张齐全、规格合规；4 张无伤成就（38、39、40、53）的护罩在 60 像素下分不出，返修成玻璃钟罩后通过。
+- 安装：
+  - 138 张新图和 35 张 Wiki 复用图装进 `Assets/`，旧图备份在 `Build/ArtRedraw/OldBackup/`。
+  - `nightmare_clear.png` 是新图，已登记 `production_icon_manifest.json`。
+  - 重打 `codex_portraits`、`campaign_presentation`、`modeg_presentation`、`modeh_presentation`、`production_icons`（`BUILD PASS sprites=524`）。
+  - 用 UnityPy 逐个核对：贴图尺寸、格式和数量与旧包一致，被换的 186 张都是新图。
+- 修复 `tools/build_codex_bundle.ps1` 的假成功：个人版授权下图形界面模式的 Unity 在第一次脚本域加载后就以 0 退出，脚本把 9-20 的旧包拷回来并报成功。改成 `-batchmode -force-d3d11`，并核对导出文件比开跑前新；实跑通过，结果逐字节可复现。
+- 预算：
+  - 新图压缩率比旧的平涂图低，Mode G / H 展示包超出首版 256 KiB（新包 261 / 308 KiB）。上限一起调到 384 KiB，同步了打包器、`ModeG/ModeHPresentationAssetGuard`、`UnityResourceBudgetPropertyTest`、`verify_unity_resource_release.py`、`docs/contracts.md` 和 repowiki。
+  - Mode H 打包器写死徽记 256，但纹理策略和线上包都是 512，现改为 512。
+- 顺带：`gen_wiki_icons.py` 里叮当（是哥布林）、许愿台（是浮空星殿）的提示词改对。Wiki 产物、天空岛模糊底图与站标已重出。repowiki 图鉴、成就两篇的美术来源说明已更新。
+- 证据：
+  - 全量守卫 800 PASS。改过的守卫做了反向验证：改回 256、把包撑大都转红，还原后按字节一致。
+  - `verify_unity_resource_release.py`：81 个包 0 错误。vitepress 构建通过。
+  - 正式构建部署后，游戏目录里 116 个包和散图的 SHA-256 与仓库一致。
+  - 未进游戏，未读写玩家存档。
+- [L3-ART-01] 打开鸭皇图鉴，翻到焚天龙皇、龙裔遗族、幽灵女巫和 5 只丧尸 Boss。不合格：仍是旧的厚涂立绘，或卡片里出现方形底、裁切。
+- [L3-ART-02] 打开成就页，看噩梦通关和四个无伤成就。不合格：噩梦通关没有图标；无伤版和普通版看不出区别。
+- [L3-ART-03] 打开鸭王征程章节海报、Mode G 宿命回响、Mode H 黑市鸭王杯确认页，以及天空岛居民对话和区域横幅。不合格：仍是旧图、拉伸，或徽记模糊。
+- [L3-ART-04] 打开词缀熔炉和局内随机事件提示，看图标。不合格：仍是旧图标。
+
+## 2026-11-27 v2.7.0 发版：文案润色收口、日志补齐（COMPAT；不改 Key / TypeID / 存档；L2 + 正式真编译；L3 待 owner）
+
+- 依据：owner「请你看看准备好没有，我们准备发版」，复核后「全部补齐再提交」。
+- 文案润色：别的会话留在工作区、没登记的一轮改动，本次逐项对过代码后并入。
+  - 叮当统一写男性「他 / his」：试用品委托提示、注释、Wiki 各页；本次补 v2.3.8 旧日志与英文 highlights。
+  - 结婚过场：叮当、闸伯（`tidegate_zhabo`）、无声钟守（`sky_bellkeeper`）各写一套四句，见 `NPCMarriageSystem.BuildMarriageCutsceneDialogues`；其余 NPC 仍用通用四句。闸伯在 `DuckNpcs.json` 补 7 类婚后台词。
+  - 叮当：送礼被嫌弃时换成专属台词，好感台词去掉傲娇口癖；五种危险试用品各有一句完成台词（`DangerousPrototypeRuntimeModule.PrototypeCompleteLine`）。
+  - 出征令：战帖印文、压轴横幅、天象 / 战场印改成双语（`ArenaExpeditionTuning`、`ArenaInkTitleCard`、`ArenaExpeditionHud`）；断补提示改写「消耗品」；悬赏令英文按单复数取词。
+  - 交互名：「开始第一波」「查看宿命回响」改走本地化键 `BossRush_StartFirstWave` / `BossRush_ModeG_Interact`，两个键已在 `LocalizationInjector_NpcUiAndItems` 注入；`BossRush_ModeG_Preview` 留给 HUD。
+  - 术语：英文 Pet Nest → Relic Nest、cub → hatchling、Test Area 37 → Experimental Area 37，成就英文名与「Residual Sun Shield Shard」等对齐物品名。船票改名「BossRush 船票 / BossRush Ticket」，本次补 Mode F / G 退款提示、许愿台奖励英文名、Wiki 关键物品页与 a.md 开头。
+  - 物品说明写实：平安符写明「生命低于 50% 受击、10% 概率回满、每图 1 次」，对照 `PeaceCharmConfig` / `PeaceCharmRuntime`；砖石、钻石写明「使用即召唤叮当」。
+  - 潮闸镇：闸伯的信和剧情提示把竹筏位置改成「下水道东头那条水道的最北头」，与 `TidegateEntryPoint` 注释一致（离线读官方场景）。本次同步 Wiki 潮闸镇页和 `GameplayCoverage.json` 人工步骤。
+  - 其余：英文旧版本日志 26 篇（v1.6.2 起）里残留的中文译成英文、术语对齐；README 中英更新到 v2.7.0；`BossRushMoneyTransfer` 与 `MoneyDeliveryNetDeltaGuard` 的注释改记 11-27 玩家确认的根因（前置 HarmonyLib 排在后面），判定逻辑不变。
+- 发版：
+  - `info.ini` 升 2.7.0，已在游戏目录。
+  - `changelog__v2_7_0` 中英补上加码、天象双刃与回响 / 沉疴 / 破绽。「云上的坐标」改写为前置排序这一根因，并注明发钱判定为何保留；highlights 中英同步。
+  - 上级目录 a.md / b.md 的 v2.7.0 条目加上加码，`workshop_description_budget.py`：a.md 7696、b.md 7695，均 OK。
+  - 生成页用 `npm --prefix wiki-site run build` 整站同步，比同步前后的 git status，只多出预期的 5 个生成页。
+- 夹具：`ModuleOwnerCleanup` 自 97584f07 起编译失败。原因是生产文件 `WavesArenaRuntimeModule_BossAccess.cs` 改调 `LiveExpeditionRaise()` 和两参数的 `HidesMapBeacons`，那一轮只跑了两项隔离回归，没发现。本次在 `tests/fixtures/ModuleOwnerCleanup/Program.cs` 补上这两个只供编译的替身，断言不变。
+- 证据：
+  - 全量守卫 800 PASS、0 新红。
+  - 正式真编译 0 错 0 警告，`Build/BossRush.dll` 与游戏目录 SHA-256 同为 `5971E5F5…713C`，Dev 标识缺席，81 个包核对通过。
+  - 执行回归：全量跑完，补夹具后 `ModuleOwnerCleanup` PASS。`FieldAdventureVisuals` 换到新证据目录后 PASS（含反向探针）。`Build/FieldAdventureVisuals/UnityProject/Library/SourceAssetDB` 已损坏（`MDB_INVALID`），这次没有删它。
+  - `npm --prefix wiki-site run build` 通过。
+  - 未进游戏，未读写玩家存档。
+- [L3-REL-01] 新档读闸伯的信，照信里写的「东头那条水道」走到竹筏。不合格：信里的方向和竹筏实际位置对不上（这条位置至今只有离线读场景的依据）。
+- [L3-REL-02] 中文、英文各进一次竞技场：路牌「开始第一波」和宿命回响的交互名都显示文字，不出现 `*BossRush_...*`；英文下战帖印显示 CHILL / STD / HARD / DOOM，压轴横幅显示 FINAL / HEADLINER，都不截字。
+- [L3-REL-03] 分别与叮当、闸伯、无声钟守结婚：各自播放专属的四句过场，不再是通用台词。
+
+## 2026-11-27 捐赠物品机制 + 祝融喷火器 500221（COMPAT；新 TypeID；2026-11-28 合入 main；L2 + 正式真编译；L3 待 owner）
+
+- 依据：QQ 玩家「想要成为成都市传说」打赏并提出喷火器构想；owner「按照灾厄那种做法……wiki 和 wikicontent 里加上专页，物品说明里有一行暗红色的「- Donor Item -」……也列出每件物品献给谁、为什么」「可以给它署名」。不写金额，实装后对方随意打赏。
+- 捐赠物品：登记表 `Integration/Items/DonorItems.cs`（献给谁 + 中英理由），说明末行经 `WithTagCN/EN` 接暗红标签 #B84A3E；WikiContent 与 wiki-site 中英「捐赠物品」专页 `system__donor_items`。
+- 祝融喷火器（`Integration/NewWeapons/Zhurong/` 8 个文件，已登记编译清单）：小 / 强化小能量弹每发 3 股、7 米，大型能量弹 5 股、10 米；每股伤害与穿甲相同（650 / 918 按小能量弹系数，1162 用自身）；腰射扇面 34°、瞄准减半且射程 ×1.45；四个配件槽；点燃 35%、穿透 2。股数随弹种写 `ShotCount` 基础值，射程在逐股结算时缩放，不冲掉重铸值；加弹效果平分伤害。数值理由：小弹好找但射程短、大弹稀有给更多股与射程，总伤靠股数拉开（每秒 9 发 × 3 / 5 股 × 8），射程短的短板靠点燃与穿透补群伤；未与官方枪做实测对比。
+- 来路：折翎好感 5 级「折翎的兵器架」60 枚背包贝壳（与钟守匣子共用贝壳事务），婚后基地同样可换；不进叮当商店、随机奖池，进掉落黑名单。TypeID 台账三处更新到 500221。
+- 资源：Tripo 13 个候选（495 积分）存 `ArtSource/Zhurong/`；`tools/zhurong_gun_import.py` 切火焰片、导 FBX 与 512 图标；作者工程 `Assets/Editor/ZhurongBundleBuilder.cs` 打 `zhurong_equipment`（作者工程未提交）；`tools/gen_zhurong_sfx.py` 合成三段火声。图标进生产图标包，资源与物品包清单同步。
+- 守卫：新增 `ZhurongWiringGuard`、`DonorItemsGuard`，反向 8 处（说明去标签、专页去署名、写入金额、标签改字、大弹改 4 股、英文页数字、漏退订、去平分伤害）均转红并按 SHA-256 还原；`GameplayCoverage.json` 登记 `EQ_ZHURONG` 与 5 条人工用例。主工作区全量守卫 802 条全过（当时含另一会话的未提交改动）。
+- 编译与回归：隔离与正式构建均 0 错误 0 警告；全量回归 169 / 5，`DynamicItemInitialization`、`ManualEquipmentRecovery`（新增喷火器读档恢复用例，去掉恢复回调后转红）、`PermanentDuckNpcDialogue`（折翎商店）三个夹具补上后通过，`SkyIslandCombatRuntime` 补 `BOSSRUSH_HARMONY_DLL` / `BOSSRUSH_GAME_MANAGED` 后通过，`EntryAndReforgeCompatibility` 红在另一会话未完成的重铸改动。Wiki 站点构建与导航检查通过。
+- 合入：owner 先要求「先不实装到2.7.1」，代码单独提交在分支 `zhurong-flamethrower`，本地资源暂时挪出 `Assets/`、500221 在台账预留；2026-11-28 owner「可以合并到主分支了」，变基到 main `0f9447fe`（无冲突）后快进合入。资源放回 `Assets/`；图标包沿用当时含喷火器的那份（`1fd68e0f…`，其间图标源与清单未变）；ID 表的预留改回已登记。没有写进 v2.7.1 更新日志，也没改版本号。合入后主工作区复核：全量守卫 802 条全过；执行回归 174 / 0（`AuditCombatSeptember` 需设 `GAME_PATH` 指向游戏程序集拷贝）；Wiki 站点构建通过；正式真编译 0 错误 0 警告并部署，游戏目录的 DLL、装备包、火声、图标与图标包（`compile_official.bat` 不部署图标包，手动拷）、数据 JSON、百科页按 SHA-256 与主工作区一致。
+- 文档：Wiki 装备页、捐赠物品页、装备 / NPC 总览、天空岛页中英同步；repowiki 新增「祝融喷火器（Zhurong）」并登记到自定义武器系统总览。
+- 实机清单见 `Assets/Data/GameplayCoverage.json` 的 `M_EQ_ZHURONG_01`～`05`：兑换门槛与扣贝壳、两种弹的股数与射程、腰射与瞄准、火焰与火声观感（声音没人耳听过）、配件 / 换弹 / 读档、性能。不合格条件写在各条 expected。
+
+## 2026-11-27 重铸降价 + 保底按投入累计 + 冷淬液 / 回火液补货（并入 v2.7.1；COMPAT；L2 + 隔离正式真编译；L3 待验）
+
+- 依据：玩家反馈「几千万都重铸不出满配」「400 手续费的武器幅度 45% 拉到 50% 就是天文数字」「冷淬液、回火液希望无限买」；owner「其实还是不太希望轻易刷出最高词条，但是如果花了足够的钱还是可以刷的」「尽快，赶着上线」。改动并进还没上线的 v2.7.1。
+- 二次定价：看完初稿对比后 owner「现在太便宜了感觉」，在三档里选了乙（保底 200 倍、顶档 0.99，约贵 5～10 倍）。
+- 改动：
+  - 价格：`MONEY_BONUS_TIER*_MULTIPLIER` 10 / 100 / 1000 → 1 / 10 / 100。曲线形状不变，同一幅度所需投入为原来的 1/10；界面反推价格读同一组常量。
+  - 保底（`ReforgeSystem_Pity.cs`）：由「每次 +1、100 次必中」改为按幅度投入推进，累计投满物品价值 200 倍必中（`PITY_GUARANTEE_VALUE_MULTIPLIER`，初稿 20），单次最多 25（单次投 50 倍价值才推满，至少 4 次），推进后为 x 时额外 `(x/100)^2`。只付手续费每次 +0.005，倾向费用不计。进度改存 float（上限 99.99），首版整数计数同刻度直接读，未上线，无旧档风险。
+  - 自然顶档：`BOUND_SNAP_MAGNITUDE` 0.95 → 0.99，小数属性自然出 Max 约降到五分之一（默认投入每条约 0.5%、满投入约 1.7%，再乘倾向），顶格主要靠投钱推保底。出厂值小的整数属性（如 4，上限 6）四舍五入就到上限，不受顶档影响，比表里的小数属性容易。
+  - 补货：叮当回火液每个游戏日 3 → 10 瓶；冷淬液 5 → 20 瓶，11-28 owner「冷淬液不限量供应」「直接设置数量 9999 就好了」，改为库存 9999、照旧每个游戏日补满，不加新机制（价格不变，5000 / 7500）。
+- 数值（6 条全满的次数 / 花费，出一条锁一条，不含冷淬液）。2.7.0 之前按 11-25 前的累加规则蒙特卡洛（每次 ±100% 出厂值、夹在 30%～200%，上限是 2 倍），其余按生产公式精确期望；v2.7.0 按出厂 4.5 的小数属性，三位小数属性在 v2.7.0 永远洗不出：
+
+  | 场景 | 2.7.0 之前（上限 2 倍） | v2.7.0（线上） | v2.7.1 首版（已推送未上线） | 初稿（20 倍、0.95） | 定稿（200 倍、0.99） |
+  | --- | --- | --- | --- | --- | --- |
+  | 中档（价值 4 万）只付手续费、倾向居中 | 54 次 / 2.1 万 | 4836 次 / 193 万 | 37 次 / 1.5 万 | 166 次 / 6.6 万 | 808 次 / 32 万 |
+  | 中档 只付手续费、倾向拉满 | 10 次 / 19 万 | 2686 次 / 5480 万 | 35 次 / 72 万 | 109 次 / 222 万 | 543 次 / 1107 万 |
+  | 中档 每次投 1 倍价值、倾向拉满 | 9 次 / 56 万 | 2651 次 / 1.6 亿 | 35 次 / 211 万 | 13 次 / 76 万 | 61 次 / 367 万 |
+  | 中档 每次投 5 倍价值、倾向拉满 | 9 次 / 198 万 | 2509 次 / 5.5 亿 | 35 次 / 767 万 | 4 次 / 85 万 | 21 次 / 462 万 |
+  | 高档（价值 50 万）只付手续费、倾向居中 | 45 次 / 23 万 | 3878 次 / 1939 万 | 37 次 / 18 万 | 144 次 / 72 万 | 708 次 / 354 万 |
+  | 高档 每次投 1 倍价值、倾向拉满 | 8 次 / 603 万 | 2119 次 / 15.9 亿 | 34 次 / 2543 万 | 12 次 / 935 万 | 60 次 / 4525 万 |
+  | 高档 每次投 5 倍价值、倾向拉满 | 8 次 / 2118 万 | 1977 次 / 54.4 亿 | 33 次 / 9208 万 | 4 次 / 1058 万 | 21 次 / 5737 万 |
+
+  - 幅度拉到 100%：中档 910 万 → 91 万，高档 6947 万 → 695 万。另加锁 6 条的冷淬液 3 万。
+  - 定稿下每次投 10 倍价值：中档约 13 次 / 548 万，高档约 13 次 / 6804 万；单条属性平均约 9 次，第 20 次必中。
+  - 结论：钱投得越多次数越少、总价越高；最省钱仍是只付手续费、倾向居中硬洗，但要洗 800 次上下。2.7.0 之前上限是 2 倍、几次就顶满，比定稿便宜一到两个数量级。
+- 守卫：`EntryAndReforgeCompatibilityGuard` 断言步长在循环前按投入算、抽签与写回带步长、三个保底常量（100 / 200 / 25）、步长公式与封顶、抽签算上本次推进、价格分段 1 / 10 / 100、顶档阈值 0.99。反向：去掉步长封顶、分段改回 1000、抽签不加本次推进、倍数改回 20、顶档改回 0.95，守卫均转红（第三处先由夹具转红后补的断言）；均按字节还原。
+- 回归：`EntryAndReforgeCompatibility` 抽取改为 `GetPityProgress` / `GetPityStep`（含 private const）。夹具价值恒 100、FinalProbability 恒 0.5，`ReforgeOnce` 默认投 200 使每次正好 +1，原有逐次、99→100、清零、冻结、共享、分布用例沿用；顶档种子改为幅度 ≥0.99；新增步长（手续费 0.005、1 倍 0.5、10 倍 5、50 倍及以上 25、无投入或价值无效为 0）、进度读写（小数保留、首版整数照读、上限 99.99）、投 50 倍 75→100 必中、最低价只涨 0.005、按比例累加。`NpcAuditFixes` 回火液库存替身同步到 10。
+- 实机清单：
+  - [L3-REFORGE-PRICE-01] 选一把手续费约 400 的武器，把幅度滑块拉到 50%：显示的投入约 2 万（以前约 20 万）；拉满约 91 万。不合格：仍是几十万起步或上千万。
+  - [L3-REFORGE-PRICE-02] 同一把武器每次投 10 倍价值（手续费 400 的武器约 40 万）、倾向拉满连续重铸：单条没固定的属性平均约 9 次出金色 Max，最慢第 20 次必出。只付手续费连洗 50 次，多数属性一次 Max 都没有。不合格：手续费档频繁出 Max，或 10 倍投入 20 次还不出。
+  - [L3-REFORGE-PRICE-03] 叮当好感 4 级以上开店：冷淬液显示 9999/9999、回火液 10 瓶；回火液买空后第二个游戏日补满。旧档当天剩下的冷淬液库存要到下一个游戏日才变成 9999。不合格：冷淬液仍是 5 / 20，或回火液买空不补。
+  - 上一节 [L3-REFORGE-PITY-02]（最低投入 100 次内必出 Max）已被本节取代，不再适用。
+
+## 2026-11-27 v2.7.1 发版准备 + 发版前复审（COMPAT；L2 + 隔离正式真编译；L3 待验）
+
+- 依据：owner「确保没问题就准备发版吧」。发版内容为 66287e52、321fb22b 与本节修复，另一会话未提交的祝融火焰器 / 赞助物品不进本版。
+- 发版前复审（独立审查 004–007 的两次提交）：没有确定的正确性 bug；一条改了，三条记录不改：
+  - 改：CR-2026-11-27-008，飞行图腾加速时间与三项体力消耗按越低越好处理，倾向与保底不再往高处推。
+  - 不改：同键同类型的重复属性共用一个保底计数，一条顶格就一起清零（与 `RF_MOD_` 等差值按键共享同口径，影响很小）。
+  - 不改：只剩一条没固定的属性且已在边界上时，抽中同一端的顶档或保底会原样保留、看不到变化。玩家保住了 Max，之前靠截断也会出现，不算回归。
+  - 不改：拿不到预制体时面板回退官方 `Setup(playerItem)`，显示带配件的 `Value`。这时重铸本身也拿不到边界，正常物品走不到。
+  - 观察未改：飞行图腾的这些变量只用于显示，重铸它们不改变飞行手感（飞行读 `FlightConfig.Instance`）；要不要让重铸值真正生效由 owner 定。
+- 发版文本：WikiContent 中英 `changelog__v2_7_1` 新建，catalog 插入第 2 位、其余更新日志顺延；总览 2.7.x 段与最新清单补 v2.7.1；wiki-site 两页同步；`info.ini` 升到 2.7.1 并拷进游戏目录（SHA-256 一致）。工坊简介 a.md / b.md 换成 v2.7.1 段，超预算后按规则删掉 v2.7.0 段，余量 102 / 59 字节。
+- 隔离验证：干净 worktree（HEAD + 发版文本 + 本节修复，不含另一会话的未提交改动），`GAME_PATH` 指向游戏 Managed 的拷贝。
+  - 正式构建 0 错误；DLL 含 `RF_PITY_*`，不含 `Zhurong` / `DonorItem` 字样。
+  - 全量守卫 800 条：784 过，16 条是干净签出缺本地资源包 / ArtSource（与基线 16 条一致）；同批守卫在主工作区全过，主工作区另有 5 条红全部来自另一会话的祝融半成品。
+  - 全量回归 174 项：172 过；`EclipseBloomParticles`、`FieldAdventureVisuals` 需要本机 Unity 编辑器与作者资源包，PARTIAL。首轮 26 项红：22 项缺 `鸭科夫源码/` 或潮闸镇导出清单，worktree 补拷后通过；`SkyIslandCombatRuntime` 补设 `BOSSRUSH_HARMONY_DLL` 后通过；`TidegateCargo` 首轮断言失败（与全量守卫并发跑），重跑通过，原因未查。
+  - wiki-site `vitepress build` 通过。
+- 实机清单：
+  - [L3-REFORGE-FLIGHT-01] 拿一件飞行图腾，倾向拉满连续重铸：体力消耗、加速时间往低处走，顶到下限时标金色 Min；最大向上速度照常往高处走。不合格：体力消耗被推到金色 Max。
+
+## 2026-11-27 重铸顶格保底 + 面板只显示原始值（SCHEMA+ / COMPAT；L2 + 正式真编译；L3 待验）
+
+- 依据：owner「每次重铸都累加成功率……保底升到 max/min」「重铸只看和显示原始值，去掉配件的影响」「UI 不变」「平方，改成 100 次保底」「确保兼容旧存档」。
+- 保底（新文件 `Integration/Reforge/ReforgeSystem_Pity.cs`，已登记 `compile_official.bat`）：
+  - 每条属性单独记连续未顶到有利边界的次数（越高越好记 Max，后坐力这类记 Min）。第 k 次在幅度之后再抽一次，额外 `(k/100)^2` 概率直接取有利边界、不看倾向；第 100 次必中。
+  - 按实际写入值判顶格：自然顶格与保底都清零，顶到不利边界照常 +1；冷淬液固定的属性计数冻结；同键同类型共用一个计数，一次重铸只写一次。
+  - 数值理由：owner 选平方曲线、100 次封顶。只靠保底平均约 27 次、九成 40 次内；倾向中立叠自然顶档约 23 次。线性 100 次平均约 12 次，Max 会太常见。
+- 存档（SCHEMA+）：计数写物品 Variables `RF_PITY_MOD_` / `RF_PITY_STAT_` / `RF_PITY_VAR_` + 属性键，`Display=false`。旧物品无条目读 0 从头算，已有差值、锁定与 Max/Min 值不动；从没记过数的属性顶格不新建条目。`RF_` 前缀已被 `IsRuntimeTrackingVariableKey` 挡在重铸池和锁定列表外，`RF_PITY_` 不匹配差值（`RF_MOD_/RF_STAT_/RF_VAR_`）与锁定（`RF_LOCK_`）解析；v2.7.0 同样挡 `RF_`，降级读到新档也忽略。
+- 原始值：重铸面板 Stat 数字改按 `BaseValue`（刷新与即时揭晓两处），背包详情不动；`GetItemValue` 自身价值为 0 时先回退预制体价值，自身总价（只剩配件价值）挪到最后。见 CR-2026-11-27-007。UI 布局、文字不变。
+- 守卫：`EntryAndReforgeCompatibilityGuard` 新增保底抽签次序、命中取有利边界、按写入值判顶格、整次结束后写回、100 次与平方曲线、三类前缀与 `RF_` 挡池、计数隐藏、顶格不建空条目、面板原始值与价值回退次序。反向：去掉保底分支、曲线改线性、前缀改 `RF_MOD_PITY_`、`Display=true`、Stat 改回 `Value`、揭晓改回官方文本、价值回退改写七处均转红，按 SHA-256 还原。
+- 回归：`EntryAndReforgeCompatibility` 夹具补物品变量 API 替身，Variable 资格改为生产同口径（抽取 `IsRuntimeTrackingVariableKey`），新增保底用例：键格式与兼容前缀、曲线（0.01% / 25% / 100%、逐次递增）、旧档与脏值读 0 / 封顶 99、三类属性逐次 +1 且计数不被重抽、第 99 次可不中而第 100 次倾向负面也取 Max 并清零、后坐力取 Min、自然顶格清零、不利边界照常 +1、首次顶格不建条目、固定属性冻结、同键共用计数；生产路径实跑 60000 次重铸，有利边界全靠保底时平均间隔 27.37、最长 62。反向：保底取 `sign` 方向、曲线改线性、顶格时无条件建条目三处转红；去掉写入封顶 99 仍绿，读取已夹到 99，属等价变异。
+- 编译与验证：正式构建 0 错误 0 警告并部署，游戏目录 `BossRush.dll` 与 `Build/` 的 SHA-256 一致（`0f5cb024…`），DLL 内含 `RF_PITY_*` 键。全量守卫 800 条、`--changed-only` 125 条全过；`EntryAndReforgeCompatibility`、`NpcAuditFixes`、`ReforgeAssetTransactions`、`DragonBreathZombieRuntime`、`AffixSelectionUI`、`DynamicItemInitialization`、`ManualEquipmentRecovery`、`ZombieModeRewardRuntime` 回归通过；Wiki 站点构建通过。
+- 文档：Wiki 中英（WikiContent 与 wiki-site）「属性变化范围」补保底与面板只看原始值；repowiki「重铸系统」同步并登记新文件。
+- 实机清单见下方 [L3-REFORGE-PITY-01]～[L3-REFORGE-PITY-03] 与 `CODE_REVIEW_FINDINGS.md` `M_REFORGE_RAW_01`：
+  - [L3-REFORGE-PITY-01] 旧存档里重铸过的武器（更新前就有 Max 的那种）放进重铸页：数值与更新前一致，Max 标记仍在，详情页没有多出看不懂的条目。不合格：数值变了、Max 消失或出现 `RF_PITY_` 字样。
+  - [L3-REFORGE-PITY-02] 投入最低、倾向居中连续重铸同一件装备：每条没固定的属性在 100 次内都至少出一次金色 Max（后坐力为金色 Min），出的时候有 `UI/pop`。不合格：某条连续 100 次都没顶格。
+  - [L3-REFORGE-PITY-03] 用冷淬液固定一条属性后继续重铸，再用回火液解开：固定期间那一行不变；解开后照常参与。存档退出重进后继续洗，保底进度不清零（同一条属性不会比 100 次更久还不顶格）。不合格：固定的行被改，或重进后要重新洗满 100 次以上。
+
+## 2026-11-27 重铸 Max / Min 抽不到与显示口径（COMPAT；L2 + 正式真编译；L3 待验）
+
+- 起因：玩家反馈原本满值的武器重铸后怎么洗都不显示 Max。显示用的上下限在 11-25 已同步成 ±50%，没漏改；问题在两处：
+  - 改成从出厂值重抽后，上限是幅度分布的端点。按生产公式解析：出厂 30 的整数属性默认投入 1.6%、满投入 5.5%；出厂 4.5 满投入 0.37%；出厂 0.35 / 0.05 这类三位小数上限为 0（舍到两位到不了）。
+  - 详情对比 Stat 取 `Value`，枪上配件会挪动 Max / Min 判定。
+- 改动：
+  - `ReforgeSystem.cs`：新增 `BOUND_SNAP_MAGNITUDE = 0.95`，幅度落进顶档直接取上下限，不舍入、不强行推开；修正文件头「≤1 用 0~1」与金钱档位、护甲范围的过期注释。数值理由：Max 变成看得见的小奖（默认投入每条约 2.5%、满投入约 8%，再乘倾向），只比普通结果多最多 2.5% 出厂值，不回到 11-25 前全属性 2 倍；常量可回退。
+  - `ReforgeUIManager_RuntimeAndCleanup.cs`：预制体与玩家 Stat 都按 `BaseValue` 比；没洗动的 Stat 行显示玩家实际读数、不带差值。
+  - `ReforgeUIManager.cs`：`DIFF_THRESHOLD` 0.01 → 0.005。
+- 守卫：`EntryAndReforgeCompatibilityGuard` 新增顶档分支（且不舍入）、阈值区间、Stat 取 `BaseValue`、差值阈值；去掉顶档、阈值改 1.0、顶档支加舍入、改回 `stat.Value`、阈值改回 0.01 五处破坏均转红，按 SHA-256 还原。
+- 回归：`EntryAndReforgeCompatibility` 新增顶档用例（按生产 `RollMagnitude` 实算挑种子）；阈值改 1.01 后转红并复现 0.52。`NpcAuditFixes`、`ReforgeAssetTransactions`、`DragonBreathZombieRuntime`、`AffixSelectionUI`、`DynamicItemInitialization`、`ManualEquipmentRecovery` 通过。
+- 编译：正式构建通过并部署，游戏目录 `BossRush.dll` 与 `Build/` 的 SHA-256 一致（`4d56a79a…`）。`--changed-only` 守卫 19 条全过。
+- 文档：Wiki 中英「重铸系统 · 属性变化范围」写明顶档与配件不计入差值；repowiki「重铸系统」同步。
+- 观察未改：出厂值正好是 2、3 这类整数的倍率按整数取整（2 → 只能是 1 / 2 / 3），属 11-25 的整数判定，是否改由 owner 定。
+- 实机清单见 `CODE_REVIEW_FINDINGS.md` CR-2026-11-27-004 至 006。

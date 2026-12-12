@@ -66,6 +66,19 @@ def main():
             ("LinkedDeathImpl",
              r"private void TriggerLinkedDeath\(\)",
              "TriggerLinkedDeath 实现存在"),
+            # 2026-12-11 玩家反馈「不叫儿子出来、自己还无敌、只能退出」：护子序列或发弹循环被截断时的每秒兜底。
+            ("WatchdogTicked",
+             r"if \(isInChildProtection && Time\.time >= nextChildProtectionWatch\)[\s\S]{0,160}?TickChildProtectionWatchdog\(\);",
+             "LateUpdate 每秒跑护子兜底"),
+            ("WatchdogRestartsBolts",
+             r"Time\.time - childProtectionBoltBeat <= stale\) return;[\s\S]{0,240}?StartCoroutine\(ChildProtectionBoltLoop\(\)\)",
+             "龙裔活着但发弹循环停了要重启循环"),
+            ("WatchdogNoChild",
+             r"spawnedDescendant == null && Time\.time - childProtectionStartedAt < ChildProtectionNoChildSeconds\) return;[\s\S]{0,200}?TriggerLinkedDeath\(\);",
+             "护子太久没有活着的龙裔要按召唤失败联动死亡"),
+            ("FlyTimeout",
+             r"currentY >= targetY \|\| Time\.time >= flyDeadline",
+             "飞升要有超时，不能卡在半空"),
         ]
         for name, pattern, desc in checks:
             if not re.search(pattern, cp):

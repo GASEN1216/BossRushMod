@@ -81,6 +81,13 @@ namespace BossRush
 
 namespace BossRush
 {
+    // 百兽志家族表是边界替身（真实实现要 Unity 克隆与百兽志数据）；测试往 Families 里放条目，验证每边上限与平均战力口径。
+    internal static class ModeHGroupBeasts
+    {
+        internal static readonly List<ModeHGroupEntry> Families = new List<ModeHGroupEntry>();
+        internal static void AppendTo(List<ModeHGroupEntry> pool) { pool.AddRange(Families); }
+    }
+
     // 冠军目录身份是边界替身；完整池入口由 SandstormChampionPool 直接链接验证。
     internal static class SandstormChampionPoolAdapter
     {

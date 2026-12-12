@@ -30,7 +30,10 @@ namespace BossRush
         internal const string DepartureNameKey = "BossRush_SkyIsland_Departure";
         internal const string ObjectiveNameKey = "BossRush_SkyIslandPrelude_Objective";
         internal const string InstrumentNameKey = "BossRush_SkyIslandPrelude_Instrument";
-        private static readonly Vector3 ObjectiveAnchor = new Vector3(373.52f, 0.02f, 286.93f);
+        // 零号区中部、神秘商人西南约 20 米的一块平地。旧位置 (373.52, 0.02, 286.93) 离矮鸭一伙的刷点不到 50 米，
+        // 守卫常被卷进玩家和矮鸭的混战（2026-12-11 玩家反馈），只挪位置、不改它的数值。
+        // 神秘商人是 Teams.all、不还手，守卫醒着时会把它打死；owner 2026-12-12 看过实测后定了就放这里。
+        private static readonly Vector3 ObjectiveAnchor = new Vector3(304.0f, 8.22f, 234.0f);
         private static readonly Vector3 BossOffset = new Vector3(6f, 0f, 0f);
         private static SkyIslandPreludeFlow active;
 

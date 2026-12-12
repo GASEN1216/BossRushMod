@@ -186,7 +186,8 @@ namespace BossRush
               .Str("memories", pet.memories)
               .Long("lastGiftDay", pet.lastGiftDay)
               .Int("soloTrips", pet.soloTrips)
-              .Long("lastHomeTicks", pet.lastHomeTicks);
+              .Long("lastHomeTicks", pet.lastHomeTicks)
+              .Str("formerPlaces", pet.formerPlaces);
 
             sb.BeginArray("talents");
             if (pet.talents != null)
@@ -314,6 +315,7 @@ namespace BossRush
             pet.lastGiftDay = node.GetLong("lastGiftDay", 0L);
             pet.soloTrips = Math.Max(0, node.GetInt("soloTrips", 0));
             pet.lastHomeTicks = node.GetLong("lastHomeTicks", 0L);
+            pet.formerPlaces = node.GetString("formerPlaces", null);
 
             pet.talents = new List<PetNestTalentEntry>();
             List<BossRushJsonValue> talentNodes = node.GetArray("talents");

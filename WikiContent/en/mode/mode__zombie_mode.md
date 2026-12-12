@@ -40,7 +40,7 @@
 
 ### Preparation Phase
 
-- Rest time defaults to **45 seconds**; **Edit** on the reward screen sets 15-300 seconds, and later waves keep it.
+- Rest time defaults to **30 seconds**; **Edit** on the reward screen sets 15-300 seconds, and later waves keep it.
 - An 8m **Safe Zone** spawns at your feet with a **Supply Terminal** (merchant) inside.
 - Zombies inside don't attack you and get pushed out; on deployment normal zombies are removed and Bosses moved outside.
 - Damaging a zombie from inside cancels the zone, terminal included; with two zones, both go.
@@ -65,6 +65,7 @@
 - **Wave 5** (Boss Tide): 24 support zombies / defeat the Boss / 1.00s / 86%
 - Each new cycle adds +18 pressure and +18 kill target, with slightly faster refills.
 - Non-Boss move speed rises 3.5% per wave, capped at 100%; at most 150 normal zombies at once.
+- Normal zombie HP rises 12% per cycle, up to ×2.2.
 - Starting Wave 2, normal waves rotate 5 objective types (previewed on the previous reward panel): **Sweep Zombies**, **Defend Purification Tower** (hold inside the marked perimeter), **Destroy Zombie Nests**, **Hunt Elite Squad**, and **Secure High-Value Airdrop** (open crate or hold 2.5s). Hunt Elite Squad counts only the elites that spawn and switches to Sweep Zombies if none spawn. On timeout, contamination +1 and a non-lethal health backlash trigger before advancing cleanly.
 
 #### Milestone Waves
@@ -153,47 +154,49 @@
 
 - **Brute**: joins the horde from wave 2; size ×1.35, HP ×2.5, speed ×0.8. One on the field at a time, +1 per cycle, up to 4.
 - **Human Cannonball** (wave 2+): a Brute grabs a nearby zombie and throws it at you; an ink mark shows the landing spot first. Within 2.5m of it: 25% of your max HP and knocked down for 0.6s. Each Brute: once every 7s.
-- **Shoulder Vault** (wave 2+): a Sprinter Zombie hops onto a Brute's shoulders and gets launched at you. A hit deals 30% of your max HP and slows you by 60% for 1.5s. Each Sprinter: once every 10s.
-- **Ignition Chain** (wave 3+): a Plague Zombie lights up Exploder Zombies within 6m. Lit ones turn red, charge for 4s, then blow up: 4m radius, 45% of your max HP, and nearby Exploders go off one after another. Kill one on the way and it explodes on the spot, dealing double damage to zombies. Each Plague Zombie: once every 12s.
-- **Encircle** (wave 4+): a **Commander** elite with 9+ zombies within 20m beats the war drum. The zombies split three ways, swing around to your front, left-rear and right-rear, then close in together with +20% speed for 8s. Kill the Commander and the net falls apart; the zombies hesitate for 1s. Each Commander: once every 20s.
-- Damage from teamwork and hordes is a share of your max HP; armor still reduces it.
+- **Shoulder Vault** (wave 2+): a Sprinter Zombie hops onto a Brute's shoulders and gets launched at you; an ink mark shows the landing spot first. A hit deals 30% of your max HP and slows you by 60% for 1.5s. Each Sprinter: once every 10s.
+- **Ignition Chain** (wave 3+): a Plague Zombie lights up Exploder Zombies within 6m. Lit ones glow red and leave scorch marks as they charge for 4s, then blow up: 4m radius, 45% of your max HP, and nearby Exploders go off one after another. Kill one on the way and it explodes on the spot, dealing double damage to zombies. Each Plague Zombie: once every 12s.
+- **Encircle** (wave 4+): an elite or a Brute with 9+ zombies within 20m beats the war drum. The zombies split three ways, swing around to your front, left-rear and right-rear, then close in together with +20% speed for 8s. Kill the leader and the net falls apart; the zombies hesitate for 1s. Each leader: once every 20s.
+- While a horde is up, the only teamwork left is Human Cannonball, one in the air at a time.
+- Damage from teamwork and hordes is a share of your max HP; armor still reduces it. Corpse Ball crushes, Corpse Mound avalanches and Serpent lunges have 3 armor piercing.
+- Inside the safe zone, teamwork and hordes can't hurt you.
 
 #### Hordes
 
-- From wave 7, waves 2 and 4 of each cycle bring a horde; from wave 16, every normal wave does; at 75%+ Corruption, every normal wave from wave 11. From wave 26, two per wave, the second 25s after the first breaks up. Only one horde at a time.
+- Wave 3 brings a Corpse Ball. From wave 7, waves 2 and 4 of each cycle bring a horde; from wave 16, every normal wave does; at 75%+ Corruption, every normal wave from wave 11. From wave 26, two per wave, the second 25s after the first breaks up. Only one horde at a time.
 - The first four come in order: Corpse Wall, Corpse Serpent, Corpse Ball, Corpse Mound. After that they're random, never the same twice in a row; if the ground nearby can't fit one, another comes instead. At 50%+ Corruption, hordes are 25% bigger.
-- Before one arrives, dust rises in the distance, the ground shakes, and an ink streak at the screen edge shows the direction. Zombies gather 10–13m away for 3s.
+- Before one arrives, dust rises in the distance, the ground shakes, and an ink streak at the screen edge shows the direction. Zombies gather 11–14m away for 3s.
 - Kill a third of them while they gather and the horde breaks up: 30+ Surge and +1 Requisition.
-- A formed horde shows its name and an HP bar. Beat it for 70+ Surge, +2 Requisitions and 1 Elite Lootbox. Surge scales with Corruption.
+- A formed horde shows its name and an HP bar. Beat it for 70+ Surge, +2 Requisitions, 1 Elite Lootbox and one extra card pick next time. Surge scales with Corruption.
 - When a horde falls apart, the rest tumble out, stay down for a moment, then get up and chase you. Members you kill still count as kills.
-- A horde still standing when the wave ends just dissolves, with no reward.
+- The wave doesn't end while a horde is still standing.
 
-**Corpse Wall**: 8 zombies with plank shields in front and 12 behind, pushing slowly toward you face-on.
+**Corpse Wall**: 8 hulking zombies hold man-high plank shields in front, each with a heap of corpses piled behind it, and 12 more follow, pushing slowly toward you face-on.
 - Shields block bullets from the front; explosions deal ×3 to shields. The sides and back have no shields.
 - Break a shield and its bearer becomes a normal zombie; the back row pours through the gap. Break every shield to beat it.
 - Shield bash up close: 30% of max HP, knocked back 4m.
 - Not beaten within 50s, it falls apart with no reward.
 
-**Corpse Serpent**: a Brute for a head and 14 segments behind. It circles behind you, then tightens the loop from 7m to 2m over 4s.
-- Caught inside once it tightens: 25% of max HP per second, slowed by 40%. Kill any segment of the loop to open a gap.
+**Corpse Serpent**: a Brute for a head and 14 segments behind, each a corpse pile nearly 3m thick. It circles behind you, then tightens the loop from 10m to 4.6m over 4s.
+- Still surrounded once it tightens: 25% of max HP per second, slowed by 40%. Kill any segment of the loop to open a gap.
 - Cut it in the middle and it splits in two; a piece under 4 segments falls apart. Kill the head and the whole serpent falls apart.
-- Head lunge: 0.6s windup, 40% of max HP.
+- Head lunge: 0.6s windup, 40% of max HP and a knockback.
 - Not beaten within 45s, it falls apart with no reward.
 
-**Corpse Ball**: 24 zombies roll into a ball and charge you, reaching 8.5m/s in 2s. It can't take sharp turns, so sidestep.
-- Run over: 70% of max HP, flung 6m. It overshoots for a moment before turning back.
-- Hitting an obstacle at high speed bursts it, and that counts as beating it.
+**Corpse Ball**: 24 zombies wrapped in heaps of corpses roll into a ball about 13m across and charge you, reaching 6.8m/s in 2.2s and leaving drag marks behind. It can't take sharp turns, so sidestep.
+- Run over: 70% of max HP, flung 8m. It overshoots for a moment before turning back.
+- Hitting an obstacle at high speed bursts it, and that counts as beating it. The edge of the safe zone only makes it slide off.
 - A glowing core shows for 1.2s every 4s. It takes ×2.5 damage, and killing it bursts the ball.
-- Every chunk of damage knocks one zombie off; the ball gets smaller and faster.
+- Every chunk of damage knocks one zombie off; the ball gets smaller (down to about 5m across) and faster.
 - Not beaten within 40s, it falls apart with no reward.
 
-**Corpse Mound**: 30 zombies piled in three tiers, with the Mound Lord on top. Only forms on open flat ground and never moves.
+**Corpse Mound**: 30 zombies and heaps of corpses piled into three tiers about 18m wide at the base, with the Mound Lord on top. Only forms on open flat ground and never moves.
 - Only the ring at the base can be hit. Empty the base and a tier collapses; some of the fallen come at you.
 - The Mound Lord throws a zombie at you every 3s (same as Human Cannonball) and spits a poison cloud at your feet every 8s.
 - When only the Lord is left, it drops down and sets off an avalanche; that counts as beating it. Stalling for 45s also sets one off, with no reward.
-- Before the avalanche, a 60°, 12m ink fan marks the ground; 1.2s later everything left slides at you: 50% of max HP and a knockdown. Get out of the fan.
+- Before the avalanche, a 60°, 20m ink fan marks the ground; 1.2s later everything left slides at you: 50% of max HP and a knockdown. Get out of the fan.
 
-**Boss Summons**: Bosses call a horde at 60% and 30% HP.
+**Boss Summons**: Bosses call a horde at 60% and 30% HP; at most 3 per wave, at least 20s apart, and none once the Boss is dead.
 - Titan calls a Corpse Mound; its shockwave knocks a tier off when it hits the base.
 - Hunter calls a Corpse Serpent and pounces in from outside once the loop closes around you.
 - Shielder calls a Corpse Wall and follows behind it; its front can't be hit until the wall breaks.

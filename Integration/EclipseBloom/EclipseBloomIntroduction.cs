@@ -81,16 +81,16 @@ namespace BossRush
                 StateStamp = () => data == null ? 0 : (data.Accepted && !abandonPending ? 1 : 0)
                     | (data.Defeated && !abandonPending ? 2 : 0) | (data.Completed ? 4 : 0),
                 Accept = Accept, Deliver = Deliver, BeginDelivery = BeginDelivery, EndDelivery = EndDelivery,
-                DeliverBlocked = () => L10n.T("先把 37 号实验区那株蚀日花冠放倒再来找我。",
-                    "Put down that Eclipse Bloom in Experimental Area 37 first, then come back to me."),
+                DeliverBlocked = () => L10n.T("先走一趟常规出击，把 37 号实验区那株蚀日花冠放倒再来找我。",
+                    "Take a regular run first and put down that Eclipse Bloom in Experimental Area 37, then come back to me."),
                 Tasks = new[] { new OfficialQuestTaskBinding
                 {
                     TaskId = 1, Done = () => data != null && (data.Completed || data.Defeated) && !abandonPending,
                     Description = () => data != null && (data.Completed || data.Defeated) && !abandonPending
                         ? L10n.T("回基地向杰夫报个信；残日盾片留着自己用。", "Bring word back to Jeff at base. Keep the Residual Sun Shield Shard.")
-                        : L10n.T("走一趟 37 号实验区，放倒蚀日花冠。", "Head into Experimental Area 37 and bring down the Eclipse Bloom."),
-                    ExtraHint = () => L10n.T("进 37 号区后看地图上的标圈。半道折了单子会撤掉，回基地找我再接。",
-                        "Check your map in Experimental Area 37 for the marked circle. Drop on the run and the job resets - come talk to me at base.")
+                        : L10n.T("常规出击去 37 号实验区，放倒蚀日花冠。", "Take a regular run into Experimental Area 37 and bring down the Eclipse Bloom."),
+                    ExtraHint = () => L10n.T("常规出击进 37 号区，地图上才有标圈。半道折了单子会撤掉，回基地找我再接。",
+                        "The marked circle only shows on your map on a regular run into Experimental Area 37. Drop on the run and the job resets - come talk to me at base.")
                 } }
             };
         }
@@ -120,7 +120,7 @@ namespace BossRush
         {
             message = L10n.T("这张单子暂时记不上，缓口气再来。", "Can't write this one down right now. Check back shortly.");
             if (!CanOffer() || !Commit(new EclipseBloomIntroductionData { Accepted = true })) return false;
-            message = L10n.T("去 37 号实验区看看地图上的圈，注意脚下的雪。", "Head out to Experimental Area 37 and watch the marked circle on your map.");
+            message = L10n.T("常规出击去 37 号实验区，看看地图上的圈，注意脚下的雪。", "Take a regular run out to Experimental Area 37 and watch the marked circle on your map.");
             return true;
         }
         private bool Deliver(out string message)

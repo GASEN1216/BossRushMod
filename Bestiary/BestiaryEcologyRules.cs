@@ -23,8 +23,11 @@ namespace BossRush
     /// <summary>成员这一刻在做什么：照常（官方行为树）、逃跑、拾尸。</summary>
     internal enum BestiaryEcoMode { Normal = 0, Flee, Scavenge }
 
-    /// <summary>为什么开始逃：见人、挨打（Flee 家族）、血少（Skittish）、领队倒下（溃散）、被蜂蜡烛 / 驱兽烟赶开（PC1 消耗品）、被猎手撵着跑（入镜）。</summary>
-    internal enum BestiaryFleeCause { None = 0, Spotted, Hurt, LowHealth, Rout, Ward, Chased }
+    /// <summary>
+    /// 为什么开始逃：见人、挨打（Flee 家族）、血少（Skittish）、领队倒下（溃散）、被蜂蜡烛 / 驱兽烟赶开（PC1 消耗品）、
+    /// 被猎手撵着跑（入镜与平时捕猎）、换班（夜行 / 雨雪天家族的时段或天气过了，背着玩家撤，跑远后照常收回）。
+    /// </summary>
+    internal enum BestiaryFleeCause { None = 0, Spotted, Hurt, LowHealth, Rout, Ward, Chased, Shift }
 
     internal static class BestiaryEcologyRules
     {
@@ -54,6 +57,14 @@ namespace BossRush
         internal const float CallRadius = 25f;
         internal const float HuntRadius = 20f;
         internal const float HuntCooldown = 3f;
+        /// <summary>平时捕猎：猎手逼近到这么近（米，含边界），猎物才撒腿（先看见追、再看见跑）。入镜演出用更远的 SceneBolt。</summary>
+        internal const float HuntBolt = 8f;
+
+        // ---------------- 换班（2026-12-09） ----------------
+        /// <summary>每段换班撤离多久（秒）；到点还不在班就再撤一段。</summary>
+        internal const float ShiftSeconds = 20f;
+        /// <summary>有成员在这个距离内开始换班撤离，才出那一句见闻提示（每趟最多一次）。</summary>
+        internal const float ShiftNoticeRadius = 30f;
 
         // ---------------- 拾尸 ----------------
         internal const float ScavengeRadius = 30f;
@@ -62,6 +73,11 @@ namespace BossRush
         internal const float CorpseLifetime = 90f;
         internal const int CorpseCapacity = 16;
         internal const int ScavengersPerCorpse = 2;
+        /// <summary>
+        /// 拾荒走到尸体这么近（米，含边界）才翻找；翻找时叼走尸体周围 ScoopRadius 米里地上的一叠百兽志材料。
+        /// 2026-12-09 隔离实机：官方寻路走到尸体跟前约停在 2.9 米，随后绕着巡逻，原先的 2.5 米一次也碰不上，放宽到 4 米。
+        /// </summary>
+        internal const float ScoopReach = 4f, ScoopRadius = 3f;
 
         // ---------------- 入镜（BestiaryEcologyScenes） ----------------
         /// <summary>一趟最多演几场；第一场在开局后 90～180 秒，之后隔 SceneGap 秒；凑不齐角色就过 SceneRetry 秒再看。</summary>
@@ -101,6 +117,21 @@ namespace BossRush
         internal static bool SceneBolts(float gapSqr)
         {
             return gapSqr <= SceneBolt * SceneBolt;
+        }
+
+        internal static bool HuntBolts(float gapSqr)
+        {
+            return gapSqr <= HuntBolt * HuntBolt;
+        }
+
+        /// <summary>
+        /// 换班：时段不对（与刷怪的 BestiaryRules.ActiveNow 同一口径），或要天气的家族天气变了，就不在班。
+        /// 读不到天气（Any）不算变，免得误撤。
+        /// </summary>
+        internal static bool OffShift(BestiaryWhen when, BestiaryWeather need, bool atNight, BestiaryWeather now)
+        {
+            if (!BestiaryRules.ActiveNow(when, atNight)) return true;
+            return need != BestiaryWeather.Any && now != BestiaryWeather.Any && need != now;
         }
 
         internal static bool SceneArrived(float distSqr)
@@ -148,6 +179,7 @@ namespace BossRush
                 case BestiaryFleeCause.Rout: return RoutSeconds;
                 case BestiaryFleeCause.Ward: return BestiaryConsumableRules.RepelFleeSeconds;
                 case BestiaryFleeCause.Chased: return SceneSeconds;
+                case BestiaryFleeCause.Shift: return ShiftSeconds;
                 default: return 0f;
             }
         }

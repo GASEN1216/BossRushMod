@@ -62,6 +62,8 @@ namespace BossRush
         private static class Pacing
         {
             public const float PreparationCountdownSeconds = 45f;
+            // 波与波之间默认歇多久（owner 2026-12-08：45 秒近一半时间在歇着，改 30 秒）；开局第一波前的准备仍按上面 45 秒。
+            public const int WaveRestDefaultSeconds = 30;
             public const float BeaconChannelDurationSeconds = 3f;
             public const float ExtractionCountdownSeconds = 15f;
             public const float PreparationSpawnIntervalSeconds = 1.65f;
@@ -519,6 +521,7 @@ namespace BossRush
 
         // Pacing
         public const float PreparationCountdownSeconds = Pacing.PreparationCountdownSeconds;
+        public const int WaveRestDefaultSeconds = Pacing.WaveRestDefaultSeconds;
         public const float BeaconChannelDurationSeconds = Pacing.BeaconChannelDurationSeconds;
         public const float ExtractionCountdownSeconds = Pacing.ExtractionCountdownSeconds;
         public const float PreparationSpawnIntervalSeconds = Pacing.PreparationSpawnIntervalSeconds;

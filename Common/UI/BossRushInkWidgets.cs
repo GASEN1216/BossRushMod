@@ -25,6 +25,8 @@ namespace BossRush
         internal static readonly Color Cinnabar = new Color(0.560f, 0.130f, 0.100f, 1f);
         internal static readonly Color CinnabarDark = new Color(0.470f, 0.075f, 0.055f, 1f);
         internal static readonly Color Bronze = new Color(0.540f, 0.390f, 0.130f, 1f);
+        /// <summary>焦橙：尸潮纸面页的第三档强调（腐化、撤离、熔炉）。</summary>
+        internal static readonly Color Ember = new Color(0.68f, 0.28f, 0.06f, 1f);
         internal static readonly Color RodWood = new Color(0.420f, 0.270f, 0.170f, 1f);
         internal static readonly Color RodCap = new Color(0.310f, 0.190f, 0.120f, 1f);
         internal static readonly Color Stain = new Color(0.420f, 0.280f, 0.140f, 0.10f);

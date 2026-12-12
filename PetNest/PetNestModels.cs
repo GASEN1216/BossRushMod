@@ -210,6 +210,11 @@ namespace BossRush
         public int soloTrips;
         /// <summary>上次自己出门回到家的 UTC ticks（窝边轮换位优先让它出来显摆）。SCHEMA+（2026-12-09）：旧档为 0。</summary>
         public long lastHomeTicks;
+        /// <summary>
+        /// 去过、但「第一次带它去了」那条回忆被新地方挤掉的场景 id（逗号分隔；PetNestMemories），再去不会又记成第一次。
+        /// SCHEMA+（2026-12-10）：旧档为空。
+        /// </summary>
+        public string formerPlaces;
 
         /// <summary>容器兜底，反序列化后必须调用。</summary>
         public void Normalize()
@@ -262,6 +267,7 @@ namespace BossRush
             clone.lastGiftDay = lastGiftDay;
             clone.soloTrips = soloTrips;
             clone.lastHomeTicks = lastHomeTicks;
+            clone.formerPlaces = formerPlaces;
 
             clone.talents = new List<PetNestTalentEntry>(talents != null ? talents.Count : 0);
             if (talents != null)

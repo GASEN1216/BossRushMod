@@ -197,7 +197,7 @@ namespace BossRush
     static class MapPointSceneResolver { public static string Active="sub"; public static string Resolve() { return Active; } }
     enum PetNestPetState { InNest,Deployed,Downed,OnExpedition }
     class PetNestTalentEntry { public string statKey; public bool percentage; public float value; }
-    class PetNestPetRecord { public string id,lineageKey,memories; public int state,level,exp,careerCount,expeditionCount,soloTrips,bond; public List<PetNestTalentEntry> talents; }
+    class PetNestPetRecord { public string id,lineageKey,memories,formerPlaces; public int state,level,exp,careerCount,expeditionCount,soloTrips,bond; public List<PetNestTalentEntry> talents; }
     static class PetNestService
     {
         public static PetNestPetRecord DeployedPet;

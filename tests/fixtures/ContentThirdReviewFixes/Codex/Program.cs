@@ -510,6 +510,17 @@ class Program
 
     static void CheckDragonDeathOrdering()
     {
+        foreach (var source in new[] { new CharacterMainControl { IsMainCharacter = true }, new CharacterMainControl(), null })
+        {
+            Reset();
+            var abilities = new DragonKingAbilityController();
+            if (source != null) abilities.DescendantKillingBlow = new DamageInfo { fromCharacter = source };
+            var king = new CharacterMainControl { Team = Teams.wolf, Component = abilities };
+            king.Health = new Health { Character = king, IsDead = true };
+            new DragonKingRuntimeModule().DieForTest(king, new DamageInfo());
+            Check(NpcQuestRuntimeModule.Source == source && CodexPersistence.Current.Entries.Count == 0,
+                "linked king death forwards the actual child killer only to quests, including NPC or failed summon");
+        }
         var fallback = new CharacterRandomPreset { nameKey="ordinary_fallback",name="OrdinaryPreset",team=Teams.wolf,isBoss=false,showName=false };
         ObjectCache.Presets = new[] { fallback };
         Check(ReferenceEquals(new DragonDescendantRuntimeModule().FindFallbackPreset(),fallback),

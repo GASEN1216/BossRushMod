@@ -197,10 +197,15 @@ def main():
         err("TotalRecipes 应为 101（名册 3.3）")
     if int_const(rules, "BiomeConsumableYield") != 2:
         err("群系消耗品一次出 2（名册 2.2）")
-    for name, want in (("HeadCost", "{12,6,1,1}"), ("ArmorCost", "{16,8,2,1}"), ("WeaponCost", "{20,10,3,2}")):
-        m = re.search(r"int\[\]\s+" + name + r"\s*=\s*(\{[^}]*\})", rules)
+    # 装备按群系档位取价（2026-12-09 低档打折）：下标是档位 1–5，4–5 档维持名册 3.3 原价。
+    for name, want in (("HeadCostByTier", "{null,new[]{5,2,1,1},new[]{7,4,1,1},new[]{10,5,1,1},new[]{12,6,1,1},new[]{12,6,1,1}}"),
+                       ("ArmorCostByTier", "{null,new[]{6,3,1,1},new[]{10,5,1,1},new[]{13,6,2,1},new[]{16,8,2,1},new[]{16,8,2,1}}"),
+                       ("WeaponCostByTier", "{null,new[]{8,4,1,2},new[]{12,6,2,2},new[]{16,8,2,2},new[]{20,10,3,2},new[]{20,10,3,2}}")):
+        m = re.search(r"int\[\]\[\]\s+" + name + r"\s*=\s*(\{.*?\});", rules, re.S)
         if not m or compact(m.group(1)) != want:
-            err("%s 应为 %s（名册 3.3）" % (name, want))
+            err("%s 应为 %s（名册 3.3，12-09 按档位修订）" % (name, want))
+    if "return table[BestiaryItemCatalog.BiomeTier[biome]];" not in rules or "int[] c = GearCost(b, slot);" not in rules:
+        err("装备配方要按群系档位（BestiaryItemCatalog.BiomeTier）查 GearCost")
     for name, want in (("StormCrystalCost", 10), ("StormMaterialCost", 12), ("StormCoreCost", 2)):
         if int_const(rules, name) != want:
             err("%s 应为 %d（名册 3.3 岚染版）" % (name, want))

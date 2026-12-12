@@ -64,6 +64,8 @@ CONTROLS = "DebugAndTools/BestiaryDebugControls.cs"
 CALLSITE = "DebugAndTools/CampaignPetNestDebugControls.cs"
 PROMO = "DebugAndTools/PromoRecording/PromoRecordingDirector.cs"
 RAID = "Bestiary/BestiaryRaid.cs"
+# BestiaryRaid 的 Dev 只读观测在这份 partial 里（行数预算拆出），第 7 节两份合起来读。
+RAID_PROBE = "Bestiary/BestiaryRaidDevProbe.cs"
 ECOLOGY = "Bestiary/BestiaryEcology.cs"
 MODULE = "Bestiary/BestiaryRuntimeModule.cs"
 BENCH = "DebugAndTools/BestiaryTestBench.cs"
@@ -782,7 +784,7 @@ def main():
         errors.append("%s 要把 close 传给百兽志区" % CALLSITE)
 
     # 7. Dev 访问器与倒下计数。
-    raid, module = sources[RAID], sources[MODULE]
+    raid, module = sources[RAID] + "\n" + read(RAID_PROBE), sources[MODULE]
     for name in ("DevObserve", "DevCountFamily", "DevFamilies"):
         hits = [m.start() for m in re.finditer(r"\b%s\b" % name, raid)]
         if not hits:

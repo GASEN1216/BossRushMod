@@ -186,7 +186,9 @@ def main():
     if assigned != declared:
         errors.append("A2 ai 只许在声明时由 AiOf 赋值（声明 %d 处、赋值 %d 处）" % (declared, assigned))
     takes_ai = re.findall(r"(?m)^\s*(?:private|internal)\s+(?:static\s+)?[\w<>\[\]]+\s+(\w+)\([^)]*\bAICharacterController ai\b[^)]*\)", eco)
-    expect_takes = ["Blink", "BlinkOrVanish", "Disengage", "GoScavenge", "HoldAmbush", "HoldEgg", "HoldFlank", "HoldFlee", "HoldLairFollower", "RestorePerception", "StartLeap", "SteerMember",
+    # BoltPrey / ShiftOver：2026-12-09 生态演出（追近撒腿、换班），只读 ai 的目标、经 StartFlee 改状态。
+    expect_takes = ["Blink", "BlinkOrVanish", "BoltPrey", "Disengage", "GoScavenge", "HoldAmbush", "HoldEgg", "HoldFlank", "HoldFlee", "HoldLairFollower", "RestorePerception",
+                    "ShiftOver", "StartLeap", "SteerMember",
                     "SuppressPerception", "TargetOf", "TickAbility", "TickEgg", "TickGait", "TickMechanic", "TryCast", "TryFlank", "TryHeed",
                     "TryHunt", "TryScavenge"]
     if sorted(takes_ai) != expect_takes:
@@ -409,13 +411,14 @@ def main():
         "if (active && HoldLairFollower(m, ai, pos)) return;",
         "bool dormant = active && TickAbility(m, ai, pos, hasPlayer, at, now);",
         "if (m.Mode == BestiaryEcoMode.Flee)",
-        "else if (m.Mode == BestiaryEcoMode.Scavenge) { if (ai.searchedEnemy != null || BestiaryEcologyRules.Over(m.ModeUntil, now)) EndScavenge(m); }",
+        "else if (m.Mode == BestiaryEcoMode.Scavenge) { if (ai.searchedEnemy != null || BestiaryEcologyRules.Over(m.ModeUntil, now)) EndScavenge(m); else if (active) TryScoop(m, pos); }",
         "if (!active || dormant) return;",
         "bool spotted = hasPlayer && BestiaryEcologyRules.Spotted((pos - at).sqrMagnitude);",
         "BestiaryEcologyRules.FleeCause(family.Traits, m.Mode == BestiaryEcoMode.Flee, spotted, false, LowHealth(c.Health), m.SkittishUsed);",
-        "if (family.Has(BestiaryTrait.Hunter)) TryHunt(m, ai, pos, now);",
+        "if (ShiftOver(m, family, ai, pos, hasPlayer, at, now)) return;",
+        "if (family.Has(BestiaryTrait.Hunter)) { BoltPrey(m, ai, pos, now); TryHunt(m, ai, pos, now); }",
         "if (family.Has(BestiaryTrait.Scavenger)) TryScavenge(m, ai, pos, now);",
-    ], "F2 TickMember（领队兜底 → 血量兜底 → 招式 → 计时 → 隐藏 / 潜伏不起新习性 → 逃跑 → 捕猎 → 拾尸）", errors)
+    ], "F2 TickMember（领队兜底 → 血量兜底 → 招式 → 计时（拾尸中翻到尸体叼材料）→ 隐藏 / 潜伏不起新习性 → 逃跑 → 换班 → 追近撒腿 → 捕猎 → 拾尸）", errors)
     # 未孵蛋和正在返巢的可见手下有各自门控；其余隐藏与伏击潜伏成员须经过到点还原后才能早返。
     egg_gate = "if (IsUnhatchedEgg(m) && (!active || TickEgg(m, ai, pos, now))) return;"
     lair_gate = "if (active && HoldLairFollower(m, ai, pos)) return;"
@@ -686,6 +689,24 @@ def main():
              "G5 只用官方投递无主原件，按实际交付确认，避免已入包的失物进入自合堆", errors)
     if len(re.findall(r"(?<![\w.])Lost\.Steal\(", mech)) != 1 or len(re.findall(r"(?<![\w.])Lost\.ThiefGone\(", mech)) != 1:
         errors.append("G5 习性层只在 Pickpocket 摸、只在 ReleaseP11 落地")
+    # 拾荒叼材料（2026-12-09）：叼只在 TryScoop、放只在 DropCarried（倒下 MemberDown / 收回 Forget 各调一次）；
+    # 失物账里这类账先分流给 CarryStep（不进 LostStep），不叼着就销毁、从不送给主角。
+    eco_sigs = method_signatures(eco_only)
+    if callers(eco, "Lost.Scoop", method_signatures(eco)) != ["private void TryScoop("] or len(re.findall(r"(?<![\w.])Lost\.Scoop\(", eco)) != 1:
+        errors.append("G5 拾荒只在 TryScoop 叼地上的材料（Lost.Scoop 一处）")
+    if callers(eco, "Lost.CarrierGone", method_signatures(eco)) != ["private void DropCarried("] \
+            or sorted(callers(eco_only, "DropCarried", eco_sigs)) != ["internal void Forget(", "private void MemberDown("]:
+        errors.append("G5 叼着的材料只在 DropCarried 放下，且只由倒下（MemberDown）与收回（Forget）调")
+    in_order(compact(method_body(lost_src, "private void Step(")),
+             ["if (e.FromGround) { CarryStep(e, ev); return; }", "BestiaryMechanicJudge.LostStep(e.State, ev, out next);"],
+             "G5 拾荒叼走的地上材料先分流，不进失物状态机", errors)
+    carry = compact(method_body(lost_src, "private void CarryStep(") or "")
+    in_order(carry, ["bool land = (ev == BestiaryLostEvent.ThiefDown || ev == BestiaryLostEvent.ThiefRecalled) && !leaving && !closing;",
+                     "Vector3 at = ev == BestiaryLostEvent.ThiefDown ? e.LastPos : e.Origin;", "SkyIslandInventoryTransaction.DestroyUnowned(item);",
+                     "Close(e);", "if (landed) NoteGround(item);"],
+             "G5 叼着的材料：倒下落脚下、收回落原处、离图销毁", errors)
+    if "SendToPlayer" in carry or "SendBack" in carry or "Notice(" in carry:
+        errors.append("G5 拾荒叼走的是地上的材料，不送给主角、不提示")
     death_patch = ROOT / "Patches" / "Combat" / "CharacterOnDeadPatch.cs"
     patch_src = clean_source(death_patch.read_text(encoding="utf-8-sig")) if death_patch.exists() else ""
     in_order(compact(method_body(patch_src, "public static void Prefix(")), ["StormSurgeRuntime.OnCharacterDead(__instance, dmgInfo);",

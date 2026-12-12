@@ -51,6 +51,31 @@ namespace BossRush
             catch (System.Exception e) { Failed("Drum", e); }
         }
 
+        /// <summary>组合技出手的一声：丧尸自己的官方叫声（受惊那一声，按它的嗓音），取不到就一记闷响。不冒字（owner：游玩里不要 AI 感）。</summary>
+        internal static void Bark(CharacterMainControl c)
+        {
+            if (c == null) return;
+            try
+            {
+                // 照官方 AudioObject.PostQuak 拼事件名（Char/Voice/vo_<嗓音>_<声>），经统一的官方音频入口播在它身上。
+                string voice = "Char/Voice/vo_" + c.AudioVoiceType.ToString().ToLower() + "_surprise";
+                object instance;
+                System.Exception error;
+                if (BossRushOfficialAudio.TryPost(voice, c.gameObject, out instance, out error) && instance != null) return;
+                if (error != null) Failed("Bark", error);
+            }
+            catch (System.Exception e) { Failed("Bark", e); }
+            Hit(BestiaryHitTier.Light, c.transform.position);
+        }
+
+        /// <summary>出手的一声加脚下墨晕（特殊丧尸、精英词条、带预警的出招共用）。</summary>
+        internal static void Shout(CharacterMainControl c)
+        {
+            if (c == null) return;
+            Bark(c);
+            Cue(c.transform.position, 1.2f);
+        }
+
         internal static void Bell(Vector3 at)
         {
             try { ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxBellShatter, at); }
@@ -183,6 +208,46 @@ namespace BossRush
             Flat(root.transform, "Blot", BestiaryFxTex.InkBlot, radius * 0.55f, Soot, 0.6f);
             ArenaTrialsFx.Retire(root, Mathf.Max(0.3f, seconds));
             return root;
+        }
+
+        /// <summary>出手的那一下：脚下一圈墨晕，0.6 秒淡出（代替头顶冒字）。</summary>
+        internal static void Cue(Vector3 at, float radius)
+        {
+            GameObject root = Root("ZombieMode_HordeCue", at);
+            Flat(root.transform, "Ring", BestiaryFxTex.BrushRing, radius, Blood, 0.7f);
+            ArenaTrialsFx.Retire(root, 0.6f);
+        }
+
+        /// <summary>点着的自爆者跑过的焦痕：一团锈红，两秒淡出。</summary>
+        internal static void Scorch(Vector3 at)
+        {
+            GameObject root = Root("ZombieMode_HordeScorch", at);
+            Flat(root.transform, "Burn", BestiaryFxTex.InkBlot, 0.7f, Rust, 0.5f);
+            ArenaTrialsFx.Retire(root, 2f);
+        }
+
+        /// <summary>点着的自爆者身上那团红光（挂在角色下，跟着走；熄灭时由调用方销毁）。</summary>
+        internal static GameObject IgniteGlow(Transform parent)
+        {
+            if (parent == null) return null;
+            try
+            {
+                GameObject go = new GameObject("ZombieMode_HordeIgniteGlow");
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = Vector3.up * 1f;
+                Light light = go.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = new Color(1f, 0.32f, 0.12f, 1f);
+                light.range = 3.5f;
+                light.intensity = 3f;
+                light.shadows = LightShadows.None;
+                return go;
+            }
+            catch (System.Exception e)
+            {
+                Failed("IgniteGlow", e);
+                return null;
+            }
         }
 
         /// <summary>碾痕：一笔干墨，三秒淡出。</summary>

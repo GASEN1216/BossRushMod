@@ -92,7 +92,7 @@
   - Coming home together: **+20**
   - A kill by the hatchling, or by you within 30 m of it: **+4**, plus 1 per **100** max health, up to **16** each and **80** per trip
   - Wandering on its own: **+15 / +30 / +60**
-  - **Feeding**: eats the cheapest food in your pack, **+20** experience, **10%** health, every **10 minutes** per hatchling
+  - **Feeding**: eats raw meat from your pack if you have any, otherwise the cheapest food, **+20** experience, **10%** health, every **10 minutes** per hatchling
   - **Offering souls**: 2 souls of its bloodline per experience, straight to the next level, once a day per hatchling
 
 ### Bloodlines

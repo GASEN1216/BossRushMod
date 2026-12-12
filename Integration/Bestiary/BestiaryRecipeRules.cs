@@ -2,7 +2,8 @@
 // BestiaryRecipeRules.cs - 百兽志 101 条配方的纯数据与解锁判据（夹具 tests/fixtures/BestiaryItems 整份编译）
 // ============================================================================
 // 名册 3.3、2.2、2.6：群系消耗品 9（普通 ×3 + 时令 ×1，出 2）；诱饵、驱兽烟、巢穴信物、兽潮号角各 9（同一群系的材料，出 1）；
-//   绝缘贴 1（铜线 ×2 + 胶带卷 ×2）；装备 27（头 12/6/1/1、甲 16/8/2/1、武器 20/10/3/2：普通 / 时令 / 稀有 / 巢穴核）；
+//   绝缘贴 1（铜线 ×2 + 胶带卷 ×2）；装备 27（按群系档位取价，见 GearCost；4–5 档是名册原价 头 12/6/1/1、甲 16/8/2/1、
+//   武器 20/10/3/2：普通 / 时令 / 稀有 / 巢穴核；2026-12-09 起 1–3 档打折）；
 //   岚染版 27（原件 ×1 + 岚晶 ×10 + 本群系岚染材料 ×12 + 巢穴核 ×2）；烤肉 1（生肉 ×1）。合计 101。
 // 配方 id：BossRush_Bestiary_<物品键>_<群系前缀>，一物一配方的不带后缀（计划 6.4）。运行时（进官方表、解锁、蓝图登记）在 BestiaryRecipes.cs。
 // ============================================================================
@@ -30,9 +31,14 @@ namespace BossRush
     {
         internal const int TotalRecipes = 101;
         internal const int BiomeConsumableYield = 2;
-        internal static readonly int[] HeadCost = { 12, 6, 1, 1 };
-        internal static readonly int[] ArmorCost = { 16, 8, 2, 1 };
-        internal static readonly int[] WeaponCost = { 20, 10, 3, 2 };
+        // 装备按群系档位（BestiaryItemCatalog.BiomeTier，1–5）取价，下标就是档位（0 不用）。每格：普通 / 时令 / 稀有 / 巢穴核。
+        // 2026-12-09 低档打折：1 档约四成、2 档约六成、3 档约八成，4–5 档维持名册 3.3 原价。巢穴核不打折（靠打巢穴主拿）。
+        internal static readonly int[][] HeadCostByTier =
+            { null, new[] { 5, 2, 1, 1 }, new[] { 7, 4, 1, 1 }, new[] { 10, 5, 1, 1 }, new[] { 12, 6, 1, 1 }, new[] { 12, 6, 1, 1 } };
+        internal static readonly int[][] ArmorCostByTier =
+            { null, new[] { 6, 3, 1, 1 }, new[] { 10, 5, 1, 1 }, new[] { 13, 6, 2, 1 }, new[] { 16, 8, 2, 1 }, new[] { 16, 8, 2, 1 } };
+        internal static readonly int[][] WeaponCostByTier =
+            { null, new[] { 8, 4, 1, 2 }, new[] { 12, 6, 2, 2 }, new[] { 16, 8, 2, 2 }, new[] { 20, 10, 3, 2 }, new[] { 20, 10, 3, 2 } };
         internal const int StormCrystalCost = 10, StormMaterialCost = 12, StormCoreCost = 2;
 
         private static List<BestiaryRecipeSpec> specs;
@@ -91,7 +97,7 @@ namespace BossRush
                 int blueprint = BestiaryItemIds.Blueprint(b, false);
                 for (int slot = BestiaryItemIds.GearHead; slot <= BestiaryItemIds.GearWeapon; slot++)
                 {
-                    int[] c = slot == BestiaryItemIds.GearHead ? HeadCost : slot == BestiaryItemIds.GearArmor ? ArmorCost : WeaponCost;
+                    int[] c = GearCost(b, slot);
                     int gear = BestiaryItemIds.Gear(b, slot, false);
                     list.Add(Spec(RecipeId(gear, -1), gear, 1, blueprint, true,
                         Mat(b, BestiaryItemIds.MaterialCommon), c[0], Mat(b, BestiaryItemIds.MaterialSeasonal), c[1],
@@ -111,6 +117,13 @@ namespace BossRush
             }
             list.Add(Spec(RecipeId(BestiaryItemIds.RoastedMeat, -1), BestiaryItemIds.RoastedMeat, 1, 0, false, BestiaryItemIds.RawMeat, 1));
             return list;
+        }
+
+        /// <summary>这个群系这一件装备的材料数（普通 / 时令 / 稀有 / 巢穴核），按群系档位查表。</summary>
+        internal static int[] GearCost(int biome, int slot)
+        {
+            int[][] table = slot == BestiaryItemIds.GearHead ? HeadCostByTier : slot == BestiaryItemIds.GearArmor ? ArmorCostByTier : WeaponCostByTier;
+            return table[BestiaryItemCatalog.BiomeTier[biome]];
         }
 
         private static int Mat(int biome, int kind)

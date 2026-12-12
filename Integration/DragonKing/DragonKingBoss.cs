@@ -672,9 +672,6 @@ namespace BossRush
         }
         
         /// <summary>
-        /// 龙王死亡回调
-        /// </summary>
-        /// <summary>
         /// 龙王死亡回调（支持多实例，通过参数识别具体龙皇）
         /// </summary>
         private void OnDragonKingDeath(CharacterMainControl deadKing, DamageInfo damageInfo)
@@ -682,8 +679,10 @@ namespace BossRush
             // fallback 可使用非 Boss 官方预设；不能等预设清理后再依赖 isBossCharacter 识别。
             CodexKillCollector.OnKnownBossDead(deadKing != null ? deadKing.Health : null,
                 damageInfo, DragonKingConfig.BossNameKey);
-            // 叮当 / 阿稳「打倒焚天龙皇」的委托进度（手上没有这类委托时立即返回）。
-            NpcQuestRuntimeModule.OnBossDead(deadKing != null ? deadKing.Health : null, damageInfo, NpcQuestBoss.DragonLord);
+            // 叮当 / 阿稳委托按护卫的实际击倒者记联动死亡。召唤失败没有击倒者，不能给主角记功。
+            DragonKingAbilityController abilities;
+            dragonKingInstances.TryGetValue(deadKing, out abilities);
+            NpcQuestRuntimeModule.OnBossDead(deadKing.Health, abilities?.DescendantKillingBlow ?? damageInfo, NpcQuestBoss.DragonLord);
             DevLog("[DragonKing] 龙王被击败");
             ShowMessage(L10n.DragonKingDefeated);
 
@@ -707,8 +706,7 @@ namespace BossRush
             }
 
             // 清理该实例的能力控制器
-            DragonKingAbilityController abilities = null;
-            if (dragonKingInstances.TryGetValue(deadKing, out abilities) && abilities != null)
+            if (abilities != null)
             {
                 abilities.OnBossDeath();
             }

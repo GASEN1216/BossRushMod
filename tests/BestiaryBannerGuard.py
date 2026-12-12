@@ -3,7 +3,7 @@
 门槛档位、合计击杀点亮、加成倍率、进度文字与礼物分配由执行回归 tests/fixtures/BestiaryRules（BannerTests.cs）实跑；
 本守卫钉那些夹具编不到的接线：
 
-1. 门槛与倍率：BestiaryBannerRules 的四档门槛 50 / 25 / 10 / 5、倍率 1.15 / 0.90 是常量；Threshold 每档只回对应常量；
+1. 门槛与倍率：BestiaryBannerRules 的四档门槛 20 / 10 / 5 / 3（2026-12-09 下调）、倍率 1.15 / 0.90 是常量；Threshold 每档只回对应常量；
    IsLit 是「门槛 > 0 且合计击杀 >= 门槛」；TierOf 按 id 认斥候 / 拟态（稀有）、风痕 / 赤月夜（精英）、巢穴主、小动物（不发）；
    DealtScale / TakenScale 只回这两个常量或 1；判据文件不引用 UnityEngine。
 2. 只认合计击杀：Bestiary/Banner/ 里击杀只经 BestiaryLedgerRules.Kills（存档里本来就是本体 + 岚染合计），不读 StormKills、
@@ -52,7 +52,7 @@ NEW_FILES = [
     "Bestiary/Banner/BestiaryBanners.cs",
     "DebugAndTools/F3GameplayValidationAutotestBestiaryP4.cs",
 ]
-THRESHOLDS = {"CommonThreshold": "50", "EliteThreshold": "25", "RareThreshold": "10", "LairThreshold": "5"}
+THRESHOLDS = {"CommonThreshold": "20", "EliteThreshold": "10", "RareThreshold": "5", "LairThreshold": "3"}
 TIER_CONST = {"Common": "CommonThreshold", "Elite": "EliteThreshold", "Rare": "RareThreshold", "Lair": "LairThreshold"}
 # 群系前缀 -> 喜欢的人；风痕、斥候两位都喜欢（与 BestiaryBannerRules.GifteeOf 一致）
 DINGDANG = ("gz", "wh", "ls", "jl", "sz")

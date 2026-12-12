@@ -52,34 +52,22 @@ namespace BossRush
         {
             int source = def.Station == NpcCraftStation.Medic ? NpcQuestCatalog.OfficialMedicRecipeTypeId
                 : def.Station == NpcCraftStation.Printer ? NpcQuestCatalog.OfficialPrinterDataTypeId : NpcQuestCatalog.OfficialBlueprintTypeId;
-            try { return ItemAssetsCollection.GetPrefab(source); }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(LogPrefix + "取官方蓝图失败: " + e.Message);
-                return null;
-            }
+            return ItemAssetsCollection.GetPrefab(source);
         }
 
         /// <summary>prefab 与已发布的 prefab 都走这里，重复调用结果一致。</summary>
         private static void Configure(NpcBlueprintDef def, Item item)
         {
-            if (item == null) return;
-            try
-            {
-                item.DisplayNameRaw = def.NameKey;
-                item.name = def.NameEn;
-                item.Value = ItemValue;
-                item.Quality = def.Quality;
-                item.DisplayQuality = (DisplayQuality)def.Quality;
-                EquipmentHelper.AddTagToItem(item, "NotSellable");
-                ItemSetting_Formula formula = item.GetComponent<ItemSetting_Formula>();
-                if (formula != null) formula.formulaID = def.FormulaId;
-                else Debug.LogWarning(LogPrefix + "克隆源没有 ItemSetting_Formula，蓝图登记不了: " + def.Key);
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning(LogPrefix + "配置失败 " + def.Key + ": " + e.Message);
-            }
+            // RuntimeItemFallback.Ensure 负责拦截失败并销毁未发布的克隆。
+            ItemSetting_Formula formula = item.GetComponent<ItemSetting_Formula>();
+            if (formula == null) throw new InvalidOperationException("克隆源没有 ItemSetting_Formula: " + def.Key);
+            formula.formulaID = def.FormulaId;
+            item.DisplayNameRaw = def.NameKey;
+            item.name = def.NameEn;
+            item.Value = ItemValue;
+            item.Quality = def.Quality;
+            item.DisplayQuality = (DisplayQuality)def.Quality;
+            EquipmentHelper.AddTagToItem(item, "NotSellable");
         }
 
         /// <summary>官方描述固定查 DisplayNameRaw + "_Desc"；切语言时随 NpcQuestRuntimeModule.InjectLocalization 重注入。</summary>
@@ -175,7 +163,7 @@ namespace BossRush
             try
             {
                 submitSlot.Unplug();
-                if (!blueprint.IsBeingDestroyed && submitSlot.Content != blueprint) SkyIslandInventoryTransaction.DestroyUnowned(blueprint);
+                SkyIslandInventoryTransaction.DestroyUnowned(blueprint);
             }
             catch (Exception e) { Debug.LogWarning(LogPrefix + "配方已录入，收走蓝图原件失败: " + e.Message); }
             return true;

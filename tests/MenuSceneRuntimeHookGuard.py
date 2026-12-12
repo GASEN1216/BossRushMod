@@ -273,9 +273,23 @@ def main() -> int:
         "int frame = UnityEngine.Time.frameCount;",
         "if (frame != _staticCanRunFrame)",
         "SceneRuntimeGate.CanRunGameplayRuntimeNow(",
+        "SceneRuntimeGate.HasLevelManagerThrottled(sceneName)",
     ]:
         if token not in cached_helper:
             return fail("frame-cached gameplay runtime helper missing token -> " + token)
+    # 2026-12-11 opening cutscene / difficulty screen / ending ran like a slideshow: those scenes have no LevelManager and the
+    # official LevelManager.Instance getter scans the whole scene on every read while it is null. The gate must read the cached
+    # private field first and only call the scanning getter on a throttle.
+    probe = extract_method(scene_gate_text, "internal static bool HasLevelManagerThrottled")
+    if not probe:
+        return fail("could not find the LevelManager presence probe")
+    field_read = probe.find("_levelManagerInstanceField.GetValue(null)")
+    throttle = probe.find("if (unchecked(now - _nextLevelManagerProbeTick) < 0)")
+    scan = probe.find("LevelManager.Instance != null")
+    if field_read < 0 or throttle < 0 or scan < 0 or not (field_read < throttle < scan):
+        return fail("LevelManager probe must read the cached field, then throttle, before the scanning getter")
+    if probe.count("LevelManager.Instance") != 1:
+        return fail("LevelManager probe may call the scanning getter only once, after the throttle")
     if "bool runGameplaySceneHooks = CanRunGameplayThisFrame();" not in update:
         return fail("ModBehaviour.Update must cache the gameplay-scene guard through the per-frame helper")
     if update_guard < 0 or equipment_runtime_tick < 0 or update_guard > equipment_runtime_tick:

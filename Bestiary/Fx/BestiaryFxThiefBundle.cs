@@ -28,8 +28,11 @@ namespace BossRush
         private float age;
         private bool landed, shown = true, done;
 
-        /// <summary>摸走一件时调（Pickpocket，替掉原来的 HitPuff 鎏金）：from 是主角胸口，thief 是小偷。</summary>
-        internal static BestiaryFxThiefBundle Steal(Vector3 from, Transform thief)
+        /// <summary>
+        /// 摸走一件时调（Pickpocket，替掉原来的 HitPuff 鎏金）：from 是主角胸口，thief 是小偷。
+        /// 拾荒叼走地上的材料（2026-12-09）借同一份，传 note=false：不计进小偷词条的读数（失物账另记叼走数）。
+        /// </summary>
+        internal static BestiaryFxThiefBundle Steal(Vector3 from, Transform thief, bool note = true)
         {
             if (thief == null) return null;
             GameObject go = new GameObject("BossRush_BestiaryThiefBundle");
@@ -40,7 +43,7 @@ namespace BossRush
                 BestiaryFxShared.Track(go);
                 BestiaryFxShared.Bind(fx);
                 fx.Build(from, thief);
-                BestiaryFxShared.Note(BestiaryFxB1.AffixThief);
+                if (note) BestiaryFxShared.Note(BestiaryFxB1.AffixThief);
                 return fx;
             }
             catch (Exception e)

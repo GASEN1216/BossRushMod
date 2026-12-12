@@ -49,16 +49,16 @@
 - **给予者**：叮当、羽织、阿稳整理交互组时（`EnsureGroupedInteractionOptions` 末尾）调 `NpcQuestRuntimeModule.RegisterGiverHost(链, this, 组)`；闸伯、晴禾、眠苔、折翎经 `PermanentDuckNpcInteractable.EnsureGroupedInteractionOptions` 末尾的 `RegisterPermanentNpc(npcId, …)`（别的永久 NPC 直接返回）；余响的对话点在 `LastShiftYuXiang.AddTalk` 里改成交互组再报到；苇白 / 浮舟 / 无声钟守不另挂，任务的 `GiverId` 用岛上原有的 5901–5903，出现在「航路任务」里，门槛读岛上剧情旗标（`SkyIslandOfficialQuestStory.Resolve`）。模块在关卡就绪、当前场景有官方 `QuestGiverView` 时往组里加一个官方 `QuestGiver`（交互名「任务」，`finishWhenTimeOut = false`，同天空岛 / 考古学家）。
 - **地点**：大多数人不住基地（叮当、羽织在普通出击图，阿稳还跑竞技场与阵营模式，余响在末班编组站，岛上的人在岛上，闸伯在地堡下水道，结婚的那位在婚礼教堂），所以不限基地——人在哪儿就在哪儿接、交。出击中交付时 `RewardsToInbox` 为真，蓝图寄往官方待领取区（回基地在仓库领），也不为发奖提前保存整趟背包。本槽的保存引擎只在基地物理落盘，出击中交的那笔采集要挂到回基地；`NpcQuestPersistence.BeginDelivery` 允许在挂着的采集上接着交（两个采集器串起来，同一批回基地采），这一笔没成就退回上一笔挂着的那个。不能照祝融 / 考古学家那样「挂着就拒绝」，否则一趟出击里只能交一条（2026-12-10 隔离副本实机发现，一趟连交三条已复验）。
 - **投影**：39 条在 `OnAwake` 登记共享 `OfficialQuestProjection`；接取、任务日志、交付按钮全走官方 UI。官方任务快照由核心过滤，卸 Mod 不留孤儿。
-- **经验行**：共享核心新增 `OfficialQuestBinding.RewardExp` 与 `OfficialQuestProjectionExpReward`（照官方 `Reward_Exp` 格式串显示），只负责展示；真正发经验在客户端 `PayReward` 里调 `EXPManager.AddExp`。完成面板的展示态同金钱 / 物品行一样先挂起（`HoldRewardsForCompletePanel`）。
-- **金钱**：同 `SkyIslandStoryService`：先 `BossRushMoneyTransfer.TryAdd`，再写交付事实，写不进就 `TryDebit` 收回；收不回时记下「这条已付过」，下次交不再给钱。付过钱的那次落盘随本槽快照一起写 `EconomyData`。
-- **打倒 Boss**：龙裔遗族、焚天龙皇、幽灵女巫各自的死亡回调在 `CodexKillCollector.OnKnownBossDead` 旁边调 `NpcQuestRuntimeModule.OnBossDead`。只算主角亲手打倒，Mode H 与基地不算，同一实例只算一次；手上没有对应委托时一次判空加几次整数比较就返回。没复用图鉴的击杀收集：那条受图鉴开关门控，结构也被 `CodexKillTrackingGuard` / `BestiaryLedgerGuard` 锁着。计数从接下那一刻起（`kills` 跟着 `accepted` 清零），与原版「接取后击杀」一致。天空岛十位头目 / 岛主走 `SkyIslandBossForge.Defeated`（岛上剧情同一个事件，只在主角打倒时派发，每只一次；模块用私有布尔幂等订阅，`OnDestroy` 退订），按档案 `Id` 映射（`NpcQuestCatalog.IslandBoss`）。
+- **经验行**：共享核心新增 `OfficialQuestBinding.RewardExp` 与 `OfficialQuestProjectionExpReward`（照官方 `Reward_Exp` 格式串显示），只负责展示；客户端在 `PayReward` 里调 `EXPManager.AddExp`。官方 `SaveFile(false)` 不触发采集，交付时由 `NpcQuestPersistence.CollectSnapshot` 将官方经验和金钱快照与完成记录同批保存。完成面板的展示态同金钱 / 物品行一样先挂起（`HoldRewardsForCompletePanel`）。
+- **金钱**：同 `SkyIslandStoryService`：先 `BossRushMoneyTransfer.TryAdd`，再写交付事实，写不进就 `TryDebit` 收回；收不回时按委托号分别记下「这条已付过」，下次交不再给钱。付过钱的那次落盘随本槽快照一起写 `EconomyData`。
+- **打倒 Boss**：龙裔遗族、焚天龙皇、幽灵女巫各自的死亡回调在 `CodexKillCollector.OnKnownBossDead` 旁边调 `NpcQuestRuntimeModule.OnBossDead`。龙皇与护卫联动死亡时，委托按该护卫的最后一击认领，召唤失败不会给主角记功。只算主角亲手打倒，Mode H 与基地不算，同一实例只算一次；手上没有对应委托时一次判空加几次整数比较就返回。没复用图鉴的击杀收集：那条受图鉴开关门控，结构也被 `CodexKillTrackingGuard` / `BestiaryLedgerGuard` 锁着。计数从接下那一刻起（`kills` 跟着 `accepted` 清零），与原版「接取后击杀」一致。天空岛十位头目 / 岛主走 `SkyIslandBossForge.Defeated`（岛上剧情同一个事件，只在主角打倒时派发，每只一次；模块用私有布尔幂等订阅，`OnDestroy` 退订），按档案 `Id` 映射（`NpcQuestCatalog.IslandBoss`）。
 - **剧情进度**：`NpcQuestFact` 目标（TaskId 2 起）读 `TidegateStory` / `LastShiftStory`；`AutoStart` 只给闸伯 -1：`TidegateStoryData.LetterDelivered` 为真时每秒那一拍直接写「已接」，不在给予者处接。
-- **丢图补寄**：在基地每个游戏日查一次：交过的委托给的蓝图既没录入、主角身上（含容器）/ 仓库 / 快递缓冲都找不到时，由阿稳经 `CourierService.QuickDeliverItems` 补寄到快递站（横幅提示），口径同闸伯补寄信；仓库没就绪时不下结论。宠物背包不算（会多补一张，蓝图不能卖，多一张无害）；送给喜欢蓝图的 NPC 也会第二天补回（受每周两礼上限约束）。
+- **丢图补寄**：在基地每个游戏日查一次，切档后单独计日。交过的委托给的蓝图既没录入、主角身上（含容器）/ 仓库 / 快递缓冲都找不到时，由阿稳经 `CourierService.QuickDeliverItems` 补寄到快递站（横幅提示），口径同闸伯补寄信；背包、仓库或快递缓冲未就绪时，下一次更新再查。宠物背包不算（会多补一张，蓝图不能卖，多一张无害）；送给喜欢蓝图的 NPC 也会第二天补回（受每周两礼上限约束）。
 - **Boss 掉蓝图**：`SetBonusBossDropHandler` 同一格 roll：套装件（头 20% / 甲 20%）没中时再有 6% 掉一张还没录入、身上也没带着的蓝图（「???」→ 霜之哀伤 / 霜冠 / 寒冰铠甲，风暴区 → 雷神之角 / 雷霆战甲）；幽灵女巫整格只摇 10% 噬魂挽歌蓝图。pending 存 TypeID，走原有 defer 协议的三个消费口。
 
 ## 蓝图与配方
 
-- 物品：工作台蓝图克隆官方「蓝图：AK-47」286，医疗站配方克隆官方医疗配方 396，3D 打印机设计图克隆官方「设计图：电棍」1511（带 3D 打印设计图标签，名字「设计图：X」，配方标签 `Printer`）；零新增 bundle，`NotSellable`，借用祝融蓝图图标；`BossRushDynamicItemRegistry` 有对应 `RegistrationPlan`（`FallbackLoader` 走 `NpcBlueprints.EnsureRuntimeRegistration`），全部登记掉落黑名单。
+- 物品：工作台蓝图克隆官方「蓝图：AK-47」286，医疗站配方克隆官方医疗配方 396，3D 打印机设计图克隆官方「设计图：电棍」1511（带 3D 打印设计图标签，名字「设计图：X」，配方标签 `Printer`）；零新增 bundle，`NotSellable`，借用祝融蓝图图标；`BossRushDynamicItemRegistry` 有对应 `RegistrationPlan`（`FallbackLoader` 走 `NpcBlueprints.EnsureRuntimeRegistration`），全部登记掉落黑名单。克隆源缺配方组件或配置失败时，由共享注册入口回收未发布的克隆。
 - 配方：`NpcBlueprints.Entries()` 由 `CraftingRecipeRegistry.EnsureBuiltIns` 注册进 Mod 配方表（祝融、百兽志之后）。成品和 Mod 材料都注册好了才注入官方配方表；模块每秒补一次没进表的（`InjectPending`），所以 `ResetStaticCaches` 撤掉之后能自己补回来。
 - 录入：官方「配方录入」经 `ZhurongFormulaPatches` 改道到本表条目 → `TryRegisterBlueprint`：先写 `recorded` 位，写成了才拔出并销毁原件（同百兽志）。解锁事实只在本槽 `BossRush_NpcQuests_v1`，不写官方配方存档键。
 

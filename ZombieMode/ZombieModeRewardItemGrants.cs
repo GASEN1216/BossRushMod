@@ -157,7 +157,7 @@ namespace BossRush
 
             if (granted > 0)
             {
-                owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_RepairPackReceived"));
+                ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_RepairPackReceived"), ZombieModeInkBannerTone.Alert);
                 return true;
             }
 
@@ -418,7 +418,7 @@ namespace BossRush
             {
                 GrantZombieModeFallbackPurificationReward("HighValueSupply", 180);
             }
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Reward_MapEventHighValueAirdrop"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Reward_MapEventHighValueAirdrop"), ZombieModeInkBannerTone.Alert);
         }
 
         internal void SettleZombieModeFailureInsuranceShell(int runId)

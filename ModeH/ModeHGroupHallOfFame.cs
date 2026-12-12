@@ -12,11 +12,43 @@ namespace BossRush
     /// <summary>
     /// 群战赛季的名人堂记录编码与排名。复用原 DTO 字段、不加字段：
     /// archetypeId = "group" 作标记，quirkId = "group:胜场:场数:净赚"，signatureCommandId = 头号功臣的 Boss key。
+    /// maxOddsWin：押中过的、锁盘时最不被看好的那一边的预测胜率（‰）+ <see cref="QuotedUpsetBase"/>；
+    /// 旧记录存的是旧赔率档 1–5（只能按档位假定胜率近似）。
+    /// 战报 resultToken 末尾的「|wp胜率‰」是锁盘时押的那一队的预测胜率（2026-12-09 起写，旧战报没有）。
     /// </summary>
     internal static class ModeHGroupHallOfFame
     {
         internal const string ArchetypeTag = "group";
         private const string ScorePrefix = "group:";
+        internal const int QuotedUpsetBase = 10000;
+        private const string WinPermilleTag = "|wp";
+
+        /// <summary>群战战报身份末尾带上锁盘时押的那一队的预测胜率（‰）；拿不到（≤ 0）就不带。</summary>
+        internal static string AppendWinPermille(string resultToken, int winPermille)
+        {
+            return winPermille > 0 ? resultToken + WinPermilleTag + winPermille.ToString(System.Globalization.CultureInfo.InvariantCulture) : resultToken;
+        }
+
+        internal static bool TryReadWinPermille(string resultToken, out int winPermille)
+        {
+            winPermille = 0;
+            if (string.IsNullOrEmpty(resultToken)) return false;
+            int at = resultToken.LastIndexOf(WinPermilleTag, StringComparison.Ordinal);
+            return at >= 0 && int.TryParse(resultToken.Substring(at + WinPermilleTag.Length), System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out winPermille) && winPermille > 0 && winPermille < 1000;
+        }
+
+        /// <summary>
+        /// 名人堂里「赢过 ×N 的冷门」要写的那一边的预测胜率（‰）：新记录直接存了锁盘胜率，旧记录按旧档位的假定胜率近似。
+        /// 返回 false：没押中过、或押中的都是被看好的一边（胜率 ≥ 50%），不算冷门。
+        /// </summary>
+        internal static bool TryGetUpsetWinPermille(int maxOddsWin, out int winPermille)
+        {
+            winPermille = 0;
+            if (maxOddsWin > QuotedUpsetBase) winPermille = maxOddsWin - QuotedUpsetBase;
+            else if (maxOddsWin >= ModeHConfig.MinOdds && maxOddsWin <= ModeHConfig.MaxOdds) winPermille = ModeHConfig.CashBetAssumedWinPermilleByOdds[maxOddsWin];
+            return winPermille > 0 && winPermille < 500;
+        }
 
         internal static string EncodeScore(int wins, int matches, long net)
         {

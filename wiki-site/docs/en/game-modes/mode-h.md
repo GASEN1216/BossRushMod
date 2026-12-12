@@ -16,7 +16,7 @@ You don't fight, you bet: a Blue and a Red team of bosses brawl, you back one, a
 - No mode-specific item needed, no need to strip your gear.
 - Only BossRush maps that can fit an arena are listed; on twisty maps like the Maze the stands may be behind a wall.
 - You can't enter while another mode is running; if the start is blocked, **your ticket is refunded**.
-- No Nest pets; no mutators or random events; kills don't count toward the Duckov Codex and give no XP.
+- No Nest pets; no mutators or random events; kills don't count toward the Duckov Codex or the Bestiary and give no XP.
 
 ## How a Match Runs
 
@@ -24,12 +24,14 @@ You don't fight, you bet: a Blue and a Red team of bosses brawl, you back one, a
 
 ### The pre-match screen
 
-- Blue is drawn first and Red balanced against it, so totals are **never more than 500 apart**.
+- Blue is drawn first; Red is built toward **0.83 to 1.2 times** Blue's power and lands a little off (about 0.76 to 1.27 in practice): one side is often favoured, but rarely by a lot.
 - Blue's power target for matches 1-6 is roughly 4, 6, 8.5, 11, 14 and 17.5 average official bosses.
-- Blue has 3 to 20 bosses, Red up to 30; the same official boss can repeat, even a whole team of one.
-- Mod bosses have fixed power: **Dragon Descendant 1500, Phantom Witch 500, Skyburner Dragon Lord 2000**, at most one of each per team.
+- Blue has 3 to 20 bosses, Red up to 30; the same boss can repeat, even a whole team of one.
+- The roster draws on every official boss (Xiao Ming included), the Dragon Descendant, the Phantom Witch and 58 Bestiary creatures, at most 6 creatures per team.
+- Power reflects how each one actually fights in the arena, not just health and damage; Dragon Descendant **360**, Phantom Witch **930**, at most one of each per team.
+- **Dragon Lord match**: every draw (redraws included) has a **1%** chance. The **Skyburner Dragon Lord** stands alone on one side at **3,100** power, facing a whole crowd of up to 30. Otherwise it never shows up.
 - **"Redraw"** rerolls both teams, up to **3 times** per match.
-- **Back a side**: Blue Team xN or Red Team xN; Blue by default, carried between matches. The payout depends only on the power gap; the weaker team pays more.
+- **Back a side**: click a team's header to back it. The header shows its predicted win chance and payout; the lower the chance, the bigger the payout. Blue by default, carried between matches.
 - Your side locks in when you hit **"Start Match"**.
 
 ### The fight
@@ -69,10 +71,12 @@ You stake your money or backpack items, and the house keeps them if you lose. In
 :::
 
 - You can bet **money in your account** (backpack cash is left alone) or **items in your backpack**; **storage can't be bet**.
-- Pick in the footer of the pre-match and results screens: No bet / 1,000 / 5,000 / 20,000 / Custom amount / Bet items.
+- Pick in the footer of the pre-match and results screens: No bet / two quick amounts; "More" holds Custom amount and Bet items.
+- The quick amounts are a third and two thirds of your balance, and each button shows the exact amount for this match. If the win would pay back more than your balance, the button shows the most you can bet.
 - A money bet sets "how much per match from now on" until you change it; loading a save resets it to no bet.
 - An item bet only covers the next match.
-- Money is taken and items recorded only when the match locks in; short on money or items gone means no bet that match.
+- The stake and entry fee are taken and items recorded only when the match locks in; short on money or items gone means no bet that match.
+- **Entry fee**: every bet costs an extra **5%** of the stake (item value for item bets), at least **500**. Win or lose, it isn't returned.
 
 ### Betting Items
 
@@ -84,20 +88,19 @@ You stake your money or backpack items, and the house keeps them if you lose. In
 
 ### What a Win Pays
 
-- Payback = stake × 0.92 ÷ the tier's assumed win rate, **stake included**:
-- **x1** — assumed 85% win rate, about 1.08× back
-- **x2** — assumed 70% win rate, about 1.31× back
-- **x3** — assumed 55% win rate, about 1.67× back
-- **x4** — assumed 42% win rate, about 2.19× back
-- **x5** — assumed 30% win rate, about 3.06× back
-- Example: 5,000 won at x3 pays back 8,360.
-- If a tier's actual win rate after 20 bets runs higher than the table, its payout drops automatically.
+- Payback = stake × 0.92 ÷ your team's predicted win chance, **stake included**; the entry fee is extra:
+- 85% predicted: about 1.08× back
+- 50% predicted: about 1.84× back
+- 30% predicted: about 3.07× back
+- 15% predicted: about 6.13× back
+- Predicted chances count as no lower than 8% and no higher than 90%.
+- Example: 5,000 on a 40% team pays back 11,500; minus the stake and the 500 fee, that's 6,000 profit.
 
 ### Interruptions and Refunds
 
 - A technical abort, suspended season or closing the game means replaying that match (fresh draw); the bet isn't refunded and keeps its side and payout.
 - A technical fault isn't a loss: the match retries up to 2 times; if it keeps failing, the season is suspended and the recovery page at the dock takes over.
-- Dropping the season ("Abandon season and settle stakes" on the recovery page): bets under way are lost, unstarted ones are returned.
+- Dropping the season ("Abandon season and settle stakes" on the recovery page): bets under way are lost, unstarted ones are returned with their entry fee.
 
 ## The Hall of Fame: A Leaderboard
 

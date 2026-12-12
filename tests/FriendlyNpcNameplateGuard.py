@@ -97,9 +97,10 @@ def main():
     require(ordered(refresh, ["if(instance!=null)return;", "BossRushUI.CreateCanvasRoot("]),
             "[生命周期] Refresh 幂等：已建就返回，否则建一份画布")
     update = compact(body_of(plates_src, "private void Update()"))
-    require(ordered(update, ["boolvisible=!BossRushUI.IsOfficialHudHidden()&&!BossRushUI.IsGamePaused();",
+    # 2026-12-11 开局动画 / 选难度 / 片尾掉帧：常驻名牌先过共享场景门（没有关卡服务就不读 Main，免得每帧整场景扫描）。
+    require(ordered(update, ["boolvisible=SceneRuntimeGate.CanRunGameplayRuntimeCached()&&!BossRushUI.IsOfficialHudHidden()&&!BossRushUI.IsGamePaused();",
                              "canvas.enabled=visible;", "if(!visible)return;", "Tick();"]),
-            "[每帧] 先过官方 HUD 显隐与暂停两道门再 Tick")
+            "[每帧] 先过场景门、官方 HUD 显隐与暂停三道门再 Tick")
     shown = compact(body_of(plates_src, "internal static bool NextShown(bool shown, float distance)"))
     require(shown == "returnshown?distance<NearHideDistance:distance<=NearShowDistance;",
             "[距离] NextShown：两道距离（亮着 10 米才灭，灭着 8 米才亮），不看任何选项")

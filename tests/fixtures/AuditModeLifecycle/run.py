@@ -253,7 +253,7 @@ internal sealed class ZombieModeRunState {
  internal ZombieModeCombatPhase CombatPhase = ZombieModeCombatPhase.RewardSelection;
  internal int SelectedPreparationDurationSeconds; internal ZombieModeRewardNode CurrentRewardNode;
 }
-internal static class ZombieModeTuning { internal const float PreparationCountdownSeconds = 45f; }
+internal static class ZombieModeTuning { internal const float PreparationCountdownSeconds = 45f; internal const int WaveRestDefaultSeconds = 30; }
 internal sealed partial class ZombieModeRuntimeModule {
  private ModBehaviour owner; private ZombieModeRunState runState;
  internal ZombieModeRuntimeModule(ModBehaviour owner, ZombieModeRunState runState) { this.owner = owner; this.runState = runState; }
@@ -282,8 +282,8 @@ public static class Program {
  public static void Main() {
   var owner = new BossRush.ModBehaviour(); var state = new BossRush.ZombieModeRunState { RunId = 7, CurrentRewardNode = new BossRush.ZombieModeRewardNode { BossNode = true } };
   var module = new BossRush.ZombieModeRuntimeModule(owner, state); owner.AttachTestModule(module);
-  Check(owner.GetZombieModeSelectedPreparationDuration(7) == 45, "unset run duration keeps the 45-second fallback");
-  Check(owner.GetZombieModeSelectedPreparationDuration(6) == 45, "stale run duration keeps the fallback");
+  Check(owner.GetZombieModeSelectedPreparationDuration(7) == 30, "unset run duration keeps the 30-second fallback");
+  Check(owner.GetZombieModeSelectedPreparationDuration(6) == 30, "stale run duration keeps the fallback");
   state.SelectedPreparationDurationSeconds = 1;
   Check(owner.GetZombieModeSelectedPreparationDuration(7) == 15, "stored duration clamps to the 15-second minimum");
   state.SelectedPreparationDurationSeconds = 301;
@@ -381,6 +381,10 @@ internal sealed class CountDownArea { internal Action<CountDownArea> onCountDown
 internal static class ExtractionTrace { internal static readonly List<string> Events = new List<string>(); }
 internal static class L10n { internal static string T(string value) { return value; } internal static string T(string chinese, string english) { return chinese; } }
 internal static class NotificationText { internal static void Push(string value) { ExtractionTrace.Events.Add("notification:" + value); } }
+internal enum ZombieModeInkBannerTone { Info, Alert, Horde }
+internal static class ZombieModeInkBanner { internal static void Show(string text, ZombieModeInkBannerTone tone) { ExtractionTrace.Events.Add("banner:" + text); } }
+internal enum BossRushCurtainTheme { None, Zombie }
+internal static class BossRushCurtainRuntimeModule { internal static void NoteLeaving(BossRushCurtainTheme theme, bool fallen) { ExtractionTrace.Events.Add("curtain:" + theme + ":" + fallen); } }
 internal static class EconomyManager {
  internal static long Money;
  internal static bool Result; internal static bool Add(long amount) { ExtractionTrace.Events.Add("payout:" + amount); if (Result) Money += amount; return Result; }
@@ -419,6 +423,7 @@ internal static class Program {
   EconomyManager.Result = true; ExtractionTrace.Events.Clear(); successModule.CompleteForTest(7);
   Check(successState.PurificationPoints == 0 && successState.ExtractionSuccessHandled, "successful payout clears points and claims success once");
   Check(Index("payout:41") < Index("campaign") && Index("campaign") < Index("stopped") && Index("stopped") < Index("success") && Index("success") < Index("cleanup:SuccessfulExtraction"), "payout, campaign, official callbacks, and cleanup keep their order");
+  Check(Index("curtain:Zombie:False") >= 0 && Index("curtain:Zombie:False") < Index("stopped") && Index("curtain:Zombie:False") < Index("cleanup:SuccessfulExtraction"), "leaving curtain is noted before the official evacuation and cleanup");
   int successEventCount = ExtractionTrace.Events.Count; successModule.CompleteForTest(7);
   Check(ExtractionTrace.Events.Count == successEventCount, "duplicate success callback does not pay or clean twice");
 

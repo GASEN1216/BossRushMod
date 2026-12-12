@@ -68,7 +68,7 @@ def main():
         'private void TickBaseMaintenance()', 'private static bool IsBaseScene()', 'private void ValidateHomecomingSlot()'))
     code += '\n} static partial class PetNestProgressionService {\n'
     code += '\n'.join(member(progression.read_text(encoding='utf-8-sig'), signature) for signature in (
-        'internal static void AddExp(', 'internal static bool SettleRunHomecoming(',
+        'internal static void AddExp(', 'private static void AddAdultExp(', 'internal static bool SettleRunHomecoming(',
         'private static void ResetRunKillBudget()', 'internal static void ResetStaticCaches()')) + '\n}'
     persistence = ROOT / 'PetNest/PetNestPersistence.cs'
     code += '\nstatic partial class PetNestPersistence {\n'

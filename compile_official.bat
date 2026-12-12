@@ -878,6 +878,8 @@ echo(ModeH\ModeHRuntimeModule_CombatProfiles.cs
 echo(ModeH\ModeHRuntimeModule_SeasonFlow.cs
 echo(ModeH\ModeHRuntimeModule_GroupFlow.cs
 echo(ModeH\ModeHGroupRoster.cs
+echo(ModeH\ModeHGroupPowerTable.cs
+echo(ModeH\ModeHGroupBeasts.cs
 echo(ModeH\ModeHGroupBattle.cs
 echo(ModeH\ModeHGroupHallOfFame.cs
 echo(ModeH\ModeHSaveFlushCoordinator.cs
@@ -948,6 +950,7 @@ echo(ZombieMode\ZombieModeRuntimeModule_Horde.cs
 echo(ZombieMode\ZombieModeHordeRules.cs
 echo(ZombieMode\ZombieModeHordeMember.cs
 echo(ZombieMode\ZombieModeHordeCorpse.cs
+echo(ZombieMode\ZombieModeHordeMass.cs
 echo(ZombieMode\ZombieModeHordeFx.cs
 echo(ZombieMode\ZombieModeHordeFormation.cs
 echo(ZombieMode\ZombieModeHordeRuntime.cs
@@ -980,6 +983,7 @@ echo(ZombieMode\ZombieModeClassCardsRuntime.cs
 echo(ZombieMode\ZombieModeWaveObjectives.cs
 echo(ZombieMode\ZombieModeCorruptionSystem.cs
 echo(ZombieMode\ZombieModeCombatVfx.cs
+echo(ZombieMode\ZombieModeInkBanner.cs
 echo(ZombieMode\ZombieModeRewardProjectilePatch.cs
 echo(ZombieMode\ZombieModeDropsAndPerformance.cs
 echo(ZombieMode\ZombiePurificationPointController.cs
@@ -1309,6 +1313,7 @@ echo(Integration\Reforge\ReforgePropertyRow.cs
 echo(Integration\Reforge\ReforgeUIManager_AutoReforge.cs
 echo(Integration\Reforge\ReforgeDataPersistence.cs
 echo(Integration\Reforge\ReforgeDataPersistenceCleanup.cs
+echo(Integration\Reforge\ShowcaseWeaponEffectsPatch.cs
 echo(Integration\Reforge\CustomItemRuntimeStateHelperStaticCacheReset.cs
 echo(Integration\ItemFactory.cs
 echo(Utilities\ResourceBundleLoader.cs
@@ -1743,6 +1748,7 @@ echo(Bestiary\Mechanics\BestiaryEcologyMechanicEffects.cs
 echo(Bestiary\Mechanics\BestiaryRaidBrood.cs
 echo(Bestiary\Mechanics\BestiaryRaidMimic.cs
 echo(Bestiary\BestiaryRaidDevTrial.cs
+echo(Bestiary\BestiaryRaidDevProbe.cs
 echo(Bestiary\Mechanics\BestiaryLostItems.cs
 echo(Bestiary\Mechanics\BestiaryMimics.cs
 echo(Bestiary\Mechanics\BestiaryMounts.cs

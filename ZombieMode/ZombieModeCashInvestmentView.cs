@@ -264,7 +264,7 @@ namespace BossRush
             {
                 BossRushInkParchmentColors.InkSoft,
                 BossRushInkParchmentColors.Bronze,
-                new Color(0.68f, 0.28f, 0.06f, 1f),
+                BossRushInkParchmentColors.Ember,
                 BossRushInkParchmentColors.CinnabarDark
             };
 
@@ -443,6 +443,8 @@ namespace BossRush
             return delegate { SelectPact(tier, true); };
         }
 
+        /// <summary>纸面上的焦橙（狂乱契约卡同色），替代给深底配的 Ember。</summary>
+
         private void BuildTelemetryStrip(Transform parent, float centerY)
         {
             GameObject strip = ZombieModeUIHelper.CreateRect("TelemetryStrip", parent, new Vector2(0.5f, 0.5f), new Vector2(LeftW - 64f, 96f));
@@ -450,9 +452,10 @@ namespace BossRush
             Image stripBg = strip.AddComponent<Image>();
             stripBg.sprite = BossRushInkSkin.GetSurfaceSprite();
             stripBg.type = Image.Type.Sliced;
-            stripBg.color = new Color(0.055f, 0.047f, 0.041f, 0.85f);
+            // 纸面上的四栏数据条：焦宣底 + 青铜墨边（与契约卡、终端熔炉条同一套），不再压一条黑带。
+            stripBg.color = BossRushInkParchmentColors.ScorchedPaper;
             stripBg.raycastTarget = false;
-            BossRushInkSkin.AddInkFrame(stripBg, BossRushInkColors.GoldSoft, 1.5f);
+            BossRushInkSkin.AddInkFrame(stripBg, BossRushInkParchmentColors.Bronze, 1.5f);
 
             string[] headerKeys =
             {
@@ -472,7 +475,7 @@ namespace BossRush
                     L10n.T(headerKeys[i]), 13f,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                     new Vector2(cx, 20f), new Vector2(colW - 12f, 24f),
-                    TextAlignmentOptions.Center, BossRushInkColors.PaperDim);
+                    TextAlignmentOptions.Center, BossRushInkParchmentColors.InkSoft);
                 telemetryLabels[i].enableAutoSizing = true;
                 telemetryLabels[i].fontSizeMin = 10.5f;
                 telemetryLabels[i].fontSizeMax = 13f;
@@ -481,7 +484,7 @@ namespace BossRush
                     "TelVal_" + i, strip.transform, string.Empty, 18f,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                     new Vector2(cx, -14f), new Vector2(colW - 12f, 34f),
-                    TextAlignmentOptions.Center, BossRushInkColors.Gold);
+                    TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
                 telemetryValues[i].fontStyle = FontStyles.Bold;
                 telemetryValues[i].enableAutoSizing = true;
                 telemetryValues[i].fontSizeMin = 13f;
@@ -555,22 +558,22 @@ namespace BossRush
             if (telemetryValues[0] != null)
             {
                 telemetryValues[0].text = "+" + dmgPct + "%";
-                telemetryValues[0].color = tier > 0 ? BossRushInkColors.Gold : BossRushInkColors.PaperDim;
+                telemetryValues[0].color = tier > 0 ? BossRushInkParchmentColors.Bronze : BossRushInkParchmentColors.InkSoft;
             }
             if (telemetryValues[1] != null)
             {
                 telemetryValues[1].text = "+" + critPct + "%  /  " + leechPct + "%";
-                telemetryValues[1].color = tier >= 2 ? BossRushInkColors.Ember : (tier == 1 ? BossRushInkColors.Gold : BossRushInkColors.PaperDim);
+                telemetryValues[1].color = tier >= 2 ? BossRushInkParchmentColors.Ember : (tier == 1 ? BossRushInkParchmentColors.Bronze : BossRushInkParchmentColors.InkSoft);
             }
             if (telemetryValues[2] != null)
             {
                 telemetryValues[2].text = surgeRate.ToString("0.0") + "x  /  +" + lootBonus;
-                telemetryValues[2].color = tier > 0 ? BossRushInkColors.Gold : BossRushInkColors.PaperDim;
+                telemetryValues[2].color = tier > 0 ? BossRushInkParchmentColors.Bronze : BossRushInkParchmentColors.InkSoft;
             }
             if (telemetryValues[3] != null)
             {
                 telemetryValues[3].text = "x" + mult.ToString("0.00");
-                telemetryValues[3].color = tier == 3 ? BossRushInkColors.CinnabarText : (tier > 0 ? BossRushInkColors.Gold : BossRushInkColors.PaperDim);
+                telemetryValues[3].color = tier == 3 ? BossRushInkParchmentColors.CinnabarDark : (tier > 0 ? BossRushInkParchmentColors.Bronze : BossRushInkParchmentColors.InkSoft);
             }
 
             if (confirmLabel != null)

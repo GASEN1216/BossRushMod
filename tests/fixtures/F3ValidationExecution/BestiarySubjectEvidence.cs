@@ -9,7 +9,7 @@ namespace SubjectEvidence
     internal enum BestiaryLostState { Held, Ground }
     internal sealed partial class BestiaryLostItems
     {
-        internal sealed class Entry { internal BestiaryLostState State; internal Character Thief; }
+        internal sealed class Entry { internal BestiaryLostState State; internal Character Thief; internal bool FromGround; }
         internal readonly Entry[] entries = { new Entry() };
     }
     internal sealed class BestiaryRaid { internal readonly BestiaryLostItems LostItems = new BestiaryLostItems(); }
@@ -96,6 +96,9 @@ namespace SubjectEvidence
             var thieves = new List<BestiaryMember> { bystander, carrier };
             thieves.RemoveAll(m => !BestiaryHoldsStolenItem(m));
             check(thieves.Count == 1 && ReferenceEquals(thieves[0], carrier), "only the registered carrier survives selection even when the closer thief references the same slot");
+            entry.FromGround = true;
+            check(!BestiaryHoldsStolenItem(carrier), "a reused slot carrying scavenged materials is not the stolen bait");
+            entry.FromGround = false;
             entry.State = BestiaryLostState.Ground;
             check(!BestiaryHoldsStolenItem(carrier), "a previously dropped item cannot designate a carrier");
 

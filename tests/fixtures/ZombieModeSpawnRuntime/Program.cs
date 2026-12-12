@@ -16,6 +16,8 @@ internal static class Program
     private static void Flags(SpawnRequest request,bool boss)
     {
         Assert(request.Boss==boss && !request.Equipment && !request.Multiplier && !request.Normalize && request.SkipLoot==boss,"Spawn flags must preserve independent Zombie tuning and boss loot ownership");
+        // 2026-12-11「尸潮依旧有无敌 bug」：Boss 生成失败的随机重试不许换成龙皇 / 龙裔（自带无敌演出）。
+        if(boss) Assert(request.SkipDragons,"Zombie boss spawn retries must skip Dragon King and Dragon Descendant");
     }
     private static void NormalOrder()
     {

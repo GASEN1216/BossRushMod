@@ -15,6 +15,10 @@ NAME_OK = re.compile(r'^[A-Za-z0-9_\-]+(/[A-Za-z0-9_\-]+)?\.[A-Za-z0-9]+$')
 
 
 class ExportHandler(http.server.SimpleHTTPRequestHandler):
+    # Windows 注册表常把 .mjs 登记成 text/plain，浏览器会拒绝按 ES 模块加载；先查这张表再查系统。
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                      '.js': 'text/javascript', '.mjs': 'text/javascript'}
+
     def parse_request(self):
         if not super().parse_request():
             return False

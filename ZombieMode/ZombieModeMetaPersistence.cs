@@ -557,7 +557,7 @@ namespace BossRush
             ZombieModeMetaService.RecordMilestoneReached(wave);
 
             string title = GetZombieModeMilestoneTitle(wave);
-            owner.ShowBigBanner(string.Format(L10n.T("BossRush_ZombieMode_Milestone_Banner"), wave, title));
+            ZombieModeInkBanner.Show(string.Format(L10n.T("BossRush_ZombieMode_Milestone_Banner"), wave, title), ZombieModeInkBannerTone.Alert);
             Duckov.UI.NotificationText.Push(string.Format(
                 L10n.T("BossRush_ZombieMode_Milestone_Reached"),
                 wave,

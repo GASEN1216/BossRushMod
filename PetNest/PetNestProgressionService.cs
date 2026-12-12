@@ -46,45 +46,29 @@ namespace BossRush
         internal static void AddExp(PetNestPetRecord pet, int amount)
         {
             if (pet == null || amount <= 0) return;
-            try
+            int oldLevel = pet.level;
+            long total = (long)pet.exp + amount;
+            while (pet.level < PetNestTuning.PetMaxLevel && total >= PetNestTuning.PetExpPerLevel)
             {
-                if (pet.level >= PetNestTuning.PetMaxLevel)
-                {
-                    long total = (long)Math.Max(0, pet.exp) + amount;
-                    PetNestMemories.AddBond(pet, (int)Math.Min(int.MaxValue, total / PetNestTuning.AdultExpPerBond));
-                    pet.exp = (int)(total % PetNestTuning.AdultExpPerBond);
-                    return;
-                }
-
-                pet.exp += amount;
-                bool leveled = false;
-                while (pet.exp >= PetNestTuning.PetExpPerLevel
-                       && pet.level < PetNestTuning.PetMaxLevel)
-                {
-                    pet.exp -= PetNestTuning.PetExpPerLevel;
-                    pet.level++;
-                    leveled = true;
-                }
-
-                if (pet.level >= PetNestTuning.PetMaxLevel)
-                {
-                    pet.level = PetNestTuning.PetMaxLevel;
-                    pet.exp = 0;
-                    // 长成那天记一笔（一次性，重复调用不重记）
-                    if (leveled) PetNestMemories.Note(pet, PetNestMemories.Grown, null);
-                }
-                if (pet.exp < 0) pet.exp = 0;
-
-                if (leveled)
-                {
-                    // 图鉴「最高养成等级」跟随；RecordLevel 自身只在更高时才写
-                    PetNestMuseumStats.RecordLevel(pet);
-                }
+                total -= PetNestTuning.PetExpPerLevel;
+                pet.level++;
             }
-            catch (Exception e)
+
+            if (pet.level == PetNestTuning.PetMaxLevel)
             {
-                ModBehaviour.DevLog("[PetNest] 加经验失败: " + e.Message);
+                if (oldLevel < pet.level) PetNestMemories.Note(pet, PetNestMemories.Grown, null);
+                AddAdultExp(pet, total);
             }
+            else pet.exp = (int)total;
+
+            if (pet.level > oldLevel) PetNestMuseumStats.RecordLevel(pet);
+        }
+
+        /// <summary>升满时的余量与成年后的经验统一换亲近，余数留到下次。</summary>
+        private static void AddAdultExp(PetNestPetRecord pet, long total)
+        {
+            PetNestMemories.AddBond(pet, (int)(total / PetNestTuning.AdultExpPerBond));
+            pet.exp = (int)(total % PetNestTuning.AdultExpPerBond);
         }
 
         /// <summary>当前是否已是成年体（纯派生，不占存档字段）。</summary>
@@ -117,9 +101,8 @@ namespace BossRush
                     return true;
                 }
                 AddExp(pet, PetNestTuning.PetExpHomecoming);
-                // 生涯场次的契约是「进局 + 外出」，此前只有外出侧在数
-                long next = (long)pet.careerCount + 1L;
-                pet.careerCount = next > int.MaxValue ? int.MaxValue : (int)next;
+                // 生涯场次的契约是「进局 + 外出」，此前只有外出侧在数；跨进「离不开你」时同一处记回忆
+                PetNestMemories.CountTogetherTrip(pet);
 
                 string ignored;
                 if (!PetNestService.Commit(out ignored)) return false;

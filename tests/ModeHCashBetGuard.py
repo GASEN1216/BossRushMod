@@ -12,18 +12,23 @@ ModeHCashBetGuard — 鸭王杯「押钱 / 押背包物品」的结构与数值�
 2. 校准只能让赔付变少：假定胜率取 max(表, 实际胜率)，不得取 min。
 3. 资金顺序：先把账本排进队列再动钱；钱没按预期变就把账本撤回；扣押金只从账户余额扣（不碰背包现金物品）。
 4. 结算至多一次：只结算状态为 Reserved 且 runId / matchIndex 对得上的那一笔；退回同样只认 Reserved。
-5. 押物品：记账时不动钱；赢了发奖品，凑不满的折成钱且不超过「赔付 − 估值」；先记录可恢复的固定计划，
+5. 押物品：记账时只扣入场费；赢了发奖品，凑不满的折成钱且不超过「赔付 − 估值」；先记录可恢复的固定计划，
    计划、实物/剩余义务、现金结清可恢复，未送达不销账；输了扣的钱不超过余额；退回不动钱。
 6. 押注跟着这一场走：技术重试、恢复回落、挂起 / 关停 / 切图中止都不退，重锁时先沿用挂着的那一笔
    （旧版一中断就整额退回，打输了强退重进等于重掷）；只有放弃赛季、开新赛季对到上一季、F3 清理才退。
 6b. 开战后不能白退（2026-09-29 owner 拍板）：进入交战给押注记 combatStarted，新押注清零；看台主动退出先按输结清再离场；
    放弃赛季、换季对到已开战的押注按输结清，没开战的才退回。技术中止、挂起不受影响。
 6c. 群战沿用押注不能换边 / 换阵容（2026-10-01 审查 P1）：押注时把押哪一队写进账本 betSide（两种押法都写）；
-   沿用押注时锁盘报价前恢复这一边，赛前页收起「押哪边赢」（记了方向时）与「换一批」，点了也不生效；页面倍率显示押注时那一档。
+   沿用押注时锁盘报价前恢复这一边，赛前页的队伍列头不能点（记了方向时，2026-12-09 起押哪边改成点列头）、收起「换一批」，
+   点了也不生效；页面倍率显示押注时那一档。
 6d. 名人堂「净赚」按季累计（2026-10-01 审查 P2）：结清时与账本同批累计 runNet / netMatchMask，名人堂以账本累计为准，
    会话快照只补账本里没计到的场次。
 7. 接线：锁盘落盘成功后、生成之前下注；本场结算处结算；读档与开新赛季时对账；
    模块销毁时清掉静态缓存；押注只在每场赛前；下注成功后直接生成，不播「开盘」。
+8. 入场费与预测胜率报价（2026-12-09 owner：「要收入场费，避免一直保守也能稳步增长」；「战力离预测越远倍率越高」）：
+   每押一场收押金（押物品按估值）的 CashBetEntryFeePermille‰、最少 CashBetEntryFeeMin，与押金同批扣、写进账本 fee；
+   赢输都不退，只有技术退回连押金一起退；自选上限给入场费留出余额；名人堂净赚与本场总结都扣掉它。
+   群战锁盘时冻结押的那一队的预测胜率（_groupLockedWinPermille），押注用它作赔付分母，页面倍率也按它显示。
 每条断言都有内存变异探针，探针不转红本守卫自判失败。
 """
 import os
@@ -108,30 +113,34 @@ def check(sources):
 
     # ---- 1. 数值：按表算，期望拿回严格小于押金 ----
     config = src["config"]
-    amounts = int_array(config, "CashBetAmounts")
+    percents = int_array(config, "CashBetWalletPercents")
     win = int_array(config, "CashBetAssumedWinPermilleByOdds")
     cut = const_int(config, "CashBetHouseCutPermille")
     max_odds = const_int(config, "MaxOdds")
     item_value = const_int(config, "ItemBetValuePermille")
-    if amounts is None or win is None or cut is None or max_odds is None or item_value is None:
+    if percents is None or win is None or cut is None or max_odds is None or item_value is None:
         errors.append("[数值] 找不到押钱档位 / 假定胜率 / 抽水 / MaxOdds / 物品估值折算常量")
     else:
-        if not amounts or amounts[0] != 0:
+        if not percents or percents[0] != 0:
             errors.append("[数值] 押注第 0 档必须是「不押」")
-        if any(a < 0 for a in amounts) or amounts != sorted(amounts):
-            errors.append("[数值] 押注档必须从小到大且不为负")
+        if any(not 0 < a <= 100 for a in percents[1:]) or percents != sorted(percents):
+            errors.append("[数值] 快捷档是余额百分比：从小到大、在 (0, 100] 之间")
         if not 0 < cut < 500:
             errors.append("[数值] 抽水必须在 (0‰, 500‰) 之间：没有抽水庄家就不赢")
         if not 0 < item_value <= 500:
             errors.append("[数值] 押物品估值不得高于官方商人收购口径 500‰：高了押物品比卖掉划算")
         if len(win) != max_odds + 1:
             errors.append("[数值] 假定胜率表必须按赔率 0–MaxOdds 下标排")
+        fee_permille = const_int(config, "CashBetEntryFeePermille")
+        fee_min = re.search(r"const long CashBetEntryFeeMin\s*=\s*(\d+)L;", config)
+        if fee_permille is None or not 0 < fee_permille < 500 or fee_min is None or int(fee_min.group(1)) <= 0:
+            errors.append("[入场费] 入场费比例必须在 (0‰, 500‰) 之间且有正的下限：没有入场费，押稳的一边就能稳步涨钱")
         for odds in range(1, min(len(win), max_odds + 1)):
             p = win[odds]
             if not 0 < p < 1000:
                 errors.append("[数值] x%d 的假定胜率必须在 (0, 1000)‰" % odds)
                 continue
-            for amount in amounts[1:]:
+            for amount in (1000, 5000, 20000, 1000000):
                 payout = amount * (1000 - cut) // p // 10 * 10
                 if payout * p >= amount * 1000:
                     errors.append("[数值] x%d 押 %d 的期望拿回不小于押金（庄家没赢）" % (odds, amount))
@@ -139,17 +148,28 @@ def check(sources):
     service = src["service"]
     if const_int(service, "CustomSliderSteps") != 10000:
         errors.append("[自选金额] 金额精确到整数，滑条必须使用独立的 10000 步进度")
-    forbid(service, "ModeHConfig.CashBetAmounts[ModeHConfig.CashBetAmounts.Length - 1]", "[自选金额] 不得沿用 20000 固定上限")
+    forbid(service + src["bet"] + src["match_pages"], "CashBetAmounts", "[快捷档] 不再写死金额，按余额百分比")
+    share = body(service, "internal static long WalletShare(")
+    need(share, "Math.Min(share, GetMaximumStandingAmount(wallet, odds, quotedWinPermille))",
+         "[快捷档] 按余额算出的金额要按本场上限封顶，否则押低胜率一边时锁盘必然失败")
+    need(body(src["bet"], "private void ReserveStandingCashBet()"),
+         "ModeHCashBetService.StandingAmountFor(odds, LockedGroupWinPermille())",
+         "[快捷档] 锁盘按锁定的赔率与预测胜率算这一场押多少")
     custom = body(service, "internal static void SelectCustomStandingAmount(")
-    need(custom, "Math.Max(0L, Math.Min(GetMaximumStandingAmount(MaximumStandingAmount, odds), amount));", "[自选金额] 金额按当前钱包及赔率限幅")
+    need(custom, "Math.Max(0L, Math.Min(GetMaximumStandingAmount(MaximumStandingAmount, odds, quotedWinPermille), amount));",
+         "[自选金额] 金额按当前钱包及赔率（群战按预测胜率）限幅")
+    fee_body = body(service, "internal static long EntryFee(long stake, bool items = false)")
+    need(fee_body, "if (!items && stake <= 0) return 0L;", "[入场费] 不押不收入场费")
+    need(fee_body, "Math.Max(ModeHConfig.CashBetEntryFeeMin, fee)", "[入场费] 入场费有下限：小额押稳的一边不能白赚")
     maximum = body(service, "private static long MaximumStake(")
     need(maximum, "decimal.Floor((decimal)wallet * denominator / numerator)", "[自选金额] 上限必须按真实赔付分数计算，乘法不能在 long 上溢出")
-    need(maximum, "Math.Min(wallet, limit)", "[自选金额] 倍率小于 1 也不能超出钱包")
+    need(body(service, "internal static long StakeAffordable("), "Math.Min(stake, wallet - ModeHConfig.CashBetEntryFeeMin)", "[自选金额] 倍率小于 1 也不能超出扣掉最低入场费的钱包")
+    need(maximum, "(long)Math.Min(StakeAffordable(wallet), limit)", "[入场费] 自选上限要给入场费留出余额")
     need(body(service, "internal static long AmountAtProgress("),
          "decimal.Floor((decimal)maximum * step / CustomSliderSteps)", "[自选金额] 进度到金额的乘除必须保留大额精度")
-    need(src["bet"], "row.SliderMaximum = ModeHCashBetService.CustomSliderSteps;", "[自选金额] UI 不得把大额 long 直接传给 float 滑条")
+    need(src["bet"], "more.SliderMaximum = ModeHCashBetService.CustomSliderSteps;", "[自选金额] UI 不得把大额 long 直接传给 float 滑条")
     need(src["bet"], "ModeHCashBetService.AmountAtProgress(limit, value)", "[自选金额] 拖动金额必须通过归一化进度换算")
-    need(src["bet"], "row.OnSliderChanged = delegate(int value)", "[自选金额] 页面必须接线实际金额选择")
+    need(src["bet"], "more.OnSliderChanged = delegate(int value)", "[自选金额] 页面必须接线实际金额选择")
     need(src["rows"], 'BossRushUISlider.Create("ModeH_OptionSlider"', "[自选金额] 必须复用共享整数滑条")
     need(src["slider"], "slider.wholeNumbers = true;", "[自选金额] 滑条必须为整数步进")
     # ---- 2. 校准只能让赔付变少 ----
@@ -158,7 +178,7 @@ def check(sources):
     if "Math.Min(table" in resolve:
         errors.append("[校准] 假定胜率不得取较小值：实际胜率偏低时反而加赔会让押钱变成印钞机")
     payout = body(service, "internal static bool TryComputePayout(long stake, int odds, out long payout)")
-    need(payout, "ResolveAssumedWinPermille(tier)", "[校准] 赔付必须用校准后的假定胜率")
+    need(payout, "ResolveAssumedWinPermille(odds)", "[校准] 赔付必须用校准后的假定胜率")
     need(payout, "1000 - ModeHConfig.CashBetHouseCutPermille", "[数值] 赔付必须扣抽水")
     exact_payout = body(service, "private static bool TryComputePayout(long stake, int numerator, int denominator, out long payout)")
     need(exact_payout, "decimal.Floor((decimal)stake * numerator / denominator / 10m) * 10m;", "[数值] 大额赔付必须安全计算并保留取整口径")
@@ -213,16 +233,30 @@ def check(sources):
     need(reserve, "candidate.payoutNumerator = numerator;", "[锁盘] 冻结本场抽水后的分子")
     need(reserve, "candidate.payoutDenominator = denominator;", "[锁盘] 冻结本场实际胜率分母")
     need(reserve, "candidate.settlementResult = 0;", "[结果] 新押注不得继承上一场胜负")
+    need(reserve, "long fee = EntryFee(amount);", "[入场费] 押钱按押金收入场费")
+    need(reserve, "EconomyManager.Money - amount < fee", "[入场费] 押金加入场费超过余额就不押")
+    need(reserve, "candidate.fee = fee;", "[入场费] 入场费写进账本（退回与净赚都按它）")
+    need(reserve, "return Commit(previous, candidate, -(amount + fee), out failureReasonId);", "[入场费] 押金与入场费同批扣")
+    need(body(service, "internal static int ResolveWinPermille(int odds, int quotedWinPermille)"),
+         "if (quotedWinPermille > 0) return Math.Min(990, quotedWinPermille);", "[报价] 群战按预测胜率作赔付分母，夹在合法范围")
+    forbid(settle, "fee", "[入场费] 结清（赢或输）都不退入场费")
+    need(body(service, "private static void AccumulateRunNet(ModeHCashBetRecord candidate, ModeHCashBetRecord previous, long gross)"),
+         "gross - previous.amount - previous.fee", "[入场费] 名人堂按季净赚要扣入场费")
     need(settle, "TryComputeReservedPayout(previous, out gross)", "[结算] 使用账本冻结的赔付，恢复不能换赔率")
     reserve_items = body(service, "internal bool TryReserveItems(string runId, int matchIndex, int odds, long value, string items, out string failureReasonId,")
     need(reserve_items, "previous.status == StatusReserved", "[一次] 上一笔没结清不得再押物品")
 
     # ---- 5. 押物品的钱 ----
-    need(reserve_items, "return Commit(previous, candidate, 0, out failureReasonId);", "[物品] 押物品记账时不动钱")
+    need(reserve_items, "return Commit(previous, candidate, -fee, out failureReasonId);", "[物品] 押物品记账时只扣入场费，不扣估值")
+    need(reserve_items, "long fee = EntryFee(value, items: true);", "[入场费] 押物品按估值收入场费")
+    need(reserve_items, "if (EconomyManager.Money < fee)", "[入场费] 交不起入场费就不押物品")
+    need(body(src["bet"], "private static string DescribeItemEntryFee("), "ModeHCashBetService.EntryFee(value, items: true)", "[入场费] 零估值物品也显示最低入场费")
+    need(reserve_items, "candidate.fee = fee;", "[入场费] 押物品的入场费写进账本")
     need(settle, "delta = won ? Math.Max(0L, Math.Min(winCash, gross - previous.amount)) : 0L;",
          "[物品] 押物品赢了折成的钱不超过赔付减估值（东西本来就留着，奖品另发）")
     need(settle, "charged = Math.Min(lossCharge, Math.Max(0L, EconomyManager.Money));", "[物品] 押物品输了扣的钱不超过余额")
-    need(refund, "long delta = previous.kind == KindItems ? 0L : previous.amount;", "[物品] 押物品退回不动钱")
+    need(refund, "long delta = SaturatingAdd(previous.kind == KindItems ? 0L : previous.amount, previous.fee);",
+         "[物品] 押物品退回只退入场费；技术退回连入场费一起退")
 
     # ---- 6. 押注跟着这一场走 ----
     bet = src["bet"]
@@ -269,8 +303,13 @@ def check(sources):
         errors.append("[换边] 押钱与押物品两种新押注都要把押哪一队写进账本")
     for call in ("ModeHCashBetService.TryReserve(", "ModeHCashBetService.TryReserveItems("):
         at = bet.find(call)
-        if at < 0 or "LockedGroupBetSide())" not in bet[at:bet.find(";", at)]:
-            errors.append("[换边] %s 必须带上锁盘那一刻押的队（LockedGroupBetSide()）" % call)
+        if at < 0 or "LockedGroupBetSide(), LockedGroupWinPermille())" not in bet[at:bet.find(";", at)]:
+            errors.append("[换边] %s 必须带上锁盘那一刻押的队与它的预测胜率（LockedGroupBetSide(), LockedGroupWinPermille()）" % call)
+    ordered(body(group, "private bool EnsureGroupOddsQuote(out string failureReasonId)"),
+            ["ModeHCashBetRecord carried = RestoreCarriedGroupBetSide();",
+             "_groupLockedWinPermille = carried == null ? ModeHGroupOdds.WinPermille(mine, theirs)",
+             "carried.payoutDenominator > 0 ? carried.payoutDenominator : ModeHCashBetService.ResolveAssumedWinPermille(carried.odds);"],
+            "[报价] 锁盘冻结当场胜率，沿用押注时战报必须保留原账本报价")
     ordered(body(group, "private bool EnsureGroupOddsQuote(out string failureReasonId)"),
             ["RestoreCarriedGroupBetSide();", "int mine = _groupBetOnRed"],
             "[换边] 沿用押注时锁盘报价前先恢复押注时那一边（结算按 _groupLockedBetOnRed）")
@@ -279,11 +318,15 @@ def check(sources):
     need(body(group, "private void RerollGroupRoster()"), "if (CarriedGroupBet() != null) return;",
          "[换边] 沿用押注的这一场不能「换一批」")
     page = body(group, "private ModeHPageContent BuildGroupPageContent()")
-    ordered(page, ["ModeHCashBetRecord carried = RestoreCarriedGroupBetSide();", "if (!IsGroupBetSideLocked(carried))",
-                   "if (left > 0 && carried == null)"],
-            "[换边] 赛前页先恢复押注方向，再按需收起「押哪边赢」与「换一批」")
-    need(page, "carried != null ? FormatPayoutMultiplier(carried) : FormatPayoutMultiplier(ResolveGroupOdds(_groupBetOnRed))",
-         "[换边] 沿用押注时页面显示账本冻结的倍率")
+    ordered(page, ["ModeHCashBetRecord carried = RestoreCarriedGroupBetSide();", "bool sideOpen = !IsGroupBetSideLocked(carried);",
+                   "page.PlayerSidePick = BuildGroupSidePick(false, sideOpen, carried);",
+                   "page.EnemySidePick = BuildGroupSidePick(true, sideOpen, carried);", "if (left > 0 && carried == null)"],
+            "[换边] 赛前页先恢复押注方向，再按需锁住队伍列头与收起「换一批」")
+    pick = body(src["bet"], "private ModeHActionData BuildGroupSidePick(bool red, bool open, ModeHCashBetRecord carried)")
+    need(pick, "OnClick = open ? (Action)delegate { SelectGroupBetSide(red); } : null,", "[换边] 记了方向时队伍列头不能点")
+    need(pick, "picked && carried != null ? FormatPayoutMultiplier(carried)", "[换边] 沿用押注时列头倍率显示账本冻结的那一档")
+    need(page, "carried != null ? FormatPayoutMultiplier(carried) : ModeHGroupOdds.FormatPayout(ResolveGroupWinPermille(_groupBetOnRed))",
+         "[换边] 沿用押注时页面显示账本冻结的倍率，否则按预测胜率")
     decode = body(service, "private static ModeHCashBetRecord Decode(string json)")
     encode = body(service, "private static string Encode(ModeHCashBetRecord record)")
     need(decode, 'root.TryGetInt("betSide", out value)', "[存档] 押注方向读档恢复（旧档缺省 0）")
@@ -292,6 +335,12 @@ def check(sources):
         need(decode, 'root.TryGetInt("' + key + '", out record.' + key + ')', "[存档] 冻结倍率字段存在时必须合法")
         need(encode, '\\"' + key + '\\":', "[存档] 冻结赔付分数随账本保存")
     need(decode, 'ReadOptionalLong(root, "amount", out record.amount)', "[存档] 非法已声明金额不能默认为 0")
+    need(decode, 'ReadOptionalLong(root, "fee", out record.fee)', "[存档] 入场费读档恢复（旧档缺省 0）")
+    need(decode, "record.fee < 0", "[存档] 入场费不得为负")
+    need(encode, '\\"fee\\":', "[存档] 入场费随账本落盘")
+    summary = body(src["ui_flow"], "private string DescribeSummaryBet(")
+    need(summary, "record.payout - record.amount - record.fee", "[入场费] 本场总结的净赚扣入场费")
+    need(summary, "-record.amount - record.fee", "[入场费] 输了的净赚连入场费一起算")
 
     # ---- 6d. 名人堂净赚按季累计 ----
     ordered(settle, ["candidate.status = StatusSettled;", "AccumulateRunNet(candidate, previous, gross);",
@@ -374,7 +423,30 @@ def main():
         ("service", "if (!TryRecoverFaultedStore()) return;", ""),
         ("service", "CustomSliderSteps = 10000;", "CustomSliderSteps = 2147483647;"),
         ("service", "decimal.Floor((decimal)maximum * step / CustomSliderSteps)", "decimal.Floor((decimal)(maximum * step) / CustomSliderSteps)"),
-        ("service", "Math.Max(0L, Math.Min(GetMaximumStandingAmount(MaximumStandingAmount, odds), amount));", "amount;"),
+        ("service", "Math.Max(0L, Math.Min(GetMaximumStandingAmount(MaximumStandingAmount, odds, quotedWinPermille), amount));", "amount;"),
+        ("service", "(long)Math.Min(StakeAffordable(wallet), limit)", "(long)Math.Min(wallet, limit)"),
+        ("service", "return Math.Min(share, GetMaximumStandingAmount(wallet, odds, quotedWinPermille));", "return share;"),
+        ("bet", "ModeHCashBetService.StandingAmountFor(odds, LockedGroupWinPermille());", "ModeHCashBetService.StandingAmount;"),
+        ("service", "Math.Max(ModeHConfig.CashBetEntryFeeMin, fee)", "fee"),
+        ("service", "            if (!items && stake <= 0) return 0L;\n", ""),
+        ("service", "return Commit(previous, candidate, -(amount + fee), out failureReasonId);",
+         "return Commit(previous, candidate, -amount, out failureReasonId);"),
+        ("service", "EconomyManager.Money - amount < fee", "false"),
+        ("service", "if (EconomyManager.Money < fee)", "if (false)"),
+        ("service", "                candidate.fee = fee;\n                return Commit(previous, candidate, -(amount",
+         "                return Commit(previous, candidate, -(amount"),
+        ("service", "                long delta = gross;\n", "                long delta = gross + previous.fee;\n"),
+        ("service", "gross - previous.amount - previous.fee", "gross - previous.amount"),
+        ("service", "if (quotedWinPermille > 0) return Math.Min(990, quotedWinPermille);", ""),
+        ("service", 'ReadOptionalLong(root, "fee", out record.fee)', "true"),
+        ("service", "|| record.fee < 0) return null;", ") return null;"),
+        ("config", "CashBetEntryFeePermille = 50;", "CashBetEntryFeePermille = 0;"),
+        ("group", "_groupLockedWinPermille = carried == null ? ModeHGroupOdds.WinPermille(mine, theirs)", "_groupLockedWinPermille = carried == null ? 500"),
+        ("group", "carried.payoutDenominator > 0 ? carried.payoutDenominator", "carried.payoutDenominator > 0 ? 500"),
+        ("service", "long fee = EntryFee(value, items: true);", "long fee = EntryFee(value);"),
+        ("bet", "return L10n.T(\" · 入场费 \", \" · Entry fee \") + FormatMoney(ModeHCashBetService.EntryFee(value, items: true));", "return string.Empty;"),
+        ("ui_flow", "record.payout - record.amount - record.fee", "record.payout - record.amount"),
+        ("ui_flow", "-record.amount - record.fee", "-record.amount"),
         ("service", "decimal.Floor((decimal)wallet * denominator / numerator)", "decimal.Floor((decimal)wallet)"),
         ("service", "if (gross > long.MaxValue) return false;", ""),
         ("service", "candidate.payoutDenominator = denominator;", "candidate.payoutDenominator = 0;"),
@@ -396,12 +468,15 @@ def main():
          "if (previous.matchIndex != matchIndex"),
         ("service", "EconomyManager.Pay(new Cost(-delta), true, false)", "EconomyManager.Pay(new Cost(-delta), true, true)"),
         ("service", "if (cash > 0 && before > long.MaxValue - cash) EconomyManager.Add(delta);", "if (false) EconomyManager.Add(delta);"),
-        ("service", "return Commit(previous, candidate, 0, out failureReasonId);",
+        ("service", "return Commit(previous, candidate, -fee, out failureReasonId);",
          "return Commit(previous, candidate, -value, out failureReasonId);"),
         ("service", "delta = won ? Math.Max(0L, Math.Min(winCash, gross - previous.amount)) : 0L;", "delta = won ? gross : 0L;"),
         ("service", "candidate.pendingItems = ModeHItemBetEntry.Encode(ModeHItemBetStake.DeliverPrizes(pending));", "candidate.pendingItems = string.Empty;"),
         ("service", "ModeHItemBetEntry.PrizeQuality(entries)", "ModeHConfig.MaxGameQuality"),
-        ("service", "long delta = previous.kind == KindItems ? 0L : previous.amount;", "long delta = previous.amount;"),
+        ("service", "long delta = SaturatingAdd(previous.kind == KindItems ? 0L : previous.amount, previous.fee);",
+         "long delta = SaturatingAdd(previous.amount, previous.fee);"),
+        ("service", "long delta = SaturatingAdd(previous.kind == KindItems ? 0L : previous.amount, previous.fee);",
+         "long delta = previous.kind == KindItems ? 0L : previous.amount;"),
         ("module", "ModeHCashBetService.ResetStaticCaches();", ""),
         ("module", "ModeHItemBetStake.ResetStaticCaches();", ""),
         ("scene", "        private void TryReturnRealStakeOnAbort(string context)\n        {\n",
@@ -416,21 +491,25 @@ def main():
         ("ui_flow", "if (!TryResolveCashBetBeforeAbandon())", "if (false)"),
         ("bet", "|| FindCashBetReport(savedSeason, record) != null) return false;", ") return false;"),
         ("combat", "            ModeHCashBetService.TryMarkCombatStarted(_runState.RunId, _runState.MatchIndex);\n", ""),
-        ("service", "                candidate.missingValue = 0;\n                candidate.combatStarted = 0;\n                return Commit(previous, candidate, -amount",
-         "                candidate.missingValue = 0;\n                return Commit(previous, candidate, -amount"),
+        ("service", "                candidate.missingValue = 0;\n                candidate.combatStarted = 0;\n                candidate.fee = fee;\n                return Commit(previous, candidate, -(amount",
+         "                candidate.missingValue = 0;\n                candidate.fee = fee;\n                return Commit(previous, candidate, -(amount"),
         ("match", "            try { ForfeitStartedCashBet(CarriedBetForCurrentMatch(), \"spectator_exit\"); }",
          "            try { }"),
         ("bet", 'if (record.combatStarted != 0) ForfeitStartedCashBet(record, "abandon_season");', "if (false) { }"),
         ("bet", 'if (record.combatStarted != 0) ForfeitStartedCashBet(record, "restore_other_run");', "if (false) { }"),
-        ("group", "            RestoreCarriedGroupBetSide(); // 沿用押注", "            // 沿用押注"),
+        ("group", "            ModeHCashBetRecord carried = RestoreCarriedGroupBetSide(); // 沿用押注", "            // 沿用押注"),
         ("group", "            if (IsGroupBetSideLocked(CarriedGroupBet())) return;", ""),
         ("group", "            if (CarriedGroupBet() != null) return;", ""),
         ("group", "if (left > 0 && carried == null)", "if (left > 0)"),
-        ("group", "            if (!IsGroupBetSideLocked(carried))\n", "            if (true)\n"),
-        ("group", "carried != null ? FormatPayoutMultiplier(carried) : FormatPayoutMultiplier(ResolveGroupOdds(_groupBetOnRed))",
-         "FormatPayoutMultiplier(ResolveGroupOdds(_groupBetOnRed))"),
-        ("bet", "odds, amount, out failure,\n                    LockedGroupBetSide()))",
-         "odds, amount, out failure))"),
+        ("group", "bool sideOpen = !IsGroupBetSideLocked(carried);", "bool sideOpen = true;"),
+        ("bet", "OnClick = open ? (Action)delegate { SelectGroupBetSide(red); } : null,",
+         "OnClick = (Action)delegate { SelectGroupBetSide(red); },"),
+        ("group", "carried != null ? FormatPayoutMultiplier(carried) : ModeHGroupOdds.FormatPayout(ResolveGroupWinPermille(_groupBetOnRed))",
+         "ModeHGroupOdds.FormatPayout(ResolveGroupWinPermille(_groupBetOnRed))"),
+        ("bet", "odds, amount, out failure,\n                    LockedGroupBetSide(), LockedGroupWinPermille()))",
+         "odds, amount, out failure,\n                    LockedGroupBetSide()))"),
+        ("bet", "odds, value, entries, out failure,\n                    LockedGroupBetSide(), LockedGroupWinPermille()))",
+         "odds, value, entries, out failure,\n                    LockedGroupBetSide()))"),
         ("service", "                candidate.betSide = NormalizeBetSide(betSide);\n                candidate.status = StatusReserved;\n                candidate.payout = 0;\n                candidate.settlementResult = 0;\n                candidate.kind = KindCash;",
          "                candidate.status = StatusReserved;\n                candidate.payout = 0;\n                candidate.settlementResult = 0;\n                candidate.kind = KindCash;"),
         ("service", 'if (root.TryGetInt("betSide", out value)) record.betSide = NormalizeBetSide(value);', ""),

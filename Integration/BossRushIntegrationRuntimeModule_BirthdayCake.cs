@@ -398,12 +398,13 @@ namespace BossRush
         /// <summary>
         /// 检查并发放今年的生日礼包：生日蛋糕 + 当年小猪鲨的新研究 + 当年的年礼手稿（没登记的年份只有蛋糕）。
         /// 先把整份礼包实例化齐，缺一件就整份不发、不写键；送到之后才写当年的键。
+        /// 逐件送：每件交给官方之前先记「已送到第几件」（GiftProgressKey），官方入包后的通知报错也不会让下次重发；
+        /// 这一件确实没落地（没进背包、没叠上、没交给仓库 / 快递）才退回进度，下次从它接着送。
         /// 旧版的 BossRush_BirthdayCakeGiven_2024 只送过一次蛋糕，不再读写：老玩家今年照样收到礼包。
         /// </summary>
         private void CheckAndGiveDecemberBirthdayCake()
         {
             List<Item> parcel = null;
-            int delivered = 0;
             try
             {
                 if (!BirthdayCalendar.GiftSeasonNow)
@@ -440,24 +441,34 @@ namespace BossRush
                     return;
                 }
 
+                EquipmentHelper.AddTagToItem(parcel[0], "Special");
+                string progressKey = BirthdayCalendar.GiftProgressKey(year);
+                int alreadySent = Saves.SavesSystem.KeyExisits(progressKey) ? Mathf.Clamp(Saves.SavesSystem.Load<int>(progressKey), 0, parcel.Count) : 0;
                 bool sentToStorage = false;
-                for (; delivered < parcel.Count; delivered++)
+                for (int i = alreadySent; i < parcel.Count; i++)
                 {
-                    Item item = parcel[delivered];
-                    if (inventory.AddAndMerge(item, 0))
+                    // 官方合堆先加目标再扣来源。背包和仓库各自核对实际合堆数，快递按实例核对回执。
+                    Saves.SavesSystem.Save<int>(progressKey, i + 1);
+                    if (!SkyIslandInventoryTransaction.TryDeliver(parcel[i], inventory, remaining =>
                     {
-                        continue;
-                    }
-                    // 背包满（UD-48）：走官方 SendToPlayer，放不下的进仓库；不在基地或仓库也满时进快递缓冲
-                    // （官方 PlayerStorage.Push 自带「已送到快递」通知）。
-                    ItemUtilities.SendToPlayer(item, false, true);
-                    if (item != null && item.InInventory != null)
+                        if (inventory.AddItem(remaining)) return true;
+                        Inventory storage = PlayerStorage.Inventory;
+                        bool buffered = false;
+                        bool placed = SkyIslandInventoryTransaction.TryDeliver(remaining, storage, rest =>
+                        {
+                            if (storage != null && storage.AddItem(rest)) return true;
+                            buffered = OfficialQuestItems.TryPlace(rest, true);
+                            return buffered;
+                        });
+                        if (placed && !buffered) sentToStorage = true;
+                        return placed;
+                    }))
                     {
-                        sentToStorage = true;
+                        Saves.SavesSystem.Save<int>(progressKey, i);
+                        return;
                     }
                 }
 
-                // 送到了才走到这里（SendToPlayer 抛异常会落进外层 catch，不写当年的键）
                 Saves.SavesSystem.Save<bool>(giftKey, true);
                 ModBehaviour.DevLog("[BirthdayCake] " + year + " 年生日礼包已发放，共 " + parcel.Count + " 件");
                 ShowBirthdayBanner();
@@ -477,80 +488,26 @@ namespace BossRush
             }
             finally
             {
-                // 没送出去的那几件就地销毁，下次回基地整份重发。
-                if (parcel != null)
-                {
-                    for (int i = delivered; i < parcel.Count; i++)
-                    {
-                        Item leftover = parcel[i];
-                        if (leftover != null && leftover.InInventory == null && leftover.gameObject != null)
-                        {
-                            UnityEngine.Object.Destroy(leftover.gameObject);
-                        }
-                    }
-                }
+                // 已送过的占位物品和本次未交付的余件均未归属玩家。
+                OfficialQuestItems.Discard(parcel);
             }
         }
 
         /// <summary>把今年的礼包整份实例化出来；缺任何一件都销毁已建的并返回 null。</summary>
         private List<Item> BuildBirthdayParcel(int year)
         {
+            int researchTypeId, researchCount, keepsakeTypeId;
+            BirthdayCalendar.TryGetYearGift(year, out researchTypeId, out researchCount, out keepsakeTypeId);
+            // 未登记年份的附赠项 TypeID 为 0。共用奖励创建入口跳过空项，缺 prefab 时撤回整份。
+            var gifts = new[]
+            {
+                new OfficialQuestItemStack(birthdayCakeTypeId, 1),
+                new OfficialQuestItemStack(researchTypeId, researchCount),
+                new OfficialQuestItemStack(keepsakeTypeId, 1),
+            };
             var parcel = new List<Item>();
-            bool complete = false;
-            try
-            {
-                Item cake = ItemAssetsCollection.InstantiateSync(birthdayCakeTypeId);
-                if (cake == null) return null;
-                EquipmentHelper.AddTagToItem(cake, "Special");
-                parcel.Add(cake);
-
-                int researchTypeId, researchCount, keepsakeTypeId;
-                if (BirthdayCalendar.TryGetYearGift(year, out researchTypeId, out researchCount, out keepsakeTypeId))
-                {
-                    if (researchTypeId > 0 && researchCount > 0)
-                    {
-                        Item research = ItemAssetsCollection.InstantiateSync(researchTypeId);
-                        if (research == null || research.TypeID != researchTypeId) return null;
-                        parcel.Add(research);
-                        if (research.Stackable)
-                        {
-                            research.StackCount = researchCount;
-                        }
-                        else
-                        {
-                            for (int i = 1; i < researchCount; i++)
-                            {
-                                Item extra = ItemAssetsCollection.InstantiateSync(researchTypeId);
-                                if (extra == null || extra.TypeID != researchTypeId) return null;
-                                parcel.Add(extra);
-                            }
-                        }
-                    }
-                    if (keepsakeTypeId > 0)
-                    {
-                        Item keepsake = CollectibleItems.InstantiateChecked(keepsakeTypeId);
-                        if (keepsake == null) return null;
-                        parcel.Add(keepsake);
-                    }
-                }
-                complete = true;
-                return parcel;
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[BirthdayCake] 礼包实例化失败: " + e.Message);
-                return null;
-            }
-            finally
-            {
-                if (!complete)
-                {
-                    for (int i = 0; i < parcel.Count; i++)
-                    {
-                        if (parcel[i] != null && parcel[i].gameObject != null) UnityEngine.Object.Destroy(parcel[i].gameObject);
-                    }
-                }
-            }
+            string reason;
+            return OfficialQuestItems.TryCreate(gifts, parcel, out reason) ? parcel : null;
         }
 
         /// <summary>

@@ -6,6 +6,7 @@ using Duckov.Utilities;
 using Duckov.UI;
 using HarmonyLib;
 using ItemStatsSystem;
+using ItemStatsSystem.Stats;
 using TMPro;
 using UnityEngine;
 
@@ -52,13 +53,41 @@ namespace BossRush
             public int spawnCount;
         }
 
-        private struct DragonKingBossGunStatBaseline
+        private sealed class AmmoProfileState
         {
-            public float Damage;
-            public float ShootSpeed;
-            public float Capacity;
-            public float ReloadTime;
-            public float BulletDistance;
+            // 原版配件的加法从 0 开始。弹种先作用于枪械基础值，配件仍按原有次序结算。
+            private const int AmmoModifierOrder = -1;
+            private readonly Dictionary<string, Modifier> modifiers = new Dictionary<string, Modifier>();
+
+            public DragonKingBossGunProfileId ProfileId;
+
+            public void SetModifier(Stat stat, float delta)
+            {
+                Modifier modifier;
+                if (!modifiers.TryGetValue(stat.Key, out modifier))
+                {
+                    modifier = new Modifier(ModifierType.Add, delta, true, AmmoModifierOrder, this);
+                    modifiers.Add(stat.Key, modifier);
+                }
+
+                if (stat.Modifiers.Contains(modifier))
+                {
+                    modifier.Value = delta;
+                    return;
+                }
+
+                modifier.RemoveFromTarget();
+                modifier.Value = delta;
+                stat.AddModifier(modifier);
+            }
+
+            public void RemoveModifiers()
+            {
+                foreach (Modifier modifier in modifiers.Values)
+                {
+                    modifier.RemoveFromTarget();
+                }
+            }
         }
 
         private static readonly Dictionary<long, ProcessedHitState> processedHitPairs = new Dictionary<long, ProcessedHitState>();
@@ -82,9 +111,7 @@ namespace BossRush
         private static Projectile cachedNativeRocketProjectile;
         private static bool nativeRocketProjectileLookupAttempted;
 
-        // 弹种属性覆盖：按枪实例记录已应用 profile 和重铸后的属性基准。
-        private static readonly Dictionary<int, DragonKingBossGunProfileId> appliedProfileByItemInstance = new Dictionary<int, DragonKingBossGunProfileId>();
-        private static readonly Dictionary<int, DragonKingBossGunStatBaseline> statBaselineByItemInstance = new Dictionary<int, DragonKingBossGunStatBaseline>();
+        private static readonly Dictionary<Item, AmmoProfileState> ammoProfileByItem = new Dictionary<Item, AmmoProfileState>();
 
         private static readonly Vector3[] fanDirectionBuffer = new Vector3[16];
         private static readonly Vector3[] splitDirectionBuffer = new Vector3[16];
@@ -132,7 +159,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 场景切换时清理弹幕/命中临时缓存，但保留 Health.OnHurt 订阅和枪实例弹种基准。
+        /// 场景切换时清理弹幕/命中临时缓存，但保留 Health.OnHurt 订阅和仍存活的枪械修饰器。
         /// </summary>
         public static void ClearSceneCaches()
         {
@@ -153,8 +180,12 @@ namespace BossRush
 
         private static void ClearAmmoProfileStateCaches()
         {
-            appliedProfileByItemInstance.Clear();
-            statBaselineByItemInstance.Clear();
+            foreach (KeyValuePair<Item, AmmoProfileState> entry in ammoProfileByItem)
+            {
+                entry.Key.onDestroy -= OnAmmoProfileItemDestroyed;
+                entry.Value.RemoveModifiers();
+            }
+            ammoProfileByItem.Clear();
         }
 
         private static bool IsProjectileWarmupOwnerValid(CharacterMainControl owner)
@@ -587,93 +618,78 @@ namespace BossRush
             return IsDragonKingBossGun(weaponItem) && DragonKingBossGunProfiles.TryResolve(bulletItem, out _);
         }
 
-        /// <summary>
-        /// 根据弹种 profile 覆写龙枪运行时属性（射速、伤害、弹匣、换弹时间、射程、后坐力）。
-        /// 仅修改运行时 StatCollection.BaseValue，不修改 Prefab/SO。
-        /// </summary>
-        internal static void ApplyAmmoAttributeOverride(Item gunItem, DragonKingBossGunShotProfile profile)
+        internal static bool TryApplyAmmoProfile(Item gunItem, DragonKingBossGunShotProfile profile, string reason, bool refresh = false)
         {
-            ApplyAmmoProfileInternal(gunItem, profile, "Legacy");
-        }
+            if (!IsDragonKingBossGun(gunItem) || profile == null || gunItem.Stats == null)
+            {
+                return false;
+            }
 
-        private static bool ApplyAmmoProfileInternal(Item gunItem, DragonKingBossGunShotProfile profile, string reason)
-        {
-            if (gunItem == null || profile == null || !IsDragonKingBossGun(gunItem))
+            AmmoProfileState state;
+            if (!ammoProfileByItem.TryGetValue(gunItem, out state))
+            {
+                state = new AmmoProfileState();
+                ammoProfileByItem.Add(gunItem, state);
+                gunItem.onDestroy += OnAmmoProfileItemDestroyed;
+            }
+            else if (!refresh && state.ProfileId == profile.Id)
             {
                 return false;
             }
 
             StatCollection stats = gunItem.Stats;
-            if (stats == null)
-            {
-                return false;
-            }
+            SetAmmoStatModifier(state, stats, "Damage", DefaultProfileDamage, Mathf.Max(0.01f, profile.GunDamageMult), 0.01f);
+            SetAmmoStatModifier(state, stats, "ShootSpeed", DefaultProfileShootSpeed, Mathf.Max(0.01f, profile.FireRateMult), 0.01f);
+            SetAmmoStatModifier(state, stats, "Capacity", DefaultProfileCapacity,
+                profile.OverrideCapacity > 0 ? profile.OverrideCapacity / DefaultProfileCapacity : 1f, 1f, round: true);
+            SetAmmoStatModifier(state, stats, "ReloadTime", DefaultProfileReloadTime,
+                profile.OverrideReloadTime > 0f ? profile.OverrideReloadTime / DefaultProfileReloadTime : 1f, 0.05f);
+            SetAmmoStatModifier(state, stats, "BulletDistance", DefaultProfileBulletDistance,
+                profile.OverrideBulletDistance > 0f ? profile.OverrideBulletDistance / DefaultProfileBulletDistance : 1f, 0.5f);
+            SetAmmoStatModifier(state, stats, "RecoilScaleV", 0f, 0f, 0f);
+            SetAmmoStatModifier(state, stats, "RecoilScaleH", 0f, 0f, 0f);
 
-            int itemKey = gunItem.GetInstanceID();
-            DragonKingBossGunStatBaseline baseline = CaptureAmmoStatBaseline(stats, itemKey);
-            float shootSpeed = Mathf.Max(0.01f, baseline.ShootSpeed * Mathf.Max(0.01f, profile.FireRateMult));
-            float damage = Mathf.Max(0.01f, baseline.Damage * Mathf.Max(0.01f, profile.GunDamageMult));
-            float capacityRatio = profile.OverrideCapacity > 0 ? profile.OverrideCapacity / DefaultProfileCapacity : 1f;
-            int capacity = Mathf.Max(1, Mathf.RoundToInt(baseline.Capacity * capacityRatio));
-            float reloadRatio = profile.OverrideReloadTime > 0f ? profile.OverrideReloadTime / DefaultProfileReloadTime : 1f;
-            float reloadTime = Mathf.Max(0.05f, baseline.ReloadTime * reloadRatio);
-            float distanceRatio = profile.OverrideBulletDistance > 0f ? profile.OverrideBulletDistance / DefaultProfileBulletDistance : 1f;
-            float bulletDistance = Mathf.Max(0.5f, baseline.BulletDistance * distanceRatio);
-
-            // 射速覆盖
-            SetStatValue(stats, "ShootSpeed", shootSpeed);
-
-            // 伤害覆盖
-            SetStatValue(stats, "Damage", damage);
-
-            // 弹匣容量覆盖
-            SetStatValue(stats, "Capacity", capacity);
-
-            // 换弹时间覆盖
-            SetStatValue(stats, "ReloadTime", reloadTime);
-
-            // 射程覆盖
-            SetStatValue(stats, "BulletDistance", bulletDistance);
-
-            // 统一去震屏
-            SetStatValue(stats, "RecoilScaleV", 0f);
-            SetStatValue(stats, "RecoilScaleH", 0f);
-
-            statBaselineByItemInstance[itemKey] = baseline;
-            appliedProfileByItemInstance[itemKey] = profile.Id;
-            ModBehaviour.DevLog("[DragonKingBossGun] 应用弹种属性覆盖: " + profile.Id +
-                " Reason=" + (reason ?? string.Empty) +
-                " ShootSpeed=" + shootSpeed.ToString("F2") +
-                " Damage=" + damage.ToString("F2") +
-                " Capacity=" + capacity);
+            state.ProfileId = profile.Id;
+            ModBehaviour.DevLog("[DragonKingBossGun] 应用弹种属性: " + profile.Id + " Reason=" + reason);
             return true;
         }
 
-        internal static bool TryApplyAmmoProfile(Item gunItem, DragonKingBossGunShotProfile profile, string reason)
+        private static void SetAmmoStatModifier(AmmoProfileState state, StatCollection stats, string key,
+            float fallback, float multiplier, float minimum, bool round = false)
         {
-            if (gunItem == null || profile == null || !IsDragonKingBossGun(gunItem))
+            Stat stat = stats.GetStat(key);
+            if (stat == null || float.IsNaN(stat.BaseValue) || float.IsInfinity(stat.BaseValue))
             {
-                return false;
+                return;
             }
 
-            int itemKey = gunItem.GetInstanceID();
-            DragonKingBossGunProfileId appliedProfileId;
-            if (!ShouldForceAmmoProfileApply(reason) &&
-                appliedProfileByItemInstance.TryGetValue(itemKey, out appliedProfileId) &&
-                appliedProfileId == profile.Id &&
-                statBaselineByItemInstance.ContainsKey(itemKey))
+            // BaseValue 是重铸、配件比较和存档同步使用的基础属性。
+            float baseValue = stat.BaseValue;
+            float effective = Mathf.Max(minimum, (baseValue > 0f ? baseValue : fallback) * multiplier);
+            if (round)
             {
-                return false;
+                effective = Mathf.RoundToInt(effective);
             }
-
-            return ApplyAmmoProfileInternal(gunItem, profile, reason);
+            state.SetModifier(stat, effective - baseValue);
         }
 
-        private static bool ShouldForceAmmoProfileApply(string reason)
+        private static void OnAmmoProfileItemDestroyed(Item item)
         {
-            return string.Equals(reason, "Legacy", StringComparison.Ordinal) ||
-                   string.Equals(reason, "RuntimeRestore", StringComparison.Ordinal) ||
-                   string.Equals(reason, "SceneReapply", StringComparison.Ordinal);
+            ClearAmmoProfile(item);
+        }
+
+        private static bool ClearAmmoProfile(Item item)
+        {
+            AmmoProfileState state;
+            if (!ammoProfileByItem.TryGetValue(item, out state))
+            {
+                return false;
+            }
+
+            ammoProfileByItem.Remove(item);
+            item.onDestroy -= OnAmmoProfileItemDestroyed;
+            state.RemoveModifiers();
+            return true;
         }
 
         internal static bool TryApplyAmmoProfileFromTargetType(ItemSetting_Gun gunSetting, int targetTypeId, string reason)
@@ -684,12 +700,13 @@ namespace BossRush
             }
 
             DragonKingBossGunShotProfile profile;
-            if (!TryResolveTargetBulletProfile(gunSetting, targetTypeId, out profile))
+            if (TryResolveTargetBulletProfile(gunSetting, targetTypeId, out profile) ||
+                DragonKingBossGunProfiles.TryResolve(gunSetting.GetCurrentLoadedBullet(), out profile))
             {
-                return false;
+                return TryApplyAmmoProfile(gunSetting.Item, profile, reason);
             }
 
-            return TryApplyAmmoProfile(gunSetting.Item, profile, reason);
+            return ClearAmmoProfile(gunSetting.Item);
         }
 
         private static bool TryResolveTargetBulletProfile(ItemSetting_Gun gunSetting, int targetTypeId, out DragonKingBossGunShotProfile profile)
@@ -803,7 +820,7 @@ namespace BossRush
             return DragonKingBossGunProfiles.TryResolve(bulletItem, out ignoredProfile);
         }
 
-        internal static bool TryApplyAmmoProfileFromLoadedBullet(ItemSetting_Gun gunSetting, string reason)
+        internal static bool TryApplyAmmoProfileFromLoadedBullet(ItemSetting_Gun gunSetting, string reason, bool refresh = false)
         {
             if (gunSetting == null || !IsDragonKingBossGun(gunSetting.Item))
             {
@@ -811,103 +828,19 @@ namespace BossRush
             }
 
             DragonKingBossGunShotProfile profile;
-            Item bulletItem = gunSetting.GetCurrentLoadedBullet();
-            if (bulletItem != null && DragonKingBossGunProfiles.TryResolve(bulletItem, out profile))
-            {
-                return TryApplyAmmoProfile(gunSetting.Item, profile, reason);
-            }
-
-            if (gunSetting.TargetBulletID > 0 &&
+            if (DragonKingBossGunProfiles.TryResolve(gunSetting.GetCurrentLoadedBullet(), out profile) ||
                 TryResolveTargetBulletProfile(gunSetting, gunSetting.TargetBulletID, out profile))
             {
-                return TryApplyAmmoProfile(gunSetting.Item, profile, reason);
+                return TryApplyAmmoProfile(gunSetting.Item, profile, reason, refresh);
             }
 
-            return false;
+            return ClearAmmoProfile(gunSetting.Item);
         }
 
         public static void RefreshAmmoProfileAfterRuntimeRestore(Item gunItem)
         {
-            InvalidateAmmoProfileState(gunItem);
             ItemSetting_Gun gunSetting = gunItem != null ? gunItem.GetComponent<ItemSetting_Gun>() : null;
-            TryApplyAmmoProfileFromLoadedBullet(gunSetting, "RuntimeRestore");
-        }
-
-        private static void InvalidateAmmoProfileState(Item gunItem)
-        {
-            if (gunItem == null)
-            {
-                return;
-            }
-
-            int itemKey = gunItem.GetInstanceID();
-            appliedProfileByItemInstance.Remove(itemKey);
-            statBaselineByItemInstance.Remove(itemKey);
-        }
-
-        private static DragonKingBossGunStatBaseline CaptureAmmoStatBaseline(StatCollection stats, int itemKey)
-        {
-            DragonKingBossGunStatBaseline cachedBaseline;
-            if (statBaselineByItemInstance.TryGetValue(itemKey, out cachedBaseline))
-            {
-                return cachedBaseline;
-            }
-
-            DragonKingBossGunProfileId previousProfileId;
-            if (appliedProfileByItemInstance.TryGetValue(itemKey, out previousProfileId))
-            {
-                DragonKingBossGunShotProfile previousProfile = DragonKingBossGunProfiles.GetProfile(previousProfileId);
-                return new DragonKingBossGunStatBaseline
-                {
-                    Damage = ReverseStatValue(stats, "Damage", DefaultProfileDamage, previousProfile.GunDamageMult),
-                    ShootSpeed = ReverseStatValue(stats, "ShootSpeed", DefaultProfileShootSpeed, previousProfile.FireRateMult),
-                    Capacity = ReverseStatValue(stats, "Capacity", DefaultProfileCapacity, previousProfile.OverrideCapacity > 0 ? previousProfile.OverrideCapacity / DefaultProfileCapacity : 1f),
-                    ReloadTime = ReverseStatValue(stats, "ReloadTime", DefaultProfileReloadTime, previousProfile.OverrideReloadTime > 0f ? previousProfile.OverrideReloadTime / DefaultProfileReloadTime : 1f),
-                    BulletDistance = ReverseStatValue(stats, "BulletDistance", DefaultProfileBulletDistance, previousProfile.OverrideBulletDistance > 0f ? previousProfile.OverrideBulletDistance / DefaultProfileBulletDistance : 1f)
-                };
-            }
-
-            return new DragonKingBossGunStatBaseline
-            {
-                Damage = ReadPositiveStatValue(stats, "Damage", DefaultProfileDamage),
-                ShootSpeed = ReadPositiveStatValue(stats, "ShootSpeed", DefaultProfileShootSpeed),
-                Capacity = ReadPositiveStatValue(stats, "Capacity", DefaultProfileCapacity),
-                ReloadTime = ReadPositiveStatValue(stats, "ReloadTime", DefaultProfileReloadTime),
-                BulletDistance = ReadPositiveStatValue(stats, "BulletDistance", DefaultProfileBulletDistance)
-            };
-        }
-
-        private static float ReverseStatValue(StatCollection stats, string key, float defaultBaseValue, float profileRatio)
-        {
-            if (profileRatio <= 0.0001f)
-            {
-                return defaultBaseValue;
-            }
-
-            float currentValue = ReadPositiveStatValue(stats, key, defaultBaseValue * profileRatio);
-            float baselineValue = currentValue / profileRatio;
-            if (float.IsNaN(baselineValue) || float.IsInfinity(baselineValue) || baselineValue <= 0f)
-            {
-                return defaultBaseValue;
-            }
-
-            return baselineValue;
-        }
-
-        private static float ReadPositiveStatValue(StatCollection stats, string key, float fallback)
-        {
-            if (stats == null)
-            {
-                return fallback;
-            }
-
-            Stat stat = stats.GetStat(key);
-            if (stat == null || float.IsNaN(stat.BaseValue) || float.IsInfinity(stat.BaseValue) || stat.BaseValue <= 0f)
-            {
-                return fallback;
-            }
-
-            return stat.BaseValue;
+            TryApplyAmmoProfileFromLoadedBullet(gunSetting, "RuntimeRestore", refresh: true);
         }
 
         /// <summary>
@@ -932,16 +865,7 @@ namespace BossRush
                 return;
             }
 
-            TryApplyAmmoProfileFromLoadedBullet(gunAgent.GunItemSetting, "SceneReapply");
-        }
-
-        private static void SetStatValue(StatCollection stats, string key, float value)
-        {
-            Stat stat = stats.GetStat(key);
-            if (stat != null)
-            {
-                stat.BaseValue = value;
-            }
+            TryApplyAmmoProfileFromLoadedBullet(gunAgent.GunItemSetting, "SceneReapply", refresh: true);
         }
 
         internal static CharacterMainControl GetTraceTarget(ItemAgent_Gun gun)

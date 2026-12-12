@@ -367,6 +367,12 @@ namespace BossRush
         private string cloudName;
         private Color cloudColor;
         private float telegraphSeconds;
+        private bool shelteredBySafeZone;
+
+        internal void SetShelteredBySafeZone(bool sheltered)
+        {
+            shelteredBySafeZone = sheltered;
+        }
 
         public void Initialize(
             int newRunId,
@@ -424,7 +430,8 @@ namespace BossRush
                 tickInterval,
                 cloudName,
                 cloudColor,
-                followSourceAfterSpawn);
+                followSourceAfterSpawn,
+                shelteredBySafeZone);
             ZombieModeZoneVisuals.FadeOutAndDestroy(gameObject, this);
         }
 

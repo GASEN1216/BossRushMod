@@ -206,6 +206,15 @@ public partial class Health : MonoBehaviour
 }
 namespace BossRush
 {
+    // 尸团演出只记次数：精英自适应词缀切换时叫一声 + 脚下墨晕（不再往头顶冒字）。
+    internal static class ZombieModeHordeFx
+    {
+        internal static int Barks, Cues;
+        internal static void Bark(CharacterMainControl character) { Barks++; }
+        internal static void Cue(UnityEngine.Vector3 at, float radius) { Cues++; }
+        internal static void Shout(CharacterMainControl character) { if (character == null) return; Bark(character); Cue(UnityEngine.Vector3.zero, 1.2f); }
+    }
+
     // 残日盾片的装备与致死前效果由专用夹具覆盖；这里只记录全链桥接，不改变既有丧尸伤害。
     internal static class ResidualSunShieldRuntime
     {

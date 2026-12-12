@@ -674,8 +674,8 @@ namespace BossRush
                     locked || ability == null ? "—" : CodexBestiaryText.Pick(zh, ability.NameCN, ability.NameEN));
                 CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 3f, "Counter", L10n.T("破法", "Counter"),
                     locked ? "—" : (CodexBestiaryText.Counter(family.Ability, zh) ?? "—"));
-                CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 4f, "Prey", L10n.T("猎物", "Preys on"),
-                    locked ? "—" : BestiaryPreyLine(family, zh));
+                CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 4f, "Prey", L10n.T("食物链", "Food web"),
+                    locked ? "—" : BestiaryFoodChainLine(family, zh));
                 CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 5f, "Drops", L10n.T("掉落", "Drops"),
                     locked ? "—" : BestiaryDropLine(ledger, family.Id, zh));
                 CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 6f, "Kills", L10n.T("击杀", "Kills"),
@@ -731,17 +731,21 @@ namespace BossRush
             valueText.raycastTarget = false;
         }
 
-        private static string BestiaryPreyLine(BestiaryFamily family, bool zh)
+        /// <summary>食物链：它吃谁（名册里的 Prey），谁吃它（反查名册里 Prey 含它的家族）。只在打开详情时算一次。</summary>
+        private static string BestiaryFoodChainLine(BestiaryFamily family, bool zh)
         {
             BestiaryCatalogData catalog = BestiaryData.Catalog;
-            if (catalog == null || family.Prey.Count == 0) return "—";
-            var names = new List<string>();
+            if (catalog == null) return "—";
+            var eats = new List<string>();
             foreach (string id in family.Prey)
             {
                 BestiaryFamily prey = catalog.Family(id);
-                if (prey != null) names.Add(BestiaryFamilyName(prey, zh));
+                if (prey != null) eats.Add(BestiaryFamilyName(prey, zh));
             }
-            return names.Count == 0 ? "—" : string.Join(CodexBestiaryText.Pick(zh, "、", ", "), names.ToArray());
+            var fears = new List<string>();
+            foreach (BestiaryFamily hunter in catalog.Families)
+                if (hunter != null && hunter != family && hunter.Prey.Contains(family.Id)) fears.Add(BestiaryFamilyName(hunter, zh));
+            return CodexBestiaryText.FoodChain(eats, fears, zh);
         }
 
         /// <summary>已见过的掉落：物品名用官方元数据（玩家当前语言），读不到的跳过。</summary>

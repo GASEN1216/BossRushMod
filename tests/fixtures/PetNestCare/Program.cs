@@ -27,6 +27,7 @@ class Program
         CharacterMainControl.Main=Character();PetNestCompanionRuntime.CompanionCharacter=null;PetNestCompanionRuntime.ThrowRefresh=false;PetNestBaseIdleSpawner.ActiveCount=0;
         PetNestService.Pet=new PetNestPetRecord();PetNestService.Pending=false;PetNestPersistenceAccess.Active=PetNestPersistenceAccess.RejectCommit=false;
         SavesSystem.Cache.Clear();SavesSystem.Disk.Clear();SavesSystem.CurrentSlot=1;SavesSystem.IsSaving=false;SavesSystem.FailAt=SavesSystem.Attempts=0;
+        Item.Pickups.Clear();Item.RefuseDrop=Item.ThrowAfterDrop=false;BirthdayCalendar.CakeDue=false;BirthdayCalendar.Marked=0;
         PetNestSaveCoordinator.Reset();BossRushSaveFileThrottle.ResetStaticCaches();Time.frameCount++;LevelManager.Instance.IsBaseLevel=false;L10n.IsChinese=true;
         LevelConfig.SavePet=false;PetProxy.PetInventory=null;
         Duckov.UI.DialogueBubbles.DialogueBubblesManager.Lines.Clear();
@@ -64,6 +65,11 @@ class Program
             CharacterMainControl.Main=owner;var item=owner.CharacterItem;owner.CharacterItem=null;
             Check(!PetNestSaveCoordinator.RequireBackpackAssetSnapshot(out error)&&error=="asset_save_not_ready:main_character_item","missing character item is identified");
             owner.CharacterItem=item;Check(PetNestSaveCoordinator.RequireBackpackAssetSnapshot(out error),"same owner recovers after all shared gates clear");
+        });
+        Case("raw meat is fed before cheaper food",()=>{
+            var cheap=Food(42,1);cheap.Value=1;Add(cheap);var meat=Food(BestiaryItemIds.RawMeat,1);meat.Value=60;Add(meat);
+            Feed(Character());
+            Check(!Bag.Content.Any(x=>x!=null&&x.TypeID==BestiaryItemIds.RawMeat)&&ReferenceEquals(Bag.GetItemAt(0),cheap)&&cheap.StackCount==1,"the cub eats the raw meat first and leaves the cheaper food");
         });
         Case("successful feed persists food and growth together",()=>{
             Add(Food(42,2));CharacterMainControl.Main.CharacterItem.Save("MainCharacterItemData");PetNestSaveCoordinator.Captures=0;
@@ -144,7 +150,12 @@ class Program
             PetNestService.Pet.memories=null;foreach(var map in new[]{"a","b","c","d"})PetNestBond.Grow("pet",0,PetNestBond.MemoryPlace,map);
             kept=PetNestService.Pet.memories.Split(';');
             Check(kept.Length==3&&kept[0].StartsWith("place|a|")&&kept[1].StartsWith("place|b|")&&kept[2].StartsWith("place|d|"),"places keep the first two and roll the third");
-            Check(PetNestBond.Knows("pet",PetNestBond.MemoryPlace,"a")&&!PetNestBond.Knows("pet",PetNestBond.MemoryPlace,"c"),"it can tell which places it remembers");
+            Check(PetNestBond.Knows("pet",PetNestBond.MemoryPlace,"a")&&!PetNestBond.Knows("pet",PetNestBond.MemoryPlace,"e"),"it can tell which places it remembers");
+            // 复审 2026-12-10-016：被挤掉的 c 再去，不会又记成「第一次带它去了」
+            Check(PetNestService.Pet.formerPlaces=="c"&&PetNestBond.Knows("pet",PetNestBond.MemoryPlace,"c")&&!PetNestMemories.Note(PetNestService.Pet,PetNestMemories.Place,"c"),"a crowded-out place is still known and not recorded as a first visit again");
+            PetNestBond.Grow("pet",0,PetNestBond.MemoryPlace,"e");kept=PetNestService.Pet.memories.Split(';');
+            Check(kept.Length==3&&kept[2].StartsWith("place|e|")&&PetNestService.Pet.formerPlaces=="c,d","a new place still rolls the third slot");
+            PetNestService.Pet.formerPlaces=null;
             PetNestService.Pet.memories=null;PetNestBond.Grow("pet",0,PetNestBond.MemoryPlace,"map");
             Check(PetNestBond.Recall(PetNestService.Pet,0).Contains("MAP"),"a remembered place is named");
             var pet=PetNestService.Pet;pet.memories=null;
@@ -161,14 +172,29 @@ class Program
             for(int i=0;i<10;i++)PetNestMemories.CountSoloTrip(pet);
             Check(pet.careerCount==20&&pet.expeditionCount==10&&pet.soloTrips==10&&PetNestBond.Points(pet)==40,"a solo trip is worth one point");
             Check(PetNestMemories.TogetherTrips(pet)==10&&PetNestBond.Recall(pet,0).Contains("一起出过 10")&&PetNestBond.Recall(pet,1).Contains("自己出过 10"),"recall tells the two apart");
+            // 复审 2026-12-10-015：旧档自己出的门只在 expeditionCount 里，两句回忆不各算一次；亲近分仍按旧规则
+            pet.careerCount=10;pet.expeditionCount=4;pet.soloTrips=0;pet.bond=0;
+            Check(PetNestBond.Points(pet)==30&&PetNestBond.Recall(pet,0).Contains("一起出过 6")&&PetNestBond.Recall(pet,1).Contains("自己出过 4"),"old solo trips are not told twice");
+            pet.expeditionCount=0;
             pet.soloTrips=1000;pet.careerCount=1000;pet.bond=0;Check(PetNestBond.Points(pet)==40,"solo trips stop counting at 40");
             pet.soloTrips=0;pet.careerCount=0;pet.bond=110;pet.memories=null;PetNestMemories.AddBond(pet,20);
             Check(PetNestBond.Stage(pet)==PetNestBond.StageInseparable&&PetNestMemories.Knows(pet,PetNestMemories.Bonded),"crossing into inseparable is remembered");
             PetNestMemories.AddBond(pet,20);Check(pet.memories.Split(';').Length==1,"only once");
             pet.bond=9990;PetNestMemories.AddBond(pet,50);Check(pet.bond==9999,"bond is capped");
         });
+        Case("a failed pickup never spends a gift day or a birthday cake",()=>{
+            PetNestService.Day=5;PetNestService.Pet.bond=60;Item.ThrowAfterDrop=true;
+            Check(!PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==0,"partial pickup is withdrawn");
+            Check(PetNestService.Pet.lastGiftDay==0&&PetNestService.Pet.memories==null&&!PetNestPersistenceAccess.Active,"failed eggshell leaves no memory or gift day");
+            Item.ThrowAfterDrop=false;
+            Check(PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Single()==1083,"the same first present is still available");
+            PetNestService.Day=6;BirthdayCalendar.CakeDue=true;Item.RefuseDrop=true;
+            Check(!PetNestBond.TryLeaveGift("pet",Vector3.up)&&BirthdayCalendar.CakeDue&&PetNestService.Pet.lastGiftDay==5,"a missing pickup cannot mark the year's cake");
+            Item.RefuseDrop=false;
+            Check(PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Last()==BossRushItemIds.BirthdayCake&&BirthdayCalendar.Marked==1,"the cake can land on retry");
+        });
         Case("one small present a day, eggshell first",()=>{
-            Item.Dropped.Clear();PetNestService.Day=5;Check(!PetNestBond.TryLeaveGift("pet",Vector3.up),"a shy cub brings nothing");
+            PetNestService.Day=5;Check(!PetNestBond.TryLeaveGift("pet",Vector3.up),"a shy cub brings nothing");
             PetNestService.Pet.bond=60;PetNestPersistenceAccess.RejectCommit=true;Check(!PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==0&&PetNestService.Pet.lastGiftDay==0,"no save, no present");PetNestPersistenceAccess.RejectCommit=false;
             Check(PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==1&&PetNestService.Pet.memories.StartsWith("gift|1083|"),"the first present is its eggshell");
             Check(!PetNestBond.TryLeaveGift("pet",Vector3.up)&&Item.Dropped.Count==1,"once per day");

@@ -172,6 +172,11 @@ PERSISTENT = (
     ("Bestiary/Fx/BestiaryFxInkBanner.cs", None, "private void LateUpdate()",
      "canvas.enabled = visible;", ("unity", r"class BestiaryFxInkBanner\s*:\s*MonoBehaviour"),
      "百兽志水墨横幅"),
+    # 2026-12-08 尸潮水墨横幅（ZombieHud 层，替代官方 NotificationText 大字通知；一条演 2.6–3.9 秒后自毁，排队一次只演一条；
+    # 演的这几秒同样让位官方界面与暂停，被挡住时计时停住）
+    ("ZombieMode/ZombieModeInkBanner.cs", None, "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class ZombieModeInkBanner\s*:\s*MonoBehaviour"),
+     "尸潮水墨横幅"),
 )
 
 # 引用了 HUD 层级常量、但不是屏幕常驻 HUD 的文件。每一条都要写明理由。

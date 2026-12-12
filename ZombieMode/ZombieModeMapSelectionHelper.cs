@@ -506,7 +506,7 @@ namespace BossRush
                     return;
                 }
 
-                // 与 vanilla 完全一致：overrideCurtainScene=null（fallback 到 SceneLoader.defaultCurtainScene），
+                // overrideCurtainScene=null：切图幕布路由（BossRushCurtainRuntimeModule）会按「正要进尸潮」换成末日丧尸的小景，路由不生效时回落官方默认幕布；
                 // clickToConinue=true（玩家在加载完成画面里点击继续，与 boat NPC 入图体验一致）。
                 ModBehaviour.DevLog("[ZombieMode] 调用 SceneLoader.LoadScene(\"" + sceneID + "\", null, clickToConinue:true)");
                 await SceneLoader.Instance.LoadScene(sceneID, null, true);

@@ -16,6 +16,42 @@ internal static partial class Program
         EcologyGates();
         EcologyDataFits();
         EcologySceneTiming();
+        EcologyShiftAndBolt();
+    }
+
+    /// <summary>换班、平时捕猎追近撒腿、拾荒叼材料的距离（2026-12-09）。</summary>
+    private static void EcologyShiftAndBolt()
+    {
+        Check(!BestiaryEcologyRules.OffShift(BestiaryWhen.Night, BestiaryWeather.Any, true, BestiaryWeather.Clear)
+            && BestiaryEcologyRules.OffShift(BestiaryWhen.Night, BestiaryWeather.Any, false, BestiaryWeather.Clear),
+            "夜行家族：夜里在班，天亮换班");
+        Check(BestiaryEcologyRules.OffShift(BestiaryWhen.Day, BestiaryWeather.Any, true, BestiaryWeather.Clear)
+            && !BestiaryEcologyRules.OffShift(BestiaryWhen.Any, BestiaryWeather.Any, true, BestiaryWeather.Storm),
+            "日行家族入夜换班；不挑时段、不挑天气的永远在班");
+        Check(!BestiaryEcologyRules.OffShift(BestiaryWhen.Any, BestiaryWeather.Wet, false, BestiaryWeather.Wet)
+            && BestiaryEcologyRules.OffShift(BestiaryWhen.Any, BestiaryWeather.Wet, false, BestiaryWeather.Clear)
+            && BestiaryEcologyRules.OffShift(BestiaryWhen.Any, BestiaryWeather.Storm, true, BestiaryWeather.Wet),
+            "雨雪天家族：天气对在班，天气变了换班");
+        Check(!BestiaryEcologyRules.OffShift(BestiaryWhen.Any, BestiaryWeather.Wet, false, BestiaryWeather.Any),
+            "读不到天气不算变天，不误撤");
+        // 换班与刷怪同一口径：能刷出来的此刻就在班（读不到天气 Any 时刷怪不出、换班不撤，单独测过）。
+        foreach (BestiaryWhen when in new[] { BestiaryWhen.Any, BestiaryWhen.Day, BestiaryWhen.Night })
+            for (int need = 0; need < 4; need++)
+                for (int now = 1; now < 4; now++)
+                    for (int n = 0; n < 2; n++)
+                    {
+                        var f = new BestiaryFamily { Slot = BestiarySlot.Weather, When = when, Weather = (BestiaryWeather)need };
+                        var ctx = new BestiaryPickContext { AtNight = n == 1, Weather = (BestiaryWeather)now, Room = 1 };
+                        Check(BestiaryRules.Eligible(f, ctx, false) == !BestiaryEcologyRules.OffShift(f.When, f.Weather, ctx.AtNight, ctx.Weather),
+                            "换班与 Eligible 同一口径（" + when + "，要 " + f.Weather + "，现在 " + ctx.Weather + "，夜 " + n + "）");
+                    }
+        Check(BestiaryEcologyRules.FleeSecondsFor(BestiaryFleeCause.Shift) == BestiaryEcologyRules.ShiftSeconds
+            && BestiaryEcologyRules.ShiftSeconds > BestiaryEcologyRules.FleeSeconds, "换班一段撤得比见人就跑更久");
+        Check(BestiaryEcologyRules.HuntBolts(8f * 8f) && !BestiaryEcologyRules.HuntBolts(8.01f * 8.01f)
+            && BestiaryEcologyRules.HuntBolt < BestiaryEcologyRules.HuntRadius,
+            "平时捕猎：猎手追到 8 米内猎物才撒腿，先看见追、再看见跑");
+        Check(BestiaryEcologyRules.ScoopReach >= 3.5f && BestiaryEcologyRules.ScoopReach <= 5f && BestiaryEcologyRules.ScoopRadius <= 3f,
+            "拾荒叼材料：官方寻路到尸体跟前约停在 2.9 米，翻找距离要盖住它；叼的仍只是尸体周围 3 米内的");
     }
 
     // ---------------- 常量（钉数值，不只钉名字） ----------------

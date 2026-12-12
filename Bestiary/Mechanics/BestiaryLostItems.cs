@@ -16,6 +16,10 @@
 // 主角倒下：Patches/Combat/CharacterOnDeadPatch 的前缀一行转到 OnCharacterDead（官方 CharacterMainControl.OnDead 订在
 //   Health.OnDeadEvent 上的时机早于 LevelManager 订主角倒下，所以在官方记遗体 DeadBodyManager.RecordDeath 之前送回）；不是主角 O(1) 返回。
 // 宿主防崩（§4.7）：每一步各自 try/catch；送回没核上记一条 Debug.LogWarning（存档相关的关键路径）。
+// 拾荒叼材料（2026-12-09）：BestiaryDrops.DropStack 落在地上的百兽志材料经 NoteDropped 记进一个 16 格的环（只存引用）；
+//   拾荒成员翻到尸体跟前经 BestiaryEcology 调 Scoop 叼走 3 米内最近的一叠（像官方捡起那样只销毁拾取体），记一条 FromGround 账、
+//   挂「叼着东西」图钉，最多同时 CarryCap 叠（给小偷留格）。这类账不走 LostStep：拾荒者倒下落在脚下、被收回或没了落回原处，
+//   落地就结账并重新记进环；撤离、切图、主角倒下、出击关闭时销毁（地上的材料本来就带不走），从不送给主角、不提示。
 // ============================================================================
 
 using System;
@@ -33,12 +37,19 @@ namespace BossRush
     {
         /// <summary>同一趟同时在外的失物最多几件（小偷一次只揣一件、偷完 20 秒冷却，四件够用）。</summary>
         internal const int Capacity = 4;
+        /// <summary>拾荒家族同时最多叼着几叠（给小偷留格）。</summary>
+        internal const int CarryCap = 2;
+        /// <summary>地上的百兽志材料记最近几叠（环形，只存引用；读时剔掉被捡走 / 销毁 / 没有拾取体的）。</summary>
+        internal const int GroundCapacity = 16;
 
         private sealed class Entry
         {
             internal Item Item;
             internal int TypeId, Count, Scene = -1, Pin;
             internal bool OwnPin, MissingAfterReturn;
+            /// <summary>拾荒叼走的地上材料（不是主角的东西）：不走 LostStep，Origin 是叼走前躺的位置。</summary>
+            internal bool FromGround;
+            internal Vector3 Origin;
             internal BestiaryLostState State;
             internal CharacterMainControl Thief;
             internal Vector3 LastPos;
@@ -48,7 +59,8 @@ namespace BossRush
                 Item = null;
                 TypeId = Count = Pin = 0;
                 Scene = -1;
-                OwnPin = MissingAfterReturn = false;
+                OwnPin = MissingAfterReturn = FromGround = false;
+                Origin = Vector3.zero;
                 State = BestiaryLostState.None;
                 Thief = null;
                 LastPos = Vector3.zero;
@@ -56,6 +68,8 @@ namespace BossRush
         }
 
         private readonly Entry[] entries = new Entry[Capacity];
+        private readonly Item[] ground = new Item[GroundCapacity];
+        private int groundNext;
         private readonly BestiaryMapPins pins;
         private int open, playerScene = -1;
         private bool listening, disposed, closing, leaving, warned, sending;
@@ -63,6 +77,8 @@ namespace BossRush
         private Action<SceneLoadingContext> loadingHandler;
         /// <summary>读数（F3 与全自动验收读回）：摸走、落地、捡回、送回、送回没核上的件数。</summary>
         private int stolen, dropped, recovered, returned, unverified;
+        /// <summary>读数：拾荒叼走、叼着的落了地的叠数。</summary>
+        private int scooped, carryDropped;
         /// <summary>最近一次「没结的全部送回」是因为什么（读数，F3 与全自动验收核撤离 / 切图 / 倒下走对了路）。</summary>
         private BestiaryLostEvent lastReturn = BestiaryLostEvent.ReturnCall;
 
@@ -72,7 +88,7 @@ namespace BossRush
             for (int i = 0; i < entries.Length; i++) entries[i] = new Entry();
         }
 
-        /// <summary>还有几件没结（在小偷身上或在地上）。</summary>
+        /// <summary>所有未结账目，含拾荒叼走的材料。</summary>
         internal int Open { get { return open; } }
 
         // ---------------- 摸走 ----------------
@@ -163,11 +179,155 @@ namespace BossRush
         }
 
         /// <summary>这只小偷身上还揣着这一格的失物没有（格子可能已经结了、又被别的小偷用上）。</summary>
-        internal bool Holding(int slot, CharacterMainControl thief)
+        internal bool Holding(int slot, CharacterMainControl thief, bool fromGround = false)
         {
             if (slot < 0 || slot >= entries.Length || thief == null) return false;
             Entry e = entries[slot];
-            return e.State == BestiaryLostState.Held && ReferenceEquals(e.Thief, thief);
+            return e.State == BestiaryLostState.Held && e.FromGround == fromGround && ReferenceEquals(e.Thief, thief);
+        }
+
+        // ---------------- 拾荒叼走地上的材料（2026-12-09） ----------------
+
+        /// <summary>
+        /// BestiaryDrops.DropStack 落地分支调：百兽志材料记进本趟的地上环。没有出击、不是材料的直接返回。
+        /// 绝不抛：调用方的 catch 会把这一叠当成没丢出去而销毁。
+        /// </summary>
+        internal static void NoteDropped(Item item)
+        {
+            try
+            {
+                if (item == null || BestiaryItemCatalog.KindOf(item.TypeID) != BestiaryItemKind.Material) return;
+                BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+                BestiaryRaid raid = module != null ? module.Raid : null;
+                BestiaryLostItems lost = raid != null ? raid.LostItems : null;
+                if (lost != null) lost.NoteGround(item);
+            }
+            catch (Exception) { /* 宿主防崩：记不上就不会被叼，材料照样躺在地上 */ }
+        }
+
+        private void NoteGround(Item item)
+        {
+            if (disposed || closing || leaving || item == null) return;
+            ground[groundNext] = item;
+            groundNext = (groundNext + 1) % ground.Length;
+        }
+
+        /// <summary>
+        /// 习性层调（拾荒成员翻到尸体跟前）：叼走 at 周围 radius 米内最近、还躺在地上的一叠材料。照官方捡起只销毁拾取体
+        /// （官方 Drop 把物品本身放在主场景根下），记一条 FromGround 账、挂「叼着东西」图钉、播摸走特效（不计进小偷那项）；不提示。
+        /// 返回账格号，没叼成为 -1。
+        /// </summary>
+        internal int Scoop(CharacterMainControl carrier, Vector3 at, float radius)
+        {
+            if (disposed || closing || leaving || sending || carrier == null || CarriedCount() >= CarryCap) return -1;
+            int slot = FreeSlot();
+            if (slot < 0) return -1;
+            try
+            {
+                int pick = -1;
+                float best = radius * radius;
+                Vector3 origin = Vector3.zero;
+                for (int i = 0; i < ground.Length; i++)
+                {
+                    Item it = ground[i];
+                    if (it == null) continue;
+                    ItemAgent agent = it.IsBeingDestroyed || HasInventoryOwner(it) || it.AgentUtilities == null ? null : it.AgentUtilities.ActiveAgent;
+                    if (agent == null) { ground[i] = null; continue; }
+                    Vector3 p = agent.transform.position;
+                    float d2 = (p - at).sqrMagnitude;
+                    if (d2 > best) continue;
+                    best = d2;
+                    pick = i;
+                    origin = p;
+                }
+                if (pick < 0) return -1;
+                Item item = ground[pick];
+                ground[pick] = null;
+                item.AgentUtilities.ReleaseActiveAgent();
+                if (item == null || item.IsBeingDestroyed || HasInventoryOwner(item)) return -1;
+                Entry e = entries[slot];
+                e.Clear();
+                e.Item = item;
+                e.TypeId = item.TypeID;
+                e.Count = item.Stackable ? item.StackCount : 1;
+                e.State = BestiaryLostState.Held;
+                e.Thief = carrier;
+                e.LastPos = carrier.transform.position;
+                e.Scene = playerScene;
+                e.FromGround = true;
+                e.Origin = origin;
+                open++;
+                scooped++;
+                Listen();
+                try
+                {
+                    if (!pins.HasOn(carrier))
+                    {
+                        e.Pin = pins.PinOn(carrier, playerScene, BestiaryLocalization.PinCarrying, BestiaryPinStyle.Other);
+                        e.OwnPin = e.Pin != 0;
+                    }
+                }
+                catch (Exception ex) { WarnOnce("标记拾荒", ex); }
+                BestiaryFxThiefBundle.Steal(origin + Vector3.up * 0.3f, carrier.transform, false);
+                ModBehaviour.DevLog(BestiaryData.LogPrefix + "拾荒叼走 type=" + e.TypeId + ",count=" + e.Count + ",slot=" + slot);
+                return slot;
+            }
+            catch (Exception ex)
+            {
+                WarnOnce("叼走", ex);
+                return Carrying(slot, carrier) ? slot : -1;
+            }
+        }
+
+        /// <summary>这只拾荒成员还叼着这一格的材料没有（格子可能已经结了、又被别人用上）。</summary>
+        internal bool Carrying(int slot, CharacterMainControl carrier)
+        {
+            return Holding(slot, carrier, fromGround: true);
+        }
+
+        /// <summary>习性层调（拾荒成员倒下 killed=true、被收回或注销 false）：叼着的那叠落在它脚下 / 落回原处。不是它叼着的什么都不做。</summary>
+        internal void CarrierGone(int slot, CharacterMainControl carrier, Vector3 at, bool killed)
+        {
+            ReleaseHeld(slot, carrier, at, killed, fromGround: true);
+        }
+
+        private int CarriedCount()
+        {
+            int n = 0;
+            for (int i = 0; i < entries.Length; i++) if (entries[i].FromGround && entries[i].State == BestiaryLostState.Held) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// 叼着的那叠怎么结：拾荒者倒下落在它脚下（LastPos），被收回或没了落回原处（Origin），落地后结账、重新记进地上环；
+        /// 撤离、切图、主角倒下、出击关闭时销毁。地上的材料不归主角，从不送回。
+        /// </summary>
+        private void CarryStep(Entry e, BestiaryLostEvent ev)
+        {
+            if (e.State != BestiaryLostState.Held) return;
+            Item item = e.Item;
+            UnpinOwn(e);
+            bool land = (ev == BestiaryLostEvent.ThiefDown || ev == BestiaryLostEvent.ThiefRecalled) && !leaving && !closing;
+            bool landed = false;
+            if (item != null && !item.IsBeingDestroyed && !HasInventoryOwner(item))
+            {
+                if (land)
+                {
+                    try
+                    {
+                        Vector3 at = ev == BestiaryLostEvent.ThiefDown ? e.LastPos : e.Origin;
+                        landed = item.Drop(at + Vector3.up * 0.4f, true, Vector3.forward, 360f) != null;
+                        if (landed) carryDropped++;
+                    }
+                    catch (Exception ex) { WarnOnce("放下叼着的材料", ex); }
+                }
+                if (!landed && item != null && !item.IsBeingDestroyed && (item.AgentUtilities == null || item.AgentUtilities.ActiveAgent == null))
+                    SkyIslandInventoryTransaction.DestroyUnowned(item);
+            }
+            e.State = BestiaryLostState.None;
+            Close(e);
+            if (landed) NoteGround(item);
+            if (open == 0) Unlisten();
         }
 
         // ---------------- 小偷倒下 / 被收回 ----------------
@@ -175,7 +335,12 @@ namespace BossRush
         /// <summary>习性层调（小偷倒下 killed=true、被收回或注销 false）：它揣着的那件落在 at，标图钉。不是它揣着的什么都不做。</summary>
         internal void ThiefGone(int slot, CharacterMainControl thief, Vector3 at, bool killed)
         {
-            if (disposed || !Holding(slot, thief)) return;
+            ReleaseHeld(slot, thief, at, killed, fromGround: false);
+        }
+
+        private void ReleaseHeld(int slot, CharacterMainControl holder, Vector3 at, bool killed, bool fromGround)
+        {
+            if (disposed || !Holding(slot, holder, fromGround)) return;
             Entry e = entries[slot];
             e.LastPos = at;
             Step(e, killed ? BestiaryLostEvent.ThiefDown : BestiaryLostEvent.ThiefRecalled);
@@ -225,13 +390,15 @@ namespace BossRush
         {
             if (sending) return false;
             if (open == 0) { Unlisten(); return true; }
-            lastReturn = cause;
             for (int i = 0; i < entries.Length; i++)
             {
                 Entry e = entries[i];
                 if (e.State != BestiaryLostState.Held && e.State != BestiaryLostState.Ground) continue;
                 try
                 {
+                    // Dev 主动归还只处理主角失物。离场时清掉材料也不能改写失物的归还原因。
+                    if (e.FromGround && cause == BestiaryLostEvent.ReturnCall && !closing) continue;
+                    if (!e.FromGround) lastReturn = cause;
                     // 拾取可能刚刚发生，还没轮到 Tick。已入包的原件不能再次交给官方合堆。
                     Step(e, e.State == BestiaryLostState.Ground && PickedUp(e) ? BestiaryLostEvent.PickedUp : cause);
                 }
@@ -279,6 +446,8 @@ namespace BossRush
         private void Step(Entry e, BestiaryLostEvent ev)
         {
             BestiaryLostState next;
+            // 拾荒叼走的地上材料不走失物状态机（LostStep 与它的夹具只管从主角包里摸走的）。
+            if (e.FromGround) { CarryStep(e, ev); return; }
             BestiaryLostAction act = BestiaryMechanicJudge.LostStep(e.State, ev, out next);
             switch (act)
             {
@@ -470,12 +639,8 @@ namespace BossRush
         {
             if (!listening) return;
             listening = false;
-            try
-            {
-                LevelManager.OnEvacuated -= evacHandler;
-                SceneLoader.onStartedLoadingScene -= loadingHandler;
-            }
-            catch (Exception) { /* 宿主防崩：官方静态事件退订不会失败，防万一 */ }
+            LevelManager.OnEvacuated -= evacHandler;
+            SceneLoader.onStartedLoadingScene -= loadingHandler;
         }
 
         private void Evacuated(EvacuationInfo info)
@@ -521,10 +686,15 @@ namespace BossRush
         internal string DevDescribe()
         {
             return "stolen=" + stolen + ",dropped=" + dropped + ",recovered=" + recovered + ",returned=" + returned
-                + ",unverified=" + unverified + ",open=" + open + ",listening=" + listening + ",last_return=" + lastReturn;
+                + ",unverified=" + unverified + ",open=" + open + ",listening=" + listening + ",last_return=" + lastReturn
+                + ",scooped=" + scooped + ",carry_dropped=" + carryDropped + ",stolen_open=" + DevOpenStolen;
         }
 
+        internal int DevOpenStolen { get { return open - CarriedCount(); } }
+        internal bool DevTheftBalanced { get { return stolen == recovered + returned + DevOpenStolen; } }
         internal int DevStolen { get { return stolen; } }
+        internal int DevScooped { get { return scooped; } }
+        internal int DevCarryDropped { get { return carryDropped; } }
         internal int DevDropped { get { return dropped; } }
         internal int DevRecovered { get { return recovered; } }
         internal int DevReturned { get { return returned; } }
@@ -538,7 +708,7 @@ namespace BossRush
             for (int i = 0; i < entries.Length; i++)
             {
                 Entry e = entries[i];
-                if (e.State != state) continue;
+                if (e.State != state || e.FromGround) continue;
                 at = e.LastPos;
                 pin = e.Pin;
                 item = e.Item;
@@ -556,7 +726,7 @@ namespace BossRush
             var counts = new Dictionary<int, int>();
             foreach (Entry e in entries)
             {
-                if (e.State != BestiaryLostState.Held && e.State != BestiaryLostState.Ground) continue;
+                if (e.State != BestiaryLostState.Held && e.State != BestiaryLostState.Ground || e.FromGround) continue;
                 Item item = e.Item;
                 if (item == null || item.IsBeingDestroyed || HasInventoryOwner(item)) continue;
                 int previous;

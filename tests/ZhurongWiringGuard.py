@@ -305,7 +305,7 @@ def main():
     require("DragonBreathWeaponConfig.TryAddFireEffectsToGraphic(gun.gameObject);" in body_of(runtime_src(), "private static void Bind(CharacterMainControl player, ItemAgent_Gun gun)"),
             "[画面] 手持时枪身挂焚天龙铳同款烟、火星与暖光")
     require("newShowcaseWeaponEffectEntry(ZhurongConfig.TypeId,DragonBreathWeaponConfig.TryAddFireEffectsToGraphic)"
-            in compact(read("Integration/Reforge/ReforgeDataPersistence.cs")), "[画面] 陈列柜上同样挂枪身火")
+            in compact(read("Integration/Reforge/ShowcaseWeaponEffectsPatch.cs")), "[画面] 陈列柜上同样挂枪身火")
 
     # 来路：小明的任务 590218
     quest = files["ZhurongMingQuest.cs"]

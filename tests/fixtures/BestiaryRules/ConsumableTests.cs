@@ -203,6 +203,7 @@ internal static partial class Program
 
         float v;
         Check(BestiaryConsumableRules.PumiceSeconds == 10f, "浮石粉 10 秒");
+        Check(BestiaryConsumableRules.PumiceWeightPercent == 0.2f, "浮石粉轻身：负重上限 +20%");
         Check(BestiaryConsumableRules.ClampFall(false, -9f, out v) && v == -BestiaryConsumableRules.PumiceFallSpeed, "空中下落快：压到 2.5");
         Check(!BestiaryConsumableRules.ClampFall(false, -2.5f, out v) && v == -2.5f, "正好 2.5 不压");
         Check(BestiaryConsumableRules.ClampFall(false, -2.51f, out v), "2.51 压");

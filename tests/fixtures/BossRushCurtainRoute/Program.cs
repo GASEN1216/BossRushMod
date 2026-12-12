@@ -57,6 +57,13 @@ internal static class Program
         Route("丧尸局内回基地", new BossRushCurtainRouteInput { ZombieActive = true, BossRushActive = true, TargetIsBase = true }, BossRushCurtainTheme.Zombie, BossRushCurtainVariant.Back);
         Route("丧尸局内倒下", new BossRushCurtainRouteInput { ZombieActive = true, TargetIsBase = true, FailCurtain = true }, BossRushCurtainTheme.Zombie, BossRushCurtainVariant.Fallen);
 
+        // 模式先清掉再切图：丧尸阵亡（空幕布回基地）与交给官方撤离，按离场一方留下的主题演归来或倒下；只对回基地有效。
+        Route("丧尸阵亡模式已清回基地", new BossRushCurtainRouteInput { TargetIsBase = true, HeldLeavingTheme = BossRushCurtainTheme.Zombie, HeldLeavingFallen = true }, BossRushCurtainTheme.Zombie, BossRushCurtainVariant.Fallen);
+        Route("丧尸交给官方撤离回基地", new BossRushCurtainRouteInput { TargetIsBase = true, HeldLeavingTheme = BossRushCurtainTheme.Zombie }, BossRushCurtainTheme.Zombie, BossRushCurtainVariant.Back);
+        Route("留下的离场带官方阵亡幕布也是倒下", new BossRushCurtainRouteInput { TargetIsBase = true, FailCurtain = true, HeldLeavingTheme = BossRushCurtainTheme.Zombie }, BossRushCurtainTheme.Zombie, BossRushCurtainVariant.Fallen);
+        Official("留下的离场但回主菜单", new BossRushCurtainRouteInput { TargetIsMainMenu = true, HeldLeavingTheme = BossRushCurtainTheme.Zombie, HeldLeavingFallen = true });
+        Official("留下的离场但目标不是基地", new BossRushCurtainRouteInput { HeldLeavingTheme = BossRushCurtainTheme.Zombie });
+
         // 交还官方：回主菜单、基地里残留的模式标志、意图指向基地、与我们无关的切图。
         Official("天空岛里回主菜单", new BossRushCurtainRouteInput { ActiveRaidSceneId = sky, TargetIsMainMenu = true });
         Official("模式局里回主菜单", new BossRushCurtainRouteInput { BossRushActive = true, TargetIsMainMenu = true });

@@ -440,14 +440,11 @@ namespace BossRush
             }
         }
 
-        /// <summary>崽的显示名：玩家起的名字优先，否则回落血脉名。</summary>
         /// <summary>候选包里记一笔「送去了谁家」；满了丢最早的。调用方已开事务。</summary>
         private static void RecordAdoption(PetNestPetRecord pet, string homeNpcId)
         {
             // 事务内 Museum 指向候选副本（PetNestPersistence.GetActiveBundle）
             PetNestMuseumData museum = PetNestPersistenceAccess.Museum;
-            if (museum == null) return;
-            museum.Normalize();
             museum.adoptions.Add(new PetNestAdoptionEntry
             {
                 displayName = GetPetDisplayName(pet),
@@ -462,6 +459,7 @@ namespace BossRush
             while (museum.adoptions.Count > PetNestAdoptionEntry.MaxKept) museum.adoptions.RemoveAt(0);
         }
 
+        /// <summary>崽的显示名：玩家起的名字优先，否则回落血脉名。</summary>
         internal static string GetPetDisplayName(PetNestPetRecord pet)
         {
             if (pet == null) return string.Empty;

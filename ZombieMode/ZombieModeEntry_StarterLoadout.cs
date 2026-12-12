@@ -52,7 +52,7 @@ namespace BossRush
             runState.CombatPhase = ZombieModeCombatPhase.InitialPreparation;
             UnlockZombieModeContainersForActiveRun(runId);
             BeginZombieModePreparation(runId, true, false);
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_Started"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_Started"), ZombieModeInkBannerTone.Info);
             ApplyZombieModeMetaRunStartBonuses(runId);
             ApplyInitialCorruptionPactForRunStart(runId);
         }

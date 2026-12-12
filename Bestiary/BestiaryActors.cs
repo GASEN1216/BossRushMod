@@ -42,17 +42,23 @@ namespace BossRush
             }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "定阵营失败 " + family.Id + "：" + e.Message); }
             Outfit(character, family);
+            ApplyScale(character, family);
+            BestiaryMember member = character.gameObject.GetComponent<BestiaryMember>();
+            if (member == null) member = character.gameObject.AddComponent<BestiaryMember>();
+            member.FamilyId = family.Id;
+            member.Character = character;
+            return member;
+        }
+
+        /// <summary>套家族体型（官方模型根整体缩放，1 倍不动）。鸭王杯里的百兽志物种（ModeHGroupBeasts.Dress）也走这里。</summary>
+        internal static void ApplyScale(CharacterMainControl character, BestiaryFamily family)
+        {
             try
             {
                 if (character.characterModel != null && family.Scale != 1f)
                     character.characterModel.transform.localScale = Vector3.one * family.Scale;
             }
             catch (Exception e) { ModBehaviour.DevLog(BestiaryData.LogPrefix + "[WARNING] 体型设置失败 " + family.Id + "：" + e.Message); }
-            BestiaryMember member = character.gameObject.GetComponent<BestiaryMember>();
-            if (member == null) member = character.gameObject.AddComponent<BestiaryMember>();
-            member.FamilyId = family.Id;
-            member.Character = character;
-            return member;
         }
 
         /// <summary>照家族打扮：换装、固定武器、羽色毛皮、招牌件。孵出来的小崽（PetNestBeasts）也走这里。</summary>

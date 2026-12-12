@@ -80,7 +80,18 @@ namespace ItemStatsSystem
         public int TypeID=42,Value=10;public string DisplayName="food";public bool Stackable=true;public float MaxDurability;public Inventory Inventory,InInventory;public object PluggedIntoSlot;public AgentUtilities AgentUtilities;
         public bool IsBeingDestroyed{get{return Destroyed;}}public bool ThrowBeforeCount,ThrowAfterCount;private int count=1;public readonly Dictionary<string,string> Variables=new Dictionary<string,string>();
         public int StackCount{get{return count;}set{if(ThrowBeforeCount){ThrowBeforeCount=false;throw new Exception("before count");}count=value;if(ThrowAfterCount){ThrowAfterCount=false;throw new Exception("after count");}}}
-        public void SetInt(string key,int value,bool b){count=value;}public static readonly List<int> Dropped=new List<int>();public void Drop(Vector3 at,bool rigid,Vector3 direction,float angle){Dropped.Add(TypeID);}public void Drop(CharacterMainControl player,bool b){AgentUtilities=new AgentUtilities{ActiveAgent=new object()};}
+        public void SetInt(string key,int value,bool b){count=value;}
+        public static readonly List<Item> Pickups = new List<Item>();
+        public static List<int> Dropped { get { return Pickups.Where(item => item != null).Select(item => item.TypeID).ToList(); } }
+        public static bool RefuseDrop, ThrowAfterDrop;
+        public object Drop(Vector3 at, bool rigid, Vector3 direction, float angle)
+        {
+            if (RefuseDrop) return null;
+            Pickups.Add(this);
+            if (ThrowAfterDrop) throw new Exception("throw after creating pickup");
+            return this;
+        }
+        public void Drop(CharacterMainControl player,bool b){AgentUtilities=new AgentUtilities{ActiveAgent=new object()};}
         public void DestroyTree(){Object.Destroy(gameObject);}
         public void Save(string key){PetNestSaveCoordinator.Captures++;SavesSystem.Cache[key]=Inventory.Content.Where(x=>x!=null).Sum(x=>x.StackCount);}
     }
@@ -102,7 +113,7 @@ namespace BossRush
     // 生日活动周的伙伴蛋糕：夹具只记「今年还该不该叼」和记过几次档
     internal static class BirthdayCalendar{public static bool CakeDue;public static int Marked;internal static bool PetCakeDue{get{return CakeDue;}}internal static void MarkPetCakeGiven(){CakeDue=false;Marked++;}}
     internal static class L10n{public static bool IsChinese=true;public static string T(string cn,string en){return IsChinese?cn:en;}}
-    internal class PetNestPetRecord{public int exp,level=1,behaviour,bond,careerCount,expeditionCount,soloTrips;public long lastFeedUtcTicks,birthTicks,lastGiftDay,lastHomeTicks;public string personalityId,memories,lineageKey;public PetNestPetRecord Clone(){return(PetNestPetRecord)MemberwiseClone();}}
+    internal class PetNestPetRecord{public int exp,level=1,behaviour,bond,careerCount,expeditionCount,soloTrips;public long lastFeedUtcTicks,birthTicks,lastGiftDay,lastHomeTicks;public string personalityId,memories,lineageKey,formerPlaces;public PetNestPetRecord Clone(){return(PetNestPetRecord)MemberwiseClone();}}
     internal static class PetNestTuning{public const int FeedExp=20;public const double FeedCooldownMinutes=10;public const float FeedHealRatio=.1f;public const string PersonalityReckless="reckless",PersonalityCautious="cautious",PersonalityLazy="lazy",PersonalityLoyal="loyal";}
     internal static partial class PetNestService{public static PetNestPetRecord Pet;public class NestState{public string deployedPetId;}public static NestState Nest=new NestState();public static PetNestPetRecord DeployedPet{get{return Pet;}}public static bool Pending;public static long Day;public static long SoulFeedDayStamp(){return Day;}public static PetNestPetRecord TryGetPet(string id){return id=="pet"?(PetNestPersistenceAccess.Active?PetNestPersistenceAccess.Candidate:Pet):null;}}
     internal static class PetNestPersistenceAccess{public static bool Active,RejectCommit;public static PetNestPetRecord Candidate;public static bool IsTransactionActive{get{return Active;}}public static bool CanStoreAll{get{return true;}}public static bool BeginTransaction(out string e){e=null;if(Active)return false;Active=true;Candidate=PetNestService.Pet.Clone();return true;}public static void AbortTransaction(){Active=false;}public static bool CommitTransaction(out string e){e=null;Active=false;if(RejectCommit)return false;PetNestService.Pet=Candidate;PetNestService.Pending=true;return true;}}

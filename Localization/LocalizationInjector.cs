@@ -585,6 +585,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Banner_SealBoss", "讨伐", "BOSS");
             InjectZombieModeString("BossRush_ZombieMode_Banner_SealMilestone", "里程", "PEAK");
             InjectZombieModeString("BossRush_ZombieMode_Banner_SealWave", "破阵", "WAVE");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_SealHorde", "尸团", "HORDE");
             InjectZombieModeString("BossRush_ZombieMode_Banner_SubBoss", "Boss 节点降临 · 本波 {0} 名首领已现身", "Boss Node · {0} Bosses incoming");
             InjectZombieModeString("BossRush_ZombieMode_Banner_SubNormal", "全军整备就绪 · 准备迎战新一轮尸潮", "Hold the perimeter · new horde wave incoming");
             InjectZombieModeString("BossRush_ZombieMode_Extraction_Title", "裂隙抉择 · 撤离或继续深潜", "Rift Decision · Extract or Continue");

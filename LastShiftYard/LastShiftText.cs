@@ -323,7 +323,7 @@ namespace BossRush
             new[] { "那我就一直剪票，剪到有人来领。",
                 "Then I'll keep punching tickets until someone comes for it." },
             new[] { "往后你再来剪票，我先告诉你下一班拉什么货，也托调度把头班靠在好卸货的台位。",
-                "Next time you board, I'll tell you what freight is coming and have dispatch bring the first train to the closer platform." },
+                "Next time you board, I'll tell you what freight is coming and have dispatch bring the first train in at the platform with the premium tag." },
         };
 
         internal static string NoteAddedNotice

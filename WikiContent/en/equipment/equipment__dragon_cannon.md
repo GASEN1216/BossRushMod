@@ -14,7 +14,9 @@ The Skyburner Dragon Lord's own gun. Takes 17 ammo types, each firing a differen
 - Base Speed 108 / Base Range 24 / Crit 28% / Crit Damage 1.6x
 - Move Speed while held: 85%
 
-[tip] The loaded ammo type rewrites damage, fire rate, magazine, reload, range and projectile behavior. Values above are the unloaded base.
+[tip] Ammo type affects damage, fire rate, magazine capacity, reload time, range and projectile behavior. The values above are the factory base stats.
+
+The reforging screen shows the cannon's permanent base stats. Item details and combat use the stats with the current ammo and attachments applied.
 
 ### 17 Selectable Ammo Types
 

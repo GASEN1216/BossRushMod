@@ -156,7 +156,8 @@ class Health
     public float CurrentHealth = 100, MaxHealth = 100;
     public void SetHealth(float health) { CurrentHealth = health; }
     public bool IsMainCharacterHealth { get { return CharacterMainControl.Main != null && CharacterMainControl.Main.Health == this; } }
-    public CharacterMainControl TryGetCharacter() { return null; }
+    public CharacterMainControl Owner;
+    public CharacterMainControl TryGetCharacter() { return Owner; }
 }
 class CharacterMainControl : UnityEngine.Object
 {
@@ -165,7 +166,8 @@ class CharacterMainControl : UnityEngine.Object
     public Health Health = new Health();
     public bool IsMainCharacter { get { return Main == this; } }
     public int Team;
-    public T GetComponent<T>() where T : class { return null; }
+    public object Component;
+    public T GetComponent<T>() where T : class { return Component as T; }
     public int GetInstanceID() { return GetHashCode(); }
 }
 static class PetProxy { public static Inventory PetInventory; }

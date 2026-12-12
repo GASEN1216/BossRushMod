@@ -38,10 +38,14 @@ def main():
     extracted += "}\ninternal static partial class DailyReportRewards {\n"
     extracted += method("Integration/DailyReport/DailyReportRewards.cs", "internal static bool TryGrantBountyCash(long amount, out string failureReason)")
     extracted += "}\n"
+    extracted += "internal partial class BirthdayGrant {\n"
+    for signature in ("private void CheckAndGiveDecemberBirthdayCake()", "private List<Item> BuildBirthdayParcel("):
+        extracted += method("Integration/BossRushIntegrationRuntimeModule_BirthdayCake.cs", signature) + "\n"
+    extracted += "}\n"
     extracted += "internal static partial class OfficialQuestProjection {\n"
     extracted += method("Utilities/OfficialQuests/OfficialQuestProjection.cs", "internal static bool TryCommitDelivery(") + "\n}\n"
     extracted += "internal static partial class PetNestProgressionService {\n"
-    for signature in ("internal static void AddExp(", "internal static bool SettleRunHomecoming(", "private static void ResetRunKillBudget()"):
+    for signature in ("internal static void AddExp(", "private static void AddAdultExp(", "internal static bool SettleRunHomecoming(", "private static void ResetRunKillBudget()"):
         extracted += method("PetNest/PetNestProgressionService.cs", signature) + "\n"
     extracted += "}}"
     (OUT / "Extracted.cs").write_text(extracted, encoding="utf-8")
@@ -73,7 +77,7 @@ def main():
         "PetNestChroma",
         # 2026-12-09：外出结算记「自己出门」与记忆、满级经验转亲近（纯规则、无 Unity 依赖）
         "PetNestMemories")]
-    paths = [ROOT / p for p in linked] + [HERE / "Program.cs", HERE / "Stubs.cs", HERE / "QuestDeliveryRegression.cs", HERE / "CampaignDiskRegression.cs", HERE / "CampaignReadinessRegression.cs", HERE / "CampaignResetRegression.cs", HERE / "SoulFeedRegression.cs", HERE / "BestiaryLedgerRegression.cs", OUT / "Extracted.cs"]
+    paths = [ROOT / p for p in linked] + [HERE / "Program.cs", HERE / "Stubs.cs", HERE / "QuestDeliveryRegression.cs", HERE / "BirthdayGrantRegression.cs", HERE / "CampaignDiskRegression.cs", HERE / "CampaignReadinessRegression.cs", HERE / "CampaignResetRegression.cs", HERE / "SoulFeedRegression.cs", HERE / "BestiaryLedgerRegression.cs", OUT / "Extracted.cs"]
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><DefineConstants>BOSSRUSH_DEV</DefineConstants><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0067</NoWarn></PropertyGroup><ItemGroup>'
     project += "".join('<Compile Include="' + xml.escape(str(p), {'"': '&quot;'}) + '" />' for p in paths)
     project += "</ItemGroup></Project>"

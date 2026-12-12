@@ -4,9 +4,12 @@
 // 假体路线（定稿 §8）：整团要翻滚，真身做不到。成型时到场的丧尸悄悄收走（ZombieModeRuntimeModule.HordeAbsorb，不算击杀），
 //   每只留一具外形复制品（ZombieModeHordeCorpse）钉在一个会转的球心上；受击是一颗大球形受击面（ZombieModeHordeHitShell）。
 //   剥落 / 炸散时复制品沿抛物线甩出去，在落点刷真丧尸（掉四成血、躺 1.2 秒再追），被打死照常计歼敌与掉落。
-// 运动（§4.1）：2 秒内加速到 8.5 m/s，每秒最多转 70°，急弯掉速，侧闪有效；越剥越小越快。
-//   前方有墙（官方墙层）或安全区：速度 > 5 m/s 就顿 0.4 秒后炸散（算玩家躲出来的，照击溃给奖）；慢的时候贴墙滑开。
-// 碾压：碰到主角 = 最大生命 70%（护甲照常减）+ 往球的侧前方击飞 6 米 + 击倒 0.6 秒，球顿一下、再顺惯性直冲 1 秒才掉头；1.2 秒内不重复碾。
+// 巨型（owner 2026-12-08，占屏八成）：满员半径 6.5 米。里面是烘焙尸堆（ZombieModeHordeMass，约两百具），外面贴着会蹬腿、
+//   会被剥落的复制品；剥一只整团按比例缩一圈，剥光时半径 2.6 米。成型时往背离主角的方向挪 2.5 米，给起步留距离。
+// 运动（§4.1）：2.2 秒内加速到 6.8 m/s，每秒最多转 42°，急弯掉速，侧闪有效；越剥越小越快；前方地上一道墨痕标出去向。
+//   前方撞上官方墙层：速度 > 5 m/s 就顿 0.4 秒后炸散（算玩家躲出来的，照击溃给奖）；慢的时候贴墙滑开。
+//   安全区边缘只贴着滑开，不炸散（安全区不是墙，炸在门口反而把丧尸撒进来）。
+// 碾压：碰到主角 = 最大生命 70%（护甲照常减、穿甲 3）+ 往球的侧前方击飞 8 米 + 击倒 0.6 秒，球顿一下、再顺惯性直冲 1.4 秒才掉头；1.2 秒内不重复碾。
 // 核心：中间一只大的，每 4 秒露出 1.2 秒（外皮张开、余烬冒出来），露出时外壳不挨打、核心挨打 ×2.5；核心血打空整团炸散。
 // 剥皮：外壳每吃到「每只的血 × 0.8」的伤害掉一只。
 // 分裂者召来的球：吐出来的丧尸死时再裂一小只；腐化者召来的球：炸散时落点接连爆开。
@@ -21,6 +24,9 @@ namespace BossRush
     {
         private GameObject root;
         private Transform spinner;
+        private ZombieModeHordeMass mass;
+        private float massGone;
+        private float nextTelegraph;
         private readonly List<ZombieModeHordeCorpse> shell = new List<ZombieModeHordeCorpse>();
         private readonly List<ZombieModeHordeCorpse> flying = new List<ZombieModeHordeCorpse>();
         private ZombieModeHordeCorpse core;
@@ -64,10 +70,21 @@ namespace BossRush
             }
         }
 
+        protected override int PlannedMasses { get { return 1; } }
+
+        protected override List<ZombieModeHordeBody> MassBodies(int index, System.Random rng)
+        {
+            List<ZombieModeHordeBody> bodies = new List<ZombieModeHordeBody>(ZombieModeHordeTuning.BallMassOuter + ZombieModeHordeTuning.BallMassInner);
+            ZombieModeHordeShapes.Sphere(bodies, ZombieModeHordeTuning.BallMassOuter, ZombieModeHordeTuning.BallMassInner,
+                ZombieModeHordeTuning.BallGiantRadius * 0.82f, rng);
+            return bodies;
+        }
+
         protected override void OnFormed(float now)
         {
             volatileBurst = Boss != null && Boss.Kind == ZombieModeBossKind.Corruptor;
             splitterBurst = Boss != null && Boss.Kind == ZombieModeBossKind.Splitter;
+            BackOff(ZombieModeHordeTuning.BallFormBackoff);
             root = new GameObject("ZombieMode_HordeBall");
             root.transform.position = Center;
             Runtime.Track(root);
@@ -99,11 +116,12 @@ namespace BossRush
             perMember = Mathf.Max(20f, average * ZombieModeHordeTuning.BallHealthPerMemberFraction);
             coreMax = perMember * initial * ZombieModeHordeTuning.BallCoreHealthFraction;
             coreLeft = coreMax;
-            radius = ZombieModeHordeRules.BallRadius(shell.Count + 1);
+            radius = ZombieModeHordeRules.BallRadius(shell.Count, initial);
+            mass = TakeMass(0, spinner, "Mass");
             LaySlots();
 
             outerHit = ZombieModeHordeHitShell.Sphere(root.transform, "Hit", radius, new Vector3(0f, radius, 0f), (d, info) => damageTaken += d);
-            coreHit = ZombieModeHordeHitShell.Sphere(root.transform, "Core", 0.75f, new Vector3(0f, radius, 0f), (d, info) =>
+            coreHit = ZombieModeHordeHitShell.Sphere(root.transform, "Core", ZombieModeHordeTuning.BallCoreRadius, new Vector3(0f, radius, 0f), (d, info) =>
             {
                 coreLeft -= d * ZombieModeHordeTuning.BallCoreDamageMultiplier;
                 if (coreLeft <= 0f) coreKilled = true;
@@ -129,19 +147,27 @@ namespace BossRush
                 float a = i * 2.39996f;
                 Vector3 outward = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
                 ZombieModeHordeCorpse c = shell[i];
-                c.Slot = outward * radius * 0.62f;
+                c.Slot = outward * radius * 0.86f;
                 Vector3 tangent = Vector3.Cross(outward, Mathf.Abs(outward.y) > 0.9f ? Vector3.right : Vector3.up);
                 c.SlotRotation = Quaternion.LookRotation(tangent, outward);
                 c.Root.localPosition = c.Slot;
                 c.Root.localRotation = c.SlotRotation;
+                c.Root.localScale = Vector3.one * ZombieModeHordeTuning.GiantCorpseScale;
             }
             if (core != null)
             {
                 core.Slot = Vector3.zero;
                 core.Root.localPosition = Vector3.zero;
-                core.Root.localScale = Vector3.one * 1.15f;
+                core.Root.localScale = Vector3.one * ZombieModeHordeTuning.GiantCorpseScale * 1.4f;
             }
+            ApplyRadius();
+        }
+
+        /// <summary>按当前半径摆球心高度、缩尸堆。</summary>
+        private void ApplyRadius()
+        {
             if (spinner != null) spinner.localPosition = new Vector3(0f, radius, 0f);
+            if (mass != null && mass.Transform != null) mass.Transform.localScale = Vector3.one * (radius / ZombieModeHordeTuning.BallGiantRadius) * (open ? 1.08f : 1f);
         }
 
         protected override void TickActive(float dt, float now)
@@ -149,7 +175,18 @@ namespace BossRush
             TickFlying(now);
             if (bursting)
             {
-                if (flying.Count == 0) End(burstReason, now);
+                // 尸堆在炸散的尘浪里 0.35 秒缩没（几百具没法一具具甩，甩出去的是外皮那几十具）。
+                if (mass != null)
+                {
+                    float k = Mathf.Clamp01((massGone - now) / 0.35f);
+                    if (mass.Transform != null) mass.Transform.localScale = Vector3.one * (radius / ZombieModeHordeTuning.BallGiantRadius) * k;
+                    if (k <= 0f)
+                    {
+                        mass.Destroy();
+                        mass = null;
+                    }
+                }
+                if (flying.Count == 0 && mass == null) End(burstReason, now);
                 return;
             }
             if (coreKilled)
@@ -183,6 +220,8 @@ namespace BossRush
             Vector3 p;
             if (!TryPlayer(out player, out p)) return;
             Roll(p, dt, now);
+            // 这一帧撞墙：已经顶在墙上停住，不再碾人（墙后的人更不该挨）。
+            if (crashAt > 0f) return;
             TryCrush(p, now);
         }
 
@@ -196,8 +235,9 @@ namespace BossRush
                 if (coreHit != null) coreHit.Enabled = open;
                 for (int i = 0; i < shell.Count; i++) shell[i].Flail(open);
                 if (core != null) core.Flail(open);
+                ApplyRadius();
             }
-            float spread = open ? 1.35f : 1f;
+            float spread = open ? 1.2f : 1f;
             for (int i = 0; i < shell.Count; i++)
             {
                 ZombieModeHordeCorpse c = shell[i];
@@ -206,7 +246,7 @@ namespace BossRush
             if (open && now >= nextEmber && spinner != null)
             {
                 nextEmber = now + 0.25f;
-                ZombieModeHordeFx.Embers(spinner.position - Vector3.up * 0.9f);
+                ZombieModeHordeFx.Embers(spinner.position + Random.insideUnitSphere * radius * 0.5f);
             }
         }
 
@@ -221,15 +261,18 @@ namespace BossRush
             float step = speed * dt;
             if (step <= 0f) return;
 
-            Vector3 origin = Center + Vector3.up * radius;
+            // 探测球比整颗球小得多：巨球擦着房角、栅栏滚过去是好看的，只有正面撞上整堵墙才算撞墙。
+            float probe = Mathf.Min(radius * 0.45f, ZombieModeHordeTuning.BallCrashProbeRadius);
+            Vector3 origin = Center + Vector3.up * Mathf.Max(probe, 1.2f);
             int wall = ZombieModeHordeRuntime.WallMask;
             RaycastHit hit = default(RaycastHit);
-            bool wallHit = wall != 0 && Physics.SphereCast(origin, radius * 0.75f, heading, out hit, step + 0.25f, wall, QueryTriggerInteraction.Ignore);
+            bool wallHit = wall != 0 && Physics.SphereCast(origin, probe, heading, out hit, step + radius * 0.5f, wall, QueryTriggerInteraction.Ignore);
             Vector3 next = Center + heading * step;
-            bool blocked = wallHit || Runtime.Host.HordeInsideSafeZone(next);
+            bool safe = Runtime.Host.HordeInsideSafeZone(next + heading * radius * 0.5f);
+            bool blocked = wallHit || safe;
             if (blocked)
             {
-                if (speed > ZombieModeHordeTuning.BallCrashSpeed)
+                if (wallHit && speed > ZombieModeHordeTuning.BallCrashSpeed)
                 {
                     crashAt = now + ZombieModeHordeTuning.BallCrashHitStopSeconds;
                     ZombieModeHordeFx.Shake(BestiaryHitTier.Heavy, origin, heading);
@@ -245,8 +288,8 @@ namespace BossRush
                 if (slide.sqrMagnitude < 0.01f) slide = Vector3.Cross(Vector3.up, heading);
                 heading = slide.normalized;
                 next = Center + heading * step;
-                bool slideBlocked = (wall != 0 && Physics.SphereCast(origin, radius * 0.75f, heading, out hit, step + 0.25f, wall, QueryTriggerInteraction.Ignore))
-                    || Runtime.Host.HordeInsideSafeZone(next);
+                bool slideBlocked = (wall != 0 && Physics.SphereCast(origin, probe, heading, out hit, step + radius * 0.5f, wall, QueryTriggerInteraction.Ignore))
+                    || Runtime.Host.HordeInsideSafeZone(next + heading * radius * 0.5f);
                 if (slideBlocked)
                 {
                     // 墙角两边都走不通：掉头。
@@ -275,18 +318,28 @@ namespace BossRush
                 spinner.Rotate(axis, step / Mathf.Max(0.5f, radius) * Mathf.Rad2Deg, Space.World);
             }
             trackDistance += step;
-            if (trackDistance >= 0.6f)
+            if (trackDistance >= 0.9f)
             {
                 trackDistance = 0f;
                 ZombieModeHordeFx.Track(Center, heading, radius * 1.1f);
+            }
+            // 去向墨痕：球前沿往前 7 米一道，0.45 秒一笔，侧闪的人看得出它往哪边去。
+            if (now >= nextTelegraph && speed > 1.5f)
+            {
+                nextTelegraph = now + 0.45f;
+                Vector3 front = Center + heading * (radius + 0.5f);
+                ZombieModeHordeFx.Streak(front, front + heading * 7f, ZombieModeHordeFx.Blood, 0.55f);
             }
         }
 
         private void TryCrush(Vector3 p, float now)
         {
             if (now < nextCrush) return;
-            if (Mathf.Abs(p.y - Center.y) > 2f) return;
+            if (Mathf.Abs(p.y - Center.y) > 3f) return;
             if (FlatDistance(p, Center) > radius + 0.5f) return;
+            // 球心与主角之间隔着墙：巨球半径大，墙后的人也在半径里，但墙挡住了，碾不着。
+            int wall = ZombieModeHordeRuntime.WallMask;
+            if (wall != 0 && Physics.Linecast(Center + Vector3.up * 1.2f, p + Vector3.up * 1.0f, wall, QueryTriggerInteraction.Ignore)) return;
             nextCrush = now + ZombieModeHordeTuning.BallCrushCooldownSeconds;
             stopUntil = now + BestiaryHitFeel.HitStopHeavy * 2f;
             carryUntil = stopUntil + ZombieModeHordeTuning.BallCrushCarrySeconds;
@@ -296,7 +349,8 @@ namespace BossRush
             side -= heading * Vector3.Dot(side, heading);
             if (side.sqrMagnitude < 0.01f) side = Vector3.Cross(Vector3.up, heading);
             Vector3 fling = (side.normalized + heading * 0.35f).normalized;
-            Runtime.HitPlayer(null, p - fling, ZombieModeHordeTuning.BallCrushFraction, ZombieModeHordeTuning.BallCrushKnockMeters, 0.6f, 90f, BestiaryHitTier.Heavy);
+            Runtime.HitPlayer(null, p - fling, ZombieModeHordeTuning.BallCrushFraction, ZombieModeHordeTuning.BallCrushKnockMeters, 0.6f, 90f, BestiaryHitTier.Heavy,
+                ZombieModeHordeTuning.HeavyArmorPiercing);
             ZombieModeHordeFx.Crushed(p, heading);
         }
 
@@ -315,18 +369,18 @@ namespace BossRush
             }
             ZombieModeHordeCorpse c = shell[pick];
             shell.RemoveAt(pick);
-            Launch(c, now, 3f, 5f, 0.6f, 0f);
+            Launch(c, now, radius + 1f, radius + 4f, 0.7f, 0f);
             ZombieModeHordeFx.Hit(BestiaryHitTier.Light, c.Root.position);
-            radius = ZombieModeHordeRules.BallRadius(shell.Count + 1);
-            if (spinner != null) spinner.localPosition = new Vector3(0f, radius, 0f);
+            radius = ZombieModeHordeRules.BallRadius(shell.Count, initial);
+            ApplyRadius();
             ResizeHit();
-            for (int i = 0; i < shell.Count; i++) shell[i].Slot = shell[i].Slot.normalized * radius * 0.62f;
+            for (int i = 0; i < shell.Count; i++) shell[i].Slot = shell[i].Slot.normalized * radius * 0.86f;
         }
 
         private void ResizeHit()
         {
             SetSphere(outerHit, radius);
-            SetSphere(coreHit, 0.75f);
+            SetSphere(coreHit, ZombieModeHordeTuning.BallCoreRadius);
         }
 
         private void SetSphere(ZombieModeHordeHitShell hit, float r)
@@ -347,13 +401,11 @@ namespace BossRush
             Vector3 dir = Flat(from - Center);
             if (dir.sqrMagnitude < 0.01f) dir = Quaternion.Euler(0f, Random.value * 360f, 0f) * Vector3.forward;
             Vector3 raw = Center + dir.normalized * Random.Range(inner, outer);
-            Vector3 landing = raw;
             CharacterMainControl player = CharacterMainControl.Main;
             Vector3 anchor = player != null ? player.transform.position : Center;
             Vector3 resolved;
-            if (SpawnPositionHelper.TryResolveReachableFrom(raw, anchor, 2.5f, 0f, out resolved)) landing = resolved;
-            else landing = Center;
-            c.Flight = new ZombieModeHordeArc(from, landing, 1.4f, now + delay, seconds);
+            Vector3 landing = SpawnPositionHelper.TryResolveReachableFrom(raw, anchor, 2.5f, 0f, out resolved) ? resolved : Center;
+            c.Flight = new ZombieModeHordeArc(from, landing, 1.4f + radius * 0.3f, now + delay, seconds);
             c.Flail(true);
             flying.Add(c);
         }
@@ -383,6 +435,7 @@ namespace BossRush
                     float max = player != null && player.Health != null ? player.Health.MaxHealth : 0f;
                     Runtime.Host.HordeDamagePlayer(null, at, ZombieModeHordeTuning.IgniteBlastRadius * 0.6f,
                         ZombieModeHordeRules.PlayerDamage(max, ZombieModeHordeTuning.IgniteFraction * 0.4f));
+                    if (!Active) return; // 主角阵亡会同步清空飞行列表。
                     ZombieModeHordeFx.Burst(at, 1.6f);
                 }
             }
@@ -402,13 +455,15 @@ namespace BossRush
             coreHit = null;
             // 腐化者的球：落点一个接一个爆（间隔约 0.3 秒）。
             float stagger = volatileBurst ? ZombieModeHordeTuning.IgniteChainDelaySeconds : 0.04f;
-            for (int i = 0; i < shell.Count; i++) Launch(shell[i], now, 2f, 6f, 0.55f, i * stagger * (volatileBurst ? 1f : 0.5f));
+            for (int i = 0; i < shell.Count; i++) Launch(shell[i], now, radius * 0.5f, radius + 5f, 0.6f, i * stagger * (volatileBurst ? 1f : 0.5f));
             shell.Clear();
             if (core != null)
             {
                 Launch(core, now, 1f, 3f, 0.5f, 0f);
                 core = null;
             }
+            massGone = now + 0.35f;
+            ZombieModeHordeFx.Debris("chunk_flesh", at, 18, radius, 9f);
         }
 
         protected override void OnEnd(ZombieModeHordeEndReason reason, float now)
@@ -433,6 +488,8 @@ namespace BossRush
             shell.Clear();
             if (core != null) core.Destroy();
             core = null;
+            if (mass != null) mass.Destroy();
+            mass = null;
             if (root != null) Object.Destroy(root);
             root = null;
         }

@@ -108,7 +108,7 @@ Be wary at one stack. One more Realm or Harass minion and at three stacks you ca
 - Standard BossRush, Infinite Hell: not in the early exclusion list, can appear normally.
 - From Scratch: no Bosses in waves 1–5; eligible from wave 6.
 - Faction War, Blood Hunt: joins the normal draw.
-- Black Market Duck Cup: at most one per team, 500 power, health not scaled; phase 3 minions fight the other side too.
+- Black Market Duck Cup: at most one per team, 930 power, health not scaled; phase 3 minions fight the other side too.
 - No Witch-specific achievements; kills advance her Codex entry.
 
 ## Meeting It in Maps

@@ -6,6 +6,8 @@
 //   成型期间打死规模的三分之一（ZombieModeHordeRules.InterruptKillTarget）就当场打散：成员摔倒 1 秒后起身各自追，给打断奖励。
 //   到点后到场的不足 6 只不成团，人放回去各追各的（不给奖）。
 // 成型后交给各形态（TickActive）；结束一律走 End：形态先收尾（吐回真丧尸、拆假体），剩下接管着的真身全部放回官方 AI。
+// 尸堆在集结期预合成（复审 2026-12-10-013）：姿势库攒满或离成型只剩 1.5 秒时，按形态给的身体清单分好组，
+//   之后每帧合到 2 毫秒为止；成型时 TakeMass 直接挂上，没合完的当场补完，形态没给清单的照旧当场合成。
 // 时间都是本模式的运行时钟（暂停时整局不 Tick，尸团跟着停）。
 // ============================================================================
 
@@ -32,6 +34,15 @@ namespace BossRush
         protected float StartedAt;
         protected float FormedAt;
         private ZombieModeHordeVortex vortex;
+        /// <summary>集结时从赶来的丧尸身上烘的姿势（巨型尸堆的料）；成型合成完就拆。</summary>
+        protected readonly ZombieModeHordePalette Palette = new ZombieModeHordePalette();
+        private int captureCursor;
+        private float nextCapture;
+        /// <summary>集结期预合成的尸堆（按形态的序号）；成型时 TakeMass 取走，剩下的连同挂架拆掉。</summary>
+        private List<ZombieModeHordeMass> prebuilt;
+        private GameObject prebuildHolder;
+        private int prebuildCursor;
+        private bool prebuildPlanned;
 
         protected ZombieModeHordeFormation(ZombieModeHordeRuntime runtime, ZombieModeHordeKind kind, Vector3 center, int planned, ZombieModeBossInstance boss)
         {
@@ -120,6 +131,20 @@ namespace BossRush
                 }
             }
 
+            // 跑起来的姿势最像一团乱尸：集结半秒后开始烘，每 0.12 秒一只，轮着来；开始预合成后姿势库就定了，不再烘。
+            if (!prebuildPlanned && !Palette.Full && Members.Count > 0 && elapsed >= 0.5f && now >= nextCapture)
+            {
+                nextCapture = now + 0.12f;
+                captureCursor = (captureCursor + 1) % Members.Count;
+                Palette.Capture(Members[captureCursor].Character);
+            }
+            // 姿势攒满（或离成型只剩 PrebuildLeadSeconds）就开始预合成尸堆，之后每帧合一点。
+            if (!prebuildPlanned)
+            {
+                if (Members.Count > 0 && (Palette.Full || elapsed >= total - PrebuildLeadSeconds)) PlanPrebuild();
+            }
+            else if (prebuilt != null) StepPrebuild();
+
             if (GatherDeaths >= InterruptTarget)
             {
                 ZombieModeHordeFx.Scattered(Center, ZombieModeHordeTuning.GatherArriveRadius * 1.5f);
@@ -145,9 +170,89 @@ namespace BossRush
             vortex = null;
             Phase = ZombieModeHordePhase.Active;
             FormedAt = now;
-            ZombieModeHordeFx.Formed(Center, FormedRadius);
+            for (int i = 0; i < Members.Count && Palette.Count < 3; i++) Palette.Capture(Members[i].Character);
             OnFormed(now);
+            // 巨型形态在 OnFormed 里把中心往后挪了（BackOff）：落定的尘浪要落在挪过之后的位置（复审 2026-12-10-014）。
+            ZombieModeHordeFx.Formed(Center, FormedRadius);
+            ReleasePrebuild();
+            Palette.Dispose();
             Runtime.OnFormed(this);
+        }
+
+        // ---------------- 集结期预合成尸堆 ----------------
+
+        /// <summary>离成型还剩这么久就开始预合成，不再等姿势库攒满。</summary>
+        private const float PrebuildLeadSeconds = 1.5f;
+        /// <summary>每帧预合成最多用这么久（至少合一组）。</summary>
+        private const double PrebuildBudgetSeconds = 0.002;
+
+        /// <summary>集结期预合成几堆；成型时用不完的拆掉，不够的当场合成。默认 0：不预合成。</summary>
+        protected virtual int PlannedMasses { get { return 0; } }
+
+        /// <summary>第 index 堆的身体清单（预合成与当场合成共用）。</summary>
+        protected virtual List<ZombieModeHordeBody> MassBodies(int index, System.Random rng) { return null; }
+
+        private void PlanPrebuild()
+        {
+            prebuildPlanned = true;
+            for (int i = 0; i < Members.Count && Palette.Count < 3; i++) Palette.Capture(Members[i].Character);
+            int count = PlannedMasses;
+            if (Palette.Count == 0 || count <= 0) return;
+            prebuildHolder = new GameObject("ZombieMode_HordePrebuild");
+            prebuildHolder.SetActive(false);
+            Runtime.Track(prebuildHolder);
+            System.Random rng = new System.Random(Random.Range(1, int.MaxValue));
+            prebuilt = new List<ZombieModeHordeMass>(count);
+            for (int i = 0; i < count; i++) prebuilt.Add(ZombieModeHordeMass.Begin(prebuildHolder.transform, "Mass", Palette, MassBodies(i, rng)));
+        }
+
+        private void StepPrebuild()
+        {
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long budget = (long)(System.Diagnostics.Stopwatch.Frequency * PrebuildBudgetSeconds);
+            while (prebuildCursor < prebuilt.Count)
+            {
+                ZombieModeHordeMass mass = prebuilt[prebuildCursor];
+                if (mass != null && !mass.Step(started, budget)) return;
+                prebuildCursor++;
+                if (System.Diagnostics.Stopwatch.GetTimestamp() - started >= budget) return;
+            }
+        }
+
+        /// <summary>成型时取第 index 堆挂到 parent 下：预合成好的直接挂（没合完的当场补完），没有的当场合成。</summary>
+        protected ZombieModeHordeMass TakeMass(int index, Transform parent, string name)
+        {
+            ZombieModeHordeMass mass = prebuilt != null && index >= 0 && index < prebuilt.Count ? prebuilt[index] : null;
+            if (mass == null)
+                return ZombieModeHordeMass.Build(parent, name, Palette, MassBodies(index, new System.Random(Random.Range(1, int.MaxValue))));
+            prebuilt[index] = null;
+            return mass.Finish() ? mass.Attach(parent, name) : null;
+        }
+
+        /// <summary>没被取走的预合成尸堆连同挂架一起拆（成型之后、散掉、整局清理）。</summary>
+        private void ReleasePrebuild()
+        {
+            if (prebuilt != null)
+            {
+                for (int i = 0; i < prebuilt.Count; i++) if (prebuilt[i] != null) prebuilt[i].Destroy();
+                prebuilt = null;
+            }
+            if (prebuildHolder != null) UnityEngine.Object.Destroy(prebuildHolder);
+            prebuildHolder = null;
+        }
+
+        /// <summary>巨型形态成型时把中心往背离主角的方向挪 meters 米（落点要踩得到、中间不隔墙；不行就原地）。</summary>
+        protected void BackOff(float meters)
+        {
+            CharacterMainControl player;
+            Vector3 p;
+            if (meters <= 0f || !TryPlayer(out player, out p)) return;
+            Vector3 away = Flat(Center - p);
+            if (away.sqrMagnitude < 0.01f) return;
+            Vector3 resolved;
+            if (!SpawnPositionHelper.TryResolveReachableFrom(Center + away.normalized * meters, Center, 2f, 0f, out resolved)) return;
+            if (Mathf.Abs(resolved.y - Center.y) > 1.5f || !ZombieModeHordeRuntime.ClearLine(Center, resolved)) return;
+            Center = resolved;
         }
 
         /// <summary>集结时第 i 只的站位：围着集结点的葵花籽盘，免得全挤到一个点上互相顶。</summary>
@@ -184,6 +289,8 @@ namespace BossRush
             float stun = reason == ZombieModeHordeEndReason.Interrupted ? 1f : 0f;
             for (int i = Members.Count - 1; i >= 0; i--) Runtime.Release(Members[i], stun);
             Members.Clear();
+            ReleasePrebuild();
+            Palette.Dispose();
             Runtime.OnEnded(this, was, reason, now);
         }
 
@@ -199,10 +306,15 @@ namespace BossRush
             catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] 尸团清理失败: " + e.Message); }
             for (int i = Members.Count - 1; i >= 0; i--) Runtime.Release(Members[i], 0f);
             Members.Clear();
+            ReleasePrebuild();
+            Palette.Dispose();
         }
 
         /// <summary>整局清理时形态拆自己的东西（默认无）。</summary>
         protected virtual void OnAbort() { }
+
+        /// <summary>某只丧尸挨了一下（丧尸模式的全局受击回调转来）：尸蛇拿它给外壳转伤去重，其余形态不用。</summary>
+        internal virtual void NoteMemberHurt(CharacterMainControl victim, DamageInfo info) { }
 
         // ---------------- 给形态用的小工具 ----------------
 

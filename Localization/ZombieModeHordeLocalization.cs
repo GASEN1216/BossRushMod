@@ -4,8 +4,8 @@
 // 形态照 Localization/DailyReportLocalization.cs：独立文件，不继续膨胀
 // LocalizationInjector.cs。接线点是 LocalizationInjector.InjectZombieModeLocalization()。
 //
-// 文案只写玩家看到的东西：尸团的名字、集结时的一句、散掉 / 打垮时的一句、
-// 组合技出手时丧尸头顶冒的字。不讲机制、不教玩家怎么打。
+// 文案只写玩家看到的东西：尸团的名字、集结时的一句与打断进度、散掉 / 打垮时的一句。
+// 组合技出手不冒字（丧尸叫一声、脚下一圈墨晕）。不讲机制、不教玩家怎么打。
 // ============================================================================
 
 using System.Collections.Generic;
@@ -26,12 +26,9 @@ namespace BossRush
             Add(map, "Name_Ball", "尸球", "Corpse Ball");
             Add(map, "Name_Mountain", "尸山", "Corpse Mound");
             Add(map, "HudGathering", "{0}正在集结", "{0} is gathering");
+            Add(map, "HudInterrupt", "已倒 {0}/{1}", "Down {0}/{1}");
             Add(map, "Scattered", "尸群散了", "The horde breaks apart");
             Add(map, "Defeated", "尸团崩塌", "The horde collapses");
-            Add(map, "Combo_Cannonball", "扔！", "Throw!");
-            Add(map, "Combo_Vault", "上！", "Up!");
-            Add(map, "Combo_Ignite", "烧！", "Burn!");
-            Add(map, "Combo_Encircle", "围！", "Surround!");
             LocalizationHelper.InjectLocalizations(map);
         }
 

@@ -251,7 +251,7 @@ namespace BossRush
 
             if (owner != null)
             {
-                owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Obj_TimeoutPenalty"));
+                ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Obj_TimeoutPenalty"), ZombieModeInkBannerTone.Alert);
             }
         }
 

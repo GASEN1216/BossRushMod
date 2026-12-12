@@ -9,7 +9,12 @@ namespace UnityEngine
     internal struct Vector3
     {
         internal static Vector3 zero, up, forward;
+        // 拾荒叼材料按距离挑最近的一叠：只有减法与距离平方是真算的，加法与数乘仍只给图钉 / 落地位置用、照旧不算。
+        internal float x, y, z;
+        internal Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+        internal float sqrMagnitude { get { return x * x + y * y + z * z; } }
         public static Vector3 operator +(Vector3 left, Vector3 right) { return left; }
+        public static Vector3 operator -(Vector3 left, Vector3 right) { return new Vector3(left.x - right.x, left.y - right.y, left.z - right.z); }
         public static Vector3 operator *(Vector3 value, float scale) { return value; }
     }
 
@@ -85,9 +90,14 @@ namespace ItemStatsSystem
         }
     }
 
+    internal sealed class ItemAgent
+    {
+        internal readonly Transform transform = new Transform();
+    }
+
     internal sealed class ItemAgentUtilities
     {
-        internal object ActiveAgent;
+        internal ItemAgent ActiveAgent;
         internal void ReleaseActiveAgent() { ActiveAgent = null; }
     }
 
@@ -123,10 +133,16 @@ namespace ItemStatsSystem
             }
         }
 
-        internal void Drop(Vector3 position, bool createRigidbody, Vector3 direction, float randomAngle)
+        /// <summary>落地处：拾取体的位置（不加上抬高度，按传进来的点记）。</summary>
+        internal Vector3 DroppedAt;
+
+        internal ItemAgent Drop(Vector3 position, bool createRigidbody, Vector3 direction, float randomAngle)
         {
             Detach();
-            AgentUtilities.ActiveAgent = new object();
+            DroppedAt = position;
+            AgentUtilities.ActiveAgent = new ItemAgent();
+            AgentUtilities.ActiveAgent.transform.position = position;
+            return AgentUtilities.ActiveAgent;
         }
     }
 }
@@ -259,7 +275,26 @@ namespace BossRush
 
     internal static class BestiaryLocalization
     {
-        internal const string PinThief = "thief", PinLostItem = "lost", NoticeStolen = "stolen";
+        internal const string PinThief = "thief", PinLostItem = "lost", NoticeStolen = "stolen", PinCarrying = "carrying";
+    }
+
+    internal enum BestiaryItemKind { None = 0, Material }
+
+    internal static class BestiaryItemCatalog
+    {
+        /// <summary>夹具口径：500000 起算百兽志材料，其余不是。</summary>
+        internal static BestiaryItemKind KindOf(int typeId) { return typeId >= 500000 ? BestiaryItemKind.Material : BestiaryItemKind.None; }
+    }
+
+    internal static class BestiaryFxThiefBundle
+    {
+        internal static int Plays, Noted;
+        internal static object Steal(Vector3 from, Transform thief, bool note = true)
+        {
+            Plays++;
+            if (note) Noted++;
+            return null;
+        }
     }
 
     internal static class LocalizationHelper

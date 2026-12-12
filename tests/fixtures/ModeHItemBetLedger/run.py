@@ -45,6 +45,8 @@ def main():
         const_line(config, r'public const int MinGameQuality = \d+;'),
         const_line(config, r'public const int MaxGameQuality = \d+;'),
         const_line(config, r'public const int ItemBetMaxPrizeItems = \d+;'),
+        const_line(config, r'public const int CashBetEntryFeePermille = \d+;'),
+        const_line(config, r'public const long CashBetEntryFeeMin = \d+L;'),
     ]
     code = ('using System; using System.Collections.Generic; using System.Globalization; using System.Text;\n'
             'namespace BossRush {\n'
@@ -59,7 +61,11 @@ def main():
                  r'internal const int BetSideRed = \d+;'):
         code += const_line(service, line) + '\n'
     code += member(service, 'internal static int NormalizeBetSide(int side)') + '\n'
-    code += member(service, 'internal static long ComputePayout(long stake, int odds)') + '\n'
+    code += member(service, 'internal static long ComputePayout(long stake, int odds, int quotedWinPermille = 0)') + '\n'
+    code += member(service, 'internal static int ResolveWinPermille(int odds, int quotedWinPermille)') + '\n'
+    code += member(service, 'internal static long EntryFee(long stake, bool items = false)') + '\n'
+    code += member(service, 'internal static long StakeAffordable(long wallet)') + '\n'
+    code += member(service, 'private static long MaximumStake(long wallet, int numerator, int denominator)') + '\n'
     code += member(service, 'internal static bool TryComputePayout(long stake, int odds, out long payout)') + '\n'
     code += member(service, 'private static bool TryComputePayout(long stake, int numerator, int denominator, out long payout)') + '\n'
     code += member(service, 'internal static bool TryComputeReservedPayout(ModeHCashBetRecord record, out long payout)') + '\n'
@@ -69,6 +75,7 @@ def main():
     code += 'internal sealed partial class CashBetJournal {\n'
     for signature in (
             # 2026-10-01 签名尾部加了可选的 betSide，按前缀抽取
+            'internal bool TryReserve(string runId, int matchIndex, int odds, long amount, out string failureReasonId,',
             'internal bool TryReserveItems(string runId, int matchIndex, int odds, long value, string items, out string failureReasonId,',
             'internal bool TrySettle(string runId, int matchIndex, bool won, long lossCharge, long winCash, string prizes, out long payout)',
             'private static void AccumulateRunNet(ModeHCashBetRecord candidate, ModeHCashBetRecord previous, long gross)',

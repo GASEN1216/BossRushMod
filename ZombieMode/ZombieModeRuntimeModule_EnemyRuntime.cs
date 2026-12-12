@@ -127,6 +127,7 @@ namespace BossRush
             marker.VisualScaleApplied = false;
             marker.VisualFaceApplied = false;
             marker.VisualFootMarkerFallbackApplied = false;
+            marker.HordeEnlarged = false;
             if (eliteAffixes != null)
             {
                 marker.EliteAffixes.AddRange(eliteAffixes);

@@ -1,6 +1,6 @@
 // 鸭王杯押钱 / 押背包物品账本的执行回归（2026-09-24）。
 // 生产逐字抽取：ModeHCashBetRecord、ModeHItemBetEntry、ComputePayout、ResolveAssumedWinPermille、
-// 账本的 TryReserveItems / TrySettle / TryRefund 与 ModeHConfig 的赔付常量；钱包与存储是替身。
+// 账本的 TryReserveItems / TrySettle / TryRefund、入场费与群战报价（2026-12-09）和 ModeHConfig 的赔付常量；钱包与存储是替身。
 using System;
 using System.Collections.Generic;
 
@@ -24,11 +24,11 @@ namespace BossRush
             return journal;
         }
 
-        private static ModeHCashBetRecord Reserved(int kind, long amount, int odds)
+        private static ModeHCashBetRecord Reserved(int kind, long amount, int odds, long fee = 0)
         {
             return new ModeHCashBetRecord
             {
-                runId = "run", matchIndex = 2, amount = amount, odds = odds,
+                runId = "run", matchIndex = 2, amount = amount, odds = odds, fee = fee,
                 status = ModeHCashBetService.StatusReserved, kind = kind,
             };
         }
@@ -119,16 +119,59 @@ namespace BossRush
             Check(ModeHCashBetService.ComputePayout(10000, 3) == baseline, "a tier that loses more than the table never pays more");
             ModeHCashBetService.Stats = new ModeHCashBetRecord();
 
-            // 4. 押物品记账不动钱；上一笔没结清不能再押
-            EconomyManager.Money = 7000;
+            // 3b. 入场费：押金的 5%，最少 500，向上取整到 10；不押不收
+            Check(ModeHCashBetService.EntryFee(0) == 0 && ModeHCashBetService.EntryFee(1000) == 500
+                  && ModeHCashBetService.EntryFee(100000) == 5000 && ModeHCashBetService.EntryFee(100001) == 5010,
+                "entry fee is 5% of the stake, at least 500, rounded up to 10");
+            // 取整使 10000 与 10001 的总成本相差 11。余额在两者之间时仍可押满前一档。
+            for (long wallet = 10490; wallet <= 10950; wallet++)
+            {
+                long stake = ModeHCashBetService.StakeAffordable(wallet);
+                Check(stake + ModeHCashBetService.EntryFee(stake) <= wallet
+                      && stake + 1 + ModeHCashBetService.EntryFee(stake + 1) > wallet,
+                    "largest affordable stake across fee rounding boundaries at " + wallet);
+            }
+            // 3c. 群战报价：预测胜率作赔付分母，压过赔率档
+            Check(ModeHCashBetService.ComputePayout(5000, 3, 400) == 11500 && ModeHCashBetService.ComputePayout(5000, 3, 0) == ModeHCashBetService.ComputePayout(5000, 3),
+                "a quoted win chance sets the payout; without one the tier table does");
+
+            // 4. 押物品记账只扣入场费；交不起入场费不押；上一笔没结清不能再押
             ModeHCashBetService.CashBetJournal journal = Journal(null);
             string failure;
-            Check(journal.TryReserveItems("run", 2, 3, 5000, encoded, out failure) && journal.LastDelta == 0
-                  && EconomyManager.Money == 7000 && journal._store.Current.kind == ModeHCashBetService.KindItems
+            var freeItem = Journal(null);
+            EconomyManager.Money = 500;
+            Check(freeItem.TryReserveItems("free", 1, 3, 0, "980|1|0|1|Note|zero", out failure)
+                  && freeItem.LastDelta == -500 && EconomyManager.Money == 0,
+                "a selected zero-value item is still a bet and pays the minimum fee");
+            EconomyManager.Money = 400;
+            Check(!journal.TryReserveItems("run", 2, 3, 5000, encoded, out failure) && failure == "cash_bet_not_enough_money"
+                  && EconomyManager.Money == 400 && journal.Commits == 0, "an item bet needs money for the entry fee");
+            EconomyManager.Money = 7000;
+            Check(journal.TryReserveItems("run", 2, 3, 5000, encoded, out failure, ModeHCashBetService.BetSideBlue, 400)
+                  && journal.LastDelta == -500 && EconomyManager.Money == 6500 && journal._store.Current.fee == 500
+                  && journal._store.Current.payoutDenominator == 400
+                  && journal._store.Current.kind == ModeHCashBetService.KindItems
                   && journal._store.Current.status == ModeHCashBetService.StatusReserved,
-                "reserving an item bet records it without touching money");
+                "reserving an item bet charges only the entry fee and freezes the quoted win chance");
+            ModeHCashBetRecord feeRoundTrip = ModeHCashBetService.CashBetJournal.LoadRecord(
+                ModeHCashBetService.CashBetJournal.SaveRecord(journal._store.Current));
+            Check(feeRoundTrip != null && feeRoundTrip.fee == 500, "the entry fee survives a save round trip");
+            journal = Journal(null);
+            EconomyManager.Money = 7000;
+            Check(journal.TryReserveItems("run", 2, 3, 5000, encoded, out failure) && journal.LastDelta == -500, "default call still charges the fee");
+            EconomyManager.Money = 7000;
             Check(!journal.TryReserveItems("run", 3, 3, 5000, encoded, out failure) && failure == "cash_bet_previous_unsettled",
                 "an unsettled bet blocks the next item bet");
+
+            // 余额接近上限时，锁盘要按扣掉入场费后的余额检查能否接收返还。
+            var large = Journal(null);
+            EconomyManager.Money = long.MaxValue;
+            long returned;
+            Check(large.TryReserve("limit", 1, 1, 1000, out failure, ModeHCashBetService.BetSideBlue, 900)
+                  && large.TrySettle("limit", 1, true, 0, 0, "", out returned)
+                  && returned == 1020 && EconomyManager.Money == long.MaxValue - 480,
+                "entry fee leaves room for an otherwise overflowing payout");
+            EconomyManager.Money = 7000;
 
             // 5. 押物品赢了：东西留着，奖品另发；凑不满的折成钱，钱不超过「赔付 − 估值」
             long payoutX3 = ModeHCashBetService.ComputePayout(5000, 3);
@@ -168,8 +211,20 @@ namespace BossRush
             Check(!journal.TrySettle("other", 2, true, 0, 0, string.Empty, out got) && !journal.TrySettle("run", 3, true, 0, 0, string.Empty, out got)
                   && journal.Commits == 0, "settling needs the same season and match");
 
-            // 9. 退回：押钱原样退钱，押物品不动钱（东西本来就在背包里）
+            // 8b. 入场费赢输都不退；按季净赚扣掉它
             long refunded;
+            journal = Journal(Reserved(ModeHCashBetService.KindCash, 5000, 3, 500));
+            Check(journal.TrySettle("run", 2, false, 0, 0, string.Empty, out got) && journal.LastDelta == 0
+                  && journal._store.Current.runNet == -5500, "a lost money bet keeps the fee and counts it in the season net");
+            journal = Journal(Reserved(ModeHCashBetService.KindCash, 5000, 3, 500));
+            Check(journal.TrySettle("run", 2, true, 0, 0, string.Empty, out got) && journal.LastDelta == payoutX3
+                  && journal._store.Current.runNet == payoutX3 - 5500, "a won money bet pays the payout only; the fee stays spent");
+
+            // 9. 退回：押钱原样退钱，押物品不动钱（东西本来就在背包里）；入场费一起退
+            journal = Journal(Reserved(ModeHCashBetService.KindCash, 5000, 3, 500));
+            Check(journal.TryRefund("test", out refunded) && refunded == 5500 && journal.LastDelta == 5500, "a refund returns the stake and the fee");
+            journal = Journal(Reserved(ModeHCashBetService.KindItems, 5000, 3, 500));
+            Check(journal.TryRefund("test", out refunded) && refunded == 500 && journal.LastDelta == 500, "an item bet refund returns only the fee");
             journal = Journal(Reserved(ModeHCashBetService.KindCash, 5000, 3));
             Check(journal.TryRefund("test", out refunded) && refunded == 5000 && journal.LastDelta == 5000, "a money bet refund returns the stake");
             journal = Journal(Reserved(ModeHCashBetService.KindItems, 5000, 3));

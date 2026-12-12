@@ -333,14 +333,16 @@ def check(texts, raws):
         err("5 地图版生成顺序不对（工厂 → 去倍率 → 设 40000 → 标地图版 → 回满 → 成功 → finally 回调），缺: " + miss)
     down = compact(body_after(champion, r"private\s+void\s+OnDown\s*\("))
     if "RecordKill" in down or "BestiaryLedger" in down:
-        err("5 冠军之影倒下不自己记击杀（只经 CollectKill，主角亲手打倒才算）")
+        err("5 冠军之影倒下不自己记击杀（只经 CollectKill，主角或伙伴打倒才算）")
     collect = compact(body_after(texts.get("Bestiary/Save/BestiaryLedger.cs", ""), r"internal\s+static\s+void\s+CollectKill\s*\("))
-    miss = in_order(collect, ["if (killer == null || !killer.IsMainCharacter) return;",
+    # 2026-12-09 口径：主角或伙伴打倒，或打中过（BestiaryMember.PlayerTouched）后被补刀；冠军之影没有 BestiaryMember，只能前者。
+    miss = in_order(collect, ["bool byPlayerSide = killer != null && (killer.IsMainCharacter || PetNestCompanionAgent.IsCompanionHealth(killer.Health));",
+                              "bool touched = member != null && member.PlayerTouched;", "if (!byPlayerSide && !touched) return;",
                               "string bossId = member == null ? BestiaryMapChampion.KillIdOf(victim) : null;",
-                              "if (!Team.IsEnemy(killer.Team, victim.Team)) return;", "if (IsBaseLevel()) return;",
+                              "if (!Team.IsEnemy(byPlayerSide ? killer.Team : Teams.player, victim.Team)) return;", "if (IsBaseLevel()) return;",
                               "countedInstances.Add(victimId)", "if (bossId != null) { RecordKill(bossId, false, BestiarySlot.Common); return; }"])
     if miss:
-        err("5 冠军之影击杀只经 CollectKill、过滤与家族同一套（主角亲手、敌对、非基地、实例去重）后记 BossId，缺: " + miss)
+        err("5 冠军之影击杀只经 CollectKill、过滤与家族同一套（主角或伙伴打倒、敌对、非基地、实例去重）后记 BossId，缺: " + miss)
     if collect.count("RecordKill(") != 2:
         err("5 CollectKill 里只许两处 RecordKill（家族一处、冠军之影一处，都在全部过滤之后）")
     if re.search(r"\bOnDead(?:Event)?\b|AddListener|\+=", champion):

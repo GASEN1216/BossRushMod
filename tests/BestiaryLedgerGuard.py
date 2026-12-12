@@ -13,7 +13,7 @@
 4. 单一死亡订阅：百兽志复用鸭皇图鉴那一个全局死亡订阅（计划 6.5 / 13.3）——全编译清单里不出现 += / -= BestiaryRuntimeModule.OnGlobalDead，
    BestiaryRuntimeModule.OnGlobalDead(target, info) 恰一处、是 CodexKillCollector.OnGlobalDead 的第一句（在图鉴开关门之前），
    Utilities/PlayerLifecycleRuntimeHooks.cs 里 Health.OnDead += / -= CodexKillCollector.OnGlobalDead 各恰一处；Bestiary/ 里不订任何死亡 / 受伤事件；OnGlobalDead 只转 BestiaryLedger.CollectKill；CollectKill 只有这一个调用点，
-   并保留主角亲手、敌对、非基地、Mode H、遗种巢随从与实例去重这几道过滤；收回（BestiaryRaid.Recall）只销毁、不经伤害与死亡。
+   并保留击杀口径（主角或伙伴打倒，或打中过后被补刀；2026-12-09）、敌对、非基地、Mode H、遗种巢随从与实例去重这几道过滤；收回（BestiaryRaid.Recall）只销毁、不经伤害与死亡。
 5. 页签只读：CodexView_Bestiary.cs 与 CodexBestiaryText.cs 只读 BestiaryLedger 的只读成员、只用 BestiaryLedgerRules 的纯查询，
    不碰 Store / Commit / RequestFlush / FlushPending / DevAutotestLedger* / SavesSystem，不原地改存档缓存。
 6. 立绘硬失败：GetBestiaryPortrait 只走 bundle（LoadBundleSprite），不回落官方图标、别的立绘或散图；页签不调 GetPortrait /
@@ -289,10 +289,13 @@ def main():
     collect = body_after(ledger, r"internal\s+static\s+void\s+CollectKill\s*\(", "BestiaryLedger.CollectKill")
     for need, why in (("IsMainCharacterHealth", "主角自己倒下不算"),
                       ("IsModeHRunInProgressSafe()", "Mode H 互换期间来源会被改写成主角"),
-                      ("killer.IsMainCharacter", "只算主角亲手打倒的"),
+                      ("killer.IsMainCharacter", "主角打倒的算"),
+                      ("PetNestCompanionAgent.IsCompanionHealth(killer.Health)", "伙伴打倒的算（2026-12-09 口径）"),
+                      ("member.PlayerTouched", "主角或伙伴打中过的，被补刀也算（2026-12-09 口径）"),
+                      ("if (!byPlayerSide && !touched) return;", "从头到尾没被主角或伙伴碰过的不算"),
                       ("GetComponent<BestiaryMember>", "只算百兽志成员"),
-                      ("PetNestCompanionAgent.IsCompanionHealth", "遗种巢随从不算"),
-                      ("Team.IsEnemy(", "只算敌对的"),
+                      ("PetNestCompanionAgent.IsCompanionHealth(target)", "遗种巢随从不算"),
+                      ("Team.IsEnemy(byPlayerSide ? killer.Team : Teams.player, victim.Team)", "只算敌对的；补刀的按主角阵营判"),
                       ("IsBaseLevel()", "基地里不算"),
                       ("countedInstances.Add(", "同一个实例只记一次"),
                       ("member.Storm", "岚染另记")):

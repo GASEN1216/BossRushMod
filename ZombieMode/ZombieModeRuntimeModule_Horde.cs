@@ -148,11 +148,20 @@ namespace BossRush
             }
         }
 
-        /// <summary>只打主角的一下（护甲照常减；source 为空时算环境伤害）。</summary>
-        internal void HordeDamagePlayer(CharacterMainControl source, Vector3 origin, float radius, float damage)
+        /// <summary>尸团只打主角。安全区挡住伤害或阵亡已结束本局时返回 false，停止后续击退和减速。</summary>
+        internal bool HordeDamagePlayer(CharacterMainControl source, Vector3 origin, float radius, float damage, float armorPiercing = 0f)
         {
-            if (damage <= 0f) return;
-            DealZombieModeAreaDamageToPlayer(runState.RunId, source, origin, radius, damage);
+            if (damage <= 0f || HordePlayerSheltered()) return false;
+            int runId = runState.RunId;
+            DealZombieModeAreaDamageToPlayer(runId, source, origin, radius, damage, null, armorPiercing);
+            return runId == runState.RunId;
+        }
+
+        /// <summary>主角在安全区里：尸团的碾压、勒紧、雪崩、盾击都不算（安全区挡丧尸，也该挡尸团）。</summary>
+        internal bool HordePlayerSheltered()
+        {
+            CharacterMainControl player = CharacterMainControl.Main;
+            return player != null && IsZombieModePositionInsideActiveSafeZone(player.transform.position);
         }
 
         internal void HordeSlowPlayer(float percent, float seconds)
@@ -180,10 +189,11 @@ namespace BossRush
                 ZombieModeTuning.ThreatTelegraphDelaySeconds,
                 null,
                 "ZombieMode_HordeSpitCloud",
-                new Color(0.46f, 0.74f, 0.38f, 0.50f));
+                new Color(0.46f, 0.74f, 0.38f, 0.50f),
+                shelteredBySafeZone: true);
         }
 
-        /// <summary>打散 / 击溃的奖励：涌动充能 + 支援令；击溃再给一个精英战利品匣。</summary>
+        /// <summary>打散 / 击溃的奖励：涌动充能 + 支援令；击溃再给一个精英战利品匣、下一次选卡多选一张。</summary>
         internal void HordeReward(bool defeated, Vector3 at)
         {
             int surge = defeated ? ZombieModeHordeTuning.DefeatSurge : ZombieModeHordeTuning.InterruptSurge;
@@ -192,14 +202,10 @@ namespace BossRush
             GrantZombieModeFieldRequisitionCharges(charges, defeated ? "HordeDefeated" : "HordeInterrupted");
             if (defeated)
             {
+                runState.BonusSurgePicksPending += ZombieModeHordeTuning.DefeatExtraCardPicks;
                 try { TrySpawnZombieModeEliteLootbox(runState.RunId, at); }
                 catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 尸团精英匣失败: " + e.Message); }
             }
-        }
-
-        internal void HordeBanner(string text)
-        {
-            if (owner != null && !string.IsNullOrEmpty(text)) owner.ShowBigBanner(text);
         }
 
         /// <summary>分裂者的尸球炸散出来的丧尸死时再裂一小只（照分裂者小分裂）。</summary>
@@ -212,6 +218,9 @@ namespace BossRush
         internal void HordeKillSelf(CharacterMainControl source, Vector3 origin)
         {
             if (source == null || source.Health == null || source.Health.CurrentHealth <= 0f) return;
+            // 点火那一下已经炸过了：标记成「技能已引爆」，死亡结算不再按自爆者再炸一次（之前点着的自爆者会连炸两下）。
+            ZombieModeEnemyRuntimeMarker marker;
+            if (HordeTryGetMarker(source, out marker)) marker.CustomExploderSkillDetonated = true;
             DamageInfo selfDamage = new DamageInfo(source);
             selfDamage.damageType = DamageTypes.normal;
             selfDamage.damageValue = Mathf.Max(source.Health.CurrentHealth + 1f, source.Health.MaxHealth + 1f, 1f);
@@ -230,14 +239,21 @@ namespace BossRush
         /// </summary>
         internal void HordePromoteBrute(CharacterMainControl character, ZombieModeEnemyRuntimeMarker marker)
         {
+            HordePromoteBrute(character, marker, ZombieModeHordeTuning.BruteScale);
+        }
+
+        /// <summary>同上，身子放大 visualScale 倍（尸蛇的蛇头更大一号）。</summary>
+        internal void HordePromoteBrute(CharacterMainControl character, ZombieModeEnemyRuntimeMarker marker, float visualScale)
+        {
             if (character == null || marker == null) return;
+            marker.HordeEnlarged = true;
             try
             {
                 Transform model = character.characterModel != null ? character.characterModel.transform : null;
                 if (model != null)
                 {
                     marker.VisualScaleRecords.Add(new ZombieModeVisualScaleRecord { Target = model, OriginalScale = model.localScale });
-                    model.localScale = model.localScale * ZombieModeHordeTuning.BruteScale;
+                    model.localScale = model.localScale * visualScale;
                 }
                 ApplyZombieModeHealthOnlyMultiplier(character, ZombieModeHordeTuning.BruteHealthMultiplier, marker);
                 ApplyZombieModeEnemyCombatStatMultipliers(character, 1.25f, ZombieModeHordeTuning.BruteSpeedMultiplier, marker);
@@ -247,6 +263,16 @@ namespace BossRush
             {
                 ModBehaviour.DevLog("[ZombieMode] 大块头成形失败: " + e.Message);
             }
+        }
+
+        /// <summary>只把身子放大（尸墙的举盾者）：缩放记进 VisualScaleRecords，死亡 / 清理时照变异缩放一并还原。</summary>
+        internal void HordeScaleModel(CharacterMainControl character, ZombieModeEnemyRuntimeMarker marker, float visualScale)
+        {
+            Transform model = character != null && character.characterModel != null ? character.characterModel.transform : null;
+            if (model == null || marker == null) return;
+            marker.HordeEnlarged = true;
+            marker.VisualScaleRecords.Add(new ZombieModeVisualScaleRecord { Target = model, OriginalScale = model.localScale });
+            model.localScale = model.localScale * visualScale;
         }
 
         /// <summary>猎手从圈外扑进来：摆到圈外 radius 处，照猎手冲刺的写法朝主角扑一下。</summary>
@@ -268,7 +294,8 @@ namespace BossRush
                 }
                 int runId = runState.RunId;
                 ZombieModeBossVisuals.Pulse(instance.Marker);
-                boss.PopText(L10n.T("BossRush_ZombieMode_BossSkill_HunterDash"));
+                ZombieModeHordeFx.Bark(boss);
+                ZombieModeHordeFx.Cue(boss.transform.position, 2f);
                 GameObject telegraph = CreateZombieModeFlatZoneVisual(
                     "ZombieMode_HunterDashTelegraph", boss.transform.position,
                     ZombieModeTuning.HunterDashRadius, 0.02f, new Color(0.62f, 0.16f, 0.10f, 0.6f));

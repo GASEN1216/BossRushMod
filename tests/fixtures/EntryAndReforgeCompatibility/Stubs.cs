@@ -154,6 +154,7 @@ namespace BossRush
     public static class PropertyLockSystem
     { public static bool IsPropertyLocked(Item item, string key, PropertyType type) { return item.Locked.Contains(key); } }
     public static class ReforgeDataPersistence { public static void MarkAsRestored(Item item) { } }
+    public static class CustomItemRuntimeStateHelper { public static void RefreshDerivedRuntimeState(Item item) { } }
     public static class L10n { public static string T(string cn, string en) { return en; } }
     public static partial class ReforgeSystem
     {

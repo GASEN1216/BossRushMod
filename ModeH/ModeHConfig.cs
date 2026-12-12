@@ -183,16 +183,24 @@ namespace BossRush
         public const int MaxRealStakeItemsPerMatch = 3;
 
         /// <summary>
-        /// 押钱档位（2026-09-24 owner 拍板：仓库物品在出击地图上押不了，改成玩家自己选押多少钱）。
-        /// 下标 0 = 不押。选人页与结算页页脚的一排分段按钮就是这几档。
+        /// 押钱快捷档：押当前余额的百分之几（2026-12-09 owner：不写死金额，去掉一档，留 33% 和 66%；按钮上写算出来的钱数）。
+        /// 下标 0 = 不押。选人页与结算页页脚的一排分段按钮就是这几档；超过本场上限时按上限押。
         /// </summary>
-        public static readonly long[] CashBetAmounts = { 0L, 1000L, 5000L, 20000L };
+        public static readonly int[] CashBetWalletPercents = { 0, 33, 66 };
 
         /// <summary>
         /// 押钱赔付的庄家抽水（‰）。赢了拿回 = 押金 ×（1000 − 抽水）÷ 假定胜率：
         /// 假定胜率准的时候，每押 100 长期亏 8（owner：「总体下来玩家的钱是慢慢往下掉的，这才符合赌徒的性质」）。
         /// </summary>
         public const int CashBetHouseCutPermille = 80;
+
+        /// <summary>
+        /// 入场费（2026-12-09 owner：「要收入场费，避免一直保守也能稳步增长」；实测押热门的庄家优势只有 2%～6%，同日定 5%）：每押一场收一次，押金（押物品按估值）的
+        /// CashBetEntryFeePermille‰，最少 CashBetEntryFeeMin，向上取整到 10；输赢都不退，只有技术中止原样退回时连押金一起退。
+        /// 抽水管「赔率准时长期亏」，入场费管「专押稳赢的一边、每把赚一点」：押 1000 赌八成胜率只多拿 150，入场费 500 先吃掉。
+        /// </summary>
+        public const int CashBetEntryFeePermille = 50;
+        public const long CashBetEntryFeeMin = 500L;
 
         /// <summary>
         /// 各赔率档（下标 = 赔率 1–5）的假定胜率（‰），故意取偏高的保守值：宁可赔少也不能让押钱变成印钞机。

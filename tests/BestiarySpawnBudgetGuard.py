@@ -121,7 +121,8 @@ def main():
     errors = []
     sources = {p.name: clean_source(p.read_text(encoding="utf-8-sig")) for p in sorted(DIR.rglob("*.cs"))}  # 连 Fx/、Save/ 一起读
     patches = sources.get("BestiarySpawnerPatches.cs", "")
-    raid = sources.get("BestiaryRaid.cs", "")
+    # BestiaryRaid 的 Dev 只读观测（DevSpawnFamily 等）按行数预算拆在 BestiaryRaidDevProbe.cs，两份合起来按一个类读。
+    raid = sources.get("BestiaryRaid.cs", "") + "\n" + sources.get("BestiaryRaidDevProbe.cs", "")
     module = sources.get("BestiaryRuntimeModule.cs", "")
     data = sources.get("BestiaryData.cs", "")
     actors = sources.get("BestiaryActors.cs", "")

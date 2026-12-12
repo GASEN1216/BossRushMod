@@ -57,7 +57,7 @@ namespace BossRush
             if (quirk == PetNestQuirk.Plain) return false;
             if (quirk == PetNestQuirk.Space)
             {
-                if (!OnSkyIsland()) return false;
+                if (!SkyIslandSceneReferenceBridge.IsActiveScene) return false;
                 gesture = PetNestGesture.Hop;
                 return true;
             }
@@ -69,8 +69,7 @@ namespace BossRush
                 return true;
             }
 
-            Weather weather;
-            if (!TryWeather(out weather)) return false;
+            Weather weather = WeatherManager.GetWeather();
             bool snow = weather == Weather.Snow;
             bool rain = weather == Weather.Rainy;
             bool storm = weather == Weather.Stormy_I || weather == Weather.Stormy_II;
@@ -136,28 +135,6 @@ namespace BossRush
                 default: return PetNestGesture.None;
             }
         }
-
-        private static bool TryWeather(out Weather weather)
-        {
-            weather = Weather.Sunny;
-            try
-            {
-                if (WeatherManager.Instance == null) return false;
-                weather = WeatherManager.GetWeather();
-                return true;
-            }
-            catch (Exception)
-            {
-                // 天气没就绪：今天就当没有天气
-                return false;
-            }
-        }
-
-        private static bool OnSkyIsland()
-        {
-            try { return SkyIslandSceneReferenceBridge.IsActiveScene; }
-            catch (Exception) { return false; }
-        }
     }
 
     /// <summary>记忆里要显示的地名、目的地名、物品名。查不到返回 null，那条回忆就不说。</summary>
@@ -165,9 +142,7 @@ namespace BossRush
     {
         internal static string PlaceName(string sceneId)
         {
-            if (string.IsNullOrEmpty(sceneId)) return null;
-            string name = CodexSceneNames.Resolve(sceneId);
-            return string.IsNullOrEmpty(name) ? null : name;
+            return CodexSceneNames.Resolve(sceneId);
         }
 
         internal static string DestinationName(string destinationId)

@@ -6,7 +6,7 @@
 // 串按 NpcQuestCatalog 的序号存：旧档的数组比现在短（第一批只有 3 串），缺的按没接过读。recorded 用一个 int 的 0–30 位。
 // 存槽、写屏障与物理保存复用共享管线（形态同 ArchaeologistPersistence）。
 // 交付在 BeginDelivery / EndDelivery 之间：「交过了」、收走的物品、发下的蓝图同一批落盘；
-// 交付发了钱时，同一批再带上官方经济存档（口径同 SkyIslandStoryService.CollectPendingCash），读档不会钱和事实对不上。
+// 交付时，同一批采集官方经济和经验。SaveFile(false) 不会触发官方 OnCollectSaveData。
 // ============================================================================
 
 using System;
@@ -49,7 +49,6 @@ namespace BossRush
         private Func<bool> assetCollector;
         private Func<bool> collectorBeforeDelivery;
         private bool deliveryActive;
-        private bool cashSnapshotRequired;
 
         internal NpcQuestPersistence(Action onSlotChanged)
         {
@@ -91,9 +90,6 @@ namespace BossRush
             return true;
         }
 
-        /// <summary>交付发了钱：同一批物理保存带上官方经济存档。</summary>
-        internal void MarkCashPaid() { cashSnapshotRequired = true; }
-
         internal void EndDelivery(bool committed)
         {
             if (!deliveryActive) return;
@@ -116,7 +112,6 @@ namespace BossRush
             deliveryActive = false;
             assetCollector = null;
             collectorBeforeDelivery = null;
-            cashSnapshotRequired = false;
             coordinator.NotifySlotChanged();
             if (slotChanged != null) slotChanged();
         }
@@ -130,33 +125,29 @@ namespace BossRush
             deliveryActive = false;
             assetCollector = null;
             collectorBeforeDelivery = null;
-            cashSnapshotRequired = false;
         }
 
         string IBossRushSaveBatchSource.LogPrefix { get { return Prefix; } }
         bool IBossRushSaveBatchSource.HasPendingWrite { get { return store != null && store.HasPendingWrite; } }
         bool IBossRushSaveBatchSource.IsStoreFaulted { get { return store != null && store.IsStoreFaulted; } }
-        bool IBossRushSaveBatchSource.HasSnapshotObligation { get { return assetCollector != null || cashSnapshotRequired; } }
+        bool IBossRushSaveBatchSource.HasSnapshotObligation { get { return assetCollector != null; } }
         string IBossRushSaveBatchSource.LastError { get { return store == null ? null : store.LastError; } }
 
         bool IBossRushSaveBatchSource.CollectSnapshot(out string error)
         {
             error = null;
             if (deliveryActive) { error = "npc_quest_delivery_active"; return false; }
-            if (assetCollector != null && !assetCollector()) { error = "npc_quest_assets_unavailable"; return false; }
-            if (!cashSnapshotRequired) return true;
-            try
-            {
-                if (SavesSystem.IsSaving || Duckov.Economy.EconomyManager.Instance == null) { error = "npc_quest_economy_unavailable"; return false; }
-                SavesSystem.Save<Duckov.Economy.EconomyManager.SaveData>("EconomyData",
-                    (Duckov.Economy.EconomyManager.SaveData)Duckov.Economy.EconomyManager.Instance.GenerateSaveData());
-                return true;
-            }
-            catch (Exception e)
-            {
-                error = "npc_quest_economy_snapshot_failed: " + e.Message;
-                return false;
-            }
+            if (assetCollector == null) return true;
+            if (!assetCollector()) { error = "npc_quest_assets_unavailable"; return false; }
+
+            var economy = Duckov.Economy.EconomyManager.Instance;
+            var experience = Duckov.EXPManager.Instance;
+            if (economy == null || experience == null) { error = "npc_quest_rewards_unavailable"; return false; }
+
+            // 与官方 EconomyManager.Save、EXPManager.Save 使用相同的快照、类型和键。
+            SavesSystem.Save("EconomyData", (Duckov.Economy.EconomyManager.SaveData)economy.GenerateSaveData());
+            SavesSystem.Save("EXP_Value", (long)experience.GenerateSaveData());
+            return true;
         }
 
         bool IBossRushSaveBatchSource.FlushPending() { return store.FlushPending(); }
@@ -164,7 +155,6 @@ namespace BossRush
         void IBossRushSaveBatchSource.OnPhysicalSaveSucceeded()
         {
             assetCollector = null;
-            cashSnapshotRequired = false;
         }
 
         internal static int ReadSchemaVersion(string raw)

@@ -20,7 +20,7 @@ SCRIPT_FIXTURES = (
     "TidegateStoryTransactions",
     "TidegateExportOrigin",
     "SandstormChampionPool",
-    "DragonBreathZombieRuntime",
+    "DragonBreathZombieRuntime", "DragonKingBossGunReforge",
     "FieldAdventureMimicRuntime", "FieldAdventureDeliveryRuntime", "FieldAdventurePrototypeRuntime",
     "FieldAdventureVisuals", "PrototypeCommissionLifecycle", "FieldAdventurePrototypeCompletion",
     "ResidualSunShield", "EclipseBloomRuntime", "EclipseBloomParticles",

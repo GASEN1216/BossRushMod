@@ -490,6 +490,10 @@ def check_affixes(errors):
             "[Affix] 压收波必须有上限，超时散掉剩下的身体照常收波")
     require(errors, "HandleBearerDeath(bearer);" in tick and "HandleBodyDeath(body);" in tick,
             "[Affix] 每帧兜底认死亡（OnDead 可能被别的订阅者截断）")
+    blink = compact(body_of(affix, "private void TickBlink(ArenaAffixBearer bearer, float dt)"))
+    # 2026-12-11 玩家反馈「龙皇加闪现会卡」：首领在无敌演出里（护子悬空、转阶段隐身）不闪，蓄到一半的作废。
+    require(errors, (blink or "").startswith("CharacterMainControlbody=bearer.Body;if(body.Health!=null&&body.Health.Invincible){if(bearer.BlinkWindup>=0f)bearer.BlinkWindup=-1f;"),
+            "[Affix] 闪现必须在首领无敌时先停手、作废蓄力")
     fell = compact(body_of(affix, "private void MemberFell(ArenaAffixTwinPair pair, CharacterMainControl who, Vector3 at, float share)"))
     require(errors, "if(pair.Revives>=ArenaTrialsTuning.TwinMaxRevives)return;" in fell,
             "[Affix] 双生一对的拉起次数必须有上限（否则两只轮流倒下永远打不完）")

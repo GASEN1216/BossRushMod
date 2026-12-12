@@ -1,5 +1,24 @@
 # Mode H：百战留痕（黑市鸭王杯）
 
+2026-12-12 押注复核（COMPAT）。中断重打时，战报与名人堂沿用账本冻结的预测胜率。旧账本没有冻结分母时沿用其原赔率档。自选上限在入场费向上取整时精确到元，例如余额 10,502、预计返还倍率 x1.02 时，最多能押 10,000。能否接收返还按扣掉押金和入场费后的余额计算。勾选零估值物品仍收最低入场费 500，选择「不押」免费。对应检查见 `ModeHCashBetGuard` 与 `ModeHItemBetLedger`。
+
+2026-12-09 押注钱来得太快：龙王系数、预测胜率报价、入场费、实测战力表、百兽志与小明进池（COMPAT / SCHEMA+，L1/L2 + 隔离进程 L3）：
+- 根因一（龙王）：官方 `Health.Hurt` 对 AI 打 AI 的伤害乘「攻击方 ÷ 受击方」的 `aiCombatFactor`。鸭王杯的官方 Boss 在 `ModeHSpawnBridge` 统一是 1，但焚天龙皇、龙裔从官方 `Boss_Red` 克隆来是 30，女巫从 `Ghost` 来是 1.2。隔离副本实测龙王单只 16 秒打光 25 只官方 Boss，自己只掉 14% 血。改法：`ApplyGroupCustomCombatFactor`（`ModeHRuntimeModule_GroupFlow.cs`）按 `ModeHGroupConfig.CustomAiCombatFactor` 改托管工厂单独克隆的 runtime preset，龙王 2，龙裔、女巫 1；女巫的幽灵随从用官方共享 preset，不碰。守卫 `ModeHGroupCombatFactorGuard`。
+- 根因二（赔率）：原先赔率只看两队战力差落在哪一档，档位的假定胜率是拍的；战力本身按「生命 × 伤害」公式估，和实战差得远（风暴 Boss 5 公式 308、实测约 960；街机 Boss 公式 557、实测约 170）。押看起来弱、其实强的那边，长期就是赚的；自选金额能押到钱包上限，几把滚到几百万。
+- 实测战力表 `ModeHGroupPowerTable`（switch 常量表）：隔离副本 2 倍速连打 210 场随机两队（红蓝战力比 0.6～1.6，含百兽志与小明），记谁赢和每只的输出、血量。模型：一边赢的概率 = 我方合计^K ÷（我方^K + 对方^K）；每只的对数战力向「实测每秒输出 × 血量」估值收缩（σ = 0.25，五折交叉验证选），缩放到官方 Boss 平均约 224（场次战力目标的单位不变）。表里没有的按 `ComputeOfficialPower` 公式估。脚本与原始对局在 `docs/guides/isolated-sampling/modeh-calibration/`（私有同步，README 有复跑命令）；要重标就重跑同样的批量对战再生成这张表。
+- 自定义 Boss 同一口径：龙裔 360（58 场）、女巫 930（42 场）；龙王单挑一群 30 场，对面 2900 以下 19 胜 1 负、3000 以上 1 胜 9 负，取 3100（`DragonKingPower`）。同日早先按公式战力粗测的 4200 是同一个强度，只是口径不同。
+- 报价 `ModeHGroupOdds`（`ModeHGroupRoster.cs`）：押的那队预测胜率 = 上面的模型，K = `WinModelExponent` = 7，夹在 80‰～900‰；赢了拿回 = 押金 × 920 ÷ 预测胜率‰。K 同日先按标定批次的留一折回测取 6；按正式抽队另打的 101 场（`prod1`）里热门实赢 76 场，6 把热门报低了，「只押稳的」一季七成人小赚。于是先改成 8（`prod1` logloss 0.529 对 0.540）。抽队收窄后按新规则再打 150 场（`prod2`），强弱差小时 8 把强弱算大了，押冷门反而小赚；两批合计 251 场 K = 6 / 7 一样准，定 7：押热门、押冷门每注都亏约 12%（含抽水与 5% 入场费）。锁盘时 `EnsureGroupOddsQuote` 写 `_groupLockedWinPermille`，`ReserveStandingCashBet` 经 `LockedGroupWinPermille()` 传给 `TryReserve` / `TryReserveItems` 的 `quotedWinPermille`，作为账本冻结的赔付分母；旧赔率档（DTO、分档统计、名人堂）取 `TierFor` 最近的一档。群战不再走「分档实际胜率自动下调」（单挑版仍走）。
+- 入场费（owner：「要收入场费，避免一直保守也能稳步增长」）：`ModeHConfig.CashBetEntryFeePermille` = 50（先定 30，留出验证押热门只亏约 2%，owner 同日提到 5%）、`CashBetEntryFeeMin` = 500，押物品按估值算，向上取整到 10。与押金同批扣（押物品时只扣入场费），写进账本新字段 `fee`（可选字段，旧档缺省 0）；结算赢输都不退，只有 `TryRefund`（放弃赛季时没开打的）连押金一起退；自选上限 `MaximumStake` 给入场费留出余额（`StakeAffordable`）；名人堂按季净赚、本场总结、季内净赚都扣它。守卫 `ModeHCashBetGuard` 第 8 条。
+- 抽队：红队按蓝队战力 × 0.83～1.2（对数均匀，±5%、至少 ±60）抽（同日由 0.75～1.33 收窄，owner：没意思的局尽量少），K = 7 时热门预测胜率都在 85% 以内；龙王局那一群按龙王战力 ±5%。
+- 进池：小明（`Character_Ming`，宿主 Boss 表为了波次刷怪排除它）单独补进；百兽志的普通家族（普通 / 夜行 / 天气 / 稀有 / 精英槽位、没有自制身体，共 58 种）经 `ModeHGroupBeasts`：官方底模克隆 + `BestiaryActors.Tune`（缓存到模块销毁），走官方生成事务，生成后 `Outfit` 换装并套体型；不挂 `BestiaryMember`，不进百兽志计数。每队最多 6 只（`MaxBeastsPerSide`），不算进场次战力目标的平均。家族招式要靠出击里的百兽志生态，鸭王杯没有，只带数值、外观与固定武器。巢穴主、红月团、斥候、风痕、拟态、群飞与自制身体的不上；日蚀花冠、沙暴冠军与丧尸 Boss 和玩家 / 宿主运行时绑死，也不上。
+- 验证：回归 `ModeHGroupRoster`（报价单调、上下限、红蓝比 0.79～1.25、热门胜率超过 85% 的局不超过 3%、百兽志每队 ≤ 6、小明只进一次）；隔离副本按正式抽队规则跑验证批次（见 FIX_TRACKER 同日条目），赛前页文字检查与截图。
+- 快捷档（owner：「不要写死金额，去掉一个，一个押本钱 33%、一个 66%」）：`ModeHConfig.CashBetWalletPercents = {0, 33, 66}`，按钮上直接写算出来的钱数（owner 追加：不写百分比）；`ModeHCashBetService.StandingAmountFor(odds, quoted)` 按开打锁盘时的余额算（`WalletShare`），再按本场 `GetMaximumStandingAmount` 封顶，所以押低胜率一边时 66% 也可能只押到上限；锁盘 `ReserveStandingCashBet` 用锁定的赔率与预测胜率算金额。
+- 押注区（owner 选方案 A）：
+  - 押哪队改成点队伍列头：`ModeHPageContent.PlayerSidePick` / `EnemySidePick` 交给 `ModeHUIPages.CreateSidePickHeader` 画，去掉「押哪边赢」一行。沿用押注、记了方向时列头不能点（`BuildGroupSidePick` 的 open）。
+  - 押注行是「不押 / 两个金额 / 更多」。自选金额和押物品收进「更多」（`_betMoreOpen`，纯界面状态），展开的一行排在押注行上面。
+- 复审整改（2026-12-09，CR-2026-12-09-012～014、024）：押物品时另扣的现金入场费写进模式行、押注后缀和选物页正文（`DescribeItemEntryFee`）。名人堂「冷门」改看锁盘时押的那队预测胜率：每场结果串尾带 `|wp<千分比>`，赛季记录 `maxOddsWin` 存 10000 + 押中场次里最低的预测胜率‰（不加 DTO 字段，`ModeHCanonicalDigest` 不变），低于 50% 才叫冷门，倍率按当时报价格式化；旧档的离散档按 `CashBetAssumedWinPermilleByOdds` 换算（`ModeHGroupHallOfFame.TryGetUpsetWinPermille`）。两档快捷金额封顶后合成一个按钮时，点已选中的那个保留当前档位，不再改成第一档。百科把 0.83～1.2 写成抽取目标，注明凑出来实际约 0.76～1.27。
+- 不改：抽水 8%、名人堂规则；两队仍只在运行时，中断重进照旧重抽。
+
 2026-10-07 独立复审（COMPAT / WIRE+，L1/L2）：正式账户付款的官方 `Pay(Cost)` 预检仍把背包现金相加，接近 long 上限时会溢出误拒。押注 Commit 仅在该和超限时走已核对下界的 `Add(delta)`，普通金额保留原付款通知；只扣本金、不扣现金物品、冻结赔付与一次结算不变。`SaveFailureRecovery` 钱包替身补此官方语义，移除边界分支实际转红。H 的唯一物理写点与共享内容引擎同时复用 `BossRushSaveFileThrottle.RunSaveFile`，只释放本次同步异常留下的官方 saving 闩，保留 pending 并按现有协调器重试；不接管官方自己触发的保存，也不读取或迁移玩家档。详见 `docs/contracts.md` §7.1。
 
 2026-10-07 独立复审（COMPAT，L1/L2）：押注账本单次键写 / 回读失败会使共享 store 的故障标记保持到销毁，原 Tick 因此无法完成保存和结算。`CashBetJournal` 现在只在故障时按秒重试，替换 store 前先校验同槽 accepted 记录，新 store 无缓存时先订阅再接回记录；原协调器、冻结赔率、现金与实物快照义务继续保留。换槽重载新槽，不迁入旧本金或奖品。现金锁盘／结算和实物已送达后的故障均由真实生产回归覆盖，重启不重复扣赔或发奖。
@@ -510,7 +529,7 @@ Intermission / TransferWindow / HallOfFame / Suspended`，**没有任何一条�
 
 **现行玩家侧押注只有这一种。** 起因：`PlayerStorage` 只在基地场景存在，鸭王杯在出击地图上打，下一节的真实仓库押品链在比赛里恒为 `slot_storage_unavailable`，赔率页的押品选择器因此整块不画（`RealStakeSelectorEnabled` 为假）。owner 拍板改押钱：看比赛输赢、按赔率抽水，长期让玩家的钱慢慢往下掉。
 
-- 档位 `ModeHConfig.CashBetAmounts = {0, 1000, 5000, 20000}` 加「自选金额」和「押物品」，默认不押、读档回到不押；在每场双方对照页与赔率页选择（`AppendCashBetRow`）。快捷档仍受当前钱包 / 返还倍率的锁盘上限约束，选人页与结算页不提前选择下一场押注。
+- 档位 `ModeHConfig.CashBetAmounts = {0, 1000, 5000, 20000}`（2026-12-09 起换成按余额 33% / 66% 的 `CashBetWalletPercents`，见顶部一节）加「自选金额」和「押物品」，默认不押、读档回到不押；在每场双方对照页与赔率页选择（`AppendCashBetRow`）。快捷档仍受当前钱包 / 返还倍率的锁盘上限约束，选人页与结算页不提前选择下一场押注。
 - 赔付：赢了拿回 `押金 × (1000 − 80) ÷ 假定胜率‰`，向下取整到 10；假定胜率表 `CashBetAssumedWinPermilleByOdds`（x1…x5 = 850/700/550/420/300）。每档满 20 场后取 `max(表, 实际胜率)`，只会让赔付变少。
 - 资金：`ModeHCashBetService` 的账本是本槽 JSON 字符串存档 `BossRush_ModeHCashBet_v1`（`BossRushSlotJsonStore` + `BossRushSaveCoordinatorEngine`，现金快照同批落盘）；Reserved → Settled / Refunded 单向，结算与退回至多一次。v3 内增加可选 `payoutNumerator` / `payoutDenominator` 保存锁盘真实赔付分数，旧档缺省为 0，按旧档位规则恢复；`settlementResult` 记录赢 / 输，避免 0 返还赢注显示为输。明确声明但解析失败的金额、倍率或结果会触发写屏障。赛季 DTO 不动（canonical digest 反射全部公有字段）。
 - 接线：锁盘落盘后下注（`ReserveStandingCashBet`，随后直接生成）；本场结算处结算（`SettleCashBetForMatch` → `SettleReservedBet`）；两处读档与开新赛季对账（`ReconcileCashBetOnRestore`）。

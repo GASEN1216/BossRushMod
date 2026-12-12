@@ -6,10 +6,9 @@
 // 只留文字：不在 NPC 身边刷实体、不改好感、不给东西。那户人问候 / 闲聊时偶尔说一句它的近况，
 // 接点与生日见闻、百兽志见闻同一处（NPCDialogueSystem.GetDialogue），排在两者之间。
 // 口吻跟人设：叮当自称「叮当」；无声钟守不开口，只在铜牌上写字。只说见闻，不讲机制。
-// 不熟任何人时照旧放回外面，不记。Dev 专用测试 NPC（蓝图 testNpc）不收养。全程 no-throw，无缓存、无订阅。
+// 不熟任何人时照旧放回外面，不记。Dev 专用测试 NPC（蓝图 testNpc）不收养。收养记录已在读档和复制时过滤空条目。
 // ============================================================================
 
-using System;
 using System.Collections.Generic;
 
 namespace BossRush
@@ -25,130 +24,89 @@ namespace BossRush
         /// <summary>现在送走的话去谁家：配偶优先，不然好感最高的（一样高随便挑一个）。谁都不熟返回 null。</summary>
         internal static string PickHome()
         {
-            try
-            {
-                string spouse = AffinityManager.GetCurrentSpouseNpcId();
-                if (CanAdopt(spouse)) return spouse;
+            string spouse = AffinityManager.GetCurrentSpouseNpcId();
+            if (CanAdopt(spouse)) return spouse;
 
-                List<string> ids = AffinityManager.GetRegisteredNpcIds();
-                string best = null;
-                int bestLevel = MinLevel - 1;
-                int ties = 0;
-                for (int i = 0; i < ids.Count; i++)
-                {
-                    string id = ids[i];
-                    if (!CanAdopt(id)) continue;
-                    int level = AffinityManager.GetLevel(id);
-                    // 不够熟的不算（不能拿「起点」当并列：bestLevel 的初值本身就低于门槛）
-                    if (level < MinLevel || level < bestLevel) continue;
-                    if (level > bestLevel)
-                    {
-                        best = id;
-                        bestLevel = level;
-                        ties = 1;
-                        continue;
-                    }
-                    // 一样熟：蓄水池抽样，谁都有机会
-                    ties++;
-                    if (UnityEngine.Random.Range(0, ties) == 0) best = id;
-                }
-                return best;
-            }
-            catch (Exception)
+            List<string> ids = AffinityManager.GetRegisteredNpcIds();
+            string best = null;
+            int bestLevel = MinLevel - 1;
+            int ties = 0;
+            for (int i = 0; i < ids.Count; i++)
             {
-                return null;
+                string id = ids[i];
+                if (!CanAdopt(id)) continue;
+                int level = AffinityManager.GetLevel(id);
+                // 不够熟的不算（不能拿「起点」当并列：bestLevel 的初值本身就低于门槛）
+                if (level < MinLevel || level < bestLevel) continue;
+                if (level > bestLevel)
+                {
+                    best = id;
+                    bestLevel = level;
+                    ties = 1;
+                    continue;
+                }
+                // 一样熟：蓄水池抽样，谁都有机会
+                ties++;
+                if (UnityEngine.Random.Range(0, ties) == 0) best = id;
             }
+            return best;
         }
 
         /// <summary>那户人的名字；查不到返回 null。</summary>
         internal static string HomeName(string npcId)
         {
-            try
-            {
-                INPCAffinityConfig config = string.IsNullOrEmpty(npcId) ? null : AffinityManager.GetNPCConfig(npcId);
-                string name = config != null ? config.DisplayName : null;
-                return string.IsNullOrEmpty(name) ? null : name;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
-
-        /// <summary>这户人家里有几只你送去的崽（图鉴页用）。</summary>
-        internal static int CountAt(string npcId)
-        {
-            List<PetNestAdoptionEntry> adoptions = Adoptions();
-            int count = 0;
-            for (int i = 0; i < adoptions.Count; i++)
-                if (adoptions[i] != null && adoptions[i].npcId == npcId) count++;
-            return count;
+            INPCAffinityConfig config = string.IsNullOrEmpty(npcId) ? null : AffinityManager.GetNPCConfig(npcId);
+            string name = config != null ? config.DisplayName : null;
+            return string.IsNullOrEmpty(name) ? null : name;
         }
 
         /// <summary>图鉴页的一行：「送去别人家的 N 只：叮当家 2 只、羽织家 1 只」；一只都没有返回 null。</summary>
         internal static string DescribeHomes()
         {
-            try
+            List<PetNestAdoptionEntry> adoptions = PetNestPersistenceAccess.Museum.adoptions;
+            if (adoptions.Count == 0) return null;
+            List<string> homes = new List<string>();
+            List<int> counts = new List<int>();
+            for (int i = 0; i < adoptions.Count; i++)
             {
-                List<PetNestAdoptionEntry> adoptions = Adoptions();
-                if (adoptions.Count == 0) return null;
-                List<string> homes = new List<string>();
-                List<int> counts = new List<int>();
-                for (int i = 0; i < adoptions.Count; i++)
+                PetNestAdoptionEntry entry = adoptions[i];
+                int at = homes.IndexOf(entry.npcId);
+                if (at < 0)
                 {
-                    PetNestAdoptionEntry entry = adoptions[i];
-                    if (entry == null || string.IsNullOrEmpty(entry.npcId)) continue;
-                    int at = homes.IndexOf(entry.npcId);
-                    if (at < 0)
-                    {
-                        homes.Add(entry.npcId);
-                        counts.Add(1);
-                    }
-                    else counts[at]++;
+                    homes.Add(entry.npcId);
+                    counts.Add(1);
                 }
-                List<string> parts = new List<string>();
-                int total = 0;
-                for (int i = 0; i < homes.Count; i++)
-                {
-                    total += counts[i];
-                    string name = HomeName(homes[i]);
-                    if (name == null) continue;
-                    parts.Add(L10n.T(name + "家 " + counts[i] + " 只", name + " " + counts[i]));
-                }
-                if (total == 0) return null;
-                string list = string.Join(L10n.T("、", ", "), parts.ToArray());
-                return L10n.T("送去别人家的 " + total + " 只" + (list.Length > 0 ? "：" + list : string.Empty),
-                    "Living with friends: " + total + (list.Length > 0 ? " (" + list + ")" : string.Empty));
+                else counts[at]++;
             }
-            catch (Exception)
+            List<string> parts = new List<string>();
+            int total = adoptions.Count;
+            for (int i = 0; i < homes.Count; i++)
             {
-                return null;
+                string name = HomeName(homes[i]);
+                if (name == null) continue;
+                parts.Add(L10n.T(name + "家 " + counts[i] + " 只", name + " " + counts[i]));
             }
+            string list = string.Join(L10n.T("、", ", "), parts.ToArray());
+            return L10n.T("送去别人家的 " + total + " 只" + (list.Length > 0 ? "：" + list : string.Empty),
+                "Living with friends: " + total + (list.Length > 0 ? " (" + list + ")" : string.Empty));
         }
 
         /// <summary>这位 NPC 这次要不要说一句它家那只崽的近况；不说返回 null。</summary>
         internal static string TryNpcLine(string npcId)
         {
-            try
+            if (string.IsNullOrEmpty(npcId)) return null;
+            List<PetNestAdoptionEntry> adoptions = PetNestPersistenceAccess.Museum.adoptions;
+            if (adoptions.Count == 0 || UnityEngine.Random.value >= LineChance) return null;
+            PetNestAdoptionEntry pick = null;
+            int seen = 0;
+            for (int i = 0; i < adoptions.Count; i++)
             {
-                if (string.IsNullOrEmpty(npcId)) return null;
-                List<PetNestAdoptionEntry> adoptions = Adoptions();
-                if (adoptions.Count == 0 || UnityEngine.Random.value >= LineChance) return null;
-                PetNestAdoptionEntry pick = null;
-                int seen = 0;
-                for (int i = 0; i < adoptions.Count; i++)
-                {
-                    PetNestAdoptionEntry entry = adoptions[i];
-                    if (entry == null || entry.npcId != npcId || string.IsNullOrEmpty(entry.displayName)) continue;
-                    seen++;
-                    if (UnityEngine.Random.Range(0, seen) == 0) pick = entry;
-                }
-                return pick == null ? null : Line(npcId, pick.displayName, pick.personalityId);
+                PetNestAdoptionEntry entry = adoptions[i];
+                if (entry.npcId != npcId || string.IsNullOrEmpty(entry.displayName)) continue;
+                seen++;
+                if (UnityEngine.Random.Range(0, seen) == 0) pick = entry;
             }
-            catch (Exception)
-            {
-                return null;
-            }
+            return pick == null ? null : Line(npcId, pick.displayName, pick.personalityId);
         }
 
         private static bool CanAdopt(string npcId)
@@ -157,12 +115,6 @@ namespace BossRush
             DuckNpcBlueprint blueprint;
             if (PermanentDuckNpcRegistry.TryGetBlueprint(npcId, out blueprint) && blueprint != null && blueprint.testNpc) return false;
             return true;
-        }
-
-        private static List<PetNestAdoptionEntry> Adoptions()
-        {
-            PetNestMuseumData museum = PetNestPersistenceAccess.Museum;
-            return museum != null && museum.adoptions != null ? museum.adoptions : new List<PetNestAdoptionEntry>();
         }
 
         internal static string Line(string npcId, string name, string personalityId)

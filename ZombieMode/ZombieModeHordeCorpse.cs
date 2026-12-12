@@ -91,7 +91,7 @@ namespace BossRush
 
         /// <summary>
         /// 官方把视野外的角色渲染器挪到 SpecialCamera 层来藏（CharacterSubVisuals.SetRenderersHidden），原丧尸当时在视野外，
-        /// 复制品就会一直隐身：挪回 Character 层。挂在身上的别的东西（攻击预警等特效，不在这两层）不带走。
+        /// 复制品就会一直隐身：挪回 Character 层，并去掉隔墙透视那一遍（挤在尸团里会画成红网格）。挂在身上的别的东西（攻击预警等特效，不在这两层）不带走。
         /// </summary>
         private static void KeepModelOnly(GameObject copy)
         {
@@ -103,7 +103,10 @@ namespace BossRush
                 if (r == null) continue;
                 int layer = r.gameObject.layer;
                 if (layer == hidden) r.gameObject.layer = shown;
-                else if (layer != shown) r.enabled = false;
+                else if (layer != shown) { r.enabled = false; continue; }
+                Material[] mats = r.sharedMaterials;
+                Material[] solid = ZombieModeHordePalette.Solid(mats);
+                if (solid != mats) r.sharedMaterials = solid;
             }
         }
 
@@ -186,10 +189,16 @@ namespace BossRush
         /// <summary>竖着的胶囊受击面（尸山底座一圈）。</summary>
         internal static ZombieModeHordeHitShell Capsule(Transform parent, string name, float radius, float height, Vector3 center, Action<float, DamageInfo> onDamage)
         {
+            return Capsule(parent, name, radius, height, center, 1, onDamage);
+        }
+
+        /// <summary>胶囊受击面，direction 0/1/2 = 本地 X/Y/Z（尸蛇一节是横着的 Z）。</summary>
+        internal static ZombieModeHordeHitShell Capsule(Transform parent, string name, float radius, float height, Vector3 center, int direction, Action<float, DamageInfo> onDamage)
+        {
             return Create(parent, name, onDamage, go =>
             {
                 CapsuleCollider capsule = go.AddComponent<CapsuleCollider>();
-                capsule.direction = 1;
+                capsule.direction = direction;
                 capsule.radius = radius;
                 capsule.height = Mathf.Max(height, radius * 2f);
                 capsule.center = center;

@@ -341,6 +341,7 @@ namespace BossRush
                 BestiaryMember attacker = MemberOf(info.fromCharacter);
                 if (attacker != null) ApplyOnHit(attacker, watchedPlayer, Time.time);
                 if (attacker != null) MechanicPlayerHit(attacker, watchedPlayer, Time.time);
+                if (attacker != null) NotePlayerHit(info);
             }
             catch (Exception e) { WarnOnce("命中附带", e); }
         }

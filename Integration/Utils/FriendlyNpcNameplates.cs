@@ -98,7 +98,10 @@ namespace BossRush
 
         private void Update()
         {
-            bool visible = !BossRushUI.IsOfficialHudHidden() && !BossRushUI.IsGamePaused();
+            // 常驻组件，主菜单、开局动画、选难度、片尾里也在跑：那里没有关卡服务，读 CharacterMainControl.Main 每次都整场景扫描。
+            // 先过共享场景门（每帧只算一次，不扫描），不是可玩场景就收起。
+            bool visible = SceneRuntimeGate.CanRunGameplayRuntimeCached()
+                && !BossRushUI.IsOfficialHudHidden() && !BossRushUI.IsGamePaused();
             canvas.enabled = visible;
             if (!visible) return;
             Tick();
