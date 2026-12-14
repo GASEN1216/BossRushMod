@@ -78,6 +78,9 @@ namespace BossRush
                 RunSyncCase("MW_DRILL_SE", game.DevSouthEast);
                 RunSyncCase("MW_DRILL_E", game.DevEast);
                 RunSyncCase("MW_DRILL_STATES", game.DevStates);
+                RunSyncCase("MW_DRILL_PRESSURE", game.DevPressure);
+                RunSyncCase("MW_DRILL_TRAFFIC", game.DevTraffic);
+                RunSyncCase("MW_DRILL_TIMINGS", game.DevClocks);
                 bool ok = _failed == 0 && _skipped == 0 && !_reportWriteFailed;
                 _status = "Moonwatch " + (ok ? "PASS" : "INCOMPLETE") + " | pass=" + _passed + " fail=" + _failed;
                 WriteRaw("SUMMARY | " + _status);
@@ -306,6 +309,83 @@ namespace BossRush
             if (group == "outer.truck") Truck = next == "truck_on";
             if (group == "outer.culvert") Wet = wet;
             if (group == "armory") { closedDoors.Clear(); closedDoors.UnionWith(doors); }
+        }
+
+        // 只验水位组合与 A* 回放，不触发撤离、实际演出、物资或值班簿。
+        internal bool DevPressure(out string metrics, out string reason)
+        {
+            string phase = FloodPhase, seep = states?.Current("seep"), flood = states?.Current("flood");
+            int main = 0, peak = 0, dry = 0, high = 0, back = 0, cave = 0;
+            int before = navigation.Count("main"), below = navigation.Count("tunnel");
+            try
+            {
+                for (int i = 0; i < 3; ++i)
+                {
+                    bool crest = i == 1;
+                    if (states != null)
+                        states.SwitchTogether("flood", crest ? "peak" : "base", "seep", crest ? "high" : "dry",
+                            crest, Wet, closedDoors);
+                    else navigation.Apply(false, crest, Wet, closedDoors);
+                    int a = navigation.Count("main"), b = navigation.Count("tunnel");
+                    if (i == 0) { main = a; dry = b; }
+                    else if (i == 1) { peak = a; high = b; }
+                    else { back = a; cave = b; }
+                }
+            }
+            finally
+            {
+                if (states != null) states.SwitchTogether("flood", flood, "seep", seep, phase == "peak", Wet, closedDoors);
+                else navigation.Apply(false, phase == "peak", Wet, closedDoors);
+            }
+            bool ok = MoonwatchDrillJudges.Pressure(main, peak, dry, high, back, cave, out metrics, out reason);
+            if (navigation.Count("main") != before || navigation.Count("tunnel") != below ||
+                states?.Current("flood") != flood || states?.Current("seep") != seep)
+            { reason = "restore_water"; return false; }
+            return ok;
+        }
+
+        internal bool DevTraffic(out string metrics, out string reason)
+        {
+            int requests = 0, planned = 0, found = 0;
+            var cursor = new MoonwatchWaypoint();
+            Action<int> ask = i => requests++;
+            cursor.Tick(0, 4, 1, 0, ask);
+            cursor.Tick(.1f, 3, 1, 0, ask);
+            cursor.Tick(1.5f, 3, 1, 0, ask);
+            bool throttle = requests == 2 && cursor.Index == 0 && cursor.Tick(2, .9f, 1, 0, ask) && cursor.Index == 1;
+            string missing = "";
+            foreach (var pair in routes)
+                for (int i = 0; i < pair.Value.Points.Length; i++)
+                {
+                    planned++;
+                    try { RoutePoint(pair.Value.Points[i]); found++; }
+                    catch (InvalidOperationException) { if (missing.Length == 0) missing = pair.Key + "/" + i; }
+                }
+            bool ok = MoonwatchDrillJudges.Routes(routes.Count, planned, found, throttle, out metrics, out reason);
+            metrics += " firstMissing=" + missing;
+            return ok;
+        }
+
+        internal bool DevClocks(out string metrics, out string reason)
+        {
+            var counts = new int[4];
+            for (int i = 0; i < 100; ++i) counts[(int)MoonwatchRules.Roll(false, i)]++;
+            var hoist = new MoonwatchWinch();
+            int bells = 0;
+            Action<int> alarm = second => { if (second == 5 * (bells + 1)) bells++; };
+            hoist.Start();
+            hoist.Advance(17, true, alarm);
+            hoist.Advance(2, false, alarm);
+            bool paused = !hoist.Running && hoist.Seconds == 17;
+            hoist.Start();
+            hoist.Advance(23, true, alarm);
+            var tank = new MoonwatchReservoir();
+            tank.Stream(6, true);
+            tank.Stream(3, false);
+            bool empty = tank.Remaining == 0;
+            tank.Stream(1, false);
+            return MoonwatchDrillJudges.Clocks(counts[0], counts[1], counts[2], counts[3], bells, paused,
+                hoist.Landed, empty && tank.Remaining > 0, out metrics, out reason);
         }
 
         internal bool DevStates(out string metrics, out string reason)

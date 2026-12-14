@@ -24,6 +24,36 @@ namespace BossRush
             reason = ok ? "" : "missing_field_binding";
             return ok;
         }
+        internal static bool Pressure(int main, int peak, int dry, int high, int restoredMain, int restoredCave,
+            out string metrics, out string reason)
+        {
+            metrics = "main=" + main + "/" + peak + "/" + restoredMain +
+                " tunnel=" + dry + "/" + high + "/" + restoredCave;
+            bool ok = peak > 0 && main > peak && high > 0 && dry > high &&
+                restoredMain == main && restoredCave == dry;
+            reason = ok ? "" : "water_graph";
+            return ok;
+        }
+
+        internal static bool Routes(int total, int planned, int found, bool throttled,
+            out string metrics, out string reason)
+        {
+            metrics = "paths=" + total + " anchors=" + found + "/" + planned + " throttle=" + throttled;
+            bool ok = total == 11 && planned >= total * 2 && planned == found && throttled;
+            reason = ok ? "" : "route_anchor";
+            return ok;
+        }
+
+        internal static bool Clocks(int ordinary, int flood, int convoy, int moon, int alarms, bool stopped,
+            bool landing, bool refill, out string metrics, out string reason)
+        {
+            metrics = "events=" + ordinary + "/" + flood + "/" + convoy + "/" + moon +
+                " signals=" + alarms + " stopped=" + stopped + " landed=" + landing + " refill=" + refill;
+            bool ok = ordinary == 36 && flood == 24 && convoy == 20 && moon == 20 && alarms == 8 &&
+                stopped && landing && refill;
+            reason = ok ? "" : "trip_timers";
+            return ok;
+        }
         #endregion
     }
 }

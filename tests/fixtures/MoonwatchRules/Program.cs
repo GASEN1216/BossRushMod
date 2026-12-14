@@ -148,6 +148,13 @@ internal static class Program
         Check(!MoonwatchExitRules.Ferry(false, true, false, "base", 3000), "missing ferry");
         Check(!MoonwatchDrillJudges.Zone(0, 1, false, out drillMetrics, out drillReason), "zone missing boss");
         Check(MoonwatchDrillJudges.Zone(3, 6, true, out drillMetrics, out drillReason), "zone ready");
+        Check(MoonwatchDrillJudges.Pressure(30,25,12,9,30,12,out drillMetrics,out drillReason), "restore pressure");
+        Check(!MoonwatchDrillJudges.Pressure(30,25,12,9,30,11,out drillMetrics,out drillReason), "pressure leak");
+        Check(MoonwatchDrillJudges.Routes(11,260,260,true,out drillMetrics,out drillReason), "routes");
+        Check(!MoonwatchDrillJudges.Routes(11,260,259,true,out drillMetrics,out drillReason), "route gap");
+        Check(!MoonwatchDrillJudges.Routes(11,260,260,false,out drillMetrics,out drillReason), "route throttle");
+        Check(MoonwatchDrillJudges.Clocks(36,24,20,20,8,true,true,true,out drillMetrics,out drillReason), "trip timers");
+        Check(!MoonwatchDrillJudges.Clocks(48,32,20,0,8,true,true,true,out drillMetrics,out drillReason), "old pool");
         foreach (bool swap in new[] { false, true })
         {
             var count = new int[12];
