@@ -30,6 +30,21 @@ internal static class Program
         SetRewardsBeatSelling();
         GiftPreferences();
         OfficialBoxTiers();
+        int oldCount = CollectibleCatalog.Count;
+        int oldSeries = CollectibleCatalog.SeriesCount;
+        Check(CollectibleCatalog.GetSeries(CollectibleSeries.Moonwatch) == null, "release series");
+        Check(CollectibleCatalog.Get(BossRushItemIds.MwClapperboard) == null, "release index");
+        MoonwatchRaidScene.Enabled = true;
+        Check(CollectibleCatalog.BookTotal == 118 && CollectibleCatalog.Count == oldCount + 18, "expanded album");
+        Check(CollectibleCatalog.SeriesCount == oldSeries + 1, "dev series");
+        for (int i = oldCount; i < CollectibleCatalog.Count; i++)
+        {
+            var def = CollectibleCatalog.At(i);
+            Check(def.Series == CollectibleSeries.Moonwatch && CollectibleCatalog.Get(def.TypeId) == def, "extra item");
+            Check(def.LikedBy.Length == 0 && CollectibleCatalog.IsDroppable(def), "extra flags");
+        }
+        LocalizationCoversEveryItem();
+        MoonwatchRaidScene.Enabled = false;
         Console.WriteLine("CollectibleLoot: PASS (" + checks + " checks)");
     }
 

@@ -573,6 +573,9 @@ namespace BossRush
     internal static class BackMountainItems { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static class SkyIslandItems { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static class TidegateItems { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
+    // 以 Dev 口径把开发中的条目也纳入注册来源核验。
+    internal static class MoonwatchRaidScene { internal static bool Enabled { get { return true; } } }
+    internal static class MoonwatchItems { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static class LastShiftItems { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static class SkyIslandBossGearConfig { internal static bool EnsureRegistered(int id) { return false; } }
     internal static class CollectibleItems { internal static bool EnsureRuntimeRegistration(int id) { return false; } }

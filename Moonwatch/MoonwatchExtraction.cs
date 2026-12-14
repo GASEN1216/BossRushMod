@@ -21,6 +21,7 @@ namespace BossRush
 
         private readonly List<Exit> exits = new List<Exit>();
         private readonly MoonwatchWorld world;
+        private readonly MoonwatchSession session;
         private Exit current;
         private float held = -1f;
         private bool disposed, completed;
@@ -37,8 +38,9 @@ namespace BossRush
         internal MoonwatchExtraction(MoonwatchWorld world, MoonwatchSession run)
         {
             this.world = world;
+            session = run;
             bool west = run.Spawn.StartsWith("W", StringComparison.Ordinal), south = run.Spawn == "S1";
-            Add("lift", 10, () => run.Region == "G" && run.Powered);
+            Add("lift", 10, () => run.Region == "G" && run.CanLift);
             Add("east_tunnel", 10, () => true);
             Add("station_back", 10, () => west || south);
             Add("south_mouth", 10, () => west);
@@ -110,7 +112,25 @@ namespace BossRush
                 SetFallback(-1);
                 return false;
             }
-            if (inside != current) { HideCountdown(); current = inside; held = 0f; }
+            if (inside != current)
+            {
+                HideCountdown();
+                current = inside;
+                held = 0f;
+                if (inside.Id == "lift")
+                {
+                    float seconds = session.Powered ? 10 : 30;
+                    if (inside.Hold != seconds)
+                    {
+                        inside.Countdown?.Dispose();
+                        inside.Countdown = null;
+                        inside.Hold = seconds;
+                        try { inside.Countdown = new SkyIslandExtractionCountdown(inside.Anchor, seconds); }
+                        catch (Exception e) { ModBehaviour.DevLog("[Moonwatch] lift " + e); }
+                    }
+                }
+            }
+            if (current.Id == "lift" && held < 20) session.Crank(current.Anchor, advance);
             held += Math.Max(0f, advance);
             bool shown = current.Countdown != null && current.Countdown.Show(held);
             SetFallback(shown ? -1 : Mathf.CeilToInt(Mathf.Max(0f, current.Hold - held)));

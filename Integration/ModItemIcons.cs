@@ -146,6 +146,7 @@ namespace BossRush
                 ?? SkyIslandItems.IconNameOf(typeId)
                 ?? SkyIslandBossGearIconName(typeId)
                 ?? TidegateItems.IconNameOf(typeId)
+                ?? MoonwatchItems.IconNameOf(typeId)
                 ?? LastShiftItems.IconNameOf(typeId)
                 ?? BackMountainIconName(typeId)
                 ?? CollectibleItems.IconNameOf(typeId)

@@ -1063,6 +1063,146 @@
       "maxSize": 512
     },
     {
+      "path": "Assets/Items/moonwatch_access_card.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_armory_key.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_film_canister.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_claim_slip.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_master_negative.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_uncut_reel.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_lift_crank.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_clapperboard.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_commuter_ticket.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_worker_badge.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_siren_lens.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_film_splicer.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_generator_plate.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_director_megaphone.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_moon_shard.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_breaker_blade.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_pressure_lance.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_arrival_bell.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_duty_armband.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_flood_vest.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_ash_treads.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_bear_trap.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_bamboo_basket.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_guide_bullhorn.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_lunar_goggles.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_merit_rosette.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_abacus.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_vet_stethoscope.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_fang_string.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_eave_tile.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_storyteller_block.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_souvenir_magnet.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_model_dam.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_laser_reflector.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_mw_moon_chart.png",
+      "maxSize": 512
+    },
+    {
       "path": "Assets/Items/tidegate_handwheel.png",
       "maxSize": 512
     },

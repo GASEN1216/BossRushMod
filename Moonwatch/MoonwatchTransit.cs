@@ -138,15 +138,42 @@ namespace BossRush
                     case "main": at.y = kind == "lift" ? 10 : kind == "outlet" ? 0 : 3; break;
                     default: throw new InvalidOperationException("未识别区域 " + to);
                 }
-                MoonwatchDevices.Bind(root, "Interact/" + id, link.GetFloat("transferSeconds", 2),
-                    () => LinkLabel(kind, to),
-                    () => IsReady && !riding && region == from && (kind != "lift" || Powered)
+                float transferTime = link.GetFloat("transferSeconds", 2);
+                var device = MoonwatchDevices.Bind(root, "Interact/" + id, transferTime,
+                    () => kind == "lift" && !Powered ? L10n.T("插上摇把，手摇升井", "Slot in crank and wind the lift") : LinkLabel(kind, to),
+                    () => IsReady && !riding && region == from && (kind != "lift" || CanLift)
                         && (kind != "outlet" || (CanStartFerry && states?.Current("seep") != "high"))
                         && (hop.GetInt("blocked", 0) & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
                     () => SwitchRegion(kind, to, at));
+                if (kind == "lift")
+                {
+                    device.HoldSeconds = () => Powered ? transferTime : 20;
+                    device.Operating = on => crankHandle = on && !Powered ? device.transform : null;
+                }
             }
             BindCable();
         }
+
+        private Transform crankHandle;
+        private float crankPeriod;
+        internal bool CanLift
+        {
+            get { return Powered || TidegateInventory.Find(player, BossRushItemIds.MoonwatchFreightLiftCrank) != null; }
+        }
+
+        internal void Crank(Transform at, float dt)
+        {
+            if (!at || Powered || dt <= 0) return;
+            if ((crankPeriod -= dt) > 0) return;
+            crankPeriod = 1;
+            Noise(at, 25);
+            if (Time.time >= crankAudio)
+            {
+                sounds.Play("lift_crank_loop", at);
+                crankAudio = Time.time + 4;
+            }
+        }
+        private float crankAudio;
 
         private static string LinkLabel(string kind, string to)
         {
@@ -172,6 +199,7 @@ namespace BossRush
                 world.ShowRegion(to);
                 player.SetPosition(at);
                 region = to;
+                if (kind == "lift") sounds.Play("lift_gate", player.transform);
                 if (kind == "outlet") journeyDuty |= 1 << 9;
             }
             catch

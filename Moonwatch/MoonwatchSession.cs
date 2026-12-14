@@ -169,6 +169,7 @@ namespace BossRush
             SceneLoader.onStartedLoadingScene += OnStartedLoading;
             SceneManager.sceneLoaded += OnSceneLoaded;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
+            InteractableLootbox.OnStartLoot += OnCabinetOpened;
             subscribed = true;
         }
 
@@ -252,6 +253,7 @@ namespace BossRush
             navigation.Apply(true, false, Wet, closedDoors);
             BindMachinery();
             BindLinks();
+            PrepareCabinets();
             extraction = new MoonwatchExtraction(world, this);
             MoonwatchDevices.Bind(root, "Interact/power", 5f, () => MoonwatchDevices.Power, () => IsReady && !Powered, PowerOn);
             MoonwatchDevices.Bind(root, "POI/flood", 5f, () => MoonwatchDevices.Lever,
@@ -360,8 +362,10 @@ namespace BossRush
             float advance = View.ActiveView == null ? Time.deltaTime : 0f;
             try { TickFlood(advance); }
             catch (Exception e) { TickFault("flood", e); Close(true, "flood_failed"); return; }
-            try { TickCable(advance); TickMachinery(advance); }
+            try { TickCable(advance); TickMachinery(advance); Crank(crankHandle, advance); }
             catch (Exception e) { TickFault("machinery", e); Close(true, "machinery_failed"); return; }
+            try { TickCabinets(advance); }
+            catch (Exception e) { TickFault("loot", e); }
             try { world.Focus(player.transform.position); }
             catch (Exception e) { TickFault("room", e); }
             if (extraction != null && Time.unscaledTime > enteredAt + 1f)
@@ -476,9 +480,12 @@ namespace BossRush
                 SceneLoader.onStartedLoadingScene -= OnStartedLoading;
                 SceneManager.sceneLoaded -= OnSceneLoaded;
                 SceneManager.sceneUnloaded -= OnSceneUnloaded;
+                InteractableLootbox.OnStartLoot -= OnCabinetOpened;
                 if (playerHealth != null) playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);
                 subscribed = false;
             }
+            cabinets.Clear();
+            knownLoot.Clear();
             Safe("extraction", delegate { if (extraction != null) extraction.Dispose(); });
             extraction = null;
             Safe("cable", ReleaseCable);

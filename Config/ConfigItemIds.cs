@@ -229,5 +229,42 @@ namespace BossRush
         public const int BlueprintStargazerLensHelm = 500481;
         /// <summary>蓝图：断风兜帽（钟守委托「铜牌 -2」）。</summary>
         public const int BlueprintWindbreakHood = 500482;
+
+        // 望月川。含两个独立的收藏品号段。
+        public const int MoonwatchDamAccessCard = 500483; // 坝区门禁卡
+        public const int MoonwatchDamArmoryKey = 500484; // 军械库钥匙
+        public const int MoonwatchSealedFilmCanister = 500485; // 封存片盒
+        public const int MoonwatchLocationClaimSlip = 500486; // 取景领片联
+        public const int MoonwatchMasterNegativeReel = 500487; // 原片母带
+        public const int MoonwatchUncutFinalReel = 500488; // 没剪的最后一卷
+        public const int MoonwatchFreightLiftCrank = 500489; // 电梯摇把
+        public const int MwClapperboard = 500490; // 第 7 场场记板
+        public const int MwCommuterTicket = 500491; // 坝区通勤月票
+        public const int MwWorkerBadge = 500492; // 41 号工牌
+        public const int MwSirenLens = 500493; // 泄洪警报灯罩
+        public const int MwFilmSplicer = 500494; // 胶片剪接器
+        public const int MwGeneratorPlate = 500495; // 3 号机组铭牌
+        public const int MwDirectorMegaphone = 500496; // 导演的扩音喇叭
+        public const int MwMoonShard = 500497; // 假月亮的一角
+        public const int MoonwatchBreakerBlade = 500498; // 闸刀
+        public const int MoonwatchPressureLance = 500499; // 泄压水枪
+        public const int MoonwatchArrivalBell = 500500; // 到站铃
+        public const int MoonwatchDutyArmband = 500501; // 值勤臂章
+        public const int MoonwatchFloodLifeVest = 500502; // 防汛救生衣
+        public const int MoonwatchAshTreads = 500503; // 踏灰
+        public const int MoonwatchBearTrap = 500504; // 捕兽夹
+        public const int MoonwatchBambooBasket = 500505; // 竹背篓
+        public const int MoonwatchGuideBullhorn = 500506; // 讲解喇叭
+        public const int MoonwatchLunarGoggles = 500507; // 测月员目镜
+        public const int MwMeritRosette = 500508; // 「浇坝立功」大红花
+        public const int MwAbacus = 500509; // 厂长的算盘
+        public const int MwVetStethoscope = 500510; // 兽医的听诊器
+        public const int MwFangString = 500511; // 盗猎的兽牙串
+        public const int MwEaveTile = 500512; // 从库区捞上来的瓦当
+        public const int MwStorytellerBlock = 500513; // 茶馆的醒木
+        public const int MwSouvenirMagnet = 500514; // 「望月坝 · 夜游」冰箱贴
+        public const int MwModelDam = 500515; // 沙盘上的小坝
+        public const int MwLaserReflector = 500516; // 激光测距反射镜
+        public const int MwMoonChart = 500517; // 二十年的月位图
     }
 }

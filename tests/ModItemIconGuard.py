@@ -34,13 +34,14 @@ MODULE_TABLES = (
     ("Integration/SkyIsland/SkyIslandItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
     ("SkyIsland/SkyIslandBossRules.cs", "private static readonly SkyIslandBossGearSpec[] gearSpecs =", "internal static SkyIslandBossGearSpec[] GearSpecs"),
     ("Integration/Tidegate/TidegateItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
+    ("Integration/Moonwatch/MoonwatchItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
     ("Integration/LastShift/LastShiftItems.cs", "private static Definition[] Definitions", "private static Definition GetDefinition("),
     ("Integration/BackMountain/BackMountainItems.cs", "private static Definition[] BuildDefinitions()", "internal static Definition GetDefinition("),
 )
 
 # ModItemIcons.TryGetIconName 必须问到的每个来源。
 PROVIDERS = ("LegacyIconName(typeId)", "SkyIslandItems.IconNameOf(typeId)", "SkyIslandBossGearIconName(typeId)",
-             "TidegateItems.IconNameOf(typeId)", "LastShiftItems.IconNameOf(typeId)", "BackMountainIconName(typeId)",
+             "TidegateItems.IconNameOf(typeId)", "MoonwatchItems.IconNameOf(typeId)", "LastShiftItems.IconNameOf(typeId)", "BackMountainIconName(typeId)",
              "CollectibleItems.IconNameOf(typeId)", "BestiaryItems.IconNameOf(typeId)")
 
 # 鸭科夫百兽志 225 件：号段由 BestiaryItemIds 的 First 与六个类别件数算出，图标名按号序列在 IconNames 表里。
@@ -296,7 +297,8 @@ def validate(root=ROOT):
     for token in PROVIDERS:
         if token not in try_get:
             errors.append("ModItemIcons.TryGetIconName 缺少来源 " + token)
-    for path in ("Integration/SkyIsland/SkyIslandItems.cs", "Integration/Tidegate/TidegateItems.cs", "Integration/LastShift/LastShiftItems.cs"):
+    for path in ("Integration/SkyIsland/SkyIslandItems.cs", "Integration/Tidegate/TidegateItems.cs", "Integration/LastShift/LastShiftItems.cs",
+                 "Integration/Moonwatch/MoonwatchItems.cs"):
         if "def.IconName" not in body(path, "internal static string IconNameOf(int typeId)"):
             errors.append(path + ": IconNameOf 必须交出定义表里的 IconName")
     collectible_of = body("Integration/Collectibles/CollectibleItems.cs", "internal static string IconNameOf(int typeId)")

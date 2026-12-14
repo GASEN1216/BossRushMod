@@ -33,6 +33,7 @@ namespace BossRush
         Treasures = 11,
         /// <summary>年礼：每年 12 月生日礼包寄来的那一件（BirthdayCalendar），不进箱子、不算集齐。</summary>
         Keepsakes = 12,
+        Moonwatch = 13,
     }
 
     /// <summary>一件收集品的定义。</summary>
@@ -99,6 +100,7 @@ namespace BossRush
             new CollectibleSeriesInfo(CollectibleSeries.Companions, "伙伴旧物", "Companions' Keepsakes", false, true),
             new CollectibleSeriesInfo(CollectibleSeries.Treasures, "珍品", "Treasures", false, false),
             new CollectibleSeriesInfo(CollectibleSeries.Keepsakes, "年礼", "Yearly Keepsakes", false, false, false),
+            new CollectibleSeriesInfo(CollectibleSeries.Moonwatch, "望月川", "Moonwatch Vale", true, true),
         };
 
         private static readonly CollectibleDefinition[] Items =
@@ -217,9 +219,28 @@ namespace BossRush
             new CollectibleDefinition(500218, "rare_first_king_egg", CollectibleSeries.Treasures, 8, 29470423, 18.0f),
             // 年礼（号段外，排在连续段之后，Get 走末尾的线性查找）：每年 12 月生日礼包里那一件，价值取 12-16
             new CollectibleDefinition(BossRushItemIds.KeepsakeResearchNotes2026, "keepsake_2026_research_notes", CollectibleSeries.Keepsakes, 6, 12160, 0.1f),
+            new CollectibleDefinition(BossRushItemIds.MwClapperboard, "mw_clapperboard", CollectibleSeries.Moonwatch, 1, 850, 0.6f),
+            new CollectibleDefinition(BossRushItemIds.MwCommuterTicket, "mw_commuter_ticket", CollectibleSeries.Moonwatch, 1, 1050, 0.05f),
+            new CollectibleDefinition(BossRushItemIds.MwWorkerBadge, "mw_worker_badge", CollectibleSeries.Moonwatch, 2, 1380, 0.1f),
+            new CollectibleDefinition(BossRushItemIds.MwSirenLens, "mw_siren_lens", CollectibleSeries.Moonwatch, 2, 1560, 0.8f),
+            new CollectibleDefinition(BossRushItemIds.MwFilmSplicer, "mw_film_splicer", CollectibleSeries.Moonwatch, 3, 2250, 0.7f),
+            new CollectibleDefinition(BossRushItemIds.MwGeneratorPlate, "mw_generator_plate", CollectibleSeries.Moonwatch, 3, 2700, 1.4f),
+            new CollectibleDefinition(BossRushItemIds.MwDirectorMegaphone, "mw_director_megaphone", CollectibleSeries.Moonwatch, 4, 4300, 1.5f),
+            new CollectibleDefinition(BossRushItemIds.MwMoonShard, "mw_moon_shard", CollectibleSeries.Moonwatch, 5, 7500, 0.9f),
+            new CollectibleDefinition(BossRushItemIds.MwMeritRosette, "mw_merit_rosette", CollectibleSeries.Moonwatch, 2, 1400, 0.1f),
+            new CollectibleDefinition(BossRushItemIds.MwAbacus, "mw_abacus", CollectibleSeries.Moonwatch, 3, 2410, 0.4f),
+            new CollectibleDefinition(BossRushItemIds.MwVetStethoscope, "mw_vet_stethoscope", CollectibleSeries.Moonwatch, 1, 920, 0.22f),
+            new CollectibleDefinition(BossRushItemIds.MwFangString, "mw_fang_string", CollectibleSeries.Moonwatch, 3, 2430, 0.16f),
+            new CollectibleDefinition(BossRushItemIds.MwEaveTile, "mw_eave_tile", CollectibleSeries.Moonwatch, 2, 1440, 0.7f),
+            new CollectibleDefinition(BossRushItemIds.MwStorytellerBlock, "mw_storyteller_block", CollectibleSeries.Moonwatch, 4, 4150, 0.3f),
+            new CollectibleDefinition(BossRushItemIds.MwSouvenirMagnet, "mw_souvenir_magnet", CollectibleSeries.Moonwatch, 2, 1460, 0.1f),
+            new CollectibleDefinition(BossRushItemIds.MwModelDam, "mw_model_dam", CollectibleSeries.Moonwatch, 4, 4170, 0.5f),
+            new CollectibleDefinition(BossRushItemIds.MwLaserReflector, "mw_laser_reflector", CollectibleSeries.Moonwatch, 5, 7580, 0.35f),
+            new CollectibleDefinition(BossRushItemIds.MwMoonChart, "mw_moon_chart", CollectibleSeries.Moonwatch, 4, 4190, 0.15f),
         };
 
-        internal static int Count { get { return Items.Length; } }
+        // 将关卡附加项留在表尾。正式版不参与注册、收藏册、奖池和成就计数。
+        internal static int Count { get { return MoonwatchRaidScene.Enabled ? Items.Length : Items.Length - 18; } }
 
         /// <summary>连续号段 500119-500218 的件数；之后是号段外的年礼。</summary>
         private const int ContiguousCount = LastTypeId - FirstTypeId + 1;
@@ -230,7 +251,7 @@ namespace BossRush
             get
             {
                 int count = 0;
-                for (int i = 0; i < Items.Length; i++) if (IsDroppable(Items[i])) count++;
+                for (int i = 0; i < Count; i++) if (IsDroppable(Items[i])) count++;
                 return count;
             }
         }
@@ -240,23 +261,23 @@ namespace BossRush
             CollectibleSeriesInfo info = def != null ? GetSeries(def.Series) : null;
             return info != null && info.Droppable;
         }
-        internal static int SeriesCount { get { return SeriesTable.Length; } }
+        internal static int SeriesCount { get { return MoonwatchRaidScene.Enabled ? SeriesTable.Length : SeriesTable.Length - 1; } }
 
         internal static CollectibleDefinition At(int index)
         {
-            return index >= 0 && index < Items.Length ? Items[index] : null;
+            return index >= 0 && index < Count ? Items[index] : null;
         }
 
         /// <summary>按 TypeID 取：连续号段按下标直取，号段外的年礼在表尾逐个比；不是收集品返回 null。</summary>
         internal static CollectibleDefinition Get(int typeId)
         {
             int index = typeId - FirstTypeId;
-            if (index >= 0 && index < ContiguousCount && index < Items.Length)
+            if (index >= 0 && index < ContiguousCount && index < Count)
             {
                 CollectibleDefinition def = Items[index];
                 return def.TypeId == typeId ? def : null;
             }
-            for (int i = ContiguousCount; i < Items.Length; i++)
+            for (int i = ContiguousCount; i < Count; i++)
             {
                 if (Items[i].TypeId == typeId) return Items[i];
             }
@@ -268,7 +289,7 @@ namespace BossRush
         internal static CollectibleSeriesInfo GetSeries(CollectibleSeries series)
         {
             int index = (int)series;
-            return index >= 0 && index < SeriesTable.Length ? SeriesTable[index] : null;
+            return index >= 0 && index < SeriesCount ? SeriesTable[index] : null;
         }
     }
 }

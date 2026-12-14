@@ -503,6 +503,53 @@ namespace BossRush
                 BossRushItemIds.TidegateLetter,
                 BossRushItemIds.TidegateSoundingLead);
 
+            if (MoonwatchRaidScene.Enabled)
+            {
+                Add(plans, new RegistrationPlan
+                {
+                    FallbackLoader = MoonwatchItems.EnsureRuntimeRegistration
+                },
+                    BossRushItemIds.MoonwatchDamAccessCard,
+                    BossRushItemIds.MoonwatchDamArmoryKey,
+                    BossRushItemIds.MoonwatchSealedFilmCanister,
+                    BossRushItemIds.MoonwatchLocationClaimSlip,
+                    BossRushItemIds.MoonwatchMasterNegativeReel,
+                    BossRushItemIds.MoonwatchUncutFinalReel,
+                    BossRushItemIds.MoonwatchFreightLiftCrank,
+                    BossRushItemIds.MoonwatchBreakerBlade,
+                    BossRushItemIds.MoonwatchPressureLance,
+                    BossRushItemIds.MoonwatchArrivalBell,
+                    BossRushItemIds.MoonwatchDutyArmband,
+                    BossRushItemIds.MoonwatchFloodLifeVest,
+                    BossRushItemIds.MoonwatchAshTreads,
+                    BossRushItemIds.MoonwatchBearTrap,
+                    BossRushItemIds.MoonwatchBambooBasket,
+                    BossRushItemIds.MoonwatchGuideBullhorn,
+                    BossRushItemIds.MoonwatchLunarGoggles);
+                Add(plans, new RegistrationPlan
+                {
+                    FallbackLoader = CollectibleItems.EnsureRuntimeRegistration
+                },
+                    BossRushItemIds.MwClapperboard,
+                    BossRushItemIds.MwCommuterTicket,
+                    BossRushItemIds.MwWorkerBadge,
+                    BossRushItemIds.MwSirenLens,
+                    BossRushItemIds.MwFilmSplicer,
+                    BossRushItemIds.MwGeneratorPlate,
+                    BossRushItemIds.MwDirectorMegaphone,
+                    BossRushItemIds.MwMoonShard,
+                    BossRushItemIds.MwMeritRosette,
+                    BossRushItemIds.MwAbacus,
+                    BossRushItemIds.MwVetStethoscope,
+                    BossRushItemIds.MwFangString,
+                    BossRushItemIds.MwEaveTile,
+                    BossRushItemIds.MwStorytellerBlock,
+                    BossRushItemIds.MwSouvenirMagnet,
+                    BossRushItemIds.MwModelDam,
+                    BossRushItemIds.MwLaserReflector,
+                    BossRushItemIds.MwMoonChart);
+            }
+
             // 末班编组站物品（押运钢印、末班票根）：零新增 bundle 的克隆兜底，漏登记会让重启后它们退化成官方 FallbackItem。
             Add(plans, new RegistrationPlan
             {

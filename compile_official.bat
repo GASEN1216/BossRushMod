@@ -339,6 +339,9 @@ echo(Moonwatch\MoonwatchStates.cs
 echo(Moonwatch\MoonwatchMachinery.cs
 echo(Moonwatch\MoonwatchSounds.cs
 echo(Moonwatch\MoonwatchTransit.cs
+echo(Integration\Moonwatch\MoonwatchItems.cs
+echo(Integration\Moonwatch\MoonwatchFilmUsage.cs
+echo(Moonwatch\MoonwatchLoot.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs

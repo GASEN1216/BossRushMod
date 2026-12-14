@@ -23,13 +23,14 @@ namespace BossRush
         internal static string Lever { get { return L10n.T("拉下泄洪闸把手", "Pull spillway gate lever"); } }
         internal static string Alarm { get { return L10n.T("【全坝广播】泄洪警笛拉响！请河滩、低栈道与导流洞出口人员立即撤往高处！", "[Dam PA] Spillway siren sounding! Clear the shoals, low catwalk, and tunnel outlet immediately!"); } }
 
-        internal static void Bind(GameObject world, string path, float seconds, Func<string> title, Func<bool> canUse, Action callback)
+        internal static MoonwatchDeviceInteractable Bind(GameObject world, string path, float seconds, Func<string> title, Func<bool> canUse, Action callback)
         {
             var mark = world.transform.Find("Markers/" + path);
             if (mark == null) throw new InvalidOperationException(path);
             var device = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<MoonwatchDeviceInteractable>(
                 mark, "Operate", Vector3.up * .9f, c => c.Bind(mark.name, seconds, title, canUse, callback));
             if (!device) throw new InvalidOperationException(path);
+            return device;
         }
     }
 
@@ -70,9 +71,29 @@ namespace BossRush
             ApplyInteractName("bind");
         }
 
+        internal Func<float> HoldSeconds;
+        internal Action<bool> Operating;
+
+        protected override void OnInteractStart(CharacterMainControl who)
+        {
+            base.OnInteractStart(who);
+            if (who == CharacterMainControl.Main) Operating?.Invoke(true);
+        }
+
+        protected override void OnInteractStop()
+        {
+            Operating?.Invoke(false);
+            base.OnInteractStop();
+        }
+
         protected override bool IsBuildingInteractable()
         {
             if (available == null || !available()) return false;
+            if (HoldSeconds != null)
+            {
+                float time = HoldSeconds();
+                if (Mathf.Abs(InteractTime - time) > .01f) ModeFItemConfigHelper.SetHiddenMember(this, "interactTime", time);
+            }
             Relabel();
             return true;
         }
