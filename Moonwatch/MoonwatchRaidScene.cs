@@ -34,6 +34,7 @@ namespace BossRush
         {
             LocalizationHelper.InjectLocalization("BossRush_Moonwatch_SceneName", DisplayName);
             MoonwatchCombatTuning.Localize();
+            MoonwatchText.Inject();
             LocalizationHelper.InjectLocalization(MoonwatchBusInteractable.NameKey, L10n.T("去望月川", "Board for Moonwatch Vale"));
         }
 

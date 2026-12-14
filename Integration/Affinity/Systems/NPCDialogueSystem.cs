@@ -45,6 +45,8 @@ namespace BossRush
                 // 12-16 起的生日活动周，偶尔先说一句活动周见闻（BirthdayNews）。
                 string birthday = BirthdayNews.TryNpcLine(npcId);
                 if (!string.IsNullOrEmpty(birthday)) return birthday;
+                string dam = MoonwatchNews.TryNpcLine(npcId);
+                if (!string.IsNullOrEmpty(dam)) return dam;
                 // 你送到这户人家的崽，偶尔说一句它的近况（PetNestAdoption）。
                 string adopted = PetNestAdoption.TryNpcLine(npcId);
                 if (!string.IsNullOrEmpty(adopted)) return adopted;

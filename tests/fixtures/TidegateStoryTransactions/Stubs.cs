@@ -296,7 +296,10 @@ namespace BossRush
         public static string PageTitle(int index) { return "page"; } public static string PageBody(int index) { return "page body"; }
     }
     public static class TidegateRaidScene { public const string LogTag = "[Tidegate]"; }
-    public static class LocalizationHelper { public static void InjectLocalizations(Dictionary<string, string> map) { } }
+    internal static class MoonwatchZhongYi { internal const string NameKey = "Bell"; }
+    internal static class MoonwatchRuntimeModule { internal static MoonwatchVisitStub Visits = new MoonwatchVisitStub(); }
+    internal sealed class MoonwatchVisitStub { internal int Duty; }
+    public static class LocalizationHelper { public static void InjectLocalization(string key, string value) { } public static void InjectLocalizations(Dictionary<string, string> map) { } }
     public static class BossRushConfirmDialog
     {
         public sealed class Options { public string Title, Body, Warning, ConfirmLabel, CancelLabel; public bool Danger, SingleAction; public object Illustration; public Action OnConfirm; }

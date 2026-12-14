@@ -643,6 +643,8 @@ namespace BossRush
             // 12-16 起的生日活动周，阿稳偶尔先说一句活动周见闻。
             string birthday = BirthdayNews.TryNpcLine(BestiaryNews.CourierNpcId);
             if (!string.IsNullOrEmpty(birthday)) return birthday;
+            string dam = MoonwatchNews.TryNpcLine(BestiaryNews.CourierNpcId);
+            if (!string.IsNullOrEmpty(dam)) return dam;
             // 岚潮外溢后，阿稳偶尔说一句百兽志见闻（只读存档；没有就照常随机）。
             string news = BestiaryNews.TryNpcLine(BestiaryNews.CourierNpcId);
             if (!string.IsNullOrEmpty(news)) return news;

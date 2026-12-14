@@ -71,7 +71,7 @@ namespace BossRush
             FloodPhase = "base";
             Wet = rng.Next(100) < 35;
             InspectionUnit = "U" + (1 + rng.Next(3));
-            Event = MoonwatchRules.Roll(first, rng.Next(100));
+            Event = MoonwatchRuntimeModule.Visits.Preview();
             if (Event == MoonwatchEvent.Flood) floodArrival = 360f + (float)rng.NextDouble() * 360f;
         }
 
@@ -282,6 +282,7 @@ namespace BossRush
             navigation.Apply(true, false, Wet, closedDoors);
             BindMachinery();
             BindScenery();
+            BindClues();
             BindLinks();
             BindSurfaceLinks();
             PrepareCabinets();
@@ -414,6 +415,10 @@ namespace BossRush
                 // 与官方 CountDownArea 同口径：任何官方界面打开时冻结不清零，时基是游戏时间（暂停与拍照模式压 timeScale 到 0）。
                 if (extraction.Tick(player.transform.position, advance, out exitId))
                 {
+                    Story.ArrivalLine = 7;
+                    if (siege && region == "main") journeyDuty |= 1 << 10;
+                    if ((journeyDuty & 64) != 0 && !TidegateInventory.Carries(player, BossRushItemIds.MoonwatchMasterNegativeReel))
+                        journeyDuty &= ~64;
                     if (exitId == "basket") journeyDuty |= 1;
                     if (exitId == "gallery") journeyDuty |= 2;
                     if (exitId == "ferry") journeyDuty |= 4;
@@ -448,6 +453,7 @@ namespace BossRush
         private void OnPlayerDied(DamageInfo damage)
         {
             // 官方 CharacterDieTask 保存墓碑、处理损失与返回基地；不移动尸体或抢先卸载场景。
+            if (ready) Story.ArrivalLine = 8;
             deathPending = true; ready = false;
             Safe("extraction_hide", delegate { if (extraction != null) extraction.HideCountdown(); });
         }

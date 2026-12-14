@@ -9,6 +9,8 @@ namespace BossRush
         private const string BaseOutdoorScene = "Base_SceneV2";
         private ModBehaviour owner;
         private GameObject stop;
+        private readonly MoonwatchZhongYi aunt = new MoonwatchZhongYi();
+        internal static MoonwatchStory Story { get; private set; }
         internal static MoonwatchVisits Visits { get; private set; }
         private RaidOfficialLighting sunTemplate;
         private bool subscribed, bundleWarned, applicationQuitting, returnLightingPending;
@@ -19,6 +21,7 @@ namespace BossRush
         public override void OnAwake(ModBehaviour host)
         {
             owner = host;
+            if (Story == null) Story = new MoonwatchStory();
             if (Visits == null) Visits = new MoonwatchVisits();
             ModRaidSceneBridge.Register(MoonwatchRaidScene.Identity);
             if (!subscribed)
@@ -34,7 +37,7 @@ namespace BossRush
 
         private void OnApplicationQuitting() { applicationQuitting = true; }
 
-        private void OnStartedLoading(SceneLoadingContext context) { ClearEntry(); }
+        private void OnStartedLoading(SceneLoadingContext context) { Story?.Leaving(); ClearEntry(); }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode) { CaptureOutdoorSun(scene); }
 
@@ -86,6 +89,7 @@ namespace BossRush
         {
             if (owner == null) return;
             Visits.Tick();
+            Story.Tick();
             MoonwatchSession active = owner.GetComponent<MoonwatchSession>();
             if (active != null) { if (!active.IsClosed) returnLightingPending = true; return; }
             if (Time.unscaledTime < nextAttempt) return;
@@ -98,8 +102,11 @@ namespace BossRush
                 ClearEntry();
                 return;
             }
+            Story.Reconcile(CharacterMainControl.Main);
             if (stop != null)
             {
+                aunt.Spawn(stop);
+                aunt.Tick(CharacterMainControl.Main);
                 return;
             }
             if (!MoonwatchRaidScene.IsBundleDeployed() || !MoonwatchEntry.IsBundleDeployed())
@@ -113,10 +120,15 @@ namespace BossRush
                 }
                 return;
             }
-            try { stop = MoonwatchEntry.Create(target, owner, PrepareRaidLighting); }
+            try
+            {
+                stop = MoonwatchEntry.Create(target, owner, PrepareRaidLighting);
+                aunt.AddTalk(stop.transform, stop.GetComponentInChildren<MoonwatchBusInteractable>());
+                aunt.Spawn(stop);
+            }
             catch (Exception e)
             {
-                stop = null;
+                ClearEntry();
                 ModBehaviour.CriticalLog("moonwatch-entry-failed", MoonwatchRaidScene.LogTag + " 班车入口创建失败: " + e.Message);
                 nextAttempt = Time.unscaledTime + 30f;
             }
@@ -124,6 +136,7 @@ namespace BossRush
 
         private void ClearEntry()
         {
+            aunt.Despawn();
             if (stop == null) return;
             stop.SetActive(false);
             MoonwatchEntry.Release(stop);
@@ -152,6 +165,8 @@ namespace BossRush
             ModRaidSceneBridge.Unregister(MoonwatchRaidScene.Identity);
             if (Visits != null) Visits.Dispose();
             Visits = null;
+            Story?.Dispose();
+            Story = null;
             owner = null;
         }
     }
@@ -174,6 +189,9 @@ namespace BossRush
             return owner != null && owner.GetComponent<MoonwatchSession>() == null && owner.GetComponent<SkyIslandSession>() == null
                 && owner.GetComponent<LastShiftSession>() == null && MoonwatchEntry.Unlocked;
         }
+
+        internal bool CanTalk() { return isActiveAndEnabled && IsBuildingInteractable(); }
+        internal void Board() { if (CanTalk()) OnInteractCompleted(); }
 
         protected override void OnInteractCompleted()
         {

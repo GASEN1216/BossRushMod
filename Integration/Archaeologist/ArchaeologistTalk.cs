@@ -127,6 +127,33 @@ namespace BossRush
             ArchaeologistData data = owner.Data;
             if (data == null) return;
             if (!data.Book) GiveBook(OwnsBook());
+            var dam = MoonwatchRuntimeModule.Story;
+            if (dam != null && dam.Writable && MoonwatchRuntimeModule.Visits?.First == false)
+            {
+                var state = dam.Current;
+                if (state.Delivered)
+                {
+                    if (!await Say(new[] { MoonwatchNews.Tracks() }, "_Tracks")) return;
+                    if (MoonwatchNews.Late && !await Say(new[] { MoonwatchText.Pair("AR-10") }, "_Wind")) return;
+                }
+                if ((state.Told & 1) == 0)
+                {
+                    if (await Say(new[] { MoonwatchText.Pair("AR-01") }, "_OldFilm")) dam.Told(1);
+                    return;
+                }
+                if (state.Delivered && (state.Told & 2) == 0)
+                {
+                    // 只取收尾的脚印段。纸月亮摆件待作者地景核实。
+                    if (await Say(new[] { MoonwatchText.Pair("AR-Finale") }, "_Headcount")) dam.Told(2);
+                    return;
+                }
+                if (data.HollowKnown && UnityEngine.Random.value < .2f)
+                {
+                    if (!await Say(new[] { MoonwatchText.Pair("AR-03") }, "_Valley")) return;
+                    if (StormSurgeState.FlippedNow) await Say(new[] { MoonwatchText.Pair("AR-04") }, "_Fur");
+                    return;
+                }
+            }
             int count = data.Chats + 1;
             bool hollow = !data.HollowKnown;
             int topic = hollow ? -1 : NextTopic(data);

@@ -26,7 +26,7 @@ namespace BossRush
                 Encode = data => new BossRushJsonWriter().BeginObject().Int("schemaVersion", 1)
                     .Int("count", data.Count).Int("notes", data.Notes).Int("duty", data.Duty)
                     .Int("misses", data.Misses).Bool("delivered", data.Delivered).EndObject().ToString(),
-                NotifySlotChanged = saves.NotifySlotChanged,
+                NotifySlotChanged = SlotChanged,
                 AfterPendingWriteFlushed = saves.NotifyPendingWriteFlushed
             });
             store.EnsureSubscribed();
@@ -62,9 +62,23 @@ namespace BossRush
             return got;
         }
 
+        private MoonwatchEvent? forecast;
+        internal MoonwatchEvent Preview()
+        {
+            if (!forecast.HasValue) forecast = MoonwatchRules.Roll(First, UnityEngine.Random.Range(0, 100));
+            return forecast.Value;
+        }
+
+        private void SlotChanged()
+        {
+            forecast = null;
+            saves.NotifySlotChanged();
+        }
+
         internal bool First { get { return store.Current.Count == 0; } }
         internal void Arrived()
         {
+            forecast = null;
             State next = store.Current.Copy();
             next.Count = checked(next.Count + 1);
             if (store.Store(next))
@@ -73,7 +87,7 @@ namespace BossRush
                 saves.RequestFlush(out error);
             }
         }
-        internal bool Delivered { get { return store.Current.Delivered; } }
+        internal bool Delivered { get { return MoonwatchRuntimeModule.Story?.Current.Delivered == true; } }
         internal int Notes { get { return store.Current.Notes; } }
         internal int Duty { get { return store.Current.Duty; } }
         internal bool RecordJourney(int notes, int duty)

@@ -19,6 +19,14 @@ namespace BossRush
             return values.ConvertAll(v => v.AsString("")).ToArray();
         }
 
+        internal static string PreviewBiome()
+        {
+            string[] pool = Pool(BestiaryData.Catalog?.VisitorConfig, "day",
+                new[] { "GroundZero", "Warehouse", "LastShift", "Farm", "Tidegate" });
+            int seed = unchecked(SavesSystem.CurrentSlot * 1000003 + BestiaryLedger.CurrentDay());
+            return pool[new System.Random(seed).Next(pool.Length)];
+        }
+
         private void PrepareVisitors()
         {
             visitorCatalog = BestiaryData.Catalog;

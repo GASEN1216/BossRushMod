@@ -117,6 +117,8 @@ namespace BossRush
             points.Clear();
         }
 
+        internal void Invalidate() { dirty = true; }
+
         private void RebuildPoints()
         {
             ClearPoints();
@@ -142,6 +144,8 @@ namespace BossRush
             if (pins.TryGetValue(shownRegion, out userPin))
                 Pin("mark",userPin,L10n.T("标记","Marker"),Color.white);
             if (shownRegion != "main") return;
+            owner.MarkClues((key, position, title) => Pin(key, position, title, new Color(1, .83f, .4f)));
+            owner.RefreshObjective();
             if (cameras.Count != 0)
                 for (int i=0;i<cameras.Count;i++)
                     Pin("camera_" + i,cameras[i],L10n.T("监控拍到的守备","Guards Spotted on Camera"),Color.red);

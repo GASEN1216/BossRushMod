@@ -65,6 +65,61 @@ internal static class Program
                 "every snapshot is complete old/new handover state");
         }
     }
+    private static void MoonwatchHandover()
+    {
+        string key = MoonwatchStoryPersistence.StorageKey;
+        foreach (string failure in new[] { "gift", "key", "ok" })
+        {
+            Setup();
+            using (var story = new MoonwatchStory())
+            {
+                var player = CharacterMainControl.Main;
+                var bag = player.CharacterItem.Inventory;
+                bag.Capacity = 0;
+                Check(!story.Inspect(4, player) && story.Current.Pages == 0, "no room for reel");
+                bag.Capacity = 20;
+                Check(story.Inspect(4, player) && !story.Inspect(4, player), "one reel");
+                TidegateInventory.Consume(TidegateInventory.FindCarried(player, MoonwatchStory.Reel));
+                story.Reconcile(player);
+                Check(story.Current.Pages == 4 && !story.Current.HasReel, "lost reel remains in notes");
+                Check(story.Inspect(4, player) && story.Inspect(16, player), "reacquire and inspect log");
+                Check(!story.Reward(player, false), "optional log cannot stand in for clue");
+                Check(story.Inspect(2, player) && story.Inspect(1, player), "out of order");
+                story.Tick();
+                Check(NoteIndex.Instance.UnlockedNotes.Count == 4, "four pages before handover");
+                var box = Item(101, true);
+                PlayerStorage.Inventory.AddItem(box);
+                var extra = Item(MoonwatchStory.Reel);
+                box.Inventory.AddItem(extra);
+                if (failure == "gift") ItemUtilities.RejectDelivery = true;
+                if (failure == "key") SavesSystem.FailWrite = key;
+                bool success = story.Reward(player, false);
+                Check(success == (failure == "ok"), "handover result " + failure);
+                Check(success == story.Current.Delivered, "fact " + failure);
+                Check(success == TidegateInventory.Carries(player, BossRushItemIds.MoonwatchFreightLiftCrank), "crank " + failure);
+                Check(!success == TidegateInventory.Carries(player, MoonwatchStory.Reel), "original " + failure);
+                Check(!success == (box.Inventory.GetItemAt(0) != null), "warehouse " + failure);
+                if (!success) continue;
+                Check(!story.Reward(player, false), "no second crank");
+                story.Tick();
+                Check(NoteIndex.Instance.UnlockedNotes.Count == 5, "ending note");
+                MoonwatchRuntimeModule.Visits.Duty = 31;
+                Check(!story.Reward(player, true), "five entries");
+                MoonwatchRuntimeModule.Visits.Duty = 63;
+                Check(story.Reward(player, true) && !story.Reward(player, true), "one bell");
+            }
+        }
+        Setup();
+        SavesSystem.Cache[key] = "{\"schemaVersion\":999}";
+        using (var story = new MoonwatchStory())
+        {
+            string page = MoonwatchText.Pages[0];
+            NoteIndex.Instance.UnlockedNotes.Add(page);
+            story.Tick();
+            Check(!story.Writable && NoteIndex.GetNoteUnlocked(page), "future schema protects mirror");
+        }
+    }
+
     private static void MirrorBarriers()
     {
         foreach (string raw in new[] { "{\"schemaVersion\":999}", "{\"schemaVersion\":1}" })
@@ -295,6 +350,7 @@ internal static class Program
         MirrorBarriers(); DeliveryFailuresAndRetry(); SlotDriftBeforeCollect(); ResetPreservesOtherTrees(); PersistentFailureWithOfficialCollectors(); DisposeKeepsFailedRollback(); CarriesEachWalksNestedTree();
         TidegateDevices.TestHandwheel(Check);
         ZhurongBlueprintCases.Verify(Check);
+        MoonwatchHandover();
         Console.WriteLine("PASS TidegateStoryTransactions: " + checks + " assertions");
         return 0;
     }

@@ -350,6 +350,12 @@ echo(Moonwatch\MoonwatchMarches.cs
 echo(Moonwatch\MoonwatchRooms.cs
 echo(Moonwatch\MoonwatchScenery.cs
 echo(Moonwatch\MoonwatchMap.cs
+echo(Moonwatch\MoonwatchClues.cs
+echo(Moonwatch\MoonwatchStory.cs
+echo(Moonwatch\MoonwatchStoryPersistence.cs
+echo(Moonwatch\MoonwatchText.cs
+echo(Moonwatch\MoonwatchNews.cs
+echo(Moonwatch\MoonwatchZhongYi.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs
