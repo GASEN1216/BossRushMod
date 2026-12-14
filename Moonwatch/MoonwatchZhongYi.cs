@@ -197,6 +197,13 @@ namespace BossRush
                 else
                 {
                     var data = Story.Current;
+                    var street = MoonwatchRuntimeModule.Zones;
+                    if (street != null && street.FairNews(2))
+                    {
+                        if (await request.Show(new[] { new[] { "老街那出戏，我在坝顶都听见了。唱到散场，竟没一个人走。", "I could hear the Old Street opera from the dam. Nobody left until the last note." } }, "_Fair"))
+                            street.HeardFair(2);
+                        return;
+                    }
                     int last = Story.ArrivalLine;
                     int line = last > 0 ? last : data.Delivered ?
                         ((data.Pages & 16) != 0 && UnityEngine.Random.value < .5f ? 18 : UnityEngine.Random.Range(13, 15)) :

@@ -309,6 +309,8 @@ namespace BossRush
                 int capacity = box.Kind == Kind.Med ? 4 : box.Kind == Kind.Tool ? 6 : box.Kind == Kind.Risk ? 10 : 8;
                 loot.Inventory.SetCapacity(capacity);
                 if (!Fill(box, loot)) return false;
+                if (box.Id == PawnRear)
+                    ModeFItemConfigHelper.SetHiddenMember(loot, "interactTime", 6f);
                 GroupAt(box.Marker, loot);
                 if (box.Required == 0)
                 {
@@ -329,11 +331,16 @@ namespace BossRush
             var roll = new System.Random(box.Seed);
             Kind k = box.Kind;
             if (k == Kind.Camera) return SkyIslandRewardCrate.AddOfficialStack(loot, BossRushItemIds.MoonwatchMasterNegativeReel, 1, log, box.Id);
+            bool rear = box.Id == PawnRear;
+            bool clinic = box.Id.StartsWith("cabinet-s_clinic-", StringComparison.Ordinal);
+            bool street = box.Id.StartsWith("cabinet-s_", StringComparison.Ordinal);
             bool kit = k == Kind.Tool || k == Kind.Med;
             bool premium = k == Kind.Vault || k == Kind.Stash || k == Kind.Armory || k == Kind.Office;
             int max = k == Kind.Pile ? 1 : k == Kind.Outer || k == Kind.Vault ? 3 :
                 k == Kind.Armory || k == Kind.Office || k == Kind.Med || k == Kind.Stash || k == Kind.Crew ? 4 : 5;
             int count = roll.Next(kit || k == Kind.Gantry || k == Kind.Armory ? 2 : 1, max + 1);
+            if (rear) count = roll.Next(3,6);
+            if (clinic) count = Math.Max(count, 2);
             var used = new HashSet<int>();
             for (int i = 0; i < count; i++)
             {
@@ -356,7 +363,9 @@ namespace BossRush
                     else if (k == Kind.Gantry || k == Kind.Convoy) grade = 5;
                     else if (premium || k == Kind.Risk || k == Kind.Crew) grade = 4;
                 }
-                int id = PickGood(cat, grade, roll, used);
+                if (street) grade = MoonwatchRules.OldStreet(roll.Next(100));
+                if (rear) grade = i == 0 ? MoonwatchRules.Red(roll.Next(100)) : MoonwatchRules.Voyage(roll.Next(100));
+                int id = clinic && i < 2 ? (i == 0 ? 10 : 17) : PickGood(cat, grade, roll, used);
                 if (id == 0 || !SkyIslandRewardCrate.AddOfficialStack(loot, id, 1, log, box.Id)) return false;
                 used.Add(id);
             }
@@ -396,6 +405,7 @@ namespace BossRush
             Cabinet box;
             if (!IsReady || !loot || !knownLoot.TryGetValue(loot, out box) || box.Opened) return;
             box.Opened = true;
+            CheckStall(box);
             if (box.Kind == Kind.Pile) return;
             if (box.Shot > 0) journeyDuty |= 1 << 6;
             bool high = box.Kind == Kind.Risk || box.Kind == Kind.Gantry || box.Kind == Kind.Vault;

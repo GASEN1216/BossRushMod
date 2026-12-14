@@ -335,6 +335,8 @@ namespace BossRush
 
             enteredAt = Time.unscaledTime;
             moved = ready = true;
+            OpenFair();
+            StartStreet();
             map = new MoonwatchMap(this, world, navigation, extraction);
             map.Tick(player.transform.position);
             MoonwatchRuntimeModule.Visits.Arrived();
@@ -534,6 +536,7 @@ namespace BossRush
                 if (playerHealth != null) playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);
                 subscribed = false;
             }
+            Safe("street", StopStreet);
             Safe("pens", ClearPens);
             Safe("roster", ReleaseRoster);
             cabinets.Clear();

@@ -145,7 +145,10 @@ namespace BossRush
                 var destination = root.transform.Find("Markers/Interact/" + other);
                 if (!destination) throw new FormatException("缺少落点 " + other);
                 int blocked = hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0);
-                MoonwatchDevices.Bind(root, "Interact/" + id, 2, () => SurfaceLabel(id, from, to),
+                bool vault = id.StartsWith("station-vault-", StringComparison.Ordinal);
+                bool wired = id.StartsWith("station-vault-0-", StringComparison.Ordinal);
+                var device = MoonwatchDevices.Bind(root, "Interact/" + id, vault ? 4 : hop.GetFloat("seconds", 2),
+                    () => SurfaceLabel(id, from, to),
                     () => IsReady && !riding && region == "main" && surface == from &&
                         (blocked & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
                     () =>
@@ -154,7 +157,9 @@ namespace BossRush
                         if (!TryLanding(to, destination.position, out landingPoint)) return;
                         player.SetPosition(landingPoint);
                         surface = to;
+                        if (vault && !(wired && alarmCut)) Noise(destination, 25);
                     });
+                if (wired) device.HoldSeconds = () => alarmCut ? 1 : 4;
             }
         }
 

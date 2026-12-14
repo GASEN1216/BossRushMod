@@ -1,0 +1,234 @@
+using System;
+using BossRush.Utils;
+using UnityEngine;
+using Role = BossRush.MoonwatchCombatTuning.Role;
+
+namespace BossRush
+{
+    internal sealed partial class MoonwatchSession
+    {
+        private const string PawnRear = "cabinet-s_pawn-2";
+        private bool pawnRobbed;
+        private float streetClock;
+        private bool streetEvents, warnedMarket, lit, delayedTheft, concert;
+        private float lastOffense = -10, fuse, crackers;
+        private Transform arch;
+        private enum Toll { Waiting, Asking, Paid, Fight }
+        private Toll toll;
+
+        private void PrepareStreet()
+        {
+            arch = root.transform.Find("Markers/Interact/bianpao");
+            if (arch) MoonwatchDevices.Bind(arch, 2, () => L10n.T("点响千响挂鞭", "Light the firecrackers"),
+                () => IsReady && region == "main" && !lit, LightFuse);
+            var origin = root.transform.Find("Markers/Spawn/warden/field-104");
+            if (!origin) throw new InvalidOperationException("field-104");
+            int count = rng.Next(6,9);
+            for (int i=0; i<count; i++)
+            {
+                Vector3 at = origin.position;
+                float angle = Mathf.PI*2*i/count;
+                if (i == 0 && arch) at = Vector3.Lerp(arch.position, at, .15f);
+                else at += new Vector3(Mathf.Sin(angle),0,-Mathf.Cos(angle)) * 17;
+                AddStreetPost(Role.Warden, "warden_" + i, at, "main");
+            }
+            if (fair) return;
+            int alleys = rng.Next(6,9), roofs = rng.Next(2,4), bridge = rng.Next(2,4);
+            for (int j=0; j<4; j++)
+            {
+                var p = posts.Find(post => post.Id == "field-" + (100+j));
+                if (p == null) continue;
+                int total = j==2 ? roofs : j==3 ? bridge : j==0 ? alleys/2 : alleys-alleys/2;
+                for (int i=1; i<total; i++)
+                    AddStreetPost(Role.Gang, p.Id + "_" + i, p.Home + new Vector3(i%2 == 0 ? -1.5f : 1.5f,0,i-2), p.Surface);
+            }
+        }
+
+        private void AddStreetPost(Role role, string name, Vector3 at, string graph)
+        {
+            Vector3 point;
+            if (!TryLanding(graph, ResolveFeet(graph, at), out point)) return;
+            posts.Add(new Post { Id = name, Home = point, Surface = graph, Region = "main", Role = role });
+            BestiaryRuntimeModule.RegisterModGarrisonSlot(point, -1);
+        }
+
+        private void StartStreet()
+        {
+            if (streetEvents || !player) return;
+            player.OnShootEvent += StreetShot;
+            Health.OnHurt += StreetHurt;
+            streetEvents = true;
+        }
+
+        private void StopStreet()
+        {
+            if (!streetEvents) return;
+            Health.OnHurt -= StreetHurt;
+            if (player) player.OnShootEvent -= StreetShot;
+            streetEvents = false;
+        }
+
+        private void StreetShot(DuckovItemAgent agent)
+        {
+            if (IsReady && region == "main" && InsideMarket(player.transform.position)) Offense();
+        }
+
+        private void StreetHurt(Health target, DamageInfo damage)
+        {
+            if (!IsReady || region != "main" || !target || damage.fromCharacter != player || target == playerHealth) return;
+            var victim = target.TryGetCharacter();
+            if (!victim) return;
+            if (InsideMarket(victim.transform.position)) Offense();
+            if (toll == Toll.Fight) return;
+            foreach (var post in posts)
+                if (Gang(post) && post.Actor == victim) { ResolveToll(false); break; }
+        }
+
+        private void CheckStall(Cabinet box)
+        {
+            if (region != "main" || !box.Id.StartsWith("cabinet-s_",StringComparison.Ordinal)) return;
+            bool pawn = box.Id == PawnRear;
+            if (!pawn && !InsideMarket(box.Position)) return;
+            if (!pawn) { Offense(); return; }
+            if (crackers > 0) delayedTheft = true;
+            else Robbery();
+        }
+
+        private void Robbery()
+        {
+            pawnRobbed = true;
+            var merchant = posts.Find(p => p.Id == "chaofeng");
+            if (merchant != null && merchant.Alive)
+            {
+                merchant.Actor.SetTeam(Teams.scav);
+                merchant.AI.SetNoticedToTarget(player.mainDamageReceiver);
+            }
+            warnedMarket = true;
+            lastOffense = -10;
+            Offense();
+        }
+
+        private void Offense()
+        {
+            // 同一发在开火和受伤两个入口各来一次，只按一次处理。
+            if (marketClosed || Time.time - lastOffense < .2f) return;
+            lastOffense = Time.time;
+            if (!warnedMarket)
+            {
+                warnedMarket = true;
+                Status(L10n.T("红线里头，守规矩！", "Mind the rules inside the red line!"), true);
+                return;
+            }
+            marketClosed = true;
+            Status(L10n.T("收摊！", "Shut the stalls!"), true);
+            foreach (var p in posts)
+                if (p.Role == Role.Warden && p.Alive)
+                {
+                    p.Actor.SetTeam(Teams.wolf);
+                    if (p.AI && InsideMarket(player.transform.position)) p.AI.SetNoticedToTarget(player.mainDamageReceiver);
+                }
+        }
+
+        private void LightFuse()
+        {
+            if (lit) return;
+            lit = true;
+            fuse = 3;
+            sounds.Play("cracker_fuse", arch);
+            foreach (var p in posts)
+                if (p.Role == Role.Warden && p.Alive) p.Actor.SetAimPoint(arch.position + Vector3.up);
+        }
+
+        private static bool Gang(Post p) { return p.Role == Role.Gang || p.Id == "zuodihu"; }
+
+        private bool Civilian(Post p)
+        {
+            if (p.Id == "chaofeng") return !pawnRobbed;
+            return p.Role == Role.Warden ? !marketClosed : Gang(p) && toll != Toll.Fight;
+        }
+
+        private void ResolveToll(bool agree)
+        {
+            if (toll == Toll.Fight) return;
+            if (agree && (toll != Toll.Asking || !IsReady)) return;
+            toll = agree && Spend(3000) ? Toll.Paid : Toll.Fight;
+            if (toll != Toll.Fight) return;
+            foreach (var p in posts)
+                if (Gang(p) && p.Alive)
+                {
+                    p.Actor.SetTeam(Teams.scav);
+                    if (p.AI && Vector3.Distance(p.Actor.transform.position, player.transform.position)<22)
+                        p.AI.SetNoticedToTarget(player.mainDamageReceiver);
+                }
+        }
+
+        private void TickStreet()
+        {
+            float dt = elapsed - streetClock;
+            streetClock = elapsed;
+            if (fuse > 0)
+            {
+                fuse -= dt;
+                if (fuse <= 0) { crackers = 30; sounds.Play("crackers", arch); }
+            }
+            else if (crackers > 0 && (crackers -= dt) <= 0 && delayedTheft)
+            {
+                delayedTheft = false;
+                Robbery();
+            }
+            if (region != "main" || toll != Toll.Waiting) return;
+            var at = player.transform.position;
+            if (Mathf.Abs(at.x + 7.28f) > 11 || Mathf.Abs(at.z + 313.24f) > 12) return;
+            if (fair)
+            {
+                if (!concert) { concert = true; sounds.Play("stage_opera", root.transform.Find("Markers/Spawn/boss/zuodihu")); }
+                return;
+            }
+            var leader = posts.Find(p => p.Id == "zuodihu");
+            if (leader == null || !leader.Alive || chatting || Dialogues.DialogueUI.Active) return;
+            toll = Toll.Asking;
+            BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options {
+                Title = leader.Boss.Name, Body = L10n.T("保护费，三千。", "Protection money. Three thousand."),
+                ConfirmLabel = L10n.T("交三千", "Pay 3,000"), CancelLabel = L10n.T("不交", "Refuse"),
+                OnConfirm = () => { if (this && IsReady) ResolveToll(true); },
+                OnCancel = () => { if (this && IsReady) ResolveToll(false); }
+            });
+        }
+
+        private void EnforceBoundary(Post p, Vector3 at)
+        {
+            if (p.Region != "main") return;
+            var ai = p.AI;
+            var where = p.Actor.transform.position;
+            bool smoke = crackers > 0 && where.x >= -20 && where.x <= 242 && where.z <= -110 && where.z >= -410;
+            if (smoke != p.Deaf)
+            {
+                p.Deaf = smoke;
+                if (smoke)
+                {
+                    p.Hearing = ai.hearingAbility;
+                    p.Sight = ai.sightDistance;
+                    ai.hearingAbility = 0;
+                    if (InsideMarket(where)) ai.sightDistance = Mathf.Min(5, p.Sight);
+                }
+                else { ai.hearingAbility = p.Hearing; ai.sightDistance = p.Sight; }
+            }
+            if (p.Sleeping || p.March != null) return;
+            bool inMarket = InsideMarket(where);
+            bool targetInside = region == "main" && InsideMarket(at);
+            bool warden = p.Role == Role.Warden;
+            bool retreat = warden ? !inMarket : inMarket && !InsideMarket(p.Home);
+            if (retreat || ai.searchedEnemy == player.mainDamageReceiver && targetInside != warden)
+            {
+                ai.searchedEnemy = null;
+                ai.noticed = false;
+                ai.PutBackWeapon();
+                if (elapsed >= p.NextOrder)
+                {
+                    p.NextOrder = elapsed + 1;
+                    ai.MoveToPos(p.Home);
+                }
+            }
+        }
+    }
+}

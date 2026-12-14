@@ -65,6 +65,7 @@ namespace BossRush
         }
 
         internal static int Ordinary(int roll) { return roll < 51 ? 1 : roll < 82 ? 2 : 3; }
+        internal static int OldStreet(int roll) { return roll < 58 ? 1 : roll < 87 ? 2 : 3; }
         internal static int Voyage(int roll) { return roll < 45 ? 2 : roll < 73 ? 3 : roll < 90 ? 4 : 5; }
         internal static int Red(int roll) { return roll < 80 ? 5 : 6; }
 

@@ -58,13 +58,15 @@ namespace BossRush
             return null;
         }
 
-        internal enum Role { Patrol, Trooper, Sentry, Repair, Plant, Escort, Transport, TaskForce }
+        internal enum Role { Patrol, Trooper, Sentry, Repair, Plant, Escort, Transport, TaskForce, Warden, Gang }
         internal static void Localize()
         {
             foreach (var row in Bosses) LocalizationHelper.InjectLocalization(row.Key, row.Name);
             string[] names = { L10n.T("巡坝员","Dam Patroller"), L10n.T("守备兵","Garrison Trooper"),
                 L10n.T("岗楼哨兵","Tower Sentry"), L10n.T("抢修工","Repair Crew"),
                 L10n.T("厂房警卫","Plant Guard"), L10n.T("卫队","Captain's Escort"), L10n.T("押运员","Escort Guard") };
+            LocalizationHelper.InjectLocalization("BossRush_Moonwatch_Warden", L10n.T("集市保安", "Market Warden"));
+            LocalizationHelper.InjectLocalization("BossRush_Moonwatch_Gang", L10n.T("老街散兵", "Street Gang"));
             for (int i = 0; i < names.Length; i++)
                 LocalizationHelper.InjectLocalization("BossRush_Moonwatch_" + (Role)i, names[i]);
         }
@@ -84,7 +86,7 @@ namespace BossRush
             if (role == Role.TaskForce) return "EnemyPreset_USEC_HiddenWareHouse";
             if (boss != null && boss.Marker == "watch-49") return "EnemyPreset_Boss_PMCLeader";
             if (role == Role.Repair) return "EnemyPreset_Scav_Melee";
-            if (role == Role.Patrol) return "EnemyPreset_Scav_low";
+            if (role == Role.Patrol || role == Role.Gang) return "EnemyPreset_Scav_low";
             if (role == Role.Trooper && boss == null) return "EnemyPreset_Scav_low_ak74";
             return "EnemyPreset_Scav";
         }
@@ -123,7 +125,7 @@ namespace BossRush
             clone.nameKey = boss != null ? boss.Key : "BossRush_Moonwatch_" + role;
             clone.showName = clone.showHealthBar = true;
             clone.patrolRange = 3f;
-            bool plant = role == Role.Plant || role == Role.Escort;
+            bool plant = role == Role.Plant || role == Role.Escort || role == Role.Warden;
             if (boss != null)
             {
                 clone.health = boss.Life;

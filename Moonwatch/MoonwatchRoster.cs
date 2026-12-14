@@ -22,7 +22,8 @@ namespace BossRush
             internal CharacterMainControl Actor;
             internal AICharacterController AI;
             internal bool Issued, Busy, Dead, Sleeping, Recalled, Music, Siege;
-            internal float RetryAt;
+            internal float RetryAt, Hearing, Sight, NextOrder;
+            internal bool Deaf;
             internal Route March;
             internal Action<DamageInfo> Handler;
 
@@ -64,6 +65,8 @@ namespace BossRush
             {
                 foreach (Transform mark in root.transform.Find("Markers/Spawn/" + group))
                 {
+                    if (fair && (mark.name == "field-100" || mark.name == "field-101" ||
+                        mark.name == "field-102" || mark.name == "field-103")) continue;
                     int n = 0;
                     if (mark.name.StartsWith("watch-", StringComparison.Ordinal)) int.TryParse(mark.name.Substring(6), out n);
                     if (!captainPresent && (n == 44 || n >= 49 && n <= 52)) continue;
@@ -73,10 +76,13 @@ namespace BossRush
                     var post = new Post { Id = mark.name, Home = mark.position, Region = where, Number = n,
                         Boss = boss, Role = MoonwatchCombatTuning.Post(n),
                         Surface = mark.name == "field-102" || mark.name == "feimao" ? "roofs" : "main" };
+                    if (mark.name == "field-100" || mark.name == "field-101" || mark.name == "field-102" || mark.name == "field-103")
+                        post.Role = Role.Gang;
                     posts.Add(post);
                     BestiaryRuntimeModule.RegisterModGarrisonSlot(post.Home, -1);
                 }
             }
+            PrepareStreet();
             PrepareVisitors();
             PlanMarches();
         }
@@ -88,6 +94,7 @@ namespace BossRush
             if ((rosterTimer -= dt) > 0) return;
             rosterTimer = .25f;
             TickMarches();
+            TickStreet();
             TickPens();
             int active = 0, plant = 0, cleared = 0;
             Vector3 at = player.transform.position;
@@ -117,6 +124,7 @@ namespace BossRush
                 }
                 if (!p.Alive) { p.Dead = true; p.Unbind(); continue; }
                 float d = Vector3.Distance(at, p.Actor.transform.position);
+                if (p.AI) EnforceBoundary(p, at);
                 bool engaged = p.AI && p.AI.searchedEnemy;
                 if (p.March?.Id == "convoy")
                 {
@@ -175,6 +183,7 @@ namespace BossRush
                 copy = Instantiate(source);
                 copy.name = source.name + "(Clone) BossRush_Moonwatch_" + p.Id;
                 MoonwatchCombatTuning.Tune(copy, p.Boss, p.Role);
+                if (Civilian(p)) copy.team = Teams.middle;
                 actor = await copy.CreateCharacterAsync(position, Vector3.forward, -1, null, false);
                 if (!IsReady || p.Dead) return;
                 if (!actor) throw new InvalidOperationException(preset);
@@ -187,14 +196,14 @@ namespace BossRush
                     seeker.graphMask = navigation.Mask(layer);
                 }
                 SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(actor);
-                actor.SetTeam(copy.team);
-                if (!Team.IsEnemy(actor.Team, Teams.player)) actor.SetTeam(Teams.wolf);
+                actor.SetTeam(Civilian(p) ? Teams.middle : copy.team == Teams.middle ? Teams.scav : copy.team);
+                if (!Civilian(p) && !Team.IsEnemy(actor.Team, Teams.player)) actor.SetTeam(Teams.wolf);
                 actor.transform.SetParent(root.transform, true);
                 actor.gameObject.AddComponent<TidegatePresetOwner>().Preset = copy;
                 copy = null;
                 if (p.Boss == null && p.Role != Role.TaskForce)
                 {
-                    bool heavy = p.Role == Role.Plant || p.Role == Role.Escort;
+                    bool heavy = p.Role == Role.Plant || p.Role == Role.Escort || p.Role == Role.Warden;
                     EnemyOutfitKit.Equip(actor, "Helmat", heavy ? 43 : p.Role == Role.Patrol ? 138 : 1144);
                     EnemyOutfitKit.Equip(actor, "Armor", heavy ? 2 : p.Role == Role.Patrol ? 32 : 33);
                     if (heavy || p.Role == Role.Sentry) SkyIslandEnemyArmory.Arm(actor, SkyIslandEnemyTier.Scav);

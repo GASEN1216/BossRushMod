@@ -61,6 +61,7 @@ namespace BossRush
                 if (!site) throw new InvalidOperationException(MoonwatchContracts.Residents[i]);
                 villagers.Add(new Resident { Number = i, Site = site });
             }
+            PrepareMarket();
             BindErrands();
             BindFindings();
         }
@@ -69,6 +70,7 @@ namespace BossRush
         {
             foreach (var v in villagers)
                 if (v.Site) mark(v.Id, v.Site.position, v.Label);
+            if (peddler) mark("mw_cart", peddler.position, ServiceName(12));
             MarkErrands(mark);
         }
 
@@ -134,7 +136,7 @@ namespace BossRush
         private void BindResident(Resident v)
         {
             var target = v.Duck.transform;
-            if (v.Number == 2)
+            if (v.Number == 2 && !vetFree)
             {
                 MoonwatchDevices.Bind(v.Site, 2f, () => L10n.T("打开笼门", "Open the cage"),
                     () => IsReady && !vetFree && v.Actor, () => vetFree = true);
@@ -152,6 +154,7 @@ namespace BossRush
             if (group == null) throw new InvalidOperationException(v.Id);
             NpcQuestRuntimeModule.RegisterGiverHost(v.Chain, talk, group);
             OfferErrands(v, talk, group);
+            OfferServices(v, talk, group);
         }
 
         private void Choice(Resident v, MoonwatchDeviceInteractable talk, List<InteractableBase> group,
@@ -169,21 +172,25 @@ namespace BossRush
         {
             switch (n)
             {
-                case 0: return new[] { "扎了口的，路上别拆。", "Leave the knot tied until you get there." };
-                case 1: return new[] { "他上山那天，连饭盒都忘了拿。", "He forgot his lunch tin the day he went up the hill." };
-                case 2: return new[] { "二号栏的小家伙今天肯吃东西了。", "The little one in pen two finally ate today." };
-                case 3: return new[] { "孙婆的药好。那笔钱，我一直记着。", "Granny Sun makes good medicine. I haven't forgotten what I owe her." };
-                case 4: return new[] { "摊子小，你凑近点挑。", "Small stall. Come closer and have a look." };
-                case 5: return Zones.Current.Debt > 0 ? new[] { "上回的账，还没结呢。", "You still have a tab here." } :
-                    new[] { "他那本方子，字写得比蚂蚁还小。", "His prescriptions were written in the tiniest hand." };
-                case 6: return new[] { "这几封信，写的都是搬家前的地址。", "All these letters have the old addresses." };
-                case 7: return Bus ? new[] { "今儿游客中心的大巴还在。", "The coach is still at the visitor center today." } :
-                    new[] { "游客中心那辆大巴，早开走喽。", "The visitor center coach has already left." };
-                case 8: return new[] { "我爹在茶馆说书。听过没？", "My father tells stories at the teahouse. Ever heard one?" };
-                case 9: return new[] { "此坝初建时只有编号。自那年起，坝顶夜夜明月不落，乡人称奇，遂名望月坝。",
-                    "At first this dam had only a number. Then the moon stopped setting over its crest. The locals called it Moonwatch Dam." };
-                case 10: return new[] { "二十三点零五分，月亮位置不变。", "23:05. No change in the moon’s position." };
-                default: return new[] { "墙头的警报还接着这边的电。", "The alarms on the wall still draw power from here." };
+                case 0: return new[] { "别问。摸不摸？", "Don’t ask. Want to try your luck?" };
+                case 1: return new[] { "这窑当年一口气烧了四十一天，没熄过。", "This kiln once burned for forty-one days straight." };
+                case 2: return new[] { "先别管我，三号栏那只腿上有伤。", "Never mind me. The one in pen three hurt its leg." };
+                case 3: return new[] { "哎呀这个成色……算了算了，牌子上写了就收。", "Look at the state of it… Oh, fine. If it’s on the board, I’ll take it." };
+                case 4: return new[] { "多少发？换哪种？……行行行，零头给你抹了。", "How many? Which kind? …Fine, I’ll round it down." };
+                case 5: return Zones.Current.Debt > 0 && !onCredit ? new[] { "上回的账，还没结呢。", "You still have a tab here." } :
+                    new[] { "拿去。下回来记得还。我这把年纪，记性可比你好。", "Here. Pay me back next time. At my age I still remember better than you." };
+                case 6: return new[] { "贴好邮票！地址写清楚！不写清楚我也能送到。", "Stick the stamp on! Write the address clearly! I’ll get it there either way." };
+                case 7:
+                    if (states?.Current("outer.bridge") == "bridge_broken")
+                        return new[] { "听说今儿吊桥那头的绳子断了。", "Word is the rope snapped at the far end of the bridge." };
+                    if (states?.Current("outer.gate") == "gate_shut")
+                        return new[] { "东头测月站正门今天关着。", "The main gate of the survey station is shut today." };
+                    return Bus ? new[] { "今儿游客中心的大巴还在。", "The coach is still at the visitor center today." } :
+                        new[] { "游客中心那辆大巴，早开走喽。", "The visitor center coach has already left." };
+                case 8: return new[] { "来都来了，盖个章嘛！集齐了有礼物。", "You’re here already, get a stamp! There’s a gift for the whole set." };
+                case 9: return new[] { "各位游客，请看坝顶——那轮月亮，从来不落。", "Everyone, look up at the crest. That moon never sets." };
+                case 10: return new[] { "不是二十年，是十九年零十一个月。", "Nineteen years and eleven months. A month short of twenty." };
+                default: return new[] { "谁布的线？乱七八糟。", "Who wired this mess?" };
             }
         }
 

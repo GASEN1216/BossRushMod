@@ -363,6 +363,11 @@ echo(Moonwatch\MoonwatchErrands.cs
 echo(Moonwatch\MoonwatchFindings.cs
 echo(Moonwatch\MoonwatchPens.cs
 echo(Moonwatch\MoonwatchConditions.cs
+echo(Moonwatch\MoonwatchTrade.cs
+echo(Moonwatch\MoonwatchServices.cs
+echo(Moonwatch\MoonwatchTransactions.cs
+echo(Moonwatch\MoonwatchMarket.cs
+echo(Moonwatch\MoonwatchStreet.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs

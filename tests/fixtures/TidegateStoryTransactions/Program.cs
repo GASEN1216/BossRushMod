@@ -85,9 +85,15 @@ internal static class Program
             Check(NoteIndex.GetNoteUnlocked("Dust") && NoteIndex.GetNoteUnlocked("Moon") &&
                 !NoteIndex.GetNoteUnlocked("Station"), "last page independent of station");
             Check(!zones.MarketDue(), "market once");
+            Check(zones.FairNews(1) && zones.FairNews(2), "both residents remember the fair");
+            zones.HeardFair(1);
+            Check(!zones.FairNews(1) && zones.FairNews(2), "one conversation at a time");
         }
         using (var zones = new MoonwatchZones())
         {
+            Check(!zones.FairNews(1) && zones.FairNews(2), "market conversation persisted");
+            zones.HeardFair(2);
+            Check(!zones.FairNews(2), "aunt remembers");
             Check(zones.Completed(16) && zones.Completed(0) && !zones.Completed(1), "round trip");
             Check(zones.Current.Debt == 6000 && zones.Current.Stamps == 31 && zones.Current.Pieces == 192, "counters");
             SavesSystem.FailWrite = key;

@@ -11,6 +11,7 @@ namespace BossRush
             internal string Id, Path, GroupId;
             internal float Probability;
             internal int ChangedCells;
+            internal List<BossRushJsonValue> Body;
         }
 
         internal sealed class Group
@@ -90,6 +91,8 @@ namespace BossRush
                         throw new FormatException(path);
                     var choice = new Choice { Id = id, Path = path, GroupId = group.Id,
                         Probability = p, ChangedCells = state.GetInt("changed", 0) };
+                    if (group.Id == "outer.peddler" && state.GetArray("solids").Count > 0)
+                        choice.Body = state.GetArray("solids")[0].Items;
                     if (choice.ChangedCells < 0) throw new FormatException(path);
                     if (state.GetBool("default", false) || row.GetString("default", "") == id)
                     {

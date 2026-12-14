@@ -84,8 +84,41 @@ internal static class Program
         }
     }
 
+    private static void TradeCases()
+    {
+        Check(MoonwatchTrade.Price(375, 1, 12, true) == 450 && MoonwatchTrade.Price(375, 1, 5, false) == 187, "buy/sell");
+        Check(MoonwatchTrade.Price(375, 1, 1, true) == 38 && MoonwatchTrade.Price(320, 3, 15, false) == 1440, "post/honey");
+        Check(MoonwatchTrade.Price(int.MaxValue, 3, 12, true) == 0, "overflow");
+        Check(MoonwatchTrade.Exchange(4, 30, 3, 240) == 36 && MoonwatchTrade.Exchange(3, 1, 4, 180) == 0, "exchange");
+        Check(MoonwatchTrade.Exchange(11, 80, 3, 240) == 0, "never truncate excess");
+        float loss;
+        Check(MoonwatchTrade.Repair(1000,100,90,40,.1f,out loss) == 270 && Math.Abs(loss-.05f)<.00001f, "repair");
+        Check(MoonwatchTrade.Repair(1000,100,90,90,.1f,out loss) == 0, "full");
+        foreach (bool paid in new[] {false,true})
+        foreach (bool tab in new[] {false,true})
+        foreach (bool book in new[] {false,true})
+        foreach (int debt in new[] {0,1})
+        foreach (int cost in new[] {0,1,3000,3001,6000,6001})
+            Check(MoonwatchTrade.Credit(paid, tab, debt, cost, book) ==
+                (!paid && !tab && debt == 0 && cost >= 1 && (cost <= 3000 || book && cost <= 6000)), "debt");
+        var values = new Dictionary<int,int> { {12,102},{13,51},{140,4},{68,433},{17,206},{19,376},
+            {137,629},{15,1322},{14,1995},{119,3760},{500182,7545} };
+        for (int i=0;i<3;i++)
+        {
+            int total=0;
+            for (int r=0;r<100;r++)
+            {
+                var g = MoonwatchTrade.Draw(i,r);
+                total += values[g.Type] * g.Count;
+            }
+            double ratio = total / (100.0 * MoonwatchTrade.SackCost(i, id => values[id]));
+            Check(ratio >= .85 && ratio <= .95 && MoonwatchTrade.SackCost(i,id => 0) == 0, "sack EV");
+        }
+    }
+
     private static void Main(string[] args)
     {
+        TradeCases();
         NavigationCases();
         const string f = "{'id':'ferry','when':'both','states':[{'id':'near','p':0.6,'default':true},{'id':'far','p':0.4}]}";
         const string a = "{'id':'flat_01','when':'runtime','default':'standing','states':[{'id':'standing'},{'id':'left'},{'id':'right'}]}";
@@ -170,6 +203,7 @@ internal static class Program
         var rolls = Enumerable.Range(0,100);
         Check(rolls.All(n => MoonwatchRules.Roll(true,n) == MoonwatchEvent.Ordinary), "first");
         Check(rolls.GroupBy(n => MoonwatchRules.Roll(false,n)).Select(g=>g.Count()).SequenceEqual(new[]{36,24,20,20}), "events");
+        Check(rolls.GroupBy(MoonwatchRules.OldStreet).Select(g=>g.Count()).SequenceEqual(new[]{58,29,13}), "old street");
         Check(rolls.GroupBy(MoonwatchRules.Voyage).Select(g=>g.Count()).SequenceEqual(new[]{45,28,17,10}), "voyage");
         Check(rolls.GroupBy(MoonwatchRules.Ordinary).Select(g=>g.Count()).SequenceEqual(new[]{51,31,18}), "ordinary");
         var masks = new HashSet<int>();

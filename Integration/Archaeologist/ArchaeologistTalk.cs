@@ -130,6 +130,13 @@ namespace BossRush
             var dam = MoonwatchRuntimeModule.Story;
             if (dam != null && dam.Writable && MoonwatchRuntimeModule.Visits?.First == false)
             {
+                var street = MoonwatchRuntimeModule.Zones;
+                if (street != null && street.FairNews(1))
+                {
+                    if (await Say(new[] { new[] { "赶集那天，连老观测员都下了山。他坐在台下，拿观测本记戏词。", "Even the old observer came down for the fair. He sat by the stage copying the lyrics into his logbook." } }, "_OldStreet"))
+                        street.HeardFair(1);
+                    return;
+                }
                 var state = dam.Current;
                 if (state.Delivered)
                 {

@@ -7,7 +7,7 @@ namespace BossRush
     {
         internal sealed class Data
         {
-            internal int Goals, Notes, Stamps, Debt, Findings, Pieces;
+            internal int Goals, Notes, Stamps, Debt, Findings, Pieces, MarketTalk;
             internal bool Market, FreeMailUsed;
             internal Data Copy() { return (Data)MemberwiseClone(); }
         }
@@ -34,7 +34,7 @@ namespace BossRush
                 Encode = d => new BossRushJsonWriter().BeginObject().Int("schemaVersion", 1)
                     .Int("findings", d.Findings).Int("pieces", d.Pieces)
                     .Int("goals", d.Goals).Int("notes", d.Notes).Int("stamps", d.Stamps).Int("debt", d.Debt)
-                    .Bool("market", d.Market).Bool("freeMailUsed", d.FreeMailUsed).EndObject().ToString(),
+                    .Int("marketTalk", d.MarketTalk).Bool("market", d.Market).Bool("freeMailUsed", d.FreeMailUsed).EndObject().ToString(),
                 NotifySlotChanged = () => { pending = true; warned = false; saves.NotifySlotChanged(); },
                 BeforeCollectSaveData = () => !publishing && restore == null,
                 AfterPendingWriteFlushed = saves.NotifyPendingWriteFlushed
@@ -53,6 +53,8 @@ namespace BossRush
                 !r.TryGetInt("stamps", out d.Stamps) || (d.Stamps & ~31) != 0 ||
                 !r.TryGetInt("notes", out d.Notes) || (d.Notes & ~63) != 0 ||
                 !r.TryGetInt("debt", out d.Debt) || d.Debt < 0 || d.Debt > 6000 ||
+                (r.GetProperty("marketTalk") != null && !r.TryGetInt("marketTalk", out d.MarketTalk)) ||
+                (d.MarketTalk & ~3) != 0 ||
                 !r.TryGetBool("market", out d.Market) || !r.TryGetBool("freeMailUsed", out d.FreeMailUsed)) return null;
             if (d.Notes != MoonwatchRules.Notebook(d.Findings)) return null;
             return d;
@@ -109,6 +111,16 @@ namespace BossRush
             try { NpcQuestRuntimeModule.ProgressChanged(); }
             catch (Exception e) { UnityEngine.Debug.LogWarning(LogPrefix + e.Message); }
             return true;
+        }
+
+        internal bool FairNews(int bit)
+        {
+            return Current.Market && (Current.MarketTalk & bit) == 0;
+        }
+
+        internal void HeardFair(int bit)
+        {
+            if ((bit == 1 || bit == 2) && FairNews(bit)) Change(d => d.MarketTalk |= bit);
         }
 
         internal bool MarketDue()
