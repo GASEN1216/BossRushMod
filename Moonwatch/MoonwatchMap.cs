@@ -159,8 +159,8 @@ namespace BossRush
                 : MoonwatchDevices.Lever);
             if (owner.Event == MoonwatchEvent.Moon) Place("Interact/projector", L10n.T("月亮亮了","Moonlit Set"));
             if (owner.HasSiege)
-                foreach (Transform mark in root.Find("Markers/POI"))
-                    if (mark.name.StartsWith("siege",StringComparison.Ordinal))
+                foreach (Transform mark in root.Find("Markers/Spawn/siege"))
+                    if (mark.name == "core-siege171" || mark.name == "core-siege172" || mark.name == "core-siege173")
                         Pin(mark.name, mark.position, L10n.T("守备合围阵地","Guard Cordon Position"), Color.red);
         }
 

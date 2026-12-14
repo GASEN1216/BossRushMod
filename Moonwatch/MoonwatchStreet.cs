@@ -70,12 +70,17 @@ namespace BossRush
 
         private void StreetShot(DuckovItemAgent agent)
         {
-            if (IsReady && region == "main" && InsideMarket(player.transform.position)) Offense();
+            if (!IsReady || region != "main") return;
+            Expose(player.transform.position, false);
+            if (InsideMarket(player.transform.position)) Offense();
         }
 
         private void StreetHurt(Health target, DamageInfo damage)
         {
-            if (!IsReady || region != "main" || !target || damage.fromCharacter != player || target == playerHealth) return;
+            if (!IsReady || region != "main" || !target || target == playerHealth) return;
+            foreach (var post in posts)
+                if (post.Station != 0 && post.Actor && post.Actor.Health == target) { Raise(post.Station); break; }
+            if (damage.fromCharacter != player) return;
             var victim = target.TryGetCharacter();
             if (!victim) return;
             if (InsideMarket(victim.transform.position)) Offense();

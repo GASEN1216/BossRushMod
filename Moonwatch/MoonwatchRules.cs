@@ -2,6 +2,40 @@ using System;
 
 namespace BossRush
 {
+    internal static class MoonwatchGuardRules
+    {
+        // 导出中 watch-1 至 watch-39 是地面守备，编号按小队连续。
+        internal static int Station(int n, bool reversed)
+        {
+            if (n < 4 || n > 37) return 0;
+            if (n <= 6) return 1;
+            if (n == 7) return 2;
+            if (n <= 10) return 3;
+            if (n == 11) return 4;
+            if (n < 14) return 0;
+            if (n == 14) return 5;
+            if (n <= 18) return reversed ? 7 : 6;
+            if (n <= 23) return reversed ? 6 : 7;
+            if (n == 24) return 8;
+            if (n <= 26) return 9;
+            if (n <= 30) return 10;
+            return n >= 36 ? 11 : 0;
+        }
+
+        internal static bool SightWake(bool disguised, float distance, bool sprinting, bool clear)
+        {
+            if (distance <= 6) return true;
+            return clear && (!disguised || sprinting || distance <= 12);
+        }
+
+        internal static int Relief(int sent) { return Math.Max(3, 5 - sent); }
+        internal static bool InsidePlant(string region) { return region == "G" || region == "T" || region == "D"; }
+        internal static bool InDam(float x, float z)
+        {
+            return x >= 0 && x <= 216 && z >= 0 && z <= 216;
+        }
+    }
+
     internal enum MoonwatchEvent { Ordinary, Flood, Convoy, Moon }
 
     // 只有人在操作区才绞，离开时保留已经绞起的高度。越过多道刻度也各派发一次。

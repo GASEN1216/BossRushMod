@@ -209,7 +209,15 @@ namespace BossRush
                 else Plunder(p, "vault");
             }
             if (!r.Done) return;
-            if (p.Recalled) { p.AI.patrolRange = 3; p.Recalled = false; p.March = null; return; }
+            if (p.Recalled)
+            {
+                p.AI.patrolRange = 3;
+                p.AI.patrolPosition = goal;
+                p.March = null;
+                if (r.Id == "recall") p.SearchEnds = elapsed + 40;
+                else { p.Recalled = false; p.Inspect = 0; }
+                return;
+            }
             p.Dead = true;
             p.Unbind();
             p.Actor.gameObject.SetActive(false);
@@ -269,7 +277,7 @@ namespace BossRush
             }
         }
 
-        private int Recall(Vector3 at, int count, bool encircle = false, int shoulder = 0)
+        private int Recall(Vector3 at, int count, bool encircle = false, int shoulder = 0, int inspect = 0)
         {
             int sent = 0;
             var nearby = new List<Post>(posts);
@@ -278,26 +286,98 @@ namespace BossRush
             foreach (var p in nearby)
             {
                 if (shoulder != 0 && (p.Home.x < 108 ? -1 : 1) != shoulder) continue;
-                if (!p.Mobile || p.Dead || p.Busy || p.Recalled || p.Siege || (p.Issued && !p.Alive)) continue;
+                if (!p.Mobile || p.Dead || p.Busy || p.Recalled || p.Siege || p.March != null ||
+                    p.Issued && (!p.Alive || p.AI.searchedEnemy)) continue;
                 if (p.Sleeping) SetSleep(p, false);
-                p.Recalled = true;
-                p.Siege = encircle;
-                p.March = new Route { Id = "recall", Points = new[] { at }, Wait = new[] { 0f } };
+                Wake(p);
+                if (encircle)
+                {
+                    Vector3 position;
+                    if (!TryLanding("main", at + Vector3.right * sent, out position)) continue;
+                    AssignPosition(p, position, "main");
+                    p.Siege = true;
+                }
+                else
+                {
+                    p.Recalled = true;
+                    p.Inspect = inspect;
+                    p.HeldPost = false;
+                    p.March = new Route { Id = "recall", Points = new[] { at }, Wait = new float[1] };
+                }
                 if (++sent == count) break;
             }
             return sent;
         }
 
+        // 只在玩家隔着界外内层时调动包围人手。保留同一角色、状态、装备和掉落归属。
+        private void AssignPosition(Post p, Vector3 at, string layer)
+        {
+            if (p.Alive)
+            {
+                p.AI.StopMove();
+                p.AI.searchedEnemy = null;
+                foreach (var seeker in p.Actor.GetComponentsInChildren<Seeker>(true))
+                {
+                    seeker.CancelCurrentPathRequest();
+                    seeker.graphMask = navigation.Mask(layer);
+                }
+                p.Actor.SetPosition(at);
+                p.AI.patrolPosition = at;
+                p.AI.patrolRange = 3;
+            }
+            p.Home = at;
+            p.Region = layer;
+            p.Surface = "main";
+            p.March = null;
+            p.Recalled = false;
+            p.Inspect = 0;
+        }
+
+        private float breachAt = float.PositiveInfinity;
+        private int breached;
+
         private void BeginSiege()
         {
+            if (siege) return;
             siege = true;
-            Vector3[] postsAt = { new Vector3(84, 3, 102), new Vector3(138, 3, 102), new Vector3(108, 2.5f, 115) };
+            breachAt = elapsed + 60;
+            sounds.Play("siege", player.transform);
+            Status(L10n.T("【厂区扩音喇叭】主厂房失联！东西桥头、厂坪各班就位封锁——别让人跑出河心岛！",
+                "[Plant Tannoy] Lost contact with the Main Powerhouse! West bridge, east bridge, yard squads — seal the island! Nobody gets out!"), false);
+            Transform points = root.transform.Find("Markers/Spawn/siege");
             int sent = 0;
-            foreach (var position in postsAt) sent += Recall(position, 2, true);
-            int number = Math.Max(3, 5 - sent);
+            for (int i = 171; i <= 173; i++) sent += Recall(points.Find("core-siege" + i).position, 2, true);
+            Vector3 truck = points.Find("core-siege174").position;
+            int number = MoonwatchGuardRules.Relief(sent);
             for (int i = 0; i < number; i++)
-                posts.Add(new Post { Id = "relief_" + i, Region = "main", Role = Role.Trooper, Siege = true,
-                    Home = postsAt[1] + Vector3.right * (i + 1) });
+            {
+                var unit = new Post { Id = "relief_" + i, Region = "main", Role = Role.Trooper, Siege = true,
+                    Home = truck + Vector3.right * (i - 1) + Vector3.forward * (i % 2) };
+                posts.Add(unit);
+                BestiaryRuntimeModule.RegisterModGarrisonSlot(unit.Home, -1);
+            }
+        }
+
+        private void TickBreach()
+        {
+            if (!siege || elapsed < breachAt) return;
+            breachAt = float.PositiveInfinity;
+            if (!MoonwatchGuardRules.InsidePlant(region)) return;
+            Vector3 outside = root.transform.Find("Markers/Interact/door:main>G").position;
+            Vector3 inside = root.transform.Find("Markers/Interact/door:G>main").position;
+            var candidates = posts.FindAll(p => p.Siege && p.Region == "main" && p.Alive);
+            candidates.Sort((a,b) => (a.Actor.transform.position - outside).sqrMagnitude.CompareTo(
+                (b.Actor.transform.position - outside).sqrMagnitude));
+            foreach (Post p in candidates)
+            {
+                Vector3 landing;
+                if (!TryLanding("G", inside + Vector3.right * (breached - 1) + Vector3.forward, out landing)) continue;
+                AssignPosition(p, landing, "G");
+                if (++breached == 3) break;
+            }
+            if (breached > 0)
+                Status(L10n.T("【厂区扩音喇叭】里头没动静了——一队破南门进去搜！",
+                    "[Plant Tannoy] Too quiet in there — breach team, through the south doors!"), false);
         }
     }
 }

@@ -137,7 +137,10 @@ namespace BossRush
             if (Powered || !IsReady) return;
             Powered = true;
             sounds.Play("power_on", root.transform.Find("Markers/Interact/power"));
-            Recall(root.transform.Find("Markers/Interact/power").position, 3);
+            var yard = root.transform.Find("Markers/Interact/power");
+            sounds.Play("switch_alarm", yard);
+            Noise(yard, 30);
+            Recall(yard.position, 3);
             Status(MoonwatchDevices.Powered, false);
         }
 
@@ -337,6 +340,7 @@ namespace BossRush
             moved = ready = true;
             OpenFair();
             StartStreet();
+            StartRollCall();
             map = new MoonwatchMap(this, world, navigation, extraction);
             map.Tick(player.transform.position);
             MoonwatchRuntimeModule.Visits.Arrived();

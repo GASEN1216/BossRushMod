@@ -15,7 +15,10 @@ namespace BossRush
         private sealed class Post
         {
             internal string Id, Region, Surface = "main";
-            internal int Number;
+            internal int Number, Station, Inspect;
+            internal bool Resting, WasArmed, Alerted, Raised, HeldPost;
+            internal Vector3 Casualty;
+            internal float SearchEnds;
             internal Identity Boss;
             internal Role Role;
             internal Vector3 Home;
@@ -82,6 +85,18 @@ namespace BossRush
                     BestiaryRuntimeModule.RegisterModGarrisonSlot(post.Home, -1);
                 }
             }
+            if (!captainPresent)
+            {
+                var desk = posts.Find(p => p.Number == 8);
+                if (desk != null)
+                {
+                    var standIn = new Post { Id = "control_office", Role = Role.Trooper, Region = "main",
+                        Home = desk.Home + Vector3.right * 2 };
+                    posts.Add(standIn);
+                    BestiaryRuntimeModule.RegisterModGarrisonSlot(standIn.Home, -1);
+                }
+            }
+            PreparePosts();
             PrepareStreet();
             PrepareVisitors();
             PlanMarches();
@@ -91,8 +106,10 @@ namespace BossRush
         {
             if (dt <= 0) return;
             elapsed += dt;
+            if (carryingRadio && answerPoint) answerPoint.position = player.transform.position;
             if ((rosterTimer -= dt) > 0) return;
             rosterTimer = .25f;
+            TickWatch();
             TickMarches();
             TickStreet();
             TickPens();
@@ -125,6 +142,13 @@ namespace BossRush
                 if (!p.Alive) { p.Dead = true; p.Unbind(); continue; }
                 float d = Vector3.Distance(at, p.Actor.transform.position);
                 if (p.AI) EnforceBoundary(p, at);
+                if (p.Station > 0 && !p.Sleeping) WatchPost(p, d);
+                if (p.Inspect != 0) InspectPost(p);
+                if (p.Recalled && p.March == null && elapsed >= p.SearchEnds && !p.AI.searchedEnemy)
+                {
+                    p.March = new Route { Id = "return", Points = new[] { p.Home }, Wait = new float[1] };
+                    travel = true;
+                }
                 bool engaged = p.AI && p.AI.searchedEnemy;
                 if (p.March?.Id == "convoy")
                 {
@@ -136,7 +160,7 @@ namespace BossRush
                     }
                     else if (engaged) { Intercept(p); travel = false; }
                 }
-                bool mustWake = travel || p.Siege || engaged || p.Boss != null;
+                bool mustWake = travel || p.Recalled || p.Siege || engaged || p.Boss != null;
                 bool sleep = !mustWake && (p.Region != region || d > (p.Sleeping ? 55 : 65));
                 if (sleep != p.Sleeping)
                 {
@@ -152,7 +176,7 @@ namespace BossRush
                 }
                 if (travel && !engaged) Walk(p);
             }
-            if (!siege && plant > 0 && cleared == plant) BeginSiege();
+            if (!siege && plant > 0 && cleared == plant && MoonwatchGuardRules.InsidePlant(region)) BeginSiege();
             if (next != null && spawning == 0 && (active < 12 || next.March != null || next.Siege))
                 CreateGuard(next);
         }
@@ -162,6 +186,7 @@ namespace BossRush
             if (!post.Actor) return;
             if (!sleep) SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(post.Actor);
             post.Actor.gameObject.SetActive(!sleep);
+            if (!sleep && post.Resting) post.Actor.SetSleeping(true);
             post.Sleeping = sleep;
         }
 
@@ -211,7 +236,13 @@ namespace BossRush
                 if (p.Boss != null) MoonwatchModels.Dress(actor, p.Boss.Marker);
                 p.Actor = actor;
                 p.AI = ai;
-                p.Handler = damage => { CountRescue(p, damage); BeforeGuardLoot(p); };
+                if (p.Station != 0) StartWatch(p);
+                p.Handler = damage =>
+                {
+                    if (p.Number == 49 && damage.fromCharacter == player) journeyDuty |= 1 << 4;
+                    CountRescue(p, damage);
+                    BeforeGuardLoot(p);
+                };
                 actor.BeforeCharacterSpawnLootOnDead += p.Handler;
                 keep = p.Issued = true;
                 BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor);
@@ -239,7 +270,13 @@ namespace BossRush
             p.Dead = true;
             try
             {
+                if (p.Station > 0)
+                {
+                    p.Casualty = p.Actor.transform.position;
+                    Raise(p.Station);
+                }
                 if (p.March?.Id == "convoy") Intercept(p);
+                if (p.Role == Role.Patrol && p.Number > 0 && rng.Next(4) == 0) GiveGuard(p, 64);
                 if (p.Number == 24 && rng.Next(100) < 50) GiveGuard(p, BossRushItemIds.MoonwatchDamArmoryKey);
                 if (p.Role == Role.Patrol && rng.Next(100) < 5) GiveGuard(p, BossRushItemIds.MoonwatchDutyArmband);
                 if (p.Boss == null) return;
@@ -285,6 +322,7 @@ namespace BossRush
                 p.Unbind();
                 if (p.Alive) { p.Actor.gameObject.SetActive(false); Destroy(p.Actor.gameObject); }
             }
+            if (watchListening) { AIMainBrain.OnSoundSpawned -= HearPost; watchListening = false; }
             if (herdOwner != null) herdOwner.EndCrossing();
             ReleaseVisitors();
             posts.Clear();

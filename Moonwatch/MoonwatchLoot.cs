@@ -405,6 +405,7 @@ namespace BossRush
             Cabinet box;
             if (!IsReady || !loot || !knownLoot.TryGetValue(loot, out box) || box.Opened) return;
             box.Opened = true;
+            if (region == "main") Expose(box.Position, true);
             CheckStall(box);
             if (box.Kind == Kind.Pile) return;
             if (box.Shot > 0) journeyDuty |= 1 << 6;

@@ -118,6 +118,21 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        foreach (bool swap in new[] { false, true })
+        {
+            var count = new int[12];
+            for (int n = 1; n <= 53; n++) count[MoonwatchGuardRules.Station(n, swap)]++;
+            Check(count.Skip(1).SequenceEqual(new[] { 3,1,3,1,1,swap ? 5 : 4,swap ? 4 : 5,1,2,4,2 }), "roll groups");
+        }
+        Check(!MoonwatchGuardRules.SightWake(true, 13, false, true) &&
+              MoonwatchGuardRules.SightWake(true, 13, true, true) &&
+              MoonwatchGuardRules.SightWake(true, 6, false, false) &&
+              MoonwatchGuardRules.SightWake(false, 14, false, true) &&
+              !MoonwatchGuardRules.SightWake(false, 14, false, false), "armband");
+        for (int i = 0; i <= 6; i++)
+            Check(i + MoonwatchGuardRules.Relief(i) == Math.Max(5, i+3), "relief count");
+        foreach (string r in new[] { "main", "upper", "G", "T", "D", "tunnel" })
+            Check(MoonwatchGuardRules.InsidePlant(r) == (r.Length == 1), "breach " + r);
         TradeCases();
         NavigationCases();
         const string f = "{'id':'ferry','when':'both','states':[{'id':'near','p':0.6,'default':true},{'id':'far','p':0.4}]}";
