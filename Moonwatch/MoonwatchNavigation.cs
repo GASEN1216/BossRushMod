@@ -57,6 +57,7 @@ namespace BossRush
                     case "upper": GridWidth = 1224; GridHeight = 352; break;
                     case "roofs": GridWidth = 528; GridHeight = 992; break;
                     case "canopy": GridWidth = 680; GridHeight = 456; break;
+                    case "truck_roof": GridWidth = 64; GridHeight = 72; break;
                     case "dome_ring": GridWidth = GridHeight = 128; break;
                     case "tower": GridWidth = 176; GridHeight = 64; break;
                     case "tunnel": GridWidth = 1296; GridHeight = 768; break;

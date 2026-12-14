@@ -44,7 +44,17 @@ namespace BossRush
             if (Exits.Count != 10) throw new InvalidOperationException("出口不全");
         }
 
-        private Transform coverRoot;
+        private Transform coverRoot, stateRoot;
+        private BoxCollider teaRoom;
+        private int coveredRevision;
+
+        internal bool InsideTea(Vector3 feet)
+        {
+            if (!teaRoom) return false;
+            Vector3 local = teaRoom.transform.InverseTransformPoint(feet + Vector3.up) - teaRoom.center;
+            Vector3 half = teaRoom.size * .5f;
+            return Mathf.Abs(local.x) < half.x && Mathf.Abs(local.z) < half.z && Mathf.Abs(local.y) < half.y;
+        }
         private Collider[] nearCover = new Collider[512];
         private readonly HashSet<Transform> inspected = new HashSet<Transform>();
         private Vector3 lastCoverProbe;
@@ -70,7 +80,8 @@ namespace BossRush
                 nearCover[i] = null;
                 if (!shape || !Accept(shape)) continue;
                 Transform t = shape.transform;
-                if (inspected.Contains(t) || !t.IsChildOf(coverRoot)) continue;
+                // 状态分支中的稳态实体也能当掩体。运动中的替身（包括驶离的运兽车）不登记。
+                if (inspected.Contains(t) || !(t.IsChildOf(coverRoot) || stateRoot && t.IsChildOf(stateRoot))) continue;
                 registered += RaidHalfCover.Register(t, wall, TryGroundAt, Accept);
                 inspected.Add(t);
             }
@@ -109,6 +120,7 @@ namespace BossRush
             Physics.SyncTransforms();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             coverRoot = collision.Find("Obb");
+            stateRoot = Root.transform.Find("States");
             if (!coverRoot) throw new InvalidOperationException("Collision/Obb");
             CoverNear(spawn);
             sw.Stop();
@@ -116,7 +128,11 @@ namespace BossRush
             roofs = new RaidIndoorRoofs(Root, false);
             foreach (var group in Root.scene.GetRootGameObjects())
                 if (group.name == "MoonwatchIndoorRooms")
-                    foreach (var box in group.GetComponentsInChildren<BoxCollider>()) rooms.Add(box.bounds);
+                    foreach (var box in group.GetComponentsInChildren<BoxCollider>())
+                    {
+                        rooms.Add(box.bounds);
+                        if (box.name == "s_tea") teaRoom = box;
+                    }
             indoor.Prepare();
             indoor.Bind(Root);
         }
@@ -198,8 +214,9 @@ namespace BossRush
             indoor.HideRoom();
         }
 
-        internal void Focus(Vector3 feet)
+        internal void Focus(Vector3 feet, int revision)
         {
+            if (coveredRevision != revision) { haveCover = false; coveredRevision = revision; }
             CoverNear(feet);
             roofs.UpdateFeet(feet);
             if (!roofs.TryGetInside(out string next, out Bounds bounds)) next = null;

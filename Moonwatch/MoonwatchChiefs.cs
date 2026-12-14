@@ -31,7 +31,7 @@ namespace BossRush
         private readonly List<string> boards = new List<string>();
         private readonly Dictionary<string, Collider[]> timber = new Dictionary<string, Collider[]>();
         private float teaStarted = -1;
-        private bool openingTea;
+        private bool openingTea, teaPending;
         private Transform domeBase;
         private BossRushJsonValue domeLadder;
 
@@ -101,13 +101,34 @@ namespace BossRush
             foreach (string id in boards) states.StartMotion("outer.teahouse", id);
         }
 
+        private bool InArena(Post boss)
+        {
+            return boss.Alive && region == "main" && surface == "main" && boss.Surface == "main" &&
+                world.InsideTea(player.transform.position) && world.InsideTea(boss.Actor.transform.position);
+        }
+
         private void TickTea()
         {
             if (boards.Count == 0) return;
+            Post boss;
+            if (!chiefs.TryGetValue("zuodihu", out boss)) return;
             if (teaStarted < 0)
             {
-                Post boss;
-                if (chiefs.TryGetValue("zuodihu", out boss) && boss.Dead) StartTea(true);
+                if (boss.Dead) StartTea(true);
+                else if (teaPending && InArena(boss))
+                {
+                    teaPending = false;
+                    StartTea(false);
+                    sounds.Play("tea_doors", boss.Actor.transform);
+                }
+                return;
+            }
+            // 远处触发半血或合板时有人离开，不能把双方隔在门内外。
+            if (!openingTea && !InArena(boss))
+            {
+                foreach (string id in boards) states.EndMotion("outer.teahouse", id);
+                teaStarted = -1;
+                teaPending = !boss.Dead;
                 return;
             }
             for (int i = 0; i < boards.Count; i++)
@@ -370,8 +391,8 @@ namespace BossRush
                     break;
                 case "zuodihu":
                     Shout(p, L10n.T("戏台开锣！老街的规矩，今天让你见识见识！", "Strike the stage gong! Today you learn how Old Street keeps order!"));
-                    StartTea(false);
-                    sounds.Play("tea_doors", p.Actor.transform);
+                    teaPending = boards.Count != 0;
+                    if (!teaPending) sounds.Play("tea_doors", p.Actor.transform);
                     sounds.Play("stage_opera", p.Actor.transform);
                     break;
                 case "jinlaba":

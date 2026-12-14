@@ -15,6 +15,8 @@ namespace BossRush
         internal static MoonwatchStory Story { get; private set; }
         internal static MoonwatchVisits Visits { get; private set; }
         private RaidOfficialLighting sunTemplate;
+        private GameObject fishingRoot;
+        internal static Action_FishingV2 Fishing { get; private set; }
         private bool subscribed, bundleWarned, applicationQuitting, returnLightingPending;
         private float nextAttempt;
 
@@ -44,7 +46,40 @@ namespace BossRush
 
         private void OnStartedLoading(SceneLoadingContext context) { Gear?.Clear(); Story?.Leaving(); ClearEntry(); }
 
-        private void OnSceneLoaded(Scene scene, LoadSceneMode mode) { CaptureOutdoorSun(scene); }
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            CaptureOutdoorSun(scene);
+            if (!MoonwatchRaidScene.Enabled || scene.name != "Level_Farm_01" || Fishing) return;
+            // 原版没有把 FishingPoint 放进 Resources。只借用已经自然加载的场景实例，
+            // 在停用的根下保留一份，不让模板订阅角色事件或修改农场镇。
+            try
+            {
+                foreach (var entry in scene.GetRootGameObjects())
+                {
+                    if (entry.name != "LevelElements") continue;
+                    var point = entry.transform.Find("Farm_01_SpecialElements/FishingPoint_7");
+                    var action = point ? point.GetComponent<Action_FishingV2>() : null;
+                    if (!action) continue;
+                    fishingRoot = new GameObject("MoonwatchFishingSource");
+                    fishingRoot.SetActive(false);
+                    UnityEngine.Object.DontDestroyOnLoad(fishingRoot);
+                    Fishing = UnityEngine.Object.Instantiate(action, fishingRoot.transform, false);
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                ReleaseFishing();
+                Debug.LogWarning(MoonwatchRaidScene.LogTag + " 钓点模板未能保留 " + e.Message);
+            }
+        }
+
+        private void ReleaseFishing()
+        {
+            Fishing = null;
+            if (fishingRoot) UnityEngine.Object.Destroy(fishingRoot);
+            fishingRoot = null;
+        }
 
         private void CaptureOutdoorSun(Scene scene)
         {
@@ -163,6 +198,7 @@ namespace BossRush
                 subscribed = false;
             }
             ClearEntry();
+            ReleaseFishing();
             if (sunTemplate != null) { sunTemplate.Dispose(); sunTemplate = null; }
             if (owner != null)
             {

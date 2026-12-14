@@ -8,6 +8,7 @@ namespace BossRush
     internal sealed class MoonwatchStates
     {
         private readonly MoonwatchNavigation nav;
+        internal int Revision { get; private set; }
         private readonly Dictionary<string, MoonwatchStateTable.Choice> active =
             new Dictionary<string, MoonwatchStateTable.Choice>();
         private readonly Dictionary<string, GameObject> nodes = new Dictionary<string, GameObject>();
@@ -41,6 +42,7 @@ namespace BossRush
                 active.Add(group.Id, target);
                 nav.Select(null, target);
             }
+            ++Revision;
             // 作者姿态为世界坐标，父件先于子件就位，避免父件二次带动子件。
             foreach (string id in nav.States.MotionOrder)
             {
@@ -100,6 +102,7 @@ namespace BossRush
             nodes[previous.Path].SetActive(false);
             nodes[next.Path].SetActive(true);
             active[next.GroupId] = next;
+            ++Revision;
         }
 
         // 有替身的物件在稳态只用作者的 States 子树。过渡中只移动 Movers 的形体。

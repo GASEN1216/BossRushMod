@@ -154,11 +154,13 @@ namespace BossRush
                 var destination = root.transform.Find("Markers/Interact/" + other);
                 if (!destination) throw new FormatException("缺少落点 " + other);
                 int blocked = hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0);
+                bool tea = id.StartsWith("ladder-s_tea-", StringComparison.Ordinal);
                 bool vault = id.StartsWith("station-vault-", StringComparison.Ordinal);
                 bool wired = id.StartsWith("station-vault-0-", StringComparison.Ordinal);
                 var device = MoonwatchDevices.Bind(root, "Interact/" + id, vault ? 4 : hop.GetFloat("seconds", 2),
                     () => SurfaceLabel(id, from, to),
                     () => IsReady && !riding && !hoistBlock && region == "main" && surface == from &&
+                        (!tea || teaStarted < 0 && states?.Current("outer.teahouse") != "shut") &&
                         (blocked & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
                     () =>
                     {
@@ -177,6 +179,7 @@ namespace BossRush
         {
             if (id.StartsWith("station-", StringComparison.Ordinal)) return L10n.T("翻过站墙矮段", "Vault the low wall");
             if (id.StartsWith("back_window", StringComparison.Ordinal)) return L10n.T("翻窗", "Climb through window");
+            if (to == "truck_roof") return L10n.T("翻斗车侧梯", "Tipper Side Ladder");
             if (to == "dome_ring") return L10n.T("圆顶检修梯", "Dome Maintenance Ladder");
             if (to == "gallery") return L10n.T("维修廊道", "Maintenance Gallery");
             if (from == "gallery") return L10n.T("离开维修廊道", "Leave Maintenance Gallery");

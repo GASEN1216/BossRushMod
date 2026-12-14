@@ -154,7 +154,47 @@ namespace BossRush
                     Status(MoonwatchDevices.Receded, false);
                 }
             }
+            if (fishingBound)
+            {
+                float y = FloodPhase == "peak" ? .53f : -1.47f;
+                bank.targetPoint.position = new Vector3(97, y, 22);
+                boat.targetPoint.position = new Vector3(114, y, 55);
+            }
             Debug.Log("[Moonwatch] FLOOD " + FloodPhase);
+        }
+
+        private bool fishingBound;
+        private Action_FishingV2 bank, boat;
+
+        private void OnFishingRod(DuckovItemAgent agent)
+        {
+            if (fishingBound || !IsReady || !agent || !agent.GetComponent<FishingRod>()) return;
+            try
+            {
+                bank = FishingPoint("90,22", new Vector3(97, -1.47f, 22));
+                boat = FishingPoint("107,55", new Vector3(114, -1.47f, 55));
+                fishingBound = bank && boat;
+            }
+            catch (Exception e) { TickFault("fishing", e); }
+        }
+
+        private Action_FishingV2 FishingPoint(string key, Vector3 target)
+        {
+            var point = root.transform.Find("Markers/Interact/main:device:" + key);
+            if (!point) return null;
+            var action = point.GetComponentInChildren<Action_FishingV2>(true);
+            if (!action)
+            {
+                var source = MoonwatchRuntimeModule.Fishing;
+                if (!source) return null;
+                action = Instantiate(source, point, false);
+                action.transform.localPosition = Vector3.zero;
+                action.transform.rotation = Quaternion.LookRotation(Vector3.right);
+            }
+            target.y = FloodPhase == "peak" ? .53f : -1.47f;
+            action.targetPoint.position = target;
+            action.gameObject.SetActive(true);
+            return action;
         }
 
         private void PowerOn()
@@ -395,6 +435,8 @@ namespace BossRush
 
             enteredAt = Time.unscaledTime;
             moved = ready = true;
+            player.OnHoldAgentChanged += OnFishingRod;
+            OnFishingRod(player.CurrentHoldItemAgent);
             OpenFair();
             StartStreet();
             StartRollCall();
@@ -481,7 +523,7 @@ namespace BossRush
             catch (Exception e) { TickFault("loot", e); }
             try { map?.Tick(player.transform.position); }
             catch (Exception e) { TickFault("map", e); }
-            try { world.Focus(player.transform.position); }
+            try { world.Focus(player.transform.position, states?.Revision ?? 0); }
             catch (Exception e) { TickFault("room", e); }
             if (extraction != null && Time.unscaledTime > enteredAt + 1f)
             {
@@ -604,6 +646,7 @@ namespace BossRush
                 subscribed = false;
             }
             Safe("street", StopStreet);
+            if (player) player.OnHoldAgentChanged -= OnFishingRod;
             Safe("pens", ClearPens);
             Safe("valley", EndValley);
             Safe("plant", EndPlant);

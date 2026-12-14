@@ -19,7 +19,8 @@ namespace BossRush
             internal BestiaryRaid Owner;
         }
 
-        private readonly Pen[] pens = new Pen[6];
+        private Pen[] pens = new Pen[6];
+        private bool vanLeaving;
         private bool coldOpen, switchPulled, rang, trailsPrepared;
         private float nextWhistle;
         private int placedOnTrail;
@@ -44,6 +45,21 @@ namespace BossRush
                         GroupAt(gate, x);
                     });
                 if (!host) throw new InvalidOperationException(gate.name);
+            }
+            if (states?.Current("outer.van") == "van_in" && states.HasMotion("van"))
+            {
+                // 第七栏仅在有车的一趟存在，车门随车走，已获救的动物不随车回收。
+                var gate = states.Mover("van");
+                var pen = new Pen { Number = 7, Gate = gate, Occupied = true };
+                Array.Resize(ref pens, 7);
+                pens[6] = pen;
+                var mark = new GameObject("MoonwatchVanCage").transform;
+                mark.SetParent(root.transform, false);
+                mark.position = gate.position + new Vector3(-1.5f, -.7f, 2);
+                pen.Gate = mark;
+                MoonwatchDevices.Bind(mark, 2, () => PenName(pen),
+                    () => IsReady && region == "main" && !pen.Open && !pen.Finished && elapsed < 900,
+                    () => OpenPen(pen));
             }
             penSwitch = root.transform.Find("Markers/Interact/zongzha");
             var alarm = MoonwatchDevices.Bind(penSwitch, 3, () => L10n.T("拉下兽栏总闸", "Pull the master switch"),
@@ -96,15 +112,43 @@ namespace BossRush
 
         private void OpenPen(Pen pen)
         {
-            if (pen.Open) return;
-            states?.Switch("outer.pen_" + pen.Number, "open", FloodPhase == "peak", Wet, closedDoors);
+            if (pen.Open || pen.Finished) return;
+            if (pen.Number <= 6) states?.Switch("outer.pen_" + pen.Number, "open", FloodPhase == "peak", Wet, closedDoors);
             pen.Open = true;
             sounds.Play("pen_open", pen.Gate);
             show?.Cue("breaker_cages", 2, pen.Gate.position, 2);
         }
 
+        private void TickVan()
+        {
+            if (pens.Length < 7 || elapsed < 900 || states.Current("outer.van") != "van_in") return;
+            if (!vanLeaving)
+            {
+                vanLeaving = true;
+                if (!pens[6].Open) pens[6].Finished = true;
+                foreach (var box in cabinets)
+                {
+                    if (!VanCabinet(box.Id)) continue;
+                    box.Sealed = true;
+                    if (box.Loot) box.Loot.gameObject.SetActive(false);
+                }
+                states.StartMotion("outer.van", "van");
+            }
+            float t = (elapsed - 900) / 4;
+            states.Move("van", t);
+            if (t < 1) return;
+            ChangeField("outer.van", "van_out");
+            states.EndMotion("outer.van", "van");
+        }
+
+        private static bool VanCabinet(string id)
+        {
+            return id == "field-box-59-0" || id == "field-box-59-1";
+        }
+
         private void TickPens()
         {
+            TickVan();
             if (!trailsPrepared && region == "main" && player.transform.position.x < -40 &&
                 player.transform.position.z < -100) LayForestTraps();
             Whistle();

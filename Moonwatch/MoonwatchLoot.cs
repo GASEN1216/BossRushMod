@@ -166,6 +166,7 @@ namespace BossRush
             foreach (Transform t in root.transform.Find("Markers/Loot"))
             {
                 string id = t.name;
+                if (VanCabinet(id) && states?.Current("outer.van") != "van_in") continue;
                 if (id == "gantry_crate" && states != null) t.gameObject.SetActive(true);
                 bool festival = id == "main:box:186,30" || id == "main:box:164,31";
                 if (festival && Event != MoonwatchEvent.Moon) continue;
