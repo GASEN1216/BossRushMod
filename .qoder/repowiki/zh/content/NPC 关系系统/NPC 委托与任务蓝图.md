@@ -81,3 +81,7 @@
 ### 闸伯的上游来水
 
 望月川启用时在[委托表](file://Integration/NpcQuests/NpcQuestCatalog.cs)末尾追加 590263–590265。水尺在撤离后记入 Visits，开闸和水帘出口读取值班簿对应位。实物谢礼单用 GiftTypeId 发放，不走蓝图补寄。闸伯店铺在交付「冲淤」之后出售泄压水枪和防汛救生衣。
+
+### 外区委托
+
+[MoonwatchContracts](file://Moonwatch/MoonwatchContracts.cs) 追加 590300–590316。原十一串在前，外区十二串尾接，分别使用 5920–5931。旧数组缺尾项按零，未启用新串的槽写出时省去尾零。接取和交付走 NPC 投影，目标进度读 [MoonwatchZones](file://Moonwatch/MoonwatchZones.cs)。正式构建的地图门控关闭时跳过注册。外区的 GiftTypeId 不参与蓝图补寄。

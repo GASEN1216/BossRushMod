@@ -356,6 +356,12 @@ echo(Moonwatch\MoonwatchStoryPersistence.cs
 echo(Moonwatch\MoonwatchText.cs
 echo(Moonwatch\MoonwatchNews.cs
 echo(Moonwatch\MoonwatchZhongYi.cs
+echo(Moonwatch\MoonwatchContracts.cs
+echo(Moonwatch\MoonwatchZones.cs
+echo(Moonwatch\MoonwatchResidents.cs
+echo(Moonwatch\MoonwatchErrands.cs
+echo(Moonwatch\MoonwatchFindings.cs
+echo(Moonwatch\MoonwatchPens.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs

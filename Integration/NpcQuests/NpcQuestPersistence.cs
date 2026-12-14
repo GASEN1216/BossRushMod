@@ -212,7 +212,10 @@ namespace BossRush
         private static void WriteInts(BossRushJsonWriter w, string name, int[] values)
         {
             w.BeginArray(name);
-            for (int i = 0; i < values.Length; i++) w.ItemInt(values[i]);
+            // 没有新委托进度的槽仍输出旧数组长度，兼容从未启用望月川的存档。
+            int length = values.Length;
+            while (length > NpcQuestCatalog.FirstMoonwatchChain && values[length - 1] == 0) length--;
+            for (int i = 0; i < length; i++) w.ItemInt(values[i]);
             w.EndArray();
         }
     }

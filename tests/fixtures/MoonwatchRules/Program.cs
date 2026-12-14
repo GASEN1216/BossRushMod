@@ -37,6 +37,15 @@ internal static class Program
         Reject(input.Replace("'id':'left'","'id':'left','tiles':[{'x':0,'z':1}]"));
         Reject(input.Replace("'id':'right'","'id':'left'"));
 
+        // 每一页都只依赖自己的一组，不因其它区已收齐而提前点亮。
+        int[] required = { 15, 240, 3840, 61440, 458752, 524288 };
+        for (int flags = 0; flags < (1 << 20); flags++)
+        {
+            int expected = 0;
+            for (int i = 0; i < required.Length; i++)
+                if ((flags & required[i]) == required[i]) expected += 1 << i;
+            if (MoonwatchRules.Notebook(flags) != expected) throw new Exception("notebook " + flags);
+        }
         var first = new MoonwatchFlat();
         var second = new MoonwatchFlat();
         for (int n=0;n<7;n++) Check(!first.Hit(false, 1), "early fall");

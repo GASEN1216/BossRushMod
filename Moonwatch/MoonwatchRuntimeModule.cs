@@ -10,6 +10,7 @@ namespace BossRush
         private ModBehaviour owner;
         private GameObject stop;
         private readonly MoonwatchZhongYi aunt = new MoonwatchZhongYi();
+        internal static MoonwatchZones Zones { get; private set; }
         internal static MoonwatchStory Story { get; private set; }
         internal static MoonwatchVisits Visits { get; private set; }
         private RaidOfficialLighting sunTemplate;
@@ -21,6 +22,7 @@ namespace BossRush
         public override void OnAwake(ModBehaviour host)
         {
             owner = host;
+            if (Zones == null) Zones = new MoonwatchZones();
             if (Story == null) Story = new MoonwatchStory();
             if (Visits == null) Visits = new MoonwatchVisits();
             ModRaidSceneBridge.Register(MoonwatchRaidScene.Identity);
@@ -88,6 +90,7 @@ namespace BossRush
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
             if (owner == null) return;
+            Zones.Tick();
             Visits.Tick();
             Story.Tick();
             MoonwatchSession active = owner.GetComponent<MoonwatchSession>();
@@ -165,6 +168,8 @@ namespace BossRush
             ModRaidSceneBridge.Unregister(MoonwatchRaidScene.Identity);
             if (Visits != null) Visits.Dispose();
             Visits = null;
+            Zones?.Dispose();
+            Zones = null;
             Story?.Dispose();
             Story = null;
             owner = null;

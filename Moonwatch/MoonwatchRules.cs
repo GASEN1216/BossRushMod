@@ -54,6 +54,16 @@ namespace BossRush
 
     internal static class MoonwatchRules
     {
+        internal static int Notebook(int findings)
+        {
+            int pages = 0;
+            for (int i = 0; i < 4; i++)
+                if (((findings >> (4 * i)) & 15) == 15) pages |= 1 << i;
+            if ((findings & 0x70000) == 0x70000) pages |= 16;
+            if ((findings & 0x80000) != 0) pages |= 32;
+            return pages;
+        }
+
         internal static int Ordinary(int roll) { return roll < 51 ? 1 : roll < 82 ? 2 : 3; }
         internal static int Voyage(int roll) { return roll < 45 ? 2 : roll < 73 ? 3 : roll < 90 ? 4 : 5; }
         internal static int Red(int roll) { return roll < 80 ? 5 : 6; }

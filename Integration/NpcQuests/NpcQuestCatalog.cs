@@ -11,7 +11,7 @@
 // 配方：材料总价值约为成品价值的 2.6–3.0 倍（owner 2026-12-10 定）。成品价值取游戏里实际的 Item.Value
 //   （各装备配置的保底价，如赤龙首 28000、龙皇之冕 70000、霜之哀伤 63421），逐条合计与比值见 docs/design/npc-quests/。
 //   都不要钱；武器 / 装备在工作台（WorkBenchAdvanced），药与便当在医疗站（MedicStation），工事在 3D 打印机（Printer）。
-// 改这张表：任务只能往表尾加（QuestId = 590224 + 全局序号，交付位按串内下标存档）；串只能往后加；蓝图 TypeID 连续、不复用；
+// 外区支线另由 MoonwatchContracts 在独立号段追加。常驻任务只能往表尾加（QuestId = 590224 + 全局序号，交付位按串内下标存档）；串只能往后加；蓝图 TypeID 连续、不复用；
 //   录入位是一个 int 的 0–30 位，蓝图满 31 张之后要先给存档加第二个字。
 // ============================================================================
 
@@ -48,6 +48,7 @@ namespace BossRush
         MoonwatchGauge = 6,
         MoonwatchLever = 7,
         MoonwatchOutlet = 8,
+        MoonwatchSide = 100,
     }
 
     internal enum NpcCraftStation
@@ -114,14 +115,15 @@ namespace BossRush
         internal const int Zhabo = 3, YuXiang = 4, Qinghe = 5, Miantai = 6, Zheling = 7;
         /// <summary>这三串挂在岛上原有的航路任务给予者（苇白 5901 / 浮舟 5902 / 钟守 5903）下面，接在各自原有那条之后。</summary>
         internal const int Weibai = 8, Fuzhou = 9, Bellkeeper = 10;
-        internal const int ChainCount = 11;
+        internal const int FirstMoonwatchChain = 11;
+        internal const int ChainCount = 23;
         /// <summary>
         /// 自定义给予者整数（5900–5949 归本 Mod，见 docs/contracts.md）：叮当 5911、羽织 5912、阿稳 5913、闸伯 5914、余响 5915；
         /// 晴禾 5904、眠苔 5906、折翎 5905（天空岛当初预留的号）；苇白 / 浮舟 / 钟守沿用岛上的 5901–5903。
         /// </summary>
-        internal static readonly int[] GiverIds = { 5911, 5912, 5913, 5914, 5915, 5904, 5906, 5905, 5901, 5902, 5903 };
-        private static readonly string[] NpcZh = { "叮当", "羽织", "阿稳", "闸伯", "余响", "晴禾", "眠苔", "折翎", "苇白", "浮舟", "无声钟守" };
-        private static readonly string[] NpcEn = { "Dingdang", "Yu Zhi", "Awen", "Old Zha", "Yu Xiang", "Qinghe", "Miantai", "Zheling", "Weibai", "Fuzhou", "Silent Bell Keeper" };
+        internal static readonly int[] GiverIds = { 5911, 5912, 5913, 5914, 5915, 5904, 5906, 5905, 5901, 5902, 5903, 5920, 5921, 5922, 5923, 5924, 5925, 5926, 5927, 5928, 5929, 5930, 5931 };
+        private static readonly string[] NpcZh = { "叮当", "羽织", "阿稳", "闸伯", "余响", "晴禾", "眠苔", "折翎", "苇白", "浮舟", "无声钟守", "灰鼠", "石伯", "小叶", "山货郎", "赵二", "孙婆", "小邮差", "说书先生", "老板娘", "老导游", "老观测员", "老电" };
+        private static readonly string[] NpcEn = { "Dingdang", "Yu Zhi", "Awen", "Old Zha", "Yu Xiang", "Qinghe", "Miantai", "Zheling", "Weibai", "Fuzhou", "Silent Bell Keeper", "Grey Rat", "Uncle Shi", "Xiaoye", "Hill Peddler", "Zhao Er", "Granny Sun", "Young Postman", "Storyteller", "Shopkeeper", "Old Guide", "Old Observer", "Sparky" };
         internal const int FirstBlueprintTypeId = BossRushItemIds.BlueprintDragonHelm;
         internal const int LastBlueprintTypeId = BossRushItemIds.BlueprintWindbreakHood;
         /// <summary>官方「蓝图：AK-47」，工作台蓝图的克隆源（同祝融、百兽志）。</summary>
@@ -134,7 +136,7 @@ namespace BossRush
         internal const string PrinterTag = "Printer";
 
         /// <summary>这串有没有自己的给予者（苇白 / 浮舟 / 钟守用岛上原有的）。</summary>
-        internal static bool HasOwnGiver(int chain) { return chain >= 0 && chain < Weibai; }
+        internal static bool HasOwnGiver(int chain) { return chain >= 0 && (chain < Weibai || (chain >= FirstMoonwatchChain && chain < ChainCount)); }
 
         // ---------------- 原版材料（编号与价值见 2026-12-10 离线读表） ----------------
         private const int Bandage = 10;            // 止血绷带 80
@@ -721,6 +723,7 @@ namespace BossRush
             outlet.NameEn = "Flush the Silt";
             Story(outlet, false, NpcQuestFact.MoonwatchOutlet, 1);
             outlet.GiftTypeId = BossRushItemIds.MoonwatchPressureLance;
+            MoonwatchContracts.Append(list);
             return list.ToArray();
         }
 

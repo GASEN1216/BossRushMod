@@ -2373,6 +2373,248 @@
       "scenes": []
     },
     {
+      "id": "moonwatch_huishu",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.44,\"g\":0.45,\"b\":0.46,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.0,\"foreheadRound\":0.86},\"hairID\":2,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.308,\"g\":0.315,\"b\":0.322,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.05,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.9,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        791
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_shibo",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.85,\"g\":0.78,\"b\":0.65,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.02,\"foreheadRound\":0.86},\"hairID\":4,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.595,\"g\":0.5459999999999999,\"b\":0.45499999999999996,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.12,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 1,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        1136
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_xiaoye",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.89,\"g\":0.97,\"b\":0.9,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.04,\"foreheadRound\":0.86},\"hairID\":1,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.623,\"g\":0.6789999999999999,\"b\":0.63,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.19,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.93,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        791
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_shanhuolang",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.73,\"g\":0.62,\"b\":0.46,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.06,\"foreheadRound\":0.86},\"hairID\":3,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.511,\"g\":0.434,\"b\":0.322,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.26,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.94,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        1136,
+        791
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_zhaoer",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.83,\"g\":0.68,\"b\":0.43,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.08,\"foreheadRound\":0.86},\"hairID\":1,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.581,\"g\":0.476,\"b\":0.301,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.33,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.99,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        1136
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_sunpo",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.97,\"g\":0.96,\"b\":0.85,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.1,\"foreheadRound\":0.86},\"hairID\":4,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.6789999999999999,\"g\":0.6719999999999999,\"b\":0.595,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.05,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.91,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        791
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_xiaoyouchai",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.98,\"g\":0.86,\"b\":0.42,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.0,\"foreheadRound\":0.86},\"hairID\":2,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.6859999999999999,\"g\":0.602,\"b\":0.294,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.12,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.86,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        1136
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_shuoshu",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.86,\"g\":0.83,\"b\":0.75,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.02,\"foreheadRound\":0.86},\"hairID\":3,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.602,\"g\":0.581,\"b\":0.5249999999999999,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.19,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 1.01,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        791
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_laobanniang",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.99,\"g\":0.77,\"b\":0.61,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.04,\"foreheadRound\":0.86},\"hairID\":1,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.693,\"g\":0.5389999999999999,\"b\":0.427,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.26,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.95,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        1136
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_laodaoyou",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.83,\"g\":0.83,\"b\":0.77,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.06,\"foreheadRound\":0.86},\"hairID\":4,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.581,\"g\":0.581,\"b\":0.5389999999999999,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.33,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.94,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        791
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_laoguance",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.73,\"g\":0.77,\"b\":0.82,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.08,\"foreheadRound\":0.86},\"hairID\":2,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.511,\"g\":0.5389999999999999,\"b\":0.574,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.05,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 0.97,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        1136
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
+      "id": "moonwatch_laodian",
+      "isPermanent": false,
+      "displayNameKey": "",
+      "faceMode": "json",
+      "faceJson": "{\"savedSetting\":true,\"headSetting\":{\"mainColor\":{\"r\":0.91,\"g\":0.82,\"b\":0.51,\"a\":1},\"headScaleOffset\":0.02,\"foreheadHeight\":0.1,\"foreheadRound\":0.86},\"hairID\":3,\"hairInfo\":{\"radius\":0,\"color\":{\"r\":0.637,\"g\":0.574,\"b\":0.357,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"eyeID\":3,\"eyeInfo\":{\"radius\":0.23,\"color\":{\"r\":0.13,\"g\":0.28,\"b\":0.35,\"a\":1.0},\"height\":0.089,\"heightOffset\":0,\"scale\":1.12,\"twist\":0,\"distanceAngle\":49.575,\"leftRightAngle\":0},\"eyebrowID\":2,\"eyebrowInfo\":{\"radius\":0.23,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0.075,\"heightOffset\":0.089,\"scale\":1,\"twist\":0,\"distanceAngle\":41.184,\"leftRightAngle\":0},\"mouthID\":2,\"mouthInfo\":{\"radius\":0.23,\"color\":{\"r\":0.96,\"g\":0.62,\"b\":0.2,\"a\":1.0},\"height\":0.037,\"heightOffset\":0,\"scale\":1.25,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"tailID\":2,\"tailInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"footID\":1,\"footInfo\":{\"radius\":0,\"color\":{\"r\":1,\"g\":0.403,\"b\":0.203,\"a\":1.0},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0},\"wingID\":1,\"wingInfo\":{\"radius\":0,\"color\":{\"r\":0.65,\"g\":0.68,\"b\":0.73,\"a\":1},\"height\":0,\"heightOffset\":0,\"scale\":1,\"twist\":0,\"distanceAngle\":0,\"leftRightAngle\":0}}",
+      "baseModel": "",
+      "modelScale": 1.02,
+      "team": "middle",
+      "invincible": true,
+      "showHealthBar": false,
+      "pushCharacter": false,
+      "randomEquipment": false,
+      "equipmentTypeIds": [
+        1136,
+        791
+      ],
+      "canWander": false,
+      "wanderRadius": 0.0,
+      "scenes": []
+    },
+    {
       "id": "moonwatch_zhongyi",
       "isPermanent": false,
       "displayNameKey": "",

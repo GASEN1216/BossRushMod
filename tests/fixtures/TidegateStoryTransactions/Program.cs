@@ -65,6 +65,54 @@ internal static class Program
                 "every snapshot is complete old/new handover state");
         }
     }
+    private static void ZoneJournal()
+    {
+        Setup();
+        const string key = "BossRush_Moonwatch_Zones_v1";
+        using (var zones = new MoonwatchZones())
+        {
+            Check(!zones.Completed(0) && !zones.Completed(-1) && !zones.Completed(17), "fresh objectives");
+            NpcQuestRuntimeModule.Delivered = 11;
+            Check(!zones.MarketDue(), "11 errands do not start market");
+            NpcQuestRuntimeModule.Delivered++;
+            Check(zones.MarketDue(), "12 errands trigger next trip");
+            Check(zones.Change(d =>
+            {
+                d.Market = true; d.Goals = 0x10001; d.Pieces = 192; d.Stamps = 31; d.Debt = 6000;
+                d.Findings = 0x8000f; d.Notes = MoonwatchRules.Notebook(d.Findings);
+            }), "store zone flags");
+            zones.Tick();
+            Check(NoteIndex.GetNoteUnlocked("Dust") && NoteIndex.GetNoteUnlocked("Moon") &&
+                !NoteIndex.GetNoteUnlocked("Station"), "last page independent of station");
+            Check(!zones.MarketDue(), "market once");
+        }
+        using (var zones = new MoonwatchZones())
+        {
+            Check(zones.Completed(16) && zones.Completed(0) && !zones.Completed(1), "round trip");
+            Check(zones.Current.Debt == 6000 && zones.Current.Stamps == 31 && zones.Current.Pieces == 192, "counters");
+            SavesSystem.FailWrite = key;
+            Check(!zones.Change(d => d.Debt = 0) && zones.Current.Debt == 6000, "debt rollback");
+            SavesSystem.FailReadback = key;
+            Check(!zones.Change(d => d.Stamps = 0) && zones.Current.Stamps == 31, "readback rollback");
+            Check(zones.Change(d => d.Pieces |= 1) && zones.Current.Pieces == 193, "retry after rollback");
+        }
+        var good = (string)SavesSystem.Cache[key];
+        foreach (string bad in new[] { "{\"schemaVersion\":999}", good.Replace("\"stamps\":31", "\"stamps\":32"),
+            good.Replace("\"debt\":6000", "\"debt\":6001"), good.Replace("\"notes\":33", "\"notes\":63") })
+        {
+            Check(bad != good, "corrupted sample");
+            Setup();
+            SavesSystem.Cache[key] = bad;
+            using (var zones = new MoonwatchZones())
+            {
+                NoteIndex.Instance.UnlockedNotes.Add("Moon");
+                zones.Tick();
+                Check(!zones.Change(d => d.Market = true) && NoteIndex.GetNoteUnlocked("Moon")
+                    && (string)SavesSystem.Cache[key] == bad, "barrier protects journal and mirror");
+            }
+        }
+    }
+
     private static void MoonwatchHandover()
     {
         string key = MoonwatchStoryPersistence.StorageKey;
@@ -351,6 +399,7 @@ internal static class Program
         TidegateDevices.TestHandwheel(Check);
         ZhurongBlueprintCases.Verify(Check);
         MoonwatchHandover();
+        ZoneJournal();
         Console.WriteLine("PASS TidegateStoryTransactions: " + checks + " assertions");
         return 0;
     }

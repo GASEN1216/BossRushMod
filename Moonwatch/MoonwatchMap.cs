@@ -144,6 +144,7 @@ namespace BossRush
             if (pins.TryGetValue(shownRegion, out userPin))
                 Pin("mark",userPin,L10n.T("标记","Marker"),Color.white);
             if (shownRegion != "main") return;
+            owner.MarkResidents((key, position, title) => Pin(key, position, title, new Color(.65f, .96f, .84f)));
             owner.MarkClues((key, position, title) => Pin(key, position, title, new Color(1, .83f, .4f)));
             owner.RefreshObjective();
             if (cameras.Count != 0)

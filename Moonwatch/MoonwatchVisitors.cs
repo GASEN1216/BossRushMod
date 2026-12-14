@@ -51,7 +51,17 @@ namespace BossRush
             visitorCatalog.Visitors.Clear();
             foreach (var f in visitorCatalog.Families)
             {
-                if (f.Biome != first && f.Biome != second && f.Biome != late) continue;
+                if (f.Biome != first && f.Biome != second && f.Biome != late)
+                {
+                    // 兽栏独立抽取各档动物。未入选今日访客池的家族权重为零，不能参与环带刷怪和过坝。
+                    if (BestiaryRaid.PenFamily(f.Id))
+                    {
+                        var captive = f.Visit(0, 0);
+                        captive.Weight = 0;
+                        visitorCatalog.Visitors.Add(captive);
+                    }
+                    continue;
+                }
                 if (f.Slot == BestiarySlot.Lair || f.Slot == BestiarySlot.Event || f.Slot == BestiarySlot.Mimic) continue;
                 visitorCatalog.Visitors.Add(f.Visit(config?.GetFloat("rareFactor", .5f) ?? .5f, config?.GetFloat("eliteFactor", .5f) ?? .5f,
                     f.Biome == first ? (bool?)null : f.Biome == late));
@@ -87,7 +97,7 @@ namespace BossRush
 
         private bool IsMarchingVisitor(CharacterMainControl character)
         {
-            return HerdActive && crossing.Contains(character);
+            return rescues.Contains(character) || HerdActive && crossing.Contains(character);
         }
 
         internal void EndCrossing()
@@ -96,11 +106,63 @@ namespace BossRush
             HerdActive = false;
         }
 
+        private readonly HashSet<CharacterMainControl> rescues = new HashSet<CharacterMainControl>();
+
+        internal static bool PenFamily(string id)
+        {
+            switch (id)
+            {
+                case "gz_grass_pup":
+                case "fm_herd_wolf":
+                case "ls_boxcar_bear":
+                case "tg_tide_hound":
+                case "ta_white_bear":
+                case "sz_storm_hound":
+                case "si_mist_sparrows": return true;
+                default: return false;
+            }
+        }
+
+        internal bool ReleasePen(bool high, Vector3 at, System.Random random, Func<bool> belongs,
+            Action<CharacterMainControl> adopt, Action<bool> complete)
+        {
+            if (inFlight != 0 || disposed || frozen || !belongs()) return false;
+            int pick = -1, count = 0;
+            for (int i = 0; i < families.Count; i++)
+            {
+                var f = families[i];
+                if (!PenFamily(f.Id) || f.Team != "wolf" || f.Slot != BestiarySlot.Common) continue;
+                var origin = BestiaryData.Catalog.Biomes.Find(b => b.Id == f.Biome);
+                if (origin != null && (origin.Tier > 3) == high && random.Next(++count) == 0) pick = i;
+            }
+            if (pick < 0) return false;
+            // 开笼时主角就在栏门口。沿用百兽志名额、生成与回收，仅定点放兽不走野外环带距离。
+            Spawn(pick, PickSource(pick), at, -1, Vector3.forward, null, 0, minimumDistance: 0,
+                completed: complete, stillRequested: belongs, onAdopted: actor =>
+                {
+                    rescues.Add(actor);
+                    adopt(actor);
+                });
+            return true;
+        }
+
+        internal void ReturnToWoods(CharacterMainControl actor)
+        {
+            rescues.Remove(actor);
+            if (disposed || !actor) return;
+            for (int i = live.Count - 1; i >= 0; i--)
+                if (live[i].Member != null && live[i].Member.Character == actor && live[i].Member.Alive)
+                {
+                    Recall(i, live[i]);
+                    return;
+                }
+        }
+
         internal int PickHerd(System.Random random)
         {
             var candidates = new List<int>();
             for (int i = 0; i < families.Count; i++)
-                if (families[i].Slot == BestiarySlot.Common && families[i].Team == "wolf" &&
+                if (families[i].Weight > 0 && families[i].Slot == BestiarySlot.Common && families[i].Team == "wolf" &&
                     BestiaryRules.Eligible(families[i], new BestiaryPickContext
                     { Room = 1, AtNight = AtNight(), Weather = CurrentWeather() }, false)) candidates.Add(i);
             return candidates.Count > 0 ? candidates[random.Next(candidates.Count)] : -1;

@@ -169,6 +169,7 @@ namespace BossRush
                 if (id == "gantry_crate" && states != null) t.gameObject.SetActive(true);
                 var box = new Cabinet { Id = id, Kind = Classify(id), Marker = t, Position = t.position, Seed = stream.Next(), Film = id == film };
                 cabinets.Add(box);
+                if (id == "cabinet-sw_cold-0") { box.Kind = Kind.Stash; box.Red = true; }
                 if (id == "soundstage_box0")
                 {
                     box.Kind = Kind.Risk;
@@ -279,6 +280,7 @@ namespace BossRush
             for (int i = 0; i < cabinets.Count; i++)
             {
                 Cabinet box = cabinets[i];
+                if (!coldOpen && box.Id.StartsWith("cabinet-sw_cold-", StringComparison.Ordinal)) continue;
                 if (box.Opened || box.Loot || box.Required > 0 || box.Retry > Time.time ||
                     (box.Kind == Kind.Gantry && !winch.Landed)) continue;
                 float score = (at - box.Position).sqrMagnitude;
@@ -307,6 +309,7 @@ namespace BossRush
                 int capacity = box.Kind == Kind.Med ? 4 : box.Kind == Kind.Tool ? 6 : box.Kind == Kind.Risk ? 10 : 8;
                 loot.Inventory.SetCapacity(capacity);
                 if (!Fill(box, loot)) return false;
+                GroupAt(box.Marker, loot);
                 if (box.Required == 0)
                 {
                     loot.transform.SetParent(root.transform, true);

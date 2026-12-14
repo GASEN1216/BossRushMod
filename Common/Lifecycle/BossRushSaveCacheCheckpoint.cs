@@ -14,12 +14,19 @@ namespace BossRush
         private readonly List<Action> restore = new List<Action>(5);
 
         internal BossRushSaveCacheCheckpoint(string stateKey, string logPrefix)
+            : this(stateKey, logPrefix, true) { }
+
+        // 局内仅发布 Mod 事实时，不能顺带采集或恢复角色和仓库。
+        internal BossRushSaveCacheCheckpoint(string stateKey, string logPrefix, bool includeAssets)
         {
             this.logPrefix = logPrefix;
-            Capture<ItemTreeData>("Item/MainCharacterItemData");
-            Capture<float>("MainCharacterHealth");
-            Capture<InventoryData>("Inventory/PlayerStorage");
-            Capture<List<ItemTreeData>>("PlayerStorage_Buffer");
+            if (includeAssets)
+            {
+                Capture<ItemTreeData>("Item/MainCharacterItemData");
+                Capture<float>("MainCharacterHealth");
+                Capture<InventoryData>("Inventory/PlayerStorage");
+                Capture<List<ItemTreeData>>("PlayerStorage_Buffer");
+            }
             Capture<string>(stateKey);
         }
 

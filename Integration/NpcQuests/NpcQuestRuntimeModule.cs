@@ -87,7 +87,7 @@ namespace BossRush
         {
             LocalizationHelper.InjectLocalization(QuestVerbKey, L10n.T("任务", "Quests"));
             for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
-                if (NpcQuestCatalog.HasOwnGiver(chain)) // 苇白 / 浮舟 / 钟守的名字由天空岛那边注入
+                if (NpcQuestCatalog.HasOwnGiver(chain) && (chain < NpcQuestCatalog.FirstMoonwatchChain || MoonwatchRaidScene.Enabled)) // 苇白 / 浮舟 / 钟守的名字由天空岛那边注入
                     LocalizationHelper.InjectLocalization("Character_" + NpcQuestCatalog.GiverIds[chain],
                         L10n.T(NpcQuestCatalog.NpcNameZh(chain), NpcQuestCatalog.NpcNameEn(chain))); // 官方任务页按这个键写给予者名字
             NpcQuestDef[] all = NpcQuestCatalog.Quests;
@@ -244,8 +244,19 @@ namespace BossRush
 
         private static bool Enabled(NpcQuestDef quest)
         {
+            if (quest.Chain >= NpcQuestCatalog.FirstMoonwatchChain) return MoonwatchRaidScene.Enabled;
             return quest.QuestId < 590263 || quest.QuestId > 590265 || MoonwatchRaidScene.Enabled;
         }
+
+        internal static bool Tracking(int id)
+        {
+            if (Current == null) return false;
+            foreach (var q in NpcQuestCatalog.Quests)
+                if (q.QuestId == id) return Enabled(q) && Current.IsAccepted(q);
+            return false;
+        }
+
+        internal static void ProgressChanged() { Current?.Changed(); }
 
         internal static bool Finished(int id)
         {
@@ -313,7 +324,9 @@ namespace BossRush
                 }
                 binding.Submissions = submissions;
             }
-            if (q.GiftTypeId != 0)
+            if (q.QuestId == 590306)
+                binding.RewardItems = new[] { new OfficialQuestItemStack(q.GiftTypeId, 30) };
+            else if (q.GiftTypeId != 0)
                 binding.RewardItems = new[] { new OfficialQuestItemStack(q.GiftTypeId, 1) };
             else if (q.RewardItemIds.Length > 0)
             {
@@ -354,6 +367,7 @@ namespace BossRush
         private bool CanDeliver(NpcQuestDef q)
         {
             NpcQuestData d = Data;
+            if (q.Chain >= NpcQuestCatalog.FirstMoonwatchChain && !GateOpen(q.Chain)) return false;
             return d != null && persistence.Writable && d.Accepted[q.Chain] == q.Index + 1 && !d.IsDone(q.Chain, q.Index)
                 && (!q.IsKill || d.Kills[q.Chain] >= q.KillGoal) && FactsDone(q) && InLevel() && PlayerAlive()
                 && (q.Exp <= 0 || Duckov.EXPManager.Instance != null);
@@ -370,6 +384,8 @@ namespace BossRush
 
         private static int FactProgress(NpcQuestFact fact)
         {
+            int side = MoonwatchContracts.Index(fact);
+            if (side >= 0) return MoonwatchRuntimeModule.Zones?.Completed(side) == true ? 1 : 0;
             switch (fact)
             {
                 case NpcQuestFact.MoonwatchGauge: return MoonwatchRuntimeModule.Visits?.Gauge == true ? 1 : 0;
@@ -391,6 +407,10 @@ namespace BossRush
 
         private static string FactText(NpcQuestFact fact)
         {
+            int side = MoonwatchContracts.Index(fact);
+            if (side >= 0)
+                foreach (var q in NpcQuestCatalog.Quests)
+                    if (q.QuestId == MoonwatchContracts.Start + side) return L10n.T(q.BodyZh, q.BodyEn);
             switch (fact)
             {
                 case NpcQuestFact.MoonwatchGauge: return string.Format(L10n.T("去望月坝坝顶，看一眼启闭机房外的水尺（{0}/1）", "Read the staff gauge outside the Hoist House on the Moonwatch Dam crest ({0}/1)"), FactProgress(fact));
@@ -408,6 +428,7 @@ namespace BossRush
         /// <summary>苇白 / 浮舟 / 钟守接在各自原有的航路任务之后；折翎要先和解或者打赢他。其余没有门槛。</summary>
         private bool GateOpen(int chain)
         {
+            if (chain >= NpcQuestCatalog.FirstMoonwatchChain) return MoonwatchRaidScene.Enabled && MoonwatchRaidScene.IsActiveScene;
             switch (chain)
             {
                 case NpcQuestCatalog.Weibai: return IslandHas(SkyIslandStoryFlag.BeaconQuestDelivered);

@@ -88,6 +88,7 @@ namespace BossRush
             if ((rosterTimer -= dt) > 0) return;
             rosterTimer = .25f;
             TickMarches();
+            TickPens();
             int active = 0, plant = 0, cleared = 0;
             Vector3 at = player.transform.position;
             Post next = null;
@@ -200,7 +201,7 @@ namespace BossRush
                 }
                 p.Actor = actor;
                 p.AI = ai;
-                p.Handler = damage => BeforeGuardLoot(p);
+                p.Handler = damage => { CountRescue(p, damage); BeforeGuardLoot(p); };
                 actor.BeforeCharacterSpawnLootOnDead += p.Handler;
                 keep = p.Issued = true;
                 BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor);

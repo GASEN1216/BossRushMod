@@ -283,6 +283,8 @@ namespace BossRush
             BindMachinery();
             BindScenery();
             BindClues();
+            BindResidents();
+            BindPens();
             BindLinks();
             BindSurfaceLinks();
             PrepareCabinets();
@@ -401,6 +403,8 @@ namespace BossRush
             catch (Exception e) { TickFault("machinery", e); Close(true, "machinery_failed"); return; }
             try { TickScenery(advance); }
             catch (Exception e) { TickFault("scenery", e); Close(true, "scenery_failed"); return; }
+            try { TickResidents(advance); }
+            catch (Exception e) { TickFault("residents", e); }
             try { TickRoster(advance); }
             catch (Exception e) { TickFault("roster", e); }
             try { TickCabinets(advance); }
@@ -530,8 +534,10 @@ namespace BossRush
                 if (playerHealth != null) playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);
                 subscribed = false;
             }
+            Safe("pens", ClearPens);
             Safe("roster", ReleaseRoster);
             cabinets.Clear();
+            Safe("residents", ReleaseResidents);
             Safe("map", () => map?.Dispose());
             map = null;
             knownLoot.Clear();

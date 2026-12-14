@@ -36,24 +36,7 @@ namespace BossRush
             if (!pending || !Writable) return;
             try
             {
-                var index = NoteIndex.Instance;
-                if (index == null || index.Notes == null) return;
-                int pages = Current.Pages;
-                for (int i = 0; i < MoonwatchText.Pages.Length; i++)
-                {
-                    string key = MoonwatchText.Pages[i];
-                    var note = index.Notes.Find(n => n != null && n.key == key);
-                    if (note == null)
-                    {
-                        note = new Note { key = key, hide = false };
-                        index.Notes.Add(note);
-                    }
-                    NoteIndex.SetNoteDynamic(note);
-                    bool ours = (pages & (1 << i)) != 0;
-                    if (ours && !NoteIndex.GetNoteUnlocked(key)) NoteIndex.SetNoteUnlocked(key);
-                    else if (!ours && index.UnlockedNotes != null && index.UnlockedNotes.Remove(key))
-                        NoteIndex.onNoteStatusChanged?.Invoke(key);
-                }
+                if (!Mirror(MoonwatchText.Pages, Current.Pages)) return;
                 pending = warned = false;
             }
             catch (Exception e)
@@ -61,6 +44,28 @@ namespace BossRush
                 if (!warned) Debug.LogWarning("[Moonwatch] NoteIndex " + e.Message);
                 warned = true;
             }
+        }
+
+        internal static bool Mirror(string[] keys, int pages)
+        {
+            var index = NoteIndex.Instance;
+            if (index == null || index.Notes == null) return false;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                string key = keys[i];
+                var note = index.Notes.Find(n => n != null && n.key == key);
+                if (note == null)
+                {
+                    note = new Note { key = key, hide = false };
+                    index.Notes.Add(note);
+                }
+                NoteIndex.SetNoteDynamic(note);
+                bool ours = (pages & (1 << i)) != 0;
+                if (ours && !NoteIndex.GetNoteUnlocked(key)) NoteIndex.SetNoteUnlocked(key);
+                else if (!ours && index.UnlockedNotes != null && index.UnlockedNotes.Remove(key))
+                    NoteIndex.onNoteStatusChanged?.Invoke(key);
+            }
+            return true;
         }
 
         private bool Accept(MoonwatchStoryData next)

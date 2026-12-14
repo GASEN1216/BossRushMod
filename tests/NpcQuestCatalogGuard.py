@@ -129,14 +129,47 @@ def main():
     if len(set(giver_ids)) != n or any(g < 5900 or g > 5949 for g in giver_ids):
         return fail("给予者号要在 5900–5949 且不重复：%s" % giver_ids)
 
+    side = clean_source((ROOT / "Moonwatch/MoonwatchContracts.cs").read_text(encoding="utf-8-sig"))
+    side_ids = re.findall(r"Side\(entries, (\d+), (\d+), ", side)
+    owners = [0, 1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 8, 9, 10, 10, 11]
+    if side_ids != [(str(590300+i), str(who)) for i, who in enumerate(owners)]:
+        return fail("外区 590300–590316 必须依次保留原给予者及串内下标")
+    if n != 23 or giver_ids[11:] != list(range(5920, 5932)) or "FirstMoonwatchChain = 11;" not in src:
+        return fail("外区给予者必须追加在原 11 串之后")
+    if "MoonwatchContracts.Append(list);" not in quests or "MoonwatchSide + (id - Start)" not in side:
+        return fail("外区支线没有接到原委托表和独立事实段")
+    if "RewardItemIds" in side or "Side(entries, 590312, 8, BossRushItemIds.MwSouvenirMagnet," not in side:
+        return fail("外区任务不能混入蓝图，盖章奖励应当是夜游冰箱贴")
+    if "if (quest.Chain >= NpcQuestCatalog.FirstMoonwatchChain) return MoonwatchRaidScene.Enabled;" not in runtime:
+        return fail("正式构建不能注册未发布的外区支线")
+    if "if (q.Chain >= NpcQuestCatalog.FirstMoonwatchChain && !GateOpen(q.Chain)) return false;" not in runtime:
+        return fail("外区任务只在地图里交付")
+    if "MoonwatchRaidScene.Enabled && MoonwatchRaidScene.IsActiveScene" not in runtime:
+        return fail("外区委托缺场景检查")
+    # 兽栏是 590304 的目标。普通访客可能是人形，笼舍只允许普通动物。
+    import json
+    pens = clean_source((ROOT / "Moonwatch/MoonwatchVisitors.cs").read_text(encoding="utf-8-sig"))
+    candidates = re.findall(r'case "([^"]+)"', section(pens, "internal static bool PenFamily", "internal bool ReleasePen"))
+    book = json.loads((ROOT / "Assets/Data/Bestiary.json").read_text(encoding="utf-8-sig"))
+    tiers = {b["id"]: b["tier"] for b in book["biomes"]}
+    animals = {f["id"]: f for f in book["families"]}
+    if not candidates or any(k not in animals or animals[k]["slot"] != "common" or
+                             not all(b.startswith("EnemyPreset_Animal_") for b in animals[k]["bases"]) for k in candidates):
+        return fail("林场兽栏必须使用已登记的普通动物家族")
+    if {tiers[animals[k]["biome"]] > 3 for k in candidates} != {False, True}:
+        return fail("普通栏和高档栏都要有候选")
+    if "captive.Weight = 0;" not in pens or "families[i].Weight > 0" not in pens:
+        return fail("候补兽不能混进当天访客和过坝池")
     agents = AGENTS.read_text(encoding="utf-8")
+    if "590300–590349（现用 590300–590316" not in agents:
+        return fail("外区授权和在用段与表不一致")
     m = re.search(r"现用 590224–(\d+)", agents)
     if not m:
         return fail("AGENTS.md §10 找不到「现用 590224–590xxx」")
     if int(m.group(1)) != last_quest:
         return fail("AGENTS.md §10 写现用到 %s，表里最后一条是 %d" % (m.group(1), last_quest))
 
-    print(NAME + ": PASS（蓝图 %d 张 %d–%d，任务 %d 条到 %d，%d 串）" % (len(order), first_id, last_id, len(calls), last_quest, n))
+    print(NAME + ": PASS（蓝图 %d 张 %d–%d，常驻任务 %d 条到 %d，外区 17 条，合计 %d 串）" % (len(order), first_id, last_id, len(calls), last_quest, n))
     return 0
 
 
