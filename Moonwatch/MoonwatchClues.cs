@@ -22,8 +22,20 @@ namespace BossRush
             }
         }
 
+        private bool readGauge;
+
         private void BindClues()
         {
+            var lever = root.transform.Find("Markers/POI/flood");
+            var gauge = new GameObject("StaffGauge").transform;
+            gauge.SetParent(root.transform, false);
+            gauge.position = lever.position + new Vector3(-2, 0, -3);
+            MoonwatchDevices.Bind(gauge, 2f, () => L10n.T("看水尺", "Read Gauge"),
+                () => IsReady && region == "main" && !readGauge, () =>
+                {
+                    readGauge = true;
+                    Status(L10n.T("水尺上的红漆刻度被水泡得发白，水线卡在「警戒」下面一拃。", "The red marks on the staff gauge are bleached by the water; the waterline sits a hand's width below \"Alert\"."), false);
+                });
             // layout.js 的三处固定线索及队长办公室柜。只创建交互点，原物和碰撞均由场景提供。
             Vector3[] sites = { new Vector3(170, 4, 27), new Vector3(66, 4, 62),
                 new Vector3(103, 4, 101), new Vector3(104, 4, 109.5f) };

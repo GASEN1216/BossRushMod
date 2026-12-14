@@ -7,7 +7,7 @@ namespace BossRush
         private sealed class State
         {
             internal int Count, Notes, Duty, Misses;
-            internal bool Delivered;
+            internal bool Delivered, Gauge;
             internal State Copy() { return (State)MemberwiseClone(); }
         }
         private readonly BossRushSlotJsonStore<State> store;
@@ -25,7 +25,7 @@ namespace BossRush
                 Decode = Decode,
                 Encode = data => new BossRushJsonWriter().BeginObject().Int("schemaVersion", 1)
                     .Int("count", data.Count).Int("notes", data.Notes).Int("duty", data.Duty)
-                    .Int("misses", data.Misses).Bool("delivered", data.Delivered).EndObject().ToString(),
+                    .Int("misses", data.Misses).Bool("gauge", data.Gauge).Bool("delivered", data.Delivered).EndObject().ToString(),
                 NotifySlotChanged = SlotChanged,
                 AfterPendingWriteFlushed = saves.NotifyPendingWriteFlushed
             });
@@ -39,12 +39,13 @@ namespace BossRush
             if (root == null || root.GetInt("schemaVersion", -1) != 1 || !root.TryGetInt("count", out count) || count < 0)
                 return null;
             int notes = 0, duty = 0, misses = 0;
-            bool delivered = false;
+            bool delivered = false, gauge = false;
             if ((root.GetProperty("notes") != null && !root.TryGetInt("notes", out notes)) || (notes & ~31) != 0 ||
                 (root.GetProperty("misses") != null && !root.TryGetInt("misses", out misses)) || (misses & ~0x3ffff) != 0 ||
                 (root.GetProperty("duty") != null && !root.TryGetInt("duty", out duty)) || (duty & ~4095) != 0 ||
+                (root.GetProperty("gauge") != null && !root.TryGetBool("gauge", out gauge)) ||
                 (root.GetProperty("delivered") != null && !root.TryGetBool("delivered", out delivered))) return null;
-            return new State { Count = count, Notes = notes, Duty = duty, Misses = misses, Delivered = delivered };
+            return new State { Count = count, Notes = notes, Duty = duty, Misses = misses, Delivered = delivered, Gauge = gauge };
         }
 
         // 六名头目各三位。物品进入尸体后才清该头目的连空次数。
@@ -90,12 +91,14 @@ namespace BossRush
         internal bool Delivered { get { return MoonwatchRuntimeModule.Story?.Current.Delivered == true; } }
         internal int Notes { get { return store.Current.Notes; } }
         internal int Duty { get { return store.Current.Duty; } }
-        internal bool RecordJourney(int notes, int duty)
+        internal bool Gauge { get { return store.Current.Gauge; } }
+        internal bool RecordJourney(int notes, int duty, bool gauge)
         {
             State next = store.Current.Copy();
             next.Notes |= notes & 31;
             next.Duty |= duty & 4095;
-            if (next.Notes == Notes && next.Duty == Duty) return true;
+            next.Gauge |= gauge;
+            if (next.Notes == Notes && next.Duty == Duty && next.Gauge == Gauge) return true;
             if (!store.Store(next)) return false;
             string error;
             saves.RequestFlush(out error);

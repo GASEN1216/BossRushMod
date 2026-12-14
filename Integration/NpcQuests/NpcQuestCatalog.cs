@@ -1,5 +1,5 @@
 // ============================================================================
-// NpcQuestCatalog.cs - 常驻 NPC 的委托链（590224–590262）与蓝图 / 配方 / 设计图（500452–500482），纯数据
+// NpcQuestCatalog.cs - 常驻 NPC 的委托链（590224–590265）与蓝图 / 配方 / 设计图（500452–500482），纯数据
 // ============================================================================
 // 照原版 NPC 任务的样子（2026-12-10 离线读原版 315 条任务）：
 //   - 每人一串编号委托（「龙火锻炉 -1」…），前一条交了才出下一条；
@@ -45,6 +45,9 @@ namespace BossRush
         ZhaboWatch = 3,
         YuXiangNotes = 4,
         YuXiangStub = 5,
+        MoonwatchGauge = 6,
+        MoonwatchLever = 7,
+        MoonwatchOutlet = 8,
     }
 
     internal enum NpcCraftStation
@@ -65,6 +68,8 @@ namespace BossRush
         internal int KillGoal;
         internal int Exp;
         internal int Money;
+        // 非蓝图的一次性实物。永远不参与蓝图录入及每日补寄。
+        internal int GiftTypeId;
         internal int[] RewardItemIds = new int[0];
         internal NpcQuestFact[] Facts = new NpcQuestFact[0];
         internal int[] FactGoals = new int[0];
@@ -693,6 +698,29 @@ namespace BossRush
                 "这单不急，别忘了就行。", "No rush on this one. Just don't forget.",
                 "图给你。下回神秘商人再托我，我就说老板全包了。", "Here you go. Next time the Mystery Merchant asks, I'll say you've got it covered.");
 
+            // 交付位接在潮闸旧事之后。正式版不投影未放开的支线。
+            var gauge = Add(list, Zhabo, "看水尺", "Read the Gauge", null, NpcQuestBoss.None, 0, 800, 1500, null,
+                "去望月坝坝顶，看一眼启闭机房外的水尺（{0}/1）", "Read the staff gauge outside the Hoist House on the Moonwatch Dam crest ({0}/1)",
+                "上游那帮人提闸从来不打招呼！你去坝上看一眼水尺，回来跟我说个数。", "That lot upstream never say a word before they lift the gates! Go read the gauge on the dam and bring me back a number.",
+                "差一拃到警戒？哼，难怪老子这边潮尺老跳。", "A hand short of alert? Hmph. No wonder my tide staff keeps jumping.");
+            gauge.NameZh = "看水尺";
+            gauge.NameEn = "Read the Gauge";
+            Story(gauge, false, NpcQuestFact.MoonwatchGauge, 1);
+            var lever = Add(list, Zhabo, "下游的账", "Downstream Ledger", null, NpcQuestBoss.None, 0, 3000, 6000, null,
+                "在望月坝亲手开一次泄洪闸，活着回来", "Open the Moonwatch Dam spillway yourself once, and come back alive",
+                "光看不顶用。哪天你自己去拉一回闸，看看水下来有多凶——拉完就跑，别站着看热闹！", "Looking's no use. Go pull that spillway yourself one day and see how hard the water comes down. Then run. Don't stand there gawking!",
+                "昨儿潮尺蹦了三蹦，我就知道是你。活着回来就好，下回提前吱一声。", "Tide staff jumped three times yesterday. Knew it was you. Glad you made it back. Next time, give me a shout first.");
+            lever.NameZh = "下游的账";
+            lever.NameEn = "Downstream Ledger";
+            Story(lever, false, NpcQuestFact.MoonwatchLever, 1);
+            var outlet = Add(list, Zhabo, "冲淤", "Flush the Silt", null, NpcQuestBoss.None, 0, 5000, 0, null,
+                "从望月坝导流洞的出水口钻出来一次，活着回来", "Come out through the Moonwatch Dam diversion tunnel outlet once, and come back alive",
+                "导流洞那出水口，十年没人掏过淤。你钻一趟，看看水还走不走得动。", "Nobody's dug the silt out of that tunnel outlet in ten years. Crawl through once and see if the water still moves.",
+                "还能钻人，那就淤不死。这把冲淤枪你拿着，老子腰不行了，扛不动它了。", "If a body can still squeeze through, it's not silted dead. Take this lance. My back's shot; I can't haul it anymore.");
+            outlet.NameZh = "冲淤";
+            outlet.NameEn = "Flush the Silt";
+            Story(outlet, false, NpcQuestFact.MoonwatchOutlet, 1);
+            outlet.GiftTypeId = BossRushItemIds.MoonwatchPressureLance;
             return list.ToArray();
         }
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// NpcQuestRuntimeModule.cs - 常驻 NPC 的委托（590224–590299，owner 2026-12-10 授权，AGENTS.md §10；现用到 590262）
+// NpcQuestRuntimeModule.cs - 常驻 NPC 的委托（590224–590299，owner 2026-12-10 授权，AGENTS.md §10；现用到 590265）
 // ============================================================================
 // 走官方任务界面：每人身上挂一个官方 QuestGiver（自定义给予者，号见 NpcQuestCatalog.GiverIds），任务登记共享 OfficialQuestProjection。
 //   苇白 / 浮舟 / 钟守不另挂：接在岛上原有的航路任务给予者（5901–5903）下面，原有那条交了才出。
@@ -79,7 +79,8 @@ namespace BossRush
             InjectLocalization();
             if (projection == null) { Debug.LogWarning(LogTag + " 官方任务核心没准备好，常驻 NPC 的委托没注册"); return; }
             NpcQuestDef[] all = NpcQuestCatalog.Quests;
-            for (int i = 0; i < all.Length; i++) projection.Register(Build(all[i]));
+            foreach (var quest in all)
+                if (Enabled(quest)) projection.Register(Build(quest));
         }
 
         internal static void InjectLocalization()
@@ -92,6 +93,7 @@ namespace BossRush
             NpcQuestDef[] all = NpcQuestCatalog.Quests;
             for (int i = 0; i < all.Length; i++)
             {
+                if (!Enabled(all[i])) continue;
                 LocalizationHelper.InjectLocalization(all[i].NameKey, L10n.T(all[i].NameZh, all[i].NameEn));
                 LocalizationHelper.InjectLocalization(all[i].BodyKey, L10n.T(all[i].BodyZh, all[i].BodyEn));
             }
@@ -240,6 +242,19 @@ namespace BossRush
 
         // ---------------- 任务定义 → 官方投影 ----------------
 
+        private static bool Enabled(NpcQuestDef quest)
+        {
+            return quest.QuestId < 590263 || quest.QuestId > 590265 || MoonwatchRaidScene.Enabled;
+        }
+
+        internal static bool Finished(int id)
+        {
+            if (Current == null) return false;
+            foreach (var q in NpcQuestCatalog.Quests)
+                if (q.QuestId == id) return Enabled(q) && Current.IsDelivered(q);
+            return false;
+        }
+
         private OfficialQuestBinding Build(NpcQuestDef q)
         {
             var binding = new OfficialQuestBinding
@@ -298,7 +313,9 @@ namespace BossRush
                 }
                 binding.Submissions = submissions;
             }
-            if (q.RewardItemIds.Length > 0)
+            if (q.GiftTypeId != 0)
+                binding.RewardItems = new[] { new OfficialQuestItemStack(q.GiftTypeId, 1) };
+            else if (q.RewardItemIds.Length > 0)
             {
                 var rewards = new OfficialQuestItemStack[q.RewardItemIds.Length];
                 for (int i = 0; i < rewards.Length; i++) rewards[i] = new OfficialQuestItemStack(q.RewardItemIds[i], 1);
@@ -355,6 +372,9 @@ namespace BossRush
         {
             switch (fact)
             {
+                case NpcQuestFact.MoonwatchGauge: return MoonwatchRuntimeModule.Visits?.Gauge == true ? 1 : 0;
+                case NpcQuestFact.MoonwatchLever: return (MoonwatchRuntimeModule.Visits?.Duty ?? 0) >> 8 & 1;
+                case NpcQuestFact.MoonwatchOutlet: return (MoonwatchRuntimeModule.Visits?.Duty ?? 0) >> 9 & 1;
                 case NpcQuestFact.ZhaboLetterRead: return TidegateStory.RouteUnlocked ? 1 : 0;
                 case NpcQuestFact.ZhaboPages:
                 {
@@ -373,6 +393,9 @@ namespace BossRush
         {
             switch (fact)
             {
+                case NpcQuestFact.MoonwatchGauge: return string.Format(L10n.T("去望月坝坝顶，看一眼启闭机房外的水尺（{0}/1）", "Read the staff gauge outside the Hoist House on the Moonwatch Dam crest ({0}/1)"), FactProgress(fact));
+                case NpcQuestFact.MoonwatchLever: return L10n.T("在望月坝亲手开一次泄洪闸，活着回来", "Open the Moonwatch Dam spillway yourself once, and come back alive");
+                case NpcQuestFact.MoonwatchOutlet: return L10n.T("从望月坝导流洞的出水口钻出来一次，活着回来", "Come out through the Moonwatch Dam diversion tunnel outlet once, and come back alive");
                 case NpcQuestFact.ZhaboLetterRead: return L10n.T("读闸伯的信", "Read Old Zha's letter");
                 case NpcQuestFact.ZhaboPages: return L10n.T("找回闸工日志", "Recover the Gatekeeper's Log pages");
                 case NpcQuestFact.ZhaboWatch: return L10n.T("把潮汐怀表交给闸伯", "Give the Tide Pocket Watch to Old Zha");

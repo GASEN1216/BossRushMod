@@ -77,3 +77,7 @@
 - 守卫：`NpcQuestCatalogGuard`（蓝图表按号连续、录入位 ≤ 31 且读档上限用 long、任务号在授权段内、奖励只能是本表蓝图、给予者号与名字表长度、AGENTS §10 现用末号）、`OfficialQuestProjectionGuard`（经验行也读 Mod 交付事实）、`TypeIdLedgerGuard`、`ModItemIconGuard`、`LootBlacklistDataRegistryGuard`、`ExtraBossDropDeferGuard`、`GameplayValidationCoverageGuard`（`NPC_QUESTS` 九条人工用例）。
 - 实机：`Assets/Data/GameplayCoverage.json` 的 `M_NPC_QUESTS_01`–`09`。
 - 2026-12-10 隔离副本（第二批）：22 条投影与游戏内价值比（与离线表一致）；真摆一台 3D 打印机，用它自己的录入标签录设计图（工作台蓝图塞不进）；丢图补寄（已录入 / 身上 / 快递站有都不补，同日不重复）；Boss 掉蓝图各 1 万次抽样（???：各约 2%、风暴区各约 3%、幽灵女巫约 10%，录入或带着的不掉）；上岛在晴禾的「任务」里经官方任务页接、交，亲手打倒真实刷出的穗镰计数，领奖面板「全部领取」不重复发；余响交互组「对话 | 任务」，对话仍拉起官方对白。
+
+### 闸伯的上游来水
+
+望月川启用时在[委托表](file://Integration/NpcQuests/NpcQuestCatalog.cs)末尾追加 590263–590265。水尺在撤离后记入 Visits，开闸和水帘出口读取值班簿对应位。实物谢礼单用 GiftTypeId 发放，不走蓝图补寄。闸伯店铺在交付「冲淤」之后出售泄压水枪和防汛救生衣。

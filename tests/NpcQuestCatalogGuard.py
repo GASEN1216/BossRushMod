@@ -7,7 +7,7 @@
    存档校验的上限必须用 long 算（1L << Blueprints.Length），int 移 31 位溢出会拒读所有存档。
 3. 任务号 = 590224 + 全局序号，只能往表尾加：Add(...) 的条数不超过 owner 授权的 590224–590299（76 条）；
    每串的交付位按串内下标存（Done 的 int 位），一串最多 31 条。
-4. 奖励物品只能是本表的蓝图（RewardItemIds 里的号都在蓝图表里），否则丢图补寄与录入都找不到它。
+4. RewardItemIds 只能是本表蓝图。一次性实物走独立 GiftTypeId，不能补寄或录入。
 5. 每串一个给予者号与中英名字：GiverIds、NpcZh、NpcEn 的长度都等于 ChainCount；给予者号落在 5900–5949 且不重复。
 6. 台账同步：AGENTS.md §10「现用 590224–590xxx」的末号等于表里最后一条任务号。
 """
@@ -99,6 +99,22 @@ def main():
             for name in re.findall(r"BossRushItemIds\.(\w+)", group):
                 if ids.get(name) not in blueprint_ids:
                     return fail("任务 %d 的奖励 %s 不是本表的蓝图" % (FIRST_QUEST + i, name))
+
+    # 实物奖励绝不能进入蓝图补寄。还要锁定三个剧情事实和授权编号的对应关系。
+    for offset, fact in enumerate(("MoonwatchGauge", "MoonwatchLever", "MoonwatchOutlet")):
+        i = 590263 + offset - FIRST_QUEST
+        if i >= len(calls) or calls[i].group(1) != "Zhabo":
+            return fail("上游来水的任务编号或给予者改变")
+        body = quests[calls[i].start(): calls[i + 1].start() if i + 1 < len(calls) else len(quests)]
+        if "NpcQuestFact." + fact + ", 1)" not in body:
+            return fail("上游来水进度事实错位：" + fact)
+        if (".GiftTypeId =" in body) != (offset == 2):
+            return fail("上游来水的实物只在冲淤交付时发放")
+    if "outlet.GiftTypeId = BossRushItemIds.MoonwatchPressureLance;" not in quests:
+        return fail("冲淤谢礼不是泄压水枪")
+    runtime = (CATALOG.parent / "NpcQuestRuntimeModule.cs").read_text(encoding="utf-8-sig")
+    if "new OfficialQuestItemStack(q.GiftTypeId, 1)" not in runtime or "quest.GiftTypeId" in runtime:
+        return fail("实物奖励要由官方任务发一份，不得在蓝图补寄遍历中使用")
 
     chain_count = re.search(r"internal const int ChainCount = (\d+);", src)
     givers = re.search(r"GiverIds = \{([^}]*)\};", src)

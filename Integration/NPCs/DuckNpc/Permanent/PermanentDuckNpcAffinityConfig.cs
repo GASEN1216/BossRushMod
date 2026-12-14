@@ -232,7 +232,14 @@ namespace BossRush
 
         public List<ShopItemEntry> GetShopItems()
         {
-            return ShopEnabled ? new List<ShopItemEntry>(_data.shop.items) : new List<ShopItemEntry>();
+            if (!ShopEnabled) return new List<ShopItemEntry>();
+            var items = new List<ShopItemEntry>(_data.shop.items);
+            if (MoonwatchRaidScene.Enabled && NpcId == TidegateZhabo.BlueprintId && NpcQuestRuntimeModule.Finished(590265))
+            {
+                items.Add(new ShopItemEntry(BossRushItemIds.MoonwatchPressureLance, 0, 1));
+                items.Add(new ShopItemEntry(BossRushItemIds.MoonwatchFloodLifeVest, 0, 1));
+            }
+            return items;
         }
 
         public float GetDiscountForLevel(int level)
