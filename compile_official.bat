@@ -2043,13 +2043,6 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
             )
         )
-        for %%F in (moonwatch_fx moonwatch_anim) do (
-            if exist "Assets\Moonwatch\%%F" (
-                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch"
-                copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\%%F" >nul
-                if errorlevel 1 echo WARNING: Moonwatch %%F deploy failed.
-            )
-        )
         REM Moonwatch models (.brcm) is read on demand by MoonwatchModels from <modDir>\Assets\Moonwatch\Models.
         if exist "Assets\Moonwatch\Models\*.brcm" (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\Models" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\Models"

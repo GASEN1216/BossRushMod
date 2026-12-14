@@ -46,8 +46,12 @@ namespace BossRush
             }
             var game = host.GetComponent<MoonwatchSession>();
             message = L10n.T("请进望月川，等地图加载完", "Enter Moonwatch Vale and wait for the map to load");
-            if (!game || game.IsClosed || !game.IsReady || ZombieModeUIHelper.ModalInputLeaseCount != 0 ||
-                Dialogues.DialogueUI.Active) return false;
+            if (!game || game.IsClosed || !game.IsReady) return false;
+            if (Dialogues.DialogueUI.Active || ZombieModeUIHelper.ModalInputLeaseCount != 0)
+            {
+                message = L10n.T("请先结束对话或关掉弹窗", "Finish the dialogue or close the popup first");
+                return false;
+            }
             if (button != 0) return game.DevManual(button, out message);
             return _instance.MoonwatchSuite(game, out message);
         }
@@ -157,20 +161,29 @@ namespace BossRush
         private bool DevTravel(int i, bool spawn, out string message)
         {
             var identity = MoonwatchCombatTuning.Bosses[i];
-            message = identity.Name;
             Post post = posts.Find(p => p.Id == identity.Marker);
-            if (post == null || post.Dead || post.Region != region ||
-                riding || post.Busy || spawning > 0 || post.Issued && !post.Alive) return false;
-            Vector3 center = post.Alive ? post.Actor.transform.position : post.Home;
+            message = L10n.T("请先回到目标所在的地图", "Return to the target's map first");
+            if (post == null || post.Region != region) return false;
+            message = L10n.T("请等移动或角色生成结束再试", "Wait for travel or spawning to finish and try again");
+            if (riding || hoistBlock || post.Busy || spawning > 0) return false;
+            message = L10n.T("这趟头目已经离场", "This boss has already left the raid");
+            if (spawn && (post.Dead || post.Issued && !post.Alive)) return false;
+            // 切区以原岗位为准。头目被击倒或追离原区后，仍能验收当地场景，不额外刷人。
+            bool follow = spawn && post.Alive;
+            Vector3 center = follow ? post.Actor.transform.position : post.Home;
+            string layer = post.Region == "main" ? (follow ? post.Surface : "main") : post.Region;
+            message = L10n.T("目标附近没有安全落点", "No safe landing nearby");
             for (int j = 0; j < 16; j++)
             {
                 var offset = Quaternion.Euler(0, j * 137.5f, 0) * Vector3.forward * (4 + j % 4);
                 Vector3 target;
-                if (!TryLanding(post.Region == "main" ? post.Surface : post.Region, center + offset, out target)) continue;
+                if (!TryLanding(layer, center + offset, out target)) continue;
                 if (Physics.CheckCapsule(target + Vector3.up * .4f, target + Vector3.up * 1.2f, .3f,
                     1 << MoonwatchWorld.WallLayer, QueryTriggerInteraction.Ignore)) continue;
                 player.SetPosition(target);
+                if (region == "main") surface = layer;
                 if (spawn && !post.Issued) CreateGuard(post);
+                message = identity.Name;
                 return true;
             }
             return false;
@@ -188,8 +201,10 @@ namespace BossRush
             if (button == 12) return DevTravel(devSelected, true, out message);
             if (button == 13)
             {
-                devZone = devZone % 5 + 1;
-                return DevTravel(devZone, false, out message);
+                int next = devZone % 5 + 1;
+                if (!DevTravel(next, false, out message)) return false;
+                devZone = next;
+                return true;
             }
             if (button == 14)
             {
