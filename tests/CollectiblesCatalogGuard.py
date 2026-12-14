@@ -331,9 +331,17 @@ def main():
             or "[HarmonyPrefix]" not in show_patch or "CollectibleShowcaseModels.EnsureGraphic(item);" not in show_patch:
         errors.append("收集品模型只能在 ItemGraphicInfo.CreateAGraphic 前置里按需挂（陈列柜、地上掉落都经它）")
     ensure = compact(method_body(models, "internal static void EnsureGraphic(Item item)"))
+    extra = compact(method_body(models, "internal static string ExtraModel(int typeId)"))
+    required = ("if (def == null && extra == null) return;", "ExtraModel(item.TypeID)", "GetTemplate(def, item, extra)")
+    if not all(t in ensure for t in required) or 'if (!MoonwatchRaidScene.Enabled) return null;' not in extra:
+        errors.append("外借陈列模型需限定在独立物品表，遵守地图门控")
+    for key in ("random_teleport_potion", "mw_access_card", "mw_armory_key", "mw_film_canister",
+                "mw_claim_slip", "mw_master_negative", "mw_uncut_reel"):
+        if 'return "' + key + '";' not in extra:
+            errors.append("独立物品缺陈列模型接线 " + key)
     for token in ("CollectiblesRuntimeModule.Current == null", "CollectibleCatalog.Get(item.TypeID)", "item.ItemGraphic != null"):
         if token not in ensure:
-            errors.append("EnsureGraphic 必须只给还没有模型的收集品挂、模块不在时不动：缺少 " + token)
+            errors.append("EnsureGraphic 必须只给还没有模型的登记物品挂、模块不在时不动：缺少 " + token)
     for name, text in sources.items():
         # global:: 前缀也算（反向探针实测 typeof(global::ItemGraphicInfo) 曾漏过）。
         if name not in ("CollectibleShowcasePatch.cs",) and re.search(r"typeof\(\s*(?:global::)?(?:[\w.]+\.)?ItemGraphicInfo\s*\)", text):

@@ -80,6 +80,7 @@ namespace BossRush
                     }
                 }
 
+                CollectibleShowcaseModels.ClearInheritedGraphic(item);
                 item.DisplayNameRaw = LOC_KEY;
                 item.name = ITEM_NAME_EN;
                 item.MaxStackCount = MAX_STACK;

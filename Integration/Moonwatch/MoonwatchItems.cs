@@ -158,6 +158,8 @@ namespace BossRush
             try
             {
                 ModeFItemConfigHelper.ClearInheritedUsage(item);
+                if (CollectibleShowcaseModels.ExtraModel(typeId) != null)
+                    CollectibleShowcaseModels.ClearInheritedGraphic(item);
                 item.DisplayNameRaw = def.LocKey;
                 item.name = def.NameEN;
                 // 不可堆叠；不设就会隐式继承克隆兜底源的堆叠上限。
