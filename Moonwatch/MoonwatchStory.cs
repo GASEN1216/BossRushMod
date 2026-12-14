@@ -195,6 +195,7 @@ namespace BossRush
                 if (!persistence.StoreAssetState(next) || !persistence.PublishAssetState()) return false;
                 accepted = pending = true;
                 foreach (var receipt in receipts) receipt.Commit();
+                if (!bell) MoonwatchHonors.Award("count_heads");
                 return true;
             }
             finally

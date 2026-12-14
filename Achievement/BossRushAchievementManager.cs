@@ -265,6 +265,37 @@ namespace BossRush
                 "十秒内击杀一位鸭皇", "Take down a boss within ten seconds",
                 AchievementCategory.Codex, CodexTuning.MilestoneCashFastKill, 4);
 
+            if (MoonwatchRaidScene.Enabled)
+            {
+                Register("ach_moonwatch_count_heads", "先数人", "Count Heads First",
+                    "把没剪的最后一卷交给钟姨。", "Hand the uncut final reel to Auntie Bell.",
+                    AchievementCategory.Special, 5000, 3);
+                Register("ach_moonwatch_attendance", "全勤", "Perfect Attendance",
+                    "望月坝值班簿 12 条全部记满。", "Fill all twelve entries in the Moonwatch Dam duty log.",
+                    AchievementCategory.Special, 5000, 5);
+                Register("ach_moonwatch_breaker", "闸刀落地", "Breaker Down",
+                    "打倒卫队长 · 闸刀。", "Defeat Captain Breaker.",
+                    AchievementCategory.Special, 5000, 3);
+                Register("ach_moonwatch_moonfall", "月落", "Moonfall",
+                    "让滚下来的假月亮一次压倒 3 个敌人。", "Have the rolling prop moon flatten three enemies in one fall.",
+                    AchievementCategory.Special, 5000, 4);
+                Register("ach_moonwatch_no_tracks", "雪地无痕", "No Tracks in the Snow",
+                    "从进灰场到打开厂长保险柜，一个脚印都没留下。", "Open the director's safe without leaving a footprint in the ash yard.",
+                    AchievementCategory.Special, 5000, 4);
+                Register("ach_moonwatch_beasts_loose", "放虎归山", "Back to the Wild",
+                    "放出来的兽替你打倒 3 个盗猎。", "Have the beasts you set free take down three poachers.",
+                    AchievementCategory.Special, 5000, 4);
+                Register("ach_moonwatch_no_toll", "一分不交", "Not a Penny",
+                    "不交保护费，打倒坐地虎。", "Defeat the Racketeer without paying protection money.",
+                    AchievementCategory.Special, 5000, 3);
+                Register("ach_moonwatch_untouched", "片叶不沾", "Untouched",
+                    "一根线都没碰，拿到珍品。", "Take the treasure without touching a single tripwire.",
+                    AchievementCategory.Special, 5000, 4);
+                Register("ach_moonwatch_face_moon", "对月", "Facing the Moon",
+                    "夜里在打开的圆顶下打倒望舒。", "Defeat Wangshu under the open dome at night.",
+                    AchievementCategory.Special, 5000, 4);
+            }
+
             // ========== 终极成就 ==========
             Register("completionist", "成就收集者", "Completionist",
                 "解锁所有成就", "Unlock all achievements",

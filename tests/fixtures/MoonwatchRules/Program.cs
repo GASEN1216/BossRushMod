@@ -118,6 +118,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        Check(MoonwatchFieldRules.UnderDome(360, 114) && !MoonwatchFieldRules.UnderDome(356, 87)
+            && !MoonwatchFieldRules.UnderDome(360, 122.01f), "dome room");
         string drillMetrics, drillReason;
         Check(MoonwatchDrillJudges.Exits(10, 8, true, out drillMetrics, out drillReason), "exit rules");
         Check(!MoonwatchDrillJudges.Exits(9, 8, true, out drillMetrics, out drillReason), "missing exit");

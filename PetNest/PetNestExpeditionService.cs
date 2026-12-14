@@ -76,6 +76,7 @@ namespace BossRush
             new PetNestDestinationInfo { Id = PetNestTuning.DestinationStormSea },
             new PetNestDestinationInfo { Id = PetNestTuning.DestinationAcidRuins },
             new PetNestDestinationInfo { Id = PetNestTuning.DestinationFrozenWaste },
+            new PetNestDestinationInfo { Id = PetNestTuning.DestinationMoonwatch },
         };
 
         #endregion
@@ -110,16 +111,20 @@ namespace BossRush
         /// </summary>
         internal static string PickDestination(PetNestPetRecord pet)
         {
+            // 河谷是独立的访客地点，不给任何谱系添元素。其余行程仍优先匹配原三处天灾。
+            int disasters = Destinations.Length - 1;
+            if (MoonwatchRaidScene.Enabled && UnityEngine.Random.Range(0, Destinations.Length) == disasters)
+                return PetNestTuning.DestinationMoonwatch;
             PetNestLineageInfo lineage;
             if (pet != null && PetNestLineageCatalog.TryGet(pet.lineageKey, out lineage) && lineage != null)
             {
-                for (int i = 0; i < Destinations.Length; i++)
+                for (int i = 0; i < disasters; i++)
                 {
                     if (PetNestLineageCatalog.DestinationAcceptsElement(Destinations[i].Id, lineage.Element))
                         return Destinations[i].Id;
                 }
             }
-            return Destinations[UnityEngine.Random.Range(0, Destinations.Length)].Id;
+            return Destinations[UnityEngine.Random.Range(0, disasters)].Id;
         }
 
         #endregion
@@ -799,6 +804,10 @@ namespace BossRush
                 case PetNestTuning.DestinationStormSea: return first ? 1646 : 337;
                 case PetNestTuning.DestinationAcidRuins: return first ? 765 : 87;
                 case PetNestTuning.DestinationFrozenWaste: return first ? 1351 : 368;
+                case PetNestTuning.DestinationMoonwatch:
+                    // 仓库区的胶带卷、铜线和潮闸镇的潮苔各占三分之一。
+                    int souvenir = UnityEngine.Random.Range(0, 3);
+                    return souvenir < 2 ? BestiaryItemIds.Material(1, souvenir) : BestiaryItemIds.Material(4, 0);
                 default: return 0;
             }
         }

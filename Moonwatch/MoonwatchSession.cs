@@ -226,6 +226,7 @@ namespace BossRush
             SceneManager.sceneLoaded += OnSceneLoaded;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
             InteractableLootbox.OnStartLoot += OnCabinetOpened;
+            Health.OnDead += OnValeDeath;
             subscribed = true;
         }
 
@@ -489,7 +490,7 @@ namespace BossRush
                     if (exitId == "gallery") journeyDuty |= 2;
                     if (exitId == "ferry") journeyDuty |= 4;
                     if (exitId == "lift") journeyDuty |= 8;
-                    if (FloodPhase == "warning" || FloodPhase == "peak") journeyDuty |= 1 << 5;
+                    if (FloodPhase == "peak") journeyDuty |= 1 << 5;
                     Safe("record", delegate { MoonwatchRuntimeModule.Visits.RecordJourney(0, journeyDuty, readGauge); });
                     Close(true, "extract_" + exitId);
                     return;
@@ -593,6 +594,7 @@ namespace BossRush
                 SceneManager.sceneLoaded -= OnSceneLoaded;
                 SceneManager.sceneUnloaded -= OnSceneUnloaded;
                 InteractableLootbox.OnStartLoot -= OnCabinetOpened;
+                Health.OnDead -= OnValeDeath;
                 if (playerHealth != null) playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);
                 subscribed = false;
             }

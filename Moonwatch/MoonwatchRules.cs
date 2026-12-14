@@ -85,6 +85,11 @@ namespace BossRush
     internal static class MoonwatchFieldRules
     {
         internal static int Ordinary(int roll) { return roll < 58 ? 1 : roll < 87 ? 2 : 3; }
+        // v0.5 e_dome 的房间矩形。主控楼与站内院子不算圆顶下。
+        internal static bool UnderDome(float x, float z)
+        {
+            return x >= 352 && x <= 368 && z >= 106 && z <= 122;
+        }
         internal static bool Ash(float x, float z) { return x < -12 && x >= -245 && z > -38 && z <= 188; }
         internal static bool Crossed(float before, float now, float left, float right, float length)
         {

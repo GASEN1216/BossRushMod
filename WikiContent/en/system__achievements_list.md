@@ -1,7 +1,7 @@
 ## Achievement List
 
 ### Overview
-- The mod contains 46 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
+- The mod contains 55 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
 - (Standard+) means a War Writ challenge of Standard or higher.
 
 [tip] Hidden achievements don't appear in the panel until unlocked.
@@ -71,9 +71,20 @@
 
 [tip] Kills in the Black Market Duck Cup do not enter the codex and do not advance this group.
 
+### Moonwatch Vale
+- Count Heads First — Hand the uncut final reel to Auntie Bell. Reward $5,000. Difficulty ★★★
+- Perfect Attendance — Fill all twelve entries in the Moonwatch Dam duty log. Reward $5,000. Difficulty ★★★★★
+- Breaker Down — Defeat Captain Breaker. Reward $5,000. Difficulty ★★★
+- Moonfall — Have the rolling prop moon flatten three enemies in one fall. Reward $5,000. Difficulty ★★★★
+- No Tracks in the Snow — Open the director's safe without leaving a footprint in the ash yard. Reward $5,000. Difficulty ★★★★
+- Back to the Wild — Have the beasts you set free take down three poachers. Reward $5,000. Difficulty ★★★★
+- Not a Penny — Defeat the Racketeer without paying protection money. Reward $5,000. Difficulty ★★★
+- Untouched — Take the treasure without touching a single tripwire. Reward $5,000. Difficulty ★★★★
+- Facing the Moon — Defeat Wangshu under the open dome at night. Reward $5,000. Difficulty ★★★★
+
 ### Ultimate
 - Completionist: Unlock all achievements. Reward `$5,000,000`, difficulty `★★★★★`
 
 ### Statistics
-- Total achievements: 46 (including 2 hidden)
-- Total reward amount: `$20,640,000`
+- Total achievements: 55 (including 2 hidden)
+- Total reward amount: `$20,685,000`

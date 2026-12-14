@@ -301,7 +301,11 @@ namespace BossRush
                 var box = pair.Value;
                 if (box.Id == "cabinet-se_museum-2")
                 {
-                    if (!trippedWire) tookTreasure = true;
+                    if (!trippedWire)
+                    {
+                        tookTreasure = true;
+                        MoonwatchHonors.Award("untouched");
+                    }
                 }
                 else CheckStall(box);
             }

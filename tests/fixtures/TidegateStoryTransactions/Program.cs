@@ -125,6 +125,7 @@ internal static class Program
         foreach (string failure in new[] { "gift", "key", "ok" })
         {
             Setup();
+            MoonwatchHonors.Awards = 0;
             using (var story = new MoonwatchStory())
             {
                 var player = CharacterMainControl.Main;
@@ -150,6 +151,7 @@ internal static class Program
                 bool success = story.Reward(player, false);
                 Check(success == (failure == "ok"), "handover result " + failure);
                 Check(success == story.Current.Delivered, "fact " + failure);
+                Check(MoonwatchHonors.Awards == (success ? 1 : 0), "award on successful handover only");
                 Check(success == TidegateInventory.Carries(player, BossRushItemIds.MoonwatchFreightLiftCrank), "crank " + failure);
                 Check(!success == TidegateInventory.Carries(player, MoonwatchStory.Reel), "original " + failure);
                 Check(!success == (box.Inventory.GetItemAt(0) != null), "warehouse " + failure);
@@ -161,6 +163,7 @@ internal static class Program
                 Check(!story.Reward(player, true), "five entries");
                 MoonwatchRuntimeModule.Visits.Duty = 63;
                 Check(story.Reward(player, true) && !story.Reward(player, true), "one bell");
+                Check(MoonwatchHonors.Awards == 1, "one award across retries and bell");
             }
         }
         Setup();

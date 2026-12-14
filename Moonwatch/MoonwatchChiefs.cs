@@ -134,7 +134,11 @@ namespace BossRush
                 nextTurn = elapsed + 15;
                 deckStep = (deckStep + 1) % 8;
                 states.Move("dome", deckStep / 7f);
-                if (states.HasMotion("dome_slit")) states.Move("dome_slit", 1);
+                if (states.HasMotion("dome_slit"))
+                {
+                    states.Move("dome_slit", 1);
+                    domeOpen = true;
+                }
                 sounds.Play("dome", beamControl);
             }
             if (elapsed < hazardAt) return;

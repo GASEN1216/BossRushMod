@@ -309,6 +309,16 @@ namespace BossRush
         public static readonly string[] Keys = { "Dust", "Pens", "Street", "Museum", "Station", "Moon" };
     }
     internal static class MoonwatchZhongYi { internal const string NameKey = "Bell"; }
+    internal static class MoonwatchHonors
+    {
+        internal static int Awards;
+        internal static void Award(string id)
+        {
+            if (id != "count_heads") throw new System.Exception("unexpected award");
+            Awards++;
+        }
+    }
+
     internal static class MoonwatchRuntimeModule { internal static MoonwatchVisitStub Visits = new MoonwatchVisitStub(); }
     internal sealed class MoonwatchVisitStub { internal int Duty; }
     public static class LocalizationHelper { public static void InjectLocalization(string key, string value) { } public static void InjectLocalizations(Dictionary<string, string> map) { } }

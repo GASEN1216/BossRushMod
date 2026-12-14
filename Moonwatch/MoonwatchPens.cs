@@ -273,7 +273,11 @@ namespace BossRush
         {
             if (!IsReady || p.Dead || !damage.fromCharacter || !Poacher(p)) return;
             foreach (var pen in pens)
-                if (pen != null && pen.Animal == damage.fromCharacter) { rescueKills++; return; }
+                if (pen != null && pen.Animal == damage.fromCharacter)
+                {
+                    if (++rescueKills == 3) MoonwatchHonors.Award("beasts_loose");
+                    return;
+                }
         }
 
         private void ClearPens()

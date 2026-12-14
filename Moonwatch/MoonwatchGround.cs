@@ -162,7 +162,11 @@ namespace BossRush
                     if (!box.Loot.gameObject.activeInHierarchy) return;
                     box.Sealed = false;
                     box.Unlocked = true;
-                    if (safe && !stepped && visitedAsh) noTracks = true;
+                    if (safe && !stepped && visitedAsh)
+                    {
+                        noTracks = true;
+                        MoonwatchHonors.Award("no_tracks");
+                    }
                 });
             if (safe) device.Operating = active =>
             {

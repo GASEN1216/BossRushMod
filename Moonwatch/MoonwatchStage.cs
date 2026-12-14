@@ -141,7 +141,8 @@ namespace BossRush
                     damageType = DamageTypes.realDamage, damagePoint = pt,
                     damageValue = health.MaxHealth * (self ? .65f : 1.1f), ignoreArmor = true, ignoreDifficulty = true
                 });
-                if (droppedMoon && !self && health && health.IsDead) crushed++;
+                if (droppedMoon && !self && health && health.IsDead && Team.IsEnemy(actor.Team, player.Team) &&
+                    ++crushed == 3) MoonwatchHonors.Award("moonfall");
             }
         }
     }

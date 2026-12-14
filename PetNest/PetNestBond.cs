@@ -179,6 +179,8 @@ namespace BossRush
             string[] trip = subject.Split(',');
             string where = trip.Length > 0 ? PetNestLookups.DestinationName(trip[0]) : null;
             if (string.IsNullOrEmpty(where)) return null;
+            if (trip[0] == "moonwatch")
+                return date + L10n.T("，它去了望月川，在坝顶看见一只吊着的大月亮", ", it went to Moonwatch Vale and saw a huge moon hanging above the dam crest");
             int typeId;
             string what = trip.Length > 1 && int.TryParse(trip[1], out typeId) ? PetNestLookups.ItemName(typeId) : null;
             return string.IsNullOrEmpty(what)

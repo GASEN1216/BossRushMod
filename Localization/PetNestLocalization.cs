@@ -301,6 +301,7 @@ namespace BossRush
             Add(map, "Dest_storm_sea", "风暴海域", "Storm Sea");
             Add(map, "Dest_acid_ruins", "酸雨废墟", "Acid Rain Ruins");
             Add(map, "Dest_frozen_waste", "极寒荒原", "Frozen Waste");
+            Add(map, "Dest_moonwatch", "望月川", "Moonwatch Vale");
 
             Add(map, "Trip_short", "近处转转", "Short stroll");
             Add(map, "Trip_medium", "出趟门", "Day out");

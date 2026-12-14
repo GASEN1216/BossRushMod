@@ -262,7 +262,6 @@ namespace BossRush
                 }
                 p.Handler = damage =>
                 {
-                    if (p.Number == 49 && damage.fromCharacter == player) journeyDuty |= 1 << 4;
                     CountRescue(p, damage);
                     BeforeGuardLoot(p);
                 };

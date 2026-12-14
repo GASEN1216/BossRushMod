@@ -337,6 +337,7 @@ namespace BossRush
         internal const string DestinationAcidRuins = "acid_ruins";
         /// <summary>极寒荒原：暴雪，ice。</summary>
         internal const string DestinationFrozenWaste = "frozen_waste";
+        internal const string DestinationMoonwatch = "moonwatch";
 
         #endregion
 
