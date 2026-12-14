@@ -312,6 +312,8 @@ namespace BossRush
                 }
                 
                 string content = File.ReadAllText(contentPath, Encoding.UTF8);
+                if (entryId == "system__achievements_list" && !MoonwatchRaidScene.Enabled)
+                    return PublishedAchievements(content);
                 return content;
             }
             catch (Exception e)
@@ -319,6 +321,19 @@ namespace BossRush
                 ModBehaviour.DevLog("[WikiContentManager] 加载内容失败: " + e.Message);
                 return "[加载失败: " + e.Message + "]";
             }
+        }
+
+        // 站点和 Dev 共用完整清单。正式版在读书页时隐藏未开放的一节，统计取当前注册表。
+        private static string PublishedAchievements(string content)
+        {
+            content = Regex.Replace(content, @"(?ms)^### (?:望月川|Moonwatch Vale)[ \t]*\r?\n.*?(?=^### |\z)", "");
+            int count = BossRushAchievementManager.GetStats().total;
+            string total = BossRushAchievementManager.GetTotalRewardCash().ToString("N0",
+                System.Globalization.CultureInfo.InvariantCulture);
+            content = Regex.Replace(content, @"(共有 |总成就数：|The mod contains |Total achievements: )\d+",
+                match => match.Groups[1].Value + count);
+            return Regex.Replace(content, @"(总奖励金额：`￥|Total reward amount: `\$)[\d,]+",
+                match => match.Groups[1].Value + total);
         }
 
         // ============================================================================

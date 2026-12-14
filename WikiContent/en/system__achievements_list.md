@@ -72,19 +72,19 @@
 [tip] Kills in the Black Market Duck Cup do not enter the codex and do not advance this group.
 
 ### Moonwatch Vale
-- Count Heads First — Hand the uncut final reel to Auntie Bell. Reward $5,000. Difficulty ★★★
-- Perfect Attendance — Fill all twelve entries in the Moonwatch Dam duty log. Reward $5,000. Difficulty ★★★★★
-- Breaker Down — Defeat Captain Breaker. Reward $5,000. Difficulty ★★★
-- Moonfall — Have the rolling prop moon flatten three enemies in one fall. Reward $5,000. Difficulty ★★★★
-- No Tracks in the Snow — Open the director's safe without leaving a footprint in the ash yard. Reward $5,000. Difficulty ★★★★
-- Back to the Wild — Have the beasts you set free take down three poachers. Reward $5,000. Difficulty ★★★★
-- Not a Penny — Defeat the Racketeer without paying protection money. Reward $5,000. Difficulty ★★★
-- Untouched — Take the treasure without touching a single tripwire. Reward $5,000. Difficulty ★★★★
-- Facing the Moon — Defeat Wangshu under the open dome at night. Reward $5,000. Difficulty ★★★★
+- Count Heads First: Hand the uncut final reel to Auntie Bell. Reward `$150,000`, difficulty `★★★`
+- Perfect Attendance: Fill all twelve entries in the Moonwatch Dam duty log. Reward `$500,000`, difficulty `★★★★★`
+- Breaker Down: Defeat Captain Breaker. Reward `$150,000`, difficulty `★★★`
+- Moonfall: Have the rolling prop moon flatten three enemies in one fall. Reward `$250,000`, difficulty `★★★★`
+- No Tracks in the Snow: Open the director's safe without leaving a footprint in the ash yard. Reward `$250,000`, difficulty `★★★★`
+- Back to the Wild: Have the beasts you set free take down three poachers. Reward `$250,000`, difficulty `★★★★`
+- Not a Penny: Defeat the Racketeer without paying protection money. Reward `$150,000`, difficulty `★★★`
+- Untouched: Take the treasure without touching a single tripwire. Reward `$250,000`, difficulty `★★★★`
+- Facing the Moon: Defeat Wangshu under the open dome at night. Reward `$250,000`, difficulty `★★★★`
 
 ### Ultimate
 - Completionist: Unlock all achievements. Reward `$5,000,000`, difficulty `★★★★★`
 
 ### Statistics
 - Total achievements: 55 (including 2 hidden)
-- Total reward amount: `$20,685,000`
+- Total reward amount: `$22,840,000`

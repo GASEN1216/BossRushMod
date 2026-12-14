@@ -35,6 +35,17 @@ def main():
     assert body(scene, "internal static bool OpenLayer(") == (
         'return !layer.StartsWith("obs", System.StringComparison.Ordinal);'
     ), "观测室所有层均须关闭"
+    book = "Integration/WikiContentManager.cs"
+    assert 'if (entryId == "map__moonwatch" && !MoonwatchRaidScene.Enabled) continue;' in body(
+        book, "private void ParseCatalog("), "正式版隐藏地图目录"
+    assert ('if (entryId == "system__achievements_list" && !MoonwatchRaidScene.Enabled) return PublishedAchievements(content);'
+            in body(book, "public string LoadEntryContent(")), "正式版成就大全不能列出未开放的九项"
+    published = body(book, "private static string PublishedAchievements(")
+    assert "BossRushAchievementManager.GetStats().total" in published and (
+        "BossRushAchievementManager.GetTotalRewardCash()" in published), "成就统计跟随已注册的清单"
+    for lang, title in (("zh", "望月川"), ("en", "Moonwatch Vale")):
+        text = (ROOT / "WikiContent" / lang / "system__achievements_list.md").read_text(encoding="utf-8-sig")
+        assert title in published and text.splitlines().count("### " + title) == 1, lang + " 成就章节标题"
     transit = "Moonwatch/MoonwatchTransit.cs"
     assert ("if (!MoonwatchRaidScene.OpenLayer(from) || !MoonwatchRaidScene.OpenLayer(to)) continue;"
             in body(transit, "private void BindLinks()")), "关闭双向交互"

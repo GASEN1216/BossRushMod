@@ -537,7 +537,7 @@ namespace BossRush
                     if (exitId == "gallery") journeyDuty |= 2;
                     if (exitId == "ferry") journeyDuty |= 4;
                     if (exitId == "lift") journeyDuty |= 8;
-                    if (FloodPhase == "peak") journeyDuty |= 1 << 5;
+                    journeyDuty |= MoonwatchRules.FloodExitDuty(FloodPhase);
                     Safe("record", delegate { MoonwatchRuntimeModule.Visits.RecordJourney(0, journeyDuty, readGauge); });
                     Close(true, "extract_" + exitId);
                     return;

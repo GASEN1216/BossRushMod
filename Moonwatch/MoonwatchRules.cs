@@ -232,6 +232,12 @@ namespace BossRush
 
     internal static class MoonwatchRules
     {
+        // DL-06 只在撤离成功时采样。警笛响起至洪峰结束都计入。
+        internal static int FloodExitDuty(string phase)
+        {
+            return phase == "warning" || phase == "peak" ? 1 << 5 : 0;
+        }
+
         internal static int Notebook(int findings)
         {
             int pages = 0;

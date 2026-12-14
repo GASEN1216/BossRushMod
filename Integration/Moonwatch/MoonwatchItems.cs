@@ -31,6 +31,8 @@ namespace BossRush
     internal static class MoonwatchItems
     {
         private const string LogPrefix = "[MoonwatchItems] ";
+        // 官方 39 生存者背包的 InventoryCapacity 离线核得 +23，竹背篓多四格。
+        private const int BasketCapacity = 23 + 4;
         private sealed class Definition
         {
             internal int TypeId;
@@ -117,8 +119,8 @@ namespace BossRush
                     "A heavy steel jaw trap Lasso left by the forest pens, its trigger spring filed hair-light.\n[Set Jaw] Single use in a raid to place on level ground ahead. Any enemy stepping onto it is immobilized for 2 s before the trap snaps shut.\nSource: dropped by Lasso at the Forest Farm Pens.",
                     "moonwatch_bear_trap", 2000, 4, 1f),
                 Make(BossRushItemIds.MoonwatchBambooBasket, "BossRush_BambooBasket", "竹背篓", "Bamboo Pack Basket",
-                    "坐地虎收遍老街各铺子的那只竹背篓，篓底的竹皮已经被银元磨得发亮。\n【加荷】装备在背包槽，背包容量 +24，行走与奔跑速度各降低 5%。\n来源：南岸老街茶馆 · 坐地虎掉落。",
-                    "The heavy bamboo pack basket Racketeer hauled through Old Street collecting dues, its base worn glassy smooth.\n[Bulk Load] Equip in a backpack slot. +24 inventory capacity, -5% walk speed and run speed.\nSource: dropped by Racketeer at Old Street.",
+                    "坐地虎收遍老街各铺子的那只竹背篓，篓底的竹皮已经被银元磨得发亮。\n【加荷】装备在背包槽，背包容量 +" + BasketCapacity + "，行走与奔跑速度各降低 5%。\n来源：南岸老街茶馆 · 坐地虎掉落。",
+                    "The heavy bamboo pack basket Racketeer hauled through Old Street collecting dues, its base worn glassy smooth.\n[Bulk Load] Equip in a backpack slot. +" + BasketCapacity + " inventory capacity, -5% walk speed and run speed.\nSource: dropped by Racketeer at Old Street.",
                     "moonwatch_bamboo_basket", 7500, 5, 1.5f),
                 Make(BossRushItemIds.MoonwatchGuideBullhorn, "BossRush_GuideBullhorn", "讲解喇叭", "Guide's Bullhorn",
                     "坝史馆沙盘厅里那只漆成金色的电喇叭，播惯了十年不变的「明月不落」讲解词。\n【鸣哨惊场】局内重复使用，吹响喇叭震慑周围 5 米内敌人，使其原地僵直定身 1 秒（冷却 60 秒）。\n来源：东南坝史馆 · 金喇叭掉落。",
@@ -274,7 +276,7 @@ namespace BossRush
                 if (source == 36)
                 {
                     EquipmentHelper.AddTagToItem(item, "Backpack");
-                    EquipmentHelper.EnsureModifierOnItem(item, "InventoryCapacity", ModifierType.Add, 24, true);
+                    EquipmentHelper.EnsureModifierOnItem(item, "InventoryCapacity", ModifierType.Add, BasketCapacity, true);
                     EquipmentHelper.EnsureModifierOnItem(item, "WalkSpeed", ModifierType.PercentageMultiply, -.05f, true);
                     EquipmentHelper.EnsureModifierOnItem(item, "RunSpeed", ModifierType.PercentageMultiply, -.05f, true);
                 }

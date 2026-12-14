@@ -296,6 +296,11 @@ internal static class Program
         Reject(input.Replace("'id':'left'","'id':'left','path':'States/flat_01/right'"));
         Reject(input.Replace("'id':'right'","'id':'left'"));
 
+        Check(MoonwatchRules.FloodExitDuty("warning") == 32, "DL-06 siren extraction");
+        Check(MoonwatchRules.FloodExitDuty("peak") == 32, "DL-06 peak extraction");
+        foreach (string phase in new[] { "base", "receded", null, "unknown" })
+            Check(MoonwatchRules.FloodExitDuty(phase) == 0, "DL-06 outside flood " + phase);
+
         // 每一页都只依赖自己的一组，不因其它区已收齐而提前点亮。
         int[] required = { 15, 240, 3840, 61440, 458752, 524288 };
         for (int flags = 0; flags < (1 << 20); flags++)
