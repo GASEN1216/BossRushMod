@@ -124,7 +124,7 @@ namespace BossRush
                 foreach (var l in layers)
                     if (!graphs.Add(l.Id) || l.Tiles.Count == 0) throw new FormatException("重复或空图 " + l.Id);
                 foreach (string id in new[] { "main", "tunnel", "G", "T", "D", "air_raid", "archive", "observatory",
-                    "obs2", "obs3", "obs4", "conveyor", "soundstage", "tower" })
+                    "obs2", "obs3", "obs4", "conveyor", "soundstage", "tower", "gallery", "upper", "roofs", "canopy" })
                     if (!graphs.Contains(id)) throw new FormatException("缺少寻路图 " + id);
             }
         }

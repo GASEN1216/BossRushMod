@@ -144,7 +144,7 @@ namespace BossRush
                 string from = back.GetString("dest", ""), to = hop.GetString("dest", "");
                 var destination = root.transform.Find("Markers/Interact/" + other);
                 if (!destination) throw new FormatException("缺少落点 " + other);
-                int blocked = hop.GetInt("blocked", 0);
+                int blocked = hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0);
                 MoonwatchDevices.Bind(root, "Interact/" + id, 2, () => SurfaceLabel(id, from, to),
                     () => IsReady && !riding && region == "main" && surface == from &&
                         (blocked & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
@@ -185,6 +185,7 @@ namespace BossRush
                 string id = link.GetString("id", "");
                 string from = link.GetString("from", ""), to = link.GetString("to", "");
                 string kind = link.GetString("sourceId", "");
+                if (kind == "zipline") continue; // 单向滑行走 BindCable，不能再注册一条瞬移。
                 var hop = navigation.Hops.Find(h => h.GetString("source", "") == id && h.GetString("dest", "") == to);
                 if (hop == null) throw new InvalidOperationException("缺少层间导航 " + id);
                 var point = link.GetArray("land");
@@ -210,7 +211,7 @@ namespace BossRush
                     () => kind == "lift" && !Powered ? L10n.T("插上摇把，手摇升井", "Slot in crank and wind the lift") : LinkLabel(kind, to),
                     () => IsReady && !riding && region == from && (kind != "lift" || CanLift)
                         && (kind != "outlet" || (CanStartFerry && states?.Current("seep") != "high"))
-                        && (hop.GetInt("blocked", 0) & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
+                        && (hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0) & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
                     () => SwitchRegion(kind, to, at));
                 if (kind == "lift")
                 {

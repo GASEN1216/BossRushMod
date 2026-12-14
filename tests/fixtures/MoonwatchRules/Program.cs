@@ -47,9 +47,12 @@ internal static class Program
         var table = Parse("{'groups':[" + string.Join(",", groups) + "],'movers':[]}");
         const string a = "[{'graph':'main','x':1,'z':2}]";
         const string b = "[{'graph':'tunnel','x':3,'z':1}]";
-        string text = "{'conditionSets':[[],[{'armory':['open']}],[{'flood':['base']}]," +
-            "[{'flood':['base'],'drift':['clear']}],[{'armory':['open']},{'drift':['clear']}]," +
-            "[{'seep':['low'],'trolley':['down']}]],'groupTiles':{'armory':" + a
+        string text = "{'conditionSets':[[[]],[[{'group':'armory','states':['open']}]]," +
+            "[[{'group':'flood','states':['base']}]]," +
+            "[[{'group':'flood','states':['base']},{'group':'drift','states':['clear']}]]," +
+            "[[{'group':'armory','states':['open']}],[{'group':'drift','states':['clear']}]]," +
+            "[[{'group':'seep','states':['low']},{'group':'trolley','states':['down']}]]]," +
+            "'groupTiles':{'armory':" + a
             + ",'flood':" + a + ",'drift':" + a + ",'seep':" + b + ",'trolley':" + b + "}}";
         var nav = LoadNavigation(table, text);
         for (int n = 0; n < 32; n++)
@@ -72,7 +75,8 @@ internal static class Program
         Check(!nav.Open[1] && nav.Open[2] && nav.Open[5], "restore while locked");
         foreach (string bad in new[] { text.Replace("'armory':" + a, "'armory':[]"),
             text.Replace("'drift':" + a, "'drift':" + b), text.Replace("'low'", "'bogus'"),
-            text.Replace("'open'", "'closed','closed'"), text.Replace("'trolley'", "'cart'") })
+            text.Replace("'open'", "'closed','closed'"), text.Replace("'trolley'", "'cart'"),
+            text.Replace("[[[]]", "[[]"), text.Replace("'group':'trolley'", "'group':'seep'") })
         {
             try { LoadNavigation(table, bad); }
             catch (FormatException) { continue; }
@@ -135,6 +139,29 @@ internal static class Program
                 var group = data.Groups[id];
                 Check(group.Baseline.Id == "up" && group.Find("down_a").ChangedCells > 0 &&
                     group.Find("down_b").ChangedCells > 0 && data.Movers[id].GetArray("poses").Count==3, id);
+            }
+            string truth = Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_CONDITIONS");
+            if (!string.IsNullOrEmpty(truth))
+            {
+                var source = BossRushJsonParser.ParseOrNull(System.IO.File.ReadAllText(truth));
+                var actual = new MoonwatchConditions(data, source);
+                // 夹具每个条件放入一个独立块，真实分块由游戏内另验。
+                for (int i=0;i<actual.Open.Length;i++) actual.Attach("main/" + i + "/0", i);
+                actual.Verify();
+                int n = 0;
+                foreach (var sample in source.GetArray("cases"))
+                {
+                    foreach (var entry in sample.GetObject("selection").Properties)
+                        actual.Select(entry.Name, entry.Value.AsString(""));
+                    actual.Evaluate();
+                    var expected = sample.GetArray("open");
+                    Check(expected.Count == actual.Open.Length, "condition size");
+                    for (int i=0;i<actual.Open.Length;i++)
+                        Check(expected[i].Kind == BossRushJsonKind.Bool && expected[i].BoolValue == actual.Open[i], "condition " + n + "/" + i);
+                    n++;
+                }
+                Check(n >= 366, "all combinations");
+                Console.WriteLine("navigation truth " + n + " x " + actual.Open.Length);
             }
             Check(data.Groups["salvage"].Find("landed") != null && data.Groups["seep"].Find("high") != null,
                 "flood and salvage");

@@ -59,7 +59,8 @@ namespace BossRush
                 referenced.Add(pair.Key, new HashSet<string>());
             }
             var rows = nav.GetArray("conditionSets");
-            if (rows == null || rows.Count == 0 || rows[0].Items == null || rows[0].Items.Count != 0)
+            if (rows == null || rows.Count == 0 || rows[0].Items == null || rows[0].Items.Count != 1 ||
+                rows[0].Items[0].Items == null || rows[0].Items[0].Items.Count != 0)
                 throw new FormatException("缺少恒真条件");
             sets.Add(new Condition());
             for (int i = 1; i < rows.Count; i++)
@@ -69,20 +70,22 @@ namespace BossRush
                 if (alternatives == null || alternatives.Count == 0) throw new FormatException("空条件 " + i);
                 foreach (var branch in alternatives)
                 {
-                    if (branch.Properties == null || branch.Properties.Count == 0) throw new FormatException("空分支 " + i);
+                    if (branch.Items == null || branch.Items.Count == 0) throw new FormatException("空分支 " + i);
                     var conjunction = new List<Term>();
-                    foreach (var field in branch.Properties)
+                    foreach (var field in branch.Items)
                     {
+                        string key = field.GetString("group", "");
+                        var allowed = field.GetArray("states");
                         MoonwatchStateTable.Group group;
-                        if (!table.Groups.TryGetValue(field.Name, out group) || field.Value.Items == null || field.Value.Items.Count == 0)
-                            throw new FormatException("条件引用错误 " + field.Name);
-                        var term = new Term { Group = field.Name };
-                        c.Groups.Add(field.Name);
-                        foreach (var value in field.Value.Items)
+                        if (!table.Groups.TryGetValue(key, out group) || allowed.Count == 0 || conjunction.Exists(t => t.Group == key))
+                            throw new FormatException("条件引用错误 " + key);
+                        var term = new Term { Group = key };
+                        c.Groups.Add(key);
+                        foreach (var value in allowed)
                         {
                             string id = value.AsString("");
                             if (!group.Choices.Exists(choice => choice.Id == id) || !term.States.Add(id))
-                                throw new FormatException("条件状态错误 " + field.Name + "/" + id);
+                                throw new FormatException("条件状态错误 " + key + "/" + id);
                         }
                         conjunction.Add(term);
                     }
