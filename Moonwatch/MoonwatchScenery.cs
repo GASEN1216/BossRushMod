@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using Duckov.Weathers;
 
 namespace BossRush
 {
@@ -118,26 +119,57 @@ namespace BossRush
                 damageValue = health.MaxHealth * fraction, ignoreArmor = true, ignoreDifficulty = true, damagePoint = at });
         }
 
+        private readonly List<CharacterMainControl> weatherTargets = new List<CharacterMainControl>();
+
+        private void TickWaterContact()
+        {
+            var gear = MoonwatchRuntimeModule.Gear;
+            if (gear == null || riding) return;
+            var at = player.transform.position;
+            string seep = region == "tunnel" ? states?.Current("seep") : null;
+            bool rising = FloodPhase == "peak" || seep == "high";
+            var weather = WeatherManager.GetWeather();
+            bool rain = region == "main" && (weather == Weather.Rainy ||
+                weather == Weather.Stormy_I || weather == Weather.Stormy_II);
+            if (!rising && !rain && seep != "wet") return;
+            // 百兽志清点也包含非岗哨敌人。露天只按附近战斗范围查，洪峰另查远处仍在活动的岗哨。
+            gear.Nearby(at, 45, weatherTargets);
+            weatherTargets.Add(player);
+            foreach (var who in weatherTargets)
+            {
+                Vector3 pos = who.transform.position;
+                bool surge = rising && navigation.InSurge(region, pos);
+                if (surge || (rain && !world.Sheltered(pos)) || MoonwatchFieldRules.Wade(seep, pos.y))
+                    gear.Soak(who);
+                if (!surge) continue;
+                bool mine = who == player;
+                float damage = region == "tunnel" ? .08f : mine ? .2f : .25f;
+                Impact(who.Health, mine && gear.Buoyant ? damage * .5f : damage, pos);
+                if (!mine || region != "main") continue;
+                Vector3 down = at + Vector3.back * .6f;
+                float floor;
+                if (world.TryGroundAt(down, out floor) && Mathf.Abs(floor-at.y) < .35f &&
+                    !Physics.Linecast(at + Vector3.up * .5f, down + Vector3.up * .5f, 1 << MoonwatchWorld.WallLayer))
+                    player.SetPosition(new Vector3(down.x, floor + .05f, down.z));
+            }
+            if (rising)
+                foreach (var p in posts)
+                {
+                    if (!p.Alive || p.Sleeping || weatherTargets.Contains(p.Actor)) continue;
+                    if (!navigation.InSurge(p.Region, p.Actor.transform.position)) continue;
+                    gear.Soak(p.Actor);
+                    Impact(p.Actor.Health, p.Region == "tunnel" ? .08f : .25f, p.Actor.transform.position);
+                }
+            weatherTargets.Clear();
+        }
+
         private void TickScenery(float dt)
         {
             if (dt <= 0) return;
-            if (FloodPhase == "peak" && (waterPeriod -= dt) <= 0)
+            if ((waterPeriod -= dt) <= 0)
             {
                 waterPeriod = 1;
-                var at = player.transform.position;
-                if (!riding && navigation.InSurge(region, at))
-                {
-                    float damage = region == "tunnel" ? .08f : .2f;
-                    Impact(playerHealth, MoonwatchRuntimeModule.Gear?.Buoyant == true ? damage * .5f : damage, at);
-                    Vector3 down = at + Vector3.back * .6f;
-                    float floor;
-                    if (region == "main" && world.TryGroundAt(down, out floor) && Mathf.Abs(floor-at.y) < .35f &&
-                        !Physics.Linecast(at + Vector3.up * .5f, down + Vector3.up * .5f, 1 << MoonwatchWorld.WallLayer))
-                        player.SetPosition(new Vector3(down.x, floor + .05f, down.z));
-                }
-                foreach (var p in posts)
-                    if (p.Alive && !p.Sleeping && navigation.InSurge(p.Region, p.Actor.transform.position))
-                        Impact(p.Actor.Health, p.Region == "tunnel" ? .08f : .25f, p.Actor.transform.position);
+                TickWaterContact();
             }
             if (states == null) return;
             if (pendingFalls.Count != 0)

@@ -384,6 +384,7 @@ echo(Moonwatch\MoonwatchMuseum.cs
 echo(Moonwatch\MoonwatchChiefs.cs
 echo(Moonwatch\MoonwatchDrillJudges.cs
 echo(Moonwatch\MoonwatchHonors.cs
+echo(Moonwatch\MoonwatchAbilities.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs

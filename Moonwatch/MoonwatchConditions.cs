@@ -17,14 +17,14 @@ namespace BossRush
         {
             internal readonly List<List<Term>> Any = new List<List<Term>>();
             internal readonly HashSet<string> Groups = new HashSet<string>(StringComparer.Ordinal);
-            internal bool Matches(Dictionary<string, string> current, string flood)
+            internal bool Matches(Dictionary<string, string> current, string group = null, string value = null)
             {
                 foreach (var branch in Any)
                 {
                     bool pass = true;
                     foreach (var t in branch)
                     {
-                        string state = flood != null && t.Group == "flood" ? flood : current[t.Group];
+                        string state = t.Group == group ? value : current[t.Group];
                         if (t.States.Contains(state)) continue;
                         pass = false;
                         break;
@@ -134,8 +134,12 @@ namespace BossRush
             for (int i = 1; i < sets.Count; i++)
             {
                 var c = sets[i];
-                Open[i] = c.Matches(selected, null);
-                Flooded[i] = c.Groups.Contains("flood") && c.Matches(selected, "base") && !c.Matches(selected, "peak");
+                Open[i] = c.Matches(selected);
+                // 主图看洪峰，洞内看渗水。只替换水位，保留同一块上台车及漂浮物的实际取值。
+                Flooded[i] = (c.Groups.Contains("flood") && c.Matches(selected, "flood", "base") &&
+                    !c.Matches(selected, "flood", "peak")) ||
+                    (c.Groups.Contains("seep") && c.Matches(selected, "seep", "dry") &&
+                    !c.Matches(selected, "seep", "high"));
             }
         }
     }

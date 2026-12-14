@@ -13,6 +13,16 @@ namespace BossRush
         private RaidIndoorRoofs roofs;
         private readonly RaidOfficialIndoorLighting indoor = new RaidOfficialIndoorLighting("[Moonwatch]", "MoonwatchRoom");
         private string room;
+        private readonly List<Bounds> rooms = new List<Bounds>();
+
+        // AI 查自己的脚下，不能挪动主角的室内淡出状态。
+        internal bool Sheltered(Vector3 feet)
+        {
+            foreach (var box in rooms)
+                if (box.Contains(feet)) return true;
+            return false;
+        }
+
         internal bool Inside { get { return room != null; } }
 
         internal static int WallLayer { get { return Single(GameplayDataSettings.Layers.wallLayerMask.value); } }
@@ -98,6 +108,9 @@ namespace BossRush
             sw.Stop();
             Debug.Log("[Moonwatch] HALF_COVER spawn count=" + registered + " ms=" + sw.Elapsed.TotalMilliseconds);
             roofs = new RaidIndoorRoofs(Root, false);
+            foreach (var group in Root.scene.GetRootGameObjects())
+                if (group.name == "MoonwatchIndoorRooms")
+                    foreach (var box in group.GetComponentsInChildren<BoxCollider>()) rooms.Add(box.bounds);
             indoor.Prepare();
             indoor.Bind(Root);
         }

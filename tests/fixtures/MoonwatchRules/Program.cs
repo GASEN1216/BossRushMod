@@ -38,7 +38,7 @@ internal static class Program
     private static void NavigationCases()
     {
         string[] names = { "armory", "flood", "drift", "seep", "trolley" };
-        string[] lo = { "closed", "base", "clear", "low", "up" };
+        string[] lo = { "closed", "base", "clear", "dry", "up" };
         string[] hi = { "open", "peak", "stranded", "high", "down" };
         var groups = new List<string>();
         for (int i = 0; i < names.Length; i++)
@@ -51,7 +51,7 @@ internal static class Program
             "[[{'group':'flood','states':['base']}]]," +
             "[[{'group':'flood','states':['base']},{'group':'drift','states':['clear']}]]," +
             "[[{'group':'armory','states':['open']}],[{'group':'drift','states':['clear']}]]," +
-            "[[{'group':'seep','states':['low']},{'group':'trolley','states':['down']}]]]," +
+            "[[{'group':'seep','states':['dry']},{'group':'trolley','states':['down']}]]]," +
             "'groupTiles':{'armory':" + a
             + ",'flood':" + a + ",'drift':" + a + ",'seep':" + b + ",'trolley':" + b + "}}";
         var nav = LoadNavigation(table, text);
@@ -66,15 +66,16 @@ internal static class Program
             Check(nav.Open[0] && nav.Open[1] == ((n & 1) != 0) && nav.Open[2] == ((n & 2) == 0), "independent gate and flood");
             Check(nav.Open[3] == ((n & 6) == 0) && nav.Open[4] == ((n & 5) != 4), "AND/OR, shared main tile");
             Check(nav.Open[5] == ((n & 24) == 16), "seep and trolley");
+            Check(nav.Flooded[5] == ((n & 16) != 0), "seep hazard follows trolley independently of current level");
             Check(nav.Flooded[2] && nav.Flooded[3] == ((n & 4) == 0) && !nav.Flooded[1], "flood hazard surface");
         }
         nav.Select("flood", "base");
         nav.Select("armory", "closed");
-        nav.Select("seep", "low");
+        nav.Select("seep", "dry");
         nav.Evaluate();
         Check(!nav.Open[1] && nav.Open[2] && nav.Open[5], "restore while locked");
         foreach (string bad in new[] { text.Replace("'armory':" + a, "'armory':[]"),
-            text.Replace("'drift':" + a, "'drift':" + b), text.Replace("'low'", "'bogus'"),
+            text.Replace("'drift':" + a, "'drift':" + b), text.Replace("'dry'", "'bogus'"),
             text.Replace("'open'", "'closed','closed'"), text.Replace("'trolley'", "'cart'"),
             text.Replace("[[[]]", "[[]"), text.Replace("'group':'trolley'", "'group':'seep'") })
         {
@@ -120,6 +121,16 @@ internal static class Program
     {
         Check(MoonwatchFieldRules.UnderDome(360, 114) && !MoonwatchFieldRules.UnderDome(356, 87)
             && !MoonwatchFieldRules.UnderDome(360, 122.01f), "dome room");
+        Check(!MoonwatchFieldRules.Wade("dry", -8) && MoonwatchFieldRules.Wade("wet", -7.1f)
+            && !MoonwatchFieldRules.Wade("wet", -6.9f) && !MoonwatchFieldRules.Wade("high", -5)
+            && MoonwatchFieldRules.Wade("high", -5.5f), "seep levels and karst refuge");
+        var tank = new MoonwatchReservoir();
+        Check(tank.Stream(6,true) && tank.Remaining == 0 && !tank.Stream(.2f,true), "dry");
+        Check(!tank.Stream(3,false) && tank.Remaining == 0, "refill delay");
+        tank.Stream(1,false);
+        Check(tank.Remaining == 1, "refill");
+        tank.Stream(20,false);
+        Check(tank.Remaining == 6, "capacity");
         string drillMetrics, drillReason;
         Check(MoonwatchDrillJudges.Exits(10, 8, true, out drillMetrics, out drillReason), "exit rules");
         Check(!MoonwatchDrillJudges.Exits(9, 8, true, out drillMetrics, out drillReason), "missing exit");

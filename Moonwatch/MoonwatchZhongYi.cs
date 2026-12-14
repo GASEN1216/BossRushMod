@@ -21,6 +21,7 @@ namespace BossRush
         private static readonly Vector3 ActorOffset = new Vector3(0f, 1.5f, 0f);
         private int generation;
         private bool spawning;
+        private MoonwatchShow performance;
         private float retryAt;
         private CharacterMainControl owned;
         private GameObject ownedObject;
@@ -90,6 +91,8 @@ namespace BossRush
 
         private void ReleaseOwnedNpc()
         {
+            performance?.Dispose();
+            performance = null;
             GameObject npcObject = ownedObject;
             CharacterMainControl npc = owned;
             ownedObject = null;
@@ -187,6 +190,8 @@ namespace BossRush
                 else if (action == 2 || action == 3)
                 {
                     if (!request.IsCurrent || !Story.Reward(request.Player, action == 3)) return;
+                    if (performance == null) performance = new MoonwatchShow(owned.transform);
+                    performance.Act(owned, "npc_bell", action == 2 ? "hold_film" : "ring_bell");
                     var message = MoonwatchText.Pair(action == 2 ? "ZY-12" : "ZY-16");
                     var cn = message[0].Split('\n');
                     var en = message[1].Split('\n');

@@ -64,8 +64,12 @@ namespace BossRush
         internal void Ready()
         {
             var who = CharacterMainControl.Main;
-            if (who != main) Clear();
-            main = who;
+            if (who != main)
+            {
+                Clear();
+                main = who;
+                if (main) abilities.Listen(main);
+            }
             Refresh();
         }
 
@@ -159,14 +163,18 @@ namespace BossRush
             return main ? Math.Min(5, Nearby(main.transform.position, 25, null)) : 0;
         }
 
+        private readonly MoonwatchAbilities abilities = new MoonwatchAbilities();
+        internal void Soak(CharacterMainControl who) { abilities.Soak(who); }
+
         internal readonly MoonwatchTools Tools = new MoonwatchTools();
 
         internal void Tick()
         {
-            if (!bell && !goggles && !Tools.Busy) return;
+            if (!bell && !goggles && !Tools.Busy && !abilities.Active) return;
             if (!main || main != CharacterMainControl.Main || !main.Health || main.Health.IsDead) { Clear(); return; }
             if (Time.deltaTime <= 0) return;
             if (Tools.Busy) Tools.Tick(this);
+            if (abilities.Active) abilities.Tick(this);
             if (goggles && Time.time >= checkNight) Sight();
             if (!bell || !LevelManager.Instance || LevelManager.Instance.IsBaseLevel) return;
             if (Time.time >= checkBell)
@@ -186,6 +194,7 @@ namespace BossRush
 
         internal void Clear()
         {
+            abilities.Dispose();
             Tools.Clear();
             step.Remove();
             run.Remove();

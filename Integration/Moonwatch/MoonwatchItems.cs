@@ -197,6 +197,7 @@ namespace BossRush
         {
             switch (typeId)
             {
+                case BossRushItemIds.MoonwatchBreakerBlade: return 1074;
                 case BossRushItemIds.MoonwatchArrivalBell:
                 case BossRushItemIds.MoonwatchDutyArmband:
                 case BossRushItemIds.MoonwatchAshTreads: return 319;
@@ -210,6 +211,20 @@ namespace BossRush
         private static bool ConfigureGear(int typeId, Item item)
         {
             int source = Source(typeId);
+            if (source == 1074 || typeId == BossRushItemIds.MoonwatchPressureLance)
+            {
+                bool blade = source == 1074;
+                item.MaxDurability = 0;
+                EquipmentHelper.AddTagToItem(item, "Weapon");
+                EquipmentHelper.AddTagToItem(item, blade ? "MeleeWeapon" : "Gun");
+                if (blade && item.Stats != null)
+                {
+                    var stat = item.Stats.GetStat("Damage");
+                    if (stat != null) stat.BaseValue = 24;
+                }
+                EquipmentFactory.BindMoonwatchHand(item, blade);
+                return true;
+            }
             if (source == 0) return false;
             if (source == 319)
             {
@@ -276,8 +291,11 @@ namespace BossRush
             return RuntimeItemFallback.Ensure(typeId, def.LocKey, LogPrefix,
                 () => ItemAssetsCollection.GetPrefab(source), clone =>
                 {
-                    if (clone.Modifiers != null) clone.Modifiers.Clear();
-                    clone.Variables.Clear();
+                    if (source != 1074)
+                    {
+                        if (clone.Modifiers != null) clone.Modifiers.Clear();
+                        clone.Variables.Clear();
+                    }
                     CollectibleShowcaseModels.ClearInheritedGraphic(clone);
                     if (source == 33)
                     {

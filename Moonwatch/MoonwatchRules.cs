@@ -82,6 +82,25 @@ namespace BossRush
         }
     }
 
+    internal sealed class MoonwatchReservoir
+    {
+        internal float Remaining { get; private set; } = 6;
+        private float released;
+        internal bool Stream(float dt, bool held)
+        {
+            if (held)
+            {
+                released = 0;
+                if (Remaining <= 0) return false;
+                Remaining = Math.Max(0, Remaining - dt);
+                return true;
+            }
+            released += dt;
+            if (released > 3) Remaining = Math.Min(6, Remaining + Math.Min(dt, released - 3));
+            return false;
+        }
+    }
+
     internal static class MoonwatchFieldRules
     {
         internal static int Ordinary(int roll) { return roll < 58 ? 1 : roll < 87 ? 2 : 3; }
@@ -89,6 +108,11 @@ namespace BossRush
         internal static bool UnderDome(float x, float z)
         {
             return x >= 352 && x <= 368 && z >= 106 && z <= 122;
+        }
+        // 洞内局部高程。实包 tunnel 的原点仅平移 XZ。
+        internal static bool Wade(string level, float y)
+        {
+            return level == "high" ? y < -5.3f : level == "wet" && y < -7;
         }
         internal static bool Ash(float x, float z) { return x < -12 && x >= -245 && z > -38 && z <= 188; }
         internal static bool Crossed(float before, float now, float left, float right, float length)

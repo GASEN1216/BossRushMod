@@ -10,17 +10,31 @@ namespace BossRush
     internal sealed class MoonwatchShow : IDisposable
     {
         private readonly Transform root;
+        private Transform bursts;
         private readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         private readonly Dictionary<string, GameObject> loops = new Dictionary<string, GameObject>();
         private readonly Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>();
         private readonly HashSet<string> loaded = new HashSet<string>();
+        // 装备可跨图使用。地图、入口 NPC 和手持者各持一个租用，最后一个退出才卸载。
+        private static AssetBundle sharedFx, sharedAnimation;
+        private static int users;
+        private const string ParticleUnlit = "Universal Render Pipeline/Particles/Unlit";
+        private const string ParticleLit = "Universal Render Pipeline/Particles/Lit";
+        private readonly Shader particleUnlit, particleLit;
         private AssetBundle fx, animation;
+        private bool closed;
 
         internal MoonwatchShow(Transform world)
         {
             root = world;
-            fx = Load("moonwatch_fx");
-            animation = Load("moonwatch_anim");
+            // 先取游戏的 URP 变体，再读包。包里的同名着色器即使 isSupported 也可能在实机渲染成粉色。
+            particleUnlit = Shader.Find(ParticleUnlit);
+            particleLit = Shader.Find(ParticleLit);
+            users++;
+            if (!sharedFx) sharedFx = Load("moonwatch_fx");
+            if (!sharedAnimation) sharedAnimation = Load("moonwatch_anim");
+            fx = sharedFx;
+            animation = sharedAnimation;
         }
 
         private static AssetBundle Load(string name)
@@ -67,9 +81,31 @@ namespace BossRush
             if (!prefabs.TryGetValue(name, out original))
             {
                 original = fx.LoadAsset<GameObject>("assets/moonwatchfx/prefabs/fx_mw_" + name + ".prefab");
+                if (original)
+                    foreach (var renderer in original.GetComponentsInChildren<Renderer>(true))
+                        foreach (var material in renderer.sharedMaterials) BindParticleShader(material);
                 prefabs[name] = original;
             }
             return original;
+        }
+
+        private void BindParticleShader(Material material)
+        {
+            if (!material || !material.shader) return;
+            Shader shader;
+            switch (material.shader.name)
+            {
+                case ParticleUnlit: shader = particleUnlit; break;
+                case ParticleLit: shader = particleLit; break;
+                default: return;
+            }
+            if (!shader || !shader.isSupported || shader == material.shader) return;
+            // 只改本图 FX 包独有的材质。保留作者的混合方式、深度开关、粒子贴图和脚印绘制次序。
+            int queue = material.renderQueue;
+            var keywords = material.shaderKeywords;
+            material.shader = shader;
+            material.shaderKeywords = keywords;
+            material.renderQueue = queue;
         }
 
         private static bool Match(string group, int phase)
@@ -90,7 +126,13 @@ namespace BossRush
         {
             GameObject original = Source(name);
             if (!original || !root) return null;
-            var effect = Object.Instantiate(original, at, rotation, mount ? mount : root);
+            if (!mount)
+            {
+                // 出手地点在世界空间保持不动。离手时一起销毁，避免包已卸载却仍在渲染。
+                if (!bursts) bursts = new GameObject("MoonwatchBursts").transform;
+                mount = bursts;
+            }
+            var effect = Object.Instantiate(original, at, rotation, mount);
             bool any = phase == 0;
             foreach (Transform child in effect.transform)
             {
@@ -136,10 +178,18 @@ namespace BossRush
 
         public void Dispose()
         {
-            foreach (var go in loops.Values) if (go) Object.Destroy(go);
+            if (closed) return;
+            closed = true;
+            if (bursts) { bursts.gameObject.SetActive(false); Object.Destroy(bursts.gameObject); }
+            foreach (var go in loops.Values) if (go) { go.SetActive(false); Object.Destroy(go); }
             loops.Clear();
-            if (fx) fx.Unload(true);
-            if (animation) animation.Unload(true);
+            if (--users == 0)
+            {
+                if (sharedFx) sharedFx.Unload(true);
+                if (sharedAnimation) sharedAnimation.Unload(true);
+                sharedFx = sharedAnimation = null;
+            }
+            fx = animation = null;
             prefabs.Clear();
             clips.Clear();
             loaded.Clear();
