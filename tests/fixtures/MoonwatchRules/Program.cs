@@ -117,8 +117,102 @@ internal static class Program
         }
     }
 
+    private static void CheckConditions(MoonwatchStateTable data, string truth, int minimum)
+    {
+        if (!string.IsNullOrEmpty(truth))
+        {
+            var source = BossRushJsonParser.ParseOrNull(System.IO.File.ReadAllText(truth));
+            var actual = new MoonwatchConditions(data, source);
+            // 夹具每个条件放入一个独立块，真实分块由游戏内另验。
+            for (int i=0;i<actual.Open.Length;i++) actual.Attach("main/" + i + "/0", i);
+            actual.Verify();
+            int n = 0;
+            foreach (var sample in source.GetArray("cases"))
+            {
+                foreach (var entry in sample.GetObject("selection").Properties)
+                    actual.Select(entry.Name, entry.Value.AsString(""));
+                actual.Evaluate();
+                var expected = sample.GetArray("open");
+                Check(expected.Count == actual.Open.Length, "condition size");
+                for (int i=0;i<actual.Open.Length;i++)
+                    Check(expected[i].Kind == BossRushJsonKind.Bool && expected[i].BoolValue == actual.Open[i], "condition " + n + "/" + i);
+                n++;
+            }
+            Check(n >= minimum, "all combinations");
+            Console.WriteLine("navigation truth " + n + " x " + actual.Open.Length);
+        }
+    }
+
+    // 白模只读输入，验数据和生产解析的约定。运行时仍必须核对独立审过的 Unity 引用摘要。
+    private static void CheckNextExport(string directory)
+    {
+        if (String.IsNullOrEmpty(directory)) return;
+        Func<string, BossRushJsonValue> read = name => BossRushJsonParser.ParseOrNull(
+            System.IO.File.ReadAllText(System.IO.Path.Combine(directory, name + ".json")));
+        var data = new MoonwatchStateTable(read("states"));
+        Check(data.Groups.Count == 67 && data.Movers.Count == 73 && data.MotionOrder.Count == 73
+            && data.Groups.Values.Sum(g => g.Choices.Count) == 162, "v0.5.1 state catalogue");
+        var steps = new[] { 464, 393, 414 };
+        for (int i = 1; i <= steps.Length; i++)
+        {
+            var quarry = data.Groups["outer.quarry_" + i];
+            Check(quarry.Baseline.Id == "clear" && quarry.Find("collapsed").ChangedCells == steps[i - 1], "quarry " + i);
+        }
+        var log = data.Groups["outer.log_01"];
+        var tea = data.Groups["outer.teahouse"];
+        Check(log.Baseline.Id == "whole" && log.Find("cut").ChangedCells == 75, "timber");
+        Check(tea.Baseline.Id == "open" && tea.Find("shut").ChangedCells == 152, "tea");
+        for (int i = 1; i <= 22; i++)
+        {
+            var board = data.Movers["teahouse_board_" + i.ToString("00")];
+            var poses = board.GetArray("poses");
+            Check(board.GetString("group", "") == tea.Id && poses.Count == 2 &&
+                poses[0].GetString("id", "") == "open" && poses[1].GetString("id", "") == "shut" &&
+                poses[0].GetArray("scale")[1].AsFloat(0) == .045f, "board " + i);
+        }
+        var mechanisms = read("mechanisms");
+        var lamps = mechanisms.GetArray("searchlights");
+        Check(lamps.Count == 3, "three lights");
+        foreach (var suffix in new[] { "west", "east", "roof" })
+        {
+            string id = "searchlight_" + suffix;
+            var light = lamps.Single(row => row.GetString("id", "") == id);
+            var poses = data.Movers[id].GetArray("poses");
+            double angle = (light.GetFloat("end", 0) - light.GetFloat("start", 0)) * Math.PI / 180;
+            Check(poses.Count == 2 && poses[0].GetString("id", "") == "rest" &&
+                poses[1].GetString("id", "") == "turn" && light.GetFloat("periodSeconds", 0) == 10 &&
+                light.GetFloat("spotDiameter", 0) == 5 && light.GetFloat("range", 0) > 0 &&
+                Math.Abs(poses[1].GetArray("rotation")[1].AsFloat(0) - angle) < .00001, id);
+        }
+        var hops = mechanisms.GetArray("hops");
+        Action<string, string, int> checkHop = (from, to, cell) =>
+        {
+            var hop = hops.Single(h => h.GetString("from", "") == from && h.GetString("to", "") == to);
+            Check(hop.GetInt("landingCell", -1) == cell && hop.GetFloat("seconds", -1) == (from == "air_raid" ? 0 : 2),
+                from + " > " + to);
+        };
+        checkHop("main", "dome_ring", 13888);
+        checkHop("dome_ring", "main", 6082112);
+        checkHop("main", "truck_roof", 2206);
+        checkHop("truck_roof", "main", 5389210);
+        checkHop("air_raid", "main", 2296630);
+        var mask = System.IO.File.ReadAllBytes(System.IO.Path.Combine(directory, "grid_print.u8"));
+        Check(MoonwatchFieldRules.ValidPrint(mask), "print format");
+        int marks = 0;
+        for (int i = 0; i < mask.Length; ++i)
+        {
+            bool ink = MoonwatchFieldRules.LeavesPrint(mask, -248 + (i % 2880 + .5f) / 4, -410 + (i / 2880 + .5f) / 4);
+            Check(ink == (mask[i] == 1), "print cell center");
+            if (ink) ++marks;
+        }
+        Check(marks == 326476, "print total");
+        CheckConditions(data, Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_NEXT_CONDITIONS"), 378);
+        Console.WriteLine("v0.5.1 data PASS, print=" + marks);
+    }
+
     private static void Main(string[] args)
     {
+        CheckNextExport(Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_NEXT_EXPORT"));
         var footprint = new byte[2880*2400];
         footprint[0] = footprint[footprint.Length-1] = footprint[1576*2880+320] = 1;
         Check(MoonwatchFieldRules.ValidPrint(footprint) &&
@@ -236,29 +330,7 @@ internal static class Program
                 Check(group.Baseline.Id == "up" && group.Find("down_a").ChangedCells > 0 &&
                     group.Find("down_b").ChangedCells > 0 && data.Movers[id].GetArray("poses").Count==3, id);
             }
-            string truth = Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_CONDITIONS");
-            if (!string.IsNullOrEmpty(truth))
-            {
-                var source = BossRushJsonParser.ParseOrNull(System.IO.File.ReadAllText(truth));
-                var actual = new MoonwatchConditions(data, source);
-                // 夹具每个条件放入一个独立块，真实分块由游戏内另验。
-                for (int i=0;i<actual.Open.Length;i++) actual.Attach("main/" + i + "/0", i);
-                actual.Verify();
-                int n = 0;
-                foreach (var sample in source.GetArray("cases"))
-                {
-                    foreach (var entry in sample.GetObject("selection").Properties)
-                        actual.Select(entry.Name, entry.Value.AsString(""));
-                    actual.Evaluate();
-                    var expected = sample.GetArray("open");
-                    Check(expected.Count == actual.Open.Length, "condition size");
-                    for (int i=0;i<actual.Open.Length;i++)
-                        Check(expected[i].Kind == BossRushJsonKind.Bool && expected[i].BoolValue == actual.Open[i], "condition " + n + "/" + i);
-                    n++;
-                }
-                Check(n >= 366, "all combinations");
-                Console.WriteLine("navigation truth " + n + " x " + actual.Open.Length);
-            }
+            CheckConditions(data, Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_CONDITIONS"), 366);
             Check(data.Groups["salvage"].Find("landed") != null && data.Groups["seep"].Find("high") != null,
                 "flood and salvage");
         }

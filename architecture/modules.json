@@ -746,6 +746,7 @@
       "tests": [
         "tests/BestiaryModMapGuard.py",
         "tests/fixtures/FieldAdventureGate",
+        "tests/MoonwatchRaidGuard.py",
         "tests/fixtures/MoonwatchRules"
       ],
       "docs": [
