@@ -29,7 +29,12 @@ namespace UnityEngine
     public class GameObject : Object { public readonly List<Object> Children = new List<Object>(); }
     static class Debug { public static void LogWarning(string value) { } public static void Log(string value) { } }
     static class Time { public static int frameCount; public static float unscaledTime; }
-    static class Random { public static float value = 0; public static int Range(int min, int max) { return min; } }
+    static class Random
+    {
+        public static float value = 0;
+        public static int Offset;
+        public static int Range(int min, int max) { return Math.Min(min + Offset, max - 1); }
+    }
     static class Mathf { public static int Min(int a, int b) { return Math.Min(a, b); } public static float Clamp01(float v) { return Math.Max(0, Math.Min(1, v)); } }
     static class JsonUtility
     {
@@ -416,6 +421,8 @@ namespace BossRush
     static class PetNestLocalization { public static string DescribeFailure(string reason) { return reason; } }
     // 2026-09-20：席位变化的表现层同步入口。本夹具只验数据事务，
     // 生成 / 回收随从是 Unity 侧行为，这里用记次数的替身，保证生产方法体原样可编译可执行。
+    internal static class MoonwatchRaidScene { internal static bool Enabled; }
+
     internal static class PetNestBaseIdleSpawner
     {
         internal static int DeployNotifications;

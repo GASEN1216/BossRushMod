@@ -46,3 +46,5 @@ python tools/run_runtime_regressions.py --filter PermanentDuckNpc
 商店断言验证生产解析与配置，不模拟官方 `StockShopView`、扣款或实机交互可见性；这些仍需游戏内验证。
 
 合并回归覆盖浮舟的点名册（500106）与甩锅许可证（500109，两件均为好感 3 级）及钟守的节拍器（500107、好感 5 级）共存，校验独立 TypeID、库存隔离、解锁提示和即时中英切换；贝壳结算仍由 ReloadMetronome 夹具覆盖。
+
+闸伯用实际蓝图和 GetShopItems 核对基础库存、正式版隐藏、第三单前后和副本隔离。构建状态、任务完成号及蓝图 ID 常量用替身。未加载场景或实际付款。

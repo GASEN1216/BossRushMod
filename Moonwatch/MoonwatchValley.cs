@@ -80,8 +80,7 @@ namespace BossRush
                 foreach (var p in posts)
                     if ((floor - p.Home).sqrMagnitude < 1.5f) { free = false; break; }
                 if (!free) continue;
-                posts.Add(new Post { Id = id, Field = group, Region = "main", Role = job, Home = floor });
-                BestiaryRuntimeModule.RegisterModGarrisonSlot(floor, -1);
+                RegisterPost(new Post { Id = id, Field = group, Region = "main", Role = job, Home = floor });
                 return;
             }
             ModBehaviour.DevLog("[Moonwatch] 岗位附近找不到空位 " + id);

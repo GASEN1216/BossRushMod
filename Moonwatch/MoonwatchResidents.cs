@@ -293,7 +293,7 @@ namespace BossRush
                 await DialogueManager.ShowDialogueSequenceBilingual(v.Actor, new[] { VillageLine(v.Number) },
                     "BossRush_" + v.Id + "_Chat", line.Token);
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) { return; }
             catch (Exception e) { Debug.LogWarning("[Moonwatch] " + v.Id + " " + e.Message); }
             finally
             {

@@ -59,6 +59,7 @@ def main():
         "Integration/DailyReport/DailyReportSaveCoordinator.cs",
         "Integration/BackMountain/RaidMealUsageBehavior.cs", "tests/fixtures/BackMountainUseFinishHostStubs.cs",
         "Integration/BackMountain/ShowcaseService.cs",
+        "Integration/Bestiary/BestiaryItemIds.cs",
         "Integration/BackMountain/ShowcaseDisplayJudges.cs",
         "Common/Lifecycle/BossRushSaveFileThrottle.cs",
         "Common/Infrastructure/BossRushMoneyTransfer.cs",

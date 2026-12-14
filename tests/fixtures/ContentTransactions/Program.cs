@@ -592,10 +592,35 @@ partial class Program
         Check(CampaignProgressService.TryDeliverGuide(id, 0) && EconomyManager.Adds == 0 && CampaignGuideTable.IsCompleted(id),
             "zero-cash guide completes without touching money");
     }
+    static void CheckMoonwatchExpeditions()
+    {
+        try
+        {
+            UnityEngine.Random.Offset = 3;
+            MoonwatchRaidScene.Enabled = false;
+            Check(PetNestExpeditionService.PickDestination(null) == PetNestTuning.DestinationFrozenWaste, "closed valley");
+            MoonwatchRaidScene.Enabled = true;
+            Check(PetNestExpeditionService.PickDestination(null) == PetNestTuning.DestinationMoonwatch, "open valley");
+            int[] expected = { BestiaryItemIds.Material(1, 0), BestiaryItemIds.Material(1, 1), BestiaryItemIds.Material(4, 0) };
+            for (int i = 0; i < expected.Length; ++i)
+            {
+                UnityEngine.Random.Offset = i;
+                Check(PetNestExpeditionService.PickTrinket(PetNestTuning.DestinationMoonwatch) == expected[i],
+                    "valley souvenir " + i);
+            }
+        }
+        finally
+        {
+            MoonwatchRaidScene.Enabled = false;
+            UnityEngine.Random.Offset = 0;
+        }
+    }
+
     static void Main(string[] args)
     {
         if (args.Length == 0) HomecomingStoreRecovery();
         if (RunCampaignDiskRegression(args)) return;
+        CheckMoonwatchExpeditions();
         BirthdayGrantTransactions();
         QuestDeliveryTransactions();
         BestiaryLedgerTransactions();

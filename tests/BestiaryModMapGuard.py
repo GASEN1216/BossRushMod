@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""百兽志接入三张 Mod 图（计划 6.7，2026-12-01 P7）的结构守卫。
+"""百兽志接入四张 Mod 图（计划 6.7，2026-12-01 P7）的结构守卫。
 
 原先挡着 Mod 图的三处都要改，而且只改成一条并列判据，不复制、不全局放宽：
 A. 出击判据共用一份门槛：FieldAdventureSupport.TryGetRaid 与 TryGetModRaid 都先过 PassesRaidGate；门槛里的语句
    （IsRaidMap、AfterInit、Mode G / H 进行中、入场流程挂起）全文件只出现一次——抄一份到 TryGetModRaid 就红。
-   ModRaidSceneIdOf 只认三张图身份类的 IsScene，返回它们的 SceneId 常量，不写任何场景名字面量。
+   ModRaidSceneIdOf 只认四张图身份类的 IsScene，返回它们的 SceneId 常量，不写任何场景名字面量。
 B. 选群系：百兽志只在 TryGetRaidNow 里调两条判据（先 Mod 图、再普通出击），TryOpenRaid 按身份的 sceneID 取群系，
    「官方图才接入」那句（!biome.Official 就 return null）整个 Bestiary/ 里不许再有。
 C. 数据表校验：BestiaryCatalog 不再拒收 Mod 图的环带规则；天空岛单列一条规则（HauntOnlyBiome 常量 + ValidateHaunts），
@@ -39,7 +39,7 @@ GATE_ONCE = ["!level.IsRaidMap", "!LevelManager.AfterInit", "ModBehaviour.IsMode
 
 # (文件, 方法签名, 方法里那一句) —— 登记的全部调用点。
 SLOT_SITES = [
-    ("Moonwatch/MoonwatchRoster.cs", "private void PrepareRoster()",
+    ("Moonwatch/MoonwatchRoster.cs", "private void RegisterPost(Post post)",
      "posts.Add(post); BestiaryRuntimeModule.RegisterModGarrisonSlot(post.Home, -1);"),
     ("Tidegate/TidegateEnemies.cs", "internal TidegateEnemies(",
      "foreach (Slot slot in slots) BestiaryRuntimeModule.RegisterModGarrisonSlot(slot.Origin, -1);"),
@@ -149,6 +149,22 @@ def main():
         body = compact(method_body(sources.get(rel, ""), signature))
         if statement not in body:
             errors.append("D %s 的 %s 里要报计划槽位：%s" % (rel, signature.rstrip("("), statement))
+    # 望月川固定岗、替班、中途增援和两个区的守备必须同处记账，行军队伍不计入。
+    moonwatch_posts = (
+        ("Roster", "PrepareRoster", ("RegisterPost(post);", "RegisterPost(standIn);")),
+        ("Marches", "BeginSiege", ("RegisterPost(unit);",)),
+        ("Street", "AddStreetPost",
+         ('RegisterPost(new Post { Id = name, Home = point, Surface = graph, Region = "main", Role = role });',)),
+        ("Valley", "AddWatch",
+         ('RegisterPost(new Post { Id = id, Field = group, Region = "main", Role = job, Home = floor });',)),
+    )
+    for part, method, args in moonwatch_posts:
+        rel = "Moonwatch/Moonwatch%s.cs" % part
+        src = read(rel)
+        body = compact(method_body(src, "private void %s(" % method))
+        count = len(args) + (1 if part == "Roster" else 0)  # 含声明
+        if src.count("RegisterPost(") != count or any(arg not in body for arg in args):
+            errors.append("D %s 的 %s 要逐个通过 RegisterPost 登记守备" % (rel, method))
     for rel, statement in CHARACTER_SITES:
         if statement not in compact(sources.get(rel, "")):
             errors.append("D %s 要在角色留下（retained = true）之后报角色：%s" % (rel, statement))

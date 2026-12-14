@@ -50,8 +50,7 @@ namespace BossRush
         {
             Vector3 point;
             if (!TryLanding(graph, ResolveFeet(graph, at), out point)) return;
-            posts.Add(new Post { Id = name, Home = point, Surface = graph, Region = "main", Role = role });
-            BestiaryRuntimeModule.RegisterModGarrisonSlot(point, -1);
+            RegisterPost(new Post { Id = name, Home = point, Surface = graph, Region = "main", Role = role });
         }
 
         private void StartStreet()
@@ -238,7 +237,7 @@ namespace BossRush
                     "BossRush_Moonwatch_Toll", line.Token);
                 agree = pick == 0 && failures == DialogueManager.SequenceFailureSerial && !line.IsCancellationRequested;
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) { agree = false; }
             catch (Exception e) { Debug.LogWarning("[Moonwatch] toll " + e.Message); }
             finally
             {

@@ -221,7 +221,7 @@ namespace BossRush
                         Story.ArrivalLine = 0;
                 }
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) { return; }
             catch (Exception e) { Debug.LogWarning(MoonwatchRaidScene.LogTag + " 钟姨对话失败：" + e.Message); }
             finally
             {

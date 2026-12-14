@@ -374,8 +374,7 @@ namespace BossRush
             {
                 var unit = new Post { Id = "relief_" + i, Region = "main", Role = Role.Trooper, Siege = true,
                     Home = truck + Vector3.right * (i - 1) + Vector3.forward * (i % 2) };
-                posts.Add(unit);
-                BestiaryRuntimeModule.RegisterModGarrisonSlot(unit.Home, -1);
+                RegisterPost(unit);
             }
         }
 

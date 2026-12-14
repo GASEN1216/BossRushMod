@@ -66,6 +66,13 @@ namespace BossRush
             BossRushItemIds.MoonwatchGuideBullhorn, BossRushItemIds.MoonwatchLunarGoggles
         };
 
+        // 守备槽与百兽志共用计划位置。行动队和过坝兽群不占守备槽。
+        private void RegisterPost(Post post)
+        {
+            posts.Add(post);
+            BestiaryRuntimeModule.RegisterModGarrisonSlot(post.Home, -1);
+        }
+
         private void PrepareRoster()
         {
             captainPresent = rng.Next(100) < 60;
@@ -90,8 +97,7 @@ namespace BossRush
                     if (mark.name == "field-100" || mark.name == "field-101" || mark.name == "field-102" || mark.name == "field-103")
                         post.Role = Role.Gang;
                     if (n == 49) captain = post;
-                    posts.Add(post);
-                    BestiaryRuntimeModule.RegisterModGarrisonSlot(post.Home, -1);
+                    RegisterPost(post);
                 }
             }
             if (!captainPresent)
@@ -101,8 +107,7 @@ namespace BossRush
                 {
                     var standIn = new Post { Id = "control_office", Role = Role.Trooper, Region = "main",
                         Home = desk.Home + Vector3.right * 2 };
-                    posts.Add(standIn);
-                    BestiaryRuntimeModule.RegisterModGarrisonSlot(standIn.Home, -1);
+                    RegisterPost(standIn);
                 }
             }
             PreparePosts();
