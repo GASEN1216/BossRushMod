@@ -40,6 +40,7 @@ namespace BossRush
         private readonly System.Collections.Generic.List<GameObject> points = new System.Collections.Generic.List<GameObject>();
         private string shownRegion;
         private Sprite floorPlan;
+        private bool borrowedPlan;
         private float nextCheck;
         private int revision = -1, signature = -1;
         private bool dirty = true;
@@ -134,6 +135,7 @@ namespace BossRush
             {
                 if (link.GetString("from","") != shownRegion) continue;
                 string dest = link.GetString("to","");
+                if (!MoonwatchRaidScene.OpenLayer(dest)) continue;
                 string id = link.GetString("sourceId","");
                 if (shownRegion == "G" && id == "lift") continue;
                 string label = id == "adit" ? L10n.T("导流洞支洞口（可进出）","Diversion Adit Portal (Entry / Exit)") :
@@ -170,8 +172,12 @@ namespace BossRush
         private void ReleasePlan()
         {
             if (!floorPlan) return;
-            UnityEngine.Object.Destroy(floorPlan.texture);
-            UnityEngine.Object.Destroy(floorPlan);
+            if (!borrowedPlan)
+            {
+                UnityEngine.Object.Destroy(floorPlan.texture);
+                UnityEngine.Object.Destroy(floorPlan);
+            }
+            borrowedPlan = false;
             floorPlan = null;
         }
 
@@ -180,29 +186,32 @@ namespace BossRush
             if (!settings || !root || !owner.IsReady) return;
             if (cameras.Count > 0 && Time.time >= cameraUntil) { cameras.Clear(); dirty = true; }
             bool unread = owner.Region == "air_raid" && !owner.HasTunnelChart;
-            bool moved = shownRegion != owner.Region;
+            string layer = owner.MapLayer;
+            bool moved = shownRegion != layer;
             if (!moved && nextCheck > Time.unscaledTime && nav.Revision == revision) return;
             nextCheck = Time.unscaledTime + .5f;
             if (MiniMapSettings.Instance != settings) InstanceSetter?.Invoke(null, new object[] { settings });
             if (moved || revision != nav.Revision)
             {
-                shownRegion = owner.Region;
+                shownRegion = layer;
                 revision = nav.Revision;
                 ReleasePlan();
                 Vector3 c = center;
                 float width = size;
-                if (!unread && shownRegion != "main") floorPlan = nav.FloorPlan(shownRegion, out c, out width);
+                if (!unread && shownRegion != "main") floorPlan = nav.FloorPlan(shownRegion, out c, out width, out borrowedPlan);
                 sheet.sprite = floorPlan ? floorPlan : original;
                 sheet.mapWorldCenter = settings.combinedCenter = c;
                 sheet.imageWorldSize = settings.combinedSize = width;
                 dirty = true;
             }
-            bool jammed = unread || shownRegion.StartsWith("obs",StringComparison.Ordinal) || shownRegion == "main" && InStation(feet);
+            bool jammed = unread || !nav.ShowsMap(shownRegion) || shownRegion == "main" && InStation(feet);
             int code = exits.OpenMask() | (owner.HasSiege ? 1 << 11 : 0) |
                 ((owner.FloodPhase == "peak" || owner.FloodPhase == "warning") ? 1 << 12 : 0);
             if (!dirty && language == LocalizationManager.CurrentLanguage && sheet.noSignal == jammed && signature == code) return;
             signature = code;
             sheet.noSignal = jammed;
+            // 站墙只隐去定位；人防未读图与无地图层则连底图一起隐藏。
+            sheet.hide = jammed && shownRegion != "main";
             language = LocalizationManager.CurrentLanguage;
             dirty = false;
             RebuildPoints();
@@ -333,6 +342,7 @@ namespace BossRush
                 sheet.sprite = original;
                 sheet.mapWorldCenter = settings.combinedCenter = center;
                 sheet.imageWorldSize = settings.combinedSize = size;
+                sheet.hide = false;
                 sheet.noSignal = false;
                 if (MiniMapSettings.Instance == settings && previous && previous != settings)
                     InstanceSetter?.Invoke(null, new object[] { previous });

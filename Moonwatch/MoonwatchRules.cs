@@ -104,6 +104,19 @@ namespace BossRush
     internal static class MoonwatchFieldRules
     {
         internal static int Ordinary(int roll) { return roll < 58 ? 1 : roll < 87 ? 2 : 3; }
+        internal static bool ValidPrint(byte[] grid)
+        {
+            if (grid == null || grid.Length != 2880 * 2400) return false;
+            for (int i = 0; i < grid.Length; ++i) if (grid[i] > 1) return false;
+            return true;
+        }
+
+        internal static bool LeavesPrint(byte[] grid, float x, float z)
+        {
+            if (!(x >= -248 && x < 472 && z >= -410 && z < 190)) return false;
+            return grid[(int)(((double)z + 410) * 4) * 2880 + (int)(((double)x + 248) * 4)] == 1;
+        }
+
         // v0.5 e_dome 的房间矩形。主控楼与站内院子不算圆顶下。
         internal static bool UnderDome(float x, float z)
         {

@@ -26,7 +26,10 @@ namespace BossRush
             moon = states.Mover("moon");
             if (Event == MoonwatchEvent.Moon)
             {
-                moonLight = moon.gameObject.AddComponent<Light>();
+                var glow = new GameObject("MoonwatchMoonlight").transform;
+                glow.SetParent(root.transform, false);
+                glow.position = moon.position;
+                moonLight = glow.gameObject.AddComponent<Light>();
                 moonLight.color = new Color(1, .92f, .7f);
                 moonLight.range = 13;
                 moonLight.intensity = 2;
@@ -62,6 +65,8 @@ namespace BossRush
                     "Something huge is roaring across the dam — let the dust settle before cutting."), false);
                 return;
             }
+            states.StartMotion("moon_drop", "moon");
+            if (moonLight) moonLight.transform.SetParent(moon, true);
             rolling = true;
             sounds.Play("moon_drop", moon);
             Noise(moon, 55);
@@ -77,7 +82,12 @@ namespace BossRush
             if (!rolling)
             {
                 if (moon && !MoonLanded && (moon.position - player.transform.position).sqrMagnitude < 6400)
+                {
+                    states.StartMotion("moon_drop", "moon");
                     SwayMoon("idle_sway", elapsed);
+                }
+                else if (moon && !MoonLanded && moon.gameObject.activeSelf)
+                    states.EndMotion("moon_drop", "moon");
                 return;
             }
             float before = rollingTime;

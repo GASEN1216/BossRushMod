@@ -16,6 +16,29 @@ namespace BossRush
         private int nextPole;
         private Volume darkRoom;
         private VolumeProfile nightProfile;
+        private string lightRegion;
+        private Camera roomCamera;
+        private Color savedBackdrop;
+        private CameraClearFlags savedClear;
+
+        private void SetUnderground(bool inside)
+        {
+            if (roomCamera && !inside)
+            {
+                roomCamera.clearFlags = savedClear;
+                roomCamera.backgroundColor = savedBackdrop;
+                roomCamera = null;
+            }
+            if (!inside || roomCamera || !GameCamera.Instance) return;
+            roomCamera = GameCamera.Instance.renderCamera;
+            if (!roomCamera) return;
+            savedBackdrop = roomCamera.backgroundColor;
+            savedClear = roomCamera.clearFlags;
+            roomCamera.backgroundColor = Color.black;
+            roomCamera.clearFlags = CameraClearFlags.SolidColor;
+        }
+        private float daylight = 1;
+        private readonly List<Light> hopperLamps = new List<Light>();
         internal bool HasTunnelChart { get; private set; }
 
         private void BindDistrict()
@@ -23,6 +46,21 @@ namespace BossRush
             mixing = states != null && states.HasMotion("mixer") && rng.Next(2) == 0;
             powerLine = root.transform.Find("Markers/PowerLine");
             if (states == null) return;
+            var hopper = root.transform.Find("Navigation/conveyor/Map/hopper");
+            if (hopper)
+                foreach (Transform point in hopper)
+                {
+                    Vector3 at = ResolveFeet("conveyor", point.localPosition + Vector3.right * 1450);
+                    var mount = new GameObject("MoonwatchHopperLight").transform;
+                    mount.SetParent(root.transform, false);
+                    mount.position = at + Vector3.up * 2.4f;
+                    var light = mount.gameObject.AddComponent<Light>();
+                    light.range = 6;
+                    light.intensity = 4;
+                    light.color = new Color(1, .76f, .42f);
+                    light.enabled = false;
+                    hopperLamps.Add(light);
+                }
             oldRadio = root.transform.Find("Markers/Interact/air_radio");
             if (oldRadio) MoonwatchDevices.Bind(oldRadio, 1,
                 () => L10n.T("播放防空演习录音", "Play the air raid drill"),
@@ -90,6 +128,16 @@ namespace BossRush
             bool observation = region.StartsWith("obs", System.StringComparison.Ordinal);
             bool outOfPower = elapsed < blackout && (museum || model);
             bool cinema = outside && at.x > 160 && at.x < 175 && at.z > 22 && at.z < 34 && world.Sheltered(at);
+            if (region != lightRegion)
+            {
+                lightRegion = region;
+                SetUnderground(!outside);
+                foreach (var lamp in hopperLamps) lamp.enabled = conveyor;
+                var marker = root.transform.Find("Navigation/" + region + "/Map");
+                var dim = marker ? marker.Find("dim") : null;
+                daylight = dim ? dim.localPosition.y : marker && (marker.Find("blackout") || marker.Find("hopper"))
+                    ? 0 : marker && marker.Find("dark") ? .12f : 1;
+            }
             SetDarkRoom(outOfPower || cinema || region == "air_raid" || region == "G" && tripped);
 
             Ambient("dam_hum_loop", outside && at.z >= 110 && at.z <= 200 && at.x >= -25 && at.x <= 250 || surface == "gallery");
@@ -146,10 +194,11 @@ namespace BossRush
         // 使用本场景私有的官方 LightControl，仅遮蔽日光和环境光，手电、应急灯仍独立照明。
         private void SetDarkRoom(bool dim)
         {
-            world.SetRoomBlackout(dim);
+            float weight = dim ? 1 : 1 - daylight;
+            world.SetRoomBlackout(weight > 0);
             if (!darkRoom)
             {
-                if (!dim) return;
+                if (weight <= 0) return;
                 var camera = GameCamera.Instance != null ? GameCamera.Instance.renderCamera : null;
                 if (!camera) return;
                 var data = camera.GetComponent<UniversalAdditionalCameraData>();
@@ -174,11 +223,12 @@ namespace BossRush
                 light.fowColor.Override(Color.black);
                 light.SodaLightTint.Override(Color.black);
             }
-            darkRoom.weight = dim ? 1 : 0;
+            darkRoom.weight = weight;
         }
 
         private void ClearDistrict()
         {
+            SetUnderground(false);
             background.Clear();
             world?.SetRoomBlackout(false);
             if (darkRoom)

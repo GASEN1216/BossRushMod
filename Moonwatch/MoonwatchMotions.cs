@@ -115,6 +115,7 @@ namespace BossRush
         private void StartShutter(int hall, bool up)
         {
             movingShutter = "shutter_" + hall;
+            states.StartMotion("outer.shutter", movingShutter);
             raising = up;
             shutterAge = 0;
         }
@@ -184,11 +185,18 @@ namespace BossRush
                 float t = Mathf.Clamp01(shutterAge / (raising ? 4 : 1));
                 float value = show.Travel("shutter", raising ? "raise" : "drop", "shutter_slat_01", t);
                 states.Move(movingShutter, raising ? value : 1 - value);
-                if (t >= 1) movingShutter = null;
+                if (t >= 1)
+                {
+                    string target = raising ? shutterBase : "drop" + shut;
+                    states.Switch("outer.shutter", target, FloodPhase == "peak", Wet, closedDoors);
+                    states.EndMotion("outer.shutter", movingShutter);
+                    movingShutter = null;
+                }
             }
             if (flipStart > 0 && elapsed >= flipStart)
             {
                 float t = (elapsed - flipStart) / .6f;
+                states.StartMotion("outer.table", "table");
                 if (t < 1) states.Move("table", show.Travel("tea_table", "flip", "table_flip", t));
                 else { flipStart = 0; TurnTable(); }
             }
@@ -201,14 +209,19 @@ namespace BossRush
                     : show.Travel("dome", "slit_open", "dome_slit_L", t);
                 states.Move("dome_slit", progress);
                 var slit = states.Mover("dome_slit");
-                slit.rotation = rotation * slit.rotation;
+                slit.SetPositionAndRotation(dome.position + rotation * (slit.position - dome.position),
+                    rotation * slit.rotation);
                 if (t >= 1) domeStart = -1;
             }
             if (splashTime >= 0)
             {
                 splashTime += dt;
                 SwayMoon("break_water", Mathf.Min(splashTime, 2.499f));
-                if (splashTime >= 2.5f) splashTime = -1;
+                if (splashTime >= 2.5f)
+                {
+                    states.EndMotion("moon_drop", "moon");
+                    splashTime = -1;
+                }
             }
             if (windingRack)
                 windingRack.localRotation = Quaternion.AngleAxis(360 * Reel("rolling_shelf", "crank", "shelf_crank", elapsed), Vector3.forward);

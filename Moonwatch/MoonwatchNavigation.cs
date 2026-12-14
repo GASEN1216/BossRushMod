@@ -11,6 +11,7 @@ namespace BossRush
     // 图的原点、块内毫米、条件和面序是同一份导出合同。不得扫描当前场景几何。
     internal sealed class MoonwatchNavigation : IDisposable
     {
+        internal const int StateTileCount = 688;
         private sealed class Tile
         {
             internal int X, Z;
@@ -41,14 +42,64 @@ namespace BossRush
             internal Vector3 Origin;
             internal int Size, Width, Height;
             internal RecastGraph Graph;
+            internal Sprite Map;
+            internal bool ShowMap = true;
+            internal int GridWidth, GridHeight;
+            internal float Pitch { get { return Size / 120000f; } }
+
+            // 5.2 的 landingCell 按原栅格行宽编号，最后一块的补齐区域不能参与解码。
+            internal void ReadGrid(PlayableDirector source)
+            {
+                switch (Id)
+                {
+                    case "main": GridWidth = 2880; GridHeight = 2400; break;
+                    case "gallery": GridWidth = 704; GridHeight = 112; break;
+                    case "upper": GridWidth = 1224; GridHeight = 352; break;
+                    case "roofs": GridWidth = 528; GridHeight = 992; break;
+                    case "canopy": GridWidth = 680; GridHeight = 456; break;
+                    case "dome_ring": GridWidth = GridHeight = 128; break;
+                    case "tower": GridWidth = 176; GridHeight = 64; break;
+                    case "tunnel": GridWidth = 1296; GridHeight = 768; break;
+                    case "G": GridWidth = 256; GridHeight = 304; break;
+                    case "T": GridWidth = 256; GridHeight = 304; break;
+                    case "D": GridWidth = 256; GridHeight = 304; break;
+                    case "air_raid": GridWidth = 720; GridHeight = 480; break;
+                    case "archive": GridWidth = 560; GridHeight = 400; break;
+                    case "observatory": GridWidth = 368; GridHeight = 288; break;
+                    case "obs2": GridWidth = 368; GridHeight = 288; break;
+                    case "obs3": GridWidth = 368; GridHeight = 288; break;
+                    case "obs4": GridWidth = 368; GridHeight = 288; break;
+                    case "conveyor": GridWidth = 800; GridHeight = 320; break;
+                    case "soundstage": GridWidth = 480; GridHeight = 320; break;
+                    default: throw new FormatException(Id);
+                }
+                if ((GridWidth + 119) / 120 != Width || (GridHeight + 119) / 120 != Height)
+                    throw new FormatException("图层尺寸 " + Id);
+                Transform mark = source.transform.Find(Id + "/Map");
+                if (!mark) return;
+                ShowMap = mark.gameObject.activeSelf;
+                bool found;
+                Map = source.GetReferenceValue(new PropertyName("map/" + Id), out found) as Sprite;
+                if (!found || !Map) throw new FormatException("map/" + Id);
+            }
             internal readonly List<Tile> Tiles = new List<Tile>();
         }
 
         private readonly List<Layer> layers = new List<Layer>();
         // 公开接入只放行设计复核过的整组引用，未知版本不能降级成旧禁行位。
+#if BOSSRUSH_DEV
         private const string ReviewedStates = "a1c9220f07568c848ba006d6e3aa5e11840ad7bdae19b59807b6c44783f22639";
+        // 阶段 5.2 的候选导出，只供隔离副本验证。
+        private static readonly string ReviewedMechanisms = "77d7f3e31aa7a33020bb2d19854ae9213cc4c24446c37d3e59f06a5cf88fcb4b";
+        private static readonly string ReviewedNavigation = "742ea4389fa477b2f158bfe55f4912d6287181b630c82527dfb79305d09b2fc4";
+#else
+        private static readonly string ReviewedStates = null;
         private static readonly string ReviewedMechanisms = null;
         private static readonly string ReviewedNavigation = null;
+#endif
+        // 5.3 会增加主图格灰面数据，未交付摘要前不得接受未知二进制表。
+        private static readonly string ReviewedPrint = null;
+        private byte[] print;
         private MoonwatchConditions conditions;
         private readonly Dictionary<string, Tile> byKey = new Dictionary<string, Tile>();
         internal int TileCount { get { return byKey.Count; } }
@@ -58,7 +109,7 @@ namespace BossRush
         internal BossRushJsonValue Mechanisms { get; private set; }
         internal List<BossRushJsonValue> Hops { get; private set; }
 
-        private static BossRushJsonValue Read(PlayableDirector source, string id, string sha)
+        private static byte[] ReadBytes(PlayableDirector source, string id, string sha)
         {
             bool ok;
             var asset = source.GetReferenceValue(new PropertyName(id), out ok) as TextAsset;
@@ -67,6 +118,12 @@ namespace BossRush
             using (var hash = SHA256.Create())
                 if (!String.Equals(BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", ""), sha, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("引用版本不符 " + id);
+            return bytes;
+        }
+
+        private static BossRushJsonValue Read(PlayableDirector source, string id, string sha)
+        {
+            var bytes = ReadBytes(source, id, sha);
             BossRushJsonValue root;
             string error;
             if (!BossRushJsonParser.TryParse(Encoding.UTF8.GetString(bytes), out root, out error))
@@ -82,6 +139,14 @@ namespace BossRush
             director.GetReferenceValue(new PropertyName("states"), out found);
             if (found)
             {
+                bool hasPrint;
+                director.GetReferenceValue(new PropertyName("print"), out hasPrint);
+                if (hasPrint != (ReviewedPrint != null)) throw new FormatException("灰面格版本不符");
+                if (hasPrint)
+                {
+                    print = ReadBytes(director, "print", ReviewedPrint);
+                    if (!MoonwatchFieldRules.ValidPrint(print)) throw new FormatException("灰面格无效");
+                }
                 States = new MoonwatchStateTable(Read(director, "states", ReviewedStates));
                 if (ReviewedMechanisms == null || ReviewedNavigation == null)
                     throw new InvalidOperationException("5.2 的机制与导航摘要尚未复核");
@@ -102,6 +167,7 @@ namespace BossRush
                     Width = dims[0].AsInt(0), Height = dims[1].AsInt(0),
                     Origin = new Vector3(origin[0].AsFloat(0), origin[1].AsFloat(0), origin[2].AsFloat(0))
                 };
+                if (found) layer.ReadGrid(director);
                 layers.Add(layer);
                 foreach (var tile in row.GetArray("tiles"))
                 {
@@ -119,6 +185,9 @@ namespace BossRush
             }
             else
             {
+                if (triangles != 258150 || blocks != StateTileCount || layers.Count != 18 || Hops.Count != 71)
+                    throw new InvalidOperationException("现场导航表不完整");
+                if (print != null && !layers.Exists(l => l.Id == "dome_ring")) throw new FormatException("dome_ring");
                 conditions.Verify();
                 var graphs = new HashSet<string>();
                 foreach (var l in layers)
@@ -200,13 +269,41 @@ namespace BossRush
             return id;
         }
 
+        internal bool LeavesPrint(Vector3 at)
+        {
+            return print == null ? MoonwatchFieldRules.Dusty(at.x, at.z) :
+                MoonwatchFieldRules.LeavesPrint(print, at.x, at.z);
+        }
+
+        internal Vector3 LandingCell(BossRushJsonValue hop)
+        {
+            var layer = layers.Find(l => l.Id == hop.GetString("dest", ""));
+            int cell = hop.GetInt("landingCell", -1);
+            if (layer == null || cell < 0 || cell >= layer.GridWidth * layer.GridHeight)
+                throw new FormatException("落脚格 " + hop.GetString("source", ""));
+            return layer.Origin + layer.Pitch * new Vector3(cell % layer.GridWidth + .5f, 0, cell / layer.GridWidth + .5f);
+        }
+
+        internal bool ShowsMap(string id)
+        {
+            var layer = layers.Find(l => l.Id == id);
+            return layer != null && layer.ShowMap;
+        }
+
         internal int Revision { get; private set; }
 
         // 副图只有一层的可走面进入 M 图。以半米为一像素，地面变更后整层再画一次。
-        internal Sprite FloorPlan(string graph, out Vector3 center, out float width)
+        internal Sprite FloorPlan(string graph, out Vector3 center, out float width, out bool borrowed)
         {
             var layer = layers.Find(l => l.Id == graph);
             if (layer == null) throw new InvalidOperationException(graph);
+            borrowed = layer.Map != null;
+            if (borrowed)
+            {
+                width = layer.Pitch * layer.GridWidth;
+                center = layer.Origin + new Vector3(width * .5f, 0, layer.Pitch * layer.GridHeight * .5f);
+                return layer.Map;
+            }
             float tileSize = layer.Size * .001f;
             width = layer.Width * tileSize;
             float height = layer.Height * tileSize;
@@ -374,6 +471,7 @@ namespace BossRush
             foreach (var l in layers)
                 if (l.Graph != null && owner != null && owner.data != null) owner.data.RemoveGraph(l.Graph);
             layers.Clear();
+            print = null;
             conditions = null;
             byKey.Clear();
             dirty.Clear();

@@ -16,6 +16,7 @@ namespace BossRush
         private float cableTime;
         private bool riding, returningTrolley;
         internal string Region { get { return region; } }
+        internal string MapLayer { get { return region == "main" && surface == "tower" ? "tower" : region; } }
 
         private bool TryLanding(string graph, Vector3 requested, out Vector3 position)
         {
@@ -121,6 +122,7 @@ namespace BossRush
         {
             switch (to)
             {
+                case "tower": return L10n.T("坝顶塔台", "Crest Tower");
                 case "air_raid": return L10n.T("人防地道", "Civil Defense Tunnel");
                 case "archive": return L10n.T("坝史馆地下库房", "Dam Museum Archives");
                 case "obs2": return L10n.T("宿舍与储藏室", "Dormitory and Storage");
@@ -146,8 +148,9 @@ namespace BossRush
                 if (!id.EndsWith("-a", StringComparison.Ordinal) && !id.EndsWith("-b", StringComparison.Ordinal)) continue;
                 string other = id.Substring(0, id.Length - 1) + (id.EndsWith("-a", StringComparison.Ordinal) ? "b" : "a");
                 var back = navigation.Hops.Find(h => h.GetString("source", "") == other);
-                if (back == null) throw new FormatException("缺少返回点 " + id);
+                if (back == null || hop.GetBool("oneWay", false)) throw new FormatException("缺少返回点 " + id);
                 string from = back.GetString("dest", ""), to = hop.GetString("dest", "");
+                if (states != null && from != hop.GetString("layer", "")) throw new FormatException("起点 " + id);
                 var destination = root.transform.Find("Markers/Interact/" + other);
                 if (!destination) throw new FormatException("缺少落点 " + other);
                 int blocked = hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0);
@@ -160,7 +163,8 @@ namespace BossRush
                     () =>
                     {
                         Vector3 landingPoint;
-                        if (!TryLanding(to, destination.position, out landingPoint)) return;
+                        var goal = states == null ? destination.position : ResolveFeet(to, navigation.LandingCell(hop));
+                        if (!TryLanding(to, goal, out landingPoint)) return;
                         player.SetPosition(landingPoint);
                         surface = to;
                         if (vault && !(wired && alarmCut)) Noise(destination, 25);
@@ -173,6 +177,7 @@ namespace BossRush
         {
             if (id.StartsWith("station-", StringComparison.Ordinal)) return L10n.T("翻过站墙矮段", "Vault the low wall");
             if (id.StartsWith("back_window", StringComparison.Ordinal)) return L10n.T("翻窗", "Climb through window");
+            if (to == "dome_ring") return L10n.T("圆顶检修梯", "Dome Maintenance Ladder");
             if (to == "gallery") return L10n.T("维修廊道", "Maintenance Gallery");
             if (from == "gallery") return L10n.T("离开维修廊道", "Leave Maintenance Gallery");
             return to == "main" ? L10n.T("下楼", "Go down") : L10n.T("上楼", "Go up");
@@ -196,9 +201,12 @@ namespace BossRush
                 string id = link.GetString("id", "");
                 string from = link.GetString("from", ""), to = link.GetString("to", "");
                 string kind = link.GetString("sourceId", "");
+                if (!MoonwatchRaidScene.OpenLayer(from) || !MoonwatchRaidScene.OpenLayer(to)) continue;
                 if (kind == "zipline") continue; // 单向滑行走 BindCable，不能再注册一条瞬移。
                 var hop = navigation.Hops.Find(h => h.GetString("source", "") == id && h.GetString("dest", "") == to);
-                if (hop == null) throw new InvalidOperationException("缺少层间导航 " + id);
+                if (hop == null || states != null && (hop.GetString("layer", "") != from ||
+                    hop.GetString("lockMode", "") == "insideOnly" && (from == "main" || !hop.GetBool("oneWay", false))))
+                    throw new InvalidOperationException("缺少层间导航 " + id);
                 var point = link.GetArray("land");
                 var at = new Vector3(point[0].AsFloat(0), 0, point[1].AsFloat(0));
                 // land 是区域内坐标，在这里换算一次，主图与斜坡按对应图找真实脚高。
@@ -216,11 +224,22 @@ namespace BossRush
                         at.y = height;
                         break;
                 }
-                if (to == "main" || to == "conveyor") at = ResolveFeet(to, at);
+                if (states != null)
+                {
+                    at = navigation.LandingCell(hop);
+                    // 5.2 的 pit1、cone1 仅导出 U1 的两个方向。检修支路和对应落脚格
+                    // 同步移到当趟机组；三组同栅距、沿北轴相隔 7 米。
+                    if (link.GetString("variant", "") == "U1" && (kind == "pit1" || kind == "cone1"))
+                    {
+                        Vector3 shift = Vector3.forward * (InspectionUnit == "U2" ? 7 : InspectionUnit == "U3" ? 14 : 0);
+                        root.transform.Find("Markers/Interact/" + id).position += shift;
+                        at += shift;
+                    }
+                }
                 float transferTime = link.GetFloat("transferSeconds", 2);
                 var device = MoonwatchDevices.Bind(root, "Interact/" + id, transferTime,
                     () => kind == "lift" && !Powered ? L10n.T("插上摇把，手摇升井", "Slot in crank and wind the lift") : LinkLabel(kind, to),
-                    () => IsReady && !riding && region == from && (kind != "lift" || CanLift)
+                    () => IsReady && !riding && !hoistBlock && region == from && surface == "main" && (kind != "lift" || CanLift)
                         && (kind != "outlet" || (CanStartFerry && states?.Current("seep") != "high"))
                         && (hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0) & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
                     () => SwitchRegion(kind, to, at));
@@ -294,29 +313,41 @@ namespace BossRush
 
         private void SwitchRegion(string kind, string to, Vector3 requested)
         {
-            Vector3 at;
-            if (!TryLanding(to, requested, out at))
-            {
-                Debug.LogWarning("[Moonwatch] 层间落点不可用 " + to + " " + requested);
-                return;
-            }
-            if (hoistBlock) return;
+            if (!MoonwatchRaidScene.OpenLayer(to) || hoistBlock || riding || !player.movementControl) return;
             string before = region;
+            string previousSurface = surface;
             Vector3 start = player.transform.position;
+            bool enabled = player.movementControl.enabled;
             try
             {
+                player.movementControl.enabled = false;
                 world.ShowRegion(to);
+                Vector3 at;
+                if (!TryLanding(to, ResolveFeet(to, requested), out at))
+                {
+                    world.ShowRegion(before);
+                    Debug.LogWarning("[Moonwatch] 层间落点不可用 " + to + " " + requested);
+                    return;
+                }
                 player.SetPosition(at);
                 region = to;
                 surface = "main";
+                map?.Tick(at);
                 if (kind == "lift") sounds.Play("lift_gate", player.transform);
                 if (kind == "outlet") journeyDuty |= 1 << 9;
             }
             catch
             {
                 world.ShowRegion(before);
+                region = before;
+                surface = previousSurface;
                 player.SetPosition(start);
+                map?.Tick(start);
                 throw;
+            }
+            finally
+            {
+                if (player && player.movementControl) player.movementControl.enabled = enabled;
             }
         }
     }

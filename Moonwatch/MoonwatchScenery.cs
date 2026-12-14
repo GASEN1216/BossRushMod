@@ -51,6 +51,10 @@ namespace BossRush
     {
         private readonly Dictionary<string, string> pendingFalls = new Dictionary<string, string>();
         private bool kiln;
+        private readonly Dictionary<string, float> falling = new Dictionary<string, float>();
+        private readonly List<string> flatStep = new List<string>();
+        private string rackFrom, rackTo;
+        private float rackSlide;
         private float crusherTime, noisePeriod, rackPeriod, waterPeriod;
 
         private void BindScenery()
@@ -82,7 +86,7 @@ namespace BossRush
                     control.SetParent(root.transform, false);
                     control.position = new Vector3(1240 + 23.75f + 9 * (i - 1), 0, 13);
                     var handle = MoonwatchDevices.Bind(control, 2, () => L10n.T("摇动密集架", "Turn the shelf crank"),
-                        () => IsReady && region == "archive" && states.Current("racks") != "aisle_" + aisle &&
+                        () => IsReady && region == "archive" && rackTo == null && states.Current("racks") != "aisle_" + aisle &&
                             !BetweenShelves(), () => TurnShelves(aisle));
                     handle.Operating = on =>
                     {
@@ -108,12 +112,12 @@ namespace BossRush
 
         private void TurnShelves(int aisle)
         {
-            if (BetweenShelves()) return;
+            if (rackTo != null || BetweenShelves()) return;
             sounds.Play("shelf_crank", states.Mover("rack_3"));
-            string target = "aisle_" + aisle;
-            states.Switch("racks", target, FloodPhase == "peak", Wet, closedDoors);
-            for (int i = 3; i <= 8; i++) states.Pose("rack_" + i, target);
-            Physics.SyncTransforms();
+            rackFrom = states.Current("racks");
+            rackTo = "aisle_" + aisle;
+            rackSlide = 0;
+            for (int i = 3; i <= 8; i++) states.StartMotion("racks", "rack_" + i);
             Noise(states.Mover("rack_3"), 20);
             rackPeriod = 15;
         }
@@ -180,17 +184,40 @@ namespace BossRush
             if (states == null) return;
             if (mixing && region == "main" && NearDistrict(player.transform.position, 35, 75, 60))
                 states.Move("mixer", Mathf.Repeat(elapsed / 5, 1));
+            // 命中回调只排队。离开摄影棚时仍要把在途的景片落到底。
             if (pendingFalls.Count != 0)
             {
-                // 官方伤害回调可能正在遍历命中数组，等到会话更新才换实体和导航。
-                foreach (var pair in pendingFalls)
+                flatStep.Clear();
+                flatStep.AddRange(pendingFalls.Keys);
+                foreach (var id in flatStep)
                 {
-                    states.Switch(pair.Key, pair.Value, FloodPhase == "peak", Wet, closedDoors);
-                    states.Pose(pair.Key, pair.Value);
-                    show?.Cue("flat_fall", 0, states.Mover(pair.Key).position);
-                    sounds.Play("flat_fall", states.Mover(pair.Key));
+                    float age;
+                    if (!falling.TryGetValue(id, out age))
+                    {
+                        states.StartMotion(id, id);
+                        show?.Cue("flat_fall", 0, states.Mover(id).position);
+                        sounds.Play("flat_fall", states.Mover(id));
+                    }
+                    float t = Mathf.Clamp01((age + dt) / .6f);
+                    states.Blend(id, "up", pendingFalls[id], t*t);
+                    if (t < 1) { falling[id] = age + dt; continue; }
+                    states.Switch(id, pendingFalls[id], FloodPhase == "peak", Wet, closedDoors);
+                    states.EndMotion(id, id);
+                    pendingFalls.Remove(id);
+                    falling.Remove(id);
                 }
-                pendingFalls.Clear();
+            }
+            if (rackTo != null && !BetweenShelves())
+            {
+                rackSlide = Mathf.Min(1, rackSlide + dt / 2);
+                for (int i = 3; i <= 8; i++)
+                    states.Blend("rack_" + i, rackFrom, rackTo, Mathf.SmoothStep(0, 1, rackSlide));
+                if (rackSlide >= 1)
+                {
+                    states.Switch("racks", rackTo, FloodPhase == "peak", Wet, closedDoors);
+                    for (int i = 3; i <= 8; i++) states.EndMotion("racks", "rack_" + i);
+                    rackTo = null;
+                }
             }
             if (region == "archive" && (rackPeriod -= dt) <= 0)
             {

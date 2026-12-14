@@ -59,7 +59,6 @@ namespace BossRush
         {
             if (shut != 0 || movingShutter != null || w == null) return;
             StartShutter(w.Hall, false);
-            states.Switch("outer.shutter", "drop" + w.Hall, FloodPhase == "peak", Wet, closedDoors);
             shut = w.Hall;
             reopen = elapsed + 30;
             sounds.Play("tripwire", w.From);
@@ -76,7 +75,6 @@ namespace BossRush
             if (shut > 0 && elapsed >= reopen)
             {
                 StartShutter(shut, true);
-                states.Switch("outer.shutter", shutterBase, FloodPhase == "peak", Wet, closedDoors);
                 sounds.Play("shutter_up", states.Mover("shutter_" + shut));
                 shut = 0;
             }

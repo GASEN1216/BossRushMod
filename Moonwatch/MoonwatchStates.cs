@@ -102,6 +102,38 @@ namespace BossRush
             active[next.GroupId] = next;
         }
 
+        // 有替身的物件在稳态只用作者的 States 子树。过渡中只移动 Movers 的形体。
+        // 月亮撞墙后 landed 还承担破墙、残骸，保持该支启用直到入水动画结束。
+        internal void StartMotion(string group, string id)
+        {
+            var item = movers[id].gameObject;
+            if (item.activeSelf) return;
+            nodes[active[group].Path].SetActive(false);
+            item.SetActive(true);
+        }
+
+        internal void EndMotion(string group, string id)
+        {
+            movers[id].gameObject.SetActive(false);
+            nodes[active[group].Path].SetActive(true);
+        }
+
+        internal void Blend(string id, string from, string to, float progress)
+        {
+            var poses = nav.States.Movers[id].GetArray("poses");
+            var a = poses.Find(p => p.GetString("id", "") == from);
+            var b = poses.Find(p => p.GetString("id", "") == to);
+            var position = Vector3.Lerp(Vector(a, "position"), Vector(b, "position"), progress);
+            var rotation = Rotation(Vector3.Lerp(Vector(a, "rotation"), Vector(b, "rotation"), progress));
+            movers[id].SetPositionAndRotation(position, rotation);
+            if (a.GetArray("scale").Count != 0 || b.GetArray("scale").Count != 0)
+            {
+                var start = a.GetArray("scale").Count == 3 ? Vector(a, "scale") : Vector3.one;
+                var end = b.GetArray("scale").Count == 3 ? Vector(b, "scale") : Vector3.one;
+                movers[id].localScale = Vector3.Lerp(start, end, progress);
+            }
+        }
+
         internal bool HasMotion(string id)
         {
             return Mover(id) && nav.States.Movers[id].GetArray("poses").Count >= 2;

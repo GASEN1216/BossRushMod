@@ -10,6 +10,7 @@ namespace BossRush
         internal readonly GameObject Root;
         internal readonly Dictionary<string, Transform> Exits = new Dictionary<string, Transform>();
         private readonly Transform collision, visual;
+        private readonly List<GameObject> surfaceVisuals = new List<GameObject>();
         private RaidIndoorRoofs roofs;
         private readonly RaidOfficialIndoorLighting indoor = new RaidOfficialIndoorLighting("[Moonwatch]", "MoonwatchRoom");
         private string room;
@@ -87,6 +88,9 @@ namespace BossRush
                     c.gameObject.layer = c.name.StartsWith("COL_Ground_", StringComparison.Ordinal) ? ground : wall;
             }
             visual.Find("Regions").gameObject.SetActive(false);
+            foreach (Transform branch in visual)
+                if (branch.gameObject.activeSelf && branch.name.StartsWith("VIS_", StringComparison.Ordinal))
+                    surfaceVisuals.Add(branch.gameObject);
             var mats = new HashSet<Material>();
             foreach (var renderer in visual.GetComponentsInChildren<Renderer>(true))
             {
@@ -96,10 +100,12 @@ namespace BossRush
                         throw new InvalidOperationException("环境着色器不可用 " + renderer.name);
             }
             var pieces = collision.Find("Detail");
-            if (pieces.childCount != 250) throw new InvalidOperationException("细件分块不全");
+            if (!pieces || pieces.childCount == 0 || pieces.childCount != (Root.transform.Find("States") ? 264 : 250)) throw new InvalidOperationException("细件分块不全");
             foreach (Transform piece in pieces) piece.gameObject.SetActive(false);
             pieces.gameObject.SetActive(true);
-            foreach (Transform piece in pieces) piece.gameObject.SetActive(true);
+            foreach (Transform piece in pieces)
+                piece.gameObject.SetActive(!Shaft(piece.name) || piece.name == "observatory");
+            FocusShaft("observatory");
             Physics.SyncTransforms();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             coverRoot = collision.Find("Obb");
@@ -150,12 +156,37 @@ namespace BossRush
             Physics.SyncTransforms();
         }
 
+        private static bool Shaft(string id)
+        {
+            return id == "observatory" || id == "obs2" || id == "obs3" || id == "obs4";
+        }
+
+        private void FocusShaft(string id)
+        {
+            string active = Shaft(id) ? id : "observatory";
+            foreach (string key in new[] { "Ground", "Indoor", "Obb", "Detail" })
+            {
+                var root = collision.Find(key);
+                if (!root) continue;
+                foreach (string layer in new[] { "observatory", "obs2", "obs3", "obs4" })
+                {
+                    var node = root.Find(layer);
+                    if (node) node.gameObject.SetActive(layer == active);
+                }
+            }
+            haveCover = false;
+        }
+
         internal void ShowRegion(string id)
         {
+            FocusShaft(id);
             var regions = visual.Find("Regions");
             if (id != "main" && !regions.Find(id)) throw new InvalidOperationException("缺副图 " + id);
+            // 主图远景地形延伸到导流洞和厂房上方。副图只切显示，保留主图物理与 AI。
+            foreach (var branch in surfaceVisuals) branch.SetActive(id == "main");
             foreach (Transform child in regions) child.gameObject.SetActive(child.name == id);
             regions.gameObject.SetActive(id != "main");
+            Physics.SyncTransforms();
         }
 
         private bool withoutFill;

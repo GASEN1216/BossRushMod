@@ -12,8 +12,9 @@ namespace BossRush
             internal string Id;
             internal Transform Head;
             internal Light Beam;
-            internal int Hits;
-            internal float Phase, SwitchTime;
+            internal int Hits, Frame;
+            internal float Phase, SwitchTime, Start, End, Reach, Base;
+            internal float HalfPeriod = 5, Radius = 2.5f;
             internal readonly MoonwatchSpot Tracking = new MoonwatchSpot();
             internal GameObject Dust;
             internal bool Projector { get { return Id == "projector"; } }
@@ -32,6 +33,45 @@ namespace BossRush
         private readonly HashSet<string> restored = new HashSet<string>();
         private float nightCheck;
         private bool afterDark;
+
+        private RenderTexture filmCookie;
+
+        // Unity 的聚光灯只接受正方形纹理。保留原画比例，上下黑边不投光。
+        private void ProjectFrame(Light lamp, Texture source)
+        {
+            const int size = 512;
+            if (!filmCookie)
+            {
+                filmCookie = new RenderTexture(size, size, 0, RenderTextureFormat.ARGB32);
+                filmCookie.wrapMode = TextureWrapMode.Clamp;
+                filmCookie.Create();
+            }
+            int height = Mathf.Clamp(Mathf.RoundToInt(size * (float)source.height / source.width), 1, size);
+            var target = RenderTexture.GetTemporary(size, height, 0, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            try
+            {
+                Graphics.Blit(source, target);
+                RenderTexture.active = filmCookie;
+                GL.Clear(false, true, Color.black);
+                Graphics.CopyTexture(target, 0, 0, 0, 0, size, height, filmCookie, 0, 0, 0, (size - height) / 2);
+                lamp.cookie = filmCookie;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+
+        private void ReleaseProjection()
+        {
+            if (!filmCookie) return;
+            foreach (var f in fixtures) if (f.Projector && f.Beam) f.Beam.cookie = null;
+            filmCookie.Release();
+            Destroy(filmCookie);
+            filmCookie = null;
+        }
 
         private void BindLights()
         {
@@ -59,6 +99,20 @@ namespace BossRush
             beam.intensity = fixture.Projector ? 15 : 25;
             beam.spotAngle = 18;
             beam.enabled = false;
+            if (id == "searchlight_west" || id == "searchlight_east" || id == "searchlight_roof")
+            {
+                var row = navigation.Mechanisms.GetArray("searchlights").Find(s => s.GetString("id", "") == id);
+                if (row == null) throw new FormatException(id);
+                fixture.Start = row.GetFloat("start", 0);
+                fixture.End = row.GetFloat("end", 0);
+                fixture.Reach = row.GetFloat("range", 0);
+                fixture.Base = row.GetFloat("base", 10);
+                fixture.HalfPeriod = row.GetFloat("periodSeconds", 10) / 2;
+                fixture.Radius = row.GetFloat("spotDiameter", 5) / 2;
+                if (fixture.HalfPeriod <= 0 || fixture.Reach <= 0 || fixture.Radius <= 0 || fixture.Start == fixture.End)
+                    throw new FormatException("探照范围 " + id);
+                beam.range = fixture.Reach + 2;
+            }
             foreach (var shape in contact)
                 MoonwatchSceneryHit.Attach(shape, damage => HitFixture(fixture, damage));
             fixtures.Add(fixture);
@@ -89,6 +143,8 @@ namespace BossRush
                     lens.position = f.Head.position + Vector3.up * (states == null ? 1.5f : .55f) + Vector3.back * .45f;
                     // 银幕前沿的地面也落在锥束里，保留人物穿过时的实时投影。
                     lens.rotation = Quaternion.LookRotation(Vector3.back + Vector3.down * .12f);
+                    f.Frame = 0;
+                    if (Event == MoonwatchEvent.Moon) f.Beam.cookie = null;
                     show?.Loop("projector", 1, lens);
                     if (Event == MoonwatchEvent.Moon)
                     {
@@ -139,6 +195,18 @@ namespace BossRush
                 }
                 if (f.Projector)
                 {
+                    if (Event != MoonwatchEvent.Moon && region == "main" &&
+                        (player.transform.position - f.Head.position).sqrMagnitude < 900)
+                    {
+                        int frame = 1 + (int)(elapsed / 4f) % 4;
+                        if (f.Frame != frame)
+                        {
+                            f.Frame = frame;
+                            var strip = ModSprites.GetUnpacked(System.IO.Path.Combine("Assets", "Items",
+                                "moonwatch_film_frame_" + frame + ".png"));
+                            if (strip) ProjectFrame(f.Beam, strip.texture);
+                        }
+                    }
                     if (Event == MoonwatchEvent.Moon)
                     {
                         // projector 的 turn 是整机倾倒姿态，卷盘循环不能让整台机器反复倾倒。
@@ -150,19 +218,30 @@ namespace BossRush
                 Vector3 origin = f.Head.position;
                 bool locked = f.Tracking.Locked > 0 && region == "main";
                 if (!locked) f.Phase += dt;
-                float t = Mathf.PingPong(f.Phase / 5, 1);
+                float t = Mathf.PingPong(f.Phase / f.HalfPeriod, 1);
                 float startup = switched < 1 ? show.Travel("searchlight", "power_on", "searchlight_head", switched) : 1;
                 states.Move(f.Id, t * startup);
                 Vector3 foot = player.transform.position;
                 Vector3 center = f.Id == "searchlight" && crane ? crane.position : origin - Vector3.up * 2;
                 Vector3 spot = locked ? foot : center + Vector3.right * Mathf.Lerp(-14, 14, t);
+                if (!locked && f.Reach > 0)
+                {
+                    float angle = Mathf.Lerp(f.Start, f.End, t * startup) * Mathf.Deg2Rad;
+                    var direction = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                    var pivot = new Vector3(origin.x, f.Base, origin.z);
+                    float distanceAlong = Mathf.Clamp(Vector3.Dot(foot - pivot, direction), 0, f.Reach);
+                    spot = pivot + direction * distanceAlong;
+                    if (region != "main" || Mathf.Abs(foot.y - f.Base) > 2 ||
+                        (spot - foot).sqrMagnitude > f.Radius * f.Radius)
+                        spot = pivot + direction * f.Reach;
+                }
                 Vector3 target = spot - origin;
                 float distance = target.magnitude;
                 if (distance < .1f) continue;
                 f.Beam.transform.rotation = Quaternion.LookRotation(target);
-                f.Beam.spotAngle = 2 * Mathf.Atan2(2.5f, distance) * Mathf.Rad2Deg;
+                f.Beam.spotAngle = 2 * Mathf.Atan2(f.Radius, distance) * Mathf.Rad2Deg;
                 if (f.Dust) f.Dust.transform.position = spot;
-                if (!f.Tracking.Advance(dt, true, region == "main" && (spot - foot).sqrMagnitude <= 6.25f)) continue;
+                if (!f.Tracking.Advance(dt, true, region == "main" && (spot - foot).sqrMagnitude <= f.Radius * f.Radius)) continue;
                 show?.Cue("searchlight", 2, foot);
                 Recall(foot, 2, false, 0, 0, true);
             }

@@ -119,6 +119,17 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        var footprint = new byte[2880*2400];
+        footprint[0] = footprint[footprint.Length-1] = footprint[1576*2880+320] = 1;
+        Check(MoonwatchFieldRules.ValidPrint(footprint) &&
+            MoonwatchFieldRules.LeavesPrint(footprint,-248,-410) &&
+            MoonwatchFieldRules.LeavesPrint(footprint,471.99f,189.99f) &&
+            MoonwatchFieldRules.LeavesPrint(footprint,-168,-16) &&
+            !MoonwatchFieldRules.LeavesPrint(footprint,-168.01f,-16) &&
+            !MoonwatchFieldRules.LeavesPrint(footprint,472,190) &&
+            !MoonwatchFieldRules.LeavesPrint(footprint,-248.01f,-410), "print grid");
+        footprint[1] = 2;
+        Check(!MoonwatchFieldRules.ValidPrint(footprint) && !MoonwatchFieldRules.ValidPrint(new byte[1]), "print invalid");
         Check(MoonwatchFieldRules.UnderDome(360, 114) && !MoonwatchFieldRules.UnderDome(356, 87)
             && !MoonwatchFieldRules.UnderDome(360, 122.01f), "dome room");
         Check(!MoonwatchFieldRules.Wade("dry", -8) && MoonwatchFieldRules.Wade("wet", -7.1f)

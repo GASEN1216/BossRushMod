@@ -423,6 +423,8 @@ namespace BossRush
                 foreach (GameObject candidate in scene.GetRootGameObjects())
                     if (candidate.name == MoonwatchRaidScene.WorldRootName) root = candidate;
                 if (root == null) throw new InvalidOperationException("独立场景缺少地形根节点");
+                // 激活前先按版本核对物理网格数，稍后还会校验三份摘要与真实面数。
+                if (root.transform.Find("States")) profile.NavigationTiles = MoonwatchNavigation.StateTileCount;
                 // 在租约激活服务之前使官方出生表、位置缓存与本趟世界标记一致。
                 var spawn = root.transform.Find("Markers/StartPoints/PlayerSpawn/" + Spawn);
                 if (!spawn) throw new InvalidOperationException("缺少出生点 " + Spawn);
@@ -619,6 +621,7 @@ namespace BossRush
             Safe("pounce", EndPounce);
             Safe("cable", ReleaseCable);
             Safe("crank", ReleaseCrank);
+            Safe("projector", ReleaseProjection);
             Safe("show", () => show?.Dispose());
             show = null;
             Safe("audio", delegate { sounds?.Dispose(); });

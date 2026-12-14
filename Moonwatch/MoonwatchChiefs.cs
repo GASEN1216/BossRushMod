@@ -14,7 +14,7 @@ namespace BossRush
             internal float Order, StunnedUntil;
             internal float Next, Due;
             internal Vector3 At, Aim, Origin;
-            internal string Move;
+            internal string Move, Field;
         }
 
         private readonly Dictionary<Post, Pattern> patterns = new Dictionary<Post, Pattern>();
@@ -28,13 +28,138 @@ namespace BossRush
         private Light flare;
         private Vector3 shove;
         private int moveCount;
+        private readonly List<string> boards = new List<string>();
+        private readonly Dictionary<string, Collider[]> timber = new Dictionary<string, Collider[]>();
+        private float teaStarted = -1;
+        private bool openingTea;
+        private Transform domeBase;
+        private BossRushJsonValue domeLadder;
+
+        private void BindNewScenery()
+        {
+            foreach (string id in navigation.States.MotionOrder)
+                if (id.StartsWith("teahouse_board_", StringComparison.Ordinal)) boards.Add(id);
+            boards.Sort(StringComparer.Ordinal);
+            foreach (string key in navigation.States.Groups.Keys)
+            {
+                if (!key.StartsWith("outer.log_", StringComparison.Ordinal)) continue;
+                var whole = root.transform.Find("States/" + key + "/whole/Collision");
+                if (!whole) throw new FormatException(key);
+                timber.Add(key, whole.GetComponentsInChildren<Collider>(true));
+            }
+            domeLadder = navigation.Hops.Find(h => h.GetString("dest", "") == "dome_ring" &&
+                h.GetString("layer", "") == "main");
+            if (domeLadder != null)
+                domeBase = root.transform.Find("Markers/Interact/" + domeLadder.GetString("source", ""));
+        }
+
+        private void SweepLogs(Pattern swing)
+        {
+            // 实体的最近点需落在锯工本轮横扫的扇形内，不能用整堆中心代替。
+            foreach (var pair in timber)
+            {
+                if (states.Current(pair.Key) != "whole") continue;
+                foreach (var shape in pair.Value)
+                {
+                    if (!shape || !shape.enabled || shape.isTrigger || !shape.gameObject.activeInHierarchy) continue;
+                    Vector3 point = swing.Origin + Vector3.up;
+                    var delta = (shape is MeshCollider mesh && !mesh.convex ?
+                        shape.bounds.ClosestPoint(point) : shape.ClosestPoint(point)) - point;
+                    if (Mathf.Abs(delta.y) > 1) continue;
+                    delta.y = 0;
+                    if (delta.sqrMagnitude > 25 || Vector3.Dot(delta.normalized, swing.Aim) < .65f) continue;
+                    ChangeField(pair.Key, "cut");
+                    break;
+                }
+            }
+        }
+
+        private bool PickStep(Pattern attack)
+        {
+            if (states == null) return false;
+            for (int i = 1; i <= 3; i++)
+            {
+                string key = "outer.quarry_" + i;
+                if (states.Current(key) != "clear") continue;
+                var site = i == 1 ? new Vector3(-183, 0, 120) :
+                    i == 2 ? new Vector3(-181, 0, 133) : new Vector3(-199, 0, 136.25f);
+                attack.Field = key;
+                attack.At = ResolveFeet("main", site);
+                return true;
+            }
+            if (states.Current("outer.quarry") != "clear") return false;
+            attack.Field = "outer.quarry";
+            attack.At = new Vector3(-187, 12, 120);
+            return true;
+        }
+
+        private void StartTea(bool open)
+        {
+            if (boards.Count == 0 || states.Current("outer.teahouse") != (open ? "shut" : "open")) return;
+            teaStarted = elapsed;
+            openingTea = open;
+            foreach (string id in boards) states.StartMotion("outer.teahouse", id);
+        }
+
+        private void TickTea()
+        {
+            if (boards.Count == 0) return;
+            if (teaStarted < 0)
+            {
+                Post boss;
+                if (chiefs.TryGetValue("zuodihu", out boss) && boss.Dead) StartTea(true);
+                return;
+            }
+            for (int i = 0; i < boards.Count; i++)
+            {
+                float step = Mathf.Clamp01((elapsed - teaStarted - .12f * i) / .45f);
+                states.Blend(boards[i], "open", "shut", openingTea ? 1 - step : step);
+            }
+            if (elapsed - teaStarted < .45f + .12f * (boards.Count - 1)) return;
+            ChangeField("outer.teahouse", openingTea ? "open" : "shut");
+            foreach (string id in boards) states.EndMotion("outer.teahouse", id);
+            teaStarted = -1;
+        }
+
+        private bool ApproachDome(Post p, Pattern attack)
+        {
+            if (!domeBase || p.Surface == "dome_ring") { attack.Climbing = false; return false; }
+            Vector3 at = domeBase.position;
+            if ((p.Actor.transform.position - at).sqrMagnitude <= 2.72f)
+            {
+                if (attack.Move != "ladder")
+                {
+                    p.AI.StopMove();
+                    attack.Move = "ladder";
+                    attack.Due = elapsed + domeLadder.GetFloat("seconds", 2);
+                }
+                if (elapsed < attack.Due) return true;
+                Vector3 top;
+                if (!TryLanding("dome_ring", ResolveFeet("dome_ring", navigation.LandingCell(domeLadder)), out top))
+                    return true;
+                LandPost(p, "dome_ring", top);
+                attack.Climbing = false;
+                attack.Move = null;
+                nextTurn = elapsed + 15;
+                if (Sees(p, player.transform.position)) p.AI.SetNoticedToTarget(player.mainDamageReceiver);
+                return true;
+            }
+            attack.Move = null;
+            if (elapsed < attack.Order || p.AI.WaitingForPathResult()) return true;
+            attack.Order = elapsed + 1.5f;
+            p.AI.searchedEnemy = null;
+            p.AI.patrolPosition = at;
+            p.AI.MoveToPos(at);
+            return true;
+        }
 
         private void WatchScenery()
         {
             lowerRung = root.transform.Find("Markers/Interact/ladder-canopy-a");
             upperRung = root.transform.Find("Markers/Interact/ladder-canopy-b");
             if (states == null) return;
-            Transform table = states.Mover("table");
+            BindNewScenery();
+            Transform table = root.transform.Find("States/outer.table/cover");
             if (table)
                 foreach (var shape in table.GetComponentsInChildren<Collider>(true))
                     MoonwatchSceneryHit.Attach(shape, hit =>
@@ -62,6 +187,7 @@ namespace BossRush
             if (states == null || states.Current("outer.table") != "standing" || !states.HasMotion("table")) return;
             ChangeField("outer.table", "cover");
             states.Pose("table", "cover");
+            states.EndMotion("outer.table", "table");
             var table = states.Mover("table");
             sounds.Play("table_flip", table);
             show?.Cue("zuodihu_teahouse", 2, table.position);
@@ -120,6 +246,7 @@ namespace BossRush
         private void TickChiefs()
         {
             TickBreakables();
+            TickTea();
             if (strikes > 0 && elapsed >= gongDue)
             {
                 if (!gongActor.Alive) strikes = 0;
@@ -153,7 +280,7 @@ namespace BossRush
                     attack = new Pattern();
                     patterns[p] = attack;
                 }
-                if (elapsed < attack.StunnedUntil || (attack.Climbing && ApproachSpan(p, attack))) continue;
+                if (elapsed < attack.StunnedUntil || (attack.Climbing && (p.Id == "wangshu" ? ApproachDome(p, attack) : ApproachSpan(p, attack)))) continue;
                 if (attack.Move != null && elapsed >= attack.Due) ResolveMove(p, attack, feet);
                 float range = (feet - p.Actor.transform.position).sqrMagnitude;
                 if ((!p.AI.searchedEnemy && !(p.Id == "feimao" && range <= 144 && !world.Sheltered(feet))) ||
@@ -181,6 +308,7 @@ namespace BossRush
                 {
                     attack.Second = true;
                     NextPhase(p);
+                    if (attack.Climbing) continue;
                 }
                 if (elapsed >= attack.Next && attack.Move == null) BeginMove(p, attack, feet);
             }
@@ -196,7 +324,14 @@ namespace BossRush
                     domeOpen = true;
                 }
                 var dome = states.Mover("dome");
+                Quaternion old = dome.rotation;
                 dome.rotation = Quaternion.AngleAxis(-45 * deckStep, Vector3.up);
+                if (states.HasMotion("dome_slit"))
+                {
+                    var slit = states.Mover("dome_slit");
+                    var change = dome.rotation * Quaternion.Inverse(old);
+                    slit.SetPositionAndRotation(dome.position + change * (slit.position - dome.position), change * slit.rotation);
+                }
                 Physics.SyncTransforms();
                 sounds.Play("dome", beamControl);
             }
@@ -235,6 +370,7 @@ namespace BossRush
                     break;
                 case "zuodihu":
                     Shout(p, L10n.T("戏台开锣！老街的规矩，今天让你见识见识！", "Strike the stage gong! Today you learn how Old Street keeps order!"));
+                    StartTea(false);
                     sounds.Play("tea_doors", p.Actor.transform);
                     sounds.Play("stage_opera", p.Actor.transform);
                     break;
@@ -246,6 +382,14 @@ namespace BossRush
                     break;
                 case "wangshu":
                     Shout(p, L10n.T("转穹顶！对准「那轮月亮」——叫你瞧瞧十九年算出来的口径！", "Rotate the dome! Lock on that 'moon' — let's show you nineteen years of calibration!"));
+                    if (domeBase)
+                    {
+                        var climb = patterns[p];
+                        climb.Climbing = true;
+                        climb.Move = null;
+                        ApproachDome(p, climb);
+                        break;
+                    }
                     nextTurn = elapsed;
                     if (beamControl) p.AI.MoveToPos(beamControl.position);
                     break;
@@ -280,8 +424,7 @@ namespace BossRush
                     }
                     break;
                 case "baopo":
-                    if (states == null || states.Current("outer.quarry") != "clear") return;
-                    a.At = new Vector3(-187, 12, 120);
+                    if (!PickStep(a)) return;
                     a.Move = "quarry";
                     delay = 2;
                     show?.Cue("blaster", 1, a.At);
@@ -417,7 +560,7 @@ namespace BossRush
                     show?.Cue("baitouweng_ashbag", 0, bagAt, 8.5f);
                     break;
                 case "quarry":
-                    ChangeField("outer.quarry", "collapsed");
+                    ChangeField(a.Field, "collapsed");
                     rockTime = 0;
                     sounds.Play("quarry_collapse", p.Actor.transform);
                     gravel = show?.Cue("blaster", 2, a.At);
@@ -467,7 +610,11 @@ namespace BossRush
                 case "horn":
                     bool horn = move == "horn";
                     if (!horn) sounds.Play(move == "saw" ? "saw_sweep" : "shovel", p.Actor.transform);
-                    if (move == "saw") show?.Act(p.Actor, "boss_jugong", "saw_sweep");
+                    if (move == "saw")
+                    {
+                        show?.Act(p.Actor, "boss_jugong", "saw_sweep");
+                        SweepLogs(a);
+                    }
                     var wave = show?.Cue(horn ? "jinlaba_megaphone" : "lasso_sawyer", 2, a.Origin);
                     if (wave) wave.transform.rotation = Quaternion.LookRotation(a.Aim);
                     if (!inFan || vec.magnitude > (horn ? 8 : 5) || !Sees(p, feet)) break;

@@ -47,6 +47,7 @@ namespace BossRush
             }
             CancelRepair("gantry");
             winch.Start();
+            states.StartMotion("salvage", "gantry_box");
             show?.Loop("crane_box", 1, states.Mover("gantry_box"));
         }
 
@@ -73,6 +74,7 @@ namespace BossRush
 
         private void CallFerry()
         {
+            states.StartMotion("ferry", "ferry");
             callingFerry = true;
             sounds.Play("ferry_call", bell);
             Noise(bell, 30);
@@ -143,6 +145,12 @@ namespace BossRush
         {
             if (states == null || dt <= 0) return;
             AnimateGates(dt);
+            if (lowering > 0)
+            {
+                lowering = Mathf.Max(0, lowering - dt);
+                PositionGantry(lowering / 36);
+                if (lowering <= 0) states.EndMotion("salvage", "gantry_box");
+            }
             TickPropMotions(dt);
             if (!winch.Running && winch.Seconds > 0 && !winch.Landed && lowering <= 0)
             {
@@ -160,6 +168,7 @@ namespace BossRush
                 if (ferrySeconds >= 15)
                 {
                     states.Switch("ferry", "near", false, Wet, closedDoors);
+                    states.EndMotion("ferry", "ferry");
                     callingFerry = false;
                     FerryReady = true;
                 }
@@ -167,14 +176,19 @@ namespace BossRush
             if (!winch.Running) return;
             winch.Advance(dt, (player.transform.position - crane.position).sqrMagnitude <= 100, WinchSignal);
             PositionGantry(winch.Seconds / 40, true);
-            if (!winch.Running && states.Mover("gantry_hook")) stoppedHook = states.Mover("gantry_hook").position;
-            if (!winch.Running) show?.Stop("crane_box", 1, states.Mover("gantry_box"));
+            if (!winch.Running)
+            {
+                stoppedHook = states.Mover("gantry_hook").position;
+                show?.Stop("crane_box", 1, states.Mover("gantry_box"));
+                if (winch.Seconds <= 0) states.EndMotion("salvage", "gantry_box");
+            }
             if (!winch.Running && !winch.Landed && winch.Seconds > 0)
                 AskCrew("gantry", crane.position);
             if (winch.Landed)
             {
                 sounds.Play("box_land", states.Mover("gantry_box"));
                 states.Switch("salvage", "landed", FloodPhase == "peak", Wet, closedDoors);
+                states.EndMotion("salvage", "gantry_box");
                 show?.Cue("crane_box", 3, crane.position);
                 sounds.Play("box_rise", crane);
             }

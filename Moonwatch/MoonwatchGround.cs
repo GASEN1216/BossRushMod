@@ -70,7 +70,7 @@ namespace BossRush
             Vector3 foot = walker.position;
             if ((foot - last).sqrMagnitude < .55f) return;
             float y;
-            if (!MoonwatchFieldRules.Dusty(foot.x, foot.z) || world.Sheltered(foot) ||
+            if (!navigation.LeavesPrint(foot) || world.Sheltered(foot) ||
                 !world.TryGroundAt(foot, out y) || Mathf.Abs(y - foot.y) > .28f) return;
             last = foot;
             if (mine)
@@ -205,7 +205,7 @@ namespace BossRush
             while (tracks.Count > 0 && tracks[0].Until <= elapsed) tracks.RemoveAt(0);
             var weather = WeatherManager.GetWeather();
             int life = weather == Weather.Rainy || weather == Weather.Stormy_I || weather == Weather.Stormy_II ? 30 : 90;
-            bool inAsh = surface == "main" && !world.Sheltered(feet) && MoonwatchFieldRules.Dusty(feet.x, feet.z);
+            bool inAsh = surface == "main" && !world.Sheltered(feet) && navigation.LeavesPrint(feet);
             LeavePrint(player.transform, ref lastSole, true, life);
             bool following = false;
             foreach (var p in posts)

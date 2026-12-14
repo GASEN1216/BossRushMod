@@ -15,6 +15,12 @@ namespace BossRush
 #endif
         }
 
+        // 5.2 的环梯尚有缺板，设计侧复核 5.3 前不注册任何往返交互或地图指引。
+        internal static bool OpenLayer(string layer)
+        {
+            return !layer.StartsWith("obs", System.StringComparison.Ordinal);
+        }
+
         internal const string SceneId = "BossRush_Moonwatch";
         internal const string ScenePath = "Assets/Moonwatch/MoonwatchRaid.unity";
         internal const string SceneName = "MoonwatchRaid";

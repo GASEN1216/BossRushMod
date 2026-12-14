@@ -76,6 +76,7 @@ namespace BossRush
             if (elapsed < departure) return;
             if (Bus)
             {
+                states.StartMotion("outer.bus", "bus");
                 Bus = false;
                 sounds.Play("coach_leave", coach);
                 map?.Invalidate();
@@ -91,6 +92,7 @@ namespace BossRush
             states.Move("bus", t);
             if (t < 1) return;
             states.Switch("outer.bus", "bus_off", FloodPhase == "peak", Wet, closedDoors);
+            states.EndMotion("outer.bus", "bus");
             StopCoach();
         }
 
