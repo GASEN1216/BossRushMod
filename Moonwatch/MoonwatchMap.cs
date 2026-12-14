@@ -81,7 +81,7 @@ namespace BossRush
             }
         }
 
-        private static bool InStation(Vector3 at)
+        internal static bool InStation(Vector3 at)
         {
             float x = at.x - 350, z = at.z - 95;
             return x*x + z*z < 56*56;

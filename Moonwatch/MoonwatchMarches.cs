@@ -221,6 +221,7 @@ namespace BossRush
                 p.AI.patrolRange = 3;
                 p.AI.patrolPosition = goal;
                 p.March = null;
+                if (r.Id == "duty") return;
                 if (r.Id == "recall") p.SearchEnds = elapsed + 40;
                 else { p.Recalled = false; p.Inspect = 0; }
                 return;

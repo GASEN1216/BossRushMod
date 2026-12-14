@@ -62,6 +62,18 @@ namespace BossRush
         }
     }
 
+    internal static class MoonwatchFieldRules
+    {
+        internal static int Ordinary(int roll) { return roll < 58 ? 1 : roll < 87 ? 2 : 3; }
+        internal static bool Ash(float x, float z) { return x < -12 && x >= -245 && z > -38 && z <= 188; }
+        internal static bool Crossed(float before, float now, float left, float right, float length)
+        {
+            if (before == now || before * now > 0) return false;
+            float x = left + (right - left) * before / (before - now);
+            return x >= 0 && x <= length;
+        }
+    }
+
     internal static class MoonwatchPlantRules
     {
         internal static bool ClearOfDoors(float x, float z)

@@ -304,7 +304,7 @@ namespace BossRush
                 throw new InvalidOperationException("望月川场景根节点变换未归一化");
             MarkLoad("camera");
             world = new MoonwatchWorld(root);
-            world.ApplyLayers();
+            world.ApplyLayers(root.transform.Find("Markers/StartPoints/PlayerSpawn/" + Spawn).position);
             MarkLoad("layers");
 
             navigation = new MoonwatchNavigation();
@@ -460,7 +460,7 @@ namespace BossRush
             catch (Exception e) { TickFault("flood", e); Close(true, "flood_failed"); return; }
             try { TickCable(advance); TickMachinery(advance); TickStage(advance); Crank(crankHandle, advance); }
             catch (Exception e) { TickFault("machinery", e); Close(true, "machinery_failed"); return; }
-            try { TickPlant(advance); }
+            try { TickShove(advance); TickPlant(advance); }
             catch (Exception e) { TickFault("plant", e); }
             try { TickScenery(advance); }
             catch (Exception e) { TickFault("scenery", e); Close(true, "scenery_failed"); return; }
@@ -482,8 +482,6 @@ namespace BossRush
                 {
                     Story.ArrivalLine = 7;
                     if (siege && region == "main") journeyDuty |= 1 << 10;
-                    if ((journeyDuty & 64) != 0 && !TidegateInventory.Carries(player, BossRushItemIds.MoonwatchMasterNegativeReel))
-                        journeyDuty &= ~64;
                     if (exitId == "basket") journeyDuty |= 1;
                     if (exitId == "gallery") journeyDuty |= 2;
                     if (exitId == "ferry") journeyDuty |= 4;
@@ -597,8 +595,11 @@ namespace BossRush
             }
             Safe("street", StopStreet);
             Safe("pens", ClearPens);
+            Safe("valley", EndValley);
             Safe("plant", EndPlant);
             Safe("roster", ReleaseRoster);
+            watchedGoods.Clear();
+            removedGoods.Clear();
             cabinets.Clear();
             Safe("residents", ReleaseResidents);
             Safe("map", () => map?.Dispose());

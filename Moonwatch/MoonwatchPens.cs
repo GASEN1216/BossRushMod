@@ -215,6 +215,7 @@ namespace BossRush
             }
             if (!blew) return;
             nextWhistle = elapsed + 30;
+            show?.Act(caller.Actor, "boss_shaozi", "blow_whistle");
             var prop = MoonwatchModels.Copy("mw_bone_whistle", caller.Actor.RightHandSocket, caller.Actor);
             if (prop) Destroy(prop, 1.3f);
             sounds.Play("bone_whistle", caller.Actor.transform);
@@ -263,7 +264,7 @@ namespace BossRush
 
         private static bool Poacher(Post p)
         {
-            if (p.Id == "taosuo" || p.Id == "shaozi" || p.Id == "jugong") return true;
+            if (p.Role == MoonwatchCombatTuning.Role.Poacher || p.Id == "taosuo" || p.Id == "shaozi" || p.Id == "jugong") return true;
             int n;
             return p.Id.StartsWith("field-", StringComparison.Ordinal) && int.TryParse(p.Id.Substring(6), out n) && n >= 60 && n <= 66;
         }

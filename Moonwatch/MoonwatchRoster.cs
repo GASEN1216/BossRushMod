@@ -19,6 +19,10 @@ namespace BossRush
             internal bool Resting, WasArmed, Alerted, Raised, HeldPost;
             internal Vector3 Casualty;
             internal float SearchEnds;
+            internal int Field;
+            internal bool Napping, InDust;
+            internal Vector3 LastSole;
+            internal float ClearSight;
             internal WorkOrder Repairing;
             internal Identity Boss;
             internal Role Role;
@@ -100,6 +104,7 @@ namespace BossRush
             }
             PreparePosts();
             PrepareStreet();
+            PrepareValley();
             PrepareVisitors();
             PlanMarches();
         }
@@ -116,6 +121,8 @@ namespace BossRush
             TickMarches();
             TickStreet();
             TickPens();
+            try { TickValley(); }
+            catch (Exception e) { TickFault("valley", e); }
             int active = 0, plant = 0, cleared = 0;
             Vector3 at = player.transform.position;
             Post next = null;
@@ -138,7 +145,8 @@ namespace BossRush
                         if (p.Region != region) continue;
                         if (p.Region == "main" && distance > 55) continue;
                     }
-                    float priority = travel || p.Recalled || p.Siege ? -100 : distance;
+                    float priority = travel || p.Recalled || p.Siege ? -100 :
+                        p.Boss != null ? distance - 18 : distance;
                     if (priority < best) { best = priority; next = p; }
                     continue;
                 }
@@ -146,6 +154,7 @@ namespace BossRush
                 float d = Vector3.Distance(at, p.Actor.transform.position);
                 if (p.AI) EnforceBoundary(p, at);
                 if (p.Station > 0 && !p.Sleeping) WatchPost(p, d);
+                if (p.Napping && !p.Sleeping && d <= 1.3f) Rouse(p);
                 if (p.Inspect != 0) InspectPost(p);
                 if (p.Recalled && p.Repairing == null && p.March == null && elapsed >= p.SearchEnds && !p.AI.searchedEnemy)
                 {
@@ -180,7 +189,7 @@ namespace BossRush
                 if (travel && !engaged) Walk(p);
             }
             if (!siege && plant > 0 && cleared == plant && MoonwatchGuardRules.InsidePlant(region)) BeginSiege();
-            if (next != null && spawning == 0 && (active < 12 || next.March != null || next.Siege))
+            if (next != null && spawning == 0 && (active < 12 || next.March != null || next.Siege || next.Boss != null))
                 CreateGuard(next);
         }
 
@@ -205,7 +214,7 @@ namespace BossRush
                 Vector3 position;
                 string layer = p.Region == "main" ? p.Surface : p.Region;
                 if (!TryLanding(layer, p.Home, out position)) throw new InvalidOperationException("落点不可达 " + p.Home);
-                string preset = MoonwatchCombatTuning.Source(p.Boss, p.Role);
+                string preset = PatrolSource(p) ?? MoonwatchCombatTuning.Source(p.Boss, p.Role);
                 var source = BestiaryData.OfficialPreset(preset);
                 if (!source) throw new InvalidOperationException(preset);
                 copy = Instantiate(source);
@@ -231,7 +240,7 @@ namespace BossRush
                 copy = null;
                 if (p.Boss == null && p.Role != Role.TaskForce)
                 {
-                    bool heavy = p.Role == Role.Plant || p.Role == Role.Escort || p.Role == Role.Warden;
+                    bool heavy = p.Role == Role.Plant || p.Role == Role.Escort || p.Role == Role.Warden || p.Role == Role.Observatory;
                     EnemyOutfitKit.Equip(actor, "Helmat", heavy ? 43 : p.Role == Role.Patrol ? 138 : 1144);
                     EnemyOutfitKit.Equip(actor, "Armor", heavy ? 2 : p.Role == Role.Patrol ? 32 : 33);
                     if (heavy || p.Role == Role.Sentry) SkyIslandEnemyArmory.Arm(actor, SkyIslandEnemyTier.Scav);
@@ -240,6 +249,14 @@ namespace BossRush
                 p.Actor = actor;
                 p.AI = ai;
                 if (p.Station != 0) StartWatch(p);
+                if (p.Field == 119 && !p.Raised)
+                {
+                    p.Napping = p.Resting = true;
+                    p.WasArmed = p.AI.defaultWeaponOut;
+                    p.AI.PutBackWeapon();
+                    p.AI.enabled = false;
+                    p.Actor.SetSleeping(true);
+                }
                 p.Handler = damage =>
                 {
                     if (p.Number == 49 && damage.fromCharacter == player) journeyDuty |= 1 << 4;

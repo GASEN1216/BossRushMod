@@ -234,6 +234,9 @@ internal static class Program
             && MoonwatchPlantRules.ClearOfDoors(540,23), "lift");
         Check(MoonwatchPlantRules.InJet(14,.6f) && !MoonwatchPlantRules.InJet(14.1f,.1f)
             && !MoonwatchPlantRules.InJet(0,-.61f) && !MoonwatchPlantRules.InJet(-1,0), "spray");
+        Check(Enumerable.Range(0,100).GroupBy(MoonwatchFieldRules.Ordinary).Select(g => g.Count()).SequenceEqual(new[]{58,29,13}), "outer loot");
+        Check(MoonwatchFieldRules.Crossed(-2, 1, 0, 6, 4) && !MoonwatchFieldRules.Crossed(-2, 1, 2, 8, 4)
+            && !MoonwatchFieldRules.Crossed(1, 1, 0, 2, 4), "beam edges");
         var rain = Enumerable.Range(0, 1900);
         Check(rain.GroupBy(n => MoonwatchRules.Rain(false,n)).Select(g=>g.Count()).SequenceEqual(new[]{576,684,320,320}), "rain");
         Check(rain.All(n => MoonwatchRules.Rain(true,n) == MoonwatchEvent.Ordinary), "first rain");

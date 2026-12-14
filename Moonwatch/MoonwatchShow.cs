@@ -77,6 +77,8 @@ namespace BossRush
             if (phase == 0) return true;
             if (group == "Emitter_NormalGround" || group == "BeaconHousing_Glow_Loop") return phase == 1;
             if (group == "Emitter_AshGround") return phase == 2;
+            if (phase == 4 && group.StartsWith("Stage4a_", StringComparison.Ordinal)) return true;
+            if (phase == 5 && group.StartsWith("Stage4b_", StringComparison.Ordinal)) return true;
             if (group.StartsWith("Stage" + phase + "_", StringComparison.Ordinal) ||
                 group.StartsWith("Phase" + phase + "_", StringComparison.Ordinal)) return true;
             if (phase == 1) return group == "Intro_Burst";

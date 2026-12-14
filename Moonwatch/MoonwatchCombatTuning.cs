@@ -58,7 +58,7 @@ namespace BossRush
             return null;
         }
 
-        internal enum Role { Patrol, Trooper, Sentry, Repair, Plant, Escort, Transport, TaskForce, Warden, Gang }
+        internal enum Role { Patrol, Trooper, Sentry, Repair, Plant, Escort, Transport, TaskForce, Warden, Gang, Ash, Poacher, VisitorGuard, Museum, Observatory }
         internal static void Localize()
         {
             foreach (var row in Bosses) LocalizationHelper.InjectLocalization(row.Key, row.Name);
@@ -67,6 +67,11 @@ namespace BossRush
                 L10n.T("厂房警卫","Plant Guard"), L10n.T("卫队","Captain's Escort"), L10n.T("押运员","Escort Guard") };
             LocalizationHelper.InjectLocalization("BossRush_Moonwatch_Warden", L10n.T("集市保安", "Market Warden"));
             LocalizationHelper.InjectLocalization("BossRush_Moonwatch_Gang", L10n.T("老街散兵", "Street Gang"));
+            LocalizationHelper.InjectLocalization("BossRush_Moonwatch_Ash", L10n.T("灰场巡查员", "Ash Patrol"));
+            LocalizationHelper.InjectLocalization("BossRush_Moonwatch_Poacher", L10n.T("盗猎团伙", "Poachers"));
+            LocalizationHelper.InjectLocalization("BossRush_Moonwatch_VisitorGuard", L10n.T("休班守备", "Off-Duty Guard"));
+            LocalizationHelper.InjectLocalization("BossRush_Moonwatch_Museum", L10n.T("景区保安", "Scenic Security"));
+            LocalizationHelper.InjectLocalization("BossRush_Moonwatch_Observatory", L10n.T("测月站卫队", "Station Guard"));
             for (int i = 0; i < names.Length; i++)
                 LocalizationHelper.InjectLocalization("BossRush_Moonwatch_" + (Role)i, names[i]);
         }
@@ -85,6 +90,7 @@ namespace BossRush
         {
             if (role == Role.TaskForce) return "EnemyPreset_USEC_HiddenWareHouse";
             if (boss != null && boss.Marker == "watch-49") return "EnemyPreset_Boss_PMCLeader";
+            if (role == Role.Museum) return "EnemyPreset_Scav_Melee";
             if (role == Role.Repair) return "EnemyPreset_Scav_Melee";
             if (role == Role.Patrol || role == Role.Gang) return "EnemyPreset_Scav_low";
             if (role == Role.Trooper && boss == null) return "EnemyPreset_Scav_low_ak74";
@@ -125,7 +131,7 @@ namespace BossRush
             clone.nameKey = boss != null ? boss.Key : "BossRush_Moonwatch_" + role;
             clone.showName = clone.showHealthBar = true;
             clone.patrolRange = 3f;
-            bool plant = role == Role.Plant || role == Role.Escort || role == Role.Warden;
+            bool plant = role == Role.Plant || role == Role.Escort || role == Role.Warden || role == Role.Observatory;
             if (boss != null)
             {
                 clone.health = boss.Life;

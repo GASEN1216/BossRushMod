@@ -13,6 +13,7 @@ namespace BossRush
         private RaidIndoorRoofs roofs;
         private readonly RaidOfficialIndoorLighting indoor = new RaidOfficialIndoorLighting("[Moonwatch]", "MoonwatchRoom");
         private string room;
+        internal bool Inside { get { return room != null; } }
 
         internal static int WallLayer { get { return Single(GameplayDataSettings.Layers.wallLayerMask.value); } }
 
@@ -32,7 +33,41 @@ namespace BossRush
             if (Exits.Count != 10) throw new InvalidOperationException("出口不全");
         }
 
-        internal void ApplyLayers()
+        private Transform coverRoot;
+        private Collider[] nearCover = new Collider[512];
+        private readonly HashSet<Transform> inspected = new HashSet<Transform>();
+        private Vector3 lastCoverProbe;
+        private bool haveCover;
+        private int registered;
+
+        // 仅限制登记时机，实际墙体始终存在。查询范围比刷新步长大六米，能覆盖转角和斜向进掩体。
+        internal void CoverNear(Vector3 feet)
+        {
+            if (haveCover && (feet - lastCoverProbe).sqrMagnitude < 16) return;
+            int wall = WallLayer;
+            int count;
+            while (true)
+            {
+                count = Physics.OverlapBoxNonAlloc(feet + Vector3.up, new Vector3(10, 6, 10), nearCover,
+                    Quaternion.identity, 1 << wall, QueryTriggerInteraction.Ignore);
+                if (count < nearCover.Length) break;
+                nearCover = new Collider[checked(nearCover.Length * 2)];
+            }
+            for (int i = 0; i < count; i++)
+            {
+                var shape = nearCover[i];
+                nearCover[i] = null;
+                if (!shape || !Accept(shape)) continue;
+                Transform t = shape.transform;
+                if (inspected.Contains(t) || !t.IsChildOf(coverRoot)) continue;
+                registered += RaidHalfCover.Register(t, wall, TryGroundAt, Accept);
+                inspected.Add(t);
+            }
+            lastCoverProbe = feet;
+            haveCover = true;
+        }
+
+        internal void ApplyLayers(Vector3 spawn)
         {
             int wall = WallLayer, ground = Single(GameplayDataSettings.Layers.groundLayerMask.value);
             foreach (var group in new[] { collision, Root.transform.Find("States"), Root.transform.Find("Movers") })
@@ -57,11 +92,11 @@ namespace BossRush
             foreach (Transform piece in pieces) piece.gameObject.SetActive(true);
             Physics.SyncTransforms();
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            int total = 0;
-            foreach (Transform block in collision.Find("Obb"))
-                total += RaidHalfCover.Register(block, wall, TryGroundAt, Accept);
+            coverRoot = collision.Find("Obb");
+            if (!coverRoot) throw new InvalidOperationException("Collision/Obb");
+            CoverNear(spawn);
             sw.Stop();
-            Debug.Log("[Moonwatch] HALF_COVER count=" + total + " ms=" + sw.Elapsed.TotalMilliseconds);
+            Debug.Log("[Moonwatch] HALF_COVER spawn count=" + registered + " ms=" + sw.Elapsed.TotalMilliseconds);
             roofs = new RaidIndoorRoofs(Root, false);
             indoor.Prepare();
             indoor.Bind(Root);
@@ -112,6 +147,7 @@ namespace BossRush
 
         internal void Focus(Vector3 feet)
         {
+            CoverNear(feet);
             roofs.UpdateFeet(feet);
             if (!roofs.TryGetInside(out string next, out Bounds bounds)) next = null;
             if (room == next) return;

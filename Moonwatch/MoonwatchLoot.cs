@@ -143,7 +143,7 @@ namespace BossRush
             internal Vector3 Position;
             internal Kind Kind;
             internal int Seed, Required, Shot;
-            internal bool Red, Film, Unlocked, Opened;
+            internal bool Red, Film, Unlocked, Opened, Sealed;
             internal InteractableLootbox Loot;
             internal float Retry;
         }
@@ -172,6 +172,12 @@ namespace BossRush
                 var box = new Cabinet { Id = id, Kind = Classify(id), Marker = t, Position = t.position, Seed = stream.Next(), Film = id == film };
                 if (festival) box.Kind = Kind.Supply;
                 cabinets.Add(box);
+                if (id == "cabinet-w_ctrl-0" || id == "cabinet-se_museum-2")
+                {
+                    box.Kind = Kind.Stash;
+                    box.Red = true;
+                    DelayedCabinet(box, id == "cabinet-w_ctrl-0");
+                }
                 if (id == "cabinet-sw_cold-0") { box.Kind = Kind.Stash; box.Red = true; }
                 if (id == "soundstage_box0")
                 {
@@ -278,10 +284,36 @@ namespace BossRush
             }
         }
 
+        private readonly Dictionary<Item, Cabinet> watchedGoods = new Dictionary<Item, Cabinet>();
+        private readonly List<Item> removedGoods = new List<Item>();
+
+        private void CheckGoods()
+        {
+            if (watchedGoods.Count == 0) return;
+            foreach (var pair in watchedGoods)
+            {
+                Item item = pair.Key;
+                if (!item) { removedGoods.Add(item); continue; }
+                Item owner = item;
+                while (owner.ParentItem) owner = owner.ParentItem;
+                if (owner != player.CharacterItem) continue;
+                removedGoods.Add(item);
+                var box = pair.Value;
+                if (box.Id == "cabinet-se_museum-2")
+                {
+                    if (!trippedWire) tookTreasure = true;
+                }
+                else CheckStall(box);
+            }
+            foreach (var item in removedGoods) watchedGoods.Remove(item);
+            removedGoods.Clear();
+        }
+
         private void TickCabinets(float dt)
         {
             if (dt <= 0 || (lootDelay -= dt) > 0) return;
             Vector3 at = player.transform.position;
+            CheckGoods();
             if (sweptBag != null && !sweptBag.Loot && !sweptBag.Opened) Stock(sweptBag);
             Cabinet near = null;
             float best = 42 * 42;
@@ -289,7 +321,7 @@ namespace BossRush
             {
                 Cabinet box = cabinets[i];
                 if (!coldOpen && box.Id.StartsWith("cabinet-sw_cold-", StringComparison.Ordinal)) continue;
-                if (box.Opened || box.Loot || box.Required > 0 || box.Retry > Time.time ||
+                if (box.Opened || box.Loot || box.Required > 0 || box.Sealed || box.Retry > Time.time ||
                     (box.Kind == Kind.Gantry && !winch.Landed)) continue;
                 float score = (at - box.Position).sqrMagnitude;
                 if (score >= best || box.Marker && !box.Marker.gameObject.activeInHierarchy) continue;
@@ -320,7 +352,7 @@ namespace BossRush
                 if (box.Id == PawnRear)
                     ModeFItemConfigHelper.SetHiddenMember(loot, "interactTime", 6f);
                 GroupAt(box.Marker, loot);
-                if (box.Required == 0)
+                if (box.Required == 0 && !box.Sealed)
                 {
                     loot.transform.SetParent(root.transform, true);
                     loot.gameObject.SetActive(true);
@@ -349,6 +381,8 @@ namespace BossRush
             int count = roll.Next(kit || k == Kind.Gantry || k == Kind.Armory ? 2 : 1, max + 1);
             if (rear) count = roll.Next(3,6);
             if (clinic) count = Math.Max(count, 2);
+            if (box.Id == "cabinet-w_ctrl-0") count = roll.Next(3, 6);
+            if (box.Id.StartsWith("cabinet-se_museum-", StringComparison.Ordinal)) count = 1;
             var used = new HashSet<int>();
             for (int i = 0; i < count; i++)
             {
@@ -359,7 +393,8 @@ namespace BossRush
                 if (k == Kind.Risk || k == Kind.Gantry) grade++;
                 if (k == Kind.Swept || k == Kind.Shards || (k == Kind.Convoy && i > 0))
                     grade = Math.Min(4, grade + 1);
-                if (k == Kind.Outer) grade = Math.Max(1, grade - 1);
+                if (k == Kind.Outer) grade = MoonwatchFieldRules.Ordinary(roll.Next(100));
+                if (box.Id.StartsWith("cabinet-se_museum-", StringComparison.Ordinal)) grade = roll.Next(3, 5);
                 if (kit && i < 2)
                 {
                     int pair = roll.Next(7);
@@ -414,8 +449,13 @@ namespace BossRush
             Cabinet box;
             if (!IsReady || !loot || !knownLoot.TryGetValue(loot, out box) || box.Opened) return;
             box.Opened = true;
+            if (box.Id == "cabinet-se_museum-2" || box.Id.StartsWith("cabinet-s_", StringComparison.Ordinal))
+            {
+                // 只跟踪初始货物。打开、关上、整理、放进自己的物品均不算拿取。
+                foreach (var item in loot.Inventory.Content)
+                    if (item) watchedGoods[item] = box;
+            }
             if (region == "main") Expose(box.Position, true);
-            CheckStall(box);
             if (box.Kind == Kind.Pile) return;
             if (box.Kind == Kind.Shards)
             {

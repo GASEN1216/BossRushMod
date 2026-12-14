@@ -1,0 +1,398 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Role = BossRush.MoonwatchCombatTuning.Role;
+
+namespace BossRush
+{
+    internal sealed partial class MoonwatchSession
+    {
+        private sealed class Pattern
+        {
+            internal int Count;
+            internal bool Second, Introduced;
+            internal float Next, Due;
+            internal Vector3 At, Aim, Origin;
+            internal string Move;
+        }
+
+        private readonly Dictionary<Post, Pattern> patterns = new Dictionary<Post, Pattern>();
+        private Vector3 bagAt, burning, flareAt;
+        private float bagUntil, lampUntil, flareUntil, hazardAt, nextTurn;
+        private int tableDamage, bridgeDamage, deckStep;
+        private bool tableBroken, bridgeCut, gong;
+        private Light flare;
+        private Vector3 shove;
+        private int moveCount;
+
+        private void WatchScenery()
+        {
+            if (states == null) return;
+            Transform table = states.Mover("table");
+            if (table)
+                foreach (var shape in table.GetComponentsInChildren<Collider>(true))
+                    MoonwatchSceneryHit.Attach(shape, hit =>
+                    {
+                        if (IsReady && hit.damageValue > 0 && states.Current("outer.table") == "cover") tableDamage++;
+                    });
+            Transform bridge = root.transform.Find("States/outer.rope/whole");
+            if (bridge)
+                foreach (var shape in bridge.GetComponentsInChildren<Collider>(true))
+                    MoonwatchSceneryHit.Attach(shape, hit =>
+                    {
+                        if (IsReady && hit.damageValue > 0 && !bridgeCut) bridgeDamage++;
+                    });
+        }
+
+        private void ChangeField(string group, string value)
+        {
+            if (states == null || states.Current(group) == null) return;
+            states.Switch(group, value, FloodPhase == "peak", Wet, closedDoors);
+            map?.Invalidate();
+        }
+
+        private void TurnTable()
+        {
+            if (states == null || states.Current("outer.table") != "standing" || !states.HasMotion("table")) return;
+            ChangeField("outer.table", "cover");
+            states.Pose("table", "cover");
+            var table = states.Mover("table");
+            sounds.Play("table_flip", table);
+            show?.Cue("zuodihu_teahouse", 2, table.position);
+        }
+
+        private void TickBreakables()
+        {
+            if (states == null) return;
+            if (!tableBroken && tableDamage >= 5)
+            {
+                tableBroken = true;
+                var table = states.Mover("table");
+                ChangeField("outer.table", "broken");
+                sounds.Play("table_break", table);
+                show?.Cue("zuodihu_teahouse", 3, table.position);
+                table.gameObject.SetActive(false);
+            }
+            if (!bridgeCut && bridgeDamage >= 3)
+            {
+                bridgeCut = true;
+                ChangeField("outer.rope", "cut");
+                var span = root.transform.Find("States/outer.rope/cut");
+                sounds.Play("bridge_snap", span);
+                var fall = new Vector3(-102, 12.4f, -231);
+                show?.Cue("lasso_snare", 4, fall);
+                Post leader;
+                if (chiefs.TryGetValue("taosuo", out leader) && leader.Alive &&
+                    (leader.Actor.transform.position - fall).sqrMagnitude < 81)
+                {
+                    Vector3 floor;
+                    if (TryLanding("main", fall - 5 * Vector3.up, out floor)) leader.Actor.SetPosition(floor);
+                    show?.Act(leader.Actor, "boss_taosuo", "fall_stun");
+                    MoonwatchRuntimeModule.Gear?.Tools.Hold(leader.Actor, 3, true);
+                }
+            }
+        }
+
+        private void TickChiefs()
+        {
+            TickBreakables();
+            if (region != "main") return;
+            Vector3 feet = player.transform.position;
+            foreach (var pair in chiefs)
+            {
+                var p = pair.Value;
+                if (p.Number == 49 || !p.Alive || p.Sleeping || !p.AI || p.Region != region || Civilian(p)) continue;
+                Pattern attack;
+                if (!patterns.TryGetValue(p, out attack))
+                {
+                    attack = new Pattern();
+                    patterns[p] = attack;
+                }
+                if (attack.Move != null && elapsed >= attack.Due) ResolveMove(p, attack, feet);
+                if (!p.AI.searchedEnemy || (feet - p.Actor.transform.position).sqrMagnitude > 1600) continue;
+                if (!attack.Introduced)
+                {
+                    attack.Introduced = true;
+                    attack.Next = elapsed + 1.5f;
+                    switch (p.Id)
+                    {
+                        case "baitouweng": Shout(p, L10n.T("哪来的鞋印？", "Whose tracks are these?")); break;
+                        case "taosuo": Shout(p, L10n.T("又来一只。", "Another one.")); break;
+                        case "jinlaba": Shout(p, L10n.T("各位游客，请不要触碰展品！", "Visitors, please do not touch the exhibits!")); break;
+                        case "wangshu": Shout(p, L10n.T("坐标对上了。", "Coordinates confirmed.")); break;
+                    }
+                }
+                if (!attack.Second && p.Actor.Health.CurrentHealth <= .5f * p.Actor.Health.MaxHealth)
+                {
+                    attack.Second = true;
+                    NextPhase(p);
+                }
+                if (elapsed >= attack.Next && attack.Move == null) BeginMove(p, attack, feet);
+            }
+            if (nextTurn > 0 && states != null && elapsed >= nextTurn && states.HasMotion("dome"))
+            {
+                nextTurn = elapsed + 15;
+                deckStep = (deckStep + 1) % 8;
+                states.Move("dome", deckStep / 7f);
+                if (states.HasMotion("dome_slit")) states.Move("dome_slit", 1);
+                sounds.Play("dome", beamControl);
+            }
+            if (elapsed < hazardAt) return;
+            hazardAt = elapsed + 1;
+            if (lampUntil > elapsed && (feet - burning).sqrMagnitude <= 9 ||
+                kilnOpen && Mathf.Abs(feet.x + 88) < 12 && Mathf.Abs(feet.z - 64) < 2 && Mathf.Abs(feet.y - 7.5f) < 2)
+                Impact(playerHealth, .06f, feet);
+        }
+
+        private void NextPhase(Post p)
+        {
+            switch (p.Id)
+            {
+                case "baitouweng":
+                    kilnOpen = true;
+                    var kiln = root.transform.Find("Markers/POI/field-19");
+                    if (kiln)
+                    {
+                        sounds.Play("kiln_fire_loop", kiln, true);
+                        show?.Loop("baitouweng_kiln", 1, kiln);
+                    }
+                    p.AI.MoveToPos(new Vector3(-77, 7.5f, 64));
+                    break;
+                case "taosuo":
+                    if (states != null && !bridgeCut) p.AI.MoveToPos(new Vector3(-102, 7, -232));
+                    break;
+                case "zuodihu":
+                    sounds.Play("tea_doors", p.Actor.transform);
+                    sounds.Play("stage_opera", p.Actor.transform);
+                    break;
+                case "jinlaba": blackout = elapsed + 30; break;
+                case "wangshu":
+                    nextTurn = elapsed;
+                    if (beamControl) p.AI.MoveToPos(beamControl.position);
+                    break;
+            }
+        }
+
+        private void BeginMove(Post p, Pattern a, Vector3 feet)
+        {
+            bool odd = a.Count++ % 2 == 1;
+            a.Next = elapsed + (a.Second ? 5 : 8);
+            a.At = feet;
+            a.Origin = p.Actor.transform.position;
+            Vector3 axis = feet - a.Origin;
+            axis.y = 0;
+            a.Aim = axis.sqrMagnitude > .01f ? axis.normalized : p.Actor.transform.forward;
+            float delay;
+            switch (p.Id)
+            {
+                case "baitouweng":
+                    if (axis.magnitude < 4)
+                    {
+                        a.Move = "shovel";
+                        delay = .8f;
+                        Fan("lasso_sawyer", a);
+                    }
+                    else
+                    {
+                        a.Move = "ash";
+                        delay = 1;
+                        show?.Act(p.Actor, "boss_baitouweng", "throw_bag");
+                    }
+                    break;
+                case "baopo":
+                    if (states == null || states.Current("outer.quarry") != "clear") return;
+                    a.At = new Vector3(-187, 12, 120);
+                    a.Move = "quarry";
+                    delay = 2;
+                    show?.Cue("blaster", 1, a.At);
+                    sounds.Play("quarry_fuse", p.Actor.transform);
+                    show?.Act(p.Actor, "boss_baoposhou", "plant_charge");
+                    break;
+                case "taosuo":
+                    delay = 1;
+                    if (odd)
+                    {
+                        a.Move = "lamp";
+                        show?.Cue("lasso_snare", 1, feet);
+                    }
+                    else
+                    {
+                        a.Move = "lasso";
+                        show?.Act(p.Actor, "boss_taosuo", "lasso_spin", 1);
+                        show?.Cue("lasso_snare", 1, feet);
+                        sounds.Play("lasso_spin", p.Actor.transform);
+                    }
+                    break;
+                case "jugong":
+                    a.Move = "saw";
+                    delay = 1;
+                    Fan("lasso_sawyer", a);
+                    show?.Act(p.Actor, "boss_jugong", "saw_ready", 1);
+                    break;
+                case "zuodihu":
+                    if (!gong)
+                    {
+                        gong = true;
+                        show?.Act(p.Actor, "boss_zuodihu", "strike_gong");
+                        show?.Cue("zuodihu_teahouse", 1, a.Origin);
+                        sounds.Play("gong", p.Actor.transform);
+                        Rally(Role.Gang, a.Origin, 3, 40);
+                    }
+                    else if (states != null && states.Current("outer.table") == "standing")
+                    {
+                        show?.Act(p.Actor, "boss_zuodihu", "flip_table");
+                        TurnTable();
+                    }
+                    return;
+                case "feimao":
+                    a.Move = "pounce";
+                    delay = 1.5f;
+                    sounds.Play("roof_step", p.Actor.transform);
+                    show?.Cue("zuodihu_feimao", 1, a.Origin);
+                    break;
+                case "jinlaba":
+                    if (odd)
+                    {
+                        sounds.Play("queue_whistle", p.Actor.transform);
+                        Rally(Role.Museum, a.Origin + a.Aim * 2, 2, 6);
+                        return;
+                    }
+                    a.Move = "horn";
+                    delay = .8f;
+                    Fan("jinlaba_megaphone", a);
+                    show?.Act(p.Actor, "boss_jinlaba", "megaphone_shout");
+                    break;
+                case "wangshu":
+                    if (odd)
+                    {
+                        show?.Act(p.Actor, "boss_wangshu", "throw_flare");
+                        show?.Cue("wangshu_flare", 2, feet, 12);
+                        sounds.Play("flare", p.Actor.transform);
+                        flareUntil = elapsed + 12;
+                        flareAt = feet;
+                        if (flare) Destroy(flare.gameObject);
+                        var lamp = new GameObject("StationFlare");
+                        lamp.transform.SetParent(root.transform, false);
+                        lamp.transform.position = feet + Vector3.up * 2;
+                        flare = lamp.AddComponent<Light>();
+                        flare.range = 10;
+                        flare.intensity = 4;
+                        Destroy(lamp, 12);
+                        Rally(Role.Observatory, feet, 3, 12);
+                        return;
+                    }
+                    a.Move = "mark";
+                    delay = 1.5f;
+                    sounds.Play("mark", p.Actor.transform);
+                    show?.Cue("wangshu_mark", 0, feet, 1.6f);
+                    break;
+                case "tashao":
+                    if (Mathf.Abs(feet.x - 350) > 12 || feet.z > 52) return;
+                    delay = 1;
+                    a.Move = "glint";
+                    show?.Cue("wangshu_mark", 0, a.Origin, 1);
+                    break;
+                default: return;
+            }
+            a.Due = elapsed + delay;
+            moveCount++;
+        }
+
+        private void Fan(string name, Pattern a)
+        {
+            var fx = show?.Cue(name, 1, a.Origin);
+            if (!fx) return;
+            fx.transform.rotation = Quaternion.LookRotation(a.Aim);
+            fx.transform.localScale = Vector3.one * (name == "lasso_sawyer" ? 5 : 8);
+        }
+
+        private void ResolveMove(Post p, Pattern a, Vector3 feet)
+        {
+            string move = a.Move;
+            a.Move = null;
+            Vector3 vec = feet - a.Origin;
+            vec.y = 0;
+            float miss = (feet - a.At).sqrMagnitude;
+            bool inFan = Vector3.Dot(vec.normalized, a.Aim) >= .65f;
+            switch (move)
+            {
+                case "ash":
+                    bagAt = a.At;
+                    bagUntil = elapsed + 8;
+                    sounds.Play("cement_bag", p.Actor.transform);
+                    show?.Cue("baitouweng_ashbag", 0, bagAt, 8.5f);
+                    break;
+                case "quarry":
+                    ChangeField("outer.quarry", "collapsed");
+                    sounds.Play("quarry_collapse", p.Actor.transform);
+                    show?.Cue("blaster", 2, a.At);
+                    if (miss < 25) Impact(playerHealth, .22f, feet);
+                    break;
+                case "lamp":
+                    burning = a.At;
+                    lampUntil = elapsed + 6;
+                    sounds.Play("lamp_fire", p.Actor.transform);
+                    show?.Cue("baitouweng_kiln", 2, a.At, 6);
+                    break;
+                case "lasso":
+                    show?.Act(p.Actor, "boss_taosuo", "lasso_throw");
+                    if (miss > 2.25f || !Sees(p, feet)) break;
+                    show?.Cue("lasso_snare", 2, feet);
+                    if (a.Second && !bridgeCut && p.Surface != "main")
+                    {
+                        MoonwatchRuntimeModule.Gear?.Tools.Hold(player, 1.5f, false);
+                        show?.Act(p.Actor, "boss_taosuo", "lasso_hoist");
+                        sounds.Play("lasso_hoist", p.Actor.transform);
+                        show?.Cue("lasso_snare", 3, feet);
+                    }
+                    else
+                    {
+                        shove = -a.Aim * Mathf.Clamp(vec.magnitude - 1, 0, 7);
+                        show?.Act(p.Actor, "boss_taosuo", "lasso_yank");
+                        sounds.Play("lasso_yank", p.Actor.transform);
+                        Impact(playerHealth, .1f, feet);
+                    }
+                    break;
+                case "pounce":
+                    sounds.Play("pounce_land", p.Actor.transform);
+                    show?.Cue("zuodihu_feimao", 2, a.At);
+                    if (miss < 4) Impact(playerHealth, .14f, feet);
+                    break;
+                case "shovel":
+                case "saw":
+                case "horn":
+                    bool horn = move == "horn";
+                    sounds.Play(horn ? "guide_horn" : move == "saw" ? "saw_sweep" : "shovel", p.Actor.transform);
+                    if (move == "saw") show?.Act(p.Actor, "boss_jugong", "saw_sweep");
+                    var wave = show?.Cue(horn ? "jinlaba_megaphone" : "lasso_sawyer", 2, a.Origin);
+                    if (wave) wave.transform.rotation = Quaternion.LookRotation(a.Aim);
+                    if (!inFan || vec.magnitude > (horn ? 8 : 5) || !Sees(p, feet)) break;
+                    shove = a.Aim * (horn ? 3 : 2);
+                    if (horn) MoonwatchRuntimeModule.Gear?.Tools.Hold(player, 1, false);
+                    else Impact(playerHealth, .18f, feet);
+                    break;
+                case "mark":
+                case "glint":
+                    if (miss <= 1.44f && Sees(p, feet)) Impact(playerHealth, .22f, feet);
+                    break;
+            }
+        }
+
+        private void TickShove(float dt)
+        {
+            if (dt <= 0) return;
+            if (region != "main" || riding) { shove = Vector3.zero; return; }
+            if (shove.sqrMagnitude < .001f) return;
+            Vector3 feet = player.transform.position;
+            Vector3 step = Vector3.ClampMagnitude(shove, Mathf.Min(.4f, dt * 10));
+            Vector3 now;
+            if (TryLanding(surface, feet + step, out now) && (now - feet).sqrMagnitude <= .36f &&
+                !Physics.Linecast(feet + Vector3.up, now + Vector3.up, 1 << MoonwatchWorld.WallLayer))
+            {
+                player.SetPosition(now);
+                shove -= step;
+            }
+            else shove = Vector3.zero;
+        }
+    }
+}

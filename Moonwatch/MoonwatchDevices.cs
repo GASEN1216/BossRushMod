@@ -35,6 +35,10 @@ namespace BossRush
             var device = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<MoonwatchDeviceInteractable>(
                 mark, "Operate", Vector3.up * .9f, c => c.Bind(mark.name, seconds, title, canUse, callback));
             if (!device) throw new InvalidOperationException(mark.name);
+            // 官方交互在脚底上方 0.5 米、向前 0.2 米处查询。标记点可能在柜面里面。
+            var reach = device.GetComponent<SphereCollider>();
+            reach.center = Vector3.down * .35f;
+            reach.radius = .9f;
             return device;
         }
     }

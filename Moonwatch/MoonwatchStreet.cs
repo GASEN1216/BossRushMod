@@ -1,5 +1,7 @@
 using System;
 using BossRush.Utils;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using Role = BossRush.MoonwatchCombatTuning.Role;
 
@@ -72,6 +74,7 @@ namespace BossRush
         {
             if (!IsReady || region != "main") return;
             Expose(player.transform.position, false);
+            ValleyNoise(player.transform.position);
             if (InsideMarket(player.transform.position)) Offense();
         }
 
@@ -79,7 +82,12 @@ namespace BossRush
         {
             if (!IsReady || region != "main" || !target || target == playerHealth) return;
             foreach (var post in posts)
-                if (post.Station != 0 && post.Actor && post.Actor.Health == target) { Raise(post.Station); break; }
+                if (post.Actor && post.Actor.Health == target)
+                {
+                    if (post.Station != 0) Raise(post.Station);
+                    if (post.Napping) Rouse(post);
+                    break;
+                }
             if (damage.fromCharacter != player) return;
             var victim = target.TryGetCharacter();
             if (!victim) return;
@@ -140,6 +148,7 @@ namespace BossRush
             lit = true;
             fuse = 3;
             sounds.Play("cracker_fuse", arch);
+            show?.Cue("firecracker", 1, arch.position);
             foreach (var p in posts)
                 if (p.Role == Role.Warden && p.Alive) p.Actor.SetAimPoint(arch.position + Vector3.up);
         }
@@ -157,6 +166,7 @@ namespace BossRush
             if (toll == Toll.Fight) return;
             if (agree && (toll != Toll.Asking || !IsReady)) return;
             toll = agree && Spend(3000) ? Toll.Paid : Toll.Fight;
+            if (toll == Toll.Paid) paidOnce = true;
             if (toll != Toll.Fight) return;
             foreach (var p in posts)
                 if (Gang(p) && p.Alive)
@@ -174,12 +184,18 @@ namespace BossRush
             if (fuse > 0)
             {
                 fuse -= dt;
-                if (fuse <= 0) { crackers = 30; sounds.Play("crackers", arch); }
+                if (fuse <= 0)
+                {
+                    crackers = 30;
+                    sounds.Play("crackers", arch);
+                    show?.Loop("firecracker", 2, arch);
+                }
             }
-            else if (crackers > 0 && (crackers -= dt) <= 0 && delayedTheft)
+            else if (crackers > 0 && (crackers -= dt) <= 0)
             {
-                delayedTheft = false;
-                Robbery();
+                show?.Stop("firecracker", 2, arch);
+                show?.Loop("firecracker", 3, arch);
+                if (delayedTheft) { delayedTheft = false; Robbery(); }
             }
             if (region != "main" || toll != Toll.Waiting) return;
             var at = player.transform.position;
@@ -192,12 +208,43 @@ namespace BossRush
             var leader = posts.Find(p => p.Id == "zuodihu");
             if (leader == null || !leader.Alive || chatting || Dialogues.DialogueUI.Active) return;
             toll = Toll.Asking;
-            BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options {
-                Title = leader.Boss.Name, Body = L10n.T("保护费，三千。", "Protection money. Three thousand."),
-                ConfirmLabel = L10n.T("交三千", "Pay 3,000"), CancelLabel = L10n.T("不交", "Refuse"),
-                OnConfirm = () => { if (this && IsReady) ResolveToll(true); },
-                OnCancel = () => { if (this && IsReady) ResolveToll(false); }
-            });
+            AskForToll(leader).Forget();
+        }
+
+        private async UniTaskVoid AskForToll(Post leader)
+        {
+            chatting = true;
+            bool agree = false;
+            var line = CancellationTokenSource.CreateLinkedTokenSource(village.Token);
+            speaking = line;
+            UIInputManager.OnCancelEarly += CancelSpeech;
+            try
+            {
+                speaker = DialogueActorFactory.Create(leader.Actor.gameObject, "moonwatch_racketeer",
+                    leader.Boss.Key, Vector3.up * 1.5f);
+                if (!speaker) throw new InvalidOperationException(leader.Id);
+                int failures = DialogueManager.SequenceFailureSerial;
+                show?.Act(leader.Actor, "boss_zuodihu", "demand_fee");
+                await DialogueManager.ShowDialogueSequenceBilingual(speaker,
+                    new[] { new[] { "保护费，三千。", "Protection money. Three thousand." } }, "BossRush_Moonwatch_Demand", line.Token);
+                if (!IsReady || toll != Toll.Asking || !leader.Alive || failures != DialogueManager.SequenceFailureSerial) return;
+                int pick = await DialogueManager.ShowMultipleChoiceBilingual(speaker,
+                    new[] { new[] { "交三千", "Pay 3,000" }, new[] { "不交", "Refuse" } }, 1,
+                    "BossRush_Moonwatch_Toll", line.Token);
+                agree = pick == 0 && failures == DialogueManager.SequenceFailureSerial && !line.IsCancellationRequested;
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception e) { Debug.LogWarning("[Moonwatch] toll " + e.Message); }
+            finally
+            {
+                UIInputManager.OnCancelEarly -= CancelSpeech;
+                if (speaker && leader.Actor) DialogueActorFactory.Remove(leader.Actor.gameObject);
+                line.Dispose();
+                speaking = null;
+                speaker = null;
+                chatting = false;
+                if (IsReady && leader.Alive && toll == Toll.Asking) ResolveToll(agree);
+            }
         }
 
         private void EnforceBoundary(Post p, Vector3 at)
