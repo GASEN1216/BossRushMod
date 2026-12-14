@@ -10,6 +10,7 @@ namespace BossRush
         private ModBehaviour owner;
         private GameObject stop;
         private readonly MoonwatchZhongYi aunt = new MoonwatchZhongYi();
+        internal static MoonwatchGear Gear { get; private set; }
         internal static MoonwatchZones Zones { get; private set; }
         internal static MoonwatchStory Story { get; private set; }
         internal static MoonwatchVisits Visits { get; private set; }
@@ -22,6 +23,8 @@ namespace BossRush
         public override void OnAwake(ModBehaviour host)
         {
             owner = host;
+            if (Gear == null) Gear = new MoonwatchGear();
+            Gear.Listen();
             if (Zones == null) Zones = new MoonwatchZones();
             if (Story == null) Story = new MoonwatchStory();
             if (Visits == null) Visits = new MoonwatchVisits();
@@ -39,7 +42,7 @@ namespace BossRush
 
         private void OnApplicationQuitting() { applicationQuitting = true; }
 
-        private void OnStartedLoading(SceneLoadingContext context) { Story?.Leaving(); ClearEntry(); }
+        private void OnStartedLoading(SceneLoadingContext context) { Gear?.Clear(); Story?.Leaving(); ClearEntry(); }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode) { CaptureOutdoorSun(scene); }
 
@@ -77,6 +80,7 @@ namespace BossRush
         /// </summary>
         private void OnLevelReady()
         {
+            Gear?.Ready();
             if (!returnLightingPending || owner == null) return;
             // 撤离返航时会话组件要等官方加载走完（基地就绪之后）才销毁，这一刻它还在但已收尾，按「不在出击」算。
             MoonwatchSession session = owner.GetComponent<MoonwatchSession>();
@@ -90,6 +94,7 @@ namespace BossRush
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
             if (owner == null) return;
+            Gear?.Tick();
             Zones.Tick();
             Visits.Tick();
             Story.Tick();
@@ -168,6 +173,8 @@ namespace BossRush
             ModRaidSceneBridge.Unregister(MoonwatchRaidScene.Identity);
             if (Visits != null) Visits.Dispose();
             Visits = null;
+            Gear?.Dispose();
+            Gear = null;
             Zones?.Dispose();
             Zones = null;
             Story?.Dispose();

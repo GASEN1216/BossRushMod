@@ -368,6 +368,8 @@ echo(Moonwatch\MoonwatchServices.cs
 echo(Moonwatch\MoonwatchTransactions.cs
 echo(Moonwatch\MoonwatchMarket.cs
 echo(Moonwatch\MoonwatchStreet.cs
+echo(Moonwatch\MoonwatchModels.cs
+echo(Moonwatch\MoonwatchGear.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs
@@ -2017,6 +2019,16 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo WARNING: collectible model deploy failed.
             ) else (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
+            )
+        )
+        REM Moonwatch models (.brcm) is read on demand by MoonwatchModels from <modDir>\Assets\Moonwatch\Models.
+        if exist "Assets\Moonwatch\Models\*.brcm" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\Models" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\Models"
+            xcopy /Y /I "Assets\Moonwatch\Models\*.brcm" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\Models\" >nul
+            if errorlevel 1 (
+                echo WARNING: Moonwatch models deploy failed.
+            ) else (
+                echo Deployed Moonwatch models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\Models
             )
         )
         REM Zombie boss gear (.brcm) is read on demand by ZombieModeBossGear from <modDir>\Assets\ZombieMode\BossGear.

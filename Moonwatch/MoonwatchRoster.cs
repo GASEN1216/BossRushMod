@@ -208,6 +208,7 @@ namespace BossRush
                     EnemyOutfitKit.Equip(actor, "Armor", heavy ? 2 : p.Role == Role.Patrol ? 32 : 33);
                     if (heavy || p.Role == Role.Sentry) SkyIslandEnemyArmory.Arm(actor, SkyIslandEnemyTier.Scav);
                 }
+                if (p.Boss != null) MoonwatchModels.Dress(actor, p.Boss.Marker);
                 p.Actor = actor;
                 p.AI = ai;
                 p.Handler = damage => { CountRescue(p, damage); BeforeGuardLoot(p); };

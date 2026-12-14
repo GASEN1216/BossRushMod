@@ -336,7 +336,9 @@ def main():
     if not all(t in ensure for t in required) or 'if (!MoonwatchRaidScene.Enabled) return null;' not in extra:
         errors.append("外借陈列模型需限定在独立物品表，遵守地图门控")
     for key in ("random_teleport_potion", "mw_access_card", "mw_armory_key", "mw_film_canister",
-                "mw_claim_slip", "mw_master_negative", "mw_uncut_reel"):
+                "mw_claim_slip", "mw_master_negative", "mw_uncut_reel",
+                "mw_lift_crank", "mw_breaker_blade", "mw_pressure_lance", "mw_arrival_bell",
+                "mw_ash_treads", "mw_bear_trap_closed", "mw_bamboo_basket", "mw_guide_bullhorn", "mw_lunar_goggles"):
         if 'return "' + key + '";' not in extra:
             errors.append("独立物品缺陈列模型接线 " + key)
     for token in ("CollectiblesRuntimeModule.Current == null", "CollectibleCatalog.Get(item.TypeID)", "item.ItemGraphic != null"):

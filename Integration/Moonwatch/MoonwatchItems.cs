@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Duckov.ItemUsage;
 using UnityEngine;
 using ItemStatsSystem;
+using ItemStatsSystem.Stats;
 
 namespace BossRush
 {
@@ -169,6 +170,7 @@ namespace BossRush
                 item.Quality = def.Quality;
                 ModeFItemConfigHelper.SetHiddenMember(item, "weight", def.Weight);
                 EquipmentHelper.AddTagToItem(item, "Special");
+                if (ConfigureGear(typeId, item)) return;
                 item.MaxDurability = 0f;
                 if (def.Value == 0) EquipmentHelper.AddTagToItem(item, "NotSellable");
                 if (typeId == BossRushItemIds.MoonwatchSealedFilmCanister || typeId == BossRushItemIds.MoonwatchLocationClaimSlip)
@@ -183,6 +185,60 @@ namespace BossRush
             {
                 ModBehaviour.DevLog(LogPrefix + "配置物品失败 " + typeId + ": " + e.Message);
             }
+        }
+
+        private static int Source(int typeId)
+        {
+            switch (typeId)
+            {
+                case BossRushItemIds.MoonwatchArrivalBell:
+                case BossRushItemIds.MoonwatchDutyArmband:
+                case BossRushItemIds.MoonwatchAshTreads: return 319;
+                case BossRushItemIds.MoonwatchFloodLifeVest: return 33;
+                case BossRushItemIds.MoonwatchBambooBasket: return 36;
+                case BossRushItemIds.MoonwatchLunarGoggles: return 741;
+                default: return 0;
+            }
+        }
+
+        private static bool ConfigureGear(int typeId, Item item)
+        {
+            int source = Source(typeId);
+            if (source == 0) return false;
+            if (source == 319)
+            {
+                EquipmentHelper.AddTagToItem(item, "Totem");
+                EquipmentHelper.AddTagToItem(item, "DontDropOnDeadInSlot");
+                item.MaxDurability = 0;
+                return true;
+            }
+            // 官方穿戴槽只取 EquipmentModel。地上掉落另取本件的 ItemGraphic。
+            if (!(item.AgentUtilities.GetPrefab(CharacterEquipmentController.equipmentModelHash) is MoonwatchWearable))
+            {
+                var go = new GameObject("MoonwatchWearable_" + typeId);
+                go.transform.SetParent(CollectibleShowcaseModels.TemplateRoot(), false);
+                EquipmentFactory.BindWearableAgent(item, go.AddComponent<MoonwatchWearable>());
+            }
+            if (source == 33)
+            {
+                EquipmentHelper.AddTagToItem(item, "Armor");
+                EquipmentHelper.AddRepairableTag(item);
+                EquipmentHelper.EnsureModifierOnItem(item, "BodyArmor", ModifierType.Add, 2, true);
+                CollectibleShowcaseModels.ClearInheritedGraphic(item);
+            }
+            else
+            {
+                item.MaxDurability = 0;
+                if (source == 36)
+                {
+                    EquipmentHelper.AddTagToItem(item, "Backpack");
+                    EquipmentHelper.EnsureModifierOnItem(item, "InventoryCapacity", ModifierType.Add, 24, true);
+                    EquipmentHelper.EnsureModifierOnItem(item, "WalkSpeed", ModifierType.PercentageMultiply, -.05f, true);
+                    EquipmentHelper.EnsureModifierOnItem(item, "RunSpeed", ModifierType.PercentageMultiply, -.05f, true);
+                }
+                else EquipmentHelper.AddTagToItem(item, "FaceMask");
+            }
+            return true;
         }
 
         private static T Component<T>(Item item) where T : Component
@@ -207,8 +263,24 @@ namespace BossRush
             Definition def = GetDefinition(typeId);
             if (def == null) return false;
             Action<Item> configure = item => ConfigureItem(typeId, item);
+            int source = Source(typeId);
+            if (source == 0)
+                return RuntimeItemFallback.Ensure(typeId, def.LocKey, LogPrefix,
+                    RuntimeItemFallback.FindSmallItemSource, configure, configure);
             return RuntimeItemFallback.Ensure(typeId, def.LocKey, LogPrefix,
-                RuntimeItemFallback.FindSmallItemSource, configure, configure);
+                () => ItemAssetsCollection.GetPrefab(source), clone =>
+                {
+                    if (clone.Modifiers != null) clone.Modifiers.Clear();
+                    clone.Variables.Clear();
+                    CollectibleShowcaseModels.ClearInheritedGraphic(clone);
+                    if (source == 33)
+                    {
+                        // 只有新建模板赋初始耐久。维修损耗与现存耐久在重配时保留。
+                        clone.MaxDurability = 20;
+                        clone.Durability = 20;
+                    }
+                    configure(clone);
+                }, configure);
         }
 
         /// <summary>官方描述固定查询 DisplayNameRaw + "_Desc"，名称和描述一起随语言刷新（挂在 InjectLocalization_Extra_Integration）。</summary>

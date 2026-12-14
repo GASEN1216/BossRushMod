@@ -127,7 +127,8 @@ namespace BossRush
                 var at = player.transform.position;
                 if (!riding && navigation.InSurge(region, at))
                 {
-                    Impact(playerHealth, region == "tunnel" ? .08f : .2f, at);
+                    float damage = region == "tunnel" ? .08f : .2f;
+                    Impact(playerHealth, MoonwatchRuntimeModule.Gear?.Buoyant == true ? damage * .5f : damage, at);
                     Vector3 down = at + Vector3.back * .6f;
                     float floor;
                     if (region == "main" && world.TryGroundAt(down, out floor) && Mathf.Abs(floor-at.y) < .35f &&

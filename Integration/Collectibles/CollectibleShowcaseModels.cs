@@ -69,6 +69,15 @@ namespace BossRush
                 case BossRushItemIds.MoonwatchLocationClaimSlip: return "mw_claim_slip";
                 case BossRushItemIds.MoonwatchMasterNegativeReel: return "mw_master_negative";
                 case BossRushItemIds.MoonwatchUncutFinalReel: return "mw_uncut_reel";
+                case BossRushItemIds.MoonwatchFreightLiftCrank: return "mw_lift_crank";
+                case BossRushItemIds.MoonwatchBreakerBlade: return "mw_breaker_blade";
+                case BossRushItemIds.MoonwatchPressureLance: return "mw_pressure_lance";
+                case BossRushItemIds.MoonwatchArrivalBell: return "mw_arrival_bell";
+                case BossRushItemIds.MoonwatchAshTreads: return "mw_ash_treads";
+                case BossRushItemIds.MoonwatchBearTrap: return "mw_bear_trap_closed";
+                case BossRushItemIds.MoonwatchBambooBasket: return "mw_bamboo_basket";
+                case BossRushItemIds.MoonwatchGuideBullhorn: return "mw_guide_bullhorn";
+                case BossRushItemIds.MoonwatchLunarGoggles: return "mw_lunar_goggles";
                 default: return null;
             }
         }
@@ -119,13 +128,13 @@ namespace BossRush
             }
             if (unavailable.Contains(item.TypeID)) return null;
             template = extra == null ? BuildModelTemplate(def) ?? BuildStandeeTemplate(def, item)
-                : LoadModel(extra, null);
+                : LoadModel(extra, null, MoonwatchModels.IsFullSize(extra) ? MoonwatchModels.Folder : ModelFolder);
             if (template == null) { unavailable.Add(item.TypeID); return null; }
             templates[item.TypeID] = template;
             return template;
         }
 
-        private static Transform TemplateRoot()
+        internal static Transform TemplateRoot()
         {
             if (templateRoot == null)
             {
@@ -147,9 +156,9 @@ namespace BossRush
             });
         }
 
-        private static ItemGraphicInfo LoadModel(string key, Action<GameObject> attach)
+        private static ItemGraphicInfo LoadModel(string key, Action<GameObject> attach, string folder = ModelFolder)
         {
-            string path = ModelPath(key);
+            string path = folder == ModelFolder ? ModelPath(key) : Path.Combine(ModBehaviour.GetModPath(), folder + key + ".brcm");
             if (path == null || !File.Exists(path)) return null;
             if (!SystemInfo.SupportsTextureFormat(TextureFormat.DXT1)) return null;
             Mesh mesh = null;
