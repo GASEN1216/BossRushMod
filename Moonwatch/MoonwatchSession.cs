@@ -248,6 +248,20 @@ namespace BossRush
             }
         }
 
+#if BOSSRUSH_DEV
+        private readonly System.Diagnostics.Stopwatch loadClock = System.Diagnostics.Stopwatch.StartNew();
+        private long lastMark;
+#endif
+        [System.Diagnostics.Conditional("BOSSRUSH_DEV")]
+        private void MarkLoad(string phase)
+        {
+#if BOSSRUSH_DEV
+            long now = loadClock.ElapsedMilliseconds;
+            ModBehaviour.DevLog("[Moonwatch] LOAD " + phase + " delta=" + (now - lastMark) + " total=" + now);
+            lastMark = now;
+#endif
+        }
+
         private IEnumerator Build(Action<RaidOfficialLighting> prepareLighting)
         {
             Safe("hud", delegate
@@ -260,11 +274,14 @@ namespace BossRush
             profile = MoonwatchRaidScene.CreateProfile();
             lease = new ModRaidLease(profile);
             lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
+            MarkLoad("prepare");
             while (lease.StepPreparation()) yield return null;
+            MarkLoad("bundle");
             lighting = new RaidOfficialLighting();
             prepareLighting(lighting);
             loadStarted = true;
             lease.BeginLoad();
+            MarkLoad("dispatch");
             float deadline = Time.realtimeSinceStartup + 120;
             while (root == null && lease.Error == null && assemblyError == null && lease.HasSceneLoadTimeRemaining(ref deadline))
             {
@@ -285,12 +302,16 @@ namespace BossRush
                 throw new TimeoutException("望月川活动场景或官方相机未能就绪");
             if (root.transform.position != Vector3.zero || root.transform.localScale != Vector3.one || root.transform.rotation != Quaternion.identity)
                 throw new InvalidOperationException("望月川场景根节点变换未归一化");
+            MarkLoad("camera");
             world = new MoonwatchWorld(root);
             world.ApplyLayers();
+            MarkLoad("layers");
 
             navigation = new MoonwatchNavigation();
             navigation.ReadData(root.transform);
+            MarkLoad("read");
             navigation.Prepare();
+            MarkLoad("graph");
             profile.NavigationTiles = navigation.TileCount;
             if (navigation.States != null)
             {
@@ -305,7 +326,9 @@ namespace BossRush
             }
             if (states == null) world.Apply(false, Wet, closedDoors);
             navigation.Apply(true, false, Wet, closedDoors);
+            MarkLoad("tiles");
             show = new MoonwatchShow(root.transform);
+            MarkLoad("show");
             BindMachinery();
             BindStage();
             BindScenery();
@@ -316,6 +339,7 @@ namespace BossRush
             BindSurfaceLinks();
             PrepareCabinets();
             PrepareRoster();
+            MarkLoad("bind");
             extraction = new MoonwatchExtraction(world, this);
             MoonwatchDevices.Bind(root, "Interact/power", 5f, () => MoonwatchDevices.Power, () => IsReady && !Powered, PowerOn);
             MoonwatchDevices.Bind(root, "POI/flood", 5f, () => MoonwatchDevices.Lever,
@@ -335,6 +359,7 @@ namespace BossRush
                 yield return current;
             }
             Safe("loot_prewarm_release", delegate { (warm as IDisposable)?.Dispose(); });
+            MarkLoad("warm");
             navigationReady = true;
             deadline = Time.realtimeSinceStartup + 120;
             while ((!lease.LoadFinished || !LevelManager.AfterInit) && lease.Error == null && Time.realtimeSinceStartup < deadline) yield return null;
@@ -349,6 +374,7 @@ namespace BossRush
                 throw new InvalidOperationException(contractError);
             }
             lease.MarkInitialized();
+            MarkLoad("official");
             if (returnRequested)
             {
                 LevelManager.UnregisterWaitForInitialization(this);
@@ -368,6 +394,7 @@ namespace BossRush
             map = new MoonwatchMap(this, world, navigation, extraction);
             map.Tick(player.transform.position);
             MoonwatchRuntimeModule.Visits.Arrived();
+            MarkLoad("ready");
             Debug.Log("[Moonwatch] ENTER_PASS scene=" + entryScene.path + " spawn=" + Spawn + " exits=" + world.Exits.Count);
         }
 
@@ -384,6 +411,7 @@ namespace BossRush
             if (closed || !MoonwatchRaidScene.IsScene(scene)) return;
             try
             {
+                MarkLoad("scene_loaded");
                 entryScene = scene;
                 foreach (GameObject candidate in scene.GetRootGameObjects())
                     if (candidate.name == MoonwatchRaidScene.WorldRootName) root = candidate;
@@ -403,6 +431,7 @@ namespace BossRush
                         if (item.path == profile.SpawnLocation) item.position = spawn.position;
                 }
                 lighting.Apply(root);
+                MarkLoad("lighting");
                 LevelManager.RegisterWaitForInitialization(this);
             }
             catch (Exception e)
@@ -431,6 +460,8 @@ namespace BossRush
             catch (Exception e) { TickFault("flood", e); Close(true, "flood_failed"); return; }
             try { TickCable(advance); TickMachinery(advance); TickStage(advance); Crank(crankHandle, advance); }
             catch (Exception e) { TickFault("machinery", e); Close(true, "machinery_failed"); return; }
+            try { TickPlant(advance); }
+            catch (Exception e) { TickFault("plant", e); }
             try { TickScenery(advance); }
             catch (Exception e) { TickFault("scenery", e); Close(true, "scenery_failed"); return; }
             try { TickResidents(advance); }
@@ -566,6 +597,7 @@ namespace BossRush
             }
             Safe("street", StopStreet);
             Safe("pens", ClearPens);
+            Safe("plant", EndPlant);
             Safe("roster", ReleaseRoster);
             cabinets.Clear();
             Safe("residents", ReleaseResidents);

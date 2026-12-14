@@ -75,6 +75,8 @@ namespace BossRush
         private static bool Match(string group, int phase)
         {
             if (phase == 0) return true;
+            if (group == "Emitter_NormalGround" || group == "BeaconHousing_Glow_Loop") return phase == 1;
+            if (group == "Emitter_AshGround") return phase == 2;
             if (group.StartsWith("Stage" + phase + "_", StringComparison.Ordinal) ||
                 group.StartsWith("Phase" + phase + "_", StringComparison.Ordinal)) return true;
             if (phase == 1) return group == "Intro_Burst";
@@ -102,10 +104,11 @@ namespace BossRush
             return effect;
         }
 
-        internal void Cue(string name, int phase, Vector3 point, float duration = 6)
+        internal GameObject Cue(string name, int phase, Vector3 point, float duration = 6)
         {
             var go = Spawn(name, phase, null, point, Quaternion.identity);
             if (go) Object.Destroy(go, duration);
+            return go;
         }
 
         internal GameObject Loop(string name, int phase, Transform mount)

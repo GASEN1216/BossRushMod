@@ -82,6 +82,7 @@ namespace BossRush
                         Surface = mark.name == "field-102" || mark.name == "feimao" ? "roofs" : "main" };
                     if (mark.name == "field-100" || mark.name == "field-101" || mark.name == "field-102" || mark.name == "field-103")
                         post.Role = Role.Gang;
+                    if (n == 49) captain = post;
                     posts.Add(post);
                     BestiaryRuntimeModule.RegisterModGarrisonSlot(post.Home, -1);
                 }

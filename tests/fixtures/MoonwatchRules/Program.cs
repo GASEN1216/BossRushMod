@@ -228,6 +228,12 @@ internal static class Program
             Check(hits.Count()==2 && masks.Add(hits.Sum(i=>1<<i)), "risk");
         }
         var signals = new List<int>();
+        for (int i = 0; i < 3; i++)
+            Check(!MoonwatchPlantRules.ClearOfDoors(529,14.5f + i*7), "pit");
+        Check(!MoonwatchPlantRules.ClearOfDoors(533,35) && !MoonwatchPlantRules.ClearOfDoors(536,7)
+            && MoonwatchPlantRules.ClearOfDoors(540,23), "lift");
+        Check(MoonwatchPlantRules.InJet(14,.6f) && !MoonwatchPlantRules.InJet(14.1f,.1f)
+            && !MoonwatchPlantRules.InJet(0,-.61f) && !MoonwatchPlantRules.InJet(-1,0), "spray");
         var rain = Enumerable.Range(0, 1900);
         Check(rain.GroupBy(n => MoonwatchRules.Rain(false,n)).Select(g=>g.Count()).SequenceEqual(new[]{576,684,320,320}), "rain");
         Check(rain.All(n => MoonwatchRules.Rain(true,n) == MoonwatchEvent.Ordinary), "first rain");

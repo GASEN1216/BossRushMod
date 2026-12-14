@@ -376,6 +376,7 @@ echo(Moonwatch\MoonwatchWatch.cs
 echo(Moonwatch\MoonwatchStage.cs
 echo(Moonwatch\MoonwatchLights.cs
 echo(Moonwatch\MoonwatchShow.cs
+echo(Moonwatch\MoonwatchPlant.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs

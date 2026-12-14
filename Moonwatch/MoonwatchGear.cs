@@ -9,7 +9,7 @@ namespace BossRush
 {
     internal sealed class MoonwatchGear : IDisposable
     {
-        private sealed class Adjustment
+        internal sealed class Adjustment
         {
             private Stat stat;
             private Modifier modifier;

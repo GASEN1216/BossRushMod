@@ -62,6 +62,29 @@ namespace BossRush
         }
     }
 
+    internal static class MoonwatchPlantRules
+    {
+        internal static bool ClearOfDoors(float x, float z)
+        {
+            if (x < 525 || x > 544 || z < 7 || z > 35) return false;
+            if (Near(x, z, 533, 37) || Near(x, z, 536, 5.8f) ||
+                Near(x, z, 545.5f, 7.5f) || Near(x, z, 545.5f, 33)) return false;
+            for (int i = 0; i < 3; i++)
+                if (Near(x, z, 528.3f, 14.5f + 7 * i)) return false;
+            return true;
+        }
+
+        private static bool Near(float x, float z, float a, float b)
+        {
+            return (x-a)*(x-a) + (z-b)*(z-b) < 9;
+        }
+
+        internal static bool InJet(float along, float across)
+        {
+            return along >= 0 && along <= 14 && Math.Abs(across) <= .6f;
+        }
+    }
+
     internal sealed class MoonwatchSpot
     {
         private float exposed;
