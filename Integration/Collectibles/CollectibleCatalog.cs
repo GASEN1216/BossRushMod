@@ -286,6 +286,17 @@ namespace BossRush
 
         internal static bool IsCollectible(int typeId) { return Get(typeId) != null; }
 
+        // 读取历史登记时按完整目录验证，防止从 Dev 切回正式版导致其余系列也无法读取。
+        // 展示、发奖与新登记仍用 Count / SeriesCount 限定的目录。
+        internal static bool KnownRecord(int typeId)
+        {
+            if (IsCollectible(typeId)) return true;
+            for (int i = Count; i < Items.Length; i++) if (Items[i].TypeId == typeId) return true;
+            return false;
+        }
+
+        internal static int RecordSeriesCount { get { return SeriesTable.Length; } }
+
         internal static CollectibleSeriesInfo GetSeries(CollectibleSeries series)
         {
             int index = (int)series;

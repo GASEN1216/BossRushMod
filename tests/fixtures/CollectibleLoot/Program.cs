@@ -44,6 +44,26 @@ internal static class Program
             Check(def.LikedBy.Length == 0 && CollectibleCatalog.IsDroppable(def), "extra flags");
         }
         LocalizationCoversEveryItem();
+        SetRewardsBeatSelling();
+        var ids = SeriesIds(CollectibleSeries.Moonwatch);
+        var before = new CollectionBookData { FullPaid = true };
+        before.Registered.Add(500119);
+        var part = CollectionRegistration.Plan(before, ids.GetRange(0, 17));
+        Check(part.Cash == 0 && !part.FullNow && part.Next.FullPaid, "17 items cannot complete the set");
+        var done = CollectionRegistration.Plan(part.Next, ids);
+        Check(done.Cash == 60000 && !done.FullNow && done.Completed.Count == 1 &&
+              done.Next.RegisteredInSeries(CollectibleSeries.Moonwatch) == 18, "pay the local set once");
+        var bonus = CollectibleTuning.BonusOf(CollectibleSeries.Moonwatch);
+        Check(bonus.Stat == "ViewDistance" && bonus.Percent && bonus.Amount == .05f, "view distance");
+        string dev = CollectionBookPersistence.Encode(done.Next);
+        MoonwatchRaidScene.Enabled = false;
+        var hidden = CollectionBookPersistence.Decode(dev);
+        Check(hidden != null && hidden.Registered.Contains(500119) && hidden.RegisteredInSeries(CollectibleSeries.Moonwatch) == 0
+            && !CollectionRegistration.Plan(hidden, ids).HasWork && CollectibleTuning.BonusOf(CollectibleSeries.Moonwatch) == null,
+            "hidden records must not register or grant bonuses");
+        Check(CollectionBookPersistence.Encode(hidden) == dev, "round trip the hidden series");
+        MoonwatchRaidScene.Enabled = true;
+        Check(!CollectionRegistration.Plan(hidden, ids).HasWork, "do not pay again");
         MoonwatchRaidScene.Enabled = false;
         Console.WriteLine("CollectibleLoot: PASS (" + checks + " checks)");
     }
@@ -260,7 +280,7 @@ internal static class Program
             "registered ids are written sorted");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"registered\":[500118]}") == null, "out-of-range id rejects the save");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"registered\":[500119,500119]}") == null, "duplicate id rejects the save");
-        Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"paidSeries\":[" + CollectibleCatalog.SeriesCount + "]}") == null, "unknown series rejects the save");
+        Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"paidSeries\":[" + CollectibleCatalog.RecordSeriesCount + "]}") == null, "unknown series rejects the save");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":2}") == null, "unknown schema rejects the save");
         CollectionBookData empty = CollectionBookPersistence.Decode("{\"schemaVersion\":1}");
         Check(empty != null && empty.Registered.Count == 0 && !empty.BookUnlocked, "missing keys read as nothing happened");

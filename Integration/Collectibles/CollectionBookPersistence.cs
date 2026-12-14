@@ -234,7 +234,7 @@ namespace BossRush
                 foreach (BossRushJsonValue value in items)
                 {
                     int typeId = value == null ? -1 : value.AsInt(-1);
-                    if (!CollectibleCatalog.IsCollectible(typeId) || !data.Registered.Add(typeId)) return null;
+                    if (!CollectibleCatalog.KnownRecord(typeId) || !data.Registered.Add(typeId)) return null;
                 }
             }
             if (root.TryGetArray("paidSeries", out items))
@@ -242,7 +242,7 @@ namespace BossRush
                 foreach (BossRushJsonValue value in items)
                 {
                     int series = value == null ? -1 : value.AsInt(-1);
-                    if (series < 0 || series >= CollectibleCatalog.SeriesCount || !data.PaidSeries.Add(series)) return null;
+                    if (series < 0 || series >= CollectibleCatalog.RecordSeriesCount || !data.PaidSeries.Add(series)) return null;
                 }
             }
             return data;

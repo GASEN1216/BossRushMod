@@ -129,6 +129,8 @@ namespace BossRush
         {
             CollectibleSeriesInfo info = CollectibleCatalog.GetSeries(series);
             if (info == null || !info.CountsForSet) return 0;
+            // 望月川是两组地图藏品合成一套，十八件整套仍须高于单卖合计。
+            if (series == CollectibleSeries.Moonwatch) return LocalSeriesCash * 2;
             return info.Local ? LocalSeriesCash : GlobalSeriesCash;
         }
 
@@ -163,9 +165,14 @@ namespace BossRush
             new SeriesBonus("InventoryCapacity", 1f, false, "背包格数 +1", "Backpack slots +1"),
         };
 
+        // 官方 FogOfWarManager 直接使用 CharacterMainControl.ViewDistance。
+        private static readonly SeriesBonus MoonwatchBonus = new SeriesBonus(
+            "ViewDistance", .05f, true, "视野距离 +5%", "View distance +5%");
+
         internal static SeriesBonus BonusOf(CollectibleSeries series)
         {
             int index = (int)series;
+            if (series == CollectibleSeries.Moonwatch) return CollectibleCatalog.GetSeries(series) != null ? MoonwatchBonus : null;
             return index >= 0 && index < Bonuses.Length ? Bonuses[index] : null;
         }
 
