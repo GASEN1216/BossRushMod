@@ -22,11 +22,76 @@ internal static class Program
         throw new Exception("accepted invalid state: " + s);
     }
 
-    private static void Main()
+    private static MoonwatchConditions LoadNavigation(MoonwatchStateTable table, string text)
     {
-        const string f = "{'id':'ferry','when':'both','states':[{'id':'near','p':0.6,'default':true},{'id':'far','p':0.4,'tiles':[{'x':0,'z':1}]}]}";
+        var nav = new MoonwatchConditions(table, BossRushJsonParser.ParseOrNull(text.Replace('\'', '"')));
+        nav.Attach("main/1/2", 1);
+        nav.Attach("main/1/2", 2);
+        nav.Attach("main/1/2", 2);
+        nav.Attach("main/1/2", 3);
+        nav.Attach("main/1/2", 4);
+        nav.Attach("tunnel/3/1", 5);
+        nav.Verify();
+        return nav;
+    }
+
+    private static void NavigationCases()
+    {
+        string[] names = { "armory", "flood", "drift", "seep", "trolley" };
+        string[] lo = { "closed", "base", "clear", "low", "up" };
+        string[] hi = { "open", "peak", "stranded", "high", "down" };
+        var groups = new List<string>();
+        for (int i = 0; i < names.Length; i++)
+            groups.Add("{'id':'" + names[i] + "','when':'runtime','default':'" + lo[i]
+                + "','states':[{'id':'" + lo[i] + "'},{'id':'" + hi[i] + "'}]}");
+        var table = Parse("{'groups':[" + string.Join(",", groups) + "],'movers':[]}");
+        const string a = "[{'graph':'main','x':1,'z':2}]";
+        const string b = "[{'graph':'tunnel','x':3,'z':1}]";
+        string text = "{'conditionSets':[[],[{'armory':['open']}],[{'flood':['base']}]," +
+            "[{'flood':['base'],'drift':['clear']}],[{'armory':['open']},{'drift':['clear']}]," +
+            "[{'seep':['low'],'trolley':['down']}]],'groupTiles':{'armory':" + a
+            + ",'flood':" + a + ",'drift':" + a + ",'seep':" + b + ",'trolley':" + b + "}}";
+        var nav = LoadNavigation(table, text);
+        for (int n = 0; n < 32; n++)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                string key = nav.Select(names[i], (n & (1 << i)) == 0 ? lo[i] : hi[i]).Single();
+                Check(key == (i < 3 ? "main/1/2" : "tunnel/3/1"), "group tiles");
+            }
+            nav.Evaluate();
+            Check(nav.Open[0] && nav.Open[1] == ((n & 1) != 0) && nav.Open[2] == ((n & 2) == 0), "independent gate and flood");
+            Check(nav.Open[3] == ((n & 6) == 0) && nav.Open[4] == ((n & 5) != 4), "AND/OR, shared main tile");
+            Check(nav.Open[5] == ((n & 24) == 16), "seep and trolley");
+            Check(nav.Flooded[2] && nav.Flooded[3] == ((n & 4) == 0) && !nav.Flooded[1], "flood hazard surface");
+        }
+        nav.Select("flood", "base");
+        nav.Select("armory", "closed");
+        nav.Select("seep", "low");
+        nav.Evaluate();
+        Check(!nav.Open[1] && nav.Open[2] && nav.Open[5], "restore while locked");
+        foreach (string bad in new[] { text.Replace("'armory':" + a, "'armory':[]"),
+            text.Replace("'drift':" + a, "'drift':" + b), text.Replace("'low'", "'bogus'"),
+            text.Replace("'open'", "'closed','closed'"), text.Replace("'trolley'", "'cart'") })
+        {
+            try { LoadNavigation(table, bad); }
+            catch (FormatException) { continue; }
+            throw new Exception("invalid navigation accepted " + bad);
+        }
+    }
+
+    private static void Main(string[] args)
+    {
+        NavigationCases();
+        const string f = "{'id':'ferry','when':'both','states':[{'id':'near','p':0.6,'default':true},{'id':'far','p':0.4}]}";
         const string a = "{'id':'flat_01','when':'runtime','default':'standing','states':[{'id':'standing'},{'id':'left'},{'id':'right'}]}";
-        string input = "{'groups':[" + f + "," + a + "],'movers':[{'id':'boat','path':'Movers/boat','group':'ferry'}]}";
+        const string mover = "{'id':'boat','path':'Movers/boat','group':'ferry','poses':[" +
+            "{'id':'near','position':[1,2,3],'rotation':[0,0,0]},{'id':'far','position':[5,6,7],'rotation':[0,1,0]}]}";
+        const string joint = "{'id':'boat','path':'Movers/boat','parent':null,'origin':[1,2,3],'bind':[1,2,3]}";
+        string input = "{'groups':[" + f + "," + a + "],'movers':[" + mover + "],'hierarchy':[" + joint + "]}";
+        Reject(input.Replace("'parent':null", "'parent':'Movers/boat'"));
+        Reject(input.Replace("'bind':[1,2,3]", "'bind':[1,2]"));
+        Reject(input.Replace("'rotation':[0,1,0]", "'rotation':[0,1,null]"));
         var table = Parse(input);
         var ferry = table.Groups["ferry"];
         Check(ferry.Roll(.59).Path == "States/ferry/near" && ferry.Roll(.61).Id == "far", "ferry roll");
@@ -34,7 +99,7 @@ internal static class Program
         Reject(input.Replace("0.4","0.3"));
         Reject(input.Replace("Movers/boat","Movers/other"));
         Reject(input.Replace("'default':true","'default':false"));
-        Reject(input.Replace("'id':'left'","'id':'left','tiles':[{'x':0,'z':1}]"));
+        Reject(input.Replace("'id':'left'","'id':'left','path':'States/flat_01/right'"));
         Reject(input.Replace("'id':'right'","'id':'left'"));
 
         // 每一页都只依赖自己的一组，不因其它区已收齐而提前点亮。
@@ -59,11 +124,11 @@ internal static class Program
             MoonwatchRooms.Offset(MoonwatchRooms.GuardLayer(i), out east, out height);
             Check(east>=1100 && (i!=62 || height==-8), "new posts");
         }
-        string export = Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_PROTOTYPE");
+        string export = args.Length == 1 ? args[0] : Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_PROTOTYPE");
         if (!string.IsNullOrEmpty(export))
         {
             var data = new MoonwatchStateTable(BossRushJsonParser.ParseOrNull(System.IO.File.ReadAllText(export)));
-            Check(data.Groups.Count == 63 && data.Movers.Count == 49, "v0.5 state catalogue");
+            Check(data.Groups.Count == 63 && data.Movers.Count == 49 && data.MotionOrder.Count == 49 && data.Groups.Values.Sum(g => g.Choices.Count) == 154, "v0.5 state catalogue");
             for (int i=1;i<=12;i++)
             {
                 string id = "flat_" + i.ToString("00");

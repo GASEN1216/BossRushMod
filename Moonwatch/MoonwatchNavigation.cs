@@ -18,13 +18,17 @@ namespace BossRush
             internal int[] Indices, Bits;
             internal string[] Doors;
             internal int Conditions;
-            internal int[] Filter(int mask, HashSet<string> closed)
+            internal int[] Filter(int mask, HashSet<string> closed, MoonwatchConditions conditions)
             {
                 if (Conditions == 0) return (int[])Indices.Clone();
                 var result = new List<int>(Indices.Length);
                 for (int n = 0; n < Bits.Length; ++n)
                 {
-                    if ((Bits[n] & mask) != 0 || (Doors[n] != null && closed.Contains(Doors[n]))) continue;
+                    if (conditions != null)
+                    {
+                        if (!conditions.Open[Bits[n]]) continue;
+                    }
+                    else if ((Bits[n] & mask) != 0 || (Doors[n] != null && closed.Contains(Doors[n]))) continue;
                     for (int j = 0; j < 3; j++) result.Add(Indices[n * 3 + j]);
                 }
                 return result.ToArray();
@@ -41,6 +45,13 @@ namespace BossRush
         }
 
         private readonly List<Layer> layers = new List<Layer>();
+        // 公开接入只放行设计复核过的整组引用，未知版本不能降级成旧禁行位。
+        private const string ReviewedStates = "a1c9220f07568c848ba006d6e3aa5e11840ad7bdae19b59807b6c44783f22639";
+        private static readonly string ReviewedMechanisms = null;
+        private static readonly string ReviewedNavigation = null;
+        private MoonwatchConditions conditions;
+        private readonly Dictionary<string, Tile> byKey = new Dictionary<string, Tile>();
+        internal int TileCount { get { return byKey.Count; } }
         private AstarPath owner;
         private int previousMask;
         private HashSet<string> previousDoors = new HashSet<string>();
@@ -67,16 +78,19 @@ namespace BossRush
         {
             var director = world.Find("Navigation").GetComponent<PlayableDirector>();
             if (director == null || director.enabled) throw new InvalidOperationException("导航引用表无效");
-            Mechanisms = Read(director, "mechanisms", "2ab631de2b2b16c64007c58cdcf99ff67835c2f890886de8fe4691134710dcd1");
             bool found;
-            var asset = director.GetReferenceValue(new PropertyName("states"), out found) as TextAsset;
+            director.GetReferenceValue(new PropertyName("states"), out found);
             if (found)
             {
-                if (!asset) throw new FormatException("states.json");
-                States = new MoonwatchStateTable(BossRushJsonParser.ParseOrNull(asset.text)
-                    ?? throw new FormatException("states.json"));
+                States = new MoonwatchStateTable(Read(director, "states", ReviewedStates));
+                if (ReviewedMechanisms == null || ReviewedNavigation == null)
+                    throw new InvalidOperationException("5.2 的机制与导航摘要尚未复核");
             }
-            var nav = Read(director, "navigation", "55140cde6e54848b7732d915dabc8e50ecc68740c93699b2f45ddec96c97c7e1");
+            Mechanisms = Read(director, "mechanisms", found ? ReviewedMechanisms :
+                "2ab631de2b2b16c64007c58cdcf99ff67835c2f890886de8fe4691134710dcd1");
+            var nav = Read(director, "navigation", found ? ReviewedNavigation :
+                "55140cde6e54848b7732d915dabc8e50ecc68740c93699b2f45ddec96c97c7e1");
+            if (found) conditions = new MoonwatchConditions(States, nav);
             Hops = nav.GetArray("hops");
             int triangles = 0, blocks = 0;
             foreach (var row in nav.GetArray("graphs"))
@@ -93,12 +107,26 @@ namespace BossRush
                 {
                     var t = ParseTile(layer, tile);
                     layer.Tiles.Add(t);
+                    byKey.Add(MoonwatchConditions.Key(layer.Id, t.X, t.Z), t);
                     triangles += t.Bits.Length;
                     blocks++;
                 }
             }
-            if (triangles != 245073 || blocks != 576 || layers.Count != 9)
-                throw new InvalidOperationException("导航表不完整");
+            if (conditions == null)
+            {
+                if (triangles != 245073 || blocks != 576 || layers.Count != 9)
+                    throw new InvalidOperationException("导航表不完整");
+            }
+            else
+            {
+                conditions.Verify();
+                var graphs = new HashSet<string>();
+                foreach (var l in layers)
+                    if (!graphs.Add(l.Id) || l.Tiles.Count == 0) throw new FormatException("重复或空图 " + l.Id);
+                foreach (string id in new[] { "main", "tunnel", "G", "T", "D", "air_raid", "archive", "observatory",
+                    "obs2", "obs3", "obs4", "conveyor", "soundstage", "tower" })
+                    if (!graphs.Contains(id)) throw new FormatException("缺少寻路图 " + id);
+            }
         }
 
         private Tile ParseTile(Layer layer, BossRushJsonValue tile)
@@ -121,9 +149,20 @@ namespace BossRush
                 if (index < 0 || index >= points.Count) throw new InvalidOperationException("三角形越界");
                 t.Indices[i] = index;
             }
+            string key = MoonwatchConditions.Key(layer.Id, t.X, t.Z);
             for (int i = 0; i < bits.Count; i++)
             {
                 int flag = bits[i].AsInt(-1);
+                if (conditions != null)
+                {
+                    t.Bits[i] = flag;
+                    if (flag != 0)
+                    {
+                        conditions.Attach(key, flag);
+                        t.Conditions = 1;
+                    }
+                    continue;
+                }
                 if ((flag & ~14) != 0) throw new InvalidOperationException("未知导航条件");
                 t.Conditions |= t.Bits[i] = flag;
                 if ((flag & 8) == 0) continue;
@@ -137,49 +176,12 @@ namespace BossRush
         }
 
         internal MoonwatchStateTable States { get; private set; }
-        private readonly Dictionary<Tile, Tile> selectedTiles = new Dictionary<Tile, Tile>();
-        private readonly Dictionary<MoonwatchStateTable.Choice, Dictionary<Tile, Tile>> patches =
-            new Dictionary<MoonwatchStateTable.Choice, Dictionary<Tile, Tile>>();
         private readonly HashSet<Tile> dirty = new HashSet<Tile>();
-
-        // 差块始终相对于基底。切回默认必须还原所有上一个状态独有的块。
-        internal void PrepareStates()
-        {
-            if (States == null) return;
-            foreach (var group in States.Groups.Values)
-                foreach (var option in group.Choices)
-                {
-                    if (option.ChangedCells > 0 && option.Tiles.Count == 0)
-                        throw new FormatException("状态缺导航差块 " + option.Path);
-                    var changes = new Dictionary<Tile, Tile>();
-                    foreach (var row in option.Tiles)
-                    {
-                        string id = row.GetString("graph", group.Region);
-                        var layer = layers.Find(l => l.Id == id);
-                        if (layer == null) throw new FormatException("未知图 " + id);
-                        var replacement = ParseTile(layer, row);
-                        var source = layer.Tiles.Find(t => t.X == replacement.X && t.Z == replacement.Z);
-                        if (source == null) throw new FormatException("差块没有基底 " + id);
-                        changes.Add(source, replacement);
-                    }
-                    patches.Add(option, changes);
-                }
-        }
 
         internal void Select(MoonwatchStateTable.Choice previous, MoonwatchStateTable.Choice next)
         {
             if (previous == next) return;
-            if (previous != null)
-                foreach (Tile tile in patches[previous].Keys)
-                {
-                    selectedTiles.Remove(tile);
-                    dirty.Add(tile);
-                }
-            foreach (var change in patches[next])
-            {
-                selectedTiles[change.Key] = change.Value;
-                dirty.Add(change.Key);
-            }
+            foreach (var key in conditions.Select(next.GroupId, next.Id)) dirty.Add(byKey[key]);
         }
 
         private string DoorAt(Vector3 center)
@@ -216,10 +218,9 @@ namespace BossRush
             if (!dark)
             foreach (var source in layer.Tiles)
             {
-                Tile tile;
-                if (!selectedTiles.TryGetValue(source, out tile)) tile = source;
+                Tile tile = source;
                 Vector3 shift = new Vector3(tile.X*tileSize,0,tile.Z*tileSize);
-                var indices = tile.Filter(previousMask, previousDoors);
+                var indices = tile.Filter(previousMask, previousDoors, conditions);
                 for (int i=0;i<indices.Length;i+=3)
                 {
                     var a = ((Vector3)tile.Points[indices[i]] + shift)*2;
@@ -281,10 +282,10 @@ namespace BossRush
                 local -= new Vector3(x, 0, z) * tileSize;
                 foreach (var tile in layer.Tiles)
                 {
-                    if (tile.X != x || tile.Z != z || (tile.Conditions & 2) == 0) continue;
+                    if (tile.X != x || tile.Z != z || (conditions == null && (tile.Conditions & 2) == 0)) continue;
                     for (int i = 0; i < tile.Bits.Length; i++)
                     {
-                        if ((tile.Bits[i] & 2) == 0) continue;
+                        if (conditions != null ? !conditions.Flooded[tile.Bits[i]] : (tile.Bits[i] & 2) == 0) continue;
                         Vector3 a = (Vector3)tile.Points[tile.Indices[3*i]];
                         Vector3 b = (Vector3)tile.Points[tile.Indices[3*i+1]];
                         Vector3 c = (Vector3)tile.Points[tile.Indices[3*i+2]];
@@ -308,6 +309,11 @@ namespace BossRush
         {
             int mask = (peak ? 2 : 0) | (wet ? 4 : 0);
             int changed = (mask ^ previousMask) | (previousDoors.SetEquals(closed) ? 0 : 8);
+            if (conditions != null)
+            {
+                changed = 0;
+                conditions.Evaluate();
+            }
             if (!initial && changed == 0 && dirty.Count == 0) return;
             Exception fault = null;
             owner.AddWorkItem(context =>
@@ -326,11 +332,10 @@ namespace BossRush
                         {
                             foreach (var source in l.Tiles)
                             {
-                                Tile t;
-                                if (!selectedTiles.TryGetValue(source, out t)) t = source;
+                                Tile t = source;
                                 if (!initial && !dirty.Contains(source) && (changed & t.Conditions) == 0) continue;
                                 if (!batch) { g.StartBatchTileUpdate(); batch = true; }
-                                var indices = t.Filter(mask, closed);
+                                var indices = t.Filter(mask, closed, conditions);
                                 g.ReplaceTile(t.X, t.Z, (Int3[])t.Points.Clone(), indices, new uint[indices.Length/3], false);
                             }
                         }
@@ -369,8 +374,8 @@ namespace BossRush
             foreach (var l in layers)
                 if (l.Graph != null && owner != null && owner.data != null) owner.data.RemoveGraph(l.Graph);
             layers.Clear();
-            selectedTiles.Clear();
-            patches.Clear();
+            conditions = null;
+            byKey.Clear();
             dirty.Clear();
             States = null;
             owner = null;

@@ -10,6 +10,7 @@
     <Compile Include="../../../Moonwatch/MoonwatchRoutes.cs" />
     <None Include="../../../Assets/Data/MoonwatchRoutes.json" Link="Assets/Data/MoonwatchRoutes.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../../Moonwatch/MoonwatchStateTable.cs" />
+    <Compile Include="../../../Moonwatch/MoonwatchConditions.cs" />
     <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />
     <Compile Include="../../../Utilities/SimpleJsonHelper.cs" />
   </ItemGroup>

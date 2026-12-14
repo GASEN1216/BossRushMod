@@ -16,7 +16,6 @@ namespace BossRush
         internal MoonwatchStates(Transform world, MoonwatchNavigation navigation)
         {
             nav = navigation;
-            nav.PrepareStates();
             foreach (var group in nav.States.Groups.Values)
                 foreach (var state in group.Choices)
                 {
@@ -41,10 +40,15 @@ namespace BossRush
                 foreach (var option in group.Choices) nodes[option.Path].SetActive(option == target);
                 active.Add(group.Id, target);
                 nav.Select(null, target);
-                foreach (var pair in nav.States.Movers)
-                    if (pair.Value.GetString("group", "") == group.Id &&
-                        pair.Value.GetArray("poses").Exists(v => v.GetString("id", "") == target.Id))
-                        Pose(pair.Key, target.Id);
+            }
+            // 作者姿态为世界坐标，父件先于子件就位，避免父件二次带动子件。
+            foreach (string id in nav.States.MotionOrder)
+            {
+                var mover = nav.States.Movers[id];
+                string group = mover.GetString("group", "");
+                string state = Current(group);
+                if (state != null && mover.GetArray("poses").Exists(v => v.GetString("id", "") == state))
+                    Pose(id, state);
             }
             Physics.SyncTransforms();
         }
@@ -63,22 +67,39 @@ namespace BossRush
 
         internal void Switch(string group, string id, bool peak, bool wet, HashSet<string> closed)
         {
+            SwitchTogether(group, id, null, null, peak, wet, closed);
+        }
+
+        internal void SwitchTogether(string group, string id, string linked, string linkedId,
+            bool peak, bool wet, HashSet<string> closed)
+        {
             var previous = active[group];
             var next = nav.States.Groups[group].Find(id);
-            if (previous == next) return;
-            // 先提交导航，失败时状态节点仍然是旧的。写块失败必须按原样重放已经写过的部分。
+            var oldLink = linked == null ? null : active[linked];
+            var newLink = linked == null ? null : nav.States.Groups[linked].Find(linkedId);
+            if (previous == next && oldLink == newLink) return;
+            // 洪峰和渗水一起筛选，共块只提交一次。导航写入失败先回放上一组合，实体仍保留原态。
             nav.Select(previous, next);
+            if (linked != null) nav.Select(oldLink, newLink);
             try { nav.Apply(false, peak, wet, closed); }
             catch
             {
                 nav.Select(next, previous);
+                if (linked != null) nav.Select(newLink, oldLink);
                 nav.Apply(false, peak, wet, closed);
                 throw;
             }
+            Show(previous, next);
+            if (linked != null) Show(oldLink, newLink);
+            Physics.SyncTransforms();
+        }
+
+        private void Show(MoonwatchStateTable.Choice previous, MoonwatchStateTable.Choice next)
+        {
+            if (previous == next) return;
             nodes[previous.Path].SetActive(false);
             nodes[next.Path].SetActive(true);
-            Physics.SyncTransforms();
-            active[group] = next;
+            active[next.GroupId] = next;
         }
 
         internal bool HasMotion(string id)
@@ -88,7 +109,7 @@ namespace BossRush
 
         private static Vector3 Vector(BossRushJsonValue row, string name)
         {
-            var v = row.GetArray(name);
+            var v = name == null ? row.Items : row.GetArray(name);
             if (v.Count != 3) throw new FormatException("姿态 " + name);
             return new Vector3(v[0].AsFloat(0), v[1].AsFloat(0), v[2].AsFloat(0));
         }
@@ -96,7 +117,12 @@ namespace BossRush
         // 作者原始欧拉角为 Three.js XYZ 弧度。北向翻转 Z，绕 X 和 Y 的角度需反号。
         private static Quaternion Rotation(BossRushJsonValue row)
         {
-            var v = Vector(row, "rotation") * Mathf.Rad2Deg;
+            return Rotation(Vector(row, "rotation"));
+        }
+
+        private static Quaternion Rotation(Vector3 radians)
+        {
+            var v = radians * Mathf.Rad2Deg;
             return Quaternion.AngleAxis(-v.x, Vector3.right) * Quaternion.AngleAxis(-v.y, Vector3.up)
                 * Quaternion.AngleAxis(v.z, Vector3.forward);
         }
@@ -115,9 +141,17 @@ namespace BossRush
             int i = Mathf.Min(poses.Count - 2, Mathf.FloorToInt(index));
             var a = poses[i];
             var b = poses[i+1];
-            movers[id].SetPositionAndRotation(
-                Vector3.Lerp(Vector(a,"position"), Vector(b,"position"), index-i),
-                Quaternion.Slerp(Rotation(a), Rotation(b), index-i));
+            Vector3 position = Vector3.Lerp(Vector(a, "position"), Vector(b, "position"), index - i);
+            var route = nav.States.Movers[id].GetArray("route");
+            if (route.Count >= 2)
+            {
+                float t = Mathf.Clamp01(progress) * (route.Count - 1);
+                int j = Mathf.Min(route.Count - 2, Mathf.FloorToInt(t));
+                position = Vector3.Lerp(Vector(route[j], null), Vector(route[j + 1], null), t - j);
+            }
+            // 月亮沿路滚过多圈。四元数最短弧会吃掉作者指定的整圈。
+            var rotation = Rotation(Vector3.Lerp(Vector(a, "rotation"), Vector(b, "rotation"), index - i));
+            movers[id].SetPositionAndRotation(position, rotation);
         }
     }
 }

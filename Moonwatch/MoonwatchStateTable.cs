@@ -8,10 +8,9 @@ namespace BossRush
     {
         internal sealed class Choice
         {
-            internal string Id, Path;
+            internal string Id, Path, GroupId;
             internal float Probability;
             internal int ChangedCells;
-            internal List<BossRushJsonValue> Tiles;
         }
 
         internal sealed class Group
@@ -42,6 +41,28 @@ namespace BossRush
         internal readonly Dictionary<string, Group> Groups = new Dictionary<string, Group>(StringComparer.Ordinal);
         internal readonly Dictionary<string, BossRushJsonValue> Movers = new Dictionary<string, BossRushJsonValue>(StringComparer.Ordinal);
 
+        internal readonly List<string> MotionOrder = new List<string>();
+
+        private static void CheckPoint(BossRushJsonValue v)
+        {
+            if (v == null || v.Items == null || v.Items.Count != 3) throw new FormatException("缺姿态坐标");
+            foreach (var x in v.Items)
+            {
+                float n = x.AsFloat(float.NaN);
+                if (float.IsInfinity(n) || float.IsNaN(n)) throw new FormatException("无效姿态坐标");
+            }
+        }
+
+        private void Chain(string name, Dictionary<string, string> parents, HashSet<string> stack)
+        {
+            if (MotionOrder.Contains(name)) return;
+            if (!parents.ContainsKey(name) || !stack.Add(name)) throw new FormatException("运动链缺件或有环 " + name);
+            string parent = parents[name];
+            if (parent != null) Chain(parent, parents, stack);
+            MotionOrder.Add(name);
+            stack.Remove(name);
+        }
+
         private static string Id(BossRushJsonValue item)
         {
             string id = item.GetString("id", "");
@@ -52,7 +73,6 @@ namespace BossRush
 
         internal MoonwatchStateTable(BossRushJsonValue root)
         {
-            var owners = new Dictionary<string, string>();
             foreach (var row in root.GetArray("groups"))
             {
                 var group = new Group { Id = Id(row), Region = row.GetString("region", "main"), When = row.GetString("when", "") };
@@ -68,22 +88,14 @@ namespace BossRush
                     float p = state.GetFloat("p", 0);
                     if (state.GetString("path", path) != path || !seen.Add(id) || !(p >= 0 && p <= 1))
                         throw new FormatException(path);
-                    var choice = new Choice { Id = id, Path = path, Probability = p, ChangedCells = state.GetInt("changed", 0), Tiles = state.GetArray("tiles") };
+                    var choice = new Choice { Id = id, Path = path, GroupId = group.Id,
+                        Probability = p, ChangedCells = state.GetInt("changed", 0) };
+                    if (choice.ChangedCells < 0) throw new FormatException(path);
                     if (state.GetBool("default", false) || row.GetString("default", "") == id)
                     {
                         if (group.Baseline != null) throw new FormatException("重复默认态 " + path);
                         group.Baseline = choice;
                     }
-                    var tiles = new HashSet<string>();
-                    if (choice.Tiles != null)
-                        foreach (var tile in choice.Tiles)
-                        {
-                            string key = tile.GetString("graph", group.Region) + "/" + tile.GetInt("x", -1) + "/" + tile.GetInt("z", -1);
-                            string owner;
-                            if (!tiles.Add(key) || (owners.TryGetValue(key, out owner) && owner != group.Id))
-                                throw new FormatException("状态差块重叠 " + key);
-                            owners[key] = group.Id;
-                        }
                     sum += p;
                     group.Choices.Add(choice);
                 }
@@ -97,8 +109,32 @@ namespace BossRush
                 if (mover.GetString("path", path) != path) throw new FormatException(path);
                 string owner = mover.GetString("group", "");
                 if (owner.Length != 0 && !Groups.ContainsKey(owner)) throw new FormatException("可动件缺组 " + path);
+                var poses = new HashSet<string>();
+                foreach (var pose in mover.GetArray("poses"))
+                {
+                    if (!poses.Add(Id(pose))) throw new FormatException("重复姿态 " + id);
+                    CheckPoint(pose.GetProperty("position"));
+                    CheckPoint(pose.GetProperty("rotation"));
+                }
+                if (poses.Count < 2 || mover.GetArray("route").Count == 1)
+                    throw new FormatException("运动路径不完整 " + id);
+                foreach (var point in mover.GetArray("route")) CheckPoint(point);
                 Movers.Add(id, mover);
             }
+            var parents = new Dictionary<string, string>();
+            foreach (var joint in root.GetArray("hierarchy"))
+            {
+                string id = Id(joint);
+                if (!Movers.ContainsKey(id) || joint.GetString("path", "") != "Movers/" + id || parents.ContainsKey(id))
+                    throw new FormatException("运动链标识 " + id);
+                CheckPoint(joint.GetProperty("origin"));
+                CheckPoint(joint.GetProperty("bind"));
+                string parent = joint.GetString("parent", null);
+                if (parent != null && !parent.StartsWith("Movers/", StringComparison.Ordinal))
+                    throw new FormatException("运动链父节点 " + id);
+                parents.Add(id, parent == null ? null : parent.Substring(7));
+            }
+            foreach (string id in Movers.Keys) Chain(id, parents, new HashSet<string>());
         }
     }
 }

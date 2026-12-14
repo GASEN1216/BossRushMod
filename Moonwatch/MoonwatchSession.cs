@@ -108,8 +108,7 @@ namespace BossRush
             if (states != null)
             {
                 if (high) baseSeep = states.Current("seep");
-                states.Switch("flood", high ? "peak" : "base", high, Wet, closedDoors);
-                states.Switch("seep", high ? "high" : baseSeep, high, Wet, closedDoors);
+                states.SwitchTogether("flood", high ? "peak" : "base", "seep", high ? "high" : baseSeep, high, Wet, closedDoors);
                 for (int i = 1; i <= 3; i++) states.Move("spillway_" + i, high ? 1 : 0);
             }
             else
@@ -267,6 +266,7 @@ namespace BossRush
             navigation = new MoonwatchNavigation();
             navigation.ReadData(root.transform);
             navigation.Prepare();
+            profile.NavigationTiles = navigation.TileCount;
             if (navigation.States != null)
             {
                 states = new MoonwatchStates(root.transform, navigation);
