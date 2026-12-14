@@ -9,7 +9,7 @@ B. 选群系：百兽志只在 TryGetRaidNow 里调两条判据（先 Mod 图、
    「官方图才接入」那句（!biome.Official 就 return null）整个 Bestiary/ 里不许再有。
 C. 数据表校验：BestiaryCatalog 不再拒收 Mod 图的环带规则；天空岛单列一条规则（HauntOnlyBiome 常量 + ValidateHaunts），
    其余群系照旧（细则在 BestiaryDataRegistryGuard、BestiaryAbilityGuard 的 I 节与执行回归 BestiaryRules）。
-D. 守备登记：只在五个 Mod 刷怪文件里调 BestiaryRuntimeModule.RegisterModGarrisonSlot / RegisterModGarrisonCharacter，
+D. 守备登记：只在登记的 Mod 刷怪文件里调 BestiaryRuntimeModule.RegisterModGarrisonSlot / RegisterModGarrisonCharacter，
    每处的语句钉死在它该在的方法里（开局报计划槽位，角色留下时报角色）；别的文件调用就红。
 E. 巢穴在场景包子场景（buildIndex -1）上也认得出已加载：BestiaryLairs 用 NotLoaded 哨兵区分「没加载」与「-1」。
 出没点、巢穴点「落在走得到的地面上」由属性测试 BestiaryModMapPointsPropertyTest 复算；本守卫只管结构。
@@ -39,6 +39,8 @@ GATE_ONCE = ["!level.IsRaidMap", "!LevelManager.AfterInit", "ModBehaviour.IsMode
 
 # (文件, 方法签名, 方法里那一句) —— 登记的全部调用点。
 SLOT_SITES = [
+    ("Moonwatch/MoonwatchRoster.cs", "private void PrepareRoster()",
+     "posts.Add(post); BestiaryRuntimeModule.RegisterModGarrisonSlot(post.Home, -1);"),
     ("Tidegate/TidegateEnemies.cs", "internal TidegateEnemies(",
      "foreach (Slot slot in slots) BestiaryRuntimeModule.RegisterModGarrisonSlot(slot.Origin, -1);"),
     ("LastShiftYard/LastShiftEnemies.cs", "internal LastShiftEnemies(",
@@ -51,6 +53,7 @@ SLOT_SITES = [
      "for (int i = 0; i < cells.Length; i++) BestiaryRuntimeModule.RegisterModGarrisonSlot(Position(cells[i]), -1);"),
 ]
 CHARACTER_SITES = [
+    ("Moonwatch/MoonwatchRoster.cs", "keep = p.Issued = true; BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor);"),
     ("Tidegate/TidegateEnemies.cs", "retained = true; SpawnedCount++; BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);"),
     ("LastShiftYard/LastShiftEnemies.cs", "retained = true; if (g.Squad != null) garrisonSpawned++; else if (TrainEscort(g)) trainSpawned++; else spawned++; "
                                           "BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);"),
@@ -141,7 +144,7 @@ def main():
         where = {rel: src.count(needle) for rel, src in sources.items() if needle in src}
         expected = {site[0]: 1 for site in sites}
         if where != expected:
-            errors.append("D %s 只许在五个 Mod 刷怪文件里各调一次：期望 %s，实际 %s" % (name, sorted(expected), where))
+            errors.append("D %s 只许在登记的 Mod 刷怪文件里各调一次：期望 %s，实际 %s" % (name, sorted(expected), where))
     for rel, signature, statement in SLOT_SITES:
         body = compact(method_body(sources.get(rel, ""), signature))
         if statement not in body:

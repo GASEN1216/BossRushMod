@@ -60,6 +60,7 @@ namespace BossRush
         private void SelectTrip(bool first)
         {
             rng = new System.Random(Guid.NewGuid().GetHashCode());
+            firstJourney = first;
             Spawn = first ? "S1" : new [] { "W1", "W2", "W3", "S1", "S2", "E1", "E2", "E3" }[rng.Next(8)];
             Bus = first || rng.Next(2) == 0;
             Truck = rng.Next(2) == 0;
@@ -110,6 +111,7 @@ namespace BossRush
             if (Powered || !IsReady) return;
             Powered = true;
             sounds.Play("power_on", root.transform.Find("Markers/Interact/power"));
+            Recall(root.transform.Find("Markers/Interact/power").position, 3);
             Status(MoonwatchDevices.Powered, false);
         }
 
@@ -253,7 +255,9 @@ namespace BossRush
             navigation.Apply(true, false, Wet, closedDoors);
             BindMachinery();
             BindLinks();
+            BindSurfaceLinks();
             PrepareCabinets();
+            PrepareRoster();
             extraction = new MoonwatchExtraction(world, this);
             MoonwatchDevices.Bind(root, "Interact/power", 5f, () => MoonwatchDevices.Power, () => IsReady && !Powered, PowerOn);
             MoonwatchDevices.Bind(root, "POI/flood", 5f, () => MoonwatchDevices.Lever,
@@ -364,6 +368,8 @@ namespace BossRush
             catch (Exception e) { TickFault("flood", e); Close(true, "flood_failed"); return; }
             try { TickCable(advance); TickMachinery(advance); Crank(crankHandle, advance); }
             catch (Exception e) { TickFault("machinery", e); Close(true, "machinery_failed"); return; }
+            try { TickRoster(advance); }
+            catch (Exception e) { TickFault("roster", e); }
             try { TickCabinets(advance); }
             catch (Exception e) { TickFault("loot", e); }
             try { world.Focus(player.transform.position); }
@@ -484,6 +490,7 @@ namespace BossRush
                 if (playerHealth != null) playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);
                 subscribed = false;
             }
+            Safe("roster", ReleaseRoster);
             cabinets.Clear();
             knownLoot.Clear();
             Safe("extraction", delegate { if (extraction != null) extraction.Dispose(); });

@@ -66,6 +66,41 @@ internal static class Program
         Check(attempts==2 && cursor.Index==0, "throttle");
         Check(!cursor.Tick(4,0,1,20,send) && !cursor.Tick(23,2,1,20,send) &&
               !cursor.Tick(24,0,1,20,send) && cursor.Tick(44,0,1,20,send) && cursor.Index==1, "dwell");
+        var routes = MoonwatchRoutes.Read();
+        Check(routes.Count == 11 && routes["convoy"].Points.Length == 36, "convoy");
+        Check(routes["herd_e"].Wait.Sum() == 20 && routes["herd_w"].Wait.Sum() == 20, "herd");
+        foreach (var route in routes.Values.Where(v => v.Id.StartsWith("squad_")))
+        {
+            Check(route.Wait.Count(w => w == 35) == 2, "search times");
+            var pts = route.Points;
+            Check(pts[pts.Length - 1].x == 222 && pts[pts.Length - 1].z == 101, "east tunnel");
+            Check(Enumerable.Range(1, pts.Length - 1).Count(n => pts[n].y != pts[n - 1].y) == 2, "stairs");
+        }
+        string raw = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets/Data/MoonwatchRoutes.json"));
+        bool invalidRoute = false;
+        try { MoonwatchRoutes.Parse(raw.Replace("squad_W3", "lost")); }
+        catch (FormatException) { invalidRoute = true; }
+        Check(invalidRoute, "missing route rejected");
         Console.WriteLine("PASS MoonwatchRules");
+    }
+}
+
+namespace UnityEngine
+{
+    public struct Vector3
+    {
+        public readonly float x, y, z;
+        public Vector3(float a, float b, float c) { x = a; y = b; z = c; }
+    }
+    public static class Debug
+    {
+        public static void LogWarning(string text) { throw new Exception(text); }
+    }
+}
+namespace BossRush
+{
+    internal static class ModBehaviour
+    {
+        public static string GetModPath() { return AppContext.BaseDirectory; }
     }
 }

@@ -10,7 +10,7 @@ namespace BossRush
 {
     internal sealed partial class MoonwatchSession
     {
-        private enum Kind { Outer, Supply, Med, Tool, Office, Vault, Armory, Stash, Crew, Gantry, Risk, Camera, Pile }
+        private enum Kind { Outer, Supply, Med, Tool, Office, Vault, Armory, Stash, Crew, Gantry, Risk, Camera, Pile, Convoy }
         private static readonly string[] RiskIds = { "main:box:114,100", "main:box:114,108", "main:box:70,156", "main:box:197,126" };
         private static readonly string[] CameraIds = { "main:camera:100,155", "main:camera:99,129.5", "main:camera:70,101", "main:camera:206,33" };
         private static readonly string[] FilmIds =
@@ -217,6 +217,19 @@ namespace BossRush
         {
             if (!IsReady || box.Unlocked || (box.Kind == Kind.Vault && !Powered)) return;
             if (!box.Loot && !Stock(box)) return;
+            // 行动队已经把最后一件带走时，空柜自动解锁，不消耗玩家的卡。
+            if (box.Kind == Kind.Vault && taken.Contains(box.Id))
+            {
+                bool empty = true;
+                foreach (Item item in box.Loot.Inventory.Content) if (item) { empty = false; break; }
+                if (empty)
+                {
+                    box.Loot.transform.SetParent(root.transform, true);
+                    box.Loot.gameObject.SetActive(true);
+                    box.Unlocked = box.Loot.gameObject.activeInHierarchy;
+                    return;
+                }
+            }
             TidegateInventory.Reservation hold;
             if (!TidegateInventory.Reservation.TryCreate(FindKey(box), false, out hold)) return;
             using (hold)
@@ -267,12 +280,13 @@ namespace BossRush
             if (box.Opened || box.Loot || !IsReady || box.Retry > Time.time) return false;
             box.Retry = Time.time + 3;
             string error;
-            var loot = SkyIslandRewardCrate.Build(stagedLoot, box.Marker.position, box.Marker.eulerAngles.y,
+            var loot = SkyIslandRewardCrate.Build(stagedLoot, box.Position, box.Marker ? box.Marker.eulerAngles.y : 0,
                 "MoonwatchLoot_" + box.Id, out error, true);
             if (!loot) return false;
             try
             {
-                foreach (var renderer in loot.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+                if (box.Marker)
+                    foreach (var renderer in loot.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
                 loot.interactMarkerOffset = Vector3.up * .85f;
                 int capacity = box.Kind == Kind.Med ? 4 : box.Kind == Kind.Tool ? 6 : box.Kind == Kind.Risk ? 10 : 8;
                 loot.Inventory.SetCapacity(capacity);
@@ -319,7 +333,7 @@ namespace BossRush
                 if (i == 0)
                 {
                     if (box.Red || k == Kind.Vault) grade = MoonwatchRules.Red(roll.Next(100));
-                    else if (k == Kind.Gantry) grade = 5;
+                    else if (k == Kind.Gantry || k == Kind.Convoy) grade = 5;
                     else if (premium || k == Kind.Risk || k == Kind.Crew) grade = 4;
                 }
                 int id = PickGood(cat, grade, roll, used);

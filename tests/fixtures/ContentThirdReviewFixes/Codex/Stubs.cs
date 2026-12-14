@@ -18,6 +18,17 @@ namespace BossRush {
  class DragonKingAbilityController { public DamageInfo? DescendantKillingBlow; public void OnBossDeath() {DescendantKillingBlow=null;} }
  class DragonDescendantAbilityController { }
  enum ZombieModeBossKind { Titan,Hunter,Splitter,Shielder,Corruptor }
+    internal static class MoonwatchRaidScene { internal static bool Enabled { get { return false; } } }
+    internal static class MoonwatchCombatTuning
+    {
+        internal sealed class Identity
+        {
+            internal string Name { get { return ""; } }
+            internal string Key { get { return ""; } }
+        }
+        internal static Identity ByKey(string key) { return null; }
+        internal static readonly Identity[] Bosses = new Identity[0];
+    }
  class ZombieModeEnemyRuntimeMarker {public bool IsBoss;public ZombieModeBossKind BossKind;}
  class EnemyPresetInfo {public string name,displayName;public int team;}
  class ModBehaviour {public static ModBehaviour Instance=new ModBehaviour();public bool IsZombieModeActive,IsModeDActive,IsModeEActive,IsModeFActive,IsActive,IsBossRushArenaActive;internal static void DevLog(string s){}internal static void CriticalLog(string id,string s){CriticalLogs.Add(id);}internal static readonly List<string> CriticalLogs=new List<string>();internal bool IsCodexConfiguredEnabled(){return true;}internal bool IsCodexInfiniteHellActive(){return false;}internal static bool ModeHRunning;internal static bool IsModeHRunInProgressSafe(){return ModeHRunning;}internal static bool IsModeGRunInProgressSafe(){return false;}internal List<EnemyPresetInfo> Pool=new List<EnemyPresetInfo>();internal List<EnemyPresetInfo> GetFilteredEnemyPresets(){return Pool;}}

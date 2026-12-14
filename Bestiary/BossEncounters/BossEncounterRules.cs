@@ -34,6 +34,22 @@ namespace BossRush
         internal const string SkyIslandHead = "sky_island_head";
         internal const string TidegateHead = "tidegate_head";
         internal const string LastShiftChief = "lastshift_chief";
+        internal const string MoonwatchCaptain = "moonwatch_captain";
+        internal const string MoonwatchBaitouweng = "moonwatch_baitouweng";
+        internal const string MoonwatchLasso = "moonwatch_lasso";
+        internal const string MoonwatchZuodihu = "moonwatch_zuodihu";
+        internal const string MoonwatchJinlaba = "moonwatch_jinlaba";
+        internal const string MoonwatchWangshu = "moonwatch_wangshu";
+        internal const string MoonwatchTailer = "moonwatch_tailer";
+        internal const string MoonwatchBlaster = "moonwatch_blaster";
+        internal const string MoonwatchSawyer = "moonwatch_sawyer";
+        internal const string MoonwatchWhistler = "moonwatch_whistler";
+        internal const string MoonwatchRoofcat = "moonwatch_roofcat";
+        internal const string MoonwatchPawnbroker = "moonwatch_pawnbroker";
+        internal const string MoonwatchWirer = "moonwatch_wirer";
+        internal const string MoonwatchBusdriver = "moonwatch_busdriver";
+        internal const string MoonwatchTowerscope = "moonwatch_towerscope";
+        internal const string MoonwatchSignalman = "moonwatch_signalman";
         internal const string GreedyMimic = "greedy_mimic";
         internal const string DeathWraith = "death_wraith";
     }

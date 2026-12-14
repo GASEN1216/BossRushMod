@@ -9,7 +9,7 @@ C. 结算顺序：先剥专属物 → 子代到此为止 → 账本可记且当�
 D. 地图版请求：Offer 只在遭遇驱动里、紧跟 try Invoke / finally Withdraw；三只的生成方法第一个 await 之前 Take，
    过期判据与 relatedScene 换成地图版的，Adopt 代替全局 Boss 倍率，竞技场掉落登记与 BGM 只在没拿到请求时走。
 E. 加强：受伤前缀一行（Mode H 早返之前）、热路径不分配不打日志；官方 Boss 由 StormSurgeBuff 第一句转进来；
-   写完读回；三张 Mod 图四个守备刷怪点各一行 OnModGarrison。
+   写完读回；各 Mod 图守备刷怪点各一行 OnModGarrison。
 F. 生命周期与性能：遭遇 Frame 第一句 O(1) 早返；OnDestroy 清遭遇与三处静态缓存；地图版 Boss 只进清点（roster.AddGarrisonCharacter），
    不抬上限；图钉用头目样式。
 G. BossEncounters 目录不另订死亡事件、不按活动场景判归属、不在运行时查找、不加 Harmony 补丁、不反射。
@@ -57,8 +57,11 @@ SPAWNS = [
 # 只在没拿到请求时走的调用：生成方法里每次出现都要带 mapSpawn == null 门。
 ARENA_ONLY = ["RegisterBossRandomLootTracking(", "RecordArenaBossLoot(", "PlayBossBGM(", "PlayDragonKingBGM("]
 
-# 三张 Mod 图的守备刷怪点：(文件, 语句)；紧跟在 RegisterModGarrisonCharacter 之后。
+# 各 Mod 图的守备刷怪点：(文件, 语句)；紧跟在 RegisterModGarrisonCharacter 之后。
 GARRISON = [
+    ("Moonwatch/MoonwatchRoster.cs",
+     "BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor); "
+     "StormSurgeMapBuff.OnModGarrison(actor, p.Boss?.BossId);"),
     ("Tidegate/TidegateEnemies.cs",
      'BestiaryRuntimeModule.RegisterModGarrisonCharacter(created); '
      'StormSurgeMapBuff.OnModGarrison(created, slot.Kind == "boss" ? MapBossIds.TidegateHead : null);'),

@@ -270,6 +270,19 @@ namespace BossRush
         /// <summary>巢穴主的运动原型（只给 lair，必填）。</summary>
         internal BestiaryBodyKind Body;
 
+        // null 是全天池。第二池的两份候选在每次选取时检查当下天气和昼夜。
+        internal bool? LateVisitor;
+        internal BestiaryFamily Visit(float rareFactor, float eliteFactor, bool? late = null)
+        {
+            // 名称、出处、旗帜与掉落身份沿用原家族。只改本趟权重与阵营。
+            var copy = (BestiaryFamily)MemberwiseClone();
+            copy.Team = "wolf";
+            copy.LateVisitor = late;
+            if (Slot == BestiarySlot.Rare) copy.Chance *= rareFactor;
+            if (Slot == BestiarySlot.Elite) copy.Weight = Math.Max(1, (int)Math.Round(Weight * eliteFactor));
+            return copy;
+        }
+
         internal string NameKey { get { return BestiaryCatalog.NameKeyPrefix + Id; } }
 
         internal bool Has(BestiaryTrait trait) { return (Traits & trait) != 0; }
@@ -301,8 +314,14 @@ namespace BossRush
         /// <summary>小动物（P9，单列在 critters 数组里，不是家族；见 Bestiary/Critters/BestiaryCritterCatalog.cs）。</summary>
         internal readonly List<BestiaryCritter> Critters = new List<BestiaryCritter>();
 
+        // 访客图只在本次会话内挂接。不可追加到按序号排物品的 Biomes 列表。
+        internal BossRushJsonValue VisitorConfig;
+        internal BestiaryBiome Visiting { get; set; }
+        internal readonly List<BestiaryFamily> Visitors = new List<BestiaryFamily>();
+
         internal BestiaryBiome BiomeForScene(string sceneId)
         {
+            if (Visiting != null && Visiting.Scene == sceneId) return Visiting;
             if (string.IsNullOrEmpty(sceneId)) return null;
             for (int i = 0; i < Biomes.Count; i++)
                 if (string.Equals(Biomes[i].Scene, sceneId, StringComparison.Ordinal)) return Biomes[i];
@@ -312,6 +331,7 @@ namespace BossRush
         internal void FamiliesOf(string biomeId, List<BestiaryFamily> result)
         {
             result.Clear();
+            if (Visiting != null && Visiting.Id == biomeId) { result.AddRange(Visitors); return; }
             for (int i = 0; i < Families.Count; i++)
                 if (string.Equals(Families[i].Biome, biomeId, StringComparison.Ordinal)) result.Add(Families[i]);
         }
@@ -372,6 +392,7 @@ namespace BossRush
                 int version;
                 if (!root.TryGetInt("schemaVersion", out version)) { error = "schemaVersion 不是整数"; return false; }
                 var result = new BestiaryCatalogData { SchemaVersion = version };
+                result.VisitorConfig = root.GetObject("visitorMap");
                 if (result.SchemaVersion != SchemaVersion) { error = "schemaVersion=" + result.SchemaVersion; return false; }
                 List<BossRushJsonValue> biomes, families, critters;
                 if (!root.TryGetArray("biomes", out biomes) || biomes.Count == 0) { error = "biomes 必须是非空数组"; return false; }

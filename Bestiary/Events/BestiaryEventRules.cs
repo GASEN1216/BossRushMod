@@ -54,7 +54,7 @@ namespace BossRush
         internal const int MaxDoorRecords = 48;
 
         /// <summary>斥候能刷的群系（六张官方图 + 潮闸镇 + 末班编组站；天空岛浮岛不连通，逃跑距离与猎杀队都走不通，不刷）。</summary>
-        internal static readonly string[] ScoutBiomes = { "GroundZero", "Warehouse", "Farm", "JLab", "TestArea37", "StormZone", "Tidegate", "LastShift" };
+        internal static readonly string[] ScoutBiomes = { "GroundZero", "Warehouse", "Farm", "JLab", "TestArea37", "StormZone", "Tidegate", "LastShift", "Moonwatch" };
 
         private const int SaltRedMoon = 0x52E4D00, SaltScout = 0x5C0A7, SaltHorde = 0x4D0EDE, SaltHordeFamily = 0x4D0EDF, SaltHordeSide = 0x4D0EE0;
 

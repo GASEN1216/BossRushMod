@@ -312,6 +312,7 @@ namespace BossRush
         internal static bool Eligible(BestiaryFamily f, BestiaryPickContext ctx, bool rareRolled)
         {
             if (ctx.Room < 1 || !ActiveNow(f.When, ctx.AtNight)) return false;
+            if (f.LateVisitor.HasValue && f.LateVisitor.Value != (ctx.AtNight || ctx.Weather == BestiaryWeather.Storm)) return false;
             if (f.Weather != BestiaryWeather.Any && (f.Weather != ctx.Weather || (ctx.Indoor && !f.Indoor))) return false;
             switch (f.Slot)
             {

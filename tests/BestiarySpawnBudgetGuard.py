@@ -547,7 +547,7 @@ def main():
         errors.append("家族测试准备只许在 Dev 收回本趟由百兽志管理的活体")
     in_order(members, [
         "if (member == null || !member.Alive) { downByFamily[m.Family]++;",
-        "if (BestiaryRules.FarNow(Biome, d2, FullHealth(c), SameScene(m.Scene, playerScene))) { if (m.FarSince < 0f) m.FarSince = now; } else m.FarSince = -1f;",
+        "if (!IsMarchingVisitor(c) && BestiaryRules.FarNow(Biome, d2, FullHealth(c), SameScene(m.Scene, playerScene))) { if (m.FarSince < 0f) m.FarSince = now; } else m.FarSince = -1f;",
         "if (BestiaryRules.RecallDue(m.FarSince, now)) { Recall(i, m); continue; }",
     ], "CountMembers（倒下计数、跑远计时与收回）", errors)
     for sig in ("private bool RecallOneForCeiling(", "private void RecallUnengaged("):
@@ -751,7 +751,7 @@ def main():
     ctx = compact(method_body(raid, "private BestiaryPickContext PickContext(float now)"))
     in_order(ctx, [
         "AtNight = AtNight(),", "Indoor = Indoor(),", "Weather = CurrentWeather(),", "SinceOpen = now - openedAt,",
-        "RareSpawned = slotSpawned[(int)BestiarySlot.Rare],", "EliteSpawned = slotSpawned[(int)BestiarySlot.Elite],",
+        "RareSpawned = slotSpawned[(int)BestiarySlot.Rare],", 'EliteSpawned = slotSpawned[(int)BestiarySlot.Elite] + (Biome.Id == "Moonwatch" ? BestiaryRules.ElitePerRaid - 1 : 0),',
         "Room = BestiaryRules.RoomOf(aliveCap, census),",
         "#if BOSSRUSH_DEV BestiaryRules.ApplyDevScenario(ref ctx, BestiaryRuntimeModule.DevScenario, families); #endif return ctx;",
     ], "PickContext（官方时段、天气、室内外、本趟稀有与精英、放得下几只；Dev 覆盖只在 Dev 构建）", errors)

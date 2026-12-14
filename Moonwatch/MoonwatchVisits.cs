@@ -6,7 +6,7 @@ namespace BossRush
     {
         private sealed class State
         {
-            internal int Count, Notes, Duty;
+            internal int Count, Notes, Duty, Misses;
             internal bool Delivered;
             internal State Copy() { return (State)MemberwiseClone(); }
         }
@@ -25,7 +25,7 @@ namespace BossRush
                 Decode = Decode,
                 Encode = data => new BossRushJsonWriter().BeginObject().Int("schemaVersion", 1)
                     .Int("count", data.Count).Int("notes", data.Notes).Int("duty", data.Duty)
-                    .Bool("delivered", data.Delivered).EndObject().ToString(),
+                    .Int("misses", data.Misses).Bool("delivered", data.Delivered).EndObject().ToString(),
                 NotifySlotChanged = saves.NotifySlotChanged,
                 AfterPendingWriteFlushed = saves.NotifyPendingWriteFlushed
             });
@@ -38,12 +38,28 @@ namespace BossRush
             int count;
             if (root == null || root.GetInt("schemaVersion", -1) != 1 || !root.TryGetInt("count", out count) || count < 0)
                 return null;
-            int notes = 0, duty = 0;
+            int notes = 0, duty = 0, misses = 0;
             bool delivered = false;
             if ((root.GetProperty("notes") != null && !root.TryGetInt("notes", out notes)) || (notes & ~31) != 0 ||
+                (root.GetProperty("misses") != null && !root.TryGetInt("misses", out misses)) || (misses & ~0x3ffff) != 0 ||
                 (root.GetProperty("duty") != null && !root.TryGetInt("duty", out duty)) || (duty & ~4095) != 0 ||
                 (root.GetProperty("delivered") != null && !root.TryGetBool("delivered", out delivered))) return null;
-            return new State { Count = count, Notes = notes, Duty = duty, Delivered = delivered };
+            return new State { Count = count, Notes = notes, Duty = duty, Misses = misses, Delivered = delivered };
+        }
+
+        // 六名头目各三位。物品进入尸体后才清该头目的连空次数。
+        internal bool Award(int index, int roll, Func<bool> deliver)
+        {
+            if (index < 0 || index >= 6) return false;
+            State next = store.Current.Copy();
+            int shift = index * 3;
+            int old = next.Misses >> shift & 7;
+            bool got = (old == 7 || roll < 10) && deliver();
+            int value = got ? 0 : Math.Min(7, old + 1);
+            next.Misses = (next.Misses & ~(7 << shift)) | value << shift;
+            string error;
+            if (store.Store(next)) saves.RequestFlush(out error);
+            return got;
         }
 
         internal bool First { get { return store.Current.Count == 0; } }

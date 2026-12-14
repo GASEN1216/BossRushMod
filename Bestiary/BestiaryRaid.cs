@@ -367,7 +367,7 @@ namespace BossRush
                 }
                 CharacterMainControl c = member.Character;
                 float d2 = (c.transform.position - at).sqrMagnitude;
-                if (BestiaryRules.FarNow(Biome, d2, FullHealth(c), SameScene(m.Scene, playerScene))) { if (m.FarSince < 0f) m.FarSince = now; }
+                if (!IsMarchingVisitor(c) && BestiaryRules.FarNow(Biome, d2, FullHealth(c), SameScene(m.Scene, playerScene))) { if (m.FarSince < 0f) m.FarSince = now; }
                 else m.FarSince = -1f;
                 if (BestiaryRules.RecallDue(m.FarSince, now))
                 {
@@ -498,6 +498,7 @@ namespace BossRush
 
         private void TrySpawn(CharacterMainControl player, int playerScene, float now)
         {
+            if (HerdActive || (Biome.Id == "Moonwatch" && live.Count >= 2)) return;
             attempts++;
             int pick = RedMoonPick(BestiaryRules.PickFamily(families, pickWeights, spawnedByFamily, rareRolled, context, Seed, attempts));
             if (pick < 0) { lastBlock = BestiarySpawnBlock.NoFamily; return; }
@@ -701,7 +702,7 @@ namespace BossRush
                 Weather = CurrentWeather(),
                 SinceOpen = now - openedAt,
                 RareSpawned = slotSpawned[(int)BestiarySlot.Rare],
-                EliteSpawned = slotSpawned[(int)BestiarySlot.Elite],
+                EliteSpawned = slotSpawned[(int)BestiarySlot.Elite] + (Biome.Id == "Moonwatch" ? BestiaryRules.ElitePerRaid - 1 : 0),
                 Room = BestiaryRules.RoomOf(aliveCap, census),
             };
 #if BOSSRUSH_DEV
@@ -746,7 +747,8 @@ namespace BossRush
         /// <param name="brood">机制库代刷的幼体才有（分裂 / 蛋 / 召唤，见 Mechanics/BestiaryRaidBrood.cs）：不掉箱、不占掉落预算、不复核 25 m。</param>
         private async void Spawn(int familyIndex, CharacterRandomPreset source, Vector3 position, int scene, Vector3 facing, BestiaryMember leader, int packSize,
             BestiaryBroodRequest brood = default(BestiaryBroodRequest), BestiaryEventTag tag = BestiaryEventTag.None,
-            float minimumDistance = BestiaryRules.OfficialMinSpawnDistance, Action<bool> completed = null, Func<bool> stillRequested = null)
+            float minimumDistance = BestiaryRules.OfficialMinSpawnDistance, Action<bool> completed = null, Func<bool> stillRequested = null,
+            Action<CharacterMainControl> onAdopted = null)
         {
             BestiaryFamily family = families[familyIndex];
             // 刷点来源只属于 TrySpawn 发起的那一只（同步段里取走，手下、巢穴主、幼体都是 None）。
@@ -803,6 +805,7 @@ namespace BossRush
                 clone = null;
                 live.Add(new Live { Member = member, Family = familyIndex, Scene = scene, FarSince = -1f });
                 retained = true;
+                if (onAdopted != null) onAdopted(created);
                 spawnedByFamily[familyIndex]++;
                 spawned++;
                 if (pointSource != BestiaryPointSource.None)

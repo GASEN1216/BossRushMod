@@ -1008,6 +1008,14 @@ internal static partial class Program
         BestiaryFamily foreman = d.Family("gz_duckling_foreman"), lantern = d.Family("gz_lantern_duck"), duckling = d.Family("gz_scav_duckling");
         BestiaryPickContext c = Ctx();
         Check(BestiaryRules.Eligible(duckling, c, false), "普通家族白天晴天能出");
+        var dayGuest = duckling.Visit(.5f, .5f, false);
+        var nightGuest = duckling.Visit(.5f, .5f, true);
+        Check(BestiaryRules.Eligible(dayGuest, c, false) && !BestiaryRules.Eligible(nightGuest, c, false), "白天第二池");
+        Check(!BestiaryRules.Eligible(dayGuest, Ctx(true), false) && BestiaryRules.Eligible(nightGuest, Ctx(true), false), "入夜切第二池");
+        var storm = Ctx();
+        storm.Weather = BestiaryWeather.Storm;
+        Check(!BestiaryRules.Eligible(dayGuest, storm, false) && BestiaryRules.Eligible(nightGuest, storm, false)
+            && BestiaryRules.Eligible(duckling, storm, false) && !duckling.LateVisitor.HasValue, "风暴切第二池，来源家族不变");
         c.Room = 0;
         Check(!BestiaryRules.Eligible(duckling, c, false), "放不下时谁都不出");
         c = Ctx();

@@ -1,5 +1,13 @@
 {
   "schemaVersion": 1,
+  "visitorMap": {
+    "id": "Moonwatch",
+    "scene": "BossRush_Moonwatch", "tier": 3,
+    "ambient": { "aliveCap": 6, "nearbyHostileCap": 10, "surgeAliveBonus": 2 },
+    "day": ["GroundZero","Warehouse","LastShift","Farm","Tidegate"],
+    "night": ["JLab","TestArea37","StormZone","SkyIsland"],
+    "rareFactor": 0.5, "eliteFactor": 0.5, "eliteCap": 1
+  },
   "stormVariant": { "_comment": "岚潮后挑家族时先按天气掷是不是岚染（计划 6.1 Q1）：晴、多云约三成，雨雪约五成，暴风全是。守卫 StormSurgeGuard 钉范围。各官方群系 ambient 的 surgeAliveBonus / surgeLootBudget 是岚潮后同时存活加几只（0–3，加完不超过 12）、掉落预算换成几只（不少于 lootBudget）", "clear": 0.3, "wet": 0.5, "storm": 1.0 },
   "_comment": "鸭科夫百兽志的群系与家族表（AGENTS.md §4.8 第 3 层）。改这里必须同步 Bestiary/BestiaryCatalogBuiltIn.cs 的 BuiltIn() 兜底，回归 BestiaryRules 逐字段比对两边。官方刷怪根一律不碰：ambient 是群系的环带刷怪规则（玩家周围、屏幕外实时刷），没有 ambient 的群系还没接入。aliveCap 同时存活上限、nearbyHostileCap 玩家 40 m 内敌对角色达到这个数就不刷、spawnInterval 两只之间至少隔几秒、firstDelay 进图后先等几秒、ringMin / ringMax 刷怪环（米，ringMin 不小于官方刷怪根的 25 m）、recallDistance 没交手的跑出这么远就收回（不超过官方 100 m 距离休眠）、lootBudget 每趟前几只照官方掉尸体箱。另有一条不进数据表的性能上限写死在 BestiaryRules：官方加百兽志醒着的角色数，不超过原版这一趟最挤的地方同时醒着的数（BestiaryCeiling）。bases 是家族的官方底模（官方 preset 资源名），每刷一只按散列挑一个；同一家族的底模必须同一种模样（全是鸭形，或全是同一种野兽），可选范围由守卫 BestiaryDataRegistryGuard 钉住；数值倍率乘在底模上；底模优先用本图官方实际刷的普通敌人（2026-11-30 离线读本机关卡文件核过），和本图官方同档，个别家族借别处同档的官方普通敌人（J-Lab 的逃逸实验体用丧尸、37 号实验区的白熊用熊、风暴区的雷光幽灵用幽灵），倍率按本图官方的生命档调过。outfit 的 TypeID 必须在 Utilities/EnemyOutfitKit.cs 的官方对照表里，0 表示清空这个槽。槽位 slot：common 普通、night 夜行（when 写 night）、weather 天气（weather 写 clear 晴 / wet 雨雪 / storm 暴风，只在户外刷，indoor 为 true 的室内也刷）、rare 稀有（chance 是每趟在不在这张图的概率，一趟最多一只）、elite 精英（pack 是带的手下：同群系同阵营的普通家族，min–max 只，一起刷；精英倒下手下就溃散）、lair 巢穴主（招牌怪物，不走环带，在 lairs 的巢穴点上刷，写 body 运动原型）、event 世界事件专属（赤月夜九种团、斥候无人机：环带从不挑它们，只由事件点名刷；可以写 body，官方 AI 照常、身体只画外形；斥候全图共用，biome 写 all）。traits：flee 见人就逃、skittish 血少就跑、scavenger 去新倒下的尸体那里转、hunter 找 prey 里的家族下手、caller 挨打就喊附近同伴。exp 是经验倍率。ability 是家族的专属招式（招式参数在 Bestiary/BestiaryAbilityRules.cs 的 Catalog：落雷、震地、扑击、抛物、光环、伏击、号令、照明弹、闪现、护盾等），每个家族一条、互不重复，号令与照明弹只给精英。gait 是走法、affixes 是 0–2 条被动词条（参数在 Bestiary/BestiaryMechanicRules.cs，不写 gait 按步兵）。三张 Mod 图（末班编组站、潮闸镇、天空岛）的 18 个家族照名册 1.6 登记；2026-12-01 P7 接入（计划 6.7）：scene 写各图身份的 sceneID（和 ModRaidSceneBridge 同一口径），潮闸镇、末班编组站走同一套环带规则，刷点是开局报进来的守备槽位加环上兜底；天空岛浮岛之间不连通，不走环带，只在 haunts（固定出没点，每座玩家走得到的岛至少一处：登云码头一处、其余七座主岛两处、四座小岛各一处；坐标离线取自 ArtSource/SkyIsland 的导航网格，单点判据和巡守站位同一套——离居民 35 m、码头 45 m，不在岛缘墙角，离路网 20 m 内——由 BestiaryModMapPointsPropertyTest 复算）上刷，玩家走到 ringMin–ringMax 才刷、同一个性能上限；三张图的巢穴 lairs 写场景包里那张场景的名字。天空岛两种群飞（岚雀群、星屑萤群）的 bases 只是受击壳占位，群飞身体定下来时换。",
   "biomes": [

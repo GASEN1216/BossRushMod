@@ -13,6 +13,7 @@ namespace BossRush
         internal static BestiaryCatalogData BuiltIn()
         {
             var d = new BestiaryCatalogData { SchemaVersion = SchemaVersion };
+            d.VisitorConfig = BossRushJsonParser.ParseOrNull(@"{""scene"": ""BossRush_Moonwatch"", ""tier"": 3, ""ambient"": {""aliveCap"": 6, ""nearbyHostileCap"": 10, ""surgeAliveBonus"": 2}, ""day"": [""GroundZero"", ""Warehouse"", ""LastShift"", ""Farm"", ""Tidegate""], ""night"": [""JLab"", ""TestArea37"", ""StormZone"", ""SkyIsland""], ""rareFactor"": 0.5, ""eliteFactor"": 0.5, ""eliteCap"": 1, ""id"": ""Moonwatch""}");
             d.StormRatios.Clear = 0.3f; d.StormRatios.Wet = 0.5f; d.StormRatios.Storm = 1f;
             Ambient(Biome(d, "GroundZero", "Level_GroundZero_Main", 1, 1, true, "零号区 · 荒草坡", "Ground Zero · Grass Slope"), 6, 10, 5f, 8f, 35f, 60f, 80f, 12, 2, 15);
             Ambient(Biome(d, "Warehouse", "Level_HiddenWarehouse_Main", 2, 2, true, "仓库区 · 货架迷城", "Warehouse · Shelf Maze"), 6, 10, 6f, 8f, 30f, 55f, 75f, 12, 2, 15);

@@ -154,6 +154,15 @@ namespace BossRush
                     _officialPoolAvailable = AddOfficialEntries(owner, byKey, ordered);
                     AddOfficialRosterEntries(byKey, ordered);
                     AddCustomEntries(byKey, ordered);
+                    if (MoonwatchRaidScene.Enabled)
+                        foreach (var row in MoonwatchCombatTuning.Bosses)
+                        {
+                            if (byKey.ContainsKey(row.Key)) continue;
+                            var entry = new CodexBossInfo { Key = row.Key, DisplayName = row.Name,
+                                IsCustomBoss = true, Faction = CodexBossFaction.Scav };
+                            byKey.Add(row.Key, entry);
+                            ordered.Add(entry);
+                        }
                     AddZombieEntries(byKey, ordered);
                     AddHistoricalEntries(saved, byKey, ordered);
                 }
@@ -407,6 +416,7 @@ namespace BossRush
 
         internal static bool IsCustomBossKey(string key)
         {
+            if (MoonwatchCombatTuning.ByKey(key) != null) return true;
             for (int i = 0; i < CustomBossKeys.Length; i++)
                 if (string.Equals(key, CustomBossKeys[i], StringComparison.Ordinal)) return true;
             return false;
@@ -463,6 +473,7 @@ namespace BossRush
 
         private static CodexBossFaction ResolveCustomFaction(string key)
         {
+            if (MoonwatchCombatTuning.ByKey(key) != null) return CodexBossFaction.Scav;
             if (string.Equals(key, DragonKingConfig.BossNameKey, StringComparison.Ordinal)
                 || string.Equals(key, DragonDescendantConfig.BOSS_NAME_KEY, StringComparison.Ordinal))
             {
@@ -525,6 +536,8 @@ namespace BossRush
         /// </summary>
         private static string ResolveCustomDisplayName(string key)
         {
+            var row = MoonwatchCombatTuning.ByKey(key);
+            if (row != null) return row.Name;
             if (string.Equals(key, DragonKingConfig.BossNameKey, StringComparison.Ordinal))
             {
                 return L10n.T(DragonKingConfig.BossNameCN, DragonKingConfig.BossNameEN);

@@ -733,7 +733,8 @@
       "title": "望月川独立出击地图",
       "kind": "map",
       "paths": [
-        "Moonwatch/**/*.cs"
+        "Moonwatch/**/*.cs",
+        "Integration/Moonwatch/**/*.cs"
       ],
       "entry": "Moonwatch/MoonwatchRuntimeModule.cs",
       "state_owner": "MoonwatchRuntimeModule",

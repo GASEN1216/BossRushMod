@@ -53,6 +53,7 @@ namespace BossRush
         {
             sounds.Play("crane_chain", crane);
             sounds.Play("crane_bell", crane);
+            if (second == 5) Recall(crane.position, 6);
             Noise(crane, 40);
         }
 

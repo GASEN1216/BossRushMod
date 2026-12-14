@@ -7,6 +7,7 @@ namespace BossRush
     internal sealed partial class MoonwatchSession
     {
         private string region = "main";
+        private string surface = "main";
         private int journeyDuty;
         private Transform trolley;
         private GameObject cableBlock;
@@ -117,6 +118,42 @@ namespace BossRush
             }
         }
 
+        // 同一主场景内的两个端点。上下层导航图互不连通，必须从对应一侧跨层。
+        private void BindSurfaceLinks()
+        {
+            foreach (var hop in navigation.Hops)
+            {
+                string id = hop.GetString("source", "");
+                if (!id.EndsWith("-a", StringComparison.Ordinal) && !id.EndsWith("-b", StringComparison.Ordinal)) continue;
+                string other = id.Substring(0, id.Length - 1) + (id.EndsWith("-a", StringComparison.Ordinal) ? "b" : "a");
+                var back = navigation.Hops.Find(h => h.GetString("source", "") == other);
+                if (back == null) throw new FormatException("缺少返回点 " + id);
+                string from = back.GetString("dest", ""), to = hop.GetString("dest", "");
+                var destination = root.transform.Find("Markers/Interact/" + other);
+                if (!destination) throw new FormatException("缺少落点 " + other);
+                int blocked = hop.GetInt("blocked", 0);
+                MoonwatchDevices.Bind(root, "Interact/" + id, 2, () => SurfaceLabel(id, from, to),
+                    () => IsReady && !riding && region == "main" && surface == from &&
+                        (blocked & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
+                    () =>
+                    {
+                        Vector3 landingPoint;
+                        if (!TryLanding(to, destination.position, out landingPoint)) return;
+                        player.SetPosition(landingPoint);
+                        surface = to;
+                    });
+            }
+        }
+
+        private static string SurfaceLabel(string id, string from, string to)
+        {
+            if (id.StartsWith("station-", StringComparison.Ordinal)) return L10n.T("翻过站墙矮段", "Vault the low wall");
+            if (id.StartsWith("back_window", StringComparison.Ordinal)) return L10n.T("翻窗", "Climb through window");
+            if (to == "gallery") return L10n.T("维修廊道", "Maintenance Gallery");
+            if (from == "gallery") return L10n.T("离开维修廊道", "Leave Maintenance Gallery");
+            return to == "main" ? L10n.T("下楼", "Go down") : L10n.T("上楼", "Go up");
+        }
+
         private void BindLinks()
         {
             foreach (var link in navigation.Mechanisms.GetArray("links"))
@@ -199,6 +236,7 @@ namespace BossRush
                 world.ShowRegion(to);
                 player.SetPosition(at);
                 region = to;
+                surface = "main";
                 if (kind == "lift") sounds.Play("lift_gate", player.transform);
                 if (kind == "outlet") journeyDuty |= 1 << 9;
             }
