@@ -30,6 +30,39 @@ namespace BossRush
         private bool intercepted;
         private Vector3 cargoAt;
         private Cabinet cargo;
+        private Post carrierA, carrierB, waitingCarrier;
+        private float nextRally;
+        private GameObject carriedCrate;
+        private Quaternion cargoRotation = Quaternion.identity;
+        private bool crateRequested;
+        private readonly CarryPace paceA = new CarryPace(), paceB = new CarryPace();
+
+        // 两人仍由官方 AI 寻路。沿用原型的 1.85 米/秒，靠近时后手慢下来，拉开时前手等。
+        private sealed class CarryPace
+        {
+            private readonly MoonwatchGear.Adjustment walk = new MoonwatchGear.Adjustment();
+            private readonly MoonwatchGear.Adjustment run = new MoonwatchGear.Adjustment();
+            private float walkSpeed, runSpeed;
+
+            internal void Match(CharacterMainControl actor, float factor)
+            {
+                if (walkSpeed <= 0)
+                {
+                    walkSpeed = Mathf.Max(.1f, actor.CharacterWalkSpeed);
+                    runSpeed = Mathf.Max(.1f, actor.CharacterRunSpeed);
+                }
+                float speed = 1.85f * factor;
+                walk.Apply(actor.CharacterItem, "WalkSpeed", Mathf.Min(1, speed / walkSpeed) - 1, true);
+                run.Apply(actor.CharacterItem, "RunSpeed", Mathf.Min(1, speed / runSpeed) - 1, true);
+            }
+
+            internal void Clear()
+            {
+                walk.Remove();
+                run.Remove();
+                walkSpeed = 0;
+            }
+        }
         private string herdCourse;
         private BestiaryRaid herdOwner;
         private readonly HashSet<string> taken = new HashSet<string>();
@@ -72,19 +105,19 @@ namespace BossRush
             {
                 Vector3 home = first.Points[0] + Vector3.right * (i - 1) * .85f;
                 var march = new Route { Id = id, Points = first.Points, Wait = first.Wait, Start = elapsed + i * .8f };
-                if (id == "convoy")
+                // 两个中控岗改派押运，避免在原岗额外生成两人。
+                Post guard = id == "convoy" ? posts.Find(p => p.Number == 8 + i && !p.Issued && !p.Busy) : null;
+                if (guard == null)
                 {
-                    // 两个中控岗改派押运，避免在原岗额外生成两人。
-                    var guard = posts.Find(p => p.Number == 8 + i && !p.Issued && !p.Busy);
-                    if (guard != null)
-                    {
-                        guard.Home = home;
-                        guard.March = march;
-                        guard.Role = role;
-                        continue;
-                    }
+                    guard = new Post { Id = id + "_" + i, Region = "main" };
+                    posts.Add(guard);
                 }
-                posts.Add(new Post { Id = id + "_" + i, Role = role, Region = "main", Home = home, March = march });
+                guard.Home = home;
+                guard.March = march;
+                guard.Role = role;
+                if (id != "convoy") continue;
+                if (i == 0) carrierA = guard;
+                else carrierB = guard;
             }
             ModBehaviour.DevLog("[Moonwatch] DEPART " + id + " size=" + number);
         }
@@ -117,17 +150,121 @@ namespace BossRush
             return dx * dx + dz * dz <= 34 * 34;
         }
 
+        private static GameObject CargoModel(Transform parent)
+        {
+            var model = MoonwatchModels.Copy("mw_wooden_transport_crate", parent);
+            if (model) model.transform.localScale = Vector3.one * .8f;
+            return model;
+        }
+
+        // 官方 LootBoxPrefab 默认挂着烤鸡和托盘。只替换这两件外观，保留原箱、库存与交互。
+        private void DressCargo(InteractableLootbox loot)
+        {
+            var body = loot.transform.Find("Model/BBQChicken");
+            if (!body) return;
+            var model = CargoModel(loot.transform);
+            if (!model) return;
+            model.transform.rotation = cargoRotation;
+            foreach (var renderer in body.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+        }
+
+        // 搬运时只有一份外观，随角色移动后的位置更新。截获时才由官方箱接管交互和库存。
+        private void LateUpdate()
+        {
+            if (carrierA == null || carrierB == null || !IsReady) return;
+            try { UpdateCarriers(); }
+            catch (Exception e) { TickFault("convoy", e); }
+        }
+
+        private void UpdateCarriers()
+        {
+            if (!carrierA.Alive || !carrierB.Alive)
+            {
+                if (carriedCrate) carriedCrate.SetActive(false);
+                return;
+            }
+            Vector3 a = carrierA.Actor.transform.position, b = carrierB.Actor.transform.position;
+            var route = carrierA.March;
+            int i = route.Cursor.Index, j = carrierB.March.Cursor.Index;
+            bool aFirst = i > j || i == j && !route.Done &&
+                (a - route.Points[i]).sqrMagnitude <= (b - route.Points[i]).sqrMagnitude;
+            float gap = Vector3.Distance(a, b);
+            // 拐角时两条路径可能分叉。让前手停稳，等后手回到箱边再走，防止来回交换领队。
+            if (gap <= 1.25f) waitingCarrier = null;
+            else if (gap >= 1.55f && waitingCarrier == null) waitingCarrier = aFirst ? carrierA : carrierB;
+            if (waitingCarrier != null)
+            {
+                aFirst = waitingCarrier == carrierA;
+                // 同一航段绕障分叉时，后手沿旧路径还能走出数米。改向只在远离同伴时发一次，
+                // 保留 1.5 秒重试间隔，不改航点，也不把同伴的位置当成过点凭据。
+                if (i == j && gap >= 1.55f && elapsed >= nextRally)
+                {
+                    Post follower = aFirst ? carrierB : carrierA;
+                    Vector3 target = aFirst ? a : b;
+                    Vector3 toward = target - follower.Actor.transform.position;
+                    toward.y = 0;
+                    if (follower.AI && !follower.AI.WaitingForPathResult() &&
+                        Vector3.Dot(toward, follower.Actor.TargetVelocity) < 0)
+                    {
+                        nextRally = elapsed + 1.5f;
+                        follower.AI.StopMove();
+                        follower.AI.patrolPosition = target;
+                        follower.AI.MoveToPos(target);
+                    }
+                }
+            }
+            float front = waitingCarrier != null ? 0 : Mathf.Clamp(1 + (1.15f - gap) * 2.2f, 0, 1.2f);
+            float rear = Mathf.Clamp(1 + (gap - 1.15f) * 2.2f, .06f, 1.2f);
+            paceA.Match(carrierA.Actor, aFirst ? front : rear);
+            paceB.Match(carrierB.Actor, aFirst ? rear : front);
+            Vector3 along = b - a;
+            along.y = 0;
+            if (along.sqrMagnitude > .01f) cargoRotation = Quaternion.LookRotation(along);
+            // 两人都被官方视野遮蔽时，不能单独露出一只悬空的箱子。
+            if (region != "main" || carrierA.Actor.Hidden && carrierB.Actor.Hidden)
+            {
+                if (carriedCrate && carriedCrate.activeSelf) carriedCrate.SetActive(false);
+                return;
+            }
+            if (!carriedCrate)
+            {
+                if (crateRequested) return;
+                crateRequested = true;
+                carriedCrate = CargoModel(root.transform);
+                if (!carriedCrate) return;
+            }
+            carriedCrate.transform.SetPositionAndRotation((a + b) * .5f + Vector3.up * .24f, cargoRotation);
+            if (!carriedCrate.activeSelf) carriedCrate.SetActive(true);
+        }
+
+        private void ReleaseCarriers()
+        {
+            if (carriedCrate)
+            {
+                carriedCrate.SetActive(false);
+                Destroy(carriedCrate);
+                carriedCrate = null;
+            }
+            paceA.Clear();
+            paceB.Clear();
+            if (carrierA != null) carrierA.March = null;
+            if (carrierB != null) carrierB.March = null;
+            carrierA = carrierB = waitingCarrier = null;
+            nextRally = 0;
+            crateRequested = false;
+        }
+
         private void Intercept(Post guard)
         {
-            if (intercepted || guard.March == null || guard.March.Id != "convoy" || guard.March.Done) return;
+            if (intercepted || guard.March?.Id != "convoy") return;
             intercepted = true;
-            cargoAt = guard.Actor.transform.position;
-            Vector3 ground;
-            if (TryLanding("main", cargoAt, out ground)) cargoAt = ground;
+            var partner = guard == carrierA ? carrierB : carrierA;
+            Vector3 feet = guard.Actor.transform.position;
+            Vector3 middle = partner != null && partner.Actor ? (feet + partner.Actor.transform.position) * .5f : feet;
+            if (!TryLanding("main", middle, out cargoAt) && !TryLanding("main", feet, out cargoAt)) cargoAt = feet;
             cargo = new Cabinet { Id = "convoy", Position = cargoAt, Kind = Kind.Convoy, Seed = rng.Next() };
             Recall(cargoAt, 2);
-            foreach (var p in posts)
-                if (p.March?.Id == "convoy") p.March = null;
+            ReleaseCarriers();
             Stock(cargo);
         }
 
@@ -196,6 +333,14 @@ namespace BossRush
             // 官方 AI 在空闲时会离开搜索点巡逻，导致等待计时反复重置。
             float remaining = Vector3.Distance(p.Actor.transform.position, goal);
             p.AI.patrolRange = 0;
+            if (r.Id == "convoy")
+            {
+                var other = p == carrierA ? carrierB : carrierA;
+                if (!other.Alive) return;
+                if (waitingCarrier == p) return;
+                // 后手到同伴处汇合仍走官方寻路，共用过点计时和重试节流。判定距离始终量到原航点。
+                if (waitingCarrier == other && i >= other.March.Cursor.Index) goal = other.Actor.transform.position;
+            }
             if (remaining <= 1.65f && r.Wait[i] > 0)
             {
                 p.AI.patrolPosition = goal;
@@ -232,6 +377,20 @@ namespace BossRush
                 else { p.Recalled = false; p.Inspect = 0; }
                 return;
             }
+            if (r.Id == "convoy")
+            {
+                Post partner = p == carrierA ? carrierB : carrierA;
+                p.AI.patrolPosition = p.Actor.transform.position;
+                p.AI.StopMove();
+                if (!partner.March.Done) return;
+                ReleaseCarriers();
+                RetireWalker(partner);
+            }
+            RetireWalker(p);
+        }
+
+        private void RetireWalker(Post p)
+        {
             p.Dead = true;
             p.Unbind();
             p.Actor.gameObject.SetActive(false);

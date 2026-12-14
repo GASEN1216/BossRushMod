@@ -15,6 +15,7 @@ namespace BossRush
             {
                 case "mw_breaker_blade": return new Vector3(-0.00003f, -0.20007f, 0.06283f);
                 case "mw_pressure_lance": return new Vector3(0.00027f, -0.09614f, 0.26134f);
+                case "mw_wooden_transport_crate": return Vector3.zero;
                 case "mw_arrival_bell": return new Vector3(0.00000f, -0.00000f, 0.00000f);
                 case "mw_lift_crank": return new Vector3(0.00073f, -0.04996f, -0.00914f);
                 case "mw_baitouweng_outfit": return new Vector3(-0.00053f, -0.24960f, -0.00021f);
@@ -46,12 +47,16 @@ namespace BossRush
 
         internal static GameObject Copy(string part, Transform parent, CharacterMainControl actor = null)
         {
-            Vector3? offset = Anchor(part);
+            return CopyFile(part, Folder, Anchor(part), parent, actor);
+        }
+
+        private static GameObject CopyFile(string part, string folder, Vector3? offset, Transform parent, CharacterMainControl actor)
+        {
             if (!MoonwatchRaidScene.Enabled || !parent || !offset.HasValue) return null;
             GameObject copy = null;
             try
             {
-                string file = Folder + part + ".brcm";
+                string file = folder + part + ".brcm";
                 if (part == "mw_flood_vest" && !System.IO.File.Exists(
                     System.IO.Path.Combine(ModBehaviour.GetModPath(), file))) return null;
                 GameObject template = part == "mw_bear_trap_open" || part == "mw_bear_trap_closed"
@@ -64,13 +69,7 @@ namespace BossRush
                 catch { BestiaryBodyAssets.Release(); throw; }
                 copy.name = part;
                 copy.transform.localPosition = offset.Value;
-                if (actor)
-                {
-                    var visuals = copy.AddComponent<CharacterSubVisuals>();
-                    visuals.SetRenderers();
-                    visuals.SetCharacter(actor);
-                    actor.characterModel.SyncHiddenToMainCharacter();
-                }
+                if (actor) BindVisuals(copy, actor);
                 return copy;
             }
             catch (Exception e)
@@ -79,6 +78,55 @@ namespace BossRush
                 ModBehaviour.DevLog("[Moonwatch] " + part + " " + e.Message);
                 return null;
             }
+        }
+
+        private static void BindVisuals(GameObject copy, CharacterMainControl actor)
+        {
+            var visuals = copy.AddComponent<CharacterSubVisuals>();
+            visuals.SetRenderers();
+            visuals.SetCharacter(actor);
+            actor.characterModel.SyncHiddenToMainCharacter();
+        }
+
+        internal static GameObject Film(Transform hand, CharacterMainControl actor)
+        {
+            return CopyFile("mw_uncut_reel", CollectibleShowcaseModels.ModelFolder, new Vector3(0, .04f, 0), hand, actor);
+        }
+
+        internal static void DressConductor(CharacterMainControl actor)
+        {
+            var model = actor.characterModel;
+            if (!model) return;
+            foreach (var node in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (node.name != "Hand.Soket.L") continue;
+                var bell = Copy("mw_arrival_bell", node, actor);
+                if (bell)
+                {
+                    // 到站铃网格原点在底面。反转左手套接点的竖轴，让握把落进手心。
+                    bell.transform.localRotation = Quaternion.Euler(0, 0, 180);
+                    bell.transform.localScale = Vector3.one * 1.15f;
+                    bell.transform.localPosition = new Vector3(.05f, .245f, .03f);
+                }
+                break;
+            }
+
+            // 官方 1144 二级轻型头盔的橙色短檐外壳。只借图形，腰挂不占装备槽。
+            const int hardHat = 1144;
+            var item = ItemAssetsCollection.GetPrefab(hardHat);
+            if (!model.ArmorSocket || !item || !item.ItemGraphic) return;
+            var source = item.ItemGraphic.GetComponentInChildren<MeshFilter>(true);
+            var renderer = source ? source.GetComponent<MeshRenderer>() : null;
+            if (!source || !source.sharedMesh || !renderer) return;
+            var hat = new GameObject("MoonwatchBeltHelmet");
+            var tr = hat.transform;
+            tr.SetParent(model.ArmorSocket, false);
+            tr.localScale = Vector3.one * .6f;
+            tr.localRotation = Quaternion.Euler(0, -15, -65);
+            tr.localPosition = new Vector3(.29f, -.18f, -.11f) - tr.localRotation * (source.sharedMesh.bounds.center * .6f);
+            hat.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+            hat.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
+            BindVisuals(hat, actor);
         }
 
         internal static void Dress(CharacterMainControl actor, string marker)

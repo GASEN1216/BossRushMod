@@ -74,6 +74,7 @@ namespace BossRush
             var pose = animator.GetComponent<MoonwatchPose>();
             if (!pose) pose = animator.gameObject.AddComponent<MoonwatchPose>();
             pose.StartClip(clip, seconds);
+            if (model == "npc_bell" && motion == "hold_film") pose.HoldFilm(actor);
             switch (motion)
             {
                 case "strike_gong": HandProp(actor, "mw_gong_mallet", 3); break;
@@ -263,8 +264,35 @@ namespace BossRush
         private AnimationClip motion;
         private float elapsed, until;
 
+        private GameObject bell, film;
+
+        internal void HoldFilm(CharacterMainControl actor)
+        {
+            if (!bell)
+                foreach (var node in actor.characterModel.GetComponentsInChildren<Transform>(true))
+                    if (node.name == "mw_arrival_bell") { bell = node.gameObject; break; }
+            if (!bell) return;
+            if (!film) film = MoonwatchModels.Film(bell.transform.parent, actor);
+            if (!film) return;
+            bell.SetActive(false);
+            film.SetActive(true);
+        }
+
+        private void RestoreBell()
+        {
+            if (film) film.SetActive(false);
+            if (bell) bell.SetActive(true);
+        }
+
+        private void OnDisable()
+        {
+            RestoreBell();
+            motion = null;
+        }
+
         internal void StartClip(AnimationClip clip, float duration)
         {
+            RestoreBell();
             elapsed = 0;
             until = duration > 0 ? duration : clip.length;
             motion = clip;
@@ -273,7 +301,7 @@ namespace BossRush
 
         private void LateUpdate()
         {
-            if (!motion || elapsed >= until) { enabled = false; motion = null; return; }
+            if (!motion || elapsed >= until) { enabled = false; return; }
             motion.SampleAnimation(gameObject, elapsed % motion.length);
             elapsed += Time.deltaTime;
         }

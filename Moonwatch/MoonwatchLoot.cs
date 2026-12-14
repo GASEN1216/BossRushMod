@@ -350,6 +350,7 @@ namespace BossRush
             {
                 if (box.Marker)
                     foreach (var renderer in loot.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+                if (box.Kind == Kind.Convoy) DressCargo(loot);
                 loot.interactMarkerOffset = Vector3.up * .85f;
                 int capacity = box.Kind == Kind.Med ? 4 : box.Kind == Kind.Tool ? 6 : box.Kind == Kind.Risk ? 10 : 8;
                 loot.Inventory.SetCapacity(capacity);

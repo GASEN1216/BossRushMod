@@ -181,7 +181,7 @@ namespace BossRush
                     }
                     else if (engaged) { Intercept(p); travel = false; }
                 }
-                bool mustWake = travel || p.Recalled || p.Siege || engaged || p.Boss != null;
+                bool mustWake = travel || p.March?.Id == "convoy" || p.Recalled || p.Siege || engaged || p.Boss != null;
                 bool sleep = !mustWake && (p.Region != region || d > (p.Sleeping ? 55 : 65));
                 if (sleep != p.Sleeping)
                 {
@@ -350,6 +350,7 @@ namespace BossRush
 
         private void ReleaseRoster()
         {
+            ReleaseCarriers();
             foreach (var p in posts)
             {
                 p.Unbind();

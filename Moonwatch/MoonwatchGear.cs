@@ -17,7 +17,7 @@ namespace BossRush
             internal void Apply(Item character, string key, float amount, bool active)
             {
                 if (!active) { Remove(); return; }
-                if (modifier != null) return;
+                if (modifier != null) { modifier.Value = amount; return; }
                 stat = character.GetStat(key);
                 if (stat == null) return;
                 modifier = new Modifier(ModifierType.PercentageMultiply, amount, this);

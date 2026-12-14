@@ -47,6 +47,8 @@ namespace BossRush
                     npcToAdopt => AdoptNpc(entry, request, npcToAdopt));
                 if (request != generation || entry == null || !entry.activeInHierarchy || !entry.scene.isLoaded) return;
                 if (npc == null || owned != npc) throw new InvalidOperationException("角色生成返回空或已失效");
+                try { MoonwatchModels.DressConductor(npc); }
+                catch (Exception e) { ModBehaviour.DevLog("[Moonwatch] 钟姨挂件 " + e.Message); }
                 actor = DialogueActorFactory.Create(ownedObject, BlueprintId, NameKey, ActorOffset);
                 if (actor == null) throw new InvalidOperationException("官方对话角色创建失败");
                 Debug.Log(MoonwatchRaidScene.LogTag + " ZHONGYI_READY handle=" + entry.scene.handle
