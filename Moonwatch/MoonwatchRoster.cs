@@ -121,6 +121,7 @@ namespace BossRush
         {
             if (dt <= 0) return;
             elapsed += dt;
+            if (elapsed >= relayDue) TickPowerLine();
             if (carryingRadio && answerPoint) answerPoint.position = player.transform.position;
             if ((rosterTimer -= dt) > 0) return;
             rosterTimer = .25f;

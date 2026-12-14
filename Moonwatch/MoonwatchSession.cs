@@ -517,6 +517,11 @@ namespace BossRush
             catch (Exception e) { TickFault("scenery", e); Close(true, "scenery_failed"); return; }
             try { TickResidents(advance); }
             catch (Exception e) { TickFault("residents", e); }
+            if (tunnelLight)
+            {
+                try { TickTunnelLight(); }
+                catch (Exception e) { TickFault("tunnel_light", e); }
+            }
             try { TickRoster(advance); }
             catch (Exception e) { TickFault("roster", e); }
             try { TickCabinets(advance); }

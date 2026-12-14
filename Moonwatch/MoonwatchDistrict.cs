@@ -14,45 +14,71 @@ namespace BossRush
         private float broadcastUntil, nextCall, nextBark, nextDrop, nextLocate;
         private float relayDue = float.PositiveInfinity;
         private int nextPole;
-        private Volume darkRoom;
-        private VolumeProfile nightProfile;
+        private Volume darkRoom, roomGrade;
+        private VolumeProfile nightProfile, gradeProfile;
         private string lightRegion;
         private Camera roomCamera;
         private Color savedBackdrop;
         private CameraClearFlags savedClear;
         private Renderer roomFog;
         private bool savedFogOff;
+        private readonly Dictionary<Renderer, bool> exteriorWeather = new Dictionary<Renderer, bool>();
 
-        private void SetUnderground(bool inside)
+        // 各副图共用官方外景子场景，天气控制器不会自动识别进门。只隐藏室外粒子，不改天气或发射率。
+        private void SetInteriorWeather(bool inside)
         {
             if (!inside)
             {
+                foreach (var pair in exteriorWeather)
+                    if (pair.Key) pair.Key.forceRenderingOff = pair.Value;
+                exteriorWeather.Clear();
+                return;
+            }
+            foreach (var effect in FindObjectsOfType<WeatherFxControl>())
+            {
+                if (!effect.onlyOutDoor || effect.rainyFxParticles == null) continue;
+                foreach (var system in effect.rainyFxParticles)
+                {
+                    if (!system) continue;
+                    foreach (var particle in system.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                    {
+                        if (exteriorWeather.ContainsKey(particle)) continue;
+                        exteriorWeather.Add(particle, particle.forceRenderingOff);
+                        particle.forceRenderingOff = true;
+                    }
+                }
+            }
+        }
+
+        private void SetUnderground(bool inside)
+        {
+            var camera = inside && GameCamera.Instance ? GameCamera.Instance.renderCamera : null;
+            if (camera != roomCamera || !inside)
+            {
                 if (roomFog) roomFog.forceRenderingOff = savedFogOff;
-                roomFog = null;
                 if (roomCamera)
                 {
                     roomCamera.clearFlags = savedClear;
                     roomCamera.backgroundColor = savedBackdrop;
                 }
-                roomCamera = null;
-                return;
+                roomFog = null;
+                roomCamera = camera;
+                if (!roomCamera) return;
+                savedBackdrop = roomCamera.backgroundColor;
+                savedClear = roomCamera.clearFlags;
             }
-            if (roomCamera || !GameCamera.Instance) return;
-            roomCamera = GameCamera.Instance.renderCamera;
             if (!roomCamera) return;
-            savedBackdrop = roomCamera.backgroundColor;
-            savedClear = roomCamera.clearFlags;
             roomCamera.backgroundColor = Color.black;
             roomCamera.clearFlags = CameraClearFlags.SolidColor;
             // 远景雾由相机前的 SunFogEntry 绘制，单改清屏色仍能看到亮天。
             // 只在副图屏蔽本相机的雾层，不改玩家选项或其他相机。
-            var fog = roomCamera.GetComponentInChildren<SunFogEntry>(true);
-            roomFog = fog ? fog.GetComponent<Renderer>() : null;
-            if (roomFog)
+            if (!roomFog)
             {
-                savedFogOff = roomFog.forceRenderingOff;
-                roomFog.forceRenderingOff = true;
+                var fog = roomCamera.GetComponentInChildren<SunFogEntry>(true);
+                roomFog = fog ? fog.GetComponent<Renderer>() : null;
+                if (roomFog) savedFogOff = roomFog.forceRenderingOff;
             }
+            if (roomFog) roomFog.forceRenderingOff = true;
         }
         private float daylight = 1;
         private readonly List<Light> hopperLamps = new List<Light>();
@@ -137,25 +163,14 @@ namespace BossRush
             bool peak = FloodPhase == "peak";
             bool low = outside && at.x >= 70 && at.x <= 159 && at.z >= -5 && at.z < 140;
             bool market = outside && InsideMarket(at);
-            bool museum = outside && at.x >= 396 && at.x <= 418 && at.z >= -265 && at.z <= -207;
-            bool model = outside && modelGate && NearDistrict(at, modelGate.position.x, modelGate.position.z, 20);
+            bool museum = InMuseum(at);
+            bool model = InModelRoom(at);
             bool station = outside && MoonwatchMap.InStation(at);
             bool conveyor = region == "conveyor";
             bool basement = region == "soundstage";
             bool observation = region.StartsWith("obs", System.StringComparison.Ordinal);
             bool outOfPower = elapsed < blackout && (museum || model);
-            bool cinema = outside && at.x > 160 && at.x < 175 && at.z > 22 && at.z < 34 && world.Sheltered(at);
-            if (region != lightRegion)
-            {
-                lightRegion = region;
-                SetUnderground(!outside);
-                foreach (var lamp in hopperLamps) lamp.enabled = conveyor;
-                var marker = root.transform.Find("Navigation/" + region + "/Map");
-                var dim = marker ? marker.Find("dim") : null;
-                daylight = dim ? dim.localPosition.y : marker && (marker.Find("blackout") || marker.Find("hopper"))
-                    ? 0 : marker && marker.Find("dark") ? .12f : 1;
-            }
-            SetDarkRoom(outOfPower || cinema || region == "air_raid" || region == "G" && tripped);
+            ApplyRegionLighting(at);
 
             Ambient("dam_hum_loop", outside && at.z >= 110 && at.z <= 200 && at.x >= -25 && at.x <= 250 || surface == "gallery");
             Ambient("tailwater_loop", low && at.z > 62 || region == "tunnel" && FloodPhase == "warning");
@@ -199,13 +214,91 @@ namespace BossRush
                 Rally(Role.Museum, at, 3, 6);
             }
             if (oldRadio && elapsed < broadcastUntil && elapsed >= nextCall) CallTunnel();
-            if (powerLine && elapsed >= relayDue && nextPole < powerLine.childCount)
+        }
+
+        private void TickPowerLine()
+        {
+            if (!powerLine || nextPole >= powerLine.childCount)
             {
-                Transform pole = powerLine.GetChild(nextPole++);
-                show?.Cue("power_on", 2, pole.position, 1);
-                sounds.Play("pole_relay", pole);
-                relayDue = elapsed + .2f;
+                relayDue = float.PositiveInfinity;
+                return;
             }
+            Transform pole = powerLine.Find("pole_" + (++nextPole).ToString("D2"));
+            relayDue += .2f;
+            if (!pole)
+            {
+                ModBehaviour.DevLog("[Moonwatch] 缺电杆 " + nextPole);
+                return;
+            }
+            show?.Cue("power_on", 2, pole.position, 1);
+            sounds.Play("pole_relay", pole);
+        }
+
+        private bool InMuseum(Vector3 at)
+        {
+            return region == "main" && at.x >= 396 && at.x <= 418 && at.z >= -265 && at.z <= -207;
+        }
+
+        private bool InModelRoom(Vector3 at)
+        {
+            return region == "main" && modelGate && NearDistrict(at, modelGate.position.x, modelGate.position.z, 20);
+        }
+
+        // 换层当帧就要换背景，不能等下一次守备和环境声轮询。
+        private void ApplyRegionLighting(Vector3 at)
+        {
+            bool outside = region == "main";
+            bool outOfPower = elapsed < blackout && (InMuseum(at) || InModelRoom(at));
+            SetUnderground(!outside);
+            SetTunnelLight(region == "air_raid");
+            bool cinema = outside && at.x > 160 && at.x < 175 && at.z > 22 && at.z < 34 && world.Sheltered(at);
+            if (region != lightRegion)
+            {
+                if (outside || lightRegion == "main" || lightRegion == null) SetInteriorWeather(!outside);
+                lightRegion = region;
+                foreach (var lamp in hopperLamps) lamp.enabled = region == "conveyor";
+                var marker = root.transform.Find("Navigation/" + region + "/Map");
+                var dim = marker ? marker.Find("dim") : null;
+                daylight = dim ? dim.localPosition.y : marker && (marker.Find("blackout") || marker.Find("hopper"))
+                    ? 0 : marker && marker.Find("dark") ? .12f : 1;
+            }
+            SetDarkRoom(outOfPower || cinema || region == "air_raid" || region == "G" && tripped);
+        }
+
+        // 望月川材质自己算完光照才写入 GBuffer。关闭官方太阳仍会留下作者预览的固定环境光。
+        private bool tunnelLight;
+        private readonly Vector4[] tunnelPositions = new Vector4[16], tunnelColors = new Vector4[16];
+
+        private void SetTunnelLight(bool active)
+        {
+            if (active == tunnelLight) return;
+            tunnelLight = active;
+            Shader.SetGlobalFloat("_MoonwatchLightingEnabled", active ? 1 : 0);
+            Shader.SetGlobalFloat("_MoonwatchLampCount", 0);
+            if (!active) return;
+            Shader.SetGlobalVector("_MoonwatchSunDirection", Vector3.up);
+            Shader.SetGlobalVector("_MoonwatchSunColor", Vector4.zero);
+            Shader.SetGlobalVector("_MoonwatchAmbientColor", Vector4.zero);
+            tunnelColors[0] = new Vector4(1.2f, 1.24f, 1.3f, 1);
+            Shader.SetGlobalVectorArray("_MoonwatchLampColors", tunnelColors);
+            TickTunnelLight();
+        }
+
+        private void TickTunnelLight()
+        {
+            bool on = player.FlashLight;
+            Shader.SetGlobalFloat("_MoonwatchLampCount", on ? 1 : 0);
+            if (!on) return;
+            Vector3 aim = player.CurrentAimDirection;
+            aim.y = 0;
+            if (aim.sqrMagnitude < .0001f) aim = player.transform.forward;
+            Vector3 start = player.transform.position + Vector3.up * .6f;
+            RaycastHit hit;
+            float reach = Physics.Raycast(start, aim, out hit, 3.5f, Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask,
+                QueryTriggerInteraction.Ignore) ? Mathf.Max(0, hit.distance - .15f) : 3.5f;
+            Vector3 at = start + aim.normalized * reach;
+            tunnelPositions[0] = new Vector4(at.x, at.y, at.z, 6.5f);
+            Shader.SetGlobalVectorArray("_MoonwatchLampPositions", tunnelPositions);
         }
 
         // 使用本场景私有的官方 LightControl，仅遮蔽日光和环境光，手电、应急灯仍独立照明。
@@ -215,7 +308,7 @@ namespace BossRush
             world.SetRoomBlackout(weight > 0);
             if (!darkRoom)
             {
-                if (weight <= 0) return;
+                if (weight <= 0 && region == "main") return;
                 var camera = GameCamera.Instance != null ? GameCamera.Instance.renderCamera : null;
                 if (!camera) return;
                 var data = camera.GetComponent<UniversalAdditionalCameraData>();
@@ -231,6 +324,16 @@ namespace BossRush
                 darkRoom.priority = priority;
                 darkRoom.isGlobal = true;
                 darkRoom.sharedProfile = nightProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                // 全局调色会把纯黑抬成蓝色。只在副图还原黑位，不改全局配置和主图停电时的调色。
+                var grade = new GameObject("MoonwatchInteriorGrade");
+                grade.transform.SetParent(go.transform, false);
+                grade.layer = go.layer;
+                roomGrade = grade.AddComponent<Volume>();
+                roomGrade.priority = priority;
+                roomGrade.isGlobal = true;
+                roomGrade.sharedProfile = gradeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                gradeProfile.Add<LiftGammaGain>(false).lift.Override(new Vector4(1, 1, 1, 0));
+                gradeProfile.Add<ColorLookup>(false).contribution.Override(0);
                 var light = nightProfile.Add<SodaCraft.LightControl>(false);
                 light.enable.Override(true);
                 light.sunIntensity.Override(0);
@@ -240,14 +343,27 @@ namespace BossRush
                 light.fowColor.Override(Color.black);
                 light.SodaLightTint.Override(Color.black);
             }
+            roomGrade.weight = region == "main" ? 0 : 1;
             darkRoom.weight = weight;
         }
 
         private void ClearDistrict()
         {
+            SetTunnelLight(false);
             SetUnderground(false);
+            SetInteriorWeather(false);
             background.Clear();
             world?.SetRoomBlackout(false);
+            if (roomGrade)
+            {
+                roomGrade.enabled = false;
+                roomGrade.sharedProfile = null;
+            }
+            if (gradeProfile)
+            {
+                foreach (var component in gradeProfile.components) Destroy(component);
+                Destroy(gradeProfile);
+            }
             if (darkRoom)
             {
                 darkRoom.weight = 0;

@@ -26,10 +26,14 @@ namespace BossRush
 
         private void BindClues()
         {
-            var lever = root.transform.Find("Markers/POI/flood");
-            var gauge = new GameObject("StaffGauge").transform;
-            gauge.SetParent(root.transform, false);
-            gauge.position = lever.position + new Vector3(-2, 0, -3);
+            var gauge = root.transform.Find("Markers/Clue/water_gauge");
+            if (!gauge)
+            {
+                // 5.2 隔离实测包没有水尺节点，只沿用旧交互点。
+                gauge = new GameObject("StaffGauge").transform;
+                gauge.SetParent(root.transform, false);
+                gauge.position = root.transform.Find("Markers/POI/flood").position + new Vector3(-2, 0, -3);
+            }
             MoonwatchDevices.Bind(gauge, 2f, () => L10n.T("看水尺", "Read Gauge"),
                 () => IsReady && region == "main" && !readGauge, () =>
                 {

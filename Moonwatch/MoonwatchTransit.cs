@@ -329,12 +329,14 @@ namespace BossRush
                 if (!TryLanding(to, ResolveFeet(to, requested), out at))
                 {
                     world.ShowRegion(before);
+                    ApplyRegionLighting(start);
                     Debug.LogWarning("[Moonwatch] 层间落点不可用 " + to + " " + requested);
                     return;
                 }
                 player.SetPosition(at);
                 region = to;
                 surface = "main";
+                ApplyRegionLighting(at);
                 map?.Tick(at);
                 if (kind == "lift") sounds.Play("lift_gate", player.transform);
                 if (kind == "outlet") journeyDuty |= 1 << 9;
@@ -345,6 +347,7 @@ namespace BossRush
                 region = before;
                 surface = previousSurface;
                 player.SetPosition(start);
+                ApplyRegionLighting(start);
                 map?.Tick(start);
                 throw;
             }

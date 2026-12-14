@@ -10,7 +10,8 @@ namespace BossRush
         private sealed class Fixture
         {
             internal string Id;
-            internal Transform Head;
+            internal Transform Head, ReelFront, ReelBack;
+            internal Quaternion FrontRest, BackRest;
             internal Light Beam;
             internal int Hits, Frame;
             internal float Phase, SwitchTime, Start, End, Reach, Base;
@@ -123,6 +124,16 @@ namespace BossRush
             if (!head) return;
             var contact = head.GetComponentsInChildren<Collider>(true);
             var fixture = new Fixture { Head = head, Id = id, Phase = fixtures.Count * 1.7f };
+            if (fixture.Projector)
+            {
+                fixture.ReelFront = head.Find("reel_front");
+                fixture.ReelBack = head.Find("reel_back");
+                if (fixture.ReelFront && fixture.ReelBack)
+                {
+                    fixture.FrontRest = fixture.ReelFront.localRotation;
+                    fixture.BackRest = fixture.ReelBack.localRotation;
+                }
+            }
             var lamp = new GameObject("MoonwatchBeam");
             lamp.transform.SetParent(head, false);
             var beam = fixture.Beam = lamp.AddComponent<Light>();
@@ -252,9 +263,17 @@ namespace BossRush
                         CastFilm(f);
                     }
                     else projection?.Hide();
-                    if (Event == MoonwatchEvent.Moon)
+                    // turn 是整机倾倒，卷盘绕机身纵轴自转。旧包只在事件放映时做光强变化。
+                    if (f.ReelFront && f.ReelBack)
                     {
-                        // projector 的 turn 是整机倾倒姿态，卷盘循环不能让整台机器反复倾倒。
+                        f.Phase += dt;
+                        float spin = Reel("projector", "run_loop", "projector_reel_lower", f.Phase);
+                        var turn = Quaternion.AngleAxis(360 * spin, Vector3.forward);
+                        f.ReelFront.localRotation = turn * f.FrontRest;
+                        f.ReelBack.localRotation = turn * f.BackRest;
+                    }
+                    else if (Event == MoonwatchEvent.Moon)
+                    {
                         float spin = Reel("projector", "run_loop", "projector_reel_lower", elapsed);
                         f.Beam.intensity = 15f + .5f * Mathf.Cos(spin * 2 * Mathf.PI);
                     }
