@@ -389,6 +389,7 @@ echo(Moonwatch\MoonwatchCanopy.cs
 echo(Moonwatch\MoonwatchRig.cs
 echo(Moonwatch\MoonwatchMotions.cs
 echo(Moonwatch\MoonwatchDistrict.cs
+echo(Moonwatch\MoonwatchProjection.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs
@@ -2152,7 +2153,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed sound tree to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds
             )
             rem Fail loud per folder: a missing folder here means the feature reading it is mute.
-            for %%S in (Achievement BGM DragonKing Goblin InkUI NewWeapons Nurse SetBonus SkyIsland Tidegate Moonwatch items lottery) do (
+            for %%S in (Achievement BGM DragonKing Goblin InkUI NewWeapons Nurse Moonwatch SetBonus SkyIsland Tidegate items lottery) do (
                 if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds\%%S" echo WARNING: sound folder missing after deploy: %%S
             )
         ) else (
@@ -2263,11 +2264,6 @@ if %BUILD_EXIT_CODE% EQU 0 (
             ) else (
                 echo Deployed affix icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\AffixForge
             )
-        )
-        if exist "Assets\ui\Codex\codex_portrait_bossrush_moonwatch_*.png" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Codex" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Codex"
-            copy /Y "Assets\ui\Codex\codex_portrait_bossrush_moonwatch_*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Codex\" >nul
-            if errorlevel 1 echo WARNING: Moonwatch portrait deploy failed.
         )
         if exist "Assets\ui\random_events\*.png" (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\random_events" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\random_events"

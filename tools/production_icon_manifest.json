@@ -3,6 +3,122 @@
   "bundle": "Assets/ui/production_icons",
   "icons": [
     {
+      "path": "Assets/ui/Moonwatch/moonwatch_film_frame_1.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Moonwatch/moonwatch_film_frame_2.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Moonwatch/moonwatch_film_frame_3.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Moonwatch/moonwatch_film_frame_4.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_baitouweng.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_blaster.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_busdriver.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_captain.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_jinlaba.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_lasso.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_pawnbroker.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_roofcat.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_sawyer.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_signalman.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_tailer.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_towerscope.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_wangshu.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_whistler.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_wirer.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_zuodihu.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_attendance.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_beasts_loose.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_breaker.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_count_heads.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_face_moon.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_moonfall.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_no_toll.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_no_tracks.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_moonwatch_untouched.png",
+      "maxSize": 512
+    },
+    {
       "path": "Assets/achievement/clear_100_times.png",
       "maxSize": 512
     },

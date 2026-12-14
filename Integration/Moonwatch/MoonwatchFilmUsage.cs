@@ -71,7 +71,7 @@ namespace BossRush
                 {
                     Title = L10n.T("取景领片联", "Location Claim Slip"),
                     Body = Caption(shot),
-                    Illustration = ModSprites.GetUnpacked(Path.Combine("Assets", "Items", "moonwatch_film_frame_" + shot + ".png")),
+                    Illustration = ModSprites.Get(Path.Combine("Assets", "ui", "Moonwatch", "moonwatch_film_frame_" + shot + ".png")),
                     SingleAction = true,
                     OnConfirm = delegate { }
                 });

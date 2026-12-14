@@ -35,6 +35,37 @@ namespace BossRush
         private bool afterDark;
 
         private RenderTexture filmCookie;
+        private MoonwatchProjection projection;
+        private Texture still;
+        private bool failedProjection;
+
+        private void CastFilm(Fixture lamp)
+        {
+            if (failedProjection || !still) return;
+            try
+            {
+                if (projection == null)
+                {
+                    var lens = lamp.Beam.transform;
+                    Vector3 center = lens.position + Vector3.back * 6;
+                    if (!world.TryGroundAt(center, out float y)) return;
+                    center.y = y + .035f;
+                    projection = new MoonwatchProjection(root.transform, lens, center);
+                }
+                if (!projection.Begin(elapsed, still)) return;
+                bool shadow = projection.Cast(player);
+                foreach (var post in posts)
+                    if (!post.Sleeping && post.Region == "main" && post.Alive)
+                        shadow |= projection.Cast(post.Actor);
+                projection.End(still, shadow);
+            }
+            catch (Exception e)
+            {
+                failedProjection = true;
+                projection?.Hide();
+                TickFault("projection", e);
+            }
+        }
 
         // Unity 的聚光灯只接受正方形纹理。保留原画比例，上下黑边不投光。
         private void ProjectFrame(Light lamp, Texture source)
@@ -66,6 +97,9 @@ namespace BossRush
 
         private void ReleaseProjection()
         {
+            projection?.Dispose();
+            projection = null;
+            still = null;
             if (!filmCookie) return;
             foreach (var f in fixtures) if (f.Projector && f.Beam) f.Beam.cookie = null;
             filmCookie.Release();
@@ -141,8 +175,13 @@ namespace BossRush
                 if (on)
                 {
                     lens.position = f.Head.position + Vector3.up * (states == null ? 1.5f : .55f) + Vector3.back * .45f;
-                    // 银幕前沿的地面也落在锥束里，保留人物穿过时的实时投影。
-                    lens.rotation = Quaternion.LookRotation(Vector3.back + Vector3.down * .12f);
+                    // 5.2 的银幕位于放映机后方。按 D8 以过道地面接光，穿过锥束的角色参与实时阴影。
+                    lens.rotation = Quaternion.LookRotation(Vector3.back + Vector3.down * .245f);
+                    f.Beam.spotAngle = 30;
+                    f.Beam.innerSpotAngle = 26;
+                    f.Beam.shadowBias = .02f;
+                    f.Beam.shadowNormalBias = .1f;
+                    f.Beam.intensity = 15f;
                     f.Frame = 0;
                     if (Event == MoonwatchEvent.Moon) f.Beam.cookie = null;
                     show?.Loop("projector", 1, lens);
@@ -155,6 +194,8 @@ namespace BossRush
                 }
                 else
                 {
+                    projection?.Hide();
+                    still = null;
                     show?.Stop("projector", 1, lens);
                     show?.Stop("projector", 2, lens);
                     sounds.Stop("projector_loop");
@@ -202,11 +243,15 @@ namespace BossRush
                         if (f.Frame != frame)
                         {
                             f.Frame = frame;
-                            var strip = ModSprites.GetUnpacked(System.IO.Path.Combine("Assets", "Items",
+                            var strip = ModSprites.Get(System.IO.Path.Combine("Assets", "ui", "Moonwatch",
                                 "moonwatch_film_frame_" + frame + ".png"));
-                            if (strip) ProjectFrame(f.Beam, strip.texture);
+                            still = strip ? strip.texture : null;
+                            if (still) ProjectFrame(f.Beam, still);
+                            else projection?.Hide();
                         }
+                        CastFilm(f);
                     }
+                    else projection?.Hide();
                     if (Event == MoonwatchEvent.Moon)
                     {
                         // projector 的 turn 是整机倾倒姿态，卷盘循环不能让整台机器反复倾倒。

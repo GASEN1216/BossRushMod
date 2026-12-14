@@ -20,22 +20,39 @@ namespace BossRush
         private Camera roomCamera;
         private Color savedBackdrop;
         private CameraClearFlags savedClear;
+        private Renderer roomFog;
+        private bool savedFogOff;
 
         private void SetUnderground(bool inside)
         {
-            if (roomCamera && !inside)
+            if (!inside)
             {
-                roomCamera.clearFlags = savedClear;
-                roomCamera.backgroundColor = savedBackdrop;
+                if (roomFog) roomFog.forceRenderingOff = savedFogOff;
+                roomFog = null;
+                if (roomCamera)
+                {
+                    roomCamera.clearFlags = savedClear;
+                    roomCamera.backgroundColor = savedBackdrop;
+                }
                 roomCamera = null;
+                return;
             }
-            if (!inside || roomCamera || !GameCamera.Instance) return;
+            if (roomCamera || !GameCamera.Instance) return;
             roomCamera = GameCamera.Instance.renderCamera;
             if (!roomCamera) return;
             savedBackdrop = roomCamera.backgroundColor;
             savedClear = roomCamera.clearFlags;
             roomCamera.backgroundColor = Color.black;
             roomCamera.clearFlags = CameraClearFlags.SolidColor;
+            // 远景雾由相机前的 SunFogEntry 绘制，单改清屏色仍能看到亮天。
+            // 只在副图屏蔽本相机的雾层，不改玩家选项或其他相机。
+            var fog = roomCamera.GetComponentInChildren<SunFogEntry>(true);
+            roomFog = fog ? fog.GetComponent<Renderer>() : null;
+            if (roomFog)
+            {
+                savedFogOff = roomFog.forceRenderingOff;
+                roomFog.forceRenderingOff = true;
+            }
         }
         private float daylight = 1;
         private readonly List<Light> hopperLamps = new List<Light>();

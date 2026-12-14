@@ -22,6 +22,8 @@ namespace BossRush
                 case "mw_zuodihu_outfit": return new Vector3(0.00017f, -0.24985f, -0.00050f);
                 case "mw_jinlaba_outfit": return new Vector3(0.00008f, -0.24976f, -0.00028f);
                 case "mw_wangshu_outfit": return new Vector3(0.00026f, -0.24972f, -0.00015f);
+                // 可选救生衣按护甲插槽中心、模型高半米约定交付。未到件不借穿其它护甲。
+                case "mw_flood_vest": return new Vector3(0, -.25f, 0);
                 case "mw_ash_treads": return new Vector3(0.00015f, 0.00000f, 0.00034f);
                 case "mw_bear_trap_closed": return new Vector3(-0.00002f, 0.00000f, 0.00026f);
                 case "mw_bear_trap_open": return new Vector3(0.00024f, 0.00000f, 0.00005f);
@@ -50,6 +52,8 @@ namespace BossRush
             try
             {
                 string file = Folder + part + ".brcm";
+                if (part == "mw_flood_vest" && !System.IO.File.Exists(
+                    System.IO.Path.Combine(ModBehaviour.GetModPath(), file))) return null;
                 GameObject template = part == "mw_bear_trap_open" || part == "mw_bear_trap_closed"
                     ? BestiaryBodyAssets.AcquireColliderFile(file) : BestiaryBodyAssets.AcquireFile(file);
                 try

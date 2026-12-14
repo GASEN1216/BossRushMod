@@ -82,7 +82,7 @@ namespace BossRush
                 }
 
                 if (MoonwatchCombatTuning.ByKey(bossKey) != null)
-                    return ModSprites.GetUnpacked("Assets/ui/Codex/" + BuildAssetName(bossKey) + ".png");
+                    return ModSprites.Get("Assets/ui/Codex/" + BuildAssetName(bossKey) + ".png");
                 Sprite sprite = LoadBundleSprite(BuildAssetName(bossKey));
 
                 // 失败也写进字典：下次刷新直接命中 null，不再重试文件系统

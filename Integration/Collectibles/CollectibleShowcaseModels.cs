@@ -73,6 +73,7 @@ namespace BossRush
                 case BossRushItemIds.MoonwatchBreakerBlade: return "mw_breaker_blade";
                 case BossRushItemIds.MoonwatchPressureLance: return "mw_pressure_lance";
                 case BossRushItemIds.MoonwatchArrivalBell: return "mw_arrival_bell";
+                case BossRushItemIds.MoonwatchFloodLifeVest: return "mw_flood_vest";
                 case BossRushItemIds.MoonwatchAshTreads: return "mw_ash_treads";
                 case BossRushItemIds.MoonwatchBearTrap: return "mw_bear_trap_closed";
                 case BossRushItemIds.MoonwatchBambooBasket: return "mw_bamboo_basket";
