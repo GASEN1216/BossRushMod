@@ -34,7 +34,7 @@ namespace BossRush
             if (crane && craneParts.Count != 0 && states.Current("salvage") != null)
                 MoonwatchDevices.Bind(root, "POI/gantry", 5,
                     () => winch.Seconds > 0 ? MoonwatchDevices.Resume : MoonwatchDevices.Crane,
-                    () => IsReady && !winch.Landed && !winch.Running && region == "main", StartWinch);
+                    () => IsReady && !winch.Landed && !winch.Running && lowering <= 0 && region == "main", StartWinch);
         }
 
         private void StartWinch()
@@ -88,9 +88,71 @@ namespace BossRush
             Noise(crane, 40);
         }
 
+        private static readonly string[] gateParts = { "spillway_1", "spillway_2", "spillway_3" };
+        private static readonly string[] gateBones = { "spillway_gate_01", "spillway_gate_02", "spillway_gate_03" };
+        private float gateAge = -1, lowering, loweringStart;
+        private bool gateOpen;
+        private Vector3 stoppedHook;
+        private float gantryPosition;
+
+        private void AnimateGates(float dt)
+        {
+            if (gateAge < 0) return;
+            gateAge += dt;
+            float duration = gateOpen ? 8 : 10;
+            for (int i = 0; i < gateParts.Length; ++i)
+            {
+                float fraction = show.Travel("spillway_gates", gateOpen ? "open" : "close",
+                    gateBones[i], Mathf.Clamp01(gateAge / duration));
+                states.Move(gateParts[i], gateOpen ? fraction : 1 - fraction);
+            }
+            if (gateAge >= duration) gateAge = -1;
+        }
+
+        private void LowerGantry()
+        {
+            loweringStart = gantryPosition;
+            lowering = loweringStart * 36;
+            winch.Lower();
+        }
+
+        private void PositionGantry(float progress, bool lifting = false)
+        {
+            // 吊钩先升，最后随小车横移。不同父子件分别走作者导出的世界姿态。
+            // 40 秒的起吊动画在提离水面和横移之间有停顿，沿三段实景姿态分别取样。
+            if (lifting)
+            {
+                float lift = show.Travel("gantry_crane", "box_rise", "gantry_hook", progress);
+                float shift = show.Travel("gantry_crane", "box_rise", "gantry_trolley", progress);
+                progress = Mathf.Clamp01((lift + shift) * .5f);
+            }
+            gantryPosition = progress;
+            foreach (var part in craneParts)
+            {
+                states.Move(part, progress);
+                if (part == "gantry_hoist" && lifting)
+                {
+                    var drum = states.Mover(part);
+                    drum.rotation *= Quaternion.AngleAxis(360 * Reel("gantry_crane", "winch_loop",
+                        "gantry_drum", elapsed), Vector3.right);
+                }
+            }
+        }
+
         private void TickMachinery(float dt)
         {
             if (states == null || dt <= 0) return;
+            AnimateGates(dt);
+            TickPropMotions(dt);
+            if (!winch.Running && winch.Seconds > 0 && !winch.Landed && lowering <= 0)
+            {
+                var hook = states.Mover("gantry_hook");
+                if (hook)
+                {
+                    hook.position = stoppedHook + Vector3.right *
+                        Oscillation("gantry_crane", "stall_sway", "gantry_hook", elapsed);
+                }
+            }
             if (callingFerry && FloodPhase != "peak")
             {
                 ferrySeconds += dt;
@@ -104,7 +166,8 @@ namespace BossRush
             }
             if (!winch.Running) return;
             winch.Advance(dt, (player.transform.position - crane.position).sqrMagnitude <= 100, WinchSignal);
-            foreach (string part in craneParts) states.Move(part, winch.Seconds / 40);
+            PositionGantry(winch.Seconds / 40, true);
+            if (!winch.Running && states.Mover("gantry_hook")) stoppedHook = states.Mover("gantry_hook").position;
             if (!winch.Running) show?.Stop("crane_box", 1, states.Mover("gantry_box"));
             if (!winch.Running && !winch.Landed && winch.Seconds > 0)
                 AskCrew("gantry", crane.position);

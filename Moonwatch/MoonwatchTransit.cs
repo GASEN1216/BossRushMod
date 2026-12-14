@@ -227,7 +227,11 @@ namespace BossRush
                 if (kind == "lift")
                 {
                     device.HoldSeconds = () => Powered ? transferTime : 20;
-                    device.Operating = on => crankHandle = on && !Powered ? device.transform : null;
+                    device.Operating = on =>
+                    {
+                        crankHandle = on && !Powered ? device.transform : null;
+                        if (states != null) WindElevator(on, from == "G", Powered ? transferTime : 20);
+                    };
                 }
             }
             BindCable();
@@ -258,6 +262,9 @@ namespace BossRush
             crankUsed = Time.time;
             if (!crankProp && crankPeriod <= 0)
                 crankProp = MoonwatchModels.Copy("mw_lift_crank", player.RightHandSocket, player);
+            if (crankProp)
+                crankProp.transform.localRotation = Quaternion.AngleAxis(Reel("freight_lift", "crank_loop",
+                    "lift_crank", elapsed) * 360, Vector3.forward);
             if ((crankPeriod -= dt) > 0) return;
             crankPeriod = 1;
             Noise(at, 25);

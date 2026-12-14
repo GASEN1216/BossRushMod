@@ -10,6 +10,8 @@ namespace BossRush
     internal sealed class MoonwatchShow : IDisposable
     {
         private readonly Transform root;
+        private readonly Dictionary<string, MoonwatchRig> rigs = new Dictionary<string, MoonwatchRig>();
+        private readonly List<MoonwatchProp> heldProps = new List<MoonwatchProp>();
         private Transform bursts;
         private readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         private readonly Dictionary<string, GameObject> loops = new Dictionary<string, GameObject>();
@@ -72,6 +74,62 @@ namespace BossRush
             var pose = animator.GetComponent<MoonwatchPose>();
             if (!pose) pose = animator.gameObject.AddComponent<MoonwatchPose>();
             pose.StartClip(clip, seconds);
+            switch (motion)
+            {
+                case "strike_gong": HandProp(actor, "mw_gong_mallet", 3); break;
+                case "saw_ready": HandProp(actor, "mw_two_man_saw", 2); break;
+                case "set_tripwire": HandProp(actor, "mw_ir_tripod_emitter", 3); break;
+                case "megaphone_shout": HandProp(actor, "mw_guide_bullhorn", 1.65f); break;
+            }
+        }
+
+        private static void HandProp(CharacterMainControl actor, string name, float duration)
+        {
+            var hand = actor.RightHandSocket;
+            if (!hand || hand.Find(name)) return;
+            var copy = MoonwatchModels.Copy(name, hand, actor);
+            if (copy) Object.Destroy(copy, duration);
+        }
+
+        internal MoonwatchRig Rig(string actor)
+        {
+            MoonwatchRig rig;
+            if (rigs.TryGetValue(actor, out rig)) return rig;
+            if (animation)
+            {
+                var model = animation.LoadAsset<GameObject>("assets/moonwatchanim/anim_mw_" + actor + ".fbx");
+                if (model) rig = new MoonwatchRig(model, root);
+            }
+            rigs.Add(actor, rig);
+            return rig;
+        }
+
+        internal float Travel(string actor, string motion, string bone, float fraction)
+        {
+            var clip = Clip(actor, motion);
+            var rig = clip ? Rig(actor) : null;
+            return rig != null ? rig.Travel(clip, bone, fraction) : fraction;
+        }
+
+        internal void Prop(CharacterMainControl actor, string id, string motion, Vector3 target, float duration)
+        {
+            var clip = Clip(id, motion);
+            if (!clip || !actor || !actor.characterModel) return;
+            Transform hand = actor.RightHandSocket;
+            if (id == "gong")
+                foreach (var node in actor.characterModel.GetComponentsInChildren<Transform>(true))
+                    if (node.name == "Hand.Soket.L") { hand = node; break; }
+            if (!hand) return;
+            var asset = animation.LoadAsset<GameObject>("assets/moonwatchanim/anim_mw_" + id + ".fbx");
+            if (!asset) return;
+            heldProps.RemoveAll(p => !p);
+            foreach (var previous in heldProps)
+                if (previous && previous.transform.parent == hand) Object.Destroy(previous.gameObject);
+            var go = Object.Instantiate(asset, hand, false);
+            go.SetActive(true);
+            var puppet = go.AddComponent<MoonwatchProp>();
+            puppet.Play(clip, target, duration, id == "lasso_rope");
+            heldProps.Add(puppet);
         }
 
         private GameObject Source(string name)
@@ -183,6 +241,10 @@ namespace BossRush
             if (bursts) { bursts.gameObject.SetActive(false); Object.Destroy(bursts.gameObject); }
             foreach (var go in loops.Values) if (go) { go.SetActive(false); Object.Destroy(go); }
             loops.Clear();
+            foreach (var rig in rigs.Values) rig?.Dispose();
+            rigs.Clear();
+            foreach (var prop in heldProps) if (prop) Object.Destroy(prop.gameObject);
+            heldProps.Clear();
             if (--users == 0)
             {
                 if (sharedFx) sharedFx.Unload(true);

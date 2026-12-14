@@ -21,6 +21,9 @@ namespace BossRush
         private Vector3 bagAt, burning, flareAt;
         private float bagUntil, lampUntil, flareUntil, hazardAt, nextTurn;
         private int tableDamage, bridgeDamage, deckStep;
+        private Post gongActor;
+        private int strikes;
+        private float gongDue, flipStart;
         private bool tableBroken, bridgeCut, gong;
         private Light flare;
         private Vector3 shove;
@@ -73,17 +76,21 @@ namespace BossRush
                 var table = states.Mover("table");
                 ChangeField("outer.table", "broken");
                 sounds.Play("table_break", table);
-                show?.Cue("zuodihu_teahouse", 3, table.position);
+                splinters = show?.Cue("zuodihu_teahouse", 3, table.position);
+                shatterOrigin = table.position;
+                shatterTime = 0;
                 table.gameObject.SetActive(false);
             }
             if (!bridgeCut && bridgeDamage >= 3)
             {
                 bridgeCut = true;
                 ChangeField("outer.rope", "cut");
+                snapTime = 0;
                 var span = root.transform.Find("States/outer.rope/cut");
                 sounds.Play("bridge_snap", span);
                 var fall = new Vector3(-105, 12.6f, -230);
-                show?.Cue("lasso_snare", 4, fall);
+                frays = show?.Cue("lasso_snare", 4, fall);
+                snapOrigin = fall;
                 Post leader;
                 Vector3 floor;
                 if (chiefs.TryGetValue("taosuo", out leader) && leader.Alive && leader.AI &&
@@ -113,6 +120,20 @@ namespace BossRush
         private void TickChiefs()
         {
             TickBreakables();
+            if (strikes > 0 && elapsed >= gongDue)
+            {
+                if (!gongActor.Alive) strikes = 0;
+                else
+                {
+                    var bell = gongActor.Actor;
+                    show?.Prop(bell, "gong", "struck", bell.transform.position, 2);
+                    show?.Cue("zuodihu_teahouse", 1, bell.transform.position);
+                    sounds.Play("gong", bell.transform);
+                    if (strikes == 3) Rally(Role.Gang, bell.transform.position, 3, 40);
+                    strikes--;
+                    gongDue += 1;
+                }
+            }
             if (region != "main") return;
             Vector3 feet = player.transform.position;
             foreach (var pair in chiefs)
@@ -170,7 +191,8 @@ namespace BossRush
                 // v0.5 的 turn 仅为半圈，开缝是它的子件，不能每格重放一次世界姿态。
                 if (!domeOpen && states.HasMotion("dome_slit"))
                 {
-                    states.Pose("dome_slit", "turn");
+                    domeClosing = false;
+                    domeStart = elapsed;
                     domeOpen = true;
                 }
                 var dome = states.Mover("dome");
@@ -190,6 +212,7 @@ namespace BossRush
             switch (p.Id)
             {
                 case "baitouweng":
+                    show?.Act(p.Actor, "captain", "pull_switch");
                     kilnOpen = true;
                     Shout(p, L10n.T("窑门开了——踩碎了这把灰，我看你怎么往外跑！", "The kiln's open — try running once your boots catch that hot ash!"));
                     var kiln = root.transform.Find("Markers/POI/field-19");
@@ -216,6 +239,7 @@ namespace BossRush
                     sounds.Play("stage_opera", p.Actor.transform);
                     break;
                 case "jinlaba":
+                    show?.Act(p.Actor, "captain", "pull_switch");
                     Shout(p, L10n.T("全馆熄灯！请各位游客有序摸黑撤离——哼！", "Hall blackout! Visitors, kindly evacuate in the dark — good luck!"));
                     blackout = elapsed + 30;
                     break;
@@ -251,6 +275,7 @@ namespace BossRush
                         a.Move = "ash";
                         delay = 1;
                         show?.Act(p.Actor, "boss_baitouweng", "throw_bag");
+                        ThrowProp(p, "mw_cement_sack", .6f, .4f, feet);
                     }
                     break;
                 case "baopo":
@@ -261,6 +286,7 @@ namespace BossRush
                     show?.Cue("blaster", 1, a.At);
                     sounds.Play("quarry_fuse", p.Actor.transform);
                     show?.Act(p.Actor, "boss_baoposhou", "plant_charge");
+                    ThrowProp(p, "mw_dynamite_bundle", .8f, 1.2f, a.At);
                     break;
                 case "taosuo":
                     delay = 1;
@@ -273,11 +299,19 @@ namespace BossRush
                     {
                         a.Move = "lasso";
                         show?.Act(p.Actor, "boss_taosuo", "lasso_spin", 1);
+                        show?.Prop(p.Actor, "lasso_rope", "spin", feet, 1);
                         show?.Cue("lasso_snare", 1, feet);
                         sounds.Play("lasso_spin", p.Actor.transform);
                     }
                     break;
                 case "jugong":
+                    if (axis.sqrMagnitude > 25)
+                    {
+                        a.Move = "wood";
+                        delay = 1;
+                        ThrowProp(p, "mw_wood_chunk", .3f, .7f, feet);
+                        break;
+                    }
                     a.Move = "saw";
                     delay = 1;
                     Fan("lasso_sawyer", a);
@@ -287,15 +321,15 @@ namespace BossRush
                     if (!gong)
                     {
                         gong = true;
-                        show?.Act(p.Actor, "boss_zuodihu", "strike_gong");
-                        show?.Cue("zuodihu_teahouse", 1, a.Origin);
-                        sounds.Play("gong", p.Actor.transform);
-                        Rally(Role.Gang, a.Origin, 3, 40);
+                        gongActor = p;
+                        strikes = 3;
+                        gongDue = elapsed + .5f;
+                        show?.Act(p.Actor, "boss_zuodihu", "strike_gong", 3);
                     }
                     else if (states != null && states.Current("outer.table") == "standing")
                     {
                         show?.Act(p.Actor, "boss_zuodihu", "flip_table");
-                        TurnTable();
+                        flipStart = elapsed + .4f;
                     }
                     return;
                 case "feimao":
@@ -322,6 +356,7 @@ namespace BossRush
                     if (odd)
                     {
                         show?.Act(p.Actor, "boss_wangshu", "throw_flare");
+                        ThrowProp(p, "mw_road_flare", .5f, .7f, feet);
                         show?.Cue("wangshu_flare", 2, feet, 12);
                         sounds.Play("flare", p.Actor.transform);
                         flareUntil = elapsed + 12;
@@ -380,8 +415,10 @@ namespace BossRush
                     break;
                 case "quarry":
                     ChangeField("outer.quarry", "collapsed");
+                    rockTime = 0;
                     sounds.Play("quarry_collapse", p.Actor.transform);
-                    show?.Cue("blaster", 2, a.At);
+                    gravel = show?.Cue("blaster", 2, a.At);
+                    rockOrigin = a.At;
                     if (miss < 25) Impact(playerHealth, .22f, feet);
                     break;
                 case "lamp":
@@ -392,12 +429,18 @@ namespace BossRush
                     break;
                 case "lasso":
                     show?.Act(p.Actor, "boss_taosuo", "lasso_throw");
+                    show?.Prop(p.Actor, "lasso_rope", "throw", a.At, .5f);
+                    a.Move = "snare";
+                    a.Due = elapsed + .25f;
+                    break;
+                case "snare":
                     if (player.Dashing || riding || hoistBlock || miss > 2.25f || !Sees(p, feet)) break;
                     show?.Cue("lasso_snare", 2, feet);
                     if (a.Second && !bridgeCut && p.Surface != "main")
                     {
                         if (!StartHoist(p)) break;
                         show?.Act(p.Actor, "boss_taosuo", "lasso_hoist");
+                        show?.Prop(p.Actor, "lasso_rope", "hoist", feet, 2.1f);
                         sounds.Play("lasso_hoist", p.Actor.transform);
                         show?.Cue("lasso_snare", 3, feet);
                     }
@@ -405,12 +448,16 @@ namespace BossRush
                     {
                         shove = -a.Aim * Mathf.Max(0, vec.magnitude - 1);
                         show?.Act(p.Actor, "boss_taosuo", "lasso_yank");
+                        show?.Prop(p.Actor, "lasso_rope", "yank", feet, .6f);
                         sounds.Play("lasso_yank", p.Actor.transform);
                         Impact(playerHealth, .1f, feet);
                     }
                     break;
                 case "pounce":
                     StartPounce(p, a.At);
+                    break;
+                case "wood":
+                    if (!player.Dashing && miss < 2.25f && Sees(p, feet)) Impact(playerHealth, .12f, feet);
                     break;
                 case "shovel":
                 case "saw":
@@ -437,6 +484,7 @@ namespace BossRush
             if (dt <= 0) return;
             TickHoist(dt);
             TickPounce(dt);
+            TickThrownProps(dt);
             if (region != "main" || riding || hoistBlock) { shove = Vector3.zero; return; }
             if (shove.sqrMagnitude < .001f) return;
             Vector3 feet = player.transform.position;

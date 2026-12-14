@@ -73,10 +73,19 @@ namespace BossRush
         {
             if (dt <= 0 || states == null) return;
             TickLights(dt);
-            if (!rolling) return;
+            if (!rolling)
+            {
+                if (moon && !MoonLanded && (moon.position - player.transform.position).sqrMagnitude < 6400)
+                    SwayMoon("idle_sway", elapsed);
+                return;
+            }
             float before = rollingTime;
             rollingTime += dt;
-            if (rollingTime < 2) return;
+            if (rollingTime < 2)
+            {
+                SwayMoon("cut_drop", Mathf.Min(1.499f, rollingTime));
+                return;
+            }
             if (before < 2)
             {
                 sounds.Play("moon_roll_loop", moon, true);
@@ -106,12 +115,18 @@ namespace BossRush
                     OpenDebris("moon_shelf", Kind.Pile);
                 }
             }
-            if (t < 1) return;
+            if (t < 1)
+            {
+                SwayMoon("roll_wobble", rollingTime);
+                return;
+            }
             rolling = false;
             MoonLanded = true;
             sounds.Stop("moon_roll_loop");
             show?.Stop("moonfall", 3, moon);
             show?.Cue("moonfall", 5, moon.position);
+            moonCaptured = false;
+            splashTime = 0;
             sounds.Play("moon_splash", moon);
             Noise(moon, 50);
             if (moonLight) moonLight.enabled = false;

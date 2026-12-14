@@ -138,6 +138,15 @@ namespace BossRush
                 else if (elapsed >= nextOrder && captain.AI.searchedEnemy) PlantAttack(captain);
             }
             if (loads.Count > 0) LowerLoads(inside);
+            if (inside && states != null && states.HasMotion("plant_hook") && captain.Alive)
+            {
+                float t = Mathf.PingPong(elapsed / 7, 1);
+                states.Move("plant_bridge", t);
+                states.Move("plant_traveller", t);
+                states.Move("plant_hook", t);
+                var hook = states.Mover("plant_hook");
+                hook.position += Vector3.right * Oscillation("overhead_crane", "hook_sway", "crane_rotor_01", elapsed);
+            }
             bool wet = false;
             Vector3 feet = player.transform.position;
             for (int i = streams.Count - 1; i >= 0; i--)
@@ -187,8 +196,13 @@ namespace BossRush
                 float age = elapsed - item.Started;
                 var target = item.End + Vector3.up * 1.36f;
                 Vector3 raised = target + Vector3.up * 3;
-                float t = Mathf.Clamp01((age - 1.1f) / .4f);
-                item.Rotor.position = Vector3.Lerp(Vector3.Lerp(item.Start, raised, age / 1.1f), target, t * t);
+                if (age < .6f)
+                {
+                    var carry = tripped ? "carry_two" : "carry_sway";
+                    raised += Vector3.right * Oscillation("overhead_crane", carry, "crane_rotor_01", age);
+                }
+                float t = show.Travel("overhead_crane", "release", "crane_rotor_01", Mathf.Clamp01((age - .6f) / 1.2f));
+                item.Rotor.position = Vector3.Lerp(Vector3.Lerp(item.Start, raised, age / 1.1f), target, age >= 1.5f ? 1 : t);
                 if (age < 1.5f) continue;
                 item.Landed = true;
                 sounds.Play("rotor_drop", item.Rotor);

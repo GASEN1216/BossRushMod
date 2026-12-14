@@ -184,6 +184,14 @@ namespace BossRush
                 watch.AI.searchedEnemy == player.mainDamageReceiver)
                 AlertGate();
             if (states == null || !states.HasMotion("dome")) return;
+            Post director;
+            if (domeOpen && chiefs.TryGetValue("wangshu", out director) && director.Dead)
+            {
+                domeClosing = true;
+                domeStart = elapsed;
+                domeOpen = false;
+                nextTurn = 0;
+            }
             if (!aimingLow)
             {
                 if (!NightShift())

@@ -81,9 +81,14 @@ namespace BossRush
                     var control = new GameObject("MoonwatchRackHandle" + i).transform;
                     control.SetParent(root.transform, false);
                     control.position = new Vector3(1240 + 23.75f + 9 * (i - 1), 0, 13);
-                    MoonwatchDevices.Bind(control, 2, () => L10n.T("摇动密集架", "Turn the shelf crank"),
+                    var handle = MoonwatchDevices.Bind(control, 2, () => L10n.T("摇动密集架", "Turn the shelf crank"),
                         () => IsReady && region == "archive" && states.Current("racks") != "aisle_" + aisle &&
                             !BetweenShelves(), () => TurnShelves(aisle));
+                    handle.Operating = on =>
+                    {
+                        windingRack = on ? control : null;
+                        if (on) sounds.Play("shelf_crank", control);
+                    };
                 }
             }
         }
@@ -104,6 +109,7 @@ namespace BossRush
         private void TurnShelves(int aisle)
         {
             if (BetweenShelves()) return;
+            sounds.Play("shelf_crank", states.Mover("rack_3"));
             string target = "aisle_" + aisle;
             states.Switch("racks", target, FloodPhase == "peak", Wet, closedDoors);
             for (int i = 3; i <= 8; i++) states.Pose("rack_" + i, target);
@@ -206,10 +212,19 @@ namespace BossRush
                     player.SetPosition(landingPoint);
                 if ((noisePeriod -= dt) <= 0) { Noise(player.transform, 25); noisePeriod = 1; }
             }
-            if (!kiln) return;
+            if (!kiln)
+            {
+                if (crusherTime >= 0)
+                {
+                    states.Move("crusher", 1 - show.Travel("jaw_crusher", "off", "crusher_jaw", 1));
+                    crusherTime = -1;
+                }
+                return;
+            }
             float before = crusherTime;
             crusherTime = (crusherTime + dt) % 2;
-            states.Move("crusher", 1 - Mathf.Abs(1 - crusherTime));
+            float jaw = crusherTime < 1 ? crusherTime : 2 - crusherTime;
+            states.Move("crusher", SampleJaw(jaw));
             if (before < 1 && crusherTime >= 1 && Mathf.Abs(x - 50) < 1.5f && Mathf.Abs(feet.z - 16) <= 1.5f)
                 Impact(playerHealth, .35f, feet);
         }

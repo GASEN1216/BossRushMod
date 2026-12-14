@@ -120,7 +120,8 @@ namespace BossRush
             {
                 if (high) baseSeep = states.Current("seep");
                 states.SwitchTogether("flood", high ? "peak" : "base", "seep", high ? "high" : baseSeep, high, Wet, closedDoors);
-                for (int i = 1; i <= 3; i++) states.Move("spillway_" + i, high ? 1 : 0);
+                gateOpen = high;
+                gateAge = 0;
             }
             else
             {

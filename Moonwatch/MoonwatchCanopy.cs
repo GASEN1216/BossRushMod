@@ -78,6 +78,11 @@ namespace BossRush
             {
                 lastPlank = player.transform.position;
                 sounds.Play("bridge_step", player.transform);
+                if (!bridgeCut)
+                {
+                    float sway = Oscillation("rope_bridge", "idle_sway", "bridge_plank_11", elapsed);
+                    if (Mathf.Abs(sway) > .001f) SkyIslandImpactFx.Shake(lastPlank, Mathf.Abs(sway) * .35f);
+                }
                 Noise(player.transform, player.Running ? 25 : 15);
             }
             if (!hoistBlock) return;

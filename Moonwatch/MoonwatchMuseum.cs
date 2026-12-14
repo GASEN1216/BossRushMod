@@ -30,9 +30,13 @@ namespace BossRush
             if (shutterBase == null) return;
             for (int i = 1; i <= 3; i++)
             {
-                if (shutterBase == "shutter" + i) continue;
-                Transform t = states.Mover("shutter_" + i);
+                string id = "shutter_" + i;
+                Transform t = states.Mover(id);
                 if (!t) continue;
+                bool closed = shutterBase == "shutter" + i;
+                // 检修状态的半落帘与支架已在 States/outer.shutter 下，完整的活动帘收在上方。
+                states.Move(id, 1);
+                if (closed) continue;
                 int flip = rng.Next(2);
                 for (int j = 0; j < 2; j++)
                     StretchWire(i, t.position.z + (j == 0 ? -1.4f : 1.4f), j == flip, false);
@@ -53,7 +57,8 @@ namespace BossRush
 
         private void DropShutter(Wire w)
         {
-            if (shut != 0 || w == null) return;
+            if (shut != 0 || movingShutter != null || w == null) return;
+            StartShutter(w.Hall, false);
             states.Switch("outer.shutter", "drop" + w.Hall, FloodPhase == "peak", Wet, closedDoors);
             shut = w.Hall;
             reopen = elapsed + 30;
@@ -70,6 +75,7 @@ namespace BossRush
             Vector3 at = player.transform.position;
             if (shut > 0 && elapsed >= reopen)
             {
+                StartShutter(shut, true);
                 states.Switch("outer.shutter", shutterBase, FloodPhase == "peak", Wet, closedDoors);
                 sounds.Play("shutter_up", states.Mover("shutter_" + shut));
                 shut = 0;

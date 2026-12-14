@@ -13,7 +13,7 @@ namespace BossRush
             internal Transform Head;
             internal Light Beam;
             internal int Hits;
-            internal float Phase;
+            internal float Phase, SwitchTime;
             internal readonly MoonwatchSpot Tracking = new MoonwatchSpot();
             internal GameObject Dust;
             internal bool Projector { get { return Id == "projector"; } }
@@ -76,6 +76,7 @@ namespace BossRush
         {
             if (f.Beam.enabled == on) return;
             f.Beam.enabled = on;
+            f.SwitchTime = elapsed;
             f.Tracking.Advance(0, false, false);
             Transform lens = f.Beam.transform;
             if (f.Projector)
@@ -119,12 +120,25 @@ namespace BossRush
             {
                 bool active = f.Hits < 3 && (f.Projector || Powered && afterDark);
                 PowerFixture(f, active);
-                if (!active) continue;
+                float switched = elapsed - f.SwitchTime;
+                if (!active)
+                {
+                    if (f.Hits >= 3 && switched <= 1.1f)
+                    {
+                        string which = f.Projector ? "projector" : "searchlight";
+                        float stop = show.Travel(which, f.Projector ? "break" : "broken",
+                            f.Projector ? "projector_upper_arm" : "searchlight_head", f.Projector ? switched : switched / .6f);
+                        states.Move(f.Id, stop);
+                    }
+                    continue;
+                }
                 if (f.Projector)
                 {
                     if (Event == MoonwatchEvent.Moon)
                     {
-                        states.Move(f.Id, Mathf.PingPong(elapsed / 1.5f, 1));
+                        // projector 的 turn 是整机倾倒姿态，卷盘循环不能让整台机器反复倾倒。
+                        float spin = Reel("projector", "run_loop", "projector_reel_lower", elapsed);
+                        f.Beam.intensity = 15f + .5f * Mathf.Cos(spin * 2 * Mathf.PI);
                         f.Beam.transform.position = f.Head.position + Vector3.up * .55f + Vector3.back * .45f;
                         f.Beam.transform.rotation = Quaternion.LookRotation(Vector3.back);
                     }
@@ -134,7 +148,8 @@ namespace BossRush
                 bool locked = f.Tracking.Locked > 0 && region == "main";
                 if (!locked) f.Phase += dt;
                 float t = Mathf.PingPong(f.Phase / 5, 1);
-                states.Move(f.Id, t);
+                float startup = switched < 1 ? show.Travel("searchlight", "power_on", "searchlight_head", switched) : 1;
+                states.Move(f.Id, t * startup);
                 Vector3 foot = player.transform.position;
                 Vector3 center = f.Id == "searchlight" && crane ? crane.position : origin - Vector3.up * 2;
                 Vector3 spot = locked ? foot : center + Vector3.right * Mathf.Lerp(-14, 14, t);
@@ -222,8 +237,7 @@ namespace BossRush
                 if (elapsed - job.Started < 10) continue;
                 if (job.Id == "gantry")
                 {
-                    winch.Lower();
-                    foreach (var part in craneParts) states.Move(part, 0);
+                    LowerGantry();
                 }
                 else foreach (var f in fixtures) if (f.Id == job.Id) f.Hits = 0;
                 Shout(working, L10n.T("修好了，回岗。", "Fixed. Back to post."));
