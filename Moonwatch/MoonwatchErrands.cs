@@ -120,10 +120,15 @@ namespace BossRush
             for (int i = 0; i < stamps.Length; i++)
             {
                 int bit = 1 << i;
+                var pad = root.transform.Find("Markers/" + stamps[i]);
                 AtSite(stamps[i], "Stamp" + i, () => L10n.T("盖章", "Stamp the book"),
                     () => Pending(12) && (Zones.Current.Stamps & bit) == 0, () =>
                     {
-                        if (Zones.Change(d => { d.Stamps |= bit; if (d.Stamps == 31) d.Goals |= 1 << 12; })) map?.Invalidate();
+                        if (Zones.Change(d => { d.Stamps |= bit; if (d.Stamps == 31) d.Goals |= 1 << 12; }))
+                    {
+                        sounds.Play("stamp", pad);
+                        map?.Invalidate();
+                    }
                     });
             }
             AtSite("Interact/guide_draft", "Draft", () => L10n.T("取讲解词底稿", "Take the guide’s draft"),

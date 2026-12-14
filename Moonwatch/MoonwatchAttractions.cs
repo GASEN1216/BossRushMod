@@ -239,10 +239,12 @@ namespace BossRush
         {
             if (elapsed < valleyCheck) return;
             valleyCheck = elapsed + .2f;
+            TickDistrictSound();
             DriveAway();
             TickStation();
             TickTour();
             bool mute = modelUntil > elapsed && region == "main" && (player.transform.position - modelGate.position).sqrMagnitude < 12544;
+            mute |= broadcastUntil > elapsed && region == "air_raid" || mixing && AtMixer(player.transform.position);
             quietWalk.Apply(player.CharacterItem, "WalkSoundRange", -1, mute);
             quietRun.Apply(player.CharacterItem, "RunSoundRange", -1, mute);
             if (ashUntil > 0 && elapsed >= ashUntil)
@@ -263,6 +265,7 @@ namespace BossRush
         {
             quietWalk.Remove();
             quietRun.Remove();
+            ClearDistrict();
             if (beacon) Destroy(beacon);
             chiefs.Clear();
         }

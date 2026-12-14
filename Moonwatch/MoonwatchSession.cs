@@ -164,6 +164,7 @@ namespace BossRush
             sounds.Play("power_on", root.transform.Find("Markers/Interact/power"));
             var yard = root.transform.Find("Markers/Interact/power");
             show?.Cue("power_on", 1, yard.position);
+            relayDue = elapsed + .35f;
             sounds.Play("switch_alarm", yard);
             Noise(yard, 30);
             Recall(yard.position, 3);
@@ -337,6 +338,7 @@ namespace BossRush
             BindMachinery();
             BindStage();
             BindScenery();
+            BindDistrict();
             BindClues();
             BindResidents();
             BindPens();

@@ -251,6 +251,11 @@ namespace BossRush
                 if (p.Boss != null) MoonwatchModels.Dress(actor, p.Boss.Marker);
                 p.Actor = actor;
                 p.AI = ai;
+                if (mixing && (p.Number == 25 || p.Number == 26))
+                {
+                    p.Actor.SetAimPoint(p.Actor.transform.position + Vector3.right * 5);
+                    p.Actor.movementControl.ForceSetAimDirectionToAimPoint();
+                }
                 if (p.Station != 0) StartWatch(p);
                 if (p.Field == 119 && !p.Raised)
                 {

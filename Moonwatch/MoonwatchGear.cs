@@ -185,10 +185,11 @@ namespace BossRush
             }
             if (chimes > 0 && Time.time >= nextSound)
             {
-                chimes--;
+                bool many = chimes >= 5;
+                chimes = many ? 0 : chimes - 1;
                 nextSound = Time.time + .28f;
                 if (sounds == null) sounds = new MoonwatchSounds(main.transform);
-                sounds.Play("arrival_bell", main.transform);
+                sounds.Play(many ? "arrival_peal" : "arrival_bell", main.transform);
             }
         }
 

@@ -173,6 +173,7 @@ namespace BossRush
                 AskCrew("gantry", crane.position);
             if (winch.Landed)
             {
+                sounds.Play("box_land", states.Mover("gantry_box"));
                 states.Switch("salvage", "landed", FloodPhase == "peak", Wet, closedDoors);
                 show?.Cue("crane_box", 3, crane.position);
                 sounds.Play("box_rise", crane);

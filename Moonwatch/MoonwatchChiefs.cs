@@ -241,6 +241,7 @@ namespace BossRush
                 case "jinlaba":
                     show?.Act(p.Actor, "captain", "pull_switch");
                     Shout(p, L10n.T("全馆熄灯！请各位游客有序摸黑撤离——哼！", "Hall blackout! Visitors, kindly evacuate in the dark — good luck!"));
+                    sounds.Play("blackout", p.Actor.transform);
                     blackout = elapsed + 30;
                     break;
                 case "wangshu":
@@ -349,6 +350,7 @@ namespace BossRush
                     }
                     a.Move = "horn";
                     delay = .8f;
+                    sounds.Play("megaphone", p.Actor.transform);
                     Fan("jinlaba_megaphone", a);
                     show?.Act(p.Actor, "boss_jinlaba", "megaphone_shout");
                     break;
@@ -368,6 +370,7 @@ namespace BossRush
                         flare = lamp.AddComponent<Light>();
                         flare.range = 10;
                         flare.intensity = 4;
+                        sounds.Play("flare_burn", lamp.transform);
                         Destroy(lamp, 12);
                         Rally(Role.Observatory, feet, 3, 12);
                         return;
@@ -463,7 +466,7 @@ namespace BossRush
                 case "saw":
                 case "horn":
                     bool horn = move == "horn";
-                    sounds.Play(horn ? "guide_horn" : move == "saw" ? "saw_sweep" : "shovel", p.Actor.transform);
+                    if (!horn) sounds.Play(move == "saw" ? "saw_sweep" : "shovel", p.Actor.transform);
                     if (move == "saw") show?.Act(p.Actor, "boss_jugong", "saw_sweep");
                     var wave = show?.Cue(horn ? "jinlaba_megaphone" : "lasso_sawyer", 2, a.Origin);
                     if (wave) wave.transform.rotation = Quaternion.LookRotation(a.Aim);

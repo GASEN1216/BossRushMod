@@ -91,6 +91,7 @@ namespace BossRush
             states?.Switch("outer.cold", "open", FloodPhase == "peak", Wet, closedDoors);
             coldOpen = true;
             sounds.Play("cold_unlock", coldDoor);
+            show?.Cue("breaker_cages", 3, coldDoor.position, 3.2f);
         }
 
         private void OpenPen(Pen pen)
@@ -99,6 +100,7 @@ namespace BossRush
             states?.Switch("outer.pen_" + pen.Number, "open", FloodPhase == "peak", Wet, closedDoors);
             pen.Open = true;
             sounds.Play("pen_open", pen.Gate);
+            show?.Cue("breaker_cages", 2, pen.Gate.position, 2);
         }
 
         private void TickPens()
@@ -112,6 +114,8 @@ namespace BossRush
                 OpenCold();
                 rang = true;
                 sounds.Play("forest_birds", penSwitch);
+                sounds.Play("herd", penSwitch);
+                sounds.Play("beast", pens[0].Gate);
                 BestiaryHitFx.Shake(BestiaryHitTier.Heavy, penSwitch.position, Vector3.up, player.transform.position, Time.time);
                 int count = rng.Next(3, 5);
                 foreach (var p in posts)

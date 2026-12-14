@@ -118,6 +118,7 @@ namespace BossRush
         }
 
         internal void Invalidate() { dirty = true; }
+        internal void RevealTunnel() { revision = -1; nextCheck = 0; Invalidate(); }
 
         private void RebuildPoints()
         {
@@ -178,6 +179,7 @@ namespace BossRush
         {
             if (!settings || !root || !owner.IsReady) return;
             if (cameras.Count > 0 && Time.time >= cameraUntil) { cameras.Clear(); dirty = true; }
+            bool unread = owner.Region == "air_raid" && !owner.HasTunnelChart;
             bool moved = shownRegion != owner.Region;
             if (!moved && nextCheck > Time.unscaledTime && nav.Revision == revision) return;
             nextCheck = Time.unscaledTime + .5f;
@@ -189,13 +191,13 @@ namespace BossRush
                 ReleasePlan();
                 Vector3 c = center;
                 float width = size;
-                if (shownRegion != "main") floorPlan = nav.FloorPlan(shownRegion, out c, out width);
+                if (!unread && shownRegion != "main") floorPlan = nav.FloorPlan(shownRegion, out c, out width);
                 sheet.sprite = floorPlan ? floorPlan : original;
                 sheet.mapWorldCenter = settings.combinedCenter = c;
                 sheet.imageWorldSize = settings.combinedSize = width;
                 dirty = true;
             }
-            bool jammed = shownRegion.StartsWith("obs",StringComparison.Ordinal) || shownRegion == "main" && InStation(feet);
+            bool jammed = unread || shownRegion.StartsWith("obs",StringComparison.Ordinal) || shownRegion == "main" && InStation(feet);
             int code = exits.OpenMask() | (owner.HasSiege ? 1 << 11 : 0) |
                 ((owner.FloodPhase == "peak" || owner.FloodPhase == "warning") ? 1 << 12 : 0);
             if (!dirty && language == LocalizationManager.CurrentLanguage && sheet.noSignal == jammed && signature == code) return;

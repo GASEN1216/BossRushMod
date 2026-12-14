@@ -17,7 +17,42 @@ namespace BossRush
             internal readonly MoonwatchGear.Adjustment Walk = new MoonwatchGear.Adjustment();
             internal readonly MoonwatchGear.Adjustment Run = new MoonwatchGear.Adjustment();
             internal readonly MoonwatchGear.Adjustment Shock = new MoonwatchGear.Adjustment();
-            internal void Clear() { Walk.Remove(); Run.Remove(); Shock.Remove(); }
+            internal GameObject Fx;
+            internal float Repeat;
+            internal void Clear()
+            {
+                if (Fx) UnityEngine.Object.Destroy(Fx);
+                Walk.Remove();
+                Run.Remove();
+                Shock.Remove();
+            }
+        }
+
+        private MoonwatchShow drops;
+        private MoonwatchSounds drips;
+        private float nextDrip;
+
+        // 湿身可能比手持水枪存在更久，也可能只由下雨触发。每个目标只挂一份四秒粒子。
+        private void Drip(Wet wet)
+        {
+            if (drops == null) drops = new MoonwatchShow(main.transform);
+            if (wet.Fx) UnityEngine.Object.Destroy(wet.Fx);
+            wet.Fx = drops.Cue("soaked", 0, wet.Actor.transform.position, 4);
+            if (wet.Fx) wet.Fx.transform.SetParent(wet.Actor.transform, true);
+            wet.Repeat = Time.time + 4;
+            if (Time.time < nextDrip || (wet.Actor.transform.position - main.transform.position).sqrMagnitude > 64) return;
+            if (drips == null) drips = new MoonwatchSounds(main.transform);
+            drips.Play("soaked", wet.Actor.transform);
+            nextDrip = Time.time + 4;
+        }
+
+        private void Dry()
+        {
+            drops?.Dispose();
+            drops = null;
+            drips?.Dispose();
+            drips = null;
+            nextDrip = 0;
         }
 
         private readonly List<Wet> soaked = new List<Wet>();
@@ -112,6 +147,7 @@ namespace BossRush
                 if (entry.Actor == who) { entry.End = Time.time + 4; return; }
             var wet = new Wet { Actor = who, End = Time.time + 4 };
             soaked.Add(wet);
+            if (main) Drip(wet);
             wet.Walk.Apply(who.CharacterItem, "WalkSpeed", -.15f, true);
             wet.Run.Apply(who.CharacterItem, "RunSpeed", -.15f, true);
             wet.Shock.Apply(who.CharacterItem, "ElementFactor_Electricity", .4f, true);
@@ -122,9 +158,14 @@ namespace BossRush
             for (int i = soaked.Count - 1; i >= 0; i--)
             {
                 var wet = soaked[i];
-                if (wet.End > Time.time && wet.Actor && wet.Actor.Health && !wet.Actor.Health.IsDead) continue;
+                if (wet.End > Time.time && wet.Actor && wet.Actor.Health && !wet.Actor.Health.IsDead)
+                {
+                    if (main && Time.time >= wet.Repeat) Drip(wet);
+                    continue;
+                }
                 wet.Clear();
                 soaked.RemoveAt(i);
+                if (soaked.Count == 0) Dry();
             }
             if (ReferenceEquals(held, null)) return;
             if (!held || held != main.CurrentHoldItemAgent || !nozzle) { ClearHand(); return; }
@@ -303,6 +344,7 @@ namespace BossRush
             main = null;
             foreach (var wet in soaked) wet.Clear();
             soaked.Clear();
+            Dry();
             lastHeld = 0;
             tank = new MoonwatchReservoir();
         }

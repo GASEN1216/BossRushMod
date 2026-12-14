@@ -289,6 +289,7 @@ namespace BossRush
             UIInputManager.OnCancelEarly += CancelSpeech;
             try
             {
+                if (v.Id == "moonwatch_shuoshu") sounds.Play("story_block", v.Actor.transform);
                 await DialogueManager.ShowDialogueSequenceBilingual(v.Actor, new[] { VillageLine(v.Number) },
                     "BossRush_" + v.Id + "_Chat", line.Token);
             }

@@ -237,6 +237,7 @@ namespace BossRush
                     if (!trackBark)
                     {
                         trackBark = true;
+                        sounds.Play("guard_call", p.Actor.transform);
                         Shout(p, L10n.T("脚印还是新的。", "These tracks are fresh."));
                     }
                     following = true;

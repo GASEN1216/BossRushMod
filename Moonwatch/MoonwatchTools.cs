@@ -29,8 +29,18 @@ namespace BossRush
         private readonly List<Held> held = new List<Held>();
         private float hornReady, nextScan;
         private MoonwatchSounds sounds;
+        private MoonwatchShow effects;
+        private float releaseAt;
 
-        internal bool Busy { get { return traps.Count > 0 || held.Count > 0; } }
+        private void Burst(string key, Transform at)
+        {
+            if (effects == null) effects = new MoonwatchShow(CharacterMainControl.Main.transform);
+            var fx = effects.Cue(key, 0, at.position, 2);
+            if (fx) fx.transform.rotation = at.rotation;
+            releaseAt = Time.time + 2.2f;
+        }
+
+        internal bool Busy { get { return traps.Count > 0 || held.Count > 0 || effects != null; } }
 
         internal bool CanUse(int id)
         {
@@ -49,6 +59,7 @@ namespace BossRush
             if (Time.time < hornReady) return;
             hornReady = Time.time + 60;
             Play("guide_horn", who.transform);
+            Burst("items_megaphone", who.transform);
             var prop = MoonwatchModels.Copy("mw_guide_bullhorn", who.RightHandSocket, who);
             if (prop) UnityEngine.Object.Destroy(prop, .8f);
             gear.Nearby(who.transform.position, 5, targets);
@@ -150,6 +161,7 @@ namespace BossRush
 
         internal void Tick(MoonwatchGear gear)
         {
+            if (effects != null && Time.time >= releaseAt) { effects.Dispose(); effects = null; }
             if (held.Count != 0) Expire(false);
             if (traps.Count == 0 || Time.time < nextScan) return;
             nextScan = Time.time + .08f;
@@ -183,6 +195,7 @@ namespace BossRush
                 trap.Shut.SetActive(true);
                 Hold(who, 2, false);
                 Play("trap_snap", trap.Root.transform);
+                Burst("items_beartrap", trap.Root.transform);
                 if (trap.Wild && !who.Health.Invincible)
                     who.Health.Hurt(new DamageInfo(null) { damageType = DamageTypes.realDamage, damageValue = 5, damagePoint = at });
             }
@@ -190,6 +203,8 @@ namespace BossRush
 
         internal void Clear()
         {
+            effects?.Dispose();
+            effects = null;
             Expire(true);
             foreach (var trap in traps) if (trap.Root) UnityEngine.Object.Destroy(trap.Root);
             traps.Clear();

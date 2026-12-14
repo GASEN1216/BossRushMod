@@ -158,6 +158,15 @@ namespace BossRush
             regions.gameObject.SetActive(id != "main");
         }
 
+        private bool withoutFill;
+        internal void SetRoomBlackout(bool on)
+        {
+            if (withoutFill == on) return;
+            withoutFill = on;
+            room = null;
+            indoor.HideRoom();
+        }
+
         internal void Focus(Vector3 feet)
         {
             CoverNear(feet);
@@ -165,7 +174,7 @@ namespace BossRush
             if (!roofs.TryGetInside(out string next, out Bounds bounds)) next = null;
             if (room == next) return;
             room = next;
-            if (room == null) indoor.HideRoom();
+            if (room == null || withoutFill) indoor.HideRoom();
             else indoor.ShowRoom(bounds, 2.1f);
         }
 

@@ -20,8 +20,8 @@ namespace BossRush
 
         private void BindStage()
         {
-            if (states == null) return;
             BindLights();
+            if (states == null) return;
             if (!states.HasMotion("moon") || states.Current("moon_drop") != "hanging") return;
             moon = states.Mover("moon");
             if (Event == MoonwatchEvent.Moon)
@@ -71,8 +71,9 @@ namespace BossRush
 
         private void TickStage(float dt)
         {
-            if (dt <= 0 || states == null) return;
+            if (dt <= 0) return;
             TickLights(dt);
+            if (states == null) return;
             if (!rolling)
             {
                 if (moon && !MoonLanded && (moon.position - player.transform.position).sqrMagnitude < 6400)

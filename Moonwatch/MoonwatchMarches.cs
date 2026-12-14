@@ -24,7 +24,7 @@ namespace BossRush
 
         private Dictionary<string, MoonwatchRoutes.PathSpec> routes;
         private float forceAt = float.PositiveInfinity, herdAt = float.PositiveInfinity;
-        private bool forceLaunched, convoyLaunched, herdLaunched;
+        private bool forceLaunched, convoyLaunched, herdLaunched, herdAudible;
         private int herdLeft, herdFamily = -1, attempts;
         private float herdDeadline;
         private bool intercepted;
@@ -172,6 +172,12 @@ namespace BossRush
                 var post = new Post { Id = route.Id + "_" + herdLeft, Region = "main", Role = Role.Transport, Issued = true,
                     Actor = actor, AI = actor.GetComponentInChildren<AICharacterController>(true), March = route };
                 posts.Add(post);
+                if (!herdAudible)
+                {
+                    herdAudible = true;
+                    sounds.Play("herd", actor.transform);
+                    sounds.Play("beast", actor.transform);
+                }
                 herdLeft--;
             }, () => IsReady && herdOwner != null && herdLeft > 0))
             {
@@ -356,6 +362,7 @@ namespace BossRush
             siege = true;
             breachAt = elapsed + 60;
             sounds.Play("siege", player.transform);
+            show?.Loop("siege_slits", 0, root.transform.Find("Markers/Interact/door:G>main"));
             Status(L10n.T("【厂区扩音喇叭】主厂房失联！东西桥头、厂坪各班就位封锁——别让人跑出河心岛！",
                 "[Plant Tannoy] Lost contact with the Main Powerhouse! West bridge, east bridge, yard squads — seal the island! Nobody gets out!"), false);
             Transform points = root.transform.Find("Markers/Spawn/siege");
@@ -376,6 +383,7 @@ namespace BossRush
         {
             if (!siege || elapsed < breachAt) return;
             breachAt = float.PositiveInfinity;
+            show?.Stop("siege_slits", 0, root.transform.Find("Markers/Interact/door:G>main"));
             if (!MoonwatchGuardRules.InsidePlant(region)) return;
             Vector3 outside = root.transform.Find("Markers/Interact/door:main>G").position;
             Vector3 inside = root.transform.Find("Markers/Interact/door:G>main").position;

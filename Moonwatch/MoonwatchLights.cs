@@ -36,14 +36,17 @@ namespace BossRush
         private void BindLights()
         {
             BindFixture("projector");
+            if (states == null) return;
             foreach (var id in navigation.States.MotionOrder)
                 if (id.StartsWith("searchlight", StringComparison.Ordinal)) BindFixture(id);
         }
 
         private void BindFixture(string id)
         {
-            if (!states.HasMotion(id)) return;
-            Transform head = states.Mover(id);
+            if (id != "projector" && (states == null || !states.HasMotion(id))) return;
+            // 5.1 只有实景镜头位置，没有独立碰撞。沿用正式放映厅标记测灯光，不补造实体。
+            Transform head = states?.Mover(id) ?? root.transform.Find("Markers/Interact/projector");
+            if (!head) return;
             var contact = head.GetComponentsInChildren<Collider>(true);
             var fixture = new Fixture { Head = head, Id = id, Phase = fixtures.Count * 1.7f };
             var lamp = new GameObject("MoonwatchBeam");
@@ -83,8 +86,9 @@ namespace BossRush
             {
                 if (on)
                 {
-                    lens.position = f.Head.position + Vector3.up * .55f + Vector3.back * .45f;
-                    lens.rotation = Quaternion.LookRotation(Vector3.back);
+                    lens.position = f.Head.position + Vector3.up * (states == null ? 1.5f : .55f) + Vector3.back * .45f;
+                    // 银幕前沿的地面也落在锥束里，保留人物穿过时的实时投影。
+                    lens.rotation = Quaternion.LookRotation(Vector3.back + Vector3.down * .12f);
                     show?.Loop("projector", 1, lens);
                     if (Event == MoonwatchEvent.Moon)
                     {
@@ -104,6 +108,7 @@ namespace BossRush
             else if (on)
             {
                 sounds.Play("lamp_click", f.Head);
+                show?.Cue("power_on", 3, f.Head.position, .6f);
                 f.Dust = show?.Loop("searchlight", 1, f.Head);
             }
             else show?.Stop("searchlight", 1, f.Head);
@@ -128,7 +133,7 @@ namespace BossRush
                         string which = f.Projector ? "projector" : "searchlight";
                         float stop = show.Travel(which, f.Projector ? "break" : "broken",
                             f.Projector ? "projector_upper_arm" : "searchlight_head", f.Projector ? switched : switched / .6f);
-                        states.Move(f.Id, stop);
+                        states?.Move(f.Id, stop);
                     }
                     continue;
                 }
@@ -139,8 +144,6 @@ namespace BossRush
                         // projector 的 turn 是整机倾倒姿态，卷盘循环不能让整台机器反复倾倒。
                         float spin = Reel("projector", "run_loop", "projector_reel_lower", elapsed);
                         f.Beam.intensity = 15f + .5f * Mathf.Cos(spin * 2 * Mathf.PI);
-                        f.Beam.transform.position = f.Head.position + Vector3.up * .55f + Vector3.back * .45f;
-                        f.Beam.transform.rotation = Quaternion.LookRotation(Vector3.back);
                     }
                     continue;
                 }

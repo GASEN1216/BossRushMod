@@ -178,6 +178,8 @@ namespace BossRush
                 TickWaterContact();
             }
             if (states == null) return;
+            if (mixing && region == "main" && NearDistrict(player.transform.position, 35, 75, 60))
+                states.Move("mixer", Mathf.Repeat(elapsed / 5, 1));
             if (pendingFalls.Count != 0)
             {
                 // 官方伤害回调可能正在遍历命中数组，等到会话更新才换实体和导航。
