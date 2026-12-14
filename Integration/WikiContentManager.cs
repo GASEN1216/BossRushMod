@@ -546,6 +546,7 @@ namespace BossRush
                 
                 string categoryId = parts[0].Trim();
                 string entryId = parts[1].Trim();
+                if (entryId == "map__moonwatch" && !MoonwatchRaidScene.Enabled) continue;
                 string titleCN = parts[2].Trim();
                 string titleEN = parts[3].Trim();
                 int order = 0;

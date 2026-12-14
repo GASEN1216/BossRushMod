@@ -2327,7 +2327,9 @@
         "MW_DRILL_TRAFFIC",
         "MW_DRILL_TIMINGS"
       ],
-      "wiki": [],
+      "wiki": [
+        "map__moonwatch"
+      ],
       "manual": [
         {
           "id": "M_MOONWATCH_ENTRY",

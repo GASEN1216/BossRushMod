@@ -684,6 +684,14 @@ export const CATEGORIES: WikiCategory[] = [
         blurbZh: '从仓库区剪票上车，扳道岔挑战场，替余响找回没人来领的末班票',
         blurbEn: 'Board from the warehouse, pick your battlefield with the switch, and find the ticket nobody came for',
       },
+      {
+        path: '/maps/moonwatch',
+        zh: '望月川',
+        en: 'Moonwatch Vale',
+        icon: 'cat-maps',
+        blurbZh: '从基地坐班车进山，听泄洪警笛，找河对岸的撤离口',
+        blurbEn: 'Ride the commuter bus into the valley, listen for the flood siren and find a way out across the river',
+      },
     ],
   },
   {
