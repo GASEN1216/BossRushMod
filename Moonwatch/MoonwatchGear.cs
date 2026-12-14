@@ -108,32 +108,65 @@ namespace BossRush
         private readonly Collider[] hits = new Collider[192];
         private readonly HashSet<Health> counted = new HashSet<Health>();
 
-        internal int CountNearby()
+        private void Consider(CharacterMainControl who, Vector3 at, float radius, List<CharacterMainControl> result)
         {
+            if (!who || who == main || !who.gameObject.activeInHierarchy || !who.Health || who.Health.IsDead ||
+                !Team.IsEnemy(main.Team, who.Team) || (who.transform.position - at).sqrMagnitude > radius * radius ||
+                !counted.Add(who.Health)) return;
+            result?.Add(who);
+        }
+
+        // 百兽志的出击清点同时覆盖官方与 Mod 驻军。没有这份清点的模式才做有界物理查询。
+        internal int Nearby(Vector3 at, float radius, List<CharacterMainControl> result)
+        {
+            result?.Clear();
             if (!main) return 0;
-            var at = main.transform.position;
-            int n = Physics.OverlapSphereNonAlloc(at, 25, hits, FenHuangHalberdRuntime.DamageReceiverLayerMask,
-                QueryTriggerInteraction.Collide);
+            int n = 0;
             try
             {
-                for (int i = 0; i < n && counted.Count < 5; i++)
+                var raid = BestiaryRuntimeModule.Current?.Raid;
+                if (raid != null && raid.Level == LevelManager.Instance)
                 {
-                    var receiver = FenHuangHalberdRuntime.TryGetDamageReceiver(hits[i]);
-                    if (!receiver || receiver.useSimpleHealth || !receiver.health || receiver.health.IsDead ||
-                        !Team.IsEnemy(main.Team, receiver.Team)) continue;
-                    var actor = receiver.health.TryGetCharacter();
-                    if (actor && (actor.transform.position - at).sqrMagnitude <= 625) counted.Add(receiver.health);
+                    var ecology = raid.Ecology;
+                    for (int i = 0; ecology != null && i < ecology.MemberCount; i++)
+                    {
+                        var creature = ecology.MemberAt(i);
+                        if (creature != null && !creature.Down && creature.Alive)
+                            Consider(creature.Character, at, radius, result);
+                    }
+                    var people = raid.OfficialCharacters;
+                    for (int i = 0; people != null && i < people.Count; i++)
+                        Consider(people[i], at, radius, result);
+                }
+                else
+                {
+                    n = Physics.OverlapSphereNonAlloc(at, radius, hits, FenHuangHalberdRuntime.DamageReceiverLayerMask,
+                        QueryTriggerInteraction.Collide);
+                    for (int i = 0; i < n; i++)
+                    {
+                        var receiver = FenHuangHalberdRuntime.TryGetDamageReceiver(hits[i]);
+                        if (receiver && !receiver.useSimpleHealth && receiver.health)
+                            Consider(receiver.health.TryGetCharacter(), at, radius, result);
+                    }
                 }
                 return counted.Count;
             }
             finally { Array.Clear(hits, 0, n); counted.Clear(); }
         }
 
+        internal int CountNearby()
+        {
+            return main ? Math.Min(5, Nearby(main.transform.position, 25, null)) : 0;
+        }
+
+        internal readonly MoonwatchTools Tools = new MoonwatchTools();
+
         internal void Tick()
         {
-            if (!bell && !goggles) return;
+            if (!bell && !goggles && !Tools.Busy) return;
             if (!main || main != CharacterMainControl.Main || !main.Health || main.Health.IsDead) { Clear(); return; }
             if (Time.deltaTime <= 0) return;
+            if (Tools.Busy) Tools.Tick(this);
             if (goggles && Time.time >= checkNight) Sight();
             if (!bell || !LevelManager.Instance || LevelManager.Instance.IsBaseLevel) return;
             if (Time.time >= checkBell)
@@ -153,6 +186,7 @@ namespace BossRush
 
         internal void Clear()
         {
+            Tools.Clear();
             step.Remove();
             run.Remove();
             sight.Remove();

@@ -12,13 +12,17 @@ namespace BossRush
             internal Transform Gate;
             internal int Number;
             internal bool Occupied, Open, Busy, Spawned, Finished;
-            internal float Released, Retry;
+            internal float Released, Retry, CalledUntil, ExitOrder;
+            internal bool Leaving;
+            internal Vector3 Escape;
             internal CharacterMainControl Animal;
             internal BestiaryRaid Owner;
         }
 
         private readonly Pen[] pens = new Pen[6];
-        private bool coldOpen, switchPulled, rang;
+        private bool coldOpen, switchPulled, rang, trailsPrepared;
+        private float nextWhistle;
+        private int placedOnTrail;
         private int rescueKills;
         private float penAlarm = float.PositiveInfinity;
         private Transform penSwitch, coldDoor;
@@ -99,6 +103,9 @@ namespace BossRush
 
         private void TickPens()
         {
+            if (!trailsPrepared && region == "main" && player.transform.position.x < -40 &&
+                player.transform.position.z < -100) LayForestTraps();
+            Whistle();
             if (!rang && elapsed >= penAlarm)
             {
                 foreach (var pen in pens) OpenPen(pen);
@@ -125,7 +132,11 @@ namespace BossRush
                 {
                     var actor = pen.Animal;
                     bool alive = actor && actor.Health && !actor.Health.IsDead;
-                    if (alive && elapsed - pen.Released < 240) continue;
+                    if (alive)
+                    {
+                        if (elapsed - pen.Released < 240) { DirectRescue(pen); continue; }
+                        if (!ReachedWoods(pen)) continue;
+                    }
                     pen.Finished = true;
                     pen.Owner.ReturnToWoods(actor);
                     if (alive && pen.Number == 6 && Pending(4)) Goal(4);
@@ -150,6 +161,104 @@ namespace BossRush
                     }, ok => pen.Busy = false);
                 if (!started) pen.Busy = false;
             }
+        }
+
+        // 取 layout.js 的 sw_west / sw_stones / sw_ring / sw_rescue 道路折点。
+        // 路网给出了林道，未单列十二枚夹子的坐标。只在实测可走的路面放道具。
+        private void LayForestTraps()
+        {
+            var tools = MoonwatchRuntimeModule.Gear?.Tools;
+            if (tools == null) return;
+            trailsPrepared = true;
+            Vector2[] paths =
+            {
+                new Vector2(-236,-234), new Vector2(-232,-258), new Vector2(-218,-298),
+                new Vector2(-214,-334), new Vector2(-194,-200), new Vector2(-191,-220),
+                new Vector2(-188,-256), new Vector2(-190,-280), new Vector2(-128,-249),
+                new Vector2(-96,-249), new Vector2(-74,-266), new Vector2(-88,-320)
+            };
+            for (int i = paths.Length; i > 0 && placedOnTrail < 6; i--)
+            {
+                int k = rng.Next(i);
+                var p = paths[k];
+                paths[k] = paths[i - 1];
+                Vector3 floor;
+                if (!RoadPoint(p.x, p.y, out floor)) continue;
+                if (tools.Deploy(floor, rng.Next(360), true)) placedOnTrail++;
+            }
+            ModBehaviour.DevLog("[Moonwatch] forest traps=" + placedOnTrail);
+        }
+
+        private bool RoadPoint(float x, float z, out Vector3 ground)
+        {
+            ground = default(Vector3);
+            RaycastHit hit;
+            if (!Physics.Raycast(new Vector3(x, 40, z), Vector3.down, out hit, 65,
+                Duckov.Utilities.GameplayDataSettings.Layers.groundLayerMask.value, QueryTriggerInteraction.Ignore) ||
+                !TryLanding("main", hit.point, out ground)) return false;
+            ground.y -= .05f;
+            return true;
+        }
+
+        private void Whistle()
+        {
+            if (elapsed < nextWhistle || region != "main") return;
+            Post caller = posts.Find(p => p.Id == "shaozi");
+            if (caller == null || !caller.Alive || caller.Sleeping) return;
+            bool blew = false;
+            foreach (Pen p in pens)
+            {
+                if (!p.Spawned || p.Finished || p.Leaving || !p.Animal || p.Animal.Health.IsDead ||
+                    (p.Animal.transform.position - caller.Actor.transform.position).sqrMagnitude > 900) continue;
+                p.CalledUntil = elapsed + 10;
+                blew = true;
+            }
+            if (!blew) return;
+            nextWhistle = elapsed + 30;
+            var prop = MoonwatchModels.Copy("mw_bone_whistle", caller.Actor.RightHandSocket, caller.Actor);
+            if (prop) Destroy(prop, 1.3f);
+            sounds.Play("bone_whistle", caller.Actor.transform);
+        }
+
+        private void DirectRescue(Pen pen)
+        {
+            var ai = pen.Animal.aiCharacterController;
+            if (!ai || !ai.enabled) return;
+            var at = pen.Animal.transform.position;
+            CharacterMainControl target = region == "main" && !playerHealth.IsDead ? player : null;
+            float best = target ? (at - target.transform.position).sqrMagnitude : float.PositiveInfinity;
+            if (elapsed >= pen.CalledUntil)
+            {
+                foreach (var p in posts)
+                {
+                    if (p.Region != "main" || !p.Alive || p.Sleeping || p.Id == "shaozi" ||
+                        !Team.IsEnemy(pen.Animal.Team, p.Actor.Team)) continue;
+                    float d = (at - p.Actor.transform.position).sqrMagnitude;
+                    if (d < best) { best = d; target = p.Actor; }
+                }
+            }
+            ai.searchedEnemy = target && (best < 3600 || elapsed < pen.CalledUntil) ? target.mainDamageReceiver : null;
+        }
+
+        private bool ReachedWoods(Pen p)
+        {
+            var animal = p.Animal;
+            var ai = animal.aiCharacterController;
+            if (!ai) return false;
+            if (!p.Leaving)
+            {
+                if (!RoadPoint(-160 + p.Number * 10, -249, out p.Escape)) return false;
+                p.Leaving = true;
+            }
+            ai.searchedEnemy = null;
+            float d = Vector3.Distance(animal.transform.position, p.Escape);
+            if (d <= 2.5f || Vector3.Distance(animal.transform.position, player.transform.position) > 95) return true;
+            if (elapsed >= p.ExitOrder)
+            {
+                p.ExitOrder = elapsed + 1;
+                ai.MoveToPos(p.Escape);
+            }
+            return false;
         }
 
         private static bool Poacher(Post p)

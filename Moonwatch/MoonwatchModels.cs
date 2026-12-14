@@ -49,7 +49,9 @@ namespace BossRush
             GameObject copy = null;
             try
             {
-                GameObject template = BestiaryBodyAssets.AcquireFile(Folder + part + ".brcm");
+                string file = Folder + part + ".brcm";
+                GameObject template = part == "mw_bear_trap_open" || part == "mw_bear_trap_closed"
+                    ? BestiaryBodyAssets.AcquireColliderFile(file) : BestiaryBodyAssets.AcquireFile(file);
                 try
                 {
                     copy = UnityEngine.Object.Instantiate(template, parent, false);

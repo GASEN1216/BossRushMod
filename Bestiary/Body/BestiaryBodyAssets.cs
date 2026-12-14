@@ -61,14 +61,20 @@ namespace BossRush
             return AcquireCore("file:" + relativePath, BestiaryBodyKind.Bounce, relativePath);
         }
 
-        private static GameObject AcquireCore(string key, BestiaryBodyKind kind, string file)
+        /// <summary>静态合形碰撞要保留 CPU 顶点，与纯显示版分开缓存。</summary>
+        internal static GameObject AcquireColliderFile(string relativePath)
+        {
+            return AcquireCore("solid:" + relativePath, BestiaryBodyKind.Bounce, relativePath, true);
+        }
+
+        private static GameObject AcquireCore(string key, BestiaryBodyKind kind, string file, bool readable = false)
         {
             try
             {
                 GameObject template;
                 if (!templates.TryGetValue(key, out template) || template == null)
                 {
-                    template = Build(key, kind, file);
+                    template = Build(key, kind, file, readable);
                     templates[key] = template;
                 }
                 references++;
@@ -96,7 +102,7 @@ namespace BossRush
         }
 
         /// <summary>读一只巢穴主的全部部件、拼成模板（file 非空时只读这一个文件）。半路失败时把这次建的网格、贴图、材质、物体全部销毁再抛出。</summary>
-        private static GameObject Build(string familyId, BestiaryBodyKind kind, string file)
+        private static GameObject Build(string familyId, BestiaryBodyKind kind, string file, bool readable)
         {
             string modPath = ModBehaviour.GetModPath();
             if (string.IsNullOrEmpty(modPath)) throw new InvalidOperationException("bestiary_body_mod_path_missing");
@@ -118,7 +124,7 @@ namespace BossRush
                     Mesh mesh;
                     Texture2D texture;
                     string path = file != null ? Path.Combine(modPath, file) : PartPath(modPath, familyId, i);
-                    bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), "Bestiary_" + familyId + "_" + i, out mesh, out texture);
+                    bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), "Bestiary_" + familyId + "_" + i, out mesh, out texture, readable);
                     if (mesh != null) created.Add(mesh);
                     if (!ok || mesh == null || texture == null)
                     {

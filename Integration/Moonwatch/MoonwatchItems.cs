@@ -173,6 +173,12 @@ namespace BossRush
                 if (ConfigureGear(typeId, item)) return;
                 item.MaxDurability = 0f;
                 if (def.Value == 0) EquipmentHelper.AddTagToItem(item, "NotSellable");
+                if (typeId == BossRushItemIds.MoonwatchBearTrap || typeId == BossRushItemIds.MoonwatchGuideBullhorn)
+                {
+                    item.MaxDurability = 1;
+                    item.Durability = 1;
+                    AttachUsage(item, typeId == BossRushItemIds.MoonwatchBearTrap ? 1f : .4f, Component<MoonwatchToolUsage>(item));
+                }
                 if (typeId == BossRushItemIds.MoonwatchSealedFilmCanister || typeId == BossRushItemIds.MoonwatchLocationClaimSlip)
                 {
                     // CA_UseItem 在行为返回后检查耐久。只有实际交付成功才耗尽片盒。

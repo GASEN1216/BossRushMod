@@ -370,6 +370,8 @@ echo(Moonwatch\MoonwatchMarket.cs
 echo(Moonwatch\MoonwatchStreet.cs
 echo(Moonwatch\MoonwatchModels.cs
 echo(Moonwatch\MoonwatchGear.cs
+echo(Integration\Moonwatch\MoonwatchToolUsage.cs
+echo(Moonwatch\MoonwatchTools.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs
