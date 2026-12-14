@@ -114,7 +114,33 @@ namespace BossRush
         {
             return level == "high" ? y < -5.3f : level == "wet" && y < -7;
         }
-        internal static bool Ash(float x, float z) { return x < -12 && x >= -245 && z > -38 && z <= 188; }
+        // v0.5 outer.rope 只拆开第三棵树以西的一段。按桥的轴投影，桥头平台不会跟着坠落。
+        internal static bool OverSpan(float x, float z)
+        {
+            float dx = x + 101, dz = z + 232;
+            float along = -11 * dx + 6 * dz;
+            return along >= 16 && along <= 121 && Math.Abs(6 * dx + 11 * dz) <= 17;
+        }
+        internal static bool Ash(float x, float z)
+        {
+            // 西区多边形只用于唤醒。灰场以外仅道路、厂区和采石场有灰，不能让西边树林也留下鞋印。
+            return x >= -248 && z >= -110 && z <= 180 && x <= Math.Min(0, z * 20 / 110);
+        }
+
+        internal static bool Dusty(float x, float z)
+        {
+            if (!Ash(x, z)) return false;
+            float dx = x + 168, dz = z + 16;
+            return dx * dx + dz * dz <= 46 * 46 ||
+                (x >= -136 && x <= -10 && z >= 10 && z <= 130) ||
+                (x >= -224 && x <= -156 && z >= 94 && z <= 162) ||
+                (x >= -132 && x <= -93 && z >= -86 && z < 10);
+        }
+
+        internal static bool GateRoad(float x, float z)
+        {
+            return z >= -45 && z <= 52 && Math.Abs(x - 350) <= 12;
+        }
         internal static bool Crossed(float before, float now, float left, float right, float length)
         {
             if (before == now || before * now > 0) return false;

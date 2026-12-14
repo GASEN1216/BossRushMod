@@ -252,6 +252,12 @@ namespace BossRush
             }
             Vector3 end;
             if (!TryLanding(layer, route.Points[index], out end)) return false;
+            LandPost(post, layer, end);
+            return true;
+        }
+
+        private void LandPost(Post post, string layer, Vector3 end)
+        {
             foreach (var seeker in post.Actor.GetComponentsInChildren<Seeker>(true))
             {
                 seeker.CancelCurrentPathRequest();
@@ -261,7 +267,6 @@ namespace BossRush
             post.AI.patrolPosition = end;
             post.AI.MoveToPos(end);
             post.Surface = layer;
-            return true;
         }
 
         private void Plunder(Post p, string id)

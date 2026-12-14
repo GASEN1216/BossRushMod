@@ -11,14 +11,16 @@ namespace BossRush
         private struct Print
         {
             internal Vector3 At;
-            internal float Until;
+            internal float Until, Heading, Refreshed;
         }
 
         private readonly List<Print> tracks = new List<Print>(200);
         private ParticleSystem printAsh, printBoot;
         private Vector3 lastSole;
         private bool stepped, visitedAsh, calledPatrol, tracking, noTracks;
-        private float followedSince;
+        private float followedSince, rushUntil, strikeAgain;
+        private bool trackBark, firstBoots;
+        private Vector3 retreatPrint;
         private Transform dial;
         private int dialStep;
         private float dialBegan;
@@ -52,28 +54,120 @@ namespace BossRush
             if (printBoot) printBoot.Clear();
         }
 
-        private void LeavePrint(Transform walker, ref Vector3 last, bool mine, int life)
+        private void Stamp(bool mine, Vector3 foot, float y, float heading, float life)
         {
-            Vector3 foot = walker.position;
-            if ((foot - last).sqrMagnitude < .55f) return;
-            last = foot;
-            float y;
-            if (!world.TryGroundAt(foot, out y) || Mathf.Abs(y - foot.y) > .28f) return;
-            if (mine)
-            {
-                if (world.Inside || MoonwatchRuntimeModule.Gear?.NoPrint == true) return;
-                stepped = true;
-                if (tracks.Count >= 200) tracks.RemoveAt(0);
-                tracks.Add(new Print { At = foot, Until = elapsed + life });
-                sounds.Play("ash_step", walker);
-            }
             ParticleSystem ps = mine ? printAsh : printBoot;
             if (!ps) return;
             ps.Emit(new ParticleSystem.EmitParams
             {
                 position = new Vector3(foot.x, y + .032f, foot.z),
-                rotation3D = new Vector3(90, walker.eulerAngles.y, 0), startLifetime = life
+                rotation3D = new Vector3(90, heading, 0), startLifetime = life
             }, 1);
+        }
+
+        private void LeavePrint(Transform walker, ref Vector3 last, bool mine, int life)
+        {
+            Vector3 foot = walker.position;
+            if ((foot - last).sqrMagnitude < .55f) return;
+            float y;
+            if (!MoonwatchFieldRules.Dusty(foot.x, foot.z) || world.Sheltered(foot) ||
+                !world.TryGroundAt(foot, out y) || Mathf.Abs(y - foot.y) > .28f) return;
+            last = foot;
+            if (mine)
+            {
+                if (surface != "main" || MoonwatchRuntimeModule.Gear?.NoPrint == true) return;
+                stepped = true;
+                if (tracks.Count >= 200) tracks.RemoveAt(0);
+                tracks.Add(new Print { At = foot, Heading = walker.eulerAngles.y, Until = elapsed + life });
+                sounds.Play("ash_step", walker);
+            }
+            Stamp(mine, foot, y, walker.eulerAngles.y, life);
+        }
+
+        private void FootstepsToSentinel(Post p, Vector3 at, int life)
+        {
+            if (firstBoots || p.Field != 30 || p.AI.searchedEnemy) return;
+            for (int i = 1; i <= 8; i++)
+            {
+                var mark = at - p.Actor.transform.forward * (.78f * i);
+                float y;
+                if (!world.TryGroundAt(mark, out y) || Mathf.Abs(y - at.y) > .3f || world.Sheltered(mark)) break;
+                Stamp(false, mark, y, p.Actor.transform.eulerAngles.y, life);
+                firstBoots = true;
+            }
+        }
+
+        private void Stalk(Post p, Vector3 at, Vector3 feet, bool inAsh)
+        {
+            if (rushUntil > elapsed)
+            {
+                if ((at - feet).sqrMagnitude > 3.24f || !Sees(p, feet)) return;
+                if (!player.Dashing) Impact(playerHealth, .12f, feet);
+                rushUntil = 0;
+                p.AI.searchedEnemy = null;
+                p.AI.patrolPosition = retreatPrint;
+                p.AI.MoveToPos(retreatPrint);
+                return;
+            }
+            if (p.AI.searchedEnemy && p.AI.searchedEnemy != player.mainDamageReceiver) return;
+            if (!inAsh || tracks.Count == 0)
+            {
+                if (p.AI.searchedEnemy == player.mainDamageReceiver) p.AI.searchedEnemy = null;
+                return;
+            }
+            bool watched = Vector3.Dot(player.CurrentAimDirection, (at - feet).normalized) > .55f;
+            p.AI.searchedEnemy = null;
+            if (!watched && elapsed >= strikeAgain && (dial || player.interactAction && player.interactAction.Running) &&
+                (at - feet).sqrMagnitude <= 625 && Sees(p, feet))
+            {
+                retreatPrint = at;
+                rushUntil = elapsed + 5;
+                strikeAgain = elapsed + 11;
+                p.AI.patrolPosition = feet;
+                p.AI.MoveToPos(feet);
+                return;
+            }
+            if (watched)
+            {
+                if (elapsed >= p.NextOrder && !p.AI.WaitingForPathResult())
+                {
+                    p.NextOrder = elapsed + 1.5f;
+                    var retreat = at;
+                    for (int i = 0; i < 8; ++i)
+                    {
+                        float a = i * Mathf.PI / 4;
+                        Vector3 cover;
+                        if (!TryLanding("main", at + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 4, out cover)) continue;
+                        if (!Physics.Linecast(feet + Vector3.up, cover + Vector3.up, 1 << MoonwatchWorld.WallLayer)) continue;
+                        retreat = cover;
+                        break;
+                    }
+                    p.AI.patrolPosition = retreat;
+                    p.AI.MoveToPos(retreat);
+                }
+                return;
+            }
+            for (int i = tracks.Count - 1; i >= 0; --i)
+            {
+                Print mark = tracks[i];
+                if (mark.Until <= elapsed) continue;
+                float behind = (feet - mark.At).sqrMagnitude;
+                if (behind < 225 || behind > 625) continue;
+                if ((mark.At - at).sqrMagnitude < 1.44f && mark.Refreshed == 0)
+                {
+                    Stamp(true, mark.At, mark.At.y, mark.Heading, mark.Until - elapsed);
+                    mark.Refreshed = elapsed;
+                    tracks[i] = mark;
+                }
+                if (elapsed >= p.NextOrder && !p.AI.WaitingForPathResult())
+                {
+                    p.NextOrder = elapsed + 1.5f;
+                    p.AI.patrolPosition = mark.At;
+                    p.AI.MoveToPos(mark.At);
+                }
+                return;
+            }
+            return;
         }
 
         private void TickTracks()
@@ -85,7 +179,19 @@ namespace BossRush
                 Noise(dial, 20);
             }
             Vector3 feet = player.transform.position;
-            if (region != "main" || !MoonwatchFieldRules.Ash(feet.x, feet.z)) { tracking = false; return; }
+            bool west = region == "main" && MoonwatchFieldRules.Ash(feet.x, feet.z);
+            if (!west && !visitedAsh) return;
+            if (!west)
+            {
+                tracking = false;
+                foreach (var guard in posts)
+                    if (guard.InDust && guard.Alive && guard.AI)
+                    {
+                        guard.AI.sightDistance = guard.ClearSight;
+                        guard.InDust = false;
+                    }
+                return;
+            }
             if (!visitedAsh)
             {
                 visitedAsh = true;
@@ -99,6 +205,7 @@ namespace BossRush
             while (tracks.Count > 0 && tracks[0].Until <= elapsed) tracks.RemoveAt(0);
             var weather = WeatherManager.GetWeather();
             int life = weather == Weather.Rainy || weather == Weather.Stormy_I || weather == Weather.Stormy_II ? 30 : 90;
+            bool inAsh = surface == "main" && !world.Sheltered(feet) && MoonwatchFieldRules.Dusty(feet.x, feet.z);
             LeavePrint(player.transform, ref lastSole, true, life);
             bool following = false;
             foreach (var p in posts)
@@ -106,7 +213,11 @@ namespace BossRush
                 if (p.Role != Role.Ash && p.Id != "genjiao" && p.Id != "baitouweng") continue;
                 if (!p.Alive || p.Sleeping || !p.AI) continue;
                 Vector3 at = p.Actor.transform.position;
-                if (p.Id != "genjiao") LeavePrint(p.Actor.transform, ref p.LastSole, false, life);
+                if (p.Id != "genjiao")
+                {
+                    FootstepsToSentinel(p, at, life);
+                    LeavePrint(p.Actor.transform, ref p.LastSole, false, life);
+                }
                 bool fog = InDust(at);
                 if (fog && !p.InDust)
                 {
@@ -116,14 +227,18 @@ namespace BossRush
                 }
                 if (!fog && p.InDust) p.AI.sightDistance = p.ClearSight;
                 p.InDust = fog;
+                if (p.Id == "genjiao") { Stalk(p, at, feet, inAsh); continue; }
                 if (p.March != null || p.AI.searchedEnemy || p.Recalled) continue;
                 for (int i = tracks.Count - 1; i >= 0; i--)
                 {
                     var mark = tracks[i];
                     if ((mark.At - at).sqrMagnitude > 400 || mark.Until <= elapsed) continue;
-                    if (p.Id == "genjiao" && ((feet - mark.At).sqrMagnitude < 225 ||
-                        Vector3.Dot(player.CurrentAimDirection, (at - feet).normalized) > .55f)) continue;
-                    if (!tracking && !following) Shout(p, L10n.T("脚印还是新的。", "These tracks are fresh."));
+                    if ((mark.At - at).sqrMagnitude < 1) break;
+                    if (!trackBark)
+                    {
+                        trackBark = true;
+                        Shout(p, L10n.T("脚印还是新的。", "These tracks are fresh."));
+                    }
                     following = true;
                     if (elapsed >= p.NextOrder && !p.AI.WaitingForPathResult())
                     {

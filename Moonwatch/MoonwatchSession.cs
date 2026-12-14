@@ -458,7 +458,7 @@ namespace BossRush
             if (host == null || host.ValidationHasActiveMode(out mode)) { Close(true, "mode_changed"); return; }
             // 各子系统各自隔离异常；直接 try/catch，不在每帧路径上分配委托。
 
-            if (deathPending || playerHealth == null || playerHealth.IsDead) { ReleaseCable(); return; }
+            if (deathPending || playerHealth == null || playerHealth.IsDead) { ReleaseCable(); ReleaseHoist(); EndPounce(); return; }
             float advance = View.ActiveView == null ? Time.deltaTime : 0f;
             try { TickFlood(advance); }
             catch (Exception e) { TickFault("flood", e); Close(true, "flood_failed"); return; }
@@ -612,6 +612,8 @@ namespace BossRush
             knownLoot.Clear();
             Safe("extraction", delegate { if (extraction != null) extraction.Dispose(); });
             extraction = null;
+            Safe("hoist", ReleaseHoist);
+            Safe("pounce", EndPounce);
             Safe("cable", ReleaseCable);
             Safe("crank", ReleaseCrank);
             Safe("show", () => show?.Dispose());

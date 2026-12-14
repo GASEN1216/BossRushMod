@@ -155,7 +155,7 @@ namespace BossRush
                 bool wired = id.StartsWith("station-vault-0-", StringComparison.Ordinal);
                 var device = MoonwatchDevices.Bind(root, "Interact/" + id, vault ? 4 : hop.GetFloat("seconds", 2),
                     () => SurfaceLabel(id, from, to),
-                    () => IsReady && !riding && region == "main" && surface == from &&
+                    () => IsReady && !riding && !hoistBlock && region == "main" && surface == from &&
                         (blocked & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
                     () =>
                     {
@@ -293,6 +293,7 @@ namespace BossRush
                 Debug.LogWarning("[Moonwatch] 层间落点不可用 " + to + " " + requested);
                 return;
             }
+            if (hoistBlock) return;
             string before = region;
             Vector3 start = player.transform.position;
             try

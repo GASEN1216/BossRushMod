@@ -10,7 +10,8 @@ namespace BossRush
         private sealed class Pattern
         {
             internal int Count;
-            internal bool Second, Introduced;
+            internal bool Second, Introduced, Climbing;
+            internal float Order, StunnedUntil;
             internal float Next, Due;
             internal Vector3 At, Aim, Origin;
             internal string Move;
@@ -27,6 +28,8 @@ namespace BossRush
 
         private void WatchScenery()
         {
+            lowerRung = root.transform.Find("Markers/Interact/ladder-canopy-a");
+            upperRung = root.transform.Find("Markers/Interact/ladder-canopy-b");
             if (states == null) return;
             Transform table = states.Mover("table");
             if (table)
@@ -79,16 +82,30 @@ namespace BossRush
                 ChangeField("outer.rope", "cut");
                 var span = root.transform.Find("States/outer.rope/cut");
                 sounds.Play("bridge_snap", span);
-                var fall = new Vector3(-102, 12.4f, -231);
+                var fall = new Vector3(-105, 12.6f, -230);
                 show?.Cue("lasso_snare", 4, fall);
                 Post leader;
-                if (chiefs.TryGetValue("taosuo", out leader) && leader.Alive &&
-                    (leader.Actor.transform.position - fall).sqrMagnitude < 81)
+                Vector3 floor;
+                if (chiefs.TryGetValue("taosuo", out leader) && leader.Alive && leader.AI &&
+                    leader.Surface == "canopy" && BelowBridge(leader.Actor.transform.position, out floor))
                 {
-                    Vector3 floor;
-                    if (TryLanding("main", fall - 5 * Vector3.up, out floor)) leader.Actor.SetPosition(floor);
+                    LandPost(leader, "main", floor);
+                    Pattern a;
+                    if (patterns.TryGetValue(leader, out a))
+                    {
+                        a.StunnedUntil = elapsed + 3;
+                        a.Climbing = false;
+                        a.Move = null;
+                    }
+                    ReleaseHoist();
                     show?.Act(leader.Actor, "boss_taosuo", "fall_stun");
                     MoonwatchRuntimeModule.Gear?.Tools.Hold(leader.Actor, 3, true);
+                }
+                if (region == "main" && surface == "canopy" && BelowBridge(player.transform.position, out floor))
+                {
+                    ReleaseHoist();
+                    player.SetPosition(floor);
+                    surface = "main";
                 }
             }
         }
@@ -102,14 +119,25 @@ namespace BossRush
             {
                 var p = pair.Value;
                 if (p.Number == 49 || !p.Alive || p.Sleeping || !p.AI || p.Region != region || Civilian(p)) continue;
+                if (p.Id == "tashao" && (!MoonwatchFieldRules.GateRoad(feet.x, feet.z) || elapsed < towerBlind))
+                {
+                    if (p.AI.searchedEnemy == player.mainDamageReceiver) p.AI.searchedEnemy = null;
+                    Pattern cancelled;
+                    if (patterns.TryGetValue(p, out cancelled)) cancelled.Move = null;
+                    continue;
+                }
                 Pattern attack;
                 if (!patterns.TryGetValue(p, out attack))
                 {
                     attack = new Pattern();
                     patterns[p] = attack;
                 }
+                if (elapsed < attack.StunnedUntil || (attack.Climbing && ApproachSpan(p, attack))) continue;
                 if (attack.Move != null && elapsed >= attack.Due) ResolveMove(p, attack, feet);
-                if (!p.AI.searchedEnemy || (feet - p.Actor.transform.position).sqrMagnitude > 1600) continue;
+                float range = (feet - p.Actor.transform.position).sqrMagnitude;
+                if ((!p.AI.searchedEnemy && !(p.Id == "feimao" && range <= 144 && !world.Sheltered(feet))) ||
+                    range > 1600) continue;
+                if (p.Id == "feimao" && attack.Move == null && leaper == null && !ReachEaves(p, feet)) continue;
                 if (!attack.Introduced)
                 {
                     attack.Introduced = true;
@@ -133,12 +161,15 @@ namespace BossRush
             {
                 nextTurn = elapsed + 15;
                 deckStep = (deckStep + 1) % 8;
-                states.Move("dome", deckStep / 7f);
-                if (states.HasMotion("dome_slit"))
+                // v0.5 的 turn 仅为半圈，开缝是它的子件，不能每格重放一次世界姿态。
+                if (!domeOpen && states.HasMotion("dome_slit"))
                 {
-                    states.Move("dome_slit", 1);
+                    states.Pose("dome_slit", "turn");
                     domeOpen = true;
                 }
+                var dome = states.Mover("dome");
+                dome.rotation = Quaternion.AngleAxis(-45 * deckStep, Vector3.up);
+                Physics.SyncTransforms();
                 sounds.Play("dome", beamControl);
             }
             if (elapsed < hazardAt) return;
@@ -163,7 +194,13 @@ namespace BossRush
                     p.AI.MoveToPos(new Vector3(-77, 7.5f, 64));
                     break;
                 case "taosuo":
-                    if (states != null && !bridgeCut) p.AI.MoveToPos(new Vector3(-102, 7, -232));
+                    if (!bridgeCut && lowerRung && upperRung && navigation.Count("canopy") > 0)
+                    {
+                        var phase = patterns[p];
+                        phase.Climbing = true;
+                        phase.Move = null;
+                        ApproachSpan(p, phase);
+                    }
                     break;
                 case "zuodihu":
                     sounds.Play("tea_doors", p.Actor.transform);
@@ -249,10 +286,12 @@ namespace BossRush
                     }
                     return;
                 case "feimao":
+                    if (p.Surface != "roofs" || axis.sqrMagnitude > 144 || leaper != null) return;
                     a.Move = "pounce";
                     delay = 1.5f;
-                    sounds.Play("roof_step", p.Actor.transform);
-                    show?.Cue("zuodihu_feimao", 1, a.Origin);
+                    roofWarnings = 3;
+                    roofAt = elapsed;
+                    roofWalker = p;
                     break;
                 case "jinlaba":
                     if (odd)
@@ -291,7 +330,7 @@ namespace BossRush
                     show?.Cue("wangshu_mark", 0, feet, 1.6f);
                     break;
                 case "tashao":
-                    if (Mathf.Abs(feet.x - 350) > 12 || feet.z > 52) return;
+                    if (!MoonwatchFieldRules.GateRoad(feet.x, feet.z) || elapsed < towerBlind) return;
                     delay = 1;
                     a.Move = "glint";
                     show?.Cue("wangshu_mark", 0, a.Origin, 1);
@@ -340,27 +379,25 @@ namespace BossRush
                     break;
                 case "lasso":
                     show?.Act(p.Actor, "boss_taosuo", "lasso_throw");
-                    if (miss > 2.25f || !Sees(p, feet)) break;
+                    if (player.Dashing || riding || hoistBlock || miss > 2.25f || !Sees(p, feet)) break;
                     show?.Cue("lasso_snare", 2, feet);
                     if (a.Second && !bridgeCut && p.Surface != "main")
                     {
-                        MoonwatchRuntimeModule.Gear?.Tools.Hold(player, 1.5f, false);
+                        if (!StartHoist(p)) break;
                         show?.Act(p.Actor, "boss_taosuo", "lasso_hoist");
                         sounds.Play("lasso_hoist", p.Actor.transform);
                         show?.Cue("lasso_snare", 3, feet);
                     }
                     else
                     {
-                        shove = -a.Aim * Mathf.Clamp(vec.magnitude - 1, 0, 7);
+                        shove = -a.Aim * Mathf.Max(0, vec.magnitude - 1);
                         show?.Act(p.Actor, "boss_taosuo", "lasso_yank");
                         sounds.Play("lasso_yank", p.Actor.transform);
                         Impact(playerHealth, .1f, feet);
                     }
                     break;
                 case "pounce":
-                    sounds.Play("pounce_land", p.Actor.transform);
-                    show?.Cue("zuodihu_feimao", 2, a.At);
-                    if (miss < 4) Impact(playerHealth, .14f, feet);
+                    StartPounce(p, a.At);
                     break;
                 case "shovel":
                 case "saw":
@@ -377,7 +414,7 @@ namespace BossRush
                     break;
                 case "mark":
                 case "glint":
-                    if (miss <= 1.44f && Sees(p, feet)) Impact(playerHealth, .22f, feet);
+                    if (!player.Dashing && miss <= 1.44f && Sees(p, feet)) Impact(playerHealth, .22f, feet);
                     break;
             }
         }
@@ -385,7 +422,9 @@ namespace BossRush
         private void TickShove(float dt)
         {
             if (dt <= 0) return;
-            if (region != "main" || riding) { shove = Vector3.zero; return; }
+            TickHoist(dt);
+            TickPounce(dt);
+            if (region != "main" || riding || hoistBlock) { shove = Vector3.zero; return; }
             if (shove.sqrMagnitude < .001f) return;
             Vector3 feet = player.transform.position;
             Vector3 step = Vector3.ClampMagnitude(shove, Mathf.Min(.4f, dt * 10));

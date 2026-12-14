@@ -10,6 +10,7 @@ namespace BossRush
         private Transform valve, modelGate, beamControl, coach;
         private float ashUntil, modelUntil, departure, sweepStart, nextSignal = 45;
         private bool ashSpent, modelSpent, aimingLow, dazzled, stationWarned, coachStopped;
+        private float towerBlind;
         private GameObject beacon;
         private readonly HashSet<Post> blinded = new HashSet<Post>();
         private readonly MoonwatchGear.Adjustment quietWalk = new MoonwatchGear.Adjustment();
@@ -176,7 +177,9 @@ namespace BossRush
                 Rally(Role.Observatory, player.transform.position, 3, 20);
             }
             Post watch;
-            if (chiefs.TryGetValue("tashao", out watch) && watch.Alive && watch.AI.searchedEnemy == player.mainDamageReceiver)
+            if (chiefs.TryGetValue("tashao", out watch) && watch.Alive && watch.AI && elapsed >= towerBlind &&
+                region == "main" && MoonwatchFieldRules.GateRoad(player.transform.position.x, player.transform.position.z) &&
+                watch.AI.searchedEnemy == player.mainDamageReceiver)
                 AlertGate();
             if (states == null || !states.HasMotion("dome")) return;
             if (!aimingLow)
@@ -213,6 +216,8 @@ namespace BossRush
             dazzled = true;
             if (watch != null && watch.Alive)
             {
+                towerBlind = elapsed + 20;
+                watch.AI.searchedEnemy = null;
                 MoonwatchRuntimeModule.Gear?.Tools.Hold(watch.Actor, 20, true);
                 sounds.Play("laser_flash", watch.Actor.transform);
             }

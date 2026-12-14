@@ -124,6 +124,13 @@ internal static class Program
         Check(!MoonwatchFieldRules.Wade("dry", -8) && MoonwatchFieldRules.Wade("wet", -7.1f)
             && !MoonwatchFieldRules.Wade("wet", -6.9f) && !MoonwatchFieldRules.Wade("high", -5)
             && MoonwatchFieldRules.Wade("high", -5.5f), "seep levels and karst refuge");
+        Check(MoonwatchFieldRules.OverSpan(-105, -230) && !MoonwatchFieldRules.OverSpan(-101, -232)
+            && !MoonwatchFieldRules.OverSpan(-112, -226) && !MoonwatchFieldRules.OverSpan(-105, -235), "bridge deck only");
+        Check(MoonwatchFieldRules.Dusty(-168, -61) && !MoonwatchFieldRules.Dusty(-168, -63)
+            && MoonwatchFieldRules.Dusty(-188, 116) && MoonwatchFieldRules.Dusty(-31, 99)
+            && !MoonwatchFieldRules.Dusty(-240, 150) && !MoonwatchFieldRules.Ash(-5,-100), "west ash yard and roads");
+        Check(MoonwatchFieldRules.GateRoad(350, 31) && !MoonwatchFieldRules.GateRoad(324, 34)
+            && !MoonwatchFieldRules.GateRoad(350, 55), "tower sight corridor");
         var tank = new MoonwatchReservoir();
         Check(tank.Stream(6,true) && tank.Remaining == 0 && !tank.Stream(.2f,true), "dry");
         Check(!tank.Stream(3,false) && tank.Remaining == 0, "refill delay");
