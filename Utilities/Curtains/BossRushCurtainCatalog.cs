@@ -1,7 +1,7 @@
 namespace BossRush
 {
     /// <summary>自有内容切图过场用哪一套小景。None 表示不归我们管，官方幕布照旧。</summary>
-    internal enum BossRushCurtainTheme { None, SkyIsland, Tidegate, LastShift, Arena, Zombie }
+    internal enum BossRushCurtainTheme { None, SkyIsland, Tidegate, LastShift, Arena, Zombie, Moonwatch }
 
     /// <summary>出发、撤离回来、倒下回来。倒下复用「归来」的远景，只换光、姿势和字。</summary>
     internal enum BossRushCurtainVariant { Go, Back, Fallen }
@@ -84,6 +84,7 @@ namespace BossRush
                 case SkyIslandSceneReferenceBridge.SceneId: return BossRushCurtainTheme.SkyIsland;
                 case TidegateRaidScene.SceneId: return BossRushCurtainTheme.Tidegate;
                 case LastShiftRaidScene.SceneId: return BossRushCurtainTheme.LastShift;
+                case MoonwatchRaidScene.SceneId: return MoonwatchRaidScene.Enabled ? BossRushCurtainTheme.Moonwatch : BossRushCurtainTheme.None;
                 default: return BossRushCurtainTheme.None;
             }
         }
@@ -96,6 +97,7 @@ namespace BossRush
                 case BossRushCurtainTheme.SkyIsland: return "skyisland";
                 case BossRushCurtainTheme.Tidegate: return "tidegate";
                 case BossRushCurtainTheme.LastShift: return "lastshift";
+                case BossRushCurtainTheme.Moonwatch: return "moonwatch";
                 case BossRushCurtainTheme.Arena: return "arena";
                 case BossRushCurtainTheme.Zombie: return "zombie";
                 default: return null;
@@ -125,6 +127,12 @@ namespace BossRush
                         "赶潮！", "Catch the Tide!", "退潮了，滩涂露了出来", "Low tide. The mudflats are out",
                         "上岸", "Ashore", "潮水又涨上来了", "The tide is coming back in",
                         "被潮水卷走", "Swept Away", "醒来时，鞋里还有沙", "You wake up with sand in your boots");
+                    return;
+                case BossRushCurtainTheme.Moonwatch:
+                    Pick(variant, out title, out small,
+                        "上车！", "All Aboard!", "河谷起雾，车窗外远远挂着那只假月亮。", "Mist in the valley. Far past the bus window hangs the prop moon.",
+                        "升井归来", "Up the Shaft", "铜铃响了一声，人头对上了。", "One chime of the brass bell. Headcount matches.",
+                        "少了一个", "One Short", "尾水还响着，芦苇把脚印盖住了。", "The tailwater roars on; reeds close over your tracks.");
                     return;
                 case BossRushCurtainTheme.LastShift:
                     Pick(variant, out title, out small,
@@ -174,6 +182,7 @@ namespace BossRush
                 case BossRushCurtainTheme.SkyIsland: return L10n.T("晴岚群岛 · 登云码头", "Qinglan Isles · Cloudrise Dock");
                 case BossRushCurtainTheme.Tidegate: return L10n.T("潮闸镇", "Tidegate");
                 case BossRushCurtainTheme.LastShift: return L10n.T("末班编组站", "Last Shift Yard");
+                case BossRushCurtainTheme.Moonwatch: return L10n.T("望月川", "Moonwatch Vale");
                 case BossRushCurtainTheme.Arena: return L10n.T("BossRush 擂台", "BossRush Arena");
                 case BossRushCurtainTheme.Zombie: return L10n.T("末日丧尸", "Zombie Mode");
                 default: return string.Empty;
@@ -188,6 +197,7 @@ namespace BossRush
                 case BossRushCurtainTheme.SkyIsland: return "云";
                 case BossRushCurtainTheme.Tidegate: return "潮";
                 case BossRushCurtainTheme.LastShift: return "站";
+                case BossRushCurtainTheme.Moonwatch: return "川";
                 case BossRushCurtainTheme.Arena: return "擂";
                 case BossRushCurtainTheme.Zombie: return "尸";
                 default: return null;
@@ -207,6 +217,7 @@ namespace BossRush
                 case BossRushCurtainTheme.Arena:
                 case BossRushCurtainTheme.Zombie: return "_Tidegate";
                 case BossRushCurtainTheme.LastShift: return "_LastShift";
+                case BossRushCurtainTheme.Moonwatch: return "_Moonwatch";
                 default: return null;
             }
         }

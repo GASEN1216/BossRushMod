@@ -96,6 +96,15 @@ namespace BossRush
                         look.Night = 0.35f;
                     }
                     return look;
+                case BossRushCurtainTheme.Moonwatch:
+                    // 去程河谷朝雾，返程井口天光。倒下沿用公共冷光。
+                    look.KeyColor = go ? new Color(1, .83f, .65f) : new Color(1, .97f, .86f);
+                    look.FillColor = new Color(.68f, .81f, .94f);
+                    look.KeyIntensity = go ? 1.1f : 1.35f;
+                    look.FillIntensity = go ? .48f : .34f;
+                    look.Contrast = go ? 3 : 7;
+                    look.Bloom = .5f;
+                    return look;
                 case BossRushCurtainTheme.LastShift:
                     if (go)
                     {

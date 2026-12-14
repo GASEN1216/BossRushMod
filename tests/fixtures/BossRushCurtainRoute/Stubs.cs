@@ -3,6 +3,7 @@ namespace BossRush
 {
     internal static class SkyIslandSceneReferenceBridge { internal const string SceneId = "BossRush_SkyIsland"; }
     internal static class TidegateRaidScene { internal const string SceneId = "BossRush_Tidegate"; }
+    internal static class MoonwatchRaidScene { internal const string SceneId = "BossRush_Moonwatch"; internal static bool Enabled; }
     internal static class LastShiftRaidScene { internal const string SceneId = "BossRush_LastShiftYard"; }
 
     public static class L10n

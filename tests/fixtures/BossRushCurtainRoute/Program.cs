@@ -36,6 +36,14 @@ internal static class Program
         string sky = SkyIslandSceneReferenceBridge.SceneId, tide = TidegateRaidScene.SceneId, yard = LastShiftRaidScene.SceneId;
 
         // 去自己的图：按目标定主题，一律「出发」；目标优先于残留的模式标志。
+        string vale = MoonwatchRaidScene.SceneId;
+        Official("未开启的望月川", new BossRushCurtainRouteInput { TargetRaidSceneId = vale, InBase = true });
+        MoonwatchRaidScene.Enabled = true;
+        Route("基地进望月川", new BossRushCurtainRouteInput { TargetRaidSceneId = vale, InBase = true }, BossRushCurtainTheme.Moonwatch, BossRushCurtainVariant.Go);
+        Route("望月川返航", new BossRushCurtainRouteInput { ActiveRaidSceneId = vale, TargetIsBase = true }, BossRushCurtainTheme.Moonwatch, BossRushCurtainVariant.Back);
+        Route("望月川倒下", new BossRushCurtainRouteInput { ActiveRaidSceneId = vale, FailCurtain = true, TargetIsBase = true }, BossRushCurtainTheme.Moonwatch, BossRushCurtainVariant.Fallen);
+        Check(BossRushCurtainCatalog.SetAssetName(BossRushCurtainTheme.Moonwatch) == "curtain_set_moonwatch", "望月川小景");
+        Check(BossRushCurtainCatalog.BackdropAssetName(BossRushCurtainTheme.Moonwatch, BossRushCurtainVariant.Fallen) == "curtain_backdrop_moonwatch_back", "望月川倒下远景");
         Route("基地进天空岛", new BossRushCurtainRouteInput { TargetRaidSceneId = sky, InBase = true }, BossRushCurtainTheme.SkyIsland, BossRushCurtainVariant.Go);
         Route("基地进潮闸镇", new BossRushCurtainRouteInput { TargetRaidSceneId = tide, InBase = true }, BossRushCurtainTheme.Tidegate, BossRushCurtainVariant.Go);
         Route("基地进末班编组站", new BossRushCurtainRouteInput { TargetRaidSceneId = yard, InBase = true }, BossRushCurtainTheme.LastShift, BossRushCurtainVariant.Go);
@@ -78,7 +86,7 @@ internal static class Program
         Check(BossRushCurtainCatalog.BackdropAssetName(BossRushCurtainTheme.Zombie, BossRushCurtainVariant.Fallen) == "curtain_backdrop_zombie_back", "倒下复用归来的远景");
         Check(BossRushCurtainCatalog.BackdropAssetName(BossRushCurtainTheme.Arena, BossRushCurtainVariant.Go) == "curtain_backdrop_arena_go", "出发远景资源名");
         Check(BossRushCurtainCatalog.Key(BossRushCurtainTheme.None) == null, "None 没有资源键");
-        foreach (BossRushCurtainTheme theme in new[] { BossRushCurtainTheme.SkyIsland, BossRushCurtainTheme.Tidegate, BossRushCurtainTheme.LastShift, BossRushCurtainTheme.Arena, BossRushCurtainTheme.Zombie })
+        foreach (BossRushCurtainTheme theme in new[] { BossRushCurtainTheme.SkyIsland, BossRushCurtainTheme.Tidegate, BossRushCurtainTheme.LastShift, BossRushCurtainTheme.Moonwatch, BossRushCurtainTheme.Arena, BossRushCurtainTheme.Zombie })
         {
             Check(!string.IsNullOrEmpty(BossRushCurtainCatalog.SealGlyph(theme)) && BossRushCurtainCatalog.SealGlyph(theme).Length == 1, theme + " 印文是一个字");
             Check(!string.IsNullOrEmpty(BossRushCurtainCatalog.LightingPrefix(theme)), theme + " 小景着色器有光照前缀");

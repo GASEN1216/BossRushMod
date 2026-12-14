@@ -141,6 +141,19 @@ namespace BossRush
             string curtainName = blackCurtain == null ? null : blackCurtain.Name;
             if (string.IsNullOrEmpty(curtainName)) return;
 
+            // 场景包与幕布包分开交付。远景或小景不齐就保留官方加载入口和点击策略。
+            if (theme == BossRushCurtainTheme.Moonwatch)
+            {
+                if (!bundle) bundle = ResourceBundleLoader.FindLoaded(Path.GetFileName(BossRushCurtainCatalog.BundleRelativePath))
+                    ?? ResourceBundleLoader.LoadFromFile(BundlePath());
+                if (!bundle || !bundle.Contains(BossRushCurtainCatalog.SetAssetName(theme)) ||
+                    !bundle.Contains(BossRushCurtainCatalog.BackdropAssetName(theme, variant)))
+                {
+                    ReleaseBundle();
+                    return;
+                }
+            }
+
             pendingTheme = theme;
             pendingVariant = variant;
             pendingCurtainName = curtainName;
