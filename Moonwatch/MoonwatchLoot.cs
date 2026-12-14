@@ -10,7 +10,7 @@ namespace BossRush
 {
     internal sealed partial class MoonwatchSession
     {
-        private enum Kind { Outer, Supply, Med, Tool, Office, Vault, Armory, Stash, Crew, Gantry, Risk, Camera, Pile, Convoy, Swept }
+        private enum Kind { Outer, Supply, Med, Tool, Office, Vault, Armory, Stash, Crew, Gantry, Risk, Camera, Pile, Convoy, Swept, Shards }
         private static readonly string[] RiskIds = { "main:box:114,100", "main:box:114,108", "main:box:70,156", "main:box:197,126" };
         private static readonly string[] CameraIds = { "main:camera:100,155", "main:camera:99,129.5", "main:camera:70,101", "main:camera:206,33" };
         private static readonly string[] FilmIds =
@@ -167,7 +167,10 @@ namespace BossRush
             {
                 string id = t.name;
                 if (id == "gantry_crate" && states != null) t.gameObject.SetActive(true);
+                bool festival = id == "main:box:186,30" || id == "main:box:164,31";
+                if (festival && Event != MoonwatchEvent.Moon) continue;
                 var box = new Cabinet { Id = id, Kind = Classify(id), Marker = t, Position = t.position, Seed = stream.Next(), Film = id == film };
+                if (festival) box.Kind = Kind.Supply;
                 cabinets.Add(box);
                 if (id == "cabinet-sw_cold-0") { box.Kind = Kind.Stash; box.Red = true; }
                 if (id == "soundstage_box0")
@@ -198,6 +201,11 @@ namespace BossRush
             foreach (Transform t in root.transform.Find("Markers/Interact"))
                 if (t.name.Contains(":pile:") || OutdoorPiles.Contains(t.name))
                     cabinets.Add(new Cabinet { Id = t.name, Marker = t, Position = t.position, Kind = Kind.Pile, Seed = stream.Next() });
+            if (Event == MoonwatchEvent.Moon)
+            {
+                MoonCabinet("main:box:186,30", new Vector3(186, 2.5f, 30));
+                MoonCabinet("main:box:164,31", new Vector3(164, 2.5f, 31));
+            }
             ModBehaviour.DevLog("[Moonwatch] loot markers=" + cabinets.Count);
         }
 
@@ -284,7 +292,7 @@ namespace BossRush
                 if (box.Opened || box.Loot || box.Required > 0 || box.Retry > Time.time ||
                     (box.Kind == Kind.Gantry && !winch.Landed)) continue;
                 float score = (at - box.Position).sqrMagnitude;
-                if (score >= best || !box.Marker.gameObject.activeInHierarchy) continue;
+                if (score >= best || box.Marker && !box.Marker.gameObject.activeInHierarchy) continue;
                 best = score;
                 near = box;
             }
@@ -336,7 +344,7 @@ namespace BossRush
             bool street = box.Id.StartsWith("cabinet-s_", StringComparison.Ordinal);
             bool kit = k == Kind.Tool || k == Kind.Med;
             bool premium = k == Kind.Vault || k == Kind.Stash || k == Kind.Armory || k == Kind.Office;
-            int max = k == Kind.Pile ? 1 : k == Kind.Outer || k == Kind.Vault ? 3 :
+            int max = k == Kind.Pile ? 1 : k == Kind.Shards ? 3 : k == Kind.Outer || k == Kind.Vault ? 3 :
                 k == Kind.Armory || k == Kind.Office || k == Kind.Med || k == Kind.Stash || k == Kind.Crew ? 4 : 5;
             int count = roll.Next(kit || k == Kind.Gantry || k == Kind.Armory ? 2 : 1, max + 1);
             if (rear) count = roll.Next(3,6);
@@ -349,7 +357,8 @@ namespace BossRush
                     premium || k == Kind.Risk ? Cat.Valuable : Cat.General;
                 int grade = premium ? MoonwatchRules.Voyage(roll.Next(100)) : MoonwatchRules.Ordinary(roll.Next(100));
                 if (k == Kind.Risk || k == Kind.Gantry) grade++;
-                if (k == Kind.Swept) grade = Math.Min(4, grade + 1);
+                if (k == Kind.Swept || k == Kind.Shards || (k == Kind.Convoy && i > 0))
+                    grade = Math.Min(4, grade + 1);
                 if (k == Kind.Outer) grade = Math.Max(1, grade - 1);
                 if (kit && i < 2)
                 {
@@ -408,6 +417,12 @@ namespace BossRush
             if (region == "main") Expose(box.Position, true);
             CheckStall(box);
             if (box.Kind == Kind.Pile) return;
+            if (box.Kind == Kind.Shards)
+            {
+                Safe("moon_shard", () => CollectibleLootRuntime.NotifyModBoxFirstOpened(loot, CollectibleSeries.Moonwatch,
+                    CollectibleBoxTier.High, CollectibleTuning.MaxQuality));
+                return;
+            }
             if (box.Shot > 0) journeyDuty |= 1 << 6;
             bool high = box.Kind == Kind.Risk || box.Kind == Kind.Gantry || box.Kind == Kind.Vault;
             Safe("collectible", () => CollectibleLootRuntime.NotifyModBoxFirstOpened(loot, CollectibleSeries.Moonwatch,

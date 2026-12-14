@@ -19,6 +19,7 @@ namespace BossRush
             internal bool Resting, WasArmed, Alerted, Raised, HeldPost;
             internal Vector3 Casualty;
             internal float SearchEnds;
+            internal WorkOrder Repairing;
             internal Identity Boss;
             internal Role Role;
             internal Vector3 Home;
@@ -110,6 +111,7 @@ namespace BossRush
             if ((rosterTimer -= dt) > 0) return;
             rosterTimer = .25f;
             TickWatch();
+            TickCrew();
             TickMarches();
             TickStreet();
             TickPens();
@@ -144,7 +146,7 @@ namespace BossRush
                 if (p.AI) EnforceBoundary(p, at);
                 if (p.Station > 0 && !p.Sleeping) WatchPost(p, d);
                 if (p.Inspect != 0) InspectPost(p);
-                if (p.Recalled && p.March == null && elapsed >= p.SearchEnds && !p.AI.searchedEnemy)
+                if (p.Recalled && p.Repairing == null && p.March == null && elapsed >= p.SearchEnds && !p.AI.searchedEnemy)
                 {
                     p.March = new Route { Id = "return", Points = new[] { p.Home }, Wait = new float[1] };
                     travel = true;

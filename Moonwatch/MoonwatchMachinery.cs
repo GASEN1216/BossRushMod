@@ -34,8 +34,20 @@ namespace BossRush
             if (crane && craneParts.Count != 0 && states.Current("salvage") != null)
                 MoonwatchDevices.Bind(root, "POI/gantry", 5,
                     () => winch.Seconds > 0 ? MoonwatchDevices.Resume : MoonwatchDevices.Crane,
-                    () => IsReady && !winch.Landed && !winch.Running && FloodPhase != "peak" && FloodPhase != "warning",
-                    winch.Start);
+                    () => IsReady && !winch.Landed && !winch.Running && region == "main", StartWinch);
+        }
+
+        private void StartWinch()
+        {
+            if (rolling || FloodPhase == "warning")
+            {
+                Status(L10n.T("水面正乱，绞盘这会儿下不去钩。",
+                    "The water's surging — can't steady the hook right now."), false);
+                return;
+            }
+            CancelRepair("gantry");
+            winch.Start();
+            show?.Loop("crane_box", 1, states.Mover("gantry_box"));
         }
 
         private void SnapshotGuards()
@@ -71,6 +83,7 @@ namespace BossRush
         {
             sounds.Play("crane_chain", crane);
             sounds.Play("crane_bell", crane);
+            if (second == 15 && states.Mover("gantry_box")) show?.Cue("crane_box", 2, states.Mover("gantry_box").position);
             if (second == 15 || second == 30) Recall(crane.position, rng.Next(2, 4), false, second == 15 ? -1 : 1);
             Noise(crane, 40);
         }
@@ -92,9 +105,13 @@ namespace BossRush
             if (!winch.Running) return;
             winch.Advance(dt, (player.transform.position - crane.position).sqrMagnitude <= 100, WinchSignal);
             foreach (string part in craneParts) states.Move(part, winch.Seconds / 40);
+            if (!winch.Running) show?.Stop("crane_box", 1, states.Mover("gantry_box"));
+            if (!winch.Running && !winch.Landed && winch.Seconds > 0)
+                AskCrew("gantry", crane.position);
             if (winch.Landed)
             {
                 states.Switch("salvage", "landed", FloodPhase == "peak", Wet, closedDoors);
+                show?.Cue("crane_box", 3, crane.position);
                 sounds.Play("box_rise", crane);
             }
         }

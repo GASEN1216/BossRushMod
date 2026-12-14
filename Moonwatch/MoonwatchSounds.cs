@@ -20,7 +20,7 @@ namespace BossRush
             if (!at || !root || missing.Contains(name)) return;
             try
             {
-                string path = Path.Combine(directory, "sfx_mw_" + name + ".wav");
+                string path = Path.Combine(directory, (name == "drill" ? "bgm_mw_" : "sfx_mw_") + name + ".wav");
                 if (!File.Exists(path)) throw new FileNotFoundException(path);
                 GameObject source;
                 if (!sources.TryGetValue(name, out source) || !source)
@@ -41,6 +41,17 @@ namespace BossRush
             {
                 if (missing.Add(name)) ModBehaviour.DevLog("[Moonwatch] " + name + " " + e.Message);
             }
+        }
+
+        internal void Stop(string name)
+        {
+            GameObject source;
+            if (!sources.TryGetValue(name, out source) || !source) return;
+            var audio = source.GetComponent<Duckov.AudioObject>();
+            Exception error;
+            if (audio && !BossRushOfficialAudio.TryStopAll(audio, out error)) Debug.LogWarning("[Moonwatch] " + error);
+            sources.Remove(name);
+            UnityEngine.Object.Destroy(source);
         }
 
         public void Dispose()

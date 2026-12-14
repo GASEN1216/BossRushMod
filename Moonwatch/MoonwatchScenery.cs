@@ -147,6 +147,7 @@ namespace BossRush
                 {
                     states.Switch(pair.Key, pair.Value, FloodPhase == "peak", Wet, closedDoors);
                     states.Pose(pair.Key, pair.Value);
+                    show?.Cue("flat_fall", 0, states.Mover(pair.Key).position);
                     sounds.Play("flat_fall", states.Mover(pair.Key));
                 }
                 pendingFalls.Clear();

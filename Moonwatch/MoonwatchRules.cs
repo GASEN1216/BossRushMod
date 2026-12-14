@@ -46,6 +46,10 @@ namespace BossRush
         internal bool Landed { get { return Seconds >= 40; } }
 
         internal void Start() { Running = !Landed; }
+        internal void Lower()
+        {
+            if (!Running && !Landed) Seconds = 0;
+        }
 
         internal void Advance(float dt, bool nearby, Action<int> signal)
         {
@@ -55,6 +59,23 @@ namespace BossRush
             Seconds = Math.Min(40, Seconds + dt);
             if (Landed) Running = false;
             for (int n = previous + 1; n * 5 <= Seconds; n++) signal(n * 5);
+        }
+    }
+
+    internal sealed class MoonwatchSpot
+    {
+        private float exposed;
+        internal float Locked { get; private set; }
+
+        internal bool Advance(float dt, bool lit, bool inside)
+        {
+            if (!lit) { Locked = exposed = 0; return false; }
+            if (Locked > 0) { Locked = Math.Max(0, Locked - dt); return false; }
+            exposed = inside ? exposed + dt : 0;
+            if (exposed < .8f) return false;
+            exposed = 0;
+            Locked = 3;
+            return true;
         }
     }
 
@@ -116,6 +137,15 @@ namespace BossRush
                 case 5: return index == 2 || index == 3;
                 default: throw new ArgumentOutOfRangeException(nameof(pair));
             }
+        }
+
+        // 雨天给泄洪 36%，其余 64% 严格按 36:20:20 分。
+        internal static MoonwatchEvent Rain(bool first, int roll)
+        {
+            if (roll < 0 || roll >= 1900) throw new ArgumentOutOfRangeException(nameof(roll));
+            if (first || roll < 576) return MoonwatchEvent.Ordinary;
+            if (roll < 1260) return MoonwatchEvent.Flood;
+            return roll < 1580 ? MoonwatchEvent.Convoy : MoonwatchEvent.Moon;
         }
 
         internal static MoonwatchEvent Roll(bool first, int roll)

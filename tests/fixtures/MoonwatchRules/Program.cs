@@ -228,6 +228,26 @@ internal static class Program
             Check(hits.Count()==2 && masks.Add(hits.Sum(i=>1<<i)), "risk");
         }
         var signals = new List<int>();
+        var rain = Enumerable.Range(0, 1900);
+        Check(rain.GroupBy(n => MoonwatchRules.Rain(false,n)).Select(g=>g.Count()).SequenceEqual(new[]{576,684,320,320}), "rain");
+        Check(rain.All(n => MoonwatchRules.Rain(true,n) == MoonwatchEvent.Ordinary), "first rain");
+        var spot = new MoonwatchSpot();
+        Check(!spot.Advance(.7f, true, true) && !spot.Advance(.1f, true, false), "broke beam");
+        Check(!spot.Advance(.4f, true, true) && spot.Advance(.4f, true, true) && spot.Locked == 3, "caught");
+        Check(!spot.Advance(1, true, true) && spot.Locked == 2, "once");
+        Check(!spot.Advance(.1f, false, true) && spot.Locked == 0, "dark");
+        var repair = new MoonwatchWinch();
+        repair.Start();
+        repair.Advance(7,true,_=>{});
+        repair.Lower();
+        Check(repair.Seconds == 7, "running");
+        repair.Advance(1,false,_=>{});
+        repair.Lower();
+        Check(repair.Seconds == 0 && !repair.Running, "lowered");
+        repair.Start();
+        repair.Advance(40,true,_=>{});
+        repair.Lower();
+        Check(repair.Landed, "landed");
         var winch = new MoonwatchWinch();
         winch.Start();
         winch.Advance(14,true,signals.Add);

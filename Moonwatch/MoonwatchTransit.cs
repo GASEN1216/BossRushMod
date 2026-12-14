@@ -69,6 +69,9 @@ namespace BossRush
             {
                 InputManager.DisableInput(cableBlock);
                 player.movementControl.enabled = false;
+                show?.Cue("zipline_sparks", 1, trolley.position);
+                show?.Loop("zipline_sparks", 2, trolley);
+                show?.Act(player, "player_zipline", "zipline_grab");
                 sounds.Play("zip_latch", trolley);
                 sounds.Play("zip_ride", trolley);
                 Noise(trolley, 40);
@@ -81,6 +84,7 @@ namespace BossRush
             if ((!riding && !returningTrolley) || dt <= 0) return;
             float before = cableTime;
             cableTime += dt;
+            if (before < .3f && cableTime >= .3f) show?.Act(player, "player_zipline", "zipline_hang", 3.7f);
             if (cableTime < 4)
             {
                 Vector3 at = Cable(cableTime / 4);
@@ -95,6 +99,8 @@ namespace BossRush
                 player.SetPosition(landing);
                 if (landing != cableOrigin) surface = "main";
                 player.movementControl.enabled = movementWasEnabled;
+                show?.Stop("zipline_sparks", 2, trolley);
+                show?.Cue("zipline_sparks", 3, trolley.position);
                 sounds.Play("zip_brake", trolley);
             }
             if (riding && cableTime >= 4.3f) ReleaseCable();
@@ -234,9 +240,24 @@ namespace BossRush
             get { return Powered || TidegateInventory.Find(player, BossRushItemIds.MoonwatchFreightLiftCrank) != null; }
         }
 
+        private GameObject crankProp;
+        private float crankUsed;
+        private void ReleaseCrank()
+        {
+            if (crankProp) Destroy(crankProp);
+            crankProp = null;
+        }
+
         internal void Crank(Transform at, float dt)
         {
-            if (!at || Powered || dt <= 0) return;
+            if (!at || Powered || dt <= 0)
+            {
+                if (crankProp && (Powered || Time.time - crankUsed > .15f)) ReleaseCrank();
+                return;
+            }
+            crankUsed = Time.time;
+            if (!crankProp && crankPeriod <= 0)
+                crankProp = MoonwatchModels.Copy("mw_lift_crank", player.RightHandSocket, player);
             if ((crankPeriod -= dt) > 0) return;
             crankPeriod = 1;
             Noise(at, 25);

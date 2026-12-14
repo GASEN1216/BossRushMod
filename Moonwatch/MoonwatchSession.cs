@@ -35,6 +35,7 @@ namespace BossRush
         private MoonwatchMap map;
         internal bool HasSiege { get { return siege; } }
         private MoonwatchStates states;
+        private MoonwatchShow show;
         private string PinnedState(string group)
         {
             switch (group)
@@ -83,9 +84,16 @@ namespace BossRush
         private void StartFlood(bool manual)
         {
             if (FloodPhase != "base" || (manual && !Powered)) return;
+            if (winch.Running || rolling)
+            {
+                if (manual) Status(L10n.T("坝体还在震，等这阵动静过去再提闸。",
+                    "The dam's still shaking — let that commotion settle before lifting the gates."), false);
+                return;
+            }
             if (manual) journeyDuty |= 1 << 8;
             floodRemaining = manual ? 20 : 45;
             FloodPhase = "warning";
+            show?.Loop("siren_beacon", 1, root.transform.Find("Markers/POI/flood"));
             sounds.Play(manual ? "siren_manual" : "siren_random", player.transform);
             Status(region == "tunnel" ? L10n.T("【洞内广播】下游闸门即将承压，请洞内人员改走集水井爬梯，或退上溶洞高处避水！",
                 "[Tunnel PA] Outlet gate under flood pressure — climb the sump shaft ladder or retreat to high ground in the karst cave!")
@@ -119,6 +127,19 @@ namespace BossRush
             sounds.Play("spillway", root.transform.Find("Markers/POI/flood"));
             if (high && region == "tunnel") sounds.Play("tunnel_flood", player.transform);
             FloodPhase = high ? "peak" : "receded";
+            var alarm = root.transform.Find("Markers/POI/flood");
+            show?.Stop("siren_beacon", 1, alarm);
+            var gates = states?.Mover("spillway_2");
+            if (gates)
+            {
+                if (high)
+                {
+                    show?.Cue("spillway_release", 1, gates.position);
+                    show?.Loop("spillway_release", 2, gates);
+                    if (!afterDark) show?.Cue("spillway_release", 3, gates.position);
+                }
+                else show?.Stop("spillway_release", 2, gates);
+            }
             floodRemaining += high ? 180 : 0;
             if (!high)
             {
@@ -138,6 +159,7 @@ namespace BossRush
             Powered = true;
             sounds.Play("power_on", root.transform.Find("Markers/Interact/power"));
             var yard = root.transform.Find("Markers/Interact/power");
+            show?.Cue("power_on", 1, yard.position);
             sounds.Play("switch_alarm", yard);
             Noise(yard, 30);
             Recall(yard.position, 3);
@@ -283,7 +305,9 @@ namespace BossRush
             }
             if (states == null) world.Apply(false, Wet, closedDoors);
             navigation.Apply(true, false, Wet, closedDoors);
+            show = new MoonwatchShow(root.transform);
             BindMachinery();
+            BindStage();
             BindScenery();
             BindClues();
             BindResidents();
@@ -405,7 +429,7 @@ namespace BossRush
             float advance = View.ActiveView == null ? Time.deltaTime : 0f;
             try { TickFlood(advance); }
             catch (Exception e) { TickFault("flood", e); Close(true, "flood_failed"); return; }
-            try { TickCable(advance); TickMachinery(advance); Crank(crankHandle, advance); }
+            try { TickCable(advance); TickMachinery(advance); TickStage(advance); Crank(crankHandle, advance); }
             catch (Exception e) { TickFault("machinery", e); Close(true, "machinery_failed"); return; }
             try { TickScenery(advance); }
             catch (Exception e) { TickFault("scenery", e); Close(true, "scenery_failed"); return; }
@@ -551,6 +575,9 @@ namespace BossRush
             Safe("extraction", delegate { if (extraction != null) extraction.Dispose(); });
             extraction = null;
             Safe("cable", ReleaseCable);
+            Safe("crank", ReleaseCrank);
+            Safe("show", () => show?.Dispose());
+            show = null;
             Safe("audio", delegate { sounds?.Dispose(); });
             Safe("graph", delegate { if (navigation != null) navigation.Dispose(); });
             navigation = null;

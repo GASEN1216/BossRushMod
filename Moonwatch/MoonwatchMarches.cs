@@ -209,6 +209,13 @@ namespace BossRush
                 else Plunder(p, "vault");
             }
             if (!r.Done) return;
+            if (r.Id == "repair")
+            {
+                p.March = null;
+                p.AI.StopMove();
+                p.AI.patrolPosition = goal;
+                return;
+            }
             if (p.Recalled)
             {
                 p.AI.patrolRange = 3;
@@ -277,7 +284,7 @@ namespace BossRush
             }
         }
 
-        private int Recall(Vector3 at, int count, bool encircle = false, int shoulder = 0, int inspect = 0)
+        private int Recall(Vector3 at, int count, bool encircle = false, int shoulder = 0, int inspect = 0, bool lit = false)
         {
             int sent = 0;
             var nearby = new List<Post>(posts);
@@ -300,6 +307,7 @@ namespace BossRush
                 else
                 {
                     p.Recalled = true;
+                    if (lit && sent == 0) Shout(p, L10n.T("灯底下有人！", "Someone's in the light!"));
                     p.Inspect = inspect;
                     p.HeldPost = false;
                     p.March = new Route { Id = "recall", Points = new[] { at }, Wait = new float[1] };

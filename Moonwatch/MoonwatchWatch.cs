@@ -92,7 +92,7 @@ namespace BossRush
         {
             if (alarms.Contains(stations[p.Station].Area)) Alert(p);
             if (p.Id == "control_office" || p.Alerted || p.Recalled || p.Siege || p.Raised || p.March != null ||
-                p.Role != Role.Trooper || p.Region != "main") return;
+                (p.Role != Role.Trooper && p.Role != Role.Repair) || p.Region != "main") return;
             p.Resting = true;
             p.WasArmed = p.AI.defaultWeaponOut;
             p.AI.StopMove();

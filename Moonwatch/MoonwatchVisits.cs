@@ -1,4 +1,5 @@
 using System;
+using Duckov.Weathers;
 
 namespace BossRush
 {
@@ -66,7 +67,13 @@ namespace BossRush
         private MoonwatchEvent? forecast;
         internal MoonwatchEvent Preview()
         {
-            if (!forecast.HasValue) forecast = MoonwatchRules.Roll(First, UnityEngine.Random.Range(0, 100));
+            if (!forecast.HasValue)
+            {
+                var weather = WeatherManager.GetWeather();
+                bool rain = weather == Weather.Rainy || weather == Weather.Stormy_I || weather == Weather.Stormy_II;
+                forecast = rain ? MoonwatchRules.Rain(First, UnityEngine.Random.Range(0, 1900)) :
+                    MoonwatchRules.Roll(First, UnityEngine.Random.Range(0, 100));
+            }
             return forecast.Value;
         }
 

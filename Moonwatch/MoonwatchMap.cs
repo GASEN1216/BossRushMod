@@ -152,6 +152,8 @@ namespace BossRush
                     Pin("camera_" + i,cameras[i],L10n.T("监控拍到的守备","Guards Spotted on Camera"),Color.red);
             Place("Interact/power", MoonwatchDevices.Power);
             Place("POI/gantry", MoonwatchDevices.Crane);
+            if (owner.MoonLanded) Place("Interact/moon_shards", L10n.T("月亮碎片", "Shattered Prop-Moon Wreckage"));
+            else if (owner.HasMoon) Place("POI/moon", MoonwatchSession.CutLabel);
             Place("Interact/well", L10n.T("泵房检修井（只能从洞里顶开）","Pump House Manhole (Opens from inside only)"));
             Place("Interact/outlet", L10n.T("水帘铁栅（只能从洞里推开）","Water-Curtain Grille (Opens from inside only)"));
             Place("POI/flood", owner.FloodPhase == "warning" || owner.FloodPhase == "peak"

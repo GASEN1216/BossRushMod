@@ -373,6 +373,9 @@ echo(Moonwatch\MoonwatchGear.cs
 echo(Integration\Moonwatch\MoonwatchToolUsage.cs
 echo(Moonwatch\MoonwatchTools.cs
 echo(Moonwatch\MoonwatchWatch.cs
+echo(Moonwatch\MoonwatchStage.cs
+echo(Moonwatch\MoonwatchLights.cs
+echo(Moonwatch\MoonwatchShow.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs
@@ -2022,6 +2025,13 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo WARNING: collectible model deploy failed.
             ) else (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
+            )
+        )
+        for %%F in (moonwatch_fx moonwatch_anim) do (
+            if exist "Assets\Moonwatch\%%F" (
+                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch"
+                copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\%%F" >nul
+                if errorlevel 1 echo WARNING: Moonwatch %%F deploy failed.
             )
         )
         REM Moonwatch models (.brcm) is read on demand by MoonwatchModels from <modDir>\Assets\Moonwatch\Models.
