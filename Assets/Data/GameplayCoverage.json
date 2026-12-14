@@ -2358,6 +2358,73 @@
       ]
     },
     {
+      "id": "MOONWATCH",
+      "title": "望月川独立出击地图与外区支线",
+      "sources": [
+        "Moonwatch",
+        "Integration/Moonwatch"
+      ],
+      "automatic": [
+        "MW_DRILL_EXITS",
+        "MW_DRILL_ASSEMBLY",
+        "MW_DRILL_FILM",
+        "MW_DRILL_W",
+        "MW_DRILL_SW",
+        "MW_DRILL_S",
+        "MW_DRILL_SE",
+        "MW_DRILL_E",
+        "MW_DRILL_STATES"
+      ],
+      "wiki": [],
+      "manual": [
+        {
+          "id": "M_MOONWATCH_ENTRY",
+          "steps": "基地大厅和下水道返回户外，在钟姨旁站牌按 F 出发。",
+          "expected": "站牌、车底、车票、幕布和落点各出现一次，交互朝向可达，返航再入无重复。"
+        },
+        {
+          "id": "M_MOONWATCH_DRILL",
+          "steps": "在基地用 F3 标记专用测试档。切换下一趟事件、卫队长与访客，出发后在验收页点望月川演练，查看 BossRushValidation_moonwatch_*.log。",
+          "expected": "核对来访群系、事件和卫队长在场及缺席两种情况，逐项 PASS，核对切换前后的 M 图和现场。缺包、缺样、未恢复均不通过。"
+        },
+        {
+          "id": "M_MOONWATCH_DAM",
+          "steps": "F3 生成片盒，使用后按凭条找器材柜。在变电站送电，用手摇柄和送电各试一次电梯，按 F 提闸。",
+          "expected": "开柜物品和凭条编号相符，三层可切换。警笛最后十秒禁止新渡船，洪峰打断读条，水退后遗落包只有一份。"
+        },
+        {
+          "id": "M_MOONWATCH_EXITS",
+          "steps": "八个出生点各走最近的搜刮路线。按 M 查本趟撤离口，分别试十种撤离和无钱、超重、有背包的拒绝条件。",
+          "expected": "环、倒计时、费用和地图一致，返航回基地且重新上车不残留天气、敌人和导航。"
+        },
+        {
+          "id": "M_MOONWATCH_PLANT",
+          "steps": "走遍导流洞三个口、两处台车及坑口，分别在三种检修机组下清厂，再换层、突围、看监控。",
+          "expected": "只出口不能倒走，渗水有三态，包围队没有重复刷出，门、灯、机位和地图标记同步。"
+        },
+        {
+          "id": "M_MOONWATCH_STORY",
+          "steps": "找齐值班线索，带回胶片，在钟姨前按 F 交付，再到闸伯处查看三条委托。",
+          "expected": "中英切换后选择和奖励仍一致。交一次只扣一份，失败能重试，撤离、倒下和再进游戏的记录正确。"
+        },
+        {
+          "id": "M_MOONWATCH_VALLEY",
+          "steps": "分别去灰场、兽栏、老街、展馆和测月站，按 F 使用机关，和五区居民交谈。",
+          "expected": "脚印、陷阱、摊位、红外线和激光有对应反馈，任务物品能拿能交。五名主将及十名特征头目进图鉴。"
+        },
+        {
+          "id": "M_MOONWATCH_EVENTS",
+          "steps": "依次启动门机、剪缆、开启泄洪。观察行动队、转运与雨夜兽群。按 F 乘溜索，下片场摄影棚。",
+          "expected": "各段有预警和声画，幕布景片独立倒下，落地可走。三条路线走完，不穿墙、不瞬移、不超同屏上限。"
+        },
+        {
+          "id": "M_MOONWATCH_VIEWS",
+          "steps": "在集市、灰场、站墙内和中控楼用正式相机绕一圈，分别记录机位和帧时。",
+          "expected": "检查前墙、楼板、人物头顶和画面边缘。穿帮、紫材质、错误遮挡、持续卡顿均需复核。"
+        }
+      ]
+    },
+    {
       "id": "LAST_SHIFT_YARD",
       "title": "末班编组站独立出击地图（仓库区剪票入口、列车与道岔、搜刮、押运队、「没人来领的末班票」）",
       "sources": [

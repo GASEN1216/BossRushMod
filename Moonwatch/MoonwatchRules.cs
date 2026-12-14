@@ -2,6 +2,26 @@ using System;
 
 namespace BossRush
 {
+    internal static class MoonwatchExitRules
+    {
+        internal static bool Paired(string spawn, string exit)
+        {
+            bool west = spawn.StartsWith("W", StringComparison.Ordinal), south = spawn == "S1";
+            switch (exit)
+            {
+                case "station_back": return west || south;
+                case "south_mouth": return west;
+                case "forest_road": return !west && !south;
+                default: return false;
+            }
+        }
+        internal static bool Basket(float kg) { return kg <= 20f; }
+        internal static bool Ferry(bool ready, bool start, bool reading, string phase, long cash)
+        {
+            return ready && (start || reading) && phase != "peak" && cash >= 3000L;
+        }
+    }
+
     internal static class MoonwatchGuardRules
     {
         // 导出中 watch-1 至 watch-39 是地面守备，编号按小队连续。

@@ -13,7 +13,7 @@ namespace BossRush
     }
 
     // 与潮闸镇资产事务同序。交片、领铃都须同时提交物品树和剧情事实。
-    internal sealed class MoonwatchStoryPersistence : IBossRushSaveBatchSource, IDisposable
+    internal sealed partial class MoonwatchStoryPersistence : IBossRushSaveBatchSource, IDisposable
     {
         internal const string StorageKey = "BossRush_Moonwatch_Story_v1";
         private const int Schema = 1;

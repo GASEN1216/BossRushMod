@@ -40,6 +40,17 @@ namespace BossRush
             int pick = random.Next(day.Length);
             int other = (pick + 1 + random.Next(day.Length - 1)) % day.Length;
             string first = day[pick], second = day[other], late = night[random.Next(night.Length)];
+#if BOSSRUSH_DEV
+            if (devBiome != null)
+            {
+                if (Array.IndexOf(night, devBiome) >= 0) late = devBiome;
+                else if (Array.IndexOf(day, devBiome) >= 0)
+                {
+                    if (second == devBiome) second = first;
+                    first = devBiome;
+                }
+            }
+#endif
             visitorMap = new BestiaryBiome
             {
                 Id = "Moonwatch", Scene = MoonwatchRaidScene.SceneId, NameCN = "望月川", NameEN = "Moonwatch Vale",

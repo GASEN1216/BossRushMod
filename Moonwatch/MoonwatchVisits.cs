@@ -3,7 +3,7 @@ using Duckov.Weathers;
 
 namespace BossRush
 {
-    internal sealed class MoonwatchVisits : IBossRushSaveBatchSource, IDisposable
+    internal sealed partial class MoonwatchVisits : IBossRushSaveBatchSource, IDisposable
     {
         private sealed class State
         {

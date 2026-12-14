@@ -382,6 +382,7 @@ echo(Moonwatch\MoonwatchAttractions.cs
 echo(Moonwatch\MoonwatchGround.cs
 echo(Moonwatch\MoonwatchMuseum.cs
 echo(Moonwatch\MoonwatchChiefs.cs
+echo(Moonwatch\MoonwatchDrillJudges.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs
@@ -493,6 +494,8 @@ echo(DebugAndTools\BestiaryShowcase.cs
 echo(DebugAndTools\F3DebugCheatMenuPlayerStats.cs
 echo(DebugAndTools\F3DebugCheatMenuActions.cs
 echo(DebugAndTools\F3GameplayValidationRunner.cs
+echo(DebugAndTools\F3GameplayValidationMoonwatchDrill.cs
+echo(DebugAndTools\MoonwatchReset.cs
 echo(DebugAndTools\ValidationCoroutineStack.cs
 echo(DebugAndTools\F3GameplayValidationExecution.cs
 echo(DebugAndTools\F3GameplayValidationSeasons.cs

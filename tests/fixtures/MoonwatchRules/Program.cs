@@ -118,6 +118,16 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        string drillMetrics, drillReason;
+        Check(MoonwatchDrillJudges.Exits(10, 8, true, out drillMetrics, out drillReason), "exit rules");
+        Check(!MoonwatchDrillJudges.Exits(9, 8, true, out drillMetrics, out drillReason), "missing exit");
+        Check(!MoonwatchDrillJudges.Exits(10, 0, false, out drillMetrics, out drillReason), "bad spawns");
+        Check(MoonwatchExitRules.Ferry(true, false, true, "warning", 3000), "hold ferry");
+        Check(!MoonwatchExitRules.Ferry(true, true, true, "peak", 3000), "cut ferry");
+        Check(!MoonwatchExitRules.Ferry(true, true, false, "base", 2999), "short cash");
+        Check(!MoonwatchExitRules.Ferry(false, true, false, "base", 3000), "missing ferry");
+        Check(!MoonwatchDrillJudges.Zone(0, 1, false, out drillMetrics, out drillReason), "zone missing boss");
+        Check(MoonwatchDrillJudges.Zone(3, 6, true, out drillMetrics, out drillReason), "zone ready");
         foreach (bool swap in new[] { false, true })
         {
             var count = new int[12];

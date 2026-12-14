@@ -3,9 +3,11 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <LangVersion>7.3</LangVersion>
+    <DefineConstants>BOSSRUSH_DEV</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../Moonwatch/MoonwatchRules.cs" />
+    <Compile Include="../../../Moonwatch/MoonwatchDrillJudges.cs" />
     <Compile Include="../../../Moonwatch/MoonwatchTrade.cs" />
     <Compile Include="../../../Moonwatch/MoonwatchRooms.cs" />
     <Compile Include="../../../Moonwatch/MoonwatchRoutes.cs" />

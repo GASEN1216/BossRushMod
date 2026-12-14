@@ -66,6 +66,7 @@ namespace BossRush
             GameObject rowLastShift = CreateF3Row(section.transform);
             CreateActionButton(rowLastShift.transform, font, L10n.T("末班编组站演练（站内一次跑完，会改状态）", "Last Shift Yard drill (all-in-one, changes state)"),
                 BossRushHudColors.Warning, StartLastShiftDrillFromF3);
+            F3GameplayValidationRunner.MoonwatchPanel(this, section.transform, font, SetF3DebugCheatStatus);
             // 只跑本次改动：基地核对、进竞技场跑场内几条、回基地收尾，开跑门同完整验收（F3GameplayValidationWishFocus.cs）。
             CreateActionButton(rowLastShift.transform, font, L10n.T("只跑本次改动（许愿七项、尸潮、龙裔、叮当）", "This round only (wishes, crowd, dragon, goblin)"),
                 BossRushHudColors.Warning, () => F3GameplayValidationRunner.StartWishFocusFromPanel(this));
@@ -592,12 +593,6 @@ namespace BossRush
 #else
             yield break;
 #endif
-        }
-
-        private IEnumerator WaitSeconds(float seconds)
-        {
-            float deadline = Time.realtimeSinceStartup + seconds;
-            while (Time.realtimeSinceStartup < deadline && !ShouldAbort()) yield return null;
         }
 
         /// <summary>

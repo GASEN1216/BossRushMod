@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace BossRush
 {
-    internal sealed class MoonwatchStory : IDisposable
+    internal sealed partial class MoonwatchStory : IDisposable
     {
         internal const int Reel = BossRushItemIds.MoonwatchUncutFinalReel;
         private readonly MoonwatchStoryPersistence persistence;

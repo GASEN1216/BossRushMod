@@ -73,6 +73,9 @@ namespace BossRush
             Wet = rng.Next(100) < 35;
             InspectionUnit = "U" + (1 + rng.Next(3));
             Event = MoonwatchRuntimeModule.Visits.Preview();
+#if BOSSRUSH_DEV
+            TakeDevOptions();
+#endif
             if (Event == MoonwatchEvent.Flood) floodArrival = 360f + (float)rng.NextDouble() * 360f;
         }
 

@@ -39,17 +39,17 @@ namespace BossRush
         {
             this.world = world;
             session = run;
-            bool west = run.Spawn.StartsWith("W", StringComparison.Ordinal), south = run.Spawn == "S1";
+            string origin = run.Spawn;
             Add("lift", 10, () => run.Region == "G" && run.CanLift);
             Add("east_tunnel", 10, () => true);
-            Add("station_back", 10, () => west || south);
-            Add("south_mouth", 10, () => west);
-            Add("forest_road", 10, () => !west && !south);
+            Add("station_back", 10, () => MoonwatchExitRules.Paired(origin, "station_back"));
+            Add("south_mouth", 10, () => MoonwatchExitRules.Paired(origin, "south_mouth"));
+            Add("forest_road", 10, () => MoonwatchExitRules.Paired(origin, "forest_road"));
             Add("bus", 10, () => run.Bus);
             Add("cement_gate", 10, () => run.Truck);
             Add("gallery", 6, () => CharacterMainControl.Main.BackpackSlot().Content == null);
-            Add("basket", 8, () => CharacterMainControl.Main.CharacterItem.TotalWeight <= 20f);
-            Add("ferry", 8, () => run.FerryReady && (run.CanStartFerry || current?.Id == "ferry") && run.FloodPhase != "peak" && Duckov.Economy.EconomyManager.Cash >= 3000L);
+            Add("basket", 8, () => MoonwatchExitRules.Basket(CharacterMainControl.Main.CharacterItem.TotalWeight));
+            Add("ferry", 8, () => MoonwatchExitRules.Ferry(run.FerryReady, run.CanStartFerry, current?.Id == "ferry", run.FloodPhase, Duckov.Economy.EconomyManager.Cash));
             ApplyRings();
         }
 

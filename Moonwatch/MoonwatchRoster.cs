@@ -69,6 +69,9 @@ namespace BossRush
         private void PrepareRoster()
         {
             captainPresent = rng.Next(100) < 60;
+#if BOSSRUSH_DEV
+            if (devCaptain.HasValue) captainPresent = devCaptain.Value;
+#endif
             foreach (string group in new [] { "guard", "boss" })
             {
                 foreach (Transform mark in root.transform.Find("Markers/Spawn/" + group))

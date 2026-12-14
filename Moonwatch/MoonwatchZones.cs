@@ -3,7 +3,7 @@ using Saves;
 
 namespace BossRush
 {
-    internal sealed class MoonwatchZones : IBossRushSaveBatchSource, IDisposable
+    internal sealed partial class MoonwatchZones : IBossRushSaveBatchSource, IDisposable
     {
         internal sealed class Data
         {

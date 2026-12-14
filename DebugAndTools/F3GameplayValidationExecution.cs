@@ -84,6 +84,12 @@ namespace BossRush
             }
         }
 
+        private IEnumerator WaitSeconds(float seconds)
+        {
+            float deadline = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < deadline && !ShouldAbort()) yield return null;
+        }
+
         private void InitializeSessionReport()
         {
 #if BOSSRUSH_DEV
