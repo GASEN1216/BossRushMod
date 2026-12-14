@@ -692,6 +692,10 @@ def main():
     # 拾荒叼材料（2026-12-09）：叼只在 TryScoop、放只在 DropCarried（倒下 MemberDown / 收回 Forget 各调一次）；
     # 失物账里这类账先分流给 CarryStep（不进 LostStep），不叼着就销毁、从不送给主角。
     eco_sigs = method_signatures(eco_only)
+    in_order(compact(method_body(eco, "private void TryScoop(") or ""),
+             ["if (m.CorpseSlot < 0) return;", "if (corpses.SerialAt(m.CorpseSlot) != m.CorpseSerial)",
+              "corpses.PositionAt(m.CorpseSlot, out x, out y, out z);", "int slot = Lost.Scoop("],
+             "G5 闻声调查没有尸体认领，先跳过空槽再查序号和位置", errors)
     if callers(eco, "Lost.Scoop", method_signatures(eco)) != ["private void TryScoop("] or len(re.findall(r"(?<![\w.])Lost\.Scoop\(", eco)) != 1:
         errors.append("G5 拾荒只在 TryScoop 叼地上的材料（Lost.Scoop 一处）")
     if callers(eco, "Lost.CarrierGone", method_signatures(eco)) != ["private void DropCarried("] \

@@ -755,6 +755,8 @@ namespace BossRush
         /// <summary>拾荒走到认领的尸体跟前（ScoopReach 以内）：叼走附近地上的一叠百兽志材料（失物账 Scoop）。还叼着上一叠的不叼。</summary>
         private void TryScoop(BestiaryMember m, Vector3 pos)
         {
+            // 闻声调查借用拾荒计时，不认领尸体。保留调查目标与计时，不能用 -1 查位置。
+            if (m.CorpseSlot < 0) return;
             // 环形缓冲写满一圈后，原来的格子可能已指向另一具尸体，不能沿用旧认领。
             if (corpses.SerialAt(m.CorpseSlot) != m.CorpseSerial)
             {
