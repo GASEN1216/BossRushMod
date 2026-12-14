@@ -347,6 +347,9 @@ echo(Moonwatch\MoonwatchRoster.cs
 echo(Moonwatch\MoonwatchRoutes.cs
 echo(Moonwatch\MoonwatchVisitors.cs
 echo(Moonwatch\MoonwatchMarches.cs
+echo(Moonwatch\MoonwatchRooms.cs
+echo(Moonwatch\MoonwatchScenery.cs
+echo(Moonwatch\MoonwatchMap.cs
 echo(Moonwatch\MoonwatchDevices.cs
 echo(Moonwatch\MoonwatchEntry.cs
 echo(Moonwatch\MoonwatchExtraction.cs

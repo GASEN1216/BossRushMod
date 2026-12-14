@@ -11,12 +11,15 @@ namespace BossRush
         private MoonwatchSounds sounds;
         private Transform bell, crane;
         private float ferrySeconds;
-        private bool callingFerry;
+        private bool callingFerry, monitored;
         private readonly List<string> craneParts = new List<string>();
 
         private void BindMachinery()
         {
             sounds = new MoonwatchSounds(root.transform);
+            MoonwatchDevices.Bind(root,"Interact/monitor",2,
+                () => L10n.T("接通坝区监控屏","Switch on surveillance monitors"),
+                () => IsReady && Powered && !monitored && region == "main", SnapshotGuards);
             if (states == null) return;
             bell = root.transform.Find("Markers/Interact/ferry_bell");
             if (bell && states.HasMotion("ferry") && states.Current("ferry") == "far")
@@ -26,13 +29,28 @@ namespace BossRush
                     () => IsReady && CanStartFerry && !FerryReady && !callingFerry, CallFerry);
             }
             crane = root.transform.Find("Markers/POI/gantry");
-            foreach (string id in new[] { "gantry", "bridge", "traveller", "hoist", "hook", "box" })
+            foreach (string id in new[] { "gantry_bridge", "gantry_traveller", "gantry_hoist", "gantry_hook", "gantry_box" })
                 if (states.HasMotion(id)) craneParts.Add(id);
-            if (crane && craneParts.Count != 0 && states.Current("gantry") != null)
+            if (crane && craneParts.Count != 0 && states.Current("salvage") != null)
                 MoonwatchDevices.Bind(root, "POI/gantry", 5,
                     () => winch.Seconds > 0 ? MoonwatchDevices.Resume : MoonwatchDevices.Crane,
                     () => IsReady && !winch.Landed && !winch.Running && FloodPhase != "peak" && FloodPhase != "warning",
                     winch.Start);
+        }
+
+        private void SnapshotGuards()
+        {
+            if (map == null || monitored || !Powered || !IsReady) return;
+            var locations = new List<Vector3>();
+            foreach (var post in posts)
+            {
+                if (post.Region != "main" || post.Dead || post.Role == MoonwatchCombatTuning.Role.TaskForce ||
+                    post.March != null && post.March.Id.StartsWith("herd_", StringComparison.Ordinal)) continue;
+                if (post.Alive) locations.Add(post.Actor.transform.position);
+                else if (!post.Issued) locations.Add(post.Home);
+            }
+            map.Monitor(locations);
+            monitored = true;
         }
 
         private static void Noise(Transform from, float radius)
@@ -53,7 +71,7 @@ namespace BossRush
         {
             sounds.Play("crane_chain", crane);
             sounds.Play("crane_bell", crane);
-            if (second == 5) Recall(crane.position, 6);
+            if (second == 15 || second == 30) Recall(crane.position, rng.Next(2, 4), false, second == 15 ? -1 : 1);
             Noise(crane, 40);
         }
 
@@ -76,7 +94,7 @@ namespace BossRush
             foreach (string part in craneParts) states.Move(part, winch.Seconds / 40);
             if (winch.Landed)
             {
-                states.Switch("gantry", "landed", FloodPhase == "peak", Wet, closedDoors);
+                states.Switch("salvage", "landed", FloodPhase == "peak", Wet, closedDoors);
                 sounds.Play("box_rise", crane);
             }
         }

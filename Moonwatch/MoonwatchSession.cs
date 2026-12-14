@@ -32,11 +32,14 @@ namespace BossRush
 
         private float enteredAt;
         private MoonwatchNavigation navigation;
+        private MoonwatchMap map;
+        internal bool HasSiege { get { return siege; } }
         private MoonwatchStates states;
         private string PinnedState(string group)
         {
             switch (group)
             {
+                case "armory": return "closed";
                 case "maint": return InspectionUnit;
                 case "outer.bus": return Bus ? "bus_on" : "bus_off";
                 case "outer.truck": return Truck ? "truck_on" : "truck_off";
@@ -74,6 +77,7 @@ namespace BossRush
 
         private float floodArrival = float.PositiveInfinity;
         private float floodRemaining;
+        private string baseSeep;
         internal bool CanStartFerry { get { return FloodPhase != "peak" && (FloodPhase != "warning" || floodRemaining > 10f); } }
 
         private void StartFlood(bool manual)
@@ -83,7 +87,9 @@ namespace BossRush
             floodRemaining = manual ? 20 : 45;
             FloodPhase = "warning";
             sounds.Play(manual ? "siren_manual" : "siren_random", player.transform);
-            Status(MoonwatchDevices.Alarm, false);
+            Status(region == "tunnel" ? L10n.T("【洞内广播】下游闸门即将承压，请洞内人员改走集水井爬梯，或退上溶洞高处避水！",
+                "[Tunnel PA] Outlet gate under flood pressure — climb the sump shaft ladder or retreat to high ground in the karst cave!")
+                : MoonwatchDevices.Alarm, false);
         }
 
         private void TickFlood(float dt)
@@ -99,10 +105,31 @@ namespace BossRush
             floodRemaining -= dt;
             if (floodRemaining > 0) return;
             bool high = FloodPhase == "warning";
-            world.Apply(high, Wet, closedDoors);
-            navigation.Apply(false, high, Wet, closedDoors);
+            if (states != null)
+            {
+                if (high) baseSeep = states.Current("seep");
+                states.Switch("flood", high ? "peak" : "base", high, Wet, closedDoors);
+                states.Switch("seep", high ? "high" : baseSeep, high, Wet, closedDoors);
+                for (int i = 1; i <= 3; i++) states.Move("spillway_" + i, high ? 1 : 0);
+            }
+            else
+            {
+                world.Apply(high, Wet, closedDoors);
+                navigation.Apply(false, high, Wet, closedDoors);
+            }
+            sounds.Play("spillway", root.transform.Find("Markers/POI/flood"));
+            if (high && region == "tunnel") sounds.Play("tunnel_flood", player.transform);
             FloodPhase = high ? "peak" : "receded";
             floodRemaining += high ? 180 : 0;
+            if (!high)
+            {
+                var point = root.transform.Find("Markers/Interact/flood_bag");
+                if (point)
+                {
+                    sweptBag = new Cabinet { Id = "flood_bag", Position = point.position, Kind = Kind.Swept, Seed = rng.Next() };
+                    Status(MoonwatchDevices.Receded, false);
+                }
+            }
             Debug.Log("[Moonwatch] FLOOD " + FloodPhase);
         }
 
@@ -251,9 +278,10 @@ namespace BossRush
                 // 5.1 的厂房只带 U1 实景。随机切到其他机组会让楼梯通向未开孔的地面。
                 InspectionUnit = "U1";
             }
-            world.Apply(false, Wet, closedDoors);
+            if (states == null) world.Apply(false, Wet, closedDoors);
             navigation.Apply(true, false, Wet, closedDoors);
             BindMachinery();
+            BindScenery();
             BindLinks();
             BindSurfaceLinks();
             PrepareCabinets();
@@ -304,6 +332,8 @@ namespace BossRush
 
             enteredAt = Time.unscaledTime;
             moved = ready = true;
+            map = new MoonwatchMap(this, world, navigation, extraction);
+            map.Tick(player.transform.position);
             MoonwatchRuntimeModule.Visits.Arrived();
             Debug.Log("[Moonwatch] ENTER_PASS scene=" + entryScene.path + " spawn=" + Spawn + " exits=" + world.Exits.Count);
         }
@@ -368,10 +398,14 @@ namespace BossRush
             catch (Exception e) { TickFault("flood", e); Close(true, "flood_failed"); return; }
             try { TickCable(advance); TickMachinery(advance); Crank(crankHandle, advance); }
             catch (Exception e) { TickFault("machinery", e); Close(true, "machinery_failed"); return; }
+            try { TickScenery(advance); }
+            catch (Exception e) { TickFault("scenery", e); Close(true, "scenery_failed"); return; }
             try { TickRoster(advance); }
             catch (Exception e) { TickFault("roster", e); }
             try { TickCabinets(advance); }
             catch (Exception e) { TickFault("loot", e); }
+            try { map?.Tick(player.transform.position); }
+            catch (Exception e) { TickFault("map", e); }
             try { world.Focus(player.transform.position); }
             catch (Exception e) { TickFault("room", e); }
             if (extraction != null && Time.unscaledTime > enteredAt + 1f)
@@ -492,6 +526,8 @@ namespace BossRush
             }
             Safe("roster", ReleaseRoster);
             cabinets.Clear();
+            Safe("map", () => map?.Dispose());
+            map = null;
             knownLoot.Clear();
             Safe("extraction", delegate { if (extraction != null) extraction.Dispose(); });
             extraction = null;

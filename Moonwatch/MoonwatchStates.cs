@@ -41,6 +41,10 @@ namespace BossRush
                 foreach (var option in group.Choices) nodes[option.Path].SetActive(option == target);
                 active.Add(group.Id, target);
                 nav.Select(null, target);
+                foreach (var pair in nav.States.Movers)
+                    if (pair.Value.GetString("group", "") == group.Id &&
+                        pair.Value.GetArray("poses").Exists(v => v.GetString("id", "") == target.Id))
+                        Pose(pair.Key, target.Id);
             }
             Physics.SyncTransforms();
         }
@@ -89,6 +93,21 @@ namespace BossRush
             return new Vector3(v[0].AsFloat(0), v[1].AsFloat(0), v[2].AsFloat(0));
         }
 
+        // 作者原始欧拉角为 Three.js XYZ 弧度。北向翻转 Z，绕 X 和 Y 的角度需反号。
+        private static Quaternion Rotation(BossRushJsonValue row)
+        {
+            var v = Vector(row, "rotation") * Mathf.Rad2Deg;
+            return Quaternion.AngleAxis(-v.x, Vector3.right) * Quaternion.AngleAxis(-v.y, Vector3.up)
+                * Quaternion.AngleAxis(v.z, Vector3.forward);
+        }
+
+        internal void Pose(string id, string pose)
+        {
+            var data = nav.States.Movers[id].GetArray("poses").Find(p => p.GetString("id", "") == pose);
+            if (data == null) throw new FormatException(id + "/" + pose);
+            movers[id].SetPositionAndRotation(Vector(data, "position"), Rotation(data));
+        }
+
         internal void Move(string id, float progress)
         {
             var poses = nav.States.Movers[id].GetArray("poses");
@@ -98,7 +117,7 @@ namespace BossRush
             var b = poses[i+1];
             movers[id].SetPositionAndRotation(
                 Vector3.Lerp(Vector(a,"position"), Vector(b,"position"), index-i),
-                Quaternion.Slerp(Quaternion.Euler(Vector(a,"rotation")), Quaternion.Euler(Vector(b,"rotation")), index-i));
+                Quaternion.Slerp(Rotation(a), Rotation(b), index-i));
         }
     }
 }

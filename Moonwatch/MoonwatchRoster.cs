@@ -69,7 +69,7 @@ namespace BossRush
                     if (!captainPresent && (n == 44 || n >= 49 && n <= 52)) continue;
                     var boss = group == "boss" ? MoonwatchCombatTuning.ByMarker(mark.name) : null;
                     if (group == "boss" && boss == null) throw new FormatException(mark.name);
-                    string where = n == 53 ? "T" : n >= 45 ? "G" : n >= 40 ? "tunnel" : "main";
+                    string where = n >= 54 ? MoonwatchRooms.GuardLayer(n) : n == 53 ? "T" : n >= 45 ? "G" : n >= 40 ? "tunnel" : "main";
                     var post = new Post { Id = mark.name, Home = mark.position, Region = where, Number = n,
                         Boss = boss, Role = MoonwatchCombatTuning.Post(n),
                         Surface = mark.name == "field-102" || mark.name == "feimao" ? "roofs" : "main" };

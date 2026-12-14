@@ -78,6 +78,19 @@ namespace BossRush
             exits.Add(exit);
         }
 
+        internal bool Available(string id)
+        {
+            foreach (Exit e in exits) if (e.Id == id) return SafeOpen(e);
+            return false;
+        }
+
+        internal int OpenMask()
+        {
+            int result = 0;
+            for (int i=0;i<exits.Count;i++) if (SafeOpen(exits[i])) result |= 1 << i;
+            return result;
+        }
+
         private void ApplyRings()
         {
             foreach (Exit exit in exits)

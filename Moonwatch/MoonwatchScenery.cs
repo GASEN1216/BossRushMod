@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Events;
+
+namespace BossRush
+{
+    // 只在作者做好的立态实体上接官方受击层。原实体继续负责阻挡角色和视线。
+    internal sealed class MoonwatchSceneryHit : MonoBehaviour
+    {
+        private DamageReceiver receiver;
+        private Action<DamageInfo> apply;
+
+        internal static void Attach(Collider shape, Action<DamageInfo> hit)
+        {
+            if (!shape || shape.isTrigger) return;
+            var child = new GameObject("MoonwatchSceneryHit");
+            child.transform.SetParent(shape.transform, false);
+            child.layer = LayerMask.NameToLayer("DamageReceiver");
+            var relay = child.AddComponent<MoonwatchSceneryHit>();
+            relay.apply = hit;
+            relay.receiver = child.AddComponent<DamageReceiver>();
+            relay.receiver.OnHurtEvent = new UnityEvent<DamageInfo>();
+            relay.receiver.OnHurtEvent.AddListener(relay.Notify);
+            if (shape is BoxCollider box)
+            {
+                var sensor = child.AddComponent<BoxCollider>();
+                sensor.center = box.center;
+                // 同面命中时物理引擎不保证返回顺序，受击层需先于墙面。
+                sensor.size = box.size + Vector3.one * .006f;
+            }
+            else if (shape is MeshCollider mesh && mesh.sharedMesh)
+            {
+                var sensor = child.AddComponent<MeshCollider>();
+                sensor.sharedMesh = mesh.sharedMesh;
+                child.transform.localScale = Vector3.one * 1.002f;
+            }
+            else throw new InvalidOperationException("景片实体 " + shape.name);
+        }
+
+        private void Notify(DamageInfo damage) { apply?.Invoke(damage); }
+        private void OnDestroy()
+        {
+            if (receiver) receiver.OnHurtEvent.RemoveListener(Notify);
+            apply = null;
+        }
+    }
+
+    internal sealed partial class MoonwatchSession
+    {
+        private readonly Dictionary<string, string> pendingFalls = new Dictionary<string, string>();
+        private bool kiln;
+        private float crusherTime, noisePeriod, rackPeriod, waterPeriod;
+
+        private void BindScenery()
+        {
+            if (states == null) return;
+            kiln = rng.Next(100) < 40;
+            foreach (string id in navigation.States.Groups.Keys)
+            {
+                if (!id.StartsWith("flat_", StringComparison.Ordinal)) continue;
+                var up = root.transform.Find("States/" + id + "/up");
+                if (!up || !states.HasMotion(id)) throw new InvalidOperationException("景片 " + id);
+                var flat = new MoonwatchFlat();
+                var targets = up.GetComponentsInChildren<Collider>(true);
+                if (targets.Length == 0) throw new InvalidOperationException("景片无实体 " + id);
+                foreach (var target in targets)
+                    MoonwatchSceneryHit.Attach(target, damage =>
+                    {
+                        if (!IsReady || region != "soundstage" || states.Current(id) != "up") return;
+                        float push = damage.isExplosion ? damage.damageNormal.z : -damage.damageNormal.z;
+                        if (flat.Hit(damage.isExplosion, push)) pendingFalls[id] = flat.Fall;
+                    });
+            }
+            if (states.Current("racks") != null)
+            {
+                for (int i = 1; i <= 3; i++)
+                {
+                    int aisle = i;
+                    var control = new GameObject("MoonwatchRackHandle" + i).transform;
+                    control.SetParent(root.transform, false);
+                    control.position = new Vector3(1240 + 23.75f + 9 * (i - 1), 0, 13);
+                    MoonwatchDevices.Bind(control, 2, () => L10n.T("摇动密集架", "Turn the shelf crank"),
+                        () => IsReady && region == "archive" && states.Current("racks") != "aisle_" + aisle &&
+                            !BetweenShelves(), () => TurnShelves(aisle));
+                }
+            }
+        }
+
+        private static bool InRackSpace(Vector3 at)
+        {
+            return at.x > 1255 && at.x < 1291 && at.z > 13.6f && at.z < 35.4f;
+        }
+
+        private bool BetweenShelves()
+        {
+            if (InRackSpace(player.transform.position)) return true;
+            foreach (var p in posts)
+                if (p.Region == "archive" && p.Alive && InRackSpace(p.Actor.transform.position)) return true;
+            return false;
+        }
+
+        private void TurnShelves(int aisle)
+        {
+            if (BetweenShelves()) return;
+            string target = "aisle_" + aisle;
+            states.Switch("racks", target, FloodPhase == "peak", Wet, closedDoors);
+            for (int i = 3; i <= 8; i++) states.Pose("rack_" + i, target);
+            Physics.SyncTransforms();
+            Noise(states.Mover("rack_3"), 20);
+            rackPeriod = 15;
+        }
+
+        private static void Impact(Health health, float fraction, Vector3 at)
+        {
+            if (!health || health.IsDead || health.Invincible) return;
+            health.Hurt(new DamageInfo(null) { damageType = DamageTypes.realDamage,
+                damageValue = health.MaxHealth * fraction, ignoreArmor = true, ignoreDifficulty = true, damagePoint = at });
+        }
+
+        private void TickScenery(float dt)
+        {
+            if (dt <= 0) return;
+            if (FloodPhase == "peak" && (waterPeriod -= dt) <= 0)
+            {
+                waterPeriod = 1;
+                var at = player.transform.position;
+                if (!riding && navigation.InSurge(region, at))
+                {
+                    Impact(playerHealth, region == "tunnel" ? .08f : .2f, at);
+                    Vector3 down = at + Vector3.back * .6f;
+                    float floor;
+                    if (region == "main" && world.TryGroundAt(down, out floor) && Mathf.Abs(floor-at.y) < .35f &&
+                        !Physics.Linecast(at + Vector3.up * .5f, down + Vector3.up * .5f, 1 << MoonwatchWorld.WallLayer))
+                        player.SetPosition(new Vector3(down.x, floor + .05f, down.z));
+                }
+                foreach (var p in posts)
+                    if (p.Alive && !p.Sleeping && navigation.InSurge(p.Region, p.Actor.transform.position))
+                        Impact(p.Actor.Health, p.Region == "tunnel" ? .08f : .25f, p.Actor.transform.position);
+            }
+            if (states == null) return;
+            if (pendingFalls.Count != 0)
+            {
+                // 官方伤害回调可能正在遍历命中数组，等到会话更新才换实体和导航。
+                foreach (var pair in pendingFalls)
+                {
+                    states.Switch(pair.Key, pair.Value, FloodPhase == "peak", Wet, closedDoors);
+                    states.Pose(pair.Key, pair.Value);
+                    sounds.Play("flat_fall", states.Mover(pair.Key));
+                }
+                pendingFalls.Clear();
+            }
+            if (region == "archive" && (rackPeriod -= dt) <= 0)
+            {
+                rackPeriod = 15;
+                foreach (var p in posts)
+                    if (p.Region == region && p.Alive && p.AI && p.AI.searchedEnemy && !BetweenShelves())
+                    {
+                        TurnShelves(states.Current("racks") == "aisle_3" ? 1 : states.Current("racks") == "aisle_1" ? 2 : 3);
+                        break;
+                    }
+            }
+            if (region != "conveyor") return;
+            var feet = player.transform.position;
+            float x = feet.x - 1450, end = MoonwatchRooms.BeltEnd(x, feet.z);
+            if (end > x && end > 0)
+            {
+                var next = feet + Vector3.right * Mathf.Min(10 * dt, end - x);
+                Vector3 landingPoint;
+                if (TryLanding("conveyor", next, out landingPoint) && (landingPoint-next).sqrMagnitude < .25f &&
+                    !Physics.Linecast(feet + Vector3.up, landingPoint + Vector3.up, 1 << MoonwatchWorld.WallLayer))
+                    player.SetPosition(landingPoint);
+                if ((noisePeriod -= dt) <= 0) { Noise(player.transform, 25); noisePeriod = 1; }
+            }
+            if (!kiln) return;
+            float before = crusherTime;
+            crusherTime = (crusherTime + dt) % 2;
+            states.Move("crusher", 1 - Mathf.Abs(1 - crusherTime));
+            if (before < 1 && crusherTime >= 1 && Mathf.Abs(x - 50) < 1.5f && Mathf.Abs(feet.z - 16) <= 1.5f)
+                Impact(playerHealth, .35f, feet);
+        }
+    }
+}

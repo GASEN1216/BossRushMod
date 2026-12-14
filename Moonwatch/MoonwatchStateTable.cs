@@ -10,6 +10,7 @@ namespace BossRush
         {
             internal string Id, Path;
             internal float Probability;
+            internal int ChangedCells;
             internal List<BossRushJsonValue> Tiles;
         }
 
@@ -67,7 +68,7 @@ namespace BossRush
                     float p = state.GetFloat("p", 0);
                     if (state.GetString("path", path) != path || !seen.Add(id) || !(p >= 0 && p <= 1))
                         throw new FormatException(path);
-                    var choice = new Choice { Id = id, Path = path, Probability = p, Tiles = state.GetArray("tiles") };
+                    var choice = new Choice { Id = id, Path = path, Probability = p, ChangedCells = state.GetInt("changed", 0), Tiles = state.GetArray("tiles") };
                     if (state.GetBool("default", false) || row.GetString("default", "") == id)
                     {
                         if (group.Baseline != null) throw new FormatException("重复默认态 " + path);

@@ -149,6 +149,8 @@ namespace BossRush
             foreach (var group in States.Groups.Values)
                 foreach (var option in group.Choices)
                 {
+                    if (option.ChangedCells > 0 && option.Tiles.Count == 0)
+                        throw new FormatException("状态缺导航差块 " + option.Path);
                     var changes = new Dictionary<Tile, Tile>();
                     foreach (var row in option.Tiles)
                     {
@@ -196,6 +198,55 @@ namespace BossRush
             return id;
         }
 
+        internal int Revision { get; private set; }
+
+        // 副图只有一层的可走面进入 M 图。以半米为一像素，地面变更后整层再画一次。
+        internal Sprite FloorPlan(string graph, out Vector3 center, out float width)
+        {
+            var layer = layers.Find(l => l.Id == graph);
+            if (layer == null) throw new InvalidOperationException(graph);
+            float tileSize = layer.Size * .001f;
+            width = layer.Width * tileSize;
+            float height = layer.Height * tileSize;
+            center = layer.Origin + new Vector3(width*.5f,0,height*.5f);
+            int sx = Mathf.CeilToInt(width*2), sy = Mathf.CeilToInt(height*2);
+            var pixels = new Color32[sx*sy];
+            bool dark = graph.StartsWith("obs", StringComparison.Ordinal);
+            for (int k=0;k<pixels.Length;k++) pixels[k] = new Color32(25,32,37,236);
+            if (!dark)
+            foreach (var source in layer.Tiles)
+            {
+                Tile tile;
+                if (!selectedTiles.TryGetValue(source, out tile)) tile = source;
+                Vector3 shift = new Vector3(tile.X*tileSize,0,tile.Z*tileSize);
+                var indices = tile.Filter(previousMask, previousDoors);
+                for (int i=0;i<indices.Length;i+=3)
+                {
+                    var a = ((Vector3)tile.Points[indices[i]] + shift)*2;
+                    var b = ((Vector3)tile.Points[indices[i+1]] + shift)*2;
+                    var c = ((Vector3)tile.Points[indices[i+2]] + shift)*2;
+                    float sign = Mathf.Sign(Side(a,b,c));
+                    int x0 = Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(a.x,Mathf.Min(b.x,c.x))));
+                    int x1 = Mathf.Min(sx,Mathf.CeilToInt(Mathf.Max(a.x,Mathf.Max(b.x,c.x))));
+                    int y0 = Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(a.z,Mathf.Min(b.z,c.z))));
+                    int y1 = Mathf.Min(sy,Mathf.CeilToInt(Mathf.Max(a.z,Mathf.Max(b.z,c.z))));
+                    for (int y=y0;y<y1;y++)
+                        for (int x=x0;x<x1;x++)
+                        {
+                            var p = new Vector3(x+.5f,0,y+.5f);
+                            if (Side(a,b,p)*sign >= 0 && Side(b,c,p)*sign >= 0 && Side(c,a,p)*sign >= 0)
+                                pixels[y*sx+x] = new Color32(118,143,145,255);
+                        }
+                }
+            }
+            var tex = new Texture2D(sx,sy,TextureFormat.RGBA32,false);
+            tex.name = "MoonwatchFloor_" + graph;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex,new Rect(0,0,sx,sy),new Vector2(.5f,.5f),sx/width,0,SpriteMeshType.FullRect);
+        }
+
         internal void Prepare()
         {
             owner = AstarPath.active;
@@ -215,6 +266,42 @@ namespace BossRush
                 g.forcedBoundsSize = new Vector3(width*l.Width, 64, width*l.Height);
                 g.forcedBoundsCenter = l.Origin + g.forcedBoundsSize * .5f;
             }
+        }
+
+        // 取基底上的洪峰条件三角面。洪峰期间这些面已经从活动 A* 图移除。
+        internal bool InSurge(string graph, Vector3 at)
+        {
+            if (graph != "main" && graph != "tunnel") return false;
+            foreach (var layer in layers)
+            {
+                if (layer.Id != graph) continue;
+                var local = at - layer.Origin;
+                float tileSize = layer.Size * .001f;
+                int x = Mathf.FloorToInt(local.x / tileSize), z = Mathf.FloorToInt(local.z / tileSize);
+                local -= new Vector3(x, 0, z) * tileSize;
+                foreach (var tile in layer.Tiles)
+                {
+                    if (tile.X != x || tile.Z != z || (tile.Conditions & 2) == 0) continue;
+                    for (int i = 0; i < tile.Bits.Length; i++)
+                    {
+                        if ((tile.Bits[i] & 2) == 0) continue;
+                        Vector3 a = (Vector3)tile.Points[tile.Indices[3*i]];
+                        Vector3 b = (Vector3)tile.Points[tile.Indices[3*i+1]];
+                        Vector3 c = (Vector3)tile.Points[tile.Indices[3*i+2]];
+                        float area = Side(a, b, c);
+                        if (Mathf.Abs(area) < 1e-6f) continue;
+                        float u = Side(b,c,local) / area, v = Side(c,a,local) / area;
+                        if (u < 0 || v < 0 || u+v > 1) continue;
+                        if (Mathf.Abs(local.y - (a.y*u + b.y*v + c.y*(1-u-v))) < 1) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static float Side(Vector3 a, Vector3 b, Vector3 c)
+        {
+            return (b.x-a.x)*(c.z-a.z) - (b.z-a.z)*(c.x-a.x);
         }
 
         internal void Apply(bool initial, bool peak, bool wet, HashSet<string> closed)
@@ -258,6 +345,7 @@ namespace BossRush
             owner.FlushWorkItems();
             if (fault != null) throw new InvalidOperationException("写入图块失败", fault);
             dirty.Clear();
+            Revision++;
             previousMask = mask;
             previousDoors = new HashSet<string>(closed);
         }

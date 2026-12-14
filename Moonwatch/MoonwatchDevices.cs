@@ -27,9 +27,14 @@ namespace BossRush
         {
             var mark = world.transform.Find("Markers/" + path);
             if (mark == null) throw new InvalidOperationException(path);
+            return Bind(mark, seconds, title, canUse, callback);
+        }
+
+        internal static MoonwatchDeviceInteractable Bind(Transform mark, float seconds, Func<string> title, Func<bool> canUse, Action callback)
+        {
             var device = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<MoonwatchDeviceInteractable>(
                 mark, "Operate", Vector3.up * .9f, c => c.Bind(mark.name, seconds, title, canUse, callback));
-            if (!device) throw new InvalidOperationException(path);
+            if (!device) throw new InvalidOperationException(mark.name);
             return device;
         }
     }

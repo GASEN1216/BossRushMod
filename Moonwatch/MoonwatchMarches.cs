@@ -269,11 +269,15 @@ namespace BossRush
             }
         }
 
-        private int Recall(Vector3 at, int count, bool encircle = false)
+        private int Recall(Vector3 at, int count, bool encircle = false, int shoulder = 0)
         {
             int sent = 0;
-            foreach (var p in posts)
+            var nearby = new List<Post>(posts);
+            nearby.Sort((a,b) => ((a.Alive ? a.Actor.transform.position : a.Home) - at).sqrMagnitude.CompareTo(
+                ((b.Alive ? b.Actor.transform.position : b.Home) - at).sqrMagnitude));
+            foreach (var p in nearby)
             {
+                if (shoulder != 0 && (p.Home.x < 108 ? -1 : 1) != shoulder) continue;
                 if (!p.Mobile || p.Dead || p.Busy || p.Recalled || p.Siege || (p.Issued && !p.Alive)) continue;
                 if (p.Sleeping) SetSleep(p, false);
                 p.Recalled = true;

@@ -37,6 +37,35 @@ internal static class Program
         Reject(input.Replace("'id':'left'","'id':'left','tiles':[{'x':0,'z':1}]"));
         Reject(input.Replace("'id':'right'","'id':'left'"));
 
+        var first = new MoonwatchFlat();
+        var second = new MoonwatchFlat();
+        for (int n=0;n<7;n++) Check(!first.Hit(false, 1), "early fall");
+        Check(first.Hit(false, -1) && first.Fall == "down_a" && !first.Hit(true, 1), "one fall");
+        Check(second.Hit(true, 1) && second.Fall == "down_b", "blast");
+        Check(MoonwatchRooms.BeltEnd(34,16)==66 && MoonwatchRooms.BeltEnd(66,16)==0 &&
+            MoonwatchRooms.BeltEnd(40,31)==0 && MoonwatchRooms.BeltEnd(92,8)==94, "belt boundaries");
+        for(int i=54;i<=68;i++)
+        {
+            float east, height;
+            MoonwatchRooms.Offset(MoonwatchRooms.GuardLayer(i), out east, out height);
+            Check(east>=1100 && (i!=62 || height==-8), "new posts");
+        }
+        string export = Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_PROTOTYPE");
+        if (!string.IsNullOrEmpty(export))
+        {
+            var data = new MoonwatchStateTable(BossRushJsonParser.ParseOrNull(System.IO.File.ReadAllText(export)));
+            Check(data.Groups.Count == 63 && data.Movers.Count == 49, "v0.5 state catalogue");
+            for (int i=1;i<=12;i++)
+            {
+                string id = "flat_" + i.ToString("00");
+                var group = data.Groups[id];
+                Check(group.Baseline.Id == "up" && group.Find("down_a").ChangedCells > 0 &&
+                    group.Find("down_b").ChangedCells > 0 && data.Movers[id].GetArray("poses").Count==3, id);
+            }
+            Check(data.Groups["salvage"].Find("landed") != null && data.Groups["seep"].Find("high") != null,
+                "flood and salvage");
+        }
+
         var rolls = Enumerable.Range(0,100);
         Check(rolls.All(n => MoonwatchRules.Roll(true,n) == MoonwatchEvent.Ordinary), "first");
         Check(rolls.GroupBy(n => MoonwatchRules.Roll(false,n)).Select(g=>g.Count()).SequenceEqual(new[]{36,24,20,20}), "events");

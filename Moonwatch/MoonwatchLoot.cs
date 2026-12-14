@@ -10,7 +10,7 @@ namespace BossRush
 {
     internal sealed partial class MoonwatchSession
     {
-        private enum Kind { Outer, Supply, Med, Tool, Office, Vault, Armory, Stash, Crew, Gantry, Risk, Camera, Pile, Convoy }
+        private enum Kind { Outer, Supply, Med, Tool, Office, Vault, Armory, Stash, Crew, Gantry, Risk, Camera, Pile, Convoy, Swept }
         private static readonly string[] RiskIds = { "main:box:114,100", "main:box:114,108", "main:box:70,156", "main:box:197,126" };
         private static readonly string[] CameraIds = { "main:camera:100,155", "main:camera:99,129.5", "main:camera:70,101", "main:camera:206,33" };
         private static readonly string[] FilmIds =
@@ -21,6 +21,7 @@ namespace BossRush
         // 作者标记的 ID 不包含箱种，位置和朝向始终取现场 Transform。
         private static Kind Classify(string id)
         {
+            if (id == "observatory_box5") return Kind.Office;
             if (Array.IndexOf(RiskIds, id) >= 0) return Kind.Risk;
             if (Array.IndexOf(CameraIds, id) >= 0) return Kind.Camera;
             switch (id)
@@ -151,6 +152,7 @@ namespace BossRush
         private readonly Dictionary<InteractableLootbox, Cabinet> knownLoot = new Dictionary<InteractableLootbox, Cabinet>();
         private Transform stagedLoot;
         private float lootDelay;
+        private Cabinet sweptBag;
 
         private void PrepareCabinets()
         {
@@ -164,9 +166,16 @@ namespace BossRush
             foreach (Transform t in root.transform.Find("Markers/Loot"))
             {
                 string id = t.name;
+                if (id == "gantry_crate" && states != null) t.gameObject.SetActive(true);
                 var box = new Cabinet { Id = id, Kind = Classify(id), Marker = t, Position = t.position, Seed = stream.Next(), Film = id == film };
                 cabinets.Add(box);
-                if (box.Kind == Kind.Risk) box.Red = MoonwatchRules.RiskRed(pair, Array.IndexOf(RiskIds, id));
+                if (id == "soundstage_box0")
+                {
+                    box.Kind = Kind.Risk;
+                    box.Red = stream.Next(2) == 0;
+                }
+                else if (id == "observatory_box5") box.Red = true;
+                else if (box.Kind == Kind.Risk) box.Red = MoonwatchRules.RiskRed(pair, Array.IndexOf(RiskIds, id));
                 else if (box.Kind == Kind.Armory) box.Required = BossRushItemIds.MoonwatchDamArmoryKey;
                 else if (box.Kind == Kind.Vault) box.Required = BossRushItemIds.MoonwatchDamAccessCard;
                 else if (box.Kind == Kind.Camera)
@@ -180,7 +189,7 @@ namespace BossRush
                     () => IsReady && !box.Unlocked && (box.Kind != Kind.Vault || Powered) && FindKey(box) != null,
                     () => Unlock(box));
             }
-            if (cabinets.FindAll(b => b.Kind == Kind.Risk).Count != 4 ||
+            if (cabinets.FindAll(b => b.Kind == Kind.Risk && b.Id != "soundstage_box0").Count != 4 ||
                 cabinets.FindAll(b => b.Kind == Kind.Camera).Count != 4 ||
                 cabinets.FindAll(b => b.Required > 0).Count != 6 ||
                 (film != null && cabinets.FindAll(b => b.Film).Count != 1))
@@ -209,6 +218,11 @@ namespace BossRush
         {
             if (open) closedDoors.Remove("armory");
             else closedDoors.Add("armory");
+            if (states != null)
+            {
+                states.Switch("armory", open ? "open" : "closed", FloodPhase == "peak", Wet, closedDoors);
+                return;
+            }
             world.Apply(FloodPhase == "peak", Wet, closedDoors);
             navigation.Apply(false, FloodPhase == "peak", Wet, closedDoors);
         }
@@ -259,6 +273,7 @@ namespace BossRush
         {
             if (dt <= 0 || (lootDelay -= dt) > 0) return;
             Vector3 at = player.transform.position;
+            if (sweptBag != null && !sweptBag.Loot && !sweptBag.Opened) Stock(sweptBag);
             Cabinet near = null;
             float best = 42 * 42;
             for (int i = 0; i < cabinets.Count; i++)
@@ -277,7 +292,8 @@ namespace BossRush
 
         private bool Stock(Cabinet box)
         {
-            if (box.Opened || box.Loot || !IsReady || box.Retry > Time.time) return false;
+            if (box.Opened || box.Loot || !IsReady || box.Retry > Time.time ||
+                box.Kind == Kind.Gantry && !winch.Landed) return false;
             box.Retry = Time.time + 3;
             string error;
             var loot = SkyIslandRewardCrate.Build(stagedLoot, box.Position, box.Marker ? box.Marker.eulerAngles.y : 0,
@@ -323,6 +339,7 @@ namespace BossRush
                     premium || k == Kind.Risk ? Cat.Valuable : Cat.General;
                 int grade = premium ? MoonwatchRules.Voyage(roll.Next(100)) : MoonwatchRules.Ordinary(roll.Next(100));
                 if (k == Kind.Risk || k == Kind.Gantry) grade++;
+                if (k == Kind.Swept) grade = Math.Min(4, grade + 1);
                 if (k == Kind.Outer) grade = Math.Max(1, grade - 1);
                 if (kit && i < 2)
                 {

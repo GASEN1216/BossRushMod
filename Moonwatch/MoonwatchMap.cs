@@ -1,0 +1,334 @@
+using System;
+using System.Reflection;
+using Duckov.MiniMaps;
+using Duckov.MiniMaps.UI;
+using HarmonyLib;
+using SodaCraft.Localizations;
+using UnityEngine;
+
+namespace BossRush
+{
+    internal sealed class MoonwatchMap : IDisposable, IMiniMapLeaseOwner
+    {
+        private const string SpriteName = "moonwatch_minimap";
+        private static readonly MethodInfo InstanceSetter = FindInstanceSetter();
+        private static readonly FieldInfo CompassArrow = AccessTools.Field(typeof(MiniMapCompass), "arrow");
+        private static readonly FieldInfo NameField = AccessTools.Field(typeof(MiniMapView), "mapNameText");
+        private static readonly FieldInfo DisplayField = AccessTools.Field(typeof(MiniMapView), "display");
+        private static readonly FieldInfo ZoomMax = AccessTools.Field(typeof(MiniMapView), "zoomMax");
+        private static readonly PropertyInfo Zoom = AccessTools.Property(typeof(MiniMapView), "Zoom");
+        private static readonly MethodInfo Center = AccessTools.Method(typeof(MiniMapDisplay), "Center");
+        private float originalZoom, originalMax;
+        private MiniMapView borrowed;
+        private readonly System.Collections.Generic.Dictionary<string,Vector3> pins = new System.Collections.Generic.Dictionary<string,Vector3>();
+        private readonly System.Collections.Generic.List<Vector3> cameras = new System.Collections.Generic.List<Vector3>();
+        private float cameraUntil;
+        private bool disposed;
+        private MiniMapCompass compass;
+        private Transform compassArrow;
+        private Quaternion savedArrowRotation;
+        private bool compassWasEnabled;
+        private readonly MoonwatchSession owner;
+        private readonly MoonwatchExtraction exits;
+        private readonly MoonwatchNavigation nav;
+        private readonly MiniMapSettings settings, previous;
+        private readonly MiniMapSettings.MapEntry sheet;
+        private readonly Sprite original;
+        private readonly Vector3 center;
+        private readonly float size;
+        private readonly Transform root;
+        private readonly System.Collections.Generic.List<GameObject> points = new System.Collections.Generic.List<GameObject>();
+        private string shownRegion;
+        private Sprite floorPlan;
+        private float nextCheck;
+        private int revision = -1, signature = -1;
+        private bool dirty = true;
+        private SystemLanguage language;
+
+        internal MoonwatchMap(MoonwatchSession session, MoonwatchWorld world, MoonwatchNavigation navigation,
+            MoonwatchExtraction extraction)
+        {
+            owner = session;
+            exits = extraction;
+            root = world.Root.transform;
+            nav = navigation;
+            previous = MiniMapSettings.Instance;
+            foreach (var candidate in UnityEngine.Object.FindObjectsOfType<MiniMapSettings>(true))
+                if (candidate.gameObject.scene == root.gameObject.scene && Owns(candidate)) { settings = candidate; break; }
+            if (!settings) throw new InvalidOperationException(SpriteName);
+            sheet = settings.maps.Find(m => m != null && m.sprite && m.sprite.name == SpriteName);
+            original = sheet.sprite;
+            center = sheet.mapWorldCenter;
+            size = sheet.imageWorldSize;
+            MiniMapLeaseHooks.Take(this);
+        }
+
+        private static string ExitLabel(string id)
+        {
+            switch (id)
+            {
+                case "lift": return MoonwatchDevices.Lift + " · " + L10n.T("开关站送电，或用摇把升井","Power from the switchyard, or crank it by hand");
+                case "east_tunnel": return L10n.T("东山隧道 · 随时可走", "East Hill Tunnel · Always open");
+                case "basket": return L10n.T("坝顶检修吊篮 · 限重 20 kg", "Crest Service Gondola · Weight limit 20 kg");
+                case "ferry": return L10n.T("河滩摆渡 · 船费 3,000，放水停渡", "Shoal Ferry · Fare 3,000, closed during flood release");
+                case "gallery": return L10n.T("维修廊道 · 卸包通行", "Maintenance Gallery · No backpack");
+                case "station_back": return L10n.T("测月站后山便道", "Observatory Back Trail");
+                case "south_mouth": return L10n.T("镇南河口公路", "South Estuary Road");
+                case "forest_road": return L10n.T("林场运材道", "Logging Road");
+                case "bus": return L10n.T("游客中心大巴", "Visitor Center Coach");
+                case "cement_gate": return L10n.T("水泥厂南门货车", "Cement Plant Truck");
+                default: throw new ArgumentException(id);
+            }
+        }
+
+        private static bool InStation(Vector3 at)
+        {
+            float x = at.x - 350, z = at.z - 95;
+            return x*x + z*z < 56*56;
+        }
+
+        private void Pin(string id, Vector3 at, string label, Color color, Sprite icon = null)
+        {
+            if (sheet.noSignal && (shownRegion != "main" || InStation(at))) return;
+            string key = "BossRush_Moonwatch_Pin_" + id;
+            LocalizationHelper.InjectLocalization(key, label);
+            var go = new GameObject(key);
+            points.Add(go);
+            go.transform.SetParent(root, false);
+            go.transform.position = at;
+            var poi = go.AddComponent<SimplePointOfInterest>();
+            poi.Color = color;
+            poi.ScaleFactor = id.StartsWith("camera_", StringComparison.Ordinal) ? .55f : 1;
+            poi.IsArea = true;
+            poi.AreaRadius = 2;
+            poi.Setup(icon, key);
+        }
+
+        private void Place(string path, string text)
+        {
+            var mark = root.Find("Markers/" + path);
+            if (mark) Pin(mark.name, mark.position, text, new Color(.98f,.82f,.5f));
+        }
+
+        private void ClearPoints()
+        {
+            foreach (GameObject point in points)
+                if (point) { point.SetActive(false); UnityEngine.Object.Destroy(point); }
+            points.Clear();
+        }
+
+        private void RebuildPoints()
+        {
+            ClearPoints();
+            Sprite icon = SkyIslandMapMarkers.ExitIcon();
+            foreach (Transform mark in root.Find("Markers/Exits"))
+            {
+                if (shownRegion != (mark.name == "lift" ? "G" : "main")) continue;
+                Pin(mark.name, mark.position, ExitLabel(mark.name),
+                    exits.Available(mark.name) ? new Color(.57f,.96f,.7f) : new Color(.6f,.63f,.67f), icon);
+            }
+            foreach (var link in nav.Mechanisms.GetArray("links"))
+            {
+                if (link.GetString("from","") != shownRegion) continue;
+                string dest = link.GetString("to","");
+                string id = link.GetString("sourceId","");
+                if (shownRegion == "G" && id == "lift") continue;
+                string label = id == "adit" ? L10n.T("导流洞支洞口（可进出）","Diversion Adit Portal (Entry / Exit)") :
+                    id == "soundstage_0" ? L10n.T("片场活板门（下地下摄影棚）","Film Set Trapdoor (to the Sound Stage)") :
+                    MoonwatchSession.LinkLabel(id,dest);
+                Place("Interact/" + link.GetString("id",""), label);
+            }
+            Vector3 userPin;
+            if (pins.TryGetValue(shownRegion, out userPin))
+                Pin("mark",userPin,L10n.T("标记","Marker"),Color.white);
+            if (shownRegion != "main") return;
+            if (cameras.Count != 0)
+                for (int i=0;i<cameras.Count;i++)
+                    Pin("camera_" + i,cameras[i],L10n.T("监控拍到的守备","Guards Spotted on Camera"),Color.red);
+            Place("Interact/power", MoonwatchDevices.Power);
+            Place("POI/gantry", MoonwatchDevices.Crane);
+            Place("Interact/well", L10n.T("泵房检修井（只能从洞里顶开）","Pump House Manhole (Opens from inside only)"));
+            Place("Interact/outlet", L10n.T("水帘铁栅（只能从洞里推开）","Water-Curtain Grille (Opens from inside only)"));
+            Place("POI/flood", owner.FloodPhase == "warning" || owner.FloodPhase == "peak"
+                ? L10n.T("泄洪淹没区（浅滩 / 低栈道 / 出水口暂封）","Floodway Submerged (Ford / Low Catwalk / Outlet Closed)")
+                : MoonwatchDevices.Lever);
+            if (owner.Event == MoonwatchEvent.Moon) Place("Interact/projector", L10n.T("月亮亮了","Moonlit Set"));
+            if (owner.HasSiege)
+                foreach (Transform mark in root.Find("Markers/POI"))
+                    if (mark.name.StartsWith("siege",StringComparison.Ordinal))
+                        Pin(mark.name, mark.position, L10n.T("守备合围阵地","Guard Cordon Position"), Color.red);
+        }
+
+        private void ReleasePlan()
+        {
+            if (!floorPlan) return;
+            UnityEngine.Object.Destroy(floorPlan.texture);
+            UnityEngine.Object.Destroy(floorPlan);
+            floorPlan = null;
+        }
+
+        internal void Tick(Vector3 feet)
+        {
+            if (!settings || !root || !owner.IsReady) return;
+            if (cameras.Count > 0 && Time.time >= cameraUntil) { cameras.Clear(); dirty = true; }
+            bool moved = shownRegion != owner.Region;
+            if (!moved && nextCheck > Time.unscaledTime && nav.Revision == revision) return;
+            nextCheck = Time.unscaledTime + .5f;
+            if (MiniMapSettings.Instance != settings) InstanceSetter?.Invoke(null, new object[] { settings });
+            if (moved || revision != nav.Revision)
+            {
+                shownRegion = owner.Region;
+                revision = nav.Revision;
+                ReleasePlan();
+                Vector3 c = center;
+                float width = size;
+                if (shownRegion != "main") floorPlan = nav.FloorPlan(shownRegion, out c, out width);
+                sheet.sprite = floorPlan ? floorPlan : original;
+                sheet.mapWorldCenter = settings.combinedCenter = c;
+                sheet.imageWorldSize = settings.combinedSize = width;
+                dirty = true;
+            }
+            bool jammed = shownRegion.StartsWith("obs",StringComparison.Ordinal) || shownRegion == "main" && InStation(feet);
+            int code = exits.OpenMask() | (owner.HasSiege ? 1 << 11 : 0) |
+                ((owner.FloodPhase == "peak" || owner.FloodPhase == "warning") ? 1 << 12 : 0);
+            if (!dirty && language == LocalizationManager.CurrentLanguage && sheet.noSignal == jammed && signature == code) return;
+            signature = code;
+            sheet.noSignal = jammed;
+            language = LocalizationManager.CurrentLanguage;
+            dirty = false;
+            RebuildPoints();
+        }
+
+        private static bool Owns(MiniMapSettings value)
+        {
+            if (value == null || value.maps == null) return false;
+            foreach (MiniMapSettings.MapEntry entry in value.maps)
+                if (entry != null && entry.sprite != null && string.Equals(entry.sprite.name, SpriteName, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        private static MethodInfo FindInstanceSetter()
+        {
+            try
+            {
+                PropertyInfo property = BossRush.Common.Utils.ReflectionCache.GetProperty(
+                    typeof(MiniMapSettings), "Instance", BindingFlags.Public | BindingFlags.Static);
+                return property != null ? property.GetSetMethod(true) : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        internal void Monitor(System.Collections.Generic.List<Vector3> snapshot)
+        {
+            cameras.Clear();
+            cameras.AddRange(snapshot);
+            cameraUntil = Time.time + 30;
+            dirty = true;
+        }
+
+        public bool OwnsDisplay(MiniMapDisplay display)
+        {
+            return !disposed && display && MoonwatchRaidScene.IsActiveScene && MiniMapView.Instance &&
+                display.GetComponentInParent<MiniMapView>() == MiniMapView.Instance;
+        }
+
+        public bool OwnsPoint(MonoBehaviour point)
+        {
+            if (!point || disposed) return false;
+            if (points.Contains(point.gameObject)) return true;
+            var main = CharacterMainControl.Main;
+            return !sheet.noSignal && main && (point.gameObject == main.gameObject || point.transform.IsChildOf(main.transform));
+        }
+
+        public void BeforeOpen()
+        {
+            nextCheck = 0;
+            if (CharacterMainControl.Main) Tick(CharacterMainControl.Main.transform.position);
+        }
+
+        public void PlacePin(Vector3 at)
+        {
+            if (disposed || sheet.noSignal) return;
+            Vector3 old;
+            if (pins.TryGetValue(shownRegion,out old) && (at-old).sqrMagnitude <= 4) pins.Remove(shownRegion);
+            else pins[shownRegion] = at;
+            RebuildPoints();
+        }
+
+        private void RestoreZoom()
+        {
+            if (!borrowed) return;
+            ZoomMax.SetValue(borrowed,originalMax);
+            Zoom.SetValue(borrowed,originalZoom,null);
+            borrowed = null;
+        }
+
+        public void RefreshTitle(MiniMapView view)
+        {
+            if (disposed || !view || !settings) return;
+            var display = DisplayField?.GetValue(view) as MiniMapDisplay;
+            if (!display) return;
+            display.transform.localRotation = Quaternion.identity;
+            PinCompass(view);
+            var title = NameField?.GetValue(view) as TMPro.TMP_Text;
+            if (title) title.text = shownRegion == "main" ? MoonwatchRaidScene.DisplayName : MoonwatchSession.Destination(shownRegion);
+            RestoreZoom();
+            if (shownRegion == "main") { view.CeneterPlayer(); return; }
+            var frame = display.transform.parent as RectTransform;
+            if (!frame || Zoom == null || ZoomMax == null || !floorPlan) return;
+            originalMax = (float)ZoomMax.GetValue(view);
+            originalZoom = (float)Zoom.GetValue(view,null);
+            borrowed = view;
+            float height = floorPlan.rect.height * sheet.imageWorldSize / floorPlan.rect.width;
+            float scale = Mathf.Min(frame.rect.width*.76f/sheet.imageWorldSize,frame.rect.height*.62f/height);
+            ZoomMax.SetValue(view,scale);
+            Zoom.SetValue(view,1f,null);
+            Center?.Invoke(display,new object[]{Vector3.zero});
+        }
+
+        private void PinCompass(MiniMapView view)
+        {
+            MiniMapCompass next = view.GetComponentInChildren<MiniMapCompass>(true);
+            if (next == null || CompassArrow == null) return;
+            Transform arrow = CompassArrow.GetValue(next) as Transform;
+            if (arrow == null) return;
+            if (compass != next)
+            {
+                ReleaseCompass();
+                compass = next;
+                compassArrow = arrow;
+                savedArrowRotation = arrow.localRotation;
+                compassWasEnabled = next.enabled;
+                next.enabled = false; // 官方组件逐帧按镜头重转指南针。
+            }
+            arrow.rotation = Quaternion.identity;
+        }
+
+        private void ReleaseCompass()
+        {
+            if (compassArrow != null) compassArrow.localRotation = savedArrowRotation;
+            if (compass != null) compass.enabled = compassWasEnabled;
+            compassArrow = null;
+            compass = null;
+        }
+
+        public void Dispose()
+        {
+            disposed = true;
+            MiniMapLeaseHooks.Release(this);
+            RestoreZoom();
+            ReleaseCompass();
+            ClearPoints();
+            if (settings)
+            {
+                sheet.sprite = original;
+                sheet.mapWorldCenter = settings.combinedCenter = center;
+                sheet.imageWorldSize = settings.combinedSize = size;
+                sheet.noSignal = false;
+                if (MiniMapSettings.Instance == settings && previous && previous != settings)
+                    InstanceSetter?.Invoke(null, new object[] { previous });
+            }
+            ReleasePlan();
+        }
+    }
+}

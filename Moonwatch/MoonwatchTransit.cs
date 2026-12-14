@@ -40,11 +40,15 @@ namespace BossRush
         {
             if (states == null || !(trolley = states.Mover("zipline_trolley"))) return;
             // 互动锚点不随滑车下行。仅在作者平台与滑车齐全时挂接。
-            var station = root.transform.Find("Markers/Interact/zipline");
-            if (!station) throw new InvalidOperationException("Markers/Interact/zipline");
-            cableOrigin = station.position;
-            MoonwatchDevices.Bind(root, "Interact/zipline", 1f, () => MoonwatchDevices.Zip,
-                () => IsReady && !riding && !returningTrolley && region == "main", RideCable);
+            states.Pose("zipline_trolley", "tower");
+            cableOrigin = trolley.position - Vector3.up * 2.8f;
+            Vector3 platform;
+            if (!TryLanding("tower", cableOrigin, out platform)) throw new InvalidOperationException("zipline_trolley/tower");
+            var station = new GameObject("MoonwatchCableStation").transform;
+            station.SetParent(root.transform, false);
+            station.position = platform;
+            MoonwatchDevices.Bind(station, 1f, () => MoonwatchDevices.Zip,
+                () => IsReady && !riding && !returningTrolley && region == "main" && surface == "tower", RideCable);
         }
 
         private static readonly Vector3 CableEnd = new Vector3(150f, 3.71f, 85f);
@@ -89,6 +93,7 @@ namespace BossRush
                 returningTrolley = true;
                 if (!TryLanding("main", CableEnd, out landing)) landing = cableOrigin;
                 player.SetPosition(landing);
+                if (landing != cableOrigin) surface = "main";
                 player.movementControl.enabled = movementWasEnabled;
                 sounds.Play("zip_brake", trolley);
             }
@@ -106,10 +111,18 @@ namespace BossRush
             riding = false;
         }
 
-        private static string Destination(string to)
+        internal static string Destination(string to)
         {
             switch (to)
             {
+                case "air_raid": return L10n.T("人防地道", "Civil Defense Tunnel");
+                case "archive": return L10n.T("坝史馆地下库房", "Dam Museum Archives");
+                case "obs2": return L10n.T("宿舍与储藏室", "Dormitory and Storage");
+                case "obs3": return L10n.T("数据机房", "Data Room");
+                case "obs4": return L10n.T("井底", "Shaft Bottom");
+                case "observatory": return L10n.T("地下观测室", "Underground Observatory");
+                case "conveyor": return L10n.T("输料廊道", "Conveyor Gallery");
+                case "soundstage": return L10n.T("七号片场地下摄影棚", "Unit 7 Underground Sound Stage");
                 case "tunnel": return L10n.T("导流洞", "Diversion Tunnel");
                 case "G": return L10n.T("发电机层（含安装间）", "Generator Floor & Erection Bay");
                 case "T": return L10n.T("水轮机层", "Turbine Floor");
@@ -154,6 +167,17 @@ namespace BossRush
             return to == "main" ? L10n.T("下楼", "Go down") : L10n.T("上楼", "Go up");
         }
 
+        private Vector3 ResolveFeet(string graph, Vector3 point)
+        {
+            var c = NNConstraint.None;
+            c.graphMask = navigation.Mask(graph);
+            c.constrainWalkability = c.walkable = true;
+            c.distanceMetric = DistanceMetric.ClosestAsSeenFromAbove();
+            var hit = AstarPath.active.GetNearest(point, c);
+            if (hit.node != null) point.y = hit.position.y;
+            return point;
+        }
+
         private void BindLinks()
         {
             foreach (var link in navigation.Mechanisms.GetArray("links"))
@@ -165,7 +189,7 @@ namespace BossRush
                 if (hop == null) throw new InvalidOperationException("缺少层间导航 " + id);
                 var point = link.GetArray("land");
                 var at = new Vector3(point[0].AsFloat(0), 0, point[1].AsFloat(0));
-                // 5.1 的 land 是区域内坐标，只在这里换算一次。出口依实际地形查地。
+                // land 是区域内坐标，在这里换算一次，主图与斜坡按对应图找真实脚高。
                 switch (to)
                 {
                     case "tunnel": at += new Vector3(520, 0, -240); break;
@@ -173,8 +197,14 @@ namespace BossRush
                     case "T": at += new Vector3(504, -2.5f, -112); break;
                     case "D": at += new Vector3(584, -8, -112); break;
                     case "main": at.y = kind == "lift" ? 10 : kind == "outlet" ? 0 : 3; break;
-                    default: throw new InvalidOperationException("未识别区域 " + to);
+                    default:
+                        float east, height;
+                        MoonwatchRooms.Offset(to, out east, out height);
+                        at.x += east;
+                        at.y = height;
+                        break;
                 }
+                if (to == "main" || to == "conveyor") at = ResolveFeet(to, at);
                 float transferTime = link.GetFloat("transferSeconds", 2);
                 var device = MoonwatchDevices.Bind(root, "Interact/" + id, transferTime,
                     () => kind == "lift" && !Powered ? L10n.T("插上摇把，手摇升井", "Slot in crank and wind the lift") : LinkLabel(kind, to),
@@ -212,8 +242,15 @@ namespace BossRush
         }
         private float crankAudio;
 
-        private static string LinkLabel(string kind, string to)
+        internal static string LinkLabel(string kind, string to)
         {
+            if (kind == "soundstage_0") return L10n.T("掀开活板门下去", "Lift the trapdoor and climb down");
+            if (kind == "soundstage_1") return L10n.T("顺楼梯上到道具间", "Climb the stairs to the prop room");
+            if (kind == "soundstage_2") return L10n.T("钻进涵管，从芦苇里出去", "Crawl through the culvert into the reeds");
+            if (kind.StartsWith("spiral_", StringComparison.Ordinal))
+                return L10n.T("螺旋梯", "Spiral Staircase");
+            if (kind.StartsWith("chute_", StringComparison.Ordinal))
+                return L10n.T("溜槽", "Chute");
             if (kind == "lift") return MoonwatchDevices.Lift;
             if (kind == "well") return MoonwatchDevices.Well;
             if (kind == "outlet") return MoonwatchDevices.Outlet;
