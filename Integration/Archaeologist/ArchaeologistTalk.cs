@@ -137,11 +137,22 @@ namespace BossRush
                         street.HeardFair(1);
                     return;
                 }
+                var notes = MoonwatchRuntimeModule.Zones?.Current.Notes ?? 0;
+                int slot = owner.Slot;
+                if ((notes & 32) != 0 && owner.LastFalseMoonSlot != slot)
+                {
+                    if (await Say(new[] { MoonwatchText.Pair("AR-11") }, "_FalseMoon")) owner.LastFalseMoonSlot = slot;
+                    return;
+                }
                 var state = dam.Current;
-                if (state.Delivered)
+                int day = BestiaryLedger.CurrentDay();
+                if (state.Delivered && (owner.LastTracksSlot != slot || owner.LastTracksDay != day))
                 {
                     if (!await Say(new[] { MoonwatchNews.Tracks() }, "_Tracks")) return;
+                    owner.LastTracksSlot = slot;
+                    owner.LastTracksDay = day;
                     if (MoonwatchNews.Late && !await Say(new[] { MoonwatchText.Pair("AR-10") }, "_Wind")) return;
+                    if ((state.Told & 1) != 0 && (state.Told & 2) != 0) return;
                 }
                 if ((state.Told & 1) == 0)
                 {

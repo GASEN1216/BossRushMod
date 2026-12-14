@@ -410,7 +410,9 @@ namespace BossRush
             int side = MoonwatchContracts.Index(fact);
             if (side >= 0)
                 foreach (var q in NpcQuestCatalog.Quests)
-                    if (q.QuestId == MoonwatchContracts.Start + side) return L10n.T(q.BodyZh, q.BodyEn);
+                    if (q.QuestId == MoonwatchContracts.Start + side)
+                        return L10n.T(string.IsNullOrEmpty(q.GoalZh) ? q.BodyZh : q.GoalZh,
+                            string.IsNullOrEmpty(q.GoalEn) ? q.BodyEn : q.GoalEn);
             switch (fact)
             {
                 case NpcQuestFact.MoonwatchGauge: return string.Format(L10n.T("去望月坝坝顶，看一眼启闭机房外的水尺（{0}/1）", "Read the staff gauge outside the Hoist House on the Moonwatch Dam crest ({0}/1)"), FactProgress(fact));
@@ -552,6 +554,18 @@ namespace BossRush
                 case NpcQuestCatalog.Zheling: return L10n.T("等一下。", "One moment.");
                 case NpcQuestCatalog.Weibai: return L10n.T("嘘，我在听风铃。", "Shh. I'm listening to the chimes.");
                 case NpcQuestCatalog.Fuzhou: return L10n.T("等我把这一页点完。", "Let me finish counting this page.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 0: return L10n.T("先等着，货还没归拢清。", "Hold on — still sorting out the stock.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 1: return L10n.T("炉火正旺，等我这铁家伙凉一凉。", "Furnace is still hot — wait for this piece to cool.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 2: return L10n.T("嘘，别惊着栏里的家伙。", "Shh, don't spook the ones in the pens.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 3: return L10n.T("账本还没翻到这一行，稍等。", "Still thumbing the ledger to your page — one sec.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 4: return L10n.T("我在数弹壳呢，别岔了数！", "Counting casings here — don't make me lose count!");
+                case NpcQuestCatalog.FirstMoonwatchChain + 5: return L10n.T("药碾子正响着，老婆子手慢，等等。", "Mortar's going — old hands take a moment.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 6: return L10n.T("正封邮袋呢！等我按完邮戳！", "Sealing the mailbag! Wait till I stamp this!");
+                case NpcQuestCatalog.FirstMoonwatchChain + 7: return L10n.T("喝口茶喘口气，下回分解且听一会儿！", "Sip your tea and catch a breath — next chapter in a moment!");
+                case NpcQuestCatalog.FirstMoonwatchChain + 8: return L10n.T("货架刚摆齐，客官稍微等一等。", "Just straightening the shelves — one moment, please.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 9: return L10n.T("先让我清清嗓子——岁数大了废话多。", "Let me clear my throat first — old bones talk slow.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 10: return L10n.T("对时还没完，仪表别碰！", "Still syncing the timer — don't touch the dials!");
+                case NpcQuestCatalog.FirstMoonwatchChain + 11: return L10n.T("手里握着火线呢，别靠太近！", "Got a live wire in hand — stand back a bit!");
                 default: return L10n.T("（他摆摆手，示意你等一等。）", "(He waves you to wait a moment.)");
             }
         }
@@ -570,6 +584,18 @@ namespace BossRush
                 case NpcQuestCatalog.Zheling: return L10n.T("还没了结。", "It's not settled yet.");
                 case NpcQuestCatalog.Weibai: return L10n.T("音还不准呢。", "It's still out of tune.");
                 case NpcQuestCatalog.Fuzhou: return L10n.T("人还没点齐。", "Not everyone's accounted for yet.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 0: return L10n.T("还没办妥？别跟外头瞎打听。", "Not settled yet? Keep quiet about it outside.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 1: return L10n.T("人还没找齐，急什么。", "Hold your horses, it's not all gathered yet.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 2: return L10n.T("它们还没安顿好呢。", "They aren't settled yet.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 3: return L10n.T("成色没看够，跑快点再去办。", "Haven't cleared the tab yet — hurry along.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 4: return L10n.T("箱子还没见到影儿，回头再来。", "Haven't seen hide nor hair of those crates yet.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 5: return L10n.T("方子上的事没齐，心急熬不出好药。", "Still missing pieces. Rushing never brewed good medicine.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 6: return L10n.T("邮筒里还空着呢，没见着信！", "Box is still empty — haven't spotted the letters yet!");
+                case NpcQuestCatalog.FirstMoonwatchChain + 7: return L10n.T("折子还没凑齐，醒木拍不响。", "Pages aren't whole yet — can't snap the clapper on half a tale.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 8: return L10n.T("章还没盖满，纪念品还不能交差哟。", "Stamps aren't full yet — can't cash in the keepsake.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 9: return L10n.T("那份底稿还没拿到手吗？慢慢找。", "Haven't fetched that draft yet? Take your time.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 10: return L10n.T("数还没读齐，这班表合不上。", "Readings aren't complete — can't close the sheet.");
+                case NpcQuestCatalog.FirstMoonwatchChain + 11: return L10n.T("线路还没接通，等灯亮了再说。", "Circuit isn't live yet — come back when the bulbs light.");
                 default: return L10n.T("（他摇摇头。）", "(He shakes his head.)");
             }
         }

@@ -174,6 +174,8 @@ namespace BossRush
                 nextSignal = elapsed + 45;
                 if (signal.Alive) show?.Act(signal.Actor, "boss_xinhaoyuan", "radio_report");
                 sounds.Play("station_radio", root.transform.Find("Markers/Spawn/boss/xinhao"));
+                Status(L10n.T("【测月站广播】雷达截获移动目标，各卫队立即合围！",
+                    "[Lunar Survey Station PA] Moving target on radar — all squads, close in!"), false);
                 Rally(Role.Observatory, player.transform.position, 3, 20);
             }
             Post watch;

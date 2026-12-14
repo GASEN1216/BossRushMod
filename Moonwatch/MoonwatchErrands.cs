@@ -226,11 +226,16 @@ namespace BossRush
             if (v.Number == 1) OfferPickup(v, talk, group, 16);
             int hand = v.Number == 5 ? 5 : v.Number == 10 ? 10 : v.Number == 7 ? 11 : v.Number == 11 ? 16 : -1;
             if (hand >= 0)
-                Choice(v, talk, group, "Hand", () => L10n.T("交给", "Give to ") + v.Label + " " + ParcelName(hand),
+                Choice(v, talk, group, "Hand", () => L10n.T("把", "Give ") + ParcelName(hand) + L10n.T("交给", " to ") + v.Label,
                     () => Pending(hand) && Parcel(hand), () => HandOver(hand));
             if (v.Number == 0)
                 Choice(v, talk, group, "Open", () => L10n.T("拆开麻袋", "Untie the sack"),
-                    () => Pending(0) && Parcel(0), () => TidegateInventory.Consume(Parcel(0)));
+                    () => Pending(0) && Parcel(0), () =>
+                    {
+                        TidegateInventory.Consume(Parcel(0));
+                        Status(L10n.T("绳结一松，里面竟只有半块沾窑灰的砖头和几根扎袋草绳——灰鼠拿这玩意儿试新人手稳不稳，真货压根没交给你。",
+                            "The knot slips loose and out tumbles only half an ash-dusted brick and twine — Grey Rat uses it to test newcomers; he never trusted you with the real goods."), false);
+                    });
         }
 
         private void OfferPickup(Resident v, MoonwatchDeviceInteractable talk, List<InteractableBase> group, int n)

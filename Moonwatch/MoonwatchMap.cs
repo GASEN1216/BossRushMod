@@ -72,11 +72,11 @@ namespace BossRush
                 case "basket": return L10n.T("坝顶检修吊篮 · 限重 20 kg", "Crest Service Gondola · Weight limit 20 kg");
                 case "ferry": return L10n.T("河滩摆渡 · 船费 3,000，放水停渡", "Shoal Ferry · Fare 3,000, closed during flood release");
                 case "gallery": return L10n.T("维修廊道 · 卸包通行", "Maintenance Gallery · No backpack");
-                case "station_back": return L10n.T("测月站后山便道", "Observatory Back Trail");
-                case "south_mouth": return L10n.T("镇南河口公路", "South Estuary Road");
-                case "forest_road": return L10n.T("林场运材道", "Logging Road");
+                case "station_back": return L10n.T("测月站后山便道", "Lunar Station Back Trail");
+                case "south_mouth": return L10n.T("镇南河口公路", "River-Mouth Road");
+                case "forest_road": return L10n.T("林场运材道", "Forest Farm Timber Road");
                 case "bus": return L10n.T("游客中心大巴", "Visitor Center Coach");
-                case "cement_gate": return L10n.T("水泥厂南门货车", "Cement Plant Truck");
+                case "cement_gate": return L10n.T("水泥厂南门货车", "Cement Works South Gate Truck");
                 default: throw new ArgumentException(id);
             }
         }

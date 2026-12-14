@@ -210,10 +210,13 @@ namespace BossRush
                         return;
                     }
                     int last = Story.ArrivalLine;
+                    bool readMoon = ((MoonwatchRuntimeModule.Zones?.Current.Notes ?? 0) & 32) != 0;
+                    bool readLog = (data.Pages & 16) != 0;
                     int line = last > 0 ? last : data.Delivered ?
-                        ((data.Pages & 16) != 0 && UnityEngine.Random.value < .5f ? 18 : UnityEngine.Random.Range(13, 15)) :
-                        (data.Pages & 7) != 0 ? 11 : UnityEngine.Random.Range(9, 11);
-                    if (last == 0 && MoonwatchRuntimeModule.Visits.Duty == 4095 && UnityEngine.Random.value < .5f) line = 17;
+                        (readMoon && UnityEngine.Random.value < .4f ? 19 :
+                        readLog && UnityEngine.Random.value < .5f ? 18 : UnityEngine.Random.Range(13, 15)) :
+                        (readMoon && UnityEngine.Random.value < .4f ? 19 : (data.Pages & 7) != 0 ? 11 : UnityEngine.Random.Range(9, 11));
+                    if (last == 0 && line != 19 && line != 18 && MoonwatchRuntimeModule.Visits.Duty == 4095 && UnityEngine.Random.value < .45f) line = 17;
                     if (await request.Show(new[] { MoonwatchText.Pair("ZY-" + line.ToString("00")) }, "_Chat" + line))
                         Story.ArrivalLine = 0;
                 }

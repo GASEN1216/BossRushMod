@@ -81,8 +81,8 @@ namespace BossRush
 
         private static string PenName(Pen p)
         {
-            if (p.Open) return L10n.T("栏门已开", "Open pen");
-            return p.Number == 6 ? L10n.T("打开高档栏", "Open the high-tier pen") : L10n.T("打开兽栏", "Open the pen");
+            if (p.Open) return L10n.T("栏门已开", "Pen open");
+            return p.Number == 6 ? L10n.T("打开六号重栏", "Open Pen 6 (Heavy Cage)") : L10n.T("打开兽栏", "Open the pen");
         }
 
         private void OpenCold()

@@ -29,7 +29,7 @@ namespace BossRush
         private Transform emergency;
         private Light redBulb;
         private float nextOrder, blackoutUntil;
-        private bool tripped, overhead;
+        private bool tripped, overhead, captainGreeted;
         private Vector3 impulse;
         private int plantOrders;
 
@@ -47,15 +47,13 @@ namespace BossRush
             if (lifting)
             {
                 show?.Act(body, "captain", "press_button");
-                Shout(p, rng.Next(2) == 0 ? L10n.T("行车走——底下让开！", "Crane moving — clear the bay!") :
-                    L10n.T("吊稳了，落！", "Load steady — drop it!"));
+                Shout(p, MoonwatchText.Line(rng.Next(2) == 0 ? "BS-06" : "BS-07"));
                 sounds.Play("crane_bell", body.transform);
             }
             else
             {
                 show?.Act(body, "captain", "turn_valve");
-                Shout(p, rng.Next(2) == 0 ? L10n.T("管子憋满了，给你放放气！", "Pipes are running full — let's bleed some pressure!") :
-                    L10n.T("冲干净！", "Flush 'em out!"));
+                Shout(p, MoonwatchText.Line(rng.Next(2) == 0 ? "BS-08" : "BS-09"));
                 StartJet(mark, Vector3.right);
                 if (tripped) StartJet(mark, Vector3.forward);
             }
@@ -70,8 +68,7 @@ namespace BossRush
             blackoutUntil = elapsed + 3;
             nextOrder = blackoutUntil + 1;
             show?.Act(captain.Actor, "captain", "pull_switch");
-            Shout(captain, L10n.T("都别用电了！拉总闸——应急灯亮起来！",
-                "Nobody gets power! Pull the master switch — emergency lights on!"));
+            Shout(captain, MoonwatchText.Line("BS-10"));
             sounds.Play("blackout", captain.Actor.transform);
             emergency = new GameObject("PlantEmergency").transform;
             emergency.SetParent(root.transform, false);
@@ -131,6 +128,11 @@ namespace BossRush
             }
             if (inside && captain.Alive && !captain.Sleeping && captain.AI)
             {
+                if (!captainGreeted && captain.AI.searchedEnemy)
+                {
+                    captainGreeted = true;
+                    Shout(captain, MoonwatchText.Line(((Story?.Current.Pages ?? 0) & 16) != 0 ? "BS-14" : "BS-05"));
+                }
                 var hp = captain.Actor.Health;
                 if (!tripped && hp.CurrentHealth <= hp.MaxHealth * .5f) TripPower();
                 else if (elapsed >= nextOrder && captain.AI.searchedEnemy) PlantAttack(captain);
@@ -211,6 +213,7 @@ namespace BossRush
             wetSprint.Remove();
             streams.Clear();
             loads.Clear();
+            captainGreeted = false;
             captain = null;
         }
     }

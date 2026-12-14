@@ -28,7 +28,7 @@ namespace BossRush
         internal static readonly Identity[] Bosses =
         {
             new Identity("watch-49", "Captain", "卫队长 · 闸刀", "Captain Breaker", 1800, MapBossIds.MoonwatchCaptain),
-            new Identity("baitouweng", "Baitouweng", "白头翁", "Pulsatilla", 1400, MapBossIds.MoonwatchBaitouweng),
+            new Identity("baitouweng", "Baitouweng", "白头翁", "Old Greyhead", 1400, MapBossIds.MoonwatchBaitouweng),
             new Identity("taosuo", "Lasso", "套索", "Lasso", 1400, MapBossIds.MoonwatchLasso),
             new Identity("zuodihu", "Zuodihu", "坐地虎", "Racketeer", 1400, MapBossIds.MoonwatchZuodihu),
             new Identity("jinlaba", "Jinlaba", "金喇叭", "Golden Horn", 1400, MapBossIds.MoonwatchJinlaba),

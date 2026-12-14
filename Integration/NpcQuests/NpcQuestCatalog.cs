@@ -76,7 +76,7 @@ namespace BossRush
         internal int[] FactGoals = new int[0];
         /// <summary>剧情到了就自己挂上（闸伯的信寄到时），不在给予者那儿接。只用于串首。</summary>
         internal bool AutoStart;
-        internal string NameZh, NameEn, BodyZh, BodyEn, AcceptZh, AcceptEn, FinishZh, FinishEn;
+        internal string NameZh, NameEn, BodyZh, BodyEn, GoalZh, GoalEn, AcceptZh, AcceptEn, FinishZh, FinishEn;
 
         internal bool IsKill { get { return Boss != NpcQuestBoss.None && KillGoal > 0; } }
         internal string NameKey { get { return "BossRush_NpcQuest_" + QuestId + "_Name"; } }
@@ -702,23 +702,32 @@ namespace BossRush
 
             // 交付位接在潮闸旧事之后。正式版不投影未放开的支线。
             var gauge = Add(list, Zhabo, "看水尺", "Read the Gauge", null, NpcQuestBoss.None, 0, 800, 1500, null,
-                "去望月坝坝顶，看一眼启闭机房外的水尺（{0}/1）", "Read the staff gauge outside the Hoist House on the Moonwatch Dam crest ({0}/1)",
-                "上游那帮人提闸从来不打招呼！你去坝上看一眼水尺，回来跟我说个数。", "That lot upstream never say a word before they lift the gates! Go read the gauge on the dam and bring me back a number.",
-                "差一拃到警戒？哼，难怪老子这边潮尺老跳。", "A hand short of alert? Hmph. No wonder my tide staff keeps jumping.");
+                "去望月坝坝顶看一眼启闭机房外的水尺。老闸伯记挂着上游水位，想听个准数。",
+                "Read the staff gauge outside the Hoist House on the Moonwatch Dam crest. Old Zha wants an exact upstream water level.",
+                "上游那帮管水闸的后生，提闸从来不往镇上打个招呼！我这边的潮尺这几天老乱蹦，你替我去望月坝启闭机房外看一眼水尺，回来报个准数。",
+                "That lot running the upstream gates never give the town a peep before lifting! My tide gauges down here have been jumping all week. Go up to the Hoist House on the Moonwatch Dam crest, read the staff gauge, and bring me back an honest number.",
+                "差一拃就淹到红线了？……哼，难怪老子这边的潮尺压不住。上游那座老家伙，怕是真撑不住下回洪峰了。",
+                "One hand shy of the red mark? ...Hmph. No wonder I couldn't settle my tide staffs. That old concrete wall upstream won't hold easy against the next flood peak.");
             gauge.NameZh = "看水尺";
             gauge.NameEn = "Read the Gauge";
             Story(gauge, false, NpcQuestFact.MoonwatchGauge, 1);
             var lever = Add(list, Zhabo, "下游的账", "Downstream Ledger", null, NpcQuestBoss.None, 0, 3000, 6000, null,
-                "在望月坝亲手开一次泄洪闸，活着回来", "Open the Moonwatch Dam spillway yourself once, and come back alive",
-                "光看不顶用。哪天你自己去拉一回闸，看看水下来有多凶——拉完就跑，别站着看热闹！", "Looking's no use. Go pull that spillway yourself one day and see how hard the water comes down. Then run. Don't stand there gawking!",
-                "昨儿潮尺蹦了三蹦，我就知道是你。活着回来就好，下回提前吱一声。", "Tide staff jumped three times yesterday. Knew it was you. Glad you made it back. Next time, give me a shout first.");
+                "在望月坝亲手拉一次泄洪闸，顶过闸口泻水再活着回来。",
+                "Lift the Moonwatch Dam spillway yourself once and make it back alive.",
+                "光瞅水尺顶个屁用！要看水路通没通，得亲自拉一回闸才知道水有多凶——听见响就赶紧顺边跑，别傻站在坝面看热闹！",
+                "Staring at gauge paint won't tell you squat! Only way to know how the channel flows is to pull that spillway yourself once — hear the gates groan, then run for the bank and don't stand around gawking!",
+                "昨儿下午老子这边潮尺连着蹦了三蹦，我拍大腿就知道是你！活着滚回来就好——下回再敢乱拉闸，提前给老子捎个信！",
+                "Yesterday afternoon my tide staffs jumped three notches in a row — slapped my knee and knew straight away it was you! Glad you hauled your hide back. Next time you touch that lever, send word first!");
             lever.NameZh = "下游的账";
             lever.NameEn = "Downstream Ledger";
             Story(lever, false, NpcQuestFact.MoonwatchLever, 1);
             var outlet = Add(list, Zhabo, "冲淤", "Flush the Silt", null, NpcQuestBoss.None, 0, 5000, 0, null,
-                "从望月坝导流洞的出水口钻出来一次，活着回来", "Come out through the Moonwatch Dam diversion tunnel outlet once, and come back alive",
-                "导流洞那出水口，十年没人掏过淤。你钻一趟，看看水还走不走得动。", "Nobody's dug the silt out of that tunnel outlet in ten years. Crawl through once and see if the water still moves.",
-                "还能钻人，那就淤不死。这把冲淤枪你拿着，老子腰不行了，扛不动它了。", "If a body can still squeeze through, it's not silted dead. Take this lance. My back's shot; I can't haul it anymore.");
+                "从望月坝导流洞的出水口钻出来一次，活着回来向闸伯交差。",
+                "Exit through the Moonwatch Dam diversion tunnel outlet once and make it back to Old Zha alive.",
+                "导流洞下面那个出水口，少说十年没人掏过淤泥了！你要是敢从洞里钻出来走一遭，我就信那条暗沟还能喘气。",
+                "Nobody's cleared the silt out of that diversion tunnel mouth in ten years at least! If you crawl out through the outlet yourself, I'll believe that culvert can still breathe.",
+                "还能从里头钻出活人来，那就淤不死！……这把冲淤枪归你了。我腰早就坏透了，扛不动这老伙计；替我去河道里多通几遍气。",
+                "If a living soul can still squeeze out of there, it ain't silted dead! ...Take this pressure lance. My back went years ago; let the old workhorse clear paths for you instead.");
             outlet.NameZh = "冲淤";
             outlet.NameEn = "Flush the Silt";
             Story(outlet, false, NpcQuestFact.MoonwatchOutlet, 1);

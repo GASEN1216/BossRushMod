@@ -168,6 +168,9 @@ namespace BossRush
             toll = agree && Spend(3000) ? Toll.Paid : Toll.Fight;
             if (toll == Toll.Paid) paidOnce = true;
             if (toll != Toll.Fight) return;
+            Post boss;
+            if (chiefs.TryGetValue("zuodihu", out boss) && boss.Alive)
+                Shout(boss, L10n.T("敬酒不吃！关茶馆门，把这条街给我清了！", "Won't drink the toast? Bolt the teahouse doors and clear my street!"));
             foreach (var p in posts)
                 if (Gang(p) && p.Alive)
                 {
@@ -226,7 +229,9 @@ namespace BossRush
                 int failures = DialogueManager.SequenceFailureSerial;
                 show?.Act(leader.Actor, "boss_zuodihu", "demand_fee");
                 await DialogueManager.ShowDialogueSequenceBilingual(speaker,
-                    new[] { new[] { "保护费，三千。", "Protection money. Three thousand." } }, "BossRush_Moonwatch_Demand", line.Token);
+                    new[] { new[] { "这条老街归我管，茶馆铺面哪家不交点分子？保护费，三千。",
+                        "I run this street. Every shop and teahouse pays its share — protection money, three thousand." } },
+                    "BossRush_Moonwatch_Demand", line.Token);
                 if (!IsReady || toll != Toll.Asking || !leader.Alive || failures != DialogueManager.SequenceFailureSerial) return;
                 int pick = await DialogueManager.ShowMultipleChoiceBilingual(speaker,
                     new[] { new[] { "交三千", "Pay 3,000" }, new[] { "不交", "Refuse" } }, 1,

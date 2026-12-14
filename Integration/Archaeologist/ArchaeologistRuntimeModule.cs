@@ -48,6 +48,7 @@ namespace BossRush
         private List<InteractableBase> group;
         private QuestGiver giver;
         private int openedSlot = -1, spawnTicket, lastMutter = -1, lastChat = -1;
+        internal int LastTracksDay = -1, LastTracksSlot = -1, LastFalseMoonSlot = -1;
         private bool spawning, approaching;
         private float tick, retryAt, readySince = -1f, nextMutter, approachUntil;
 
@@ -121,6 +122,9 @@ namespace BossRush
         {
             data = null;
             openedSlot = -1;
+            LastTracksDay = -1;
+            LastTracksSlot = -1;
+            LastFalseMoonSlot = -1;
             readySince = -1f;
             if (quests != null) quests.OnSlotChanged();
             Despawn();

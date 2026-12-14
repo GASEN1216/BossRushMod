@@ -144,10 +144,16 @@ namespace BossRush
                     attack.Next = elapsed + 1.5f;
                     switch (p.Id)
                     {
-                        case "baitouweng": Shout(p, L10n.T("哪来的鞋印？", "Whose tracks are these?")); break;
-                        case "taosuo": Shout(p, L10n.T("又来一只。", "Another one.")); break;
-                        case "jinlaba": Shout(p, L10n.T("各位游客，请不要触碰展品！", "Visitors, please do not touch the exhibits!")); break;
-                        case "wangshu": Shout(p, L10n.T("坐标对上了。", "Coordinates confirmed.")); break;
+                        case "baitouweng": Shout(p, L10n.T("哪来的陌生脚印？踩进我的窑场里，鞋底可别想干净着出去。",
+                            "Whose strange tracks are these? Step into my kiln yard and your soles aren't leaving clean.")); break;
+                        case "taosuo": Shout(p, L10n.T("又来一只没挂牌的——正好，六号重栏还缺个看门的。",
+                            "Another untagged stray — good, Pen 6 is short one more.")); break;
+                        case "jinlaba": Shout(p, L10n.T("各位游客请留步！先交门票再逛展馆，别乱摸库房里的「明月原稿」！",
+                            "Hold it, visitors! Tickets first — and keep your hands off the Original History in the vault!")); break;
+                        case "wangshu": Shout(p, ((Zones?.Current.Notes ?? 0) & 32) != 0 ?
+                            L10n.T("你下过井底了吧？别动观测台，我只差一个月就凑够二十年！",
+                                "You've been down the shaft, haven't you? Stay away from the bench — one more month and I'll have twenty years!") :
+                            L10n.T("坐标对上了。观测台禁区，退后！", "Coordinates locked. Restricted observatory deck — step back!")); break;
                     }
                 }
                 if (!attack.Second && p.Actor.Health.CurrentHealth <= .5f * p.Actor.Health.MaxHealth)
@@ -185,6 +191,7 @@ namespace BossRush
             {
                 case "baitouweng":
                     kilnOpen = true;
+                    Shout(p, L10n.T("窑门开了——踩碎了这把灰，我看你怎么往外跑！", "The kiln's open — try running once your boots catch that hot ash!"));
                     var kiln = root.transform.Find("Markers/POI/field-19");
                     if (kiln)
                     {
@@ -194,6 +201,7 @@ namespace BossRush
                     p.AI.MoveToPos(new Vector3(-77, 7.5f, 64));
                     break;
                 case "taosuo":
+                    Shout(p, L10n.T("小崽子们长本事了，敢跟看栏的抢活？", "You little brats grew teeth — trying to take the keeper's job?"));
                     if (!bridgeCut && lowerRung && upperRung && navigation.Count("canopy") > 0)
                     {
                         var phase = patterns[p];
@@ -203,11 +211,16 @@ namespace BossRush
                     }
                     break;
                 case "zuodihu":
+                    Shout(p, L10n.T("戏台开锣！老街的规矩，今天让你见识见识！", "Strike the stage gong! Today you learn how Old Street keeps order!"));
                     sounds.Play("tea_doors", p.Actor.transform);
                     sounds.Play("stage_opera", p.Actor.transform);
                     break;
-                case "jinlaba": blackout = elapsed + 30; break;
+                case "jinlaba":
+                    Shout(p, L10n.T("全馆熄灯！请各位游客有序摸黑撤离——哼！", "Hall blackout! Visitors, kindly evacuate in the dark — good luck!"));
+                    blackout = elapsed + 30;
+                    break;
                 case "wangshu":
+                    Shout(p, L10n.T("转穹顶！对准「那轮月亮」——叫你瞧瞧十九年算出来的口径！", "Rotate the dome! Lock on that 'moon' — let's show you nineteen years of calibration!"));
                     nextTurn = elapsed;
                     if (beamControl) p.AI.MoveToPos(beamControl.position);
                     break;

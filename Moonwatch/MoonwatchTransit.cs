@@ -133,7 +133,7 @@ namespace BossRush
                 case "G": return L10n.T("发电机层（含安装间）", "Generator Floor & Erection Bay");
                 case "T": return L10n.T("水轮机层", "Turbine Floor");
                 case "D": return L10n.T("蜗壳与尾水管层", "Scroll Case & Draft Tube Floor");
-                default: return L10n.T("望月坝", "Moonwatch Dam");
+                default: return L10n.T("回到地面", "Back to Surface");
             }
         }
 
