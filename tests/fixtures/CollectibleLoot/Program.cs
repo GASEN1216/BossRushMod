@@ -54,7 +54,7 @@ internal static class Program
         Check(done.Cash == 60000 && !done.FullNow && done.Completed.Count == 1 &&
               done.Next.RegisteredInSeries(CollectibleSeries.Moonwatch) == 18, "pay the local set once");
         var bonus = CollectibleTuning.BonusOf(CollectibleSeries.Moonwatch);
-        Check(bonus.Stat == "ViewDistance" && bonus.Percent && bonus.Amount == .05f, "view distance");
+        Check(bonus.Stat == "ViewDistance" && bonus.Percent && bonus.Amount == .1f, "view distance");
         string dev = CollectionBookPersistence.Encode(done.Next);
         MoonwatchRaidScene.Enabled = false;
         var hidden = CollectionBookPersistence.Decode(dev);
@@ -436,6 +436,23 @@ internal static class Program
         }
         CollectibleTuning.SeriesBonus arena = CollectibleTuning.BonusOf(CollectibleSeries.Arena);
         Check(arena.Stat == "GunCritDamageGain", "the player's gun crits only on headshots, so the Arena bonus must raise headshot damage");
+        // 2026-12-14：整本集齐时负重、格子合计与官方天赋树持平（+7 kg / +4 格），收尾加成只在发过大奖后挂。
+        float weight = 0f, slots = 0f;
+        for (int s = 0; s < CollectibleCatalog.SeriesCount; s++)
+        {
+            CollectibleTuning.SeriesBonus b = CollectibleTuning.BonusOf((CollectibleSeries)s);
+            if (b == null) continue;
+            if (b.Stat == "MaxWeight") weight += b.Amount;
+            if (b.Stat == "InventoryCapacity") slots += b.Amount;
+        }
+        foreach (CollectibleTuning.SeriesBonus b in CollectibleTuning.FullAlbumBonuses)
+        {
+            Check(!b.Percent && (b.Stat == "MaxWeight" || b.Stat == "InventoryCapacity"), "the full-album bonus is flat carry weight or slots: " + b.Stat);
+            if (b.Stat == "MaxWeight") weight += b.Amount;
+            if (b.Stat == "InventoryCapacity") slots += b.Amount;
+        }
+        Check(weight == 7f && slots == 4f, "a full album gives +7 kg and +4 slots, got " + weight + " / " + slots);
+        Check(CollectibleTuning.FullAlbumBonusText.Contains("+3") && CollectibleTuning.FullAlbumBonusText.Contains("+1"), "full-album text lists both bonuses");
     }
 
     private static void GiftPreferences()

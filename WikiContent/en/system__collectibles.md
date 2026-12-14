@@ -60,19 +60,19 @@
 
 ### Set rewards
 
-- Completing a set pays cash at once plus a small permanent bonus; bonuses never stack.
-- Ground Zero: 30,000 cash, max stamina +5
-- Hidden Warehouse: 30,000 cash, carry weight +1 kg
-- Farm Town: 30,000 cash, food and drink effects +5%
-- J-Lab: 30,000 cash, healing received +5%
-- Storm Zone: 30,000 cash, run speed +2%
-- Experimental Area 37: 30,000 cash, reload speed +3%
-- Qinglan Archipelago: 30,000 cash, stamina recovery +5%
-- Tidegate: 30,000 cash, max hydration +5
-- Last Shift Yard: 30,000 cash, hearing +5%
-- Arena Legends: 150,000 cash, headshot damage +5%
-- Companions' Keepsakes: 150,000 cash, backpack slots +1
-- All 11 sets complete: another 500,000 cash
+- Completing a set pays cash at once plus a permanent bonus; bonuses never stack.
+- Ground Zero: 30,000 cash, max stamina +15
+- Hidden Warehouse: 30,000 cash, carry weight +4 kg
+- Farm Town: 30,000 cash, food and drink effects +15%
+- J-Lab: 30,000 cash, healing received +15%
+- Storm Zone: 30,000 cash, run speed +5%
+- Experimental Area 37: 30,000 cash, reload speed +10%
+- Qinglan Archipelago: 30,000 cash, stamina recovery +15%
+- Tidegate: 30,000 cash, max hydration +20
+- Last Shift Yard: 30,000 cash, hearing +15%
+- Arena Legends: 150,000 cash, headshot damage +10%
+- Companions' Keepsakes: 150,000 cash, backpack slots +3
+- All 11 sets complete: another 500,000 cash, plus carry weight +3 kg and backpack slots +1
 
 ### On display
 
