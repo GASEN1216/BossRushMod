@@ -54,6 +54,20 @@ namespace BossRush
                 foreach (string path in profile.RequiredWorldPaths)
                     if (world.transform.Find(path) == null) return Fail(map + "：场景缺少 " + path, out reason);
                 Transform nav = world.transform.Find("Navigation");
+                if (profile.NavigationTiles > 0)
+                {
+                    if (nav == null) return Fail(map + "：缺失导航根", out reason);
+                    var tiles = nav.GetComponentsInChildren<MeshFilter>(true);
+                    if (tiles.Length != profile.NavigationTiles)
+                        return Fail(map + "：导航分块数不符", out reason);
+                    foreach (var tile in tiles)
+                    {
+                        Mesh mesh = tile.sharedMesh;
+                        if (mesh == null || !mesh.isReadable || mesh.vertexCount == 0 || mesh.vertexCount > 4095)
+                            return Fail(map + "：导航分块不合格 " + tile.name, out reason);
+                    }
+                    return true;
+                }
                 MeshFilter filter = nav == null ? null : nav.GetComponent<MeshFilter>();
                 if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable ||
                     filter.sharedMesh.vertexCount == 0 || filter.sharedMesh.vertexCount > 4095)

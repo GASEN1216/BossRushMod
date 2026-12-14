@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Moonwatch/MoonwatchRules.cs" />
+    <Compile Include="../../../Moonwatch/MoonwatchStateTable.cs" />
+    <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />
+    <Compile Include="../../../Utilities/SimpleJsonHelper.cs" />
+  </ItemGroup>
+</Project>

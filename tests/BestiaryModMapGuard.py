@@ -93,10 +93,11 @@ def main():
             errors.append("A PassesRaidGate 缺门槛语句「%s」" % needle)
     ids = compact(method_body(support, "internal static string ModRaidSceneIdOf(Scene scene)"))
     want = ("if (TidegateRaidScene.IsScene(scene)) return TidegateRaidScene.SceneId; "
+            "if (MoonwatchRaidScene.IsScene(scene)) return MoonwatchRaidScene.SceneId; "
             "if (LastShiftRaidScene.IsScene(scene)) return LastShiftRaidScene.SceneId; "
             "if (SkyIslandSceneReferenceBridge.IsScene(scene)) return SkyIslandSceneReferenceBridge.SceneId; return null;")
     if ids != want:
-        errors.append("A ModRaidSceneIdOf 只认三张图身份类的 IsScene、返回它们的 SceneId 常量（不写场景名）")
+        errors.append("A ModRaidSceneIdOf 只认四张图身份类的 IsScene、返回它们的 SceneId 常量（不写场景名）")
 
     # ---------------- B. 选群系 ----------------
     bestiary = {p.relative_to(ROOT).as_posix(): clean_source(p.read_text(encoding="utf-8-sig"))

@@ -84,7 +84,7 @@ internal static class Program
         // 百兽志 P7（计划 6.7）：三张 Mod 图的并列判据和 TryGetRaid 走同一道门槛，场景按各图身份认，认出来时给身份的 sceneID。
         Reset(); string modId;
         Check(!FieldAdventureSupport.TryGetModRaid(owner,out actual,out actualScene,out modId) && modId==null && actual==null,"ordinary raid is not a Mod raid");
-        foreach (string[] pair in new[] { new[] { "TidegateRaid", "BossRush_Tidegate" }, new[] { "LastShiftYardRaid", "BossRush_LastShiftYard" }, new[] { "SkyIslandRaid", "BossRush_SkyIsland" } })
+        foreach (string[] pair in new[] { new[] { "TidegateRaid", "BossRush_Tidegate" }, new[] { "MoonwatchRaid", "BossRush_Moonwatch" }, new[] { "LastShiftYardRaid", "BossRush_LastShiftYard" }, new[] { "SkyIslandRaid", "BossRush_SkyIsland" } })
         {
             Reset(); LevelManager.Instance.gameObject.scene=Scene(pair[0],21);
             Check(FieldAdventureSupport.TryGetModRaid(owner,out actual,out actualScene,out modId) && modId==pair[1] && actualScene.handle==21 && actual==CharacterMainControl.Main,

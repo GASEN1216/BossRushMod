@@ -1,0 +1,92 @@
+using System;
+
+namespace BossRush
+{
+    internal sealed class MoonwatchVisits : IBossRushSaveBatchSource, IDisposable
+    {
+        private sealed class State
+        {
+            internal int Count, Notes, Duty;
+            internal bool Delivered;
+            internal State Copy() { return (State)MemberwiseClone(); }
+        }
+        private readonly BossRushSlotJsonStore<State> store;
+        private readonly BossRushSaveCoordinatorEngine saves;
+
+        internal MoonwatchVisits()
+        {
+            saves = new BossRushSaveCoordinatorEngine(this, true);
+            store = new BossRushSlotJsonStore<State>(new BossRushSlotJsonStoreSpec<State>
+            {
+                StorageKey = "BossRush_Moonwatch_Visits_v1",
+                LogPrefix = LogPrefix, DisplayName = "望月川", SchemaVersion = 1,
+                ReadSchemaVersion = raw => BossRushJsonParser.ParseOrNull(raw)?.GetInt("schemaVersion", -1) ?? -1,
+                CreateDefault = () => new State(),
+                Decode = Decode,
+                Encode = data => new BossRushJsonWriter().BeginObject().Int("schemaVersion", 1)
+                    .Int("count", data.Count).Int("notes", data.Notes).Int("duty", data.Duty)
+                    .Bool("delivered", data.Delivered).EndObject().ToString(),
+                NotifySlotChanged = saves.NotifySlotChanged,
+                AfterPendingWriteFlushed = saves.NotifyPendingWriteFlushed
+            });
+            store.EnsureSubscribed();
+        }
+
+        private static State Decode(string raw)
+        {
+            var root = BossRushJsonParser.ParseOrNull(raw);
+            int count;
+            if (root == null || root.GetInt("schemaVersion", -1) != 1 || !root.TryGetInt("count", out count) || count < 0)
+                return null;
+            int notes = 0, duty = 0;
+            bool delivered = false;
+            if ((root.GetProperty("notes") != null && !root.TryGetInt("notes", out notes)) || (notes & ~31) != 0 ||
+                (root.GetProperty("duty") != null && !root.TryGetInt("duty", out duty)) || (duty & ~4095) != 0 ||
+                (root.GetProperty("delivered") != null && !root.TryGetBool("delivered", out delivered))) return null;
+            return new State { Count = count, Notes = notes, Duty = duty, Delivered = delivered };
+        }
+
+        internal bool First { get { return store.Current.Count == 0; } }
+        internal void Arrived()
+        {
+            State next = store.Current.Copy();
+            next.Count = checked(next.Count + 1);
+            if (store.Store(next))
+            {
+                string error;
+                saves.RequestFlush(out error);
+            }
+        }
+        internal bool Delivered { get { return store.Current.Delivered; } }
+        internal int Notes { get { return store.Current.Notes; } }
+        internal int Duty { get { return store.Current.Duty; } }
+        internal bool RecordJourney(int notes, int duty)
+        {
+            State next = store.Current.Copy();
+            next.Notes |= notes & 31;
+            next.Duty |= duty & 4095;
+            if (next.Notes == Notes && next.Duty == Duty) return true;
+            if (!store.Store(next)) return false;
+            string error;
+            saves.RequestFlush(out error);
+            return true;
+        }
+
+        internal void Tick() { saves.Tick(); }
+        public string LogPrefix { get { return "[Moonwatch] "; } }
+        public string LastError { get { return store.LastError; } }
+        public bool HasPendingWrite { get { return store.HasPendingWrite; } }
+        public bool IsStoreFaulted { get { return store.IsStoreFaulted; } }
+        public bool HasSnapshotObligation { get { return false; } }
+        public bool CollectSnapshot(out string error) { error = null; return true; }
+        public bool FlushPending() { return store.FlushPending(); }
+        public void OnPhysicalSaveSucceeded() { }
+        public void Dispose()
+        {
+            saves.TryFlushOnHostDestroy();
+            store.ShutdownSubscription();
+            store.ResetAll();
+            saves.Reset();
+        }
+    }
+}

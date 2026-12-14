@@ -24,6 +24,8 @@ namespace BossRush
         internal string[] RequiredWorldPaths = new string[0];
         /// <summary>世界根下与官方出生点同位置的标记（相对路径）。</summary>
         internal string SpawnMarkerPath = "PlayerSpawn";
+        // 单网格合同保留为默认。分块图在服务激活前按块核对。
+        internal int NavigationTiles;
         /// <summary>克隆的基地天气副本在注入前的调整（例如把室内 Volume 换成户外的）。</summary>
         internal Action<TimeOfDayConfig> AdjustTimeOfDay;
         /// <summary>场景加载 / 卸载时的附加钩子（只认本图场景），可空。</summary>

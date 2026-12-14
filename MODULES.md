@@ -30,6 +30,7 @@
 | `map-selection` | 地图选择 | `MapSelection/BossRushMapSelectionHelper.cs` | `AGENTS.md` |
 | `sky-island` | 天空岛正式地图、居民与剧情 | `SkyIsland/SkyIslandRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `tidegate` | 潮闸镇独立出击地图（潮汐、竹筏入口、撤离、搜刮与刷怪） | `Tidegate/TidegateRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
+| `moonwatch` | 望月川独立出击地图 | `Moonwatch/MoonwatchRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
 | `last-shift-yard` | 末班编组站独立出击地图（仓库区剪票入口、列车调度、撤离、搜刮与刷怪） | `LastShiftYard/LastShiftRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
 | `raid-tiers` | 每图险境档位（7 张官方出击图与 3 张自研出击图共用的 12 档累进律令与分槽记录） | `RaidTiers/RaidTierRuntimeModule.cs` | `AGENTS.md`、`Common/UI/AGENTS.md` |
 | `devtools` | F3、调试与场景原型 | `DebugAndTools/F3GameplayValidationRunner.cs` | `AGENTS.md`、`DebugAndTools/AGENTS.md`、`Common/UI/AGENTS.md` |

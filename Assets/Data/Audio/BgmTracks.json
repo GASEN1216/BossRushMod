@@ -7,7 +7,13 @@
   "bossTracks": [
     { "bossKey": "DragonDescendant", "file": "boss_descendant_loop.wav", "loop": true, "phase": 0 },
     { "bossKey": "PhantomWitch", "file": "boss_witch_loop.wav", "loop": true, "phase": 0 },
-    { "bossKey": "EclipseBloom", "file": "boss_eclipse_bloom_loop.wav", "loop": true, "phase": 0 }
+    { "bossKey": "EclipseBloom", "file": "boss_eclipse_bloom_loop.wav", "loop": true, "phase": 0 },
+    {"bossKey": "MoonwatchCaptain", "file": "Moonwatch/bgm_mw_breaker.wav", "loop": true, "phase": 0},
+    {"bossKey": "MoonwatchBaitouweng", "file": "Moonwatch/bgm_mw_kiln.wav", "loop": true, "phase": 0},
+    {"bossKey": "MoonwatchLasso", "file": "Moonwatch/bgm_mw_lasso.wav", "loop": true, "phase": 0},
+    {"bossKey": "MoonwatchZuodihu", "file": "Moonwatch/bgm_mw_gong.wav", "loop": true, "phase": 0},
+    {"bossKey": "MoonwatchJinlaba", "file": "Moonwatch/bgm_mw_closing.wav", "loop": true, "phase": 0},
+    {"bossKey": "MoonwatchWangshu", "file": "Moonwatch/bgm_mw_lunar.wav", "loop": true, "phase": 0}
   ],
   "stingers": [
     { "eventKey": "BossVictory", "file": "stinger_boss_victory.wav" },
@@ -16,7 +22,9 @@
   "jukebox": [
     { "musicName": "龙裔挽歌", "musicNameEn": "Dragon Elegy", "author": "BossRush · 晴岚群岛", "authorEn": "BossRush · Qinglan Archipelago", "file": "jukebox_dragon_elegy.ogg" },
     { "musicName": "幽影回廊", "musicNameEn": "Umbral Corridors", "author": "BossRush · 晴岚群岛", "authorEn": "BossRush · Qinglan Archipelago", "file": "jukebox_umbral_corridors.ogg" },
-    { "musicName": "人鱼湾", "musicNameEn": "Mermaid Bay", "author": "洛克王国", "authorEn": "Roco Kingdom", "file": "sky_island_theme.ogg" }
+    { "musicName": "人鱼湾", "musicNameEn": "Mermaid Bay", "author": "洛克王国", "authorEn": "Roco Kingdom", "file": "sky_island_theme.ogg" },
+    {"musicName": "拉闸", "musicNameEn": "Breaker", "author": "BossRush · 望月川", "authorEn": "BossRush · Moonwatch Vale", "file": "Moonwatch/bgm_mw_breaker_jukebox.wav"},
+    {"musicName": "大坝撤离演习·片头", "musicNameEn": "Dam Evacuation Drill — Opening March", "author": "BossRush · 望月川", "authorEn": "BossRush · Moonwatch Vale", "file": "Moonwatch/bgm_mw_drill_jukebox.wav"}
   ],
   "sceneTracks": [
     { "sceneKey": "SkyIsland", "file": "sky_island_theme.ogg", "loop": true }

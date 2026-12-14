@@ -1,0 +1,185 @@
+using System;
+using Pathfinding;
+using UnityEngine;
+
+namespace BossRush
+{
+    internal sealed partial class MoonwatchSession
+    {
+        private string region = "main";
+        private int journeyDuty;
+        private Transform trolley;
+        private GameObject cableBlock;
+        private Vector3 landing, cableOrigin;
+        private bool movementWasEnabled;
+        private float cableTime;
+        private bool riding, returningTrolley;
+        internal string Region { get { return region; } }
+
+        private bool TryLanding(string graph, Vector3 requested, out Vector3 position)
+        {
+            position = requested;
+            float ground;
+            if (!world.TryGroundAt(requested, out ground)) return false;
+            requested.y = ground;
+            NNConstraint c = NNConstraint.None;
+            c.graphMask = navigation.Mask(graph);
+            c.constrainWalkability = c.walkable = true;
+            var hit = AstarPath.active.GetNearest(requested, c);
+            if (hit.node == null || !hit.node.Walkable || Vector3.Distance(hit.position, requested) > 1.5f)
+                return false;
+            if (!world.TryGroundAt(hit.position, out ground) || Mathf.Abs(ground - hit.position.y) > .4f)
+                return false;
+            position = hit.position;
+            position.y = ground + .05f;
+            return true;
+        }
+
+        private void BindCable()
+        {
+            if (states == null || !(trolley = states.Mover("zipline_trolley"))) return;
+            // 互动锚点不随滑车下行。仅在作者平台与滑车齐全时挂接。
+            var station = root.transform.Find("Markers/Interact/zipline");
+            if (!station) throw new InvalidOperationException("Markers/Interact/zipline");
+            cableOrigin = station.position;
+            MoonwatchDevices.Bind(root, "Interact/zipline", 1f, () => MoonwatchDevices.Zip,
+                () => IsReady && !riding && !returningTrolley && region == "main", RideCable);
+        }
+
+        private static readonly Vector3 CableEnd = new Vector3(150f, 3.71f, 85f);
+        private Vector3 Cable(float t)
+        {
+            return Vector3.Lerp(cableOrigin, CableEnd, t) + Vector3.up * (.65f - 4*t*(1-t));
+        }
+
+        private void RideCable()
+        {
+            if (!TryLanding("main", CableEnd, out landing)) return;
+            cableBlock = new GameObject("MoonwatchCableInput");
+            cableBlock.transform.SetParent(root.transform, false);
+            movementWasEnabled = player.movementControl.enabled;
+            riding = true;
+            cableTime = 0;
+            try
+            {
+                InputManager.DisableInput(cableBlock);
+                player.movementControl.enabled = false;
+                sounds.Play("zip_latch", trolley);
+                sounds.Play("zip_ride", trolley);
+                Noise(trolley, 40);
+            }
+            catch { ReleaseCable(); throw; }
+        }
+
+        private void TickCable(float dt)
+        {
+            if ((!riding && !returningTrolley) || dt <= 0) return;
+            float before = cableTime;
+            cableTime += dt;
+            if (cableTime < 4)
+            {
+                Vector3 at = Cable(cableTime / 4);
+                trolley.position = at + Vector3.up * 2.15f;
+                player.SetPosition(at);
+                return;
+            }
+            if (before < 4)
+            {
+                returningTrolley = true;
+                if (!TryLanding("main", CableEnd, out landing)) landing = cableOrigin;
+                player.SetPosition(landing);
+                player.movementControl.enabled = movementWasEnabled;
+                sounds.Play("zip_brake", trolley);
+            }
+            if (riding && cableTime >= 4.3f) ReleaseCable();
+            float t = Mathf.Clamp01(1 - (cableTime - 4) / 20);
+            trolley.position = Cable(t) + Vector3.up * 2.15f;
+            if (t <= 0) returningTrolley = false;
+        }
+
+        private void ReleaseCable()
+        {
+            if (riding && player && player.movementControl) player.movementControl.enabled = movementWasEnabled;
+            if (cableBlock) Destroy(cableBlock);
+            cableBlock = null;
+            riding = false;
+        }
+
+        private static string Destination(string to)
+        {
+            switch (to)
+            {
+                case "tunnel": return L10n.T("导流洞", "Diversion Tunnel");
+                case "G": return L10n.T("发电机层（含安装间）", "Generator Floor & Erection Bay");
+                case "T": return L10n.T("水轮机层", "Turbine Floor");
+                case "D": return L10n.T("蜗壳与尾水管层", "Scroll Case & Draft Tube Floor");
+                default: return L10n.T("望月坝", "Moonwatch Dam");
+            }
+        }
+
+        private void BindLinks()
+        {
+            foreach (var link in navigation.Mechanisms.GetArray("links"))
+            {
+                string id = link.GetString("id", "");
+                string from = link.GetString("from", ""), to = link.GetString("to", "");
+                string kind = link.GetString("sourceId", "");
+                var hop = navigation.Hops.Find(h => h.GetString("source", "") == id && h.GetString("dest", "") == to);
+                if (hop == null) throw new InvalidOperationException("缺少层间导航 " + id);
+                var point = link.GetArray("land");
+                var at = new Vector3(point[0].AsFloat(0), 0, point[1].AsFloat(0));
+                // 5.1 的 land 是区域内坐标，只在这里换算一次。出口依实际地形查地。
+                switch (to)
+                {
+                    case "tunnel": at += new Vector3(520, 0, -240); break;
+                    case "G": at += new Vector3(424, 2.5f, -112); break;
+                    case "T": at += new Vector3(504, -2.5f, -112); break;
+                    case "D": at += new Vector3(584, -8, -112); break;
+                    case "main": at.y = kind == "lift" ? 10 : kind == "outlet" ? 0 : 3; break;
+                    default: throw new InvalidOperationException("未识别区域 " + to);
+                }
+                MoonwatchDevices.Bind(root, "Interact/" + id, link.GetFloat("transferSeconds", 2),
+                    () => LinkLabel(kind, to),
+                    () => IsReady && !riding && region == from && (kind != "lift" || Powered)
+                        && (kind != "outlet" || (CanStartFerry && states?.Current("seep") != "high"))
+                        && (hop.GetInt("blocked", 0) & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
+                    () => SwitchRegion(kind, to, at));
+            }
+            BindCable();
+        }
+
+        private static string LinkLabel(string kind, string to)
+        {
+            if (kind == "lift") return MoonwatchDevices.Lift;
+            if (kind == "well") return MoonwatchDevices.Well;
+            if (kind == "outlet") return MoonwatchDevices.Outlet;
+            if (kind == "tail") return MoonwatchDevices.Tail;
+            return Destination(to);
+        }
+
+        private void SwitchRegion(string kind, string to, Vector3 requested)
+        {
+            Vector3 at;
+            if (!TryLanding(to, requested, out at))
+            {
+                Debug.LogWarning("[Moonwatch] 层间落点不可用 " + to + " " + requested);
+                return;
+            }
+            string before = region;
+            Vector3 start = player.transform.position;
+            try
+            {
+                world.ShowRegion(to);
+                player.SetPosition(at);
+                region = to;
+                if (kind == "outlet") journeyDuty |= 1 << 9;
+            }
+            catch
+            {
+                world.ShowRegion(before);
+                player.SetPosition(start);
+                throw;
+            }
+        }
+    }
+}

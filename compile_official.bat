@@ -79,6 +79,7 @@ echo(/out:"%OUTPUT_DIR%\%MOD_NAME%.dll"
 echo(/lib:"%GAME_PATH%\Duckov_Data\Managed"
 echo(/reference:UnityEngine.dll
 echo(/reference:UnityEngine.CoreModule.dll
+echo(/reference:UnityEngine.DirectorModule.dll
 echo(/reference:Unity.RenderPipelines.Core.Runtime.dll
 echo(/reference:Unity.RenderPipelines.Universal.Runtime.dll
 echo(/reference:UnityEngine.PhysicsModule.dll
@@ -332,6 +333,21 @@ echo(SkyIsland\SkyIslandCombatBalance.cs
 echo(SkyIsland\SkyIslandCombatPreset.cs
 echo(SkyIsland\SkyIslandChampionMoves.cs
 echo(SkyIsland\SkyIslandFxAssets.cs
+echo(Moonwatch\MoonwatchRules.cs
+echo(Moonwatch\MoonwatchStateTable.cs
+echo(Moonwatch\MoonwatchStates.cs
+echo(Moonwatch\MoonwatchMachinery.cs
+echo(Moonwatch\MoonwatchSounds.cs
+echo(Moonwatch\MoonwatchTransit.cs
+echo(Moonwatch\MoonwatchDevices.cs
+echo(Moonwatch\MoonwatchEntry.cs
+echo(Moonwatch\MoonwatchExtraction.cs
+echo(Moonwatch\MoonwatchNavigation.cs
+echo(Moonwatch\MoonwatchRaidScene.cs
+echo(Moonwatch\MoonwatchRuntimeModule.cs
+echo(Moonwatch\MoonwatchSession.cs
+echo(Moonwatch\MoonwatchVisits.cs
+echo(Moonwatch\MoonwatchWorld.cs
 echo(Tidegate\TidegateNoteBridge.cs
 echo(Tidegate\TidegateStory.cs
 echo(Tidegate\TidegateZhabo.cs
@@ -2067,7 +2083,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed sound tree to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds
             )
             rem Fail loud per folder: a missing folder here means the feature reading it is mute.
-            for %%S in (Achievement BGM DragonKing Goblin InkUI NewWeapons Nurse SetBonus SkyIsland Tidegate items lottery) do (
+            for %%S in (Achievement BGM DragonKing Goblin InkUI NewWeapons Nurse SetBonus SkyIsland Tidegate Moonwatch items lottery) do (
                 if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Sounds\%%S" echo WARNING: sound folder missing after deploy: %%S
             )
         ) else (

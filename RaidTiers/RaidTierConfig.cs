@@ -43,6 +43,17 @@ namespace BossRush
             LastShiftRaidScene.SceneId,
         };
 
+        static RaidTierConfig()
+        {
+            if (MoonwatchRaidScene.Enabled)
+            {
+                var expanded = new string[SupportedMapIds.Length + 1];
+                Array.Copy(SupportedMapIds, expanded, SupportedMapIds.Length);
+                expanded[expanded.Length - 1] = MoonwatchRaidScene.SceneId;
+                SupportedMapIds = expanded;
+            }
+        }
+
         private static readonly string[] RomanNumerals =
         {
             "0", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ", "Ⅸ", "Ⅹ", "Ⅺ", "Ⅻ"
@@ -121,6 +132,7 @@ namespace BossRush
         {
             return string.Equals(mapId, SkyIslandSceneReferenceBridge.SceneId, StringComparison.Ordinal)
                 || string.Equals(mapId, TidegateRaidScene.SceneId, StringComparison.Ordinal)
+                || (MoonwatchRaidScene.Enabled && string.Equals(mapId, MoonwatchRaidScene.SceneId, StringComparison.Ordinal))
                 || string.Equals(mapId, LastShiftRaidScene.SceneId, StringComparison.Ordinal);
         }
 
@@ -322,6 +334,7 @@ namespace BossRush
                 case "Level_StormZone_Main": return L10n.T("风暴区", "Storm Zone");
                 case SkyIslandSceneReferenceBridge.SceneId: return L10n.T("天空岛", "Sky Islands");
                 case TidegateRaidScene.SceneId: return L10n.T("潮闸镇", "Tidegate");
+                case MoonwatchRaidScene.SceneId: return L10n.T("望月川", "Moonwatch Vale");
                 case LastShiftRaidScene.SceneId: return L10n.T("末班编组站", "Last Shift Yard");
                 default: return mapId;
             }

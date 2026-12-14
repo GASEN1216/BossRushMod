@@ -148,6 +148,11 @@ namespace BossRush
         internal const string SceneId = "BossRush_Tidegate";
         internal static bool IsScene(UnityEngine.SceneManagement.Scene scene) { return scene.IsValid() && scene.name == "TidegateRaid"; }
     }
+    internal static class MoonwatchRaidScene
+    {
+        internal const string SceneId = "BossRush_Moonwatch";
+        internal static bool IsScene(UnityEngine.SceneManagement.Scene scene) { return scene.IsValid() && scene.name == "MoonwatchRaid"; }
+    }
     internal static class LastShiftRaidScene
     {
         internal const string SceneId = "BossRush_LastShiftYard";

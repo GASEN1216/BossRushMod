@@ -1,7 +1,7 @@
 // ============================================================================
 // F3GameplayValidationRaidTiers.cs - 每图险境档位只读核对用例（释放构建可编入）
 // ============================================================================
-// 核对表值单调递增、0 档原版无增幅、10 张支持图配置与当前局只读快照。
+// 核对表值单调递增、0 档原版无增幅、已开放的支持图配置与当前局只读快照。
 // 在险境局内跑时，再逐只核对场上已缩放的敌人：档位与本局一致、没有中立角色被缩放。
 // 全程不改档、不切图、不刷怪。
 // ============================================================================
@@ -23,7 +23,8 @@ namespace BossRush
                 reason = "unexpected_max_tier=" + RaidTierConfig.MaxTier;
                 return false;
             }
-            if (RaidTierConfig.SupportedMapIds.Length != 10)
+            if (RaidTierConfig.SupportedMapIds.Length != (MoonwatchRaidScene.Enabled ? 11 : 10)
+                || (System.Array.IndexOf(RaidTierConfig.SupportedMapIds, MoonwatchRaidScene.SceneId) >= 0) != MoonwatchRaidScene.Enabled)
             {
                 reason = "unexpected_map_count=" + RaidTierConfig.SupportedMapIds.Length;
                 return false;

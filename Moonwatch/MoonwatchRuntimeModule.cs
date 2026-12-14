@@ -1,0 +1,193 @@
+using System;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace BossRush
+{
+    internal sealed class MoonwatchRuntimeModule : BossRushRuntimeModuleBase
+    {
+        private const string BaseOutdoorScene = "Base_SceneV2";
+        private ModBehaviour owner;
+        private GameObject stop;
+        internal static MoonwatchVisits Visits { get; private set; }
+        private RaidOfficialLighting sunTemplate;
+        private bool subscribed, bundleWarned, applicationQuitting, returnLightingPending;
+        private float nextAttempt;
+
+        public override string ModuleName { get { return "Moonwatch"; } }
+
+        public override void OnAwake(ModBehaviour host)
+        {
+            owner = host;
+            if (Visits == null) Visits = new MoonwatchVisits();
+            ModRaidSceneBridge.Register(MoonwatchRaidScene.Identity);
+            if (!subscribed)
+            {
+                SceneLoader.onStartedLoadingScene += OnStartedLoading;
+                SceneManager.sceneLoaded += OnSceneLoaded;
+                LevelManager.OnAfterLevelInitialized += OnLevelReady;
+                Application.quitting += OnApplicationQuitting;
+                subscribed = true;
+            }
+            CaptureOutdoorSun(SceneManager.GetSceneByName(BaseOutdoorScene));
+        }
+
+        private void OnApplicationQuitting() { applicationQuitting = true; }
+
+        private void OnStartedLoading(SceneLoadingContext context) { ClearEntry(); }
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode) { CaptureOutdoorSun(scene); }
+
+        private void CaptureOutdoorSun(Scene scene)
+        {
+            if (sunTemplate != null || !scene.isLoaded || scene.name != BaseOutdoorScene) return;
+            var template = new RaidOfficialLighting();
+            try
+            {
+                // 进入下水道时原版 MultiSceneCore 会卸载户外子场景。提前保存停用的原版方向光模板。
+                template.Prepare(scene);
+                sunTemplate = template;
+            }
+            catch (Exception e)
+            {
+                template.Dispose();
+                Debug.LogWarning(MoonwatchRaidScene.LogTag + " 官方基地日光模板未能保留：" + e.Message);
+            }
+        }
+
+        private void PrepareRaidLighting(RaidOfficialLighting lighting)
+        {
+            if (sunTemplate != null)
+            {
+                lighting.PrepareFromTemplate(sunTemplate);
+                return;
+            }
+            Debug.LogWarning(MoonwatchRaidScene.LogTag + " 官方基地户外主光未加载，使用官方渲染组件接入天气");
+            lighting.PrepareNative();
+        }
+
+        /// <summary>
+        /// 回到基地后让引擎按基地自己的设置重算一次环境光（口径同天空岛 `RefreshBaseLightingAfterReturn`）：
+        /// 望月川的光照 owner 改过 RenderSettings 与环境球，场景卸载后引擎可能沿用那份环境球。每趟返航只做一次。
+        /// </summary>
+        private void OnLevelReady()
+        {
+            if (!returnLightingPending || owner == null) return;
+            // 撤离返航时会话组件要等官方加载走完（基地就绪之后）才销毁，这一刻它还在但已收尾，按「不在出击」算。
+            MoonwatchSession session = owner.GetComponent<MoonwatchSession>();
+            if (session != null && !session.IsClosed) return;
+            if (!SceneRuntimeGate.IsBaseHubSceneName(SceneManager.GetActiveScene().name)) return;
+            returnLightingPending = false;
+            try { DynamicGI.UpdateEnvironment(); }
+            catch (Exception e) { Debug.LogWarning(MoonwatchRaidScene.LogTag + " 返航刷新基地环境光失败: " + e.Message); }
+        }
+
+        public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
+        {
+            if (owner == null) return;
+            Visits.Tick();
+            MoonwatchSession active = owner.GetComponent<MoonwatchSession>();
+            if (active != null) { if (!active.IsClosed) returnLightingPending = true; return; }
+            if (Time.unscaledTime < nextAttempt) return;
+            nextAttempt = Time.unscaledTime + 1f;
+            if (SceneLoader.IsSceneLoading || LevelManager.LevelInitializing || !LevelManager.LevelInited) return;
+            bool inBase = SceneRuntimeGate.IsBaseHubSceneName(SceneManager.GetActiveScene().name);
+            Scene target = SceneManager.GetSceneByName(BaseOutdoorScene);
+            if (!target.IsValid() || !target.isLoaded || !inBase || !MoonwatchEntry.CanPlace(target))
+            {
+                ClearEntry();
+                return;
+            }
+            if (stop != null)
+            {
+                return;
+            }
+            if (!MoonwatchRaidScene.IsBundleDeployed() || !MoonwatchEntry.IsBundleDeployed())
+            {
+                if (!bundleWarned)
+                {
+                    bundleWarned = true;
+                    string missing = MoonwatchRaidScene.IsBundleDeployed() ? MoonwatchEntry.BundleRelativePath : MoonwatchRaidScene.BundleRelativePath;
+                    ModBehaviour.CriticalLog("moonwatch-bundle-missing",
+                        MoonwatchRaidScene.LogTag + " 缺少 " + missing + "，本次不开放望月川入口。");
+                }
+                return;
+            }
+            try { stop = MoonwatchEntry.Create(target, owner, PrepareRaidLighting); }
+            catch (Exception e)
+            {
+                stop = null;
+                ModBehaviour.CriticalLog("moonwatch-entry-failed", MoonwatchRaidScene.LogTag + " 班车入口创建失败: " + e.Message);
+                nextAttempt = Time.unscaledTime + 30f;
+            }
+        }
+
+        private void ClearEntry()
+        {
+            if (stop == null) return;
+            stop.SetActive(false);
+            MoonwatchEntry.Release(stop);
+            UnityEngine.Object.Destroy(stop);
+            stop = null;
+        }
+
+        public override void OnDestroy()
+        {
+            if (subscribed)
+            {
+                SceneLoader.onStartedLoadingScene -= OnStartedLoading;
+                SceneManager.sceneLoaded -= OnSceneLoaded;
+                LevelManager.OnAfterLevelInitialized -= OnLevelReady;
+                Application.quitting -= OnApplicationQuitting;
+                subscribed = false;
+            }
+            ClearEntry();
+            if (sunTemplate != null) { sunTemplate.Dispose(); sunTemplate = null; }
+            if (owner != null)
+            {
+                MoonwatchSession session = owner.GetComponent<MoonwatchSession>();
+                // 退游戏不派发返航；会话照常清理。
+                if (session != null) session.Close(!applicationQuitting, applicationQuitting ? "application_quit" : "runtime_shutdown");
+            }
+            ModRaidSceneBridge.Unregister(MoonwatchRaidScene.Identity);
+            if (Visits != null) Visits.Dispose();
+            Visits = null;
+            owner = null;
+        }
+    }
+
+    public sealed class MoonwatchBusInteractable : BossRushBuildingInteractableBase
+    {
+        internal const string NameKey = "BossRush_Moonwatch_Bus";
+        private ModBehaviour owner;
+        private Action<RaidOfficialLighting> prepareLighting;
+        protected override string InteractNameKey { get { return NameKey; } }
+        protected override string LogPrefix { get { return MoonwatchRaidScene.LogTag + " "; } }
+        internal void Bind(ModBehaviour host, Action<RaidOfficialLighting> prepareLighting)
+        {
+            owner = host;
+            this.prepareLighting = prepareLighting;
+        }
+
+        protected override bool IsBuildingInteractable()
+        {
+            return owner != null && owner.GetComponent<MoonwatchSession>() == null && owner.GetComponent<SkyIslandSession>() == null
+                && owner.GetComponent<LastShiftSession>() == null && MoonwatchEntry.Unlocked;
+        }
+
+        protected override void OnInteractCompleted()
+        {
+            if (owner == null) return;
+            RaidTierSelectionUI.ShowModal(
+                MoonwatchRaidScene.SceneId,
+                MoonwatchRaidScene.DisplayName,
+                () => MoonwatchSession.Enter(owner, Report, prepareLighting));
+        }
+
+        private void Report(string message, bool error)
+        {
+            if (owner != null) owner.ShowMessage(message);
+            if (error) Debug.LogWarning(MoonwatchRaidScene.LogTag + " " + message);
+        }
+    }
+}

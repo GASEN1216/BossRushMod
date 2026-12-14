@@ -257,6 +257,8 @@ namespace BossRush
                 {
                     BossBgmJukeboxEntry entry = _jukebox[i];
                     if (entry == null) continue;
+                    if (entry.file.StartsWith("Moonwatch/", StringComparison.Ordinal)
+                        && (!MoonwatchRaidScene.Enabled || MoonwatchRuntimeModule.Visits?.Delivered != true)) continue;
                     if (!FileExists(ResolveSoundPath(entry.file))) continue;
                     result.Add(entry);
                 }
@@ -278,8 +280,9 @@ namespace BossRush
                 if (string.IsNullOrEmpty(modPath)) return null;
                 return Path.Combine(
                     modPath,
-                    SoundRelativeDir.Replace('/', Path.DirectorySeparatorChar),
-                    fileName);
+                    (fileName.StartsWith("Moonwatch/", StringComparison.Ordinal) ? "Assets/Sounds" : SoundRelativeDir)
+                        .Replace('/', Path.DirectorySeparatorChar),
+                    fileName.Replace('/', Path.DirectorySeparatorChar));
             }
             catch (Exception)
             {

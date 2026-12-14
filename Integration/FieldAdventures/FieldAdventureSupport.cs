@@ -68,6 +68,7 @@ namespace BossRush
         internal static string ModRaidSceneIdOf(Scene scene)
         {
             if (TidegateRaidScene.IsScene(scene)) return TidegateRaidScene.SceneId;
+            if (MoonwatchRaidScene.IsScene(scene)) return MoonwatchRaidScene.SceneId;
             if (LastShiftRaidScene.IsScene(scene)) return LastShiftRaidScene.SceneId;
             if (SkyIslandSceneReferenceBridge.IsScene(scene)) return SkyIslandSceneReferenceBridge.SceneId;
             return null;

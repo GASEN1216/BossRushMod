@@ -729,6 +729,40 @@
       ]
     },
     {
+      "id": "moonwatch",
+      "title": "望月川独立出击地图",
+      "kind": "map",
+      "paths": [
+        "Moonwatch/**/*.cs"
+      ],
+      "entry": "Moonwatch/MoonwatchRuntimeModule.cs",
+      "state_owner": "MoonwatchRuntimeModule",
+      "public_api": [
+        "MoonwatchRuntimeModule",
+        "ModRaidSceneBridge"
+      ],
+      "data": [],
+      "tests": [
+        "tests/BestiaryModMapGuard.py",
+        "tests/fixtures/FieldAdventureGate",
+        "tests/fixtures/MoonwatchRules"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/游戏模式系统/望月川独立出击地图.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "SkyIsland/AGENTS.md"
+      ],
+      "depends_on": [
+        "host",
+        "common",
+        "utilities",
+        "sky-island",
+        "tidegate"
+      ]
+    },
+    {
       "id": "last-shift-yard",
       "title": "末班编组站独立出击地图（仓库区剪票入口、列车调度、撤离、搜刮与刷怪）",
       "kind": "map",

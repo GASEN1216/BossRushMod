@@ -51,6 +51,7 @@ namespace BossRush
             SkyIslandSceneReferenceBridge.InjectLocalization(); SkyIslandEnemyTiers.ReinjectNames();
             // 潮闸镇：地图名与基地竹筏入口的交互名
             TidegateRaidScene.InjectLocalization();
+            if (MoonwatchRaidScene.Enabled) MoonwatchRaidScene.InjectLocalization();
             // 潮闸镇物品的 DisplayNameRaw 注入（AGENTS.md 4.4）
             TidegateItems.InjectLocalization();
             // 末班编组站：地图名、仓库区剪票处与站内机关的交互名，以及两件物品的 DisplayNameRaw（AGENTS.md 4.4）

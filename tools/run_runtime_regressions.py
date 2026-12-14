@@ -63,6 +63,7 @@ PROJECT_FIXTURES = {
     "TidegateSandBoss": "TidegateSandBoss.csproj",
     "PromoRecordingLifecycle": "PromoRecordingLifecycle.csproj",
     "ModeGPersistenceRecovery": "ModeGPersistenceRecovery.csproj",
+    "MoonwatchRules": "MoonwatchRules.csproj",
     "FieldAdventureGate": "FieldAdventureGate.csproj",
     "FieldAdventureRules": "FieldAdventureRules.csproj",
     "EclipseBloomRules": "EclipseBloomRules.csproj",
