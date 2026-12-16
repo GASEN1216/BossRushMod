@@ -111,6 +111,11 @@ namespace BossRush
             yield return null;
             Solid("Solid_wall", WallLayer);
             yield return null;
+            if (MoonwatchRaidScene.Enabled)
+            {
+                HangPaperMoon();
+                yield return null;
+            }
             var arrival = new ArenaLightLook();
             HollowMood.Sample(PlayerSpawn, arrival);
             Lighting.Apply(Root, arrival);
@@ -164,9 +169,9 @@ namespace BossRush
 
         internal static Vector3 Point(float[] v, int at = 0) { return new Vector3(v[at], v[at + 1], v[at + 2]); }
 
-        internal void Read(string name, bool readable, out Mesh mesh, out Texture2D texture)
+        internal void Read(string name, bool readable, out Mesh mesh, out Texture2D texture, string folder = ChunkDir)
         {
-            string path = Path.Combine(ModBehaviour.GetModPath(), ChunkDir, name + ".brcm");
+            string path = Path.Combine(ModBehaviour.GetModPath(), folder, name + ".brcm");
             bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), "BeastHollow_" + name, out mesh, out texture, readable);
             if (mesh != null) owned.Add(mesh);
             if (texture != null) owned.Add(texture);
@@ -278,6 +283,32 @@ namespace BossRush
             var go = new GameObject(name) { layer = layer };
             go.transform.SetParent(Root.transform, false);
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        // 营地入口左上，避开巨鸭头骨和低矮灯串。绳子向上隐入俯视镜头切掉的洞顶。
+        private void HangPaperMoon()
+        {
+            const string name = "mw_paper_moon";
+            Mesh mesh;
+            Texture2D texture;
+            Read(name, true, out mesh, out texture, MoonwatchModels.Folder);
+            var moon = Piece(name, Root.transform, mesh, Lit(name, texture, null));
+            moon.layer = WallLayer;
+            var hook = new Vector3(-4.7f, 3.8f, -50.6f);
+            moon.transform.localRotation = Quaternion.Euler(-22f, -148f, 0f);
+            moon.transform.localPosition = hook - moon.transform.localRotation * (Vector3.up * (mesh.bounds.max.y - .015f));
+            moon.AddComponent<MeshCollider>().sharedMesh = mesh;
+
+            var cord = new GameObject("PaperMoonCord").AddComponent<LineRenderer>();
+            cord.transform.SetParent(Root.transform, false);
+            cord.useWorldSpace = false;
+            cord.sharedMaterial = BossRushFxMaterials.Get(BossRushFxBlend.Alpha, Texture2D.whiteTexture);
+            cord.startWidth = cord.endWidth = .021f;
+            cord.startColor = new Color32(95, 63, 34, 255);
+            cord.endColor = new Color32(95, 63, 34, 0);
+            cord.positionCount = 2;
+            cord.SetPosition(0, hook);
+            cord.SetPosition(1, hook + Vector3.up * 8f);
         }
 
         private void Pad(Vector3 at)

@@ -13,6 +13,7 @@ namespace BossRush
             internal bool Second, Introduced, Climbing;
             internal float Order, StunnedUntil;
             internal float Next, Due;
+            internal float? NormalSightAngle;
             internal Vector3 At, Aim, Origin;
             internal string Move, Field;
         }
@@ -20,7 +21,7 @@ namespace BossRush
         private readonly Dictionary<Post, Pattern> patterns = new Dictionary<Post, Pattern>();
         private Vector3 bagAt, burning, flareAt;
         private float bagUntil, lampUntil, flareUntil, hazardAt, nextTurn;
-        private int tableDamage, bridgeDamage, deckStep;
+        private int tableDamage, bridgeDamage, bridgeFrame = -1, deckStep;
         private Post gongActor;
         private int strikes;
         private float gongDue, flipStart;
@@ -192,7 +193,12 @@ namespace BossRush
                 foreach (var shape in bridge.GetComponentsInChildren<Collider>(true))
                     MoonwatchSceneryHit.Attach(shape, hit =>
                     {
-                        if (IsReady && hit.damageValue > 0 && !bridgeCut) bridgeDamage++;
+                        // 设计是玩家打绳结三枪。套索站在桥上开枪会先打中身前的护绳，霰弹一枪五颗弹丸，
+                        // 所以只认主角的伤害，同一帧只算一枪。
+                        if (!IsReady || hit.damageValue <= 0 || bridgeCut || !hit.fromCharacter ||
+                            !hit.fromCharacter.IsMainCharacter || bridgeFrame == Time.frameCount) return;
+                        bridgeFrame = Time.frameCount;
+                        bridgeDamage++;
                     });
         }
 
@@ -264,6 +270,27 @@ namespace BossRush
             }
         }
 
+        // 官方搜索从眼高 1.5m 向脚下量三维夹角，近身豁免也算斜距。
+        // 只在同层无遮挡的贴身范围放宽视角。索敌、阵营、射线与目标选择仍交给官方搜索。
+        private void UpdateCloseSight(Post p, Pattern attack, Vector3 feet)
+        {
+            if (p.Id != "jinlaba" && p.Id != "wangshu" && p.Id != "baitouweng") return;
+            if (region == p.Region && surface == p.Surface && !p.InDust && !attack.Climbing &&
+                elapsed >= attack.StunnedUntil && (feet - p.Actor.transform.position).sqrMagnitude <= 2.5f * 2.5f &&
+                Sees(p, feet))
+            {
+                if (!attack.NormalSightAngle.HasValue) attack.NormalSightAngle = p.AI.sightAngle;
+                // SearchEnemyAround 夜间会再乘一次夜视系数。
+                float night = Mathf.Lerp(TimeOfDayController.NightViewAngleFactor, 1f, p.Actor.NightVisionAbility);
+                p.AI.sightAngle = 360f / Mathf.Max(.1f, night);
+            }
+            else if (attack.NormalSightAngle.HasValue)
+            {
+                p.AI.sightAngle = attack.NormalSightAngle.Value;
+                attack.NormalSightAngle = null;
+            }
+        }
+
         private void TickChiefs()
         {
             TickBreakables();
@@ -282,32 +309,35 @@ namespace BossRush
                     gongDue += 1;
                 }
             }
-            if (region != "main") return;
             Vector3 feet = player.transform.position;
             foreach (var pair in chiefs)
             {
                 var p = pair.Value;
-                if (p.Number == 49 || !p.Alive || p.Sleeping || !p.AI || p.Region != region || Civilian(p)) continue;
-                if (p.Id == "tashao" && (!MoonwatchFieldRules.GateRoad(feet.x, feet.z) || elapsed < towerBlind))
-                {
-                    if (p.AI.searchedEnemy == player.mainDamageReceiver) p.AI.searchedEnemy = null;
-                    Pattern cancelled;
-                    if (patterns.TryGetValue(p, out cancelled)) cancelled.Move = null;
-                    continue;
-                }
+                if (p.Number == 49 || !p.Alive || p.Sleeping || !p.AI || Civilian(p)) continue;
                 Pattern attack;
                 if (!patterns.TryGetValue(p, out attack))
                 {
                     attack = new Pattern();
                     patterns[p] = attack;
                 }
+                UpdateCloseSight(p, attack, feet);
+                if (p.Id == "taosuo") HoldRail(p);
+                if (region != "main" || p.Region != region) continue;
+                if (p.Id == "tashao" && (!MoonwatchFieldRules.GateRoad(feet.x, feet.z) || elapsed < towerBlind))
+                {
+                    if (p.AI.searchedEnemy == player.mainDamageReceiver) p.AI.searchedEnemy = null;
+                    attack.Move = null;
+                    continue;
+                }
                 if (elapsed < attack.StunnedUntil || (attack.Climbing && (p.Id == "wangshu" ? ApproachDome(p, attack) : ApproachSpan(p, attack)))) continue;
                 if (attack.Move != null && elapsed >= attack.Due) ResolveMove(p, attack, feet);
                 float range = (feet - p.Actor.transform.position).sqrMagnitude;
-                if ((!p.AI.searchedEnemy && !(p.Id == "feimao" && range <= 144 && !world.Sheltered(feet))) ||
-                    range > 1600) continue;
+                if (range > 1600) continue;
+                bool engaged = p.AI.searchedEnemy || (p.Id == "feimao" && range <= 144 && !world.Sheltered(feet));
+                // 白头翁扬灰会主动丢锁。开窑只看半血，登场和攻击仍须有目标。
+                if (!engaged && p.Id != "baitouweng") continue;
                 if (p.Id == "feimao" && attack.Move == null && leaper == null && !ReachEaves(p, feet)) continue;
-                if (!attack.Introduced)
+                if (engaged && !attack.Introduced)
                 {
                     attack.Introduced = true;
                     attack.Next = elapsed + 1.5f;
@@ -317,8 +347,8 @@ namespace BossRush
                             "Whose strange tracks are these? Step into my kiln yard and your soles aren't leaving clean.")); break;
                         case "taosuo": Shout(p, L10n.T("又来一只没挂牌的——正好，六号重栏还缺个看门的。",
                             "Another untagged stray — good, Pen 6 is short one more.")); break;
-                        case "jinlaba": Shout(p, L10n.T("各位游客请留步！先交门票再逛展馆，别乱摸库房里的「明月原稿」！",
-                            "Hold it, visitors! Tickets first — and keep your hands off the Original History in the vault!")); break;
+                        case "jinlaba": Shout(p, L10n.T("哪一团的？没挂团牌不准进馆——地下库房闲人免进，站住！",
+                            "Which tour group are you with? No tag, no entry — staff only near the vault stairs, halt!")); break;
                         case "wangshu": Shout(p, ((Zones?.Current.Notes ?? 0) & 32) != 0 ?
                             L10n.T("你下过井底了吧？别动观测台，我只差一个月就凑够二十年！",
                                 "You've been down the shaft, haven't you? Stay away from the bench — one more month and I'll have twenty years!") :
@@ -331,8 +361,9 @@ namespace BossRush
                     NextPhase(p);
                     if (attack.Climbing) continue;
                 }
-                if (elapsed >= attack.Next && attack.Move == null) BeginMove(p, attack, feet);
+                if (engaged && elapsed >= attack.Next && attack.Move == null) BeginMove(p, attack, feet);
             }
+            if (region != "main") return;
             if (nextTurn > 0 && states != null && elapsed >= nextTurn && states.HasMotion("dome"))
             {
                 nextTurn = elapsed + 15;
@@ -372,11 +403,7 @@ namespace BossRush
                     kilnOpen = true;
                     Shout(p, L10n.T("窑门开了——踩碎了这把灰，我看你怎么往外跑！", "The kiln's open — try running once your boots catch that hot ash!"));
                     var kiln = root.transform.Find("Markers/POI/field-19");
-                    if (kiln)
-                    {
-                        sounds.Play("kiln_fire_loop", kiln, true);
-                        show?.Loop("baitouweng_kiln", 1, kiln);
-                    }
+                    if (kiln) show?.Loop("baitouweng_kiln", 1, kiln);
                     p.AI.MoveToPos(new Vector3(-77, 7.5f, 64));
                     break;
                 case "taosuo":
@@ -390,19 +417,19 @@ namespace BossRush
                     }
                     break;
                 case "zuodihu":
-                    Shout(p, L10n.T("戏台开锣！老街的规矩，今天让你见识见识！", "Strike the stage gong! Today you learn how Old Street keeps order!"));
+                    Shout(p, L10n.T("敬酒不吃！给我把这条街堵死了，看你往哪儿钻！", "Take the hard way, then! Seal off the street and see where you crawl!"));
                     teaPending = boards.Count != 0;
                     if (!teaPending) sounds.Play("tea_doors", p.Actor.transform);
                     sounds.Play("stage_opera", p.Actor.transform);
                     break;
                 case "jinlaba":
                     show?.Act(p.Actor, "captain", "pull_switch");
-                    Shout(p, L10n.T("全馆熄灯！请各位游客有序摸黑撤离——哼！", "Hall blackout! Visitors, kindly evacuate in the dark — good luck!"));
+                    Shout(p, L10n.T("闭馆时间到了！全馆拉闸，请滞留游客原地别动！", "Closing time! Kill the hall breakers — all stragglers hold where you are!"));
                     sounds.Play("blackout", p.Actor.transform);
                     blackout = elapsed + 30;
                     break;
                 case "wangshu":
-                    Shout(p, L10n.T("转穹顶！对准「那轮月亮」——叫你瞧瞧十九年算出来的口径！", "Rotate the dome! Lock on that 'moon' — let's show you nineteen years of calibration!"));
+                    Shout(p, L10n.T("转穹顶！激光对准坝顶——十九年零十一个月的基线，差一寸也不行！", "Rotate the dome! Lock laser on the crest — nineteen years and eleven months on this baseline, not one inch off!"));
                     if (domeBase)
                     {
                         var climb = patterns[p];
@@ -499,6 +526,10 @@ namespace BossRush
                     return;
                 case "feimao":
                     if (p.Surface != "roofs" || axis.sqrMagnitude > 144 || leaper != null) return;
+                    // 扑不到就不预告，屋檐死角照旧是躲飞猫的地方。
+                    Vector3 landing;
+                    if (!PlanPounce(p, feet, out landing)) return;
+                    a.At = landing;
                     a.Move = "pounce";
                     delay = 1.5f;
                     roofWarnings = 3;

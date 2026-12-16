@@ -133,8 +133,20 @@ namespace BossRush
         {
             var eye = p.Actor.transform.position + Vector3.up * 1.5f;
             var target = at + Vector3.up * 1.1f;
-            return !Physics.Linecast(eye, target, GameplayDataSettings.Layers.wallLayerMask.value, QueryTriggerInteraction.Ignore)
-                && !Physics.Linecast(eye, target, GameplayDataSettings.Layers.fowBlockLayers.value, QueryTriggerInteraction.Collide);
+            return !Blocks(p.Actor, eye, target, GameplayDataSettings.Layers.wallLayerMask.value, QueryTriggerInteraction.Ignore)
+                && !Blocks(p.Actor, eye, target, GameplayDataSettings.Layers.fowBlockLayers.value, QueryTriggerInteraction.Collide);
+        }
+
+        // 登记在自己 nearByHalfObsticles 里的半掩体不挡自己的视线（官方半掩体登记的口径：贴着掩体的人隔着它照样看得见），例如套索身前的桥护绳。
+        private static bool Blocks(CharacterMainControl who, Vector3 from, Vector3 to, int mask, QueryTriggerInteraction triggers)
+        {
+            RaycastHit first;
+            if (!Physics.Linecast(from, to, out first, mask, triggers)) return false;
+            if (!who || !who.IsNearByHalfObsticle(first.collider.gameObject)) return true;
+            var line = to - from;
+            foreach (var hit in Physics.RaycastAll(from, line.normalized, line.magnitude, mask, triggers))
+                if (!who.IsNearByHalfObsticle(hit.collider.gameObject)) return true;
+            return false;
         }
 
         private void WatchPost(Post p, float distance)

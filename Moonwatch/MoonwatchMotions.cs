@@ -15,8 +15,11 @@ namespace BossRush
 
         private readonly List<Toss> thrown = new List<Toss>();
         private string movingShutter;
-        private bool raising, liftOperated, ascending;
-        private float shutterAge, elevatorAge, elevatorDuration, liftDoor;
+        private bool raising;
+        private float shutterAge;
+        private MoonwatchDeviceInteractable liftControl;
+        private Vector3 liftBase, liftDeparture;
+        private bool liftAscending, liftArrived, liftMovementEnabled;
         private float domeStart = -1, splashTime = -1, snapTime = -1, rockTime = -1, shatterTime = -1;
         private Transform windingRack;
         private Quaternion moonRest;
@@ -120,34 +123,97 @@ namespace BossRush
             shutterAge = 0;
         }
 
-        private void WindElevator(bool on, bool fromPlant, float duration)
+        private void SetLiftPose(float height, float fold)
         {
-            liftOperated = on;
-            if (!on) return;
-            ascending = fromPlant;
-            elevatorDuration = Mathf.Max(2.01f, duration);
-            elevatorAge = 0;
+            states.Move("lift", height);
+            states.Blend("lift_gate", "closed", "folded", fold);
+            // 井门姿态已包含北移量，只叠加轿厢相对 G 层的行程。
+            states.Mover("lift_gate").position += states.Mover("lift").position - liftBase;
         }
 
-        private void TickElevator(float dt)
+        private void ParkElevator(string layer)
         {
-            if (!liftOperated && elevatorAge == 0) return;
-            if (liftOperated) elevatorAge = Mathf.Min(elevatorDuration, elevatorAge + dt);
-            else if (elevatorAge >= elevatorDuration - .25f) elevatorAge = elevatorDuration;
-            else elevatorAge = Mathf.Max(0, elevatorAge - dt);
-            float fraction = Mathf.Clamp01((elevatorAge - 1) / (elevatorDuration - 2));
-            float height = ascending ? fraction : 1 - fraction;
-            if (height > .99f) liftDoor = 0;
-            else if (ascending) liftDoor = 1 - show.Travel("freight_lift", "gate_close", "lift_gate_post_04",
-                Mathf.Clamp01(elevatorAge));
-            else liftDoor = show.Travel("freight_lift", "gate_open", "lift_gate_post_04",
-                Mathf.Clamp01(elevatorAge - elevatorDuration + 1));
-            states.Move("lift", height);
-            states.Move("lift_gate", liftDoor);
-            // 门的两个世界姿态都以 G 层为基准，门的水平行程之外还要补轿厢的高差。
-            var gate = states.Mover("lift_gate");
-            gate.position += Vector3.up * (states.Mover("lift").position.y - 3.805f);
-            if (!liftOperated && elevatorAge >= elevatorDuration) elevatorAge = 0;
+            if (states == null) return;
+            if (layer == "G") SetLiftPose(0, 1);
+            else if (layer == "main") SetLiftPose(1, 0);
+        }
+
+        private void BoardElevator(MoonwatchDeviceInteractable control, bool ascending)
+        {
+            extraction.CancelLift();
+            crankHandle = Powered ? null : control.transform;
+            if (states == null) return;
+            liftControl = control;
+            liftDeparture = player.transform.position;
+            liftAscending = ascending;
+            liftArrived = false;
+            liftMovementEnabled = player.movementControl.MovementEnabled;
+            try
+            {
+                // CharacterMainControl 直接调用 UpdateMovement，需用官方开关暂停重力与胶囊。
+                player.movementControl.MovementEnabled = false;
+                // 坝顶和 G 层分属两个坐标系。井道在 G 的场景分区，乘员随轿厢一起走。
+                ParkElevator(region);
+                world.ShowRegion("G");
+                region = "G";
+                FollowElevator();
+                ApplyRegionLighting(player.transform.position);
+            }
+            catch
+            {
+                ReleaseElevator();
+                throw;
+            }
+        }
+
+        private void FollowElevator()
+        {
+            Vector3 car = states.Mover("lift").position;
+            // 底板上表面高出楼层地坪 15 cm，脚底再留 5 cm，与其他换层落点一致。
+            car.y += world.Exits["lift"].position.y + .20f - liftBase.y;
+            // 移动中的每帧只更新乘员位置。到站与取消时才发出正式换层通知。
+            player.movementControl.ForceSetPosition(car);
+        }
+
+        private void TickElevator()
+        {
+            if (ReferenceEquals(liftControl, null)) return;
+            if (!liftControl || !liftControl.Interacting) { ReleaseElevator(); return; }
+            if (!CanLift) { liftControl.StopInteract(); return; }
+            // 对齐官方交互进度。只在 G 层开关门，通电时 0.5 秒折门、1.5 秒行程。
+            var progress = liftControl.GetProgress();
+            if (!progress.inProgress || progress.total <= 0) return;
+            float gateTime = Mathf.Min(1f, progress.total * .25f);
+            float travel = progress.total - gateTime;
+            float t = Mathf.Clamp01((progress.current - (liftAscending ? gateTime : 0)) / travel);
+            float gate = Mathf.Clamp01((progress.current - (liftAscending ? 0 : travel)) / gateTime);
+            if (gate > 0 && gate < 1)
+                gate = show.Travel("freight_lift", liftAscending ? "gate_close" : "gate_open", "lift_gate_post_04", gate);
+            SetLiftPose(Mathf.SmoothStep(0, 1, liftAscending ? t : 1 - t), liftAscending ? 1 - gate : gate);
+            FollowElevator();
+        }
+
+        private void ReleaseElevator()
+        {
+            if (crankHandle) ReleaseCrank();
+            crankHandle = null;
+            if (ReferenceEquals(liftControl, null)) return;
+            liftControl = null;
+            try
+            {
+                // 只有目的地落脚和切层都成功才算到站。取消、丢摇把、落点失效都退回原处。
+                if (liftArrived || !IsReady) return;
+                region = liftAscending ? "G" : "main";
+                ParkElevator(region);
+                world.ShowRegion(region);
+                player.SetPosition(liftDeparture);
+                ApplyRegionLighting(liftDeparture);
+                map?.Tick(liftDeparture);
+            }
+            finally
+            {
+                if (player && player.movementControl) player.movementControl.MovementEnabled = liftMovementEnabled;
+            }
         }
 
         private GameObject splinters, frays, gravel;
@@ -178,7 +244,12 @@ namespace BossRush
 
         private void TickPropMotions(float dt)
         {
-            TickElevator(dt);
+            // 先让官方交互累加时间，再在 OnUpdate 中推进轿厢。这里仅回收意外中断的交互。
+            if (!ReferenceEquals(liftControl, null))
+            {
+                if (!liftControl || !liftControl.Interacting) ReleaseElevator();
+                else if (!CanLift) liftControl.StopInteract();
+            }
             if (movingShutter != null)
             {
                 shutterAge += dt;

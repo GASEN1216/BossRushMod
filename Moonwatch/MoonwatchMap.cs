@@ -54,10 +54,17 @@ namespace BossRush
             root = world.Root.transform;
             nav = navigation;
             previous = MiniMapSettings.Instance;
-            foreach (var candidate in UnityEngine.Object.FindObjectsOfType<MiniMapSettings>(true))
-                if (candidate.gameObject.scene == root.gameObject.scene && Owns(candidate)) { settings = candidate; break; }
-            if (!settings) throw new InvalidOperationException(SpriteName);
+            // 官方 Awake 只在单例为空时赋值。只借本趟服务根下的底图，单例留作退场还原。
+            foreach (var group in world.Root.scene.GetRootGameObjects())
+            {
+                if (group.name != MoonwatchRaidScene.ServicesRootName) continue;
+                var holder = group.transform.Find("MoonwatchMiniMap");
+                if (holder) settings = holder.GetComponent<MiniMapSettings>();
+                break;
+            }
+            if (!settings || settings.maps == null) throw new InvalidOperationException(SpriteName);
             sheet = settings.maps.Find(m => m != null && m.sprite && m.sprite.name == SpriteName);
+            if (sheet == null) throw new InvalidOperationException(SpriteName);
             original = sheet.sprite;
             center = sheet.mapWorldCenter;
             size = sheet.imageWorldSize;
@@ -68,11 +75,11 @@ namespace BossRush
         {
             switch (id)
             {
-                case "lift": return MoonwatchDevices.Lift + " · " + L10n.T("开关站送电，或用摇把升井","Power from the switchyard, or crank it by hand");
-                case "east_tunnel": return L10n.T("东山隧道 · 随时可走", "East Hill Tunnel · Always open");
-                case "basket": return L10n.T("坝顶检修吊篮 · 限重 20 kg", "Crest Service Gondola · Weight limit 20 kg");
-                case "ferry": return L10n.T("河滩摆渡 · 船费 3,000，放水停渡", "Shoal Ferry · Fare 3,000, closed during flood release");
-                case "gallery": return L10n.T("维修廊道 · 卸包通行", "Maintenance Gallery · No backpack");
+                case "lift": return MoonwatchDevices.Lift + "\n" + L10n.T("开关站送电，或用摇把升井","Power from the switchyard, or crank it by hand");
+                case "east_tunnel": return L10n.T("东山隧道\n随时可走", "East Hill Tunnel\nAlways open");
+                case "basket": return L10n.T("坝顶检修吊篮\n限重 20 kg", "Crest Service Gondola\nWeight limit 20 kg");
+                case "ferry": return L10n.T("河滩摆渡\n船费 3,000\n放水停渡", "Shoal Ferry\nFare 3,000\nNo ferry during floods");
+                case "gallery": return L10n.T("维修廊道\n卸包通行", "Maintenance Gallery\nNo backpack");
                 case "station_back": return L10n.T("测月站后山便道", "Lunar Station Back Trail");
                 case "south_mouth": return L10n.T("镇南河口公路", "River-Mouth Road");
                 case "forest_road": return L10n.T("林场运材道", "Forest Farm Timber Road");
@@ -88,27 +95,69 @@ namespace BossRush
             return x*x + z*z < 56*56;
         }
 
-        private void Pin(string id, Vector3 at, string label, Color color, Sprite icon = null)
+        private sealed class Spec
         {
-            if (sheet.noSignal && (shownRegion != "main" || InStation(at))) return;
-            string key = "BossRush_Moonwatch_Pin_" + id;
-            LocalizationHelper.InjectLocalization(key, label);
-            var go = new GameObject(key);
-            points.Add(go);
-            go.transform.SetParent(root, false);
-            go.transform.position = at;
-            var poi = go.AddComponent<SimplePointOfInterest>();
-            poi.Color = color;
-            poi.ScaleFactor = id.StartsWith("camera_", StringComparison.Ordinal) ? .55f : 1;
-            poi.IsArea = true;
-            poi.AreaRadius = 2;
-            poi.Setup(icon, key);
+            internal string Id, Label;
+            internal Vector3 At;
+            internal Color Color;
+            internal Sprite Icon;
+            internal float Scale;
+        }
+
+        // 官方标注字挂在图标容器下，随 ScaleFactor 一起缩放，横排在图标下方。默认缩放下一个汉字约占 6 m。
+        // 机关、入口、居民和线索这类次要标注缩小；相距 12 m 内的次要标注并进最近的出口或次要标注，另起一行。
+        private const float Secondary = .72f, MergeRadius = 12f;
+        private readonly System.Collections.Generic.List<Spec> specs = new System.Collections.Generic.List<Spec>();
+
+        private void Pin(string id, Vector3 at, string label, Color color, Sprite icon = null, float scale = 1)
+        {
+            if (sheet.hide || sheet.noSignal && InStation(at)) return;
+            specs.Add(new Spec { Id = id, At = at, Label = label, Color = color, Icon = icon,
+                Scale = id.StartsWith("camera_", StringComparison.Ordinal) ? .55f : scale });
         }
 
         private void Place(string path, string text)
         {
             var mark = root.Find("Markers/" + path);
-            if (mark) Pin(mark.name, mark.position, text, new Color(.98f,.82f,.5f));
+            // 括号里的说明另起一行，标注不至于拉得太宽。
+            text = text.Replace("（", "\n").Replace("）", "").Replace(" (", "\n").Replace(")", "");
+            if (mark) Pin(mark.name, mark.position, text, new Color(.98f,.82f,.5f), null, Secondary);
+        }
+
+        private void Flush()
+        {
+            foreach (var near in specs)
+            {
+                if (near.Scale != Secondary || near.Label == null) continue;
+                Spec into = null;
+                float best = MergeRadius * MergeRadius;
+                foreach (var other in specs)
+                {
+                    if (other == near || other.Label == null || other.Scale != Secondary && other.Icon == null) continue;
+                    float dx = other.At.x - near.At.x, dz = other.At.z - near.At.z;
+                    if (dx * dx + dz * dz < best) { best = dx * dx + dz * dz; into = other; }
+                }
+                if (into == null) continue;
+                into.Label += "\n" + near.Label;
+                near.Label = null;
+            }
+            foreach (var spec in specs)
+            {
+                if (spec.Label == null) continue;
+                string key = "BossRush_Moonwatch_Pin_" + spec.Id;
+                LocalizationHelper.InjectLocalization(key, spec.Label);
+                var go = new GameObject(key);
+                points.Add(go);
+                go.transform.SetParent(root, false);
+                go.transform.position = spec.At;
+                var poi = go.AddComponent<SimplePointOfInterest>();
+                poi.Color = spec.Color;
+                poi.ScaleFactor = spec.Scale;
+                poi.IsArea = true;
+                poi.AreaRadius = Mathf.Min(2f, sheet.imageWorldSize / 16f);
+                poi.Setup(spec.Icon, key);
+            }
+            specs.Clear();
         }
 
         private void ClearPoints()
@@ -124,6 +173,13 @@ namespace BossRush
         private void RebuildPoints()
         {
             ClearPoints();
+            specs.Clear();
+            CollectPoints();
+            Flush();
+        }
+
+        private void CollectPoints()
+        {
             Sprite icon = SkyIslandMapMarkers.ExitIcon();
             foreach (Transform mark in root.Find("Markers/Exits"))
             {
@@ -139,29 +195,37 @@ namespace BossRush
                 string id = link.GetString("sourceId","");
                 if (shownRegion == "G" && id == "lift") continue;
                 string label = id == "adit" ? L10n.T("导流洞支洞口（可进出）","Diversion Adit Portal (Entry / Exit)") :
-                    id == "soundstage_0" ? L10n.T("片场活板门（下地下摄影棚）","Film Set Trapdoor (to the Sound Stage)") :
+                    id == "soundstage_0" ? L10n.T("片场活板门（下地下摄影棚）","Film Set Trapdoor (To the Sound Stage)") :
                     MoonwatchSession.LinkLabel(id,dest);
                 Place("Interact/" + link.GetString("id",""), label);
             }
+            // 地表的上下层走导航跳点，和跨场景入口分开登记。只标当前一侧的梯口。
+            if (owner.Region == "main" && shownRegion != "main")
+                foreach (var hop in nav.Hops)
+                {
+                    if (hop.GetString("kind", "") != "transition" || hop.GetString("layer", "") != shownRegion) continue;
+                    string id = hop.GetString("source", "");
+                    Place("Interact/" + id, MoonwatchSession.SurfaceLabel(id, shownRegion, hop.GetString("dest", "")));
+                }
             Vector3 userPin;
             if (pins.TryGetValue(shownRegion, out userPin))
                 Pin("mark",userPin,L10n.T("标记","Marker"),Color.white);
             if (shownRegion != "main") return;
-            owner.MarkResidents((key, position, title) => Pin(key, position, title, new Color(.65f, .96f, .84f)));
-            owner.MarkClues((key, position, title) => Pin(key, position, title, new Color(1, .83f, .4f)));
+            owner.MarkResidents((key, position, title) => Pin(key, position, title, new Color(.65f, .96f, .84f), null, Secondary));
+            owner.MarkClues((key, position, title) => Pin(key, position, title, new Color(1, .83f, .4f), null, Secondary));
             owner.RefreshObjective();
             if (cameras.Count != 0)
                 for (int i=0;i<cameras.Count;i++)
                     Pin("camera_" + i,cameras[i],L10n.T("监控拍到的守备","Guards Spotted on Camera"),Color.red);
-            Place("Interact/power", MoonwatchDevices.Power);
-            Place("POI/gantry", MoonwatchDevices.Crane);
+            Place("Interact/power", L10n.T("主电闸", "Main Breaker"));
+            Place("POI/gantry", L10n.T("门机开关", "Gantry Switch"));
             if (owner.MoonLanded) Place("Interact/moon_shards", L10n.T("月亮碎片", "Shattered Prop-Moon Wreckage"));
-            else if (owner.HasMoon) Place("POI/moon", MoonwatchSession.CutLabel);
+            else if (owner.HasMoon) Place("POI/moon", L10n.T("假月亮吊缆", "Prop-Moon Cable"));
             Place("Interact/well", L10n.T("泵房检修井（只能从洞里顶开）","Pump House Manhole (Opens from inside only)"));
             Place("Interact/outlet", L10n.T("水帘铁栅（只能从洞里推开）","Water-Curtain Grille (Opens from inside only)"));
             Place("POI/flood", owner.FloodPhase == "warning" || owner.FloodPhase == "peak"
-                ? L10n.T("泄洪淹没区（浅滩 / 低栈道 / 出水口暂封）","Floodway Submerged (Ford / Low Catwalk / Outlet Closed)")
-                : MoonwatchDevices.Lever);
+                ? L10n.T("泄洪淹没区\n浅滩、低栈道\n出水口暂封","Floodway Submerged\nFord, low catwalk\nand outlet closed")
+                : L10n.T("泄洪闸把手", "Floodgate Lever"));
             if (owner.Event == MoonwatchEvent.Moon) Place("Interact/projector", L10n.T("月亮亮了","Moonlit Set"));
             if (owner.HasSiege)
                 foreach (Transform mark in root.Find("Markers/Spawn/siege"))
@@ -204,25 +268,18 @@ namespace BossRush
                 sheet.imageWorldSize = settings.combinedSize = width;
                 dirty = true;
             }
-            bool jammed = unread || !nav.ShowsMap(shownRegion) || shownRegion == "main" && InStation(feet);
+            bool hidden = unread || !nav.ShowsMap(shownRegion);
+            bool jammed = hidden || owner.Region == "main" && InStation(feet);
             int code = exits.OpenMask() | (owner.HasSiege ? 1 << 11 : 0) |
                 ((owner.FloodPhase == "peak" || owner.FloodPhase == "warning") ? 1 << 12 : 0);
             if (!dirty && language == LocalizationManager.CurrentLanguage && sheet.noSignal == jammed && signature == code) return;
             signature = code;
             sheet.noSignal = jammed;
             // 站墙只隐去定位；人防未读图与无地图层则连底图一起隐藏。
-            sheet.hide = jammed && shownRegion != "main";
+            sheet.hide = hidden;
             language = LocalizationManager.CurrentLanguage;
             dirty = false;
             RebuildPoints();
-        }
-
-        private static bool Owns(MiniMapSettings value)
-        {
-            if (value == null || value.maps == null) return false;
-            foreach (MiniMapSettings.MapEntry entry in value.maps)
-                if (entry != null && entry.sprite != null && string.Equals(entry.sprite.name, SpriteName, StringComparison.Ordinal)) return true;
-            return false;
         }
 
         private static MethodInfo FindInstanceSetter()
@@ -291,14 +348,18 @@ namespace BossRush
             var title = NameField?.GetValue(view) as TMPro.TMP_Text;
             if (title) title.text = shownRegion == "main" ? MoonwatchRaidScene.DisplayName : MoonwatchSession.Destination(shownRegion);
             RestoreZoom();
+            float height = sheet.sprite.rect.height * sheet.imageWorldSize / sheet.sprite.rect.width;
+            // 官方 Setup 以宽度生成方形底图。只修正本层图幅，保留标记和右键坐标所在的世界空间。
+            foreach (var entry in display.GetComponentsInChildren<MiniMapDisplayEntry>())
+                if (entry.Master == display && entry.SceneID == sheet.SceneID)
+                    ((RectTransform)entry.transform).sizeDelta = new Vector2(sheet.imageWorldSize, height);
             if (shownRegion == "main") { view.CeneterPlayer(); return; }
             var frame = display.transform.parent as RectTransform;
             if (!frame || Zoom == null || ZoomMax == null || !floorPlan) return;
             originalMax = (float)ZoomMax.GetValue(view);
             originalZoom = (float)Zoom.GetValue(view,null);
             borrowed = view;
-            float height = floorPlan.rect.height * sheet.imageWorldSize / floorPlan.rect.width;
-            float scale = Mathf.Min(frame.rect.width*.76f/sheet.imageWorldSize,frame.rect.height*.62f/height);
+            float scale = Mathf.Min(frame.rect.width*.76f/sheet.imageWorldSize,frame.rect.height*.46f/height);
             ZoomMax.SetValue(view,scale);
             Zoom.SetValue(view,1f,null);
             Center?.Invoke(display,new object[]{Vector3.zero});

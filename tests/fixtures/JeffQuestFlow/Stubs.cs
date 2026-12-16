@@ -59,7 +59,11 @@ namespace UnityEngine
         public void SetActive(bool value) { activeSelf = value; }
     }
     public struct Color { public Color(float r, float g, float b, float a) { } }
-    public static class Time { public static float unscaledTime; }
+    public static class Time
+    {
+        public static float unscaledTime;
+        public static int frameCount { get { return (int)unscaledTime; } }
+    }
 }
 namespace HarmonyLib
 {
@@ -201,7 +205,7 @@ namespace Duckov.Quests
         private void Completed(Quest quest) { if (active.Remove(quest)) { HistoryQuests.Add(quest); completedQuests.Add(quest.ID); } }
         public object GenerateSaveData()
         {
-            return new SaveData { activeQuestsData = active.Select(q => (object)new Quest.SaveData {id=q.ID}).ToList(),
+            return new SaveData { activeQuestsData = ActiveQuests.Select(q => (object)new Quest.SaveData {id=q.ID}).ToList(),
                 historyQuestsData = HistoryQuests.Select(q => (object)new Quest.SaveData {id=q.ID}).ToList(),
                 completedQuests = completedQuests.ToList(), everInspectedQuest = EverInspectedQuest.ToList() };
         }

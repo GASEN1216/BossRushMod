@@ -375,6 +375,8 @@ echo(Moonwatch\MoonwatchTools.cs
 echo(Moonwatch\MoonwatchWatch.cs
 echo(Moonwatch\MoonwatchStage.cs
 echo(Moonwatch\MoonwatchLights.cs
+echo(Moonwatch\MoonwatchLampTable.cs
+echo(Moonwatch\MoonwatchLamps.cs
 echo(Moonwatch\MoonwatchShow.cs
 echo(Moonwatch\MoonwatchPlant.cs
 echo(Moonwatch\MoonwatchValley.cs
@@ -1934,6 +1936,45 @@ if %BUILD_EXIT_CODE% EQU 0 (
             goto :build_finished
         )
         echo Deployed to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\%MOD_NAME%.dll
+        REM Sync mod cover image (preview.png) and mod manifest (info.ini) to avoid stale files in game dir.
+        if exist "preview.png" (
+            copy /Y "preview.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\preview.png" >nul 2>nul
+            if errorlevel 1 (
+                echo ERROR: preview.png deployment failed.
+                set "BUILD_EXIT_CODE=1"
+            ) else (
+                fc /b "preview.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\preview.png" >nul
+                if errorlevel 1 (
+                    echo ERROR: Deployed preview.png differs from workspace preview.png.
+                    set "BUILD_EXIT_CODE=1"
+                ) else (
+                    echo Deployed preview.png to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\preview.png
+                )
+            )
+        ) else (
+            echo WARNING: preview.png missing in workspace; skipped cover deploy.
+        )
+        if exist "info.ini" (
+            findstr /C:"publishedFileId = 3612465423" "info.ini" >nul 2>nul
+            if errorlevel 1 (
+                echo WARNING: info.ini is missing expected publishedFileId = 3612465423.
+            )
+            copy /Y "info.ini" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\info.ini" >nul 2>nul
+            if errorlevel 1 (
+                echo ERROR: info.ini deployment failed.
+                set "BUILD_EXIT_CODE=1"
+            ) else (
+                fc /b "info.ini" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\info.ini" >nul
+                if errorlevel 1 (
+                    echo ERROR: Deployed info.ini differs from workspace info.ini.
+                    set "BUILD_EXIT_CODE=1"
+                ) else (
+                    echo Deployed info.ini to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\info.ini
+                )
+            )
+        ) else (
+            echo NOTE: info.ini not present in workspace; skipping info.ini deploy.
+        )
         REM Optional developer arena prototype bundle
         if exist "Assets\arenas\sky_island_raid" (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
@@ -1963,6 +2004,18 @@ if %BUILD_EXIT_CODE% EQU 0 (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
             copy /Y "Assets\arenas\lastshift_entry" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\lastshift_entry" >nul 2>nul
             echo Deployed Last Shift Yard warehouse entry bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
+        )
+        REM Moonwatch Vale raid scene bundle (author project MoonwatchBuilder, stage 5.6)
+        if exist "Assets\arenas\moonwatch_raid" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
+            copy /Y "Assets\arenas\moonwatch_raid" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\moonwatch_raid" >nul 2>nul
+            echo Deployed Moonwatch Vale raid scene bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
+        )
+        REM Moonwatch Vale base entry bundle (author project MoonwatchBuilder, stage 5.6)
+        if exist "Assets\arenas\moonwatch_entry" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
+            copy /Y "Assets\arenas\moonwatch_entry" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\moonwatch_entry" >nul 2>nul
+            echo Deployed Moonwatch Vale base entry bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
         )
         REM Scene transition curtain sets and backdrops (author project BossRushCurtainBuilder.BuildAndExit)
         if exist "Assets\arenas\bossrush_curtains" (
@@ -2041,6 +2094,13 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo WARNING: collectible model deploy failed.
             ) else (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
+            )
+        )
+        for %%F in (moonwatch_fx moonwatch_anim) do (
+            if exist "Assets\Moonwatch\%%F" (
+                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch"
+                copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\%%F" >nul
+                if errorlevel 1 echo WARNING: Moonwatch %%F deploy failed.
             )
         )
         REM Moonwatch models (.brcm) is read on demand by MoonwatchModels from <modDir>\Assets\Moonwatch\Models.

@@ -6,6 +6,7 @@ namespace BossRush
 {
     internal sealed class MoonwatchStoryData
     {
+        internal const int OldFilm = 1, Headcount = 2, PaperMoon = 4;
         internal int Pages, Told;
         internal bool HasReel, Bell, Greeted;
         internal bool Delivered { get { return (Pages & 8) != 0; } }
@@ -271,7 +272,9 @@ namespace BossRush
             int pages, told = 0;
             bool reel, bell, greeted;
             if (root == null || ReadSchemaVersion(raw) != Schema || !root.TryGetInt("pages", out pages)
-                || (root.GetProperty("told") != null && !root.TryGetInt("told", out told)) || (told & ~3) != 0
+                || (root.GetProperty("told") != null && !root.TryGetInt("told", out told))
+                || (told & ~(MoonwatchStoryData.OldFilm | MoonwatchStoryData.Headcount | MoonwatchStoryData.PaperMoon)) != 0
+                || ((told & MoonwatchStoryData.PaperMoon) != 0 && (told & MoonwatchStoryData.Headcount) == 0)
                 || (pages & ~31) != 0 || !root.TryGetBool("hasReel", out reel)
                 || !root.TryGetBool("bell", out bell) || !root.TryGetBool("greeted", out greeted)
                 || (reel && (pages & 12) != 4) || ((pages & 8) != 0 && (pages & 7) != 7)) return null;

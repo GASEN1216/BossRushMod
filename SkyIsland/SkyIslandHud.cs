@@ -258,6 +258,7 @@ namespace BossRush
         #endregion
 
         private Canvas canvas;
+        internal Transform OverlayRoot { get { return canvas ? canvas.transform : null; } }
         private CanvasGroup rootGroup;
         private GameObject card;
         private RectTransform cardRect;

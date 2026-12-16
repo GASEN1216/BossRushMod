@@ -29,6 +29,7 @@ namespace BossRush
         }
 
         internal void Leaving() { checkedStorage = false; }
+        internal void RefreshNotes() { pending = true; }
 
         internal void Tick()
         {
@@ -37,6 +38,7 @@ namespace BossRush
             try
             {
                 if (!Mirror(MoonwatchText.Pages, Current.Pages)) return;
+                if (MoonwatchRaidScene.Enabled && !MirrorDutyLog()) return;
                 pending = warned = false;
             }
             catch (Exception e)
@@ -44,6 +46,13 @@ namespace BossRush
                 if (!warned) Debug.LogWarning("[Moonwatch] NoteIndex " + e.Message);
                 warned = true;
             }
+        }
+
+        private static bool MirrorDutyLog()
+        {
+            int duty = MoonwatchRuntimeModule.Visits?.Duty ?? 0;
+            if (duty != 0) MoonwatchText.InjectDutyLog(duty);
+            return Mirror(new[] { MoonwatchText.DutyLogKey }, duty != 0 ? 1 : 0);
         }
 
         internal static bool Mirror(string[] keys, int pages)
@@ -73,6 +82,16 @@ namespace BossRush
             if (!persistence.Store(next)) return false;
             pending = true;
             return true;
+        }
+
+        // 早期档已经听过脚印那段，补说纸月亮即可。两段由同一场对话播完后再一起记。
+        internal string[][] ArchaeologistFinale()
+        {
+            var state = Current;
+            if (!state.Delivered || (state.Told & MoonwatchStoryData.PaperMoon) != 0) return null;
+            var moon = MoonwatchText.Pair("AR-02");
+            return (state.Told & MoonwatchStoryData.Headcount) != 0
+                ? new[] { moon } : new[] { MoonwatchText.Pair("AR-Finale"), moon };
         }
 
         internal void Told(int bit)

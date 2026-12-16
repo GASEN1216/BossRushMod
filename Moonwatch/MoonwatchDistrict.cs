@@ -22,9 +22,27 @@ namespace BossRush
         private CameraClearFlags savedClear;
         private Renderer roomFog;
         private bool savedFogOff;
+        private readonly HashSet<ParticleSystemRenderer> weatherParticles = new HashSet<ParticleSystemRenderer>();
         private readonly Dictionary<Renderer, bool> exteriorWeather = new Dictionary<Renderer, bool>();
 
-        // 各副图共用官方外景子场景，天气控制器不会自动识别进门。只隐藏室外粒子，不改天气或发射率。
+        // 本趟的 GameCamera 下有雨、雪和两组风暴。官方会停用粒子，绑定时也要收进来。
+        private void BindExteriorWeather()
+        {
+            var camera = GameCamera.Instance;
+            if (!camera || camera.gameObject.scene != entryScene) return;
+            foreach (var effect in camera.GetComponentsInChildren<WeatherFxControl>(true))
+            {
+                if (!effect.onlyOutDoor || effect.rainyFxParticles == null) continue;
+                foreach (var system in effect.rainyFxParticles)
+                {
+                    if (!system) continue;
+                    foreach (var particle in system.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                        weatherParticles.Add(particle);
+                }
+            }
+        }
+
+        // 各副图共用官方外景子场景。每次进门重新记下原值，副图之间换层时沿用同一份快照。
         private void SetInteriorWeather(bool inside)
         {
             if (!inside)
@@ -34,19 +52,11 @@ namespace BossRush
                 exteriorWeather.Clear();
                 return;
             }
-            foreach (var effect in FindObjectsOfType<WeatherFxControl>())
+            foreach (var particle in weatherParticles)
             {
-                if (!effect.onlyOutDoor || effect.rainyFxParticles == null) continue;
-                foreach (var system in effect.rainyFxParticles)
-                {
-                    if (!system) continue;
-                    foreach (var particle in system.GetComponentsInChildren<ParticleSystemRenderer>(true))
-                    {
-                        if (exteriorWeather.ContainsKey(particle)) continue;
-                        exteriorWeather.Add(particle, particle.forceRenderingOff);
-                        particle.forceRenderingOff = true;
-                    }
-                }
+                if (!particle || exteriorWeather.ContainsKey(particle)) continue;
+                exteriorWeather.Add(particle, particle.forceRenderingOff);
+                particle.forceRenderingOff = true;
             }
         }
 
@@ -82,10 +92,13 @@ namespace BossRush
         }
         private float daylight = 1;
         private readonly List<Light> hopperLamps = new List<Light>();
+        // 副图（导流洞、厂房内层、外区地下）灯位表的灯，走环境着色器灯数组；Session.Build 创建、Cleanup 释放。
+        private MoonwatchLamps lamps;
         internal bool HasTunnelChart { get; private set; }
 
         private void BindDistrict()
         {
+            BindExteriorWeather();
             mixing = states != null && states.HasMotion("mixer") && rng.Next(2) == 0;
             powerLine = root.transform.Find("Markers/PowerLine");
             if (states == null) return;
@@ -177,8 +190,9 @@ namespace BossRush
             Ambient("rapids_loop", peak && floodRemaining <= 177 && (low || region == "tunnel"));
             Ambient("mixer_loop", mixing && AtMixer(at), mixing ? states.Mover("mixer") : null);
             Ambient("kiln_loop", outside && NearDistrict(at, -117, 59, 48));
+            Ambient("kiln_fire_loop", outside && kilnOpen && NearDistrict(at, -88, 64, 48));
             Ambient("bandsaw_loop", outside && NearDistrict(at, -188, -336, 28));
-            Ambient("crusher_loop", conveyor && kiln);
+            Ambient("crusher_loop", conveyor && kilnAtStart);
             Ambient("belt_loop", conveyor);
             Ambient("belt_ride_loop", conveyor && MoonwatchRooms.BeltEnd(at.x - 1450, at.z) > 0);
             Ambient("market_loop", market && !marketClosed && (!NightShift() || NearDistrict(at, 44, -170, 17)));
@@ -263,6 +277,8 @@ namespace BossRush
                     ? 0 : marker && marker.Find("dark") ? .12f : 1;
             }
             SetDarkRoom(outOfPower || cinema || region == "air_raid" || region == "G" && tripped);
+            // 必须排在 SetTunnelLight 之后：同一帧里后写的全局量为准，人防由 SetTunnelLight 独占（MoonwatchLampTableGuard）。
+            lamps?.Apply(region, at, Powered, tripped, InspectionUnit);
         }
 
         // 望月川材质自己算完光照才写入 GBuffer。关闭官方太阳仍会留下作者预览的固定环境光。
@@ -317,10 +333,10 @@ namespace BossRush
                 go.transform.SetParent(root.transform, false);
                 for (int i = 0; i < 32; i++)
                     if ((mask & (1 << i)) != 0) { go.layer = i; break; }
-                darkRoom = go.AddComponent<Volume>();
                 float priority = 1;
-                foreach (var volume in FindObjectsOfType<Volume>())
-                    if (volume != darkRoom && volume.priority >= priority) priority = volume.priority + 1;
+                foreach (var volume in VolumeManager.instance.GetVolumes(mask))
+                    if (volume && volume.priority >= priority) priority = volume.priority + 1;
+                darkRoom = go.AddComponent<Volume>();
                 darkRoom.priority = priority;
                 darkRoom.isGlobal = true;
                 darkRoom.sharedProfile = nightProfile = ScriptableObject.CreateInstance<VolumeProfile>();
@@ -352,6 +368,7 @@ namespace BossRush
             SetTunnelLight(false);
             SetUnderground(false);
             SetInteriorWeather(false);
+            weatherParticles.Clear();
             background.Clear();
             world?.SetRoomBlackout(false);
             if (roomGrade)

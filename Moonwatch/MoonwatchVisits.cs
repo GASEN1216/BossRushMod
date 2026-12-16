@@ -108,6 +108,7 @@ namespace BossRush
             if (next.Notes == Notes && next.Duty == Duty && next.Gauge == Gauge) return true;
             if (!store.Store(next)) return false;
             if (next.Duty == 4095) MoonwatchHonors.Award("attendance");
+            MoonwatchRuntimeModule.Story?.RefreshNotes();
             string error;
             saves.RequestFlush(out error);
             return true;

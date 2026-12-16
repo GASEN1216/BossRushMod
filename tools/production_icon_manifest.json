@@ -3409,6 +3409,22 @@
     {
       "path": "Assets/Items/collectible_keepsake_2026_research_notes.png",
       "maxSize": 512
+    },
+    {
+      "path": "Assets/wiki_diagrams/moonwatch_map_zh.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_diagrams/moonwatch_map_en.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_diagrams/moonwatch_dam_zh.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_diagrams/moonwatch_dam_en.png",
+      "maxSize": 1024
     }
   ],
   "legacyTextures": [

@@ -1094,3 +1094,97 @@ owner 新 L3 日志 `20261107_170000_978` 已确认上一版码头/镇区 P95 38
 - 文档：Wiki 中英「重铸系统 · 属性变化范围」写明顶档与配件不计入差值；repowiki「重铸系统」同步。
 - 观察未改：出厂值正好是 2、3 这类整数的倍率按整数取整（2 → 只能是 1 / 2 / 3），属 11-25 的整数判定，是否改由 owner 定。
 - 实机清单见 `CODE_REVIEW_FINDINGS.md` CR-2026-11-27-004 至 006。
+
+## 2026-11-28 祝融喷火器来路改小明任务 590218 + 蓝图 500222，火焰改用游戏里现成的火（COMPAT / SCHEMA+；新 TypeID、新官方任务；L2 + 正式真编译部署；L3 待 owner）
+
+- 依据：owner「第一次击杀龙皇之后小明那会刷一个任务，要求上交一个逆鳞，任务奖励是武器本体和蓝图，同时小明那会开放蓝图购买」；看完方案「同意」（授权官方任务 590218、撤掉折翎的兵器架），并要求特效与图标向焚天龙铳对齐、复用游戏内已有的火焰粒子。
+- 来路（`ZhurongMingQuest` / `ZhurongAcquisitionPersistence`，新增）：小明（`QuestGiverID.Ming`）任务「龙鳞里的火」登记共享 `OfficialQuestProjection`；可接 = 本槽没接没交、在基地、主角活着、`AchievementTracker.TotalDragonKingKills > 0`（全局累计，旧档打过直接可接）。提交身上一枚逆鳞，奖励枪 500221 + 蓝图 500222。事实写新槽位键 `BossRush_Zhurong_Acquisition_v1`（`accepted` / `completed` / `formulaUnlocked`），交付事务把核心的资产采集器留到物理保存成功，「已交」与背包变化同批落盘。没有局内目标，死亡不撤销接取。
+- 蓝图与配方（`ZhurongBlueprint`，新增）：蓝图克隆官方「蓝图：AK-47」286，零新增 bundle，`formulaID = BossRush_Zhurong`，品质 5、价值 1000，图标用官方蓝图同一张图（`Assets/Items/zhurong_blueprint.png`，`production_icons` 已重打 526 Sprite）。配方反射追加进 `CraftingFormulaCollection.list`：1 逆鳞 + 4 赤核碎片 309 + 4 高级武器零件 663、不花钱、标签 `WorkBenchAdvanced`。解锁事实不写官方 `Crafting/UnlockedFormulaIDs`：`UnlockFormula` 前置接走本配方、`IsFormulaUnlocked` 后置按 Mod 事实回答（官方工作台列表经它过滤），`FormulasRegisterView.OnSubmitButtonClicked` 前置在事实写不进时拦下、蓝图不被收走。交过任务、未录入时小明 `Merchant_Ming` 货架头插一张蓝图（20,000、库存 1，写法同收藏册上架，库存随官方商店存档写下），录入后撤下；卖给商人回 500。
+- 撤兵器架：删 `ZhurongShop.cs`（编译清单同步）、`PermanentDuckNpcInteractable` 的祝融分支、`ZhurongConfig.VendorNpcId / ShellCost`；`DuckNpcs.json` 折翎不开店、去掉两句龙头枪问候；物品说明来路句与来源行改成小明。`PermanentDuckNpcDialogue` 夹具改为 3 家开店。
+- 表现（`ZhurongFlameFx` / `ZhurongRuntime` / `ReforgeDataPersistence`）：新增 `ZhurongOfficialFire` 从带火 AK-47 862 借材质：火芯 / 火身 / 开喷火球 / 引火苗用枪口火子物体「Fire」（燃烧弹火球 8×8 序列帧），新增翻滚火团层与命中燎火 / 溅火 / 落地火用燃烧效果 `buffFxPfb` 的火焰材质，火星用其「Spark」；读不到的层退回程序化材质并打 Dev 日志。手持时 `Bind` 调 `DragonBreathWeaponConfig.TryAddFireEffectsToGraphic`，枪身烟、火星与暖光和焚天龙铳同一套；陈列柜 `ShowcaseWeaponEffects` 同样登记。卸载路径清 `ZhurongOfficialFire` 缓存。
+- 图标：枪的图标按焚天龙铳画风写了重画说明 `docs/guides/images/zhurong-icon/重画说明.md`（附参考图），交生图师，现用图未换。
+- 接线：`BossRushItemIds.ZhurongBlueprint = 500222`、动态注册计划（`RuntimeItemFallback` 克隆）、`ModItemIcons`、`production_icon_manifest`、掉落黑名单数据与 fallback、本地化随 `ZhurongWeaponConfig.InjectLocalization` 重注入、`ExplorationRuntimeRegistration` 注册模块一次。台账：AGENTS.md §4.3（500001-500222，下一可用 500223）与 §10 例外清单、`docs/contracts.md` §1 / 槽位键 / 任务表、物品 ID 表。
+- 文档：WikiContent 与 wiki-site 中英喷火器页重写来路与视觉反馈（图集折翎立绘换焚天龙皇），装备 / NPC 总览、天空岛页（商店段与云蚋对策）、捐赠物品页同步，英文捐赠页「His weapon idea」改中性写法；临时目录跑 sync 与手改页逐字一致（只差行尾）。repowiki「祝融喷火器（Zhurong）」与「自定义武器系统」索引改来路、表现、新文件链接。`GameplayCoverage.json` 的 `M_EQ_ZHURONG_01` 改为任务 / 蓝图 / 工作台 / 货架流程，`03` 补官方火材质与手持火效判据。
+- 守卫：`ZhurongWiringGuard` 改写来路段并新增官方火材质读取顺序、手持与陈列火效、任务可接顺序 / 提交物 / 奖励、采集义务、配方常量与三个补丁目标、注册计划、兵器架已撤、中英 Wiki 配方与补货价；反向 9 处（去手持火效、去陈列火效、不借官方火、可接不看龙皇、赤核碎片改 5、补货倍数改 25、补丁目标改名、采集义务恒假、Wiki 价格写错）均转红并按 SHA-256 还原。补丁目标那一处首轮没转红，补了三条 `[HarmonyPatch]` 目标断言后转红。`DynamicItemInitialization` 夹具补 `ZhurongBlueprint` 桩。
+- 验证：全量守卫 802 条全过；全量执行回归 171 / 3，三条红里 `DynamicItemInitialization` 是缺桩（补后通过），`AuditCombatSeptember`、`SkyIslandCombatRuntime` 是本次 shell 没设官方 DLL 环境变量（设 `GAME_PATH` / `BOSSRUSH_GAME_MANAGED` / `BOSSRUSH_HARMONY_DLL` 后单跑通过），合计 174 / 0；隔离与正式两次真编译均 `Build succeeded!`；Wiki `vitepress build` 通过、导航 80 条通过。正式构建已部署，游戏目录 `BossRush.dll`、`Assets/ui/production_icons`（手动拷）、蓝图图标、`DuckNpcs.json`、`LootBlacklist.json`、WikiContent 按 SHA-256 与仓库一致；旧图标包留在 `Build/icons-zhurong-blueprint-20261128/previous_production_icons`。
+- L3 待 owner（清单见 `M_EQ_ZHURONG_01`、`03`）：①打过龙皇后小明有任务、没打过没有；②交付收走逆鳞、给枪和蓝图，读档不丢不重；③卖掉蓝图后小明货架 20,000 有一张，录入后撤下；④工作台录入后配方出现、材料对、能做出枪——`IsFormulaUnlocked` 是很小的官方方法，若被调用方内联则补丁不生效，不合格 = 录入提示成功但工作台没有配方；⑤喷出来的火看得出序列帧在动、手持和陈列时枪身冒烟带火星，Dev 日志出现「官方火焰材质缺项」即不合格；⑥折翎不再有兵器架。性能未采样。
+- 下一版更新日志要写：祝融喷火器与捐赠物品、来路是小明任务与蓝图、折翎 / 钟守贝壳兑换去掉不生效的折扣。
+
+## 2026-11-28 玩家反馈两项：阿稳不收花冠 / 冠军之影的箱子；潮闸镇防水袋不加负重上限（COMPAT；L2 + 隔离正式真编译；L3 待 owner）
+
+- 阿稳扫箱：扫箱令、付费扫箱、垃圾桶清箱只认带 `BossRushLootboxMarker` 的箱子。BossRush 竞技场里只有走随机奖励箱漏斗的 Boss 箱和 Mode E/F 的箱子带标记；蚀日花冠、冠军之影刻意不接漏斗（专属掉落在官方建箱前入箱，见两个 `*PoolAdapter.cs`），官方尸体箱从没被标记，关掉随机掉落时所有原版箱也一样。改为 `WavesArenaRuntimeModule.HandleBossDeath` 过了本波成员校验后，给死亡点 3 米内的尸体箱补标记（排到下一帧、带 15 帧重试；漏斗箱重复处理是幂等的）。不改两只 Boss 的控制器与夹具。未覆盖：两只 Boss 作为非本波乱入实例出现时的箱子。
+- 防水袋：Mod 侧代码自潮闸镇上线后没改过，查不到版本回归；能确认的缺口是 `TidegateInventory.Has` 只认背包最外层，放进收纳容器里的防水袋 / 鸭蹼不算（怀表、手轮早就按整棵物品树认）。`Has` 改为先查最外层、找不到再整树遍历（每 0.5 秒一次，只在潮闸镇里）。两个防水袋不叠加，照旧。
+- 验证：主工作区全量守卫 802 条全过（当时含另一会话未提交的祝融改动）；执行回归 `TidegateWater`、`TidegateStoryTransactions`、`TidegateCargo`、`AwenLootSweepRuntime`、`WavesArenaPresetWeight` 全过；HEAD 加本次两处改动的隔离签出正式真编译 `Build succeeded!`，游戏目录 DLL 未变（未部署）。repowiki 阿稳、潮闸镇两篇同步。
+- L3 待 owner：①普通 BossRush 打死花冠、冠军之影后用扫箱令，阿稳应跑去收它们的箱子，不合格 = 气泡「现在还没有箱子可扫」或箱子留在原地；②关随机掉落再打任意 Boss，同上；③潮闸镇把防水袋放进背包里的收纳容器，HUD「负重 x/20」，不合格 = 仍是 /14。若玩家的防水袋本来就在背包最外层，则①③之外的原因还没找到，要问玩家具体放法与 HUD 读数。
+
+## 2026-11-28 祝融喷火器全面审核与接入：结算挪到 Init 前、撞墙火、落地火、瞄准对齐、判定铺满扇面、折翎台词、贝壳不打折（COMPAT / WIRE+；L1/L2 + 隔离真编译；L3 待 owner）
+
+- 依据：owner「全面审核一下喷火器的代码，确保特效足够优秀并且代码都足够好」。审的是 `Integration/NewWeapons/Zhurong/` 8 个文件与它挂到的官方出弹 / 子弹 / 背包链路，对照 `鸭科夫源码/`。
+- 结算（`ZhurongCombat` / `ZhurongPatches`）：
+  - 原来在 `ShootOneBullet` 后置改 `projInst.context`，此时官方 `Projectile.Init` 已经跑完，挂在 Init 后置上的丧尸模式奖励（穿甲 +25% 被 `agent.ArmorPiercing + gain` 覆盖）、云蚋弹道预判（读到放大前的射程）都吃亏。改为 `ShootOneBullet` 前置在官方两个早退条件之外登记这一股、`Projectile.Init(ProjectileContext)` 前置按引用结算一次、后置清登记；武器编号与枪设置对不上原样放行。全游戏每发子弹多一次静态引用判空。
+  - 点燃几率：官方按弹药 `buffChanceMultiplier` 打折，离线读官方表 650 为 0.6、918 与 1162 为 1.0，小能量弹实际只有 21%，与说明的 35% 不符；改为只往上补到枪面板几率，不压低别处加的。
+- 撞墙（`ZhurongFlameProjectile`）：原模板把 `hitFx` 清成 null，官方撞墙时为空退回金属弹 `BulletHitObsticleFx`，喷火时每秒几十份白色火星碎屑。换成挂 `ZhurongFlameImpact` 的转发体（失活常驻父物体下，模板自身 Awake 不跑），官方实例化后把撞墙点交给 `ZhurongRuntime.OnFlameImpact` 画顺墙溅火（限频 0.06 秒）再销毁自己。
+- 表现（`ZhurongFlameFx` / `ZhurongRuntime`）：开喷火球、残烟、命中火舌火星、溅火、落地火改由四个常驻世界空间发射器 `EmitParams` 发，不再每次命中建 GameObject；喷流对墙层射线截短不穿墙；喷流末端向下打地面层射线画贴地火苗（约每秒 26 簇，打不到地不画）；暖光顺火流前探到 0.35 倍可见射程、不越过墙；喷流朝向照官方 `TransToFire` 朝瞄准点，原来按枪口朝向画、与真实弹道有偏差。
+- 背包：官方按口径字符串相等高亮可装的弹，祝融口径常量是 PWS，大型能量弹不亮；`InventoryEntry.ShouldHighlight` 后置在选中祝融时补亮 PWL（官方已亮或没选中枪时第一行返回）。
+- owner 看完审核报告与接入方案后「全部修复」，同日补做：
+  - 判定铺满扇面（`ZhurongConfig` / `ZhurongWeaponConfig` / `ZhurongRuntime`）：官方把几股火等距排在 `ShotAngle` 里、每股只加 ±0.6°～1.5° 的逐发散布，34° 扇面里股与股之间是固定的缝（小能量弹 7 米处约 2 米），站在缝里的敌人烧不到。改为 `ShotAngle` 22° 只排中心线，散布默认与上限都取 12°（腰射，瞄准 6°），每股在自己那一格里随机摆，小能量弹三格连起来正好铺满 34°、大型能量弹五股互相重叠。没选加大子弹半径：官方 `SphereCastAll` 对墙层同样生效，贴墙喷会被擦到的墙截住、起点嵌墙时当场停。画面锥半角改按实时 `(ShotAngle + CurrentScatter) / 2` 画，数值上与原来的 17° / 8.5° 相同；`ShotAngle` 不在重铸池里，散布可重铸，画面跟着实时值收放。代价：腰射远处单点的命中率按面积摊薄（总输出不变），远距离点名靠瞄准。
+  - 折翎台词（`DuckNpcs.json`）：问候气泡 0 级档加「架上那把龙头枪，是封路那年从硬闯的人手里缴的……」，5 级档加「夜里那些蚋，刀砍不着，火燎得着……拿贝壳来换」，都是见闻、不讲数值；好感剧情原样不动。
+  - 云蚋（Wiki）：喷火器页 tip 与天空岛页「夜里的云蚋」（躲子弹一句与对策清单）写进喷火器，依据云蚋闪避预算 5、每秒回 1、冷却 0.22 秒对连续多股火（L1 静态推断，实机待验）。
+  - 贝壳不打折：折翎、钟守两家只收贝壳、按固定枚数结算，蓝图却登记了 5/8/10 级折扣，升级横幅与好感页签写出兑换时不生效的折扣；删掉这两条 `discountsByLevel`（浮舟、闸伯是现金商店，不动）。`PermanentDuckNpcDialogue` 夹具改钉「不登记折扣」，`ZhurongWiringGuard` 同查。下一版更新日志要写这条（v2.3.6 日志曾写钟守给折扣）。
+  - 不改：60 贝壳兑换不限次数，与钟守匣子一致。
+  - 署名：owner「喷火器是『卢敖』这位捐赠者的」，`DonorItems` 登记表、中英「捐赠物品」专页与喷火器页（WikiContent + wiki-site）、repowiki、`docs/contracts.md` 与物品 ID 表由「想要成为成都市传说」改为「卢敖」（英文页写「卢敖」 (Lu Ao)）；上面 11-27 一节记的是当时的 QQ 昵称，原样保留。
+  - 补做部分的验证：`ZhurongWiringGuard` 新增判定覆盖与不打折断言，反向 7 处（摆动改 10°、瞄准不减半、ShotAngle 改回 34°、腰射 / 瞄准散布上限改回旧值、画面半角只用 ShotAngle、钟守加回折扣）均转红并按 SHA-256 还原；`PermanentDuckNpcDialogue` 夹具在折翎加回折扣时转红、还原后通过。全量守卫 802 条全过；隔离工作树正式真编译 0 错误 0 警告（未部署）；相关回归 8 个（含 `SilenceBellRules`、`SkyIslandMarriage`）全过；Wiki 站点构建与导航 80 条通过。
+- 守卫：`ZhurongWiringGuard` 补 Init 重载与结算顺序、登记一次消费并核对编号与枪设置、不再写 `___projInst` / `stream.context=`、点燃统一、`hitFx` 不清空且是转发体、转发体先转发后销毁、模板在失活父物体下、卸载销毁父物体；反向 8 处均转红并按字节还原。主工作区全量守卫 802 条全过（含另一会话未提交的 `WavesArena/WavesArenaRuntimeModule_WaveDeaths.cs`）。
+- 编译与回归：隔离工作树（`GAME_PATH` 指 Managed 拷贝）真编译 0 错误 0 警告，源码与主工作区按 blob 哈希一致；未部署，游戏目录 DLL 未动。相关夹具 `DynamicItemInitialization`、`HarmonyBindingSecondReview`、`ManualEquipmentRecovery`、`PermanentDuckNpcDialogue`、`SkyIslandCombatRuntime`、`ZombieModeRewardRuntime` 全过；全量执行回归 173 / 1，唯一红 `TidegateExportOrigin` 是本地 HTTP 夹具并发时连接被中止（WinError 10053），单跑通过。
+- 文档：WikiContent 与 wiki-site 中英装备页补撞墙溅火、落地火、暖光前探、三种弹都点燃 35%、丧尸模式加成照常叠加、背包高亮；repowiki「祝融喷火器（Zhurong）」改结算时机、撞墙转发体与表现。
+- 实机：`GameplayCoverage.json` 的 `M_EQ_ZHURONG_02`（小能量弹点燃频率、背包高亮）、`03`（撞墙、落地火、暖光、朝向）补了步骤与不合格条件，新增 `06`（丧尸模式穿甲 / 元素奖励叠加、云蚋）。L3 全部待 owner；性能未采样（`05`）。
+
+## 2026-11-28 性能审查：宿主 OnGUI 只进 Dev 构建、出征令属性刷新去重（COMPAT，不改存档与数值；L1/L2 + Dev 与正式真编译部署；L3 待 owner，性能未采样）
+
+- 依据：owner「全面查看我们的项目代码，看看有没有哪里可以优化性能的地方？前提是所有功能都要能用不能修改游戏内实际表现……尤其是出征令」。
+- 范围：编译清单里全部 Update / LateUpdate / FixedUpdate / OnGUI、常驻协程循环、FindObjects* 调用点与 Harmony 补丁的早返；出征令 `WavesArena/Trials/` 全部部件、角标 HUD、标题幕、悬赏令面板与竞技场模块的 Tick / 登记表 / 掉落模板。热路径大多已有按帧缓存门控、零分配受伤回调、节流扫描与 O(1) 早返；出征令不开的局不建 `ArenaTrials`，各补丁第一句早返。能零表现差收掉的只有下面两处，见 [CR-2026-11-28-001、002](CODE_REVIEW_FINDINGS.md)。
+- 宿主 OnGUI（`ModBehaviour.cs`）：只转发 F2 物品生成器、婚姻测试、FPS 三个调试面板，三者都要 DevMode，正式构建 `DevModeEnabled` 是常量 false（F2 开关同样要 DevMode）。Unity 每帧都要对定义了 OnGUI 的组件跑 IMGUI 事件，正式版里这一份白跑。改为整段 `#if BOSSRUSH_DEV`，Dev 构建照旧。对正式 `Build\BossRush.dll` 做反射：`ModBehaviour` 已无 `OnGUI`，`Update` 照在。`InventoryInspector` 的 OnGUI 只在 DevMode 下挂组件，不动。代价：只改源码常量 `HardcodedDevModeEnabled = true`、不注入 `BOSSRUSH_DEV` 的调试方式不再画这三个面板（源码注释本来就要求走 `BOSSRUSH_DEV`）。原来那行历史注释并进新注释，净增 1 行，宿主 partial 预算用满 19659 行。
+- 出征令属性刷新（`WavesArena/Trials/ArenaTrials.cs`）：原来每次置脏都把玩家和每个敌人身上的战规修饰全摘再挂（敌人每人最多 11 条、玩家最多 16 条，每条重新分配 Modifier 与记录、属性置脏两次）；开波收波、换天象、冰封集合变化、狂暴、护卫来去都对全体敌人整轮重挂。改为先合成，同一个人（敌人）、同一件角色 Item、逐字段精确相等时跳过摘挂，玩家跳过分支照样 `ClampPlayerHealth`。
+  - 等价依据：各部件的 `ContributePlayer / ContributeFoe` 只读自身状态、不读角色属性，先合成后摘与原先先摘后合成算出同一组数。
+  - 官方 `Stat.OnSetDirty` 只有 UI（`ItemStatEntry`、`MainCharacterStatValueDisplay`）订阅，`Health.OnMaxHealthChange` 只有血条订阅。
+  - 官方按来源整批摘修饰只摘自己的来源（`Item` 的 endowment、`AICharacterController`），战规修饰只有本类会摘。
+  - 唯一差别：原先重挂会把修饰挪到列表末尾，`Stat.Recalculate` 是不稳定排序，同类乘法先后可能变，结果最后一位浮点会抖；去重后不再抖。
+  - 快照随修饰一起丢：敌人倒下、销毁（stale 扫描）、收尾、玩家不在。
+- 守卫：
+  - `ArchitectureStructureGuard` 新增：宿主 OnGUI 必须在 `#if BOSSRUSH_DEV … #endif` 里、不带 `#else`、全文件只有一个。反向 2 处（去掉 `#if`、补 `#else` 空 OnGUI）转红，并按 SHA-256 还原。
+  - `ArenaTrialsGuard` 新增第 12 条 [StatRefresh]，钉住六点：两个 `SameAs` 逐字段比全、先合成后摘挂、跳过判断之前不摘、玩家跳过照样夹血、挂完才记快照、三处摘修饰同步丢快照。反向 4 处（SameAs 漏比 Taken、敌人倒下不丢快照、跳过不夹血、跳过判断前多摘一次）均转红并还原。第 4 处首轮没转红，补「跳过前不得摘」两条后转红。
+  - `PersistentHudVisibilityGuard` 的 OnGUI 登记说明补「只在 Dev 构建编入」。
+- 验证：
+  - 全量守卫 802 条全过（台账与 repowiki 之前跑），写完台账后台账与 repowiki 相关守卫复跑通过。
+  - 执行回归 `ArenaHostRemainder`、`AuditModeLifecycle`、`ModuleOwnerCleanup`、`EntryAndReforgeCompatibility` 4 / 0。没有夹具直接编进 `ArenaTrials.cs`，去重的执行正确性只有 L1 静态推断与 L2 结构守卫。
+  - Dev 构建与正式构建都 0 错误 0 警告。正式构建最后跑并部署，游戏目录 `BossRush.dll` 与 `Build\` 按 SHA-256 一致（`73E09B48…`）。
+  - repowiki「标准 BossRush 模式」「调试菜单系统」已同步。
+- 看过但不改（理由）：
+  - `BossRushFxKit.PlayBurst` 每次新建粒子物体：换对象池要动可见表现的生命周期，只在事件时发，也没有采样证据。
+  - `BossRushInkSkin.PlaySfxAt` 每次拼路径加 `File.Exists`：只在 UI 事件时调，收益极小，资源入口另有统一守卫。
+  - `BossRushUI.IsOfficialHudHidden` 反射读 `hideTokens`：每帧一次字段读取，可忽略。
+  - `TryCleanNonBossRushDaXingXing` 按名字扫描：每 0.5 秒一次，已节流。
+  - 血债逐条属性比对：整体比对已覆盖大头。
+- L3 待 owner（性能没采样，不宣称有可感提升）：
+  - [L3-PERF-01] 正式构建进困难或噩梦出征令，打到有冰封天灾、狂暴或护驾词缀的波次。冰封减速进出即生效、狂暴后首领加速加伤、护卫在时首领减伤，换天象后视野随之变化，血债每挨一下生命上限少一格。不合格：出冰封后速度不恢复、狂暴后敌人不变快、护卫全倒后首领仍减伤、血债扣上限不跟着挨打变。
+  - [L3-PERF-02] Dev 构建按 F2 仍弹出物品生成器，FPS 计数照常显示。不合格：不弹或不显示。
+
+## 2026-11-29 v2.7.2 发版准备：中英更新日志、版本号、工坊简介（SAFE / OPERATIONAL；L2 + 正式真编译部署；未提交、未推送）
+
+- 范围：v2.7.1（`0f9447fea`，已上工坊）之后的全部改动——已提交的 `f8c08a4f`～`76f0cb82`，加工作区未提交的祝融火流改版与复核、签到与好感星露谷减负、复审 CR-2026-11-29-001～014 的修复与追加修复。
+- 更新日志：新增 `WikiContent/zh|en/changelog__v2_7_2.md`（祝融喷火器、捐赠物品、小明任务与蓝图来路；代签、每周两件礼、衰减 2 点；重铸拉满 1 倍价值、保底 80 倍；阿稳尸体箱、潮闸镇防水袋与鸭蹼、无声钟守折扣三项修复；出征令与宿主 OnGUI 两处性能），`catalog.tsv` 插在总览之后、其余日志顺序各 +1，中英总览补 2.7.x 主线、v2.7.2 段与「最新」提示。未发布版本内部的回归（复审 001、004～007 等）不写进日志。
+- Wiki 站点：整站 sync 前给 `wiki-site/docs` 做字节快照，sync 后只差行尾的 8 页按快照还原，只留新日志两页与两份总览；`vitepress build` 通过、RSS 61 个版本，导航 80 条通过。
+- 版本号：`info.ini` 2.7.1 → 2.7.2（不进 git），已拷进游戏 `Mods/BossRush/`，SHA-256 一致。
+- 工坊简介：`D:\code\ykf\a.md` / `b.md` 的 v2.7.1 段换成 v2.7.2、Wiki 链接指向 v2.7.2（预算只够放一个版本段）；`workshop_description_budget.py` 两份 OK（7699 / 7697，上限 7700）。
+- 验证：全量守卫 804 / 0；全量执行回归 174 / 0（`AuditCombatSeptember` 补 `GAME_PATH` 后单跑通过，`EclipseBloomParticles` 单跑通过）；PowerShell 正式真编译 `Build succeeded!`，未设 `BOSSRUSH_DEV_BUILD`，`check_dll_identifiers --expect absent` 30 个 Dev 标识全无；`Build/BossRush.dll` 与游戏目录同为 `23A573BA92EF0917A5EE1CF8349ED61C9F82C9A888C2A43B663D42B1FAD19E36`，资源发布 82 个包 SHA-256 校验通过，`production_icons`（`9d7a244b…`）与 `zhurong_equipment`（`b1c9de3a…`）与仓库一致，WikiContent 已随构建部署。
+- 未做：提交与推送、工坊上传（owner 自己贴简介）。本版新内容的 L3 仍未实机：祝融 `M_EQ_ZHURONG_01`～`06`、签到好感 [L3-STARDEW-01..05]、重铸 [L3-REFORGE-PRICE-04..06]，以及本日复审一节的 12 条清单。
+
+## 2026-11-30 守卫与回归提速：注释剥离换等价快路径、清理 Build/ 历史目录、运行器自动回收临时目录（SAFE，只动测试工具与本机产物；L2；未提交）
+
+- 起因：owner 问守卫、回归、编译、站点构建为什么每次都慢。实测（16 核本机）：守卫全量 180 秒；回归全量 410 秒，其中 `FieldAdventureVisuals` 占 328 秒；正式编译加部署 23～27 秒（csc 约 7 秒）；`vitepress build` 约 49 秒。
+- 守卫：`tests/cs_source_util.strip_comments` 原来逐字符循环，单 `PersistentHudVisibilityGuard` 就耗 150 秒。现改成按原状态机语义切词的正则，原实现留作 `_strip_comments_reference`。新增 `tests/CsSourceUtilEquivalenceTests.py` 逐字节比对：git 跟踪的 1880 个 .cs、28 条边界用例、2 万条随机串；另一次性比对了含官方反编译源的 5347 个文件，全部一致。反向验证两处（删掉逐字字符串的 `""` 分支、去掉普通字符串的换行终止）都转红，已按 SHA-256 还原。`clean_source` 加 `lru_cache`。`tools/run_guards.py` 按 `Build/guard-durations.json` 里上次的耗时从长到短派发。实测并发 16 比 8 慢，瓶颈是磁盘读写。
+- Build/：清理前有 5.2 万个目录、26 GB，约 50 个先遍历整个仓库再过滤的守卫每个多花约 3 秒。经 owner 同意，删掉 95 个无代码引用的历史审查、实测目录、`rdt/` 下 144 个旧目录和 2706 个 mkdtemp 临时目录。美术与图标暂存、`Release240`、`resource-release-backups`、`verification`、Blender 和原型快照，以及今天还有写入的 `content-building-ownership` 都保留。清理后剩 1 万个目录、7.8 GB，遍历整个仓库 0.61 秒。
+- 防再积：`run_project_fixture` 通过后删掉本次目录，失败的保留。聚合入口跑完后调用 `prune_invocation_dirs`，按 mkdtemp 命名回收，每组留最新一份和 `latest-result.json` 指向的那份，1 小时内新建的不动；`--prune-only` 只做回收。`ResourceDeploymentPropertyTest` 通过后删掉自己的 `Build/rdt/<uuid>`。
+- 验证：守卫全量 805 / 0，58.2 秒；回归全量 174 / 0（设了 `GAME_PATH`、`BOSSRUSH_GAME_MANAGED`、`BOSSRUSH_HARMONY_DLL`），6 分钟，主要还是 `FieldAdventureVisuals` 的 7 次 Unity 批处理。`SourceOnlyGuardProfileTests`、`GuardRunnerChangedPathsTests`、`RuntimeRegressionRunner` 通过。正式编译在 scratchpad 的假 `GAME_PATH` 上计时，没有部署到游戏目录。测时机器上另有 dotnet / node 进程，单项耗时有噪声。
+- 同日追加（owner 同意「改成按需跑」）：`FieldAdventureVisuals` 的 6 个宝箱怪变异探针改为按输入指纹决定是否运行。整轮通过后，把隔离工程的 25 项输入 SHA-256 和探针结论记进 `Build/FieldAdventureVisuals/mimic-negative-probes-passed.json`；输入包括生产源码、宿主替身、回归脚本、资源包、`run.py` 和 Unity 编辑器路径。下次输入逐字节相同就只跑基线，并打印 `SKIP` 及沿用的是哪一次；`--force-mimic-negative-probe` 或 `BOSSRUSH_FULL_PROBES=1` 强制重跑。实测：首跑 6 个探针全部按预期转红，4 分 37 秒；二跑沿用记录，42 秒；离线核对过改动任一输入、换编辑器、记录损坏都会重新全跑。回归全量从 6 分钟降到 3 分 36 秒，174 / 0。
+- 未做：编译部署只拷变化文件约省 10 秒，属构建改造，没动。

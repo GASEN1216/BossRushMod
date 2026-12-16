@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Pathfinding;
 
@@ -13,6 +14,34 @@ namespace BossRush
         private int roofWarnings;
         private float hoistTime, leapTime, roofAt;
         private Vector3 underRope, takeoff, contact;
+        private List<GameObject> rail;
+        private bool railHeld;
+
+        // 套索站在栈道上时，桥上的护绳照官方 HalfObsticle 的做法登记进它的 nearByHalfObsticles，
+        // 本图视线（Sees）不把登记过的半掩体算遮挡，套绳不再被身前护绳挡住。下了栈道或桥断就撤回。
+        // 子弹不受影响：官方枪械虽给非主角持枪人追加这份名单，Projectile.Init 随后会重建已命中列表，原版敌人也一样。
+        private void HoldRail(Post p)
+        {
+            bool want = !bridgeCut && p.Surface == "canopy";
+            if (want == railHeld) return;
+            if (rail == null)
+            {
+                rail = new List<GameObject>();
+                var whole = root.transform.Find("States/outer.rope/whole");
+                int wall = MoonwatchWorld.WallLayer;
+                if (whole)
+                    foreach (var shape in whole.GetComponentsInChildren<Collider>(true))
+                    {
+                        if (shape.isTrigger || shape.gameObject.layer != wall) continue;
+                        rail.Add(shape.gameObject);
+                        foreach (Transform sensor in shape.transform)
+                            if (sensor.name == "MoonwatchSceneryHit") rail.Add(sensor.gameObject);
+                    }
+            }
+            if (want) p.Actor.AddnearByHalfObsticles(rail);
+            else p.Actor.RemoveNearByHalfObsticles(rail);
+            railHeld = want;
+        }
 
         private bool BelowBridge(Vector3 at, out Vector3 floor)
         {
@@ -134,29 +163,56 @@ namespace BossRush
             return false;
         }
 
+        // 预告前先判弧线：扑不到的位置（屋檐死角）不预告，免得屋瓦响了三声却不下来。
+        private bool PlanPounce(Post cat, Vector3 feet, out Vector3 landing)
+        {
+            landing = feet;
+            return leaper == null && cat.Actor.movementControl && TryLanding(surface, feet, out landing) &&
+                LeapClear(cat.Actor.transform.position, landing);
+        }
+
         private void StartPounce(Post cat, Vector3 at)
         {
             if (leaper != null || !cat.Actor.movementControl || !TryLanding(surface, at, out contact)) return;
             takeoff = cat.Actor.transform.position;
-            if ((takeoff - contact).sqrMagnitude > 225 || world.Sheltered(contact)) return;
-            // 视线会撞到屋檐，判真实抛物线。分段检查实体墙和上层楼板，不能借跳跃穿屋顶。
-            var previous = takeoff;
-            for (int i = 1; i <= 12; i++)
-            {
-                var next = LeapPoint(i / 12f);
-                if (LeapBlocked(previous, next)) return;
-                previous = next;
-            }
+            if (!LeapClear(takeoff, contact)) return;
             leaper = cat;
             leapTime = 0;
             restoreLeap = cat.Actor.movementControl.enabled;
             cat.Actor.movementControl.enabled = false;
         }
 
+        // 视线会撞到屋檐，判真实抛物线。分段检查实体墙和上层楼板，不能借跳跃穿屋顶；
+        // 再按猫的身体（离地 0.3–1.15 m、半径 0.15 m）逐点查一遍，贴着外墙下扑会半个身子穿墙。
+        private bool LeapClear(Vector3 from, Vector3 to)
+        {
+            if ((from - to).sqrMagnitude > 225 || world.Sheltered(to)) return false;
+            var previous = from;
+            for (int i = 1; i <= 12; i++)
+            {
+                var next = LeapPoint(from, to, i / 12f);
+                if (LeapBlocked(previous, next)) return false;
+                previous = next;
+            }
+            var layers = Duckov.Utilities.GameplayDataSettings.Layers;
+            int solid = layers.wallLayerMask | layers.groundLayerMask;
+            for (int i = 1; i < 24; i++)
+            {
+                var body = LeapPoint(from, to, i / 24f);
+                if (Physics.CheckCapsule(body + Vector3.up * .45f, body + Vector3.up, .15f, solid, QueryTriggerInteraction.Ignore)) return false;
+            }
+            return true;
+        }
+
         private Vector3 LeapPoint(float t)
         {
-            float rise = 6 + Mathf.Max(0, takeoff.y - contact.y);
-            return Vector3.Lerp(takeoff, contact, t) + Vector3.up * (rise * t * (1 - t));
+            return LeapPoint(takeoff, contact, t);
+        }
+
+        private static Vector3 LeapPoint(Vector3 from, Vector3 to, float t)
+        {
+            float rise = 6 + Mathf.Max(0, from.y - to.y);
+            return Vector3.Lerp(from, to, t) + Vector3.up * (rise * t * (1 - t));
         }
 
         private static bool LeapBlocked(Vector3 a, Vector3 b)

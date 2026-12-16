@@ -49,23 +49,66 @@ namespace BossRush
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             CaptureOutdoorSun(scene);
-            if (!MoonwatchRaidScene.Enabled || scene.name != "Level_Farm_01" || Fishing) return;
-            // 原版没有把 FishingPoint 放进 Resources。只借用已经自然加载的场景实例，
-            // 在停用的根下保留一份，不让模板订阅角色事件或修改农场镇。
-            try
+            if (!MoonwatchRaidScene.Enabled) return;
+#if BOSSRUSH_DEV
+            if (IsFishingSourceScene(scene, mode))
             {
-                foreach (var entry in scene.GetRootGameObjects())
+                // 先停用借来的整张码头，避免其 Start、交互、灯光和地图服务参与本局。
+                SceneRuntimeGate.FishingSourceHandle = scene.handle;
+                var roots = scene.GetRootGameObjects();
+                foreach (var entry in roots) entry.SetActive(false);
+                var session = owner ? owner.GetComponent<MoonwatchSession>() : null;
+                if (!session || !session.IsReady) return;
+                if (!session.NeedsFishingSource)
                 {
-                    if (entry.name != "LevelElements") continue;
-                    var point = entry.transform.Find("Farm_01_SpecialElements/FishingPoint_7");
-                    var action = point ? point.GetComponent<Action_FishingV2>() : null;
-                    if (!action) continue;
-                    fishingRoot = new GameObject("MoonwatchFishingSource");
-                    fishingRoot.SetActive(false);
-                    UnityEngine.Object.DontDestroyOnLoad(fishingRoot);
-                    Fishing = UnityEngine.Object.Instantiate(action, fishingRoot.transform, false);
+                    skippedFishing = new WeakReference<MoonwatchSession>(session);
                     return;
                 }
+                foreach (var entry in roots)
+                {
+                    if (entry.name != "FishingPoint") continue;
+                    // 码头根已停用。只在这次回调内借用原钓点，两处成品各自归本局所有。
+                    // 农场镇的常驻模板仍由 CaptureFishing 独立管理。
+                    var action = entry.GetComponent<Action_FishingV2>();
+                    try
+                    {
+                        if (!CompleteFishingPoint(action) || !action.lootSpawner.transform.IsChildOf(entry.transform))
+                            throw new InvalidOperationException("码头钓位缺少独立的原生物品池");
+                        ConfigureRiverPool(action.lootSpawner);
+                        session.BindFishingFrom(action);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning(MoonwatchRaidScene.LogTag + " 码头钓位未绑定 " + e.Message);
+                    }
+                    return;
+                }
+                Debug.LogWarning(MoonwatchRaidScene.LogTag + " 码头缺少原生钓点");
+                return;
+            }
+#endif
+            if (scene.name != "Level_Farm_01" || Fishing) return;
+            foreach (var entry in scene.GetRootGameObjects())
+            {
+                if (entry.name != "LevelElements") continue;
+                var point = entry.transform.Find("Farm_01_SpecialElements/FishingPoint_7");
+                if (point) CaptureFishing(point.GetComponent<Action_FishingV2>());
+                return;
+            }
+        }
+
+        private void CaptureFishing(Action_FishingV2 action)
+        {
+            try
+            {
+                if (Fishing) return;
+                if (!CompleteFishingPoint(action)) throw new InvalidOperationException("原生钓位引用不全");
+                fishingRoot = new GameObject("MoonwatchFishingSource");
+                fishingRoot.SetActive(false);
+                UnityEngine.Object.DontDestroyOnLoad(fishingRoot);
+                Fishing = UnityEngine.Object.Instantiate(action, fishingRoot.transform, false);
+                // 实例也要先定位再 Awake，否则箱子与交互可能沿用源坐标。
+                Fishing.gameObject.SetActive(false);
             }
             catch (Exception e)
             {
@@ -73,6 +116,116 @@ namespace BossRush
                 Debug.LogWarning(MoonwatchRaidScene.LogTag + " 钓点模板未能保留 " + e.Message);
             }
         }
+
+        internal static bool CompleteFishingPoint(Action_FishingV2 f)
+        {
+            return f && f.enabled && f.interactable && f.targetPoint && f.bucketPoint && f.lootbox && f.lootSpawner
+                && f.baitVisual && f.baitTrail && f.fishingHudCanvas && f.ringAnimator && f.ringAnimator.runtimeAnimatorController
+                && f.scaleRing && f.lineRenderer && f.waveParticle && f.dropParticle && f.bucketParticle && f.gotFx
+                && f.outYCurve != null && f.backYCurve != null;
+        }
+
+#if BOSSRUSH_DEV
+        // 码头的原池抽下水道杂物。仅覆盖即将卸载的停用码头中与 FishingPoint_7 不同的两个序列化字段。
+        // 两处的品质、排除标签和昼夜天气相同，沿用官方配置。特殊饵配方使用公开物品 TypeID。
+        private static void ConfigureRiverPool(Duckov.Utilities.FishSpawner spawner)
+        {
+            Duckov.Utilities.Tag fish = null, daily = null;
+            foreach (var tag in Duckov.Utilities.GameplayDataSettings.Tags.AllTags)
+            {
+                if (!tag) continue;
+                if (tag.name == "Fish") fish = tag;
+                else if (tag.name == "Daily") daily = tag;
+            }
+            if (!fish || !daily) throw new InvalidOperationException("缺少官方钓鱼用的物品标签");
+            const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var type = typeof(Duckov.Utilities.FishSpawner);
+            var tags = new Duckov.Utilities.RandomContainer<Duckov.Utilities.Tag>();
+            tags.AddEntry(fish, 11f);
+            tags.AddEntry(daily, 1f);
+            type.GetField("tags", fields).SetValue(spawner, tags);
+            // 原生 SpecialPair 是私有结构，JsonUtility 覆盖时会静默留下空表。
+            var pairs = (System.Collections.IList)type.GetField("specialPairs", fields).GetValue(spawner);
+            var item = pairs.GetType().GetGenericArguments()[0];
+            object pair = Activator.CreateInstance(item);
+            item.GetField("baitID").SetValue(pair, 8);       // R6 电池
+            item.GetField("fishID").SetValue(pair, 1099);    // 青南乳鱼
+            item.GetField("chance").SetValue(pair, .8f);
+            pairs.Clear();
+            pairs.Add(pair);
+            spawner.CalculateChances();
+        }
+
+        private const string FishingDock = "Assets/Scenes/Base_SceneV2_Sub_01.unity";
+        private static bool loadingDock;
+        private static WeakReference<MoonwatchSession> skippedFishing;
+
+        internal static bool IsFishingSourceScene(Scene scene, LoadSceneMode mode)
+        {
+            return loadingDock && mode == LoadSceneMode.Additive && scene.path == FishingDock
+                && (SceneRuntimeGate.FishingSourceHandle == 0 || SceneRuntimeGate.FishingSourceHandle == scene.handle);
+        }
+
+        internal static void RequestFishingSource()
+        {
+            if (loadingDock || SceneRuntimeGate.FishingSourceHandle != 0 || Fishing || !MoonwatchRaidScene.IsActiveScene
+                || SceneManager.GetSceneByPath(FishingDock).IsValid()) return;
+            loadingDock = true;
+            skippedFishing = null;
+            try
+            {
+                var op = SceneManager.LoadSceneAsync(FishingDock,
+                    new LoadSceneParameters(LoadSceneMode.Additive, LocalPhysicsMode.Physics3D));
+                if (op == null) throw new InvalidOperationException("码头未能加载");
+                SceneRuntimeGate.FishingSourceHandle = SceneManager.GetSceneByPath(FishingDock).handle;
+                op.completed += UnloadFishingDock;
+            }
+            catch
+            {
+                loadingDock = false;
+                SceneRuntimeGate.FishingSourceHandle = 0;
+                throw;
+            }
+        }
+
+        // Unity 不支持取消场景加载。离手、死亡、返程或宿主销毁后也由操作本身收尾。
+        private static void UnloadFishingDock(AsyncOperation op)
+        {
+            op.completed -= UnloadFishingDock;
+            try
+            {
+                var scene = SceneManager.GetSceneByPath(FishingDock);
+                if (scene.isLoaded && scene.handle == SceneRuntimeGate.FishingSourceHandle)
+                {
+                    // 一并退还码头内嵌的场景网格。共享材质和贴图归游戏管理，不能按名字强卸。
+                    var unload = SceneManager.UnloadSceneAsync(scene, UnloadSceneOptions.UnloadAllEmbeddedSceneObjects);
+                    if (unload != null)
+                    {
+                        unload.completed += FishingDockUnloaded;
+                        return;
+                    }
+                    Debug.LogWarning(MoonwatchRaidScene.LogTag + " 码头未能卸载");
+                }
+            }
+            catch (Exception e) { Debug.LogWarning(MoonwatchRaidScene.LogTag + " 码头卸载失败 " + e.Message); }
+            loadingDock = false;
+            skippedFishing = null;
+            SceneRuntimeGate.FishingSourceHandle = 0;
+        }
+
+        private static void FishingDockUnloaded(AsyncOperation op)
+        {
+            op.completed -= FishingDockUnloaded;
+            loadingDock = false;
+            SceneRuntimeGate.FishingSourceHandle = 0;
+            // 仅补离手跳过后、卸载尚未完成时的重新持竿。模板缺失或配置失败不重试。
+            var pending = skippedFishing;
+            skippedFishing = null;
+            MoonwatchSession session;
+            if (pending != null && pending.TryGetTarget(out session) && session && session.NeedsFishingSource)
+                session.BindFishing();
+        }
+#endif
 
         private void ReleaseFishing()
         {

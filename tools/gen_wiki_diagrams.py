@@ -619,10 +619,208 @@ def build_mode_g(lang):
     return out
 
 
+def build_moonwatch_map(lang):
+    zh = (lang == "zh")
+    im, d = new_canvas(
+        "望月川：全区分布、过河路线与十处撤离图" if zh else "Moonwatch Vale: Districts, Crossings & 10 Extractions",
+        "基地东侧找「钟姨」免费坐班车 -> 支持 0-12 档险境 · 对岸撤离，开包/暂停冻结读条"
+        if zh else "Board free with Auntie Bell at Base East -> Raid Tier 0-12 · Far-bank exits; bag/pause freezes timer"
+    )
+
+    dam_cols = [
+        ("北西 · 西岸 (守备营/吊篮)" if zh else "NW · West Bank",
+         [
+             "守备营: 1号床头钥匙15%/臂章12%" if zh else "Guard Camp: Armory Key 15% / Armband 12%",
+             "西桥塔哨 50% 掉钥匙开军械库" if zh else "West Tower Sentry drops Armory Key (50%)",
+             "导流洞支洞口: 暗穿泵房/水帘" if zh else "Diversion Adit -> Pump House / Water Curtain",
+             "撤离: 坝顶检修吊篮 (<=20kg, 8s)" if zh else "Exit: Crest Gondola (<=20 kg, 8 s)",
+         ], INDIGO_BG, INDIGO),
+        ("北中 · 河心岛与主厂房" if zh else "N-Center · Island & Powerhouse",
+         [
+             "中控楼: 1F保险柜(送电+卡,5-6档)" if zh else "Control: Vault 1F (Power+Card, G5-6)",
+             "监控室亮敌30s / 档案室末卷+日志" if zh else "Monitors (30s ping) / Archives Final Reel",
+             "主厂房: 卫队长60% · 1800血 · 门禁卡" if zh else "Powerhouse: Captain 60%, 1800 HP, Card",
+             "撤离: 工业电梯(电10s/摇把30s) · 尾水梯" if zh else "Exit: Freight Lift (10s/30s crank)",
+         ], CINNABAR_BG, CINNABAR),
+        ("北东 · 东岸与七号片场" if zh else "NE · East Bank & Film Set",
+         [
+             "开关站: 5s总闸送电(引3兵) · 风险柜" if zh else "Switchyard: Main Breaker (5s, +3 guards)",
+             "启闭机房放水 / 门机40s打捞(5档)" if zh else "Hoist House Spillway / Gantry 40s (G5)",
+             "七号片场: 放映单 / 悬月 / 地下摄影棚" if zh else "Film Set: Sheet / Prop Moon / Stage Trapdoor",
+             "撤离: 东山隧道10s·廊道卸包6s·摆渡8s" if zh else "Exits: Tunnel 10s / Gallery 6s / Ferry 8s",
+         ], AMBER_BG, AMBER),
+    ]
+    dw = 388
+    for i, (t, lines, fbg, fob) in enumerate(dam_cols):
+        dx = 36 + i * (dw + 22)
+        draw_box(d, (dx, 112, dx + dw, 286), t, lines, fill=fbg, outline=fob, title_color=fob, body_font=FONT_TINY)
+
+    draw_box(d, (36, 304, 1244, 392),
+             "过河路线（4 条坝区跨河 + 3 座老街桥）" if zh else "River Crossings (4 Dam Crossings + 3 Old Street Bridges)",
+             [
+                 ("坝区: [河心岛桥] 最短最险  |  [坝顶公路] 宽长·夜探照灯  |  [下游浅滩] 兽常走·洪峰封3分  |  [导流洞] 通泵房/东岸水帘(高水约35%封)"
+                  if zh else "Dam: [Island Bridges] short/heavy  |  [Dam Crest] long/lights  |  [Downstream Ford] beasts/floods 3m  |  [Tunnel] pump/east (~35% sealed)"),
+                 ("老街: [中街石拱桥] 主干路口  |  [南端钢索吊桥] 仅通步行·部分场次绳断  |  [镇南过水小桥] 贴水面·洪峰淹没"
+                  if zh else "Old Street: [Old Stone Arch] main road  |  [Chain Bridge] foot-only, may snap  |  [Low-Water Bridge] floods at peak"),
+             ],
+             fill=TEAL_BG, outline=TEAL, title_color=TEAL, body_font=FONT_TINY)
+
+    districts = [
+        ("西 · 水泥厂与灰场" if zh else "W · Cement Works",
+         [
+             "踩灰留印 90s / 雨 30s" if zh else "Ash tracks: 90s / 30s rain",
+             "2号仓放灰清印 (95m)" if zh else "Silo #2 ash dump (95m)",
+             "厂长柜: 无痕拿 5-6 档" if zh else "Director Safe: G5-6 loot",
+             "地下输料廊道 (7柜/碎)" if zh else "Gallery (7 crates/crusher)",
+             "灰鼠·石伯 | 白头翁" if zh else "Grey Rat·Shi | Greyhead",
+         ], AMBER_BG, AMBER, "水泥厂南门货车 (10s)" if zh else "South Gate Truck (10s)"),
+        ("西南 · 林场救助站" if zh else "SW · Forest Farm",
+         [
+             "6兽栏(6号必出)·兽车" if zh else "6 Pens (Pen 6) · Van 15m",
+             "总闸齐放+撬冷库5-6档" if zh else "Master Switch / Cold Store",
+             "放兽杀3盗猎=放虎归山" if zh else "Beasts kill 3 Poachers",
+             "6野夹 · 绳桥 3 枪打断" if zh else "6 Traps · 3-hit Rope Walk",
+             "小叶·山货郎 | 套索" if zh else "Xiaoye·Peddler | Lasso",
+         ], JADE_BG, JADE, "林场运材道 (10s)" if zh else "Timber Road (10s)"),
+        ("南 · 赶场老街" if zh else "S · Old Street",
+         [
+             "34m红线·违规全街收摊" if zh else "34m Red Line · Lockout",
+             "牌坊大鞭30s掩护撬当铺" if zh else "Firecrackers hide Pawn #3",
+             "人防地道(读图·防空)" if zh else "CD Tunnel (map/40s drill)",
+             "做满12委托 -> 赶场大集" if zh else "12 errands -> Market Fair",
+             "赵二·孙婆·邮差 | 虎" if zh else "Zhao·Sun·Post | Racketeer",
+         ], CINNABAR_BG, CINNABAR, "镇南河口公路 (10s)" if zh else "River-Mouth Rd (10s)"),
+        ("东南 · 游客与坝史" if zh else "SE · Dam Museum",
+         [
+             "2厅红外线·触线落闸" if zh else "2 IR halls · 30s shutter",
+             "中央珍宝柜(片叶不沾)" if zh else "Treasure Case (Untouched)",
+             "沙盘放水 / 地下文物库" if zh else "Scale Model / Archives",
+             "大巴40m惊醒 60s 开走" if zh else "Coach leaves 60s if loud",
+             "老板娘·老导游 | 金喇叭" if zh else "Shop·Guide | Golden Horn",
+         ], INDIGO_BG, INDIGO, "游客中心大巴 (10s)" if zh else "Visitor Coach (10s)"),
+        ("东 · 测月站" if zh else "E · Lunar Station",
+         [
+             "墙内无M图定位·雷达" if zh else "No M signal · 45s radar",
+             "西墙4s翻(老电1s)/涵洞" if zh else "Wall 4s/1s / East Culvert",
+             "19-05点拨激光盲塔哨" if zh else "Night laser blinds Sniper",
+             "4层地下观测井(无地图)" if zh else "4-tier Shaft (no map)",
+             "老观测员·老电 | 望舒" if zh else "Observer·Sparks | Wangshu",
+         ], PURPLE_BG, PURPLE, "后山便道 (10s)" if zh else "Back Trail (10s)"),
+    ]
+    vw, vgap = 228, 17
+    for i, (t, lines, fbg, fob, exit_label) in enumerate(districts):
+        vx = 36 + i * (vw + vgap)
+        cx = vx + vw // 2
+        draw_box(d, (vx, 412, vx + vw, 594), t, lines, fill=fbg, outline=fob, title_color=fob,
+                 title_font=FONT_BOLD, body_font=FONT_TINY)
+        draw_arrow(d, (cx, 594), (cx, 616), color=JADE, width=2)
+        draw_box(d, (vx, 616, vx + vw, 656), exit_label, [], fill=JADE_BG, outline=JADE,
+                 title_color=JADE, radius=8, title_font=FONT_TINY)
+
+    draw_box(d, (36, 672, 624, 768),
+             "首访规则与十处撤离" if zh else "First-Run Rules & Ten Extractions",
+             [
+                 "首访镇南省道 · 平常 · 大巴稳停 · 次访起8出生点配对对岸出口"
+                 if zh else "Trip 1: town-south road, Quiet, Coach stays · Later: 8 far-bank pairs",
+                 "M图绿标可撤/灰标关闭 · 摆渡3千(停洪峰) · 吊篮<=20kg · 廊道卸包"
+                 if zh else "M-map green=open/grey=closed · Ferry 3k · Gondola<=20kg · Gallery packless",
+             ],
+             fill=CARD_BG, outline=BORDER, body_font=FONT_TINY)
+
+    draw_box(d, (656, 672, 1244, 768),
+             "长期线索与全图收集" if zh else "Long-Term Arcs & Collection",
+             [
+                 "听考古学家聊后亮老胶片3线索 -> 交钟姨「没剪的最后一卷」得摇把"
+                 if zh else "Archaeologist unlocks 3 film clues -> hand Final Reel to Bell for Lift Crank",
+                 "12条值班簿(6到站铃/12全勤) · 18收藏品(视野+10%) · 20记录 · 9成就"
+                 if zh else "12 Duty Log (6 Bell/12 Attend) · 18 Collectibles (+10% sight) · 20 Notes · 9 Ach.",
+             ],
+             fill=CARD_BG, outline=BORDER, body_font=FONT_TINY)
+
+    out = os.path.join(OUT_DIR, f"moonwatch_map_{lang}.png")
+    im.save(out)
+    return out
+
+
+def build_moonwatch_dam(lang):
+    zh = (lang == "zh")
+    im, d = new_canvas(
+        "望月川 · 坝区联动：送电、泄洪与片场暗路图解" if zh else "Moonwatch Dam: Power, Flood Timing & Hidden Routes",
+        "开关站送电解锁核心机关 -> 泄洪警笛 45s/20s 与 3 分钟洪峰 · 片场剪缆滚月 & 导流洞"
+        if zh else "Switchyard breaker powers dam cores -> Flood siren 45s/20s & 3m peak · Prop Moon & Tunnel"
+    )
+
+    draw_box(d, (42, 118, 445, 396),
+             "① 东岸开关站送电" if zh else "1. East Switchyard Breaker",
+             [
+                 "合闸耗时 5s (30m响, 引 3 守备)" if zh else "Close breaker: 5s (heard 30m, +3 guards)",
+                 "解锁以下 4 项坝区核心机关:" if zh else "Powers four core dam systems:",
+                 "- 中控 1F 保险柜室 (需门禁卡, 5-6档)" if zh else "- Control Vault 1F (Card, G5-6 loot)",
+                 "- 中控监控室 (M图标全体守备 30s)" if zh else "- Monitor Room (pings guards 30s)",
+                 "- 主厂房工业电梯 (10s 撤离; 无电摇30s)" if zh else "- Freight Lift (10s vs 30s hand crank)",
+                 "- 启闭机房泄洪闸 & 夜间探照灯" if zh else "- Spillway Lever & Night Searchlights",
+             ],
+             fill=INDIGO_BG, outline=INDIGO, title_color=INDIGO, badge="5s 送电" if zh else "5s Power", badge_bg=INDIGO)
+
+    draw_arrow(d, (445, 255), (488, 255), color=TEAL, width=4)
+
+    draw_box(d, (488, 118, 1238, 396),
+             "② 泄洪警笛与 3 分钟洪峰" if zh else "2. Flood Siren & 3-Minute Peak",
+             [
+                 "自动触发: 泄洪大事件开局 6-12 分钟鸣笛, 45 秒后洪峰压境"
+                 if zh else "Auto trigger: Flood event sounds siren at 6-12 min, crest hits 45 s later",
+                 "手动提闸: 送电后在启闭机房拉 5 秒放水, 仅 20 秒预警 (每趟限一次)"
+                 if zh else "Manual pull: 5 s at Hoist House once powered, only 20 s warning (once/run)",
+                 "互斥提醒: 门机正在打捞或片场悬月正在滚落时不可拉动泄洪闸"
+                 if zh else "Lockout: Cannot pull spillway lever while gantry winches or moon rolls",
+                 "洪峰 3 分钟: 封死下游浅滩 / 低栈道 / 过水桥 / 水帘口, 摆渡停航(余<10s起停)"
+                 if zh else "3-min peak: Seals ford, low catwalk, Low-Water Bridge, tunnel curtain & ferry",
+                 "水流扣血: 地表 20%/s (敌 25%/s), 导流洞 8%/s, 防汛救生衣减半; 退水沙洲掉包"
+                 if zh else "Water dmg: 20%/s surface (25% foes), 8%/s tunnel (halved by Vest); sandbar pack",
+             ],
+             fill=TEAL_BG, outline=TEAL, title_color=TEAL, badge="3m 洪峰" if zh else "3m Peak", badge_bg=TEAL)
+
+    draw_box(d, (42, 424, 622, 758),
+             "③ 七号片场悬月 & 老胶片线" if zh else "3. Prop Moon & Film Clues",
+             [
+                 "剪断悬月钢缆: 4s 动手 (55m 响) -> 2s 下落 -> 8s 沿轨道碾压滚落"
+                 if zh else "Cut Rigging Cable: 4 s (55 m noise) -> 2 s drop -> 8 s track roll",
+                 "滚月效果: 碾死路过敌人 (伤玩家 65% HP), 撞破棚墙, 河边碎成碎片堆"
+                 if zh else "Impact: flattens enemies (-65% HP to you), breaks wall, leaves shard heap",
+                 "联动爆点: 一滚压 3 敌 = 「月落」成就 + 东山测月站无线电断联惊呼"
+                 if zh else "Payoff: Flatten 3 foes = Moonfall achievement + Lunar Station PA alert",
+                 "老胶片 3 线索: 放映单 / 水泥废模 / 中控档案室末卷 -> 交钟姨换摇把"
+                 if zh else "Film Clues: Screening Sheet / Concrete Slab / Final Reel -> Lift Crank",
+                 "取景兑片 & 地下摄影棚: 片盒拆领片联开4柜; 活板门下安全柜(景片8枪倒)"
+                 if zh else "Claim Slips -> 4 lockers for Master Reel; Trapdoor safe (8-hit flats)",
+             ],
+             fill=AMBER_BG, outline=AMBER, title_color=AMBER, body_font=FONT_SMALL)
+
+    draw_box(d, (658, 424, 1238, 758),
+             "④ 河心岛合围、查岗 & 导流洞暗路" if zh else "4. Lockdown, Roll Call & Diversion Tunnel",
+             [
+                 "河心岛合围: 清光主厂房厂房警卫立即封岛, 3-5 援兵守卡且 60s 后破南门"
+                 if zh else "Island Lockdown: Clearing all Plant Guards seals island (+3-5 guards, 60s breach)",
+                 "脱身与值班簿: 可走工业电梯 / 尾水闸门槽爬梯, 从坝面撤出记入 DL-11"
+                 if zh else "Escape: Freight Lift, gate-slot ladder, or dam-surface exit (logs DL-11)",
+                 "十一路查岗: 开局 5m 后每 6m 报数; 8s 无应答派 2 兵; 对讲机 20m 内替答(DL-12)"
+                 if zh else "Roll Call: First at 5m, then every 6m; radio answers within 20m in 8s (DL-12)",
+                 "值勤臂章: >12m 不惊起常规与抢修岗 (开火/当面开箱/进6m/厂房系失效)"
+                 if zh else "Duty Armband: Holds resting posts past 12m (broken by shots, crates, 6m, Plant)",
+                 "导流洞 (西岸石包): 一进两出 -> 集水井梯上泵房 / 水帘铁栅出东岸(DL-10)"
+                 if zh else "Diversion Tunnel: West adit -> Pump House sump ladder or East curtain (DL-10)",
+             ],
+             fill=CINNABAR_BG, outline=CINNABAR, title_color=CINNABAR, body_font=FONT_SMALL)
+
+    out = os.path.join(OUT_DIR, f"moonwatch_dam_{lang}.png")
+    im.save(out)
+    return out
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     outputs = []
-    for builder in (build_sky_island, build_tidegate, build_lastshift, build_eclipse_bloom, build_mode_g):
+    for builder in (build_sky_island, build_tidegate, build_lastshift, build_eclipse_bloom, build_mode_g, build_moonwatch_map, build_moonwatch_dam):
         for lang in ("zh", "en"):
             outputs.append(builder(lang))
     print(f"gen_wiki_diagrams: PASS - generated {len(outputs)} diagrams")

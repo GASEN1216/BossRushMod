@@ -624,12 +624,114 @@ def mimic(presets):
     return [entry]
 
 
+def moonwatch(presets):
+    tuning = "Moonwatch/MoonwatchCombatTuning.cs"
+    out = []
+    # 6 名大头目 + 10 名小头目：均按 Bosses 数组里的真实生命与底模计算
+    boss_rows = [
+        ("captain", "卫队长 · 闸刀", "Captain Breaker", 1800, "EnemyPreset_Boss_PMCLeader",
+         T("六大头目之一（底模为官方 PMC 队长，仅重设生命）", "Major chief (built on vanilla PMC Leader with fixed HP)")),
+        ("baitouweng", "白头翁", "Old Greyhead", 1400, "EnemyPreset_Scav",
+         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+        ("lasso", "套索", "Lasso", 1400, "EnemyPreset_Scav",
+         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+        ("zuodihu", "坐地虎", "Racketeer", 1400, "EnemyPreset_Scav",
+         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+        ("jinlaba", "金喇叭", "Golden Horn", 1400, "EnemyPreset_Scav",
+         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+        ("wangshu", "望舒", "Wangshu", 1600, "EnemyPreset_Scav",
+         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+        ("tailer", "跟脚", "Tailer", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("blaster", "爆破手", "Blaster", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("sawyer", "锯工", "Sawyer", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("whistler", "哨子", "Whistler", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("roofcat", "飞猫", "Roof Cat", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("pawnbroker", "朝奉", "Pawnbroker", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("wirer", "布线师傅", "Wirer", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("busdriver", "大巴司机", "Coach Driver", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("towerscope", "塔哨", "Tower Scope", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+        ("signalman", "信号员", "Signalman", 700, "EnemyPreset_Scav",
+         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+    ]
+    for slug, zh, en_name, hp, pid, role in boss_rows:
+        r = Refs()
+        r.literal(tuning, zh)
+        r.literal(tuning, en_name)
+        r.literal(tuning, pid)
+        r.items.append({"file": tuning, "contains": '"%s", "%s", %d' % (zh, en_name, hp)})
+        r.items.append({"file": tuning, "contains": "clone.health = boss.Life;"})
+        out.append(make("moonwatch-" + slug, "moonwatch", "/maps/moonwatch-chiefs", (zh, en_name),
+                        presets, pid, hp, r, icon="bossrush_moonwatch_" + slug, role=role))
+
+    # 常规敌兵与行动队
+    r_tf = Refs()
+    r_tf.literal(tuning, "EnemyPreset_USEC_HiddenWareHouse")
+    r_tf.items.append({"file": tuning, "contains": "if (role == Role.TaskForce) return;"})
+    usec_hp = presets["EnemyPreset_USEC_HiddenWareHouse"]["combatStats"]["health"]
+    out.append(make("moonwatch-taskforce", "moonwatch", "/maps/moonwatch-chiefs", ("行动队", "Task Force"),
+                    presets, "EnemyPreset_USEC_HiddenWareHouse", usec_hp, r_tf,
+                    note=T("底模为官方仓储 USEC，与守备队互为敌对", "vanilla Warehouse USEC body; fights Dam Guards and player")))
+
+    scav = presets["EnemyPreset_Scav"]["combatStats"]["health"]
+    scav_ak = presets["EnemyPreset_Scav_low_ak74"]["combatStats"]["health"]
+    scav_melee = presets["EnemyPreset_Scav_Melee"]["combatStats"]["health"]
+    scav_low = presets["EnemyPreset_Scav_low"]["combatStats"]["health"]
+
+    reg_groups = [
+        ("moonwatch-plant", ["厂房警卫", "卫队", "集市保安", "测月站卫队"],
+         ["Plant Guard", "Captain's Escort", "Market Warden", "Station Guard"],
+         "EnemyPreset_Scav", scav * 2.6, 2.6,
+         "bool plant = role == Role.Plant || role == Role.Escort || role == Role.Warden || role == Role.Observatory;",
+         T("官方拾荒者 %g 血 ×2.6" % scav, "vanilla Scavenger %g HP ×2.6" % scav)),
+        ("moonwatch-trooper", ["守备兵"], ["Garrison Trooper"],
+         "EnemyPreset_Scav_low_ak74", scav_ak * 2.2, 2.2,
+         'if (role == Role.Trooper && boss == null) return "EnemyPreset_Scav_low_ak74";',
+         T("官方低级步枪拾荒者 %g 血 ×2.2" % scav_ak, "vanilla AK-74 Scavenger %g HP ×2.2" % scav_ak)),
+        ("moonwatch-melee", ["抢修工", "景区保安"], ["Repair Crew", "Scenic Security"],
+         "EnemyPreset_Scav_Melee", scav_melee * 1.8, 1.8,
+         'if (role == Role.Museum) return "EnemyPreset_Scav_Melee";',
+         T("官方近战拾荒者 %g 血 ×1.8" % scav_melee, "vanilla Melee Scavenger %g HP ×1.8" % scav_melee)),
+        ("moonwatch-regular", ["岗楼哨兵", "押运员", "灰场巡查员", "盗猎团伙", "休班守备"],
+         ["Tower Sentry", "Escort Guard", "Ash Patrol", "Poachers", "Off-Duty Guard"],
+         "EnemyPreset_Scav", scav * 1.8, 1.8,
+         "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;",
+         T("官方拾荒者 %g 血 ×1.8" % scav, "vanilla Scavenger %g HP ×1.8" % scav)),
+        ("moonwatch-low", ["巡坝员", "老街散兵"], ["Dam Patroller", "Street Gang"],
+         "EnemyPreset_Scav_low", scav_low * 1.8, 1.8,
+         'if (role == Role.Patrol || role == Role.Gang) return "EnemyPreset_Scav_low";',
+         T("官方低级拾荒者 %g 血 ×1.8" % scav_low, "vanilla Low Scavenger %g HP ×1.8" % scav_low)),
+    ]
+    for eid, zhs, ens, pid, hp_val, _mult, anchor_line, hnote in reg_groups:
+        r = Refs()
+        for z, e in zip(zhs, ens):
+            r.literal(tuning, z)
+            r.literal(tuning, e)
+        r.literal(tuning, pid)
+        r.items.append({"file": tuning, "contains": anchor_line})
+        r.items.append({"file": tuning, "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"})
+        entry = make(eid, "moonwatch", "/maps/moonwatch-chiefs", ("、".join(zhs), " / ".join(ens)),
+                     presets, pid, hp_val, r, health_note=hnote)
+        entry["members"] = [{"zh": z, "en": e} for z, e in zip(zhs, ens)]
+        out.append(entry)
+    return out
+
+
 GROUPS = [
     ("custom-bosses", T("原创 Boss 承伤倍率", "Original bosses: damage taken"), ),
     ("sky-island-bosses", T("天空岛头目、岛主与剧情对手", "Sky Islands chiefs, lords and story rivals")),
     ("sky-island-pool", T("岛上小兵与巡守可能抽到的官方 Boss", "Vanilla bosses that can fill island patrol slots")),
     ("tidegate", T("潮闸镇的敌人", "Tidegate enemies")),
     ("last-shift", T("末班编组站的敌人", "Last Shift Yard enemies")),
+    ("moonwatch", T("望月川的敌人", "Moonwatch Vale enemies")),
     ("zombie", T("丧尸的承伤倍率", "Zombie damage taken")),
     ("mimic", T("贪吃宝箱怪", "Gluttonous Mimic")),
 ]
@@ -644,6 +746,7 @@ def build():
     enemies += sky_pool(presets, english)
     enemies += tidegate(presets)
     enemies += last_shift(presets)
+    enemies += moonwatch(presets)
     enemies += zombie(presets)
     enemies += mimic(presets)
     ids = [e["id"] for e in enemies]

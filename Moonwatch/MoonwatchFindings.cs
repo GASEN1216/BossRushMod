@@ -22,8 +22,8 @@ namespace BossRush
                 "「本批强度合格。附：七号组要的两座布景基座，按大坝主坝标号急浇，厂长亲批。」",
                 "Strength meets spec. Addendum: cast Film Unit Seven's two set foundations to main dam concrete grade. Urgent. Approved by the director."),
             new Entry("Loot/cabinet-w_ctrl-3", "厂长的私账", "Director's private accounts",
-                "「七号组那帮人借厂房架灯、拿高标号水泥浇布景底座，一分工钱没算，只说片子放出去片尾打咱们厂的名字。灶烧塌了窑灰堆成山，到今天也没见着片尾。」",
-                "Film Unit Seven used our plant to rig lights and cast prop foundations in dam-grade cement without paying a cent — only promised our factory's name in the credits. The kilns burned down to ash heaps, and we're still waiting on those credits."),
+                "「七号组记账：借水泥厂高压电、高标号熟料二车，待片尾字幕折抵。另记：三号窑昨夜烧塌，欠窑工工钱暂挂。」",
+                "\"Account — Film Unit 7: Plant power and two loads of dam-grade clinker on tab against end credits. Note: Kiln 3 collapsed last night; kiln hands' wages deferred.\""),
             new Entry("Loot/cabinet-w_dorm-0", "宿舍门上的粉笔字", "Chalk on the dormitory door",
                 "「灰大，衣服收屋里晾。——三楼全体」",
                 "Too much dust. Dry your clothes inside. — Everyone on the third floor"),
@@ -71,10 +71,10 @@ namespace BossRush
                 "Cloudy tonight. The clouds covered the moon. The range finder still gave a return."),
             new Entry("Loot/cabinet-e_main-2", "站长室的批文", "Order in the director's office",
                 "「本站建于望月坝改名之后，专为测此月；满二十年经费结项。——另：地下观测井深处禁止非值班人员进入，站长望舒签。」",
-                "Station built after the dam's renaming, expressly to measure this moon; twenty-year funding cycle closes next month. Note: lower shaft off-limits to non-shift staff. — Chief Wangshu."),
+                "This station was built after the dam was renamed, solely to measure this moon. Funding ends at twenty years. — Note: the lower shaft is off-limits to anyone not on shift. Signed, Chief Wangshu."),
             new Entry("Interact/last_page", "观测室井底的最后一页", "Last page at the bottom of the shaft",
-                "最后一页字迹在发抖，红墨水划破了纸背：「今晚它又近了三寸。别再算下去了——整座东山头的人拿经纬仪瞄了十九年零十一个月的，根本不是什么不会落的月亮，是坝上片场当年没拆走的那盏大灯。明天就满二十年了，站长还是锁了井门。」",
-                "The handwriting on the final page trembles, red ink tearing through the paper: \"It moved three inches closer tonight. Stop calculating — what the whole east ridge pointed theodolites at for nineteen years and eleven months was never an unsetting moon. It's the film crew's floodlight left rigged above the dam. One month shy of twenty years, and the chief still locked the shaft door.\""),
+                "最后一页只剩半行被红笔圈死的数据：「23:40，激光回波：412.6 米，方位正指坝下片场棚顶。起风时晃了三寸。」底下笔迹骤然歪斜：「十九年零十一个月。望舒今天把井门锁了。」",
+                "Half a line remains on the last page, ringed hard in red ink: \"23:40. Laser return: 412.6 m — dead on the film set roof below the dam. Swayed three inches in the wind.\" Below, the hand goes crooked: \"Nineteen years and eleven months. Wangshu locked the shaft door today.\""),
         };
 
         internal static readonly string[] Keys =

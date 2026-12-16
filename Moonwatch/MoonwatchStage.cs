@@ -143,6 +143,9 @@ namespace BossRush
             if (moonLight) moonLight.enabled = false;
             OpenDebris("moon_shards", Kind.Shards);
             map?.Invalidate();
+            if (posts.Exists(p => p.Alive && (p.Id == "wangshu" || p.Role == MoonwatchCombatTuning.Role.Observatory)))
+                Status(L10n.T("【测月站广播】目标回波归零！重复——东偏南方位目标消失！谁动了校准仪？！",
+                    "[Lunar Survey Station PA] Target return dropped to zero! Repeat — ESE target gone! Who touched the calibrator?!"), false);
         }
 
         private void SweepImpact(Vector3 from, Vector3 to, float radius, HashSet<Health> hits)

@@ -42,8 +42,8 @@ namespace BossRush
                     "At the bottom of a steel cabinet in the Central Control Building 1F archives sits a canister tagged \"Scene 7 — Tail Reel — Uncut.\" On the sleeve's back, the clapper loader wrote: \"Power died in the freight lift shaft that night. Operator Bell stood at the top and cranked crews up by hand, trip after trip. The dolly camera ran till the magazine ran out. Instead of the director calling 'One more for safety,' the tape caught the assistant loader shouting: 'Forget the retake — count heads first!'\" The woman who turned that crank still hasn't seen the reel." };
                 case "BossRushMoonwatch_CountHeads_End_Title": return new[] { "先数人：四十一与脚印",
                     "Count Heads First: Forty-One and the Tracks" };
-                case "BossRushMoonwatch_CountHeads_End_Content": return new[] { "钟姨把尾卷举在站牌车灯前看完了。胶片最后几格晃得很厉害：布景月亮的余光里，四十一名工人裹着雨衣蹲在坝顶清点工牌，钟姨拎着铜铃站在电梯塔门口，手里的钢摇把还在滴水；而在人群外圈的湿水泥上，顺着导流洞和河滩爬上来的百兽静静伏在暗处，等洪峰过去才各自散进山林。\n鸭科夫北边山沟的水最后都汇进望月坝。从那晚起，每逢暴雨涨水或是岚潮过境，各地的野兽仍会顺着水声摸上坝来。钟姨把那把磨亮的钢摇把交给了你——往望月川去的人，总得有人记着数。",
-                    "Auntie Bell held the tail strip up to the bus headlamp and watched it to the end. The final frames shake badly: in the glow of the prop moon, forty-one workers in slickers crouch on the crest checking their tags while Bell stands by the lift tower with her brass bell, her steel crank still dripping rain. Just beyond the circle of boots, beasts that climbed up through the diversion tunnel and shoals wait quietly in the wet concrete until the flood crest passes.\nAll waters from Duckov's northern valleys drain toward Moonwatch Dam. Ever since that night, whenever heavy rain swells the river or a Storm Surge rolls through, creatures still follow the water up to the dam. Bell handed you her worn steel crank — someone always has to keep count of who heads out into the Vale." };
+                case "BossRushMoonwatch_CountHeads_End_Content": return new[] { "钟姨把尾卷举在站牌车灯前看完了。胶片最后几格晃得很厉害：布景月亮的余光里，四十一名工人裹着雨衣蹲在坝顶清点工牌，钟姨拎着铜铃站在电梯塔门口，手里的钢摇把还在滴水；而在人群外圈的湿水泥上，顺着导流洞和河滩爬上来的百兽静静伏在暗处，等洪峰过去才各自散进山林。\n鸭科夫北边山沟的水最后都汇进望月坝。打那晚起，一到暴雨涨水或刮岚潮，林子里的活物还照老路摸上坝来。钟姨把这把钢摇把搁进你手里：往望月川跑的人，自个儿记着回数。",
+                    "Auntie Bell held the tail strip up to the bus headlamp and watched it to the end. The final frames shake badly: in the glow of the prop moon, forty-one workers in slickers crouch on the crest checking their tags while Bell stands by the lift tower with her brass bell, her steel crank still dripping rain. Just beyond the circle of boots, beasts that climbed up through the diversion tunnel and shoals wait quietly in the wet concrete until the flood crest passes.\nAll waters from Duckov's northern valleys drain toward Moonwatch Dam. Whenever heavy rain swells the river or a Storm Surge rolls through, wild things still follow the old path up to the dam. Bell laid her worn steel crank in your palm: anyone heading up to Moonwatch had best keep their own tally." };
                 case "ZY-00": return new[] { "钟姨",
                     "Auntie Bell" };
                 case "ZY-010": return new[] { "去望月川",
@@ -80,10 +80,10 @@ namespace BossRush
                     "Don't complain about that crank's weight. If the doors ever get hemmed in down at the plant, the lift shaft's quiet." };
                 case "AR-01": return new[] { "你刚从望月川回来？正好正好，有人给我寄了一截泡过库水的旧胶片！你看这几格——布景月亮底下，坝顶还没干的水泥上全是脚印，草坡的、钻货架的、踩海泥的混在一块儿，全朝一个方向走。再去坝上时帮我留意留意片场、料场和档案室，肯定还有没剪掉的记录！",
                     "Back from Moonwatch Vale? Perfect timing — someone sent me a strip of waterlogged film! Look at these frames: under a stage moon, wet concrete on the crest covered in tracks — grass-slope hooves, warehouse claws, tidal webs, all heading the same way. Next time you're up there, check the film set, the aggregate yard, and the archives for what didn't make the cut!" };
-                case "AR-Finale": return new[] { "……我看完最后那段底片了。原来那天晚上，山里的野兽是怕山洪淹了窝，顺着撤离工人的鞋印一路逃上坝顶的——它们不是来吃人的，是跟人一样想找个高处活命。怪不得如今回回暴雨一来，它们就顺着水声往大坝凑。",
-                    "...I finished that last reel. That night, the mountain beasts only followed the evacuating workers' footprints up onto the crest to outrun the flood in the valleys — they weren't hunting anyone, just scrambling for high ground like the rest of us. No wonder every heavy downpour still draws them up the river." };
-                case "AR-02": return new[] { "原来那晚野兽是跟着撤离的工人一起摸上坝顶的！怪不得一到暴雨天它们就顺着水声往大坝凑……对了，百兽厅上头挂着那只纸月亮你有印象吧？早年我在望月坝下游芦苇滩里捞出来的，竹篾缝里全是河泥，我还当是什么大水鸟盘的窝，听完七号摄制组的事儿才对上号——敢情是从他们片场冲下来的备用月亮！",
-                    "So the beasts climbed onto the crest right alongside the evacuating workers that night! No wonder every downpour still draws them up the river... Oh, remember that paper moon hanging in the Beast Hall? I fished it out of the reed shoals downstream of Moonwatch Dam years ago — bamboo ribs packed with river mud. Thought it was some giant waterfowl's nest till Film Unit No. 7's story clicked: it was a spare prop moon washed off their set!" };
+                case "AR-Finale": return new[] { "最后那段底片我对着台灯看完了。好家伙，原来山里的野兽那晚根本是顺着工人的胶鞋印逃山洪上的坝顶！前脚踩鞋印，后脚踩泥蹄，一坝顶的人跟兽蹲在一盏假月亮底下躲水——怪不得往后回回下大雨，它们还认这条老道儿往坝上摸。",
+                    "I finished that last strip over my desk lamp. Good grief — the beasts that night followed the workers' boot prints straight onto the crest to outrun the flash flood! Muddy hooves right behind rubber soles, folks and wild beasts crouched side by side under a prop lamp waiting for high water to pass. No wonder they still take that same trail up whenever it pours." };
+                case "AR-02": return new[] { "对了，百兽厅上头挂着那只纸月亮你有印象吧？早年我在望月坝下游芦苇滩里捞出来的，竹篾缝里全是河泥，我还当是什么大水鸟盘的窝，听完七号摄制组的事儿才对上号——敢情是从他们片场冲下来的备用月亮！",
+                    "Oh, remember that paper moon hanging in the Beast Hall? I fished it out of the reed shoals downstream of Moonwatch Dam years ago — bamboo ribs packed with river mud. Thought it was some giant waterfowl's nest till Film Unit No. 7's story clicked: it was a spare prop moon washed off their set!" };
                 case "AR-03": return new[] { "这颗星球北边山沟里的水，拐几个弯最后都往望月坝里流。水往哪儿聚，脚印就往哪儿凑——我上次蹲在浅滩卵石上数趾头印，差点叫巡坝的当成偷鱼贼。",
                     "Water from every northern valley on this planet bends around and drains into Moonwatch Dam sooner or later. Where water gathers, tracks follow — last time I crouched on the shoal pebbles counting toe prints, a dam patroller nearly mistook me for a fish poacher." };
                 case "AR-04": return new[] { "岚潮刮过之后，连望月坝顶的水泥伸缩缝里都挂着带蓝星子的绒毛。有些平时只肯窝在深处实验室和风暴眼里的大家伙，夜里也顺着水汽摸上坝了。",
@@ -100,8 +100,8 @@ namespace BossRush
                     "A fresh line of wet webbed tracks on the shoals this morning, reeking of brackish mud — definitely drifted up from Tidegate." };
                 case "AR-10": return new[] { "要是天黑透了或者起大风，坝顶和电缆沟那边还会有更凶的家伙顺着风声上来。",
                     "If you stay out past nightfall or catch a howling storm, meaner things will prowl up onto the crest and cable trenches too." };
-                case "AR-11": return new[] { "哈，你是没见东边测月站那本最后一页吧？一群人拿着经纬仪对着块片场打光板算了十九年零十一个月，结果山里的野兽反倒早早知道那只是一盏暖烘烘的假灯——只奔着活路和热乎气去，比人诚实多了。",
-                    "Hah, you've seen that last page down the survey shaft too, haven't you? Nineteen years and eleven months of theodolites pointed straight at a film crew's floodlight — and meanwhile the beasts in the hills knew from day one it was just a warm lamp on high ground. Beasts don't lie to themselves the way scholars do." };
+                case "AR-11": return new[] { "哈哈，东山测月站井底那最后一页你也翻着啦？满山头戴眼镜的算了十九年零十一个月，反倒是山里的野兽打头一晚就看明白了——那哪是什么月亮，就是高处一盏暖烘烘的大灯。找活路这事儿，野兽可比学究实在多了。",
+                    "Hah, you dug up that last sheet down East Hill's shaft too, eh? A whole ridge of scholars spent nineteen years and eleven months running numbers on it, while the mountain beasts figured it out night one — not a moon at all, just a warm big lamp high off the ground. Animals are much more honest about staying alive." };
                 case "NW-01": return new[] { "大厅东头新立了去望月川的站牌，那位拿铜铃的钟姨一直在数过路的人。",
                     "A new bus stop sign for Moonwatch Vale went up at the east end of the hall — Auntie Bell's standing there with a brass bell, counting everyone who walks past." };
                 case "NW-02": return new[] { "前天给坝下职工村送电池，路过断桥那会儿正好赶上上面试警笛，浅滩芦苇里的鸟扑腾起来一大片。",
@@ -180,8 +180,8 @@ namespace BossRush
                     "All twelve. I never kept a book this full myself." };
                 case "ZY-18": return new[] { "……他那天也是照规矩办事。拉闸的人，也在那四十一个里头。",
                     "...He did it by the book that day. The man who pulled the switch was one of the forty-one, too." };
-                case "ZY-19": return new[] { "测月站那帮戴眼镜的后生，真蹲在东山头算了一辈子啊？当年七号组往导流洞口吊那盏大灯时我就在井顶看着——头一年我就朝东山喊过「那是盏灯泡，不是月亮」，可谁会信一个摇电梯摇把的老太婆呢。",
-                    "Those spectacle-wearing kids at the survey station really spent their whole lives tracking it from East Hill? I watched Film Unit Seven hoist that big floodlight over the diversion tunnel from the shaft head. Shouted across the valley the very first year that it was a lamp bulb, not the moon — nobody listens to an old woman on a hand crank." };
+                case "ZY-19": return new[] { "东山头那帮人，真对着片场那盏灯算了十九年？当年七号组吊灯架的时候，我就在坝顶看着。早跟过路的人提过一嘴，没人爱听。",
+                    "That lot on East Hill really spent nineteen years measuring a film-set lamp? Watched Unit Seven hoist that rig from the dam crest myself. Mentioned it once to folks passing through — nobody cared to hear it." };
                 case "ST-08": return new[] { "泡过水的值班日志",
                     "Water-Stained Shift Log" };
                 case "ST-09": return new[] { "抽屉底下压着一本泡过水又晾干的值班日志，纸页起了皱。第 7 场那天那页只写了三行，字一行比一行重：「19:40 上游来水超警。」「19:52 为保机组，总闸已拉。——值班长」「电梯停在半井。钟师傅在摇。」",
@@ -192,8 +192,16 @@ namespace BossRush
                     "...Tell Sister Bell... tag forty-one is clocking off." };
                 case "BossRushMoonwatch_BreakerLog_Title": return new[] { "拉闸的人",
                     "The One Who Pulled the Switch" };
-                case "BossRushMoonwatch_BreakerLog_Content": return new[] { "中控楼一层北头那间办公室，如今是卫队长「闸刀」的。抽屉里那本值班日志，第 7 场那天签字的值班长就是他。那晚上游来水超了警，泄洪闸又卡死，底下四十号人都骂中控绝情拉了总闸，却不知他不拉闸，三台机组进水一炸，整座坝一个都走不掉。总闸一断，工业电梯停在半井，还是钟姨在井顶攥着摇把，一趟一趟把人摇上坝顶。他守着机房直到最后一个，四十一个人里最后上来的就是他。打那以后他再没离开过这座坝；手底下的人背后叫他「闸刀」，他也不辩：骂名他扛了，坝和机组保住了，值。",
-                    "The north office on Central Control Building 1F belongs to Captain Breaker now. The shift chief who signed that Scene 7 page in the drawer is him. When upstream inflow passed the alarm line with the spillway jammed, all forty souls below cursed Control for cutting the power — never knowing that if he hadn't thrown the master switch, water hitting the three live turbines would have blown the powerhouse before anyone reached the crest. The freight lift died halfway down the shaft, and Auntie Bell wound every soul up by hand. He held the floor until the last, climbing out forty-first of forty-one, and never left the dam again. His men call him \"Breaker\" behind his back and he never argues: he'll take the blame if the dam and the units stood." };
+                case "BossRushMoonwatch_BreakerLog_Content": return new[] { "中控楼一层北头的办公室，如今归卫队长「闸刀」用。抽屉底压着那本泡皱了的值班日志，第 7 场那页签字的值班长正是他。按水电站规程，下游泄洪闸卡死、水位超警时若不立刻拉断主闸，三台带电运转的机组进水短路，整座厂房和坝基都保不住。\n那天晚上，全厂的人都看见中控拉死了总闸、电梯停在半井；日志最后一栏只留了一笔：「电梯停在半井。钟师傅在摇。」后面再没有翻页，可他自己往后的班表，一页也没离过这座坝。",
+                    "The north office on Central Control Building 1F belongs to Captain Breaker now. Pressed at the bottom of the drawer is that warped shift log — and the Shift Chief who signed the Scene 7 page is him. By station code, when the spillway jams under flood level, failing to trip the main breaker lets water hit three live turbines and takes the powerhouse with them.\nEveryone on the floor that night saw Control kill the power and strand the freight lift mid-shaft. The log ends with a single line: \"Lift stuck halfway down the shaft. Master Bell is cranking.\" No page follows — yet every duty roster since shows he never once left this dam." };
+                case "BB-01": return new[] { "【施工支洞考勤板】四十一只挂钩上的铝牌整整齐齐，全都翻在绿漆「已到」那一面。角落留着一行粉笔小字：「第 7 场夜班，41 人全上坝顶，无一漏记。——钟」",
+                    "[Adit Attendance Board] All forty-one aluminum tags hang neatly flipped to the green \"Present\" side. Chalk note in the corner: \"Scene 7 night shift — all 41 up on the crest. Not one missed. — Bell\"" };
+                case "BB-02": return new[] { "【交接班黑板】今日大修：1 号机（南首台）。转子已吊至安装间，1 号机严禁合闸；水车室与 1 号尾水管已抽干开盖，2、3 号机待并网。",
+                    "[Shift Handover Board] Overhaul today: Unit 1 (south bay). Rotor lifted to erection bay — DO NOT ENERGIZE UNIT 1. Units 2 & 3 ready for line power." };
+                case "BB-03": return new[] { "【交接班黑板】今日大修：2 号机（中台）。转子已吊至安装间，2 号机严禁合闸；水车室与 2 号尾水管已抽干开盖，1、3 号机待并网。",
+                    "[Shift Handover Board] Overhaul today: Unit 2 (middle bay). Rotor lifted to erection bay — DO NOT ENERGIZE UNIT 2. Units 1 & 3 ready for line power." };
+                case "BB-04": return new[] { "【交接班黑板】今日大修：3 号机（北末台）。转子已吊至安装间，3 号机严禁合闸；水车室与 3 号尾水管已抽干开盖，1、2 号机待并网。",
+                    "[Shift Handover Board] Overhaul today: Unit 3 (north bay). Rotor lifted to erection bay — DO NOT ENERGIZE UNIT 3. Units 1 & 2 ready for line power." };
                 default: throw new ArgumentException(id);
             }
         }
@@ -207,12 +215,36 @@ namespace BossRush
             "BossRushMoonwatch_BreakerLog",
         };
 
+        internal const string DutyLogKey = "BossRushMoonwatch_DutyLog";
+
         internal static void Inject()
         {
             LocalizationHelper.InjectLocalization(MoonwatchZhongYi.NameKey, Line("ZY-00"));
             foreach (var page in Pages)
                 foreach (var suffix in new[] { "_Title", "_Content" })
                     LocalizationHelper.InjectLocalization("Note_" + page + suffix, Line(page + suffix));
+            InjectDutyLog(0);
+        }
+
+        internal static void InjectDutyLog(int dutyMask)
+        {
+            int count = 0;
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < 12; i++)
+            {
+                bool got = (dutyMask & (1 << i)) != 0;
+                if (got) count++;
+                string label = Line("DL-" + (i + 1).ToString("00"));
+                sb.Append(got ? L10n.T("[已记] ", "[Done] ") : L10n.T("[  ] ", "[  ] "));
+                sb.AppendLine(label);
+            }
+            sb.AppendLine();
+            sb.Append(L10n.T(
+                string.Format("累计完成 {0}/12 项（满 6 项可向钟姨领「到站铃」，满 12 项达成全勤）。", count),
+                string.Format("Logged {0}/12 entries (6 unlocks Auntie Bell's Arrival Bell; 12 completes Attendance).", count)));
+            LocalizationHelper.InjectLocalization("Note_" + DutyLogKey + "_Title",
+                L10n.T("望月坝值班簿（" + count + "/12）", "Moonwatch Dam Duty Log (" + count + "/12)"));
+            LocalizationHelper.InjectLocalization("Note_" + DutyLogKey + "_Content", sb.ToString());
         }
     }
 }

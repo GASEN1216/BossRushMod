@@ -82,6 +82,7 @@ namespace BossRush
 
         internal Func<float> HoldSeconds;
         internal Action<bool> Operating;
+        internal Action AdvanceRide;
 
         protected override void OnInteractStart(CharacterMainControl who)
         {
@@ -93,6 +94,12 @@ namespace BossRush
         {
             Operating?.Invoke(false);
             base.OnInteractStop();
+        }
+
+        protected override void OnUpdate(CharacterMainControl who, float deltaTime)
+        {
+            base.OnUpdate(who, deltaTime);
+            if (who == CharacterMainControl.Main && deltaTime > 0) AdvanceRide?.Invoke();
         }
 
         protected override bool IsBuildingInteractable()

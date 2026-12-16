@@ -4,8 +4,8 @@ namespace BossRush
 {
     internal static class MoonwatchRaidScene
     {
-        // 正式版须等设计复核和 owner 实机认可，由 owner 决定放开。
-        private const bool Released = false;
+        // 2026-12-15 阶段 6 第五轮实机后由 owner 放开（5.6 场景包）。
+        private const bool Released = true;
         internal static bool Enabled
         {
 #if BOSSRUSH_DEV
@@ -15,10 +15,16 @@ namespace BossRush
 #endif
         }
 
-        // 5.2 的环梯尚有缺板，设计侧复核 5.3 前不注册任何往返交互或地图指引。
+        // 5.3 的图层清单同时约束导航、切层交互与地图指引。
+        private static readonly string[] ReviewedLayers =
+        {
+            "main", "tunnel", "G", "T", "D", "air_raid", "archive", "observatory", "obs2", "obs3", "obs4",
+            "conveyor", "soundstage", "tower", "gallery", "upper", "roofs", "canopy", "dome_ring", "truck_roof"
+        };
+
         internal static bool OpenLayer(string layer)
         {
-            return !layer.StartsWith("obs", System.StringComparison.Ordinal);
+            return Enabled && Array.IndexOf(ReviewedLayers, layer) >= 0;
         }
 
         internal const string SceneId = "BossRush_Moonwatch";

@@ -56,6 +56,9 @@ namespace BossRush
             return LevelManager.Instance != null;
         }
 
+#if BOSSRUSH_DEV
+        internal static int FishingSourceHandle;
+#endif
         internal const string StoneOutpostResourceScenePath = "Assets/StoneOutpost/StoneOutpost.unity";
         private const string BaseRootSceneName = "Base";
         private const string BaseSceneName = "Base_SceneV2";
@@ -74,6 +77,10 @@ namespace BossRush
         /// </summary>
         internal static bool IsModResourceScene(UnityEngine.SceneManagement.Scene scene)
         {
+#if BOSSRUSH_DEV
+            // 同一个码头在正常基地流程是关卡。仅排除本次附加加载获得的句柄，直至卸载回调结束。
+            if (FishingSourceHandle != 0 && scene.handle == FishingSourceHandle) return true;
+#endif
             return string.Equals(scene.path, StoneOutpostResourceScenePath, StringComparison.OrdinalIgnoreCase);
         }
 

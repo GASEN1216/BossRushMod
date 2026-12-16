@@ -67,7 +67,8 @@ internal static class Program
             Check(nav.Open[3] == ((n & 6) == 0) && nav.Open[4] == ((n & 5) != 4), "AND/OR, shared main tile");
             Check(nav.Open[5] == ((n & 24) == 16), "seep and trolley");
             Check(nav.Flooded[5] == ((n & 16) != 0), "seep hazard follows trolley independently of current level");
-            Check(nav.Flooded[2] && nav.Flooded[3] == ((n & 4) == 0) && !nav.Flooded[1], "flood hazard surface");
+            Check(nav.Flooded[2] && nav.Flooded[3] && !nav.Flooded[1] && !nav.Flooded[4],
+                "drift can close a path but cannot remove the flood hazard");
         }
         nav.Select("flood", "base");
         nav.Select("armory", "closed");
@@ -143,6 +144,104 @@ internal static class Program
         }
     }
 
+    private static void CheckNavigationExport(string directory, MoonwatchStateTable data, BossRushJsonValue mechanisms)
+    {
+        var path = System.IO.Path.Combine(directory, "..", "navigation.json");
+        var nav = BossRushJsonParser.ParseOrNull(System.IO.File.ReadAllText(path));
+        var conditions = new MoonwatchConditions(data, nav);
+        var graphs = nav.GetArray("graphs");
+        var hops = nav.GetArray("hops");
+        Check(graphs.Count == 20 && conditions.Open.Length == 100 && hops.Count == 75, "5.3 navigation");
+        var keys = new HashSet<string>();
+        int faces = 0;
+        foreach (var g in graphs)
+        {
+            foreach (var tile in g.GetArray("tiles"))
+            {
+                string key = MoonwatchConditions.Key(g.GetString("id", ""), tile.GetInt("x", -1), tile.GetInt("z", -1));
+                var bits = tile.GetArray("conditions");
+                Check(keys.Add(key) && tile.GetArray("triangles").Count == bits.Count * 3, key);
+                foreach (int flag in bits.Select(b => b.AsInt(-1)).Distinct()) conditions.Attach(key, flag);
+                faces += bits.Count;
+            }
+        }
+        conditions.Verify();
+        Check(keys.Count == 690 && faces == 264104, "5.3 tile and face totals");
+
+        var shaft = new HashSet<string> { "observatory", "obs2", "obs3", "obs4" };
+        var links = mechanisms.GetArray("links");
+        Check(links.Count(l => shaft.Contains(l.GetString("from", "")) || shaft.Contains(l.GetString("to", ""))) == 9 &&
+            hops.Count(h => shaft.Contains(h.GetString("layer", "")) || shaft.Contains(h.GetString("dest", ""))) == 9,
+            "observatory directed links");
+        void CheckLink(string name, string from, string to, int cell, bool oneWay, string mode = null)
+        {
+            string id = name + ":" + from + ">" + to;
+            var link = links.Single(l => l.GetString("id", "") == id);
+            var hop = hops.Single(h => h.GetString("source", "") == id);
+            Check(link.GetString("sourceId", "") == name && link.GetString("from", "") == from &&
+                link.GetString("to", "") == to && hop.GetString("layer", "") == from &&
+                hop.GetString("dest", "") == to && hop.GetInt("landingCell", -1) == cell &&
+                link.GetBool("oneWay", !oneWay) == oneWay && hop.GetBool("oneWay", !oneWay) == oneWay &&
+                link.GetString("lockMode", null) == mode && hop.GetString("lockMode", null) == mode, id);
+        }
+        CheckLink("observatory_0", "main", "observatory", 52960, true);
+        CheckLink("observatory_1", "obs2", "main", 6085087, true, "insideOnly");
+        CheckLink("observatory_2", "obs3", "main", 6612135, true, "insideOnly");
+        CheckLink("spiral_0", "observatory", "obs2", 37059, false);
+        CheckLink("spiral_0", "obs2", "observatory", 42921, false);
+        CheckLink("spiral_1", "obs2", "obs3", 37059, false);
+        CheckLink("spiral_1", "obs3", "obs2", 42921, false);
+        CheckLink("spiral_2", "obs3", "obs4", 36692, false);
+        CheckLink("spiral_2", "obs4", "obs3", 42921, false);
+
+        foreach (var group in hops.GroupBy(h => h.GetString("dest", "")))
+        {
+            string suffix = group.Key == "main" ? "" : "_" + group.Key;
+            var flags = System.IO.File.ReadAllBytes(System.IO.Path.Combine(directory, "grid" + suffix + "_flag.u8"));
+            foreach (var hop in group)
+            {
+                int cell = hop.GetInt("landingCell", -1);
+                Check(cell >= 0 && cell < flags.Length && (flags[cell] & 1) == 0, "blocked " + hop.GetString("source", ""));
+            }
+        }
+    }
+
+    private static void RejectPrint(byte[] bytes, string why)
+    {
+        try { MoonwatchFieldRules.PackPrint(bytes); }
+        catch (FormatException) { return; }
+        throw new Exception("accepted invalid print mask: " + why);
+    }
+
+    private static void CheckPrintGrid()
+    {
+        var raw = new byte[2880 * 2400];
+        raw[0] = raw[7] = raw[8] = raw[31] = raw[32] = raw[2880] = raw[raw.Length - 1] = 1;
+        var packed = MoonwatchFieldRules.PackPrint(raw);
+        raw[0] = 0;
+        bool At(float x, float z) { return MoonwatchFieldRules.LeavesPrint(packed, x, z); }
+        Check(At(-248, -410) && At(MathF.BitDecrement(-247.75f), -410) && !At(-247.75f, -410),
+            "print lower bounds and independent packed copy");
+        Check(!At(-246.5f, -410) && At(-246.25f, -410) && At(-246, -410) && !At(-245.75f, -410)
+            && !At(-240.5f, -410) && At(-240.25f, -410) && At(-240, -410) && !At(-239.75f, -410),
+            "print byte and word boundaries");
+        Check(!At(MathF.BitDecrement(472), -410) && At(-248, -409.75f) && !At(-247.75f, -409.75f),
+            "print row boundary");
+        float east = MathF.BitDecrement(472), north = MathF.BitDecrement(190);
+        Check(At(east, north) && !At(472, north) && !At(east, 190)
+            && !At(MathF.BitDecrement(-248), -410) && !At(-248, MathF.BitDecrement(-410))
+            && !At(float.NaN, -410) && !At(-248, float.NaN)
+            && !At(float.PositiveInfinity, -410) && !At(-248, float.NegativeInfinity), "print exterior");
+        RejectPrint(null, "missing grid");
+        RejectPrint(new byte[raw.Length - 1], "short grid");
+        RejectPrint(new byte[raw.Length + 1], "long grid");
+        raw[1] = 2;
+        RejectPrint(raw, "non-binary second cell");
+        raw[1] = 0;
+        raw[raw.Length - 1] = 255;
+        RejectPrint(raw, "non-binary last cell");
+    }
+
     // 白模只读输入，验数据和生产解析的约定。运行时仍必须核对独立审过的 Unity 引用摘要。
     private static void CheckNextExport(string directory)
     {
@@ -151,7 +250,7 @@ internal static class Program
             System.IO.File.ReadAllText(System.IO.Path.Combine(directory, name + ".json")));
         var data = new MoonwatchStateTable(read("states"));
         Check(data.Groups.Count == 67 && data.Movers.Count == 73 && data.MotionOrder.Count == 73
-            && data.Groups.Values.Sum(g => g.Choices.Count) == 162, "v0.5.1 state catalogue");
+            && data.Groups.Values.Sum(g => g.Choices.Count) == 162, "v0.5.2 state catalogue");
         var steps = new[] { 464, 393, 414 };
         for (int i = 1; i <= steps.Length; i++)
         {
@@ -171,6 +270,7 @@ internal static class Program
                 poses[0].GetArray("scale")[1].AsFloat(0) == .045f, "board " + i);
         }
         var mechanisms = read("mechanisms");
+        CheckNavigationExport(directory, data, mechanisms);
         var lamps = mechanisms.GetArray("searchlights");
         Check(lamps.Count == 3, "three lights");
         foreach (var suffix in new[] { "west", "east", "roof" })
@@ -197,33 +297,25 @@ internal static class Program
         checkHop("truck_roof", "main", 5389210);
         checkHop("air_raid", "main", 2296630);
         var mask = System.IO.File.ReadAllBytes(System.IO.Path.Combine(directory, "grid_print.u8"));
-        Check(MoonwatchFieldRules.ValidPrint(mask), "print format");
+        var packed = MoonwatchFieldRules.PackPrint(mask);
         int marks = 0;
+        long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < mask.Length; ++i)
         {
-            bool ink = MoonwatchFieldRules.LeavesPrint(mask, -248 + (i % 2880 + .5f) / 4, -410 + (i / 2880 + .5f) / 4);
-            Check(ink == (mask[i] == 1), "print cell center");
+            bool ink = MoonwatchFieldRules.LeavesPrint(packed, -248 + (i % 2880 + .5f) / 4, -410 + (i / 2880 + .5f) / 4);
+            if (ink != (mask[i] == 1)) throw new Exception("print cell center " + i);
             if (ink) ++marks;
         }
-        Check(marks == 326476, "print total");
+        Check(GC.GetAllocatedBytesForCurrentThread() == before, "print lookup allocated");
+        Check(marks == 325309, "print total");
         CheckConditions(data, Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_NEXT_CONDITIONS"), 378);
-        Console.WriteLine("v0.5.1 data PASS, print=" + marks);
+        Console.WriteLine("v0.5.2 and 5.3 data PASS, 9 observatory links, 75 landings, print=" + marks + "/" + mask.Length + " cells, 0 lookup allocations");
     }
 
     private static void Main(string[] args)
     {
+        CheckPrintGrid();
         CheckNextExport(Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_NEXT_EXPORT"));
-        var footprint = new byte[2880*2400];
-        footprint[0] = footprint[footprint.Length-1] = footprint[1576*2880+320] = 1;
-        Check(MoonwatchFieldRules.ValidPrint(footprint) &&
-            MoonwatchFieldRules.LeavesPrint(footprint,-248,-410) &&
-            MoonwatchFieldRules.LeavesPrint(footprint,471.99f,189.99f) &&
-            MoonwatchFieldRules.LeavesPrint(footprint,-168,-16) &&
-            !MoonwatchFieldRules.LeavesPrint(footprint,-168.01f,-16) &&
-            !MoonwatchFieldRules.LeavesPrint(footprint,472,190) &&
-            !MoonwatchFieldRules.LeavesPrint(footprint,-248.01f,-410), "print grid");
-        footprint[1] = 2;
-        Check(!MoonwatchFieldRules.ValidPrint(footprint) && !MoonwatchFieldRules.ValidPrint(new byte[1]), "print invalid");
         Check(MoonwatchFieldRules.UnderDome(360, 114) && !MoonwatchFieldRules.UnderDome(356, 87)
             && !MoonwatchFieldRules.UnderDome(360, 122.01f), "dome room");
         Check(!MoonwatchFieldRules.Wade("dry", -8) && MoonwatchFieldRules.Wade("wet", -7.1f)
@@ -357,6 +449,10 @@ internal static class Program
             Check(!MoonwatchPlantRules.ClearOfDoors(529,14.5f + i*7), "pit");
         Check(!MoonwatchPlantRules.ClearOfDoors(533,35) && !MoonwatchPlantRules.ClearOfDoors(536,7)
             && MoonwatchPlantRules.ClearOfDoors(540,23), "lift");
+        Check(!MoonwatchPlantRules.ClearOfDoors(533,32.487f)
+            && !MoonwatchPlantRules.ClearOfDoors(530,33)
+            && !MoonwatchPlantRules.ClearOfDoors(536,33)
+            && MoonwatchPlantRules.ClearOfDoors(533,29), "rotor blocks the lift approach");
         Check(MoonwatchPlantRules.InJet(14,.6f) && !MoonwatchPlantRules.InJet(14.1f,.1f)
             && !MoonwatchPlantRules.InJet(0,-.61f) && !MoonwatchPlantRules.InJet(-1,0), "spray");
         Check(Enumerable.Range(0,100).GroupBy(MoonwatchFieldRules.Ordinary).Select(g => g.Count()).SequenceEqual(new[]{58,29,13}), "outer loot");

@@ -25,8 +25,11 @@ namespace BossRush
         private Exit current;
         private float held = -1f;
         private bool disposed, completed;
+        private bool liftRequested;
         private float nextRings;
         private int fallbackSeconds = -1;
+        private string blockedExit;
+        private float blockedAt = -10f;
 
         /// <summary>
         /// 撤离读秒的文字兜底：官方读条控件不在场（或反射字段对不上、`Show` 返回 false）时给 HUD 卡片的一行，
@@ -84,6 +87,26 @@ namespace BossRush
             return false;
         }
 
+        // G 层换层落点和撤离圈共用一个井口。只有选择撤离选项后才开始读秒。
+        internal void RequestLift()
+        {
+            if (!disposed && !completed && Available("lift")) liftRequested = true;
+        }
+
+        internal void CancelLift()
+        {
+            liftRequested = false;
+            if (current == null || current.Id != "lift") return;
+            HideCountdown();
+            current = null;
+            held = -1f;
+        }
+
+        internal Transform CrankAnchor
+        {
+            get { return liftRequested && current != null && current.Id == "lift" && held < 20 ? current.Anchor : null; }
+        }
+
         internal int OpenMask()
         {
             int result = 0;
@@ -116,13 +139,24 @@ namespace BossRush
             if (Time.unscaledTime >= nextRings) { nextRings = Time.unscaledTime + 0.5f; ApplyRings(); }
             Exit inside = null;
             foreach (Exit exit in exits)
+            {
+                if (exit.Id == "lift" && !liftRequested) continue;
                 if (Vector3.Distance(position, exit.Anchor.position) < exit.Radius && SafeOpen(exit)) { inside = exit; break; }
+            }
+            if (inside == null || inside.Id != "lift") liftRequested = false;
             if (inside == null)
             {
-                if (current != null) HideCountdown();
+                if (current != null)
+                {
+                    if (current.Id == "ferry" && (!session.CanStartFerry || session.FloodPhase == "peak"))
+                        session.Announce(L10n.T("洪峰下来了！渡船撤缆避水，改走坝顶或桥上！",
+                            "Flood crest incoming! The ferry pulled off — cross by the crest or the bridges!"), false);
+                    HideCountdown();
+                }
                 current = null;
                 held = -1f;
                 SetFallback(-1);
+                NotifyBlockedExit(position);
                 return false;
             }
             if (inside != current)
@@ -143,7 +177,6 @@ namespace BossRush
                     }
                 }
             }
-            if (current.Id == "lift" && held < 20) session.Crank(current.Anchor, advance);
             held += Math.Max(0f, advance);
             bool shown = current.Countdown != null && current.Countdown.Show(held);
             SetFallback(shown ? -1 : Mathf.CeilToInt(Mathf.Max(0f, current.Hold - held)));
@@ -160,6 +193,46 @@ namespace BossRush
             completed = true;
             exitId = current.Id;
             return true;
+        }
+
+        private void NotifyBlockedExit(Vector3 position)
+        {
+            foreach (Exit exit in exits)
+            {
+                if (Vector3.Distance(position, exit.Anchor.position) >= exit.Radius || SafeOpen(exit)) continue;
+                string msg = null;
+                switch (exit.Id)
+                {
+                    case "basket":
+                        msg = L10n.T(string.Format("吊篮钢索绷紧了，身上太沉（当前 {0:0.0} kg，限 20 kg）。", CharacterMainControl.Main.CharacterItem.TotalWeight),
+                            string.Format("Gondola cables are straining — carrying too much ({0:0.0} kg / 20 kg max).", CharacterMainControl.Main.CharacterItem.TotalWeight));
+                        break;
+                    case "gallery":
+                        msg = L10n.T("窄口卡包，先把背包丢在地上再钻。", "Too narrow for a pack — drop your backpack on the ground first.");
+                        break;
+                    case "ferry":
+                        if (!session.CanStartFerry || session.FloodPhase == "peak")
+                            msg = L10n.T("上游拉警笛了，船家正往高处收缆，这会儿不开船！",
+                                "Spillway siren's wailing — the boatman is hauling lines to high ground. No crossing now!");
+                        else if (!session.FerryReady)
+                            msg = L10n.T("渡船还在对岸，先摇响码头铜铃叫船。", "The ferry is still on the far bank — ring the dock bell first.");
+                        else if (Duckov.Economy.EconomyManager.Cash < 3000L)
+                            msg = L10n.T("身上凑不够三千船钱，船家没解缆。", "Short of the 3,000 fare — the boatman leaves the line tied.");
+                        break;
+                    case "lift":
+                        if (session.Region == "G" && !session.CanLift)
+                            msg = L10n.T("电梯井没电。先去东岸开关站合闸，或者插上电梯摇把。",
+                                "No power in the shaft. Close the breaker at the east switchyard, or fit a lift crank.");
+                        break;
+                }
+                if (msg != null && (blockedExit != exit.Id || Time.unscaledTime - blockedAt >= 6f))
+                {
+                    blockedExit = exit.Id;
+                    blockedAt = Time.unscaledTime;
+                    session.Announce(msg, false);
+                }
+                return;
+            }
         }
 
         private void SetFallback(int seconds)

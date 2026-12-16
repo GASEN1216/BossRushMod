@@ -46,16 +46,40 @@ namespace BossRush
                     (Role == Role.Patrol || Number >= 15 && Number <= 23); }
             }
 
+            private float lostPlayerAt = -1f;
+
+            internal void UpdateMusic(bool targetingPlayer, float distance, float now)
+            {
+                if (!Music)
+                {
+                    if (targetingPlayer && distance <= 35f)
+                        Music = BossBgmCoordinator.AcquireBossBgm(Boss.Music, Actor);
+                    return;
+                }
+
+                // 按该头目首次失去玩家目标的局内时刻计时，短暂绕开掩体不重播。
+                if (targetingPlayer) lostPlayerAt = -1f;
+                else if (lostPlayerAt < 0) lostPlayerAt = now;
+                if (distance > 50f || (lostPlayerAt >= 0 && now - lostPlayerAt >= 8f)) StopMusic();
+            }
+
+            private void StopMusic()
+            {
+                if (Music && Boss != null) BossBgmCoordinator.ReleaseBossBgm(Boss.Music, Actor);
+                Music = false;
+                lostPlayerAt = -1f;
+            }
+
             internal void Unbind()
             {
                 if (Handler != null && Actor) Actor.BeforeCharacterSpawnLootOnDead -= Handler;
                 Handler = null;
-                if (Music && Boss != null) BossBgmCoordinator.ReleaseBossBgm(Boss.Music, Actor);
-                Music = false;
+                StopMusic();
             }
         }
 
         private readonly List<Post> posts = new List<Post>();
+        private readonly List<Post> deferredMarketGuards = new List<Post>(4);
         private bool captainPresent, firstJourney, siege;
         private float rosterTimer, elapsed;
         private int spawning;
@@ -83,8 +107,6 @@ namespace BossRush
             {
                 foreach (Transform mark in root.transform.Find("Markers/Spawn/" + group))
                 {
-                    if (fair && (mark.name == "field-100" || mark.name == "field-101" ||
-                        mark.name == "field-102" || mark.name == "field-103")) continue;
                     int n = 0;
                     if (mark.name.StartsWith("watch-", StringComparison.Ordinal)) int.TryParse(mark.name.Substring(6), out n);
                     if (!captainPresent && (n == 44 || n >= 49 && n <= 52)) continue;
@@ -95,7 +117,10 @@ namespace BossRush
                         Boss = boss, Role = MoonwatchCombatTuning.Post(n),
                         Surface = mark.name == "field-102" || mark.name == "feimao" ? "roofs" : "main" };
                     if (mark.name == "field-100" || mark.name == "field-101" || mark.name == "field-102" || mark.name == "field-103")
+                    {
                         post.Role = Role.Gang;
+                        if (fair) { deferredMarketGuards.Add(post); continue; }
+                    }
                     if (n == 49) captain = post;
                     RegisterPost(post);
                 }
@@ -115,6 +140,14 @@ namespace BossRush
             PrepareValley();
             PrepareVisitors();
             PlanMarches();
+        }
+
+        private void RestoreMarketGuards()
+        {
+            if (deferredMarketGuards.Count == 0) return;
+            foreach (var post in deferredMarketGuards) RegisterPost(post);
+            deferredMarketGuards.Clear();
+            PrepareStreetGang();
         }
 
         private void TickRoster(float dt)
@@ -182,7 +215,9 @@ namespace BossRush
                     else if (engaged) { Intercept(p); travel = false; }
                 }
                 bool mustWake = travel || p.March?.Id == "convoy" || p.Recalled || p.Siege || engaged || p.Boss != null;
-                bool sleep = !mustWake && (p.Region != region || d > (p.Sleeping ? 55 : 65));
+                // 观测室四层叠在同一块地上，只开玩家所在那层的碰撞（MoonwatchWorld.FocusShaft）；别层的人在追人也要睡，否则掉出世界。
+                bool stacked = MoonwatchWorld.Shaft(p.Region) && p.Region != region;
+                bool sleep = stacked || !mustWake && (p.Region != region || d > (p.Sleeping ? 55 : 65));
                 if (sleep != p.Sleeping)
                 {
                     if (!sleep && active >= 12 && !mustWake) continue;
@@ -190,11 +225,8 @@ namespace BossRush
                 }
                 if (p.Sleeping) continue;
                 if (p.Region == region && d <= 65) active++;
-                if (p.Boss?.Music != null && (p.Region == region && d < 35 && engaged) != p.Music)
-                {
-                    if (p.Music) { BossBgmCoordinator.ReleaseBossBgm(p.Boss.Music, p.Actor); p.Music = false; }
-                    else p.Music = BossBgmCoordinator.AcquireBossBgm(p.Boss.Music, p.Actor);
-                }
+                if (p.Boss?.Music != null)
+                    p.UpdateMusic(p.Region == region && engaged && p.AI.searchedEnemy == player.mainDamageReceiver, d, elapsed);
                 if (travel && !engaged) Walk(p);
             }
             if (!siege && plant > 0 && cleared == plant && MoonwatchGuardRules.InsidePlant(region)) BeginSiege();

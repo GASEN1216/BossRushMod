@@ -7,6 +7,7 @@ using Cysharp.Threading.Tasks;
 using Duckov.Scenes;
 using Duckov.UI;
 using Eflatun.SceneReference;
+using FOW;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -232,6 +233,7 @@ namespace BossRush
             }
             if (!subscribed)
             {
+                SceneLoader.onStartedLoadingScene += OnSceneLoadStarted;
                 SceneLoader.onFinishedLoadingScene += OnSceneLoadFinished;
                 SceneManager.sceneUnloaded += OnSceneUnloaded;
                 subscribed = true;
@@ -751,6 +753,36 @@ namespace BossRush
                 if (i < identities.Count && identities[i].ShutdownRequested) Unregister(identities[i]);
         }
 
+        /// <summary>
+        /// 离开 Mod 地图：官方开始切图、主相机还在时，先停用这张图上的全部迷雾 hider（CR-2026-12-16-MW25）。
+        /// Mod 图的服务根里同时放着官方相机和角色容器，卸载时相机先停用；被迷雾藏着、开着血条的角色（百兽志等）随后在官方
+        /// FogOfWarHider.OnDisable 里先显形、请求血条、读 Camera.main 抛空引用，后面的注销没走，已销毁的 hider 留在静态表里，
+        /// 回基地后官方迷雾每帧报空引用。这里先停用，官方 OnDisable 照常显形、注销；卸载时停用过的组件不会再走一遍。
+        /// 官方地图的角色容器不在相机那棵树下，零号区实测离场时藏着的 8 个角色全部正常注销，不在这里处理。
+        /// </summary>
+        private static void OnSceneLoadStarted(SceneLoadingContext context)
+        {
+            Scene leaving = SceneManager.GetActiveScene();
+            if (Find(leaving) == null) return;
+            try { ReleaseFogHiders(leaving); }
+            catch (Exception e) { Debug.LogWarning("[RaidScene] 离图前注销迷雾 hider 失败: " + e.Message); }
+        }
+
+        private static void ReleaseFogHiders(Scene leaving)
+        {
+            List<FogOfWarHider> registered = FogOfWarWorld.HidersList;
+            if (registered == null || registered.Count == 0) return;
+            // 停用时官方 OnDisable 会改这张表，先抄出本图的再逐个停用。
+            var owned = new List<FogOfWarHider>();
+            for (int i = 0; i < registered.Count; i++)
+            {
+                FogOfWarHider hider = registered[i];
+                if (hider != null && hider.gameObject.scene.handle == leaving.handle) owned.Add(hider);
+            }
+            for (int i = 0; i < owned.Count; i++)
+                if (owned[i] != null) owned[i].enabled = false;
+        }
+
         private static void OnSceneLoadFinished(SceneLoadingContext context)
         {
             RetryPendingShutdowns();
@@ -794,6 +826,7 @@ namespace BossRush
             patched = false;
             if (subscribed)
             {
+                SceneLoader.onStartedLoadingScene -= OnSceneLoadStarted;
                 SceneLoader.onFinishedLoadingScene -= OnSceneLoadFinished;
                 SceneManager.sceneUnloaded -= OnSceneUnloaded;
                 subscribed = false;

@@ -27,7 +27,8 @@ namespace BossRush
         internal const string LogTag = "[Archaeologist]";
 
         private const string QuestVerbKey = "BossRush_Archaeologist_Quests";
-        private const float WanderRadius = 14f;
+        /// <summary>同其他捏脸 NPC 的 8 m。原先 14 m 会逛到钟姨大巴（离家 11.7 m）旁边，抢走官方最近交互体的焦点。</summary>
+        private const float WanderRadius = 8f;
         private const float MutterWithin = 13f;
         private const float GreetWithin = 3.4f;
 

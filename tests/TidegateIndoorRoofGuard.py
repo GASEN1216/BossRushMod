@@ -66,12 +66,18 @@ def check(root, project):
     register = body(doorways, "internal static int Register(")
     if not re.search(r"if\s*\(!FacesAway\(door\.Side\)\)\s*continue;", register) or "roofs.AddDoorway(" not in register:
         errors.append("TidegateDoorways: 只给背对镜头的门登记门前区")
+    # 望月川夹巷（CR-2026-12-16-002）：只按审定的遮挡常量表登记，表的摘要由 MoonwatchRaidGuard 核对。
+    passages = clean_source((root / "Moonwatch/MoonwatchWorld.cs").read_text("utf-8-sig"))
+    if passages.count(".AddDoorway(") != 1 or not re.search(
+            r"foreach\s*\(var\s+p\s+in\s+All\).*?if\s*\(roofs\.AddDoorway\(p\.Building,\s*zone\)\)\s*added\+\+;",
+            body(passages, "internal static int Register(RaidIndoorRoofs roofs)"), re.S):
+        errors.append("MoonwatchPassages: 望月川门前区只按审定的遮挡常量表登记")
     for rel in compiled_sources(root):
-        if rel == "Tidegate/TidegateDoorways.cs":
+        if rel in ("Tidegate/TidegateDoorways.cs", "Moonwatch/MoonwatchWorld.cs"):
             continue
         path = root / rel
         if path.is_file() and ".AddDoorway(" in clean_source(path.read_text("utf-8-sig", errors="ignore")):
-            errors.append("门前区只能由 TidegateDoorways 登记：" + rel)
+            errors.append("门前区只能由 TidegateDoorways 或 MoonwatchPassages 登记：" + rel)
     if "restoreTransition = pavilions;" not in create or "if (restoreTransition) foreach" not in update:
         errors.append("RaidIndoorRoofs: 潮闸镇室外不能继续屋顶过渡")
     if "UnityEngine.Object.Destroy(room.Fade);" not in body(roofs, "public void Dispose()"):

@@ -186,6 +186,8 @@ namespace BossRush
                     var trip = MoonwatchRuntimeModule.Visits.Preview();
                     string key = trip == MoonwatchEvent.Moon ? "ZY-05" : trip == MoonwatchEvent.Flood ? "ZY-04" : "ZY-03";
                     var speak = new List<string[]> { MoonwatchText.Pair(key) };
+                    if (MoonwatchRuntimeModule.Zones?.MarketDue() == true)
+                        speak.Add(new[] { "老街今天难得开大集，戏台都搭好了，顺路下去转转。", "Old Street's holding a rare market fair today — the opera stage is up. Drop by if you pass." });
                     if (MoonwatchNews.Late) speak.Add(MoonwatchText.Pair("ZY-06"));
                     if (await request.Show(speak.ToArray(), "_Board")) request.Entry.Board();
                 }

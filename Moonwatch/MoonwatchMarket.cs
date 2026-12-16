@@ -21,7 +21,6 @@ namespace BossRush
             int[] order = { 70, BestiaryItemIds.Material(3, BestiaryItemIds.MaterialCommon),
                 BestiaryItemIds.Material(4, BestiaryItemIds.MaterialCommon) };
             dailyOrder = order[(BestiaryLedger.CurrentDay() & int.MaxValue) % order.Length];
-            fair = Zones.MarketDue();
             AtSite("Loot/cabinet-s_pawn-0", "Pawn", () => ServiceName(13) + "  " + Caption(pawnType, 1,
                 MoonwatchTrade.Price(Value(pawnType), 1, 13, true)), () => Serving(13) && Available("13_" + pawnType),
                 () => ShowCounter(root.transform.Find("Markers/Loot/cabinet-s_pawn-0"), 13, pawnType), "main", false);
@@ -78,29 +77,58 @@ namespace BossRush
         private void OpenFair()
         {
             if (!fair) return;
-            // 进图合同检查通过才记这一趟。保留集市两摊，沿红线内圈摆开，其余居民移到当日摊位。
-            var stalls = new Dictionary<Resident, Vector3>();
+            // 等合同通过、十个摊位都能放下，才发布本槽的一次性标记。
+            var stalls = new Dictionary<Resident, Transform>();
+            string failure;
+            try
+            {
+                failure = StageFairStalls(stalls);
+                if (failure == null && !Zones.TryOpenMarket()) failure = "开集标记写入失败";
+            }
+            catch (Exception e) { failure = e.Message; }
+            if (failure != null)
+            {
+                CancelFair(stalls, failure);
+                return;
+            }
+            foreach (var pair in stalls) pair.Key.Site = pair.Value;
+            deferredMarketGuards.Clear();
+            vetFree = true;
+        }
+
+        private string StageFairStalls(Dictionary<Resident, Transform> stalls)
+        {
             int slot = 0;
             foreach (var v in villagers)
             {
                 if (v.Number == 4 || v.Number == 5) continue;
-                bool found = false;
-                for (int j=0;j<10 && !found;j++)
-                {
-                    float angle = (slot + .25f + .035f*j) * Mathf.PI / 5;
-                    float radius = 22 - j * 1.4f;
-                    var at = new Vector3(44 + radius * Mathf.Cos(angle), 3, -170 + radius * Mathf.Sin(angle));
-                    Vector3 feet;
-                    if (!TryLanding("main", at, out feet)) continue;
-                    stalls.Add(v, feet);
-                    found = true;
-                }
-                if (!found) throw new InvalidOperationException(v.Id);
+                Vector3 feet;
+                if (!TryFairStall(slot, out feet)) return "摊位无落点 " + v.Id;
+                stalls.Add(v, Anchor("Fair_" + v.Number, feet));
                 slot++;
             }
-            if (!Zones.Change(d => d.Market = true)) throw new InvalidOperationException("赶大集存档失败");
-            foreach (var pair in stalls) pair.Key.Site = Anchor("Fair_" + pair.Key.Number, pair.Value);
-            vetFree = true;
+            return null;
+        }
+
+        private bool TryFairStall(int slot, out Vector3 feet)
+        {
+            for (int j = 0; j < 10; j++)
+            {
+                float angle = (slot + .25f + .035f * j) * Mathf.PI / 5;
+                float radius = 22 - j * 1.4f;
+                var at = new Vector3(44 + radius * Mathf.Cos(angle), 3, -170 + radius * Mathf.Sin(angle));
+                if (TryLanding("main", at, out feet)) return true;
+            }
+            feet = default(Vector3);
+            return false;
+        }
+
+        private void CancelFair(Dictionary<Resident, Transform> stalls, string reason)
+        {
+            fair = false;
+            foreach (var stall in stalls.Values) Destroy(stall.gameObject);
+            Debug.LogWarning(MoonwatchRaidScene.LogTag + " 大集本趟停开：" + reason);
+            RestoreMarketGuards();
         }
     }
 }

@@ -192,6 +192,35 @@
    ]
   },
   {
+   "id": "moonwatch",
+   "zh": "望月川的敌人",
+   "en": "Moonwatch Vale enemies",
+   "enemies": [
+    "moonwatch-captain",
+    "moonwatch-baitouweng",
+    "moonwatch-lasso",
+    "moonwatch-zuodihu",
+    "moonwatch-jinlaba",
+    "moonwatch-wangshu",
+    "moonwatch-tailer",
+    "moonwatch-blaster",
+    "moonwatch-sawyer",
+    "moonwatch-whistler",
+    "moonwatch-roofcat",
+    "moonwatch-pawnbroker",
+    "moonwatch-wirer",
+    "moonwatch-busdriver",
+    "moonwatch-towerscope",
+    "moonwatch-signalman",
+    "moonwatch-taskforce",
+    "moonwatch-plant",
+    "moonwatch-trooper",
+    "moonwatch-melee",
+    "moonwatch-regular",
+    "moonwatch-low"
+   ]
+  },
+  {
    "id": "zombie",
    "zh": "丧尸的承伤倍率",
    "en": "Zombie damage taken",
@@ -3671,6 +3700,1494 @@
      "status": "none"
     }
    }
+  },
+  {
+   "id": "moonwatch-captain",
+   "group": "moonwatch",
+   "zh": "卫队长 · 闸刀",
+   "en": "Captain Breaker",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1800,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Freeze"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_PMCLeader",
+    "zh": "呆头鹅",
+    "nameKey": "Cname_PMCLeader"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "卫队长 · 闸刀"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Captain Breaker"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_PMCLeader"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"卫队长 · 闸刀\", \"Captain Breaker\", 1800"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_captain",
+   "role": {
+    "zh": "六大头目之一（底模为官方 PMC 队长，仅重设生命）",
+    "en": "Major chief (built on vanilla PMC Leader with fixed HP)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "冰冻"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Chilled"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-baitouweng",
+   "group": "moonwatch",
+   "zh": "白头翁",
+   "en": "Old Greyhead",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1400,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "白头翁"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Old Greyhead"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"白头翁\", \"Old Greyhead\", 1400"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_baitouweng",
+   "role": {
+    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
+    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-lasso",
+   "group": "moonwatch",
+   "zh": "套索",
+   "en": "Lasso",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1400,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "套索"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Lasso"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"套索\", \"Lasso\", 1400"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_lasso",
+   "role": {
+    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
+    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-zuodihu",
+   "group": "moonwatch",
+   "zh": "坐地虎",
+   "en": "Racketeer",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1400,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "坐地虎"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Racketeer"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"坐地虎\", \"Racketeer\", 1400"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_zuodihu",
+   "role": {
+    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
+    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-jinlaba",
+   "group": "moonwatch",
+   "zh": "金喇叭",
+   "en": "Golden Horn",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1400,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "金喇叭"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Golden Horn"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"金喇叭\", \"Golden Horn\", 1400"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_jinlaba",
+   "role": {
+    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
+    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-wangshu",
+   "group": "moonwatch",
+   "zh": "望舒",
+   "en": "Wangshu",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1600,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "望舒"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Wangshu"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"望舒\", \"Wangshu\", 1600"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_wangshu",
+   "role": {
+    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
+    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-tailer",
+   "group": "moonwatch",
+   "zh": "跟脚",
+   "en": "Tailer",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "跟脚"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Tailer"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"跟脚\", \"Tailer\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_tailer",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-blaster",
+   "group": "moonwatch",
+   "zh": "爆破手",
+   "en": "Blaster",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "爆破手"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Blaster"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"爆破手\", \"Blaster\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_blaster",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-sawyer",
+   "group": "moonwatch",
+   "zh": "锯工",
+   "en": "Sawyer",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "锯工"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Sawyer"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"锯工\", \"Sawyer\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_sawyer",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-whistler",
+   "group": "moonwatch",
+   "zh": "哨子",
+   "en": "Whistler",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "哨子"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Whistler"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"哨子\", \"Whistler\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_whistler",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-roofcat",
+   "group": "moonwatch",
+   "zh": "飞猫",
+   "en": "Roof Cat",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "飞猫"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Roof Cat"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"飞猫\", \"Roof Cat\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_roofcat",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-pawnbroker",
+   "group": "moonwatch",
+   "zh": "朝奉",
+   "en": "Pawnbroker",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "朝奉"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Pawnbroker"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"朝奉\", \"Pawnbroker\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_pawnbroker",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-wirer",
+   "group": "moonwatch",
+   "zh": "布线师傅",
+   "en": "Wirer",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "布线师傅"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Wirer"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"布线师傅\", \"Wirer\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_wirer",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-busdriver",
+   "group": "moonwatch",
+   "zh": "大巴司机",
+   "en": "Coach Driver",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "大巴司机"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Coach Driver"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"大巴司机\", \"Coach Driver\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_busdriver",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-towerscope",
+   "group": "moonwatch",
+   "zh": "塔哨",
+   "en": "Tower Scope",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "塔哨"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Tower Scope"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"塔哨\", \"Tower Scope\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_towerscope",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-signalman",
+   "group": "moonwatch",
+   "zh": "信号员",
+   "en": "Signalman",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 700,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "信号员"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Signalman"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "\"信号员\", \"Signalman\", 700"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health = boss.Life;"
+    }
+   ],
+   "icon": "bossrush_moonwatch_signalman",
+   "role": {
+    "zh": "小头目（底模为官方拾荒者）",
+    "en": "Minor chief (vanilla Scavenger body)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-taskforce",
+   "group": "moonwatch",
+   "zh": "行动队",
+   "en": "Task Force",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 60,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_USEC_HiddenWareHouse",
+    "zh": "雇佣兵",
+    "nameKey": "Cname_Usec"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_USEC_HiddenWareHouse"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "if (role == Role.TaskForce) return;"
+    }
+   ],
+   "note": {
+    "zh": "底模为官方仓储 USEC，与守备队互为敌对",
+    "en": "vanilla Warehouse USEC body; fights Dam Guards and player"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-plant",
+   "group": "moonwatch",
+   "zh": "厂房警卫、卫队、集市保安、测月站卫队",
+   "en": "Plant Guard / Captain's Escort / Market Warden / Station Guard",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 117,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "厂房警卫"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Plant Guard"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "卫队"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Captain's Escort"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "集市保安"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Market Warden"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "测月站卫队"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Station Guard"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "bool plant = role == Role.Plant || role == Role.Escort || role == Role.Warden || role == Role.Observatory;"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+    }
+   ],
+   "healthNote": {
+    "zh": "官方拾荒者 45 血 ×2.6",
+    "en": "vanilla Scavenger 45 HP ×2.6"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   },
+   "members": [
+    {
+     "zh": "厂房警卫",
+     "en": "Plant Guard"
+    },
+    {
+     "zh": "卫队",
+     "en": "Captain's Escort"
+    },
+    {
+     "zh": "集市保安",
+     "en": "Market Warden"
+    },
+    {
+     "zh": "测月站卫队",
+     "en": "Station Guard"
+    }
+   ]
+  },
+  {
+   "id": "moonwatch-trooper",
+   "group": "moonwatch",
+   "zh": "守备兵",
+   "en": "Garrison Trooper",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 88,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav_low_ak74",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "守备兵"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Garrison Trooper"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav_low_ak74"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "if (role == Role.Trooper && boss == null) return \"EnemyPreset_Scav_low_ak74\";"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+    }
+   ],
+   "healthNote": {
+    "zh": "官方低级步枪拾荒者 40 血 ×2.2",
+    "en": "vanilla AK-74 Scavenger 40 HP ×2.2"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   },
+   "members": [
+    {
+     "zh": "守备兵",
+     "en": "Garrison Trooper"
+    }
+   ]
+  },
+  {
+   "id": "moonwatch-melee",
+   "group": "moonwatch",
+   "zh": "抢修工、景区保安",
+   "en": "Repair Crew / Scenic Security",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 108,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Pain"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Scav_Melee",
+    "zh": "暴走拾荒者",
+    "nameKey": "Cname_ScavRage"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "抢修工"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Repair Crew"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "景区保安"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Scenic Security"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav_Melee"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "if (role == Role.Museum) return \"EnemyPreset_Scav_Melee\";"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+    }
+   ],
+   "healthNote": {
+    "zh": "官方近战拾荒者 60 血 ×1.8",
+    "en": "vanilla Melee Scavenger 60 HP ×1.8"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "疼痛"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Pain"
+    }
+   },
+   "members": [
+    {
+     "zh": "抢修工",
+     "en": "Repair Crew"
+    },
+    {
+     "zh": "景区保安",
+     "en": "Scenic Security"
+    }
+   ]
+  },
+  {
+   "id": "moonwatch-regular",
+   "group": "moonwatch",
+   "zh": "岗楼哨兵、押运员、灰场巡查员、盗猎团伙、休班守备",
+   "en": "Tower Sentry / Escort Guard / Ash Patrol / Poachers / Off-Duty Guard",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 81,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "岗楼哨兵"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Tower Sentry"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "押运员"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Escort Guard"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "灰场巡查员"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Ash Patrol"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "盗猎团伙"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Poachers"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "休班守备"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Off-Duty Guard"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+    }
+   ],
+   "healthNote": {
+    "zh": "官方拾荒者 45 血 ×1.8",
+    "en": "vanilla Scavenger 45 HP ×1.8"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   },
+   "members": [
+    {
+     "zh": "岗楼哨兵",
+     "en": "Tower Sentry"
+    },
+    {
+     "zh": "押运员",
+     "en": "Escort Guard"
+    },
+    {
+     "zh": "灰场巡查员",
+     "en": "Ash Patrol"
+    },
+    {
+     "zh": "盗猎团伙",
+     "en": "Poachers"
+    },
+    {
+     "zh": "休班守备",
+     "en": "Off-Duty Guard"
+    }
+   ]
+  },
+  {
+   "id": "moonwatch-low",
+   "group": "moonwatch",
+   "zh": "巡坝员、老街散兵",
+   "en": "Dam Patroller / Street Gang",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 63,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Scav_low",
+    "zh": "拾荒者",
+    "nameKey": "Cname_Scav"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "巡坝员"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Dam Patroller"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "老街散兵"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Street Gang"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Scav_low"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "if (role == Role.Patrol || role == Role.Gang) return \"EnemyPreset_Scav_low\";"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+    }
+   ],
+   "healthNote": {
+    "zh": "官方低级拾荒者 35 血 ×1.8",
+    "en": "vanilla Low Scavenger 35 HP ×1.8"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   },
+   "members": [
+    {
+     "zh": "巡坝员",
+     "en": "Dam Patroller"
+    },
+    {
+     "zh": "老街散兵",
+     "en": "Street Gang"
+    }
+   ]
   },
   {
    "id": "zombie",

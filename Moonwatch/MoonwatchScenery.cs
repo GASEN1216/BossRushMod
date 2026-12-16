@@ -50,7 +50,6 @@ namespace BossRush
     internal sealed partial class MoonwatchSession
     {
         private readonly Dictionary<string, string> pendingFalls = new Dictionary<string, string>();
-        private bool kiln;
         private readonly Dictionary<string, float> falling = new Dictionary<string, float>();
         private readonly List<string> flatStep = new List<string>();
         private string rackFrom, rackTo;
@@ -60,7 +59,6 @@ namespace BossRush
         private void BindScenery()
         {
             if (states == null) return;
-            kiln = rng.Next(100) < 40;
             foreach (string id in navigation.States.Groups.Keys)
             {
                 if (!id.StartsWith("flat_", StringComparison.Ordinal)) continue;
@@ -141,6 +139,7 @@ namespace BossRush
             var weather = WeatherManager.GetWeather();
             bool rain = region == "main" && (weather == Weather.Rainy ||
                 weather == Weather.Stormy_I || weather == Weather.Stormy_II);
+            if (!rising) surgeHops = 0;
             if (!rising && !rain && seep != "wet") return;
             // 百兽志清点也包含非岗哨敌人。露天只按附近战斗范围查，洪峰另查远处仍在活动的岗哨。
             gear.Nearby(at, 45, weatherTargets);
@@ -151,16 +150,11 @@ namespace BossRush
                 bool surge = rising && navigation.InSurge(region, pos);
                 if (surge || (rain && !world.Sheltered(pos)) || MoonwatchFieldRules.Wade(seep, pos.y))
                     gear.Soak(who);
-                if (!surge) continue;
+                if (!surge) { if (who == player) surgeHops = 0; continue; }
                 bool mine = who == player;
                 float damage = region == "tunnel" ? .08f : mine ? .2f : .25f;
                 Impact(who.Health, mine && gear.Buoyant ? damage * .5f : damage, pos);
-                if (!mine || region != "main") continue;
-                Vector3 down = at + Vector3.back * .6f;
-                float floor;
-                if (world.TryGroundAt(down, out floor) && Mathf.Abs(floor-at.y) < .35f &&
-                    !Physics.Linecast(at + Vector3.up * .5f, down + Vector3.up * .5f, 1 << MoonwatchWorld.WallLayer))
-                    player.SetPosition(new Vector3(down.x, floor + .05f, down.z));
+                if (mine && region == "main") PushAshore(at);
             }
             if (rising)
                 foreach (var p in posts)
@@ -171,6 +165,83 @@ namespace BossRush
                     Impact(p.Actor.Health, p.Region == "tunnel" ? .08f : .25f, p.Actor.transform.position);
                 }
             weatherTargets.Clear();
+        }
+
+        // 冲上岸每秒一跳：每跳走剩余路程的 1/(SurgeHops-已推跳数)，限在原来往下游推的 0.6 米和 3 米之间，
+        // 9 米内三跳到岸，再远就多推几跳，不会一跳好几米像瞬移。
+        private const float SurgeDrift = .6f, SurgeLeap = 3f;
+        private const int SurgeHops = 3;
+        private int surgeHops;
+        private readonly List<Vector3> shorePath = new List<Vector3>(64);
+        private Func<Vector3, List<Vector3>, bool> shoreOpen;
+
+        // 洪峰空气墙只拦人进急流。人已在急流里时，冲向最近的干地：直线通就直线冲，否则顺着导航面绕。
+        // 找不到岸才按原样往下游推。
+        private void PushAshore(Vector3 at)
+        {
+            if (shoreOpen == null) shoreOpen = ShoreOpen;
+            if (navigation.TryShorePath(region, at, shorePath, shoreOpen))
+            {
+                Vector3 end = shorePath[shorePath.Count - 1];
+                if (StraightAshore(at, end)) { shorePath.Clear(); shorePath.Add(end); }
+                float length = 0;
+                Vector3 from = at;
+                foreach (var p in shorePath) { length += new Vector2(p.x - from.x, p.z - from.z).magnitude; from = p; }
+                float left = Mathf.Clamp(length / Mathf.Max(1, SurgeHops - surgeHops++), SurgeDrift, SurgeLeap), floor;
+                Vector3 to = shorePath[shorePath.Count - 1], a = at, b = to;
+                from = at;
+                foreach (var p in shorePath)
+                {
+                    float d = new Vector2(p.x - from.x, p.z - from.z).magnitude;
+                    a = from;
+                    b = p;
+                    if (d >= left) { to = d > 0 ? Vector3.Lerp(from, p, left / d) : p; break; }
+                    left -= d;
+                    from = p;
+                }
+                // 沟底是平的、到岸边才抬起，按两端连线插出的高度会悬在半空：从这一段高的一端往下找地面，不低于低的一端半米。
+                if (world.TryGroundAt(new Vector3(to.x, Mathf.Max(a.y, b.y) + .35f, to.z), out floor) && floor > Mathf.Min(a.y, b.y) - .5f)
+                {
+                    player.SetPosition(new Vector3(to.x, floor + .05f, to.z));
+                    return;
+                }
+            }
+            Vector3 down = at + Vector3.back * SurgeDrift;
+            float below;
+            if (world.TryGroundAt(down, out below) && Mathf.Abs(below - at.y) < .35f &&
+                !Physics.Linecast(at + Vector3.up * .5f, down + Vector3.up * .5f, 1 << MoonwatchWorld.WallLayer))
+                player.SetPosition(new Vector3(down.x, below + .05f, down.z));
+        }
+
+        // 直线上岸：中间没有实体墙，地面每半米高差不超过一个台阶，也不比两端更低处再低半米，免得冲过河槽。
+        private bool StraightAshore(Vector3 from, Vector3 to)
+        {
+            if (world.SolidBetween(from + Vector3.up * .5f, to + Vector3.up * .5f)) return false;
+            int n = Mathf.Max(1, Mathf.CeilToInt(new Vector2(to.x - from.x, to.z - from.z).magnitude / .5f));
+            if (n > 60) return false;
+            float low = Mathf.Min(from.y, to.y) - .5f, last = from.y;
+            for (int k = 1; k <= n; k++)
+            {
+                Vector3 p = Vector3.Lerp(from, to, (float)k / n);
+                float floor;
+                if (!world.TryGroundAt(new Vector3(p.x, last + .35f, p.z), out floor) || floor < low || Mathf.Abs(floor - last) > .35f)
+                    return false;
+                last = floor;
+            }
+            return true;
+        }
+
+        // 上岸路线逐段查实体墙（洪峰空气墙不算），终点不能还算急流。
+        private bool ShoreOpen(Vector3 at, List<Vector3> path)
+        {
+            if (navigation.InSurge(region, path[path.Count - 1])) return false;
+            Vector3 from = at;
+            foreach (var p in path)
+            {
+                if (world.SolidBetween(from + Vector3.up * .5f, p + Vector3.up * .5f)) return false;
+                from = p;
+            }
+            return true;
         }
 
         private void TickScenery(float dt)
@@ -236,12 +307,21 @@ namespace BossRush
             {
                 var next = feet + Vector3.right * Mathf.Min(10 * dt, end - x);
                 Vector3 landingPoint;
-                if (TryLanding("conveyor", next, out landingPoint) && (landingPoint-next).sqrMagnitude < .25f &&
-                    !Physics.Linecast(feet + Vector3.up, landingPoint + Vector3.up, 1 << MoonwatchWorld.WallLayer))
-                    player.SetPosition(landingPoint);
+                // 只在真能往前送时接管位置，且只往前送：横向保留玩家自己的位置，不吸回导航中线。
+                // 官方 SetPosition 每次清零速度，带上就走不动、到带尾往回斜走也离不开；这里只挪位置、保留速度。
+                if (TryLanding("conveyor", next, out landingPoint) && landingPoint.x > feet.x + .001f && (landingPoint-next).sqrMagnitude < .25f)
+                {
+                    landingPoint.z = feet.z;
+                    if (!Physics.Linecast(feet + Vector3.up, landingPoint + Vector3.up, 1 << MoonwatchWorld.WallLayer))
+                    {
+                        var mover = player.GetComponent<ECM2.CharacterMovement>();
+                        if (mover) mover.SetPosition(landingPoint, false);
+                        else player.SetPosition(landingPoint);
+                    }
+                }
                 if ((noisePeriod -= dt) <= 0) { Noise(player.transform, 25); noisePeriod = 1; }
             }
-            if (!kiln)
+            if (!kilnAtStart)
             {
                 if (crusherTime >= 0)
                 {

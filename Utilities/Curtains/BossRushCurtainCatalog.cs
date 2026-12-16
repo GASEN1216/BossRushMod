@@ -131,7 +131,7 @@ namespace BossRush
                 case BossRushCurtainTheme.Moonwatch:
                     Pick(variant, out title, out small,
                         "上车！", "All Aboard!", "河谷起雾，车窗外远远挂着那只假月亮。", "Mist in the valley. Far past the bus window hangs the prop moon.",
-                        "升井归来", "Up the Shaft", "铜铃响了一声，人头对上了。", "One chime of the brass bell. Headcount matches.",
+                        "答到", "Present!", "铜铃响了一声，人头对上了。", "One chime of the brass bell. Headcount matches.",
                         "少了一个", "One Short", "尾水还响着，芦苇把脚印盖住了。", "The tailwater roars on; reeds close over your tracks.");
                     return;
                 case BossRushCurtainTheme.LastShift:

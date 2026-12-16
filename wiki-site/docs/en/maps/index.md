@@ -1,6 +1,6 @@
 # Map Overview
 
-9 arena maps, plus three separate raid maps: Sky Islands · Qinglan by the base boat, Tidegate by raft from the bunker sewer, and Last Shift Yard from the official Hidden Warehouse map.
+9 arena maps, plus four separate raid maps: Sky Islands · Qinglan by the base boat, Tidegate by raft from the bunker sewer, Last Shift Yard from the official Hidden Warehouse map, and Moonwatch Vale via the base east-side commuter bus.
 
 ## Map List
 
@@ -48,7 +48,7 @@
 
 ## Transition Scenes
 
-- Heading to the Sky Islands, Tidegate or Last Shift Yard, or into any BossRush mode or Zombie Mode, the loading screen is a small scene of that place with your duck standing in front.
+- Heading to the Sky Islands, Tidegate, Last Shift Yard or Moonwatch Vale, or into any BossRush mode or Zombie Mode, the loading screen is a small scene of that place with your duck standing in front.
 - The duck wears whatever you have on.
 - Setting out, extracting and falling each get their own scene, with different light and words.
 - The setting-out scene waits for a click before the map loads.

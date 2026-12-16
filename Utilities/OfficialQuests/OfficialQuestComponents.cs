@@ -12,6 +12,7 @@ namespace BossRush
         public int questId;
         public int taskId;
         private bool initialized, lastKnown;
+        private int? failedFrame;
 
         public override string Description
         {
@@ -27,22 +28,32 @@ namespace BossRush
             }
         }
 
-        protected override bool CheckFinished() { return OfficialQuestProjection.IsTaskDone(questId, taskId); }
-        protected override void OnInit()
+        private bool? ReadCompletion()
         {
-            lastKnown = CheckFinished();
-            initialized = true;
+            // 同一帧官方排序可能比较同一个目标很多次，失败后下一帧再试。
+            if (failedFrame.HasValue && failedFrame.Value == UnityEngine.Time.frameCount) return null;
+            bool? done = OfficialQuestProjection.ReadTaskDone(questId, taskId);
+            failedFrame = done.HasValue ? (int?)null : UnityEngine.Time.frameCount;
+            return done;
         }
+
+        protected override bool CheckFinished() { return ReadCompletion() == true; }
+        protected override void OnInit() { SampleInitialState(); }
         public override object GenerateSaveData() { return CheckFinished(); }
-        public override void SetupSaveData(object data)
+        public override void SetupSaveData(object data) { SampleInitialState(); }
+
+        private void SampleInitialState()
         {
-            lastKnown = CheckFinished();
-            initialized = true;
+            bool? done = ReadCompletion();
+            initialized = done.HasValue;
+            lastKnown = done == true;
         }
 
         internal void RefreshFromState()
         {
-            bool current = CheckFinished();
+            bool? done = ReadCompletion();
+            if (!done.HasValue) return;
+            bool current = done.Value;
             // Task.Init 在“克隆时已经完成”时不会调用 OnInit。先无声采样，避免读档重建时重复播报完成。
             if (!initialized)
             {
@@ -210,7 +221,12 @@ namespace BossRush
         private static bool Prefix(Quest __instance, ref bool __result)
         {
             if (__instance == null || !OfficialQuestProjection.IsOwnQuest(__instance.ID)) return true;
-            if (!__instance.AreTasksFinished()) return true;
+            // 未达成或读取失败时直接拒绝，不能让原方法重读后绕过 Mod 交付事务。
+            if (!__instance.AreTasksFinished())
+            {
+                __result = false;
+                return false;
+            }
             string reason;
             if (OfficialQuestProjection.TryCommitDelivery(__instance.ID, out reason)) return true;
             __result = false;

@@ -132,6 +132,11 @@ namespace BossRush
             return n >= 12;
         }
 
+        internal bool TryOpenMarket()
+        {
+            return !Current.Market && Change(d => d.Market = true);
+        }
+
         internal void Tick()
         {
             if (publishing) return;

@@ -1,39 +1,94 @@
 ## Moonwatch Vale
 
-The dam is real. The moon is fake.
+An upstream concrete dam cuts across a mountain gorge, splitting the spillway below into West and East Banks around an island powerhouse and Central Control; beyond the dam stretch five valley districts—Cement Works to the west, Forest Farm to the southwest, Old Street to the south, Visitor Center & Museum to the southeast, and the Lunar Station on the east ridge.
 
-**Moonwatch Vale** is one long river valley. At its head stands **Moonwatch Dam**. Its concrete walls hold back the headwaters while fast currents split the downstream gorge into West and East Banks around Powerhouse Island. In the dam's southeast bend, Film Unit No. 7's abandoned soundstage still hangs its giant prop moon above the reeds. Beyond the dam, the valley holds a cement works and its ash field to the west, a forest-farm wildlife rescue station to the southwest, the old market street the river runs through to the south, a visitor center and dam museum to the southeast, and a lunar survey station on the eastern ridge.
+See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 17 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 17 unique items.
 
-### Getting There
+### Getting There & Run Rules
 
-Once Farm Town is unlocked, head to the **Dam Commuter Bus** sign at the east end of the base hall beside **Auntie Bell**. Press **F** at the sign to board. Before you leave, listen to Auntie Bell. She knows when the gates will open and whether the backlot moon lit up last night.
+- **Entry**: Once both beacons in **Farm Town** are unlocked, interact with the **Dam Commuter Bus** sign on the east side of the base hall to board with **Auntie Bell**—**free, no BossRush Ticket needed**.
+- **Raid Tiers & Exclusivity**: Choose **Raid Tier 0–12** at the stop before departing (see Map Raid Tiers). Your backpack comes with you and you can only extract from Moonwatch Vale; unavailable while a BossRush mode, Sky Islands, Tidegate or Last Shift Yard trip is active.
+- **Check Auntie Bell First**: She warns you before boarding if the gates will lift today, if the film set lit up last night, or if Old Street is holding a market fair.
+- **First-Visit Protection**: Trip one always drops you on the highway south of town on a quiet run with the **Visitor Center Coach** guaranteed to stay put.
 
-### Crossing the River
+### Reading the M Map & First-Run Route
 
-Every run into Moonwatch Vale, the extractions open to you sit on the far bank.
+- Press **M** to check your live map: green extraction markers are open, while grey markers are closed or waiting on a condition. Opening your backpack or pausing freezes extraction countdowns; stepping out resets them.
+- Powering the Central Control monitor room marks live dam guards on the map for 30 s. Under Old Street, the Civil Defense Tunnel only draws on the map after reading the wall map. Inside the Lunar Station walls and deep underground shafts, positioning signals drop out—follow posted floor signs instead.
+- **Recommended First Visit**: Starting south of town, head into Old Street first to learn the market red line and meet the residents, then hike northeast to extract on the Visitor Center Coach. On later trips, branch toward the dam or East Hill Tunnel depending on your spawn.
 
-- **Powerhouse Island Bridges** — Shortest sprint across, right under the guns of the Central Control Building and the Main Powerhouse.
-- **Dam Crest Road** — High, wide open, and longest on foot, patrolled by sentries past the Hoist House and Gantry Crane. Searchlights sweep the roadway on powered nights.
-- **Downstream Gravel Ford** — Low-profile wading route popular with visiting beasts. Floodwaters cut off the ford and low boardwalk for 3 minutes.
-- **West Bank Diversion Tunnel** — Slip in through the rock-outcrop adit on the West Bank. Both exits open only from the inside — climb the sump ladder straight up into the island Pump House, or emerge behind the downstream water curtain by the East Bank ferry pier (sealed during high seepage or flood crest).
+### Run Variations & Major Events
 
-Down the valley, Old Market Street has three more bridges.
+- **Eight Spawns & Paired Exits**: Later runs drop you at one of eight points (three west, highway south of town, south of the scenic area, or three east) with far-bank extractions opened to match.
+- **Major Run Event**: Each run rolls Quiet, Flood, Convoy, or Moonlit Set. Clear weather runs about 40% Quiet, ~22% Flood, and ~20% each Convoy and Moon; in rain, floods rise to about 35% and quiet runs drop to 30%.
+- **Per-Run State Rolls**: **Captain Breaker** holds the Main Powerhouse in 60% of runs (replaced by an extra trooper on Central Control 1F otherwise); the cement truck and visitor coach each appear 50% of the time with at least one guaranteed; the kiln burns in 40% of runs; one Dam Museum hall closes for repairs each run; forest pens (except Pen 6, which is always occupied) hold beasts 70% of the time; high water seals low culverts and the tunnel curtain outlet in about 35% of runs.
+- **Mid-Raid Encounters**: In 30% of runs (never the first), a 3-man **Task Force** enters at 8–12 minutes at the farthest spawn to raid both risk cabinets and the vault for grade 4+ loot—beat them there or ambush them on the way out. On 50% of rainy nights, 4–6 beasts surge across the dam at 6–14 minutes.
 
-- **Old Stone Arch Bridge** — Mid-street. Vehicles can cross. Its approach is the street's main junction.
-- **Chain Suspension Bridge** — South end. Foot traffic only, narrow and swaying, in full view of both banks. Some runs it's down.
-- **Low-Water Bridge** — At the creek mouth south of town, level with the water. Flooded during spillway releases.
+### River Crossings & Ten Extractions
 
-### Ten Extraction Points
+Your open exits lie on the opposite bank. At the dam, four routes cross the gorge:
 
-Five at the dam, five out in the valley. "Always open" exits are paired with where you start. Only the ones paired with your spawn are open this run, all on the far bank. The cement works truck and the visitor center coach come at random, at least one per run, and anyone can ride.
+- **Island Bridges**: shortest path, straight past Central Control and the Main Powerhouse through heavy fire.
+- **Dam Crest Road**: open and long, past Patrollers, the Hoist House and the gantry crane; swept by searchlights on powered nights.
+- **Downstream Ford**: away from the main posts, often crossed by visiting beasts; sealed with the low tailrace boardwalk for 3 minutes during a flood.
+- **West Bank Diversion Tunnel**: enter at the West Bank adit, then climb the sump ladder into the island pump house or push out the downstream water-curtain grille onto the East Bank (sealed at high water or flood crest).
 
-- **East Hill Tunnel** (Northeast highway portal at the dam) — Always open if you start in the west or on the highway south of town
-- **Crest Service Gondola** (West end of dam crest) — Total carried weight up to 20 kg
-- **Maintenance Gallery** (East end of inner dam gallery) — Drop your backpack on the ground first to squeeze through
-- **Shoal Ferry** (Pier below broken bridge) — 3,000 fare. Ring the pier bell if moored across. No service during a flood
-- **Plant Freight Lift** (North bay of Generator Floor) — Close the switchyard breaker first, or wind it up with Auntie Bell's **Freight Lift Crank**
-- **Forest Farm Timber Road** (Southwest corner) — Always open if you start south of the scenic area or in the east
-- **River-Mouth Road** (River mouth, far south) — Always open if you start in the west
-- **Lunar Station Back Trail** (Northeast corner, outside the station wall) — Always open if you start in the west or on the highway south of town
-- **Cement Works South Gate Truck** (South gate of the cement works) — Only when the truck is in this run
-- **Visitor Center Coach** (Visitor center, southeast) — Only when the coach is in this run. Always there on your first visit
+Old Street adds three bridges: mid-street **Old Stone Arch Bridge**, the narrow foot-only **Chain Suspension Bridge** at the south end (sometimes snapped), and the creek-mouth **Low-Water Bridge** (submerged during flood releases).
+
+All ten extractions and hold timers:
+
+- **East Hill Tunnel** (northeast highway portal): always open, 10 s.
+- **Crest Service Gondola** (west end of crest): 20 kg total weight or less, 8 s.
+- **Maintenance Gallery** (east end of inner gallery): drop your backpack first, 6 s.
+- **Shoal Ferry** (below the broken bridge): 3,000 fare; ring the bell if the boat is opposite; halted during flood crest or with under 10 s of siren left, 8 s.
+- **Plant Freight Lift** (north end of Generator Floor): 10 s under switchyard power, or 30 s loudly by hand with the **Freight Lift Crank**.
+- **Forest Farm Timber Road** (southwest corner): always open from scenic-south or east spawns, 10 s.
+- **River-Mouth Road** (far south): always open from west spawns, 10 s.
+- **Lunar Station Back Trail** (northeast corner outside the wall): always open from west or town-south spawns, 10 s.
+- **Cement Works South Gate Truck**: open when the truck spawns, 10 s.
+- **Visitor Center Coach**: open when the coach spawns and hasn't been scared off, 10 s.
+
+### Auntie Bell, the Old Film & Duty Log
+
+- **Auntie Bell** (east side of the base hall): runs the bus, tracks the old film leads, and settles the Moonwatch Dam duty log.
+- **The Old Film Arc**: Once you speak with the Archaeologist about the flood tracks, raids mark three clues in any order—the ***Dam Evacuation Drill* Screening Sheet** by the film set projector, the **Footprinted Concrete Test Slab** in the batching aggregate yard, and the **Uncut Final Reel** at the bottom of the Central Control 1F archives cabinet. Return the **Uncut Final Reel** alive to **Auntie Bell** for the permanent **Freight Lift Crank** and the **Count Heads First** achievement. An optional water-stained shift log also rests in the Central Control 1F north desk drawer.
+- **Moonwatch Dam Duty Log (12 Entries)**: Completing a feat and **extracting alive** stamps the log (viewable in your in-game Notes). Six entries earn the **Arrival Bell**; all twelve unlock **Perfect Attendance**.
+- **Down in the Gondola**: extract via the **Crest Service Gondola**.
+- **Packless Through the Gallery**: extract via the **Maintenance Gallery**.
+- **Ferry Across the Shoals**: extract via the **Shoal Ferry**.
+- **Up the Powerhouse Shaft**: extract via the **Plant Freight Lift**.
+- **Breaker Tripped**: defeat **Captain Breaker** and extract alive.
+- **Out Before the Crest Clears**: extract during a flood warning or crest.
+- **Negative Claimed**: unseal a film canister, open its matching locker for a **Master Negative Reel**, and extract.
+- **River Visitor Felled**: defeat a visiting Bestiary elite and extract alive.
+- **Hand on the Spillway**: restore power, pull the spillway lever yourself, and extract alive.
+- **Behind the Water Curtain**: exit the diversion tunnel behind the water curtain onto the east bank and extract.
+- **Broke the Island Cordon**: survive the powerhouse lockdown and extract from the dam surface.
+- **Answered for the Post**: use a walkie-talkie to answer roll call for a silent post and extract.
+
+### Old Zha's Jobs & Old Records
+
+- **Old Zha (Tidegate Sewer)**: After completing Old Tidegate's three chapters, he offers three Moonwatch jobs—**Read the Gauge** (read the Hoist House staff gauge; note this counts only for Old Zha and not the duty log; 800 EXP + 1,500), **Downstream Ledger** (pull the spillway lever yourself and return; 3,000 EXP + 6,000), and **Flush the Silt** (exit through the diversion tunnel curtain outlet and return; 5,000 EXP + **Pressure Lance**, unlocking both the **Pressure Lance** and **Flood Life Vest** in his shop).
+- **Twenty Old Records**: Sixteen pages scatter four apiece across the Ash Yard, Forest Pens, Old Street, and Dam Museum; three lie in the Lunar Station and the final page waits at the bottom of the observatory shaft. The **Old Observer** trades one Lunar Station page per raid.
+
+### Collectibles (18 Pieces)
+
+- Crates across Moonwatch Vale roll once on first opening for a bonus collectible slot (see Collectibles & Album); risk cabinets, the gantry salvage crate, the vault room, and the shattered moon heap have higher odds.
+- The **Moonwatch Dam Night Tour Magnet** is also awarded directly by the Shopkeeper's **Stamp Book** errand.
+- Registering all 18 pays **60,000** and grants a permanent **+10% view distance**.
+- **Dam & Film Set (8)**: Scene 7 Clapperboard, Dam Commuter Pass, Worker Tag No. 41, Spillway Siren Lens, Film Splicer, Unit 3 Nameplate, Director's Megaphone, Shard of the Prop Moon.
+- **Valley Districts (10)**: Dam Builder's Rosette, Factory Director's Abacus, Vet's Stethoscope, Poacher's Fang Necklace, Reservoir Eave Tile, Teahouse Clapper, Moonwatch Dam Night Tour Magnet, Miniature Dam, Laser Reflector, Twenty Years of Moon Charts.
+
+### Achievements (9)
+
+- **Count Heads First**: hand the **Uncut Final Reel** to **Auntie Bell**. Reward `$150,000`
+- **Perfect Attendance**: fill all twelve Moonwatch Dam duty log entries. Reward `$500,000`
+- **Breaker Down**: defeat **Captain Breaker**. Reward `$150,000`
+- **Moonfall**: flatten three enemies in a single prop-moon roll. Reward `$250,000`
+- **No Tracks in the Snow**: open the Director's Safe without leaving ash footprints. Reward `$250,000`
+- **Back to the Wild**: let freed beasts defeat three Poachers. Reward `$250,000`
+- **Not a Penny**: defeat the **Racketeer** without paying protection money. Reward `$150,000`
+- **Untouched**: take the Treasure Case loot without tripping a museum wire (small cases excluded). Reward `$250,000`
+- **Facing the Moon**: defeat **Wangshu** beneath the open observatory dome at night. Reward `$250,000`
+
+[tip] Wearing **Ash Treads** lets you cross the ash yard cleanly for No Tracks in the Snow; without them, hug ash-free eaves and stone walkways to reach the old control room.

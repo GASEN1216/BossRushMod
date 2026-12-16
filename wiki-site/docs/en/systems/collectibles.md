@@ -10,12 +10,12 @@
 
 ## What they are
 
-- Old objects that sometimes turn up as an extra crate slot: 100 in total, in nine map sets, two global sets and a handful of treasures.
+- Old objects that sometimes turn up as an extra crate slot: 118 in total, in ten map sets, two global sets and a handful of treasures.
 - Sell them, log them in the album for set cash and permanent bonuses, gift them to NPCs, or display them at base.
 
 ## Where they come from
 
-- Scene crates on the official raid maps (Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Storm Zone, Experimental Area 37) and on Qinglan Archipelago, Tidegate and Last Shift Yard.
+- Scene crates on the official raid maps (Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Storm Zone, Experimental Area 37) and on Qinglan Archipelago, Tidegate, Last Shift Yard and Moonwatch Vale.
 - A crate rolls **only the first time you open it**; a hit adds **one extra slot**, and rarer pieces take longer to search.
 - **Their own pool: never a vanilla slot or vanilla odds.** Not in the Wishing Fountain, the Daily or any random reward pool.
 - Ordinary crates about 1 in 25; high-value crates (safes, weapon crates, tactical crates, computer cases, J-Lab crates, treasure chests) about 1 in 8.
@@ -23,10 +23,11 @@
 - Never from: corpse boxes, tombs, airdrops, reward crates, delivery boxes, storage, the pet backpack.
 - Never in Boss Rush modes, Zombie Mode or the Duck Cup, nor in Last Shift Yard's sealed cabinets, lead-sealed side cabinet and drop crates.
 - Qinglan Archipelago caps at tier 6; Tidegate's underwater crates cap at tier 4.
+- In Moonwatch Vale, risk cabinets, the gantry salvage crate, the vault room and the prop moon's shard heap count as high-value crates.
 
-## Nine map sets and two global sets
+## Ten map sets and two global sets
 
-- Map sets (8 pieces) only drop on their map; global sets (11 pieces) drop anywhere.
+- Map sets only drop on their map, 8 pieces each, 18 for Moonwatch Vale; global sets (11 pieces) drop anywhere.
 - **Ground Zero**: Faded Missing-Duck Poster, Ground Zero Bus Pass, Gas Station Gold Card, Scout Whistle, Waddle Race Bronze Medal, Hand-Drawn Shortcut Map, Gilded Doorplate "No. 0", Founding Residents' Photo
 - **Hidden Warehouse**: Clerk's Ballpoint Pen, Container Seal, Forklift Keychain, Stocktake Clipboard, Brass Shelf Plate, Clerk of the Year Pennant, Antique Scale Weight, Smuggled Porcelain Vase
 - **Farm Town**: Horseshoe, Straw Duck Doll, Heaviest Pumpkin Ribbon, Old Wu's Kazoo Score, Windmill Model, Market Bell, Heirloom Pickle Crock, Harvest Festival Trophy
@@ -36,6 +37,9 @@
 - **Qinglan Archipelago**: Windchime Market Bell, Carrier Pigeon Band, Greenear Knot, Mirrorwater Temple Fortune Tube, Homecoming Registry Rubbing, Starlamp Shade Shard, Starworks Gear Badge, Bell Court Model Bell
 - **Tidegate**: Message in a Bottle, Harbor Shanty Record, Tide Gauge Plate, Savings Bank Passbook, No. 3 Waterworks Award, Dredger's Ship Bell, Lighthouse Lens Fragment, Director's Cigar Box
 - **Last Shift Yard**: "1,000 Safe Days" Enamel Mug, Platform Timetable, Red and Green Signal Flags, Escort Armband, "Night Run 08" Train Plate, Switch Lever Model, Locomotive Signal Lamp, Brass Ticket Punch
+- **Moonwatch Vale**: Scene 7 Clapperboard, Dam Commuter Pass, Worker Tag No. 41, Spillway Siren Lens, Film Splicer, Unit 3 Nameplate
+- Moonwatch Vale (cont.): Director's Megaphone, Shard of the Prop Moon, Dam Builder's Rosette, Factory Director's Abacus, Vet's Stethoscope, Poacher's Fang Necklace
+- Moonwatch Vale (cont.): Reservoir Eave Tile, Teahouse Clapper, Moonwatch Dam Night Tour Magnet, Miniature Dam, Laser Reflector, Twenty Years of Moon Charts
 - **Arena Legends** (global): Duck Cup Ticket Stub, Arena Glow Stick, Punched Ticket Card, Dragon Scale Rubbing, Phantom Witch's Candle Stub, Signed Sandstorm Sandbag
 - Arena Legends (cont.): Infinite Hell Counter, Champion Belt Buckle, Soulreaper Crystal Ball, Skyburner's Broken Horn, Black Market Gold Belt
 - **Companions' Keepsakes** (global): Awen's Old Staff Badge, Daily First Issue, Wishing Fountain Coin, Yu Zhi's Nurse Cap Pin, Dingdang's First Hammer, Relic Nest Eggshell Fossil
@@ -65,7 +69,7 @@
 
 - One arrives with the parcel every December; never found in crates.
 - 2026: **Little Pig Shark's Notes · 2026**, tier 6.
-- Loggable on its own album page, but not part of the 100 and not part of set rewards.
+- Loggable on its own album page, but not part of the 118 and not part of set rewards.
 
 ## Value
 
@@ -92,9 +96,10 @@
 - Qinglan Archipelago: 30,000 cash, stamina recovery +15%
 - Tidegate: 30,000 cash, max hydration +20
 - Last Shift Yard: 30,000 cash, hearing +15%
+- Moonwatch Vale: 60,000 cash, view distance +10%
 - Arena Legends: 150,000 cash, headshot damage +10%
 - Companions' Keepsakes: 150,000 cash, backpack slots +3
-- All 11 sets complete: another 500,000 cash, plus carry weight +3 kg and backpack slots +1
+- All 12 sets complete: another 500,000 cash, plus carry weight +3 kg and backpack slots +1
 
 ## On display
 

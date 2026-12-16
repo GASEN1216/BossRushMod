@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 
 namespace BossRush
 {
@@ -103,18 +104,27 @@ namespace BossRush
 
     internal static class MoonwatchFieldRules
     {
+        private const int PrintWidth = 2880;
+        private const int PrintHeight = 2400;
+
         internal static int Ordinary(int roll) { return roll < 58 ? 1 : roll < 87 ? 2 : 3; }
-        internal static bool ValidPrint(byte[] grid)
+        internal static BitArray PackPrint(byte[] grid)
         {
-            if (grid == null || grid.Length != 2880 * 2400) return false;
-            for (int i = 0; i < grid.Length; ++i) if (grid[i] > 1) return false;
-            return true;
+            if (grid == null || grid.Length != PrintWidth * PrintHeight) throw new FormatException("灰面格无效");
+            var packed = new BitArray(grid.Length);
+            for (int i = 0; i < grid.Length; ++i)
+            {
+                byte value = grid[i];
+                if (value > 1) throw new FormatException("灰面格无效");
+                if (value == 1) packed[i] = true;
+            }
+            return packed;
         }
 
-        internal static bool LeavesPrint(byte[] grid, float x, float z)
+        internal static bool LeavesPrint(BitArray grid, float x, float z)
         {
             if (!(x >= -248 && x < 472 && z >= -410 && z < 190)) return false;
-            return grid[(int)(((double)z + 410) * 4) * 2880 + (int)(((double)x + 248) * 4)] == 1;
+            return grid[(int)(((double)z + 410) * 4) * PrintWidth + (int)(((double)x + 248) * 4)];
         }
 
         // v0.5 e_dome 的房间矩形。主控楼与站内院子不算圆顶下。
@@ -167,7 +177,9 @@ namespace BossRush
         internal static bool ClearOfDoors(float x, float z)
         {
             if (x < 525 || x > 544 || z < 7 || z > 35) return false;
-            if (Near(x, z, 533, 37) || Near(x, z, 536, 5.8f) ||
+            // 落地转子半径 2.4 m。保护从轿厢两侧到机组段的整条出门通道。
+            if (Near(x, z, Math.Max(532.4f, Math.Min(x, 533.6f)), Math.Max(32.5f, z)) ||
+                Near(x, z, 536, 5.8f) ||
                 Near(x, z, 545.5f, 7.5f) || Near(x, z, 545.5f, 33)) return false;
             for (int i = 0; i < 3; i++)
                 if (Near(x, z, 528.3f, 14.5f + 7 * i)) return false;

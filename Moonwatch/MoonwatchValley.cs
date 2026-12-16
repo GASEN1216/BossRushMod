@@ -11,13 +11,15 @@ namespace BossRush
         internal bool OpenedUnseen { get { return noTracks; } }
         internal bool TookUntouched { get { return tookTreasure; } }
         internal bool PaidProtection { get { return paidOnce; } }
-        private bool kilnOpen;
+        private bool kilnAtStart, kilnOpen;
         private int shift;
 
         private void PrepareValley()
         {
             shift = rng.Next(2) == 0 ? 2 : -2;
-            kilnOpen = rng.Next(2) == 0;
+            // 每趟只抽一次。白头翁后来拉杆只改变窑火，不重排守备或启动破碎机。
+            kilnAtStart = rng.Next(100) < 40;
+            kilnOpen = kilnAtStart;
             int original = posts.Count;
             for (int i = 0; i < original; i++)
             {
@@ -50,9 +52,9 @@ namespace BossRush
             switch (field)
             {
                 case 27: case 30: case 120: case 121: case 145: case 146: case 147: case 149: return 2;
-                case 29: return kilnOpen ? 4 : 3;
+                case 29: return kilnAtStart ? 4 : 3;
                 case 31: case 142: return 3;
-                case 33: return rng.Next(3,5) - (kilnOpen ? 1 : 0);
+                case 33: return rng.Next(3,5) - (kilnAtStart ? 1 : 0);
                 case 34: case 64: case 150: return rng.Next(2,4);
                 case 35: case 66: return rng.Next(1,3);
                 case 60: return 5;

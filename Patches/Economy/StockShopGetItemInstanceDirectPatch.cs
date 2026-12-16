@@ -13,12 +13,11 @@
 //
 // 解决方案：
 //   Harmony Prefix 拦截 GetItemInstanceDirect(typeID)，检查 itemInstances 字典：
-//   - 若 typeID 已缓存，放行让原版方法返回
-//   - 若 typeID 未缓存（延迟注入的条目），立即同步实例化并缓存，然后放行
-//   这样无论注入时机如何，GetItemInstanceDirect 永远不会返回 null。
+//   - 缓存中有存活的样品时放行，空值、已销毁或正在销毁的实例都需重新创建。
+//   - 延迟补建的样品照官方 StockShop.GetItemInstance 挂在商店下并停用，随商店回收。
 //
 // 性能影响：
-//   - 原生条目（Start时已缓存）：零开销（字典命中，直接放行）
+//   - 原生条目（Start时已缓存）：查字典并检查样品存活状态
 //   - 延迟注入条目：首次访问时同步实例化（一次性开销，后续访问命中缓存）
 //   - 实例化使用 InstantiateSync，与游戏原版异步缓存逻辑一致
 //
@@ -68,23 +67,36 @@ namespace BossRush.Patches.Economy
                     fItems.SetValue(__instance, dict);
                 }
 
-                // 若 typeID 已缓存，无需操作（常见路径：原生商品）
-                if (dict.ContainsKey(typeID))
+                Item cached;
+                if (dict.TryGetValue(typeID, out cached) && cached != null && !cached.IsBeingDestroyed)
                 {
                     return;
                 }
 
-                // typeID 未缓存（延迟注入的条目），立即同步实例化并缓存
+                // StockShopItemEntry.Setup 会直接访问样品的 StackCount，空缓存也要在返回前补齐。
                 Item item = ItemAssetsCollection.InstantiateSync(typeID);
-                if (item != null)
+                if (item == null || item.IsBeingDestroyed)
                 {
+                    ModBehaviour.CriticalLog("stock-sample-" + typeID,
+                        "[StockShop] [WARNING] 无法生成商品展示样品 TypeID=" + typeID);
+                    return;
+                }
+                try
+                {
+                    item.transform.SetParent(__instance.transform);
+                    item.gameObject.SetActive(false);
                     dict[typeID] = item;
+                }
+                catch
+                {
+                    if (item != null) UnityEngine.Object.Destroy(item.gameObject);
+                    throw;
                 }
             }
             catch (Exception e)
             {
-                // 防御性：即使缓存失败，也不影响原版方法执行（返回 null 由调用方处理）
-                ModBehaviour.DevLog("[BossRush] [WARNING] StockShopGetItemInstanceDirectPatch 执行失败: TypeID=" + typeID + ", " + e.Message);
+                ModBehaviour.CriticalLog("stock-sample-" + typeID,
+                    "[StockShop] [WARNING] 补建商品展示样品失败 TypeID=" + typeID + " " + e);
             }
         }
     }

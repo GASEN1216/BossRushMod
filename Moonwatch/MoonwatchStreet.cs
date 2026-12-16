@@ -34,7 +34,11 @@ namespace BossRush
                 else at += new Vector3(Mathf.Sin(angle),0,-Mathf.Cos(angle)) * 17;
                 AddStreetPost(Role.Warden, "warden_" + i, at, "main");
             }
-            if (fair) return;
+            if (!fair) PrepareStreetGang();
+        }
+
+        private void PrepareStreetGang()
+        {
             int alleys = rng.Next(6,9), roofs = rng.Next(2,4), bridge = rng.Next(2,4);
             for (int j=0; j<4; j++)
             {

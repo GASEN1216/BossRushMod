@@ -152,6 +152,7 @@ def main():
     # 望月川固定岗、替班、中途增援和两个区的守备必须同处记账，行军队伍不计入。
     moonwatch_posts = (
         ("Roster", "PrepareRoster", ("RegisterPost(post);", "RegisterPost(standIn);")),
+        ("Roster", "RestoreMarketGuards", ("foreach (var post in deferredMarketGuards) RegisterPost(post);",)),
         ("Marches", "BeginSiege", ("RegisterPost(unit);",)),
         ("Street", "AddStreetPost",
          ('RegisterPost(new Post { Id = name, Home = point, Surface = graph, Region = "main", Role = role });',)),
@@ -162,7 +163,7 @@ def main():
         rel = "Moonwatch/Moonwatch%s.cs" % part
         src = read(rel)
         body = compact(method_body(src, "private void %s(" % method))
-        count = len(args) + (1 if part == "Roster" else 0)  # 含声明
+        count = sum(len(sites) for file, _, sites in moonwatch_posts if file == part) + int(part == "Roster")  # 含声明
         if src.count("RegisterPost(") != count or any(arg not in body for arg in args):
             errors.append("D %s 的 %s 要逐个通过 RegisterPost 登记守备" % (rel, method))
     for rel, statement in CHARACTER_SITES:

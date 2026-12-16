@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BossRush;
+using BossRush.Patches.Economy;
 using Duckov.Economy;
 using ItemStatsSystem;
 using UnityEngine;
@@ -233,9 +234,41 @@ internal static class Program
         { BossRushEagerReflectionCache.StockShop_MerchantID = merchantField; BossRushEagerReflectionCache.StockShop_AccountAvaliable = accountField; BossRushEagerReflectionCache.StockShop_ItemInstances = itemsField; }
     }
 
+    private static void ShopSamples()
+    {
+        var shop = new GameObject("shop").AddComponent<StockShop>();
+        const int id = 500001;
+        ItemAssetsCollection.Requested.Clear();
+        ItemAssetsCollection.Factory = type => new GameObject("sample").AddComponent<Item>();
+        foreach (var mode in new[] { ModeEShellShopPatchDisposition.Block, ModeEShellShopPatchDisposition.HandleModeE })
+        {
+            ModBehaviour.Instance.Disposition = mode;
+            StockShopGetItemInstanceDirectPatch.Prefix(shop, id);
+            Check(shop.Items == null && ItemAssetsCollection.Requested.Count == 0, "Mode E cache stays untouched");
+        }
+        ModBehaviour.Instance.Disposition = ModeEShellShopPatchDisposition.PassOriginal;
+        shop.Items = new Dictionary<int, Item> { { id, null } };
+        StockShopGetItemInstanceDirectPatch.Prefix(shop, id);
+        Item sample = shop.Items[id];
+        Check(sample != null && !sample.gameObject.activeSelf && shop.gameObject.Children.Contains(sample.gameObject),
+            "null sample is replaced by an inactive child of the shop");
+        StockShopGetItemInstanceDirectPatch.Prefix(shop, id);
+        Check(ReferenceEquals(shop.Items[id], sample) && ItemAssetsCollection.Requested.Count == 1, "live sample reused");
+        UObj.Destroy(sample.gameObject);
+        StockShopGetItemInstanceDirectPatch.Prefix(shop, id);
+        sample = shop.Items[id];
+        Check(sample != null && ItemAssetsCollection.Requested.Count == 2, "destroyed sample replaced");
+        sample.IsBeingDestroyed = true;
+        StockShopGetItemInstanceDirectPatch.Prefix(shop, id);
+        Check(shop.Items[id] != null && !ReferenceEquals(shop.Items[id], sample), "pending destruction also replaced");
+        UObj.Destroy(shop.gameObject);
+        Check(shop.Items[id] == null, "sample lifetime ends with the merchant");
+        ItemAssetsCollection.Factory = null;
+    }
+
     private static int Main()
     {
-        try { Scaling(); Waits(); Sanitizer(); Shop(); Console.WriteLine("HostUtilityOwners: PASS (" + assertions + " assertions)"); return 0; }
+        try { Scaling(); Waits(); Sanitizer(); Shop(); ShopSamples(); Console.WriteLine("HostUtilityOwners: PASS (" + assertions + " assertions)"); return 0; }
         catch (Exception error) { Console.WriteLine(error); return 1; }
     }
 }

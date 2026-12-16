@@ -142,7 +142,7 @@ namespace BossRush
             internal Transform Marker;
             internal Vector3 Position;
             internal Kind Kind;
-            internal int Seed, Required, Shot;
+            internal int Seed, Required, Shot, ExhibitGrade;
             internal bool Red, Film, Unlocked, Opened, Sealed;
             internal InteractableLootbox Loot;
             internal float Retry;
@@ -153,6 +153,22 @@ namespace BossRush
         private Transform stagedLoot;
         private float lootDelay;
         private Cabinet sweptBag;
+        private const string TreasureCase = "cabinet-se_museum-2";
+        private readonly HashSet<int> displayedGoods = new HashSet<int>();
+
+        private static Dictionary<string, int> DrawExhibits(System.Random roll)
+        {
+            // 北墙五个柜位。0 号留给展板，正中 2 号独立保底，其余三柜每趟随机陈列两件或三件。
+            var grades = new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                [TreasureCase] = MoonwatchRules.Red(roll.Next(100))
+            };
+            var small = new[] { "cabinet-se_museum-1", "cabinet-se_museum-3", "cabinet-se_museum-4" };
+            int empty = roll.Next(2) == 0 ? roll.Next(small.Length) : -1;
+            for (int i = 0; i < small.Length; i++)
+                if (i != empty) grades.Add(small[i], roll.Next(3, 5));
+            return grades;
+        }
 
         private void PrepareCabinets()
         {
@@ -163,6 +179,7 @@ namespace BossRush
             var stream = new System.Random(rng.Next());
             string film = Event == MoonwatchEvent.Moon || stream.Next(100) < 60 ? FilmIds[stream.Next(FilmIds.Length)] : null;
             int pair = stream.Next(6);
+            Dictionary<string, int> exhibits = null;
             foreach (Transform t in root.transform.Find("Markers/Loot"))
             {
                 string id = t.name;
@@ -171,13 +188,31 @@ namespace BossRush
                 bool festival = id == "main:box:186,30" || id == "main:box:164,31";
                 if (festival && Event != MoonwatchEvent.Moon) continue;
                 var box = new Cabinet { Id = id, Kind = Classify(id), Marker = t, Position = t.position, Seed = stream.Next(), Film = id == film };
+                if (id.StartsWith("cabinet-se_museum-", StringComparison.Ordinal))
+                {
+                    // 复用首个柜位的本趟种子，其他物资与事件的随机序列不变。
+                    if (exhibits == null) exhibits = DrawExhibits(new System.Random(box.Seed));
+                    if (id == "cabinet-se_museum-0")
+                    {
+                        // 此处没有搜刮宿主，单独发布 AtSite 登记的展板，沿用原有读过判定和笔记回调。
+                        List<TaskSite> sites;
+                        if (cabinetOptions.TryGetValue(t, out sites))
+                            foreach (var site in sites) MoonwatchDevices.Bind(site.Spot, 1, site.Name, site.Active, site.Complete);
+                        continue;
+                    }
+                    if (!exhibits.TryGetValue(id, out box.ExhibitGrade)) continue;
+                    box.Red = id == TreasureCase;
+                    cabinets.Add(box);
+                    DelayedCabinet(box, false);
+                    continue;
+                }
                 if (festival) box.Kind = Kind.Supply;
                 cabinets.Add(box);
-                if (id == "cabinet-w_ctrl-0" || id == "cabinet-se_museum-2")
+                if (id == "cabinet-w_ctrl-0")
                 {
                     box.Kind = Kind.Stash;
                     box.Red = true;
-                    DelayedCabinet(box, id == "cabinet-w_ctrl-0");
+                    DelayedCabinet(box, true);
                 }
                 if (id == "cabinet-sw_cold-0") { box.Kind = Kind.Stash; box.Red = true; }
                 if (id == "soundstage_box0")
@@ -300,7 +335,7 @@ namespace BossRush
                 if (owner != player.CharacterItem) continue;
                 removedGoods.Add(item);
                 var box = pair.Value;
-                if (box.Id == "cabinet-se_museum-2")
+                if (box.Id == TreasureCase)
                 {
                     if (!trippedWire)
                     {
@@ -375,6 +410,14 @@ namespace BossRush
         {
             var log = new StringBuilder();
             var roll = new System.Random(box.Seed);
+            if (box.ExhibitGrade > 0)
+            {
+                // 沿用官方物资池预热和 PickGood 的品质、单价、钥匙检查。成功装入后才记作已用。
+                int exhibit = PickGood(Cat.Valuable, box.ExhibitGrade, roll, displayedGoods);
+                if (exhibit == 0 || !SkyIslandRewardCrate.AddOfficialStack(loot, exhibit, 1, log, box.Id)) return false;
+                displayedGoods.Add(exhibit);
+                return true;
+            }
             Kind k = box.Kind;
             if (k == Kind.Camera) return SkyIslandRewardCrate.AddOfficialStack(loot, BossRushItemIds.MoonwatchMasterNegativeReel, 1, log, box.Id);
             bool rear = box.Id == PawnRear;
@@ -388,7 +431,6 @@ namespace BossRush
             if (rear) count = roll.Next(3,6);
             if (clinic) count = Math.Max(count, 2);
             if (box.Id == "cabinet-w_ctrl-0") count = roll.Next(3, 6);
-            if (box.Id.StartsWith("cabinet-se_museum-", StringComparison.Ordinal)) count = 1;
             var used = new HashSet<int>();
             for (int i = 0; i < count; i++)
             {
@@ -400,7 +442,6 @@ namespace BossRush
                 if (k == Kind.Swept || k == Kind.Shards || (k == Kind.Convoy && i > 0))
                     grade = Math.Min(4, grade + 1);
                 if (k == Kind.Outer) grade = MoonwatchFieldRules.Ordinary(roll.Next(100));
-                if (box.Id.StartsWith("cabinet-se_museum-", StringComparison.Ordinal)) grade = roll.Next(3, 5);
                 if (kit && i < 2)
                 {
                     int pair = roll.Next(7);
@@ -455,14 +496,15 @@ namespace BossRush
             Cabinet box;
             if (!IsReady || !loot || !knownLoot.TryGetValue(loot, out box) || box.Opened) return;
             box.Opened = true;
-            if (box.Id == "cabinet-se_museum-2" || box.Id.StartsWith("cabinet-s_", StringComparison.Ordinal))
+            if (box.Id == TreasureCase || box.Id.StartsWith("cabinet-s_", StringComparison.Ordinal))
             {
                 // 只跟踪初始货物。打开、关上、整理、放进自己的物品均不算拿取。
                 foreach (var item in loot.Inventory.Content)
                     if (item) watchedGoods[item] = box;
             }
             if (region == "main") Expose(box.Position, true);
-            if (box.Kind == Kind.Pile) return;
+            // 每个展柜只摆一件，避免收藏品和难度加奖在首次开柜时再追加物品。
+            if (box.Kind == Kind.Pile || box.ExhibitGrade > 0) return;
             if (box.Kind == Kind.Shards)
             {
                 Safe("moon_shard", () => CollectibleLootRuntime.NotifyModBoxFirstOpened(loot, CollectibleSeries.Moonwatch,

@@ -162,10 +162,21 @@ namespace BossRush
                 * Quaternion.AngleAxis(v.z, Vector3.forward);
         }
 
-        internal void Pose(string id, string pose)
+        private BossRushJsonValue FindPose(string id, string pose)
         {
             var data = nav.States.Movers[id].GetArray("poses").Find(p => p.GetString("id", "") == pose);
             if (data == null) throw new FormatException(id + "/" + pose);
+            return data;
+        }
+
+        internal Vector3 PosePosition(string id, string pose)
+        {
+            return Vector(FindPose(id, pose), "position");
+        }
+
+        internal void Pose(string id, string pose)
+        {
+            var data = FindPose(id, pose);
             movers[id].SetPositionAndRotation(Vector(data, "position"), Rotation(data));
         }
 

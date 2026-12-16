@@ -77,7 +77,11 @@ namespace BossRush
             var pry = MoonwatchDevices.Bind(coldDoor, 10, () => L10n.T("撬冷库门", "Pry open the cold store"),
                 () => IsReady && region == "main" && !coldOpen, OpenCold);
             SetPenReach(pry);
-            pry.Operating = on => { if (on) sounds.Play("cold_pry", coldDoor); };
+            pry.Operating = on =>
+            {
+                sounds.Stop("cold_pry");
+                if (on) sounds.Play("cold_pry", coldDoor);
+            };
         }
 
         private static void SetPenReach(MoonwatchDeviceInteractable device)

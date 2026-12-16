@@ -311,6 +311,48 @@ internal static class Program
         other.FailAccept=false; manager.ActivateQuest(590099,(QuestGiverID)5901); Tick();
         Check(other.Accepted && Active(590099)!=null,"retry after failed accept succeeds");
     }
+    private static void FaultyProjectionKeepsQuestList()
+    {
+        Reset();
+        var foreign = new GameObject("base").AddComponent<Quest>();
+        HarmonyLib.AccessTools.Field(typeof(Quest), "id").SetValue(foreign, 21);
+        GameplayDataSettings.QuestCollection.Add(foreign);
+        manager.ActivateQuest(21, QuestGiverID.Jeff);
+        var other = new OtherClient { Done = true };
+        var binding = other.Binding(590099);
+        core.Register(binding);
+        Tick();
+        manager.ActivateQuest(binding.QuestId, (QuestGiverID)5901);
+        Tick();
+        var quest = Active(binding.QuestId);
+        var task = quest.Tasks.Single();
+        var goal = binding.Tasks.Single();
+        int reads = 0;
+        goal.Done = () => { reads++; throw new InvalidOperationException("progress"); };
+        goal.Description = () => { throw new InvalidOperationException("text"); };
+        goal.ExtraHint = () => { throw new InvalidOperationException("hint"); };
+        binding.RewardPaid = () => { throw new InvalidOperationException("receipt"); };
+        Tick();
+        Check(manager.ActiveQuests.Count == 2 && Active(21) != null && Active(binding.QuestId) == quest,
+            "one faulty goal must not break official sorting or remove either quest");
+        Check(!task.IsFinished() && !quest.TryComplete() && !other.Delivered, "unreadable goal blocks delivery");
+        Check(task.Description.Length > 0 && task.ExtraDescriptsions.Length == 0, "details still render on a failed read");
+        Check(!(bool)task.GenerateSaveData() && !(bool)quest.Rewards[0].GenerateSaveData(), "snapshot can sample failed callbacks");
+        var data = (QuestManager.SaveData)OfficialQuestProjection.FilterSaveSnapshot(manager.GenerateSaveData());
+        Check(((Quest.SaveData)data.activeQuestsData.Single()).id == 21, "official progress survives snapshot filtering");
+        Check(reads == 1, "sort, details and save retry at most once per frame");
+
+        int attempts = 0;
+        goal.Done = () => { if (++attempts == 1) throw new InvalidOperationException("transient"); return true; };
+        Time.unscaledTime += 1;
+        Check(!quest.TryComplete() && !quest.Complete && !other.Delivered, "transient failure must not bypass Mod delivery");
+        goal.Description = () => "recovered";
+        binding.RewardPaid = null;
+        Tick();
+        Check(task.IsFinished() && task.Description == "recovered" && task.Notifications == 0,
+            "recovery does not replay an already finished objective");
+        Check(quest.TryComplete() && other.Delivered && Given(500080) == 2, "same quest can be delivered once after recovery");
+    }
     private static void SharedOwnership()
     {
         Reset();
@@ -334,5 +376,5 @@ internal static class Program
         core.Dispose(); Check(GameplayDataSettings.QuestCollection.Count==1 && foreign!=null,"cleanup retains foreign template");
         Check(manager.ActiveQuests.Count==0 && manager.HistoryQuests.Count==0,"cleanup removes all owned projections");
     }
-    public static void Main(string[] args) { OfficialAssemblyContract.Run(args[0]); AllGuides(); GatedGuidesDoNotBlockChain(); AcceptFailureIsVisibleAndRetryable(); Chapters(); RewardsAndSubmissions(); UnavailableCampaignFactsDoNotEraseProjection(); SharedOwnership(); Console.WriteLine("JeffQuestFlow: PASS "+checks+" assertions"); }
+    public static void Main(string[] args) { OfficialAssemblyContract.Run(args[0]); AllGuides(); GatedGuidesDoNotBlockChain(); AcceptFailureIsVisibleAndRetryable(); Chapters(); RewardsAndSubmissions(); UnavailableCampaignFactsDoNotEraseProjection(); FaultyProjectionKeepsQuestList(); SharedOwnership(); Console.WriteLine("JeffQuestFlow: PASS "+checks+" assertions"); }
 }

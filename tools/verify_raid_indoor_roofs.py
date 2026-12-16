@@ -281,10 +281,18 @@ def sky(layout, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--negative-check', action='store_true')
-    parser.add_argument('--bundle', type=Path, default=ROOT/'Assets/arenas/tidegate_raid')
+    parser.add_argument('--map', choices=('default','moonwatch'), default='default')
+    parser.add_argument('--bundle', type=Path)
     args = parser.parse_args()
+    if args.map == 'moonwatch':
+        # 望月川独有的门、屋顶语义与反例共用判包实现，默认两张图不加载作者工程。
+        from verify_moonwatch_bundle_shaders import rooms
+        from unity_project_path import find_unity_project
+        path = args.bundle or Path(find_unity_project())/'MoonwatchRaidExport/moonwatch_raid'
+        rooms(path, args.negative_check)
+        return
     tg = json.loads((ROOT/'ArtSource/Tidegate/export/tidegate_layout.json').read_text('utf-8'))
-    path = args.bundle
+    path = args.bundle or ROOT/'Assets/arenas/tidegate_raid'
     tide(tg, path)
     if args.negative_check:
         negative_semantic(tg, path)

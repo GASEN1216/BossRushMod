@@ -118,6 +118,11 @@ namespace BossRush
             UnityEngine.SceneManagement.Scene scene,
             UnityEngine.SceneManagement.LoadSceneMode mode, bool hasArenaEntryOrRun)
         {
+#if BOSSRUSH_DEV
+            // 仅限本次借用的资源场景，在宿主重置装备与本局状态之前拦截。
+            if (mode == UnityEngine.SceneManagement.LoadSceneMode.Additive && SceneRuntimeGate.IsModResourceScene(scene))
+                return true;
+#endif
             if (!hasArenaEntryOrRun || mode != UnityEngine.SceneManagement.LoadSceneMode.Additive
                 || !scene.IsValid() || scene.buildIndex >= 0
                 || scene == UnityEngine.SceneManagement.SceneManager.GetActiveScene()

@@ -110,6 +110,25 @@
     { "kind": "npc", "zh": "晴禾", "en": "Qinghe", "page": "/maps/sky-island" },
     { "kind": "npc", "zh": "折翎", "en": "Zheling", "page": "/maps/sky-island" },
     { "kind": "npc", "zh": "无声钟守", "en": "the Silent Bell Keeper", "page": "/maps/sky-island" },
-    { "kind": "npc", "zh": "闸伯", "en": "Old Zha", "page": "/maps/tidegate" }
+    { "kind": "npc", "zh": "闸伯", "en": "Old Zha", "page": "/maps/tidegate" },
+    { "kind": "npc", "zh": "钟姨", "en": "Auntie Bell", "page": "/maps/moonwatch" },
+
+    { "kind": "item", "zh": "坝区门禁卡", "en": "Dam Access Card", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-access-card", "src": "Items/moonwatch_access_card.png", "tier": 4 },
+    { "kind": "item", "zh": "军械库钥匙", "en": "Armory Key", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-armory-key", "src": "Items/moonwatch_armory_key.png", "tier": 3 },
+    { "kind": "item", "zh": "电梯摇把", "en": "Freight Lift Crank", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-lift-crank", "src": "Items/moonwatch_lift_crank.png", "tier": 5 },
+    { "kind": "gear", "zh": "值勤臂章", "en": "Duty Armband", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-duty-armband", "src": "Items/moonwatch_duty_armband.png", "tier": 4 },
+    { "kind": "item", "zh": "封存片盒", "en": "Sealed Film Canister", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-film-canister", "src": "Items/moonwatch_film_canister.png", "tier": 4 },
+    { "kind": "item", "zh": "取景领片联", "en": "Location Claim Slip", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-claim-slip", "src": "Items/moonwatch_claim_slip.png", "tier": 2 },
+    { "kind": "item", "zh": "原片母带", "en": "Master Negative Reel", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-master-negative", "src": "Items/moonwatch_master_negative.png", "tier": 5 },
+    { "kind": "item", "zh": "没剪的最后一卷", "en": "Uncut Final Reel", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-uncut-reel", "src": "Items/moonwatch_uncut_reel.png", "tier": 5 },
+    { "kind": "gear", "zh": "闸刀", "en": "Breaker Blade", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-breaker-blade", "src": "Items/moonwatch_breaker_blade.png", "tier": 6 },
+    { "kind": "gear", "zh": "泄压水枪", "en": "Pressure Lance", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-pressure-lance", "src": "Items/moonwatch_pressure_lance.png", "tier": 6 },
+    { "kind": "gear", "zh": "到站铃", "en": "Arrival Bell", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-arrival-bell", "src": "Items/moonwatch_arrival_bell.png", "tier": 6 },
+    { "kind": "gear", "zh": "防汛救生衣", "en": "Flood Life Vest", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-flood-vest", "src": "Items/moonwatch_flood_vest.png", "tier": 2 },
+    { "kind": "gear", "zh": "踏灰", "en": "Ash Treads", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-ash-treads", "src": "Items/moonwatch_ash_treads.png", "tier": 5 },
+    { "kind": "gear", "zh": "捕兽夹", "en": "Bear Trap", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-bear-trap", "src": "Items/moonwatch_bear_trap.png", "tier": 4 },
+    { "kind": "gear", "zh": "竹背篓", "en": "Bamboo Pack Basket", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-bamboo-basket", "src": "Items/moonwatch_bamboo_basket.png", "tier": 5 },
+    { "kind": "gear", "zh": "讲解喇叭", "en": "Guide's Bullhorn", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-guide-bullhorn", "src": "Items/moonwatch_guide_bullhorn.png", "tier": 4 },
+    { "kind": "gear", "zh": "测月员目镜", "en": "Lunar Surveyor's Goggles", "page": "/maps/moonwatch-chiefs", "icon": "it-mw-lunar-goggles", "src": "Items/moonwatch_lunar_goggles.png", "tier": 5 }
   ]
 }

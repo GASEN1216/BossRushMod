@@ -94,9 +94,19 @@ namespace BossRush
         private void BindErrands()
         {
             AtSite("Loot/cabinet-s_pawn-0", "Sack", () => L10n.T("把麻袋交给朝奉", "Hand over the sack"),
-                () => Pending(0) && Parcel(0), () => HandOver(0));
+                () => Pending(0) && Parcel(0), () =>
+                {
+                    HandOver(0);
+                    if (!Pending(0)) Status(L10n.T("朝奉捏了捏绳结没解，挑眉把麻袋顺手扫进了柜台里边。",
+                        "Pawnbroker pinches the untouched knot, raises a brow, and sweeps the sack under his counter."), false);
+                });
             AtSite("Loot/cabinet-e_dorm-2", "Tin", () => L10n.T("放下饭盒", "Leave the lunch tin"),
-                () => Pending(1) && Parcel(1), () => HandOver(1));
+                () => Pending(1) && Parcel(1), () =>
+                {
+                    HandOver(1);
+                    if (!Pending(1)) Status(L10n.T("铝饭盒放进三号柜了。里面那双旧筷子果然擦得干干净净。",
+                        "Left the lunch tin in locker three. That pair of old chopsticks inside really is scrubbed spotless."), false);
+                });
             PickThree(2, 0, "旧生产记录", "Production Sheet", new[] {
                 "Loot/cabinet-w_lab-0", "Loot/cabinet-w_lab-1", "Loot/cabinet-w_lab-2",
                 "Loot/cabinet-w_ctrl-0", "Loot/cabinet-w_ctrl-1", "Loot/cabinet-w_ctrl-2" });
@@ -108,14 +118,26 @@ namespace BossRush
                 Piece(6, part, "Loot/cabinet-w_weigh-" + i, "弹药箱", "Ammo Crate", 192);
             }
             AtSite("Loot/cabinet-sw_vet-1", "Chest", () => L10n.T("取出旧药箱", "Take the old medicine chest"),
-                () => Pending(7), () => Goal(7));
+                () => Pending(7), () =>
+                {
+                    if (Goal(7)) Status(L10n.T("拧开灰尘厚的药柜门，拎出那只磨秃齿的黄铜锁旧药箱。",
+                        "Pulled the dusty cabinet open and lifted out the old medicine chest with its worn brass lock."), false);
+                });
             AtSite("Loot/cabinet-s_clinic-0", "Book", () => L10n.T("翻开方子本", "Read the prescription book"),
-                () => Pending(8), () => Goal(8));
+                () => Pending(8), () =>
+                {
+                    if (Goal(8)) Status(L10n.T("抽屉最里层压着本蓝皮方子，最后两页全是用墨笔划掉的旧欠账。",
+                        "Found the blue notebook pressed at the back of the drawer — the last two pages are all lined-through tallies."), false);
+                });
             PickThree(9, 8, "没寄出的信", "Unsent Letter", new[] { "Loot/cabinet-s_yard1-0", "Loot/cabinet-s_yard2-0",
                 "Loot/cabinet-s_yard3-0", "Loot/cabinet-s_yard4-0", "Loot/cabinet-s_court1-0", "Loot/cabinet-s_court2-0",
                 "Loot/cabinet-s_court3-0", "Loot/cabinet-s_court4-0" });
             AtSite("POI/field-88", "Letters", () => L10n.T("投进老邮筒", "Post the letters"),
-                () => Pending(9) && (Zones.Current.Pieces & 1792) == 1792, () => Goal(9));
+                () => Pending(9) && (Zones.Current.Pieces & 1792) == 1792, () =>
+                {
+                    if (Goal(9)) Status(L10n.T("三封发黄的老信顺着绿铁箱口掉进去，空箱底清脆地响了一声。",
+                        "All three yellowed envelopes drop through the rusty iron slot with a hollow ring inside."), false);
+                });
             string[] stamps = { "Loot/cabinet-se_overlook-0", "POI/field-91", "POI/field-19", "Loot/cabinet-sw_tower-0", "Loot/cabinet-e_kiosk-0" };
             for (int i = 0; i < stamps.Length; i++)
             {
@@ -132,7 +154,11 @@ namespace BossRush
                     });
             }
             AtSite("Interact/guide_draft", "Draft", () => L10n.T("取讲解词底稿", "Take the guide’s draft"),
-                () => Pending(13), () => Goal(13), "archive");
+                () => Pending(13), () =>
+                {
+                    if (Goal(13)) Status(L10n.T("抽出一卷泛黄的铅笔底稿，边栏涂红改过两行，署名写着「小马」。",
+                        "Pulled out a yellowed pencil draft; two lines in the margin are circled in red beside the name 'Young Ma'."), false);
+                }, "archive");
             for (int i = 0; i < 3; i++)
                 Piece(14, i + 11, "Loot/field-box-141-" + (2 * i), "仪表读数", "Meter reading", 14336);
             AtSite("Interact/last_page", "Page", () => L10n.T("取最后一页", "Take the last page"),
@@ -163,7 +189,12 @@ namespace BossRush
                         if (n != 9 && (d.Pieces & mask) == mask) d.Goals |= 1 << n;
                     })) return;
                     map?.Invalidate();
-                    Status(L10n.T(zh, en), false);
+                    int done = MoonwatchStory.Count(Zones.Current.Pieces & mask);
+                    int total = n == 6 ? 2 : 3;
+                    string hint = n == 9 && done == total
+                        ? L10n.T("三封老信凑齐了，拿去移民纪念碑旁的老邮筒投进去。", "All three old letters gathered — drop them in the green mailbox by the memorial.")
+                        : L10n.T(string.Format("{0}（{1}/{2}）", zh, done, total), string.Format("{0} ({1}/{2})", en, done, total));
+                    Status(hint, false);
                 });
         }
 
@@ -231,21 +262,21 @@ namespace BossRush
             if (v.Number == 1) OfferPickup(v, talk, group, 16);
             int hand = v.Number == 5 ? 5 : v.Number == 10 ? 10 : v.Number == 7 ? 11 : v.Number == 11 ? 16 : -1;
             if (hand >= 0)
-                Choice(v, talk, group, "Hand", () => L10n.T("把", "Give ") + ParcelName(hand) + L10n.T("交给", " to ") + v.Label,
+                Choice(v, talk, group, "Hand", () => L10n.T("把", "Give the ") + ParcelName(hand) + L10n.T("交给", " to ") + v.Label,
                     () => Pending(hand) && Parcel(hand), () => HandOver(hand));
             if (v.Number == 0)
                 Choice(v, talk, group, "Open", () => L10n.T("拆开麻袋", "Untie the sack"),
                     () => Pending(0) && Parcel(0), () =>
                     {
                         TidegateInventory.Consume(Parcel(0));
-                        Status(L10n.T("绳结一松，里面竟只有半块沾窑灰的砖头和几根扎袋草绳——灰鼠拿这玩意儿试新人手稳不稳，真货压根没交给你。",
-                            "The knot slips loose and out tumbles only half an ash-dusted brick and twine — Grey Rat uses it to test newcomers; he never trusted you with the real goods."), false);
+                        Status(L10n.T("绳结一松，里头滚出半块沾满窑灰的断砖，拿草绳捆得严严实实——沉甸甸的手感全是装出来的。",
+                            "The knot slips loose and out tumbles half an ash-caked brick wrapped tight in twine — all that weight was a sham."), false);
                     });
         }
 
         private void OfferPickup(Resident v, MoonwatchDeviceInteractable talk, List<InteractableBase> group, int n)
         {
-            Choice(v, talk, group, "Take" + n, () => L10n.T("拿上", "Take ") + ParcelName(n),
+            Choice(v, talk, group, "Take" + n, () => L10n.T("拿上", "Take the ") + ParcelName(n),
                 () => Pending(n) && !Parcel(n) && (handedOut & (1 << n)) == 0, () => Take(n));
         }
     }

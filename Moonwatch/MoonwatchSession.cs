@@ -30,6 +30,9 @@ namespace BossRush
         internal bool IsClosed { get { return closed; } }
         internal bool IsReady { get { return IsSessionValid(); } }
 
+#if BOSSRUSH_DEV
+        private readonly RaidStuckProbe stuckProbe = new RaidStuckProbe("moonwatch");
+#endif
         private float enteredAt;
         private MoonwatchNavigation navigation;
         private MoonwatchMap map;
@@ -58,6 +61,7 @@ namespace BossRush
         internal bool Bus { get; private set; }
         internal bool Truck { get; private set; }
 
+        private bool fairAnnounced;
         internal MoonwatchEvent Event { get; private set; }
         private System.Random rng;
 
@@ -73,6 +77,9 @@ namespace BossRush
             Wet = rng.Next(100) < 35;
             InspectionUnit = "U" + (1 + rng.Next(3));
             Event = MoonwatchRuntimeModule.Visits.Preview();
+            // 基地确认时任务档已就绪。装配守备槽时 AfterInit 仍为 false，不能在那时查询交付历史。
+            // 这里只选本趟布局，真正到达后由 OpenFair 写入一次性标记。
+            fair = Zones.MarketDue();
 #if BOSSRUSH_DEV
             TakeDevOptions();
 #endif
@@ -131,6 +138,7 @@ namespace BossRush
             sounds.Play("spillway", root.transform.Find("Markers/POI/flood"));
             if (high && region == "tunnel") sounds.Play("tunnel_flood", player.transform);
             FloodPhase = high ? "peak" : "receded";
+            if (high) InterruptFloodReads();
             var alarm = root.transform.Find("Markers/POI/flood");
             show?.Stop("siren_beacon", 1, alarm);
             var gates = states?.Mover("spillway_2");
@@ -169,23 +177,46 @@ namespace BossRush
         private void OnFishingRod(DuckovItemAgent agent)
         {
             if (fishingBound || !IsReady || !agent || !agent.GetComponent<FishingRod>()) return;
+            BindFishing();
+        }
+
+#if BOSSRUSH_DEV
+        internal bool NeedsFishingSource
+        {
+            get
+            {
+                return !fishingBound && IsReady && player.CurrentHoldItemAgent
+                    && player.CurrentHoldItemAgent.GetComponent<FishingRod>();
+            }
+        }
+#endif
+
+        internal void BindFishing()
+        {
+            BindFishingFrom(MoonwatchRuntimeModule.Fishing);
+        }
+
+        internal void BindFishingFrom(Action_FishingV2 source)
+        {
             try
             {
-                bank = FishingPoint("90,22", new Vector3(97, -1.47f, 22));
-                boat = FishingPoint("107,55", new Vector3(114, -1.47f, 55));
+                bank = FishingPoint("90,22", new Vector3(97, -1.47f, 22), source);
+                boat = FishingPoint("107,55", new Vector3(114, -1.47f, 55), source);
                 fishingBound = bank && boat;
+#if BOSSRUSH_DEV
+                if (!fishingBound && !source) MoonwatchRuntimeModule.RequestFishingSource();
+#endif
             }
             catch (Exception e) { TickFault("fishing", e); }
         }
 
-        private Action_FishingV2 FishingPoint(string key, Vector3 target)
+        private Action_FishingV2 FishingPoint(string key, Vector3 target, Action_FishingV2 source)
         {
             var point = root.transform.Find("Markers/Interact/main:device:" + key);
-            if (!point) return null;
+            if (!point) throw new InvalidOperationException("缺少钓位标记 " + key);
             var action = point.GetComponentInChildren<Action_FishingV2>(true);
-            if (!action)
+            if (!MoonwatchRuntimeModule.CompleteFishingPoint(action))
             {
-                var source = MoonwatchRuntimeModule.Fishing;
                 if (!source) return null;
                 action = Instantiate(source, point, false);
                 action.transform.localPosition = Vector3.zero;
@@ -224,7 +255,7 @@ namespace BossRush
             if (owner.GetComponent<TidegateSession>() != null || owner.GetComponent<MoonwatchSession>() != null || owner.GetComponent<SkyIslandSession>() != null
                 || owner.GetComponent<ArenaPrototypeSession>() != null || owner.GetComponent<LastShiftSession>() != null)
             {
-                reason = L10n.T("先结束当前的场景旅程，等它收拾完", "End the current scene journey and wait for it to clean up");
+                reason = L10n.T("上一趟还没收拾完，稍等再走", "Your last trip is still wrapping up. Try again in a moment");
                 return false;
             }
             if (SkyIslandStorySaveRecovery.IsPending())
@@ -379,6 +410,7 @@ namespace BossRush
             BindStage();
             BindScenery();
             BindDistrict();
+            Safe("lamps", delegate { lamps = new MoonwatchLamps(root.transform); });
             BindClues();
             BindResidents();
             BindPens();
@@ -506,10 +538,13 @@ namespace BossRush
             // 各子系统各自隔离异常；直接 try/catch，不在每帧路径上分配委托。
 
             if (deathPending || playerHealth == null || playerHealth.IsDead) { ReleaseCable(); ReleaseHoist(); EndPounce(); return; }
+#if BOSSRUSH_DEV
+            try { stuckProbe.Tick(player); } catch (Exception e) { TickFault("stuck_probe", e); }
+#endif
             float advance = View.ActiveView == null ? Time.deltaTime : 0f;
             try { TickFlood(advance); }
             catch (Exception e) { TickFault("flood", e); Close(true, "flood_failed"); return; }
-            try { TickCable(advance); TickMachinery(advance); TickStage(advance); Crank(crankHandle, advance); }
+            try { TickCable(advance); TickMachinery(advance); TickStage(advance); }
             catch (Exception e) { TickFault("machinery", e); Close(true, "machinery_failed"); return; }
             try { TickShove(advance); TickPlant(advance); }
             catch (Exception e) { TickFault("plant", e); }
@@ -517,6 +552,16 @@ namespace BossRush
             catch (Exception e) { TickFault("scenery", e); Close(true, "scenery_failed"); return; }
             try { TickResidents(advance); }
             catch (Exception e) { TickFault("residents", e); }
+            if (fair && !fairAnnounced && region == "main")
+            {
+                Vector3 at = player.transform.position;
+                if (at.x >= -20f && at.x <= 115f && at.z <= -105f && at.z >= -360f)
+                {
+                    fairAnnounced = true;
+                    Status(L10n.T("远处传来锣鼓和戏腔——老街今天正赶大集，熟人们都在街边摆摊。",
+                        "Gongs and opera singing carry down the slope — Old Street's market fair is on today, and familiar faces have stalls lined up."), false);
+                }
+            }
             if (tunnelLight)
             {
                 try { TickTunnelLight(); }
@@ -528,7 +573,7 @@ namespace BossRush
             catch (Exception e) { TickFault("loot", e); }
             try { map?.Tick(player.transform.position); }
             catch (Exception e) { TickFault("map", e); }
-            try { world.Focus(player.transform.position, states?.Revision ?? 0); }
+            try { world.SetGallery(surface == "gallery"); world.Focus(player.transform.position, states?.Revision ?? 0, surface == "dome_ring"); }
             catch (Exception e) { TickFault("room", e); }
             if (extraction != null && Time.unscaledTime > enteredAt + 1f)
             {
@@ -550,6 +595,9 @@ namespace BossRush
                 // 官方读条接管时这里是 null（整行收掉）；HUD 自己按字符串比较去重，每帧调不重排版。
                 if (hud != null) hud.SetExtraction(extraction.HudFallback);
             }
+            // 乘梯和撤离共用一个摇把，读完本帧撤离状态再统一更新。
+            try { Crank(crankHandle ? crankHandle : extraction?.CrankAnchor, advance); }
+            catch (Exception e) { TickFault("crank", e); ReleaseCrank(); }
         }
 
         private void OnStartedLoading(SceneLoadingContext context)
@@ -558,6 +606,7 @@ namespace BossRush
             if (!moved && !entryScene.IsValid()) return;
             returning = true;
             ready = false;
+            Safe("elevator", ReleaseElevator);
             CancelPendingInitialization();
             StopAllCoroutines();
             Safe("extraction_hide", delegate { if (extraction != null) extraction.HideCountdown(); });
@@ -574,6 +623,7 @@ namespace BossRush
             // 官方 CharacterDieTask 保存墓碑、处理损失与返回基地；不移动尸体或抢先卸载场景。
             if (ready) Story.ArrivalLine = 8;
             deathPending = true; ready = false;
+            Safe("elevator", ReleaseElevator);
             Safe("extraction_hide", delegate { if (extraction != null) extraction.HideCountdown(); });
         }
 
@@ -668,8 +718,11 @@ namespace BossRush
             Safe("hoist", ReleaseHoist);
             Safe("pounce", EndPounce);
             Safe("cable", ReleaseCable);
+            Safe("elevator", ReleaseElevator);
             Safe("crank", ReleaseCrank);
             Safe("projector", ReleaseProjection);
+            Safe("lamps", delegate { if (lamps != null) lamps.Dispose(); });
+            lamps = null;
             Safe("show", () => show?.Dispose());
             show = null;
             Safe("audio", delegate { sounds?.Dispose(); });

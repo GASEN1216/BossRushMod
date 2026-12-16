@@ -210,7 +210,7 @@ Notify2 --> End2["结束"]
 
 ### 经济系统与商店延迟注入修复
 - 问题：延迟注入商店条目导致 StockShop.Start 的异步缓存未覆盖新条目，打开 UI 时 GetItemInstanceDirect 返回 null 引发崩溃。
-- 方案：在 GetItemInstanceDirect 前置钩子中检查 itemInstances 字典，若缺失则同步实例化并缓存，保证始终返回有效实例。
+- `GetItemInstanceDirect` 的前置钩子检查 `itemInstances`。缺键、空值、Unity 已销毁及正在销毁的样品均同步补建。新样品按官方 `StockShop.GetItemInstance` 的顺序挂在商店下、停用后再写回。若物品工厂也失败，查看 `[StockShop]` 日志里的 TypeID。
 - 兼容性：与 Mode E 贝壳价格任务隔离，避免写回官方 itemInstances；与 UI 显示补丁顺序兼容（先缓存后修改）。
 
 ```mermaid
@@ -218,10 +218,10 @@ flowchart TD
 Call["GetItemInstanceDirect(typeID) 调用"] --> CheckMode{"Mode E 是否需跳过?"}
 CheckMode --> |是| ReturnOrig["放行原版逻辑"]
 CheckMode --> |否| Lookup["反射获取 itemInstances 字典"]
-Lookup --> Exists{"typeID 已缓存?"}
+Lookup --> Exists{"缓存样品仍存活?"}
 Exists --> |是| ReturnOrig
 Exists --> |否| Instantiate["同步实例化 Item"]
-Instantiate --> Cache["写入字典缓存"]
+Instantiate --> Cache["有效样品挂到商店下，停用并缓存"]
 Cache --> ReturnOrig
 ```
 

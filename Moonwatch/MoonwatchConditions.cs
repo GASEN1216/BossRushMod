@@ -17,6 +17,9 @@ namespace BossRush
         {
             internal readonly List<List<Term>> Any = new List<List<Term>>();
             internal readonly HashSet<string> Groups = new HashSet<string>(StringComparer.Ordinal);
+            // 所有分支都要求平水的面，即使还叠着漂物，洪峰时也属于急流。
+            internal bool RequiresBaseWater = true;
+
             internal bool Matches(Dictionary<string, string> current, string group = null, string value = null)
             {
                 foreach (var branch in Any)
@@ -89,6 +92,9 @@ namespace BossRush
                         }
                         conjunction.Add(term);
                     }
+                    if (!conjunction.Exists(term => term.Group == "flood" &&
+                        term.States.Contains("base") && !term.States.Contains("peak")))
+                        c.RequiresBaseWater = false;
                     c.Any.Add(conjunction);
                 }
                 sets.Add(c);
@@ -135,8 +141,8 @@ namespace BossRush
             {
                 var c = sets[i];
                 Open[i] = c.Matches(selected);
-                // 主图看洪峰，洞内看渗水。只替换水位，保留同一块上台车及漂浮物的实际取值。
-                Flooded[i] = (c.Groups.Contains("flood") && c.Matches(selected, "flood", "base") &&
+                // 漂物只阻挡通行，不消除洪峰伤害。混合分支与洞内渗水仍按其余条件判定。
+                Flooded[i] = c.RequiresBaseWater || (c.Groups.Contains("flood") && c.Matches(selected, "flood", "base") &&
                     !c.Matches(selected, "flood", "peak")) ||
                     (c.Groups.Contains("seep") && c.Matches(selected, "seep", "dry") &&
                     !c.Matches(selected, "seep", "high"));

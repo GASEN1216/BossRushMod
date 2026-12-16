@@ -152,17 +152,18 @@ namespace BossRush
                     owner.LastTracksSlot = slot;
                     owner.LastTracksDay = day;
                     if (MoonwatchNews.Late && !await Say(new[] { MoonwatchText.Pair("AR-10") }, "_Wind")) return;
-                    if ((state.Told & 1) != 0 && (state.Told & 2) != 0) return;
+                    if ((state.Told & MoonwatchStoryData.PaperMoon) != 0) return;
                 }
-                if ((state.Told & 1) == 0)
+                if ((state.Told & MoonwatchStoryData.OldFilm) == 0)
                 {
-                    if (await Say(new[] { MoonwatchText.Pair("AR-01") }, "_OldFilm")) dam.Told(1);
+                    if (await Say(new[] { MoonwatchText.Pair("AR-01") }, "_OldFilm")) dam.Told(MoonwatchStoryData.OldFilm);
                     return;
                 }
-                if (state.Delivered && (state.Told & 2) == 0)
+                var finale = dam.ArchaeologistFinale();
+                if (finale != null)
                 {
-                    // 只取收尾的脚印段。纸月亮摆件待作者地景核实。
-                    if (await Say(new[] { MoonwatchText.Pair("AR-Finale") }, "_Headcount")) dam.Told(2);
+                    if (await Say(finale, "_Headcount") && owner.Slot == slot)
+                        dam.Told(MoonwatchStoryData.Headcount | MoonwatchStoryData.PaperMoon);
                     return;
                 }
                 if (data.HollowKnown && UnityEngine.Random.value < .2f)

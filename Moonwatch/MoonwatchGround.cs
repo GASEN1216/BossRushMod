@@ -269,7 +269,8 @@ namespace BossRush
         {
             box.Sealed = true;
             var device = MoonwatchDevices.Bind(box.Marker, safe ? 8 : 3,
-                () => safe ? L10n.T("拨开厂长保险柜", "Dial Open the Director's Safe") : L10n.T("打开珍品展柜", "Open the Treasure Case"),
+                () => safe ? L10n.T("拨开厂长保险柜", "Dial Open the Director's Safe") :
+                    box.Red ? L10n.T("打开珍品展柜", "Open the Treasure Case") : L10n.T("打开小展柜", "Open the Small Display Case"),
                 () => IsReady && box.Sealed, () =>
                 {
                     if (!box.Loot && !Stock(box)) return;
@@ -284,6 +285,18 @@ namespace BossRush
                         MoonwatchHonors.Award("no_tracks");
                     }
                 });
+            if (box.ExhibitGrade > 0)
+            {
+                // 锁和搜刮点都贴柜台前沿，读条结束后原地就能取物。
+                box.Position += Vector3.back * .32f;
+                device.transform.position += Vector3.back * .32f;
+            }
+            if (box.Id == TreasureCase)
+            {
+                // 中柜和货梯标记只隔 0.90 m，按钮移到通道侧接近格，标记与层间落点保持原位。
+                var lift = root.transform.Find("Markers/Interact/archive_0:main>archive/Operate");
+                if (lift) lift.position += Vector3.back * 1.5f;
+            }
             if (safe) device.Operating = active =>
             {
                 dial = active ? box.Marker : null;

@@ -1,4 +1,5 @@
 using System;
+using BossRush.Utils;
 using Pathfinding;
 using UnityEngine;
 
@@ -16,7 +17,7 @@ namespace BossRush
         private float cableTime;
         private bool riding, returningTrolley;
         internal string Region { get { return region; } }
-        internal string MapLayer { get { return region == "main" && surface == "tower" ? "tower" : region; } }
+        internal string MapLayer { get { return region == "main" ? surface : region; } }
 
         private bool TryLanding(string graph, Vector3 requested, out Vector3 position)
         {
@@ -123,6 +124,12 @@ namespace BossRush
             switch (to)
             {
                 case "tower": return L10n.T("坝顶塔台", "Crest Tower");
+                case "gallery": return L10n.T("坝体维修廊道", "Dam Maintenance Gallery");
+                case "upper": return L10n.T("楼上", "Upper Floors");
+                case "roofs": return L10n.T("老街屋顶", "Old Street Rooftops");
+                case "canopy": return L10n.T("林场树上栈道", "Forest Canopy Walk");
+                case "dome_ring": return L10n.T("圆顶检修环道", "Dome Maintenance Ring");
+                case "truck_roof": return L10n.T("翻斗车顶", "Tipper Roof");
                 case "air_raid": return L10n.T("人防地道", "Civil Defense Tunnel");
                 case "archive": return L10n.T("坝史馆地下库房", "Dam Museum Archives");
                 case "obs2": return L10n.T("宿舍与储藏室", "Dormitory and Storage");
@@ -169,16 +176,21 @@ namespace BossRush
                         if (!TryLanding(to, goal, out landingPoint)) return;
                         player.SetPosition(landingPoint);
                         surface = to;
+                        world.SetGallery(to == "gallery");
+                        map?.Tick(landingPoint);
                         if (vault && !(wired && alarmCut)) Noise(destination, 25);
                     });
                 if (wired) device.HoldSeconds = () => alarmCut ? 1 : 4;
+                if ((blocked & 2) != 0) floodReads.Add(device);
             }
         }
 
-        private static string SurfaceLabel(string id, string from, string to)
+        internal static string SurfaceLabel(string id, string from, string to)
         {
             if (id.StartsWith("station-", StringComparison.Ordinal)) return L10n.T("翻过站墙矮段", "Vault the low wall");
             if (id.StartsWith("back_window", StringComparison.Ordinal)) return L10n.T("翻窗", "Climb through window");
+            if (from == "truck_roof" || from == "dome_ring" || from == "tower")
+                return L10n.T("沿梯下到地面", "Climb down to ground level");
             if (to == "truck_roof") return L10n.T("翻斗车侧梯", "Tipper Side Ladder");
             if (to == "dome_ring") return L10n.T("圆顶检修梯", "Dome Maintenance Ladder");
             if (to == "gallery") return L10n.T("维修廊道", "Maintenance Gallery");
@@ -199,6 +211,11 @@ namespace BossRush
 
         private void BindLinks()
         {
+            if (states != null)
+            {
+                liftBase = states.PosePosition("lift", "G");
+                ParkElevator("main");
+            }
             foreach (var link in navigation.Mechanisms.GetArray("links"))
             {
                 string id = link.GetString("id", "");
@@ -227,36 +244,85 @@ namespace BossRush
                         at.y = height;
                         break;
                 }
-                if (states != null)
-                {
-                    at = navigation.LandingCell(hop);
-                    // 5.2 的 pit1、cone1 仅导出 U1 的两个方向。检修支路和对应落脚格
-                    // 同步移到当趟机组；三组同栅距、沿北轴相隔 7 米。
-                    if (link.GetString("variant", "") == "U1" && (kind == "pit1" || kind == "cone1"))
-                    {
-                        Vector3 shift = Vector3.forward * (InspectionUnit == "U2" ? 7 : InspectionUnit == "U3" ? 14 : 0);
-                        root.transform.Find("Markers/Interact/" + id).position += shift;
-                        at += shift;
-                    }
-                }
+                if (states != null) at = navigation.LandingCell(hop);
+                // 三套检修通道均有独立标记和落点，只开放本趟检修机组。
+                string variant = link.GetString("variant", "");
                 float transferTime = link.GetFloat("transferSeconds", 2);
-                var device = MoonwatchDevices.Bind(root, "Interact/" + id, transferTime,
-                    () => kind == "lift" && !Powered ? L10n.T("插上摇把，手摇升井", "Slot in crank and wind the lift") : LinkLabel(kind, to),
-                    () => IsReady && !riding && !hoistBlock && region == from && surface == "main" && (kind != "lift" || CanLift)
+                MoonwatchDeviceInteractable device = null;
+                device = MoonwatchDevices.Bind(root, "Interact/" + id, transferTime,
+                    () => kind == "lift" ? LiftLabel(from) : LinkLabel(kind, to),
+                    () => IsReady && !riding && !hoistBlock && surface == "main"
+                        && (liftControl ? liftControl == device : region == from)
+                        && (string.IsNullOrEmpty(variant) || variant == InspectionUnit)
+                        && (kind != "lift" || CanLift && player.movementControl)
                         && (kind != "outlet" || (CanStartFerry && states?.Current("seep") != "high"))
                         && (hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0) & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
                     () => SwitchRegion(kind, to, at));
+                if (kind == "outlet" || (hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0) & 2) != 0) floodReads.Add(device);
+                // T 层南头楼梯间：上行 S1 和下行 S1b 在机关表里是同一点，站中间焦点总落在上行。
+                // 两段梯并排往东，上行在南（z 小）、下行在北，各往自己那段挪 0.6 m；不改包里的标记。
+                if (id == "S1:T>G" || id == "S1b:T>D")
+                    device.transform.position += new Vector3(0f, 0f, id == "S1:T>G" ? -StairSplit : StairSplit);
                 if (kind == "lift")
                 {
-                    device.HoldSeconds = () => Powered ? transferTime : 20;
+                    float crankTime = link.GetFloat("crankSeconds", 20);
+                    device.HoldSeconds = () => Powered ? transferTime : crankTime;
+                    device.AdvanceRide = TickElevator;
                     device.Operating = on =>
                     {
-                        crankHandle = on && !Powered ? device.transform : null;
-                        if (states != null) WindElevator(on, from == "G", Powered ? transferTime : 20);
+                        if (on) BoardElevator(device, from == "G");
+                        else if (!liftControl || liftControl == device) ReleaseElevator();
                     };
+                    if (from == "G") BindLiftExtraction(device);
                 }
             }
             BindCable();
+        }
+
+        private const float StairSplit = .6f;
+
+        // 洪峰封住的读条（出②与涨水封路的换层）。官方读条途中不再复查可用条件，读满才发现走不了，
+        // 会白读一条、没有提示。设计 D3：洪峰到达这一帧打断，并提示改道。
+        private readonly System.Collections.Generic.HashSet<MoonwatchDeviceInteractable> floodReads =
+            new System.Collections.Generic.HashSet<MoonwatchDeviceInteractable>();
+
+        private void InterruptFloodReads()
+        {
+            var action = player ? player.interactAction : null;
+            var target = action ? action.InteractingTarget as MoonwatchDeviceInteractable : null;
+            if (!target || !floodReads.Contains(target)) return;
+            target.StopInteract();
+            Status(region == "tunnel"
+                ? L10n.T("洪峰顶住了出口铁栅，推不开了！退回洞里，走集水井爬梯。",
+                    "The flood crest is pinning the outlet grille shut! Back into the tunnel and take the sump shaft ladder.")
+                : L10n.T("洪峰漫上来了，这段过不去，改走坝顶或桥上！",
+                    "The flood crest is over this stretch. Go by the dam crest or the bridges!"), false);
+        }
+
+        private string LiftLabel(string from)
+        {
+            if (from == "G")
+                return Powered ? L10n.T("乘电梯上坝顶", "Ride to Dam Crest")
+                    : L10n.T("手摇电梯上坝顶", "Crank Lift to Dam Crest");
+            return Powered ? L10n.T("乘电梯下到发电机层", "Ride to Generator Floor")
+                : L10n.T("手摇电梯下到发电机层", "Crank Lift to Generator Floor");
+        }
+
+        private void BindLiftExtraction(MoonwatchDeviceInteractable device)
+        {
+            var group = NPCInteractionGroupHelper.PrepareGroupedInteractionOwner(device, MoonwatchRaidScene.LogTag);
+            var option = NPCInteractionGroupHelper.AddSubInteractable<MoonwatchDeviceInteractable>(device.transform,
+                "Extract", group, x =>
+                {
+                    NPCInteractionGroupHelper.GetOrCreateGroupList(x, MoonwatchRaidScene.LogTag);
+                    x.Bind("lift_extract", 0,
+                        () => L10n.T("乘电梯撤离回基地（离圈取消）", "Extract to Base (leave circle to cancel)"),
+                        () => IsReady && !riding && !hoistBlock && !liftControl && region == "G" && CanLift,
+                        () => extraction.RequestLift());
+                });
+            if (!option) throw new InvalidOperationException("缺少电梯撤离选项");
+            // 组员只由主按钮展开，避免独立传感器在下梯时抢到默认选项。
+            option.GetComponent<Collider>().enabled = false;
         }
 
         private Transform crankHandle;
@@ -267,21 +333,28 @@ namespace BossRush
         }
 
         private GameObject crankProp;
-        private float crankUsed;
+        private bool cranking;
         private void ReleaseCrank()
         {
+            if (cranking) sounds.Stop("lift_crank_loop");
+            cranking = false;
+            crankPeriod = 0;
             if (crankProp) Destroy(crankProp);
             crankProp = null;
         }
 
-        internal void Crank(Transform at, float dt)
+        private void Crank(Transform at, float dt)
         {
             if (!at || Powered || dt <= 0)
             {
-                if (crankProp && (Powered || Time.time - crankUsed > .15f)) ReleaseCrank();
+                if (cranking) ReleaseCrank();
                 return;
             }
-            crankUsed = Time.time;
+            if (!cranking)
+            {
+                cranking = true;
+                sounds.Play("lift_crank_loop", at, true);
+            }
             if (!crankProp && crankPeriod <= 0)
                 crankProp = MoonwatchModels.Copy("mw_lift_crank", player.RightHandSocket, player);
             if (crankProp)
@@ -290,13 +363,7 @@ namespace BossRush
             if ((crankPeriod -= dt) > 0) return;
             crankPeriod = 1;
             Noise(at, 25);
-            if (Time.time >= crankAudio)
-            {
-                sounds.Play("lift_crank_loop", at);
-                crankAudio = Time.time + 4;
-            }
         }
-        private float crankAudio;
 
         internal static string LinkLabel(string kind, string to)
         {
@@ -310,13 +377,14 @@ namespace BossRush
             if (kind == "lift") return MoonwatchDevices.Lift;
             if (kind == "well") return MoonwatchDevices.Well;
             if (kind == "outlet") return MoonwatchDevices.Outlet;
-            if (kind == "tail") return MoonwatchDevices.Tail;
+            if (kind == "tail" || kind == "tail2" || kind == "tail3") return MoonwatchDevices.Tail;
             return Destination(to);
         }
 
         private void SwitchRegion(string kind, string to, Vector3 requested)
         {
             if (!MoonwatchRaidScene.OpenLayer(to) || hoistBlock || riding || !player.movementControl) return;
+            if (kind == "lift" && states != null && !liftControl) return;
             string before = region;
             string previousSurface = surface;
             Vector3 start = player.transform.position;
@@ -324,25 +392,34 @@ namespace BossRush
             try
             {
                 player.movementControl.enabled = false;
+                // 从厂房南门或其他楼层首次进 G 时，乘梯前轿厢应已在此层。
+                ParkElevator(to);
                 world.ShowRegion(to);
                 Vector3 at;
                 if (!TryLanding(to, ResolveFeet(to, requested), out at))
                 {
+                    ParkElevator(before);
                     world.ShowRegion(before);
                     ApplyRegionLighting(start);
                     Debug.LogWarning("[Moonwatch] 层间落点不可用 " + to + " " + requested);
                     return;
                 }
+                if (kind == "lift" && to == "G" && states != null) at.y += .15f;
                 player.SetPosition(at);
                 region = to;
                 surface = "main";
                 ApplyRegionLighting(at);
                 map?.Tick(at);
-                if (kind == "lift") sounds.Play("lift_gate", player.transform);
+                if (kind == "lift")
+                {
+                    sounds.Play("lift_gate", player.transform);
+                    liftArrived = true;
+                }
                 if (kind == "outlet") journeyDuty |= 1 << 9;
             }
             catch
             {
+                ParkElevator(before);
                 world.ShowRegion(before);
                 region = before;
                 surface = previousSurface;

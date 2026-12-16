@@ -10,6 +10,7 @@ namespace BossRush
         private readonly MoonwatchWinch winch = new MoonwatchWinch();
         private MoonwatchSounds sounds;
         private Transform bell, crane;
+        private Collider boxShape;
         private float ferrySeconds;
         private bool callingFerry, monitored;
         private readonly List<string> craneParts = new List<string>();
@@ -31,6 +32,9 @@ namespace BossRush
             crane = root.transform.Find("Markers/POI/gantry");
             foreach (string id in new[] { "gantry_bridge", "gantry_traveller", "gantry_hoist", "gantry_hook", "gantry_box" })
                 if (states.HasMotion(id)) craneParts.Add(id);
+            if (states.HasMotion("gantry_box"))
+                foreach (var shape in states.Mover("gantry_box").GetComponentsInChildren<Collider>(true))
+                    if (!shape.isTrigger) { boxShape = shape; break; }
             if (crane && craneParts.Count != 0 && states.Current("salvage") != null)
                 MoonwatchDevices.Bind(root, "POI/gantry", 5,
                     () => winch.Seconds > 0 ? MoonwatchDevices.Resume : MoonwatchDevices.Crane,
@@ -111,6 +115,36 @@ namespace BossRush
             if (gateAge >= duration) gateAge = -1;
         }
 
+        // 铁箱的落点就是门机开关（作者导出的 landed 姿态与 POI/gantry 同点）。箱底压到头顶以下时，
+        // 把站在箱体投影里的人挪到箱边的落点，否则下落的碰撞体会把人压穿坝顶、掉出世界。
+        private void ClearBoxDrop()
+        {
+            if (!boxShape) return;
+            Bounds box = boxShape.bounds;
+            nearbyActors.Clear();
+            MoonwatchRuntimeModule.Gear?.Nearby(box.center, 6, nearbyActors);
+            nearbyActors.Add(player);
+            float clear = new Vector2(box.extents.x, box.extents.z).magnitude + .6f;
+            foreach (var actor in nearbyActors)
+            {
+                if (!actor) continue;
+                Vector3 feet = actor.transform.position;
+                if (box.min.y > feet.y + 2.2f || box.max.y < feet.y ||
+                    Mathf.Abs(feet.x - box.center.x) > box.extents.x + .4f ||
+                    Mathf.Abs(feet.z - box.center.z) > box.extents.z + .4f) continue;
+                Vector3 away = feet - box.center;
+                away.y = 0;
+                if (away.sqrMagnitude < .01f) away = Vector3.back;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 side = Quaternion.Euler(0, i * 45, 0) * away.normalized * clear, landing;
+                    if (!TryLanding(actor == player ? surface : "main", new Vector3(box.center.x + side.x, feet.y, box.center.z + side.z), out landing)) continue;
+                    actor.SetPosition(landing);
+                    break;
+                }
+            }
+        }
+
         private void LowerGantry()
         {
             loweringStart = gantryPosition;
@@ -176,6 +210,7 @@ namespace BossRush
             if (!winch.Running) return;
             winch.Advance(dt, (player.transform.position - crane.position).sqrMagnitude <= 100, WinchSignal);
             PositionGantry(winch.Seconds / 40, true);
+            ClearBoxDrop();
             if (!winch.Running)
             {
                 stoppedHook = states.Mover("gantry_hook").position;

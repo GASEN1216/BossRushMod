@@ -92,6 +92,22 @@ MOD_BOSS_NAMES = {
     "bossrush_skyisland_enemy_storm": ("噬风", "Windeater"),
     "bossrush_tidegatemap_boss": ("沙老大·铅锤", "Leadline, the Dredge Boss"),
     "bossrush_lastshiftenemy_chief": ("押运长", "Chief Escort"),
+    "bossrush_moonwatch_captain": ("卫队长 · 闸刀", "Captain Breaker"),
+    "bossrush_moonwatch_baitouweng": ("白头翁", "Old Greyhead"),
+    "bossrush_moonwatch_lasso": ("套索", "Lasso"),
+    "bossrush_moonwatch_zuodihu": ("坐地虎", "Racketeer"),
+    "bossrush_moonwatch_jinlaba": ("金喇叭", "Golden Horn"),
+    "bossrush_moonwatch_wangshu": ("望舒", "Wangshu"),
+    "bossrush_moonwatch_tailer": ("跟脚", "Tailer"),
+    "bossrush_moonwatch_blaster": ("爆破手", "Blaster"),
+    "bossrush_moonwatch_sawyer": ("锯工", "Sawyer"),
+    "bossrush_moonwatch_whistler": ("哨子", "Whistler"),
+    "bossrush_moonwatch_roofcat": ("飞猫", "Roof Cat"),
+    "bossrush_moonwatch_pawnbroker": ("朝奉", "Pawnbroker"),
+    "bossrush_moonwatch_wirer": ("布线师傅", "Wirer"),
+    "bossrush_moonwatch_busdriver": ("大巴司机", "Coach Driver"),
+    "bossrush_moonwatch_towerscope": ("塔哨", "Tower Scope"),
+    "bossrush_moonwatch_signalman": ("信号员", "Signalman"),
 }
 
 # ── 章节海报与立绘（战役）────────────────────────────────────────────

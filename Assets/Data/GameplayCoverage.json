@@ -2328,9 +2328,17 @@
         "MW_DRILL_TIMINGS"
       ],
       "wiki": [
-        "map__moonwatch"
+        "map__moonwatch",
+        "map__moonwatch_chiefs",
+        "map__moonwatch_dam",
+        "map__moonwatch_valley"
       ],
       "manual": [
+        {
+          "id": "M_MOONWATCH_WIKI",
+          "steps": "正式版在百科分类、搜索和站内跳转中查找望月川及三个子页，从总页依次打开坝区、河谷五区、头目与装备，切换中英文再返回。",
+          "expected": "四页均可按语言阅读，三条子页链接与返回目标正确。"
+        },
         {
           "id": "M_MOONWATCH_ENTRY",
           "steps": "两个农场镇信标解锁前后，从基地不同子区用 WASD 走到 (6,-62)，绕车底和站牌，按 F，Esc 取消后再出发。返航后从基地大厅和下水道返回户外，分别在钟姨旁站牌按 F 出发。",

@@ -122,6 +122,26 @@ internal static class Program
     private static void MoonwatchHandover()
     {
         string key = MoonwatchStoryPersistence.StorageKey;
+        foreach (int told in new[] { 1, 3 })
+        {
+            Setup();
+            SavesSystem.Cache[key] = MoonwatchStoryPersistence.Encode(new MoonwatchStoryData { Pages = 15, Told = told });
+            using (var story = new MoonwatchStory())
+            {
+                var lines = story.ArchaeologistFinale();
+                Check(lines.Length == (told == 1 ? 2 : 1), "old ending only gets the missing story");
+                if (told == 1) Check(lines[0][0].Contains("鞋印") && lines[0][1].Contains("footprints"), "tracks first");
+                var last = lines[lines.Length - 1];
+                Check(last[0].Contains("纸月亮") && last[1].Contains("paper moon") && !last[0].Contains("坝顶"), "paper moon once");
+                Check(story.Current.Told == told && story.ArchaeologistFinale().Length == lines.Length, "preview does not commit");
+                story.Told(MoonwatchStoryData.Headcount | MoonwatchStoryData.PaperMoon);
+            }
+            using (var again = new MoonwatchStory())
+                Check(again.Writable && again.Current.Told == 7 && again.ArchaeologistFinale() == null, "no replay after reload");
+        }
+        foreach (int invalid in new[] { 4, 8 })
+            Check(MoonwatchStoryPersistence.Decode(MoonwatchStoryPersistence.Encode(
+                new MoonwatchStoryData { Pages = 15, Told = invalid })) == null, "reject orphan or unknown story flag");
         foreach (string failure in new[] { "gift", "key", "ok" })
         {
             Setup();
@@ -142,6 +162,7 @@ internal static class Program
                 Check(story.Inspect(2, player) && story.Inspect(1, player), "out of order");
                 story.Tick();
                 Check(NoteIndex.Instance.UnlockedNotes.Count == 4, "four pages before handover");
+                Check(story.ArchaeologistFinale() == null, "clues alone cannot unlock ending");
                 var box = Item(101, true);
                 PlayerStorage.Inventory.AddItem(box);
                 var extra = Item(MoonwatchStory.Reel);

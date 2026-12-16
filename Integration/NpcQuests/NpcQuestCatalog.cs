@@ -123,7 +123,7 @@ namespace BossRush
         /// </summary>
         internal static readonly int[] GiverIds = { 5911, 5912, 5913, 5914, 5915, 5904, 5906, 5905, 5901, 5902, 5903, 5920, 5921, 5922, 5923, 5924, 5925, 5926, 5927, 5928, 5929, 5930, 5931 };
         private static readonly string[] NpcZh = { "叮当", "羽织", "阿稳", "闸伯", "余响", "晴禾", "眠苔", "折翎", "苇白", "浮舟", "无声钟守", "灰鼠", "石伯", "小叶", "山货郎", "赵二", "孙婆", "小邮差", "说书先生", "老板娘", "老导游", "老观测员", "老电" };
-        private static readonly string[] NpcEn = { "Dingdang", "Yu Zhi", "Awen", "Old Zha", "Yu Xiang", "Qinghe", "Miantai", "Zheling", "Weibai", "Fuzhou", "Silent Bell Keeper", "Grey Rat", "Uncle Shi", "Xiaoye", "Hill Peddler", "Zhao Er", "Granny Sun", "Young Postman", "Storyteller", "Shopkeeper", "Old Guide", "Old Observer", "Sparky" };
+        private static readonly string[] NpcEn = { "Dingdang", "Yu Zhi", "Awen", "Old Zha", "Yu Xiang", "Qinghe", "Miantai", "Zheling", "Weibai", "Fuzhou", "Silent Bell Keeper", "Grey Rat", "Uncle Shi", "Xiaoye", "Hill Peddler", "Zhao Er", "Granny Sun", "Young Postman", "Storyteller", "Shopkeeper", "Old Guide", "Old Observer", "Old Sparks" };
         internal const int FirstBlueprintTypeId = BossRushItemIds.BlueprintDragonHelm;
         internal const int LastBlueprintTypeId = BossRushItemIds.BlueprintWindbreakHood;
         /// <summary>官方「蓝图：AK-47」，工作台蓝图的克隆源（同祝融、百兽志）。</summary>

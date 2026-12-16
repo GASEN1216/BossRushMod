@@ -47,6 +47,7 @@ namespace UnityEngine
     public class Component : Object
     {
         public GameObject gameObject;
+        public Transform transform { get { return gameObject.transform; } }
         private bool active = true;
         public bool enabled { get { return active; } set { active = value; Trace.Add("enabled:" + GetType().Name + ":" + value); } }
         public T GetComponent<T>() where T : class { return gameObject.Components.FirstOrDefault(x => x != null && x is T) as T; }
@@ -56,6 +57,12 @@ namespace UnityEngine
         { return gameObject.AllComponents().Where(x => x != null && x is T).Cast<T>().ToArray(); }
     }
     public class MonoBehaviour : Component { }
+    public sealed class Transform
+    {
+        private readonly GameObject owner;
+        public Transform(GameObject owner) { this.owner = owner; }
+        public void SetParent(Transform parent) { parent.owner.Children.Add(owner); }
+    }
     public sealed class GameObject : Object
     {
         public static readonly List<GameObject> Created = new List<GameObject>();
@@ -63,7 +70,10 @@ namespace UnityEngine
         public readonly List<GameObject> Children = new List<GameObject>();
         public string name;
         public bool Persistent;
-        public GameObject(string name) { this.name = name; Created.Add(this); }
+        public readonly Transform transform;
+        public bool activeSelf = true;
+        public void SetActive(bool value) { activeSelf = value; }
+        public GameObject(string name) { this.name = name; transform = new Transform(this); Created.Add(this); }
         public T AddComponent<T>() where T : Component, new()
         {
             T component = new T(); component.gameObject = this; Components.Add(component); return component;
@@ -97,9 +107,10 @@ namespace ItemStatsSystem
         public void AddModifier(Stats.Modifier modifier) { value *= 1 + modifier.Value; }
         public float BaseValue { get { return value; } set { if (ThrowOnWrite) throw new InvalidOperationException("stat"); this.value = value; } }
     }
-    public sealed class Item : UnityEngine.Object
+    public sealed class Item : UnityEngine.Component
     {
         public int TypeId;
+        public bool IsBeingDestroyed;
         public readonly Dictionary<int, Stat> Stats = new Dictionary<int, Stat>();
         public readonly HashSet<int> ThrowOnRead = new HashSet<int>();
         public Stat GetStat(int id)
@@ -196,9 +207,23 @@ namespace Duckov.Economy
         }
     }
 }
+namespace HarmonyLib
+{
+    internal sealed class HarmonyPatch : Attribute { public HarmonyPatch(Type target, string method) { } }
+    internal sealed class HarmonyPrefix : Attribute { }
+}
 namespace BossRush
 {
-    public static class ModBehaviour { public static void DevLog(string message) { } }
+    internal enum ModeEShellShopPatchDisposition { PassOriginal, Block, HandleModeE }
+    public sealed class ModBehaviour
+    {
+        public static ModBehaviour Instance = new ModBehaviour();
+        internal ModeEShellShopPatchDisposition Disposition;
+        internal ModeEShellShopPatchDisposition GetModeEShellShopPatchDisposition(Duckov.Economy.StockShop shop)
+        { return Disposition; }
+        public static void DevLog(string message) { }
+        public static void CriticalLog(string key, string message) { }
+    }
     public enum ZombieModeEnemyKind { Normal, Special }
     public enum ZombieModeSpecialKind { None, OfficialExploder }
     public sealed class ZombieModeEnemyRuntimeMarker : UnityEngine.MonoBehaviour
