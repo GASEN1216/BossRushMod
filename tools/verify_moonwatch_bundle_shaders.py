@@ -471,7 +471,8 @@ def verify(path, negative_check):
     if raid:
         check(len(streamed)==819 and not gap_parts and not detail_parts,'贴图流送标记或状态替换网格遗漏')
         print('STREAMING_FLAGS',len(streamed),'GAP_MESHES',37,flush=True)
-        check(path.stat().st_size<=450000000,'出击包超过 450 MB')
+        # 2026-12-16 owner：「超出上限也没事，质量第一」。包体只作预警，硬线是实机内存和帧时（阶段 6 实测）。
+        if path.stat().st_size>458000000: print('WARN_RAID_SIZE',path.stat().st_size,'超过预警线 458 MB',flush=True)
         check(texts.get('print')==(ART/'export/grid_print.u8').read_bytes(),'留印格')
         from moonwatch_props import budget, prop_catalog
         catalog={r['id']:r for r in prop_catalog(ART).values()
