@@ -268,13 +268,31 @@ namespace BossRush
             answerBy = 0;
             carryingRadio = false;
             answerPoint.gameObject.SetActive(false);
+            // 几个岗同时不应只喊一声，免得喇叭一条接一条排队；每个岗照旧各派两人。
+            int missing = 0, first = 0, second = 0;
             for (int i = 1; i < stations.Length; i++)
             {
                 if (stations[i].Answered) continue;
-                if (HearsCall()) Status(string.Format(L10n.T("【坝区扩音喇叭】{0}没应声。去两个人看看。",
-                    "[Dam Tannoy] {0} isn't answering. Two of you, go take a look."), StationName(i)), false);
-                Recall(stations[i].At, 2, false, 0, i);
+                if (missing == 0) first = i;
+                else if (missing == 1) second = i;
+                missing++;
             }
+            if (missing > 0 && HearsCall()) Status(Unanswered(first, second, missing), false);
+            for (int i = 1; i < stations.Length; i++)
+                if (!stations[i].Answered) Recall(stations[i].At, 2, false, 0, i);
+        }
+
+        private static string Unanswered(int first, int second, int count)
+        {
+            if (count == 1)
+                return string.Format(L10n.T("【坝区扩音喇叭】{0}没应声。去两个人看看。",
+                    "[Dam Tannoy] {0} isn't answering. Two of you, go take a look."), StationName(first));
+            if (count == 2)
+                return string.Format(L10n.T("【坝区扩音喇叭】{0}、{1}都没应声。各去两个人看看。",
+                    "[Dam Tannoy] {0} and {1} aren't answering. Two to each, go take a look."), StationName(first), StationName(second));
+            return string.Format(L10n.T("【坝区扩音喇叭】{0}、{1}等{2}处没应声。各去两个人看看。",
+                "[Dam Tannoy] {0}, {1} and {3} more aren't answering. Two to each, go take a look."),
+                StationName(first), StationName(second), count, count - 2);
         }
 
         private static void Alert(Post p)

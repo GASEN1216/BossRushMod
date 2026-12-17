@@ -192,6 +192,26 @@ namespace BossRush
             return false;
         }
 
+        /// <summary>
+        /// 直线上的墙：0 = 没有墙；1 = 只有空气墙（洪峰、渗水高位和常驻的 Collision/blocked 都是隐形的 COL_Wall_O_Air_*）；
+        /// 2 = 有实体墙，或命中占满缓冲。<paramref name="first"/> 是第一处命中的距离。
+        /// </summary>
+        internal int WallsBetween(Vector3 from, Vector3 to, out float first)
+        {
+            first = float.MaxValue;
+            Vector3 ray = to - from;
+            float length = ray.magnitude;
+            if (length < .001f) return 0;
+            int n = Physics.RaycastNonAlloc(from, ray / length, shoreHits, length, 1 << WallLayer, QueryTriggerInteraction.Ignore);
+            if (n == shoreHits.Length) return 2;
+            for (int i = 0; i < n; i++)
+            {
+                if (!shoreHits[i].collider.name.StartsWith("COL_Wall_O_Air_", StringComparison.Ordinal)) return 2;
+                first = Mathf.Min(first, shoreHits[i].distance);
+            }
+            return n > 0 ? 1 : 0;
+        }
+
         internal bool TryGroundAt(Vector3 p, out float y)
         {
             RaycastHit hit;

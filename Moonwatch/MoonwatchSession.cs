@@ -529,6 +529,7 @@ namespace BossRush
         {
             if (closed) return;
             if (hud != null) hud.Tick(Time.unscaledDeltaTime, !ready || returnRequested || deathPending);
+            if (dip != null) dip.Tick(Time.unscaledDeltaTime);
             if (returnRequested) { DispatchReturnIfReady(); return; }
             if (!ready) return;
             if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)
@@ -575,6 +576,8 @@ namespace BossRush
             catch (Exception e) { TickFault("map", e); }
             try { world.SetGallery(surface == "gallery"); world.Focus(player.transform.position, states?.Revision ?? 0, surface == "dome_ring"); }
             catch (Exception e) { TickFault("room", e); }
+            try { SyncRecoveryLayer(); }
+            catch (Exception e) { TickFault("recovery", e); }
             if (extraction != null && Time.unscaledTime > enteredAt + 1f)
             {
                 string exitId;
@@ -735,6 +738,8 @@ namespace BossRush
             world = null;
             Safe("hud", delegate { if (hud != null) hud.Dispose(); });
             hud = null;
+            Safe("dip", delegate { if (dip != null) dip.Dispose(); });
+            dip = null;
             if (returnInputBlock != null) Destroy(returnInputBlock);
             Debug.Log(MoonwatchRaidScene.LogTag + " CLEANUP reason=" + reason + " firstReason=" + firstReturnReason);
             if (lease != null) lease.Release(delegate { if (this != null) Destroy(this); });

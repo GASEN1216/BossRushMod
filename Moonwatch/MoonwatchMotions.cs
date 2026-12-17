@@ -153,9 +153,11 @@ namespace BossRush
                 // CharacterMainControl 直接调用 UpdateMovement，需用官方开关暂停重力与胶囊。
                 player.movementControl.MovementEnabled = false;
                 // 坝顶和 G 层分属两个坐标系。井道在 G 的场景分区，乘员随轿厢一起走。
+                bool crossing = region != "G";
                 ParkElevator(region);
                 world.ShowRegion("G");
                 region = "G";
+                if (crossing) Dip();
                 FollowElevator();
                 ApplyRegionLighting(player.transform.position);
             }
@@ -203,7 +205,9 @@ namespace BossRush
             {
                 // 只有目的地落脚和切层都成功才算到站。取消、丢摇把、落点失效都退回原处。
                 if (liftArrived || !IsReady) return;
+                string aboard = region;
                 region = liftAscending ? "G" : "main";
+                if (aboard != region) Dip();
                 ParkElevator(region);
                 world.ShowRegion(region);
                 player.SetPosition(liftDeparture);

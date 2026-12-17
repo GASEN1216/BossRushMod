@@ -228,6 +228,12 @@ def check_surge_ashore():
     tick = body(scenery, "private void TickWaterContact()")
     assert "Vector3.back" not in tick and "Physics.Linecast" not in tick, "急流推人不能在 TickWaterContact 里写死方向"
     assert 'if (mine && region == "main") PushAshore(at);' in tick, "急流里的主角须冲上岸"
+    # 2026-12-17：被 MW32 深水围栏围住、冲不动的主角按墙后的送法上岸；送成的那一跳不扣血，所以送岸必须排在扣血前。
+    rescue = "FreeFromFloodWall(pos, true, true)) continue;"
+    push_line = 'if (mine && region == "main") PushAshore(at);'
+    assert rescue in tick and "Impact(who.Health" in tick \
+        and tick.index(rescue) < tick.index(push_line) < tick.index("Impact(who.Health"), \
+        "被围住的那一跳须先送岸（排在冲人和扣血前）、送成了不冲不扣血"
     push = body(scenery, "private void PushAshore(Vector3 at)")
     shore = "if (navigation.TryShorePath(region, at, shorePath, shoreOpen))"
     assert shore in push and "Vector3.back * SurgeDrift" in push and push.index(shore) < push.index("Vector3.back * SurgeDrift"), \

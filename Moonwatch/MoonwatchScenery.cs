@@ -150,11 +150,25 @@ namespace BossRush
                 bool surge = rising && navigation.InSurge(region, pos);
                 if (surge || (rain && !world.Sheltered(pos)) || MoonwatchFieldRules.Wade(seep, pos.y))
                     gear.Soak(who);
-                if (!surge) { if (who == player) surgeHops = 0; continue; }
+                if (!surge)
+                {
+                    if (who == player)
+                    {
+                        surgeHops = 0;
+                        if (rising && surface == "main" && (region == "main" || region == "tunnel")) FreeFromFloodWall(pos, false, false);
+                    }
+                    continue;
+                }
                 bool mine = who == player;
+                // 贴着 MW32 围栏、隔墙就是岸的人先送上岸，这一跳不冲也不扣血：先冲会把人冲进墙里，胶囊在墙两侧来回抖，
+                // 抖到急流那一侧的那一下就先掉了血。离墙还远、急流冲得动的照常冲、照常掉血。
+                if (mine && surface == "main" && FreeFromFloodWall(pos, true, true)) continue;
+                if (mine && region == "main") PushAshore(at);
+                // 洞里的急流不冲人，主图冲不动时（隔着常驻空气墙）也原地不动：被围住的朝墙后的岸跳一步，这一跳同样不扣血。
+                if (mine && surface == "main" && (player.transform.position - pos).sqrMagnitude < .0001f && FreeFromFloodWall(pos, true, false))
+                    continue;
                 float damage = region == "tunnel" ? .08f : mine ? .2f : .25f;
                 Impact(who.Health, mine && gear.Buoyant ? damage * .5f : damage, pos);
-                if (mine && region == "main") PushAshore(at);
             }
             if (rising)
                 foreach (var p in posts)

@@ -61,7 +61,7 @@ namespace BossRush
 
         private void RideCable()
         {
-            if (!TryLanding("main", CableEnd, out landing)) return;
+            if (!TryLanding("main", CableEnd, out landing)) { Status(WayBlocked, false); return; }
             cableBlock = new GameObject("MoonwatchCableInput");
             cableBlock.transform.SetParent(root.transform, false);
             movementWasEnabled = player.movementControl.enabled;
@@ -173,7 +173,7 @@ namespace BossRush
                     {
                         Vector3 landingPoint;
                         var goal = states == null ? destination.position : ResolveFeet(to, navigation.LandingCell(hop));
-                        if (!TryLanding(to, goal, out landingPoint)) return;
+                        if (!TryLanding(to, goal, out landingPoint)) { Status(WayBlocked, false); return; }
                         player.SetPosition(landingPoint);
                         surface = to;
                         world.SetGallery(to == "gallery");
@@ -402,12 +402,14 @@ namespace BossRush
                     world.ShowRegion(before);
                     ApplyRegionLighting(start);
                     Debug.LogWarning("[Moonwatch] 层间落点不可用 " + to + " " + requested);
+                    Status(WayBlocked, false);
                     return;
                 }
                 if (kind == "lift" && to == "G" && states != null) at.y += .15f;
                 player.SetPosition(at);
                 region = to;
                 surface = "main";
+                if (before != to) Dip();
                 ApplyRegionLighting(at);
                 map?.Tick(at);
                 if (kind == "lift")

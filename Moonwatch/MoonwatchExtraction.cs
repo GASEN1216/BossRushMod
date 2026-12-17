@@ -185,6 +185,8 @@ namespace BossRush
             if (advance <= 0f || !SafeOpen(current)) return false;
             if (current.Id == "ferry" && !BossRushMoneyTransfer.TryDebit(3000L, false, true, "Moonwatch"))
             {
+                // 读条读满却没扣上船钱时原先什么都不说，人站在圈里看倒计时从头再来。
+                session.Announce(L10n.T("船家没收到船钱，又把缆绳系了回去。", "The boatman never got his fare — he ties the line back up."), false);
                 HideCountdown();
                 current = null;
                 held = 0f;
