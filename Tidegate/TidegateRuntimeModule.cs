@@ -46,6 +46,7 @@ namespace BossRush
             devCurrent = this;
 #endif
             ModRaidSceneBridge.Register(TidegateRaidScene.Identity);
+            ModMapTravelRuntimeModule.RegisterDeparture(TidegateRaidScene.SceneId, report => TidegateSession.Enter(owner, report, PrepareRaidLighting));
             story = new TidegateStoryPersistence(TidegateNoteBridge.RequestSync);
             TidegateStory.Bind(story);
             TidegateNoteBridge.EnsureRuntime();
@@ -175,6 +176,7 @@ namespace BossRush
 
         public override void OnDestroy()
         {
+            ModMapTravelRuntimeModule.UnregisterDeparture(TidegateRaidScene.SceneId);
             if (subscribed)
             {
                 SceneLoader.onStartedLoadingScene -= OnStartedLoading;

@@ -59,6 +59,12 @@ namespace BossRush
         /// <summary>只在一趟正在进行的官方出击里能上车（入口挂在仓库区）；不能从基地、也不能叠在别的 Mod 地图上。</summary>
         internal static bool CanEnter(ModBehaviour owner, out string reason)
         {
+            return CanEnter(owner, true, out reason);
+        }
+
+        /// <summary>requireRaid=false 只核出发前的通用条件（快速出发在基地先核这些，到仓库区站稳后再走完整的 CanEnter）。</summary>
+        internal static bool CanEnter(ModBehaviour owner, bool requireRaid, out string reason)
+        {
             reason = null;
             if (owner == null) { reason = L10n.T("Mod 还没准备好", "The mod is not ready yet"); return false; }
             if (!LastShiftRaidScene.IsBundleDeployed())
@@ -84,6 +90,7 @@ namespace BossRush
             CharacterMainControl main = CharacterMainControl.Main;
             if (main == null || main.Health == null || main.Health.IsDead)
             { reason = L10n.T("玩家还没准备好", "The player is not ready"); return false; }
+            if (!requireRaid) return true;
             if (LevelManager.Instance == null || !LevelManager.Instance.IsRaidMap || RaidUtilities.CurrentRaid.ended)
             { reason = L10n.T("末班车只在出击途中发车", "The last train only leaves during a raid"); return false; }
             if (LevelConfig.Instance == null || LevelConfig.Instance.timeOfDayConfig == null)

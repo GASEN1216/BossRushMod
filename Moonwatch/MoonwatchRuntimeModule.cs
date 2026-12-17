@@ -31,6 +31,7 @@ namespace BossRush
             if (Story == null) Story = new MoonwatchStory();
             if (Visits == null) Visits = new MoonwatchVisits();
             ModRaidSceneBridge.Register(MoonwatchRaidScene.Identity);
+            ModMapTravelRuntimeModule.RegisterDeparture(MoonwatchRaidScene.SceneId, report => MoonwatchSession.Enter(owner, report, PrepareRaidLighting));
             if (!subscribed)
             {
                 SceneLoader.onStartedLoadingScene += OnStartedLoading;
@@ -342,6 +343,7 @@ namespace BossRush
 
         public override void OnDestroy()
         {
+            ModMapTravelRuntimeModule.UnregisterDeparture(MoonwatchRaidScene.SceneId);
             if (subscribed)
             {
                 SceneLoader.onStartedLoadingScene -= OnStartedLoading;

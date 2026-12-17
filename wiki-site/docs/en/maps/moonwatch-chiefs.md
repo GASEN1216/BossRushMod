@@ -1,9 +1,11 @@
 # Moonwatch Vale · Chiefs & Gear
 
-Moonwatch Vale features 16 chiefs (6 major and 10 minor), 8 keys/tools/film items, and 9 signature gear pieces, along with full enemy resistance tables and cross-map rules.
+Moonwatch Vale features 16 named chiefs (6 major and 10 minor) plus 30 turf chiefs, 8 keys/tools/film items, and 9 signature gear pieces, along with full enemy resistance tables and cross-map rules.
 
 ## Combat Rules
 
+- **Same strength as the Sky Islands**: every enemy here has ×1.5 health, damage and accuracy, reacts faster, aims steadier and sees farther. Guards carry tier 3–6 guns and chiefs tier 5–7; some even carry an official Boss's signature gun.
+- **Up to 16 enemies are active at once**, and a run holds over 40% more enemies than in v2.8.1.
 - Major chiefs trigger a signature move every 8 s, dropping to every 5 s below 50% HP; move damage scales with max HP and ignores armor.
 - Moves tagged "roll to dodge" miss cleanly if you dodge roll at impact.
 - **Old Greyhead**, **Golden Horn**, and **Wangshu** sense behind them within 2.5 m—avoid close backstabs.
@@ -136,7 +138,7 @@ Moonwatch Vale features 16 chiefs (6 major and 10 minor), 8 keys/tools/film item
 </div>
 
 
-All ten minor chiefs have **700** HP and a 10% chance to drop a grade 5 item:
+All ten minor chiefs have **1,000** HP and a 10% chance to drop a grade 5 item:
 
 - **Tailer** (ash yard): shadows your ash tracks and lunges up to 25 m for 12% HP if you turn your back at containers (roll to dodge; aiming makes him duck).
 - **Blaster** (quarry): charges quarry steps for 2 s to blow them away permanently (22% HP within 5 m).
@@ -149,11 +151,20 @@ All ten minor chiefs have **700** HP and a 10% chance to drop a grade 5 item:
 - **Tower Scope** (Lunar Station): only sniper on the map, watching the gate road; 1 s after lens glint deals 22% HP in 1.2 m (roll to dodge; station laser blinds him 20 s).
 - **Signalman** (Lunar Station): while alive, radar pings you inside the station wall every 45 s—hunt him first.
 
+## Turf Chiefs (30)
+
+Every patch of ground has a chief holding it, marked on the M map (only on its own floor, gone once it falls, and still shown inside the Lunar Station's no-signal zone). Each has about **1,000** HP (Alex 1,200) before difficulty, with 2 henchmen on the main map or 1 underground. They hold their ground instead of chasing you across the map. They drop their usual official Boss loot, plus a 10% chance at an extra grade 5 item.
+
+- **Dam core**: Shotgunner, Triple-Shot Man, Mine Manager, Mad Bomber, Galebreaker Warden, Senior Engineer, Galebreaker Stalker, Misel, Roadblock, Lion Head
+- **West · Cement Works**: Pato Chapo, Galebreaker Chaser, Tagilla
+- **Southwest · Forestry**: Hunter, Lordon
+- **South · Old Street**: Speedy Group Commander, School Bully, Igny, Fly Captain
+- **Southeast · Scenic Area**: Alex, Big Xing
+- **East · Lunar Station**: Snow-Bot, Vida
+- **Underground floors**: Goofy Goose in the Powerhouse (only when Captain Breaker is away), Warden in the Diversion Tunnel, Security Captain on the turbine floor, Killa in the civil defense tunnel, Snowman in the Dam Museum storeroom, Man of Light in the Lunar Station observatory, Hunter in the conveyor gallery, Rampaging Arcade in the studio basement
+- The three Galebreakers come from the Sky Islands: their windproof gear still drops and kills count for Sky Island errands. The rest are official Bosses. Patches already held by the 16 named chiefs get no extra turf chief.
+
 ## Vale Enemies and Chiefs
-
-(The online wiki automatically renders the full Moonwatch Vale chief and enemy resistance table here.)
-
-## Keys, Tools & Film (8)
 
 <div class="brs-gallery">
 
@@ -184,18 +195,9 @@ All ten minor chiefs have **700** HP and a 10% chance to drop a grade 5 item:
 </div>
 
 
-Found only in Moonwatch Vale and excluded from random reward pools:
+(The online wiki automatically renders the full Moonwatch Vale chief and enemy resistance table here.)
 
-- **Dam Access Card** (grade 4, 2,000, 0.02 kg): unlocks the Central Control 1F vault room once after power is on. Drops from Captain Breaker (100%) and rarely in duty desk or Barracks 2 lockers.
-- **Armory Key** (grade 3, 800, 0.05 kg): opens the Guard Camp armory once. Carried by the West Bridge Tower Sentry (50%) or Barracks 1 north bunk locker (15%).
-- **Freight Lift Crank** (grade 5, 0, 1.2 kg): never breaks; cranks the freight lift loudly without power. Given by **Auntie Bell** for the **Uncut Final Reel**.
-- **Duty Armband** (totem, grade 4, 4,800, 0.1 kg): Moonwatch Vale only; resting posts ignore you past 12 m unless you shoot, open crates in sight, sprint close, or enter 6 m (Captain and Plant Guards ignore it). Found in Barracks 1 north locker (12%) or Dam Patrollers.
-- **Sealed Film Canister** (grade 4, 4,500, 0.6 kg): spawns 60% of runs (100% on Moonlit Set); sell sealed or open for a **Location Claim Slip**.
-- **Location Claim Slip** (grade 2, 0, 0.01 kg): matches one of four Location Equipment Lockers by its back photo.
-- **Master Negative Reel** (grade 5, 13,000, 0.9 kg): claimed from the matching equipment locker.
-- **Uncut Final Reel** (grade 5, 0, 0.5 kg): from the bottom of the Central Control 1F archives cabinet; extract alive to **Auntie Bell** once all three film clues are found.
-
-## Signature Gear (9)
+## Keys, Tools & Film (8)
 
 <div class="brs-gallery">
 
@@ -228,6 +230,19 @@ Found only in Moonwatch Vale and excluded from random reward pools:
 
 </div>
 
+
+Found only in Moonwatch Vale and excluded from random reward pools:
+
+- **Dam Access Card** (grade 4, 2,000, 0.02 kg): unlocks the Central Control 1F vault room once after power is on. Drops from Captain Breaker (100%) and rarely in duty desk or Barracks 2 lockers.
+- **Armory Key** (grade 3, 800, 0.05 kg): opens the Guard Camp armory once. Carried by the West Bridge Tower Sentry (50%) or Barracks 1 north bunk locker (15%).
+- **Freight Lift Crank** (grade 5, 0, 1.2 kg): never breaks; cranks the freight lift loudly without power. Given by **Auntie Bell** for the **Uncut Final Reel**.
+- **Duty Armband** (totem, grade 4, 4,800, 0.1 kg): Moonwatch Vale only; resting posts ignore you past 12 m unless you shoot, open crates in sight, sprint close, or enter 6 m (Captain and Plant Guards ignore it). Found in Barracks 1 north locker (12%) or Dam Patrollers.
+- **Sealed Film Canister** (grade 4, 4,500, 0.6 kg): spawns 60% of runs (100% on Moonlit Set); sell sealed or open for a **Location Claim Slip**.
+- **Location Claim Slip** (grade 2, 0, 0.01 kg): matches one of four Location Equipment Lockers by its back photo.
+- **Master Negative Reel** (grade 5, 13,000, 0.9 kg): claimed from the matching equipment locker.
+- **Uncut Final Reel** (grade 5, 0, 0.5 kg): from the bottom of the Central Control 1F archives cabinet; extract alive to **Auntie Bell** once all three film clues are found.
+
+## Signature Gear (9)
 
 Except where noted for Vale-specific mechanics, all nine pieces work across every raid map and combat zone and never appear in random pools:
 

@@ -14,7 +14,18 @@ namespace BossRush
         {
             if (clone == null || source == null || ReferenceEquals(clone, source))
                 throw new ArgumentException("天空岛属性只能应用到独立克隆");
-            SkyIslandCombatBaseline baseline = SkyIslandCombatBalance.For(encounterId, index, tier);
+            Apply(clone, source, SkyIslandCombatBalance.For(encounterId, index, tier), tier, bossHealthMultiplier);
+        }
+
+        /// <summary>
+        /// 不在天空岛遭遇表里的刷怪（望月川守备与地盘头目）直接给参照：null 按 source 自己的原版数值，
+        /// 与岛上小兵、精英同一套倍率；头目档同样先保底再乘难度。
+        /// </summary>
+        internal static void Apply(CharacterRandomPreset clone, CharacterRandomPreset source,
+            SkyIslandCombatBaseline baseline, SkyIslandEnemyTier tier, float bossHealthMultiplier)
+        {
+            if (clone == null || source == null || ReferenceEquals(clone, source))
+                throw new ArgumentException("天空岛属性只能应用到独立克隆");
             float factor = SkyIslandCombatBalance.Multiplier;
             // 机动与感知只乘 1.5（SkyIslandCombatBalance.PerceptionMultiplier 注释写了为什么不跟着统一倍率走）。
             float sense = SkyIslandCombatBalance.PerceptionMultiplier;

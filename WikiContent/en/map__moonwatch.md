@@ -24,6 +24,13 @@ See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonw
 - **Per-Run State Rolls**: **Captain Breaker** holds the Main Powerhouse in 60% of runs (replaced by an extra trooper on Central Control 1F otherwise); the cement truck and visitor coach each appear 50% of the time with at least one guaranteed; the kiln burns in 40% of runs; one Dam Museum hall closes for repairs each run; forest pens (except Pen 6, which is always occupied) hold beasts 70% of the time; high water seals low culverts and the tunnel curtain outlet in about 35% of runs.
 - **Mid-Raid Encounters**: In 30% of runs (never the first), a 3-man **Task Force** enters at 8–12 minutes at the farthest spawn to raid both risk cabinets and the vault for grade 4+ loot—beat them there or ambush them on the way out. On 50% of rainy nights, 4–6 beasts surge across the dam at 6–14 minutes.
 
+### Looting, Stairs & the Travel Signpost
+
+- **Richer toward the middle**: each district's core has the best boxes: the river island's Central Control and Powerhouse, the cement kiln head, the ash yard's old control room, the rescue station pens, the Old Street market, the Visitor Center through the Dam Museum, and inside the Lunar Station walls. Outer boxes are mostly tier 1–4, the hinterland tier 2–5, and the core tier 3–6 with more items. The Powerhouse floors and the underground observatory count as core; the civil defense tunnel, the studio basement, the archive and other sub-maps count as hinterland.
+- **Just walk the stairs**: stairs no longer ask you to go up or down; walk onto them and you're there. Powerhouse stairs and the observatory spiral fade to black briefly as you change floors. After climbing the crane stairs, the zip line works straight away.
+- **Supply piles**: piles under the market stalls and in the rock heaps open as soon as you walk up to them.
+- **Travel signpost**: it usually stands by the gantry on the dam crest, and the M map shows it until you mark it. Once marked, you can come straight from the base departure map (see Map Overview · Quick Departure).
+
 ### River Crossings & Ten Extractions
 
 Your open exits lie on the opposite bank. At the dam, four routes cross the gorge:

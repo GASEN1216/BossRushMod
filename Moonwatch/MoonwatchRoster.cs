@@ -7,6 +7,7 @@ using Pathfinding;
 using UnityEngine;
 using Role = BossRush.MoonwatchCombatTuning.Role;
 using Identity = BossRush.MoonwatchCombatTuning.Identity;
+using Turf = BossRush.MoonwatchCombatTuning.Turf;
 
 namespace BossRush
 {
@@ -25,6 +26,7 @@ namespace BossRush
             internal float ClearSight;
             internal WorkOrder Repairing;
             internal Identity Boss;
+            internal Turf Turf;
             internal Role Role;
             internal Vector3 Home;
             internal CharacterMainControl Actor;
@@ -83,6 +85,8 @@ namespace BossRush
         private bool captainPresent, firstJourney, siege;
         private float rosterTimer, elapsed;
         private int spawning;
+        // 同时醒着的守备上限（头目不占名额）。官方 AI 重寻路在大群里会互相饿死，按实机帧时定，别随手再抬。
+        private const int ActiveCap = 16;
         private static readonly int[] Awards =
         {
             BossRushItemIds.MoonwatchBreakerBlade, BossRushItemIds.MoonwatchAshTreads,
@@ -139,6 +143,7 @@ namespace BossRush
             PrepareStreet();
             PrepareValley();
             PrepareVisitors();
+            PrepareTurfs();
             PlanMarches();
         }
 
@@ -188,11 +193,17 @@ namespace BossRush
                         if (p.Region == "main" && distance > 55) continue;
                     }
                     float priority = travel || p.Recalled || p.Siege ? -100 :
-                        p.Boss != null ? distance - 18 : distance;
+                        p.Boss != null || p.Turf != null ? distance - 18 : distance;
                     if (priority < best) { best = priority; next = p; }
                     continue;
                 }
-                if (!p.Alive) { p.Dead = true; p.Unbind(); continue; }
+                if (!p.Alive)
+                {
+                    p.Dead = true;
+                    p.Unbind();
+                    if (p.Boss != null || p.Turf != null) map?.Invalidate();
+                    continue;
+                }
                 float d = Vector3.Distance(at, p.Actor.transform.position);
                 if (p.AI) EnforceBoundary(p, at);
                 if (p.Station > 0 && !p.Sleeping) WatchPost(p, d);
@@ -220,7 +231,8 @@ namespace BossRush
                 bool sleep = stacked || !mustWake && (p.Region != region || d > (p.Sleeping ? 55 : 65));
                 if (sleep != p.Sleeping)
                 {
-                    if (!sleep && active >= 12 && !mustWake) continue;
+                    // 地盘头目跟普通守备一样远了就睡，醒来不占名额。
+                    if (!sleep && active >= ActiveCap && !mustWake && p.Turf == null) continue;
                     SetSleep(p, sleep);
                 }
                 if (p.Sleeping) continue;
@@ -230,7 +242,8 @@ namespace BossRush
                 if (travel && !engaged) Walk(p);
             }
             if (!siege && plant > 0 && cleared == plant && MoonwatchGuardRules.InsidePlant(region)) BeginSiege();
-            if (next != null && spawning == 0 && (active < 12 || next.March != null || next.Siege || next.Boss != null))
+            if (next != null && spawning == 0 &&
+                (active < ActiveCap || next.March != null || next.Siege || next.Boss != null || next.Turf != null))
                 CreateGuard(next);
         }
 
@@ -255,12 +268,15 @@ namespace BossRush
                 Vector3 position;
                 string layer = p.Region == "main" ? p.Surface : p.Region;
                 if (!TryLanding(layer, p.Home, out position)) throw new InvalidOperationException("落点不可达 " + p.Home);
-                string preset = PatrolSource(p) ?? MoonwatchCombatTuning.Source(p.Boss, p.Role);
-                var source = BestiaryData.OfficialPreset(preset);
-                if (!source) throw new InvalidOperationException(preset);
+                // 断风游猎走天空岛同一份档案（数值参照、身份、专属装备与掉落）；其余地盘头目是官方 Boss 原身份。
+                string relay = p.Turf != null && SkyIslandBossRules.Find(p.Turf.Preset, 0) != null ? p.Turf.Preset : null;
+                var source = GuardSource(p, relay);
+                if (!source) throw new InvalidOperationException("底模缺失 " + p.Id);
+                string preset = source.name;
                 copy = Instantiate(source);
                 copy.name = source.name + "(Clone) BossRush_Moonwatch_" + p.Id;
-                MoonwatchCombatTuning.Tune(copy, p.Boss, p.Role);
+                MoonwatchCombatTuning.Tune(copy, source, relay != null ? SkyIslandCombatBalance.For(relay, 0, SkyIslandEnemyTier.Chief) : null,
+                    p.Boss, p.Role, BestiaryData.OfficialPreset("EnemyPreset_Scav"), host.GetBossHealthMultiplier());
                 if (Civilian(p)) copy.team = Teams.middle;
                 actor = await copy.CreateCharacterAsync(position, Vector3.forward, -1, null, false);
                 if (!IsReady || p.Dead) return;
@@ -279,13 +295,16 @@ namespace BossRush
                 actor.transform.SetParent(root.transform, true);
                 actor.gameObject.AddComponent<TidegatePresetOwner>().Preset = copy;
                 copy = null;
-                if (p.Boss == null && p.Role != Role.TaskForce)
+                if (relay != null && !SkyIslandBossForge.TryApply(actor, relay, 0, new SkyIslandBossContext
+                    { Root = root.transform, GroundMask = GameplayDataSettings.Layers.groundLayerMask.value, Valid = () => IsReady && !p.Dead }))
+                    Debug.LogWarning("[Moonwatch] 断风游猎档案装配失败，照常参战 " + p.Id);
+                if (p.Boss == null && p.Turf == null && p.Role != Role.TaskForce)
                 {
                     bool heavy = p.Role == Role.Plant || p.Role == Role.Escort || p.Role == Role.Warden || p.Role == Role.Observatory;
-                    EnemyOutfitKit.Equip(actor, "Helmat", heavy ? 43 : p.Role == Role.Patrol ? 138 : 1144);
-                    EnemyOutfitKit.Equip(actor, "Armor", heavy ? 2 : p.Role == Role.Patrol ? 32 : 33);
-                    if (heavy || p.Role == Role.Sentry) SkyIslandEnemyArmory.Arm(actor, SkyIslandEnemyTier.Scav);
+                    Uniform(actor, "Helmat", heavy ? 43 : p.Role == Role.Patrol ? 138 : 1144);
+                    Uniform(actor, "Armor", heavy ? 2 : p.Role == Role.Patrol ? 32 : 33);
                 }
+                SkyIslandEnemyArmory.Arm(actor, MoonwatchCombatTuning.Tier(p.Boss, p.Role));
                 if (p.Boss != null) MoonwatchModels.Dress(actor, p.Boss.Marker);
                 p.Actor = actor;
                 p.AI = ai;
@@ -311,8 +330,8 @@ namespace BossRush
                 actor.BeforeCharacterSpawnLootOnDead += p.Handler;
                 keep = p.Issued = true;
                 BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor);
-                StormSurgeMapBuff.OnModGarrison(actor, p.Boss?.BossId);
-                RaidTierEnemyScaling.OnModGarrison(actor, p.Boss?.BossId);
+                StormSurgeMapBuff.OnModGarrison(actor, p.Boss?.BossId ?? (p.Turf != null ? MapBossIds.SkyIslandHead : null));
+                RaidTierEnemyScaling.OnModGarrison(actor, p.Boss?.BossId ?? (p.Turf != null ? MapBossIds.SkyIslandHead : null));
                 ModBehaviour.DevLog("[Moonwatch] POST " + p.Id + " " + preset + " " + actor.Team + " at " + position);
             }
             catch (Exception e)
@@ -333,6 +352,7 @@ namespace BossRush
         {
             if (!IsReady || p.Dead) return;
             p.Dead = true;
+            if (p.Boss != null || p.Turf != null) map?.Invalidate();
             try
             {
                 if (p.Station > 0)
@@ -344,6 +364,7 @@ namespace BossRush
                 if (p.Role == Role.Patrol && p.Number > 0 && rng.Next(4) == 0) GiveGuard(p, 64);
                 if (p.Number == 24 && rng.Next(100) < 50) GiveGuard(p, BossRushItemIds.MoonwatchDamArmoryKey);
                 if (p.Role == Role.Patrol && rng.Next(100) < 5) GiveGuard(p, BossRushItemIds.MoonwatchDutyArmband);
+                if (p.Turf != null && rng.Next(100) < 10) GiveGuard(p, PickGood(SkyIslandLootCategory.General, 5, rng, new HashSet<int>()));
                 if (p.Boss == null) return;
                 int index = Array.IndexOf(MoonwatchCombatTuning.Bosses, p.Boss);
                 if (index == 0)
@@ -364,6 +385,84 @@ namespace BossRush
             }
             catch (Exception e) { Debug.LogWarning("[Moonwatch] " + e.Message); }
             finally { p.Unbind(); }
+        }
+
+        // 地盘头目（MoonwatchCombatTuning.Turfs）：具名头目守着的片区不再刷；其余每片每趟一位，带几名手下。
+        private void PrepareTurfs()
+        {
+            // 官方 Boss 池在读条时建好（一次资源查询，天空岛模块销毁时复位），出击中只按点位取。
+            try { SkyIslandEnemySources.Bosses(); }
+            catch (Exception e) { Debug.LogWarning("[Moonwatch] 官方 Boss 池不可用：" + e.Message); }
+            foreach (Turf turf in MoonwatchCombatTuning.Turfs)
+            {
+                if (turf.Preset == null || turf.Holder != null && posts.Exists(p => p.Id == turf.Holder)) continue;
+                // 地下各层同作者标记的岗位：读条时验不出落点就记表里的点（取自同层守卫标记旁），刷人时 TryLanding 再验。
+                bool below = turf.Layer != "main";
+                Vector3 home;
+                if (!Spot(turf.Layer, turf.At, 0, out home) && !below) { Debug.LogWarning("[Moonwatch] 地盘头目找不到落点 " + turf.Id); continue; }
+                var chief = new Post { Id = "turf_" + turf.Id, Region = turf.Layer, Role = Role.Turf, Turf = turf, Home = home };
+                RegisterPost(chief);
+                for (int i = 1; i <= turf.Escorts; i++)
+                {
+                    Vector3 spot;
+                    if (!Spot(turf.Layer, home, i, out spot) && below) spot = home + new Vector3(i % 2 == 0 ? -1.6f : 1.6f, 0, 0);
+                    else if (spot == home) continue;
+                    RegisterPost(new Post { Id = chief.Id + "_" + i, Region = turf.Layer, Role = Role.Retinue, Home = spot });
+                }
+            }
+        }
+
+        // 和 AddWatch 同一个螺旋找落点：按层验地面与导航，离已有岗位 1.2 m 以上。
+        private bool Spot(string layer, Vector3 at, int index, out Vector3 floor)
+        {
+            for (int j = 0; j < 16; j++)
+            {
+                float angle = index * 2.4f + j * .8f;
+                Vector3 offset = index == 0 && j == 0 ? Vector3.zero :
+                    new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (1.55f + .36f * (j / 2));
+                if (!TryLanding(layer, at + offset, out floor)) continue;
+                Vector3 found = floor;
+                if (!posts.Exists(p => (found - p.Home).sqrMagnitude < 1.5f)) return true;
+            }
+            floor = at;
+            return false;
+        }
+
+        // 底模：守备从官方 Boss 池按岗位固定抽一位（同天空岛小兵）；具名头目与行动队照旧；地盘头目用表里那位官方 Boss，
+        // 资源里没有或不在 Boss 池口径内时按点位从池里抽一位顶上。全是缓存查表，不扫资源。
+        private static CharacterRandomPreset GuardSource(Post p, string relay)
+        {
+            if (p.Turf != null)
+            {
+                CharacterRandomPreset named = BestiaryData.OfficialPreset(relay != null
+                    ? SkyIslandCombatBalance.For(relay, 0, SkyIslandEnemyTier.Chief).PresetId : p.Turf.Preset);
+                return named && SkyIslandEnemySources.IsPoolBoss(named) ? named : SkyIslandEnemySources.ForMinion("MoonwatchTurf#" + p.Id);
+            }
+            if (p.Boss != null || p.Role == Role.TaskForce) return BestiaryData.OfficialPreset(MoonwatchCombatTuning.Source(p.Boss, p.Role));
+            return SkyIslandEnemySources.ForMinion("Moonwatch#" + p.Id);
+        }
+
+        // 岗位制服只补空槽或换掉更差的：底模是官方 Boss，原装常比制服好，不往下换。
+        private static void Uniform(CharacterMainControl actor, string slotName, int typeId)
+        {
+            ItemStatsSystem.Items.Slot slot = SkyIslandBossForge.FindSlot(actor.CharacterItem, slotName);
+            Item uniform = ItemAssetsCollection.GetPrefab(typeId);
+            if (slot == null || !uniform || slot.Content && slot.Content.Quality >= uniform.Quality) return;
+            try { EnemyOutfitKit.Equip(actor, slotName, typeId); }
+            catch (Exception e) { ModBehaviour.DevLog("[Moonwatch] 岗位制服没换上，穿原装参战：" + e.Message); }
+        }
+
+        // M 图头目标记（MoonwatchMap 调）：具名头目、卫队长与地盘头目各一枚，钉在各自地盘上，只在所在那一层显示；倒下就撤。
+        internal void MarkBosses(string layer, Action<string, Vector3, string> mark)
+        {
+            foreach (Post p in posts)
+            {
+                if (p.Dead || p.Boss == null && p.Turf == null) continue;
+                if (p.Region == "main" ? layer != "main" && layer != p.Surface : layer != p.Region) continue;
+                string name = p.Boss != null ? p.Boss.Name : p.Actor && p.Actor.characterPreset ? p.Actor.characterPreset.DisplayName :
+                    MoonwatchCombatTuning.TurfName(p.Turf);
+                mark("boss_" + p.Id, p.Home, name);
+            }
         }
 
         private static bool GiveGuard(Post p, int id)

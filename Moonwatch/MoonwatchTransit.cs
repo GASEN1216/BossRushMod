@@ -161,6 +161,13 @@ namespace BossRush
                 var destination = root.transform.Find("Markers/Interact/" + other);
                 if (!destination) throw new FormatException("缺少落点 " + other);
                 int blocked = hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0);
+                string stair = id.Substring(0, id.Length - 2);
+                if (Array.IndexOf(WalkedStairs, stair) >= 0) continue;
+                if (Array.IndexOf(CappedStairs, stair) >= 0)
+                {
+                    if (id.EndsWith("-a", StringComparison.Ordinal)) AddCappedStair(hop, back, blocked, destination);
+                    continue;
+                }
                 bool tea = id.StartsWith("ladder-s_tea-", StringComparison.Ordinal);
                 bool vault = id.StartsWith("station-vault-", StringComparison.Ordinal);
                 bool wired = id.StartsWith("station-vault-0-", StringComparison.Ordinal);
@@ -211,6 +218,7 @@ namespace BossRush
 
         private void BindLinks()
         {
+            PrepareSurfaces();
             if (states != null)
             {
                 liftBase = states.PosePosition("lift", "G");
@@ -247,6 +255,13 @@ namespace BossRush
                 if (states != null) at = navigation.LandingCell(hop);
                 // 三套检修通道均有独立标记和落点，只开放本趟检修机组。
                 string variant = link.GetString("variant", "");
+                string shape = link.GetString("kind", "");
+                if (shape == "stair" || shape == "spiral")
+                {
+                    AddStairLink(id, kind, shape, from, to, at, variant,
+                        hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0));
+                    continue;
+                }
                 float transferTime = link.GetFloat("transferSeconds", 2);
                 MoonwatchDeviceInteractable device = null;
                 device = MoonwatchDevices.Bind(root, "Interact/" + id, transferTime,
@@ -259,10 +274,6 @@ namespace BossRush
                         && (hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0) & ((FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0))) == 0,
                     () => SwitchRegion(kind, to, at));
                 if (kind == "outlet" || (hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0) & 2) != 0) floodReads.Add(device);
-                // T 层南头楼梯间：上行 S1 和下行 S1b 在机关表里是同一点，站中间焦点总落在上行。
-                // 两段梯并排往东，上行在南（z 小）、下行在北，各往自己那段挪 0.6 m；不改包里的标记。
-                if (id == "S1:T>G" || id == "S1b:T>D")
-                    device.transform.position += new Vector3(0f, 0f, id == "S1:T>G" ? -StairSplit : StairSplit);
                 if (kind == "lift")
                 {
                     float crankTime = link.GetFloat("crankSeconds", 20);
@@ -278,8 +289,6 @@ namespace BossRush
             }
             BindCable();
         }
-
-        private const float StairSplit = .6f;
 
         // 洪峰封住的读条（出②与涨水封路的换层）。官方读条途中不再复查可用条件，读满才发现走不了，
         // 会白读一条、没有提示。设计 D3：洪峰到达这一帧打断，并提示改道。
@@ -434,6 +443,237 @@ namespace BossRush
             {
                 if (player && player.movementControl) player.movementControl.enabled = enabled;
             }
+        }
+
+        // 能直接走通的楼梯两头不挂交互：上下由 TrackSurface 按脚下导航面改认所在面。
+        private static readonly string[] WalkedStairs = { "zip_stairs", "ext_stair_2f" };
+        // 楼板压住梯顶头高、走到最后几级就顶住的楼梯：走上梯段后半程送到楼上，走到楼上梯口送回梯脚。
+        private static readonly string[] CappedStairs = { "control_stairs", "dorm2_stairs" };
+        private static readonly string[] OpenSurfaces = { "main", "upper", "tower", "roofs", "canopy", "dome_ring", "truck_roof" };
+
+        // 走进去就换层的楼梯口。窗口是脚高相对 Base 的上下限，区域是 Start 到 End 线段两侧 Radius 内。
+        private sealed class StairMouth
+        {
+            internal string Kind, From, To, Variant;
+            internal bool Region, Armed;
+            internal int Blocked;
+            internal Vector3 Start, End, Landing, Push;
+            internal float Base, Low, High, Radius;
+
+            internal bool Contains(Vector3 feet)
+            {
+                float h = feet.y - Base;
+                if (h < Low || h > High) return false;
+                var p = new Vector2(feet.x, feet.z);
+                var a = new Vector2(Start.x, Start.z);
+                var ab = new Vector2(End.x, End.z) - a;
+                float t = ab.sqrMagnitude > .0001f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+                return (a + ab * t - p).sqrMagnitude <= Radius * Radius;
+            }
+        }
+
+        private readonly System.Collections.Generic.List<StairMouth> mouths = new System.Collections.Generic.List<StairMouth>();
+        private readonly System.Collections.Generic.List<string> trackedSurfaces = new System.Collections.Generic.List<string>();
+        private NNConstraint footing;
+        private string stairRegion;
+        private float stairProbe, stairRest;
+        private readonly Collider[] buried = new Collider[8];
+        private readonly RaycastHit[] between = new RaycastHit[8];
+
+        // 厂房楼梯间的梯段走几级就到头（另一层的碰撞不在这一层）：往目的层方向走下 / 走上 0.4 m 就换层。
+        // 观测井环梯每层走到井底平台换到下一层，下一层落在井口边，站上井口边回到上一层井底。
+        // 落点都在对向入口的窗口外或刚好站在对向入口里；入口要先离开一次才再生效，不会来回弹。
+        private void AddStairLink(string id, string kind, string shape, string from, string to, Vector3 at, string variant, int blocked)
+        {
+            var mark = root.transform.Find("Markers/Interact/" + id);
+            if (!mark) throw new InvalidOperationException(id);
+            float floor = mark.position.y;
+            var m = new StairMouth { Kind = kind, From = from, To = to, Variant = variant, Region = true, Blocked = blocked,
+                Start = mark.position, End = mark.position, Landing = at, Base = floor };
+            bool up;
+            if (shape == "spiral")
+            {
+                // 四层叠在一处，下层井口与上层井底同高，按层序判上下。
+                float east, above, below;
+                MoonwatchRooms.Offset(to, out east, out above);
+                MoonwatchRooms.Offset(from, out east, out below);
+                up = above > below;
+                m.Radius = up ? .6f : 1.1f;
+                m.Low = -.6f;
+                m.High = .6f;
+            }
+            else
+            {
+                up = ResolveFeet(to, at).y > floor;
+                m.Radius = 2.2f;
+                m.Low = up ? .4f : -3f;
+                m.High = up ? 3f : -.4f;
+            }
+            mouths.Add(m);
+        }
+
+        private void AddCappedStair(BossRushJsonValue climb, BossRushJsonValue descend, int blocked, Transform top)
+        {
+            var bottom = root.transform.Find("Markers/Interact/" + climb.GetString("source", ""));
+            string low = descend.GetString("dest", ""), high = climb.GetString("dest", "");
+            if (!bottom) throw new FormatException("缺少梯脚 " + climb.GetString("source", ""));
+            Vector3 a = ResolveFeet(low, bottom.position), b = ResolveFeet(high, top.position), edge;
+            if (b.y < a.y + 1 || !StairEdge(a, b, out edge)) throw new FormatException("找不到梯口 " + climb.GetString("source", ""));
+            Vector3 run = b - a;
+            run.y = 0;
+            run.Normalize();
+            float rise = b.y - a.y;
+            Vector3 upper = states == null ? top.position : ResolveFeet(high, navigation.LandingCell(climb));
+            Vector3 lower = states == null ? bottom.position : ResolveFeet(low, navigation.LandingCell(descend));
+            // 两头都要朝梯段方向推着走才换：梯上停脚、倒着走下来不会被拽回楼上。
+            // 往下走出楼板边人会悬着漂过梯井，下行入口从楼板边往梯井里多伸 0.9 m。
+            mouths.Add(new StairMouth { Kind = "stairs", From = low, To = high, Blocked = blocked, Start = a, End = edge,
+                Landing = upper, Base = a.y, Low = rise * .45f, High = rise - .3f, Radius = .9f, Push = run });
+            mouths.Add(new StairMouth { Kind = "stairs", From = high, To = low, Blocked = blocked, Start = edge - run * .9f,
+                End = edge + run * .15f, Landing = lower, Base = b.y, Low = -.9f, High = .5f, Radius = .55f, Push = -run });
+        }
+
+        // 从楼上落脚点朝梯脚逐 0.1 m 往下打射线，地面掉下去 0.3 m 处就是楼板边。
+        private static bool StairEdge(Vector3 bottom, Vector3 top, out Vector3 edge)
+        {
+            edge = top;
+            Vector3 run = bottom - top;
+            run.y = 0;
+            float length = run.magnitude;
+            if (length < .5f) return false;
+            run /= length;
+            int mask = Duckov.Utilities.GameplayDataSettings.Layers.groundLayerMask |
+                Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask;
+            for (float s = 0; s < length; s += .1f)
+            {
+                Vector3 p = top + run * s;
+                RaycastHit hit;
+                if (!Physics.Raycast(p + Vector3.up * .6f, Vector3.down, out hit, 1f, mask, QueryTriggerInteraction.Ignore) ||
+                    hit.point.y < top.y - .3f)
+                    return s > .25f;
+                edge = p;
+            }
+            return false;
+        }
+
+        private void PrepareSurfaces()
+        {
+            footing = NNConstraint.None;
+            footing.constrainWalkability = footing.walkable = true;
+            foreach (string id in OpenSurfaces)
+            {
+                try { navigation.Mask(id); trackedSurfaces.Add(id); }
+                catch (ArgumentOutOfRangeException) { }
+            }
+        }
+
+        private bool OnSurface(string graph, Vector3 feet, float reach)
+        {
+            footing.graphMask = navigation.Mask(graph);
+            var hit = AstarPath.active.GetNearest(feet, footing);
+            return hit.node != null && (hit.position - feet).sqrMagnitude <= reach * reach;
+        }
+
+        // 主场景里各面导航图互不连通。脚下离开当前面 0.6 m 以上、又踩在别的面上时改认所在面（真楼梯、从楼上跳下）。
+        // 廊道两头有封口，只能经交互进出，不参与自动认面。
+        private void TrackSurface(Vector3 feet)
+        {
+            if (surface == "gallery" || footing == null || OnSurface(surface, feet, .6f)) return;
+            foreach (string to in trackedSurfaces)
+            {
+                if (to == surface || !OnSurface(to, feet, .35f)) continue;
+                surface = to;
+                map?.Tick(feet);
+                return;
+            }
+        }
+
+        // 每 0.2 秒一次；站在当前面上时只查一次最近导航点。
+        private void TickStairs(float dt)
+        {
+            if (dt <= 0 || (stairProbe -= dt) > 0) return;
+            stairProbe = .2f;
+            if (region != stairRegion)
+            {
+                stairRegion = region;
+                foreach (var m in mouths) m.Armed = false;
+            }
+            if (!IsReady || riding || returningTrolley || hoistBlock || liftControl || !player.movementControl ||
+                !player.movementControl.enabled || player.interactAction && player.interactAction.Running) return;
+            Vector3 feet = player.transform.position;
+            int flood = (FloodPhase == "peak" ? 2 : 0) | (Wet ? 4 : 0);
+            for (int i = 0; i < mouths.Count; i++)
+            {
+                var m = mouths[i];
+                if (m.Region ? region != m.From : region != "main" || surface == "gallery") continue;
+                if ((m.Blocked & flood) != 0 || !string.IsNullOrEmpty(m.Variant) && m.Variant != InspectionUnit) continue;
+                if (!m.Contains(feet)) { m.Armed = true; continue; }
+                if (!m.Armed || Time.time < stairRest || Vector3.Dot(player.MoveInput, m.Push) < m.Push.sqrMagnitude * .3f) continue;
+                Climb(m);
+                return;
+            }
+            if (region == "main") TrackSurface(feet);
+        }
+
+        private void Climb(StairMouth m)
+        {
+            stairRest = Time.time + 1f;
+            foreach (var other in mouths) other.Armed = false;
+            if (m.Region)
+            {
+                SwitchRegion(m.Kind, m.To, m.Landing);
+                return;
+            }
+            Vector3 landingPoint;
+            if (!TryLanding(m.To, m.Landing, out landingPoint)) { Status(WayBlocked, false); return; }
+            player.SetPosition(landingPoint);
+            surface = m.To;
+            map?.Tick(landingPoint);
+        }
+
+        // 官方交互只在脚底上方 0.5 m 处查半径 0.3 m 的球，球心朝准星再挪 0.2 m；箱子的判定盒半宽约 0.47 m。
+        // 箱位埋在摊桌下、石堆里时人贴不过去：从最近的导航点朝箱位走，人身胶囊碰到东西的地方才是实际站位
+        // （导航点本身被挡就往回退到空处）。站位离箱位水平超过 0.4 m 的，把判定盒挪到离站位 0.35 m 处，
+        // 准星朝哪都够得着。隔墙、跨层、离得太远的不挪。
+        internal Vector3 Reachable(Vector3 at)
+        {
+            if (footing == null || !player) return at;
+            footing.graphMask = GraphMask.everything;
+            var hit = AstarPath.active.GetNearest(at, footing);
+            if (hit.node == null || Mathf.Abs(hit.position.y - at.y) > .6f) return at;
+            Vector3 stand = hit.position, flat = at - stand;
+            flat.y = 0;
+            float d = flat.magnitude;
+            if (d > 3f || d < .05f) return at;
+            flat /= d;
+            var body = player.GetComponent<ECM2.CharacterMovement>();
+            int mask = body ? body.collisionLayers.value : Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask.value;
+            if (Blocked(stand, mask))
+            {
+                int back = 0;
+                while (++back <= 30 && Blocked(stand - flat * (.05f * back), mask)) { }
+                if (back > 30) return at;
+                stand -= flat * (.05f * back);
+            }
+            else
+                for (float s = .05f; s <= d && !Blocked(stand + flat * .05f, mask); s += .05f) stand += flat * .05f;
+            if ((at - stand).x * (at - stand).x + (at - stand).z * (at - stand).z <= .16f) return at;
+            Vector3 to = stand + flat * .35f;
+            to.y = Mathf.Max(at.y, stand.y);
+            // 箱子自己埋着的那张摊桌、那堆石头不算隔断；中间另有墙或别的东西挡着才不挪。
+            int wall = Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask.value;
+            int own = Physics.OverlapBoxNonAlloc(at + Vector3.up * .3f, new Vector3(.45f, .25f, .45f), buried,
+                Quaternion.identity, wall, QueryTriggerInteraction.Ignore);
+            Vector3 from = at + Vector3.up * .3f, path = to - at;
+            int hits = Physics.RaycastNonAlloc(from, path, between, path.magnitude, wall, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+                if (Array.IndexOf(buried, between[i].collider, 0, own) < 0) return at;
+            return to;
+        }
+
+        private static bool Blocked(Vector3 feet, int mask)
+        {
+            return Physics.CheckCapsule(feet + Vector3.up * .56f, feet + Vector3.up * .72f, .28f, mask, QueryTriggerInteraction.Ignore);
         }
     }
 }

@@ -213,12 +213,41 @@
     "moonwatch-towerscope",
     "moonwatch-signalman",
     "moonwatch-taskforce",
-    "moonwatch-plant",
-    "moonwatch-trooper",
-    "moonwatch-melee",
-    "moonwatch-regular",
-    "moonwatch-low"
-   ]
+    "moonwatch-turf-boss-3shot",
+    "moonwatch-turf-boss-alex",
+    "moonwatch-turf-boss-arcade",
+    "moonwatch-turf-boss-baleader",
+    "moonwatch-turf-boss-deng",
+    "moonwatch-turf-boss-fly",
+    "moonwatch-turf-boss-grenade",
+    "moonwatch-turf-boss-hunter",
+    "moonwatch-turf-boss-island-schoolbully",
+    "moonwatch-turf-boss-island-snowman",
+    "moonwatch-turf-boss-island-ultraman",
+    "moonwatch-turf-boss-killa",
+    "moonwatch-turf-boss-lionhead",
+    "moonwatch-turf-boss-pmcleader",
+    "moonwatch-turf-boss-rpg",
+    "moonwatch-turf-boss-roadblock",
+    "moonwatch-turf-boss-senorengineer",
+    "moonwatch-turf-boss-serverguardian",
+    "moonwatch-turf-boss-shorteagle",
+    "moonwatch-turf-boss-shot",
+    "moonwatch-turf-boss-snowman",
+    "moonwatch-turf-boss-snow-igny",
+    "moonwatch-turf-boss-speedy",
+    "moonwatch-turf-boss-tagilla",
+    "moonwatch-turf-boss-vida",
+    "moonwatch-turf-boss-xing",
+    "moonwatch-turf-prison-boss",
+    "moonwatch-turf-k1-relay",
+    "moonwatch-turf-k2-relay",
+    "moonwatch-turf-k3-relay"
+   ],
+   "note": {
+    "zh": "具名头目不足 1000 血的抬到 1000；守备与头目手下的底模和天空岛小兵一样从上面那张官方 Boss 表里按岗位抽，数值同样 ×1.5。",
+    "en": "Named chiefs below 1000 HP are raised to 1000. Guards and henchmen draw their body from the same vanilla boss pool as the island patrols, with the same ×1.5."
+   }
   },
   {
    "id": "zombie",
@@ -3744,7 +3773,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_captain",
@@ -3806,7 +3835,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_baitouweng",
@@ -3868,7 +3897,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_lasso",
@@ -3930,7 +3959,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_zuodihu",
@@ -3992,7 +4021,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_jinlaba",
@@ -4054,7 +4083,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_wangshu",
@@ -4081,7 +4110,7 @@
    "zh": "跟脚",
    "en": "Tailer",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4116,7 +4145,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_tailer",
@@ -4143,7 +4172,7 @@
    "zh": "爆破手",
    "en": "Blaster",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4178,7 +4207,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_blaster",
@@ -4205,7 +4234,7 @@
    "zh": "锯工",
    "en": "Sawyer",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4240,7 +4269,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_sawyer",
@@ -4267,7 +4296,7 @@
    "zh": "哨子",
    "en": "Whistler",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4302,7 +4331,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_whistler",
@@ -4329,7 +4358,7 @@
    "zh": "飞猫",
    "en": "Roof Cat",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4364,7 +4393,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_roofcat",
@@ -4391,7 +4420,7 @@
    "zh": "朝奉",
    "en": "Pawnbroker",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4426,7 +4455,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_pawnbroker",
@@ -4453,7 +4482,7 @@
    "zh": "布线师傅",
    "en": "Wirer",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4488,7 +4517,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_wirer",
@@ -4515,7 +4544,7 @@
    "zh": "大巴司机",
    "en": "Coach Driver",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4550,7 +4579,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_busdriver",
@@ -4577,7 +4606,7 @@
    "zh": "塔哨",
    "en": "Tower Scope",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4612,7 +4641,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_towerscope",
@@ -4639,7 +4668,7 @@
    "zh": "信号员",
    "en": "Signalman",
    "page": "/maps/moonwatch-chiefs",
-   "health": 700,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4674,7 +4703,7 @@
     },
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health = boss.Life;"
+     "contains": "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"
     }
    ],
    "icon": "bossrush_moonwatch_signalman",
@@ -4701,7 +4730,7 @@
    "zh": "行动队",
    "en": "Task Force",
    "page": "/maps/moonwatch-chiefs",
-   "health": 60,
+   "health": 90,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4725,6 +4754,10 @@
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
      "contains": "if (role == Role.TaskForce) return;"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "contains": "SkyIslandCombatPreset.Apply(clone, source, baseline, Tier(boss, role), bossHealth);"
     }
    ],
    "note": {
@@ -4745,12 +4778,12 @@
    }
   },
   {
-   "id": "moonwatch-plant",
+   "id": "moonwatch-turf-boss-3shot",
    "group": "moonwatch",
-   "zh": "厂房警卫、卫队、集市保安、测月站卫队",
-   "en": "Plant Guard / Captain's Escort / Market Warden / Station Guard",
+   "zh": "三枪哥",
+   "en": "Triple-Shot Man",
    "page": "/maps/moonwatch-chiefs",
-   "health": 117,
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4762,59 +4795,19 @@
    },
    "status": [],
    "base": {
-    "preset": "EnemyPreset_Scav",
-    "zh": "拾荒者",
-    "nameKey": "Cname_Scav"
+    "preset": "EnemyPreset_Boss_3Shot",
+    "zh": "三枪哥",
+    "nameKey": "Cname_Boss_3Shot"
    },
    "refs": [
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "厂房警卫"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Plant Guard"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "卫队"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Captain's Escort"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "集市保安"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Market Warden"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "测月站卫队"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Station Guard"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "EnemyPreset_Scav"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "bool plant = role == Role.Plant || role == Role.Escort || role == Role.Warden || role == Role.Observatory;"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+     "literal": "EnemyPreset_Boss_3Shot"
     }
    ],
-   "healthNote": {
-    "zh": "官方拾荒者 45 血 ×2.6",
-    "en": "vanilla Scavenger 45 HP ×2.6"
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
    },
    "summary": {
     "zh": {
@@ -4827,33 +4820,108 @@
      "weak": "none",
      "status": "none"
     }
-   },
-   "members": [
-    {
-     "zh": "厂房警卫",
-     "en": "Plant Guard"
-    },
-    {
-     "zh": "卫队",
-     "en": "Captain's Escort"
-    },
-    {
-     "zh": "集市保安",
-     "en": "Market Warden"
-    },
-    {
-     "zh": "测月站卫队",
-     "en": "Station Guard"
-    }
-   ]
+   }
   },
   {
-   "id": "moonwatch-trooper",
+   "id": "moonwatch-turf-boss-alex",
    "group": "moonwatch",
-   "zh": "守备兵",
-   "en": "Garrison Trooper",
+   "zh": "艾力克斯",
+   "en": "Alex",
    "page": "/maps/moonwatch-chiefs",
-   "health": 88,
+   "health": 1200,
+   "elements": {
+    "physics": 1,
+    "fire": 1.5,
+    "ice": 1,
+    "poison": 1.5,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_Alex",
+    "zh": "艾力克斯",
+    "nameKey": "Character_Alex"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Alex"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "火、毒 ×1.5",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Fire, Poison ×1.5",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-arcade",
+   "group": "moonwatch",
+   "zh": "暴走街机",
+   "en": "Rampaging Arcade",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 0.85,
+    "fire": 1.4,
+    "ice": 1,
+    "poison": 0.5,
+    "electricity": 2,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Bleeding",
+    "Poison"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Arcade",
+    "zh": "暴走街机",
+    "nameKey": "Cname_Boss_Arcade"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Arcade"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "毒 ×0.5；物理 ×0.85",
+     "weak": "电 ×2；火 ×1.4",
+     "status": "出血、中毒"
+    },
+    "en": {
+     "resist": "Poison ×0.5; Physical ×0.85",
+     "weak": "Electric ×2; Fire ×1.4",
+     "status": "Bleed, Poison"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-baleader",
+   "group": "moonwatch",
+   "zh": "BA队长",
+   "en": "Security Captain",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4865,35 +4933,19 @@
    },
    "status": [],
    "base": {
-    "preset": "EnemyPreset_Scav_low_ak74",
-    "zh": "拾荒者",
-    "nameKey": "Cname_Scav"
+    "preset": "EnemyPreset_Boss_BALeader",
+    "zh": "BA队长",
+    "nameKey": "Cname_BALeader"
    },
    "refs": [
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "守备兵"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Garrison Trooper"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "EnemyPreset_Scav_low_ak74"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "if (role == Role.Trooper && boss == null) return \"EnemyPreset_Scav_low_ak74\";"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+     "literal": "EnemyPreset_Boss_BALeader"
     }
    ],
-   "healthNote": {
-    "zh": "官方低级步枪拾荒者 40 血 ×2.2",
-    "en": "vanilla AK-74 Scavenger 40 HP ×2.2"
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
    },
    "summary": {
     "zh": {
@@ -4906,21 +4958,203 @@
      "weak": "none",
      "status": "none"
     }
-   },
-   "members": [
-    {
-     "zh": "守备兵",
-     "en": "Garrison Trooper"
-    }
-   ]
+   }
   },
   {
-   "id": "moonwatch-melee",
+   "id": "moonwatch-turf-boss-deng",
    "group": "moonwatch",
-   "zh": "抢修工、景区保安",
-   "en": "Repair Crew / Scenic Security",
+   "zh": "劳登",
+   "en": "Lordon",
    "page": "/maps/moonwatch-chiefs",
-   "health": 108,
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 2,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_Deng",
+    "zh": "劳登",
+    "nameKey": "Cname_Boss_Sniper"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Deng"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "空间 ×2",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Space ×2",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-fly",
+   "group": "moonwatch",
+   "zh": "蝇蝇队长",
+   "en": "Fly Captain",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1.25,
+    "ice": 1,
+    "poison": 0,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Poison"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Fly",
+    "zh": "蝇蝇队长",
+    "nameKey": "Cname_Boss_Fly"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Fly"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "毒 ×0（完全免疫）",
+     "weak": "火 ×1.25",
+     "status": "中毒"
+    },
+    "en": {
+     "resist": "Poison ×0 (immune)",
+     "weak": "Fire ×1.25",
+     "status": "Poison"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-grenade",
+   "group": "moonwatch",
+   "zh": "炸弹狂人",
+   "en": "Mad Bomber",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Poison",
+    "Electric",
+    "Burning"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Grenade",
+    "zh": "炸弹狂人",
+    "nameKey": "Cname_Grenade"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Grenade"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "中毒、触电、点燃"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Poison, Electric Shock, Ignite"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-hunter",
+   "group": "moonwatch",
+   "zh": "猎户",
+   "en": "Hunter",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Stun"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Hunter",
+    "zh": "猎户",
+    "nameKey": "Cname_Hunter"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Hunter"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（2 处）",
+    "en": "Territory boss (2 spots)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "震慑"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Stun"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-island-schoolbully",
+   "group": "moonwatch",
+   "zh": "校霸",
+   "en": "School Bully",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -4934,43 +5168,19 @@
     "Pain"
    ],
    "base": {
-    "preset": "EnemyPreset_Scav_Melee",
-    "zh": "暴走拾荒者",
-    "nameKey": "Cname_ScavRage"
+    "preset": "EnemyPreset_Boss_Island_SchoolBully",
+    "zh": "校霸",
+    "nameKey": "Cname_SchoolBully"
    },
    "refs": [
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "抢修工"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Repair Crew"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "景区保安"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Scenic Security"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "EnemyPreset_Scav_Melee"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "if (role == Role.Museum) return \"EnemyPreset_Scav_Melee\";"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+     "literal": "EnemyPreset_Boss_Island_SchoolBully"
     }
    ],
-   "healthNote": {
-    "zh": "官方近战拾荒者 60 血 ×1.8",
-    "en": "vanilla Melee Scavenger 60 HP ×1.8"
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
    },
    "summary": {
     "zh": {
@@ -4983,25 +5193,111 @@
      "weak": "none",
      "status": "Pain"
     }
-   },
-   "members": [
-    {
-     "zh": "抢修工",
-     "en": "Repair Crew"
-    },
-    {
-     "zh": "景区保安",
-     "en": "Scenic Security"
-    }
-   ]
+   }
   },
   {
-   "id": "moonwatch-regular",
+   "id": "moonwatch-turf-boss-island-snowman",
    "group": "moonwatch",
-   "zh": "岗楼哨兵、押运员、灰场巡查员、盗猎团伙、休班守备",
-   "en": "Tower Sentry / Escort Guard / Ash Patrol / Poachers / Off-Duty Guard",
+   "zh": "雪人",
+   "en": "Snowman",
    "page": "/maps/moonwatch-chiefs",
-   "health": 81,
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 0.8,
+    "ice": 0.3,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 0.1
+   },
+   "status": [
+    "Bleeding",
+    "Poison",
+    "Freeze"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Island_SnowMan",
+    "zh": "雪人",
+    "nameKey": "Cname_SnowMan_Island"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Island_SnowMan"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "灵 ×0.1；冰 ×0.3；火 ×0.8",
+     "weak": "无",
+     "status": "出血、中毒、冰冻"
+    },
+    "en": {
+     "resist": "Psionic ×0.1; Ice ×0.3; Fire ×0.8",
+     "weak": "none",
+     "status": "Bleed, Poison, Chilled"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-island-ultraman",
+   "group": "moonwatch",
+   "zh": "光之男",
+   "en": "Man of Light",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Pain"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Island_UltraMan",
+    "zh": "光之男",
+    "nameKey": "Cname_UltraMan"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Island_UltraMan"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "疼痛"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Pain"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-killa",
+   "group": "moonwatch",
+   "zh": "Killa",
+   "en": "Killa",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -5013,67 +5309,19 @@
    },
    "status": [],
    "base": {
-    "preset": "EnemyPreset_Scav",
-    "zh": "拾荒者",
-    "nameKey": "Cname_Scav"
+    "preset": "EnemyPreset_Boss_Killa",
+    "zh": "Killa",
+    "nameKey": "Cname_Killa"
    },
    "refs": [
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "岗楼哨兵"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Tower Sentry"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "押运员"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Escort Guard"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "灰场巡查员"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Ash Patrol"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "盗猎团伙"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Poachers"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "休班守备"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Off-Duty Guard"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "EnemyPreset_Scav"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+     "literal": "EnemyPreset_Boss_Killa"
     }
    ],
-   "healthNote": {
-    "zh": "官方拾荒者 45 血 ×1.8",
-    "en": "vanilla Scavenger 45 HP ×1.8"
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
    },
    "summary": {
     "zh": {
@@ -5086,37 +5334,246 @@
      "weak": "none",
      "status": "none"
     }
-   },
-   "members": [
-    {
-     "zh": "岗楼哨兵",
-     "en": "Tower Sentry"
-    },
-    {
-     "zh": "押运员",
-     "en": "Escort Guard"
-    },
-    {
-     "zh": "灰场巡查员",
-     "en": "Ash Patrol"
-    },
-    {
-     "zh": "盗猎团伙",
-     "en": "Poachers"
-    },
-    {
-     "zh": "休班守备",
-     "en": "Off-Duty Guard"
-    }
-   ]
+   }
   },
   {
-   "id": "moonwatch-low",
+   "id": "moonwatch-turf-boss-lionhead",
    "group": "moonwatch",
-   "zh": "巡坝员、老街散兵",
-   "en": "Dam Patroller / Street Gang",
+   "zh": "狮子头",
+   "en": "Lion Head",
    "page": "/maps/moonwatch-chiefs",
-   "health": 63,
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1.2,
+    "ice": 1.2,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1.5
+   },
+   "status": [
+    "Stun"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_LionHead",
+    "zh": "狮子头",
+    "nameKey": "Cname_Boss_LionHead"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_LionHead"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "灵 ×1.5；火、冰 ×1.2",
+     "status": "震慑"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Psionic ×1.5; Fire, Ice ×1.2",
+     "status": "Stun"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-pmcleader",
+   "group": "moonwatch",
+   "zh": "呆头鹅",
+   "en": "Goofy Goose",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Freeze"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_PMCLeader",
+    "zh": "呆头鹅",
+    "nameKey": "Cname_PMCLeader"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_PMCLeader"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "冰冻"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Chilled"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-rpg",
+   "group": "moonwatch",
+   "zh": "迷塞尔",
+   "en": "Misel",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1.5,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_RPG",
+    "zh": "迷塞尔",
+    "nameKey": "Cname_RPG"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_RPG"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "火 ×1.5",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Fire ×1.5",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-roadblock",
+   "group": "moonwatch",
+   "zh": "路障",
+   "en": "Roadblock",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1.35,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_Roadblock",
+    "zh": "路障",
+    "nameKey": "Cname_Roadblock"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Roadblock"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "冰 ×1.35",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Ice ×1.35",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-senorengineer",
+   "group": "moonwatch",
+   "zh": "高级工程师",
+   "en": "Senior Engineer",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Stun"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_SenorEngineer",
+    "zh": "高级工程师",
+    "nameKey": "Cname_SenorEngineer"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_SenorEngineer"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "震慑"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Stun"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-serverguardian",
+   "group": "moonwatch",
+   "zh": "矿长",
+   "en": "Mine Manager",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
    "elements": {
     "physics": 1,
     "fire": 1,
@@ -5128,43 +5585,19 @@
    },
    "status": [],
    "base": {
-    "preset": "EnemyPreset_Scav_low",
-    "zh": "拾荒者",
-    "nameKey": "Cname_Scav"
+    "preset": "EnemyPreset_Boss_ServerGuardian",
+    "zh": "矿长",
+    "nameKey": "Cname_ServerGuardian"
    },
    "refs": [
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "巡坝员"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Dam Patroller"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "老街散兵"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "Street Gang"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "EnemyPreset_Scav_low"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "if (role == Role.Patrol || role == Role.Gang) return \"EnemyPreset_Scav_low\";"
-    },
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"
+     "literal": "EnemyPreset_Boss_ServerGuardian"
     }
    ],
-   "healthNote": {
-    "zh": "官方低级拾荒者 35 血 ×1.8",
-    "en": "vanilla Low Scavenger 35 HP ×1.8"
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
    },
    "summary": {
     "zh": {
@@ -5177,17 +5610,558 @@
      "weak": "none",
      "status": "none"
     }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-shorteagle",
+   "group": "moonwatch",
+   "zh": "矮鸭",
+   "en": "Pato Chapo",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 2,
+    "ghost": 1
    },
-   "members": [
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_ShortEagle",
+    "zh": "矮鸭",
+    "nameKey": "Cname_ShortEagle"
+   },
+   "refs": [
     {
-     "zh": "巡坝员",
-     "en": "Dam Patroller"
-    },
-    {
-     "zh": "老街散兵",
-     "en": "Street Gang"
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_ShortEagle"
     }
-   ]
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "空间 ×2",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Space ×2",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-shot",
+   "group": "moonwatch",
+   "zh": "喷子",
+   "en": "Shotgunner",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1.5,
+    "poison": 1,
+    "electricity": 1,
+    "space": 2,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_Shot",
+    "zh": "喷子",
+    "nameKey": "Cname_Boss_Shot"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Shot"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "空间 ×2；冰 ×1.5",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Space ×2; Ice ×1.5",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-snowman",
+   "group": "moonwatch",
+   "zh": "机械雪人",
+   "en": "Snow-Bot",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 0.8,
+    "ice": 0.3,
+    "poison": 0,
+    "electricity": 1.5,
+    "space": 1,
+    "ghost": 0.1
+   },
+   "status": [
+    "Bleeding",
+    "Poison",
+    "Freeze"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_SnowMan",
+    "zh": "机械雪人",
+    "nameKey": "Cname_SnowMan"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_SnowMan"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "毒 ×0（完全免疫）；灵 ×0.1；冰 ×0.3；火 ×0.8",
+     "weak": "电 ×1.5",
+     "status": "出血、中毒、冰冻"
+    },
+    "en": {
+     "resist": "Poison ×0 (immune); Psionic ×0.1; Ice ×0.3; Fire ×0.8",
+     "weak": "Electric ×1.5",
+     "status": "Bleed, Poison, Chilled"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-snow-igny",
+   "group": "moonwatch",
+   "zh": "伊格尼",
+   "en": "Igny",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 0.35,
+    "ice": 1.3,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Burning",
+    "Stun"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Snow_Igny",
+    "zh": "伊格尼",
+    "nameKey": "Cname_Snow_Igny"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Snow_Igny"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "火 ×0.35",
+     "weak": "冰 ×1.3",
+     "status": "点燃、震慑"
+    },
+    "en": {
+     "resist": "Fire ×0.35",
+     "weak": "Ice ×1.3",
+     "status": "Ignite, Stun"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-speedy",
+   "group": "moonwatch",
+   "zh": "急速团长",
+   "en": "Speedy Group Commander",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 2,
+    "electricity": 1,
+    "space": 2,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_Speedy",
+    "zh": "急速团长",
+    "nameKey": "Cname_Speedy"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Speedy"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "毒、空间 ×2",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Poison, Space ×2",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-tagilla",
+   "group": "moonwatch",
+   "zh": "Tagilla",
+   "en": "Tagilla",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Pain"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Tagilla",
+    "zh": "Tagilla",
+    "nameKey": "Cname_Tagilla"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Tagilla"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "疼痛"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Pain"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-vida",
+   "group": "moonwatch",
+   "zh": "维达",
+   "en": "Vida",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1.5,
+    "ice": 1,
+    "poison": 1.5,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_Vida",
+    "zh": "维达",
+    "nameKey": "Cname_Vida"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_Vida"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "火、毒 ×1.5",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Fire, Poison ×1.5",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-boss-xing",
+   "group": "moonwatch",
+   "zh": "大兴兴",
+   "en": "Big Xing",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 2,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 2,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_XING",
+    "zh": "大兴兴",
+    "nameKey": "Cname_XING"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Boss_XING"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "火、空间 ×2",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Fire, Space ×2",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-prison-boss",
+   "group": "moonwatch",
+   "zh": "典狱长",
+   "en": "Warden",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Prison_Boss",
+    "zh": "典狱长",
+    "nameKey": "Cname_Prison_Boss"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "EnemyPreset_Prison_Boss"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-k1-relay",
+   "group": "moonwatch",
+   "zh": "断风游猎 · 追",
+   "en": "Galebreaker Chaser",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 0.9,
+    "fire": 0.75,
+    "ice": 0.5,
+    "poison": 1.5,
+    "electricity": 1,
+    "space": 1.5,
+    "ghost": 1
+   },
+   "status": [
+    "Freeze"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Speedy_Ice",
+    "zh": "急冻团长",
+    "nameKey": "Cname_Speedy_Ice"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "K1_Relay"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "冰 ×0.5；火 ×0.75；物理 ×0.9",
+     "weak": "毒、空间 ×1.5",
+     "status": "冰冻"
+    },
+    "en": {
+     "resist": "Ice ×0.5; Fire ×0.75; Physical ×0.9",
+     "weak": "Poison, Space ×1.5",
+     "status": "Chilled"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-k2-relay",
+   "group": "moonwatch",
+   "zh": "断风游猎 · 伏",
+   "en": "Galebreaker Stalker",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 2,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_Deng",
+    "zh": "劳登",
+    "nameKey": "Cname_Boss_Sniper"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "K2_Relay"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "空间 ×2",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "Space ×2",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-k3-relay",
+   "group": "moonwatch",
+   "zh": "断风游猎 · 守",
+   "en": "Galebreaker Warden",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_BALeader",
+    "zh": "BA队长",
+    "nameKey": "Cname_BALeader"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "K3_Relay"
+    }
+   ],
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
   },
   {
    "id": "zombie",

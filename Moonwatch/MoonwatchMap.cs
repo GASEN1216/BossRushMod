@@ -102,6 +102,7 @@ namespace BossRush
             internal Color Color;
             internal Sprite Icon;
             internal float Scale;
+            internal bool Boss;
         }
 
         // 官方标注字挂在图标容器下，随 ScaleFactor 一起缩放，横排在图标下方。默认缩放下一个汉字约占 6 m。
@@ -114,6 +115,14 @@ namespace BossRush
             if (sheet.hide || sheet.noSignal && InStation(at)) return;
             specs.Add(new Spec { Id = id, At = at, Label = label, Color = color, Icon = icon,
                 Scale = id.StartsWith("camera_", StringComparison.Ordinal) ? .55f : scale });
+        }
+
+        // 头目标记用烽烟圈同一枚图标与颜色。站墙的「无信号」只隐去定位，头目钉在地盘上，照常显示；没有底图的层才不标。
+        private void PinBoss(string id, Vector3 at, string label)
+        {
+            if (sheet.hide) return;
+            specs.Add(new Spec { Id = id, At = at, Label = label, Color = BossMapBeaconFx.RevealColor,
+                Icon = BossMapBeaconFx.GetIcon(), Scale = 1, Boss = true });
         }
 
         private void Place(string path, string text)
@@ -133,7 +142,7 @@ namespace BossRush
                 float best = MergeRadius * MergeRadius;
                 foreach (var other in specs)
                 {
-                    if (other == near || other.Label == null || other.Scale != Secondary && other.Icon == null) continue;
+                    if (other == near || other.Label == null || other.Boss || other.Scale != Secondary && other.Icon == null) continue;
                     float dx = other.At.x - near.At.x, dz = other.At.z - near.At.z;
                     if (dx * dx + dz * dz < best) { best = dx * dx + dz * dz; into = other; }
                 }
@@ -210,6 +219,7 @@ namespace BossRush
             Vector3 userPin;
             if (pins.TryGetValue(shownRegion, out userPin))
                 Pin("mark",userPin,L10n.T("标记","Marker"),Color.white);
+            owner.MarkBosses(shownRegion, PinBoss);
             if (shownRegion != "main") return;
             owner.MarkResidents((key, position, title) => Pin(key, position, title, new Color(.65f, .96f, .84f), null, Secondary));
             owner.MarkClues((key, position, title) => Pin(key, position, title, new Color(1, .83f, .4f), null, Secondary));

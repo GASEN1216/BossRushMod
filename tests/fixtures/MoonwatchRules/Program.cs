@@ -312,9 +312,142 @@ internal static class Program
         Console.WriteLine("v0.5.2 and 5.3 data PASS, 9 observatory links, 75 landings, print=" + marks + "/" + mask.Length + " cells, 0 lookup allocations");
     }
 
+    // 搜刮圈层：品质表、件数、成套格与中心点。边缘不低于 12-17 之前的普通箱（外区 58/29/13、坝区 51/31/18）。
+    private static void LootRings()
+    {
+        var rolls = Enumerable.Range(0, 100).ToArray();
+        int[][] grades = { new[] { 1, 35, 2, 35, 3, 22, 4, 8 }, new[] { 2, 30, 3, 37, 4, 25, 5, 8 }, new[] { 3, 25, 4, 45, 5, 24, 6, 6 } };
+        for (int ring = 0; ring < 3; ring++)
+        {
+            var seen = rolls.GroupBy(r => MoonwatchLootRules.Grade(ring, r)).OrderBy(g => g.Key)
+                .SelectMany(g => new[] { g.Key, g.Count() }).ToArray();
+            Check(seen.SequenceEqual(grades[ring]), "ring grade table " + ring);
+        }
+        foreach (int r in rolls)
+        {
+            int edge = MoonwatchLootRules.Grade(MoonwatchLootRules.Edge, r);
+            int field = r < 58 ? 1 : r < 87 ? 2 : 3;
+            Check(MoonwatchLootRules.Grade(-1, r) == edge && edge >= field && edge >= MoonwatchRules.Ordinary(r), "edge not below old loot " + r);
+            Check(MoonwatchLootRules.Grade(MoonwatchLootRules.Inner, r) >= edge
+                && MoonwatchLootRules.Grade(MoonwatchLootRules.Heart, r) >= MoonwatchLootRules.Grade(MoonwatchLootRules.Inner, r)
+                && MoonwatchLootRules.Grade(MoonwatchLootRules.Heart, r) <= 6, "ring order " + r);
+        }
+        // 旧件数：外区 1–3、补给柜 1–5、医药箱 2–4、工具箱 2–5、散件堆 1。容量：医药 4、工具 6、补给柜 8 里留两格给片盒与钥匙卡。
+        var old = new Dictionary<MoonwatchLootRules.Box, int[]>
+        {
+            [MoonwatchLootRules.Box.Field] = new[] { 1, 3, 8 }, [MoonwatchLootRules.Box.Supply] = new[] { 1, 5, 6 },
+            [MoonwatchLootRules.Box.Med] = new[] { 2, 4, 4 }, [MoonwatchLootRules.Box.Tool] = new[] { 2, 5, 6 },
+            [MoonwatchLootRules.Box.Pile] = new[] { 1, 1, 2 },
+        };
+        foreach (var pair in old)
+            for (int ring = 0; ring < 3; ring++)
+            {
+                int min = MoonwatchLootRules.MinCount(pair.Key, ring), max = MoonwatchLootRules.MaxCount(pair.Key, ring);
+                Check(min >= pair.Value[0] && max >= pair.Value[1] && min <= max && max <= pair.Value[2], "count " + pair.Key + " " + ring);
+                if (ring > 0)
+                    Check(min >= MoonwatchLootRules.MinCount(pair.Key, ring - 1) && max >= MoonwatchLootRules.MaxCount(pair.Key, ring - 1),
+                        "count order " + pair.Key + " " + ring);
+            }
+        var pairs = Enumerable.Range(0, 7).ToArray();
+        Check(pairs.GroupBy(p => MoonwatchLootRules.Kit(0, p)).Select(g => g.Count()).SequenceEqual(new[] { 4, 2, 1 })
+            && pairs.All(p => MoonwatchLootRules.Kit(1, p) == MoonwatchLootRules.Kit(0, p) && MoonwatchLootRules.Kit(2, p) == MoonwatchLootRules.Kit(0, p) + 1)
+            && MoonwatchLootRules.Lucky(0) == 12 && MoonwatchLootRules.Lucky(1) == 20 && MoonwatchLootRules.Lucky(2) == 30, "kit");
+        Check(MoonwatchLootRules.RoundsMin == 20 && MoonwatchLootRules.RoundsMax == 50, "rounds");
+        var spots = new[]
+        {
+            Tuple.Create("main:box:114,100", 114f, 100f, 2), Tuple.Create("main:box:66,155", 66f, 155f, 1), Tuple.Create("main:box:21,17", 21f, 17f, 0),
+            Tuple.Create("cabinet-w_kiln-0", -117f, 65f, 2), Tuple.Create("cabinet-w_ctrl-0", -187.35f, -21.1f, 2), Tuple.Create("cabinet-w_quarry-0", -193f, 148f, 0),
+            Tuple.Create("cabinet-sw_duty-0", -128f, -197f, 2), Tuple.Create("cabinet-sw_mill-0", -193f, -331f, 0),
+            Tuple.Create("cabinet-s_coop-0", 42f, -126f, 2), Tuple.Create("cabinet-s_stilt2-0", 97f, -201f, 1), Tuple.Create("cabinet-s_yard1-0", -15f, -376f, 0),
+            Tuple.Create("cabinet-se_museum-2", 407f, -209.1f, 2), Tuple.Create("cabinet-se_cart-0", 404f, -327f, 0),
+            Tuple.Create("cabinet-e_main-0", 350f, 91f, 2), Tuple.Create("cabinet-e_dorm-0", 315f, 88f, 1), Tuple.Create("cabinet-e_power-0", 245f, -94f, 0),
+            Tuple.Create("G:box:101.6,118.6", 525.6f, 6.6f, 2), Tuple.Create("D:pile:1,1", 700f, 8f, 2), Tuple.Create("observatory_box0", 1366f, 20f, 2),
+            Tuple.Create("tunnel:box:15,50", 535f, -190f, 1), Tuple.Create("soundstage_box1", 1626f, 26f, 1), Tuple.Create("air_raid_box0", 1115f, 7f, 1),
+            Tuple.Create("archive_box0", 1244f, 20f, 1), Tuple.Create("conveyor_box0", 1456f, 9f, 1), Tuple.Create("outdoor-1", 1115f, 7f, 0),
+            Tuple.Create((string)null, 112f, 118f, 0),
+        };
+        foreach (var s in spots) Check(MoonwatchLootRules.Ring(s.Item1, s.Item2, s.Item3) == s.Item4, "ring " + s.Item1);
+    }
+
+    // 地区归属：坝区矩形，外区按 layout.js 的五个多边形；副图按入口所在的区。
+    private static string Zone(string id, float x, float z)
+    {
+        string[] core = { "G:", "T:", "D:", "tunnel:", "soundstage_" };
+        if (core.Any(p => id.StartsWith(p, StringComparison.Ordinal))) return "CORE";
+        if (id.StartsWith("air_raid_", StringComparison.Ordinal)) return "S";
+        if (id.StartsWith("archive_", StringComparison.Ordinal)) return "SE";
+        if (id.StartsWith("observatory_", StringComparison.Ordinal)) return "E";
+        if (id.StartsWith("conveyor_", StringComparison.Ordinal)) return "W";
+        if (x >= 0 && x <= 224 && z >= 0 && z <= 180) return "CORE";
+        var zones = new Dictionary<string, float[]>
+        {
+            ["W"] = new float[] { -248, -110, -20, -110, 0, 0, 0, 180, -248, 180 },
+            ["SW"] = new float[] { -248, -410, -20, -410, -20, -110, -248, -110 },
+            ["S"] = new float[] { -20, -410, 242, -410, 244, -110, 224, 0, 0, 0, -20, -110 },
+            ["SE"] = new float[] { 242, -410, 472, -410, 472, -110, 244, -110 },
+            ["E"] = new float[] { 224, 0, 244, -110, 472, -110, 472, 180, 224, 180 },
+        };
+        foreach (var pair in zones)
+        {
+            float[] p = pair.Value;
+            bool inside = false;
+            for (int i = 0, n = p.Length / 2; i < n; i++)
+            {
+                float x1 = p[2 * i], z1 = p[2 * i + 1], x2 = p[2 * ((i + 1) % n)], z2 = p[2 * ((i + 1) % n) + 1];
+                if ((z1 > z) != (z2 > z) && x < x1 + (z - z1) * (x2 - x1) / (z2 - z1)) inside = !inside;
+            }
+            if (inside) return pair.Key;
+        }
+        return "?";
+    }
+
+    // 实包箱位：每区三圈都有箱，中心占一到三成半，大奖在腹地以内，中心点的腹地圈只罩住本区的箱。
+    private static void CheckLootRings(string path, string export)
+    {
+        if (String.IsNullOrEmpty(path) && !String.IsNullOrEmpty(export)) path = System.IO.Path.Combine(export, "..", "markers.json");
+        if (String.IsNullOrEmpty(path)) return;
+        var markers = BossRushJsonParser.ParseOrNull(System.IO.File.ReadAllText(path)).Items;
+        float[] h = MoonwatchLootRules.Hearts;
+        string[] owner = { "CORE", "W", "W", "SW", "S", "SE", "E" };
+        Check(h.Length == owner.Length * 4, "heart rows");
+        var counts = new Dictionary<string, int[]>();
+        var rings = new Dictionary<string, int>();
+        foreach (var m in markers)
+        {
+            if (!m.GetString("key", "").StartsWith("Loot/", StringComparison.Ordinal)) continue;
+            string id = m.GetString("id", "");
+            var world = m.GetArray("world");
+            float x = world[0].AsFloat(0), z = world[2].AsFloat(0);
+            string zone = Zone(id, x, z);
+            int ring = MoonwatchLootRules.Ring(id, x, z);
+            rings[id] = ring;
+            if (!counts.ContainsKey(zone)) counts[zone] = new int[3];
+            counts[zone][ring]++;
+            if (x > 500) continue;
+            for (int i = 0; i < owner.Length; i++)
+            {
+                float dx = x - h[4 * i], dz = z - h[4 * i + 1];
+                if (dx * dx + dz * dz <= h[4 * i + 3] * h[4 * i + 3])
+                    Check(owner[i] == zone, "heart " + i + " reaches " + zone + " box " + id);
+            }
+        }
+        Check(counts.Count == 6 && !counts.ContainsKey("?"), "loot zones");
+        foreach (var pair in counts)
+        {
+            int total = pair.Value.Sum();
+            Check(pair.Value.All(n => n > 0) && pair.Value[2] * 100 >= total * 8 && pair.Value[2] * 100 <= total * 35, "ring share " + pair.Key);
+        }
+        foreach (var id in new[] { "vault", "main:box:104,109.5", "cabinet-w_ctrl-0", "cabinet-se_museum-2", "observatory_box5" })
+            Check(rings[id] == MoonwatchLootRules.Heart, "prize in heart " + id);
+        Check(rings["cabinet-s_pawn-2"] >= 1 && rings["cabinet-sw_cold-0"] >= 1, "prizes inside");
+        Console.WriteLine("loot rings " + string.Join(" ", counts.OrderBy(p => p.Key).Select(p => p.Key + "=" + string.Join("/", p.Value))));
+    }
+
     private static void Main(string[] args)
     {
         CheckPrintGrid();
+        LootRings();
+        CheckLootRings(Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_MARKERS"), Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_NEXT_EXPORT"));
         CheckNextExport(Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_NEXT_EXPORT"));
         Check(MoonwatchFieldRules.UnderDome(360, 114) && !MoonwatchFieldRules.UnderDome(356, 87)
             && !MoonwatchFieldRules.UnderDome(360, 122.01f), "dome room");
@@ -435,7 +568,6 @@ internal static class Program
         var rolls = Enumerable.Range(0,100);
         Check(rolls.All(n => MoonwatchRules.Roll(true,n) == MoonwatchEvent.Ordinary), "first");
         Check(rolls.GroupBy(n => MoonwatchRules.Roll(false,n)).Select(g=>g.Count()).SequenceEqual(new[]{36,24,20,20}), "events");
-        Check(rolls.GroupBy(MoonwatchRules.OldStreet).Select(g=>g.Count()).SequenceEqual(new[]{58,29,13}), "old street");
         Check(rolls.GroupBy(MoonwatchRules.Voyage).Select(g=>g.Count()).SequenceEqual(new[]{45,28,17,10}), "voyage");
         Check(rolls.GroupBy(MoonwatchRules.Ordinary).Select(g=>g.Count()).SequenceEqual(new[]{51,31,18}), "ordinary");
         var masks = new HashSet<int>();
@@ -455,7 +587,6 @@ internal static class Program
             && MoonwatchPlantRules.ClearOfDoors(533,29), "rotor blocks the lift approach");
         Check(MoonwatchPlantRules.InJet(14,.6f) && !MoonwatchPlantRules.InJet(14.1f,.1f)
             && !MoonwatchPlantRules.InJet(0,-.61f) && !MoonwatchPlantRules.InJet(-1,0), "spray");
-        Check(Enumerable.Range(0,100).GroupBy(MoonwatchFieldRules.Ordinary).Select(g => g.Count()).SequenceEqual(new[]{58,29,13}), "outer loot");
         Check(MoonwatchFieldRules.Crossed(-2, 1, 0, 6, 4) && !MoonwatchFieldRules.Crossed(-2, 1, 2, 8, 4)
             && !MoonwatchFieldRules.Crossed(1, 1, 0, 2, 4), "beam edges");
         var rain = Enumerable.Range(0, 1900);

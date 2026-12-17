@@ -1217,6 +1217,11 @@ echo(Integration\FieldAdventures\Delivery\OddParcelRules.cs
 echo(Integration\FieldAdventures\Delivery\OddParcelRuntimeModule.cs
 echo(Integration\FieldAdventures\Delivery\OddParcelVisual.cs
 echo(Integration\FieldAdventures\ExplorationRuntimeRegistration.cs
+echo(ModMapTravel\ModMapTravelCatalog.cs
+echo(ModMapTravel\ModMapTravelPersistence.cs
+echo(ModMapTravel\ModMapTravelRuntimeModule.cs
+echo(ModMapTravel\ModMapTravelSignpost.cs
+echo(ModMapTravel\ModMapTravelSelection.cs
 echo(Integration\FieldAdventures\FieldAdventureRoute.cs
 echo(Integration\FieldAdventures\FieldAdventureSupport.cs
 echo(Integration\FieldAdventures\FieldAdventureVisualAssets.cs

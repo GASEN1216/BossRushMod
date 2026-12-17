@@ -61,7 +61,7 @@ ARENA_ONLY = ["RegisterBossRandomLootTracking(", "RecordArenaBossLoot(", "PlayBo
 GARRISON = [
     ("Moonwatch/MoonwatchRoster.cs",
      "BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor); "
-     "StormSurgeMapBuff.OnModGarrison(actor, p.Boss?.BossId);"),
+     "StormSurgeMapBuff.OnModGarrison(actor, p.Boss?.BossId ?? (p.Turf != null ? MapBossIds.SkyIslandHead : null));"),
     ("Tidegate/TidegateEnemies.cs",
      'BestiaryRuntimeModule.RegisterModGarrisonCharacter(created); '
      'StormSurgeMapBuff.OnModGarrison(created, slot.Kind == "boss" ? MapBossIds.TidegateHead : null);'),

@@ -662,66 +662,58 @@ def moonwatch(presets):
         ("signalman", "信号员", "Signalman", 700, "EnemyPreset_Scav",
          T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
     ]
+    mult = const_value(SKY_BALANCE, "Multiplier")
+    floor = const_value(SKY_BALANCE, "BossHealthFloor")
     for slug, zh, en_name, hp, pid, role in boss_rows:
         r = Refs()
         r.literal(tuning, zh)
         r.literal(tuning, en_name)
         r.literal(tuning, pid)
         r.items.append({"file": tuning, "contains": '"%s", "%s", %d' % (zh, en_name, hp)})
-        r.items.append({"file": tuning, "contains": "clone.health = boss.Life;"})
+        r.items.append({"file": tuning, "contains":
+                        "clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;"})
         out.append(make("moonwatch-" + slug, "moonwatch", "/maps/moonwatch-chiefs", (zh, en_name),
-                        presets, pid, hp, r, icon="bossrush_moonwatch_" + slug, role=role))
+                        presets, pid, max(hp, floor), r, icon="bossrush_moonwatch_" + slug, role=role))
 
-    # 常规敌兵与行动队
+    # 行动队：官方仓储 USEC 原身份，数值同天空岛 ×%g
     r_tf = Refs()
     r_tf.literal(tuning, "EnemyPreset_USEC_HiddenWareHouse")
     r_tf.items.append({"file": tuning, "contains": "if (role == Role.TaskForce) return;"})
+    r_tf.items.append({"file": tuning, "contains": "SkyIslandCombatPreset.Apply(clone, source, baseline, Tier(boss, role), bossHealth);"})
     usec_hp = presets["EnemyPreset_USEC_HiddenWareHouse"]["combatStats"]["health"]
     out.append(make("moonwatch-taskforce", "moonwatch", "/maps/moonwatch-chiefs", ("行动队", "Task Force"),
-                    presets, "EnemyPreset_USEC_HiddenWareHouse", usec_hp, r_tf,
+                    presets, "EnemyPreset_USEC_HiddenWareHouse", usec_hp * mult, r_tf,
                     note=T("底模为官方仓储 USEC，与守备队互为敌对", "vanilla Warehouse USEC body; fights Dam Guards and player")))
 
-    scav = presets["EnemyPreset_Scav"]["combatStats"]["health"]
-    scav_ak = presets["EnemyPreset_Scav_low_ak74"]["combatStats"]["health"]
-    scav_melee = presets["EnemyPreset_Scav_Melee"]["combatStats"]["health"]
-    scav_low = presets["EnemyPreset_Scav_low"]["combatStats"]["health"]
-
-    reg_groups = [
-        ("moonwatch-plant", ["厂房警卫", "卫队", "集市保安", "测月站卫队"],
-         ["Plant Guard", "Captain's Escort", "Market Warden", "Station Guard"],
-         "EnemyPreset_Scav", scav * 2.6, 2.6,
-         "bool plant = role == Role.Plant || role == Role.Escort || role == Role.Warden || role == Role.Observatory;",
-         T("官方拾荒者 %g 血 ×2.6" % scav, "vanilla Scavenger %g HP ×2.6" % scav)),
-        ("moonwatch-trooper", ["守备兵"], ["Garrison Trooper"],
-         "EnemyPreset_Scav_low_ak74", scav_ak * 2.2, 2.2,
-         'if (role == Role.Trooper && boss == null) return "EnemyPreset_Scav_low_ak74";',
-         T("官方低级步枪拾荒者 %g 血 ×2.2" % scav_ak, "vanilla AK-74 Scavenger %g HP ×2.2" % scav_ak)),
-        ("moonwatch-melee", ["抢修工", "景区保安"], ["Repair Crew", "Scenic Security"],
-         "EnemyPreset_Scav_Melee", scav_melee * 1.8, 1.8,
-         'if (role == Role.Museum) return "EnemyPreset_Scav_Melee";',
-         T("官方近战拾荒者 %g 血 ×1.8" % scav_melee, "vanilla Melee Scavenger %g HP ×1.8" % scav_melee)),
-        ("moonwatch-regular", ["岗楼哨兵", "押运员", "灰场巡查员", "盗猎团伙", "休班守备"],
-         ["Tower Sentry", "Escort Guard", "Ash Patrol", "Poachers", "Off-Duty Guard"],
-         "EnemyPreset_Scav", scav * 1.8, 1.8,
-         "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;",
-         T("官方拾荒者 %g 血 ×1.8" % scav, "vanilla Scavenger %g HP ×1.8" % scav)),
-        ("moonwatch-low", ["巡坝员", "老街散兵"], ["Dam Patroller", "Street Gang"],
-         "EnemyPreset_Scav_low", scav_low * 1.8, 1.8,
-         'if (role == Role.Patrol || role == Role.Gang) return "EnemyPreset_Scav_low";',
-         T("官方低级拾荒者 %g 血 ×1.8" % scav_low, "vanilla Low Scavenger %g HP ×1.8" % scav_low)),
-    ]
-    for eid, zhs, ens, pid, hp_val, _mult, anchor_line, hnote in reg_groups:
+    # 地盘头目：Turfs 表里每片一位（官方 Boss 原身份，或天空岛断风游猎档案），生命 ×%g、不足保底的抬到保底
+    src = read_source(tuning)
+    relays = {"K1_Relay": ("断风游猎 · 追", "Galebreaker Chaser", "EnemyPreset_Boss_Speedy_Ice"),
+              "K2_Relay": ("断风游猎 · 伏", "Galebreaker Stalker", "EnemyPreset_Boss_Deng"),
+              "K3_Relay": ("断风游猎 · 守", "Galebreaker Warden", "EnemyPreset_Boss_BALeader")}
+    english = load_english_names()
+    seen = {}
+    for turf, preset in re.findall(r'Chief\("(\w+)", "\w+", "(\w+)"', src) + \
+            re.findall(r'new Turf\("(\w+)", "\w+", "[\w-]+", "(\w+)"', src):
+        seen.setdefault(preset, []).append(turf)
+    for preset, turfs in sorted(seen.items()):
         r = Refs()
-        for z, e in zip(zhs, ens):
-            r.literal(tuning, z)
-            r.literal(tuning, e)
-        r.literal(tuning, pid)
-        r.items.append({"file": tuning, "contains": anchor_line})
-        r.items.append({"file": tuning, "contains": "clone.health *= plant ? 2.6f : role == Role.Trooper ? 2.2f : 1.8f;"})
-        entry = make(eid, "moonwatch", "/maps/moonwatch-chiefs", ("、".join(zhs), " / ".join(ens)),
-                     presets, pid, hp_val, r, health_note=hnote)
-        entry["members"] = [{"zh": z, "en": e} for z, e in zip(zhs, ens)]
-        out.append(entry)
+        r.literal(tuning, preset)
+        if preset in relays:
+            zh, en_name, pid = relays[preset]
+            base = sky_baseline_health(pid)
+        else:
+            pid = preset
+            if pid not in presets:
+                continue
+            pp = presets[pid]
+            nk = pp.get("nameKey") or ""
+            zh = pp.get("name") or nk
+            en_name = english.get(nk) or zh
+            base = pp["combatStats"]["health"]
+        out.append(make("moonwatch-turf-" + preset[len("EnemyPreset_"):].lower().replace("_", "-") if preset.startswith("EnemyPreset_")
+                        else "moonwatch-turf-" + preset.lower().replace("_", "-"), "moonwatch", "/maps/moonwatch-chiefs",
+                        (zh, en_name), presets, pid, max(base * mult, floor), r,
+                        role=T("地盘头目（%d 处）" % len(turfs), "Territory boss (%d spot%s)" % (len(turfs), "" if len(turfs) == 1 else "s"))))
     return out
 
 
@@ -760,6 +752,10 @@ def build():
                                "Health is the reference boss's vanilla value ×%g, raised to %g if lower."
                                % (mult, floor)),
         "sky-island-pool": T("生命已按岛上的 ×%g 算好。" % mult, "Health already includes the islands' ×%g." % mult),
+        "moonwatch": T("具名头目不足 %g 血的抬到 %g；守备与头目手下的底模和天空岛小兵一样从上面那张官方 Boss 表里按岗位抽，数值同样 ×%g。"
+                       % (floor, floor, mult),
+                       "Named chiefs below %g HP are raised to %g. Guards and henchmen draw their body from the same vanilla boss "
+                       "pool as the island patrols, with the same ×%g." % (floor, floor, mult)),
     }
     groups = []
     for gid, title in GROUPS:

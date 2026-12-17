@@ -107,7 +107,6 @@ namespace BossRush
         private const int PrintWidth = 2880;
         private const int PrintHeight = 2400;
 
-        internal static int Ordinary(int roll) { return roll < 58 ? 1 : roll < 87 ? 2 : 3; }
         internal static BitArray PackPrint(byte[] grid)
         {
             if (grid == null || grid.Length != PrintWidth * PrintHeight) throw new FormatException("灰面格无效");
@@ -242,6 +241,88 @@ namespace BossRush
         }
     }
 
+    // 搜刮圈层（2026-12-17 owner：越靠近地区中心，箱子奖励越好）。0 边缘、1 腹地、2 中心。
+    // 普通箱的件数和品质按圈层抽；特殊箱的保底格不变，其余格取它原来的档与同圈普通格中较高的一档。
+    // 离线对照（官方物品表、天空岛同口径）见 tests/fixtures/MoonwatchRules/README.md。
+    internal static class MoonwatchLootRules
+    {
+        internal const int Edge = 0, Inner = 1, Heart = 2;
+        internal const int RoundsMin = 20, RoundsMax = 50;
+        internal enum Box { Field, Supply, Med, Tool, Pile }
+
+        // 中心取区稿的核心建筑群或地标，不取多边形的几何中心。每行：x、z、中心半径、腹地半径（米，layout 坐标）。
+        // 各圈不越过相邻地区的箱位，改半径后带私有导出跑夹具的实包箱位检查。
+        internal static readonly float[] Hearts =
+        {
+            112, 118, 30, 72,   // 坝区：河心岛，中控楼与主厂房
+            -100, 72, 32, 70,   // 西：水泥厂窑头平台一带
+            -182, -24, 26, 60,  // 西：灰场正中的老中控室
+            -128, -205, 38, 80, // 西南：救助站兽栏区
+            44, -170, 50, 95,   // 南：老街集市
+            380, -188, 42, 90,  // 东南：游客中心大厅到坝史馆
+            352, 96, 28, 62,    // 东：测月站站墙内
+        };
+
+        internal static int Ring(string id, float x, float z)
+        {
+            if (id == null) return Edge;
+            // 副图坐标在界外，按所属地区算：厂房三层和测月站观测室是中心，其余副图是腹地。
+            if (id.StartsWith("G:", StringComparison.Ordinal) || id.StartsWith("T:", StringComparison.Ordinal) ||
+                id.StartsWith("D:", StringComparison.Ordinal) || id.StartsWith("observatory_", StringComparison.Ordinal))
+                return Heart;
+            if (id.StartsWith("tunnel:", StringComparison.Ordinal) || id.StartsWith("soundstage_", StringComparison.Ordinal) ||
+                id.StartsWith("air_raid_", StringComparison.Ordinal) || id.StartsWith("archive_", StringComparison.Ordinal) ||
+                id.StartsWith("conveyor_", StringComparison.Ordinal))
+                return Inner;
+            int ring = Edge;
+            for (int i = 0; i < Hearts.Length; i += 4)
+            {
+                float dx = x - Hearts[i], dz = z - Hearts[i + 1], d = dx * dx + dz * dz;
+                if (d <= Hearts[i + 2] * Hearts[i + 2]) return Heart;
+                if (d <= Hearts[i + 3] * Hearts[i + 3]) ring = Inner;
+            }
+            return ring;
+        }
+
+        // 一格的品质，roll 取 0–99。边缘 Q1–4 为 35/35/22/8，腹地 Q2–5 为 30/37/25/8，中心 Q3–6 为 25/45/24/6。
+        // 圈层低于边缘按边缘算，散件堆传低一圈。
+        internal static int Grade(int ring, int roll)
+        {
+            if (ring >= Heart) return roll < 25 ? 3 : roll < 70 ? 4 : roll < 94 ? 5 : 6;
+            if (ring == Inner) return roll < 30 ? 2 : roll < 67 ? 3 : roll < 92 ? 4 : 5;
+            return roll < 35 ? 1 : roll < 70 ? 2 : roll < 92 ? 3 : 4;
+        }
+
+        // 件数。医药箱 4 格、工具箱 6 格；补给柜 8 格，还要给片盒、门禁卡、钥匙和臂章留位。
+        internal static int MinCount(Box box, int ring)
+        {
+            if (box == Box.Pile) return 1;
+            return ring >= Heart ? 3 : box == Box.Supply && ring == Inner ? 3 : 2;
+        }
+
+        internal static int MaxCount(Box box, int ring)
+        {
+            bool heart = ring >= Heart;
+            switch (box)
+            {
+                case Box.Pile: return heart ? 2 : 1;
+                case Box.Med: return 4;
+                case Box.Tool: return 5;
+                case Box.Supply: return heart ? 6 : 5;
+                default: return heart ? 5 : ring == Inner ? 4 : 3;
+            }
+        }
+
+        // 医药箱、工具箱头两格成套，pair 取 0–6，按 4:2:1 出 Q1–3，中心整体高一档。头格另有 Lucky 的百分比升到 Q4。
+        internal static int Kit(int ring, int pair)
+        {
+            int grade = pair < 4 ? 1 : pair < 6 ? 2 : 3;
+            return ring >= Heart ? grade + 1 : grade;
+        }
+
+        internal static int Lucky(int ring) { return ring >= Heart ? 30 : ring == Inner ? 20 : 12; }
+    }
+
     internal static class MoonwatchRules
     {
         // DL-06 只在撤离成功时采样。警笛响起至洪峰结束都计入。
@@ -260,8 +341,8 @@ namespace BossRush
             return pages;
         }
 
+        // 风险柜、门机、器材箱的普通格底子。普通箱已改按圈层抽，见 MoonwatchLootRules.Grade。
         internal static int Ordinary(int roll) { return roll < 51 ? 1 : roll < 82 ? 2 : 3; }
-        internal static int OldStreet(int roll) { return roll < 58 ? 1 : roll < 87 ? 2 : 3; }
         internal static int Voyage(int roll) { return roll < 45 ? 2 : roll < 73 ? 3 : roll < 90 ? 4 : 5; }
         internal static int Red(int roll) { return roll < 80 ? 5 : 6; }
 

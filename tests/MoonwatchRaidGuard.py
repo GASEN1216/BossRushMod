@@ -142,13 +142,47 @@ def check_belt_progress():
             'if (mover) mover.SetPosition(landingPoint, false); else player.SetPosition(landingPoint); } }')
     assert scenery.count(push) == 1, "MoonwatchScenery.cs 皮带只在确实往前送时接管位置，横向保留玩家位置，且不清速度"
 
-def check_stair_split():
-    # T 层南头楼梯间上下两段梯的交互点在包里同点，站中间焦点总落在上行；绑定处各往自己那段梯挪开。
-    links = body("Moonwatch/MoonwatchTransit.cs", "private void BindLinks()")
-    split = ('if (id == "S1:T>G" || id == "S1b:T>D") device.transform.position += '
-             'new Vector3(0f, 0f, id == "S1:T>G" ? -StairSplit : StairSplit);')
-    assert links.count(split) == 1, "MoonwatchTransit.cs T 层 S1 / S1b 交互点须在绑定处挪开"
-    assert "private const float StairSplit = .6f;" in source("Moonwatch/MoonwatchTransit.cs"), "S1 / S1b 各挪 0.6 m"
+def check_walk_in_stairs():
+    # 2026-12-18 交互点优化：楼梯不再两头各挂一个交互。能走通的两段只靠脚下导航面认层；
+    # 梯顶被楼板压住头高的两段、厂房楼梯间和观测井环梯改成走进梯口自动换层，入口离开一次才再生效。
+    transit = "Moonwatch/MoonwatchTransit.cs"
+    text = source(transit)
+    assert 'WalkedStairs = { "zip_stairs", "ext_stair_2f" };' in text, "走得通的楼梯清单"
+    assert 'CappedStairs = { "control_stairs", "dorm2_stairs" };' in text, "梯顶顶头的楼梯清单"
+    surface = body(transit, "private void BindSurfaceLinks()")
+    walked = "if (Array.IndexOf(WalkedStairs, stair) >= 0) continue;"
+    capped = ('if (Array.IndexOf(CappedStairs, stair) >= 0) { if (id.EndsWith("-a", StringComparison.Ordinal)) '
+              'AddCappedStair(hop, back, blocked, destination); continue; }')
+    bind = "var device = MoonwatchDevices.Bind(root,"
+    assert surface.count(walked) == 1 and surface.count(capped) == 1 and (
+        surface.index(walked) < surface.index(capped) < surface.index(bind)), "楼梯两头须在挂交互之前跳过"
+    links = body(transit, "private void BindLinks()")
+    stair = ('if (shape == "stair" || shape == "spiral") { AddStairLink(id, kind, shape, from, to, at, variant, '
+             'hop.GetInt("blocked", hop.GetBool("blockedOnPeak", false) ? 2 : 0)); continue; }')
+    assert links.count(stair) == 1 and (
+        links.index("PrepareSurfaces();") < links.index(stair) < links.index("device = MoonwatchDevices.Bind(root,")), (
+        "厂房楼梯间与环梯须在挂交互之前改成走进梯口")
+    tick = body(transit, "private void TickStairs(float dt)")
+    assert tick.startswith("if (dt <= 0 || (stairProbe -= dt) > 0) return; stairProbe = .2f;"), "梯口每 0.2 秒查一次"
+    assert ("if (!m.Contains(feet)) { m.Armed = true; continue; } if (!m.Armed || Time.time < stairRest || "
+            "Vector3.Dot(player.MoveInput, m.Push) < m.Push.sqrMagnitude * .3f) continue; Climb(m); return;") in tick, (
+        "梯口须先离开一次才再生效，梯顶两段还要朝梯段方向推着走")
+    assert tick.endswith('if (region == "main") TrackSurface(feet);'), "主场景按脚下导航面认层"
+    climb = body(transit, "private void Climb(StairMouth m)")
+    assert climb.startswith("stairRest = Time.time + 1f; foreach (var other in mouths) other.Armed = false;"), "换层后全部入口失效一次"
+    track = body(transit, "private void TrackSurface(Vector3 feet)")
+    assert track.startswith('if (surface == "gallery" || footing == null || OnSurface(surface, feet, .6f)) return;'), (
+        "廊道只能经交互进出，不参与自动认面")
+    assert '"gallery"' not in text[text.index("OpenSurfaces = {"):text.index("};", text.index("OpenSurfaces = {"))], "廊道不在自动认面清单"
+    update = body("Moonwatch/MoonwatchSession.cs", "private void Update()")
+    assert update.count('try { TickStairs(advance); } catch (Exception e) { TickFault("stairs", e); }') == 1, (
+        "MoonwatchSession.cs 每帧须驱动梯口与认面，出错只记一次不关局")
+    stock = body("Moonwatch/MoonwatchLoot.cs", "private bool Stock(Cabinet box)")
+    assert "SkyIslandRewardCrate.Build(stagedLoot, Reachable(box.Position)," in stock, "箱子须挪到人贴得到的位置"
+    reach = body("Moonwatch/MoonwatchTransit.cs", "internal Vector3 Reachable(Vector3 at)")
+    assert "Physics.CheckCapsule" not in reach and "Blocked(stand" in reach and "d > 3f" in reach, "箱位按人身胶囊实际站位挪，只挪 3 m 内"
+    assert "if (Array.IndexOf(buried, between[i].collider, 0, own) < 0) return at;" in reach, (
+        "挪箱只豁免箱子自己埋着的摊桌石堆，中间隔着墙不挪")
 
 
 def check_flood_interrupt():
@@ -290,19 +324,55 @@ def check_roof_passages():
         assert hit and hit[0] == name, "(%s, %s) 须落在 %s 的门前区，实为 %s" % (x, z, name, hit)
 
 
+def check_turf_bosses():
+    # owner 2026-12-17：一小片地盘都要有头目，并在 M 图上标出每一个头目。
+    tuning = source("Moonwatch/MoonwatchCombatTuning.cs")
+    table = tuning.split("internal static readonly Turf[] Turfs =", 1)[1].split("};", 1)[0]
+    held = re.findall(r'Held\("(\w+)", "(\w+)", "([\w-]+)"\)', table)
+    chiefs = re.findall(r'Chief\("(\w+)", "(\w+)", "(\w+)",', table)
+    standins = re.findall(r'new Turf\("(\w+)", "(\w+)", "([\w-]+)", "(\w+)",', table)
+    ids = [r[0] for r in held] + [r[0] for r in chiefs] + [r[0] for r in standins]
+    assert len(ids) == len(set(ids)) and len(chiefs) >= 25, "地盘表的片区 id 要唯一，且外区、核心与各层都要有片区"
+    named = re.findall(r'new Identity\("([\w-]+)", "\w+"', tuning)
+    holders = {r[2] for r in held} | {r[2] for r in standins}
+    assert len(named) == 16 and set(named) == holders, "16 位具名头目都要在地盘表里守着一片：" + str(set(named) ^ holders)
+    for turf in chiefs + [(r[0], r[1], r[3]) for r in standins]:
+        assert turf[1] in GRID, "地盘头目所在层要有导航图：" + turf[0]
+        assert re.fullmatch(r"EnemyPreset_\w+|K[123]_Relay", turf[2]), "地盘头目只用官方 Boss 或断风游猎档案（不新造没有立绘的 Boss 名字）：" + turf[0]
+    tune = body("Moonwatch/MoonwatchCombatTuning.cs", "internal static void Tune(")
+    assert 0 <= tune.find("if (role == Role.Turf) return;") < tune.find("clone.nameKey ="), "地盘头目保留官方 / 档案身份，不改名字"
+    prepare = body("Moonwatch/MoonwatchRoster.cs", "private void PrepareTurfs(")
+    for piece in ("foreach (Turf turf in MoonwatchCombatTuning.Turfs)",
+                  "if (turf.Preset == null || turf.Holder != null && posts.Exists(p => p.Id == turf.Holder)) continue;",
+                  "RegisterPost(chief);"):
+        assert piece in prepare, "每片没有具名头目守着的地盘每趟都要刷一位：" + piece
+    assert "PrepareTurfs();" in body("Moonwatch/MoonwatchRoster.cs", "private void PrepareRoster()"), "出击准备要摆地盘头目"
+    marks = body("Moonwatch/MoonwatchRoster.cs", "internal void MarkBosses(")
+    assert "if (p.Dead || p.Boss == null && p.Turf == null) continue;" in marks, "活着的具名头目、卫队长与地盘头目都要上图"
+    loot = body("Moonwatch/MoonwatchRoster.cs", "private void BeforeGuardLoot(")
+    assert "if (p.Boss != null || p.Turf != null) map?.Invalidate();" in loot, "头目倒下要撤掉地图标记"
+    collect = body("Moonwatch/MoonwatchMap.cs", "private void CollectPoints()")
+    assert 0 <= collect.find("owner.MarkBosses(shownRegion, PinBoss);") < collect.find('if (shownRegion != "main") return;'), (
+        "各层的头目标记要在地表专属标注之前收集")
+    pin = body("Moonwatch/MoonwatchMap.cs", "private void PinBoss(")
+    assert "if (sheet.hide) return;" in pin and "noSignal" not in pin, "头目标记不受测月站站墙无信号影响，只在没有底图时不标"
+    assert "other.Boss ||" in body("Moonwatch/MoonwatchMap.cs", "private void Flush()"), "次要标注不能并进头目标记"
+
+
 def main():
     check_scene_lookups()
     check_fair_transaction()
     check_gallery_collision()
     check_stacked_floors()
     check_belt_progress()
-    check_stair_split()
+    check_walk_in_stairs()
     check_flood_interrupt()
     check_gantry_drop()
     check_bridge_cut()
     check_seventh_round()
     check_roof_passages()
     check_surge_ashore()
+    check_turf_bosses()
     scene = "Moonwatch/MoonwatchRaidScene.cs"
     assert "private const bool Released = true;" in source(scene), "正式入口须已放行（2026-12-15 owner 认可）"
     assert body(scene, "internal static bool Enabled") == (

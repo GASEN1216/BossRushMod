@@ -153,6 +153,13 @@ namespace BossRush
             }
         }
 
+        /// <summary>快速出发（出发地图里的天空岛条目）走和码头小船同一个出发前收尾。</summary>
+        internal static bool TryPrepareActiveDeparture(out string reason)
+        {
+            if (active == null) { CanUseRoute(out reason); return false; }
+            return active.TryPrepareDeparture(out reason);
+        }
+
         internal static bool CanUseRoute(out string reason)
         {
             if (active != null && active.RouteUnlocked)

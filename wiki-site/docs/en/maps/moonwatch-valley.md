@@ -38,6 +38,8 @@ Below the dam lie five interconnected districts—Cement Works in the west, Fore
 
 ## Valley Residents & In-Run Services
 
+Residents take payment like the vanilla shops: your account balance first, then the cash you carry. The Racketeer's toll and the shoal ferry fare work the same way.
+
 - **Grey Rat (Cement Boiler Back Room)**: Sells one small, medium, and large grab sack per run (~90% average return; medium hides occasional rarities).
 - **Uncle Shi (Cement Workshop)**: Repairs gear durability (each repair trims max durability slightly).
 - **Xiaoye (Forest Farm Cage)**: Open in 2 s for one free full heal per run.

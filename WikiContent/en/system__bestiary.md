@@ -6,7 +6,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 
 - Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, Storm Zone, plus Tidegate, Last Shift Yard and the Sky Islands, on any normal raid.
 - Each map is one region with its own families: common ones, ones that come out at night, ones that come out in rain or snow, rare ones, elites with followers, and one lair lord.
-- They appear around the edge of your view. Only so many are out at once; far-off ones you never fought wander away.
+- They appear around the edge of your view. Normally at most 4 are out at once (3 in Last Shift Yard, a couple more during a beast tide), at least 30 seconds apart, and none show up in your first minute on the map. Far-off ones you never fought wander away.
 - On the Sky Islands they only show up at a few fixed spots.
 
 ### The Archaeologist

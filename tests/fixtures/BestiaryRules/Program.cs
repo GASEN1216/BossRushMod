@@ -279,7 +279,7 @@ internal static partial class Program
             }
         }
         Check(a == b, "Assets/Data/Bestiary.json 与 BestiaryCatalog.BuiltIn() 逐字段一致");
-        Check(a.Contains("|ambient 6|10|5|8|35|60|80|12"), "规范文本里有零号区的环带规则（比对覆盖到 ambient）");
+        Check(a.Contains("|ambient 4|10|30|60|35|60|80|12"), "规范文本里有零号区的环带规则（比对覆盖到 ambient）");
         Check(parsed.Critters.Count == 19 && a.Contains("critter " + BestiaryCatalog.CrownwormId + "|Farm|"), "数据表里 19 种小动物，比对覆盖到小动物");
 
         BestiaryCatalogData selected = BestiaryCatalog.LoadOrFallback(json, out error);
@@ -303,8 +303,8 @@ internal static partial class Program
         Check(error != null && BestiaryCatalog.Describe(selected) == b, "缺文件实际选择完整兜底");
         BestiaryBiome gz = parsed.BiomeForScene("Level_GroundZero_Main");
         Check(gz != null && gz.Wired && gz.Official, "零号区按主场景名找得到，接入了环带刷怪");
-        Check(gz.AliveCap == 6 && gz.NearbyHostileCap == 10 && gz.SpawnInterval == 5f && gz.FirstDelay == 8f
-            && gz.RingMin == 35f && gz.RingMax == 60f && gz.RecallDistance == 80f && gz.LootBudget == 12, "零号区环带规则是方案默认值");
+        Check(gz.AliveCap == 4 && gz.NearbyHostileCap == 10 && gz.SpawnInterval == 30f && gz.FirstDelay == 60f
+            && gz.RingMin == 35f && gz.RingMax == 60f && gz.RecallDistance == 80f && gz.LootBudget == 12, "零号区环带规则是 2026-12-17 减密后的值（同时 4 只、间隔 30 秒、首只 60 秒）");
         Check(parsed.BiomeForScene("Base") == null, "基地不是群系");
         Check(parsed.Biomes.Count == 9, "9 个群系");
         int wired = 0;
@@ -374,11 +374,11 @@ internal static partial class Program
         BestiaryCatalogData parsed;
         string error;
         Check(BestiaryCatalog.TryParse(json, out parsed, out error) && parsed.BiomeForScene("BossRush_Tidegate").Wired, "Mod 图写环带规则通过（P7 接入）");
-        const string tgRing = "\"spawnInterval\": 6, \"firstDelay\": 10, \"ringMin\": 30";
+        const string tgRing = "\"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 30";
         Check(json.Contains(tgRing), "探针锚点：潮闸镇环带规则在数据表里");
-        Check(!BestiaryCatalog.TryParse(json.Replace(tgRing, "\"spawnInterval\": 6, \"firstDelay\": 10, \"ringMin\": 24"), out parsed, out error),
+        Check(!BestiaryCatalog.TryParse(json.Replace(tgRing, "\"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 24"), out parsed, out error),
             "Mod 图的刷怪环内圈近于 25 m 一样拒收（范围不为 Mod 图放宽）");
-        Check(BestiaryCatalog.TryParse(json.Replace(tgRing, "\"spawnInterval\": 6, \"firstDelay\": 10, \"ringMin\": 25"), out parsed, out error), "Mod 图内圈 25 m 通过");
+        Check(BestiaryCatalog.TryParse(json.Replace(tgRing, "\"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 25"), out parsed, out error), "Mod 图内圈 25 m 通过");
         const string tgLair = "\"lairs\": [ { \"id\": \"tg_lair_reedmarsh\"";
         Check(json.Contains(tgLair), "探针锚点：潮闸镇巢穴在数据表里");
         Check(!BestiaryCatalog.TryParse(json.Replace(tgLair, "\"haunts\": [ { \"id\": \"tg_haunt_x\", \"island\": \"A\", \"x\": 1, \"y\": 0, \"z\": 1 } ], " + tgLair),
@@ -386,7 +386,7 @@ internal static partial class Program
         string noHaunts = System.Text.RegularExpressions.Regex.Replace(json, ",\\s*\"haunts\": \\[[^\\]]*\\]", "");
         Check(noHaunts != json, "探针替换生效：去掉天空岛的出没点");
         Check(!BestiaryCatalog.TryParse(noHaunts, out parsed, out error), "天空岛接入了却没有固定出没点拒收（它不走环带）");
-        const string skyAmbient = "\"ambient\": { \"aliveCap\": 6, \"nearbyHostileCap\": 10, \"spawnInterval\": 6, \"firstDelay\": 10, \"ringMin\": 25, \"ringMax\": 60, \"recallDistance\": 85, \"lootBudget\": 12, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 15 },";
+        const string skyAmbient = "\"ambient\": { \"aliveCap\": 4, \"nearbyHostileCap\": 10, \"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 25, \"ringMax\": 60, \"recallDistance\": 85, \"lootBudget\": 12, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 15 },";
         Check(noHaunts.Contains(skyAmbient), "探针锚点：天空岛环带规则在数据表里");
         Check(BestiaryCatalog.TryParse(noHaunts.Replace(skyAmbient, ""), out parsed, out error) && !parsed.BiomeForScene("BossRush_SkyIsland").Wired,
             "天空岛没接入时可以没有出没点（边界）");
@@ -401,7 +401,7 @@ internal static partial class Program
         Check(!BestiaryCatalog.TryParse(json.Replace("\"x\": 286, ", ""), out parsed, out error), "出没点缺坐标拒收");
     }
 
-    private const string AmbientLine = "\"ambient\": { \"aliveCap\": 6, \"nearbyHostileCap\": 10, \"spawnInterval\": 5, \"firstDelay\": 8, \"ringMin\": 35, \"ringMax\": 60, \"recallDistance\": 80, \"lootBudget\": 12, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 15 }";
+    private const string AmbientLine = "\"ambient\": { \"aliveCap\": 4, \"nearbyHostileCap\": 10, \"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 35, \"ringMax\": 60, \"recallDistance\": 80, \"lootBudget\": 12, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 15 }";
 
     private static bool ParsesWithAmbient(string json, string from, string to)
     {
@@ -419,15 +419,15 @@ internal static partial class Program
         string error;
         Check(json.Contains(AmbientLine), "探针锚点：零号区环带规则在数据表里");
         // 每一条拒收都配一条刚好通过的边界，证明拒的是越界而不是别的。
-        Check(!ParsesWithAmbient(json, "\"aliveCap\": 6", "\"aliveCap\": 0"), "存活上限 0 拒收");
-        Check(!ParsesWithAmbient(json, "\"aliveCap\": 6", "\"aliveCap\": 13"), "存活上限超过硬顶 12 拒收");
-        Check(ParsesWithAmbient(json, "\"aliveCap\": 6", "\"aliveCap\": 12"), "存活上限 12 通过");
+        Check(!ParsesWithAmbient(json, "\"aliveCap\": 4", "\"aliveCap\": 0"), "存活上限 0 拒收");
+        Check(!ParsesWithAmbient(json, "\"aliveCap\": 4", "\"aliveCap\": 13"), "存活上限超过硬顶 12 拒收");
+        Check(ParsesWithAmbient(json, "\"aliveCap\": 4", "\"aliveCap\": 12"), "存活上限 12 通过");
         Check(!ParsesWithAmbient(json, "\"nearbyHostileCap\": 10", "\"nearbyHostileCap\": 0"), "附近敌对上限 0 拒收");
-        Check(!ParsesWithAmbient(json, "\"spawnInterval\": 5", "\"spawnInterval\": 0.5"), "刷怪间隔不到 1 秒拒收");
-        Check(ParsesWithAmbient(json, "\"spawnInterval\": 5", "\"spawnInterval\": 1"), "刷怪间隔 1 秒通过");
-        Check(!ParsesWithAmbient(json, "\"firstDelay\": 8, ", ""), "没写首次延迟拒收");
-        Check(ParsesWithAmbient(json, "\"firstDelay\": 8", "\"firstDelay\": 0"), "首次延迟 0 通过");
-        Check(!ParsesWithAmbient(json, "\"firstDelay\": 8", "\"firstDelay\": -1"), "首次延迟为负拒收");
+        Check(!ParsesWithAmbient(json, "\"spawnInterval\": 30", "\"spawnInterval\": 0.5"), "刷怪间隔不到 1 秒拒收");
+        Check(ParsesWithAmbient(json, "\"spawnInterval\": 30", "\"spawnInterval\": 1"), "刷怪间隔 1 秒通过");
+        Check(!ParsesWithAmbient(json, "\"firstDelay\": 60, ", ""), "没写首次延迟拒收");
+        Check(ParsesWithAmbient(json, "\"firstDelay\": 60", "\"firstDelay\": 0"), "首次延迟 0 通过");
+        Check(!ParsesWithAmbient(json, "\"firstDelay\": 60", "\"firstDelay\": -1"), "首次延迟为负拒收");
         Check(!ParsesWithAmbient(json, "\"ringMin\": 35", "\"ringMin\": 24"), "刷怪环内圈近于官方 25 m 拒收");
         Check(ParsesWithAmbient(json, "\"ringMin\": 35", "\"ringMin\": 25"), "刷怪环内圈 25 m 通过");
         Check(!ParsesWithAmbient(json, "\"ringMax\": 60", "\"ringMax\": 35"), "刷怪环外圈不大于内圈拒收");
@@ -587,12 +587,12 @@ internal static partial class Program
         Check(Gate(c, frozen: true) == BestiarySpawnBlock.Frozen, "冻结后不刷");
         c = Roomy(); c.InFlight = 1;
         Check(Gate(c) == BestiarySpawnBlock.InFlight, "一次只造一只：上一只没回来不刷");
-        Check(Gate(Roomy(), 7.9f) == BestiarySpawnBlock.Warmup && Gate(Roomy(), 8f) == BestiarySpawnBlock.None, "进图先等 8 秒（边界）");
-        Check(Gate(Roomy(), 100f, 4.9f) == BestiarySpawnBlock.Interval && Gate(Roomy(), 100f, 5f) == BestiarySpawnBlock.None, "两只之间隔 5 秒（边界）");
-        c = Roomy(); c.Alive = 5; c.Active = 4;
-        Check(Gate(c) == BestiarySpawnBlock.None, "存活 5 只还能刷");
-        c.Alive = 6;
-        Check(Gate(c) == BestiarySpawnBlock.AliveCap, "存活 6 只到上限");
+        Check(Gate(Roomy(), 59.9f) == BestiarySpawnBlock.Warmup && Gate(Roomy(), 60f) == BestiarySpawnBlock.None, "进图先等 60 秒（边界）");
+        Check(Gate(Roomy(), 100f, 29.9f) == BestiarySpawnBlock.Interval && Gate(Roomy(), 100f, 30f) == BestiarySpawnBlock.None, "两只之间隔 30 秒（边界）");
+        c = Roomy(); c.Alive = 3; c.Active = 3;
+        Check(Gate(c) == BestiarySpawnBlock.None, "存活 3 只还能刷");
+        c.Alive = 4;
+        Check(Gate(c) == BestiarySpawnBlock.AliveCap, "存活 4 只到上限");
         // owner 2026-11-30：「开局一直不刷不正常」。开局官方全员活着、玩家身边醒着的不多：照刷。
         c = new BestiaryCensus { OfficialAlive = 60, OfficialActive = 3, OfficialCeiling = 12, NearbyHostiles = 2 };
         Check(Gate(c, GroundZero().FirstDelay) == BestiarySpawnBlock.None, "开局官方满员、身边醒着的少：等待期一过就刷（存活数不设上限）");
@@ -600,8 +600,8 @@ internal static partial class Program
         Check(Gate(c) == BestiarySpawnBlock.None, "醒着的官方 8 + 百兽志 1 < 上限 10 还能刷");
         c.Alive = 2; c.Active = 2;
         Check(Gate(c) == BestiarySpawnBlock.OfficialActive, "醒着的官方 8 + 百兽志 2 到上限 10 就停");
-        c = Roomy(); c.OfficialActive = 8; c.Alive = 4; c.Active = 1;
-        Check(Gate(c) == BestiarySpawnBlock.None, "只算醒着的：百兽志存活 4 只、醒着 1 只时按 1 算");
+        c = Roomy(); c.OfficialActive = 8; c.Alive = 3; c.Active = 1;
+        Check(Gate(c) == BestiarySpawnBlock.None, "只算醒着的：百兽志存活 3 只、醒着 1 只时按 1 算");
         c = Roomy(); c.OfficialActive = 12;
         Check(Gate(c) == BestiarySpawnBlock.OfficialActive, "玩家站在原版营地里（官方醒着的已超过上限）时不刷");
         c = Roomy(); c.OfficialCeiling = 0; c.OfficialActive = 0;
@@ -625,7 +625,7 @@ internal static partial class Program
         Check(BestiaryRules.BlockCount == (int)BestiarySpawnBlock.NoPoint + 1, "计数覆盖到最后一个枚举");
         BestiaryBiome big = GroundZero();
         big.AliveCap = 50;
-        Check(BestiaryRules.AliveCapOf(big) == BestiaryCatalog.MaxAliveCap && BestiaryRules.AliveCapOf(GroundZero()) == 6, "存活上限不超过硬顶");
+        Check(BestiaryRules.AliveCapOf(big) == BestiaryCatalog.MaxAliveCap && BestiaryRules.AliveCapOf(GroundZero()) == 4, "存活上限不超过硬顶");
     }
 
     private static void CeilingBookkeeping()

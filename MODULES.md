@@ -33,6 +33,7 @@
 | `moonwatch` | 望月川独立出击地图 | `Moonwatch/MoonwatchRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
 | `last-shift-yard` | 末班编组站独立出击地图（仓库区剪票入口、列车调度、撤离、搜刮与刷怪） | `LastShiftYard/LastShiftRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
 | `raid-tiers` | 每图险境档位（7 张官方出击图与 3 张自研出击图共用的 12 档累进律令与分槽记录） | `RaidTiers/RaidTierRuntimeModule.cs` | `AGENTS.md`、`Common/UI/AGENTS.md` |
+| `mod-map-travel` | 快速出发（官方出发地图末尾的四张 Mod 图：图里钉传送路牌开放、每趟付入场费） | `ModMapTravel/ModMapTravelRuntimeModule.cs` | `AGENTS.md`、`Common/UI/AGENTS.md` |
 | `devtools` | F3、调试与场景原型 | `DebugAndTools/F3GameplayValidationRunner.cs` | `AGENTS.md`、`DebugAndTools/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `integration-core` | 物品、装备工厂与集成生命周期 | `Integration/BossRushIntegrationRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `npcs` | NPC 与建筑内容 | `Integration/IntegrationHostCompatibility.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
