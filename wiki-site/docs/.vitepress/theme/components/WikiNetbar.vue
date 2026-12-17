@@ -45,12 +45,12 @@ const otherLangHref = computed(() =>
   <div id="wgg-netbar" class="wgg-netbar" role="navigation" :aria-label="ui.siteTools">
     <div class="wgg-netbar__left">
       <a class="wgg-netbar__logo" :href="withBase('/')">
-        <span class="wgg-netbar__mark">BossRush</span>
+        <span class="wgg-netbar__mark">{{ isEn ? 'Anomaly' : '异象' }}</span>
         <span>Wiki</span>
       </a>
       <a
         class="wgg-netbar__pill"
-        href="https://steamcommunity.com/app/2411430/workshop/"
+        href="https://steamcommunity.com/sharedfiles/filedetails/?id=3612465423"
         target="_blank"
         rel="noopener"
       >

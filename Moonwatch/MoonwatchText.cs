@@ -46,8 +46,8 @@ namespace BossRush
                     "Auntie Bell held the tail strip up to the bus headlamp and watched it to the end. The final frames shake badly: in the glow of the prop moon, forty-one workers in slickers crouch on the crest checking their tags while Bell stands by the lift tower with her brass bell, her steel crank still dripping rain. Just beyond the circle of boots, beasts that climbed up through the diversion tunnel and shoals wait quietly in the wet concrete until the flood crest passes.\nAll waters from Duckov's northern valleys drain toward Moonwatch Dam. Whenever heavy rain swells the river or a Storm Surge rolls through, wild things still follow the old path up to the dam. Bell laid her worn steel crank in your palm: anyone heading up to Moonwatch had best keep their own tally." };
                 case "ZY-00": return new[] { "钟姨",
                     "Auntie Bell" };
-                case "ZY-010": return new[] { "去望月川",
-                    "Board for Moonwatch Vale" };
+                case "ZY-010": return new[] { "打听路况",
+                    "Ask About the Trip" };
                 case "ZY-011": return new[] { "聊天",
                     "Talk" };
                 case "ZY-012": return new[] { "交胶片",
@@ -102,14 +102,14 @@ namespace BossRush
                     "If you stay out past nightfall or catch a howling storm, meaner things will prowl up onto the crest and cable trenches too." };
                 case "AR-11": return new[] { "哈哈，东山测月站井底那最后一页你也翻着啦？满山头戴眼镜的算了十九年零十一个月，反倒是山里的野兽打头一晚就看明白了——那哪是什么月亮，就是高处一盏暖烘烘的大灯。找活路这事儿，野兽可比学究实在多了。",
                     "Hah, you dug up that last sheet down East Hill's shaft too, eh? A whole ridge of scholars spent nineteen years and eleven months running numbers on it, while the mountain beasts figured it out night one — not a moon at all, just a warm big lamp high off the ground. Animals are much more honest about staying alive." };
-                case "NW-01": return new[] { "大厅东头新立了去望月川的站牌，那位拿铜铃的钟姨一直在数过路的人。",
-                    "A new bus stop sign for Moonwatch Vale went up at the east end of the hall — Auntie Bell's standing there with a brass bell, counting everyone who walks past." };
+                case "NW-01": return new[] { "车库里新立了去望月川的站牌，那位拿铜铃的钟姨一直在数过路的人。",
+                    "A new bus stop sign for Moonwatch Vale went up in the garage — Auntie Bell's standing there with a brass bell, counting everyone who walks past." };
                 case "NW-02": return new[] { "前天给坝下职工村送电池，路过断桥那会儿正好赶上上面试警笛，浅滩芦苇里的鸟扑腾起来一大片。",
                     "Delivered batteries to the staff village below the dam two days ago. Siren test went off right as I passed the broken bridge — startled a whole cloud of birds out of the shoal reeds." };
                 case "NW-03": return new[] { "东山隧道口那班守备查得紧，我隔着河看见主厂房里头的行车还在动，八成那位爱拉闸的卫队长在里头坐镇。",
                     "Guards at East Hill Tunnel were checking hard. Across the river I saw the overhead crane moving inside the powerhouse — their breaker-happy captain must've been in." };
-                case "NW-04": return new[] { "叮当听见大厅东头多了一只铜铃！摇起来跟老电梯到站一个声儿，叮当差点顺手摸出扳手去接班~(>ω<)",
-                    "Dingdang heard a new brass bell over at the east hall! Rings on the exact same pitch as an old freight lift — Dingdang nearly pulled out a wrench to clock in~(>ω<)" };
+                case "NW-04": return new[] { "叮当听见车库里多了一只铜铃！摇起来跟老电梯到站一个声儿，叮当差点顺手摸出扳手去接班~(>ω<)",
+                    "Dingdang heard a new brass bell over in the garage! Rings on the exact same pitch as an old freight lift — Dingdang nearly pulled out a wrench to clock in~(>ω<)" };
                 case "NW-05": return new[] { "听说坝顶大钩子能从水里捞上老铁箱？泡过库水的零件擦干了一样响当当！",
                     "Heard the big crane hook on the dam crest can haul up sunken iron crates? Reservoir-soaked parts still clink nice and crisp once you wipe 'em dry!" };
                 case "NW-06": return new[] { "从望月川回来的家伙，裤脚总沾着铁锈和青苔。要是蹚过导流洞里的冷水，先过来换干绷带。",

@@ -4,7 +4,7 @@ Every normal raid map has its own independent **Tier 0–12** risk-and-reward se
 
 ### Supported Maps & Entry
 
-- **7 Main Raid Maps**: Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Experimental Area 37, Cold Storage (inherits Area 37 when set to Tier 0 with no dedicated selection), and Storm Zone -- clicking a map card shows tier badges on cards and a bottom stepper panel.
+- **7 Main Raid Maps**: Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Experimental Area 37, Cold Storage (inherits Area 37 when set to Tier 0 with no dedicated selection), and Storm Zone -- clicking a map card shows tier badges on cards and a tier stepper above the destination banner.
 - **4 Special Expedition Maps**: Sky Islands (Qinglan), Tidegate, Last Shift Yard, and Moonwatch Vale -- interacting with each entrance opens a tier selection modal before departing.
 - BossRush Arena modes and Zombie Mode keep their own progression and do not open the Raid Tier selector.
 

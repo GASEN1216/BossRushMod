@@ -92,7 +92,7 @@ onMounted(scheduleWarmup)
     <div id="p-logo" role="banner">
       <a class="mw-wiki-logo" :href="site.base" :title="site.title">
         <span class="mw-wiki-logo__wordmark">
-          BossRush
+          异象 · Anomaly
           <em>WIKI</em>
         </span>
       </a>

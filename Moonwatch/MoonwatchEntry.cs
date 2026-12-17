@@ -45,10 +45,11 @@ namespace BossRush
                 root.SetActive(false);
                 SceneManager.MoveGameObjectToScene(root, scene);
                 RaycastHit ground;
-                if (!Physics.Raycast(new Vector3(6f, 2.6f, -62f), Vector3.down, out ground, 3f,
+                // 2026-12-16 owner：原先在基地大厅 (6,-62)，会被玩家自建的建筑挡住；挪到「13」号门里的车库，车尾朝东停在升降台和考古坑之间。
+                if (!Physics.Raycast(new Vector3(24f, 2.6f, -65f), Vector3.down, out ground, 3f,
                     Duckov.Utilities.GameplayDataSettings.Layers.groundLayerMask.value, QueryTriggerInteraction.Ignore))
                     throw new InvalidOperationException("基地站牌脚下未找到活动地坪");
-                root.transform.position = ground.point;
+                root.transform.SetPositionAndRotation(ground.point, Quaternion.Euler(0f, 270f, 0f));
                 var lease = root.AddComponent<MoonwatchEntryBundleLease>();
                 GameObject prefab = lease.Load(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath));
                 GameObject model = UnityEngine.Object.Instantiate(prefab, root.transform, false);

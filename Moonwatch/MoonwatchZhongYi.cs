@@ -43,7 +43,7 @@ namespace BossRush
         {
             try
             {
-                CharacterMainControl npc = await DuckNpcSpawner.SpawnAsync(BlueprintId, entry.transform.Find("Bus_Model/ZhongYi").position, Facing,
+                CharacterMainControl npc = await DuckNpcSpawner.SpawnAsync(BlueprintId, entry.transform.Find("Bus_Model/ZhongYi").position, entry.transform.rotation * Facing,
                     npcToAdopt => AdoptNpc(entry, request, npcToAdopt));
                 if (request != generation || entry == null || !entry.activeInHierarchy || !entry.scene.isLoaded) return;
                 if (npc == null || owned != npc) throw new InvalidOperationException("角色生成返回空或已失效");
@@ -189,7 +189,8 @@ namespace BossRush
                     if (MoonwatchRuntimeModule.Zones?.MarketDue() == true)
                         speak.Add(new[] { "老街今天难得开大集，戏台都搭好了，顺路下去转转。", "Old Street's holding a rare market fair today — the opera stage is up. Drop by if you pass." });
                     if (MoonwatchNews.Late) speak.Add(MoonwatchText.Pair("ZY-06"));
-                    if (await request.Show(speak.ToArray(), "_Board")) request.Entry.Board();
+                    // 只打听路况，上车统一在站牌按 F（owner 2026-12-16：钟姨和站牌不要都能去望月川）。
+                    await request.Show(speak.ToArray(), "_Board");
                 }
                 else if (action == 2 || action == 3)
                 {

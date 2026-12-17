@@ -1,6 +1,6 @@
 # Item Overview
 
-Custom items. Equipment (sets, totems, weapons) is in Equipment Overview.
+Custom items added by Anomaly. Equipment (sets, totems, weapons) is in Equipment Overview.
 
 ## Categories
 

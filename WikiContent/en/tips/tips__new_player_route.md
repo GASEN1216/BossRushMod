@@ -43,10 +43,10 @@
 - **Faction War** ★★★ — Naked + Faction Flag. Multi-faction chaos
 - **Black Market Duck Cup** ★★★ — just a Ticket. Watch two Boss teams brawl from the stands and back one; six matches a season
 - **Infinite Hell** ★★★★ — unlimited waves, find your ceiling
-- **Zombie Mode** ★★★★ — Horde Invitation to enter. Naked against an endless horde with its own Purification Point economy
+- **Zombie Mode** ★★★★ — Horde Invitation to enter. Naked against an endless horde with its own zero-cash Corruption Pact system
 - **Fate Echo** ★★★★★ — Current gear + Ticket + Relic. Bosses counter whatever you did last wave
 - **Blood Hunt** ★★★★★ — Naked + Ticket + Transponder. The hardest challenge
-- **Standalone Raid Maps** — Jeff's quest for **Sky Islands · Qinglan**, the bunker sewer raft to **Tidegate**, or Yu Xiang punching your ticket in Hidden Warehouse for **Last Shift Yard**; no BossRush ticket needed
+- **Standalone Raid Maps** — Jeff's quest for **Sky Islands · Qinglan**, the bunker sewer raft to **Tidegate**, Yu Xiang punching your ticket in Hidden Warehouse for **Last Shift Yard**, or the commuter bus in the base garage (behind door 13) to **Moonwatch Vale** once Farm Town is unlocked; no BossRush ticket needed
 
 [warn] The Duck Cup lets you bet money or backpack items (never warehouse items); losses go to the house, which always wins long-term. Betting is off by default; new players should skip it.
 

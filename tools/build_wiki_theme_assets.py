@@ -362,7 +362,7 @@ def build_emblem():
 
 # ── 后期：Logo ──────────────────────────────────────────────────────
 
-WORDMARK = "BOSSRUSH"
+WORDMARK = "ANOMALY"
 SUBMARK = "ESCAPE FROM DUCKOV \u00b7 WIKI"
 # 字标只是「把字排成图」，产物是位图不是字体文件，不涉及字体再分发。
 FONT_MAIN = [os.path.join("C:\\", "Windows", "Fonts", "ariblk.ttf"),

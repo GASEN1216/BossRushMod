@@ -1,5 +1,5 @@
 ---
-description: Everything BossRush adds outside the arena (loot rules, reforging and affix forging, the PetNest, the Duck King Campaign, the Arena Backyard), grouped by what you want to do.
+description: Everything Anomaly adds outside the BossRush arena (Bestiary, Raid Tiers, loot rules, reforging and affix forging, Relic Nest, Duck King Campaign, Arena Backyard), grouped by what you want to do.
 ---
 
 # Systems
@@ -42,7 +42,7 @@ What happens after the arena: loot, gear, hatchlings, story. Grouped by **what y
 ## Tuning the mod
 
 - **Boss Filter** — Ctrl+F10 to ban a boss or tune its Infinite Hell weight
-- **Map Raid Tiers** — Pick independent Tier 0–12 cumulative challenges and loot bonuses on all 10 raid maps
+- **Map Raid Tiers** — Pick independent Tier 0–12 cumulative challenges and loot bonuses on all 11 raid maps
 - **Configuration** — Every tunable setting; changes apply right away
 
 ::: tip

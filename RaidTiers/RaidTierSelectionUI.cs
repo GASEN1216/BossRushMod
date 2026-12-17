@@ -4,8 +4,8 @@
 // 入口规则：
 //   - 官方选图 MapSelectionView：仅当不是 BossRush / 丧尸借用选图时生效。
 //     各条目右上角显示「险境 N」水墨印标（0 档不打扰，XII 冒炼狱余烬）。
-//     点中地图后，在官方确认区下方展示「0–XII 十三级直选命令条 + 展卷详览入口」，
-//     按深底浅字 Token（BossRushHudColors）渲染，不抢官方按钮焦点。
+//     点中地图后，在官方「即将前往」横幅正上方展示「0–XII 十三级直选命令条 + 展卷详览入口」，
+//     按深底浅字 Token（BossRushHudColors）渲染，不遮横幅、地图名与「出发！」「取消」。
 //   - 自研三图（天空岛、潮闸镇、末班编组站）及「展卷详览」按钮统一唤起
 //     RaidTierWritModal.cs 中的「险境令 · Peril Writ」双栏水墨模态框。
 // ============================================================================
@@ -47,6 +47,18 @@ namespace BossRush
 
         private static readonly FieldInfo ConfirmGroupField =
             AccessTools.Field(typeof(MapSelectionView), "confirmIndicatorFadeGroup");
+
+        // 尺寸都是画布单位。官方 GameplayUICanvas 参考分辨率 2560×1440、按宽缩放，1080p 下 1 单位 = 0.75 像素，
+        // 16:10 只是画布更高（1600）。官方确认区（2026-12-16 隔离副本实测）以中心为原点：绿色横幅上下各 167，
+        // 辉光到约 ±199；「出发！」挂在横幅下沿，到约 -245；「取消」在横幅左上角外侧（x 约 -1250 ~ -1000）。
+        // 命令条放在横幅正上方：先定险境，再看「即将前往」，最后点「出发！」，三者互不遮挡。
+        private const float ConfirmPanelWidth = 1040f;
+        private const float ConfirmPanelHeight = 256f;
+        private const float ConfirmPanelBottomY = 240f;
+        private const float ConfirmPanelTopMargin = 24f;
+        private const float ConfirmPanelMinScale = 0.6f;
+        private const float BadgeWidth = 176f;
+        private const float BadgeHeight = 38f;
 
         private static readonly Dictionary<MapSelectionEntry, EntryBadgeRef> entryBadges =
             new Dictionary<MapSelectionEntry, EntryBadgeRef>();
@@ -146,6 +158,7 @@ namespace BossRush
                 activeConfirmMapId = entry.SceneID;
                 activeConfirmEntry = entry;
                 EnsureConfirmStepper(confirmGroup.transform);
+                FitConfirmStepper(confirmGroup.transform as RectTransform);
                 RefreshConfirmStepper();
                 if (confirmStepperRoot != null) confirmStepperRoot.SetActive(true);
             }
@@ -172,11 +185,14 @@ namespace BossRush
                 GameObject tag = new GameObject("RaidTier_Badge", typeof(RectTransform), typeof(Image));
                 tag.transform.SetParent(entry.transform, false);
                 RectTransform rt = tag.GetComponent<RectTransform>();
+                // 条目 500×160：官方地图名在左上（英文「Farm Town (South)」右沿到约 309），
+                // 右下是「需要：」花费（J-Lab 的钱加钥匙卡宽到约 308，左下也放不宽）。
+                // 印标留在右上角，宽 176 正好不压最长的英文地图名。
                 rt.anchorMin = new Vector2(1f, 1f);
                 rt.anchorMax = new Vector2(1f, 1f);
                 rt.pivot = new Vector2(1f, 1f);
                 rt.anchoredPosition = new Vector2(-8f, -8f);
-                rt.sizeDelta = new Vector2(130f, 30f);
+                rt.sizeDelta = new Vector2(BadgeWidth, BadgeHeight);
 
                 Image bg = tag.GetComponent<Image>();
                 bg.sprite = BossRushInkSkin.GetSurfaceSprite();
@@ -185,20 +201,23 @@ namespace BossRush
                 bg.raycastTarget = false;
                 BossRushInkSkin.AddInkFrame(bg, BossRushHudColors.Accent, 2.4f);
 
+                // 印章 26、字 20（1080p 约 15 像素）。最长的「险境 Ⅻ · 炼狱」缩到约 18，
+                // 英文「Tier Ⅻ · Inferno」缩到约 14.5，下限 12 留余量，不出省略号。
                 RectTransform sealRect = BossRushInkWidgets.CreateSealBadge(
-                    tag.transform, "象", 21f, BossRushHudColors.AccentFill, new Vector2(-47f, 0f), -6f, false);
+                    tag.transform, "象", 26f, BossRushHudColors.AccentFill, new Vector2(-BadgeWidth * 0.5f + 19f, 0f), -6f, false);
                 Image sealBg = sealRect != null ? sealRect.GetComponent<Image>() : null;
                 TextMeshProUGUI sealGlyph = sealRect != null ? sealRect.GetComponentInChildren<TextMeshProUGUI>(true) : null;
 
                 TextMeshProUGUI label = ZombieModeUIHelper.CreateText(
-                    "Text", tag.transform, string.Empty, 12.5f,
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(12f, 0f), new Vector2(96f, 24f),
+                    "Text", tag.transform, string.Empty, 20f,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(16f, 0f), new Vector2(BadgeWidth - 40f, 34f),
                     TextAlignmentOptions.Center, BossRushHudColors.TextPrimary);
+                label.margin = new Vector4(2f, 2f, 2f, 2f);
                 label.fontStyle = FontStyles.Bold;
                 label.enableWordWrapping = false;
                 label.enableAutoSizing = true;
-                label.fontSizeMin = 9.5f;
-                label.fontSizeMax = 12.5f;
+                label.fontSizeMin = 12f;
+                label.fontSizeMax = 20f;
                 label.overflowMode = TextOverflowModes.Ellipsis;
                 BossRushUI.ApplyGameFont(label);
 
@@ -209,7 +228,7 @@ namespace BossRush
                     SealBg = sealBg,
                     SealGlyph = sealGlyph,
                     Label = label,
-                    Hellfire = RaidTierHellfireUiFx.Ensure(tag.transform, 130f, 30f)
+                    Hellfire = RaidTierHellfireUiFx.Ensure(tag.transform, BadgeWidth, BadgeHeight)
                 };
                 entryBadges[entry] = badge;
             }
@@ -252,15 +271,23 @@ namespace BossRush
                 return;
             }
 
-            const float width = 588f;
-            const float height = 174f;
+            const float width = ConfirmPanelWidth;
+            const float height = ConfirmPanelHeight;
+            const float halfW = width * 0.5f;
+            const float halfH = height * 0.5f;
+            // 行中心（画布单位，面板中心为原点）：标题行、档位行、分隔线、风险收益行、律令行。
+            const float row1Y = halfH - 39f;
+            const float row2Y = halfH - 103f;
+            const float dividerY = halfH - 142f;
+            const float row3Y = halfH - 174f;
+            const float row4Y = halfH - 220f;
 
             confirmStepperRoot = new GameObject("RaidTier_ConfirmStepper", typeof(RectTransform), typeof(Image));
             confirmStepperRoot.transform.SetParent(parent, false);
             RectTransform rt = confirmStepperRoot.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, -152f);
+            rt.anchoredPosition = new Vector2(0f, ConfirmPanelBottomY + halfH);
             rt.sizeDelta = new Vector2(width, height);
 
             confirmPanelBg = confirmStepperRoot.GetComponent<Image>();
@@ -284,12 +311,13 @@ namespace BossRush
             confirmHellfire = RaidTierHellfireUiFx.Ensure(confirmStepperRoot.transform, width, height);
 
             confirmTopStroke = BossRushInkSkin.CreateBrushStroke(
-                confirmStepperRoot.transform, "TopAccent", new Vector2(width - 40f, 4f), new Vector2(0f, 81f), BossRushHudColors.Accent)
+                confirmStepperRoot.transform, "TopAccent", new Vector2(width - 40f, 4f), new Vector2(0f, halfH - 6f), BossRushHudColors.Accent)
                 .GetComponent<Image>();
 
-            // Row 1: 印记 + 标题 + 破境记录 + 展卷详览按钮 (y = +60)
+            // Row 1: 印记 + 标题 + 破境记录 + 展卷详览按钮
+            // 字号按 1080p 约 0.75 倍换算：标题 30（22 像素）、小字 22（16 像素）；单行框高 ≥ 字号×1.45+4。
             RectTransform sealRect = BossRushInkWidgets.CreateSealBadge(
-                confirmStepperRoot.transform, "安", 26f, BossRushHudColors.AccentFill, new Vector2(-264f, 60f), -6f, false);
+                confirmStepperRoot.transform, "安", 40f, BossRushHudColors.AccentFill, new Vector2(-halfW + 40f, row1Y), -6f, false);
             if (sealRect != null)
             {
                 confirmSealBg = sealRect.GetComponent<Image>();
@@ -297,38 +325,41 @@ namespace BossRush
             }
 
             confirmTierLabel = ZombieModeUIHelper.CreateText(
-                "StepTitle", confirmStepperRoot.transform, string.Empty, 16,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-104f, 60f), new Vector2(280f, 28f),
+                "StepTitle", confirmStepperRoot.transform, string.Empty, 30f,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-halfW + 322f, row1Y), new Vector2(500f, 50f),
                 TextAlignmentOptions.MidlineLeft, BossRushHudColors.TextPrimary);
             confirmTierLabel.fontStyle = FontStyles.Bold;
             confirmTierLabel.enableWordWrapping = false;
             confirmTierLabel.enableAutoSizing = true;
-            confirmTierLabel.fontSizeMin = 12.5f;
-            confirmTierLabel.fontSizeMax = 16f;
+            confirmTierLabel.fontSizeMin = 22f;
+            confirmTierLabel.fontSizeMax = 30f;
             confirmTierLabel.overflowMode = TextOverflowModes.Ellipsis;
             BossRushUI.ApplyGameFont(confirmTierLabel);
 
             confirmBestLabel = ZombieModeUIHelper.CreateText(
-                "StepBest", confirmStepperRoot.transform, string.Empty, 12,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(102f, 60f), new Vector2(124f, 24f),
+                "StepBest", confirmStepperRoot.transform, string.Empty, 22f,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(halfW - 276f, row1Y), new Vector2(180f, 38f),
                 TextAlignmentOptions.MidlineRight, BossRushHudColors.TextSecondary);
+            confirmBestLabel.enableWordWrapping = false;
+            confirmBestLabel.fontSizeMin = 16f;
             BossRushUI.ApplyGameFont(confirmBestLabel);
 
             confirmWritBtn = CreateDarkHudButton(
                 "OpenWritBtn", confirmStepperRoot.transform, L10n.T("展卷详览", "Full Writ"),
-                new Vector2(224f, 60f), new Vector2(104f, 28f),
-                BossRushHudColors.ButtonSurface, BossRushHudColors.Accent, BossRushHudColors.TextPrimary, 12.5f,
+                new Vector2(halfW - 96f, row1Y), new Vector2(152f, 46f),
+                BossRushHudColors.ButtonSurface, BossRushHudColors.Accent, BossRushHudColors.TextPrimary, 22f,
                 OpenFullWritModal);
 
-            // Row 2: 0..XII 十三级直选轨 (y = +20)
+            // Row 2: 0..XII 十三级直选轨，档位 60×50、箭头 50×50（原 34×30 / 32×30，命中区只增不减）
             confirmPrevBtn = CreateDarkHudButton(
                 "StepPrev", confirmStepperRoot.transform, "←",
-                new Vector2(-262f, 20f), new Vector2(32f, 30f),
-                BossRushHudColors.SurfaceRaised, BossRushHudColors.Stroke, BossRushHudColors.TextPrimary, 15f,
+                new Vector2(-halfW + 45f, row2Y), new Vector2(50f, 50f),
+                BossRushHudColors.SurfaceRaised, BossRushHudColors.Stroke, BossRushHudColors.TextPrimary, 26f,
                 delegate { StepConfirmTier(-1); });
 
-            const float rungWidth = 34f;
-            const float rungGap = 3f;
+            const float rungWidth = 60f;
+            const float rungHeight = 50f;
+            const float rungGap = 7f;
             float firstCenter = -6f * (rungWidth + rungGap);
             for (int i = 0; i <= RaidTierConfig.MaxTier; i++)
             {
@@ -336,13 +367,13 @@ namespace BossRush
                 float x = firstCenter + i * (rungWidth + rungGap);
                 Button btn = CreateDarkHudButton(
                     "Rung_" + i, confirmStepperRoot.transform, RaidTierConfig.Roman(i),
-                    new Vector2(x, 20f), new Vector2(rungWidth, 30f),
-                    BossRushHudColors.SurfaceRaised, BossRushHudColors.Stroke, BossRushHudColors.TextSecondary, 12f,
+                    new Vector2(x, row2Y), new Vector2(rungWidth, rungHeight),
+                    BossRushHudColors.SurfaceRaised, BossRushHudColors.Stroke, BossRushHudColors.TextSecondary, 24f,
                     delegate { SetConfirmTier(tierIndex); });
 
                 GameObject dotObj = ZombieModeUIHelper.CreateRect(
                     "ClearedLine", btn.transform,
-                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 3f), new Vector2(20f, 2.5f), new Vector2(0.5f, 0.5f));
+                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 5f), new Vector2(30f, 3.5f), new Vector2(0.5f, 0.5f));
                 dotObj.AddComponent<LayoutElement>().ignoreLayout = true;
                 Image dotImg = dotObj.AddComponent<Image>();
                 dotImg.sprite = BossRushUI.GetSolidSprite();
@@ -361,41 +392,64 @@ namespace BossRush
 
             confirmNextBtn = CreateDarkHudButton(
                 "StepNext", confirmStepperRoot.transform, "→",
-                new Vector2(262f, 20f), new Vector2(32f, 30f),
-                BossRushHudColors.SurfaceRaised, BossRushHudColors.Stroke, BossRushHudColors.TextPrimary, 15f,
+                new Vector2(halfW - 45f, row2Y), new Vector2(50f, 50f),
+                BossRushHudColors.SurfaceRaised, BossRushHudColors.Stroke, BossRushHudColors.TextPrimary, 26f,
                 delegate { StepConfirmTier(1); });
 
             // 中部淡线分隔
             BossRushInkSkin.CreateBrushStroke(
-                confirmStepperRoot.transform, "MidDivider", new Vector2(width - 40f, 3f), new Vector2(0f, -4f), BossRushHudColors.Divider);
+                confirmStepperRoot.transform, "MidDivider", new Vector2(width - 40f, 3f), new Vector2(0f, dividerY), BossRushHudColors.Divider);
 
-            // Row 3: 风险 vs 收益左右对照 (y = -24)
+            // Row 3: 风险 vs 收益左右对照
             confirmRiskLabel = ZombieModeUIHelper.CreateText(
-                "StepRisk", confirmStepperRoot.transform, string.Empty, 12.5f,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-138f, -24f), new Vector2(272f, 24f),
+                "StepRisk", confirmStepperRoot.transform, string.Empty, 23f,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-halfW + 265f, row3Y), new Vector2(490f, 40f),
                 TextAlignmentOptions.MidlineLeft, BossRushHudColors.WarningText);
             confirmRiskLabel.enableWordWrapping = false;
             confirmRiskLabel.enableAutoSizing = true;
-            confirmRiskLabel.fontSizeMin = 10f;
-            confirmRiskLabel.fontSizeMax = 12.5f;
+            confirmRiskLabel.fontSizeMin = 18f;
+            confirmRiskLabel.fontSizeMax = 23f;
             BossRushUI.ApplyGameFont(confirmRiskLabel);
 
             confirmBountyLabel = ZombieModeUIHelper.CreateText(
-                "StepBounty", confirmStepperRoot.transform, string.Empty, 12.5f,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(138f, -24f), new Vector2(272f, 24f),
+                "StepBounty", confirmStepperRoot.transform, string.Empty, 23f,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(halfW - 265f, row3Y), new Vector2(490f, 40f),
                 TextAlignmentOptions.MidlineRight, BossRushHudColors.SuccessText);
             confirmBountyLabel.enableWordWrapping = false;
             confirmBountyLabel.enableAutoSizing = true;
-            confirmBountyLabel.fontSizeMin = 10f;
-            confirmBountyLabel.fontSizeMax = 12.5f;
+            confirmBountyLabel.fontSizeMin = 18f;
+            confirmBountyLabel.fontSizeMax = 23f;
             BossRushUI.ApplyGameFont(confirmBountyLabel);
 
-            // Row 4: 当前最高一条律令说明 (y = -58)
+            // Row 4: 当前最高一条律令说明（最长一条中文约 32 字，单行放得下）
             confirmEdictLabel = ZombieModeUIHelper.CreateText(
-                "StepEdict", confirmStepperRoot.transform, string.Empty, 12f,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -58f), new Vector2(width - 40f, 34f),
+                "StepEdict", confirmStepperRoot.transform, string.Empty, 22f,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, row4Y), new Vector2(width - 40f, 40f),
                 TextAlignmentOptions.Center, BossRushHudColors.TextPrimary);
+            confirmEdictLabel.enableWordWrapping = false;
+            confirmEdictLabel.fontSizeMin = 17f;
             BossRushUI.ApplyGameFont(confirmEdictLabel);
+        }
+
+        /// <summary>
+        /// 命令条下沿贴在横幅辉光上方。超宽屏（画布矮于约 1040）上方放不下时整体等比缩小，
+        /// 最低 0.6 倍，仍不压横幅。
+        /// </summary>
+        private static void FitConfirmStepper(RectTransform parent)
+        {
+            if (confirmStepperRoot == null) return;
+            RectTransform rt = confirmStepperRoot.GetComponent<RectTransform>();
+            float scale = 1f;
+            if (parent != null)
+            {
+                float room = parent.rect.height * 0.5f - ConfirmPanelTopMargin - ConfirmPanelBottomY;
+                if (room < ConfirmPanelHeight)
+                {
+                    scale = Mathf.Clamp(room / ConfirmPanelHeight, ConfirmPanelMinScale, 1f);
+                }
+            }
+            rt.localScale = new Vector3(scale, scale, 1f);
+            rt.anchoredPosition = new Vector2(0f, ConfirmPanelBottomY + ConfirmPanelHeight * scale * 0.5f);
         }
 
         private static Button CreateDarkHudButton(

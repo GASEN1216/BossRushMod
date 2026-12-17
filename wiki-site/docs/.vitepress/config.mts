@@ -33,7 +33,7 @@ const base = process.env.DEPLOY_TARGET === 'cloudflare' ? '/' : '/BossRushMod/'
 const SITE_URL = siteUrl(base)
 
 const FEED_HEAD: HeadConfig[] = SITE_URL
-  ? [['link', { rel: 'alternate', type: 'application/rss+xml', title: 'BossRush · 晴岚群岛 Wiki 更新日志', href: `${SITE_URL}feed.xml` }]]
+  ? [['link', { rel: 'alternate', type: 'application/rss+xml', title: '异象 Wiki 更新日志', href: `${SITE_URL}feed.xml` }]]
   : []
 
 /**
@@ -685,9 +685,9 @@ const MSGBOX: Record<string, { color: string; icon: string }> = {
 }
 
 export default defineConfig({
-  // 站名跟着模组名「BossRush · 晴岚群岛」走；英文站名在 locales.en 里单独给
-  title: 'BossRush · 晴岚群岛 Wiki',
-  description: 'Escape from Duckov — BossRush · 晴岚群岛 模组百科',
+  // 站名跟着模组名「异象」（Anomaly）走；英文站名在 locales.en 里单独给
+  title: '异象 Wiki',
+  description: 'Escape from Duckov — 「异象」（Anomaly，原 BossRush · 晴岚群岛）模组百科',
   base,
   cleanUrls: true,
 
@@ -821,13 +821,13 @@ export default defineConfig({
     en: {
       label: 'English',
       lang: 'en',
-      title: 'BossRush · Qinglan Archipelago Wiki',
-      description: 'Escape from Duckov — BossRush · Qinglan Archipelago mod wiki',
+      title: 'Anomaly Wiki',
+      description: 'Escape from Duckov — Anomaly (formerly BossRush · Qinglan Archipelago) mod wiki',
       themeConfig: {
         editLink: { pattern: EDIT_LINK_PATTERN, text: 'Edit this page on GitHub' },
         footer: {
-          message: 'BossRush · Qinglan Archipelago for Escape from Duckov',
-          copyright: '© 2024-2026 BossRush Mod Team',
+          message: 'Anomaly for Escape from Duckov',
+          copyright: '© 2024-2026 Anomaly Mod Team',
         },
       },
     },
@@ -851,8 +851,8 @@ export default defineConfig({
 
     footer: {
       // 英文站的页脚在 locales.en.themeConfig.footer 里覆盖（themeConfig 按语言浅合并）
-      message: '《逃离鸭科夫》模组 BossRush · 晴岚群岛',
-      copyright: '© 2024-2026 BossRush Mod Team',
+      message: '《逃离鸭科夫》模组「异象」（Anomaly）',
+      copyright: '© 2024-2026 Anomaly Mod Team',
     },
   },
 })

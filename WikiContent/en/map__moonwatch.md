@@ -6,7 +6,7 @@ See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonw
 
 ### Getting There & Run Rules
 
-- **Entry**: Once both beacons in **Farm Town** are unlocked, interact with the **Dam Commuter Bus** sign on the east side of the base hall to board with **Auntie Bell**—**free, no BossRush Ticket needed**.
+- **Entry**: Once both beacons in **Farm Town** are unlocked, interact with the **Dam Commuter Bus** sign in the base garage (behind door 13) to board—**free, no BossRush Ticket needed**.
 - **Raid Tiers & Exclusivity**: Choose **Raid Tier 0–12** at the stop before departing (see Map Raid Tiers). Your backpack comes with you and you can only extract from Moonwatch Vale; unavailable while a BossRush mode, Sky Islands, Tidegate or Last Shift Yard trip is active.
 - **Check Auntie Bell First**: She warns you before boarding if the gates will lift today, if the film set lit up last night, or if Old Street is holding a market fair.
 - **First-Visit Protection**: Trip one always drops you on the highway south of town on a quiet run with the **Visitor Center Coach** guaranteed to stay put.
@@ -50,7 +50,7 @@ All ten extractions and hold timers:
 
 ### Auntie Bell, the Old Film & Duty Log
 
-- **Auntie Bell** (east side of the base hall): runs the bus, tracks the old film leads, and settles the Moonwatch Dam duty log.
+- **Auntie Bell** (by the bus sign in the base garage): runs the bus, tracks the old film leads, and settles the Moonwatch Dam duty log.
 - **The Old Film Arc**: Once you speak with the Archaeologist about the flood tracks, raids mark three clues in any order—the ***Dam Evacuation Drill* Screening Sheet** by the film set projector, the **Footprinted Concrete Test Slab** in the batching aggregate yard, and the **Uncut Final Reel** at the bottom of the Central Control 1F archives cabinet. Return the **Uncut Final Reel** alive to **Auntie Bell** for the permanent **Freight Lift Crank** and the **Count Heads First** achievement. An optional water-stained shift log also rests in the Central Control 1F north desk drawer.
 - **Moonwatch Dam Duty Log (12 Entries)**: Completing a feat and **extracting alive** stamps the log (viewable in your in-game Notes). Six entries earn the **Arrival Bell**; all twelve unlock **Perfect Attendance**.
 - **Down in the Gondola**: extract via the **Crest Service Gondola**.

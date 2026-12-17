@@ -1,7 +1,7 @@
 ## Skyburner Dragon Lord
 
 ### Overview
-- The strongest custom boss in BossRush: hovers in the air, 7 skills, two phases, drops the mod's top-tier gear.
+- The strongest original BossRush arena boss: hovers in the air, 7 skills, two phases, drops top-tier Dragon Lord gear.
 
 ### Base Stats
 - HP: 800

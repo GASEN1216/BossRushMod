@@ -901,8 +901,8 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '每图险境档位',
         en: 'Map Raid Tiers',
         icon: 'sys-loot',
-        blurbZh: '7 张官方图与 3 张自研图的 0–12 档累进律令与更高掉率',
-        blurbEn: 'Tier 0–12 cumulative challenges and bonus loot across all 10 raid maps',
+        blurbZh: '7 张官方图与 4 张自研图的 0–12 档累进律令与更高掉率',
+        blurbEn: 'Tier 0–12 cumulative challenges and bonus loot across all 11 raid maps',
       },
       {
         path: '/systems/configuration',

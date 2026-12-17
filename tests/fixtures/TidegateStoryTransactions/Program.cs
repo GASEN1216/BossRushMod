@@ -130,7 +130,7 @@ internal static class Program
             {
                 var lines = story.ArchaeologistFinale();
                 Check(lines.Length == (told == 1 ? 2 : 1), "old ending only gets the missing story");
-                if (told == 1) Check(lines[0][0].Contains("鞋印") && lines[0][1].Contains("footprints"), "tracks first");
+                if (told == 1) Check(lines[0][0].Contains("鞋印") && lines[0][1].Contains("boot prints"), "tracks first");
                 var last = lines[lines.Length - 1];
                 Check(last[0].Contains("纸月亮") && last[1].Contains("paper moon") && !last[0].Contains("坝顶"), "paper moon once");
                 Check(story.Current.Told == told && story.ArchaeologistFinale().Length == lines.Length, "preview does not commit");

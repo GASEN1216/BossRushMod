@@ -103,13 +103,13 @@ const firstSteps = computed(() => [
       <div class="inner">
         <div class="main-title">
           <h1 class="welcome">
-            {{ t('欢迎来到 BossRush · 晴岚群岛 Wiki', 'Welcome to the BossRush · Qinglan Archipelago Wiki') }}
+            {{ t('欢迎来到 异象 Wiki', 'Welcome to the Anomaly Wiki') }}
           </h1>
           <div class="tagline">
             {{
               t(
-                '鸭科夫 / Escape from Duckov 模组「BossRush · 晴岚群岛」的百科，由玩家编写与维护。',
-                'The community-written reference for BossRush · Qinglan Archipelago, a mod for Escape from Duckov.'
+                '《逃离鸭科夫》（Escape from Duckov）大型模组「异象」（原名 BossRush · 晴岚群岛）的百科，由玩家编写与维护。',
+                'The community-written reference for Anomaly (formerly BossRush · Qinglan Archipelago), a mod for Escape from Duckov.'
               )
             }}
           </div>
@@ -171,8 +171,8 @@ const firstSteps = computed(() => [
             <p>
               {{
                 t(
-                  'BossRush 为鸭科夫带来八种竞技玩法、三张独立出击地图与基地养成：持票入场或出海探路，带着战利品回来变强。',
-                  'BossRush expands Duckov with eight modes, three standalone raid maps, and base progression: enter with a ticket or sail out, and bring loot home to grow stronger.'
+                  '「异象」为鸭科夫带来四张独立出击地图、全群系百兽志、12 档险境、BossRush 竞技场玩法、末日丧尸模式与基地养成：带装备直接搜打撤，或持船票进竞技场，带着战利品回来变强。',
+                  'Anomaly expands Duckov with four standalone raid maps, the Bestiary, 12 Raid Tiers, BossRush arena modes, Zombie Mode and base progression: raid with your own gear or enter the arena with a ticket, and bring loot home to grow stronger.'
                 )
               }}
             </p>

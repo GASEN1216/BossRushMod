@@ -1,22 +1,22 @@
-# BossRush · Qinglan Archipelago for Escape from Duckov
+# Anomaly · 异象 for Escape from Duckov
 
 **English** | **[中文](README.md)**
 
 <p align="center">
-  <img src="preview.png" alt="BossRush · Qinglan Archipelago preview" width="400">
+  <img src="preview.png" alt="Anomaly · 异象 preview" width="400">
 </p>
 
 [![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-3612465423-blue?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3612465423)
 [![Game](https://img.shields.io/badge/Game-Escape%20from%20Duckov-orange)](https://store.steampowered.com/app/3167020)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**BossRush · Qinglan Archipelago** (Chinese name: BossRush · 晴岚群岛) is a large gameplay mod for Escape from Duckov; the mod id, namespace and repository are still `BossRush` / `BossRushMod`. It started as a BossRush arena and now includes eight game modes, three standalone raid maps (Sky Islands, Tidegate, Last Shift Yard), original bosses and gear, NPC relationship lines, a story campaign, base buildings, and a long list of runtime stability fixes.
+**Anomaly · 异象** (formerly **BossRush · Qinglan Archipelago**, Chinese: 异象) is a large standalone maps & gameplay expansion mod for Escape from Duckov; for save and plugin compatibility, the internal mod ID, DLL, namespace and repository are still `BossRush` / `BossRushMod`, while **BossRush** now refers strictly to the arena modes inside the mod. It includes four standalone raid maps, the Duckov Bestiary, per-map 0–12 Raid Tiers, seven BossRush arena modes, Zombie Mode, original bosses and gear, NPC relationship lines, a story campaign and base collection/progression systems.
 
 - **Player docs**: [online wiki](https://bossrushmod.pages.dev/) (same text as the in-game wiki, Chinese and English)
 - **Subscribe**: [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3612465423)
 - **Contributing / AI collaboration**: read [AGENTS.md](AGENTS.md) first (written in Chinese)
 
-**v2.7.0** adds the War Writ: choose your lineup, challenge and march at the arena signpost, with omens, calamities and Boss affixes on Hard and Nightmare. The whole UI moves to an ink style, alongside wish-fountain constellations, Relic Nest soul offerings, affinity gift notes and the Hushbell Ward totem; also fixes "Coordinates Above the Clouds" turn-in and post-reload Mod gear loss. See the [v2.7.0 changelog](WikiContent/en/changelog__v2_7_0.md).
+**v2.8.0** renames the mod to **Anomaly (异象)** and adds **Moonwatch Vale** (a Farm Town-sized dam & five-district raid map with seven sub-maps, ten extractions and flood/convoy/prop-moon events), the **Duckov Bestiary** (wild packs, codex banners, regional gear, Archaeologist commissions and Storm Surge), **per-map 0–12 Raid Tiers**, Relic Nest partner upgrades, NPC commissions and blueprints, zero-cash Corruption Zombie Mode with merged hordes, and a unified paper interface with a new Reforge UI. See the [v2.8.0 changelog](WikiContent/en/changelog__v2_8_0.md).
 
 ## What's Inside
 
@@ -31,24 +31,25 @@
 | Blood Hunt (Mode F) | Enter naked with a Ticket and a Bloodhunt Transponder | Four-phase battle royale: constant bleed, kill-to-heal, bounty tracking, fortifications, extraction |
 | Fate Echo (Mode G) | Carry a Ticket and a Fate Echo Relic | Fixed nine waves in three acts, with a nemesis and contracts that counter you |
 | Black Market Duck Cup (Mode H) | The boat at the base dock, one Ticket | You manage instead of fight: sign fighters, read the odds, six matches per season |
-| Zombie Mode | Buy a Zombie Tide Invitation from the base merchant | Standalone survival mode: purification-point economy, a pick after every wave, extraction payout |
+| Zombie Mode | Buy a Zombie Tide Invitation from the base merchant | Standalone survival mode: zero-cash 0–III Corruption Pacts, four loadouts, 7 synergies, merged hordes, extract to cash out or push deeper |
 
 ### Maps
 
 - **9 BossRush arena maps**, selected through the original map UI.
+- **Moonwatch Vale**: reached from the Dam Commuter Bus sign in the base garage (behind door 13) once Farm Town is unlocked; no ticket needed. Features the dam, five valley districts, seven sub-maps, dynamic events (flood, convoy, prop moon), 16 chiefs and ten conditional extractions.
 - **Sky Islands · Qinglan**: a standalone raid map reached from the base boat; no ticket needed. Twelve islands with a main story of repairing wind vanes and star lamps, scavenging and gathering, recipes, resident requests, and the boss the Windeater.
 - **Tidegate**: a seaside town that rises and falls with the tide, reached by raft from the bunker sewer, with the NPC Old Zha, a short story about a lost tide watch, and the boss Sand Boss · Leadline.
 - **Last Shift Yard**: board in the official Hidden Warehouse map by getting your ticket punched by the inspector Yu Xiang. The switch decides which platform each freight train stops at, every stop is a fight, and the yard closes once train 8, the last train, leaves.
 
 ### Bosses, NPCs and Gear
 
-- **Original bosses**: Dragon Descendant, Skyburner Dragon Lord, Phantom Witch.
-- **NPCs**: Awen (courier), Dingdang (goblin smith, reforging), Yu Zhi (nurse), Old Zha in Tidegate, the ticket inspector Yu Xiang at Last Shift Yard, plus the Sky Islands' six permanent residents; supports affinity, gifts and marriage.
-- **Gear**: Dragon Set, Dragon King Set, Frost Set, Thunder Set, Cloud Soar I, Reverse Scale, Inferno Emperor's Realm-Breaking Halberd, Dragon's Breath, Dragon Cannon, Soulreaper's Requiem, Frostmourne, Viper Dagger, Summoning Staff, Energy Shield, Frost Spear, Thunder Ring.
+- **Original bosses**: Dragon Descendant, Skyburner Dragon Lord, Phantom Witch, plus Eclipse Bloom in Experimental Area 37.
+- **NPCs**: Awen (courier), Dingdang (goblin smith, reforging), Yu Zhi (nurse), the Archaeologist, Old Zha in Tidegate, ticket inspector Yu Xiang at Last Shift Yard, the Sky Islands' six permanent residents, plus Auntie Zhong and twelve residents in Moonwatch Vale; supports affinity, gifts and marriage.
+- **Gear**: Dragon Set, Dragon King Set, Frost Set, Thunder Set, Cloud Soar I, Reverse Scale, Inferno Emperor's Realm-Breaking Halberd, Dragon's Breath, Dragon Cannon, Soulreaper's Requiem, Frostmourne, Viper Dagger, Summoning Staff, Energy Shield, Frost Spear, Thunder Ring, plus nine Bestiary regional gear sets and signature gear across all four standalone raid maps (including 17 items in Moonwatch Vale).
 
 ### Systems
 
-Duck King Campaign (six-chapter story), War Writ (pick lineup, challenge and campaign length before an arena run), Arena Backyard (garden, trophy registry, jukebox), Relic Nest (hatch and raise boss hatchlings), collectibles and the album (100 old curios), Field Adventures (greedy chests, odd parcels and risky prototypes), The Duckov Daily, Duckov Codex, random events, affix forging, reforging, StarWish Fountain, death wraiths, mutators, achievements, boss filter, in-game wiki.
+Duckov Bestiary (wild food webs, banners, Archaeologist errands and Storm Surge), per-map Raid Tiers (0–12 independently on all 7 vanilla and 4 standalone raid maps), Duck King Campaign (six-chapter story), War Writ (pick lineup, challenge and campaign length before an arena run), Arena Backyard (garden, trophy registry, jukebox), Relic Nest (hatch undying partners that bring back gifts), collectibles and the album (100 old curios), Field Adventures (greedy chests, odd parcels and risky prototypes), The Duckov Daily, Duckov Codex, random events, affix forging, reforging, StarWish Fountain, death wraiths, mutators, achievements, boss filter, in-game wiki.
 
 Rules, numbers and how to get each item are on the online wiki.
 

@@ -55,7 +55,7 @@ namespace BossRush
                         string.IsNullOrEmpty(track.musicNameEn) ? track.musicName : track.musicNameEn);
                     // 作者名同曲名一样在取用时按语言解析；缺省署模组名
                     entry.author = string.IsNullOrEmpty(track.author)
-                        ? L10n.T("BossRush · 晴岚群岛", "BossRush · Qinglan Archipelago")
+                        ? L10n.T("异象", "Anomaly")
                         : L10n.T(track.author, string.IsNullOrEmpty(track.authorEn) ? track.author : track.authorEn);
                     // switchName 留空：filePath 非空时官方走外部文件路径，不查 FMOD 事件
                     entry.switchName = string.Empty;

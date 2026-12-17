@@ -72,6 +72,13 @@ namespace UnityEngine
     }
 }
 
+namespace FOW
+{
+    // ModRaidSceneBridge 离图前停用本图迷雾 hider（e49d08b3）；夹具只需能编译，表默认空。
+    public class FogOfWarHider { public UnityEngine.GameObject gameObject; public bool enabled = true; }
+    public static class FogOfWarWorld { public static List<FogOfWarHider> HidersList = new List<FogOfWarHider>(); }
+}
+
 namespace Duckov.UI
 {
     public sealed class BlackScreen
@@ -185,6 +192,7 @@ public class LevelManager
 public class SceneLoader
 {
     public static bool IsSceneLoading;
+    public static event Action<SceneLoadingContext> onStartedLoadingScene;
     public static event Action<SceneLoadingContext> onFinishedLoadingScene;
     public static void Finish() { IsSceneLoading = false; onFinishedLoadingScene?.Invoke(new SceneLoadingContext()); }
     public static readonly SceneLoader Instance = new SceneLoader();

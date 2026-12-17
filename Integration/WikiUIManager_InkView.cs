@@ -61,7 +61,7 @@ namespace BossRush
             bool chinese = L10n.IsChinese;
             RectTransform title = BossRushInkSkin.CreateBrushTitle(surface.transform,
                 L10n.T("冒险家日志", "Adventurer's Journal"),
-                L10n.T("Adventurer's Journal", "BossRush · Qinglan"),
+                L10n.T("Adventurer's Journal", "Anomaly"),
                 chinese ? 40f : 26f);
             title.anchoredPosition = new Vector2(0f, 308f);
             if (!chinese) FitEnglishBrushTitle(title);

@@ -392,7 +392,6 @@ namespace BossRush
         }
 
         internal bool CanTalk() { return isActiveAndEnabled && IsBuildingInteractable(); }
-        internal void Board() { if (CanTalk()) OnInteractCompleted(); }
 
         protected override void OnInteractCompleted()
         {
