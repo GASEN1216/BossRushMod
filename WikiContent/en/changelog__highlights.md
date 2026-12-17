@@ -13,4 +13,4 @@
 - **2.6.x**: 100 collectibles and the Collector's Album, in one extra crate slot that leaves vanilla loot alone.
 - **2.7.x**: the War Writ's four challenges, an ink-style UI, cheaper Reforges and the first Donor Item.
 - **2.8.x**: renamed to Anomaly, with the new Moonwatch Vale map, the Duckov Bestiary, Relic Nest partners, per-map Raid Tiers and the Zombie Tide's Corruption.
-- Latest version: v2.8.0.
+- Latest version: v2.8.1.
