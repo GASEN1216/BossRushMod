@@ -230,7 +230,7 @@ namespace BossRush
     }
 
     /// <summary>
-    /// 底部轻提示（审查 A-4，Android Snackbar 口径）：成功操作的一句确认，从下往上淡入、停 2.2 秒、淡出后收起。
+    /// 底部轻提示（审查 A-4，Android Snackbar 口径）：一次操作的一句结果，从下往上淡入、停 2.2 秒、淡出后收起。
     /// 一块面板只有一个实例，连续成功时直接换字重播。不吃点击。
     /// </summary>
     internal sealed class PetNestToast : MonoBehaviour
@@ -243,12 +243,13 @@ namespace BossRush
         private CanvasGroup _group;
         private RectTransform _rect;
         private TextMeshProUGUI _label;
+        private Image _plate;
         private float _baseY;
         private float _elapsed;
 
         internal static PetNestToast Create(Transform parent, Vector2 position)
         {
-            GameObject root = ZombieModeUIHelper.CreateRect("PetNestToast", parent, new Vector2(0.5f, 0.5f), new Vector2(520f, 44f));
+            GameObject root = ZombieModeUIHelper.CreateRect("PetNestToast", parent, new Vector2(0.5f, 0.5f), new Vector2(420f, 44f));
             RectTransform rect = root.GetComponent<RectTransform>();
             rect.anchoredPosition = position;
             Image plate = root.AddComponent<Image>();
@@ -259,6 +260,7 @@ namespace BossRush
 
             PetNestToast toast = root.AddComponent<PetNestToast>();
             toast._rect = rect;
+            toast._plate = plate;
             toast._baseY = position.y;
             toast._group = root.AddComponent<CanvasGroup>();
             toast._group.blocksRaycasts = false;
@@ -276,10 +278,14 @@ namespace BossRush
             return toast;
         }
 
-        internal void Show(string text)
+        internal void Show(string text, bool failed)
         {
             if (string.IsNullOrEmpty(text)) return;
             _label.text = text;
+            _label.color = failed ? BossRushUIColors.DangerText : BossRushUIColors.TextPrimary;
+            Transform stroke = _plate.transform.Find("Stroke");
+            Image edge = stroke != null ? stroke.GetComponent<Image>() : null;
+            if (edge != null) edge.color = failed ? BossRushUIColors.DangerText : BossRushUIColors.SuccessText;
             _elapsed = 0f;
             gameObject.SetActive(true);
             transform.SetAsLastSibling();

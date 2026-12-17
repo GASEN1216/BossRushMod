@@ -42,9 +42,10 @@ files = [
 ]
 config = clean_source((ROOT / 'ModeH/ModeHConfig.cs').read_text(encoding='utf-8-sig'))
 names = ['MinOdds', 'MaxOdds', 'CashBetHouseCutPermille',
-         'CashBetAssumedWinPermilleByOdds', 'CashBetAmounts',
+         'CashBetAssumedWinPermilleByOdds', 'CashBetWalletPercents',
          'CashBetCalibrationMinSamples', 'MinGameQuality', 'MaxGameQuality',
-         'ItemBetMaxPrizeItems', 'ItemBetValuePermille', 'ItemBetPrizeBandLowPermille']
+         'ItemBetMaxPrizeItems', 'ItemBetValuePermille', 'ItemBetPrizeBandLowPermille',
+         'CashBetEntryFeePermille', 'CashBetEntryFeeMin']
 constants = []
 for name in names:
     match = re.search(r'public (?:const|static readonly) [^\n;]+\b' + name + r'\s*=\s*[^;]+;', config)

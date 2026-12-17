@@ -565,6 +565,7 @@ namespace BossRush
             ModeHLoadoutKitRegistry.ResetStaticCaches();
             ModeHFriendlyFireBarrier.ResetStaticCaches();
             ModeHGroupTeamTags.ResetStaticCaches();
+            ModeHGroupBeasts.ResetStaticCaches();
             ModeHCommandCompatibilityRegistry.ResetStaticCaches();
             ModeHMapSupportRegistry.ResetStaticCaches();
             ModeHPresentationAssetCache.ResetStaticCaches();

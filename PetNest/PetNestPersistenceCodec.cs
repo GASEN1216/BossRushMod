@@ -181,7 +181,13 @@ namespace BossRush
               .Int("behaviour", pet.behaviour)
               .Long("lastFeedUtcTicks", pet.lastFeedUtcTicks)
               .Bool("favorite", pet.favorite)
-              .Long("lastSoulFeedDay", pet.lastSoulFeedDay);
+              .Long("lastSoulFeedDay", pet.lastSoulFeedDay)
+              .Int("bond", pet.bond)
+              .Str("memories", pet.memories)
+              .Long("lastGiftDay", pet.lastGiftDay)
+              .Int("soloTrips", pet.soloTrips)
+              .Long("lastHomeTicks", pet.lastHomeTicks)
+              .Str("formerPlaces", pet.formerPlaces);
 
             sb.BeginArray("talents");
             if (pet.talents != null)
@@ -303,6 +309,13 @@ namespace BossRush
             pet.favorite = node.GetBool("favorite", false);
             // SCHEMA+（2026-11-24）：旧档没有献魂日戳，缺省为「从没献过」
             pet.lastSoulFeedDay = node.GetLong("lastSoulFeedDay", 0L);
+            // SCHEMA+（2026-12-03）：旧档没有亲近分、记得的事与送礼日戳，缺省为 0 / 空
+            pet.bond = node.GetInt("bond", 0);
+            pet.memories = node.GetString("memories", null);
+            pet.lastGiftDay = node.GetLong("lastGiftDay", 0L);
+            pet.soloTrips = Math.Max(0, node.GetInt("soloTrips", 0));
+            pet.lastHomeTicks = node.GetLong("lastHomeTicks", 0L);
+            pet.formerPlaces = node.GetString("formerPlaces", null);
 
             pet.talents = new List<PetNestTalentEntry>();
             List<BossRushJsonValue> talentNodes = node.GetArray("talents");
@@ -450,7 +463,7 @@ namespace BossRush
                 r.petChromaA = n.GetString("petChromaA", null);
                 r.petChromaB = n.GetString("petChromaB", null);
                 r.destinationId = n.GetString("destinationId", null);
-                r.riskTier = n.GetInt("riskTier", (int)PetNestRiskTier.Safe);
+                r.riskTier = n.GetInt("riskTier", (int)PetNestTripTier.Short);
                 r.departTicks = n.GetLong("departTicks", 0L);
                 r.returnTicks = n.GetLong("returnTicks", 0L);
                 r.deathRate = n.GetFloat("deathRate", 0f);
@@ -544,6 +557,29 @@ namespace BossRush
             }
             sb.EndArray();
 
+            // 2026-12-09 SCHEMA+：送去别人家的崽；旧档没有这一段
+            sb.BeginArray("adoptions");
+            List<PetNestAdoptionEntry> adoptions = data.adoptions;
+            if (adoptions != null)
+            {
+                for (int i = 0; i < adoptions.Count; i++)
+                {
+                    PetNestAdoptionEntry a = adoptions[i];
+                    if (a == null || string.IsNullOrEmpty(a.npcId)) continue;
+                    sb.BeginObject()
+                      .Str("displayName", a.displayName)
+                      .Str("lineageKey", a.lineageKey)
+                      .Str("personalityId", a.personalityId)
+                      .Str("npcId", a.npcId)
+                      .Long("ticks", a.ticks)
+                      .Bool("shiny", a.shiny)
+                      .Str("chromaA", a.chromaA)
+                      .Str("chromaB", a.chromaB)
+                      .EndObject();
+                }
+            }
+            sb.EndArray();
+
             sb.EndObject();
             return sb.ToString();
         }
@@ -583,7 +619,7 @@ namespace BossRush
                 m.displayName = n.GetString("displayName", null);
                 m.lineageKey = n.GetString("lineageKey", null);
                 m.destinationId = n.GetString("destinationId", null);
-                m.riskTier = n.GetInt("riskTier", (int)PetNestRiskTier.Safe);
+                m.riskTier = n.GetInt("riskTier", (int)PetNestTripTier.Short);
                 m.deathRate = n.GetFloat("deathRate", 0f);
                 m.deathTicks = n.GetLong("deathTicks", 0L);
                 m.careerCount = n.GetInt("careerCount", 0);
@@ -591,6 +627,26 @@ namespace BossRush
                 m.chromaA = n.GetString("chromaA", null);
                 m.chromaB = n.GetString("chromaB", null);
                 data.memorials.Add(m);
+            }
+
+            data.adoptions = new List<PetNestAdoptionEntry>();
+            List<BossRushJsonValue> adoptionNodes = payload.GetArray("adoptions");
+            for (int i = 0; i < adoptionNodes.Count; i++)
+            {
+                BossRushJsonValue n = adoptionNodes[i];
+                if (n == null || n.Kind != BossRushJsonKind.Object) continue;
+                string npcId = n.GetString("npcId", null);
+                if (string.IsNullOrEmpty(npcId)) continue;
+                PetNestAdoptionEntry a = new PetNestAdoptionEntry();
+                a.displayName = n.GetString("displayName", null);
+                a.lineageKey = n.GetString("lineageKey", null);
+                a.personalityId = n.GetString("personalityId", null);
+                a.npcId = npcId;
+                a.ticks = n.GetLong("ticks", 0L);
+                a.shiny = n.GetBool("shiny", false);
+                a.chromaA = n.GetString("chromaA", null);
+                a.chromaB = n.GetString("chromaB", null);
+                data.adoptions.Add(a);
             }
 
             data.Normalize();

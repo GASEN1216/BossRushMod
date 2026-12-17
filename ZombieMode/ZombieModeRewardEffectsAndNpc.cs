@@ -37,7 +37,7 @@ namespace BossRush
                 case ZombieModeRewardType.PurificationPoints:
                 {
                     int points = CalculateZombieModePurificationRewardPoints(bossNode);
-                    runState.PurificationPoints += points;
+                    AddZombieModeEarnedPurificationPoints(points);
                     NotificationText.Push(string.Format(L10n.T("BossRush_ZombieMode_Notify_RewardGranted"), points));
                     return true;
                 }
@@ -91,8 +91,6 @@ namespace BossRush
                     return GrantZombieModeMedicalSupplyReward();
                 case ZombieModeRewardType.ArmorOrHelmet:
                     return GrantZombieModeArmorOrHelmetReward(bossNode);
-                case ZombieModeRewardType.RecycleBackpackJunk:
-                    return RecycleZombieModeBackpackJunkForPurification();
                 case ZombieModeRewardType.PortableSafeZoneDevice:
                     PortableSafeZoneDeviceConfig.EnsureRuntimeFallbackRegistrationShell();
                     if (TryGiveZombieModeItemToPlayerOrDrop(BossRushItemIds.PortableSafeZoneDevice))
@@ -168,6 +166,16 @@ namespace BossRush
                 case ZombieModeRewardType.BattlefieldCurseTrap:
                 case ZombieModeRewardType.BattlefieldBlackHole:
                 case ZombieModeRewardType.BattlefieldGravityDrag:
+                case ZombieModeRewardType.MeleeSweepRange:
+                case ZombieModeRewardType.MeleeFlurry:
+                case ZombieModeRewardType.MeleeDashSlash:
+                case ZombieModeRewardType.MeleeCritMastery:
+                case ZombieModeRewardType.EngineerAutoTurret:
+                case ZombieModeRewardType.EngineerTurretOverclock:
+                case ZombieModeRewardType.EngineerFortressRepair:
+                case ZombieModeRewardType.DemoMartyrBlast:
+                case ZombieModeRewardType.DemoChainDetonation:
+                case ZombieModeRewardType.DemoBlastRadius:
                     return ApplyZombieModeOptionReward(rewardType);
 
                 case ZombieModeRewardType.NextNodeFreeRefresh:
@@ -185,7 +193,7 @@ namespace BossRush
                 {
                     if (runState.FreeRefreshesRemainingCurrentNode >= ZombieModeTuning.FreeRefreshCapPerNode)
                     {
-                        runState.PurificationPoints += 30;
+                        AddZombieModeEarnedPurificationPoints(30);
                         NotificationText.Push(string.Format(L10n.T("BossRush_ZombieMode_Notify_RewardGranted"), 30));
                     }
                     else
@@ -222,6 +230,16 @@ namespace BossRush
                     {
                         granted = TryGiveRandomItemByTags(ZombieModeRewardTagMeleeWeapon, 2, ZombieModeTuning.StarterMaxQuality);
                     }
+                    else if (runState.StarterLoadout == ZombieModeStarterLoadout.Engineer)
+                    {
+                        granted = TryGiveRandomItemByTags(ZombieModeRewardTagGun, 2, ZombieModeTuning.StarterMaxQuality);
+                        PortableSafeZoneDeviceConfig.EnsureRuntimeFallbackRegistrationShell();
+                        granted |= TryGiveZombieModeItemToPlayerOrDrop(BossRushItemIds.PortableSafeZoneDevice);
+                    }
+                    else if (runState.StarterLoadout == ZombieModeStarterLoadout.Demolitionist)
+                    {
+                        granted = TryGiveZombieModeOfficialGrenades(3, false);
+                    }
 
                     granted |= TryGiveRandomItemByTags(ZombieModeRewardTagWeapon, 2, ZombieModeTuning.StarterMaxQuality);
                     if (granted)
@@ -233,22 +251,8 @@ namespace BossRush
                     return true;
                 }
 
-                case ZombieModeRewardType.RandomSupply:
                 default:
-                    bool supplyGranted = false;
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagMedic, 1, 4);
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagMedical, 1, 4);
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagHealing, 1, 4);
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagAmmo, 1, 4);
-                    supplyGranted |= TryGiveRandomItemByTags(ZombieModeRewardTagBullet, 1, 4);
-                    if (supplyGranted)
-                    {
-                        NotificationText.Push(L10n.T("BossRush_ZombieMode_Reward_RandomSupply"));
-                    }
-                    else
-                    {
-                        GrantZombieModeFallbackPurificationReward("RandomSupply", 60);
-                    }
+                    GrantZombieModeFallbackPurificationReward("UnknownReward", 60);
                     return true;
             }
         }
@@ -418,9 +422,10 @@ namespace BossRush
             }
 
             // 临时 NPC 的创建者决定支付策略；商店不推断玩法模式。
-            interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Purification(
-                price => CanAffordZombieModePurificationPointsForRealNpc(npc.transform, price),
-                price => TrySpendZombieModePurificationPointsForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy"));
+            interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Requisition(
+                ZombieModeTuning.FieldRequisitionCostPerService,
+                price => CanAffordZombieModeRequisitionForRealNpc(npc.transform, price),
+                price => TrySpendZombieModeRequisitionForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy"));
 
             return npc;
         }
@@ -553,47 +558,36 @@ namespace BossRush
                    IsZombieModeRunValid(marker.RunId);
         }
 
-        public bool CanAffordZombieModePurificationPointsForRealNpc(Component component, int cost)
-        {
-            if (!IsZombieModeTemporaryRealNpc(component))
-            {
-                return false;
-            }
-
-            return cost <= 0 || runState.PurificationPoints >= cost;
-        }
-
-        public bool TrySpendZombieModePurificationPointsForRealNpc(Component component, int cost, string reason)
-        {
-            if (!IsZombieModeTemporaryRealNpc(component))
-            {
-                return false;
-            }
-
-            return SpendZombieModePurificationPoints(cost, reason);
-        }
-
-        public void RefundZombieModePurificationPointsForRealNpc(Component component, int cost, bool shouldRefund)
-        {
-            if (!shouldRefund || cost <= 0 || !IsZombieModeTemporaryRealNpc(component))
-            {
-                return;
-            }
-
-            runState.PurificationPoints += cost;
-        }
-
-        public int GetZombieModePurificationPointsForRealNpcUi(Component component)
+        internal bool CanAffordZombieModeRequisitionForRealNpc(Component component, int serviceFee)
         {
             return IsZombieModeTemporaryRealNpc(component)
-                ? runState.PurificationPoints
-                : 0;
+                && runState.FieldRequisitionCharges >= ZombieModeTuning.RequisitionFeeForService(serviceFee);
+        }
+
+        internal bool TrySpendZombieModeRequisitionForRealNpc(Component component, int serviceFee, string reason)
+        {
+            return CanAffordZombieModeRequisitionForRealNpc(component, serviceFee)
+                && (serviceFee <= 0 || TrySpendZombieModeFieldRequisitionCharge(reason));
+        }
+
+        internal void RefundZombieModeRequisitionForRealNpc(Component component, int serviceFee, bool shouldRefund)
+        {
+            if (shouldRefund && serviceFee > 0 && IsZombieModeTemporaryRealNpc(component))
+            {
+                RefundZombieModeFieldRequisitionCharge("ZombieModeRealNpcServiceFailed");
+            }
+        }
+
+        internal int GetZombieModeRequisitionsForRealNpcUi(Component component)
+        {
+            return IsZombieModeTemporaryRealNpc(component) ? runState.FieldRequisitionCharges : 0;
         }
 
         public string GetZombieModeNpcHealCurrencyLabel(Component component, int cost)
         {
             return IsZombieModeTemporaryRealNpc(component)
-                ? L10n.T("治疗（净化点 " + cost + "）", "Heal (Purification " + cost + ")")
+                ? string.Format(L10n.T("BossRush_ZombieMode_Npc_HealForRequisition"),
+                    ZombieModeTuning.RequisitionFeeForService(cost))
                 : L10n.T("治疗（￥" + cost + "）", "Heal ($" + cost + ")");
         }
 

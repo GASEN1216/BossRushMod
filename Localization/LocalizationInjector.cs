@@ -23,44 +23,12 @@ namespace BossRush
         // ============================================================================
         // 船票本地化数据
         // ============================================================================
-        private const string TICKET_NAME_CN = "BossRush 船票";
-        private const string TICKET_NAME_EN = "BossRush Ticket";
-        private const string TICKET_DESC_CN = "皱巴巴的单程票，上面有阿稳的签章。\n<color=#BBBBBB>带船票去路牌选图出发。空装入场为白手起家。</color>";
-        private const string TICKET_DESC_EN = "A crumpled one-way ticket stamped by Awen.\n<color=#BBBBBB>Take it to the sign and choose a map. Enter empty-handed for From Scratch.</color>";
-
-        // ============================================================================
-        // 生日蛋糕本地化数据
-        // ============================================================================
-        private const string CAKE_NAME_CN = "生日蛋糕";
-        private const string CAKE_NAME_EN = "Birthday Cake";
-        private const string CAKE_DESC_CN = "奶油顶上插着一根歪歪扭扭的蜡烛，卡片上写着：祝你永远开开心心快快乐乐！——来自小猪鲨的祝福\n<color=#BBBBBB>可以吃，也可以送给叮当或羽织（好感度 +150）。</color>";
-        private const string CAKE_DESC_EN = "A crooked candle sits in the icing. The card reads: May you always be happy! — Blessings from Little Pig Shark\n<color=#BBBBBB>Eat it, or give it to Dingdang or Yu Zhi (+150 affinity).</color>";
-
-        // ============================================================================
-        // Wiki Book 本地化数据
-        // ============================================================================
-        private const string WIKI_BOOK_NAME_CN = "冒险家日志";
-        private const string WIKI_BOOK_NAME_EN = "Adventurer's Journal";
-        private const string WIKI_BOOK_DESC_CN = "封皮磨毛了的厚本子，边角卷着折痕，看得出阿稳一路翻了又翻。";
-        private const string WIKI_BOOK_DESC_EN = "A thick notebook with a scuffed cover and dog-eared corners. Awen has clearly flipped through it again and again.";
-
-        // ============================================================================
-        // 龙裔遗族Boss本地化数据
-        // ============================================================================
-        private const string DRAGON_DESCENDANT_NAME_CN = "龙裔遗族";
-        private const string DRAGON_DESCENDANT_NAME_EN = "Dragon Descendant";
-        private const string DRAGON_DESCENDANT_RESURRECTION_CN = DragonDescendantConfig.ResurrectionDialogue;
-        private const string DRAGON_DESCENDANT_RESURRECTION_EN = DragonDescendantConfig.ResurrectionDialogueEN;
-
-        // ============================================================================
-        // 快递员NPC本地化数据
-        // ============================================================================
         private const string COURIER_NAME_CN = "阿稳";
         private const string COURIER_NAME_EN = "Awen";
         private const string COURIER_SERVICE_CN = "快递服务";
         private const string COURIER_SERVICE_EN = "Courier Service";
-        private const string COURIER_SERVICE_UNAVAILABLE_CN = "快递服务暂未开放，敬请期待！";
-        private const string COURIER_SERVICE_UNAVAILABLE_EN = "Courier service coming soon!";
+        private const string COURIER_SERVICE_UNAVAILABLE_CN = "快递这会儿歇业，过会儿再来。";
+        private const string COURIER_SERVICE_UNAVAILABLE_EN = "Courier desk is closed for now. Check back later.";
         private const string COURIER_FLEE_CN = "退后，弄坏了要赔的。";
         private const string COURIER_FLEE_EN = "Back off. You break it, you pay.";
         private const string COURIER_CHEER_CN = "加油。我压了你，别让我亏。";
@@ -177,7 +145,7 @@ namespace BossRush
         {
             new string[] { "新面孔？我是阿稳，跑这片的快递。", "New face? I'm Awen. I run deliveries around here." },
             new string[] { "哪条路能走，哪儿有麻烦，我多少知道些。", "I know the routes. And where the trouble is." },
-            new string[] { "这本书拿着，装备和玩法都能查。", "Take this book. It covers the gear and the modes." },
+            new string[] { "这本书拿着，装备和各地的规矩都能查。", "Take this book. It covers the gear and how things work out here." },
             new string[] { "东西带不动就找我寄存，价钱写得明白。", "Need storage? Come find me. The prices are posted." }
         };
 
@@ -235,7 +203,7 @@ namespace BossRush
             new string[] { "我送货撞见过龙皇。那单差点成了最后一单。", "I met the Dragon Lord on a delivery. Nearly my last one." },
             new string[] { "龙皇的鳞片值钱，剥鳞片的活儿可别找我。", "Dragon Lord scales sell well. Don't ask me to peel them off." },
             new string[] { "龙皇一发火，半边天都红了。快递差点烤熟。", "The Dragon Lord lit up half the sky. Nearly roasted my parcels." },
-            new string[] { "龙王之冕和龙王鳞铠？得去找龙皇拿。", "Want the Dragon King's Crown and Scale Mail? Ask the dragon." },
+            new string[] { "龙皇之冕和龙皇鳞铠？得去找龙皇拿。", "Want the Dragon Lord's Crown and Scale Mail? Ask the dragon." },
             new string[] { "龙皇的单我不接。收件人烧成灰，签收栏谁来签？", "I don't take Dragon Lord orders. Who signs the slip once the recipient is ash?" },
 
             // ============ 火龙相关 ============
@@ -274,8 +242,8 @@ namespace BossRush
             new string[] { "有飞行图腾也得看路，天上可没护栏。", "Watch where you fly. No railings up there." },
 
             // ============ 成就系统相关 ============
-            new string[] { "成就勋章收了几枚？让我开开眼。", "How many medals now? Let's see them." },
-            new string[] { "成就奖励记得去领，别光顾着打下一场。", "Claim your achievement rewards before the next fight." },
+            new string[] { "勋章收了几枚？让我开开眼。", "How many medals now? Let's see them." },
+            new string[] { "攒够勋章记得去领赏，别光顾着打下一场。", "Claim your medal rewards before the next fight." },
             new string[] { "难拿的勋章慢慢来。我送急件也得认路。", "Take your time with the hard medals. Even express needs a route." },
 
             // ============ 新物品相关 ============
@@ -330,12 +298,12 @@ namespace BossRush
             new string[] { "龙裔遗族烧起来的时候，我在三条街外数单子。", "When the Dragon Descendant flares up, I'm three streets away counting slips." },
 
             // ============ 龙裔套装 ============
-            new string[] { "龙裔和龙王套装都能把火伤转成回血。得穿齐。", "Both dragon sets turn fire damage into healing. Wear the full set." },
+            new string[] { "龙裔和龙皇套装都能把火伤转成回血。得穿齐。", "Both dragon sets turn fire damage into healing. Wear the full set." },
             new string[] { "穿龙裔套的人走路带风，我送货可没这待遇。", "People in the dragon set walk like they own the road. I don't get that on deliveries." },
 
-            // ============ 龙王套装 ============
-            new string[] { "龙王套踩过的地方，路面都得重铺。这笔账谁认？", "The road needs repaving wherever the Dragon King set has stepped. Who pays for that?" },
-            new string[] { "龙王套能连冲两下，先六米再三米，冲前看脚下。", "The Dragon King set dashes twice, six meters then three. Look before you go." },
+            // ============ 龙皇套装 ============
+            new string[] { "龙皇套踩过的地方，路面都得重铺。这笔账谁认？", "The road needs repaving wherever the Dragon Lord set has stepped. Who pays for that?" },
+            new string[] { "龙皇套能连着窜出两截，落脚前先看好路。", "The Dragon Lord set dashes twice in a row. Watch where you land." },
 
             // ============ 逆鳞 ============
             new string[] { "逆鳞能救急，用一次就碎。别拿它试着玩。", "Reverse Scale can save you once. Don't waste it testing your luck." },
@@ -348,14 +316,14 @@ namespace BossRush
             new string[] { "龙息那把枪的味道，我隔着箱子都闻得见。", "I can smell that Dragon's Breath gun through the crate." },
 
             // ============ 霜之哀伤 ============
-            new string[] { "霜之哀伤右键能叫亡灵帮忙，省点自己的力气。", "Right-click with Frostmourne to call undead help." },
+            new string[] { "霜之哀伤冷得邪门，挥起来还能把亡灵招出来帮忙。", "Frostmourne is wicked cold - wield it right and it even calls up undead help." },
             new string[] { "霜之哀伤寒气太重，我送货一律戴手套。", "Frostmourne runs so cold I wear gloves whenever I carry it." },
 
             // ============ 焚天龙铳 ============
             new string[] { "龙皇那炮响过一回，我耳朵嗡嗡响了半个月。", "That cannon went off once. My ears rang for two weeks." },
 
             // ============ 地图 ============
-            new string[] { "新手先去DEMO终极挑战，场地平，好看清路。", "Start with DEMO Ultimate Challenge. Flat ground, clear sightlines." },
+            new string[] { "头一回去，先挑DEMO终极挑战，场地平，好看清路。", "First time out? Try DEMO Ultimate Challenge. Flat ground, clear sightlines." },
             new string[] { "雪地的单最难送。字迹一冻，收件人是谁都看不清。", "Snow deliveries are the worst. Once the ink freezes I can't read the name." },
             new string[] { "J-Lab的单我不爱送，总觉得背后有人看。", "I hate J-Lab deliveries. Always feels like someone's watching." },
             new string[] { "迷宫拐角多，别光盯着眼前那个Boss。", "Lots of corners in the Maze. Watch more than the boss in front." },
@@ -398,7 +366,7 @@ namespace BossRush
             new string[] { "出发前看看对手名单，不想碰的划掉。", "Check the roster before you go. Cross off anyone you don't want to meet." },
 
             // ============ 配置选项 ============
-            new string[] { "波次间隔越短，我喝可乐的时间越少。", "The shorter the wave gap, the less time I get for cola." },
+            new string[] { "一波接一波催得太紧，我连喝口可乐的空都没有。", "The waves come so tight I barely get time for cola." },
 
             // ============ 掉落/战利品 ============
             new string[] { "箱子该拿就拿，别打完一转身把战利品忘了。", "Check the crates. Don't walk off and leave your loot behind." },
@@ -430,13 +398,13 @@ namespace BossRush
             new string[] { "带尸潮信标能跳过准备读秒，想好了再用。", "A Zombie Tide Beacon skips the prep countdown. Be ready." },
 
             // ============ 变异词条系统（v2.2.0） ============
-            new string[] { "开场看看左边抽到的变异词条，别闷头冲。", "Check your mutators on the left before charging in." },
-            new string[] { "词条抽到什么算什么，我抽到过一张欠条。", "You take whatever the mutators give you. I once drew an IOU." },
+            new string[] { "开场先留意这回碰上的怪风向，别闷头冲。", "Watch for whatever strange twist each run brings before charging in." },
+            new string[] { "异变这事说不准，我上回还摸出一张欠条。", "Mutators are unpredictable. I once drew an IOU." },
             new string[] { "变异这词儿让我起鸡皮疙瘩，J-Lab 常说。", "'Mutation'... that word gives me chills. J-Lab used to say it." },
 
             // ============ 新装备货源（P0 五把武器 2026-09 已批出库；霜雷两套装同批） ============
             new string[] { "毒蛇匕首那批新武器送到叮当那儿了，熟了去问。", "Dingdang has the new weapons, Viper Dagger included. Ask once you're on good terms." },
-            new string[] { "霜雷两套甲在叮当里屋，六级交情才肯拿出来。", "Dingdang keeps the frost and thunder sets in the back. Level six to see them." },
+            new string[] { "霜雷两套甲在叮当里屋，得跟叮当处熟透了才肯拿出来。", "Dingdang keeps the frost and thunder sets in the back. You have to be good friends to see them." },
 
             // 近期内容：入口、去处与用途各说一件，旧下标不变。
             new string[] { "去会宿敌？信物、船票、自己的家伙，一样别落。", "Off to meet your nemesis? Relic, ticket, your own gear. Don't leave one behind." },
@@ -503,92 +471,6 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 物品本地化注入的公共形态：中文名键、英文名键、规范 BossRush_* 键各注一条显示名，
-        /// 再按 "&lt;key&gt;_Desc" 注三条描述，最后按 typeId 注 "Item_&lt;id&gt;" 与 "Item_&lt;id&gt;_Desc"。
-        ///
-        /// 船票 / 生日蛋糕 / Wiki Book 此前各抄了一遍这段（三个方法结构逐行相同，
-        /// 只差常量名和那一个规范 key 字面量）。收成一处后**注入的 key 与内容逐字不变**。
-        ///
-        /// 注意一个 grep 上的差别：`BossRush_Ticket_Desc` / `BossRush_BirthdayCake_Desc` /
-        /// `BossRush_WikiBook_Desc` 这三个 key 此前是源码里的字面量，现在由
-        /// `canonicalKey + "_Desc"` 在运行时拼出，源码里 grep 不到。
-        /// 运行时注册的 key 完全一样，只是找它们要按 canonicalKey 找。
-        /// </summary>
-        private static void InjectItemLocalization(
-            int typeId,
-            string nameKeyCn,
-            string nameKeyEn,
-            string canonicalKey,
-            string displayName,
-            string description)
-        {
-            // 注入中英文键
-            LocalizationHelper.InjectLocalization(nameKeyCn, displayName);
-            LocalizationHelper.InjectLocalization(nameKeyEn, displayName);
-            LocalizationHelper.InjectLocalization(canonicalKey, displayName);
-
-            LocalizationHelper.InjectLocalization(nameKeyCn + "_Desc", description);
-            LocalizationHelper.InjectLocalization(nameKeyEn + "_Desc", description);
-            LocalizationHelper.InjectLocalization(canonicalKey + "_Desc", description);
-
-            // 注入物品 ID 键
-            if (typeId > 0)
-            {
-                string itemKey = "Item_" + typeId;
-                LocalizationHelper.InjectLocalization(itemKey, displayName);
-                LocalizationHelper.InjectLocalization(itemKey + "_Desc", description);
-            }
-        }
-
-        /// <summary>
-        /// 注入船票本地化
-        /// </summary>
-        public static void InjectTicketLocalization(int typeId)
-        {
-            InjectItemLocalization(
-                typeId,
-                TICKET_NAME_CN,
-                TICKET_NAME_EN,
-                "BossRush_Ticket",
-                L10n.T(TICKET_NAME_CN, TICKET_NAME_EN),
-                L10n.T(TICKET_DESC_CN, TICKET_DESC_EN));
-        }
-
-        /// <summary>
-        /// 注入生日蛋糕本地化
-        /// </summary>
-        public static void InjectCakeLocalization(int typeId)
-        {
-            InjectItemLocalization(
-                typeId,
-                CAKE_NAME_CN,
-                CAKE_NAME_EN,
-                "BossRush_BirthdayCake",
-                L10n.T(CAKE_NAME_CN, CAKE_NAME_EN),
-                L10n.T(CAKE_DESC_CN, CAKE_DESC_EN));
-        }
-
-        /// <summary>
-        /// 注入 Wiki Book 本地化
-        /// </summary>
-        public static void InjectWikiBookLocalization(int typeId)
-        {
-            string displayName = L10n.T(WIKI_BOOK_NAME_CN, WIKI_BOOK_NAME_EN);
-            string description = L10n.T(WIKI_BOOK_DESC_CN, WIKI_BOOK_DESC_EN);
-
-            InjectItemLocalization(
-                typeId, WIKI_BOOK_NAME_CN, WIKI_BOOK_NAME_EN, "BossRush_WikiBook",
-                displayName, description);
-
-            // 注入 Unity 预制体中使用的本地化键（冒险家日志）
-            // 预制体 displayName 字段设置为 "冒险家日志"，游戏会用它作为本地化键查找
-            LocalizationHelper.InjectLocalization("冒险家日志", displayName);
-            LocalizationHelper.InjectLocalization("冒险家日志_Desc", description);
-
-            ModBehaviour.DevLog("[LocalizationInjector] Wiki Book 本地化注入完成");
-        }
-
-        /// <summary>
         /// 注入丧尸模式本地化
         /// </summary>
         public static void InjectZombieModeLocalization()
@@ -596,6 +478,7 @@ namespace BossRush
             ZombieTideInvitationConfig.InjectLocalization();
             ZombieTideBeaconConfig.InjectLocalization();
             PortableSafeZoneDeviceConfig.InjectLocalization();
+            ZombieModeHordeLocalization.Inject();
             // 尸潮邀请函 / 信标的名称与描述只有一份事实来源：各自 Config 的常量（上面的 InjectLocalization）。
             // 这里不再对同一个 key 二次注入，否则写死的文案会静默覆盖配置里的版本。
             InjectZombieModeString("BossRush_PortableSafeZoneDevice", "便携安全区装置", "Portable Safe-Zone Device");
@@ -608,37 +491,42 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Notify_PortableSafeZoneNotZombieMode", "便携安全区装置只能在丧尸模式中使用。", "The Portable Safe-Zone Device can only be used in Zombie Mode.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_PortableSafeZoneUnavailable", "当前阶段无法部署安全区。", "The safe zone cannot be deployed during the current phase.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_PortableSafeZoneDeployed", "便携安全区已部署。", "Portable safe zone deployed.");
-            InjectZombieModeString("BossRush_ZombieMode_Notify_RecycledBackpackJunk", "已回收 {0} 件背包废品，获得 {1} 净化点。", "Recycled {0} backpack junk items and gained {1} Purification Points.");
+            InjectZombieModeString("BossRush_ZombieMode_DropBubble_Stars", "涌动 +{0}", "Surge +{0}");
+            InjectZombieModeString("BossRush_ZombieMode_DropBubble_Ammo", "同口径弹药 +{0}", "Caliber Ammo +{0}");
+            InjectZombieModeString("BossRush_ZombieMode_DropBubble_EliteBox", "精英战利品匣 ×{0}", "Elite Lootbox x{0}");
+            InjectZombieModeString("BossRush_ZombieMode_DropBubble_EliteBoxConverted", "精英匣折算 ×{0}", "Converted Lootbox x{0}");
             InjectZombieModeString("BossRush_ZombieMode", "末日丧尸模式", "Zombie Mode");
             InjectZombieModeString("BossRush_ZombieMode_WaitingStarterChoice", "选择初始流派", "Choose starter class");
             InjectZombieModeString("BossRush_ZombieMode_Active", "尸潮来袭", "Zombie tide incoming");
             InjectZombieModeString("BossRush_ZombieMode_Exiting", "正在撤离", "Extracting");
             InjectZombieModeString("BossRush_ZombieMode_EntryName", "末日丧尸", "Zombie Mode");
             InjectZombieModeString("BossRush_ZombieMode_InvitationUseDesc", "使用：选择末日丧尸模式地图", "Use: choose a Zombie Mode map");
-            InjectZombieModeString("BossRush_ZombieMode_EntryDesc", "在原版地图中迎接无限尸潮，每 5 波 Boss 节点提供撤离机会。", "Face an endless zombie tide on classic maps. Extract every 5 waves at a Boss node.");
+            InjectZombieModeString("BossRush_ZombieMode_EntryDesc", "深入各地战区迎接无尽尸潮，缔结腐化契约、汲取异变涌动、掌控支援令并在 Boss 节点撤离。", "Face endless zombie waves across the sectors with free Corruption Pacts, Surge overcharges, Field Requisitions, and Boss-node extractions.");
             InjectZombieModeString("BossRush_ZombieMode_MapEntryPrefix", "末日丧尸 - {0}", "Zombie Mode - {0}");
             InjectZombieModeString("BossRush_ZombieMode_NoInvitation", "需要 1 张尸潮邀请函。", "Requires 1 Zombie Tide Invitation.");
             InjectZombieModeString("BossRush_ZombieMode_NoMaps", "没有可用的末日丧尸模式地图。", "No Zombie Mode maps are available.");
             InjectZombieModeString("BossRush_ZombieMode_OpenMapFailed", "无法打开地图选择界面。", "Could not open the map selection UI.");
             InjectZombieModeString("BossRush_ZombieMode_NotInitialized", "末日丧尸模式尚未初始化。", "Zombie Mode is not initialized.");
             InjectZombieModeString("BossRush_ZombieMode_OtherModeActive", "已经有另一个模式在进行。", "Another mode is already running.");
-            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Title", "投入现金兑换初始净化点数", "Convert Cash to Initial Purification Points");
-            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Body", "兑换比例：100 现金 = 1 点局内净化点。撤离时剩下的净化点按 1 点 = 1 现金结算，失败或阵亡全部清空。也可以不投入直接出发。", "Rate: 100 cash = 1 run-only Purification Point. Points left when you extract pay out 1:1 as cash; failing or dying loses them all. You can also go in with nothing.");
-            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_AmountLabel", "投入金额", "Investment Amount");
-            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Confirm", "投入并出发", "Invest & Deploy");
-            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_SkipZero", "不投入，直接出发", "Deploy Without Cash");
+            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Title", "末日出征整备卷 · 腐化契约", "Deployment Scroll · Corruption Pact");
+            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Body", "零货币入场：自主择定契约深度换取战力、掉落品质与撤离倍率，右侧同步整备永久勋章圣殿。", "Zero-cash entry: pick your Corruption Pact tier for power, loot quality and bounty multiplier; upgrade permanent Sanctuary seals on the right.");
+            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Hint", "快捷键 [1-4] 切换契约阶位 · 阵亡仍保留 50% 丧尸勋章 · Enter/点击出征", "Hotkeys [1-4] switch Pact tiers · 50% Medals kept on death · Enter or click to deploy");
+            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_AmountLabel", "契约阶位", "Pact Tier");
+            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Confirm", "以「{0}」出征", "Deploy ({0})");
+            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_SkipZero", "以净土契约出发", "Deploy Clean");
             InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Cancel", "返回", "Back");
             InjectZombieModeString("BossRush_ZombieMode_CashPrompt_NotEnough", "现金不足。", "Not enough cash.");
             InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Balance", "余额", "Balance");
             InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Max", "全部", "Max");
-            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Preview", "投入 {0:n0} 现金 → 初始净化点数 {1:n0}", "Invest {0:n0} cash → {1:n0} initial purification points");
-            InjectZombieModeString("BossRush_ZombieMode_Starter_Title", "选择初始流派", "Choose Starter Class");
+            InjectZombieModeString("BossRush_ZombieMode_CashPrompt_Preview", "初始腐化 {0}%", "Initial Corruption {0}%");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Title", "择定开局流派", "Choose Starter Class");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Subtitle", "进入第一波准备期前必须选择，无法重选。", "Required before the first preparation. Cannot be changed.");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_SubtitleEx", "已携「{0}」({1}% 初始腐化) · 每波配发 {2} 枚支援令 · 按 [1-4] 或点击择定", "Pact [{0}] ({1}% Corruption) · {2} Requisitions/wave · Press [1-4] or click");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Melee", "近战求生", "Melee Survivor");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Melee_Desc", "一把近战、够用的药粮、一身甲。", "A melee weapon, enough meds and food, and a set of armor.");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Gunner", "枪械突围", "Gunner");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Gunner_Desc", "一把枪、一盒弹药、几口药粮、一身甲。", "A gun, a box of ammo, some meds and food, and a set of armor.");
-            InjectZombieModeString("BossRush_ZombieMode_Starter_Select", "选择", "Select");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Select", "锁定出战", "Select");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Confirmed", "已锁定开局：{0}", "Starter locked: {0}");
             InjectZombieModeString("BossRush_ZombieMode_Coop_WaitingTitle", "等待其他玩家确认", "Waiting for player confirmation");
             InjectZombieModeString("BossRush_ZombieMode_Coop_StartTitle", "开始尸潮？", "Start the tide?");
@@ -648,7 +536,13 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Coop_SkippedNoCharge", "本场已开始，你将旁观；未扣取入场资源，下一场可参加。", "This run has started. You will spectate without an entry charge and can join the next run.");
             InjectZombieModeString("BossRush_ZombieMode_Coop_SkippedRefundPending", "本场旁观；暂扣现金和邀请函退款处理中，请返回原存档领取。下一场可参加。", "You will spectate. Held cash and invitation refunds are pending for your original save; you can join the next run.");
             InjectZombieModeString("BossRush_ZombieMode_Coop_SkippedRefunded", "本场旁观；暂扣现金和邀请函已退还，下一场可参加。", "You will spectate. Held cash and invitation have been refunded; you can join the next run.");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Seal_Melee", "刃", "BLADE");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Seal_Gunner", "铳", "GUN");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Seal_Engineer", "工", "ENG");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Seal_Demo", "爆", "BOOM");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_LockSeal", "锁", "LOCK");
             InjectZombieModeString("BossRush_ZombieMode_Hud_Wave", "第 {0} 波", "Wave {0}");
+            InjectZombieModeString("BossRush_ZombieMode_Hud_Corruption", "腐化 {0} ({1} · +{2}%伤 · ×{3})", "Corruption {0} ({1} · +{2}% DMG · x{3})");
             InjectZombieModeString("BossRush_ZombieMode_Hud_Pollution", "污染 {0} ({1})", "Pollution {0} ({1})");
             InjectZombieModeString("BossRush_ZombieMode_Hud_PollutionTier_Base", "基础", "Base");
             InjectZombieModeString("BossRush_ZombieMode_Hud_PollutionTier_I", "I 阶", "Tier I");
@@ -658,7 +552,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Hud_PollutionTier_Critical", "高危", "Critical");
             InjectZombieModeString("BossRush_ZombieMode_Hud_KillProgress", "击杀 {0}/{1}", "Kills {0}/{1}");
             InjectZombieModeString("BossRush_ZombieMode_Hud_BossProgress", "Boss {0}/{1}", "Boss {0}/{1}");
-            InjectZombieModeString("BossRush_ZombieMode_Hud_PurificationPoints", "净化点数 {0}", "Purification {0}");
+            InjectZombieModeString("BossRush_ZombieMode_Hud_PurificationPoints", "支援令 ×{0}  ·  涌动 {1}/{2}", "Req x{0}  ·  Surge {1}/{2}");
             InjectZombieModeString("BossRush_ZombieMode_Hud_Pressure", "场上尸潮 {0}/{1}（{2}）", "Tide Pressure {0}/{1} ({2})");
             InjectZombieModeString("BossRush_ZombieMode_Tide_Low", "低潮", "Low Tide");
             InjectZombieModeString("BossRush_ZombieMode_Tide_Rising", "涨潮", "Rising Tide");
@@ -682,7 +576,8 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Hud_BeaconChanneling", "信标引导中 {0:0.0} 秒", "Beacon channeling {0:0.0}s");
             InjectZombieModeString("BossRush_ZombieMode_Hud_BeaconUnavailable", "信标不可用", "Beacon Unavailable");
             InjectZombieModeString("BossRush_ZombieMode_Hud_ExtractionOpenHint", "撤离点已开放 - 仅本准备期有效", "Extraction Open - This Preparation Only");
-            InjectZombieModeString("BossRush_ZombieMode_Banner_Started", "<color=#80DBA8>击杀目标 → 选择强化 → 第 5 波 Boss 后可撤离</color>", "<color=#80DBA8>Kill targets → choose upgrades → extract after the Wave 5 Boss</color>");
+            InjectZombieModeString("BossRush_ZombieMode_Compass_Extraction", "撤离裂隙", "Extraction");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_Started", "<color=#80DBA8>汲取异变涌动 → 支配支援令 → 第 5 波 Boss 后抉择撤离</color>", "<color=#80DBA8>Absorb Surge → spend Requisitions → extract or overdrive at Boss nodes</color>");
             InjectZombieModeString("BossRush_ZombieMode_Banner_PreparationStarted", "末日丧尸模式：准备阶段开始。", "Zombie Mode: preparation started.");
             InjectZombieModeString("BossRush_ZombieMode_Banner_PreparationNextWave", "下一波尸潮即将到来。", "Next zombie wave is coming.");
             InjectZombieModeString("BossRush_ZombieMode_Banner_WaveIncoming", "第 <color=#FFC966>{0}</color> 波尸潮来袭！", "Zombie wave <color=#FFC966>{0}</color> incoming!");
@@ -693,21 +588,43 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Banner_PollutionUp", "<color=#bb55ff>污染上升至 {0}（{1}）</color>", "<color=#bb55ff>Pollution rose to {0} ({1})</color>");
             InjectZombieModeString("BossRush_ZombieMode_Banner_ExtractionOpen", "<color=#22aaff>撤离点已开放</color>", "<color=#22aaff>Extraction Open</color>");
             InjectZombieModeString("BossRush_ZombieMode_Banner_SafeZoneCancelled", "<color=#ff7733>安全区已取消</color>", "<color=#ff7733>Safe Zone Cancelled</color>");
-            InjectZombieModeString("BossRush_ZombieMode_Banner_PerformanceProtect", "<color=#ABB8BF>[Dev] 性能保护已启用</color>", "<color=#ABB8BF>[Dev] Performance protect</color>");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_PerformanceProtect", "<color=#ABB8BF>尸潮攻势暂缓</color>", "<color=#ABB8BF>Horde surge eased</color>");
             InjectZombieModeString("BossRush_ZombieMode_Banner_RepairPackReceived", "<color=#88dd44>已领取工事补给包</color>", "<color=#88dd44>Fortification Pack Received</color>");
-            InjectZombieModeString("BossRush_ZombieMode_Extraction_Title", "撤离机会", "Extraction Opportunity");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_SealBoss", "讨伐", "BOSS");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_SealMilestone", "里程", "PEAK");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_SealWave", "破阵", "WAVE");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_SealHorde", "尸团", "HORDE");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_SubBoss", "Boss 节点降临 · 本波 {0} 名首领已现身", "Boss Node · {0} Bosses incoming");
+            InjectZombieModeString("BossRush_ZombieMode_Banner_SubNormal", "全军整备就绪 · 准备迎战新一轮尸潮", "Hold the perimeter · new horde wave incoming");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_Title", "裂隙抉择 · 撤离或继续深潜", "Rift Decision · Extract or Continue");
             InjectZombieModeString("BossRush_ZombieMode_Extraction_ExtractNow", "立即撤离", "Extract Now");
             InjectZombieModeString("BossRush_ZombieMode_Extraction_Continue", "继续战斗", "Keep Fighting");
-            InjectZombieModeString("BossRush_ZombieMode_Extraction_ExtractDesc", "站在撤离点内坚持 {0} 秒即可离开；剩余 {1} 净化点结算为现金。", "Hold inside the extraction zone for {0}s to leave; your {1} remaining Purification is paid out as cash.");
-            InjectZombieModeString("BossRush_ZombieMode_Extraction_ContinueDesc", "关闭撤离点，进入下一波准备。净化点保留，但失败会全部损失。", "Close the extraction zone and prepare for the next wave. Purification is kept, but all of it is lost on failure.");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_Seal_Extract", "撤", "EXIT");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_Seal_Continue", "战", "HOLD");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_ExtractDesc", "站在撤离点内坚持 {0} 秒即可离开；本局战果积分 {1}，经腐化倍率 (×{3:0.00}) 结算为 {2} 现金，并全额计入丧尸勋章。", "Hold the extraction zone for {0}s to extract. Bounty score {1} scales by corruption (x{3:0.00}) for {2} cash and 100% Zombie Medals.");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_ContinueDesc", "关闭裂隙并进入下一波准备期。当前所有腐化增幅、羁绊与战果继续累积，可选择加签下方加压契约。", "Close the rift and enter the next preparation phase. Keep stacking Synergies and Corruption, optionally toggling Rift Overdrive below.");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_OverdriveTitle", "裂隙加压契约（可选）", "Rift Overdrive Pact (Optional)");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_OverdriveDesc", "+15% 腐化度，立即配发 +1 支援令并令下一波精英掉落品质 +1。", "+15% Corruption, immediately grants +1 Requisition & raises next wave elite loot quality +1.");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_OverdriveSeal", "加压", "OVER");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_Stat_Wave", "当前波次", "Wave");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_Stat_Kills", "累计歼敌", "Total Kills");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_Stat_PeakMult", "峰值腐化 · 倍率", "Peak · Multiplier");
+            InjectZombieModeString("BossRush_ZombieMode_Extraction_Stat_Overcharges", "涌动爆发", "Overcharges");
             InjectZombieModeString("BossRush_ZombieMode_Notify_BeaconNotPreparation", "尸潮信标只能在准备倒计时阶段使用。", "Zombie Tide Beacon only works during preparation countdown.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_BeaconNotZombieMode", "尸潮信标只能在末日丧尸模式中使用。", "Zombie Tide Beacon only works in Zombie Mode.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_BeaconExtractionLocked", "撤离读条进行中，无法使用信标。", "Extraction is in progress; beacon unavailable.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_ExtractionBeaconLocked", "信标读条进行中，无法开始撤离。", "Beacon is channeling; extraction unavailable.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_ExtractionAreaFailed", "撤离点没立住，再点一次试试。", "The extraction zone didn't take. Try again.");
-            InjectZombieModeString("BossRush_ZombieMode_Notify_RefreshNoPoints", "净化点数不足以刷新。", "Not enough Purification Points to refresh.");
-            InjectZombieModeString("BossRush_ZombieMode_Notify_NpcServiceNoPoints", "净化点数不足。", "Not enough Purification Points.");
-            InjectZombieModeString("BossRush_ZombieMode_Notify_PointsShort", "还差 {0} 净化点", "Need {0} more Purification");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_RefreshNoPoints", "腐化已接近极限，无法继续腐化重铸。", "Corruption is near max; cannot Corrupted Reroll.");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_NpcServiceNoPoints", "战地支援令不足。", "Not enough Field Requisitions.");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_RequisitionShort", "需要 1 枚支援令", "Need 1 Requisition");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionRerollMax", "腐化已逼近上限 (>=95%)，无法继续重铸", "Corruption cap reached (>=95%)");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionTierUp", "腐化升阶 [{0}]：全伤 +{1}% · 结算倍率 ×{2}", "Corruption Tier [{0}]: +{1}% DMG · x{2} Bounty");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionSuppressed", "注射腐化抑制剂：-{0}% 腐化（当前 {1}%）", "Suppressant injected: -{0}% Corruption (now {1}%)");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_SurgeOvercharge", "异变涌动爆发！额外异变选卡 ({0} 选) · 支援令 +1 (现 {1})", "SURGE OVERCHARGE! Extra pick pending ({0}) · Requisition +1 ({1})");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_CrucibleBurst", "熔炉炉火爆发！已装备武器/护甲耐久全满 · 支援令 +1", "CRUCIBLE FORGE BURST! Equipped gear repaired 100% · Requisition +1");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_RiftOverdrive", "裂隙加压激活：腐化 {0}% · 支援令 {1} · 下波精英提质 +1", "RIFT OVERDRIVE: Corruption {0}% · Reqs {1} · +1 Elite Quality");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_PointsShort", "还差 {0} 枚支援令", "Need {0} more Requisitions");
             InjectZombieModeString("BossRush_ZombieMode_Notify_RefundedInvitation", "末日丧尸模式未正式开始，已返还尸潮邀请函。", "Zombie Mode did not start; Zombie Tide Invitation refunded.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_RefundedCash", "已退还投入的现金。", "Refunded invested cash.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_StorageFull", "仓库放不下了，随身物品已转入仓库收件箱。", "Your storage is full. Carried items went to the storage inbox.");
@@ -757,23 +674,25 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Reason_UnexpectedSceneUnload", "地图意外中断了。", "The map was interrupted unexpectedly.");
             InjectZombieModeString("BossRush_ZombieMode_Reason_SuccessfulExtraction", "撤离成功。", "Extraction successful.");
             InjectZombieModeString("BossRush_ZombieMode_Reason_Unknown", "未知原因。", "Unknown reason.");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_Title_Normal", "第 {0} 波 奖励选择", "Wave {0} Rewards");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_Title_Boss", "<color=#FFC966>Boss 第 {0} 波</color> | 净化收益 {1}% | 剩余 {2} 选", "<color=#FFC966>Boss Wave {0}</color> | Purification {1}% | {2} Pick(s) Left");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_Info", "当前净化点：{0}", "Purification: {0}");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Title_Normal", "第 {0} 波 异变抉择", "Wave {0} Mutations");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Title_Boss", "<color=#FFC966>Boss 第 {0} 波</color> | 净化收益 {1}% | 剩余 {2} 选", "<color=#FFC966>Boss Wave {0}</color> | Bounty {1}% | {2} Pick(s) Left");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Info", "腐化 {0}% ({1})  ·  涌动 {2}/{3}  ·  支援令 ×{4}", "Corruption {0}% ({1})  ·  Surge {2}/{3}  ·  Req x{4}");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_PicksLeft", "剩余 {0} 选", "{0} Picks Left");
             InjectZombieModeString("BossRush_ZombieMode_Reward_NextWavePreview", "下一波 {0}：压力 {1} | 非 Boss 移速 {2}% | {3}", "Next Wave {0}: Pressure {1} | Non-Boss Speed {2}% | {3}");
             InjectZombieModeString("BossRush_ZombieMode_Reward_NextBossPreview", "下一波 {0}：Boss 强度 {1} | 数量 {2} | 生命 {3}% | 伤害 {4}% | 支援 {5} | 净化收益 {6}%", "Next Wave {0}: Boss Tier {1} | Count {2} | HP {3}% | Damage {4}% | Support {5} | Purification {6}%");
             InjectZombieModeString("BossRush_ZombieMode_Reward_PointsHeader", "净化点数 {0}", "Purification {0}");
             InjectZombieModeString("BossRush_ZombieMode_Reward_PickButton", "选择", "Pick");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RefreshFree", "免费刷新（{0}）", "Free Refresh ({0})");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_RefreshPaid", "付费刷新 -{0}", "Paid Refresh -{0}");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_RefreshPaid", "腐化重铸 ({0})", "Corrupted Reroll ({0})");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_RerollFull", "腐化已达上限", "Corruption Maxed");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SynergyResonate", "{0}  ·  将激活 T{1} 羁绊!", "{0}  ·  Activates T{1} Synergy!");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RestTitle", "休息时长：{0} 秒", "Rest: {0}s");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RestEdit", "修改", "Edit");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RestApply", "保存时长", "Save");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RestOption", "{0} 秒", "{0}s");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RefreshHalfPriced", "下次半价", "Next Half Price");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_PurificationPoints", "净化点 +{0}", "Purification +{0}");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_PurificationPoints", "涌动充能 +{0}", "Surge +{0}");
             InjectZombieModeString("BossRush_ZombieMode_Reward_Heal", "生命回满", "Refill Health");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_RandomSupply", "随机补给物品", "Random Supply Item");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RandomHighQualityItem", "随机高品质物品", "Random High-Quality Item");
             InjectZombieModeString("BossRush_ZombieMode_Reward_StarterReroll", "按流派补武器", "Weapon Refill for Loadout");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RandomMeleeWeapon", "随机近战武器", "Random Melee Weapon");
@@ -796,14 +715,14 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Reward_AttributeName_RangedDamage", "远程伤害", "Ranged Damage");
             InjectZombieModeString("BossRush_ZombieMode_Reward_AttributeName_ReloadSpeed", "换弹速度", "Reload Speed");
             InjectZombieModeString("BossRush_ZombieMode_Reward_AttributeName_DamageReduction", "受伤减免", "Damage Reduction");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_TempMerchant", "补给终端：下次购买保底高品质", "Supply Terminal: Next Purchase High Quality");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_TempNurse", "医疗终端：可花净化点治疗", "Medical Terminal: Spend Purification to Heal");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_TempGoblinNpc", "召唤叮当：可花净化点重铸", "Summon Dingdang: Reforge with Purification");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_TempNurseNpc", "召唤羽织：可花净化点治疗", "Summon Yu Zhi: Heal with Purification");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_TempCourierNpc", "召唤阿稳：可花净化点使用服务", "Summon Awen: Services with Purification");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_TempMerchant", "补给终端：下次领用保底高品质", "Supply Terminal: Next Claim High Quality");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_TempNurse", "医疗终端：消耗支援令治疗并抑制腐化", "Medical Terminal: Spend Requisition to Heal & Suppress");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_TempGoblinNpc", "召唤叮当：重铸与强化装备", "Summon Dingdang: Reforge Gear");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_TempNurseNpc", "召唤羽织：治疗、解毒并抑制腐化", "Summon Yu Zhi: Heal & Suppress");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_TempCourierNpc", "召唤阿稳：存取仓库与战地支援", "Summon Awen: Storage & Support");
             InjectZombieModeString("BossRush_ZombieMode_Reward_FortificationPack", "工事补给：掩体、路障、铁丝网、维修喷剂", "Fortification supplies: cover, roadblock, barbed wire, repair spray");
             InjectZombieModeString("BossRush_ZombieMode_Reward_ContractPollutionDeal", "污染 +1/+2，净化点 -80/-150", "Pollution +1/+2, Purification -80/-150");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_ContractGearDeal", "污染 +2/+3，净化点 -60/-120，给高阶枪械和护甲/头盔", "Pollution +2/+3, Purification -60/-120, High-Tier Gun and Armor/Helmet");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_ContractGearDeal", "污染 +2/+3，净化点 -60/-120，给高阶枪械/近战和护甲/头盔", "Pollution +2/+3, Purification -60/-120, High-Tier Weapon and Armor/Helmet");
             InjectZombieModeString("BossRush_ZombieMode_Reward_ContractHugePurification", "污染 +3，净化点 -200，保险 +30%", "Pollution +3, Purification -200, Insurance +30%");
             InjectZombieModeString("BossRush_ZombieMode_Reward_ContractInsurance", "污染 +2，净化点 -80，失败时保住 1 件（首次领保险时背包第一件），另随机保留 20%", "Pollution +2, Purification -80. On failure: keep 1 item (your first backpack item when you first took insurance) + a random 20%");
             InjectZombieModeString("BossRush_ZombieMode_Reward_InsuranceKeepOne", "失败时保住 1 件（首次领保险时背包第一件），另随机保留 10%", "On failure: keep 1 item (your first backpack item when you first took insurance) + a random 10%");
@@ -853,22 +772,180 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Reward_BattlefieldCurseTrap", "每18秒在前方延迟爆炸（代价：最大生命 -8%）", "Delayed Blast Ahead Every 18s (Cost: Max Health -8%)");
             InjectZombieModeString("BossRush_ZombieMode_Reward_BattlefieldBlackHole", "每12秒在你前方展开牵引黑洞，把小怪吸过去（代价：净化点 -180）", "Every 12s, opens a pull vortex ahead of you that drags small enemies in (Cost: Purification -180)");
             InjectZombieModeString("BossRush_ZombieMode_Reward_BattlefieldGravityDrag", "每16秒在你前方张开一片弱牵引区，把小怪往里拉（代价：移动速度 -7%）", "Every 16s, opens a weak pull zone ahead of you that drags small enemies in (Cost: Move Speed -7%)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_MeleeSweepRange", "近战攻击范围 +30% 并附带前方扇形横扫伤害（最多3层）", "Melee attack range +30% with forward arc cleave damage (Max 3)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_MeleeFlurry", "每第3次近战命中触发斩击爆炸，随层数增强（最多3层）", "Every 3rd melee hit triggers a slash blast, scaling with stacks (Max 3)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_MeleeDashSlash", "翻滚或冲刺后下次近战攻击释放强力范围斩波（最多2层）", "Next melee hit after dash releases a heavy shockwave slash (Max 2)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_MeleeCritMastery", "近战暴击率 +15%，近战暴击伤害 +25%（最多3层）", "Melee crit rate +15%, melee crit damage +25% (Max 3)");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Flame", "烈焰", "Flame");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Frost", "霜寒", "Frost");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Poison", "剧毒", "Poison");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Blood", "血契", "Blood");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Barrage", "弹幕", "Barrage");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Bastion", "守御", "Bastion");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Swift", "疾影", "Swift");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Flame_T2", "灼烧命中引爆小范围火焰", "Ignited hits trigger flame blasts");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Flame_T4", "火焰爆炸威力大幅提升并蔓延灼烧", "Stronger flame nova spreads Burn");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Frost_T2", "冰冻敌人受击碎冰追伤与减速", "Shatters chilled foes for extra damage");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Frost_T4", "击杀释放寒霜新星并冻结周围", "Kills unleash Frost Nova and chill");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Poison_T2", "击杀传播剧毒并触发毒雾爆散", "Kills spread Poison and toxic splash");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Poison_T4", "中毒目标受到额外腐蚀伤害", "Poisoned targets take bonus acid damage");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Blood_T2", "吸血概率与回复提升", "Boosts lifesteal chance and heal");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Blood_T4", "低血狂暴增伤且击杀额外回血", "Low HP damage boost and extra kill heal");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Barrage_T2", "换弹 +20% / 枪伤 +12%", "Reload +20% / Gun Damage +12%");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Barrage_T4", "换弹 +40% / 枪伤 +25% / 爆伤 +25%", "Reload +40% / Gun +25% / Crit +25%");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Bastion_T2", "生命 +15% / 减伤 +10%", "HP +15% / Damage Taken -10%");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Bastion_T4", "生命 +30% / 减伤 +22% 且定期回血", "HP +30% / -22% Taken + periodic heal");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Swift_T2", "移速 +10% / 翻滚速度 +15%", "Move +10% / Dash Speed +15%");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Swift_T4", "移速 +20% / 翻滚 +30% / 突袭增伤", "Move +20% / Dash +30% / Dash strike");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_CardBadge", "{0} {1}/{2}", "{0} {1}/{2}");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_CardBadgeActive", "{0} {1}/{2}!", "{0} {1}/{2}!");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_HudTitle", "已激活羁绊", "Active Synergies");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_HudLine", "{0} ({1}/4)：{2}", "{0} ({1}/4): {2}");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_LedgerTier", "{0} 张：{1}", "{0} cards: {1}");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Tier2Activated", "羁绊激活：{0} 2/4 - {1}", "Synergy Activated: {0} 2/4 - {1}");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Tier4Activated", "羁绊大成：{0} 4/4 - {1}", "Synergy Mastered: {0} 4/4 - {1}");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_NotYet", "再收集 {0} 枚激活 {1} T{2}", "Need {0} more for {1} T{2}");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Seal_Flame", "炎", "FLM");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Seal_Frost", "霜", "FRZ");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Seal_Poison", "毒", "PSN");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Seal_Blood", "血", "BLD");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Seal_Barrage", "弹", "BRG");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Seal_Bastion", "御", "BST");
+            InjectZombieModeString("BossRush_ZombieMode_Synergy_Seal_Swift", "影", "SWF");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Title_StarterPick", "开局自选奖励（第 0 波）", "Starter Bonus Pick (Wave 0)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_BanBtn", "禁用", "Ban");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_EngineerAutoTurret", "自动炮台：部署自动索敌的炮台协助防守（最多3座）", "Auto Turret: Deploys an automated defense turret (Max 3)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_EngineerTurretOverclock", "炮台超频：自动炮台射速与伤害大幅提升（最多3层）", "Turret Overclock: Turrets fire faster and hit harder (Max 3)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_EngineerFortressRepair", "工事护盾：炮台附带寒霜减速并周期恢复附近玩家生命（最多2层）", "Fortress Protocol: Turrets chill targets and heal nearby player (Max 2)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_DemoMartyrBlast", "殉爆：击杀丧尸时原地引发爆炸（最多3层）", "Martyr Blast: Killed zombies explode on death (Max 3)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_DemoChainDetonation", "连锁爆炸：爆炸命中时概率引发二次连爆（最多2层）", "Chain Detonation: Explosions may trigger a secondary blast (Max 2)");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_DemoBlastRadius", "破片扩爆：爆炸范围与伤害 +25% 并缩短补雷冷却（最多3层）", "Expanded Blast: Explosion radius & damage +25%, faster grenade recharge (Max 3)");
+            InjectZombieModeString("BossRush_ZombieMode_Demo_GrenadeRecharged", "手雷补给 +{0}", "Grenade Recharged +{0}");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Engineer", "工兵", "Engineer");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Engineer_Desc", "枪械+便携安全区与工事包，专属自动炮台系强化。", "Gun + Portable Safe Zone & fortifications; unlocks turret cards.");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Demolitionist", "爆破手", "Demolitionist");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_Demolitionist_Desc", "枪械+4颗爆炸手雷与击杀/定时回雷，专属爆炸系强化。", "Gun + 4 grenades with kill/timer recharge; unlocks blast cards.");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_LockedBtn", "30 勋章解锁", "30 Medals");
+            InjectZombieModeString("BossRush_ZombieMode_Starter_LockedTip", "该流派尚未解锁，请在出征整备卷右侧「勋章圣殿」花费 30 勋章解锁。", "Class locked. Unlock for 30 Medals in the Sanctuary scroll before entry.");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_TabCash", "腐化契约", "Corruption Pact");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_TabMedals", "丧尸勋章圣殿", "Zombie Medals Sanctuary");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_SanctuarySeal", "圣殿", "SEAL");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Header", "当前勋章：{0}  |  最高波次：{1}  |  累计Boss：{2}  |  里程碑：{3}", "Medals: {0}  |  Best Wave: {1}  |  Boss Kills: {2}  |  Milestone: {3}");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_NoneMilestone", "暂无", "None");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Maxed", "已满级", "Maxed");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Cost", "{0} 勋章", "{0} Medals");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_MedalsShort", "需要 {0} 勋章", "Need {0} Medals");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_SettleExtracted", "成功撤离！结算获得 {0} 枚丧尸勋章。", "Extracted! Awarded {0} Zombie Medals.");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_SettleDeath", "战死结算：获得 {0} 枚丧尸勋章（50%）。", "Fallen settlement: Awarded {0} Zombie Medals (50%).");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Upg_FreeRefresh", "开局免费刷新", "Free Refresh +");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Desc_FreeRefresh", "每次奖励节点额外增加免费刷新次数。", "Extra free reward refreshes at each wave node.");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Upg_StarterFreePick", "开局自选一卡", "Starter Card Pick");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Desc_StarterFreePick", "进图选择流派后立即免费抽选 1 张高阶卡。", "Pick 1 free combat card immediately after selecting loadout.");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Upg_StarterPurification", "初始涌动充能", "Starter Surge");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Desc_StarterPurification", "每级进图自带 +25% 异变涌动初始充能。", "+25% starting Surge charge per level.");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Upg_BanSlots", "卡池禁用槽", "Card Ban Slots");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Desc_BanSlots", "每局可禁用指定奖励卡，本局不再出现。", "Ban unwanted reward cards per run from future rolls.");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Upg_TerminalDiscount", "战地补给令", "Field Requisitions");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Desc_TerminalDiscount", "每级每波额外配发 +1 枚战地支援令。", "Grants +1 bonus Field Requisition per wave per level.");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Upg_EliteQuality", "精英匣提质", "Elite Loot Quality");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Desc_EliteQuality", "精英战利品匣最低与最高品质提升。", "Raises min and max item quality of elite lootboxes.");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Upg_UnlockEngineer", "解锁工兵", "Unlock Engineer");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Desc_UnlockEngineer", "开放工兵初始流派（安全区/工事/自动炮台）。", "Unlocks Engineer starter class (turrets & fortifications).");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Upg_UnlockDemolitionist", "解锁爆破手", "Unlock Demolitionist");
+            InjectZombieModeString("BossRush_ZombieMode_Meta_Desc_UnlockDemolitionist", "开放爆破手初始流派（手雷回充/连锁爆炸）。", "Unlocks Demolitionist starter class (grenades & chain blasts).");
+            InjectZombieModeString("BossRush_ZombieMode_CorruptionTier_0", "净土", "Pure");
+            InjectZombieModeString("BossRush_ZombieMode_CorruptionTier_1", "侵蚀", "Tainted");
+            InjectZombieModeString("BossRush_ZombieMode_CorruptionTier_2", "狂乱", "Frenzied");
+            InjectZombieModeString("BossRush_ZombieMode_CorruptionTier_3", "深渊", "Abyssal");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Name_0", "净土契约", "Pure Pact");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Name_1", "侵蚀契约", "Tainted Pact");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Name_2", "狂乱契约", "Frenzied Pact");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Name_3", "深渊契约", "Abyssal Pact");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Seal_0", "净", "ZERO");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Seal_1", "蚀", "TAINT");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Seal_2", "狂", "FRZY");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Seal_3", "渊", "ABYS");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_InitCorrupt", "{0}% 腐化", "{0}% Corrupt");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_0", "稳健开局\n×{0:0.00} 结算", "Steady run\n×{0:0.00} Pay");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_Crit", "+{0}%伤害 · +{1}%爆伤\n品质 +{2} · ×{3:0.00} 结算", "+{0}% DMG · +{1}% Crit\n+{2} Loot · ×{3:0.00} Pay");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Reward_Leech", "+{0}%伤害 · {1}%吸血\n品质 +{2} · ×{3:0.00} 结算", "+{0}% DMG · {1}% Leech\n+{2} Loot · ×{3:0.00} Pay");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Risk_0", "无额外敌方加速", "No enemy speedup");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_Risk_Speed", "尸潮移速 +{0}%", "Enemy Speed +{0}%");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_ChosenSeal", "契定", "PACT");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_BestRecord", "最高记录：第 {0} 波", "Best Wave: {0}");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_NoRecord", "最高记录：尚未出征", "Best Wave: None");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_SealMaster", "征", "VETS");
+            InjectZombieModeString("BossRush_ZombieMode_Pact_SealReady", "令", "SEAL");
+            InjectZombieModeString("BossRush_ZombieMode_Telemetry_Dmg", "全武器增伤", "Total Damage");
+            InjectZombieModeString("BossRush_ZombieMode_Telemetry_CritLeech", "爆伤 / 吸血", "Crit / Lifesteal");
+            InjectZombieModeString("BossRush_ZombieMode_Telemetry_SurgeLoot", "涌动效率 / 掉落", "Surge / Loot Tier");
+            InjectZombieModeString("BossRush_ZombieMode_Telemetry_Multiplier", "撤离与勋章倍率", "Bounty Multiplier");
+            InjectZombieModeString("BossRush_ZombieMode_Milestone_Title_10", "初破十重尸潮", "Wave 10 Survivor");
+            InjectZombieModeString("BossRush_ZombieMode_Milestone_Title_20", "铁血清道夫", "Wave 20 Veteran");
+            InjectZombieModeString("BossRush_ZombieMode_Milestone_Title_30", "深渊猎手", "Wave 30 Slayer");
+            InjectZombieModeString("BossRush_ZombieMode_Milestone_Title_40", "末日镇压官", "Wave 40 Warden");
+            InjectZombieModeString("BossRush_ZombieMode_Milestone_Title_50", "尸潮终焉传奇", "Wave 50 Legend");
+            InjectZombieModeString("BossRush_ZombieMode_Milestone_Banner", "里程碑达成：第 {0} 波「{1}」", "Milestone Reached: Wave {0} [{1}]");
+            InjectZombieModeString("BossRush_ZombieMode_Milestone_Reached", "第 {0} 波里程碑「{1}」达成！额外奖励选卡 +1、勋章 +{2}。", "Wave {0} Milestone [{1}]! +1 bonus card pick & +{2} Medals.");
+            InjectZombieModeString("BossRush_ZombieMode_Milestone_NextPreview", "里程碑第 {0} 波：{1}（额外高阶选卡与勋章）", "Milestone Wave {0}: {1} (Bonus pick & medals)");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_KillCount", "歼敌扫荡", "Sweep Zombies");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_DefendPurificationTower", "守护净化塔", "Defend Purification Tower");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_DestroyNests", "摧毁尸巢", "Destroy Zombie Nests");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_HuntEliteSquad", "猎杀精英小队", "Hunt Elite Squad");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_GrabAirdrop", "抢夺高价值空投", "Secure High-Value Airdrop");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_Start_DefendPurificationTower", "波次目标：前往标记点守护净化塔！", "Wave Objective: Hold the marked Purification Tower zone!");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_Start_DestroyNests", "波次目标：摧毁区域内所有尸巢！", "Wave Objective: Destroy all marked Zombie Nests!");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_Start_HuntEliteSquad", "波次目标：消灭来袭精英小队！", "Wave Objective: Eliminate the marked Elite Squad!");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_Start_GrabAirdrop", "波次目标：前往空投点抢夺物资箱！", "Wave Objective: Secure the marked High-Value Airdrop!");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_TowerHalf", "净化塔充能已过半，继续守住区域！", "Purification Tower at 50%! Hold the perimeter!");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_AirdropHint", "前往开启或坚守3秒", "Open crate or hold 3s");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_Cleared", "波次目标「{0}」已达成！", "Objective [{0}] completed!");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_TimeoutPenalty", "波次目标超时：受到污染反噬并推进至下一波！", "Objective timed out: suffered contamination backlash, advancing wave!");
+            InjectZombieModeString("BossRush_ZombieMode_Obj_NextPreview", "下波目标：{0}", "Next Objective: {0}");
+            InjectZombieModeString("BossRush_ZombieMode_Hud_SecondsUnit", "秒", "s");
+            InjectZombieModeString("BossRush_ZombieMode_Hud_ObjectiveProgress", "目标 {0}：{1}（{2}秒）", "Obj {0}: {1} ({2}s)");
             InjectZombieModeString("BossRush_ZombieMode_Reward_FreeQuota", "免费 {0}/{1}", "Free {0}/{1}");
             InjectZombieModeString("BossRush_ZombieMode_Reward_NextPaidPrice", "付费下次价 {0}", "Next paid price {0}");
-            InjectZombieModeString("BossRush_ZombieMode_Npc_TempMerchant", "补给终端已部署", "Supply Terminal deployed");
-            InjectZombieModeString("BossRush_ZombieMode_Npc_TempNurse", "医疗终端已部署", "Medical Terminal deployed");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_TempMerchant", "战地空投补给 · 异变熔炉", "Field Supply · Crucible");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_TempNurse", "战地医疗站 · 腐化抑制", "Field Medical · Suppressant");
             InjectZombieModeString("BossRush_ZombieMode_Npc_TempGoblinNpc", "叮当已抵达安全区", "Dingdang reached the safe zone");
             InjectZombieModeString("BossRush_ZombieMode_Npc_TempNurseNpcReal", "羽织已抵达安全区", "Yu Zhi reached the safe zone");
             InjectZombieModeString("BossRush_ZombieMode_Npc_TempCourierNpc", "阿稳已抵达安全区", "Awen reached the safe zone");
             InjectZombieModeString("BossRush_ZombieMode_Notify_TempMerchantGuarantee", "补给终端高品质保底已就绪", "Supply Terminal high-quality guarantee is ready");
-            InjectZombieModeString("BossRush_ZombieMode_Npc_InteractMerchant", "按 {0} 使用补给终端", "Press {0} to use Supply Terminal");
-            InjectZombieModeString("BossRush_ZombieMode_Npc_InteractNurse", "按 {0} 使用医疗终端", "Press {0} to use Medical Terminal");
-            InjectZombieModeString("BossRush_ZombieMode_Npc_ServicePrice", "价格 {0}", "Price {0}");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_InteractMerchant", "按 {0} 使用补给与熔炉终端", "Press {0} to use Supply & Crucible Terminal");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_InteractNurse", "按 {0} 使用战地医疗终端", "Press {0} to use Field Medical Terminal");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_ServicePrice", "{0} 支援令", "{0} Requisition");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_ServicePrice_Requisition", "{0} 支援令", "{0} Requisition");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_HealForRequisition", "治疗（战地支援令 {0}）", "Heal (Field Requisitions {0})");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_RequisitionBadge", "支援令 ×{0}", "Reqs x{0}");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_RequisitionSeal", "令", "REQ");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_CrucibleProgress", "熔炉锻造 {0}/{1} · 满 3 件全耐久修复 + 1 支援令", "Crucible {0}/{1} · 3 smelts = 100% repair + 1 Req");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_NurseSuppressTag", "附带 -25% 腐化抑制剂", "Injects -25% Corruption Suppressant");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_NurseSeal_0", "愈", "HEAL");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_NurseSeal_1", "全", "FULL");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_NurseSeal_2", "抑", "DETX");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_NurseSeal_3", "止", "CLOT");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_NurseSeal_4", "净", "AID");
             InjectZombieModeString("BossRush_ZombieMode_Npc_ServiceRemaining", "剩余 {0}", "Left {0}");
-            InjectZombieModeString("BossRush_ZombieMode_Npc_MerchantSubtitle", "净化点 {0} · 分类补给", "Purification {0} · Categorized supplies");
-            InjectZombieModeString("BossRush_ZombieMode_Npc_NurseSubtitle", "净化点 {0} · 治疗 / 解毒 / 止血", "Purification {0} · Heal / Detox / Stop bleeding");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_MerchantSubtitle", "持有支援令：{0} · 熔炉进度：{1}/{2}", "Requisitions: {0} · Crucible: {1}/{2}");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_NurseSubtitle", "持有支援令：{0} · 解毒 / 急救额外抑制 25% 腐化", "Requisitions: {0} · Detox & First Aid suppress 25% Corruption");
             InjectZombieModeString("BossRush_ZombieMode_Npc_Close", "关闭", "Close");
             InjectZombieModeString("BossRush_ZombieMode_Npc_SoldOut", "售罄", "Sold Out");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_TabBuy", "支援领用", "Requisition Supply");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_TabRecycle", "异变熔炉", "Crucible Smelt");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_TabSynergy", "七系羁绊", "Synergies");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_RecycleGain", "涌动 +{0} · 修20%耐久", "Surge +{0} · +20% Dur");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_RecycleCount", "×{0}", "x{0}");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_RecycleEmpty", "背包里暂无可投入熔炉锻造的物品。", "No smeltable items in your backpack.");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_BatchRecycle", "一键熔炼", "Smelt All");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_BatchRecycleConfirmTitle", "确认将背包闲置物品全部投入熔炉？", "Smelt all non-essential items in Crucible?");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_BatchRecycleConfirmTarget", "保留武器所用弹药、药品、吃喝与工事包", "Keeps active weapon ammo, medical, food/drink & fortification packs");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_BatchRecycleConfirmBody", "其余独立物品将立刻熔炼为异变涌动充能与装备耐久修复（满 3 件触发全耐久修复并返还支援令），容器及带配件物品不受影响。", "All other standalone items will be smelted into Surge Essence & durability repairs (every 3 smelts = 100% repair + 1 Requisition). Containers and slotted gear stay safe.");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_BatchRecycleConfirmWarn", "熔炼后物品无法恢复。", "Smelted items cannot be recovered.");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_BatchRecycleConfirmBtn", "确认熔炼", "Smelt All");
+            InjectZombieModeString("BossRush_ZombieMode_Npc_BatchRecycleCancelBtn", "再想想", "Keep Items");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_TerminalRecycledSingle", "已熔炼物品，涌动充能 +{0} 并修复装备耐久。", "Item smelted: Surge +{0} and repaired equipped gear.");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_TerminalRecycledBatch", "熔炉批量锻造了 {0} 件物品：涌动 +{1}，耐久大幅修复。", "Batch smelted {0} items: Surge +{1} and repaired equipped gear.");
             InjectZombieModeString("BossRush_ZombieMode_Npc_Merchant_RandomAmmo", "随机弹药", "Random Ammo");
             InjectZombieModeString("BossRush_ZombieMode_Npc_Merchant_RandomMedical", "随机医疗品", "Random Medical");
             InjectZombieModeString("BossRush_ZombieMode_Npc_Merchant_RandomFood", "随机食物", "Random Food");
@@ -897,11 +974,11 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_Attribute", "属性", "Attribute");
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_Equipment", "装备", "Equipment");
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_Economy", "经济", "Economy");
-            InjectZombieModeString("BossRush_ZombieMode_Reward_RecycleBackpackJunk", "将背包里的低品质普通废品换成净化点，按价值结算。武器、弹药、药品、食物、钥匙和特殊物品保留。", "Trade low-quality backpack junk for Purification Points based on value. Weapons, ammo, medicine, food, keys and special items stay.");
             InjectZombieModeString("BossRush_ZombieMode_Reward_PortableSafeZoneDevice", "获得一个可在战斗或准备阶段部署一次的便携安全区装置。", "Gain a Portable Safe-Zone Device that can deploy one safe zone during combat or preparation.");
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_Npc", "NPC 服务", "NPC");
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_Fortification", "工事", "Fortification");
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_Curse", "契约", "Pact");
+            InjectZombieModeString("BossRush_ZombieMode_RewardCat_Contract", "契约", "Pact");
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_Insurance", "保险", "Insurance");
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_Event", "事件", "Event");
             InjectZombieModeString("BossRush_ZombieMode_RewardCat_MapEvent", "事件", "Event");
@@ -1068,28 +1145,6 @@ namespace BossRush
         private static void InjectZombieModeString(string key, string zh, string en)
         {
             LocalizationHelper.InjectLocalization(key, L10n.T(zh, en));
-        }
-
-        /// <summary>
-        /// 注入龙裔遗族Boss本地化
-        /// </summary>
-        public static void InjectDragonDescendantLocalization()
-        {
-            string displayName = L10n.T(DRAGON_DESCENDANT_NAME_CN, DRAGON_DESCENDANT_NAME_EN);
-            string resurrection = L10n.T(DRAGON_DESCENDANT_RESURRECTION_CN, DRAGON_DESCENDANT_RESURRECTION_EN);
-
-            // 注入Boss名称
-            LocalizationHelper.InjectLocalization(DragonDescendantConfig.BOSS_NAME_KEY, displayName);
-            LocalizationHelper.InjectLocalization(DRAGON_DESCENDANT_NAME_CN, displayName);
-            LocalizationHelper.InjectLocalization(DRAGON_DESCENDANT_NAME_EN, displayName);
-            LocalizationHelper.InjectLocalization("Characters_DragonDescendant", displayName);
-
-            // 注入复活对话
-            LocalizationHelper.InjectLocalization("DragonDescendant_Resurrection", resurrection);
-            LocalizationHelper.InjectLocalization(DRAGON_DESCENDANT_RESURRECTION_CN, resurrection);
-            LocalizationHelper.InjectLocalization(DRAGON_DESCENDANT_RESURRECTION_EN, resurrection);
-
-            ModBehaviour.DevLog("[LocalizationInjector] 龙裔遗族本地化注入完成");
         }
     }
 }

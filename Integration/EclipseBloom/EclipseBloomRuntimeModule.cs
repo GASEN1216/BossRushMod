@@ -15,6 +15,8 @@ namespace BossRush
             EclipseBloomRuntimeModule current = Current;
             if (current == null || defeated == null || current.boss != defeated
                 || current.spawning || !current.IsCurrent(current.generation)) return;
+            // 百兽志 P10：探索花冠掉落照旧，岚潮后另加 3 个岚晶（花冠的 OnDead 前缀先恢复官方身份就返回，结算在这里补一行）。
+            BestiaryMapBossLoot.OnCharacterDead(defeated);
             if (BossRushCoop.IsConnected) EclipseBloomCoopRuntime.CompleteEncounter(defeated);
             else EclipseBloomIntroduction.NotifyDefeated();
         }
@@ -142,9 +144,11 @@ namespace BossRush
                 if (!encounterRolled)
                 {
                     encounterRolled = true;
-                    encounterAllowed = EncounterRoll() < EclipseBloomTuning.RepeatEncounterChance;
+                    encounterAllowed = BossEncounterRules.RollHome(BossEncounterTable.EclipseBloom, EncounterRoll());
                 }
                 if (!encounterAllowed) return;
+                // 这一趟在家：从开图起在目标圈钉头目图钉（百兽志 BestiaryMapPins；任务期间由引导的任务标记负责）。
+                BossEncounterPins.Home(MapBossIds.EclipseBloom, EclipseBloomBoss.NameKey, EclipseBloomEncounterPlacement.ObjectiveAnchor, target);
             }
             encounterScene = target;
             if (!CanRunEncounter()) return;
@@ -168,8 +172,8 @@ namespace BossRush
             encounterWasConnected = BossRushCoop.IsConnected;
             encounterRun = BossRushCoop.RunId;
             int token = ++generation;
-            owner.ShowMessage(L10n.T("蚀日花冠正在绽放。花瓣护着核心，先击碎花瓣再打日核。",
-                "The Eclipse Bloom awakens. Its petals shield the core: break them before striking the sun."));
+            owner.ShowMessage(L10n.T("天色骤暗，蚀日花冠正于雪原深处绽放——灼目花瓣将那轮黑日严严实实护在其中。",
+                "Darkness falls over the snowfield as the Eclipse Bloom opens--blazing petals shroud the darkened sun within."));
             Spawn(token, position, target).Forget();
         }
 
@@ -193,6 +197,9 @@ namespace BossRush
             {
                 consumed = true;
                 EclipseBloomCoopRuntime.MarkEncounter(created);
+                // 百兽志 P10：打地图版标记（岚潮后按加强表加强、倒下另给岚晶），图钉挪到它身上。
+                BestiaryMapBoss.Adopt(created, MapBossIds.EclipseBloom, false, true);
+                if (!EclipseBloomIntroduction.EncounterIsQuestObjective) BossEncounterPins.OnBoss(MapBossIds.EclipseBloom, EclipseBloomBoss.NameKey, created);
                 return;
             }
             Cleanup();

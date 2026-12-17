@@ -320,6 +320,15 @@ namespace BossRush
         private float alphaFactor;
         private Color tint;
 
+        /// <summary>Boss 招式的地面表现（ZombieModeBossZoneArt）。有它时不画通用圆盘，读条与退场转给它。</summary>
+        internal ZombieModeBossZoneArt Art { get; private set; }
+
+        internal void UseArt(ZombieModeBossZoneArt art)
+        {
+            Art = art;
+            if (disk != null) disk.enabled = false;
+        }
+
         internal void Initialize(Renderer renderer, Color color)
         {
             disk = renderer;
@@ -376,6 +385,11 @@ namespace BossRush
         internal void SetCountdown(float progress)
         {
             progress = Mathf.Clamp01(progress);
+            if (Art != null)
+            {
+                Art.SetCountdown(progress);
+                return;
+            }
             if (fill == null)
             {
                 if (progress >= 1f || fadeOut >= 0f)
@@ -395,6 +409,7 @@ namespace BossRush
             }
             fadeOut = 0f;
             enabled = true;
+            if (Art != null) Art.End();
         }
 
         private void CreateFill()

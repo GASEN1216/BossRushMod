@@ -17,7 +17,7 @@ CONSTANTS = Path("Integration/Constants/GoblinNPCConstants.cs")
 DIALOGUE = Path("Integration/NPCs/Goblin/GoblinNPCDialogue.cs")
 CONTROLLER = Path("Integration/NPCs/Goblin/GoblinNPCController.cs")
 INTERACTABLE = Path("Integration/Reforge/GoblinReforgeInteractable.cs")
-REFORGE_UI = (Path("Integration/Reforge/ReforgeUIManager.cs"), Path("Integration/Reforge/ReforgeUIManager_RuntimeAndCleanup.cs"))
+REFORGE_UI = (Path("Integration/Reforge/ReforgeUIManager.cs"),)
 STAY = "BossRush.Constants.GoblinNPCConstants.DEFAULT_DIALOGUE_STAY_DURATION"
 
 

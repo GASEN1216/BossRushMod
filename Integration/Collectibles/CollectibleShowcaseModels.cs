@@ -56,17 +56,46 @@ namespace BossRush
             catch (Exception e) { ModBehaviour.DevLog(CollectibleTuning.LogPrefix + "[WARNING] 清除继承模型失败 " + item.TypeID + ": " + e.Message); }
         }
 
-        /// <summary>CreateAGraphic 前置补丁调用：收集品还没有模型时按需建模板并挂上（实例与 prefab 都挂）。</summary>
+        // 这些随身物品只复用陈列模型格式，不登记收藏册、不参与陈列特效或图标立牌兜底。
+        internal static string ExtraModel(int typeId)
+        {
+            if (typeId == BossRushItemIds.RandomTeleportPotion) return "random_teleport_potion";
+            if (!MoonwatchRaidScene.Enabled) return null;
+            switch (typeId)
+            {
+                case BossRushItemIds.MoonwatchDamAccessCard: return "mw_access_card";
+                case BossRushItemIds.MoonwatchDamArmoryKey: return "mw_armory_key";
+                case BossRushItemIds.MoonwatchSealedFilmCanister: return "mw_film_canister";
+                case BossRushItemIds.MoonwatchLocationClaimSlip: return "mw_claim_slip";
+                case BossRushItemIds.MoonwatchMasterNegativeReel: return "mw_master_negative";
+                case BossRushItemIds.MoonwatchUncutFinalReel: return "mw_uncut_reel";
+                case BossRushItemIds.MoonwatchFreightLiftCrank: return "mw_lift_crank";
+                case BossRushItemIds.MoonwatchBreakerBlade: return "mw_breaker_blade";
+                case BossRushItemIds.MoonwatchPressureLance: return "mw_pressure_lance";
+                case BossRushItemIds.MoonwatchArrivalBell: return "mw_arrival_bell";
+                case BossRushItemIds.MoonwatchFloodLifeVest: return "mw_flood_vest";
+                case BossRushItemIds.MoonwatchAshTreads: return "mw_ash_treads";
+                case BossRushItemIds.MoonwatchBearTrap: return "mw_bear_trap_closed";
+                case BossRushItemIds.MoonwatchBambooBasket: return "mw_bamboo_basket";
+                case BossRushItemIds.MoonwatchGuideBullhorn: return "mw_guide_bullhorn";
+                case BossRushItemIds.MoonwatchLunarGoggles: return "mw_lunar_goggles";
+                default: return null;
+            }
+        }
+
+        /// <summary>CreateAGraphic 前置补丁调用：只在官方首次请求时建模板，实例与 prefab 共用。</summary>
         internal static void EnsureGraphic(Item item)
         {
             if (item == null || ItemGraphicField == null || CollectiblesRuntimeModule.Current == null) return;
+            if (item.ItemGraphic != null) return;
             CollectibleDefinition def = CollectibleCatalog.Get(item.TypeID);
-            if (def == null || item.ItemGraphic != null) return;
-            ItemGraphicInfo template = GetTemplate(def, item);
+            string extra = def == null ? ExtraModel(item.TypeID) : null;
+            if (def == null && extra == null) return;
+            ItemGraphicInfo template = GetTemplate(def, item, extra);
             if (template == null) return;
             Assign(item, template);
             Item prefab = null;
-            try { prefab = ItemAssetsCollection.GetPrefab(def.TypeId); }
+            try { prefab = ItemAssetsCollection.GetPrefab(item.TypeID); }
             catch (Exception) { /* prefab 取不到就只挂实例 */ }
             if (prefab != null && prefab != item && prefab.ItemGraphic == null) Assign(prefab, template);
         }
@@ -80,32 +109,33 @@ namespace BossRush
         /// <summary>这件收集品有没有随包的模型文件（守卫与 F3 用；不读文件内容）。</summary>
         internal static bool HasModelFile(CollectibleDefinition def)
         {
-            string path = ModelPath(def);
+            string path = ModelPath(def?.Key);
             return path != null && File.Exists(path);
         }
 
-        private static string ModelPath(CollectibleDefinition def)
+        private static string ModelPath(string key)
         {
             string modPath = ModBehaviour.GetModPath();
-            return string.IsNullOrEmpty(modPath) || def == null ? null : Path.Combine(modPath, ModelFolder + def.Key + ".brcm");
+            return string.IsNullOrEmpty(modPath) || string.IsNullOrEmpty(key) ? null : Path.Combine(modPath, ModelFolder + key + ".brcm");
         }
 
-        private static ItemGraphicInfo GetTemplate(CollectibleDefinition def, Item item)
+        private static ItemGraphicInfo GetTemplate(CollectibleDefinition def, Item item, string extra)
         {
             ItemGraphicInfo template;
-            if (templates.TryGetValue(def.TypeId, out template))
+            if (templates.TryGetValue(item.TypeID, out template))
             {
                 if (template != null) return template;
-                templates.Remove(def.TypeId);
+                templates.Remove(item.TypeID);
             }
-            if (unavailable.Contains(def.TypeId)) return null;
-            template = BuildModelTemplate(def) ?? BuildStandeeTemplate(def, item);
-            if (template == null) { unavailable.Add(def.TypeId); return null; }
-            templates[def.TypeId] = template;
+            if (unavailable.Contains(item.TypeID)) return null;
+            template = extra == null ? BuildModelTemplate(def) ?? BuildStandeeTemplate(def, item)
+                : LoadModel(extra, null, MoonwatchModels.IsFullSize(extra) ? MoonwatchModels.Folder : ModelFolder);
+            if (template == null) { unavailable.Add(item.TypeID); return null; }
+            templates[item.TypeID] = template;
             return template;
         }
 
-        private static Transform TemplateRoot()
+        internal static Transform TemplateRoot()
         {
             if (templateRoot == null)
             {
@@ -121,7 +151,15 @@ namespace BossRush
 
         private static ItemGraphicInfo BuildModelTemplate(CollectibleDefinition def)
         {
-            string path = ModelPath(def);
+            return LoadModel(def.Key, model =>
+            {
+                CollectibleShowcaseFxAnchor.AttachToTemplate(model, def.Quality);
+            });
+        }
+
+        private static ItemGraphicInfo LoadModel(string key, Action<GameObject> attach, string folder = ModelFolder)
+        {
+            string path = folder == ModelFolder ? ModelPath(key) : Path.Combine(ModBehaviour.GetModPath(), folder + key + ".brcm");
             if (path == null || !File.Exists(path)) return null;
             if (!SystemInfo.SupportsTextureFormat(TextureFormat.DXT1)) return null;
             Mesh mesh = null;
@@ -129,11 +167,11 @@ namespace BossRush
             Material material = null;
             try
             {
-                if (!Parse(File.ReadAllBytes(path), def.Key, out mesh, out texture)) throw new InvalidDataException("模型文件格式不对");
-                material = CreateMaterial(texture, def.Key);
+                if (!Parse(File.ReadAllBytes(path), key, out mesh, out texture)) throw new InvalidDataException("模型文件格式不对");
+                material = CreateMaterial(texture, key);
                 if (material == null) throw new InvalidOperationException("拿不到官方摆件材质");
 
-                GameObject root = new GameObject("IG_BossRush_Collectible_" + def.Key);
+                GameObject root = new GameObject("IG_BossRush_Collectible_" + key);
                 root.transform.SetParent(TemplateRoot(), false);
                 GameObject ground = new GameObject("GroundPoint");
                 ground.transform.SetParent(root.transform, false);
@@ -143,7 +181,7 @@ namespace BossRush
                 MeshRenderer renderer = model.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial = material;
                 // 6–8 档：模型上挂特效锚点，随官方复制到每个实例，进了镜头才建特效（CollectibleShowcaseFx）。
-                CollectibleShowcaseFxAnchor.AttachToTemplate(model, def.Quality);
+                attach?.Invoke(model);
                 ItemGraphicInfo info = root.AddComponent<ItemGraphicInfo>();
                 info.groundPoint = ground.transform;   // 模型原点就在底面中心，贴地不用再偏移
                 ownedObjects.Add(mesh);
@@ -156,7 +194,7 @@ namespace BossRush
                 if (mesh != null) UnityEngine.Object.Destroy(mesh);
                 if (texture != null) UnityEngine.Object.Destroy(texture);
                 if (material != null) UnityEngine.Object.Destroy(material);
-                Debug.LogWarning(CollectibleTuning.LogPrefix + "收集品模型读取失败，改用图标立牌 " + def.Key + ": " + e.Message);
+                Debug.LogWarning(CollectibleTuning.LogPrefix + "物品模型读取失败 " + key + ": " + e.Message);
                 return null;
             }
         }
@@ -172,7 +210,8 @@ namespace BossRush
             return material;
         }
 
-        private static Material MaterialTemplate()
+        /// <summary>官方奖杯的 SodaLit 材质（共用的官方资源，只读、不销毁）。百兽志巢穴主身体（BestiaryBodyAssets）也复制它当模板。</summary>
+        internal static Material MaterialTemplate()
         {
             if (cachedMaterialTemplate != null) return cachedMaterialTemplate;
             try
@@ -190,7 +229,7 @@ namespace BossRush
         }
 
         /// <summary>解析 .brcm（布局见 tools/collectible_showcase_pack.py）；任何一处不自洽都返回 false。</summary>
-        internal static bool Parse(byte[] data, string name, out Mesh mesh, out Texture2D texture)
+        internal static bool Parse(byte[] data, string name, out Mesh mesh, out Texture2D texture, bool readable = false)
         {
             mesh = null;
             texture = null;
@@ -260,7 +299,7 @@ namespace BossRush
             mesh.uv = uvs;
             mesh.triangles = indices;
             mesh.RecalculateBounds();
-            mesh.UploadMeshData(true);
+            mesh.UploadMeshData(!readable);   // 当碰撞用或还要切开的网格得留着可读
 
             texture = new Texture2D(width, height, TextureFormat.DXT1, mipCount, false);
             texture.name = "BossRush_Collectible_" + name;

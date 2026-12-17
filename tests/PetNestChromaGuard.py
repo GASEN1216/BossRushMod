@@ -2,9 +2,9 @@
 
 守的三件事：
 1. 调色板 id 是存档面（写进 PetNestPetRecord.chromaA/B），必须唯一且只增不改；
-2. 文字色在深色面板（BossRushUIColors.SurfaceRaised 卡片底）上正文对比度 >= 4.5:1
-   （AGENTS 4.14）。owner 明确要求「黑白弄成黑白渐变色，但要确保字能够看见」——
-   本色的黑在深色面板上是看不见的，所以 TextHex 必须是**可读的那一档**，不是本色；
+2. 两档文字色的正文对比度都 >= 4.5:1（AGENTS 4.14）：TextHex 写在浅纸面板（BossRushUIColors）上，
+   HudHex 写在深底 HUD（BossRushHudColors）上。owner 明确要求「黑白弄成黑白渐变色，但要确保字能够看见」——
+   本色的白在纸上、本色的黑在深底上都看不见，所以必须是**可读的那一档**，不是本色；
 3. 炫彩必须真的接到玩家看得见的三处：名字装饰、孵化演出、崽身上的光环。
 
 计算口径与 AGENTS 4.14 一致：游戏跑在 Linear 色彩空间，半透明底在线性光里混合，
@@ -23,12 +23,17 @@ TUNING = ROOT / "PetNest/PetNestTuning.cs"
 CODEC = ROOT / "PetNest/PetNestPersistenceCodec.cs"
 MODELS = ROOT / "PetNest/PetNestModels.cs"
 
-# BossRushUI.cs 里的面板底色（卡片底走 SurfaceRaised，比 Surface 亮一点，是更严的那个？
-# 不是：更亮的底对浅色文字更不利，所以两个都算，取最差的一档。）
-PANELS = [
-    ("Surface", (0.045, 0.055, 0.065), 0.92),
-    ("SurfaceRaised", (0.075, 0.09, 0.105), 0.95),
-]
+UI_COLORS = ROOT / "Common/UI/BossRushUI.cs"
+HUD_COLORS = ROOT / "Common/UI/BossRushHudColors.cs"
+COLOR = re.compile(r"Color (Surface|SurfaceRaised) = new Color\(([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\)")
+
+
+def panels(path):
+    """面板底与卡片底都从生产 token 里读，取最差的一档。"""
+    return [(m[0], tuple(float(v) for v in m[1:4]), float(m[4]))
+            for m in COLOR.findall(path.read_text(encoding="utf-8-sig"))]
+
+
 # 面板后面是游戏画面 + Backdrop 遮罩，这里按最亮的合理底（中灰）估，结论更保守。
 BEHIND = (0.35, 0.35, 0.35)
 
@@ -75,36 +80,41 @@ def main():
 
     entries = re.findall(
         r'Make\("([a-z]+)",\s*"([^"]+)",\s*"([^"]+)",\s*'
-        r'([0-9.]+)f,\s*([0-9.]+)f,\s*([0-9.]+)f,\s*"(#[0-9A-Fa-f]{6})"\)',
+        r'([0-9.]+)f,\s*([0-9.]+)f,\s*([0-9.]+)f,\s*"(#[0-9A-Fa-f]{6})",\s*"(#[0-9A-Fa-f]{6})"\)',
         chroma)
     if len(entries) < 6:
         errors.append("调色板条目太少，解析到 %d 条" % len(entries))
+
+    surfaces = {"TextHex": panels(UI_COLORS), "HudHex": panels(HUD_COLORS)}
+    for kind, rows in surfaces.items():
+        if len(rows) != 2:
+            print("PetNestChromaGuard: FAIL - 读不到 %s 对应的面板底色" % kind)
+            return 1
+
+    def worst_contrast(kind, text_hex):
+        return min(contrast(hex_rgb(text_hex), composite(panel, alpha, BEHIND)) for _l, panel, alpha in surfaces[kind])
 
     ids = [e[0] for e in entries]
     if len(set(ids)) != len(ids):
         errors.append("调色板 id 重复：" + ",".join(ids))
 
     for entry in entries:
-        color_id, name_cn, _name_en, _r, _g, _b, text_hex = entry
+        color_id, name_cn, _name_en, _r, _g, _b, text_hex, hud_hex = entry
         if len(name_cn) != 1:
             errors.append("中文色名必须是单字（拼「黑白」这种搭配名）：" + color_id)
-        fg = hex_rgb(text_hex)
-        worst = None
-        for _label, panel, alpha in PANELS:
-            bg = composite(panel, alpha, BEHIND)
-            ratio = contrast(fg, bg)
-            worst = ratio if worst is None else min(worst, ratio)
-        if worst < 4.5:
-            errors.append("文字色对比度不足 4.5:1（%.2f）：%s %s" % (worst, color_id, text_hex))
+        for kind, value in (("TextHex", text_hex), ("HudHex", hud_hex)):
+            worst = worst_contrast(kind, value)
+            if worst < 4.5:
+                errors.append("文字色对比度不足 4.5:1（%.2f）：%s %s %s" % (worst, color_id, kind, value))
 
-    shiny = re.search(r'ShinyTextHex\s*=\s*"(#[0-9A-Fa-f]{6})"', chroma)
-    if shiny is None:
-        errors.append("缺少异色文字色常量 ShinyTextHex")
-    else:
-        fg = hex_rgb(shiny.group(1))
-        worst = min(contrast(fg, composite(panel, alpha, BEHIND)) for _l, panel, alpha in PANELS)
+    for name, kind in (("ShinyTextHex", "TextHex"), ("ShinyHudHex", "HudHex")):
+        shiny = re.search(name + r'\s*=\s*"(#[0-9A-Fa-f]{6})"', chroma)
+        if shiny is None:
+            errors.append("缺少异色文字色常量 " + name)
+            continue
+        worst = worst_contrast(kind, shiny.group(1))
         if worst < 4.5:
-            errors.append("异色文字色对比度不足 4.5:1（%.2f）" % worst)
+            errors.append("异色文字色对比度不足 4.5:1（%.2f）：%s" % (worst, name))
 
     # 两色必须不同：RollPair 的 offset 偏移是唯一保证
     if "int offset = Clamp(roll1, count - 1);" not in chroma or "offset >= a ? offset + 1 : offset" not in chroma:

@@ -174,8 +174,7 @@ namespace BossRush
             return pet != null && !string.IsNullOrEmpty(pet.id) && pet.id.Length <= 128 && !string.IsNullOrEmpty(pet.lineageKey)
                 && pet.lineageKey.Length <= 128 && pet.level >= 1 && pet.level <= PetNestTuning.PetMaxLevel
                 && pet.exp >= 0 && pet.exp < PetNestTuning.PetExpPerLevel && pet.state != (int)PetNestPetState.Downed
-                && pet.state != (int)PetNestPetState.OnExpedition && (pet.talents == null || pet.talents.Count <= 32)
-                && (pet.scars == null || pet.scars.Count <= PetNestTuning.MaxScarsPerPet);
+                && pet.state != (int)PetNestPetState.OnExpedition && (pet.talents == null || pet.talents.Count <= 32);
         }
         private async UniTaskVoid Spawn(Entry entry, CharacterMainControl master, string run, int scene)
         {
@@ -191,7 +190,7 @@ namespace BossRush
                 if (handle == null || !IsSpawnCurrent(entry, master, run, scene)) return;
                 string reason;
                 if (!PetNestCompanionSpawner.TryActivate(handle, master.transform.position + PetNestCompanionSpawner.SpawnOffset,
-                    master, owner, entry.Pet, out reason, !entry.Base, false)) return;
+                    master, owner, entry.Pet, out reason, allowCombat: !entry.Base, attachPersonalInterfaces: false)) return;
                 entry.Handle = handle;
                 handle = null;
                 BossRushCoop.RequestAiRegistration(entry.Handle.Character);
@@ -401,16 +400,16 @@ namespace BossRush
                     if (!entry.Owned) continue;
                     if (entry.Downed && entry.Handle != null)
                     {
-                        PetNestCoopPacket packet = Packet(entry.Pet);
-                        packet.owner = entry.Owner; packet.asset = entry.Asset; packet.downed = true;
-                        packet.place = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-                        packet.killer = entry.Killer;
-                        QueueAward(packet);
-                        PetNestCompanionSpawner.CleanupOnce(entry.Handle);
-                        entry.Handle = null;
-                        packet.ai = 0;
-                        packet.stateSequence = ++nextStateSequence;
-                        BossRushCoop.Broadcast(StateTopic, packet);
+                        // 崽不会死（与单机同一规则）：房主替队友驱动的崽被打趴后不退场、不留战痕，
+                        // 在宿主 tick 里交给「歇着」，歇满自己爬起来；钳血时加的短无敌在这里交还。
+                        entry.Downed = false;
+                        try
+                        {
+                            // 先还短无敌再进歇着：随从组件只认自己加的那份无敌（同单机 PetNestDownedHandler.Tick）。
+                            if (entry.Handle.Health != null) entry.Handle.Health.SetInvincible(false);
+                            if (entry.Handle.Agent != null) entry.Handle.Agent.BeginRest();
+                        }
+                        catch (Exception e) { ModBehaviour.DevLog("[PetNestCoop] 队友的崽切到歇着失败: " + e.Message); }
                     }
                     BossRushCoopPlayer player = BossRushCoop.FindPlayer(entry.Owner);
                     if (player == null || !player.IsAlive || player.AssetId != entry.Asset) remove.Add(entry.Owner);

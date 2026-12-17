@@ -7,7 +7,7 @@
 //   这里只做表现：由 AffixRuntimeService_Effects 在效果结算之后各调一行，不参与伤害、判定与冷却。
 //
 // 口径：
-//   - 飘字走官方 FX.PopText，颜色用 BossRushUIColors.SuccessText（不用荧光纯绿）；
+//   - 飘字走官方 FX.PopText，颜色用 BossRushHudColors.SuccessText（不用荧光纯绿）；
 //   - 电弧 / 反震环复用 NewWeaponFx 的共享电弧池与爆发环（不开灯），不另起材质；
 //   - 节流防刷屏：词缀本身有 0.25–0.4 秒冷却，但几件装备可以叠同一条词缀，这里再按类型限一次频率；
 //     汲血的回血量在节流窗口内累加，一秒最多弹一次「+N」。
@@ -62,7 +62,7 @@ namespace BossRush
                 _pendingHeal = 0f;
                 if (FX.PopText.instance == null) return;
                 FX.PopText.Pop(text, main.transform.position + Vector3.up * LifestealPopHeight,
-                    BossRushUIColors.SuccessText, LifestealPopSize, null);
+                    BossRushHudColors.SuccessText, LifestealPopSize, null);
             }
             catch (Exception)
             {

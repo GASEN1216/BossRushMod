@@ -69,8 +69,11 @@ def main():
          "character.characterPreset = controller.originalPreset;", "// removed identity restoration",
          "缺少 character.characterPreset = controller.originalPreset;"),
         ("real official death prefix", "Patches/Combat/CharacterOnDeadPatch.cs",
-         "if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance)) return;",
-         "// removed death identity prefix", "官方死亡前缀必须先恢复花冠计数身份"),
+         "if (EclipseBloomAbilityController.RestoreOfficialPresetBeforeDeath(__instance))",
+         "if (false)", "官方死亡前缀必须先恢复花冠计数身份"),
+        ("flower retains raid tier boss loot", "Patches/Combat/CharacterOnDeadPatch.cs",
+         "RaidTierLootRuntime.OnCharacterDead(__instance, forceBoss: true);",
+         "// removed raid tier boss loot", "官方死亡前缀必须先恢复花冠计数身份"),
         ("pending guard cancellation", guard.PREFIX + "ResidualSunShieldRuntime.cs",
          "guardFacing = Vector3.zero;\n            rules.CancelPending();",
          "guardFacing = Vector3.zero;", "private static void Deactivate(): 缺少 rules.CancelPending();"),
@@ -175,7 +178,7 @@ def main():
          "itemIds do not match hardcoded fallback ids"),
         ("minion death exemption remains", "tests/SandstormChampionCombatGuard.py", "Patches/Combat/CharacterOnDeadPatch.cs",
          "if (SandstormChampionMinionMarker.IsSummonedMinion(__instance))\n                return;",
-         "// removed minion exemption", "必须先恢复花冠身份，再立即让小弟早返"),
+         "// removed minion exemption", "再立即让小弟早返"),
     )
     with tempfile.TemporaryDirectory(prefix="integration-probes-", dir=out) as location:
         copied = Path(location)
@@ -234,13 +237,13 @@ def main():
         assert content.count(minion) == content.count(handler) == 1
         destination.write_text(content.replace(minion, "").replace(handler, handler + "\n            " + minion), encoding="utf-8")
         try:
-            run_legacy("tests/SandstormChampionCombatGuard.py", 1, "必须先恢复花冠身份，再立即让小弟早返")
+            run_legacy("tests/SandstormChampionCombatGuard.py", 1, "再立即让小弟早返")
             print("PASS negative probe: minion exemption moved behind extra drop")
         finally:
             destination.write_bytes(original)
             assert destination.read_bytes() == original
         results.append({"name": "minion exemption moved behind extra drop", "passed": True,
-                        "expected_assertion": "必须先恢复花冠身份，再立即让小弟早返", "restored": True})
+                        "expected_assertion": "再立即让小弟早返", "restored": True})
         run_legacy("tests/SandstormChampionCombatGuard.py")
         with redirect_stdout(io.StringIO()):
             guard.validate(copied)

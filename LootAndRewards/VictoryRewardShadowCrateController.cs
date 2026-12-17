@@ -57,7 +57,7 @@ namespace BossRush
         private const float LandingShakeStrength = 0.15f;
 
         private static readonly Color RingColor = new Color(
-            BossRushUIColors.RarityLegendary.r, BossRushUIColors.RarityLegendary.g, BossRushUIColors.RarityLegendary.b, 0.85f);
+            BossRushHudColors.RarityLegendary.r, BossRushHudColors.RarityLegendary.g, BossRushHudColors.RarityLegendary.b, 0.85f);
         private static readonly Color LandingDustColor = new Color(0.62f, 0.55f, 0.44f, 0.32f);
 
         private ModBehaviour owner;

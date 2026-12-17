@@ -51,20 +51,20 @@ namespace BossRush
         private const float ButtonsY = -366f;
         private const float UnrollSeconds = 0.6f;
 
-        private static readonly Color SelectedFill = new Color(0.175f, 0.145f, 0.115f, 0.97f);
-        private static readonly Color NightmareFill = new Color(0.27f, 0.065f, 0.05f, 0.97f);
-        private static readonly Color IdleFrame = new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.28f);
+        private static readonly Color SelectedFill = BossRushUIColors.SurfaceSelected;
+        private static readonly Color NightmareFill = new Color(0.985f, 0.865f, 0.800f, 1f);
+        private static readonly Color IdleFrame = new Color(0f, 0f, 0f, 0f);
 
         // 悬赏令：旧宣纸、焦墨字、朱砂印；宽限用古铜印（鎏金压在纸上看不清）。
-        private static readonly Color NoticePaper = new Color(0.800f, 0.725f, 0.585f, 0.985f);
-        private static readonly Color NoticePaperScorched = new Color(0.735f, 0.620f, 0.490f, 0.985f);
+        private static readonly Color NoticePaper = new Color(0.965f, 0.915f, 0.820f, 1f);
+        private static readonly Color NoticePaperScorched = new Color(0.925f, 0.805f, 0.680f, 1f);
         private static readonly Color NoticeInk = new Color(0.120f, 0.090f, 0.070f, 1f);
         private static readonly Color NoticeInkSoft = new Color(0.300f, 0.240f, 0.185f, 1f);
         private static readonly Color NoticeCinnabar = new Color(0.560f, 0.130f, 0.100f, 1f);
         private static readonly Color NoticeNightmare = new Color(0.470f, 0.075f, 0.055f, 1f);
         private static readonly Color GraceSeal = new Color(0.540f, 0.390f, 0.130f, 1f);
-        private static readonly Color RodWood = new Color(0.095f, 0.065f, 0.048f, 1f);
-        private static readonly Color RodCap = new Color(0.560f, 0.430f, 0.180f, 1f);
+        private static readonly Color RodWood = new Color(0.420f, 0.270f, 0.170f, 1f);
+        private static readonly Color RodCap = new Color(0.310f, 0.190f, 0.120f, 1f);
         private static readonly Color Stain = new Color(0.420f, 0.280f, 0.140f, 0.10f);
 
         private static ArenaExpeditionOrderPanel instance;
@@ -266,7 +266,7 @@ namespace BossRush
             bool chinese = L10n.IsChinese;
             string text = chinese ? zh.Substring(0, 1) + "\n" + zh.Substring(1) : en;
             TextMeshProUGUI label = ZombieModeUIHelper.CreateText("RowLabel", parent, text, chinese ? 24f : 13f,
-                new Vector2(RowLabelX, y + (chinese ? 8f : 0f)), new Vector2(84f, chinese ? 76f : 30f), TextAlignmentOptions.Center, BossRushInkColors.Gold);
+                new Vector2(RowLabelX, y + (chinese ? 8f : 0f)), new Vector2(84f, chinese ? 76f : 30f), TextAlignmentOptions.Center, BossRushUIColors.Accent);
             BossRushUI.ApplyGameFont(label);
             label.fontStyle = FontStyles.Bold;
             label.lineSpacing = -10f;
@@ -274,7 +274,7 @@ namespace BossRush
             if (chinese)
             {
                 TextMeshProUGUI sub = ZombieModeUIHelper.CreateText("RowLabelEn", parent, en, 10f,
-                    new Vector2(RowLabelX, y - 40f), new Vector2(96f, 20f), TextAlignmentOptions.Center, BossRushInkColors.GoldSoft);
+                    new Vector2(RowLabelX, y - 40f), new Vector2(96f, 20f), TextAlignmentOptions.Center, BossRushInkSkin.SubtitleInk);
                 BossRushUI.ApplyGameFont(sub);
                 sub.characterSpacing = 4f;
             }
@@ -295,7 +295,7 @@ namespace BossRush
                 card.Sub = CreateCardText(card.Rect, "Sub", line, 15f, new Vector2(center, 21f), new Vector2(inner, 26f), TextAlignmentOptions.Right, false);
                 TextMeshProUGUI en = CreateCardText(card.Rect, "En", titleEn.ToUpperInvariant(), 10f,
                     new Vector2(center, -8f), new Vector2(inner, 20f), TextAlignmentOptions.Left, false);
-                en.color = BossRushInkColors.GoldSoft;
+                en.color = BossRushInkSkin.SubtitleInk;
                 en.characterSpacing = 5f;
                 card.Underline = CreateUnderline(card.Rect, new Vector2(left, -32f), card.UnderlineWidth);
             }
@@ -321,7 +321,7 @@ namespace BossRush
             {
                 TextMeshProUGUI en = CreateCardText(card.Rect, "En", ArenaExpeditionTuning.TierNameEn(value).ToUpperInvariant(), 10.5f,
                     new Vector2(0f, 16f), new Vector2(inner, 20f), TextAlignmentOptions.Center, false);
-                en.color = BossRushInkColors.GoldSoft;
+                en.color = BossRushInkSkin.SubtitleInk;
                 en.characterSpacing = 7f;
             }
             card.Sub = CreateCardText(card.Rect, "Sub", ArenaExpeditionTuning.TierCardLine(value), 15f,
@@ -333,7 +333,7 @@ namespace BossRush
             {
                 card.RaiseMark = CreateCardText(card.Rect, "Raise", string.Empty, 15f,
                     new Vector2(TierCardWidth * 0.5f - 30f, TierCardHeight * 0.5f - 20f), new Vector2(52f, 26f), TextAlignmentOptions.Right, true);
-                card.RaiseMark.color = BossRushInkColors.CinnabarText;
+                card.RaiseMark.color = BossRushUIColors.DangerText;
             }
             if (value == ArenaExpeditionTier.Nightmare)
             {
@@ -362,7 +362,7 @@ namespace BossRush
                 Image image = pip.AddComponent<Image>();
                 image.sprite = BossRushInkSkin.GetSealSprite();
                 image.raycastTarget = false;
-                image.color = rules[i] != null && rules[i].Grace ? BossRushInkColors.Gold : BossRushInkColors.Cinnabar;
+                image.color = rules[i] != null && rules[i].Grace ? GraceSeal : BossRushUIColors.Accent;
             }
             return group;
         }
@@ -370,7 +370,7 @@ namespace BossRush
         private Card CreateCardShell(Transform parent, string name, Vector2 position, Vector2 size, Action onClick)
         {
             Button button = ZombieModeUIHelper.CreateButton(name, parent, string.Empty, new Vector2(0.5f, 0.5f), position, size,
-                BossRushInkColors.SurfaceRaised, 16f, size, () => { if (!closing && onClick != null) onClick(); }, true);
+                BossRushUIColors.SurfaceRaised, 16f, size, () => { if (!closing && onClick != null) onClick(); }, true);
             BossRushInkSkin.StyleInkButton(button, BossRushInkButtonRole.Secondary);
             Card card = new Card { Button = button, Rect = button.GetComponent<RectTransform>() };
             return card;
@@ -379,7 +379,7 @@ namespace BossRush
         private static TextMeshProUGUI CreateCardText(RectTransform parent, string name, string text, float size, Vector2 position,
             Vector2 box, TextAlignmentOptions alignment, bool bold)
         {
-            TextMeshProUGUI label = ZombieModeUIHelper.CreateText(name, parent, text, size, position, box, alignment, BossRushInkColors.PaperDim);
+            TextMeshProUGUI label = ZombieModeUIHelper.CreateText(name, parent, text, size, position, box, alignment, BossRushUIColors.TextSecondary);
             BossRushUI.ApplyGameFont(label);
             label.enableWordWrapping = false;
             label.overflowMode = TextOverflowModes.Overflow;
@@ -390,7 +390,7 @@ namespace BossRush
         /// <summary>选中时从左写出的金色一笔（左端固定在 <paramref name="left"/>）。</summary>
         private static RectTransform CreateUnderline(RectTransform parent, Vector2 left, float width)
         {
-            RectTransform stroke = BossRushInkSkin.CreateBrushStroke(parent, "Underline", new Vector2(width, 8f), Vector2.zero, BossRushInkColors.Gold);
+            RectTransform stroke = BossRushInkSkin.CreateBrushStroke(parent, "Underline", new Vector2(width, 8f), Vector2.zero, BossRushUIColors.Accent);
             stroke.pivot = new Vector2(0f, 0.5f);
             stroke.anchoredPosition = left;
             stroke.sizeDelta = new Vector2(0f, 8f);
@@ -422,7 +422,7 @@ namespace BossRush
             paperImage.color = NoticePaper;
             paperImage.raycastTarget = true;
 
-            Image fiber = CreatePaperLayer(paper, "Fiber", BossRushInkSkin.GetFiberSprite(), new Color(0.30f, 0.20f, 0.10f, 0.20f), 10f);
+            Image fiber = CreatePaperLayer(paper, "Fiber", BossRushInkSkin.GetFiberSprite(), new Color(0.30f, 0.20f, 0.10f, 0.07f), 10f);
             fiber.type = Image.Type.Tiled;
             CreateStain(paper, new Vector2(-150f, 300f), 230f, 18f);
             CreateStain(paper, new Vector2(165f, -250f), 280f, -32f);
@@ -439,11 +439,11 @@ namespace BossRush
             writHolder = holder.GetComponent<RectTransform>();
 
             Button wait = ZombieModeUIHelper.CreateButton("Wait", paper, L10n.T("等等", "Wait"),
-                new Vector2(0.5f, 0.5f), new Vector2(-104f, ButtonsY), new Vector2(168f, 52f), BossRushInkColors.SurfaceRaised,
+                new Vector2(0.5f, 0.5f), new Vector2(-104f, ButtonsY), new Vector2(168f, 52f), BossRushUIColors.ButtonSurface,
                 20f, new Vector2(150f, 38f), Dismiss, true);
             BossRushInkSkin.StyleInkButton(wait, BossRushInkButtonRole.Secondary);
             Button swear = ZombieModeUIHelper.CreateButton("Swear", paper, L10n.T("立誓", "Swear"),
-                new Vector2(0.5f, 0.5f), new Vector2(100f, ButtonsY), new Vector2(212f, 56f), BossRushInkColors.CinnabarFill,
+                new Vector2(0.5f, 0.5f), new Vector2(100f, ButtonsY), new Vector2(212f, 56f), BossRushUIColors.AccentFill,
                 24f, new Vector2(190f, 42f), Swear, true);
             BossRushInkSkin.StyleInkButton(swear, BossRushInkButtonRole.Primary);
 
@@ -467,7 +467,7 @@ namespace BossRush
             wood.pixelsPerUnitMultiplier = 3.2f;
             wood.color = RodWood;
             wood.raycastTarget = false;
-            BossRushInkSkin.CreateBrushStroke(rod, "Sheen", new Vector2(width - 30f, 3f), new Vector2(0f, 4f), Fade(BossRushInkColors.Gold, 0.30f));
+            BossRushInkSkin.CreateBrushStroke(rod, "Sheen", new Vector2(width - 30f, 3f), new Vector2(0f, 4f), Fade(BossRushHudColors.TextSecondary, 0.30f));
             for (int side = -1; side <= 1; side += 2)
             {
                 GameObject capObject = ZombieModeUIHelper.CreateRect("Cap", rod, new Vector2(0.5f, 0.5f), new Vector2(16f, 32f));
@@ -853,10 +853,10 @@ namespace BossRush
         {
             if (card == null || card.Button == null) return;
             bool burning = selected && nightmare;
-            ZombieModeUIHelper.SetButtonBaseColor(card.Button, burning ? NightmareFill : selected ? SelectedFill : BossRushInkColors.SurfaceRaised);
-            BossRushInkSkin.SetFrameColor(card.Button.targetGraphic, burning ? BossRushInkColors.Ember : selected ? BossRushInkColors.Gold : IdleFrame);
-            if (card.Name != null) card.Name.color = selected ? BossRushInkColors.Paper : BossRushInkColors.PaperDim;
-            if (card.Sub != null) card.Sub.color = selected ? (burning ? BossRushInkColors.CinnabarText : BossRushInkColors.Paper) : BossRushInkColors.PaperDim;
+            ZombieModeUIHelper.SetButtonBaseColor(card.Button, burning ? NightmareFill : selected ? SelectedFill : BossRushUIColors.SurfaceRaised);
+            BossRushInkSkin.SetFrameColor(card.Button.targetGraphic, burning || selected ? BossRushUIColors.Accent : IdleFrame);
+            if (card.Name != null) card.Name.color = selected ? BossRushUIColors.TextPrimary : BossRushUIColors.TextSecondary;
+            if (card.Sub != null) card.Sub.color = selected ? (burning ? BossRushUIColors.DangerText : BossRushUIColors.TextPrimary) : BossRushUIColors.TextSecondary;
             if (card.Pips != null) card.Pips.alpha = selected ? 1f : 0.5f;
             if (card.Embers != null) card.Embers.SetBurning(burning);
 

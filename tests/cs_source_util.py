@@ -14,14 +14,49 @@ r"""C# 源码文本处理的共享工具（守卫用）。
      但正则的 `\\.` 会把 `\"` 当成一个转义对吞掉，于是终止引号被吃掉。
      Windows 路径写成 `@"...\"` 很自然，这不是刻意攻击。
 
-所以这里用一个小型状态机逐字扫描。字符串字面量整体保留（守卫经常要断言字符串常量），
+所以这里按状态机的语义切词。字符串字面量整体保留（守卫经常要断言字符串常量），
 注释替换成等量换行以保持行号。
+
+**快路径**：`strip_comments` 用一条「分词」正则实现，每个分支对应状态机的一个状态，
+在同一起点按状态机的判定顺序尝试（`//` → `/*` → `@"` → `"` → `'`），所以不会出现
+上面说的失步；这和那种无状态的「找注释」正则不是一回事。逐字符的原状态机保留为
+`_strip_comments_reference`，`CsSourceUtilEquivalenceTests.py` 拿全仓 .cs 与随机输入
+逐字节比对两者。改动快路径时先改参照实现的语义，再让比对转绿。
+2026-11-30 换成快路径前，逐字符循环在全量守卫里累计占用两分多钟。
 """
 
+import functools
 import re
 
 
+# 与 _strip_comments_reference 一一对应的分词：
+#   lc 行注释到换行前（换行保留）；bc 块注释到 */ 或文件尾；
+#   vs 逐字字符串（"" 是转义引号，未闭合吃到文件尾）；
+#   末两支是普通字符串与字符字面量（反斜杠吃掉下一个任意字符，含换行；
+#   未闭合停在换行前；文件末尾的孤立反斜杠归入字面量）。
+_TOKEN = re.compile(
+    r'(?P<lc>//[^\n]*)'
+    r'|(?P<bc>/\*[\s\S]*?(?:\*/|\Z))'
+    r'|(?P<vs>@"(?:""|[^"])*"?)'
+    r'|"(?:\\[\s\S]|[^"\\\n])*(?:"|\\\Z)?'
+    r"|'(?:\\[\s\S]|[^'\\\n])*(?:'|\\\Z)?"
+)
+
+
+def _replace_token(m):
+    if m.lastgroup == "lc":
+        return ""
+    if m.lastgroup == "bc":
+        return "\n" * m.group(0).count("\n")
+    return m.group(0)
+
+
 def strip_comments(code):
+    """去掉 C# 的行注释与块注释，保留字符串/字符字面量与行号结构。"""
+    return _TOKEN.sub(_replace_token, code)
+
+
+def _strip_comments_reference(code):
     """去掉 C# 的行注释与块注释，保留字符串/字符字面量与行号结构。"""
     out = []
     i = 0
@@ -135,6 +170,8 @@ def strip_disabled_regions(code):
         # 下一轮从头重扫，处理同一文件里的多个 #if false
 
 
+# 纯函数、输入是不可变字符串，可以安全记忆：反向检查会把同一批原文反复清洗上百遍。
+@functools.lru_cache(maxsize=512)
 def clean_source(code):
     """守卫读 C# 时的标准清洗：先去禁用区块，再去注释。"""
     return strip_comments(strip_disabled_regions(code))

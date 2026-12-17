@@ -81,6 +81,27 @@ def main():
     for token in ("lease.MarkInitialized()", "lease.Abort("):
         if token not in session:
             errors.append("会话未接初始化失败恢复：" + token)
+    # CR-2026-12-16-MW25：离开 Mod 地图时趁主相机还在，先停用本图的迷雾 hider。挪到场景卸载、或者不按本图收窄，
+    # 被迷雾藏着的角色就会在卸载时读空相机抛错、注销没走完，死 hider 留在官方静态表里，回基地后每帧报空引用。
+    flat = source.replace(chr(13), "")
+    for token in ("SceneLoader.onStartedLoadingScene += OnSceneLoadStarted", "SceneLoader.onStartedLoadingScene -= OnSceneLoadStarted"):
+        if token not in flat:
+            errors.append("桥接缺少离图前的迷雾注销订阅：" + token)
+    def body_of(signature):
+        if signature not in flat:
+            return ""
+        return flat.split(signature, 1)[1].split(NEWLINE + "        }", 1)[0]
+    started = body_of("private static void OnSceneLoadStarted(SceneLoadingContext context)")
+    if "Find(leaving) == null" not in started or "ReleaseFogHiders(leaving)" not in started or "SceneManager.GetActiveScene()" not in started:
+        errors.append("离图前的迷雾注销必须只对正在离开的已登记 Mod 地图做")
+    release = body_of("private static void ReleaseFogHiders(Scene leaving)")
+    for token in ("FogOfWarWorld.HidersList", "hider.gameObject.scene.handle == leaving.handle", ".enabled = false"):
+        if token not in release:
+            errors.append("离图前的迷雾注销缺少 " + token)
+    if flat.count("ReleaseFogHiders(") != 2:
+        errors.append("ReleaseFogHiders 只能由 OnSceneLoadStarted 调一处（卸载时相机已经停用，晚了）")
+    if "ReleaseFogHiders(" in body_of("private static void OnSceneUnloaded(Scene scene)"):
+        errors.append("迷雾注销不能挪到场景卸载回调")
     print("SkyIslandSceneReferenceBridgeGuard: " + ("FAIL\n" + "\n".join(errors) if errors else "PASS"))
     return bool(errors)
 

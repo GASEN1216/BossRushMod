@@ -15,6 +15,7 @@ internal static partial class Program
         else if (a.Asset != b.Asset) diff = "asset";
         else if (a.ItemReceiptsIncluded != b.ItemReceiptsIncluded) diff = "itemReceiptsIncluded";
         else if (a.Originals.Count != b.Originals.Count) diff = "originals.count";
+        else if (a.BestiaryBaitLimit != b.BestiaryBaitLimit) diff = "baitLimit";
         else if (a.RawExists != b.RawExists) diff = "rawExists";
         else if (!string.Equals(a.Raw, b.Raw, StringComparison.Ordinal)) diff = "raw";
         else if (a.Money != b.Money) diff = "money";
@@ -76,6 +77,29 @@ internal static partial class Program
         Check(!SameSnapshot(full, tampered, out diff) && diff == "money", "red: field comparison notices a changed field");
 
         string encoded = F3AutotestJudges.EncodeSnapshot(full);
+        var bestiary = new F3AutotestSnapshotRecord
+        {
+            HasBestiary = true,
+            BestiaryLedgerRaw = "{\"unrecognizedField\": 1}",
+            BestiarySurgeRaw = null,
+        };
+        string bestiaryJson = F3AutotestJudges.EncodeSnapshot(bestiary);
+        F3AutotestSnapshotRecord bestiaryReadback = F3AutotestJudges.DecodeSnapshot(bestiaryJson);
+        Check(bestiaryReadback != null && bestiaryReadback.BestiaryBaitLimit == 0, "旧快照没有诱饵发放凭证");
+        bestiary.RunId = "p11-recovery";
+        bestiary.BestiaryBaitLimit = 3;
+        string reserved = F3AutotestJudges.EncodeSnapshot(bestiary);
+        Check(F3AutotestJudges.DecodeSnapshot(reserved).BestiaryBaitLimit == 3, "预记的发放上界跨存档保留");
+        Check(F3AutotestJudges.DecodeSnapshot(reserved.Replace("\"bestiaryBaitLimit\":3", "\"bestiaryBaitLimit\":-1")) == null,
+            "损坏的诱饵凭证不可用于恢复");
+        Check(bestiaryReadback != null && bestiaryReadback.HasBestiary && bestiaryReadback.BestiaryLedgerRaw == bestiary.BestiaryLedgerRaw,
+            "Bestiary recovery retains the exact ledger text");
+        Check(bestiaryReadback != null && bestiaryReadback.BestiarySurgeRaw == string.Empty,
+            "an absent surge key survives as an explicit empty snapshot field");
+        Check(F3AutotestJudges.DecodeSnapshot(bestiaryJson.Replace("\"bestiarySurge\":\"\",", string.Empty)) == null,
+            "a missing surge field cannot authorize resetting the surge save");
+        Check(!F3AutotestJudges.DecodeSnapshot(encoded).HasBestiary, "old sky-only checkpoints do not touch Bestiary");
+
         Check(F3AutotestJudges.DecodeSnapshot(encoded).BufferCountsIncluded, "new snapshot preserves complete Buffer counting contract");
         Check(!F3AutotestJudges.DecodeSnapshot(encoded.Replace(",\"bufferCountsIncluded\":true", "")).BufferCountsIncluded,
             "legacy snapshot defaults to uncounted Buffer and cannot authorize deleting unknown old items");

@@ -196,6 +196,7 @@ execute('merchant_owner',[ROOT/'tests/fixtures/CoopOfflineStubs.cs',HERE/'Mercha
 merchant_lifecycle='\n'.join(member(ROOT/'Utilities/ModeEFMerchantRuntime.cs', signature) for signature in ['internal void CleanupModeEMerchant()', 'private System.Collections.IEnumerator CacheAllModeFShopItemInstancesAsync()'])
 execute('merchant_shared_lifecycle',[HERE/'MerchantSharedLifecycle.cs', ROOT/'Utilities/RunScopedRegistry.cs'],'using System; using System.Collections.Generic; using UnityEngine; using Duckov.Economy; using ItemStatsSystem; namespace BossRush { internal sealed partial class ModeEFMerchantRuntime {'+merchant_lifecycle+'}}')
 respawn=member(ROOT/'ModeF/ModeFRespawn.cs','private async UniTaskVoid RespawnModeFBossAsync(').replace('async UniTaskVoid','async System.Threading.Tasks.Task')
+respawn+=member(ROOT/'ModeF/ModeFRespawn.cs','private void EnsureModeFEncounterPopulation(')
 execute('respawn_owner',[HERE/'RespawnOwner.cs'],'using System; using UnityEngine; namespace BossRush { internal sealed partial class ModeFRuntimeModule {'+respawn+'}}')
 cash='\n'.join(member(ROOT/'RandomEvents/RandomEventEffectsBridge_Loot.cs',m) for m in ['private async UniTaskVoid SpawnRandomEventCashPilesAsync(', 'private static void InvokeRandomEventCashCompletion('])
 cash=cash.replace('async UniTaskVoid','async System.Threading.Tasks.Task').replace('UniTask.Yield()','System.Threading.Tasks.Task.Yield()')
@@ -270,7 +271,7 @@ internal sealed class ZombieModeRunState {
  internal ZombieModeCombatPhase CombatPhase = ZombieModeCombatPhase.RewardSelection;
  internal int SelectedPreparationDurationSeconds; internal ZombieModeRewardNode CurrentRewardNode;
 }
-internal static class ZombieModeTuning { internal const float PreparationCountdownSeconds = 45f; }
+internal static class ZombieModeTuning { internal const float PreparationCountdownSeconds = 45f; internal const int WaveRestDefaultSeconds = 30; }
 internal sealed partial class ZombieModeRuntimeModule {
  // Room/role revocation is exercised by ZombieCoopFlow; this fixture controls its lease-service result.
  internal bool CoopLeaseCurrent = true;
@@ -303,8 +304,8 @@ public static class Program {
  public static void Main() {
   var owner = new BossRush.ModBehaviour(); var state = new BossRush.ZombieModeRunState { RunId = 7, CurrentRewardNode = new BossRush.ZombieModeRewardNode { BossNode = true } };
   var module = new BossRush.ZombieModeRuntimeModule(owner, state); owner.AttachTestModule(module);
-  Check(owner.GetZombieModeSelectedPreparationDuration(7) == 45, "unset run duration keeps the 45-second fallback");
-  Check(owner.GetZombieModeSelectedPreparationDuration(6) == 45, "stale run duration keeps the fallback");
+  Check(owner.GetZombieModeSelectedPreparationDuration(7) == 30, "unset run duration keeps the 30-second fallback");
+  Check(owner.GetZombieModeSelectedPreparationDuration(6) == 30, "stale run duration keeps the fallback");
   state.SelectedPreparationDurationSeconds = 1;
   Check(owner.GetZombieModeSelectedPreparationDuration(7) == 15, "stored duration clamps to the 15-second minimum");
   state.SelectedPreparationDurationSeconds = 301;
@@ -410,6 +411,7 @@ internal enum ZombieModeFailureReason { SuccessfulExtraction }
 internal sealed class ZombieModeRunState {
  internal int RunId = 7; internal bool ExtractionSuccessHandled; internal bool ExtractionChanneling = true;
  internal bool BeaconChanneling = true; internal ZombieModeCombatPhase CombatPhase = ZombieModeCombatPhase.ExtractionOpportunity;
+ internal int RemainingInvestedPoints; internal long InvestedCashRemainder; internal int EarnedPurificationPoints; internal int LastSpendFromInvestedPoints;
  internal CountDownArea ActiveExtractionArea; internal long PurificationPoints = 41;
 }
 internal sealed class CountDownArea { internal Transform transform = new Transform(); internal Action<CountDownArea> onCountDownStopped; internal Action onCountDownSucceed; }
@@ -422,6 +424,10 @@ internal static class ZombieModeTuning { internal const float ExtractionAreaTrig
 internal sealed class CoopZombiePersonal { internal int Run, Amount; internal string Kind; }
 internal static class L10n { internal static string T(string value) { return value; } internal static string T(string chinese, string english) { return chinese; } }
 internal static class NotificationText { internal static void Push(string value) { ExtractionTrace.Events.Add("notification:" + value); } }
+internal enum ZombieModeInkBannerTone { Info, Alert, Horde }
+internal static class ZombieModeInkBanner { internal static void Show(string text, ZombieModeInkBannerTone tone) { ExtractionTrace.Events.Add("banner:" + text); } }
+internal enum BossRushCurtainTheme { None, Zombie }
+internal static class BossRushCurtainRuntimeModule { internal static void NoteLeaving(BossRushCurtainTheme theme, bool fallen) { ExtractionTrace.Events.Add("curtain:" + theme + ":" + fallen); } }
 internal static class EconomyManager {
  internal static long Money;
  internal static bool Result; internal static bool Add(long amount) { ExtractionTrace.Events.Add("payout:" + amount); if (Result) Money += amount; return Result; }
@@ -448,6 +454,8 @@ internal sealed partial class ZombieModeRuntimeModule {
  private void TryNotifyZombieModeExtraction() { ExtractionTrace.Events.Add("notify-evacuated"); }
  private void TryLoadBaseSceneAfterZombieModeExtraction() { ExtractionTrace.Events.Add("load-base"); }
  internal void CompleteForTest(int runId) { CompleteZombieModeExtractionSuccess(runId); }
+ private long CalculateZombieModeExtractionCashPayout() { return runState.PurificationPoints; }
+ private void SettleZombieModeRunMedals(bool extracted) { }
 '''+extraction_methods+'''
 }
 internal static class Program {
@@ -465,6 +473,7 @@ internal static class Program {
   EconomyManager.Result = true; ExtractionTrace.Events.Clear(); successModule.CompleteForTest(7);
   Check(successState.PurificationPoints == 0 && successState.ExtractionSuccessHandled, "successful payout clears points and claims success once");
   Check(Index("payout:41") < Index("campaign") && Index("campaign") < Index("stopped") && Index("stopped") < Index("success") && Index("success") < Index("cleanup:SuccessfulExtraction"), "payout, campaign, official callbacks, and cleanup keep their order");
+  Check(Index("curtain:Zombie:False") >= 0 && Index("curtain:Zombie:False") < Index("stopped") && Index("curtain:Zombie:False") < Index("cleanup:SuccessfulExtraction"), "leaving curtain is noted before the official evacuation and cleanup");
   int successEventCount = ExtractionTrace.Events.Count; successModule.CompleteForTest(7);
   Check(ExtractionTrace.Events.Count == successEventCount, "duplicate success callback does not pay or clean twice");
 
@@ -543,6 +552,9 @@ execute('wave_owner',[ROOT/'tests/fixtures/CoopOfflineStubs.cs',HERE/'WaveOwner.
 execute('milestone',[HERE/'Milestone.cs',ROOT/'LootAndRewards/InfiniteHellMilestoneDelivery.cs'])
 f3=ROOT/'DebugAndTools/F3GameplayValidationAutotestStory.cs'
 # Actual ownership/custody methods replace the obsolete count-only restore adapter.
+# The mainline restore probe's Bestiary baseline assertion now runs against the custody probe below.
+snapshot_item_ids = member(f3, 'private static IEnumerable<int> AutotestSnapshotItemIds(')
+bestiary_item_ids = ROOT/'Integration/Bestiary/BestiaryItemIds.cs'
 readonly=ROOT/'DebugAndTools/F3GameplayValidationSkyIsland.cs'
 raw=f3.read_text(encoding='utf-8-sig')
 start=raw.index('        #region 原物归属与持久暂存')
@@ -551,8 +563,8 @@ custody=raw[start:end].split('\n',1)[1]
 buffer_methods='\n'.join(member(f3,m) for m in ['private static bool TryReclaimAutotestItems(', 'private bool ClearAutotestSnapshotKey()', 'private static string ReclaimAutotestItems(', 'private static int RemoveOwnedItems(', 'private static int RemoveFromBuffer(', 'private static int RemoveFromInventory('])
 buffer_methods+='\n'+'\n'.join(member(readonly,m) for m in ['private static int CountOwnedItems(', 'private static int CountBufferedItems(', 'private static int CountInInventory('])
 receipt=type_block(ROOT/'DebugAndTools/F3GameplayValidationAutotestModels.cs','internal sealed class F3AutotestItemReceipt')
-execute('autotest_buffer',[HERE/'AutotestBuffer.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs',ROOT/'Common/Coop/BossRushCoopJson.cs',ROOT/'Common/Data/BossRushJsonValue.cs',ROOT/'Utilities/SimpleJsonHelper.cs'],
-        'using System; using System.Collections.Generic; using Saves; using ItemStatsSystem; using ItemStatsSystem.Data; using UnityEngine; using F3GameplayValidationRunner = BossRush.BufferRestoreProbe; namespace BossRush {'+receipt+' public partial class BufferRestoreProbe {'+buffer_methods+'\n'+custody+'}}')
+execute('autotest_buffer',[HERE/'AutotestBuffer.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs',ROOT/'Common/Coop/BossRushCoopJson.cs',ROOT/'Common/Data/BossRushJsonValue.cs',ROOT/'Utilities/SimpleJsonHelper.cs',bestiary_item_ids],
+        'using System; using System.Collections.Generic; using Saves; using ItemStatsSystem; using ItemStatsSystem.Data; using UnityEngine; using F3GameplayValidationRunner = BossRush.BufferRestoreProbe; namespace BossRush {'+receipt+' public partial class BufferRestoreProbe {'+snapshot_item_ids+'\n'+buffer_methods+'\n'+custody+'}}')
 
 f3_save_methods='\n'.join(member(ROOT/path,signature) for path,signature in [
     ('DebugAndTools/F3GameplayValidationRunner.cs','internal static bool TryMarkCurrentSlot('),
@@ -564,10 +576,10 @@ f3_save_methods='\n'.join(member(ROOT/path,signature) for path,signature in [
     ('DebugAndTools/F3GameplayValidationEconomy.cs','private bool ValidateCodexPersistenceReadback('),
 ])
 daily_save_method=member(ROOT/'DebugAndTools/F3GameplayValidationPersistence.cs','internal bool ValidateDailyReportRollback(')
-save_generated='using System; using Saves; using UnityEngine; using Duckov.Economy; using SodaCraft.Localizations; namespace BossRush {'
-save_generated+='internal sealed partial class F3GameplayValidationRunner {'+f3_save_methods+'}'
+save_generated='using System; using System.Collections.Generic; using Saves; using UnityEngine; using Duckov.Economy; using SodaCraft.Localizations; namespace BossRush {'
+save_generated+='internal sealed partial class F3GameplayValidationRunner {'+snapshot_item_ids+f3_save_methods+'}'
 save_generated+='public partial class ModBehaviour {'+daily_save_method+'}}'
-execute('f3_save_latch',[HERE/'F3SaveLatch.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs'],save_generated)
+execute('f3_save_latch',[HERE/'F3SaveLatch.cs',ROOT/'Common/Lifecycle/BossRushSaveFileThrottle.cs',bestiary_item_ids],save_generated)
 import json
 (OUT/'sources.json').write_text(json.dumps(hashes,indent=2),encoding='utf-8')
 print('PASS AuditModeLifecycle production-linked regressions')

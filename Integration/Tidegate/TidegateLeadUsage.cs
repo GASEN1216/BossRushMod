@@ -42,8 +42,8 @@ namespace BossRush
                 var pin = soundingPin.AddComponent<SimplePointOfInterest>();
                 pin.Color = new Color(.38f, .91f, .85f); pin.IsArea = true; pin.AreaRadius = 2.5f; pin.Setup(null, TidegateLeadUsage.PinKey);
                 Destroy(soundingPin, 25f); // 归当趟世界所有；提前离图也会随父节点清理。
-                Status(tide.IsDeepAt(mark) ? L10n.T("响铊碰到了货。这处还在水下；按 M 看青圈，等退潮。", "Sounding found cargo underwater. Look for the blue-green circle on M and wait for the ebb.")
-                    : L10n.T("响铊碰到了货，泥面已经露出。按 M 看青圈。", "The lead found cargo on exposed mud. Look for the blue-green circle on M."), false);
+                Status(tide.IsDeepAt(mark) ? L10n.T("响铊碰到了货，这处还在水下；地图上已标出位置，等退潮再动手。", "Sounding found cargo underwater. Check the marked spot on your map and wait for the ebb.")
+                    : L10n.T("响铊碰到了货，泥面已经露出，地图上已标出位置。", "The lead found cargo on exposed mud. Marked on your map."), false);
             }
             return true;
         }

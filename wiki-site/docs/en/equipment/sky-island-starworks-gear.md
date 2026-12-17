@@ -24,16 +24,17 @@
 </div>
 
 
-- **Starbrass Visor Helm** (helmet): quality 5, Head Armor +3, durability 70, item ID 500086
-- **Starfurnace Harness** (body armor): quality 5, Body Armor +3, durability 100, item ID 500087
-- **Starfurnace Pack** (backpack): quality 5, pack capacity +6, item ID 500088
-- **Stargazer's Lens Helm** (helmet): quality 5, Head Armor +2, durability 50, item ID 500089
+- **Starbrass Visor Helm** (helmet): quality 5, Head Armor +3, durability 70
+- **Starfurnace Harness** (body armor): quality 5, Body Armor +3, durability 100
+- **Starfurnace Pack** (backpack): quality 5, pack capacity +6
+- **Stargazer's Lens Helm** (helmet): quality 5, Head Armor +2, durability 50
 - The three with durability can be repaired at the workbench; not bound, so they stay behind with your gear if you fall.
 
 ## How to Get It
 
 - **Starforge Foreman** (island lord leading the Fallen Star Workshop beacon guards): there every raid, always drops one: Starbrass Visor Helm 35%, Starfurnace Harness 35%, Starfurnace Pack 30%.
 - **Overlook Stargazer** (chief, Starfall Overlook): Stargazer's Lens Helm **30%**.
+- **Craft them**: Weibai's quests give the Starbrass Visor Helm blueprint and the Silent Bell Keeper's give the Stargazer's Lens Helm blueprint; register them at the Workbench.
 - Drops come at full durability and never appear in any random pool.
 
 ## Uses on the Isles

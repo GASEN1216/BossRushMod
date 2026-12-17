@@ -277,8 +277,8 @@ namespace BossRush
                 else { text = L10n.T("登记", "Register"); ready = true; }
 
                 button.interactable = ready;
-                if (ready) ZombieModeUIHelper.SetButtonBaseColor(button, BossRushUIColors.AccentFill);
-                else ZombieModeUIHelper.ApplyButtonColors(button, BossRushUIColors.Disabled, BossRushUIColors.Disabled, BossRushUIColors.Disabled);
+                if (ready) ZombieModeUIHelper.SetButtonBaseColor(button, BossRushHudColors.AccentFill);
+                else ZombieModeUIHelper.ApplyButtonColors(button, BossRushHudColors.Disabled, BossRushHudColors.Disabled, BossRushHudColors.Disabled);
                 TextMeshProUGUI label = buttonObject.GetComponentInChildren<TextMeshProUGUI>(true);
                 if (label != null) label.text = text;
                 else

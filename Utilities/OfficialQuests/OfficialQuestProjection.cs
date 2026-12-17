@@ -33,6 +33,8 @@ namespace BossRush
         internal const int SubmissionTaskIdBase = 900;
         /// <summary>奖励行 ID：金钱固定 1，物品从 2 起。</summary>
         private const int ItemRewardIdBase = 2;
+        /// <summary>经验行的官方 Reward id：避开金钱行 1 与物品行 2 起的连续号。</summary>
+        private const int ExpRewardId = 90;
 
         private static readonly FieldInfo QuestIdField = AccessTools.Field(typeof(Quest), "id");
         private static readonly FieldInfo QuestGiverField = AccessTools.Field(typeof(Quest), "questGiverID");
@@ -53,6 +55,7 @@ namespace BossRush
             internal Quest Prefab;
             internal GameObject PrefabRoot;
             internal bool Blocked, CollisionReported, Delivering;
+            internal bool ReadFailureReported;
             internal QuestManager CleanedFreshManager;
             internal int CleanedFreshSlot = int.MinValue;
             internal float NextRegistrationAttempt;
@@ -311,7 +314,7 @@ namespace BossRush
             OfficialQuestItemStack[] items = entry.Binding.RewardItems;
             bool anyItem = false;
             if (items != null) for (int i = 0; i < items.Length; i++) anyItem |= items[i].TypeId > 0 && items[i].Count > 0;
-            if (entry.Binding.RewardMoney <= 0 && !anyItem) return;
+            if (entry.Binding.RewardMoney <= 0 && entry.Binding.RewardExp <= 0 && !anyItem) return;
             if (QuestRewardsField == null || RewardIdField == null || RewardMasterField == null)
             {
                 ModBehaviour.DevLog(entry.Binding.Client.LogTag + " [WARNING] 官方 Reward 字段已改名，任务页不显示奖励行（交付照常发放）。");
@@ -319,6 +322,14 @@ namespace BossRush
             }
             var rewards = QuestRewardsField.GetValue(quest) as List<Reward>;
             if (rewards == null) return;
+            if (entry.Binding.RewardExp > 0)
+            {
+                AddRewardRow<OfficialQuestProjectionExpReward>(root, quest, rewards, ExpRewardId, reward =>
+                {
+                    reward.questId = entry.Binding.QuestId;
+                    reward.amount = entry.Binding.RewardExp;
+                });
+            }
             if (entry.Binding.RewardMoney > 0)
             {
                 AddRewardRow<OfficialQuestProjectionReward>(root, quest, rewards, 1, reward =>
@@ -359,7 +370,12 @@ namespace BossRush
         {
             Entry entry;
             if (!TryGetOwned(questId, out entry)) return false;
-            return entry.Binding.RewardPaid != null ? entry.Binding.RewardPaid() : entry.Binding.IsDelivered();
+            try { return entry.Binding.RewardPaid != null ? entry.Binding.RewardPaid() : entry.Binding.IsDelivered(); }
+            catch (Exception e)
+            {
+                ReportReadFailure(entry, 0, "RewardPaid", e);
+                return false;
+            }
         }
 
         /// <summary>
@@ -377,6 +393,8 @@ namespace BossRush
             {
                 var money = rewards[i] as OfficialQuestProjectionReward;
                 if (money != null) { money.presenting = true; continue; }
+                var exp = rewards[i] as OfficialQuestProjectionExpReward;
+                if (exp != null) { exp.presenting = true; continue; }
                 var item = rewards[i] as OfficialQuestProjectionItemReward;
                 if (item != null) item.presenting = true;
             }
@@ -388,12 +406,28 @@ namespace BossRush
                 active.host.ShowMessage(reason);
         }
 
-        internal static bool IsTaskDone(int questId, int taskId)
+        private static void ReportReadFailure(Entry entry, int taskId, string field, Exception error)
+        {
+            if (entry.ReadFailureReported) return;
+            entry.ReadFailureReported = true;
+            ModBehaviour.CriticalLog("official-quest-read-" + entry.Binding.QuestId,
+                "[OfficialQuest] [WARNING] 投影读取异常，已隔离本次读取。quest=" + entry.Binding.QuestId +
+                " task=" + taskId + " field=" + field + " " + error);
+        }
+
+        // 官方 ActiveQuests 在取值时排序，生成快照也会逐项读取目标。异常不能穿过这两处调用。
+        // null 表示本次未读到事实，刷新时保留上次的通知状态，交付时按未达成处理。
+        internal static bool? ReadTaskDone(int questId, int taskId)
         {
             Entry entry;
             OfficialQuestTaskBinding task;
             if (!TryGetTask(questId, taskId, out entry, out task)) return false;
-            return entry.Binding.Client.Ready && task.Done != null && task.Done();
+            try { return entry.Binding.Client.Ready && task.Done != null && task.Done(); }
+            catch (Exception e)
+            {
+                ReportReadFailure(entry, taskId, "Done", e);
+                return null;
+            }
         }
 
         internal static string DescribeTask(int questId, int taskId)
@@ -401,8 +435,16 @@ namespace BossRush
             Entry entry;
             OfficialQuestTaskBinding task;
             if (!TryGetTask(questId, taskId, out entry, out task)) return string.Empty;
-            if (!entry.Binding.Client.Ready || task.Description == null) return string.Empty;
-            return task.Description() ?? string.Empty;
+            try
+            {
+                if (!entry.Binding.Client.Ready || task.Description == null) return string.Empty;
+                return task.Description() ?? string.Empty;
+            }
+            catch (Exception e)
+            {
+                ReportReadFailure(entry, taskId, "Description", e);
+                return L10n.T("暂时无法读取任务目标。", "Objective temporarily unavailable.");
+            }
         }
 
         internal static string TaskHint(int questId, int taskId)
@@ -410,7 +452,12 @@ namespace BossRush
             Entry entry;
             OfficialQuestTaskBinding task;
             if (!TryGetTask(questId, taskId, out entry, out task) || task.ExtraHint == null) return null;
-            return entry.Binding.Client.Ready ? task.ExtraHint() : null;
+            try { return entry.Binding.Client.Ready ? task.ExtraHint() : null; }
+            catch (Exception e)
+            {
+                ReportReadFailure(entry, taskId, "ExtraHint", e);
+                return null;
+            }
         }
 
         private static bool TryGetTask(int questId, int taskId, out Entry entry, out OfficialQuestTaskBinding task)

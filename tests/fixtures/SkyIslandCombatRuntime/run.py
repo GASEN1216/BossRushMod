@@ -35,6 +35,7 @@ def main():
     output = ROOT / "Build/runtime-regressions/SkyIslandCombatRuntime"
     output.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="run-", dir=output))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     groups = [
         ("public partial class ExplosionManager", [
             ("鸭科夫源码/TeamSoda.Duckov.Core/ExplosionManager.cs", "public void CreateExplosion("),

@@ -12,6 +12,7 @@ namespace BossRush
         public int questId;
         public int taskId;
         private bool initialized, lastKnown;
+        private int? failedFrame;
 
         public override string Description
         {
@@ -27,22 +28,32 @@ namespace BossRush
             }
         }
 
-        protected override bool CheckFinished() { return OfficialQuestProjection.IsTaskDone(questId, taskId); }
-        protected override void OnInit()
+        private bool? ReadCompletion()
         {
-            lastKnown = CheckFinished();
-            initialized = true;
+            // 同一帧官方排序可能比较同一个目标很多次，失败后下一帧再试。
+            if (failedFrame.HasValue && failedFrame.Value == UnityEngine.Time.frameCount) return null;
+            bool? done = OfficialQuestProjection.ReadTaskDone(questId, taskId);
+            failedFrame = done.HasValue ? (int?)null : UnityEngine.Time.frameCount;
+            return done;
         }
+
+        protected override bool CheckFinished() { return ReadCompletion() == true; }
+        protected override void OnInit() { SampleInitialState(); }
         public override object GenerateSaveData() { return CheckFinished(); }
-        public override void SetupSaveData(object data)
+        public override void SetupSaveData(object data) { SampleInitialState(); }
+
+        private void SampleInitialState()
         {
-            lastKnown = CheckFinished();
-            initialized = true;
+            bool? done = ReadCompletion();
+            initialized = done.HasValue;
+            lastKnown = done == true;
         }
 
         internal void RefreshFromState()
         {
-            bool current = CheckFinished();
+            bool? done = ReadCompletion();
+            if (!done.HasValue) return;
+            bool current = done.Value;
             // Task.Init 在“克隆时已经完成”时不会调用 OnInit。先无声采样，避免读档重建时重复播报完成。
             if (!initialized)
             {
@@ -127,8 +138,52 @@ namespace BossRush
         }
     }
 
+    /// <summary>
+    /// 经验行的投影：照官方 QuestReward_EXP 显示「经验 +N」，不自己发经验（发放在客户端的 PayReward）。
+    /// 「已领取」同样读客户端的交付事实，不用官方那份写在实例上的 claimed。
+    /// </summary>
+    public sealed class OfficialQuestProjectionExpReward : Duckov.Quests.Reward
+    {
+        public int questId;
+        public int amount;
+        /// <summary>完成面板还开着：见 <see cref="OfficialQuestProjection.HoldRewardsForCompletePanel"/>。</summary>
+        [NonSerialized] internal bool presenting;
+
+        public override bool Claimed { get { return !presenting && OfficialQuestProjection.IsRewardPaid(questId); } }
+        public override bool AutoClaim { get { return true; } }
+        public override string Description { get { return OfficialQuestText.DescribeExp(amount); } }
+
+        /// <summary>发放在客户端的 PayReward 里完成，这里只收起完成面板的展示态。</summary>
+        public override void OnClaim()
+        {
+            presenting = false;
+        }
+
+        public override object GenerateSaveData() { return Claimed; }
+
+        public override void SetupSaveData(object data)
+        {
+        }
+    }
+
     internal static class OfficialQuestText
     {
+        /// <summary>经验行文案复用官方 Reward_Exp（QuestReward_EXP 的格式串），取不到时退回中英双语。</summary>
+        internal static string DescribeExp(int amount)
+        {
+            try
+            {
+                string format = L10n.T("Reward_Exp");
+                if (!string.IsNullOrEmpty(format) && format.IndexOf("{amount}", StringComparison.Ordinal) >= 0)
+                    return format.Replace("{amount}", amount.ToString());
+            }
+            catch (Exception)
+            {
+                // 官方格式串取不到时走下面的退路
+            }
+            return L10n.T("经验 +" + amount, "EXP +" + amount);
+        }
+
         /// <summary>奖励行文案复用官方 Reward_Money（各语言都有），取不到格式串时退回中英双语。</summary>
         internal static string DescribeMoney(int amount)
         {
@@ -166,7 +221,12 @@ namespace BossRush
         private static bool Prefix(Quest __instance, ref bool __result)
         {
             if (__instance == null || !OfficialQuestProjection.IsOwnQuest(__instance.ID)) return true;
-            if (!__instance.AreTasksFinished()) return true;
+            // 未达成或读取失败时直接拒绝，不能让原方法重读后绕过 Mod 交付事务。
+            if (!__instance.AreTasksFinished())
+            {
+                __result = false;
+                return false;
+            }
             string reason;
             if (OfficialQuestProjection.TryCommitDelivery(__instance.ID, out reason)) return true;
             __result = false;

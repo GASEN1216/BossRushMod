@@ -18,6 +18,8 @@ internal static class Program
     private static void Flags(SpawnRequest request,bool boss)
     {
         Assert(request.Boss==boss && !request.Equipment && !request.Multiplier && !request.Normalize && request.SkipLoot==boss,"Spawn flags must preserve independent Zombie tuning and boss loot ownership");
+        // 2026-12-11「尸潮依旧有无敌 bug」：Boss 生成失败的随机重试不许换成龙皇 / 龙裔（自带无敌演出）。
+        if(boss) Assert(request.SkipDragons,"Zombie boss spawn retries must skip Dragon King and Dragon Descendant");
     }
     private static void NormalOrder()
     {
@@ -244,6 +246,7 @@ internal static class Program
         var boss=new CharacterMainControl("boss");boss.transform.position=new Vector3(42,0,0);
         var skill=new ZombieModeBossSkillState();var instance=new ZombieModeBossInstance {Character=boss,Kind=ZombieModeBossKind.Hunter,SkillState=skill};
         instance.Lifecycle.Alive=true;instance.Lifecycle.LastKnownPosition=boss.transform.position;state.CurrentWaveBossInstances.Add(instance);module.Clock=100;
+        instance.Lifecycle.LastHurtTime=99.5f; // 2026-12-11 起贴脸交战只认最近挨过打的 Boss：客人刚打中它
         CharacterMainControl.Main=null;module.TickZombieModeBossController(.1f);
         Assert(skill.Ticks==1&&instance.Lifecycle.LastReachableTime==100&&boss.transform.position.x==42,"Live admitted guest keeps Boss skills running and prevents false stuck teleports after host body unload");
         int dashes=ZombieModeSprinterDashRuntime.Started;

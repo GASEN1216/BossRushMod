@@ -89,5 +89,15 @@ internal static class InventoryRegression
         var output = new Item { TypeID = material.TypeID, StackCount = 2 };
         check(SkyIslandInventoryTransaction.TryDeliver(output, CharacterMainControl.Main) && material.StackCount == 5
             && output.IsBeingDestroyed, "craft output uses real combine and receipt logic");
+
+        Inventory fullPack = CharacterMainControl.Main.CharacterItem.Inventory;
+        fullPack.Capacity = 1;
+        material.StackCount = material.MaxStackCount - 1;
+        int bufferedBefore = PlayerStorage.IncomingItemBuffer.Count;
+        var ammo = new Item { TypeID = material.TypeID, StackCount = 4 };
+        check(SkyIslandInventoryTransaction.TryDeliver(ammo, CharacterMainControl.Main)
+            && material.StackCount == material.MaxStackCount && ammo.StackCount == 3
+            && ammo.AgentUtilities.ActiveAgent != null, "partial stack receives one round and the other three land in the raid");
+        check(PlayerStorage.IncomingItemBuffer.Count == bufferedBefore, "local ammo delivery never sends the remainder home");
     }
 }

@@ -356,6 +356,13 @@ namespace BossRush
             List<string> parts = new List<string> { L10n.T("生效 6 秒", "Active for 6 seconds") };
             if (spec.RequiresRelayEntered) parts.Add(L10n.T("仅接力登场后", "After relay entry only"));
             if (spec.RequiresEnemyCountAtLeast > 0) parts.Add(L10n.T("敌军至少 ", "Enemies required: ") + spec.RequiresEnemyCountAtLeast);
+            string plainKey = !string.IsNullOrEmpty(spec.NameKey) ? spec.NameKey + "_Plain" : null;
+            string plain = !string.IsNullOrEmpty(plainKey) ? L10n.T(plainKey) : null;
+            if (!string.IsNullOrEmpty(plain) && !plain.StartsWith("*") && !string.Equals(plain, plainKey, StringComparison.Ordinal))
+            {
+                parts.Insert(0, plain);
+                return string.Join(L10n.T("；", "; "), parts.ToArray());
+            }
             if (spec.Effects != null) foreach (ModeHEffectSpec effect in spec.Effects)
             {
                 if (effect == null) continue;

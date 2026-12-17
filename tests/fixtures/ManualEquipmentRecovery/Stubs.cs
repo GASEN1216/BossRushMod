@@ -82,6 +82,7 @@ namespace BossRush
             item.Stats.Damage.BaseValue += item.SavedReforgeBonus;
             item.ReforgeRestored = true;
             item.RestoreCalls++;
+            CustomItemRuntimeStateHelper.RefreshDerivedRuntimeState(item);
             return true;
         }
     }

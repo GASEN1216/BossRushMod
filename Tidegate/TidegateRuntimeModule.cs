@@ -24,9 +24,28 @@ namespace BossRush
 
         public override string ModuleName { get { return "Tidegate"; } }
 
+#if BOSSRUSH_DEV
+        private static TidegateRuntimeModule devCurrent;
+
+        /// <summary>
+        /// F3 百兽志测试台「去潮闸镇」：走竹筏交互完成后的同一个入口（同一个光照委托），省掉跑到地堡下水道。
+        /// 进不进得去仍由 TidegateSession.CanEnter 判（要在基地、没有别的场景旅程等）。返回 null 表示已交给会话。
+        /// </summary>
+        internal static string DevBoard(Action<string, bool> report)
+        {
+            TidegateRuntimeModule module = devCurrent;
+            if (module == null || module.owner == null) return "tidegate_module_missing";
+            TidegateSession.Enter(module.owner, report, module.PrepareRaidLighting);
+            return null;
+        }
+#endif
+
         public override void OnAwake(ModBehaviour host)
         {
             owner = host;
+#if BOSSRUSH_DEV
+            devCurrent = this;
+#endif
             ModRaidSceneBridge.Register(TidegateRaidScene.Identity);
             CoopTravel = new ModRaidCoopTravel(TidegateRaidScene.Identity, CanDepart, CanRequestDeparture, null,
                 delegate { return owner != null && owner.GetComponent<TidegateSession>() != null; },
@@ -203,6 +222,9 @@ namespace BossRush
             owner = null;
             if (CoopTravel != null) CoopTravel.Dispose();
             CoopTravel = null;
+#if BOSSRUSH_DEV
+            if (ReferenceEquals(devCurrent, this)) devCurrent = null;
+#endif
             ModRaidSceneBridge.Unregister(TidegateRaidScene.Identity);
             TidegateStory.Bind(null);
             if (story != null) story.Dispose();
@@ -313,7 +335,10 @@ namespace BossRush
         protected override void OnInteractCompleted()
         {
             if (owner == null) return;
-            TidegateSession.Enter(owner, Report, prepareLighting);
+            RaidTierSelectionUI.ShowModal(
+                TidegateRaidScene.SceneId,
+                L10n.T("潮闸镇", "Tidegate"),
+                () => TidegateSession.Enter(owner, Report, prepareLighting));
         }
 
         private void Report(string message, bool error)

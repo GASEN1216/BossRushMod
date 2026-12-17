@@ -64,7 +64,8 @@ namespace BossRush
                 CollectibleDefinition def = CollectibleCatalog.At(i);
                 if (def == null || def.Quality < 1 || def.Quality > CollectibleTuning.MaxQuality) continue;
                 CollectibleSeriesInfo info = CollectibleCatalog.GetSeries(def.Series);
-                if (info == null) continue;
+                // 年礼只随生日礼包送，不进箱子。
+                if (info == null || !info.Droppable) continue;
                 if (info.Local) local[(int)def.Series][def.Quality].Add(def.TypeId);
                 else global[def.Quality].Add(def.TypeId);
             }

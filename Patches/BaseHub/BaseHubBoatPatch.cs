@@ -26,7 +26,7 @@ namespace BossRush
             {
                 string sceneName = string.Empty;
                 try { sceneName = __instance.gameObject.scene.name; } catch { }
-                ModBehaviour.DevLog("[BossRush] HarmonyPatch: 已向船点交互实例注入 BossRush 选项, scene=" + sceneName + ", name=" + __instance.gameObject.name);
+                ModBehaviour.DevLog("[BossRush] HarmonyPatch: 船点交互实例的 BossRush 选项已就绪, scene=" + sceneName + ", name=" + __instance.gameObject.name);
             }
         }
     }

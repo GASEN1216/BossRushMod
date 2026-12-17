@@ -101,7 +101,10 @@ namespace BossRush
         }
     }
 
-    /// <summary>工作台配方：追加进官方配方表，Mod 卸载时撤回。</summary>
+    /// <summary>
+    /// 工作台配方：配方注册表（Integration/Bestiary/CraftingRecipeRegistry.cs）的第一条。追加、去重、撤回都由注册表做，
+    /// 这里只定义配方本身与它的解锁 / 登记事务；EnsureInjected / IsInjected / Remove 保留原名转发，调用方不变。
+    /// </summary>
     internal static class ZhurongFormula
     {
         /// <summary>官方武器配方的工作台标签（「工作台」的武器研发页）。</summary>
@@ -114,11 +117,26 @@ namespace BossRush
         internal const int FlamingCoreCount = 10;
         internal const int WeaponPartsCount = 10;
 
-        private static readonly FieldInfo ListField = AccessTools.Field(typeof(CraftingFormulaCollection), "list");
-        private static CraftingFormulaCollection injectedInto;
-        private static bool fieldWarned;
+        internal static bool IsInjected { get { return CraftingRecipeRegistry.IsInjected(ZhurongBlueprint.FormulaId); } }
 
-        internal static bool IsInjected { get { return injectedInto != null; } }
+        /// <summary>注册表里的祝融那一条：解锁事实与登记事务都在 ZhurongMingQuest（本 Mod 分槽存档），告警原句不变。</summary>
+        internal static CraftingRecipe Entry()
+        {
+            return new CraftingRecipe
+            {
+                Id = ZhurongBlueprint.FormulaId,
+                LogPrefix = ZhurongBlueprint.LogPrefix,
+                Build = Build,
+                IsUnlocked = () => ZhurongMingQuest.FormulaUnlocked,
+                TryUnlock = ZhurongMingQuest.TryUnlockFormula,
+                UnlockFailedWarning = "配方登记没写进本槽存档，喷火器配方仍未解锁；交过任务的话小明货架会补一张蓝图",
+                ListMissingWarning = "官方配方表字段 list 不在了，喷火器配方未登记",
+                IsAvailable = null,
+                BlueprintTypeId = ZhurongBlueprint.TypeId,
+                TryRegisterBlueprint = ZhurongMingQuest.TryRegisterBlueprint,
+                ResultTypeId = ZhurongConfig.TypeId,
+            };
+        }
 
         internal static CraftingFormula Build()
         {
@@ -146,48 +164,12 @@ namespace BossRush
         /// <summary>幂等：配方表就绪时追加一次；表里已有同号配方（重复调用）就只记下是哪张表。</summary>
         internal static void EnsureInjected()
         {
-            if (injectedInto != null) return;
-            try
-            {
-                CraftingFormulaCollection collection = CraftingFormulaCollection.Instance;
-                if (collection == null) return;
-                List<CraftingFormula> list = ListField != null ? ListField.GetValue(collection) as List<CraftingFormula> : null;
-                if (list == null)
-                {
-                    if (!fieldWarned) Debug.LogWarning(ZhurongBlueprint.LogPrefix + "官方配方表字段 list 不在了，喷火器配方未登记");
-                    fieldWarned = true;
-                    return;
-                }
-                for (int i = 0; i < list.Count; i++)
-                {
-                    if (list[i].id != ZhurongBlueprint.FormulaId) continue;
-                    injectedInto = collection;
-                    return;
-                }
-                list.Add(Build());
-                injectedInto = collection;
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(ZhurongBlueprint.LogPrefix + "登记配方失败: " + e.Message);
-            }
+            CraftingRecipeRegistry.EnsureInjected(ZhurongBlueprint.FormulaId);
         }
 
         internal static void Remove()
         {
-            CraftingFormulaCollection collection = injectedInto;
-            injectedInto = null;
-            fieldWarned = false;
-            if (collection == null || ListField == null) return;
-            try
-            {
-                List<CraftingFormula> list = ListField.GetValue(collection) as List<CraftingFormula>;
-                if (list != null) list.RemoveAll(f => f.id == ZhurongBlueprint.FormulaId);
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(ZhurongBlueprint.LogPrefix + "撤回配方失败: " + e.Message);
-            }
+            CraftingRecipeRegistry.Remove(ZhurongBlueprint.FormulaId);
         }
     }
 
@@ -263,8 +245,9 @@ namespace BossRush
     }
 
     /// <summary>
-    /// 配方解锁事实改记在 Mod 分槽存档（ZhurongMingQuest）：官方 UnlockFormula / IsFormulaUnlocked 只对本配方改道，
-    /// 其余配方一行字符串比较后原样放行。补丁类由 AlwaysOnRuntimeHooks 逐类挂载。
+    /// 配方解锁事实改记在 Mod 分槽存档：官方 UnlockFormula / IsFormulaUnlocked 只对配方注册表里的配方改道
+    /// （祝融是第一条，解锁事实在 ZhurongMingQuest；百兽志的在百兽志键），其余配方一次字典查询后原样放行。
+    /// 补丁类由 AlwaysOnRuntimeHooks 逐类挂载。
     /// </summary>
     internal static class ZhurongFormulaPatches
     {
@@ -274,10 +257,11 @@ namespace BossRush
             [HarmonyPrefix]
             private static bool Prefix(string formulaID)
             {
-                if (formulaID != ZhurongBlueprint.FormulaId) return true;
+                CraftingRecipe recipe = CraftingRecipeRegistry.Find(formulaID);
+                if (recipe == null) return true;
                 // 工作台登记按钮由自己的资产事务处理；保留其它调用方直接解锁的兼容入口。
-                if (CraftingManager.Instance != null && !ZhurongMingQuest.TryUnlockFormula())
-                    Debug.LogWarning(ZhurongBlueprint.LogPrefix + "配方登记没写进本槽存档，喷火器配方仍未解锁；交过任务的话小明货架会补一张蓝图");
+                if (CraftingManager.Instance != null && (recipe.TryUnlock == null || !recipe.TryUnlock()))
+                    Debug.LogWarning(recipe.LogPrefix + recipe.UnlockFailedWarning);
                 return false;
             }
         }
@@ -288,12 +272,14 @@ namespace BossRush
             [HarmonyPostfix]
             private static void Postfix(string value, ref bool __result)
             {
-                if (__result || value != ZhurongBlueprint.FormulaId) return;
-                __result = CraftingManager.Instance != null && ZhurongMingQuest.FormulaUnlocked;
+                if (__result) return;
+                CraftingRecipe recipe = CraftingRecipeRegistry.Find(value);
+                if (recipe == null) return;
+                __result = CraftingManager.Instance != null && recipe.IsUnlocked();
             }
         }
 
-        /// <summary>只接管祝融蓝图的提交。原件保存成功后消费，成功反馈沿用官方登记界面。</summary>
+        /// <summary>只接管配方注册表里的蓝图（祝融、百兽志）的提交。原件保存成功后消费，成功反馈沿用官方登记界面。</summary>
         [HarmonyPatch(typeof(FormulasRegisterView), "OnSubmitButtonClicked")]
         private static class RegisterBlueprintPatch
         {
@@ -306,11 +292,13 @@ namespace BossRush
             {
                 Slot slot;
                 Item blueprint;
+                CraftingRecipe recipe;
                 try
                 {
                     slot = SubmitSlotProperty != null ? SubmitSlotProperty.GetValue(__instance, null) as Slot : null;
                     blueprint = slot != null ? slot.Content : null;
-                    if (blueprint == null || blueprint.TypeID != ZhurongBlueprint.TypeId) return true;
+                    recipe = blueprint != null ? CraftingRecipeRegistry.FindByBlueprint(blueprint.TypeID) : null;
+                    if (recipe == null || recipe.TryRegisterBlueprint == null) return true;
                 }
                 catch (Exception e)
                 {
@@ -320,11 +308,11 @@ namespace BossRush
 
                 try
                 {
-                    if (ZhurongMingQuest.FormulaUnlocked) return false;
-                    ZhurongFormula.EnsureInjected();
-                    if (ZhurongFormula.IsInjected && ZhurongMingQuest.TryRegisterBlueprint(__instance, slot, blueprint))
+                    if (recipe.IsUnlocked()) return false;
+                    CraftingRecipeRegistry.EnsureInjected(recipe.Id);
+                    if (CraftingRecipeRegistry.IsInjected(recipe.Id) && recipe.TryRegisterBlueprint(__instance, slot, blueprint))
                     {
-                        ShowSuccess(__instance);
+                        ShowSuccess(__instance, recipe.ResultTypeId);
                         return false;
                     }
 
@@ -334,12 +322,12 @@ namespace BossRush
                 return false;
             }
 
-            private static void ShowSuccess(FormulasRegisterView view)
+            private static void ShowSuccess(FormulasRegisterView view, int resultTypeId)
             {
                 if (IndicateSuccessMethod != null) IndicateSuccessMethod.Invoke(view, null);
                 string format = NotificationFormatProperty != null ? NotificationFormatProperty.GetValue(view, null) as string : null;
                 if (string.IsNullOrEmpty(format)) return;
-                ItemMetaData data = ItemAssetsCollection.GetMetaData(ZhurongConfig.TypeId);
+                ItemMetaData data = ItemAssetsCollection.GetMetaData(resultTypeId);
                 string message = StringExtensions.Format(format, new { itemDisplayName = data.DisplayName });
                 StrongNotification.Push(new StrongNotificationContent(message, "", data.icon));
             }

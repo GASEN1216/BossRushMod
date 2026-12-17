@@ -59,6 +59,7 @@ def main() -> int:
 
     for required in [
         "public const float PreparationCountdownSeconds = 45f;",
+        "public const int WaveRestDefaultSeconds = 30;",
     ]:
         if required not in text:
             return fail("preparation pacing contract missing -> " + required)
@@ -68,11 +69,11 @@ def main() -> int:
         and "ZombieModePreparationDurationMaximumSeconds = 300" in runtime_module_text
         and "module.GetZombieModeSelectedPreparationDuration(runId)" in reward_preparation_text
     ):
-        return fail("BeginZombieModePreparation must use the run-persistent player duration with a 45-second fallback")
+        return fail("BeginZombieModePreparation must use the run-persistent player duration with a 30-second fallback")
 
     for required in [
         "internal int GetZombieModeSelectedPreparationDuration(int runId)",
-        "Mathf.RoundToInt(ZombieModeTuning.PreparationCountdownSeconds)",
+        "return ZombieModeTuning.WaveRestDefaultSeconds;",
         "Mathf.Clamp(",
         "ZombieModePreparationDurationMinimumSeconds",
         "ZombieModePreparationDurationMaximumSeconds",

@@ -38,28 +38,29 @@ namespace BossRush
             Sprite banner = ModeHPresentationAssetCache.GetBannerSprite();
             if (banner == null) return false;
 
-            Color tone = ResolveResultColor(content.ResultTone);
+            // 这一条的字压在深色插图上，用 HUD 那套亮色；同一个结果在纸面卡片上用 ResolveResultColor
+            Color tone = ResolveHeroResultColor(content.ResultTone);
             float height = result ? ResultHeroHeight : EntryHeroHeight;
             Vector2 size = new Vector2(panelSize.x - HeroInset * 2f, height);
             RectTransform hero = BossRushUIHero.CreateBanner(surface, "ModeH_Hero", banner,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -HeroInset), size,
-                HeroRadius, HeroFocusY, result ? tone : BossRushUIColors.Stroke);
+                HeroRadius, HeroFocusY, result ? tone : BossRushHudColors.Stroke);
             if (hero == null) return false;
 
             float rowY = result ? -10f : 0f;
             TextMeshProUGUI title = CreateHeroText(hero, "ModeH_Title", result ? content.Body : content.Title,
-                result ? ResultFontSize : ModeHUI.TitleFontSize, result ? tone : BossRushUIColors.TextPrimary, size.x - 48f);
+                result ? ResultFontSize : ModeHUI.TitleFontSize, result ? tone : BossRushHudColors.TextPrimary, size.x - 48f);
             RectTransform emblem = BossRushUIHero.CreateEmblem(hero, "ModeH_TitleEmblem",
                 ModeHPresentationAssetCache.GetEmblemSprite(), result ? 56f : 48f);
             BossRushUIHero.PlaceTitleRow(title, emblem, 14f, size.x - 96f, new Vector2(0f, rowY));
             BossRushInkSkin.CreateBrushStroke(
                 hero, "HeroTitleBrush", new Vector2(result ? 340f : 280f, 5f),
                 new Vector2(0f, rowY - (result ? 28f : 24f)),
-                result ? tone : BossRushInkColors.Gold);
+                result ? tone : BossRushUIColors.Accent);
             if (result)
             {
                 TextMeshProUGUI caption = CreateHeroText(hero, "ModeH_TitleCaption", content.Title, 16f,
-                    BossRushUIColors.TextSecondary, size.x - 48f);
+                    BossRushHudColors.TextSecondary, size.x - 48f);
                 caption.rectTransform.anchoredPosition = new Vector2(0f, rowY + 46f);
                 bool victory = content.ResultTone == ModeHResultTone.Victory;
                 RectTransform seal = BossRushInkWidgets.CreateSealBadge(
@@ -137,6 +138,13 @@ namespace BossRush
             return topY - ResultCardHeight - 16f;
         }
 
+        private static Color ResolveHeroResultColor(ModeHResultTone tone)
+        {
+            if (tone == ModeHResultTone.Victory) return BossRushHudColors.SuccessText;
+            if (tone == ModeHResultTone.Defeat) return BossRushHudColors.DangerText;
+            return BossRushHudColors.TextPrimary;
+        }
+
         private static Color ResolveResultColor(ModeHResultTone tone)
         {
             if (tone == ModeHResultTone.Victory) return BossRushUIColors.SuccessText;
@@ -147,6 +155,7 @@ namespace BossRush
         /// <summary>
         /// 整张卡当按钮：底图就是按钮图（ColorBlock 绝对色，悬停向描边色提亮一点），挂共享手感（音效、按下回弹）；
         /// 悬停时描边换主色（ModeHCardHover）。卡里的「选他出战」是子按钮，点它只触发它自己。
+        /// 描边换色走 <see cref="BossRushInkTheme.SetCardStrokeColor"/>：选中、悬停的强调色画干净细线，不把干笔染浓（飞白断口会露出来）。
         /// </summary>
         private static void MakeCardClickable(Transform card, UnityEngine.Events.UnityAction onClick, bool selected = false)
         {
@@ -170,7 +179,7 @@ namespace BossRush
                 Image strokeImage = stroke.GetComponent<Image>();
                 // 选中描边用 WarningText：水墨主题下 Accent 与 Stroke 同为鎏金、只差透明度，分不出选中（UI 制作共识）。
                 Color rest = selected ? BossRushUIColors.WarningText : BossRushUIColors.Stroke;
-                if (strokeImage != null) strokeImage.color = rest;
+                BossRushInkTheme.SetCardStrokeColor(strokeImage, rest);
                 card.gameObject.AddComponent<ModeHCardHover>().Bind(button, strokeImage, rest);
             }
         }
@@ -486,18 +495,18 @@ namespace BossRush
             if (_stroke != null && _target != null && _target.IsInteractable())
             {
                 // 选中卡（常亮 WarningText）悬停时不褪成更暗的 Accent。
-                _stroke.color = _rest == BossRushUIColors.WarningText ? _rest : BossRushUIColors.Accent;
+                BossRushInkTheme.SetCardStrokeColor(_stroke, _rest == BossRushUIColors.WarningText ? _rest : BossRushUIColors.Accent);
             }
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
-            if (_stroke != null) _stroke.color = _rest;
+            BossRushInkTheme.SetCardStrokeColor(_stroke, _rest);
         }
 
         private void OnDisable()
         {
-            if (_stroke != null) _stroke.color = _rest;
+            BossRushInkTheme.SetCardStrokeColor(_stroke, _rest);
         }
     }
 }

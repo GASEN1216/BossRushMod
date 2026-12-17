@@ -14,6 +14,7 @@ Equip this totem and **you can fly**: hold Dash to rise, release to glide.
 
 - **Type**: Totem / **Quality**: 6 (Epic)
 - **Drop**: Dragon Lord (15%)
+- **Craft**: blueprint from Awen (Rush Delivery -5); Workbench, 3 Reverse Scales, 8 Strong Wing Injectors, 8 Ember Seeds, 6 Compasses, 40 Crimson Core Fragments
 - **On death**: Kept while equipped in its slot; not if it's just in the backpack
 
 ## Controls

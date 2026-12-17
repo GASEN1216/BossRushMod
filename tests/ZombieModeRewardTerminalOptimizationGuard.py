@@ -78,15 +78,16 @@ def main() -> int:
     for token in [
         "BossRush_ZombieMode_Npc_MerchantSubtitle",
         "BossRush_ZombieMode_Npc_NurseSubtitle",
-        "owner.GetZombieModePurificationPoints(runId)",
+        "ZombieModeRuntimeModule.GetUiFieldRequisitionCharges(runId)",
         "bool affordable",
         "affordable ? BossRushUIColors.WarningText : BossRushUIColors.DangerText",
-        "BossRush_ZombieMode_Notify_PointsShort",
+        "BossRush_ZombieMode_Notify_RequisitionShort",
+        "BossRush_ZombieMode_Notify_CorruptionRerollMax",
         "ZombieModeUiNudge.Flash(cell.Button",
         "ZombieModeUiNudge.Flash(button",
         "cell.Button.interactable = !soldOut;",
         "BossRush_ZombieMode_Npc_SoldOut",
-        "canAffordPaidRefresh",
+        "canCorruptedReroll",
     ]:
         if token not in rewards:
             return fail("terminal affordability/feedback wiring missing -> " + token)

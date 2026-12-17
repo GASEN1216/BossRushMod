@@ -3,12 +3,19 @@
 ### Birthday Cake
 
 - **+150** affinity with Dingdang or Yu Zhi, second only to the Diamond Ring (+500); eat it for 100 energy, no water.
-- **Source**: the normal Wish Fountain reward pool; a one-time save gift in real-world December.
+- **Source**: the normal Wish Fountain reward pool; one in the December parcel each year (once per save per year); from December 16, for a week, your nest companion brings one home.
+
+### Random Teleport Potion
+
+- Little Pig Shark's newest research. Drink it to land somewhere random on the current map, at least 15 m away, maybe right among enemies.
+- In Zombie Mode and the Black Market Duck Cup you still land inside the arena. If there is nowhere to land, the potion is not used up.
+- **Source**: 3 come with the December 2026 parcel. Cannot be sold.
 
 ### Calming Drops
 
 - Clears treatable debuffs such as bleeding, fractures and poison; not the Phantom Witch's **Ghost Curse**, and can't be used if that's all you have.
 - **Source**: 5 free at Yu Zhi affinity Lv.3. Stack 20 / Use time 2.5s.
+- **Craft**: recipe from Yu Zhi (A Calming Remedy -5); Medic Station, 2 Phantom Spores, 10 Honey, 5 First Aid Kits (L), 6 Recovery Injectors and 3 Weak Space Storm Protection Injectors make 1
 
 ### Cold Quench Fluid
 

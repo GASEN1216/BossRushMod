@@ -13,6 +13,210 @@
       "en": "Phantom Witch"
     },
     {
+      "key": "bossrush_campaign_finalboss_name",
+      "src": "/images/codex/bossrush-campaign-finalboss-name.webp",
+      "zh": "冠军之影",
+      "en": "Shadow of the Champion"
+    },
+    {
+      "key": "bossrush_eclipsebloom_name",
+      "src": "/images/codex/bossrush-eclipsebloom-name.webp",
+      "zh": "蚀日花冠",
+      "en": "Eclipse Bloom"
+    },
+    {
+      "key": "bossrush_lastshiftenemy_chief",
+      "src": "/images/codex/bossrush-lastshiftenemy-chief.webp",
+      "zh": "押运长",
+      "en": "Chief Escort"
+    },
+    {
+      "key": "bossrush_moonwatch_baitouweng",
+      "src": "/images/codex/bossrush-moonwatch-baitouweng.webp",
+      "zh": "白头翁",
+      "en": "Old Greyhead"
+    },
+    {
+      "key": "bossrush_moonwatch_blaster",
+      "src": "/images/codex/bossrush-moonwatch-blaster.webp",
+      "zh": "爆破手",
+      "en": "Blaster"
+    },
+    {
+      "key": "bossrush_moonwatch_busdriver",
+      "src": "/images/codex/bossrush-moonwatch-busdriver.webp",
+      "zh": "大巴司机",
+      "en": "Coach Driver"
+    },
+    {
+      "key": "bossrush_moonwatch_captain",
+      "src": "/images/codex/bossrush-moonwatch-captain.webp",
+      "zh": "卫队长 · 闸刀",
+      "en": "Captain Breaker"
+    },
+    {
+      "key": "bossrush_moonwatch_jinlaba",
+      "src": "/images/codex/bossrush-moonwatch-jinlaba.webp",
+      "zh": "金喇叭",
+      "en": "Golden Horn"
+    },
+    {
+      "key": "bossrush_moonwatch_lasso",
+      "src": "/images/codex/bossrush-moonwatch-lasso.webp",
+      "zh": "套索",
+      "en": "Lasso"
+    },
+    {
+      "key": "bossrush_moonwatch_pawnbroker",
+      "src": "/images/codex/bossrush-moonwatch-pawnbroker.webp",
+      "zh": "朝奉",
+      "en": "Pawnbroker"
+    },
+    {
+      "key": "bossrush_moonwatch_roofcat",
+      "src": "/images/codex/bossrush-moonwatch-roofcat.webp",
+      "zh": "飞猫",
+      "en": "Roof Cat"
+    },
+    {
+      "key": "bossrush_moonwatch_sawyer",
+      "src": "/images/codex/bossrush-moonwatch-sawyer.webp",
+      "zh": "锯工",
+      "en": "Sawyer"
+    },
+    {
+      "key": "bossrush_moonwatch_signalman",
+      "src": "/images/codex/bossrush-moonwatch-signalman.webp",
+      "zh": "信号员",
+      "en": "Signalman"
+    },
+    {
+      "key": "bossrush_moonwatch_tailer",
+      "src": "/images/codex/bossrush-moonwatch-tailer.webp",
+      "zh": "跟脚",
+      "en": "Tailer"
+    },
+    {
+      "key": "bossrush_moonwatch_towerscope",
+      "src": "/images/codex/bossrush-moonwatch-towerscope.webp",
+      "zh": "塔哨",
+      "en": "Tower Scope"
+    },
+    {
+      "key": "bossrush_moonwatch_wangshu",
+      "src": "/images/codex/bossrush-moonwatch-wangshu.webp",
+      "zh": "望舒",
+      "en": "Wangshu"
+    },
+    {
+      "key": "bossrush_moonwatch_whistler",
+      "src": "/images/codex/bossrush-moonwatch-whistler.webp",
+      "zh": "哨子",
+      "en": "Whistler"
+    },
+    {
+      "key": "bossrush_moonwatch_wirer",
+      "src": "/images/codex/bossrush-moonwatch-wirer.webp",
+      "zh": "布线师傅",
+      "en": "Wirer"
+    },
+    {
+      "key": "bossrush_moonwatch_zuodihu",
+      "src": "/images/codex/bossrush-moonwatch-zuodihu.webp",
+      "zh": "坐地虎",
+      "en": "Racketeer"
+    },
+    {
+      "key": "bossrush_skyisland_chief_listener",
+      "src": "/images/codex/bossrush-skyisland-chief-listener.webp",
+      "zh": "听雨人",
+      "en": "Rain Listener"
+    },
+    {
+      "key": "bossrush_skyisland_chief_mirror",
+      "src": "/images/codex/bossrush-skyisland-chief-mirror.webp",
+      "zh": "镜中客",
+      "en": "Mirror Guest"
+    },
+    {
+      "key": "bossrush_skyisland_chief_piper",
+      "src": "/images/codex/bossrush-skyisland-chief-piper.webp",
+      "zh": "蚋笛翁",
+      "en": "Gnat Piper"
+    },
+    {
+      "key": "bossrush_skyisland_chief_stargazer",
+      "src": "/images/codex/bossrush-skyisland-chief-stargazer.webp",
+      "zh": "瞭台观星手",
+      "en": "Overlook Stargazer"
+    },
+    {
+      "key": "bossrush_skyisland_chief_waylayer",
+      "src": "/images/codex/bossrush-skyisland-chief-waylayer.webp",
+      "zh": "截信人",
+      "en": "The Waylayer"
+    },
+    {
+      "key": "bossrush_skyisland_chief_windhunterchaser",
+      "src": "/images/codex/bossrush-skyisland-chief-windhunterchaser.webp",
+      "zh": "断风游猎 · 追",
+      "en": "Galebreaker Chaser"
+    },
+    {
+      "key": "bossrush_skyisland_chief_windhunterstalker",
+      "src": "/images/codex/bossrush-skyisland-chief-windhunterstalker.webp",
+      "zh": "断风游猎 · 伏",
+      "en": "Galebreaker Stalker"
+    },
+    {
+      "key": "bossrush_skyisland_chief_windhunterwarden",
+      "src": "/images/codex/bossrush-skyisland-chief-windhunterwarden.webp",
+      "zh": "断风游猎 · 守",
+      "en": "Galebreaker Warden"
+    },
+    {
+      "key": "bossrush_skyisland_enemy_storm",
+      "src": "/images/codex/bossrush-skyisland-enemy-storm.webp",
+      "zh": "噬风",
+      "en": "Windeater"
+    },
+    {
+      "key": "bossrush_skyisland_foe_bellkeeper",
+      "src": "/images/codex/bossrush-skyisland-foe-bellkeeper.webp",
+      "zh": "失控的守钟装置",
+      "en": "Runaway Bell Engine"
+    },
+    {
+      "key": "bossrush_skyisland_foe_zheling",
+      "src": "/images/codex/bossrush-skyisland-foe-zheling.webp",
+      "zh": "折翎",
+      "en": "Zheling"
+    },
+    {
+      "key": "bossrush_skyisland_lord_foreman",
+      "src": "/images/codex/bossrush-skyisland-lord-foreman.webp",
+      "zh": "残星匠首",
+      "en": "Starforge Foreman"
+    },
+    {
+      "key": "bossrush_skyisland_lord_roothunter",
+      "src": "/images/codex/bossrush-skyisland-lord-roothunter.webp",
+      "zh": "悬根猎首",
+      "en": "Hanging-Root Huntmaster"
+    },
+    {
+      "key": "bossrush_skyisland_lord_sickle",
+      "src": "/images/codex/bossrush-skyisland-lord-sickle.webp",
+      "zh": "穗镰",
+      "en": "Grain Sickle"
+    },
+    {
+      "key": "bossrush_tidegatemap_boss",
+      "src": "/images/codex/bossrush-tidegatemap-boss.webp",
+      "zh": "沙老大·铅锤",
+      "en": "Leadline, the Dredge Boss"
+    },
+    {
       "key": "character_alex",
       "src": "/images/codex/character-alex.webp",
       "zh": "艾力克斯",
@@ -1409,14 +1613,14 @@
     {
       "key": "it-dragon-king-helm",
       "src": "/images/items/it-dragon-king-helm.webp",
-      "zh": "龙王之冕",
-      "en": "Dragon King's Crown"
+      "zh": "龙皇之冕",
+      "en": "Dragon Lord's Crown"
     },
     {
       "key": "it-dragon-king-armor",
       "src": "/images/items/it-dragon-king-armor.webp",
-      "zh": "龙王鳞铠",
-      "en": "Dragon King's Scale Mail"
+      "zh": "龙皇鳞铠",
+      "en": "Dragon Lord's Scale Mail"
     },
     {
       "key": "it-frost-crown",
@@ -1543,6 +1747,108 @@
       "src": "/images/items/it-windbreak-pack.webp",
       "zh": "断风行囊",
       "en": "Galebreaker Pack"
+    },
+    {
+      "key": "it-mw-access-card",
+      "src": "/images/items/it-mw-access-card.webp",
+      "zh": "坝区门禁卡",
+      "en": "Dam Access Card"
+    },
+    {
+      "key": "it-mw-armory-key",
+      "src": "/images/items/it-mw-armory-key.webp",
+      "zh": "军械库钥匙",
+      "en": "Armory Key"
+    },
+    {
+      "key": "it-mw-lift-crank",
+      "src": "/images/items/it-mw-lift-crank.webp",
+      "zh": "电梯摇把",
+      "en": "Freight Lift Crank"
+    },
+    {
+      "key": "it-mw-duty-armband",
+      "src": "/images/items/it-mw-duty-armband.webp",
+      "zh": "值勤臂章",
+      "en": "Duty Armband"
+    },
+    {
+      "key": "it-mw-film-canister",
+      "src": "/images/items/it-mw-film-canister.webp",
+      "zh": "封存片盒",
+      "en": "Sealed Film Canister"
+    },
+    {
+      "key": "it-mw-claim-slip",
+      "src": "/images/items/it-mw-claim-slip.webp",
+      "zh": "取景领片联",
+      "en": "Location Claim Slip"
+    },
+    {
+      "key": "it-mw-master-negative",
+      "src": "/images/items/it-mw-master-negative.webp",
+      "zh": "原片母带",
+      "en": "Master Negative Reel"
+    },
+    {
+      "key": "it-mw-uncut-reel",
+      "src": "/images/items/it-mw-uncut-reel.webp",
+      "zh": "没剪的最后一卷",
+      "en": "Uncut Final Reel"
+    },
+    {
+      "key": "it-mw-breaker-blade",
+      "src": "/images/items/it-mw-breaker-blade.webp",
+      "zh": "闸刀",
+      "en": "Breaker Blade"
+    },
+    {
+      "key": "it-mw-pressure-lance",
+      "src": "/images/items/it-mw-pressure-lance.webp",
+      "zh": "泄压水枪",
+      "en": "Pressure Lance"
+    },
+    {
+      "key": "it-mw-arrival-bell",
+      "src": "/images/items/it-mw-arrival-bell.webp",
+      "zh": "到站铃",
+      "en": "Arrival Bell"
+    },
+    {
+      "key": "it-mw-flood-vest",
+      "src": "/images/items/it-mw-flood-vest.webp",
+      "zh": "防汛救生衣",
+      "en": "Flood Life Vest"
+    },
+    {
+      "key": "it-mw-ash-treads",
+      "src": "/images/items/it-mw-ash-treads.webp",
+      "zh": "踏灰",
+      "en": "Ash Treads"
+    },
+    {
+      "key": "it-mw-bear-trap",
+      "src": "/images/items/it-mw-bear-trap.webp",
+      "zh": "捕兽夹",
+      "en": "Bear Trap"
+    },
+    {
+      "key": "it-mw-bamboo-basket",
+      "src": "/images/items/it-mw-bamboo-basket.webp",
+      "zh": "竹背篓",
+      "en": "Bamboo Pack Basket"
+    },
+    {
+      "key": "it-mw-guide-bullhorn",
+      "src": "/images/items/it-mw-guide-bullhorn.webp",
+      "zh": "讲解喇叭",
+      "en": "Guide's Bullhorn"
+    },
+    {
+      "key": "it-mw-lunar-goggles",
+      "src": "/images/items/it-mw-lunar-goggles.webp",
+      "zh": "测月员目镜",
+      "en": "Lunar Surveyor's Goggles"
     }
   ],
   "diagrams": [
@@ -1605,6 +1911,30 @@
       "src": "/images/diagrams/mode_g_counter_en.webp",
       "zh": "宿命回响三幕九波、三轴反制与决意结算循环图",
       "en": "Fate Echo 9-wave counter axes and Resolve reward cycle"
+    },
+    {
+      "key": "diag-moonwatch",
+      "src": "/images/diagrams/moonwatch_map_zh.webp",
+      "zh": "望月川全区分布、过河路线与十处撤离图",
+      "en": "Moonwatch Vale districts, river crossings, and 10 extractions"
+    },
+    {
+      "key": "diag-moonwatch-en",
+      "src": "/images/diagrams/moonwatch_map_en.webp",
+      "zh": "望月川全区分布、过河路线与十处撤离图",
+      "en": "Moonwatch Vale districts, river crossings, and 10 extractions"
+    },
+    {
+      "key": "diag-moonwatch-dam",
+      "src": "/images/diagrams/moonwatch_dam_zh.webp",
+      "zh": "望月坝送电、泄洪、悬月与导流洞联动图解",
+      "en": "Moonwatch Dam power, flood timing, prop moon, and tunnel links"
+    },
+    {
+      "key": "diag-moonwatch-dam-en",
+      "src": "/images/diagrams/moonwatch_dam_en.webp",
+      "zh": "望月坝送电、泄洪、悬月与导流洞联动图解",
+      "en": "Moonwatch Dam power, flood timing, prop moon, and tunnel links"
     }
   ],
   "scenes": [
@@ -2441,6 +2771,348 @@
       "src": "/images/scenes/sc-incense.webp",
       "zh": "驱风香",
       "en": "Windward Incense"
+    },
+    {
+      "key": "bestiary-biome-groundzero",
+      "src": "/images/scenes/bestiary-biome-groundzero.webp",
+      "zh": "零号区 · 荒草坡",
+      "en": "Ground Zero · Grass Slope"
+    },
+    {
+      "key": "bestiary-biome-warehouse",
+      "src": "/images/scenes/bestiary-biome-warehouse.webp",
+      "zh": "仓库区 · 货架迷城",
+      "en": "Warehouse · Shelf Maze"
+    },
+    {
+      "key": "bestiary-biome-lastshift",
+      "src": "/images/scenes/bestiary-biome-lastshift.webp",
+      "zh": "末班编组站 · 铁轨尽头",
+      "en": "Last Shift Yard · End of the Line"
+    },
+    {
+      "key": "bestiary-biome-farm",
+      "src": "/images/scenes/bestiary-biome-farm.webp",
+      "zh": "农场镇 · 麦浪坡",
+      "en": "Farm Town · Wheat Hills"
+    },
+    {
+      "key": "bestiary-biome-tidegate",
+      "src": "/images/scenes/bestiary-biome-tidegate.webp",
+      "zh": "潮闸镇 · 潮间带",
+      "en": "Tidegate · Tideflats"
+    },
+    {
+      "key": "bestiary-biome-jlab",
+      "src": "/images/scenes/bestiary-biome-jlab.webp",
+      "zh": "J-Lab · 废弃实验层",
+      "en": "J-Lab · Abandoned Wards"
+    },
+    {
+      "key": "bestiary-biome-testarea37",
+      "src": "/images/scenes/bestiary-biome-testarea37.webp",
+      "zh": "37 号实验区 · 雪原基地",
+      "en": "Test Area 37 · Snowfield Base"
+    },
+    {
+      "key": "bestiary-biome-stormzone",
+      "src": "/images/scenes/bestiary-biome-stormzone.webp",
+      "zh": "风暴区 · 雷暴荒原",
+      "en": "Storm Zone · Thunder Wastes"
+    },
+    {
+      "key": "bestiary-biome-skyisland",
+      "src": "/images/scenes/bestiary-biome-skyisland.webp",
+      "zh": "天空岛 · 晴岚群岛",
+      "en": "Sky Islands · Clearwind Isles"
+    },
+    {
+      "key": "sc-mw-film-1",
+      "src": "/images/scenes/sc-mw-film-1.webp",
+      "zh": "老胶片静帧 · 其一",
+      "en": "Old Film Still I"
+    },
+    {
+      "key": "sc-mw-film-2",
+      "src": "/images/scenes/sc-mw-film-2.webp",
+      "zh": "老胶片静帧 · 其二",
+      "en": "Old Film Still II"
+    },
+    {
+      "key": "sc-mw-film-3",
+      "src": "/images/scenes/sc-mw-film-3.webp",
+      "zh": "老胶片静帧 · 其三",
+      "en": "Old Film Still III"
+    },
+    {
+      "key": "sc-mw-film-4",
+      "src": "/images/scenes/sc-mw-film-4.webp",
+      "zh": "老胶片静帧 · 其四",
+      "en": "Old Film Still IV"
+    },
+    {
+      "key": "sc-mw-access-card",
+      "src": "/images/scenes/sc-mw-access-card.webp",
+      "zh": "坝区门禁卡",
+      "en": "Dam Access Card"
+    },
+    {
+      "key": "sc-mw-armory-key",
+      "src": "/images/scenes/sc-mw-armory-key.webp",
+      "zh": "军械库钥匙",
+      "en": "Armory Key"
+    },
+    {
+      "key": "sc-mw-lift-crank",
+      "src": "/images/scenes/sc-mw-lift-crank.webp",
+      "zh": "电梯摇把",
+      "en": "Freight Lift Crank"
+    },
+    {
+      "key": "sc-mw-duty-armband",
+      "src": "/images/scenes/sc-mw-duty-armband.webp",
+      "zh": "值勤臂章",
+      "en": "Duty Armband"
+    },
+    {
+      "key": "sc-mw-film-canister",
+      "src": "/images/scenes/sc-mw-film-canister.webp",
+      "zh": "封存片盒",
+      "en": "Sealed Film Canister"
+    },
+    {
+      "key": "sc-mw-claim-slip",
+      "src": "/images/scenes/sc-mw-claim-slip.webp",
+      "zh": "取景领片联",
+      "en": "Location Claim Slip"
+    },
+    {
+      "key": "sc-mw-master-negative",
+      "src": "/images/scenes/sc-mw-master-negative.webp",
+      "zh": "原片母带",
+      "en": "Master Negative Reel"
+    },
+    {
+      "key": "sc-mw-uncut-reel",
+      "src": "/images/scenes/sc-mw-uncut-reel.webp",
+      "zh": "没剪的最后一卷",
+      "en": "Uncut Final Reel"
+    },
+    {
+      "key": "sc-mw-breaker-blade",
+      "src": "/images/scenes/sc-mw-breaker-blade.webp",
+      "zh": "闸刀",
+      "en": "Breaker Blade"
+    },
+    {
+      "key": "sc-mw-pressure-lance",
+      "src": "/images/scenes/sc-mw-pressure-lance.webp",
+      "zh": "泄压水枪",
+      "en": "Pressure Lance"
+    },
+    {
+      "key": "sc-mw-arrival-bell",
+      "src": "/images/scenes/sc-mw-arrival-bell.webp",
+      "zh": "到站铃",
+      "en": "Arrival Bell"
+    },
+    {
+      "key": "sc-mw-flood-vest",
+      "src": "/images/scenes/sc-mw-flood-vest.webp",
+      "zh": "防汛救生衣",
+      "en": "Flood Life Vest"
+    },
+    {
+      "key": "sc-mw-ash-treads",
+      "src": "/images/scenes/sc-mw-ash-treads.webp",
+      "zh": "踏灰",
+      "en": "Ash Treads"
+    },
+    {
+      "key": "sc-mw-bear-trap",
+      "src": "/images/scenes/sc-mw-bear-trap.webp",
+      "zh": "捕兽夹",
+      "en": "Bear Trap"
+    },
+    {
+      "key": "sc-mw-bamboo-basket",
+      "src": "/images/scenes/sc-mw-bamboo-basket.webp",
+      "zh": "竹背篓",
+      "en": "Bamboo Pack Basket"
+    },
+    {
+      "key": "sc-mw-guide-bullhorn",
+      "src": "/images/scenes/sc-mw-guide-bullhorn.webp",
+      "zh": "讲解喇叭",
+      "en": "Guide's Bullhorn"
+    },
+    {
+      "key": "sc-mw-lunar-goggles",
+      "src": "/images/scenes/sc-mw-lunar-goggles.webp",
+      "zh": "测月员目镜",
+      "en": "Lunar Surveyor's Goggles"
+    },
+    {
+      "key": "sc-mw-col-clapperboard",
+      "src": "/images/scenes/sc-mw-col-clapperboard.webp",
+      "zh": "第 7 场场记板",
+      "en": "Scene 7 Clapperboard"
+    },
+    {
+      "key": "sc-mw-col-commuter-ticket",
+      "src": "/images/scenes/sc-mw-col-commuter-ticket.webp",
+      "zh": "坝区通勤月票",
+      "en": "Dam Commuter Pass"
+    },
+    {
+      "key": "sc-mw-col-worker-badge",
+      "src": "/images/scenes/sc-mw-col-worker-badge.webp",
+      "zh": "41 号工牌",
+      "en": "Worker Tag No. 41"
+    },
+    {
+      "key": "sc-mw-col-siren-lens",
+      "src": "/images/scenes/sc-mw-col-siren-lens.webp",
+      "zh": "泄洪警报灯罩",
+      "en": "Spillway Siren Lens"
+    },
+    {
+      "key": "sc-mw-col-film-splicer",
+      "src": "/images/scenes/sc-mw-col-film-splicer.webp",
+      "zh": "胶片剪接器",
+      "en": "Film Splicer"
+    },
+    {
+      "key": "sc-mw-col-generator-plate",
+      "src": "/images/scenes/sc-mw-col-generator-plate.webp",
+      "zh": "3 号机组铭牌",
+      "en": "Unit 3 Nameplate"
+    },
+    {
+      "key": "sc-mw-col-director-megaphone",
+      "src": "/images/scenes/sc-mw-col-director-megaphone.webp",
+      "zh": "导演的扩音喇叭",
+      "en": "Director's Megaphone"
+    },
+    {
+      "key": "sc-mw-col-moon-shard",
+      "src": "/images/scenes/sc-mw-col-moon-shard.webp",
+      "zh": "假月亮的一角",
+      "en": "Shard of the Prop Moon"
+    },
+    {
+      "key": "sc-mw-col-merit-rosette",
+      "src": "/images/scenes/sc-mw-col-merit-rosette.webp",
+      "zh": "「浇坝立功」大红花",
+      "en": "Dam Builder's Rosette"
+    },
+    {
+      "key": "sc-mw-col-abacus",
+      "src": "/images/scenes/sc-mw-col-abacus.webp",
+      "zh": "厂长的算盘",
+      "en": "Factory Director's Abacus"
+    },
+    {
+      "key": "sc-mw-col-vet-stethoscope",
+      "src": "/images/scenes/sc-mw-col-vet-stethoscope.webp",
+      "zh": "兽医的听诊器",
+      "en": "Vet's Stethoscope"
+    },
+    {
+      "key": "sc-mw-col-fang-string",
+      "src": "/images/scenes/sc-mw-col-fang-string.webp",
+      "zh": "盗猎的兽牙串",
+      "en": "Poacher's Fang Necklace"
+    },
+    {
+      "key": "sc-mw-col-eave-tile",
+      "src": "/images/scenes/sc-mw-col-eave-tile.webp",
+      "zh": "从库区捞上来的瓦当",
+      "en": "Reservoir Eave Tile"
+    },
+    {
+      "key": "sc-mw-col-storyteller-block",
+      "src": "/images/scenes/sc-mw-col-storyteller-block.webp",
+      "zh": "茶馆的醒木",
+      "en": "Teahouse Clapper"
+    },
+    {
+      "key": "sc-mw-col-souvenir-magnet",
+      "src": "/images/scenes/sc-mw-col-souvenir-magnet.webp",
+      "zh": "「望月坝 · 夜游」冰箱贴",
+      "en": "Moonwatch Dam Night Tour Magnet"
+    },
+    {
+      "key": "sc-mw-col-model-dam",
+      "src": "/images/scenes/sc-mw-col-model-dam.webp",
+      "zh": "沙盘上的小坝",
+      "en": "Miniature Dam"
+    },
+    {
+      "key": "sc-mw-col-laser-reflector",
+      "src": "/images/scenes/sc-mw-col-laser-reflector.webp",
+      "zh": "激光测距反射镜",
+      "en": "Laser Reflector"
+    },
+    {
+      "key": "sc-mw-col-moon-chart",
+      "src": "/images/scenes/sc-mw-col-moon-chart.webp",
+      "zh": "二十年的月位图",
+      "en": "Twenty Years of Moon Charts"
+    },
+    {
+      "key": "sc-mw-ach-count-heads",
+      "src": "/images/scenes/sc-mw-ach-count-heads.webp",
+      "zh": "先数人",
+      "en": "Count Heads First"
+    },
+    {
+      "key": "sc-mw-ach-attendance",
+      "src": "/images/scenes/sc-mw-ach-attendance.webp",
+      "zh": "全勤",
+      "en": "Perfect Attendance"
+    },
+    {
+      "key": "sc-mw-ach-breaker",
+      "src": "/images/scenes/sc-mw-ach-breaker.webp",
+      "zh": "闸刀落地",
+      "en": "Breaker Down"
+    },
+    {
+      "key": "sc-mw-ach-moonfall",
+      "src": "/images/scenes/sc-mw-ach-moonfall.webp",
+      "zh": "月落",
+      "en": "Moonfall"
+    },
+    {
+      "key": "sc-mw-ach-no-tracks",
+      "src": "/images/scenes/sc-mw-ach-no-tracks.webp",
+      "zh": "雪地无痕",
+      "en": "No Tracks in the Snow"
+    },
+    {
+      "key": "sc-mw-ach-beasts-loose",
+      "src": "/images/scenes/sc-mw-ach-beasts-loose.webp",
+      "zh": "放虎归山",
+      "en": "Back to the Wild"
+    },
+    {
+      "key": "sc-mw-ach-no-toll",
+      "src": "/images/scenes/sc-mw-ach-no-toll.webp",
+      "zh": "一分不交",
+      "en": "Not a Penny"
+    },
+    {
+      "key": "sc-mw-ach-untouched",
+      "src": "/images/scenes/sc-mw-ach-untouched.webp",
+      "zh": "片叶不沾",
+      "en": "Untouched"
+    },
+    {
+      "key": "sc-mw-ach-face-moon",
+      "src": "/images/scenes/sc-mw-ach-face-moon.webp",
+      "zh": "对月",
+      "en": "Facing the Moon"
     }
   ]
 }

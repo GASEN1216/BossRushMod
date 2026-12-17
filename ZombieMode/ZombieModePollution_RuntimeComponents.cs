@@ -124,6 +124,7 @@ namespace BossRush
             impactDamage = 0f;
             inst.TryExecuteZombieModeTelegraphedAreaDamage(RuntimeRunId, source,
                 source.transform.position, impactRadius, damage);
+            ZombieModeBossZoneArt.Strike(gameObject, source.transform.position, dashDirection);
         }
 
         private void OnDestroy()
@@ -250,6 +251,7 @@ namespace BossRush
 
             triggered = true;
             inst.TryExecuteZombieModeTelegraphedAreaDamage(RuntimeRunId, source, origin, radius, damage);
+            ZombieModeBossZoneArt.Strike(gameObject, origin, Vector3.forward);
             ZombieModeZoneVisuals.FadeOutAndDestroy(gameObject, this);
         }
 
@@ -365,6 +367,12 @@ namespace BossRush
         private string cloudName;
         private Color cloudColor;
         private float telegraphSeconds;
+        private bool shelteredBySafeZone;
+
+        internal void SetShelteredBySafeZone(bool sheltered)
+        {
+            shelteredBySafeZone = sheltered;
+        }
 
         public void Initialize(
             int newRunId,
@@ -422,7 +430,8 @@ namespace BossRush
                 tickInterval,
                 cloudName,
                 cloudColor,
-                followSourceAfterSpawn);
+                followSourceAfterSpawn,
+                shelteredBySafeZone);
             ZombieModeZoneVisuals.FadeOutAndDestroy(gameObject, this);
         }
 

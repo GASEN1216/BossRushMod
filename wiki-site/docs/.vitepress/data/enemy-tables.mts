@@ -29,6 +29,7 @@ export const ENEMY_TABLES: EnemyTablePlacement[] = [
   { page: '/maps/sky-island', zh: '岛上的敌人', en: "Who you'll fight", group: 'sky-island-pool' },
   { page: '/maps/tidegate', zh: '搜刮与敌人', en: 'Loot and enemies', group: 'tidegate' },
   { page: '/maps/last-shift-yard', zh: '小队长', en: 'Squad leaders', group: 'last-shift' },
+  { page: '/maps/moonwatch-chiefs', zh: '望月川敌人与头目', en: 'Vale Enemies and Chiefs', group: 'moonwatch' },
   { page: '/game-modes/zombie-mode', zh: '敌人体系', en: 'Enemy Types', group: 'zombie', at: 'start' },
   { page: '/systems/field-adventures', zh: '贪吃宝箱怪', en: 'Gluttonous Mimic', group: 'mimic' },
   { page: '/systems/campaign', zh: '终章决战怎么打', en: 'How the final showdown works', group: 'custom-bosses', ids: ['sandstorm-champion'] },

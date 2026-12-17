@@ -121,6 +121,26 @@ namespace BossRush
             }
         }
 
+#if BOSSRUSH_DEV
+        /// <summary>按实际翻转日预览对应的一期。当天未结算时，只读取今天的统计作为下一期素材。</summary>
+        internal static DailyReportIssue DevBuildHeadlinePreview(int issueNumber)
+        {
+            DailyReportData data = DailyReportService.Data;
+            if (data == null || issueNumber <= 1) return null;
+
+            DailyReportStats reported;
+            if (issueNumber == data.DayIndex && data.HasYesterday) reported = data.Yesterday;
+            else if (issueNumber - 1 == data.DayIndex) reported = data.Today;
+            else return null;
+
+            // 新档的预览也不冻结悬赏种子。选中哪份备用稿不影响头条是否报道岚潮。
+            long seed = data.BountySeed == 0L ? 1L : data.BountySeed;
+            var issue = new DailyReportIssue { IssueNumber = issueNumber, HasYesterday = true };
+            BuildHeadline(issue, reported ?? new DailyReportStats(), seed, issueNumber - 1, true);
+            return issue;
+        }
+#endif
+
         private static DailyReportIssue BuildEmptyIssue(DailyReportIssue issue)
         {
             if (issue.StatLines == null) issue.StatLines = new List<string>();
@@ -136,8 +156,9 @@ namespace BossRush
         #region 头条
 
         /// <summary>
-        /// 头条选题优先级：Boss 击杀 &gt; 高击杀 &gt; 多次阵亡 &gt; 大额进账 &gt; 撤离 &gt; 无事发生。
-        /// 同一档位有多条备稿，用当天种子选一条，保证重开不换稿。
+        /// 头条选题优先级：岚潮外溢 &gt; 无事发生 &gt; Boss 击杀 &gt; 巢穴主 &gt; 高击杀 &gt; 多次阵亡 &gt; 大额进账
+        /// &gt; 稀有野兽 &gt; 撤离 &gt; 平常战报。岚潮与百兽志两档读 BestiaryNews（只读、不改日报存档，
+        /// 期号口径与日报一致）。同一档位有多条备稿，用当天种子选一条，保证重开不换稿。
         /// </summary>
         private static void BuildHeadline(DailyReportIssue issue, DailyReportStats y,
             long seed, int reportedDay, bool hasYesterday)
@@ -151,6 +172,25 @@ namespace BossRush
                     "Check today's bounty before planning a run. Your recap appears in the next issue.");
                 return;
             }
+
+            if (BestiaryNews.SurgeFlippedOn(reportedDay))
+            {
+                int surgePick = stream.NextInt(2);
+                issue.Headline = surgePick == 0
+                    ? L10n.T("风暴区的云漫出来了", "Storm Zone Clouds Spill Over")
+                    : L10n.T("天边那团云，不走了", "The Cloud on the Horizon Isn't Leaving");
+                string surgeNews = surgePick == 0
+                    ? L10n.T("昨夜各处都听得见闷雷，野外的兽群毛色发暗，身上闪着金光。",
+                        "Thunder rolled through every district last night, and wild packs now have dark coats flecked with gold.")
+                    : L10n.T("气象站连夜改了三次预报，最后只写了四个字：出门带伞。",
+                        "The weather station revised its forecast three times overnight, then settled on three words: bring an umbrella.");
+                issue.HeadlineBody = surgeNews + L10n.T("有拾荒者看见零号区洞口外闪着火光。",
+                    " A scavenger reported flashes of fire outside the Ground Zero cave.");
+                return;
+            }
+
+            int lairKills, rareKills;
+            BestiaryNews.YesterdayTally(reportedDay + 1, out lairKills, out rareKills);
 
             if (!y.HasAnyActivity)
             {
@@ -185,6 +225,17 @@ namespace BossRush
                 return;
             }
 
+            if (lairKills > 0)
+            {
+                issue.Headline = lairKills >= 2
+                    ? L10n.T("一日之内 " + lairKills + " 处巢穴易主", lairKills + " Lairs Overthrown in a Single Day")
+                    : L10n.T("巢穴易主：兽群连夜搬家", "Lair Overthrown: The Pack Moves Out Overnight");
+                issue.HeadlineBody = L10n.T(
+                    "目击者说，巢穴已经空了，地上只剩一圈压塌的印子。",
+                    "Witnesses say the lair is empty now. All that's left is a flattened ring on the ground.");
+                return;
+            }
+
             if (y.Kills >= 50)
             {
                 issue.Headline = L10n.T("清剿行动：昨日 " + y.Kills + " 名敌人退场",
@@ -212,6 +263,17 @@ namespace BossRush
                 issue.HeadlineBody = L10n.T(
                     "商会连夜召开会议，讨论是否需要调整汇率。",
                     "The merchant guild convened overnight to discuss adjusting the exchange rate.");
+                return;
+            }
+
+            if (rareKills > 0)
+            {
+                issue.Headline = rareKills >= 2
+                    ? L10n.T("稀客接连落网：昨日 " + rareKills + " 只", "Rare Visitors Caught: " + rareKills + " Yesterday")
+                    : L10n.T("稀客落网", "A Rare Visitor, Caught");
+                issue.HeadlineBody = L10n.T(
+                    "某鸭不肯说在哪儿碰上的，只说它见人就跑，追了好一阵。",
+                    "A certain duck won't say where, only that it bolted on sight and made for a long chase.");
                 return;
             }
 
@@ -341,12 +403,12 @@ namespace BossRush
                 if (GameClock.Instance == null || WeatherManager.Instance == null)
                     return L10n.T("暂无天气预报。", "Forecast unavailable.");
                 if (WeatherManager.Instance.ForceWeather)
-                    return L10n.T("当前固定天气：" + DescribeWeather(WeatherManager.Instance.ForceWeatherValue),
-                        "Fixed weather: " + DescribeWeatherEn(WeatherManager.Instance.ForceWeatherValue));
+                    return L10n.T("气象站测报：" + DescribeWeather(WeatherManager.Instance.ForceWeatherValue),
+                        "Station reading: " + DescribeWeatherEn(WeatherManager.Instance.ForceWeatherValue));
                 TimeSpan tomorrow = GameClock.Now + TimeSpan.FromDays(1d);
                 Weather w = WeatherManager.GetWeather(tomorrow);
-                return L10n.T("明日此时（世界时间）：" + DescribeWeather(w),
-                    "Tomorrow at this world time: " + DescribeWeatherEn(w));
+                return L10n.T("气象台明日预报：" + DescribeWeather(w),
+                    "Tomorrow's forecast: " + DescribeWeatherEn(w));
             }
             catch (Exception)
             {
@@ -391,7 +453,7 @@ namespace BossRush
                 L10n.T("贴脸输出", "point-blank fire"),
                 L10n.T("开箱子", "opening crates"),
                 L10n.T("囤积弹药", "hoarding ammo"),
-                L10n.T("找人闲聊", "chatting up NPCs"),
+                L10n.T("找人闲聊", "chatting with locals"),
                 L10n.T("原地发呆", "standing still and thinking"),
                 L10n.T("清空仓库", "clearing out storage"),
             };
@@ -401,14 +463,14 @@ namespace BossRush
                 L10n.T("背身换弹", "reloading with your back turned"),
                 L10n.T("贪最后一个箱子", "getting greedy for one last crate"),
                 L10n.T("独自远行", "traveling alone"),
-                L10n.T("相信自己的血量", "trusting your health bar"),
+                L10n.T("硬扛枪子儿", "thinking you can shrug off one more hit"),
                 L10n.T("裸奔", "going out unarmored"),
             };
 
             string g = Pick(ref stream, good);
             string b = Pick(ref stream, bad);
-            return L10n.T("趣味运势（无加成）　宜：" + g + "　忌：" + b,
-                "Fortune (flavor only) - Do: " + g + " / Don't: " + b);
+            return L10n.T("今日老黄历（仅供一乐）　宜：" + g + "　忌：" + b,
+                "Almanac (just for fun) - Do: " + g + " / Don't: " + b);
         }
 
         private static string BuildGossipLine(long seed, int dayIndex)

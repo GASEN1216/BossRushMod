@@ -3,7 +3,7 @@
 ## Install
 
 1. Open **Steam Workshop** for Escape from Duckov
-2. Search "BossRush"
+2. Search "Anomaly" or "异象" (formerly BossRush; searching "BossRush" also works)
 3. Click **Subscribe**
 4. Launch the game; the mod loads automatically
 
@@ -32,9 +32,9 @@ Any one of these:
 ## If It Didn't Load
 
 - The HarmonyLib prerequisite (Workshop ID 3589088839) must be subscribed too.
-- If **Continue** warns that your mods don't match the save, BossRush probably didn't start. Don't load yet.
-- Quit, make sure both mods are on in the mod list with HarmonyLib above BossRush, and relaunch.
-- Loading a save without the mod running loses BossRush gear at the next save; at base, opening or closing any panel or pressing Esc saves.
+- If **Continue** warns that your mods don't match the save (the vanilla warning shows the internal ID `BossRush`), Anomaly probably didn't start. Don't load yet.
+- Quit, make sure both mods are on in the mod list with HarmonyLib above Anomaly, and relaunch.
+- Loading a save without the mod running loses Anomaly mod gear at the next save; at base, opening or closing any panel or pressing Esc saves.
 - Before adding or updating mods, back up the whole `%USERPROFILE%\AppData\LocalLow\TeamSoda\Duckov\Saves` folder.
 - Still stuck? Close the game and send the author `Player.log` from the folder one level above.
 

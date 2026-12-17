@@ -334,6 +334,19 @@ namespace BossRush
                     }
 
                     var task = spawnTasks[i];
+                    Vector3? reachableOpeningPosition = null;
+                    if (modeFRelatedScene >= 0)
+                    {
+                        Vector3 reachable;
+                        while (!TryGetBloodHuntOpeningPosition(task.faction, task.pos, flattenedSpawnPoints, out reachable))
+                        {
+                            // 导航或玩家暂未就绪时保留这个阵营的名额，在预设抽取之前等待。
+                            await UniTask.Delay(SPAWN_DELAY_MS);
+                            if (!IsModeEOrModeFSpawnSessionStillValid(modeFSessionToken, modeFRelatedScene,
+                                modeESessionToken, modeESessionRelatedScene)) return;
+                        }
+                        reachableOpeningPosition = reachable;
+                    }
                     SpawnSingleModeEBoss(
                         task.faction,
                         task.pos,
@@ -341,7 +354,7 @@ namespace BossRush
                         modeFRelatedScene,
                         modeESessionToken,
                         modeESessionRelatedScene,
-                        countSpawnAttemptImmediately: false);
+                        countSpawnAttemptImmediately: false, reachableOpeningPosition: reachableOpeningPosition);
 
                     // 每个boss之间等待，给角色创建和配装充足时间完成，减少帧率尖刺
                     if (i + 1 < spawnTasks.Count)
@@ -452,7 +465,8 @@ namespace BossRush
             int modeFRelatedScene = -1,
             int modeESessionToken = 0,
             int modeESessionRelatedScene = -1,
-            bool countSpawnAttemptImmediately = true)
+            bool countSpawnAttemptImmediately = true,
+            Vector3? reachableOpeningPosition = null)
         {
             bool spawnAttemptCounted = !countSpawnAttemptImmediately;
             bool reservedDragonDescendantSlot = false;
@@ -536,30 +550,9 @@ namespace BossRush
                     reservedDragonDescendantSlot = true;
                 }
 
-                // 安全距离检查：如果分配的刷怪点距玩家太近，优先从本阵营刷怪点中选安全点
                 CharacterMainControl modeEPlayer = CharacterMainControl.Main;
                 Vector3 modeEPlayerPos = modeEPlayer != null ? modeEPlayer.transform.position : Vector3.zero;
-                float spawnDistSqr = (spawnPoint - modeEPlayerPos).sqrMagnitude;
-                Vector3 spawnPos;
-                if (spawnDistSqr < (SpawnPositionHelper.DefaultSafeDistance * SpawnPositionHelper.DefaultSafeDistance))
-                {
-                    // 先尝试本阵营的刷怪点
-                    List<Vector3> factionPoints;
-                    if (modeESpawnAllocation != null && modeESpawnAllocation.TryGetValue(faction, out factionPoints) && factionPoints.Count > 0)
-                    {
-                        spawnPos = SpawnPositionHelper.FindNearestSafeSpawnPoint(factionPoints, modeEPlayerPos);
-                    }
-                    else
-                    {
-                        // 本阵营无可用点，回退到所有刷怪点
-                        Vector3[] allModeEPoints = GetModeEFlattenedSpawnPoints();
-                        spawnPos = SpawnPositionHelper.FindNearestSafeSpawnPoint(allModeEPoints, modeEPlayerPos);
-                    }
-                }
-                else
-                {
-                    spawnPos = SpawnPositionHelper.SnapToGround(spawnPoint);
-                }
+                Vector3 spawnPos = reachableOpeningPosition ?? GetModeEPreferredSpawnPosition(faction, spawnPoint, modeEPlayerPos);
 
                 if (countSpawnAttemptImmediately)
                 {
@@ -628,6 +621,26 @@ namespace BossRush
                 ResolveModeESpawnAttemptIfCounted(spawnAttemptCounted);
                 ModBehaviour.DevLog("[ModeE] [ERROR] SpawnSingleModeEBoss 失败: " + e.Message);
             }
+        }
+
+        private Vector3 GetModeEPreferredSpawnPosition(Teams faction, Vector3 point, Vector3 player)
+        {
+            if ((point - player).sqrMagnitude >= SpawnPositionHelper.DefaultSafeDistance * SpawnPositionHelper.DefaultSafeDistance)
+                return SpawnPositionHelper.SnapToGround(point);
+            List<Vector3> factionPoints;
+            if (modeESpawnAllocation != null && modeESpawnAllocation.TryGetValue(faction, out factionPoints) && factionPoints.Count > 0)
+                return SpawnPositionHelper.FindNearestSafeSpawnPoint(factionPoints, player);
+            return SpawnPositionHelper.FindNearestSafeSpawnPoint(GetModeEFlattenedSpawnPoints(), player);
+        }
+
+        private bool TryGetBloodHuntOpeningPosition(Teams faction, Vector3 point, Vector3[] points, out Vector3 resolved)
+        {
+            resolved = Vector3.zero;
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null) return false;
+            Vector3 anchor = player.transform.position;
+            Vector3 preferred = GetModeEPreferredSpawnPosition(faction, point, anchor);
+            return SpawnPositionHelper.TryFindReachableCombatPoint(preferred, anchor, points, out resolved);
         }
 
         internal void SyncModeEDragonDescendantSpawnFlag(bool reservedDragonDescendantSlot, EnemyPresetInfo actualPreset, string modeTag)

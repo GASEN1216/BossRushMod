@@ -657,15 +657,16 @@ namespace BossRush
         /// 为枪械注入 ItemGraphic（ItemGraphicInfo_Gun），使游戏原版的手持和掉落显示路径正常工作
         /// 手持路径：CreateHandheldAgent → IsGun + ItemGraphic != null → ItemAgent_Gun.BuildAgent(ItemGraphic.gameObject)
         /// 掉落路径：CreatePickupAgent → 默认 PickupAgentPrefab → CreateGraphic() → ItemGraphicInfo.CreateAGraphic(item)
+        /// forceReplace：克隆官方枪的占位 Item 自带有效的官方图形，换成 Mod 模型时跳过有效性检查直接替换（TryBindLoadedGunModel）。
         /// </summary>
-        private static void InjectItemGraphic(Item item, ItemAgent modelAgent)
+        private static void InjectItemGraphic(Item item, ItemAgent modelAgent, bool forceReplace = false)
         {
             try
             {
                 // 检查已有的 ItemGraphic 是否有效
                 // AssetBundle 中的 ItemGraphic 引用可能在游戏更新后丢失（序列化引用断裂）
                 ItemGraphicInfo existingGraphic = item.ItemGraphic;
-                if (existingGraphic != null)
+                if (existingGraphic != null && !forceReplace)
                 {
                     // 验证已有 ItemGraphic 的 GameObject 是否有效
                     bool isValid = false;

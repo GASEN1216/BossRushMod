@@ -95,6 +95,9 @@ public sealed class CharacterMainControl:Component
 namespace Duckov.Buffs { public sealed class Buff { } }
 namespace BossRush
 {
+    // 主线百兽志岚潮加强（2026-12-17 合并）：生产只给「岚潮后、地图版 Boss 主动技能」打中玩家时加倍，本夹具没有地图版 Boss，
+    // 等同生产未武装时原样返回；只计调用次数。加倍的接线由 StormSurgeGuard、BestiaryMapBossGuard 守卫。
+    internal static class StormSurgeMapBuff { internal static int Calls; internal static void ApplySkill(Teams targetTeam, ref DamageInfo info) { Calls++; } }
     internal static class CoopAiPredictionHealthProtection
     {
         internal static readonly HashSet<CharacterMainControl> Denied = new HashSet<CharacterMainControl>();

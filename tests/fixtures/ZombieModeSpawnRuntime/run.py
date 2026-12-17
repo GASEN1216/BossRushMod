@@ -86,7 +86,7 @@ def main():
                       'internal static int GetZombieModeNormalWaveStageIndex(', 'private int GetZombieModeBaseWaveKillTarget(',
                       'internal static int GetZombieModeBossCountForWave(',
                       'private async UniTask SpawnZombieModeWaveAcrossMapAsync(', 'private bool IsZombieModeAmbientSpawnBatchStillAllowed(',
-                      'private bool TryGetNextZombieModeMapSpawnPosition('):
+                      'private bool TryGetNextZombieModeMapSpawnPosition(', 'private bool IsZombieModeKillCountWave('):
         production += '\n' + member(wave_text, signature)
     batch_fields = [line.strip() for line in wave_text.splitlines()
                     if line.strip().startswith('private int zombieModeAmbientSpawnBatchRunId')]
@@ -99,6 +99,9 @@ def main():
                       'internal void TickZombieModeCorruptorState(', 'private bool IsZombieModeBossEngagedWithPlayer(',
                       'private void TeleportZombieModeBossNearPlayer(', 'private bool TryResolveZombieModeBossFallbackPosition('):
         production += '\n' + member(boss_text, signature)
+    engaged = [line.strip() for line in boss_text.splitlines() if line.strip().startswith('private const float BossEngagedRecentHurtSeconds')]
+    assert len(engaged) == 1, engaged
+    production += '\n' + engaged[0]
     for signature in ('private void RunZombieModeWaveSideEffect(',
                       'private void LogZombieModeWaveFailure('):
         production += '\n' + member(wave_text, signature)
@@ -111,6 +114,9 @@ def main():
     production += '\n' + member(damage_raw.decode('utf-8-sig'), 'internal void DealZombieModeAreaDamageToPlayer(int runId, CharacterMainControl source,')
     zone_path = ROOT / 'ZombieMode/ZombieModeCoopZoneEffects.cs'
     production += '\n' + member(zone_path.read_text(encoding='utf-8-sig'), 'private IEnumerable<CharacterMainControl> EnumerateZombieModeZoneTargets(') + '\n}'
+    # 收波目标与 Boss 地面画法的枚举逐字取自生产（2026-12 尸团与组合技）。
+    production += '\n' + member((ROOT / 'ZombieMode/ZombieModeModels.cs').read_text(encoding='utf-8-sig'), 'public enum ZombieModeWaveObjectiveType')
+    production += '\n' + member((ROOT / 'ZombieMode/ZombieModeBossZoneArt.cs').read_text(encoding='utf-8-sig'), 'internal enum ZombieModeBossGround')
     # 可达性判据在共享 SpawnPositionHelper（A* 优先、无 A* 退 NavMesh），连同常量一起按原文执行。
     helper_path = ROOT / 'Utilities/SpawnPositionHelper.cs'
     helper_raw = helper_path.read_bytes()

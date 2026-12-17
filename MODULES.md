@@ -30,10 +30,13 @@
 | `map-selection` | 地图选择 | `MapSelection/BossRushMapSelectionHelper.cs` | `AGENTS.md` |
 | `sky-island` | 天空岛正式地图、居民与剧情 | `SkyIsland/SkyIslandRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `tidegate` | 潮闸镇独立出击地图（潮汐、竹筏入口、撤离、搜刮与刷怪） | `Tidegate/TidegateRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
+| `moonwatch` | 望月川独立出击地图 | `Moonwatch/MoonwatchRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
 | `last-shift-yard` | 末班编组站独立出击地图（仓库区剪票入口、列车调度、撤离、搜刮与刷怪） | `LastShiftYard/LastShiftRuntimeModule.cs` | `AGENTS.md`、`SkyIsland/AGENTS.md` |
+| `raid-tiers` | 每图险境档位（7 张官方出击图与 3 张自研出击图共用的 12 档累进律令与分槽记录） | `RaidTiers/RaidTierRuntimeModule.cs` | `AGENTS.md`、`Common/UI/AGENTS.md` |
 | `devtools` | F3、调试与场景原型 | `DebugAndTools/F3GameplayValidationRunner.cs` | `AGENTS.md`、`DebugAndTools/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `integration-core` | 物品、装备工厂与集成生命周期 | `Integration/BossRushIntegrationRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `npcs` | NPC 与建筑内容 | `Integration/IntegrationHostCompatibility.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
+| `npc-quests` | NPC 委托（叮当 / 羽织 / 阿稳的官方任务链与九张任务蓝图 / 配方） | `Integration/NpcQuests/NpcQuestRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Utilities/AGENTS.md` |
 | `items` | 物品内容注册 | `Integration/Items/AwenDepositTokenConfig.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `affinity` | 好感与商店 | `Integration/Affinity/AffinityRuntimeHooks.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `daily-report` | 日报、悬赏与报箱 | `Integration/DailyReport/DailyReportRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Common/UI/AGENTS.md` |
@@ -57,5 +60,7 @@
 | `sky-items` | 天空岛物品 | `Integration/SkyIsland/SkyIslandBossGearConfig.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `field-adventures` | 野外趣事：贪吃宝箱、怪件快递与危险试用品 | `Integration/FieldAdventures/ExplorationRuntimeRegistration.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `collectibles` | 收集品与收藏册（开箱额外一格、系列集齐、杰夫引导 590217） | `Integration/Collectibles/CollectiblesRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Common/UI/AGENTS.md` |
+| `birthday` | 12 月生日活动（每年礼包、随机传送药剂、年礼收集品、活动周的许愿台 / NPC 见闻 / 伙伴蛋糕） | `Integration/Birthday/BirthdayRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
+| `bestiary` | 鸭科夫百兽志（官方出击图的群系敌怪：玩家周围环带刷怪、家族克隆 preset、图鉴与岚潮外溢） | `Bestiary/BestiaryRuntimeModule.cs` | `AGENTS.md`、`Utilities/AGENTS.md`、`Patches/AGENTS.md`、`Integration/AGENTS.md` |
 | `mutators` | 变异词条 | `Integration/Mutators/MutatorDefinitions.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 <!-- END GENERATED MODULES -->

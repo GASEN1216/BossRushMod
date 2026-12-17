@@ -14,6 +14,7 @@ The Skyburner Dragon Lord's own gun. Takes 17 ammo types, each firing a differen
 
 - **Type**: Firearm / **Element**: Fire
 - **Drop**: Skyburner Dragon Lord (**1%**)
+- **Craft**: blueprint from Dingdang (Dragonfire Forge -7); Workbench, 7 Reverse Scales, 15 Ember Seeds, 50 Advanced Weapon Parts, 4 Graphics Cards, 60 Crimson Core Fragments
 
 ## Base Stats
 
@@ -22,8 +23,10 @@ The Skyburner Dragon Lord's own gun. Takes 17 ammo types, each firing a differen
 - Move Speed while held: 85%
 
 ::: tip
-The loaded ammo type rewrites damage, fire rate, magazine, reload, range and projectile behavior. Values above are the unloaded base.
+Ammo type affects damage, fire rate, magazine capacity, reload time, range and projectile behavior. The values above are the factory base stats.
 :::
+
+The reforging screen shows the cannon's permanent base stats. Item details and combat use the stats with the current ammo and attachments applied.
 
 ## 17 Selectable Ammo Types
 
@@ -65,7 +68,7 @@ Soak a group with Water Balloons, then switch to Energy (Electric) rounds. Soake
 ## Dragon Flame Mark Synergy
 
 - Cannon hits stack Dragon Flame Marks, up to **10 stacks** per target.
-- Switch to the **Inferno Emperor's Realm-Breaking Halberd** and slam a marked target to detonate all stacks, 30 fire damage each.
+- Switch to the **Skyburner Dragon Lord's Halberd** and slam a marked target to detonate all stacks, 30 fire damage each.
 
 ## Tips
 

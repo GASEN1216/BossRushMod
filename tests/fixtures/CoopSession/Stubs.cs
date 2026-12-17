@@ -25,6 +25,7 @@ namespace BossRush {
  internal class BossRushCoopTransport : IDisposable {
   public static bool Server;public static bool Started=true;public static readonly List<object> NativePeers=new List<object>();public static BossRushCoopTransport Current;
   public static bool BindSucceeds=true, StateKnown=true;public static object NativeHost;public bool Bound{get{return BindSucceeds;}}public bool NetworkStarted{get{return Started;}}public bool IsServer{get{return Server;}}public object HostPeer{get{return NativeHost;}}
+  public static bool NativeMissing;public bool NativeDependencyMissing{get{return NativeMissing;}}
   public bool TryGetNetworkState(out bool started,out bool host){started=Started;host=StateKnown&&Server;return StateKnown;}
   public IReadOnlyList<object> ConnectedPeerList{get{return NativePeers;}}
   public List<object> ConnectedPeers(){return new List<object>(NativePeers);}

@@ -69,7 +69,7 @@ namespace BossRush
     /// <summary>manifest 里的一步：步骤表里的静态信息 + 这一轮实际跑出来的结果。</summary>
     internal sealed class F3AutotestStepRecord
     {
-        internal string Id, Title, Stage, Location, Class, Language, Result, Reason, StartedUtc;
+        internal string Id, Title, Stage, Location, Class, Language, Result, Reason, StartedUtc, VisualReview;
         internal long DurationMs;
         internal readonly List<string> Checklist = new List<string>();
         internal readonly List<string> Actions = new List<string>();
@@ -82,6 +82,8 @@ namespace BossRush
     internal sealed class F3AutotestRunInfo
     {
         internal string RunId, Mvid, Language, AltLanguage, StartedUtc, EndedUtc, Status, ReportLog;
+        /// <summary>summary 标题后缀：天空岛为空，百兽志写「百兽志」。</summary>
+        internal string Title;
         internal int Slot;
         internal string RestoreStory = "NOT_RUN", RestoreDetail = string.Empty, ItemLedger = string.Empty, MoneyLedger = string.Empty;
         internal string EnvironmentRestore = "NOT_RUN";
@@ -97,7 +99,10 @@ namespace BossRush
     {
         internal string RunId, Raw, Language;
         internal string Asset = string.Empty;
+        internal bool HasBestiary;
+        internal string BestiaryLedgerRaw, BestiarySurgeRaw;
         internal int Slot;
+        internal int BestiaryBaitLimit;
         internal bool RawExists, ForceNight, BufferCountsIncluded, ItemReceiptsIncluded;
         internal long Money;
         internal float TimeScale = 1f;

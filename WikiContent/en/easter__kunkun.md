@@ -28,17 +28,20 @@ Buy one particular ammo type **10 times** in a single visit to the arena ammo sh
 
 > Hey, are you here to stock up?
 
-### The three hidden achievements
+### The two hidden achievements
 
-**3** achievements show `???` until unlocked:
+**2** achievements show `???` until unlocked:
 
 - **Iron Man** — clear 10 waves of Infinite Hell without any healing item
 - **Instant Kill** — clear Standard BossRush, or reach wave 10 of Infinite Hell / From Scratch, within 1 minute
-- **A Name on the Stone** — carve the first name into the Relic Nest memorial (a hatchling has to die first)
 
 ### Dingdang and Yu Zhi already knew each other
 
 - Push both affinity lines and the story pieces it together: Yu Zhi came out of **J-Lab**, the lab that created Dingdang.
 - When other goblins bullied him, she was the one who slipped him food and patched him up.
+
+### The crownworm of Farm Town nights
+
+After the Storm Surge, anglers in Farm Town sometimes spot a moving mushroom cap by the water. Look for “The Crownworm and the Champion” in this section.
 
 [tip] There are more not written here. Whatever you find is yours.

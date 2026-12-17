@@ -27,10 +27,13 @@ def require(text, *tokens):
 
 def main():
     claims = read("ZombieMode/ZombieModeCoopDropClaims.cs")
-    drop = body(read("ZombieMode/ZombieModeDropsAndPerformance.cs"), "private GameObject TryDropZombieModeItemNearPosition(")
-    marker = "if (BossRushCoop.IsConnected && !bossDrop) RegisterCoopZombieSharedDrop(runId, item);"
-    require(drop, marker)
-    assert drop.index(marker) < drop.index("item.Drop(dropPosition, true, dropDirection,"), "mark ordinary shared drop before its native snapshot"
+    # 2026-12-17 联机版同步单机 v2.8.1：尸潮零通货删掉了普通敌人的落地物品（TryDropZombieModeItemNearPosition，
+    # ZombieModeEnemyDropInventoryGuard 禁止它回来），敌人掉落只剩世界星点、精英匣与逐人补弹回执。
+    # 共享拾取仲裁暂时只剩「余量放回地面」一个登记点；以后再有普通落地物品，须在 item.Drop 之前登记。
+    drops = read("ZombieMode/ZombieModeDropsAndPerformance.cs")
+    assert "TryDropZombieModeItemNearPosition" not in drops, "ordinary enemy item drops returned without shared-drop arbitration"
+    enemy = body(drops, "internal void TrySpawnZombieModeEnemyDrop(")
+    assert ".Drop(" not in enemy, "ordinary enemy drops must not put native items on the ground without RegisterCoopZombieSharedDrop"
     coop = read("ZombieMode/ZombieModeRuntimeModule_Coop.cs")
     for signature, call in (
         ("private void InitializeCoopZombie()", "InitializeCoopZombieDropClaims();"),

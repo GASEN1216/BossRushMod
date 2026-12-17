@@ -58,6 +58,22 @@ internal static class Program
         Check(ReforgeUIManager.Bound("RecoilScaleH", 5, 3, -2).Contains("best>Min"), "recoil Min label uses best-bound colour");
         Check(ReforgeUIManager.Bound("RecoilScaleH", 5, 7, 2).Contains("neutral>Max"), "recoil Max label is neutral");
         Check(ReforgeUIManager.Bound("Damage", 5, 7, 2).Contains("best>Max"), "damage Max label keeps best-bound colour");
+        foreach (string lowerBetter in new[] { "StaminaCost", "ElementFactor_Ice", "ElementFactor_Ghost", "VisableDistanceFactor" })
+            Check(ReforgeSystem.GetBeneficialValueDirection(lowerBetter) == -1, "officially neutral but lower-is-better " + lowerBetter);
+        // 2026-12-04 停手：只认玩家想要的那头；倾向偏减益时另一头也算
+        Func<string, float, ReforgePropertyRow> at = (key, value) => new ReforgePropertyRow { PropertyKey = key, FactoryValue = 5f, Value = value };
+        Check(ReforgeUIManager.Extremes(0.5f, null, at("Damage", 6f)) == null, "ordinary roll does not hold");
+        Check(ReforgeUIManager.Extremes(0.5f, null, at("Damage", 7f)) == "Damage Max", "best upper bound holds");
+        Check(ReforgeUIManager.Extremes(0.5f, null, at("RecoilScaleH", 3f)) == "RecoilScaleH Min", "best recoil lower bound holds");
+        Check(ReforgeUIManager.Extremes(0.5f, null, at("Damage", 3f), at("RecoilScaleH", 7f)) == null, "worst bounds do not hold");
+        Check(ReforgeUIManager.Extremes(0.4f, null, at("Damage", 3f)) == "Damage Min", "penalty tendency wants the worst bound");
+        Check(ReforgeUIManager.Extremes(0.5f, null, at("Damage", 7f), at("CritRate", 7f)) == "Damage Max, 2 in total", "several bounds are counted");
+        ReforgePropertyRow damage = at("Damage", 7f), crit = at("CritRate", 6f);
+        Check(ReforgeUIManager.Extremes(0.5f, crit, damage, crit) == null, "other properties do not stop a chosen target");
+        crit.Value = 7f;
+        Check(ReforgeUIManager.Extremes(0.5f, crit, damage, crit) == "CritRate Max", "chosen target holds");
+        damage.IsLocked = true;
+        Check(ReforgeUIManager.Extremes(0.5f, null, damage) == null, "a locked Max never holds again");
         ReforgeCaps();
     }
     private static void Bounds(string key, float prefab, float min, float max)

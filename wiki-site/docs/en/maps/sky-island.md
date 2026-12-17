@@ -13,7 +13,7 @@ A standalone exploration map launched from the base dock: restore the wind beaco
 ## Setting out
 
 - Unlock the route first: find **Jeff** at base and accept **Coordinates Above the Clouds** from the "Available" tab of his quest screen.
-- Raid Ground Zero and head for the **Lost Navigation Instrument** circle on the map; within 70 m the chief **Galebreaker Warden** wakes up (2,000 base HP, bring ammo).
+- Raid Ground Zero and head for the **Lost Navigation Instrument** circle in the middle of the map, near the Mysterious Merchant; within 70 m the chief **Galebreaker Warden** wakes up (2,000 base HP, bring ammo).
 - It always drops a good firearm; loot the **Lost Navigation Instrument** from its loot box (or salvage the wrecked instrument at the center) and bring it to Jeff.
 - Quest reward: **5,000 cash + Starmoss Salve ×2, Windward Incense ×2, Wind Lantern ×1**.
 - Once unlocked, walk to the boat you normally raid from and pick **"Depart for Sky Islands · Qinglan"**, **no BossRush ticket required**.
@@ -46,7 +46,7 @@ North of Cloudrise Dock is Windchime Market. Talk to Weibai the lamp-keeper, the
 - **Hanging Root Wood**: clear the threats around the wind beacon (one group east of it, one north by Miantai's mortar; **both have to go**), then work the beacon console to restore the western beacon.
 - **Fallen Star Workshop**: clear the threats around the star lamp (one group by the lamp, one north by the overlook log; **both have to go**), then work the lamp console to restore the eastern beacon.
 - Groups still standing are circled on the map as "clear these guards"; clearing one group shows a caption pointing to the other.
-- **Return shortcuts**: once the matching repair is done, work the rope bridge or gate; K3 on Windsong Boardwalk is the one worth opening, K2 at the workshop is next, K1 in Hanging Root Wood saves almost nothing.
+- **Return shortcuts**: once the matching repair is done, work the rope bridge or gate; the outer relay on Windsong Boardwalk is the one worth opening, the workshop gate is next, and the western rope bridge in Hanging Root Wood saves almost nothing.
 - **Windsong Boardwalk**: once both beacons burn, report to Weibai, take The Bell Court Standoff from Fuzhou at the dock, then cross to the Homecoming Bell Court.
 - **Relay platforms**: expect ambushes on the two bridges from Hanging Root Wood and the Fallen Star Workshop to Windsong Boardwalk; each of the three shortcut platforms has a scavenging point.
 - Shortcut gates stand at the Windchime Market end, so you reach each one from the far side before you can open it.
@@ -84,7 +84,7 @@ North of Cloudrise Dock is Windchime Market. Talk to Weibai the lamp-keeper, the
 ## Who you'll fight
 
 - Ordinary encounters respawn every raid; Zheling, the Silent Bell Keeper and the Windeater stay gone once settled.
-- **All official bosses** (1.5× vanilla); grunts and patrols drop ordinary scavenger loot and skip boss-kill counters, chiefs and lords count as Bosses.
+- **Tough regional foes** (1.5x standard strength); grunts and patrols drop ordinary scavenger loot and skip boss-kill counters, while chiefs and lords count as Bosses.
 - Before a chief or lord strikes, its ground warning circle fills from the center outward.
 - **Ordinary patrols**: at most 32 active, no respawn once cleared, never placed right next to residents or the dock.
 - Patrols: Cloudrise Dock 10 / Windchime Market 14 / Green Terraces 18 / Fallen Star Workshop 26 / Bell Court 9.
@@ -94,7 +94,7 @@ North of Cloudrise Dock is Windchime Market. Talk to Weibai the lamp-keeper, the
 With a living enemy within 5 m, residents will not talk, quests cannot be handed in, and search points and workbenches will not open; clear whoever is on you first.
 :::
 
-- **Grunts**: everywhere; each is an official boss with that boss's own style and skills.
+- **Grunts**: everywhere; each brings its own aggressive fighting style and skills.
 - **The Galebreakers**: lead the roaming groups on Windsong Boardwalk and at the Bell Court; tougher and quicker to react.
 - **Overlook Stargazer** (chief, Starfall Overlook): with line of sight it paints a ring at your feet, then drops two starfire shells once locked; step out or break line of sight behind cover.
 - Within 8 m the Stargazer only shoots normally; zero its lens helm's durability and it cannot mark; 30% to drop the **Stargazer's Lens Helm**.
@@ -103,7 +103,7 @@ With a living enemy within 5 m, residents will not talk, quests cannot be handed
 - **Hanging-Root Huntmaster** (island lord, Hanging Root Wood beacon guards, every raid): plants two stakes between you and strings a **tripwire** that slows you; break either stake to snap it.
 - At 75% / 45% health the Huntmaster bursts from a **root hollow** under a lit ring, then reels briefly; **always drops one piece** of its rootweave gear.
 - **Grain Sickle** (island lord, between the Green Terraces waterwheel channel and the barn, every raid): at 80% / 50% / 25% health it opens the sluices, flooding three slowing mud patches around you.
-- The first sluice also calls the barn group (clear the barn first and nobody comes); up close it sweeps its sickle in a circle; **always drops one piece** of its straw-cloak gear.
+- The first sluice also calls the barn group (clear the barn first and nobody comes); up close it sweeps its sickle in a circle; **always drops one piece** of its Grain Sickle gear.
 - Break a piece of gear on any of the three lords and the matching attack gets weaker.
 - **The Waylayer** (chief, Upturned Post Hut): up close it lights a ring at its feet, snatches one island consumable from your pack and runs; stay outside the ring and it can't reach you.
 - If robbed, run it down and the item lands in its loot box; below 40% health it drops the item at its feet; 30% to drop the **Old Mailbag**.
@@ -113,17 +113,17 @@ With a living enemy within 5 m, residents will not talk, quests cannot be handed
 - Crit the Gnat Piper's mask through and it cannot play; 30% to drop the **Mossgauze Mask**.
 - **Mirror Guest** (chief, **night only**, Mirrorwater Temple pool): lights a ring **behind you** and flips into it, leaving a reflection; move when a ring lights at your back.
 - Shatter the reflection first and it reels for a few seconds; far from the pool it stops flipping; zero its plate's durability and it leaves no reflection; 30% to drop the **Mirrorgrain Plate**.
-- **Galebreaker Chaser** (chief, Hanging Root Wood K1 platform): when a lunge line lights it **lunges twice** (in front of you, then behind you); sidestep both.
+- **Galebreaker Chaser** (chief, Hanging Root Wood return relay platform): when a lunge line lights it **lunges twice** (in front of you, then behind you); sidestep both.
 - The Chaser staggers after lunging; zero its mantle's durability and the line stays lit twice as long; 40% to drop the **Galebreaker Mantle**.
-- **Galebreaker Stalker** (chief, Fallen Star Workshop K2 platform): lunges once, then flicks back to shoot from the platform edge; do not chase it into a gunfight, wait for the next lunge.
+- **Galebreaker Stalker** (chief, Fallen Star Workshop return relay platform): lunges once, then flicks back to shoot from the platform edge; do not chase it into a gunfight, wait for the next lunge.
 - Below half health the Stalker's pack breaks and it stops flicking back; 40% to drop the **Galebreaker Pack**.
-- **Galebreaker Warden** (chief, Windsong Boardwalk K3 platform): one lunge with the longest-lit line, the easiest of the three, so practise on it.
+- **Galebreaker Warden** (chief, Windsong Boardwalk return relay platform): one lunge with the longest-lit line, the easiest of the three, so practise on it.
 - Shoot the Warden's hood through and the line stays lit twice as long; 40% to drop the **Galebreaker Hood**.
 - **Zheling / the Silent Bell Keeper**: story opponents, 1,000 base HP, both with a peaceful option; at the Bell Court you fight the **runaway bell engine** wearing the keeper's face.
 - Zheling **blocks the road with three cuts**: four blade rings along a line towards you fall near to far; sidestep, do not back down the line; below half health he cuts more often.
 - The bell engine stands still and **strikes the hour**: near strikes cover a ring around it, far strikes the band between an inner and outer ring, alternating, and the first is whichever covers you.
 - Three strikes, or five in a row below half health; getting caught hurts and deafens (slows) you for 2 seconds, walls block it, and it does not move or shoot while striking, so hit back then.
-- **Scaling**: health, damage, speed, projectile velocity, range and awareness are **1.5×** vanilla, with windup cut to two-thirds.
+- **Scaling**: health, damage, speed, projectile velocity, range and awareness are **1.5×** standard, with windup cut to two-thirds.
 - Chiefs, lords, Zheling, the bell engine and the Windeater have at least **1,000 base HP** (Starforge Foreman 1,200), still scaled by difficulty.
 - Weapon quality floors: Q3–4 early/grunts, Q4–5 Galebreakers/deep patrols, Q5–6 Zheling/Bell Keeper/chiefs, Q6–7 lords/Windeater.
 
@@ -137,7 +137,7 @@ With a living enemy within 5 m, residents will not talk, quests cannot be handed
 </div>
 
 
-- Once both beacons burn, go to the twin-beacon gate at the south end of **Windsong Boardwalk** (about 30 m north of where K3 lands, purple circle on the map); it arrives with two Galebreakers.
+- Once both beacons burn, go to the twin-beacon gate at the south end of **Windsong Boardwalk** (about 30 m north of that relay platform, purple circle on the map); it arrives with two Galebreakers.
 - 3,000 base HP, scaled by difficulty; optional, you can finish without it, and once beaten the save slot remembers it.
 - New phase at about **80% / 60% / 40% / 20%**; each time, after a **~1.5 second telegraph**, it fires three storm rings and speeds up.
 - The glowing ring at its feet **is the real blast radius**, and the later two are drawn ahead; a normal run gets you out from dead center, standing still eats all three.
@@ -208,13 +208,18 @@ With a living enemy within 5 m, residents will not talk, quests cannot be handed
 The cull works standing still: set a zapper by still water such as Frogsong Pool and light a lantern (each adds 50% to gnat spawns); twelve gnats take about two minutes.
 :::
 
-## The Homecoming Bell and the ending
+## Residents' quests
 
-- With both beacons restored, talk to the Bell Keeper; to talk him down, collect the old letter and route chart, repair the telescope and **settle things with Zheling** (reconciling or defeating both count).
-- Beating the Windeater first also opens the peaceful route; you can also challenge the keeper and carry on after winning.
-- Challenging Zheling keeps the peaceful route open (the keeper accepts the old badge he leaves), but after winning you cannot reconcile with Zheling.
-- After the Bell Keeper is resolved you still have to ring the bell yourself to finish; return later for notes and side paths, the main line never needs redoing.
-- Once the bell rings, the homecoming boat ties up by the dock lamp with a crew roster, and a Qinglan Homecoming Badge waits in base storage.
+Pick "Quests" with a resident (for Weibai, Fuzhou and the Silent Bell Keeper they're under "Route quests"); each opens once the last one is handed in. Each one also pays EXP and money; chief and island-lord kills count from the moment you accept and must be your own.
+
+- **Qinghe · The Terraces**: hand in 10 Greenear Sheaf and 6 Driftwood → Recipe: Homecoming Bento; defeat the Grain Sickle → Blueprint: Greenear Straw Hat; hand in 1 Qinglan Windcrystal and 8 Cloudmoss Fiber
+- **Miantai · The Mortar**: hand in 10 Cloudmoss Fiber and 3 Windcrystal Shards → Recipe: Starmoss Salve; defeat the Gnat Piper → Blueprint: Mossgauze Mask; hand in 3 Stardust and 6 Cloudmoss Fiber
+- **Zheling · The Road Warden** (after you make peace with him or beat him): hand in 8 Brass Scrap and 4 Driftwood; defeat the Hanging-Root Huntmaster → Blueprint: Vinewoven Cuirass; defeat the Mirror Guest → Blueprint: Mirrorgrain Plate
+- **Weibai · Wind Chimes** (after Light Both Beacons): defeat the Starforge Foreman and hand in 6 Brass Scrap → Blueprint: Starbrass Visor Helm; defeat the Rain Listener → Blueprint: Rainhush Earmuffs
+- **Fuzhou · The Roll Book** (after The Bell Court Standoff): defeat the Waylayer → Blueprint: Old Mailbag; defeat the Galebreaker Stalker → Blueprint: Galebreaker Pack
+- **Silent Bell Keeper · The Slate** (after The Homecoming Bell): defeat the Overlook Stargazer → Blueprint: Stargazer's Lens Helm; defeat the Galebreaker Warden → Blueprint: Galebreaker Hood
+
+Register recipes at the base **Medic Station** and blueprints at the **Workbench**; most materials are gathered on the isles.
 
 <div class="brs-figure">
 
@@ -224,14 +229,15 @@ The cull works standing still: set a zapper by still water such as Frogsong Pool
 </div>
 
 
+## The Homecoming Bell and the ending
+
+- With both beacons restored, talk to the Bell Keeper; to talk him down, collect the old letter and route chart, repair the telescope and **settle things with Zheling** (reconciling or defeating both count).
+- Beating the Windeater first also opens the peaceful route; you can also challenge the keeper and carry on after winning.
+- Challenging Zheling keeps the peaceful route open (the keeper accepts the old badge he leaves), but after winning you cannot reconcile with Zheling.
+- After the Bell Keeper is resolved you still have to ring the bell yourself to finish; return later for notes and side paths, the main line never needs redoing.
+- Once the bell rings, the homecoming boat ties up by the dock lamp with a crew roster, and a Qinglan Homecoming Badge waits in base storage.
+
 ## Pigeon letters
-
-- Every raid **one carrier pigeon** lands with a letter; a few seconds later a caption names its region, and it is **not on the map**.
-- Read it and choose "Keep the letter" to receive it; leave without keeping it and the pigeon waits in the same spot next raid.
-- **12 letters**: the first eight arrive one per raid; the other four wait for both beacons, the star lamp and the bell, and **can arrive in the same raid**.
-- **With your first letter**, Fuzhou sends a **Wind-Vane Compass**.
-
-## Hidden-isle puzzles
 
 <div class="brs-gallery">
 
@@ -250,6 +256,13 @@ The cull works standing still: set a zapper by still water such as Frogsong Pool
 </div>
 
 
+- Every raid **one carrier pigeon** lands with a letter; a few seconds later a caption names its region, and it is **not on the map**.
+- Read it and choose "Keep the letter" to receive it; leave without keeping it and the pigeon waits in the same spot next raid.
+- **12 letters**: the first eight arrive one per raid; the other four wait for both beacons, the star lamp and the bell, and **can arrive in the same raid**.
+- **With your first letter**, Fuzhou sends a **Wind-Vane Compass**.
+
+## Hidden-isle puzzles
+
 - Evidence on Frogsong Pool, Upturned Post Hut, Rainlisten Grotto and Starfall Overlook takes a **three-step puzzle**; clues are in the puzzle text, notes and letters.
 - **Wrong answers cost nothing**: the first miss gives a hint, the second spells out the answer.
 - All three steps give the planting record / old letter / route chart / repaired telescope; clear the Starfall Overlook guards first.
@@ -263,7 +276,7 @@ The cull works standing still: set a zapper by still water such as Frogsong Pool
 
 ## Sky Islands items
 
-- Item IDs: own items 500068–500072, materials and consumables 500073–500082, anti-gnat items 500083–500085; none appear in random pools.
+- All Sky Islands exclusive items, materials, and anti-gnat supplies come only from the isles and never appear in outside random pools.
 - **Qinglan Homecoming Badge** (keepsake): sent to storage when you ring the bell; use it on the islands to pull back to Cloudrise Dock (once per raid, not with enemies within 5 m).
 - Carry the badge to the islands for **half price** dock refits and moss remedies; if you fall there it stays with your pack.
 - **Windeater Core** (keepsake): sent to storage when you beat the Windeater; in your pack **a gale only counts as a breeze for you**; also the key for "Call the wind", not consumed.

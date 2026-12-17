@@ -31,6 +31,41 @@ internal static class Program
         SetRewardsBeatSelling();
         GiftPreferences();
         OfficialBoxTiers();
+        int oldCount = CollectibleCatalog.Count;
+        int oldSeries = CollectibleCatalog.SeriesCount;
+        Check(CollectibleCatalog.GetSeries(CollectibleSeries.Moonwatch) == null, "release series");
+        Check(CollectibleCatalog.Get(BossRushItemIds.MwClapperboard) == null, "release index");
+        MoonwatchRaidScene.Enabled = true;
+        Check(CollectibleCatalog.BookTotal == 118 && CollectibleCatalog.Count == oldCount + 18, "expanded album");
+        Check(CollectibleCatalog.SeriesCount == oldSeries + 1, "dev series");
+        for (int i = oldCount; i < CollectibleCatalog.Count; i++)
+        {
+            var def = CollectibleCatalog.At(i);
+            Check(def.Series == CollectibleSeries.Moonwatch && CollectibleCatalog.Get(def.TypeId) == def, "extra item");
+            Check(def.LikedBy.Length == 0 && CollectibleCatalog.IsDroppable(def), "extra flags");
+        }
+        LocalizationCoversEveryItem();
+        SetRewardsBeatSelling();
+        var ids = SeriesIds(CollectibleSeries.Moonwatch);
+        var before = new CollectionBookData { FullPaid = true };
+        before.Registered.Add(500119);
+        var part = CollectionRegistration.Plan(before, ids.GetRange(0, 17));
+        Check(part.Cash == 0 && !part.FullNow && part.Next.FullPaid, "17 items cannot complete the set");
+        var done = CollectionRegistration.Plan(part.Next, ids);
+        Check(done.Cash == 60000 && !done.FullNow && done.Completed.Count == 1 &&
+              done.Next.RegisteredInSeries(CollectibleSeries.Moonwatch) == 18, "pay the local set once");
+        var bonus = CollectibleTuning.BonusOf(CollectibleSeries.Moonwatch);
+        Check(bonus.Stat == "ViewDistance" && bonus.Percent && bonus.Amount == .1f, "view distance");
+        string dev = CollectionBookPersistence.Encode(done.Next);
+        MoonwatchRaidScene.Enabled = false;
+        var hidden = CollectionBookPersistence.Decode(dev);
+        Check(hidden != null && hidden.Registered.Contains(500119) && hidden.RegisteredInSeries(CollectibleSeries.Moonwatch) == 0
+            && !CollectionRegistration.Plan(hidden, ids).HasWork && CollectibleTuning.BonusOf(CollectibleSeries.Moonwatch) == null,
+            "hidden records must not register or grant bonuses");
+        Check(CollectionBookPersistence.Encode(hidden) == dev, "round trip the hidden series");
+        MoonwatchRaidScene.Enabled = true;
+        Check(!CollectionRegistration.Plan(hidden, ids).HasWork, "do not pay again");
+        MoonwatchRaidScene.Enabled = false;
         Console.WriteLine("CollectibleLoot: PASS (" + checks + " checks)");
     }
 
@@ -38,13 +73,28 @@ internal static class Program
 
     private static void CatalogShape()
     {
-        Check(CollectibleCatalog.Count == 100, "100 collectibles");
+        // 开箱的 100 件连续排在前面，之后是只随 12 月生日礼包送的「年礼」，一年一件（2026-12-09）。
+        Check(CollectibleCatalog.BookTotal == 100, "100 droppable collectibles count toward the album");
         var keys = new HashSet<string>();
         var perQuality = new int[9];
         var perSeries = new int[CollectibleCatalog.SeriesCount];
+        int keepsakes = 0;
         for (int i = 0; i < CollectibleCatalog.Count; i++)
         {
             CollectibleDefinition def = CollectibleCatalog.At(i);
+            if (i >= 100)
+            {
+                keepsakes++;
+                CollectibleSeriesInfo yearly = CollectibleCatalog.GetSeries(def.Series);
+                Check(def.Series == CollectibleSeries.Keepsakes && !CollectibleCatalog.IsDroppable(def), "only yearly keepsakes follow the 100: " + def.Key);
+                Check(!yearly.CountsForSet && !yearly.Local, "yearly keepsakes are outside every set");
+                Check(def.TypeId > BossRushItemIds.CollectionBook, "keepsakes take fresh TypeIDs after the album: " + def.Key);
+                Check(CollectibleCatalog.Get(def.TypeId) == def, "Get finds a keepsake past the contiguous block: " + def.Key);
+                Check(keys.Add(def.Key), "unique key: " + def.Key);
+                Check(def.LocKey == "BossRush_Collectible_" + def.Key, "loc key follows the key");
+                continue;
+            }
+            Check(CollectibleCatalog.IsDroppable(def), "the first 100 can drop: " + def.Key);
             Check(def.TypeId == BossRushItemIds.CollectibleFirst + i, "TypeIDs are contiguous from 500119: " + def.Key);
             Check(CollectibleCatalog.Get(def.TypeId) == def, "Get by TypeID returns the same row: " + def.Key);
             Check(keys.Add(def.Key), "unique key: " + def.Key);
@@ -60,9 +110,11 @@ internal static class Program
         Check(BossRushItemIds.CollectionBook == BossRushItemIds.CollectibleLast + 1, "album follows the last collectible");
         int[] expected = { 0, 24, 22, 18, 14, 10, 6, 5, 1 };
         for (int q = 1; q <= 8; q++) Check(perQuality[q] == expected[q], "tier " + q + " count is " + expected[q] + ", got " + perQuality[q]);
+        Check(keepsakes >= 1 && CollectibleCatalog.Get(BossRushItemIds.KeepsakeResearchNotes2026) != null, "the 2026 notes are a yearly keepsake");
         for (int s = 0; s < CollectibleCatalog.SeriesCount; s++)
         {
             CollectibleSeriesInfo info = CollectibleCatalog.GetSeries((CollectibleSeries)s);
+            if (!info.Droppable) { Check(perSeries[s] == 0 && s == (int)CollectibleSeries.Keepsakes, "only the yearly series stays out of crates"); continue; }
             int size = info.Local ? 8 : (info.CountsForSet ? 11 : 6);
             Check(perSeries[s] == size, info.NameEN + " has " + size + " items, got " + perSeries[s]);
         }
@@ -229,7 +281,7 @@ internal static class Program
             "registered ids are written sorted");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"registered\":[500118]}") == null, "out-of-range id rejects the save");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"registered\":[500119,500119]}") == null, "duplicate id rejects the save");
-        Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"paidSeries\":[12]}") == null, "unknown series rejects the save");
+        Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"paidSeries\":[" + CollectibleCatalog.RecordSeriesCount + "]}") == null, "unknown series rejects the save");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":2}") == null, "unknown schema rejects the save");
         CollectionBookData empty = CollectionBookPersistence.Decode("{\"schemaVersion\":1}");
         Check(empty != null && empty.Registered.Count == 0 && !empty.BookUnlocked, "missing keys read as nothing happened");
@@ -385,6 +437,23 @@ internal static class Program
         }
         CollectibleTuning.SeriesBonus arena = CollectibleTuning.BonusOf(CollectibleSeries.Arena);
         Check(arena.Stat == "GunCritDamageGain", "the player's gun crits only on headshots, so the Arena bonus must raise headshot damage");
+        // 2026-12-14：整本集齐时负重、格子合计与官方天赋树持平（+7 kg / +4 格），收尾加成只在发过大奖后挂。
+        float weight = 0f, slots = 0f;
+        for (int s = 0; s < CollectibleCatalog.SeriesCount; s++)
+        {
+            CollectibleTuning.SeriesBonus b = CollectibleTuning.BonusOf((CollectibleSeries)s);
+            if (b == null) continue;
+            if (b.Stat == "MaxWeight") weight += b.Amount;
+            if (b.Stat == "InventoryCapacity") slots += b.Amount;
+        }
+        foreach (CollectibleTuning.SeriesBonus b in CollectibleTuning.FullAlbumBonuses)
+        {
+            Check(!b.Percent && (b.Stat == "MaxWeight" || b.Stat == "InventoryCapacity"), "the full-album bonus is flat carry weight or slots: " + b.Stat);
+            if (b.Stat == "MaxWeight") weight += b.Amount;
+            if (b.Stat == "InventoryCapacity") slots += b.Amount;
+        }
+        Check(weight == 7f && slots == 4f, "a full album gives +7 kg and +4 slots, got " + weight + " / " + slots);
+        Check(CollectibleTuning.FullAlbumBonusText.Contains("+3") && CollectibleTuning.FullAlbumBonusText.Contains("+1"), "full-album text lists both bonuses");
     }
 
     private static void GiftPreferences()

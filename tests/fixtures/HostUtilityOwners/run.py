@@ -12,6 +12,7 @@ SOURCES = [
     "Utilities/BossStatScaling.cs", "Utilities/BossRushWaitCache.cs",
     "Utilities/ZombieSpawnSanitizer.cs", "ZombieMode/ZombieModeSpawnSanitizationPolicy.cs",
     "Integration/BossRushIntegrationRuntimeModule_AmmoShop.cs",
+    "Patches/Economy/StockShopGetItemInstanceDirectPatch.cs",
 ]
 
 

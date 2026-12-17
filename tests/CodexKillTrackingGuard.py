@@ -13,7 +13,8 @@
   3. 采集器内**严禁**任何物理落盘：SaveFile / SaveGlobal 一律只能在
      CodexSaveCoordinator，采集器只调 CodexPersistence.Store() 入队。
   4. 两个 handler 的热路径零日志零字符串拼接（AGENTS.md 4.7：每帧热路径不加噪声日志）。
-  5. 两个 handler 的第一条语句必须是开关早返（AGENTS.md 4.12：未使用状态零成本）。
+  5. 两个 handler 的第一条语句必须是开关早返（AGENTS.md 4.12：未使用状态零成本）。唯一例外：百兽志击杀复用
+     OnGlobalDead 这一个死亡订阅（百兽志计划 6.5 / 13.3），它前面只许多一句 BESTIARY_FORWARD（百兽志恒开，转过去自己过滤）。
   6. 丧尸 marker 的 GetComponent 必须被 IsZombieModeActive 门控（AGENTS.md 4.12），
      否则每一次普通击杀都白付一次组件查找。
   7. 过滤序必须保留全部身份闸：玩家自己、非玩家击杀、遗种巢随从、友军、基地场景。
@@ -36,6 +37,8 @@ CATALOG = CODEX_DIR / "CodexBossCatalog.cs"
 HOOKS = Path("Utilities/PlayerLifecycleRuntimeHooks.cs")
 
 HOT_HANDLERS = ("OnGlobalDead", "OnKnownBossDead", "OnGlobalHurt")
+# 百兽志击杀复用图鉴的死亡订阅：只许出现在 OnGlobalDead 第一句，其余结构由 BestiaryLedgerGuard 守。
+BESTIARY_FORWARD = "BestiaryRuntimeModule.OnGlobalDead(target, info);"
 
 # 采集器过滤序里不可删除的身份闸：删掉任何一条都会把不该进图鉴的东西记进去
 REQUIRED_FILTERS = (
@@ -160,7 +163,10 @@ def main():
         if "string.Format" in body or "ToString()" in body:
             return fail(handler + " 热路径不得做字符串格式化 / 装箱")
 
-        first_statement = body.strip().split("\n", 1)[0].strip()
+        statements = [line.strip() for line in body.strip().split("\n") if line.strip()]
+        if handler == "OnGlobalDead" and statements and statements[0] == BESTIARY_FORWARD:
+            statements = statements[1:]
+        first_statement = statements[0] if statements else ""
         if first_statement != "if (!IsActive()) return;":
             return fail(
                 handler + " 的第一条语句必须是开关早返 `if (!IsActive()) return;`"
@@ -169,9 +175,11 @@ def main():
     collect_body = extract_method_body(collector, "CollectBossDeath")
     if collect_body is None:
         return fail("两条死亡入口必须复用同一个过滤与实例去重实现")
-    for handler, argument in (("OnGlobalDead", "null"), ("OnKnownBossDead", "bossKey")):
+    # 百兽志击杀复用这一个死亡订阅（百兽志计划 6.5）：OnGlobalDead 第一句转给百兽志，之后照旧过开关门；转发结构另由 BestiaryLedgerGuard 守。
+    for handler, prefix, argument in (("OnGlobalDead", BESTIARY_FORWARD + " ", "null"),
+                                      ("OnKnownBossDead", "", "bossKey")):
         body = re.sub(r"\s+", " ", extract_method_body(collector, handler)).strip()
-        if body != "if (!IsActive()) return; CollectBossDeath(target, info, " + argument + ");":
+        if body != prefix + "if (!IsActive()) return; CollectBossDeath(target, info, " + argument + ");":
             return fail(handler + " 必须经过开关门并直接进入共同死亡结算")
     for noisy in ("DevLog", "Debug.Log", "CriticalLog", "Debug.LogWarning", "string.Format", "ToString()"):
         if noisy in collect_body:

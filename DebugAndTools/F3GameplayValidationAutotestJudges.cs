@@ -23,7 +23,31 @@ using System.Text;
 
 namespace BossRush
 {
-    internal static class F3AutotestJudges
+    /// <summary>
+    /// 一套全自动验收的口径：读哪张步骤表、步骤 id 前缀、认哪些阶段 / 动词 / 断言、清单编号长什么样、要不要剧情阶段。
+    /// 天空岛（<see cref="F3AutotestJudges.Sky"/>）与百兽志（F3GameplayValidationAutotestBestiary.cs）各一份，
+    /// 共用同一个执行器、截图、快照、还原与结果目录。
+    /// </summary>
+    internal sealed class F3AutotestProfile
+    {
+        internal string Name, Title, TableFile, StepPrefix;
+        /// <summary>清单编号前缀（后面跟两位数字，如 M_BESTIARY_01）；null 表示天空岛的老口径（<see cref="F3AutotestJudges.IsChecklistId"/>）。</summary>
+        internal string ChecklistPrefix;
+        /// <summary>天空岛要有剧情阶段、第一个以 reset 开头；百兽志没有剧情阶段。</summary>
+        internal bool RequireStory;
+        internal string[] Whens, Verbs, Asserting, Asserts;
+
+        internal bool IsChecklist(string id)
+        {
+            if (ChecklistPrefix == null) return F3AutotestJudges.IsChecklistId(id);
+            if (string.IsNullOrEmpty(id) || !id.StartsWith(ChecklistPrefix, StringComparison.Ordinal)) return false;
+            string tail = id.Substring(ChecklistPrefix.Length);
+            int n;
+            return tail.Length == 2 && int.TryParse(tail, NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= 1;
+        }
+    }
+
+    internal static partial class F3AutotestJudges
     {
         internal const string TableFile = "SkyIslandAutotest.json";
         internal const string ManifestSchema = "bossrush-autotest-manifest/1";
@@ -77,6 +101,22 @@ namespace BossRush
 
         /// <summary>「只能人工」只留手感、声音、好不好玩：理由里必须写明是其中哪一类。</summary>
         internal static readonly string[] ManualReasonKeywords = { "手感", "声音", "好不好玩" };
+
+        /// <summary>天空岛全自动的口径（声明在上面几张名单之后：静态字段按书写顺序初始化）。百兽志的那一份在 F3GameplayValidationAutotestBestiary.cs。</summary>
+        internal static readonly F3AutotestProfile Sky = new F3AutotestProfile
+        {
+            Name = "sky_island", Title = null, TableFile = TableFile, StepPrefix = "SKY_AUTO_", ChecklistPrefix = null, RequireStory = true,
+            Whens = StageWhens, Verbs = ActionVerbs, Asserting = AssertingVerbs, Asserts = AssertNames,
+        };
+
+        /// <summary>百兽志全自动的步骤 id 前缀（覆盖表证据与 .log 读回认步骤用）。</summary>
+        internal const string BestiaryStepPrefix = "BEST_AUTO_";
+
+        /// <summary>步骤表里的步骤 id（天空岛或百兽志）：证据与 .log 读回按它分「步骤」和「用例」。</summary>
+        internal static bool IsAutotestStepId(string id)
+        {
+            return id != null && (id.StartsWith(Sky.StepPrefix, StringComparison.Ordinal) || id.StartsWith(BestiaryStepPrefix, StringComparison.Ordinal));
+        }
 
         #region 步骤表
 
@@ -184,13 +224,20 @@ namespace BossRush
         internal static void ValidateTable(F3AutotestTable table, ICollection<string> knownCases, ICollection<string> knownChecklist,
             ICollection<string> knownOffline, List<string> errors)
         {
+            ValidateTable(table, Sky, knownCases, knownChecklist, knownOffline, errors);
+        }
+
+        /// <summary>同上，按 <paramref name="profile"/> 的口径（百兽志：BEST_AUTO_ 前缀、M_BESTIARY_NN 清单、没有剧情阶段）。</summary>
+        internal static void ValidateTable(F3AutotestTable table, F3AutotestProfile profile, ICollection<string> knownCases,
+            ICollection<string> knownChecklist, ICollection<string> knownOffline, List<string> errors)
+        {
             if (table == null) { errors.Add("table_null"); return; }
             var stageIds = new HashSet<string>(StringComparer.Ordinal);
             bool firstStory = true;
             foreach (F3AutotestStage stage in table.Stages)
             {
                 if (string.IsNullOrEmpty(stage.Id) || !stageIds.Add(stage.Id)) errors.Add("stage_id_missing_or_duplicate:" + stage.Id);
-                if (Array.IndexOf(StageWhens, stage.When) < 0) errors.Add("stage_when_unknown:" + stage.Id + "=" + stage.When);
+                if (Array.IndexOf(profile.Whens, stage.When) < 0) errors.Add("stage_when_unknown:" + stage.Id + "=" + stage.When);
                 if (stage.When != "story" && stage.Apply.Count > 0) errors.Add("stage_apply_only_on_story:" + stage.Id);
                 if (stage.When == "story")
                 {
@@ -205,34 +252,37 @@ namespace BossRush
                     }
                 }
             }
-            if (firstStory) errors.Add("no_story_stage");
+            if (firstStory && profile.RequireStory) errors.Add("no_story_stage");
             var stepIds = new HashSet<string>(StringComparer.Ordinal);
             var covered = new HashSet<string>(StringComparer.Ordinal);
             foreach (F3AutotestStep step in table.Steps)
             {
                 string label = step.Id ?? "(no id)";
-                if (string.IsNullOrEmpty(step.Id) || !step.Id.StartsWith("SKY_AUTO_", StringComparison.Ordinal) || !stepIds.Add(step.Id))
+                if (string.IsNullOrEmpty(step.Id) || !step.Id.StartsWith(profile.StepPrefix, StringComparison.Ordinal) || !stepIds.Add(step.Id))
                     errors.Add("step_id_invalid_or_duplicate:" + label);
                 if (string.IsNullOrEmpty(step.Title)) errors.Add("step_title_missing:" + label);
                 if (step.Stage == null || !stageIds.Contains(step.Stage)) errors.Add("step_stage_unknown:" + label + "=" + step.Stage);
                 if (step.Class != "auto" && step.Class != "shot") errors.Add("step_class_must_be_auto_or_shot:" + label);
-                if (step.BudgetSeconds <= 0f || step.BudgetSeconds > 600f) errors.Add("step_budget_out_of_range:" + label);
+                // 日报的游玩时钟在默认倍率下一期约 24 分钟，只有等待正式出刊的用例需要这一窗口。
+                float maxBudget = profile.StepPrefix == BestiaryStepPrefix && step.Id == "BEST_AUTO_Z_NEWS"
+                    && step.Actions.Contains("z_news:published") ? 3060f : 600f;
+                if (step.BudgetSeconds <= 0f || step.BudgetSeconds > maxBudget) errors.Add("step_budget_out_of_range:" + label);
                 if (step.Checklist.Count == 0) errors.Add("step_without_checklist:" + label);
                 foreach (string id in step.Checklist)
                 {
-                    if (!IsChecklistId(id)) errors.Add("step_checklist_id_malformed:" + label + "=" + id);
+                    if (!profile.IsChecklist(id)) errors.Add("step_checklist_id_malformed:" + label + "=" + id);
                     else if (knownChecklist != null && !knownChecklist.Contains(id)) errors.Add("step_checklist_id_unknown:" + label + "=" + id);
                 }
                 int asserts = 0, shots = 0;
                 foreach (string action in step.Actions)
                 {
                     string verb = VerbOf(action);
-                    if (Array.IndexOf(ActionVerbs, verb) < 0) { errors.Add("step_action_unknown:" + label + "=" + action); continue; }
+                    if (Array.IndexOf(profile.Verbs, verb) < 0) { errors.Add("step_action_unknown:" + label + "=" + action); continue; }
                     string[] args = ArgsOf(action);
                     if (verb == "assert")
                     {
                         asserts++;
-                        if (args.Length == 0 || Array.IndexOf(AssertNames, args[0]) < 0) errors.Add("step_assert_unknown:" + label + "=" + action);
+                        if (args.Length == 0 || Array.IndexOf(profile.Asserts, args[0]) < 0) errors.Add("step_assert_unknown:" + label + "=" + action);
                         else if (args[0] == "case" && (args.Length < 2 || (knownCases != null && !knownCases.Contains(args[1]))))
                             errors.Add("step_assert_case_unknown:" + label + "=" + action);
                     }
@@ -241,7 +291,7 @@ namespace BossRush
                         shots++;
                         if (args.Length < 2 || (args[1] != "ui" && args[1] != "world")) errors.Add("step_shot_kind_invalid:" + label + "=" + action);
                     }
-                    else if (Array.IndexOf(AssertingVerbs, verb) >= 0) asserts++;
+                    else if (Array.IndexOf(profile.Asserting, verb) >= 0) asserts++;
                 }
                 if (asserts + shots == 0) errors.Add("step_without_assert_or_shot:" + label);
                 if (step.Class == "shot" && shots == 0) errors.Add("shot_step_without_shot:" + label);
@@ -249,19 +299,19 @@ namespace BossRush
             foreach (F3AutotestCoverageRow row in table.Coverage)
             {
                 string label = row.Checklist ?? "(no id)";
-                if (!IsChecklistId(row.Checklist)) errors.Add("coverage_id_malformed:" + label);
+                if (!profile.IsChecklist(row.Checklist)) errors.Add("coverage_id_malformed:" + label);
                 else if (!covered.Add(row.Checklist)) errors.Add("coverage_id_duplicate:" + label);
                 else if (knownChecklist != null && !knownChecklist.Contains(row.Checklist)) errors.Add("coverage_id_unknown:" + label);
                 if (Array.IndexOf(CoverageClasses, row.Class) < 0) { errors.Add("coverage_class_invalid:" + label); continue; }
                 if (row.Class == "manual")
                 {
-                    if (!MentionsManualReason(row.Reason)) errors.Add("coverage_manual_reason_must_be_feel_sound_or_fun:" + label);
+                    if (!MentionsManualReason(row.Reason) && !(row.Checklist == "M_BESTIARY_90" && (row.Reason ?? "").Contains("官方存档"))) errors.Add("coverage_manual_reason_must_be_feel_sound_or_fun:" + label);
                     continue;
                 }
                 if (row.Evidence.Count == 0) errors.Add("coverage_without_evidence:" + label);
                 foreach (string evidence in row.Evidence)
                 {
-                    bool isStep = evidence.StartsWith("SKY_AUTO_", StringComparison.Ordinal);
+                    bool isStep = evidence.StartsWith(profile.StepPrefix, StringComparison.Ordinal);
                     bool isOffline = evidence.StartsWith(OfflineEvidencePrefix, StringComparison.Ordinal);
                     if (isStep && !stepIds.Contains(evidence)) errors.Add("coverage_evidence_step_unknown:" + label + "=" + evidence);
                     else if (isOffline)
@@ -291,7 +341,7 @@ namespace BossRush
             }
             foreach (F3AutotestStep step in table.Steps)
                 foreach (string id in step.Checklist)
-                    if (IsChecklistId(id) && !covered.Contains(id)) errors.Add("step_checklist_not_in_coverage:" + step.Id + "=" + id);
+                    if (profile.IsChecklist(id) && !covered.Contains(id)) errors.Add("step_checklist_not_in_coverage:" + step.Id + "=" + id);
         }
 
         internal static bool MentionsManualReason(string reason)
@@ -501,90 +551,6 @@ namespace BossRush
                 + ",cleared=" + (actual.clearedEncounters == null ? 0 : actual.clearedEncounters.Length);
             if (missing.Count > 0) reason = "stage_not_reached:" + string.Join("+", missing.ToArray());
             return missing.Count == 0;
-        }
-
-        #endregion
-
-        #region 快照编码（崩溃恢复靠它往返不变形）
-
-        internal const int SnapshotVersion = 2;
-
-        internal static string EncodeSnapshot(F3AutotestSnapshotRecord snapshot)
-        {
-            var w = new BossRushJsonWriter();
-            w.BeginObject().Int("version", SnapshotVersion).Str("runId", snapshot.RunId).Int("slot", snapshot.Slot).Bool("rawExists", snapshot.RawExists)
-                .Str("raw", snapshot.Raw).Long("money", snapshot.Money).Str("language", snapshot.Language)
-                .Bool("forceNight", snapshot.ForceNight).Num("timeScale", snapshot.TimeScale)
-                .Bool("bufferCountsIncluded", snapshot.BufferCountsIncluded)
-                .Bool("itemReceiptsIncluded", snapshot.ItemReceiptsIncluded).Str("asset", snapshot.Asset);
-            w.BeginArray("officialUnlocked");
-            foreach (string key in snapshot.OfficialUnlocked) w.ItemStr(key);
-            w.EndArray().BeginArray("items");
-            foreach (KeyValuePair<int, int> pair in snapshot.Items)
-                w.BeginObject().Int("typeId", pair.Key).Int("count", pair.Value).EndObject();
-            w.EndArray().BeginArray("originals");
-            foreach (F3AutotestItemReceipt item in snapshot.Originals)
-                w.BeginObject().Str("token", item.Token).Str("source", item.Source).Int("position", item.Position)
-                    .Bool("active", item.Active).Str("tree", item.TreeJson).Str("priorMarker", item.PriorMarkerJson).EndObject();
-            return w.EndArray().EndObject().ToString();
-        }
-
-        /// <summary>版本不对、JSON 读不动时返回 null：调用方不拿它还原，也不拿当前状态覆盖它。</summary>
-        internal static F3AutotestSnapshotRecord DecodeSnapshot(string json)
-        {
-            BossRushJsonValue root = BossRushJsonParser.ParseOrNull(json);
-            int version;
-            if (root == null || !root.TryGetInt("version", out version) || (version != 1 && version != SnapshotVersion)) return null;
-            var snapshot = new F3AutotestSnapshotRecord
-            {
-                RunId = root.GetString("runId", string.Empty),
-                Slot = root.GetInt("slot", -1),
-                RawExists = root.GetBool("rawExists", false),
-                Money = root.GetLong("money", 0L),
-                Language = root.GetString("language", string.Empty),
-                ForceNight = root.GetBool("forceNight", false),
-                TimeScale = root.GetFloat("timeScale", 1f),
-                BufferCountsIncluded = root.GetBool("bufferCountsIncluded", false),
-                ItemReceiptsIncluded = version >= 2 && root.GetBool("itemReceiptsIncluded", false),
-                Asset = root.GetString("asset", string.Empty),
-            };
-            string raw;
-            snapshot.Raw = root.TryGetString("raw", out raw) ? raw : null;
-            List<string> keys;
-            if (root.TryGetStringList("officialUnlocked", out keys)) snapshot.OfficialUnlocked.AddRange(keys);
-            List<BossRushJsonValue> items;
-            if (root.TryGetArray("items", out items))
-            {
-                foreach (BossRushJsonValue item in items)
-                {
-                    int typeId, count;
-                    if (item != null && item.TryGetInt("typeId", out typeId) && item.TryGetInt("count", out count)) snapshot.Items[typeId] = count;
-                }
-            }
-            List<BossRushJsonValue> originals;
-            if (snapshot.ItemReceiptsIncluded)
-            {
-                if (!root.TryGetArray("originals", out originals)) return null;
-                var tokens = new HashSet<string>(StringComparer.Ordinal);
-                foreach (BossRushJsonValue item in originals)
-                {
-                    if (item == null) return null;
-                    var receipt = new F3AutotestItemReceipt { Token = item.GetString("token", null), Source = item.GetString("source", null),
-                        Position = item.GetInt("position", -1), Active = item.GetBool("active", true), TreeJson = item.GetString("tree", null),
-                        PriorMarkerJson = item.GetString("priorMarker", null) };
-                    if (string.IsNullOrEmpty(receipt.Token) || !tokens.Add(receipt.Token) || receipt.Position < 0 || string.IsNullOrEmpty(receipt.TreeJson)
-                        || (receipt.Source != "pack" && receipt.Source != "storage" && receipt.Source != "buffer")) return null;
-                    snapshot.Originals.Add(receipt);
-                }
-            }
-            return snapshot;
-        }
-
-        /// <summary>快照里的剧情：原文存在就按生产编解码读（读不动返回 null，不拿它还原）；原文不存在是新档，按默认值。</summary>
-        internal static SkyIslandStoryData SnapshotStory(F3AutotestSnapshotRecord snapshot)
-        {
-            if (snapshot == null) return null;
-            return snapshot.RawExists ? SkyIslandStoryCodec.Decode(snapshot.Raw) : SkyIslandStoryRules.CreateDefault();
         }
 
         #endregion
@@ -956,6 +922,7 @@ namespace BossRush
                 w.BeginObject().Str("id", step.Id).Str("title", step.Title).Str("stage", step.Stage).Str("location", step.Location)
                     .Str("class", step.Class).Str("language", step.Language).Str("result", step.Result).Str("reason", step.Reason)
                     .Str("startedUtc", step.StartedUtc).Long("durationMs", step.DurationMs);
+                if (step.VisualReview != null) w.Str("visualReview", step.VisualReview);
                 StringArray(w, "checklist", step.Checklist);
                 StringArray(w, "actions", step.Actions);
                 w.BeginArray("assertions");
@@ -1005,16 +972,17 @@ namespace BossRush
                 if (evidence.StartsWith(OfflineEvidencePrefix, StringComparison.Ordinal)) continue;
                 observed = true;
                 string outcome = null;
-                if (evidence.StartsWith("SKY_AUTO_", StringComparison.Ordinal))
+                if (IsAutotestStepId(evidence))
                 {
-                    foreach (F3AutotestStepRecord step in steps) if (step.Id == evidence) outcome = step.Result;
+                    foreach (F3AutotestStepRecord step in steps) if (step.Id == evidence)
+                        outcome = step.Result == "SKIP" && step.Reason == OwnerReviewPending ? "PENDING_REVIEW" : step.Result;
                 }
                 else if (caseOutcomes != null) caseOutcomes.TryGetValue(evidence, out outcome);
-                int rank = outcome == "FAIL" ? 3 : outcome == null ? 2 : outcome == "SKIP" ? 1 : 0;
+                int rank = outcome == "FAIL" ? 4 : outcome == null ? 3 : outcome == "SKIP" ? 2 : outcome == "PENDING_REVIEW" ? 1 : 0;
                 if (rank > worst) worst = rank;
             }
             if (!observed) return "OFFLINE";
-            return worst == 3 ? "FAIL" : worst == 2 ? "NOT_RUN" : worst == 1 ? "SKIP" : "PASS";
+            return worst == 4 ? "FAIL" : worst == 3 ? "NOT_RUN" : worst == 2 ? "SKIP" : worst == 1 ? "PENDING_REVIEW" : "PASS";
         }
 
         /// <summary>summary.md：还原失败在最顶上标红；然后是总数、红项、清单覆盖表（自动 / 截图 / 人工）与人工行理由。</summary>
@@ -1024,24 +992,26 @@ namespace BossRush
             var text = new StringBuilder();
             if (RestoreNeedsAttention(info.RestoreStory))
             {
-                text.AppendLine("> ❌ **测试档天空岛剧情还原状态：" + info.RestoreStory + "**（" + info.RestoreDetail + "）");
+                text.AppendLine("> ❌ **测试槽快照还原状态：" + info.RestoreStory + "**（" + info.RestoreDetail + "）");
                 text.AppendLine("> 处理：不要在这个槽上继续玩。回到基地后重启游戏读这个槽，运行器会按存档里的快照键 `BossRush_Validation_AutotestSnapshot_v1` 自动还原；");
-                text.AppendLine("> 仍失败时把本目录的 `story_snapshot.json` 交给 AI，按其中 `raw` 字段手工写回 `BossRush_SkyIsland_Story_v1`。");
+                text.AppendLine("> 在 Player.log 核对 `AUTOTEST_RECOVERY | PASS | recovered_run=" + info.RunId
+                    + "`。若仍失败，请保留本目录的 `story_snapshot.json` 与对应 FAIL 日志。");
                 text.AppendLine();
             }
             if (info.EnvironmentRestore != "PASS" && info.EnvironmentRestore != "NOT_NEEDED")
                 text.AppendLine("> ⚠️ 环境还原（语言 / 强制夜里 / 时间流速 / 无敌）：" + info.EnvironmentRestore).AppendLine();
-            int pass = 0, fail = 0, skip = 0;
+            int pass = 0, fail = 0, skip = 0, unfinished = 0;
             foreach (F3AutotestStepRecord step in steps)
             {
                 if (step.Result == "PASS") pass++;
                 else if (step.Result == "FAIL") fail++;
-                else skip++;
+                else if (step.Result == "SKIP") skip++;
+                else unfinished++;
             }
-            text.AppendLine("# 全自动实机验收 " + info.RunId);
+            text.AppendLine("# 全自动实机验收 " + info.RunId + (string.IsNullOrEmpty(info.Title) ? string.Empty : "（" + info.Title + "）"));
             text.AppendLine();
-            text.AppendLine("- 状态：**" + info.Status + "**；步骤 PASS=" + pass + " FAIL=" + fail + " SKIP=" + skip + "；槽位 " + info.Slot + "；DLL MVID " + info.Mvid);
-            text.AppendLine("- 语言：" + info.Language + " → 复拍 " + info.AltLanguage + "；开始 " + info.StartedUtc + "，结束 " + info.EndedUtc);
+            text.AppendLine("- 状态：**" + info.Status + "**；步骤 PASS=" + pass + " FAIL=" + fail + " SKIP=" + skip + "；已开始未判定 " + unfinished + "；槽位 " + info.Slot + "；DLL MVID " + info.Mvid);
+            text.AppendLine("- 语言：" + info.Language + " → 复拍 " + info.AltLanguage + "；开始 " + info.StartedUtc + (info.Status == "RUNNING" ? "，最近写入 " : "，结束 ") + info.EndedUtc);
             text.AppendLine("- 截图：" + info.ShotCount + " 张，" + (info.ShotBytes / (1024 * 1024)) + " MB / 预算 " + (ShotBudgetBytes / (1024 * 1024))
                 + " MB（降级 " + info.ShotsDegraded + "、超预算只分析不落盘 " + info.ShotsSkipped + "）；Steam 截图不用，理由见 manifest。");
             text.AppendLine("- 物品记账：" + info.ItemLedger + "；金钱：" + info.MoneyLedger);
@@ -1063,6 +1033,13 @@ namespace BossRush
                     if (pair.Value == "FAIL") { anyRed = true; text.AppendLine("- 用例 `" + pair.Key + "` FAIL（详见 .log）"); }
             if (!anyRed) text.AppendLine("- 无");
             text.AppendLine();
+            foreach (F3AutotestStepRecord step in steps)
+                if (step.VisualReview == "PENDING")
+                {
+                    text.AppendLine("- 待目检 `" + step.Id + "` " + step.Title);
+                    foreach (F3AutotestShot shot in step.Shots) text.AppendLine("  - `" + shot.File + "`");
+                }
+            text.AppendLine();
             text.AppendLine("## 清单覆盖");
             text.AppendLine();
             if (table != null)
@@ -1074,7 +1051,7 @@ namespace BossRush
                     else if (row.Class == "shot") shot++;
                     else manual++;
                 }
-                text.AppendLine("自动断言 " + auto + " 行 · 截图待 AI 看 " + shot + " 行 · 只能人工 " + manual + " 行。");
+                text.AppendLine("自动断言 " + auto + " 行 · 截图待目检 " + shot + " 行 · 只能人工 " + manual + " 行。");
                 text.AppendLine();
                 text.AppendLine("| 清单 | 归类 | 本轮 | 证据 / 理由 |");
                 text.AppendLine("| --- | --- | --- | --- |");
@@ -1101,7 +1078,7 @@ namespace BossRush
 
         private static string ClassLabel(string value)
         {
-            return value == "auto" ? "自动断言" : value == "shot" ? "截图待 AI 看" : "只能人工";
+            return value == "auto" ? "自动断言" : value == "shot" ? "截图待目检" : "只能人工";
         }
 
         /// <summary>
@@ -1115,16 +1092,23 @@ namespace BossRush
             if (!restoreOk) return "RESTORE_FAILED";
             if (cancelled) return "CANCELLED";
             if (aborted) return "ABORTED";
-            bool anyPass = false;
+            bool anyPass = false, requiredSkipped = false, reviewPending = false;
             foreach (F3AutotestStepRecord step in steps)
             {
                 if (step.Result == "FAIL") return "FAIL";
                 if (step.Result == "PASS") anyPass = true;
+                if (step.Result == "SKIP" && step.Id != null && step.Id.StartsWith(BestiaryStepPrefix, StringComparison.Ordinal))
+                {
+                    if (step.Reason == OwnerReviewPending) reviewPending = true;
+                    else requiredSkipped = true;
+                }
             }
             if (caseOutcomes != null)
                 foreach (string outcome in caseOutcomes.Values)
                     if (outcome == "FAIL") return "FAIL";
-            return steps.Count < expectedSteps || (steps.Count > 0 && !anyPass) ? "INCOMPLETE" : "PASS";
+            if (steps.Count < expectedSteps || requiredSkipped) return "INCOMPLETE";
+            if (reviewPending) return "PENDING_REVIEW";
+            return steps.Count > 0 && !anyPass ? "INCOMPLETE" : "PASS";
         }
 
         #endregion

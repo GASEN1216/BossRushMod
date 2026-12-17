@@ -76,18 +76,23 @@ def main() -> int:
 
     for snippet in [
         "IsZombieModeTemporaryRealNpc(courierNPCTransform)",
-        "净化点",
+        "战地支援令",
     ]:
-        result = require(courier_service, snippet, "courier service button purification wording")
+        result = require(courier_service, snippet, "courier service button requisition wording")
         if result:
             return result
 
+    courier_fee = extract_method(courier_service, "private static string FormatDeliveryFee")
+    result = require(courier_fee, "ZombieModeTuning.RequisitionFeeForService(fee)", "courier quotes the flat requisition fee")
+    if result:
+        return result
+
     courier_auto_bubble = extract_method(courier_service, "private static void ShowAutoDeliveryBubble")
     for snippet in [
-        "usePurification",
-        "净化点我就收下了",
+        "useRequisition",
+        "战地支援令我就收下了",
         "钱我就收下了",
-        "take the Purification.",
+        "take the requisition.",
         "money",
     ]:
         result = require(courier_auto_bubble, snippet, "courier auto completion bubble currency branch")
@@ -96,11 +101,9 @@ def main() -> int:
 
     courier_goodbye_bubble = extract_method(courier_service, "private static void ShowGoodbyeBubbleInternal")
     for snippet in [
-        "净化点",
-        "Purification",
-        "usePurification",
+        "FormatDeliveryFee(lastDeliveryFee, useRequisition)",
     ]:
-        result = require(courier_goodbye_bubble, snippet, "courier manual completion bubble purification wording")
+        result = require(courier_goodbye_bubble, snippet, "courier manual completion bubble requisition wording")
         if result:
             return result
     for snippet in ["￥\" + lastDeliveryFee"]:
@@ -110,51 +113,46 @@ def main() -> int:
 
     for snippet in [
         "IsZombieModeTemporaryRealNpc(activeServiceController)",
-        "净化点",
+        "战地支援令",
     ]:
-        result = require(courier_sweep, snippet, "courier sweep purification wording")
+        result = require(courier_sweep, snippet, "courier sweep requisition wording")
         if result:
             return result
 
     for snippet in [
         "IsZombieModeTemporaryRealNpc(courierNPCTransform)",
-        "净化点",
+        "战地支援令",
         "interactionButton",
         "interactionText",
         "priceText",
     ]:
-        result = require(courier_storage, snippet, "courier storage purification wording")
+        result = require(courier_storage, snippet, "courier storage requisition wording")
         if result:
             return result
 
     storage_retrieve_all = extract_method(courier_storage, "private static async UniTaskVoid RetrieveAllItemsAsync")
-    result = require(storage_retrieve_all, "GetTemporaryCourierPurificationInsufficientText()", "courier storage retrieve-all purification insufficient helper")
+    result = require(storage_retrieve_all, "GetTemporaryCourierRequisitionInsufficientText()", "courier storage retrieve-all requisition insufficient helper")
     if result:
         return result
 
-    storage_purification_insufficient = extract_method(courier_storage, "private static string GetTemporaryCourierPurificationInsufficientText")
-    for snippet in ["净化点不足", "Not enough Purification"]:
-        result = require(storage_purification_insufficient, snippet, "courier storage retrieve-all purification insufficient wording")
+    storage_requisition_insufficient = extract_method(courier_storage, "private static string GetTemporaryCourierRequisitionInsufficientText")
+    for snippet in ["战地支援令不足", "Not enough Field Requisitions"]:
+        result = require(storage_requisition_insufficient, snippet, "courier storage retrieve-all requisition insufficient wording")
         if result:
             return result
 
     storage_sync_selected = extract_method(courier_storage, "private static void SyncSelectedItemInstance")
     result = require(
         storage_sync_selected,
-        "float newPriceFactor = IsZombieModeTemporaryCourierPurificationService() ? 0f : (float)correctFee / actualValue;",
+        "float newPriceFactor = IsZombieModeTemporaryCourierRequisitionService() ? 0f : (float)correctFee / actualValue;",
         "courier storage temporary single retrieve zero stock price factor",
     )
     if result:
         return result
 
     storage_format_fee = extract_method(courier_storage, "private static string FormatRetrieveFeeText")
-    result = require(storage_format_fee, "GetRetrieveFeePrefix() + fee.ToString(\"N0\")", "courier storage retrieve fee formatter uses currency prefix")
-    if result:
-        return result
-
-    storage_fee_prefix = extract_method(courier_storage, "private static string GetRetrieveFeePrefix")
-    for snippet in ["净化点 ", "Purification "]:
-        result = require(storage_fee_prefix, snippet, "courier storage retrieve fee purification prefix")
+    for snippet in ["战地支援令 ", "Field Requisitions ", "ZombieModeTuning.RequisitionFeeForService(fee)"]:
+        result = require(storage_format_fee, snippet, "courier storage flat requisition quote")
         if result:
             return result
 
@@ -167,13 +165,13 @@ def main() -> int:
             return result
 
     for snippet in [
-        "currentPaymentStrategy.UsesPurification",
-        "净化点",
+        "currentPaymentStrategy.UsesRequisition",
+        "战地支援令",
         "interactionButton",
         "interactionText",
         "priceText",
     ]:
-        result = require(npc_shop, snippet, "npc shop purification wording")
+        result = require(npc_shop, snippet, "npc shop requisition wording")
         if result:
             return result
 
@@ -181,9 +179,9 @@ def main() -> int:
         "StockShop.OnItemSoldByPlayer += OnItemSoldByPlayer",
         "StockShop.OnItemSoldByPlayer -= OnItemSoldByPlayer",
         "private static void OnItemSoldByPlayer(StockShop shop, Item soldItem, int price)",
-        "RejectTemporaryPurificationShopSell",
+        "RejectTemporaryRequisitionShopSell",
     ]:
-        result = require(npc_shop, snippet, "npc shop temporary purification sell rejection")
+        result = require(npc_shop, snippet, "npc shop temporary requisition sell rejection")
         if result:
             return result
 

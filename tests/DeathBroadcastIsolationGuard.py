@@ -139,11 +139,19 @@ def main():
     sweep = norm(body(sweep_src, "private void SweepZombieModeSilentBossDeaths("))
     check(errors, "if (runState.CombatPhase != ZombieModeCombatPhase.Combat || runState.CurrentWaveBossInstances.Count <= 0) { return; }" in sweep,
           "[ZombieSweep] 战斗外 / 无 Boss 时必须 O(1) 早返")
+    # 2026-12-11 玩家反馈「尸潮依旧有无敌 bug、只能退出」：血量 ≤ 0 或 NaN 却没判死，宽限后补官方死亡，仍不死就按死亡路由结案并收走身体。
+    check(errors, "if (health == null || (!health.IsDead && health.CurrentHealth > 0f)) { instance.Lifecycle.BrokenHealthSince = null; continue; }" in sweep,
+          "[ZombieSweep] 正常活着的 Boss 要重置自己的宽限计时")
+    check(errors, "if (!health.IsDead) { float? since = instance.Lifecycle.BrokenHealthSince; if (!since.HasValue) { instance.Lifecycle.BrokenHealthSince = now; continue; } if (now - since.Value < BossBrokenHealthGraceSeconds) continue;" in sweep
+          and "private const float BossBrokenHealthGraceSeconds = 1f;" in sweep_src and "ForceZombieModeBossOfficialDeath(health);" in sweep,
+          "[ZombieSweep] 坏血量宽限后先补官方死亡")
+    check(errors, "if (boss != null && boss.gameObject.activeSelf) { boss.gameObject.SetActive(false); UnityEngine.Object.Destroy(boss.gameObject, 1f); }" in sweep,
+          "[ZombieSweep] 官方死亡补不上或广播中断时要收走仍活跃的身体")
     check(errors, "zombieModeBossSilentDeathSweepNextTime = now + ZombieModeTuning.BossSilentDeathSweepIntervalSeconds;" in sweep,
           "[ZombieSweep] 兜底轮询必须节流")
     check(errors, "if (boss == null) {" in sweep and "SettleZombieModeUnroutedBoss(runId, instance);" in sweep,
           "[ZombieSweep] 已销毁 Boss 必须按本波扣除")
-    check(errors, "dead = health != null && health.IsDead;" in sweep and "HandleZombieModeHealthDead(runId, health, default(DamageInfo));" in sweep,
+    check(errors, "Health health = boss.Health;" in sweep and "if (instance.Lifecycle.Alive) { try { HandleZombieModeHealthDead(runId, health, default(DamageInfo)); }" in sweep,
           "[ZombieSweep] 已死 Boss 必须走同一条死亡路由")
     check(errors, "if (runState.CurrentWaveBossesRemaining <= 0) { CompleteZombieModeWave(runId); }" in sweep,
           "[ZombieSweep] 兜底扣完必须推进本波结算")

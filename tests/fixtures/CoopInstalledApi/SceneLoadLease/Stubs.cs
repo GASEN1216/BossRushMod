@@ -39,6 +39,8 @@ namespace UnityEngine
         public Component AddComponent(Type type) { var value = (Component)Activator.CreateInstance(type); value.gameObject = this; Components.Add(value); return value; }
     }
     public class Transform { public Transform transform { get { return this; } } public Vector3 position { get; set; } public Quaternion rotation { get; set; } }
+    // 联机版 1.3.0 起传输层每秒查一次 LiteNetLib 是否已载入（BossRushCoopTransport.LiteNetLibAvailable）。
+    public static class Time { public static float unscaledTime; }
 }
 namespace UnityEngine.SceneManagement
 {

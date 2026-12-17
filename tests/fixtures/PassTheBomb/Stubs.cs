@@ -213,6 +213,7 @@ public sealed class CharacterMainControl : Component
     public static event Action<CharacterMainControl, DuckovItemAgent> OnMainCharacterChangeHoldItemAgentEvent;
     public static event Action<CharacterMainControl, Slot> OnMainCharacterSlotContentChangedEvent;
     public Health Health;
+    public DamageReceiver mainDamageReceiver;
     public Teams Team;
     public bool IsMainCharacter { get { return ReferenceEquals(this, Main); } }
     internal static int HoldSubscribers { get { return Count(OnMainCharacterChangeHoldItemAgentEvent); } }
@@ -255,7 +256,20 @@ public sealed class Health : Component
         if (OnDead != null) OnDead(this, info);
     }
 }
-public sealed class DamageReceiver : Component { public Health health; }
+public sealed class DamageReceiver : Component
+{
+    public Health health;
+    internal bool Protected;
+    internal float Scale = 1f;
+    internal int Calls;
+    public bool Hurt(DamageInfo info)
+    {
+        Calls++;
+        if (Protected) return false;
+        info.damageValue *= Scale;
+        return health.Hurt(info);
+    }
+}
 public sealed class SceneLoadingContext { }
 public static class SceneLoader
 {
@@ -308,6 +322,12 @@ namespace BossRush
     }
     internal static class BossRushUILayers { internal const int WorldOverlay = 240; }
     internal static class BossRushUIColors
+    {
+        internal static readonly Color WarningText = new Color(1f, 0.7f, 0f);
+        internal static readonly Color TextPrimary = new Color(1f, 1f, 1f);
+        internal static readonly Color Danger = new Color(1f, 0f, 0f);
+    }
+    internal static class BossRushHudColors
     {
         internal static readonly Color WarningText = new Color(1f, 0.7f, 0f);
         internal static readonly Color TextPrimary = new Color(1f, 1f, 1f);

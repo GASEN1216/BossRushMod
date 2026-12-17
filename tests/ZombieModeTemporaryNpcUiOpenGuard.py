@@ -65,11 +65,11 @@ def main() -> int:
         return fail("OnTimeOut must not open duplicate temporary NPC UI")
 
     service_view = extract_block(text, "public sealed class ZombieModeTemporaryNpcServiceView")
-    if "new Vector2(820f, 620f)" not in service_view:
+    if "private const float PanelW = 920f;" not in service_view or "private const float PanelH = 650f;" not in service_view:
         return fail("service UI panel size update missing")
-    if "new Vector2(168f, 102f)" not in service_view:
+    if "new Vector2(198f, 120f)" not in service_view:
         return fail("service UI button size update missing")
-    if "new Vector2(700f, 60f)" not in service_view:
+    if "new Vector2(500f, 40f)" not in service_view:
         return fail("service UI title width update missing")
 
     print("ZombieModeTemporaryNpcUiOpenGuard: PASS")

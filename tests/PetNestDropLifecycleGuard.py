@@ -63,7 +63,7 @@ def check_service(errors):
             errors.append("[幂等] TryTrack 必须先退订旧 handler 再挂新的")
         if "if (!IsEnabled(owner)) return;" not in body:
             errors.append("[dormant] 开关关闭时不得注册任何 handler")
-        if "PetNestLineageCatalog.IsKnownLineage(lineageKey)" not in body:
+        if "if (!PetNestLineageCatalog.IsBossLineage(lineageKey)) return;" not in body:
             errors.append("[fail-closed] 血脉不在目录里必须直接返回")
         if "_hooks.Remove(character);" not in body:
             errors.append("[回滚] 注册失败必须回滚追踪状态")

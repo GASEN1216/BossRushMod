@@ -115,6 +115,8 @@ namespace BossRush
         public bool VisualScaleApplied;
         public bool VisualFaceApplied;
         public bool VisualFootMarkerFallbackApplied;
+        // 当过尸团的举盾者、蛇头或组合技大块头：身子已经放大过，不再被尸团抽去（不然会叠着放大）。
+        public bool HordeEnlarged;
         public GameObject VisualFootMarker;
         public readonly System.Collections.Generic.List<ZombieModeVisualScaleRecord> VisualScaleRecords =
             new System.Collections.Generic.List<ZombieModeVisualScaleRecord>();

@@ -210,7 +210,7 @@ def main():
     # ---- 5. 归航船名册与纪念品 ----
     # 纪念物整组在 RebuildFeedback 里按旗标重建：旗标变化与岛上切语言共用（2026-09-15）。
     rebuild = need_body(world, "private void RebuildFeedback()", "纪念物重建")
-    require(rebuild, 'Beacon("Lamp_A_02", L10n.T("归航船 · 船员名册", "Homecoming boat · crew roster"), BossRushUIColors.Accent,',
+    require(rebuild, 'Beacon("Lamp_A_02", L10n.T("归航船 · 船员名册", "Homecoming boat · crew roster"), BossRushHudColors.Accent,',
             "结局后码头要挂归航船名册")
     crew_choices = need_body(world, "private List<SkyIslandStoryPresentation.Choice> CrewChoices()", "名册选项")
     require(crew_choices, "story.RecordNote(SkyIslandCrew.NoteId(page), out message)", "名册翻页要记进手记")
@@ -323,7 +323,7 @@ def main():
             errors.append(label + " 又把双航标门叫成「木牌」：Search_E 旁的小木牌只写地名，会和 K3 / 钟庭的门牌混淆")
     # ③ K1 按钮与回话、拒绝话、门牌同名；④ 穿镜纹甲时折翎的和解按钮不叫人出示没带的旧信与航路图。
     read_point = need_body(world, "internal void ReadPoint(string key, Action recorded)", "装置面板")
-    require(read_point, 'L10n.T("系牢回程绳桥 K1", "Lash the K1 rope bridge home")', "K1 按钮要叫「回程绳桥」，与回话和门牌一致")
+    require(read_point, 'L10n.T("系牢回程绳桥", "Lash the rope bridge home")', "K1 按钮要叫「回程绳桥」，与回话和门牌一致")
     zheling = need_body(world, "private void ZhelingChoices(List<SkyIslandStoryPresentation.Choice> choices)", "折翎选项")
     require(zheling, "bool papers = story.Current.Has(SkyIslandStoryFlag.OldLetter | SkyIslandStoryFlag.RouteChart);",
             "折翎和解按钮要按有没有带齐旧信与航路图换字")

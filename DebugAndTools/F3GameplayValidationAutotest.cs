@@ -31,6 +31,8 @@ namespace BossRush
 {
     internal sealed partial class F3GameplayValidationRunner
     {
+        internal static bool HasActiveSession { get { return _instance != null && _instance._running; } }
+
         private const float AutotestIslandReadyTimeoutSeconds = 200f;
         /// <summary>切图看门狗：官方 SceneLoader 持续「加载中」超过这么久就判卡死（上次 Mode F 撤离黑屏约 290 秒）。</summary>
         private const float AutotestLoadWatchdogSeconds = 150f;
@@ -42,6 +44,7 @@ namespace BossRush
             internal string RunDir, ShotsDir, CurrentStageId, LastFrameReason;
             internal F3AutotestTable Table;
             internal AutotestSnapshot Snapshot;
+            internal bool IncludeBestiarySnapshot;
             internal int ExpectedSteps, LastKilled;
             /// <summary>这一步开始时会话已经捞回主角几次（SkyIslandSession.RescueCount）：一步之内连捞说明落点站不住。</summary>
             internal int StepStartRescues;
@@ -56,6 +59,12 @@ namespace BossRush
             internal Dictionary<int, int> StepStartCounts = new Dictionary<int, int>();
             internal Dictionary<int, int> LastLoot;
             internal AutotestShotAnalysis LastShot;
+            /// <summary>这一轮的口径：天空岛（默认）或百兽志（F3GameplayValidationAutotestBestiary.cs）。</summary>
+            internal F3AutotestProfile Profile = F3AutotestJudges.Sky;
+            /// <summary>百兽志「命中附带」那几步要让主角真的挨打：为真时主套件不再每帧上无敌，由那一步自己回血。</summary>
+            internal bool PlayerExposed;
+            // 仅属于本次出击序列。只保存官方刷怪根已经创建的活体收据，不跨图持有 Unity 对象。
+            internal string OfficialMushroomReceipt;
         }
 
         private AutotestRun _autotest;
@@ -310,12 +319,13 @@ namespace BossRush
         /// </summary>
         private void FinishAutotestRestoreSynchronously()
         {
+            RestoreBestiaryAutotestOverrides();
             if (_autotest == null || _autotest.RestoreDone) return;
             _autotest.RestoreDone = true;
             try
             {
                 string env;
-                RestoreAutotestEnvironment(out env);
+                bool envOk = RestoreAutotestEnvironment(out env);
                 if (_autotest.Snapshot != null)
                 {
                     string detail;
@@ -333,6 +343,10 @@ namespace BossRush
                         string items;
                         final = TryReclaimAutotestItems(_autotest.Snapshot, out items);
                         _autotest.Info.ItemLedger = "sync_fallback:" + items;
+                        string bestiary;
+                        final &= RestoreBestiaryAutotestSave(_autotest.Snapshot, out bestiary);
+                        _autotest.Info.RestoreDetail += ";" + bestiary;
+                        final &= envOk;
                         if (final && _autotest.SnapshotPersisted) final = ClearAutotestSnapshotKey();
                         if (!final) _autotest.Info.RestoreStory = "PENDING_RECOVERY";
                     }

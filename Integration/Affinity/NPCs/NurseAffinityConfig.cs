@@ -261,7 +261,7 @@ namespace BossRush
                         // 感动反应
                         L10n.T("你左脚有点拖。……礼物我收下，坐下让我看看脚。", "You're dragging your left foot. ...I'll take the gift. Sit down and let me see that foot."),
                         L10n.T("我想把它放在抬眼就能看到的地方。...柜子上层就很好。", "I want to put it somewhere I can see at a glance. ...The top shelf should do nicely."),
-                        L10n.T("在实验室的时候，从来没人给过我这种东西。", "Back in the lab, no one ever gave me anything like this."),
+                        L10n.T("我以前待的地方，没人送过这种东西。", "Where I used to work, nobody ever gave me anything like this."),
                         L10n.T("这东西跟药一点关系都没有。……我还是喜欢。", "This has nothing to do with medicine. ...I still like it."),
                         L10n.T("看到这个，值班的烦心事都忘了。...就一会儿。", "This made me forget about my shift. ...Just for a moment."),
                         L10n.T("消毒水熏的。……真的是消毒水。", "Disinfectant fumes. ...It really is the disinfectant."),
@@ -277,7 +277,7 @@ namespace BossRush
                         // 深情反应
                         L10n.T("我拿镊子夹着看了一圈，一道划痕都没有。你护得比护自己还好。", "Checked it all over with tweezers. Not a scratch. You looked after it better than you look after yourself."),
                         L10n.T("收下了。……这不算贿赂，治疗费照算。", "Accepted. ...It's not a bribe. Treatment still gets billed."),
-                        L10n.T("当初拼命从那地方逃出来，看来是逃对了。", "Guess running from that place was the right call after all."),
+                        L10n.T("留在鸭科夫开这间医疗站，今天倒觉得选对了。", "Setting up this clinic in Duckov feels like the right call today."),
                         L10n.T("今天换药换到第九个了。这个来得正是时候。", "That's my ninth dressing today. This came at the right time."),
                         L10n.T("平时骂你的那些话，我收回一句。就一句。", "All the things I snap at you? I'll take one back. Just one."),
                         L10n.T("我刚笑了？...你没看见。", "Did I just smile? ...You didn't see that.")
@@ -370,12 +370,12 @@ namespace BossRush
                         L10n.T("我先闻闻。……没毒，能留。", "Let me smell it first. ...Not toxic. It stays."),
                         L10n.T("这个...也许能做成药膏或者敷料。", "This... might be turned into an ointment or some kind of dressing."),
                         L10n.T("至少比战场上随手捡来的东西体面得多。", "At least it's far more decent than things scavenged off a battlefield."),
-                        L10n.T("实验室发的东西都带编号。这个没有，挺好。", "Everything in the lab came with a serial number. This doesn't. I like that."),
+                        L10n.T("领来的物资都带编号。这个没有，挺好。", "Issued supplies all come with serial numbers. This doesn't. I like that."),
                         
                         // 背景相关
                         L10n.T("你左肩压得低，伤着了？……东西放下，外套脱了我看看。", "You're dropping your left shoulder. Hurt it? ...Put that down. Jacket off, let me see."),
                         L10n.T("我不太会收礼，不知道该说什么。……放这儿吧。", "I'm bad at getting gifts. I never know what to say. ...Leave it here."),
-                        L10n.T("这是第几样了？我得给你单开一页。", "How many is this now? I'll need a whole page just for you."),
+                        L10n.T("东西先记账，免得回头和药材混了。", "I'll log this separately, so it doesn't get mixed in with the supplies."),
                         L10n.T("我的柜子里又能多放一样东西了。", "Looks like I'll be making room for one more thing in my cabinet."),
                         L10n.T("我会把它放在安全的地方。", "I'll keep it somewhere safe."),
                         L10n.T("又来了？……嗯，坐吧，水是温的。", "Back again? ...Mm. Sit. The water's warm."),
@@ -384,7 +384,7 @@ namespace BossRush
                         L10n.T("鸭科夫的日子，有你在的时候好像没那么难熬。", "Days in Duckov don't feel quite so hard when you're around."),
                         L10n.T("嗯，收了。外面风大，回去把领子扣上。", "Mm, got it. It's windy out. Button your collar on the way back."),
                         L10n.T("下次挑的时候看看有没有受潮。……开玩笑的，这个挺好。", "Next time, check it's not damp. ...Kidding. This one's fine."),
-                        L10n.T("你送的那些我一样都没扔。抽屉快满了。", "I haven't thrown out a single thing you've brought. The drawer's nearly full."),
+                        L10n.T("抽屉里正好还空着一角，先放这儿。", "There's still a spare corner in the drawer. It goes there."),
                         L10n.T("嗯，我收着。下次别淋着雨跑回来送东西，感冒药比这贵。", "I'll keep it. Next time, wait out the rain. Cold meds cost more than this."),
                         L10n.T("总之...谢谢你。", "Anyway... thank you.")
                     };
@@ -673,7 +673,7 @@ namespace BossRush
                 return new string[]
                 {
                     L10n.T("需要治疗就快点，我很忙的。", "Need healing? Hurry up, I'm busy."),
-                    L10n.T("又是一个莽撞的冒险者...你们怎么都不怕死呢。", "Another reckless adventurer... aren't you afraid of dying?"),
+                    L10n.T("又是个拿命换物资的主……你们怎么都不怕死呢。", "Another reckless runner... aren't you afraid of dying?"),
                     L10n.T("别乱碰我的医疗器具，那些可比你贵多了。", "Don't touch my medical equipment, those are worth more than you."),
                     L10n.T("我不是免费义诊的，别想省钱。", "This isn't a free clinic. Don't try to skimp."),
                     L10n.T("你看起来灰头土脸的...真不讲究。", "Look at you, covered in dust... Have some standards."),
@@ -683,13 +683,13 @@ namespace BossRush
                     L10n.T("你的伤口处理得乱七八糟的...真让人看不下去。", "Your wounds are terribly treated... I can't stand looking at this."),
                     L10n.T("别用那种眼神看我。我只管伤，别的不管。", "Don't look at me like that. I treat wounds. Nothing else."),
                     L10n.T("先把血止住再说，逞强只会给我添工作。", "Stop the bleeding first. Acting tough only gives me more work."),
-                    L10n.T("冒险可以，别把命当消耗品。", "Adventure if you want, just don't treat your life like something disposable."),
+                    L10n.T("在外头拼可以，别把命当消耗品。", "Take risks out there if you have to, just don't treat your life like something disposable."),
                     L10n.T("你身上这股火药味...离我的药材远一点。", "That gunpowder smell on you... keep it away from my medicine."),
                     L10n.T("要是想聊天，至少先把鞋底的泥擦干净。", "If you want to chat, at least wipe the mud off your boots first."),
                     L10n.T("我见过太多撑不到第二天的人，所以别跟我说“没事”。", "I've seen too many people who didn't make it to the next day, so don't tell me you're 'fine'."),
                     L10n.T("别皱眉，疼就说疼。我又不会笑你。", "Don't frown. If it hurts, say it hurts. I'm not going to laugh at you."),
                     L10n.T("下次再把绷带缠成这样，我就拆了让你自己重缠。", "Wrap a bandage like that again and I'll unwind it and make you redo it yourself."),
-                    L10n.T("你们这些冒险者是不是都觉得内脏是一次性的？", "Do adventurers all think internal organs are single-use?"),
+                    L10n.T("你们这些跑外头的是不是都觉得内脏是一次性的？", "Do you scavengers all think internal organs are single-use?"),
                     L10n.T("这里是医疗站，不是让你炫耀伤口的地方。", "This is a clinic, not a place to show off your wounds."),
                     L10n.T("要不是这地方只有我会治人，我才懒得管你们。", "If I weren't the only one here who could patch people up, I wouldn't bother with you lot.")
                 };
@@ -705,7 +705,7 @@ namespace BossRush
                     L10n.T("你还活着啊。……嗯，挺好。下一位。", "Still alive, huh. ...Good. Next."),
                     L10n.T("今天鸭科夫倒是难得安静...你也少惹点事。", "Duckov is unusually quiet today... you should cause less trouble too."),
                     L10n.T("别老受伤了，药材很贵。……右胳膊抬一下，我看看。", "Stop getting hurt. Medicine's expensive. ...Lift your right arm. Let me see."),
-                    L10n.T("你比其他冒险者稍微靠谱那么一点点。就一点点。", "You're slightly more reliable than other adventurers. Just slightly."),
+                    L10n.T("你比其他跑外头的稍微靠谱那么一点点。就一点点。", "You're slightly more reliable than the other field hands. Just slightly."),
                     L10n.T("嗯？你要陪我聊天？...随便你吧，反正我也没多忙。", "Hm? You want to chat with me? ...Suit yourself, I'm not too busy anyway."),
                     L10n.T("外伤药膏刚熬了一锅，屋里味道冲，你忍着点。", "Just cooked up a batch of wound salve. It reeks in here. Bear with it."),
                     L10n.T("今天伤得比上次轻，看来你终于学会躲一点了。", "You're hurt less badly than last time. Looks like you've finally learned to dodge a little."),
@@ -947,14 +947,14 @@ namespace BossRush
                         L10n.T("这把钳子需要消毒...还有那个纱布也快用完了。", "This pair of forceps needs sterilizing... and that gauze is almost used up too."),
                         L10n.T("唉，羽毛又乱了。战场上保持体面真的好难...", "Sigh, my feathers are messy again. It's hard to stay presentable on a battlefield..."),
                         L10n.T("以前的事...不想了。先把今天的药配完。", "The past... stop it. Finish today's prescriptions first."),
-                        L10n.T("今天有冒险者会来吗……床单得先铺好。", "Will anyone come in today... I should make up the cots first."),
+                        L10n.T("今天还会有人来包扎吗……床单得先铺好。", "Will anyone come in for patching up today... I should make up the cots first."),
                         L10n.T("这个方子，止痛那味再少放一点试试……", "This formula... maybe try a little less of the painkiller..."),
                         L10n.T("偶尔也想像普通的鸭子一样...安安静静地生活。", "Sometimes I wish I could live quietly... like an ordinary duck."),
                         L10n.T("阿稳上次带来的药草品质不错，得表扬他一下。", "The herbs Awen brought last time were good quality, should compliment him."),
                         L10n.T("要是外面不打了……我这儿大概只剩看风寒了。", "If the fighting ever stopped... I'd probably be left treating colds."),
                         L10n.T("嗯...今天的天气很适合晾药材呢。", "Hmm... today's weather is perfect for drying herbs."),
                         L10n.T("能进我这门的，我就尽量让他活着走出去。", "Anyone who makes it through my door, I try to send back out alive."),
-                        L10n.T("那个之前来治疗的冒险者...后来再也没出现过...希望他平安。", "That adventurer who came for treatment before... never showed up again... hope they're safe."),
+                        L10n.T("之前来治伤的那个年轻人……后来再也没出现过……希望他还平安。", "That young runner who came for treatment before... never showed up again... hope they're safe."),
                         L10n.T("门口那盆花又开了。这种地方居然也养得活。", "The flower by the door bloomed again. Can't believe anything grows here."),
                         L10n.T("纱布、药酒、镇痛剂...嗯，都齐了。希望今天没人伤得太重。", "Gauze, alcohol, painkillers... mm, all stocked. Hopefully nobody comes in too badly hurt today."),
                         L10n.T("那个人今天还没来……再等一刻钟就关门。", "That one hasn't come by today... I'll give it fifteen more minutes, then close up."),

@@ -39,6 +39,21 @@ namespace BossRush
         /// </summary>
         public static string GetDialogue(string npcId, DialogueCategory category, int level)
         {
+            // 岚潮外溢后，问候 / 闲聊偶尔换成一句百兽志见闻（只读存档、只说见闻；没有就照常）。
+            if (category == DialogueCategory.Greeting || category == DialogueCategory.Idle)
+            {
+                // 12-16 起的生日活动周，偶尔先说一句活动周见闻（BirthdayNews）。
+                string birthday = BirthdayNews.TryNpcLine(npcId);
+                if (!string.IsNullOrEmpty(birthday)) return birthday;
+                string dam = MoonwatchNews.TryNpcLine(npcId);
+                if (!string.IsNullOrEmpty(dam)) return dam;
+                // 你送到这户人家的崽，偶尔说一句它的近况（PetNestAdoption）。
+                string adopted = PetNestAdoption.TryNpcLine(npcId);
+                if (!string.IsNullOrEmpty(adopted)) return adopted;
+                string news = BestiaryNews.TryNpcLine(npcId);
+                if (!string.IsNullOrEmpty(news)) return news;
+            }
+
             var config = AffinityManager.GetNPCConfig(npcId);
             string relationshipDialogue = GetRelationshipDialogue(npcId, GetRelationshipKey(category), level);
             if (!string.IsNullOrEmpty(relationshipDialogue))

@@ -101,7 +101,7 @@ namespace BossRush
                     new OfficialQuestSubmission
                     {
                         TypeIds = new[] { ReverseScaleConfig.TotemTypeId }, Count = 1,
-                        Description = () => L10n.T("带一枚逆鳞给小明", "Bring Xiaoming a Reverse Scale")
+                        Description = () => L10n.T("带一枚逆鳞给小明", "Bring Ming a Reverse Scale")
                     }
                 },
                 RewardItems = new[]

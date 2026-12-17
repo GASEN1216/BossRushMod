@@ -136,6 +136,28 @@ namespace BossRush
                     options.ModifierRecords,
                     "ZombieMode Option DashBoost");
             }
+
+            if (options.MeleeCritMasteryStacks > 0)
+            {
+                int meleeCritStacks = Mathf.Min(3, options.MeleeCritMasteryStacks);
+                TryAddZombieModeOptionModifier(
+                    player,
+                    ZombieModeStatNames.MeleeCritRateGain,
+                    0.15f * meleeCritStacks,
+                    ModifierType.Add,
+                    options.ModifierRecords,
+                    "ZombieMode Option MeleeCritRate");
+                TryAddZombieModeOptionModifier(
+                    player,
+                    ZombieModeStatNames.MeleeCritDamageGain,
+                    0.25f * meleeCritStacks,
+                    ModifierType.Add,
+                    options.ModifierRecords,
+                    "ZombieMode Option MeleeCritDamage");
+            }
+
+            ApplyZombieModeSynergyPersistentModifiers(player, options);
+            ApplyZombieModeCorruptionPersistentModifiers(player, options);
         }
 
         private readonly System.Collections.Generic.HashSet<int> zombieModePlayerProjectileRuntimeIds =

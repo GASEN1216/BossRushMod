@@ -19,6 +19,7 @@ namespace UnityEngine
         public override int GetHashCode() { return base.GetHashCode(); }
         // 与 Unity 一致：已销毁对象的实例 ID 仍可读。
         public int GetInstanceID() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this); }
+        public static void Destroy(Object value, float delay) { Destroy(value); }
         public static void Destroy(Object value)
         {
             if (ReferenceEquals(value, null)) return;
@@ -51,6 +52,7 @@ namespace UnityEngine
         public void SetActive(bool value) { activeSelf = value; }
     }
     public sealed class Transform { public Vector3 position; }
+    public struct Color { }
     public struct Vector3
     {
         public float x, y, z;
@@ -63,6 +65,11 @@ namespace UnityEngine
     {
         public static int Max(int a, int b) { return Math.Max(a, b); }
         public static float Max(float a, float b) { return Math.Max(a, b); }
+        public static float Min(float a, float b) { return Math.Min(a, b); }
+        public static int Min(int a, int b) { return Math.Min(a, b); }
+        public static int Clamp(int value, int min, int max) { return Math.Min(Math.Max(value, min), max); }
+        public static int CeilToInt(float value) { return (int)Math.Ceiling(value); }
+        public static int FloorToInt(float value) { return (int)Math.Floor(value); }
     }
     public static class Debug
     {
@@ -128,6 +135,9 @@ namespace BossRush
         public static event Action<Health, DamageInfo> OnHurt;
         public CharacterMainControl Owner;
         public bool IsDead;
+        public float CurrentHealth = 100f, MaxHealth = 100f;
+        public int SetHealthCalls;
+        public void SetHealth(float value) { CurrentHealth = value; SetHealthCalls++; }
         public CharacterMainControl TryGetCharacter() { return Owner; }
         public static void Reset() { OnDead = null; OnHurt = null; }
         // The tested host boundary matches official Health.Hurt: mark dead, invoke
@@ -153,11 +163,16 @@ namespace BossRush
     }
     public sealed class ZombieModeRunState
     {
-        public int RunId, SceneBuildIndex, CurrentWave, CurrentWaveKills, CurrentWaveKillTarget;
-        public int CurrentWaveBossesRemaining, LivingZombieCount, LivingNormalZombieCount;
+        public int RunId, SceneBuildIndex, CurrentWave, LastCompletedWave, CurrentWaveKills, CurrentWaveKillTarget;
+        public int CurrentWaveBossesRemaining, LivingZombieCount, LivingNormalZombieCount, TotalRunKills, PendingNormalZombieSpawns;
         public int PollutionFromNatural, NextSpawnPointIndex;
-        public bool IsCleaningUp, BeaconChanneling, ExtractionChanneling;
+        public bool ObjectiveTimedOut;
+        public int ObjectiveProgressCount, ObjectiveTargetCount;
+        public float ObjectiveElapsedSeconds, ObjectiveTimeoutSeconds, ObjectiveDurationSeconds;
+        public Vector3 ObjectiveCenter;
+        public bool IsCleaningUp, BeaconChanneling, ExtractionChanneling, ObjectiveActive, NextWaveRiftOverdrivePending;
         public bool ActiveSafeZoneActive, PortableSafeZoneActive, PlayerInsideSafeZone;
+        public ZombieModeWaveObjectiveType CurrentWaveObjective;
         public Vector3 ActiveSafeZoneCenter;
         public float ActiveSafeZoneRadius, PreparationTimer, PeriodicSpawnTimer;
         public float BeaconChannelStartTime, BeaconChannelDuration;
@@ -165,7 +180,6 @@ namespace BossRush
         public ZombieModeCombatPhase CombatPhase;
         public readonly List<ZombieModeBossInstance> CurrentWaveBossInstances = new List<ZombieModeBossInstance>();
     }
-    public sealed class ZombieModeBossLifecycle { public bool Alive; }
     public class ZombieModeBossSkillState { }
     public sealed class ZombieModeHunterState : ZombieModeBossSkillState { public int ModifierRemovals; }
     public sealed class ZombieModeBossInstance
@@ -173,7 +187,7 @@ namespace BossRush
         public CharacterMainControl Character;
         public ZombieModeEnemyRuntimeMarker Marker;
         public ZombieModeBossSkillState SkillState;
-        public readonly ZombieModeBossLifecycle Lifecycle = new ZombieModeBossLifecycle();
+        public readonly ZombieModeBossLifecycleTrack Lifecycle = new ZombieModeBossLifecycleTrack();
     }
     public sealed class ModBehaviour
     {
@@ -238,11 +252,26 @@ namespace BossRush
         public void StartZombieModeWaveForRuntimeModule(int runId) { Module.StartZombieModeWave(runId); }
     }
 
+    internal static class BossRushInkColors { internal static readonly Color Cinnabar = default(Color), Ember = default(Color), Gold = default(Color); }
+    internal static class ZombieModeCombatVfx
+    {
+        internal static void SpawnDeathShockwave(int runId, Vector3 pos, bool isBoss, Color tintColor) { }
+        internal static void ShowWaveCalligraphyBanner(bool bossWave, bool milestoneWave, string title, string subtitle) { ZombieModeInkBanner.Stage("banner"); }
+    }
+    internal enum ZombieModeInkBannerTone { Info, Alert, Horde }
+    internal static class ZombieModeInkBanner
+    {
+        internal static ModBehaviour Host;
+        internal static void Stage(string stage) { if (Host != null) Host.Stage(stage); }
+        internal static void Show(string text, ZombieModeInkBannerTone tone) { Stage(text.Contains("WaveCleared") ? "clear-banner" : "banner"); }
+    }
+    internal sealed class ZombieModeHordeRuntime { internal bool HoldsWave; internal int Hurried; internal void HurryOpener() { Hurried++; } }
     internal sealed partial class ZombieModeRuntimeModule
     {
         private readonly ModBehaviour owner;
         private readonly ZombieModeRunState runState;
         private CharacterMainControl coopZombieCommandPlayer;
+        internal ZombieModeHordeRuntime horde;
         private Action<Health, DamageInfo> zombieModeOnDeadHandler, zombieModeOnHurtHandler;
         private readonly Dictionary<CharacterMainControl, ZombieModeEnemyRuntimeMarker> markers = new Dictionary<CharacterMainControl, ZombieModeEnemyRuntimeMarker>();
         internal ZombieModeRuntimeModule(ModBehaviour owner, ZombieModeRunState state) { this.owner = owner; runState = state; owner.Module = this; }
@@ -278,6 +307,14 @@ namespace BossRush
         private float GetZombieModeRuntimeNow() { return Time.unscaledTime; }
         private void RemoveZombieModeHunterFrenzyModifiers(ZombieModeHunterState hunter) { if (hunter != null) hunter.ModifierRemovals++; }
         internal void SweepForTest() { SweepZombieModeSilentBossDeaths(); }
+        // 坏血量兜底补官方死亡那一刀的替身：替身 Health 没有 Hurt，这里按开关决定官方死亡补不补得上。
+        internal static bool ForceDeathKills;
+        internal static int ForceDeathCalls;
+        private static void ForceZombieModeBossOfficialDeath(Health health)
+        {
+            ForceDeathCalls++;
+            if (ForceDeathKills) health.DeliverDeath(CharacterMainControl.Main);
+        }
         internal ZombieModeBossInstance TrackBoss(CharacterMainControl boss, ZombieModeBossSkillState skill = null)
         {
             var instance = new ZombieModeBossInstance { Character = boss, Marker = Track(boss, ZombieModeEnemyKind.Normal, true), SkillState = skill };
@@ -307,7 +344,12 @@ namespace BossRush
         }
         internal bool IsZombieModePlayerInsideActiveSafeZone()
         { return AnyZombieModeSafeZoneActive && (CharacterMainControl.Main.transform.position - runState.ActiveSafeZoneCenter).sqrMagnitude <= runState.ActiveSafeZoneRadius * runState.ActiveSafeZoneRadius; }
-        private void TickZombieModeAmbientZombiePressure(int id, float delta) { owner.Stage("ambient-pressure"); }
+        private void ReconcileZombieModeLivingEnemyCounts(int id) { owner.Stage("ambient-pressure"); }
+        private Cysharp.Threading.Tasks.UniTask SpawnZombieModeWaveAcrossMapAsync(int id, int count, bool adjustKillTargetOnFailure)
+        {
+            owner.Stage("ambient-spawn");
+            return new Cysharp.Threading.Tasks.UniTask();
+        }
         private void CleanupZombieModePreparationObjects(int id)
         { owner.Stage("cleanup-preparation"); runState.ActiveSafeZoneActive = runState.PortableSafeZoneActive = false; }
         private void CleanupZombieModeExpiredDropCandidates(bool all) { owner.Stage("cleanup-drops"); }
@@ -322,6 +364,19 @@ namespace BossRush
         private bool TryGiveZombieModeWaveClearHealingItem() { owner.Stage("clear-healing"); return true; }
         private bool HasZombieModePendingPurificationStars() { return owner.PendingStars; }
         private void ForceCollectZombieModePendingPurificationStars(int id) { owner.Stage("collect-stars"); owner.PendingStars = false; }
+        private void FlushZombieModeAggregatedDropBubble(bool forceImmediate) { }
+        private void CheckZombieModeWaveMilestone(int runId) { }
+        internal static string GetZombieModeObjectiveTitle(ZombieModeWaveObjectiveType type) { return type.ToString(); }
+        private bool IsZombieModeMilestoneWave(int wave) { return false; }
+        private float zombieModeObjectiveTowerHoldTimer;
+        private bool zombieModeObjectiveHalfNotified;
+        private void GrantZombieModeFieldRequisitionCharges(int count, string reason) { owner.Stage(reason); }
+        private void TickDestroyNestsObjective(int runId, float deltaTime) { }
+        private void TickHuntEliteSquadObjective() { }
+        private void TickGrabAirdropObjective(int runId, float deltaTime) { }
+        private void InitializeZombieModeWaveObjective(int runId) { }
+        private void CleanupZombieModeWaveObjectiveState(bool destroyVisuals) { }
+        private void RollNextZombieModeWaveObjective(int completedWave) { }
         private void ShowZombieModeRewardSelection(int id, bool boss)
         { owner.Stage("reward-selection"); runState.CombatPhase = ZombieModeCombatPhase.RewardSelection; }
     }

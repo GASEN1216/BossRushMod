@@ -1,5 +1,5 @@
 ---
-description: BossRush guide index covering the beginner route, phase-by-phase tactics for original bosses, and dedicated strategies for Infinite Hell, From Scratch, Faction War, Blood Hunt and Fate Echo.
+description: Anomaly mod guide index covering the beginner route, phase-by-phase tactics for original bosses, and dedicated strategies for Infinite Hell, From Scratch, Faction War, Blood Hunt and Fate Echo.
 ---
 
 # Guides

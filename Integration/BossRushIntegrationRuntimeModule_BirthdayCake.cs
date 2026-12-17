@@ -169,8 +169,9 @@ namespace BossRush
 
                 // 1.5 配置音效（使用食物音效）
                 usageUtils.hasSound = true;
-                usageUtils.actionSound = "SFX/Item/pickup_food";  // 开始吃的音效
-                usageUtils.useSound = "SFX/Item/put_food";        // 吃完的音效
+                // 官方饺子 449 的吃东西声（2026-12-09 从实机 prefab 读出）；原先的 pickup_food / put_food 在 FMOD 里不存在，每次吃都报错。
+                usageUtils.actionSound = "SFX/Item/use_food";
+                usageUtils.useSound = string.Empty;
                 ModBehaviour.DevLog("[BirthdayCake] 已配置音效: actionSound=" + usageUtils.actionSound + ", useSound=" + usageUtils.useSound);
 
                 // 2. 添加 FoodDrink 行为（恢复100%饱食度）
@@ -382,16 +383,11 @@ namespace BossRush
 
 
         // ============================================================================
-        // 12月份自动赠送生日蛋糕
+        // 12 月生日礼包：整个 12 月第一次回基地送一份，每个存档每年一份（日子与内容在 BirthdayCalendar）
         // ============================================================================
 
         /// <summary>
-        /// 存档键：是否已赠送过生日蛋糕
-        /// </summary>
-        private const string BIRTHDAY_CAKE_GIVEN_KEY = "BossRush_BirthdayCakeGiven_2024";
-
-        /// <summary>
-        /// 延迟赠送生日蛋糕（等待场景完全加载）
+        /// 延迟发放生日礼包（等待场景完全加载）
         /// </summary>
         internal System.Collections.IEnumerator DelayedBirthdayCakeGift()
         {
@@ -400,106 +396,118 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 检查并赠送12月份生日蛋糕（只赠送一次）
+        /// 检查并发放今年的生日礼包：生日蛋糕 + 当年小猪鲨的新研究 + 当年的年礼手稿（没登记的年份只有蛋糕）。
+        /// 先把整份礼包实例化齐，缺一件就整份不发、不写键；送到之后才写当年的键。
+        /// 逐件送：每件交给官方之前先记「已送到第几件」（GiftProgressKey），官方入包后的通知报错也不会让下次重发；
+        /// 这一件确实没落地（没进背包、没叠上、没交给仓库 / 快递）才退回进度，下次从它接着送。
+        /// 旧版的 BossRush_BirthdayCakeGiven_2024 只送过一次蛋糕，不再读写：老玩家今年照样收到礼包。
         /// </summary>
         private void CheckAndGiveDecemberBirthdayCake()
         {
+            List<Item> parcel = null;
             try
             {
-                // 检查是否是12月份
-                if (DateTime.Now.Month != 12)
+                if (!BirthdayCalendar.GiftSeasonNow)
                 {
                     return;
                 }
 
-                // 检查是否已经赠送过
-                if (Saves.SavesSystem.KeyExisits(BIRTHDAY_CAKE_GIVEN_KEY))
+                int year = BirthdayCalendar.CurrentYear;
+                string giftKey = BirthdayCalendar.GiftKey(year);
+                if (Saves.SavesSystem.KeyExisits(giftKey) && Saves.SavesSystem.Load<bool>(giftKey))
                 {
-                    bool alreadyGiven = Saves.SavesSystem.Load<bool>(BIRTHDAY_CAKE_GIVEN_KEY);
-                    if (alreadyGiven)
+                    ModBehaviour.DevLog("[BirthdayCake] 今年的生日礼包已送过，跳过");
+                    return;
+                }
+
+                if (birthdayCakeTypeId <= 0)
+                {
+                    ModBehaviour.DevLog("[BirthdayCake] 物品未初始化，无法发放礼包");
+                    return;
+                }
+
+                CharacterMainControl player = CharacterMainControl.Main;
+                Item characterItem = player != null ? player.CharacterItem : null;
+                Inventory inventory = characterItem != null ? characterItem.Inventory : null;
+                if (inventory == null)
+                {
+                    ModBehaviour.DevLog("[BirthdayCake] 未找到玩家背包，无法发放礼包");
+                    return;
+                }
+
+                parcel = BuildBirthdayParcel(year);
+                if (parcel == null)
+                {
+                    return;
+                }
+
+                EquipmentHelper.AddTagToItem(parcel[0], "Special");
+                string progressKey = BirthdayCalendar.GiftProgressKey(year);
+                int alreadySent = Saves.SavesSystem.KeyExisits(progressKey) ? Mathf.Clamp(Saves.SavesSystem.Load<int>(progressKey), 0, parcel.Count) : 0;
+                bool sentToStorage = false;
+                for (int i = alreadySent; i < parcel.Count; i++)
+                {
+                    // 官方合堆先加目标再扣来源。背包和仓库各自核对实际合堆数，快递按实例核对回执。
+                    Saves.SavesSystem.Save<int>(progressKey, i + 1);
+                    if (!SkyIslandInventoryTransaction.TryDeliver(parcel[i], inventory, remaining =>
                     {
-                        ModBehaviour.DevLog("[BirthdayCake] 今年12月已赠送过生日蛋糕，跳过");
+                        if (inventory.AddItem(remaining)) return true;
+                        Inventory storage = PlayerStorage.Inventory;
+                        bool buffered = false;
+                        bool placed = SkyIslandInventoryTransaction.TryDeliver(remaining, storage, rest =>
+                        {
+                            if (storage != null && storage.AddItem(rest)) return true;
+                            buffered = OfficialQuestItems.TryPlace(rest, true);
+                            return buffered;
+                        });
+                        if (placed && !buffered) sentToStorage = true;
+                        return placed;
+                    }))
+                    {
+                        Saves.SavesSystem.Save<int>(progressKey, i);
                         return;
                     }
                 }
 
-                // 检查物品是否已初始化
-                if (birthdayCakeTypeId <= 0)
-                {
-                    ModBehaviour.DevLog("[BirthdayCake] 物品未初始化，无法赠送");
-                    return;
-                }
-
-                // 获取玩家角色
-                CharacterMainControl player = null;
-                try
-                {
-                    player = CharacterMainControl.Main;
-                }
-                catch { }
-
-                if (player == null)
-                {
-                    try
-                    {
-                        player = UnityEngine.Object.FindObjectOfType<CharacterMainControl>();
-                    }
-                    catch { }
-                }
-
-                if (player == null)
-                {
-                    ModBehaviour.DevLog("[BirthdayCake] 未找到玩家角色，无法赠送");
-                    return;
-                }
-
-                // 获取玩家背包
-                Item characterItem = player.CharacterItem;
-                if (characterItem == null)
-                {
-                    ModBehaviour.DevLog("[BirthdayCake] 未找到玩家 CharacterItem，无法赠送");
-                    return;
-                }
-
-                Inventory inventory = characterItem.Inventory;
-                if (inventory == null)
-                {
-                    ModBehaviour.DevLog("[BirthdayCake] 未找到玩家背包，无法赠送");
-                    return;
-                }
-
-                // 创建生日蛋糕物品
-                Item cakeItem = ItemAssetsCollection.InstantiateSync(birthdayCakeTypeId);
-                if (cakeItem == null)
-                {
-                    ModBehaviour.DevLog("[BirthdayCake] 创建物品失败");
-                    return;
-                }
-
-                // 尝试添加到背包
-                if (cakeItem != null)
-                {
-                    EquipmentHelper.AddTagToItem(cakeItem, "Special");
-                }
-                if (!inventory.AddAndMerge(cakeItem, 0))
-                {
-                    // 背包满（UD-48）：旧版直接销毁，玩家当年再也收不到也不知道原因。改走官方 SendToPlayer：
-                    // 放不下的进仓库；不在基地或仓库也满时进快递缓冲（官方 PlayerStorage.Push 自带「已送到快递」通知）。
-                    ItemUtilities.SendToPlayer(cakeItem, false, true);
-                    if (cakeItem != null && cakeItem.InInventory != null)
-                    {
-                        Duckov.UI.NotificationText.Push(L10n.T("背包已满，生日蛋糕已放进仓库。", "Inventory full. The Birthday Cake was put in your storage."));
-                    }
-                }
-                // 送到了才走到这里（SendToPlayer 抛异常会落进外层 catch，不写已赠送键）
-                Saves.SavesSystem.Save<bool>(BIRTHDAY_CAKE_GIVEN_KEY, true);
-                ModBehaviour.DevLog("[BirthdayCake] 12月份生日蛋糕已赠送！");
+                Saves.SavesSystem.Save<bool>(giftKey, true);
+                ModBehaviour.DevLog("[BirthdayCake] " + year + " 年生日礼包已发放，共 " + parcel.Count + " 件");
                 ShowBirthdayBanner();
+                string parcelLine = BirthdayCalendar.ParcelLine(year);
+                if (!string.IsNullOrEmpty(parcelLine))
+                {
+                    Duckov.UI.NotificationText.Push(parcelLine);
+                }
+                if (sentToStorage)
+                {
+                    Duckov.UI.NotificationText.Push(L10n.T("背包放不下，礼包里的东西放进仓库了。", "Inventory full. The parcel went into your storage."));
+                }
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[BirthdayCake] 赠送生日蛋糕失败: " + e.Message);
+                ModBehaviour.DevLog("[BirthdayCake] 发放生日礼包失败: " + e.Message);
             }
+            finally
+            {
+                // 已送过的占位物品和本次未交付的余件均未归属玩家。
+                OfficialQuestItems.Discard(parcel);
+            }
+        }
+
+        /// <summary>把今年的礼包整份实例化出来；缺任何一件都销毁已建的并返回 null。</summary>
+        private List<Item> BuildBirthdayParcel(int year)
+        {
+            int researchTypeId, researchCount, keepsakeTypeId;
+            BirthdayCalendar.TryGetYearGift(year, out researchTypeId, out researchCount, out keepsakeTypeId);
+            // 未登记年份的附赠项 TypeID 为 0。共用奖励创建入口跳过空项，缺 prefab 时撤回整份。
+            var gifts = new[]
+            {
+                new OfficialQuestItemStack(birthdayCakeTypeId, 1),
+                new OfficialQuestItemStack(researchTypeId, researchCount),
+                new OfficialQuestItemStack(keepsakeTypeId, 1),
+            };
+            var parcel = new List<Item>();
+            string reason;
+            return OfficialQuestItems.TryCreate(gifts, parcel, out reason) ? parcel : null;
         }
 
         /// <summary>

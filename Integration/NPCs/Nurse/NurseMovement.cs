@@ -36,11 +36,24 @@ namespace BossRush
         private bool waitingForPathResult;
         private int activePathRequestId;
 
+        private CharacterMainControl bellPlayer;
+        private Action<bool> bellRunCompleted;
+        private float bellRunDeadline;
+        private Vector3 bellPathTarget;
+        private const float BellRunTimeout = 20f;
+        private const float BellTargetMovedDistance = 1f;
+        // 坡地上路径终点与玩家有高差、导航网格吸附也有偏差：按水平距离判到达，留出余量。
+        private const float BellArriveRadius = 4f;
+        private const float BellArriveHeight = 2.5f;
+
         /// <summary>是否正在移动</summary>
         public bool IsMoving { get { return moving; } }
 
         /// <summary>是否正在等待路径计算</summary>
         public bool IsWaitingForPath { get { return waitingForPathResult; } }
+
+        /// <summary>是否正在因铃铛召唤跑向玩家</summary>
+        public bool IsRunningToPlayer { get { return bellRunCompleted != null; } }
 
         // 移动参数
         public float walkSpeed = 1.8f;
@@ -102,8 +115,15 @@ namespace BossRush
 
             if (controller != null && controller.IsInDialogue)
             {
+                if (IsRunningToPlayer) StopMoveForDialogue();
                 UpdateMoveAnimation(0f);
                 ApplyGravityOnly();
+                return;
+            }
+
+            if (IsRunningToPlayer)
+            {
+                if (!UpdateBellRun()) ApplyGravityOnly();
                 return;
             }
 
@@ -123,6 +143,12 @@ namespace BossRush
             {
                 ApplyGravityOnly();
             }
+        }
+
+        protected override void OnDisable()
+        {
+            if (IsRunningToPlayer) StopMove();
+            base.OnDisable();
         }
 
         private IEnumerator InitializeDelayed()
@@ -195,6 +221,7 @@ namespace BossRush
                 NPCPathingHelper.StopMovement(
                     ref path, ref currentWaypoint, ref moving,
                     ref waitingForPathResult, UpdateMoveAnimation);
+                if (IsRunningToPlayer) FinishBellRun(false);
                 return false;
             }
 
@@ -205,6 +232,7 @@ namespace BossRush
                     ref path, ref currentWaypoint, ref moving,
                     ref waitingForPathResult, UpdateMoveAnimation,
                     "[NurseNPC]");
+                if (IsRunningToPlayer) OnBellPathEnded();
                 return false;
             }
 
@@ -261,6 +289,7 @@ namespace BossRush
                     path = null;
                     moving = false;
                     UpdateMoveAnimation(0f);
+                    if (IsRunningToPlayer) OnBellPathEnded();
                     return false;
                 }
             }
@@ -306,10 +335,92 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 立即停止当前移动
+        /// 被红绳铜铃召唤后快步跑向玩家
         /// </summary>
+        internal bool TryRunToPlayer(CharacterMainControl player, Action<bool> onCompleted)
+        {
+            if (!isInitialized || !isActiveAndEnabled || seeker == null || AstarPath.active == null
+                || player == null || onCompleted == null || IsRunningToPlayer)
+            {
+                return false;
+            }
+
+            StopMove();
+            bellPlayer = player;
+            bellRunCompleted = onCompleted;
+            bellRunDeadline = Time.time + BellRunTimeout;
+            return true;
+        }
+
+        private bool UpdateBellRun()
+        {
+            if (bellPlayer == null || bellPlayer != CharacterMainControl.Main
+                || bellPlayer.Health == null || bellPlayer.Health.IsDead || Time.time >= bellRunDeadline)
+            {
+                FinishBellRun(false);
+                return false;
+            }
+
+            if (moving || waitingForPathResult) return UpdatePathFollowing(true);
+
+            bellPathTarget = bellPlayer.transform.position;
+            reachedEndOfPath = false;
+            int requestId = ++activePathRequestId;
+            waitingForPathResult = true;
+            try
+            {
+                seeker.StartPath(transform.position, bellPathTarget, p => OnPathComplete(p, requestId));
+            }
+            catch (Exception e)
+            {
+                NPCExceptionHandler.LogAndIgnore(e, "NurseMovement.UpdateBellRun");
+                FinishBellRun(false);
+            }
+            return false;
+        }
+
+        private void OnBellPathEnded()
+        {
+            Vector3 playerPosition = bellPlayer.transform.position;
+            Vector3 offset = playerPosition - transform.position;
+            float height = Mathf.Abs(offset.y);
+            offset.y = 0f;
+            if (height <= BellArriveHeight && offset.sqrMagnitude <= BellArriveRadius * BellArriveRadius)
+            {
+                FinishBellRun(true);
+            }
+            else if ((playerPosition - bellPathTarget).sqrMagnitude <= BellTargetMovedDistance * BellTargetMovedDistance)
+            {
+                FinishBellRun(false);
+            }
+            // 玩家已离开该落点时，下帧用他的新位置重新寻路。
+        }
+
+        /// <summary>立即停止当前移动，并取消尚未抵达的铃铛召唤。</summary>
         public void StopMove()
         {
+            FinishBellRun(false);
+        }
+
+        /// <summary>玩家主动和她说话时停下：人已经在身边，进行中的铃铛召唤算赶到。</summary>
+        internal void StopMoveForDialogue()
+        {
+            FinishBellRun(true);
+        }
+
+        /// <summary>铃铛召唤：离得太远或跑不过来时，直接换到玩家附近的落脚点（调用方保证没有进行中的召唤）。</summary>
+        internal void WarpForBell(Vector3 position)
+        {
+            StopMove();
+            TeleportToFollowPosition(position);
+            verticalVelocity = 0f;
+        }
+
+        private void FinishBellRun(bool arrived)
+        {
+            Action<bool> completed = bellRunCompleted;
+            bellRunCompleted = null;
+            bellPlayer = null;
             reachedEndOfPath = true;
             activePathRequestId++;
             NPCPathingHelper.StopMovement(
@@ -318,6 +429,7 @@ namespace BossRush
                 ref moving,
                 ref waitingForPathResult,
                 UpdateMoveAnimation);
+            if (completed != null) completed(arrived);
         }
 
         /// <summary>
@@ -327,6 +439,12 @@ namespace BossRush
         {
             bool shouldDiscard = controller != null &&
                 (controller.IsInDialogue || controller.IsInStoryDialogue);
+            bool isBellRequest = IsRunningToPlayer && requestId == activePathRequestId;
+            if (isBellRequest && (p == null || p.CompleteState != PathCompleteState.Complete))
+            {
+                FinishBellRun(false);
+                return;
+            }
 
             NPCPathingHelper.HandlePathComplete(
                 p,
@@ -340,6 +458,11 @@ namespace BossRush
                 ref waitingForPathResult,
                 UpdateMoveAnimation,
                 "[NurseNPC]");
+
+            if (isBellRequest && !moving)
+            {
+                FinishBellRun(false);
+            }
         }
 
         private Vector3 GetSharedRandomSpawnPoint()

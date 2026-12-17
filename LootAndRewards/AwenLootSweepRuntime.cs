@@ -570,8 +570,8 @@ namespace BossRush
             }
 
             showMessage(L10n.T(
-                "扫箱令未生效，但返还失败，请查看日志。",
-                "The sweep token didn't take effect, but the refund failed. Check the log."));
+                "扫箱令这趟没生效，回基地检查包裹或稍后再试。",
+                "The sweep token didn't go through. Check your bag or try again shortly."));
             return false;
         }
     }

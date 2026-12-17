@@ -23,6 +23,7 @@ def main():
     output = root / "Build/runtime-regressions/ManualEquipmentRecovery-negative"
     output.mkdir(parents=True, exist_ok=True)
     isolated = Path(tempfile.mkdtemp(prefix="normal-stop-", dir=output))
+    (isolated / ".bossrush-fixture-run").write_text(str(isolated.resolve()), encoding="utf-8")
     for path in paths:
         target = isolated / path
         target.parent.mkdir(parents=True, exist_ok=True)

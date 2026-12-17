@@ -34,6 +34,7 @@ def run(root=ROOT, output_root=None):
     output_root = output_root or root / "Build/runtime-regressions/FieldAdventurePrototypeRuntime"
     output_root.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="sources-", dir=output_root)).resolve()
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     hashes = {str(p): hashlib.sha256((root / p).read_bytes()).hexdigest()
               for p in (RUNTIME, RULES, OFFICIAL)}
     runtime = (root / RUNTIME).read_text(encoding="utf-8-sig")

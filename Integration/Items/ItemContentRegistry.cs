@@ -34,14 +34,18 @@ namespace BossRush
             SkyIslandItems.RegisterConfigurators();
             SkyIslandNavInstrumentConfig.RegisterConfigurator();
             TidegateItems.RegisterConfigurators();
+            if (MoonwatchRaidScene.Enabled) MoonwatchItems.RegisterConfigurators();
             LastShiftItems.RegisterConfigurators();
             CollectibleItems.RegisterConfigurators();
+            BestiaryItems.RegisterConfigurators();
             ItemFactory.RegisterConfigurator(BossRushItemIds.AdventureJournal, OnAdventureJournalLoaded);
             ItemFactory.RegisterConfigurator(FenHuangHalberdIds.WeaponTypeId, OnFenHuangHalberdLoaded);
             ItemFactory.RegisterConfigurator(FrostmourneIds.WeaponTypeId, OnFrostmourneLoaded);
             ItemFactory.RegisterConfigurator(PhantomWitchConfig.ReservedScytheTypeId, OnPhantomWitchScytheLoaded);
             NewWeaponItemConfigurators.RegisterAll();
             ItemFactory.RegisterConfigurator(AstralStaffConfig.TypeId, item => AstralStaffWeaponConfig.TryConfigure(item));
+            NurseBellConfig.RegisterConfigurator();
+            RandomTeleportPotionConfig.RegisterConfigurator();
             EquipmentConfiguratorBootstrap.RegisterAll();
         }
     }

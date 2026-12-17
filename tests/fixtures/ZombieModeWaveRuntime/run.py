@@ -37,10 +37,13 @@ def main():
     runtime = read("ZombieMode/ZombieModeRuntimeModule.cs")
     coop = read("ZombieMode/ZombieModeRuntimeModule_Coop.cs")
     sweep = read("ZombieMode/ZombieModeRuntimeModule_BossSilentDeathSweep.cs")
-    source ="using System; using System.Collections; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.UI; using Cysharp.Threading.Tasks;\nnamespace BossRush {\n"
-    for name in ("ZombieModeLifecyclePhase", "ZombieModeCombatPhase", "ZombieModeEnemyKind", "ZombieModeRunOnlyObjectKind"):
+    objectives = read("ZombieMode/ZombieModeWaveObjectives.cs")
+    source ="using System; using System.Collections; using System.Collections.Generic; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.UI; using Cysharp.Threading.Tasks;\nnamespace BossRush {\n"
+    for name in ("ZombieModeLifecyclePhase", "ZombieModeCombatPhase", "ZombieModeEnemyKind", "ZombieModeRunOnlyObjectKind",
+                 "ZombieModeWaveObjectiveType"):
         source += member(models, "public enum " + name) + "\n"
     source += member(tuning, "public static class ZombieModePhaseGuards") + "\n"
+    source += member(models, "public sealed class ZombieModeBossLifecycleTrack") + "\n"
     settlement_constants = [line.strip() for line in tuning.splitlines()
                             if line.strip().startswith("public const float SettlementMaxWaitSeconds = Pacing.")]
     assert len(settlement_constants) == 1, settlement_constants
@@ -49,7 +52,10 @@ def main():
                       if line.strip().startswith("public const float BossSilentDeathSweepIntervalSeconds = ")
                       and "Performance." not in line]
     assert len(sweep_interval) == 1, sweep_interval
-    source += "\n" + settlement_constants[0] + "\n" + sweep_interval[0] + "\n}\n"
+    spawn_aliases = [line.strip() for line in tuning.splitlines()
+                     if " = Spawn." in line or ("SpawnInterval" in line and " = Pacing." in line)]
+    source += "\n" + settlement_constants[0] + "\n" + sweep_interval[0] + "\n"
+    source += member(tuning, "private static class Spawn") + "\n" + "\n".join(spawn_aliases) + "\n}\n"
     source += "internal sealed partial class ZombieModeRuntimeModule {\n"
     fields = [line.strip() for line in waves.splitlines() if line.strip().startswith((
         "private float zombieModeLastWaveFailureWarningTime", "private bool zombieModeSettlementRunning",
@@ -72,8 +78,29 @@ def main():
         "private void TryStartZombieModeSettlement(",
         "private IEnumerator ZombieModeSettlementCoroutine(",
         "internal static bool IsZombieModeBossWave(",
+        "private void TickZombieModeAmbientZombiePressure(",
+        "internal static bool IsZombieModeAmbientZombieSpawnPhase(",
+        "private bool IsZombieModeKillCountWave(",
+        "private int GetZombieModeNormalZombieSpawnSlots(",
+        "private int GetZombieModePeriodicSpawnCount(",
+        "internal int GetZombieModeAmbientPressureTarget(",
+        "private int GetZombieModePreparationPressureTarget(",
+        "internal static int GetZombieModeWavePressureTarget(",
+        "private int GetZombieModeSpawnBatchSize(",
+        "private int GetZombieModeBaseSpawnBatchSize(",
+        "private float GetZombieModeSpawnIntervalSeconds(",
+        "private float GetZombieModeBaseSpawnIntervalSeconds(",
+        "internal int GetZombieModePacingWave(",
+        "internal static int GetZombieModeWaveCycleIndex(",
+        "internal static int GetZombieModeNormalWaveStageIndex(",
     ):
         source += member(waves, signature) + "\n"
+    # 联机版把批次、间隔与人口上限套了联机封顶（2026-12-17 合并）：基础值、批次 runId 字段与人口上限逐字取自生产。
+    batch_fields = [line.strip() for line in waves.splitlines() if line.strip().startswith("private int zombieModeAmbientSpawnBatchRunId")]
+    assert len(batch_fields) == 1, batch_fields
+    source += batch_fields[0] + "\n"
+    source += member(read("ZombieMode/ZombieModeSpawner.cs"), "private static int GetZombieModeNormalZombiePopulationLimit(") + "\n"
+    source += "internal void TickAmbientForTest(float time) { TickZombieModeAmbientZombiePressure(runState.RunId, time); }\n"
     for signature in (
         "private bool IsZombieModeActive",
         "internal bool AnyZombieModeSafeZoneActive",
@@ -93,13 +120,19 @@ def main():
     for signature in ("private void CaptureCoopZombieRunLease(", "private bool IsCoopZombieRunLeaseCurrent(",
                       "private bool IsCoopZombieLocalAssetCurrent("):
         source += member(coop, signature) + "\n"
-    # Boss 波死亡兜底（2026-11-06）：字段与两个方法逐字取自生产文件。
+    # Boss 波死亡兜底（2026-11-06）：死亡轮询和宽限时间取自生产文件。补刀由 Stubs 代替（替身 Health 没有 Hurt）。
     sweep_fields = [line.strip() for line in sweep.splitlines()
-                    if line.strip().startswith("private float zombieModeBossSilentDeathSweepNextTime;")]
-    assert len(sweep_fields) == 1, sweep_fields
-    source += sweep_fields[0] + "\n"
+                    if line.strip().startswith(("private float zombieModeBossSilentDeathSweepNextTime;",
+                                                "private const float BossBrokenHealthGraceSeconds = "))]
+    assert len(sweep_fields) == 2, sweep_fields
+    source += "\n".join(sweep_fields) + "\n"
     for signature in ("private void SweepZombieModeSilentBossDeaths(", "private void SettleZombieModeUnroutedBoss("):
         source += member(sweep, signature) + "\n"
+    # 2026-12-08: an objective timeout must never kill; the stub Health has no Hurt, so the compile also rejects routing through Hurt.
+    for signature in ("private bool IsZombieModeObjectiveCompleted(", "private bool TickZombieModeWaveObjective(",
+                      "private void TickDefendTowerObjective(", "private void ApplyZombieModeObjectiveTimeoutPenalty("):
+        source += member(objectives, signature) + "\n"
+    source += "internal void ApplyObjectiveTimeoutForTest() { ApplyZombieModeObjectiveTimeoutPenalty(runState.RunId); }\n"
     source += "}}\n"
     generated = OUT / "Production.cs"
     generated.write_text(source, encoding="utf-8")

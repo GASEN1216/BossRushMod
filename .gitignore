@@ -21,6 +21,7 @@ info.ini
 ngm.mp3
 Assets/BirthdayCake.png
 /.cunzhi-memory
+/.workbuddy-ai/
 /Assets/*
 !/Assets/SpawnPoints/
 !/Assets/SpawnPoints/*.json

@@ -1,6 +1,6 @@
 # Astral Staff
 
-The Shadow of the Champion's light staff. Get it from the Chapter 6 Campaign encounter or by beating the Champion in standard BossRush, Infinite Hell, Mode D or a random encounter; never in random item reward pools.
+The Shadow of the Champion's light staff. Get it from the Chapter 6 Campaign encounter or by beating the Champion in standard BossRush, Infinite Hell, From Scratch or a random encounter; never in random item reward pools.
 
 Sand guards wield it too, but drop nothing.
 
@@ -28,7 +28,7 @@ Heavy attacks break the champion's bubbles and sand sharks. Those projectiles do
 
 ## Stats and acquisition
 
-- Quality 6, base damage 42, attack speed 1.45, light range 2.3.
+- Quality 6, base damage 42, attack speed 1.45, light range 2.3, 2 Gem slots.
 - Durability 100; repairable and reforgeable. Base value 78000.
 - Light attacks cost 4 stamina; heavies cost 4 / 7 / 11. Not enough stamina, no release.
 - Accept Chapter 6, enter the arena, and use the sign-up stone while no other mode is running.

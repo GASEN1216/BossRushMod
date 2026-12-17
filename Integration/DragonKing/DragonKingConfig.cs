@@ -705,22 +705,22 @@ namespace BossRush
         /// <summary>
         /// 龙王对话内容（中文）
         /// </summary>
-        public const string ChildProtectionDialogueCN = "孩儿护我！";
+        public const string ChildProtectionDialogueCN = "遗脉，护驾！";
         
         /// <summary>
         /// 龙王对话内容（英文）
         /// </summary>
-        public const string ChildProtectionDialogueEN = "My child, protect me!";
+        public const string ChildProtectionDialogueEN = "Bloodline, shield me!";
         
         /// <summary>
         /// 龙裔遗族对话内容（中文）
         /// </summary>
-        public const string DescendantDialogueCN = "爹爹！";
+        public const string DescendantDialogueCN = "在！别碰龙皇！";
         
         /// <summary>
         /// 龙裔遗族对话内容（英文）
         /// </summary>
-        public const string DescendantDialogueEN = "Father!";
+        public const string DescendantDialogueEN = "Here! Hands off the Dragon Lord!";
         
         /// <summary>
         /// 对话气泡显示时长（秒）

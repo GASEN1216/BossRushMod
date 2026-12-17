@@ -305,6 +305,10 @@ namespace BossRush
                 return;
             }
 
+            int restoreInvested = System.Math.Min(amount, runState.LastSpendFromInvestedPoints);
+            runState.LastSpendFromInvestedPoints = System.Math.Max(0, runState.LastSpendFromInvestedPoints - restoreInvested);
+            runState.RemainingInvestedPoints += restoreInvested;
+            runState.EarnedPurificationPoints += (amount - restoreInvested);
             runState.PurificationPoints += amount;
             ModBehaviour.DevLog("[ZombieMode] Refund purification points: +" + amount + ", reason=" + reason);
         }
@@ -529,6 +533,9 @@ namespace BossRush
             coopZombieStarterGranted = true;
             FinalizeZombieModeEntryResources();
             RememberCoopZombieWallet();
+            // 局外勋章的个人加成：禁卡位按各自勋章；开局免费选卡会抢占全队同步的选卡阶段，联机不发。
+            runState.RemainingBansThisRun = ZombieModeMetaService.GetBanSlotCount();
+            ApplyInitialCorruptionPactForRunStart(run);
         }
 
         private bool CanOfferCoopZombieStart(int run)
@@ -910,7 +917,8 @@ namespace BossRush
                     if (!Enum.TryParse(payload.Text, out reward) || !Enum.IsDefined(typeof(ZombieModeRewardType), reward)) return;
                     if (!IsCoopZombieParticipant(player)) return;
                     string key = participantKey + ":" + runState.CurrentWave + ":" + command.Value;
-                    int maxSelections = IsZombieModeBossWave(runState.CurrentWave) ? owner.GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(runState.CurrentWave) : 1;
+                    // 里程碑波 +1、腐化涌动的额外选卡也算在内；同一序号只认一次，上限只防乱报。
+                    int maxSelections = (IsZombieModeBossWave(runState.CurrentWave) ? owner.GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(runState.CurrentWave) : 1) + 4;
                     int readyWave;
                     if (command.Value < 1 || command.Value > maxSelections || coopZombieRewardReady.TryGetValue(participantKey, out readyWave) && readyWave == runState.CurrentWave) return;
                     if (!coopZombieWorldSelections.Add(key)) return;
@@ -962,6 +970,7 @@ namespace BossRush
         private bool ApplyCoopZombiePersonal(CoopZombiePersonal receipt)
         {
             if (receipt != null && receipt.Kind == "skip-entry") return ApplyCoopZombieSkippedEntry(receipt.Run);
+            if (receipt != null && receipt.Kind == "ammo") return ApplyCoopZombieAmmo(receipt);
             bool current = IsCoopZombieLocalAssetCurrent() && coopZombieWalletRoom == BossRushCoop.RunId && receipt.Run == runState.RunId && runState.LifecyclePhase != ZombieModeLifecyclePhase.None;
             if (current) RememberCoopZombieWallet();
             CoopZombieWallet wallet;
@@ -988,6 +997,7 @@ namespace BossRush
             if (receipt.Kind == "points")
             {
                 runState.PurificationPoints = (int)Math.Min(int.MaxValue, (long)runState.PurificationPoints + Math.Max(1, receipt.Amount));
+                runState.EarnedPurificationPoints = (int)Math.Min(int.MaxValue, (long)runState.EarnedPurificationPoints + Math.Max(1, receipt.Amount));
                 wallet.Points = runState.PurificationPoints;
                 wallet.Received = (int)Math.Min(int.MaxValue, (long)wallet.Received + Math.Max(1, receipt.Amount));
             }
@@ -1002,6 +1012,31 @@ namespace BossRush
                 runState.ExtractionSuccessHandled = true;
                 runState.CombatPhase = ZombieModeCombatPhase.SuccessExit;
             }
+            return true;
+        }
+
+        /// <summary>房主：一次补弹掉落发给每个活着的队友（含自己），各自按自己枪的口径入包。</summary>
+        private void DeliverCoopZombieAmmo(int rounds)
+        {
+            if (coopZombiePersonal == null || rounds <= 0) return;
+            string id = runState.RunId + ":ammo:" + (++coopZombieReceiptSequence);
+            foreach (BossRushCoopPlayer player in BossRushCoop.Players)
+                if (IsCoopZombieParticipant(player) && player.IsAlive)
+                    coopZombiePersonal.Deliver(player.Id, id,
+                        new CoopZombiePersonal { Run = runState.RunId, Kind = "ammo", Amount = rounds }, coopZombieParticipants[player.Id]);
+        }
+
+        /// <summary>
+        /// 收到补弹：只在这一局还在打时入包，同单机一样近战开局不给、手里没枪也不给。
+        /// 过期局或已离开的回执直接确认掉，补弹不攒到下一局。
+        /// </summary>
+        private bool ApplyCoopZombieAmmo(CoopZombiePersonal receipt)
+        {
+            bool current = IsCoopZombieLocalAssetCurrent() && coopZombieWalletRoom == BossRushCoop.RunId
+                && receipt.Run == runState.RunId && runState.LifecyclePhase != ZombieModeLifecyclePhase.None;
+            if (!current || runState.StarterLoadout == ZombieModeStarterLoadout.Melee) return true;
+            int granted = TryGrantZombieModeEnemyDropCaliberAmmo(receipt.Amount);
+            if (granted > 0) RecordZombieModeAggregatedDrop(0, granted, 0, 0);
             return true;
         }
 

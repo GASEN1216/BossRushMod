@@ -35,6 +35,12 @@ namespace BossRush
             if (blacklistIds == null || blacklistIds.Length == 0)
             {
                 blacklistIds = CreateFallbackBlacklistIds();
+                // 鸭科夫百兽志 225 件只从百兽志的掉落、配方与旗帜进度出，不进许愿台、日报与各类品质池。
+                // 号段由常量算出（BestiaryItemIdsGuard 不许在别处写死 500xxx），JSON 里照常逐个列出。
+                for (int id = BestiaryItemIds.First; id <= BestiaryItemIds.Last; id++)
+                {
+                    _blacklist.Add(id);
+                }
             }
 
             foreach (int id in blacklistIds)
@@ -226,6 +232,80 @@ namespace BossRush
                 500199, 500200, 500201, 500202, 500203, 500204, 500205, 500206, 500207, 500208,
                 500209, 500210, 500211, 500212, 500213, 500214, 500215, 500216, 500217, 500218,
                 500219,
+                // 弹弓（百兽志号段外）只从弹弓顽童偶尔掉。
+                BossRushItemIds.Slingshot,
+                // 红绳铜铃（NurseBell）为羽织好感赠礼，不进随机掉落。
+                BossRushItemIds.NurseBell,
+                // 随机传送药剂与年礼手稿只随 12 月生日礼包送，不进随机掉落。
+                BossRushItemIds.RandomTeleportPotion,
+                BossRushItemIds.KeepsakeResearchNotes2026,
+                // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图只从这两条路来，不进随机掉落。
+                BossRushItemIds.BlueprintDragonHelm,
+                BossRushItemIds.BlueprintDragonArmor,
+                BossRushItemIds.BlueprintDragonBreath,
+                BossRushItemIds.BlueprintDragonLordCrown,
+                BossRushItemIds.BlueprintDragonLordMail,
+                BossRushItemIds.BlueprintFenHuangHalberd,
+                BossRushItemIds.BlueprintDragonCannon,
+                BossRushItemIds.BlueprintCloudSoar,
+                BossRushItemIds.RecipeCalmingDrops,
+                BossRushItemIds.BlueprintFrostmourne,
+                BossRushItemIds.BlueprintSoulreaper,
+                BossRushItemIds.BlueprintFrostCrown,
+                BossRushItemIds.BlueprintIceArmor,
+                BossRushItemIds.BlueprintThunderHorn,
+                BossRushItemIds.BlueprintThunderArmor,
+                BossRushItemIds.BlueprintFoldableCover,
+                BossRushItemIds.BlueprintRepairSpray,
+                BossRushItemIds.BlueprintRoadblock,
+                BossRushItemIds.BlueprintBarbedWire,
+                BossRushItemIds.RecipeHomecomingBento,
+                BossRushItemIds.BlueprintGreenearStrawHat,
+                BossRushItemIds.RecipeStarmossSalve,
+                BossRushItemIds.BlueprintMossgauzeMask,
+                BossRushItemIds.BlueprintVinewovenCuirass,
+                BossRushItemIds.BlueprintMirrorgrainPlate,
+                BossRushItemIds.BlueprintStarbrassVisorHelm,
+                BossRushItemIds.BlueprintRainhushEarmuffs,
+                BossRushItemIds.BlueprintOldMailbag,
+                BossRushItemIds.BlueprintWindbreakPack,
+                BossRushItemIds.BlueprintStargazerLensHelm,
+                BossRushItemIds.BlueprintWindbreakHood,
+                BossRushItemIds.MoonwatchDamAccessCard,
+                BossRushItemIds.MoonwatchDamArmoryKey,
+                BossRushItemIds.MoonwatchSealedFilmCanister,
+                BossRushItemIds.MoonwatchLocationClaimSlip,
+                BossRushItemIds.MoonwatchMasterNegativeReel,
+                BossRushItemIds.MoonwatchUncutFinalReel,
+                BossRushItemIds.MoonwatchFreightLiftCrank,
+                BossRushItemIds.MwClapperboard,
+                BossRushItemIds.MwCommuterTicket,
+                BossRushItemIds.MwWorkerBadge,
+                BossRushItemIds.MwSirenLens,
+                BossRushItemIds.MwFilmSplicer,
+                BossRushItemIds.MwGeneratorPlate,
+                BossRushItemIds.MwDirectorMegaphone,
+                BossRushItemIds.MwMoonShard,
+                BossRushItemIds.MoonwatchBreakerBlade,
+                BossRushItemIds.MoonwatchPressureLance,
+                BossRushItemIds.MoonwatchArrivalBell,
+                BossRushItemIds.MoonwatchDutyArmband,
+                BossRushItemIds.MoonwatchFloodLifeVest,
+                BossRushItemIds.MoonwatchAshTreads,
+                BossRushItemIds.MoonwatchBearTrap,
+                BossRushItemIds.MoonwatchBambooBasket,
+                BossRushItemIds.MoonwatchGuideBullhorn,
+                BossRushItemIds.MoonwatchLunarGoggles,
+                BossRushItemIds.MwMeritRosette,
+                BossRushItemIds.MwAbacus,
+                BossRushItemIds.MwVetStethoscope,
+                BossRushItemIds.MwFangString,
+                BossRushItemIds.MwEaveTile,
+                BossRushItemIds.MwStorytellerBlock,
+                BossRushItemIds.MwSouvenirMagnet,
+                BossRushItemIds.MwModelDam,
+                BossRushItemIds.MwLaserReflector,
+                BossRushItemIds.MwMoonChart,
             };
         }
     }

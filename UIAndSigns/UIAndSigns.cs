@@ -71,9 +71,9 @@ namespace BossRush
         /// 旧写法是 red / yellow / green / orange 纯色标签：压在官方暖色提示条上刺眼，收益用红色读起来像扣血。
         /// BossRush 波次、无间炼狱、Mode F 的 ModBehaviour partial 共用这一份。
         /// </summary>
-        internal static readonly string RichDangerTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText) + ">";
-        internal static readonly string RichWarningTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText) + ">";
-        internal static readonly string RichSuccessTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText) + ">";
+        internal static readonly string RichDangerTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText) + ">";
+        internal static readonly string RichWarningTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText) + ">";
+        internal static readonly string RichSuccessTag = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText) + ">";
         
         #endregion
         
@@ -829,9 +829,9 @@ namespace BossRush
                 {
                     foreach (var item in list)
                     {
-                        if (item is BossRushInteractable)
+                        if (item != null && item is BossRushInteractable)
                         {
-                            return false;
+                            return true; // 入口已就绪，停止兜底扫描。
                         }
                     }
                 }

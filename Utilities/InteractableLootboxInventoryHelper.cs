@@ -17,15 +17,16 @@ namespace BossRush
 
         /// <summary>
         /// 交付一件新建的额外战利品：满箱只扩一格，不替换已有物品。
-        /// 接管未挂载实例的所有权；失败时清掉临时实例，已入箱的物品不销毁。
+        /// 接管未挂载实例；普通调用失败时清理，指定保留时由调用方处理仍无主的同一实例。
         /// </summary>
-        internal static bool TryAddExtraItem(Inventory inventory, Item item)
+        internal static bool TryAddExtraItem(Inventory inventory, Item item, bool keepUnownedOnFailure = false)
         {
             if (item == null || item.ParentObject != null) return false;
             try
             {
                 if (inventory == null) return false;
-                if (inventory.GetFirstEmptyPosition(0) < 0)
+                int free = inventory.GetFirstEmptyPosition(0);
+                if (free < 0 || free >= inventory.Capacity)
                 {
                     int contentCount = inventory.Content != null ? inventory.Content.Count : 0;
                     inventory.SetCapacity(Math.Max(inventory.Capacity, contentCount) + 1);
@@ -36,13 +37,14 @@ namespace BossRush
             {
                 ModBehaviour.DevLog("[LootboxInventoryHelper] Extra reward delivery failed: " + e.Message);
                 // 官方 AddAt 在挂载后广播事件；监听者抛错不等于物品没有交付。
-                return inventory != null && item != null && item.InInventory == inventory;
+                return inventory != null && item != null && (item.InInventory == inventory
+                    || (keepUnownedOnFailure && inventory.Content != null && inventory.Content.Contains(item)));
             }
             finally
             {
                 try
                 {
-                    if (item != null && item.ParentObject == null
+                    if (!keepUnownedOnFailure && item != null && item.ParentObject == null
                         && (inventory == null || inventory.Content == null || !inventory.Content.Contains(item)))
                         item.DestroyTree();
                 }

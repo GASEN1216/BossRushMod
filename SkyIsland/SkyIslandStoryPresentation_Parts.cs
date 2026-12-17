@@ -48,8 +48,14 @@ namespace BossRush
             button.colors = colors;
             // 焦点指示物是行边（见 ChoiceFocusLift）：当前项 Accent，移走换回 Stroke。
             // 和行底的 ColorTint 同一个时长渐变（UE-17），不再边框「啪」地跳、底色却在慢慢变。
+            // 焦点与选中栏的强调色画干净细线、常态换回墨笔边（BossRushInkTheme.FitCardStroke）；换回墨笔边时颜色当帧落定，
+            // 渐变途中是半浓的干笔，飞白会闪一下。
             Image stroke = index < buttonStrokes.Count ? buttonStrokes[index] : null;
-            if (stroke != null) stroke.CrossFadeColor(focused ? BossRushUIColors.Accent : RestStroke(index), focusFade, true, true);
+            if (stroke != null)
+            {
+                Color target = focused ? BossRushUIColors.Accent : RestStroke(index);
+                stroke.CrossFadeColor(target, BossRushInkTheme.FitCardStroke(stroke, target) ? focusFade : 0f, true, true);
+            }
         }
 
         /// <summary>行边的常态色：阅读页里正文正在显示的那一栏常亮 WarningText（B-32，见 MarkCurrent），其余 Stroke。</summary>
@@ -319,7 +325,7 @@ namespace BossRush
             text.text = title; text.fontSize = 3; text.alignment = TextAlignmentOptions.Center;
             // 纪念物上方的字不再是远远就亮着的黄字：点位上的光已经把「那里有东西」说清楚了，
             // 字只在走近时浮现，用正文色而不是警示色（它不是警告）。
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.rectTransform.sizeDelta = new Vector2(18, 5);
             // 压在砂岩与云海高光上的世界字要有描边托住（UE-14），共享材质按字体一份。
             Material outlined = BossRushUIKit.GetOutlinedFontMaterial(text.font);

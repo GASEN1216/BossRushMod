@@ -1,7 +1,7 @@
 # Achievement List
 
 ## Overview
-- The mod contains 46 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
+- The mod contains 55 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
 - (Standard+) means a War Writ challenge of Standard or higher.
 
 ::: tip
@@ -78,7 +78,7 @@ War Writ on the Relaxed challenge or a Short / Long March doesn't count for clea
 | Bloodline Collector | Unlock 10 bloodline entries | $200,000 | ★★★ |
 | Every Last One | Unlock 30 bloodline entries | $600,000 | ★★★★ |
 | The Pale Purple One | Hatch a shiny hatchling | $300,000 | ★★★★ |
-| A Name on the Stone (Hidden) | Carve the first name into the memorial | $120,000 | ★★ |
+| Finds Its Way Home | Send a hatchling out on its own and have it come home | $120,000 | ★★ |
 
 ## Codex (Duckov Codex)
 | Achievement | Requirement | Reward | Difficulty |
@@ -93,11 +93,24 @@ War Writ on the Relaxed challenge or a Short / Long March doesn't count for clea
 Kills in the Black Market Duck Cup do not enter the codex and do not advance this group.
 :::
 
+## Moonwatch Vale
+| Achievement | Requirement | Reward | Difficulty |
+| --- | --- | --- | --- |
+| Count Heads First | Hand the uncut final reel to Auntie Bell | $150,000 | ★★★ |
+| Perfect Attendance | Fill all twelve entries in the Moonwatch Dam duty log | $500,000 | ★★★★★ |
+| Breaker Down | Defeat Captain Breaker | $150,000 | ★★★ |
+| Moonfall | Have the rolling prop moon flatten three enemies in one fall | $250,000 | ★★★★ |
+| No Tracks in the Snow | Open the director's safe without leaving a footprint in the ash yard | $250,000 | ★★★★ |
+| Back to the Wild | Have the beasts you set free take down three poachers | $250,000 | ★★★★ |
+| Not a Penny | Defeat the Racketeer without paying protection money | $150,000 | ★★★ |
+| Untouched | Take the treasure without touching a single tripwire | $250,000 | ★★★★ |
+| Facing the Moon | Defeat Wangshu under the open dome at night | $250,000 | ★★★★ |
+
 ## Ultimate
 | Achievement | Requirement | Reward | Difficulty |
 | --- | --- | --- | --- |
 | Completionist | Unlock all achievements | $5,000,000 | ★★★★★ |
 
 ## Statistics
-- Total achievements: 46 (including 3 hidden)
-- Total reward amount: `$20,640,000`
+- Total achievements: 55 (including 2 hidden)
+- Total reward amount: `$22,840,000`

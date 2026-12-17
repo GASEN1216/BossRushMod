@@ -22,21 +22,31 @@ namespace BossRush
         private static readonly Regex LanternRepeatRegex =
             new Regex(@"(.{1,6}?)\1{2,}", RegexOptions.CultureInvariant);
 
-        /// <summary>星灯上墙前的清洗与去重。输入不改，返回新列表（可能为空）。</summary>
+        /// <summary>
+        /// 星灯上墙前的清洗与去重。输入不改，返回新列表（可能为空）。
+        /// 带【生日】标记的是活动周里写的祝福（BirthdayCalendar）：活动周里去掉标记、排在普通心愿前面；活动周外不上墙。
+        /// </summary>
         internal static List<string> FilterLanternWishes(List<string> raw)
         {
             List<string> result = new List<string>();
             if (raw == null || raw.Count == 0) return result;
 
+            bool festival = BirthdayCalendar.FestivalNow;
+            List<string> plainWishes = festival ? new List<string>() : null;
             HashSet<string> seen = new HashSet<string>();
             for (int i = 0; i < raw.Count; i++)
             {
-                string cleaned = CleanLanternWish(raw[i]);
+                string text;
+                bool blessing = BirthdayCalendar.TryStripBlessingTag(raw[i], out text);
+                if (blessing && !festival) continue;
+                string cleaned = CleanLanternWish(text);
                 if (cleaned == null) continue;
                 string key = LanternDedupeKey(cleaned);
                 if (key.Length == 0 || !seen.Add(key)) continue;
-                result.Add(cleaned);
+                if (plainWishes != null && !blessing) plainWishes.Add(cleaned);
+                else result.Add(cleaned);
             }
+            if (plainWishes != null) result.AddRange(plainWishes);
             return result;
         }
 

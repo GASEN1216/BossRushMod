@@ -10,24 +10,42 @@ internal static class Program
         var npc=new ZombieModeTemporaryNpc {ServiceType=name,GameObject=new GameObject(name),ServiceState=new ZombieModeNpcServiceState()};
         npc.ServiceState.MerchantStockRemaining.Add(2); npc.ServiceState.NurseUsesRemaining.Add(2); return npc;
     }
+    private static void TestPurchaseGuarantee()
+    {
+        var state = new ZombieModeRunState { RunId = 7, PurificationPoints = 40, FieldRequisitionCharges = 3, CurrentWave = 1,
+            GuaranteedMerchantPurchasePending = true, GuaranteedMerchantPurchaseMinQuality = 6 };
+        var module = new ZombieModeRuntimeModule(state);
+        state.TemporaryNpcs.Add(Service("Merchant"));
+        ZombieModeNpcCatalog.NormalWaveStock = new[] { new ZombieModeNpcCatalog.MerchantStockEntry {
+            BasePrice = 10, GrantTag = "Armor", GrantMinQuality = 1, GrantMaxQuality = 5, DisplayKey = "armor" } };
+        int delivered = 0;
+        module.ItemGrant = id => { if (id <= 0) return false; delivered = id; return true; };
+        module.AvailableQuality = 4;
+        Assert(module.TryPurchaseZombieModeMerchantStock(7, "Merchant", 0) && delivered == 4
+            && state.GuaranteedMerchantPurchasePending, "ordinary stock keeps the pending guarantee");
+        module.AvailableQuality = 6;
+        Assert(module.TryPurchaseZombieModeMerchantStock(7, "Merchant", 0) && delivered == 6
+            && !state.GuaranteedMerchantPurchasePending, "qualified stock consumes the guarantee once");
+    }
+
     private static void TestServiceTransactions()
     {
-        var state=new ZombieModeRunState {RunId=7,PurificationPoints=100,CurrentWave=1};
+        var state=new ZombieModeRunState {RunId=7,PurificationPoints=100,FieldRequisitionCharges=3,CurrentWave=1};
         var module=new ZombieModeRuntimeModule(state);
         var merchant=Service("Merchant"); var nurse=Service("Nurse"); state.TemporaryNpcs.Add(merchant); state.TemporaryNpcs.Add(nurse);
         ZombieModeNpcCatalog.NormalWaveStock=new[] {new ZombieModeNpcCatalog.MerchantStockEntry {BasePrice=20,TypeId=4,DisplayKey="grant"}};
         ZombieModeNpcCatalog.BossNodeStock=ZombieModeNpcCatalog.NormalWaveStock;
         ZombieModeNpcCatalog.NurseServices=new[] {new ZombieModeNpcCatalog.NurseServiceEntry {BasePrice=15,ServiceKey="heal"}};
         int calls=0;
-        module.ItemGrant=id=> {calls++; Assert(state.PurificationPoints==80,"Merchant must deduct before item delivery"); Assert(merchant.ServiceState.MerchantStockRemaining[0]==2,"Stock must not decrease before delivery"); return false;};
+        module.ItemGrant=id=> {calls++; Assert(state.FieldRequisitionCharges==2,"Merchant must deduct requisition before item delivery"); Assert(merchant.ServiceState.MerchantStockRemaining[0]==2,"Stock must not decrease before delivery"); return false;};
         Assert(!module.TryPurchaseZombieModeMerchantStock(8,"Merchant",0) && calls==0,"Stale run must not deliver rewards");
-        Assert(!module.TryPurchaseZombieModeMerchantStock(7,"Merchant",0) && state.PurificationPoints==100 && merchant.ServiceState.MerchantStockRemaining[0]==2,"Failed item delivery must refund without consuming stock");
-        module.ItemGrant=id=> {Assert(state.PurificationPoints==80,"Successful grant must also follow deduction"); return true;};
-        Assert(module.TryPurchaseZombieModeMerchantStock(7,"Merchant",0) && state.PurificationPoints==80 && merchant.ServiceState.MerchantStockRemaining[0]==1,"Successful delivery must consume exactly one stock");
-        module.NurseEffect=id=> {Assert(state.PurificationPoints==65,"Nurse effect must follow deduction"); return false;};
-        Assert(!module.TryUseZombieModeNurseService(7,"Nurse",0) && state.PurificationPoints==80 && nurse.ServiceState.NurseUsesRemaining[0]==2,"Failed healing must refund without consuming uses");
+        Assert(!module.TryPurchaseZombieModeMerchantStock(7,"Merchant",0) && state.FieldRequisitionCharges==3 && merchant.ServiceState.MerchantStockRemaining[0]==2,"Failed item delivery must refund requisition without consuming stock");
+        module.ItemGrant=id=> {Assert(state.FieldRequisitionCharges==2,"Successful grant must also follow deduction"); return true;};
+        Assert(module.TryPurchaseZombieModeMerchantStock(7,"Merchant",0) && state.FieldRequisitionCharges==2 && merchant.ServiceState.MerchantStockRemaining[0]==1,"Successful delivery must consume exactly one stock");
+        module.NurseEffect=id=> {Assert(state.FieldRequisitionCharges==1,"Nurse effect must follow deduction"); return false;};
+        Assert(!module.TryUseZombieModeNurseService(7,"Nurse",0) && state.FieldRequisitionCharges==2 && nurse.ServiceState.NurseUsesRemaining[0]==2,"Failed healing must refund requisition without consuming uses");
         module.NurseEffect=id=>true;
-        Assert(module.TryUseZombieModeNurseService(7,"Nurse",0) && state.PurificationPoints==65 && nurse.ServiceState.NurseUsesRemaining[0]==1,"Successful healing must consume one use");
+        Assert(module.TryUseZombieModeNurseService(7,"Nurse",0) && state.FieldRequisitionCharges==1 && nurse.ServiceState.NurseUsesRemaining[0]==1,"Successful healing must consume one use");
     }
     private static void TestEventOwnership()
     {
@@ -69,8 +87,48 @@ internal static class Program
         Assert(state.TemporaryRealNpcs.Count==0 && created==null && retained==null,"Run completion must destroy all real NPCs");
         Assert(Probe.Trace[0]=="shop:ZombieMode_TemporaryRealNpc_Courier" && Probe.Trace[4]=="sweep:ZombieMode_TemporaryRealNpc_Courier" && Probe.Trace[5]=="destroy:ZombieMode_TemporaryRealNpc_Courier","Real NPC reverse cleanup must close all five services before destroy");
     }
+    private static void TestTemporaryNpcChoices()
+    {
+        var node = new ZombieModeRewardNode { Wave = 2, RemainingSelections = 3 };
+        var state = new ZombieModeRunState
+        {
+            RunId = 7, CurrentWave = 2, CombatPhase = ZombieModeCombatPhase.RewardSelection, CurrentRewardNode = node
+        };
+        var module = new ZombieModeRuntimeModule(state) { RerolledReward = ZombieModeRewardType.TempNurseNpc };
+        node.Options.Add(ZombieModeRewardType.TempNurseNpc);
+        module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurseNpc);
+        Assert(node.RemainingSelections == 2 && module.DeliveredNpcRewards.Count == 0,
+            "first NPC choice is held until the preparation zone is ready");
+        module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurseNpc);
+        Assert(node.RemainingSelections == 2, "a duplicate NPC option cannot consume another choice");
+        node.Options.Add(ZombieModeRewardType.TempNurse);
+        module.RerolledReward = ZombieModeRewardType.Heal;
+        module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurse);
+        module.RewardDeliveryFailed = true;
+        module.SelectZombieModeReward(7, ZombieModeRewardType.Heal);
+        Assert(state.CurrentRewardNode == node && module.DeliveredNpcRewards.Count == 0,
+            "failed last choice preserves the pending NPCs");
+        module.RewardDeliveryFailed = false;
+        module.SelectZombieModeReward(7, ZombieModeRewardType.Heal);
+        module.SelectZombieModeReward(7, ZombieModeRewardType.Heal);
+        Assert(state.CurrentRewardNode == null &&
+            string.Join(",", module.DeliveredNpcRewards) == "Preparation:NurseNpc,Preparation:Nurse:False",
+            "both pending NPCs are delivered once in selection order after entering preparation");
+
+        node = new ZombieModeRewardNode { Wave = 5, BossNode = true };
+        node.Options.Add(ZombieModeRewardType.TempNurse);
+        state.CurrentWave = 5;
+        state.CurrentRewardNode = node;
+        state.CombatPhase = ZombieModeCombatPhase.RewardSelection;
+        module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurse);
+        Assert(module.DeliveredNpcRewards.Count == 3 && module.DeliveredNpcRewards[2] == "ExtractionOpportunity:Nurse:True",
+            "the last boss choice retains the original extraction opportunity and boss stock");
+    }
+
     public static int Main()
     {
+        TestTemporaryNpcChoices();
+        TestPurchaseGuarantee();
         TestServiceTransactions(); TestEventOwnership(); TestNpcBindingAndRecycle(); SpreadRegression.Run();
         Console.WriteLine("ZombieModeRewardRuntime PASS: service deduction/refund, event ownership, cleanup order, NPC binding/recycling"); return 0;
     }

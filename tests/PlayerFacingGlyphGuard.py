@@ -28,6 +28,8 @@ SKIP_TOP = {
 SKIP_FILES = {
     # 这里的字符串全部进 BossRushTestReports/<runId>/summary.md，由 owner / AI 用编辑器读。
     'DebugAndTools/F3GameplayValidationAutotestJudges.cs',
+    # 同上：判据文件按行数预算拆出的同一 partial（特效像素探针的读数只进 summary.md）。
+    'DebugAndTools/F3GameplayValidationAutotestFxProbeJudges.cs',
 }
 
 #: 单点例外：确认过实机能显示、且换掉反而更差的。加一条要写清依据。

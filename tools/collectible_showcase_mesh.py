@@ -257,4 +257,6 @@ def main():
     print('MESH_PASS' if not errors else 'MESH_FAIL %d' % len(errors))
 
 
-main()
+# 百兽志巢穴主身体（tools/bestiary_body_mesh.py）import 本文件复用导入、减面、换算与写网格；Blender --python 跑本文件时模块名是 __main__。
+if __name__ == '__main__':
+    main()

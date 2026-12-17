@@ -27,6 +27,7 @@ def main():
     out = ROOT / "Build/runtime-regressions/ResidualSunShield"
     out.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="source-", dir=out))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     damage_path = ROOT / "ZombieMode/ZombieModeDamageRuntime.cs"
     damage = damage_path.read_text(encoding="utf-8-sig")
     source = "using System; using UnityEngine; namespace BossRush { internal static class ZombieModeDamageRuntime {\n"

@@ -197,13 +197,17 @@ namespace BossRush
                 return;
             }
 
-            if (runState.OptionRuntime.ProjectileTridentStacks <= 0 &&
-                runState.OptionRuntime.ProjectileShotgunSprayStacks <= 0)
+            if (runState.OptionRuntime.ProjectileTridentStacks > 0 ||
+                runState.OptionRuntime.ProjectileShotgunSprayStacks > 0)
             {
-                return;
+                RebuildZombieModeProjectileSpreadState();
             }
 
-            RebuildZombieModeProjectileSpreadState();
+            if (runState.OptionRuntime.MeleeSweepRangeStacks > 0 ||
+                runState.OptionRuntime.ProjectileArmorBreakStacks > 0)
+            {
+                RebuildZombieModeMeleeWeaponModifiers();
+            }
         }
 
         private void TryAddZombieModeGunStatRuntimeModifier(ZombieModeProjectileSpreadSnapshot snapshot, Item item, string statName, float delta)

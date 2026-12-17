@@ -54,6 +54,11 @@ namespace BossRush
                 curse = PickCurse(curse);
                 flinchLeft = 0f;
                 acts.Clear();
+                if (Trials.IsRaidMode && bloodDebtHits > 0)
+                {
+                    bloodDebtHits = 0;
+                    Trials.MarkPlayerStatsDirty();
+                }
                 ModBehaviour.DevLog("[BossRush] [出征令战规] 第 " + (wave + 1) + " 波厄运：" + curse);
             }
             RefreshHud(false);
@@ -79,7 +84,7 @@ namespace BossRush
             {
                 line = (Level >= 2 ? L10n.T("重厄 · ", "Dire Hex · ") : L10n.T("厄运 · ", "Hex · ")) + ArenaTrialsTuning.CurseName(curse);
             }
-            ArenaExpeditionHud.SetTrialLines(omen, line, animateOmen);
+            Trials.DispatchTrialLines(omen, line, animateOmen);
         }
 
         internal override void Tick(float deltaTime)
@@ -171,6 +176,11 @@ namespace BossRush
             {
                 // 直接走 Health.AddHealth：不乘玩家的 HealGain，击杀回多少就是多少
                 player.Health.AddHealth(player.Health.MaxHealth * fraction);
+                if (Trials.IsRaidMode && boss && bloodDebtHits > 0)
+                {
+                    bloodDebtHits = 0;
+                    Trials.MarkPlayerStatsDirty();
+                }
             }
             catch (Exception) { }
             finally

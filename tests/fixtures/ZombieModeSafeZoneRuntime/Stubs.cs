@@ -240,7 +240,14 @@ namespace BossRush
         private readonly ZombieModeRunState runState;
         internal ZombieModeRuntimeModule(ZombieModeRunState state) { runState = state; }
         private void UpdateZombieModeSafeZoneVisual() { Probe.Trace.Add("visual:" + runState.RunId); }
+        internal void MarkObjectiveEliteForTest(ZombieModeEnemyRuntimeMarker marker) { activeZombieModeObjectiveElites.Add(marker); }
+        // 精英匣折星与正打开箱子的关闭由 RuntimeOwnership 执行；本夹具只放普通掉落，走到这些入口即失败。
+        private void CloseZombieModeLootboxIfOpen(InteractableLootbox box) { throw new InvalidOperationException("Elite lootbox path is covered by RuntimeOwnership"); }
+        private static int CalculateZombieModeLootboxStarValue(InteractableLootbox box, int fallback) { throw new InvalidOperationException("Elite lootbox path is covered by RuntimeOwnership"); }
+        private void SpawnZombieModeDeathStars(int runId, UnityEngine.Vector3 position, int totalValue, int starCount) { throw new InvalidOperationException("Elite lootbox path is covered by RuntimeOwnership"); }
+        private void RecordZombieModeAggregatedDrop(int stars, int ammo, int eliteBoxes, int convertedBoxes) { throw new InvalidOperationException("Elite lootbox path is covered by RuntimeOwnership"); }
     }
+    public sealed class InteractableLootbox : UnityEngine.MonoBehaviour { }
 }
 namespace UnityEngine
 {

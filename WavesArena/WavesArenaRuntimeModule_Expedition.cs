@@ -201,6 +201,7 @@ namespace BossRush
                     ModBehaviour.DevLog("[BossRush] [WARNING] 出征令词缀身体阵营兜底失败: " + teamEx.Message);
                 }
                 character.gameObject.name = "BossRush_Affix_" + preset.displayName;
+                if (IsDaXingXingPreset(preset)) bossRushOwnedDaXingXing.Add(character);
                 character.dropBoxOnDead = false;
                 if (InfiniteHellMode) ApplyInfiniteHellScaling(character, preset);
                 ApplyBossStatMultiplier(character);
@@ -348,7 +349,8 @@ namespace BossRush
         /// <summary>切图 / 模块销毁：本局快照与角标一起收掉。</summary>
         private static void EndExpeditionRun()
         {
-            ArenaTrials.End();
+            // 场景通知也会在普通出击换层时到达，险境战规由险境会话收尾。
+            if (ArenaTrials.Active != null && !ArenaTrials.Active.IsRaidMode) ArenaTrials.End();
             ArenaExpeditionState.End();
             ArenaInkTitleCard.Stop();
             ArenaExpeditionOrderPanel.Close();

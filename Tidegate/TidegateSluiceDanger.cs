@@ -85,7 +85,7 @@ namespace BossRush
             if (range > (Approach + 3f) * (Approach + 3f)) approached = heardFlow = false;
             if (core && !inMarkedCore)
             {
-                announce(L10n.T("吸水口！马上横向游出红圈，留满 4 秒会被卷进闸底。", "Intake! Swim sideways out of the red ring. Stay four seconds and the gate pulls you under."), true);
+                announce(L10n.T("吸水口！快横向游出漩涡，稍有迟疑就会被卷进闸底。", "Intake! Swim sideways out of the whirlpool before the undertow drags you under."), true);
                 PlayAlarm();
                 approached = heardFlow = true;
             }
@@ -93,7 +93,7 @@ namespace BossRush
             {
                 if (active)
                 {
-                    announce(L10n.T("大闸正在泄水。橙圈里是吸水口，会致命；沿两侧绕行。", "The sluice is discharging. The orange ring marks a lethal intake. Go around either side."), true);
+                    announce(L10n.T("大闸正在泄水，前方暗流翻涌处是致命吸水口，沿两侧绕行！", "The sluice is discharging! Swirling water ahead marks a lethal intake--skirt around the sides!"), true);
                     PlayAlarm();
                     heardFlow = true;
                 }

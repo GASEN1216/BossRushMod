@@ -1,4 +1,4 @@
-## Inferno Emperor's Realm-Breaking Halberd
+## Skyburner Dragon Lord's Halberd
 
 ### Role
 
@@ -7,6 +7,7 @@ The most mechanically rich melee weapon in the mod: three-hit combo, Dragon Flam
 ### Stats
 
 - **Type**: Melee / **Quality**: 7 / **Element**: Fire / **Drop**: Dragon Lord (15%) / Kept on death while equipped in its slot; not if it's just in the backpack
+- **Craft**: blueprint from Dingdang (Dragonfire Forge -6); Workbench, 6 Reverse Scales, 12 Ember Seeds, 40 Advanced Weapon Parts, 40 Crimson Core Fragments, 7 Totem: Fire RES III
 - Dmg 55 / Speed 2.2 / Range 2.5m / Crit 10% / Crit Dmg 2.0x / Pierce 6 / Bleed 15%
 - Block 1 / Stamina 6/hit / Hit Delay 0.12s / Move Speed 110% / Gem Slots 2
 
@@ -23,9 +24,9 @@ Every hit: +15 fire bonus, 2s burn, +1 Dragon Flame Mark.
 ### Dragon Flame Mark
 
 - Max 5 stacks / 6s duration (refreshed on hit)
-- **Detonated by Dragon Emperor Fissure** — 30 dmg/stack (5 stacks = 150 bonus damage)
+- **Detonated by Dragon Lord Fissure** — 30 dmg/stack (5 stacks = 150 bonus damage)
 
-### Dragon Emperor Fissure (Right Click)
+### Dragon Lord Fissure (Right Click)
 
 - **Cooldown**: 5s / **Stamina**: 20
 - Hold to show the jump arc (orange = clear, red = blocked), release to leap
@@ -44,6 +45,6 @@ Every hit: +15 fire bonus, 2s burn, +1 Dragon Flame Mark.
 
 - Hit 2 launches, Hit 3 pulls: enemies end up bunched for the Fissure
 - Use the arc and land in the densest cluster; don't leap blind
-- Dragon King Set dash → close gap → combo → slam
+- Dragon Lord Set dash → close gap → combo → slam
 
 [tip] High skill ceiling; learn the combo rhythm and leap timing first.

@@ -127,7 +127,7 @@ def check(raw):
     for number, code, in_dev in directive_frames(raw[RUNNER]):
         if ("StartLastShiftDrillFromF3" in code or "TryStartLastShiftDrill" in code) and not in_dev:
             errors.append(RUNNER + ":%d 在 #if BOSSRUSH_DEV 之外引用了末班编组站演练入口（正式构建的 F3 面板不许有这个按钮）" % number)
-    if "StartLastShiftDrillFromF3" not in clean[RUNNER] or "BossRushUIColors.Warning, StartLastShiftDrillFromF3);" not in clean[RUNNER]:
+    if "StartLastShiftDrillFromF3" not in clean[RUNNER] or "BossRushHudColors.Warning, StartLastShiftDrillFromF3);" not in clean[RUNNER]:
         errors.append("F3 验收页上没有末班编组站演练按钮（独立入口，警示色）")
     handler = body_of(clean[RUNNER], "private void StartLastShiftDrillFromF3()") or ""
     if "F3GameplayValidationRunner.TryStartLastShiftDrill(this, out reason)" not in handler:

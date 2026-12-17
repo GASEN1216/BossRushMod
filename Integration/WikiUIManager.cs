@@ -56,14 +56,14 @@ namespace BossRush
         private const float UnrollSeconds = 0.6f;
 
         // 水墨配色（与 ArenaExpeditionOrderPanel 同源）
-        private static readonly Color SelectedFill = new Color(0.175f, 0.145f, 0.115f, 0.97f);
-        private static readonly Color IdleFrame = new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.28f);
-        private static readonly Color NoticePaper = new Color(0.800f, 0.725f, 0.585f, 0.985f);
+        private static readonly Color SelectedFill = BossRushUIColors.SurfaceSelected;
+        private static readonly Color IdleFrame = new Color(0f, 0f, 0f, 0f);
+        private static readonly Color NoticePaper = new Color(0.965f, 0.915f, 0.820f, 1f);
         private static readonly Color NoticeInk = new Color(0.120f, 0.090f, 0.070f, 1f);
         private static readonly Color NoticeInkSoft = new Color(0.300f, 0.240f, 0.185f, 1f);
         private static readonly Color NoticeCinnabar = new Color(0.560f, 0.130f, 0.100f, 1f);
-        private static readonly Color RodWood = new Color(0.095f, 0.065f, 0.048f, 1f);
-        private static readonly Color RodCap = new Color(0.560f, 0.430f, 0.180f, 1f);
+        private static readonly Color RodWood = new Color(0.420f, 0.270f, 0.170f, 1f);
+        private static readonly Color RodCap = new Color(0.310f, 0.190f, 0.120f, 1f);
         private static readonly Color Stain = new Color(0.420f, 0.280f, 0.140f, 0.10f);
 
         // ============================================================================

@@ -14,6 +14,12 @@
     <Compile Include="EntryPreparation.cs" />
     <Compile Include="GChildProtection.cs" />
     <Compile Include="ExtractionFlows.cs" />
+    <Compile Include="BestiaryTrialGround.cs" />
+    <Compile Include="BestiarySubjectEvidence.cs" />
+    <Compile Include="BestiaryWeaponLoanFixture.cs" />
+    <Compile Include="BestiaryBaitReceipts.cs" />
+    <Compile Include="BestiaryHordeSchedulingFixture.cs" />
+    <Compile Include="BestiarySamplingFixture.cs" />
     <Compile Include="../../../DebugAndTools/ResourcePerformanceMetrics.cs" />
     <Compile Include="../../../Build/f3-validation-execution/ProductionCase.cs" />
     <Compile Include="../../../DebugAndTools/ValidationCoroutineStack.cs" />

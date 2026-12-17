@@ -111,6 +111,14 @@ namespace BossRush
                     }
                 }
             }
+
+            if (IsZombieModeDamageFromMeleeWeapon(damageInfo))
+            {
+                HandleZombieModeMeleeHitEffects(runId, player, victim, marker, damageInfo, options);
+            }
+
+            HandleZombieModeSynergyOnHurt(runId, player, victim, marker, damageInfo, options);
+            HandleZombieModeClassHurtEffects(runId, player, victim, marker, damageInfo, options);
         }
 
         internal void HandleZombieModeOptionHealthDead(
@@ -167,19 +175,44 @@ namespace BossRush
                     TriggerZombieModeDoomPulse(runId, stacks);
                 }
             }
+
+            HandleZombieModeSynergyOnDead(runId, player, victim, marker, damageInfo, options);
+            HandleZombieModeClassKillEffects(runId, player, victim, damageInfo, options);
         }
 
         private static void TryApplyZombieModeTriggerLifesteal(CharacterMainControl player, ZombieModeOptionRuntimeState options)
         {
-            if (options.TriggerLifestealChancePercent <= 0 || player == null || player.Health == null)
+            if (player == null || player.Health == null)
             {
                 return;
             }
 
+            float corruptionLifestealRate = options.CorruptionLifestealRate;
+
+            bool hasBloodSynergy = options.SynergyCounts != null &&
+                                   options.SynergyCounts[(int)ZombieModeSynergyLineage.Blood] >= ZombieModeSynergyCatalog.Tier1Threshold;
             int chance = Mathf.Min(ZombieModeLifestealChanceCapPercent, options.TriggerLifestealChancePercent);
+            int heal = Mathf.Max(1, options.TriggerLifestealHealAmount);
+            if (hasBloodSynergy)
+            {
+                chance = chance > 0 ? Mathf.Min(60, chance + 10) : 12;
+                heal += 1;
+            }
+
+            if (corruptionLifestealRate > 0f)
+            {
+                chance = Mathf.Clamp(chance + Mathf.RoundToInt(corruptionLifestealRate * 100f), 0, 75);
+                heal += corruptionLifestealRate >= 0.14f ? 2 : 1;
+            }
+
+            if (chance <= 0)
+            {
+                return;
+            }
+
             if (UnityEngine.Random.value <= chance / 100f)
             {
-                player.Health.AddHealth(Mathf.Max(1, options.TriggerLifestealHealAmount));
+                player.Health.AddHealth(heal);
             }
         }
 
@@ -219,13 +252,16 @@ namespace BossRush
                 return;
             }
 
+            float scale = GetZombieModeExplosionScale();
+            float scaledRadius = radius * scale;
+            float scaledDamage = damage * scale;
             ZombieModeRuntimeModule.DeferExplosion(owner, runState, runId,
                 () => IsZombieModeRunValid(runId), () =>
             {
                 try
                 {
                     DamageInfo info = new DamageInfo(player);
-                    info.damageValue = damage;
+                    info.damageValue = scaledDamage;
                     info.damagePoint = position;
                     Vector3 normal = player.transform.position - position;
                     info.damageNormal = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.up;
@@ -233,7 +269,7 @@ namespace BossRush
                     info.isFromBuffOrEffect = true;
                     LevelManager.Instance.ExplosionManager.CreateExplosion(
                         position,
-                        radius,
+                        scaledRadius,
                         info,
                         ExplosionFxTypes.normal,
                         0.35f,

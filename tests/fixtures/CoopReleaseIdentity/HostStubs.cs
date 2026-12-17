@@ -114,6 +114,8 @@ namespace Duckov.Modding
     public class ModManager : UnityEngine.MonoBehaviour
     {
         public static ModManager Instance;
+        // 联机版入口在核心载入前扫这张表，替 LiteNetLibLoader 先载 LiteNetLib（官方 ModManager.modInfos 同为静态表）。
+        public static List<ModInfo> modInfos = new List<ModInfo>();
         public static event Action<ModInfo, ModBehaviour> OnModActivated;
         public static event Action<ModInfo, ModBehaviour> OnModWillBeDeactivated;
         public static event Action OnModStatusChanged;
@@ -164,3 +166,13 @@ namespace Duckov.Modding
     }
 }
 namespace Other { public sealed class ModBehaviour : Duckov.Modding.ModBehaviour { } }
+
+namespace Saves
+{
+    public static class SavesSystem
+    {
+        public static readonly Dictionary<string, object> Globals = new Dictionary<string, object>();
+        public static T LoadGlobal<T>(string key, T defaultValue = default(T))
+        { object value; return Globals.TryGetValue(key, out value) ? (T)value : defaultValue; }
+    }
+}

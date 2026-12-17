@@ -461,10 +461,10 @@ namespace BossRush
             float tickInterval,
             string cloudName,
             Color cloudColor,
-            bool followSourcePosition)
+            bool followSourcePosition, bool shelteredBySafeZone = false)
         {
             ZombieModeRuntimeModule module = zombieModeRuntimeModule;
-            if (module != null) module.SpawnZombieModeDamageCloud(runId, source, origin, radius, duration, damagePerSecond, tickInterval, cloudName, cloudColor, followSourcePosition);
+            if (module != null) module.SpawnZombieModeDamageCloud(runId, source, origin, radius, duration, damagePerSecond, tickInterval, cloudName, cloudColor, followSourcePosition, shelteredBySafeZone);
         }
 
         public void TryExecuteZombieModeHarasserProjectileImpact(

@@ -24,7 +24,7 @@ namespace BossRush
         {
             GameObject panel = new GameObject("TidegateProgressDebugControls", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(parent, false);
-            panel.GetComponent<Image>().color = BossRushUIColors.SurfaceRaised;
+            panel.GetComponent<Image>().color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(panel.GetComponent<Image>(), 10);
             VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
@@ -37,9 +37,9 @@ namespace BossRush
                 L10n.T("清空进度：剧情回到新档，收走信、潮汐怀表、阀门手轮和防水袋，在基地等阿稳重新送信（只限专用测试档）。跳潮相：在潮闸镇里用，不用干等涨落。",
                     "Reset progress: the story returns to a fresh save and the letter, tide pocket watch, valve handwheel and dry bag are removed; wait at base for Awen to deliver the letter again (test save only). Jump tide: use it inside Tidegate instead of waiting for the tide."),
                 18, 84);
-            Button(panel.transform, L10n.T("清空潮闸镇进度", "Reset Tidegate progress"), BossRushUIColors.Danger, () => Confirm(host, report, panel));
-            Button(panel.transform, L10n.T("潮相跳到下一相", "Jump to the next tide phase"), BossRushUIColors.SurfaceRaised, () => JumpPhase(host, report));
-            Button(panel.transform, L10n.T("潮相回到真实时钟", "Return the tide to the real clock"), BossRushUIColors.SurfaceRaised, () => ResetPhase(host, report));
+            Button(panel.transform, L10n.T("清空潮闸镇进度", "Reset Tidegate progress"), BossRushHudColors.Danger, () => Confirm(host, report, panel));
+            Button(panel.transform, L10n.T("潮相跳到下一相", "Jump to the next tide phase"), BossRushHudColors.SurfaceRaised, () => JumpPhase(host, report));
+            Button(panel.transform, L10n.T("潮相回到真实时钟", "Return the tide to the real clock"), BossRushHudColors.SurfaceRaised, () => ResetPhase(host, report));
         }
 
         private static void Button(Transform parent, string label, Color color, UnityEngine.Events.UnityAction onClick)
@@ -69,7 +69,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(text);
             text.text = value;
             text.fontSize = size;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.raycastTarget = false;
             child.GetComponent<LayoutElement>().preferredHeight = height;
             return text;

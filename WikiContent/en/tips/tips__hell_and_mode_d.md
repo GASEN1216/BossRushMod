@@ -5,7 +5,7 @@
 - No end. Bosses gain +2% stats per wave, stacking forever. **Survive as long as you can.**
 
 #### Prep
-- Dragon King Set (dash + 80% fire refund) is your lifeline late; Cloud Soar I for aerial dodging, Reverse Scale for emergencies.
+- Dragon Lord Set (dash + 80% fire refund) is your lifeline late; Cloud Soar I for aerial dodging, Reverse Scale for emergencies.
 
 #### Pacing
 - **Weighted Boss draws start on wave 1**, so a Dragon Lord or one of the Four Horsemen can appear immediately.

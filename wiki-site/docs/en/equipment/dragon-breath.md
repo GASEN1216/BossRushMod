@@ -13,6 +13,7 @@
 Your first custom gun, fire element, from Dragon Descendant. Modest on paper; the **% max HP burn** does the real work against high-HP bosses.
 
 - **Drop**: Dragon Descendant 10%; drops on death.
+- **Craft**: blueprint from Dingdang (Dragonfire Forge -4); Workbench, 8 Dragon Seeds, 10 Metal Fuel Drums, 40 Crimson Core Fragments, 30 Advanced Weapon Parts, 7 Totem: Fire RES III
 - Uses BR ammunition and deals direct-hit damage to zombies.
 
 ## Stats

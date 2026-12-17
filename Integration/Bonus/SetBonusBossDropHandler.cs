@@ -1,9 +1,11 @@
 // ============================================================================
-// SetBonusBossDropHandler.cs - 冰霜/雷霆套装的原版 Boss 额外掉落
+// SetBonusBossDropHandler.cs - 冰霜/雷霆套装与 Boss 蓝图的额外掉落
 // ============================================================================
 // 模块说明：
 //   雷霆套装 ← 官方风暴区 Boss（Cname_StormBoss1..5，四骑士 / 口口口口等）
 //   冰霜套装 ← 官方「???」Boss（Cname_Boss_Blue，霜之哀伤也从它额外掉落，两条互不影响）
+//   蓝图（NpcQuestCatalog 500461–500466）：同一格 roll 里套装件没中时，再有一小段掉一张还没录入、身上也没带着的——
+//     「???」给霜之哀伤 / 霜冠 / 寒冰铠甲，风暴区给雷神之角 / 雷霆战甲，幽灵女巫给噬魂挽歌（女巫没有套装件，只这一段）。
 //
 //   接入点是 Harmony 的 CharacterMainControl.OnDead 前缀（Patches/Combat/CharacterOnDeadPatch.cs），
 //   **不是** BossRush 奖励箱专用的 AddBossSpecialLootToLootboxCoroutine——所以原版地图里
@@ -17,7 +19,7 @@
 //     2. TryConsumePendingAsWorldDrop        —— 无间炼狱（两种箱子都没有，只能落地）
 //     3. CancelPendingBossRushLootboxDrop    —— Finalize 撤销
 //
-//   掉率：单格共享 roll，头 20% / 甲 20% / 60% 空。掉落黑名单不影响这里——
+//   掉率：单格共享 roll，头 20% / 甲 20% / 蓝图 6% / 其余空；幽灵女巫蓝图 10%。掉落黑名单不影响这里——
 //   黑名单只挡随机奖池，专属掉落格与 NPC 商店都不查它（龙王套装、词缀熔石同款）。
 // ============================================================================
 
@@ -35,6 +37,18 @@ namespace BossRush
 
         /// <summary>单件掉率；两件共享一格 roll，合计 40% 掉一件。</summary>
         private const float PieceDropChance = 0.20f;
+
+        /// <summary>套装件之后那一段：蓝图（都录入或都带着了就空）。</summary>
+        private const float BlueprintDropChance = 0.06f;
+
+        /// <summary>幽灵女巫没有套装件，整格只摇蓝图。</summary>
+        private const float WitchBlueprintDropChance = 0.10f;
+
+        private static readonly int[] FrostBlueprints =
+            { BossRushItemIds.BlueprintFrostmourne, BossRushItemIds.BlueprintFrostCrown, BossRushItemIds.BlueprintIceArmor };
+        private static readonly int[] ThunderBlueprints =
+            { BossRushItemIds.BlueprintThunderHorn, BossRushItemIds.BlueprintThunderArmor };
+        private static readonly int[] WitchBlueprints = { BossRushItemIds.BlueprintSoulreaper };
 
         private const string LogPrefix = "[SetBonusLoot] ";
 
@@ -115,15 +129,24 @@ namespace BossRush
 
             int helmetId;
             int armorId;
+            int[] blueprints;
             if (nameKey.StartsWith(StormZoneBossNameKeyPrefix, StringComparison.Ordinal))
             {
                 helmetId = FrostThunderSetConfig.THUNDER_HELMET_ID;
                 armorId = FrostThunderSetConfig.THUNDER_ARMOR_ID;
+                blueprints = ThunderBlueprints;
             }
             else if (string.Equals(nameKey, BlueBossNameKey, StringComparison.Ordinal))
             {
                 helmetId = FrostThunderSetConfig.FROST_HELMET_ID;
                 armorId = FrostThunderSetConfig.FROST_ARMOR_ID;
+                blueprints = FrostBlueprints;
+            }
+            else if (string.Equals(nameKey, PhantomWitchConfig.BossNameKey, StringComparison.Ordinal))
+            {
+                if (UnityEngine.Random.value >= WitchBlueprintDropChance) return false;
+                typeId = NpcQuestRuntimeModule.PickUnrecordedBlueprint(WitchBlueprints);
+                return typeId != 0;
             }
             else
             {
@@ -140,6 +163,11 @@ namespace BossRush
             {
                 typeId = armorId;
                 return true;
+            }
+            if (roll < PieceDropChance * 2f + BlueprintDropChance)
+            {
+                typeId = NpcQuestRuntimeModule.PickUnrecordedBlueprint(blueprints);
+                return typeId != 0;
             }
 
             return false;

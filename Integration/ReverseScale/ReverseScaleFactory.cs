@@ -86,8 +86,8 @@ namespace BossRush
             // 恢复生命百分比
             LocalizationHelper.InjectLocalization("Var_" + ReverseScaleConfig.VAR_HEAL_PERCENT, L10n.T("恢复生命百分比", "Health Restore %"));
 
-            // 棱彩弹数量
-            LocalizationHelper.InjectLocalization("Var_" + ReverseScaleConfig.VAR_BOLT_COUNT, L10n.T("棱彩弹数量", "Prismatic Bolts"));
+            // 龙焰弹数量
+            LocalizationHelper.InjectLocalization("Var_" + ReverseScaleConfig.VAR_BOLT_COUNT, L10n.T("龙焰弹数量", "Dragonfire Bolts"));
 
             // ========== 属性值本地化（防止显示星号）==========
             // 恢复生命值

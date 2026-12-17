@@ -181,7 +181,7 @@ namespace BossRush
                 Transform selfTransform = CachedTransform;
                 float nearDistanceSqr = NurseNPCConstants.NEAR_DISTANCE * NurseNPCConstants.NEAR_DISTANCE;
                 float distanceSqr = (selfTransform.position - playerTransform.position).sqrMagnitude;
-                bool isMovingNow = movement != null && (movement.IsMoving || movement.IsWaitingForPath);
+                bool isMovingNow = movement != null && (movement.IsMoving || movement.IsWaitingForPath || movement.IsRunningToPlayer);
                 if (distanceSqr <= nearDistanceSqr && !isMovingNow)
                 {
                     FacePlayer();
@@ -482,7 +482,7 @@ namespace BossRush
 
                 if (movement != null)
                 {
-                    movement.StopMove();
+                    movement.StopMoveForDialogue();
                 }
 
                 FacePlayer();
@@ -590,6 +590,12 @@ namespace BossRush
             return "NurseNPCController.TriggerStoryDialogue.MarkStoryTriggered_" + storyLevel;
         }
 
+        internal void RetrySeenStoryRewards()
+        {
+            if (AffinityManager.HasTriggeredStory(NurseAffinityConfig.NPC_ID, 3)) TryGrantStoryReward(3);
+            if (AffinityManager.HasTriggeredStory(NurseAffinityConfig.NPC_ID, 8)) TryGrantStoryReward(8);
+        }
+
         private void TryGrantStoryReward(int storyLevel)
         {
             string rewardKey = null;
@@ -633,16 +639,23 @@ namespace BossRush
             }
         }
 
+        private bool rewardDeliveryInProgress;
+
         public bool TryGiveRewardItem(int typeId, int stackCount, string successBanner = null, string fullInventoryBanner = null)
         {
+            if (rewardDeliveryInProgress) return false;
+            rewardDeliveryInProgress = true;
+            Item rewardItem = null;
+            bool delivered = false;
             try
             {
                 EnsureRewardItemLoaded(typeId);
+                if (ItemAssetsCollection.GetPrefab(typeId) == null) return false;
 
-                Item rewardItem = ItemAssetsCollection.InstantiateSync(typeId);
-                if (rewardItem == null)
+                rewardItem = ItemAssetsCollection.InstantiateSync(typeId);
+                if (rewardItem == null || rewardItem.TypeID != typeId || BossRushEquipmentRescue.IsFallbackShell(rewardItem))
                 {
-                    ModBehaviour.DevLog("[NurseNPC] [WARNING] Reward item instantiate returned null: typeId=" + typeId);
+                    ModBehaviour.DevLog("[NurseNPC] [WARNING] Invalid reward instance: typeId=" + typeId);
                     return false;
                 }
 
@@ -653,24 +666,31 @@ namespace BossRush
                 }
 
                 CharacterMainControl player = CharacterMainControl.Main;
-                if (player != null && player.CharacterItem != null && player.CharacterItem.Inventory != null)
+                var pack = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+                bool dropped = false;
+                delivered = SkyIslandInventoryTransaction.TryDeliver(rewardItem, pack, remaining =>
                 {
-                    bool added = player.CharacterItem.Inventory.AddAndMerge(rewardItem, 0);
-                    if (added)
+                    if (pack != null)
                     {
-                        ShowRewardBanner(successBanner);
-                        return true;
+                        try { pack.AddItem(remaining); }
+                        catch (Exception e) { ModBehaviour.DevLog("[NurseNPC] 入包通知异常: " + e.Message); }
+                        if (remaining.InInventory == pack) return true;
                     }
-
-                    return DropRewardItemAtNpc(rewardItem, fullInventoryBanner);
-                }
-
-                return DropRewardItemAtNpc(rewardItem, fullInventoryBanner);
+                    dropped = DropRewardItemAtNpc(remaining, fullInventoryBanner);
+                    return dropped;
+                });
+                if (delivered && !dropped) ShowRewardBanner(successBanner);
+                return delivered;
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[NurseNPC] [ERROR] Failed to grant story reward: " + e.Message);
                 return false;
+            }
+            finally
+            {
+                try { if (!delivered) SkyIslandInventoryTransaction.DestroyUnowned(rewardItem); }
+                finally { rewardDeliveryInProgress = false; }
             }
         }
 
@@ -681,7 +701,18 @@ namespace BossRush
 
         private static void EnsureRewardItemLoaded(int typeId)
         {
-            if (typeId <= 0 || ItemFactory.IsCustomItem(typeId))
+            if (typeId <= 0)
+            {
+                return;
+            }
+
+            if (typeId == BossRushItemIds.NurseBell)
+            {
+                BossRushDynamicItemRegistry.EnsureRegistered(BossRushItemIds.NurseBell);
+                return;
+            }
+
+            if (ItemFactory.IsCustomItem(typeId))
             {
                 return;
             }
@@ -721,12 +752,14 @@ namespace BossRush
             }
 
             Vector3 dropPosition = selfTransform.position + Vector3.up * 0.15f;
-            rewardItem.Drop(dropPosition, true, dropDirection.normalized, 0f);
+            try { rewardItem.Drop(dropPosition, true, dropDirection.normalized, 0f); }
+            catch (Exception e) { ModBehaviour.DevLog("[NurseNPC] 落地通知异常: " + e.Message); }
+            if (rewardItem.ActiveAgent == null) return false;
 
             string fallbackMessage = L10n.T("背包已满，奖励已掉落在羽织脚边。", "Inventory full. The reward was dropped at Yu Zhi's feet.");
             if (string.IsNullOrEmpty(fullInventoryBanner))
             {
-                NotificationText.Push(fallbackMessage);
+                ShowRewardBanner(fallbackMessage);
             }
             else
             {
@@ -760,6 +793,65 @@ namespace BossRush
             }
         }
 
+        private void CancelPostDialogueStayForSummon()
+        {
+            if (currentStayCoroutine == null || isInStoryDialogue)
+            {
+                return;
+            }
+
+            StopCoroutine(currentStayCoroutine);
+            currentStayCoroutine = null;
+            isInDialogue = false;
+            ModBehaviour.DevLog("[NurseNPC] 铃铛召唤打断对话后停留");
+        }
+
+        /// <summary>
+        /// 被红绳铜铃（NurseBell）召唤后快步跑向玩家。
+        /// </summary>
+        internal bool TryRunToPlayerFromBell(CharacterMainControl player, Action<bool> onCompleted)
+        {
+            if (player == null || movement == null || isInStoryDialogue) return false;
+
+            CancelPostDialogueStayForSummon();
+            if (isInDialogue) return false;
+
+            playerTransform = player.transform;
+            if (!movement.enabled) movement.enabled = true;
+            return movement.TryRunToPlayer(player, onCompleted);
+        }
+
+        internal bool IsBellSummonPending
+        {
+            get { return movement != null && movement.IsRunningToPlayer; }
+        }
+
+        /// <summary>铃铛召唤跑不过来时换到玩家附近的落脚点。</summary>
+        internal void WarpForBell(Vector3 position)
+        {
+            if (movement != null)
+            {
+                movement.WarpForBell(position);
+                return;
+            }
+            CachedTransform.position = position;
+        }
+
+        /// <summary>
+        /// 铃铛召唤赶到玩家身边时转向、说一句短话并在原地短暂驻足等待互动。
+        /// </summary>
+        internal bool TryAcceptBellArrival(CharacterMainControl player)
+        {
+            if (player == null || !isActiveAndEnabled || isInDialogue || isInStoryDialogue) return false;
+            playerTransform = player.transform;
+            isInDialogue = true;
+            FacePlayer();
+            StartIdleAnimation();
+            ShowDialogueBubble(L10n.T("我赶过来了，哪里受伤了吗？", "I ran right over—are you hurt?"));
+            EndDialogueWithStay(10f);
+            return true;
+        }
+
         public void StartDialogue()
         {
             // 停止之前的停留协程
@@ -772,10 +864,10 @@ namespace BossRush
             
             isInDialogue = true;
 
-            // 停止移动
+            // 停止移动（铃铛召唤途中被叫住也算赶到）
             if (movement != null)
             {
-                movement.StopMove();
+                movement.StopMoveForDialogue();
             }
             
             // 面向玩家

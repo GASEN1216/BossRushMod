@@ -31,7 +31,7 @@ Custom Bosses have their own skills, phases and exclusive loot. For the Sky Isla
 - **From Scratch**: no Bosses for waves 1-5; waves 6-10 exclude heavy hitters (not the Phantom Witch); full pool from wave 11.
 - **Faction War**: Dragon Descendant max 1/session, Dragon Lord doesn't appear, Phantom Witch in normal draw.
 - **Blood Hunt**: same as Faction War; dead Bosses are auto-replaced.
-- **Black Market Duck Cup**: all three in the pool, at most one each per team; power Dragon Descendant 1500, Phantom Witch 500, Skyburner Dragon Lord 2000 (triple health).
+- **Black Market Duck Cup**: Dragon Descendant and Phantom Witch, at most one each per team, power 360 and 930; the Skyburner Dragon Lord only appears alone in the 1% Dragon Lord match, power 3100 (triple health).
 
 ### Boss Filter
 

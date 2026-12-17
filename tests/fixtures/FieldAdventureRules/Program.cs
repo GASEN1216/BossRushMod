@@ -29,6 +29,7 @@ internal static partial class Program
         InventoryEligibilityAndSelection();
         InventoryConsumptionCommitAndRollback();
         InventoryRewardOwnership();
+        RouteEndpointCases();
         Console.WriteLine("PASS: " + checks + " production-linked FieldAdventureRules assertions");
     }
 

@@ -225,7 +225,7 @@ namespace BossRush
 
                         // 真情流露
                         L10n.T("哇！闪闪发光的！叮当最喜欢了！", "Wow! So shiny! Dingdang loves it!"),
-                        L10n.T("这个...比实验室里那些冷冰冰的东西好多了...", "This... is much better than those cold things in the lab..."),
+                        L10n.T("这个……比以前见过那些冷冰冰的铁块顺眼多了……", "This... is way nicer than those cold hunks of metal Dingdang used to see..."),
                         L10n.T("等等，叮当先把手上的油擦干净再拿。", "Wait. Dingdang has to wipe the grease off before touching it."),
                         L10n.T("叮当……叮当这会儿手有点抖，锤子都拿不稳了。", "Dingdang... Dingdang's hands are a bit shaky. Can't even hold the hammer straight."),
                         L10n.T("叮当把锤子放下了。这个得用两只手接。", "Dingdang put the hammer down. This one needs both hands."),
@@ -285,7 +285,7 @@ namespace BossRush
                         
                         // 委屈反应
                         L10n.T("呜……叮当今天特意早早开了门，就等来这个。", "Ugh... Dingdang opened up early today, and this is what shows up."),
-                        L10n.T("这个...让叮当想起以前被当实验品的日子...", "This... reminds Dingdang of being treated like a test subject..."),
+                        L10n.T("这个……让叮当想起以前被关在暗屋子里的日子……", "This... reminds Dingdang of the days stuck in a dark room..."),
                         L10n.T("你也觉得叮当只配收到垃圾吗...", "Do you also think Dingdang only deserves trash..."),
                         L10n.T("那些哥布林也是这样对叮当的...", "Those goblins treated Dingdang the same way..."),
                         L10n.T("叮当...叮当不想要这个...", "Dingdang... Dingdang doesn't want this..."),
@@ -355,7 +355,7 @@ namespace BossRush
                         L10n.T("你...你为什么要对叮当这么好？", "Why... why are you so nice to Dingdang?"),
                         L10n.T("谢……谢谢。这两个字叮当说得还不太顺。", "Th-thanks. Dingdang still isn't great at saying that."),
                         L10n.T("叮当先收进最里头那格抽屉，免得沾了炉灰。", "Into the back drawer it goes, so forge ash stays off it."),
-                        L10n.T("实验室里只有领东西，没有收东西。这俩不一样，叮当现在知道了。", "At the lab, things got issued. Nobody ever gave anything. Dingdang knows the difference now."),
+                        L10n.T("以前只有被发东西，没有被人送东西。这俩不一样，叮当现在知道了。", "Before, things only got handed out. Nobody ever gave Dingdang a gift. That's different."),
                         
                         // 可爱反应
                         L10n.T("嘿嘿...叮当又有新东西了~", "Hehe... Dingdang has something new~"),
@@ -440,7 +440,7 @@ namespace BossRush
                     L10n.T("哼，你今天已经送过了，叮当记得很清楚！", "Hmph, you already gave today, Dingdang remembers clearly!"),
                     L10n.T("叮当的口袋满了！……才怪。不过一天就收一份，这是叮当的规矩。", "Dingdang's pockets are full! ...Not really. But it's one gift a day. Dingdang's rule."),
                     L10n.T("你是不是太闲了？今天已经送过了啦！", "Don't you have anything better to do? You already gave today!"),
-                    L10n.T("明天的明天再说。今天叮当还得打三把锄头。", "Tomorrow's gift can wait till tomorrow. Dingdang has three hoes to forge today."),
+                    L10n.T("明天的明天再说。今天叮当还得磨三块护甲片。", "Tomorrow's gift can wait till tomorrow. Dingdang has three armor plates to grind today."),
                     
                     // 平淡反应
                     L10n.T("今天已经收到你的礼物啦~", "Already received your gift today~"),
@@ -454,7 +454,7 @@ namespace BossRush
                     L10n.T("你今天对叮当很好！叮当会记住的！", "You were nice to Dingdang today! Dingdang will remember!"),
                     L10n.T("嘿嘿，叮当喜欢收礼物~明天还要哦！", "Hehe, Dingdang likes receiving gifts~ More tomorrow!"),
                     L10n.T("叮当把今天的礼物和其他宝贝放在一起了！", "Dingdang put today's gift with other treasures!"),
-                    L10n.T("叮当的朋友，掰着指头数，一只手就够了。你算一个。", "Dingdang can count friends on one hand. You're one of them.")
+                    L10n.T("叮当记性好得很，今天这笔已经画过勾啦。", "Dingdang has a great memory--today's gift is already checked off!")
                 };
             }
         }
@@ -676,7 +676,7 @@ namespace BossRush
                 L10n.T("唔，今天挑得有点失手。没关系，下次再来！", "Mm, your pick was a little off today. That's okay, try again next time!"),
                 L10n.T("这个嘛……叮当拿它当锤子的靶子，也算没浪费。", "Well... Dingdang can use it for hammer practice. Not a total waste."),
                 L10n.T("这次礼物不太行，幸好你的表情很可爱，勉强抵消了。", "This gift isn't really it, but your expression is cute enough to almost make up for it."),
-                L10n.T("嗯...这个会让叮当想皱眉，但叮当不想对你皱眉。", "Mm... this makes Dingdang want to frown, but Dingdang doesn't want to frown at you."),
+                L10n.T("嗯……叮当心里皱了一下眉，不过没关系，你看不出来！", "Mm... Dingdang frowned on the inside just now, so good thing you can't see it!"),
                 L10n.T("你是不是太急着来见叮当，才拿错了？", "Were you in too much of a hurry to see Dingdang and grabbed the wrong thing?"),
                 L10n.T("这东西留着也行，就当提醒你下次要更懂叮当一点。", "Keeping this is fine. It'll just remind you to understand Dingdang a little better next time."),
                 L10n.T("叮当先收下，但要记你一笔“补偿抱抱”。", "Dingdang will take it anyway, but this goes on your 'compensation hug' tab."),
@@ -705,12 +705,12 @@ namespace BossRush
                 L10n.T("不许再加码了！叮当今天已经够飘了，锤子都抡歪两回了。", "No more raising the stakes! Dingdang's already floating today. Swung the hammer crooked twice."),
                 L10n.T("今天这份已经是大成功，再送就要溢出来了。", "Today's one was already a huge success. Any more and it'll overflow."),
                 L10n.T("叮当要留一点期待到明天，不然今晚会兴奋得睡不着。", "Dingdang needs to save some anticipation for tomorrow or Dingdang won't be able to sleep tonight."),
-                L10n.T("够啦够啦，叮当脸都笑酸了。你摸摸！", "Enough, enough! Dingdang's cheeks hurt from smiling. Feel them!"),
+                L10n.T("够啦够啦，叮当心里笑得都快打滚了，脸上还是老样子，你信叮当嘛！", "Enough, enough! Dingdang is grinning so hard on the inside - face still looks the same, you have to believe Dingdang!"),
                 L10n.T("你再送，叮当就会以为自己在做梦。", "If you give Dingdang more, Dingdang will think this is all a dream."),
                 L10n.T("今天这一下已经把叮当哄到晕乎乎了，暂停！", "That last one already made Dingdang dizzy with happiness. Pause!"),
                 L10n.T("停停停！叮当再高兴下去，耳朵要飞起来了。", "Stop, stop! Any happier and Dingdang's ears will take off."),
                 L10n.T("再送，叮当的宝贝盒子就盖不上啦。明天再带嘛。", "Any more and Dingdang's treasure box won't shut. Bring it tomorrow."),
-                L10n.T("叮当得先消化一下这份开心，不然会傻笑一整晚。", "Dingdang has to digest all this happiness first, or the silly smile will last all night."),
+                L10n.T("叮当得先消化一下这份开心，不然今晚躺在铁砧边上，心里都停不下来。", "Dingdang has to digest all this happiness first, or Dingdang won't sleep a wink by the anvil tonight."),
                 L10n.T("你想把今天变成纪念日吗？已经差不多成功了。", "Are you trying to turn today into an anniversary? You're almost succeeding."),
                 L10n.T("先别送啦，叮当要腾出手来牵你。", "No more gifts for now. Dingdang needs both hands free to hold yours."),
                 L10n.T("再继续的话，叮当会开始怀疑你是不是打算把叮当宠坏。", "If you keep going, Dingdang will start thinking you're trying to spoil Dingdang rotten."),

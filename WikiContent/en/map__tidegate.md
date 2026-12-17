@@ -73,12 +73,22 @@ A seaside town that rises and falls with the tide; every trip lands at a differe
 - By his raft in the sewer; chat and gifts like other residents, stories at affinity 3, 5, 8 and 10.
 - He sells the **Dry Bag** from affinity 1 and **Duck Flippers** from affinity 4.
 
+### Quests: Old Tidegate
+
+The first one starts on its own when Old Zha's letter arrives; pick "Quests" at the raft for the other two. Each opens once the last one is handed in.
+
+- **-1** — Read Old Zha's letter and meet him at the raft
+- **-2** — Recover the four Gatekeeper's Log pages
+- **-3** — Give the Tide Pocket Watch to Old Zha
+
+Each one also pays EXP and money. Log pages and the watch are handed over as above; once that's done, report back at the raft. Earlier progress counts.
+
 ### Items
 
-- **Old Zha's Letter** (500115): from Awen; reading it opens the raft route; rereadable.
-- **Valve Handwheel** (500111): dredger cabin locker, one per run; used up at the tide gauge valve.
-- **Tide Pocket Watch** (500112): manager's safe, one per run; give it to Old Zha or keep it.
-- **Dry Bag** (500113): Old Zha's thanks and shop; +6 kg swim load.
-- **Duck Flippers** (500114): sometimes in buried caches, also in Old Zha's shop; faster swimming.
-- **Dredger's Sounding Lead** (500116): from Leadline's body (a spare if you already carry one). In Tidegate it marks the nearest unsearched buried cache on M for 25 seconds. Reusable.
+- **Old Zha's Letter**: from Awen; reading it opens the raft route; rereadable.
+- **Valve Handwheel**: dredger cabin locker, one per run; used up at the tide gauge valve.
+- **Tide Pocket Watch**: manager's safe, one per run; give it to Old Zha or keep it.
+- **Dry Bag**: Old Zha's thanks and shop; +6 kg swim load.
+- **Duck Flippers**: sometimes in buried caches, also in Old Zha's shop; faster swimming.
+- **Dredger's Sounding Lead**: from Leadline's body (a spare if you already carry one). In Tidegate it marks the nearest unsearched buried cache on your map for 25 seconds. Reusable.
 - None of these six come from random loot pools.

@@ -41,6 +41,8 @@ namespace BossRush
         internal float ModelScale;
         /// <summary>是否是本 Mod 的自定义 Boss。</summary>
         internal bool IsCustomBoss;
+        /// <summary>百兽志的百兽（PetNestBeasts）：能孵能养，不算 Boss，不记遗魂。</summary>
+        internal bool IsBeast;
     }
 
     /// <summary>遗种巢血脉目录。惰性构建，只在需要时扫一次 preset 缓存。</summary>
@@ -119,6 +121,8 @@ namespace BossRush
                 {
                     AddOfficialLineages(owner, byKey, ordered);
                     AddCustomLineages(byKey, ordered);
+                    // 百兽只进按 key 查的表：遗魂、孵化滚动与 Boss 图鉴仍只认 Boss。
+                    PetNestBeasts.AddLineages(byKey);
                 }
                 catch (Exception e)
                 {
@@ -325,6 +329,13 @@ namespace BossRush
                     return _ordered;
                 }
             }
+        }
+
+        /// <summary>是不是 Boss 血脉（遗魂、Boss 掉蛋与崽的庆祝只认它）。</summary>
+        internal static bool IsBossLineage(string lineageKey)
+        {
+            PetNestLineageInfo info;
+            return TryGet(lineageKey, out info) && !info.IsBeast;
         }
 
         /// <summary>该血脉是否可产蛋 / 可孵化。</summary>

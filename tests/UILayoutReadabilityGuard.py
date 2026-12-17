@@ -10,7 +10,8 @@ import re
 ROOT = Path(__file__).resolve().parent.parent
 PATHS = [
     "Common/UI/BossRushUI.cs", "Common/UI/BossRushUIFoundation.cs", "ZombieMode/ZombieModeUIHelper.cs",
-    "PetNest/PetNestUI.cs", "PetNest/PetNestUILayout.cs", "PetNest/PetNestUIMotion.cs", "Common/UI/BossRushInkSkin.cs",
+    "PetNest/PetNestUI.cs", "PetNest/PetNestUILayout.cs", "PetNest/PetNestUIMotion.cs", "PetNest/PetNestUIPartnerPage.cs",
+    "Common/UI/BossRushInkSkin.cs",
     "ModeH/ModeHUI.cs", "ModeH/ModeHUIPages.cs",
     "Integration/UI/ImageViewerUI.cs", "Achievement/SteamAchievementPopup.cs",
     "Achievement/AchievementView.cs", "Integration/Codex/CodexView.cs",
@@ -86,17 +87,25 @@ def check(sources):
 
     pet = sources["PetNest/PetNestUI.cs"]
     panel = field_size(pet, "PanelSize")
-    content_pos, content_size = vectors(call(pet, '"Content",'))
-    actions_pos, actions_size = vectors(call(pet, '"Actions",'))
-    require(content_pos[1] - content_size[1] / 2 >= actions_pos[1] + actions_size[1] / 2 + 16,
-            "PetNest 内容与操作区必须留出至少 16px 间隔")
-    for name, pos, size in (("内容", content_pos, content_size), ("操作", actions_pos, actions_size)):
-        require(abs(pos[1]) + size[1] / 2 <= panel[1] / 2 - 20,
-                "PetNest " + name + "区超出面板安全边距")
+    motion = sources["PetNest/PetNestUIMotion.cs"]
+    layout = sources["PetNest/PetNestUILayout.cs"]
+    partner = sources["PetNest/PetNestUIPartnerPage.cs"]
+    # 2026-12-03 伙伴化改版：正文区与动作条由 LayoutBody 按下面五个常量排，面板四周留 20px
+    body = dict((n, const(pet, n)) for n in
+                ("BodyTop", "TotalBodyHeight", "BodyWidth", "ActionGap", "ActionAreaHeight", "ContentWidth"))
+    require(all(v is not None for v in body.values()), "PetNest 正文区的几何常量必须声明为 const float")
+    tab_rule = const(motion, "TabRuleY")
+    if all(v is not None for v in body.values()) and tab_rule is not None:
+        require(body["ActionGap"] >= 12, "PetNest 内容与动作条必须留出至少 12px 间隔")
+        require(body["BodyTop"] + 16 <= tab_rule, "PetNest 正文顶到页签下面的分隔笔")
+        require(body["TotalBodyHeight"] - body["BodyTop"] <= panel[1] / 2 - 20
+                and body["BodyWidth"] / 2 <= panel[0] / 2 - 20, "PetNest 正文区超出面板安全边距")
+        require("BodyTop - contentHeight - ActionGap - ActionAreaHeight * 0.5f" in pet
+                and "TotalBodyHeight - (hasActions ? ActionAreaHeight + ActionGap : 0f)" in pet,
+                "PetNest 动作条必须从正文高度里扣出来，不能叠在内容上")
     # 2026-11-25 水墨统一：标题是墨笔大字（BossRushInkSkin.CreateBrushTitle）。按它的固定版式复算：
     # 根节点 900 × 字号·2.4；英文小字中心在 -字号·0.98、框高 round(字号·0.36)·1.45+4。
     ink = sources["Common/UI/BossRushInkSkin.cs"]
-    motion = sources["PetNest/PetNestUIMotion.cs"]
     require("new Vector2(900f, fontSize * 2.4f)" in ink and "new Vector2(0f, -fontSize * 0.98f)" in ink
             and "Mathf.Round(fontSize * 0.36f) * 1.45f + 4f" in ink,
             "墨笔标题的版式变了：同步本守卫的标题几何复算")
@@ -110,31 +119,33 @@ def check(sources):
         require(title_y + font * 1.2 <= panel[1] / 2, "PetNest 标题越过面板上边")
         subtitle_bottom = title_y - font * 0.98 - (round(font * 0.36) * 1.45 + 4) / 2
         require(subtitle_bottom >= tab_y + 22, "PetNest 标题的英文小字压到页签行")
-    # 2026-09-24 交互重排：巢页「列表 + 详情」两栏与分区行画在 PetNestUILayout.cs
-    layout = sources["PetNest/PetNestUILayout.cs"]
-    names = ("NestListWidth", "NestListCenterX", "NestDetailWidth", "NestDetailCenterX",
-             "RowActionWidth", "RowTitleHeight", "RowSubtitleHeight")
-    geo = dict((n, const(layout, n)) for n in names)
-    require(all(v is not None for v in geo.values()), "PetNest 两栏与行的几何常量必须声明为 const float")
-    if all(v is not None for v in geo.values()):
-        list_right = geo["NestListCenterX"] + geo["NestListWidth"] / 2
-        detail_left = geo["NestDetailCenterX"] - geo["NestDetailWidth"] / 2
-        require(detail_left - list_right >= 12, "PetNest 巢页左右两栏必须留出至少 12px 间隔")
-        for center, width, label in ((geo["NestListCenterX"], geo["NestListWidth"], "左栏"),
-                                     (geo["NestDetailCenterX"], geo["NestDetailWidth"], "右栏")):
-            require(abs(center) + width / 2 <= panel[0] / 2 - 20, "PetNest 巢页" + label + "超出面板安全边距")
-        # 单行字框高 ≥ 字号 × 1.45 + 4：放不下时 TMP Ellipsis 会把整行清空（标题 20、副标题 16）
-        require(geo["RowTitleHeight"] >= 20 * 1.45 + 4 and geo["RowSubtitleHeight"] >= 16 * 1.45 + 4,
-                "PetNest 行标题 / 副标题的框高不够，TMP 会整行清空")
-        reserve = re.search(r"hasAction \? RowActionWidth \+ ([\d.]+)f", layout)
-        offset = re.search(r"new Vector2\(-([\d.]+)f - RowActionWidth \* 0\.5f, 0f\)", layout)
-        require(reserve is not None and offset is not None
-                and float(reserve.group(1)) >= float(offset.group(1)) + 8,
-                "PetNest 行文字与右侧按钮列重叠")
-        checkbox = re.search(r"data\.Checkbox \? ([\d.]+)f", layout)
-        require(checkbox is not None and float(checkbox.group(1)) >= 18 + 26 + 8,
-                "PetNest 行文字与勾选框重叠")
-    require("BossRushUI.MeasureTextHeight(body, textWidth" in layout and "SetLayoutHeight(card, height)" in layout,
+    # 伙伴页三栏：头像盒子 / 立绘 / 属性卡，画在 PetNestUIPartnerPage.cs
+    geo = dict((n, const(partner, n)) for n in
+               ("PartnerCenterY", "BoxWidth", "StageLeft", "StageWidth", "SheetLeft", "SheetWidth", "CellSize", "CellStep"))
+    require(all(v is not None for v in geo.values()), "PetNest 伙伴页三栏的几何常量必须声明为 const float")
+    if all(v is not None for v in geo.values()) and all(v is not None for v in body.values()):
+        size = field_size(partner, "PartnerSize")
+        require(geo["StageLeft"] - geo["BoxWidth"] >= 12
+                and geo["SheetLeft"] - geo["StageLeft"] - geo["StageWidth"] >= 12,
+                "PetNest 伙伴页三栏之间必须留出至少 12px 间隔")
+        require(geo["SheetLeft"] + geo["SheetWidth"] <= size[0] and size[0] <= body["BodyWidth"],
+                "PetNest 伙伴页的属性卡超出正文区")
+        require(geo["PartnerCenterY"] + size[1] / 2 <= body["BodyTop"]
+                and size[1] / 2 - geo["PartnerCenterY"] <= panel[1] / 2 - 20, "PetNest 伙伴页超出正文区上下边")
+        columns = re.search(r"const int BoxColumns = (\d+);", partner)
+        require(columns is not None and geo["CellStep"] >= geo["CellSize"] + 8
+                and int(columns.group(1)) * geo["CellStep"] - (geo["CellStep"] - geo["CellSize"]) <= geo["BoxWidth"],
+                "PetNest 头像盒子的格子重叠或超出左栏")
+    # 孵化 / 图鉴的网格：一排放得下；立绘下面三行字（顶 10、间 6、第三行在 +52 高 25）落在格子里
+    grid = field_size(layout, "GridCellSize")
+    spacing, portrait = const(layout, "GridSpacing"), const(layout, "GridPortraitSize")
+    columns = re.search(r"const int GridColumns = (\d+);", layout)
+    require(columns is not None and spacing is not None and portrait is not None, "PetNest 网格的几何常量必须声明为 const")
+    if columns is not None and spacing is not None and portrait is not None and body["ContentWidth"] is not None:
+        count = int(columns.group(1))
+        require(count * grid[0] + (count - 1) * spacing <= body["ContentWidth"], "PetNest 网格一排放不下")
+        require(10 + portrait + 6 + 52 + 25 + 8 <= grid[1], "PetNest 网格格子的第三行字越过格子底边")
+    require("SetLayoutHeight(label.gameObject, BossRushUI.MeasureTextHeight(label, width" in pet,
             "PetNest 长正文必须扩展行高，不能缩小或截断")
     require("_tabs[page] = tab" in pet and "pair.Key == _page" in pet, "PetNest 必须显示当前页签")
 
@@ -285,18 +296,18 @@ def main():
     sources = {p: (ROOT / p).read_text(encoding="utf-8-sig") for p in PATHS}
     errors = check(sources)
     probes = [
-        ("PetNest/PetNestUI.cs", "new Vector2(0f, 14f), new Vector2(1120f, 412f)",
-         "new Vector2(0f, -20f), new Vector2(1120f, 520f)"),
+        ("PetNest/PetNestUI.cs", "const float TotalBodyHeight = 632f;", "const float TotalBodyHeight = 660f;"),
         # 2026-11-25 墨笔标题：上移越过面板上边、页签行上移压到英文小字、页签底色绕开共享入口，都必须转红。
-        ("PetNest/PetNestUI.cs", "title.anchoredPosition = new Vector2(0f, 334f);",
-         "title.anchoredPosition = new Vector2(0f, 352f);"),
-        ("PetNest/PetNestUIMotion.cs", "const float TabStripY = 262f;", "const float TabStripY = 276f;"),
+        ("PetNest/PetNestUI.cs", "title.anchoredPosition = new Vector2(0f, 364f);",
+         "title.anchoredPosition = new Vector2(0f, 384f);"),
+        ("PetNest/PetNestUIMotion.cs", "const float TabStripY = 292f;", "const float TabStripY = 312f;"),
         ("PetNest/PetNestUIMotion.cs", "ZombieModeUIHelper.ApplyButtonColors(tab, clear,",
          "tab.targetGraphic.color = clear; ZombieModeUIHelper.ApplyButtonColors(tab, clear,"),
-        ("PetNest/PetNestUILayout.cs", "const float NestDetailCenterX = 228f;",
-         "const float NestDetailCenterX = 180f;"),
-        ("PetNest/PetNestUILayout.cs", "hasAction ? RowActionWidth + 30f", "hasAction ? RowActionWidth + 10f"),
-        ("PetNest/PetNestUILayout.cs", "const float RowTitleHeight = 34f;", "const float RowTitleHeight = 28f;"),
+        ("PetNest/PetNestUIPartnerPage.cs", "const float StageWidth = 480f;", "const float StageWidth = 520f;"),
+        ("PetNest/PetNestUIPartnerPage.cs", "const float SheetWidth = 448f;", "const float SheetWidth = 470f;"),
+        ("PetNest/PetNestUIPartnerPage.cs", "const float CellStep = 96f;", "const float CellStep = 104f;"),
+        ("PetNest/PetNestUILayout.cs", "new Vector2(248f, 198f)", "new Vector2(248f, 180f)"),
+        ("PetNest/PetNestUILayout.cs", "const float GridSpacing = 12f;", "const float GridSpacing = 20f;"),
         ("ModeH/ModeHUI.cs", '"Enemies", -38f', '"Enemies", -78f'),
         ("ModeH/ModeHUIPages.cs", "cardWidth, 134f - shift, 40f", "cardWidth, 122f - shift, 96f"),
         ("ModeH/ModeHUIPages.cs", "float shift = hasPortrait ? GridPortraitSize + 10f : 0f;",

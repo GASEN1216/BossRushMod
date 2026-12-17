@@ -207,7 +207,7 @@ namespace BossRush
     static class MapPointSceneResolver { public static string Active="sub"; public static string Resolve() { return Active; } }
     enum PetNestPetState { InNest,Deployed,Downed,OnExpedition }
     class PetNestTalentEntry { public string statKey; public bool percentage; public float value; }
-    class PetNestPetRecord { public string id,lineageKey; public int state,level,exp,careerCount; public List<PetNestTalentEntry> talents; }
+    class PetNestPetRecord { public string id,lineageKey,memories,formerPlaces; public int state,level,exp,careerCount,expeditionCount,soloTrips,bond; public List<PetNestTalentEntry> talents; }
     static class PetNestService
     {
         public static PetNestPetRecord DeployedPet;
@@ -220,8 +220,6 @@ namespace BossRush
         public static void StageCommit() { string ignored; PetNestPersistence.CommitTransaction(out ignored); }
         public static List<PetNestPetRecord> Pets { get { return PetNestPersistence.ActivePets; } }
         public static bool Commit(out string reason) { return PetNestPersistence.CommitTransaction(out reason); }
-        public static void RestoreDownedPetsOnReturnToBase()
-        { foreach(var pet in AuthoritativePets) if(pet.state==(int)PetNestPetState.Downed)pet.state=(int)PetNestPetState.Deployed; }
     }
     enum PetNestBehaviour { Follow, Active, Avoid }
     class PetNestCompanionAgent { public CharacterMainControl Master; public PetNestBehaviour Behaviour; public void SetBehaviour(PetNestBehaviour b) { Behaviour=b; } public static bool IsCompanionHealth(Health h) { return h.IsCompanion; } public static bool IsCompanionCharacter(CharacterMainControl c) { return c.IsCompanion; } }
@@ -245,7 +243,7 @@ namespace BossRush
         { reason=null;h.Agent=new PetNestCompanionAgent { Master=p };h.AllowCombat=allowCombat;h.Activated=true;Activated++;return true; }
         public static void CleanupOnce(PetNestCompanionHandle h) { if(h==null)return;h.Cleanups++;h.Activated=false;if(h.Character!=null)h.Character.Destroyed=true;h.Character=null; }
     }
-    static class PetNestTuning { public const int MaxBaseIdleCompanions=3,CompanionPetCapacityBonus=1,PetLevelsPerCapacityBonus=3,PetMaxLevel=10,PetExpPerLevel=100,PetExpHomecoming=20; public const float BaseIdleSpawnIntervalSeconds=.1f; }
+    static class PetNestTuning { public const int MaxBaseIdleCompanions=3,CompanionPetCapacityBonus=1,PetLevelsPerCapacityBonus=3,PetMaxLevel=10,PetExpPerLevel=100,PetExpHomecoming=20,AdultExpPerBond=10; public const float BaseIdleSpawnIntervalSeconds=.1f; }
     static class PetNestModeGate { public const string ReasonQueryFailed="query"; public static bool Allowed=true; public static bool IsCompanionAllowed(ModBehaviour o,out string reason) { reason=null;return Allowed; } }
     static class PetNestLocalization { public static string DescribeFailure(string s) { return s; } }
     static class PetNestDownedHandler
@@ -311,7 +309,7 @@ namespace BossRush
         public bool Complete { get { return _finished && _detailText.text==BuildDetailText(); } }
         public static IEnumerator Wait() { return WaitForPresentation(1); }
     }
-    class PetNestExpeditionRecord { public string id; public bool outcomeDead; }
+    class PetNestExpeditionRecord { public string id; }
     static class PetNestExpeditionService
     {
         public static int Revealed;
@@ -324,10 +322,7 @@ namespace BossRush
     partial class PetNestExpeditionRevealView
     {
         const float CardEnterSeconds = .3f, CardFlipSeconds = .55f, CardHoldSeconds = 1.4f;
-        // 2026-10-17（1170e834）阵亡牌的压暗与结果音效：替身不播，阵亡分支由 outcomeDead=false 不进
-        const float DeadHoldSeconds = 2.2f, DeadDimSeconds = .6f;
         void PlayOutcomeSound(PetNestExpeditionRecord record) { }
-        IEnumerator DimDeadCard() { yield break; }
         Label _cardText = new Label(), _detailText = new Label(), _skipLabel = new Label();
         object _skipButton = new object();
         bool _finished;

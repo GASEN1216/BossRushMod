@@ -82,6 +82,7 @@ echo(/out:"%OUTPUT_DIR%\%MOD_NAME%.dll"
 echo(/lib:"%GAME_PATH%\Duckov_Data\Managed"
 echo(/reference:UnityEngine.dll
 echo(/reference:UnityEngine.CoreModule.dll
+echo(/reference:UnityEngine.DirectorModule.dll
 echo(/reference:Unity.RenderPipelines.Core.Runtime.dll
 echo(/reference:Unity.RenderPipelines.Universal.Runtime.dll
 echo(/reference:UnityEngine.PhysicsModule.dll
@@ -137,6 +138,7 @@ echo(Localization\PetNestLocalization.cs
 echo(Localization\RandomEventsLocalization.cs
 echo(Localization\ModConfigOptionLocalization.cs
 echo(Localization\DailyReportLocalization.cs
+echo(Localization\ZombieModeHordeLocalization.cs
 echo(Common\Lifecycle\IBossRushRuntimeModule.cs
 echo(Common\Lifecycle\SceneRuntimeContext.cs
 echo(Common\Lifecycle\BossRushRuntimeModuleHost.cs
@@ -168,6 +170,7 @@ echo(Common\Coop\BossRushCoopPacketFrames.cs
 echo(Common\Coop\BossRushCoopJson.cs
 echo(Common\Coop\BossRushCoopRuntimeModule.cs
 echo(Common\Coop\BossRushCoopTransport.cs
+echo(Common\Coop\BossRushCoopNativeDependency.cs
 echo(Common\Coop\BossRushCoopMapPaymentCompatibility.cs
 echo(Common\Coop\BossRushCoopSceneIdentity.cs
 echo(Common\Coop\BossRushCoopAreaLookup.cs
@@ -200,6 +203,8 @@ echo(Common\UI\BossRushUIAnimation.cs
 echo(Common\UI\BossRushUIFeel.cs
 echo(Common\UI\BossRushInkSkin.cs
 echo(Common\UI\BossRushInkTheme.cs
+echo(Common\UI\BossRushPaperSheet.cs
+echo(Common\UI\BossRushHudColors.cs
 echo(Common\UI\BossRushInkWidgets.cs
 echo(Common\UI\BossRushLocalPrefs.cs
 echo(Common\UI\BossRushUIFoundation.cs
@@ -233,6 +238,7 @@ echo(Common\Equipment\EquipmentAbilityManager.cs
 echo(Common\Equipment\EquipmentEffectManager.cs
 echo(Common\Equipment\AbilitySystemHelper.cs
 echo(Common\Stats\RuntimeStatModifierTracker.cs
+echo(Common\FactionDisplayHelper.cs
 echo(ModBehaviour.cs
 echo(ModConfigApi.cs
 echo(UIAndSigns\UIAndSigns.cs
@@ -380,6 +386,75 @@ echo(SkyIsland\SkyIslandCombatBalance.cs
 echo(SkyIsland\SkyIslandCombatPreset.cs
 echo(SkyIsland\SkyIslandChampionMoves.cs
 echo(SkyIsland\SkyIslandFxAssets.cs
+echo(Moonwatch\MoonwatchRules.cs
+echo(Moonwatch\MoonwatchStateTable.cs
+echo(Moonwatch\MoonwatchStates.cs
+echo(Moonwatch\MoonwatchMachinery.cs
+echo(Moonwatch\MoonwatchSounds.cs
+echo(Moonwatch\MoonwatchTransit.cs
+echo(Moonwatch\MoonwatchCrossing.cs
+echo(Integration\Moonwatch\MoonwatchItems.cs
+echo(Integration\Moonwatch\MoonwatchFilmUsage.cs
+echo(Moonwatch\MoonwatchLoot.cs
+echo(Moonwatch\MoonwatchCombatTuning.cs
+echo(Moonwatch\MoonwatchRoster.cs
+echo(Moonwatch\MoonwatchRoutes.cs
+echo(Moonwatch\MoonwatchVisitors.cs
+echo(Moonwatch\MoonwatchMarches.cs
+echo(Moonwatch\MoonwatchRooms.cs
+echo(Moonwatch\MoonwatchScenery.cs
+echo(Moonwatch\MoonwatchMap.cs
+echo(Moonwatch\MoonwatchClues.cs
+echo(Moonwatch\MoonwatchStory.cs
+echo(Moonwatch\MoonwatchStoryPersistence.cs
+echo(Moonwatch\MoonwatchText.cs
+echo(Moonwatch\MoonwatchNews.cs
+echo(Moonwatch\MoonwatchZhongYi.cs
+echo(Moonwatch\MoonwatchContracts.cs
+echo(Moonwatch\MoonwatchZones.cs
+echo(Moonwatch\MoonwatchResidents.cs
+echo(Moonwatch\MoonwatchErrands.cs
+echo(Moonwatch\MoonwatchFindings.cs
+echo(Moonwatch\MoonwatchPens.cs
+echo(Moonwatch\MoonwatchConditions.cs
+echo(Moonwatch\MoonwatchTrade.cs
+echo(Moonwatch\MoonwatchServices.cs
+echo(Moonwatch\MoonwatchTransactions.cs
+echo(Moonwatch\MoonwatchMarket.cs
+echo(Moonwatch\MoonwatchStreet.cs
+echo(Moonwatch\MoonwatchModels.cs
+echo(Moonwatch\MoonwatchGear.cs
+echo(Integration\Moonwatch\MoonwatchToolUsage.cs
+echo(Moonwatch\MoonwatchTools.cs
+echo(Moonwatch\MoonwatchWatch.cs
+echo(Moonwatch\MoonwatchStage.cs
+echo(Moonwatch\MoonwatchLights.cs
+echo(Moonwatch\MoonwatchLampTable.cs
+echo(Moonwatch\MoonwatchLamps.cs
+echo(Moonwatch\MoonwatchShow.cs
+echo(Moonwatch\MoonwatchPlant.cs
+echo(Moonwatch\MoonwatchValley.cs
+echo(Moonwatch\MoonwatchAttractions.cs
+echo(Moonwatch\MoonwatchGround.cs
+echo(Moonwatch\MoonwatchMuseum.cs
+echo(Moonwatch\MoonwatchChiefs.cs
+echo(Moonwatch\MoonwatchDrillJudges.cs
+echo(Moonwatch\MoonwatchHonors.cs
+echo(Moonwatch\MoonwatchAbilities.cs
+echo(Moonwatch\MoonwatchCanopy.cs
+echo(Moonwatch\MoonwatchRig.cs
+echo(Moonwatch\MoonwatchMotions.cs
+echo(Moonwatch\MoonwatchDistrict.cs
+echo(Moonwatch\MoonwatchProjection.cs
+echo(Moonwatch\MoonwatchDevices.cs
+echo(Moonwatch\MoonwatchEntry.cs
+echo(Moonwatch\MoonwatchExtraction.cs
+echo(Moonwatch\MoonwatchNavigation.cs
+echo(Moonwatch\MoonwatchRaidScene.cs
+echo(Moonwatch\MoonwatchRuntimeModule.cs
+echo(Moonwatch\MoonwatchSession.cs
+echo(Moonwatch\MoonwatchVisits.cs
+echo(Moonwatch\MoonwatchWorld.cs
 echo(Tidegate\TidegateNoteBridge.cs
 echo(Tidegate\TidegateStory.cs
 echo(Tidegate\TidegateZhabo.cs
@@ -443,6 +518,16 @@ echo(LastShiftYard\LastShiftTrains.cs
 echo(LastShiftYard\LastShiftWorld.cs
 echo(LastShiftYard\LastShiftYardDevices.cs
 echo(LastShiftYard\LastShiftYuXiang.cs
+echo(RaidTiers\RaidTierConfig.cs
+echo(RaidTiers\RaidTierPersistence.cs
+echo(RaidTiers\RaidTierHellfireVfx.cs
+echo(RaidTiers\RaidTierHud.cs
+echo(RaidTiers\RaidTierTrialHost.cs
+echo(RaidTiers\RaidTierEnemyScaling.cs
+echo(RaidTiers\RaidTierLootRuntime.cs
+echo(RaidTiers\RaidTierRuntimeModule.cs
+echo(RaidTiers\RaidTierSelectionUI.cs
+echo(RaidTiers\RaidTierWritModal.cs
 echo(Common\World\RaidIndoorRoofs.cs
 echo(Common\World\RaidOfficialLighting.cs
 echo(Common\World\RaidOfficialIndoorLighting.cs
@@ -457,13 +542,26 @@ echo(DebugAndTools\F3DebugCheatMenuUi.cs
 echo(DebugAndTools\F3DebugUiKit.cs
 echo(DebugAndTools\PromoRecording\PromoRecordingDirector.cs
 echo(DebugAndTools\PromoRecording\PromoRecordingControls.cs
+echo(DebugAndTools\DevStepOverlay.cs
 echo(DebugAndTools\CampaignPetNestDebugControls.cs
 echo(DebugAndTools\CampaignProgressDebugControls.cs
 echo(DebugAndTools\TidegateProgressDebugControls.cs
 echo(DebugAndTools\CollectiblesDebugControls.cs
+echo(DebugAndTools\BirthdayDebugControls.cs
+echo(DebugAndTools\BestiaryDebugControls.cs
+echo(DebugAndTools\BestiaryTestGuideJudges.cs
+echo(DebugAndTools\BestiaryTestGuide.cs
+echo(DebugAndTools\BestiaryTestBench.cs
+echo(DebugAndTools\BestiaryTestBenchEyes.cs
+echo(DebugAndTools\BestiaryTestBenchCases.cs
+echo(DebugAndTools\BestiaryTestBenchTravel.cs
+echo(DebugAndTools\BestiaryTestBenchSegments.cs
+echo(DebugAndTools\BestiaryShowcase.cs
 echo(DebugAndTools\F3DebugCheatMenuPlayerStats.cs
 echo(DebugAndTools\F3DebugCheatMenuActions.cs
 echo(DebugAndTools\F3GameplayValidationRunner.cs
+echo(DebugAndTools\F3GameplayValidationMoonwatchDrill.cs
+echo(DebugAndTools\MoonwatchReset.cs
 echo(DebugAndTools\ValidationCoroutineStack.cs
 echo(DebugAndTools\F3GameplayValidationExecution.cs
 echo(DebugAndTools\F3GameplayValidationSeasons.cs
@@ -475,6 +573,7 @@ echo(DebugAndTools\F3GameplayValidationReviewFixes.cs
 echo(DebugAndTools\F3GameplayValidationWishes.cs
 echo(DebugAndTools\F3GameplayValidationWishFocus.cs
 echo(DebugAndTools\F3GameplayValidationExpeditionTrials.cs
+echo(DebugAndTools\F3GameplayValidationRaidTiers.cs
 echo(DebugAndTools\F3GameplayValidationModConfigLabels.cs
 echo(DebugAndTools\F3GameplayValidationModeHKits.cs
 echo(DebugAndTools\F3GameplayValidationModeHErrorSwap.cs
@@ -499,6 +598,7 @@ echo(DebugAndTools\F3GameplayValidationSkyIslandRuntimeCases.cs
 echo(DebugAndTools\F3GameplayValidationSkyIslandDrill.cs
 echo(DebugAndTools\F3GameplayValidationTidegateDrill.cs
 echo(DebugAndTools\F3BaseLootboxProbe.cs
+echo(DebugAndTools\F3SceneTransitionHealthBarPatch.cs
 echo(DebugAndTools\F3TidegateAiProbe.cs
 echo(DebugAndTools\F3GameplayValidationTidegateDrillCases.cs
 echo(DebugAndTools\F3GameplayValidationTidegateDrillKeyLead.cs
@@ -507,6 +607,8 @@ echo(DebugAndTools\F3GameplayValidationLastShiftDrill.cs
 echo(DebugAndTools\F3GameplayValidationLastShiftDrillCases.cs
 echo(DebugAndTools\F3GameplayValidationAutotestModels.cs
 echo(DebugAndTools\F3GameplayValidationAutotestJudges.cs
+echo(DebugAndTools\F3GameplayValidationAutotestSnapshotCodec.cs
+echo(DebugAndTools\F3GameplayValidationAutotestFxProbeJudges.cs
 echo(DebugAndTools\F3GameplayValidationAutotest.cs
 echo(DebugAndTools\F3GameplayValidationAutotestActions.cs
 echo(DebugAndTools\F3GameplayValidationAutotestAsserts.cs
@@ -514,6 +616,30 @@ echo(DebugAndTools\F3GameplayValidationAutotestBosses.cs
 echo(DebugAndTools\F3GameplayValidationAutotestCapture.cs
 echo(DebugAndTools\F3GameplayValidationAutotestStory.cs
 echo(DebugAndTools\F3GameplayValidationAutotestReport.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiary.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryTargets.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryField.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryOfficials.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryMovingActor.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP2.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP5.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP3.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP1.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryFxB1.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryPC1.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryPC2.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryZ.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryFxA.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryPC3.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP4.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP6.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP7.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP8.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP9.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP10.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryP11.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryFxB2.cs
+echo(DebugAndTools\F3GameplayValidationAutotestBestiaryBench.cs
 echo(DebugAndTools\NPCTeleportUI.cs
 echo(Integration\BossRushDynamicItemRegistry.cs
 echo(Integration\BossRushEquipmentRescue.cs
@@ -555,6 +681,7 @@ echo(Patches\Combat\ModeHFriendlyFireReceiverPatch.cs
 echo(Patches\Combat\BossLethalHealthProtectionPatch.cs
 echo(Patches\Combat\DeathBroadcastIsolationPatch.cs
 echo(Patches\Combat\ProjectileHalfObstaclePatch.cs
+echo(Patches\Combat\MeleeColliderContactPatch.cs
 echo(Patches\Combat\CombatPatchGroup.cs
 echo(Patches\Death\DeadBodyAppendPatch.cs
 echo(Patches\Death\DeadBodySpawnPatch.cs
@@ -597,6 +724,7 @@ echo(Utilities\BossRushWaitCache.cs
 echo(Utilities\BossStatScaling.cs
 echo(Utilities\BossSkillDamageRules.cs
 echo(Utilities\RaidHalfCover.cs
+echo(Utilities\MiniMapLeaseHooks.cs
 echo(Utilities\AlwaysOnRuntimeHooks.cs
 echo(Utilities\PlayerLifecycleRuntimeHooks.cs
 echo(Utilities\EntityModelFactory.cs
@@ -607,6 +735,7 @@ echo(Utilities\F3DebugCheatMath.cs
 echo(Utilities\ManagedBossSpawnContracts.cs
 echo(Utilities\ModBossPresetLookup.cs
 echo(Utilities\SpawnedEnemyActivationHelper.cs
+echo(Utilities\EnemyOutfitKit.cs
 echo(Utilities\ModEntityFogVisibility.cs
 echo(Utilities\EnemySpawnCore.cs
 echo(Utilities\EnemySpawnHostBridge.cs
@@ -654,9 +783,13 @@ echo(Utilities\RaidScenes\ModRaidCoopTravel.cs
 echo(Utilities\RaidScenes\ModRaidCoopTransactions.cs
 echo(Utilities\RaidScenes\ModRaidOfficialContract.cs
 echo(Utilities\RaidScenes\ModRaidSceneBridge.cs
+echo(Utilities\Curtains\BossRushCurtainCatalog.cs
+echo(Utilities\Curtains\BossRushCurtainRuntimeModule.cs
+echo(Utilities\Curtains\BossRushCurtainStage.cs
 echo(Config\Config.cs
 echo(Config\BossPoolFactorJson.cs
 echo(Config\ConfigModeG.cs
+echo(Config\BestiaryDensityConfig.cs
 echo(Config\NPCSpawnConfig.cs
 echo(Config\LootBlacklistRegistry.cs
 echo(Config\LootExcludeTagPolicy.cs
@@ -879,6 +1012,8 @@ echo(ModeH\ModeHRuntimeModule_CombatProfiles.cs
 echo(ModeH\ModeHRuntimeModule_SeasonFlow.cs
 echo(ModeH\ModeHRuntimeModule_GroupFlow.cs
 echo(ModeH\ModeHGroupRoster.cs
+echo(ModeH\ModeHGroupPowerTable.cs
+echo(ModeH\ModeHGroupBeasts.cs
 echo(ModeH\ModeHGroupBattle.cs
 echo(ModeH\ModeHGroupHallOfFame.cs
 echo(ModeH\ModeHSaveFlushCoordinator.cs
@@ -944,6 +1079,21 @@ echo(ZombieMode\ZombieModePollution_RuntimeComponents.cs
 echo(ZombieMode\ZombieModeBossController.cs
 echo(ZombieMode\ZombieModeDamageRuntime.cs
 echo(ZombieMode\ZombieModeBossVisuals.cs
+echo(ZombieMode\ZombieModeBossGear.cs
+echo(ZombieMode\ZombieModeBossZoneArt.cs
+echo(ZombieMode\ZombieModeRuntimeModule_Horde.cs
+echo(ZombieMode\ZombieModeHordeRules.cs
+echo(ZombieMode\ZombieModeHordeMember.cs
+echo(ZombieMode\ZombieModeHordeCorpse.cs
+echo(ZombieMode\ZombieModeHordeMass.cs
+echo(ZombieMode\ZombieModeHordeFx.cs
+echo(ZombieMode\ZombieModeHordeFormation.cs
+echo(ZombieMode\ZombieModeHordeRuntime.cs
+echo(ZombieMode\ZombieModeHordeWall.cs
+echo(ZombieMode\ZombieModeHordeSnake.cs
+echo(ZombieMode\ZombieModeHordeBall.cs
+echo(ZombieMode\ZombieModeHordeMountain.cs
+echo(ZombieMode\ZombieModeHordeCombos.cs
 echo(ZombieMode\ZombieModePlayerSlowRuntime.cs
 echo(ZombieMode\ZombieModeSpawner.cs
 echo(ZombieMode\ZombieModeRuntimeModule_WaveController.cs
@@ -955,7 +1105,6 @@ echo(ZombieMode\ZombieModeTemporaryNpcServiceView.cs
 echo(ZombieMode\ZombieModeZoneVisuals.cs
 echo(ZombieMode\ZombieModeUiWidgets.cs
 echo(ZombieMode\ZombieModeRewardEffectsAndNpc.cs
-echo(ZombieMode\ZombieModeBackpackJunkRecycle.cs
 echo(ZombieMode\ZombieModeRewardItemGrants.cs
 echo(ZombieMode\ZombieModeRewardNpcServices.cs
 echo(ZombieMode\ZombieModeRewardEffects.cs
@@ -963,6 +1112,13 @@ echo(ZombieMode\ZombieModeRewardOptionCore.cs
 echo(ZombieMode\ZombieModeRewardProjectileSpread.cs
 echo(ZombieMode\ZombieModeRewardRuntimeModifiers.cs
 echo(ZombieMode\ZombieModeRewardTriggerEffects.cs
+echo(ZombieMode\ZombieModeSynergySystem.cs
+echo(ZombieMode\ZombieModeMetaPersistence.cs
+echo(ZombieMode\ZombieModeClassCardsRuntime.cs
+echo(ZombieMode\ZombieModeWaveObjectives.cs
+echo(ZombieMode\ZombieModeCorruptionSystem.cs
+echo(ZombieMode\ZombieModeCombatVfx.cs
+echo(ZombieMode\ZombieModeInkBanner.cs
 echo(ZombieMode\ZombieModeRewardProjectilePatch.cs
 echo(ZombieMode\ZombieModeDropsAndPerformance.cs
 echo(ZombieMode\ZombiePurificationPointController.cs
@@ -1209,6 +1365,10 @@ echo(Integration\NewWeapons\Zhurong\ZhurongRuntime.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongBlueprint.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongAcquisitionPersistence.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongMingQuest.cs
+echo(Integration\NpcQuests\NpcQuestCatalog.cs
+echo(Integration\NpcQuests\NpcQuestPersistence.cs
+echo(Integration\NpcQuests\NpcBlueprints.cs
+echo(Integration\NpcQuests\NpcQuestRuntimeModule.cs
 echo(Integration\FlightTotem\FlightConfig.cs
 echo(Integration\FlightTotem\FlightTotemFactory.cs
 echo(Integration\FlightTotem\FlightTotemBootstrap.cs
@@ -1290,11 +1450,14 @@ echo(Integration\Reforge\ReforgeSystem.cs
 echo(Integration\Reforge\ReforgeSystem_ApplyAndResults.cs
 echo(Integration\Reforge\ReforgeSystem_Pity.cs
 echo(Integration\Reforge\ReforgeUIManager.cs
-echo(Integration\Reforge\ReforgeUIManager_Feel.cs
-echo(Integration\Reforge\ReforgeUIManager_ComparisonAndState.cs
-echo(Integration\Reforge\ReforgeUIManager_RuntimeAndCleanup.cs
+echo(Integration\Reforge\ReforgeUIManager_Reforge.cs
+echo(Integration\Reforge\ReforgeUIManager_Stage.cs
+echo(Integration\Reforge\ReforgeStageGraphics.cs
+echo(Integration\Reforge\ReforgePropertyRow.cs
+echo(Integration\Reforge\ReforgeUIManager_AutoReforge.cs
 echo(Integration\Reforge\ReforgeDataPersistence.cs
 echo(Integration\Reforge\ReforgeDataPersistenceCleanup.cs
+echo(Integration\Reforge\ShowcaseWeaponEffectsPatch.cs
 echo(Integration\Reforge\CustomItemRuntimeStateHelperStaticCacheReset.cs
 echo(Integration\ItemFactory.cs
 echo(Utilities\ResourceBundleLoader.cs
@@ -1323,6 +1486,13 @@ echo(Integration\Items\DingdangDrawingConfig.cs
 echo(Integration\Items\DingdangDrawingUsage.cs
 echo(Integration\Items\WildHornConfig.cs
 echo(Integration\Items\WildHornUsage.cs
+echo(Integration\Items\NurseBellConfig.cs
+echo(Integration\Items\NurseBellUsage.cs
+echo(Integration\Items\RandomTeleportPotionConfig.cs
+echo(Integration\Items\RandomTeleportPotionUsage.cs
+echo(Integration\Birthday\BirthdayCalendar.cs
+echo(Integration\Birthday\BirthdayRuntimeModule.cs
+echo(Integration\Birthday\BirthdayNews.cs
 echo(Integration\Items\BloodhuntTransponderConfig.cs
 echo(Integration\Items\FateEchoRelicConfig.cs
 echo(Integration\Items\ModeFItemConfigHelper.cs
@@ -1453,12 +1623,25 @@ echo(PetNest\PetNestHatchService.cs
 echo(PetNest\PetNestModeGate.cs
 echo(PetNest\PetNestCompanionRuntime.cs
 echo(PetNest\PetNestBackpack.cs
+echo(PetNest\PetNestBody.cs
+echo(PetNest\PetNestBond.cs
+echo(PetNest\PetNestMemories.cs
+echo(PetNest\PetNestQuirks.cs
+echo(PetNest\PetNestSniff.cs
+echo(PetNest\PetNestAdoption.cs
+echo(PetNest\PetNestBeasts.cs
+echo(PetNest\PetNestEmote.cs
+echo(PetNest\PetNestLife.cs
+echo(PetNest\PetNestDen.cs
+echo(PetNest\PetNestDenCub.cs
+echo(PetNest\PetNestDenScenes.cs
 echo(PetNest\PetNestBackpackSnapshot.cs
 echo(PetNest\PetNestBackpackRestoration.cs
 echo(PetNest\PetNestDeathSuppressionRegistry.cs
 echo(PetNest\PetNestDownedHandler.cs
 echo(PetNest\PetNestExpeditionService.cs
 echo(PetNest\PetNestExpeditionSlots.cs
+echo(PetNest\PetNestLostCubs.cs
 echo(PetNest\PetNestUIBridge.cs
 echo(PetNest\PetNestInteractable.cs
 echo(PetNest\PetNestBuilder.cs
@@ -1468,6 +1651,10 @@ echo(PetNest\PetNestUIPages.cs
 echo(PetNest\PetNestUINestPage.cs
 echo(PetNest\PetNestUI.cs
 echo(PetNest\PetNestUILayout.cs
+echo(PetNest\PetNestPartnerGraphics.cs
+echo(PetNest\PetNestUIPartnerPage.cs
+echo(PetNest\PetNestUIPartnerSheet.cs
+echo(PetNest\PetNestTabEntry.cs
 echo(PetNest\PetNestUISoulFeed.cs
 echo(PetNest\PetNestUIMotion.cs
 echo(PetNest\PetNestUIMotionParts.cs
@@ -1554,7 +1741,6 @@ echo(Integration\AffixForge\AffixRuntimeTicker.cs
 echo(Integration\AffixForge\AffixBuffFactory.cs
 echo(Integration\AffixForge\GoblinAffixForgeInteractable.cs
 echo(Integration\Reforge\ReforgeUIManager_AffixForge.cs
-echo(Integration\Reforge\ReforgeUIManager_AffixForgePanel.cs
 echo(Localization\AffixForgeLocalization.cs
 echo(Audio\BossBgmCoordinator.cs
 echo(Audio\BossBgmTrackTable.cs
@@ -1639,6 +1825,163 @@ echo(Integration\Collectibles\CollectibleShowcasePatch.cs
 echo(Integration\Collectibles\CollectibleShowcaseFx.cs
 echo(Integration\Collectibles\CollectiblesRuntimeModule.cs
 echo(Localization\CollectiblesLocalization.cs
+echo(Bestiary\BestiaryCatalog.cs
+echo(Bestiary\BestiaryCatalogBuiltIn.cs
+echo(Bestiary\BestiaryCatalogProps.cs
+echo(Bestiary\BestiaryWeaponRules.cs
+echo(Bestiary\BestiaryRules.cs
+echo(Bestiary\BestiaryEcologyRules.cs
+echo(Bestiary\BestiaryAbilityRules.cs
+echo(Bestiary\BestiaryMechanicRules.cs
+echo(Bestiary\BestiaryData.cs
+echo(Bestiary\BestiaryMember.cs
+echo(Bestiary\BestiaryRoster.cs
+echo(Bestiary\Save\BestiarySaveData.cs
+echo(Bestiary\BestiaryActors.cs
+echo(Bestiary\BestiaryAppearance.cs
+echo(Bestiary\BestiaryNews.cs
+echo(Bestiary\BestiaryRaid.cs
+echo(Bestiary\BestiaryRaidScenes.cs
+echo(Bestiary\BestiaryEcology.cs
+echo(Bestiary\BestiaryEcologyAbilities.cs
+echo(Bestiary\BestiaryEcologyAbilityEffects.cs
+echo(Bestiary\BestiaryEcologyScenes.cs
+echo(Bestiary\Fx\BestiaryAbilityFx.cs
+echo(Bestiary\Fx\BestiaryFxEmitters.cs
+echo(Bestiary\Fx\BestiaryFxOneShots.cs
+echo(Bestiary\Fx\BestiaryFxRingWave.cs
+echo(Bestiary\Fx\BestiaryFxTelegraph.cs
+echo(Bestiary\Fx\BestiaryFxField.cs
+echo(Bestiary\Fx\BestiaryFxLob.cs
+echo(Bestiary\Fx\BestiaryFxShield.cs
+echo(Bestiary\Fx\BestiaryFxBeamFade.cs
+echo(Bestiary\Fx\BestiaryFxRedMoonSky.cs
+echo(Bestiary\Fx\BestiaryFxSwarm.cs
+echo(Bestiary\Fx\BestiaryFxCrateBurst.cs
+echo(Bestiary\Fx\BestiaryFxLatchVeil.cs
+echo(Bestiary\Fx\BestiaryHitFx.cs
+echo(Bestiary\BestiaryHitFeel.cs
+echo(Utilities\CharacterShellVisuals.cs
+echo(Bestiary\Lair\BestiaryMapPins.cs
+echo(Bestiary\Lair\BestiaryLairRules.cs
+echo(Bestiary\Lair\BestiaryLairs.cs
+echo(Bestiary\Lair\BestiaryLairAct.cs
+echo(Bestiary\Body\BestiaryBodyGaits.cs
+echo(Bestiary\Body\BestiaryBodyAssets.cs
+echo(Integration\BeastHollow\BestiaryExhibit.cs
+echo(Integration\BeastHollow\BeastHollowScenery.cs
+echo(Integration\BeastHollow\BeastHollowLife.cs
+echo(Integration\BeastHollow\BeastHollowExhibits.cs
+echo(Integration\BeastHollow\BeastHollowWarp.cs
+echo(Integration\BeastHollow\BeastHollowSession.cs
+echo(Integration\BeastHollow\BeastHollowGuide.cs
+echo(Integration\BeastHollow\BeastHollowSecrets.cs
+echo(Integration\BeastHollow\BeastHollowMap.cs
+echo(Integration\Archaeologist\ArchaeologistText.cs
+echo(Integration\Archaeologist\ArchaeologistPersistence.cs
+echo(Integration\Archaeologist\ArchaeologistTalk.cs
+echo(Integration\Archaeologist\ArchaeologistQuests.cs
+echo(Integration\Archaeologist\ArchaeologistRuntimeModule.cs
+echo(Bestiary\Body\BestiaryProps.cs
+echo(Bestiary\Body\BestiaryBody.cs
+echo(Bestiary\BestiarySpawnerPatches.cs
+echo(Bestiary\BestiaryRuntimeModule.cs
+echo(Localization\BestiaryLocalization.cs
+echo(Integration\Bestiary\BestiaryItemIds.cs
+echo(Bestiary\Mechanics\BestiaryMechanicJudge.cs
+echo(Bestiary\Mechanics\BestiaryEcologyMechanics.cs
+echo(Bestiary\Mechanics\BestiaryEcologyMechanicEffects.cs
+echo(Bestiary\Mechanics\BestiaryRaidBrood.cs
+echo(Bestiary\Mechanics\BestiaryRaidMimic.cs
+echo(Bestiary\BestiaryRaidDevTrial.cs
+echo(Bestiary\BestiaryRaidDevProbe.cs
+echo(Bestiary\Mechanics\BestiaryLostItems.cs
+echo(Bestiary\Mechanics\BestiaryMimics.cs
+echo(Bestiary\Mechanics\BestiaryMounts.cs
+echo(Bestiary\Mechanics\BestiarySealingTapeUsage.cs
+echo(Integration\Bestiary\BestiaryItemCatalog.cs
+echo(Integration\Bestiary\BestiaryItemCatalogText.cs
+echo(Integration\Bestiary\BestiaryItems.cs
+echo(Integration\Bestiary\BestiarySlingshot.cs
+echo(Integration\Bestiary\BestiaryItemFacts.cs
+echo(Integration\Bestiary\BestiaryDropRules.cs
+echo(Integration\Bestiary\BestiaryDrops.cs
+echo(Integration\Bestiary\CraftingRecipeRegistry.cs
+echo(Integration\Bestiary\BestiaryRecipes.cs
+echo(Integration\Bestiary\BestiaryRecipeRules.cs
+echo(Integration\Bestiary\GearSetRegistry.cs
+echo(Integration\Bestiary\BestiaryGearSetEffects.cs
+echo(Integration\Bestiary\BestiaryItemCatalogTraits.cs
+echo(Integration\Bestiary\BestiaryWeaponTraits.cs
+echo(Bestiary\Save\BestiarySaveCodec.cs
+echo(Bestiary\Save\BestiaryLedgerRules.cs
+echo(Bestiary\Save\BestiaryLedger.cs
+echo(Integration\Codex\CodexBestiaryText.cs
+echo(Integration\Codex\CodexView_Bestiary.cs
+echo(Bestiary\Banner\BestiaryBannerRules.cs
+echo(Bestiary\Banner\BestiaryBanners.cs
+echo(Bestiary\StormSurge\StormSurgeRules.cs
+echo(Bestiary\StormSurge\StormSurgeState.cs
+echo(Bestiary\StormSurge\StormSurgeBuff.cs
+echo(Bestiary\StormSurge\StormSurgeVariants.cs
+echo(Bestiary\StormSurge\StormSurgeRuntime.cs
+echo(Bestiary\StormSurge\BestiaryEcologyStormAffix.cs
+echo(Bestiary\Events\BestiaryEventRules.cs
+echo(Bestiary\Events\BestiaryRedMoon.cs
+echo(Bestiary\Events\BestiaryEventBodies.cs
+echo(Bestiary\Events\BestiaryRedMoonDoors.cs
+echo(Bestiary\Events\BestiaryHordeHud.cs
+echo(Bestiary\Events\BestiaryBeastTideHornUsage.cs
+echo(Bestiary\Events\BestiaryRaidEvents.cs
+echo(Bestiary\Critters\BestiaryCritterCatalog.cs
+echo(Bestiary\Critters\BestiaryCritterRules.cs
+echo(Bestiary\Critters\BestiaryCritters.cs
+echo(Bestiary\Critters\BestiaryCrownworm.cs
+echo(Bestiary\Fishing\BestiaryFishingRules.cs
+echo(Bestiary\Fishing\BestiaryMapChampion.cs
+echo(Bestiary\Fishing\BestiaryFishing.cs
+echo(Bestiary\Fishing\BestiaryFishingPatches.cs
+echo(Bestiary\BossEncounters\BossEncounterRules.cs
+echo(Bestiary\BossEncounters\MapBossRules.cs
+echo(Bestiary\BossEncounters\BossEncounterPlacement.cs
+echo(Bestiary\BossEncounters\BestiaryMapBoss.cs
+echo(Bestiary\BossEncounters\StormSurgeMapBuff.cs
+echo(Bestiary\BossEncounters\BestiaryMapBossLoot.cs
+echo(Bestiary\BossEncounters\BestiaryBossEncounters.cs
+echo(Bestiary\Consumables\BestiaryConsumableRules.cs
+echo(Bestiary\Consumables\BestiaryRaidConsumables.cs
+echo(Bestiary\Consumables\BestiaryEcologyWards.cs
+echo(Bestiary\Consumables\BestiaryConsumables.cs
+echo(Bestiary\Consumables\BestiaryDeployableProp.cs
+echo(Bestiary\Consumables\BestiaryConsumableUsage.cs
+echo(Bestiary\StormSurge\BestiaryRaidWindscar.cs
+echo(Bestiary\Fx\BestiaryFxSurgeSky.cs
+echo(Bestiary\Fx\BestiaryFxStormTaint.cs
+echo(Bestiary\Fx\BestiaryFxAtlas.cs
+echo(Bestiary\Fx\BestiaryFxPreparation.cs
+echo(Bestiary\Fx\BestiaryFxShared.cs
+echo(Bestiary\Fx\BestiaryFxGaitShots.cs
+echo(Bestiary\Fx\BestiaryFxChargeTrail.cs
+echo(Bestiary\Fx\BestiaryFxTetherLine.cs
+echo(Bestiary\Fx\BestiaryFxTurretCone.cs
+echo(Bestiary\Fx\BestiaryFxSwarmMotes.cs
+echo(Bestiary\Fx\BestiaryFxPhaseVeil.cs
+echo(Bestiary\Fx\BestiaryFxAffixShots.cs
+echo(Bestiary\Fx\BestiaryFxFuseSwell.cs
+echo(Bestiary\Fx\BestiaryFxShellGlow.cs
+echo(Bestiary\Fx\BestiaryFxSignature.cs
+echo(Bestiary\Fx\BestiaryFxEggPulse.cs
+echo(Bestiary\Fx\BestiaryFxThiefBundle.cs
+echo(Bestiary\Fx\BestiaryFxB2Counts.cs
+echo(Bestiary\Fx\BestiaryFxLairShots.cs
+echo(Bestiary\Fx\BestiaryFxStormAura.cs
+echo(Bestiary\Fx\BestiaryFxLairPresence.cs
+echo(Bestiary\Fx\BestiaryFxEventShots.cs
+echo(Bestiary\Fx\BestiaryFxBossShots.cs
+echo(Bestiary\Fx\BestiaryFxCritterShots.cs
+echo(Bestiary\Fx\BestiaryFxCritterGleam.cs
+echo(Bestiary\Fx\BestiaryFxSurgeCloud.cs
+echo(Bestiary\Fx\BestiaryFxInkBanner.cs
 echo(Integration\Tidegate\TidegateLeadUsage.cs
 echo(Integration\Tidegate\TidegateLetterUsage.cs
 )>"%OUTPUT_DIR%\bossrush.rsp"
@@ -1659,6 +2002,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
     echo Output: %OUTPUT_DIR%\%MOD_NAME%.dll
 
     if defined BOSSRUSH_NO_DEPLOY goto :finish_build
+    if defined BOSSRUSH_COMPILE_ONLY goto :finish_build
     powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0tools\Prepare-CoopDeployMetadata.ps1" -Template "tools\coop_release_info.ini" -Installed "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\info.ini" -Output "%OUTPUT_DIR%\coop-deploy-info.ini"
     if errorlevel 1 (
         set "BUILD_EXIT_CODE=1"
@@ -1672,10 +2016,21 @@ if %BUILD_EXIT_CODE% EQU 0 (
         echo ERROR: Core DLL deployment failed.
         set "BUILD_EXIT_CODE=1"
     ) else (
+        fc /b "%OUTPUT_DIR%\%MOD_NAME%.dll" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\%MOD_NAME%.dll" >nul
+        if errorlevel 1 (
+            echo ERROR: Deployed core DLL differs from build output.
+            set "BUILD_EXIT_CODE=1"
+            goto :finish_build
+        )
         echo Deployed to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\%MOD_NAME%.dll
         rem Both DLLs and metadata form one independently named mod.
         copy /Y "%OUTPUT_DIR%\BossRushCoop.dll" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\BossRushCoop.dll" >nul 2>nul
         if errorlevel 1 set "BUILD_EXIT_CODE=1"
+        fc /b "%OUTPUT_DIR%\BossRushCoop.dll" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\BossRushCoop.dll" >nul
+        if errorlevel 1 (
+            echo ERROR: Deployed BossRushCoop.dll differs from build output.
+            set "BUILD_EXIT_CODE=1"
+        )
         copy /Y "%OUTPUT_DIR%\coop-deploy-info.ini" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\info.ini" >nul 2>nul
         if errorlevel 1 set "BUILD_EXIT_CODE=1"
         copy /Y "preview.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\preview.png" >nul 2>nul
@@ -1709,6 +2064,24 @@ if %BUILD_EXIT_CODE% EQU 0 (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
             copy /Y "Assets\arenas\lastshift_entry" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\lastshift_entry" >nul 2>nul
             echo Deployed Last Shift Yard warehouse entry bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
+        )
+        REM Moonwatch Vale raid scene bundle (author project MoonwatchBuilder, stage 5.6)
+        if exist "Assets\arenas\moonwatch_raid" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\moonwatch_raid" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\moonwatch_raid" >nul 2>nul
+            echo Deployed Moonwatch Vale raid scene bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
+        )
+        REM Moonwatch Vale base entry bundle (author project MoonwatchBuilder, stage 5.6)
+        if exist "Assets\arenas\moonwatch_entry" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\moonwatch_entry" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\moonwatch_entry" >nul 2>nul
+            echo Deployed Moonwatch Vale base entry bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
+        )
+        REM Scene transition curtain sets and backdrops (author project BossRushCurtainBuilder.BuildAndExit)
+        if exist "Assets\arenas\bossrush_curtains" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas"
+            copy /Y "Assets\arenas\bossrush_curtains" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas\bossrush_curtains" >nul 2>nul
+            echo Deployed scene transition curtain bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\arenas
         )
         if exist "Assets\Data\SkyIsland" (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\SkyIsland" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Data\SkyIsland"
@@ -1783,6 +2156,56 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Collectibles\Models
             )
         )
+        for %%F in (moonwatch_fx moonwatch_anim) do (
+            if exist "Assets\Moonwatch\%%F" (
+                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch"
+                copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch\%%F" >nul
+                if errorlevel 1 echo WARNING: Moonwatch %%F deploy failed.
+            )
+        )
+        REM Moonwatch models (.brcm) is read on demand by MoonwatchModels from <modDir>\Assets\Moonwatch\Models.
+        if exist "Assets\Moonwatch\Models\*.brcm" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch\Models" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch\Models"
+            xcopy /Y /I "Assets\Moonwatch\Models\*.brcm" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch\Models\" >nul
+            if errorlevel 1 (
+                echo WARNING: Moonwatch models deploy failed.
+            ) else (
+                echo Deployed Moonwatch models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch\Models
+            )
+        )
+        REM Zombie boss gear (.brcm) is read on demand by ZombieModeBossGear from <modDir>\Assets\ZombieMode\BossGear.
+        if exist "Assets\ZombieMode\BossGear\*.brcm" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ZombieMode\BossGear" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ZombieMode\BossGear"
+            xcopy /Y /I "Assets\ZombieMode\BossGear\*.brcm" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ZombieMode\BossGear\" >nul
+            if errorlevel 1 (
+                echo WARNING: zombie boss gear deploy failed.
+            ) else (
+                echo Deployed zombie boss gear to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\ZombieMode\BossGear
+            )
+        )
+        REM Beast hollow scenery (.brcm) is read on demand by BeastHollowScenery from <modDir>\Assets\Bestiary\Hollow.
+        if exist "Assets\Bestiary\Hollow\*.brcm" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Bestiary\Hollow" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Bestiary\Hollow"
+            xcopy /Y /I "Assets\Bestiary\Hollow\*.brcm" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Bestiary\Hollow\" >nul
+            if errorlevel 1 (
+                echo WARNING: beast hollow pieces deploy failed.
+            ) else (
+                echo Deployed beast hollow pieces to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Bestiary\Hollow
+            )
+        )
+        REM The beast hall map image hall_map.png is read by BeastHollowMap via ModSprites.GetUnpacked.
+        if exist "Assets\Bestiary\Hollow\*.png" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Bestiary\Hollow" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Bestiary\Hollow"
+            xcopy /Y /I "Assets\Bestiary\Hollow\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Bestiary\Hollow\" >nul
+            if errorlevel 1 (
+                echo WARNING: beast hall map deploy failed.
+            ) else (
+                echo Deployed beast hall map to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Bestiary\Hollow
+            )
+        )
+        REM Body meshes have a numbered inventory per family. Require matching source and destination hashes.
+        powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\Deploy-BestiaryBodies.ps1" -SourceRoot "%~dp0." -TargetRoot "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%"
+        if errorlevel 1 set "BUILD_EXIT_CODE=1"
         REM WikiContent is read at runtime from <modDir>\WikiContent by WikiContentManager.
         REM It is a multi-level tree (catalog.tsv + <lang>\<category>\*.md), so /E is required.
         REM Missing content only DevLogs at runtime, which release builds strip - deploy it explicitly.
@@ -1843,7 +2266,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed sound tree to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Sounds
             )
             rem Fail loud per folder: a missing folder here means the feature reading it is mute.
-            for %%S in (Achievement BGM DragonKing Goblin InkUI NewWeapons Nurse SetBonus SkyIsland Tidegate items lottery) do (
+            for %%S in (Achievement BGM DragonKing Goblin InkUI NewWeapons Nurse Moonwatch SetBonus SkyIsland Tidegate items lottery) do (
                 if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Sounds\%%S" echo WARNING: sound folder missing after deploy: %%S
             )
         ) else (

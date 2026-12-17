@@ -118,6 +118,11 @@ namespace BossRush
             UnityEngine.SceneManagement.Scene scene,
             UnityEngine.SceneManagement.LoadSceneMode mode, bool hasArenaEntryOrRun)
         {
+#if BOSSRUSH_DEV
+            // 仅限本次借用的资源场景，在宿主重置装备与本局状态之前拦截。
+            if (mode == UnityEngine.SceneManagement.LoadSceneMode.Additive && SceneRuntimeGate.IsModResourceScene(scene))
+                return true;
+#endif
             if (!hasArenaEntryOrRun || mode != UnityEngine.SceneManagement.LoadSceneMode.Additive
                 || !scene.IsValid() || scene.buildIndex >= 0
                 || scene == UnityEngine.SceneManagement.SceneManager.GetActiveScene()
@@ -382,6 +387,15 @@ namespace BossRush
         {
             return IsPendingEntryAssetCurrent() && pendingPrepaidTicketForCurrentEntry && (pendingEntryKind != BossRushPendingEntryKind.ModeH
                 || pendingModeHSlot == Saves.SavesSystem.CurrentSlot);
+        }
+
+        /// <summary>
+        /// 有一次 BossRush 入场流程（地图选择 UI 或直接传送）还没走完：每条入场与设置路径结束时都会 ClearPendingEntryFlowState。
+        /// 只读，给需要在关卡初始化那一刻就判断「这是不是 BossRush 入场」的系统用（百兽志：自定义落点进图时竞技场标志要等设置协程才立起来）。
+        /// </summary>
+        internal static bool HasPendingEntryFlow
+        {
+            get { return pendingEntryFlowSource != BossRushEntryFlowSource.None; }
         }
 
         public static bool HasPendingModeGEntryIntent()
@@ -901,6 +915,13 @@ namespace BossRush
         /// <summary>
         /// 设置 BossRush 传送标记
         /// </summary>
+        internal static bool IsBossRushSelectionActive()
+        {
+            return WavesArenaRuntimeModule.ArenaPlanned
+                || pendingEntryKind != BossRushPendingEntryKind.None
+                || bossRushEntryObjects.Count > 0;
+        }
+
         private static void SetBossRushArenaPlanned(bool planned)
         {
             try

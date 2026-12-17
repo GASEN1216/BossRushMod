@@ -15,8 +15,9 @@ def check():
     failures = []
     if not clear.startswith("{ if (owner.IsCampaignFinalBossActive || EclipseBloomRuntimeModule.IsEncounterActive) return;"):
         failures.append("直接清场必须先检查终章与花冠占场，覆盖工厂在途窗口")
-    if "if (!owner.IsCampaignFinalBossActive && !EclipseBloomRuntimeModule.IsEncounterActive) RefreshCharacterCache();" not in continuous:
-        failures.append("协程初始扫描必须避开终章与花冠占场")
+    scan = continuous.find("RefreshCharacterCache();")
+    if continuous.count("RefreshCharacterCache();") != 1 or not (0 <= continuous.find("loopCount++;") < scan < continuous.find("ClearEnemiesForBossRush();")):
+        failures.append("首次及后续扫描都必须在占场等待和循环计数之后、清场之前，只扫描一次")
     pause = (r"while \([^{}]+\) \{ if \(owner\.IsCampaignFinalBossActive \|\| EclipseBloomRuntimeModule\.IsEncounterActive\) \{ "
              r"yield return owner\.ArenaSharedWait05s; continue; \} loopCount\+\+;")
     if not re.search(pause, continuous):

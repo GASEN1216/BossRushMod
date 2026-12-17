@@ -53,6 +53,20 @@ namespace BossRush
         internal static readonly List<string> Calls = new List<string>();
         internal static void Add(string value) { Calls.Add(value); }
     }
+    internal static class ZombieModeMetaService
+    {
+        internal static void EnsureSubscribed() { }
+        internal static void TryFlushOnHostDestroy() { }
+        internal static void ResetStaticCaches() { }
+    }
+    internal static class ZombieModeCombatVfx
+    {
+        internal static void ResetStaticCaches() { }
+    }
+    internal static class ZombieModeInkBanner
+    {
+        internal static void ResetStaticCaches() { }
+    }
     internal static class ZombieModeEntryDebt
     {
         internal static int AttachCount, ResetCount;
@@ -87,10 +101,16 @@ namespace BossRush
         internal void RefundZombieModeCashIfNeeded() { Trace.Add("cash"); }
         private void SettleZombieModeFailureInsuranceShell(int runId) { Trace.Add("insurance:" + runId); }
         private void RemoveZombieModeAttributeModifiers() { Trace.Add("attributes"); }
+        // 尸团与组合技（ZombieModeRuntimeModule_Horde.cs）：清理和销毁都先收尸团，这里只记顺序。
+        private object horde;
+        internal void ResetZombieModeHorde() { Trace.Add("horde"); }
         private void ReleaseZombieModeOwnedDropCandidates() { Trace.Add("owned-drops"); }
         private void RemoveZombieModeOptionRuntimeEffects() { Trace.Add("effects"); }
         private void ClearZombieModeRewardShell() { Trace.Add("rewards"); }
         private void RestoreZombieModeMapIsolationShell() { Trace.Add("map-restore"); }
+        private void ResetZombieModeAggregatedDropBubble() { }
+        private void SettleZombieModeRunMedals(bool extracted) { }
+        private void CleanupZombieModeWaveObjectiveState(bool destroyVisuals) { }
         internal IEnumerator WaitForZombieModeTargetSceneActiveThenInitialize(Scene scene, Vector3? pos) { return TargetRoutine; }
         internal bool HasOwner { get { return !ReferenceEquals(owner, null); } }
     }

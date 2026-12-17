@@ -1,0 +1,100 @@
+## Moonwatch Vale · Chiefs & Gear
+
+Moonwatch Vale features 16 chiefs (6 major and 10 minor), 8 keys/tools/film items, and 9 signature gear pieces, along with full enemy resistance tables and cross-map rules.
+
+### Combat Rules
+
+- Major chiefs trigger a signature move every 8 s, dropping to every 5 s below 50% HP; move damage scales with max HP and ignores armor.
+- Moves tagged "roll to dodge" miss cleanly if you dodge roll at impact.
+- **Old Greyhead**, **Golden Horn**, and **Wangshu** sense behind them within 2.5 m—avoid close backstabs.
+- Each major chief rolls a 10% signature drop (guaranteed on the 8th kill after 7 misses); minor chiefs roll a 10% chance at a grade 5 item.
+
+### Captain Breaker
+
+- **Where & HP**: Main Powerhouse Generator Floor (60% spawn, with 3 escorts), **1,800** HP.
+- **Moves**: **Rotor Drop**—presses the crane switch and drops a rotor 1.5 s later (30% HP + knockback within 2 m); **Water Jet**—sweeps the floor 1 s after opening a valve (12% HP + shove; standing water slows walk and run by 30%).
+- **Phase Two & Strategy**: Kills the lights for 3 s, then drops two rotors and fires two crossing jets. Reposition as soon as he hits the button, sprint toward jet ends, and stay out of puddles.
+- **Drops**: Always a **Dam Access Card** (grade 5–6 item if already carried); 10% for the **Breaker Blade**.
+
+### Old Greyhead
+
+- **Where & HP**: Cement Works kiln head, **1,400** HP.
+- **Moves**: **Shovel**—4 m forward sweep (18% HP + push); **Cement Sack**—hurls an 8 m ash cloud for 8 s (blinding Ash Patrol past 1 m). Follows fresh ash tracks.
+- **Phase Two & Strategy**: Opens the kiln even on unlit runs and retreats onto the kiln platform (hot ash line deals 6% HP/s). Kite outside 4 m and watch the burning line at half HP.
+- **Drops**: 10% for **Ash Treads**.
+
+### Lasso
+
+- **Where & HP**: Deep in the Forest Farm pens, **1,400** HP.
+- **Moves**: **Kerosene Lamp**—burns 6 s after 1 s (6% HP/s within 3 m); **Lasso**—snaps 1 s after spinning to yank you in for 10% HP (roll to dodge).
+- **Phase Two & Strategy**: Climbs onto the canopy walk and hoists players underneath for 1.5 s. Shoot the rope bridge 3 times once he climbs up to drop and stun him for 3 s.
+- **Drops**: 10% for a **Bear Trap**.
+
+### Racketeer
+
+- **Where & HP**: Old Street teahouse, **1,400** HP.
+- **Moves**: **Gong**—strikes three times to call 3 Street Gang; **Table Flip**—creates destructible cover (breaks after 5 hits).
+- **Phase Two & Strategy**: Opera begins and boards the teahouse doors shut if both of you are inside. Clear his gang, break the table, and decide beforehand whether to fight indoors or out.
+- **Drops**: 10% for **Bamboo Pack Basket**; beating him unpaid unlocks **Not a Penny**.
+
+### Golden Horn
+
+- **Where & HP**: Dam Museum, **1,400** HP.
+- **Moves**: **Queue Whistle**—calls 2 Scenic Security; **Megaphone**—8 m forward cone shoving 3 m back with 1 s hold.
+- **Phase Two & Strategy**: Cuts museum lights for 30 s; every 6 s someone pings your position to send 3 guards. Stay out of his 8 m front cone and keep moving in the dark.
+- **Drops**: 10% for **Guide's Bullhorn**.
+
+### Wangshu
+
+- **Where & HP**: Lunar Station, **1,600** HP.
+- **Moves**: **Flare**—lights 10 m for 12 s and calls 3 Station Guards who lock onto lit targets; **Mark**—detonates at 1.5 s within 1.2 m for 22% HP (roll to dodge).
+- **Phase Two & Strategy**: Climbs the dome maintenance ring; the dome turns 45° every 15 s and opens its slit. Step off marks, avoid flares, and use cover between dome turns.
+- **Drops**: 10% for **Lunar Surveyor's Goggles**; night kill beneath the open dome unlocks **Facing the Moon**.
+
+### Ten Minor Chiefs
+
+All ten minor chiefs have **700** HP and a 10% chance to drop a grade 5 item:
+
+- **Tailer** (ash yard): shadows your ash tracks and lunges up to 25 m for 12% HP if you turn your back at containers (roll to dodge; aiming makes him duck).
+- **Blaster** (quarry): charges quarry steps for 2 s to blow them away permanently (22% HP within 5 m).
+- **Sawyer** (forest): throws wood for 12% HP (roll to dodge) and sweeps his saw within 5 m for 18% HP + push while cutting log piles.
+- **Whistler** (forest): whistles every 30 s to turn freed beasts within 30 m on you for 10 s—take him out before opening pens.
+- **Roof Cat** (Old Street roofs): after 3 creaks within 12 m outdoors, pounces onto the street for 14% HP in 2 m (roll to dodge or hug deep eaves).
+- **Pawnbroker** (Old Street pawnshop): neutral until you crack back-room Locker 3.
+- **Wirer** (Dam Museum): strings up to 3 extra tripwires mid-fight (3 s each).
+- **Coach Driver** (Visitor Center): sleeps in the cab; noise within 40 m wakes him to drive off 60 s later.
+- **Tower Scope** (Lunar Station): only sniper on the map, watching the gate road; 1 s after lens glint deals 22% HP in 1.2 m (roll to dodge; station laser blinds him 20 s).
+- **Signalman** (Lunar Station): while alive, radar pings you inside the station wall every 45 s—hunt him first.
+
+### Vale Enemies and Chiefs
+
+(The online wiki automatically renders the full Moonwatch Vale chief and enemy resistance table here.)
+
+### Keys, Tools & Film (8)
+
+Found only in Moonwatch Vale and excluded from random reward pools:
+
+- **Dam Access Card** (grade 4, 2,000, 0.02 kg): unlocks the Central Control 1F vault room once after power is on. Drops from Captain Breaker (100%) and rarely in duty desk or Barracks 2 lockers.
+- **Armory Key** (grade 3, 800, 0.05 kg): opens the Guard Camp armory once. Carried by the West Bridge Tower Sentry (50%) or Barracks 1 north bunk locker (15%).
+- **Freight Lift Crank** (grade 5, 0, 1.2 kg): never breaks; cranks the freight lift loudly without power. Given by **Auntie Bell** for the **Uncut Final Reel**.
+- **Duty Armband** (totem, grade 4, 4,800, 0.1 kg): Moonwatch Vale only; resting posts ignore you past 12 m unless you shoot, open crates in sight, sprint close, or enter 6 m (Captain and Plant Guards ignore it). Found in Barracks 1 north locker (12%) or Dam Patrollers.
+- **Sealed Film Canister** (grade 4, 4,500, 0.6 kg): spawns 60% of runs (100% on Moonlit Set); sell sealed or open for a **Location Claim Slip**.
+- **Location Claim Slip** (grade 2, 0, 0.01 kg): matches one of four Location Equipment Lockers by its back photo.
+- **Master Negative Reel** (grade 5, 13,000, 0.9 kg): claimed from the matching equipment locker.
+- **Uncut Final Reel** (grade 5, 0, 0.5 kg): from the bottom of the Central Control 1F archives cabinet; extract alive to **Auntie Bell** once all three film clues are found.
+
+### Signature Gear (9)
+
+Except where noted for Vale-specific mechanics, all nine pieces work across every raid map and combat zone and never appear in random pools:
+
+- **Breaker Blade** (melee, grade 6, 18,000, 2.5 kg): works anywhere. Hold right-click 0.8 s to release a ~100° forward arc up to 3 m (65 electric dmg, 0.6 s stagger) chaining 4 m; vs soaked enemies chains 8 m to one extra target for +40% dmg. Source: 10% from Captain Breaker.
+- **Pressure Lance** (tool weapon, grade 6, 16,000, 3.0 kg): works anywhere, no ammo needed. Hold to spray an 8 m jet pushing back rushes and soaking targets for 4 s (-15% speed, +40% electric dmg taken, extinguishes fire); 6 s tank, refills 3 s after release. Source: **Old Zha**'s Flush the Silt and shop.
+- **Arrival Bell** (totem, grade 6, 12,000, 0.2 kg): all raid maps (silent at base). Counts living enemies within 25 m every 12 s and chimes once per target (peals at 5+); tells count, never direction. Source: **Auntie Bell** at 6 duty log entries.
+- **Flood Life Vest** (armor, grade 2, 3,000, 1.2 kg): works in all water hazards (Vale rapids, Tidegate high tide); halves water/tide damage; light armor. Source: **Old Zha**'s shop after Flush the Silt.
+- **Ash Treads** (totem, grade 5, 6,000, 0.65 kg): works everywhere—leaves zero footprints in Moonwatch Vale, and cuts walk/run noise range by 20% on all other maps. Source: 10% from Old Greyhead.
+- **Bear Trap** (single-use raid item, grade 4, 2,000, 1.0 kg): usable on any raid map; places a jaw on level ground holding the first enemy for 2 s. Source: 10% from Lasso.
+- **Bamboo Pack Basket** (backpack, grade 5, 7,500, 1.5 kg): works everywhere; +27 inventory slots, -5% walk and run speed. Source: 10% from Racketeer.
+- **Guide's Bullhorn** (reusable raid item, grade 4, 4,800, 0.9 kg): usable on any raid map (60 s CD); stuns enemies within 5 m for 1 s. Source: 10% from Golden Horn.
+- **Lunar Surveyor's Goggles** (face mask, grade 5, 7,200, 0.3 kg): works everywhere; +20% view distance at night. Source: 10% from Wangshu.
+
+[tip] After 7 misses without a major chief's signature drop, the 8th kill is guaranteed. None of these 9 pieces enter random loot or Wishing Fountain pools.

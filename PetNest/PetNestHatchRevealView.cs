@@ -583,14 +583,15 @@ namespace BossRush
             }
             string text = L10n.T("这次孵出 " + ordered.Count + " 只：", "Hatched " + ordered.Count + ":");
             int listed = Math.Min(ordered.Count, 8);
+            string secondaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
             for (int i = 0; i < listed; i++)
             {
                 PetNestHatchResult r = ordered[i];
                 string tag = r.Shiny ? L10n.T("  ★ 异色", "  ★ Shiny")
                     : (PetNestChroma.HasChroma(r.Pet) ? L10n.T("  炫彩", "  Chroma") : string.Empty);
-                text += "\n" + PetNestService.GetDecoratedPetName(r.Pet) + "  <color=" + IntegrationUIFeedback.SecondaryHex + ">"
+                text += "\n" + PetNestService.GetDecoratedPetName(r.Pet) + "  <color=" + secondaryHex + ">"
                     + r.LineageDisplayName + "</color>"
-                    + (tag.Length > 0 ? "<color=" + IntegrationUIFeedback.LegendaryHex + ">" + tag + "</color>" : string.Empty);
+                    + (tag.Length > 0 ? "<color=" + PetNestChroma.ShinyTextHex + ">" + tag + "</color>" : string.Empty);
             }
             if (ordered.Count > listed)
             {

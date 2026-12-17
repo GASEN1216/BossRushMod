@@ -108,6 +108,7 @@ for path, signature in (
     (coop, "private bool CoopZombieAllPlayersInsideSafeZone("),
     (coop, "private int GetCoopZombieRewardPollution("),
     (coop, "private bool ApplyCoopZombiePersonal("),
+    (coop, "private bool ApplyCoopZombieAmmo("),
     (coop, "public override void OnUpdate("),
     (coop, "private void SendCoopZombieCommand("),
     (coop, "private void ApplyCoopZombieStarterConfirmation("),
@@ -116,7 +117,7 @@ for path, signature in (
     (wave, "internal static bool IsZombieModeBossWave("),
 ):
     generated += block(path, signature) + "\n"
-generated += "} internal sealed partial class ZombieModeRewardSelectionView {" + block("ZombieMode/ZombieModeRewardSelectionView.cs", "private void Select(ZombieModeRewardType rewardType, object token)") + "} internal sealed partial class ZombieModeStarterChoiceView {" + block("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "private bool KeepCoopHostStartChoice(") + "}}"
+generated += "} internal sealed partial class ZombieModeRewardSelectionView {" + block("ZombieMode/ZombieModeRewardSelectionView.cs", "private void Select(ZombieModeRewardType rewardType, RectTransform cardRect, object token)") + "} internal sealed partial class ZombieModeStarterChoiceView {" + block("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "private bool KeepCoopHostStartChoice(") + "}}"
 generated += "namespace BossRush { internal sealed partial class ZombieModeCashInvestmentView {" + block("ZombieMode/ZombieModeCashInvestmentView.cs", "internal void AbortInitialization(") + block("ZombieMode/ZombieModeCashInvestmentView.cs", "private void RestoreInputState(") + "}}"
 generated += "namespace BossRush { internal sealed partial class ZombieModeExtractionOpportunityView {" + block("ZombieMode/ZombieModeExtractionController.cs", "private void Choose(") + block("ZombieMode/ZombieModeExtractionController.cs", "internal void ReleaseInput(") + "}}"
 harasser = block("ZombieMode/ZombieModePollution_RuntimeComponents.cs", "public sealed class ZombieModeHarasserProjectileRuntime")
@@ -133,7 +134,7 @@ generated += "namespace BossRush { internal sealed partial class ZombieModeHaras
 # generated header used to hide a missing Collections.Generic in this file.
 extraction_header = (ROOT / extraction).read_text(encoding="utf-8-sig").split("namespace BossRush", 1)[0]
 extraction_source = extraction_header + "namespace BossRush { internal sealed partial class ZombieModeRuntimeModule {\n"
-for signature in ("private bool SettleZombieModeExtractionCashShell(", "private bool CompleteZombieModeExtractionSuccess("):
+for signature in ("internal long CalculateZombieModeExtractionCashPayout(", "private bool SettleZombieModeExtractionCashShell(", "private bool CompleteZombieModeExtractionSuccess("):
     extraction_source += block(extraction, signature) + "\n"
 (OUT / "Extraction.cs").write_text(extraction_source + "}}", encoding="utf-8")
 starter = "ZombieMode/ZombieModeEntry_StarterLoadout.cs"

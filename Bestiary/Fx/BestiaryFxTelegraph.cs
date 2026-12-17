@@ -1,0 +1,162 @@
+// ============================================================================
+// BestiaryFxTelegraph.cs - 百兽志特效库：地面预警（真实半径上的符环与填充，Fire 兑现、Cancel 淡出）
+// ============================================================================
+// 2026-12-01 F 包搬库时原样拆出，行为不变。库的总约定（质感口径、位置约定、资源、灯、声音、退场、预算）见同目录 BestiaryAbilityFx.cs 文件头。
+// ============================================================================
+
+using System;
+using UnityEngine;
+
+namespace BossRush
+{
+    /// <summary>
+    /// 地面预警：真实半径上一圈带刻度的符环 + 从圆心长到外圈的填充（读「还剩多久」）+ 底下一层淡墨晕（亮地面上也压得住）。
+    /// 进度越高环越亮、转得越快；落雷 / 漏电的环在后半程带一点电噪闪烁，火的环从余烬金走向朱砂。
+    /// Fire() 兑现为该风格的落点爆发并退场，Cancel() 静静淡出。
+    /// </summary>
+    internal sealed class BestiaryFxTelegraph : MonoBehaviour
+    {
+        /// <summary>调用方既没兑现也没收回时的兜底寿命：到点静静淡出。</summary>
+        private const float SafetySeconds = 20f;
+
+        private SpriteRenderer wash;
+        private SpriteRenderer fill;
+        private SpriteRenderer ring;
+        private BestiaryFxStyle style;
+        private Color ringColor;
+        private Color fillColor;
+        private float washAlpha;
+        private float radius;
+        private float progress;
+        private float age;
+        private float seed;
+        private float spinSign;
+        private bool crackle;
+        private bool done;
+
+        internal static BestiaryFxTelegraph Create(Vector3 at, float radius, BestiaryFxStyle style)
+        {
+            GameObject root = null;
+            try
+            {
+                root = new GameObject("BossRush_BestiaryTelegraph");
+                root.transform.position = at;
+                BestiaryFxTelegraph telegraph = root.AddComponent<BestiaryFxTelegraph>();
+                telegraph.Build(radius, style);
+                return telegraph;
+            }
+            catch (Exception e)
+            {
+                BestiaryAbilityFx.Warn("预警创建", e);
+                if (root != null) Destroy(root);
+                return null;
+            }
+        }
+
+        private void Build(float r, BestiaryFxStyle s)
+        {
+            style = s;
+            radius = Mathf.Clamp(r, 0.4f, 12f);
+            seed = UnityEngine.Random.value * 50f;
+            spinSign = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+            ringColor = BestiaryAbilityFx.Glow(s);
+            fillColor = s == BestiaryFxStyle.Fire ? ArenaTrialsFx.EmberDeep : ringColor;
+            crackle = s == BestiaryFxStyle.Lightning || s == BestiaryFxStyle.Spark;
+            washAlpha = BestiaryAbilityFx.Heavy(s) || s == BestiaryFxStyle.Lightning ? 0.26f : 0.16f;
+            Transform t = transform;
+            wash = ArenaTrialsFx.FlatSoft(t, "Wash", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft);
+            ArenaTrialsFx.SetRadius(wash, radius * 1.1f, ArenaTrialsFx.SoftRadius);
+            fill = ArenaTrialsFx.FlatSoft(t, "Fill", BossRushFxBlend.Additive, BossRushFxKit.GainSoft);
+            ArenaTrialsFx.SetRadius(fill, 0.01f, ArenaTrialsFx.SoftRadius);
+            BestiaryAbilityFx.Lift(fill, 0.005f);
+            float ringSprite; // 画师手绘的刻度符环（6.13 图集），外圈落在真实判定半径上
+            ring = BestiaryFxAtlas.Flat(t, "Ring", BestiaryFxTex.RuneRingTicks, BossRushFxBlend.Additive, BossRushFxKit.GainBright, out ringSprite);
+            ArenaTrialsFx.SetRadius(ring, radius, ringSprite);
+            ArenaTrialsFx.Spin(ring, UnityEngine.Random.Range(0f, 360f));
+            BestiaryAbilityFx.Lift(ring, 0.01f);
+        }
+
+        /// <summary>0..1，调用方每帧调；1 时填充长满外圈。</summary>
+        internal void SetProgress(float p)
+        {
+            if (done || this == null) return;
+            progress = Mathf.Clamp01(p);
+        }
+
+        /// <summary>跟随目标（落雷预警锁定后调用方不再调，扫击预警跟着施法者走）。</summary>
+        internal void SetPosition(Vector3 at)
+        {
+            if (done || this == null) return;
+            try { transform.position = at; }
+            catch (Exception e) { BestiaryAbilityFx.Warn("预警跟随", e); }
+        }
+
+        /// <summary>兑现：在当前位置播放该风格的落点爆发（等价 BestiaryAbilityFx.Impact(at, style, radius)），符环 0.25 秒内淡尽。</summary>
+        internal void Fire()
+        {
+            if (done || this == null) return;
+            try
+            {
+                Vector3 at = transform.position;
+                End(0.25f);
+                BestiaryAbilityFx.Impact(at, style, radius);
+            }
+            catch (Exception e)
+            {
+                BestiaryAbilityFx.Warn("预警兑现", e);
+            }
+        }
+
+        /// <summary>施法者倒下 / 被收回：不爆发，0.6 秒静静淡出。</summary>
+        internal void Cancel()
+        {
+            if (done || this == null) return;
+            try { End(0.6f); }
+            catch (Exception e) { BestiaryAbilityFx.Warn("预警收回", e); }
+        }
+
+        private void End(float seconds)
+        {
+            if (done) return;
+            done = true;
+            enabled = false;
+            ArenaTrialsFx.Retire(gameObject, seconds);
+        }
+
+        private void Update()
+        {
+            if (done) return;
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            try
+            {
+                age += dt;
+                if (age > SafetySeconds)
+                {
+                    End(0.6f);
+                    return;
+                }
+                float p = progress;
+                float appear = BossRushUI.SmoothStep(Mathf.Clamp01(age / 0.3f));
+                float pulse = 0.88f + 0.12f * Mathf.Sin(age * (3f + 7f * p) + seed);
+                if (crackle && p > 0.5f)
+                {
+                    float noise = Mathf.PerlinNoise(age * 11f, seed);
+                    pulse *= Mathf.Lerp(1f, 0.65f + 0.7f * noise, (p - 0.5f) * 2f);
+                }
+                float ready = p >= 0.999f ? 0.15f : 0f;
+                Color rc = style == BestiaryFxStyle.Fire ? Color.Lerp(ArenaTrialsFx.Ember, ArenaTrialsFx.EmberDeep, p) : ringColor;
+                ArenaTrialsFx.Tint(ring, rc, Mathf.Clamp01((0.34f + 0.42f * p) * pulse + ready) * appear);
+                ArenaTrialsFx.Spin(ring, spinSign * dt * (8f + 46f * p));
+                ArenaTrialsFx.SetRadius(fill, Mathf.Max(0.01f, radius * p), ArenaTrialsFx.SoftRadius);
+                ArenaTrialsFx.Tint(fill, fillColor, (0.10f + 0.16f * p) * appear);
+                ArenaTrialsFx.Tint(wash, ArenaTrialsFx.InkDark, washAlpha * appear);
+            }
+            catch (Exception e)
+            {
+                BestiaryAbilityFx.Warn("预警", e);
+                End(0.3f);
+            }
+        }
+    }
+}

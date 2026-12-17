@@ -97,9 +97,10 @@ def main():
     require(ordered(refresh, ["if(instance!=null)return;", "BossRushUI.CreateCanvasRoot("]),
             "[生命周期] Refresh 幂等：已建就返回，否则建一份画布")
     update = compact(body_of(plates_src, "private void Update()"))
-    require(ordered(update, ["boolvisible=!BossRushUI.IsOfficialHudHidden()&&!BossRushUI.IsGamePaused();",
+    # 2026-12-11 开局动画 / 选难度 / 片尾掉帧：常驻名牌先过共享场景门（没有关卡服务就不读 Main，免得每帧整场景扫描）。
+    require(ordered(update, ["boolvisible=SceneRuntimeGate.CanRunGameplayRuntimeCached()&&!BossRushUI.IsOfficialHudHidden()&&!BossRushUI.IsGamePaused();",
                              "canvas.enabled=visible;", "if(!visible)return;", "Tick();"]),
-            "[每帧] 先过官方 HUD 显隐与暂停两道门再 Tick")
+            "[每帧] 先过场景门、官方 HUD 显隐与暂停三道门再 Tick")
     shown = compact(body_of(plates_src, "internal static bool NextShown(bool shown, float distance)"))
     require(shown == "returnshown?distance<NearHideDistance:distance<=NearShowDistance;",
             "[距离] NextShown：两道距离（亮着 10 米才灭，灭着 8 米才亮），不看任何选项")
@@ -118,9 +119,9 @@ def main():
                              "NameTextField.GetValue(bar)asTextMeshProUGUI",
                              "bar.enabled=false;", "Object.Destroy(bar);",
                              "if(graphics[i].transform.IsChildOf(label.transform))continue;", "graphics[i].enabled=false;",
-                             "label.text=name;"]),
+                             "label.text=name;", "root.SetActive(true);"]),
             "[外观] 名牌克隆官方血条、只留官方那行名字（血条逻辑拆掉、别的图形不画；"
-            "名字自己与它底下回退字体的 TMP_SubMeshUI 整棵子树都不关）")
+            "名字自己与它底下回退字体的 TMP_SubMeshUI 整棵子树都不关；原件是关着的，克隆后要点亮）")
     for forbidden in ("CreateBrushStroke", "AddComponent<Image>", "CreateImage", "BossRushInkSkin.", "ZombieModeUIHelper.CreateText",
                       "ApplyGameFont", "fontSize="):
         require(forbidden not in create, "[外观] 名牌用官方那行名字，不自己画字、不画线、不改字号：" + forbidden)

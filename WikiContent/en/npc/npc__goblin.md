@@ -11,6 +11,7 @@ A smart goblin made by J-Lab. **Your gear-upgrade NPC**: reforging, affix forgin
 - **Shop** (Lv.2) — stock grows with affinity, including Diamond and Cold Quench Fluid; Affix Forge Stones at Lv.10; discounts with affinity
 - **Reforge** (from start) — rerolls the **numbers** on gear
 - **Affix Forging** (from start) — adds affixes that change **behavior**: kill explosions, hit lifesteal, armor thorns
+- **Quests** (from start) — the Dragonfire Forge series; finish it for dragon-gear blueprints
 
 [tip] Reforging and affix forging are separate; one item can have both.
 
@@ -39,6 +40,24 @@ A smart goblin made by J-Lab. **Your gear-upgrade NPC**: reforging, affix forgin
 - **Affix Forging** — rerolls all unlocked slots for one Affix Forge Stone per slot, plus gold scaled by existing-affix rarity; lock what you like. See Affix Forging.
 
 **Affinity discounts apply to both**: 10% at Lv.3, 15% at Lv.6, 20% at Lv.10.
+
+### Quests: Dragonfire Forge
+
+Pick "Quests" when you talk to Dingdang. Seven in a row; each opens once the last one is handed in.
+
+- **-1** — Hand in 5 Advanced Weapon Parts and 10 Crimson Core Fragments
+- **-2** — Defeat the Dragon Descendant once → Blueprint: Crimson Dragon Helm
+- **-3** — Hand in 2 Dragon Seeds and 5 Top Organic Fiber → Blueprint: Flame Scale Armor
+- **-4** — Defeat the Dragon Descendant 3 times → Blueprint: Dragon's Breath
+- **-5** — Defeat the Skyburner Dragon Lord once → Blueprint: Dragon Lord's Crown and Blueprint: Dragon Lord's Scale Mail
+- **-6** — Hand in 1 Reverse Scale and 2 Ember Seeds → Blueprint: Skyburner Dragon Lord's Halberd
+- **-7** — Defeat the Skyburner Dragon Lord 3 times → Blueprint: Skyburner Dragon Cannon
+
+Each one also pays EXP and money. Boss kills count from the moment you accept and must be your own; the Black Market Duck Cup doesn't count. Hand one in during a raid and the blueprint is sent home to your storage.
+
+Register a blueprint at the base **Workbench** to craft that piece; costs are on each item's page.
+
+[warn] Lost blueprints aren't replaced. Don't take one out on a raid or give it away as a gift before you register it.
 
 ### Marriage
 

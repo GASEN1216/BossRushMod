@@ -35,31 +35,31 @@ namespace BossRush
                 // 版式（2026-10-25 优化）：深色遮罩 + 带描边的大面板；标题 / 摘要 / 左导航 / 内容 / 状态栏各自一块面，按钮走共享质感层。
                 GameObject background = CreateUIObject("Background", f3DebugCheatMenuRoot.transform);
                 F3DebugUiKit.Place(background, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                background.AddComponent<Image>().color = BossRushUIColors.BackdropStrong;
+                background.AddComponent<Image>().color = BossRushHudColors.BackdropStrong;
                 background.AddComponent<Button>().onClick.AddListener(HideF3DebugCheatMenu);
 
-                Image panelImage = F3DebugUiKit.CreateSurface(f3DebugCheatMenuRoot.transform, "Panel", BossRushUIColors.Surface, 16, BossRushUISkinPart.Panel);
+                Image panelImage = F3DebugUiKit.CreateSurface(f3DebugCheatMenuRoot.transform, "Panel", BossRushHudColors.Surface, 16, BossRushUISkinPart.Panel);
                 GameObject panel = panelImage.gameObject;
                 RectTransform panelRect = panel.GetComponent<RectTransform>();
                 panelRect.anchorMin = panelRect.anchorMax = panelRect.pivot = new Vector2(0.5f, 0.5f);
                 panelRect.sizeDelta = new Vector2(1600f, 940f);
 
-                Text titleText = F3DebugUiKit.CreateFillText(panel.transform, font, 26, BossRushUIColors.TextPrimary, TextAnchor.MiddleLeft);
+                Text titleText = F3DebugUiKit.CreateFillText(panel.transform, font, 26, BossRushHudColors.TextPrimary, TextAnchor.MiddleLeft);
                 F3DebugUiKit.Place(titleText.gameObject, new Vector2(0f, 1f), Vector2.one, new Vector2(28f, -66f), new Vector2(-170f, -14f));
                 titleText.fontStyle = FontStyle.Bold;
-                titleText.text = L10n.T("F3 调试总控", "F3 Debug Control") + "   <size=16><color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary) + ">"
+                titleText.text = L10n.T("F3 调试总控", "F3 Debug Control") + "   <size=16><color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextSecondary) + ">"
                     + L10n.T("Esc 关闭 · 仅 Dev 构建", "Esc to close · Dev build only") + "</color></size>";
-                Button closeButton = F3DebugUiKit.CreateButton(panel.transform, font, L10n.T("关闭", "Close"), BossRushUIColors.Danger, HideF3DebugCheatMenu, 120f, 40f, 18);
+                Button closeButton = F3DebugUiKit.CreateButton(panel.transform, font, L10n.T("关闭", "Close"), BossRushHudColors.Danger, HideF3DebugCheatMenu, 120f, 40f, 18);
                 F3DebugUiKit.Place(closeButton.gameObject, Vector2.one, Vector2.one, new Vector2(-148f, -60f), new Vector2(-24f, -20f));
 
-                Image summaryImage = F3DebugUiKit.CreateSurface(panel.transform, "Summary", BossRushUIColors.Header, 10, BossRushUISkinPart.Card);
+                Image summaryImage = F3DebugUiKit.CreateSurface(panel.transform, "Summary", BossRushHudColors.Header, 10, BossRushUISkinPart.Card);
                 F3DebugUiKit.Place(summaryImage.gameObject, new Vector2(0f, 1f), Vector2.one, new Vector2(24f, -172f), new Vector2(-24f, -76f));
-                f3DebugCheatSummaryText = F3DebugUiKit.CreateFillText(summaryImage.transform, font, 17, BossRushUIColors.TextSecondary, TextAnchor.UpperLeft);
+                f3DebugCheatSummaryText = F3DebugUiKit.CreateFillText(summaryImage.transform, font, 17, BossRushHudColors.TextSecondary, TextAnchor.UpperLeft);
                 f3DebugCheatSummaryText.horizontalOverflow = HorizontalWrapMode.Wrap;
                 f3DebugCheatSummaryText.verticalOverflow = VerticalWrapMode.Overflow;
                 f3DebugCheatSummaryText.text = string.Empty;
 
-                Image navImage = F3DebugUiKit.CreateSurface(panel.transform, "NavPanel", BossRushUIColors.Header, 10, BossRushUISkinPart.Card);
+                Image navImage = F3DebugUiKit.CreateSurface(panel.transform, "NavPanel", BossRushHudColors.Header, 10, BossRushUISkinPart.Card);
                 F3DebugUiKit.Place(navImage.gameObject, Vector2.zero, new Vector2(0f, 1f), new Vector2(24f, 72f), new Vector2(240f, -186f));
                 // 导航可滚动、按钮高度交给布局：旧版不控高，按钮取默认 100 高，8 个页签撑出面板、底部的点不到。
                 Transform navList = F3DebugUiKit.CreateScrollList(navImage.transform, new RectOffset(10, 24, 12, 12), 8f, true);
@@ -80,9 +80,9 @@ namespace BossRush
                 // 区块自带 ContentSizeFitter 定高，内容列表不控子项高度；右侧 24 留给滚动条。
                 f3DebugCheatContentRoot = F3DebugUiKit.CreateScrollList(contentPanel.transform, new RectOffset(2, 24, 0, 8), 14f, false);
 
-                Image statusImage = F3DebugUiKit.CreateSurface(panel.transform, "StatusBar", BossRushUIColors.Header, 8, BossRushUISkinPart.Card);
+                Image statusImage = F3DebugUiKit.CreateSurface(panel.transform, "StatusBar", BossRushHudColors.Header, 8, BossRushUISkinPart.Card);
                 F3DebugUiKit.Place(statusImage.gameObject, Vector2.zero, new Vector2(1f, 0f), new Vector2(24f, 18f), new Vector2(-24f, 58f));
-                f3DebugCheatStatusText = F3DebugUiKit.CreateFillText(statusImage.transform, font, 17, BossRushUIColors.TextPrimary, TextAnchor.MiddleLeft);
+                f3DebugCheatStatusText = F3DebugUiKit.CreateFillText(statusImage.transform, font, 17, BossRushHudColors.TextPrimary, TextAnchor.MiddleLeft);
                 f3DebugCheatStatusText.text = L10n.T("准备就绪", "Ready");
 
                 DontDestroyOnLoad(f3DebugCheatMenuRoot);
@@ -122,7 +122,7 @@ namespace BossRush
 
         private void CreateF3DebugCheatNavButton(Transform parent, Font font, F3DebugCheatPage page, string text)
         {
-            Button button = F3DebugUiKit.CreateButton(parent, font, text, BossRushUIColors.Header, delegate
+            Button button = F3DebugUiKit.CreateButton(parent, font, text, BossRushHudColors.Header, delegate
             {
                 f3DebugCheatCurrentPage = page;
                 RefreshF3DebugCheatPage();

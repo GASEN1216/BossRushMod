@@ -51,13 +51,18 @@ namespace BossRush
             SkyIslandSceneReferenceBridge.InjectLocalization(); SkyIslandEnemyTiers.ReinjectNames();
             // 潮闸镇：地图名与基地竹筏入口的交互名
             TidegateRaidScene.InjectLocalization();
+            if (MoonwatchRaidScene.Enabled) MoonwatchRaidScene.InjectLocalization();
             // 潮闸镇物品的 DisplayNameRaw 注入（AGENTS.md 4.4）
             TidegateItems.InjectLocalization();
+            if (MoonwatchRaidScene.Enabled) MoonwatchItems.InjectLocalization();
             // 末班编组站：地图名、仓库区剪票处与站内机关的交互名，以及两件物品的 DisplayNameRaw（AGENTS.md 4.4）
             LastShiftRaidScene.InjectLocalization();
             LastShiftItems.InjectLocalization();
             // 收集品 100 件与收藏册的 DisplayNameRaw、杰夫引导 590217 与登记容器标题（AGENTS.md 4.4）
             CollectiblesLocalization.Inject(); CollectionJeffIntro.InjectLocalizations(); CollectionRegisterContainer.InjectLocalization();
+            // 鸭科夫百兽志：家族 nameKey（官方血条与击杀记录按它显示名字），名字写在 Assets/Data/Bestiary.json
+            BestiaryLocalization.Inject();
+            RaidTierTrialHost.InjectLocalization();
             SkyIslandSearchPoint.InjectLocalizations();
             // 搜刮箱交互名「搜集 / Search」（官方 displayNameKey 按 key 查表，切语言时随这条链重注入）
             SkyIslandRewardCrate.InjectLocalizations();
@@ -67,7 +72,7 @@ namespace BossRush
             // 文案不在那边另写一份，取的就是 SkyIslandPointText.Name / Lore。
             SkyIslandNoteBridge.InjectNoteKeys();
             // Jeff 序章与岛上三条主线的官方 Quest 标题与说明；任务进度由 Mod 分槽故事事实驱动。
-            SkyIslandPreludeFlow.InjectLocalizations(); SkyIslandOfficialQuestTable.InjectLocalizations();
+            SkyIslandPreludeFlow.InjectLocalizations(); SkyIslandOfficialQuestTable.InjectLocalizations(); SkyIslandOfficialQuestBridge.InjectGiverNames();
             RespawnItemConfig.InjectLocalization();
             LocalizationInjector.InjectZombieModeLocalization();
             InjectModeFItemLocalization();
@@ -82,6 +87,10 @@ namespace BossRush
             ResidualSunShieldWeaponConfig.InjectLocalization();
             SilenceBellWeaponConfig.InjectLocalization();
             ZhurongWeaponConfig.InjectLocalization();
+            // 叮当 / 羽织 / 阿稳的委托标题、说明、给予者名字与九张蓝图：切语言时整份重注入。
+            NpcQuestRuntimeModule.InjectLocalization();
+            NurseBellConfig.InjectLocalization();
+            RandomTeleportPotionConfig.InjectLocalization();
             EclipseBloomLocalization.Inject();
             _owner.InjectReverseScaleLocalizationFromRuntimeModule();
             LocalizationInjector.InjectWeddingBuildingLocalization();

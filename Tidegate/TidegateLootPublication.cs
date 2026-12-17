@@ -50,5 +50,19 @@ namespace BossRush
             return false;
         }
 
+        private static void ClearCargoPin(Shipment offer)
+        {
+            if (offer.Pin == null) return;
+            offer.Pin.SetActive(false);
+            UnityEngine.Object.Destroy(offer.Pin);
+            offer.Pin = null;
+        }
+
+        private void Say(string message, bool important)
+        {
+            try { announce?.Invoke(message, important); }
+            catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 搜刮提示：" + e.Message); }
+        }
+
     }
 }

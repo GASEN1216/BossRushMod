@@ -47,6 +47,7 @@ namespace BossRush
             // 邀请函补上（CR-2026-09-11-019）。订阅幂等，OnDestroy 成对退订。
             ZombieModeEntryDebt.Attach();
             projectileSpreadOwner = this;
+            ZombieModeMetaService.EnsureSubscribed();
             if (owner != null) owner.AttachZombieModeRuntimeModule(this);
             InitializeCoopZombie();
         }
@@ -77,6 +78,7 @@ namespace BossRush
 
         internal void TickZombieMode(float deltaTime)
         {
+            ZombieModeMetaService.Tick();
             RetireLostCoopZombieProjection();
             if (!IsCoopZombieRunLeaseCurrent()) return;
             if (!ZombieModePhaseGuards.IsRunActive(runState.LifecyclePhase))
@@ -94,7 +96,9 @@ namespace BossRush
             if (!BossRushCoop.HasWorldAuthority) return;
             owner.TickZombieModeWaveControllerForRuntimeModule(deltaTime);
             TickZombieModeDropsAndPerformance(deltaTime);
+            TickZombieModeOptionRuntime();
             owner.TickZombieModeBossControllerForRuntimeModule(deltaTime);
+            TickZombieModeHorde(deltaTime);
             TickZombieModeTemporaryNpcProtection();
             owner.UpdateModeFFortificationHighlightsForRuntimeModule();
             owner.UpdateFortPlacementMode();
@@ -518,10 +522,14 @@ namespace BossRush
             {
                 confirmedCashInvested = entryTransaction.CashWithheldAmount;
             }
+            // 契约档位在入场整备卷里选定、早于进图写入；新局重置不能把它清掉。
+            int initialPactTier = runState.InitialCorruptionPactTier;
             runState.ResetForNewRun(runId, sceneBuildIndex, sceneName);
             runState.PendingCashInvestment = pendingCashInvestment;
             runState.ConfirmedCashInvested = confirmedCashInvested;
+            runState.InitialCorruptionPactTier = Mathf.Clamp(initialPactTier, 0, 3);
             runState.MapProfile = BuildZombieModeMapProfile(sceneBuildIndex, sceneName);
+            ResetZombieModeAggregatedDropBubble();
             pendingEntry = false;
             return runId;
         }
@@ -576,7 +584,7 @@ namespace BossRush
         {
             if (!IsZombieModeRunValid(runId))
             {
-                return Mathf.RoundToInt(ZombieModeTuning.PreparationCountdownSeconds);
+                return ZombieModeTuning.WaveRestDefaultSeconds;
             }
 
             if (runState.SelectedPreparationDurationSeconds > 0)
@@ -587,7 +595,7 @@ namespace BossRush
                     ZombieModePreparationDurationMaximumSeconds);
             }
 
-            return Mathf.RoundToInt(ZombieModeTuning.PreparationCountdownSeconds);
+            return ZombieModeTuning.WaveRestDefaultSeconds;
         }
 
         internal void OpenZombieModePreparationDurationEditor(int runId)
@@ -829,8 +837,15 @@ namespace BossRush
                 SettleZombieModeFailureInsuranceShell(runState.RunId);
             }
 
+            if (reason == ZombieModeFailureReason.PlayerDeath)
+            {
+                SettleZombieModeRunMedals(false);
+            }
+
+            ResetZombieModeHorde();
             RemoveZombieModeAttributeModifiers();
             RemoveZombieModeOptionRuntimeEffects();
+            CleanupZombieModeWaveObjectiveState(destroyGameObjects);
             owner.CleanupZombieModeFortificationInteractionStateForRuntimeModule();
             InvalidateZombieModeRun();
             owner.ClearZombieModeSupportSpawnQueueForRuntimeModule();
@@ -850,6 +865,7 @@ namespace BossRush
             runState.RunOnlyObjects.Clear();
             // OnHurt/OnDead hot path 集合也在局结束时清掉（审查 §3.1）。
             owner.ClearZombieModeEnemyInstanceIdsForRuntimeModule();
+            ResetZombieModeAggregatedDropBubble();
             ClearZombieModeRewardShell();
             RestoreZombieModeMapIsolationShell();
         }
@@ -1069,8 +1085,13 @@ namespace BossRush
         public override void OnDestroy()
         {
             CleanupCoopZombie();
+            ResetZombieModeHorde();
+            horde = null;
+            ZombieModeCombatVfx.ResetStaticCaches();
+            ZombieModeInkBanner.ResetStaticCaches();
             ZombieModeEntryDebt.ResetStaticCaches();
-            ZombieModeBossVisuals.ResetStaticCaches();
+            ZombieModeMetaService.TryFlushOnHostDestroy();
+            ZombieModeMetaService.ResetStaticCaches();
             if (ReferenceEquals(projectileSpreadOwner, this)) projectileSpreadOwner = null;
             ModBehaviour currentOwner = owner;
             owner = null;

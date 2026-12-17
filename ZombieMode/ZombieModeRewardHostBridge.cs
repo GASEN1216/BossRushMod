@@ -88,7 +88,7 @@ namespace BossRush
         public Color GetZombieModeHudSafeZoneColor(int runId)
         {
             ZombieModeRuntimeModule module = zombieModeRuntimeModule;
-            return module != null ? module.GetZombieModeHudSafeZoneColor(runId) : BossRushUIColors.TextSecondary;
+            return module != null ? module.GetZombieModeHudSafeZoneColor(runId) : BossRushHudColors.TextSecondary;
         }
 
         internal bool SetZombieModeHudVisibilityForRuntimeModule(ZombieModeHudController controller, bool hidden)
@@ -264,10 +264,13 @@ namespace BossRush
             return GetZombieModeBossRewardScale(wave);
         }
 
-        internal bool HasZombieModeRecyclableBackpackJunkForRewardRuntimeModule()
-        {
-            return HasZombieModeRecyclableBackpackJunk();
-        }
+        public long GetZombieModeExtractionCashPreview(int runId) { ZombieModeRuntimeModule module = zombieModeRuntimeModule; return module != null ? module.GetZombieModeExtractionCashPreview(runId) : 0L; }
+
+        public void GetZombieModeTerminalRecycleCandidates(int runId, List<ZombieModeTerminalRecycleCandidate> results) { if (zombieModeRuntimeModule != null) zombieModeRuntimeModule.GetZombieModeTerminalRecycleCandidates(runId, results); }
+
+        public bool TryRecycleZombieModeBackpackItem(int runId, Item targetItem, out int gainedPoints) { gainedPoints = 0; return zombieModeRuntimeModule != null && zombieModeRuntimeModule.TryRecycleZombieModeBackpackItem(runId, targetItem, out gainedPoints); }
+
+        public bool TryBatchRecycleZombieModeBackpack(int runId, out int recycledCount, out int totalPoints) { recycledCount = 0; totalPoints = 0; return zombieModeRuntimeModule != null && zombieModeRuntimeModule.TryBatchRecycleZombieModeBackpack(runId, out recycledCount, out totalPoints); }
 
         internal string GetZombieModeAttributeKeyForRewardRuntimeModule(ZombieModeRewardType rewardType)
         {
@@ -363,24 +366,25 @@ namespace BossRush
             return zombieModeRuntimeModule.IsZombieModeTemporaryRealNpc(component);
         }
 
+        // 兼容已有调用者。临时 NPC 服务现在统一结算战地支援令。
         public bool CanAffordZombieModePurificationPointsForRealNpc(Component component, int cost)
         {
-            return zombieModeRuntimeModule.CanAffordZombieModePurificationPointsForRealNpc(component, cost);
+            return zombieModeRuntimeModule.CanAffordZombieModeRequisitionForRealNpc(component, cost);
         }
 
         public bool TrySpendZombieModePurificationPointsForRealNpc(Component component, int cost, string reason)
         {
-            return zombieModeRuntimeModule.TrySpendZombieModePurificationPointsForRealNpc(component, cost, reason);
+            return zombieModeRuntimeModule.TrySpendZombieModeRequisitionForRealNpc(component, cost, reason);
         }
 
         public void RefundZombieModePurificationPointsForRealNpc(Component component, int cost, bool shouldRefund)
         {
-            zombieModeRuntimeModule.RefundZombieModePurificationPointsForRealNpc(component, cost, shouldRefund);
+            zombieModeRuntimeModule.RefundZombieModeRequisitionForRealNpc(component, cost, shouldRefund);
         }
 
         public int GetZombieModePurificationPointsForRealNpcUi(Component component)
         {
-            return zombieModeRuntimeModule.GetZombieModePurificationPointsForRealNpcUi(component);
+            return zombieModeRuntimeModule.GetZombieModeRequisitionsForRealNpcUi(component);
         }
 
         public string GetZombieModeNpcHealCurrencyLabel(Component component, int cost)
@@ -578,11 +582,6 @@ namespace BossRush
             zombieModeRuntimeModule.RecycleZombieModeSafeZoneBoundTemporaryRealNpcs(runId);
         }
 
-        private bool HasZombieModeRecyclableBackpackJunk()
-        {
-            return zombieModeRuntimeModule.HasZombieModeRecyclableBackpackJunk();
-        }
-
         private int FindRandomItemTypeByTags(string[] requiredTags, int minQuality, int maxQuality)
         {
             return zombieModeRuntimeModule.FindRandomItemTypeByTags(requiredTags, minQuality, maxQuality);
@@ -662,7 +661,7 @@ namespace BossRush
             ZombieModeRuntimeModule module = zombieModeRuntimeModule;
             return module != null
                 ? module.GetZombieModeSelectedPreparationDuration(runId)
-                : Mathf.RoundToInt(ZombieModeTuning.PreparationCountdownSeconds);
+                : ZombieModeTuning.WaveRestDefaultSeconds;
         }
 
         public void OpenZombieModePreparationDurationEditor(int runId)

@@ -37,6 +37,7 @@ def main():
     out = args.evidence_dir or ROOT / "Build/runtime-regressions/FieldAdventureDeliveryRuntime"
     out.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix="source-", dir=out))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     relative = [
         "Integration/FieldAdventures/Delivery/OddParcelRuntimeModule.cs",
         "Integration/FieldAdventures/Delivery/OddParcelInteractable.cs",

@@ -80,7 +80,7 @@ namespace BossRush
             title.overflowMode = TextOverflowModes.Ellipsis;
             BossRushUI.ApplyGameFont(title);
             if (detail.Shiny) PetNestShinyTextShimmer.Attach(title);
-            BossRushInkWidgets.AddLeftOrAlignedStroke(title, detail.Shiny ? BossRushInkColors.Gold : BossRushInkColors.GoldSoft, 7f, true);
+            BossRushInkWidgets.AddLeftOrAlignedStroke(title, detail.Shiny ? BossRushUIColors.Accent : BossRushUIColors.Stroke, 7f, true);
             BossRushInkWidgets.CreateSealBadge(
                 card.transform,
                 detail.Shiny ? L10n.T("异种", "SHINY") : L10n.T("血脉", "LORE"),
@@ -101,8 +101,8 @@ namespace BossRush
 
             // 分区写成一段富文本：区头 Accent 粗体、正文次级色，一区一段
             string body = string.Empty;
-            string accentHex = IntegrationUIFeedback.AccentHex;
-            string secondaryHex = IntegrationUIFeedback.SecondaryHex;
+            string accentHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.Accent);
+            string secondaryHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextSecondary);
             for (int i = 0; i < detail.Sections.Count; i++)
             {
                 KeyValuePair<string, string> section = detail.Sections[i];
@@ -133,6 +133,15 @@ namespace BossRush
             BossRushUI.PlayOpenAnimation(card);
             PetNestCancelKey.Attach(shade, CloseLineageDetail,
                 delegate { return PetNestRenameModal.IsOpen || BossRushConfirmDialog.IsOpen; });
+        }
+
+        private void BringLostCubsHome()
+        {
+            int returned;
+            string reason;
+            bool ok = PetNestLostCubs.TryBringHome(out returned, out reason);
+            ReportAction(ok, reason, L10n.T("接回来 " + returned + " 只", returned + " came home"));
+            Refresh();
         }
 
         private void CloseLineageDetail()

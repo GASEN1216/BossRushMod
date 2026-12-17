@@ -23,7 +23,7 @@ namespace BossRush
         {
             GameObject panel = new GameObject("SkyIslandProgressDebugControls", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(parent, false);
-            panel.GetComponent<Image>().color = BossRushUIColors.SurfaceRaised;
+            panel.GetComponent<Image>().color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(panel.GetComponent<Image>(), 10);
             VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
@@ -40,7 +40,7 @@ namespace BossRush
             GameObject child = new GameObject("ResetSkyIslandProgress", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             child.transform.SetParent(panel.transform, false);
             Image image = child.GetComponent<Image>();
-            image.color = BossRushUIColors.Danger;
+            image.color = BossRushHudColors.Danger;
             BossRushUI.ApplyPanelSkin(image, 8);
             child.GetComponent<LayoutElement>().preferredHeight = 44;
             child.GetComponent<Button>().targetGraphic = image;
@@ -62,7 +62,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(text);
             text.text = value;
             text.fontSize = size;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.raycastTarget = false;
             child.GetComponent<LayoutElement>().preferredHeight = height;
             return text;

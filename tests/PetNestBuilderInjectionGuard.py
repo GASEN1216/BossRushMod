@@ -207,37 +207,14 @@ def check_interactable(errors):
         return
     code = strip_cs_comments(text)
 
-    if "NPCInteractionGroupHelper.PrepareGroupedInteractionOwner(this" not in code:
-        errors.append("[菜单] 宿主必须走 PrepareGroupedInteractionOwner")
-    # 必须在 base.Awake() 之前
-    prepare_pos = code.find("PrepareGroupedInteractionOwner(this")
+    # 2026-12-03（owner：「不想交互按键这么多」）：走近只有一项，孵化与图鉴是面板里的页签
+    if "NPCInteractionGroupHelper.AddSubInteractable" in code or re.search(r"class PetNest(Hatch|Expedition|Museum)Interactable", code):
+        errors.append("[单项交互] 遗种巢建筑不得再挂子选项，其余功能都在面板页签里")
+    # 官方基类 Awake 会解引用分组列表，单项交互也要先把它初始化成空表
+    prepare_pos = code.find("NPCInteractionGroupHelper.GetOrCreateGroupList(this")
     awake_pos = code.find("base.Awake();")
-    if prepare_pos >= 0 and awake_pos >= 0 and prepare_pos > awake_pos:
-        errors.append("[时序] PrepareGroupedInteractionOwner 必须在 base.Awake() 之前")
-
-    if "NPCInteractionGroupHelper.AddSubInteractable" not in code:
-        errors.append("[菜单] 子选项必须走 AddSubInteractable")
-    # 2026-09-24 交互重排：博物馆不再单挂一项（面板页签已有），孵化 / 远征按「当下有事可做」显隐
-    for option in ["PetNestHatchInteractable", "PetNestExpeditionInteractable"]:
-        if option not in code:
-            errors.append("[菜单] 缺少子选项: " + option)
-    # 显隐只在巢还不是交互主体时刷新：官方 InteractHUD 只在主体变化时重建选项，
-    # 菜单正显示时增删成员会让高亮项与实际交互目标错位（同 NurseInteractable 的治疗项）
-    refresh = re.search(r"private void RefreshOptionsWhenApproached\(\)[\s\S]{0,1200}?\n        \}", code)
-    if (refresh is None or "MasterInteractableAround == this" not in refresh.group(0)
-            or "RefreshOptionVisibility();" not in refresh.group(0)):
-        errors.append("[菜单] 子选项显隐只能在巢还不是交互主体时刷新")
-    if "RefreshOptionsWhenApproached();" not in code:
-        errors.append("[菜单] 宿主 IsInteractable 必须驱动子选项显隐（没有要做的不挂，§4.14）")
-
-    # 子选项在 Start 里、base.Start() 之后建
-    start = re.search(r"protected override void Start\(\)[\s\S]{0,900}?\n        \}", code)
-    if start is not None:
-        body = start.group(0)
-        base_pos = body.find("base.Start();")
-        opt_pos = body.find("EnsureGroupedInteractionOptions();")
-        if base_pos >= 0 and opt_pos >= 0 and opt_pos < base_pos:
-            errors.append("[时序] 子选项必须在 base.Start() 之后装配")
+    if prepare_pos < 0 or awake_pos < 0 or prepare_pos > awake_pos:
+        errors.append("[时序] 必须在 base.Awake() 之前初始化分组列表")
 
     # 交互点不直接依赖面板
     if "PetNestUI." in code:

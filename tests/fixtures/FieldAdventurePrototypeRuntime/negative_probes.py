@@ -13,6 +13,7 @@ def main():
     out = ROOT / "Build/runtime-regressions/FieldAdventurePrototypeRuntime-negative"
     out.mkdir(parents=True, exist_ok=True)
     workspace = Path(tempfile.mkdtemp(prefix="copy-", dir=out))
+    (workspace / ".bossrush-fixture-run").write_text(str(workspace.resolve()), encoding="utf-8")
     hashes = {}
     for relative in (RUNTIME, RULES, OFFICIAL):
         original = (ROOT / relative).read_bytes()

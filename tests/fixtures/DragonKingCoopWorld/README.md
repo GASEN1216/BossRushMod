@@ -13,3 +13,5 @@
 2026-10-15：实际接触 runtime/真实个人 delivery 追加同 generation 的新 Core 边界：未绑定不得执行旧推力，旧 SceneToken 的 body 公告不能授权新 Core，新的实际 body/token 握手后原推力正常执行。绑定与 SceneToken 由用例显式装配并可变化，官方强制移动是可记录端点；真实物理与场景加载仍需 L3。
 
 2026-10-15 Claude 复审后：追加龙裔真实 RefreshPlayerReference、火箭续作合法性、碰撞 detector 与逐人冷却，执行客人比房主更近、房主死亡、同人多碰撞体及两位受害者同帧接触。沙暴使用实际 Strike 入口，联网在受害者端沿官方强制移动执行原 0.14 秒衰减与翻滚过滤，离线保留原协程。接触许可改为有请求才发布，接收者本机一秒许可到期即终止旧即时击退，重新握手不能恢复旧许可。真实个人 delivery/codec、可推进协程和可变时钟验证这些分支；179 项通过。不是联网实机移动或性能采样。
+
+2026-12-17 联机版同步单机 v2.8.1：抽取的龙皇技能伤害方法新增主线 `StormSurgeMapBuff.ApplySkill`（岚潮后地图版 Boss 主动技能打中玩家加倍）。本夹具没有地图版 Boss，替身等同生产未武装时原样返回，只计调用次数；加倍接线由 `StormSurgeGuard`、`BestiaryMapBossGuard` 守卫。

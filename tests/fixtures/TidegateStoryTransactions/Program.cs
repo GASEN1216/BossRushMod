@@ -65,6 +65,139 @@ internal static class Program
                 "every snapshot is complete old/new handover state");
         }
     }
+    private static void ZoneJournal()
+    {
+        Setup();
+        const string key = "BossRush_Moonwatch_Zones_v1";
+        using (var zones = new MoonwatchZones())
+        {
+            Check(!zones.Completed(0) && !zones.Completed(-1) && !zones.Completed(17), "fresh objectives");
+            NpcQuestRuntimeModule.Delivered = 11;
+            Check(!zones.MarketDue(), "11 errands do not start market");
+            NpcQuestRuntimeModule.Delivered++;
+            Check(zones.MarketDue(), "12 errands trigger next trip");
+            Check(zones.Change(d =>
+            {
+                d.Market = true; d.Goals = 0x10001; d.Pieces = 192; d.Stamps = 31; d.Debt = 6000;
+                d.Findings = 0x8000f; d.Notes = MoonwatchRules.Notebook(d.Findings);
+            }), "store zone flags");
+            zones.Tick();
+            Check(NoteIndex.GetNoteUnlocked("Dust") && NoteIndex.GetNoteUnlocked("Moon") &&
+                !NoteIndex.GetNoteUnlocked("Station"), "last page independent of station");
+            Check(!zones.MarketDue(), "market once");
+            Check(zones.FairNews(1) && zones.FairNews(2), "both residents remember the fair");
+            zones.HeardFair(1);
+            Check(!zones.FairNews(1) && zones.FairNews(2), "one conversation at a time");
+        }
+        using (var zones = new MoonwatchZones())
+        {
+            Check(!zones.FairNews(1) && zones.FairNews(2), "market conversation persisted");
+            zones.HeardFair(2);
+            Check(!zones.FairNews(2), "aunt remembers");
+            Check(zones.Completed(16) && zones.Completed(0) && !zones.Completed(1), "round trip");
+            Check(zones.Current.Debt == 6000 && zones.Current.Stamps == 31 && zones.Current.Pieces == 192, "counters");
+            SavesSystem.FailWrite = key;
+            Check(!zones.Change(d => d.Debt = 0) && zones.Current.Debt == 6000, "debt rollback");
+            SavesSystem.FailReadback = key;
+            Check(!zones.Change(d => d.Stamps = 0) && zones.Current.Stamps == 31, "readback rollback");
+            Check(zones.Change(d => d.Pieces |= 1) && zones.Current.Pieces == 193, "retry after rollback");
+        }
+        var good = (string)SavesSystem.Cache[key];
+        foreach (string bad in new[] { "{\"schemaVersion\":999}", good.Replace("\"stamps\":31", "\"stamps\":32"),
+            good.Replace("\"debt\":6000", "\"debt\":6001"), good.Replace("\"notes\":33", "\"notes\":63") })
+        {
+            Check(bad != good, "corrupted sample");
+            Setup();
+            SavesSystem.Cache[key] = bad;
+            using (var zones = new MoonwatchZones())
+            {
+                NoteIndex.Instance.UnlockedNotes.Add("Moon");
+                zones.Tick();
+                Check(!zones.Change(d => d.Market = true) && NoteIndex.GetNoteUnlocked("Moon")
+                    && (string)SavesSystem.Cache[key] == bad, "barrier protects journal and mirror");
+            }
+        }
+    }
+
+    private static void MoonwatchHandover()
+    {
+        string key = MoonwatchStoryPersistence.StorageKey;
+        foreach (int told in new[] { 1, 3 })
+        {
+            Setup();
+            SavesSystem.Cache[key] = MoonwatchStoryPersistence.Encode(new MoonwatchStoryData { Pages = 15, Told = told });
+            using (var story = new MoonwatchStory())
+            {
+                var lines = story.ArchaeologistFinale();
+                Check(lines.Length == (told == 1 ? 2 : 1), "old ending only gets the missing story");
+                if (told == 1) Check(lines[0][0].Contains("鞋印") && lines[0][1].Contains("boot prints"), "tracks first");
+                var last = lines[lines.Length - 1];
+                Check(last[0].Contains("纸月亮") && last[1].Contains("paper moon") && !last[0].Contains("坝顶"), "paper moon once");
+                Check(story.Current.Told == told && story.ArchaeologistFinale().Length == lines.Length, "preview does not commit");
+                story.Told(MoonwatchStoryData.Headcount | MoonwatchStoryData.PaperMoon);
+            }
+            using (var again = new MoonwatchStory())
+                Check(again.Writable && again.Current.Told == 7 && again.ArchaeologistFinale() == null, "no replay after reload");
+        }
+        foreach (int invalid in new[] { 4, 8 })
+            Check(MoonwatchStoryPersistence.Decode(MoonwatchStoryPersistence.Encode(
+                new MoonwatchStoryData { Pages = 15, Told = invalid })) == null, "reject orphan or unknown story flag");
+        foreach (string failure in new[] { "gift", "key", "ok" })
+        {
+            Setup();
+            MoonwatchHonors.Awards = 0;
+            using (var story = new MoonwatchStory())
+            {
+                var player = CharacterMainControl.Main;
+                var bag = player.CharacterItem.Inventory;
+                bag.Capacity = 0;
+                Check(!story.Inspect(4, player) && story.Current.Pages == 0, "no room for reel");
+                bag.Capacity = 20;
+                Check(story.Inspect(4, player) && !story.Inspect(4, player), "one reel");
+                TidegateInventory.Consume(TidegateInventory.FindCarried(player, MoonwatchStory.Reel));
+                story.Reconcile(player);
+                Check(story.Current.Pages == 4 && !story.Current.HasReel, "lost reel remains in notes");
+                Check(story.Inspect(4, player) && story.Inspect(16, player), "reacquire and inspect log");
+                Check(!story.Reward(player, false), "optional log cannot stand in for clue");
+                Check(story.Inspect(2, player) && story.Inspect(1, player), "out of order");
+                story.Tick();
+                Check(NoteIndex.Instance.UnlockedNotes.Count == 4, "four pages before handover");
+                Check(story.ArchaeologistFinale() == null, "clues alone cannot unlock ending");
+                var box = Item(101, true);
+                PlayerStorage.Inventory.AddItem(box);
+                var extra = Item(MoonwatchStory.Reel);
+                box.Inventory.AddItem(extra);
+                if (failure == "gift") ItemUtilities.RejectDelivery = true;
+                if (failure == "key") SavesSystem.FailWrite = key;
+                bool success = story.Reward(player, false);
+                Check(success == (failure == "ok"), "handover result " + failure);
+                Check(success == story.Current.Delivered, "fact " + failure);
+                Check(MoonwatchHonors.Awards == (success ? 1 : 0), "award on successful handover only");
+                Check(success == TidegateInventory.Carries(player, BossRushItemIds.MoonwatchFreightLiftCrank), "crank " + failure);
+                Check(!success == TidegateInventory.Carries(player, MoonwatchStory.Reel), "original " + failure);
+                Check(!success == (box.Inventory.GetItemAt(0) != null), "warehouse " + failure);
+                if (!success) continue;
+                Check(!story.Reward(player, false), "no second crank");
+                story.Tick();
+                Check(NoteIndex.Instance.UnlockedNotes.Count == 5, "ending note");
+                MoonwatchRuntimeModule.Visits.Duty = 31;
+                Check(!story.Reward(player, true), "five entries");
+                MoonwatchRuntimeModule.Visits.Duty = 63;
+                Check(story.Reward(player, true) && !story.Reward(player, true), "one bell");
+                Check(MoonwatchHonors.Awards == 1, "one award across retries and bell");
+            }
+        }
+        Setup();
+        SavesSystem.Cache[key] = "{\"schemaVersion\":999}";
+        using (var story = new MoonwatchStory())
+        {
+            string page = MoonwatchText.Pages[0];
+            NoteIndex.Instance.UnlockedNotes.Add(page);
+            story.Tick();
+            Check(!story.Writable && NoteIndex.GetNoteUnlocked(page), "future schema protects mirror");
+        }
+    }
+
     private static void MirrorBarriers()
     {
         foreach (string raw in new[] { "{\"schemaVersion\":999}", "{\"schemaVersion\":1}" })
@@ -295,6 +428,8 @@ internal static class Program
         MirrorBarriers(); DeliveryFailuresAndRetry(); SlotDriftBeforeCollect(); ResetPreservesOtherTrees(); PersistentFailureWithOfficialCollectors(); DisposeKeepsFailedRollback(); CarriesEachWalksNestedTree();
         TidegateDevices.TestHandwheel(Check);
         ZhurongBlueprintCases.Verify(Check);
+        MoonwatchHandover();
+        ZoneJournal();
         Console.WriteLine("PASS TidegateStoryTransactions: " + checks + " assertions");
         return 0;
     }

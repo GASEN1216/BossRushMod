@@ -1,5 +1,7 @@
 # 审计模式修复执行回归
 
+`respawn_owner` 执行真实的血猎补位请求与空场检查。覆盖零配置点、首批全失败、有存活敌人、仍有首批或补位在途、模式已退出，以及补位找不到可达地面时保留名额。
+
 真实生产逻辑：逐字抽取丧尸 `ZombieModeRuntimeModule` 的 RunId 门、入场转存、存储/收件箱回退、回滚与顶层物品收集方法，并抽取原宿主兼容桥；直接链接生产 `RunScopedRegistry`。另直接链接 Mode H 兼容性 Registry / 真实 JSON 签名表、WavesArena 生命周期 owner；逐字抽取支援弹 builder、认证报告写出与异步诊断 owner / Cancel / Release。运行时抽取记录 SHA-256。
 
 宿主替身：物品 / 收件箱内存模拟（不读玩家存档）、Unity 对象销毁语义、受控异步角色工厂。诊断 owner 的 UniTask 返回类型替换为 Task，方法体保持逐字；不验证 Unity AI / 物理 / 场景引擎。支援弹使用 `Projectile.cs` 中的最小 `ProjectileContext` 契约替身，只声明生产 builder 访问的字段。已核对官方定义是无构造器的结构体，`default(ProjectileContext)` 的数值字段均为 0，特别是 `damageFactorToZombie = 0`；替身不提供非零默认值，遗漏生产赋值会使三类支援弹倍率断言失败。builder 仍逐字抽取当前生产方法；官方 Projectile / Health 如何消费伤害及实际物理命中不在此夹具证明范围内。夹具不再依赖 local-only 官方反编译文件，干净检出只需仓库源码和 .NET SDK。
@@ -32,6 +34,8 @@ Mode F 补位提取后，`RespawnModeFBossAsync` 直接在 `ModeFRuntimeModule` 
 
 当前断言覆盖原 Buffer A 与新 pack B 同 ID、镜像的原 pack/新 Buffer、原堆叠与嵌套树具体对象、持久 owner 实际脱槽与旧 body 必经销毁后归还原实例、崩溃树重建、位置占用/短缺/不可读容器、换槽/换 body/替换快照后晚到工厂、保存失败留键、临时归属字段恢复及重试。可观测 Unity 替身模拟销毁后判空、Destroy 连带子对象与持久 owner 标志；没有执行真实 Unity `DontDestroyOnLoad`、ES3 或物理，不宣称已验证真实跨图。已实编官方 API 的同一方法，仍需新 Dev DLL 的 L3 复验。
 
+指定仓库收回量的回归从仓库取两件、待领取区取一件，并核对两处原有的同型库存和实例。
+
 RunOnly 清理子夹具逐字抽取 `ZombieModeRuntimeModule` 的登记、敌人 / 未知记录剪枝、单对象移除、RunId 失效及整局清理方法，并抽取宿主薄桥和 `ZombieModeRunOnlyRecord`；直接链接生产 `RunScopedRegistry.ForEachReverse`。Unity 对象替身模拟销毁后判空和 `Destroy`，宿主替身仅记录保险、效果、支援队列、事件索引、奖励 UI 与地图隔离清理动作。断言覆盖旧 RunId 拒绝登记、奖励 UI 死记录回收、对象单项移除、敌人与未知记录剪枝、失败及成功撤离清理顺序、反向回收、RunId 在记录回调前失效以及终局后账本清空；不模拟真实 Unity 场景切换与玩家存档。
 
 2026-10-21 补充星点登记回收：连续 20 轮各创建并销毁 200 个净化点，调用真实剪枝方法后记录数恢复到仍活跃对象数量，尚未拾取及正在吸收动画的星点保留。实际开波时没有实体掉落也应调用剪枝，由 RuntimeOwnership 的生产掉落清理入口回归覆盖；不据此声明实机帧耗。
@@ -54,3 +58,7 @@ Zombie HUD 子项逐字抽取 `ZombieModeRuntimeModule_Hud` 的创建、显隐�
 2026-10-29 保存失败补查：`f3_save_latch` 逐字抽取标记专用槽、最终回读、运行标记写 / 清、天空岛快照写 / 清、图鉴回读及日报回滚的 8 个完整生产方法，直接链接真实 `BossRushSaveFileThrottle`。官方边界替身保留私有 `saving` 字段，写盘抛异常后故意不复位；逐路断言真实保护器释放本次闩、后续子系统在同会话可继续保存、已有官方保存不会被重入或释放，且成功路径仍只写一次。覆盖快照提交 / 报告时机、失败清键恢复缓存、图鉴失败不清缓存、日报 `finally` 复位测试拒写标志与最终回读请求原有协调器。
 
 此子项的剧情、图鉴、日报、专用槽资格、原物归属操作与文本报告是边界替身，只验证这 8 个生产方法对物理保存结果的处理和调用顺序。`autotest_buffer` 直接链接真实保护器和原物归属方法，验证失败后保留恢复键和原物标记、释放 saving 闩，同会话可重试。真实事务与 ES3 磁盘行为仍属 L3 验收。
+
+主线 v2.8.1 百兽志：`autotest_buffer` 与 `f3_save_latch` 共同抽取生产 `AutotestSnapshotItemIds` 并链接实际 `BestiaryItemIds`。保存闩子项核对百兽志账本拒读时不提交快照，读回成功时采集整个百兽志物品号段。原物归属子项核对借出装备未归还、P11 诱饵账未结清、缺少百兽志物品基线时都不开始收回，不写资产也不清恢复键；基线齐全后同一快照可收回并逐号核对到号段末尾。借出与诱饵账的结果由可控替身提供，不写玩家存档。
+
+2026-12-17 联机版同步单机 v2.8.1：主线仍执行计数式 `autotest_restore`，联机版的生产收回要求原物收据，该子项已由 `autotest_buffer` 取代、不再执行（`AutotestRestore.cs` 只随合并保留文本）。主线在其中新增的「缺少百兽志物品基线时不开始收回」改在 `autotest_buffer` 上对真实收据流程断言。主线 `autotest_buffer` 的「按仓库目的地收回」断言依赖 `RemoveOwnedItems(typeId, count, storageUnits)` 的可选参数，合并后的生产采用联机版按原物收据收回的 `RemoveOwnedItems(snapshot, typeId, count)`，没有这个参数，故未移植。

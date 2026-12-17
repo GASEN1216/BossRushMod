@@ -537,6 +537,314 @@ namespace BossRush
             ZombieModeRewardSelectionView view = zombieModeRewardUiRoot.AddComponent<ZombieModeRewardSelectionView>();
             view.Initialize(runId, owner, restEditorExpanded);
         }
+
+        /// <summary>
+        /// 奖励卡的类别强调色。奖励系统没有稀有度，但有真实的类别数据，
+        /// 按类别着色能让玩家一眼分辨这一张是属性、装备还是有代价的契约。
+        /// 契约与地图事件用警示色（它们带负面代价），保险用中性蓝。
+        /// </summary>
+        internal Color GetZombieModeRewardAccentColor(ZombieModeRewardType rewardType)
+        {
+            switch (GetZombieModeRewardCategory(rewardType))
+            {
+                case ZombieModeRewardCategory.Attribute:
+                    return new Color(0.42f, 0.78f, 0.52f, 0.95f);
+                case ZombieModeRewardCategory.Equipment:
+                    return new Color(0.44f, 0.82f, 0.92f, 0.95f);
+                case ZombieModeRewardCategory.Economy:
+                    return new Color(0.95f, 0.78f, 0.34f, 0.95f);
+                case ZombieModeRewardCategory.Npc:
+                    return new Color(0.72f, 0.60f, 0.92f, 0.95f);
+                case ZombieModeRewardCategory.Fortification:
+                    return new Color(0.68f, 0.70f, 0.74f, 0.95f);
+                case ZombieModeRewardCategory.Contract:
+                    return new Color(0.92f, 0.42f, 0.38f, 0.95f);
+                case ZombieModeRewardCategory.Insurance:
+                    return new Color(0.45f, 0.66f, 0.88f, 0.95f);
+                case ZombieModeRewardCategory.MapEvent:
+                    return new Color(0.95f, 0.60f, 0.28f, 0.95f);
+                case ZombieModeRewardCategory.ProjectileMod:
+                    return new Color(0.55f, 0.82f, 0.78f, 0.95f);
+                case ZombieModeRewardCategory.Trigger:
+                    return new Color(0.88f, 0.52f, 0.72f, 0.95f);
+                case ZombieModeRewardCategory.Mutator:
+                    return new Color(0.62f, 0.74f, 0.96f, 0.95f);
+                case ZombieModeRewardCategory.Battlefield:
+                    return new Color(0.86f, 0.66f, 0.42f, 0.95f);
+                default:
+                    return new Color(0.44f, 0.82f, 0.92f, 0.95f);
+            }
+        }
+
+        internal static ZombieModeRewardCategory GetZombieModeRewardCategory(ZombieModeRewardType rewardType)
+        {
+            switch (rewardType)
+            {
+                case ZombieModeRewardType.AttributeMaxHealth:
+                case ZombieModeRewardType.AttributeMoveSpeed:
+                case ZombieModeRewardType.AttributeMeleeDamage:
+                case ZombieModeRewardType.AttributeRangedDamage:
+                case ZombieModeRewardType.AttributeReloadSpeed:
+                case ZombieModeRewardType.AttributeDamageReduction:
+                    return ZombieModeRewardCategory.Attribute;
+                case ZombieModeRewardType.RandomMeleeWeapon:
+                case ZombieModeRewardType.RandomGunWithAmmo:
+                case ZombieModeRewardType.AmmoSupply:
+                case ZombieModeRewardType.MedicalSupply:
+                case ZombieModeRewardType.ArmorOrHelmet:
+                case ZombieModeRewardType.RandomHighQualityItem:
+                case ZombieModeRewardType.StarterReroll:
+                case ZombieModeRewardType.PortableSafeZoneDevice:
+                    return ZombieModeRewardCategory.Equipment;
+                case ZombieModeRewardType.TempMerchant:
+                case ZombieModeRewardType.TempNurse:
+                case ZombieModeRewardType.TempGoblinNpc:
+                case ZombieModeRewardType.TempNurseNpc:
+                case ZombieModeRewardType.TempCourierNpc:
+                    return ZombieModeRewardCategory.Npc;
+                case ZombieModeRewardType.FortificationPack:
+                    return ZombieModeRewardCategory.Fortification;
+                case ZombieModeRewardType.ContractPollutionDeal:
+                case ZombieModeRewardType.ContractGearDeal:
+                case ZombieModeRewardType.ContractHugePurification:
+                case ZombieModeRewardType.ContractInsurance:
+                case ZombieModeRewardType.ContractDevilBargain:
+                case ZombieModeRewardType.ContractCursedReload:
+                case ZombieModeRewardType.ContractBloodPrice:
+                case ZombieModeRewardType.ContractCursePool:
+                    return ZombieModeRewardCategory.Contract;
+                case ZombieModeRewardType.InsuranceKeepOne:
+                case ZombieModeRewardType.InsuranceRandom10:
+                case ZombieModeRewardType.InsuranceRandom20:
+                case ZombieModeRewardType.InsuranceNearFull:
+                    return ZombieModeRewardCategory.Insurance;
+                case ZombieModeRewardType.MapEventHighValueAirdrop:
+                case ZombieModeRewardType.MapEventEliteSquad:
+                    return ZombieModeRewardCategory.MapEvent;
+                case ZombieModeRewardType.ProjectilePenetration:
+                case ZombieModeRewardType.ProjectileBurn:
+                case ZombieModeRewardType.ProjectileCold:
+                case ZombieModeRewardType.ProjectilePoison:
+                case ZombieModeRewardType.ProjectileArmorBreak:
+                case ZombieModeRewardType.ProjectileTrident:
+                case ZombieModeRewardType.ProjectileShotgunSpray:
+                case ZombieModeRewardType.ProjectileStasis:
+                case ZombieModeRewardType.ProjectileRicochet:
+                case ZombieModeRewardType.ProjectileFork:
+                case ZombieModeRewardType.ProjectileReturn:
+                case ZombieModeRewardType.ProjectileHelix:
+                case ZombieModeRewardType.ProjectileTrail:
+                    return ZombieModeRewardCategory.ProjectileMod;
+                case ZombieModeRewardType.TriggerLifesteal:
+                case ZombieModeRewardType.TriggerLifestealMedium:
+                case ZombieModeRewardType.TriggerLifestealLarge:
+                case ZombieModeRewardType.TriggerCritBurst:
+                case ZombieModeRewardType.TriggerPurificationSiphon:
+                case ZombieModeRewardType.TriggerSecondWind:
+                case ZombieModeRewardType.TriggerDoomPulse:
+                case ZombieModeRewardType.MeleeFlurry:
+                case ZombieModeRewardType.MeleeDashSlash:
+                case ZombieModeRewardType.EngineerAutoTurret:
+                case ZombieModeRewardType.DemoMartyrBlast:
+                case ZombieModeRewardType.DemoChainDetonation:
+                    return ZombieModeRewardCategory.Trigger;
+                case ZombieModeRewardType.MutatorCritFocus:
+                case ZombieModeRewardType.MutatorBulletTime:
+                case ZombieModeRewardType.MutatorGuardianShield:
+                case ZombieModeRewardType.MutatorQuickReload:
+                case ZombieModeRewardType.MutatorDashBoost:
+                case ZombieModeRewardType.MeleeSweepRange:
+                case ZombieModeRewardType.MeleeCritMastery:
+                case ZombieModeRewardType.EngineerTurretOverclock:
+                case ZombieModeRewardType.EngineerFortressRepair:
+                case ZombieModeRewardType.DemoBlastRadius:
+                    return ZombieModeRewardCategory.Mutator;
+                case ZombieModeRewardType.BattlefieldAmmoRain:
+                case ZombieModeRewardType.BattlefieldPurgeAura:
+                case ZombieModeRewardType.BattlefieldCurseTrap:
+                case ZombieModeRewardType.BattlefieldBlackHole:
+                case ZombieModeRewardType.BattlefieldGravityDrag:
+                    return ZombieModeRewardCategory.Battlefield;
+                default:
+                    return ZombieModeRewardCategory.Economy;
+            }
+        }
+
+        public string GetZombieModeRewardDisplayText(int runId, ZombieModeRewardType rewardType)
+        {
+            bool bossNode = IsZombieModeBossRewardNode(runId);
+            switch (rewardType)
+            {
+                case ZombieModeRewardType.PurificationPoints:
+                    return "[" + L10n.T("BossRush_ZombieMode_RewardCat_Economy") + "] " +
+                        string.Format(
+                            L10n.T("BossRush_ZombieMode_Reward_PurificationPoints"),
+                            CalculateZombieModePurificationRewardPoints(bossNode));
+                case ZombieModeRewardType.Heal:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Economy", "BossRush_ZombieMode_Reward_Heal");
+                case ZombieModeRewardType.RandomMeleeWeapon:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Equipment", "BossRush_ZombieMode_Reward_RandomMeleeWeapon");
+                case ZombieModeRewardType.RandomGunWithAmmo:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Equipment", "BossRush_ZombieMode_Reward_RandomGunWithAmmo");
+                case ZombieModeRewardType.AmmoSupply:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Equipment", "BossRush_ZombieMode_Reward_AmmoSupply");
+                case ZombieModeRewardType.MedicalSupply:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Equipment", "BossRush_ZombieMode_Reward_MedicalSupply");
+                case ZombieModeRewardType.ArmorOrHelmet:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Equipment", "BossRush_ZombieMode_Reward_ArmorOrHelmet");
+                case ZombieModeRewardType.PortableSafeZoneDevice:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Equipment", "BossRush_ZombieMode_Reward_PortableSafeZoneDevice");
+                case ZombieModeRewardType.RandomHighQualityItem:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Equipment", "BossRush_ZombieMode_Reward_RandomHighQualityItem");
+                case ZombieModeRewardType.StarterReroll:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Equipment", "BossRush_ZombieMode_Reward_StarterReroll");
+                case ZombieModeRewardType.CurrentNodeFreeRefresh:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Economy", "BossRush_ZombieMode_Reward_CurrentNodeFreeRefresh");
+                case ZombieModeRewardType.NextNodeFreeRefresh:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Economy", "BossRush_ZombieMode_Reward_NextNodeFreeRefresh");
+                case ZombieModeRewardType.HalfPricePaidRefresh:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Economy", "BossRush_ZombieMode_Reward_HalfPricePaidRefresh");
+                case ZombieModeRewardType.AttributeMaxHealth:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Attribute", "BossRush_ZombieMode_Reward_Attribute_MaxHealth");
+                case ZombieModeRewardType.AttributeMoveSpeed:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Attribute", "BossRush_ZombieMode_Reward_Attribute_MoveSpeed");
+                case ZombieModeRewardType.AttributeMeleeDamage:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Attribute", "BossRush_ZombieMode_Reward_Attribute_MeleeDamage");
+                case ZombieModeRewardType.AttributeRangedDamage:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Attribute", "BossRush_ZombieMode_Reward_Attribute_RangedDamage");
+                case ZombieModeRewardType.AttributeReloadSpeed:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Attribute", "BossRush_ZombieMode_Reward_Attribute_ReloadSpeed");
+                case ZombieModeRewardType.AttributeDamageReduction:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Attribute", "BossRush_ZombieMode_Reward_Attribute_DamageReduction");
+                case ZombieModeRewardType.TempMerchant:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Npc", "BossRush_ZombieMode_Reward_TempMerchant");
+                case ZombieModeRewardType.TempNurse:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Npc", "BossRush_ZombieMode_Reward_TempNurse");
+                case ZombieModeRewardType.TempGoblinNpc:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Npc", "BossRush_ZombieMode_Reward_TempGoblinNpc");
+                case ZombieModeRewardType.TempNurseNpc:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Npc", "BossRush_ZombieMode_Reward_TempNurseNpc");
+                case ZombieModeRewardType.TempCourierNpc:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Npc", "BossRush_ZombieMode_Reward_TempCourierNpc");
+                case ZombieModeRewardType.FortificationPack:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Fortification", "BossRush_ZombieMode_Reward_FortificationPack");
+                case ZombieModeRewardType.ContractPollutionDeal:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Curse", "BossRush_ZombieMode_Reward_ContractPollutionDeal");
+                case ZombieModeRewardType.ContractGearDeal:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Curse", "BossRush_ZombieMode_Reward_ContractGearDeal");
+                case ZombieModeRewardType.ContractHugePurification:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Curse", "BossRush_ZombieMode_Reward_ContractHugePurification");
+                case ZombieModeRewardType.ContractInsurance:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Curse", "BossRush_ZombieMode_Reward_ContractInsurance");
+                case ZombieModeRewardType.ContractDevilBargain:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Curse", "BossRush_ZombieMode_Reward_ContractDevilBargain");
+                case ZombieModeRewardType.ContractCursedReload:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Curse", "BossRush_ZombieMode_Reward_ContractCursedReload");
+                case ZombieModeRewardType.ContractBloodPrice:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Curse", "BossRush_ZombieMode_Reward_ContractBloodPrice");
+                case ZombieModeRewardType.ContractCursePool:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Curse", "BossRush_ZombieMode_Reward_ContractCursePool");
+                case ZombieModeRewardType.InsuranceKeepOne:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Insurance", "BossRush_ZombieMode_Reward_InsuranceKeepOne");
+                case ZombieModeRewardType.InsuranceRandom10:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Insurance", "BossRush_ZombieMode_Reward_InsuranceRandom10");
+                case ZombieModeRewardType.InsuranceRandom20:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Insurance", "BossRush_ZombieMode_Reward_InsuranceRandom20");
+                case ZombieModeRewardType.InsuranceNearFull:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Insurance", "BossRush_ZombieMode_Reward_InsuranceNearFull");
+                case ZombieModeRewardType.MapEventHighValueAirdrop:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_MapEvent", "BossRush_ZombieMode_Reward_MapEventHighValueAirdrop");
+                case ZombieModeRewardType.MapEventEliteSquad:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_MapEvent", "BossRush_ZombieMode_Reward_MapEventEliteSquad");
+                case ZombieModeRewardType.ProjectilePenetration:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectilePenetration");
+                case ZombieModeRewardType.ProjectileBurn:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileBurn");
+                case ZombieModeRewardType.ProjectileCold:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileCold");
+                case ZombieModeRewardType.ProjectilePoison:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectilePoison");
+                case ZombieModeRewardType.ProjectileArmorBreak:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileArmorBreak");
+                case ZombieModeRewardType.ProjectileTrident:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileTrident");
+                case ZombieModeRewardType.ProjectileShotgunSpray:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileShotgunSpray");
+                case ZombieModeRewardType.ProjectileStasis:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileStasis");
+                case ZombieModeRewardType.ProjectileRicochet:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileRicochet");
+                case ZombieModeRewardType.ProjectileFork:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileFork");
+                case ZombieModeRewardType.ProjectileReturn:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileReturn");
+                case ZombieModeRewardType.ProjectileHelix:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileHelix");
+                case ZombieModeRewardType.ProjectileTrail:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_ProjectileMod", "BossRush_ZombieMode_Reward_ProjectileTrail");
+                case ZombieModeRewardType.TriggerLifesteal:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_TriggerLifesteal");
+                case ZombieModeRewardType.TriggerLifestealMedium:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_TriggerLifestealMedium");
+                case ZombieModeRewardType.TriggerLifestealLarge:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_TriggerLifestealLarge");
+                case ZombieModeRewardType.TriggerCritBurst:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_TriggerCritBurst");
+                case ZombieModeRewardType.TriggerPurificationSiphon:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_TriggerPurificationSiphon");
+                case ZombieModeRewardType.TriggerSecondWind:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_TriggerSecondWind");
+                case ZombieModeRewardType.TriggerDoomPulse:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_TriggerDoomPulse");
+                case ZombieModeRewardType.MutatorCritFocus:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_MutatorCritFocus");
+                case ZombieModeRewardType.MutatorBulletTime:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_MutatorBulletTime");
+                case ZombieModeRewardType.MutatorGuardianShield:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_MutatorGuardianShield");
+                case ZombieModeRewardType.MutatorQuickReload:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_MutatorQuickReload");
+                case ZombieModeRewardType.MutatorDashBoost:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_MutatorDashBoost");
+                case ZombieModeRewardType.BattlefieldAmmoRain:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Battlefield", "BossRush_ZombieMode_Reward_BattlefieldAmmoRain");
+                case ZombieModeRewardType.BattlefieldPurgeAura:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Battlefield", "BossRush_ZombieMode_Reward_BattlefieldPurgeAura");
+                case ZombieModeRewardType.BattlefieldCurseTrap:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Battlefield", "BossRush_ZombieMode_Reward_BattlefieldCurseTrap");
+                case ZombieModeRewardType.BattlefieldBlackHole:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Battlefield", "BossRush_ZombieMode_Reward_BattlefieldBlackHole");
+                case ZombieModeRewardType.BattlefieldGravityDrag:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Battlefield", "BossRush_ZombieMode_Reward_BattlefieldGravityDrag");
+                case ZombieModeRewardType.MeleeSweepRange:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_MeleeSweepRange");
+                case ZombieModeRewardType.MeleeFlurry:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_MeleeFlurry");
+                case ZombieModeRewardType.MeleeDashSlash:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_MeleeDashSlash");
+                case ZombieModeRewardType.MeleeCritMastery:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_MeleeCritMastery");
+                case ZombieModeRewardType.EngineerAutoTurret:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_EngineerAutoTurret");
+                case ZombieModeRewardType.EngineerTurretOverclock:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_EngineerTurretOverclock");
+                case ZombieModeRewardType.EngineerFortressRepair:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_EngineerFortressRepair");
+                case ZombieModeRewardType.DemoMartyrBlast:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_DemoMartyrBlast");
+                case ZombieModeRewardType.DemoChainDetonation:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Trigger", "BossRush_ZombieMode_Reward_DemoChainDetonation");
+                case ZombieModeRewardType.DemoBlastRadius:
+                    return FormatZombieModeRewardDisplay("BossRush_ZombieMode_RewardCat_Mutator", "BossRush_ZombieMode_Reward_DemoBlastRadius");
+                default:
+                    return rewardType.ToString();
+            }
+        }
+
+        private string FormatZombieModeRewardDisplay(string categoryKey, string rewardKey)
+        {
+            return "[" + L10n.T(categoryKey) + "] " + L10n.T(rewardKey);
+        }
     }
     // 奖励选择面板在 ZombieModeRewardSelectionView.cs，补给 / 医疗终端的交互体与服务面板在
     // ZombieModeTemporaryNpcServiceView.cs（2026-09-23 审美审查时从宿主 partial 拆出：partial 行数预算没有余量，

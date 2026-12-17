@@ -10,7 +10,7 @@ namespace BossRush
     internal sealed partial class F3GameplayValidationRunner
     {
         private bool _running, _closingSession, _slotChanged, _hostLost, _reportWriteFailed;
-        private bool _sessionSubscribed;
+        private bool _saveFileSubscribed, _sessionLogSubscribed;
         private bool _sessionCompleted;
         /// <summary>本轮是否真的写过运行标记。只有写过才在收尾时清：岛内套件从不写（见 BeginSession）。</summary>
         private bool _runMarkerWritten;
@@ -59,11 +59,11 @@ namespace BossRush
                 }
                 _running = true;
                 _nextHeartbeat = Time.realtimeSinceStartup + 10f;
-                if (!_sessionSubscribed)
+                SubscribeSaveFileChanges();
+                if (!_sessionLogSubscribed)
                 {
-                    SavesSystem.OnSetFile += OnSessionSetFile;
                     Application.logMessageReceived += OnSessionLog;
-                    _sessionSubscribed = true;
+                    _sessionLogSubscribed = true;
                 }
                 if (!_skyIslandMode) ProtectCurrentPlayer();
                 // Dev 演练同样不写运行标记、不接管无敌与回血，但它会改这趟出击的状态：报告头必须如实写 read_only=false。
@@ -85,6 +85,12 @@ namespace BossRush
                 CompleteSession();
                 return false;
             }
+        }
+
+        private IEnumerator WaitSeconds(float seconds)
+        {
+            float deadline = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < deadline && !ShouldAbort()) yield return null;
         }
 
         private void InitializeSessionReport()
@@ -206,17 +212,17 @@ namespace BossRush
             // 全自动实机验收收尾阶段没跑到时（宿主销毁、阶段超时、异常）的同步兜底：语言、强制夜里、无敌、时间流速与剧情快照。
             // 出发时的进岛放行窗口也在这里再关一次（出发协程被 Dispose 时 finally 已关，这里防万一）。
             _autotestDepartureOpen = false;
+            BestiaryP11ReleaseMount();
             FinishAutotestRestoreSynchronously();
             // 潮闸镇演练自己的还原没跑到时（取消、异常、超时）在这里同步还原一次：潮相、游泳覆盖、机关、增援、主角位置。
             if (tidegate) FinishTidegateDrillRestoreSynchronously();
             // 末班编组站演练同样兜一次：撤掉演练拉的铃、收地面箭头、主角送回开跑处（LastShift 演练的 RestoreLastShiftDrillState）。
             if (lastShift) FinishLastShiftDrillRestoreSynchronously();
 #endif
-            if (_sessionSubscribed)
+            if (_sessionLogSubscribed)
             {
-                SavesSystem.OnSetFile -= OnSessionSetFile;
                 Application.logMessageReceived -= OnSessionLog;
-                _sessionSubscribed = false;
+                _sessionLogSubscribed = false;
             }
             // 换槽后不调用会保存/归还资产的旧模式清理，也不清除新槽的运行标记。
             // 岛内套件同样不调：那是面向主套件的全宿主清理（模式、竞技场、随从…），岛上什么都不该被它碰。
@@ -238,6 +244,17 @@ namespace BossRush
                 "查看 RUNTIME_DIAGNOSTIC；含测试故障注入，须结合用例复核");
             Finish(_failed == 0, _cancelRequested);
             _closingSession = false;
+        }
+
+        // 在 CompleteSession 登记运行异常后，才可判定会话的终态。
+        private string FinalSessionStatus(bool passed, bool cancelled)
+        {
+            if (_slotChanged) return "ABORTED_SLOT_CHANGED";
+            if (_hostLost) return "ABORTED_HOST_DESTROYED";
+            if (cancelled && _cancelRequested) return "CANCELLED";
+            if (_fatalAbort) return "ABORTED_DIRTY";
+            if (_suiteTimedOut) return "TIMEOUT";
+            return passed ? "PASS" : "FAIL";
         }
 
         private void Update()
@@ -270,7 +287,7 @@ namespace BossRush
                 RecoverInterruptedRunIfNeeded();
             }
 #if BOSSRUSH_DEV
-            // 上一轮全自动验收在还原之前中断：回到基地、没有验收在跑时每个槽检查一次存档里的快照键。
+            // 上一轮全自动验收在还原之前中断：回到基地、没有验收在跑时每份载入存档检查一次快照键。
             if (!_running && _host != null) RecoverInterruptedAutotestIfNeeded();
 #endif
         }
@@ -288,7 +305,35 @@ namespace BossRush
 #endif
         }
 
-        private void OnSessionSetFile() { _slotChanged = true; }
+        private void OnEnable()
+        {
+            if (ModBehaviour.DevModeEnabled) SubscribeSaveFileChanges();
+        }
+
+        private void SubscribeSaveFileChanges()
+        {
+            if (_saveFileSubscribed) return;
+            SavesSystem.OnSetFile += OnSessionSetFile;
+            _saveFileSubscribed = true;
+#if BOSSRUSH_DEV
+            InvalidateAutotestRecoverySlot();
+#endif
+        }
+
+        private void UnsubscribeSaveFileChanges()
+        {
+            if (!_saveFileSubscribed) return;
+            SavesSystem.OnSetFile -= OnSessionSetFile;
+            _saveFileSubscribed = false;
+        }
+
+        private void OnSessionSetFile()
+        {
+            if (_running) _slotChanged = true;
+#if BOSSRUSH_DEV
+            InvalidateAutotestRecoverySlot();
+#endif
+        }
 
         internal static bool HasChangedSessionSlot
         {
@@ -355,6 +400,11 @@ namespace BossRush
 
         private void ProtectCurrentPlayer()
         {
+#if BOSSRUSH_DEV
+            // 百兽志全自动 fight 那一步要主角真的挨打（无敌时官方 Hurt 直接返回，「挨打减速」这类招式触发不了）；那一步由它自己回血，步骤结束恢复。
+            if (_autotest != null && _autotest.PlayerExposed) { BestiaryExposedBuffer(true); return; }
+            BestiaryExposedBuffer(false);
+#endif
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null || player.Health == null || player.Health.IsDead
                 || ModeHDeathSuppressionRegistry.IsModeHOnDeadSuppressionActive(player.Health)
@@ -369,6 +419,9 @@ namespace BossRush
 
         private void RestoreProtectedPlayers()
         {
+#if BOSSRUSH_DEV
+            if (_autotest == null || !_autotest.PlayerExposed) BestiaryExposedBuffer(false);
+#endif
             foreach (KeyValuePair<Health, bool> pair in _protectedPlayers)
             {
                 try { if (pair.Key != null) pair.Key.SetInvincible(pair.Value); }
@@ -384,12 +437,14 @@ namespace BossRush
             runner._hostLost = true;
             if (runner._routine != null) runner.StopCoroutine(runner._routine);
             if (runner._running) runner.CompleteSession();
+            runner.UnsubscribeSaveFileChanges();
             _instance = null;
             Destroy(runner.gameObject);
         }
 
         private void OnDisable()
         {
+            UnsubscribeSaveFileChanges();
             if (!_running) return;
             _hostLost = true;
             CompleteSession();

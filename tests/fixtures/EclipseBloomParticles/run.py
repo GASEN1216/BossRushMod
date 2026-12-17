@@ -108,6 +108,7 @@ def main():
     # 持久项目只缓存 Unity 导入结果；每次执行仍重新复制生产源码、真实包并生成独立报告。
     project = OUTPUT / "UnityProject"
     invocation = Path(tempfile.mkdtemp(prefix="run-", dir=OUTPUT))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     mod_root, hashes = prepare(project, invocation)
     print("Editor: " + editor + "\nProject: " + str(project) + "\nEvidence: " + str(invocation), flush=True)
     try:

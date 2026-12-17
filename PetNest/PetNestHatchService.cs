@@ -45,8 +45,8 @@ namespace BossRush
         /// 1) statKey 必须是**角色 Item** 上真实存在的 stat。"Damage" 是武器 Item 的
         ///    stat，"SightDistance"/"DodgeChance" 在角色 Item 上不存在——挂上去
         ///    Item.AddModifier 会直接返回 false，天赋静默失效。
-        /// 2) 百分比值的单位是**小数**（0.08 = +8%），见 PetNestTuning.ScarModifierFraction
-        ///    的说明。写成 8f 会变成 +800%。
+        /// 2) 百分比值的单位是**小数**（0.08 = +8%）：官方 ModifierType.PercentageAdd 走
+        ///    `result *= Mathf.Max(0f, 1f + 累加值)`，写成 8f 会变成 +800%。
         /// </summary>
         private static readonly PetNestTalentEntry[] TalentPool =
         {

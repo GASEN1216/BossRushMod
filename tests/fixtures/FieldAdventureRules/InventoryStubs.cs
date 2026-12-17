@@ -54,7 +54,7 @@ namespace UnityEngine
             return null;
         }
     }
-    public struct Vector3
+    public partial struct Vector3
     {
         public float x, y, z;
         public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
@@ -63,7 +63,7 @@ namespace UnityEngine
         public static Vector3 operator +(Vector3 a, Vector3 b) { return new Vector3(a.x + b.x, a.y + b.y, a.z + b.z); }
         public static Vector3 operator *(Vector3 a, float amount) { return new Vector3(a.x * amount, a.y * amount, a.z * amount); }
     }
-    public static class Mathf { public static int Clamp(int value, int min, int max) { return Math.Max(min, Math.Min(max, value)); } }
+    public static partial class Mathf { public static int Clamp(int value, int min, int max) { return Math.Max(min, Math.Min(max, value)); } }
     public static class Debug
     {
         public static readonly List<string> Warnings = new List<string>();
@@ -176,7 +176,7 @@ public sealed class ItemSetting_Skill : UnityEngine.Component
 }
 public sealed class Skill_Grenade { public bool createExplosion; public DamageInfo damageInfo; }
 public struct DamageInfo { public float damageValue; }
-public sealed class CharacterMainControl : UnityEngine.Component { public ItemStatsSystem.Item CharacterItem; }
+public sealed class CharacterMainControl : UnityEngine.Component { public static CharacterMainControl Main; public ItemStatsSystem.Item CharacterItem; }
 namespace BossRush
 {
     public static class ModBehaviour { public static void DevLog(string message) { } }

@@ -24,6 +24,7 @@ def main():
         return 1
     manifest = json.loads((ROOT / "Build/campaign-playability/production-source-sha256.json").read_text(encoding="utf-8"))
     copied_root = Path(tempfile.mkdtemp(prefix="missing-exclusion-", dir=OUT))
+    (copied_root / ".bossrush-fixture-run").write_text(str(copied_root.resolve()), encoding="utf-8")
     files = list(manifest) + ["tests/cs_source_util.py", "Assets/Data/Campaign/Chapters.json"]
     files += [str(path.relative_to(ROOT)) for path in HERE.iterdir() if path.suffix in (".py", ".cs")]
     for filename in files:

@@ -213,6 +213,25 @@ def main() -> int:
         if token not in loader:
             return fail("loader missing: " + token)
 
+    # 这个旋钮由无宿主 partial 的独立配置接线持有，逐条钉住注册、加载与热更新。
+    bestiary_path = CONFIG_DIR / "BestiaryDensityConfig.cs"
+    if not bestiary_path.is_file():
+        return fail("missing " + str(bestiary_path))
+    bestiary_config = bestiary_path.read_text(encoding="utf-8")
+    for method, snippet in [
+        (text, "public float bestiaryDensity = BestiaryRules.DefaultSpawnDensity;"),
+        (extract_method(text, "private void LoadConfigFromFile()"), "BestiaryRules.NormalizeSpawnDensity(loaded.bestiaryDensity)"),
+        (extract_method(text, "private void LoadConfigFromModConfig()"), "BestiaryDensityConfig.Load(ModName, floatLoadMethod, ref config.bestiaryDensity);"),
+        (extract_method(text, "private void SetupModConfig()"), "BestiaryDensityConfig.Register(ModName, addSliderMethod, config.bestiaryDensity);"),
+        (handled, 'changedKey == ModName + "_" + BestiaryDensityConfig.Key'),
+        (loader, "return BestiaryDensityConfig.TryLoad(ModName, changedKey, loadMethod, ref config.bestiaryDensity);"),
+        (bestiary_config, 'internal const string Key = "BestiaryDensity";'),
+        (extract_method(bestiary_config, "internal static void Register("), 'modName + "_" + Key, description, typeof(float), value'),
+        (extract_method(bestiary_config, "internal static bool TryLoad("), 'if (changedKey != modName + "_" + Key) return false;'),
+    ]:
+        if snippet not in method:
+            return fail("Bestiary density option wiring missing: " + snippet)
+
     delegated = scan_delegated_keys(text)
     scanned_keys = set(key for _, key, _, _ in delegated)
     missing_scan = EXPECTED_DELEGATED_KEYS - scanned_keys

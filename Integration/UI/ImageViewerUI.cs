@@ -200,21 +200,21 @@ namespace BossRush
             // 上下鎏金书画卷轴眉栏 + 右上落印
             RectTransform topMount = BossRushInkSkin.CreateBrushStroke(
                 imageFrame.transform, "TopScrollBrush", new Vector2(360f, 5f),
-                new Vector2(0f, -4f), BossRushInkColors.Gold);
+                new Vector2(0f, -4f), BossRushUIColors.Accent);
             if (topMount != null)
             {
                 topMount.anchorMin = topMount.anchorMax = new Vector2(0.5f, 1f);
             }
             RectTransform botMount = BossRushInkSkin.CreateBrushStroke(
                 imageFrame.transform, "BotScrollBrush", new Vector2(360f, 5f),
-                new Vector2(0f, 4f), BossRushInkColors.Gold);
+                new Vector2(0f, 4f), BossRushUIColors.Accent);
             if (botMount != null)
             {
                 botMount.anchorMin = botMount.anchorMax = new Vector2(0.5f, 0f);
             }
             RectTransform artSeal = BossRushInkWidgets.CreateSealBadge(
                 imageFrame.transform, L10n.T("墨藏", "ART"), 46f,
-                BossRushInkColors.Cinnabar, Vector2.zero, -9f, false);
+                BossRushUIColors.Accent, Vector2.zero, -9f, false);
             if (artSeal != null)
             {
                 artSeal.anchorMin = artSeal.anchorMax = new Vector2(1f, 1f);
@@ -244,7 +244,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(titleText);
             titleText.text = "";
             titleText.fontSize = TITLE_FONT_SIZE;
-            titleText.color = BossRushUIColors.TextPrimary;
+            titleText.color = BossRushHudColors.TextPrimary;   // 看图页没有面板，字直接压在深色遮罩上
             titleText.enableWordWrapping = false;
             titleText.overflowMode = TextOverflowModes.Ellipsis;
             titleText.alignment = TextAlignmentOptions.Center;
@@ -266,7 +266,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(hintText);
             hintText.text = L10n.T("点击任意位置关闭", "Click anywhere to close");
             hintText.fontSize = HINT_FONT_SIZE;
-            hintText.color = BossRushUIColors.TextSecondary;
+            hintText.color = BossRushHudColors.TextSecondary;
             hintText.alignment = TextAlignmentOptions.Center;
             hintText.raycastTarget = false;
 
@@ -431,7 +431,7 @@ namespace BossRush
                 // 开着时换图不重播动画，但标题可能换了：金笔按新标题宽度重画（静态，不再从左写一遍）。
                 if (titleText.gameObject.activeSelf)
                 {
-                    BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushInkColors.Gold, 8f, false);
+                    BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushUIColors.Accent, 8f, false);
                 }
                 return;
             }
@@ -443,7 +443,7 @@ namespace BossRush
             }
             if (titleText.gameObject.activeSelf)
             {
-                BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushInkColors.Gold, 8f, true);
+                BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushUIColors.Accent, 8f, true);
                 BossRushUIEntranceAnimation.Play(titleText.gameObject, 0.06f, 0.2f, 8f);
             }
             BossRushUIEntranceAnimation.Play(hintText.gameObject, 0.12f, 0.2f, 0f);

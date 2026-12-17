@@ -245,6 +245,60 @@ namespace BossRush
             new Text("ls_brass_punch", "黄铜检票钳", "Brass Ticket Punch",
                 "剪出来的孔是一颗缺了一角的星。余响说，这种钳子全线只发过三把。",
                 "It punches a star with one chipped point. Yu Xiang says only three were ever issued on the whole line."),
+            new Text("mw_clapperboard", "第 7 场场记板", "Scene 7 Clapperboard",
+                "黑白斜纹松木拍板，「场次 7」底下那格粉笔字被当晚的大雨洇花了。",
+                "A striped pinewood clapper slate; the chalked take number beneath \"SCENE 7\" blurred away in that night's downpour."),
+            new Text("mw_commuter_ticket", "坝区通勤月票", "Dam Commuter Pass",
+                "印着早晚班车时刻表的硬纸月票，才剪到月中那一格就停了班。",
+                "A cardstock monthly bus pass printed with shift timetables, punched only halfway through the month before service stopped."),
+            new Text("mw_worker_badge", "41 号工牌", "Worker Tag No. 41",
+                "铝片冲压的圆形考勤牌，正面绿漆写着「41」，挂孔一圈被手指摩挲得铮亮。",
+                "A stamped aluminum attendance disk painted green on the front with \"41,\" its hanging hole worn bright by anxious thumbs."),
+            new Text("mw_siren_lens", "泄洪警报灯罩", "Spillway Siren Lens",
+                "棱纹厚实的红玻璃灯罩，内壁还留着老钨丝泡烧断时熏出的一圈黑印。",
+                "A heavy ribbed red-glass dome, still smudged inside where the filament blew during a long alarm."),
+            new Text("mw_film_splicer", "胶片剪接器", "Film Splicer",
+                "沉甸甸的铸铁切刀座，压片齿槽里还卡着半截没来得及粘上的透明片基。",
+                "A heavy cast-iron splicing block with half a strip of clear film base still clamped across its sprocket pins."),
+            new Text("mw_generator_plate", "3 号机组铭牌", "Unit 3 Nameplate",
+                "从水轮机层墙上撬下来的黄铜铭牌，出厂年份与额定水头刻得刀口分明。",
+                "A heavy brass builder's plate pried off the turbine-floor wall, commissioned year and rated head stamped crisp and deep."),
+            new Text("mw_director_megaphone", "导演的扩音喇叭", "Director's Megaphone",
+                "摔瘪了半边喇叭口的铁皮喊话筒，扣动扳机开关还会发出一声沙哑的电流响。",
+                "A dented tin bullhorn from the outdoor set; squeeze the trigger switch and it still coughs a raspy burst of static."),
+            new Text("mw_moon_shard", "假月亮的一角", "Shard of the Prop Moon",
+                "裹着半截竹篾骨架的奶白灯壳残片，摸上去微温，内侧贴着对光用的十字胶带。",
+                "A warm cream-white lamp shell fragment still bound to a rib of split bamboo, crossed with gaffer-tape aiming marks inside."),
+            new Text("mw_merit_rosette", "「浇坝立功」大红花", "Dam Builder's Rosette",
+                "红绸被窑灰熏得发暗，正面金字只剩一半，背面别着一枚写着「三号窑四十一日」的工牌。",
+                "Kiln soot darkened the red silk till half the gold lettering wore away; pinned underneath is a brass shift tag stamped 'Kiln 3 - Day 41'."),
+            new Text("mw_abacus", "厂长的算盘", "Factory Director's Abacus",
+                "缺了一颗黑木算珠，后来用半截白铅字补上——那晚替七号片场垫的熟料账，到底没算平。",
+                "Missing one ebony bead replaced with a sliver of pale wood; the clinker bill footed for Film Unit Seven never balanced on either column."),
+            new Text("mw_vet_stethoscope", "兽医的听诊器", "Vet's Stethoscope",
+                "Y字胶管裂了口，拿麻绳密密麻麻缠过一遍，耳塞处还贴着半张泛黄的犬类体检标签。",
+                "Its Y-tube split years ago and sits bound tight in waxed hemp twine; half a faded canine exam tag still clings to the earpiece."),
+            new Text("mw_fang_string", "盗猎的兽牙串", "Poacher's Fang Necklace",
+                "麻线串着七枚尺寸各异的兽牙，最粗长的一枚悬在正中，牙根上刻着老街当铺朝奉验货的朱砂小印。",
+                "Seven fangs strung on greasy hemp cord, the longest hanging center with the Old Street pawnbroker's tiny vermilion mark chipped near its root."),
+            new Text("mw_eave_tile", "从库区捞上来的瓦当", "Reservoir Eave Tile",
+                "厚重的灰陶圆瓦当，莲花浮雕缝里嵌着晒干的芦苇草与淤泥，据说是当年老镇沉水前屋脊上留下的最后一批。",
+                "A heavy grey clay round tile; dried reed fibers fill its lotus reliefs, salvaged from the last rooftops before Old Street sank beneath the reservoir."),
+            new Text("mw_storyteller_block", "茶馆的醒木", "Teahouse Clapper",
+                "紫檀方木的四个棱角都被拍得浑圆发亮，底面烙着一个小字「醒」——先生敲了半辈子，闺女就在山腰替他攒了一辈子药钱。",
+                "All four rosewood corners are rounded glass-smooth from decades of slams; the base hides a tiny branded mark while his daughter spent years counting tonic change up the ridge."),
+            new Text("mw_souvenir_magnet", "「望月坝 · 夜游」冰箱贴", "Moonwatch Dam Night Tour Magnet",
+                "漆黑坝面顶着一轮镀金弯月，背面印着「五章集全换领」——当年只卖出去寥寥几套，五个印台还是父女俩夜里偷偷刷满红油的。",
+                "A gilt crescent shines above a miniature concrete crest; stamped 'Five Stamps Complete' on the back, oiled quietly at night by a father and daughter awaiting a real walker."),
+            new Text("mw_model_dam", "沙盘上的小坝", "Miniature Dam",
+                "比例缩成巴掌大的石膏坝模，三扇黄铜小闸门至今推得动，旁边歪斜地立着一盏本不该出现在工程图纸里的迷你打光架。",
+                "A palm-sized plaster scale model with three sliding brass spillway gates, flanked by a tiny floodlight rig that never belonged on any engineering blueprint."),
+            new Text("mw_laser_reflector", "激光测距反射镜", "Laser Reflector",
+                "蜂窝般的角锥棱镜擦得一尘不染，无论夜风怎么晃，入射的光束总沿着十九年来分毫不差的固定回波返回。",
+                "A honeycomb of corner prisms wiped spotless; regardless of wind gusts, every beam snaps back along the exact same return path logged for nineteen winters."),
+            new Text("mw_moon_chart", "二十年的月位图", "Twenty Years of Moon Charts",
+                "泛黄坐标纸正中密密麻麻扎了几百枚大头针，针眼全叠在同一个点上，只差右下角最后一格红圈便凑满整二十年。",
+                "Hundreds of pinpricks stacked on one exact coordinate across yellowed grid paper, stopping one square shy of twenty complete years."),
             new Text("arena_cup_stub", "鸭王杯门票存根", "Duck Cup Ticket Stub",
                 "看台第 7 排，座位号被汗洇开了。",
                 "Stand row 7. The seat number got smudged with sweat."),
@@ -329,6 +383,10 @@ namespace BossRush
             new Text("rare_first_king_egg", "初代鸭王金蛋", "First Duck King's Golden Egg",
                 "传说第一位鸭王就是从这颗蛋里孵出来的。蛋壳是纯金的，里面是空的。",
                 "Legend says the first Duck King hatched from this egg. The shell is solid gold. Inside, it's empty."),
+            // 年礼（号段外，按 key 查找）
+            new Text("keepsake_2026_research_notes", "小猪鲨的研究手稿 · 2026", "Little Pig Shark's Notes · 2026",
+                "几页对折过的草稿纸，画满了箭头和问号，角上写着 2026。最后一页只有一行字：随机传送药剂，成了！",
+                "A few folded pages covered in arrows and question marks, with 2026 in the corner. The last page has a single line: Random Teleport Potion. It works!"),
         };
 
         private static Text Find(CollectibleDefinition def)
@@ -336,6 +394,11 @@ namespace BossRush
             if (def == null) return null;
             int index = def.TypeId - CollectibleCatalog.FirstTypeId;
             if (index >= 0 && index < Texts.Length && Texts[index].Key == def.Key) return Texts[index];
+            // 号段外的年礼排在表尾，按 key 找。
+            for (int i = Texts.Length - 1; i >= 0; i--)
+            {
+                if (Texts[i].Key == def.Key) return Texts[i];
+            }
             return null;
         }
 

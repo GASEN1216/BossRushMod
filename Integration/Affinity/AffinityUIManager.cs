@@ -225,12 +225,12 @@ namespace BossRush
             // 单行框高 ≥ 字号×1.45+4：28 号 → 45，14 号 → 25（框不够时 TMP Ellipsis 会清空整行）。
             TextMeshProUGUI valueText = CreateFloatLabel("Value", popup.transform, (delta > 0 ? "+" : "") + delta,
                 FLOAT_VALUE_FONT_SIZE, new Vector2(textLeft, 10f), new Vector2(180f, 46f),
-                delta > 0 ? BossRushUIColors.SuccessText : BossRushUIColors.DangerText);
+                delta > 0 ? BossRushHudColors.SuccessText : BossRushHudColors.DangerText);
             valueText.fontStyle = FontStyles.Bold;
 
             CreateFloatLabel("Progress", popup.transform, BuildProgressLine(npcId),
                 FLOAT_PROGRESS_FONT_SIZE, new Vector2(textLeft, -19f), new Vector2(200f, 25f),
-                BossRushUIColors.TextSecondary);
+                BossRushHudColors.TextSecondary);
             return popup;
         }
 
@@ -242,6 +242,7 @@ namespace BossRush
             Image paper = note.AddComponent<Image>();
             paper.raycastTarget = false;
             BossRushInkSkin.ApplyInkPanel(paper, true);
+            paper.color = BossRushHudColors.SurfaceRaised;   // 浮在战斗画面上，深底浅字（字带描边材质）
             TextMeshProUGUI label = CreateFloatLabel("JournalText", note.transform,
                 L10n.T("心意簿添了一笔", "Gift notes updated"), JOURNAL_NOTE_FONT_SIZE,
                 new Vector2(10f, 0f), new Vector2(116f, 25f), BossRushInkColors.Paper);

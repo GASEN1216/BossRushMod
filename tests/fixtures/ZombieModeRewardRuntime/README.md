@@ -9,3 +9,9 @@
 `python tests/fixtures/ZombieModeRewardRuntime/spread_negative_probes.py` 在 `Build/` 下的独立副本重新注入二次削伤，要求结构守卫与执行回归分别在预期断言转红，再按字节恢复、核对 SHA-256 并实跑转绿。
 
 Unity 对象替身模拟已销毁对象等于 null，以及销毁 GameObject 连带销毁组件。物品发放、医疗效果、资源解析、服务关闭和 RunOnly 注册表边界由可记录调用的替身提供；注入的函数不提供非空默认值。测试验证调用时序和 owner，不替代官方物品树、导航、Unity 实例化、实际商店界面或游戏内切图。完整 RunOnly 清理由 AuditModeLifecycle 验证；实际掉落归属由 RuntimeOwnership 验证；爆炸调度和支援弹道由 AffixCombat / AuditModeLifecycle 验证。
+
+选卡用例执行生产选择入口，以替身记录临时 NPC 的交付阶段。普通波前两选选择不同 NPC，末选发放失败后重试，验证先选卡仍保留且仅在进准备阶段后交付一次。Boss 末选仍走撤离机会和首领节点库存。
+
+保底分支执行生产购买方法，分别只提供品质 4 和品质 6 的候选，验证普通购买保留保底、达标购买核销保底。
+
+2026-12-17 联机版同步单机 v2.8.1：选卡入口 `SelectZombieModeReward` 带联机分支，本夹具链接 `CoopOfflineStubs.cs`（断开），联网命令替身一旦被调用即抛错，证明单机选卡不进联网路径；联网选卡与房主结算由 ZombieCoopFlow 等联机夹具执行。

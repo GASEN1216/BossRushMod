@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using Duckov.Modding;
 using HarmonyLib;
+using Saves;
 using UnityEngine;
 using GameModBehaviour = Duckov.Modding.ModBehaviour;
 
@@ -36,6 +37,8 @@ namespace BossRushCoop
                 string corePath = Path.GetFullPath(Path.Combine(info.path, "BossRush.dll"));
                 if (!File.Exists(corePath))
                     throw new FileNotFoundException("BossRushCoop core DLL is missing from its own package.", corePath);
+
+                CoopNativeDependencyPreload.Run();
 
                 // 先封住后续 ActivateMod，才允许载入核心或触发其 Awake。
                 CoopModActivationGate.Install();
@@ -84,6 +87,44 @@ namespace BossRushCoop
             catch (Exception error) { Debug.LogWarning("[BossRushCoop] Core deactivation notification failed: " + error.Message); }
             core = null;
             CoopModActivationGate.ReleaseIfCoreUnloaded();
+        }
+    }
+
+    /// <summary>
+    /// 第三方联机模组 EscapeFromDuckovCoopMod 的网络类型依赖 LiteNetLib，由 LiteNetLibLoader 模组用
+    /// Assembly.LoadFrom 载入。官方按模组列表顺序逐个激活：联机模组排在 LiteNetLibLoader 前面时，
+    /// 它的网络类型永久载入失败，整局不能联网（玩家看到的是「点地图没反应、队友看不到天空岛」）。
+    /// 本入口排在两者前面时，先替 LiteNetLibLoader 载入它本来就要载入的同一个文件，只提前时机，
+    /// 不改变载入哪些程序集；LiteNetLibLoader 没启用或文件不在时什么都不做。
+    /// </summary>
+    internal static class CoopNativeDependencyPreload
+    {
+        private const string LoaderModName = "LiteNetLibLoader";
+        private const string AssemblyName = "LiteNetLib";
+
+        internal static void Run()
+        {
+            try
+            {
+                foreach (Assembly loaded in AppDomain.CurrentDomain.GetAssemblies())
+                    if (string.Equals(loaded.GetName().Name, AssemblyName, StringComparison.OrdinalIgnoreCase)) return;
+                foreach (ModInfo mod in ModManager.modInfos)
+                {
+                    if (!string.Equals(mod.name, LoaderModName, StringComparison.Ordinal) || string.IsNullOrEmpty(mod.path)) continue;
+                    // 与官方 ShouldActivateMod 读同一个全局开关：玩家关掉了 LiteNetLibLoader 就不替它载入。
+                    if (!SavesSystem.LoadGlobal<bool>("ModActive_" + mod.name, false)) return;
+                    string path = Path.GetFullPath(Path.Combine(mod.path, AssemblyName + ".dll"));
+                    if (!File.Exists(path)) return;
+                    Assembly.LoadFrom(path);
+                    Debug.Log("[BossRushCoop] Loaded LiteNetLib from LiteNetLibLoader ahead of the co-op mod.");
+                    return;
+                }
+            }
+            catch (Exception error)
+            {
+                // 预载失败不挡联机版启动：联机模组若因此不可用，核心会按单机运行并提示玩家调整模组顺序。
+                Debug.LogWarning("[BossRushCoop] LiteNetLib preload skipped: " + error.Message);
+            }
         }
     }
 

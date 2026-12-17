@@ -390,7 +390,8 @@ namespace BossRush
             }
 
             if (BossRushCoop.IsConnected) DeliverCoopZombiePoints(Mathf.Max(1, value));
-            else runState.PurificationPoints += Mathf.Max(1, value);
+            else AddZombieModeEarnedPurificationPoints(Mathf.Max(1, value));
+            AddZombieModeSurgeEssence(Mathf.Max(1, value), true);
         }
     }
 }

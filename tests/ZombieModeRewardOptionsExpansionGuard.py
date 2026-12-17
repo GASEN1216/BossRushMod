@@ -23,6 +23,8 @@ EFFECT_PARTS = [
     Path("ZombieMode/ZombieModeRewardProjectileSpread.cs"),
     Path("ZombieMode/ZombieModeRewardRuntimeModifiers.cs"),
     Path("ZombieMode/ZombieModeRewardTriggerEffects.cs"),
+    Path("ZombieMode/ZombieModeSynergySystem.cs"),
+    Path("ZombieMode/ZombieModeClassCardsRuntime.cs"),
 ]
 
 
@@ -69,6 +71,16 @@ REWARD_TYPES = [
     "BattlefieldCurseTrap",
     "BattlefieldBlackHole",
     "BattlefieldGravityDrag",
+    "MeleeSweepRange",
+    "MeleeFlurry",
+    "MeleeDashSlash",
+    "MeleeCritMastery",
+    "EngineerAutoTurret",
+    "EngineerTurretOverclock",
+    "EngineerFortressRepair",
+    "DemoMartyrBlast",
+    "DemoChainDetonation",
+    "DemoBlastRadius",
 ]
 
 REWARD_CATEGORIES = [
@@ -99,7 +111,7 @@ def main() -> int:
             return fail("ZombieModeRewardOptionsExpansionGuard: reward display missing -> " + reward_type)
         if "BossRush_ZombieMode_Reward_" + reward_type not in localization:
             return fail("ZombieModeRewardOptionsExpansionGuard: localization key missing -> " + reward_type)
-        if reward_type.startswith("Projectile") or reward_type.startswith("Trigger") or reward_type.startswith("Mutator") or reward_type.startswith("Battlefield") or reward_type.startswith("Contract"):
+        if reward_type.startswith("Projectile") or reward_type.startswith("Trigger") or reward_type.startswith("Mutator") or reward_type.startswith("Battlefield") or reward_type.startswith("Contract") or reward_type.startswith("Melee") or reward_type.startswith("Engineer") or reward_type.startswith("Demo"):
             if reward_type not in effects:
                 return fail("ZombieModeRewardOptionsExpansionGuard: effect helper missing reward -> " + reward_type)
         elif reward_type not in rewards:

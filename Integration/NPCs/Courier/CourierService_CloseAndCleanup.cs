@@ -233,11 +233,11 @@ namespace BossRush
 
             try
             {
-                bool usePurification = IsZombieModeTemporaryCourierPurificationService(npcTransform);
-                string bubbleText = usePurification
+                bool useRequisition = IsZombieModeTemporaryCourierRequisitionService(npcTransform);
+                string bubbleText = useRequisition
                     ? L10n.T(
-                        "货我已经送出去了，净化点我就收下了",
-                        "Goods are out. I'll take the Purification."
+                        "货我已经送出去了，战地支援令我就收下了",
+                        "Goods are out. I'll take the requisition."
                     )
                     : L10n.T(
                         "货我已经送出去了，钱我就收下了",
@@ -660,15 +660,14 @@ namespace BossRush
                 // 如果有发送记录，显示气泡
                 if (lastSentItemCount > 0)
                 {
-                    bool usePurification = IsZombieModeTemporaryCourierPurificationService(npcTransform);
-                    string currencyTextCn = usePurification ? "净化点 " : "￥";
-                    string currencyTextEn = usePurification ? "Purification " : "$";
+                    bool useRequisition = IsZombieModeTemporaryCourierRequisitionService(npcTransform);
+                    string feeText = FormatDeliveryFee(lastDeliveryFee, useRequisition);
 
                     // 格式：已送达x件物品，共花费x，欢迎下次光临~
                     // x 用数字高亮色（WarningText）显示：这是一条正面消息，旧写法用纯红 #FF0000 像是报错（审美审查 UA-31）
                     string goodbyeText = L10n.T(
-                        "已送达<color=" + CourierHighlightHex + ">" + lastSentItemCount + "</color>件物品，共花费<color=" + CourierHighlightHex + ">" + currencyTextCn + lastDeliveryFee + "</color>。下回有货再来。",
-                        "Delivered <color=" + CourierHighlightHex + ">" + lastSentItemCount + "</color> items, cost <color=" + CourierHighlightHex + ">" + currencyTextEn + lastDeliveryFee + "</color>. Bring more next time."
+                        "已送达<color=" + CourierHighlightHex + ">" + lastSentItemCount + "</color>件物品，共花费<color=" + CourierHighlightHex + ">" + feeText + "</color>。下回有货再来。",
+                        "Delivered <color=" + CourierHighlightHex + ">" + lastSentItemCount + "</color> items, cost <color=" + CourierHighlightHex + ">" + feeText + "</color>. Bring more next time."
                     );
 
                     // 使用原版气泡系统显示对话
@@ -692,11 +691,11 @@ namespace BossRush
                 }
                 else
                 {
-                    bool usePurification = IsZombieModeTemporaryCourierPurificationService(npcTransform);
-                    string bubbleText = usePurification
+                    bool useRequisition = IsZombieModeTemporaryCourierRequisitionService(npcTransform);
+                    string bubbleText = useRequisition
                         ? L10n.T(
-                            "不寄？行。净化点一点没动，柜子我锁了。",
-                            "Nothing to send? Fine. Your Purification's untouched. Locking up.")
+                            "不寄？行。战地支援令一点没动，柜子我锁了。",
+                            "Nothing to send? Fine. Your requisitions are untouched. Locking up.")
                         : L10n.T(
                             "不寄？行。柜子我锁了。",
                             "Nothing to send? Fine. Locking up.");

@@ -429,7 +429,7 @@ export const INFOBOX: Record<string, Infobox> = {
     rows: [
       // 品质来自 Assets/Equipment/dragonking_equipment 预制体（Config 不设 Quality，随预制体走）
       { zh: '品质', en: 'Rarity', vz: '8', tier: 8 },
-      { zh: '部件', en: 'Pieces', vz: '龙王之冕（头盔）/ 龙王鳞铠（护甲）', ve: "Dragon King's Crown / Dragon King's Scale Mail" },
+      { zh: '部件', en: 'Pieces', vz: '龙皇之冕（头盔）/ 龙皇鳞铠（护甲）', ve: "Dragon Lord's Crown / Dragon Lord's Scale Mail" },
       { zh: '护甲 / 耐久', en: 'Armor / Durability', vz: '7 / 200（每件）', ve: '7 / 200 each' },
       { zh: '套装效果', en: 'Set bonus', vz: '挨的火焰伤害下一帧补回 80%（不是免伤）', ve: '80% of the fire damage you take is healed back the next frame (not immunity)' },
       { zh: '冲刺', en: 'Dash', vz: '6 米 + 3 米二段 / 冷却 0.5 秒', ve: '6 m + 3 m second dash / 0.5 s cooldown' },

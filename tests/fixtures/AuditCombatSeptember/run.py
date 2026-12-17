@@ -64,11 +64,15 @@ def main():
             "FLIGHT_POLICY": re.search(r"protected override bool ContinueUpdatingWhenStaminaDepleted[^;]+;", source(flight)).group(0),
             "FLIGHT_METHODS": methods(flight, ["protected override void OnAbilityUpdate(", "protected override bool ShouldAutoConsumeStamina(", "protected override void OnStaminaDepleted(", "private void UpdateFlight(", "private void UpdateFlightPlatform("])
         },
-        "Child": {
-            "CHILD_METHODS": methods(child, ["private IEnumerator SpawnDescendantForProtection(", "private async void SpawnDescendantAsync(", "private void ReleaseChild("])
+        "Child": {"CHILD_METHODS": methods(child, [
+            "private IEnumerator SpawnDescendantForProtection(", "private async void SpawnDescendantAsync(",
+            "private void ReleaseChild(", "private Vector3 GetRandomSpawnPoint(", "private IEnumerator ChildProtectionBoltLoop(",
+            "private void RecoverExpeditionDescendant(", "private void OnDescendantDeath(", "private void TriggerLinkedDeath(",
+            "private void CompletePendingLinkedDeath(", "private void LateUpdate(", "private void TickChildProtectionWatchdog("])
                 + member("Integration/DragonKing/DragonKingAbilityController_SpecialAttacks.cs", "internal bool HasCombatAuthority"),
-            "ENTITY_AUTHORITY": member("Utilities/CoopAiPredictionHealthProtection.cs", "internal static bool HasEntityAuthority(")
-        },
+            "ENTITY_AUTHORITY": member("Utilities/CoopAiPredictionHealthProtection.cs", "internal static bool HasEntityAuthority("),
+            "RESTORE_INACTIVE": member("Utilities/SpawnedEnemyActivationHelper.cs", "internal static bool TryRestoreInactiveEnemy("),
+            "RECOVER_HIDDEN": member("ModeF/ModeFRespawn.cs", "private void RecoverHiddenModeFBoss(")},
         "Pool": {"POOL_METHODS": methods(pool, ["internal static void RequestFireExplosionEffectWarmup(", "private static async UniTaskVoid WarmFireExplosionEffectPoolAsync(", "internal static void ClearFireExplosionEffectPool("]).replace("async UniTaskVoid", "async Task")},
         "Mark": {},
         "Wraith": {

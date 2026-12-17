@@ -301,6 +301,18 @@ def main():
             errors.append("格子边框每帧必须先核对模块在场、格子没换物品、暂停与待搜状态：缺少 " + token)
     if "Time.deltaTime" in frame_src:
         errors.append("格子边框走 unscaled 时间（收藏册等模态界面会把 timeScale 置 0）")
+    # owner 2026-12-09 选 A「细金线」（玩家反馈斜面鎏金框土）：贴着官方圆角描边画细线，不再套画框、角花、徽记、星点、扫光，
+    # 平时也不呼吸；常动的只有 8 档沿线走光，6、7 档除出货那一下外静止。
+    art_src = sources.get("CollectibleSlotFrameArt.cs", "")
+    for token in ("BakeOrnament", "CornerSdf", "CrestSdf", "BakeSpark", "BakeSheen", "FrameStopColor"):
+        if token in art_src:
+            errors.append("格子边框回到了斜面画框 / 角花 / 徽记 / 星点 / 扫光的做法（owner 已改选细金线）：" + token)
+    looks_decl = re.search(r"Look\[\]\s+Looks\s*=\s*\{(.*?)\};", frame_src, re.S)
+    runs = re.findall(r"RunLight\s*=\s*(true|false)", looks_decl.group(1)) if looks_decl else []
+    if runs != ["false", "false", "true"]:
+        errors.append("只有 8 档常动（沿线走光），6、7 档平时静止：Looks 的 RunLight 必须依次是 false、false、true")
+    if "if (!look.RunLight && burstClock < 0f) return;" not in tick:
+        errors.append("6、7 档平时不逐帧推进动画：Tick 要在走光与出货都不需要时提前返回")
     deliver_body = compact(method_body(sources["CollectibleLootRuntime.cs"], "private void TryDeliver("))
     fresh_at = deliver_body.find("CollectibleSlotFrame.MarkFreshDrop(item);")
     if fresh_at < 0 or fresh_at < deliver_body.find("ledger.MarkDelivered();"):
@@ -309,9 +321,13 @@ def main():
         errors.append("模块销毁时必须清理格子边框（贴图、活着的边框与出货标记）")
     if "CollectibleSlotFrame.ClearFreshDrops();" not in compact(method_body(sources["CollectiblesRuntimeModule.cs"], "public override void OnSceneLoaded(SceneRuntimeContext context)")):
         errors.append("过图必须清掉没露面的出货标记")
-    card = compact(method_body(sources["CollectionBookView.cs"], "private GameObject CreateCard("))
-    if "if (registered && CollectibleSlotFrame.HasFrame(def.Quality))" not in card or "CollectibleSlotFrame.AttachToCard(" not in card:
-        errors.append("收藏册只给已登记的 6–8 档卡片挂边框")
+    # 收藏册纸底卡片不挂格子边框，档次只靠顶上的品质细条（2026-12-09 owner 看两版实机截图都说脏 / 丑）。
+    if "CollectibleSlotFrame" in sources["CollectionBookView.cs"] or "AttachToCard" in frame_src:
+        errors.append("收藏册卡片不挂格子边框（纸底上改描边色、内加细线都显脏），6–8 档边框只留在官方物品格里")
+    # 选中也不把干笔描边直接染成选中色（飞白断口会露出来），走共享的 SetCardStrokeColor 换成干净细线。
+    select_body = compact(method_body(sources["CollectionBookView.cs"], "private void SelectCard("))
+    if select_body.count("BossRushInkTheme.SetCardStrokeColor(") != 2 or re.search(r"Stroke\.color\s*=", select_body):
+        errors.append("收藏册选中 / 取消选中都要走 BossRushInkTheme.SetCardStrokeColor，不直接改卡片描边颜色")
 
     # 9. 陈列模型
     models = sources.get("CollectibleShowcaseModels.cs", "")
@@ -320,9 +336,19 @@ def main():
             or "[HarmonyPrefix]" not in show_patch or "CollectibleShowcaseModels.EnsureGraphic(item);" not in show_patch:
         errors.append("收集品模型只能在 ItemGraphicInfo.CreateAGraphic 前置里按需挂（陈列柜、地上掉落都经它）")
     ensure = compact(method_body(models, "internal static void EnsureGraphic(Item item)"))
+    extra = compact(method_body(models, "internal static string ExtraModel(int typeId)"))
+    required = ("if (def == null && extra == null) return;", "ExtraModel(item.TypeID)", "GetTemplate(def, item, extra)")
+    if not all(t in ensure for t in required) or 'if (!MoonwatchRaidScene.Enabled) return null;' not in extra:
+        errors.append("外借陈列模型需限定在独立物品表，遵守地图门控")
+    for key in ("random_teleport_potion", "mw_access_card", "mw_armory_key", "mw_film_canister",
+                "mw_claim_slip", "mw_master_negative", "mw_uncut_reel",
+                "mw_lift_crank", "mw_breaker_blade", "mw_pressure_lance", "mw_arrival_bell",
+                "mw_ash_treads", "mw_bear_trap_closed", "mw_bamboo_basket", "mw_guide_bullhorn", "mw_lunar_goggles"):
+        if 'return "' + key + '";' not in extra:
+            errors.append("独立物品缺陈列模型接线 " + key)
     for token in ("CollectiblesRuntimeModule.Current == null", "CollectibleCatalog.Get(item.TypeID)", "item.ItemGraphic != null"):
         if token not in ensure:
-            errors.append("EnsureGraphic 必须只给还没有模型的收集品挂、模块不在时不动：缺少 " + token)
+            errors.append("EnsureGraphic 必须只给还没有模型的登记物品挂、模块不在时不动：缺少 " + token)
     for name, text in sources.items():
         # global:: 前缀也算（反向探针实测 typeof(global::ItemGraphicInfo) 曾漏过）。
         if name not in ("CollectibleShowcasePatch.cs",) and re.search(r"typeof\(\s*(?:global::)?(?:[\w.]+\.)?ItemGraphicInfo\s*\)", text):

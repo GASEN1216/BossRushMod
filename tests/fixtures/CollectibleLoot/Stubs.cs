@@ -4,6 +4,8 @@ using System.Collections.Generic;
 // 只替身存档管线与本地化注入：生产的物品表、抽签、账本、送礼偏好、存档编解码与本地化表都直接编译。
 namespace BossRush
 {
+    internal static class MoonwatchRaidScene { internal static bool Enabled; }
+
     internal static class L10n
     {
         internal static bool IsChinese = true;

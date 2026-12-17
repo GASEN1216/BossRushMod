@@ -1,25 +1,28 @@
 // ============================================================================
-// CollectibleSlotFrame.cs - 6–8 档收集品的格子边框特效（鎏金框 + 档次色内辉，越高越金）
+// CollectibleSlotFrame.cs - 6–8 档收集品的格子边框（圆角细金线 + 底部透色，越高越金）
 // ============================================================================
-// owner 2026-11-19 问答拍板：
-//   - 只有 6、7、8 档有，档次越高越华丽：
-//       6 档：鎏金框、四角角花、内辉（慢呼吸）、定时扫光、一道绕边流光；
-//       7 档：再加外圈呼吸辉光、边上星点闪烁；
-//       8 档：再加第二道对向流光、更密的星点、顶边徽记，扫光更勤。
-//   - 配色：金框与角花统一鎏金，是「收藏级」的身份；框内那圈柔光 6 档用官方 6 档红，7 档赤金，8 档耀金
-//     （owner 追加：金色才是最高级，紫色不够高端；见 TierGlow）。
-//   - 范围：所有官方物品格（背包、箱子、仓库、商店、装备槽……都经 ItemDisplay.Setup，见 CollectibleSlotFramePatch）
-//     + 收藏册界面里已登记的卡片。收藏册（500219）本身不加。
+// owner 2026-11-19 问答拍板（仍然有效的部分）：
+//   - 只有 6、7、8 档有，档次越高越显眼；
+//   - 配色越高越金：底部透色与外辉 6 档用官方 6 档红，7 档琥珀金，8 档耀金（owner：金色才是最高级，紫色不够高端；见 TierGlow）；
+//   - 范围：所有官方物品格（背包、箱子、仓库、商店、装备槽……都经 ItemDisplay.Setup，见 CollectibleSlotFramePatch）。
+//     收藏册（500219）本身不加；收藏册界面的卡片 2026-12-09 起也不加（见下）；
 //   - 开箱出货：这件收集品第一次在格子里露面（搜出来的那一刻）放一次光环扩散，同一件只放一次。
+// 2026-12-09 玩家反馈原来的斜面鎏金框「有点土」，owner 选 A「细金线」：
+//   - 不再套画框：把官方格子自己的圆角描边换成一条细香槟金线，形状和原版格子一致；
+//   - 6 档：细线 + 底部淡红透色；7 档：线更金，外面一圈淡光；8 档：再加一道同心内细线，每隔几秒沿线走一道光；
+//   - 角花、徽记、星点、扫光、呼吸全部去掉：一屏格子不再一起闪，动的只有出货那一下和 8 档的走光（一次只演一件事）；
+//   - 收藏册卡片不挂边框，和别的卡片一样只靠顶上的品质细条：纸底卡片的干笔描边带飞白，染成不透明金色会一边浓一边断，
+//     在里面另画细线又像框中套框，owner 看了两版实机截图都说脏 / 丑。
 //
 // 层级：官方 ItemDisplay 的子物体依次是 BG、Frame、SelectionIndicator、Icon、……、Layout（2026-11-19 UnityPy 读
-// resources.assets 的预制体）。金框这一层插在 SelectionIndicator 之前，选中高亮仍压在金框上，选没选中照样看得清；
-// 扫光、闪光与出货光环这一层插在 Icon 之后、角标与名字之前。两层根物体都铺满格子、不吃点击、不参与布局。
+// resources.assets 的预制体）。线框这一层插在 SelectionIndicator 之前（压住官方 Frame 的灰描边，选中高亮仍压在它上面），
+// 透色在图标之下；走光、出货闪光与光环这一层插在 Icon 之后、角标与名字之前。两层根物体都铺满格子、不吃点击、不参与布局。
 // 待搜（NeedInspection）时整层收起，搜出来再显示——出货演出就挂在这一刻。
 //
 // 性能（AGENTS.md §4.12）：格子里不是 6–8 档收集品时，组件所在的根物体是停用的，没有任何每帧成本；
-// 补丁对非收集品只做一次按下标取表和一次字典查找。显示时每件每帧只改十几个小图元的位置与透明度，
-// 走 unscaled 时间，官方暂停菜单打开时停推进。贴图全部程序化烘焙（CollectibleSlotFrameArt）。
+// 补丁对非收集品只做一次按下标取表和一次字典查找。6、7 档平时静止（每帧只做几次判断就返回），
+// 8 档走光时每帧改 7 个小光点的位置，两次走光之间整组停用；走 unscaled 时间，官方暂停菜单打开时停推进。
+// 贴图全部程序化烘焙（CollectibleSlotFrameArt）；离线原型 docs/guides/ui-fx-kit/slot_frame_proto.py 同步维护。
 // ============================================================================
 
 using System;
@@ -35,48 +38,44 @@ namespace BossRush
     {
         private const string UnderRootName = "BossRush_CollectibleFrame";
         private const string OverRootName = "BossRush_CollectibleFrameGleam";
-        /// <summary>官方格子的金框往里收 1 单位，压住官方底框的外沿；收藏册卡片收 3 单位，留出卡片描边做外圈。</summary>
-        private const float SlotInset = 1f;
-        private const float CardInset = 3f;
-        private const float CornerOverhang = 2f;
+        /// <summary>细线贴着格子外沿画，正好盖住官方 Frame 那条灰描边。</summary>
+        private const float SlotInset = 0f;
         private const int TrailLength = 7;
-        private const float TrailSpacing = 4.5f;
-        private const float SheenSweepSeconds = 0.9f;
-        private const float SheenTilt = -24f;
+        private const float TrailSpacing = 4f;
+        /// <summary>8 档走光：每 RunPeriod 秒沿线走一圈，走一圈用 RunSeconds 秒，慢起慢停。</summary>
+        private const float RunPeriod = 7f;
+        private const float RunSeconds = 3.2f;
         private const float BurstFlashSeconds = 0.35f;
         private const float BurstRingSeconds = 0.6f;
         private const float BurstRingStagger = 0.12f;
         private const float MaxStep = 0.1f;
         private const float TwoPi = Mathf.PI * 2f;
 
-        private static readonly Color GlintHead = new Color(1f, 0.93f, 0.72f, 1f);
-        private static readonly Color SparkColor = new Color(1f, 0.96f, 0.85f, 1f);
-        private static readonly Color SheenColor = new Color(1f, 0.97f, 0.88f, 1f);
+        private static readonly Color GlintHead = new Color(1f, 0.95f, 0.80f, 1f);
         private static readonly Color RingGold = new Color(1f, 0.85f, 0.45f, 1f);
-        /// <summary>收藏册卡片描边换成暗铜色，做金框外面那一圈。</summary>
-        private static readonly Color CardStrokeColor = new Color(0.55f, 0.40f, 0.16f, 0.9f);
 
         private sealed class Look
         {
-            internal float InnerMin, InnerMax, BreathHz, OuterMin, OuterMax, SheenPeriod, SheenAlpha, LapSeconds, SparkGap;
-            internal int Comets, Sparks, BurstRings;
-            internal bool Crest;
+            internal Color Line;
+            internal float TintAlpha, OuterAlpha, InnerLineAlpha;
+            internal int BurstRings;
+            internal bool RunLight;
         }
 
-        /// <summary>下标 = 边框档（1 = 6 档、2 = 7 档、3 = 8 档）。</summary>
+        /// <summary>下标 = 边框档（1 = 6 档、2 = 7 档、3 = 8 档）。线色是低饱和的香槟金，越高越亮越金。</summary>
         private static readonly Look[] Looks =
         {
             null,
-            new Look { InnerMin = 0.42f, InnerMax = 0.62f, BreathHz = 0.35f, OuterMin = 0f, OuterMax = 0f, SheenPeriod = 5.2f, SheenAlpha = 0.30f,
-                LapSeconds = 3.6f, SparkGap = 1f, Comets = 1, Sparks = 0, BurstRings = 1, Crest = false },
-            new Look { InnerMin = 0.48f, InnerMax = 0.70f, BreathHz = 0.45f, OuterMin = 0.26f, OuterMax = 0.46f, SheenPeriod = 4.2f, SheenAlpha = 0.34f,
-                LapSeconds = 3.0f, SparkGap = 1f, Comets = 1, Sparks = 3, BurstRings = 2, Crest = false },
-            new Look { InnerMin = 0.52f, InnerMax = 0.78f, BreathHz = 0.55f, OuterMin = 0.34f, OuterMax = 0.60f, SheenPeriod = 3.2f, SheenAlpha = 0.38f,
-                LapSeconds = 2.6f, SparkGap = 0.7f, Comets = 2, Sparks = 5, BurstRings = 3, Crest = true },
+            new Look { Line = new Color(0.80f, 0.68f, 0.46f, 0.95f),
+                TintAlpha = 0.20f, OuterAlpha = 0f, InnerLineAlpha = 0f, BurstRings = 1, RunLight = false },
+            new Look { Line = new Color(0.90f, 0.75f, 0.46f, 0.95f),
+                TintAlpha = 0.24f, OuterAlpha = 0.22f, InnerLineAlpha = 0f, BurstRings = 2, RunLight = false },
+            new Look { Line = new Color(0.98f, 0.84f, 0.55f, 0.95f),
+                TintAlpha = 0.28f, OuterAlpha = 0.30f, InnerLineAlpha = 0.55f, BurstRings = 3, RunLight = true },
         };
 
         /// <summary>
-        /// 框内柔光、外辉、流光尾巴与出货光环的主色，下标 = 边框档。owner 2026-11-19：金色才是最高级，档次越高越金。
+        /// 底部透色、外辉、走光尾巴与出货光环的主色，下标 = 边框档。owner 2026-11-19：金色才是最高级，档次越高越金。
         ///   6 档：官方 6 档光晕红 #ff2e2e，和物品本身的官方光晕一致；
         ///   7 档：琥珀金（比官方 5 档橙 #ff7d25 偏黄，免得和没边框的 5 档撞色）；8 档：耀金，最亮。
         /// 官方品质光晕表（2026-11-19 按字节读 resources.assets 的 UIStyle.displayQualityLooks）只到 6 档，
@@ -96,21 +95,18 @@ namespace BossRush
         private ItemDisplay display;
         private int displayId;
         private Item target;
-        private RectTransform underRoot, overRoot, underContent, overContent, sheenMask;
+        private RectTransform underRoot, overRoot, underContent, overContent, runGroup;
         private float inset;
         private int builtTier;
         private Look look;
         private Color qualityColor;
-        private Image outerGlow, innerGlow, frame, crest, sheen, flash;
-        private readonly Image[] corners = new Image[4];
-        private Image[] trail, sparks, rings;
-        private float[] sparkStart, sparkDuration;
-        private bool[] sparkIdle;
+        private Image outerGlow, tint, line, innerLine, flash;
+        private Image[] trail, rings;
         private System.Random random;
-        private float clock, phase, sheenOffset, sheenTravel, burstClock = -1f;
-        private bool contentShown, sheenParked;
+        private float clock, runOffset, burstClock = -1f;
+        private bool contentShown, running;
         private Vector2 laidOutSize;
-        private float pathHalfW, pathHalfH, pathRadius, pathLength, sparkSize;
+        private float pathHalfW, pathHalfH, pathRadius, pathLength;
 
         // ====================================================================
         // 对外入口
@@ -157,21 +153,6 @@ namespace BossRush
             frame.Show(item, quality);
         }
 
-        /// <summary>收藏册里已登记的 6–8 档卡片：金框插在图标之下，扫光在图标之上；卡片描边换暗铜色做外圈。</summary>
-        internal static void AttachToCard(RectTransform card, int quality, Transform icon, Image stroke)
-        {
-            if (card == null || !HasFrame(quality) || CollectiblesRuntimeModule.Current == null) return;
-            try
-            {
-                Create(card, icon, icon, CardInset).Show(null, quality);
-                if (stroke != null) stroke.color = CardStrokeColor;
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(CollectibleTuning.LogPrefix + "[WARNING] 收藏册卡片边框失败: " + e.Message);
-            }
-        }
-
         /// <summary>开箱交付的那一件：它第一次在格子里露面时放出货演出。</summary>
         internal static void MarkFreshDrop(Item item)
         {
@@ -214,7 +195,7 @@ namespace BossRush
         // 创建与绑定
         // ====================================================================
 
-        /// <summary>在 host 下建两层根：金框层插在 drawBefore 之前，扫光层插在 drawAfter 之后（都按 host 的直接子物体算）。</summary>
+        /// <summary>在 host 下建两层根：线框层插在 drawBefore 之前，光效层插在 drawAfter 之后（都按 host 的直接子物体算）。</summary>
         private static CollectibleSlotFrame Create(Transform host, Transform drawBefore, Transform drawAfter, float inset)
         {
             RectTransform under = NewRoot(UnderRootName, host);
@@ -240,8 +221,8 @@ namespace BossRush
             if (tier != builtTier) Build(tier);
             underRoot.gameObject.SetActive(true);
             overRoot.gameObject.SetActive(true);
-            phase = (float)random.NextDouble() * 10f;
-            sheenOffset = (float)random.NextDouble() * look.SheenPeriod;
+            runOffset = (float)random.NextDouble() * RunPeriod;   // 一屏几件 8 档不同时走光
+            StopRun();
             StopBurst();
             bool shown = IsContentVisible();
             SetContentShown(shown);
@@ -251,6 +232,7 @@ namespace BossRush
         private void Hide()
         {
             target = null;
+            StopRun();
             StopBurst();
             if (underRoot != null) underRoot.gameObject.SetActive(false);
             if (overRoot != null) overRoot.gameObject.SetActive(false);
@@ -258,7 +240,7 @@ namespace BossRush
 
         private bool IsContentVisible()
         {
-            // 收藏册卡片没有物品实例，常显；官方格子里待搜的物品先收起，搜出来再亮。
+            // 官方格子里待搜的物品先收起，搜出来再亮。
             return target == null || !target.NeedInspection;
         }
 
@@ -311,94 +293,52 @@ namespace BossRush
                 if (shown) TryPlayFreshBurst();
             }
             if (!shown || look == null) return;
+            // 格子第一次有尺寸、或尺寸变了才重新摆（平时只比一次尺寸）。
+            if (!EnsureLayout()) return;
+            // 平时静止：只有 8 档走光和出货那一下要逐帧推进。
+            if (!look.RunLight && burstClock < 0f) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
             clock += dt;
-            if (!EnsureLayout()) return;
-            Animate(dt);
-        }
-
-        private void Animate(float dt)
-        {
-            float breath = 0.5f + 0.5f * Mathf.Sin((clock + phase) * look.BreathHz * TwoPi);
-            float boost = burstClock >= 0f ? 1f - BossRushUI.EaseOut(burstClock / BurstRingSeconds) : 0f;
-            SetAlpha(innerGlow, Mathf.Lerp(look.InnerMin, look.InnerMax, breath) + boost * 0.4f);
-            if (outerGlow != null) SetAlpha(outerGlow, Mathf.Lerp(look.OuterMin, look.OuterMax, breath) + boost * 0.4f);
-            if (crest != null) SetAlpha(crest, 0.82f + 0.18f * breath);
-
-            float lap = (clock + phase) / look.LapSeconds;
-            for (int c = 0; c < look.Comets; c++)
-            {
-                float head = lap + (float)c / look.Comets;
-                for (int j = 0; j < TrailLength; j++)
-                {
-                    Image dot = trail[c * TrailLength + j];
-                    if (dot != null) dot.rectTransform.anchoredPosition = PathPoint(head - j * TrailSpacing / pathLength);
-                }
-            }
-
-            AnimateSheen();
-            AnimateSparks();
+            AnimateRun();
             AnimateBurst(dt);
         }
 
-        private void AnimateSheen()
+        private void AnimateRun()
         {
-            if (sheen == null) return;
-            float local = Mathf.Repeat(clock + sheenOffset, look.SheenPeriod);
-            if (local < SheenSweepSeconds)
+            if (trail == null || runGroup == null) return;
+            float local = Mathf.Repeat(clock + runOffset, RunPeriod);
+            if (local >= RunSeconds)
             {
-                float p = BossRushUI.EaseOut(local / SheenSweepSeconds);
-                sheen.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-sheenTravel, sheenTravel, p), 0f);
-                sheenParked = false;
+                StopRun();
+                return;
             }
-            else if (!sheenParked)
+            if (!running)
             {
-                // 停在遮罩外面：RectMask2D 直接剔掉，两次扫光之间不画、也不再改顶点。
-                sheen.rectTransform.anchoredPosition = new Vector2(-sheenTravel * 1.5f, 0f);
-                sheenParked = true;
+                runGroup.gameObject.SetActive(true);
+                running = true;
             }
-        }
-
-        private void AnimateSparks()
-        {
-            if (sparks == null) return;
-            for (int i = 0; i < sparks.Length; i++)
+            float p = local / RunSeconds;
+            float head = BossRushUI.SmoothStep(p);
+            float fade = Mathf.Min(1f, Mathf.Min(p, 1f - p) * 6f);   // 起步与收尾淡入淡出，不突然冒出来
+            for (int j = 0; j < trail.Length; j++)
             {
-                Image spark = sparks[i];
-                if (spark == null) continue;
-                if (clock >= sparkStart[i] + sparkDuration[i]) ScheduleSpark(i);
-                float local = clock - sparkStart[i];
-                if (local < 0f)
-                {
-                    if (!sparkIdle[i]) { spark.rectTransform.localScale = Vector3.zero; sparkIdle[i] = true; }
-                    continue;
-                }
-                float p = local / sparkDuration[i];
-                float k = Mathf.Sin(p * Mathf.PI);
-                spark.rectTransform.localScale = new Vector3(k, k, 1f);
-                spark.rectTransform.localEulerAngles = new Vector3(0f, 0f, 45f * p);
-                sparkIdle[i] = false;
+                Image dot = trail[j];
+                if (dot == null) continue;
+                dot.rectTransform.anchoredPosition = PathPoint(head - j * TrailSpacing / pathLength);
+                SetAlpha(dot, fade * Mathf.Lerp(0.85f, 0.08f, (float)j / (TrailLength - 1)));
             }
         }
 
-        private void ScheduleSpark(int i)
+        private void StopRun()
         {
-            sparkStart[i] = clock + Mathf.Lerp(0.25f, 1.4f, (float)random.NextDouble()) * look.SparkGap;
-            sparkDuration[i] = Mathf.Lerp(0.55f, 0.85f, (float)random.NextDouble());
-            RectTransform rt = sparks[i].rectTransform;
-            Vector2 jitter = new Vector2((float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f) * 3f;
-            rt.anchoredPosition = PathPoint((float)random.NextDouble()) + jitter;
-            float size = sparkSize * Mathf.Lerp(0.8f, 1.25f, (float)random.NextDouble());
-            rt.sizeDelta = new Vector2(size, size);
-            rt.localScale = Vector3.zero;
-            sparkIdle[i] = true;
+            running = false;
+            if (runGroup != null) runGroup.gameObject.SetActive(false);
         }
 
         private void StartBurst()
         {
             if (look == null) return;
             burstClock = 0f;
-            sheenOffset = -clock;   // 出货这一刻立刻扫一道光
             if (flash != null) flash.gameObject.SetActive(true);
             if (rings != null) for (int i = 0; i < rings.Length; i++) if (rings[i] != null) rings[i].gameObject.SetActive(true);
         }
@@ -408,12 +348,20 @@ namespace BossRush
             burstClock = -1f;
             if (flash != null) flash.gameObject.SetActive(false);
             if (rings != null) for (int i = 0; i < rings.Length; i++) if (rings[i] != null) rings[i].gameObject.SetActive(false);
+            if (look != null)
+            {
+                if (tint != null) SetAlpha(tint, look.TintAlpha);
+                if (outerGlow != null) SetAlpha(outerGlow, look.OuterAlpha);
+            }
         }
 
         private void AnimateBurst(float dt)
         {
             if (burstClock < 0f) return;
             burstClock += dt;
+            float boost = 1f - BossRushUI.EaseOut(Mathf.Clamp01(burstClock / BurstRingSeconds));
+            SetAlpha(tint, look.TintAlpha + boost * 0.35f);
+            if (outerGlow != null) SetAlpha(outerGlow, look.OuterAlpha + boost * 0.4f);
             if (flash != null) SetAlpha(flash, 0.55f * (1f - BossRushUI.SmoothStep(burstClock / BurstFlashSeconds)));
             if (rings != null)
             {
@@ -454,46 +402,29 @@ namespace BossRush
             underContent = NewContainer("Content", underRoot);
             overContent = NewContainer("Content", overRoot);
 
-            if (look.OuterMax > 0f) outerGlow = NewImage("OuterGlow", underContent, CollectibleSlotFrameArt.OuterGlow, true, Tint(qualityColor, 0f));
-            innerGlow = NewImage("InnerGlow", underContent, CollectibleSlotFrameArt.InnerGlow, true, Tint(qualityColor, look.InnerMin));
-            frame = NewImage("Gilt", underContent, CollectibleSlotFrameArt.Frame, true, Color.white);
-            frame.gameObject.AddComponent<CollectibleFrameShading>();
-            for (int i = 0; i < corners.Length; i++) corners[i] = NewImage("Corner" + i, underContent, CollectibleSlotFrameArt.Corner, false, Color.white);
-            if (look.Crest) crest = NewImage("Crest", underContent, CollectibleSlotFrameArt.Crest, false, Color.white);
+            if (look.OuterAlpha > 0f)
+                outerGlow = NewImage("OuterGlow", underContent, CollectibleSlotFrameArt.OuterGlow, true, Tint(qualityColor, look.OuterAlpha));
+            tint = NewImage("Tint", underContent, CollectibleSlotFrameArt.Tint, false, Tint(qualityColor, look.TintAlpha));
+            line = NewImage("Line", underContent, CollectibleSlotFrameArt.Line, true, look.Line);
+            if (look.InnerLineAlpha > 0f)
+                innerLine = NewImage("InnerLine", underContent, CollectibleSlotFrameArt.InnerLine, true, Tint(look.Line, look.InnerLineAlpha));
 
-            trail = new Image[look.Comets * TrailLength];
-            for (int c = 0; c < look.Comets; c++)
+            if (look.RunLight)
             {
+                runGroup = NewContainer("Run", underContent);
+                trail = new Image[TrailLength];
                 for (int j = 0; j < TrailLength; j++)
                 {
                     float k = (float)j / (TrailLength - 1);
-                    Color color = Color.Lerp(GlintHead, qualityColor, k * 0.6f);
-                    trail[c * TrailLength + j] = NewImage("Glint", underContent, CollectibleSlotFrameArt.Dot, false, Tint(color, Mathf.Lerp(1f, 0.12f, k)));
+                    trail[j] = NewImage("Glint", runGroup, CollectibleSlotFrameArt.Dot, false, Tint(Color.Lerp(GlintHead, qualityColor, k * 0.6f), 0f));
                 }
             }
-
-            sparks = new Image[look.Sparks];
-            sparkStart = new float[look.Sparks];
-            sparkDuration = new float[look.Sparks];
-            sparkIdle = new bool[look.Sparks];
-            for (int i = 0; i < sparks.Length; i++)
-            {
-                sparks[i] = NewImage("Spark", underContent, CollectibleSlotFrameArt.Spark, false, SparkColor);
-                sparks[i].rectTransform.localScale = Vector3.zero;
-                sparkStart[i] = -1f;
-                sparkIdle[i] = true;
-            }
-
-            sheenMask = NewContainer("SheenMask", overContent);
-            sheenMask.gameObject.AddComponent<RectMask2D>();
-            sheen = NewImage("Sheen", sheenMask, CollectibleSlotFrameArt.Sheen, false, Tint(SheenColor, look.SheenAlpha));
-            sheen.rectTransform.localEulerAngles = new Vector3(0f, 0f, SheenTilt);
-            sheenParked = false;
 
             flash = NewImage("Flash", overContent, CollectibleSlotFrameArt.Dot, false, Tint(Color.Lerp(GlintHead, qualityColor, 0.3f), 0f));
             rings = new Image[look.BurstRings];
             for (int i = 0; i < rings.Length; i++)
                 rings[i] = NewImage("Ring", overContent, CollectibleSlotFrameArt.OuterGlow, true, Tint(Color.Lerp(RingGold, qualityColor, 0.35f), 0f));
+            StopRun();
             StopBurst();
             laidOutSize = Vector2.zero;
         }
@@ -502,10 +433,10 @@ namespace BossRush
         {
             if (underContent != null) Destroy(underContent.gameObject);
             if (overContent != null) Destroy(overContent.gameObject);
-            underContent = overContent = sheenMask = null;
-            outerGlow = innerGlow = frame = crest = sheen = flash = null;
-            for (int i = 0; i < corners.Length; i++) corners[i] = null;
-            trail = sparks = rings = null;
+            underContent = overContent = runGroup = null;
+            outerGlow = tint = line = innerLine = flash = null;
+            trail = rings = null;
+            running = false;
         }
 
         private bool EnsureLayout()
@@ -522,67 +453,33 @@ namespace BossRush
         private void Layout(Vector2 size)
         {
             float w = size.x - inset * 2f, h = size.y - inset * 2f;
-            float shortSide = Mathf.Min(w, h);
             float extent = CollectibleSlotFrameArt.OuterGlowExtent;
             if (outerGlow != null) Stretch(outerGlow.rectTransform, inset - extent);
-            Stretch(innerGlow.rectTransform, inset);
-            Stretch(frame.rectTransform, inset);
+            if (tint != null) Stretch(tint.rectTransform, inset);
+            if (line != null) Stretch(line.rectTransform, inset);
+            if (innerLine != null) Stretch(innerLine.rectTransform, inset);
             for (int i = 0; i < rings.Length; i++) Stretch(rings[i].rectTransform, inset - extent);
-            Stretch(sheenMask, inset + 1.5f);
 
-            float cornerSize = Mathf.Clamp(shortSide * 0.2f, 12f, 22f);
-            Vector2[] anchors = { new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f), new Vector2(0f, 0f) };
-            float[] angles = { 0f, -90f, 180f, 90f };
-            for (int i = 0; i < corners.Length; i++)
-            {
-                // 角花按左上角画：枢轴放在图的左上角，转 0 / -90 / 180 / 90 度分给四个角，金枝都朝格子里伸。
-                RectTransform rt = corners[i].rectTransform;
-                Vector2 outward = new Vector2(anchors[i].x * 2f - 1f, anchors[i].y * 2f - 1f);
-                rt.anchorMin = rt.anchorMax = anchors[i];
-                rt.pivot = new Vector2(0f, 1f);
-                rt.sizeDelta = new Vector2(cornerSize, cornerSize);
-                rt.localEulerAngles = new Vector3(0f, 0f, angles[i]);
-                rt.anchoredPosition = outward * (CornerOverhang - inset);
-            }
-            if (crest != null)
-            {
-                RectTransform rt = crest.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-                rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(cornerSize * 1.05f, cornerSize * 0.63f);
-                rt.anchoredPosition = new Vector2(0f, -(inset + CollectibleSlotFrameArt.LineDepth));
-            }
-
-            float line = CollectibleSlotFrameArt.LineDepth;
-            pathHalfW = w * 0.5f - line;
-            pathHalfH = h * 0.5f - line;
-            pathRadius = Mathf.Clamp(CollectibleSlotFrameArt.CornerRadius - line, 1f, Mathf.Min(pathHalfW, pathHalfH));
+            float depth = CollectibleSlotFrameArt.LineDepth;
+            pathHalfW = w * 0.5f - depth;
+            pathHalfH = h * 0.5f - depth;
+            pathRadius = Mathf.Clamp(CollectibleSlotFrameArt.CornerRadius - depth, 1f, Mathf.Min(pathHalfW, pathHalfH));
             pathLength = 2f * (2f * (pathHalfW - pathRadius) + 2f * (pathHalfH - pathRadius)) + TwoPi * pathRadius;
 
-            float head = Mathf.Clamp(shortSide * 0.11f, 7f, 11f);
-            for (int j = 0; j < trail.Length; j++)
+            if (trail != null)
             {
-                float k = (float)(j % TrailLength) / (TrailLength - 1);
-                float dot = Mathf.Lerp(head, head * 0.35f, k);
-                Center(trail[j].rectTransform, new Vector2(dot, dot));
+                float shortSide = Mathf.Min(w, h);
+                float head = Mathf.Clamp(shortSide * 0.075f, 6f, 9f);
+                for (int j = 0; j < trail.Length; j++)
+                {
+                    float dot = Mathf.Lerp(head, head * 0.45f, (float)j / (TrailLength - 1));
+                    Center(trail[j].rectTransform, new Vector2(dot, dot));
+                }
             }
-            sparkSize = Mathf.Clamp(shortSide * 0.14f, 9f, 15f);
-            for (int i = 0; i < sparks.Length; i++)
-            {
-                Center(sparks[i].rectTransform, new Vector2(sparkSize, sparkSize));
-                sparkStart[i] = -1f;
-                sparkDuration[i] = 0f;
-            }
-
-            float sheenWidth = w * 0.36f, sheenHeight = Mathf.Max(w, h) * 2.4f;
-            Center(sheen.rectTransform, new Vector2(sheenWidth, sheenHeight));
-            float tilt = Mathf.Abs(SheenTilt) * Mathf.Deg2Rad;
-            sheenTravel = w * 0.5f + 0.5f * (sheenWidth * Mathf.Cos(tilt) + sheenHeight * Mathf.Sin(tilt));
-            sheenParked = false;
             Center(flash.rectTransform, new Vector2(w * 1.25f, h * 1.25f));
         }
 
-        /// <summary>金线中线上的点：u 从左上角起顺时针走一圈（0..1），坐标相对格子中心，圆角按弧线走。</summary>
+        /// <summary>细线中线上的点：u 从左上角起顺时针走一圈（0..1），坐标相对格子中心，圆角按弧线走。</summary>
         private Vector2 PathPoint(float u)
         {
             float r = pathRadius, hw = pathHalfW, hh = pathHalfH;
@@ -679,34 +576,6 @@ namespace BossRush
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = size;
-        }
-    }
-
-    /// <summary>金框的竖向明暗：顶边保持贴图原色，往下逐渐压暗到 74%，像光从上方打在金属上。</summary>
-    internal sealed class CollectibleFrameShading : BaseMeshEffect
-    {
-        private const float BottomShade = 0.74f;
-
-        public override void ModifyMesh(VertexHelper vh)
-        {
-            if (!IsActive() || vh == null || vh.currentVertCount == 0) return;
-            UIVertex vertex = default(UIVertex);
-            float min = float.MaxValue, max = float.MinValue;
-            for (int i = 0; i < vh.currentVertCount; i++)
-            {
-                vh.PopulateUIVertex(ref vertex, i);
-                min = Mathf.Min(min, vertex.position.y);
-                max = Mathf.Max(max, vertex.position.y);
-            }
-            float span = Mathf.Max(0.001f, max - min);
-            for (int i = 0; i < vh.currentVertCount; i++)
-            {
-                vh.PopulateUIVertex(ref vertex, i);
-                float k = Mathf.Lerp(BottomShade, 1f, (vertex.position.y - min) / span);
-                Color32 c = vertex.color;
-                vertex.color = new Color32((byte)(c.r * k), (byte)(c.g * k), (byte)(c.b * k), c.a);
-                vh.SetUIVertex(vertex, i);
-            }
         }
     }
 }

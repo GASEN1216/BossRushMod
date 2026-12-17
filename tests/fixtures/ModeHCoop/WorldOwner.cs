@@ -122,6 +122,8 @@ namespace BossRush
             ShutdownRuntimeInternal(reason, reasonId);
         }
         static void ScaleGroupCustomHealth(CharacterMainControl character, string key) {}
+        // 主线 2026-12 自定义 Boss 的 AI 互打系数（只改 preset 数值）：与生血量同属数值边界，本夹具只验联机准备与清理。
+        static void ApplyGroupCustomCombatFactor(CharacterMainControl character) {}
         public Task Prepare(out Func<bool> done)
         {
             _groupBattle = new ModeHGroupBattle(); var ticket = new GroupCustomTicket();

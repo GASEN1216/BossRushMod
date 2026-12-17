@@ -36,7 +36,8 @@ def main():
     code = strip_cs_comments(patch)
 
     checks = [
-        (r"\[HarmonyPrefix\]\s*\n\s*public static void Prefix\(CharacterMainControl __instance\)",
+        # 2026-12-01 百兽志 P6 岚潮加了官方 OnDead 的同名参数 dmgInfo（仍是 void、不跳过原版），其余参数不许再加。
+        (r"\[HarmonyPrefix\]\s*\n\s*public static void Prefix\(CharacterMainControl __instance, DamageInfo dmgInfo = default\(DamageInfo\)\)",
          "Prefix 保持 void（不得返回 false 跳过原版）"),
         (r"IsModeGSuppressionArmed\(\) \|\| ModeHDeathSuppressionRegistry\.IsSuppressionArmed",
          "静态快门同时覆盖 Mode G 与 Mode H"),

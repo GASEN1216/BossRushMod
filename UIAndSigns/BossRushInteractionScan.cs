@@ -110,14 +110,12 @@ namespace BossRush
                         if (interact is BossRushInteractable) continue;
 
                         string goName = interact.gameObject.name;
-                        string path = GetGameObjectPath(interact.gameObject);
+                        if ((goName != "Interact" && !interact.interactableGroup) || goName.Contains("_")) continue;
                         float distSq = (interact.transform.position - targetPos).sqrMagnitude;
 
-                        bool isBoatPath = path.IndexOf("Boat", StringComparison.OrdinalIgnoreCase) >= 0;
-                        bool isMainInteract = goName == "Interact" || interact.interactableGroup;
-                        bool isSubInteract = goName.Contains("_");
-
-                        if (isBoatPath && isMainInteract && !isSubInteract && distSq < boatDistSq)
+                        if (distSq >= boatDistSq) continue;
+                        string path = GetGameObjectPath(interact.gameObject);
+                        if (path.IndexOf("Boat", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
                             boatDistSq = distSq;
                             boatInteract = interact;

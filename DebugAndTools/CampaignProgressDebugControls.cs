@@ -23,9 +23,9 @@ namespace BossRush
         {
             GameObject panel = new GameObject("CampaignProgressDebugControls", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(parent, false);
-            panel.GetComponent<Image>().color = BossRushUIColors.SurfaceRaised;
+            panel.GetComponent<Image>().color = BossRushHudColors.SurfaceRaised;
             BossRushUI.ApplyPanelSkin(panel.GetComponent<Image>(), 10, BossRushUISkinPart.Card);
-            BossRushUI.ApplyPanelStroke(panel.GetComponent<Image>(), 10, BossRushUISkinPart.Card, BossRushUIColors.Stroke);
+            BossRushUI.ApplyPanelStroke(panel.GetComponent<Image>(), 10, BossRushUISkinPart.Card, BossRushHudColors.Stroke);
             VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(14, 14, 12, 12);
             layout.spacing = 8;
@@ -46,10 +46,10 @@ namespace BossRush
             Button button = child.GetComponent<Button>();
             button.targetGraphic = image;
             BossRushUIKit.StyleSecondaryButton(button);
-            BossRushUI.ApplyPanelStroke(image, 8, BossRushUISkinPart.Button, BossRushUIColors.DangerText);
+            BossRushUI.ApplyPanelStroke(image, 8, BossRushUISkinPart.Button, BossRushHudColors.DangerText);
             button.onClick.AddListener(() => Confirm(host, report, panel));
             TextMeshProUGUI text = Label(child.transform, L10n.T("清空鸭王征程进度", "Reset campaign progress"), 18, 44);
-            text.color = BossRushUIColors.DangerText;
+            text.color = BossRushHudColors.DangerText;
             text.alignment = TextAlignmentOptions.Center;
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
@@ -65,7 +65,7 @@ namespace BossRush
             BossRushUI.ApplyGameFont(text);
             text.text = value;
             text.fontSize = size;
-            text.color = BossRushUIColors.TextPrimary;
+            text.color = BossRushHudColors.TextPrimary;
             text.raycastTarget = false;
             child.GetComponent<LayoutElement>().preferredHeight = height;
             return text;

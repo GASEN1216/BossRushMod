@@ -20,6 +20,9 @@ def main():
     assert "SceneManager.sceneLoaded += OnSceneLoaded" in lookup and "SceneManager.sceneLoaded -= OnSceneLoaded" in lookup, "scene subscription is released"
     assert "misses.Clear(); nextRetry = 0f;" in lookup, "new scenes look presets up again"
     assert "harmony.UnpatchAll(PatchOwner)" in lookup, "patch removed with its owner"
+    # 房主运行时克隆的预设（名字带「(Clone)」）在副机上永远找不到：本场景内不重查，换场景照常清空。
+    assert ("current.misses[__0] = __0.IndexOf(RuntimeCloneMark, StringComparison.Ordinal) >= 0 ? float.PositiveInfinity : Time.unscaledTime + RetrySeconds;"
+            in " ".join(lookup.split())) and 'private const string RuntimeCloneMark = "(Clone)";' in lookup, "runtime clones are not rescanned within a scene"
     transport = read("Common/Coop/BossRushCoopTransport.cs")
     assert "areaLookup.Install(serviceType.Assembly);" in transport, "installed once the native API is bound"
     assert "if (areaLookup != null) { areaLookup.Dispose(); areaLookup = null; }" in transport, "disposed with the transport"

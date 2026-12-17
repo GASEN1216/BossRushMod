@@ -44,8 +44,8 @@ namespace BossRush
         private static int serviceGeneration = 0;
 
         // 富文本颜色走共享 token 的十六进制（审美审查 UA-31）。
-        private static readonly string SweepHighlightHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText);
-        private static readonly string SweepSuccessHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText);
+        private static readonly string SweepHighlightHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText);
+        private static readonly string SweepSuccessHex = "#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText);
 
         private sealed class PaidSweepBoxPlan
         {
@@ -215,7 +215,7 @@ namespace BossRush
                     activeServiceController != null &&
                     ModBehaviour.Instance != null &&
                     ModBehaviour.Instance.IsZombieModeTemporaryRealNpc(activeServiceController)
-                        ? L10n.T("净化点呢？先把账结了。", "Where's the Purification? Settle up first.")
+                        ? L10n.T("战地支援令呢？先把账结了。", "Got a requisition? Settle up first.")
                         : L10n.T("钱呢？先把账结了。", "Where's the money? Settle up first."));
                 ExitServiceState();
                 return false;
@@ -228,7 +228,7 @@ namespace BossRush
                     activeServiceController != null &&
                     ModBehaviour.Instance != null &&
                     ModBehaviour.Instance.IsZombieModeTemporaryRealNpc(activeServiceController)
-                        ? L10n.T("净化点呢？先把账结了。", "Where's the Purification? Settle up first.")
+                        ? L10n.T("战地支援令呢？先把账结了。", "Got a requisition? Settle up first.")
                         : L10n.T("钱呢？先把账结了。", "Where's the money? Settle up first."));
                 ExitServiceState();
                 return false;
@@ -404,21 +404,22 @@ namespace BossRush
                 return true;
             }
 
-            bool usePurification = activeServiceController != null &&
+            bool useRequisition = activeServiceController != null &&
                 ModBehaviour.Instance != null &&
                 ModBehaviour.Instance.IsZombieModeTemporaryRealNpc(activeServiceController);
-            // 数字高亮走 WarningText token（审美审查 UA-31：旧写法 #FFD700 纯金，和快递那边的纯红各写各的）。
-            string hl = SweepHighlightHex;
-            string message = usePurification
+            // 确认框是纸底，数字用纸面上的提示色；SweepHighlightHex 留给头顶气泡。
+            string hl = "#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText);
+            int requisitionFee = ZombieModeTuning.RequisitionFeeForService(cost);
+            string message = useRequisition
                 ? L10n.T(
-                    "当前可扫箱子：<color=" + hl + ">" + plans.Count + "</color> 个\n本次费用：<color=" + hl + ">净化点 " + cost + "</color>\n阿稳会把场上的战利品统一整理进代收箱。",
-                    "Sweepable lootboxes: <color=" + hl + ">" + plans.Count + "</color>\nCost: <color=" + hl + ">Purification " + cost + "</color>\nAwen will organize the battlefield loot into one pickup crate.")
+                    "当前可扫箱子：<color=" + hl + ">" + plans.Count + "</color> 个\n本次费用：<color=" + hl + ">战地支援令 " + requisitionFee + "</color>\n阿稳会把场上的战利品统一整理进代收箱。",
+                    "Sweepable lootboxes: <color=" + hl + ">" + plans.Count + "</color>\nCost: <color=" + hl + ">Field Requisitions " + requisitionFee + "</color>\nAwen will organize the battlefield loot into one pickup crate.")
                 : L10n.T(
                     "当前可扫箱子：<color=" + hl + ">" + plans.Count + "</color> 个\n本次费用：<color=" + hl + ">￥" + cost + "</color>\n阿稳会把场上的战利品统一整理进代收箱。",
                     "Sweepable lootboxes: <color=" + hl + ">" + plans.Count + "</color>\nCost: <color=" + hl + ">$" + cost + "</color>\nAwen will organize the battlefield loot into one pickup crate.");
             // 标题是问句（A-38），确认键写价钱（A-39，UI 共识「付费按钮写价钱」）
-            string price = usePurification
-                ? L10n.T("净化点 " + cost, "Purification " + cost)
+            string price = useRequisition
+                ? L10n.T("战地支援令 " + requisitionFee, "Field Requisitions " + requisitionFee)
                 : L10n.T("￥" + cost, "$" + cost);
             string title = string.Format(L10n.T("让阿稳扫这 {0} 个箱子？", "Have Awen sweep these {0} crates?"), plans.Count);
             string confirmText = L10n.T("扫箱 · ", "Sweep · ") + price;
@@ -483,8 +484,8 @@ namespace BossRush
             if (string.IsNullOrEmpty(message))
             {
                 message = L10n.T(
-                    "扫箱确认框不可用，扫箱已取消。",
-                    "Sweep confirmation UI was unavailable. Sweep was cancelled.");
+                    "单子这会儿卡住了，等会儿再来找我扫箱。",
+                    "Slip's jammed up right now. Come back in a bit.");
             }
 
             ShowBubbleOrMessage(npcTransform, message);

@@ -85,7 +85,7 @@ def check(raw):
         if token not in orphans:
             errors.append("[证据] 孤儿判定缺少条件: " + token)
     if "return item != null && item.name == FallbackNamePrefix + item.TypeID;" not in squash(
-            method_body(rescue, "private static bool IsFallbackShell(Item item)")):
+            method_body(rescue, "internal static bool IsFallbackShell(Item item)")):
         errors.append("[证据] 空壳只认官方 FallbackItem_<TypeID> 命名")
 
     if "FindObjectsByType<Item>(FindObjectsInactive.Include, FindObjectsSortMode.None);" not in orphans:
@@ -142,6 +142,8 @@ def check_official():
 
 
 PROBES = [
+    ("rescue", "item.name == FallbackNamePrefix + item.TypeID", "item.name.StartsWith(FallbackNamePrefix)",
+     "前缀正确但 TypeID 不符也被当空壳", "[证据]"),
     ("rescue", 'CharacterItemSaveKey = "MainCharacterItemData"', 'CharacterItemSaveKey = "MainCharacterItem"', "存档键写错", "[记录源]"),
     ("patch", "BossRushEquipmentRescue.NoteUnresolvedLoad();", "", "注册失败不再记一笔", "[触发]"),
     ("rescue", "if (!LevelConfig.SaveCharacter) return;", "", "不看 SaveCharacter 开关", "[顺序]"),

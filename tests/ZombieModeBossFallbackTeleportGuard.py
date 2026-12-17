@@ -23,6 +23,8 @@ def main() -> int:
         "if (!TryResolveZombieModeBossFallbackPosition(instance, out target))",
         "SetZombieModeEnemyTargetToMainPlayer(ai);",
         "GetZombieModeEnemyAI(boss.gameObject, marker)",
+        # 2026-12-11 玩家反馈「尸潮依旧有无敌 bug」：贴脸豁免只给最近真挨过打的 Boss，卡进墙里打不着的照常传走。
+        "else if (IsZombieModeBossEngagedWithPlayer(current) &&\n                         now - instance.Lifecycle.LastHurtTime <= BossEngagedRecentHurtSeconds)",
     ]
     for token in required_tokens:
         if token not in text:
@@ -36,6 +38,11 @@ def main() -> int:
     for token in forbidden_tokens:
         if token in text:
             return fail("stale direct-position fallback remains -> " + token)
+
+    spawner = clean_source((BOSS.parent / "ZombieModeSpawner.cs").read_text(encoding="utf-8"))
+    boss_spawn = spawner.split('displayName = "ZombieMode_Boss_" + kind.ToString(),', 1)[-1].split("CharacterMainControl result = await tcs.Task;", 1)[0]
+    if "skipDragonDescendant: true," not in boss_spawn or "skipDragonKing: true," not in boss_spawn:
+        return fail("zombie boss spawn retries must skip Dragon King / Dragon Descendant (invincible phases stall the boss wave)")
 
     host = HOST.read_text(encoding="utf-8")
     for token in [

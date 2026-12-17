@@ -30,18 +30,19 @@
 </div>
 
 
-- **Rootweave Mask** (face mask): quality 5, Head Armor +1, durability 40, item ID 500090
-- **Vinewoven Cuirass** (body armor): quality 5, Body Armor +3, durability 100, item ID 500091
-- **Hanging-Root Quiver** (backpack): quality 5, pack capacity +6, item ID 500092
-- **Greenear Straw Hat** (helmet): quality 5, Head Armor +2, durability 60, item ID 500094
-- **Straw Raincoat** (body armor): quality 5, Body Armor +3, durability 90, item ID 500095
-- **Grain Sack** (backpack): quality 5, pack capacity +7, item ID 500096
+- **Rootweave Mask** (face mask): quality 5, Head Armor +1, durability 40
+- **Vinewoven Cuirass** (body armor): quality 5, Body Armor +3, durability 100
+- **Hanging-Root Quiver** (backpack): quality 5, pack capacity +6
+- **Greenear Straw Hat** (helmet): quality 5, Head Armor +2, durability 60
+- **Straw Raincoat** (body armor): quality 5, Body Armor +3, durability 90
+- **Grain Sack** (backpack): quality 5, pack capacity +7
 - The four with durability can be repaired at the workbench; not bound, so they stay behind with your gear if you fall.
 
 ## How to Get It
 
 - **Hanging-Root Huntmaster** (Hanging Root Wood, leading the beacon guards): there every raid, always drops one: Rootweave Mask 35%, Vinewoven Cuirass 35%, Hanging-Root Quiver 30%.
 - **Grain Sickle** (Green Terraces, the group between the waterwheel channel and the barn): there every raid, always drops one: Greenear Straw Hat 35%, Straw Raincoat 35%, Grain Sack 30%.
+- **Craft them**: Qinghe's quests give the Greenear Straw Hat blueprint and Zheling's give the Vinewoven Cuirass blueprint; register them at the Workbench.
 - Drops come at full durability and never appear in any random pool.
 
 ## Uses on the Isles

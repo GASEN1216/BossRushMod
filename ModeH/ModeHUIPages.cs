@@ -77,6 +77,8 @@ namespace BossRush
         public string PlayerSideNote;
         public string EnemySideNote;
         public string PlayerSideTitle, EnemySideTitle; public bool TeamColorSides; // 群战：列头写蓝队 / 红队并用蓝红两色
+        /// <summary>群战列头整块可点、选押哪队（Label 是队名后的小字：倍率）；null 表示列头只是标题。</summary>
+        public ModeHActionData PlayerSidePick, EnemySidePick;
         /// <summary>整备选项的列数（1 = 整行；阵容页左首发右接力、配装两列），与每格高度（0 = 默认 112）。</summary>
         public int PreparationColumns = 1;
         public float PreparationRowHeight;
@@ -475,7 +477,8 @@ namespace BossRush
             Sprite sprite = data.Icon;
             if (sprite == null && !string.IsNullOrEmpty(data.PortraitKey))
             {
-                sprite = CodexPortraitCache.GetPortrait(data.PortraitKey);
+                sprite = ModeHGroupBeasts.Portrait(data.PortraitKey);
+                if (sprite == null) sprite = CodexPortraitCache.GetPortrait(data.PortraitKey);
                 if (sprite == null) sprite = CodexPortraitCache.GetOfficialIcon(data.PortraitKey);
             }
             float inset = 12f;

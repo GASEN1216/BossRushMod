@@ -11,20 +11,24 @@ namespace BossRush {
  public static class ModBehaviour {public static void DevLog(string s){}}
  public partial class RestoreProbe {
   private const string AutotestSnapshotKey="snapshot";
-  private class AutotestSnapshot {public int Slot=1;public bool BufferCountsIncluded=true;public Dictionary<int,int> Items=new Dictionary<int,int>{{42,2}};}
+  private static readonly RestoreProbe _instance = new RestoreProbe();
+  private bool RestoreBestiaryTestLoans() { return true; }
+  private static bool TryRestoreBestiaryP11Bait(AutotestSnapshot snapshot, out string detail) { detail = "bait_none"; return true; }
+  private class AutotestSnapshot {public int Slot=1;public bool BufferCountsIncluded=true, HasBestiary;public Dictionary<int,int> Items=new Dictionary<int,int>{{42,2}};}
   private static readonly int[] AutotestLedgerTypeIds={42};
   public static int Reclaimed,Saved,Count=2;public static bool Gate=true, CountFailed;
   private static bool AutotestWriteAllowed(out string reason){reason=null;return Gate;}
   private static string ReclaimAutotestItems(AutotestSnapshot s){Reclaimed++;return "ledger";}
   private static int CountOwnedItems(int type,out string where){where=CountFailed?"pack:error/storage:0":"pack:0/storage:0";return Count;}
   private static int CountBufferedItems(int type){return 0;}
-  public bool Reclaim(int slot){string detail;return TryReclaimAutotestItems(new AutotestSnapshot{Slot=slot},out detail);}
+  public bool Reclaim(int slot, bool bestiary = false){string detail;return TryReclaimAutotestItems(new AutotestSnapshot{Slot=slot, HasBestiary=bestiary},out detail);}
   public bool Clear(){return ClearAutotestSnapshotKey();}
  }
  static class Program {
   static void Check(bool b,string s){if(!b)throw new Exception(s);Console.WriteLine("PASS "+s);}
   static void Main(){var p=new RestoreProbe();
    Check(!p.Reclaim(2)&&RestoreProbe.Reclaimed==0,"wrong slot rejects before destructive reclaim");
+   Check(!p.Reclaim(1, bestiary: true)&&RestoreProbe.Reclaimed==0,"missing Bestiary item baseline rejects before destructive reclaim");
    Saves.SavesSystem.IsSaving=true;Check(!p.Reclaim(1)&&RestoreProbe.Reclaimed==0,"saving rejects before reclaim");Saves.SavesSystem.IsSaving=false;
    RestoreProbe.Count=1;Check(p.Reclaim(1)&&RestoreProbe.Saved==3,"consumed original items keep fewer-not-refilled contract");
    RestoreProbe.Saved=0;RestoreProbe.Count=3;Check(!p.Reclaim(1)&&RestoreProbe.Saved==0,"remaining excess keeps recovery key");

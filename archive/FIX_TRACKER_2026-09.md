@@ -8894,3 +8894,14 @@ owner 决定继续用洛克王国原曲，只改显示名：`BgmTracks.json` 点
 - 执行回归：ModeH 11 / 11、Zombie 6 / 6、Campaign 1 / 1 通过。
 - 构建：Windows 正式构建通过，部署 SHA-256 `C98BCF1F11D746C841DAF96BE567234684C672AFE57B2F7ABADA43F1C8A88F1F` 与 Build 一致。
 - 证据止于 L2；L3 实机待验，未提交。
+
+## 2026-09-30 天空岛第二轮：Mod 武器进池、去浮空字、NPC 单气泡、航路任务点了没反应（COMPAT，L1/L2）
+
+- 武器池（owner 定）：官方与其它 Mod 的武器都进池、口径不再过滤；只排除本 Mod 自己的 500001–500999（主动能力绑主角、且是 Boss 奖励 / 传说级掉落）。枪仍要求有同口径弹药（没弹药 AI 打不响）。`TypeIdLedgerGuard` 豁免 500999 号段上界字面量。
+- 搜刮箱与采集点头顶的浮空字整块删掉（连同距离门控与语言重写）；四个守卫同步改为「不得再挂世界字」，真实加回 TextMeshPro 字段四个都转红、按字节还原。
+- NPC 一堆气泡：官方只在交互组宿主 Awake 里关组员气泡，Mod 运行时后加的组员（剧情「聊聊航路」、航路任务、各 NPC 送礼 / 服务选项）各挂一个气泡，还按各自偏移散在身上（任务给予者写死 0.1 米，「!」挂在腰上）。`NPCInteractionGroupHelper.AddSubInteractable` 现在 setup 前继承宿主偏移、setup 后 `MarkerActive = false`，全 Mod 的交互组都只剩宿主一个气泡；任务「!」在宿主气泡正上方 0.5 米。
+- 航路任务点了没反应：运行时 `AddComponent<QuestGiver>` 拿到字段初值 `finishWhenTimeOut = true`、读条 0 秒，任务页开出来的下一帧交互「读条完成」自动结束，官方 `OnInteractStop` 把页关掉。setup 写 `finishWhenTimeOut = false`（官方预制体的序列化值）。新守卫 `NPCGroupMarkerAndQuestGiverGuard`（4 条内存反向探针）。
+- 搜刮箱外观（owner 问要不要换）：现在用的是官方 `LootBoxPrefab`（敌人死亡掉的包），全局预制体里没有别的容器；方案待拍板，未动。
+- 验证：守卫 changed-only 除缺 shapely 外全绿；天空岛 16 个执行回归全过；正式编译并部署，`BossRush.dll` SHA-256 `422984C2…` 与 `Build/` 一致（非 Dev；同时含另一会话正在改的 `SkyIslandWorldStory.cs`）。未实机。
+
+来源：`FIX_TRACKER.md`；归档区间 2026-09，原节正文保持逐字不变。

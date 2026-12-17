@@ -33,3 +33,5 @@
 联机身份检查直接提取 `CaptureCoopZombieRunLease`、`IsCoopZombieRunLeaseCurrent`、`IsZombieModeRunValid`、`TickZombieMode` 和目标场景等待及其身份检查。覆盖房主断房、换房、失去房主角色、客端换房和单机加入房间；旧身份恢复也不能复活旧局。生产 retirement 只调用一次原宿主 cleanup，先于世界 tick；已发的个人永久收据、原资产退款与原 room 钱包保留。此处 cleanup 接收端为显式计数边界，完整 run-only 对象/协程清理由 `ZombieModeHostOwners` 执行真实宿主链证明。等待加载的旧入口在租约或 entrySequence 变化后终止，保留后续入场标记。Harasser 夹具另执行完整扫段命中方法，验证低帧率穿过已准入客机的位置时仍能命中。
 
 真实 NPC 锚点与服务终端构建方法也提取执行：房主死亡后的自动服务靠已准入活人，客端选择奖励的服务靠实际命令角色，已有安全区优先，单机保持本机锚点。Unity 几何、NavMesh/物理采样、外观 prefab 与交互组件是明确边界；夹具不证明实际资源/导航可达性或可见模型。新增探针分别撤掉待投资清理、两个战斗目标查询、租约验证/永久撤销/入口序号、NPC 生存者锚点，要求对应生产执行断言转红。
+
+2026-12-17 联机版同步单机 v2.8.1：选卡改为带卡片位置的 `Select(rewardType, cardRect, token)`，替身传空卡片；撤离现金改由生产 `CalculateZombieModeExtractionCashPayout` 逐字执行（投入点按比例、零头与赚得点相加，再乘腐化倍率；本夹具无腐化、倍率 1，原有到账数额断言不变）。主线新增的局外勋章、腐化契约、尸团、水墨横幅与切图幕布入口只记次数，运行状态补上投入 / 赚得点、零头与禁卡位字段。另逐字提取 `ApplyCoopZombieAmmo`，断言 `ammo` 回执经 `ApplyCoopZombiePersonal` 分流后只合进接收方自己的背包，不计入净化点。

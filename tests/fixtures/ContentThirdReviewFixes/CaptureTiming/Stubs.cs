@@ -20,6 +20,7 @@ namespace UnityEngine
         internal Color32[] GetPixels32() { return new[] { new Color32 { r = Frame } }; }
     }
     internal static class Time { internal static float realtimeSinceStartup; }
+    internal class Camera { internal static Camera main; }
     internal static class ScreenCapture
     {
         internal static int Calls;
@@ -42,7 +43,7 @@ namespace BossRush
 {
     internal static class FrameState { internal static int Current; internal static bool Overlay; }
     internal class F3AutotestStepRecord
-    { internal string Id = "frame"; internal readonly List<F3AutotestShot> Shots = new List<F3AutotestShot>(); }
+    { internal string Id = "frame"; internal readonly List<F3AutotestShot> Shots = new List<F3AutotestShot>(); internal readonly List<string> Notes = new List<string>(); }
     internal class F3AutotestShot { internal string Name, Kind, Encoding, Metrics, File; internal long Bytes; }
     internal class Info { internal int ShotsSkipped, ShotCount, ShotsDegraded; }
     internal class CaptureState
@@ -51,8 +52,14 @@ namespace BossRush
         internal long ShotBytes;
         internal string ShotsDir = AppContext.BaseDirectory;
         internal F3GameplayValidationRunner.AutotestShotAnalysis LastShot;
+        internal bool IncludeBestiarySnapshot;
     }
     internal class AutotestMeasure { internal string Result, Reason, Metrics; }
+    // 主线百兽志的拍照前置（2026-12-17 合并）：本夹具的步骤不是百兽志步骤，走到这些分支就记错。
+    internal class GameCamera { internal static GameCamera Instance; internal Camera renderCamera; }
+    internal static class BestiaryFxSwarm { internal const int Clumps = 3; }
+    internal sealed class BestiaryTestGuide { internal static BestiaryTestGuide Find(object host) { return null; } internal void HideForAutotestCapture() { } }
+    internal sealed class BestiaryTestBench { internal static BestiaryTestBench Find(object host) { return null; } internal void HideForCaptureFrame() { } }
     internal static class F3AutotestJudges
     {
         internal const long ShotBudgetBytes = 10000;
@@ -77,6 +84,13 @@ namespace BossRush
         internal int TextCollections, WorldCollections, RowCollections;
         internal readonly List<string> Errors = new List<string>();
         internal Texture2D Half;
+        private object _host;
+        private static bool ShouldAbort() { return false; }
+        private bool BestiaryPC2SurgeCaptionVisible() { Errors.Add("non-bestiary step probed surge caption"); return false; }
+        private static bool BestiaryNeedsMechanicPhoto(F3AutotestStepRecord r) { return false; }
+        private bool BestiaryPhotoSubjectVisible(F3AutotestStepRecord r) { Errors.Add("non-bestiary step probed photo subject"); return true; }
+        private int BestiaryVisibleBeeClumps(Camera camera) { Errors.Add("non-bestiary step counted bee clumps"); return BestiaryFxSwarm.Clumps; }
+        private void AutotestFail(F3AutotestStepRecord r, string key, string reason, string detail, bool hard) { Errors.Add("unexpected fail:" + reason); }
         private static bool EnsureAutotestOverlaysHidden(out string blocking) { blocking = FrameState.Overlay ? "overlay" : null; return blocking == null; }
         private int CollectAutotestTextProbes(string f,List<string> p,List<AutotestTextProbe> text,List<string> a,List<string> b,List<string> c)
         { TextCollections++; text.Add(new AutotestTextProbe { Frame = FrameState.Current }); return 1; }

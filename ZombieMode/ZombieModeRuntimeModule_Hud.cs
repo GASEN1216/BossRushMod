@@ -9,6 +9,7 @@ namespace BossRush
         internal ZombieModeHudController Controller;
         internal string LastMainText;
         internal string LastSafeZoneText;
+        internal string LastSynergyText;
         internal string LastStageText;
         internal Color LastSafeZoneColor;
         internal bool HasLastSafeZoneColor;
@@ -137,6 +138,19 @@ namespace BossRush
             {
                 controller.SetStageText(state.LastStageText);
             }
+
+            if (controller.HasSynergyText)
+            {
+                string previousSynergy = state.LastSynergyText;
+                bool synergyChanged = SetZombieModeHudText(ref state.LastSynergyText,
+                    GetZombieModeHudSynergyText(runId));
+                if (synergyChanged)
+                {
+                    controller.SetSynergyText(state.LastSynergyText,
+                        !ReferenceEquals(previousSynergy, state.LastSynergyText));
+                }
+                controller.SetSynergyPanelVisible(!string.IsNullOrEmpty(state.LastSynergyText));
+            }
         }
 
         private ZombieModeHudRuntimeState GetZombieModeHudState(ZombieModeHudController controller)
@@ -243,11 +257,11 @@ namespace BossRush
 
         // HUD 富文本配色（审美审查 UC-04）：正文底色是 TextSecondary（标签），数值包成 TextPrimary，
         // 标题行 20 号、模式名用 Accent；阶位 / 警示用 token 预先转好的 hex，不每帧拼。
-        private static readonly string ZombieModeHudValueOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.TextPrimary) + ">";
-        private static readonly string ZombieModeHudAccentOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.Accent) + ">";
-        private static readonly string ZombieModeHudWarningOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.WarningText) + ">";
-        private static readonly string ZombieModeHudDangerOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.DangerText) + ">";
-        private static readonly string ZombieModeHudSuccessOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText) + ">";
+        private static readonly string ZombieModeHudValueOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.TextPrimary) + ">";
+        private static readonly string ZombieModeHudAccentOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.Accent) + ">";
+        private static readonly string ZombieModeHudWarningOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.WarningText) + ">";
+        private static readonly string ZombieModeHudDangerOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.DangerText) + ">";
+        private static readonly string ZombieModeHudSuccessOpen = "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushHudColors.SuccessText) + ">";
 
         private static string ZombieModeHudValue(int value)
         {
@@ -268,22 +282,34 @@ namespace BossRush
             }
 
             string wave = string.Format(L10n.T("BossRush_ZombieMode_Hud_Wave"), runState.CurrentWave);
+            string corruption = GetZombieModeHudCorruptionLineText();
             string pollution = string.Format(L10n.T("BossRush_ZombieMode_Hud_Pollution"), ZombieModeHudValue(runState.TotalPollution), GetZombieModePollutionTierText());
-            int purificationValue = shownPurification >= 0 ? shownPurification : runState.PurificationPoints;
-            // 数字等宽：滚动计数与跳变时整行不左右抖。
-            string purification = string.Format(L10n.T("BossRush_ZombieMode_Hud_PurificationPoints"), ZombieModeHudValueOpen + "<mspace=0.56em>" + purificationValue + "</mspace></color>");
+            int charge = Mathf.Max(0, runState.CorruptionSurgeCharge);
+            int threshold = Mathf.Max(1, runState.CorruptionSurgeThreshold);
+            // 等宽字形显示战地支援令与异变涌动充能（仍保留 shownPurification 参数以维持模块缓存契约）。
+            string purification = string.Format(
+                L10n.T("BossRush_ZombieMode_Hud_PurificationPoints"),
+                ZombieModeHudValueOpen + "<mspace=0.56em>" + runState.FieldRequisitionCharges + "</mspace></color>",
+                ZombieModeHudValueOpen + "<mspace=0.56em>" + charge + "</mspace></color>",
+                threshold);
             string pressure = GetZombieModeHudPressureText();
             string kills = string.Empty;
             if (runState.CombatPhase == ZombieModeCombatPhase.Combat && runState.CurrentWaveKillTarget > 0)
             {
                 kills = string.Format(L10n.T("BossRush_ZombieMode_Hud_KillProgress"), ZombieModeHudValue(runState.CurrentWaveKills), ZombieModeHudValue(runState.CurrentWaveKillTarget));
             }
+            else if (runState.CombatPhase == ZombieModeCombatPhase.Combat &&
+                     runState.ObjectiveActive &&
+                     runState.CurrentWaveObjective != ZombieModeWaveObjectiveType.KillCount)
+            {
+                kills = GetZombieModeObjectiveHudText();
+            }
             else if (runState.CurrentWaveBossesRemaining > 0)
             {
                 kills = GetZombieModeBossProgressText();
             }
 
-            string result = "<size=20><b>" + ZombieModeHudAccentOpen + L10n.T("BossRush_ZombieMode_EntryName") + "</color>  " + ZombieModeHudValueOpen + wave + "</color></b></size>\n" + pollution + "\n" + purification;
+            string result = "<size=20><b>" + ZombieModeHudAccentOpen + L10n.T("BossRush_ZombieMode_EntryName") + "</color>  " + ZombieModeHudValueOpen + wave + "</color></b></size>\n" + corruption + "\n" + purification + "\n" + pollution;
             if (!string.IsNullOrEmpty(pressure))
             {
                 result += "\n" + pressure;
@@ -291,6 +317,11 @@ namespace BossRush
             if (!string.IsNullOrEmpty(kills))
             {
                 result += "\n" + kills;
+            }
+            string hordeLine = GetZombieModeHordeHudText();
+            if (!string.IsNullOrEmpty(hordeLine))
+            {
+                result += "\n" + ZombieModeHudAccentOpen + hordeLine + "</color>";
             }
             result += "\n" + GetZombieModeNextBossText();
             return result;
@@ -304,9 +335,10 @@ namespace BossRush
             }
 
             int nextWave = Mathf.Max(1, runState.CurrentWave + 1);
+            string resultText;
             if (owner.IsZombieModeBossWaveForHud(nextWave))
             {
-                return string.Format(
+                resultText = string.Format(
                     L10n.T("BossRush_ZombieMode_Reward_NextBossPreview"),
                     nextWave,
                     owner.GetZombieModeWaveCycleIndexForHud(nextWave) + 1,
@@ -316,13 +348,30 @@ namespace BossRush
                     owner.GetZombieModeWavePressureTargetForHud(nextWave),
                     Mathf.RoundToInt(owner.GetZombieModeBossRewardScaleForHud(nextWave) * 100f));
             }
+            else
+            {
+                resultText = string.Format(
+                    L10n.T("BossRush_ZombieMode_Reward_NextWavePreview"),
+                    nextWave,
+                    owner.GetZombieModeWavePressureTargetForHud(nextWave),
+                    Mathf.RoundToInt(owner.GetZombieModeWaveSpeedMultiplierForHud(nextWave) * 100f),
+                    GetZombieModeTideStageText(nextWave, false));
+            }
 
-            return string.Format(
-                L10n.T("BossRush_ZombieMode_Reward_NextWavePreview"),
-                nextWave,
-                owner.GetZombieModeWavePressureTargetForHud(nextWave),
-                Mathf.RoundToInt(owner.GetZombieModeWaveSpeedMultiplierForHud(nextWave) * 100f),
-                GetZombieModeTideStageText(nextWave, false));
+            if (IsZombieModeMilestoneWave(nextWave))
+            {
+                resultText += "  |  " + string.Format(
+                    L10n.T("BossRush_ZombieMode_Milestone_NextPreview"),
+                    nextWave,
+                    GetZombieModeMilestoneTitle(nextWave));
+            }
+            else if (!owner.IsZombieModeBossWaveForHud(nextWave))
+            {
+                resultText += "  |  " + string.Format(
+                    L10n.T("BossRush_ZombieMode_Obj_NextPreview"),
+                    ZombieModeRuntimeModule.GetZombieModeObjectiveTitle(runState.NextWaveObjective));
+            }
+            return resultText;
         }
 
         private string GetZombieModeHudPressureText()
@@ -453,10 +502,10 @@ namespace BossRush
 
         // 安全区面板字色走 token（审美审查 UC-16）：区内 SuccessText、区外 WarningText；
         // 最后几秒在 WarningText 与 TextPrimary 之间平滑呼吸（SmoothStep），由 HUD 每帧取色，不再 0.1 s 一跳的线性三角波。
-        private static readonly Color ZombieModeHudSafeZoneInactiveColor = BossRushUIColors.TextSecondary;
-        private static readonly Color ZombieModeHudSafeZoneInsideColor = BossRushUIColors.SuccessText;
-        private static readonly Color ZombieModeHudSafeZoneFlashTargetColor = BossRushUIColors.TextPrimary;
-        private static readonly Color ZombieModeHudSafeZoneOutsideColor = BossRushUIColors.WarningText;
+        private static readonly Color ZombieModeHudSafeZoneInactiveColor = BossRushHudColors.TextSecondary;
+        private static readonly Color ZombieModeHudSafeZoneInsideColor = BossRushHudColors.SuccessText;
+        private static readonly Color ZombieModeHudSafeZoneFlashTargetColor = BossRushHudColors.TextPrimary;
+        private static readonly Color ZombieModeHudSafeZoneOutsideColor = BossRushHudColors.WarningText;
 
         internal bool IsZombieModeHudSafeZoneWarning(int runId)
         {

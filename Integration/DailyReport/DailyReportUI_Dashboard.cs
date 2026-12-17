@@ -78,29 +78,18 @@ namespace BossRush
             Image background = panel.AddComponent<Image>();
             background.raycastTarget = true;
             BossRushInkSkin.ApplyInkPanel(background, false, BossRushUIColors.Stroke);
-            // ApplyInkPanel 会把底色换成主题 Surface：邸报自己的深纸色放在它之后设（守卫按这个色复算对比度）。
+            // ApplyInkPanel 会把底色换成主题 Surface：邸报自己的纸色放在它之后设（守卫按这个色复算对比度）。
             background.color = PaperBase;
             BossRushUIDepth.ApplySurfaceDepth(background, 14, BossRushUISkinPart.Panel);
-
-            GameObject fiberObj = ZombieModeUIHelper.CreateRect(
-                "GazetteFiber", paperFrame, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f));
-            RectTransform fiberRect = fiberObj.GetComponent<RectTransform>();
-            fiberRect.offsetMin = new Vector2(12f, 12f);
-            fiberRect.offsetMax = new Vector2(-12f, -12f);
-            Image fiber = fiberObj.AddComponent<Image>();
-            fiber.sprite = BossRushInkSkin.GetFiberSprite();
-            fiber.type = Image.Type.Tiled;
-            fiber.color = new Color(0.75f, 0.62f, 0.42f, 0.09f);
-            fiber.raycastTarget = false;
 
             CreateScrollMountTrim(paperFrame, "ScrollRodTop", DailyReportLayoutTable.PanelHeight * 0.5f + 2f);
             CreateScrollMountTrim(paperFrame, "ScrollRodBot", -DailyReportLayoutTable.PanelHeight * 0.5f - 2f);
 
-            // 分区墨纸卡面（沿用 DailyReportLayoutTable 几何真值，彻底取代烤色浅底图）
-            CreateInkCard("CardHeader", DailyReportLayoutTable.Get("header"), true, BossRushInkColors.GoldSoft);
-            CreateInkCard("CardIncome", DailyReportLayoutTable.Get("income"), true, BossRushInkColors.GoldSoft);
-            CreateInkCard("CardStatus", DailyReportLayoutTable.Get("status"), true, BossRushInkColors.GoldSoft);
-            CreateInkCard("CardSignIn", DailyReportLayoutTable.Get("signin"), true, BossRushInkColors.GoldSoft);
+            // 分区卡面（几何取 DailyReportLayoutTable）
+            CreateInkCard("CardHeader", DailyReportLayoutTable.Get("header"), true, BossRushUIColors.Stroke);
+            CreateInkCard("CardIncome", DailyReportLayoutTable.Get("income"), true, BossRushUIColors.Stroke);
+            CreateInkCard("CardStatus", DailyReportLayoutTable.Get("status"), true, BossRushUIColors.Stroke);
+            CreateInkCard("CardSignIn", DailyReportLayoutTable.Get("signin"), true, BossRushUIColors.Stroke);
 
             BuildHeader();
             BuildIncomeCard();
@@ -115,14 +104,14 @@ namespace BossRush
             obj.GetComponent<RectTransform>().anchoredPosition = DailyReportLayoutTable.ToAnchored(box);
             Image img = obj.AddComponent<Image>();
             img.raycastTarget = false;
-            BossRushInkSkin.ApplyInkPanel(img, raised, strokeColor);
+            BossRushInkSkin.ApplyInkPanel(img, true, strokeColor);   // 一律用卡片档：远景只画在整张报纸上，不在卡里再画一遍
             img.color = raised ? PaperCard : PaperBase;   // 同上：皮肤之后再落邸报卡面色
         }
 
         private static void CreateScrollMountTrim(RectTransform parent, string name, float y)
         {
             float w = DailyReportLayoutTable.PanelWidth + 36f;
-            GameObject rod = ZombieModeUIHelper.CreateRect(name, parent, new Vector2(0.5f, 0.5f), new Vector2(w, 16f));
+            GameObject rod = ZombieModeUIHelper.CreateRect(name, parent, new Vector2(0.5f, 0.5f), new Vector2(w, 22f));
             RectTransform rect = rod.GetComponent<RectTransform>();
             rect.anchoredPosition = new Vector2(0f, y);
             Image wood = rod.AddComponent<Image>();
@@ -131,11 +120,11 @@ namespace BossRush
             wood.pixelsPerUnitMultiplier = 3f;
             wood.color = BossRushInkParchmentColors.RodWood;
             wood.raycastTarget = false;
-            BossRushInkSkin.CreateBrushStroke(rect, "GoldSheen", new Vector2(w - 32f, 3f), new Vector2(0f, 3f),
-                new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.42f));
+            BossRushInkSkin.CreateBrushStroke(rect, "Sheen", new Vector2(w - 32f, 3f), new Vector2(0f, 4f),
+                new Color(BossRushUIColors.TextOnAccent.r, BossRushUIColors.TextOnAccent.g, BossRushUIColors.TextOnAccent.b, 0.22f));
             for (int side = -1; side <= 1; side += 2)
             {
-                GameObject cap = ZombieModeUIHelper.CreateRect("Cap", rect, new Vector2(0.5f, 0.5f), new Vector2(14f, 24f));
+                GameObject cap = ZombieModeUIHelper.CreateRect("Cap", rect, new Vector2(0.5f, 0.5f), new Vector2(14f, 30f));
                 cap.GetComponent<RectTransform>().anchoredPosition = new Vector2(side * (w * 0.5f + 4f), 0f);
                 Image capImg = cap.AddComponent<Image>();
                 capImg.sprite = BossRushInkSkin.GetSurfaceSprite();
@@ -165,18 +154,18 @@ namespace BossRush
                 TextAlignmentOptions.Center, PaperInkSoft, false);
             Vector2 titleCenter = DailyReportLayoutTable.ToAnchored(title);
             BossRushInkSkin.CreateBrushStroke(panelRect, "MastheadBrush",
-                new Vector2(360f, 5f), titleCenter + new Vector2(-30f, -20f), BossRushInkColors.Gold);   // 报头字让出右边距 60，居中点左移 30，金笔跟着移
+                new Vector2(360f, 5f), titleCenter + new Vector2(-30f, -20f), BossRushUIColors.Accent);   // 报头字让出右边距 60，居中点左移 30，金笔跟着移
             BossRushInkWidgets.CreateSealBadge(
                 panelRect,
                 L10n.T("邸报", "NEWS"),
                 56f,
-                BossRushInkColors.Cinnabar,
+                BossRushUIColors.Accent,
                 titleCenter + new Vector2(title.width * 0.5f - 28f, 16f),
                 -9f,
                 false);
 
             Rect infoRect = DailyReportLayoutTable.Get("info");
-            CreateInkCard("CardInfo", infoRect, false, new Color(BossRushInkColors.GoldSoft.r, BossRushInkColors.GoldSoft.g, BossRushInkColors.GoldSoft.b, 0.65f));
+            CreateInkCard("CardInfo", infoRect, false, BossRushUIColors.Stroke);
 
             Rect meta = DailyReportLayoutTable.Get("infoMeta");
             metaIssueText = CreateIconText("MetaIssue", meta, 0f, MetaSplit, BodyFontSize, PaperInk, "issue", true);
@@ -196,7 +185,7 @@ namespace BossRush
             bountyText = CreateIconText("Bounty", DailyReportLayoutTable.Get("incomeRight"), 0f, 1f, HeadingFontSize, PaperInk, "bounty", false);
 
             // 悬赏区加柔暗墨底衬与金笔细边，不与普通文本混成一片
-            CreateInkCard("CardBountyTip", DailyReportLayoutTable.Get("incomeTip"), false, BossRushInkColors.Gold);
+            CreateInkCard("CardBountyTip", DailyReportLayoutTable.Get("incomeTip"), false, BossRushUIColors.Stroke);
             headlineText = CreateIconText("Tip", DailyReportLayoutTable.Get("incomeTip"), 0f, 1f, BodyFontSize, PaperInk, "tip", true, false);
             // 战绩表按两列排（DailyReportView.JoinColumns），18 号三行正好装进这块，不再露半行
             Rect note = DailyReportLayoutTable.Get("incomeNote");
@@ -231,20 +220,11 @@ namespace BossRush
                 cell.GetComponent<RectTransform>().anchoredPosition = DailyReportLayoutTable.ToAnchored(cellRect);
 
                 Image image = cell.AddComponent<Image>();
-                image.sprite = BossRushInkSkin.GetSurfaceSprite();
+                image.sprite = BossRushInkSkin.GetPaperSprite();
                 image.type = Image.Type.Sliced;
                 image.pixelsPerUnitMultiplier = 2.4f;
                 image.color = CellEmpty;
                 BossRushUIDepth.ApplySurfaceDepth(image, CellRadius, BossRushUISkinPart.Card);
-                GameObject edge = ZombieModeUIHelper.CreateRect("CellFrame", cell.transform,
-                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f));
-                Image edgeImg = edge.AddComponent<Image>();
-                edgeImg.sprite = BossRushInkSkin.GetFrameSprite();
-                edgeImg.type = Image.Type.Sliced;
-                edgeImg.fillCenter = false;
-                edgeImg.pixelsPerUnitMultiplier = 2.6f;
-                edgeImg.color = new Color(BossRushInkColors.Gold.r, BossRushInkColors.Gold.g, BossRushInkColors.Gold.b, 0.35f);
-                edgeImg.raycastTarget = false;
                 signInCells.Add(image);
 
                 TextMeshProUGUI label = ZombieModeUIHelper.CreateText(
@@ -257,7 +237,7 @@ namespace BossRush
                 signInCellLabels.Add(label);
             }
 
-            // 签到按钮：朱砂水墨主按钮 + 鎏金笔框
+            // 签到按钮：朱砂主按钮
             Rect buttonRect = DailyReportLayoutTable.Get("button");
             GameObject buttonObj = ZombieModeUIHelper.CreateRect(
                 "SignIn", panelRect, new Vector2(0.5f, 0.5f),
@@ -289,7 +269,7 @@ namespace BossRush
             LockFontSize(signInButtonText, HeadingFontSize);
             signInButtonText.fontStyle = FontStyles.Bold;
 
-            // 签过之后按钮收起，同一块位置换成鎏金状态字（A-13：不挂灰按钮）。不是按钮、不吃点击。
+            // 签过之后按钮收起，同一块位置换成状态字（A-13：不挂灰按钮）。不是按钮、不吃点击。
             signedTagText = CreateText("SignedTag", buttonRect, 0f, 1f, HeadingFontSize,
                 TextAlignmentOptions.Center, SignedTagInk, false);
             signedTagText.fontStyle = FontStyles.Bold;
@@ -435,60 +415,34 @@ namespace BossRush
             if (art != null)
             {
                 indent = icon.xMax + DailyReportLayoutTable.IconTextGap - box.x;
-                if (IsDarkLineIcon(iconId)) AddIconPaperBacking(art);
             }
             Rect inset = new Rect(box.x + indent, box.y, box.width - indent - 8f, box.height);
             return CreateText(name, inset, topFraction, bottomFraction, fontSize,
                 TextAlignmentOptions.Left, color, wrap, scrollBody);
         }
 
-        // 2026-11-25 复核：issue / deadline / tip 三张图是给浅色纸面画的深色线稿（实测深色像素 63%~88%），
-        // 摆在水墨暗纸上几乎看不见。图本身不改，在它身后垫一片浅宣纸墨晕，其余浅色图标不垫。
-        private static readonly Color IconPaperBacking = new Color(0.80f, 0.75f, 0.65f, 0.86f);
-
-        private static bool IsDarkLineIcon(string iconId)
-        {
-            return iconId == "issue" || iconId == "deadline" || iconId == "tip";
-        }
-
-        private static void AddIconPaperBacking(Image art)
-        {
-            RectTransform artRect = art.rectTransform;
-            GameObject backing = ZombieModeUIHelper.CreateRect(art.name + "_Paper", artRect.parent,
-                new Vector2(0.5f, 0.5f), artRect.sizeDelta * 1.45f);
-            RectTransform backingRect = backing.GetComponent<RectTransform>();
-            backingRect.anchoredPosition = artRect.anchoredPosition;
-            backingRect.SetSiblingIndex(artRect.GetSiblingIndex());
-            Image image = backing.AddComponent<Image>();
-            image.sprite = BossRushInkSkin.GetBlotSprite();
-            image.color = IconPaperBacking;
-            image.raycastTarget = false;
-        }
-
-        /// <summary>标题水墨横笔底衬 + 标题头图标 + 象牙宣纸字。</summary>
+        /// <summary>分区标题：墨字直接写在纸上；标题图标有浅色的，身后垫一块深色圆盘。</summary>
         private TextMeshProUGUI CreatePillText(string name, Rect pill, string iconId)
         {
-            GameObject brush = ZombieModeUIHelper.CreateRect(
-                name + "_Brush", panelRect, new Vector2(0.5f, 0.5f),
-                new Vector2(pill.width + 24f, pill.height + 10f));
-            brush.GetComponent<RectTransform>().anchoredPosition =
-                DailyReportLayoutTable.ToAnchored(pill) + new Vector2(4f, 0f);
-            Image brushImg = brush.AddComponent<Image>();
-            brushImg.sprite = BossRushInkSkin.GetBrushSprite();
-            brushImg.type = Image.Type.Simple;
-            brushImg.color = PillInkBrushBg;
-            brushImg.raycastTarget = false;
-
             float indent = 18f;
-            if (CreateArt("Icon_" + iconId, DailyReportBackground.LoadIcon(iconId),
-                    DailyReportLayoutTable.GetIcon(iconId), panelRect) != null)
+            Sprite icon = DailyReportBackground.LoadIcon(iconId);
+            if (icon != null)
             {
                 indent = DailyReportLayoutTable.PillTextIndent;
+                Rect art = DailyReportLayoutTable.GetIcon(iconId);
+                GameObject disc = ZombieModeUIHelper.CreateRect(
+                    name + "_Disc", panelRect, new Vector2(0.5f, 0.5f), new Vector2(art.width * 1.08f, art.height * 1.08f));
+                disc.GetComponent<RectTransform>().anchoredPosition = DailyReportLayoutTable.ToAnchored(art);
+                Image discImg = disc.AddComponent<Image>();
+                discImg.sprite = BossRushUI.GetRoundedSprite(32);   // 66px 见方、半径 32：铺满正方形就是圆盘
+                discImg.preserveAspect = true;
+                discImg.color = IconDisc;
+                discImg.raycastTarget = false;
+                CreateArt("Icon_" + iconId, icon, art, panelRect);
             }
-            // 右侧让出毛笔收锋余韵
             Rect inset = new Rect(pill.x + indent, pill.y, pill.width - indent - 24f, pill.height);
             TextMeshProUGUI text = CreateText(name, inset, 0f, 1f, HeadingFontSize,
-                TextAlignmentOptions.Left, PillInk, false);
+                TextAlignmentOptions.Left, PaperInk, false);
             text.fontStyle = FontStyles.Bold;
             return text;
         }

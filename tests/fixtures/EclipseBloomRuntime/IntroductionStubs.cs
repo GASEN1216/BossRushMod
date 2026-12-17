@@ -132,6 +132,7 @@ namespace BossRush
     }
     internal static class MapPointSceneResolver { internal static string Resolve(string scene) { return scene; } }
     internal static class BossRushUIColors { internal static Color WarningText = new Color(1f, 0.7f, 0.2f); }
+    internal static class BossRushHudColors { internal static Color WarningText = new Color(1f, 0.7f, 0.2f); }
     internal static class LocalizationHelper { internal static void InjectLocalization(string key, string value) { } }
     internal static class L10n { internal static string T(string cn, string en) { return en; } }
 }

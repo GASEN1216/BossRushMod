@@ -26,9 +26,9 @@ namespace BossRush
     internal static class ModeFFortificationHologramFx
     {
         internal static readonly Color PlaceableColor = new Color(
-            BossRushUIColors.SuccessText.r, BossRushUIColors.SuccessText.g, BossRushUIColors.SuccessText.b, 0.32f);
+            BossRushHudColors.SuccessText.r, BossRushHudColors.SuccessText.g, BossRushHudColors.SuccessText.b, 0.32f);
         internal static readonly Color BlockedColor = new Color(
-            BossRushUIColors.DangerText.r, BossRushUIColors.DangerText.g, BossRushUIColors.DangerText.b, 0.32f);
+            BossRushHudColors.DangerText.r, BossRushHudColors.DangerText.g, BossRushHudColors.DangerText.b, 0.32f);
         internal static readonly Color RepairColor = new Color(1f, 0.92f, 0.7f, 0.22f);
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");

@@ -282,6 +282,8 @@ internal static class SceneLoadLeaseProgram
     {
         roots = new[] { workshop, managed, dependency };
         AppDomain.CurrentDomain.AssemblyResolve += Resolve;
+        // 同游戏里的 LiteNetLibLoader：先显式载入 LiteNetLib，传输层（1.3.0 起）只在它已载入后才绑定 COOP。
+        Assembly.LoadFrom(Path.Combine(dependency, "LiteNetLib.dll"));
         Assembly assembly = Assembly.LoadFrom(Path.Combine(workshop, "EscapeFromDuckovCoopMod.dll"));
         Type type = assembly.GetType("EscapeFromDuckovCoopMod.SceneNet", true);
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;

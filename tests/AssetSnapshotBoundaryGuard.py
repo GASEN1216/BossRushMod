@@ -40,7 +40,7 @@ def main():
             r"RequireAssetSnapshot\(out assetError, out unusedSnapshot\)[\s\S]*?GrantRewards\(r, ref assetDeliveryStarted\)",
             r"finally\s*\{\s*if \(!assetDeliveryStarted\) PetNestSaveCoordinator.ReleaseUnusedAssetSnapshot\(unusedSnapshot\);\s*\}",
             # 外部 API 可能改完资产才抛错，不能根据未前进的奖励游标撤销义务。
-            r"assetDeliveryStarted = true;\s*ok = validation != null\s*\? validation.TryGrantCash\(record.outcomeCash\)\s*: EconomyManager.Add\(record.outcomeCash\);",
+            r"assetDeliveryStarted = true;\s*ok = validation != null\s*\? validation.TryGrantCash\(record.outcomeCash\)\s*: EconomyManager\.Money <= long\.MaxValue - record\.outcomeCash\s*&& BossRushMoneyTransfer\.TryAdd\(record\.outcomeCash, \"PetNest\"\);",
             r"assetDeliveryStarted = true;\s*ItemUtilities.SendToPlayer\(item\);",
         ],
         # 官方采集：实物与巢数据都进了官方缓存才把基地义务降为「还欠一次 SaveFile」（2026-11-21 出击图崽背包卡仓库）。

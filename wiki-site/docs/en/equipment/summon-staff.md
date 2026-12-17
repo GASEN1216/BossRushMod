@@ -15,7 +15,7 @@ A **summoner melee staff** with modest personal damage; right-click drops 3 soul
 They soak fire and detonate when they fade or fall, so where and when you throw them matters.
 
 - **Type**: Melee / **Quality**: 5
-- **Drop**: 20% from Big Xing (works on vanilla maps too) / Dingdang's Shop (Affinity 5, stock 1)
+- **Drop**: 20% from Big Xing (works on regular raids too) / Dingdang's Shop (Affinity 5, stock 1)
 - Kept on death while equipped in its slot; not if it's just in the backpack
 
 ## Stats
@@ -35,7 +35,7 @@ They soak fire and detonate when they fade or fall, so where and when you throw 
 ## Soul Burst (Passive)
 
 - Every soul warrior detonates when it **fades or falls**
-- **45 ghost damage** within **3m**
+- **45 spirit damage** within **3m**
 - **Never harms you or your allies**
 - All three on one pack: 135 total
 

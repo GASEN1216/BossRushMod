@@ -295,11 +295,35 @@ namespace BossRush
                     added++;
                 }
 
+                if (added > 0)
+                {
+                    InvalidateSlotsDictionary(item.Slots);
+                }
+
                 ModBehaviour.DevLog("[EquipmentHelper] 已为 " + item.name + " 添加 " + added + " 个宝石槽位 (Gem 标签已设置)");
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[EquipmentHelper] ConfigureGemSlots 出错: " + e.Message + "\n" + e.StackTrace);
+            }
+        }
+
+        private static void InvalidateSlotsDictionary(SlotCollection slots)
+        {
+            if (slots == null) return;
+            try
+            {
+                // GetSlot(string) 在先判重时会把空字典写进 _cachedSlotsDictionary，后续 Add 不会刷新。
+                FieldInfo dictField = typeof(SlotCollection).GetField(
+                    "_cachedSlotsDictionary", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (dictField != null)
+                {
+                    dictField.SetValue(slots, null);
+                }
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[EquipmentHelper] 重置 Slot 字典失败: " + e.Message);
             }
         }
 

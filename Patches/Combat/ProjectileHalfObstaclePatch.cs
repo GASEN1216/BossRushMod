@@ -13,6 +13,12 @@ namespace BossRush
     [HarmonyPatch(typeof(Projectile), "Init", new System.Type[] { typeof(ProjectileContext) })]
     public static class BossRushProjectileInitPatch
     {
+        [HarmonyPrefix]
+        public static void Prefix(ref ProjectileContext _context)
+        {
+            BestiarySlingshot.ApplyWoodenBoltChance(ref _context);
+        }
+
         [HarmonyPostfix]
         public static void Postfix(Projectile __instance)
         {

@@ -15,12 +15,50 @@ namespace BossRush
             if (frame != _staticCanRunFrame)
             {
                 _staticCanRunFrame = frame;
-                _staticCanRunResult = SceneRuntimeGate.CanRunGameplayRuntimeNow(
-                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+                string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                _staticCanRunResult = SceneRuntimeGate.CanRunGameplayRuntimeNow(sceneName) &&
+                                      SceneRuntimeGate.HasLevelManagerThrottled(sceneName);
             }
             return _staticCanRunResult;
         }
 
+        private const int LevelManagerProbeIntervalMs = 1000;
+        private static readonly System.Reflection.FieldInfo _levelManagerInstanceField = typeof(LevelManager).GetField(
+            "instance", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        private static int _nextLevelManagerProbeTick;
+        private static string _levelManagerProbeScene;
+
+        /// <summary>
+        /// 当前有没有官方 LevelManager（关卡服务）。官方开局动画、选难度、片尾这几个场景没有它，
+        /// 而官方 <c>LevelManager.Instance</c> 在实例为空时<b>每读一次都整场景扫描</b>（FindFirstObjectByType），
+        /// <c>CharacterMainControl.Main</c> 也经过它；Mod 各模块每帧读十几次，过场动画就成了幻灯片
+        /// （2026-12-11 玩家反馈「开新档的开局动画、通关动画、选难度界面帧数极低」）。
+        /// 这里先读官方缓存的私有静态字段（不扫描）；为空时每个场景每秒最多扫一次，扫到后官方自己会缓存。
+        /// 字段没解析到（官方改名）时放行，退回旧行为，不把正常关卡挡住。
+        /// </summary>
+        internal static bool HasLevelManagerThrottled(string sceneName)
+        {
+            if (_levelManagerInstanceField == null || _levelManagerInstanceField.GetValue(null) as LevelManager != null)
+                return true;
+
+            int now = Environment.TickCount;
+            if (!string.Equals(sceneName, _levelManagerProbeScene, StringComparison.Ordinal))
+            {
+                _levelManagerProbeScene = sceneName;
+                _nextLevelManagerProbeTick = now;
+            }
+            if (unchecked(now - _nextLevelManagerProbeTick) < 0)
+            {
+                return false;
+            }
+
+            _nextLevelManagerProbeTick = unchecked(now + LevelManagerProbeIntervalMs);
+            return LevelManager.Instance != null;
+        }
+
+#if BOSSRUSH_DEV
+        internal static int FishingSourceHandle;
+#endif
         internal const string StoneOutpostResourceScenePath = "Assets/StoneOutpost/StoneOutpost.unity";
         private const string BaseRootSceneName = "Base";
         private const string BaseSceneName = "Base_SceneV2";
@@ -39,6 +77,10 @@ namespace BossRush
         /// </summary>
         internal static bool IsModResourceScene(UnityEngine.SceneManagement.Scene scene)
         {
+#if BOSSRUSH_DEV
+            // 同一个码头在正常基地流程是关卡。仅排除本次附加加载获得的句柄，直至卸载回调结束。
+            if (FishingSourceHandle != 0 && scene.handle == FishingSourceHandle) return true;
+#endif
             return string.Equals(scene.path, StoneOutpostResourceScenePath, StringComparison.OrdinalIgnoreCase);
         }
 

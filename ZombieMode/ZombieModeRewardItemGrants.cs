@@ -1,3 +1,4 @@
+using System;
 using Duckov.Utilities;
 // ============================================================================
 // ZombieModeRewardItemGrants.cs - 丧尸模式物品与契约奖励
@@ -156,7 +157,7 @@ namespace BossRush
 
             if (granted > 0)
             {
-                owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_RepairPackReceived"));
+                ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_RepairPackReceived"), ZombieModeInkBannerTone.Alert);
                 return true;
             }
 
@@ -215,7 +216,9 @@ namespace BossRush
 
         private bool GrantZombieModeContractGearDealRewardOnly()
         {
-            bool granted = GrantZombieModeContractGearDealGunWithAmmo();
+            bool granted = runState.StarterLoadout == ZombieModeStarterLoadout.Melee
+                ? GrantZombieModeContractGearDealMeleeWeapon()
+                : GrantZombieModeContractGearDealGunWithAmmo();
             granted |= GrantZombieModeContractGearDealArmorOrHelmet();
             if (!granted)
             {
@@ -223,6 +226,19 @@ namespace BossRush
             }
 
             return granted;
+        }
+
+        private bool GrantZombieModeContractGearDealMeleeWeapon()
+        {
+            int minQuality = ZombieModeContractGearDealMinQuality;
+            int maxQuality = GetZombieModeContractGearDealMaxQuality();
+            if (TryGiveRandomItemByTags(ZombieModeRewardTagMeleeWeapon, minQuality, maxQuality))
+            {
+                NotificationText.Push(L10n.T("BossRush_ZombieMode_Reward_RandomMeleeWeapon"));
+                return true;
+            }
+
+            return false;
         }
 
         private bool GrantZombieModeContractGearDealGunWithAmmo()
@@ -402,7 +418,7 @@ namespace BossRush
             {
                 GrantZombieModeFallbackPurificationReward("HighValueSupply", 180);
             }
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Reward_MapEventHighValueAirdrop"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Reward_MapEventHighValueAirdrop"), ZombieModeInkBannerTone.Alert);
         }
 
         internal void SettleZombieModeFailureInsuranceShell(int runId)
@@ -416,6 +432,10 @@ namespace BossRush
             float keepRatio = Mathf.Clamp(runState.InsuranceState.RandomKeepRatio, 0f, 0.80f);
             Item specified = runState.InsuranceState.SpecifiedKeepItem;
             runState.PurificationPoints = 0;
+            runState.RemainingInvestedPoints = 0;
+            runState.InvestedCashRemainder = 0L;
+            runState.EarnedPurificationPoints = 0;
+            runState.LastSpendFromInvestedPoints = 0;
             if (keepRatio <= 0f && specified == null)
             {
                 runState.InsuranceState.Reset();
@@ -622,36 +642,19 @@ namespace BossRush
                     return false;
                 }
 
-                Item ammoItem = ItemAssetsCollection.InstantiateSync(chosenTypeId);
-                if (ammoItem == null)
-                {
-                    return false;
-                }
+                if (totalCount <= 0) return false;
+                CharacterMainControl player = CharacterMainControl.Main;
+                if (player == null) return false;
+                int granted = GiveAmmoStack(chosenTypeId, totalCount, player);
+                if (granted <= 0) return false;
 
-                // 官方 StackCount 会夹到 MaxStackCount：普通子弹给一整组，火箭弹这类不堆叠 / 小堆叠的重弹药只剩一两发。
-                // 不堆叠的物品设数量会报官方错误日志，只给可堆叠的设。
-                if (ammoItem.Stackable)
-                {
-                    try { ammoItem.StackCount = totalCount; } catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] ammoItem.StackCount 设置失败: " + e.Message); }
-                }
-                int granted = ammoItem.StackCount;
-                ItemUtilities.SendToPlayer(ammoItem, true, true);
-
+                // 重弹药的单堆容量很小，已交付的弹量要计入本次购买，即使后续补堆失败。
                 int minimumRounds = Mathf.Min(totalCount, ZombieModeTuning.HeavyAmmoMinimumRounds);
-                for (int guard = 0; granted < minimumRounds && guard < minimumRounds; guard++)
+                while (granted < minimumRounds)
                 {
-                    Item extra = ItemAssetsCollection.InstantiateSync(chosenTypeId);
-                    if (extra == null)
-                    {
-                        break;
-                    }
-
-                    if (extra.Stackable)
-                    {
-                        try { extra.StackCount = minimumRounds - granted; } catch (System.Exception) { }
-                    }
-                    granted += Mathf.Max(1, extra.StackCount);
-                    ItemUtilities.SendToPlayer(extra, true, true);
+                    int extra = GiveAmmoStack(chosenTypeId, minimumRounds - granted, player);
+                    if (extra <= 0) break;
+                    granted += extra;
                 }
                 return true;
             }
@@ -660,6 +663,22 @@ namespace BossRush
                 ModBehaviour.DevLog("[ZombieMode] 发放起始弹药失败: " + e.Message);
                 return false;
             }
+        }
+
+        private static int GiveAmmoStack(int typeId, int requested, CharacterMainControl player)
+        {
+            Item item = null;
+            try
+            {
+                item = ItemAssetsCollection.InstantiateSync(typeId);
+                if (item == null) return 0;
+                if (item.Stackable) item.StackCount = requested;
+                int rounds = item.StackCount;
+                if (rounds > 0 && SkyIslandInventoryTransaction.TryDeliver(item, player)) return rounds;
+            }
+            catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] 弹药投递失败: " + e.Message); }
+            SkyIslandInventoryTransaction.DestroyUnowned(item);
+            return 0;
         }
 
         /// <summary>
@@ -764,6 +783,219 @@ namespace BossRush
 
             ItemUtilities.SendToPlayer(item, false, false);
             return true;
+        }
+
+        private int TryGrantZombieModeEnemyDropCaliberAmmo(int requestedRounds)
+        {
+            if (requestedRounds <= 0)
+            {
+                return 0;
+            }
+
+            CharacterMainControl player = CharacterMainControl.Main;
+            Inventory inventory = player != null && player.CharacterItem != null ? player.CharacterItem.Inventory : null;
+            if (player == null || inventory == null || inventory.Content == null)
+            {
+                return 0;
+            }
+
+            string caliber = TryReadZombieModeItemCaliber(TryGetZombieModePreferredWeaponForMerchantAmmo());
+            if (string.IsNullOrEmpty(caliber))
+            {
+                caliber = runState.StarterAmmoCaliber;
+            }
+            if (string.IsNullOrEmpty(caliber))
+            {
+                return 0;
+            }
+
+            // 先合并进背包内已有、同口径且未满堆的弹药，绝不额外占格。
+            for (int i = 0; i < inventory.Content.Count; i++)
+            {
+                Item existing = inventory.Content[i];
+                if (existing == null || !existing.Stackable || existing.StackCount >= existing.MaxStackCount)
+                {
+                    continue;
+                }
+
+                if (!ItemHasZombieModeTag(existing, "Ammo") && !ItemHasZombieModeTag(existing, "Bullet"))
+                {
+                    continue;
+                }
+
+                string existingCaliber = TryReadZombieModeItemCaliber(existing);
+                if (!string.Equals(existingCaliber, caliber, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int effectiveRounds = existing.MaxStackCount <= 10
+                    ? Mathf.Min(requestedRounds, ZombieModeTuning.MaxHeavyDropAmmoRounds)
+                    : requestedRounds;
+                int room = existing.MaxStackCount - existing.StackCount;
+                int add = Mathf.Clamp(effectiveRounds, 0, room);
+                if (add > 0)
+                {
+                    existing.StackCount += add;
+                    return add;
+                }
+            }
+
+            // 背包尚无同口径可合并堆且仍有空格时，补发一小堆（不掉地塞屏）。
+            if (inventory.GetFirstEmptyPosition(0) < 0)
+            {
+                return 0;
+            }
+
+            int beforeCount = inventory.Content.Count;
+            if (TryGiveZombieModeAmmo(caliber, requestedRounds, 1, 2))
+            {
+                if (inventory.Content.Count > beforeCount)
+                {
+                    Item addedItem = inventory.Content[inventory.Content.Count - 1];
+                    if (addedItem != null)
+                    {
+                        return addedItem.Stackable ? Mathf.Max(1, addedItem.StackCount) : 1;
+                    }
+                }
+                return requestedRounds;
+            }
+
+            return 0;
+        }
+
+        private void RefillZombieModeEliteLootboxInventory(int runId, InteractableLootbox lootbox, int minQuality, int maxQuality)
+        {
+            if (!IsZombieModeRunValid(runId) || lootbox == null || lootbox.Inventory == null)
+            {
+                return;
+            }
+
+            int targetCount = UnityEngine.Random.Range(1, 4);
+            bool isMelee = runState.StarterLoadout == ZombieModeStarterLoadout.Melee;
+            string caliber = !isMelee ? TryReadZombieModeItemCaliber(TryGetZombieModePreferredWeaponForMerchantAmmo()) : string.Empty;
+            if (!isMelee && string.IsNullOrEmpty(caliber))
+            {
+                caliber = runState.StarterAmmoCaliber;
+            }
+
+            for (int i = 0; i < targetCount; i++)
+            {
+                int typeId = -1;
+                int ammoRounds = 0;
+                int roll = UnityEngine.Random.Range(0, 100);
+                if (isMelee)
+                {
+                    string[] meleeTags;
+                    if (roll < 30) meleeTags = ZombieModeDropTagMeleeWeapon;
+                    else if (roll < 55) meleeTags = ZombieModeDropTagArmor;
+                    else if (roll < 70) meleeTags = ZombieModeDropTagHelmet;
+                    else if (roll < 85) meleeTags = ZombieModeDropTagMedical;
+                    else if (roll < 93) meleeTags = ZombieModeDropTagFood;
+                    else meleeTags = ZombieModeDropTagDrink;
+                    typeId = FindRandomItemTypeByTags(meleeTags, minQuality, maxQuality);
+                }
+                else
+                {
+                    if (roll < 30 && !string.IsNullOrEmpty(caliber))
+                    {
+                        typeId = PickZombieModeAmmoTypeForCaliber(caliber, minQuality, maxQuality, true);
+                        ammoRounds = UnityEngine.Random.Range(30, 61);
+                    }
+                    else
+                    {
+                        string[] gunTags;
+                        if (roll < 50) gunTags = ZombieModeDropTagGun;
+                        else if (roll < 68) gunTags = ZombieModeDropTagArmor;
+                        else if (roll < 82) gunTags = ZombieModeDropTagMedical;
+                        else if (roll < 91) gunTags = ZombieModeDropTagFood;
+                        else gunTags = ZombieModeDropTagDrink;
+                        typeId = FindRandomItemTypeByTags(gunTags, minQuality, maxQuality);
+                    }
+                }
+
+                if (typeId <= 0)
+                {
+                    typeId = FindRandomItemTypeByTags(null, minQuality, maxQuality);
+                }
+                if (typeId <= 0)
+                {
+                    continue;
+                }
+
+                Item item = null;
+                try
+                {
+                    item = ItemAssetsCollection.InstantiateSync(typeId);
+                    if (item == null)
+                    {
+                        continue;
+                    }
+
+                    if (ammoRounds > 0 && item.Stackable)
+                    {
+                        item.StackCount = Mathf.Clamp(ammoRounds, 1, Mathf.Max(1, item.MaxStackCount));
+                    }
+
+                    bool addedToInventory = lootbox.Inventory.AddAndMerge(item, 0);
+                    if (!addedToInventory)
+                    {
+                        addedToInventory = lootbox.Inventory.AddItem(item);
+                    }
+
+                    if (addedToInventory)
+                    {
+                        item = null;
+                    }
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog("[ZombieMode] 填充精英战利品匣失败: " + e.Message);
+                }
+                finally
+                {
+                    if (item != null)
+                    {
+                        try { item.DestroyTree(); } catch (Exception ex) { ModBehaviour.DevLog("[ZombieMode] elite item.DestroyTree 失败: " + ex.Message); }
+                    }
+                }
+            }
+
+            try
+            {
+                lootbox.needInspect = true;
+                lootbox.Inventory.NeedInspection = true;
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] elite lootbox needInspect 标记失败: " + e.Message);
+            }
+        }
+
+        private static int CalculateZombieModeLootboxStarValue(InteractableLootbox lootbox, int unreadableInventoryValue)
+        {
+            if (lootbox == null || lootbox.Inventory == null || lootbox.Inventory.Content == null)
+            {
+                return unreadableInventoryValue;
+            }
+
+            long totalRaw = 0L;
+            List<Item> content = lootbox.Inventory.Content;
+            for (int i = 0; i < content.Count; i++)
+            {
+                Item item = content[i];
+                if (item != null)
+                {
+                    totalRaw += System.Math.Max(0L, item.GetTotalRawValue());
+                }
+            }
+
+            if (totalRaw <= 0L)
+            {
+                return 0;
+            }
+
+            return Mathf.Clamp(Mathf.CeilToInt(totalRaw / 150f), 15, 120);
         }
     }
 }

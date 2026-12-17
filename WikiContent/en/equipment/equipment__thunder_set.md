@@ -8,13 +8,14 @@ A 2-piece lightning set built around shock healing and close-range counters; les
 
 ### Set Pieces
 
-- **Thunder Horn** (helmet): quality 6, Head Armor +5, Storm Protection +1, item ID 500055
-- **Thunder Armor** (body armor): quality 6, Body Armor +5, Storm Protection +1, item ID 500056
+- **Thunder Horn** (helmet): quality 6, Head Armor +5, Storm Protection +1
+- **Thunder Armor** (body armor): quality 6, Body Armor +5, Storm Protection +1
 - Durability 100, repairable at the workbench; drops on death.
 
 ### How to Get It
 
-- **Storm Zone boss drop**: Four Horsemen, Koko Koko and similar, 20% for each piece; vanilla raids count too.
+- **Storm Zone boss drop**: Four Horsemen, Koko Koko and similar, 20% for each piece; regular raids count too.
+- **Craft them**: when neither piece drops, these bosses sometimes drop a Thunder Horn or Thunder Armor blueprint instead (only ones you haven't registered and aren't carrying); register it at the Workbench.
 - **Dingdang's Shop**: from affinity 6, 30000 each, 1 per shop visit.
 
 ### 2-Piece Effect: Thunder's Wrath

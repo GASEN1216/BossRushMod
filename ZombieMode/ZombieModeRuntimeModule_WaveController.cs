@@ -99,6 +99,11 @@ namespace BossRush
             {
                 TryHandleZombieModeSafeZonePlayerAttack(runId, damageInfo, victim);
                 HandleZombieModeOptionHealthHurt(runId, health, damageInfo, victim, marker);
+                if (horde != null) horde.NoteMemberHurt(victim, damageInfo);
+                if (damageInfo.fromCharacter == CharacterMainControl.Main && !damageInfo.isFromBuffOrEffect)
+                {
+                    ZombieModeCombatVfx.TrySpawnLineageHitSpark(runId, victim.transform.position, runState.OptionRuntime);
+                }
                 if (marker.IsBoss)
                 {
                     HandleZombieModeBossHurt(runId, marker, victim);
@@ -206,6 +211,7 @@ namespace BossRush
             UnregisterZombieModeEnemyInstanceId(character);
 
             runState.LivingZombieCount = Mathf.Max(0, runState.LivingZombieCount - 1);
+            runState.TotalRunKills++;
             if (!marker.IsBoss)
             {
                 runState.LivingNormalZombieCount = Mathf.Max(0, runState.LivingNormalZombieCount - 1);
@@ -233,6 +239,8 @@ namespace BossRush
             {
                 try { HandleZombieModeBossDeathEffects(runId, marker, character); }
                 catch (Exception exception) { LogZombieModeWaveFailure("BossDeathEffects", exception); }
+                try { ZombieModeCombatVfx.SpawnDeathShockwave(runId, character.transform.position, true, BossRushInkColors.Cinnabar); }
+                catch (Exception exception) { LogZombieModeWaveFailure("BossShockwaveVfx", exception); }
                 try { TrySpawnZombieModeBossDrop(runId, marker, character.transform.position); }
                 catch (Exception exception) { LogZombieModeWaveFailure("BossDrop", exception); }
                 if (runState.CombatPhase == ZombieModeCombatPhase.Combat &&
@@ -248,6 +256,12 @@ namespace BossRush
             {
                 try { HandleZombieModeEliteDeathEffects(runId, marker, character); }
                 catch (Exception exception) { LogZombieModeWaveFailure("EliteDeathEffects", exception); }
+                try
+                {
+                    GrantZombieModeFieldRequisitionCharges(1, "EliteKill");
+                    ZombieModeCombatVfx.SpawnDeathShockwave(runId, character.transform.position, false, BossRushInkColors.Ember);
+                }
+                catch (Exception exception) { LogZombieModeWaveFailure("EliteVfxRequisition", exception); }
             }
             else if (marker.EnemyKind == ZombieModeEnemyKind.Special)
             {
@@ -284,6 +298,11 @@ namespace BossRush
             runState.BeaconChanneling = false;
             runState.BeaconChannelStartTime = 0f;
             runState.ExtractionChanneling = false;
+            if (!initial)
+            {
+                int waveReqGrant = ZombieModeTuning.BaseWaveRequisitionGrant + ZombieModeMetaService.GetBonusWaveRequisitions();
+                GrantZombieModeFieldRequisitionCharges(waveReqGrant, "WavePreparation");
+            }
             CreateZombieModeSafeZone(runId);
             CleanupZombieModeEnemiesNearPlayerSafeZone(runId, "BeginPreparation");
             EnsureZombieModeAmbientZombiePopulation(runId);
@@ -296,7 +315,7 @@ namespace BossRush
             string text = initial
                 ? L10n.T("BossRush_ZombieMode_Banner_PreparationStarted")
                 : L10n.T("BossRush_ZombieMode_Banner_PreparationNextWave");
-            owner.ShowBigBanner(text);
+            ZombieModeInkBanner.Show(text, ZombieModeInkBannerTone.Info);
         }
 
         internal void TickZombieModeWaveController(float deltaTime)
@@ -306,13 +325,20 @@ namespace BossRush
                 return;
             }
 
+            // 尸团能延迟整波结算。任务成功或超时后停止计时，避免每帧重复发支援令或扣血、加污染。
+            bool objectiveFinished = runState.ObjectiveTimedOut || IsZombieModeObjectiveCompleted();
             // 达标推进不能依赖又一次死亡回调，也不能被安全区表现 / 驱逐异常挡住。
             if (ZombieModePhaseGuards.IsCombatRunning(runState.CombatPhase) &&
                 ((runState.CurrentWaveKillTarget > 0 && runState.CurrentWaveKills >= runState.CurrentWaveKillTarget) ||
-                 (IsZombieModeBossWave(runState.CurrentWave) && runState.CurrentWaveBossesRemaining <= 0)))
+                 (IsZombieModeBossWave(runState.CurrentWave) && runState.CurrentWaveBossesRemaining <= 0) ||
+                 objectiveFinished))
             {
                 CompleteZombieModeWave(runState.RunId);
-                return;
+                // 尸团压着本波时结算还没开始：仍在战斗阶段就照常往下跑安全区驱逐与战斗更新。
+                if (runState.CombatPhase != ZombieModeCombatPhase.Combat)
+                {
+                    return;
+                }
             }
             if (runState.CombatPhase == ZombieModeCombatPhase.Settling)
             {
@@ -328,6 +354,10 @@ namespace BossRush
             if (ZombieModePhaseGuards.IsCombatRunning(runState.CombatPhase))
             {
                 TickZombieModeAmbientZombiePressure(runState.RunId, deltaTime);
+                if (!objectiveFinished && TickZombieModeWaveObjective(runState.RunId, deltaTime))
+                {
+                    CompleteZombieModeWave(runState.RunId);
+                }
                 return;
             }
 
@@ -378,11 +408,25 @@ namespace BossRush
             {
                 runState.CurrentWaveKillTarget = Mathf.Max(1, GetZombieModeBaseWaveKillTarget());
             }
+            RunZombieModeWaveSideEffect("WaveObjective", () => InitializeZombieModeWaveObjective(runId));
             ReleaseZombieModeSafeZoneThreatSuppression();
             RunZombieModeWaveSideEffect("PendingEliteSquad", () => { SpawnPendingZombieModeEliteSquad(runId); });
 
             RunZombieModeWaveSideEffect("WaveIncomingBanner", () =>
-                owner.ShowBigBanner(string.Format(L10n.T("BossRush_ZombieMode_Banner_WaveIncoming"), runState.CurrentWave)));
+            {
+                // 波次标题只走水墨书法横幅（HUD 上方），不再另出一条同文的大字通知。
+                string waveBannerTitle = string.Format(L10n.T("BossRush_ZombieMode_Banner_WaveIncoming"), runState.CurrentWave);
+                string objectiveSub = bossWave
+                    ? string.Format(L10n.T("BossRush_ZombieMode_Banner_SubBoss"), runState.CurrentWaveBossesRemaining)
+                    : (runState.ObjectiveActive
+                        ? ZombieModeRuntimeModule.GetZombieModeObjectiveTitle(runState.CurrentWaveObjective)
+                        : L10n.T("BossRush_ZombieMode_Banner_SubNormal"));
+                ZombieModeCombatVfx.ShowWaveCalligraphyBanner(
+                    bossWave,
+                    IsZombieModeMilestoneWave(runState.CurrentWave),
+                    waveBannerTitle,
+                    objectiveSub);
+            });
             if (bossWave)
             {
                 SpawnZombieModeBossWaveAsync(runId, runState.CurrentWaveBossesRemaining).Forget();
@@ -483,14 +527,11 @@ namespace BossRush
                 return;
             }
 
-            if (runState.CombatPhase == ZombieModeCombatPhase.Combat)
+            if (runState.CombatPhase == ZombieModeCombatPhase.Combat &&
+                IsZombieModeKillCountWave() &&
+                runState.CurrentWaveKills >= runState.CurrentWaveKillTarget)
             {
-                bool bossWave = IsZombieModeBossWave(runState.CurrentWave);
-                int remainingToKill = runState.CurrentWaveKillTarget - runState.CurrentWaveKills;
-                if (!bossWave && remainingToKill <= 0)
-                {
-                    return;
-                }
+                return;
             }
 
             runState.PeriodicSpawnTimer += deltaTime;
@@ -584,13 +625,19 @@ namespace BossRush
                 GetZombieModeNormalZombiePopulationLimit());
         }
 
+        private bool IsZombieModeKillCountWave()
+        {
+            return runState.CurrentWaveObjective == ZombieModeWaveObjectiveType.KillCount &&
+                   !IsZombieModeBossWave(runState.CurrentWave);
+        }
+
         internal int GetZombieModeAmbientPressureTarget()
         {
             int pacingWave = GetZombieModePacingWave();
             int target = GetZombieModeWavePressureTarget(pacingWave);
             if (runState.CombatPhase == ZombieModeCombatPhase.Combat)
             {
-                if (!IsZombieModeBossWave(runState.CurrentWave))
+                if (IsZombieModeKillCountWave())
                 {
                     int remainingToKill = Mathf.Max(
                         0,
@@ -869,6 +916,7 @@ namespace BossRush
 
         private void HandleZombieModeBossDefeated(int runId, ZombieModeEnemyRuntimeMarker marker, CharacterMainControl character)
         {
+            runState.RunBossKills++;
             runState.CurrentWaveBossesRemaining = Mathf.Max(0, runState.CurrentWaveBossesRemaining - 1);
             for (int i = 0; i < runState.CurrentWaveBossInstances.Count; i++)
             {
@@ -907,12 +955,25 @@ namespace BossRush
                 return;
             }
 
+            // 尸团还在（集结或成型）：本波先不结算，等它被打垮、打散或到时自己散了（每帧的达标检查会再进来）。
+            if (horde != null && horde.HoldsWave)
+            {
+                horde.HurryOpener();
+                return;
+            }
+
+            runState.LastCompletedWave = runState.CurrentWave;
+            runState.NextWaveRiftOverdrivePending = false;
             runState.CombatPhase = ZombieModeCombatPhase.Settling;
             bool bossNode = IsZombieModeBossWave(runState.CurrentWave);
             if (bossNode)
             {
                 runState.PollutionFromNatural++;
             }
+
+            RunZombieModeWaveSideEffect("Milestone", () => CheckZombieModeWaveMilestone(runId));
+            RunZombieModeWaveSideEffect("CleanupObjective", () => CleanupZombieModeWaveObjectiveState(true));
+            RunZombieModeWaveSideEffect("RollNextObjective", () => RollNextZombieModeWaveObjective(runState.CurrentWave));
 
             RunZombieModeWaveSideEffect("WaveClearSafeZoneCleanup",
                 () => { CleanupZombieModeEnemiesNearPlayerSafeZone(runId, "CompleteWave"); });
@@ -925,7 +986,7 @@ namespace BossRush
             });
 
             RunZombieModeWaveSideEffect("WaveClearedBanner", () =>
-                owner.ShowBigBanner(string.Format(L10n.T("BossRush_ZombieMode_Banner_WaveCleared"), runState.CurrentWave)));
+                ZombieModeInkBanner.Show(string.Format(L10n.T("BossRush_ZombieMode_Banner_WaveCleared"), runState.CurrentWave), ZombieModeInkBannerTone.Alert));
             TryStartZombieModeSettlement(runId);
         }
 
@@ -985,6 +1046,7 @@ namespace BossRush
                 }
 
                 ForceCollectZombieModePendingPurificationStars(runId);
+                FlushZombieModeAggregatedDropBubble(true);
                 ShowZombieModeRewardSelection(runId, bossNode);
             }
             finally
@@ -1039,7 +1101,7 @@ namespace BossRush
             if (created <= 0)
             {
                 if (BossRushCoop.IsConnected) DeliverCoopZombiePoints(totalValue);
-                else runState.PurificationPoints += totalValue;
+                else AddZombieModeEarnedPurificationPoints(totalValue);
             }
         }
 
@@ -1051,7 +1113,9 @@ namespace BossRush
             }
 
             runState.CombatPhase = ZombieModeCombatPhase.FailedExit;
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_Failed"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_Failed"), ZombieModeInkBannerTone.Alert);
+            // 模式马上清掉、回基地以空幕布切图：先给切图幕布留下「丧尸 · 倒下」。
+            BossRushCurtainRuntimeModule.NoteLeaving(BossRushCurtainTheme.Zombie, true);
             owner.CleanupZombieModeForRuntimeModule(ZombieModeFailureReason.PlayerDeath);
             try
             {

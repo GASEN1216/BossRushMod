@@ -204,11 +204,11 @@ namespace BossRush
             Debug.Log("[BossRush] 装备抢救 reason=" + reason + " candidates=" + candidates.Count
                 + " restored=" + restored + " preserved=" + preserved + " skipped=" + skipped);
             if (restored > 0)
-                NotificationText.Push(string.Format(L10n.T("读档时没装上的 {0} 件 BossRush 装备已经放回。",
-                    "{0} BossRush item(s) that failed to load have been put back."), restored));
+                NotificationText.Push(string.Format(L10n.T("读档时没装上的 {0} 件「异象」装备已经放回。",
+                    "{0} Anomaly item(s) that failed to load have been put back."), restored));
             if (preserved > 0)
-                NotificationText.Push(string.Format(L10n.T("有 {0} 件 BossRush 装备这次读不出来，已原样放进仓库，下次进档会恢复。",
-                    "{0} BossRush item(s) couldn't load this time. They were kept in storage as-is and will come back next time you load."), preserved));
+                NotificationText.Push(string.Format(L10n.T("有 {0} 件「异象」装备这次读不出来，已原样放进仓库，下次进档会恢复。",
+                    "{0} Anomaly item(s) couldn't load this time. They were kept in storage as-is and will come back next time you load."), preserved));
         }
 
         /// <summary>开始重建时的存档槽、关卡、主角与角色物品都没变，原装备槽的父物品也还在。</summary>
@@ -314,7 +314,7 @@ namespace BossRush
             return result;
         }
 
-        private static bool IsFallbackShell(Item item)
+        internal static bool IsFallbackShell(Item item)
         {
             return item != null && item.name == FallbackNamePrefix + item.TypeID;
         }

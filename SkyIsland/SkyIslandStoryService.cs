@@ -490,7 +490,7 @@ namespace BossRush
             { message = L10n.T("手记没记上，稍后再试。", "Couldn't save the note. Try again shortly."); return false; }
             MarkPending(false);
             LogTiming("note", marker);
-            message = L10n.T("已记进这个存档的群岛手记。", "Saved to this save's archipelago journal.");
+            message = L10n.T("已记入群岛手记。", "Recorded in your archipelago journal.");
             return true;
         }
 

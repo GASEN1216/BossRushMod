@@ -15,6 +15,11 @@
 //     凑齐全图系列所需件数的中位数从约 400 降到约 250，同时还会掉重复件给玩家卖或送。
 //   - 主角枪械只有爆头才暴击（官方 ItemAgent_Gun 对主角把暴击率改成「瞄头 = 1，否则 = 0」），
 //     枪械暴击率加成对玩家无效；竞技场系列改加爆头伤害。
+// 2026-12-14 owner 拍板（玩家反馈「集齐的属性太低」）：系列加成整体上调，另加整本集齐的收尾加成。
+//   - 单图系列开出约 27 件就齐，两个全图系列约 250 件；全图系列给格子与爆头这类最值钱的。
+//   - 负重、格子合计 +7 kg / +4 格，与官方天赋树持平；跑速、换弹、爆头这类百分比属性不超过 10%，
+//     不压过龙头盔（爆头 +10%）这些要占装备位的来源。
+//   - 加成每次按已集齐的系列现算、不进存档，老档自动拿到新数值。
 // ============================================================================
 
 using System;
@@ -129,6 +134,8 @@ namespace BossRush
         {
             CollectibleSeriesInfo info = CollectibleCatalog.GetSeries(series);
             if (info == null || !info.CountsForSet) return 0;
+            // 望月川是两组地图藏品合成一套，十八件整套仍须高于单卖合计。
+            if (series == CollectibleSeries.Moonwatch) return LocalSeriesCash * 2;
             return info.Local ? LocalSeriesCash : GlobalSeriesCash;
         }
 
@@ -150,22 +157,49 @@ namespace BossRush
         // 枪械暴击率对主角无效（主角只有爆头算暴击），竞技场系列用爆头伤害 GunCritDamageGain：乘在暴击倍率上。
         private static readonly SeriesBonus[] Bonuses =
         {
-            new SeriesBonus("Stamina", 5f, false, "体力上限 +5", "Max stamina +5"),
-            new SeriesBonus("MaxWeight", 1f, false, "负重上限 +1 kg", "Carry weight +1 kg"),
-            new SeriesBonus("FoodGain", 0.05f, false, "食物与饮水效果 +5%", "Food and drink effects +5%"),
-            new SeriesBonus("HealGain", 0.05f, false, "治疗效果 +5%", "Healing received +5%"),
-            new SeriesBonus("RunSpeed", 0.02f, true, "奔跑速度 +2%", "Run speed +2%"),
-            new SeriesBonus("ReloadSpeedGain", 0.03f, false, "换弹速度 +3%", "Reload speed +3%"),
-            new SeriesBonus("StaminaRecoverRate", 0.05f, true, "体力恢复 +5%", "Stamina recovery +5%"),
-            new SeriesBonus("MaxWater", 5f, false, "水分上限 +5", "Max hydration +5"),
-            new SeriesBonus("HearingAbility", 0.05f, false, "听觉 +5%", "Hearing +5%"),
-            new SeriesBonus("GunCritDamageGain", 0.05f, false, "爆头伤害 +5%", "Headshot damage +5%"),
+            new SeriesBonus("Stamina", 15f, false, "体力上限 +15", "Max stamina +15"),
+            new SeriesBonus("MaxWeight", 4f, false, "负重上限 +4 kg", "Carry weight +4 kg"),
+            new SeriesBonus("FoodGain", 0.15f, false, "食物与饮水效果 +15%", "Food and drink effects +15%"),
+            new SeriesBonus("HealGain", 0.15f, false, "治疗效果 +15%", "Healing received +15%"),
+            new SeriesBonus("RunSpeed", 0.05f, true, "奔跑速度 +5%", "Run speed +5%"),
+            new SeriesBonus("ReloadSpeedGain", 0.1f, false, "换弹速度 +10%", "Reload speed +10%"),
+            new SeriesBonus("StaminaRecoverRate", 0.15f, true, "体力恢复 +15%", "Stamina recovery +15%"),
+            new SeriesBonus("MaxWater", 20f, false, "水分上限 +20", "Max hydration +20"),
+            new SeriesBonus("HearingAbility", 0.15f, false, "听觉 +15%", "Hearing +15%"),
+            new SeriesBonus("GunCritDamageGain", 0.1f, false, "爆头伤害 +10%", "Headshot damage +10%"),
+            new SeriesBonus("InventoryCapacity", 3f, false, "背包格数 +3", "Backpack slots +3"),
+        };
+
+        // 官方 FogOfWarManager 直接使用 CharacterMainControl.ViewDistance。
+        private static readonly SeriesBonus MoonwatchBonus = new SeriesBonus(
+            "ViewDistance", .1f, true, "视野距离 +10%", "View distance +10%");
+
+        /// <summary>
+        /// 整本集齐（发过大奖，CollectionBookData.FullPaid）再加的收尾加成。
+        /// 背包格数：官方 SetItem 进场景时按当时（未挂加成）的格数设容量，LateUpdate 只在容量变小时挤出多的东西；
+        /// 加成挂上只会扩容，换人重挂在同一帧里先摘后挂，官方看不到中间值。
+        /// </summary>
+        internal static readonly SeriesBonus[] FullAlbumBonuses =
+        {
+            new SeriesBonus("MaxWeight", 3f, false, "负重上限 +3 kg", "Carry weight +3 kg"),
             new SeriesBonus("InventoryCapacity", 1f, false, "背包格数 +1", "Backpack slots +1"),
         };
+
+        /// <summary>收尾加成连成一句，给集齐提示用。</summary>
+        internal static string FullAlbumBonusText
+        {
+            get
+            {
+                string[] parts = new string[FullAlbumBonuses.Length];
+                for (int i = 0; i < parts.Length; i++) parts[i] = FullAlbumBonuses[i].Text;
+                return string.Join(L10n.T("、", ", "), parts);
+            }
+        }
 
         internal static SeriesBonus BonusOf(CollectibleSeries series)
         {
             int index = (int)series;
+            if (series == CollectibleSeries.Moonwatch) return CollectibleCatalog.GetSeries(series) != null ? MoonwatchBonus : null;
             return index >= 0 && index < Bonuses.Length ? Bonuses[index] : null;
         }
 

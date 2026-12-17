@@ -141,8 +141,11 @@ namespace BossRush
                     delegate { return IsPresent && !IsTalking && entry.CanTalk(); }, delegate { Talk(entry, false); });
                 SphereCollider sensor = x.GetComponent<SphereCollider>();
                 if (sensor != null) { sensor.radius = 1f; sensor.isTrigger = true; }
+                NPCInteractionGroupHelper.PrepareGroupedInteractionOwner(x, LastShiftRaidScene.LogTag); // 「末班车」委托挂在这一组里
             });
             if (talk == null) throw new InvalidOperationException("余响对话点创建失败");
+            List<InteractableBase> group = NPCInteractionGroupHelper.GetOrCreateGroupList(talk, LastShiftRaidScene.LogTag);
+            if (group != null) NpcQuestRuntimeModule.RegisterGiverHost(NpcQuestCatalog.YuXiang, talk, group);
         }
 
         internal void Talk(LastShiftEntryInteractable entry, bool boarding)
@@ -271,10 +274,20 @@ namespace BossRush
 
             internal async UniTask<bool> Ending()
             {
-                try { if (await Show(LastShiftText.YuXiangEnding, "_Ending")) return true; }
-                catch (OperationCanceledException) when (cancelledByPlayer) { }
+                bool finished = false;
+                try
+                {
+                    if (await Show(LastShiftText.YuXiangEnding, "_Ending")) finished = true;
+                }
+                catch (OperationCanceledException) when (cancelledByPlayer) { finished = true; }
                 // 只跳过已交票后的收尾。先前明确选了上车才会继续发车。
-                return cancelledByPlayer && IsCurrent;
+                if (finished && IsCurrent)
+                {
+                    try { Duckov.UI.NotificationText.Push(LastShiftText.NoteAddedNotice); }
+                    catch { }
+                    return true;
+                }
+                return false;
             }
 
             private void OnCancel(UIInputEventData data)
@@ -325,7 +338,7 @@ namespace BossRush
             var marker = new GameObject("LastShiftMapMarker");
             marker.transform.SetParent(root, false);
             SimplePointOfInterest poi = marker.AddComponent<SimplePointOfInterest>();
-            poi.Color = BossRushUIColors.WarningText;
+            poi.Color = BossRushHudColors.WarningText;
             poi.ScaleFactor = 1.25f;
             poi.IsArea = false;
             return poi;
@@ -346,17 +359,15 @@ namespace BossRush
             {
                 item = ItemAssetsCollection.InstantiateSync(BandageTypeId);
                 if (item == null) return false;
-                ItemUtilities.SendToPlayer(item, false, false);
+                if (SkyIslandInventoryTransaction.TryDeliver(item, player))
+                {
+                    bandageRaid = raid;
+                    return true;
+                }
             }
-            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 绷带投递通知：" + e.Message); }
-            if (item == null) return false;
-            if (item.InInventory == null && item.PluggedIntoSlot == null)
-            {
-                try { item.Drop(player, true); }
-                catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 绷带落地失败：" + e.Message); return false; }
-            }
-            bandageRaid = raid;
-            return true;
+            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 绷带投递失败：" + e.Message); }
+            SkyIslandInventoryTransaction.DestroyUnowned(item);
+            return false;
         }
 
     }

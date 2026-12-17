@@ -20,9 +20,9 @@
 
 ## 发行包来源
 
-同一夹具用真实 `BuildPlans`、`tools/resource_release_manifest.json` 和 `tools/item_bundle_inventory.json` 检查按需注册来源。按精确路径核对发行清单及快照，由包中的根 Item 核对 TypeID，由装备工厂实际的名称规则核对分包模型键。有已发行根 Item 的类型不能只剩克隆兜底。冒险家日志按 special loader 认可的根物件名称接受会在注册时校正的旧 ID，残日盾片按作者模型和运行时物品分开核对。
+同一夹具用真实 `BuildPlans`、`tools/resource_release_manifest.json` 和 `tools/item_bundle_inventory.json` 检查按需注册来源。按精确路径核对发行清单及快照，由包中的根 Item 核对 TypeID，由装备工厂实际的名称规则核对分包模型键。有已发行根 Item 的类型不能只剩克隆兜底。冒险家日志按 special loader 认可的根物件名称接受会在注册时校正的旧 ID，残日盾片按作者模型和运行时物品分开核对；百兽志 225 件都走运行时克隆，`bestiary_gear` 只核对是纯模型包（没有根 Item）且每条计划都有克隆兜底，27 个模型名单由 `BestiaryItemsGuard` 钉住。
 
-更新最终发布包后，在安装了 UnityPy 的环境从仓库根目录运行 `python tools/item_bundle_inventory.py --root <发行包所在目录>`。默认读取当前目录的 `Assets`（从仓库根执行），也可用 `--output Build/item_bundle_inventory.json` 生成到临时文件比对。每个相对路径只记一次，快照内容来自包内导出的根 GameObject、Item 的 `typeID` 字段和模型根名称，并附实际文件 SHA-256。
+更新最终发布包后，在安装了 UnityPy 的环境从仓库根目录运行 `python tools/item_bundle_inventory.py --root <发行包所在目录>`。默认读取当前目录的 `Assets`（从仓库根执行），也可用 `--output Build/item_bundle_inventory.json` 生成到临时文件比对。它按 `--root` 下现有的包重写整张表；在缺私有包的工作树里只新增一个包时，别整份重跑，用同一个 `inspect_prefab_roots` 读那一个包、按键排序插进去，保持文件原有的 CRLF（2026-12-01 加 `bestiary_gear` 就是这样补的）。每个相对路径只记一次，快照内容来自包内导出的根 GameObject、Item 的 `typeID` 字段和模型根名称，并附实际文件 SHA-256。
 
 公开 CI 读取快照即可复算代码接线。夹具有包时比对 SHA-256，缺私有包时仍核查注册计划与快照。`python tools/verify_unity_resource_release.py --root <发行包所在目录> --report Build/resource-release-audit.json` 在本地用全部真实发行包复算根数据与哈希，过期快照使核验失败。范围是注册表直接引用的物品包及模型来源，不验证 Unity 运行时绑定、视觉、`FallbackLoader` 的传递依赖或玩家存档。
 

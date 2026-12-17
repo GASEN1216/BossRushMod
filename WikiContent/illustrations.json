@@ -1174,6 +1174,519 @@
       "maxSize": 256,
       "zh": "驱风香",
       "en": "Windward Incense"
+    },
+    "bestiary-biome-groundzero": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_groundzero.png",
+      "webSrc": "/images/scenes/bestiary-biome-groundzero.webp",
+      "maxSize": 1024,
+      "zh": "零号区 · 荒草坡",
+      "en": "Ground Zero · Grass Slope"
+    },
+    "bestiary-biome-warehouse": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_warehouse.png",
+      "webSrc": "/images/scenes/bestiary-biome-warehouse.webp",
+      "maxSize": 1024,
+      "zh": "仓库区 · 货架迷城",
+      "en": "Warehouse · Shelf Maze"
+    },
+    "bestiary-biome-lastshift": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_lastshift.png",
+      "webSrc": "/images/scenes/bestiary-biome-lastshift.webp",
+      "maxSize": 1024,
+      "zh": "末班编组站 · 铁轨尽头",
+      "en": "Last Shift Yard · End of the Line"
+    },
+    "bestiary-biome-farm": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_farm.png",
+      "webSrc": "/images/scenes/bestiary-biome-farm.webp",
+      "maxSize": 1024,
+      "zh": "农场镇 · 麦浪坡",
+      "en": "Farm Town · Wheat Hills"
+    },
+    "bestiary-biome-tidegate": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_tidegate.png",
+      "webSrc": "/images/scenes/bestiary-biome-tidegate.webp",
+      "maxSize": 1024,
+      "zh": "潮闸镇 · 潮间带",
+      "en": "Tidegate · Tideflats"
+    },
+    "bestiary-biome-jlab": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_jlab.png",
+      "webSrc": "/images/scenes/bestiary-biome-jlab.webp",
+      "maxSize": 1024,
+      "zh": "J-Lab · 废弃实验层",
+      "en": "J-Lab · Abandoned Wards"
+    },
+    "bestiary-biome-testarea37": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_testarea37.png",
+      "webSrc": "/images/scenes/bestiary-biome-testarea37.webp",
+      "maxSize": 1024,
+      "zh": "37 号实验区 · 雪原基地",
+      "en": "Test Area 37 · Snowfield Base"
+    },
+    "bestiary-biome-stormzone": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_stormzone.png",
+      "webSrc": "/images/scenes/bestiary-biome-stormzone.webp",
+      "maxSize": 1024,
+      "zh": "风暴区 · 雷暴荒原",
+      "en": "Storm Zone · Thunder Wastes"
+    },
+    "bestiary-biome-skyisland": {
+      "asset": "Assets/wiki_bestiary/bestiary_biome_skyisland.png",
+      "webSrc": "/images/scenes/bestiary-biome-skyisland.webp",
+      "maxSize": 1024,
+      "zh": "天空岛 · 晴岚群岛",
+      "en": "Sky Islands · Clearwind Isles"
+    },
+    "diag-moonwatch": {
+      "asset": "Assets/wiki_diagrams/moonwatch_map_zh.png",
+      "assetEn": "Assets/wiki_diagrams/moonwatch_map_en.png",
+      "webSrc": "/images/diagrams/moonwatch_map_zh.webp",
+      "webSrcEn": "/images/diagrams/moonwatch_map_en.webp",
+      "maxSize": 1024,
+      "zh": "望月川全区分布、过河路线与十处撤离图",
+      "en": "Moonwatch Vale districts, river crossings, and 10 extractions"
+    },
+    "diag-moonwatch-dam": {
+      "asset": "Assets/wiki_diagrams/moonwatch_dam_zh.png",
+      "assetEn": "Assets/wiki_diagrams/moonwatch_dam_en.png",
+      "webSrc": "/images/diagrams/moonwatch_dam_zh.webp",
+      "webSrcEn": "/images/diagrams/moonwatch_dam_en.webp",
+      "maxSize": 1024,
+      "zh": "望月坝送电、泄洪、悬月与导流洞联动图解",
+      "en": "Moonwatch Dam power, flood timing, prop moon, and tunnel links"
+    },
+    "sc-mw-film-1": {
+      "asset": "Assets/ui/Moonwatch/moonwatch_film_frame_1.png",
+      "webSrc": "/images/scenes/sc-mw-film-1.webp",
+      "maxSize": 1024,
+      "zh": "老胶片静帧 · 其一",
+      "en": "Old Film Still I"
+    },
+    "sc-mw-film-2": {
+      "asset": "Assets/ui/Moonwatch/moonwatch_film_frame_2.png",
+      "webSrc": "/images/scenes/sc-mw-film-2.webp",
+      "maxSize": 1024,
+      "zh": "老胶片静帧 · 其二",
+      "en": "Old Film Still II"
+    },
+    "sc-mw-film-3": {
+      "asset": "Assets/ui/Moonwatch/moonwatch_film_frame_3.png",
+      "webSrc": "/images/scenes/sc-mw-film-3.webp",
+      "maxSize": 1024,
+      "zh": "老胶片静帧 · 其三",
+      "en": "Old Film Still III"
+    },
+    "sc-mw-film-4": {
+      "asset": "Assets/ui/Moonwatch/moonwatch_film_frame_4.png",
+      "webSrc": "/images/scenes/sc-mw-film-4.webp",
+      "maxSize": 1024,
+      "zh": "老胶片静帧 · 其四",
+      "en": "Old Film Still IV"
+    },
+    "bossrush_moonwatch_captain": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_captain.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-captain.webp",
+      "zh": "卫队长 · 闸刀",
+      "en": "Captain Breaker"
+    },
+    "bossrush_moonwatch_baitouweng": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_baitouweng.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-baitouweng.webp",
+      "zh": "白头翁",
+      "en": "Old Greyhead"
+    },
+    "bossrush_moonwatch_lasso": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_lasso.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-lasso.webp",
+      "zh": "套索",
+      "en": "Lasso"
+    },
+    "bossrush_moonwatch_zuodihu": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_zuodihu.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-zuodihu.webp",
+      "zh": "坐地虎",
+      "en": "Racketeer"
+    },
+    "bossrush_moonwatch_jinlaba": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_jinlaba.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-jinlaba.webp",
+      "zh": "金喇叭",
+      "en": "Golden Horn"
+    },
+    "bossrush_moonwatch_wangshu": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_wangshu.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-wangshu.webp",
+      "zh": "望舒",
+      "en": "Wangshu"
+    },
+    "bossrush_moonwatch_tailer": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_tailer.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-tailer.webp",
+      "zh": "跟脚",
+      "en": "Tailer"
+    },
+    "bossrush_moonwatch_blaster": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_blaster.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-blaster.webp",
+      "zh": "爆破手",
+      "en": "Blaster"
+    },
+    "bossrush_moonwatch_sawyer": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_sawyer.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-sawyer.webp",
+      "zh": "锯工",
+      "en": "Sawyer"
+    },
+    "bossrush_moonwatch_whistler": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_whistler.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-whistler.webp",
+      "zh": "哨子",
+      "en": "Whistler"
+    },
+    "bossrush_moonwatch_roofcat": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_roofcat.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-roofcat.webp",
+      "zh": "飞猫",
+      "en": "Roof Cat"
+    },
+    "bossrush_moonwatch_pawnbroker": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_pawnbroker.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-pawnbroker.webp",
+      "zh": "朝奉",
+      "en": "Pawnbroker"
+    },
+    "bossrush_moonwatch_wirer": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_wirer.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-wirer.webp",
+      "zh": "布线师傅",
+      "en": "Wirer"
+    },
+    "bossrush_moonwatch_busdriver": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_busdriver.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-busdriver.webp",
+      "zh": "大巴司机",
+      "en": "Coach Driver"
+    },
+    "bossrush_moonwatch_towerscope": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_towerscope.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-towerscope.webp",
+      "zh": "塔哨",
+      "en": "Tower Scope"
+    },
+    "bossrush_moonwatch_signalman": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_signalman.png",
+      "webSrc": "/images/codex/bossrush-moonwatch-signalman.webp",
+      "zh": "信号员",
+      "en": "Signalman"
+    },
+    "sc-mw-access-card": {
+      "asset": "Assets/Items/moonwatch_access_card.png",
+      "webSrc": "/images/scenes/sc-mw-access-card.webp",
+      "maxSize": 512,
+      "zh": "坝区门禁卡",
+      "en": "Dam Access Card"
+    },
+    "sc-mw-armory-key": {
+      "asset": "Assets/Items/moonwatch_armory_key.png",
+      "webSrc": "/images/scenes/sc-mw-armory-key.webp",
+      "maxSize": 512,
+      "zh": "军械库钥匙",
+      "en": "Armory Key"
+    },
+    "sc-mw-lift-crank": {
+      "asset": "Assets/Items/moonwatch_lift_crank.png",
+      "webSrc": "/images/scenes/sc-mw-lift-crank.webp",
+      "maxSize": 512,
+      "zh": "电梯摇把",
+      "en": "Freight Lift Crank"
+    },
+    "sc-mw-duty-armband": {
+      "asset": "Assets/Items/moonwatch_duty_armband.png",
+      "webSrc": "/images/scenes/sc-mw-duty-armband.webp",
+      "maxSize": 512,
+      "zh": "值勤臂章",
+      "en": "Duty Armband"
+    },
+    "sc-mw-film-canister": {
+      "asset": "Assets/Items/moonwatch_film_canister.png",
+      "webSrc": "/images/scenes/sc-mw-film-canister.webp",
+      "maxSize": 512,
+      "zh": "封存片盒",
+      "en": "Sealed Film Canister"
+    },
+    "sc-mw-claim-slip": {
+      "asset": "Assets/Items/moonwatch_claim_slip.png",
+      "webSrc": "/images/scenes/sc-mw-claim-slip.webp",
+      "maxSize": 512,
+      "zh": "取景领片联",
+      "en": "Location Claim Slip"
+    },
+    "sc-mw-master-negative": {
+      "asset": "Assets/Items/moonwatch_master_negative.png",
+      "webSrc": "/images/scenes/sc-mw-master-negative.webp",
+      "maxSize": 512,
+      "zh": "原片母带",
+      "en": "Master Negative Reel"
+    },
+    "sc-mw-uncut-reel": {
+      "asset": "Assets/Items/moonwatch_uncut_reel.png",
+      "webSrc": "/images/scenes/sc-mw-uncut-reel.webp",
+      "maxSize": 512,
+      "zh": "没剪的最后一卷",
+      "en": "Uncut Final Reel"
+    },
+    "sc-mw-breaker-blade": {
+      "asset": "Assets/Items/moonwatch_breaker_blade.png",
+      "webSrc": "/images/scenes/sc-mw-breaker-blade.webp",
+      "maxSize": 512,
+      "zh": "闸刀",
+      "en": "Breaker Blade"
+    },
+    "sc-mw-pressure-lance": {
+      "asset": "Assets/Items/moonwatch_pressure_lance.png",
+      "webSrc": "/images/scenes/sc-mw-pressure-lance.webp",
+      "maxSize": 512,
+      "zh": "泄压水枪",
+      "en": "Pressure Lance"
+    },
+    "sc-mw-arrival-bell": {
+      "asset": "Assets/Items/moonwatch_arrival_bell.png",
+      "webSrc": "/images/scenes/sc-mw-arrival-bell.webp",
+      "maxSize": 512,
+      "zh": "到站铃",
+      "en": "Arrival Bell"
+    },
+    "sc-mw-flood-vest": {
+      "asset": "Assets/Items/moonwatch_flood_vest.png",
+      "webSrc": "/images/scenes/sc-mw-flood-vest.webp",
+      "maxSize": 512,
+      "zh": "防汛救生衣",
+      "en": "Flood Life Vest"
+    },
+    "sc-mw-ash-treads": {
+      "asset": "Assets/Items/moonwatch_ash_treads.png",
+      "webSrc": "/images/scenes/sc-mw-ash-treads.webp",
+      "maxSize": 512,
+      "zh": "踏灰",
+      "en": "Ash Treads"
+    },
+    "sc-mw-bear-trap": {
+      "asset": "Assets/Items/moonwatch_bear_trap.png",
+      "webSrc": "/images/scenes/sc-mw-bear-trap.webp",
+      "maxSize": 512,
+      "zh": "捕兽夹",
+      "en": "Bear Trap"
+    },
+    "sc-mw-bamboo-basket": {
+      "asset": "Assets/Items/moonwatch_bamboo_basket.png",
+      "webSrc": "/images/scenes/sc-mw-bamboo-basket.webp",
+      "maxSize": 512,
+      "zh": "竹背篓",
+      "en": "Bamboo Pack Basket"
+    },
+    "sc-mw-guide-bullhorn": {
+      "asset": "Assets/Items/moonwatch_guide_bullhorn.png",
+      "webSrc": "/images/scenes/sc-mw-guide-bullhorn.webp",
+      "maxSize": 512,
+      "zh": "讲解喇叭",
+      "en": "Guide's Bullhorn"
+    },
+    "sc-mw-lunar-goggles": {
+      "asset": "Assets/Items/moonwatch_lunar_goggles.png",
+      "webSrc": "/images/scenes/sc-mw-lunar-goggles.webp",
+      "maxSize": 512,
+      "zh": "测月员目镜",
+      "en": "Lunar Surveyor's Goggles"
+    },
+    "sc-mw-col-clapperboard": {
+      "asset": "Assets/Items/collectible_mw_clapperboard.png",
+      "webSrc": "/images/scenes/sc-mw-col-clapperboard.webp",
+      "maxSize": 256,
+      "zh": "第 7 场场记板",
+      "en": "Scene 7 Clapperboard"
+    },
+    "sc-mw-col-commuter-ticket": {
+      "asset": "Assets/Items/collectible_mw_commuter_ticket.png",
+      "webSrc": "/images/scenes/sc-mw-col-commuter-ticket.webp",
+      "maxSize": 256,
+      "zh": "坝区通勤月票",
+      "en": "Dam Commuter Pass"
+    },
+    "sc-mw-col-worker-badge": {
+      "asset": "Assets/Items/collectible_mw_worker_badge.png",
+      "webSrc": "/images/scenes/sc-mw-col-worker-badge.webp",
+      "maxSize": 256,
+      "zh": "41 号工牌",
+      "en": "Worker Tag No. 41"
+    },
+    "sc-mw-col-siren-lens": {
+      "asset": "Assets/Items/collectible_mw_siren_lens.png",
+      "webSrc": "/images/scenes/sc-mw-col-siren-lens.webp",
+      "maxSize": 256,
+      "zh": "泄洪警报灯罩",
+      "en": "Spillway Siren Lens"
+    },
+    "sc-mw-col-film-splicer": {
+      "asset": "Assets/Items/collectible_mw_film_splicer.png",
+      "webSrc": "/images/scenes/sc-mw-col-film-splicer.webp",
+      "maxSize": 256,
+      "zh": "胶片剪接器",
+      "en": "Film Splicer"
+    },
+    "sc-mw-col-generator-plate": {
+      "asset": "Assets/Items/collectible_mw_generator_plate.png",
+      "webSrc": "/images/scenes/sc-mw-col-generator-plate.webp",
+      "maxSize": 256,
+      "zh": "3 号机组铭牌",
+      "en": "Unit 3 Nameplate"
+    },
+    "sc-mw-col-director-megaphone": {
+      "asset": "Assets/Items/collectible_mw_director_megaphone.png",
+      "webSrc": "/images/scenes/sc-mw-col-director-megaphone.webp",
+      "maxSize": 256,
+      "zh": "导演的扩音喇叭",
+      "en": "Director's Megaphone"
+    },
+    "sc-mw-col-moon-shard": {
+      "asset": "Assets/Items/collectible_mw_moon_shard.png",
+      "webSrc": "/images/scenes/sc-mw-col-moon-shard.webp",
+      "maxSize": 256,
+      "zh": "假月亮的一角",
+      "en": "Shard of the Prop Moon"
+    },
+    "sc-mw-col-merit-rosette": {
+      "asset": "Assets/Items/collectible_mw_merit_rosette.png",
+      "webSrc": "/images/scenes/sc-mw-col-merit-rosette.webp",
+      "maxSize": 256,
+      "zh": "「浇坝立功」大红花",
+      "en": "Dam Builder's Rosette"
+    },
+    "sc-mw-col-abacus": {
+      "asset": "Assets/Items/collectible_mw_abacus.png",
+      "webSrc": "/images/scenes/sc-mw-col-abacus.webp",
+      "maxSize": 256,
+      "zh": "厂长的算盘",
+      "en": "Factory Director's Abacus"
+    },
+    "sc-mw-col-vet-stethoscope": {
+      "asset": "Assets/Items/collectible_mw_vet_stethoscope.png",
+      "webSrc": "/images/scenes/sc-mw-col-vet-stethoscope.webp",
+      "maxSize": 256,
+      "zh": "兽医的听诊器",
+      "en": "Vet's Stethoscope"
+    },
+    "sc-mw-col-fang-string": {
+      "asset": "Assets/Items/collectible_mw_fang_string.png",
+      "webSrc": "/images/scenes/sc-mw-col-fang-string.webp",
+      "maxSize": 256,
+      "zh": "盗猎的兽牙串",
+      "en": "Poacher's Fang Necklace"
+    },
+    "sc-mw-col-eave-tile": {
+      "asset": "Assets/Items/collectible_mw_eave_tile.png",
+      "webSrc": "/images/scenes/sc-mw-col-eave-tile.webp",
+      "maxSize": 256,
+      "zh": "从库区捞上来的瓦当",
+      "en": "Reservoir Eave Tile"
+    },
+    "sc-mw-col-storyteller-block": {
+      "asset": "Assets/Items/collectible_mw_storyteller_block.png",
+      "webSrc": "/images/scenes/sc-mw-col-storyteller-block.webp",
+      "maxSize": 256,
+      "zh": "茶馆的醒木",
+      "en": "Teahouse Clapper"
+    },
+    "sc-mw-col-souvenir-magnet": {
+      "asset": "Assets/Items/collectible_mw_souvenir_magnet.png",
+      "webSrc": "/images/scenes/sc-mw-col-souvenir-magnet.webp",
+      "maxSize": 256,
+      "zh": "「望月坝 · 夜游」冰箱贴",
+      "en": "Moonwatch Dam Night Tour Magnet"
+    },
+    "sc-mw-col-model-dam": {
+      "asset": "Assets/Items/collectible_mw_model_dam.png",
+      "webSrc": "/images/scenes/sc-mw-col-model-dam.webp",
+      "maxSize": 256,
+      "zh": "沙盘上的小坝",
+      "en": "Miniature Dam"
+    },
+    "sc-mw-col-laser-reflector": {
+      "asset": "Assets/Items/collectible_mw_laser_reflector.png",
+      "webSrc": "/images/scenes/sc-mw-col-laser-reflector.webp",
+      "maxSize": 256,
+      "zh": "激光测距反射镜",
+      "en": "Laser Reflector"
+    },
+    "sc-mw-col-moon-chart": {
+      "asset": "Assets/Items/collectible_mw_moon_chart.png",
+      "webSrc": "/images/scenes/sc-mw-col-moon-chart.webp",
+      "maxSize": 256,
+      "zh": "二十年的月位图",
+      "en": "Twenty Years of Moon Charts"
+    },
+    "sc-mw-ach-count-heads": {
+      "asset": "Assets/achievement/ach_moonwatch_count_heads.png",
+      "webSrc": "/images/scenes/sc-mw-ach-count-heads.webp",
+      "maxSize": 256,
+      "zh": "先数人",
+      "en": "Count Heads First"
+    },
+    "sc-mw-ach-attendance": {
+      "asset": "Assets/achievement/ach_moonwatch_attendance.png",
+      "webSrc": "/images/scenes/sc-mw-ach-attendance.webp",
+      "maxSize": 256,
+      "zh": "全勤",
+      "en": "Perfect Attendance"
+    },
+    "sc-mw-ach-breaker": {
+      "asset": "Assets/achievement/ach_moonwatch_breaker.png",
+      "webSrc": "/images/scenes/sc-mw-ach-breaker.webp",
+      "maxSize": 256,
+      "zh": "闸刀落地",
+      "en": "Breaker Down"
+    },
+    "sc-mw-ach-moonfall": {
+      "asset": "Assets/achievement/ach_moonwatch_moonfall.png",
+      "webSrc": "/images/scenes/sc-mw-ach-moonfall.webp",
+      "maxSize": 256,
+      "zh": "月落",
+      "en": "Moonfall"
+    },
+    "sc-mw-ach-no-tracks": {
+      "asset": "Assets/achievement/ach_moonwatch_no_tracks.png",
+      "webSrc": "/images/scenes/sc-mw-ach-no-tracks.webp",
+      "maxSize": 256,
+      "zh": "雪地无痕",
+      "en": "No Tracks in the Snow"
+    },
+    "sc-mw-ach-beasts-loose": {
+      "asset": "Assets/achievement/ach_moonwatch_beasts_loose.png",
+      "webSrc": "/images/scenes/sc-mw-ach-beasts-loose.webp",
+      "maxSize": 256,
+      "zh": "放虎归山",
+      "en": "Back to the Wild"
+    },
+    "sc-mw-ach-no-toll": {
+      "asset": "Assets/achievement/ach_moonwatch_no_toll.png",
+      "webSrc": "/images/scenes/sc-mw-ach-no-toll.webp",
+      "maxSize": 256,
+      "zh": "一分不交",
+      "en": "Not a Penny"
+    },
+    "sc-mw-ach-untouched": {
+      "asset": "Assets/achievement/ach_moonwatch_untouched.png",
+      "webSrc": "/images/scenes/sc-mw-ach-untouched.webp",
+      "maxSize": 256,
+      "zh": "片叶不沾",
+      "en": "Untouched"
+    },
+    "sc-mw-ach-face-moon": {
+      "asset": "Assets/achievement/ach_moonwatch_face_moon.png",
+      "webSrc": "/images/scenes/sc-mw-ach-face-moon.webp",
+      "maxSize": 256,
+      "zh": "对月",
+      "en": "Facing the Moon"
     }
   },
   "entries": {
@@ -1201,6 +1714,27 @@
     "map__lastshiftyard": [
       { "at": 3, "mode": "section-end", "kind": "figure", "keys": ["diag-lastshift"] },
       { "at": 10, "mode": "after-heading", "kind": "gallery", "keys": ["sc-lastshift-stamp", "sc-lastshift-stub"] }
+    ],
+    "map__moonwatch": [
+      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["diag-moonwatch"] },
+      { "at": 5, "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-film-1", "sc-mw-film-2", "sc-mw-film-3", "sc-mw-film-4"] },
+      { "at": 7, "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-col-clapperboard", "sc-mw-col-commuter-ticket", "sc-mw-col-worker-badge", "sc-mw-col-siren-lens", "sc-mw-col-film-splicer", "sc-mw-col-generator-plate", "sc-mw-col-director-megaphone", "sc-mw-col-moon-shard"] },
+      { "at": 7, "mode": "section-end", "kind": "gallery", "keys": ["sc-mw-col-merit-rosette", "sc-mw-col-abacus", "sc-mw-col-vet-stethoscope", "sc-mw-col-fang-string", "sc-mw-col-eave-tile", "sc-mw-col-storyteller-block", "sc-mw-col-souvenir-magnet", "sc-mw-col-model-dam", "sc-mw-col-laser-reflector", "sc-mw-col-moon-chart"] },
+      { "at": 8, "mode": "section-end", "kind": "gallery", "keys": ["sc-mw-ach-count-heads", "sc-mw-ach-attendance", "sc-mw-ach-breaker", "sc-mw-ach-moonfall", "sc-mw-ach-no-tracks", "sc-mw-ach-beasts-loose", "sc-mw-ach-no-toll", "sc-mw-ach-untouched", "sc-mw-ach-face-moon"] }
+    ],
+    "map__moonwatch_dam": [
+      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["diag-moonwatch-dam"] }
+    ],
+    "map__moonwatch_chiefs": [
+      { "at": 2, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_captain"] },
+      { "at": 3, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_baitouweng"] },
+      { "at": 4, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_lasso"] },
+      { "at": 5, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_zuodihu"] },
+      { "at": 6, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_jinlaba"] },
+      { "at": 7, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_wangshu"] },
+      { "at": 8, "mode": "after-heading", "kind": "gallery", "keys": ["bossrush_moonwatch_tailer", "bossrush_moonwatch_blaster", "bossrush_moonwatch_sawyer", "bossrush_moonwatch_whistler", "bossrush_moonwatch_roofcat", "bossrush_moonwatch_pawnbroker", "bossrush_moonwatch_wirer", "bossrush_moonwatch_busdriver", "bossrush_moonwatch_towerscope", "bossrush_moonwatch_signalman"] },
+      { "at": 10, "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-access-card", "sc-mw-armory-key", "sc-mw-lift-crank", "sc-mw-duty-armband", "sc-mw-film-canister", "sc-mw-claim-slip", "sc-mw-master-negative", "sc-mw-uncut-reel"] },
+      { "at": 11, "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-breaker-blade", "sc-mw-pressure-lance", "sc-mw-arrival-bell", "sc-mw-flood-vest", "sc-mw-ash-treads", "sc-mw-bear-trap", "sc-mw-bamboo-basket", "sc-mw-guide-bullhorn", "sc-mw-lunar-goggles"] }
     ],
     "boss__overview": [
       { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["dragondescendant", "boss_dragonking", "boss_phantomwitch", "portrait-champion"] }
@@ -1412,6 +1946,9 @@
     ],
     "equipment__viper_dagger": [
       { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-viper-dagger"] }
+    ],
+    "system__bestiary": [
+      { "at": 1, "mode": "section-end", "kind": "gallery", "keys": ["bestiary-biome-groundzero", "bestiary-biome-warehouse", "bestiary-biome-lastshift", "bestiary-biome-farm", "bestiary-biome-tidegate", "bestiary-biome-jlab", "bestiary-biome-testarea37", "bestiary-biome-stormzone", "bestiary-biome-skyisland"] }
     ]
   }
 }

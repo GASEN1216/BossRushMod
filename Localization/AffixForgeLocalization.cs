@@ -133,8 +133,8 @@ namespace BossRush
             Add(map, "KeepOneUnlocked", "至少要留一个未锁定的词缀槽。",
                 "At least one affix slot must stay unlocked.");
             Add(map, "Unknown", "未知词缀", "Unknown Affix");
-            Add(map, "UnknownDesc", "这条词缀来自其它版本，本版本无法解析它的效果。",
-                "This affix comes from another version and cannot be interpreted here.");
+            Add(map, "UnknownDesc", "这道铭纹太过古旧，眼下辨不出功效。",
+                "This engraving is too worn to read right now.");
 
             Add(map, "SlotCountFormat", "词缀槽 {0}", "Affix slots: {0}");
             Add(map, "LockCostFormat", "锁定需要 {0} 颗词缀熔石", "Locking costs {0} Affix Forge Stones");

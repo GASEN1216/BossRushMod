@@ -234,7 +234,8 @@ namespace BossRush
             }
             if (fullNow)
                 ShowMessage(L10n.T("整本收藏册都凑齐了。那位老收藏家寄来奖金 ", "The whole album is complete. The old collector sent ")
-                    + CollectibleTuning.AllSeriesCash.ToString("N0") + L10n.T("。", " cash."));
+                    + CollectibleTuning.AllSeriesCash.ToString("N0") + L10n.T("，另外", " cash. Also: ")
+                    + CollectibleTuning.FullAlbumBonusText + L10n.T("。", "."));
         }
 
         private void ShowMessage(string text)

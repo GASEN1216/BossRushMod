@@ -237,18 +237,24 @@ namespace BossRush
                     wishText = wishText.Substring(0, MAX_CHARS);
                 }
 
+                // 12-16 起的生日活动周：写进飞书「心愿内容」时前面加【生日】，飞书表结构不变（BirthdayCalendar）。
+                if (BirthdayCalendar.FestivalNow)
+                {
+                    wishText = BirthdayCalendar.BlessingTag + wishText;
+                }
+
                 // 获取玩家名
                 string playerName;
                 if (isAnonymous)
                 {
-                    playerName = L10n.T("匿名玩家", "Anonymous");
+                    playerName = L10n.T("无名旅鸭", "Nameless Wanderer");
                 }
                 else
                 {
                     playerName = ModBehaviour.TryGetSteamPersonaName();
                     if (string.IsNullOrEmpty(playerName))
                     {
-                        playerName = L10n.T("匿名玩家", "Anonymous");
+                        playerName = L10n.T("无名旅鸭", "Nameless Wanderer");
                     }
                 }
 

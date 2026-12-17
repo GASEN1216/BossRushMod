@@ -3,7 +3,8 @@
 不变式（规则写在 Integration/ModItemIcons.cs 文件头，repowiki《物品图标统一入口》）：
 1. 注册计划（BossRushDynamicItemRegistry.BuildPlans）里的每个物品号，图标名恰好声明一次：
    ModItemIcons.LegacyIconName 的 case、模块定义表（天空岛物品 / 头目装备、潮闸镇、末班编组站、后山）、
-   收集品表（collectible_<key>）与收藏册；不在注册计划里的物品号不得声明图标。
+   收集品表（collectible_<key>）与收藏册、百兽志的图标名表（BestiaryItemCatalogText.IconNames，下标 = 物品号 − First）；
+   不在注册计划里的物品号不得声明图标。
 2. 声明的图标都登记在 tools/production_icon_manifest.json；清单里的 Assets/Items 图标没有孤儿。
 3. ItemAssetsCollection.AddDynamicEntry 只出现在 BossRushDynamicItemRegistry.Publish 里，且先套图标再注册。
 4. 生产代码不再按路径读物品图标、不写 Item.Icon、不复制图标贴图、不保留旧注入入口；
@@ -33,14 +34,20 @@ MODULE_TABLES = (
     ("Integration/SkyIsland/SkyIslandItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
     ("SkyIsland/SkyIslandBossRules.cs", "private static readonly SkyIslandBossGearSpec[] gearSpecs =", "internal static SkyIslandBossGearSpec[] GearSpecs"),
     ("Integration/Tidegate/TidegateItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
+    ("Integration/Moonwatch/MoonwatchItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
     ("Integration/LastShift/LastShiftItems.cs", "private static Definition[] Definitions", "private static Definition GetDefinition("),
     ("Integration/BackMountain/BackMountainItems.cs", "private static Definition[] BuildDefinitions()", "internal static Definition GetDefinition("),
 )
 
 # ModItemIcons.TryGetIconName 必须问到的每个来源。
 PROVIDERS = ("LegacyIconName(typeId)", "SkyIslandItems.IconNameOf(typeId)", "SkyIslandBossGearIconName(typeId)",
-             "TidegateItems.IconNameOf(typeId)", "LastShiftItems.IconNameOf(typeId)", "BackMountainIconName(typeId)",
-             "CollectibleItems.IconNameOf(typeId)")
+             "TidegateItems.IconNameOf(typeId)", "MoonwatchItems.IconNameOf(typeId)", "LastShiftItems.IconNameOf(typeId)", "BackMountainIconName(typeId)",
+             "CollectibleItems.IconNameOf(typeId)", "BestiaryItems.IconNameOf(typeId)")
+
+# 鸭科夫百兽志 225 件：号段由 BestiaryItemIds 的 First 与六个类别件数算出，图标名按号序列在 IconNames 表里。
+BESTIARY_IDS = "Integration/Bestiary/BestiaryItemIds.cs"
+BESTIARY_ICONS = "Integration/Bestiary/BestiaryItemCatalogText.cs"
+BESTIARY_COUNTS = ("MaterialCount", "ConsumableCount", "EquipmentCount", "BlueprintCount", "BannerCount", "CritterCount")
 
 # `.Icon =` 写的是界面卡片 / 选项自己的字段，不是 Item.Icon（逐个核对过）。
 UI_ICON_FIELD_FILES = {
@@ -48,7 +55,6 @@ UI_ICON_FIELD_FILES = {
     "PetNest/PetNestUIMuseumPage.cs",
     "PetNest/PetNestUINestPage.cs",
     "PetNest/PetNestUIPages.cs",
-    "Integration/Reforge/ReforgeUIManager_AffixForgePanel.cs",
 }
 
 # 可以出现 "Assets/Items/" 字面量的文件：只有统一入口本身（ItemFactory.GetSprite 里恒 miss 的按路径兜底已删）。
@@ -170,6 +176,27 @@ def validate(root=ROOT):
             errors.append("无法解析收集品物品号范围")
         else:
             expected |= set(range(first, last + 1))
+        # 连续段之后的「年礼」（每年随 12 月礼包送一件，2026-12-09 起）逐个列在 CollectibleTypeIds() 的 keepsakes 数组里。
+        keepsakes = re.search(r"int\[\]\s+keepsakes\s*=\s*\{([^}]*)\}", body(REGISTRY, "private static int[] CollectibleTypeIds()"))
+        if not keepsakes:
+            errors.append("无法解析年礼物品号（CollectibleTypeIds 的 keepsakes 数组）")
+        else:
+            for token in re.findall(r"[\w.]+", keepsakes.group(1)):
+                value = int(token) if token.isdigit() else ref_value(token)
+                if value is None:
+                    errors.append("年礼物品号解析失败: " + token)
+                else:
+                    expected.add(value)
+    bestiary_first = None
+    if "BestiaryTypeIds()" in plans:
+        bestiary_first = ref_value("BestiaryItemIds.First")
+        counts = [ref_value("BestiaryItemIds." + name) for name in BESTIARY_COUNTS]
+        if bestiary_first is None or any(c is None for c in counts):
+            errors.append("无法解析百兽志物品号范围")
+            bestiary_first = None
+        else:
+            bestiary_count = sum(counts)
+            expected |= set(range(bestiary_first, bestiary_first + bestiary_count))
     if len(expected) < 200:
         errors.append("注册计划解析到的物品号过少（%d），解析可能失明" % len(expected))
 
@@ -205,8 +232,13 @@ def validate(root=ROOT):
                 current = None
 
     catalog = source("Integration/Collectibles/CollectibleCatalog.cs")
-    for m in re.finditer(r"new CollectibleDefinition\((\d+),\s*\"([a-z0-9_]+)\"", catalog):
-        declare(int(m.group(1)), "collectible_" + m.group(2), "CollectibleCatalog")
+    for m in re.finditer(r"new CollectibleDefinition\(([\w.]+),\s*\"([a-z0-9_]+)\"", catalog):
+        # 连续段写数字；年礼写 BossRushItemIds 常量名
+        type_id = int(m.group(1)) if m.group(1).isdigit() else ref_value(m.group(1))
+        if type_id is None:
+            errors.append("CollectibleCatalog: 物品号解析失败 " + m.group(1))
+        else:
+            declare(type_id, "collectible_" + m.group(2), "CollectibleCatalog")
     book = source("Integration/Collectibles/CollectionBookItem.cs")
     book_id = re.search(r"const int TypeId = ([\w.]+);", book)
     book_icon = re.search(r"const string IconName = \"([a-z0-9_]+)\";", book)
@@ -214,6 +246,30 @@ def validate(root=ROOT):
         errors.append("收藏册的物品号或图标名解析失败")
     else:
         declare(ref_value(book_id.group(1)), book_icon.group(1), "CollectionBookItem")
+
+    if bestiary_first is not None:
+        table = re.search(r"static\s+readonly\s+string\[\]\s+IconNames\s*=\s*\{(.*?)\};", source(BESTIARY_ICONS), re.S)
+        if not table:
+            errors.append(BESTIARY_ICONS + ": 找不到 IconNames 表")
+        else:
+            names = re.findall(r"\"([a-z0-9_]+)\"", table.group(1))
+            if len(names) != bestiary_count:
+                errors.append("百兽志图标名 %d 个，号段 %d 件" % (len(names), bestiary_count))
+            for offset, icon in enumerate(names):
+                declare(bestiary_first + offset, icon, "BestiaryItemCatalogText.IconNames")
+        bestiary_of = body("Integration/Bestiary/BestiaryItems.cs", "internal static string IconNameOf(int typeId)")
+        if "BestiaryItemCatalog.IconName(typeId)" not in bestiary_of:
+            errors.append("BestiaryItems.IconNameOf 必须交出 IconNames 表里的图标名")
+        # 弹弓（百兽志号段外的单件）：同收藏册，物品号与图标名各一个常量，经 BestiaryItems.IconNameOf 交出。
+        sling = source("Integration/Bestiary/BestiarySlingshot.cs")
+        sling_id = re.search(r"const int TypeId = ([\w.]+);", sling)
+        sling_icon = re.search(r"const string IconName = \"([a-z0-9_]+)\";", sling)
+        if not sling_id or not sling_icon or ref_value(sling_id.group(1)) is None:
+            errors.append("弹弓的物品号或图标名解析失败")
+        else:
+            declare(ref_value(sling_id.group(1)), sling_icon.group(1), "BestiarySlingshot")
+        if "return BestiarySlingshot.IconName;" not in bestiary_of:
+            errors.append("BestiaryItems.IconNameOf 必须交出弹弓的图标名")
 
     for type_id in sorted(expected):
         rows = declared.get(type_id, [])
@@ -241,7 +297,8 @@ def validate(root=ROOT):
     for token in PROVIDERS:
         if token not in try_get:
             errors.append("ModItemIcons.TryGetIconName 缺少来源 " + token)
-    for path in ("Integration/SkyIsland/SkyIslandItems.cs", "Integration/Tidegate/TidegateItems.cs", "Integration/LastShift/LastShiftItems.cs"):
+    for path in ("Integration/SkyIsland/SkyIslandItems.cs", "Integration/Tidegate/TidegateItems.cs", "Integration/LastShift/LastShiftItems.cs",
+                 "Integration/Moonwatch/MoonwatchItems.cs"):
         if "def.IconName" not in body(path, "internal static string IconNameOf(int typeId)"):
             errors.append(path + ": IconNameOf 必须交出定义表里的 IconName")
     collectible_of = body("Integration/Collectibles/CollectibleItems.cs", "internal static string IconNameOf(int typeId)")

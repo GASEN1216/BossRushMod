@@ -1,6 +1,6 @@
 ## Map Overview
 
-9 arena maps, plus three separate raid maps: Sky Islands · Qinglan by the base boat, Tidegate by raft from the bunker sewer, and Last Shift Yard from the official Hidden Warehouse map.
+9 BossRush arena maps, plus four separate raid maps: Sky Islands · Qinglan by the base boat, Tidegate by raft from the bunker sewer, Last Shift Yard from the official Hidden Warehouse map, and Moonwatch Vale via the Dam Commuter Bus in the base garage (behind door 13).
 
 ### Map List
 
@@ -28,3 +28,11 @@
 - **Faction War**: maps with many spread-out spawn points, so the three-way actually happens.
 - **Blood Hunt**: maps with cover and complex terrain; breaking line of sight saves health.
 - **Speedrun achievements**: the small map you know best; it's route memory.
+
+### Transition Scenes
+
+- Heading to the Sky Islands, Tidegate, Last Shift Yard or Moonwatch Vale, or into any BossRush mode or Zombie Mode, the loading screen is a small scene of that place with your duck standing in front.
+- The duck wears whatever you have on.
+- Setting out, extracting and falling each get their own scene, with different light and words.
+- The setting-out scene waits for a click before the map loads.
+- When you fall, your gear stays in the corpse box, so the duck comes back bare.

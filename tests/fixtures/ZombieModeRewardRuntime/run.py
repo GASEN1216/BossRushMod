@@ -34,7 +34,10 @@ def main():
     effects = read('ZombieModeRewardEffects.cs')
     fields = member(effects, 'internal sealed partial class ZombieModeRuntimeModule')
     source = 'using System; using System.Collections.Generic; using UnityEngine; using ItemStatsSystem; using ItemStatsSystem.Stats;\nnamespace BossRush {\n' + fields
-    source += member(read('ZombieModeModels.cs'), 'public enum ZombieModeRewardType')
+    models = read('ZombieModeModels.cs')
+    for signature in ('public enum ZombieModeCombatPhase', 'public enum ZombieModeRewardType',
+                      'public enum ZombieModeRewardCategory', 'public sealed class ZombieModeRewardNode'):
+        source += member(models, signature) + '\n'
     source += '\ninternal sealed partial class ZombieModeRuntimeModule {\n'
     selections = {
         'ZombieModeRewardNpcServices.cs': [
@@ -42,10 +45,15 @@ def main():
             'public ZombieModeNpcCatalog.MerchantStockEntry[] GetZombieModeMerchantStock(',
             'public int GetZombieModeNpcServicePrice(',
             'public bool TryPurchaseZombieModeMerchantStock(',
+            'private bool TryPurchaseZombieModeGuaranteedMerchantStockFromPool(',
             'public bool TryUseZombieModeNurseService(',
         ],
         'ZombieModeRuntimeModule_RewardCatalogAndSelection.cs': [
             'public bool SpendZombieModePurificationPoints(',
+            'public void SelectZombieModeReward(',
+        ],
+        'ZombieModeRewards.cs': [
+            'internal static ZombieModeRewardCategory GetZombieModeRewardCategory(',
         ],
         'ZombieModeRuntimeModule_Coop.cs': ['internal void RefundZombieModePurificationPoints('],
         'ZombieModeRewardRuntimeModifiers.cs': [
@@ -69,6 +77,7 @@ def main():
         ],
         'ZombieModeRewardEffectsAndNpc.cs': [
             'internal void BindZombieModeTemporaryNpcServices(', 'private GameObject CreateZombieModeTemporaryCourierNpc(',
+            'internal string GetZombieModePendingTemporaryNpcServiceType(',
         ],
         'ZombieModeDropsAndPerformance.cs': [
             'internal void RecycleZombieModeTemporaryNpcs(', 'internal void RecycleZombieModeTemporaryRealNpcs(',
@@ -102,7 +111,7 @@ def main():
     generated = OUT / 'Production.cs'
     generated.write_text(source, encoding='utf-8')
     (OUT / 'production-sha256.json').write_text(json.dumps(hashes, indent=2), encoding='utf-8')
-    sources = [generated, HERE / 'Program.cs', HERE / 'Stubs.cs', HERE / 'SpreadRegression.cs', ROOT / 'Utilities/RunScopedRegistry.cs']
+    sources = [ROOT / 'tests/fixtures/CoopOfflineStubs.cs', generated, HERE / 'Program.cs', HERE / 'Stubs.cs', HERE / 'SpreadRegression.cs', ROOT / 'Utilities/RunScopedRegistry.cs']
     includes = ''.join('<Compile Include="' + escape(str(path), {'"': '&quot;'}) + '" />' for path in sources)
     project = OUT / 'Regression.csproj'
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'

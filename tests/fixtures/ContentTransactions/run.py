@@ -2,7 +2,9 @@
 """Compile current production transaction code against in-memory game adapters."""
 from pathlib import Path
 import hashlib
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,19 +42,14 @@ def main():
     extracted += "}\ninternal static partial class DailyReportRewards {\n"
     extracted += method("Integration/DailyReport/DailyReportRewards.cs", "internal static bool TryGrantBountyCash(long amount, out string failureReason)")
     extracted += "}\n"
-    # 远征入口执行生产页面方法；卡片渲染适配器只记录有没有挂上派遣入口。
-    # 2026-09-24 交互重排：页面快照多了分区与巢页两栏的数据类，一起抽出来原样编译
-    for signature in ("internal sealed class PetNestPageContent", "internal enum PetNestSectionLayout",
-                      "internal sealed class PetNestSection", "internal sealed class PetNestCardData",
-                      "internal sealed class PetNestNestView", "internal sealed class PetNestDetailData",
-                      "internal sealed class PetNestActionData"):
-        extracted += method("PetNest/PetNestUIPages.cs", signature) + "\n"
-    extracted += "internal static partial class PetNestUIPages {\n"
-    extracted += method("PetNest/PetNestUIPages.cs", "internal static PetNestPageContent BuildExpeditionPage(")
-    extracted += "}\ninternal static partial class OfficialQuestProjection {\n"
+    extracted += "internal partial class BirthdayGrant {\n"
+    for signature in ("private void CheckAndGiveDecemberBirthdayCake()", "private List<Item> BuildBirthdayParcel("):
+        extracted += method("Integration/BossRushIntegrationRuntimeModule_BirthdayCake.cs", signature) + "\n"
+    extracted += "}\n"
+    extracted += "internal static partial class OfficialQuestProjection {\n"
     extracted += method("Utilities/OfficialQuests/OfficialQuestProjection.cs", "internal static bool TryCommitDelivery(") + "\n}\n"
     extracted += "internal static partial class PetNestProgressionService {\n"
-    for signature in ("internal static void AddExp(", "internal static bool SettleRunHomecoming(", "private static void ResetRunKillBudget()"):
+    for signature in ("internal static void AddExp(", "private static void AddAdultExp(", "internal static bool SettleRunHomecoming(", "private static void ResetRunKillBudget()"):
         extracted += method("PetNest/PetNestProgressionService.cs", signature) + "\n"
     extracted += "}\ninternal sealed partial class CampaignRuntimeModule {\n"
     final_path = ROOT / "Campaign/CampaignFinalBoss.cs"
@@ -73,22 +70,28 @@ def main():
         "Utilities/OfficialQuests/OfficialQuestBinding.cs", "Utilities/OfficialQuests/OfficialQuestItems.cs",
         "Utilities/OfficialQuests/OfficialQuestItemRules.cs", "SkyIsland/SkyIslandInventoryTransaction.cs",
         "Integration/DailyReport/DailyReportSaveCoordinator.cs",
-        "Integration/BackMountain/RaidMealUsageBehavior.cs",
+        "Integration/BackMountain/RaidMealUsageBehavior.cs", "tests/fixtures/BackMountainUseFinishHostStubs.cs",
         "Integration/BackMountain/ShowcaseService.cs",
+        "Integration/Bestiary/BestiaryItemIds.cs",
         "Integration/BackMountain/ShowcaseDisplayJudges.cs",
         "Common/Lifecycle/BossRushSaveFileThrottle.cs",
         "Common/Infrastructure/BossRushMoneyTransfer.cs",
         "Common/Lifecycle/BossRushSaveCoordinatorEngine.cs",
         "Common/Lifecycle/BossRushSlotJsonStore.cs",
+        "Common/Lifecycle/BossRushSaveCacheCheckpoint.cs",
+        "Bestiary/Save/BestiaryLedger.cs", "Bestiary/Save/BestiaryLedgerRules.cs",
+        "Bestiary/Save/BestiarySaveData.cs", "Bestiary/Save/BestiarySaveCodec.cs",
         "Common/Data/BossRushJsonValue.cs",
         "Utilities/SimpleJsonHelper.cs",
     ] + ["PetNest/" + name + ".cs" for name in (
         "PetNestService", "PetNestModels", "PetNestTuning", "PetNestPersistenceCodec",
         "PetNestPersistence", "PetNestSaveCoordinator", "PetNestHatchService", "PetNestMuseumStats",
-        "PetNestExpeditionService", "PetNestExpeditionSlots", "PetNestBackpackSnapshot", "PetNestBackpackRestoration",
+        "PetNestExpeditionService", "PetNestExpeditionSlots", "PetNestLostCubs", "PetNestBackpackSnapshot", "PetNestBackpackRestoration",
         # 2026-09-20：孵化 roll 与显示名都要用炫彩调色板（纯数据、无 Unity 依赖）
-        "PetNestChroma")]
-    paths = [ROOT / p for p in linked] + [HERE / "Program.cs", HERE / "Stubs.cs", HERE / "QuestDeliveryRegression.cs", HERE / "CampaignDiskRegression.cs", HERE / "CampaignReadinessRegression.cs", HERE / "CampaignResetRegression.cs", HERE / "SoulFeedRegression.cs", OUT / "Extracted.cs"]
+        "PetNestChroma",
+        # 2026-12-09：外出结算记「自己出门」与记忆、满级经验转亲近（纯规则、无 Unity 依赖）
+        "PetNestMemories")]
+    paths = [ROOT / p for p in linked] + [HERE / "Program.cs", HERE / "Stubs.cs", HERE / "QuestDeliveryRegression.cs", HERE / "BirthdayGrantRegression.cs", HERE / "CampaignDiskRegression.cs", HERE / "CampaignReadinessRegression.cs", HERE / "CampaignResetRegression.cs", HERE / "SoulFeedRegression.cs", HERE / "BestiaryLedgerRegression.cs", OUT / "Extracted.cs"]
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><DefineConstants>BOSSRUSH_DEV</DefineConstants><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0067</NoWarn></PropertyGroup><ItemGroup>'
     project += "".join('<Compile Include="' + xml.escape(str(p), {'"': '&quot;'}) + '" />' for p in paths)
     project += "</ItemGroup></Project>"
@@ -97,18 +100,35 @@ def main():
         hashlib.sha256(p.read_bytes()).hexdigest() + " " + str(p.relative_to(ROOT))
         for p in paths + [final_path] if p != OUT / "Extracted.cs") + "\nextracted " + hashlib.sha256(extracted.encode()).hexdigest(), encoding="utf-8")
     sys.path.insert(0, str(ROOT / "tools"))
-    from run_runtime_regressions import run_project_fixture
-    code, output = run_project_fixture(OUT / "ContentTransactions.csproj", OUT / "execution", ROOT)
+    from run_runtime_regressions import run_command
+    # run_project_fixture deletes a passing build, but the cross-process disk cases below must execute
+    # that same fresh TargetPath. Build explicitly into one marked invocation and remove it only after all pass.
+    (OUT / "execution").mkdir(parents=True, exist_ok=True)
+    invocation = Path(tempfile.mkdtemp(prefix="run-", dir=OUT / "execution")).resolve()
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation), encoding="utf-8")
+    binary_dir = invocation / "bin"
+    target_file = invocation / "TargetPath.txt"
+    code, output = run_command(["dotnet", "build", str(OUT / "ContentTransactions.csproj"), "--configuration", "Release",
+                                "--nologo", "--output", str(binary_dir),
+                                "-p:BaseIntermediateOutputPath=" + str(invocation / "obj") + os.sep,
+                                "-target:Build", "-getProperty:TargetPath", "-getResultOutputFile:" + str(target_file)], ROOT)
+    if code:
+        print(output, flush=True)
+        return code
+    target = Path(target_file.read_text(encoding="utf-8-sig").strip()).resolve()
+    if not target.is_relative_to(binary_dir) or not target.is_file():
+        raise RuntimeError("Missing built target: " + str(target))
+    target = str(target)
+    output += "\nExecute fresh TargetPath: " + target + "\nSHA-256: " + hashlib.sha256(Path(target).read_bytes()).hexdigest() + "\n"
+    code, execution_output = run_command(["dotnet", target], ROOT)
+    output += execution_output
     print(output, flush=True)
     (OUT / "result.log").write_text(output, encoding="utf-8")
     if code:
         return code
-    target = next(line.removeprefix("Execute fresh TargetPath: ") for line in output.splitlines()
-                  if line.startswith("Execute fresh TargetPath: "))
-    if not Path(target).is_file():
-        raise RuntimeError("Missing built target: " + target)
     print("Campaign disk process target:", target, hashlib.sha256(Path(target).read_bytes()).hexdigest(), flush=True)
     process_dir = Path(tempfile.mkdtemp(prefix="campaign-process-", dir=OUT))
+    (process_dir / ".bossrush-fixture-run").write_text(str(process_dir.resolve()), encoding="utf-8")
     for scenario in ("accepted", "readback", "completed", "collected", "collect-failure", "final-accepted",
                      "guide-accepted", "guide-experienced", "guide-completed"):
         snapshot = process_dir / (scenario + ".json")
@@ -116,6 +136,7 @@ def main():
             code = subprocess.call(["dotnet", target, "--campaign-disk-" + action, str(snapshot), scenario], cwd=ROOT)
             if code:
                 return code
+    shutil.rmtree(invocation, ignore_errors=True)
     return 0
 
 

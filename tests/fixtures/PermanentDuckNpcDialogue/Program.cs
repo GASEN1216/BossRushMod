@@ -24,6 +24,14 @@ namespace BossRush
         internal PermanentDuckNpcData permanent;
     }
 
+    internal static class MoonwatchRaidScene { internal static bool Enabled; }
+    internal static class TidegateZhabo { internal const string BlueprintId = "tidegate_zhabo"; }
+    internal static class NpcQuestRuntimeModule
+    {
+        internal static int Completed;
+        internal static bool Finished(int id) { return Completed == id; }
+    }
+
     internal static class AffinityManager
     {
         internal const int UNIFIED_MAX_POINTS = 10000;
@@ -348,7 +356,27 @@ internal static class Program
                 var goods = config.GetShopItems();
                 Check(goods.Count == 2 && goods[0].TypeID == BossRushItemIds.TidegateDryBag
                       && goods[1].TypeID == BossRushItemIds.TidegateFlippers,
-                      "闸伯只卖防水袋与鸭蹼脚掌");
+                      "未开放时闸伯只卖防水袋与鸭蹼脚掌");
+                try
+                {
+                    NpcQuestRuntimeModule.Completed = 590265;
+                    Check(config.GetShopItems().Count == 2, "已交任务的档切回正式时隐藏望月川货品");
+                    MoonwatchRaidScene.Enabled = true;
+                    NpcQuestRuntimeModule.Completed = 590264;
+                    Check(config.GetShopItems().Count == 2, "未交第三单不可买望月川货品");
+                    NpcQuestRuntimeModule.Completed = 590265;
+                    var unlocked = config.GetShopItems();
+                    Check(unlocked.Count == 4 && unlocked[2].TypeID == BossRushItemIds.MoonwatchPressureLance
+                        && unlocked[3].TypeID == BossRushItemIds.MoonwatchFloodLifeVest
+                        && unlocked[2].MaxStock == 1 && unlocked[3].MaxStock == 1, "第三单交付后两件各一份");
+                    unlocked.Clear();
+                    Check(config.GetShopItems().Count == 4 && data.shop.items.Count == 2, "库存是副本，蓝图不变");
+                }
+                finally
+                {
+                    MoonwatchRaidScene.Enabled = false;
+                    NpcQuestRuntimeModule.Completed = 0;
+                }
                 Check(goods[0].RequiredLevel == 1 && goods[0].MaxStock == 2 && goods[0].RestockDays == 1
                       && goods[1].RequiredLevel == 4 && goods[1].MaxStock == 1,
                       "防水袋 1 级库存 2、鸭蹼脚掌 4 级库存 1，每个游戏日补货");

@@ -311,10 +311,10 @@ namespace BossRush
         public const string Phase2MessageEN = "The curse spreads. The Phantom Witch swings harder!";
         public const string Phase3MessageCN = "残喘之影：她飘不动了，可还是不肯走。";
         public const string Phase3MessageEN = "Dwindling Wraith: she can't roam anymore, but she won't leave.";
-        public const string SpawnMessageCN = "幽灵女巫出现了！";
-        public const string SpawnMessageEN = "The Phantom Witch has appeared!";
-        public const string DefeatedMessageCN = "幽灵女巫被击败了！";
-        public const string DefeatedMessageEN = "The Phantom Witch has been defeated!";
+        public const string SpawnMessageCN = "寒雾骤起，幽灵女巫拖曳镰影降临战场！";
+        public const string SpawnMessageEN = "A chill mist rises--the Phantom Witch drifts into the fray!";
+        public const string DefeatedMessageCN = "黑雾消散，幽灵女巫的身影终于散去。";
+        public const string DefeatedMessageEN = "The dark mist clears, and the Phantom Witch's silhouette fades away.";
         public static readonly bool TelemetryEnabled = true;
     }
 }

@@ -54,6 +54,8 @@ namespace BossRush
                     }
                 }
 
+                // 尸团与组合技接管中的丧尸由编队摆位，不当卡死传送、不拨离；放回后照常监控。
+                if (IsZombieModeHordeControlled(enemy)) continue;
                 enemyRecoveryMonitor.MonitorEnemyRecovery(enemy, player, marker);
                 CheckZombieModeStackedEnemy(enemy, marker);
             }

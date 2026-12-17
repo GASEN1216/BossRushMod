@@ -59,7 +59,11 @@ namespace UnityEngine
         public void SetActive(bool value) { activeSelf = value; }
     }
     public struct Color { public Color(float r, float g, float b, float a) { } }
-    public static class Time { public static float unscaledTime; }
+    public static class Time
+    {
+        public static float unscaledTime;
+        public static int frameCount { get { return (int)unscaledTime; } }
+    }
 }
 namespace HarmonyLib
 {
@@ -166,8 +170,10 @@ namespace Duckov.Quests
             {
                 Reward row;
                 var money = source as OfficialQuestProjectionReward;
+                var exp = source as OfficialQuestProjectionExpReward;
                 var item = source as OfficialQuestProjectionItemReward;
                 if (money != null) { var r = root.AddComponent<OfficialQuestProjectionReward>(); r.questId = money.questId; r.amount = money.amount; row = r; }
+                else if (exp != null) { var r = root.AddComponent<OfficialQuestProjectionExpReward>(); r.questId = exp.questId; r.amount = exp.amount; row = r; }
                 else { var r = root.AddComponent<OfficialQuestProjectionItemReward>(); r.questId = item.questId; r.typeId = item.typeId; r.amount = item.amount; row = r; }
                 HarmonyLib.AccessTools.Field(typeof(Reward), "id").SetValue(row, source.RewardId);
                 HarmonyLib.AccessTools.Field(typeof(Reward), "master").SetValue(row, copy);
@@ -199,7 +205,7 @@ namespace Duckov.Quests
         private void Completed(Quest quest) { if (active.Remove(quest)) { HistoryQuests.Add(quest); completedQuests.Add(quest.ID); } }
         public object GenerateSaveData()
         {
-            return new SaveData { activeQuestsData = active.Select(q => (object)new Quest.SaveData {id=q.ID}).ToList(),
+            return new SaveData { activeQuestsData = ActiveQuests.Select(q => (object)new Quest.SaveData {id=q.ID}).ToList(),
                 historyQuestsData = HistoryQuests.Select(q => (object)new Quest.SaveData {id=q.ID}).ToList(),
                 completedQuests = completedQuests.ToList(), everInspectedQuest = EverInspectedQuest.ToList() };
         }

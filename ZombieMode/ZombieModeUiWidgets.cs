@@ -118,7 +118,6 @@ namespace BossRush
                 label.enableWordWrapping = false;
                 label.overflowMode = TextOverflowModes.Overflow;
                 label.fontStyle = FontStyles.Bold;
-                BossRushUIKit.ApplyWorldTextOutline(label);
             }
             label.text = text ?? string.Empty;
             labelGroup.alpha = 1f;
@@ -269,8 +268,8 @@ namespace BossRush
             fill = fillObject.AddComponent<Image>();
             BossRushInkWidgets.StyleInkBarPair(
                 track, fill,
-                new Color(BossRushUIColors.Stroke.r, BossRushUIColors.Stroke.g, BossRushUIColors.Stroke.b, 0.28f),
-                BossRushUIColors.Accent);
+                new Color(BossRushHudColors.Stroke.r, BossRushHudColors.Stroke.g, BossRushHudColors.Stroke.b, 0.28f),
+                BossRushHudColors.Accent);
             fillObject.SetActive(false);
             root.SetActive(false);
         }

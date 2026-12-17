@@ -21,7 +21,9 @@ namespace BossRush
         CoolingDown,
         /// <summary>钱不够。面板上照挂，按钮写要多少钱。</summary>
         ShortOfMoney,
-        Ready
+        Ready,
+        /// <summary>血债禁止苔药补血。</summary>
+        BloodDebt
     }
 
     /// <summary>
@@ -305,6 +307,7 @@ namespace BossRush
             if (disposed || player == null || player.Health == null) return SkyIslandServiceReadiness.Unavailable;
             // 没有伤口就没有服务需求；即使上次用药仍在冷却，也不挂一个无事可办的倒计时按钮。
             if (player.Health.CurrentHealth >= player.Health.MaxHealth - 0.01f) return SkyIslandServiceReadiness.NothingToDo;
+            if (ArenaTrialsCurses.HealBlocked(player.Health)) return SkyIslandServiceReadiness.BloodDebt;
             // 冷却是玩法计时，走游戏时间（AGENTS「玩法计时一律走游戏时间」）：旧写法 unscaledTime 在暂停菜单、
             // 拍照模式与剧情面板（timeScale 压到 0）背后照走，开着暂停菜单挂 5 分钟就能再敷一副。
             if (Time.time < healReadyAt)
@@ -334,6 +337,8 @@ namespace BossRush
                             : L10n.T(" 秒后再来。", " seconds until the next dose."));
                 case SkyIslandServiceReadiness.NothingToDo:
                     return L10n.T("眠苔：你没受伤，省下这笔吧。", "Miantai: You are not hurt. Save your money.");
+                case SkyIslandServiceReadiness.BloodDebt:
+                    return L10n.T("眠苔：血债还在，苔药也治不了你的伤。", "Miantai: The moss remedy cannot heal you under Blood Debt.");
                 case SkyIslandServiceReadiness.ShortOfMoney:
                     return L10n.T("眠苔：这副药要 ", "Miantai: This dose costs ") + price +
                         L10n.T("，这次不够。", ". Not enough this time.");

@@ -27,3 +27,7 @@
 生产 NPC 蓝图的解析、两件商品共存、独立 TypeID 与副本隔离由 [PermanentDuckNpcDialogue 执行回归](file://tests/fixtures/PermanentDuckNpcDialogue/README.md) 覆盖。工厂顺序、黑名单数据与编译清单由相应结构守卫检查；甩锅运行时回归见 [PassTheBomb 夹具](file://tests/fixtures/PassTheBomb/README.md)。以上均为 L1 / L2，不能证明头顶画面、实际护甲伤害和商店窗口的游戏内效果。
 
 [GameplayCoverage.json](file://Assets/Data/GameplayCoverage.json) 的 `EQ_PASS_THE_BOMB` 将本模块和 Wiki 条目映射到现有 `ITEM_FACTORY_ALL` 自动用例；运行时注册表会生成 `ITEM_FACTORY_500109`，检查实际工厂实例的身份、名字和图标。登记本身不等于运行。`M_EQ_PASS_THE_BOMB_01` 至 `_05` 分别要求 owner 验收携带者接力与头顶画面、伤害与死者留弹、取消与菜单门控、三处商店和重启、首次挂弹及持续使用的性能，均保留待测状态。截图、录像和性能文字记录使用相同步骤 ID 命名。
+
+## 爆炸与受击保护
+
+持有者走其主受击器，范围命中走碰撞体对应的受击器。同一生命组件在一次爆炸内只结算一次；花瓣、受保护驾驶员等受击层规则在普通生命结算之前生效。

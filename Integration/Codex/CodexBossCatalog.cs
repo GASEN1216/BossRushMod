@@ -30,6 +30,19 @@ using System.Collections.Generic;
 
 namespace BossRush
 {
+    /// <summary>图鉴 Boss 阵营分组。</summary>
+    internal enum CodexBossFaction
+    {
+        Unknown = 0,
+        Scav,
+        Usec,
+        Bear,
+        Lab,
+        Wolf,
+        Zombie,
+        Other
+    }
+
     /// <summary>Boss 身份快照；显示名按取用时的游戏语言解析。</summary>
     internal sealed class CodexBossInfo
     {
@@ -44,6 +57,9 @@ namespace BossRush
             get { return CodexBossCatalog.ResolveCurrentDisplayName(Key, _fallbackName); }
             set { _fallbackName = value; }
         }
+
+        /// <summary>所属阵营分组。</summary>
+        internal CodexBossFaction Faction;
 
         /// <summary>是否是本 Mod 的自定义 Boss。</summary>
         internal bool IsCustomBoss;
@@ -138,6 +154,15 @@ namespace BossRush
                     _officialPoolAvailable = AddOfficialEntries(owner, byKey, ordered);
                     AddOfficialRosterEntries(byKey, ordered);
                     AddCustomEntries(byKey, ordered);
+                    if (MoonwatchRaidScene.Enabled)
+                        foreach (var row in MoonwatchCombatTuning.Bosses)
+                        {
+                            if (byKey.ContainsKey(row.Key)) continue;
+                            var entry = new CodexBossInfo { Key = row.Key, DisplayName = row.Name,
+                                IsCustomBoss = true, Faction = CodexBossFaction.Scav };
+                            byKey.Add(row.Key, entry);
+                            ordered.Add(entry);
+                        }
                     AddZombieEntries(byKey, ordered);
                     AddHistoricalEntries(saved, byKey, ordered);
                 }
@@ -199,6 +224,7 @@ namespace BossRush
                 CodexBossInfo entry = new CodexBossInfo();
                 entry.Key = info.name;
                 entry.DisplayName = ResolveOfficialDisplayName(info);
+                entry.Faction = ResolveOfficialFaction(info.name, info.team);
                 entry.IsCustomBoss = false;
                 entry.IsZombieBoss = false;
                 entry.IsHistoricalOnly = false;
@@ -262,6 +288,7 @@ namespace BossRush
                 CodexBossInfo entry = new CodexBossInfo();
                 entry.Key = key;
                 entry.DisplayName = null;      // 取用时按当前语言解析官方 key
+                entry.Faction = ResolveOfficialFactionByKey(key);
                 entry.IsCustomBoss = false;
                 entry.IsZombieBoss = false;
                 // 不是历史条目：它是**当前**官方阵容的一员，只是这一局的池子里没有
@@ -286,6 +313,7 @@ namespace BossRush
                 CodexBossInfo entry = new CodexBossInfo();
                 entry.Key = key;
                 entry.DisplayName = ResolveCustomDisplayName(key);
+                entry.Faction = ResolveCustomFaction(key);
                 entry.IsCustomBoss = true;
                 entry.IsZombieBoss = false;
                 entry.IsHistoricalOnly = false;
@@ -309,6 +337,7 @@ namespace BossRush
                 CodexBossInfo entry = new CodexBossInfo();
                 entry.Key = key;
                 entry.DisplayName = ResolveZombieDisplayName(kind);
+                entry.Faction = CodexBossFaction.Zombie;
                 entry.IsCustomBoss = false;
                 entry.IsZombieBoss = true;
                 entry.IsHistoricalOnly = false;
@@ -341,9 +370,10 @@ namespace BossRush
                 entry.DisplayName = string.IsNullOrEmpty(stored.DisplayName)
                     ? stored.Key
                     : stored.DisplayName;
-                entry.IsCustomBoss = false;
+                entry.IsCustomBoss = IsCustomBossKey(stored.Key);
                 entry.IsZombieBoss = !string.IsNullOrEmpty(stored.Key)
                     && stored.Key.StartsWith(CodexTuning.ZombieBossKeyPrefix, StringComparison.Ordinal);
+                entry.Faction = ResolveHistoricalFaction(stored.Key, entry.IsZombieBoss, entry.IsCustomBoss);
                 entry.IsHistoricalOnly = true;
 
                 byKey[entry.Key] = entry;
@@ -386,9 +416,81 @@ namespace BossRush
 
         internal static bool IsCustomBossKey(string key)
         {
+            if (MoonwatchCombatTuning.ByKey(key) != null) return true;
             for (int i = 0; i < CustomBossKeys.Length; i++)
                 if (string.Equals(key, CustomBossKeys[i], StringComparison.Ordinal)) return true;
             return false;
+        }
+
+        internal static CodexBossFaction ResolveFactionFromTeam(Teams team)
+        {
+            switch (team)
+            {
+                case Teams.scav: return CodexBossFaction.Scav;
+                case Teams.usec: return CodexBossFaction.Usec;
+                case Teams.bear: return CodexBossFaction.Bear;
+                case Teams.lab:  return CodexBossFaction.Lab;
+                case Teams.wolf: return CodexBossFaction.Wolf;
+                default:         return CodexBossFaction.Other;
+            }
+        }
+
+        private static CodexBossFaction ResolveOfficialFaction(string key, int teamValue)
+        {
+            if (Enum.IsDefined(typeof(Teams), teamValue))
+            {
+                CodexBossFaction faction = ResolveFactionFromTeam((Teams)teamValue);
+                if (faction != CodexBossFaction.Other) return faction;
+            }
+            return ResolveOfficialFactionByKey(key);
+        }
+
+        private static CodexBossFaction ResolveOfficialFactionByKey(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return CodexBossFaction.Other;
+            CodexBossFaction fallback = CodexBossFaction.Other;
+            try
+            {
+                // 商人、任务 NPC 与首领可以共用名字键。阵营优先取首领预设，保留未标 Boss 的官方首领。
+                CharacterRandomPreset[] presets = ObjectCache.GetCharacterPresets();
+                if (presets == null) return fallback;
+                for (int i = 0; i < presets.Length; i++)
+                {
+                    CharacterRandomPreset preset = presets[i];
+                    if (preset == null || !string.Equals(preset.nameKey, key, StringComparison.Ordinal)) continue;
+                    CodexBossFaction faction = ResolveFactionFromTeam(preset.team);
+                    if (faction == CodexBossFaction.Other) continue;
+                    if (preset.isBoss) return faction;
+                    if (fallback == CodexBossFaction.Other) fallback = faction;
+                }
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(CodexTuning.LogPrefix + "读取官方阵营预设失败：" + e.Message);
+            }
+            return fallback;
+        }
+
+        private static CodexBossFaction ResolveCustomFaction(string key)
+        {
+            if (MoonwatchCombatTuning.ByKey(key) != null) return CodexBossFaction.Scav;
+            if (string.Equals(key, DragonKingConfig.BossNameKey, StringComparison.Ordinal)
+                || string.Equals(key, DragonDescendantConfig.BOSS_NAME_KEY, StringComparison.Ordinal))
+            {
+                return CodexBossFaction.Wolf;
+            }
+            if (string.Equals(key, PhantomWitchConfig.BossNameKey, StringComparison.Ordinal))
+            {
+                return CodexBossFaction.Scav;
+            }
+            return CodexBossFaction.Other;
+        }
+
+        private static CodexBossFaction ResolveHistoricalFaction(string key, bool isZombie, bool isCustom)
+        {
+            if (isZombie) return CodexBossFaction.Zombie;
+            if (isCustom) return ResolveCustomFaction(key);
+            return ResolveOfficialFactionByKey(key);
         }
 
         internal static string ResolveCurrentDisplayName(string key, string fallback)
@@ -434,6 +536,8 @@ namespace BossRush
         /// </summary>
         private static string ResolveCustomDisplayName(string key)
         {
+            var row = MoonwatchCombatTuning.ByKey(key);
+            if (row != null) return row.Name;
             if (string.Equals(key, DragonKingConfig.BossNameKey, StringComparison.Ordinal))
             {
                 return L10n.T(DragonKingConfig.BossNameCN, DragonKingConfig.BossNameEN);

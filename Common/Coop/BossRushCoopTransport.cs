@@ -46,6 +46,11 @@ namespace BossRush
         private readonly Action<int, CharacterMainControl> aiSpawned;
         internal object Service { get { return serviceType == null ? null : Read(serviceType, null, "Instance"); } }
         internal bool Bound { get { return messageSubscription != null; } }
+        /// <summary>原生 COOP 的网络类型因缺 LiteNetLib 永久载入失败（模组列表里 COOP 排在 LiteNetLibLoader 前面）。</summary>
+        internal bool NativeDependencyMissing { get; private set; }
+        private bool liteNetLibSeen;
+        private float liteNetLibProbeAt;
+        private float liteNetLibMissingSince = -1f;
         internal bool NetworkStarted { get { return Bool(Read(serviceType, Service, "NetworkStarted")); } }
         internal bool IsServer { get { return Bool(Read(serviceType, Service, "IsServer")); } }
         // Probe the public connection state independently of optional adapter binding.
@@ -56,6 +61,9 @@ namespace BossRush
             started = false; host = false;
             if (serviceType == null) serviceType = FindType("EscapeFromDuckovCoopMod.NetService");
             if (serviceType == null) return true;
+            // COOP 的网络类型要 LiteNetLib 才能载入：依赖没到时它不可能在联网，按离线处理。
+            // 此时也不碰它的成员，免得 Mono 把「依赖缺失」永久记在它的类型上。
+            if (NativeDependencyMissing || !LiteNetLibAvailable()) return true;
             try
             {
                 const BindingFlags publicStatic = BindingFlags.Public | BindingFlags.Static;
@@ -72,7 +80,28 @@ namespace BossRush
                 host = (bool)role;
                 return true;
             }
-            catch (Exception) { started = true; return false; }
+            catch (Exception e)
+            {
+                // 网络类型因缺 LiteNetLib 永久载入失败：COOP 已整体不能联网，不是「在线但读不到」，
+                // 按离线放行单机内容，并由运行时模块提示玩家改模组顺序。其余读不到的情况仍按在线封锁。
+                if (BossRushCoopNativeDependency.IsMissing(e)) { NativeDependencyMissing = true; started = false; host = false; return true; }
+                started = true; return false;
+            }
+        }
+
+        // 只扫一次已载入程序集；没找到时每秒最多再查一次。LiteNetLib 一旦载入就不会卸载。
+        private bool LiteNetLibAvailable()
+        {
+            if (liteNetLibSeen) return true;
+            float now = Time.unscaledTime;
+            if (now < liteNetLibProbeAt) return false;
+            liteNetLibProbeAt = now + 1f;
+            liteNetLibSeen = BossRushCoopNativeDependency.IsLoaded();
+            if (liteNetLibSeen) return true;
+            // 官方在同一帧里按列表激活全部模组；装了 COOP 而十秒后依赖仍未载入，说明 LiteNetLibLoader 没启用。
+            if (liteNetLibMissingSince < 0f) liteNetLibMissingSince = now;
+            else if (now - liteNetLibMissingSince > 10f) NativeDependencyMissing = true;
+            return false;
         }
         internal object HostPeer { get { return Read(serviceType, Service, "connectedPeer"); } }
         internal IReadOnlyList<object> ConnectedPeerList { get { return ReadConnectedPeers() as IReadOnlyList<object>; } }
@@ -167,6 +196,7 @@ namespace BossRush
             databaseType = FindType("EscapeFromDuckovCoopMod.CoopSyncDatabase");
             managerType = FindType("EscapeFromDuckovCoopMod.COOPManager");
             if (serviceType == null || apiType == null || eventsType == null) return false;
+            if (NativeDependencyMissing || !LiteNetLibAvailable()) return false;
             try
             {
                 EnsureSpectatorForceEndRegistration(serviceType.Assembly);
@@ -212,7 +242,8 @@ namespace BossRush
             catch (Exception e)
             {
                 Dispose();
-                ModBehaviour.CriticalLog("coop-api-bind", "[BossRush Coop] Optional API binding failed: " + e.Message);
+                if (BossRushCoopNativeDependency.IsMissing(e)) NativeDependencyMissing = true;
+                ModBehaviour.CriticalLog("coop-api-bind", "[BossRush Coop] Optional API binding failed: " + BossRushCoopNativeDependency.Describe(e));
                 return false;
             }
         }

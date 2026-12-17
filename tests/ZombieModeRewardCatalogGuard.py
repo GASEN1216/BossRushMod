@@ -17,7 +17,6 @@ REWARD_PARTS = [
     Path("ZombieMode/ZombieModeTemporaryNpcServiceView.cs"),
     Path("ZombieMode/ZombieModeRewardHostBridge.cs"),
     Path("ZombieMode/ZombieModeRuntimeModule.cs"),
-    Path("ZombieMode/ZombieModeBackpackJunkRecycle.cs"),
 ]
 
 
@@ -107,7 +106,6 @@ def main() -> int:
         "ZombieModeRewardType.MapEventEliteSquad",
         "ZombieModeRewardType.InsuranceRandom10",
         "ZombieModeRewardType.InsuranceRandom20",
-        "ZombieModeRewardType.RecycleBackpackJunk",
         "ZombieModeRewardType.PortableSafeZoneDevice",
         "SelectedPreparationDurationSeconds",
         "ZombieModePreparationDurationOptions",
@@ -115,8 +113,9 @@ def main() -> int:
         "OpenZombieModePreparationDurationEditor",
         "SetZombieModePreparationDuration",
         "300",
-        "RecycleZombieModeBackpackJunkForPurification",
-        "BackpackJunkValuePerPurificationPoint",
+        "IsZombieModeTerminalRecyclableItem",
+        "CalculateZombieModeTerminalRecyclePoints",
+        "TryBatchRecycleZombieModeBackpack",
         "ZombieModeItemHasNestedContent(item)",
         "只回收叶子物品",
         "PortableSafeZoneDeviceConfig.EnsureRuntimeFallbackRegistrationShell",
@@ -167,7 +166,7 @@ def main() -> int:
         "pendingRestSeconds",
         "UpdatePendingRestDurationText",
         # 面板用稳定的参考宽度（不拿物理像素当参考坐标）；2026-09-23 拆文件后是类常量 PanelWidth。
-        "const float PanelWidth = 840f;",
+        "const float PanelWidth = 1140f;",
     ]:
         result = require(rewards, snippet, "reward UI category/key usage")
         if result:

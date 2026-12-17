@@ -72,6 +72,13 @@ namespace UnityEngine
     }
 }
 
+namespace FOW
+{
+    // ModRaidSceneBridge 离图前停用本图迷雾 hider（e49d08b3）；夹具只需能编译，表默认空。
+    public class FogOfWarHider { public UnityEngine.GameObject gameObject; public bool enabled = true; }
+    public static class FogOfWarWorld { public static List<FogOfWarHider> HidersList = new List<FogOfWarHider>(); }
+}
+
 namespace Duckov.UI
 {
     public sealed class BlackScreen
@@ -176,11 +183,16 @@ public class LevelManager
     public CharacterMainControl MainCharacter;
     public LevelManager(string name) { gameObject = new UnityEngine.GameObject(name); }
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public void NotifySaveBeforeLoadScene(bool saveToFile) { SaveBeforeLoadCalls++; }
+    public void NotifySaveBeforeLoadScene(bool saveToFile)
+    {
+        SaveBeforeLoadCalls++;
+        BossRush.BestiaryLostItems.Capture?.Invoke(this);
+    }
 }
 public class SceneLoader
 {
     public static bool IsSceneLoading;
+    public static event Action<SceneLoadingContext> onStartedLoadingScene;
     public static event Action<SceneLoadingContext> onFinishedLoadingScene;
     public static void Finish() { IsSceneLoading = false; onFinishedLoadingScene?.Invoke(new SceneLoadingContext()); }
     public static readonly SceneLoader Instance = new SceneLoader();
@@ -295,6 +307,11 @@ namespace BossRush
         internal int NativeArrivals, LoaderCallsBeforeArrival;
         internal void PrepareNativeArrival()
         { NativeArrivals++; LoaderCallsBeforeArrival = SceneLoader.LoadCalls; }
+    }
+    internal static class BestiaryLostItems
+    {
+        internal static System.Action<LevelManager> BeforeSave, Capture;
+        internal static void OnBeforeSceneSave(LevelManager level) { BeforeSave?.Invoke(level); }
     }
     public static class ModBehaviour { public static readonly List<string> Errors = new List<string>(); public static void CriticalLog(string key, string text) { Errors.Add(text); } }
     public static class L10n { public static string T(string zh, string en) { return zh; } }

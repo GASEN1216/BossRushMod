@@ -201,7 +201,7 @@ namespace BossRush
             RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.RewardUi, zombieModeExtractionOpportunityUiRoot, zombieModeExtractionOpportunityUiRoot, null);
             ZombieModeExtractionOpportunityView view = zombieModeExtractionOpportunityUiRoot.AddComponent<ZombieModeExtractionOpportunityView>();
             view.Initialize(runId, owner);
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_ExtractionOpen"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_ExtractionOpen"), ZombieModeInkBannerTone.Alert);
         }
 
         internal void ContinueZombieModeAfterExtractionOpportunity(int runId)
@@ -226,7 +226,7 @@ namespace BossRush
             runState.ExtractionChanneling = false;
             DestroyZombieModeActiveExtractionArea();
             runState.CombatPhase = ZombieModeCombatPhase.Preparation;
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_PreparationNextWave"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_PreparationNextWave"), ZombieModeInkBannerTone.Info);
         }
 
         /// <summary>
@@ -270,9 +270,9 @@ namespace BossRush
             runState.CombatPhase = ZombieModeCombatPhase.ExtractionOpportunity;
             try { EvacuationCountdownUI.Request(runState.ActiveExtractionArea); } catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] EvacuationCountdownUI.Request 失败: " + e.Message); }
             owner.StartZombieModeCoroutineForRuntimeModule(ZombieModeExtractionCountdownCoroutine(runId), runId);
-            owner.ShowBigBanner(string.Format(
+            ZombieModeInkBanner.Show(string.Format(
                 L10n.T("BossRush_ZombieMode_Banner_ExtractionCountdown"),
-                Mathf.CeilToInt(ZombieModeTuning.ExtractionCountdownSeconds)));
+                Mathf.CeilToInt(ZombieModeTuning.ExtractionCountdownSeconds)), ZombieModeInkBannerTone.Alert);
             return null;
         }
 
@@ -320,12 +320,15 @@ namespace BossRush
             runState.CombatPhase = ZombieModeCombatPhase.SuccessExit;
             runState.ExtractionChanneling = false;
             runState.BeaconChanneling = false;
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Settle_SuccessTitle"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Settle_SuccessTitle"), ZombieModeInkBannerTone.Alert);
 
             // 通知战役契约（未启用时零成本早返）。必须早于场景切换：
             // 回基地后 LifecyclePhase 会复位，武装判定就认不出这是丧尸模式了。
             owner.NotifyCampaignZombieExtracted();
+            SettleZombieModeRunMedals(true);
 
+            // 交给官方撤离时，官方回基地那一下模式已经清掉：先给切图幕布留下「丧尸 · 归来」。
+            BossRushCurtainRuntimeModule.NoteLeaving(BossRushCurtainTheme.Zombie, false);
             bool dispatched = TryDispatchZombieModeExtractionSuccess(runState.ActiveExtractionArea);
             if (!dispatched)
             {
@@ -338,15 +341,40 @@ namespace BossRush
             return true;
         }
 
+        internal long CalculateZombieModeExtractionCashPayout()
+        {
+            int invested = System.Math.Max(0, System.Math.Min(runState.RemainingInvestedPoints, runState.PurificationPoints));
+            int earned = System.Math.Max(0, runState.PurificationPoints - invested);
+            long basePayout = (long)invested * ZombieModeTuning.CashToPurificationRatio
+                + System.Math.Max(0L, runState.InvestedCashRemainder)
+                + earned;
+            float multiplier = GetZombieModeCorruptionMultiplier();
+            return (long)System.Math.Round(basePayout * multiplier);
+        }
+
+        internal long GetZombieModeExtractionCashPreview(int runId)
+        {
+            if (!IsZombieModeRunValid(runId))
+            {
+                return 0L;
+            }
+
+            return CalculateZombieModeExtractionCashPayout();
+        }
+
         private bool SettleZombieModeExtractionCashShell()
         {
             if (!IsCoopZombieLocalAssetCurrent()) return false;
-            if (runState.PurificationPoints <= 0)
+            long cashGain = CalculateZombieModeExtractionCashPayout();
+            if (cashGain <= 0L)
             {
+                runState.RemainingInvestedPoints = 0;
+                runState.InvestedCashRemainder = 0L;
+                runState.EarnedPurificationPoints = 0;
+                runState.LastSpendFromInvestedPoints = 0;
                 return true;
             }
 
-            long cashGain = runState.PurificationPoints;
             long moneyBefore = EconomyManager.Money;
             bool paid = false;
             try
@@ -368,6 +396,10 @@ namespace BossRush
 
             // 先提交到账结果，通知 UI 故障不能让玩家再次兑换同一笔净化点。
             runState.PurificationPoints = 0;
+            runState.RemainingInvestedPoints = 0;
+            runState.InvestedCashRemainder = 0L;
+            runState.EarnedPurificationPoints = 0;
+            runState.LastSpendFromInvestedPoints = 0;
             try
             {
                 NotificationText.Push(string.Format(L10n.T("BossRush_ZombieMode_Notify_ExtractionCash"), cashGain.ToString("N0")));
@@ -672,7 +704,7 @@ namespace BossRush
             runState.ActiveSafeZoneVisual = null;
             runState.ActiveSafeZoneMapPoi = null;
             ModBehaviour.DevLog("[ZombieMode] safe-zone cancelled: " + reason);
-            owner.ShowBigBanner(L10n.T("BossRush_ZombieMode_Banner_SafeZoneCancelled"));
+            ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_SafeZoneCancelled"), ZombieModeInkBannerTone.Alert);
         }
 
         /// <summary>

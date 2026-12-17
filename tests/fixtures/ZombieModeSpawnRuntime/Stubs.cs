@@ -89,6 +89,7 @@ namespace UnityEngine
         public GameObject(string value) { name=value; transform=new Transform { gameObject=this }; Components.Add(transform); }
         public T AddComponent<T>() where T : Component,new() { var value=new T { gameObject=this }; Components.Add(value); return value; }
     }
+    public struct Color { public float r,g,b,a; public Color(float r,float g,float b,float a) { this.r=r;this.g=g;this.b=b;this.a=a; } }
     public struct Vector3
     {
         public float x,y,z;
@@ -197,7 +198,9 @@ namespace BossRush
     public sealed class ZombieModeRunState
     {
         public int RunId=1,LivingNormalZombieCount,PendingNormalZombieSpawns,LivingZombieCount,NextSpawnPointIndex;
-        public int CurrentWaveKills,CurrentWaveKillTarget,CurrentWaveBossesRemaining,CurrentWave;
+        public int CurrentWave,CurrentWaveKills,CurrentWaveKillTarget,CurrentWaveBossesRemaining,TotalRunKills;
+        // 默认 KillCount（枚举 0）：普通波沿用按击杀数收波的旧口径；其他目标波由 ZombieModeWaveRuntime 执行。
+        public ZombieModeWaveObjectiveType CurrentWaveObjective;
         public float NextBossSkillWindowTime,PeriodicSpawnTimer;
         public ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.Active;
         public ZombieModeCombatPhase CombatPhase=ZombieModeCombatPhase.Combat;
@@ -216,6 +219,8 @@ namespace BossRush
     public sealed class ZombieModeTitanState : ZombieModeBossSkillState { public bool DamageReductionActive; public float DamageReductionEndTime; }
     public sealed class ZombieModeHunterState : ZombieModeBossSkillState { public float NextDashTime; }
     public sealed class ZombieModeCorruptorState : ZombieModeBossSkillState { public float NextZoneTime,NextPoisonPathTime; }
+    // Boss 地面画法是表现层，只记调用；真实画法不在本夹具范围。
+    internal static class ZombieModeBossZoneArt { internal static int Dressed; internal static void Dress(GameObject zone, ZombieModeBossGround kind, float radius) { Dressed++; } }
     public static class ZombieModeBossVisuals { public static void Pulse(ZombieModeEnemyRuntimeMarker marker) { } public static int GetAccent(ZombieModeBossKind kind) { return 0; } }
     public static class L10n { public static string T(string text) { return text; } }
     public enum ZombieModeRunOnlyObjectKind { Projectile }
@@ -232,13 +237,13 @@ namespace BossRush
     public enum DamageTypes { normal }
     public struct DamageInfo
     {
-        public CharacterMainControl fromCharacter; public DamageTypes damageType; public float damageValue,buffChance; public Vector3 damagePoint,damageNormal; public bool isFromBuffOrEffect; public Duckov.Buffs.Buff buff;
+        public CharacterMainControl fromCharacter; public DamageTypes damageType; public float damageValue,buffChance; public Vector3 damagePoint,damageNormal; public bool isFromBuffOrEffect; public Duckov.Buffs.Buff buff; public float armorPiercing;
         public DamageInfo(CharacterMainControl source):this() { fromCharacter=source; }
     }
     public sealed class DamageReceiver { public int Calls; public DamageInfo Last; public void Hurt(DamageInfo info) { Last=info; Calls++; } }
     public sealed class SpawnRequest
     {
-        public bool Boss,Equipment,Multiplier,Normalize,SkipLoot; public Vector3 Position; public Func<bool> Active; public Action<EnemySpawnContext> Success; public Action Failure;
+        public bool Boss,Equipment,Multiplier,Normalize,SkipLoot,SkipDragons; public Vector3 Position; public Func<bool> Active; public Action<EnemySpawnContext> Success; public Action Failure;
         public void Complete(CharacterMainControl value) { Success(new EnemySpawnContext { character=value }); }
     }
     public sealed class ModBehaviour
@@ -254,12 +259,14 @@ namespace BossRush
         public void EnsureCharacterPresetsCacheReady() { Probe.Trace.Add("ensure"); }
         public void SanitizeBossRushZombieSpawn(CharacterMainControl character,string context) { Probe.Trace.Add("sanitize"); }
         public void RegisterZombieModeEnemyRecoveryAnchorForRuntimeModule(CharacterMainControl character,Vector3 position) { Probe.Trace.Add("anchor"); }
-        public void SpawnEnemyCore(EnemyPresetInfo preset,Vector3 position,bool isBoss,Func<bool> isActiveCheck,Action<EnemySpawnContext> onSpawned,Action onFailed,bool applyEquipment,bool applyBossMultiplier,bool normalizeDamageMultiplier,bool skipBossRushLootTracking=false)
+        public void SpawnEnemyCore(EnemyPresetInfo preset,Vector3 position,bool isBoss,Func<bool> isActiveCheck,Action<EnemySpawnContext> onSpawned,Action onFailed,bool applyEquipment,bool applyBossMultiplier,bool normalizeDamageMultiplier,bool skipBossRushLootTracking=false,bool skipDragonDescendant=false,bool skipDragonKing=false)
         {
             Probe.Trace.Add(isBoss?"spawn:boss":"spawn:normal");
-            Requests.Enqueue(new SpawnRequest { Position=position,Boss=isBoss,Equipment=applyEquipment,Multiplier=applyBossMultiplier,Normalize=normalizeDamageMultiplier,SkipLoot=skipBossRushLootTracking,Active=isActiveCheck,Success=onSpawned,Failure=onFailed });
+            Requests.Enqueue(new SpawnRequest { Position=position,Boss=isBoss,Equipment=applyEquipment,Multiplier=applyBossMultiplier,Normalize=normalizeDamageMultiplier,SkipLoot=skipBossRushLootTracking,SkipDragons=skipDragonDescendant&&skipDragonKing,Active=isActiveCheck,Success=onSpawned,Failure=onFailed });
         }
     }
+    internal static class BossRushInkColors { internal static readonly Color Cinnabar = default(Color), Ember = default(Color), Gold = default(Color); }
+    internal static class ZombieModeCombatVfx { internal static void SpawnDeathShockwave(int runId, Vector3 pos, bool isBoss, Color tintColor) { } }
     internal sealed partial class ZombieModeRuntimeModule
     {
         private const string ZOMBIE_MODE_NORMAL_PRESET_NAME="Cname_Zombie";
@@ -268,7 +275,7 @@ namespace BossRush
         internal float Clock=12f;
         internal Vector3 CorruptionTarget;
         internal int CorruptionZones;
-        private GameObject CreateZombieModeFlatZoneVisual(string name,Vector3 position,float radius,float height,int color) { var result=new GameObject(name);result.transform.position=position;return result; }
+        private GameObject CreateZombieModeFlatZoneVisual(string name,Vector3 position,float radius,float height,Color color) { var result=new GameObject(name);result.transform.position=position;return result; }
         private void RegisterZombieModeRunOnlyObject(int runId,ZombieModeRunOnlyObjectKind kind,GameObject value,Component runtime,object extra) { }
         private void SpawnZombieModeCorruptionZone(int runId,CharacterMainControl source,Vector3 origin) { CorruptionTarget=origin;CorruptionZones++; }
         private void SpawnZombieModePoisonPathSegment(int runId,CharacterMainControl source,Vector3 origin) { }
@@ -315,6 +322,7 @@ namespace BossRush
         private void PruneZombieModeRunOnlyEnemyRecords(int id) { }
         private void HandleZombieModeEliteDeathEffects(int id,ZombieModeEnemyRuntimeMarker m,CharacterMainControl c) { }
         private void HandleZombieModeSpecialDeathEffects(int id,ZombieModeEnemyRuntimeMarker m,CharacterMainControl c) { }
+        private void GrantZombieModeFieldRequisitionCharges(int count, string reason) { }
         private void TrySpawnZombieModeEnemyDrop(int id,ZombieModeEnemyRuntimeMarker m,Vector3 pos) { }
         private bool ShouldPreserveZombieModeOriginalCharacter(CharacterMainControl c) { return false; }
         private bool IsZombieModeRunValid(int runId) { return !Invalid && runState.RunId==runId; }

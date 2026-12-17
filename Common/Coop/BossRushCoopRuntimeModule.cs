@@ -61,6 +61,7 @@ namespace BossRush
         private readonly Dictionary<object, float> peerFirstSeen = new Dictionary<object, float>();
         private readonly HashSet<object> incompatiblePeers = new HashSet<object>();
         private float nextCompatibilityStatus;
+        private bool nativeDependencyNoticeShown;
         private BossRushCoopWorldLoot worldLoot;
         private BossRushCoopControl control;
         internal bool Connected { get; private set; }
@@ -130,6 +131,13 @@ namespace BossRush
                 transport.TryBind();
             }
             NetworkBlocked = started && (!known || !transport.Bound);
+            if (!NetworkBlocked && transport.NativeDependencyMissing && !nativeDependencyNoticeShown)
+            {
+                // COOP 因模组顺序没能联网：单机内容照常可玩，但要告诉玩家怎么改，不然只会看到「点了没反应」。
+                nativeDependencyNoticeShown = true;
+                ShowError(L10n.T("联机模组没有加载成功：它需要的 LiteNetLibLoader 没有启用，或排在了 EscapeFromDuckovCoopMod 后面。请在模组列表里启用 LiteNetLibLoader，把它排到 EscapeFromDuckovCoopMod 前面（两者都排在 BossRushCoop 前面），然后重启游戏。在此之前 BossRush 按单机运行。",
+                    "The co-op mod failed to load: LiteNetLibLoader is disabled or sits below EscapeFromDuckovCoopMod. In the mod list, enable LiteNetLibLoader and move it above EscapeFromDuckovCoopMod (both above BossRushCoop), then restart the game. Until then BossRush runs as single-player."));
+            }
             if (NetworkBlocked)
             {
                 ShowError(L10n.T("已检测到 COOP 联网，但 BossRush 联机适配不可用。已停止本端刷怪和发奖，请检查 COOP 与 BossRush 文件版本。",

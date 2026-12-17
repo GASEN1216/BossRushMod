@@ -69,14 +69,15 @@ namespace UnityEngine
     }
     static class Time { public static float deltaTime, time; }
     struct Vector2 { public float x,y; public static Vector2 zero { get { return new Vector2(); } } }
-    static class Mathf { public static bool Approximately(float a,float b) { return Math.Abs(a-b)<.0001f; } public static float Clamp01(float x) { return Math.Max(0,Math.Min(1,x)); } }
+    static class Mathf { public static bool Approximately(float a,float b) { return Math.Abs(a-b)<.0001f; } public static float Clamp01(float x) { return Math.Max(0,Math.Min(1,x)); } public static int Max(int a,int b) { return Math.Max(a,b); } public static int CeilToInt(float x) { return (int)Math.Ceiling(x); } }
 }
+namespace Pathfinding { class FunnelModifier : UnityEngine.Component { } }
 namespace ItemStatsSystem
 {
     class Stat { public float BaseValue; }
     class Item { public readonly Dictionary<string,Stat> Stats=new Dictionary<string,Stat>(); public Stat GetStat(string key) { return Stats[key]; } }
 }
-class Health : Component { public float CurrentHealth=1,MaxHealth=100; public bool Invincible; public void SetInvincible(bool b) { Invincible=b; } public void SetHealth(float hp) { CurrentHealth=Math.Min(hp,MaxHealth); } }
+class Health : Component { public float CurrentHealth=1,MaxHealth=100; public bool Invincible; public bool IsDead { get { return CurrentHealth<=0; } } public void SetInvincible(bool b) { Invincible=b; } public void SetHealth(float hp) { CurrentHealth=Math.Min(hp,MaxHealth); } }
 namespace Duckov.Buffs
 {
     class Buff { public enum BuffExclusiveTags { NotExclusive, Bleeding, Poison, Nauseous, Pain, Burning, Electric, Freeze, Stun } }
@@ -100,7 +101,7 @@ class CharacterMainControl : Component
 class AICharacterController : MonoBehaviour
 {
     public CharacterMainControl leader; public DamageReceiver searchedEnemy; public bool noticed;
-    public float forceTracePlayerDistance=9999,sightDistance=20,traceTargetChance=.5f;
+    public int PutAway; public void PutBackWeapon() { PutAway++; } public float forceTracePlayerDistance=9999,sightDistance=20,traceTargetChance=.5f;
 }
 namespace BossRush
 {
@@ -112,16 +113,19 @@ namespace BossRush
     {
         public static readonly Duckov.Buffs.Buff.BuffExclusiveTags[] AvoidCleansedTags={ Duckov.Buffs.Buff.BuffExclusiveTags.Bleeding, Duckov.Buffs.Buff.BuffExclusiveTags.Poison };
         public static PetNestBehaviour Resolve(PetNestPetRecord p) { return (PetNestBehaviour)p.behaviour; }
-        public static void InjectOptionLocalization(PetNestBehaviour b) { }
-        public static void AttachOptions(PetNestBackpack host,string id,CharacterMainControl companion) { }
+    }
+    static class PetNestLife
+    {
+        public static int Rests; public static void NotifyRest(CharacterMainControl self,bool started) { Rests++; }
+        public static void Attach(CharacterMainControl self,PetNestPetRecord pet,PetNestCompanionAgent agent,PetNestBackpack pack,bool inRaid) { }
     }
     class PetNestPersonalityProfile { public float FollowTeleportDistance=40,SightDistanceMultiplier=1,TraceTargetChance=.5f; }
     static class PetNestPersonality { public static PetNestPersonalityProfile Resolve(PetNestPetRecord p) { return new PetNestPersonalityProfile(); } }
     static class PetNestGrowth { public static float ModelScale(float f,int level) { return f; } }
-    static class PetNestTuning { public const float CompanionDpsShareTarget=.28f, BehaviourEngageWindowSeconds=10f, AvoidCleanseIntervalSeconds=5f; }
+    static class PetNestTuning { public const float CompanionDpsShareTarget=.28f, BehaviourEngageWindowSeconds=10f, AvoidCleanseIntervalSeconds=5f, CompanionRestSeconds=45f, CompanionRestHealRatio=.6f, RecallSeconds=4f; }
     class PetNestAuraEffect : Component { }
-    class PetNestBackpack : Component { public static PetNestBackpack Attach(CharacterMainControl c,PetNestPetRecord p) { return null; } public void Dispose(bool value) { } }
-    class DuckNpcMovement : Component { public bool enabled=true; public Transform Follow; public bool Bind(CharacterMainControl c,Vector3 p,float radius) { return true; } public void EnablePlayerFollow(Transform target) { Follow=target; } public void DisablePlayerFollow() { Follow=null; } }
+    class PetNestBackpack : Component { public static int Attached; public static PetNestBackpack Attach(CharacterMainControl c,PetNestPetRecord p) { Attached++; return null; } public void Dispose(bool value) { } }
+    class DuckNpcMovement : Component { public bool enabled=true, StayHomeUnlessFollowing, TurnAtCorners; public Transform Follow; public bool Bind(CharacterMainControl c,Vector3 p,float radius) { return true; } public void EnablePlayerFollow(Transform target) { Follow=target; } public void DisablePlayerFollow() { Follow=null; } }
     internal static partial class PetNestCompanionSpawner
     {
         private static void ApplyModelScale(PetNestCompanionHandle h) { }
@@ -160,6 +164,17 @@ static class Program
         Check(master.TeamSubscribers==1,"one owner subscription per entity");
         PetNestCompanionSpawner.CleanupOnce(idle);PetNestCompanionSpawner.CleanupOnce(idle);
         Check(idleAi==null && master.TeamSubscribers==0 && !PetNestCompanionAgent.IsCompanionArmed,"base cleanup releases subtree, identity and team subscription once");
+        // 2026-12-03 窝边的崽：待在原地，不跟人，不瞬移，不挂背包
+        var home=Staged();var homeAi=home.Character.GetComponentInChildren<AICharacterController>(true);int packs=PetNestBackpack.Attached;
+        Check(PetNestCompanionSpawner.TryActivate(home,new Vector3(3,0,0),master,new ModBehaviour(),new PetNestPetRecord(),out reason,false,true) && home.Activated,"den cub activates");
+        var homeMove=home.Character.GetComponent<DuckNpcMovement>();
+        Check(homeMove.StayHomeUnlessFollowing && homeMove.Follow==null && !homeAi.gameObject.activeSelf,"den cub neither follows nor fights");
+        Check(PetNestBackpack.Attached==packs,"den cub carries no backpack to seal");
+        master.transform.position=new Vector3(500,0,0);Time.time+=10f;
+        typeof(PetNestCompanionAgent).GetMethod("Update",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(home.Agent,null);
+        Check(home.Character.transform.position.x==3f,"den cub is never teleported to a distant owner");
+        master.transform.position=Vector3.zero;PetNestCompanionSpawner.CleanupOnce(home);
+        Check(homeAi==null && master.TeamSubscribers==0,"den cleanup releases subtree and team subscription");
         // 2026-10-12 行动方式：旧档 / 新崽缺省是「跟随」——不主动开打，AI 子树收起、寻路跟随主人。
         var follower=Staged();var followerAi=follower.Character.GetComponentInChildren<AICharacterController>(true);
         Check(PetNestCompanionSpawner.TryActivate(follower,Vector3.zero,master,new ModBehaviour(),new PetNestPetRecord(),out reason),"default-follow raid entity activates");
@@ -177,7 +192,21 @@ static class Program
         Check(!followerAi.gameObject.activeSelf,"avoid mode ignores owner combat");
         follower.Agent.SetBehaviour(PetNestBehaviour.Active);
         Check(followerAi.gameObject.activeSelf && !followMove.enabled && !follower.Health.Invincible,"active mode restores combat AI and drops only its own invincibility");
+        // 2026-12-03 喊它（嘎一声）：正打着也先收手回来，几秒后照原来的行动方式继续
+        Time.time=120f;follower.Agent.Recall();
+        Check(!followerAi.gameObject.activeSelf && followMove.enabled && followMove.Follow==master.transform && followerAi.PutAway>0 && follower.Agent.Calm && follower.Agent.Relaxed,"a called cub drops the fight, puts its weapon away and comes back");
+        follower.Agent.SetBehaviour(PetNestBehaviour.Follow);follower.Agent.NotifyEngaged(foe);
+        Check(!followerAi.gameObject.activeSelf,"it does not run off again right after being called");
+        Time.time=125f;follower.Agent.SetBehaviour(PetNestBehaviour.Active);
+        Check(followerAi.gameObject.activeSelf && !followMove.enabled && !follower.Agent.Relaxed,"a few seconds later it fights as before");
         Check((int)PetNestBehaviour.Follow==0 && (int)PetNestBehaviour.Active==1 && (int)PetNestBehaviour.Avoid==2,"saved behaviour values stable");
+        // 2026-12-03 被打趴只歇一会儿：不出手、不掉血，到点自己站起来接着打，不退场、不留伤
+        follower.Health.SetHealth(1f);Time.time=200f;follower.Agent.BeginRest();
+        Check(!followerAi.gameObject.activeSelf && follower.Health.Invincible && follower.Agent.RestSecondsLeft==45,"knocked-down cub rests out of the fight and takes no damage");
+        follower.Agent.NotifyEngaged(foe);follower.Agent.SetBehaviour(PetNestBehaviour.Active);
+        Check(!followerAi.gameObject.activeSelf,"a resting cub ignores combat and behaviour changes until it is back up");
+        Time.time=245f;follower.Agent.SetBehaviour(PetNestBehaviour.Active);
+        Check(follower.Agent.RestSecondsLeft==0 && followerAi.gameObject.activeSelf && !follower.Health.Invincible && follower.Health.CurrentHealth>59.9f && follower.Health.CurrentHealth<60.1f && PetNestLife.Rests==2,"after 45 seconds the same cub fights again with most of its health");
         PetNestCompanionSpawner.CleanupOnce(follower);
         var fighter=Staged();var ai=fighter.Character.GetComponentInChildren<AICharacterController>(true);
         Check(PetNestCompanionSpawner.TryActivate(fighter,Vector3.zero,master,new ModBehaviour(),new PetNestPetRecord { behaviour=1 },out reason),"new raid entity activates");

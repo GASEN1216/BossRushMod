@@ -171,7 +171,12 @@ namespace BossRush
     internal static class ModeGMapSupportRegistry { internal static bool IsVerifiedSceneName(string name) { return true; } }
     internal static class TidegateItems { internal static void ResetStaticCaches() { } }
     internal static class LastShiftItems { internal static void ResetStaticCaches() { } }
+    internal static class MoonwatchItems { internal static void ResetStaticCaches() { } }
     internal static class CollectibleItems { internal static void ResetStaticCaches() { } }
+    internal static class NurseBellConfig { internal static void ResetStaticCaches() { } }
+    internal static class NurseBellUsage { internal static void ResetStaticCaches() { } }
+    internal static class RandomTeleportPotionConfig { internal static void ResetStaticCaches() { } }
+    internal static class NurseNpcRuntimeModule { internal static void ResetStaticCaches() { } }
     internal static class ModConfigOptionLocalization { internal static void ResetStaticCaches() { } }
     internal static class RuntimeItemFallback { internal static void ResetStaticCaches() { } }
     internal static class ModeGInteractable

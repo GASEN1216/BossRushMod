@@ -173,7 +173,7 @@ namespace BossRush
             try
             {
                 NotificationText.Push(L10n.T(
-                    "<color=" + SweepSuccessHex + ">阿稳已把扫箱箱子里的 " + mailedCount + " 件物品放进快递</color>",
+                    "<color=" + SweepSuccessHex + ">阿稳已把代收箱里的 " + mailedCount + " 件物品放进快递</color>",
                     "<color=" + SweepSuccessHex + ">Awen sent " + mailedCount + " sweep crate items to your base deliveries</color>"));
             }
             catch (Exception e)

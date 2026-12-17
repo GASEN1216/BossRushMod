@@ -25,24 +25,24 @@ internal static class Program
         StockShop.Entry entry;
         StockShop shop = Shop(out entry);
         var cashItem = new Item();
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, 7);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, true);
         NPCShopSystem.Purchase(shop, cashItem);
         Check(!cashItem.Detached && entry.CurrentStock == 2 && NPCShopSystem.RefreshCount == 0,
             "cash purchases follow the official callback without a second payment");
 
         int spent = 0;
-        var purification = NPCShopPaymentStrategy.Purification(
-            price => price <= 7, price => { spent += price; return true; });
+        var requisition = NPCShopPaymentStrategy.Requisition(1,
+            price => price == 1, price => { spent += price; return true; });
         var paidItem = new Item();
-        NPCShopSystem.BeginTest(shop, purification, 7);
+        NPCShopSystem.BeginTest(shop, requisition, true);
         NPCShopSystem.Purchase(shop, paidItem);
-        Check(spent == 7 && !paidItem.Detached && NPCShopSystem.RefreshCount == 1,
-            "purification payment follows the official purchase callback");
+        Check(spent == 1 && !paidItem.Detached && NPCShopSystem.RefreshCount == 1,
+            "requisition payment follows the official purchase callback");
 
         shop = Shop(out entry);
         var denied = new Item();
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Purification(
-            price => false, price => false), 7);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Requisition(1,
+            price => false, price => false), true);
         NPCShopSystem.Purchase(shop, denied);
         Check(denied.Detached && denied.gameObject.Destroyed && entry.CurrentStock == 3 && entry.Show,
             "failed payment removes delivery and restores exactly one stock unit");
@@ -51,23 +51,23 @@ internal static class Program
 
         shop = Shop(out entry);
         var missingPrice = new Item();
-        NPCShopSystem.BeginTest(shop, purification, 0);
+        NPCShopSystem.BeginTest(shop, requisition, false);
         NPCShopSystem.Purchase(shop, missingPrice);
-        Check(missingPrice.Detached && entry.CurrentStock == 3 && spent == 7,
+        Check(missingPrice.Detached && entry.CurrentStock == 3 && spent == 1,
             "missing price cannot become a free purchase");
 
         shop = Shop(out entry);
         var foreign = new Item();
-        NPCShopSystem.BeginTest(shop, purification, 7);
+        NPCShopSystem.BeginTest(shop, requisition, true);
         NPCShopSystem.Purchase(new StockShop(), foreign);
-        Check(!foreign.Detached && spent == 7 && NPCShopSystem.RefreshCount == 0,
-            "another shop's callback cannot spend this shop's points");
+        Check(!foreign.Detached && spent == 1 && NPCShopSystem.RefreshCount == 0,
+            "another shop's callback cannot spend this shop's requisitions");
 
         var sold = new Item();
         Cost.Cash = 20;
         NPCShopSystem.Sell(shop, sold, 5);
         Check(Cost.Cash == 15 && ItemUtilities.Returned == sold,
-            "purification shop rejects selling and returns the sold item");
+            "requisition shop rejects selling and returns the sold item");
         ShopLifecycle();
         StockPersistence();
         Console.WriteLine("NPCShopPayment: PASS (" + assertions + " assertions)");
@@ -79,7 +79,7 @@ internal static class Program
         StockShop shop = Shop(out entry);
         var owner = new UnityEngine.Transform();
         var childOwner = new UnityEngine.Transform { parent = owner };
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, 7, owner);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, true, owner);
         StockShopView view = StockShopView.Instance;
         view.Target = shop;
         view.open = view.InputBlocked = true;
@@ -111,7 +111,7 @@ internal static class Program
         Check(view.Closes == 1, "repeated close and static reset remain idempotent");
 
         shop = Shop(out entry);
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, 7, owner);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, true, owner);
         view = StockShopView.Instance;
         view.Target = shop;
         view.open = view.InputBlocked = true;
@@ -120,7 +120,7 @@ internal static class Program
             "static reset closes the owned official view before destroying its shop");
 
         shop = Shop(out entry);
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, 7, owner);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, true, owner);
         view = StockShopView.Instance;
         view.Target = shop;
         view.open = view.InputBlocked = true;
@@ -130,7 +130,7 @@ internal static class Program
             "direct cleanup also deactivates service and unsubscribes before closing");
 
         shop = Shop(out entry);
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, 7, owner);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, true, owner);
         view = StockShopView.Instance;
         var foreignShop = new StockShop();
         view.Target = foreignShop;
@@ -140,7 +140,7 @@ internal static class Program
             "cleanup leaves a view displaying another merchant open");
 
         shop = Shop(out entry);
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, 7, owner);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, true, owner);
         view = StockShopView.Instance;
         view.Target = shop;
         view.open = false;
@@ -148,7 +148,7 @@ internal static class Program
         Check(view.Closes == 0 && shop == null, "an already closed matching view is not closed again");
 
         shop = Shop(out entry);
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, 7, owner);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, true, owner);
         StockShopView.Instance = null;
         NPCShopSystem.ResetStaticCaches();
         Check(shop == null && !NPCShopSystem.ActiveForTest && ManagedUIElement.CloseListeners == 0,
@@ -161,7 +161,7 @@ internal static class Program
         StockShop.Entry entry;
         StockShop shop = Shop(out entry);
         AffinityManager.Writes = 0;
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, 7);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Cash, true);
         NPCShopSystem.TrackStockForTest(500001, 3);
         entry.CurrentStock = 2;
         NPCShopSystem.Purchase(shop, new Item());
@@ -174,9 +174,9 @@ internal static class Program
 
         shop = Shop(out entry);
         AffinityManager.Writes = 0;
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Purification(price => true, price => true), 7);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Requisition(1, price => true, price => true), true);
         NPCShopSystem.Purchase(shop, new Item());
         NPCShopSystem.CloseShop();
-        Check(AffinityManager.Writes == 0, "purification shops (zombie runs) never write base stock");
+        Check(AffinityManager.Writes == 0, "requisition shops (zombie runs) never write base stock");
     }
 }

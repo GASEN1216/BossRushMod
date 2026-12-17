@@ -12,24 +12,24 @@
 - Each Boss leaves a loot crate where it dies, 7-15 items; more health means more items.
 
 ### Quality Distribution Modes
-- "Vanilla loot quality odds" in the settings is on by default (Legacy Probability Mode); off switches to Simplified Probability Mode.
+- "Classic loot quality odds" in the settings is on by default; off switches to Simplified Quality Odds.
 - The same setting also decides the quality of extra backpack drops in From Scratch, Faction War and Blood Hunt.
 
-#### Legacy Probability Mode (Default)
-- A bonus factor from 0 to 1: 80% from where the Boss's health sits in the current Boss pool, 20% from kill speed.
+#### Classic Quality Odds (Default)
+- A bonus factor from 0 to 1: 80% from where the enemy ranks in strength, 20% from kill speed.
 - Quality odds scale linearly as the bonus factor goes 0 → 1:
   - Quality 8: 0.05% → 0.10%
   - Quality 7: 0.10% → 1.00%
   - Quality 6: 1.00% → 5.00%
   - Quality 5: 5.00% → 10.00%
   - Quality 1-4: the rest, split 0.1345 : 0.3655 : 0.3655 : 0.1345
-- **Q5+ guarantee**: if the Boss has over 250 max health and the crate has no Q5+, one is added.
-- The guaranteed item: Q5 90% / Q6 9% / Q7 0.9% / Q8 0.1%.
+- **High-quality guarantee**: if a boss has over 250 max health and the crate has no Quality 5+ item, one is added.
+- The guaranteed item: Quality 5 90% / Quality 6 9% / Quality 7 0.9% / Quality 8 0.1%.
 
-#### Simplified Probability Mode
+#### Simplified Quality Odds
 - Two tiers: normal (1-4) and high quality (5-8).
 - High-quality chance: +5% per 100 Boss health, plus up to +10% for fast kills.
-- Within high quality, 5 : 6 : 7 : 8 = 4 : 3 : 2 : 1; no Q5+ guarantee.
+- Within high quality, 5 : 6 : 7 : 8 = 4 : 3 : 2 : 1; no Quality 5+ guarantee.
 
 ### Completion Reward Crate
 - Clear every wave and a reward crate drops overhead:
@@ -63,15 +63,15 @@
 ## From Scratch Loot
 - Enemies carry random gear; all of it goes into the loot crate on kill.
 - Quality = 1 + (wave/5) + (enemy health/500); late enemies may out-gear you.
-- With vanilla loot quality odds on, enemy backpack supplies and ammo also roll Legacy quality.
+- With classic loot quality odds on, enemy backpack supplies and ammo also roll classic quality.
 
 ## Faction War Loot
 - Enemy-faction Bosses drop a loot crate; same-faction deaths drop none.
 - Dragon Descendant and BEAR promoted minions carry random gear.
-- With vanilla loot quality odds on, regular backpack drops roll Legacy quality.
+- With classic loot quality odds on, regular backpack drops roll classic quality.
 
 ## Blood Hunt Loot
-- With vanilla loot quality odds on, regular backpack drops roll Legacy quality; bounty drops and extraction payouts are unaffected.
+- With classic loot quality odds on, regular backpack drops roll classic quality; bounty drops and extraction payouts are unaffected.
 - A bounty Boss drops extra items from the shared high-quality pool, one per Bounty Mark on it.
 - On extraction, each Bounty Mark you hold pays 1 item from that pool to your Storage Point.
 
@@ -91,33 +91,33 @@
 - **Exactly one** piece per kill, one of six:
 - Reverse Scale (Totem): **39%**
 - Cloud Soar I (Totem): **15%**
-- Dragon King's Crown (Helmet): **15%**
-- Dragon King's Scale Mail (Armor): **15%**
-- Inferno Emperor's Realm-Breaking Halberd (Melee): **15%**
+- Dragon Lord's Crown (Helmet): **15%**
+- Dragon Lord's Scale Mail (Armor): **15%**
+- Skyburner Dragon Lord's Halberd (Melee): **15%**
 - Skyburner Dragon Cannon (Firearm): **1%**
 
 ::: tip
-1% on the Skyburner Dragon Cannon means about 100 Dragon Lord kills on average - the hardest item in the Mod.
+1% on the Skyburner Dragon Cannon means about 100 Dragon Lord kills on average - the rarest prize around.
 :::
 
 ### Phantom Witch
 
-- Soulreaper's Requiem is an **independent extra roll** at `50%`, added to the crate without taking a slot. Frostmourne from the vanilla "???" Boss works the same way.
+- Soulreaper's Requiem is an **independent extra roll** at `50%`, added to the crate without taking a slot. Frostmourne from the "???" Boss works the same way.
 
-## Extra equipment drops from official Bosses
+## Extra equipment drops from regional Bosses
 
 ### Mad Bomber's Empty-Mag Mine Box
 
-- Defeating **Mad Bomber** gives an **independent 20% chance** at an **Empty-Mag Mine Box**, on top of his normal loot; vanilla raids count too.
+- Defeating **Mad Bomber** gives an **independent 20% chance** at an **Empty-Mag Mine Box**, on top of his normal loot; regular raids count too.
 - **When a BossRush loot crate takes over the drop** — it goes in the reward crate.
 - **Infinite Hell** — on the ground where the Boss fell.
-- **Vanilla maps and modes that retain official corpse loot** — search the corpse container.
+- **Regular raids and modes that retain corpse loot** — search the corpse container.
 - Not sold at Dingdang's Shop, not in general reward pools; see its equipment page for how it works.
 
 ## Extra progression drops from arena Bosses
 
 - Bosses in **Standard BossRush, Infinite Hell, From Scratch, Faction War and Blood Hunt** also roll the drops below, never replacing anything.
-- Vanilla raids, the Sky Islands, Fate Echo, the Black Market Duck Cup and Zombie Mode don't.
+- Regular raids, the Sky Islands, Fate Echo, the Black Market Duck Cup and Zombie Mode don't.
 
 ### Relic Souls (guaranteed)
 

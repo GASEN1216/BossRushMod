@@ -39,6 +39,19 @@ namespace BossRush
         private const float DetailPanelHeight = 650f;
         private const float DetailPortraitSize = 180f;
         private bool _onlyMissing;
+        private CodexBossFaction? _selectedFaction;
+
+        private static readonly CodexBossFaction?[] FactionTabOrder =
+        {
+            null,
+            CodexBossFaction.Scav,
+            CodexBossFaction.Usec,
+            CodexBossFaction.Bear,
+            CodexBossFaction.Lab,
+            CodexBossFaction.Wolf,
+            CodexBossFaction.Zombie,
+            CodexBossFaction.Other,
+        };
 
         /// <summary>
         /// 本次要铺的条目。2026-09-20 起取消分页：整册一次铺完，靠滚动查看
@@ -94,6 +107,7 @@ namespace BossRush
             {
                 CodexBossInfo info = catalog[i];
                 if (info == null || string.IsNullOrEmpty(info.Key)) continue;
+                if (_selectedFaction.HasValue && info.Faction != _selectedFaction.Value) continue;
                 CodexEntry entry = data != null ? data.Find(info.Key) : null;
                 if (_onlyMissing && entry != null && entry.Kills > 0) continue;
                 _pageEntries.Add(info);
@@ -142,13 +156,179 @@ namespace BossRush
 
         private void SetMissingFilter(bool onlyMissing)
         {
+            if (_bestiaryTab) { SetBestiaryMissingFilter(onlyMissing); return; }
             bool changed = _onlyMissing != onlyMissing;
             _onlyMissing = onlyMissing;
             RefreshAll();
             if (changed && _scrollRect != null) _scrollRect.verticalNormalizedPosition = 1f;
         }
 
-        /// <summary>目录为空时的占位提示（Boss 池被全筛掉时会出现）。</summary>
+        private void SelectFactionFilter(CodexBossFaction? faction)
+        {
+            bool changed = _selectedFaction != faction;
+            _selectedFaction = faction;
+            RefreshAll();
+            if (changed && _scrollRect != null) _scrollRect.verticalNormalizedPosition = 1f;
+        }
+
+        private void CreateFactionBar()
+        {
+            GameObject row = ZombieModeUIHelper.CreateRect(
+                "FactionRow",
+                _panelRoot.transform,
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, -(HeaderHeight + ProgressHeight)),
+                new Vector2(0f, FactionBarHeight),
+                new Vector2(0.5f, 1f));
+            _factionRow = row;
+            _factionButtons.Clear();
+
+            for (int i = 0; i < FactionTabOrder.Length; i++)
+            {
+                CodexBossFaction? captured = FactionTabOrder[i];
+                string suffix = captured.HasValue ? captured.Value.ToString() : "All";
+                Button button = ZombieModeUIHelper.CreateButton(
+                    "Faction_" + suffix,
+                    row.transform,
+                    string.Empty,
+                    new Vector2(0f, 0.5f),
+                    Vector2.zero,
+                    new Vector2(88f, FilterSegmentHeight),
+                    BossRushUIColors.SurfaceRaised,
+                    FactionFontSize,
+                    new Vector2(82f, FilterSegmentHeight),
+                    delegate { SelectFactionFilter(captured); },
+                    true);
+                BossRushUIKit.StyleSecondaryButton(button);
+                TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (label != null)
+                {
+                    label.enableWordWrapping = false;
+                    label.enableAutoSizing = true;
+                    label.fontSizeMin = 10.5f;
+                    label.fontSizeMax = FactionFontSize;
+                    label.overflowMode = TextOverflowModes.Ellipsis;
+                }
+                _factionButtons.Add(button);
+            }
+        }
+
+        internal void SetFactionBarVisible(bool visible)
+        {
+            if (_factionRow != null && _factionRow.activeSelf != visible)
+            {
+                _factionRow.SetActive(visible);
+            }
+            SetScrollAreaTopBarHeight(visible ? FactionBarHeight : 0f);
+        }
+
+        internal void SetScrollAreaTopBarHeight(float barHeight)
+        {
+            if (_scrollRectTransform != null)
+            {
+                float top = HeaderHeight + ProgressHeight + barHeight + 4f;
+                _scrollRectTransform.offsetMax = new Vector2(-8f, -top);
+            }
+        }
+
+        private void RefreshFactionBar(CodexData data)
+        {
+            if (_factionButtons.Count != FactionTabOrder.Length) return;
+
+            IList<CodexBossInfo> catalog = CodexBossCatalog.All;
+            int[] totals = new int[FactionTabOrder.Length];
+            int[] unlocked = new int[FactionTabOrder.Length];
+
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                CodexBossInfo info = catalog[i];
+                if (info == null || string.IsNullOrEmpty(info.Key)) continue;
+                CodexEntry entry = data != null ? data.Find(info.Key) : null;
+                bool isUnlocked = entry != null && entry.Kills > 0;
+
+                totals[0]++;
+                if (isUnlocked) unlocked[0]++;
+
+                for (int t = 1; t < FactionTabOrder.Length; t++)
+                {
+                    if (FactionTabOrder[t].HasValue && info.Faction == FactionTabOrder[t].Value)
+                    {
+                        totals[t]++;
+                        if (isUnlocked) unlocked[t]++;
+                        break;
+                    }
+                }
+            }
+
+            int otherIndex = FactionTabOrder.Length - 1;
+            bool showOther = totals[otherIndex] > 0;
+            if (!showOther && _selectedFaction == CodexBossFaction.Other)
+            {
+                _selectedFaction = null;
+            }
+
+            int visibleCount = showOther ? FactionTabOrder.Length : FactionTabOrder.Length - 1;
+            float usableWidth = Mathf.Max(400f, _panelWidth - PanelSidePadding * 2f);
+            float gap = 4f;
+            float buttonWidth = (usableWidth - gap * Mathf.Max(0, visibleCount - 1)) / Mathf.Max(1, visibleCount);
+
+            int slot = 0;
+            for (int i = 0; i < FactionTabOrder.Length; i++)
+            {
+                Button button = _factionButtons[i];
+                if (button == null) continue;
+                bool visible = i != otherIndex || showOther;
+                if (button.gameObject.activeSelf != visible)
+                {
+                    button.gameObject.SetActive(visible);
+                }
+                if (!visible) continue;
+
+                RectTransform rect = button.GetComponent<RectTransform>();
+                if (rect != null)
+                {
+                    float x = PanelSidePadding + buttonWidth * 0.5f + slot * (buttonWidth + gap);
+                    rect.anchoredPosition = new Vector2(x, 0f);
+                    rect.sizeDelta = new Vector2(buttonWidth, FilterSegmentHeight);
+                }
+
+                CodexBossFaction? faction = FactionTabOrder[i];
+                SetButtonLabel(button, GetFactionTabLabel(faction) + " " + unlocked[i] + "/" + totals[i]);
+                IntegrationUIFeedback.StyleSegment(button, _selectedFaction == faction);
+                slot++;
+            }
+        }
+
+        private static string GetFactionTabLabel(CodexBossFaction? faction)
+        {
+            if (!faction.HasValue) return L10n.T("全部", "All");
+            // 五个官方阵营名只在 FactionDisplayHelper 写一份；丧尸与其他是图鉴自己的分组。
+            switch (faction.Value)
+            {
+                case CodexBossFaction.Scav:   return FactionDisplayHelper.GetFactionDisplayName(Teams.scav);
+                case CodexBossFaction.Usec:   return FactionDisplayHelper.GetFactionDisplayName(Teams.usec);
+                case CodexBossFaction.Bear:   return FactionDisplayHelper.GetFactionDisplayName(Teams.bear);
+                case CodexBossFaction.Lab:    return FactionDisplayHelper.GetFactionDisplayName(Teams.lab);
+                case CodexBossFaction.Wolf:   return FactionDisplayHelper.GetFactionDisplayName(Teams.wolf);
+                case CodexBossFaction.Zombie: return L10n.T("丧尸", "Zombie");
+                default:                      return L10n.T("其他", "Other");
+            }
+        }
+
+        private static int CountCatalogFaction(CodexBossFaction faction)
+        {
+            IList<CodexBossInfo> catalog = CodexBossCatalog.All;
+            int count = 0;
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                CodexBossInfo info = catalog[i];
+                if (info != null && info.Faction == faction) count++;
+            }
+            return count;
+        }
+
+        /// <summary>目录为空时的占位提示（Boss 池被全筛掉或 BEAR 无固定首领时会出现）。</summary>
         private void CreateEmptyHint()
         {
             GameObject hintRoot = ZombieModeUIHelper.CreateRect(
@@ -157,14 +337,38 @@ namespace BossRush
                 new Vector2(0.5f, 0.5f),
                 new Vector2(CodexTuning.CardWidth * 2f, CodexTuning.CardHeight * 0.5f));
 
+            string hint;
+            if (_selectedFaction == CodexBossFaction.Bear && CountCatalogFaction(CodexBossFaction.Bear) == 0)
+            {
+                hint = L10n.T("这一阵营没有固定首领。", "This faction has no fixed bosses.");
+            }
+            else if (_onlyMissing && _selectedFaction.HasValue)
+            {
+                hint = L10n.T("这一阵营已全部收集。", "Everything in this faction is collected.");
+            }
+            else if (_onlyMissing)
+            {
+                hint = L10n.T("已全部收集。", "Everything is collected.");
+            }
+            else if (_selectedFaction.HasValue && CodexBossCatalog.Count > 0)
+            {
+                hint = L10n.T("这一阵营没有固定首领。", "This faction has no fixed bosses.");
+            }
+            else
+            {
+                hint = L10n.T("目录暂不可用，请稍后重新打开。", "Catalog unavailable. Please reopen later.");
+            }
+
             TextMeshProUGUI text = ZombieModeUIHelper.CreateTMPText(
                 hintRoot,
-                _onlyMissing ? L10n.T("当前目录已收集齐全。", "All current entries collected.")
-                    : L10n.T("目录暂不可用，请稍后重新打开。", "Catalog unavailable. Please reopen later."),
+                hint,
                 BodyFontSize,
                 TextAlignmentOptions.Center,
                 BossRushUIColors.TextSecondary);
             text.raycastTarget = false;
+            // 提示占的是一张卡片的格子（网格单元 168 宽），折行会把一句话拆成两行；单行居中溢出到整栏。
+            text.enableWordWrapping = false;
+            text.overflowMode = TextOverflowModes.Overflow;
 
             _cards.Add(hintRoot);
         }
@@ -182,16 +386,7 @@ namespace BossRush
                 new Vector2(CodexTuning.CardWidth, CodexTuning.CardHeight));
 
             Image background = card.AddComponent<Image>();
-            background.color = locked ? BossRushUIColors.Surface : BossRushUIColors.SurfaceRaised;
-            BossRushUI.ApplyFramedPanelSkin(background, 10, BossRushUISkinPart.Card);
-
-            Button button = card.AddComponent<Button>();
-            button.targetGraphic = background;
-            ZombieModeUIHelper.ApplyButtonColors(
-                button,
-                background.color,
-                Color.Lerp(background.color, BossRushUIColors.Accent, 0.22f),
-                BossRushUIColors.Disabled);
+            Button button = StyleCard(card, background, locked);
 
             // 闭包捕获的是本地副本，卡片销毁后不会回指已销毁的 UI 对象
             CodexBossInfo capturedInfo = info;
@@ -233,49 +428,62 @@ namespace BossRush
                 return card;
             }
 
-            TextMeshProUGUI killsText = ZombieModeUIHelper.CreateText(
+            CreateCardInfo(
                 "Kills",
                 card.transform,
-                L10n.T("击杀 ", "Kills ") + entry.Kills.ToString(),
-                BodyFontSize,
-                new Vector2(0f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(0f, -183f),
-                new Vector2(-8f, CardTextHeight),
-                TextAlignmentOptions.Center,
-                BossRushUIColors.Accent);
-            killsText.enableAutoSizing = false;
-            killsText.raycastTarget = false;
+                L10n.T("击杀 ", "Kills ") + entry.Kills.ToString()
+                    + L10n.T(" · 最快 ", " · Best ") + FormatFastest(entry.FastestKillSeconds));
+            CreateSlainSeal(card.transform);
+            return card;
+        }
 
-            TextMeshProUGUI fastestText = ZombieModeUIHelper.CreateText(
-                "Fastest",
-                card.transform,
-                L10n.T("最快 ", "Best ") + FormatFastest(entry.FastestKillSeconds),
-                BodyFontSize,
+        /// <summary>卡片底：记录过的是一张白纸；没记录的只在纸面上压出一块浅印，不描边。</summary>
+        private static Button StyleCard(GameObject card, Image background, bool locked)
+        {
+            Color paper = locked ? LockedCardColor : BossRushUIColors.SurfaceSelected;
+            background.color = paper;
+            BossRushUI.ApplyFramedPanelSkin(background, 10, BossRushUISkinPart.Card);
+
+            Button button = card.AddComponent<Button>();
+            button.targetGraphic = background;
+            ZombieModeUIHelper.ApplyButtonColors(
+                button, paper, Color.Lerp(paper, BossRushUIColors.Accent, 0.10f), BossRushUIColors.Disabled);
+            BossRushInkSkin.SetFrameColor(background, locked ? Color.clear : BossRushUIColors.Divider);
+            return button;
+        }
+
+        private static readonly Color LockedCardColor = new Color(0.800f, 0.715f, 0.600f, 0.42f);
+
+        /// <summary>名字下面的一行统计：两页签共用一个位置与字号。</summary>
+        private static void CreateCardInfo(string name, Transform card, string text)
+        {
+            TextMeshProUGUI info = ZombieModeUIHelper.CreateText(
+                name,
+                card,
+                text,
+                NoteFontSize,
                 new Vector2(0f, 1f),
                 new Vector2(1f, 1f),
-                new Vector2(0f, -210f),
+                new Vector2(0f, -184f),
                 new Vector2(-8f, CardTextHeight),
                 TextAlignmentOptions.Center,
                 BossRushUIColors.TextSecondary);
-            fastestText.enableAutoSizing = false;
-            fastestText.raycastTarget = false;
+            info.enableWordWrapping = false;
+            info.enableAutoSizing = true;
+            info.fontSizeMin = 12f;
+            info.fontSizeMax = NoteFontSize;
+            info.overflowMode = TextOverflowModes.Ellipsis;
+            info.raycastTarget = false;
+        }
 
-            RectTransform slainSeal = BossRushInkWidgets.CreateSealBadge(
-                card.transform,
-                L10n.T("已诛", "SLAIN"),
-                36f,
-                BossRushInkColors.Cinnabar,
-                Vector2.zero,
-                -10f,
-                false);
-            if (slainSeal != null)
-            {
-                slainSeal.anchorMin = slainSeal.anchorMax = new Vector2(1f, 1f);
-                slainSeal.anchoredPosition = new Vector2(-24f, -24f);
-            }
-
-            return card;
+        /// <summary>卡角小印：只压一个字，不和名字、立绘抢。</summary>
+        private static void CreateSlainSeal(Transform card)
+        {
+            RectTransform seal = BossRushInkWidgets.CreateSealBadge(
+                card, L10n.T("诛", "SLN"), 28f, BossRushUIColors.Accent, Vector2.zero, -6f, false);
+            if (seal == null) return;
+            seal.anchorMin = seal.anchorMax = new Vector2(1f, 1f);
+            seal.anchoredPosition = new Vector2(-20f, -20f);
         }
 
         /// <summary>
@@ -424,7 +632,7 @@ namespace BossRush
                     surface.transform,
                     locked ? L10n.T("未逢", "UNSEEN") : L10n.T("已诛", "SLAIN"),
                     64f,
-                    locked ? BossRushInkParchmentColors.Bronze : BossRushInkColors.Cinnabar,
+                    locked ? BossRushUIColors.TextSecondary : BossRushUIColors.Accent,
                     new Vector2(DetailPanelWidth * 0.5f - 62f, DetailPanelHeight * 0.5f - 62f),
                     -9f,
                     !locked,
@@ -454,7 +662,7 @@ namespace BossRush
                     "DetailDivider",
                     new Vector2(DetailPanelWidth - 84f, 6f),
                     new Vector2(0f, -(DetailPortraitSize + 92f)),
-                    locked ? BossRushUIColors.Stroke : BossRushInkColors.Gold);
+                    locked ? BossRushUIColors.Stroke : BossRushUIColors.Accent);
                 if (detailBrush != null)
                 {
                     detailBrush.anchorMin = detailBrush.anchorMax = new Vector2(0.5f, 1f);
@@ -572,7 +780,15 @@ namespace BossRush
         private string ResolveInitial(string displayName)
         {
             if (string.IsNullOrEmpty(displayName)) return "?";
-            return displayName.Substring(0, 1);
+            // 彩色名字以 <color=...> 开头：跳过标签再取第一个字
+            int at = 0;
+            while (at < displayName.Length && displayName[at] == '<')
+            {
+                int close = displayName.IndexOf('>', at);
+                if (close < 0) break;
+                at = close + 1;
+            }
+            return at < displayName.Length ? displayName.Substring(at, 1) : "?";
         }
 
         /// <summary>初见日期。0 表示未解锁，显示破折号。</summary>
@@ -636,7 +852,7 @@ namespace BossRush
                 case CodexTuning.ModeIdModeG:
                     return L10n.T("宿命回响", "Fate Echo");
                 case CodexTuning.ModeIdModeH:
-                    return L10n.T("百战留痕", "Black Market Duck Cup");
+                    return L10n.T("黑市鸭王杯", "Black Market Duck Cup");
                 case CodexTuning.ModeIdZombie:
                     return L10n.T("末日丧尸", "Zombie Mode");
                 case CodexTuning.ModeIdRaid:
@@ -654,12 +870,12 @@ namespace BossRush
         private string FormatCategory(CodexBossInfo info)
         {
             if (info == null) return "—";
-            if (info.IsZombieBoss) return L10n.T("模组 Boss · 末日丧尸", "Mod boss · Zombie Mode");
-            if (info.IsCustomBoss) return L10n.T("模组 Boss · 自定义", "Mod boss · Custom");
-            if (CodexOfficialBossRegistry.IsOfficialBoss(info.Key)) return L10n.T("官方 Boss", "Official boss");
-            if (CodexOfficialBossRegistry.IsOfficialCreature(info.Key)) return L10n.T("官方精英", "Official elite");
-            if (info.IsHistoricalOnly) return L10n.T("历史记录", "Historical");
-            return L10n.T("模组 Boss", "Mod boss");
+            if (info.IsZombieBoss) return L10n.T("末日尸潮 · 首领", "Zombie Tide · Chief");
+            if (info.IsCustomBoss) return L10n.T("域外强敌", "Outsider Boss");
+            if (CodexOfficialBossRegistry.IsOfficialBoss(info.Key)) return L10n.T("区域首领", "Regional Boss");
+            if (CodexOfficialBossRegistry.IsOfficialCreature(info.Key)) return L10n.T("区域精英", "Regional Elite");
+            if (info.IsHistoricalOnly) return L10n.T("往昔旧录", "Old Record");
+            return L10n.T("域外强敌", "Outsider Boss");
         }
 
         #endregion

@@ -128,7 +128,7 @@ namespace BossRush {
   public readonly List<BossRushStatModifierRecord> RuntimeModifierRecords = new List<BossRushStatModifierRecord>();
   public ZombieModeBossShieldRuntime AllyShield; public ZombieModeShieldedAffixRuntime ShieldedAffix; public ZombieModeCommanderAuraTargetRuntime CommanderAuraTargetRuntime;
   public float SuppressedForceTraceDistance; public bool HasSuppressedForceTraceDistance; public bool VisualIdentityApplied; public bool VisualScaleApplied; public bool VisualFaceApplied;
-  public bool VisualFootMarkerFallbackApplied; public UnityEngine.GameObject VisualFootMarker;
+  public bool VisualFootMarkerFallbackApplied; public UnityEngine.GameObject VisualFootMarker; public bool HordeEnlarged;
   public readonly List<ZombieModeVisualScaleRecord> VisualScaleRecords = new List<ZombieModeVisualScaleRecord>();
  }
  public sealed class AICharacterController { }
@@ -182,7 +182,7 @@ static class Program {
   marker.CommanderAuraTargetRuntime = new BossRush.ZombieModeCommanderAuraTargetRuntime();
   marker.SuppressedForceTraceDistance = 18f; marker.HasSuppressedForceTraceDistance = true;
   marker.VisualIdentityApplied = true; marker.VisualScaleApplied = true; marker.VisualFaceApplied = true;
-  marker.VisualFootMarkerFallbackApplied = true;
+  marker.VisualFootMarkerFallbackApplied = true; marker.HordeEnlarged = true;
   var scaledRoot = new UnityEngine.Transform(); scaledRoot.localScale = new UnityEngine.Vector3(3f, 3f, 3f);
   marker.VisualScaleRecords.Add(new BossRush.ZombieModeVisualScaleRecord { Target = scaledRoot, OriginalScale = new UnityEngine.Vector3(1f, 2f, 3f) });
   var oldFootMarker = new UnityEngine.GameObject("old-foot-marker"); marker.VisualFootMarker = oldFootMarker;
@@ -202,7 +202,7 @@ static class Program {
    "marker re-registration clears runtime caches and replaces affix state");
   Check(scaledRoot.localScale.x == 1f && scaledRoot.localScale.y == 2f && scaledRoot.localScale.z == 3f &&
    marker.VisualScaleRecords.Count == 0 && marker.VisualFootMarker == null && !marker.VisualFootMarkerFallbackApplied &&
-   !marker.VisualIdentityApplied && !marker.VisualScaleApplied && !marker.VisualFaceApplied &&
+   !marker.VisualIdentityApplied && !marker.VisualScaleApplied && !marker.VisualFaceApplied && !marker.HordeEnlarged &&
    BossRush.ZombieModeFootMarkerPool.ReleaseCalls == 1 && object.ReferenceEquals(BossRush.ZombieModeFootMarkerPool.LastReleased, oldFootMarker),
    "marker re-registration restores recorded scales and releases its old pooled foot marker");
   Check(mode.IsKnownEnemyForTest(enemy) && mode.TryGetKnownMarkerForTest(enemy, out var cachedMarker) &&

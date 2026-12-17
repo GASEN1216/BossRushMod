@@ -98,10 +98,14 @@ namespace ItemStatsSystem
 }
 namespace Duckov.Economy
 {
-    internal static class EconomyManager { public static bool Add(long amount) { return true; } }
+    internal static class EconomyManager { public static long Money; }
 }
 namespace BossRush
 {
+    internal static class BossRushMoneyTransfer
+    {
+        public static bool TryAdd(long amount, string tag) { Duckov.Economy.EconomyManager.Money += amount; return true; }
+    }
     internal static class ModBehaviour { public static void DevLog(string value) { } }
     internal static class L10n { public static string T(string cn, string en) { return en; } }
     internal static class DailyReportTuning { public const string LogPrefix = "[DailyReport] "; }

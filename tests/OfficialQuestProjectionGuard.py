@@ -230,6 +230,7 @@ def check(sources, tree):
         ("class OfficialQuestProjectionTask : Duckov.Quests.Task", "没有使用官方 Task 基类"),
         ("class OfficialQuestProjectionReward : Duckov.Quests.Reward", "奖励行没有用官方 Reward 基类"),
         ("class OfficialQuestProjectionItemReward : Duckov.Quests.Reward", "物品奖励行没有用官方 Reward 基类"),
+        ("class OfficialQuestProjectionExpReward : Duckov.Quests.Reward", "经验奖励行没有用官方 Reward 基类"),
         ("public int questId;", "Task 必须只带整数回查表（委托不随 Instantiate 克隆）"),
         ("public int taskId;", "Task 必须只带整数回查表（委托不随 Instantiate 克隆）"),
         ("if (!initialized)", "读档时目标已完成会被误报成刚完成，导致每次重建重复通知"),
@@ -241,8 +242,8 @@ def check(sources, tree):
     ):
         require(token in components, COMPONENTS + "：" + why + "（缺 " + token + "）")
     require("Prefab.GetComponent<OfficialQuestProjectionTask>()" in core, CORE + " 所有权必须验核心专用 Task 组件")
-    require(components.count("OfficialQuestProjection.IsRewardPaid(questId)") >= 2,
-            COMPONENTS + " 金钱与物品两种奖励行的「已领取」都必须读 Mod 交付事实")
+    require(components.count("OfficialQuestProjection.IsRewardPaid(questId)") >= 3,
+            COMPONENTS + " 金钱、经验与物品三种奖励行的「已领取」都必须读 Mod 交付事实")
 
     # ---- 8) 天空岛客户端：只做适配，不再持有第二份投影 ----
     for token, why in (

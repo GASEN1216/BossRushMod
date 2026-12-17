@@ -9,8 +9,12 @@
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using ItemStatsSystem;
+using UnityEngine;
 
 namespace BossRush
 {
@@ -88,15 +92,20 @@ namespace BossRush
     /// <summary>
     /// 官方 UsageUtilities.Use 会重新检查 CanBeUsed；失败时不会进入 OnUse，
     /// CA_UseItem.OnFinish 却仍会扣数量。在扣量入口拦住失效的果实使用，覆盖读条期间变身/死亡/切图。
-    /// OnUpdateAction 随后仍会 StopAction，正常归还手持物；其它物品不受影响。
+    /// 百兽志在同一个完成点按实际效果回执决定是否继续官方扣件。
+    /// OnUpdateAction 随后仍会 StopAction，正常归还手持物。
     /// </summary>
     [HarmonyPatch(typeof(CA_UseItem), "OnFinish")]
     internal static class BackMountainFruitUseFinishPatch
     {
+        private static bool bestiaryCompletionLinked;
+
         [HarmonyPrefix]
         internal static bool Prefix(CA_UseItem __instance, Item ___item)
         {
             if (___item == null) return true;
+            if (BestiaryCheckedUsage.Handles(___item.TypeID))
+                return bestiaryCompletionLinked && LevelManager.Instance != null;
             BackMountainItems.Definition def = BackMountainItems.GetDefinition(___item.TypeID);
             if (def == null || def.IsSeed) return true;
             RaidMealUsageBehavior usage = ___item.GetComponent<RaidMealUsageBehavior>();
@@ -109,6 +118,42 @@ namespace BossRush
             }
             catch (Exception) { }
             return false;
+        }
+
+        [HarmonyTranspiler]
+        internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        {
+            var codes = new List<CodeInstruction>(instructions);
+            MethodInfo use = AccessTools.Method(typeof(Item), nameof(Item.Use), new[] { typeof(object), typeof(bool) });
+            MethodInfo finish = AccessTools.Method(typeof(BestiaryCheckedUsage), nameof(BestiaryCheckedUsage.FinishItemUse));
+            int callIndex = -1;
+            bool afterExceptionBlock = false;
+            bestiaryCompletionLinked = false;
+            for (int i = 0; use != null && i < codes.Count; i++)
+            {
+                if (codes[i].blocks.Count != 0) afterExceptionBlock = true;
+                if (!codes[i].Calls(use)) continue;
+                if (afterExceptionBlock || callIndex >= 0)
+                {
+                    callIndex = -1;
+                    break;
+                }
+                callIndex = i;
+            }
+            if (finish == null || callIndex < 0 || callIndex + 1 >= codes.Count)
+            {
+                Debug.LogWarning(BestiaryConsumableRuntime.LogPrefix + "找不到官方物品完成点，暂时保留百兽志耗材。");
+                return codes;
+            }
+
+            Label afterUse = generator.DefineLabel();
+            codes[callIndex + 1].labels.Add(afterUse);
+            codes[callIndex].opcode = OpCodes.Call;
+            codes[callIndex].operand = finish;
+            codes.Insert(callIndex + 1, new CodeInstruction(OpCodes.Brtrue, afterUse));
+            codes.Insert(callIndex + 2, new CodeInstruction(OpCodes.Ret));
+            bestiaryCompletionLinked = true;
+            return codes;
         }
     }
 }

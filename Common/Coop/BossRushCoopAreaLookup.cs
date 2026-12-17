@@ -21,6 +21,11 @@ namespace BossRush
         private const float RetrySeconds = 30f;
         /// <summary>到期的名字排队重查，避免同一帧扫十几遍。</summary>
         private const float RetrySpacing = 2f;
+        /// <summary>
+        /// 房主运行时克隆的预设（百兽志、鸭生无常、各 Mod 图守备都带 Unity 的「(Clone)」后缀）只在房主进程里有，
+        /// 副机扫多少遍都找不到；这类名字在本场景里不再重查，否则十几个百兽志家族轮流到期，每 2 秒卡一下。
+        /// </summary>
+        private const string RuntimeCloneMark = "(Clone)";
 
         private static BossRushCoopAreaLookup active;
         private static readonly AISpecialAttachmentBase[] None = new AISpecialAttachmentBase[0];
@@ -71,7 +76,9 @@ namespace BossRush
         {
             BossRushCoopAreaLookup current = active;
             if (!__state || current == null || string.IsNullOrEmpty(__0)) return;
-            if (__result == null || __result.Length == 0) current.misses[__0] = Time.unscaledTime + RetrySeconds;
+            if (__result == null || __result.Length == 0)
+                current.misses[__0] = __0.IndexOf(RuntimeCloneMark, StringComparison.Ordinal) >= 0
+                    ? float.PositiveInfinity : Time.unscaledTime + RetrySeconds;
             else current.misses.Remove(__0);
         }
 

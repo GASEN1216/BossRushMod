@@ -58,7 +58,7 @@ def main():
         (z, "private bool ApplyCoopZombieSkippedEntry(", "NotifyCoopZombieSkippedEntry(true, coopZombieRefunds.ContainsKey(refundKey));"),
         ("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "internal void ShowZombieModeStarterChoice(", "CanOfferCoopZombieStart(runId)"),
         ("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "private void BuildCoopHostWaiting(", "if (KeepCoopHostStartChoice() && startCoop != null) startCoop();"),
-        ("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "private void CreateLoadoutCard(", "if (KeepCoopHostStartChoice()) { BuildCoopHostWaiting(); ClaimInputAndPause(); }"),
+        ("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "private void ChooseEntry(", "if (KeepCoopHostStartChoice()) { BuildCoopHostWaiting(); ClaimInputAndPause(); return; } BossRushInkSkin.PlayInkDismiss("),
         ("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "private bool KeepCoopHostStartChoice(", "return chosen && canStartCoop != null && canStartCoop();"),
         (z, "private bool CanOfferCoopZombieStart(", "coopZombieStarterGranted && runState.LifecyclePhase == ZombieModeLifecyclePhase.WaitingStarterChoice"),
         (z, "private void ShowCoopZombieStartConfirmation(", "Anchor = anchor"),

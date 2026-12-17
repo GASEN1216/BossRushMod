@@ -54,6 +54,10 @@ class Program
         L10n.Chinese = true;
         Check(PetNestService.GetPetDisplayName(pet) == DragonKingConfig.BossNameCN, "same custom lineage switches language without respawn");
         Check(pet.id == "pet-1" && pet.lineageKey == DragonKingConfig.BossNameKey && pet.displayName == null, "resolving names never rewrites save identities or player nicknames");
+        L10n.Chinese = true;
+        PetNestLineageCatalog.EnsureBuilt(owner);
+        Check(PetNestLineageCatalog.IsKnownLineage(PetNestBeasts.Key) && !PetNestLineageCatalog.IsBossLineage(PetNestBeasts.Key), "百兽能孵，但不算 Boss 血脉");
+        foreach (PetNestLineageInfo listed in PetNestLineageCatalog.All) Check(!listed.IsBeast, "百兽不进 Boss 血脉清单");
         Console.WriteLine("PetNestLineageNames: " + checks + " assertions passed");
     }
 }
@@ -105,6 +109,14 @@ namespace BossRush
     internal static class DragonKingConfig { internal const string BossNameKey = "boss_dragonking", BossNameCN = "龙王", BossNameEN = "Dragon King"; }
     internal static class DragonDescendantConfig { internal const string BOSS_NAME_KEY = "boss_dragon_descendant", BOSS_NAME_CN = "龙裔", BOSS_NAME_EN = "Dragon Descendant"; }
     internal static class PhantomWitchConfig { internal const string BossNameKey = "boss_phantomwitch", BossNameCN = "幽灵女巫", BossNameEN = "Phantom Witch"; }
+    internal static class PetNestBeasts
+    {
+        internal const string Key = "BossRush_Bestiary_gz_grass_pup";
+        internal static void AddLineages(Dictionary<string, PetNestLineageInfo> byKey)
+        {
+            byKey[Key] = new PetNestLineageInfo { LineageKey = Key, DisplayName = "草狼崽", IsBeast = true };
+        }
+    }
     internal static class SandstormChampionPoolAdapter { internal static bool IsPreset(EnemyPresetInfo info) { return false; } }
     internal static class EclipseBloomPoolAdapter { internal static bool IsPreset(EnemyPresetInfo info) { return false; } }
     internal static class PetNestTuning

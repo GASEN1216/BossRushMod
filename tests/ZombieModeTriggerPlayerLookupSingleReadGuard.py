@@ -62,9 +62,14 @@ def main() -> int:
     if "CharacterMainControl.Main.transform" in body:
         return fail("HandleZombieModeOptionHealthHurt still dereferences CharacterMainControl.Main.transform")
 
-    helper = extract_method_body(text, "private static void TryApplyZombieModeTriggerLifesteal(")
-    if helper is None or "CharacterMainControl.Main" in helper or "player.Health.AddHealth(Mathf.Max(1, options.TriggerLifestealHealAmount));" not in helper:
-        return fail("lifesteal helper must heal the captured player without another Main lookup")
+    # 单机 v2.7.x 起汲血量叠了血契与腐化加成（先算 heal 再加血），这里只认「通过传进来的 player 加血、不再读 Main」。
+    helper = extract_method_body(text, "private static void TryApplyZombieModeTriggerLifesteal(CharacterMainControl player, ZombieModeOptionRuntimeState options)")
+    if helper is None:
+        return fail("missing TryApplyZombieModeTriggerLifesteal body")
+    if "player.Health.AddHealth" not in helper:
+        return fail("lifesteal helper must heal through the passed-in player")
+    if "CharacterMainControl.Main" in helper:
+        return fail("lifesteal helper must not re-read CharacterMainControl.Main")
     dead = extract_method_body(text, "internal void HandleZombieModeOptionHealthDead(")
     if dead is None or "TryApplyZombieModeTriggerLifesteal(player, options);" not in dead:
         return fail("fatal direct hit must reuse the captured player for lifesteal")

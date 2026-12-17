@@ -35,8 +35,16 @@ namespace UnityEngine
             }
             BossRush.Probe.Events.Add("destroy");
         }
+        internal static double CharacterQueryMs;
         public static T[] FindObjectsOfType<T>() where T : Object
-        { SceneScans++; return All.OfType<T>().Where(x => x != null).ToArray(); }
+        {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            SceneScans++;
+            var result = All.OfType<T>().Where(x => x != null).ToArray();
+            if (typeof(T) == typeof(BossRush.CharacterMainControl))
+                CharacterQueryMs += (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            return result;
+        }
     }
     public class GameObject : Object
     {
@@ -68,6 +76,7 @@ namespace UnityEngine
         public float x, y, z;
         public Vector3(float x, float y, float z) { this.x=x;this.y=y;this.z=z; }
         public float sqrMagnitude { get { return x*x+y*y+z*z; } }
+        public Vector3 normalized { get { return this / (float)Math.Sqrt(sqrMagnitude); } }
         public static Vector3 zero { get { return new Vector3(); } }
         public static Vector3 forward { get { return new Vector3(0,0,1); } }
         public static Vector3 operator +(Vector3 a,Vector3 b) { return new Vector3(a.x+b.x,a.y+b.y,a.z+b.z); }
@@ -189,6 +198,7 @@ namespace BossRush
     public sealed class DamageReceiver { public readonly Transform transform=new Transform(); }
     public class CharacterMainControl : MonoBehaviour
     {
+        public bool dropBoxOnDead=true;
         public static CharacterMainControl Main;
         public CharacterRandomPreset characterPreset;
         public bool Companion, ModeGOwned, ModeEOwned, DeathWraith, FactoryReady;
@@ -238,7 +248,7 @@ namespace BossRush
     {
         internal const float ARENA_RADIUS=500f,DaXingXingCleanInterval=.5f;
         internal static BossRushMapConfig Map;
-        internal bool IsActive,IsBossRushArenaActive,IsModeEActive,IsCampaignFinalBossActive;
+        internal bool IsActive,IsBossRushArenaActive,IsModeEActive,IsModeFActive,IsCampaignFinalBossActive;
         internal CharacterRandomPreset ArenaEggSpawnPreset;
         internal readonly object ArenaSharedWait05s=new object();
         public ModBehaviour() { new GameObject{name="host"}.Add(this); }
@@ -249,16 +259,21 @@ namespace BossRush
         internal static BossRushMapConfig GetMapConfigBySceneName(string scene) { return Map; }
         internal static void DevLog(string text) { }
     }
+    internal static class ArenaExpeditionBossScaling
+    { internal static void ApplyNow(CharacterMainControl body,int tier) { Probe.Events.Add("affix-tier"); } }
     internal class EnemyRecoveryMonitor
     {
         internal IEnumerator DelayedBossPositionValidation(CharacterMainControl c,float delay)
         { if(delay!=.5f) throw new Exception("delay changed"); Probe.Events.Add("delay"); yield break; }
         internal void RegisterEnemyRecoveryAnchor(CharacterMainControl c,Vector3 position) { Probe.Events.Add("anchor"); }
     }
+    internal sealed class SceneRuntimeContext { }
     internal abstract class BossRushRuntimeModuleBase
-    { public virtual void OnAwake(ModBehaviour owner){} public virtual void OnDestroy(){} }
+    { public virtual void OnAwake(ModBehaviour owner){} public virtual void OnSceneLoaded(SceneRuntimeContext context){} public virtual void OnDestroy(){} }
     internal sealed partial class WavesArenaRuntimeModule : BossRushRuntimeModuleBase
     {
+        private bool IsActive=>owner.IsActive;
+        private int LiveExpeditionTier()=>1;
         private ModBehaviour owner;
         private static WavesArenaRuntimeModule current;
         private int waveGeneration;private string coopArenaProjectionRoom;private void RetireLostCoopArenaProjection() {}
@@ -276,12 +291,20 @@ namespace BossRush
         private void ReleaseBossRandomLootTrackingOnDestroy() { Probe.Events.Add("cleanup-loot"); }
         // 出征令（WavesArenaRuntimeModule_Expedition.cs）：只记调用顺序，战帖倍率本身不在本夹具范围
         private void ApplyExpeditionTierToSpawnedBoss(CharacterMainControl c, EnemyPresetInfo p) { Probe.Events.Add("tier"); }
-        private static void EndExpeditionRun() { Probe.Events.Add("expedition-end"); }
         internal void RegisterBossRandomLootTracking(CharacterMainControl c,int count)
         { if(count!=3) throw new Exception("original loot count"); Probe.Events.Add("loot"); }
     }
-    internal static class ArenaExpeditionState { internal static void ResetStaticCaches() { Probe.Events.Add("expedition-reset"); } }
-    internal static class ArenaExpeditionOrderPanel { internal static void ResetStaticCaches() { Probe.Events.Add("panel-reset"); } }
+    internal static class ArenaExpeditionState
+    {
+        internal static void End() { Probe.Events.Add("expedition-end"); }
+        internal static void ResetStaticCaches() { Probe.Events.Add("expedition-reset"); }
+    }
+    internal static class ArenaExpeditionOrderPanel
+    {
+        internal static void Close() { }
+        internal static void ResetStaticCaches() { Probe.Events.Add("panel-reset"); }
+    }
+    internal static class ArenaInkTitleCard { internal static void Stop() { } }
     internal static partial class BossRushLootboxUtility
     {
         private static void DecorateLootbox(InteractableLootbox box, ModBehaviour owner, bool track)
@@ -298,6 +321,7 @@ namespace BossRush {
  private CoopGameplayChannel<object> coopChannel;
  private CoopPersonalDelivery<object> coopPersonal;
  private void InitializeCoopArena() { }
+ internal int CoopEntryMode { get; private set; }
  }
 }
 

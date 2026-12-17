@@ -3,7 +3,7 @@
 // ============================================================================
 // 骨架照 Achievement/AchievementView.cs（单例 MonoBehaviour + DontDestroyOnLoad +
 // 自建 Canvas + 官方 ScrollRect prefab 优先），网格卡片与详情弹层在同一个 partial
-// 的续篇 CodexView_Grid.cs 里。
+// 的续篇 CodexView_Grid.cs 里；「Boss / 百兽志」页签的百兽志一页在 CodexView_Bestiary.cs。
 // 保留自绘的理由：官方 NoteIndex 不提供按 Boss 的击杀/速杀统计和待收集筛选。
 //
 // UI 硬约束（AGENTS.md 4.14，全部走共享库，无一例外）：
@@ -40,7 +40,9 @@ namespace BossRush
         #region 布局常量
 
         private const float HeaderHeight = 58f;
-        private const float ProgressHeight = 92f;
+        private const float ProgressHeight = 46f;
+        private const float FactionBarHeight = 36f;
+        private const float BestiaryBiomeBarHeight = 68f;
         /// <summary>底部留白。分页控件已取消，这里只留一点视觉呼吸，不再放文字或按钮。</summary>
         private const float FooterHeight = 14f;
 
@@ -59,6 +61,7 @@ namespace BossRush
         private const float NameFontSize = 17f;
         private const float BodyFontSize = 15f;
         private const float NoteFontSize = 14f;
+        private const float FactionFontSize = 14f;
         private const float FilterSegmentHeight = 30f;
 
         #endregion
@@ -162,11 +165,12 @@ namespace BossRush
         private bool _destroying;
         private GameObject _panelRoot;
         private ScrollRect _scrollRect;
+        private RectTransform _scrollRectTransform;
         private RectTransform _contentContainer;
+        private GameObject _factionRow;
+        private readonly List<Button> _factionButtons = new List<Button>();
         private TextMeshProUGUI _titleText;
         private TextMeshProUGUI _progressText;
-        private Image _progressFill;
-        private RectTransform _progressTrack;
         /// <summary>筛选分段（A-18）：「全部 / 待收集 · N」两颗并排，选中的一颗压 Accent 底 + WarningText 描边。</summary>
         private Button _filterAllButton;
         private Button _filterMissingButton;
@@ -252,7 +256,7 @@ namespace BossRush
             if (!_isOpen) return;
 
             // 仅比较语言与已提交快照；变化时才更新，平时不扫描目录或创建文本。
-            if (_isChinese != L10n.IsChinese || !ReferenceEquals(_renderedData, CodexPersistence.Current))
+            if (_isChinese != L10n.IsChinese || !ReferenceEquals(_renderedData, CodexPersistence.Current) || BestiaryTabStale())
                 RefreshAll();
         }
 
@@ -415,6 +419,7 @@ namespace BossRush
 
                 // 老档补齐：面板打开时把该发未发的里程碑补上
                 CodexMilestones.EvaluateOnPanelOpen(data);
+                if (RefreshBestiaryTab()) return;
 
                 UpdateProgress(data);
                 PopulateGrid(data);
@@ -459,6 +464,8 @@ namespace BossRush
             CreateMainPanel(canvas.transform);
             CreateHeader();
             CreateProgressBar();
+            CreateFactionBar();
+            CreateBestiaryBiomeBar();
             CreateScrollArea();
         }
 
@@ -527,33 +534,13 @@ namespace BossRush
                 true);
             IntegrationUIFeedback.StyleGhostCloseButton(
                 closeButton, closeButton.GetComponentInChildren<TextMeshProUGUI>(true));
+            CreateBestiaryTabs(header.transform);
 
-            GameObject divider = ZombieModeUIHelper.CreateSeparator(
-                "HeaderDivider",
-                _panelRoot.transform,
-                new Vector2(0f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(0f, -HeaderHeight),
-                2f,
-                BossRushUIColors.Divider);
-            InsetDivider(divider);
+            // 页头不画分隔线：标题下一笔朱砂就把页头和内容分开了，再加一道横线会切断背后的远景。
+            BossRushInkTheme.AddTitleStroke(_titleText);
         }
 
-        /// <summary>分隔线左右各让 12：满宽的线头会顶到面板的圆角描边上。</summary>
-        private static void InsetDivider(GameObject divider)
-        {
-            if (divider == null) return;
-            RectTransform rect = divider.GetComponent<RectTransform>();
-            if (rect != null)
-            {
-                rect.sizeDelta = new Vector2(-24f, rect.sizeDelta.y);
-            }
-        }
-
-        /// <summary>
-        /// 进度条：左侧「已解锁 X / 总数 Y」文本，右侧填充条 + 里程碑刻度。
-        /// 刻度只画目录容得下的那几档（总数 8 的池子上画 20 的刻度毫无意义）。
-        /// </summary>
+        /// <summary>一行：左边两颗筛选页签，中间状态注脚，右边「已收集 / 总数」。</summary>
         private void CreateProgressBar()
         {
             GameObject row = ZombieModeUIHelper.CreateRect(
@@ -565,70 +552,37 @@ namespace BossRush
                 new Vector2(0f, ProgressHeight),
                 new Vector2(0.5f, 1f));
 
-            // 进度行同样不铺底色：旧的全宽直角 SurfaceRaised 条在圆角面板里是一块「盒子套盒子」（UD-01），
-            // 与网格之间用分隔线隔开。
+            // 筛选是两个视图之间切换，做成分段（A-18）而不是一颗改文案的开关按钮：
+            // 旧版按钮上写的是「点了会怎样」，看不出现在是哪种视图。
+            _filterAllButton = CreateNavigationButton("FilterAll", row.transform, new Vector2(0f, 0.5f),
+                new Vector2(PanelSidePadding + 32f, 0f), new Vector2(72f, FilterSegmentHeight), ShowAllEntries);
+            _filterMissingButton = CreateNavigationButton("FilterMissing", row.transform, new Vector2(0f, 0.5f),
+                new Vector2(PanelSidePadding + 72f + 60f, 0f), new Vector2(124f, FilterSegmentHeight), ShowMissingEntries);
+
+            // 状态注脚夹在页签与计数之间；英文放不下一行时折成两行
+            _statusText = ZombieModeUIHelper.CreateText("Status", row.transform, string.Empty, NoteFontSize,
+                new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
+                TextAlignmentOptions.Center, BossRushUIColors.TextSecondary);
+            _statusText.rectTransform.offsetMin = new Vector2(PanelSidePadding + 204f, 0f);
+            _statusText.rectTransform.offsetMax = new Vector2(-(PanelSidePadding + 96f), 0f);
+            _statusText.enableWordWrapping = true;
+            _statusText.raycastTarget = false;
+
             _progressText = ZombieModeUIHelper.CreateText(
                 "ProgressText",
                 row.transform,
                 string.Empty,
                 NameFontSize,
-                new Vector2(0f, 0.42f),
-                new Vector2(0.34f, 1f),
-                new Vector2(PanelSidePadding, 0f),
-                Vector2.zero,
-                TextAlignmentOptions.Left,
-                BossRushUIColors.TextSecondary);
-
-            GameObject track = ZombieModeUIHelper.CreateRect(
-                "ProgressTrack",
-                row.transform,
-                new Vector2(0.36f, 0.61f),
-                new Vector2(1f, 0.79f),
-                new Vector2(-PanelSidePadding * 0.5f, 0f),
-                new Vector2(-PanelSidePadding * 1.5f, 0f),
-                new Vector2(0.5f, 0.5f));
-            _progressTrack = track.GetComponent<RectTransform>();
-
-            Image trackImage = track.AddComponent<Image>();
-            // 底槽用淡金 Divider：旧的 Disabled 深底在水墨深色面板上看不见，只剩一截浮着的金条（2026-11-25）
-            trackImage.color = BossRushUIColors.Divider;
-            BossRushUI.ApplyPanelSkin(trackImage, 4, BossRushUISkinPart.ScrollHandle);
-            trackImage.raycastTarget = false;
-
-            GameObject fill = ZombieModeUIHelper.CreateRect(
-                "ProgressFill",
-                track.transform,
-                Vector2.zero,
-                new Vector2(0f, 1f),
-                Vector2.zero,
-                Vector2.zero,
-                new Vector2(0f, 0.5f));
-            _progressFill = fill.AddComponent<Image>();
-            _progressFill.color = BossRushUIColors.Accent;
-            BossRushUI.ApplyPanelSkin(_progressFill, 4, BossRushUISkinPart.ScrollHandle);
-            _progressFill.raycastTarget = false;
-
-            // 筛选是两个视图之间切换，做成分段（A-18）而不是一颗改文案的开关按钮：
-            // 旧版按钮上写的是「点了会怎样」，看不出现在是哪种视图。
-            _filterAllButton = CreateNavigationButton("FilterAll", row.transform, new Vector2(0f, 0f),
-                new Vector2(PanelSidePadding + 44f, 22f), new Vector2(88f, FilterSegmentHeight), ShowAllEntries);
-            _filterMissingButton = CreateNavigationButton("FilterMissing", row.transform, new Vector2(0f, 0f),
-                new Vector2(PanelSidePadding + 88f + 6f + 64f, 22f), new Vector2(128f, FilterSegmentHeight), ShowMissingEntries);
-            // 状态注脚从分段右侧（左边距 246）排到进度条右沿
-            _statusText = ZombieModeUIHelper.CreateText("Status", row.transform, string.Empty, NoteFontSize,
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(113f, 22f),
-                new Vector2(-266f, 34f), TextAlignmentOptions.Left, BossRushUIColors.TextSecondary);
-            _statusText.raycastTarget = false;
-
-            GameObject divider = ZombieModeUIHelper.CreateSeparator(
-                "ProgressDivider",
-                _panelRoot.transform,
-                new Vector2(0f, 1f),
+                new Vector2(1f, 0f),
                 new Vector2(1f, 1f),
-                new Vector2(0f, -(HeaderHeight + ProgressHeight)),
-                2f,
-                BossRushUIColors.Divider);
-            InsetDivider(divider);
+                Vector2.zero,
+                Vector2.zero,
+                TextAlignmentOptions.Right,
+                BossRushUIColors.TextPrimary);
+            _progressText.rectTransform.offsetMin = new Vector2(-(PanelSidePadding + 100f), 0f);
+            _progressText.rectTransform.offsetMax = new Vector2(-(PanelSidePadding + 4f), 0f);
+            _progressText.fontStyle = FontStyles.Bold;
+            _progressText.raycastTarget = false;
         }
 
         private void CreateScrollArea()
@@ -659,10 +613,11 @@ namespace BossRush
             _scrollRect.content = _contentContainer;
 
             RectTransform scrollRectTransform = scrollViewObj.GetComponent<RectTransform>();
+            _scrollRectTransform = scrollRectTransform;
             scrollRectTransform.anchorMin = new Vector2(0f, 0f);
             scrollRectTransform.anchorMax = new Vector2(1f, 1f);
             scrollRectTransform.offsetMin = new Vector2(8f, FooterHeight);
-            scrollRectTransform.offsetMax = new Vector2(-8f, -(HeaderHeight + ProgressHeight + 4f));
+            scrollRectTransform.offsetMax = new Vector2(-8f, -(HeaderHeight + ProgressHeight + FactionBarHeight + 4f));
 
             BossRushUI.ConfigureScrollRect(_scrollRect);
             _scrollRect.horizontal = false;
@@ -727,7 +682,7 @@ namespace BossRush
 
         #region 进度
 
-        /// <summary>刷新「已解锁 X / 总数 Y」与进度条填充、里程碑刻度。</summary>
+        /// <summary>刷新「已收集 / 总数」、状态注脚与筛选页签。</summary>
         private void UpdateProgress(CodexData data)
         {
             int unlocked = data != null ? data.UnlockedCount : 0;
@@ -735,89 +690,23 @@ namespace BossRush
 
             if (_progressText != null)
             {
-                _progressText.text = L10n.T("已解锁 ", "Unlocked ")
-                    + unlocked.ToString()
-                    + " / "
-                    + total.ToString();
+                _progressText.text = unlocked.ToString() + " / " + total.ToString();
             }
-
-            if (_progressFill != null)
-            {
-                float ratio = total > 0 ? Mathf.Clamp01((float)unlocked / total) : 0f;
-                RectTransform fillRect = _progressFill.rectTransform;
-                fillRect.anchorMax = new Vector2(ratio, 1f);
-                _progressFill.color = ratio >= 1f && total > 0
-                    ? BossRushUIColors.Success
-                    : BossRushUIColors.Accent;
-            }
-
-            RebuildMilestoneTicks(unlocked, total);
             if (_statusText != null)
             {
                 _statusText.text = CodexPersistence.HasWriteBarrier || CodexPersistence.IsStoreFaulted
-                    ? L10n.T("记录暂不可保存，请重载后查看；原存档受保护。",
-                        "Recording unavailable. Reload to check; your saved data is protected.")
+                    ? L10n.T("册页墨迹暂凝，重整行装后再试；旧录安好无损。",
+                        "The ink won't set right now. Reopen later; your old entries are safe.")
                     : L10n.T("击杀自动记录 · 1 / 10 / 20 条与全收集解锁成就",
                         "Kills log automatically · Achievements at 1 / 10 / 20 entries and completion");
             }
             SetButtonLabel(_filterAllButton, L10n.T("全部", "All"));
             SetButtonLabel(_filterMissingButton, string.Format(L10n.T("待收集 · {0}", "Missing · {0}"),
                 Mathf.Max(0, total - unlocked)));
-            // 选中态：Accent 淡底 + WarningText 描边 + 粗体（共享口径，与 Boss 池页签同一份）
+            // 选中态：粗体加一笔朱砂（共享口径，与 Boss 池页签同一份）
             IntegrationUIFeedback.StyleSegment(_filterAllButton, !_onlyMissing);
             IntegrationUIFeedback.StyleSegment(_filterMissingButton, _onlyMissing);
-        }
-
-        /// <summary>
-        /// 重画里程碑刻度。刻度数量固定（最多 3 个），因此每次全拆重建的代价可忽略；
-        /// 但它只在 RefreshAll 里被调用，绝不进 Update。
-        /// </summary>
-        private void RebuildMilestoneTicks(int unlocked, int total)
-        {
-            if (_progressTrack == null || total <= 0) return;
-
-            // 旧刻度整批销毁：刻度是 track 的直接子节点里名字带前缀的那些
-            for (int i = _progressTrack.childCount - 1; i >= 0; i--)
-            {
-                Transform child = _progressTrack.GetChild(i);
-                if (child == null) continue;
-                if (child.name != null && child.name.StartsWith("Tick_", StringComparison.Ordinal))
-                {
-                    Destroy(child.gameObject);
-                }
-            }
-
-            AddMilestoneTick(CodexTuning.MilestoneTenThreshold, unlocked, total);
-            AddMilestoneTick(CodexTuning.MilestoneTwentyThreshold, unlocked, total);
-            if (total != CodexTuning.MilestoneTenThreshold && total != CodexTuning.MilestoneTwentyThreshold)
-                AddMilestoneTick(total, unlocked, total);
-        }
-
-        private void AddMilestoneTick(int threshold, int unlocked, int total)
-        {
-            if (threshold <= 0 || total <= 0 || threshold > total) return;
-
-            float ratio = Mathf.Clamp01((float)threshold / total);
-            GameObject tick = ZombieModeUIHelper.CreateRect(
-                "Tick_" + threshold.ToString(),
-                _progressTrack,
-                new Vector2(ratio, 0f),
-                new Vector2(ratio, 1f),
-                Vector2.zero,
-                new Vector2(3f, 0f),
-                new Vector2(0.5f, 0.5f));
-
-            Image tickImage = tick.AddComponent<Image>();
-            // 已达成的刻度点亮成 SuccessText（压在 Accent 填充上也分得清），未达成用 Stroke
-            tickImage.sprite = BossRushInkSkin.GetVerticalBrushSprite();
-            tickImage.type = Image.Type.Sliced;
-            // 2026-11-25 复核：竖笔精灵上下九宫边共 168 px，倍率 3 时边高 56 超过刻度高，首尾被整体压扁；
-            // 与 BossRushInkSkin.CreateVerticalBrushStroke 同口径按宽度换算倍率。
-            tickImage.pixelsPerUnitMultiplier = 64f / 4f;
-            tickImage.color = unlocked >= threshold
-                ? BossRushUIColors.SuccessText
-                : BossRushUIColors.Stroke;
-            tickImage.raycastTarget = false;
+            RefreshFactionBar(data);
         }
 
         #endregion

@@ -32,7 +32,7 @@ namespace UnityEngine
     public static class Debug { public static void Log(string text) { } public static void LogWarning(string text) { } }
 }
 
-public sealed class LevelManager { public static LevelManager Instance; public bool IsBaseLevel; }
+public sealed class LevelManager { public static bool AfterInit = true; public static LevelManager Instance; public bool IsBaseLevel; }
 public sealed class CharacterMainControl : UnityEngine.Object
 {
     public static CharacterMainControl Main;
@@ -296,7 +296,32 @@ namespace BossRush
         public static string PageTitle(int index) { return "page"; } public static string PageBody(int index) { return "page body"; }
     }
     public static class TidegateRaidScene { public const string LogTag = "[Tidegate]"; }
-    public static class LocalizationHelper { public static void InjectLocalizations(Dictionary<string, string> map) { } }
+    internal static class MoonwatchRaidScene { public const bool Enabled = true; }
+    internal static class MoonwatchContracts { public const int Start = 590300, Count = 17; }
+    internal static class NpcQuestRuntimeModule
+    {
+        public static int Delivered;
+        public static bool Finished(int id) { return id >= 590300 && id < 590300 + Delivered; }
+        public static void ProgressChanged() { }
+    }
+    internal static class MoonwatchFindings
+    {
+        public static readonly string[] Keys = { "Dust", "Pens", "Street", "Museum", "Station", "Moon" };
+    }
+    internal static class MoonwatchZhongYi { internal const string NameKey = "Bell"; }
+    internal static class MoonwatchHonors
+    {
+        internal static int Awards;
+        internal static void Award(string id)
+        {
+            if (id != "count_heads") throw new System.Exception("unexpected award");
+            Awards++;
+        }
+    }
+
+    internal static class MoonwatchRuntimeModule { internal static MoonwatchVisitStub Visits = new MoonwatchVisitStub(); }
+    internal sealed class MoonwatchVisitStub { internal int Duty; }
+    public static class LocalizationHelper { public static void InjectLocalization(string key, string value) { } public static void InjectLocalizations(Dictionary<string, string> map) { } }
     public static class BossRushConfirmDialog
     {
         public sealed class Options { public string Title, Body, Warning, ConfirmLabel, CancelLabel; public bool Danger, SingleAction; public object Illustration; public Action OnConfirm; }

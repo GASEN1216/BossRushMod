@@ -12,7 +12,7 @@
 //     PetNestCompanionAgent 已有的跟随传送阈值；
 //   - 属性行复用 PetNestTalentEntry 的形状（statKey / value / percentage），
 //     这样 ApplyOneModifier 不需要第二个重载，展示也能复用天赋那一套文案入口；
-//   - 百分比一律**小数口径**（0.10 = +10%，同 PetNestTuning.ScarModifierFraction）；
+//   - 百分比一律**小数口径**（0.10 = +10%）；
 //   - 未知 / 老档缺失的性格回落到中性档，调用方永远不必判空。
 //
 // 数值取舍（owner 授权「好玩优先」拍板，理由与回退办法见 FIX_TRACKER）：

@@ -54,30 +54,31 @@ namespace BossRush
 #if BOSSRUSH_DEV
             // 演练会改这趟出击的状态（强制夜里、刷云蚋、压血量、弹对话），独立按钮、只在 Dev 构建里有；仍不写存档。
             CreateActionButton(rowSky.transform, font, L10n.T("天空岛演练（会改状态）", "Sky Islands Drill (changes state)"),
-                BossRushUIColors.Warning, StartSkyIslandDrillFromF3);
+                BossRushHudColors.Warning, StartSkyIslandDrillFromF3);
             GameObject rowModeH = CreateF3Row(section.transform);
             CreateActionButton(rowModeH.transform, font,
                 L10n.T("鸭王杯逐项认证（选人页）", "Duck Cup certification (fighter selection)"),
-                BossRushUIColors.SurfaceRaised, StartModeHCertificationFromF3);
+                BossRushHudColors.SurfaceRaised, StartModeHCertificationFromF3);
             // 潮闸镇演练：人在潮闸镇里按，一次跑完全部能自动看的检查，最后还原这一趟（F3GameplayValidationTidegateDrill.cs）。
             CreateActionButton(rowModeH.transform, font, L10n.T("潮闸镇演练（镇内一次跑完，会改状态）", "Tidegate drill (all-in-one, changes state)"),
-                BossRushUIColors.Warning, StartTidegateDrillFromF3);
+                BossRushHudColors.Warning, StartTidegateDrillFromF3);
             // 末班编组站演练：人在编组站里按，一次跑完能自动看的检查（会快进班次），最后还原（F3GameplayValidationLastShiftDrill.cs）。
             GameObject rowLastShift = CreateF3Row(section.transform);
             CreateActionButton(rowLastShift.transform, font, L10n.T("末班编组站演练（站内一次跑完，会改状态）", "Last Shift Yard drill (all-in-one, changes state)"),
-                BossRushUIColors.Warning, StartLastShiftDrillFromF3);
+                BossRushHudColors.Warning, StartLastShiftDrillFromF3);
+            F3GameplayValidationRunner.MoonwatchPanel(this, section.transform, font, SetF3DebugCheatStatus);
             // 只跑本次改动：基地核对、进竞技场跑场内几条、回基地收尾，开跑门同完整验收（F3GameplayValidationWishFocus.cs）。
             CreateActionButton(rowLastShift.transform, font, L10n.T("只跑本次改动（许愿七项、尸潮、龙裔、叮当）", "This round only (wishes, crowd, dragon, goblin)"),
-                BossRushUIColors.Warning, () => F3GameplayValidationRunner.StartWishFocusFromPanel(this));
+                BossRushHudColors.Warning, () => F3GameplayValidationRunner.StartWishFocusFromPanel(this));
 #endif
 
             GameObject row3 = CreateF3Row(section.transform);
             CreateActionButton(row3.transform, font,
                 L10n.T("打开日志文件夹", "Open Report Folder"),
-                BossRushUIColors.SurfaceRaised, F3GameplayValidationRunner.OpenReportFolder);
+                BossRushHudColors.SurfaceRaised, F3GameplayValidationRunner.OpenReportFolder);
             CreateActionButton(row3.transform, font,
                 L10n.T("复制本轮日志路径", "Copy Report Path"),
-                BossRushUIColors.SurfaceRaised, F3GameplayValidationRunner.CopyReportPath);
+                BossRushHudColors.SurfaceRaised, F3GameplayValidationRunner.CopyReportPath);
         }
 
         private void MarkCurrentSlotForGameplayValidation()
@@ -503,6 +504,7 @@ namespace BossRush
             RunSyncCase("DATA_CODEX_CATALOG", ValidateCodexCatalog);
             RunSyncCase("DATA_CODEX_FILTER_REFRESH", ValidateCodexFilterRefresh);
             RunSyncCase("DATA_BACKMOUNTAIN", ValidateBackMountainData);
+            RunSyncCase("DATA_RAID_TIERS", ValidateRaidTiersData);
 
             SetStage("2/7 基地玩法");
             RunSyncCase("DAILY_REPORT_ROLLBACK", _host.ValidateDailyReportRollback);
@@ -574,12 +576,6 @@ namespace BossRush
 #else
             yield break;
 #endif
-        }
-
-        private IEnumerator WaitSeconds(float seconds)
-        {
-            float deadline = Time.realtimeSinceStartup + seconds;
-            while (Time.realtimeSinceStartup < deadline && !ShouldAbort()) yield return null;
         }
 
         /// <summary>
@@ -953,19 +949,11 @@ namespace BossRush
                     _warnings++;
                     WriteRaw("PERFORMANCE_WARNING | peak_ms=" + _peakFrameMs.ToString("F2") + " | stage=" + _peakStage);
                 }
-                // 状态优先级：玩家取消 > 脏状态中止 > 套件超时 > 用例结果。
-                // 超时与取消必须分开：前者是「测试太长」，后者是「人喊停」，
-                // 混成一个 CANCELLED 会让人分不清这轮结论能不能用。
-                string status;
-                if (_slotChanged) status = "ABORTED_SLOT_CHANGED";
-                else if (_hostLost) status = "ABORTED_HOST_DESTROYED";
-                else if (cancelled && _cancelRequested) status = "CANCELLED";
-                else if (_fatalAbort) status = "ABORTED_DIRTY";
-                else if (_suiteTimedOut) status = "TIMEOUT";
-                else if (!passed) status = "FAIL";
-                else if (_coverage.AutomaticNotPassed > 0) status = "INCOMPLETE";
-                else status = "PASS";
-
+                string status = FinalSessionStatus(passed, cancelled);
+                if (status == "PASS" && _coverage.AutomaticNotPassed > 0) status = "INCOMPLETE";
+#if BOSSRUSH_DEV
+                status = FinishBestiaryReportStatus(status);
+#endif
                 WriteRaw("SUMMARY | " + status + " | pass=" + _passed + " fail=" + _failed
                     + " skip=" + _skipped + " warn=" + _warnings
                     + " | baseline_p95_ms=" + _baselineP95Ms.ToString("F2")
@@ -1073,7 +1061,7 @@ namespace BossRush
             return "v1:slot:" + SavesSystem.CurrentSlot;
         }
 
-        private static bool IsDedicatedCurrentSlot()
+        internal static bool IsDedicatedCurrentSlot()
         {
             try
             {

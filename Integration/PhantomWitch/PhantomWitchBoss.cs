@@ -163,10 +163,13 @@ namespace BossRush
             PhantomWitchAbilityController abilities = null;
             bool assetReferenceAdded = false;
             var worldLease = new CoopBossCreationLease();
+            // 百兽志地图遭遇（P10）发的地图版请求：第一个 await 之前同步取走；拿到时归属绑子场景、不进竞技场掉落登记（BestiaryMapBossSpawn）。
+            BestiaryMapBossSpawn mapSpawn = BestiaryMapBossSpawn.Take(MapBossIds.PhantomWitch);
             int sceneHandle = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             Func<bool> isCurrent = () => worldLease.IsValid() && owner != null && ModBehaviour.Instance == owner &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle == sceneHandle &&
                 (isActiveCheck == null || isActiveCheck());
+            isCurrent = BestiaryMapBossSpawn.CurrentCheck(mapSpawn, isCurrent, isActiveCheck);
 
             try
             {
@@ -191,6 +194,7 @@ namespace BossRush
                 // 生成角色
                 Vector3 dir = Vector3.forward;
                 int relatedScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
+                relatedScene = BestiaryMapBossSpawn.RelatedScene(mapSpawn, relatedScene);
                 character = await basePreset.CreateCharacterAsync(position, dir, relatedScene, null, false);
                 if (!isCurrent()) throw new OperationCanceledException();
 
@@ -300,8 +304,8 @@ namespace BossRush
                 // 全局倍率乘上去之前记下近战 Stat 基线，自制技能按「当前 / 基线」同步放大（决战倍率同理）
                 float skillDamageStatBaseline = BossSkillDamageRules.ReadMeleeDamageStatBase(character);
 
-                // 应用全局Boss数值倍率
-                ApplyBossStatMultiplier(character);
+                // 应用全局Boss数值倍率；地图版不乘全局倍率，改由百兽志绑子场景、打标记、按岚潮加强
+                if (mapSpawn != null) mapSpawn.Adopt(character); else ApplyBossStatMultiplier(character);
 
                 // 在第一次可能分配共享Buff/FX前登记引用，异常时由catch统一释放。
                 PhantomWitchAssetManager.AddReference();
@@ -367,7 +371,8 @@ namespace BossRush
                         originalLootCount = 3;
                     }
 
-                    RegisterBossRandomLootTracking(character, originalLootCount, 0f);
+                    // 地图版的专属掉落走死亡前缀的统一结算（BestiaryMapBossLoot），不挂竞技场奖励箱追踪
+                    if (mapSpawn == null) RegisterBossRandomLootTracking(character, originalLootCount, 0f);
                 }
                 catch (Exception recordEx)
                 {
@@ -378,7 +383,7 @@ namespace BossRush
                 ShowMessage(L10n.T(PhantomWitchConfig.SpawnMessageCN, PhantomWitchConfig.SpawnMessageEN));
 
                 // 专属 BGM：曲目表无条目或素材缺失时静默无操作
-                BossRushAudioManager.Instance?.PlayBossBGM(BossBgmKeys.PhantomWitch, character);
+                if (mapSpawn == null) BossRushAudioManager.Instance?.PlayBossBGM(BossBgmKeys.PhantomWitch, character);
 
                 return character;
             }
@@ -699,6 +704,8 @@ namespace BossRush
             CodexKillCollector.OnKnownBossDead(deadWitch != null ? deadWitch.Health : null, damageInfo,
                 presentation == PhantomWitchDeathPresentation.CampaignFinal
                     ? "BossRush_Campaign_FinalBoss_Name" : PhantomWitchConfig.BossNameKey);
+            // 羽织「打倒幽灵女巫」的委托进度（手上没有这类委托时立即返回）。
+            NpcQuestRuntimeModule.OnBossDead(deadWitch != null ? deadWitch.Health : null, damageInfo, NpcQuestBoss.PhantomWitch);
             if (presentation == PhantomWitchDeathPresentation.Standard)
                 ShowMessage(L10n.T(PhantomWitchConfig.DefeatedMessageCN, PhantomWitchConfig.DefeatedMessageEN));
 

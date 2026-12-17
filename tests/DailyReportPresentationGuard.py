@@ -34,7 +34,7 @@ def check_ink_gazette_chrome(ui, dashboard):
     """古宣水墨邸报呈现契约：运行时使用水墨底板、金/朱毛笔底衬与印章，不再混合浅色烤图或现代细条。"""
     assert "BossRushUISkinPart.Hairline" not in dashboard, "古宣邸报不得残留 Hairline 现代细条"
     for token in ("BossRushInkSkin.ApplyInkPanel", "BossRushInkSkin.GetSurfaceSprite()",
-                  "BossRushInkSkin.GetBrushSprite()", "BossRushInkWidgets.CreateSealBadge"):
+                  "BossRushInkWidgets.CreateSealBadge"):
         assert token in dashboard, "古宣邸报版面缺少水墨构件: " + token
     assert "BossRushInkSkin.StampSeal" in ui or "BossRushInkWidgets.CreateSealBadge" in ui, "签到成功缺少落印特效"
 
@@ -125,16 +125,8 @@ def check_layout_fallback_sync():
     assert legend.get("count", 4) * legend["itemWidth"] <= spec["rects"]["legend"][2], "图例项排出了图例行"
 
 
-def check_ink_banner_contrast(colors):
-    """水墨古宣邸报的分区毛笔底衬字色（PillInk on PillInkBrushBg）与已签字色（SignedTagInk on PaperCard）必须 ≥ 4.5:1。"""
-    pill_fg = luminance(colors["PillInk"][:3])
-    brush_bg = colors["PillInkBrushBg"]
-    card = colors["PaperCard"]
-    for scene in (0, 1):
-        card_rgb = tuple(card[i] * card[3] + scene * (1.0 - card[3]) for i in range(3))
-        blended_brush = tuple(brush_bg[i] * brush_bg[3] + card_rgb[i] * (1.0 - brush_bg[3]) for i in range(3))
-        contrast = ratio(pill_fg, luminance(blended_brush))
-        assert contrast >= 4.5, f"水墨毛笔标题对比度 {contrast:.2f} < 4.5"
+def check_signed_tag_contrast(colors):
+    """已签状态字（SignedTagInk）写在纸面上必须 ≥ 4.5:1。"""
     signed_fg = luminance(colors["SignedTagInk"][:3])
     for name in ("PaperBase", "PaperCard"):
         bg = colors[name]
@@ -222,14 +214,14 @@ def main():
     ink_skin = source("Common/UI/BossRushInkSkin.cs")
     colors = {name: tuple(float(v or 1) for v in values)
               for name, *values in COLOR.findall(ui + shared + ink_skin)}
-    for alias, target in re.findall(r"(\w+)\s*=\s*BossRushInkColors\.(\w+)\s*;", ui):
+    for alias, target in re.findall(r"(\w+)\s*=\s*BossRush(?:Ink|UI)Colors\.(\w+)\s*;", ui):
         if target in colors:
             colors[alias] = colors[target]
     threshold = float(re.search(r"LightBackgroundLuminance\s*=\s*([\d.]+)f", shared)[1])
     for background in ("CellEmpty", "CellSigned", "CellToday", "CellTodayBright", "CellMilestone", "CellMilestoneDone",
                        "ButtonIdle", "ButtonDisabled"):
         bg = colors[background]
-        fg = colors["TextOnAccent" if luminance(bg) > threshold else "TextPrimary"]
+        fg = colors["TextPrimary" if luminance(bg) > threshold else "TextOnAccent"]
         # 单元格和按钮均不透明；按钮另查共享三态的按下暗化。
         states = (1, .8) if background in ("CellMilestone", "ButtonIdle") else (1,)
         for scale in states:
@@ -248,16 +240,16 @@ def main():
     for token in ("DailyReportLayoutTable.PanelWidth", "BossRushInkSkin.ApplyInkPanel", "CreateInkCard(",
                   "BuildHeader();", "BuildIncomeCard();", "BuildStatusCard();", "BuildSignInCard();"):
         assert token in layout, "日报版面缺接线: " + token
-    assert "background.color = PaperBase;" in layout, "底图主色必须取水墨深纸色 PaperBase"
+    assert "background.color = PaperBase;" in layout, "底图主色必须取纸色 PaperBase"
     # 对比度按 PaperBase / PaperCard / ButtonIdle 复算，前提是它们真的被渲染：ApplyInkPanel 会把底色改成主题 Surface，
-    # StyleInkButton(Primary) 会把按钮底换成 CinnabarFill。所以底色必须在皮肤之后设，ButtonIdle 必须就是 CinnabarFill。
+    # StyleInkButton(Primary) 会把按钮底换成 AccentFill。所以底色必须在皮肤之后设，ButtonIdle 必须就是 AccentFill。
     assert layout.index("BossRushInkSkin.ApplyInkPanel(background") < layout.index("background.color = PaperBase;"), (
         "PaperBase 必须在 ApplyInkPanel 之后设，否则被主题 Surface 覆盖、守卫算的是没渲染的颜色")
     ink_card = method(dashboard, "private void CreateInkCard(")
     assert ink_card.index("BossRushInkSkin.ApplyInkPanel(img") < ink_card.index("img.color = raised ? PaperCard : PaperBase;"), (
         "分区卡面色必须在 ApplyInkPanel 之后设")
-    assert re.search(r"ButtonIdle\s*=\s*BossRushInkColors\.CinnabarFill\s*;", ui), (
-        "签到按钮 ButtonIdle 必须是 StyleInkButton(Primary) 实际铺的 CinnabarFill")
+    assert re.search(r"ButtonIdle\s*=\s*BossRushUIColors\.AccentFill\s*;", ui), (
+        "签到按钮 ButtonIdle 必须是 StyleInkButton(Primary) 实际铺的 AccentFill")
     signin = method(dashboard, "private void BuildSignInCard(")
     for token in ("DailyReportLayoutTable.GetCell(i)", "signInButton.onClick.AddListener(OnSignInClicked)",
                   "BuildLegend();"):
@@ -268,7 +260,7 @@ def main():
     check_scrollable_body(dashboard)
     check_bounty_and_close(ui, dashboard)
     check_layout_fallback_sync()
-    check_ink_banner_contrast(colors)
+    check_signed_tag_contrast(colors)
     check_runtime_icons(dashboard)
     refresh = method(ui, "public void Refresh()")
     assert "RefreshLabels();" in refresh
@@ -282,8 +274,15 @@ def main():
     # 面板不再滚动：定高卡片 + 整体缩放适配窗口
     assert "FitPaper();" in refresh and "ReflowPaper" not in ui, "仪表盘版面不应再有滚动排版"
     for target in ("metaIssueText", "metaDeadlineText", "weatherText", "statsText",
-                   "bountyText", "fortuneText", "editorText", "gossipText"):
+                   "bountyText", "fortuneText", "gossipText"):
         assert f"SetText({target}," in refresh, target + " 必须在刷新里被填"
+    assert "RenderHeadline(issue);" in refresh, "正式日报必须渲染头条"
+    preview = method(ui, "internal void DevOpenHeadlinePreview(")
+    assert "RenderHeadline(issue);" in preview, "Dev 预览必须渲染同一头条组件"
+    assert "Refresh();" not in preview and "RefreshAndOpen();" not in preview, "Dev 预览不得触发正式出刊副作用"
+    headline = method(ui, "private void RenderHeadline(")
+    assert "SetText(editorText, issue.Headline);" in headline and "SetText(sideText, issue.HeadlineBody);" in headline, (
+        "共用渲染必须填写头条和正文")
     assert "displayedDeaths !=" in tick and "GetRemainingPlayMinutes()" in tick
     assert "TodayBountyStatus" in method(ui, "private static string BuildBountyBlock(")
     runtime = source("Integration/DailyReport/DailyReportRuntimeModule.cs")

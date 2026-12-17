@@ -199,7 +199,7 @@ namespace BossRush
             return true;
         }
 
-        private static bool TryPlace(Item item, bool inboxOnly)
+        internal static bool TryPlace(Item item, bool inboxOnly)
         {
             int instanceId = item.GetInstanceID(), typeId = item.TypeID;
             if (!inboxOnly)

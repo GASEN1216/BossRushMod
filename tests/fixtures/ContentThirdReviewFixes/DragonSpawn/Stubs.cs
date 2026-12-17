@@ -182,6 +182,17 @@ namespace BossRush
         internal static CharacterMainControl GetCombatTarget(UnityEngine.Vector3 origin) { return CombatTarget; }
     }
     internal static class ModeHRuntimeGates { internal static bool IsModeHRunOwnerActive; }
+    // 主线地图版 Boss 请求（2026-12-17 合并）：本夹具只走竞技场与联机创建租约，没有地图遭遇 Offer，请求恒为空；
+    // 空请求时 CurrentCheck / RelatedScene 与生产一样原样返回。地图版生成由 BestiaryMapBossGuard 守卫。
+    internal static class MapBossIds { internal const string DragonDescendant = "dragon_descendant"; }
+    internal sealed class BestiaryMapBossSpawn
+    {
+        internal static int Takes;
+        internal static BestiaryMapBossSpawn Take(string bossId, bool child = false) { if (bossId != MapBossIds.DragonDescendant) throw new InvalidOperationException(bossId); Takes++; return null; }
+        internal static Func<bool> CurrentCheck(BestiaryMapBossSpawn request, Func<bool> original, Func<bool> isActiveCheck) { if (request != null) throw new InvalidOperationException("no map spawn offered"); return original; }
+        internal static int RelatedScene(BestiaryMapBossSpawn request, int original) { if (request != null) throw new InvalidOperationException("no map spawn offered"); return original; }
+        internal void Adopt(CharacterMainControl character) { throw new InvalidOperationException("no map spawn offered"); }
+    }
     // Controlled actor-ownership API boundary; actual helper has separate 32-case Harmony regression.
     internal static class CoopAiPredictionHealthProtection
     {

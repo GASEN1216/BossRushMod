@@ -25,8 +25,12 @@ namespace BossRush
     {
         private ModBehaviour owner;
         private bool destroyed;
+        private static NurseNpcRuntimeModule _current;
+        internal static NurseNpcRuntimeModule Current { get { return _current != null && !_current.destroyed ? _current : null; } }
+        internal static void ResetStaticCaches() { _current = null; }
+        internal ModBehaviour OwnerForRuntime { get { return owner; } }
         public override string ModuleName { get { return "NurseNPC"; } }
-        public override void OnAwake(ModBehaviour owner) { this.owner = owner; destroyed = false; }
+        public override void OnAwake(ModBehaviour owner) { this.owner = owner; destroyed = false; _current = this; }
         public override void OnDestroy()
         {
             if (destroyed) return;

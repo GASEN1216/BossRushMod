@@ -11,7 +11,7 @@
 //      同一张贴图按档换 pixelsPerUnit（100 / 160 / 240），等于 ApplyInkPanel / StyleInkButton 的 ppum 1 / 1.6 / 2.4，
 //      调用方照旧写 ppum = 1。分隔线档换成一笔淡金横笔（与 CreateInkDivider 同形）。细条、滚动滑块照旧。
 //   2. 描边（BossRushUI.ApplyPanelStroke）：圆角描边环换成墨笔边。描边色仍由调用方给（Stroke / Accent / 选中色），
-//      之后的重着色（焦点、选中）照常生效。卡片档不另调淡：天空岛剧情面板的选项行压在亮插图上，
+//      卡片档的重着色（选中、焦点、悬停）走 SetCardStrokeColor / FitCardStroke：强调色画干净细线，不把干笔染浓。卡片档不另调淡：天空岛剧情面板的选项行压在亮插图上，
 //      墨笔边要过非文本 3:1 才看得出「这一行能点」（SkyIslandUiContrastGuard 按墨笔边的真实覆盖率复算）。
 //   3. 投影与斜面（BossRushUIDepth）：不挂。圆角高光压在崩边墨块上正是塑料感的来源，挖空的圆角投影也对不上崩边。
 //      按钮改按角色挂墨笔边：主操作（AccentFill 底）金边；危险（Danger 底）改墨底 + 朱边 + 浅朱字，
@@ -41,14 +41,28 @@ namespace BossRush
         private const float RulePixelsPerUnit = 800f;
         /// <summary>墨笔边外扩：笔画落在底图崩边附近（与 ApplyInkPanel 同口径）。</summary>
         private const float FrameOutset = 4f;
+        /// <summary>
+        /// 卡片纸边离 rect 多远（单位）：<see cref="BossRushInkSkin.GetPaperSprite"/> 左右留 6、下留 10、上留 3.5 像素，
+        /// 再往里起伏最多约 2.5 像素；卡片档按 <see cref="CardPixelsPerUnit"/> 换算（×100/160）。取起伏的最外沿，
+        /// 选中细线的外沿压在这里，2 单位宽正好盖住整段起伏，看不到纸边在线外进出。
+        /// </summary>
+        private const float PaperInsetSide = 6f * 100f / CardPixelsPerUnit;
+        private const float PaperInsetBottom = 10f * 100f / CardPixelsPerUnit;
+        private const float PaperInsetTop = 3.5f * 100f / CardPixelsPerUnit;
+        private const float SelectedLineWidth = 2f;
+        private const int SelectedLineRadius = 2;
+        /// <summary>墨笔边只配淡墨常态色（Stroke 0.16、Divider 0.24）；不透明度高过这个的强调色（选中、焦点、悬停）画干净细线。</summary>
+        private const float BrushMaxAlpha = 0.5f;
         /// <summary>面板上的宣纸纤维（与 ApplyInkPanel 同口径）。</summary>
         private static readonly Color FiberTint = new Color(1f, 0.93f, 0.80f, 0.045f);
 
         /// <summary>
-        /// 危险按钮的墨底：近黑、带一点朱。浅朱字（DangerText）常态约 9:1、悬停 4.6:1；
+        /// 危险按钮的底：浅纸、带一点朱。红字（DangerText）约 6:1；
         /// 由 <see cref="ZombieModeUIHelper.ApplyButtonColors"/> 把 Danger 底换成它，再按它认出危险角色。
         /// </summary>
-        internal static readonly Color DangerFill = new Color(0.110f, 0.055f, 0.048f, 0.96f);
+        internal static readonly Color DangerFill = new Color(0.975f, 0.900f, 0.840f, 0.97f);
+        /// <summary>主操作是实心朱砂，不再描金边。</summary>
+        private static readonly Color NoFrame = new Color(0f, 0f, 0f, 0f);
 
         private const string TitleStrokeName = "InkTitleStroke";
 
@@ -71,8 +85,8 @@ namespace BossRush
             switch (part)
             {
                 case BossRushUISkinPart.Panel: return Variant(ref panelSurface, BossRushInkSkin.GetSurfaceSprite(), PanelPixelsPerUnit, "Panel");
-                case BossRushUISkinPart.Card: return Variant(ref cardSurface, BossRushInkSkin.GetSurfaceSprite(), CardPixelsPerUnit, "Card");
-                case BossRushUISkinPart.Button: return Variant(ref buttonSurface, BossRushInkSkin.GetSurfaceSprite(), ButtonPixelsPerUnit, "Button");
+                case BossRushUISkinPart.Card: return Variant(ref cardSurface, BossRushInkSkin.GetPaperSprite(), CardPixelsPerUnit, "Card");
+                case BossRushUISkinPart.Button: return Variant(ref buttonSurface, BossRushInkSkin.GetPaperSprite(), ButtonPixelsPerUnit, "Button");
                 case BossRushUISkinPart.Rule: return Variant(ref ruleSprite, BossRushInkSkin.GetBrushSprite(), RulePixelsPerUnit, "Rule");
                 default: return null;
             }
@@ -106,7 +120,12 @@ namespace BossRush
                 // 同一块面先被当按钮挂过角色墨笔边、又被调用方描了边：留描边这一道，免得双框。
                 Transform duplicate = host.Find(BossRushInkSkin.FrameName);
                 if (duplicate != null && duplicate != stroke.transform) Object.Destroy(duplicate.gameObject);
-                if (resolved == BossRushUISkinPart.Panel) AddFiber(host);
+                if (resolved == BossRushUISkinPart.Panel)
+                {
+                    // 纸底面板自带撕边，不再勾外框；深底的（HUD）照旧铺纤维、留墨笔边。
+                    if (BossRushPaperSheet.Attach(host.GetComponent<Image>())) stroke.enabled = false;
+                    else AddFiber(host);
+                }
             }
             return true;
         }
@@ -134,6 +153,47 @@ namespace BossRush
                 ShapeFrame(frame, sprite);
             }
             frame.color = RoleFrameColor(baseColor);
+            return true;
+        }
+
+        /// <summary>
+        /// 给卡片档的描边换色：选中（UI 共识 §6 的 WarningText）、焦点、悬停与还原都走这里。
+        /// 卡片档的墨笔边是带飞白断口、四角积墨的干笔，配淡墨常态色时只是淡淡一层；染成不透明的强调色就一边浓一边断，
+        /// 看着脏（2026-12-09 owner 看收藏册截图指出）。所以强调色换成一道贴着纸边的干净细线，回到常态色再换回墨笔边。
+        /// 只给卡片档（<see cref="BossRushUISkinPart.Card"/>）的描边用：细线按卡片纸片的边定位。不归水墨主题管时只换颜色。
+        /// </summary>
+        internal static void SetCardStrokeColor(Image stroke, Color color)
+        {
+            if (stroke == null) return;
+            FitCardStroke(stroke, color);
+            stroke.color = color;
+        }
+
+        /// <summary>
+        /// 只按目标色换形状、不写颜色：给用 CrossFadeColor 渐变描边的调用方（Graphic 置白、渲染色在 CanvasRenderer 上）。
+        /// 返回 true 表示换完是干净线条，颜色可以照常渐变；false 表示换回了墨笔边，颜色要当帧落定，
+        /// 否则渐变途中是半浓的干笔，飞白会闪一下。
+        /// </summary>
+        internal static bool FitCardStroke(Image stroke, Color target)
+        {
+            if (!Active || stroke == null) return true;
+            if (target.a <= BrushMaxAlpha)
+            {
+                Sprite frame = GetFrame(BossRushUISkinPart.Card);
+                if (frame != null && stroke.sprite != frame) ShapeFrame(stroke, frame);
+                return false;
+            }
+            Sprite line = BossRushUI.GetStrokeSprite(SelectedLineRadius);
+            if (stroke.sprite == line) return true;
+            stroke.sprite = line;
+            stroke.type = Image.Type.Sliced;
+            stroke.fillCenter = false;
+            stroke.pixelsPerUnitMultiplier = BossRushUI.StrokeThickness / SelectedLineWidth;
+            RectTransform rect = stroke.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(PaperInsetSide, PaperInsetBottom);
+            rect.offsetMax = new Vector2(-PaperInsetSide, -PaperInsetTop);
             return true;
         }
 
@@ -188,8 +248,8 @@ namespace BossRush
         private static Color RoleFrameColor(Color baseColor)
         {
             if (IsDangerFill(baseColor)) return BossRushUIColors.Danger;
-            if (SameHue(baseColor, BossRushUIColors.AccentFill)) return BossRushUIColors.Accent;
-            return BossRushUIColors.Stroke;
+            if (SameHue(baseColor, BossRushUIColors.AccentFill)) return NoFrame;
+            return BossRushUI.RelativeLuminance(baseColor) > BossRushUI.LightBackgroundLuminance ? BossRushUIColors.Stroke : BossRushHudColors.Stroke;
         }
 
         private static bool SameHue(Color a, Color b)
@@ -229,7 +289,7 @@ namespace BossRush
             Image blot = bloomObject.AddComponent<Image>();
             blot.sprite = BossRushInkSkin.GetBlotSprite();
             blot.raycastTarget = false;
-            Color ink = BossRushInkColors.InkWash;
+            Color ink = BossRushInkSkin.BloomTint;
             blot.color = new Color(ink.r, ink.g, ink.b, 0f);
             BossRushInkMotion motion = BossRushInkMotion.For(bloomObject);
             motion.Add(0f, 0.55f, true, t =>

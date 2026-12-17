@@ -156,5 +156,115 @@ namespace BossRush
         public const int ZhurongFlamethrower = 500221;
         /// <summary>蓝图：祝融喷火器。小明任务 590218 的奖励，工作台登记后能做祝融喷火器；交过任务后小明处可补买。</summary>
         public const int ZhurongBlueprint = 500222;
+        /// <summary>弹弓：弹弓顽童手里那把，偶尔掉；玩家也能用，打中让对方减速。配置在 Integration/Bestiary/BestiarySlingshot.cs。</summary>
+        public const int Slingshot = 500448;
+        /// <summary>红绳铜铃（内部标识 NurseBell）：羽织赠予的便携召唤铃（不可出售，999耐久可无限使用、冷却180秒）。配置在 Integration/Items/NurseBellConfig.cs。</summary>
+        public const int NurseBell = 500449;
+        /// <summary>随机传送药剂：2026 年 12 月生日礼包里的小猪鲨新研究，喝下随机落到本图一个刷怪点。只随礼包送。配置在 Integration/Items/RandomTeleportPotionConfig.cs。</summary>
+        public const int RandomTeleportPotion = 500450;
+        /// <summary>年礼收集品「小猪鲨的研究手稿 · 2026」：随 2026 年 12 月生日礼包送，进收藏册年礼系列（不算集齐、不进掉落）。定义在 CollectibleCatalog。</summary>
+        public const int KeepsakeResearchNotes2026 = 500451;
+        // 500452–500460：叮当 / 羽织 / 阿稳委托链给的九张蓝图与配方（克隆官方蓝图 286 / 配方 396，零新增 bundle）。
+        // 定义表在 Integration/NpcQuests/NpcQuestCatalog.cs；工作台 / 医疗站录入后解锁对应配方，事实在 BossRush_NpcQuests_v1。
+        /// <summary>蓝图：赤龙首（叮当委托「龙火锻炉 -2」）。</summary>
+        public const int BlueprintDragonHelm = 500452;
+        /// <summary>蓝图：焰鳞甲（叮当委托「龙火锻炉 -3」）。</summary>
+        public const int BlueprintDragonArmor = 500453;
+        /// <summary>蓝图：龙息（叮当委托「龙火锻炉 -4」）。</summary>
+        public const int BlueprintDragonBreath = 500454;
+        /// <summary>蓝图：龙皇之冕（叮当委托「龙火锻炉 -5」）。</summary>
+        public const int BlueprintDragonLordCrown = 500455;
+        /// <summary>蓝图：龙皇鳞铠（叮当委托「龙火锻炉 -5」）。</summary>
+        public const int BlueprintDragonLordMail = 500456;
+        /// <summary>蓝图：焚皇断界戟（叮当委托「龙火锻炉 -6」）。</summary>
+        public const int BlueprintFenHuangHalberd = 500457;
+        /// <summary>蓝图：焚天龙铳（叮当委托「龙火锻炉 -7」）。</summary>
+        public const int BlueprintDragonCannon = 500458;
+        /// <summary>蓝图：腾云驾雾（阿稳委托「加急件 -5」）。</summary>
+        public const int BlueprintCloudSoar = 500459;
+        /// <summary>配方：安神滴剂（羽织委托「安神方 -5」，医疗站录入）。</summary>
+        public const int RecipeCalmingDrops = 500460;
+        // 500461–500482：第二批委托 / Boss 掉落的蓝图与配方（同上克隆官方 286 / 396；打印机那四张配方标签 Printer）。
+        /// <summary>蓝图：霜之哀伤（「???」Boss 低概率额外掉落，没录入时才掉）。</summary>
+        public const int BlueprintFrostmourne = 500461;
+        /// <summary>蓝图：噬魂挽歌（幽灵女巫低概率额外掉落，没录入时才掉）。</summary>
+        public const int BlueprintSoulreaper = 500462;
+        /// <summary>蓝图：霜冠（「???」Boss 低概率额外掉落）。</summary>
+        public const int BlueprintFrostCrown = 500463;
+        /// <summary>蓝图：寒冰铠甲（「???」Boss 低概率额外掉落）。</summary>
+        public const int BlueprintIceArmor = 500464;
+        /// <summary>蓝图：雷神之角（风暴区 Boss 低概率额外掉落）。</summary>
+        public const int BlueprintThunderHorn = 500465;
+        /// <summary>蓝图：雷霆战甲（风暴区 Boss 低概率额外掉落）。</summary>
+        public const int BlueprintThunderArmor = 500466;
+        /// <summary>蓝图：折叠掩体包（阿稳委托「加急件 -6」，打印机）。</summary>
+        public const int BlueprintFoldableCover = 500467;
+        /// <summary>蓝图：应急维修喷剂（阿稳委托「加急件 -6」，打印机）。</summary>
+        public const int BlueprintRepairSpray = 500468;
+        /// <summary>蓝图：加固路障包（阿稳委托「加急件 -7」，打印机）。</summary>
+        public const int BlueprintRoadblock = 500469;
+        /// <summary>蓝图：阻滞铁丝网包（阿稳委托「加急件 -7」，打印机）。</summary>
+        public const int BlueprintBarbedWire = 500470;
+        /// <summary>配方：归航菜便当（晴禾委托「梯田 -1」，医疗站）。</summary>
+        public const int RecipeHomecomingBento = 500471;
+        /// <summary>蓝图：青穗斗笠（晴禾委托「梯田 -2」）。</summary>
+        public const int BlueprintGreenearStrawHat = 500472;
+        /// <summary>配方：星苔药膏（眠苔委托「药臼 -1」，医疗站）。</summary>
+        public const int RecipeStarmossSalve = 500473;
+        /// <summary>蓝图：苔纱面罩（眠苔委托「药臼 -2」）。</summary>
+        public const int BlueprintMossgauzeMask = 500474;
+        /// <summary>蓝图：藤编甲（折翎委托「守路人 -2」）。</summary>
+        public const int BlueprintVinewovenCuirass = 500475;
+        /// <summary>蓝图：镜纹甲（折翎委托「守路人 -3」）。</summary>
+        public const int BlueprintMirrorgrainPlate = 500476;
+        /// <summary>蓝图：星铜护目盔（苇白委托「风铃 -1」）。</summary>
+        public const int BlueprintStarbrassVisorHelm = 500477;
+        /// <summary>蓝图：静听耳罩（苇白委托「风铃 -2」）。</summary>
+        public const int BlueprintRainhushEarmuffs = 500478;
+        /// <summary>蓝图：旧邮包（浮舟委托「点名册 -1」）。</summary>
+        public const int BlueprintOldMailbag = 500479;
+        /// <summary>蓝图：断风行囊（浮舟委托「点名册 -2」）。</summary>
+        public const int BlueprintWindbreakPack = 500480;
+        /// <summary>蓝图：观星镜盔（钟守委托「铜牌 -1」）。</summary>
+        public const int BlueprintStargazerLensHelm = 500481;
+        /// <summary>蓝图：断风兜帽（钟守委托「铜牌 -2」）。</summary>
+        public const int BlueprintWindbreakHood = 500482;
+
+        // 望月川。含两个独立的收藏品号段。
+        public const int MoonwatchDamAccessCard = 500483; // 坝区门禁卡
+        public const int MoonwatchDamArmoryKey = 500484; // 军械库钥匙
+        public const int MoonwatchSealedFilmCanister = 500485; // 封存片盒
+        public const int MoonwatchLocationClaimSlip = 500486; // 取景领片联
+        public const int MoonwatchMasterNegativeReel = 500487; // 原片母带
+        public const int MoonwatchUncutFinalReel = 500488; // 没剪的最后一卷
+        public const int MoonwatchFreightLiftCrank = 500489; // 电梯摇把
+        public const int MwClapperboard = 500490; // 第 7 场场记板
+        public const int MwCommuterTicket = 500491; // 坝区通勤月票
+        public const int MwWorkerBadge = 500492; // 41 号工牌
+        public const int MwSirenLens = 500493; // 泄洪警报灯罩
+        public const int MwFilmSplicer = 500494; // 胶片剪接器
+        public const int MwGeneratorPlate = 500495; // 3 号机组铭牌
+        public const int MwDirectorMegaphone = 500496; // 导演的扩音喇叭
+        public const int MwMoonShard = 500497; // 假月亮的一角
+        public const int MoonwatchBreakerBlade = 500498; // 闸刀
+        public const int MoonwatchPressureLance = 500499; // 泄压水枪
+        public const int MoonwatchArrivalBell = 500500; // 到站铃
+        public const int MoonwatchDutyArmband = 500501; // 值勤臂章
+        public const int MoonwatchFloodLifeVest = 500502; // 防汛救生衣
+        public const int MoonwatchAshTreads = 500503; // 踏灰
+        public const int MoonwatchBearTrap = 500504; // 捕兽夹
+        public const int MoonwatchBambooBasket = 500505; // 竹背篓
+        public const int MoonwatchGuideBullhorn = 500506; // 讲解喇叭
+        public const int MoonwatchLunarGoggles = 500507; // 测月员目镜
+        public const int MwMeritRosette = 500508; // 「浇坝立功」大红花
+        public const int MwAbacus = 500509; // 厂长的算盘
+        public const int MwVetStethoscope = 500510; // 兽医的听诊器
+        public const int MwFangString = 500511; // 盗猎的兽牙串
+        public const int MwEaveTile = 500512; // 从库区捞上来的瓦当
+        public const int MwStorytellerBlock = 500513; // 茶馆的醒木
+        public const int MwSouvenirMagnet = 500514; // 「望月坝 · 夜游」冰箱贴
+        public const int MwModelDam = 500515; // 沙盘上的小坝
+        public const int MwLaserReflector = 500516; // 激光测距反射镜
+        public const int MwMoonChart = 500517; // 二十年的月位图
     }
 }

@@ -568,16 +568,16 @@ namespace BossRush
             // URL 检测
             if (lower.IndexOf("http://") >= 0 || lower.IndexOf("https://") >= 0 || lower.IndexOf("www.") >= 0)
             {
-                errorMsg = L10n.T("尘世的地址与链接，星泉传不过去。",
-                                  "Links and contact details do not belong on a star lantern.");
+                errorMsg = L10n.T("尘世的地址与联络，星泉传不过去。",
+                                  "Worldly links and contacts cannot cross the starlight.");
                 return false;
             }
 
             // 二维码引导词
             if (lower.IndexOf("扫码") >= 0 || lower.IndexOf("二维码") >= 0 || lower.IndexOf("qr code") >= 0)
             {
-                errorMsg = L10n.T("尘世的地址与链接，星泉传不过去。",
-                                  "Links and contact details do not belong on a star lantern.");
+                errorMsg = L10n.T("尘世的地址与联络，星泉传不过去。",
+                                  "Worldly links and contacts cannot cross the starlight.");
                 return false;
             }
 
@@ -586,8 +586,8 @@ namespace BossRush
             {
                 if (lower.IndexOf(ContactPatterns[i].ToLowerInvariant()) >= 0)
                 {
-                    errorMsg = L10n.T("心愿里不能包含链接或联系方式哦~",
-                                      "Wishes cannot contain links or contact info~");
+                    errorMsg = L10n.T("尘世的地址与联络，星泉传不过去。",
+                                      "Worldly links and contacts cannot cross the starlight.");
                     return false;
                 }
             }
@@ -596,8 +596,8 @@ namespace BossRush
             {
                 if (ContainsWholeLatinTerm(lower, ContactWordPatterns[i]))
                 {
-                    errorMsg = L10n.T("心愿里不能包含链接或联系方式哦~",
-                                      "Wishes cannot contain links or contact info~");
+                    errorMsg = L10n.T("尘世的地址与联络，星泉传不过去。",
+                                      "Worldly links and contacts cannot cross the starlight.");
                     return false;
                 }
             }
@@ -640,8 +640,8 @@ namespace BossRush
             {
                 if (lower.IndexOf(Blacklist[i].ToLowerInvariant()) >= 0)
                 {
-                    errorMsg = L10n.T("内容包含不当用语，请修改后重试",
-                                      "Content contains inappropriate language, please revise");
+                    errorMsg = L10n.T("星灯不承戾气与杂言，换几句干净的话再写吧。",
+                                      "The star lantern refuses harsh words. Write something kinder.");
                     return false;
                 }
             }
@@ -650,8 +650,8 @@ namespace BossRush
             {
                 if (ContainsWholeLatinTerm(lower, BlacklistWordPatterns[i]))
                 {
-                    errorMsg = L10n.T("内容包含不当用语，请修改后重试",
-                                      "Content contains inappropriate language, please revise");
+                    errorMsg = L10n.T("星灯不承戾气与杂言，换几句干净的话再写吧。",
+                                      "The star lantern refuses harsh words. Write something kinder.");
                     return false;
                 }
             }

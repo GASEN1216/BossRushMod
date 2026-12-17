@@ -76,6 +76,9 @@ namespace BossRush
             }
         }
 
+        /// <summary>贴脸豁免只给这么多秒内挨过打的 Boss（秒）：打得着就是在交战，打不着的近身 Boss 多半是卡在几何体里。</summary>
+        private const float BossEngagedRecentHurtSeconds = 6f;
+
         internal void TickZombieModeBossController(float deltaTime)
         {
             if (!owner.IsZombieModeActive ||
@@ -106,9 +109,12 @@ namespace BossRush
                     instance.Lifecycle.LastKnownPosition = current;
                     instance.Lifecycle.LastReachableTime = now;
                 }
-                else if (IsZombieModeBossEngagedWithPlayer(current))
+                else if (IsZombieModeBossEngagedWithPlayer(current) &&
+                         now - instance.Lifecycle.LastHurtTime <= BossEngagedRecentHurtSeconds)
                 {
                     // 贴脸交战的 Boss 本来就不需要移动，不能按“位移不足”当成卡死。
+                    // 但只认最近真挨过打的：半截卡进墙里、子弹全打在墙上的 Boss 离得再近也不算交战，
+                    // 到点照常传走（2026-12-11 玩家反馈「尸潮依旧有无敌 bug、只能退出」）。
                     instance.Lifecycle.LastReachableTime = now;
                 }
 
@@ -180,7 +186,7 @@ namespace BossRush
             {
                 titan.NextShockwaveTime = now + ZombieModeTuning.TitanShockwaveCooldownSeconds;
                 ZombieModeBossVisuals.Pulse(instance.Marker);
-                StartZombieModeTelegraphedAreaDamage(
+                GameObject quake = StartZombieModeTelegraphedAreaDamage(
                     runId,
                     boss,
                     boss.transform.position,
@@ -188,12 +194,13 @@ namespace BossRush
                     ZombieModeTuning.TitanShockwaveDamage * owner.GetZombieModeBossDamageScaleForRuntimeModule(runState.CurrentWave),
                     ZombieModeTuning.TitanShockwaveStartupSeconds,
                     L10n.T("BossRush_ZombieMode_BossSkill_TitanShockwave"));
+                ZombieModeBossZoneArt.Dress(quake, ZombieModeBossGround.Slam, ZombieModeTuning.TitanShockwaveRadius);
+                NotifyZombieModeHordeShockwave(boss.transform.position, ZombieModeTuning.TitanShockwaveRadius, ZombieModeTuning.TitanShockwaveStartupSeconds);
             }
             if (now >= titan.NextDamageReductionTime && !titan.DamageReductionActive)
             {
                 titan.NextDamageReductionTime = now + ZombieModeTuning.TitanDamageReductionCooldownSeconds;
                 titan.DamageReductionActive = true;
-                ZombieModeBossVisuals.Pulse(instance.Marker);
                 titan.DamageReductionEndTime = now
                     + ZombieModeTuning.TitanDamageReductionStartupSeconds
                     + ZombieModeTuning.TitanDamageReductionDurationSeconds;
@@ -216,7 +223,8 @@ namespace BossRush
                 boss.PopText(L10n.T("BossRush_ZombieMode_BossSkill_HunterDash"));
                 GameObject telegraph = CreateZombieModeFlatZoneVisual(
                     "ZombieMode_HunterDashTelegraph", boss.transform.position,
-                    ZombieModeTuning.HunterDashRadius, 0.02f, ZombieModeBossVisuals.GetAccent(instance.Kind));
+                    ZombieModeTuning.HunterDashRadius, 0.02f, new Color(0.62f, 0.16f, 0.10f, 0.6f));
+                ZombieModeBossZoneArt.Dress(telegraph, ZombieModeBossGround.Lunge, ZombieModeTuning.HunterDashRadius);
                 ZombieModeSprinterDashRuntime dash = telegraph.AddComponent<ZombieModeSprinterDashRuntime>();
                 dash.Initialize(runId, boss, player.transform.position,
                     ZombieModeTuning.HunterDashDistance, ZombieModeTuning.HunterDashStartupSeconds, 0.18f,
@@ -276,6 +284,7 @@ namespace BossRush
                 ZombieModeBossVisuals.Pulse(instance.Marker);
                 boss.PopText(L10n.T("BossRush_ZombieMode_BossSkill_ShielderGroupShield"));
                 ApplyZombieModeBossShieldPulse(runId, boss.transform.position);
+                ZombieModeBossZoneArt.BoneCall(boss.transform.position, ZombieModeTuning.ShielderGroupShieldRadius);
             }
         }
 
@@ -312,6 +321,8 @@ namespace BossRush
                 0.04f,
                 new Color(0.58f, 0.36f, 0.74f, 0.55f));
 
+            ZombieModeBossZoneArt.Dress(zone, ZombieModeBossGround.Rot, ZombieModeTuning.CorruptorZoneRadius);
+
             ZombieModeAreaTickRuntime runtime = zone.AddComponent<ZombieModeAreaTickRuntime>();
             runtime.Initialize(
                 runId,
@@ -337,6 +348,8 @@ namespace BossRush
                 radius,
                 0.03f,
                 new Color(0.46f, 0.70f, 0.36f, 0.50f));
+
+            ZombieModeBossZoneArt.Dress(seg, ZombieModeBossGround.Trail, radius);
 
             ZombieModeAreaTickRuntime runtime = seg.AddComponent<ZombieModeAreaTickRuntime>();
             runtime.Initialize(
@@ -869,6 +882,8 @@ namespace BossRush
                 ZombieModeTuning.CorruptorDeathCloudRadius,
                 0.04f,
                 new Color(0.62f, 0.42f, 0.82f, 0.50f));
+
+            ZombieModeBossZoneArt.Dress(cloud, ZombieModeBossGround.Cloud, ZombieModeTuning.CorruptorDeathCloudRadius);
 
             ZombieModeAreaTickRuntime runtime = cloud.AddComponent<ZombieModeAreaTickRuntime>();
             runtime.Initialize(

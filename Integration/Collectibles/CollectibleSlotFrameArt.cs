@@ -2,12 +2,13 @@
 // CollectibleSlotFrameArt.cs - 收集品格子边框的程序化贴图（零新增美术资源）
 // ============================================================================
 // 全部在第一次用到时烘焙一次、静态缓存，ResetStaticCaches 时销毁（由 CollectibleSlotFrame.ResetStaticCaches 调用）。
-// 造型 2026-11-19 先用 Python 原型对着 6–8 档收集品图标调过（鎏金双层斜面线、四角角花、顶边徽记），这里是逐项移植：
-//   - 金框：9 宫格，外沿一圈暗铜、中间金身（深→亮→中）、内侧一道高光、再往里一道压暗的阴线，像真画框的斜面；
-//   - 内辉 / 外辉：9 宫格白色柔光，运行时乘品质色；外辉贴图里格子外沿在离贴图边 16 单位处；
-//   - 角花、徽记：带暗铜描边的金色小饰件，光从左上来；
-//   - 星点、光点、扫光带：白色，运行时上色。
-// 金框、角花、徽记、星点按 2 倍像素烘焙（每单位 2 像素），高分屏不糊；柔光类 1 倍就够。
+// 2026-12-09 玩家反馈金框「有点土」，owner 选 A「细金线」：斜面画框、角花、徽记、星点、扫光整套删掉，只剩
+//   - 细线：贴着官方格子自己的圆角描边画一条细线（9 宫格，运行时乘档次线色），把官方那条灰描边换成金线；
+//   - 内细线：8 档的第二道细线，和细线同心、往里 4 单位；
+//   - 底部透色：格子下半部淡淡透出档次色，像光从下面透上来（普通拉伸，按官方格子的圆角烘焙）；
+//   - 外辉（7、8 档常亮的淡光，也给出货光环用）、光点（8 档绕线走的那道光、出货闪光）。
+// 离线原型 docs/guides/ui-fx-kit/slot_frame_proto.py 与这里一一对应，改一边就同步另一边。
+// 细线按 2 倍像素烘焙（每单位 2 像素），高分屏不糊；柔光类 1 倍就够。
 // 贴图按 sRGB 存（Texture2D 默认），游戏是 Linear 色彩空间，混合在线性光里做，原型也按这个模型预览。
 // 光点没有复用 BossRushProceduralSprites.GetCircleSprite：那张图归新武器的清理链管，它被销毁时这里的图元会变成白方块。
 // ============================================================================
@@ -20,41 +21,34 @@ namespace BossRush
 {
     internal static class CollectibleSlotFrameArt
     {
-        /// <summary>金框外沿的圆角半径（UI 单位）。</summary>
-        internal const float CornerRadius = 7f;
-        /// <summary>金线中线离外沿多深：流光、星点沿这条线走。</summary>
-        internal const float LineDepth = 2.6f;
+        // 单位都是官方物品格所在画布的 UI 单位：官方格子边长 112 单位，1080p 下画布缩放 0.75，显示为 84 像素
+        // （2026-12-09 实机读 ItemDisplay 的 rect 与 lossyScale，圆角对着截图量）。
+        /// <summary>官方物品格的圆角半径（1080p 截图量得约 12 像素 = 16 单位）。细线与透色都按它画，才贴得住官方格子。</summary>
+        internal const float CornerRadius = 16f;
+        /// <summary>细线中线离外沿多深：8 档绕线走的光沿这条线走。</summary>
+        internal const float LineDepth = 1f;
+        /// <summary>细线宽度：盖住官方 Frame 那条约 1 像素的灰描边，1080p 下约 1.5 像素。</summary>
+        internal const float LineWidth = 2f;
+        /// <summary>8 档内细线的中线深度与宽度。</summary>
+        internal const float InnerLineDepth = 5.5f;
+        internal const float InnerLineWidth = 1.3f;
         /// <summary>外辉贴图里格子外沿离贴图边的距离；外辉图元要比格子每边多出这么多才对得齐。</summary>
         internal const float OuterGlowExtent = 16f;
+        /// <summary>外辉从格子外沿往外多远淡完：贴边一圈，不铺成一团光晕（出货光环放大 1.5 倍后自然变宽）。</summary>
+        internal const float OuterGlowReach = 8f;
 
         private const float HiRes = 2f;
         private const float BasePixelsPerUnit = 100f;
+        /// <summary>底部透色的指数：越大越集中在底边。</summary>
+        private const float TintFalloff = 2.2f;
 
-        private static readonly Color Rim = new Color(0.22f, 0.13f, 0.04f, 1f);
-        private static readonly Color GoldDeep = new Color(0.62f, 0.42f, 0.13f, 1f);
-        private static readonly Color GoldBright = new Color(0.98f, 0.83f, 0.45f, 1f);
-        private static readonly Color GoldMid = new Color(0.80f, 0.60f, 0.22f, 1f);
-        private static readonly Color Highlight = new Color(1f, 0.96f, 0.80f, 1f);
-        private static readonly Color Shade = new Color(0.10f, 0.06f, 0.02f, 1f);
-
-        // 金框剖面：离外沿的深度（单位）→ 颜色，相邻两档之间线性插值。
-        private static readonly float[] FrameStopDepth = { -0.5f, 0.3f, 1.0f, 1.5f, 2.6f, 3.5f, 3.9f, 4.4f, 4.9f, 5.8f, 7.5f };
-        private static readonly Color[] FrameStopColor =
-        {
-            new Color(Rim.r, Rim.g, Rim.b, 0f), Rim, Rim, GoldDeep, GoldBright, GoldMid, Highlight, Highlight,
-            new Color(Shade.r, Shade.g, Shade.b, 0.75f), new Color(Shade.r, Shade.g, Shade.b, 0.5f), new Color(Shade.r, Shade.g, Shade.b, 0f),
-        };
-
-        private static Sprite cachedFrame, cachedInnerGlow, cachedOuterGlow, cachedCorner, cachedCrest, cachedSpark, cachedSheen, cachedDot;
+        private static Sprite cachedLine, cachedInnerLine, cachedTint, cachedOuterGlow, cachedDot;
         private static readonly List<UnityEngine.Object> ownedObjects = new List<UnityEngine.Object>();
 
-        internal static Sprite Frame { get { return cachedFrame != null ? cachedFrame : (cachedFrame = BakeFrame()); } }
-        internal static Sprite InnerGlow { get { return cachedInnerGlow != null ? cachedInnerGlow : (cachedInnerGlow = BakeInnerGlow()); } }
+        internal static Sprite Line { get { return cachedLine != null ? cachedLine : (cachedLine = BakeLine("BossRushCollectibleLine", LineDepth, LineWidth)); } }
+        internal static Sprite InnerLine { get { return cachedInnerLine != null ? cachedInnerLine : (cachedInnerLine = BakeLine("BossRushCollectibleInnerLine", InnerLineDepth, InnerLineWidth)); } }
+        internal static Sprite Tint { get { return cachedTint != null ? cachedTint : (cachedTint = BakeTint()); } }
         internal static Sprite OuterGlow { get { return cachedOuterGlow != null ? cachedOuterGlow : (cachedOuterGlow = BakeOuterGlow()); } }
-        internal static Sprite Corner { get { return cachedCorner != null ? cachedCorner : (cachedCorner = BakeOrnament("BossRushCollectibleCorner", 48, 48, CornerSdf, CornerGold, CornerHighlight)); } }
-        internal static Sprite Crest { get { return cachedCrest != null ? cachedCrest : (cachedCrest = BakeOrnament("BossRushCollectibleCrest", 40, 24, CrestSdf, CrestGold, CrestHighlight)); } }
-        internal static Sprite Spark { get { return cachedSpark != null ? cachedSpark : (cachedSpark = BakeSpark()); } }
-        internal static Sprite Sheen { get { return cachedSheen != null ? cachedSheen : (cachedSheen = BakeSheen()); } }
         internal static Sprite Dot { get { return cachedDot != null ? cachedDot : (cachedDot = BakeDot()); } }
 
         internal static void ResetStaticCaches()
@@ -65,75 +59,49 @@ namespace BossRush
                 catch (Exception) { /* 销毁失败不得拖崩宿主清理链 */ }
             }
             ownedObjects.Clear();
-            cachedFrame = cachedInnerGlow = cachedOuterGlow = cachedCorner = cachedCrest = cachedSpark = cachedSheen = cachedDot = null;
+            cachedLine = cachedInnerLine = cachedTint = cachedOuterGlow = cachedDot = null;
         }
 
         // ---------------- 烘焙 ----------------
 
-        private static Sprite BakeFrame()
+        /// <summary>圆角细线（9 宫格、中心透明）：离外沿 depth 处画一条宽 width 的线，圆角半径随深度同心收小。九宫格边界 18 单位，盖得住 16 单位的圆角。</summary>
+        private static Sprite BakeLine(string name, float depth, float width)
         {
-            const int size = 128;
+            const int size = 80;
             float half = size / (2f * HiRes);
-            return Bake("BossRushCollectibleFrame", size, size, BasePixelsPerUnit * HiRes, new Vector4(32f, 32f, 32f, 32f), delegate(float x, float y)
+            return Bake(name, size, size, BasePixelsPerUnit * HiRes, new Vector4(36f, 36f, 36f, 36f), delegate(float x, float y)
             {
-                float depth = -RoundedRectSdf(x / HiRes - half, y / HiRes - half, half, half, CornerRadius);
-                return EvaluateStops(depth);
+                float d = -RoundedRectSdf(x / HiRes - half, y / HiRes - half, half, half, CornerRadius);
+                float alpha = Mathf.Clamp01((width * 0.5f - Mathf.Abs(d - depth)) * HiRes + 0.5f);
+                return new Color(1f, 1f, 1f, alpha);
             });
         }
 
-        private static Sprite BakeInnerGlow()
+        /// <summary>底部透色：圆角矩形里自上而下渐浓，顶上透明、底边最浓；按官方格子 112 单位见方烘，拉伸到别的尺寸时圆角跟着略变。</summary>
+        private static Sprite BakeTint()
         {
-            const int size = 64;
+            const int size = 112;
             float half = size * 0.5f;
-            return Bake("BossRushCollectibleInnerGlow", size, size, BasePixelsPerUnit, new Vector4(28f, 28f, 28f, 28f), delegate(float x, float y)
+            return Bake("BossRushCollectibleTint", size, size, BasePixelsPerUnit, Vector4.zero, delegate(float x, float y)
             {
-                float depth = -RoundedRectSdf(x - half, y - half, half, half, CornerRadius);
-                float alpha;
-                if (depth < 0f) alpha = 0f;
-                else if (depth < 1.5f) alpha = depth / 1.5f;
-                else alpha = Mathf.Pow(1f - Mathf.Clamp01((depth - 1.5f) / 15f), 2.6f);
-                return new Color(1f, 1f, 1f, alpha);
+                float inside = Mathf.Clamp01(-RoundedRectSdf(x - half, y - half, half, half, CornerRadius) - 0.5f);
+                float fromTop = 1f - y / size;   // Texture2D 的 y 从底边起
+                return new Color(1f, 1f, 1f, inside * Mathf.Pow(fromTop, TintFalloff));
             });
         }
 
         private static Sprite BakeOuterGlow()
         {
-            const int size = 64;
+            const int size = 80;
             float half = size * 0.5f;
             float cellHalf = half - OuterGlowExtent;
-            return Bake("BossRushCollectibleOuterGlow", size, size, BasePixelsPerUnit, new Vector4(28f, 28f, 28f, 28f), delegate(float x, float y)
+            // 九宫格边界 = 外辉 16 + 格子圆角 16 + 2，圆角整段落在角块里。
+            return Bake("BossRushCollectibleOuterGlow", size, size, BasePixelsPerUnit, new Vector4(34f, 34f, 34f, 34f), delegate(float x, float y)
             {
                 float outside = RoundedRectSdf(x - half, y - half, cellHalf, cellHalf, CornerRadius);
-                float alpha = outside >= 0f
-                    ? Mathf.Pow(1f - Mathf.Clamp01(outside / 15f), 2.4f)
-                    : Mathf.Pow(Mathf.Clamp01(1f + outside / 4f), 2f);
+                // 只往外发光：格子里面全透明，免得在图标底下再垫一层。
+                float alpha = outside >= 0f ? Mathf.Pow(1f - Mathf.Clamp01(outside / OuterGlowReach), 1.6f) : 0f;
                 return new Color(1f, 1f, 1f, alpha);
-            });
-        }
-
-        private static Sprite BakeSpark()
-        {
-            const int size = 48;
-            float half = size / (2f * HiRes);
-            return Bake("BossRushCollectibleSpark", size, size, BasePixelsPerUnit * HiRes, Vector4.zero, delegate(float x, float y)
-            {
-                float dx = x / HiRes - half, dy = y / HiRes - half;
-                float d1 = (dx + dy) * 0.70710678f, d2 = (dx - dy) * 0.70710678f;
-                float r = Mathf.Sqrt(dx * dx + dy * dy);
-                float alpha = Mathf.Max(Mathf.Max(Ray(dx, dy, 12f, 1.2f), Ray(dy, dx, 12f, 1.2f)),
-                    Mathf.Max(0.55f * Mathf.Max(Ray(d1, d2, 6f, 0.8f), Ray(d2, d1, 6f, 0.8f)), Mathf.Exp(-(r / 2f) * (r / 2f))));
-                return new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
-            });
-        }
-
-        /// <summary>扫光带：横向高斯剖面，纵向拉长后斜着扫过格子。</summary>
-        private static Sprite BakeSheen()
-        {
-            const int width = 64, height = 4;
-            return Bake("BossRushCollectibleSheen", width, height, BasePixelsPerUnit, Vector4.zero, delegate(float x, float y)
-            {
-                float u = x / width * 2f - 1f;
-                return new Color(1f, 1f, 1f, Mathf.Exp(-(u / 0.42f) * (u / 0.42f)) * (1f - u * u));
             });
         }
 
@@ -146,26 +114,6 @@ namespace BossRush
                 float dx = x - half, dy = y - half;
                 float t = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy) / half);
                 return new Color(1f, 1f, 1f, t * t * (3f - 2f * t));
-            });
-        }
-
-        /// <summary>带暗铜描边的金色饰件：sdf 与配色函数的坐标都是自左上角起、向右向下的 UI 单位。</summary>
-        private static Sprite BakeOrnament(string name, int width, int height, Func<float, float, float> sdf,
-            Func<float, float, Color> gold, Func<float, float, float> highlight)
-        {
-            return Bake(name, width, height, BasePixelsPerUnit * HiRes, Vector4.zero, delegate(float x, float y)
-            {
-                float ux = x / HiRes, uy = (height - y) / HiRes;
-                float d = sdf(ux, uy);
-                float shapeAlpha = Mathf.Clamp01(0.5f - d * HiRes);
-                float outlineAlpha = Mathf.Clamp01(0.5f - (d - 0.8f) * HiRes) * 0.92f;
-                float alpha = shapeAlpha + outlineAlpha * (1f - shapeAlpha);
-                if (alpha <= 0.0001f) return new Color(0f, 0f, 0f, 0f);
-                Color body = Color.Lerp(gold(ux, uy), Highlight, highlight(ux, uy));
-                float outlineWeight = outlineAlpha * (1f - shapeAlpha);
-                return new Color((body.r * shapeAlpha + Shade.r * outlineWeight) / alpha,
-                    (body.g * shapeAlpha + Shade.g * outlineWeight) / alpha,
-                    (body.b * shapeAlpha + Shade.b * outlineWeight) / alpha, alpha);
             });
         }
 
@@ -205,88 +153,12 @@ namespace BossRush
 
         // ---------------- 形状 ----------------
 
-        private static Color EvaluateStops(float depth)
-        {
-            if (depth <= FrameStopDepth[0] || depth >= FrameStopDepth[FrameStopDepth.Length - 1]) return new Color(0f, 0f, 0f, 0f);
-            for (int i = 0; i < FrameStopDepth.Length - 1; i++)
-            {
-                if (depth < FrameStopDepth[i + 1])
-                {
-                    float t = (depth - FrameStopDepth[i]) / (FrameStopDepth[i + 1] - FrameStopDepth[i]);
-                    return Color.Lerp(FrameStopColor[i], FrameStopColor[i + 1], t);
-                }
-            }
-            return new Color(0f, 0f, 0f, 0f);
-        }
-
         /// <summary>圆角矩形的有符号距离：外为正、内为负（中心在原点，hx/hy 为半宽半高）。</summary>
         private static float RoundedRectSdf(float px, float py, float hx, float hy, float radius)
         {
             float qx = Mathf.Abs(px) - (hx - radius), qy = Mathf.Abs(py) - (hy - radius);
             float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f);
             return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
-        }
-
-        private static float Segment(float ux, float uy, float ax, float ay, float bx, float by)
-        {
-            float vx = bx - ax, vy = by - ay, wx = ux - ax, wy = uy - ay;
-            float t = Mathf.Clamp01((wx * vx + wy * vy) / (vx * vx + vy * vy));
-            float dx = wx - t * vx, dy = wy - t * vy;
-            return Mathf.Sqrt(dx * dx + dy * dy);
-        }
-
-        private static float Ray(float along, float across, float length, float width)
-        {
-            float falloff = Mathf.Clamp01(1f - Mathf.Abs(along) / length);
-            float w = width * Mathf.Pow(falloff, 1.5f) + 0.001f;
-            return Mathf.Clamp01(1f - Mathf.Abs(across) / w) * falloff;
-        }
-
-        /// <summary>左上角的角花：沿上边、左边各伸一支渐细的金枝，拐角一颗菱形，内侧一道细折线和一颗小圆珠。</summary>
-        private static float CornerSdf(float ux, float uy)
-        {
-            float top = CornerArm(ux, uy), left = CornerArm(uy, ux);
-            float diamond = (Mathf.Abs(ux - 3.8f) + Mathf.Abs(uy - 3.8f) - 4.6f) * 0.70710678f;
-            float lineA = Segment(ux, uy, 8.5f, 6.2f, 14.5f, 6.2f) - 0.45f;
-            float lineB = Segment(ux, uy, 6.2f, 8.5f, 6.2f, 14.5f) - 0.45f;
-            float bead = Mathf.Sqrt((ux - 9.8f) * (ux - 9.8f) + (uy - 9.8f) * (uy - 9.8f)) - 1.1f;
-            return Mathf.Min(Mathf.Min(Mathf.Min(top, left), Mathf.Min(diamond, bead)), Mathf.Min(lineA, lineB));
-        }
-
-        private static float CornerArm(float along, float across)
-        {
-            float thickness = Mathf.Lerp(1.5f, 0.35f, Mathf.Clamp01((along - 4f) / 16f));
-            return Mathf.Max(Mathf.Abs(across - 1.7f) - thickness, along - 21f);
-        }
-
-        private static Color CornerGold(float ux, float uy)
-        {
-            return Color.Lerp(GoldBright, GoldDeep, Mathf.Clamp01((ux + uy) / 28f));
-        }
-
-        private static float CornerHighlight(float ux, float uy)
-        {
-            return Mathf.Clamp01(1f - (Mathf.Abs(ux - 3.8f) + Mathf.Abs(uy - 3.8f)) / 2.2f);
-        }
-
-        /// <summary>顶边徽记（8 档）：竖长菱形宝石，两侧各一支渐细的短翼。</summary>
-        private static float CrestSdf(float ux, float uy)
-        {
-            float dx = ux - 10f, dy = uy - 6f;
-            float diamond = (Mathf.Abs(dx) + Mathf.Abs(dy) / 1.25f - 4.6f) / 1.6f;
-            float thickness = Mathf.Lerp(0.9f, 0.2f, Mathf.Clamp01((Mathf.Abs(dx) - 5f) / 5f));
-            float wing = Mathf.Max(Mathf.Abs(dy) - thickness, Mathf.Max(5f - Mathf.Abs(dx), Mathf.Abs(dx) - 10f));
-            return Mathf.Min(diamond, wing);
-        }
-
-        private static Color CrestGold(float ux, float uy)
-        {
-            return Color.Lerp(GoldBright, GoldDeep, Mathf.Clamp01(uy / 12f));
-        }
-
-        private static float CrestHighlight(float ux, float uy)
-        {
-            return Mathf.Clamp01(1f - (Mathf.Abs(ux - 10f) + Mathf.Abs(uy - 6f) * 0.8f) / 2.4f);
         }
     }
 }

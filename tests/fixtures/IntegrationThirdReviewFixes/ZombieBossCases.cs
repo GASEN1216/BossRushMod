@@ -18,6 +18,11 @@ namespace BossRush
         public static void FadeOutAndDestroy(GameObject go, MonoBehaviour runtime) { runtime.enabled = false; UnityEngine.Object.Destroy(go); }
         public static void SetCountdown(GameObject go, float value) { }
     }
+    // 替身：命中后的地面表现，伤害断言与它无关。
+    public static class ZombieModeBossZoneArt
+    {
+        public static void Strike(GameObject zone, Vector3 at, Vector3 forward) { }
+    }
     public enum ZombieModeBossKind { Titan, Hunter, Splitter, Shielder, Corruptor }
     // 替身：只记录「致死前换回官方 preset」被调用了几次（生产实现在 ZombieModeBossVisuals.cs）。
     public static class ZombieModeBossVisuals
@@ -70,7 +75,7 @@ namespace BossRush
         public void TryApplyZombieModePlayerSlowInArea(int run, Vector3 origin, float radius, float percent, float duration)
         { SlowApplications++; }
         public void SpawnZombieModeDamageCloud(int run, CharacterMainControl source, Vector3 origin, float radius,
-            float duration, float dps, float tick, string name, Color color, bool followSource)
+            float duration, float dps, float tick, string name, Color color, bool followSource, bool shelteredBySafeZone = false)
         { CloudSpawns++; ImpactPosition = origin; }
         public void TryExecuteZombieModeHarasserProjectileImpact(int run, CharacterMainControl source, Vector3 origin,
             float damage, float slowRadius, float slowPercent, float slowDuration)
@@ -256,8 +261,11 @@ internal static class ZombieBossCases
             elite = BossRush.ModBehaviour.Instance.Markers[target.Owner];
             elite.EnemyKind = BossRush.ZombieModeEnemyKind.Elite;
             elite.EliteAffixes.Add(BossRush.ZombieModeEliteAffix.Adaptive);
+            elite.Owner = target.Owner;
+            int barks = BossRush.ZombieModeHordeFx.Barks, cues = BossRush.ZombieModeHordeFx.Cues;
             for (int i = 1; i < BossRush.ZombieModeTuning.AdaptiveAffixHitThreshold; i++) Near(Hit(target, 10), 10, "adaptive counts previous hits");
             Near(Hit(target, 10), 10 * (1 - BossRush.ZombieModeTuning.AdaptiveAffixReductionPercent), "adaptive reduces threshold hit once");
+            Check(BossRush.ZombieModeHordeFx.Barks == barks + 1 && BossRush.ZombieModeHordeFx.Cues == cues + 1, "adaptive switch barks once with an ink cue");
             Time.unscaledTime += BossRush.ZombieModeTuning.AdaptiveAffixDurationSeconds + 1;
             Near(Hit(target, 10), 10, "adaptive expiry restores normal damage");
             Time.unscaledTime = 0;

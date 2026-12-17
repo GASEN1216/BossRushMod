@@ -11,10 +11,10 @@
 //   NPC_SHOP_OFFICIAL_SAVE_HOOKS      临时官方商店：Awake 挂上的存档 / 读档回调被摘掉（CR-012）
 //   PETNEST_HATCH_ALL_PLAN            「全部孵化（N 枚）」N 与巢空位、可识别的蛋一致（CR-006 / 019 的入口侧）
 //   PETNEST_DETAIL_ACTIVE_EXPEDITION  刚归来未揭晓又派出：巢页显示本趟剩余时间（CR-007）
-//   PETNEST_DETAIL_SLOTS_FULL         队满不挂「派去远征」、底栏写原因（CR-015）
-//   PETNEST_DETAIL_SCAR_PRICE         有疤就挂「治一道疤（40 遗魂）」，不看遗魂够不够（CR-016）
+//   PETNEST_DETAIL_SLOTS_FULL         外出位满了不挂「派出去」、同一位置写原因（CR-015）
+//   PETNEST_TAB_TEMPLATE              官方 Tab 菜单里「伙伴」页签要复制的那颗按钮还在、结构没变
 //   PETNEST_PULSE_REBASE              摸摸脉冲期间体型被改写，播完停在新体型（CR-017）
-//   PETNEST_MUSEUM_ACHIEVEMENT_FRAME  驯养成就行只描边、不挂流光（CR-020）
+//   PETNEST_MUSEUM_ACHIEVEMENT_FRAME  图鉴里的驯养成就：达成的描金边，没达成的不描
 //   MODE_ZOMBIE_REWARD_FIXES          属性满级不出卡 / 全口径弹药回退与保底 / 手持枪优先（CR-001～003、008、009）
 // 遗种巢的假崽与假远征记录只在构建详情数据的那一帧挂进内存表，finally 摘掉，不进存档、不提交事务。
 // ============================================================================
@@ -44,7 +44,7 @@ namespace BossRush
             RunSyncCase("PETNEST_HATCH_ALL_PLAN", PetNestUIPages.ValidationHatchAllPlan);
             RunSyncCase("PETNEST_DETAIL_ACTIVE_EXPEDITION", PetNestUIPages.ValidationDetailActiveExpedition);
             RunSyncCase("PETNEST_DETAIL_SLOTS_FULL", PetNestUIPages.ValidationDetailSlotsFull);
-            RunSyncCase("PETNEST_DETAIL_SCAR_PRICE", PetNestUIPages.ValidationDetailScarPrice);
+            RunSyncCase("PETNEST_TAB_TEMPLATE", PetNestTabEntry.ValidationTemplate);
             RunSyncCase("PETNEST_PULSE_REBASE", ValidatePetPulseRebase);
             RunSyncCase("PETNEST_MUSEUM_ACHIEVEMENT_FRAME", PetNestUIPages.ValidationMuseumAchievementFrame);
         }
@@ -484,25 +484,26 @@ namespace BossRush
             pet.lockedByExpeditionId = "bossrush_f3_probe_new";
             PetNestExpeditionRecord settledOld = ValidationProbeRecord("bossrush_f3_probe_old", now - TimeSpan.TicksPerHour, true);
             PetNestExpeditionRecord current = ValidationProbeRecord("bossrush_f3_probe_new", now + 10 * TimeSpan.TicksPerMinute, false);
-            PetNestDetailData detail;
+            PetNestExpeditionRecord shown;
+            string left;
             try
             {
                 // 上一趟已结算、未揭晓的记录排在前面（旧写法按 petId 先撞上它）
                 records.Insert(0, settledOld);
                 records.Add(current);
-                detail = BuildPetDetail(pet, null, ValidationContext());
+                shown = FindActiveExpedition(pet);
+                left = DescribeTripLeft(shown);
             }
             finally
             {
                 records.Remove(settledOld);
                 records.Remove(current);
             }
-            bool showsOld = detail.FooterText == L10n.T("远征已归来", "Back from the expedition")
-                || ValidationHasAction(detail, L10n.T("查看结果", "See results"));
-            metrics = "footer=" + detail.FooterText + ",live=" + (detail.LiveFooter != null) + ",records=" + before + "->" + records.Count;
+            metrics = "shown=" + (shown != null ? shown.id : "none") + ",left=" + left + ",records=" + before + "->" + records.Count;
             if (records.Count != before) reason = "probe_records_not_removed";
-            else if (showsOld) reason = "detail_shows_settled_previous_trip";
-            else if (detail.LiveFooter == null) reason = "detail_missing_countdown";
+            else if (shown == null) reason = "sheet_missing_current_trip";
+            else if (shown.id != current.id) reason = "sheet_shows_settled_previous_trip";
+            else if (string.IsNullOrEmpty(left)) reason = "sheet_missing_countdown";
             return reason == null;
         }
 
@@ -517,13 +518,13 @@ namespace BossRush
             int used, cap;
             PetNestExpeditionSlots.HasFreeSlot(out used, out cap);
             PetNestPetRecord pet = ValidationProbePet(lineage, PetNestPetState.InNest);
-            string send = L10n.T("派去远征", "Send on expedition");
             bool baselineSend = false;
-            PetNestDetailData full;
+            bool fullSend;
+            string note;
             List<PetNestExpeditionRecord> fillers = new List<PetNestExpeditionRecord>();
             try
             {
-                if (used < cap) baselineSend = ValidationHasAction(BuildPetDetail(pet, null, ValidationContext()), send);
+                if (used < cap) baselineSend = DescribeSendOut(pet, out note);
                 long now = DateTime.UtcNow.Ticks;
                 for (int i = used; i < cap; i++)
                 {
@@ -532,49 +533,26 @@ namespace BossRush
                     fillers.Add(filler);
                     records.Add(filler);
                 }
-                full = BuildPetDetail(pet, null, ValidationContext());
+                fullSend = DescribeSendOut(pet, out note);
             }
             finally
             {
                 for (int i = 0; i < fillers.Count; i++) records.Remove(fillers[i]);
             }
-            string expectedFooter = PetNestLocalization.DescribeFailure("expedition_slots_full");
-            bool fullSend = ValidationHasAction(full, send);
             metrics = "slots=" + used + "/" + cap + ",baseline_send=" + baselineSend + ",full_send=" + fullSend
-                + ",footer=" + full.FooterText + ",records=" + before + "->" + records.Count;
+                + ",note=" + note + ",records=" + before + "->" + records.Count;
             if (records.Count != before) reason = "probe_records_not_removed";
             else if (used < cap && !baselineSend) reason = "send_missing_with_free_slot";
             else if (fullSend) reason = "send_shown_when_slots_full";
-            else if (full.FooterText != expectedFooter) reason = "slots_full_reason_missing";
-            return reason == null;
-        }
-
-        internal static bool ValidationDetailScarPrice(out string metrics, out string reason)
-        {
-            reason = null;
-            string lineage = ValidationAnyLineage();
-            if (lineage == null) { metrics = string.Empty; reason = "no_lineage_in_catalog"; return false; }
-            PetNestPetRecord pet = ValidationProbePet(lineage, PetNestPetState.InNest);
-            pet.scars = new List<PetNestScarRecord>
-            {
-                new PetNestScarRecord { ticks = DateTime.UtcNow.Ticks, place = PetNestTuning.DestinationStormSea, killer = "probe",
-                    statKey = "WalkSpeed", percent = PetNestTuning.ScarModifierFraction },
-            };
-            PetNestDetailData detail = BuildPetDetail(pet, null, ValidationContext());
-            int cost = PetNestTuning.ScarHealSoulCost;
-            string label = L10n.T("治一道疤（" + cost + " 遗魂）", "Treat a scar (" + cost + " souls)");
-            int souls = PetNestService.GetSouls(lineage);
-            bool shown = ValidationHasAction(detail, label);
-            metrics = "souls=" + souls + "/" + cost + ",button=" + shown;
-            if (!shown) reason = "scar_button_missing_or_unpriced";
+            else if (string.IsNullOrEmpty(note)) reason = "slots_full_reason_missing";
             return reason == null;
         }
 
         internal static bool ValidationMuseumAchievementFrame(out string metrics, out string reason)
         {
             reason = null;
-            PetNestPageContent page = BuildMuseumPage();
-            int rows = 0, frameOnly = 0, shiny = 0;
+            PetNestPageContent page = BuildMuseumPage(delegate { }, null);
+            int rows = 0, matched = 0, shiny = 0;
             List<PetNestCardData> cards = new List<PetNestCardData>(page.Cards);
             for (int s = 0; s < page.Sections.Count; s++)
                 if (page.Sections[s] != null) cards.AddRange(page.Sections[s].Items);
@@ -583,12 +561,12 @@ namespace BossRush
                 PetNestCardData card = cards[i];
                 if (card == null || Array.IndexOf(TamingAchievementIds, card.Key) < 0) continue;
                 rows++;
-                if (card.ShinyFrameOnly) frameOnly++;
+                if (card.Shiny == BossRushAchievementManager.IsUnlocked(card.Key)) matched++;
                 if (card.Shiny) shiny++;
             }
-            metrics = "rows=" + rows + ",frame_only=" + frameOnly + ",unlocked=" + shiny;
+            metrics = "rows=" + rows + ",matched=" + matched + ",unlocked=" + shiny;
             if (rows == 0) reason = "achievement_rows_missing";
-            else if (frameOnly != rows) reason = "achievement_row_title_shimmer";
+            else if (matched != rows) reason = "achievement_frame_mismatch";
             return reason == null;
         }
 
@@ -613,25 +591,6 @@ namespace BossRush
                 id = id, petId = ValidationProbePetId, destinationId = PetNestTuning.DestinationStormSea,
                 departTicks = returnTicks - TimeSpan.TicksPerHour, returnTicks = returnTicks, settled = settled,
             };
-        }
-
-        private static PetNestNestPageContext ValidationContext()
-        {
-            return new PetNestNestPageContext
-            {
-                BatchSelection = new HashSet<string>(),
-                Refresh = delegate { }, Select = delegate { }, Rename = delegate { }, Release = delegate { },
-                SetBatchMode = delegate { }, ToggleBatch = delegate { }, SendOnExpedition = delegate { },
-                CycleSort = delegate { }, ShowResults = delegate { },
-            };
-        }
-
-        private static bool ValidationHasAction(PetNestDetailData detail, string label)
-        {
-            if (detail == null || detail.Actions == null) return false;
-            for (int i = 0; i < detail.Actions.Count; i++)
-                if (detail.Actions[i] != null && detail.Actions[i].Label == label) return true;
-            return false;
         }
     }
 }

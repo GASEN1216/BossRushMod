@@ -51,6 +51,7 @@ internal static class Program
         };
         world.Runtime = new ZombieModeRuntimeModule(world.Host, world.State);
         world.Runtime.RegisterZombieModeEventListeners(world.State.RunId);
+        ZombieModeInkBanner.Host = world.Host;
         return world;
     }
 
@@ -75,16 +76,78 @@ internal static class Program
             world.Runtime.TickZombieModeWaveController(5f);
             world.Runtime.StartZombieModeWave(world.State.RunId);
             Check(world.Host.Count("reward-selection") == 1 && world.State.CurrentWave == wave, "reward phase cannot resettle or start wave");
+            Check(world.State.LastCompletedWave == wave, "successful settlement records the wave for medal payout");
         }
 
         World incomplete = New();
-        incomplete.Runtime.TickZombieModeWaveController(1f);
+        incomplete.Runtime.TickZombieModeWaveController(10f);
         Check(incomplete.State.CombatPhase == ZombieModeCombatPhase.Combat && incomplete.Host.Count("ambient-pressure") == 1, "incomplete ordinary goal stays combat");
         World bossAlive = New(wave: 25);
         bossAlive.State.CurrentWaveKillTarget = 0;
         bossAlive.State.CurrentWaveBossesRemaining = 1;
         bossAlive.Runtime.TickZombieModeWaveController(1f);
         Check(bossAlive.State.CombatPhase == ZombieModeCombatPhase.Combat, "live boss prevents fallback settlement");
+        World hordeUp = New();
+        hordeUp.State.CurrentWaveKillTarget = 10;
+        hordeUp.State.CurrentWaveKills = 10;
+        hordeUp.Runtime.horde = new ZombieModeHordeRuntime { HoldsWave = true };
+        hordeUp.Runtime.TickZombieModeWaveController(1f);
+        Check(hordeUp.State.CombatPhase == ZombieModeCombatPhase.Combat && hordeUp.Host.Count("reward-selection") == 0, "a standing horde holds the wave open");
+        // CR-2026-12-09-002：压着结算时战斗更新照跑（便携安全区驱逐），不能在达标后整帧早返。
+        Check(hordeUp.Host.Count("safe-zone-tick") == 1, "safe-zone eviction keeps ticking while a horde holds the wave");
+        Check(hordeUp.Runtime.horde.Hurried == 1, "a held wave asks the horde to hurry a pending opener");
+        hordeUp.Runtime.horde.HoldsWave = false;
+        hordeUp.Runtime.TickZombieModeWaveController(1f);
+        Check(hordeUp.State.CombatPhase == ZombieModeCombatPhase.RewardSelection, "wave settles once the horde is gone");
+    }
+
+    private static void HordeHoldsFinishedObjective()
+    {
+        foreach (bool succeed in new[] { true, false })
+        {
+            World world = New(wave: 3, inside: succeed);
+            world.State.CurrentWaveKillTarget = 0;
+            world.State.CurrentWaveObjective = ZombieModeWaveObjectiveType.DefendPurificationTower;
+            world.State.ObjectiveActive = true;
+            world.State.ObjectiveDurationSeconds = world.State.ObjectiveTargetCount = 2;
+            world.State.ObjectiveTimeoutSeconds = 3f;
+            world.Runtime.horde = new ZombieModeHordeRuntime { HoldsWave = true };
+            for (int frame = 0; frame < 6; frame++)
+                world.Runtime.TickZombieModeWaveController(1f);
+
+            Check(world.State.CombatPhase == ZombieModeCombatPhase.Combat && world.Host.Count("safe-zone-tick") == 6,
+                  "a held tactical wave keeps combat and safe-zone eviction active");
+            Check(world.Host.Count("WaveObjective") == (succeed ? 1 : 0), "a held tower completion grants a single requisition");
+            Check(world.State.PollutionFromNatural == (succeed ? 0 : 1) && CharacterMainControl.Main.Health.SetHealthCalls == (succeed ? 0 : 1),
+                  "a held tower timeout applies pollution and damage just once");
+            world.Runtime.horde.HoldsWave = false;
+            world.Runtime.TickZombieModeWaveController(1f);
+            Check(world.Host.Count("reward-selection") == 1 && world.State.CombatPhase == ZombieModeCombatPhase.RewardSelection,
+                  "the horde releases completed and timed-out objectives alike");
+            Check(world.State.ObjectiveElapsedSeconds == (succeed ? 2f : 3f), "finished objective stops ticking while waiting for a horde");
+        }
+    }
+
+    private static void TacticalAmbientPressure()
+    {
+        World world = New(wave: 23);
+        int endOfKillWavePressure = world.Runtime.GetZombieModeAmbientPressureTarget();
+        foreach (var objective in new[] { ZombieModeWaveObjectiveType.DefendPurificationTower, ZombieModeWaveObjectiveType.GrabAirdrop })
+        {
+            world.State.CurrentWaveObjective = objective;
+            world.State.CurrentWaveKillTarget = 0;
+            int previousSpawns = world.Host.Count("ambient-spawn");
+            world.Runtime.TickAmbientForTest(10f);
+            Check(world.Host.Count("ambient-spawn") == previousSpawns + 1, "tactical wave gets reinforcements: " + objective);
+            Check(world.Runtime.GetZombieModeAmbientPressureTarget() > endOfKillWavePressure,
+                "tactical wave pressure stays above the end-of-kill-wave floor");
+        }
+
+        world.State.CurrentWaveObjective = ZombieModeWaveObjectiveType.KillCount;
+        world.State.CurrentWaveKillTarget = world.State.CurrentWaveKills;
+        int tacticalSpawns = world.Host.Count("ambient-spawn");
+        world.Runtime.TickAmbientForTest(10f);
+        Check(world.Host.Count("ambient-spawn") == tacticalSpawns, "completed kill-count wave still stops ambient spawning");
     }
 
     private static void PreparationAndPhaseGates()
@@ -98,6 +161,7 @@ internal static class Program
             world.Runtime.TickZombieModeWaveController(1f);
             Check(world.State.CombatPhase == ZombieModeCombatPhase.Combat && world.State.CurrentWave == 24, "preparation timeout starts next wave");
             Check(world.State.CurrentWaveKills == 0 && world.State.CurrentWaveKillTarget == 10, "start initializes ordinary wave goal");
+            Check(world.State.LastCompletedWave < world.State.CurrentWave, "starting a wave cannot count it as completed for medals");
             world.Runtime.StartZombieModeWave(world.State.RunId);
             Check(world.State.CurrentWave == 24 && world.Host.Count("cleanup-preparation") == 1, "start wave is idempotent after combat transition");
         }
@@ -389,6 +453,7 @@ internal static class Program
 
         world.Runtime.SweepForTest();
         Check(first.Marker.DeathSettled && !first.Lifecycle.Alive, "sweep settles the dead boss through the death route");
+        Check(!hunter.gameObject.activeSelf, "a truncated death broadcast must not leave the boss active");
         Check(world.State.CurrentWaveBossesRemaining == 1, "sweep decrements boss counter once");
         Check(world.Host.Count("boss-drop") == 1 && world.Host.Count("death-stars") == 1, "settled boss keeps its drop and stars");
         Check(world.State.CombatPhase == ZombieModeCombatPhase.Combat, "second boss still alive keeps combat");
@@ -438,10 +503,99 @@ internal static class Program
               && vanishedHunter.State.CombatPhase == ZombieModeCombatPhase.Combat, "vanished hunter: frenzy cleared, other boss keeps combat");
     }
 
+    // 玩家反馈 2026-12-11「尸潮依旧有无敌 bug、只能退出」：Boss 血量钉在 -1 或成了 NaN 却没判死，本波永远不结束。
+    private static void BrokenHealthBossSweep()
+    {
+        foreach (bool officialDeathWorks in new[] { true, false })
+        {
+            string tag = officialDeathWorks ? "health -1, official death succeeds: " : "health NaN, official death keeps failing: ";
+            World world = New(wave: 10);
+            world.State.CurrentWaveKillTarget = 0;
+            world.State.CurrentWaveKills = 0;
+            world.State.CurrentWaveBossesRemaining = 1;
+            var titan = new CharacterMainControl("titan");
+            ZombieModeBossInstance boss = world.Runtime.TrackBoss(titan);
+            Health.Reset();
+            world.Runtime.RegisterZombieModeEventListeners(world.State.RunId);
+            titan.Health.CurrentHealth = officialDeathWorks ? -1f : float.NaN;
+            ZombieModeRuntimeModule.ForceDeathKills = officialDeathWorks;
+            ZombieModeRuntimeModule.ForceDeathCalls = 0;
+
+            world.Runtime.SweepForTest();
+            Check(boss.Lifecycle.Alive && ZombieModeRuntimeModule.ForceDeathCalls == 0, tag + "first sighting only starts the grace clock");
+            Time.unscaledTime += 0.3f;
+            world.Runtime.SweepForTest();
+            Check(boss.Lifecycle.Alive && ZombieModeRuntimeModule.ForceDeathCalls == 0, tag + "still inside the 1 s grace");
+            Time.unscaledTime += 0.8f;
+            world.Runtime.SweepForTest();
+            Check(ZombieModeRuntimeModule.ForceDeathCalls == 1, tag + "official death attempted once after the grace");
+            Check(!boss.Lifecycle.Alive && boss.Marker.DeathSettled, tag + "boss settled through the death route");
+            Check(world.Host.Count("boss-drop") == 1, tag + "settled boss keeps its drop");
+            Check(world.State.CurrentWaveBossesRemaining == 0 && world.State.CombatPhase == ZombieModeCombatPhase.RewardSelection,
+                  tag + "wave advances to boss reward selection");
+            Check(!titan.gameObject.activeSelf, tag + "the stuck body leaves the field");
+        }
+
+        // 血量回到正数（例如只是同一拍里的瞬时值）：计时作废，不补刀。
+        World recovering = New(wave: 10);
+        recovering.State.CurrentWaveKillTarget = 0;
+        recovering.State.CurrentWaveBossesRemaining = 1;
+        var splitter = new CharacterMainControl("splitter");
+        ZombieModeBossInstance alive = recovering.Runtime.TrackBoss(splitter);
+        ZombieModeRuntimeModule.ForceDeathCalls = 0;
+        splitter.Health.CurrentHealth = 0f;
+        recovering.Runtime.SweepForTest();
+        splitter.Health.CurrentHealth = 40f;
+        Time.unscaledTime += 0.3f;
+        recovering.Runtime.SweepForTest();
+        splitter.Health.CurrentHealth = 0f;
+        Time.unscaledTime += 0.3f;
+        recovering.Runtime.SweepForTest();
+        Time.unscaledTime += 0.8f;
+        recovering.Runtime.SweepForTest();
+        Check(alive.Lifecycle.Alive && ZombieModeRuntimeModule.ForceDeathCalls == 0, "health back above zero resets the grace clock");
+        ZombieModeRuntimeModule.ForceDeathKills = false;
+    }
+
+    private static void ObjectiveTimeoutIsNeverLethal()
+    {
+        // 2026-12-08: the timeout penalty takes 12% of max health (at least 5) but always leaves 1 HP,
+        // and it never goes through Hurt, so elemental weakness or crit patches cannot amplify it into a kill.
+        foreach (float start in new[] { 100f, 30f, 5f, 3f, 2.5f })
+        {
+            World world = New();
+            Health health = CharacterMainControl.Main.Health;
+            health.CurrentHealth = start;
+            int pollution = world.State.PollutionFromNatural;
+            world.Runtime.ApplyObjectiveTimeoutForTest();
+            float expected = Math.Max(1f, start - Math.Min(start - 1f, Math.Max(5f, 12f)));
+            Check(health.CurrentHealth >= 1f && !health.IsDead, "objective timeout killed the player from " + start + " HP");
+            Check(Math.Abs(health.CurrentHealth - expected) < 0.001f, "objective timeout took the wrong amount from " + start + " HP");
+            Check(world.State.ObjectiveTimedOut && world.State.PollutionFromNatural == pollution + 1, "objective timeout must flag the wave and add one pollution");
+        }
+
+        World low = New();
+        Health lowHealth = CharacterMainControl.Main.Health;
+        lowHealth.CurrentHealth = 2f;
+        low.Runtime.ApplyObjectiveTimeoutForTest();
+        Check(lowHealth.CurrentHealth == 2f && lowHealth.SetHealthCalls == 0, "objective timeout must leave a player at 2 HP alone");
+
+        World dead = New();
+        Health deadHealth = CharacterMainControl.Main.Health;
+        deadHealth.IsDead = true;
+        deadHealth.CurrentHealth = 50f;
+        dead.Runtime.ApplyObjectiveTimeoutForTest();
+        Check(deadHealth.SetHealthCalls == 0, "objective timeout must not touch a dead player's health");
+    }
+
     private static void Main()
     {
+        ObjectiveTimeoutIsNeverLethal();
         SilentBossDeathSweep();
+        BrokenHealthBossSweep();
         FullProgressTick();
+        HordeHoldsFinishedObjective();
+        TacticalAmbientPressure();
         PreparationAndPhaseGates();
         DeathFailuresAndReentry();
         CompletionFailuresAndRetries();

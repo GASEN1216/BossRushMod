@@ -22,6 +22,9 @@ namespace BossRush
             // 飞行图腾的加速时间与三项体力消耗越低越好（键同 FlightConfig.VAR_*）；官方极性表查不到 Mod 键，会按中性当成越高越好
             if (key == "Flight_AccelerationTime" || key == "Flight_StartupStamina"
                 || key == "Flight_FlightStaminaDrain" || key == "Flight_GlidingStaminaDrain") return -1;
+            // 官方把这几条标成中性，实际都是越低越好：近战体力消耗、冰 / 灵承伤倍率、敌人多远能发现你
+            if (key == "StaminaCost" || key == "ElementFactor_Ice" || key == "ElementFactor_Ghost"
+                || key == "VisableDistanceFactor") return -1;
             if (!string.IsNullOrEmpty(key))
             {
                 try
@@ -102,7 +105,7 @@ namespace BossRush
         /// <summary>
         /// 获取物品的预制体
         /// </summary>
-        private static Item GetItemPrefab(Item item)
+        internal static Item GetItemPrefab(Item item)
         {
             if (item == null) return null;
             try
@@ -126,7 +129,7 @@ namespace BossRush
         /// <summary>
         /// 获取预制体对应属性的原始值
         /// </summary>
-        private static float GetPrefabPropertyValue(Item prefab, string key, PropertyType type, float fallback)
+        internal static float GetPrefabPropertyValue(Item prefab, string key, PropertyType type, float fallback)
         {
             if (prefab == null) return fallback;
 

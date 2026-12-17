@@ -46,8 +46,13 @@ namespace HButtonBoundary
     }
     internal sealed class ModeHCashBetRecord { internal string Text; }
     internal static class ModeHCashBetService
-    { internal static bool IsAvailable = true, IsCustomStandingBet; internal static long StandingAmount; }
-    internal static class ModeHItemBetStake { internal static bool HasSelection; internal static int SelectedCount; }
+    {
+        internal static bool IsAvailable = true, IsCustomStandingBet; internal static long StandingAmount;
+        // 金额档与入场费的数值规则不在本 UI 边界内；只把可变金额交给真实后缀与按钮解析。
+        internal static long StandingAmountFor(int odds, int quotedWinPermille) { return StandingAmount; }
+        internal static long EntryFee(long value, bool items) { return items ? Math.Max(500L, value / 20) : 0L; }
+    }
+    internal static class ModeHItemBetStake { internal static bool HasSelection; internal static int SelectedCount; internal static long SelectedValue; }
     internal sealed class View { internal string[] Exited, Funded; }
     internal sealed partial class ModeHRuntimeModule
     {
@@ -62,6 +67,8 @@ namespace HButtonBoundary
         private void StartCoopWithConfirmedPlayers() { ConfirmedStartCalls++; }
         internal ModeHCashBetRecord Carried;
         private ModeHCashBetRecord CarriedBetForCurrentMatch() { return Carried; }
+        private int ResolveStandingCashOdds() { return 2; }
+        private int ResolveStandingWinPermille() { return 0; }
         private static string DescribeRecordStake(ModeHCashBetRecord value) { return value.Text; }
         private static string FormatMoney(long value) { return value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
         private bool IsCoopFunded(string id) { return Funded.Contains(id); }
@@ -141,7 +148,7 @@ namespace HButtonBoundary
                     check(test.Click(label), "H solo custom amount suffix still reaches exact production button");
                     ModeHCashBetService.IsCustomStandingBet = false;
                 }
-                ModeHItemBetStake.HasSelection = true; ModeHItemBetStake.SelectedCount = 3;
+                ModeHItemBetStake.HasSelection = true; ModeHItemBetStake.SelectedCount = 3; ModeHItemBetStake.SelectedValue = 48000;
                 page.Actions[0].Label = "ModeH_Button_StartMatch" + runtime.Suffix(); Render(page);
                 check(test.Click("ModeH_Button_StartMatch"), "H real selected item suffix is accepted");
                 runtime.Carried = new ModeHCashBetRecord { Text = "original stake" };

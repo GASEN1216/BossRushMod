@@ -61,7 +61,9 @@ def main():
     for typename, method in re.findall(r"\b([A-Z]\w*)\.(\w+)\(\);", hook + bootstrap):
         if typename not in ("PhantomWitchScytheLocalization", "PhantomWitchScytheWeaponConfig"):
             other_calls.setdefault(typename, set()).add(method)
-    noops = "\n".join("static class " + typename + " { " + " ".join(
+    noops = "\n".join("static class " + typename + " { "
+        + ("internal static bool Enabled { get { return false; } } " if typename == "MoonwatchRaidScene" else "")
+        + " ".join(
         "public static void " + method + "() {}" for method in sorted(methods)) + " }"
         for typename, methods in sorted(other_calls.items()))
     generated = out / "Production.cs"

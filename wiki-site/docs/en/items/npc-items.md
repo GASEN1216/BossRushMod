@@ -70,6 +70,7 @@ Undoes Cold Quench Fluid: click a **locked** stat twice in the Reforge screen (l
 Clears treatable debuffs such as bleeding, fractures and poison.
 
 - **Source**: 5 free at Yu Zhi Lv.3
+- **Craft**: recipe from Yu Zhi (A Calming Remedy -5); Medic Station, 2 Phantom Spores, 10 Honey, 5 First Aid Kits (L), 6 Recovery Injectors and 3 Weak Space Storm Protection Injectors make 1
 - Stack 20 / Use time 2.5s
 - **Effect**: Removes treatable debuffs; not the Phantom Witch's **Ghost Curse**
 - **Use condition**: Needs a treatable debuff; Ghost Curse alone doesn't count
@@ -80,6 +81,15 @@ Passive: 10% proc when HP drops below 50% → **full heal**. Once per scene.
 
 - **Source**: Yu Zhi Lv.8 reward / Stack 1
 - Works from your inventory; no manual use
+
+## Red-Cord Bell
+
+Ring it and Yu Zhi comes to your side: nearby, she runs over; far away, she runs in from off-screen; not on the map, she appears right next to you.
+
+- Yu Zhi gives you the bell on your first chat. It has 999 durability, takes no wear from use, and cannot be sold.
+- **Cooldown**: 180 seconds after she arrives. If there's nowhere for her to stand, the ring doesn't count. Try a more open spot.
+- **Where it works**: the seven main raid maps (Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Experimental Area 37, Cold Storage, Storm Zone), Tidegate, Last Shift Yard, Sky Island, and the BossRush Arena. Not at base, on challenge maps, Zone Z, the Rift, in Zombie Mode, or in special arena modes (From Scratch through Black Market Duck Cup).
+- **Replacement**: Lost it? Chat with Yu Zhi again, at base or in the field. If you don't have one on you, in your pet backpack, storage, or incoming mail, she gives you another.
 
 ## Awen Courier Token
 

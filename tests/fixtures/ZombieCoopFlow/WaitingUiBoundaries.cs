@@ -14,6 +14,7 @@ namespace UnityEngine
     internal struct Vector2 {internal float x,y;internal Vector2(float a,float b){x=a;y=b;}}
     internal struct Color {internal float a;internal Color(float alpha){a=alpha;}internal Color(float r,float g,float b,float alpha){a=alpha;}}
     internal sealed class Sprite {internal Vector2 border=new Vector2(8,8);}
+    internal sealed class RectTransform {internal Vector2 anchoredPosition;}
 }
 namespace UnityEngine.UI
 {
@@ -25,6 +26,8 @@ namespace BossRush
 {
     internal enum BossRushUISkinPart {Button,Card,Panel}
     internal static class BossRushUISkin {internal static UnityEngine.Sprite GetInjected(BossRushUISkinPart part){return null;}}
+    // 选卡盖印的音效与墨圈是纯表现（2026-12-17 合并主线水墨 UI），只记次数。
+    internal static class BossRushInkSkin {internal const string SfxSealStamp="seal_stamp.wav";internal static int Sfx,Rings;internal static void PlaySfx(string file){Sfx++;}internal static void SpawnRing(UnityEngine.Transform parent,UnityEngine.Vector2 position,float size,UnityEngine.Color color,float alpha,float growTo,float seconds){Rings++;}}
     internal static class BossRushUIColors {internal static readonly UnityEngine.Color Accent=new UnityEngine.Color(1),AccentFill=new UnityEngine.Color(1),TextPrimary=new UnityEngine.Color(1);}
     internal static partial class BossRushUIDepth
     {

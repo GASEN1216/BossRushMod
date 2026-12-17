@@ -36,6 +36,17 @@ namespace BossRush
             return true;
         }
     }
+    // Bestiary news substitute: production reads the bestiary save; cases set the facts directly. -1 = nothing happened.
+    static class BestiaryNews
+    {
+        internal static int FlipDay = -1, TallyToday = -1, Lair, Rare;
+        internal static bool SurgeFlippedOn(int reportDay) { return FlipDay >= 1 && FlipDay == reportDay; }
+        internal static void YesterdayTally(int today, out int lair, out int rare)
+        {
+            lair = today == TallyToday ? Lair : 0;
+            rare = today == TallyToday ? Rare : 0;
+        }
+    }
     static class DailyReportSaveCoordinator
     {
         internal static bool FaultOnNextFlush;

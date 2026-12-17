@@ -98,6 +98,7 @@ class Program
         CheckBossTimerIsolation();
         CheckSaveTransactions();
         CheckCatalogAndLanguage();
+        CheckDuplicateOfficialFaction();
         CheckCodec();
         CheckCapacityAndCleanup();
         CheckKillEligibility();
@@ -341,6 +342,41 @@ class Program
         Check(CodexPersistence.Current.Find("accepted").Kills == int.MaxValue, "kill count saturates without losing unlock");
     }
 
+    static void CheckDuplicateOfficialFaction()
+    {
+        Reset();
+        const string ming = "Character_Ming";
+        const string raider = "Cname_RaiderIce";
+        var previousPresets = ObjectCache.Presets;
+        try
+        {
+            ObjectCache.Presets = new[]
+            {
+                new CharacterRandomPreset { nameKey = ming, team = Teams.player },
+                new CharacterRandomPreset { nameKey = ming, team = Teams.middle },
+                new CharacterRandomPreset { nameKey = ming, team = Teams.scav, isBoss = true },
+                new CharacterRandomPreset { nameKey = raider, team = Teams.wolf }
+            };
+            CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+            CodexBossInfo card;
+            Check(CodexBossCatalog.TryGet(ming, out card) && !card.IsInCurrentPool && card.Faction == CodexBossFaction.Scav,
+                "roster card uses the island boss faction even when earlier presets use Ming's NPC name");
+            Check(CodexBossCatalog.TryGet(raider, out card) && card.Faction == CodexBossFaction.Wolf,
+                "roster boss without the runtime boss flag still uses its faction");
+
+            ModBehaviour.Instance.Pool.Add(new EnemyPresetInfo { name = ming, team = (int)Teams.middle });
+            CodexBossCatalog.Invalidate();
+            CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+            Check(CodexBossCatalog.TryGet(ming, out card) && card.IsInCurrentPool && card.Faction == CodexBossFaction.Scav,
+                "non-combat pool metadata falls back to the matching boss faction");
+        }
+        finally
+        {
+            ObjectCache.Presets = previousPresets;
+            Reset();
+        }
+    }
+
     static void CheckCatalogAndLanguage()
     {
         Reset();
@@ -495,6 +531,17 @@ class Program
 
     static void CheckDragonDeathOrdering()
     {
+        foreach (var source in new[] { new CharacterMainControl { IsMainCharacter = true }, new CharacterMainControl(), null })
+        {
+            Reset();
+            var abilities = new DragonKingAbilityController();
+            if (source != null) abilities.DescendantKillingBlow = new DamageInfo { fromCharacter = source };
+            var king = new CharacterMainControl { Team = Teams.wolf, Component = abilities };
+            king.Health = new Health { Character = king, IsDead = true };
+            new DragonKingRuntimeModule().DieForTest(king, new DamageInfo());
+            Check(NpcQuestRuntimeModule.Source == source && CodexPersistence.Current.Entries.Count == 0,
+                "linked king death forwards the actual child killer only to quests, including NPC or failed summon");
+        }
         var fallback = new CharacterRandomPreset { nameKey="ordinary_fallback",name="OrdinaryPreset",team=Teams.wolf,isBoss=false,showName=false };
         ObjectCache.Presets = new[] { fallback };
         Check(ReferenceEquals(new DragonDescendantRuntimeModule().FindFallbackPreset(),fallback),

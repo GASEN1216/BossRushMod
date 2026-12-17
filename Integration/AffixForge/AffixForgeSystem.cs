@@ -201,7 +201,7 @@ namespace BossRush
             {
                 if (!IsForgeEnabled())
                 {
-                    return Fail(result, L10n.T("词缀锻造功能未启用。", "Affix forging is disabled."));
+                    return Fail(result, L10n.T("锻造台这会儿还没生火。", "The forge isn't lit right now."));
                 }
                 if (item == null || !CanAffixForge(item))
                 {
@@ -218,7 +218,7 @@ namespace BossRush
 
                 if (!AffixItemData.EnsureInitialized(item, capacity))
                 {
-                    return Fail(result, L10n.T("词缀数据初始化失败。", "Failed to initialize affix data."));
+                    return Fail(result, L10n.T("炉火一时没顺过来，待会儿再敲。", "The forge isn't settling right - try again shortly."));
                 }
 
                 if (GetUnlockedSlotCount(item) <= 0)
@@ -246,19 +246,19 @@ namespace BossRush
                 {
                     bool restored = RestoreSlots(item, result.Before);
                     return Fail(result, restored
-                        ? L10n.T("词缀写入失败，本次操作未收费。",
-                            "Failed to write affixes; no resources were charged.")
-                        : L10n.T("词缀写入与回滚均失败；本次未收费，请勿继续操作。",
-                            "Affix write and rollback both failed; no charge was made. Do not continue."));
+                        ? L10n.T("这锤没落成，钱和熔石都没扣。",
+                            "The strike didn't take; nothing was charged.")
+                        : L10n.T("这锤出了岔子，钱没扣，先停手看看装备和包裹。",
+                            "Something went wrong mid-strike; nothing was charged. Stop and check your gear."));
                 }
 
                 if (!EconomyManager.Pay(cost, true, true))
                 {
                     bool restored = RestoreSlots(item, result.Before);
                     return Fail(result, restored
-                        ? L10n.T("扣款失败。", "Payment failed.")
-                        : L10n.T("扣款与词缀回滚均失败；请勿继续操作。",
-                            "Payment and affix rollback both failed; do not continue."));
+                        ? L10n.T("这钱没划出去。", "Payment didn't go through.")
+                        : L10n.T("划账出了岔子，先停手看看钱袋和装备。",
+                            "Payment hit a snag; stop and check your pouch and gear."));
                 }
                 result.MoneyPaid = moneyCost;
 
@@ -268,10 +268,10 @@ namespace BossRush
                     if (refunded) result.MoneyPaid = 0;
                     bool restored = RestoreSlots(item, result.Before);
                     return Fail(result, refunded && restored
-                        ? L10n.T("词缀熔石扣除失败，已退还费用。",
-                            "Failed to consume Affix Forge Stones; the money was refunded.")
-                        : L10n.T("熔石扣除失败，退款或词缀回滚未能完整完成；请勿继续操作。",
-                            "Stone consumption failed and refund or affix rollback was incomplete; do not continue."));
+                        ? L10n.T("熔石没点着，钱已经退给你了。",
+                            "The stone wouldn't catch; your money has been returned.")
+                        : L10n.T("熔石出了岔子，账和装备没对上，先停手检查包裹。",
+                            "Stone forging hit a snag and the tally is off; stop and check your bag."));
                 }
 
                 result.StonesConsumed = stoneCost;
@@ -303,10 +303,10 @@ namespace BossRush
                 }
                 ModBehaviour.DevLog("[AffixForgeSystem] 词缀重铸异常: " + e.Message);
                 return Fail(result, compensationFailed
-                    ? L10n.T("词缀锻造中止，但补偿未能完整完成；请勿继续操作。",
-                        "Forging stopped, but compensation was incomplete; do not continue.")
-                    : L10n.T("词缀锻造出错，本次操作已中止。",
-                        "Affix forging failed; the operation was aborted."));
+                    ? L10n.T("锻造中途熄了火，账和货没全对上，先停手检查包裹。",
+                        "The forge sputtered out mid-strike and the tally is off; stop and check your bag.")
+                    : L10n.T("炉火晃了一下，这锤没落成。",
+                        "The forge sputtered; this strike didn't take."));
             }
         }
 
@@ -359,7 +359,7 @@ namespace BossRush
             {
                 if (!IsForgeEnabled())
                 {
-                    return Fail(result, L10n.T("词缀锻造功能未启用。", "Affix forging is disabled."));
+                    return Fail(result, L10n.T("锻造台这会儿还没生火。", "The forge isn't lit right now."));
                 }
                 if (item == null || !CanAffixForge(item))
                 {
@@ -398,16 +398,16 @@ namespace BossRush
                 // 先验证 KV 可写；材料扣除失败时立即恢复锁定位。
                 if (!AffixItemData.SetLock(item, slotIndex, true))
                 {
-                    return Fail(result, L10n.T("锁定状态写入失败，本次操作未收费。",
-                        "Failed to write the lock state; no resources were charged."));
+                    return Fail(result, L10n.T("没能封住这道铭纹，没扣你的熔石。",
+                        "Couldn't seal that engraving; no stones were taken."));
                 }
                 if (!ItemFactory.ConsumeItem(AffixForgeStoneConfig.TYPE_ID, stoneCost))
                 {
                     bool restored = AffixItemData.SetLock(item, slotIndex, false);
                     return Fail(result, restored
-                        ? L10n.T("词缀熔石扣除失败。", "Failed to consume Affix Forge Stones.")
-                        : L10n.T("熔石扣除与锁定回滚均失败；请勿继续操作。",
-                            "Stone consumption and lock rollback both failed; do not continue."));
+                        ? L10n.T("熔石没点着，这道铭纹先不封。", "The stone wouldn't catch; left unsealed.")
+                        : L10n.T("熔石没点着，封纹也卡住了，先停手看看装备。",
+                            "The stone wouldn't catch and the seal jammed; stop and check your gear."));
                 }
 
                 result.StonesConsumed = stoneCost;
@@ -419,8 +419,8 @@ namespace BossRush
             {
                 if (result.StonesConsumed <= 0) RestoreSlots(item, result.Before);
                 ModBehaviour.DevLog("[AffixForgeSystem] 锁定词缀槽异常: " + e.Message);
-                return Fail(result, L10n.T("锁定失败，本次操作已中止。",
-                    "Locking failed; the operation was aborted."));
+                return Fail(result, L10n.T("没能封住这道铭纹，先停手缓一缓。",
+                    "Couldn't seal that engraving; give it a moment."));
             }
         }
 
@@ -454,7 +454,7 @@ namespace BossRush
 
                 if (!AffixItemData.SetLock(item, slotIndex, false))
                 {
-                    return Fail(result, L10n.T("解锁状态写入失败。", "Failed to write the unlock state."));
+                    return Fail(result, L10n.T("没能解开这道封纹。", "Couldn't break the seal right now."));
                 }
                 SnapshotSlots(item, capacity, result.After);
                 result.Success = true;
@@ -464,8 +464,8 @@ namespace BossRush
             {
                 RestoreSlots(item, result.Before);
                 ModBehaviour.DevLog("[AffixForgeSystem] 解锁词缀槽异常: " + e.Message);
-                return Fail(result, L10n.T("解锁失败，本次操作已中止。",
-                    "Unlocking failed; the operation was aborted."));
+                return Fail(result, L10n.T("解封没能落稳，先停手缓一缓。",
+                    "Couldn't finish unsealing; give it a moment."));
             }
         }
 

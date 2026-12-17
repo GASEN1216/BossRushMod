@@ -1,5 +1,5 @@
 ---
-description: Everything BossRush adds outside the arena (loot rules, reforging and affix forging, the PetNest, the Duck King Campaign, the Arena Backyard), grouped by what you want to do.
+description: Everything Anomaly adds outside the BossRush arena (Bestiary, Raid Tiers, loot rules, reforging and affix forging, Relic Nest, Duck King Campaign, Arena Backyard), grouped by what you want to do.
 ---
 
 # Systems
@@ -27,6 +27,13 @@ What happens after the arena: loot, gear, hatchlings, story. Grouped by **what y
 - **Duckov Codex** — A boss collection book that keeps its own records
 - **Collectibles & Album** — 100 odds and ends from crates: log them, complete sets for cash and small bonuses, or gift them
 
+## Out in the wild
+
+- **Duckov Bestiary** — Wild packs, lair lords and critters: gather local materials for gear, earn banners with enough kills
+- **Storm Surge** — Beat Koko Koko and the storm spills out of the Storm Zone: tougher enemies, and Storm Crystals
+- **Red Moon, Beast Tides & Scouts** — Surprises in the wild once you've beaten a lair lord
+- **Bestiary Consumables** — Fourteen single-purpose tools
+
 ## Story and relationships
 
 - **Duck King Campaign** — Six story contracts linking modes and base progression
@@ -35,6 +42,7 @@ What happens after the arena: loot, gear, hatchlings, story. Grouped by **what y
 ## Tuning the mod
 
 - **Boss Filter** — Ctrl+F10 to ban a boss or tune its Infinite Hell weight
+- **Map Raid Tiers** — Pick independent Tier 0–12 cumulative challenges and loot bonuses on all 11 raid maps
 - **Configuration** — Every tunable setting; changes apply right away
 
 ::: tip

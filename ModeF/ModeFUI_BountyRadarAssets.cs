@@ -14,8 +14,8 @@ namespace BossRush
                 {
                     // 找不到贴图时的程序化兜底也走 token（B-31）：普通悬赏 DangerText、榜首 WarningText。
                     modeFBountyRadarRegularSprite = CreateModeFBountyRadarSprite(
-                        new Color(BossRushUIColors.DangerText.r, BossRushUIColors.DangerText.g, BossRushUIColors.DangerText.b, 0.18f),
-                        new Color(BossRushUIColors.DangerText.r, BossRushUIColors.DangerText.g, BossRushUIColors.DangerText.b, 0.95f),
+                        new Color(BossRushHudColors.DangerText.r, BossRushHudColors.DangerText.g, BossRushHudColors.DangerText.b, 0.18f),
+                        new Color(BossRushHudColors.DangerText.r, BossRushHudColors.DangerText.g, BossRushHudColors.DangerText.b, 0.95f),
                         0.22f,
                         0.40f);
                 }
@@ -32,8 +32,8 @@ namespace BossRush
                 if (modeFBountyRadarLeaderSprite == null)
                 {
                     modeFBountyRadarLeaderSprite = CreateModeFBountyRadarSprite(
-                        new Color(BossRushUIColors.WarningText.r, BossRushUIColors.WarningText.g, BossRushUIColors.WarningText.b, 0.20f),
-                        BossRushUIColors.WarningText,
+                        new Color(BossRushHudColors.WarningText.r, BossRushHudColors.WarningText.g, BossRushHudColors.WarningText.b, 0.20f),
+                        BossRushHudColors.WarningText,
                         0.18f,
                         0.44f);
                 }

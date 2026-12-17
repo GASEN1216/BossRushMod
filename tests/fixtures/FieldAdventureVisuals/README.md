@@ -16,6 +16,6 @@
 
 `--tongue-negative-probe` 在隔离副本恢复旧的 32 米舌头截断，要求真实 Unity 端点断言失败；结束后按字节恢复并核对 SHA-256。两个参数可独立运行，生产文件从不变异。报告 `passed` 汇总所有断言，单项布尔字段表示该检查已执行到末尾，失败原因以 `failures` 为准。
 
-受击体反向验证默认运行，每个 mutant 都有独立 Unity 工程：恢复旧固定包络（吞咽上/下面均须明确转红）、移除 Grow 当刻姿态应用、交换 Grow 和受击体装配顺序、移除每帧几何同步、固定世界 yaw，以及添加第二个 Collider（实际官方爆炸必须因双伤失败）。旧固定 Root 变异已移除，因为生产主动发布 Rigidbody 姿态后它属于等价变异。每项锚点必须唯一、实跑在预期断言转红，再按字节恢复并保留前/后 SHA-256。`--skip-mimic-negative-probe` 适用于仅预览；聚合入口可用环境变量 `BOSSRUSH_FIELD_VISUAL_EVIDENCE_DIR` 指定证据与隔离工程目录，不修改作者工程。
+受击体反向验证默认运行，每个 mutant 都有独立 Unity 工程：恢复旧固定包络（吞咽上/下面均须明确转红）、移除 Grow 当刻姿态应用、交换 Grow 和受击体装配顺序、移除每帧几何同步、固定世界 yaw，以及添加第二个 Collider（实际官方爆炸必须因双伤失败）。旧固定 Root 变异已移除，因为生产主动发布 Rigidbody 姿态后它属于等价变异。每项锚点必须唯一、实跑在预期断言转红，再按字节恢复并保留前/后 SHA-256。六个探针要串行启动 6 次 Unity，约 4～5 分钟，所以按需运行（2026-11-30 起）：整轮通过后，把隔离工程全部输入的 SHA-256 记进 `Build/FieldAdventureVisuals/mimic-negative-probes-passed.json`，探针结论也一并抄进去。输入包括复制进去的生产源码、宿主替身、回归脚本、资源包、本 `run.py` 和 Unity 编辑器路径。下次这些输入逐字节相同就只跑基线，并打印 `SKIP mimic negative probes` 和沿用的是哪一次；任一输入变了就照常全跑。发版前或怀疑探针结论时，加 `--force-mimic-negative-probe` 或设环境变量 `BOSSRUSH_FULL_PROBES=1` 强制重跑。`--skip-mimic-negative-probe` 适用于仅预览；聚合入口可用环境变量 `BOSSRUSH_FIELD_VISUAL_EVIDENCE_DIR` 指定证据与隔离工程目录，不修改作者工程。
 
 `FieldAdventureBundleBuilder.cs` 是作者工程 Editor 构建器的源本，复制到作者工程 `Assets/Editor/` 后调用 `FieldAdventureBundleBuilder.BuildAndExit`。它只构建显式指定的单个材质包，验证 GBuffer、不透明深度写入和零外部依赖，再将制品写入仓库资源目录。作者工程与 Editor 路径由 `tools/unity_project_path.py` 解析，不在夹具中固化。

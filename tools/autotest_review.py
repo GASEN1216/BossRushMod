@@ -262,6 +262,44 @@ def headline_assertion(assertions):
     return None
 
 
+def bestiary_journal(result_dir, manifest, steps):
+    """中断轮只比同一 run、同一 DLL 的逐步日志；仅有一行结果不能补造截图、断言或恢复结论。"""
+    run_id = text_of(manifest, "runId")
+    if manifest.get("status") != "RUNNING" or not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9]{3}", run_id or ""):
+        return None
+    directory = os.path.dirname(os.path.abspath(result_dir))
+    path = os.path.join(directory, "BossRushValidation_" + run_id + ".log")
+    if not is_within(path, directory) or not os.path.isfile(path):
+        return None
+    ended = {}
+    pending = set()
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as stream:
+            header = stream.readline().rstrip().split(" | ")
+            if "runId=" + run_id not in header or stream.readline().strip() != "BUILD | mvid=" + text_of(manifest, "mvid"):
+                return None
+            for line in stream:
+                if not line.endswith("\n"):
+                    continue
+                fields = line.rstrip("\r\n").split(" | ", 3)
+                if len(fields) == 2 and fields[0] == "BESTIARY_STEP_BEGIN" and re.fullmatch(r"BEST_AUTO_[A-Z0-9_]+", fields[1]):
+                    pending.add(fields[1])
+                if (len(fields) == 4 and re.fullmatch(r"BEST_AUTO_[A-Z0-9_]+", fields[0])
+                        and fields[1] in RESULT_RANK and re.fullmatch(r"[0-9]+ms", fields[2])):
+                    step_id, result = fields[:2]
+                    if ended.get(step_id) != "FAIL":
+                        ended[step_id] = result
+                    pending.discard(step_id)
+    except OSError:
+        return None
+    if not ended and not pending:
+        return None
+    recorded = {step["id"]: step["result"] for step in steps if step["result"]}
+    return {"completed": len(ended), "counts": {k: sum(v == k for v in ended.values()) for k in RESULT_RANK},
+            "pending": sorted(pending), "outsideCheckpoint": {k: v for k, v in ended.items() if k not in recorded},
+            "disagrees": [k for k, v in ended.items() if k in recorded and recorded[k] != v]}
+
+
 def build_run(result_dir, manifest, warnings):
     schema = text_of(manifest, "schema")
     if schema != MANIFEST_SCHEMA:
@@ -287,7 +325,7 @@ def build_run(result_dir, manifest, warnings):
             "id": text_of(raw, "id") or "(no id #%d)" % index,
             "title": text_of(raw, "title"), "stage": text_of(raw, "stage"), "location": text_of(raw, "location"),
             "class": text_of(raw, "class"), "language": text_of(raw, "language"),
-            "result": text_of(raw, "result"), "reason": text_of(raw, "reason"),
+            "result": text_of(raw, "result"), "reason": text_of(raw, "reason"), "visualReview": text_of(raw, "visualReview"),
             "startedUtc": text_of(raw, "startedUtc"), "durationMs": int_of(raw, "durationMs"),
             "checklist": [str(c) for c in list_of(raw, "checklist") if c],
             "actions": [str(a) for a in list_of(raw, "actions") if a is not None],
@@ -297,7 +335,7 @@ def build_run(result_dir, manifest, warnings):
         step["headline"] = headline_assertion(assertions)
         steps.append(step)
     return {
-        "dir": os.path.abspath(result_dir), "manifest": manifest,
+        "dir": os.path.abspath(result_dir), "manifest": manifest, "journal": bestiary_journal(result_dir, manifest, steps),
         "runId": text_of(manifest, "runId"), "startedUtc": text_of(manifest, "startedUtc"), "steps": steps,
     }
 
@@ -748,9 +786,10 @@ def render_markdown(ctx):
     counts, shots, stats = ctx["counts"], dict_of(manifest, "shots"), ctx["stats"]
     lines += [
         "- 结果目录：`%s`；审阅输出：`%s`" % (run["dir"], ctx["outputDir"]),
-        "- 整轮状态：**%s**；槽位 %s；语言 %s → 复拍 %s；开始 %s，结束 %s；DLL MVID %s" % (
+        "- 整轮状态：**%s**；槽位 %s；语言 %s → 复拍 %s；开始 %s，%s %s；DLL MVID %s" % (
             text_of(manifest, "status"), int_of(manifest, "slot"), text_of(manifest, "language"),
-            text_of(manifest, "altLanguage"), run["startedUtc"], text_of(manifest, "endedUtc"), text_of(manifest, "mvid")),
+            text_of(manifest, "altLanguage"), run["startedUtc"], "最近写入" if manifest.get("status") == "RUNNING" else "结束",
+            text_of(manifest, "endedUtc"), text_of(manifest, "mvid")),
         "- 物品记账：%s；金钱：%s" % (restore["items"] or "（空）", restore["money"] or "（空）"),
         "- 步骤：共 %d；PASS=%d FAIL=%d SKIP=%d%s" % (len(run["steps"]), counts["PASS"], counts["FAIL"], counts["SKIP"],
                                                   "；其它结果=%d" % counts["OTHER"] if counts["OTHER"] else ""),
@@ -761,6 +800,16 @@ def render_markdown(ctx):
             stats["thumbs"], stats["placeholders"], len([g for g in ctx["groups"] if g["sheet"]]), ctx["font"]),
         "- 对比：" + ("上一轮 `%s`" % ctx["comparison"]["previousRunId"] if ctx["comparison"] else ctx["previousNote"]),
     ]
+    journal = run.get("journal")
+    if journal:
+        lines.append("- 同轮逐步日志已结束 %d 步（PASS=%d FAIL=%d SKIP=%d）。" % (
+            journal["completed"], journal["counts"]["PASS"], journal["counts"]["FAIL"], journal["counts"]["SKIP"]))
+        if journal["outsideCheckpoint"]:
+            lines.append("- 最新快照外另有结果：" + "、".join(k + " " + v for k, v in journal["outsideCheckpoint"].items()))
+        if journal["pending"]:
+            lines.append("- 已开始未见终态：" + "、".join(journal["pending"]))
+        if journal["disagrees"]:
+            lines.append("- 两份记录判定不一致，须核对：" + "、".join(journal["disagrees"]))
     lines += ["- 注意：" + warning for warning in ctx["warnings"]]
 
     ordered = ctx["ordered"]
@@ -774,6 +823,13 @@ def render_markdown(ctx):
             lines += ["", "## %s（%d）" % (SECTION_TITLES[section], total), ""]
             current_section = section
         lines += step_lines(step, section)
+
+    pending = [step for step in ordered if step["visualReview"] == "PENDING"]
+    if pending:
+        lines += ["", "## 待目检", ""]
+        for step in pending:
+            files = [shot["file"] for shot in step["shots"] if shot["file"]]
+            lines.append("- `%s` %s" % (step["id"], "、".join("`%s`" % file for file in files)))
 
     lines += ["", "## 按清单编号分组", "", "| 清单 | 步骤 | 结果 | 缩略图 | 拼图 |", "| --- | --- | --- | --- | --- |"]
     for group in ctx["groups"]:
@@ -836,7 +892,7 @@ def render_json(ctx):
     steps = []
     for step in ctx["ordered"]:
         steps.append({key: step[key] for key in ("id", "title", "stage", "location", "class", "language", "result", "reason",
-                                                 "startedUtc", "durationMs", "checklist", "actions", "assertions", "notes")})
+                                                 "startedUtc", "durationMs", "checklist", "actions", "assertions", "notes", "visualReview")})
         steps[-1]["headline"] = step["headline"]
         steps[-1]["failedAssertions"] = [a for a in step["assertions"] if a["result"] == "FAIL"]
         steps[-1]["shots"] = [dict(shot) for shot in step["shots"]]
@@ -846,6 +902,7 @@ def render_json(ctx):
         "schema": REVIEW_SCHEMA, "manifestSchema": text_of(manifest, "schema"),
         "generatedUtc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "resultDir": run["dir"], "outputDir": ctx["outputDir"], "font": ctx["font"], "warnings": ctx["warnings"],
+        "journal": run.get("journal"),
         "run": {key: manifest.get(key) for key in ("runId", "slot", "mvid", "language", "altLanguage", "startedUtc",
                                                    "endedUtc", "status", "reportLog")},
         "restore": ctx["restore"],

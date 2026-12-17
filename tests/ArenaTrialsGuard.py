@@ -4,7 +4,7 @@
 战规表（哪档几条、叫什么）由 ArenaExpeditionOrderGuard 钉；本守卫钉局内实现里容易被后续改动悄悄打断的点：
 
 1. 归属：唯一 owner 是 WavesArenaRuntimeModule_Expedition——BeginExpeditionRun 在开本局快照之后 Begin，
-   EndExpeditionRun 第一句 End（切图、模块销毁都走它）；IsExpeditionTrialLive 认竞技场激活、非 Mode D 借用、快照还在。
+   EndExpeditionRun 只关闭出征令战规（切图、模块销毁都走它）；IsExpeditionTrialLive 认竞技场激活、非 Mode D 借用、快照还在。
 2. 接线：开波在 SpawnNextEnemy 出完标题幕之后、收波在 ProceedAfterWaveFinished 推进波次之前；
    普通 Boss 与内容 Boss 两处乘战帖的入口都把首领登记进战规；掉落入口加词缀件数、断补减半弹药（两条路径都要）。
 3. 生命周期（AGENTS §4.6 / §4.12）：全局 Health.OnHurt / OnDead 由私有布尔守着只订一次、Shutdown 退订；
@@ -98,8 +98,8 @@ def check_ownership(errors):
     require(errors, 0 <= state_at < trials_at,
             "[Owner] BeginExpeditionRun 必须在 ArenaExpeditionState.Begin 之后 ArenaTrials.Begin(this, run, IsExpeditionTrialLive)")
     end = compact(body_of(expedition, "private static void EndExpeditionRun()"))
-    require(errors, end.startswith("ArenaTrials.End();"),
-            "[Owner] EndExpeditionRun 第一句必须 ArenaTrials.End()（切图 / 模块销毁都经这里收掉战规）")
+    require(errors, end.startswith("if(ArenaTrials.Active!=null&&!ArenaTrials.Active.IsRaidMode)ArenaTrials.End();"),
+            "[Owner] EndExpeditionRun 只可关闭出征令战规，普通出击换层时保留险境战规")
     live = compact(body_of(expedition, "private bool IsExpeditionTrialLive()"))
     require(errors, live == "returnIsActive&&owner!=null&&!owner.IsModeDActive&&ArenaExpeditionState.Current!=null;",
             "[Owner] IsExpeditionTrialLive 必须认竞技场激活、非 Mode D 借用、本局快照还在")
@@ -377,7 +377,11 @@ def check_hazards(errors):
     require(errors, "ElementTypes.physics,true)" in compact(body_of(runs, "private void Sweep(float along)")),
             "[Hazard] 墨潮必须翻滚可穿（HurtShare 的 dodgeable=true）")
     flash = compact(body_of(fx, "internal static void Flash(Vector3 at, Color color, float intensity, float range, float seconds)"))
-    require(errors, "BossRushFxLightFade.Attach(light,intensity,0f);" in flash,
+    play_flash = compact(body_of(fx, "internal static void PlayFlash(Light light, Vector3 at, Color color, float intensity, float range, float seconds)"))
+    require(errors, "PlayFlash(null,at,color,intensity,range,seconds);" in flash,
+            "[Fx] 普通闪光入口须把位置、颜色、亮度、半径与时长完整交给共用播放入口")
+    require(errors, "BossRushFxLightFade.Attach(light,intensity,0f);" in play_flash
+            and "fade.FadeOut(Mathf.Max(0.1f,seconds),true);" in play_flash,
             "[Fx] 瞬时灯的淡入必须是 0：带淡入时 level 从 0 起步，紧跟 FadeOut 会当帧自毁、一下都不亮")
     neutral = compact(body_of(read(*TRIALS, "ArenaTrials.cs"),
                               "internal static bool HurtNeutral(Health health, float damage, Vector3 from, bool dodgeable,"))
@@ -486,6 +490,10 @@ def check_affixes(errors):
             "[Affix] 压收波必须有上限，超时散掉剩下的身体照常收波")
     require(errors, "HandleBearerDeath(bearer);" in tick and "HandleBodyDeath(body);" in tick,
             "[Affix] 每帧兜底认死亡（OnDead 可能被别的订阅者截断）")
+    blink = compact(body_of(affix, "private void TickBlink(ArenaAffixBearer bearer, float dt)"))
+    # 2026-12-11 玩家反馈「龙皇加闪现会卡」：首领在无敌演出里（护子悬空、转阶段隐身）不闪，蓄到一半的作废。
+    require(errors, (blink or "").startswith("CharacterMainControlbody=bearer.Body;if(body.Health!=null&&body.Health.Invincible){if(bearer.BlinkWindup>=0f)bearer.BlinkWindup=-1f;"),
+            "[Affix] 闪现必须在首领无敌时先停手、作废蓄力")
     fell = compact(body_of(affix, "private void MemberFell(ArenaAffixTwinPair pair, CharacterMainControl who, Vector3 at, float share)"))
     require(errors, "if(pair.Revives>=ArenaTrialsTuning.TwinMaxRevives)return;" in fell,
             "[Affix] 双生一对的拉起次数必须有上限（否则两只轮流倒下永远打不完）")

@@ -20,6 +20,7 @@ def main():
     if not manifest.is_file():
         raise SystemExit("先运行 python tools/run_runtime_regressions.py --filter ModEntityFogVisibility")
     destination = Path(tempfile.mkdtemp(prefix="fog-visibility-negative-", dir=ROOT / "Build"))
+    (destination / ".bossrush-fixture-run").write_text(str(destination.resolve()), encoding="utf-8")
     paths = set(json.loads(manifest.read_text(encoding="utf-8")))
     paths.update(("tools/run_runtime_regressions.py", "tools/run_guards.py", "compile_official.bat",
                   "tests/ModEntityFogVisibilityGuard.py", "tests/cs_source_util.py",

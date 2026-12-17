@@ -45,8 +45,15 @@ namespace BossRush
         private const int AnyAmmoMaxQuality = 99;
         private static readonly int ControlMindTypeHash = "ControlMindType".GetHashCode();
         // 官方同步写入弹匣不会让这份缓存失效；置 -1 后由公开 getter 重算（口径同 ModeHLoadoutKitApplicator）。
-        private static readonly FieldInfo GunBulletCountCacheField =
-            typeof(ItemSetting_Gun).GetField("_bulletCountCache", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static class MagazineCountCache
+        {
+            internal static readonly FieldInfo Field;
+            // 只有天空岛直接写弹匣才使用私有缓存；仅补背包备弹不会解析反射字段。
+            static MagazineCountCache()
+            {
+                Field = typeof(ItemSetting_Gun).GetField("_bulletCountCache", BindingFlags.Instance | BindingFlags.NonPublic);
+            }
+        }
         private static readonly int[] Empty = new int[0];
 
         private static readonly Dictionary<string, int[]> weaponPools = new Dictionary<string, int[]>(StringComparer.Ordinal);
@@ -250,7 +257,7 @@ namespace BossRush
                 if (!gun.IsValidBullet(ammo) || !weapon.Inventory.AddItem(ammo)) { ammo.DestroyTree(); break; }
                 remaining -= stack;
             }
-            if (GunBulletCountCacheField != null) GunBulletCountCacheField.SetValue(gun, -1);
+            if (MagazineCountCache.Field != null) MagazineCountCache.Field.SetValue(gun, -1);
         }
 
         private static void StoreReserve(Item body, int ammoTypeId, int count, string fromKey)

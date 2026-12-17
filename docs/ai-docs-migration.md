@@ -1,5 +1,17 @@
 # AI 协作文档收敛迁移记录
 
+## 2026-12-11 隔离游戏自动化测试：打开即静音（SAFE / OPERATIONAL）
+
+owner 要求把「使用隔离游戏、无窗口 Unity 自动化测试，打开时静音」写进 docs 与各 agent 记忆。新增 `docs/architecture/隔离游戏自动化测试约定.md`（授权边界、打开即静音、进程与清理），根 `AGENTS.md` §8 的隔离副本一句补上「打开即静音」并指向该文；`docs/guides/Windows隔离游戏进程与无窗口采样.md` 与 `docs/README.md` 同步入口和检查顺序。探针 `LiveBoot.cs.txt` / `ArenaSample.cs.txt` 在 `AudioListener.volume = 0` 之外把官方 FMOD `Master` 总线静音并写 `audio muted` 日志（依据 `docs/contracts.md` §7.1：`Bus.Apply` 只控制 FMOD）；`live.py up` 缺该日志时打印重建提醒。各 agent 入口仍只转发 `AGENTS.md`；工具记忆 `.cunzhi-memory/rules.md`、`.cunzhi-memory/preferences.md` 与 `.workbuddy-ai/memory/2026-12-11.md` 同步，repowiki「测试自动化」记同一专题。未启动游戏、未编译生产代码；两个探针用本机游戏 DLL 单独编译通过，静音是否实际出声仍待隔离副本 L3。
+
+## 2026-12-10 AGENTS.md §4.3、§10：NPC 委托与九张蓝图（SCHEMA+ / COMPAT）
+
+owner：「尽可能的合理，贴近原版的逻辑」「我们mod的设为材料总价值约为成品价值的 2.6–3.0 倍」。新增 500452–500460 九张蓝图 / 配方，根 §4.3 登记范围推到 500460、下一可用 500461，`docs/contracts.md` §1 与物品 ID 表同步；根 §10 已授权例外追加 NPC 委托段 590224–590299（现用 590224–590240）；contracts 记下 `BossRush_NpcQuests_v1` 存档键与三条链的口径，`Common/UI/AGENTS.md` 的授权范围同步。
+
+## 2026-12-02 构建与夹具目录归属
+
+仓库规则补充仅编译开关和 DLL 部署失败退出码。测试规则记录夹具目录的创建标记与路径核验，旧目录缺少归属证据时保留。
+
 ## 2026-11-28 祝融喷火器蓝图台账与小明任务授权（SCHEMA+ / COMPAT）
 
 新增蓝图：祝融喷火器（500222），根 §4.3 登记范围推到 500222、下一可用 500223，`docs/contracts.md` §1 与物品 ID 表同步；根 §10 已授权例外追加 owner 2026-11-28 授权的小明祝融喷火器任务 590218，contracts 记下 `BossRush_Zhurong_Acquisition_v1` 存档键、590218 的口径与小明货架补货随官方商店存档写库存一事。祝融喷火器原来路（折翎的兵器架）已撤，contracts 与物品 ID 表的 500221 条目改为任务与蓝图。
@@ -540,3 +552,39 @@ owner 实机反馈「很多地方一直在闪；进屋 / 头顶有屋顶没隐�
 ## 2026-11-29 wiki-site/AGENTS.md：去掉版式参照声明
 
 `wiki-site/AGENTS.md` §8 删去「版式参照某站 / 净室重写 / 不含某方素材」那段要求，改为：样式、Logo、纹理、徽标全部自制，站点、代码注释和文档都不写这类声明（owner 2026-11-29 原话「凡是有这种话的都删掉」）。`WikiThemeSwitchGuard` 同步去掉对署名文案的检查。
+
+## 2026-12-01 DebugAndTools/AGENTS.md：百兽志区加测试工具
+
+owner：「F3 里的测试的地方要记得一键给我这些装备 / 一键刷这些敌怪啥的方便测试」。百兽志例外那条原写「总共两个按钮」，现在两个验收按钮不变，下面加一组测试工具（给装备、给物资、刷下一种、各刷一只），写明不算验收、发的东西进存档只用测试档、刷怪照挡上限；并加一句别的系统加测试内容时也配上一键工具。`BestiaryTestGuideGuard` 第 6 节加挂点检查、新增 6b。
+
+## 2026-12-01 百兽志装备模型包的教训写进规则
+
+owner：「把得到的教训都记录到文档里」。`Integration/AGENTS.md`「新增物品 / 装备要接的地方」第 8 条补物品包清单与纯模型包、在工作树里只补一条；「自定义头盔与装备尺寸」补 Unity 导入 FBX 的 X 取反、头盔源盒取减面后的网格、克隆官方枪换模型要 `forceReplace`。根 `AGENTS.md` §2 补 Git Bash heredoc 折半反斜杠。`tests/fixtures/DynamicItemInitialization/README.md` 补同一条清单做法。local-only 指南：`docs/guides/头盔佩戴与装备尺寸校准.md` 加官方尺寸实测、坐标换算、枪与近战的摆法；`docs/guides/Tripo网页版批量建模流程.md` 加图生模型（立绘输入、去道具、只留上身、朝向修正、价格变化）；`docs/guides/私有仓库同步.md` 加工作树里被忽略的资源合并时要手动拷。
+
+## 2026-12-01 DebugAndTools/AGENTS.md：百兽志全自动验收的按钮例外
+
+§4.17「全自动实机回归是第三档：入口只有……这一个按钮（不另加按钮）」与 owner 2026-11-30 的拍板冲突（「加在百兽志里，不要加在全流程验收里，那个太久了；百兽志一个全自动验收、一个需要人工的，总共两个按钮」）。在该条下补「百兽志例外」：两个按钮、同一个执行器换 `F3AutotestProfile` 口径、表与守卫的位置，并写明别的系统要全自动时照例问 owner、不默认加按钮。改动在分支 `bestiary`（工作树 `D:\code\ykf\BossRushMod-bestiary`），未合并。
+
+## 2026-12-01 DebugAndTools/AGENTS.md：百兽志测试台
+
+owner：「左边专门弄个不挡视野的半透明控制 UI……按照生态分类，点进去就专门是这个怪的一些测试按钮……能自动化判别的就自动化除非需要人眼看的就由人工判定」。百兽志例外那条在测试工具后补一句：第五个按钮开左侧测试台 `BestiaryTestBench`，只走现成 Dev 入口、自动 / 人工判、不暂停只在鼠标在面板上时挡输入、开关可还原、日志目录与三份文件、跨群系不刷；并加一句别的系统要逐个机制测时照它做。`BestiaryTestGuideGuard` 6b 改成五个按钮、新增 6c。
+
+## 2026-12-01 DebugAndTools/AGENTS.md：百兽志测试台去别的图与包抄
+
+owner：「只在特定的群系里的你也可以再加一个按钮就是去特定地图的特定位置，这样我就不用跑图了。包抄你也可以模拟一下呀，可以刷多几个同伴」。百兽志例外那条把「不在本图的家族只列信息（跨群系刷怪要改出击的家族表，不做）」改成：跨群系仍不刷，改给「去这张图」（官方图、潮闸镇 Dev 入口、天空岛、末班编组站各走哪条现成入口，会离开当前这趟、只用测试档），并补巢穴传送与包抄凑队。`BestiaryTestGuideGuard` 6c 同步。
+
+## 2026-12-01 DebugAndTools/AGENTS.md：百兽志测试台成套测与全部连测
+
+owner：「有需要人工的地方你就自动跳转场景并自动弄出效果，我只需看和打完成/不完成就行了是吗？然后也有全部可以提供我单独测试的按钮对吧？」——「两样都加」。百兽志例外那条在测试台后补一句：首页「成套测」按组列按钮、经 `TryStartBestiaryBench` 借百兽志全自动只跑选中的步骤，截图停下在「等你看」提示里等 owner 判（等的时间不算预算），日报头条与 NPC 见闻只改内存当场看；「全部连测」逐张图逐家测、最后全部成套项。`BestiaryTestGuideGuard` 新增 6d，`BestiaryAutotestTableGuard` 钉新入口只许成套项调。
+
+## 2026-12-03 Common/UI/AGENTS.md：天空岛纸底与两套配色
+
+owner：「是不是都加上了一层金边，我怎么感觉有点土」「天空岛的呗」「没有叫你改 UI 布局」「把所有 UI 都做成这样」。§4.14 的「水墨主题」一条改成「天空岛纸底」，颜色一条补 `BossRushUIColors`（面板）与 `BossRushHudColors`（战斗画面与深底）各用在哪；加一句换观感只动共享层，要动布局先给前后对比图。`docs/architecture/UI制作共识.md` 第 12 节同步。
+
+## 2026-12-04 AGENTS.md §4.17、§8：隔离副本统一入口
+
+owner：「最终是帮助agent更好工作以及省token同时又不降低任务质量的。人工尽可能减少」。§8 加一行，指向 `docs/guides/isolated-sampling/live/live.py`，能在隔离副本里验的由 AI 自己验；授权沿用 2026-12-03 owner 同意的无窗口隔离副本，正式安装与玩家存档仍按 §10。§4.17「截图由 owner 看」限定为 F3 报告的截图。
+
+## 2026-12-04 AGENTS.md §10：考古学家百兽志任务
+
+owner 同意新增 5 条官方任务，§10 已授权例外追加 590219–590223；`docs/contracts.md` 补存档键与任务行，`Common/UI/AGENTS.md` 的授权范围同步。

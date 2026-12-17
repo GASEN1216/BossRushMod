@@ -187,7 +187,7 @@ namespace BossRush
 
             titleText = CreateRevealLabel("Title", stageRect, 32f, BossRushInkColors.Paper, new Vector2(0f, 154f), new Vector2(720f, 54f));
             titleText.fontStyle = FontStyles.Bold;
-            titleText.text = L10n.T("星愿抽奖", "Starwish Draw");
+            titleText.text = L10n.T("星泉回响", "Starlight Boon");
             titleText.characterSpacing = L10n.IsChinese ? 6f : 2f;
             BossRushInkWidgets.AddLeftOrAlignedStroke(titleText, BossRushInkColors.Gold, 8f, true);
             stageEmbers = BossRushInkWidgets.AttachEmberField(stageRect, BossRushInkColors.Gold, BossRushInkColors.Ember, true, 6, 0.22f);
@@ -226,7 +226,7 @@ namespace BossRush
             BossRushInkSkin.CreateBrushStroke(stageRect, "MarkerBotStroke",
                 new Vector2(24f, 5f), new Vector2(0f, -MarkerHeight * 0.5f - 10f), BossRushInkColors.Cinnabar);
 
-            hintText = CreateRevealLabel("Hint", stageRect, 15f, BossRushUIColors.TextSecondary, new Vector2(0f, -262f), new Vector2(720f, 28f));
+            hintText = CreateRevealLabel("Hint", stageRect, 15f, BossRushHudColors.TextSecondary, new Vector2(0f, -262f), new Vector2(720f, 28f));
             hintText.text = L10n.T("按 Esc 直接揭晓", "Press Esc to reveal now");
 
             BuildSlots();

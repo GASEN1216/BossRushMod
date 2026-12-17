@@ -131,7 +131,9 @@ namespace BossRush
             CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(
                 DragonKingBossGunConfig.WeaponTypeId,
                 DragonKingBossGunConfig.ConfigureWeapon,
-                "焚皇铳",
+                "焚皇铳");
+            CustomItemRuntimeStateHelper.RegisterDerivedRuntimeState(
+                DragonKingBossGunConfig.WeaponTypeId,
                 DragonKingBossGunRuntime.RefreshAmmoProfileAfterRuntimeRestore);
 
             CustomItemRuntimeStateHelper.RegisterMeleeRuntimeConfiguredItem(

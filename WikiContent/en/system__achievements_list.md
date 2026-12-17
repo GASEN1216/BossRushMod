@@ -1,7 +1,7 @@
 ## Achievement List
 
 ### Overview
-- The mod contains 46 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
+- The mod contains 55 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
 - (Standard+) means a War Writ challenge of Standard or higher.
 
 [tip] Hidden achievements don't appear in the panel until unlocked.
@@ -60,7 +60,7 @@
 - Bloodline Collector: Unlock 10 bloodline entries. Reward `$200,000`, difficulty `★★★`
 - Every Last One: Unlock 30 bloodline entries. Reward `$600,000`, difficulty `★★★★`
 - The Pale Purple One: Hatch a shiny hatchling. Reward `$300,000`, difficulty `★★★★`
-- A Name on the Stone (Hidden): Carve the first name into the memorial. Reward `$120,000`, difficulty `★★`
+- Finds Its Way Home: Send a hatchling out on its own and have it come home. Reward `$120,000`, difficulty `★★`
 
 ### Codex (Duckov Codex)
 - First Entry: Log your first boss in the codex. Reward `$50,000`, difficulty `★`
@@ -71,9 +71,20 @@
 
 [tip] Kills in the Black Market Duck Cup do not enter the codex and do not advance this group.
 
+### Moonwatch Vale
+- Count Heads First: Hand the uncut final reel to Auntie Bell. Reward `$150,000`, difficulty `★★★`
+- Perfect Attendance: Fill all twelve entries in the Moonwatch Dam duty log. Reward `$500,000`, difficulty `★★★★★`
+- Breaker Down: Defeat Captain Breaker. Reward `$150,000`, difficulty `★★★`
+- Moonfall: Have the rolling prop moon flatten three enemies in one fall. Reward `$250,000`, difficulty `★★★★`
+- No Tracks in the Snow: Open the director's safe without leaving a footprint in the ash yard. Reward `$250,000`, difficulty `★★★★`
+- Back to the Wild: Have the beasts you set free take down three poachers. Reward `$250,000`, difficulty `★★★★`
+- Not a Penny: Defeat the Racketeer without paying protection money. Reward `$150,000`, difficulty `★★★`
+- Untouched: Take the treasure without touching a single tripwire. Reward `$250,000`, difficulty `★★★★`
+- Facing the Moon: Defeat Wangshu under the open dome at night. Reward `$250,000`, difficulty `★★★★`
+
 ### Ultimate
 - Completionist: Unlock all achievements. Reward `$5,000,000`, difficulty `★★★★★`
 
 ### Statistics
-- Total achievements: 46 (including 3 hidden)
-- Total reward amount: `$20,640,000`
+- Total achievements: 55 (including 2 hidden)
+- Total reward amount: `$22,840,000`

@@ -7,6 +7,7 @@ import sys
 
 RESPAWN = Path("ModeF/ModeFRespawn.cs")
 PHASES = Path("ModeF/ModeFPhases.cs")
+ENTRY = Path("ModeF/ModeFEntry.cs")
 
 
 def fail(message: str) -> int:
@@ -51,6 +52,11 @@ def forbid(text: str, needle: str, message: str) -> int | None:
 def main() -> int:
     respawn = clean_source(RESPAWN.read_text(encoding="utf-8"))
     phases = PHASES.read_text(encoding="utf-8")
+    entry = extract_method_body(clean_source(ENTRY.read_text(encoding="utf-8")), "internal bool StartModeF()")
+    if not entry or entry.count("StartModeFRun();") != 1 or not (
+        entry.index("StartModeFRun();") < entry.find("spawnRuntime.ModeESpawnAllBosses(")
+    ):
+        return fail("initialize the blood hunt before opening spawns can register callbacks")
 
     death_body = extract_method_body(respawn, "private void OnModeFBossDied")
     if death_body is None:
@@ -77,6 +83,12 @@ def main() -> int:
     integrity_body = extract_method_body(respawn, "private void ModeFBossIntegrityCheck")
     if integrity_body is None:
         return fail("missing ModeFBossIntegrityCheck")
+    if "RecoverHiddenModeFBoss(hasActiveBoss ? null : inactiveBoss);" not in integrity_body:
+        return fail("only restore a hidden living boss when the field has no active boss")
+    recover_at = integrity_body.find("EnsureModeFEncounterPopulation();")
+    dispatch_at = integrity_body.find("TryFulfillModeFPendingRespawns();")
+    if not 0 <= recover_at < dispatch_at:
+        return fail("the integrity tick must recover an empty opening before dispatching queued replacements")
     for needle, message in (
         ("modeFState.ActiveBosses.RemoveAt(i);", "Mode F integrity recovery must remove each invalid tracked boss"),
         ("replacementRequired = true;", "Mode F integrity recovery must claim replacement immediately after removal"),

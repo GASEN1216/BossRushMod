@@ -29,9 +29,12 @@ namespace UnityEngine
     public class GameObject : Object { public readonly List<Object> Children = new List<Object>(); }
     static class Debug { public static void LogWarning(string value) { } public static void Log(string value) { } }
     static class Time { public static int frameCount; public static float unscaledTime; }
-    // 2026-09-23：遗种巢卡片数据带一张图（PetNestCardData.Icon，UA-10）；事务逻辑不碰它，替身只要能编译。
-    class Sprite { }
-    static class Random { public static float value = 0; public static int Range(int min, int max) { return min; } }
+    static class Random
+    {
+        public static float value = 0;
+        public static int Offset;
+        public static int Range(int min, int max) { return Math.Min(min + Offset, max - 1); }
+    }
     static class Mathf { public static int Min(int a, int b) { return Math.Min(a, b); } public static float Clamp01(float v) { return Math.Max(0, Math.Min(1, v)); } }
     static class JsonUtility
     {
@@ -127,6 +130,7 @@ static class ItemUtilities
     public static void SendToPlayer(Item item) { Delivered.Add(item); if (AfterRewardDelivery != null) AfterRewardDelivery(); }
     public static bool ThrowBeforePack, ThrowBeforeBuffer, ThrowAfterBuffer;
     public static Action DuringDelivery;
+    public static bool IsInPlayerCharacter(Item item) { return item.InInventory == CharacterMainControl.Main.CharacterItem.Inventory; }
     public static bool SendToPlayerCharacter(Item item, bool dontMerge)
     {
         if (ThrowBeforePack) throw new InvalidOperationException("pack unavailable");
@@ -152,8 +156,25 @@ static class ItemUtilities
         if (ThrowAfterBuffer) throw new InvalidOperationException("buffer notification failed");
     }
 }
-class Health { public float CurrentHealth = 100, MaxHealth = 100; public void SetHealth(float health) { CurrentHealth = health; } }
-class CharacterMainControl { public static CharacterMainControl Main; public Item CharacterItem; public Health Health = new Health(); }
+class Health
+{
+    public float CurrentHealth = 100, MaxHealth = 100;
+    public void SetHealth(float health) { CurrentHealth = health; }
+    public bool IsMainCharacterHealth { get { return CharacterMainControl.Main != null && CharacterMainControl.Main.Health == this; } }
+    public CharacterMainControl Owner;
+    public CharacterMainControl TryGetCharacter() { return Owner; }
+}
+class CharacterMainControl : UnityEngine.Object
+{
+    public static CharacterMainControl Main;
+    public Item CharacterItem;
+    public Health Health = new Health();
+    public bool IsMainCharacter { get { return Main == this; } }
+    public int Team;
+    public object Component;
+    public T GetComponent<T>() where T : class { return Component as T; }
+    public int GetInstanceID() { return GetHashCode(); }
+}
 static class PetProxy { public static Inventory PetInventory; }
 static class LevelConfig { public static bool SavePet = true; }
 class PlayerStorage
@@ -173,6 +194,8 @@ class PlayerStorageBuffer
 }
 namespace ItemStatsSystem.Data
 {
+    public class InventoryData { public Dictionary<int, int> ItemCounts; }
+
     public class ItemTreeData
     {
         public static event Action<Item> OnItemLoaded;
@@ -260,6 +283,7 @@ namespace ItemStatsSystem
     }
     public class Item : UnityEngine.Object
     {
+        public void Use(object user, bool inBaseLevel) { throw new NotSupportedException(); }
         public T GetComponent<T>() where T : class { return null; }
         public int TypeID = 500059, MaxStackCount = 20, Quality;
         public string Lineage = "test";
@@ -283,6 +307,7 @@ namespace ItemStatsSystem
             if (FailSaveOnce) { FailSaveOnce = false; throw new InvalidOperationException("injected item failure"); }
             SavesSystem.Save(key, Inventory != null ? Inventory.Count : 0);
             SavesSystem.Save(key + "_counts", Inventory != null ? Inventory.Counts() : new Dictionary<int, int>());
+            SavesSystem.Save("Item/" + key, ItemStatsSystem.Data.ItemTreeData.FromItem(this));
         }
         public void DestroyTree()
         {
@@ -337,7 +362,12 @@ namespace ItemStatsSystem
             foreach (Item item in Items.Values) if (item != null) { int before; counts.TryGetValue(item.TypeID, out before); counts[item.TypeID] = before + item.StackCount; }
             return counts;
         }
-        public void Save(string key) { SavesSystem.Save(key, Count); SavesSystem.Save(key + "_counts", Counts()); }
+        public void Save(string key)
+        {
+            SavesSystem.Save(key, Count);
+            SavesSystem.Save(key + "_counts", Counts());
+            SavesSystem.Save("Inventory/" + key, new ItemStatsSystem.Data.InventoryData { ItemCounts = Counts() });
+        }
         public IEnumerator<Item> GetEnumerator() { return Items.Values.GetEnumerator(); }
         IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }
     }
@@ -367,6 +397,7 @@ namespace BossRush
     }
     class ModBehaviour
     {
+        internal static bool IsModeHRunInProgressSafe() { return false; }
         public static bool DevModeEnabled = true;
         public static ModBehaviour Instance = new ModBehaviour();
         public static void DevLog(string text) { }
@@ -388,18 +419,10 @@ namespace BossRush
     }
     static class L10n { public static bool IsChinese { get { return false; } } public static string T(string cn, string en) { return en; } }
     static class PetNestLocalization { public static string DescribeFailure(string reason) { return reason; } }
-    internal static partial class PetNestUIPages
-    {
-        internal static int DepartCardRequests;
-        private static string T(string key) { return key; }
-        private static PetNestCardData BuildExpeditionCard(PetNestExpeditionRecord record, Action showResults) { return new PetNestCardData(); }
-        private static void AppendDepartCards(PetNestPageContent page, PetNestPetRecord pet, Action refresh) { DepartCardRequests++; }
-        // 远征页的选崽区（2026-09-24）：只在面板传了换人回调时画，本夹具传 null，替身不参与断言
-        private static void AppendPetPicker(PetNestPageContent page, string selectedPetId, Action<string> select, Action refresh) { }
-    }
-
     // 2026-09-20：席位变化的表现层同步入口。本夹具只验数据事务，
     // 生成 / 回收随从是 Unity 侧行为，这里用记次数的替身，保证生产方法体原样可编译可执行。
+    internal static class MoonwatchRaidScene { internal static bool Enabled; }
+
     internal static class PetNestBaseIdleSpawner
     {
         internal static int DeployNotifications;
@@ -455,6 +478,7 @@ namespace BossRush
     static class DailyReportTuning { public const string LogPrefix = "DailyReport"; }
     class DailyReportData
     {
+        public int DayIndex = 1;
         public bool BountyCompleted, BountyRewardClaimed; public string BountyKindId; public int BountyDayIndex, BountyTarget; public long BountyCashReward, PendingBountyCash;
         public DailyReportData Clone() { return (DailyReportData)MemberwiseClone(); }
     }
@@ -463,6 +487,7 @@ namespace BossRush
     static class DailyReportStatsCollector { public static bool Suppressed; public static void SetMoneyDeltaSuppressed(bool value) { Suppressed = value; } }
     static partial class DailyReportService
     {
+        internal static DailyReportData Data { get { return DailyReportPersistence.Current; } }
         private static long EnsureBountySeed(DailyReportData data) { return 123; }
         public static void SyncCarrySecondsToPersistence() { }
     }
@@ -506,7 +531,6 @@ namespace BossRush
         private static int _runKillExpGranted;
         private static readonly HashSet<object> _countedVictims = new HashSet<object>();
     }
-    static class PetNestDownedHandler { public static void AppendScar(PetNestPetRecord pet, string id, string reason) { } }
     static class BossRushAchievementManager
     {
         public static HashSet<string> Unlocked = new HashSet<string>();

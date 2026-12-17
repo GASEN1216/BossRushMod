@@ -729,6 +729,42 @@
       ]
     },
     {
+      "id": "moonwatch",
+      "title": "望月川独立出击地图",
+      "kind": "map",
+      "paths": [
+        "Moonwatch/**/*.cs",
+        "Integration/Moonwatch/**/*.cs"
+      ],
+      "entry": "Moonwatch/MoonwatchRuntimeModule.cs",
+      "state_owner": "MoonwatchRuntimeModule",
+      "public_api": [
+        "MoonwatchRuntimeModule",
+        "ModRaidSceneBridge"
+      ],
+      "data": [],
+      "tests": [
+        "tests/BestiaryModMapGuard.py",
+        "tests/fixtures/FieldAdventureGate",
+        "tests/MoonwatchRaidGuard.py",
+        "tests/fixtures/MoonwatchRules"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/游戏模式系统/望月川独立出击地图.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "SkyIsland/AGENTS.md"
+      ],
+      "depends_on": [
+        "host",
+        "common",
+        "utilities",
+        "sky-island",
+        "tidegate"
+      ]
+    },
+    {
       "id": "last-shift-yard",
       "title": "末班编组站独立出击地图（仓库区剪票入口、列车调度、撤离、搜刮与刷怪）",
       "kind": "map",
@@ -759,6 +795,41 @@
         "utilities",
         "sky-island",
         "tidegate"
+      ]
+    },
+    {
+      "id": "raid-tiers",
+      "title": "每图险境档位（7 张官方出击图与 3 张自研出击图共用的 12 档累进律令与分槽记录）",
+      "kind": "system",
+      "paths": [
+        "RaidTiers/**/*.cs"
+      ],
+      "entry": "RaidTiers/RaidTierRuntimeModule.cs",
+      "state_owner": "RaidTierRuntimeModule",
+      "public_api": [
+        "RaidTierRuntimeModule",
+        "RaidTierSelectionUI",
+        "RaidTierEnemyScaling",
+        "RaidTierLootRuntime"
+      ],
+      "data": [],
+      "tests": [
+        "tests/RaidTiersGuard.py"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/游戏模式系统/每图险境档位.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Common/UI/AGENTS.md"
+      ],
+      "depends_on": [
+        "host",
+        "common",
+        "arena",
+        "sky-island",
+        "tidegate",
+        "last-shift-yard"
       ]
     },
     {
@@ -856,6 +927,39 @@
       "depends_on": [
         "integration-core",
         "common"
+      ]
+    },
+    {
+      "id": "npc-quests",
+      "title": "NPC 委托（叮当 / 羽织 / 阿稳的官方任务链与九张任务蓝图 / 配方）",
+      "kind": "content",
+      "paths": [
+        "Integration/NpcQuests/**/*.cs"
+      ],
+      "entry": "Integration/NpcQuests/NpcQuestRuntimeModule.cs",
+      "state_owner": "NpcQuestRuntimeModule",
+      "public_api": [
+        "NpcQuestRuntimeModule",
+        "NpcBlueprints"
+      ],
+      "data": [],
+      "tests": [
+        "tests/OfficialQuestProjectionGuard.py",
+        "tests/LootBlacklistDataRegistryGuard.py"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/NPC 关系系统/NPC 委托与任务蓝图.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md",
+        "Utilities/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "utilities",
+        "npcs",
+        "bestiary"
       ]
     },
     {
@@ -1564,6 +1668,85 @@
         "sky-island",
         "tidegate",
         "last-shift-yard"
+      ]
+    },
+    {
+      "id": "birthday",
+      "title": "12 月生日活动（每年礼包、随机传送药剂、年礼收集品、活动周的许愿台 / NPC 见闻 / 伙伴蛋糕）",
+      "kind": "content",
+      "paths": [
+        "Integration/Birthday/**/*.cs"
+      ],
+      "entry": "Integration/Birthday/BirthdayRuntimeModule.cs",
+      "state_owner": "BirthdayRuntimeModule（日子与礼包内容在 BirthdayCalendar）",
+      "public_api": [
+        "BirthdayCalendar",
+        "BirthdayNews.TryNpcLine"
+      ],
+      "data": [],
+      "tests": [
+        "tests/DeferredIntegrationBootstrapGuard.py",
+        "tests/fixtures/BirthdayCakeGift",
+        "tests/fixtures/PetNestCare",
+        "tests/fixtures/CollectibleLoot"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/高级功能/12 月生日活动.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "items",
+        "collectibles",
+        "wish-fountain",
+        "pet-nest",
+        "npcs",
+        "affinity"
+      ]
+    },
+    {
+      "id": "bestiary",
+      "title": "鸭科夫百兽志（官方出击图的群系敌怪：玩家周围环带刷怪、家族克隆 preset、图鉴与岚潮外溢）",
+      "kind": "content",
+      "paths": [
+        "Bestiary/**/*.cs",
+        "Integration/Bestiary/**/*.cs",
+        "Integration/Archaeologist/**/*.cs",
+        "Integration/BeastHollow/**/*.cs",
+        "Localization/BestiaryLocalization.cs",
+        "DebugAndTools/BestiaryDebugControls.cs",
+        "DebugAndTools/BestiaryTestGuide.cs",
+        "DebugAndTools/BestiaryTestGuideJudges.cs"
+      ],
+      "entry": "Bestiary/BestiaryRuntimeModule.cs",
+      "state_owner": "BestiaryRuntimeModule",
+      "public_api": [
+        "BestiaryRuntimeModule",
+        "BestiaryData"
+      ],
+      "data": [
+        "Assets/Data/Bestiary.json",
+        "Assets/Data/BeastHollow.json"
+      ],
+      "tests": [
+        "tests/Bestiary*",
+        "tests/fixtures/BestiaryRules"
+      ],
+      "docs": [],
+      "rules": [
+        "AGENTS.md",
+        "Utilities/AGENTS.md",
+        "Patches/AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "common",
+        "utilities",
+        "collectibles"
       ]
     },
     {

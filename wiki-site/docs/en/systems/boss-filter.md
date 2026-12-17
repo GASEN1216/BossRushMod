@@ -15,7 +15,7 @@ Build your own Boss pool: disable Bosses you don't want to meet, or set how ofte
 
 ## Overview
 - Applies to **Standard BossRush, Infinite Hell, From Scratch, Faction War, Blood Hunt and Fate Echo**, plus the "Boss Intrusion" random event.
-- **Two exceptions**: the Black Market Duck Cup uses its own roster (every official Boss plus the three mod Bosses), and Zombie Mode uses its own zombies.
+- **Two exceptions**: the Black Market Duck Cup uses its own roster (every regional Boss plus the three arena overlords), and Zombie Mode uses its own zombies.
 - The Duckov Codex and Relic Nest bloodlines follow this pool: disabled Bosses can't be fought, but **entries you already collected stay**.
 
 ## How to Open

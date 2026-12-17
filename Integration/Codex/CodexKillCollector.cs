@@ -74,9 +74,13 @@ namespace BossRush
         /// <summary>
         /// 全局死亡事件。由 PlayerLifecycleRuntimeHooks 转发（命名 handler）。
         /// 过滤序是刻意排布的：越便宜越靠前，最贵的组件查找压到最后。
+        /// 百兽志击杀复用这一个订阅（百兽志计划 6.5 / 13.3）：第一句先转给百兽志，放在图鉴开关门之前，图鉴关了百兽志照记；
+        /// 图鉴自己的过滤不动。百兽志的过滤、实例去重和 try/catch 都在 BestiaryLedger.CollectKill，异常不会漏到这里。
         /// </summary>
         internal static void OnGlobalDead(Health target, DamageInfo info)
         {
+            BestiaryRuntimeModule.OnGlobalDead(target, info);
+
             // 1) 开关早返：两次 bool + 一次 no-throw getter，关闭时几乎零成本
             if (!IsActive()) return;
 

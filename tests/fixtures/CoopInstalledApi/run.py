@@ -43,7 +43,7 @@ shutil.copy2(harmony, fresh / "0Harmony.dll")
 sdk = subprocess.check_output(["dotnet", "--list-sdks"], text=True).strip().splitlines()[-1]
 compiler = Path(sdk[sdk.index("[")+1:sdk.index("]")]) / sdk.split()[0] / "Roslyn/bincore/csc.dll"
 framework = Path(os.environ.get("WINDIR", "C:/Windows")) / "Microsoft.NET/Framework64/v4.0.30319"
-sources = [ROOT / "Common/Coop/BossRushCoopTransport.cs", ROOT / "Common/Coop/BossRushCoopSceneIdentity.cs",
+sources = [ROOT / "Common/Coop/BossRushCoopTransport.cs", ROOT / "Common/Coop/BossRushCoopNativeDependency.cs", ROOT / "Common/Coop/BossRushCoopSceneIdentity.cs",
     ROOT / "Common/Coop/BossRushCoopJson.cs", ROOT / "Common/Data/BossRushJsonValue.cs", ROOT / "Utilities/SimpleJsonHelper.cs",
     HERE / "SceneLoadLease/Stubs.cs", HERE / "SceneLoadLease/Program.cs", HERE / "SceneLoadLease/TransportWriterCases.cs"]
 target = fresh / "SceneLoadLease.exe"

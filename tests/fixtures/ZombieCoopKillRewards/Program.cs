@@ -19,9 +19,25 @@ namespace UnityEngine
     public static class Random {public static float value=0;}
     public static class Time {public static float unscaledTime;}
     public static class Debug {internal static readonly List<string> Warnings = new List<string>(); public static void LogWarning(string warning) { Warnings.Add(warning); }}
-    public static class Mathf {public static int Max(int a,int b){return Math.Max(a,b);}public static float Max(float a,float b){return Math.Max(a,b);}public static int Min(int a,int b){return Math.Min(a,b);}public static float Min(float a,float b){return Math.Min(a,b);}public static int FloorToInt(float a){return (int)Math.Floor(a);}public static int Clamp(int a,int min,int max){return Math.Max(min,Math.Min(max,a));}}
+    public static class Mathf {public static int Max(int a,int b){return Math.Max(a,b);}public static float Max(float a,float b){return Math.Max(a,b);}public static int Min(int a,int b){return Math.Min(a,b);}public static float Min(float a,float b){return Math.Min(a,b);}public static int FloorToInt(float a){return (int)Math.Floor(a);}public static int Clamp(int a,int min,int max){return Math.Max(min,Math.Min(max,a));}public static int RoundToInt(float a){return (int)Math.Round(a);}}
+    public struct Color {}
 }
 namespace Duckov.Utilities {public enum ExplosionFxTypes{normal}}
+namespace BossRush
+{
+    // 主线 v2.8.x 尸潮流派、羁绊、腐化征用与水墨死亡冲击（2026-12-17 合并）：本夹具验的是房主结算与远端击杀回执，这些入口只记次数。
+    public enum ZombieModeSynergyLineage {None=0,Flame=1,Frost=2,Poison=3,Blood=4,Barrage=5,Bastion=6,Swift=7}
+    internal static class ZombieModeSynergyCatalog {public const int Tier1Threshold=2;}
+    internal static class BossRushInkColors {internal static readonly UnityEngine.Color Cinnabar=default(UnityEngine.Color),Ember=default(UnityEngine.Color);}
+    internal static class ZombieModeCombatVfx {internal static int Shockwaves;internal static void SpawnDeathShockwave(int runId,UnityEngine.Vector3 position,bool isBoss,UnityEngine.Color tint){Shockwaves++;}}
+    internal sealed partial class ZombieModeRuntimeModule
+    {
+        internal int SynergyKills,ClassKills,Requisitions;
+        private void HandleZombieModeSynergyOnDead(int runId,CharacterMainControl player,CharacterMainControl victim,ZombieModeEnemyRuntimeMarker marker,DamageInfo damageInfo,ZombieModeOptionRuntimeState options){SynergyKills++;}
+        private void HandleZombieModeClassKillEffects(int runId,CharacterMainControl player,CharacterMainControl victim,DamageInfo damageInfo,ZombieModeOptionRuntimeState options){ClassKills++;}
+        internal void GrantZombieModeFieldRequisitionCharges(int count,string reason){Requisitions+=count;}
+    }
+}
 public sealed class Health {public CharacterMainControl Owner;public bool IsDead;public float Value=20;public int Heals;public void AddHealth(float value){Value+=value;Heals++;}public CharacterMainControl TryGetCharacter(){return Owner;}}
 public sealed class CharacterMainControl
 {
@@ -40,9 +56,9 @@ namespace BossRush
     internal enum ZombieModeEnemyKind {Normal,Elite,Special}
     internal enum ZombieModeRunOnlyObjectKind {Coroutine}
     internal sealed class ZombieModeRunOnlyRecord {internal int RunId;internal ZombieModeRunOnlyObjectKind Kind;internal Action CleanupAction;}
-    internal sealed class ZombieModeOptionRuntimeState {internal int TriggerLifestealChancePercent,TriggerLifestealHealAmount,TriggerPurificationSiphonStacks,TriggerSecondWindStacks,TriggerDoomPulseStacks,DoomPulseKillCounter;}
+    internal sealed class ZombieModeOptionRuntimeState {internal float CorruptionLifestealRate;internal int[] SynergyCounts;internal int TriggerLifestealChancePercent,TriggerLifestealHealAmount,TriggerPurificationSiphonStacks,TriggerSecondWindStacks,TriggerDoomPulseStacks,DoomPulseKillCounter;}
     internal sealed class ZombieModeEnemyRuntimeMarker {internal int RunId=11,PurificationPointValue=10;internal bool IsBoss,DeathSettled,RemovedFromRuntime;internal ZombieModeEnemyKind EnemyKind;}
-    internal sealed class ZombieModeRunState {internal int RunId=11,CurrentWave=5,LivingZombieCount=1000,LivingNormalZombieCount=1000,CurrentWaveKills,CurrentWaveKillTarget=10000,CurrentWaveBossesRemaining=100;internal ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.Active;internal ZombieModeCombatPhase CombatPhase;internal readonly ZombieModeOptionRuntimeState OptionRuntime=new ZombieModeOptionRuntimeState();internal readonly List<ZombieModeRunOnlyRecord> RunOnlyObjects=new List<ZombieModeRunOnlyRecord>();}
+    internal sealed class ZombieModeRunState {internal int TotalRunKills;internal int RunId=11,CurrentWave=5,LivingZombieCount=1000,LivingNormalZombieCount=1000,CurrentWaveKills,CurrentWaveKillTarget=10000,CurrentWaveBossesRemaining=100;internal ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.Active;internal ZombieModeCombatPhase CombatPhase;internal readonly ZombieModeOptionRuntimeState OptionRuntime=new ZombieModeOptionRuntimeState();internal readonly List<ZombieModeRunOnlyRecord> RunOnlyObjects=new List<ZombieModeRunOnlyRecord>();}
     internal sealed class ModBehaviour {internal readonly List<Coroutine> Coroutines=new List<Coroutine>();internal Coroutine StartCoroutine(IEnumerator value){var c=new Coroutine{Value=value};Coroutines.Add(c);value.MoveNext();return c;}internal void StopCoroutine(Coroutine c){(c.Value as IDisposable)?.Dispose();Coroutines.Remove(c);}internal void Advance(){foreach(var c in Coroutines.ToArray())if(!c.Value.MoveNext())Coroutines.Remove(c);}internal static void DevLog(string text){} }
     internal sealed class BossRushCoopMessage {internal string SenderId,Json;internal bool IsFromHost;internal T Read<T>(){return BossRushCoopJson.FromJson<T>(Json);}}
     internal sealed class BossRushCoopPlayer {internal string Id,AssetId="slot-A";internal bool IsConnected=true;internal CharacterMainControl Character=new CharacterMainControl();internal bool IsLocal{get{return Id==BossRushCoop.LocalPlayerId;}}internal bool IsAlive{get{return IsConnected&&Character!=null&&!Character.Health.IsDead;}}}

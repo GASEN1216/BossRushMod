@@ -54,6 +54,8 @@ def main():
     generated = OUT / "Extracted.cs"
     generated.write_text(extracted, encoding="utf-8")
     paths = [ROOT / p for p in (
+        "Moonwatch/MoonwatchZones.cs", "Moonwatch/MoonwatchRules.cs",
+        "Moonwatch/MoonwatchStory.cs", "Moonwatch/MoonwatchStoryPersistence.cs", "Moonwatch/MoonwatchText.cs",
         "Tidegate/TidegateStory.cs", "Tidegate/TidegateNoteBridge.cs",
         "Common/Lifecycle/BossRushSlotJsonStore.cs", "Common/Lifecycle/BossRushSaveCoordinatorEngine.cs",
         "Common/Lifecycle/BossRushSaveFileThrottle.cs", "Common/Lifecycle/BossRushSaveCacheCheckpoint.cs",

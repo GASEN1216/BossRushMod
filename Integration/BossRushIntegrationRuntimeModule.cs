@@ -59,8 +59,13 @@ namespace BossRush
             RuntimeItemFallback.ResetStaticCaches();
             // ItemFactory 的配置器表随宿主清空，下次装载重新登记。
             TidegateItems.ResetStaticCaches();
+            MoonwatchItems.ResetStaticCaches();
             LastShiftItems.ResetStaticCaches();
             CollectibleItems.ResetStaticCaches();
+            NurseBellConfig.ResetStaticCaches();
+            NurseBellUsage.ResetStaticCaches();
+            RandomTeleportPotionConfig.ResetStaticCaches();
+            NurseNpcRuntimeModule.ResetStaticCaches();
             ModConfigOptionLocalization.ResetStaticCaches();
             _owner = null;
         }

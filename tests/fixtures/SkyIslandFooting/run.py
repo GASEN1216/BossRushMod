@@ -35,6 +35,7 @@ def main():
     output = ROOT / "Build/runtime-regressions/SkyIslandFooting"
     output.mkdir(parents=True, exist_ok=True)
     invocation = Path(tempfile.mkdtemp(prefix=mode + "-", dir=output))
+    (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     print("Evidence: " + str(invocation), flush=True)
 
     def read_source(path):

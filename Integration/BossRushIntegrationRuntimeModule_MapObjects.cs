@@ -88,45 +88,42 @@ namespace BossRush
             // 等待一小段时间让场景完全稳定后再开始生成
             yield return new WaitForSeconds(0.3f);
 
-            // [性能优化] 收集所有需要查找的模板名称
-            HashSet<string> templateNames = new HashSet<string>();
-            foreach (var config in configs)
+            // 配置保持原有摆放顺序；同名同父前缀的摆放共享一个模板引用。
+            var pending = new Dictionary<string, List<MapTemplate>>();
+            var templates = new MapTemplate[configs.Count];
+            for (int i = 0; i < configs.Count; i++)
             {
-                templateNames.Add(config.templateName);
+                MapObjectCloneConfig config = configs[i];
+                List<MapTemplate> group;
+                if (!pending.TryGetValue(config.templateName, out group))
+                    pending.Add(config.templateName, group = new List<MapTemplate>());
+                MapTemplate template = null;
+                foreach (MapTemplate entry in group)
+                    if (entry.ParentPrefix == config.parentNamePrefix) { template = entry; break; }
+                if (template == null)
+                {
+                    template = new MapTemplate { ParentPrefix = config.parentNamePrefix };
+                    group.Add(template);
+                }
+                templates[i] = template;
             }
-
-            // [性能优化] 使用 FindObjectsOfType<Transform> 比 FindObjectsOfType<GameObject> 更快
             UnityEngine.Object[] allTransforms = ObjectCache.GetSceneObjectsByType(typeof(Transform));
-
-            // 预先查找并缓存模板对象（只遍历一次）
-            Dictionary<string, GameObject> templateCache = new Dictionary<string, GameObject>();
-            Dictionary<string, Transform> parentCache = new Dictionary<string, Transform>();
-
             foreach (Transform t in allTransforms)
             {
-                if (templateNames.Contains(t.name))
+                List<MapTemplate> group;
+                string name = t.name;
+                if (!pending.TryGetValue(name, out group)) continue;
+                Transform parent = t.parent;
+                for (int i = group.Count - 1; i >= 0; i--)
                 {
-                    foreach (var config in configs)
-                    {
-                        if (t.name == config.templateName)
-                        {
-                            string cacheKey = config.templateName + "|" + config.parentNamePrefix;
-                            if (!templateCache.ContainsKey(cacheKey))
-                            {
-                                if (t.parent != null && t.parent.name.StartsWith(config.parentNamePrefix))
-                                {
-                                    templateCache[cacheKey] = t.gameObject;
-                                    parentCache[cacheKey] = t.parent;
-                                }
-                                else if (string.IsNullOrEmpty(config.parentNamePrefix))
-                                {
-                                    templateCache[cacheKey] = t.gameObject;
-                                    parentCache[cacheKey] = t.parent;
-                                }
-                            }
-                        }
-                    }
+                    MapTemplate entry = group[i];
+                    if (!string.IsNullOrEmpty(entry.ParentPrefix) && (parent == null || !parent.name.StartsWith(entry.ParentPrefix))) continue;
+                    entry.Source = t;
+                    entry.Parent = parent;
+                    group.RemoveAt(i);
                 }
+                if (group.Count == 0) pending.Remove(name);
+                if (pending.Count == 0) break;
             }
 
             // 平滑生成：每帧只生成少量对象，在约2秒内完成
@@ -136,14 +133,14 @@ namespace BossRush
             int count = 0;
             int totalCreated = 0;
 
-            foreach (MapObjectCloneConfig config in configs)
+            for (int i = 0; i < configs.Count; i++)
             {
-                string cacheKey = config.templateName + "|" + config.parentNamePrefix;
-                GameObject template = templateCache.ContainsKey(cacheKey) ? templateCache[cacheKey] : null;
-                Transform parentTransform = parentCache.ContainsKey(cacheKey) ? parentCache[cacheKey] : null;
-
-                if (template != null)
+                MapObjectCloneConfig config = configs[i];
+                Transform source = templates[i].Source;
+                if (source != null)
                 {
+                    GameObject template = source.gameObject;
+                    Transform parentTransform = templates[i].Parent;
                     // 快速克隆（不输出单个日志）
                     CloneMapObjectFast(template, parentTransform, config);
                     totalCreated++;
@@ -243,8 +240,14 @@ namespace BossRush
         }
 
         /// <summary>
-        /// BossRush 地图物品复制配置
+        /// 同一模板的摆放共用扫描时的模型与父节点。
         /// </summary>
+        private sealed class MapTemplate
+        {
+            internal string ParentPrefix;
+            internal Transform Source, Parent;
+        }
+
         private class MapObjectCloneConfig
         {
             public string templateName;      // 模板对象名称

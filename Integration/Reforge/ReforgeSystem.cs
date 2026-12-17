@@ -1055,6 +1055,7 @@ namespace BossRush
 
                 // 标记物品已恢复，防止下面 ReapplyModifiers 触发 Harmony Prefix 时重复恢复
                 ReforgeDataPersistence.MarkAsRestored(item);
+                CustomItemRuntimeStateHelper.RefreshDerivedRuntimeState(item);
                 IncrementReforgeCount(item);
 
                 // 触发物品属性更新
@@ -1079,7 +1080,7 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                result.ErrorMessage = L10n.T("重铸过程出错: ", "Reforge failed: ") + e.Message;
+                result.ErrorMessage = L10n.T("炉火晃了一下，这锤没落成，货和钱都没动。", "The forge sputtered - nothing was changed or charged.");
                 ModBehaviour.DevLog("[ReforgeSystem] 错误: " + e.Message + "\n" + e.StackTrace);
             }
 

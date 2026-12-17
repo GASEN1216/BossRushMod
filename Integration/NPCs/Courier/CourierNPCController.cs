@@ -400,6 +400,10 @@ namespace BossRush
                 // 如果已经触发过首次见面，永久跳过（DevMode 和非 DevMode 统一逻辑）
                 if (HasTriggeredFirstMeet) return;
 
+#if BOSSRUSH_DEV
+                // 专用百兽志验收会主动移动观察者；结束后再由玩家走近触发，保留首次见面的存档状态。
+                if (F3GameplayValidationRunner.BestiaryAutotestActive) return;
+#endif
                 // 触发首次见面对话
                 ModBehaviour.DevLog("[CourierNPC] 玩家进入范围，触发首次见面对话");
                 TriggerFirstMeetDialogue().Forget();
@@ -601,19 +605,7 @@ namespace BossRush
         {
             try
             {
-                // 随机选择一句对话（直接使用 L10n.T）
-                string dialogue = GetRandomCourierDialogue();
-
-                // 使用原版气泡系统显示对话（speed=-1表示一次性显示全部文字）
-                // yOffset 设置为名字标签高度附近（1.5f，比名字标签稍低）
-                float yOffset = 1.5f;
-                // 英文同一条情报通常占更多字符，留出读完的时间；气泡不阻挡操作。
-                float duration = Mathf.Clamp(1f + dialogue.Length * (L10n.IsChinese ? 0.1f : 0.05f), 3f, 5f);
-                Cysharp.Threading.Tasks.UniTaskExtensions.Forget(
-                    Duckov.UI.DialogueBubbles.DialogueBubblesManager.Show(dialogue, transform, yOffset, false, false, -1f, duration)
-                );
-
-                ModBehaviour.DevLog("[CourierNPC] 显示对话: " + dialogue);
+                ShowCourierBubble(GetRandomCourierDialogue());
             }
             catch (Exception e)
             {
@@ -621,11 +613,42 @@ namespace BossRush
             }
         }
 
+        private void ShowCourierBubble(string dialogue)
+        {
+            float duration = Mathf.Clamp(1f + dialogue.Length * (L10n.IsChinese ? 0.1f : 0.05f), 3f, 5f);
+            Cysharp.Threading.Tasks.UniTaskExtensions.Forget(
+                Duckov.UI.DialogueBubbles.DialogueBubblesManager.Show(dialogue, transform, 1.5f, false, false, -1f, duration));
+            ModBehaviour.DevLog("[CourierNPC] 显示对话: " + dialogue);
+        }
+
+#if BOSSRUSH_DEV
+        internal bool DevShowBestiaryGreeting(string expected, int tries)
+        {
+            for (int i = 0; i < tries; i++)
+            {
+                string line = GetRandomCourierDialogue();
+                if (!string.Equals(line, expected, StringComparison.Ordinal)) continue;
+                ShowCourierBubble(line);
+                return true;
+            }
+            return false;
+        }
+#endif
+
         /// <summary>
         /// 获取随机快递员对话（优先使用 LocalizationInjector 注入的索引键）
         /// </summary>
         private string GetRandomCourierDialogue()
         {
+            // 12-16 起的生日活动周，阿稳偶尔先说一句活动周见闻。
+            string birthday = BirthdayNews.TryNpcLine(BestiaryNews.CourierNpcId);
+            if (!string.IsNullOrEmpty(birthday)) return birthday;
+            string dam = MoonwatchNews.TryNpcLine(BestiaryNews.CourierNpcId);
+            if (!string.IsNullOrEmpty(dam)) return dam;
+            // 岚潮外溢后，阿稳偶尔说一句百兽志见闻（只读存档；没有就照常随机）。
+            string news = BestiaryNews.TryNpcLine(BestiaryNews.CourierNpcId);
+            if (!string.IsNullOrEmpty(news)) return news;
+
             try
             {
                 int dialogueCount = LocalizationInjector.GetCourierDialogueCount();

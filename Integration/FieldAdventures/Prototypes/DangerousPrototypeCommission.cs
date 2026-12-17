@@ -177,9 +177,9 @@ namespace BossRush
             new[] { "你来得正好！叮当有个委托，只想拜托你一个人。", "Perfect timing! Dingdang has a commission, and only you will do." },
             new[] { "最近叮当在后院拼了几台……嗯，稍微有那么一点点超标的试验装置。", "Lately Dingdang's been building a few test rigs out back... um, just a teeny bit over spec." },
             new[] { "倒鸭一号开一枪能把人推出三米，折射太阳在墙上弹得停不下来。", "Duckback Mk.I shoves the shooter three metres per shot. Ricochet Sun bounces off walls and won't stop." },
-            new[] { "还有一口气打穿一整排的轨道炮、一劈连六个的雷霆鸭嘴，和会在头顶开花的巨型烟花筒。", "Then there's a rail cannon that punches through a whole line, a thunderbill that chains six at once, and a giant firework tube that blooms overhead." },
+            new[] { "还有一口气打穿一整排的轨道炮、一劈连七个的雷霆鸭嘴，和会在头顶开花的巨型烟花筒。", "Then there's a rail cannon that punches through a whole line, a thunderbill that chains seven at once, and a giant firework tube that blooms overhead." },
             new[] { "叮当自己试的话，锤子总是先飞出去……所以想请你在出击的时候帮叮当实测！", "Whenever Dingdang tests them, the hammer flies off first... So please field-test them for Dingdang on your raids!" },
-            new[] { "叮当会把试验台偷偷藏进不同的地图，每次只放一件。碰到了就借来用，打出数据，叮当拿冷淬液谢你！", "Dingdang will sneak the bench into different maps, one rig at a time. Borrow it when you find it, get the data, and Dingdang will thank you with Cold Quench Fluid!" },
+            new[] { "叮当会把试验台偷偷藏在外面各处地界，每次只放一件。碰到了就借来用，打出数据，叮当拿冷淬液谢你！", "Dingdang will sneak the bench out into different corners of the field, one rig at a time. Borrow it when you find it, get the data, and Dingdang will thank you with Cold Quench Fluid!" },
             new[] { "说好啦！叮当这就去打包装置。下次出击，留意地图上的试验台记号哦！", "It's a deal! Dingdang's off to pack the rigs. Next raid, watch the map for the bench marker!" },
         };
 

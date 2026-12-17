@@ -159,6 +159,25 @@ namespace BossRush
             }
         }
 
+        // 只为首次音效准备托管代码。调用方提供出击存活判据；这里不碰主线程的音频绑定缓存，也不创建或播放事件。
+        internal static void PrepareCustomSfxMethods(Func<bool> active)
+        {
+            PrepareCode(typeof(BossRushOfficialAudio), active, nameof(TryPostCustomSfx), nameof(Invoke));
+            PrepareCode(typeof(Duckov.AudioManager), active, "PostCustomSFX", "MPostCustomSFX", "TryCreateEventInstance");
+            PrepareCode(typeof(Duckov.AudioObject), active, "PostCustomSFX", "PostFile", "GetOrCreate");
+        }
+
+        private static void PrepareCode(Type type, Func<bool> active, params string[] names)
+        {
+            if (!active()) return;
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+            foreach (MethodInfo method in type.GetMethods(flags))
+            {
+                if (!active()) return;
+                if (Array.IndexOf(names, method.Name) >= 0) method.MethodHandle.GetFunctionPointer();
+            }
+        }
+
         private static void Resolve()
         {
             if (resolved) return;

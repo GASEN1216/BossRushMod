@@ -44,7 +44,7 @@ namespace BossRush
             Transform group = pavilions ? world.transform.Find("SkyPavilionRooms") : null;
             if (!pavilions)
                 foreach (GameObject g in world.scene.GetRootGameObjects())
-                    if (g.name == "TidegateIndoorRooms" || g.name == "LastShiftIndoorRooms") { group = g.transform; break; }
+                    if (g.name == "TidegateIndoorRooms" || g.name == "LastShiftIndoorRooms" || g.name == "MoonwatchIndoorRooms") { group = g.transform; break; }
             if (group == null)
             {
                 Debug.LogWarning("[BossRush] " + world.name + " 缺少室内触发区；请更新地图包。");
@@ -104,7 +104,7 @@ namespace BossRush
             return false;
         }
 
-        /// <summary>登记一处门前区：脚点在这里（且不在任何屋里）时收起这一栋。只给背对镜头的门用。</summary>
+        /// <summary>登记一处门前区：脚点在这里（且不在任何屋里）时收起这一栋。只给背对镜头的门和被本栋挡住的夹巷用。</summary>
         internal bool AddDoorway(string name, Bounds zone)
         {
             foreach (Room room in rooms)

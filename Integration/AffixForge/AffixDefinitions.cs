@@ -454,7 +454,7 @@ namespace BossRush
                 TierValues = Val_GlassCannonDamage,
                 TierValues2 = Val_GlassCannonArmor,
                 Value2IsPercent = false,
-                NameCN = "玻璃炮", NameEN = "Glass Edge",
+                NameCN = "脆锋", NameEN = "Glass Edge",
                 DescCN = "诅咒：全部武器伤害 +{0}，但护甲 -{1} 点。",
                 DescEN = "Curse: all weapon damage +{0}, but armor -{1}."
             },
@@ -599,8 +599,8 @@ namespace BossRush
             AffixDefinition def = Find(id);
             if (def == null)
             {
-                return L10n.T("这条词缀来自其它版本，本版本无法解析它的效果。",
-                    "This affix comes from another version and cannot be interpreted here.");
+                return L10n.T("这道铭纹太过古旧，眼下辨不出功效。",
+                    "This engraving is too worn to read right now.");
             }
             return RenderDescription(def, tier);
         }

@@ -23,8 +23,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 OUT = Path(os.environ.get('BOSSRUSH_FIXTURE_OUTPUT', str(ROOT / 'Build' / 'runtime-regressions' / 'F3AutotestJudges')))
 JUDGES = 'DebugAndTools/F3GameplayValidationAutotestJudges.cs'
+JUDGES_FX = 'DebugAndTools/F3GameplayValidationAutotestFxProbeJudges.cs'  # 同一 partial，按行数预算拆出
+JUDGES_SNAP = 'DebugAndTools/F3GameplayValidationAutotestSnapshotCodec.cs'  # 同一 partial，2026-12-17 按行数预算拆出的快照编解码
 MODELS = 'DebugAndTools/F3GameplayValidationAutotestModels.cs'
 STORY_AUTOTEST = 'SkyIsland/SkyIslandStoryServiceAutotest.cs'
+BESTIARY = 'DebugAndTools/F3GameplayValidationAutotestBestiary.cs'
 FORBIDDEN = ('UnityEngine', 'Mathf.', 'GameObject', 'Transform', 'Texture2D')
 
 sys.path.insert(0, str(ROOT / 'tests'))
@@ -93,6 +96,23 @@ def unwrap_dev(text, name):
     return '\n' * (first + 1) + ''.join(body) + '\n'
 
 
+def extract_bestiary_profile(text):
+    """百兽志全自动的名单与口径：从 BestiaryAutotestTableFile 那一行到 BestiaryAutotestProfile 初始化器的 `};`，逐字抽出，行号不变。
+
+    那个文件其余部分引用 Unity（走路、开枪、切图），进不了离线工程；这一段是纯数据，游戏里读表就用它核对步骤表。
+    """
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if 'internal const string BestiaryAutotestTableFile' in line), None)
+    decl = next((i for i, line in enumerate(lines) if 'F3AutotestProfile BestiaryAutotestProfile' in line), None)
+    if start is None or decl is None or decl < start:
+        raise SystemExit(BESTIARY + ' 里找不到名单与口径那一段（BestiaryAutotestTableFile … BestiaryAutotestProfile）：抽取口径需要跟着改')
+    end = next((i for i in range(decl, len(lines)) if lines[i].strip() == '};'), None)
+    if end is None:
+        raise SystemExit(BESTIARY + ' 的 BestiaryAutotestProfile 初始化器没有以单独一行 `};` 收尾')
+    head = 'namespace BossRush { internal sealed partial class F3GameplayValidationRunner {'
+    return head + '\n' * start + ''.join(lines[start:end + 1]) + '} }\n'
+
+
 def blank_literals(code):
     """把普通 / 逐字字符串与字符字面量的内容抹成空格，只留代码。插值字符串（$"…"）的洞里是代码，整段保留不抹。"""
     out = []
@@ -155,15 +175,28 @@ def self_test_scanner():
 if __name__ == '__main__':
     self_test_scanner()
     judges_src = (ROOT / JUDGES).read_text(encoding='utf-8-sig')
+    judges_fx_src = (ROOT / JUDGES_FX).read_text(encoding='utf-8-sig')
+    judges_snap_src = (ROOT / JUDGES_SNAP).read_text(encoding='utf-8-sig')
     models_src = (ROOT / MODELS).read_text(encoding='utf-8-sig')
     story_src = (ROOT / STORY_AUTOTEST).read_text(encoding='utf-8-sig')
     judges = unwrap_dev(judges_src, JUDGES)
+    judges_fx = unwrap_dev(judges_fx_src, JUDGES_FX)
+    judges_snap = unwrap_dev(judges_snap_src, JUDGES_SNAP)
     models = unwrap_dev(models_src, MODELS)
     story = unwrap_dev(story_src, STORY_AUTOTEST)
-    scanned = code_only(judges + models)
-    for anchor in ('class F3AutotestJudges', 'BossRushJsonParser', 'SkyIslandStoryCodec'):
+    bestiary_src = (ROOT / BESTIARY).read_text(encoding='utf-8-sig')
+    bestiary = extract_bestiary_profile(bestiary_src)
+    scanned = code_only(judges + judges_snap + models + bestiary)
+    for anchor in ('class F3AutotestJudges', 'BossRushJsonParser', 'SkyIslandStoryCodec', 'BestiaryAutotestProfile', 'EncodeSnapshot'):
         if anchor not in scanned:
             raise SystemExit('扫描视图里找不到 ' + anchor + '：清洗把代码也抹掉了，禁用标识检查没有意义')
+    scanned_fx = code_only(judges_fx)
+    if 'FxSpawnIssue' not in scanned_fx:
+        raise SystemExit('扫描视图里找不到 FxSpawnIssue：' + JUDGES_FX + ' 被清洗抹掉了')
+    for token in FORBIDDEN:
+        if token in scanned_fx:
+            line = scanned_fx[:scanned_fx.index(token)].count('\n') + 1
+            raise SystemExit(JUDGES_FX + ':' + str(line) + ' 引用了 Unity（' + token + '）：纯判据必须能脱离游戏执行')
     for token in FORBIDDEN:
         if token in scanned:
             line = scanned[:scanned.index(token)].count('\n') + 1
@@ -172,10 +205,14 @@ if __name__ == '__main__':
     gen.mkdir(parents=True, exist_ok=True)
     generate_asset_collectors(ROOT, gen)
     (gen / 'AutotestJudges.cs').write_text(judges, encoding='utf-8')
+    (gen / 'AutotestJudgesFx.cs').write_text(judges_fx, encoding='utf-8')
+    (gen / 'AutotestJudgesSnapshot.cs').write_text(judges_snap, encoding='utf-8')
     (gen / 'AutotestModels.cs').write_text(models, encoding='utf-8')
     (gen / 'SkyIslandStoryServiceAutotest.cs').write_text(story, encoding='utf-8')
+    (gen / 'BestiaryAutotestProfile.cs').write_text(bestiary, encoding='utf-8')
     (gen / 'source.sha256').write_text(
-        hashlib.sha256((judges_src + '\0' + models_src + '\0' + story_src).encode('utf-8')).hexdigest(), encoding='utf-8')
+        hashlib.sha256((judges_src + '\0' + judges_fx_src + '\0' + judges_snap_src + '\0' + models_src + '\0' + story_src + '\0' + bestiary_src).encode('utf-8')).hexdigest(),
+        encoding='utf-8')
     code, log = run_project_fixture(HERE / 'Regression.csproj', OUT / 'execution', ROOT)
     print(log)
     if code:

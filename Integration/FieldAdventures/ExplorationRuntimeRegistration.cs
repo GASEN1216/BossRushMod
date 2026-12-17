@@ -14,7 +14,14 @@ namespace BossRush
             host.Register(new DangerousPrototypeCommission());
             host.Register(new DangerousPrototypeRuntimeModule());
             host.Register(new CollectiblesRuntimeModule());
+            host.Register(new BestiaryRuntimeModule());
+            host.Register(new ArchaeologistRuntimeModule());
             host.Register(new ZhurongMingQuest());
+            host.Register(new NpcQuestRuntimeModule());
+            if (MoonwatchRaidScene.Enabled) host.Register(new MoonwatchRuntimeModule());
+            host.Register(new RaidTierRuntimeModule());
+            host.Register(new BirthdayRuntimeModule());
+            host.Register(new BossRushCurtainRuntimeModule());
         }
     }
 }

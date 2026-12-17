@@ -32,6 +32,14 @@ def extract(path, signature):
     return text[start:end]
 
 
+def line(path, prefix):
+    """取以 prefix 开头的整行声明（常量等），保证夹具用的是生产值。"""
+    for raw in source(path).splitlines():
+        if raw.strip().startswith(prefix):
+            return raw.strip()
+    raise ValueError(prefix + " not found in " + path)
+
+
 def build(name, files, generated=""):
     out = OUT / name
     out.mkdir(parents=True, exist_ok=True)
@@ -91,8 +99,27 @@ def main():
     generated += "\nnamespace BossRush {using UnityEngine; using ItemStatsSystem; public static partial class NPCGiftContainerService {" + extract("Integration/Affinity/Services/NPCGiftContainerService.cs", "private static void DropItemOnGround") + "}}"
     results["Transactions"] = build("Transactions", [courier + "DepositDataManager.cs", courier + "StorageDepositSingleRetrieve.cs"], generated)
     if (HERE / "Reforge.cs").exists():
-        generated = "using System; using UnityEngine; using Duckov.Economy; using Duckov.UI; using ItemStatsSystem; namespace BossRush { public static partial class ReforgeSystem {\n" + extract("Integration/Reforge/ReforgeSystem.cs", "public static bool CanExecuteReforge") + "\n} public static partial class ReforgeUIManager {\n" + extract("Integration/Reforge/ReforgeUIManager_ComparisonAndState.cs", "private static void OnReforgeButtonClick()") + "\n}}"
+        generated = "using System; using UnityEngine; using Duckov.Economy; using Duckov.UI; using ItemStatsSystem; namespace BossRush { public static partial class ReforgeSystem {\n" + extract("Integration/Reforge/ReforgeSystem.cs", "public static bool CanExecuteReforge") + "\n} public sealed partial class ReforgeUIManager {\n" + extract("Integration/Reforge/ReforgeUIManager_Reforge.cs", "private int GetReforgePrice()") + "\n" + extract("Integration/Reforge/ReforgeUIManager_Reforge.cs", "private void OnReforgeButtonClick()") + "\n}}"
         results["Reforge"] = build("Reforge", [], generated)
+    nurse = "Integration/NPCs/Nurse/"
+    healing = "\n".join(extract(nurse + "NurseHealingService.cs", signature) for signature in (
+        "private struct HealingQuote", "public enum HealingStatus", "public enum HealingExecutionResult",
+        "internal static int CalculateHealCost(out HealingStatus status)",
+        "private static bool TryBuildHealingQuote(", "private static int CalculateHealCostInternal(",
+        "public static HealingExecutionResult PerformHealing(",
+    ))
+    movement = "\n".join(extract(nurse + "NurseMovement.cs", signature) for signature in (
+        "private bool UpdatePathFollowing(", "internal bool TryRunToPlayer(", "private bool UpdateBellRun(",
+        "private void OnBellPathEnded(", "public void StopMove(", "internal void StopMoveForDialogue(",
+        "private void FinishBellRun(", "private void OnPathComplete(",
+    ))
+    movement += " " + " ".join(line(nurse + "NurseMovement.cs", prefix) for prefix in (
+        "private const float BellArriveRadius", "private const float BellArriveHeight"))
+    generated = ("using System; using Pathfinding; using UnityEngine; using BossRush.Utils; namespace BossRush {"
+                 " public static partial class NurseHealingService { " + healing + " }"
+                 " internal sealed partial class BellMovement { " + movement + " } }")
+    results["Nurse"] = build("Nurse", ["Integration/Items/NurseBellUsage.cs",
+                                        "Integration/Utils/NPCPathingHelper.cs"], generated)
     (OUT / "source-hashes.json").write_text(json.dumps(HASHES, ensure_ascii=False, indent=2), encoding="utf-8")
     (OUT / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     print("NpcAuditFixes: " + json.dumps(results))

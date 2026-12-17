@@ -262,9 +262,11 @@ internal static class Program
         ResetStory();
         TidegateInventory.HasStub = true;
         Boarding.Interact();
+        int skipNotes = Duckov.UI.NotificationText.Pushes;
         Pages(3);
         Choice(0);
         Escape();
+        Check(Duckov.UI.NotificationText.Pushes == skipNotes + 1, "skipped ending still tells the player the note was filed");
         Check(LastShiftTicketPunch.Punches == 1 && ItemAssetsCollection.Given == 1 && LastShiftSession.Departures == 0,
             "Esc skips the committed ending and continues already-confirmed boarding after the punch animation");
         MonoBehaviour.FinishCoroutines();
@@ -294,5 +296,21 @@ internal static class Program
         MonoBehaviour.FinishCoroutines();
         Check(LastShiftStory.Journal && LastShiftSession.Departures == 1 && !InputManager.Disabled,
             "destroyed actor cancels a committed ending without departing");
+
+        // 完播收尾：一页页看完结尾再上车，和主动跳过一样只打一次孔、只发一次车，并提示抄本已收进手账。
+        SceneManager.Unload(SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName));
+        Warehouse(10, 8);
+        DuckNpcFactory.Complete(DuckNpcFactory.Requests.Count - 1);
+        ResetStory();
+        TidegateInventory.HasStub = true;
+        int punches = LastShiftTicketPunch.Punches, given = ItemAssetsCollection.Given, departures = LastShiftSession.Departures, notes = Duckov.UI.NotificationText.Pushes;
+        Boarding.Interact();
+        Pages(3);
+        Choice(0);
+        Pages(LastShiftText.YuXiangEnding.Length);
+        Check(LastShiftTicketPunch.Punches == punches + 1 && ItemAssetsCollection.Given == given + 1 && Duckov.UI.NotificationText.Pushes == notes + 1,
+            "finished ending punches once, hands over once and tells the player the note was filed");
+        MonoBehaviour.FinishCoroutines();
+        Check(LastShiftSession.Departures == departures + 1, "finished ending enters the raid exactly once");
     }
 }

@@ -57,7 +57,7 @@ def main():
     for file, fields, methods in (
         ("DragonSetBonus.cs", ("dragonSetActive", "dragonKingSetActive", "dragonSetEventRegistered", "dragonLevelEventRegistered", "dragonHurtEventRegistered", "cachedSlotChangedEventField", "slotChangedEventFieldCached", "cachedHeadTransform"),
          ("internal void RegisterDragonSetEvents()", "internal void UnregisterDragonSetEvents()", "private static FieldInfo GetCachedSlotChangedEventField()", "private static void ResetSetBonusReflectionCaches()", "private void RegisterDragonHurtEvent()", "private void UnregisterDragonHurtEvent()", "private void DeactivateDragonSetBonus()")),
-        ("SetBonusManager.cs", ("setBonusEventRegistered", "setBonusLevelEventRegistered"),
+        ("SetBonusManager.cs", ("setBonusEventRegistered", "setBonusLevelEventRegistered", "bestiarySetEffects"),
          ("internal void RegisterSetBonusEvents()", "internal void UnregisterSetBonusEvents()")),
         ("FrostSetBonus.cs", ("frostSetActive", "frostSetHurtRegistered", "frostSetIceResistModifier", "frostSetIceResistStat", "frostSetEyeLights"),
          ("private void RegisterFrostSetHurtEvent()", "private void UnregisterFrostSetHurtEvent()", "private void DeactivateFrostSetBonus()")),
@@ -77,8 +77,11 @@ def main():
         path = "Integration/NPCs/" + npc + "/" + ("CourierNpcRuntimeModule.cs" if npc == "Courier" else npc + "NPC.cs")
         source = read(path)
         method = ("public" if npc == "Courier" else "internal") + " void Destroy" + npc + "NPC()"
+        # 2026-12-08: the nurse module keeps a static _current for the bell; OnAwake sets it, so take the production declaration.
+        current = re.findall(r"^\s*private static " + npc + r"NpcRuntimeModule _current;", source, re.M)
         generated.append("internal sealed class " + npc + "NpcRuntimeModule : BossRushRuntimeModuleBase {\n" +
                          "private ModBehaviour owner; private bool destroyed; private GameObject " + npc.lower() + "NPCInstance; private " + npc + "NPCController " + npc.lower() + "Controller;\n" +
+                         "".join(x.strip() + "\n" for x in current) +
                          "\n".join(block(source, x) for x in ("public override void OnAwake(ModBehaviour owner)", "public override void OnDestroy()", method)) + "\n}")
     generated.append(block(read("Integration/Frostmourne/FrostmourneBootstrap.cs"), "internal sealed class FrostmourneRuntimeModule"))
     for action, path, cleanup in (

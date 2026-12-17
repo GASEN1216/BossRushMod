@@ -265,10 +265,13 @@ namespace BossRush
             bool completed = false;
             bool assetReferenceAdded = false;
             var worldLease = new CoopBossCreationLease();
+            // 百兽志地图遭遇（P10）发的地图版请求：第一个 await 之前同步取走；拿到时归属绑子场景、不进竞技场掉落登记（BestiaryMapBossSpawn）。
+            BestiaryMapBossSpawn mapSpawn = BestiaryMapBossSpawn.Take(MapBossIds.DragonKing);
             int sceneHandle = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             Func<bool> isCurrent = () => worldLease.IsValid() && owner != null && ModBehaviour.Instance == owner &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle == sceneHandle &&
                 (isActiveCheck == null || isActiveCheck());
+            isCurrent = BestiaryMapBossSpawn.CurrentCheck(mapSpawn, isCurrent, isActiveCheck);
             try
             {
                 if (!isCurrent()) return null;
@@ -292,6 +295,7 @@ namespace BossRush
                 // 生成角色
                 Vector3 dir = Vector3.forward;
                 int relatedScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
+                relatedScene = BestiaryMapBossSpawn.RelatedScene(mapSpawn, relatedScene);
                 if (!isCurrent()) return null;
                 character = await basePreset.CreateCharacterAsync(position, dir, relatedScene, null, false);
                 if (!isCurrent()) return null;
@@ -370,8 +374,8 @@ namespace BossRush
                 // 设置Boss属性
                 SetupDragonKingAttributes(character);
                 
-                // 应用全局Boss数值倍率
-                ApplyBossStatMultiplier(character);
+                // 应用全局Boss数值倍率；地图版不乘全局倍率，改由百兽志绑子场景、打标记、按岚潮加强
+                if (mapSpawn != null) mapSpawn.Adopt(character); else ApplyBossStatMultiplier(character);
                 
                 // 装备龙王套装
                 await EquipDragonKing(character);
@@ -426,7 +430,8 @@ namespace BossRush
                 // 注册龙王套装效果（火焰伤害免疫并转化为治疗）
                 RegisterDragonKingSetBonus(character);
                 
-                // 记录Boss生成信息
+                // 记录Boss生成信息；地图版不进竞技场掉落登记，专属掉落走死亡前缀的统一结算（BestiaryMapBossLoot）
+                if (mapSpawn == null)
                 try
                 {
                     RecordArenaBossLoot(character, Time.time, 5); // 龙王掉落更多
@@ -479,7 +484,7 @@ namespace BossRush
                 ShowMessage(L10n.DragonKingAppeared);
 
                 // 播放龙王BGM
-                BossRushAudioManager.Instance.PlayDragonKingBGM();
+                if (mapSpawn == null) BossRushAudioManager.Instance.PlayDragonKingBGM();
                 
                 completed = true;
                 return character;
@@ -671,9 +676,6 @@ namespace BossRush
         }
         
         /// <summary>
-        /// 龙王死亡回调
-        /// </summary>
-        /// <summary>
         /// 龙王死亡回调（支持多实例，通过参数识别具体龙皇）
         /// </summary>
         private void OnDragonKingDeath(CharacterMainControl deadKing, DamageInfo damageInfo)
@@ -681,6 +683,10 @@ namespace BossRush
             // fallback 可使用非 Boss 官方预设；不能等预设清理后再依赖 isBossCharacter 识别。
             CodexKillCollector.OnKnownBossDead(deadKing != null ? deadKing.Health : null,
                 damageInfo, DragonKingConfig.BossNameKey);
+            // 叮当 / 阿稳委托按护卫的实际击倒者记联动死亡。召唤失败没有击倒者，不能给主角记功。
+            DragonKingAbilityController abilities;
+            dragonKingInstances.TryGetValue(deadKing, out abilities);
+            NpcQuestRuntimeModule.OnBossDead(deadKing.Health, abilities?.DescendantKillingBlow ?? damageInfo, NpcQuestBoss.DragonLord);
             DevLog("[DragonKing] 龙王被击败");
             ShowMessage(L10n.DragonKingDefeated);
 
@@ -704,8 +710,7 @@ namespace BossRush
             }
 
             // 清理该实例的能力控制器
-            DragonKingAbilityController abilities = null;
-            if (dragonKingInstances.TryGetValue(deadKing, out abilities) && abilities != null)
+            if (abilities != null)
             {
                 abilities.OnBossDeath();
             }

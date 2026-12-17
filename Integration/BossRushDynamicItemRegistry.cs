@@ -503,6 +503,53 @@ namespace BossRush
                 BossRushItemIds.TidegateLetter,
                 BossRushItemIds.TidegateSoundingLead);
 
+            if (MoonwatchRaidScene.Enabled)
+            {
+                Add(plans, new RegistrationPlan
+                {
+                    FallbackLoader = MoonwatchItems.EnsureRuntimeRegistration
+                },
+                    BossRushItemIds.MoonwatchDamAccessCard,
+                    BossRushItemIds.MoonwatchDamArmoryKey,
+                    BossRushItemIds.MoonwatchSealedFilmCanister,
+                    BossRushItemIds.MoonwatchLocationClaimSlip,
+                    BossRushItemIds.MoonwatchMasterNegativeReel,
+                    BossRushItemIds.MoonwatchUncutFinalReel,
+                    BossRushItemIds.MoonwatchFreightLiftCrank,
+                    BossRushItemIds.MoonwatchBreakerBlade,
+                    BossRushItemIds.MoonwatchPressureLance,
+                    BossRushItemIds.MoonwatchArrivalBell,
+                    BossRushItemIds.MoonwatchDutyArmband,
+                    BossRushItemIds.MoonwatchFloodLifeVest,
+                    BossRushItemIds.MoonwatchAshTreads,
+                    BossRushItemIds.MoonwatchBearTrap,
+                    BossRushItemIds.MoonwatchBambooBasket,
+                    BossRushItemIds.MoonwatchGuideBullhorn,
+                    BossRushItemIds.MoonwatchLunarGoggles);
+                Add(plans, new RegistrationPlan
+                {
+                    FallbackLoader = CollectibleItems.EnsureRuntimeRegistration
+                },
+                    BossRushItemIds.MwClapperboard,
+                    BossRushItemIds.MwCommuterTicket,
+                    BossRushItemIds.MwWorkerBadge,
+                    BossRushItemIds.MwSirenLens,
+                    BossRushItemIds.MwFilmSplicer,
+                    BossRushItemIds.MwGeneratorPlate,
+                    BossRushItemIds.MwDirectorMegaphone,
+                    BossRushItemIds.MwMoonShard,
+                    BossRushItemIds.MwMeritRosette,
+                    BossRushItemIds.MwAbacus,
+                    BossRushItemIds.MwVetStethoscope,
+                    BossRushItemIds.MwFangString,
+                    BossRushItemIds.MwEaveTile,
+                    BossRushItemIds.MwStorytellerBlock,
+                    BossRushItemIds.MwSouvenirMagnet,
+                    BossRushItemIds.MwModelDam,
+                    BossRushItemIds.MwLaserReflector,
+                    BossRushItemIds.MwMoonChart);
+            }
+
             // 末班编组站物品（押运钢印、末班票根）：零新增 bundle 的克隆兜底，漏登记会让重启后它们退化成官方 FallbackItem。
             Add(plans, new RegistrationPlan
             {
@@ -533,6 +580,23 @@ namespace BossRush
             {
                 FallbackLoader = delegate(int typeId) { return ZhurongBlueprint.EnsureRuntimeRegistration(); }
             }, BossRushItemIds.ZhurongBlueprint);
+
+            // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图：克隆官方蓝图 286 / 配方 396 / 设计图 1511，零新增 bundle；
+            // 漏登记时背包里还没录入的蓝图重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return NpcBlueprints.EnsureRuntimeRegistration(typeId); }
+            }, BossRushItemIds.BlueprintDragonHelm, BossRushItemIds.BlueprintDragonArmor, BossRushItemIds.BlueprintDragonBreath,
+                BossRushItemIds.BlueprintDragonLordCrown, BossRushItemIds.BlueprintDragonLordMail, BossRushItemIds.BlueprintFenHuangHalberd,
+                BossRushItemIds.BlueprintDragonCannon, BossRushItemIds.BlueprintCloudSoar, BossRushItemIds.RecipeCalmingDrops,
+                BossRushItemIds.BlueprintFrostmourne, BossRushItemIds.BlueprintSoulreaper, BossRushItemIds.BlueprintFrostCrown,
+                BossRushItemIds.BlueprintIceArmor, BossRushItemIds.BlueprintThunderHorn, BossRushItemIds.BlueprintThunderArmor,
+                BossRushItemIds.BlueprintFoldableCover, BossRushItemIds.BlueprintRepairSpray, BossRushItemIds.BlueprintRoadblock,
+                BossRushItemIds.BlueprintBarbedWire, BossRushItemIds.RecipeHomecomingBento, BossRushItemIds.BlueprintGreenearStrawHat,
+                BossRushItemIds.RecipeStarmossSalve, BossRushItemIds.BlueprintMossgauzeMask, BossRushItemIds.BlueprintVinewovenCuirass,
+                BossRushItemIds.BlueprintMirrorgrainPlate, BossRushItemIds.BlueprintStarbrassVisorHelm, BossRushItemIds.BlueprintRainhushEarmuffs,
+                BossRushItemIds.BlueprintOldMailbag, BossRushItemIds.BlueprintWindbreakPack, BossRushItemIds.BlueprintStargazerLensHelm,
+                BossRushItemIds.BlueprintWindbreakHood);
 
             // 星阙：纯代码光棍，没有任何 bundle，只走克隆兜底。
             Add(plans, new RegistrationPlan
@@ -598,6 +662,32 @@ namespace BossRush
                 FallbackLoader = SkyIslandBossGearConfig.EnsureRegistered
             }, SkyIslandBossRules.AllGearTypeIds);
 
+            // 鸭科夫百兽志 225 件（材料、消耗品、装备、蓝图、旗帜、小动物物品）：克隆兜底注册，漏登记会让存档里的它们重启后退化成官方 FallbackItem。
+            // 27 件本体装备的模型在 bestiary_gear（只有模型、没有 Item 预制体）：先载包再克隆，配置器绑模型；岚染版复用本体模型。
+            Add(plans, new RegistrationPlan
+            {
+                EquipmentBundles = new string[] { BestiaryItems.GearBundleName },
+                FallbackLoader = delegate(int typeId) { return BestiaryItems.EnsureRuntimeRegistration(typeId); }
+            }, BestiaryTypeIds());
+            // 弹弓（500448，百兽志号段外）：模型同在 bestiary_gear，克隆官方劣质弓。
+            Add(plans, new RegistrationPlan
+            {
+                EquipmentBundles = new string[] { BestiaryItems.GearBundleName },
+                FallbackLoader = BestiarySlingshot.EnsureRuntimeRegistration
+            }, BestiarySlingshot.TypeId);
+
+            // 红绳铜铃（500449，内部常量 NurseBell）：零新增 bundle，克隆小物品 prefab。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = NurseBellConfig.EnsureRuntimeRegistration
+            }, NurseBellConfig.TYPE_ID);
+
+            // 随机传送药剂（500450）：生日礼包附送，零新增 bundle，克隆小物品 prefab。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = RandomTeleportPotionConfig.EnsureRuntimeRegistration
+            }, RandomTeleportPotionConfig.TYPE_ID);
+
             return plans;
         }
 
@@ -624,11 +714,25 @@ namespace BossRush
             };
         }
 
-        /// <summary>收集品 TypeID 连续占 CollectibleFirst..CollectibleLast（定义表按号排列）。</summary>
+        /// <summary>百兽志 TypeID 连续占 BestiaryItemIds.First..Last（常量在 Integration/Bestiary/BestiaryItemIds.cs）。</summary>
+        private static int[] BestiaryTypeIds()
+        {
+            int[] ids = new int[BestiaryItemIds.Count];
+            for (int i = 0; i < ids.Length; i++) ids[i] = BestiaryItemIds.First + i;
+            return ids;
+        }
+
+        /// <summary>
+        /// 收集品 TypeID：开箱的 100 件连续占 CollectibleFirst..CollectibleLast（定义表按号排列），
+        /// 之后是只随 12 月生日礼包送的「年礼」，每年新占一个号，在这里逐个列上（漏了重启后会退化成 FallbackItem）。
+        /// </summary>
         private static int[] CollectibleTypeIds()
         {
-            int[] ids = new int[BossRushItemIds.CollectibleLast - BossRushItemIds.CollectibleFirst + 1];
-            for (int i = 0; i < ids.Length; i++) ids[i] = BossRushItemIds.CollectibleFirst + i;
+            int[] keepsakes = { BossRushItemIds.KeepsakeResearchNotes2026 };
+            int contiguous = BossRushItemIds.CollectibleLast - BossRushItemIds.CollectibleFirst + 1;
+            int[] ids = new int[contiguous + keepsakes.Length];
+            for (int i = 0; i < contiguous; i++) ids[i] = BossRushItemIds.CollectibleFirst + i;
+            for (int i = 0; i < keepsakes.Length; i++) ids[contiguous + i] = keepsakes[i];
             return ids;
         }
 

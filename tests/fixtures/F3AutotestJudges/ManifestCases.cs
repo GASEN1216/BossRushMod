@@ -149,14 +149,22 @@ internal static partial class Program
         Check(ok.StartsWith(heading, StringComparison.Ordinal) && !ok.Contains("❌") && !ok.Contains("⚠️"), "restore PASS: summary opens with the heading, no restore banner");
         Check(ok.Contains("PASS=1 FAIL=1 SKIP=1") && ok.Contains("- `SKY_AUTO_B`（2.10.2）：assert_failed")
             && ok.Contains("  - contrast_min:X：contrast_below_min | measured=2.1|min=4.5") && ok.Contains("- 用例 `SKY_CASE_BAD` FAIL"), "summary lists counts and red items");
-        Check(ok.Contains("自动断言 4 行 · 截图待 AI 看 1 行 · 只能人工 1 行。") && ok.Contains("| 2.10.4 | 自动断言 | NOT_RUN |")
+        Check(ok.Contains("自动断言 4 行 · 截图待目检 1 行 · 只能人工 1 行。") && ok.Contains("| 2.10.4 | 自动断言 | NOT_RUN |")
             && ok.Contains("| 2.10.3 | 只能人工 | MANUAL | 手感 / 声音 |"), "summary coverage table with statuses and escaped pipes");
 
+        string partial = F3AutotestJudges.RenderSummary(info, Records("PASS", "SKIP", null), null, null);
+        Check(partial.Contains("PASS=1 FAIL=0 SKIP=1；已开始未判定 1"), "中途退出的步骤不能算入 SKIP");
         info.RestoreStory = "FAIL";
         info.RestoreDetail = "story_readback_mismatch";
+        string savedStatus = info.Status;
+        info.Status = "RUNNING";
+        string runningText = F3AutotestJudges.RenderSummary(info, steps, table, outcomes);
+        Check(runningText.Contains("最近写入 " + info.EndedUtc) && !runningText.Contains("，结束 "), "running checkpoint time is not a session end");
+        info.Status = savedStatus;
         string failed = F3AutotestJudges.RenderSummary(info, steps, table, outcomes);
         int banner = failed.IndexOf("> ❌", StringComparison.Ordinal), title = failed.IndexOf(heading, StringComparison.Ordinal);
-        Check(banner == 0 && title > banner && failed.Contains("FAIL**（story_readback_mismatch）") && failed.Contains("BossRush_Validation_AutotestSnapshot_v1"),
+        Check(banner == 0 && title > banner && failed.Contains("FAIL**（story_readback_mismatch）") && failed.Contains("BossRush_Validation_AutotestSnapshot_v1")
+            && failed.Contains("PASS | recovered_run=" + info.RunId),
             "red: restore FAIL puts the red banner first, before the heading");
         info.RestoreStory = "PENDING_NEXT_BASE";
         Check(F3AutotestJudges.RenderSummary(info, steps, table, outcomes).StartsWith("> ❌", StringComparison.Ordinal), "restore PENDING also raises the banner");
@@ -205,6 +213,62 @@ internal static partial class Program
         Check(F3AutotestJudges.AggregateResult(new F3AutotestAssertion[0], 1, false) == "PASS", "step result: a written screenshot alone is PASS");
         Check(F3AutotestJudges.AggregateResult(new[] { s }, 1, false) == "SKIP", "step result: SKIP assertions plus a written screenshot stay SKIP (a shot must not hide an unjudged check)");
 
+        var residents = new HashSet<string> { "Cname_ScavRage", "Cname_Mushroom", "Cname_Wolf" };
+        Check(!F3AutotestJudges.BestiaryOfficialSeen(residents, "MerchantName_Myst")
+            && F3AutotestJudges.BestiaryOfficialSeen(residents, "Cname_Scav"), "three other official residents cannot confirm the merchant");
+        Check(F3AutotestJudges.BestiarySpawnFrameLimit(16f) == 50f && F3AutotestJudges.BestiarySpawnFrameLimit(42f) == 84f
+            && F3AutotestJudges.BestiarySpawnFrameLimit(150f) == 200f, "actual spawn frame budget tracks baseline with both bounds");
+        var screenshotOnly = new F3AutotestStepRecord { Id = "BEST_AUTO_EMPTY", Class = "auto", Result = "PASS" };
+        screenshotOnly.Actions.Add("shot:empty:world");
+        F3AutotestJudges.CompleteBestiaryEvidence(screenshotOnly, 1);
+        Check(screenshotOnly.Result == "SKIP" && screenshotOnly.Reason == "no_automatic_assertion",
+            "a diagnostic photo cannot stand in for the automatic assertion");
+        var blink = new F3AutotestStepRecord { Id = "BEST_AUTO_FXB1_GAIT_CASTER_BLINK", Class = "shot", Result = "PASS" };
+        blink.Actions.AddRange(new[] { "fxb1_fx:gait_caster_blink", "shot:blink_peak:world", "fxb1_fall" });
+        blink.Assertions.Add(p);
+        F3AutotestJudges.CompleteBestiaryEvidence(blink, 3);
+        Check(blink.VisualReview == "PENDING" && blink.Reason == F3AutotestJudges.OwnerReviewPending, "rise, peak and fall produce three real captures");
+        blink.Result = "PASS";
+        F3AutotestJudges.CompleteBestiaryEvidence(blink, 2);
+        Check(blink.Result == "FAIL" && blink.Reason == "missing_capture:2/3", "a missing internal capture stays red");
+
+        var stopped = StepRecord("BEST_AUTO_INTERRUPTED", "PASS", null, "M_STOP", p, Assertion("step_interrupted", "SKIP", "cancel", null));
+        stopped.Class = "shot";
+        stopped.Actions.Add("shot:after_cancel:world");
+        F3AutotestJudges.CompleteBestiaryEvidence(stopped, 0);
+        Check(stopped.Result == "SKIP" && stopped.Reason == "step_interrupted:cancel" && stopped.VisualReview == "MISSING",
+            "a partial step cannot pass from an earlier assertion or fail solely for a picture due after cancellation");
+        stopped.Result = "FAIL";
+        stopped.Reason = "original_failure";
+        F3AutotestJudges.CompleteBestiaryEvidence(stopped, 0);
+        Check(stopped.Result == "FAIL" && stopped.Reason == "original_failure", "real failures survive cancellation");
+
+        var field = new F3AutotestStepRecord { Id = "BEST_AUTO_FIELD", Class = "shot", Result = "PASS" };
+        field.Actions.Add("burst:field:world:3:0.5");
+        field.Assertions.Add(p);
+        F3AutotestJudges.CompleteBestiaryEvidence(field, 2);
+        Check(field.Result == "FAIL" && field.Reason == "missing_capture:2/3", "one missing burst frame defeats a passing assertion");
+        field.Result = "PASS";
+        F3AutotestJudges.CompleteBestiaryEvidence(field, 3);
+        Check(field.Result == "SKIP" && field.Reason == F3AutotestJudges.OwnerReviewPending, "pictures need an owner verdict");
+        var run = new[] { new F3AutotestStepRecord { Id = "BEST_AUTO_OTHER", Result = "PASS" }, field };
+        Check(F3AutotestJudges.RunStatus(true, false, false, run, 2, null) == "PENDING_REVIEW", "automatic route complete with a visual still pending");
+        field.Result = "PASS";
+        field.Assertions.Add(Assertion("eyes", "PASS", null, null));
+        F3AutotestJudges.CompleteBestiaryEvidence(field, 3);
+        Check(field.Result == "PASS", "one verdict confirms the complete burst");
+        field.Assertions.Add(s);
+        F3AutotestJudges.CompleteBestiaryEvidence(field, 3);
+        Check(field.Result == "SKIP" && F3AutotestJudges.RunStatus(true, false, false, run, 2, null) == "INCOMPLETE", "a missed mandatory assertion cannot pass at either level");
+        field.Result = "FAIL";
+        F3AutotestJudges.CompleteBestiaryEvidence(field, 0);
+        Check(field.Result == "FAIL" && field.VisualReview == "MISSING", "previous failure remains red and missing visuals stay visible");
+        field.Assertions.Clear();
+        field.Assertions.Add(s);
+        field.Result = "SKIP";
+        F3AutotestJudges.CompleteBestiaryEvidence(field, 3);
+        Check(field.VisualReview == "PENDING" && field.Reason != F3AutotestJudges.OwnerReviewPending,
+            "one record can need both a real rerun and an owner verdict");
         // 清单行状态：离线证据这一轮在游戏里看不到结论，不参与取最差；只有离线证据的行是 OFFLINE。
         var offlineOnly = new F3AutotestCoverageRow { Checklist = "2.11.4", Class = "auto" };
         offlineOnly.Evidence.Add("offline:tests/SkyIslandFieldcraftGuard.py");

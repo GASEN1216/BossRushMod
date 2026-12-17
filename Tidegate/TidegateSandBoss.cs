@@ -148,7 +148,7 @@ namespace BossRush
                 if (!attack.TryStart(now, FlatDistance(transform.position, player.transform.position), inPosition, true, feet, feet)) return;
                 ring = SkyIslandBossForge.CreateGroundRing(transform.parent, feet);
                 SkyIslandBossForge.SetRing(ring, attack.Radius, 0f, Tint);
-                Say(onFlats ? L10n.T("绞钩扫滩！离我远点！", "Hook sweep! Stand clear of me!") : L10n.T("松闸放锤！看落点！", "Winch away! Watch the landing mark!"));
+                Say(onFlats ? L10n.T("绞钩扫滩！离我远点！", "Hook sweep! Stand clear of me!") : L10n.T("松闸放锤！躲着点儿！", "Winch away! Watch out below!"));
             }
             catch (Exception e) { attack.Cancel(now); DropRing(); Debug.LogWarning("[Tidegate] 沙老大招式取消：" + e.Message); }
         }

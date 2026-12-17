@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import shutil
 import subprocess
 import uuid
 
@@ -49,6 +50,8 @@ def main():
     stale.write_bytes(b'changed')
     result=run('-VerifyOnly');assert result.returncode!=0
     assert stale.read_bytes()==b'changed'
+    # Only this run's own UUID directory; failures above leave it in place for inspection.
+    shutil.rmtree(directory)
     print('ResourceDeploymentPropertyTest: PASS (isolated files, no game directory access)')
 
 

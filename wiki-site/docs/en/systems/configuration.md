@@ -23,8 +23,8 @@
 - Infinite Hell weights come in five levels: 0.2 / 0.5 / 1.0 / 1.5 / 2.0.
 
 ### Loot
-- **Random Boss loot**: on by default; tougher Bosses and faster kills roll better quality, off returns to vanilla drops.
-- **Vanilla loot quality odds**: on by default; a Boss over 250 max HP with no Q5+ in its crate adds one, off removes the guarantee.
+- **Random Boss loot**: on by default; tougher Bosses and faster kills roll better quality, off returns to standard drops.
+- **Classic loot quality odds**: on by default; a boss over 250 max HP with no Quality 5+ item in its crate adds one, off removes the guarantee.
 - That option changes quality only, never counts, for Standard BossRush crates and the extra drops in From Scratch, Faction War and Blood Hunt.
 - **Boss loot box blocks bullets**: off by default; on, crates work as cover but also block your own shots.
 
