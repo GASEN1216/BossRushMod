@@ -340,11 +340,14 @@ echo(Moonwatch\MoonwatchMachinery.cs
 echo(Moonwatch\MoonwatchSounds.cs
 echo(Moonwatch\MoonwatchTransit.cs
 echo(Moonwatch\MoonwatchCrossing.cs
+echo(Moonwatch\MoonwatchReach.cs
 echo(Integration\Moonwatch\MoonwatchItems.cs
 echo(Integration\Moonwatch\MoonwatchFilmUsage.cs
 echo(Moonwatch\MoonwatchLoot.cs
 echo(Moonwatch\MoonwatchCombatTuning.cs
 echo(Moonwatch\MoonwatchRoster.cs
+echo(Moonwatch\MoonwatchCrewRules.cs
+echo(Moonwatch\MoonwatchCrewChief.cs
 echo(Moonwatch\MoonwatchRoutes.cs
 echo(Moonwatch\MoonwatchVisitors.cs
 echo(Moonwatch\MoonwatchMarches.cs
@@ -402,6 +405,7 @@ echo(Moonwatch\MoonwatchRuntimeModule.cs
 echo(Moonwatch\MoonwatchSession.cs
 echo(Moonwatch\MoonwatchVisits.cs
 echo(Moonwatch\MoonwatchWorld.cs
+echo(Moonwatch\MoonwatchOverheadFade.cs
 echo(Tidegate\TidegateNoteBridge.cs
 echo(Tidegate\TidegateStory.cs
 echo(Tidegate\TidegateZhabo.cs
@@ -636,6 +640,7 @@ echo(Patches\Compatibility\MagicBlendInitializationOrderPatch.cs
 echo(Patches\AI\StaleAITaskCallbackPatch.cs
 echo(Patches\Compatibility\InteractableAwakeGroupInitializationPatch.cs
 echo(Patches\Compatibility\FowSmokeDestroyedRunnerPatch.cs
+echo(Patches\Interaction\PetInteractYieldPatch.cs
 echo(Integration\EquipmentConfiguratorBootstrap.cs
 echo(Integration\EquipmentFactory.cs
 echo(Integration\EquipmentFactory_ItemProcessing.cs
@@ -2102,7 +2107,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
             )
         )
-        for %%F in (moonwatch_fx moonwatch_anim) do (
+        for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade) do (
             if exist "Assets\Moonwatch\%%F" (
                 if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch"
                 copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\%%F" >nul

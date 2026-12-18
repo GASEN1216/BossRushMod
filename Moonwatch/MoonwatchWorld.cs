@@ -12,6 +12,7 @@ namespace BossRush
         private readonly Transform collision, visual;
         private readonly List<GameObject> surfaceVisuals = new List<GameObject>();
         private RaidIndoorRoofs roofs;
+        private MoonwatchOverheadFade overhead;
         private readonly List<MeshRenderer> domeShell = new List<MeshRenderer>();
         private Vector3 domeCenter;
         private float domeRadius;
@@ -149,6 +150,10 @@ namespace BossRush
             roofs = new RaidIndoorRoofs(Root, false);
             // 夹巷与屋后走廊：只收起挡住主角的这一栋，室内补光仍只认真正进屋（见 MoonwatchPassages）。
             Debug.Log("[Moonwatch] ROOF_PASSAGES " + MoonwatchPassages.Register(roofs) + "/" + MoonwatchPassages.Count);
+            // 头顶有东西挡住主角时透出一圈，楼上改剖切（脚下楼板留着）；包、着色器或区表不对当场失败，不降级。
+            overhead = new MoonwatchOverheadFade(Root, roofs);
+            roofs.UpperFloor = overhead.Section;
+            roofs.UpperFloorAbove = MoonwatchOverheadFade.UpperFloorAbove;
             // 穹顶和狭缝盖都是独立动件，普通室内屋顶表不含它们。
             var dome = Root.transform.Find("Movers/dome");
             if (dome)
@@ -329,6 +334,7 @@ namespace BossRush
             if (coveredRevision != revision) { haveCover = false; coveredRevision = revision; }
             CoverNear(feet);
             roofs.UpdateFeet(feet);
+            overhead.Tick(feet);
             if (!roofs.TryGetInside(out string next, out Bounds bounds)) next = null;
             if (room == next) return;
             room = next;
@@ -341,6 +347,7 @@ namespace BossRush
             HideDome(false);
             indoor.Dispose();
             if (roofs != null) roofs.Dispose();
+            if (overhead != null) overhead.Dispose();
         }
     }
 

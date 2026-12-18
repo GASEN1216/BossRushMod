@@ -15,7 +15,7 @@ Custom Bosses have their own skills, phases and exclusive loot. For the Sky Isla
 
 ### Official Map and Boss Pool: Eclipse Bloom
 
-- **Eclipse Bloom** (7,500 base HP): follow Jeff's quest to Experimental Area 37, guaranteed while active, ~30% per raid afterwards; also in compatible wave-mode Boss pools.
+- **Eclipse Bloom** (3,000 base HP): follow Jeff's quest to Experimental Area 37, guaranteed while active, ~30% per raid afterwards; also in compatible wave-mode Boss pools.
 - Break its four petals to open safe gaps; from 60% HP the crown rotates, at 25% the core attacks directly. Every kill awards 1 **Residual Sun Shield Shard**.
 
 ### Resistances and Weak Spots

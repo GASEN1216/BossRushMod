@@ -96,6 +96,7 @@ namespace BossRush
                         MapSelectionEntryInjectionHelper.SetMapSelectionEntryField(entry, "cost", new Cost(dest.Fee));
                         MapSelectionEntryInjectionHelper.SetMapSelectionEntryField(entry, "conditions", new Condition[] { condition });
                         BossRushMapSelectionHelper.UpdateEntryThumbnailWithImage(entry, dest.Preview);
+                        FitCardImage(entry, dest.Preview);
                         clone.transform.SetAsLastSibling();
                         created.Add(clone);
                         clone.SetActive(true);
@@ -255,6 +256,39 @@ namespace BossRush
             return view != null && view.isActiveAndEnabled && generation == clickGeneration;
         }
 
+        /// <summary>
+        /// 卡片按自身比例（约 3:1）取预览图的正中一条，不再把整张 1067×647 压扁塞进去（实机截图里月亮球、017 车头被压成椭圆）；
+        /// 选中后的全屏背景仍用整张图（UpdateEntryThumbnailWithImage 写进 fullScreenImage）。
+        /// </summary>
+        private static void FitCardImage(MapSelectionEntry entry, string imageName)
+        {
+            try
+            {
+                Sprite full = MapThumbnailCache.GetOrLoad(imageName);
+                ModMapTravelEntryTag tag = entry != null ? entry.GetComponent<ModMapTravelEntryTag>() : null;
+                if (full == null || full.texture == null || tag == null) return;
+                foreach (Image img in entry.GetComponentsInChildren<Image>(true))
+                {
+                    if (img.sprite != full) continue;
+                    Rect box = img.rectTransform.rect;
+                    float aspect = box.width > 1f && box.height > 1f ? box.width / box.height : 3.1f;
+                    Rect src = full.rect;
+                    float w = src.width, h = src.height;
+                    if (w / h < aspect) h = w / aspect; else w = h * aspect;
+                    if (tag.CardSprite == null)
+                    {
+                        tag.CardSprite = Sprite.Create(full.texture,
+                            new Rect(src.x + (src.width - w) * 0.5f, src.y + (src.height - h) * 0.5f, w, h),
+                            new Vector2(0.5f, 0.5f), full.pixelsPerUnit);
+                        tag.CardSprite.name = full.name + "_card";
+                    }
+                    img.sprite = tag.CardSprite;
+                    img.SetAllDirty();
+                }
+            }
+            catch (Exception e) { ModBehaviour.DevLog("[ModMapTravel] 卡片缩略图裁切失败 " + imageName + "：" + e.Message); }
+        }
+
         /// <summary>锁着的条目官方点了没反应：补一句去哪开。</summary>
         internal static void OnLockedClick(ModMapTravelEntryTag tag)
         {
@@ -268,6 +302,14 @@ namespace BossRush
     public sealed class ModMapTravelEntryTag : MonoBehaviour, IPointerClickHandler
     {
         public string Id;
+        /// <summary>按卡片比例裁出的缩略图，随条目一起销毁（图集纹理归 ModSprites，不在这里释放）。</summary>
+        internal Sprite CardSprite;
+
+        private void OnDestroy()
+        {
+            if (CardSprite != null) Destroy(CardSprite);
+            CardSprite = null;
+        }
 
         public void OnPointerClick(PointerEventData eventData)
         {

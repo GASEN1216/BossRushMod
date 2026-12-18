@@ -9,7 +9,7 @@
 
 - Buy a **Zombie Tide Invitation** from the base merchant; entry consumes 1 and opens the dual-panel **Deployment Scroll** (Corruption Pact on the left, permanent **Zombie Medals Sanctuary** upgrades on the right).
 - Zero cash entry required—pick **Corruption Pact 0–III** (0% / 25% / 50% / 75% initial Corruption): higher tiers grant global weapon damage (up to +50%), crit damage, lifesteal, Surge charge acceleration (up to 1.5x), elite/Boss loot quality (+0 to +3), and extraction/medal multiplier (up to x2.00), while boosting enemy move speed (+0% to +15%).
-- Everything you carry goes to storage on entry (naked entry).
+- Everything you carry goes to storage on entry (naked entry), and so does whatever is in the pet backpack.
 
 ### Core Run Mechanics
 

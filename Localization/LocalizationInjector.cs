@@ -414,7 +414,7 @@ namespace BossRush
             new string[] { "鸭王征程归杰夫管，六章的单子都在他手上。", "Jeff runs the Duck King Campaign. All six chapters of jobs are on his desk." },
             new string[] { "杰夫的单子我送过，字比我的还小。", "Jeff's slips are written smaller than mine. I've read them." },
             new string[] { "天空岛我没去过。云上没有邮路，我没法对账。", "Never been to the Sky Islands. No postal route up there. I couldn't balance the books." },
-            new string[] { "杰夫托我留意的航向仪在零号区，找着了给他送去。", "Jeff wants that heading instrument. It's in Ground Zero. Bring it to him." },
+            new string[] { "杰夫托我留意的航向仪在仓库区，找着了给他送去。", "Jeff wants that heading instrument. It's in the Hidden Warehouse. Bring it to him." },
             new string[] { "云上刮风，一张纸都留不住。", "Up in the clouds the wind won't let a single sheet of paper stay put." },
             new string[] { "天空岛想返航，站进登云码头的撤离环就行。", "Heading home from the Sky Islands? Just step into the extraction ring at Cloudrise Dock." },
             new string[] { "听说岛上送信靠鸽子。同行，我不服。", "Heard they deliver mail by pigeon up on the islands. A rival. I'm not impressed." },

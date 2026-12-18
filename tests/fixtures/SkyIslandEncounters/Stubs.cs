@@ -279,6 +279,7 @@ namespace BossRush
     {
         internal UnityEngine.Transform Root;
         internal int GroundMask;
+        internal bool AnyGround;
         internal Func<bool> Valid;
         internal Action<string, bool> Report;
         internal Func<string, UnityEngine.Vector3, int> CallGroup;

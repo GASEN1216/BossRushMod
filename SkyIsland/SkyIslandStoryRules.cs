@@ -14,9 +14,9 @@ namespace BossRush
         BellKeeperReconciled = 4096, BellKeeperDefeated = 8192, Ending = 16384,
         /// <summary>SCHEMA+：新增位，旧档读出来为 0，语义即「尚未挑战噬风」。</summary>
         StormSlain = 32768,
-        /// <summary>Jeff 已把零号区的异常坠落线索交给玩家。</summary>
+        /// <summary>Jeff 已把异常坠落线索交给玩家（坠落点 2026-12-18 起在仓库区，原在零号区）。</summary>
         PreludeAccepted = 65536,
-        /// <summary>玩家在零号区击败断风游猎并读出了失落航向仪。</summary>
+        /// <summary>玩家击败断风游猎并读出了失落航向仪。</summary>
         PreludeInstrumentRecovered = 131072,
         /// <summary>玩家把航向仪坐标交回 Jeff，基地船点正式开放晴岚航线。</summary>
         RouteUnlocked = 262144,
@@ -270,8 +270,8 @@ namespace BossRush
             {
                 case SkyIslandStoryAction.AcceptPrelude:
                     flag = SkyIslandStoryFlag.PreludeAccepted;
-                    message = L10n.T("杰夫：零号区掉下来一台航向仪，不是地面上的东西。守着它的家伙也不像本地拾荒者。帮我把航向仪带回来。",
-                        "Jeff: A navigation instrument fell into Ground Zero, and it isn't from down here. Whatever guards it is no local scavenger either. Bring the instrument back to me."); break;
+                    message = L10n.T("杰夫：仓库区掉下来一台航向仪，不是地面上的东西。守着它的家伙也不像本地拾荒者。帮我把航向仪带回来。",
+                        "Jeff: A navigation instrument fell into the Hidden Warehouse, and it isn't from down here. Whatever guards it is no local scavenger either. Bring the instrument back to me."); break;
                 case SkyIslandStoryAction.RecoverPreludeInstrument:
                     flag = SkyIslandStoryFlag.PreludeInstrumentRecovered;
                     if (!source.Has(SkyIslandStoryFlag.PreludeAccepted))
@@ -282,8 +282,8 @@ namespace BossRush
                 case SkyIslandStoryAction.UnlockRoute:
                     flag = SkyIslandStoryFlag.RouteUnlocked;
                     if (!source.Has(SkyIslandStoryFlag.PreludeInstrumentRecovered))
-                        required = L10n.T("先去零号区把那台航向仪带回来。",
-                            "Bring the instrument back from Ground Zero first.");
+                        required = L10n.T("先去仓库区把那台航向仪带回来。",
+                            "Bring the instrument back from the Hidden Warehouse first.");
                     message = L10n.T("杰夫把坐标读完，让船工在航路表上添了一条晴岚。想上去看，就去船边。",
                         "Jeff finishes reading the coordinates and has the boat crew add Qinglan to the route table. If you want to see it, head down to the boat."); break;
                 case SkyIslandStoryAction.AcceptBeaconQuest:

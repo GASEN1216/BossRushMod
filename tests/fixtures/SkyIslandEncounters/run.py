@@ -11,7 +11,7 @@ prelude = (ROOT / 'SkyIsland/SkyIslandPreludeFlow.cs').read_text(encoding='utf-8
 signature = 'private async void SpawnBoss(Vector3 position, int expectedGeneration)'
 member = signature + prelude.split(signature, 1)[1].split('private void OnBossDead(bool instrumentInBox)', 1)[0]
 gate = 'private bool ShouldRunObjective()' + prelude.split('private bool ShouldRunObjective()', 1)[1].split('private void EnsureJeff()', 1)[0]
-scene_constant = 'private const string GroundZeroScene' + prelude.split('private const string GroundZeroScene', 1)[1].split(';', 1)[0] + ';'
+scene_constant = 'private const string ObjectiveScene' + prelude.split('private const string ObjectiveScene', 1)[1].split(';', 1)[0] + ';'
 (OUT / 'PreludeSpawn.Extracted.cs').write_text(
     'using System;\nusing UnityEngine;\nusing UnityEngine.SceneManagement;\nusing Duckov.Utilities;\n'
     'namespace BossRush { internal sealed partial class SkyIslandPreludeFlow {\n'

@@ -63,7 +63,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - Every map has one lair. When its lord is home, the lair is marked in vermilion as soon as you enter; lairs you've visited but whose lord is out stay faint.
 - Home **40%** of raids, **60%** after the Storm Surge, always in the Storm Zone; a **Lair Token** makes the lord on your next raid's map certain to be home.
 - It only appears when you get close to the lair, and goes back if you lead it too far.
-- **6,000–14,000** health, rising with the map's difficulty.
+- **1,500–4,000** health, rising with the map's difficulty.
 - The Rust Slime splits when broken; the Stack Worm gets shorter and faster; the Floating Vat sinks into the ground and bursts up under you; the Thundercloud scatters and gathers again elsewhere.
 - Drops **2** lair cores and the region's lair blueprint: guaranteed on your first kill, **25%** each time until you record it, then 1 extra lair core instead.
 

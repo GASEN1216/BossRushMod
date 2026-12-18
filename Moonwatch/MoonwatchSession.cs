@@ -423,6 +423,7 @@ namespace BossRush
             MoonwatchDevices.Bind(root, "Interact/power", 5f, () => MoonwatchDevices.Power, () => IsReady && !Powered, PowerOn);
             MoonwatchDevices.Bind(root, "POI/flood", 5f, () => MoonwatchDevices.Lever,
                 () => IsReady && Powered && FloodPhase == "base", () => StartFlood(true));
+            foreach (object step in FitReaches()) yield return step;
             if (navigation.Count("main") == 0) throw new InvalidOperationException("望月川导航没有可走节点");
             // 官方物资池与敌人武器池趁读条预热，每个池子占一帧（口径同天空岛 CR-2026-09-14-014）：懒建时第一只箱子、
             // 第一名守卫出来那一帧要现查官方物品表（CR-2026-11-05-028）。预热失败只记一次，箱子照常懒建。

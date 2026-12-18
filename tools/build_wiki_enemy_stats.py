@@ -685,11 +685,13 @@ def moonwatch(presets):
                     presets, "EnemyPreset_USEC_HiddenWareHouse", usec_hp * mult, r_tf,
                     note=T("底模为官方仓储 USEC，与守备队互为敌对", "vanilla Warehouse USEC body; fights Dam Guards and player")))
 
-    # 地盘头目：Turfs 表里每片一位（官方 Boss 原身份，或天空岛断风游猎档案），生命 ×%g、不足保底的抬到保底
+    # 地盘头目：Turfs 表里每片一位（官方 Boss 原身份，或望月川原创「合龙班」档案），生命 ×%g、不足保底的抬到保底
     src = read_source(tuning)
-    relays = {"K1_Relay": ("断风游猎 · 追", "Galebreaker Chaser", "EnemyPreset_Boss_Speedy_Ice"),
-              "K2_Relay": ("断风游猎 · 伏", "Galebreaker Stalker", "EnemyPreset_Boss_Deng"),
-              "K3_Relay": ("断风游猎 · 守", "Galebreaker Warden", "EnemyPreset_Boss_BALeader")}
+    crew_rules = "Moonwatch/MoonwatchCrewRules.cs"
+    crews = {}
+    for token, zh, en_name, ident, pid in re.findall(
+            r'Make\("(Crew_\w+)", \w+, "([^"]+)", "([^"]+)", "(\w+)", "\w+",\s*"(EnemyPreset_\w+)"', read_source(crew_rules)):
+        crews[token] = (zh, en_name, pid, ident)
     english = load_english_names()
     seen = {}
     for turf, preset in re.findall(r'Chief\("(\w+)", "\w+", "(\w+)"', src) + \
@@ -698,9 +700,14 @@ def moonwatch(presets):
     for preset, turfs in sorted(seen.items()):
         r = Refs()
         r.literal(tuning, preset)
-        if preset in relays:
-            zh, en_name, pid = relays[preset]
+        icon = None
+        if preset in crews:
+            zh, en_name, pid, ident = crews[preset]
+            r.literal(crew_rules, zh)
+            r.literal(crew_rules, en_name)
+            r.literal(crew_rules, pid)
             base = sky_baseline_health(pid)
+            icon = "bossrush_moonwatch_" + ident.lower()
         else:
             pid = preset
             if pid not in presets:
@@ -712,7 +719,7 @@ def moonwatch(presets):
             base = pp["combatStats"]["health"]
         out.append(make("moonwatch-turf-" + preset[len("EnemyPreset_"):].lower().replace("_", "-") if preset.startswith("EnemyPreset_")
                         else "moonwatch-turf-" + preset.lower().replace("_", "-"), "moonwatch", "/maps/moonwatch-chiefs",
-                        (zh, en_name), presets, pid, max(base * mult, floor), r,
+                        (zh, en_name), presets, pid, max(base * mult, floor), r, icon=icon,
                         role=T("地盘头目（%d 处）" % len(turfs), "Territory boss (%d spot%s)" % (len(turfs), "" if len(turfs) == 1 else "s"))))
     return out
 

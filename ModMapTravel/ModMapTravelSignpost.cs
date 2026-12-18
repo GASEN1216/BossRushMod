@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BossRush.Utils;
 using Duckov.MiniMaps;
 using UnityEngine;
@@ -7,19 +8,38 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>
-    /// 出击图里的传送路牌：复用 Mod 已有的木路牌模型（基地里「传送路牌」用的同一件），
-    /// 读条钉上记号 = 官方信标的「激活」；钉过的路牌亮起一盏暖灯、交互收起、地图标记撤掉。
+    /// 出击图里的传送路牌：复用 Mod 已有的木路牌模型（基地里「传送路牌」用的同一件），放大到 1.6 倍；
+    /// 读条钉上记号 = 官方信标的「激活」。owner 2026-12-18：「开启的信标你要设置的足够大足够醒目，并且在地图里标注出来」——
+    /// 没钉的路牌立一道冲天的金色光柱、脚下一圈慢慢呼吸的光环和一盏大暖灯，M 图上用专属路牌图标标出；
+    /// 钉过的光柱和光环收起，只留一盏小灯，地图标记换成淡色「已钉」。
     /// </summary>
     internal sealed class ModMapTravelSignpost : MonoBehaviour
     {
         private const float MarkSeconds = 2f;
-        private static readonly float[] Radii = { 3f, 4.5f, 2.2f, 6f };
+        private const float ModelScale = 1.6f;
+        private const float BeamHeight = 18f;
+        private const float BeamWidth = 0.9f;
+        private const float RingRadius = 2.4f;
+        private const float RingWidth = 0.32f;
+        private const int IconSize = 64;
+        private static readonly Color BeaconColor = new Color(1f, 0.80f, 0.40f, 0.6f);
+        private static readonly Color LockedPinColor = new Color(1f, 0.84f, 0.36f, 1f);
+        private static readonly Color MarkedPinColor = new Color(0.86f, 0.80f, 0.66f, 1f);
+        private static Texture2D iconTexture;
+        private static Sprite iconSprite;
+        private static readonly float[] Radii = { 3f, 4.5f, 2.2f, 6f, 8f };
+        private const float SightDistance = 25f;
+        private const float BuildingGap = 3f;
+        /// <summary>路牌光圈（2.4 m）不碰撤离圈（1.65 m），再留 2 m 走动：锚在大巴、摆渡这类撤离点旁时也不压在撤离圈上。</summary>
+        private const float ExitGap = 6.5f;
 
         private ModMapTravelRuntimeModule module;
         private ModMapTravelDestination dest;
         private ModMapTravelSignpostInteractable interactable;
         private GameObject pin;
+        private bool pinMarked;
         private Light lamp;
+        private GameObject beacon;
 
         /// <summary>final=false 时世界根节点还没建好就先不放（下一秒再试），也不退到出生点旁。</summary>
         internal static ModMapTravelSignpost Place(ModMapTravelRuntimeModule module, ModMapTravelDestination dest, Scene scene, Vector3 playerAt, bool final)
@@ -32,6 +52,9 @@ namespace BossRush
                 if (root == null && !final) return null;
                 Vector3 at;
                 float yaw;
+                List<Bounds> fades = CollectFadeBounds(scene);
+                List<Vector3> exits = CollectExits(root);
+                Func<Vector3, bool> blocked = p => (dest.Forbidden != null && dest.Forbidden(p)) || NearExit(p, exits);
                 // 第一轮要头顶露天（俯视镜头看得见，不藏在棚子、楼板底下）；都不行再放宽。
                 for (int pass = 0; pass < 2; pass++)
                 {
@@ -41,12 +64,12 @@ namespace BossRush
                         foreach (string path in dest.Anchors)
                         {
                             Transform anchor = root.transform.Find(path);
-                            if (anchor != null && TryFindSpot(anchor.position, playerAt, needSky, out at, out yaw))
+                            if (anchor != null && TryFindSpot(anchor.position, playerAt, needSky, fades, blocked, out at, out yaw))
                                 return Spawn(module, dest, scene, root, at, yaw, path);
                         }
                     }
                     // 场景节点都落不下时立在出生点旁边，至少保证这一趟找得到、够得着。
-                    if (final && TryFindSpot(playerAt, playerAt, needSky, out at, out yaw)) return Spawn(module, dest, scene, root, at, yaw, "PlayerSpawn");
+                    if (final && TryFindSpot(playerAt, playerAt, needSky, fades, blocked, out at, out yaw)) return Spawn(module, dest, scene, root, at, yaw, "PlayerSpawn");
                 }
                 if (final) Debug.LogWarning("[ModMapTravel] " + dest.Id + " 找不到能立路牌的地方");
             }
@@ -59,9 +82,9 @@ namespace BossRush
 
         /// <summary>
         /// 锚点四周按半径一圈圈找：吸到导航面、从玩家出生处走得到、脚下和朝锚点那一侧都踩得到实地（导航面可能铺在河床、水面上）、
-        /// 高差不大、身边没墙、2.5 米内没有别的交互点；needSky 时头顶还要露天。
+        /// 高差不大、身边没墙、2.5 米内没有别的交互点；needSky 时头顶还要露天、俯视镜头看得到、光圈不压房子和大件摆设。
         /// </summary>
-        internal static bool TryFindSpot(Vector3 anchor, Vector3 reachFrom, bool needSky, out Vector3 at, out float yaw)
+        internal static bool TryFindSpot(Vector3 anchor, Vector3 reachFrom, bool needSky, List<Bounds> fades, Func<Vector3, bool> forbidden, out Vector3 at, out float yaw)
         {
             int interactMask = LayerMask.GetMask("Interactable");
             for (int r = 0; r < Radii.Length; r++)
@@ -73,6 +96,7 @@ namespace BossRush
                     Vector3 p;
                     if (!SpawnPositionHelper.TryResolveReachableFrom(candidate, reachFrom, 2f, 0f, out p)) continue;
                     if (Mathf.Abs(p.y - anchor.y) > 2.5f) continue;
+                    if (forbidden != null && forbidden(p)) continue;
                     Vector3 face = anchor - p;
                     face.y = 0f;
                     Vector3 approach = face.sqrMagnitude > 0.01f ? p + face.normalized * 1.2f : p;
@@ -80,6 +104,8 @@ namespace BossRush
                     if (Physics.CheckCapsule(p + Vector3.up * 0.7f, p + Vector3.up * 1.9f, 0.32f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     if (HasInteractableNear(p, interactMask)) continue;
                     if (needSky && Physics.Raycast(p + Vector3.up * 2.6f, Vector3.up, 12f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    if (needSky && !CameraSees(p, fades)) continue;
+                    if (needSky && !ClearOfBuildings(p, fades)) continue;
                     at = p;
                     yaw = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face).eulerAngles.y : 0f;
                     return true;
@@ -88,6 +114,84 @@ namespace BossRush
             at = Vector3.zero;
             yaw = 0f;
             return false;
+        }
+
+        /// <summary>
+        /// 俯视镜头朝路牌看过来的那条视线上不能有棚顶、楼、车厢：头顶露天还不够，镜头是斜着看的。
+        /// 2026-12-18 末班编组站实测路牌立在货棚檐下，棚顶只有画面没有碰撞体，射线查不到，主角走到棚外就看不见路牌和光柱。
+        /// 所以除了碰撞体，还对官方 OcclusionFadeObject（棚顶、屋顶、会淡出的墙）的画面范围做同一条视线检查。
+        /// 镜头方向取 Camera.main，没有就按 CameraArm 的全局俯仰 / 偏航。
+        /// </summary>
+        private static bool CameraSees(Vector3 p, List<Bounds> fades)
+        {
+            Camera cam = Camera.main;
+            Vector3 toCamera = (cam != null ? -cam.transform.forward : Quaternion.Euler(CameraArm.globalPitch, CameraArm.globalYaw, 0f) * Vector3.back).normalized;
+            Ray sight = new Ray(p + Vector3.up * 1.6f, toCamera);
+            RaycastHit[] hits = Physics.RaycastAll(sight, SightDistance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+                if (hits[i].collider != null && hits[i].collider.GetComponentInParent<CharacterMainControl>() == null) return false;
+            for (int i = 0; fades != null && i < fades.Count; i++)
+            {
+                float distance;
+                if (fades[i].IntersectRay(sight, out distance) && distance <= SightDistance) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 路牌连同地上光圈不压房子、棚子、车厢和大件摆设（owner 2026-12-18：「信标的位置不要遮挡其他建筑物」）：
+        /// 光圈范围内离地 0.5–3 米没有实体碰撞体；离会淡出的屋顶、墙的画面至少 <see cref="BuildingGap"/> 米。
+        /// </summary>
+        private static bool ClearOfBuildings(Vector3 p, List<Bounds> fades)
+        {
+            Collider[] near = Physics.OverlapBox(p + Vector3.up * 1.75f, new Vector3(RingRadius, 1.25f, RingRadius), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < near.Length; i++)
+                if (near[i] != null && near[i].GetComponentInParent<CharacterMainControl>() == null) return false;
+            for (int i = 0; fades != null && i < fades.Count; i++)
+            {
+                Bounds b = fades[i];
+                if (b.max.y < p.y + 1f) continue;
+                if (p.x > b.min.x - BuildingGap && p.x < b.max.x + BuildingGap && p.z > b.min.z - BuildingGap && p.z < b.max.z + BuildingGap) return false;
+            }
+            return true;
+        }
+
+        /// <summary>本图会被官方淡出的物件（棚顶、屋顶、遮挡墙）的画面范围；放路牌时只取一次。</summary>
+        /// <summary>本图的撤离点（世界根节点下 Markers/Exits 的子节点）；天空岛等没有这一组的图返回空表。</summary>
+        private static List<Vector3> CollectExits(GameObject root)
+        {
+            var exits = new List<Vector3>();
+            Transform group = root != null ? root.transform.Find("Markers/Exits") : null;
+            if (group != null)
+                foreach (Transform exit in group) exits.Add(exit.position);
+            return exits;
+        }
+
+        private static bool NearExit(Vector3 p, List<Vector3> exits)
+        {
+            for (int i = 0; i < exits.Count; i++)
+            {
+                float dx = exits[i].x - p.x, dz = exits[i].z - p.z;
+                if (dx * dx + dz * dz < ExitGap * ExitGap) return true;
+            }
+            return false;
+        }
+
+        private static List<Bounds> CollectFadeBounds(Scene scene)
+        {
+            var result = new List<Bounds>();
+            if (!scene.IsValid() || !scene.isLoaded) return result;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (OcclusionFadeObject fade in root.GetComponentsInChildren<OcclusionFadeObject>(true))
+                {
+                    Renderer[] renderers = fade.renderers;
+                    if (renderers == null || renderers.Length == 0) renderers = fade.GetComponentsInChildren<Renderer>(true);
+                    foreach (Renderer r in renderers)
+                        if (r != null) result.Add(r.bounds);
+                }
+            }
+            return result;
         }
 
         private static bool Grounded(Vector3 p)
@@ -118,6 +222,7 @@ namespace BossRush
             if (model != null)
             {
                 model.transform.SetParent(go.transform, true);
+                model.transform.localScale *= ModelScale;
                 // 硬实物配实体：去掉刚体（不被撞歪），碰撞体保持实心挡人。
                 foreach (Rigidbody body in model.GetComponentsInChildren<Rigidbody>(true)) UnityEngine.Object.Destroy(body);
                 bool solid = false;
@@ -125,9 +230,9 @@ namespace BossRush
                 if (!solid)
                 {
                     CapsuleCollider post = go.AddComponent<CapsuleCollider>();
-                    post.center = Vector3.up * 1.1f;
-                    post.radius = 0.18f;
-                    post.height = 2.2f;
+                    post.center = Vector3.up * 1.1f * ModelScale;
+                    post.radius = 0.18f * ModelScale;
+                    post.height = 2.2f * ModelScale;
                 }
             }
 
@@ -137,13 +242,15 @@ namespace BossRush
 
             var lampGo = new GameObject("Lamp");
             lampGo.transform.SetParent(go.transform, false);
-            lampGo.transform.localPosition = new Vector3(0f, 2.2f, 0f);
+            lampGo.transform.localPosition = new Vector3(0f, 2.2f * ModelScale, 0f);
             sign.lamp = lampGo.AddComponent<Light>();
             sign.lamp.type = LightType.Point;
             sign.lamp.color = new Color(1f, 0.78f, 0.46f, 1f);
             sign.lamp.range = 6f;
             sign.lamp.intensity = 1.8f;
             sign.lamp.shadows = LightShadows.None;
+
+            sign.beacon = BuildBeacon(go.transform, at);
 
             sign.interactable = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<ModMapTravelSignpostInteractable>(
                 go.transform, "Mark", Vector3.up * 0.9f, c => c.Bind(sign));
@@ -179,29 +286,74 @@ namespace BossRush
             if (module != null) module.Notify(text);
         }
 
-        /// <summary>按开放状态切换：没钉的有交互、有地图标记、灯灭；钉过的灯亮、交互与标记收起（同官方信标）。</summary>
+        /// <summary>按开放状态切换：没钉的立信标、有交互、地图上金色标记、灯灭；钉过的灯亮、信标与交互收起，地图标记换成淡色「已钉」。</summary>
         internal void Refresh()
         {
             bool unlocked = Unlocked;
             if (lamp != null) lamp.enabled = unlocked;
+            if (beacon != null) beacon.SetActive(!unlocked);
             if (interactable != null) interactable.gameObject.SetActive(!unlocked);
-            if (!unlocked && pin == null) pin = CreatePin();
-            else if (unlocked && pin != null) { UnityEngine.Object.Destroy(pin); pin = null; }
+            if (pin != null && pinMarked != unlocked) { UnityEngine.Object.Destroy(pin); pin = null; }
+            if (pin == null) { pin = CreatePin(unlocked); pinMarked = unlocked; }
         }
 
-        private GameObject CreatePin()
+        /// <summary>
+        /// 没钉时的信标表现，全部复用天空岛现成的表现件、不新增着色器：
+        /// 头目桩的光柱（<see cref="SkyIslandBossForge.ColumnLine"/>，底宽上收、顶端淡出）、
+        /// 撤离环同款的贴地呼吸光环（<see cref="SkyIslandGroundRingPulse"/>），外加一盏大暖灯。
+        /// 某一件画不出来只告警、路牌照常可用。
+        /// </summary>
+        private static GameObject BuildBeacon(Transform parent, Vector3 at)
+        {
+            var root = new GameObject("Beacon");
+            root.transform.SetParent(parent, false);
+            try
+            {
+                LineRenderer beam = SkyIslandBossForge.ColumnLine(root.transform, "Beam", BeamWidth, BeaconColor);
+                beam.SetPosition(0, at + Vector3.up * 0.2f);
+                beam.SetPosition(1, at + Vector3.up * BeamHeight);
+            }
+            catch (Exception e) { Debug.LogWarning("[ModMapTravel] 路牌光柱画不出来：" + e.Message); }
+            try
+            {
+                LineRenderer ring = SkyIslandGroundRing.Create(root.transform, Vector3.up * SkyIslandGroundRing.GroundLift);
+                if (ring.enabled)
+                {
+                    SkyIslandGroundRing.SetShape(ring, RingRadius, RingWidth, BeaconColor);
+                    SpriteRenderer fill = SkyIslandGroundRing.AddFill(ring, RingRadius, new Color(BeaconColor.r, BeaconColor.g, BeaconColor.b, 0f));
+                    SkyIslandGroundRingPulse.Attach(ring, RingWidth, BeaconColor, fill, 0.16f);
+                }
+                else UnityEngine.Object.Destroy(ring.gameObject);
+            }
+            catch (Exception e) { Debug.LogWarning("[ModMapTravel] 路牌光环画不出来：" + e.Message); }
+            var glowGo = new GameObject("Glow");
+            glowGo.transform.SetParent(root.transform, false);
+            glowGo.transform.localPosition = new Vector3(0f, 3f, 0f);
+            Light glow = glowGo.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = new Color(1f, 0.80f, 0.45f, 1f);
+            glow.range = 12f;
+            glow.intensity = 3f;
+            glow.shadows = LightShadows.None;
+            return root;
+        }
+
+        /// <summary>M 图标记：没钉的亮金色、放大；钉过的换淡色「已钉」，以后来这张图还认得路牌在哪。</summary>
+        private GameObject CreatePin(bool marked)
         {
             try
             {
-                string key = "BossRush_ModMapTravel_Pin_" + dest.Id;
-                LocalizationHelper.InjectLocalization(key, L10n.T("传送路牌（未钉）", "Travel Signpost (unmarked)"));
+                string key = "BossRush_ModMapTravel_Pin_" + dest.Id + (marked ? "_Marked" : "_Unmarked");
+                LocalizationHelper.InjectLocalization(key, marked
+                    ? L10n.T("传送路牌（已钉）", "Travel Signpost (marked)")
+                    : L10n.T("传送路牌（未钉）", "Travel Signpost (unmarked)"));
                 var go = new GameObject(key);
                 go.transform.SetParent(transform, false);
                 SimplePointOfInterest poi = go.AddComponent<SimplePointOfInterest>();
-                poi.Color = new Color(1f, 0.80f, 0.48f, 1f);
-                poi.ScaleFactor = 1.2f;
+                poi.Color = marked ? MarkedPinColor : LockedPinColor;
+                poi.ScaleFactor = marked ? 1f : 1.6f;
                 poi.IsArea = false;
-                poi.Setup(SkyIslandMapMarkers.ExitIcon(), key);
+                poi.Setup(PinIcon(), key);
                 return go;
             }
             catch (Exception e)
@@ -212,6 +364,55 @@ namespace BossRush
         }
 
         internal static float MarkTime { get { return MarkSeconds; } }
+
+        /// <summary>
+        /// 路牌专属的地图图标（不借官方出口图标，免得和撤离点混）：一道墨笔圈，圈里一块菱形信标立在短杆上。
+        /// 64×64 白色形状贴图（形状只在 alpha 里），官方地图按 POI 的 Color 染色；建不出来时返回 null，官方退回默认图标。
+        /// </summary>
+        internal static Sprite PinIcon()
+        {
+            if (iconSprite != null) return iconSprite;
+            try
+            {
+                iconTexture = new Texture2D(IconSize, IconSize, TextureFormat.RGBA32, true);
+                iconTexture.name = "BossRush_TravelSignpostIcon";
+                iconTexture.hideFlags = HideFlags.HideAndDontSave;
+                iconTexture.wrapMode = TextureWrapMode.Clamp;
+                iconTexture.filterMode = FilterMode.Bilinear;
+                var pixels = new Color32[IconSize * IconSize];
+                for (int y = 0; y < IconSize; y++)
+                    for (int x = 0; x < IconSize; x++)
+                    {
+                        float u = (x + 0.5f) / IconSize * 2f - 1f;
+                        float v = (y + 0.5f) / IconSize * 2f - 1f;
+                        float r = Mathf.Sqrt(u * u + v * v);
+                        float ring = Mathf.Clamp01(1f - Mathf.Abs(r - 0.82f) / 0.09f);
+                        float diamond = Mathf.Clamp01((0.36f - (Mathf.Abs(u) + Mathf.Abs(v - 0.16f))) / 0.05f);
+                        float post = Mathf.Abs(u) < 0.07f && v > -0.6f && v < -0.1f ? 1f : 0f;
+                        float alpha = Mathf.Max(ring, Mathf.Max(diamond, post));
+                        pixels[y * IconSize + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f));
+                    }
+                iconTexture.SetPixels32(pixels);
+                iconTexture.Apply(true, false);
+                iconSprite = Sprite.Create(iconTexture, new Rect(0f, 0f, IconSize, IconSize), new Vector2(0.5f, 0.5f), 100f);
+                iconSprite.name = "BossRush_TravelSignpostIcon";
+                iconSprite.hideFlags = HideFlags.HideAndDontSave;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[ModMapTravel] 路牌图标生成失败，用官方默认图标：" + e.Message);
+                ResetStaticCaches();
+            }
+            return iconSprite;
+        }
+
+        internal static void ResetStaticCaches()
+        {
+            if (iconSprite != null) UnityEngine.Object.Destroy(iconSprite);
+            if (iconTexture != null) UnityEngine.Object.Destroy(iconTexture);
+            iconSprite = null;
+            iconTexture = null;
+        }
     }
 
     /// <summary>路牌上的交互：读条 2 秒钉上记号。</summary>

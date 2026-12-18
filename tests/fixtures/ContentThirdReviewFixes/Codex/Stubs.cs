@@ -28,6 +28,7 @@ namespace BossRush {
         }
         internal static Identity ByKey(string key) { return null; }
         internal static readonly Identity[] Bosses = new Identity[0];
+        internal static readonly Identity[] Crew = new Identity[0];
     }
  class ZombieModeEnemyRuntimeMarker {public bool IsBoss;public ZombieModeBossKind BossKind;}
  class EnemyPresetInfo {public string name,displayName;public int team;}

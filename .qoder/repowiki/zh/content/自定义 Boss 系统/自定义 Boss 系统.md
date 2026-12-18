@@ -394,3 +394,23 @@ Boss BGM 由 `BossBgmCoordinator` 按 `(bossKey, owner)` 持有：同曲多 Boss
 - 全局 Boss 倍率与鸭王征程决战倍率乘在 `GunDamageMultiplier` / `MeleeDamageMultiplier` Stat 上；自制技能不走官方武器管线，改为按「当前 Stat / 刷怪基线」放大（`ResolveGunDamageScale` / `ResolveMeleeDamageScale`，夹在 0.1–5）。龙王、龙裔以各自 Config 的 `DamageMultiplier` 为基线；幽灵女巫在全局倍率之前读基线并交给控制器（普通与 Mode G 两条刷怪路径）。
 - 龙裔二阶段不再直接覆盖伤害 Stat，保留全局倍率。
 - 丧尸模式同场多 Boss 的伤害技能起手按 `BossSkillGlobalSpacingSeconds` 错开（`TryClaimZombieModeBossSkillWindow`），Boss 数量与奖励不变；Hunter 冲刺起手 0.3 → 0.45 s。
+
+## 2026-12-18 蚀日花冠基础生命 3000（COMPAT）
+
+owner 转新档玩家反馈「血厚伤害不高，像在打木桩」，拍板 [EclipseBloomRules.cs](file://Integration/EclipseBloom/EclipseBloomRules.cs) 的 `BaseHealth` 由 7500 降到 3000；花瓣占比 7.5%、每片护核 18% 不变。37 号地图版与 BossRush 池版都读这一个常量。
+
+## 2026-12-18 共用停手真正暂停官方行为树（COMPAT，行为修复）
+
+`BossAIController.Pause`（[DragonKingAbilityHelpers.cs](file://Integration/DragonKing/DragonKingAbilityHelpers.cs)）原先按 `AICharacterController` 上 BehaviourTree 类型的字段 `as Component` 去找要关的树，可那些字段是图资源（ScriptableObject），一个都找不到：只关了 AI 组件、收了枪，AI 子物体上的官方 FSM 照跑，会重新掏枪，头目边放招边开火。望月川合龙班子代理实机发现，owner 拍板「修，全部头目一起」。现在 `PauseGraphs()` 暂停 AI 子物体上正在跑的 `NodeCanvas.Framework.GraphOwner` 并记下，`Resume` 里 `ResumeGraphs()` 只对自己暂停的 `StartBehaviour()`，`Cleanup` 清空记录；删掉了旧的反射缓存。影响所有 `new BossAIController` 的地方：龙王、龙裔、幽灵女巫、蚀日花冠、沙暴冠军、天空岛各头目、望月川合龙班与道具眩晕。守卫 `tests/BossAIPauseGraphGuard.py`。
+
+隔离副本实测又发现一处：官方 `CharacterMainControl.SetPosition` 会经 ECM2 `CharacterMovement.SetPosition` 把角色 `SetActive` 关了再开，触发 `GraphOwner.OnEnable` → `StartBehaviour`，把刚暂停的图又启动了（头目放招里瞬移、扑击落地都会这样）。所以 `Pause` 还会经 `WatchGraphs(true)` 订阅静态事件 `GraphOwner.onOwnerBehaviourStateChange`：自己暂停过的图在停手期间又跑起来就立刻再 `PauseBehaviour()`；`Resume` 先退订再恢复，`Cleanup` 也退订。修完后在前奏守卫上实测：21 次停手、停手期间 1802 帧，开枪 0 次、图在跑的帧 0；恢复后照常开火。
+
+同日复审（独立审查）又改了两处，停手状态从控制器实例挪到角色身上的 `BossAIPauseLease`（同文件）：
+- 同一角色可能同时有两个控制器（头目自己出招 + 望月川道具震晕）。原先各记各的，先松手的会把 AI 和图提前放出来（出招途中又开枪），后松手的还会把被别人改过的 `defaultWeaponOut` 写回去。现在按角色计数：第一个 `Pause` 真停、原状只记一次，最后一个 `Resume` 才真恢复，`Cleanup` 只松一层。
+- 暂停中倒下时，静态事件订阅原先没人退。现在由租约订阅：宿主销毁就 `Release`，倒下就退订（倒下只退订不清记录，龙裔复活后最后一个 `Resume` 仍能放出图），这两条判断写在名单过滤之前；租约 `OnDestroy` 也 `Release`。望月川合龙班删掉了自己重复的那套图暂停，销毁时调 `aiControl.Cleanup()`；道具震晕的敌人倒下时 `Cleanup()`。
+- 隔离副本实测（仓库区两只官方 AI）：两个控制器叠着停手计数到 2，先松一个仍停着，瞬移后仍停着，最后一个松手时 AI、图与 `defaultWeaponOut`（True）都回到原样，静态订阅数归 0；另一只停手中被打死，订阅数当即归 0。
+
+前奏守卫的冲步落点（下段 `AnyGround`）同时加了落差上限 `SkyIslandBossContext.AnyGroundStep`（1.2 m）：官方地图上射线从 3 m 高往下打，可能先打到集装箱、棚顶，落差超了宁可不冲。
+
+同一次实测还查出天空岛前奏守卫（仓库区那只）在官方地图上从不扑击、不脱离：`SkyIslandBossForge.SnapToGround` 只认 `context.Root` 底下的地面，而官方仓库区的地不在前奏的 objectiveRoot 底下，落点全部判失败。`SkyIslandBossContext` 新增 `AnyGround` 开关，前奏流程置 true，任何实地都可落脚；岛上头目不变。守卫 `tests/SkyIslandPreludeGuard.py`，夹具 `tests/fixtures/SkyIslandEncounters` 断言前奏上下文带 `AnyGround`。
+

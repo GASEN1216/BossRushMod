@@ -266,5 +266,9 @@ namespace BossRush
         public const int MwModelDam = 500515; // 沙盘上的小坝
         public const int MwLaserReflector = 500516; // 激光测距反射镜
         public const int MwMoonChart = 500517; // 二十年的月位图
+        // 望月川原创头目「合龙班」三位各掉一件（MoonwatchCrewRules）：外形是官方原件，数值与名字是我们的
+        public const int MoonwatchCrewHardHat = 500518; // 合龙安全帽
+        public const int MoonwatchCrewJacket = 500519; // 合龙帆布褂
+        public const int MoonwatchCrewToolBag = 500520; // 合龙工具包
     }
 }

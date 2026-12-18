@@ -477,8 +477,6 @@ namespace BossRush
         private NNConstraint footing;
         private string stairRegion;
         private float stairProbe, stairRest;
-        private readonly Collider[] buried = new Collider[8];
-        private readonly RaycastHit[] between = new RaycastHit[8];
 
         // 厂房楼梯间的梯段走几级就到头（另一层的碰撞不在这一层）：往目的层方向走下 / 走上 0.4 m 就换层。
         // 观测井环梯每层走到井底平台换到下一层，下一层落在井口边，站上井口边回到上一层井底。
@@ -629,51 +627,6 @@ namespace BossRush
             player.SetPosition(landingPoint);
             surface = m.To;
             map?.Tick(landingPoint);
-        }
-
-        // 官方交互只在脚底上方 0.5 m 处查半径 0.3 m 的球，球心朝准星再挪 0.2 m；箱子的判定盒半宽约 0.47 m。
-        // 箱位埋在摊桌下、石堆里时人贴不过去：从最近的导航点朝箱位走，人身胶囊碰到东西的地方才是实际站位
-        // （导航点本身被挡就往回退到空处）。站位离箱位水平超过 0.4 m 的，把判定盒挪到离站位 0.35 m 处，
-        // 准星朝哪都够得着。隔墙、跨层、离得太远的不挪。
-        internal Vector3 Reachable(Vector3 at)
-        {
-            if (footing == null || !player) return at;
-            footing.graphMask = GraphMask.everything;
-            var hit = AstarPath.active.GetNearest(at, footing);
-            if (hit.node == null || Mathf.Abs(hit.position.y - at.y) > .6f) return at;
-            Vector3 stand = hit.position, flat = at - stand;
-            flat.y = 0;
-            float d = flat.magnitude;
-            if (d > 3f || d < .05f) return at;
-            flat /= d;
-            var body = player.GetComponent<ECM2.CharacterMovement>();
-            int mask = body ? body.collisionLayers.value : Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask.value;
-            if (Blocked(stand, mask))
-            {
-                int back = 0;
-                while (++back <= 30 && Blocked(stand - flat * (.05f * back), mask)) { }
-                if (back > 30) return at;
-                stand -= flat * (.05f * back);
-            }
-            else
-                for (float s = .05f; s <= d && !Blocked(stand + flat * .05f, mask); s += .05f) stand += flat * .05f;
-            if ((at - stand).x * (at - stand).x + (at - stand).z * (at - stand).z <= .16f) return at;
-            Vector3 to = stand + flat * .35f;
-            to.y = Mathf.Max(at.y, stand.y);
-            // 箱子自己埋着的那张摊桌、那堆石头不算隔断；中间另有墙或别的东西挡着才不挪。
-            int wall = Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask.value;
-            int own = Physics.OverlapBoxNonAlloc(at + Vector3.up * .3f, new Vector3(.45f, .25f, .45f), buried,
-                Quaternion.identity, wall, QueryTriggerInteraction.Ignore);
-            Vector3 from = at + Vector3.up * .3f, path = to - at;
-            int hits = Physics.RaycastNonAlloc(from, path, between, path.magnitude, wall, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < hits; i++)
-                if (Array.IndexOf(buried, between[i].collider, 0, own) < 0) return at;
-            return to;
-        }
-
-        private static bool Blocked(Vector3 feet, int mask)
-        {
-            return Physics.CheckCapsule(feet + Vector3.up * .56f, feet + Vector3.up * .72f, .28f, mask, QueryTriggerInteraction.Ignore);
         }
     }
 }

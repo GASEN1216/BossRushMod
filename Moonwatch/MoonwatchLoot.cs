@@ -379,7 +379,7 @@ namespace BossRush
                 box.Kind == Kind.Gantry && !winch.Landed) return false;
             box.Retry = Time.time + 3;
             string error;
-            var loot = SkyIslandRewardCrate.Build(stagedLoot, Reachable(box.Position), box.Marker ? box.Marker.eulerAngles.y : 0,
+            var loot = SkyIslandRewardCrate.Build(stagedLoot, Reachable(box.Position, box.Marker ? box.Marker.eulerAngles.y : 0), box.Marker ? box.Marker.eulerAngles.y : 0,
                 "MoonwatchLoot_" + box.Id, out error, true);
             if (!loot) return false;
             try

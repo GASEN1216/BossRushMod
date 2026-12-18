@@ -213,6 +213,9 @@
     "moonwatch-towerscope",
     "moonwatch-signalman",
     "moonwatch-taskforce",
+    "moonwatch-turf-crew-brace",
+    "moonwatch-turf-crew-closer",
+    "moonwatch-turf-crew-rammer",
     "moonwatch-turf-boss-3shot",
     "moonwatch-turf-boss-alex",
     "moonwatch-turf-boss-arcade",
@@ -239,10 +242,7 @@
     "moonwatch-turf-boss-tagilla",
     "moonwatch-turf-boss-vida",
     "moonwatch-turf-boss-xing",
-    "moonwatch-turf-prison-boss",
-    "moonwatch-turf-k1-relay",
-    "moonwatch-turf-k2-relay",
-    "moonwatch-turf-k3-relay"
+    "moonwatch-turf-prison-boss"
    ],
    "note": {
     "zh": "具名头目不足 1000 血的抬到 1000；守备与头目手下的底模和天空岛小兵一样从上面那张官方 Boss 表里按岗位抽，数值同样 ×1.5。",
@@ -481,7 +481,7 @@
    "zh": "蚀日花冠",
    "en": "Eclipse Bloom",
    "page": "/bosses/eclipse-bloom",
-   "health": 7500,
+   "health": 3000,
    "elements": {
     "physics": 0.8,
     "fire": 0.8,
@@ -509,7 +509,7 @@
     {
      "file": "Integration/EclipseBloom/EclipseBloomRules.cs",
      "symbol": "BaseHealth",
-     "value": 7500
+     "value": 3000
     },
     {
      "file": "Integration/EclipseBloom/EclipseBloomBoss.cs",
@@ -4778,6 +4778,182 @@
    }
   },
   {
+   "id": "moonwatch-turf-crew-brace",
+   "group": "moonwatch",
+   "zh": "合龙班 · 顶",
+   "en": "Closure Crew · Brace",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_BALeader",
+    "zh": "BA队长",
+    "nameKey": "Cname_BALeader"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Crew_Brace"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "合龙班 · 顶"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "Closure Crew · Brace"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "EnemyPreset_Boss_BALeader"
+    }
+   ],
+   "icon": "bossrush_moonwatch_crewbrace",
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-crew-closer",
+   "group": "moonwatch",
+   "zh": "合龙班 · 合",
+   "en": "Closure Crew · Closer",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [],
+   "base": {
+    "preset": "EnemyPreset_Boss_Killa",
+    "zh": "Killa",
+    "nameKey": "Cname_Killa"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Crew_Closer"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "合龙班 · 合"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "Closure Crew · Closer"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "EnemyPreset_Boss_Killa"
+    }
+   ],
+   "icon": "bossrush_moonwatch_crewcloser",
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "无"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "none"
+    }
+   }
+  },
+  {
+   "id": "moonwatch-turf-crew-rammer",
+   "group": "moonwatch",
+   "zh": "合龙班 · 夯",
+   "en": "Closure Crew · Rammer",
+   "page": "/maps/moonwatch-chiefs",
+   "health": 1000,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Pain"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Boss_Tagilla",
+    "zh": "Tagilla",
+    "nameKey": "Cname_Tagilla"
+   },
+   "refs": [
+    {
+     "file": "Moonwatch/MoonwatchCombatTuning.cs",
+     "literal": "Crew_Rammer"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "合龙班 · 夯"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "Closure Crew · Rammer"
+    },
+    {
+     "file": "Moonwatch/MoonwatchCrewRules.cs",
+     "literal": "EnemyPreset_Boss_Tagilla"
+    }
+   ],
+   "icon": "bossrush_moonwatch_crewrammer",
+   "role": {
+    "zh": "地盘头目（1 处）",
+    "en": "Territory boss (1 spot)"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "疼痛"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Pain"
+    }
+   }
+  },
+  {
    "id": "moonwatch-turf-boss-3shot",
    "group": "moonwatch",
    "zh": "三枪哥",
@@ -6007,143 +6183,6 @@
     {
      "file": "Moonwatch/MoonwatchCombatTuning.cs",
      "literal": "EnemyPreset_Prison_Boss"
-    }
-   ],
-   "role": {
-    "zh": "地盘头目（1 处）",
-    "en": "Territory boss (1 spot)"
-   },
-   "summary": {
-    "zh": {
-     "resist": "无",
-     "weak": "无",
-     "status": "无"
-    },
-    "en": {
-     "resist": "none",
-     "weak": "none",
-     "status": "none"
-    }
-   }
-  },
-  {
-   "id": "moonwatch-turf-k1-relay",
-   "group": "moonwatch",
-   "zh": "断风游猎 · 追",
-   "en": "Galebreaker Chaser",
-   "page": "/maps/moonwatch-chiefs",
-   "health": 1000,
-   "elements": {
-    "physics": 0.9,
-    "fire": 0.75,
-    "ice": 0.5,
-    "poison": 1.5,
-    "electricity": 1,
-    "space": 1.5,
-    "ghost": 1
-   },
-   "status": [
-    "Freeze"
-   ],
-   "base": {
-    "preset": "EnemyPreset_Boss_Speedy_Ice",
-    "zh": "急冻团长",
-    "nameKey": "Cname_Speedy_Ice"
-   },
-   "refs": [
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "K1_Relay"
-    }
-   ],
-   "role": {
-    "zh": "地盘头目（1 处）",
-    "en": "Territory boss (1 spot)"
-   },
-   "summary": {
-    "zh": {
-     "resist": "冰 ×0.5；火 ×0.75；物理 ×0.9",
-     "weak": "毒、空间 ×1.5",
-     "status": "冰冻"
-    },
-    "en": {
-     "resist": "Ice ×0.5; Fire ×0.75; Physical ×0.9",
-     "weak": "Poison, Space ×1.5",
-     "status": "Chilled"
-    }
-   }
-  },
-  {
-   "id": "moonwatch-turf-k2-relay",
-   "group": "moonwatch",
-   "zh": "断风游猎 · 伏",
-   "en": "Galebreaker Stalker",
-   "page": "/maps/moonwatch-chiefs",
-   "health": 1000,
-   "elements": {
-    "physics": 1,
-    "fire": 1,
-    "ice": 1,
-    "poison": 1,
-    "electricity": 1,
-    "space": 2,
-    "ghost": 1
-   },
-   "status": [],
-   "base": {
-    "preset": "EnemyPreset_Boss_Deng",
-    "zh": "劳登",
-    "nameKey": "Cname_Boss_Sniper"
-   },
-   "refs": [
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "K2_Relay"
-    }
-   ],
-   "role": {
-    "zh": "地盘头目（1 处）",
-    "en": "Territory boss (1 spot)"
-   },
-   "summary": {
-    "zh": {
-     "resist": "无",
-     "weak": "空间 ×2",
-     "status": "无"
-    },
-    "en": {
-     "resist": "none",
-     "weak": "Space ×2",
-     "status": "none"
-    }
-   }
-  },
-  {
-   "id": "moonwatch-turf-k3-relay",
-   "group": "moonwatch",
-   "zh": "断风游猎 · 守",
-   "en": "Galebreaker Warden",
-   "page": "/maps/moonwatch-chiefs",
-   "health": 1000,
-   "elements": {
-    "physics": 1,
-    "fire": 1,
-    "ice": 1,
-    "poison": 1,
-    "electricity": 1,
-    "space": 1,
-    "ghost": 1
-   },
-   "status": [],
-   "base": {
-    "preset": "EnemyPreset_Boss_BALeader",
-    "zh": "BA队长",
-    "nameKey": "Cname_BALeader"
-   },
-   "refs": [
-    {
-     "file": "Moonwatch/MoonwatchCombatTuning.cs",
-     "literal": "K3_Relay"
     }
    ],
    "role": {

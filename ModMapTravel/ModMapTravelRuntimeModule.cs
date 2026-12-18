@@ -1,5 +1,4 @@
 using System;
-using Cysharp.Threading.Tasks;
 using Saves;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -17,10 +16,6 @@ namespace BossRush
         private const int MaxPlaceAttempts = 20;
         /// <summary>付了钱、还没离开基地的那段时间里，出发失败就退钱；超过这个时长不再认。</summary>
         private const float RefundWindowSeconds = 180f;
-        /// <summary>末班编组站只能在出击途中转车：快速出发先进仓库区，站稳这么久后自动转车。</summary>
-        private const string TransferSceneId = "Level_HiddenWarehouse_Main";
-        private const float TransferSettleSeconds = 1.2f;
-        private const float TransferTimeoutSeconds = 240f;
 
         private static ModMapTravelRuntimeModule current;
         /// <summary>潮闸镇、望月川的出发要带上各自模块的光照准备，由它们在 OnAwake 里登记、OnDestroy 里撤掉。</summary>
@@ -36,10 +31,6 @@ namespace BossRush
         private long refundAmount;
         private int refundScene;
         private float refundUntil;
-        private bool transferPending;
-        private long transferFee;
-        private int transferFromScene;
-        private float transferDeadline, transferReadyAt;
 
         public override string ModuleName { get { return "ModMapTravel"; } }
 
@@ -60,7 +51,6 @@ namespace BossRush
             persistence = null;
             data = null;
             refundAmount = 0;
-            transferPending = false;
             if (current == this) current = null;
             ResetStaticCaches();
         }
@@ -69,6 +59,7 @@ namespace BossRush
         {
             Array.Clear(departures, 0, departures.Length);
             ModMapTravelSelection.ResetStaticCaches();
+            ModMapTravelSignpost.ResetStaticCaches();
         }
 
         internal static void RegisterDeparture(string id, Action<Action<string, bool>> depart)
@@ -95,7 +86,6 @@ namespace BossRush
             if (persistence == null) return;
             persistence.Tick();
             if (refundAmount > 0) TickRefund();
-            if (transferPending) TickTransfer();
             float now = Time.unscaledTime;
             if (now < nextScan) return;
             nextScan = now + ScanInterval;
@@ -144,7 +134,7 @@ namespace BossRush
             reason = null;
             if (dest == null || owner == null || !ModMapTravelCatalog.Offered(dest)) { reason = Text.Unavailable; return false; }
             if (!IsUnlocked(dest.Id)) { reason = Text.Locked(dest); return false; }
-            if (refundAmount > 0 || transferPending) { reason = Text.Busy; return false; }
+            if (refundAmount > 0) { reason = Text.Busy; return false; }
             string id = dest.Id;
             if (id == LastShiftRaidScene.SceneId) return LastShiftSession.CanEnter(owner, false, out reason);
             if (id == TidegateRaidScene.SceneId) return departures[IndexOf(id)] != null ? TidegateSession.CanEnter(owner, out reason) : Fail(out reason);
@@ -171,7 +161,8 @@ namespace BossRush
             try
             {
                 string id = dest.Id, reason;
-                if (id == LastShiftRaidScene.SceneId) StartTransfer(paid);
+                // 末班编组站和潮闸镇、望月川一样登记成出击图：从基地直接进，官方 LevelManager 在本图开新一趟出击。
+                if (id == LastShiftRaidScene.SceneId) LastShiftSession.Enter(owner, report, false);
                 else if (id == SkyIslandSceneReferenceBridge.SceneId)
                 {
                     if (!SkyIslandPreludeFlow.TryPrepareActiveDeparture(out reason)) { report(reason ?? Text.Unavailable, true); return; }
@@ -187,7 +178,6 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                transferPending = false;
                 Debug.LogWarning("[ModMapTravel] 出发失败 " + dest.Id + "：" + e);
                 report(Text.Unavailable, true);
             }
@@ -214,58 +204,6 @@ namespace BossRush
                 if (refunded) message = (string.IsNullOrEmpty(message) ? "" : message + "\n") + Text.Refunded(amount);
             }
             Notify(message);
-        }
-
-        /// <summary>末班编组站：先照官方出发进仓库区（剪票口那条路本来也是从仓库区转车），站稳后由 <see cref="TickTransfer"/> 接着转车。</summary>
-        private void StartTransfer(long paid)
-        {
-            transferPending = true;
-            transferFee = paid;
-            transferFromScene = SceneManager.GetActiveScene().handle;
-            transferDeadline = Time.unscaledTime + TransferTimeoutSeconds;
-            transferReadyAt = 0f;
-            LevelManager.loadLevelBeaconIndex = 0;
-            SceneLoader.Instance.LoadScene(TransferSceneId, null, false).Forget();
-        }
-
-        private void TickTransfer()
-        {
-            float now = Time.unscaledTime;
-            Scene scene = SceneManager.GetActiveScene();
-            ModMapTravelDestination dest = ModMapTravelCatalog.Find(LastShiftRaidScene.SceneId);
-            if (now > transferDeadline)
-            {
-                transferPending = false;
-                // 一直没离开基地（加载没起来）就退钱；已经离开基地的不退。
-                bool stillHome = scene.handle == transferFromScene && !SceneLoader.IsSceneLoading;
-                bool refunded = stillHome && BossRushMoneyTransfer.TryAdd(transferFee, "ModMapTravel");
-                Debug.LogWarning("[ModMapTravel] 转车超时，没有进到仓库区 refunded=" + refunded);
-                Notify(refunded ? Text.TransferFailed + "\n" + Text.Refunded(transferFee) : Text.TransferFailed);
-                return;
-            }
-            if (scene.handle == transferFromScene || SceneLoader.IsSceneLoading || !LevelManager.LevelInited
-                || CharacterMainControl.Main == null || LevelManager.Instance == null)
-            {
-                transferReadyAt = 0f;
-                return;
-            }
-            if (!LevelManager.Instance.IsRaidMap || !string.IsNullOrEmpty(FieldAdventureSupport.ModRaidSceneIdOf(scene)))
-            {
-                // 没落在仓库区（回了基地或别处）：这趟作罢，钱已随离开基地生效，不再转车。
-                transferPending = false;
-                Debug.LogWarning("[ModMapTravel] 转车落点不是仓库区出击：" + scene.name);
-                Notify(Text.TransferFailed);
-                return;
-            }
-            if (transferReadyAt <= 0f) { transferReadyAt = now + TransferSettleSeconds; return; }
-            if (now < transferReadyAt) return;
-            transferPending = false;
-            // 转车这一步失败（还没开始切场景）就把入场费退回，玩家人在仓库区，还能自己去剪票口。
-            refundAmount = transferFee;
-            refundScene = scene.handle;
-            refundUntil = now + RefundWindowSeconds;
-            Debug.Log("[ModMapTravel] TRANSFER " + LastShiftRaidScene.SceneId + " from " + scene.name);
-            LastShiftSession.Enter(owner, (message, error) => Report(dest, message, error));
         }
 
         private bool StillInBase()
@@ -319,7 +257,6 @@ namespace BossRush
                 return L10n.T("路牌钉好了。回基地打开出发地图，就能直接去" + d.NameCN + "（每趟入场费 " + d.Fee + "）。",
                     "Signpost marked. Back at base, pick " + d.NameEN + " straight from the departure map (entry fee " + d.Fee + " per trip).");
             }
-            internal static string TransferFailed { get { return L10n.T("没赶上转车，这趟没去成末班编组站。", "Missed the transfer, so this trip didn't reach Last Shift Yard."); } }
             internal static string MarkFailed { get { return L10n.T("记号没钉上，缓口气再试。", "Couldn't mark it just now. Try again in a moment."); } }
         }
     }

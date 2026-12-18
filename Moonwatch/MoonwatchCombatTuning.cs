@@ -46,10 +46,22 @@ namespace BossRush
             new Identity("xinhao", "Signalman", "信号员", "Signalman", 700, MapBossIds.MoonwatchSignalman),
         };
 
+        /// <summary>
+        /// 合龙班三位地盘头目的身份（图鉴收录、锁定卡与立绘按这一行认；招式与配装在 <see cref="MoonwatchCrewRules"/>）。
+        /// 不进 <see cref="Bosses"/>：那张表是 16 位具名头目，带地图 Boss 号、奖励序号与专属配乐。
+        /// </summary>
+        internal static readonly Identity[] Crew =
+        {
+            new Identity("mixing", "CrewRammer", "合龙班 · 夯", "Closure Crew · Rammer", 1000, null),
+            new Identity("village", "CrewCloser", "合龙班 · 合", "Closure Crew · Closer", 1000, null),
+            new Identity("w_silo", "CrewBrace", "合龙班 · 顶", "Closure Crew · Brace", 1000, null),
+        };
+
         internal static Identity ByKey(string key)
         {
             if (!MoonwatchRaidScene.Enabled || key == null || !key.StartsWith("BossRush_Moonwatch_", StringComparison.Ordinal)) return null;
             foreach (var row in Bosses) if (row.Key == key) return row;
+            foreach (var row in Crew) if (row.Key == key) return row;
             return null;
         }
 
@@ -63,7 +75,8 @@ namespace BossRush
         /// 地盘表（owner 2026-12-17「一小片地盘都要有头目」）。片区按设计稿 layout.js 与各区建筑表划分，避开出生点、撤离点、
         /// 居民家门口、集市和救助站。Holder 是 16 位具名头目的点位名：那片由他守着，本表不再刷人；卫队长那一行例外，
         /// 他不在的那 40% 由本行 Preset 顶上。其余每片每趟刷一位，带 Escorts 名手下。
-        /// Preset 是官方 Boss preset（保留官方名字、外形与图鉴立绘，Boss 池准入同天空岛），或天空岛断风游猎档案 K1_Relay / K2_Relay / K3_Relay。
+        /// Preset 是官方 Boss preset（保留官方名字、外形与图鉴立绘，Boss 池准入同天空岛），或望月川原创头目「合龙班」的档案
+        /// Crew_Rammer / Crew_Closer / Crew_Brace（owner 2026-12-18：照断风游猎的板子新做，见 <see cref="MoonwatchCrewRules"/>）。
         /// </summary>
         internal sealed class Turf
         {
@@ -96,16 +109,16 @@ namespace BossRush
             Chief("crest_east", "main", "EnemyPreset_Boss_3Shot", 173.5f, 10, 154, 2),        // 坝顶东 · 值班亭
             Chief("island", "main", "EnemyPreset_Boss_ServerGuardian", 108, 2.5f, 103, 2),    // 河心岛 · 中控楼
             Chief("barracks", "main", "EnemyPreset_Boss_Grenade", 42, 5, 107, 2),             // 守备营与岗楼
-            Chief("mixing", "main", "K3_Relay", 36.7f, 3, 75, 2),                              // 拌合站：断风游猎 · 守
+            Chief("mixing", "main", "Crew_Rammer", 36.7f, 3, 75, 2),                           // 拌合站：合龙班 · 夯
             Chief("switchyard", "main", "EnemyPreset_Boss_SenorEngineer", 175, 6, 124, 2),    // 开关站
-            Chief("village", "main", "K2_Relay", 162, 4.2f, 58.5f, 2),                         // 职工村：断风游猎 · 伏
+            Chief("village", "main", "Crew_Closer", 162, 4.2f, 58.5f, 2),                      // 职工村：合龙班 · 合
             Chief("beach", "main", "EnemyPreset_Boss_RPG", 60, 1.7f, 36, 2),                  // 河滩
             Chief("tollgate", "main", "EnemyPreset_Boss_Roadblock", 24, 2.5f, 12, 2),          // 收费站
             Chief("filmset", "main", "EnemyPreset_Boss_LionHead", 186, 2.5f, 19, 2),           // 片场
             // 西区 · 水泥厂
             Held("kiln", "main", "baitouweng"), Held("ash_yard", "main", "genjiao"), Held("quarry", "main", "baopo"),
             Chief("w_dorm", "main", "EnemyPreset_Boss_ShortEagle", -172, 5, -90, 2),           // 职工宿舍与食堂、磅房
-            Chief("w_silo", "main", "K1_Relay", -40, 7.5f, 107, 2),                            // 筒仓与管道区：断风游猎 · 追
+            Chief("w_silo", "main", "Crew_Brace", -40, 7.5f, 107, 2),                          // 筒仓与管道区：合龙班 · 顶
             Chief("w_raw", "main", "EnemyPreset_Boss_Tagilla", -44, 4.6f, 24, 2),             // 原料仓
             // 西南 · 林场与救助站（救助站门房是居民的家，不放）
             Held("sawmill", "main", "taosuo"), Held("sawmill_yard", "main", "jugong"), Held("pens", "main", "shaozi"),
@@ -136,11 +149,11 @@ namespace BossRush
             Chief("soundstage", "soundstage", "EnemyPreset_Boss_Arcade", 1651, 0, 20, 1),     // 片场地下摄影棚
         };
 
-        /// <summary>地盘头目的名字：断风游猎按天空岛档案，官方 Boss 按官方名字。</summary>
+        /// <summary>地盘头目的名字：合龙班按自己的档案，官方 Boss 按官方名字。</summary>
         internal static string TurfName(Turf turf)
         {
-            SkyIslandBossProfile profile = SkyIslandBossRules.Find(turf.Preset, 0);
-            if (profile != null) return SkyIslandBossRules.Name(profile);
+            MoonwatchCrewRules.Profile crew = MoonwatchCrewRules.Find(turf.Preset);
+            if (crew != null) return MoonwatchCrewRules.Name(crew);
             CharacterRandomPreset preset = BestiaryData.OfficialPreset(turf.Preset);
             return preset ? preset.DisplayName : L10n.T("头目", "Boss");
         }
@@ -149,6 +162,7 @@ namespace BossRush
         internal static void Localize()
         {
             foreach (var row in Bosses) LocalizationHelper.InjectLocalization(row.Key, row.Name);
+            foreach (var row in Crew) LocalizationHelper.InjectLocalization(row.Key, row.Name);
             string[] names = { L10n.T("巡坝员","Dam Patroller"), L10n.T("守备兵","Garrison Trooper"),
                 L10n.T("岗楼哨兵","Tower Sentry"), L10n.T("抢修工","Repair Crew"),
                 L10n.T("厂房警卫","Plant Guard"), L10n.T("卫队","Captain's Escort"), L10n.T("押运员","Escort Guard") };
@@ -224,7 +238,7 @@ namespace BossRush
         /// <summary>
         /// 生成前改克隆：数值走天空岛同一个入口（SkyIslandCombatPreset，×1.5、感知 ×1.5、头目档生命保底 1000 后乘难度），
         /// 从未改动的 source 取基准，重试不会复利。普通守备的底模是官方 Boss 池里按岗位固定抽的一位，掉落与经验换回拾荒者口径；
-        /// 行动队保留官方 USEC 身份，地盘头目保留官方 Boss（或断风游猎档案）的身份与掉落。
+        /// 行动队保留官方 USEC 身份，地盘头目保留官方 Boss 的身份与掉落（合龙班的名字与专属装备由 MoonwatchCrewChief 装配时换上）。
         /// </summary>
         internal static void Tune(CharacterRandomPreset clone, CharacterRandomPreset source, SkyIslandCombatBaseline baseline,
             Identity boss, Role role, CharacterRandomPreset scav, float bossHealth)

@@ -87,14 +87,52 @@ def main():
             or "SkyIslandPreludeFlow.TryPrepareActiveDeparture(out reason)" not in module:
         errors.append("天空岛快速出发要走码头同一个出发前收尾")
 
-    transfer = module.split("private void StartTransfer(", 1)[-1].split("private bool StillInBase()", 1)[0]
+    # 末班编组站和潮闸镇、望月川一样从基地直达（owner 2026-12-18：「火车站也请你改一下代码使得其不用中转地图」）。
+    lastshift = read("LastShiftYard/LastShiftSession.cs")
     if "LastShiftSession.CanEnter(owner, false, out reason)" not in module \
-            or 'TransferSceneId = "Level_HiddenWarehouse_Main"' not in module \
-            or "SceneLoader.Instance.LoadScene(TransferSceneId" not in transfer \
-            or "LastShiftSession.Enter(owner," not in transfer:
-        errors.append("末班编组站只能出击途中转车：快速出发要先进仓库区、站稳后再走 LastShiftSession.Enter")
-    if "if (!requireRaid) return true;" not in read("LastShiftYard/LastShiftSession.cs"):
-        errors.append("LastShiftSession.CanEnter 要能只核出发前的通用条件")
+            or "LastShiftSession.Enter(owner, report, false)" not in module:
+        errors.append("末班编组站快速出发要从基地直达：CanEnter / Enter 都传 requireRaid=false")
+    if "Level_HiddenWarehouse" in module:
+        errors.append("末班编组站快速出发不再经仓库区转车")
+    if "if (requireRaid && (LevelManager.Instance == null || !LevelManager.Instance.IsRaidMap || RaidUtilities.CurrentRaid.ended))" not in lastshift \
+            or "Enter(owner, status, true);" not in lastshift:
+        errors.append("LastShiftSession 只在 requireRaid 时要求正在出击；剪票口那条路照旧要求出击途中")
+    # 列表顺序（owner 2026-12-18）：潮闸镇、末班编组站、天空岛、望月川。
+    # 从基地直达时仓库区没加载：建站借太阳要先仓库、再基地户外、最后官方渲染组件，不能只认仓库场景。
+    m = re.search(r"private static void PrepareLighting\(RaidOfficialLighting lighting\)\s*\{(.*?)\n        \}", lastshift, re.S)
+    body = m.group(1) if m else ""
+    steps = [body.find(t) for t in ("LastShiftEntryPoint.SceneName", "BaseOutdoorScene", "lighting.PrepareNative()")]
+    if "PrepareLighting(lighting);" not in lastshift or "lighting.Prepare(SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName));" in lastshift \
+            or min(steps) < 0 or steps != sorted(steps) or 'BaseOutdoorScene = "Base_SceneV2"' not in lastshift:
+        errors.append("末班编组站从基地直达时要按 仓库区 → 基地户外 → PrepareNative 借官方太阳")
+    sign = read("ModMapTravel/ModMapTravelSignpost.cs")
+    if "if (needSky && !CameraSees(p, fades)) continue;" not in sign or "-cam.transform.forward" not in sign or "OcclusionFadeObject" not in sign:
+        errors.append("路牌第一轮选点要俯视镜头看得到（镜头视线上没有棚顶、楼挡着）")
+    if "if (needSky && !ClearOfBuildings(p, fades)) continue;" not in sign or "Physics.OverlapBox(p + Vector3.up * 1.75f, new Vector3(RingRadius, 1.25f, RingRadius)" not in sign:
+        errors.append("路牌第一轮选点要光圈不压房子、棚子和大件摆设（owner 2026-12-18）")
+    if "Forbidden = NearLastShiftTrack" not in catalog or "LastShiftTimetable.InEnvelope(p.x + side * 1.5, -p.z, line)" not in catalog \
+            or "if (forbidden != null && forbidden(p)) continue;" not in sign:
+        errors.append("末班编组站的路牌要避开列车行车包络（外加 1.5 米）")
+    # 路牌不压撤离圈（owner 2026-12-18「要放在符合逻辑的地方」：望月川锚在游客中心大巴前坪，不能盖住大巴撤离圈）。
+    if "Func<Vector3, bool> blocked = p => (dest.Forbidden != null && dest.Forbidden(p)) || NearExit(p, exits);" not in sign \
+            or 'root.transform.Find("Markers/Exits")' not in sign or "ExitGap = 6.5f" not in sign \
+            or "TryFindSpot(anchor.position, playerAt, needSky, fades, blocked, out at, out yaw)" not in sign:
+        errors.append("路牌要离撤离点至少 6.5 米（光圈不压撤离圈）")
+    if '"Markers/POI/POI_广场"' not in catalog or '"Markers/Exits/bus"' not in catalog or '"Markers/POI/POI_poi_platformE"' not in catalog:
+        errors.append("路牌锚点要是广场、站台、游客中心前坪这类该有指路牌的地方（隔离副本截图挑定）")
+    # 卡片按自身比例裁正中一条，不把整张预览图压扁（owner 2026-12-18 看实机截图：月亮球、017 车头被压成椭圆）；裁出的图随条目销毁。
+    fit = selection.split("private static void FitCardImage(", 1)[-1].split("internal static void OnLockedClick(", 1)[0]
+    if "BossRushMapSelectionHelper.UpdateEntryThumbnailWithImage(entry, dest.Preview);\n                        FitCardImage(entry, dest.Preview);" not in selection.replace("\r\n", "\n") \
+            or "if (w / h < aspect) h = w / aspect; else w = h * aspect;" not in fit or "Sprite.Create(full.texture," not in fit \
+            or "if (CardSprite != null) Destroy(CardSprite);" not in selection:
+        errors.append("快速出发卡片要按卡片比例裁预览图正中一条（不压扁），裁出的 Sprite 随条目销毁")
+    order = [catalog.find("Id = " + k) for k in ("TidegateRaidScene", "LastShiftRaidScene", "SkyIslandSceneReferenceBridge", "MoonwatchRaidScene")]
+    if min(order) < 0 or order != sorted(order):
+        errors.append("快速出发列表顺序应为潮闸镇、末班编组站、天空岛、望月川")
+    # 信标要醒目、地图要标出来：没钉时光柱光环，M 图用专属路牌图标（不借出口图标）。
+    if "sign.beacon = BuildBeacon(" not in signpost or "if (beacon != null) beacon.SetActive(!unlocked);" not in signpost \
+            or "poi.Setup(PinIcon(), key);" not in signpost or "ExitIcon()" in signpost:
+        errors.append("没钉的路牌要有光柱光环，M 图标记要用专属路牌图标")
     if "SpawnPositionHelper.TryResolveReachableFrom(candidate, reachFrom," not in signpost \
             or "TryFindSpot(anchor.position, playerAt," not in signpost:
         errors.append("路牌位置要吸到导航面，并且从玩家出生处走得到")

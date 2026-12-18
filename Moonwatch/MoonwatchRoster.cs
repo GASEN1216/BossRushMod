@@ -268,14 +268,14 @@ namespace BossRush
                 Vector3 position;
                 string layer = p.Region == "main" ? p.Surface : p.Region;
                 if (!TryLanding(layer, p.Home, out position)) throw new InvalidOperationException("落点不可达 " + p.Home);
-                // 断风游猎走天空岛同一份档案（数值参照、身份、专属装备与掉落）；其余地盘头目是官方 Boss 原身份。
-                string relay = p.Turf != null && SkyIslandBossRules.Find(p.Turf.Preset, 0) != null ? p.Turf.Preset : null;
-                var source = GuardSource(p, relay);
+                // 合龙班三位走自己的档案（数值参照、身份、专属装备与掉落、招式）；其余地盘头目是官方 Boss 原身份。
+                var crew = p.Turf != null ? MoonwatchCrewRules.Find(p.Turf.Preset) : null;
+                var source = GuardSource(p, crew);
                 if (!source) throw new InvalidOperationException("底模缺失 " + p.Id);
                 string preset = source.name;
                 copy = Instantiate(source);
                 copy.name = source.name + "(Clone) BossRush_Moonwatch_" + p.Id;
-                MoonwatchCombatTuning.Tune(copy, source, relay != null ? SkyIslandCombatBalance.For(relay, 0, SkyIslandEnemyTier.Chief) : null,
+                MoonwatchCombatTuning.Tune(copy, source, crew != null ? SkyIslandCombatBalance.Find(crew.Boss.VanillaPresetId) : null,
                     p.Boss, p.Role, BestiaryData.OfficialPreset("EnemyPreset_Scav"), host.GetBossHealthMultiplier());
                 if (Civilian(p)) copy.team = Teams.middle;
                 actor = await copy.CreateCharacterAsync(position, Vector3.forward, -1, null, false);
@@ -295,9 +295,10 @@ namespace BossRush
                 actor.transform.SetParent(root.transform, true);
                 actor.gameObject.AddComponent<TidegatePresetOwner>().Preset = copy;
                 copy = null;
-                if (relay != null && !SkyIslandBossForge.TryApply(actor, relay, 0, new SkyIslandBossContext
-                    { Root = root.transform, GroundMask = GameplayDataSettings.Layers.groundLayerMask.value, Valid = () => IsReady && !p.Dead }))
-                    Debug.LogWarning("[Moonwatch] 断风游猎档案装配失败，照常参战 " + p.Id);
+                if (crew != null && !MoonwatchCrewChief.TryApply(actor, crew, new SkyIslandBossContext
+                    { Root = root.transform, GroundMask = GameplayDataSettings.Layers.groundLayerMask.value, Valid = () => IsReady && !p.Dead },
+                    at => navigation != null && navigation.InSurge(p.Region, at)))
+                    Debug.LogWarning("[Moonwatch] 合龙班档案装配失败，照常参战 " + p.Id);
                 if (p.Boss == null && p.Turf == null && p.Role != Role.TaskForce)
                 {
                     bool heavy = p.Role == Role.Plant || p.Role == Role.Escort || p.Role == Role.Warden || p.Role == Role.Observatory;
@@ -428,14 +429,13 @@ namespace BossRush
             return false;
         }
 
-        // 底模：守备从官方 Boss 池按岗位固定抽一位（同天空岛小兵）；具名头目与行动队照旧；地盘头目用表里那位官方 Boss，
+        // 底模：守备从官方 Boss 池按岗位固定抽一位（同天空岛小兵）；具名头目与行动队照旧；地盘头目用表里那位官方 Boss（合龙班用档案里的数值参照底模），
         // 资源里没有或不在 Boss 池口径内时按点位从池里抽一位顶上。全是缓存查表，不扫资源。
-        private static CharacterRandomPreset GuardSource(Post p, string relay)
+        private static CharacterRandomPreset GuardSource(Post p, MoonwatchCrewRules.Profile crew)
         {
             if (p.Turf != null)
             {
-                CharacterRandomPreset named = BestiaryData.OfficialPreset(relay != null
-                    ? SkyIslandCombatBalance.For(relay, 0, SkyIslandEnemyTier.Chief).PresetId : p.Turf.Preset);
+                CharacterRandomPreset named = BestiaryData.OfficialPreset(crew != null ? crew.Boss.VanillaPresetId : p.Turf.Preset);
                 return named && SkyIslandEnemySources.IsPoolBoss(named) ? named : SkyIslandEnemySources.ForMinion("MoonwatchTurf#" + p.Id);
             }
             if (p.Boss != null || p.Role == Role.TaskForce) return BestiaryData.OfficialPreset(MoonwatchCombatTuning.Source(p.Boss, p.Role));

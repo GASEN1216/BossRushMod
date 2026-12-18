@@ -33,6 +33,13 @@ namespace BossRush
         private Room inside;
         // 此刻收起的那一栋（屋里优先，其次门前区）；官方 OcclusionFadeObject 按计数，进出只经这一个字段成对调用。
         private Room faded;
+        // 此刻剖切的那一栋（楼上，见 UpperFloor）；与 faded 互斥。
+        private Room cut;
+        /// <summary>楼上剖切：脚点高出本间触发区底面 <see cref="UpperFloorAbove"/> 以上时，不整组收起（那样连脚下楼板一起没了），
+        /// 改调这个回调换剖切材质（true 换上、false 换回）。不设就与原来一样整组收起；目前只有望月川设
+        /// （<c>MoonwatchOverheadFade.Section</c>：中控楼、二号宿舍、水塔的二楼楼板和屋顶在同一个 Roof 组里）。</summary>
+        internal Action<Renderer[], bool> UpperFloor;
+        internal float UpperFloorAbove = float.PositiveInfinity;
         private Vector3 lastFeet;
         private bool sampled;
         private static int Cell(float coordinate) { return Mathf.FloorToInt(coordinate / 16f); }
@@ -137,11 +144,24 @@ namespace BossRush
                 inside = FindRoom(feet);
             }
             Room show = inside ?? FindDoorway(feet);
+            // 楼上：这一栋改剖切（脚下楼板留着），不整组收起。
+            Room section = null;
+            if (inside != null && UpperFloor != null && feet.y - inside.Footprint.min.y >= UpperFloorAbove)
+            {
+                section = inside;
+                show = null;
+            }
             if (show != faded)
             {
                 if (faded != null) faded.Fade.OnLeave();
                 faded = show;
                 if (faded != null) faded.Fade.OnEnter();
+            }
+            if (section != cut)
+            {
+                if (cut != null) UpperFloor(cut.Roof, false);
+                cut = section;
+                if (cut != null) UpperFloor(cut.Roof, true);
             }
             return inside != null;
         }
@@ -166,6 +186,9 @@ namespace BossRush
         {
             if (faded != null && faded.Fade != null) faded.Fade.OnLeave();
             faded = null;
+            if (cut != null && UpperFloor != null) UpperFloor(cut.Roof, false);
+            cut = null;
+            UpperFloor = null;
             inside = null;
             foreach (Room room in rooms)
                 if (room.Fade != null) UnityEngine.Object.Destroy(room.Fade);

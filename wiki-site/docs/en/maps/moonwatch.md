@@ -36,8 +36,8 @@ See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonw
 
 - **Richer toward the middle**: each district's core has the best boxes: the river island's Central Control and Powerhouse, the cement kiln head, the ash yard's old control room, the rescue station pens, the Old Street market, the Visitor Center through the Dam Museum, and inside the Lunar Station walls. Outer boxes are mostly tier 1–4, the hinterland tier 2–5, and the core tier 3–6 with more items. The Powerhouse floors and the underground observatory count as core; the civil defense tunnel, the studio basement, the archive and other sub-maps count as hinterland.
 - **Just walk the stairs**: stairs no longer ask you to go up or down; walk onto them and you're there. Powerhouse stairs and the observatory spiral fade to black briefly as you change floors. After climbing the crane stairs, the zip line works straight away.
-- **Supply piles**: piles under the market stalls and in the rock heaps open as soon as you walk up to them.
-- **Travel signpost**: it usually stands by the gantry on the dam crest, and the M map shows it until you mark it. Once marked, you can come straight from the base departure map (see Map Overview · Quick Departure).
+- **Within reach**: wall switches, cabinets, and the piles under market stalls or in rock heaps all work once you walk up to them. No squeezing into walls or hunting for the right angle.
+- **Travel signpost**: it stands on the forecourt by the Visitor Center coach, and the M map shows it until you mark it. Once marked, you can come straight from the base departure map (see Map Overview · Quick Departure).
 
 ## River Crossings & Ten Extractions
 

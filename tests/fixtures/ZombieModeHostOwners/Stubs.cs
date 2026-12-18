@@ -103,6 +103,8 @@ namespace BossRush
         private void RestoreZombieModeMapIsolationShell() { Trace.Add("map-restore"); }
         private void ResetZombieModeAggregatedDropBubble() { }
         private void SettleZombieModeRunMedals(bool extracted) { }
+        // 战死作废狗子背包（ZombieModeRuntimeModule_InventoryTransfer.cs）：只在 PlayerDeath 分支调用，这里只记顺序。
+        internal void DestroyZombieModePetBackpackOnDeath() { Trace.Add("pet-backpack"); }
         private void CleanupZombieModeWaveObjectiveState(bool destroyVisuals) { }
         internal IEnumerator WaitForZombieModeTargetSceneActiveThenInitialize(Scene scene, Vector3? pos) { return TargetRoutine; }
         internal bool HasOwner { get { return !ReferenceEquals(owner, null); } }

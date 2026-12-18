@@ -39,6 +39,8 @@ namespace BossRush
         internal void RestoreZombieModeMapIsolationShell() { owner.Trace.Add("restore-isolation"); }
         private void ReleaseZombieModeOwnedDropCandidates() { owner.Trace.Add("release-owned-drops"); }
         private void SettleZombieModeRunMedals(bool extracted) { }
+        // 战死作废狗子背包：只在 PlayerDeath 分支调用，记一笔看顺序（保险结算之后）。
+        internal void DestroyZombieModePetBackpackOnDeath() { owner.Trace.Add("pet-backpack"); }
         internal void CleanupZombieModeWaveObjectiveState(bool destroyVisuals = true) { }
         internal void ResetZombieModeAggregatedDropBubble() { }
     }

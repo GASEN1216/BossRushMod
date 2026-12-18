@@ -525,7 +525,10 @@ namespace BossRush
                     BossRushItemIds.MoonwatchBearTrap,
                     BossRushItemIds.MoonwatchBambooBasket,
                     BossRushItemIds.MoonwatchGuideBullhorn,
-                    BossRushItemIds.MoonwatchLunarGoggles);
+                    BossRushItemIds.MoonwatchLunarGoggles,
+                    BossRushItemIds.MoonwatchCrewHardHat,
+                    BossRushItemIds.MoonwatchCrewJacket,
+                    BossRushItemIds.MoonwatchCrewToolBag);
                 Add(plans, new RegistrationPlan
                 {
                     FallbackLoader = CollectibleItems.EnsureRuntimeRegistration

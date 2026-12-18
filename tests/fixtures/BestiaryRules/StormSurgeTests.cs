@@ -120,9 +120,9 @@ internal static partial class Program
         Check(Math.Abs(e - 900f / 54f * 0.73f) < 1e-3f, "岚染经验系数: " + e);
         Check(Math.Abs(StormSurgeRules.StormExpFactor(1080f, 27f, 1.2f) - e) < 1e-3f, "经验不跟着生命系数变");
         Check(StormSurgeRules.StormExpFactor(900f, 2000f, 1f) == 1f, "经验不低于原值");
-        Check(Math.Abs(BestiaryLairRules.HealthOf(5, true, 1f) - 42000f) < 0.01f, "风暴区巢穴主岚化 14000 × 3 = 42000");
-        Check(Math.Abs(BestiaryLairRules.HealthOf(5, true, 1.5f) - 63000f) < 0.01f, "岚化跟着生命系数");
-        Check(BestiaryLairRules.HealthOf(5, false, 1.5f) == 14000f, "翻转前的巢穴主不乘系数");
+        Check(Math.Abs(BestiaryLairRules.HealthOf(5, true, 1f) - 12000f) < 0.01f, "风暴区巢穴主岚化 4000 × 3 = 12000");
+        Check(Math.Abs(BestiaryLairRules.HealthOf(5, true, 1.5f) - 18000f) < 0.01f, "岚化跟着生命系数");
+        Check(BestiaryLairRules.HealthOf(5, false, 1.5f) == 4000f, "翻转前的巢穴主不乘系数");
     }
 
     private static void StormGruntFormula()

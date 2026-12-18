@@ -19,6 +19,8 @@ namespace BossRush
     {
         private CharacterMainControl _boss;
         private readonly List<Renderer> _hidden = new List<Renderer>();
+        // 官方爆头球挂在藏起来的鸭头上，比看得见的两眼低一截：挪到两眼处，倒下时放回。
+        private readonly CharacterShellVisuals _hitbox = new CharacterShellVisuals();
         private float _nextHideCheck;
         private float _scale = 1f;
         private float _intensity;
@@ -53,6 +55,9 @@ namespace BossRush
             body.HideBaseRenderers();
             try { body.Build(); }
             catch (Exception e) { ModBehaviour.DevLog(SandstormChampionConfig.LogPrefix + "[WARNING] 外形构建失败: " + e.Message); }
+            // 身体根每帧转向模型朝向，眼在它前上方（同 UpdateEyes 的 2.25 / 0.42）。
+            body._hitbox.MoveHead(boss, go.transform, go.transform.TransformPoint(new Vector3(0f, 2.25f * body._scale, 0.42f * body._scale)),
+                Mathf.Max(0.3f, 0.45f * body._scale));
             ModEntityFogVisibility.Attach(go, boss.transform);
             return body;
         }
@@ -102,6 +107,7 @@ namespace BossRush
         {
             if (_released) return;
             _released = true;
+            _hitbox.ReturnHitboxes();
             if (_volume != null) _volume.Release();
             try
             {

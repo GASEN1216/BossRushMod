@@ -150,7 +150,9 @@ namespace BossRush
                 bool alive = h.Who && h.Who.Health && !h.Who.Health.IsDead;
                 if (h.Pause != null && (clear || Time.time >= h.StunnedUntil || !alive))
                 {
+                    // 活着就松开（和头目自己的出招停手按角色计数，最后一个松手才真放开）；倒下的只收尾、退订。
                     if (alive) h.Pause.Resume();
+                    else h.Pause.Cleanup();
                     h.Pause = null;
                 }
                 if (!clear && alive && Time.time < h.Until) continue;

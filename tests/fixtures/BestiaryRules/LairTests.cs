@@ -47,8 +47,8 @@ internal static partial class Program
         Check(BestiaryLairRules.AlwaysHomeBiome == "StormZone", "风暴区巢穴主必在家");
         Check(BestiaryLairRules.TriggerMin == 25f && BestiaryLairRules.TriggerMax == 75f, "巢穴主在 25–75 m 带里刷（照潮闸镇）");
         float[] hp = BestiaryLairRules.HealthByTier;
-        Check(hp.Length == 5 && hp[0] == 6000f && hp[1] == 7500f && hp[2] == 9000f && hp[3] == 11000f && hp[4] == 14000f,
-            "巢穴主生命 6000 / 7500 / 9000 / 11000 / 14000（6.2 表）");
+        Check(hp.Length == 5 && hp[0] == 1500f && hp[1] == 2000f && hp[2] == 2500f && hp[3] == 3000f && hp[4] == 4000f,
+            "巢穴主生命 1500 / 2000 / 2500 / 3000 / 4000（2026-12-18 owner 下调）");
         Check(BestiaryLairRules.StormHealthFactor == 3f, "岚化 ×3");
     }
 
@@ -94,10 +94,11 @@ internal static partial class Program
 
     private static void LairHealthAndExp()
     {
-        Check(BestiaryLairRules.HealthOf(1, false, 1f) == 6000f && BestiaryLairRules.HealthOf(5, false, 1f) == 14000f, "按档位取表");
-        Check(BestiaryLairRules.HealthOf(0, false, 1f) == 6000f && BestiaryLairRules.HealthOf(9, false, 1f) == 14000f, "档位夹到 1–5");
-        Check(BestiaryLairRules.HealthOf(5, true, 1f) == 42000f && BestiaryLairRules.HealthOf(1, true, 1f) == 18000f, "岚化 ×3：18000–42000");
-        Check(BestiaryLairRules.HealthOf(3, true, 0.5f) == 13500f && BestiaryLairRules.HealthOf(3, false, 0.5f) == 9000f, "岚潮生命系数只乘岚化的");
+        Check(BestiaryLairRules.HealthOf(1, false, 1f) == 1500f && BestiaryLairRules.HealthOf(5, false, 1f) == 4000f, "按档位取表");
+        Check(BestiaryLairRules.HealthOf(0, false, 1f) == 1500f && BestiaryLairRules.HealthOf(9, false, 1f) == 4000f, "档位夹到 1–5");
+        Check(BestiaryLairRules.HealthOf(4, false, 1f) == 3000f, "档位 4（漂浮培养舱、冰层蠕虫）3000");
+        Check(BestiaryLairRules.HealthOf(5, true, 1f) == 12000f && BestiaryLairRules.HealthOf(1, true, 1f) == 4500f, "岚化 ×3：4500–12000");
+        Check(BestiaryLairRules.HealthOf(3, true, 0.5f) == 3750f && BestiaryLairRules.HealthOf(3, false, 0.5f) == 2500f, "岚潮生命系数只乘岚化的");
         Check(BestiaryLairRules.ExpOf(10, 500f, 6000f) == 120, "经验按生命倍率折算");
         Check(BestiaryLairRules.BreachArrived(0.4f * 0.4f, 0.2f)
             && !BestiaryLairRules.BreachArrived(1f, 0f) && !BestiaryLairRules.BreachArrived(0f, 1f),

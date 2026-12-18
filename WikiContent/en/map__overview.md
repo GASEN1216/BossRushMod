@@ -31,12 +31,11 @@
 
 ### Quick Departure
 
-- The end of the official departure map now lists Last Shift Yard, Tidegate, Moonwatch Vale and the Sky Islands. They start locked.
-- Reach a map the usual way once, press M to find the "Travel Signpost (unmarked)", and hold interact for 2 seconds to mark it. That map opens up, and the marked signpost lights up.
+- The end of the official departure map now lists Tidegate, Last Shift Yard, the Sky Islands and Moonwatch Vale, in that order. They start locked.
+- Reach a map the usual way once and find its travel signpost: an unmarked one sends a tall golden beam into the sky with a glowing ring at its foot, and it shows on the M map with a signpost icon. Hold interact for 2 seconds to mark it and that map opens up. A marked signpost keeps just a lamp, and its map icon turns pale and reads "marked".
 - After that, pick it straight from the departure map. Like an official map, you confirm, choose a Raid Tier, then pay the entry fee and go.
 - The entry fee is charged every trip: Last Shift Yard **2000**, Tidegate **3000**, Moonwatch Vale **3000**, Sky Islands **5000**. It comes out of your account balance first, then your carried cash.
-- The old routes (ticket gate, raft, bus, boat) stay free. Quick Departure only saves the walk; you still arrive at the usual starting point.
-- Last Shift Yard has always been a transfer from Hidden Warehouse, so Quick Departure drops you in the Warehouse first and transfers you once you're on your feet.
+- The old routes (ticket gate, raft, bus, boat) stay free. Quick Departure only saves the walk; you still arrive at the usual starting point. Last Shift Yard also leaves straight from base, with no stop in the Warehouse.
 - Unlocks belong to the save slot, so each slot marks its own.
 
 ### Transition Scenes
