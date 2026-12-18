@@ -34,7 +34,7 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - **Phantom Witch**: the Farm Town wheat field, at night only.
 - Each is there **30%** of raids, at most one per raid, and marked on the map from the start when present.
 - Signature drops at most **once per in-game day** per boss: the Dragon Descendant and Dragon Lord always drop one, the Phantom Witch 50%; later kills that day give normal loot and 3 Storm Crystals.
-- Bosses and garrisons in Tidegate, Last Shift Yard and the Sky Islands, the Death Wraith and the Eclipse Bloom also get stronger; the Eclipse Bloom drops 3 extra Storm Crystals.
+- Bosses and garrisons in Tidegate, Last Shift Yard, the Sky Islands and Moonwatch Vale, the Death Wraith and the Eclipse Bloom also get stronger; the Eclipse Bloom drops 3 extra Storm Crystals. Sky Island and Moonwatch bosses get ×14 health (about 14,000; the Moonwatch Captain 25,200).
 
 ## Storm drops
 

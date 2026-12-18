@@ -27,6 +27,7 @@
 - **Bosses really stop shooting during moves**: the Dragon King, Dragon Descendant, Phantom Witch, Galebreakers, Zheling, Mirror Guest and other bosses now put their guns away while charging, dashing or repositioning instead of firing through the move. Enemies stunned by Moonwatch tools stop shooting too.
 - **Eclipse Bloom is less of a sponge**: base health 7,500 → 3,000. The petal shield works as before.
 - **Hits land where you aim**: headshots on the Stack Worm, Haystack Brute and other Bestiary lair masters now land on the head you see (the Stack Worm's front segment, the top of the others), and the Stack Worm's body hitbox now matches its front segment. The Champion's Shadow takes headshots at its eyes. Ordinary Bestiary beasts and other bosses already took headshots and are unchanged.
+- **Moonwatch bosses after the Storm Surge are less spongy**: the 16 named bosses (the Captain, Old Greyhead, Wangshu and the rest) now get ×14 health after the Storm Surge, the same as Sky Island bosses, instead of ×30. The Captain goes from 54,000 to 25,200, the five big bosses to 19,600–22,400 and the rest to 14,000, the same as the turf bosses.
 - **Bestiary lair masters are less spongy**: health drops from 6,000–14,000 to 1,500–4,000, rising with the map's difficulty (Ground Zero's Rust Slime 1,500; the J-Lab Floating Vat and the Zone 37 Ice Worm 3,000; Storm Zone and Sky Islands 4,000). Storm-touched versions still have 3× health.
 
 ### Companions & Pets
