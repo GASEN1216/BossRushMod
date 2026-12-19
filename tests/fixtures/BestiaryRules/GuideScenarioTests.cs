@@ -152,9 +152,9 @@ internal static partial class Program
 
         s = GuideScenarioSnapshot(BestiaryGuideStep.WeatherFamily);
         s.Block = BestiarySpawnBlock.NoPoint;
-        GuideScenarioExpect(BestiaryGuideStep.WeatherFamily, s, BestiaryGuideState.Waiting, "雨雪天户外还没刷出天气家族：等，并接上这一秒卡在哪", "刷点");
+        GuideScenarioExpect(BestiaryGuideStep.WeatherFamily, s, BestiaryGuideState.Waiting, "雨雪天户外还没刷出天气家族：等，并接上这一秒卡在哪", "兽窝");
         s.Weather = BestiaryWeather.Storm;
-        GuideScenarioExpect(BestiaryGuideStep.WeatherFamily, s, BestiaryGuideState.Waiting, "暴风天也算天气家族的天气", "刷点");
+        GuideScenarioExpect(BestiaryGuideStep.WeatherFamily, s, BestiaryGuideState.Waiting, "暴风天也算天气家族的天气", "兽窝");
         s.Indoor = true;
         GuideScenarioExpect(BestiaryGuideStep.WeatherFamily, s, BestiaryGuideState.Waiting, "在室内时提示到户外去", "户外");
         s.Indoor = false; s.Weather = BestiaryWeather.Clear;
@@ -249,7 +249,7 @@ internal static partial class Program
         s = new BestiaryGuideSnapshot();
         GuideScenarioExpect(other, s, BestiaryGuideState.Waiting, "别的图：在基地时提示去哪几张图", "仓库区");
         s = Gz(); s.OnGroundZero = false; s.BiomeId = "Farm"; s.Block = BestiarySpawnBlock.NoPoint;
-        GuideScenarioExpect(other, s, BestiaryGuideState.Waiting, "别的图：到了别的图、还没刷出来时等，并接上这一秒卡在哪", "刷点");
+        GuideScenarioExpect(other, s, BestiaryGuideState.Waiting, "别的图：到了别的图、还没刷出来时等，并接上这一秒卡在哪", "兽窝");
         s.Spawned = 2; s.OtherBiomesSeen = 1;
         GuideScenarioExpect(other, s, BestiaryGuideState.Manual, "别的图：见到了就请 owner 看名字与模样，不自动判通过", "1 张");
         s.LootBudget = 12; s.Scenario = BestiaryDevScenario.Night;

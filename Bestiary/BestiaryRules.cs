@@ -1,8 +1,10 @@
 // ============================================================================
-// BestiaryRules.cs - 百兽志环带刷怪的纯判据（不引用 Unity，回归夹具 BestiaryRules 直接执行）
+// BestiaryRules.cs - 百兽志刷怪的纯判据（不引用 Unity，回归夹具 BestiaryRules 直接执行）
 // ============================================================================
-// 2026-11-30 owner 拍板改成泰拉瑞亚式：官方刷怪根一律不碰，百兽志在玩家周围、屏幕外按存活上限实时刷，
-// 刷完一批过一会儿再刷，跑远了没交手的就收回。取数与造怪在 BestiaryRaid / BestiaryRoster，判据都在这里。
+// 2026-11-30 owner 拍板改成泰拉瑞亚式：官方刷怪根一律不碰，百兽志在玩家周围、屏幕外按存活上限实时刷，跑远了没交手的就收回。
+// 2026-12-19 owner 转玩家反馈（险境 0 也刷一堆、打不完、不掉箱、卡顿）拍板改成官方那样的固定刷点：开图从候选窝址挑几处窝，
+//   玩家走近才出来、打完不补（BestiaryHabitatRules / BestiaryHabitats）；环带补刷与密度滑条取消，环只留给事件、拟态与风痕取点。
+//   窝的成员不占同时存活上限（只数开图就定了），性能上限照挡（CanSpawnHabitat）。取数与造怪在 BestiaryRaid / BestiaryRoster，判据都在这里。
 //
 // 性能上限（owner 2026-11-30：「确保性能不会超过使用官方的，也确保性能不会比现在高」；同日又说「开局一直不刷不正常」）：
 //   帧成本主要来自醒着的角色：官方 100 m 距离休眠把远处的整个 SetActive(false)，睡着的几乎不花钱。
@@ -13,10 +15,10 @@
 //   开局玩家身边醒着的官方不多，百兽志马上有空位；走进原版营地、官方醒着的变多时，先收回没交手的百兽志怪让位（OverflowRecallable）。
 //   官方自己补刷（时段刷怪根到点、触发区）让总数超过上限时同样先收回；收不回（都在交手）才记一秒超出。
 //   2026-11-30 前一版用「本趟官方到过的存活峰值」：开局官方满员，要先打倒原版敌人才刷，owner 否了。
-//   造角色的开销（官方实例化模型与装备）另由「一次只造一只」和普通刷怪间隔摊开；间隔允许玩家调密度，这部分要实机对比。
+//   造角色的开销（官方实例化模型与装备）另由「一次只造一只」摊开。
 // 刷点：官方普通敌人刷怪器上关卡设计放的全部点位（这趟没用上的也算，只读官方 Points）与官方角色的出生位置；
 //   刷怪环里一个能用的都没有时，在环上按散列取点、吸到 A* 可走面上，过同一套可达判据，通过的记成已核刷点（BestiaryRaid.TryPickPoint）。
-// 其它门槛：进图先等 firstDelay；同时存活上限；玩家附近敌对角色太多不刷（泰拉瑞亚也是附近怪多就少刷）。
+// 其它门槛：进图先等 firstDelay；玩家附近敌对角色太多时窝里的先不出来（正和别的打着，不往上叠）。
 // 收回：不在玩家所在子场景、或离玩家超过官方 100 m 休眠距离、或满血（没交手）且超过收回距离，连续 RecallHoldSeconds 秒就收回；
 //   收回直接销毁，不掉东西、不算击杀，不占死亡时才结算的尸体箱配额。
 // 刷什么（2026-11-30 铺到六张官方图）：每次刷之前取一份 BestiaryPickContext（时段、天气、室内外、本趟稀有掷骰、已刷的稀有与精英、
@@ -39,13 +41,14 @@ namespace BossRush
         /// <summary>上一只的官方异步创建还没回来（一次只造一只）。</summary>
         InFlight,
         Warmup,
+        /// <summary>旧环带补刷的「两只之间要隔几秒」；2026-12-19 改固定栖息地后不再产出，留着只为 F3 向导的旧判词与读数下标不变。</summary>
         Interval,
         AliveCap,
         /// <summary>性能上限：官方 + 百兽志醒着的已到原版本趟最挤处醒着的数（BestiaryCeiling）。</summary>
         OfficialActive,
         Crowded,
         NoFamily,
-        /// <summary>玩家这个子场景的刷怪环里没有可用、可达的官方出生点。</summary>
+        /// <summary>附近没有该出来的窝，或窝边 / 刷怪环里找不到玩家走得到的落点。</summary>
         NoPoint,
     }
 
@@ -82,8 +85,10 @@ namespace BossRush
         internal int OfficialAlive, OfficialActive;
         /// <summary>原版本趟最挤处同时醒着的数（BestiaryCeiling.Value）。</summary>
         internal int OfficialCeiling;
-        /// <summary>百兽志自己：存活、其中活跃的、正在官方异步创建的。</summary>
+        /// <summary>百兽志自己（栖息地的窝除外）：存活、其中活跃的、正在官方异步创建的。同时存活上限只管这一份。</summary>
         internal int Alive, Active, InFlight;
+        /// <summary>栖息地的窝里出来的：存活、其中活跃的。不占同时存活上限，性能上限照算。</summary>
+        internal int HabitatAlive, HabitatActive;
         /// <summary>玩家 NearbyRadius 内与玩家敌对的存活角色（官方 + 百兽志）。</summary>
         internal int NearbyHostiles;
     }
@@ -120,7 +125,6 @@ namespace BossRush
         internal const float RecallHoldSeconds = 5f;
         /// <summary>多久点一次数（游戏时间：暂停时不跑）。</summary>
         internal const float TickSeconds = 1f;
-        internal const float DefaultSpawnDensity = 1f, MinSpawnDensity = 0.5f, MaxSpawnDensity = 1.5f;
         /// <summary>每一秒最多试几个刷点的连通性；其中真算路（同步）最多一次。</summary>
         internal const int MaxPointTriesPerTick = 3;
         /// <summary>真算路没通过的点隔多久再试；累计这么多次没通过，本趟不再用。</summary>
@@ -147,26 +151,24 @@ namespace BossRush
 
         // ---------------- 刷不刷 ----------------
 
-        /// <summary>按顺序报第一个挡住的原因；None 表示这一秒可以刷一只。aliveCap 是这一趟实际用的存活上限。</summary>
-        internal static BestiarySpawnBlock CanSpawn(BestiaryBiome b, int aliveCap, BestiaryCensus c, float sinceOpen, float sinceLastSpawn,
-            bool frozen, float density = DefaultSpawnDensity)
+        /// <summary>
+        /// 栖息地的窝这一秒能不能出来一只：按顺序报第一个挡住的原因，None 表示可以。不看同时存活上限（窝的只数开图就定了）；
+        /// 冻结、在途、进图等待、性能上限（官方 + 百兽志醒着的，含窝里的）、玩家附近敌对太多照挡。
+        /// </summary>
+        internal static BestiarySpawnBlock CanSpawnHabitat(BestiaryBiome b, BestiaryCensus c, float sinceOpen, bool frozen)
         {
             if (frozen) return BestiarySpawnBlock.Frozen;
             if (c.InFlight > 0) return BestiarySpawnBlock.InFlight;
             if (sinceOpen < b.FirstDelay) return BestiarySpawnBlock.Warmup;
-            float interval = System.Math.Max(TickSeconds, b.SpawnInterval / NormalizeSpawnDensity(density));
-            if (sinceLastSpawn < interval) return BestiarySpawnBlock.Interval;
-            if (c.Alive >= aliveCap) return BestiarySpawnBlock.AliveCap;
-            if (c.OfficialActive + c.Active >= c.OfficialCeiling) return BestiarySpawnBlock.OfficialActive;
+            if (AwakeOf(c) >= c.OfficialCeiling) return BestiarySpawnBlock.OfficialActive;
             if (c.NearbyHostiles >= b.NearbyHostileCap) return BestiarySpawnBlock.Crowded;
             return BestiarySpawnBlock.None;
         }
 
-        /// <summary>旧本地配置缺字段时会读到 0，按默认倍率处理。</summary>
-        internal static float NormalizeSpawnDensity(float density)
+        /// <summary>官方 + 百兽志（含窝里的）醒着的总数：性能上限比的就是它。</summary>
+        internal static int AwakeOf(BestiaryCensus c)
         {
-            if (density <= 0f || float.IsNaN(density) || float.IsInfinity(density)) return DefaultSpawnDensity;
-            return System.Math.Max(MinSpawnDensity, System.Math.Min(MaxSpawnDensity, density));
+            return c.OfficialActive + c.Active + c.HabitatActive;
         }
 
         /// <summary>这一趟的存活上限：数据表的值，不超过硬顶。</summary>
@@ -181,7 +183,7 @@ namespace BossRush
         /// </summary>
         internal static bool OverCeiling(BestiaryCensus c)
         {
-            return c.Active > 0 && c.OfficialActive + c.Active > c.OfficialCeiling;
+            return c.Active + c.HabitatActive > 0 && AwakeOf(c) > c.OfficialCeiling;
         }
 
         /// <summary>
@@ -192,14 +194,14 @@ namespace BossRush
             if (frozen) return BestiarySpawnBlock.Frozen;
             if (c.InFlight > 0) return BestiarySpawnBlock.InFlight;
             if (c.Alive >= aliveCap) return BestiarySpawnBlock.AliveCap;
-            if (c.OfficialActive + c.Active >= c.OfficialCeiling) return BestiarySpawnBlock.OfficialActive;
+            if (AwakeOf(c) >= c.OfficialCeiling) return BestiarySpawnBlock.OfficialActive;
             return BestiarySpawnBlock.None;
         }
 
         /// <summary>这一秒还放得下几只：存活上限与性能上限里剩得少的那个，不小于 0。</summary>
         internal static int RoomOf(int aliveCap, BestiaryCensus c)
         {
-            int byAlive = aliveCap - c.Alive, byCeiling = c.OfficialCeiling - c.OfficialActive - c.Active;
+            int byAlive = aliveCap - c.Alive, byCeiling = c.OfficialCeiling - AwakeOf(c);
             int room = byAlive < byCeiling ? byAlive : byCeiling;
             return room > 0 ? room : 0;
         }

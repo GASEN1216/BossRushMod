@@ -5,7 +5,7 @@
 //   追猎：猎手盯上猎物，猎物往玩家面前跑，从跟前横穿过去，猎手在后头追。
 //   抢食：玩家附近倒着新尸体时，叫一只还在屏幕外的拾荒者走过来。
 // 怪的数量、数值和掉落都不变；不瞬移、不造怪，只用逃跑、捕猎、拾尸这三套现成的习性引路，玩家插手后各按自己的习性来。
-// 到点了凑不齐角色时由 BestiaryRaidScenes 补一对，场上总数不变。
+// 2026-12-19 改固定栖息地后不再为演戏补刷角色（原 BestiaryRaidScenes）：凑不齐就等下一次，现场有什么演什么。
 // 性能（§4.12）：演够两场就不再看；没到时间是两次浮点比较；挑成员是一次 O(成员数²) 的距离比较，稳态不分配。
 // ============================================================================
 
@@ -17,7 +17,7 @@ namespace BossRush
     {
         private BestiaryMember sceneHunter, scenePrey;
         private float sceneReadyAt, sceneUntil, sceneQuietSince, scenePlayerHealth;
-        private int scenes, sceneCasts;
+        private int scenes;
         private bool sceneBolted, sceneCrossed;
 #if BOSSRUSH_DEV
         /// <summary>F3 逐家验证期间不插戏（BestiaryRaid.Tick 写）。</summary>
@@ -68,39 +68,6 @@ namespace BossRush
             if (slot == BestiarySlot.Lair || slot == BestiarySlot.Mimic || slot == BestiarySlot.Event || IsUnhatchedEgg(m)) return false;
             AICharacterController ai = AiOf(m);
             return ai != null && (ai.searchedEnemy == null || ai.searchedEnemy != player.mainDamageReceiver) && m.Character.gameObject.activeInHierarchy;
-        }
-
-        /// <summary>
-        /// 到点了却演不起来：缺哪个角色，返回要补的普通家族（缺猎手先补猎手；猎手在场就补它爱吃的，hunter 是它，刷在它身边）。
-        /// 角色都在、只是这一刻走不过来时返回 -1，不多补。一趟最多补 SceneCasts 只。
-        /// </summary>
-        internal int SceneCast(BestiaryPickContext context, float now, out BestiaryMember hunter)
-        {
-            hunter = null;
-            if (disposed || !ReferenceEquals(sceneHunter, null) || sceneCasts >= BestiaryEcologyRules.SceneCasts || sceneReadyAt <= 0f
-                || !BestiaryEcologyRules.SceneDue(scenes, sceneReadyAt - BestiaryEcologyRules.SceneRetry, sceneQuietSince, now)) return -1;
-            for (int i = 0; i < families.Count; i++)
-            {
-                if (preyOf[i].Length == 0 || families[i].Slot != BestiarySlot.Common || !BestiaryRules.Eligible(families[i], context, true)) continue;
-                hunter = IdleOf(i);
-                if (ReferenceEquals(hunter, null)) return i;
-                int[] prey = preyOf[i];
-                for (int j = 0; j < prey.Length; j++)
-                {
-                    BestiaryFamily f = families[prey[j]];
-                    if (f.Slot != BestiarySlot.Common || !BestiaryRules.Eligible(f, context, true)) continue;
-                    return ReferenceEquals(IdleOf(prey[j]), null) ? prey[j] : -1;
-                }
-            }
-            return -1;
-        }
-
-        internal void SceneCastMade() { sceneCasts++; }
-
-        private BestiaryMember IdleOf(int family)
-        {
-            for (int i = 0; i < members.Count; i++) if (members[i].FamilyIndex == family && Idle(members[i])) return members[i];
-            return null;
         }
 
         // ---------------- 追猎 ----------------

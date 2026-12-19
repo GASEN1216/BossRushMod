@@ -47,6 +47,7 @@ internal static partial class Program
         GuideScenarioTests();
         AbilityRulesTests();
         LairRulesTests();
+        HabitatTests();
         MechanicJudgeTests();
         LostItemTests();
         LedgerTests();
@@ -279,7 +280,8 @@ internal static partial class Program
             }
         }
         Check(a == b, "Assets/Data/Bestiary.json 与 BestiaryCatalog.BuiltIn() 逐字段一致");
-        Check(a.Contains("|ambient 4|10|30|60|35|60|80|12"), "规范文本里有零号区的环带规则（比对覆盖到 ambient）");
+        Check(a.Contains("|ambient 4|10|60|35|60|80|999"), "规范文本里有零号区的刷怪规则（比对覆盖到 ambient）");
+        Check(a.Contains("|habitat 3|3|4|7") && a.Contains("|nest gz_nest_01@Level_GroundZero_1:"), "规范文本里有零号区的窝设置与候选窝址（比对覆盖到栖息地）");
         Check(parsed.Critters.Count == 19 && a.Contains("critter " + BestiaryCatalog.CrownwormId + "|Farm|"), "数据表里 19 种小动物，比对覆盖到小动物");
 
         BestiaryCatalogData selected = BestiaryCatalog.LoadOrFallback(json, out error);
@@ -302,9 +304,11 @@ internal static partial class Program
         selected = BestiaryCatalog.LoadOrFallback(null, out error);
         Check(error != null && BestiaryCatalog.Describe(selected) == b, "缺文件实际选择完整兜底");
         BestiaryBiome gz = parsed.BiomeForScene("Level_GroundZero_Main");
-        Check(gz != null && gz.Wired && gz.Official, "零号区按主场景名找得到，接入了环带刷怪");
-        Check(gz.AliveCap == 4 && gz.NearbyHostileCap == 10 && gz.SpawnInterval == 30f && gz.FirstDelay == 60f
-            && gz.RingMin == 35f && gz.RingMax == 60f && gz.RecallDistance == 80f && gz.LootBudget == 12, "零号区环带规则是 2026-12-17 减密后的值（同时 4 只、间隔 30 秒、首只 60 秒）");
+        Check(gz != null && gz.Wired && gz.Official, "零号区按主场景名找得到，接入了刷怪规则");
+        Check(gz.AliveCap == 4 && gz.NearbyHostileCap == 10 && gz.FirstDelay == 60f
+            && gz.RingMin == 35f && gz.RingMax == 60f && gz.RecallDistance == 80f && gz.LootBudget == 999, "零号区规则：代刷同时 4 只、首只 60 秒、每只掉箱（2026-12-19）");
+        Check(gz.HabitatCount == 3 && gz.HabitatSizeMin == 3 && gz.HabitatSizeMax == 4 && gz.HabitatRadius == 7f && gz.HabitatSites.Count == 12,
+            "零号区一趟 3 处窝、每窝 3–4 只、散在 7 m 内，12 处候选窝址（2026-12-19 改固定栖息地）");
         Check(parsed.BiomeForScene("Base") == null, "基地不是群系");
         Check(parsed.Biomes.Count == 9, "9 个群系");
         int wired = 0;
@@ -373,12 +377,12 @@ internal static partial class Program
     {
         BestiaryCatalogData parsed;
         string error;
-        Check(BestiaryCatalog.TryParse(json, out parsed, out error) && parsed.BiomeForScene("BossRush_Tidegate").Wired, "Mod 图写环带规则通过（P7 接入）");
-        const string tgRing = "\"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 30";
-        Check(json.Contains(tgRing), "探针锚点：潮闸镇环带规则在数据表里");
-        Check(!BestiaryCatalog.TryParse(json.Replace(tgRing, "\"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 24"), out parsed, out error),
+        Check(BestiaryCatalog.TryParse(json, out parsed, out error) && parsed.BiomeForScene("BossRush_Tidegate").Wired, "Mod 图写刷怪规则通过（P7 接入）");
+        const string tgRing = "\"nearbyHostileCap\": 10, \"firstDelay\": 60, \"ringMin\": 30";
+        Check(json.Contains(tgRing), "探针锚点：潮闸镇刷怪规则在数据表里");
+        Check(!BestiaryCatalog.TryParse(json.Replace(tgRing, "\"nearbyHostileCap\": 10, \"firstDelay\": 60, \"ringMin\": 24"), out parsed, out error),
             "Mod 图的刷怪环内圈近于 25 m 一样拒收（范围不为 Mod 图放宽）");
-        Check(BestiaryCatalog.TryParse(json.Replace(tgRing, "\"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 25"), out parsed, out error), "Mod 图内圈 25 m 通过");
+        Check(BestiaryCatalog.TryParse(json.Replace(tgRing, "\"nearbyHostileCap\": 10, \"firstDelay\": 60, \"ringMin\": 25"), out parsed, out error), "Mod 图内圈 25 m 通过");
         const string tgLair = "\"lairs\": [ { \"id\": \"tg_lair_reedmarsh\"";
         Check(json.Contains(tgLair), "探针锚点：潮闸镇巢穴在数据表里");
         Check(!BestiaryCatalog.TryParse(json.Replace(tgLair, "\"haunts\": [ { \"id\": \"tg_haunt_x\", \"island\": \"A\", \"x\": 1, \"y\": 0, \"z\": 1 } ], " + tgLair),
@@ -386,9 +390,10 @@ internal static partial class Program
         string noHaunts = System.Text.RegularExpressions.Regex.Replace(json, ",\\s*\"haunts\": \\[[^\\]]*\\]", "");
         Check(noHaunts != json, "探针替换生效：去掉天空岛的出没点");
         Check(!BestiaryCatalog.TryParse(noHaunts, out parsed, out error), "天空岛接入了却没有固定出没点拒收（它不走环带）");
-        const string skyAmbient = "\"ambient\": { \"aliveCap\": 4, \"nearbyHostileCap\": 10, \"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 25, \"ringMax\": 60, \"recallDistance\": 85, \"lootBudget\": 12, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 15 },";
-        Check(noHaunts.Contains(skyAmbient), "探针锚点：天空岛环带规则在数据表里");
-        Check(BestiaryCatalog.TryParse(noHaunts.Replace(skyAmbient, ""), out parsed, out error) && !parsed.BiomeForScene("BossRush_SkyIsland").Wired,
+        const string skyAmbient = "\"ambient\": { \"aliveCap\": 4, \"nearbyHostileCap\": 10, \"firstDelay\": 60, \"ringMin\": 25, \"ringMax\": 60, \"recallDistance\": 85, \"lootBudget\": 999, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 999 },";
+        const string skyHabitat = "\"habitat\": { \"count\": 4, \"sizeMin\": 4, \"sizeMax\": 5, \"radius\": 6 },";
+        Check(noHaunts.Contains(skyAmbient) && noHaunts.Contains(skyHabitat), "探针锚点：天空岛刷怪规则与窝设置在数据表里");
+        Check(BestiaryCatalog.TryParse(noHaunts.Replace(skyAmbient, "").Replace(skyHabitat, ""), out parsed, out error) && !parsed.BiomeForScene("BossRush_SkyIsland").Wired,
             "天空岛没接入时可以没有出没点（边界）");
         const string skyHead = "\"id\": \"SkyIsland\", \"scene\": \"BossRush_SkyIsland\", \"order\": 9, \"tier\": 5, \"official\": false";
         Check(json.Contains(skyHead), "探针锚点：天空岛群系在数据表里");
@@ -401,7 +406,7 @@ internal static partial class Program
         Check(!BestiaryCatalog.TryParse(json.Replace("\"x\": 286, ", ""), out parsed, out error), "出没点缺坐标拒收");
     }
 
-    private const string AmbientLine = "\"ambient\": { \"aliveCap\": 4, \"nearbyHostileCap\": 10, \"spawnInterval\": 30, \"firstDelay\": 60, \"ringMin\": 35, \"ringMax\": 60, \"recallDistance\": 80, \"lootBudget\": 12, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 15 }";
+    private const string AmbientLine = "\"ambient\": { \"aliveCap\": 4, \"nearbyHostileCap\": 10, \"firstDelay\": 60, \"ringMin\": 35, \"ringMax\": 60, \"recallDistance\": 80, \"lootBudget\": 999, \"surgeAliveBonus\": 2, \"surgeLootBudget\": 999 }";
 
     private static bool ParsesWithAmbient(string json, string from, string to)
     {
@@ -423,8 +428,6 @@ internal static partial class Program
         Check(!ParsesWithAmbient(json, "\"aliveCap\": 4", "\"aliveCap\": 13"), "存活上限超过硬顶 12 拒收");
         Check(ParsesWithAmbient(json, "\"aliveCap\": 4", "\"aliveCap\": 12"), "存活上限 12 通过");
         Check(!ParsesWithAmbient(json, "\"nearbyHostileCap\": 10", "\"nearbyHostileCap\": 0"), "附近敌对上限 0 拒收");
-        Check(!ParsesWithAmbient(json, "\"spawnInterval\": 30", "\"spawnInterval\": 0.5"), "刷怪间隔不到 1 秒拒收");
-        Check(ParsesWithAmbient(json, "\"spawnInterval\": 30", "\"spawnInterval\": 1"), "刷怪间隔 1 秒通过");
         Check(!ParsesWithAmbient(json, "\"firstDelay\": 60, ", ""), "没写首次延迟拒收");
         Check(ParsesWithAmbient(json, "\"firstDelay\": 60", "\"firstDelay\": 0"), "首次延迟 0 通过");
         Check(!ParsesWithAmbient(json, "\"firstDelay\": 60", "\"firstDelay\": -1"), "首次延迟为负拒收");
@@ -434,15 +437,16 @@ internal static partial class Program
         Check(!ParsesWithAmbient(json, "\"recallDistance\": 80", "\"recallDistance\": 60"), "收回距离不在环外拒收");
         Check(!ParsesWithAmbient(json, "\"recallDistance\": 80", "\"recallDistance\": 101"), "收回距离超过官方 100 m 休眠拒收");
         Check(ParsesWithAmbient(json, "\"recallDistance\": 80", "\"recallDistance\": 100"), "收回距离 100 m 通过");
-        Check(!ParsesWithAmbient(json, ", \"lootBudget\": 12", ""), "没写掉落预算拒收");
-        Check(!ParsesWithAmbient(json, "\"lootBudget\": 12", "\"lootBudget\": -1"), "掉落预算为负拒收");
-        Check(ParsesWithAmbient(json, "\"lootBudget\": 12", "\"lootBudget\": 0"), "掉落预算 0 通过（一只都不掉箱）");
-        // P6 岚潮后的同时在场加成与掉落预算（各图 +2 / 15，风暴区 +3 / 18）。
+        Check(!ParsesWithAmbient(json, ", \"lootBudget\": 999", ""), "没写掉落预算拒收");
+        Check(!ParsesWithAmbient(json, "\"lootBudget\": 999", "\"lootBudget\": -1"), "掉落预算为负拒收");
+        Check(ParsesWithAmbient(json, "\"lootBudget\": 999", "\"lootBudget\": 0"), "掉落预算 0 通过（一只都不掉箱）");
+        // P6 岚潮后的同时在场加成与掉落预算（各图 +2，风暴区 +3；2026-12-19 起掉落预算前后都是 999，每只都掉箱）。
         Check(!ParsesWithAmbient(json, ", \"surgeAliveBonus\": 2", ""), "没写岚潮后存活加成拒收");
         Check(!ParsesWithAmbient(json, "\"surgeAliveBonus\": 2", "\"surgeAliveBonus\": 4"), "岚潮后存活加成超过 3 拒收");
         Check(ParsesWithAmbient(json, "\"surgeAliveBonus\": 2", "\"surgeAliveBonus\": 3"), "岚潮后存活加成 3 通过");
-        Check(!ParsesWithAmbient(json, "\"surgeLootBudget\": 15", "\"surgeLootBudget\": 11"), "岚潮后掉落预算少于翻转前拒收");
-        Check(ParsesWithAmbient(json, "\"surgeLootBudget\": 15", "\"surgeLootBudget\": 12"), "岚潮后掉落预算等于翻转前通过");
+        Check(!ParsesWithAmbient(json, "\"surgeLootBudget\": 999", "\"surgeLootBudget\": 998"), "岚潮后掉落预算少于翻转前拒收");
+        Check(ParsesWithAmbient(json, "\"surgeLootBudget\": 999", "\"surgeLootBudget\": 1000"), "岚潮后掉落预算多于翻转前通过");
+        Check(ParsesWithAmbient(json, "\"lootBudget\": 999,", "\"lootBudget\": 998,"), "岚潮后掉落预算多于翻转前通过（另一边）");
         ModMapCatalogCases(json);
 
         const string pupBases = "\"bases\": [\"EnemyPreset_Animal_Wolf\"]";
@@ -562,7 +566,8 @@ internal static partial class Program
             "没有巢穴点位的群系可以没有巢穴主");
         Check(Broken(d => d.Families.RemoveAll(f => f.Biome == "Warehouse")) != null, "接入的群系没有普通家族拒收");
         Check(Broken(d => { d.Families.RemoveAll(f => f.Biome == "Warehouse"); d.BiomeForScene("Level_HiddenWarehouse_Main").AliveCap = 0;
-                d.BiomeForScene("Level_HiddenWarehouse_Main").Lairs.Clear(); }) == null,
+                d.BiomeForScene("Level_HiddenWarehouse_Main").Lairs.Clear(); d.BiomeForScene("Level_HiddenWarehouse_Main").HabitatCount = 0;
+                d.BiomeForScene("Level_HiddenWarehouse_Main").HabitatSites.Clear(); }) == null,
             "没接入的群系可以没有家族");
     }
 
@@ -573,35 +578,31 @@ internal static partial class Program
         return new BestiaryCensus { OfficialAlive = 10, OfficialActive = 5, OfficialCeiling = 10 };
     }
 
-    private static BestiarySpawnBlock Gate(BestiaryCensus c, float sinceOpen = 100f, float sinceLast = 100f, bool frozen = false)
+    /// <summary>2026-12-19 起普通刷怪只剩栖息地的窝：门是 CanSpawnHabitat（不看同时存活上限、没有刷怪间隔）。</summary>
+    private static BestiarySpawnBlock Gate(BestiaryCensus c, float sinceOpen = 100f, bool frozen = false)
     {
-        BestiaryBiome b = GroundZero();
-        return BestiaryRules.CanSpawn(b, BestiaryRules.AliveCapOf(b), c, sinceOpen, sinceLast, frozen);
+        return BestiaryRules.CanSpawnHabitat(GroundZero(), c, sinceOpen, frozen);
     }
 
     private static void SpawnGateOrder()
     {
         BestiaryCensus c = Roomy();
-        Check(Gate(c) == BestiarySpawnBlock.None, "条件都满足时可以刷");
-        Check(Gate(c, 100f, float.PositiveInfinity) == BestiarySpawnBlock.None, "本趟还没刷过（上一只在负无穷）时不挡间隔");
-        Check(Gate(c, frozen: true) == BestiarySpawnBlock.Frozen, "冻结后不刷");
+        Check(Gate(c) == BestiarySpawnBlock.None, "条件都满足时窝里可以出来");
+        Check(Gate(c, frozen: true) == BestiarySpawnBlock.Frozen, "冻结后不出");
         c = Roomy(); c.InFlight = 1;
-        Check(Gate(c) == BestiarySpawnBlock.InFlight, "一次只造一只：上一只没回来不刷");
+        Check(Gate(c) == BestiarySpawnBlock.InFlight, "一次只造一只：上一只没回来不出");
         Check(Gate(Roomy(), 59.9f) == BestiarySpawnBlock.Warmup && Gate(Roomy(), 60f) == BestiarySpawnBlock.None, "进图先等 60 秒（边界）");
-        Check(Gate(Roomy(), 100f, 29.9f) == BestiarySpawnBlock.Interval && Gate(Roomy(), 100f, 30f) == BestiarySpawnBlock.None, "两只之间隔 30 秒（边界）");
-        c = Roomy(); c.Alive = 3; c.Active = 3;
-        Check(Gate(c) == BestiarySpawnBlock.None, "存活 3 只还能刷");
-        c.Alive = 4;
-        Check(Gate(c) == BestiarySpawnBlock.AliveCap, "存活 4 只到上限");
-        // owner 2026-11-30：「开局一直不刷不正常」。开局官方全员活着、玩家身边醒着的不多：照刷。
+        c = Roomy(); c.Alive = 4; c.HabitatAlive = 8;
+        Check(Gate(c) == BestiarySpawnBlock.None, "窝不看同时存活上限：代刷 4 只、窝里出来 8 只（都没醒）照出");
+        // owner 2026-11-30：「开局一直不刷不正常」。开局官方全员活着、玩家身边醒着的不多：走到窝边就出。
         c = new BestiaryCensus { OfficialAlive = 60, OfficialActive = 3, OfficialCeiling = 12, NearbyHostiles = 2 };
-        Check(Gate(c, GroundZero().FirstDelay) == BestiarySpawnBlock.None, "开局官方满员、身边醒着的少：等待期一过就刷（存活数不设上限）");
-        c = Roomy(); c.OfficialActive = 8; c.Alive = 1; c.Active = 1;
-        Check(Gate(c) == BestiarySpawnBlock.None, "醒着的官方 8 + 百兽志 1 < 上限 10 还能刷");
-        c.Alive = 2; c.Active = 2;
-        Check(Gate(c) == BestiarySpawnBlock.OfficialActive, "醒着的官方 8 + 百兽志 2 到上限 10 就停");
-        c = Roomy(); c.OfficialActive = 8; c.Alive = 3; c.Active = 1;
-        Check(Gate(c) == BestiarySpawnBlock.None, "只算醒着的：百兽志存活 3 只、醒着 1 只时按 1 算");
+        Check(Gate(c, GroundZero().FirstDelay) == BestiarySpawnBlock.None, "开局官方满员、身边醒着的少：等待期一过窝就能出");
+        c = Roomy(); c.OfficialActive = 8; c.HabitatAlive = 1; c.HabitatActive = 1;
+        Check(Gate(c) == BestiarySpawnBlock.None, "醒着的官方 8 + 百兽志 1 < 上限 10 还能出");
+        c.Active = 1;
+        Check(Gate(c) == BestiarySpawnBlock.OfficialActive, "醒着的官方 8 + 代刷 1 + 窝里 1 到上限 10 就停");
+        c = Roomy(); c.OfficialActive = 8; c.HabitatAlive = 3; c.HabitatActive = 1;
+        Check(Gate(c) == BestiarySpawnBlock.None, "只算醒着的：窝里出来 3 只、醒着 1 只时按 1 算");
         c = Roomy(); c.OfficialActive = 12;
         Check(Gate(c) == BestiarySpawnBlock.OfficialActive, "玩家站在原版营地里（官方醒着的已超过上限）时不刷");
         c = Roomy(); c.OfficialCeiling = 0; c.OfficialActive = 0;
@@ -612,16 +613,14 @@ internal static partial class Program
         Check(Gate(c) == BestiarySpawnBlock.Crowded, "附近 10 个敌对不刷");
         // 多个原因同时成立时按固定顺序报第一个。
         c = new BestiaryCensus { InFlight = 1, Alive = 6, OfficialAlive = 30, OfficialActive = 10, OfficialCeiling = 10, NearbyHostiles = 20 };
-        Check(Gate(c, 0f, 0f, true) == BestiarySpawnBlock.Frozen, "顺序 1：冻结");
-        Check(Gate(c, 0f, 0f) == BestiarySpawnBlock.InFlight, "顺序 2：在途");
+        Check(Gate(c, 0f, true) == BestiarySpawnBlock.Frozen, "顺序 1：冻结");
+        Check(Gate(c, 0f) == BestiarySpawnBlock.InFlight, "顺序 2：在途");
         c.InFlight = 0;
-        Check(Gate(c, 0f, 0f) == BestiarySpawnBlock.Warmup, "顺序 3：进图等待");
-        Check(Gate(c, 100f, 0f) == BestiarySpawnBlock.Interval, "顺序 4：间隔");
-        Check(Gate(c) == BestiarySpawnBlock.AliveCap, "顺序 5：存活上限");
-        c.Alive = 0;
-        Check(Gate(c) == BestiarySpawnBlock.OfficialActive, "顺序 6：醒着的到原版最挤处的数");
+        Check(Gate(c, 0f) == BestiarySpawnBlock.Warmup, "顺序 3：进图等待");
+        Check(Gate(c) == BestiarySpawnBlock.OfficialActive, "顺序 4：醒着的到原版最挤处的数（同时存活上限不挡窝）");
         c.OfficialActive = 5;
-        Check(Gate(c) == BestiarySpawnBlock.Crowded, "顺序 7：附近太挤");
+        Check(Gate(c) == BestiarySpawnBlock.Crowded, "顺序 5：附近太挤");
+        Check(BestiaryRules.CanSpawnFollower(BestiaryRules.AliveCapOf(GroundZero()), c, false) == BestiarySpawnBlock.AliveCap, "代刷照旧先看存活上限");
         Check(BestiaryRules.BlockCount == (int)BestiarySpawnBlock.NoPoint + 1, "计数覆盖到最后一个枚举");
         BestiaryBiome big = GroundZero();
         big.AliveCap = 50;
@@ -705,17 +704,19 @@ internal static partial class Program
         Check(BestiaryRules.OverCeiling(census), "超过上限算超出");
         census = new BestiaryCensus { OfficialAlive = 90, OfficialActive = 2, OfficialCeiling = 6, Alive = 5, Active = 3 };
         Check(!BestiaryRules.OverCeiling(census), "存活多不算：只看醒着的");
+        census = new BestiaryCensus { OfficialActive = 5, OfficialCeiling = 6, HabitatAlive = 4, HabitatActive = 2 };
+        Check(BestiaryRules.OverCeiling(census), "窝里出来醒着的也算进上限");
     }
 
     /// <summary>
-    /// 性质：官方醒着的数随机起落（玩家走进走出原版营地、官方倒下与补刷），百兽志按生产判据刷与收回。
-    /// 百兽志自己刷出的那一只从不把醒着的官方 + 百兽志推过上限；超出只会来自官方那边变多，而且只要有没交手的就先收回。
-    /// 开局身边醒着的官方不多时，等待期一过就开刷。
+    /// 性质：官方醒着的数随机起落（玩家走进走出原版营地、官方倒下与补刷），百兽志按生产判据从窝里出与收回（2026-12-19 起只剩栖息地）。
+    /// 窝里出来的那一只从不把醒着的官方 + 百兽志推过上限；超出只会来自官方那边变多，而且只要有没交手的就先收回。
+    /// 开局身边醒着的官方不多时，等待期一过就开刷。一趟的只数不超过窝里住的（收回的回窝、可以再出来）。
     /// </summary>
     private static void CapsHoldUnderRandomWalk()
     {
         BestiaryBiome b = GroundZero();
-        int cap = BestiaryRules.AliveCapOf(b);
+        int denTotal = b.HabitatCount * b.HabitatSizeMax;
         var rng = new Random(20261130);
         int spawnedTotal = 0, recalledForPeak = 0, overAllEngaged = 0, startedOnTime = 0, quietStarts = 0;
         for (int raid = 0; raid < 300; raid++)
@@ -724,6 +725,7 @@ internal static partial class Program
             var engaged = new List<bool>();
             float lastSpawn = float.NegativeInfinity;
             bool quietStart = true;
+            int inDens = denTotal, down = 0;
             for (int t = 0; t < 400; t++)
             {
                 if (officialAlive > 0 && rng.NextDouble() < 0.08) officialAlive--;
@@ -733,17 +735,18 @@ internal static partial class Program
                 if (t == (int)b.FirstDelay) quietStart = officialActive + 0 < ceilingValue;
                 for (int i = engaged.Count - 1; i >= 0; i--)
                 {
-                    if (rng.NextDouble() < 0.03) { engaged.RemoveAt(i); continue; }
+                    if (rng.NextDouble() < 0.03) { engaged.RemoveAt(i); down++; continue; }
                     if (!engaged[i] && rng.NextDouble() < 0.05) engaged[i] = true;
                 }
                 var c = new BestiaryCensus { OfficialAlive = officialAlive, OfficialActive = officialActive,
-                    OfficialCeiling = ceilingValue, Alive = engaged.Count, Active = engaged.Count };
+                    OfficialCeiling = ceilingValue, HabitatAlive = engaged.Count, HabitatActive = engaged.Count };
                 while (BestiaryRules.OverCeiling(c))
                 {
                     int idle = engaged.IndexOf(false);
                     if (idle < 0) break;
                     engaged.RemoveAt(idle);
-                    c.Alive--; c.Active--;
+                    c.HabitatAlive--; c.HabitatActive--;
+                    inDens++;
                     recalledForPeak++;
                 }
                 if (BestiaryRules.OverCeiling(c))
@@ -752,15 +755,16 @@ internal static partial class Program
                     overAllEngaged++;
                 }
                 bool wasOver = BestiaryRules.OverCeiling(c);
-                if (BestiaryRules.CanSpawn(b, cap, c, t, t - lastSpawn, false) != BestiarySpawnBlock.None) continue;
+                if (inDens == 0 || BestiaryRules.CanSpawnHabitat(b, c, t, false) != BestiarySpawnBlock.None) continue;
                 Check(!wasOver, "超出上限时不再刷");
                 if (lastSpawn == float.NegativeInfinity && t == (int)b.FirstDelay) startedOnTime++;
                 engaged.Add(false);
-                c.Alive++; c.Active++;
+                inDens--;
+                c.HabitatAlive++; c.HabitatActive++;
                 lastSpawn = t;
                 spawnedTotal++;
-                Check(c.OfficialActive + c.Active <= c.OfficialCeiling, "刷出这一只后醒着的官方 + 百兽志不超过上限");
-                Check(c.Alive <= cap, "刷出这一只后不超过存活上限");
+                Check(BestiaryRules.AwakeOf(c) <= c.OfficialCeiling, "刷出这一只后醒着的官方 + 百兽志不超过上限");
+                Check(engaged.Count + inDens + down == denTotal, "一趟的只数不超过窝里住的（收回的回窝）");
                 Check(t >= b.FirstDelay, "进图等待期内不刷");
             }
             if (quietStart) quietStarts++;
@@ -1158,7 +1162,7 @@ internal static partial class Program
             FamiliesTotal = 3, NamesTotal = 3, NamesMatch = 3, AliveCap = 6,
             LootBudget = BestiaryGuideJudges.GuideLootBudget, RingMin = 35f, RingMax = 60f, RecallDistance = 80f,
             OfficialAlive = 10, OfficialActive = 5, OfficialCeiling = 10, LastSpawnDistance = -1f,
-            Block = BestiarySpawnBlock.Warmup,
+            Block = BestiarySpawnBlock.Warmup, Dens = 3, NearestDen = 90f, DenRadius = 7f,
         };
     }
 
@@ -1184,7 +1188,6 @@ internal static partial class Program
         Check(BestiaryGuideJudges.SettleSeconds == 10f, "提示里写的「10 秒」与判据常量一致");
         Check(BestiaryGuideJudges.GuideLootBudget == 2, "剧本里写的「前 2 只掉箱」与引导的掉落预算一致");
         Check(BestiaryGuideJudges.PerfWatchSeconds == 60f && BestiaryGuideJudges.PerfWatchSpawns == 3, "提示里写的「60 秒、3 只」与判据常量一致");
-        Check(BestiaryGuideJudges.FirstSpawnSeconds == 60f, "提示里写的「进图 60 秒还没刷出就判不通过」与判据常量一致");
         Check(Enum.GetValues(typeof(BestiaryGuideStep)).Length == 24, "剧本 24 项，含地图图钉、巢穴和实际成交与任务回读");
         BestiaryGuideSnapshot spawned = Gz();
         spawned.Spawned = 4; spawned.Alive = 2; spawned.LastSpawnDistance = 40f; spawned.SecondsInLevel = 90f;
@@ -1211,25 +1214,32 @@ internal static partial class Program
         s = Gz(); s.LootBudget = 12; s.Spawned = 3; s.LastSpawnDistance = 40f;
         Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Waiting, "开引导前进的图（预算不是 2）要求重新出击");
         s = Gz(); s.Spawned = 1; s.LastSpawnDistance = 40f;
-        Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Pass, "刷出一只、出生在环里判通过");
-        s.LastSpawnDistance = 35f - BestiaryGuideJudges.SpawnDriftSlack;
-        Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Pass, "内圈减容差的边界通过");
-        s.LastSpawnDistance = 26f;
+        Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Pass, "从窝里出来一只、离玩家 25 m 外判通过");
+        s.LastSpawnDistance = 25f - BestiaryGuideJudges.SpawnDriftSlack;
+        Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Pass, "官方 25 m 减容差的边界通过");
+        s.LastSpawnDistance = 16f;
         Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Fail, "出生时离玩家太近判失败");
-        s.LastSpawnDistance = 60f + BestiaryGuideJudges.SpawnDriftSlack + 0.5f;
-        Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Fail, "出生时离玩家太远判失败");
+        s.LastSpawnDistance = 60f + 7f + BestiaryGuideJudges.SpawnDriftSlack + 0.5f;
+        Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Fail, "出生时离玩家比环外圈加窝的半径还远判失败");
+        s.LastSpawnDistance = 60f + 7f;
+        Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Pass, "环外圈加窝的半径以内通过（窝在 60 m 处醒、成员散在 7 m 内）");
         s.LastSpawnDistance = -1f;
         Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Waiting, "读不到距离时等下一只，不判通过");
         s = Gz(); s.SecondsInLevel = 30f; s.Block = BestiarySpawnBlock.OfficialActive;
         BestiaryGuideVerdict blocked = BestiaryGuideJudges.Judge(BestiaryGuideStep.FirstSpawn, s, 0);
-        Check(blocked.State == BestiaryGuideState.Waiting && blocked.ReasonCn.Contains("最挤处"), "建立了还没刷、不到 60 秒：等，并说出卡在哪");
-        s.SecondsInLevel = BestiaryGuideJudges.FirstSpawnSeconds - 0.1f;
-        Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Waiting, "差一点到 60 秒仍等");
-        s.SecondsInLevel = BestiaryGuideJudges.FirstSpawnSeconds; s.Block = BestiarySpawnBlock.NoPoint;
+        Check(blocked.State == BestiaryGuideState.Waiting && blocked.ReasonCn.Contains("最挤处"), "建立了还没刷：等，并说出卡在哪");
+        s.SecondsInLevel = 600f; s.Block = BestiarySpawnBlock.NoPoint;
         blocked = BestiaryGuideJudges.Judge(BestiaryGuideStep.FirstSpawn, s, 0);
-        Check(blocked.State == BestiaryGuideState.Fail && blocked.ReasonCn.Contains("60 秒") && blocked.ReasonCn.Contains("刷点"),
-            "进图 60 秒还没刷出第一只判失败，理由里带卡住的原因（owner：开局一直不刷不正常）");
-        Bilingual(blocked, "60 秒没刷出");
+        Check(blocked.State == BestiaryGuideState.Waiting && blocked.ReasonCn.Contains("兽窝") && blocked.ReasonCn.Contains("90 m"),
+            "没走到窝边时一直等，不按进图多久判失败（2026-12-19 改固定栖息地），并报最近一处窝多远");
+        Bilingual(blocked, "还没走到窝边");
+        s.NearestDen = -1f;
+        blocked = BestiaryGuideJudges.Judge(BestiaryGuideStep.FirstSpawn, s, 0);
+        Check(blocked.State == BestiaryGuideState.Waiting && blocked.ReasonCn.Contains("打完"), "窝都打完了时说清楚");
+        s.Dens = 0;
+        blocked = BestiaryGuideJudges.Judge(BestiaryGuideStep.FirstSpawn, s, 0);
+        Check(blocked.State == BestiaryGuideState.Fail && blocked.ReasonCn.Contains("兽窝"), "一处兽窝都没安上判失败");
+        Bilingual(blocked, "没安上兽窝");
         s.Spawned = 1; s.LastSpawnDistance = 40f; s.SecondsInLevel = 300f;
         Check(J(BestiaryGuideStep.FirstSpawn, s) == BestiaryGuideState.Pass, "刷出过就按出生距离判，不看进图多久");
         s = Gz(); s.RaidOpen = false; s.SecondsInLevel = 9.9f;

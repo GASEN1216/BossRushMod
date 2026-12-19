@@ -241,14 +241,14 @@ internal static partial class Program
             int before = StormSurgeRules.AliveCapOf(b, false), after = StormSurgeRules.AliveCapOf(b, true);
             Check(before == BestiaryRules.AliveCapOf(b), "翻转前同时在场照旧: " + b.Id);
             Check(after == before + (b.Id == "StormZone" ? 3 : 2) && after <= BestiaryCatalog.MaxAliveCap, "岚潮后各图 +2、风暴区 +3，不超过 12: " + b.Id);
-            Check(StormSurgeRules.LootBudgetOf(b, false) == 12 && StormSurgeRules.LootBudgetOf(b, true) == (b.Id == "StormZone" ? 18 : 15),
-                "掉落预算 12 → 15、风暴区 18: " + b.Id);
+            Check(StormSurgeRules.LootBudgetOf(b, false) == 999 && StormSurgeRules.LootBudgetOf(b, true) == 999,
+                "每只都掉箱：掉落预算岚潮前后都是 999（2026-12-19）: " + b.Id);
         }
         BestiaryCatalogData bad = BestiaryCatalog.BuiltIn();
         bad.BiomeForScene("Level_StormZone_Main").SurgeAliveBonus = 5;
         Check(BestiaryCatalog.Validate(bad) != null, "岚潮加成超过硬顶 → 校验拒绝");
         bad = BestiaryCatalog.BuiltIn();
-        bad.BiomeForScene("Level_GroundZero_Main").SurgeLootBudget = 10;
+        bad.BiomeForScene("Level_GroundZero_Main").SurgeLootBudget = 998;
         Check(BestiaryCatalog.Validate(bad) != null, "岚潮后掉落预算比翻转前少 → 校验拒绝");
 
         // 加强认哪些图：七张白名单，挑战图、区域 Z、裂谷、囚禁之所、没上线的图都不加强。

@@ -733,7 +733,6 @@ echo(Utilities\Curtains\BossRushCurtainStage.cs
 echo(Config\Config.cs
 echo(Config\BossPoolFactorJson.cs
 echo(Config\ConfigModeG.cs
-echo(Config\BestiaryDensityConfig.cs
 echo(Config\NPCSpawnConfig.cs
 echo(Config\LootBlacklistRegistry.cs
 echo(Config\LootExcludeTagPolicy.cs
@@ -1777,7 +1776,8 @@ echo(Bestiary\BestiaryActors.cs
 echo(Bestiary\BestiaryAppearance.cs
 echo(Bestiary\BestiaryNews.cs
 echo(Bestiary\BestiaryRaid.cs
-echo(Bestiary\BestiaryRaidScenes.cs
+echo(Bestiary\Habitat\BestiaryHabitatRules.cs
+echo(Bestiary\Habitat\BestiaryHabitats.cs
 echo(Bestiary\BestiaryEcology.cs
 echo(Bestiary\BestiaryEcologyAbilities.cs
 echo(Bestiary\BestiaryEcologyAbilityEffects.cs

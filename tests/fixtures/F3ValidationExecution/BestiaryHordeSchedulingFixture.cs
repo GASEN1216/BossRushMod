@@ -28,7 +28,6 @@ namespace HordeScheduling
         private void TickEvents(CharacterMainControl player, int scene, float now) { }
         private bool ContinuePack(CharacterMainControl player, float now) { return false; }
         private void TrySpawnLair(int site, CharacterMainControl player, int scene) { }
-        private bool ContinueScene(CharacterMainControl player, int scene, float now) { return false; }
         private bool ContinueMimic(CharacterMainControl player, int scene, float now) { return false; }
         private bool ContinueBrood(CharacterMainControl player, int scene, float now)
         {

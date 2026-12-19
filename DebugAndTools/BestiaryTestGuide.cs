@@ -47,10 +47,10 @@ namespace BossRush
         private static readonly StepInfo[] Steps =
         {
             S(BestiaryGuideStep.FirstSpawn, "01a", "刷出第一只", "First spawn",
-                "从基地正常出击零号区（不经 BossRush 地图选择），四处走走；一直不刷时看「这一秒」那行写的原因",
-                "Start a normal Ground Zero raid from the base (not through the BossRush map selection) and walk around; if nothing spawns read the reason on the This second line",
-                "进图十来秒后，屏幕外走来一只家族怪，出生时离你 35–60 m；进图 60 秒还没刷出就判不通过；Player.log 有 RAID_OPEN biome=GroundZero",
-                "About ten seconds in, a family enemy walks in from off screen, spawned 35–60 m away; nothing within 60 s is a fail; Player.log shows RAID_OPEN biome=GroundZero"),
+                "从基地正常出击零号区（不经 BossRush 地图选择），按 M 找兽窝图钉走过去；一直不出时看「这一秒」那行写的原因",
+                "Start a normal Ground Zero raid from the base (not through the BossRush map selection), press M and head for a beast den pin; if nothing comes out read the reason on the This second line",
+                "地图上有 3 处兽窝图钉；走到离窝 60 m 内，窝里的家族怪一只只出来，出生时离你 25 m 以上；一处窝都没有判不通过；Player.log 有 RAID_OPEN biome=GroundZero 与 HABITATS",
+                "The map shows 3 beast den pins; within 60 m of one, its family enemies come out one by one, at least 25 m from you; no den at all is a fail; Player.log shows RAID_OPEN biome=GroundZero and HABITATS"),
             S(BestiaryGuideStep.FamiliesMet, "01b", "三个家族都遇到", "Meet all three families",
                 "四处走走", "Walk around",
                 "拾荒雏鸭、草狼崽、弹弓顽童都刷出来，都与玩家敌对", "Scavenger Ducklings, Grass Wolf Pups and Slingshot Brats all spawn, all hostile"),
@@ -67,8 +67,8 @@ namespace BossRush
                 "家族名都换成英文", "Family names turn into English"),
             S(BestiaryGuideStep.PerfCap, "02", "性能上限", "Performance cap",
                 "正常打一会儿，留意提示条的读数", "Play on for a while and watch the readings on the strip",
-                "醒着的官方加百兽志不超过原版本趟最挤的地方同时醒着的数；走进原版营地时百兽志先退；百兽志同时最多 6 只",
-                "Awake official plus Bestiary never exceed what vanilla keeps awake at its most crowded spot this raid; the Bestiary steps back in vanilla camps; at most 6 Bestiary enemies at once"),
+                "醒着的官方加百兽志不超过原版本趟最挤的地方同时醒着的数；走进原版营地时百兽志先退；兽窝以外（事件、手下）的百兽志同时最多 6 只",
+                "Awake official plus Bestiary never exceed what vanilla keeps awake at its most crowded spot this raid; the Bestiary steps back in vanilla camps; at most 6 Bestiary enemies from outside the dens (events, followers) at once"),
             S(BestiaryGuideStep.Recall, "03", "跑远了收回", "Recalled when far away",
                 "别打家族怪，跑到离它们 80 m 外，等 10 秒", "Leave the family enemies alone, run 80 m away from them and wait 10 s",
                 "没交过手的家族怪悄悄消失（读数「收回」加一），不掉东西；交过手的留着",
@@ -460,6 +460,8 @@ namespace BossRush
             BestiaryGuideSnapshot s = observed;
             sb.Append("<color=").Append(DimHex).Append('>');
             sb.Append(L10n.T("读数：百兽志 ", "Readings: Bestiary ")).Append(s.Alive).Append('/').Append(s.AliveCap)
+                .Append(L10n.T(" · 兽窝 ", " · dens ")).Append(s.Dens).Append(L10n.T("（窝里出来的 ", " (out ")).Append(s.HabitatAlive)
+                .Append(L10n.T("，最近 ", ", nearest ")).Append(s.NearestDen < 0f ? "-" : s.NearestDen.ToString("0") + " m").Append(')')
                 .Append(L10n.T(" · 醒着 ", " · awake ")).Append(s.OfficialActive).Append('+').Append(s.Active).Append('/').Append(s.OfficialCeiling)
                 .Append(L10n.T("（官方+百兽志/原版本趟最挤处）", " (official+Bestiary/vanilla's most crowded spot)")).Append('\n');
             sb.Append(L10n.T("刷出 ", "Spawned ")).Append(s.Spawned)

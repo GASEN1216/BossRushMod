@@ -8,6 +8,8 @@
 // 同日铺到六张官方图：每图普通 3 种 + 夜行、天气、稀有、精英（带手下）各 1 种；家族另写天气、稀有概率、经验倍率、习性与猎物。
 // 兜底 BuiltIn() 在 BestiaryCatalogBuiltIn.cs，按数据表逐条生成。
 // 2026-12-01 P7（计划 6.7）接入三张 Mod 图：潮闸镇、末班编组站和官方图走同一套环带规则；天空岛只认固定出没点 haunts（ValidateHaunts 单列一条）。
+// 2026-12-19 owner 拍板改固定栖息地：群系另写 habitat（一趟几处窝、每窝几只）与候选窝址 habitatSites（天空岛用出没点），
+//   环带补刷取消，ambient 的环只留给事件、拟态与风痕取点；掉落预算写 999（每只都掉箱）。ValidateHabitats 单列一条。
 // ============================================================================
 
 using System;
@@ -76,27 +78,45 @@ namespace BossRush
         internal float X, Y, Z;
     }
 
+    /// <summary>
+    /// 栖息地候选窝址（2026-12-19 owner 拍板改固定栖息地，取代环带补刷）：官方图离线取自 Assets/SpawnPoints 的全图可走点，
+    /// 两张 Mod 图取自作者工程的布局格子（露天、可走、周围开阔），写死；生成脚本 docs/design/bestiary/habitat_sites.py。
+    /// 开图时从候选里挑这一趟的几处窝（BestiaryHabitatRules.Plan）。天空岛、望月川不写，用固定出没点当候选。
+    /// </summary>
+    internal sealed class BestiaryHabitatSite
+    {
+        internal string Id, Scene;
+        internal float X, Y, Z;
+    }
+
     internal sealed class BestiaryBiome
     {
         internal string Id, Scene, NameCN, NameEN;
         internal int Order, Tier;
         internal bool Official;
 
-        // ---- 环带刷怪规则（数据表 ambient；没有 ambient 时全为 0，表示这个群系还没接入） ----
-        /// <summary>同时存活上限（百兽志自己的只数）。</summary>
+        // ---- 群系的刷怪规则（数据表 ambient；没有 ambient 时全为 0，表示这个群系还没接入） ----
+        /// <summary>事件、拟态、巢穴与代刷的同时存活上限（百兽志自己的只数）；栖息地的窝另算（只数在开图时就定了），只受性能上限挡。</summary>
         internal int AliveCap;
-        /// <summary>玩家 BestiaryRules.NearbyRadius 内的敌对角色（官方 + 百兽志）达到这个数就不刷。</summary>
+        /// <summary>玩家 BestiaryRules.NearbyRadius 内的敌对角色（官方 + 百兽志）达到这个数，窝里的先不出来。</summary>
         internal int NearbyHostileCap;
-        /// <summary>每趟前几只照官方掉尸体箱，之后刷出的不掉箱。</summary>
+        /// <summary>每趟前几只照官方掉尸体箱，之后刷出的不掉箱。2026-12-19 owner 拍板每只都掉箱：数据表写 999（等于不限）。</summary>
         internal int LootBudget;
-        /// <summary>两只之间至少隔几秒；进图后先等几秒（让官方开局那一波先出完、性能上限先记满）。</summary>
-        internal float SpawnInterval, FirstDelay;
-        /// <summary>刷怪环（米）。</summary>
+        /// <summary>进图后先等几秒，窝里的才出来（让官方开局那一波先出完、性能上限先记满）。</summary>
+        internal float FirstDelay;
+        /// <summary>事件、拟态、风痕在玩家周围取刷点的环（米）；外圈也是走近窝多远窝里的出来。</summary>
         internal float RingMin, RingMax;
         /// <summary>没交手（满血）的跑出这么远、持续 RecallHoldSeconds 就收回。</summary>
         internal float RecallDistance;
         /// <summary>岚潮后（世界阶段 1，按开图快照）同时存活上限加几只、掉落预算换成几只（计划 6.1、名册与经济表 3.5；StormSurgeRules.AliveCapOf / LootBudgetOf）。</summary>
         internal int SurgeAliveBonus, SurgeLootBudget;
+
+        // ---- 栖息地（数据表 habitat 与 habitatSites；2026-12-19 起取代环带补刷） ----
+        /// <summary>一趟安几处窝、每窝几只（精英窝是领队加它自己的手下、稀有窝只有它一只）、成员散在窝中心几米内。</summary>
+        internal int HabitatCount, HabitatSizeMin, HabitatSizeMax;
+        internal float HabitatRadius;
+        /// <summary>候选窝址；用固定出没点的群系（天空岛、望月川）不写，出没点就是候选。</summary>
+        internal readonly List<BestiaryHabitatSite> HabitatSites = new List<BestiaryHabitatSite>();
 
         internal bool Wired { get { return AliveCap > 0; } }
 
@@ -365,6 +385,9 @@ namespace BossRush
         internal const float MinLairRadius = 10f, MaxLairRadius = 30f;
         /// <summary>岚潮后同时存活最多加几只（名册与经济表 3.5：各图 +2、风暴区 +3）。</summary>
         internal const int MaxSurgeAliveBonus = 3;
+        /// <summary>栖息地：一趟至多几处窝、每窝至多几只、成员散布半径范围（米）、候选窝址至多几处。</summary>
+        internal const int MaxHabitats = 6, MaxNestSize = 6, MaxHabitatSites = 32;
+        internal const float MinHabitatRadius = 3f, MaxHabitatRadius = 15f;
         /// <summary>
         /// 只认固定出没点、不走环带的群系（计划 6.7）：天空岛只有 4 个家族、没有精英，浮岛之间不连通；
         /// 结构校验给它单列这一条规则（ValidateHaunts），不整体放宽别的群系。
@@ -417,7 +440,6 @@ namespace BossRush
                         biome.AliveCap = ambient.GetInt("aliveCap", 0);
                         biome.NearbyHostileCap = ambient.GetInt("nearbyHostileCap", 0);
                         biome.LootBudget = ambient.GetInt("lootBudget", -1);
-                        biome.SpawnInterval = ambient.GetFloat("spawnInterval", 0f);
                         biome.FirstDelay = ambient.GetFloat("firstDelay", -1f);
                         biome.RingMin = ambient.GetFloat("ringMin", 0f);
                         biome.RingMax = ambient.GetFloat("ringMax", 0f);
@@ -437,6 +459,20 @@ namespace BossRush
                         {
                             Id = h.GetString("id", null), Island = h.GetString("island", null),
                             X = h.GetFloat("x", float.NaN), Y = h.GetFloat("y", float.NaN), Z = h.GetFloat("z", float.NaN),
+                        });
+                    BossRushJsonValue habitat = b.GetObject("habitat");
+                    if (habitat != null)
+                    {
+                        biome.HabitatCount = habitat.GetInt("count", 0);
+                        biome.HabitatSizeMin = habitat.GetInt("sizeMin", 0);
+                        biome.HabitatSizeMax = habitat.GetInt("sizeMax", 0);
+                        biome.HabitatRadius = habitat.GetFloat("radius", 0f);
+                    }
+                    foreach (BossRushJsonValue s in b.GetArray("habitatSites"))
+                        biome.HabitatSites.Add(new BestiaryHabitatSite
+                        {
+                            Id = s.GetString("id", null), Scene = s.GetString("scene", null),
+                            X = s.GetFloat("x", float.NaN), Y = s.GetFloat("y", float.NaN), Z = s.GetFloat("z", float.NaN),
                         });
                     result.Biomes.Add(biome);
                 }
@@ -597,7 +633,7 @@ namespace BossRush
                 // 三张 Mod 图（计划 6.7）：潮闸镇、末班编组站和官方图走同一套环带规则；天空岛只认固定出没点（ValidateHaunts 单列），
                 // 环的内外圈当走近触发带、收回距离照用，所以这几条范围对它一样成立。
                 if (b.AliveCap > MaxAliveCap || b.NearbyHostileCap <= 0) return "biome 存活上限或附近敌对上限不合法: " + b.Id;
-                if (b.SpawnInterval < 1f || b.FirstDelay < 0f || b.LootBudget < 0) return "biome 刷怪间隔、首次延迟或掉落预算不合法: " + b.Id;
+                if (b.FirstDelay < 0f || b.LootBudget < 0) return "biome 首次延迟或掉落预算不合法: " + b.Id;
                 // 刷怪环：不近于官方刷怪根的 25 m；收回距离在环外、且不超过官方 100 m 距离休眠（百兽志怪不会在官方本该休眠的地方还醒着）。
                 if (b.RingMin < BestiaryRules.OfficialMinSpawnDistance || b.RingMax <= b.RingMin
                     || b.RecallDistance <= b.RingMax || b.RecallDistance > BestiaryRules.SleepDistance)
@@ -647,6 +683,8 @@ namespace BossRush
             if (lairs != null) return lairs;
             string haunts = ValidateHaunts(data);
             if (haunts != null) return haunts;
+            string habitats = ValidateHabitats(data);
+            if (habitats != null) return habitats;
             string critters = ValidateCritters(data);
             if (critters != null) return critters;
             // 普通槽位是一切的底：接入的群系至少要有一种普通家族，夜里、坏天气里没有对应家族时也有东西刷。
@@ -798,6 +836,43 @@ namespace BossRush
             return null;
         }
 
+        /// <summary>
+        /// 栖息地（2026-12-19）：接入的群系一趟 1–MaxHabitats 处窝、每窝 1–MaxNestSize 只、散布半径在范围里；
+        /// 候选窝址不少于一趟的窝数（用出没点的天空岛数出没点，且不另写候选），id 全表唯一（也不和巢穴、出没点同名），写了子场景与坐标。
+        /// 没接入的群系一处都不许写。
+        /// </summary>
+        private static string ValidateHabitats(BestiaryCatalogData data)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BestiaryBiome b in data.Biomes)
+            {
+                foreach (BestiaryLairSite s in b.Lairs) if (!string.IsNullOrEmpty(s.Id)) ids.Add(s.Id);
+                foreach (BestiaryHauntSite h in b.Haunts) if (!string.IsNullOrEmpty(h.Id)) ids.Add(h.Id);
+            }
+            foreach (BestiaryBiome b in data.Biomes)
+            {
+                if (!b.Wired)
+                {
+                    if (b.HabitatCount != 0 || b.HabitatSites.Count > 0) return "没接入的群系不能写栖息地: " + b.Id;
+                    continue;
+                }
+                if (b.HabitatCount < 1 || b.HabitatCount > MaxHabitats) return "栖息地窝数不合法: " + b.Id;
+                if (b.HabitatSizeMin < 1 || b.HabitatSizeMax < b.HabitatSizeMin || b.HabitatSizeMax > MaxNestSize) return "每窝只数不合法: " + b.Id;
+                if (!(b.HabitatRadius >= MinHabitatRadius && b.HabitatRadius <= MaxHabitatRadius)) return "窝的散布半径不合法: " + b.Id;
+                if (b.UsesHaunts && b.HabitatSites.Count > 0) return "用固定出没点当窝址的群系不另写候选窝址: " + b.Id;
+                if (b.HabitatSites.Count > MaxHabitatSites) return "候选窝址每图至多 " + MaxHabitatSites + " 处: " + b.Id;
+                int candidates = b.UsesHaunts ? b.Haunts.Count : b.HabitatSites.Count;
+                if (candidates < b.HabitatCount) return "候选窝址比一趟的窝数少: " + b.Id;
+                foreach (BestiaryHabitatSite s in b.HabitatSites)
+                {
+                    if (string.IsNullOrEmpty(s.Id) || !ids.Add(s.Id)) return "窝址 id 缺失或重复: " + b.Id + " → " + s.Id;
+                    if (string.IsNullOrEmpty(s.Scene)) return "窝址缺子场景: " + s.Id;
+                    if (float.IsNaN(s.X) || float.IsNaN(s.Y) || float.IsNaN(s.Z)) return "窝址缺坐标: " + s.Id;
+                }
+            }
+            return null;
+        }
+
         /// <summary>机制库两张表自身合法；每个家族的走法、词条都在表里，词条不重复、不超过 MaxAffixes 条。</summary>
         private static string ValidateMechanics(BestiaryCatalogData data)
         {
@@ -868,16 +943,21 @@ namespace BossRush
                     .Append('|').Append(b.Official).Append('|').Append(b.NameCN).Append('|').Append(b.NameEN);
                 if (b.Wired)
                     sb.Append("|ambient ").Append(b.AliveCap).Append('|').Append(b.NearbyHostileCap)
-                        .Append('|').Append(b.SpawnInterval.ToString("R", c)).Append('|').Append(b.FirstDelay.ToString("R", c))
+                        .Append('|').Append(b.FirstDelay.ToString("R", c))
                         .Append('|').Append(b.RingMin.ToString("R", c)).Append('|').Append(b.RingMax.ToString("R", c))
                         .Append('|').Append(b.RecallDistance.ToString("R", c)).Append('|').Append(b.LootBudget)
-                        .Append("|surge +").Append(b.SurgeAliveBonus).Append('|').Append(b.SurgeLootBudget);
+                        .Append("|surge +").Append(b.SurgeAliveBonus).Append('|').Append(b.SurgeLootBudget)
+                        .Append("|habitat ").Append(b.HabitatCount).Append('|').Append(b.HabitatSizeMin).Append('|').Append(b.HabitatSizeMax)
+                        .Append('|').Append(b.HabitatRadius.ToString("R", c));
                 foreach (BestiaryLairSite s in b.Lairs)
                     sb.Append("|lair ").Append(s.Id).Append('@').Append(s.Scene).Append(':').Append(s.X.ToString("R", c)).Append(',')
                         .Append(s.Y.ToString("R", c)).Append(',').Append(s.Z.ToString("R", c)).Append(" r").Append(s.Radius.ToString("R", c));
                 foreach (BestiaryHauntSite h in b.Haunts)
                     sb.Append("|haunt ").Append(h.Id).Append('@').Append(h.Island).Append(':').Append(h.X.ToString("R", c)).Append(',')
                         .Append(h.Y.ToString("R", c)).Append(',').Append(h.Z.ToString("R", c));
+                foreach (BestiaryHabitatSite s in b.HabitatSites)
+                    sb.Append("|nest ").Append(s.Id).Append('@').Append(s.Scene).Append(':').Append(s.X.ToString("R", c)).Append(',')
+                        .Append(s.Y.ToString("R", c)).Append(',').Append(s.Z.ToString("R", c));
                 sb.Append('\n');
             }
             foreach (BestiaryFamily f in d.Families)

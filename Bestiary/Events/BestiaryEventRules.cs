@@ -6,7 +6,7 @@
 // 三个事件都只在正常出击里、只存在这一趟的内存里，不写存档（Q21）。
 // 起始值（6.9 起始值总表）：
 //   赤月夜：打过第一只巢穴主后，夜里开图掷一次，约 1/9；天亮（官方时钟走出夜里）或这趟撤离就收场。
-//     刷新速度 ×2：只把「离上一只过了几秒」放大一倍，间隔、存活上限、性能上限 BestiaryCeiling 的挡法一条不改（事件只加快，不加上限）。
+//     2026-12-19 改固定栖息地后不再有刷新间隔，原「刷新 ×2」取消；存活上限、性能上限 BestiaryCeiling 的挡法一条不改。
 //     刷出来的一半换成本群系的赤月夜家族；丧尸类追人时开路上 2 m 内的普通门（只开官方 DoorTrigger 同条件的门，钥匙门、任务门一律不碰）。
 //   斥候逃脱：打过第一只巢穴主后，每趟开图单独掷一次 25%，一趟最多 1 只；六张官方图和潮闸镇、末班编组站，天空岛不刷（白名单可调）。
 //     它看见你就跑（复用稀有家族的见人就逃）；跑出 60 m 算逃掉，60 秒后来一支猎杀队（本群系精英带手下，复用精英带队），打完为止；打下它就没事。
@@ -32,8 +32,6 @@ namespace BossRush
 
         /// <summary>赤月夜：夜里开图时的概率（约 1/9）。</summary>
         internal const float RedMoonChance = 1f / 9f;
-        /// <summary>赤月夜里「离上一只过了几秒」放大几倍（刷新 ×2）。</summary>
-        internal const float RedMoonRate = 2f;
         /// <summary>赤月夜里刷出来的，每几只里有一只是本群系的赤月夜家族（2 = 一半）。</summary>
         internal const int RedMoonShare = 2;
         /// <summary>斥候：每趟开图的概率、开图后多久放出来（让官方开局那一波先出完）。</summary>
@@ -107,12 +105,6 @@ namespace BossRush
         internal static bool HordeDawnRolled(int seed, bool lairKilled, int dawnIndex)
         {
             return lairKilled && Roll(seed, SaltHorde + dawnIndex * 7919) < HordeDawnChance;
-        }
-
-        /// <summary>刷新 ×2 的算术：只放大「离上一只过了几秒」，CanSpawn 的间隔门照旧比较，存活上限、性能上限、附近敌对上限都不动。</summary>
-        internal static float SinceLastSpawn(float since, bool redMoon)
-        {
-            return redMoon ? since * RedMoonRate : since;
         }
 
         /// <summary>赤月夜里这一只该不该换成赤月夜家族：赤月夜开始以后刷出来的，每 RedMoonShare 只里一只。</summary>

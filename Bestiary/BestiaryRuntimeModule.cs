@@ -191,7 +191,7 @@ namespace BossRush
             CharacterMainControl player;
             Scene scene;
             string modNow;
-            raid.Tick(TryGetRaidNow(out player, out scene, out modNow) ? player : null, Time.time, owner.GetBestiaryDensity());
+            raid.Tick(TryGetRaidNow(out player, out scene, out modNow) ? player : null, Time.time);
             if (encounters != null) encounters.Tick(this, Raid, CharacterMainControl.Main);
         }
 

@@ -13,7 +13,7 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - Bestiary families now include **storm-touched variants**: about a third in clear or cloudy weather, about half in rain or snow, all of them in storms. The Storm Zone is always stormy, so everything there is storm-touched.
 - Storm-touched creatures are tougher and hit harder, each with one storm trait: Thunder Remains, Wind Blade, Conductive Shell, Gust Step or Call Thunder.
 - Every lair lord becomes **stormbound**: 3× its old health, home 60% of the time.
-- 2 more creatures can be out at once, 3 more in the Storm Zone.
+- During events like a beast tide, 2 more creatures can be out at once, 3 more in the Storm Zone.
 - Red moon families, the scout drone and the Windscar have no storm-touched variants.
 
 ## Regional enemies

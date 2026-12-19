@@ -28,7 +28,7 @@ owner 2026-11-30：「百兽志一个全自动验收、一个需要人工的，�
 8. 三张 Mod 图（2026-12-01 P7，动作在 F3GameplayValidationAutotestBestiaryP7.cs，计划 13.9「走玩家正常入口进图」）：
    enter_mod 的群系要在 Bestiary.json 里、是 Mod 图、接了规则；潮闸镇、天空岛从基地出发（竹筏 / 船点），末班编组站只能在
    仓库区出击里经剪票处上车（前面先 enter_raid:Warehouse）；第二个参数只认 lair。first_spawn 的来源只认
-   official / garrison / ring / haunt，天空岛（数据表写了 haunts 的群系）只许 haunt、别的图不许 haunt；
+   official / garrison / ring / haunt / habitat，天空岛（数据表写了 haunts 的群系）只许 haunt、别的图不许 haunt；
    lair_approach 只在写了巢穴的图上。两者都只能在出击里，等待秒数给这一步留够 10 秒。
 9. 拟态与补做机制（2026-12-01 P11，动作与断言在 F3GameplayValidationAutotestBestiaryP11.cs）：拟态、骑乘、偷东西做完了，
    Deferred 清空（第 7 条照常要求每条机制一步「触发 → mech_ge → 截图」）。另核：数据表里每只拟态家族（含三张 Mod 图）在自己那张图里
@@ -84,7 +84,7 @@ RAID_ONLY = {"prepare_habit", "show_member", "recall_target", "family_nameplate"
              "p11_mimic_force", "p11_tape", "p11_mount_watch", "p11_mount_drop", "p11_thief_bait", "p11_lost_pickup",
              "p11_lost_recall", "p11_lost_return", "p11_dodge", "pc3_weapon", "pc3_set", "pc3_feel", "fxb1_real_summon"}
 # first_spawn 认的刷点来源（BestiaryPointSource 去掉 None）。
-POINT_SOURCES = {"official", "garrison", "ring", "haunt"}
+POINT_SOURCES = {"official", "garrison", "ring", "haunt", "habitat"}
 # 机制库这一版没做的（与 BestiaryMechanicJudge.Deferred 一致），不要求全自动用例；理由进交付说明。
 # 2026-12-01 P11 补做了骑乘、拟态、偷东西，清空。
 DEFERRED = {}
@@ -380,7 +380,7 @@ def check(table, src, ctx):
                     allowed = args[1].split("|") if len(args) > 1 else []
                     haunt_only = bool((ctx["biomes"].get(biome_here) or {}).get("haunts"))
                     if len(args) != 2 or not is_num(args[0]) or not allowed or any(s not in POINT_SOURCES for s in allowed):
-                        errors.append(where + "：first_spawn 要写等多少秒与刷点来源（official / garrison / ring / haunt，用 | 隔开）：" + action)
+                        errors.append(where + "：first_spawn 要写等多少秒与刷点来源（official / garrison / ring / haunt / habitat，用 | 隔开）：" + action)
                     elif float(args[0]) > budget - 10:
                         errors.append(where + "：first_spawn 等 %s 秒，留给这一步的预算不够（至少留 10 秒）" % args[0])
                     elif haunt_only != (allowed == ["haunt"]) or (not haunt_only and "haunt" in allowed):
@@ -809,8 +809,8 @@ PROBES = [
     ("没进 Mod 图就等第一只", drop_action("BEST_AUTO_P7_SI_ENTER", "enter_mod:SkyIsland:lair")),
     ("弹弓自然命中被截在 25 秒", replace_action("BEST_AUTO_GZ_ABILITIES", "ability:gz_slingshot_brat:90", "ability:gz_slingshot_brat:25")),
     ("天空岛等环带", replace_action("BEST_AUTO_P7_SI_FIRST", "first_spawn:120:haunt", "first_spawn:120:ring")),
-    ("潮闸镇等出没点", replace_action("BEST_AUTO_P7_TG_FIRST", "first_spawn:120:garrison|ring", "first_spawn:120:garrison|haunt")),
-    ("刷点来源写错", replace_action("BEST_AUTO_P7_LS_FIRST", "first_spawn:120:garrison|ring", "first_spawn:120:garison|ring")),
+    ("潮闸镇等出没点", replace_action("BEST_AUTO_P7_TG_FIRST", "first_spawn:120:habitat", "first_spawn:120:habitat|haunt")),
+    ("刷点来源写错", replace_action("BEST_AUTO_P7_LS_FIRST", "first_spawn:120:habitat", "first_spawn:120:habitta")),
     ("走近巢穴等太久", replace_action("BEST_AUTO_P7_LS_LAIR", "lair_approach:60", "lair_approach:115")),
     ("Mod 图动词没人分派", edit_source(BESTIARY, 'case "lair_approach":', 'case "lair_aproach":')),
     ("拟态家族少了用例", lambda t, s: t["steps"].remove(step_of(t, "BEST_AUTO_P11_MIMIC_TG"))),

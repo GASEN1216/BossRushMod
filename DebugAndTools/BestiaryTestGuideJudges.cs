@@ -60,14 +60,18 @@ namespace BossRush
         internal bool Frozen;            // 出击状态建立后有模式占了地图，已停刷
         internal int Spawned;            // 本趟刷出的只数
         internal int FamiliesTotal, FamiliesSeen; // 本趟参与的普通家族、其中刷出过的（01b 只看普通槽位）
-        internal int Alive, AliveCap;    // 百兽志存活只数与本趟存活上限
+        internal int Alive, AliveCap;    // 百兽志存活只数（窝里出来的除外）与本趟存活上限
+        internal int HabitatAlive;       // 窝里出来、还活着的（不占同时存活上限）
+        internal int Dens;               // 本趟开图挑出的兽窝几处
+        internal float NearestDen;       // 离玩家最近一处还没打完的窝多远（水平，米），一处都没有为 -1
+        internal float DenRadius;        // 窝里成员散在中心几米内
         internal int Dead, Recalled, NotHostile;
         internal bool DistanceRecallConfirmed;
         internal int LootDown, NoLootDown; // 倒下的：掉箱的、不掉箱的
         internal float LastSpawnDistance; // 最近一只出生时离玩家多远（米），还没刷过为 -1
         internal float RingMin, RingMax, RecallDistance;
         internal int LootBudget, LootUsed;
-        internal int OfficialAlive, OfficialActive, Active; // 官方存活、官方醒着的、百兽志醒着的
+        internal int OfficialAlive, OfficialActive, Active; // 官方存活、官方醒着的、百兽志醒着的（含窝里出来的）
         internal int OfficialCeiling;    // 性能上限：原版本趟最挤处同时醒着的数
         internal int OverTicks;          // 醒着的官方 + 百兽志超过上限、又收不回的秒数
         internal int Officials, Points, SampledPoints, Unreachable;
@@ -123,11 +127,8 @@ namespace BossRush
         /// <summary>引导开着时的掉落预算：前 2 只掉箱，第 3 只起不掉（04 项要看到不掉箱的）。</summary>
         internal const int GuideLootBudget = 2;
 
-        /// <summary>出生距离的容差：选点时在刷怪环里，官方异步创建的一两秒里玩家还在走动。</summary>
+        /// <summary>出生距离的容差：选点时离玩家不近于官方 25 m、不远于环外圈加窝的半径，官方异步创建的一两秒里玩家还在走动。</summary>
         internal const float SpawnDriftSlack = 8f;
-
-        /// <summary>01a：进图这么久还没刷出第一只就判不通过（owner 2026-11-30：「开局一直不刷不正常」）。</summary>
-        internal const float FirstSpawnSeconds = 60f;
 
         /// <summary>02 项至少看这么久、刷出这么多只才判通过。</summary>
         internal const float PerfWatchSeconds = 60f;
@@ -173,7 +174,7 @@ namespace BossRush
                 case BestiaryGuideStep.FamiliesMet: return FamiliesMet(s);
                 case BestiaryGuideStep.LooksRight:
                     if (!s.RaidOpen) return NeedRaid();
-                    if (s.Alive == 0) return V(BestiaryGuideState.Waiting, "场上现在没有活着的家族怪，等刷出来", "No family enemy alive right now; wait for one to spawn");
+                    if (s.Alive + s.HabitatAlive == 0) return V(BestiaryGuideState.Waiting, "场上现在没有活着的家族怪，等刷出来", "No family enemy alive right now; wait for one to spawn");
                     return V(BestiaryGuideState.Manual, "走近看完，按 = 键记通过、- 键记不通过", "Have a close look, then press = to pass, - to fail");
                 case BestiaryGuideStep.KillOne: return KillOne(s);
                 case BestiaryGuideStep.EnglishNames: return EnglishNames(s);
@@ -228,19 +229,16 @@ namespace BossRush
             {
                 if (s.LastSpawnDistance < 0f)
                     return V(BestiaryGuideState.Waiting, "刷出来了，但读不到出生距离，等下一只", "One spawned but its distance was not read; wait for the next one");
-                string d = s.LastSpawnDistance.ToString("0"), ring = s.RingMin.ToString("0") + "–" + s.RingMax.ToString("0");
-                if (s.LastSpawnDistance < s.RingMin - SpawnDriftSlack || s.LastSpawnDistance > s.RingMax + SpawnDriftSlack)
-                    return V(BestiaryGuideState.Fail, "最近一只出生时离你 " + d + " m，不在刷怪环 " + ring + " m 里",
-                        "The latest one spawned " + d + " m away, outside the " + ring + " m ring");
-                return V(BestiaryGuideState.Pass, "刷出了 " + s.Spawned + " 只，最近一只出生时离你 " + d + " m（刷怪环 " + ring + " m）",
-                    s.Spawned + " spawned; the latest one " + d + " m away (ring " + ring + " m)");
+                float far = s.RingMax + s.DenRadius;
+                string d = s.LastSpawnDistance.ToString("0"), band = BestiaryRules.OfficialMinSpawnDistance.ToString("0") + "–" + far.ToString("0");
+                if (s.LastSpawnDistance < BestiaryRules.OfficialMinSpawnDistance - SpawnDriftSlack || s.LastSpawnDistance > far + SpawnDriftSlack)
+                    return V(BestiaryGuideState.Fail, "最近一只出生时离你 " + d + " m，不在 " + band + " m 里",
+                        "The latest one spawned " + d + " m away, outside " + band + " m");
+                return V(BestiaryGuideState.Pass, "刷出了 " + s.Spawned + " 只，最近一只出生时离你 " + d + " m（" + band + " m）",
+                    s.Spawned + " spawned; the latest one " + d + " m away (" + band + " m)");
             }
-            if (s.RaidOpen && s.SecondsInLevel >= FirstSpawnSeconds)
-            {
-                BestiaryGuideVerdict why = Blocked(s);
-                return V(BestiaryGuideState.Fail, "进图 60 秒了还没刷出第一只，卡在：" + why.ReasonCn,
-                    "Sixty seconds into the map and nothing has spawned; stuck on: " + why.ReasonEn);
-            }
+            if (s.RaidOpen && s.Dens == 0)
+                return V(BestiaryGuideState.Fail, "这一趟一处兽窝都没安上", "Not a single beast den was placed this raid");
             if (s.RaidOpen) return Blocked(s);
             if (s.InNormalRaid && s.SecondsInLevel >= SettleSeconds)
                 return V(BestiaryGuideState.Fail, "正常出击零号区 10 秒了还没建立百兽志", "Ten seconds into a normal Ground Zero raid and the Bestiary never opened");
@@ -525,8 +523,12 @@ namespace BossRush
                 case BestiarySpawnBlock.NoFamily:
                     return V(BestiaryGuideState.Waiting, "这个时段没有能出的家族", "No family can appear at this time of day");
                 case BestiarySpawnBlock.NoPoint:
-                    return V(BestiaryGuideState.Waiting, "附近 " + s.RingMin.ToString("0") + "–" + s.RingMax.ToString("0") + " m 里找不到走得到的刷点（站在台面、楼梯上时也这样）：四处走走",
-                        "No reachable spawn point " + s.RingMin.ToString("0") + "–" + s.RingMax.ToString("0") + " m around you (also when standing on a counter or stairs): walk around");
+                {
+                    string den = s.NearestDen < 0f ? "这一趟的兽窝都打完了" : "最近一处兽窝离你 " + s.NearestDen.ToString("0") + " m";
+                    string denEn = s.NearestDen < 0f ? "every beast den this raid is cleared" : "the nearest beast den is " + s.NearestDen.ToString("0") + " m away";
+                    return V(BestiaryGuideState.Waiting, "附近 " + s.RingMax.ToString("0") + " m 里没有该出来的兽窝（按 M 看兽窝图钉；站在台面、楼梯上时也出不来）：" + den,
+                        "No beast den due within " + s.RingMax.ToString("0") + " m (press M for the den pins; nothing comes out while you stand on a counter or stairs): " + denEn);
+                }
                 default:
                     return V(BestiaryGuideState.Waiting, "等下一秒刷", "Waiting for the next spawn tick");
             }

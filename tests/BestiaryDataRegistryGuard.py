@@ -143,23 +143,37 @@ def main():
         def num(key):
             v = a.get(key)
             return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-        alive, near, interval, first = num("aliveCap"), num("nearbyHostileCap"), num("spawnInterval"), num("firstDelay")
+        # 2026-12-19 改固定栖息地：刷怪间隔 spawnInterval 随环带补刷一起取消。
+        alive, near, first = num("aliveCap"), num("nearbyHostileCap"), num("firstDelay")
         ring_min, ring_max, recall, loot = num("ringMin"), num("ringMax"), num("recallDistance"), num("lootBudget")
-        if None in (alive, near, interval, first, ring_min, ring_max, recall, loot):
+        if None in (alive, near, first, ring_min, ring_max, recall, loot):
             errors.append("群系 %s 的 ambient 缺字段或不是数字: %s" % (bid, sorted(a)))
             continue
         if not (1 <= alive <= MAX_ALIVE_CAP) or alive != int(alive):
             errors.append("群系 %s 的存活上限 %s 不在 1–%d" % (bid, alive, MAX_ALIVE_CAP))
         if near < 1 or near != int(near):
             errors.append("群系 %s 的附近敌对上限 %s 不合法" % (bid, near))
-        if interval < 1 or first < 0:
-            errors.append("群系 %s 的刷怪间隔 %s 或首次延迟 %s 不合法" % (bid, interval, first))
+        if first < 0:
+            errors.append("群系 %s 的首次延迟 %s 不合法" % (bid, first))
+        if "spawnInterval" in a:
+            errors.append("群系 %s 还写着刷怪间隔 spawnInterval（2026-12-19 已随环带补刷取消）" % bid)
         if ring_min < OFFICIAL_MIN_SPAWN or ring_max <= ring_min:
             errors.append("群系 %s 的刷怪环 %s–%s m 不合法（内圈不近于官方 %d m，外圈大于内圈）" % (bid, ring_min, ring_max, OFFICIAL_MIN_SPAWN))
         if not (ring_max < recall <= SLEEP_DISTANCE):
             errors.append("群系 %s 的收回距离 %s m 要在刷怪环外、且不超过官方 %d m 距离休眠" % (bid, recall, SLEEP_DISTANCE))
         if loot < 0 or loot != int(loot):
             errors.append("群系 %s 的掉落预算 %s 不合法" % (bid, loot))
+        # 栖息地（2026-12-19 owner 拍板）：接了规则的群系都有窝；候选窝址（天空岛用出没点）够一趟挑。
+        h = b.get("habitat") or {}
+        count, size_min, size_max, radius = (h.get(k) for k in ("count", "sizeMin", "sizeMax", "radius"))
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (count, size_min, size_max, radius)):
+            errors.append("群系 %s 接了规则却没写完整的栖息地 habitat（count / sizeMin / sizeMax / radius）" % bid)
+        else:
+            if not (1 <= count <= 6) or not (1 <= size_min <= size_max <= 6) or not (3 <= radius <= 15):
+                errors.append("群系 %s 的栖息地 %s 不在范围（1–6 处、每窝 1–6 只、散布 3–15 m）" % (bid, h))
+            candidates = len(b.get("haunts") or []) if b.get("haunts") else len(b.get("habitatSites") or [])
+            if candidates < count:
+                errors.append("群系 %s 的候选窝址 %d 处，比一趟的窝数 %s 少" % (bid, candidates, count))
 
     kit = clean_source(read("Utilities/EnemyOutfitKit.cs"))
     known_ids = {int(x) for x in re.findall(r"case\s+(\d+)\s*:\s*return\s+\"Item_", kit)}

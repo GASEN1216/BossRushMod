@@ -4,7 +4,7 @@ Once you've defeated any lair lord, the wilds start throwing surprises at you.
 
 ### Red Moon
 
-- About a **1 in 9** chance when you enter a map at night: the moon turns red, creatures come twice as fast, and every other one is one of the map's red moon families.
+- About a **1 in 9** chance when you enter a map at night: the moon turns red and about half of what comes out of the beast dens is one of the map's red moon families.
 - Red moon families are bouncing blobs that split when broken; the small pieces don't split again and drop nothing.
 - Zombies chasing you smash through ordinary doors on the way; locked and quest doors hold.
 - It ends at dawn or when you leave the map.

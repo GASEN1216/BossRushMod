@@ -4,10 +4,14 @@ Raids now have packs of wild creatures and small critters, each with their own m
 
 ### Where you meet them
 
-- Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, Storm Zone, plus Tidegate, Last Shift Yard and the Sky Islands, on any normal raid.
+- Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, Storm Zone, plus Tidegate, Last Shift Yard and the Sky Islands, on any normal raid. Moonwatch Vale gets visiting beasts that came down the river from other regions.
 - Each map is one region with its own families: common ones, ones that come out at night, ones that come out in rain or snow, rare ones, elites with followers, and one lair lord.
-- They appear around the edge of your view. Normally at most 4 are out at once (3 in Last Shift Yard, a couple more during a beast tide), at least 30 seconds apart, and none show up in your first minute on the map. Far-off ones you never fought wander away.
-- On the Sky Islands they only show up at a few fixed spots.
+- They live in **Beast Dens**: each map has 3–5 at the start of a raid, marked "Beast Den" on the M map, in different spots every raid.
+- Walk up to a den and its creatures come out one by one, 3–5 per den. A rare one comes alone; an elite brings its own followers.
+- Nothing leaves a den in your first minute on the map (20 seconds in Moonwatch Vale).
+- Once a den is cleared it stays empty for the rest of the raid and its mark disappears. Ones you outrun without a fight go back to the den and come out again next time you're near.
+- There are no dens near your spawn, the extractions, lairs or official bosses, so nothing pops up in a boss room.
+- On the Sky Islands and in Moonwatch Vale, dens are only picked from a few fixed spots.
 
 ### The Archaeologist
 
@@ -65,6 +69,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 
 ### Drops
 
+- Every one you bring down leaves a loot box.
 - Common families: 1 common material, **60%**.
 - Night and rain/snow families: 1 seasonal material, **70%**.
 - Rare families: 1 rare material, guaranteed.

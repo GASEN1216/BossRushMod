@@ -2820,8 +2820,8 @@
         },
         {
           "id": "M_BESTIARY_72",
-          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_TG_FIRST（主角站在进图点不动，最多等 120 秒）。人工复核（可选）：进潮闸镇后在原地等，看第一只家族怪从屏幕外走来。",
-          "expected": "PASS：结果里 ceiling 大于 0、garrison_slots 大于 0（潮闸镇原有的守备点报进来了）、first 是 Garrison 或 Ring；原有的守备和 Boss 照旧在原位，镇上的猎犬不算百兽志家族。不合格：no_natural_spawn_within_120s、ceiling_zero、no_garrison_slots_registered、first_spawn_from_unexpected_source、家族怪在眼前凭空出现或刷在水里走不过来。"
+          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_TG_FIRST（主角先在进图点等 8 秒，之后一处处挪到兽窝外围，最多等 120 秒）。人工复核（可选）：进潮闸镇后按 M 找兽窝图钉，走过去看窝里的家族怪一只只出来。",
+          "expected": "PASS：结果里 ceiling 大于 0、garrison_slots 大于 0（潮闸镇原有的守备点报进来了）、dens 大于 0（开图挑出了兽窝）、first 是 Habitat；原有的守备和 Boss 照旧在原位，镇上的猎犬不算百兽志家族。不合格：no_natural_spawn_within_120s、ceiling_zero、no_dens_planned、no_garrison_slots_registered、first_spawn_from_unexpected_source、家族怪在眼前凭空出现或刷在水里走不过来。"
         },
         {
           "id": "M_BESTIARY_73",
@@ -2835,8 +2835,8 @@
         },
         {
           "id": "M_BESTIARY_75",
-          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_LS_FIRST（主角站在进图点不动，最多等 120 秒）。",
-          "expected": "PASS：ceiling 大于 0、garrison_slots 大于 0（末班的站台守备与编组小队报进来了）、first 是 Garrison 或 Ring；原有的守备、小队和 Boss 照旧。不合格：no_natural_spawn_within_120s、ceiling_zero、no_garrison_slots_registered、家族怪刷在铁轨中间或车厢里。"
+          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_LS_FIRST（主角先在进图点等 8 秒，之后一处处挪到兽窝外围，最多等 120 秒）。",
+          "expected": "PASS：ceiling 大于 0、garrison_slots 大于 0（末班的站台守备与编组小队报进来了）、dens 大于 0、first 是 Habitat；原有的守备、小队和 Boss 照旧。不合格：no_natural_spawn_within_120s、ceiling_zero、no_dens_planned、no_garrison_slots_registered、家族怪刷在铁轨中间或车厢里。"
         },
         {
           "id": "M_BESTIARY_76",
@@ -2850,8 +2850,8 @@
         },
         {
           "id": "M_BESTIARY_78",
-          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_SI_FIRST（主角站在登岛点不动，最多等 120 秒）。人工复核（可选）：登岛后在码头附近等，看岚雀从岛上走来。",
-          "expected": "PASS：ceiling 大于 0、haunts 大于 0（天空岛的固定出没点：每座能去的岛至少一处）、first 是 Haunt（天空岛只认出没点、不在环带上刷）；岛上原有的巡逻与 Boss 池照旧。不合格：no_natural_spawn_within_120s、no_haunts、first_spawn_from_unexpected_source（在环带上刷了）、刷在岛外悬空处。"
+          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_SI_FIRST（主角先在登岛点等 8 秒，之后一处处挪到兽窝外围，最多等 120 秒）。人工复核（可选）：登岛后按 M 找兽窝图钉，走过去看岚雀从窝里出来。",
+          "expected": "PASS：ceiling 大于 0、haunts 大于 0（天空岛的固定出没点：每座能去的岛至少一处）、dens 大于 0、first 是 Haunt（天空岛的兽窝就设在出没点上）；岛上原有的巡逻与 Boss 池照旧。不合格：no_natural_spawn_within_120s、no_haunts、no_dens_planned、first_spawn_from_unexpected_source、刷在岛外悬空处。"
         },
         {
           "id": "M_BESTIARY_79",
@@ -3265,8 +3265,7 @@
       "title": "百兽志巢穴主招牌动作与追猎入镜",
       "sources": [
         "Bestiary/Lair/BestiaryLairAct.cs",
-        "Bestiary/BestiaryEcologyScenes.cs",
-        "Bestiary/BestiaryRaidScenes.cs"
+        "Bestiary/BestiaryEcologyScenes.cs"
       ],
       "automatic": [],
       "wiki": [

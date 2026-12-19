@@ -30,6 +30,8 @@ namespace BossRush
         internal const string HudHordeProgress = "BossRush_Bestiary_Hud_HordeProgress";
         // ---- 地图图钉的名字（P8：兽潮来向；家族图钉用家族 nameKey，不另建键） ----
         internal const string PinHorde = "BossRush_Bestiary_Pin_Horde";
+        /// <summary>栖息地的窝（2026-12-19 改固定栖息地）。</summary>
+        internal const string PinHabitat = "BossRush_Bestiary_Pin_Habitat";
         // ---- P11 偷东西：小偷身上的图钉、失物落地处的图钉、被摸走时的提示 ----
         internal const string PinThief = "BossRush_Bestiary_Pin_Thief";
         internal const string PinLostItem = "BossRush_Bestiary_Pin_LostItem";
@@ -60,6 +62,7 @@ namespace BossRush
             EventFishingNothing, "水面翻了一下，又平静了。", "The water churns, then goes still.",
             HudHordeProgress, "兽潮 {0} / {1}", "Beast Tide {0} / {1}",
             PinHorde, "兽潮", "Beast Tide",
+            PinHabitat, "兽窝", "Beast Den",
             PinThief, "小偷", "Thief",
             PinLostItem, "失物", "Lost Item",
             NoticeStolen, "包里少了一件东西。", "Something's missing from your pack.",

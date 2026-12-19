@@ -17,8 +17,8 @@
    preset 字段（只改这只角色自己的角色物品），三个 Scale* 写完都读回；StormSurgeVariants 只改 BestiaryRaid 交给它的克隆（clone.）。
    七图白名单逐字核；Eligible 排除官方 Boss、主角、玩家方、百兽志成员与本 Mod 的 preset。
 3. 比例与上限：Assets/Data/Bestiary.json 的 stormVariant 晴 0.2–0.4、雨雪 0.4–0.6、暴风 1.0、晴不大于雨雪，与兜底表一致，
-   与 StormSurgeRules 的范围常量一致；接了环带规则的官方图 lootBudget 12、surgeAliveBonus 2 / surgeLootBudget 15，
-   风暴区 3 / 18；AliveCapOf 夹在 BestiaryCatalog.MaxAliveCap 以内。
+   与 StormSurgeRules 的范围常量一致；接了规则的官方图 surgeAliveBonus 2、风暴区 3；lootBudget 与 surgeLootBudget
+   都是 999（2026-12-19 owner 拍板每只都掉箱，原 12 / 15 / 18）；AliveCapOf 夹在 BestiaryCatalog.MaxAliveCap 以内。
 4. 快照单一读点：BestiaryLedger.WorldStage 在 Bestiary/Save/ 以外只有 StormSurgeState.cs 读（Observe 与 FlippedNow 两处）；
    BestiaryItemFacts.AfterFlip、BestiaryLairMemory.Flipped 只转 StormSurgeState.AfterFlip；同时在场与掉落预算按 AfterFlip 取。
    Dev 覆盖 devPhase 只在 StormSurgeState.cs 的 #if BOSSRUSH_DEV 里声明与赋值；DevForceStorm 的声明与赋值只在 #if BOSSRUSH_DEV 里。
@@ -273,7 +273,7 @@ def check(texts, data_text):
         if not b.get("official") or not isinstance(amb, dict):
             continue
         wired += 1
-        want = (12, 3, 18) if b.get("id") == "StormZone" else (12, 2, 15)
+        want = (999, 3, 999) if b.get("id") == "StormZone" else (999, 2, 999)
         got = (amb.get("lootBudget"), amb.get("surgeAliveBonus"), amb.get("surgeLootBudget"))
         if got != want:
             err("群系 %s 的 lootBudget / surgeAliveBonus / surgeLootBudget 要是 %r，实际 %r" % (b.get("id"), want, got))
@@ -413,7 +413,7 @@ PROBES = [
     ("写完不读回", BUFF, "return item.GetInt(ExpKey, 0) == want;", "return true;"),
     ("白名单多一张挑战图", RULES, '"Level_StormZone_Main",\n        };', '"Level_StormZone_Main", "Level_ChallengeSnow_Main",\n        };'),
     ("晴天比例超范围", DATA, '"clear": 0.3', '"clear": 0.45'),
-    ("风暴区掉落预算没加", DATA, '"surgeLootBudget": 18', '"surgeLootBudget": 15'),
+    ("风暴区岚潮后又有掉落预算", DATA, '"surgeAliveBonus": 3, "surgeLootBudget": 999', '"surgeAliveBonus": 3, "surgeLootBudget": 18'),
     ("别处直接读世界阶段", FACTS, "get { return StormSurgeState.AfterFlip; }", "get { return BestiaryLedger.WorldStage >= 1; }"),
     ("Dev 覆盖漏进正式构建", STATE, "internal static bool FlippedNow", "internal static int Leak() { return devPhase; }\n        internal static bool FlippedNow"),
     ("词条进了变异系统", VARIANTS, "internal static class StormSurgeVariants", "internal static class StormSurgeVariants /* MutatorContext */ { }\n    internal static class StormSurgeVariantsX"),
