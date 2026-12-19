@@ -717,7 +717,8 @@ def main():
     if "disposed = true; DisposeMimics(); ecology.Dispose();" not in compact(method_body(raid, "public void Dispose()")):
         errors.append("BestiaryRaid.Dispose 先送回失物（DisposeMimics）再关习性层")
     if not compact(method_body(raid, "internal BestiaryRaid(")).endswith(
-            "lairMemory, pins); habitats = new BestiaryHabitats(biome, seed, pins, HabitatBlocks(biome), roster.Points); OpenMimics();"):
+            "lairMemory, pins); habitats = new BestiaryHabitats(biome, seed, pins, HabitatBlocks(biome), roster.Points, "
+            "biome.Official ? (Func<Vector3, string, bool>)HabitatGround : null); OpenMimics();"):
         errors.append("兽窝在巢穴之后建、失物账在构造末尾建（OpenMimics，习性层、巢穴、兽窝与图钉都建好之后）")
 
     # 16. 风痕（partial 文件 StormSurge/BestiaryRaidWindscar.cs）
@@ -827,6 +828,15 @@ def main():
     ], "HabitatBlocks（只读官方出生点 / 撤离点缓存、数据表巢穴与开局活着的官方 Boss）", errors)
     if re.search(r"\b(location|entry|core)\.\w+(\.\w+)*\s*=(?!=)", blocks):
         errors.append("HabitatBlocks 对官方子场景缓存只读")
+    in_order(compact(method_body(raid, "private static bool HabitatGround(")), [
+        "if (!s.IsValid() || !s.isLoaded) return true;",
+        "if (astar == null || astar.isScanning) return true;",
+        "Pathfinding.NNInfo node = astar.GetNearest(center, Pathfinding.NNConstraint.Walkable);",
+        "if (node.node == null) return false;",
+        "return BestiaryHabitatRules.Within(p.x - center.x, p.z - center.z, HabitatGroundSnap) && Mathf.Abs(p.y - center.y) <= NestHeightTolerance;",
+    ], "HabitatGround（官方图开图时窝中心脚下要有导航面、高差对得上；核不了的照留，不按连通判）", errors)
+    if "if (!blocked[i] && ground != null && !ground(c, sites[i].SceneName)) { blocked[i] = true; offGround++; }" not in compact(habitat_src):
+        errors.append("站不住的候选窝址要当作挡住、不挑（BestiaryHabitats 构造）")
     if compact(method_body(raid, "private static bool IsOfficialBoss(")) != \
             "return c != null && c.characterPreset != null && c.characterPreset.isBoss && c.Health != null && !c.Health.IsDead;":
         errors.append("官方 Boss 只按 preset.isBoss 且活着判断")

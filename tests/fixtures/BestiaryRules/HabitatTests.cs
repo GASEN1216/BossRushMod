@@ -288,11 +288,11 @@ internal static partial class Program
         Check(!BestiaryCatalog.TryParse(skyWithSites, out parsed, out error), "用出没点当窝址的天空岛另写候选窝址拒收");
         string gzFew = System.Text.RegularExpressions.Regex.Replace(json, "\\{ \"id\": \"gz_nest_(0[3-9]|1[0-2])\"[^}]*\\},?\\s*", "");
         Check(gzFew != json, "探针替换生效：零号区只留两处候选");
-        Check(!BestiaryCatalog.TryParse(gzFew.Replace("\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 540.82, \"y\": 0.02, \"z\": 183.33 },",
-            "\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 540.82, \"y\": 0.02, \"z\": 183.33 }"), out parsed, out error),
+        Check(!BestiaryCatalog.TryParse(gzFew.Replace("\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 623.57, \"y\": -0.01, \"z\": 35.87 },",
+            "\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 623.57, \"y\": -0.01, \"z\": 35.87 }"), out parsed, out error),
             "候选窝址比一趟的窝数少拒收");
-        string gzTwo = gzFew.Replace("\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 540.82, \"y\": 0.02, \"z\": 183.33 },",
-            "\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 540.82, \"y\": 0.02, \"z\": 183.33 }");
+        string gzTwo = gzFew.Replace("\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 623.57, \"y\": -0.01, \"z\": 35.87 },",
+            "\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 623.57, \"y\": -0.01, \"z\": 35.87 }");
         Check(BestiaryCatalog.TryParse(gzTwo.Replace(GzHabitat, GzHabitat.Replace("\"count\": 3", "\"count\": 2")), out parsed, out error),
             "候选窝址等于一趟的窝数通过（边界）");
         Check(!BestiaryCatalog.TryParse(json.Replace("{ \"id\": \"gz_nest_05\", \"scene\": \"Level_GroundZero_1\",", "{ \"id\": \"gz_nest_05\","), out parsed, out error),

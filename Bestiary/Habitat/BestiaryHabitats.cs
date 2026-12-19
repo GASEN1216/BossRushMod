@@ -48,7 +48,9 @@ namespace BossRush
 
         /// <param name="blocks">不能靠近的地方与各自的半径（出生点、撤离点、巢穴、开图时在场的官方头目）。</param>
         /// <param name="avoid">要躲开的点（官方普通敌人刷点、Mod 图守备槽位），只影响挑哪几处。</param>
-        internal BestiaryHabitats(BestiaryBiome biome, int seed, BestiaryMapPins pins, List<KeyValuePair<Vector3, float>> blocks, List<BestiaryPoint> avoid)
+        /// <param name="ground">窝中心站不站得住（导航面就在脚下、高差对得上）；null 不核。站不住的当作挡住，不挑。</param>
+        internal BestiaryHabitats(BestiaryBiome biome, int seed, BestiaryMapPins pins, List<KeyValuePair<Vector3, float>> blocks, List<BestiaryPoint> avoid,
+            Func<Vector3, string, bool> ground)
         {
             this.pins = pins;
             radius = biome.HabitatRadius;
@@ -63,6 +65,7 @@ namespace BossRush
             var sx = new float[n];
             var sz = new float[n];
             var blocked = new bool[n];
+            int offGround = 0;
             for (int i = 0; i < n; i++)
             {
                 Vector3 c = sites[i].Center;
@@ -73,6 +76,7 @@ namespace BossRush
                     Vector3 b = blocks[k].Key;
                     blocked[i] = BestiaryHabitatRules.Within(c.x - b.x, c.z - b.z, blocks[k].Value);
                 }
+                if (!blocked[i] && ground != null && !ground(c, sites[i].SceneName)) { blocked[i] = true; offGround++; }
             }
             int m = avoid != null ? avoid.Count : 0;
             var ax = new float[m];
@@ -93,7 +97,7 @@ namespace BossRush
             int blockedCount = 0;
             for (int i = 0; i < n; i++) if (blocked[i]) blockedCount++;
             Debug.Log(BestiaryData.LogPrefix + "HABITATS biome=" + biome.Id + " planned=" + dens.Count + "/" + biome.HabitatCount
-                + " candidates=" + n + " blocked=" + blockedCount + " sites=" + Ids());
+                + " candidates=" + n + " blocked=" + blockedCount + " offGround=" + offGround + " sites=" + Ids());
         }
 
         // ---------------- 每秒 ----------------

@@ -188,7 +188,8 @@ namespace BossRush
             int bossIndex = -1;
             for (int i = 0; i < families.Count; i++) if (families[i].Slot == BestiarySlot.Lair) { bossIndex = i; break; }
             lairs = new BestiaryLairs(biome, bossIndex >= 0 ? families[bossIndex] : null, bossIndex, seed, lairMemory, pins);
-            habitats = new BestiaryHabitats(biome, seed, pins, HabitatBlocks(biome), roster.Points);
+            habitats = new BestiaryHabitats(biome, seed, pins, HabitatBlocks(biome), roster.Points,
+                biome.Official ? (Func<Vector3, string, bool>)HabitatGround : null);
             OpenMimics();
         }
 
@@ -221,6 +222,33 @@ namespace BossRush
                 if (IsOfficialBoss(c)) blocks.Add(new KeyValuePair<Vector3, float>(c.transform.position, BestiaryHabitatRules.BossClear));
             return blocks;
         }
+
+        /// <summary>
+        /// 开图时核官方图的候选窝址站得住：子场景已加载的，窝中心水平 HabitatGroundSnap 米内要有导航面、高差不过 NestHeightTolerance
+        /// （2026-12-19 农场镇实测：旧候选取自离线点位，有的落在图外、有的高度差 8 m，醒了也出不来一只）。没加载的子场景、
+        /// 导航还在扫描时核不了，照留。走不走得通不在这里判（门会把导航面隔成几块），成员出窝时 TryNestPoint 再按主角算路。
+        /// Mod 图不核：开图时导航面可能还没好，候选取自作者工程的布局格子。
+        /// </summary>
+        private static bool HabitatGround(Vector3 center, string sceneName)
+        {
+            try
+            {
+                if (sceneName != null)
+                {
+                    UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(sceneName);
+                    if (!s.IsValid() || !s.isLoaded) return true;
+                }
+                AstarPath astar = AstarPath.active;
+                if (astar == null || astar.isScanning) return true;
+                Pathfinding.NNInfo node = astar.GetNearest(center, Pathfinding.NNConstraint.Walkable);
+                if (node.node == null) return false;
+                Vector3 p = node.position;
+                return BestiaryHabitatRules.Within(p.x - center.x, p.z - center.z, HabitatGroundSnap) && Mathf.Abs(p.y - center.y) <= NestHeightTolerance;
+            }
+            catch (Exception) { return true; }
+        }
+
+        private const float HabitatGroundSnap = 4f;
 
         /// <summary>官方头目（预设 isBoss，图鉴立绘同一口径）且还活着。</summary>
         private static bool IsOfficialBoss(CharacterMainControl c)
