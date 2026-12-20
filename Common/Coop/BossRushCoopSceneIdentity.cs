@@ -176,6 +176,15 @@ namespace BossRush
                 localToken = Guid.NewGuid().ToString("N");
                 everBound = true;
             }
+            // 房主不经原生投票回到基地（阵亡结算后返回、直接回基地）：旧场景已经没了，
+            // 不给身份的话房间一直未绑定，之后点 BossRush 永远被拒。只给房主自己的基地换全新身份，
+            // 不复用开房令牌或任何出行标记；客机仍只认房主出行标记，等下一次原生出行再绑定。
+            if (localToken == null && host() && id == "Base" && approved == null && loading == null
+                && !string.IsNullOrEmpty(session()))
+            {
+                localToken = Guid.NewGuid().ToString("N");
+                everBound = true;
+            }
             observedCore = core; observedHandle = handle; observedId = id;
         }
 

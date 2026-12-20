@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""快速出发（官方出发地图末尾的四张 Mod 图，owner 2026-12-18）的结构不变式。
+
+1. 四张图都在目录里，场景 ID 用各图常量，入场费为正。
+2. 开放记录只写 Mod 自己的分槽存档（BossRush_ModMapTravel_v1），不碰官方 BeaconManager 存档键（AGENTS.md §10）。
+3. 出发地图只在普通出击选图里挂（BossRush / 尸潮借用选图不挂），自有条目的 Refresh 由自己接管。
+4. 照官方 LoadTask：确认后才再核 CanDepart、按官方 Cost.Pay 扣费，付成功才出发；还在基地就出发失败的退钱。
+5. 潮闸镇、望月川的出发由各自模块登记（带光照准备）并在 OnDestroy 撤掉；天空岛走码头同一个出发前收尾。
+6. 图里路牌：位置吸到导航面并与锚点连通，读条时长写进官方私有字段并读回核对。
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(rel):
+    return (ROOT / rel).read_text(encoding="utf-8-sig")
+
+
+def main():
+    errors = []
+    catalog = read("ModMapTravel/ModMapTravelCatalog.cs")
+    persistence = read("ModMapTravel/ModMapTravelPersistence.cs")
+    module = read("ModMapTravel/ModMapTravelRuntimeModule.cs")
+    selection = read("ModMapTravel/ModMapTravelSelection.cs")
+    signpost = read("ModMapTravel/ModMapTravelSignpost.cs")
+    tidegate = read("Tidegate/TidegateRuntimeModule.cs")
+    moonwatch = read("Moonwatch/MoonwatchRuntimeModule.cs")
+    prelude = read("SkyIsland/SkyIslandPreludeFlow.cs")
+    registration = read("Integration/FieldAdventures/ExplorationRuntimeRegistration.cs")
+
+    for scene in ("LastShiftRaidScene.SceneId", "TidegateRaidScene.SceneId", "MoonwatchRaidScene.SceneId",
+                  "SkyIslandSceneReferenceBridge.SceneId"):
+        if "Id = " + scene not in catalog:
+            errors.append("目录缺少 " + scene)
+    fees = [int(m) for m in re.findall(r"Fee = (\d+)L", catalog)]
+    if len(fees) != 4 or min(fees) <= 0:
+        errors.append("四张图都要有正的入场费: %s" % fees)
+
+    whole = catalog + persistence + module + selection + signpost
+    code = "\n".join(line for line in whole.splitlines() if not line.strip().startswith("//"))
+    if re.search(r"\bBeaconManager\s*\.", code) or "\"BeaconManager\"" in code:
+        errors.append("快速出发不得读写官方 BeaconManager（官方存档键）")
+    if 'StorageKey = "BossRush_ModMapTravel_v1"' not in persistence or "BossRushSlotJsonStore<ModMapTravelData>" not in persistence:
+        errors.append("开放记录要走 Mod 分槽存档 BossRush_ModMapTravel_v1")
+
+    if "host.Register(new ModMapTravelRuntimeModule());" not in registration:
+        errors.append("模块没有注册进宿主")
+
+    open_body = selection.split("internal static void OnOpen(MapSelectionView view)", 1)[-1].split("internal static void OnClose()", 1)[0]
+    if "!RaidTierSelectionUI.IsNormalRaidMapSelection()" not in open_body:
+        errors.append("出发地图条目只在普通出击选图里挂")
+    for patch in ('[HarmonyPatch(typeof(MapSelectionView), "OnOpen")]', '[HarmonyPatch(typeof(MapSelectionView), "OnClose")]',
+                  '[HarmonyPatch(typeof(MapSelectionView), "NotifyEntryClicked", new Type[] { typeof(MapSelectionEntry), typeof(PointerEventData) })]',
+                  '[HarmonyPatch(typeof(MapSelectionEntry), "Refresh")]'):
+        if patch not in selection:
+            errors.append("缺少补丁 " + patch)
+    if "HarmonyPriority(Priority.HigherThanNormal)" not in selection:
+        errors.append("挂条目要排在险境角标之前")
+
+    confirm = selection.split("private static IEnumerator Confirm(", 1)[-1].split("private static bool Alive(", 1)[0]
+    order = ["ViewConfirmClicked(view)", "module.CanDepart(dest, out reason) && cost.Enough", "paid = cost.Pay();",
+             "if (!paid)", "yield break;", "module.Depart(dest, dest.Fee);"]
+    pos = -1
+    for token in order:
+        nxt = confirm.find(token, pos + 1)
+        if nxt < 0:
+            errors.append("确认流程缺少或乱序: " + token)
+            break
+        pos = nxt
+
+    report = module.split("private void Report(", 1)[-1].split("private bool StillInBase()", 1)[0]
+    if "error && refundAmount > 0 && StillInBase()" not in report or "BossRushMoneyTransfer.TryAdd(amount" not in report:
+        errors.append("还在基地就出发失败要退入场费")
+    if "refundAmount = 0;" not in report:
+        errors.append("退款只能退一次")
+
+    for name, text, scene in (("潮闸镇", tidegate, "TidegateRaidScene.SceneId"), ("望月川", moonwatch, "MoonwatchRaidScene.SceneId")):
+        if "ModMapTravelRuntimeModule.RegisterDeparture(" + scene not in text:
+            errors.append(name + "模块没有登记出发入口")
+        destroy = text.split("public override void OnDestroy()", 1)[-1][:400]
+        if "ModMapTravelRuntimeModule.UnregisterDeparture(" + scene + ");" not in destroy:
+            errors.append(name + "模块 OnDestroy 没有撤掉出发入口")
+    if "internal static bool TryPrepareActiveDeparture(out string reason)" not in prelude \
+            or "SkyIslandPreludeFlow.TryPrepareActiveDeparture(out reason)" not in module:
+        errors.append("天空岛快速出发要走码头同一个出发前收尾")
+
+    # 末班编组站和潮闸镇、望月川一样从基地直达（owner 2026-12-18：「火车站也请你改一下代码使得其不用中转地图」）。
+    lastshift = read("LastShiftYard/LastShiftSession.cs")
+    if "LastShiftSession.CanEnter(owner, false, out reason)" not in module \
+            or "LastShiftSession.Enter(owner, report, false)" not in module:
+        errors.append("末班编组站快速出发要从基地直达：CanEnter / Enter 都传 requireRaid=false")
+    if "Level_HiddenWarehouse" in module:
+        errors.append("末班编组站快速出发不再经仓库区转车")
+    if "if (requireRaid && (LevelManager.Instance == null || !LevelManager.Instance.IsRaidMap || RaidUtilities.CurrentRaid.ended))" not in lastshift \
+            or "Enter(owner, status, true);" not in lastshift:
+        errors.append("LastShiftSession 只在 requireRaid 时要求正在出击；剪票口那条路照旧要求出击途中")
+    # 列表顺序（owner 2026-12-18）：潮闸镇、末班编组站、天空岛、望月川。
+    # 从基地直达时仓库区没加载：建站借太阳要先仓库、再基地户外、最后官方渲染组件，不能只认仓库场景。
+    m = re.search(r"private static void PrepareLighting\(RaidOfficialLighting lighting\)\s*\{(.*?)\n        \}", lastshift, re.S)
+    body = m.group(1) if m else ""
+    steps = [body.find(t) for t in ("LastShiftEntryPoint.SceneName", "BaseOutdoorScene", "lighting.PrepareNative()")]
+    if "PrepareLighting(lighting);" not in lastshift or "lighting.Prepare(SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName));" in lastshift \
+            or min(steps) < 0 or steps != sorted(steps) or 'BaseOutdoorScene = "Base_SceneV2"' not in lastshift:
+        errors.append("末班编组站从基地直达时要按 仓库区 → 基地户外 → PrepareNative 借官方太阳")
+    sign = read("ModMapTravel/ModMapTravelSignpost.cs")
+    if "if (needSky && !CameraSees(p, fades)) continue;" not in sign or "-cam.transform.forward" not in sign or "OcclusionFadeObject" not in sign:
+        errors.append("路牌第一轮选点要俯视镜头看得到（镜头视线上没有棚顶、楼挡着）")
+    if "if (needSky && !ClearOfBuildings(p, fades)) continue;" not in sign or "Physics.OverlapBox(p + Vector3.up * 1.75f, new Vector3(RingRadius, 1.25f, RingRadius)" not in sign:
+        errors.append("路牌第一轮选点要光圈不压房子、棚子和大件摆设（owner 2026-12-18）")
+    if "Forbidden = NearLastShiftTrack" not in catalog or "LastShiftTimetable.InEnvelope(p.x + side * 1.5, -p.z, line)" not in catalog \
+            or "if (forbidden != null && forbidden(p)) continue;" not in sign:
+        errors.append("末班编组站的路牌要避开列车行车包络（外加 1.5 米）")
+    # 路牌不压撤离圈（owner 2026-12-18「要放在符合逻辑的地方」：望月川锚在游客中心大巴前坪，不能盖住大巴撤离圈）。
+    if "Func<Vector3, bool> blocked = p => (dest.Forbidden != null && dest.Forbidden(p)) || NearExit(p, exits);" not in sign \
+            or 'root.transform.Find("Markers/Exits")' not in sign or "ExitGap = 6.5f" not in sign \
+            or "TryFindSpot(anchor.position, playerAt, needSky, fades, blocked, out at, out yaw)" not in sign:
+        errors.append("路牌要离撤离点至少 6.5 米（光圈不压撤离圈）")
+    if '"Markers/POI/POI_广场"' not in catalog or '"Markers/Exits/bus"' not in catalog or '"Markers/POI/POI_poi_platformE"' not in catalog:
+        errors.append("路牌锚点要是广场、站台、游客中心前坪这类该有指路牌的地方（隔离副本截图挑定）")
+    # 卡片按自身比例裁正中一条，不把整张预览图压扁（owner 2026-12-18 看实机截图：月亮球、017 车头被压成椭圆）；裁出的图随条目销毁。
+    fit = selection.split("private static void FitCardImage(", 1)[-1].split("internal static void OnLockedClick(", 1)[0]
+    if "BossRushMapSelectionHelper.UpdateEntryThumbnailWithImage(entry, dest.Preview);\n                        FitCardImage(entry, dest.Preview);" not in selection.replace("\r\n", "\n") \
+            or "if (w / h < aspect) h = w / aspect; else w = h * aspect;" not in fit or "Sprite.Create(full.texture," not in fit \
+            or "if (CardSprite != null) Destroy(CardSprite);" not in selection:
+        errors.append("快速出发卡片要按卡片比例裁预览图正中一条（不压扁），裁出的 Sprite 随条目销毁")
+    order = [catalog.find("Id = " + k) for k in ("TidegateRaidScene", "LastShiftRaidScene", "SkyIslandSceneReferenceBridge", "MoonwatchRaidScene")]
+    if min(order) < 0 or order != sorted(order):
+        errors.append("快速出发列表顺序应为潮闸镇、末班编组站、天空岛、望月川")
+    # 信标要醒目、地图要标出来：没钉时光柱光环，M 图用专属路牌图标（不借出口图标）。
+    if "sign.beacon = BuildBeacon(" not in signpost or "if (beacon != null) beacon.SetActive(!unlocked);" not in signpost \
+            or "poi.Setup(PinIcon(), key);" not in signpost or "ExitIcon()" in signpost:
+        errors.append("没钉的路牌要有光柱光环，M 图标记要用专属路牌图标")
+    if "SpawnPositionHelper.TryResolveReachableFrom(candidate, reachFrom," not in signpost \
+            or "TryFindSpot(anchor.position, playerAt," not in signpost:
+        errors.append("路牌位置要吸到导航面，并且从玩家出生处走得到")
+    if "if (!Grounded(p) || !Grounded(approach)) continue;" not in signpost:
+        errors.append("路牌脚下和朝锚点一侧都要踩得到实地（导航面可能铺在河床上）")
+    if 'SetHiddenMember(this, "interactTime", ModMapTravelSignpost.MarkTime)' not in signpost \
+            or "Mathf.Abs(InteractTime - ModMapTravelSignpost.MarkTime)" not in signpost:
+        errors.append("路牌读条时长要写进官方私有字段并读回核对")
+
+    for error in errors:
+        print("  - " + error)
+    print("ModMapTravelGuard: " + ("FAIL" if errors else "PASS"))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

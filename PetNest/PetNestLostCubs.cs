@@ -33,10 +33,12 @@ namespace BossRush
             }
         }
 
+        /// <summary>认得出血脉的才接：Boss 池里关掉的 Boss 的崽也是玩家自己的，照样接回。</summary>
         private static bool IsKnown(PetNestMemorialEntry entry)
         {
+            PetNestLineageInfo lineage;
             return entry != null && !string.IsNullOrEmpty(entry.lineageKey)
-                && PetNestLineageCatalog.IsKnownLineage(entry.lineageKey);
+                && PetNestLineageCatalog.TryGet(entry.lineageKey, out lineage);
         }
 
         /// <summary>

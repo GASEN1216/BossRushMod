@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using BossRush.Utils;
@@ -378,7 +379,7 @@ namespace BossRush
                 box.Kind == Kind.Gantry && !winch.Landed) return false;
             box.Retry = Time.time + 3;
             string error;
-            var loot = SkyIslandRewardCrate.Build(stagedLoot, box.Position, box.Marker ? box.Marker.eulerAngles.y : 0,
+            var loot = SkyIslandRewardCrate.Build(stagedLoot, Reachable(box.Position, box.Marker ? box.Marker.eulerAngles.y : 0), box.Marker ? box.Marker.eulerAngles.y : 0,
                 "MoonwatchLoot_" + box.Id, out error, true);
             if (!loot) return false;
             try
@@ -422,12 +423,22 @@ namespace BossRush
             if (k == Kind.Camera) return SkyIslandRewardCrate.AddOfficialStack(loot, BossRushItemIds.MoonwatchMasterNegativeReel, 1, log, box.Id);
             bool rear = box.Id == PawnRear;
             bool clinic = box.Id.StartsWith("cabinet-s_clinic-", StringComparison.Ordinal);
-            bool street = box.Id.StartsWith("cabinet-s_", StringComparison.Ordinal);
             bool kit = k == Kind.Tool || k == Kind.Med;
             bool premium = k == Kind.Vault || k == Kind.Stash || k == Kind.Armory || k == Kind.Office;
-            int max = k == Kind.Pile ? 1 : k == Kind.Shards ? 3 : k == Kind.Outer || k == Kind.Vault ? 3 :
-                k == Kind.Armory || k == Kind.Office || k == Kind.Med || k == Kind.Stash || k == Kind.Crew ? 4 : 5;
-            int count = roll.Next(kit || k == Kind.Gantry || k == Kind.Armory ? 2 : 1, max + 1);
+            // 越靠近地区中心越好：普通箱的件数与每格品质按圈层抽。特殊箱头格保底照旧，其余格不低于同圈普通格。
+            // 洪水冲下的包、月亮碎片和押运箱是事件箱，照设计稿不计出红账，不吃圈层。
+            int ring = MoonwatchLootRules.Ring(box.Id, box.Position.x, box.Position.z);
+            MoonwatchLootRules.Box shape = k == Kind.Supply ? MoonwatchLootRules.Box.Supply : k == Kind.Med ? MoonwatchLootRules.Box.Med :
+                k == Kind.Tool ? MoonwatchLootRules.Box.Tool : k == Kind.Pile ? MoonwatchLootRules.Box.Pile : MoonwatchLootRules.Box.Field;
+            bool plain = !rear && (kit || k == Kind.Outer || k == Kind.Supply || k == Kind.Pile);
+            bool raised = !plain && k != Kind.Swept && k != Kind.Shards && k != Kind.Convoy;
+            int count;
+            if (plain) count = roll.Next(MoonwatchLootRules.MinCount(shape, ring), MoonwatchLootRules.MaxCount(shape, ring) + 1);
+            else
+            {
+                int max = k == Kind.Shards || k == Kind.Vault ? 3 : k == Kind.Armory || k == Kind.Office || k == Kind.Stash || k == Kind.Crew ? 4 : 5;
+                count = roll.Next(k == Kind.Gantry || k == Kind.Armory ? 2 : 1, max + 1);
+            }
             if (rear) count = roll.Next(3,6);
             if (clinic) count = Math.Max(count, 2);
             if (box.Id == "cabinet-w_ctrl-0") count = roll.Next(3, 6);
@@ -441,12 +452,12 @@ namespace BossRush
                 if (k == Kind.Risk || k == Kind.Gantry) grade++;
                 if (k == Kind.Swept || k == Kind.Shards || (k == Kind.Convoy && i > 0))
                     grade = Math.Min(4, grade + 1);
-                if (k == Kind.Outer) grade = MoonwatchFieldRules.Ordinary(roll.Next(100));
+                // 散件堆按低一圈抽。
+                if (plain) grade = MoonwatchLootRules.Grade(k == Kind.Pile ? ring - 1 : ring, roll.Next(100));
                 if (kit && i < 2)
                 {
-                    int pair = roll.Next(7);
-                    grade = pair < 4 ? 1 : pair < 6 ? 2 : 3;
-                    if (i == 0 && roll.Next(100) < 12) grade = 4;
+                    grade = MoonwatchLootRules.Kit(ring, roll.Next(7));
+                    if (i == 0 && roll.Next(100) < MoonwatchLootRules.Lucky(ring)) grade = Math.Max(grade, 4);
                 }
                 if (i == 0)
                 {
@@ -454,10 +465,12 @@ namespace BossRush
                     else if (k == Kind.Gantry || k == Kind.Convoy) grade = 5;
                     else if (premium || k == Kind.Risk || k == Kind.Crew) grade = 4;
                 }
-                if (street) grade = MoonwatchRules.OldStreet(roll.Next(100));
                 if (rear) grade = i == 0 ? MoonwatchRules.Red(roll.Next(100)) : MoonwatchRules.Voyage(roll.Next(100));
+                if (raised && i > 0) grade = Math.Max(grade, MoonwatchLootRules.Grade(ring, roll.Next(100)));
                 int id = clinic && i < 2 ? (i == 0 ? 10 : 17) : PickGood(cat, grade, roll, used);
-                if (id == 0 || !SkyIslandRewardCrate.AddOfficialStack(loot, id, 1, log, box.Id)) return false;
+                // 子弹一格给一堆，实际堆数再被官方堆叠上限截住。
+                int amount = id != 0 && Rounds(id) ? roll.Next(MoonwatchLootRules.RoundsMin, MoonwatchLootRules.RoundsMax + 1) : 1;
+                if (id == 0 || !SkyIslandRewardCrate.AddOfficialStack(loot, id, amount, log, box.Id)) return false;
                 used.Add(id);
             }
             if (box.Film && !SkyIslandRewardCrate.AddOfficialStack(loot, BossRushItemIds.MoonwatchSealedFilmCanister, 1, log, box.Id)) return false;
@@ -489,6 +502,28 @@ namespace BossRush
                 }
             }
             return 0;
+        }
+
+        private static bool Rounds(int id)
+        {
+            Item prefab = ItemAssetsCollection.GetPrefab(id);
+            return prefab && prefab.Tags != null && prefab.Tags.Contains("Bullet");
+        }
+
+        // PickGood 按单档查类别池。圈层让 Q4–Q6 的普通格常见了，这些池趁读条每帧建一个，已缓存的跳过，
+        // 免得走近第一只中心箱时现查官方物品表。天空岛的物资池仍由它自己的 Prewarm 建。
+        private static IEnumerator WarmLoot()
+        {
+            IEnumerator sky = SkyIslandLootPools.Prewarm();
+            while (sky.MoveNext()) yield return sky.Current;
+            Cat[] kinds = { Cat.General, Cat.Workshop, Cat.Medical, Cat.Valuable, Cat.Weapon, Cat.Gear };
+            foreach (Cat kind in kinds)
+                for (int grade = kind == Cat.Valuable || kind == Cat.Weapon || kind == Cat.Gear ? 2 : 1; grade <= 6; grade++)
+                {
+                    if (SkyIslandLootPools.IsCategoryCached(kind, grade, grade)) continue;
+                    SkyIslandLootPools.GetCategoryBand(kind, grade, grade);
+                    yield return null;
+                }
         }
 
         private void OnCabinetOpened(InteractableLootbox loot)

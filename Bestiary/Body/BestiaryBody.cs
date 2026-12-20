@@ -66,6 +66,13 @@ namespace BossRush
         /// <summary>当崽养时整体缩到多小（分节的尾段挂在场景根下，要自己乘）；场上的一律 1。</summary>
         private float cubScale = 1f;
         private bool cub;
+        private bool hitboxFitted;
+        // 分节的受击胶囊跟着第一节走（出招时头会扑出去、压低）：第一节局部坐标里的中心与世界半径。
+        private bool capsuleFollows;
+        private Vector3 capsuleAnchor;
+        private float capsuleRadius;
+        // 爆头球世界半径的上下限（米）：官方鸭头约 0.35。
+        private const float HeadMin = 0.3f, HeadMax = 1f;
 
         /// <summary>读数（F3 与全自动验收读回）。</summary>
         internal int FlashCount, ShakeCount, StaggerCount, StrikeCount;
@@ -93,6 +100,8 @@ namespace BossRush
             Bounds all = new Bounds(root.transform.position, Vector3.zero);
             for (int i = 0; i < renderers.Length; i++) if (renderers[i] != null && (Kind != BestiaryBodyKind.Segmented || i == 0)) all.Encapsulate(renderers[i].bounds);
             float biggest = Mathf.Max(all.size.y, Mathf.Max(all.size.x, all.size.z) * 0.75f);
+            shellVisuals.ReturnHitboxes();
+            capsuleFollows = false;
             root.transform.SetParent(model, false);
             cub = true;
             SetScale(biggest > 0.01f ? size / biggest : 1f);
@@ -366,6 +375,7 @@ namespace BossRush
         {
             if (root == null) return 0f;
             if (collapsing) { AnimateCollapse(now, dt); return 0f; }
+            if (!hitboxFitted) FitHitboxes();
             Transform t = root.transform;
             float move = 0f;
             Vector3 local = Vector3.zero;
@@ -499,8 +509,45 @@ namespace BossRush
             t.localPosition = local;
             t.localRotation = attackTilt * tilt;
             t.localScale = scale * rootScale;
+            if (capsuleFollows) shellVisuals.FitCapsule(shell, parts[0].TransformPoint(capsuleAnchor), capsuleRadius);
             if (flashing) ApplyFlash(now);
             return move;
+        }
+
+        /// <summary>
+        /// 判定跟着看得见的身体（第一帧摆姿势之前调一次；之后缩放、起伏、钻地都随身体自己走）：
+        /// 官方爆头球原本挂在藏起来的熊头上、跟着看不见的头转，打看得见的头反而不算爆头。
+        /// 分节：爆头球挂到第一节上，受击胶囊每帧跟着第一节（后面几节由 BestiaryLairAct 的节球接）；其余：爆头球放在整具身体顶上那一截。
+        /// 群飞没有头、当崽养的不挨打，不挪。
+        /// </summary>
+        private void FitHitboxes()
+        {
+            hitboxFitted = true;
+            if (cub || Kind == BestiaryBodyKind.Swarm) return;
+            bool segmented = Kind == BestiaryBodyKind.Segmented;
+            Bounds body = new Bounds();
+            bool any = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || (segmented && i > 0)) continue;
+                if (!any) { body = renderers[i].bounds; any = true; }
+                else body.Encapsulate(renderers[i].bounds);
+            }
+            if (!any) return;
+            if (segmented)
+            {
+                float r = Mathf.Clamp(0.5f * Mathf.Min(body.size.x, body.size.z), HeadMin, HeadMax);
+                capsuleAnchor = parts[0].InverseTransformPoint(body.center);
+                capsuleRadius = Mathf.Max(body.extents.x, body.extents.z);
+                capsuleFollows = true;
+                shellVisuals.FitCapsule(shell, body.center, capsuleRadius);
+                shellVisuals.MoveHead(shell, parts[0], body.center, r);
+            }
+            else
+            {
+                float r = Mathf.Clamp(0.35f * Mathf.Min(body.size.x, body.size.z), HeadMin, HeadMax);
+                shellVisuals.MoveHead(shell, root.transform, new Vector3(body.center.x, body.max.y - r, body.center.z), r);
+            }
         }
 
         /// <summary>分节跟随：给前一节位置与本节当前位置，求本节新位置（水平方向保持间距）。</summary>
@@ -542,6 +589,8 @@ namespace BossRush
             if (root == null || collapsing) return;
             collapsing = true;
             collapseStart = now;
+            shellVisuals.ReturnHitboxes();
+            capsuleFollows = false;
             flashing = false;
             root.transform.SetParent(null, true);
             Vector3 center = root.transform.position;
@@ -585,6 +634,8 @@ namespace BossRush
         /// <summary>撤掉身体（收回、出图、拼装后放弃）：销毁自己建的物体，壳还活着就还原它的外形，还租约。幂等。</summary>
         internal void Dispose()
         {
+            shellVisuals.ReturnHitboxes();
+            capsuleFollows = false;
             if (root != null) UnityEngine.Object.Destroy(root);
             if (trail != null) UnityEngine.Object.Destroy(trail);
             root = null;

@@ -225,4 +225,4 @@ namespace BossRush
 }
 
 // The actual optional native payment owner is executed by CoopMapPayment; this group is offline entry/refund.
-namespace BossRush {internal static class BossRushCoopMapPaymentCompatibility {internal static bool PublishingReceipt {get{return false;}} internal static void OnMapClosed(){} internal static bool CanRecordSelection(){return true;} internal static bool CanOpenMapSelection(){return true;} internal static void RejectSelected(Duckov.UI.MapSelectionEntry entry){} internal static void CaptureSelected(Duckov.UI.MapSelectionEntry entry,int index){} }}
+namespace BossRush {internal static class BossRushCoopMapPaymentCompatibility {internal static bool PublishingReceipt {get{return false;}} internal static bool OnMapClosed(){return false;} internal static bool HoldsMapVote(){return false;} internal static bool CanRecordSelection(){return true;} internal static bool CanOpenMapSelection(){return true;} internal static void RejectSelected(Duckov.UI.MapSelectionEntry entry){} internal static void CaptureSelected(Duckov.UI.MapSelectionEntry entry,int index){} }}

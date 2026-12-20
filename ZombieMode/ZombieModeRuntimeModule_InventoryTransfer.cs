@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using ItemStatsSystem;
 using ItemStatsSystem.Data;
@@ -57,7 +58,68 @@ namespace BossRush
             }
 
             entryTransaction.InventoryTransferStarted = true;
+            // 官方狗子背包在本图是异步读档：读完之前转不到，读完再补一轮（见 AddZombieModePetBackpackItems）。
+            Inventory pet = PetProxy.PetInventory;
+            if (pet != null && pet.Loading && owner != null) owner.StartCoroutine(TransferZombieModePetBackpackWhenLoaded(runId));
             return true;
+        }
+
+        private IEnumerator TransferZombieModePetBackpackWhenLoaded(int runId)
+        {
+            float deadline = UnityEngine.Time.unscaledTime + 15f;
+            while (UnityEngine.Time.unscaledTime < deadline)
+            {
+                Inventory pet = PetProxy.PetInventory;
+                if (!IsZombieModeRunValid(runId) || pet == null) yield break;
+                if (!pet.Loading) break;
+                yield return null;
+            }
+            if (!IsZombieModeRunValid(runId)) yield break;
+            var items = new List<Item>();
+            AddZombieModePetBackpackItems(items);
+            for (int i = 0; i < items.Count; i++)
+            {
+                try { TryMoveZombieModeEntryItemToStorageOrInbox(items[i]); }
+                catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] 狗子背包补转失败: " + e.Message); }
+            }
+        }
+
+        /// <summary>
+        /// owner 2026-12-18 转玩家反馈：「宠物背包可以把物品带进和带出裸装图（类似海岛，尸潮）」。
+        /// 官方狗子背包（<see cref="PetProxy.PetInventory"/>，存档里的 Inventory_Safe）战死也不掉，原来进图不收、死了也留着。
+        /// 现在它和身上一起算：进图转进仓库、保险候选也算它，战死时没保住的局内战利品和身上一样作废
+        /// （<see cref="DestroyZombieModePetBackpackOnDeath"/>）。
+        /// </summary>
+        internal static void AddZombieModePetBackpackItems(List<Item> result)
+        {
+            try
+            {
+                Inventory pet = PetProxy.PetInventory;
+                if (pet == null || pet.Content == null) return;
+                for (int i = 0; i < pet.Content.Count; i++)
+                {
+                    Item item = pet.Content[i];
+                    if (item != null && !item.IsBeingDestroyed && !result.Contains(item)) result.Add(item);
+                }
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] 读狗子背包失败: " + e.Message);
+            }
+        }
+
+        /// <summary>战死结算（保险已先挑过）之后：狗子背包里剩下的都是这一局捡的，和身上的战利品一样作废。</summary>
+        internal void DestroyZombieModePetBackpackOnDeath()
+        {
+            var items = new List<Item>();
+            AddZombieModePetBackpackItems(items);
+            for (int i = 0; i < items.Count; i++)
+            {
+                Item item = items[i];
+                try { item.Detach(); item.DestroyTree(); }
+                catch (System.Exception e) { ModBehaviour.DevLog("[ZombieMode] 清狗子背包失败: " + e.Message); }
+            }
+            if (items.Count > 0) ModBehaviour.DevLog("[ZombieMode] 战死，狗子背包里的局内战利品作废: " + items.Count);
         }
 
         internal bool TryMoveZombieModeEntryItemToStorageOrInbox(Item item)
@@ -159,6 +221,7 @@ namespace BossRush
                 }
             }
 
+            AddZombieModePetBackpackItems(result);
             return result;
         }
 

@@ -7,7 +7,8 @@
 // F3GameplayValidationAutotestBestiary.cs（tests/BestiaryAutotestTableGuard.py 核三方一致）。
 // 强制事件只改这一趟的内存（BestiaryRaid 的 Dev 区块，Events/BestiaryRaidEvents.cs），不写存档：
 //   p8_force_red_moon:on|off   开 / 关赤月夜（不看夜里与巢穴主门槛；开着时不按天亮收场）。
-//   p8_red_moon_wait:<秒>      等普通刷怪自己刷出一只赤月夜家族（RedMoonPick 换家族；名额被占满时打倒最远的一只普通家族怪腾位）。
+//   p8_red_moon_wait:<秒>      等普通刷怪自己刷出一只赤月夜家族（RedMoonPick 在窝醒来时换家族；名额被占满时打倒最远的一只普通家族怪腾位）。
+//                              2026-12-19 改固定栖息地后，赤月夜家族只在赤月夜里醒来的窝里出：原地先等几秒，再一处处挪到还没醒的窝外围。
 //   p8_doors:<米>              赤月夜里，对主角身边的门与全图要钥匙的门各取几扇，经赤月夜破门的同一条路处理一次
 //                              （普通门开、钥匙门 / 任务门只记下）；收场时生产代码复核关卡数据。
 //   p8_force_scout:<秒>        放一只斥候并等它刷出来（白名单照看）。
@@ -147,13 +148,21 @@ namespace BossRush
             if (!raid.DevRedMoonActive) { AutotestFail(record, label, "red_moon_not_active", raid.DevEventSummary(), true); yield break; }
             int before = raid.DevRedMoonFamilySpawned, sinceBefore = raid.DevRedMoonSince;
             float started = Time.realtimeSinceStartup, until = started + Mathf.Clamp(seconds, 5f, 590f), room = 0f;
+            float nextHop = started + BestiaryP7HauntStillSeconds;
+            var tried = new HashSet<int>();
+            var hops = new List<string>();
             while (!ShouldAbort() && Time.realtimeSinceStartup < until && raid.DevRedMoonFamilySpawned <= before)
             {
                 yield return BestiaryP8MakeRoom(record, raid, ref room);
                 if (ShouldAbort() || _autotest.StepFailed) yield break;
                 yield return WaitAutotestReal(0.5f);
+                if (Time.realtimeSinceStartup < nextHop || raid.DevRedMoonFamilySpawned > before) continue;
+                string hop = BestiaryP7DenHop(raid, tried, true);
+                if (hop != null) hops.Add(hop);
+                nextHop = Time.realtimeSinceStartup + (hop != null && hop.Contains("@") ? BestiaryP7HauntHopSeconds : 0.5f);
             }
             string metrics = "red_moon_family_spawned=" + before + "->" + raid.DevRedMoonFamilySpawned + ",since=" + sinceBefore + "->" + raid.DevRedMoonSince
+                + ",den_hops=" + (hops.Count == 0 ? "none" : string.Join(";", hops.ToArray()))
                 + ",seconds=" + (Time.realtimeSinceStartup - started).ToString("F1", CultureInfo.InvariantCulture);
             record.Notes.Add("red_moon_wait:" + metrics);
             if (raid.DevRedMoonFamilySpawned <= before)

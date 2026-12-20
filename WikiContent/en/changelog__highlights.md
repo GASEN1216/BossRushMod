@@ -12,5 +12,5 @@
 - **2.5.x**: the new map Last Shift Yard: board by ticket, throw switches, and the yard closes when the last train leaves.
 - **2.6.x**: 100 collectibles and the Collector's Album, in one extra crate slot that leaves vanilla loot alone.
 - **2.7.x**: the War Writ's four challenges, an ink-style UI, cheaper Reforges and the first Donor Item.
-- **2.8.x**: renamed to Anomaly, with the new Moonwatch Vale map, the Duckov Bestiary, Relic Nest partners, per-map Raid Tiers and the Zombie Tide's Corruption.
-- Latest version: v2.8.1.
+- **2.8.x**: renamed to Anomaly, with the new Moonwatch Vale map, the Duckov Bestiary, Relic Nest partners, per-map Raid Tiers, the Zombie Tide's Corruption, and Quick Departure from the departure map to all four of our own maps.
+- Latest version: v2.8.3.

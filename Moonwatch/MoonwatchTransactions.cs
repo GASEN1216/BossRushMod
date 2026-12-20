@@ -33,10 +33,13 @@ namespace BossRush
                 item.GetInt(ParcelKey, 0) == 0 && item.Value > 0;
         }
 
+        // 和官方商店一样先扣账户余额，不够再扣身上的现金（owner 2026-12-17：花钱的 NPC 不该只认现金）。
         private static bool Spend(int price)
         {
-            return price >= 0 && BossRushMoneyTransfer.TryDebit(price, false, true, "Moonwatch");
+            return price >= 0 && BossRushMoneyTransfer.TryDebit(price, true, true, "Moonwatch");
         }
+
+        internal static long Funds { get { return EconomyManager.Money + EconomyManager.Cash; } }
 
         private static bool Receive(int price)
         {
@@ -93,7 +96,7 @@ namespace BossRush
         private static bool Prescription { get { return NpcQuestRuntimeModule.Finished(590308); } }
         private bool HasCredit(int price)
         {
-            return MoonwatchTrade.Credit(EconomyManager.Cash >= price, onCredit, Zones.Current.Debt, price, Prescription);
+            return MoonwatchTrade.Credit(Funds >= price, onCredit, Zones.Current.Debt, price, Prescription);
         }
 
         private void QuoteGoods(List<Offer> list, int service, int id, int count)

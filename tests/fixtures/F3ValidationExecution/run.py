@@ -352,7 +352,7 @@ namespace BossRush { internal static class ProductionReport {
     events = (root / 'Bestiary/Events/BestiaryRaidEvents.cs').read_text(encoding='utf-8-sig')
     mechanics = (root / 'Bestiary/Mechanics/BestiaryEcologyMechanics.cs').read_text(encoding='utf-8-sig')
     tick = extract(raid, 'internal void Tick(')
-    dispatch = tick[tick.index('TickEvents(player, playerScene, now);'):tick.index('lastBlock = BestiaryRules.CanSpawn(')]
+    dispatch = tick[tick.index('TickEvents(player, playerScene, now);'):tick.index('lastBlock = BestiaryRules.CanSpawnHabitat(')]
     brood_queue = '\n'.join(extract(mechanics, signature) for signature in (
         'private void ExpireBrood(', 'private void RemoveBroodHead(', 'internal bool TakeBrood('))
     generated += ('\nnamespace HordeScheduling { internal sealed partial class Raid {\n' + brood_queue +

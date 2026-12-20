@@ -155,14 +155,11 @@ namespace BossRush
                     AddOfficialRosterEntries(byKey, ordered);
                     AddCustomEntries(byKey, ordered);
                     if (MoonwatchRaidScene.Enabled)
-                        foreach (var row in MoonwatchCombatTuning.Bosses)
-                        {
-                            if (byKey.ContainsKey(row.Key)) continue;
-                            var entry = new CodexBossInfo { Key = row.Key, DisplayName = row.Name,
-                                IsCustomBoss = true, Faction = CodexBossFaction.Scav };
-                            byKey.Add(row.Key, entry);
-                            ordered.Add(entry);
-                        }
+                    {
+                        // 16 位具名头目与合龙班三位：击倒前就有锁定卡。
+                        AddMoonwatchRows(MoonwatchCombatTuning.Bosses, byKey, ordered);
+                        AddMoonwatchRows(MoonwatchCombatTuning.Crew, byKey, ordered);
+                    }
                     AddZombieEntries(byKey, ordered);
                     AddHistoricalEntries(saved, byKey, ordered);
                 }
@@ -411,6 +408,19 @@ namespace BossRush
         }
 
         #endregion
+
+        private static void AddMoonwatchRows(MoonwatchCombatTuning.Identity[] rows,
+            Dictionary<string, CodexBossInfo> byKey, List<CodexBossInfo> ordered)
+        {
+            foreach (var row in rows)
+            {
+                if (byKey.ContainsKey(row.Key)) continue;
+                var entry = new CodexBossInfo { Key = row.Key, DisplayName = row.Name,
+                    IsCustomBoss = true, Faction = CodexBossFaction.Scav };
+                byKey.Add(row.Key, entry);
+                ordered.Add(entry);
+            }
+        }
 
         #region 显示名回落链
 

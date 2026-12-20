@@ -167,8 +167,9 @@ def check_rules():
         err("BestiaryLairRules.AlwaysHomeBiome 应是 \"StormZone\"（风暴区巢穴主必在）")
     m = re.search(r"HealthByTier\s*=\s*\{([^}]*)\}", src)
     tiers = [float(x.strip().rstrip("f")) for x in m.group(1).split(",") if x.strip()] if m else []
-    if tiers != [6000, 7500, 9000, 11000, 14000]:
-        err("BestiaryLairRules.HealthByTier 应是 6000 / 7500 / 9000 / 11000 / 14000，现在 %s" % tiers)
+    # 2026-12-18 owner 转玩家「像打木桩」反馈后拍板整体下调（原 6.2 表 6000 / 7500 / 9000 / 11000 / 14000）。
+    if tiers != [1500, 2000, 2500, 3000, 4000]:
+        err("BestiaryLairRules.HealthByTier 应是 1500 / 2000 / 2500 / 3000 / 4000，现在 %s" % tiers)
 
 
 def check_hard_fail():

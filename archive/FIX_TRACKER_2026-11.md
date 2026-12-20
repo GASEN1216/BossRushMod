@@ -1212,3 +1212,55 @@ owner 新 L3 日志 `20261107_170000_978` 已确认上一版码头/镇区 P95 38
 - 守卫：`ZhurongWiringGuard` 新增补货不走共享缓存、按商人号现找、两处清引用、写失败警告、中英 Wiki「技术中心」；反向 7 处均转红并按 SHA-256 还原，上一轮 9 处仍转红。
 - 验证：全量守卫 802 条全过；全量执行回归 173 / 1，唯一红项 `TidegateExportOrigin` 与本次无关（夹具里的本地 HTTP 服务回 403 时连接被 Windows 中止，WinError 10053），随后经 runner 单跑 3 次、直跑 3 次均通过，判为偶发，合计 174 / 0；隔离与正式真编译均 `Build succeeded!`；Wiki `vitepress build` 通过、导航 80 条通过；正式构建已部署，游戏目录 `BossRush.dll` 与两份 WikiContent 喷火器页按 SHA-256 与仓库一致。L3 待 owner：交过任务后卖掉蓝图、重进基地，技术中心的小明货架上有一张 20,000 的蓝图（`M_EQ_ZHURONG_01` ③），不合格 = 货架上没有。
 来源：`FIX_TRACKER.md`；归档区间 2026-11，原节正文保持逐字不变。
+
+## 2026-11-29 签到与好感照星露谷减负：漏签自动代签、每周两件礼、衰减每天 2 点不提示（玩家反馈「像网游上班」；COMPAT / SCHEMA+；L2 + 隔离正式与 Dev 真编译；L3 待 owner）
+
+- 依据：玩家「希望签到和好感优化一下，整得跟像网游似的上班一样挺累的」；owner「你按照星露谷来设计吧」。取星露谷两条：不来不罚、送礼按周不按天。
+- 签到（`DailyReportService`）：签过至少一次的存档，跨天时刚结束那天没签就由 `AutoSignMissedDay` 代签，签到墙不再清零；从没签过的新档仍走旧逻辑。代签与手动签到同一顺序（先冻结欠奖、满 30 格先翻期、推进计数、再冻结），`ResolveMilestoneSignDayIndex` 依赖的「本期连续签下来」照旧成立，欠奖身份不重不漏。代签只记账，奖励等下次打开报纸补发；每日小礼最多积 7 份（`DailyReportTuning.MaxMailboxDailyGifts`），里程碑每期 4 份不受限。状态行「连续 N 天」改为「累计签到 N 天」。
+- 好感：
+  - 送礼：同一位 NPC 同一天仍只收一件，另外每周最多 2 件（`AffinityConfig.GIFTS_PER_WEEK = 2`，周号 = `GameClock.Day / 7`），记账统一走 `AffinityManager.RecordGiftGiven`。`AffinityData` 追加 `giftWeekIndex`（缺省 -1）与 `giftsThisWeek`（缺省 0），旧档按 `lastGiftDay` 落在本周推断已送 1 件，`SetLastGiftDay(-1)` 与离婚一并清零。周额满了说新人设句 `gift_week_full`（叮当、羽织各一句，其余用通用句），今天送过的仍是原「明天再来」那批。钻石戒指不受周额限制，Lv.10 以上周额满时仍能打开选礼求婚。
+  - 衰减：`DAILY_DECAY_AMOUNT` 10 → 2，满级不掉，剧情里程碑下限与配偶 Lv.10 保护不变；撤掉「好久不见（N 天没来往，好感 -M）」提示与它的内存记账。
+  - 好感页签：列表行写「本周礼物 n/2」，红点不再亮；详情「今天」一节改名「来往」，满额时写几天后能再送。
+  - 节奏代价：天天送喜欢礼物的人原先一周 7 件、现在 2 件；只靠聊天 +30/天加每周两件 +80，Lv.1→Lv.10 约 43 个游戏日（原先每天送礼约 21 天）。经济面：代签让签过一次的玩家都拿到天天签的里程碑速率。
+- 回归：`ContentThirdReviewFixes/DailyReport` 原「断签清零」用例改为代签不清零，新增 `AutoSign`（新档不代签、无人值守 10 天按序记账、报箱封顶 7 + 1 份里程碑、打开报纸前不发、打开后补发并认领欠奖、清空报箱后再收、签满翻到第 2 期）；`NpcAuditFixes` 新增 `GiftAllowance`（跨周、存档往返、旧档推断、坏字段拒收、调试重置、克隆），`DecayFloor` 改每天 2 点并加满级不掉。反向：关代签、关报箱封顶、衰减改回 10、去满级下限、周计数卡住、关旧档推断，夹具六处均转红，按 SHA-256 还原。
+- F3 / 覆盖表：只读用例 `AFFINITY_DECAY_NOTICE_ACCUMULATE` 换成 `AFFINITY_DECAY_GENTLE`（300 点闲置 5 天扣 10、满级不扣）；`GameplayCoverage.json` 改 `M_RELATIONSHIP_01`、新增 `M_DAILY_03`。
+- 文档：中英 Wiki（日报、好感与婚姻、NPC 总览、新手第一步、总览，WikiContent 与 wiki-site 手改；在只含本次改动的隔离签出跑 sync，生成页与手改逐字一致，只差行尾）；repowiki 好感度框架核心、日报知识库各加 2026-11-29 一节；`docs/contracts.md` 记 `NPCAffinity` 两个新字段的 SCHEMA+ 与日报欠奖一句。更新日志没动，留给下一版。
+- 验证：全量守卫 802 条全过；全量执行回归 171 / 3，三项都是环境：`AuditCombatSeptember`、`SkyIslandCombatRuntime` 没设官方 DLL 环境变量（按 `tests/AGENTS.md` 设 `GAME_PATH` / `BOSSRUSH_GAME_MANAGED` / `BOSSRUSH_HARMONY_DLL` 后单跑通过），`FieldAdventureVisuals` 撞上另一会话同时开着同一个 Unity 工程（`HandleProjectAlreadyOpenInAnotherInstance` 与 Library 缓存搬移报错），等那个进程退出后单跑通过，合计 174 / 0。只含本次改动的隔离签出（HEAD `6e171748` + 本次 38 个文件，`GAME_PATH` 指 Managed 拷贝）正式真编译 0 错误 0 警告，产物含 `AutoSignMissedDay` / `RecordGiftGiven` / `BuildGiftLine`、不含 `TryConsumeDecayNotice` / `CanGiftToday`；Dev 真编译 0 错误，含 `AFFINITY_DECAY_GENTLE`。Wiki `vitepress build` 通过（共用工作区没跑整站同步）。本会话没有部署；09:43 另一会话从主工作区正式构建并部署过一次，游戏目录 DLL 因此已含本次与那个会话的未提交改动。
+- 实机清单（L3 待 owner）：
+  - [L3-STARDEW-01] 签过一次后，在基地或局内连着过一整个游戏日不开报箱，再打开：签到墙多签了一格、没有清零，漏的那天的签到小礼在报箱里。不合格：本期格子回到 0 或少一格。
+  - [L3-STARDEW-02] 连续很多天不开报箱再打开：报箱里每日小礼最多 7 份，碰到的里程碑格也在。不合格：小礼超过 7 份，或里程碑奖励丢了 / 重复发。
+  - [L3-STARDEW-03] 给叮当送一件喜欢的，隔天再送一件，第三天再送：第三次说「宝贝盒子都快合不上盖了」一类周满台词，好感页写「本周礼物 2/2，N 天后能再送」。不合格：第三件照收，或说的是「明天再来」。
+  - [L3-STARDEW-04] Lv.10 未婚、本周礼物已满时对叮当或羽织送钻石戒指：能打开选礼并求婚。不合格：被周额挡住。
+  - [L3-STARDEW-05] 不聊天过几天：好感只少几点，聊天时不弹「好久不见」；Lv.10 的 NPC 不掉。好感页列表不再亮红点。不合格：一天掉 10 点以上、仍弹提示、满级掉分或红点还亮。
+
+## 2026-11-29 重铸幅度拉满改为 1 倍价值、保底 80 倍必中（玩家价格建议，owner 选乙档；COMPAT；L2 + 隔离正式真编译；L3 待 owner）
+
+- 依据：玩家建议「重铸幅度+词条倾向加起来, 差不多等同于原价或原价2倍就好」「一个最低级102的包包重铸拉满都会变天文数字」，并认为 ±50% 上下限已经平衡、唯一离谱的是价钱；owner 看完甲 / 乙 / 丙三档对比后「按乙档改」。
+- 原因：倾向拉满本来就是 0.5 倍价值；贵的是幅度拉满，即把概率补到 100% 所需的钱。旧对数分段（1 / 10 / 100 倍）下要 10～61 倍价值，本身概率低的低档物品倍数反而最高：手续费 102（价值约 1 万）的 2 档包拉满约 40 万。
+- 改动：
+  - `ReforgeSystem.cs`：删 `MoneyBonus` 与 `MONEY_BONUS_TIER*`；新增 `FULL_MAGNITUDE_VALUE_MULTIPLIER = 1`、`GetFullMagnitudeCost`（价值 × 1，不低于手续费，无效价值回退 1 万）、`MagnitudeFill`（投入 ÷ 拉满，夹到 0～1）。`FinalProbability = p_item + (1 − p_item) × MagnitudeFill`，拉满时恰为 100%；`GetProbabilityDescription` 同口径。
+  - 界面：`ResetUIState` / `UpdateUIStateKeepSlider` 的幅度滑块上限改读 `GetFullMagnitudeCost`；删逆算 `CalculateMoneyForBonus` 与 `ReforgeUIManager.cs` 末尾的孤立注释，顺手把两处「物品价值的1/10」手续费注释改成 1/100。倾向费用不变（0.5 倍价值），两个滑块都拉满一次最多 1.5 倍价值。丧尸模式临时叮当用净化点付同一个数，一起变便宜，和价值的比例不变。
+  - 保底：`PITY_GUARANTEE_VALUE_MULTIPLIER` 200 → 80，幅度拉满每次推进 1.25、连洗 80 次必中；`PITY_MAX_STEP` 25 留作防御（界面投不到）。进度单位不变，旧档进度照读，不改存档。
+- 数值（同一套生产公式按 6 档、价值 4 万精确期望，6 条全满、出一条锁一条，不含冷淬液；与 11-27 表的只付手续费行差几十次，是品质档位假设不同）：
+
+  | 场景 | 11-27 定稿 | 乙档（本次） |
+  | --- | --- | --- |
+  | 幅度、倾向全拉满 | 10 次 / 589 万 | 32 次 / 191 万 |
+  | 每次投 1 倍价值、倾向拉满 | 60 次 / 362 万 | 同上一行（1 倍就是拉满） |
+  | 幅度拉满、倾向居中 | — | 33 次 / 132 万 |
+  | 幅度投一半、倾向拉满 | — | 52 次 / 207 万 |
+  | 只付手续费、倾向居中 | 708 次 / 28 万 | 524 次 / 21 万 |
+  | 价值 50 万（8 档）全拉满 | 13 次 / 6744 万 | 32 次 / 2389 万 |
+  | 手续费 102 的包（2 档）全拉满 | 5 次 / 192 万 | 32 次 / 49 万 |
+
+  - 每次全拉满：包 40.2 万 → 1.5 万，价值 2 万的武器 44 万 → 3 万，4 万 57.6 万 → 6 万，50 万 525 万 → 75 万。单条属性平均约 20 次顶格。甲档（60 次必中）4 万武器约 27 次 / 160 万，丙档（100 次）约 37 次 / 220 万。
+  - 取舍：倾向费用不推保底，只想刷满时倾向居中更省；只付手续费硬洗仍最省钱，但要 500 次上下。
+- 守卫：`EntryAndReforgeCompatibilityGuard` 保底倍数改钉 80；价格分段断言换成拉满倍数 1、旧分段与 `MoneyBonus(` 不得残留、`FinalProbability` 补齐公式、`MagnitudeFill` 夹紧、拉满价不低于手续费、两处滑块上限读拉满价、界面无 `CalculateMoneyForBonus`。反向：拉满倍数改 10、保底改回 200、去掉 `(1 − p_item)`、去掉夹紧、去掉手续费下限、保留滑块那支改回 `maxMoney`，守卫六处均转红，第一、二、四、五处夹具也转红（第三、六处只跑守卫）；均按字节还原。
+- 回归：`EntryAndReforgeCompatibility` 新抽 `GetBaseCost(float)`、`GetFullMagnitudeCost`、`MagnitudeFill` 与核心的 int 常量，新增拉满价用例（价值即拉满价、手续费下限、无效值回退、手续费填 1%、一半填一半、超额封顶、无投入为 0）；保底步长用例改为 0.0125 / 1.25 / 12.5，`ReforgeOnce` 默认投 80（仍每次 +1），超额与按比例用例改投 2000 / 1000；`Mathf` 替身补 `RoundToInt`、`Clamp01`、int `Max`。
+- Wiki：中英重铸页（WikiContent 与 wiki-site 四份手改）改投入金额段、实用建议、保底与使用建议；顺手把回火液「库存 3、每次开店重置」改成每个游戏日补到 10 瓶（与叮当页、代码一致）。更新日志没动：owner 11-29 确认 v2.7.1 已上传工坊，这条留给下一版更新日志；2.7.1 日志与总览里的 200 倍保底是当时线上的事实，不改。repowiki：重铸系统两篇与叮当一篇同步。
+- 验证：全量守卫 802 条全过；执行回归 `EntryAndReforgeCompatibility` PASS；Wiki 站点 vitepress 构建通过（共用工作区，没跑整站同步）；干净签出（HEAD `4ea3dff6` + 本次 8 个代码 / 测试文件）正式真编译 0 错误 0 警告，`GAME_PATH` 指 Managed 拷贝，产物含 `GetFullMagnitudeCost` / `MagnitudeFill`、不含 `MoneyBonus`，游戏目录 DLL 哈希前后一致。未部署：共用工作区里另一会话的祝融改动尚未提交。
+- 实机清单：
+  - [L3-REFORGE-PRICE-04] 叮当重铸台放手续费约 100 的包（价值约 1 万）：幅度滑块最右端约 1 万（以前约 40 万），拉满时幅度显示 100%；倾向拉到头后总计约 1.5 万。不合格：拉满仍是几十万，或拉满不到 100%。
+  - [L3-REFORGE-PRICE-05] 价值约 4 万的武器两个滑块都拉满连续重铸：每次扣约 6 万，单条没固定的属性平均约 20 次出金色 Max，最慢第 80 次必出。不合格：每次扣款明显高于 1.5 倍价值，或 80 次还不出。
+  - [L3-REFORGE-PRICE-06] 拉满重铸一次后不关界面接着洗：滑块停在拉满、上限不变。不合格：滑块跳回最低或上限变了。
+  - 11-27 一节的 [L3-REFORGE-PRICE-01]（幅度 50% 约 2 万、拉满约 91 万）与 [L3-REFORGE-PRICE-02]（每次投 10 倍价值）已被本节取代，不再适用。

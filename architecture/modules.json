@@ -833,6 +833,42 @@
       ]
     },
     {
+      "id": "mod-map-travel",
+      "title": "快速出发（官方出发地图末尾的四张 Mod 图：图里钉传送路牌开放、每趟付入场费）",
+      "kind": "system",
+      "paths": [
+        "ModMapTravel/**/*.cs"
+      ],
+      "entry": "ModMapTravel/ModMapTravelRuntimeModule.cs",
+      "state_owner": "ModMapTravelRuntimeModule",
+      "public_api": [
+        "ModMapTravelRuntimeModule",
+        "ModMapTravelSelection",
+        "ModMapTravelCatalog"
+      ],
+      "data": [],
+      "tests": [
+        "tests/ModMapTravelGuard.py"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/游戏模式系统/快速出发.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Common/UI/AGENTS.md"
+      ],
+      "depends_on": [
+        "host",
+        "common",
+        "raid-tiers",
+        "map-selection",
+        "sky-island",
+        "tidegate",
+        "moonwatch",
+        "last-shift-yard"
+      ]
+    },
+    {
       "id": "devtools",
       "title": "F3、调试与场景原型",
       "kind": "devtools",

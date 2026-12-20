@@ -393,11 +393,14 @@ echo(Moonwatch\MoonwatchMachinery.cs
 echo(Moonwatch\MoonwatchSounds.cs
 echo(Moonwatch\MoonwatchTransit.cs
 echo(Moonwatch\MoonwatchCrossing.cs
+echo(Moonwatch\MoonwatchReach.cs
 echo(Integration\Moonwatch\MoonwatchItems.cs
 echo(Integration\Moonwatch\MoonwatchFilmUsage.cs
 echo(Moonwatch\MoonwatchLoot.cs
 echo(Moonwatch\MoonwatchCombatTuning.cs
 echo(Moonwatch\MoonwatchRoster.cs
+echo(Moonwatch\MoonwatchCrewRules.cs
+echo(Moonwatch\MoonwatchCrewChief.cs
 echo(Moonwatch\MoonwatchRoutes.cs
 echo(Moonwatch\MoonwatchVisitors.cs
 echo(Moonwatch\MoonwatchMarches.cs
@@ -455,6 +458,7 @@ echo(Moonwatch\MoonwatchRuntimeModule.cs
 echo(Moonwatch\MoonwatchSession.cs
 echo(Moonwatch\MoonwatchVisits.cs
 echo(Moonwatch\MoonwatchWorld.cs
+echo(Moonwatch\MoonwatchOverheadFade.cs
 echo(Tidegate\TidegateNoteBridge.cs
 echo(Tidegate\TidegateStory.cs
 echo(Tidegate\TidegateZhabo.cs
@@ -695,6 +699,7 @@ echo(Patches\Compatibility\MagicBlendInitializationOrderPatch.cs
 echo(Patches\AI\StaleAITaskCallbackPatch.cs
 echo(Patches\Compatibility\InteractableAwakeGroupInitializationPatch.cs
 echo(Patches\Compatibility\FowSmokeDestroyedRunnerPatch.cs
+echo(Patches\Interaction\PetInteractYieldPatch.cs
 echo(Integration\EquipmentConfiguratorBootstrap.cs
 echo(Integration\EquipmentFactory.cs
 echo(Integration\EquipmentFactory_ItemProcessing.cs
@@ -787,9 +792,9 @@ echo(Utilities\Curtains\BossRushCurtainCatalog.cs
 echo(Utilities\Curtains\BossRushCurtainRuntimeModule.cs
 echo(Utilities\Curtains\BossRushCurtainStage.cs
 echo(Config\Config.cs
+echo(Config\StormSurgeStrengthConfig.cs
 echo(Config\BossPoolFactorJson.cs
 echo(Config\ConfigModeG.cs
-echo(Config\BestiaryDensityConfig.cs
 echo(Config\NPCSpawnConfig.cs
 echo(Config\LootBlacklistRegistry.cs
 echo(Config\LootExcludeTagPolicy.cs
@@ -1285,6 +1290,11 @@ echo(Integration\FieldAdventures\Delivery\OddParcelRules.cs
 echo(Integration\FieldAdventures\Delivery\OddParcelRuntimeModule.cs
 echo(Integration\FieldAdventures\Delivery\OddParcelVisual.cs
 echo(Integration\FieldAdventures\ExplorationRuntimeRegistration.cs
+echo(ModMapTravel\ModMapTravelCatalog.cs
+echo(ModMapTravel\ModMapTravelPersistence.cs
+echo(ModMapTravel\ModMapTravelRuntimeModule.cs
+echo(ModMapTravel\ModMapTravelSignpost.cs
+echo(ModMapTravel\ModMapTravelSelection.cs
 echo(Integration\FieldAdventures\FieldAdventureRoute.cs
 echo(Integration\FieldAdventures\FieldAdventureSupport.cs
 echo(Integration\FieldAdventures\FieldAdventureVisualAssets.cs
@@ -1841,7 +1851,8 @@ echo(Bestiary\BestiaryActors.cs
 echo(Bestiary\BestiaryAppearance.cs
 echo(Bestiary\BestiaryNews.cs
 echo(Bestiary\BestiaryRaid.cs
-echo(Bestiary\BestiaryRaidScenes.cs
+echo(Bestiary\Habitat\BestiaryHabitatRules.cs
+echo(Bestiary\Habitat\BestiaryHabitats.cs
 echo(Bestiary\BestiaryEcology.cs
 echo(Bestiary\BestiaryEcologyAbilities.cs
 echo(Bestiary\BestiaryEcologyAbilityEffects.cs
@@ -2156,7 +2167,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Collectibles\Models
             )
         )
-        for %%F in (moonwatch_fx moonwatch_anim) do (
+        for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade) do (
             if exist "Assets\Moonwatch\%%F" (
                 if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch"
                 copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_FOLDER%\Assets\Moonwatch\%%F" >nul

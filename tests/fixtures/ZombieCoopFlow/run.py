@@ -52,6 +52,9 @@ generated += block(coop, "private sealed class CoopZombieWallet") + "\n"
 points_field = "private const int InitialPurificationPoints = 0;"
 assert (ROOT / inventory_transfer).read_text(encoding="utf-8-sig").count(points_field) == 1
 generated += points_field + "\n"
+decline_field = "private const int CoopZombieDeclineNoInvitation = 1;"
+assert (ROOT / coop).read_text(encoding="utf-8-sig").count(decline_field) == 1
+generated += decline_field + "\n"
 for path, signature in (
     (coop, "private void RetireLostCoopZombieProjection("),
     (coop, "private void CaptureCoopZombieRunLease("),
@@ -79,6 +82,7 @@ for path, signature in (
     (coop, "private bool ApplyCoopZombieAdmissionState("),
     (coop, "private static bool CoopZombieContainsPlayer("),
     (coop, "private static void NotifyCoopZombieSkippedEntry("),
+    (coop, "private static void NotifyCoopZombieEntryDeclined("),
     (coop, "private bool CanOfferCoopZombieStart("),
     (coop, "private void ShowCoopZombieStartConfirmation("),
     (coop, "private void RetireCoopZombieUnconfirmedEntry("),
@@ -145,7 +149,7 @@ waiting += block("Common/UI/BossRushUIFeel.cs", "internal static void ApplyButto
 (OUT / "WaitingUi.cs").write_text(waiting, encoding="utf-8")
 localization = "Localization/LocalizationInjector.cs"
 localized_calls = re.findall(r'InjectZombieModeString\("BossRush_ZombieMode_Coop_[^"\n]+",[^\n]+;', (ROOT / localization).read_text(encoding="utf-8-sig"))
-assert len(localized_calls) == 8, "all actual co-op waiting/refund texts must have bilingual injection"
+assert len(localized_calls) == 11, "all actual co-op waiting/refund/decline texts must have bilingual injection"
 (OUT / "Localization.cs").write_text('namespace BossRush { internal static class ZombieCoopLocalization { internal static void Register(){' + '\n'.join(localized_calls) + '} private static void InjectZombieModeString(string key,string cn,string en){L10n.Register(key,cn,en);} }}', encoding="utf-8")
 (OUT / "source-hashes.txt").write_text("\n".join(
     hashlib.sha256((ROOT / path).read_bytes()).hexdigest() + " " + path

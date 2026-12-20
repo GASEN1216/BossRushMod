@@ -182,7 +182,8 @@ namespace BossRush
 
         internal static void CancelUnstartedMapSelection()
         {
-            BossRushCoopMapPaymentCompatibility.OnMapClosed();
+            // 联机房主已开出的出发投票不随关地图撤销；投票结束后由 WatchMapSelectionViewClose 补做这里的清理。
+            if (BossRushCoopMapPaymentCompatibility.OnMapClosed()) return;
             if (SceneLoader.IsSceneLoading || pendingPrepaidTicketForCurrentEntry
                 || pendingEntryFlowSource != BossRushEntryFlowSource.MapSelectionUi) return;
             ClearPendingMapEntry();
@@ -584,9 +585,19 @@ namespace BossRush
             {
                 yield return null;
             }
-            
+
+            // 联机房主关了地图、全员准备投票还在：条目留到投票结束（出发前付款要核对选中的条目），
+            // 之后再恢复条目，并补做关地图时让过的取消清理（已出发则那边自己早返）。
+            bool heldVote = false;
+            while (BossRushCoopMapPaymentCompatibility.HoldsMapVote())
+            {
+                heldVote = true;
+                yield return null;
+            }
+
             // UI 已关闭，恢复隐藏的条目
             RestoreHiddenEntries();
+            if (heldVote) CancelUnstartedMapSelection();
             ModBehaviour.DevLog("[BossRush] MapSelectionView 已关闭，已恢复隐藏的条目");
         }
         

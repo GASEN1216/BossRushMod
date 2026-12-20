@@ -83,6 +83,18 @@
       "maxSize": 1024
     },
     {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_crewrammer.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_crewcloser.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_crewbrace.png",
+      "maxSize": 1024
+    },
+    {
       "path": "Assets/achievement/ach_moonwatch_attendance.png",
       "maxSize": 512
     },
@@ -1276,6 +1288,18 @@
     },
     {
       "path": "Assets/Items/moonwatch_lunar_goggles.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_crew_hard_hat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_crew_jacket.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/moonwatch_crew_tool_bag.png",
       "maxSize": 512
     },
     {

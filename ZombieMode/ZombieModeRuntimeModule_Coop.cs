@@ -475,6 +475,27 @@ namespace BossRush
             return true;
         }
 
+        // 客机退出入场时随 decline 带上的原因：没带尸潮邀请函。
+        private const int CoopZombieDeclineNoInvitation = 1;
+
+        private bool HasZombieModeInvitationForCoopAdmission()
+        {
+            try { return ZombieModeMapSelectionHelper.CreateZombieModeCost().Enough; }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[BossRush Coop] 尸潮邀请函检查失败，交给入场预检: " + e.Message);
+                return true;
+            }
+        }
+
+        // 客机没能入场时说清原因；按「返回」自己放弃的不走这里。
+        private static void NotifyCoopZombieEntryDeclined(ZombieModeFailureReason reason)
+        {
+            Duckov.UI.NotificationText.Push(reason == ZombieModeFailureReason.InvitationMissing
+                ? L10n.T("BossRush_ZombieMode_Coop_NoInvitation")
+                : L10n.T("BossRush_ZombieMode_Coop_EntryDeclined"));
+        }
+
         private static void NotifyCoopZombieSkippedEntry(bool heldEntry, bool refundPending)
         {
             Duckov.UI.NotificationText.Push(!heldEntry
@@ -665,7 +686,12 @@ namespace BossRush
                     coopZombieAdmissionCommit = null;
                     ZombieModeFailureReason reason;
                     if (!TryRunZombieModePrechecks(out reason) || !CommitZombieModeEntryResourcesShell(out reason))
-                    { RefundZombieModeInvitationIfNeeded(); RefundZombieModeCashIfNeeded(); coopZombieAdmissionPending = false; coopZombieDeclinedRun = state.Run; SendCoopZombieCommand("decline"); return; }
+                    {
+                        RefundZombieModeInvitationIfNeeded(); RefundZombieModeCashIfNeeded(); coopZombieAdmissionPending = false; coopZombieDeclinedRun = state.Run;
+                        SendCoopZombieCommand("decline", reason == ZombieModeFailureReason.InvitationMissing ? CoopZombieDeclineNoInvitation : 0);
+                        NotifyCoopZombieEntryDeclined(reason);
+                        return;
+                    }
                     runState.LifecyclePhase = ZombieModeLifecyclePhase.InitializingRun;
                     runState.PurificationPoints = (int)Math.Min(int.MaxValue, runState.ConfirmedCashInvested / ZombieModeTuning.CashToPurificationRatio);
                     bool initialized = false;
@@ -687,6 +713,16 @@ namespace BossRush
                     }
                     coopZombieAdmissionPending = false;
                 };
+                // 每人各带一张尸潮邀请函入场。没带的客机按了出发也只会被预检拒掉、悄悄变成旁观，
+                // 所以不弹出征卷，直接说清楚：本场旁观，带上一张下一场可参加；房主那边也会收到一句。
+                if (!HasZombieModeInvitationForCoopAdmission())
+                {
+                    coopZombieAdmissionCommit = null;
+                    coopZombieAdmissionPending = false; coopZombieDeclinedRun = state.Run;
+                    SendCoopZombieCommand("decline", CoopZombieDeclineNoInvitation);
+                    NotifyCoopZombieEntryDeclined(ZombieModeFailureReason.InvitationMissing);
+                    return;
+                }
                 try
                 {
                     ShowZombieModeCashInvestmentPrompt(commitAdmission, delegate
@@ -904,7 +940,13 @@ namespace BossRush
             try
             {
                 string participantKey = CoopZombieParticipantKey(player), previousAsset;
-                if (command.Action == "decline") { coopZombieDeclinedAssets.Add(participantKey); coopZombieStarterReady.Remove(participantKey); return; }
+                if (command.Action == "decline")
+                {
+                    bool firstDecline = coopZombieDeclinedAssets.Add(participantKey); coopZombieStarterReady.Remove(participantKey);
+                    if (firstDecline && command.Value == CoopZombieDeclineNoInvitation)
+                        Duckov.UI.NotificationText.Push(L10n.T("BossRush_ZombieMode_Coop_TeammateNoInvitation"));
+                    return;
+                }
                 if (coopZombieSkipped.Contains(participantKey)) return;
                 if (coopZombieParticipants.TryGetValue(player.Id, out previousAsset) && previousAsset != player.AssetId) return;
                 if (command.Action == "starter") { RegisterCoopZombieStarter(player); return; }

@@ -49,7 +49,7 @@ namespace BossRush
                    // 因此不登记在此：登记了也永远收不到变更事件，属于死条目。
                    changedKey == ModName + RandomEventsEnabledModConfigKeySuffix ||
                    changedKey == ModName + RandomEventsFrequencyModConfigKeySuffix ||
-                   changedKey == ModName + "_" + BestiaryDensityConfig.Key ||
+                   changedKey == ModName + "_" + StormSurgeStrengthConfig.Key ||
                    changedKey == ModName + ModeGAbandonHotkeyModConfigKeySuffix;
         }
     }

@@ -13,17 +13,17 @@ namespace BossRush
         internal static BestiaryCatalogData BuiltIn()
         {
             var d = new BestiaryCatalogData { SchemaVersion = SchemaVersion };
-            d.VisitorConfig = BossRushJsonParser.ParseOrNull(@"{""scene"": ""BossRush_Moonwatch"", ""tier"": 3, ""ambient"": {""aliveCap"": 6, ""nearbyHostileCap"": 10, ""surgeAliveBonus"": 2}, ""day"": [""GroundZero"", ""Warehouse"", ""LastShift"", ""Farm"", ""Tidegate""], ""night"": [""JLab"", ""TestArea37"", ""StormZone"", ""SkyIsland""], ""rareFactor"": 0.5, ""eliteFactor"": 0.5, ""eliteCap"": 1, ""id"": ""Moonwatch""}");
+            d.VisitorConfig = BossRushJsonParser.ParseOrNull(@"{""scene"": ""BossRush_Moonwatch"", ""tier"": 3, ""ambient"": {""aliveCap"": 6, ""nearbyHostileCap"": 10, ""surgeAliveBonus"": 2}, ""habitat"": {""count"": 5, ""sizeMin"": 3, ""sizeMax"": 4, ""radius"": 8}, ""day"": [""GroundZero"", ""Warehouse"", ""LastShift"", ""Farm"", ""Tidegate""], ""night"": [""JLab"", ""TestArea37"", ""StormZone"", ""SkyIsland""], ""rareFactor"": 0.5, ""eliteFactor"": 0.5, ""eliteCap"": 1, ""id"": ""Moonwatch""}");
             d.StormRatios.Clear = 0.3f; d.StormRatios.Wet = 0.5f; d.StormRatios.Storm = 1f;
-            Ambient(Biome(d, "GroundZero", "Level_GroundZero_Main", 1, 1, true, "零号区 · 荒草坡", "Ground Zero · Grass Slope"), 6, 10, 5f, 8f, 35f, 60f, 80f, 12, 2, 15);
-            Ambient(Biome(d, "Warehouse", "Level_HiddenWarehouse_Main", 2, 2, true, "仓库区 · 货架迷城", "Warehouse · Shelf Maze"), 6, 10, 6f, 8f, 30f, 55f, 75f, 12, 2, 15);
-            Ambient(Biome(d, "LastShift", "BossRush_LastShiftYard", 3, 2, false, "末班编组站 · 铁轨尽头", "Last Shift Yard · End of the Line"), 5, 9, 7f, 10f, 30f, 55f, 75f, 12, 2, 15);
-            Ambient(Biome(d, "Farm", "Level_Farm_Main", 4, 3, true, "农场镇 · 麦浪坡", "Farm Town · Wheat Hills"), 7, 10, 5f, 8f, 35f, 60f, 80f, 12, 2, 15);
-            Ambient(Biome(d, "Tidegate", "BossRush_Tidegate", 5, 3, false, "潮闸镇 · 潮间带", "Tidegate · Tideflats"), 6, 10, 6f, 10f, 30f, 55f, 75f, 12, 2, 15);
-            Ambient(Biome(d, "JLab", "Level_JLab_Main", 6, 4, true, "J-Lab · 废弃实验层", "J-Lab · Abandoned Wards"), 6, 9, 6f, 8f, 28f, 50f, 70f, 12, 2, 15);
-            Ambient(Biome(d, "TestArea37", "Level_SnowMilitaryBase_Main", 7, 4, true, "37 号实验区 · 雪原基地", "Test Area 37 · Snowfield Base"), 7, 10, 5f, 8f, 35f, 60f, 80f, 12, 2, 15);
-            Ambient(Biome(d, "StormZone", "Level_StormZone_Main", 8, 5, true, "风暴区 · 雷暴荒原", "Storm Zone · Thunder Wastes"), 8, 11, 5f, 8f, 35f, 60f, 85f, 12, 3, 18);
-            Ambient(Biome(d, "SkyIsland", "BossRush_SkyIsland", 9, 5, false, "天空岛 · 晴岚群岛", "Sky Islands · Clearwind Isles"), 6, 10, 6f, 10f, 25f, 60f, 85f, 12, 2, 15);
+            Ambient(Biome(d, "GroundZero", "Level_GroundZero_Main", 1, 1, true, "零号区 · 荒草坡", "Ground Zero · Grass Slope"), 4, 10, 60f, 35f, 60f, 80f, 999, 2, 999);
+            Ambient(Biome(d, "Warehouse", "Level_HiddenWarehouse_Main", 2, 2, true, "仓库区 · 货架迷城", "Warehouse · Shelf Maze"), 4, 10, 60f, 30f, 55f, 75f, 999, 2, 999);
+            Ambient(Biome(d, "LastShift", "BossRush_LastShiftYard", 3, 2, false, "末班编组站 · 铁轨尽头", "Last Shift Yard · End of the Line"), 3, 9, 60f, 30f, 55f, 75f, 999, 2, 999);
+            Ambient(Biome(d, "Farm", "Level_Farm_Main", 4, 3, true, "农场镇 · 麦浪坡", "Farm Town · Wheat Hills"), 4, 10, 60f, 35f, 60f, 80f, 999, 2, 999);
+            Ambient(Biome(d, "Tidegate", "BossRush_Tidegate", 5, 3, false, "潮闸镇 · 潮间带", "Tidegate · Tideflats"), 4, 10, 60f, 30f, 55f, 75f, 999, 2, 999);
+            Ambient(Biome(d, "JLab", "Level_JLab_Main", 6, 4, true, "J-Lab · 废弃实验层", "J-Lab · Abandoned Wards"), 4, 9, 60f, 28f, 50f, 70f, 999, 2, 999);
+            Ambient(Biome(d, "TestArea37", "Level_SnowMilitaryBase_Main", 7, 4, true, "37 号实验区 · 雪原基地", "Test Area 37 · Snowfield Base"), 4, 10, 60f, 35f, 60f, 80f, 999, 2, 999);
+            Ambient(Biome(d, "StormZone", "Level_StormZone_Main", 8, 5, true, "风暴区 · 雷暴荒原", "Storm Zone · Thunder Wastes"), 4, 11, 60f, 35f, 60f, 85f, 999, 3, 999);
+            Ambient(Biome(d, "SkyIsland", "BossRush_SkyIsland", 9, 5, false, "天空岛 · 晴岚群岛", "Sky Islands · Clearwind Isles"), 4, 10, 60f, 25f, 60f, 85f, 999, 2, 999);
             Lair(d, "GroundZero", "gz_lair_scrapyard", "Level_GroundZero_1", 436.16f, 0.01f, 265.04f, 18f);
             Lair(d, "Warehouse", "wh_lair_loading_bay", "Level_HiddenWarehouse", 124.62f, 0.02f, 176.69f, 18f);
             Lair(d, "LastShift", "ls_lair_north_yard", "LastShiftYardRaid", -7f, 0f, 23f, 18f);
@@ -38,6 +38,111 @@ namespace BossRush
             Haunt(d, "SkyIsland", "si_haunt_b2", "B", -53f, 5f, -99f);
             Haunt(d, "SkyIsland", "si_haunt_c1", "C", -170f, 10f, -84f);
             Haunt(d, "SkyIsland", "si_haunt_c2", "C", -202f, 10f, -95f);
+            Habitat(d, "GroundZero", 3, 3, 4, 7f);
+            Habitat(d, "Warehouse", 3, 3, 4, 7f);
+            Habitat(d, "LastShift", 4, 4, 5, 7f);
+            Habitat(d, "Farm", 4, 3, 4, 8f);
+            Habitat(d, "Tidegate", 4, 4, 5, 7f);
+            Habitat(d, "JLab", 3, 3, 4, 6f);
+            Habitat(d, "TestArea37", 3, 3, 4, 8f);
+            Habitat(d, "StormZone", 3, 3, 4, 8f);
+            Habitat(d, "SkyIsland", 4, 4, 5, 6f);
+            Nest(d, "GroundZero", "gz_nest_01", "Level_GroundZero_1", 117.1f, -0.01f, 652.33f);
+            Nest(d, "GroundZero", "gz_nest_02", "Level_GroundZero_1", 623.57f, -0.01f, 35.87f);
+            Nest(d, "GroundZero", "gz_nest_03", "Level_GroundZero_1", 112.83f, -0.01f, 125.47f);
+            Nest(d, "GroundZero", "gz_nest_04", "Level_GroundZero_1", 626.57f, 0.32f, 552.13f);
+            Nest(d, "GroundZero", "gz_nest_05", "Level_GroundZero_1", 330.73f, -0.01f, 385.27f);
+            Nest(d, "GroundZero", "gz_nest_06", "Level_GroundZero_1", 381.63f, -0.01f, 649.17f);
+            Nest(d, "GroundZero", "gz_nest_07", "Level_GroundZero_1", 361.8f, -0.01f, 43.97f);
+            Nest(d, "GroundZero", "gz_nest_08", "Level_GroundZero_1", 580.23f, -0.01f, 297.37f);
+            Nest(d, "GroundZero", "gz_nest_09", "Level_GroundZero_1", 112.83f, -0.2f, 419.87f);
+            Nest(d, "GroundZero", "gz_nest_10", "Level_GroundZero_1", 247.97f, -0.02f, 234.83f);
+            Nest(d, "GroundZero", "gz_nest_11", "Level_GroundZero_1", 245.1f, -0.01f, 539.33f);
+            Nest(d, "GroundZero", "gz_nest_12", "Level_GroundZero_1", 488.3f, -0.01f, 449.73f);
+            Nest(d, "Warehouse", "wh_nest_01", "Level_HiddenWarehouse", 472.22f, 0f, 193.81f);
+            Nest(d, "Warehouse", "wh_nest_02", "Level_HiddenWarehouse", 47.36f, 0f, 121.61f);
+            Nest(d, "Warehouse", "wh_nest_03", "Level_HiddenWarehouse", 239.02f, 0f, 298.88f);
+            Nest(d, "Warehouse", "wh_nest_04", "Level_HiddenWarehouse", 275.52f, 0f, 97.95f);
+            Nest(d, "Warehouse", "wh_nest_05", "Level_HiddenWarehouse", 81.69f, 0f, 274.65f);
+            Nest(d, "Warehouse", "wh_nest_06", "Level_HiddenWarehouse", 369.02f, 0f, 275.71f);
+            Nest(d, "Warehouse", "wh_nest_07", "Level_HiddenWarehouse", 176.31f, 0f, 183.26f);
+            Nest(d, "Warehouse", "wh_nest_08", "Level_HiddenWarehouse", 147.89f, 0f, 76.61f);
+            Nest(d, "Warehouse", "wh_nest_09", "Level_HiddenWarehouse", 369.39f, 0f, 145.28f);
+            Nest(d, "Warehouse", "wh_nest_10", "Level_HiddenWarehouse", 282.49f, 0f, 200.71f);
+            Nest(d, "Warehouse", "wh_nest_11", "Level_HiddenWarehouse", 158.86f, 0f, 315.11f);
+            Nest(d, "Warehouse", "wh_nest_12", "Level_HiddenWarehouse", 46.02f, 0f, 201.98f);
+            Nest(d, "Farm", "fm_nest_01", "Level_Farm_01", 808.85f, 0f, 166.75f);
+            Nest(d, "Farm", "fm_nest_02", "Level_Farm_01", 113.85f, -9.5f, 909.28f);
+            Nest(d, "Farm", "fm_nest_03", "Level_Farm_01", 771.52f, 0f, 840.15f);
+            Nest(d, "Farm", "fm_nest_04", "Level_Farm_01", 177.22f, 0f, 265.52f);
+            Nest(d, "Farm", "fm_nest_05", "Level_Farm_01", 436.95f, 0.03f, 592.02f);
+            Nest(d, "Farm", "fm_nest_06", "Level_Farm_01", 794.52f, -0.64f, 503.82f);
+            Nest(d, "Farm", "fm_nest_07", "Level_Farm_01", 101.82f, 2f, 583.28f);
+            Nest(d, "Farm", "fm_nest_08", "Level_Farm_01", 501.12f, 0.04f, 273.62f);
+            Nest(d, "Farm", "fm_nest_09", "Level_Farm_01", 331.18f, 0f, 792.08f);
+            Nest(d, "Farm", "fm_nest_10", "Level_Farm_01", 572.82f, -0.13f, 760.65f);
+            Nest(d, "Farm", "fm_nest_11", "Level_Farm_01", 340.08f, -0.69f, 404.95f);
+            Nest(d, "Farm", "fm_nest_12", "Level_Farm_01", 598.75f, 0f, 458.02f);
+            Nest(d, "JLab", "jl_nest_01", "Level_JLab_1", 77.45f, 0.08f, -60.71f);
+            Nest(d, "JLab", "jl_nest_02", "Level_JLab_1", -95.55f, 0f, -7.61f);
+            Nest(d, "JLab", "jl_nest_03", "Level_JLab_1", 15.95f, 0f, -52.14f);
+            Nest(d, "JLab", "jl_nest_04", "Level_JLab_1", 40.69f, 0f, -30.44f);
+            Nest(d, "JLab", "jl_nest_05", "Level_JLab_1", 56.45f, 0f, -84.18f);
+            Nest(d, "JLab", "jl_nest_06", "Level_JLab_1", 41.75f, 0f, -56.81f);
+            Nest(d, "JLab", "jl_nest_07", "Level_JLab_1", -95.88f, 0.08f, -33.41f);
+            Nest(d, "JLab", "jl_nest_08", "Level_JLab_1", 27.09f, 0.08f, -38.58f);
+            Nest(d, "JLab", "jl_nest_09", "Level_JLab_1", 56.05f, 0f, -62.48f);
+            Nest(d, "JLab", "jl_nest_10", "Level_JLab_1", 30.59f, 0.05f, -51.24f);
+            Nest(d, "JLab", "jl_nest_11", "Level_JLab_1", 64.45f, 0f, -53.44f);
+            Nest(d, "JLab", "jl_nest_12", "Level_JLab_1", 31.82f, 0.03f, -31.81f);
+            Nest(d, "TestArea37", "ta_nest_01", "Level_SnowMilitaryBase", 884.77f, -4.49f, 74.2f);
+            Nest(d, "TestArea37", "ta_nest_02", "Level_SnowMilitaryBase", 17.7f, -3.06f, 531.44f);
+            Nest(d, "TestArea37", "ta_nest_03", "Level_SnowMilitaryBase", 811.7f, 0f, 915.5f);
+            Nest(d, "TestArea37", "ta_nest_04", "Level_SnowMilitaryBase", 302.07f, -2.81f, 22.74f);
+            Nest(d, "TestArea37", "ta_nest_05", "Level_SnowMilitaryBase", 538.7f, 0f, 480.14f);
+            Nest(d, "TestArea37", "ta_nest_06", "Level_SnowMilitaryBase", 965.9f, 0.13f, 499.64f);
+            Nest(d, "TestArea37", "ta_nest_07", "Level_SnowMilitaryBase", 466.74f, -0.51f, 826.67f);
+            Nest(d, "TestArea37", "ta_nest_08", "Level_SnowMilitaryBase", 20.7f, -2.28f, 199.57f);
+            Nest(d, "TestArea37", "ta_nest_09", "Level_SnowMilitaryBase", 588.34f, -0.15f, 171.64f);
+            Nest(d, "TestArea37", "ta_nest_10", "Level_SnowMilitaryBase", 264.67f, 0f, 392.04f);
+            Nest(d, "TestArea37", "ta_nest_11", "Level_SnowMilitaryBase", 733.19f, 0f, 662.8f);
+            Nest(d, "TestArea37", "ta_nest_12", "Level_SnowMilitaryBase", 771.8f, 0.94f, 342.3f);
+            Nest(d, "StormZone", "sz_nest_01", "Level_StormZone_1", 754.65f, 0f, 456.12f);
+            Nest(d, "StormZone", "sz_nest_02", "Level_StormZone_1", 419.38f, 0f, 201.02f);
+            Nest(d, "StormZone", "sz_nest_03", "Level_StormZone_1", 376.35f, 0.06f, 603.19f);
+            Nest(d, "StormZone", "sz_nest_04", "Level_StormZone_1", 516.08f, 0f, 415.42f);
+            Nest(d, "StormZone", "sz_nest_05", "Level_StormZone_1", 605.45f, 0f, 592.69f);
+            Nest(d, "StormZone", "sz_nest_06", "Level_StormZone_1", 362.12f, 0f, 447.49f);
+            Nest(d, "StormZone", "sz_nest_07", "Level_StormZone_1", 560.18f, 0f, 272.69f);
+            Nest(d, "StormZone", "sz_nest_08", "Level_StormZone_1", 638.48f, -0.02f, 344.42f);
+            Nest(d, "StormZone", "sz_nest_09", "Level_StormZone_1", 656.48f, 0f, 495.86f);
+            Nest(d, "StormZone", "sz_nest_10", "Level_StormZone_1", 463.52f, 0f, 312.32f);
+            Nest(d, "StormZone", "sz_nest_11", "Level_StormZone_1", 400.68f, 0f, 523.92f);
+            Nest(d, "StormZone", "sz_nest_12", "Level_StormZone_1", 406.52f, 0f, 384.06f);
+            Nest(d, "Tidegate", "tg_nest_01", "TidegateRaid", -5.5f, 0.8f, 24.5f);
+            Nest(d, "Tidegate", "tg_nest_02", "TidegateRaid", 84.5f, 1.6f, -23.5f);
+            Nest(d, "Tidegate", "tg_nest_03", "TidegateRaid", -44.5f, 0.8f, 63.5f);
+            Nest(d, "Tidegate", "tg_nest_04", "TidegateRaid", 30.5f, 0.8f, -14.5f);
+            Nest(d, "Tidegate", "tg_nest_05", "TidegateRaid", -35.5f, 0.8f, -2.5f);
+            Nest(d, "Tidegate", "tg_nest_06", "TidegateRaid", -35.5f, 0.8f, 33.5f);
+            Nest(d, "Tidegate", "tg_nest_07", "TidegateRaid", 3.5f, 0.8f, -2.5f);
+            Nest(d, "Tidegate", "tg_nest_08", "TidegateRaid", 30.5f, 0.8f, 9.5f);
+            Nest(d, "Tidegate", "tg_nest_09", "TidegateRaid", -17.5f, 0.8f, 9.5f);
+            Nest(d, "Tidegate", "tg_nest_10", "TidegateRaid", -32.5f, 0.8f, 15.5f);
+            Nest(d, "Tidegate", "tg_nest_11", "TidegateRaid", 12.5f, 0.8f, 9.5f);
+            Nest(d, "Tidegate", "tg_nest_12", "TidegateRaid", -2.5f, 0.8f, 9.5f);
+            Nest(d, "LastShift", "ls_nest_01", "LastShiftYardRaid", -54f, 0f, 54f);
+            Nest(d, "LastShift", "ls_nest_02", "LastShiftYardRaid", 45f, 0f, 39f);
+            Nest(d, "LastShift", "ls_nest_03", "LastShiftYardRaid", -69f, 0f, -30f);
+            Nest(d, "LastShift", "ls_nest_04", "LastShiftYardRaid", 15f, 0f, -12f);
+            Nest(d, "LastShift", "ls_nest_05", "LastShiftYardRaid", -30f, 0f, -9f);
+            Nest(d, "LastShift", "ls_nest_06", "LastShiftYardRaid", -78f, 0f, 27f);
+            Nest(d, "LastShift", "ls_nest_07", "LastShiftYardRaid", -45f, 0f, 21f);
+            Nest(d, "LastShift", "ls_nest_08", "LastShiftYardRaid", 33f, 0f, 60f);
+            Nest(d, "LastShift", "ls_nest_09", "LastShiftYardRaid", -48f, 0f, -21f);
+            Nest(d, "LastShift", "ls_nest_10", "LastShiftYardRaid", -33f, 0f, 57f);
+            Nest(d, "LastShift", "ls_nest_11", "LastShiftYardRaid", -54f, 0f, 36f);
+            Nest(d, "LastShift", "ls_nest_12", "LastShiftYardRaid", -63f, 0f, 45f);
             Haunt(d, "SkyIsland", "si_haunt_d1", "D", -125f, 16f, 45f);
             Haunt(d, "SkyIsland", "si_haunt_d2", "D", -199f, 16f, 68f);
             Haunt(d, "SkyIsland", "si_haunt_e1", "E", -11f, 18f, 40f);
@@ -490,14 +595,31 @@ namespace BossRush
                 if (b.Id == biome) b.Haunts.Add(new BestiaryHauntSite { Id = id, Island = island, X = x, Y = y, Z = z });
         }
 
-        private static void Ambient(BestiaryBiome b, int aliveCap, int nearbyHostileCap, float spawnInterval, float firstDelay,
+        private static void Habitat(BestiaryCatalogData d, string biome, int count, int sizeMin, int sizeMax, float radius)
+        {
+            foreach (BestiaryBiome b in d.Biomes)
+            {
+                if (b.Id != biome) continue;
+                b.HabitatCount = count;
+                b.HabitatSizeMin = sizeMin;
+                b.HabitatSizeMax = sizeMax;
+                b.HabitatRadius = radius;
+            }
+        }
+
+        private static void Nest(BestiaryCatalogData d, string biome, string id, string scene, float x, float y, float z)
+        {
+            foreach (BestiaryBiome b in d.Biomes)
+                if (b.Id == biome) b.HabitatSites.Add(new BestiaryHabitatSite { Id = id, Scene = scene, X = x, Y = y, Z = z });
+        }
+
+        private static void Ambient(BestiaryBiome b, int aliveCap, int nearbyHostileCap, float firstDelay,
             float ringMin, float ringMax, float recallDistance, int lootBudget, int surgeAliveBonus, int surgeLootBudget)
         {
             b.SurgeAliveBonus = surgeAliveBonus;
             b.SurgeLootBudget = surgeLootBudget;
             b.AliveCap = aliveCap;
             b.NearbyHostileCap = nearbyHostileCap;
-            b.SpawnInterval = spawnInterval;
             b.FirstDelay = firstDelay;
             b.RingMin = ringMin;
             b.RingMax = ringMax;

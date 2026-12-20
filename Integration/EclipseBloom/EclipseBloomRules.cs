@@ -33,7 +33,8 @@ namespace BossRush
         internal const float FlareRadius = 2.4f;
         // 2026-10-24 加强（owner：太容易被打倒）：更厚的血、更厚的花瓣；花瓣没拆时核心按每片 18% 减伤，
         // 四瓣全在只吃 28%。逼玩家先拆瓣再打核心，而不是站远对着日核倾泻。
-        internal const float BaseHealth = 7500f;
+        // 2026-12-18 owner 转新档玩家反馈「血厚、伤害不高，像在打木桩」，拍板降到 3000；花瓣占比与护核不动。
+        internal const float BaseHealth = 3000f;
         internal const float PetalHealthFraction = 0.075f;
         internal const float CoreGuardPerPetal = 0.18f;
         // 引导任务完成后的普通出击里，每趟 37 号只有这个概率遇到花冠。

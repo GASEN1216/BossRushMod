@@ -1,9 +1,11 @@
 ## Moonwatch Vale · Chiefs & Gear
 
-Moonwatch Vale features 16 chiefs (6 major and 10 minor), 8 keys/tools/film items, and 9 signature gear pieces, along with full enemy resistance tables and cross-map rules.
+Moonwatch Vale features 16 named chiefs (6 major and 10 minor) plus 30 turf chiefs, 8 keys/tools/film items, and 12 signature gear pieces, along with full enemy resistance tables and cross-map rules.
 
 ### Combat Rules
 
+- **Same strength as the Sky Islands**: every enemy here has ×1.5 health, damage and accuracy, reacts faster, aims steadier and sees farther. Guards carry tier 3–6 guns and chiefs tier 5–7; some even carry an official Boss's signature gun.
+- **Up to 16 enemies are active at once**, and a run holds over 40% more enemies than in v2.8.1.
 - Major chiefs trigger a signature move every 8 s, dropping to every 5 s below 50% HP; move damage scales with max HP and ignores armor.
 - Moves tagged "roll to dodge" miss cleanly if you dodge roll at impact.
 - **Old Greyhead**, **Golden Horn**, and **Wangshu** sense behind them within 2.5 m—avoid close backstabs.
@@ -53,7 +55,7 @@ Moonwatch Vale features 16 chiefs (6 major and 10 minor), 8 keys/tools/film item
 
 ### Ten Minor Chiefs
 
-All ten minor chiefs have **700** HP and a 10% chance to drop a grade 5 item:
+All ten minor chiefs have **1,000** HP and a 10% chance to drop a grade 5 item:
 
 - **Tailer** (ash yard): shadows your ash tracks and lunges up to 25 m for 12% HP if you turn your back at containers (roll to dodge; aiming makes him duck).
 - **Blaster** (quarry): charges quarry steps for 2 s to blow them away permanently (22% HP within 5 m).
@@ -65,6 +67,26 @@ All ten minor chiefs have **700** HP and a 10% chance to drop a grade 5 item:
 - **Coach Driver** (Visitor Center): sleeps in the cab; noise within 40 m wakes him to drive off 60 s later.
 - **Tower Scope** (Lunar Station): only sniper on the map, watching the gate road; 1 s after lens glint deals 22% HP in 1.2 m (roll to dodge; station laser blinds him 20 s).
 - **Signalman** (Lunar Station): while alive, radar pings you inside the station wall every 45 s—hunt him first.
+
+### Turf Chiefs (30)
+
+Every patch of ground has a chief holding it, marked on the M map (only on its own floor, gone once it falls, and still shown inside the Lunar Station's no-signal zone). Each has about **1,000** HP (Alex 1,200) before difficulty, with 2 henchmen on the main map or 1 underground. They hold their ground instead of chasing you across the map. They drop their usual official Boss loot, plus a 10% chance at an extra grade 5 item.
+
+- **Dam core**: Shotgunner, Triple-Shot Man, Mine Manager, Mad Bomber, Closure Crew · Rammer, Senior Engineer, Closure Crew · Closer, Misel, Roadblock, Lion Head
+- **West · Cement Works**: Pato Chapo, Closure Crew · Brace, Tagilla
+- **Southwest · Forestry**: Hunter, Lordon
+- **South · Old Street**: Speedy Group Commander, School Bully, Igny, Fly Captain
+- **Southeast · Scenic Area**: Alex, Big Xing
+- **East · Lunar Station**: Snow-Bot, Vida
+- **Underground floors**: Goofy Goose in the Powerhouse (only when Captain Breaker is away), Warden in the Diversion Tunnel, Security Captain on the turbine floor, Killa in the civil defense tunnel, Snowman in the Dam Museum storeroom, Man of Light in the Lunar Station observatory, Hunter in the conveyor gallery, Rampaging Arcade in the studio basement
+- The **Closure Crew** are the old work gang that dammed the river; each foreman still holds an old work site. The rest are official Bosses. Patches already held by the 16 named chiefs get no extra turf chief.
+
+All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a ring fills in around them, then they slam and send a shockwave rolling along the ground. If it catches you, you lose 16% of your max HP and get knocked back a step. Dodge-rolling through it or standing a step above their feet (aggregate piles, stairs, platforms) avoids it. After the slam they're stuck for 1.6 s—that's your opening.
+
+- **Closure Crew · Rammer** (Batching Plant): the slowest, widest wave, 11 m. Below half HP he rams twice. Once his hard hat is shot through, his wind-up gets slower.
+- **Closure Crew · Closer** (Workers' Village): the wave starts 9 m out and closes in on him, stopping 1.8 m away—hugging him is the safe spot. Below half HP he pushes a second wave back out right after. Once his coveralls are worn out, the safe circle grows to 3 m.
+- **Closure Crew · Brace** (Silo & Pipe Yard): the fastest, shortest wave, 8 m. He also **braces a pipe** for 1.6 s (2.2 s below half HP): shoot him then and he lights a ring at your feet and shoves back; hold fire and he stumbles and falls for 2.5 s. Below half HP his tools spill, and getting shot while bracing just knocks him over.
+- All three wear the same hard hat, coveralls and tool bag; each has a 40% chance to drop his own piece, and joins the Codex once defeated.
 
 ### Vale Enemies and Chiefs
 
@@ -83,9 +105,9 @@ Found only in Moonwatch Vale and excluded from random reward pools:
 - **Master Negative Reel** (grade 5, 13,000, 0.9 kg): claimed from the matching equipment locker.
 - **Uncut Final Reel** (grade 5, 0, 0.5 kg): from the bottom of the Central Control 1F archives cabinet; extract alive to **Auntie Bell** once all three film clues are found.
 
-### Signature Gear (9)
+### Signature Gear (12)
 
-Except where noted for Vale-specific mechanics, all nine pieces work across every raid map and combat zone and never appear in random pools:
+Except where noted for Vale-specific mechanics, all twelve pieces work across every raid map and combat zone and never appear in random pools:
 
 - **Breaker Blade** (melee, grade 6, 18,000, 2.5 kg): works anywhere. Hold right-click 0.8 s to release a ~100° forward arc up to 3 m (65 electric dmg, 0.6 s stagger) chaining 4 m; vs soaked enemies chains 8 m to one extra target for +40% dmg. Source: 10% from Captain Breaker.
 - **Pressure Lance** (tool weapon, grade 6, 16,000, 3.0 kg): works anywhere, no ammo needed. Hold to spray an 8 m jet pushing back rushes and soaking targets for 4 s (-15% speed, +40% electric dmg taken, extinguishes fire); 6 s tank, refills 3 s after release. Source: **Old Zha**'s Flush the Silt and shop.
@@ -96,5 +118,8 @@ Except where noted for Vale-specific mechanics, all nine pieces work across ever
 - **Bamboo Pack Basket** (backpack, grade 5, 7,500, 1.5 kg): works everywhere; +27 inventory slots, -5% walk and run speed. Source: 10% from Racketeer.
 - **Guide's Bullhorn** (reusable raid item, grade 4, 4,800, 0.9 kg): usable on any raid map (60 s CD); stuns enemies within 5 m for 1 s. Source: 10% from Golden Horn.
 - **Lunar Surveyor's Goggles** (face mask, grade 5, 7,200, 0.3 kg): works everywhere; +20% view distance at night. Source: 10% from Wangshu.
+- **Closure Crew Hard Hat** (helmet, grade 4, 4,200, 0.8 kg): head armor 3, repairable. Source: 40% from Closure Crew · Rammer.
+- **Closure Crew Coveralls** (armor, grade 4, 5,600, 3.5 kg): body armor 3, +4 inventory slots, repairable. Source: 40% from Closure Crew · Closer.
+- **Closure Crew Tool Bag** (backpack, grade 4, 4,800, 1.2 kg): +20 inventory slots, +12 kg carry weight, no speed penalty. Source: 40% from Closure Crew · Brace.
 
-[tip] After 7 misses without a major chief's signature drop, the 8th kill is guaranteed. None of these 9 pieces enter random loot or Wishing Fountain pools.
+[tip] After 7 misses without a major chief's signature drop, the 8th kill is guaranteed. None of these 12 pieces enter random loot or Wishing Fountain pools.

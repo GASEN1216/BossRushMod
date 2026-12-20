@@ -18,7 +18,7 @@ using ReadyPeer = LiteNetLib.NetPeer;
 internal static class Probe
 {
     internal static bool FailCreate,RejectDrop,ThrowAfterDrop,ThrowMessage,RejectMoney,OtherMap;
-    internal static int Created,Dropped,TicketMaxStack=99;
+    internal static int Created,Dropped,Messages,TicketMaxStack=99;
     internal static MapSelectionEntry Entry;
     internal static BossRushCoopMapPaymentCompatibility Owner;
     private static int checks;
@@ -33,7 +33,7 @@ internal static class Probe
         ModBehaviour.Instance=new ModBehaviour();BossRushMapSelectionHelper.bossRushEntryObjects.Clear();BossRushMapSelectionHelper.ResetStaticCaches();ModeHTicketRefund.ResetStaticCaches();
         EconomyManager.Attempts=0;CoopTool.Begins=CoopTool.Loads=CoopTool.Cancels=CoopTool.VoteStarts=CoopTool.GuestVoteRequests=0;
         CoopTool.ThrowBeforeSend=CoopTool.ThrowAfterSend=false;CoopTool.BeforeSend=null;
-        FailCreate=RejectDrop=ThrowAfterDrop=ThrowMessage=RejectMoney=OtherMap=false;Created=Dropped=0;
+        FailCreate=RejectDrop=ThrowAfterDrop=ThrowMessage=RejectMoney=OtherMap=false;Created=Dropped=Messages=0;
         var root=new Item{IsCharacter=true};root.Inventory=new Inventory{Master=root};
         CharacterMainControl.Main=new CharacterMainControl{CharacterItem=root};
         var ticket=new Item{TypeID=500001,MaxStackCount=99};ticket.StackCount=3;root.Inventory.AddItem(ticket);
@@ -228,13 +228,23 @@ internal static class Probe
                     "cancelled native vote can retry a real entry without reopening transport: "+nativeFirst+"/"+directEntry+"/different="+differentMap);
             });
             Reset();StartVote();BossRushMapSelectionHelper.CancelUnstartedMapSelection();
-            Check(!SceneNet.Instance.sceneVoteActive&&EconomyManager.Attempts==0,"closing selected map cancels unpaid native vote");
+            Check(SceneNet.Instance.sceneVoteActive&&BossRushCoopMapPaymentCompatibility.HoldsMapVote()&&EconomyManager.Attempts==0&&Messages==0,
+                "closing the map keeps the host's open ready vote");
+            Commit();
+            Check(EconomyManager.Attempts==1&&TicketCount==2&&CoopTool.Begins==1,"held vote departs after the map closed with one actual payment");
+            Reset();StartVote();BossRushMapSelectionHelper.CancelUnstartedMapSelection();SceneNet.Instance.CancelVote();
+            Check(!BossRushCoopMapPaymentCompatibility.HoldsMapVote(),"native cancel releases the held vote");
+            BossRushMapSelectionHelper.CancelUnstartedMapSelection(); // the close watcher's deferred cleanup
+            Check(!SceneNet.Instance.sceneVoteActive&&EconomyManager.Attempts==0&&Messages==0,"cancelled held vote never pays or double-reports");
             Select();StartVote();Commit();
             Check(EconomyManager.Attempts==1&&TicketCount==2&&CoopTool.Begins==1,
                 "closed map can reopen and depart with one new actual payment");
+            Reset();BossRushMapSelectionHelper.CancelUnstartedMapSelection();StartVote();
+            Check(!SceneNet.Instance.sceneVoteActive&&EconomyManager.Attempts==0,"closing the map before any vote still cancels the selection");
         }
         Reset();StartVote();foreach(var item in CharacterMainControl.Main.CharacterItem.Inventory.ToArray())if(item!=null)item.DestroyTree();
         Commit();Check(!SceneNet.Instance.sceneVoteActive&&EconomyManager.Attempts==0,"missing ticket cancels without attempting payment");
+        Check(Messages==1,"a visible vote cancelled before departure tells the host");
         var restored=new Item{TypeID=500001,MaxStackCount=99};restored.StackCount=1;CharacterMainControl.Main.CharacterItem.Inventory.AddItem(restored);
         BossRushMapEntrySelectionPatch.RecordSelection(Entry);StartVote();Commit();
         Check(EconomyManager.Attempts==1&&TicketCount==0&&CoopTool.Begins==1,"restored ticket permits retry after preflight cancellation");
@@ -247,6 +257,7 @@ internal static class Probe
             {
                 Action click=()=>{if(directEntry)Entry.OnPointerClick(new UnityEngine.EventSystems.PointerEventData());else new MapSelectionView().NotifyEntryClicked(Entry,new UnityEngine.EventSystems.PointerEventData());};
                 click();Check(!SceneNet.Instance.sceneVoteActive&&EconomyManager.Attempts==0,"cold unbound scene cannot vote or consume a ticket");
+                Check(Messages==1,"a refused host click tells the host instead of doing nothing");
                 BossRushCoop.SceneToken="token-A";
                 click();Commit();
                 Check(EconomyManager.Attempts==1&&TicketCount==2&&CoopTool.Begins==1,"same entry recovers when initial scene binding becomes ready");

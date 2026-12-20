@@ -33,6 +33,7 @@ namespace BossRush
             if (visitorCatalog == null) return;
             var config = visitorCatalog.VisitorConfig;
             var ambient = config?.GetObject("ambient");
+            var habitat = config?.GetObject("habitat");
             string[] day = Pool(config, "day", new [] { "GroundZero", "Warehouse", "LastShift", "Farm", "Tidegate" });
             string[] night = Pool(config, "night", new [] { "JLab", "TestArea37", "StormZone", "SkyIsland" });
             int seed = unchecked(SavesSystem.CurrentSlot * 1000003 + BestiaryLedger.CurrentDay());
@@ -55,9 +56,12 @@ namespace BossRush
             {
                 Id = "Moonwatch", Scene = MoonwatchRaidScene.SceneId, NameCN = "望月川", NameEN = "Moonwatch Vale",
                 Tier = config?.GetInt("tier", 3) ?? 3, AliveCap = ambient?.GetInt("aliveCap", 6) ?? 6,
-                NearbyHostileCap = ambient?.GetInt("nearbyHostileCap", 10) ?? 10, SpawnInterval = 30, FirstDelay = 20,
-                RingMin = 14, RingMax = 55, RecallDistance = 95, LootBudget = 12, SurgeLootBudget = 15,
-                SurgeAliveBonus = ambient?.GetInt("surgeAliveBonus", 2) ?? 2
+                NearbyHostileCap = ambient?.GetInt("nearbyHostileCap", 10) ?? 10, FirstDelay = 20,
+                RingMin = 14, RingMax = 55, RecallDistance = 95, LootBudget = 999, SurgeLootBudget = 999,
+                SurgeAliveBonus = ambient?.GetInt("surgeAliveBonus", 2) ?? 2,
+                // 2026-12-19 改固定栖息地：从出没点里挑几处窝（每只都掉箱，掉落预算 999 即不限）。
+                HabitatCount = habitat?.GetInt("count", 5) ?? 5, HabitatSizeMin = habitat?.GetInt("sizeMin", 3) ?? 3,
+                HabitatSizeMax = habitat?.GetInt("sizeMax", 4) ?? 4, HabitatRadius = habitat?.GetFloat("radius", 8f) ?? 8f
             };
             visitorCatalog.Visitors.Clear();
             foreach (var f in visitorCatalog.Families)

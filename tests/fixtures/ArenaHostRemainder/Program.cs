@@ -30,6 +30,29 @@ namespace BossRush
             private UniTask<CharacterMainControl> SpecialSpawn(Func<bool> active)
             { Probe.Events.Add("special");return new UniTask<CharacterMainControl>(Task.FromResult(Special)); }
         }
+        // 2026-12-20：模板只抄官方预制体。场景里的箱子（上一局还躺在地上的通关箱）、关着的、没模型的、宠物背包都排在后面；
+        // 一个干净的都没有才退回旧口径。
+        private static void TestLootTemplatesPreferCleanPrefabs()
+        {
+            Reset();
+            Func<string,bool,bool,bool,InteractableLootbox> box=(label,inScene,active,model)=>
+            {
+                var b=new InteractableLootbox(label);b.gameObject.Add(new Duckov.Utilities.LootBoxLoader());
+                b.gameObject.scene=new UnityEngine.SceneManagement.Scene{Valid=inScene};b.gameObject.Active=active;
+                if(model)b.gameObject.Add(new Renderer());
+                return b;
+            };
+            var leftover=box("LootBox_DeliverBox_883(Clone)",true,true,true);var inactive=box("LootBox",false,false,true);
+            var bare=box("LootBox_Console",false,true,false);var pet=box("PetProxy",false,true,true);pet.gameObject.Add(new PetProxy());
+            var clean=box("LootBox_EnemyDie_Bag",false,true,true);
+            Check(WavesArenaRuntimeModule.GetLootBoxTemplateWithLoader()==clean,"boss box template skips scene leftovers, inactive, model-less and pet boxes");
+            Check(WavesArenaRuntimeModule.GetDifficultyRewardLootBoxTemplate()==clean,"victory crate template skips the crate still lying in the scene");
+            Reset();
+            var onlyLeftover=box("LootBox_DeliverBox_883(Clone)",true,true,true);
+            Check(WavesArenaRuntimeModule.GetLootBoxTemplateWithLoader()==onlyLeftover&&WavesArenaRuntimeModule.GetDifficultyRewardLootBoxTemplate()==onlyLeftover,
+                "with no clean prefab the old first-loader rule still returns a template");
+        }
+
         private static void Reset()
         {
             UnityEngine.Object.All.Clear();UnityEngine.Object.SceneScans=0;UnityEngine.Object.ResourceScans=0;Probe.Events.Clear();
@@ -108,6 +131,7 @@ namespace BossRush
             Check(WavesArenaRuntimeModule.GetLootBoxTemplateWithLoader()==loader&&WavesArenaRuntimeModule.GetDifficultyRewardLootBoxTemplate()==loader,"loot templates prefer original loader-backed box");
             scans=UnityEngine.Object.ResourceScans;WavesArenaRuntimeModule.GetLootBoxTemplateWithLoader();WavesArenaRuntimeModule.GetDifficultyRewardLootBoxTemplate();Check(UnityEngine.Object.ResourceScans==scans,"live templates reuse cached identities");
             UnityEngine.Object.Destroy(loader.gameObject);Check(WavesArenaRuntimeModule.GetDifficultyRewardLootBoxTemplate()==fallback,"destroyed template falls back to remaining box");
+            TestLootTemplatesPreferCleanPrefabs();Reset();owner=new Owner();fallback=new InteractableLootbox("fallback");
             var col=fallback.gameObject.Add(new Collider());var child=fallback.gameObject.Add(new Collider());
             owner.HasConfig=false;owner.Runtime.ApplyLootBoxCoverSetting(fallback);Check(!col.isTrigger&&!child.isTrigger,"missing configuration preserves cover colliders");
             owner.HasConfig=true;owner.BlocksBullets=true;owner.Runtime.ApplyLootBoxCoverSetting(fallback);Check(!col.isTrigger,"enabled cover preserves colliders");

@@ -49,6 +49,7 @@ namespace BossRush
         private Payment selection;
         private string refusedScene;
         private bool subscribed, cancelling, ownClick, remoteTeleporterRequest;
+        private int ownClickFrame = -1;
 
         internal BossRushCoopMapPaymentCompatibility(Type nativeType, Func<bool> live, Func<bool> host, Func<object> service)
         {
@@ -215,12 +216,7 @@ namespace BossRush
             var owner = active;
             bool guest = owner != null && owner.live() && !owner.host();
             if (!guest && !(BossRushCoop.IsConnected && !BossRushCoop.IsHost)) return true;
-            try
-            {
-                var mod = ModBehaviour.Instance;
-                if (mod != null) mod.ShowMessage(L10n.T("请由房主选择 BossRush 地图，再参与准备。", "Ask the host to select the BossRush map, then ready up."));
-            }
-            catch (Exception e) { ModBehaviour.DevLog("[BossRush Coop] Host-entry message failed: " + e.Message); }
+            Say(L10n.T("请由房主选择 BossRush 地图，再参与准备。", "Ask the host to select the BossRush map, then ready up."));
             return false;
         }
         internal static bool CanRecordSelection()
@@ -239,6 +235,7 @@ namespace BossRush
                 && cost.items != null && cost.items.Length == 1
                 && cost.items[0].id == BossRushMapSelectionHelper.GetBossRushTicketTypeId() && cost.items[0].amount == 1L;
             owner.refusedScene = owner.ownClick ? entry.SceneID : null;
+            owner.ownClickFrame = owner.ownClick ? UnityEngine.Time.frameCount : -1;
         }
         private static bool BeforeRemoteVote(object __1)
         {
@@ -296,16 +293,36 @@ namespace BossRush
         {
             var owner = active;
             if (owner == null) return true;
-            if (!owner.HostCurrent(__instance)) return __5 != "OnPointerClick" || owner.refusedScene != __0;
+            if (!owner.HostCurrent(__instance)) return owner.Allow(__5 != "OnPointerClick" || owner.refusedScene != __0);
             if ((bool)owner.vote.GetValue(__instance)) return true;
             Payment value = owner.selection;
             if (__5 != "OnPointerClick" || !owner.ownClick || (value == null || value.Receipt.SceneId != __0))
             {
-                if (__5 == "OnPointerClick" && owner.refusedScene == __0) return false;
+                if (__5 == "OnPointerClick" && owner.refusedScene == __0) return owner.Allow(false);
                 owner.ClearSelectionForOtherVote();
                 return true;
             }
-            return value.State == Phase.Captured && value.Receipt.IsCurrent();
+            return owner.Allow(value.State == Phase.Captured && value.Receipt.IsCurrent());
+        }
+        // 房主这一下点 BossRush 条目没开出全员准备投票（房间还在同步、上一趟出发没收尾等）：
+        // 说一句再拦，免得像点了没反应。只认同一帧里的房主点击，别的投票请求照旧静默。
+        private bool Allow(bool allowed)
+        {
+            if (!allowed && ownClickFrame == UnityEngine.Time.frameCount)
+            {
+                ownClickFrame = -1;
+                Say(L10n.T("BossRush 出发没能开始，请稍等几秒再选一次地图。", "BossRush departure didn't start. Wait a few seconds and pick the map again."));
+            }
+            return allowed;
+        }
+        private static void Say(string text)
+        {
+            try
+            {
+                var mod = ModBehaviour.Instance;
+                if (mod != null) mod.ShowMessage(text);
+            }
+            catch (Exception e) { ModBehaviour.DevLog("[BossRush Coop] Map selection message failed: " + e.Message); }
         }
         private void ClearSelectionForOtherVote()
         {
@@ -390,6 +407,8 @@ namespace BossRush
         }
         private void Reject(Payment value, string reason)
         {
+            // 大家已经看到准备投票、又不是别处先取消的：告诉房主出发没成，付款与退款照原路处理。
+            bool visible = value.VoteBound && !value.CancelRequested;
             CancelSelection();
             value.CancelRequested = true;
             try
@@ -400,6 +419,7 @@ namespace BossRush
             catch (Exception e) { ModBehaviour.CriticalLog("coop-map-payment-cancel", "[BossRush Coop] Could not cancel rejected map vote: " + e.Message); }
             finally { cancelling = false; }
             ModBehaviour.CriticalLog("coop-map-payment-rejected", "[BossRush Coop] Map departure blocked: " + reason);
+            if (visible) Say(L10n.T("BossRush 出发已取消，请重新选择地图。", "BossRush departure was cancelled. Pick the map again."));
         }
         private static void Retain(Payment value) { if (!unresolved.Contains(value)) unresolved.Add(value); }
         private void CancelSelection()
@@ -416,11 +436,22 @@ namespace BossRush
             var owner = active;
             if (owner != null && owner.selection != null && !(bool)owner.vote.GetValue(owner.selection.Native)) owner.CancelSelection();
         }
-        internal static void OnMapClosed()
+        // 房主点 BossRush 后开出的全员准备投票，关掉地图界面不撤销：多人时等朋友按准备键，
+        // 关地图是常态，撤销了两边都像点了没反应。投票仍可用原生取消键撤销，出发前付款照旧逐项复核。
+        internal static bool HoldsMapVote()
         {
             var owner = active; Payment value = owner == null ? null : owner.selection;
-            if (value == null || value.State == Phase.Committed) return;
-            owner.CancelSelection(); owner.Reject(value, "map_closed");
+            return value != null && value.VoteBound && value.State == Phase.Captured && !value.CancelRequested
+                && owner.Current(value, true);
+        }
+        // 返回 true 表示投票还在、留给原生投票收尾；false 时已按原样撤销未出发的选择。
+        internal static bool OnMapClosed()
+        {
+            if (HoldsMapVote()) return true;
+            var owner = active; Payment value = owner == null ? null : owner.selection;
+            if (value == null || value.State == Phase.Committed) return false;
+            owner.Reject(value, "map_closed"); // Reject 先撤销选择，再撤原生投票。
+            return false;
         }
         private void OnInvalidated() { CancelSelection(); }
         private void OnUnloaded(Scene scene)

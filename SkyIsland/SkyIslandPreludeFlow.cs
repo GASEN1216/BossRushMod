@@ -10,15 +10,17 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>
-    /// 晴岚群岛的官方世界序章：官方 Jeff 的 Quest 页面负责接取 / 交付，零号区放一具航向仪与一名群岛头目，
+    /// 晴岚群岛的官方世界序章：官方 Jeff 的 Quest 页面负责接取 / 交付，仓库区放一具航向仪与一名群岛头目（2026-12-18 起，原在零号区），
     /// 状态以 BossRush 自己的分槽存档为权威；官方任务投影由 SkyIslandOfficialQuestBridge 管理。
     /// </summary>
     internal sealed class SkyIslandPreludeFlow : IDisposable
     {
-        private const string GroundZeroScene = "Level_GroundZero_1";
+        // 2026-12-18 owner 转新档玩家反馈（极限难度，第一张图就撞上「伤害高又肉」的断风游猎·守）后拍板：
+        // 「断风游猎放到仓库区的一个小角落里吧」。航向仪和守卫是一个目标，整组从零号区挪到仓库区，数值不动。
+        private const string ObjectiveScene = "Level_HiddenWarehouse";
         private const float TickInterval = 0.25f;
         private const float BossActivationRange = 70f;
-        /// <summary>官方地图上圈出的目标半径（米）：够把坠落点和守卫一起圈进去，又不至于盖住半张零号区。</summary>
+        /// <summary>官方地图上圈出的目标半径（米）：够把坠落点和守卫一起圈进去，又不至于盖住半张仓库区。</summary>
         private const float ObjectiveMarkerRadius = 22f;
         /// <summary>交付「云上的坐标」时 Jeff 付的钱。官方完成面板照 Reward_Money 显示，实际发放随交付事实一次完成。</summary>
         internal const int DeliveryMoney = 5000;
@@ -30,10 +32,11 @@ namespace BossRush
         internal const string DepartureNameKey = "BossRush_SkyIsland_Departure";
         internal const string ObjectiveNameKey = "BossRush_SkyIslandPrelude_Objective";
         internal const string InstrumentNameKey = "BossRush_SkyIslandPrelude_Instrument";
-        // 零号区中部、神秘商人西南约 20 米的一块平地。旧位置 (373.52, 0.02, 286.93) 离矮鸭一伙的刷点不到 50 米，
-        // 守卫常被卷进玩家和矮鸭的混战（2026-12-11 玩家反馈），只挪位置、不改它的数值。
-        // 神秘商人是 Teams.all、不还手，守卫醒着时会把它打死；owner 2026-12-12 看过实测后定了就放这里。
-        private static readonly Vector3 ObjectiveAnchor = new Vector3(304.0f, 8.22f, 234.0f);
+        // 仓库区西缘一条夹在岩壁、铁栅与集装箱之间的小路（2026-12-18 隔离副本采样定点）：
+        // 全图 704 个官方刷怪点里离它最近 16 米，25 米内 5 个、40 米内 11 个，是同等条件下最少的一处；
+        // 离撤离点 92 米、官方狙击头目刷点 83 米、百兽志装卸区巢穴 78 米，头顶露天、四周平地，导航面与出生点连通。
+        // 守卫在东侧 6 米（BossOffset），那里同样可走。零号区旧锚点 (304.0, 8.22, 234.0) 随整组目标一起撤掉。
+        private static readonly Vector3 ObjectiveAnchor = new Vector3(48.8f, 0.02f, 183.5f);
         private static readonly Vector3 BossOffset = new Vector3(6f, 0f, 0f);
         private static SkyIslandPreludeFlow active;
 
@@ -82,8 +85,8 @@ namespace BossRush
                 L10n.T("从摔坏的航向仪上拆一具", "Salvage one from the downed instrument"));
             LocalizationHelper.InjectLocalization(QuestNameKey, L10n.T("云上的坐标", "Coordinates Above the Clouds"));
             LocalizationHelper.InjectLocalization(QuestDescriptionKey,
-                L10n.T("零号区掉下来一台航向仪，不是地面上的东西。守着它的那个家伙也不像本地拾荒者。帮我把航向仪带回来，我想看看它记了什么。",
-                    "A navigation instrument fell into Ground Zero, and it is not from down here. Whatever guards it is no local scavenger either. Bring the instrument back to me. I want to see what it recorded."));
+                L10n.T("仓库区掉下来一台航向仪，不是地面上的东西。守着它的那个家伙也不像本地拾荒者。帮我把航向仪带回来，我想看看它记了什么。",
+                    "A navigation instrument fell into the Hidden Warehouse, and it is not from down here. Whatever guards it is no local scavenger either. Bring the instrument back to me. I want to see what it recorded."));
         }
 
         /// <summary>序章在官方任务表里的定义：给予者官方 Jeff，只在基地可接，交付要求人在基地（见 TryCompleteOfficialQuest）。</summary>
@@ -94,8 +97,8 @@ namespace BossRush
                 QuestId = SkyIslandOfficialQuestTable.PreludeQuestId, GiverId = (int)QuestGiverID.Jeff,
                 ObjectName = QuestObjectName, NameKey = QuestNameKey, DescriptionKey = QuestDescriptionKey,
                 Name = () => L10n.T("云上的坐标", "Coordinates Above the Clouds"),
-                Description = () => L10n.T("零号区掉下来一台航向仪，守着它的家伙不是本地人。把航向仪带回来给杰夫。",
-                    "A navigation instrument fell into Ground Zero, and its guard is no local. Bring the instrument back to Jeff."),
+                Description = () => L10n.T("仓库区掉下来一台航向仪，守着它的家伙不是本地人。把航向仪带回来给杰夫。",
+                    "A navigation instrument fell into the Hidden Warehouse, and its guard is no local. Bring the instrument back to Jeff."),
                 AcceptedFlag = SkyIslandStoryFlag.PreludeAccepted, DeliveredFlag = SkyIslandStoryFlag.RouteUnlocked,
                 AcceptAction = SkyIslandStoryAction.AcceptPrelude, DeliverAction = SkyIslandStoryAction.UnlockRoute,
                 Gate = context => !context.OnIsland && context.InBaseHub && context.BundleDeployed && context.NoConflictingMode,
@@ -124,20 +127,20 @@ namespace BossRush
                         Description = data => data.SkyIslandRouteUnlocked
                             ? L10n.T("坐标已经交给杰夫了。去基地船边，选「前往天空岛」。", "The coordinates are with Jeff now. Go to the boat at base and pick 'Depart for Sky Islands'.")
                             : !data.Has(SkyIslandStoryFlag.PreludeInstrumentRecovered)
-                                ? L10n.T("去零号区，干掉看守的家伙，把失落的航向仪带回来。",
-                                    "Head to Ground Zero, put down the guard, and bring back the lost navigation instrument.")
+                                ? L10n.T("去仓库区，干掉看守的家伙，把失落的航向仪带回来。",
+                                    "Head to the Hidden Warehouse, put down the guard, and bring back the lost navigation instrument.")
                                 : !instrumentSampled || holdsInstrument
                                     ? L10n.T("航向仪在你身上了，回基地找杰夫。",
                                         "You have the instrument. Take it back to Jeff at base.")
                                     // 换场景就会把「守卫已倒」清掉，守卫回来之前摔坏的那台拆不了：先说要再打一次（2026-10-17 剧情指引全面核查）。
-                                    : L10n.T("航向仪不在你身上了。回零号区把看守再打倒一次，航向仪在它的箱子里。",
-                                        "You are no longer carrying the instrument. Go back to Ground Zero and put the guard down again; the instrument will be in its box."),
+                                    : L10n.T("航向仪不在你身上了。回仓库区把看守再打倒一次，航向仪在它的箱子里。",
+                                        "You are no longer carrying the instrument. Go back to the Hidden Warehouse and put the guard down again; the instrument will be in its box."),
                         ExtraHint = data => data.SkyIslandRouteUnlocked ? null
                             : data.Has(SkyIslandStoryFlag.PreludeInstrumentRecovered) && (!instrumentSampled || holdsInstrument)
                                 ? L10n.T("交付的时候杰夫会把航向仪收走。", "Jeff takes the instrument when you hand it in.")
-                                // 圈只画在零号区的地图上，在基地打开地图看不到。
-                                : L10n.T("到了零号区打开地图，圈出来的那一带就是它掉下来的地方。要普通出击去零号区，开着 BossRush 等模式时它不会出现。",
-                                    "Once in Ground Zero, open the map: the ring is where it came down. Go on a normal raid to Ground Zero; it won't appear while BossRush or another mode is running."),
+                                // 圈只画在仓库区的地图上，在基地打开地图看不到。
+                                : L10n.T("到了仓库区打开地图，圈出来的那一带就是它掉下来的地方。要普通出击去仓库区，开着 BossRush 等模式时它不会出现。",
+                                    "Once in the Hidden Warehouse, open the map: the ring is where it came down. Go on a normal raid to the Hidden Warehouse; it won't appear while BossRush or another mode is running."),
                     },
                 },
             };
@@ -153,6 +156,13 @@ namespace BossRush
             }
         }
 
+        /// <summary>快速出发（出发地图里的天空岛条目）走和码头小船同一个出发前收尾。</summary>
+        internal static bool TryPrepareActiveDeparture(out string reason)
+        {
+            if (active == null) { CanUseRoute(out reason); return false; }
+            return active.TryPrepareDeparture(out reason);
+        }
+
         internal static bool CanUseRoute(out string reason)
         {
             if (active != null && active.RouteUnlocked)
@@ -160,8 +170,8 @@ namespace BossRush
                 reason = null;
                 return true;
             }
-            reason = L10n.T("先在基地找杰夫接下「云上的坐标」，把零号区那台航向仪带回去交给他。",
-                "Take Coordinates Above the Clouds from Jeff at base first, then bring him the instrument from Ground Zero.");
+            reason = L10n.T("先在基地找杰夫接下「云上的坐标」，把仓库区那台航向仪带回去交给他。",
+                "Take Coordinates Above the Clouds from Jeff at base first, then bring him the instrument from the Hidden Warehouse.");
             return false;
         }
 
@@ -218,16 +228,16 @@ namespace BossRush
             }
 
             ClearJeff();
-            if (scene.name == GroundZeroScene && ShouldRunObjective() && NoConflictingMode()) EnsureObjective();
+            if (scene.name == ObjectiveScene && ShouldRunObjective() && NoConflictingMode()) EnsureObjective();
             else
             {
                 ClearObjective();
                 // 以前这里静默清掉守卫，玩家在 BossRush 里打再多也等不到它。每张图只说一次。
-                if (scene.name == GroundZeroScene && ShouldRunObjective() && !bossDead && conflictNoticeGeneration != generation)
+                if (scene.name == ObjectiveScene && ShouldRunObjective() && !bossDead && conflictNoticeGeneration != generation)
                 {
                     conflictNoticeGeneration = generation;
-                    Report(L10n.T("零号区正在跑别的模式，断风游猎这趟不会现身；普通出击再来。",
-                        "Another mode is running in Ground Zero, so the Galebreaker won't show up this time. Come back on a normal raid."), false);
+                    Report(L10n.T("仓库区正在跑别的模式，断风游猎这趟不会现身；普通出击再来。",
+                        "Another mode is running in the Hidden Warehouse, so the Galebreaker won't show up this time. Come back on a normal raid."), false);
                 }
             }
             story.Tick(bossDead);
@@ -299,8 +309,8 @@ namespace BossRush
             if (!story.TryApply(SkyIslandStoryAction.AcceptPrelude, out message)) return false;
             story.Tick(true);
             nextInstrumentPoll = 0f;
-            Report(L10n.T("杰夫在你零号区的地图上圈了个地方。到了零号区打开地图，就在圈里头。东西在谁手上，你到了就知道。",
-                "Jeff circles a spot on your Ground Zero map. Open the map once you're there; it's inside the ring. You will find out who is holding it when you get there."), false);
+            Report(L10n.T("杰夫在你仓库区的地图上圈了个地方。到了仓库区打开地图，就在圈里头。东西在谁手上，你到了就知道。",
+                "Jeff circles a spot on your Hidden Warehouse map. Open the map once you're there; it's inside the ring. You will find out who is holding it when you get there."), false);
             return true;
         }
 
@@ -317,11 +327,11 @@ namespace BossRush
                 reason = L10n.T("带着航向仪回基地找杰夫。", "Bring the instrument back to Jeff at base.");
                 return false;
             }
-            // 交付物在身上才算交得掉。丢了不是死局：回零号区守卫会再出现，打倒它箱子里还有一具。
+            // 交付物在身上才算交得掉。丢了不是死局：回仓库区守卫会再出现，打倒它箱子里还有一具。
             if (SkyIslandNavInstrumentConfig.CountOwned() <= 0)
             {
-                reason = L10n.T("航向仪不在身上。回零号区把看守再打倒一次，就能再拿到一具。",
-                    "You are not carrying the instrument. Put the guard in Ground Zero down again and you'll get another one.");
+                reason = L10n.T("航向仪不在身上。回仓库区把看守再打倒一次，就能再拿到一具。",
+                    "You are not carrying the instrument. Put the guard in the Hidden Warehouse down again and you'll get another one.");
                 return false;
             }
             if (!story.RequireAssetSnapshot(null, out reason))
@@ -374,7 +384,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 零号区那具残骸与守卫要不要在场：接了任务、还没交付、手上也没有航向仪时才摆。
+        /// 仓库区那具残骸与守卫要不要在场：接了任务、还没交付、手上也没有航向仪时才摆。
         /// 判据看的是「手上有没有」而不是剧情位：阵亡丢包之后守卫会照常回来，玩家不会被卡在半路。
         /// </summary>
         private bool ShouldRunObjective()
@@ -504,15 +514,15 @@ namespace BossRush
             try
             {
                 // 官方要的是场景表里的场景 ID，不是 Unity 场景名（见 Utilities/MapPointSceneResolver.cs）。
-                // 零号区两者恰好同名，所以这里换成共享解析属于加固，不是本轮「地图上没标出来」的成因。
-                string sceneId = MapPointSceneResolver.Resolve(GroundZeroScene);
+                // 零号区两者恰好同名（仓库区不同名），所以这里换成共享解析属于加固，不是本轮「地图上没标出来」的成因。
+                string sceneId = MapPointSceneResolver.Resolve(ObjectiveScene);
                 mapMarker = SimplePointOfInterest.Create(position, sceneId, ObjectiveNameKey, null, false);
                 if (mapMarker != null)
                 {
                     // 与岛上「当前目标」同一个颜色（UE-12）：旧值是 token 之外的一套青色。
                     mapMarker.Color = BossRushHudColors.WarningText;
                     mapMarker.ScaleFactor = 1.35f;
-                    // 画成一个圈：坠落点 + 守卫要占一小片地方，只画一个点在零号区那张图上很容易被漏看
+                    // 画成一个圈：坠落点 + 守卫要占一小片地方，只画一个点在整张图上很容易被漏看
                     // （owner 2026-09-20 反馈「地图上好像没标出来」）。撤离点那种 3 米触发区不适用，仍然只画点。
                     mapMarker.IsArea = true;
                     mapMarker.AreaRadius = ObjectiveMarkerRadius;
@@ -553,7 +563,7 @@ namespace BossRush
                 clone.setActiveByPlayerDistance = false;
                 // 序章与岛内的守共用基准；Forge 只装身份、装备与招式，数值必须在官方创建前准备。
                 SkyIslandCombatPreset.Apply(clone, source, "K3_Relay", 0, SkyIslandEnemyTier.Chief, owner.GetBossHealthMultiplier());
-                // 零号区这一位必掉品质 5–6 的枪，比岛上同名的那位更耐打，免得刚开档就能速推（owner 2026-10-01）。
+                // 序章这一位必掉品质 5–6 的枪，比岛上同名的那位更耐打，免得刚开档就能速推（owner 2026-10-01）；2026-12-18 挪到仓库区，数值不动。
                 clone.health *= SkyIslandCombatBalance.PreludeWardenHealthFactor;
                 position = GroundPoint(position);
                 created = await clone.CreateCharacterAsync(position, Vector3.left, -1, null, false);
@@ -569,6 +579,8 @@ namespace BossRush
                 {
                     Root = objectiveRoot.transform,
                     GroundMask = GameplayDataSettings.Layers.groundLayerMask.value,
+                    // 官方仓库区的地不在 objectiveRoot 底下：不放开就一步都冲不出去，只会站桩开枪。
+                    AnyGround = true,
                     Valid = () => IsObjectiveGeneration(expectedGeneration),
                     Report = Report,
                     CallGroup = null
@@ -597,7 +609,7 @@ namespace BossRush
         private bool IsObjectiveGeneration(int expected)
         {
             return !disposed && expected == generation && objectiveRoot != null && ShouldRunObjective() &&
-                SceneManager.GetActiveScene().name == GroundZeroScene;
+                SceneManager.GetActiveScene().name == ObjectiveScene;
         }
 
         private void OnBossDead(bool instrumentInBox)

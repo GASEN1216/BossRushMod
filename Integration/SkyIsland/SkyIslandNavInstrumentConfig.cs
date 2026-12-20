@@ -3,12 +3,12 @@
 // ============================================================================
 // TypeID 500103（台账见 docs/reference/Bossrush使用物品ID表.md、docs/contracts.md §1 与 AGENTS.md §4.3）。
 //
-// 【从哪来】零号区的「断风游猎 · 守」倒下后，航向仪留在官方尸体箱里（SkyIslandPreludeFlow 在
+// 【从哪来】仓库区（2026-12-18 前在零号区）的「断风游猎 · 守」倒下后，航向仪留在官方尸体箱里（SkyIslandPreludeFlow 在
 //   BeforeCharacterSpawnLootOnDead 把它塞进头目库存，由官方 InteractableLootbox 一起收进箱子）。
 //   箱子被炸掉、背包塞满一类意外，可以回到航向仪残骸那里再拆一具（同一入口，只在手上一具都没有时开放）。
 // 【拿来做什么】带回基地交给 Jeff，换 5000 金钱与晴岚航线。交付时消耗掉，不卖钱（Value = 0），
 //   也不进任何随机奖池（登记掉落黑名单）。
-// 【串到哪条线】天空岛主线的第一环：接取 → 零号区取物 → 回基地交付 → 开船点。
+// 【串到哪条线】天空岛主线的第一环：接取 → 仓库区取物 → 回基地交付 → 开船点。
 //
 // 零新增 bundle：形态照 Integration/AffixForge/AffixForgeStoneConfig.cs，从既有 Mod 物品克隆一个
 // prefab 顶上；图标 sky_island_nav_instrument 登记在 ModItemIcons，注册时统一套用。

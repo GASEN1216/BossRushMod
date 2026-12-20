@@ -839,6 +839,7 @@ namespace BossRush
 
             if (reason == ZombieModeFailureReason.PlayerDeath)
             {
+                DestroyZombieModePetBackpackOnDeath();
                 SettleZombieModeRunMedals(false);
             }
 

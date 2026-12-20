@@ -292,14 +292,15 @@ namespace BossRush
             return page;
         }
 
-        /// <summary>能识别血脉的蛋有几枚（认不出的蛋原样留着，不算进「全部孵化」）。</summary>
+        /// <summary>能识别血脉的蛋有几枚（认不出的蛋原样留着，不算进「全部孵化」；Boss 池里关掉的 Boss 的蛋照样能孵）。</summary>
         private static int CountKnownEggs(List<ItemStatsSystem.Item> eggs)
         {
             int count = 0;
             for (int i = 0; i < eggs.Count; i++)
             {
                 string key = RelicEggConfig.ReadLineage(eggs[i]);
-                if (!string.IsNullOrEmpty(key) && PetNestLineageCatalog.IsKnownLineage(key)) count++;
+                PetNestLineageInfo lineage;
+                if (!string.IsNullOrEmpty(key) && PetNestLineageCatalog.TryGet(key, out lineage)) count++;
             }
             return count;
         }

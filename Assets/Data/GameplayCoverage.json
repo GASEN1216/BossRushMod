@@ -2865,8 +2865,8 @@
         },
         {
           "id": "M_BESTIARY_72",
-          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_TG_FIRST（主角站在进图点不动，最多等 120 秒）。人工复核（可选）：进潮闸镇后在原地等，看第一只家族怪从屏幕外走来。",
-          "expected": "PASS：结果里 ceiling 大于 0、garrison_slots 大于 0（潮闸镇原有的守备点报进来了）、first 是 Garrison 或 Ring；原有的守备和 Boss 照旧在原位，镇上的猎犬不算百兽志家族。不合格：no_natural_spawn_within_120s、ceiling_zero、no_garrison_slots_registered、first_spawn_from_unexpected_source、家族怪在眼前凭空出现或刷在水里走不过来。"
+          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_TG_FIRST（主角先在进图点等 8 秒，之后一处处挪到兽窝外围，最多等 120 秒）。人工复核（可选）：进潮闸镇后按 M 找兽窝图钉，走过去看窝里的家族怪一只只出来。",
+          "expected": "PASS：结果里 ceiling 大于 0、garrison_slots 大于 0（潮闸镇原有的守备点报进来了）、dens 大于 0（开图挑出了兽窝）、first 是 Habitat；原有的守备和 Boss 照旧在原位，镇上的猎犬不算百兽志家族。不合格：no_natural_spawn_within_120s、ceiling_zero、no_dens_planned、no_garrison_slots_registered、first_spawn_from_unexpected_source、家族怪在眼前凭空出现或刷在水里走不过来。"
         },
         {
           "id": "M_BESTIARY_73",
@@ -2880,8 +2880,8 @@
         },
         {
           "id": "M_BESTIARY_75",
-          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_LS_FIRST（主角站在进图点不动，最多等 120 秒）。",
-          "expected": "PASS：ceiling 大于 0、garrison_slots 大于 0（末班的站台守备与编组小队报进来了）、first 是 Garrison 或 Ring；原有的守备、小队和 Boss 照旧。不合格：no_natural_spawn_within_120s、ceiling_zero、no_garrison_slots_registered、家族怪刷在铁轨中间或车厢里。"
+          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_LS_FIRST（主角先在进图点等 8 秒，之后一处处挪到兽窝外围，最多等 120 秒）。",
+          "expected": "PASS：ceiling 大于 0、garrison_slots 大于 0（末班的站台守备与编组小队报进来了）、dens 大于 0、first 是 Habitat；原有的守备、小队和 Boss 照旧。不合格：no_natural_spawn_within_120s、ceiling_zero、no_dens_planned、no_garrison_slots_registered、家族怪刷在铁轨中间或车厢里。"
         },
         {
           "id": "M_BESTIARY_76",
@@ -2895,8 +2895,8 @@
         },
         {
           "id": "M_BESTIARY_78",
-          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_SI_FIRST（主角站在登岛点不动，最多等 120 秒）。人工复核（可选）：登岛后在码头附近等，看岚雀从岛上走来。",
-          "expected": "PASS：ceiling 大于 0、haunts 大于 0（天空岛的固定出没点：每座能去的岛至少一处）、first 是 Haunt（天空岛只认出没点、不在环带上刷）；岛上原有的巡逻与 Boss 池照旧。不合格：no_natural_spawn_within_120s、no_haunts、first_spawn_from_unexpected_source（在环带上刷了）、刷在岛外悬空处。"
+          "steps": "Dev 构建、专用测试档：F3「NPC/剧情」页百兽志区点「百兽志全自动验收」，跑完看结果目录里 BEST_AUTO_P7_SI_FIRST（主角先在登岛点等 8 秒，之后一处处挪到兽窝外围，最多等 120 秒）。人工复核（可选）：登岛后按 M 找兽窝图钉，走过去看岚雀从窝里出来。",
+          "expected": "PASS：ceiling 大于 0、haunts 大于 0（天空岛的固定出没点：每座能去的岛至少一处）、dens 大于 0、first 是 Haunt（天空岛的兽窝就设在出没点上）；岛上原有的巡逻与 Boss 池照旧。不合格：no_natural_spawn_within_120s、no_haunts、no_dens_planned、first_spawn_from_unexpected_source、刷在岛外悬空处。"
         },
         {
           "id": "M_BESTIARY_79",
@@ -3310,8 +3310,7 @@
       "title": "百兽志巢穴主招牌动作与追猎入镜",
       "sources": [
         "Bestiary/Lair/BestiaryLairAct.cs",
-        "Bestiary/BestiaryEcologyScenes.cs",
-        "Bestiary/BestiaryRaidScenes.cs"
+        "Bestiary/BestiaryEcologyScenes.cs"
       ],
       "automatic": [],
       "wiki": [
@@ -3347,6 +3346,37 @@
           "id": "M_RAID_TIERS_01",
           "steps": "在基地打开官方地图选择，分别点击官方出击图与 BossRush/丧尸模式节点；另外分别与天空岛/潮闸镇/末班编组站入口交互。",
           "expected": "官方出击图和 3 张自研出击图都会先弹出险境档位选择框（0..12 档，显示倍率、累进律令与该图最高活着撤离记录）；BossRush 与丧尸模式入口不弹出该框。选 0 档入图无右上角标、敌血/掉率与原版一致；选高档入图左上角显示当前档位与律令。",
+          "last": ""
+        }
+      ]
+    },
+    {
+      "id": "MOD_MAP_TRAVEL",
+      "title": "快速出发（官方出发地图末尾挂四张 Mod 图：先锁着，图里钉上传送路牌开放，每趟付入场费）",
+      "sources": [
+        "ModMapTravel"
+      ],
+      "automatic": [],
+      "wiki": [
+        "map__overview"
+      ],
+      "manual": [
+        {
+          "id": "M_MOD_MAP_TRAVEL_01",
+          "steps": "新档在基地打开出发地图（普通出击），滚到列表末尾；再从 BossRush 与尸潮入口打开选图。",
+          "expected": "普通出击列表末尾依次出现末班编组站、潮闸镇、望月川、天空岛四张卡片，带预览图、入场费与锁标，点了只弹一句「先去图里找传送路牌」；BossRush 与尸潮的选图里不出现这四张。",
+          "last": ""
+        },
+        {
+          "id": "M_MOD_MAP_TRAVEL_02",
+          "steps": "走原路线进潮闸镇（竹筏），按 M 找到「传送路牌（未钉）」标记，走过去长按交互 2 秒；撤离回基地再打开出发地图。",
+          "expected": "路牌立在走得到的平地上、交互够得着；钉上后路牌亮灯、交互与地图标记消失、提示回基地可直接出发；出发地图里潮闸镇解锁，其余三张仍锁着；换存档槽后仍是各槽自己的记录。",
+          "last": ""
+        },
+        {
+          "id": "M_MOD_MAP_TRAVEL_03",
+          "steps": "在出发地图点已解锁的潮闸镇，先点取消；再点一次，选险境档位后点「出发！」。分别在钱够、钱不够（账户+现金低于 3000）时各试一次。",
+          "expected": "照官方流程弹「即将前往 潮闸镇」与费用；取消不扣钱；确认后先扣账户余额、不够再扣现金，伴随确认音，关闭地图后照竹筏路线加载潮闸镇并带上所选险境；钱不够时点了没反应。",
           "last": ""
         }
       ]

@@ -13,14 +13,16 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - Bestiary families now include **storm-touched variants**: about a third in clear or cloudy weather, about half in rain or snow, all of them in storms. The Storm Zone is always stormy, so everything there is storm-touched.
 - Storm-touched creatures are tougher and hit harder, each with one storm trait: Thunder Remains, Wind Blade, Conductive Shell, Gust Step or Call Thunder.
 - Every lair lord becomes **stormbound**: 3× its old health, home 60% of the time.
-- 2 more creatures can be out at once, 3 more in the Storm Zone.
+- During events like a beast tide, 2 more creatures can be out at once, 3 more in the Storm Zone.
 - Red moon families, the scout drone and the Windscar have no storm-touched variants.
 
 ### Regional enemies
 
 - Regional grunts in Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, the Labyrinth and the Storm Zone get tougher, hit harder and give more experience; each also has a **30%** chance to drop 1 Storm Crystal.
-- Regional bosses get **×30** health and **×2** experience, and drop Storm Crystals.
+- Grunts end up with about **225–308** health: a Ground Zero scavenger goes from 35 to 308, a Test Area 37 mercenary from 110 to 225. The weaker they were, the more they gain.
+- Regional bosses get **×14** health (the same as Sky Island and Moonwatch bosses) and **×2** experience, and drop Storm Crystals; the more health, the more crystals.
 - Regional kill quests still count. Challenge maps, Zone Z and the Rift are unaffected.
+- Too tough? Turn down "Storm Surge: vanilla map enemy boost" in the mod settings: 100 is the numbers above, 50 halves the boost, 0 brings back vanilla strength and these enemies stop dropping extra Storm Crystals. Enemies that spawn after the change use the new value.
 
 ### The Windscar
 
@@ -34,7 +36,7 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - **Phantom Witch**: the Farm Town wheat field, at night only.
 - Each is there **30%** of raids, at most one per raid, and marked on the map from the start when present.
 - Signature drops at most **once per in-game day** per boss: the Dragon Descendant and Dragon Lord always drop one, the Phantom Witch 50%; later kills that day give normal loot and 3 Storm Crystals.
-- Bosses and garrisons in Tidegate, Last Shift Yard and the Sky Islands, the Death Wraith and the Eclipse Bloom also get stronger; the Eclipse Bloom drops 3 extra Storm Crystals.
+- Bosses and garrisons in Tidegate, Last Shift Yard, the Sky Islands and Moonwatch Vale, the Death Wraith and the Eclipse Bloom also get stronger; the Eclipse Bloom drops 3 extra Storm Crystals. Sky Island and Moonwatch bosses get ×14 health (about 14,000; the Moonwatch Captain 25,200).
 
 ### Storm drops
 

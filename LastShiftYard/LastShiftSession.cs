@@ -20,6 +20,7 @@ namespace BossRush
     /// </summary>
     internal sealed partial class LastShiftSession : MonoBehaviour, IInitializedQueryHandler
     {
+        private const string BaseOutdoorScene = "Base_SceneV2";
         private ModBehaviour host;
         private Action<string, bool> report;
         private ModRaidProfile profile;
@@ -59,6 +60,12 @@ namespace BossRush
         /// <summary>只在一趟正在进行的官方出击里能上车（入口挂在仓库区）；不能从基地、也不能叠在别的 Mod 地图上。</summary>
         internal static bool CanEnter(ModBehaviour owner, out string reason)
         {
+            return CanEnter(owner, true, out reason);
+        }
+
+        /// <summary>requireRaid=false：快速出发从基地直接进（和潮闸镇、望月川一样，官方 LevelManager 在本图开新一趟出击），不要求正在出击。</summary>
+        internal static bool CanEnter(ModBehaviour owner, bool requireRaid, out string reason)
+        {
             reason = null;
             if (owner == null) { reason = L10n.T("Mod 还没准备好", "The mod is not ready yet"); return false; }
             if (!LastShiftRaidScene.IsBundleDeployed())
@@ -84,10 +91,10 @@ namespace BossRush
             CharacterMainControl main = CharacterMainControl.Main;
             if (main == null || main.Health == null || main.Health.IsDead)
             { reason = L10n.T("玩家还没准备好", "The player is not ready"); return false; }
-            if (LevelManager.Instance == null || !LevelManager.Instance.IsRaidMap || RaidUtilities.CurrentRaid.ended)
+            if (requireRaid && (LevelManager.Instance == null || !LevelManager.Instance.IsRaidMap || RaidUtilities.CurrentRaid.ended))
             { reason = L10n.T("末班车只在出击途中发车", "The last train only leaves during a raid"); return false; }
             Scene warehouse = SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName);
-            if (!warehouse.IsValid() || !warehouse.isLoaded || !LastShiftEntry.IsBundleDeployed())
+            if (requireRaid && (!warehouse.IsValid() || !warehouse.isLoaded || !LastShiftEntry.IsBundleDeployed()))
             { reason = L10n.T("请从仓库区的末班车剪票处上车", "Board at the last-train ticket desk in the warehouse district"); return false; }
             if (LevelConfig.Instance == null || LevelConfig.Instance.timeOfDayConfig == null)
             { reason = L10n.T("这张图的天气配置读不到，没法转车", "This map's weather settings are unavailable, so the transfer can't start"); return false; }
@@ -98,8 +105,13 @@ namespace BossRush
 
         internal static void Enter(ModBehaviour owner, Action<string, bool> status)
         {
+            Enter(owner, status, true);
+        }
+
+        internal static void Enter(ModBehaviour owner, Action<string, bool> status, bool requireRaid)
+        {
             string reason;
-            if (!CanEnter(owner, out reason)) { status(reason, true); return; }
+            if (!CanEnter(owner, requireRaid, out reason)) { status(reason, true); return; }
             if (BossRushCoop.IsConnected && LastShiftRuntimeModule.Current != null) LastShiftRuntimeModule.Current.Enter(status);
             else if (!BossRushCoop.IsConnected) Begin(owner, null, false, status);
         }
@@ -156,6 +168,23 @@ namespace BossRush
                 if (!more) yield break;
                 yield return current;
             }
+        }
+
+        /// <summary>
+        /// 剪票口进站时借仓库区的官方太阳。快速出发从基地直接发车（2026-12-18），仓库区没加载：
+        /// 先借基地户外子场景的官方方向光，借不到再照潮闸镇从下水道进图那样，用官方渲染组件接天气（PrepareNative）。
+        /// </summary>
+        private static void PrepareLighting(RaidOfficialLighting lighting)
+        {
+            Scene warehouse = SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName);
+            if (warehouse.IsValid() && warehouse.isLoaded) { lighting.Prepare(warehouse); return; }
+            Scene baseOutdoor = SceneManager.GetSceneByName(BaseOutdoorScene);
+            if (baseOutdoor.IsValid() && baseOutdoor.isLoaded)
+            {
+                try { lighting.Prepare(baseOutdoor); return; }
+                catch (Exception e) { Debug.LogWarning("[LastShift] 基地户外主光借用失败，改用官方渲染组件接入天气：" + e.Message); }
+            }
+            lighting.PrepareNative();
         }
 
         private IEnumerator Build()
@@ -341,7 +370,7 @@ namespace BossRush
         {
             // 日照继续交给官方天气 Volume；卸载仓库前保留官方太阳及其独立阴影配置。
             lighting = new RaidOfficialLighting();
-            lighting.Prepare(SceneManager.GetSceneByName(LastShiftEntryPoint.SceneName));
+            PrepareLighting(lighting);
             // 官方加载器先卸仓库再载本站；体积补光的网格 / 材质必须在卸图前持有。
             lights = new LastShiftLighting();
             lights.PrepareIndoorFill();

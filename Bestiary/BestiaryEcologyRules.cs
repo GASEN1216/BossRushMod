@@ -85,8 +85,6 @@ namespace BossRush
         internal const float SceneGap = 240f, SceneRetry = 3f;
         /// <summary>追到半路散了（猎手被打倒、猎物被打倒），隔这么久重来。</summary>
         internal const float SceneRetake = 15f;
-        /// <summary>凑不齐角色时一趟最多补几只。</summary>
-        internal const int SceneCasts = 8;
         /// <summary>玩家要先安静这么久（没掉血、没有成员盯着他）。</summary>
         internal const float SceneQuiet = 10f;
         /// <summary>演员要在屏幕外头、又走得过来（离玩家多远，米）；猎手与猎物之间最远。</summary>

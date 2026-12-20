@@ -414,7 +414,7 @@ namespace BossRush
             new string[] { "鸭王征程归杰夫管，六章的单子都在他手上。", "Jeff runs the Duck King Campaign. All six chapters of jobs are on his desk." },
             new string[] { "杰夫的单子我送过，字比我的还小。", "Jeff's slips are written smaller than mine. I've read them." },
             new string[] { "天空岛我没去过。云上没有邮路，我没法对账。", "Never been to the Sky Islands. No postal route up there. I couldn't balance the books." },
-            new string[] { "杰夫托我留意的航向仪在零号区，找着了给他送去。", "Jeff wants that heading instrument. It's in Ground Zero. Bring it to him." },
+            new string[] { "杰夫托我留意的航向仪在仓库区，找着了给他送去。", "Jeff wants that heading instrument. It's in the Hidden Warehouse. Bring it to him." },
             new string[] { "云上刮风，一张纸都留不住。", "Up in the clouds the wind won't let a single sheet of paper stay put." },
             new string[] { "天空岛想返航，站进登云码头的撤离环就行。", "Heading home from the Sky Islands? Just step into the extraction ring at Cloudrise Dock." },
             new string[] { "听说岛上送信靠鸽子。同行，我不服。", "Heard they deliver mail by pigeon up on the islands. A rival. I'm not impressed." },
@@ -536,6 +536,9 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Coop_SkippedNoCharge", "本场已开始，你将旁观；未扣取入场资源，下一场可参加。", "This run has started. You will spectate without an entry charge and can join the next run.");
             InjectZombieModeString("BossRush_ZombieMode_Coop_SkippedRefundPending", "本场旁观；暂扣现金和邀请函退款处理中，请返回原存档领取。下一场可参加。", "You will spectate. Held cash and invitation refunds are pending for your original save; you can join the next run.");
             InjectZombieModeString("BossRush_ZombieMode_Coop_SkippedRefunded", "本场旁观；暂扣现金和邀请函已退还，下一场可参加。", "You will spectate. Held cash and invitation have been refunded; you can join the next run.");
+            InjectZombieModeString("BossRush_ZombieMode_Coop_NoInvitation", "你没带尸潮邀请函，本场旁观；带上一张，下一场可参加。", "You have no Zombie Tide Invitation, so you'll spectate this run. Bring one to join the next run.");
+            InjectZombieModeString("BossRush_ZombieMode_Coop_EntryDeclined", "这次没能入场，本场旁观；下一场可参加。", "You couldn't join this run and will spectate. You can join the next run.");
+            InjectZombieModeString("BossRush_ZombieMode_Coop_TeammateNoInvitation", "有队友没带尸潮邀请函，本场旁观。", "A teammate has no Zombie Tide Invitation and will spectate this run.");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Seal_Melee", "刃", "BLADE");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Seal_Gunner", "铳", "GUN");
             InjectZombieModeString("BossRush_ZombieMode_Starter_Seal_Engineer", "工", "ENG");

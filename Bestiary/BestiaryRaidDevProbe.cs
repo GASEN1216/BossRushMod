@@ -106,9 +106,15 @@ namespace BossRush
                     s.Dead++;
                     continue;
                 }
-                s.Alive++;
+                // 窝里出来的不占同时存活上限，单独计（2026-12-19 改固定栖息地）。
+                if (m.Habitat >= 0) s.HabitatAlive++;
+                else s.Alive++;
                 if (!Team.IsEnemy(m.Member.Character.Team, Teams.player)) s.NotHostile++;
             }
+            s.Dens = habitats.Count;
+            CharacterMainControl main = CharacterMainControl.Main;
+            s.NearestDen = main != null ? habitats.DevNearest(main.transform.position) : -1f;
+            s.DenRadius = habitats.Radius;
             s.AliveCap = aliveCap;
             s.LastSpawnDistance = lastSpawnDistance;
             s.RingMin = Biome.RingMin;
@@ -119,7 +125,7 @@ namespace BossRush
             s.OfficialAlive = census.OfficialAlive;
             s.OfficialActive = census.OfficialActive;
             s.OfficialCeiling = roster.Ceiling.Value;
-            s.Active = census.Active;
+            s.Active = census.Active + census.HabitatActive;
             s.OverTicks = overTicks;
             s.Officials = roster.Officials.Count;
             s.Points = roster.Points.Count;

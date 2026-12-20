@@ -42,6 +42,8 @@
     <Compile Include="../../../Bestiary/Lair/BestiaryLairRules.cs" />
     <Compile Include="../../../Bestiary/Body/BestiaryBodyGaits.cs" />
     <Compile Include="LairTests.cs" />
+    <Compile Include="HabitatTests.cs" />
+    <Compile Include="../../../Bestiary/Habitat/BestiaryHabitatRules.cs" />
     <Compile Include="../../../Bestiary/Mechanics/BestiaryMechanicJudge.cs" />
     <Compile Include="../../../Bestiary/Mechanics/BestiaryLostItems.cs" />
     <Compile Include="../../../Bestiary/Save/BestiarySaveData.cs" />

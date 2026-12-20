@@ -31,6 +31,10 @@ def main():
     need(body(service, 'internal void ObserveCore(MultiSceneCore core)'), ('!Stable(core)', 'completed.Marker.session != session()',
         'completed.Marker.session == session()', '!ReferenceEquals(core, completed.Source)', 'handle != completed.SourceHandle',
         'id == completed.Marker.sceneId', 'localToken = completed.Marker.token;'), 'actual completion')
+    observe = body(service, 'internal void ObserveCore(MultiSceneCore core)')
+    # 房主阵亡等不经投票回到基地：只给房主基地换全新身份，挂在出行批准之后，客机与非基地不受影响。
+    need(observe, ('if (localToken == null && host() && id == "Base" && approved == null && loading == null && !string.IsNullOrEmpty(session())) { localToken = Guid.NewGuid().ToString("N"); everBound = true; }',), 'host base return identity')
+    assert observe.index('localToken = completed.Marker.token;') < observe.index('if (localToken == null && host() && id == "Base"'), 'approved travel wins over host base return'
     adopt = body(service, 'internal bool TryAdoptInitial(string token, string sceneId)')
     need(adopt, ('host()', 'token != firstOfferedToken || everBound || travelSeen || loadSeen || !CurrentCore()',
         '!ReferenceEquals(initialCore, observedCore) || sceneId != observedId'), 'bootstrap only')

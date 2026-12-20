@@ -5,7 +5,7 @@
 - Buy a **BossRush Ticket** from the base merchant to enter the Boss arena.
 - Grab the free **Achievement Medal** and **Adventurer's Journal** (this wiki) too; the **Duckov Codex** is 4000, and kills are recorded even without it.
 - For the Sky Islands instead, take **Coordinates Above the Clouds** from **Jeff** (no ticket needed).
-- Beat the guard in the marked area of Ground Zero, take the Lost Navigation Instrument from its loot box and hand it to Jeff for 5,000 cash and starter supplies.
+- Beat the guard in the marked area of the Hidden Warehouse, take the Lost Navigation Instrument from its loot box and hand it to Jeff for 5,000 cash and starter supplies.
 - Then choose **Depart for Sky Islands · Qinglan** at the base boat; see Sky Islands · Qinglan.
 
 ## Step 2: Pick a Map

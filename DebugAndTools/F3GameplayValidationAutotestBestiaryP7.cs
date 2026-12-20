@@ -12,8 +12,8 @@
 //   :lair 进图前把巢穴信物记成待生效（玩家用巢穴信物写的同一个存档字段），开局用掉，这张图的巢穴主就在家；
 //         原本就待生效的进图后记回去，没进成图的撤掉，不多耗也不多给玩家一枚。
 //   first_spawn:<秒>:<来源|来源>  先不动主角，等这一趟第一只按刷点刷出来；读回群系、性能上限 > 0、守备槽位或出没点 > 0、第一只的刷点来源
-//                               在给的几种里（official / garrison / ring / haunt）。只认出没点的图（天空岛）原地等 8 秒没刷，
-//                               就每次先找通往出没点的真路线，成功后等 12 秒（像玩家往岛上走），挪过哪些记进 haunt_hops。
+//                               在给的几种里（official / garrison / ring / haunt / habitat）。2026-12-19 改固定栖息地后各图都只在窝里出：
+//                               原地等 8 秒没出，就每次先找通往最近一处窝的真路线、挪到窝外围，成功后等 12 秒，挪过哪些记进 den_hops。
 //   lair_approach:<秒>           主角传到在家那处巢穴 25–75 m 带里、A* 连得过去的可走点，等巢穴主刷出、巢穴图钉在。
 //                                巢穴在没加载的子场景（风暴区地下 B0）时先经官方 LoadAndTeleport 下去；巢穴主进图时已刷出的照样算。
 //                               巢穴主身体资源缺失时照 P2 硬失败不刷，这一步记 FAIL 并带上原因。
@@ -263,10 +263,9 @@ namespace BossRush
                     if (source != BestiaryPointSource.None && string.Equals(source.ToString(), name, StringComparison.OrdinalIgnoreCase)) allowed.Add(source);
             if (allowed.Count == 0) { record.Assertions.Add(AutotestAssertion(label, "FAIL", "source_list_unknown:" + sources, null)); yield break; }
             float started = Time.realtimeSinceStartup, until = started + Mathf.Clamp(seconds, 5f, 590f);
-            // 只认固定出没点的图（天空岛）：出没点按岛分散，主角站着不动时环带（25–60 m）里往往只有一处或没有。
-            // 2026-12-01 实机：主角停在登云码头 120 秒，环里只有 si_haunt_a1，两次真算路都没过（unreachable=2），一只没刷。
-            // 先原地等 BestiaryP7HauntStillSeconds 秒（码头开局能刷就该在这里刷），再像玩家往岛上走一样，每 BestiaryP7HauntHopSeconds 秒
-            // 换到下一处出没点的环带中段（由近到远），记下每次挪到哪一处。
+            // 2026-12-19 改固定栖息地：每张图只在开图挑的几处窝里出，玩家走近（不超过群系环的外圈）才出来。
+            // 先原地等 BestiaryP7HauntStillSeconds 秒（进图点附近就有窝时该在这里出），再像玩家循着地图上的兽窝图钉走一样，
+            // 每 BestiaryP7HauntHopSeconds 秒换到下一处窝外围（由近到远），记下每次挪到哪一处。
             var hops = new List<string>();
             var tried = new HashSet<int>();
             var blocks = new HashSet<string>();
@@ -277,31 +276,85 @@ namespace BossRush
                 BestiaryRaid now = BestiaryP7Raid();
                 if (!ReferenceEquals(now, raid)) { raid = null; break; }
                 blocks.Add(raid.DevLastBlock.ToString());
-                if (raid.Biome.UsesHaunts && Time.realtimeSinceStartup >= nextHop && raid.FirstSource == BestiaryPointSource.None)
+                if (Time.realtimeSinceStartup >= nextHop && raid.FirstSource == BestiaryPointSource.None)
                 {
-                    string hop = BestiaryP7HauntHop(raid.Biome, tried);
+                    string hop = BestiaryP7DenHop(raid, tried);
                     if (hop != null) hops.Add(hop);
                     nextHop = Time.realtimeSinceStartup + (hop != null && hop.Contains("@") ? BestiaryP7HauntHopSeconds : 0.5f);
                 }
             }
             if (raid == null) { record.Assertions.Add(AutotestAssertion(label, "FAIL", "raid_closed_while_waiting", null)); yield break; }
             string metrics = "biome=" + raid.Biome.Id + ",ceiling=" + raid.CeilingValue + ",garrison_slots=" + raid.GarrisonSlots
-                + ",haunt_hops=" + (hops.Count == 0 ? "none" : string.Join(";", hops.ToArray()))
+                + ",den_hops=" + (hops.Count == 0 ? "none" : string.Join(";", hops.ToArray())) + ",dens=" + raid.Habitats.Count + "/" + raid.Habitats.Candidates
                 + ",haunts=" + raid.HauntCount + ",first=" + raid.FirstSource + ",from_garrison=" + raid.SpawnedFrom(BestiaryPointSource.Garrison)
                 + ",from_ring=" + raid.SpawnedFrom(BestiaryPointSource.Ring) + ",from_haunt=" + raid.SpawnedFrom(BestiaryPointSource.Haunt)
+                + ",from_habitat=" + raid.SpawnedFrom(BestiaryPointSource.Habitat)
                 + ",from_official=" + raid.SpawnedFrom(BestiaryPointSource.Official) + ",blocks_seen=" + string.Join("|", new List<string>(blocks).ToArray())
                 + ",pipeline={" + raid.DevPipeline() + "},summary=" + AutotestShort(raid.Summary(), 400);
             string reason = null;
             if (raid.FirstSource == BestiaryPointSource.None) reason = ShouldAbort() ? DescribeAbortReason() : "no_natural_spawn_within_" + seconds.ToString("F0", CultureInfo.InvariantCulture) + "s";
             else if (raid.CeilingValue <= 0) reason = "ceiling_zero";
+            else if (raid.Habitats.Count == 0) reason = "no_dens_planned";
             else if (raid.Biome.UsesHaunts ? raid.HauntCount == 0 : raid.GarrisonSlots == 0) reason = raid.Biome.UsesHaunts ? "no_haunts" : "no_garrison_slots_registered";
             else if (!allowed.Contains(raid.FirstSource)) reason = "first_spawn_from_unexpected_source";
             string outcome = reason == null ? "PASS" : ShouldAbort() ? "SKIP" : "FAIL";
             record.Assertions.Add(AutotestAssertion(label, outcome, reason, metrics));
         }
 
-        /// <summary>只认固定出没点的图：原地先等几秒，之后每隔几秒换到下一处出没点旁边（真实秒）。</summary>
+        /// <summary>原地先等几秒，之后每隔几秒换到下一处窝（或出没点）旁边（真实秒）。</summary>
         private const float BestiaryP7HauntStillSeconds = 8f, BestiaryP7HauntHopSeconds = 12f;
+
+        /// <summary>
+        /// 挪到还没去过的、离主角最近的那处窝外围：离窝中心「官方 25 m + 窝的半径 + 3」到群系环外圈之间（窝里的成员散在半径内，
+        /// 出来时要离玩家不近于 25 m；超过外圈窝不醒），先验落点和通向窝中心的实际路线。返回「窝下标@落点离它多远」，挪不过去返回「窝下标:原因」，都去过了返回 null。
+        /// unwokenOnly：只挑还没醒的窝（P8 赤月夜要等一处窝在赤月夜里醒来才换家族）。
+        /// </summary>
+        private static string BestiaryP7DenHop(BestiaryRaid raid, HashSet<int> tried, bool unwokenOnly = false)
+        {
+            CharacterMainControl player = CharacterMainControl.Main;
+            BestiaryHabitats dens = raid.Habitats;
+            if (player == null || dens == null) return null;
+            Vector3 at = player.transform.position;
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < dens.Count; i++)
+            {
+                if (tried.Contains(i) || dens.SceneOf(i) == BestiaryHabitats.DevNotLoaded || (unwokenOnly && dens.NestOf(i).Woken)) continue;
+                Vector3 c = dens.Center(i);
+                float d = (new Vector3(c.x, at.y, c.z) - at).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            if (best < 0) return null;
+            tried.Add(best);
+            Vector3 den = dens.Center(best);
+            AstarPath astar = AstarPath.active;
+            if (astar == null || astar.isScanning) { tried.Remove(best); return best + ":navigation_not_ready"; }
+            NNInfo node = astar.GetNearest(den, NNConstraint.Walkable);
+            if (node.node == null || (node.position - den).sqrMagnitude > 16f || Mathf.Abs(node.position.y - den.y) > 2.5f)
+                return best + ":no_walkable_den";
+            float outer = raid.Biome.RingMax - 2f, inner = Mathf.Min(outer, BestiaryRules.OfficialMinSpawnDistance + dens.Radius + 3f);
+            Vector3 toward = Vector3.ProjectOnPlane(at - den, Vector3.up).normalized;
+            if (toward.sqrMagnitude < 0.01f) toward = Vector3.forward;
+            int snapped = 0, inBand = 0;
+            for (int i = 0; i < 32; i++)
+            {
+                float radius = Mathf.Lerp(inner, outer, i < 16 ? 0f : i < 24 ? 0.4f : 0.8f);
+                Vector3 raw = node.position + Quaternion.AngleAxis(i < 16 ? 22.5f * i : 45f * i + 22.5f, Vector3.up) * toward * radius;
+                Vector3 landed;
+                if (!SpawnPositionHelper.TryResolveReachableFrom(raw, node.position, 4f, 0f, out landed)) continue;
+                snapped++;
+                float h = BestiaryP7Horizontal(landed, den);
+                if (h < inner - 2f || h > raid.Biome.RingMax) continue;
+                inBand++;
+                if (!FieldAdventureRoute.IsWalkable(landed, node.position)) continue;
+                string gate;
+                if (!AutotestWriteAllowed(out gate)) return best + ":" + gate;
+                player.SetPosition(landed);
+                if (GameCamera.Instance != null) GameCamera.Instance.ForceSyncPos();
+                return best + "@" + h.ToString("F0", CultureInfo.InvariantCulture) + "m";
+            }
+            return best + ":no_route_to_den(snapped=" + snapped + ",in_band=" + inBand + ")";
+        }
 
         /// <summary>
         /// 挪到还没去过的、离主角最近的那处出没点的环带中段（先验落点和通向出没点的实际路线）。

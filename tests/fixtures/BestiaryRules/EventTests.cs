@@ -13,8 +13,7 @@ internal static partial class Program
         EventRollFrequencies();
         EventScoutWhitelist();
         EventDawnCrossing();
-        EventRedMoonRateKeepsCaps();
-        AmbientDensityKeepsCaps();
+        EventRedMoonKeepsCaps();
         EventRedMoonShare();
         EventHordeBatches();
         EventHordeAtCapacity();
@@ -109,72 +108,19 @@ internal static partial class Program
         Check(crossings == 2, "两天里 6:00 走过两次：" + crossings);
     }
 
-    /// <summary>刷新 ×2 只放大「离上一只过了几秒」：存活上限、性能上限、附近敌对上限一条不动（模拟 600 秒，计数不越界）。</summary>
-    private static void EventRedMoonRateKeepsCaps()
+    /// <summary>
+    /// 2026-12-19 改固定栖息地后没有刷新间隔了，赤月夜原来的「刷新 ×2」随之取消，只换家族（RedMoonPick）。
+    /// 赤月夜里的代刷（事件、手下）照旧受存活上限与性能上限管；窝也不突破性能上限。
+    /// </summary>
+    private static void EventRedMoonKeepsCaps()
     {
-        Check(BestiaryEventRules.SinceLastSpawn(3f, false) == 3f, "平时间隔原样");
-        Check(BestiaryEventRules.SinceLastSpawn(3f, true) == 6f, "赤月夜间隔放大一倍");
         BestiaryBiome b = BestiaryCatalog.BuiltIn().BiomeForScene("Level_GroundZero_Main");
         int cap = BestiaryRules.AliveCapOf(b);
-        foreach (bool redMoon in new[] { false, true })
-        {
-            var c = new BestiaryCensus { OfficialCeiling = cap + 4, OfficialActive = 4 };
-            float last = float.NegativeInfinity;
-            int spawned = 0;
-            var rng = new Random(7);
-            for (int t = 0; t < 600; t++)
-            {
-                if (c.Alive > 0 && rng.NextDouble() < 0.08) { c.Alive--; c.Active--; }
-                BestiarySpawnBlock block = BestiaryRules.CanSpawn(b, cap, c, t, BestiaryEventRules.SinceLastSpawn(t - last, redMoon), false);
-                if (block != BestiarySpawnBlock.None) continue;
-                c.Alive++;
-                c.Active++;
-                spawned++;
-                last = t;
-                Check(c.Alive <= cap, "存活不超过上限（赤月夜=" + redMoon + "）");
-                Check(c.OfficialActive + c.Active <= c.OfficialCeiling, "性能上限不超（赤月夜=" + redMoon + "）");
-            }
-            Check(spawned > 0, "这段模拟里刷得出来");
-        }
-        // 间隔门：赤月夜里 SpawnInterval 的一半就够，平时不够（反向样本）。
-        var free = new BestiaryCensus { OfficialCeiling = 100 };
-        float half = b.SpawnInterval * 0.5f + 0.01f;
-        Check(BestiaryRules.CanSpawn(b, cap, free, 999f, BestiaryEventRules.SinceLastSpawn(half, true), false) == BestiarySpawnBlock.None, "赤月夜里过了一半间隔就能刷");
-        Check(BestiaryRules.CanSpawn(b, cap, free, 999f, BestiaryEventRules.SinceLastSpawn(half, false), false) == BestiarySpawnBlock.Interval, "平时过了一半间隔还不能刷");
         var full = new BestiaryCensus { OfficialCeiling = 100, Alive = cap };
-        Check(BestiaryRules.CanSpawn(b, cap, full, 999f, BestiaryEventRules.SinceLastSpawn(999f, true), false) == BestiarySpawnBlock.AliveCap, "赤月夜不突破存活上限");
-        var ceiling = new BestiaryCensus { OfficialCeiling = 10, OfficialActive = 8, Active = 2 };
-        Check(BestiaryRules.CanSpawn(b, cap, ceiling, 999f, BestiaryEventRules.SinceLastSpawn(999f, true), false) == BestiarySpawnBlock.OfficialActive, "赤月夜不突破性能上限");
-    }
-
-    private static void AmbientDensityKeepsCaps()
-    {
-        BestiaryBiome biome = BestiaryCatalog.BuiltIn().BiomeForScene("Level_GroundZero_Main");
-        int cap = BestiaryRules.AliveCapOf(biome);
-        var free = new BestiaryCensus { OfficialCeiling = 10 };
-        float interval = biome.SpawnInterval;
-        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval, false, 0.5f) == BestiarySpawnBlock.Interval, "半密度延长普通间隔");
-        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval * 2f, false, 0.5f) == BestiarySpawnBlock.None, "半密度到双倍间隔开放");
-        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval * 0.8f, false) == BestiarySpawnBlock.Interval, "默认保持群系原始间隔");
-        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval * 0.8f, false, 1.5f) == BestiarySpawnBlock.None, "高密度缩短普通间隔");
-        Check(BestiaryRules.CanSpawn(biome, cap, free, 0f, float.PositiveInfinity, false, 1.5f) == BestiarySpawnBlock.Warmup, "高密度不提前首刷预热");
-        Check(BestiaryRules.CanSpawn(biome, cap, free, biome.FirstDelay, float.PositiveInfinity, false, 0.5f) == BestiarySpawnBlock.None, "低密度不延迟首刷预热");
-        Check(BestiaryRules.CanSpawn(biome, cap, free, 100f, interval, true, 1.5f) == BestiarySpawnBlock.Frozen, "高密度不解除模式冻结");
-        var limited = new BestiaryCensus { OfficialCeiling = 10, InFlight = 1 };
-        Check(BestiaryRules.CanSpawn(biome, cap, limited, 100f, interval, false, 1.5f) == BestiarySpawnBlock.InFlight, "高密度不允许第二个在途");
-        limited.InFlight = 0;
-        limited.Alive = cap;
-        Check(BestiaryRules.CanSpawn(biome, cap, limited, 100f, interval, false, 1.5f) == BestiarySpawnBlock.AliveCap, "高密度不突破存活上限");
-        limited.Alive = 0;
-        limited.OfficialActive = limited.OfficialCeiling;
-        Check(BestiaryRules.CanSpawn(biome, cap, limited, 100f, interval, false, 1.5f) == BestiarySpawnBlock.OfficialActive, "高密度不突破性能上限");
-        limited.OfficialActive = 0;
-        limited.NearbyHostiles = biome.NearbyHostileCap;
-        Check(BestiaryRules.CanSpawn(biome, cap, limited, 100f, interval, false, 1.5f) == BestiarySpawnBlock.Crowded, "高密度不突破附近敌对上限");
-        Check(BestiaryRules.NormalizeSpawnDensity(0f) == 1f && BestiaryRules.NormalizeSpawnDensity(-1f) == 1f &&
-              BestiaryRules.NormalizeSpawnDensity(float.NaN) == 1f && BestiaryRules.NormalizeSpawnDensity(float.PositiveInfinity) == 1f,
-              "旧配置缺字段和无效值回到倍率 1");
-        Check(BestiaryRules.NormalizeSpawnDensity(0.1f) == 0.5f && BestiaryRules.NormalizeSpawnDensity(3f) == 1.5f, "手写合法正数钳到滑条范围");
+        Check(BestiaryRules.CanSpawnFollower(cap, full, false) == BestiarySpawnBlock.AliveCap, "赤月夜代刷不突破存活上限");
+        var ceiling = new BestiaryCensus { OfficialCeiling = 10, OfficialActive = 8, Active = 1, HabitatActive = 1 };
+        Check(BestiaryRules.CanSpawnFollower(cap, ceiling, false) == BestiarySpawnBlock.OfficialActive, "赤月夜代刷不突破性能上限（窝里醒着的也算）");
+        Check(BestiaryRules.CanSpawnHabitat(b, ceiling, 999f, false) == BestiarySpawnBlock.OfficialActive, "赤月夜窝也不突破性能上限");
     }
 
     private static void EventRedMoonShare()

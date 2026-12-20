@@ -13,6 +13,7 @@ namespace UnityEngine {
  public sealed class Transform { public Vector3 localScale; }
  public class Component : Object { public GameObject gameObject; public Transform transform = new Transform(); }
  public class MonoBehaviour : Component { }
+ public static class Time { public static float unscaledTime; }
  public sealed class GameObject : Object {
   private readonly Dictionary<Type, Component> components = new Dictionary<Type, Component>();
   public readonly Transform transform = new Transform();
@@ -66,7 +67,7 @@ namespace ItemStatsSystem {
   public void DestroyTree() { Detach(); IsBeingDestroyed = true; TransferTrace.Add("destroy:" + Identity); }
  }
  public sealed class Inventory {
-  public List<Item> Content = new List<Item>(); public bool Full;
+  public List<Item> Content = new List<Item>(); public bool Full; public bool Loading;
   public int GetFirstEmptyPosition(int start) { return Full ? -1 : Content.Count; }
   public bool AddAt(Item item, int index) {
    if (Full) return false;
@@ -93,6 +94,8 @@ public sealed class CharacterMainControl {
  public T GetComponent<T>() where T : class { return gameObject.GetComponent<T>(); }
 }
 public static class PlayerStorage { public static Inventory Inventory; }
+// 官方狗子背包（PetProxy.PetInventory）：尸潮进图时和身上一起转走。
+public static class PetProxy { public static Inventory PetInventory; }
 public sealed class TrackedItemTreeDataList : List<ItemTreeData> {
  public new void Add(ItemTreeData itemData) { base.Add(itemData); TransferTrace.Add("inbox-add:" + itemData.Identity); }
  public new bool Remove(ItemTreeData itemData) { bool removed = base.Remove(itemData); if (removed) TransferTrace.Add("inbox-remove:" + itemData.Identity); return removed; }
@@ -146,6 +149,7 @@ static class Program {
  static void Check(bool result, string label) { Console.WriteLine((result ? "PASS " : "FAIL ") + label); if (!result) failures++; }
  static Item Setup(bool full, bool storageAvailable = true) {
   PlayerStorage.Inventory = storageAvailable ? new Inventory { Full = full } : null;
+  PetProxy.PetInventory = null;
   PlayerStorageBuffer.Buffer.Clear(); PlayerStorageBuffer.Saved.Clear();
   PlayerStorageBuffer.SaveCalls = 0; PlayerStorageBuffer.FailOnSaveCall = 0;
   CharacterMainControl.Main = new CharacterMainControl { CharacterItem = new Item("character") { Inventory = new Inventory() } };
@@ -286,6 +290,17 @@ static class Program {
   string[] returns = TransferTrace.Events.Where(value => value.StartsWith("return:", StringComparison.Ordinal)).ToArray();
   Check(returns.SequenceEqual(new[] { "return:second-storage-item", "return:" + item.Identity }), "rollback returns moved items in reverse order");
   Check(OwnedCopies(item) == 1 && OwnedCopies(secondStorageItem) == 1 && CharacterMainControl.Main.CharacterItem.Inventory.Content.SequenceEqual(new[] { item, secondStorageItem }), "free-slot rollback returns both original live item trees");
+
+  item = Setup(false); mode = NewMode();
+  var petBag = new Inventory(); var petLoot = new Item("pet-backpack-item"); petBag.AddAt(petLoot, 0); PetProxy.PetInventory = petBag; TransferTrace.Clear();
+  Check(mode.Prepare(), "pet backpack joins the entry transfer");
+  Check(PlayerStorage.Inventory.Content.SequenceEqual(new[] { item, petLoot }) && petBag.Content.Count == 0 && mode.CoroutinesStartedForTest == 0, "loaded pet backpack items move to storage after the player's own items");
+  mode.Rollback();
+
+  item = Setup(false); mode = NewMode();
+  petBag = new Inventory { Loading = true }; PetProxy.PetInventory = petBag; TransferTrace.Clear();
+  Check(mode.Prepare() && mode.CoroutinesStartedForTest == 1, "pet backpack still loading schedules a follow-up transfer");
+  mode.Rollback();
 
   item = Setup(true, false); mode = NewMode();
   CharacterMainControl.Main.CharacterItem.Slots.Add(new Slot { Content = item });

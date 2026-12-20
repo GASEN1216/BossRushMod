@@ -2,7 +2,7 @@
 """天空岛官方任务注册表守卫：Jeff 序章 + 岛上三条主线都真接官方 Quest，Mod 存档为权威，卸载不留孤儿 ID。
 
 2026-09-16 起本守卫从「序章单任务」扩成「多任务注册表」口径（文件名保留，FIX_TRACKER 与教程都引它）：
-- 序章：官方 Jeff Quest → 零号区航向仪 / 断风游猎 → 官方交付后开放船点（三层航线门）。
+- 序章：官方 Jeff Quest → 仓库区航向仪 / 断风游猎 → 官方交付后开放船点（三层航线门）。
 - 岛上：590011–590013 挂在苇白 / 浮舟 / 钟守（自定义 QuestGiverID 整数 5901–5903）名下，只在岛上接、岛上交。
 - 桥：2026-09-22 起注册 / 投影 / 补丁 / 快照过滤都在共享核心 `Utilities/OfficialQuests/`（守卫 `tests/OfficialQuestProjectionGuard.py`），
   本文件的桥只是天空岛客户端：把任务表定义包成与事实无关的委托交给核心，并负责交付那一拍发钱与离岛后的会话状态。
@@ -31,7 +31,8 @@ START = "Integration/BossRushIntegrationRuntimeModule_ContentRegistration.cs"
 F3 = "DebugAndTools/F3GameplayValidationRunner.cs"
 COMPILE = "compile_official.bat"
 CSPROJ = "tests/fixtures/SkyIslandStory/Regression.csproj"
-PATHS = (PRELUDE, QUEST, TABLE, GIVERS, RUNTIME, SESSION, SESSION_QUEST, RESIDENTS, RULES, CODEC, SERVICE, START, F3, COMPILE, CSPROJ)
+FORGE = SKY + "SkyIslandBossForge.cs"
+PATHS = (FORGE, PRELUDE, QUEST, TABLE, GIVERS, RUNTIME, SESSION, SESSION_QUEST, RESIDENTS, RULES, CODEC, SERVICE, START, F3, COMPILE, CSPROJ)
 
 QUEST_SYMBOLS = ("QuestManager", "QuestGiverID", "QuestCollection", "QuestGiverView", "Duckov.Quests")
 
@@ -61,12 +62,20 @@ def check(sources):
     service = clean_source(sources[SERVICE])
     start = clean_source(sources[START])
     f3 = clean_source(sources[F3])
+    forge = clean_source(sources[FORGE])
 
-    # ---- 1) 序章：官方 Jeff、零号区目标、头目复用、生命周期 ----
+    # 前置头目在官方地图上：地面不在 objectiveRoot 底下，落点要认官方地面，否则冲步 / 拉开一次都放不出来（2026-12-18 实机）。
+    require("AnyGround = true" in prelude, "前置断风游猎的落点没有放开到官方地面：只会站桩开枪")
+    require("if (!context.AnyGround && context.Root != null && !hit.transform.IsChildOf(context.Root)) return false;" in forge,
+            "落点贴地没有按 AnyGround 区分：天空岛只认岛上的地，官方地图要认官方地面")
+    require("if (context.AnyGround && Mathf.Abs(hit.point.y - point.y) > SkyIslandBossContext.AnyGroundStep) return false;" in forge,
+            "官方地图上认任何地面层时要限落差：不然冲步会落到集装箱、棚子顶上")
+
+    # ---- 1) 序章：官方 Jeff、仓库区目标、头目复用、生命周期 ----
     for token, why in (
         ("OfficialQuestGiverLocator.TryFind(QuestGiverID.Jeff, out candidate)", "必须经共享定位器按官方公开枚举识别 Jeff，不能猜名字或层级"),
         ("officialQuest.PrepareGiver(candidate)", "找到 Jeff 后没有刷新官方任务标记"),
-        ('GroundZeroScene = "Level_GroundZero_1"', "前置调查没有落在官方零号区"),
+        ('ObjectiveScene = "Level_HiddenWarehouse"', "前置调查没有落在官方仓库区（2026-12-18 owner 从零号区挪过去）"),
         ("SimplePointOfInterest.Create", "目标没有复用官方地图标记"),
         ('SkyIslandBossForge.TryApply(created, "K3_Relay", 0, context)', "没有复用群岛断风游猎头目"),
         ("SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(created)", "官方角色仍可能停在距离休眠"),
@@ -90,8 +99,8 @@ def check(sources):
          "序章没有把交付物与奖金交给任务表"),
         ("DeliveryMoney = 5000", "序章交付奖金未冻结"),
         # 地图标记：官方按 SceneInfoCollection 的场景 ID 过滤，直接传 Unity 场景名在别的地图上会让标记整条不显示
-        ("MapPointSceneResolver.Resolve(GroundZeroScene)", "地图标记的场景参数没有走共享解析"),
-        ("mapMarker.IsArea = true", "目标只画一个点，零号区那张图上容易被漏看"),
+        ("MapPointSceneResolver.Resolve(ObjectiveScene)", "地图标记的场景参数没有走共享解析"),
+        ("mapMarker.IsArea = true", "目标只画一个点，整张图上容易被漏看"),
     ):
         require(token in prelude, PRELUDE + "：" + why + "（缺 " + token + "）")
     spawn = prelude.split("private async void SpawnBoss(", 1)[1].split("private bool IsObjectiveGeneration(", 1)[0]
@@ -261,7 +270,7 @@ def check(sources):
             "中文文案里写了 Jeff：官方中文名牌是「杰夫」（Character_Jeff / QuestGiver_Jeff），照字找不到人")
     require("从残骸" not in prelude and "它的残骸" not in prelude,
             "序章还叫人去「残骸」拆：圈中间摆的是摔坏的航向仪，守卫的尸体箱另在它倒下的地方")
-    require("回零号区把看守再打倒一次" in prelude,
+    require("回仓库区把看守再打倒一次" in prelude,
             "航向仪丢了的目标行没说要再打倒守卫：换场景后守卫会回来，它倒下之前摔坏的那台拆不了")
     recover = prelude.split("internal void RecoverInstrument()", 1)[-1].split("internal bool TryPrepareDeparture", 1)[0]
     require("CountOwned() == 0" in recover and "自提柜" in recover,
@@ -274,7 +283,7 @@ def main():
     errors = check(sources)
     probes = (
         (PRELUDE, "从摔坏的航向仪上拆一具", "从残骸里拆一具航向仪"),
-        (PRELUDE, "回零号区把看守再打倒一次，航向仪在它的箱子里", "回零号区，从残骸里再拆一具"),
+        (PRELUDE, "回仓库区把看守再打倒一次，航向仪在它的箱子里", "回仓库区，从残骸里再拆一具"),
         (PRELUDE, "航向仪在你身上了，回基地找杰夫。", "航向仪在你身上了，回基地找 Jeff。"),
         (PRELUDE, "if (SkyIslandNavInstrumentConfig.CountOwned() == 0)", "if (false)"),
         (PRELUDE, 'SkyIslandCombatPreset.Apply(clone, source, "K3_Relay", 0, SkyIslandEnemyTier.Chief, owner.GetBossHealthMultiplier());', ""),
@@ -302,7 +311,7 @@ def main():
         (PRELUDE, "!data.SkyIslandRouteUnlocked && !holdsInstrument",
          "!data.Has(SkyIslandStoryFlag.PreludeInstrumentRecovered) && !data.SkyIslandRouteUnlocked"),
         (PRELUDE, "DeliveryMoney = 5000", "DeliveryMoney = 500"),
-        (PRELUDE, "MapPointSceneResolver.Resolve(GroundZeroScene)", "GroundZeroScene"),
+        (PRELUDE, "MapPointSceneResolver.Resolve(ObjectiveScene)", "ObjectiveScene"),
         (PRELUDE, "mapMarker.IsArea = true", ""),
         (QUEST, "RewardPaid = () => HasFlag(def.DeliveredFlag)", "RewardPaid = () => false"),
         (QUEST, "PayReward = null", "PayReward = () => PayAgain()"),
@@ -335,6 +344,9 @@ def main():
         (COMPILE, "echo(SkyIsland\\SkyIslandOfficialQuestTable.cs", ""),
         (COMPILE, "echo(SkyIsland\\SkyIslandOfficialQuestGivers.cs", ""),
         (CSPROJ, '<Compile Include="../../../SkyIsland/SkyIslandOfficialQuestTable.cs" Link="Production/SkyIslandOfficialQuestTable.cs" />', ""),
+        (PRELUDE, "AnyGround = true,", ""),
+        (FORGE, "if (!context.AnyGround && context.Root != null", "if (context.Root != null"),
+        (FORGE, "if (context.AnyGround && Mathf.Abs(hit.point.y - point.y) > SkyIslandBossContext.AnyGroundStep) return false;", ""),
     )
     for path, before, after in probes:
         if before not in sources[path]:

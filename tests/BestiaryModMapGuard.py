@@ -153,6 +153,8 @@ def main():
     moonwatch_posts = (
         ("Roster", "PrepareRoster", ("RegisterPost(post);", "RegisterPost(standIn);")),
         ("Roster", "RestoreMarketGuards", ("foreach (var post in deferredMarketGuards) RegisterPost(post);",)),
+        ("Roster", "PrepareTurfs", ("RegisterPost(chief);",
+         'RegisterPost(new Post { Id = chief.Id + "_" + i, Region = turf.Layer, Role = Role.Retinue, Home = spot });')),
         ("Marches", "BeginSiege", ("RegisterPost(unit);",)),
         ("Street", "AddStreetPost",
          ('RegisterPost(new Post { Id = name, Home = point, Surface = graph, Region = "main", Role = role });',)),

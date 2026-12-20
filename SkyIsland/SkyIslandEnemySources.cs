@@ -5,7 +5,7 @@ using UnityEngine;
 namespace BossRush
 {
     /// <summary>
-    /// COMPAT：天空岛全部刷怪路径（自动遭遇、普通巡守、零号区序章守卫、Dev 测试敌人）共用的官方底模来源。
+    /// COMPAT：天空岛全部刷怪路径（自动遭遇、普通巡守、序章守卫、Dev 测试敌人）共用的官方底模来源。
     ///
     /// owner 2026-10-01：「天空岛全部都使用 Boss 预设，符合我们 BossRush 的名字。」
     /// - 头目 / 岛主 / 具名对手 / 噬风 / 序章守卫：直接克隆各自参照的那个官方 Boss（<see cref="ForBaseline"/>，

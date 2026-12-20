@@ -51,6 +51,7 @@ namespace UnityEngine
         internal readonly List<Component> Components = new List<Component>();
         public readonly Transform transform = new Transform();
         public bool Active;
+        public bool activeSelf { get { return Active; } }
         public UnityEngine.SceneManagement.Scene scene;
         public T Add<T>(T c) where T : Component { c.gameObject = this; Components.Add(c); return c; }
         public T AddComponent<T>() where T : Component, new() { return Add(new T()); }
@@ -70,6 +71,7 @@ namespace UnityEngine
     { public Coroutine StartCoroutine(IEnumerator routine) { BossRush.Probe.Events.Add("coroutine"); return new Coroutine(); } }
     public sealed class Coroutine { }
     public class Collider : Component { public bool isTrigger; }
+    public class Renderer : Component { }
     public class Transform { public Vector3 position; }
     public struct Vector3
     {
@@ -95,7 +97,7 @@ namespace UnityEngine
 }
 namespace UnityEngine.SceneManagement
 {
-    public struct Scene { public int buildIndex,handle; public string name; }
+    public struct Scene { public int buildIndex,handle; public string name; public bool Valid; public bool IsValid() { return Valid; } }
     public static class SceneManager
     { public static string Name="arena"; public static int Handle=17; public static Scene GetActiveScene() { return new Scene { buildIndex=17,handle=Handle,name=Name }; } }
 }
@@ -128,6 +130,7 @@ namespace ItemStatsSystem.Stats
     }
 }
 namespace Duckov { }
+public class PetProxy : UnityEngine.MonoBehaviour { }
 namespace Duckov.Utilities { public class LootBoxLoader : UnityEngine.Component { } }
 namespace BossRush
 {

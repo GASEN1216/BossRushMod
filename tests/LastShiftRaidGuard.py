@@ -54,8 +54,10 @@ for event, handler in (
 session = files.get('LastShiftSession.cs', '')
 need('LastShiftSession.cs', session, 'new ModRaidLease(profile)', '进图走共用租约')
 need('LastShiftSession.cs', session, 'lease.BeginLoad()', '进图走共用租约')
-can_enter = re.search(r'static bool CanEnter\(.*?\n        \}', session, re.S)
-if not can_enter or not re.search(r'RaidUtilities\.CurrentRaid\.ended\s*\)', can_enter.group(0)):
+# 2026-12-18 快速出发：CanEnter(owner, out reason) 转发给 CanEnter(owner, true, out reason)；false 只给基地里预核通用条件用。
+can_enter = re.search(r'static bool CanEnter\(ModBehaviour owner, bool requireRaid, out string reason\).*?\n        \}', session, re.S)
+if not can_enter or not re.search(r'RaidUtilities\.CurrentRaid\.ended\s*\)', can_enter.group(0)) \
+        or 'return CanEnter(owner, true, out reason);' not in session:
     errors.append('LastShiftSession.cs: CanEnter 必须拒绝已结束的出击（只在一趟没结束的官方出击里上车，继续同一趟、不新开）')
 need('LastShiftSession.cs', session, 'ModRaidOfficialContract.Verify(profile, entryScene, out contractError)', '官方初始化后验合同')
 for other in ('TidegateSession', 'SkyIslandSession', 'ArenaPrototypeSession'):

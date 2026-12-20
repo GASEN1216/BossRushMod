@@ -2930,7 +2930,7 @@
         "M_BESTIARY_72"
       ],
       "actions": [
-        "first_spawn:120:garrison|ring"
+        "first_spawn:120:habitat"
       ]
     },
     {
@@ -3169,7 +3169,7 @@
         "M_BESTIARY_75"
       ],
       "actions": [
-        "first_spawn:120:garrison|ring"
+        "first_spawn:120:habitat"
       ]
     },
     {

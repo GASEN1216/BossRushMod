@@ -51,6 +51,7 @@ namespace BossRush
                 delegate { return owner != null && owner.GetComponent<TidegateSession>() != null; },
                 delegate { TidegateSession session = owner != null ? owner.GetComponent<TidegateSession>() : null; return session != null && session.CoopTravelActive; },
                 delegate (bool nativeArrival, Action<string, bool> status) { TidegateSession.EnterPrepared(owner, CoopTravel, nativeArrival, status, PrepareRaidLighting); }, Report);
+            ModMapTravelRuntimeModule.RegisterDeparture(TidegateRaidScene.SceneId, report => TidegateSession.Enter(owner, report, PrepareRaidLighting));
             story = new TidegateStoryPersistence(TidegateNoteBridge.RequestSync);
             TidegateStory.Bind(story);
             TidegateNoteBridge.EnsureRuntime();
@@ -203,6 +204,7 @@ namespace BossRush
 
         public override void OnDestroy()
         {
+            ModMapTravelRuntimeModule.UnregisterDeparture(TidegateRaidScene.SceneId);
             if (subscribed)
             {
                 SceneLoader.onStartedLoadingScene -= OnStartedLoading;

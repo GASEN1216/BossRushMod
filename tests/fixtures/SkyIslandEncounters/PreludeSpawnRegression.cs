@@ -30,6 +30,8 @@ internal static partial class Program
                 "prelude keeps hostility loot and activation safety");
             Check(SkyIslandBossForge.Applied.Count == forgeOffset + attempt + 1
                 && SkyIslandBossForge.Applied[forgeOffset + attempt] == "K3_Relay#0", "prelude retains Warden gear and skill profile");
+            // 官方仓库区的地不在 objectiveRoot 底下：落点要认官方地面，否则冲步 / 拉开一次都放不出来（2026-12-18 实机）。
+            Check(SkyIslandBossForge.LastContext != null && SkyIslandBossForge.LastContext.AnyGround, "prelude Warden may land on the official map's ground");
             var owner = actor.GetComponent<SkyIslandPreludeBossOwner>();
             Check(owner != null && owner.OwnedPreset == clone, "prelude retains preset lifetime owner");
         }
@@ -90,7 +92,7 @@ namespace BossRush
         internal void ChangeGeneration() { generation++; }
         internal void CloseForTest() { disposed = true; }
         internal void SpawnForTest(float scale = 1f)
-        { UnityEngine.SceneManagement.SceneManager.Name = GroundZeroScene; owner = new DifficultyOwner { Scale = scale }; SpawnBoss(new Vector3(), generation); }
+        { UnityEngine.SceneManagement.SceneManager.Name = ObjectiveScene; owner = new DifficultyOwner { Scale = scale }; SpawnBoss(new Vector3(), generation); }
         private CharacterRandomPreset FindPreset() { return CharacterRandomPreset.Source; }
         private Vector3 GroundPoint(Vector3 position) { return position; }
         private void OnBossDead(bool instrumentInBox) { }

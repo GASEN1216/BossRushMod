@@ -33,6 +33,10 @@ namespace BossRush
         private const string LogPrefix = "[MoonwatchItems] ";
         // 官方 39 生存者背包的 InventoryCapacity 离线核得 +23，竹背篓多四格。
         private const int BasketCapacity = 23 + 4;
+        // 合龙班三件（MoonwatchCrewRules）：比天空岛断风套各高一档，也比各自的克隆源强一截（不然打 Boss 掉的不如原件）：
+        // 安全帽对官方二级轻型头盔 2.2 / 56；工装对三级作战防弹衣 3 / 104、+4 格，但轻 1.7 kg；工具包比竹背篓少几格、不拖慢脚步。
+        private const int CrewHatArmor = 3, CrewJacketArmor = 3, CrewJacketPockets = 4, CrewBagCapacity = 20, CrewBagWeight = 12;
+        private const float CrewHatDurability = 60f, CrewJacketDurability = 110f;
         private sealed class Definition
         {
             internal int TypeId;
@@ -130,6 +134,19 @@ namespace BossRush
                     "测月站值夜观测员戴了十九年零十一个月的防风目镜，镜框边缘用白漆写着「十九年十一月」。\n【夜视定标】装备在面罩槽，夜间视野距离增加 20%。\n来源：东岸测月站 · 望舒掉落。",
                     "Windproof night-shift goggles worn at the survey dome, etched in faded white paint along the temple: \"19y 11m\".\n[Night Calibration] Equip in a face mask slot. Increases view distance by 20% at night.\nSource: dropped by Wangshu at the Lunar Survey Station.",
                     "moonwatch_lunar_goggles", 7200, 5, 0.3f),
+                // 合龙班三件：外形就是克隆源那件官方装备（模型与地上图形都留着），名字、数值与耐久是我们的。
+                Make(BossRushItemIds.MoonwatchCrewHardHat, "BossRush_CrewHardHat", "合龙安全帽", "Closure Crew Hard Hat",
+                    "橙漆掉了大半的旧安全帽，帽檐里侧用红漆写着「合龙」。\n装备在头盔槽，头部护甲 3。\n来源：望月川拌合站 · 合龙班 · 夯掉落。",
+                    "An old hard hat with most of its orange paint gone. Inside the brim, in red: Closure.\nEquip in a helmet slot. Head armor 3.\nSource: dropped by Closure Crew · Rammer at the Batching Plant, Moonwatch Vale.",
+                    "moonwatch_crew_hard_hat", 4200, 4, 0.8f),
+                Make(BossRushItemIds.MoonwatchCrewJacket, "BossRush_CrewJacket", "合龙工装", "Closure Crew Coveralls",
+                    "橙色连体工装，两肩磨出了亮斑，胸兜里还揣着半截粉笔。\n装备在护甲槽，身体护甲 3，背包容量 +" + CrewJacketPockets + "。\n来源：望月川职工村 · 合龙班 · 合掉落。",
+                    "Orange coveralls worn shiny at both shoulders. Half a stick of chalk is still in the breast pocket.\nEquip in an armor slot. Body armor 3, +" + CrewJacketPockets + " inventory capacity.\nSource: dropped by Closure Crew · Closer at the Workers' Village, Moonwatch Vale.",
+                    "moonwatch_crew_jacket", 5600, 4, 3.5f),
+                Make(BossRushItemIds.MoonwatchCrewToolBag, "BossRush_CrewToolBag", "合龙工具包", "Closure Crew Tool Bag",
+                    "帆布工具包，包底被扳手和撬棍磨出了白印。\n装备在背包槽，背包容量 +" + CrewBagCapacity + "，负重上限 +" + CrewBagWeight + " kg。\n来源：望月川筒仓与管道区 · 合龙班 · 顶掉落。",
+                    "A canvas tool bag, its bottom rubbed pale by wrenches and pry bars.\nEquip in a backpack slot. +" + CrewBagCapacity + " inventory capacity, +" + CrewBagWeight + " kg carry weight.\nSource: dropped by Closure Crew · Brace at the Silo & Pipe Yard, Moonwatch Vale.",
+                    "moonwatch_crew_tool_bag", 4800, 4, 1.2f),
             };
         }
 
@@ -231,8 +248,52 @@ namespace BossRush
             }
         }
 
+        /// <summary>合龙班三件的克隆源：官方原件，外形照用。</summary>
+        private static int CrewSource(int typeId)
+        {
+            switch (typeId)
+            {
+                case BossRushItemIds.MoonwatchCrewHardHat: return CrewHatSource;
+                case BossRushItemIds.MoonwatchCrewJacket: return CrewJacketSource;
+                case BossRushItemIds.MoonwatchCrewToolBag: return CrewBagSource;
+                default: return 0;
+            }
+        }
+
+        /// <summary>官方原件：1144 二级轻型头盔（橙色壳）、1077 石棉工作服（橙色连体工装）、37 小学背包（米色帆布包）；2026-12-18 隔离进程里核过图标与外形。</summary>
+        private const int CrewHatSource = 1144, CrewJacketSource = 1077, CrewBagSource = 37;
+
+        private static void ConfigureCrewGear(int typeId, Item item)
+        {
+            if (typeId == BossRushItemIds.MoonwatchCrewToolBag)
+            {
+                item.MaxDurability = 0;
+                EquipmentHelper.AddTagToItem(item, "Backpack");
+                EquipmentHelper.EnsureModifierOnItem(item, "InventoryCapacity", ModifierType.Add, CrewBagCapacity, true);
+                EquipmentHelper.EnsureModifierOnItem(item, "MaxWeight", ModifierType.Add, CrewBagWeight, true);
+                return;
+            }
+            bool hat = typeId == BossRushItemIds.MoonwatchCrewHardHat;
+            float durability = hat ? CrewHatDurability : CrewJacketDurability;
+            // 只有新做的模板赋满耐久；维修损耗与现存耐久在重配时保留。
+            if (!Mathf.Approximately(item.MaxDurability, durability))
+            {
+                item.MaxDurability = durability;
+                item.Durability = durability;
+            }
+            EquipmentHelper.AddTagToItem(item, hat ? "Helmat" : "Armor");
+            EquipmentHelper.EnsureModifierOnItem(item, hat ? "HeadArmor" : "BodyArmor", ModifierType.Add, hat ? CrewHatArmor : CrewJacketArmor, true);
+            if (!hat) EquipmentHelper.EnsureModifierOnItem(item, "InventoryCapacity", ModifierType.Add, CrewJacketPockets, true);
+            EquipmentHelper.AddRepairableTag(item);
+        }
+
         private static bool ConfigureGear(int typeId, Item item)
         {
+            if (CrewSource(typeId) != 0)
+            {
+                ConfigureCrewGear(typeId, item);
+                return true;
+            }
             int source = Source(typeId);
             if (source == 1074 || typeId == BossRushItemIds.MoonwatchPressureLance)
             {
@@ -307,6 +368,15 @@ namespace BossRush
             Definition def = GetDefinition(typeId);
             if (def == null) return false;
             Action<Item> configure = item => ConfigureItem(typeId, item);
+            int crew = CrewSource(typeId);
+            if (crew != 0)
+                // 合龙班三件留着官方原件的模型与地上图形，只清掉原件的数值修正，换成我们的。
+                return RuntimeItemFallback.Ensure(typeId, def.LocKey, LogPrefix, () => ItemAssetsCollection.GetPrefab(crew), clone =>
+                {
+                    if (clone.Modifiers != null) clone.Modifiers.Clear();
+                    clone.Variables.Clear();
+                    configure(clone);
+                }, configure);
             int source = Source(typeId);
             if (source == 0)
                 return RuntimeItemFallback.Ensure(typeId, def.LocKey, LogPrefix,

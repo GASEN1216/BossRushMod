@@ -97,6 +97,8 @@ transfer_module_methods='\n'.join([member(transfer_module,'internal bool IsZombi
     'internal void RollbackZombieModeInventoryTransfer()',
     'internal List<Item> CollectZombieModeTopLevelPlayerItems()',
     'internal void AddZombieModeTransferCandidate(List<Item> result, Item item)',
+    'private IEnumerator TransferZombieModePetBackpackWhenLoaded(int runId)',
+    'internal static void AddZombieModePetBackpackItems(List<Item> result)',
 ]])
 transfer_host_methods='\n'.join(member(transfer_host,m) for m in [
     'private bool PrepareZombieModeInventoryTransferShell(int runId)',
@@ -107,6 +109,7 @@ transfer_host_methods='\n'.join(member(transfer_host,m) for m in [
 ])
 transfer_bridge_method=member(transfer_bridge,'internal bool PrepareZombieModeInventoryTransferForRuntimeModule(int runId)')
 transfer='''using System;
+using System.Collections;
 using System.Collections.Generic;
 using ItemStatsSystem;
 using ItemStatsSystem.Data;
@@ -152,6 +155,8 @@ public partial class ModBehaviour {
  internal void AttachTransferTestModule(ZombieModeRuntimeModule module, ZombieModeEntryTransaction transaction) { zombieModeRuntimeModule = module; zombieModeEntryTransaction = transaction; }
  public bool InventoryTransferStarted { get { return zombieModeEntryTransaction != null && zombieModeEntryTransaction.InventoryTransferStarted; } }
  public static void DevLog(string message) { Console.WriteLine(message); }
+ public int CoroutinesStartedForTest;
+ public object StartCoroutine(IEnumerator routine) { CoroutinesStartedForTest++; return null; }
  private int CalculateZombieModeEnemyPurificationPoints(bool isBoss, ZombieModeEnemyKind enemyKind) { TransferTrace.Add("calculate-points:" + isBoss + ":" + enemyKind); return 733; }
 '''+transfer_host_methods+'\n'+transfer_bridge_method+'''
 '''+enemy_host_methods+'''

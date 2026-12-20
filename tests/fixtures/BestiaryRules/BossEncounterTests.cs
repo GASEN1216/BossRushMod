@@ -206,8 +206,11 @@ internal static partial class Program
         Check(MapBossRules.TargetLife(MapBossIds.TidegateHead, 900f, 1f) == 18000f, "潮闸镇沙首 18000");
         Check(MapBossRules.TargetLife(MapBossIds.LastShiftChief, 900f, 1f) == 14000f, "末班押运长 14000");
         Check(MapBossRules.TargetLife(MapBossIds.GreedyMimic, 900f, 1f) == 9000f, "宝箱怪整条公式 ×10");
-        Check(MapBossRules.TargetLife(MapBossIds.DeathWraith, 45f, 1f) == 45f * StormSurgeRules.BossHealthFactor, "亡魂 ×30（同官方 Boss）");
+        Check(MapBossRules.TargetLife(MapBossIds.DeathWraith, 45f, 1f) == 45f * 30f, "亡魂 ×30（官方 Boss 改 ×14 后单独留着）");
         Check(MapBossRules.TargetLife(MapBossIds.SkyIslandHead, 1000f, 1f) == 14000f, "天空岛头目 / 岛主 ×14");
+        Check(MapBossRules.TargetLife(MapBossIds.MoonwatchCaptain, 1800f, 1f) == 25200f, "望月川卫队长 ×14（不是官方的 ×30）");
+        Check(MapBossRules.TargetLife(MapBossIds.MoonwatchWangshu, 1600f, 1f) == 22400f, "望月川望舒 ×14");
+        Check(MapBossRules.TargetLife(MapBossIds.MoonwatchSignalman, 1000f, 1f) == 14000f, "望月川小头目 ×14，与地盘头目同");
         Check(MapBossRules.TargetLife(MapBossIds.DragonKing, 9000f, 1.2f) == 22000f * 1.2f, "岚潮生命系数乘在最后");
         Check(MapBossRules.TargetLife(MapBossIds.DragonKing, 9000f, 0f) == 22000f && MapBossRules.TargetLife(MapBossIds.DragonKing, 9000f, float.PositiveInfinity) == 22000f,
             "系数不合法按 1");

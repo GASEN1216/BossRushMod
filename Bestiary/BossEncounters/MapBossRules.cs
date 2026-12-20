@@ -109,6 +109,18 @@ namespace BossRush
 
         // ---------------- 加强表（计划 6.11 的表，照抄成常量） ----------------
 
+        /// <summary>
+        /// 本 Mod 自己的头目（天空岛、望月川）岚潮后的生命倍数。它们有 1000 的生命下限，原血比官方头目（200–800）高得多，
+        /// 照当时官方的 ×30 会到三五万（2026-12-18 owner：「改成 ×14」），乘出来约 14000–25000。
+        /// 2026-12-20 官方 Boss 也改成 ×14（StormSurgeRules.BossHealthFactor），两边同一个倍数，各自留常量。
+        /// </summary>
+        internal const float ModHeadHealthFactor = 14f;
+
+        /// <summary>
+        /// 死亡亡魂：你死时的生命上限（四五十）× 30，约 1300。原先借官方 Boss 的倍数；2026-12-20 官方 Boss 改 ×14 时它不跟着改，单独留 ×30。
+        /// </summary>
+        internal const float DeathWraithHealthFactor = 30f;
+
         internal static readonly MapBossBuffRow[] BuffTable =
         {
             new MapBossBuffRow(MapBossIds.DragonDescendant, 7500f, 0f),
@@ -119,28 +131,29 @@ namespace BossRush
             new MapBossBuffRow(MapBossIds.SkyIslandStorm, 42000f, 0f),
             new MapBossBuffRow(MapBossIds.TidegateHead, 18000f, 0f),
             new MapBossBuffRow(MapBossIds.LastShiftChief, 14000f, 0f),
-            new MapBossBuffRow(MapBossIds.MoonwatchCaptain, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchBaitouweng, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchLasso, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchZuodihu, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchJinlaba, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchWangshu, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchTailer, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchBlaster, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchSawyer, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchWhistler, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchRoofcat, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchPawnbroker, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchWirer, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchBusdriver, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchTowerscope, 0f, StormSurgeRules.BossHealthFactor),
-            new MapBossBuffRow(MapBossIds.MoonwatchSignalman, 0f, StormSurgeRules.BossHealthFactor),
+            // 望月川具名头目：和天空岛头目同一个倍数（2026-12-18 owner 拍板 ×30 → ×14）。原血 1000–1800，卫队长 25200、五位大头目 19600–22400、其余 14000。
+            new MapBossBuffRow(MapBossIds.MoonwatchCaptain, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchBaitouweng, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchLasso, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchZuodihu, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchJinlaba, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchWangshu, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchTailer, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchBlaster, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchSawyer, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchWhistler, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchRoofcat, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchPawnbroker, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchWirer, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchBusdriver, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchTowerscope, 0f, ModHeadHealthFactor),
+            new MapBossBuffRow(MapBossIds.MoonwatchSignalman, 0f, ModHeadHealthFactor),
             // 贪婪宝箱怪 900 + 每喂一次 300 → 9000 + 每喂一次 3000：整条公式乘 10。
             new MapBossBuffRow(MapBossIds.GreedyMimic, 0f, 10f),
-            // 亡魂：你死时的生命上限（四五十）× 30，约 1300，和官方 Boss 同一个倍数。
-            new MapBossBuffRow(MapBossIds.DeathWraith, 0f, StormSurgeRules.BossHealthFactor),
-            // 天空岛头目与岛主：专属 Boss 的生命下限 1000 起 × 14，约 14000。
-            new MapBossBuffRow(MapBossIds.SkyIslandHead, 0f, 14f),
+            // 亡魂：你死时的生命上限（四五十）× 30，约 1300（DeathWraithHealthFactor，不跟官方 Boss 的 ×14）。
+            new MapBossBuffRow(MapBossIds.DeathWraith, 0f, DeathWraithHealthFactor),
+            // 天空岛头目与岛主（望月川地盘头目也走这一行）：专属 Boss 的生命下限 1000 起 × 14，约 14000。
+            new MapBossBuffRow(MapBossIds.SkyIslandHead, 0f, ModHeadHealthFactor),
         };
 
         internal static bool TryRow(string bossId, out MapBossBuffRow row)

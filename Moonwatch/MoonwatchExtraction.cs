@@ -52,7 +52,7 @@ namespace BossRush
             Add("cement_gate", 10, () => run.Truck);
             Add("gallery", 6, () => CharacterMainControl.Main.BackpackSlot().Content == null);
             Add("basket", 8, () => MoonwatchExitRules.Basket(CharacterMainControl.Main.CharacterItem.TotalWeight));
-            Add("ferry", 8, () => MoonwatchExitRules.Ferry(run.FerryReady, run.CanStartFerry, current?.Id == "ferry", run.FloodPhase, Duckov.Economy.EconomyManager.Cash));
+            Add("ferry", 8, () => MoonwatchExitRules.Ferry(run.FerryReady, run.CanStartFerry, current?.Id == "ferry", run.FloodPhase, MoonwatchSession.Funds));
             ApplyRings();
         }
 
@@ -183,7 +183,7 @@ namespace BossRush
             if (held < current.Hold) return false;
 
             if (advance <= 0f || !SafeOpen(current)) return false;
-            if (current.Id == "ferry" && !BossRushMoneyTransfer.TryDebit(3000L, false, true, "Moonwatch"))
+            if (current.Id == "ferry" && !BossRushMoneyTransfer.TryDebit(3000L, true, true, "Moonwatch"))
             {
                 // 读条读满却没扣上船钱时原先什么都不说，人站在圈里看倒计时从头再来。
                 session.Announce(L10n.T("船家没收到船钱，又把缆绳系了回去。", "The boatman never got his fare — he ties the line back up."), false);
@@ -218,8 +218,8 @@ namespace BossRush
                                 "Spillway siren's wailing — the boatman is hauling lines to high ground. No crossing now!");
                         else if (!session.FerryReady)
                             msg = L10n.T("渡船还在对岸，先摇响码头铜铃叫船。", "The ferry is still on the far bank — ring the dock bell first.");
-                        else if (Duckov.Economy.EconomyManager.Cash < 3000L)
-                            msg = L10n.T("身上凑不够三千船钱，船家没解缆。", "Short of the 3,000 fare — the boatman leaves the line tied.");
+                        else if (MoonwatchSession.Funds < 3000L)
+                            msg = L10n.T("凑不够三千船钱，船家没解缆。", "Short of the 3,000 fare — the boatman leaves the line tied.");
                         break;
                     case "lift":
                         if (session.Region == "G" && !session.CanLift)

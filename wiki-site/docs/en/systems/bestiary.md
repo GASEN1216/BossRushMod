@@ -4,10 +4,14 @@ Raids now have packs of wild creatures and small critters, each with their own m
 
 ## Where you meet them
 
-- Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, Storm Zone, plus Tidegate, Last Shift Yard and the Sky Islands, on any normal raid.
+- Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, Storm Zone, plus Tidegate, Last Shift Yard and the Sky Islands, on any normal raid. Moonwatch Vale gets visiting beasts that came down the river from other regions.
 - Each map is one region with its own families: common ones, ones that come out at night, ones that come out in rain or snow, rare ones, elites with followers, and one lair lord.
-- They appear around the edge of your view. Only so many are out at once; far-off ones you never fought wander away.
-- On the Sky Islands they only show up at a few fixed spots.
+- They live in **Beast Dens**: each map has 3–5 at the start of a raid, marked "Beast Den" on the M map, in different spots every raid.
+- Walk up to a den and its creatures come out one by one, 3–5 per den. A rare one comes alone; an elite brings its own followers.
+- Nothing leaves a den in your first minute on the map (20 seconds in Moonwatch Vale).
+- Once a den is cleared it stays empty for the rest of the raid and its mark disappears. Ones you outrun without a fight go back to the den and come out again next time you're near.
+- There are no dens near your spawn, the extractions, lairs or official bosses, so nothing pops up in a boss room.
+- On the Sky Islands and in Moonwatch Vale, dens are only picked from a few fixed spots.
 - In co-op only the host spawns them, so everyone sees the same ones. Teammates fish as normal and won't hook the Shadow of the Champion or Red Moon catches.
 
 <div class="brs-gallery">
@@ -64,7 +68,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - Every map has one lair. When its lord is home, the lair is marked in vermilion as soon as you enter; lairs you've visited but whose lord is out stay faint.
 - Home **40%** of raids, **60%** after the Storm Surge, always in the Storm Zone; a **Lair Token** makes the lord on your next raid's map certain to be home.
 - It only appears when you get close to the lair, and goes back if you lead it too far.
-- **6,000–14,000** health, rising with the map's difficulty.
+- **1,500–4,000** health, rising with the map's difficulty.
 - The Rust Slime splits when broken; the Stack Worm gets shorter and faster; the Floating Vat sinks into the ground and bursts up under you; the Thundercloud scatters and gathers again elsewhere.
 - Drops **2** lair cores and the region's lair blueprint: guaranteed on your first kill, **25%** each time until you record it, then 1 extra lair core instead.
 
@@ -98,6 +102,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 
 ## Drops
 
+- Every one you bring down leaves a loot box.
 - Common families: 1 common material, **60%**.
 - Night and rain/snow families: 1 seasonal material, **70%**.
 - Rare families: 1 rare material, guaranteed.

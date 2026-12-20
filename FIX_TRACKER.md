@@ -2,6 +2,36 @@
 
 更早的完整记录见 `archive/`。
 
+## 2026-12-20 独立联机版 1.3.1 候选：同步单机 2.8.3 + 多人出发与丧尸入场修复（COMPAT / WIRE+ / OPERATIONAL）
+
+- **合并**：克隆分支 `coop/sync-2.8.3`（从 1.3.0 `5b71b4c9` 拉出）以 `--no-commit --no-ff` 合并单机 v2.8.3 `2c091cf4`，12 处冲突已解；未提交、未推送。带入百兽志兽窝、岚潮外溢降血与强度旋钮、Boss Rush 奖励箱与宠物出战修复、快速出发。
+- **合并适配**：快速出发在联机房间里不挂（`ModMapTravelSelection.OnOpen` 联机早返）。台账超 1500 行，11-29 签到减负、重铸定价两节逐字归档到 `archive/FIX_TRACKER_2026-11.md`。克隆缺的 12 个未受跟踪资源（快速出发预览图、合龙班装备图标与立绘、图标包）和物品 ID 表从主工作区补齐。
+- **修复**：玩家反馈「多人点 BossRush 没反应、丧尸客机是打不了怪的旁观者」，见 [CR-2026-12-20-C01～C03](CODE_REVIEW_FINDINGS.md)。关地图不再撤掉已开的准备投票，点击被拒或投票被撤时提示房主；房主阵亡回基地后换全新基地身份，能再出发；丧尸客机没带尸潮邀请函时直接提示本场旁观，房主也收到一句。
+- **验证**：
+  - 全量守卫 876 PASS，余 4 条红是克隆缺 ArtSource 与作者工程（LastShift 三条、Tidegate 碰撞），与 1.3.0 相同。
+  - 全量回归 205 / 209。`EntryAndReforgeCompatibility`、`ModeEntryPaymentDelivery` 的 `OnMapClosed` 替身改为返回 bool 并补 `HoldsMapVote` 后单跑通过；`EclipseBloomParticles`、`FieldAdventureVisuals` 是本机 Unity 编辑器许可证不可用（No valid Unity Editor license），与本次改动无关。
+  - 新改守卫与夹具逐条反向验证转红，按字节还原。宿主引用计数守卫因新增提示函数转红，客机提示改走同一个 `Say` 后回到基线。
+  - Dev 与正式真编译通过。正式版部署核心 `2FA603E8`、入口 `A2D9D72A`，与构建逐字节一致，102 个 Dev 标识全无，资源 89 包 SHA-256 核对通过；游戏目录 `info.ini` 版本 1.3.1、简介已手动同步、发布 ID 保留。
+- **隔离副本双端 L3**（房主、客机两个副本，真实原生投票与切图）：关地图后投票仍在，准备后一起到达、只扣一张票；房主阵亡（观战按 F8 进结算）回基地后已绑定，点 BossRush 开出两人投票并一起到达；客机没带邀请函时两端提示、不弹出征卷，带上后作为参战者入场。
+- **未验证**：点击被拒的提示没在实机触发过（L2 覆盖）；非参战旁观者能否打伤丧尸未测。房主阵亡、客机仍在原图时，客机撤离会在房主端留下只有房主一人的原生「前往地堡」投票，属原生模组行为，未改。兽窝只按房主位置醒来。
+- **工坊**：`tools/coop_release_info.ini` 升 1.3.1；三份工坊长说明改写为 1.3.1（双语 7296 字节），发布指南的更新说明同步；未上传。
+
+## 2026-12-20 玩家反馈三条：岚潮外溢开关、Boss Rush 掉箱、宠物出战（COMPAT / SCHEMA+）
+
+- **宠物出战（根因已证，COMPAT）：** 血脉目录的官方血脉取自 Boss 池过滤后的 `GetFilteredEnemyPresets()`；玩家关掉某个 Boss 后，已有的这只崽 `TryGet` 失败，出战被 `lineage_unknown` 静默挡下。`PetNestLineageCatalog` 加后备表（未过滤池、只收过滤池里没有的），`TryGet` 认它；`IsBossLineage` / `IsKnownLineage` 改走只查资格表的 `TryGetEligible`，掉新蛋和凝练口径不变；`PetNestLostCubs.IsKnown`、`CountKnownEggs` 改用 `TryGet`。
+- **岚潮外溢开关（按设计加强，加玩家旋钮，SCHEMA+）：** 新 ModConfig 滑条 `StormSurgeOfficialStrength` 0–100、默认 100（旧配置文件没这个字段按 100）；新文件 `Config/StormSurgeStrengthConfig.cs`（已登记编译清单与热更新白名单）。只管七张原版图的官方杂兵和区域首领：`StormSurgeRules.Blend` 收回多出来的生命、枪伤（保险之后）、近战与经验；强度 0 时杂兵和官方 Boss 都不额外掉岚晶。百兽志岚染、巢穴主、风痕、Mod 图不受影响。宿主 partial 预算未抬（19653 / 19654）。
+- **Boss Rush 掉箱（玩家场景未复现，加固模板挑选，COMPAT）：** HEAD 上 DemoChallenge、岚潮后、宠物抢最后一击、零号区 Boss Rush 四种场景实机都有 Boss 尸体箱与通关奖励箱。实测到的缺陷：模板缓存清空后，`FindObjectsOfTypeAll` 把运行时现造的箱子排在前面，第二个奖励箱抄的是地上上一局那只。`GetLootBoxTemplateWithLoader` / `GetDifficultyRewardLootBoxTemplate` 先只认干净的官方预制体（不在场景、开着、带模型、不是宠物背包），没有才退回旧口径；外壳模板跳过场景里的箱子；抄出来关着的 `SetActive(true)`。玩家那边的确切原因仍待日志（无间炼狱本就不掉箱、Mode D、掩体开关、第三方 Mod 都可能）。
+- **守卫与夹具：** `StormSurgeGuard` 钉旋钮接线（7 条新反向，合计 42 条全红）；`ModConfigOptionChangeGuard` 钉滑条接线（删白名单一行转红、按字节还原）；夹具 `BestiaryRules` 加 Blend 断言、`PetNestLineageNames` 加 4 条（两次反向）、`ArenaHostRemainder` 加模板挑选 3 条（删场景判断转红、按字节还原）。
+- **验证：** 全量守卫 841/841；正式编译通过（仅编译，未部署）；全量回归 175 + 1（ArenaHostRemainder 补桩后过），另 3 项补 DLL / Harmony / TEMP 路径后过，EclipseBloomParticles、FieldAdventureVisuals 两项是 Unity 授权客户端签名校验失败、与本次无关。
+- **隔离副本（L3，Dev）：** 关掉 `Character_Orange` 后它的崽基地跟随（2.1 m）、零号区 `HasCompanion=True`；零号区拾荒者旋钮 100 / 50 / 0 → 生命 493 / 260 / 28（含副本难度 0.8）；零号区 Boss Rush 连打两局，模板都是资源里的 `LootBox_DeliverBox_883`，两局 Boss 箱（8 件）与奖励箱（3 件）都在，截图可见奖励箱外壳。
+- **百科：** `system__storm_surge`、`config__overview` 中英同步，三条与下面的降血写进新的 `changelog__v2_8_3`（v2.8.2 已上传工坊，owner：「应该是2.8.3了」；目录 `catalog.tsv` 与中英总览、站点页同步，`info.ini` 升 2.8.3 并拷进游戏目录）；知识库 `遗种巢系统.md`、`鸭科夫百兽志.md`、`标准 BossRush 模式.md` 已更新。
+- **岚潮外溢降血（owner 同日问「是不是太肉了」，看过方案后拍板「按方案改」，COMPAT）：** 定血量时参照的是「官方枪重铸到一半、爆发秒伤、全中」再乘专家 ×2，拿原版枪的玩家打零号区拾荒者（616）要 30 发 MCX Spear。改法只改数，伤害不动：
+  - 原版七图官方杂兵的门槛公式不乘专家 ×2：`StormSurgeRules.OfficialGruntExpert` = 1，`GruntBuff` 加专家系数参数（默认 `GruntExpert` = 2），只经新口 `StormSurgeBuff.TryBuffOfficialGrunt`（写入点与 `DrainPendingBuff` 两处调）传 1。225–308 血（零号区拾荒者 616 → 308，37 号雇佣兵 450 → 225）。百兽志本体与 Mod 图守备队仍 ×2。
+  - 官方 Boss `BossHealthFactor` 30 → 14，与 `MapBossRules.ModHeadHealthFactor` 相同（艾力克斯 24000 → 11200）。死亡亡魂原先借这个数，改成自己的 `DeathWraithHealthFactor` = 30，不变。
+  - 补的岚晶按最终生命算：隔离副本里 6 只官方 Boss 自身掉落 6700–25500，×30 时也只有 Killa 补 1 个，×14 后都是 0；口口口口这类血厚的会少几个。
+  - 守卫：`StormSurgeGuard` 钉 `TryBuffOfficialGrunt` 单行转发、只有两处调用、专家系数原样进公式，新增 6 条反向（合计 48 条全红）。夹具 `BestiaryRules` 加原版图十行一半与 225–308、Boss ×14 各值，反向两次（杂兵改回 ×2 红在「是一半: 616」、Boss 改回 ×30 红在「×14 在 25% 时是 ×4.25」），按字节还原。
+  - 验证：全量守卫 841/841；`BestiaryRules`、`BestiaryItems` 回归通过；正式编译并部署，DLL `03acfeab…` 与游戏目录一致；站点构建通过。隔离副本（L3，Dev，难度 0.8）：拾荒者（45 血）36 → 238、伊格尼 / 弗里兹 / 校霸 ×14.00；低配拾荒者旋钮 100 / 50 / 0 → 246 / 137 / 28。正式 DLL 没在游戏里跑过。
+
 ## 2026-12-17 独立联机版 1.3.0 候选：同步单机 2.8.1（COMPAT / WIRE+ / OPERATIONAL）
 
 - **合并**：本地分支 `coop/sync-2.8.1`（从 1.2.0 `e9e79890` 拉出）合并单机 v2.8.1 `67721a6d`，合并基 `3e06bdb4`；未提交、未推送。带入百兽志、望月川、尸潮零通货与「崽不会死」等单机内容。
@@ -999,58 +1029,6 @@ owner：「名字是弹弓啥的武器也应该是弹弓才对」。原来家族
 - **L3 待 owner**（装上祝融，空地、靠墙、敌人刚好在火头处各喷一次）：ZR-FX-1 火流从喷口到火头连成一道扁扇，串珠或断档不合格；ZR-FX-2 喷口白黄、往前越来越红、尾端发暗成黑烟，整片纯白、方框硬边或尾端没烟不合格；ZR-FX-3（关键）敌人站在火刚好够到处会掉血并冒燎火，看着烧到却不掉血不合格；ZR-FX-4 火团纹理在翻动、相邻不同步，静止圆斑或整串同闪不合格；ZR-FX-5 拉长的火团顺着喷射方向，横着或斜着拉不合格；ZR-FX-6 火星向上飘、慢，像曳光弹不合格；ZR-FX-7 贴墙喷在墙面截住、顺墙溅开，穿墙不合格；ZR-FX-8 枪身不逐发后坐、镜头只有轻微持续震动；ZR-FX-9 拿到手一两秒后开火无卡顿，大型能量弹更亮更金。
 - 待 owner 定：会持续伤害的地面火池未做。
 
-## 2026-11-29 签到与好感照星露谷减负：漏签自动代签、每周两件礼、衰减每天 2 点不提示（玩家反馈「像网游上班」；COMPAT / SCHEMA+；L2 + 隔离正式与 Dev 真编译；L3 待 owner）
-
-- 依据：玩家「希望签到和好感优化一下，整得跟像网游似的上班一样挺累的」；owner「你按照星露谷来设计吧」。取星露谷两条：不来不罚、送礼按周不按天。
-- 签到（`DailyReportService`）：签过至少一次的存档，跨天时刚结束那天没签就由 `AutoSignMissedDay` 代签，签到墙不再清零；从没签过的新档仍走旧逻辑。代签与手动签到同一顺序（先冻结欠奖、满 30 格先翻期、推进计数、再冻结），`ResolveMilestoneSignDayIndex` 依赖的「本期连续签下来」照旧成立，欠奖身份不重不漏。代签只记账，奖励等下次打开报纸补发；每日小礼最多积 7 份（`DailyReportTuning.MaxMailboxDailyGifts`），里程碑每期 4 份不受限。状态行「连续 N 天」改为「累计签到 N 天」。
-- 好感：
-  - 送礼：同一位 NPC 同一天仍只收一件，另外每周最多 2 件（`AffinityConfig.GIFTS_PER_WEEK = 2`，周号 = `GameClock.Day / 7`），记账统一走 `AffinityManager.RecordGiftGiven`。`AffinityData` 追加 `giftWeekIndex`（缺省 -1）与 `giftsThisWeek`（缺省 0），旧档按 `lastGiftDay` 落在本周推断已送 1 件，`SetLastGiftDay(-1)` 与离婚一并清零。周额满了说新人设句 `gift_week_full`（叮当、羽织各一句，其余用通用句），今天送过的仍是原「明天再来」那批。钻石戒指不受周额限制，Lv.10 以上周额满时仍能打开选礼求婚。
-  - 衰减：`DAILY_DECAY_AMOUNT` 10 → 2，满级不掉，剧情里程碑下限与配偶 Lv.10 保护不变；撤掉「好久不见（N 天没来往，好感 -M）」提示与它的内存记账。
-  - 好感页签：列表行写「本周礼物 n/2」，红点不再亮；详情「今天」一节改名「来往」，满额时写几天后能再送。
-  - 节奏代价：天天送喜欢礼物的人原先一周 7 件、现在 2 件；只靠聊天 +30/天加每周两件 +80，Lv.1→Lv.10 约 43 个游戏日（原先每天送礼约 21 天）。经济面：代签让签过一次的玩家都拿到天天签的里程碑速率。
-- 回归：`ContentThirdReviewFixes/DailyReport` 原「断签清零」用例改为代签不清零，新增 `AutoSign`（新档不代签、无人值守 10 天按序记账、报箱封顶 7 + 1 份里程碑、打开报纸前不发、打开后补发并认领欠奖、清空报箱后再收、签满翻到第 2 期）；`NpcAuditFixes` 新增 `GiftAllowance`（跨周、存档往返、旧档推断、坏字段拒收、调试重置、克隆），`DecayFloor` 改每天 2 点并加满级不掉。反向：关代签、关报箱封顶、衰减改回 10、去满级下限、周计数卡住、关旧档推断，夹具六处均转红，按 SHA-256 还原。
-- F3 / 覆盖表：只读用例 `AFFINITY_DECAY_NOTICE_ACCUMULATE` 换成 `AFFINITY_DECAY_GENTLE`（300 点闲置 5 天扣 10、满级不扣）；`GameplayCoverage.json` 改 `M_RELATIONSHIP_01`、新增 `M_DAILY_03`。
-- 文档：中英 Wiki（日报、好感与婚姻、NPC 总览、新手第一步、总览，WikiContent 与 wiki-site 手改；在只含本次改动的隔离签出跑 sync，生成页与手改逐字一致，只差行尾）；repowiki 好感度框架核心、日报知识库各加 2026-11-29 一节；`docs/contracts.md` 记 `NPCAffinity` 两个新字段的 SCHEMA+ 与日报欠奖一句。更新日志没动，留给下一版。
-- 验证：全量守卫 802 条全过；全量执行回归 171 / 3，三项都是环境：`AuditCombatSeptember`、`SkyIslandCombatRuntime` 没设官方 DLL 环境变量（按 `tests/AGENTS.md` 设 `GAME_PATH` / `BOSSRUSH_GAME_MANAGED` / `BOSSRUSH_HARMONY_DLL` 后单跑通过），`FieldAdventureVisuals` 撞上另一会话同时开着同一个 Unity 工程（`HandleProjectAlreadyOpenInAnotherInstance` 与 Library 缓存搬移报错），等那个进程退出后单跑通过，合计 174 / 0。只含本次改动的隔离签出（HEAD `6e171748` + 本次 38 个文件，`GAME_PATH` 指 Managed 拷贝）正式真编译 0 错误 0 警告，产物含 `AutoSignMissedDay` / `RecordGiftGiven` / `BuildGiftLine`、不含 `TryConsumeDecayNotice` / `CanGiftToday`；Dev 真编译 0 错误，含 `AFFINITY_DECAY_GENTLE`。Wiki `vitepress build` 通过（共用工作区没跑整站同步）。本会话没有部署；09:43 另一会话从主工作区正式构建并部署过一次，游戏目录 DLL 因此已含本次与那个会话的未提交改动。
-- 实机清单（L3 待 owner）：
-  - [L3-STARDEW-01] 签过一次后，在基地或局内连着过一整个游戏日不开报箱，再打开：签到墙多签了一格、没有清零，漏的那天的签到小礼在报箱里。不合格：本期格子回到 0 或少一格。
-  - [L3-STARDEW-02] 连续很多天不开报箱再打开：报箱里每日小礼最多 7 份，碰到的里程碑格也在。不合格：小礼超过 7 份，或里程碑奖励丢了 / 重复发。
-  - [L3-STARDEW-03] 给叮当送一件喜欢的，隔天再送一件，第三天再送：第三次说「宝贝盒子都快合不上盖了」一类周满台词，好感页写「本周礼物 2/2，N 天后能再送」。不合格：第三件照收，或说的是「明天再来」。
-  - [L3-STARDEW-04] Lv.10 未婚、本周礼物已满时对叮当或羽织送钻石戒指：能打开选礼并求婚。不合格：被周额挡住。
-  - [L3-STARDEW-05] 不聊天过几天：好感只少几点，聊天时不弹「好久不见」；Lv.10 的 NPC 不掉。好感页列表不再亮红点。不合格：一天掉 10 点以上、仍弹提示、满级掉分或红点还亮。
-
-## 2026-11-29 重铸幅度拉满改为 1 倍价值、保底 80 倍必中（玩家价格建议，owner 选乙档；COMPAT；L2 + 隔离正式真编译；L3 待 owner）
-
-- 依据：玩家建议「重铸幅度+词条倾向加起来, 差不多等同于原价或原价2倍就好」「一个最低级102的包包重铸拉满都会变天文数字」，并认为 ±50% 上下限已经平衡、唯一离谱的是价钱；owner 看完甲 / 乙 / 丙三档对比后「按乙档改」。
-- 原因：倾向拉满本来就是 0.5 倍价值；贵的是幅度拉满，即把概率补到 100% 所需的钱。旧对数分段（1 / 10 / 100 倍）下要 10～61 倍价值，本身概率低的低档物品倍数反而最高：手续费 102（价值约 1 万）的 2 档包拉满约 40 万。
-- 改动：
-  - `ReforgeSystem.cs`：删 `MoneyBonus` 与 `MONEY_BONUS_TIER*`；新增 `FULL_MAGNITUDE_VALUE_MULTIPLIER = 1`、`GetFullMagnitudeCost`（价值 × 1，不低于手续费，无效价值回退 1 万）、`MagnitudeFill`（投入 ÷ 拉满，夹到 0～1）。`FinalProbability = p_item + (1 − p_item) × MagnitudeFill`，拉满时恰为 100%；`GetProbabilityDescription` 同口径。
-  - 界面：`ResetUIState` / `UpdateUIStateKeepSlider` 的幅度滑块上限改读 `GetFullMagnitudeCost`；删逆算 `CalculateMoneyForBonus` 与 `ReforgeUIManager.cs` 末尾的孤立注释，顺手把两处「物品价值的1/10」手续费注释改成 1/100。倾向费用不变（0.5 倍价值），两个滑块都拉满一次最多 1.5 倍价值。丧尸模式临时叮当用净化点付同一个数，一起变便宜，和价值的比例不变。
-  - 保底：`PITY_GUARANTEE_VALUE_MULTIPLIER` 200 → 80，幅度拉满每次推进 1.25、连洗 80 次必中；`PITY_MAX_STEP` 25 留作防御（界面投不到）。进度单位不变，旧档进度照读，不改存档。
-- 数值（同一套生产公式按 6 档、价值 4 万精确期望，6 条全满、出一条锁一条，不含冷淬液；与 11-27 表的只付手续费行差几十次，是品质档位假设不同）：
-
-  | 场景 | 11-27 定稿 | 乙档（本次） |
-  | --- | --- | --- |
-  | 幅度、倾向全拉满 | 10 次 / 589 万 | 32 次 / 191 万 |
-  | 每次投 1 倍价值、倾向拉满 | 60 次 / 362 万 | 同上一行（1 倍就是拉满） |
-  | 幅度拉满、倾向居中 | — | 33 次 / 132 万 |
-  | 幅度投一半、倾向拉满 | — | 52 次 / 207 万 |
-  | 只付手续费、倾向居中 | 708 次 / 28 万 | 524 次 / 21 万 |
-  | 价值 50 万（8 档）全拉满 | 13 次 / 6744 万 | 32 次 / 2389 万 |
-  | 手续费 102 的包（2 档）全拉满 | 5 次 / 192 万 | 32 次 / 49 万 |
-
-  - 每次全拉满：包 40.2 万 → 1.5 万，价值 2 万的武器 44 万 → 3 万，4 万 57.6 万 → 6 万，50 万 525 万 → 75 万。单条属性平均约 20 次顶格。甲档（60 次必中）4 万武器约 27 次 / 160 万，丙档（100 次）约 37 次 / 220 万。
-  - 取舍：倾向费用不推保底，只想刷满时倾向居中更省；只付手续费硬洗仍最省钱，但要 500 次上下。
-- 守卫：`EntryAndReforgeCompatibilityGuard` 保底倍数改钉 80；价格分段断言换成拉满倍数 1、旧分段与 `MoneyBonus(` 不得残留、`FinalProbability` 补齐公式、`MagnitudeFill` 夹紧、拉满价不低于手续费、两处滑块上限读拉满价、界面无 `CalculateMoneyForBonus`。反向：拉满倍数改 10、保底改回 200、去掉 `(1 − p_item)`、去掉夹紧、去掉手续费下限、保留滑块那支改回 `maxMoney`，守卫六处均转红，第一、二、四、五处夹具也转红（第三、六处只跑守卫）；均按字节还原。
-- 回归：`EntryAndReforgeCompatibility` 新抽 `GetBaseCost(float)`、`GetFullMagnitudeCost`、`MagnitudeFill` 与核心的 int 常量，新增拉满价用例（价值即拉满价、手续费下限、无效值回退、手续费填 1%、一半填一半、超额封顶、无投入为 0）；保底步长用例改为 0.0125 / 1.25 / 12.5，`ReforgeOnce` 默认投 80（仍每次 +1），超额与按比例用例改投 2000 / 1000；`Mathf` 替身补 `RoundToInt`、`Clamp01`、int `Max`。
-- Wiki：中英重铸页（WikiContent 与 wiki-site 四份手改）改投入金额段、实用建议、保底与使用建议；顺手把回火液「库存 3、每次开店重置」改成每个游戏日补到 10 瓶（与叮当页、代码一致）。更新日志没动：owner 11-29 确认 v2.7.1 已上传工坊，这条留给下一版更新日志；2.7.1 日志与总览里的 200 倍保底是当时线上的事实，不改。repowiki：重铸系统两篇与叮当一篇同步。
-- 验证：全量守卫 802 条全过；执行回归 `EntryAndReforgeCompatibility` PASS；Wiki 站点 vitepress 构建通过（共用工作区，没跑整站同步）；干净签出（HEAD `4ea3dff6` + 本次 8 个代码 / 测试文件）正式真编译 0 错误 0 警告，`GAME_PATH` 指 Managed 拷贝，产物含 `GetFullMagnitudeCost` / `MagnitudeFill`、不含 `MoneyBonus`，游戏目录 DLL 哈希前后一致。未部署：共用工作区里另一会话的祝融改动尚未提交。
-- 实机清单：
-  - [L3-REFORGE-PRICE-04] 叮当重铸台放手续费约 100 的包（价值约 1 万）：幅度滑块最右端约 1 万（以前约 40 万），拉满时幅度显示 100%；倾向拉到头后总计约 1.5 万。不合格：拉满仍是几十万，或拉满不到 100%。
-  - [L3-REFORGE-PRICE-05] 价值约 4 万的武器两个滑块都拉满连续重铸：每次扣约 6 万，单条没固定的属性平均约 20 次出金色 Max，最慢第 80 次必出。不合格：每次扣款明显高于 1.5 倍价值，或 80 次还不出。
-  - [L3-REFORGE-PRICE-06] 拉满重铸一次后不关界面接着洗：滑块停在拉满、上限不变。不合格：滑块跳回最低或上限变了。
-  - 11-27 一节的 [L3-REFORGE-PRICE-01]（幅度 50% 约 2 万、拉满约 91 万）与 [L3-REFORGE-PRICE-02]（每次投 10 倍价值）已被本节取代，不再适用。
-
 ## 2026-10-21 丧尸模式专项审查与修复（COMPAT，L1/L2，未部署）
 
 本轮修复五项新发现与一项既有问题：CR-2026-10-21-004 撤离工厂接受结算回执后才返程；005 现金到账先提交点数、异常时核对官方余额，通知故障不重复发钱；006 开波回收已销毁星点登记，即使实体掉落列表为空也执行；007 三种预警自然过期补结算，避免低帧率漏触发；008 骚扰弹按帧轨迹检测并停在原目标点；CR-2026-10-20-001 三叉/散射移除二次削伤，保留选卡代价。Mode F 未提供新回执时沿用既有工厂行为，新增字段为可选、无存档格式变化。
@@ -1075,6 +1053,8 @@ L3 验收：Z1，单弹枪选三叉/散射后对同种敌人比较全中伤害�
 
 ## 归档索引
 
+- 2026-11-29 签到与好感照星露谷减负：漏签自动代签、每周两件礼、衰减每天 2 点不提示（玩家反馈「像网游上班」；COMPAT / SCHEMA+；L2 + 隔离正式与 Dev 真编译；L3 待 owner）（2026-12-20 联机版同步 2.8.3 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
+- 2026-11-29 重铸幅度拉满改为 1 倍价值、保底 80 倍必中（玩家价格建议，owner 选乙档；COMPAT；L2 + 隔离正式真编译；L3 待 owner）（2026-12-20 联机版同步 2.8.3 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-09-30 天空岛第二轮：Mod 武器进池、去浮空字、NPC 单气泡、航路任务点了没反应（COMPAT，L1/L2）（2026-12-17 联机版同步 2.8.1 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-09.md`
 - 2026-11-13 独立联机版 1.1.0：同步主线与 COOP 1.4.8.1（COMPAT / SCHEMA+ / WIRE+ / OPERATIONAL；L1/L2）（2026-12-17 联机版同步 2.8.1 时逐字归档：1.2.0 已取代） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-28 祝融喷火器对照官方源码审核全修：小明货架自己找商店、登记写失败留警告、Wiki 补技术中心（COMPAT；L1/L2 + 正式真编译部署；L3 待 owner）（2026-12-17 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`

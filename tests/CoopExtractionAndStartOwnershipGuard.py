@@ -69,6 +69,13 @@ def main():
     ]
     failures = [signature + " missing " + token for path, signature, token in checks if token not in body(path, signature)]
     assert "ZombieModeLifecyclePhase.WaitingStarterChoice" not in body(z, "private bool RegisterCoopZombieStarter("), "original Active late admission must remain legal"
+    # 客机没带尸潮邀请函：先说清本场旁观、带原因退出，再也不弹出征卷；预检失败同样说原因，房主只听一次。
+    world = body(z, "private void ApplyCoopZombieWorld(")
+    no_invitation = 'if (!HasZombieModeInvitationForCoopAdmission()) { coopZombieAdmissionCommit = null; coopZombieAdmissionPending = false; coopZombieDeclinedRun = state.Run; SendCoopZombieCommand("decline", CoopZombieDeclineNoInvitation); NotifyCoopZombieEntryDeclined(ZombieModeFailureReason.InvitationMissing); return; }'
+    assert no_invitation in world and world.index(no_invitation) < world.index("ShowZombieModeCashInvestmentPrompt(commitAdmission"), "a guest without an invitation is told before any departure sheet"
+    assert 'SendCoopZombieCommand("decline", reason == ZombieModeFailureReason.InvitationMissing ? CoopZombieDeclineNoInvitation : 0); NotifyCoopZombieEntryDeclined(reason);' in world, "failed admission prechecks explain the spectator state"
+    decline = body(z, "private void ExecuteCoopZombieCommand(")
+    assert 'bool firstDecline = coopZombieDeclinedAssets.Add(participantKey);' in decline and 'if (firstDecline && command.Value == CoopZombieDeclineNoInvitation) Duckov.UI.NotificationText.Push(L10n.T("BossRush_ZombieMode_Coop_TeammateNoInvitation"));' in decline, "the host hears a missing invitation once"
     select = body("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "public void SelectZombieModeStarterLoadout(")
     assert select.index('SendCoopZombieCommand("starter")') < select.index("CommitCoopZombieStarterIfConfirmed(runId)") < select.index("GrantZombieModeStarterLoadout(loadout)"), "network selection must await host; solo keeps original grant"
     for failure in failures:

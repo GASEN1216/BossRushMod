@@ -88,18 +88,6 @@ namespace BossRush
             ModBehaviour.DevLog("[Moonwatch] 岗位附近找不到空位 " + id);
         }
 
-        private static string PatrolSource(Post p)
-        {
-            switch (p.Field)
-            {
-                case 27: case 30: case 65: case 118: case 146: case 147: return "EnemyPreset_Scav_low_ak74";
-                case 31: case 32: case 33: case 35: case 60: case 62: case 63: case 66:
-                case 119: case 121: case 122: return "EnemyPreset_Scav_low";
-                case 34: return p.Id == "field-34" ? "EnemyPreset_Scav_Melee" : "EnemyPreset_Scav";
-                default: return null;
-            }
-        }
-
         private void Rouse(Post p)
         {
             if (!p.Napping) return;

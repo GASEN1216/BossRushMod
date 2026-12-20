@@ -31,7 +31,7 @@ namespace UnityEngine
     public static class Random { public static float value; }
     public static class Debug { public static void Log(object text) { } public static void LogWarning(object text) { } public static void LogError(object text) { } }
     public static class Application { public static bool isPlaying = true; }
-    public static class Time { public static float unscaledTime { get; set; } }
+    public static class Time { public static float unscaledTime { get; set; } public static int frameCount { get; set; } }
     public static class Mathf { public static int Min(int a, int b) { return Math.Min(a, b); } public static float Max(float a,float b) { return Math.Max(a,b); } }
 }
 namespace Saves { public static class SavesSystem { public static int CurrentSlot = 1; public static event Action OnSetFile, OnSaveDeleted; public static void SetFile() { if(OnSetFile!=null)OnSetFile(); } public static void Delete() { if(OnSaveDeleted!=null)OnSaveDeleted(); } } }
@@ -189,7 +189,7 @@ namespace BossRush
         internal static void DevLog(string text) { }
         internal static void CriticalLog(string text) { Console.WriteLine(text); } internal static void CriticalLog(string key,string text) { Console.WriteLine(text); }
         internal bool IsAnyBossRushLikeModeActive() { return false; } internal static bool IsModeHRunInProgressSafe() { return false; } internal void SafeExitFromModeH() { }
-        internal void ShowMessage(string text) { if (Probe.ThrowMessage) throw new Exception("message notification"); }
+        internal void ShowMessage(string text) { Probe.Messages++; if (Probe.ThrowMessage) throw new Exception("message notification"); }
         internal bool IsModeHConfiguredEnabled() { return true; }
         internal bool HasLegacyModeConflictForModeH(out string reason) { reason = null; return false; }
         internal void OpenModeHMapSelection() { Opens++; BossRushMapSelectionHelper.MarkEntryFlowFromMapSelectionUi(BossRushPendingEntryKind.ModeH); Planned = true; }

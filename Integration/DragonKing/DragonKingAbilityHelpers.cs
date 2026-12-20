@@ -305,18 +305,6 @@ namespace BossRush
     /// </summary>
     public class BossAIController
     {
-        // ========== 静态缓存（避免重复反射） ==========
-
-        /// <summary>
-        /// 缓存的NodeCanvas.BehaviourTree类型
-        /// </summary>
-        private static System.Type cachedBehaviourTreeType = null;
-
-        /// <summary>
-        /// 缓存的NodeCanvas.Framework.Behaviour类型的enabled属性
-        /// </summary>
-        private static System.Reflection.PropertyInfo cachedBehaviourEnabledProperty = null;
-
         // ========== 实例变量 ==========
 
         /// <summary>
@@ -335,30 +323,19 @@ namespace BossRush
         private AI_PathControl cachedPathControl;
 
         /// <summary>
-        /// NodeCanvas行为树引用集合（需要禁用以阻止行为树重新拿枪）
+        /// 这个角色的停手计数与原状（挂在角色上，同一角色的几个 BossAIController 共用，见 BossAIPauseLease）。
         /// </summary>
-        private List<Component> behaviourTrees = new List<Component>();
+        private BossAIPauseLease lease;
 
         /// <summary>
-        /// 是否已暂停
+        /// 是否已暂停（这一个控制器有没有按着；别的控制器可能也按着）
         /// </summary>
         public bool IsPaused { get; private set; }
-
-        /// <summary>
-        /// Pause 前保存的 defaultWeaponOut 原始值，Resume 时恢复
-        /// </summary>
-        private bool savedDefaultWeaponOut;
-
-        /// <summary>
-        /// Pause 前 AI 正在打的目标。技能释放期间 AI 被暂停、searchedEnemy 被清空；Mode E / 鸭王杯这类「按 AI 仇恨找目标」
-        /// 的模式靠它在暂停期间继续锁定同一个对手，Resume 时原样还给 AI（2026-09-29：龙皇技能放到一半丢目标）。
-        /// </summary>
-        private DamageReceiver savedSearchedEnemy;
 
         /// <summary>暂停期间仍然存活的原目标；没暂停或原目标已倒返回 null。</summary>
         public DamageReceiver PausedTarget
         {
-            get { return IsPaused && IsLiveReceiver(savedSearchedEnemy) ? savedSearchedEnemy : null; }
+            get { return IsPaused && lease != null && IsLiveReceiver(lease.SavedSearchedEnemy) ? lease.SavedSearchedEnemy : null; }
         }
 
         internal static bool IsLiveReceiver(DamageReceiver receiver)
@@ -401,54 +378,7 @@ namespace BossRush
             // 获取AI路径控制组件（关键组件）
             cachedPathControl = bossCharacter.GetComponentInChildren<AI_PathControl>();
 
-            // 获取所有NodeCanvas行为树（使用缓存的类型来避免重复反射）
-            if (cachedAI != null)
-            {
-                CacheBehaviourTreeTypes();
-
-                if (cachedBehaviourTreeType != null)
-                {
-                    // 通过反射获取行为树字段
-                    var fields = cachedAI.GetType().GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-                    foreach (var field in fields)
-                    {
-                        if (field.FieldType == cachedBehaviourTreeType)
-                        {
-                            var tree = field.GetValue(cachedAI) as Component;
-                            if (tree != null)
-                            {
-                                behaviourTrees.Add(tree);
-                            }
-                        }
-                    }
-                }
-            }
-
-            Log($"AI控制器初始化完成 - AI:{(cachedAI != null)}, PathControl:{(cachedPathControl != null)}, BehaviourTrees:{behaviourTrees.Count}");
-        }
-
-        /// <summary>
-        /// 缓存NodeCanvas相关类型（只反射一次）
-        /// </summary>
-        private static void CacheBehaviourTreeTypes()
-        {
-            if (cachedBehaviourTreeType != null) return;
-
-            try
-            {
-                cachedBehaviourTreeType = System.Type.GetType("NodeCanvas.BehaviourTrees.BehaviourTree, NodeCanvas");
-
-                // 缓存Behaviour.enabled属性
-                var behaviourType = System.Type.GetType("NodeCanvas.Framework.Behaviour, NodeCanvas");
-                if (behaviourType != null)
-                {
-                    cachedBehaviourEnabledProperty = behaviourType.GetProperty("enabled");
-                }
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog($"[DragonKing] [WARNING] 缓存Behaviour.enabled属性异常: {e.Message}");
-            }
+            Log($"AI控制器初始化完成 - AI:{(cachedAI != null)}, PathControl:{(cachedPathControl != null)}");
         }
 
         /// <summary>
@@ -467,44 +397,47 @@ namespace BossRush
                     return;
                 }
 
-                if (cachedAI != null)
+                lease = bossCharacter.GetComponent<BossAIPauseLease>();
+                if (lease == null) lease = bossCharacter.gameObject.AddComponent<BossAIPauseLease>();
+                // 先记账再动手：中途抛异常也能被 Resume 配平，不会永远按着。
+                bool first = lease.Holders++ == 0;
+                IsPaused = true;
+                if (!first)
                 {
-                    // 停止AI移动（清除寻路路径）
-                    cachedAI.StopMove();
-
-                    // 收起武器（停止射击行为），保存原始值以便 Resume 恢复
-                    savedDefaultWeaponOut = cachedAI.defaultWeaponOut;
-                    cachedAI.PutBackWeapon();
-                    cachedAI.defaultWeaponOut = false;
-
-                    // 清除目标（先记下来，技能期间与 Resume 时还要用）
-                    savedSearchedEnemy = cachedAI.searchedEnemy;
-                    cachedAI.searchedEnemy = null;
-                    cachedAI.aimTarget = null;
-                    cachedAI.noticed = false;
-
-                    // 禁用AI控制器
-                    cachedAI.enabled = false;
+                    Log("别处已经让它停手（叠加一层）");
                 }
-
-                // 关键：禁用AI_PathControl组件
-                // 这会阻止其Update()每帧调用SetMoveInput()，无需额外Update监听
-                if (cachedPathControl != null)
+                else
                 {
-                    cachedPathControl.enabled = false;
-                }
-
-                // 关键：禁用所有NodeCanvas行为树
-                // 行为树可能会独立运行并让Boss重新拿枪，必须禁用
-                foreach (var tree in behaviourTrees)
-                {
-                    if (tree != null)
+                    if (cachedAI != null)
                     {
-                        if (cachedBehaviourEnabledProperty != null && cachedBehaviourEnabledProperty.CanWrite)
-                        {
-                            cachedBehaviourEnabledProperty.SetValue(tree, false);
-                        }
+                        // 停止AI移动（清除寻路路径）
+                        cachedAI.StopMove();
+
+                        // 收起武器（停止射击行为），保存原始值以便 Resume 恢复
+                        lease.SavedDefaultWeaponOut = cachedAI.defaultWeaponOut;
+                        cachedAI.PutBackWeapon();
+                        cachedAI.defaultWeaponOut = false;
+
+                        // 清除目标（先记下来，技能期间与 Resume 时还要用）
+                        lease.SavedSearchedEnemy = cachedAI.searchedEnemy;
+                        cachedAI.searchedEnemy = null;
+                        cachedAI.aimTarget = null;
+                        cachedAI.noticed = false;
+
+                        // 禁用AI控制器
+                        cachedAI.enabled = false;
                     }
+
+                    // 关键：禁用AI_PathControl组件
+                    // 这会阻止其Update()每帧调用SetMoveInput()，无需额外Update监听
+                    if (cachedPathControl != null)
+                    {
+                        cachedPathControl.enabled = false;
+                    }
+
+                    // 关键：暂停官方行为树 / 状态机，否则它会让 Boss 重新拿枪、边放招边开火
+                    PauseGraphs();
+                    lease.Watch(bossCharacter, true);
                 }
 
                 // 停止角色移动输入
@@ -514,7 +447,6 @@ namespace BossRush
                 // 停止射击
                 bossCharacter.Trigger(false, false, false);
 
-                IsPaused = true;
                 Log("AI已暂停");
             }
             catch (Exception e)
@@ -530,9 +462,18 @@ namespace BossRush
         public void Resume(CharacterMainControl playerCharacter = null)
         {
             if (!IsPaused) return;
+            IsPaused = false;
 
             try
             {
+                // 别的控制器还按着（头目出招中又被望月川道具震晕，或反过来）：只减一层，最后一个松手的才真恢复。
+                if (lease == null || --lease.Holders > 0)
+                {
+                    Log("别处还让它停着（减一层）");
+                    return;
+                }
+                lease.Holders = 0;
+
                 // 重新启用AI_PathControl组件
                 if (cachedPathControl != null)
                 {
@@ -546,7 +487,7 @@ namespace BossRush
                     // 恢复 Pause 前保存的 defaultWeaponOut 原始值
                     // 近战 Boss（幽灵女巫等）需要 true 才能在技能间隙正常攻击
                     // 远程 Boss（龙王等）原始值本身为 false，恢复后不受影响
-                    cachedAI.defaultWeaponOut = savedDefaultWeaponOut;
+                    cachedAI.defaultWeaponOut = lease.SavedDefaultWeaponOut;
 
                     // 恢复目标追踪
                     // 传进来的目标可能已经倒了（龙裔复活 / 换阶段时对手刚死）：死目标写回去 AI 就不会再索敌。
@@ -555,28 +496,19 @@ namespace BossRush
                         cachedAI.searchedEnemy = playerCharacter.mainDamageReceiver;
                         cachedAI.noticed = true;
                     }
-                    else if (IsLiveReceiver(savedSearchedEnemy))
+                    else if (IsLiveReceiver(lease.SavedSearchedEnemy))
                     {
                         // 不传目标（Mode E / 鸭王杯）：还给 AI 暂停前的那个对手，不让它重新从零索敌
-                        cachedAI.searchedEnemy = savedSearchedEnemy;
+                        cachedAI.searchedEnemy = lease.SavedSearchedEnemy;
                         cachedAI.noticed = true;
                     }
-                    savedSearchedEnemy = null;
                 }
+                lease.SavedSearchedEnemy = null;
 
-                // 重新启用所有NodeCanvas行为树
-                foreach (var tree in behaviourTrees)
-                {
-                    if (tree != null)
-                    {
-                        if (cachedBehaviourEnabledProperty != null && cachedBehaviourEnabledProperty.CanWrite)
-                        {
-                            cachedBehaviourEnabledProperty.SetValue(tree, true);
-                        }
-                    }
-                }
+                // 让暂停的官方行为树 / 状态机接着跑（先退订，免得自己的 StartBehaviour 又被拦回去）
+                lease.Watch(bossCharacter, false);
+                ResumeGraphs();
 
-                IsPaused = false;
                 Log("AI已恢复");
             }
             catch (Exception e)
@@ -590,10 +522,45 @@ namespace BossRush
         /// </summary>
         public void Cleanup()
         {
+            // 按着就松一层；最后一层只退订、清记录，不恢复（宿主在收尾，不再让它动）。
+            if (IsPaused && lease != null && --lease.Holders <= 0) lease.Release();
+            lease = null;
             bossCharacter = null;
             cachedAI = null;
             cachedPathControl = null;
             IsPaused = false;
+        }
+
+        private void PauseGraphs()
+        {
+            if (cachedAI == null) return;
+            try
+            {
+                foreach (var owner in cachedAI.GetComponentsInChildren<NodeCanvas.Framework.GraphOwner>(true))
+                {
+                    if (owner == null || !owner.isRunning || owner.isPaused || lease.PausedGraphs.Contains(owner)) continue;
+                    owner.PauseBehaviour();
+                    lease.PausedGraphs.Add(owner);
+                }
+            }
+            catch (Exception e)
+            {
+                Log($"[WARNING] 暂停官方行为树失败: {e.Message}");
+            }
+        }
+
+        private void ResumeGraphs()
+        {
+            try
+            {
+                foreach (var owner in lease.PausedGraphs)
+                    if (owner != null && owner.isActiveAndEnabled && owner.isPaused) owner.StartBehaviour();
+            }
+            catch (Exception e)
+            {
+                Log($"[WARNING] 恢复官方行为树失败: {e.Message}");
+            }
+            lease.PausedGraphs.Clear();
         }
 
         /// <summary>
@@ -621,6 +588,69 @@ namespace BossRush
             {
                 Initialize();
             }
+        }
+    }
+
+    /// <summary>
+    /// 一个角色上的「停手」按人头计数（2026-12-18 复审）。同一角色可能同时有好几个 BossAIController：
+    /// 头目自己出招时的暂停、望月川道具的震晕。以前各记各的原状，先松手的那个会把官方 AI 和行为树提前放出来（出招途中又开枪），
+    /// 后松手的再把别人改过的 defaultWeaponOut 写回去。现在第一个 Pause 真停、原状只记一次，最后一个 Resume 才真恢复。
+    ///
+    /// 出招时暂停的是 AI 子物体上的 NodeCanvas GraphOwner（官方行为树 / 状态机）。2026-12-18 之前按 AICharacterController 的
+    /// BehaviourTree 字段找「组件」，那些字段是图资源不是组件，一个都找不到，官方 FSM 照跑、边放招边开火
+    /// （望月川合龙班实机：收波途中端着 RPK 连开）。owner 拍板「修，全部头目一起」：只暂停不停用，恢复时原样接着跑。
+    ///
+    /// 暂停期间盯着官方图的启停（静态事件 GraphOwner.onOwnerBehaviourStateChange）：官方 SetPosition 会把角色关一下再开，
+    /// GraphOwner.OnEnable 随即 StartBehaviour，暂停就被解开（放招中途瞬移后官方 FSM 又跑起来，2026-12-18 实机抓到调用栈）；
+    /// 被重新启动的立刻再暂停。角色倒下或销毁就退订，不会挂在静态事件上。
+    /// </summary>
+    internal sealed class BossAIPauseLease : MonoBehaviour
+    {
+        internal int Holders;
+        internal bool SavedDefaultWeaponOut;
+        internal DamageReceiver SavedSearchedEnemy;
+        internal readonly List<NodeCanvas.Framework.GraphOwner> PausedGraphs = new List<NodeCanvas.Framework.GraphOwner>();
+        private CharacterMainControl character;
+        private bool watching;
+
+        internal void Watch(CharacterMainControl who, bool on)
+        {
+            character = who;
+            if (on == watching) return;
+            watching = on;
+            if (on) NodeCanvas.Framework.GraphOwner.onOwnerBehaviourStateChange += OnGraphStateChanged;
+            else NodeCanvas.Framework.GraphOwner.onOwnerBehaviourStateChange -= OnGraphStateChanged;
+        }
+
+        /// <summary>收尾：退订、清记录、归零（不恢复）。</summary>
+        internal void Release()
+        {
+            Watch(character, false);
+            PausedGraphs.Clear();
+            SavedSearchedEnemy = null;
+            Holders = 0;
+        }
+
+        private void OnGraphStateChanged(NodeCanvas.Framework.GraphOwner owner)
+        {
+            // 宿主没了就收尾，倒下就先退订（都放在名单过滤之前：倒下、销毁后它自己的图不一定再触发事件）。
+            // 倒下只退订不清记录：万一被救回来（龙裔复活），最后一个 Resume 还能把图放出来。
+            if (this == null || character == null) { Release(); return; }
+            if (character.Health == null || character.Health.IsDead) { Watch(character, false); return; }
+            if (Holders <= 0 || owner == null || !PausedGraphs.Contains(owner)) return;
+            try
+            {
+                if (owner.isRunning && !owner.isPaused) owner.PauseBehaviour();
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[BossAI] 瞬移后重新暂停官方行为树失败: " + e.Message);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            Release();
         }
     }
 

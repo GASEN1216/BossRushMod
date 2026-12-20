@@ -86,7 +86,19 @@ def main():
     notify_patch = '[HarmonyPatch(typeof(MapSelectionView), "NotifyEntryClicked", new Type[] { typeof(MapSelectionEntry), typeof(PointerEventData) })]'
     notify_header = helper[helper.index(notify_patch):helper.index("internal static bool BeforeNotify(")]
     assert "[HarmonyPrefix, HarmonyPriority(Priority.First)]" in notify_header, "notify capture must precede the installed native authority prefix"
-    need(helper, "internal static void CancelUnstartedMapSelection()", "BossRushCoopMapPaymentCompatibility.OnMapClosed()")
+    need(helper, "internal static void CancelUnstartedMapSelection()", "if (BossRushCoopMapPaymentCompatibility.OnMapClosed()) return;")
+    # 房主开出的全员准备投票不随关地图撤销：条目留到投票结束再恢复，并补做让过的取消清理。
+    need(payment, "internal static bool HoldsMapVote()", "value.VoteBound", "value.State == Phase.Captured", "!value.CancelRequested", "owner.Current(value, true)")
+    closed = need(payment, "internal static bool OnMapClosed()", "if (HoldsMapVote()) return true;", 'owner.Reject(value, "map_closed")')
+    assert closed.index("HoldsMapVote()") < closed.index('"map_closed"'), "a held ready vote is never rejected by closing the map"
+    watch = need(helper, "private static System.Collections.IEnumerator WatchMapSelectionViewClose(", "while (BossRushCoopMapPaymentCompatibility.HoldsMapVote())", "RestoreHiddenEntries();", "if (heldVote) CancelUnstartedMapSelection();")
+    assert watch.index("HoldsMapVote()") < watch.index("RestoreHiddenEntries();") < watch.index("if (heldVote)"), "held entries stay until the vote ends; deferred cleanup runs after"
+    # 出发被拦不再静默：房主同帧点击被拒、或大家看到的投票被撤，都提示房主。
+    allow = need(payment, "private bool Allow(", "!allowed && ownClickFrame == UnityEngine.Time.frameCount", "ownClickFrame = -1", "Say(L10n.T(")
+    need(payment, "private static bool BeforeVote(", 'return owner.Allow(__5 != "OnPointerClick" || owner.refusedScene != __0)', "return owner.Allow(false)", "return owner.Allow(value.State == Phase.Captured && value.Receipt.IsCurrent())")
+    need(payment, "internal static void RejectSelected(", "owner.ownClickFrame = owner.ownClick ? UnityEngine.Time.frameCount : -1")
+    reject = need(payment, "private void Reject(", "bool visible = value.VoteBound && !value.CancelRequested", "if (visible) Say(L10n.T(")
+    assert reject.index("bool visible") < reject.index("CancelSelection();"), "visibility is judged before this rejection marks the selection cancelled"
     assert "mapPaymentCompatibility.Install();" in transport and "mapPaymentCompatibility.Dispose();" in transport, "transport owns native payment patch lifetime"
     need(lease, "public override void OnUpdate(", "BossRushCoopMapPaymentCompatibility.TickRefunds()")
     print("CoopMapPaymentGuard: PASS")

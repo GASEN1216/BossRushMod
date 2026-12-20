@@ -133,9 +133,17 @@ internal static class SceneIdentityProgram
         using (var scope = new Scope(true, false))
         {
             scope.Load();
-            Check(!string.IsNullOrEmpty(scope.Identity.LocalToken), "host first local base load establishes the room scene");
+            string bootstrap = scope.Identity.LocalToken;
+            Check(!string.IsNullOrEmpty(bootstrap), "host first local base load establishes the room scene");
             scope.Load(handle: 30);
-            Check(scope.Identity.LocalToken == null, "later unapproved base reload cannot reuse bootstrap identity");
+            Check(!string.IsNullOrEmpty(scope.Identity.LocalToken) && !scope.Identity.Matches(bootstrap),
+                "host unapproved base return (death) starts a fresh base identity, never the bootstrap one");
+            string returned = scope.Identity.LocalToken;
+            scope.Load("GroundZero", 40);
+            Check(scope.Identity.LocalToken == null, "host unapproved non-base load still stays unbound");
+            scope.Load(handle: 50);
+            Check(!string.IsNullOrEmpty(scope.Identity.LocalToken) && !scope.Identity.Matches(returned) && !scope.Identity.Matches(bootstrap),
+                "every unapproved host base return gets its own identity");
         }
 
         using (var scope = new Scope(true))
@@ -161,7 +169,9 @@ internal static class SceneIdentityProgram
             SceneNet.Instance.sceneTargetId = "Base"; SceneNet.Instance.sceneSaveToFile = true; CoopTool.FailSend = true;
             try { SceneNet.Instance.BroadcastBegin(); throw new Exception("expected native send failure"); } catch (InvalidOperationException) { }
             Check(CoopTool.Wire.Count == 1, "marker can exist if actual native send throws");
-            scope.Load(); Check(scope.Identity.LocalToken == null, "failed native send never approves host unrelated later load");
+            var failed = BossRushCoopJson.FromJson<BossRushCoopSceneMarker>(System.Text.Encoding.UTF8.GetString(((ModApiMessageRpc)CoopTool.Wire[0]).Payload));
+            scope.Load(); Check(!scope.Identity.Matches(failed.token), "failed native send never approves host unrelated later load");
+            scope.Load("GroundZero", 40); Check(scope.Identity.LocalToken == null, "failed native send never binds a host non-base load");
         }
         using (var scope = new Scope(true))
         {

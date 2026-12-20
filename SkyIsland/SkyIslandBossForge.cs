@@ -12,6 +12,15 @@ namespace BossRush
     {
         internal Transform Root;
         internal int GroundMask;
+        /// <summary>
+        /// 落点认哪片地：false（天空岛）只认 <see cref="Root"/> 底下的地，免得落到岛外的东西上；
+        /// true（官方地图上的前置头目）地面是官方场景的，不在 Root 底下，只看地面层。
+        /// 2026-12-18 实机：前置的断风游猎在零号区 / 仓库区落点全被拒，一次都没冲步、没拉开，只站桩开枪。
+        /// </summary>
+        internal bool AnyGround;
+
+        /// <summary><see cref="AnyGround"/> 时落点与候选点允许的高差（米）：台阶、坡能上，箱顶、棚顶不落。</summary>
+        internal const float AnyGroundStep = 1.2f;
         internal Func<bool> Valid;
         internal Action<string, bool> Report;
         /// <summary>
@@ -491,7 +500,9 @@ namespace BossRush
             RaycastHit hit;
             if (!Physics.Raycast(point + Vector3.up * 3f, Vector3.down, out hit, 7f, context.GroundMask, QueryTriggerInteraction.Ignore))
                 return false;
-            if (context.Root != null && !hit.transform.IsChildOf(context.Root)) return false;
+            if (!context.AnyGround && context.Root != null && !hit.transform.IsChildOf(context.Root)) return false;
+            // 官方地图上认任何地面层：射线从 3 米高往下打，可能先打到集装箱、棚子的顶。落差超过 1.2 米宁可不冲，也不落到顶上。
+            if (context.AnyGround && Mathf.Abs(hit.point.y - point.y) > SkyIslandBossContext.AnyGroundStep) return false;
             if (clearance > 0f && Physics.CheckCapsule(hit.point + Vector3.up * 0.6f, hit.point + Vector3.up * 1.5f, clearance,
                 GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) return false;
             ground = hit.point;

@@ -11,7 +11,7 @@ A three-phase late-game Boss: four petals ring the core, and fan-shaped light on
 
 ### Petals and Safe Gaps
 
-- **Core**: 7500 base health, scaled by the current Boss stat multiplier; hitting the central core advances its phases.
+- **Core**: 3000 base health, scaled by the current Boss stat multiplier; hitting the central core advances its phases.
 - **Petal ward**: in phases one and two, each unbroken petal cuts core damage by 18%; with all four the core takes only 28%.
 - **Four petals**: each has 7.5% of max health and breaks to guns or melee; petal damage doesn't touch core health but opens the ward.
 - **Sectors**: 60 degrees each, about 0.6 to 13 metres from the core; the lit area is the danger zone, with gaps between sectors.
