@@ -32,6 +32,27 @@ class Program
         PetNestLineageCatalog.EnsureBuilt(new ModBehaviour());
         Check(!PetNestLineageCatalog.IsKnownLineage(key), "disabled lineage remains ineligible for hatching");
         Check(PetNestService.GetPetDisplayName(pet) == "Hammer", "existing cub names still localize when the current pool excludes their lineage");
+
+        // 2026-12-20：Boss 池里关掉的 Boss，已有的崽照常跟随 / 闲逛 / 住窝（TryGet 认），但不再掉蛋、凝蛋（资格只看过滤池）
+        var disabled = new ModBehaviour();
+        disabled.All.Add(new EnemyPresetInfo { name = key, displayName = key });
+        PetNestLineageCatalog.Invalidate();
+        PetNestLineageCatalog.EnsureBuilt(disabled);
+        Check(PetNestLineageCatalog.TryGet(key, out info) && info.LineageKey == key && !info.IsBeast && !info.IsCustomBoss,
+            "an owned cub of a boss switched off in the pool still resolves its lineage");
+        Check(!PetNestLineageCatalog.IsKnownLineage(key) && !PetNestLineageCatalog.IsBossLineage(key),
+            "the switched-off boss stays out of drops and condensing");
+        foreach (PetNestLineageInfo listed in PetNestLineageCatalog.All) Check(listed.LineageKey != key, "the switched-off boss is not listed for rolling");
+        disabled.All.Add(new EnemyPresetInfo { name = "Cname_NoPreset", displayName = "x" });
+        PetNestLineageCatalog.Invalidate();
+        PetNestLineageCatalog.EnsureBuilt(disabled);
+        Check(!PetNestLineageCatalog.TryGet("Cname_NoPreset", out info), "a switched-off boss without an official preset still fails closed");
+        disabled.Pool.Add(new EnemyPresetInfo { name = key, displayName = key });
+        PetNestLineageCatalog.Invalidate();
+        PetNestLineageCatalog.EnsureBuilt(disabled);
+        Check(PetNestLineageCatalog.IsKnownLineage(key) && PetNestLineageCatalog.TryGet(key, out info), "switching the boss back on restores eligibility");
+        PetNestLineageCatalog.Invalidate();
+        PetNestLineageCatalog.EnsureBuilt(new ModBehaviour());
         PetNestLineageCatalog.ResetStaticCaches();
         Check(PetNestService.GetPetDisplayName(pet) == "Hammer", "names work even before the catalog is constructed");
         pet.displayName = "My cub";
@@ -85,7 +106,10 @@ namespace BossRush
     internal class ModBehaviour
     {
         internal readonly List<EnemyPresetInfo> Pool = new List<EnemyPresetInfo>();
+        /// <summary>未过滤的 Boss 全池；测试里只放关掉的那些，开着的照生产口径也在 Pool 里。</summary>
+        internal readonly List<EnemyPresetInfo> All = new List<EnemyPresetInfo>();
         internal List<EnemyPresetInfo> GetFilteredEnemyPresets() { return Pool; }
+        internal List<EnemyPresetInfo> BossFilterEnemyPresets { get { return All; } }
         internal static void DevLog(string value) { }
     }
     internal static class PetNestCompanionSpawner

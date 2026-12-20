@@ -166,7 +166,7 @@ namespace BossRush
             {
                 CharacterMainControl c = pendingBuff[i];
                 if (!buff || c == null || c.Health == null || c.Health.IsDead) continue;
-                try { if (StormSurgeBuff.TryBuffGrunt(c, 1f)) PendingBuffed++; }
+                try { if (StormSurgeBuff.TryBuffOfficialGrunt(c)) PendingBuffed++; }
                 catch (Exception e) { ModBehaviour.DevLog(BestiaryData.LogPrefix + "[岚潮] 补加强出错: " + e.Message); }
             }
             pendingBuff.Clear();
@@ -199,6 +199,8 @@ namespace BossRush
         private static void OfficialGruntDown(CharacterMainControl c)
         {
             if (!StormSurgeBuff.Eligible(c) || !StormSurgeBuff.InBuffRaid()) return;
+            // 玩家把原版地图敌人加强拉到 0：没有加强，也就没有这份额外的岚晶
+            if (!(StormSurgeBuff.OfficialStrength() > 0f)) return;
             var context = new BestiaryDropContext { Source = BestiaryDropSource.OfficialGrunt, Biome = -1, AfterFlip = true };
             int dropped = BestiaryDrops.Grant(context, c.transform.position);
             BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;

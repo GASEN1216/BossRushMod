@@ -216,6 +216,11 @@ namespace BossRush
                     {
                         continue;
                     }
+                    // 只抄官方预制体：场景里的箱子（含上一局留在地上、身上已挂外壳的通关箱）和关着的不要
+                    if (box.gameObject.scene.IsValid() || !box.gameObject.activeSelf)
+                    {
+                        continue;
+                    }
 
                     string name = box.name ?? string.Empty;
                     bool hasRenderer = false;
@@ -580,6 +585,8 @@ namespace BossRush
                 }
 
                 InteractableLootbox lootbox = UnityEngine.Object.Instantiate(prefab, pos, Quaternion.identity);
+                // 退回旧口径时模板可能是关着的，抄出来也关着、看不见
+                if (!lootbox.gameObject.activeSelf) lootbox.gameObject.SetActive(true);
                 lootbox.needInspect = true;
 
                 try

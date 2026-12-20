@@ -36,6 +36,7 @@
 - **Duck's Uncertainty: random events**: on by default; off ends the current event and its effects.
 - **Duck's Uncertainty: events per run**: default level 2; level 1 = 2 events, 2 = 3, 3 = 5; fireworks and parades don't count.
 - **Death Wraith System**: on by default; off stops spawning wraiths and clears the saved wraith record.
+- **Storm Surge: vanilla map enemy boost**: default 100 (0-100). Only affects grunts and regional bosses on the seven vanilla maps after the Storm Surge; 0 brings back vanilla strength with no extra Storm Crystals. Applies to enemies that spawn afterwards.
 - **Dragon Set: Double-tap Dash**: on by default.
 - **Wild Horn: Use Wolf Model**: on by default.
 

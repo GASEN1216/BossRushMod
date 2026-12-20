@@ -19,8 +19,10 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 ### Regional enemies
 
 - Regional grunts in Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, the Labyrinth and the Storm Zone get tougher, hit harder and give more experience; each also has a **30%** chance to drop 1 Storm Crystal.
-- Regional bosses get **×30** health and **×2** experience, and drop Storm Crystals.
+- Grunts end up with about **225–308** health: a Ground Zero scavenger goes from 35 to 308, a Test Area 37 mercenary from 110 to 225. The weaker they were, the more they gain.
+- Regional bosses get **×14** health (the same as Sky Island and Moonwatch bosses) and **×2** experience, and drop Storm Crystals; the more health, the more crystals.
 - Regional kill quests still count. Challenge maps, Zone Z and the Rift are unaffected.
+- Too tough? Turn down "Storm Surge: vanilla map enemy boost" in the mod settings: 100 is the numbers above, 50 halves the boost, 0 brings back vanilla strength and these enemies stop dropping extra Storm Crystals. Enemies that spawn after the change use the new value.
 
 ### The Windscar
 

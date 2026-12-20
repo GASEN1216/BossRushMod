@@ -181,6 +181,8 @@ namespace BossRush
                 Quaternion rotation = bossMain.transform.rotation;
 
                 InteractableLootbox lootbox = UnityEngine.Object.Instantiate(prefab, position, rotation);
+                // 退回旧口径时模板可能是关着的，抄出来也关着、看不见
+                if (!lootbox.gameObject.activeSelf) lootbox.gameObject.SetActive(true);
                 lootbox.needInspect = true;
 
                 // 为 Boss 奖励箱创建独立本地 Inventory，避免与其他 Lootbox 通过位置哈希共享同一个库存

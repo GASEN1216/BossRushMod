@@ -228,6 +228,7 @@ end
 ### 掉落与奖励机制
 - Boss 掉落追踪：注册 Boss 死亡前事件，记录原始掉落数量，用于后续随机化或保底逻辑。
 - 通关奖励箱：所有敌人击败后生成难度奖励箱，包含高品质物品与现金。
+- 箱子模板（2026-12-20）：`GetLootBoxTemplateWithLoader` / `GetDifficultyRewardLootBoxTemplate` 先只认干净的官方预制体（不在任何场景里、根物体开着、带模型、不是宠物背包），一个都没有才退回旧口径「第一个带掉落器的」；外壳模板 `GetVictoryRewardVisualLootBoxTemplate` 同样跳过场景里的箱子。旧口径按 `FindObjectsOfTypeAll` 的顺序取，运行时现造的排在最前：隔离副本在零号区连打两局，模板缓存清空后第二个奖励箱抄的是地上上一局那只（连外壳一起）。抄出来的箱子若是关着的会 `SetActive(true)`。夹具 `ArenaHostRemainder` 钉住挑选顺序。
 - 黑名单过滤：掉落候选排除特定标签与黑名单物品，保证掉落质量与合规性。
 
 章节来源

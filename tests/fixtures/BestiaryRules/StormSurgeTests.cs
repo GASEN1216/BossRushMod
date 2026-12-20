@@ -128,6 +128,7 @@ internal static partial class Program
     private static void StormGruntFormula()
     {
         // 计划 6.1 表（官方底模，门槛 250、保底 225、再 ×2）：生命 × 倍率 → 最终生命、伤害乘数、经验（表里经验截到两位小数）。
+        // ×2 这一档现在给百兽志本体与 Mod 图守备队；原版七图的官方杂兵 2026-12-20 改经典模式（OfficialGruntExpert = 1），生命是表里的一半。
         var rows = new[]
         {
             new { Name = "低配拾荒者", H = 35f, Mul = 0.82f, M = 8, Final = 616f, Dmg = 1.3f, Exp = 6.4f },
@@ -150,7 +151,14 @@ internal static partial class Program
             Check(Math.Abs(b.DamageFactor - r.Dmg) < 1e-4f, r.Name + " 伤害乘数 " + b.DamageFactor);
             Check(b.ExpFactor >= r.Exp - 1e-4f && b.ExpFactor < r.Exp + 0.011f, r.Name + " 经验 " + b.ExpFactor);
             Check(b.Health >= 450f && b.Health <= 616f, r.Name + " 落在 450–616");
+            StormGruntBuff o = StormSurgeRules.GruntBuff(r.H, r.Mul, 1f, StormSurgeRules.OfficialGruntExpert);
+            Check(o.M == b.M && Math.Abs(o.Health - r.Final * 0.5f) < 0.5f && Math.Abs(o.HealthFactor * r.H - o.Health) < 0.01f,
+                r.Name + " 原版图官方杂兵是一半（经典模式）: " + o.Health);
+            Check(o.DamageFactor == b.DamageFactor && o.ExpFactor == b.ExpFactor, r.Name + " 原版图官方杂兵伤害与经验不跟专家系数");
+            Check(o.Health >= 225f && o.Health <= 308f, r.Name + " 原版图官方杂兵落在 225–308");
         }
+        Check(StormSurgeRules.OfficialGruntExpert == 1f && StormSurgeRules.GruntExpert == 2f, "原版图官方杂兵 ×1、百兽志本体与守备队 ×2");
+        Check(StormSurgeRules.GruntBuff(45f, 0.9f, 1f, 0f).Health == StormSurgeRules.GruntBuff(45f, 0.9f, 1f).Health, "专家系数不合法按 ×2");
         // 生命系数只乘最后的生命：m、保底、伤害、经验都不动。
         StormGruntBuff a = StormSurgeRules.GruntBuff(45f, 0.9f, 1f), c = StormSurgeRules.GruntBuff(45f, 0.9f, 1.5f);
         Check(a.M == c.M && a.DamageFactor == c.DamageFactor && a.ExpFactor == c.ExpFactor && Math.Abs(c.Health - a.Health * 1.5f) < 0.01f,
@@ -162,18 +170,30 @@ internal static partial class Program
         Check(edge.M == 5, "整除边界不掉档（强度 50 → m = 5）");
         Check(StormSurgeRules.GruntBuff(0f, 1f, 1f).HealthFactor == 1f, "生命为 0 不改");
         Check(Math.Abs(StormSurgeRules.GruntBuff(45f, 0.9f, 1f).Health * StormSurgeRules.NativeEliteFactor - 1188f) < 0.5f, "本体精英公式算完再 ×2");
+        // 玩家旋钮「岚潮外溢：原版地图敌人加强」（2026-12-20）：只收回多出来的部分，100% 照旧、0 回到原版、中间线性，超出 0–1 夹回。
+        StormGruntBuff gz = StormSurgeRules.GruntBuff(35f, 0.82f, 1f, StormSurgeRules.OfficialGruntExpert);
+        Check(StormSurgeRules.Blend(gz.HealthFactor, 1f) == gz.HealthFactor && Math.Abs(gz.Health - 308f) < 0.5f, "旋钮 100%：零号区拾荒者照旧 308");
+        Check(StormSurgeRules.Blend(gz.HealthFactor, 0f) == 1f && StormSurgeRules.Blend(gz.DamageFactor, 0f) == 1f && StormSurgeRules.Blend(gz.ExpFactor, 0f) == 1f,
+            "旋钮 0：生命、伤害、经验都回到原版");
+        Check(Math.Abs(35f * StormSurgeRules.Blend(gz.HealthFactor, 0.5f) - 171.5f) < 0.5f, "旋钮 50%：35 → 308 的一半，约 172");
+        Check(StormSurgeRules.Blend(1.3f, 2f) == 1.3f && StormSurgeRules.Blend(1.3f, -1f) == 1f && StormSurgeRules.Blend(1.3f, float.NaN) == 1f, "旋钮超出 0–1 夹回");
+        Check(StormSurgeRules.Blend(0f, 0f) == 0f, "倍率不合法原样返回，由写入处拦下");
+        StormBossBuff warden = StormSurgeRules.BossBuff(135f, 1f, 1f);
+        Check(Math.Abs(135f * StormSurgeRules.Blend(warden.Health / 135f, 0.25f) - 573.75f) < 0.5f, "区域首领 ×14 在 25% 时是 ×4.25");
     }
 
     private static void StormBossAndInsurance()
     {
         StormBossBuff k = StormSurgeRules.BossBuff(792f, 1f, 1f);
-        Check(Math.Abs(k.Health - 23760f) < 0.5f && Math.Abs(k.DamageTarget - 1.3f) < 1e-5f && k.Insured && k.ExpFactor == 2f, "口口口口 792 → 23760、×1.3 套保险、经验 ×2");
-        Check(Math.Abs(StormSurgeRules.BossBuff(135f, 1f, 1f).Health - 4050f) < 0.5f, "典狱长 135 → 4050");
+        Check(Math.Abs(k.Health - 11088f) < 0.5f && Math.Abs(k.DamageTarget - 1.3f) < 1e-5f && k.Insured && k.ExpFactor == 2f, "口口口口 792 → 11088（×14）、×1.3 套保险、经验 ×2");
+        Check(Math.Abs(StormSurgeRules.BossBuff(135f, 1f, 1f).Health - 1890f) < 0.5f, "典狱长 135 → 1890");
+        Check(Math.Abs(StormSurgeRules.BossBuff(800f, 1f, 1f).Health - 11200f) < 0.5f, "艾力克斯 800 → 11200");
+        Check(StormSurgeRules.BossHealthFactor == MapBossRules.ModHeadHealthFactor, "官方 Boss 与天空岛、望月川头目同一个倍数 ×14");
         StormBossBuff arcade = StormSurgeRules.BossBuff(300f, 12f, 1f);
         Check(!arcade.Insured && Math.Abs(arcade.DamageTarget - 13.8f) < 1e-4f, "暴走街机（×12）×1.15、不套保险");
         StormBossBuff barricade = StormSurgeRules.BossBuff(300f, 3f, 1f);
         Check(!barricade.Insured && Math.Abs(barricade.DamageTarget - 3.45f) < 1e-4f, "路障（×3）×1.15、不套保险");
-        Check(Math.Abs(StormSurgeRules.BossBuff(792f, 1f, 0.5f).Health - 11880f) < 0.5f, "官方 Boss ×30 跟着生命系数");
+        Check(Math.Abs(StormSurgeRules.BossBuff(792f, 1f, 0.5f).Health - 5544f) < 0.5f, "官方 Boss ×14 跟着生命系数");
 
         // 护甲公式：伤害 × 2 ÷ (护甲 − 穿甲 + 2)。
         Check(Math.Abs(StormSurgeRules.ArmorFactor(6f, 0f) - 0.25f) < 1e-6f, "6 级甲对穿甲 0 吃 25%");

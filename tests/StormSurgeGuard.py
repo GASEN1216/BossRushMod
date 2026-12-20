@@ -24,6 +24,12 @@
    Dev 覆盖 devPhase 只在 StormSurgeState.cs 的 #if BOSSRUSH_DEV 里声明与赋值；DevForceStorm 的声明与赋值只在 #if BOSSRUSH_DEV 里。
 5. 旋钮与隔离：StormSurgeTuning.LifeFactor 只有一处定义、不进 ModConfig（Config/ 不出现）；岚染词条不进共享变异系统
    （StormSurge/ 不提 Mutator，Mutators/ 不提 StormSurge / StormAffix，AGENTS.md §4.11）。
+   玩家旋钮（2026-12-20 owner 转玩家反馈）：Config/ 里只许出现 StormSurgeStrengthConfig 这一个岚潮名字；它只经
+   StormSurgeBuff.OfficialStrength() 进加强，且只喂原版图那三条路（OnOfficialSpawned、DrainPendingBuff、TryBuffOfficialBoss）
+   与官方杂兵岚晶的门；TryBuffGrunt 的旋钮参数默认 1，Mod 图守备队与百兽志岚染不传；Blend 把旋钮夹在 0–1。
+   原版图官方杂兵按经典模式（同日 owner「按方案改」）：写入点与 DrainPendingBuff 都只经 StormSurgeBuff.TryBuffOfficialGrunt，
+   它只转一行 TryBuffGrunt(c, 1f, OfficialStrength(), StormSurgeRules.OfficialGruntExpert)；TryBuffGrunt 的专家系数参数默认
+   GruntExpert、原样传进 GruntBuff，GruntBuff 的生命乘这个参数；Mod 图守备队与百兽志本体不走 TryBuffOfficialGrunt。
 6. 风痕（2026-12-01 PC2 接上刷怪）：TrySpawnWindscar 先查模型文件（WindscarModelPresent，每趟一次），缺了记 [ERROR] 并返回、
    这一趟的门关上（不刷、不换别的模型）；模型在才交给 BestiaryRaid.TrySpawnWindscar（挡法、选点、Spawn 由 BestiarySpawnBudgetGuard 第 15 条钉）。
    门按这一趟实际刷出几只算（raid.WindscarSpawned）。StormSurge/ 里不自己造角色（没有 CreateCharacterAsync，风痕走百兽志同一个 Spawn）。
@@ -62,6 +68,8 @@ MODULE = "Bestiary/BestiaryRuntimeModule.cs"
 BUILTIN = "Bestiary/BestiaryCatalogBuiltIn.cs"
 DATA = "Assets/Data/Bestiary.json"
 SURGE_DIR = "Bestiary/StormSurge/"
+MAPBUFF = "Bestiary/BossEncounters/StormSurgeMapBuff.cs"
+CFG_KNOB = "Config/StormSurgeStrengthConfig.cs"
 RAID_WINDSCAR = "Bestiary/StormSurge/BestiaryRaidWindscar.cs"
 SKY = "Bestiary/Fx/BestiaryFxSurgeSky.cs"
 TAINT = "Bestiary/Fx/BestiaryFxStormTaint.cs"
@@ -214,7 +222,7 @@ def check(texts, data_text):
     if not spawned.startswith("if (c == null || !StormSurgeState.AfterFlip) return;"):
         err("OnOfficialSpawned 第一句必须是 `if (c == null || !StormSurgeState.AfterFlip) return;`（翻转前 O(1) 早返）")
     if "!Eligible(c)" not in spawned or "module.Surge.DeferBuff(c)" not in spawned or "if (!InBuffRaid()) return;" not in spawned \
-            or spawned.find("if (!InBuffRaid()) return;") > spawned.find("TryBuffGrunt(c, 1f);"):
+            or spawned.find("if (!InBuffRaid()) return;") > spawned.find("TryBuffOfficialGrunt(c);"):
         err("OnOfficialSpawned 要先过 Eligible、出击状态没建立就 DeferBuff、再过 InBuffRaid 才 TryBuffGrunt")
     in_raid = compact(body_after(buff, r"internal\s+static\s+bool\s+InBuffRaid\s*\(") or "")
     if "StormSurgeRules.ShouldBuff(true, raid, MultiSceneCore.MainSceneID)" not in in_raid or "module.Surge.NormalRaid()" not in in_raid:
@@ -318,12 +326,46 @@ def check(texts, data_text):
     if knobs != [RULES] or "internal const float LifeFactor = 1f;" not in rules:
         err("「岚潮生命系数」StormSurgeTuning.LifeFactor 只许在 StormSurgeRules.cs 定义一处，实际 %r" % knobs)
     for rel, src in texts.items():
-        if rel.startswith("Config/") and re.search(r"\bLifeFactor\b|StormSurge", src):
+        if rel.startswith("Config/") and re.search(r"\bLifeFactor\b|StormSurge(?!StrengthConfig|OfficialStrength)", src):
             err("岚潮生命系数是代码里的调参常量，不进 ModConfig：" + rel)
         if rel.startswith(SURGE_DIR) and re.search(r"Mutator", src):
             err(rel + " 提到了 Mutator：岚染词条是百兽志自己的招式表，不进共享变异系统（§4.11）")
         if "Mutator" in rel and re.search(r"\bStormSurge\w*|\bStormAffix\w*", src):
             err(rel + " 引用了岚潮：共享变异系统不接岚染词条（§4.11）")
+    # 玩家旋钮「岚潮外溢：原版地图敌人加强」只进原版图那三条路
+    strength_users = sorted(set(rel for rel, src in texts.items() if not rel.startswith("Config/")
+                                for _ in re.finditer(r"\bOfficialStrength\s*\(\s*\)", src)))
+    if strength_users != sorted([BUFF, RUNTIME]):
+        err("玩家旋钮只许在 StormSurgeBuff / StormSurgeRuntime 里读，实际 %r" % strength_users)
+    official_boss = compact(body_after(buff, r"internal\s+static\s+bool\s+TryBuffOfficialBoss\s*\(") or "")
+    if not official_boss or "float strength = OfficialStrength();" not in official_boss \
+            or "ScaleHealth(c, item, StormSurgeRules.Blend(b.Health / preset.health, strength))" not in official_boss \
+            or "ScaleExp(item, StormSurgeRules.Blend(b.ExpFactor, strength))" not in official_boss:
+        err("区域首领加强要按玩家旋钮 OfficialStrength() 经 StormSurgeRules.Blend 收回生命、伤害与经验")
+    grunt_knob = compact(body_after(buff, r"internal\s+static\s+bool\s+TryBuffGrunt\s*\(") or "")
+    if "float strength = 1f, float expert = StormSurgeRules.GruntExpert)" not in compact(buff) or "gunFactor = StormSurgeRules.Blend(gunFactor, strength);" not in grunt_knob \
+            or "ScaleHealth(c, item, healthFactor)" not in grunt_knob \
+            or "ScaleExp(item, StormSurgeRules.Blend(b.ExpFactor, strength))" not in grunt_knob:
+        err("TryBuffGrunt 的旋钮参数默认 1，生命、枪伤（保险之后）、近战与经验都经 Blend")
+    if "StormSurgeBuff.TryBuffOfficialGrunt(c)" not in drain:
+        err("补加强（DrainPendingBuff）也要经 TryBuffOfficialGrunt（玩家旋钮 + 经典模式）")
+    official_grunt = compact(body_after(buff, r"internal\s+static\s+bool\s+TryBuffOfficialGrunt\s*\(") or "")
+    if official_grunt != "return TryBuffGrunt(c, 1f, OfficialStrength(), StormSurgeRules.OfficialGruntExpert);":
+        err("TryBuffOfficialGrunt 只许转一行 TryBuffGrunt(c, 1f, OfficialStrength(), StormSurgeRules.OfficialGruntExpert)，实际: " + official_grunt[:160])
+    official_users = sorted(rel for rel, src in texts.items() for _ in re.finditer(r"\bTryBuffOfficialGrunt\s*\(", src))
+    if official_users != sorted([BUFF, BUFF, RUNTIME]):
+        err("TryBuffOfficialGrunt 只许定义一处、写入点与 DrainPendingBuff 各调一处（Mod 图守备队、百兽志本体不走它），实际 %r" % official_users)
+    if "StormSurgeRules.GruntBuff(preset.health, strengthMul, StormSurgeTuning.LifeFactor, expert)" not in grunt_knob:
+        err("TryBuffGrunt 要把专家系数参数原样传进 StormSurgeRules.GruntBuff")
+    formula = compact(body_after(rules, r"internal\s+static\s+StormGruntBuff\s+GruntBuff\s*\(") or "")
+    if "float lifeFactor, float expert = GruntExpert)" not in compact(rules) or "internal const float OfficialGruntExpert = 1f;" not in rules \
+            or "r.Health = (float)(h * (expert > 0f && !float.IsInfinity(expert) ? expert : GruntExpert) * Factor(lifeFactor));" not in formula:
+        err("GruntBuff 的生命要乘专家系数参数（默认 GruntExpert，原版图官方杂兵 OfficialGruntExpert = 1）")
+    if "if (!(StormSurgeBuff.OfficialStrength() > 0f)) return;" not in grunt_down:
+        err("旋钮拉到 0 时原版图官方杂兵不再额外掉岚晶")
+    blend = compact(body_after(rules, r"internal\s+static\s+float\s+Blend\s*\(") or "")
+    if "float s = strength >= 1f ? 1f : (strength > 0f ? strength : 0f);" not in blend or "return 1f + (factor - 1f) * s;" not in blend:
+        err("Blend 要把旋钮夹在 0–1、只收回多出来的部分")
 
     # ---- 6. 风痕 ----
     tick = compact(body_after(runtime, r"internal\s+void\s+Tick\s*\(") or "")
@@ -430,6 +472,21 @@ PROBES = [
     ("横幅退回官方提示条", RUNTIME, "BestiaryFxInkBanner.Show(L10n.T(BannerCN, BannerEN));", "FieldAdventureSupport.Notify(BannerCN, BannerEN);"),
     ("天边辉光改了场景光", SKY, "light.shadows = LightShadows.None;", "light.shadows = LightShadows.None; RenderSettings.ambientIntensity = 2f;"),
     ("官方杂兵掉岚晶不过门", RUNTIME, "if (!StormSurgeBuff.Eligible(c) || !StormSurgeBuff.InBuffRaid()) return;", "if (c == null) return;"),
+    ("原版图杂兵不按玩家旋钮", BUFF, "return TryBuffGrunt(c, 1f, OfficialStrength(), StormSurgeRules.OfficialGruntExpert);",
+     "return TryBuffGrunt(c, 1f, 1f, StormSurgeRules.OfficialGruntExpert);"),
+    ("补加强不按玩家旋钮", RUNTIME, "StormSurgeBuff.TryBuffOfficialGrunt(c)", "StormSurgeBuff.TryBuffGrunt(c, 1f)"),
+    ("原版图杂兵又乘专家 ×2", BUFF, "OfficialStrength(), StormSurgeRules.OfficialGruntExpert);", "OfficialStrength());"),
+    ("写入点绕过原版杂兵口", BUFF, "                TryBuffOfficialGrunt(c);\n", "                TryBuffGrunt(c, 1f, OfficialStrength());\n"),
+    ("TryBuffGrunt 不传专家系数", BUFF, "StormSurgeTuning.LifeFactor, expert);", "StormSurgeTuning.LifeFactor);"),
+    ("公式不乘专家系数参数", RULES, "r.Health = (float)(h * (expert > 0f && !float.IsInfinity(expert) ? expert : GruntExpert) * Factor(lifeFactor));",
+     "r.Health = (float)(h * GruntExpert * Factor(lifeFactor));"),
+    ("Mod 图守备队也走经典模式", MAPBUFF, "StormSurgeBuff.TryBuffGrunt(c, 1f), false);", "StormSurgeBuff.TryBuffOfficialGrunt(c), false);"),
+    ("百兽志本体也走经典模式", VARIANTS, "StormSurgeBuff.TryBuffGrunt(created,", "StormSurgeBuff.TryBuffOfficialGrunt(created); StormSurgeBuff.TryBuffGrunt(created,"),
+    ("区域首领不按玩家旋钮", BUFF, "float strength = OfficialStrength();\n", "float strength = 1f;\n"),
+    ("旋钮为 0 照掉岚晶", RUNTIME, "if (!(StormSurgeBuff.OfficialStrength() > 0f)) return;\n", ""),
+    ("旋钮不夹 0–1", RULES, "float s = strength >= 1f ? 1f : (strength > 0f ? strength : 0f);", "float s = strength;"),
+    ("Mod 图守备队也按旋钮", MAPBUFF, "StormSurgeBuff.TryBuffGrunt(c, 1f), false);", "StormSurgeBuff.TryBuffGrunt(c, 1f, StormSurgeBuff.OfficialStrength()), false);"),
+    ("岚潮生命系数进了 ModConfig", CFG_KNOB, "internal const int DefaultPercent = 100;", "internal const int DefaultPercent = 100; static float F = StormSurgeTuning.LifeFactor;"),
     ("巢穴主也挂岚染贴身", VARIANTS, "if (family.Slot == BestiarySlot.Lair) return;\n", ""),
     ("岚染倒下不交还贴身特效", AFFIX, "if (m.StormFx != null) { m.StormFx.Release(", "if (m.StormFx == null) { m.StormFx.Release("),
     ("岚染贴身粒子超 12", TAINT, "MistMax = 7", "MistMax = 9"),

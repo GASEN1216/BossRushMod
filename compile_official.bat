@@ -731,6 +731,7 @@ echo(Utilities\Curtains\BossRushCurtainCatalog.cs
 echo(Utilities\Curtains\BossRushCurtainRuntimeModule.cs
 echo(Utilities\Curtains\BossRushCurtainStage.cs
 echo(Config\Config.cs
+echo(Config\StormSurgeStrengthConfig.cs
 echo(Config\BossPoolFactorJson.cs
 echo(Config\ConfigModeG.cs
 echo(Config\NPCSpawnConfig.cs

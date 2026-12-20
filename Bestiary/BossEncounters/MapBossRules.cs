@@ -111,9 +111,15 @@ namespace BossRush
 
         /// <summary>
         /// 本 Mod 自己的头目（天空岛、望月川）岚潮后的生命倍数。它们有 1000 的生命下限，原血比官方头目（200–800）高得多，
-        /// 照官方的 ×30 会到三五万（2026-12-18 owner：「改成 ×14」），所以单独一个倍数，乘出来约 14000–25000。
+        /// 照当时官方的 ×30 会到三五万（2026-12-18 owner：「改成 ×14」），乘出来约 14000–25000。
+        /// 2026-12-20 官方 Boss 也改成 ×14（StormSurgeRules.BossHealthFactor），两边同一个倍数，各自留常量。
         /// </summary>
         internal const float ModHeadHealthFactor = 14f;
+
+        /// <summary>
+        /// 死亡亡魂：你死时的生命上限（四五十）× 30，约 1300。原先借官方 Boss 的倍数；2026-12-20 官方 Boss 改 ×14 时它不跟着改，单独留 ×30。
+        /// </summary>
+        internal const float DeathWraithHealthFactor = 30f;
 
         internal static readonly MapBossBuffRow[] BuffTable =
         {
@@ -144,8 +150,8 @@ namespace BossRush
             new MapBossBuffRow(MapBossIds.MoonwatchSignalman, 0f, ModHeadHealthFactor),
             // 贪婪宝箱怪 900 + 每喂一次 300 → 9000 + 每喂一次 3000：整条公式乘 10。
             new MapBossBuffRow(MapBossIds.GreedyMimic, 0f, 10f),
-            // 亡魂：你死时的生命上限（四五十）× 30，约 1300，和官方 Boss 同一个倍数。
-            new MapBossBuffRow(MapBossIds.DeathWraith, 0f, StormSurgeRules.BossHealthFactor),
+            // 亡魂：你死时的生命上限（四五十）× 30，约 1300（DeathWraithHealthFactor，不跟官方 Boss 的 ×14）。
+            new MapBossBuffRow(MapBossIds.DeathWraith, 0f, DeathWraithHealthFactor),
             // 天空岛头目与岛主（望月川地盘头目也走这一行）：专属 Boss 的生命下限 1000 起 × 14，约 14000。
             new MapBossBuffRow(MapBossIds.SkyIslandHead, 0f, ModHeadHealthFactor),
         };

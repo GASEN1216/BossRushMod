@@ -1188,3 +1188,13 @@ owner 新 L3 日志 `20261107_170000_978` 已确认上一版码头/镇区 P95 38
 - 验证：守卫全量 805 / 0，58.2 秒；回归全量 174 / 0（设了 `GAME_PATH`、`BOSSRUSH_GAME_MANAGED`、`BOSSRUSH_HARMONY_DLL`），6 分钟，主要还是 `FieldAdventureVisuals` 的 7 次 Unity 批处理。`SourceOnlyGuardProfileTests`、`GuardRunnerChangedPathsTests`、`RuntimeRegressionRunner` 通过。正式编译在 scratchpad 的假 `GAME_PATH` 上计时，没有部署到游戏目录。测时机器上另有 dotnet / node 进程，单项耗时有噪声。
 - 同日追加（owner 同意「改成按需跑」）：`FieldAdventureVisuals` 的 6 个宝箱怪变异探针改为按输入指纹决定是否运行。整轮通过后，把隔离工程的 25 项输入 SHA-256 和探针结论记进 `Build/FieldAdventureVisuals/mimic-negative-probes-passed.json`；输入包括生产源码、宿主替身、回归脚本、资源包、`run.py` 和 Unity 编辑器路径。下次输入逐字节相同就只跑基线，并打印 `SKIP` 及沿用的是哪一次；`--force-mimic-negative-probe` 或 `BOSSRUSH_FULL_PROBES=1` 强制重跑。实测：首跑 6 个探针全部按预期转红，4 分 37 秒；二跑沿用记录，42 秒；离线核对过改动任一输入、换编辑器、记录损坏都会重新全跑。回归全量从 6 分钟降到 3 分 36 秒，174 / 0。
 - 未做：编译部署只拷变化文件约省 10 秒，属构建改造，没动。
+
+## 2026-11-28 祝融喷火器对照官方源码审核全修：小明货架自己找商店、登记写失败留警告、Wiki 补技术中心（COMPAT；L1/L2 + 正式真编译部署；L3 待 owner）
+
+- 依据：owner「请你结合鸭科夫源码文件夹全面审核一遍」，审完「全部修复」。
+- 货架（`ZhurongBlueprintShop`）：小明的商店挂在 `Building_Merchant_Ming/Func/Spawner_Ming` 异步刷出的他本人身上（离线读包：不按时段、`whenToSpawn=0`、不消失），比进基地时共享 `ObjectCache.GetStockShops()` 那一轮扫描（`InjectAchievementMedalIntoShops` 等）晚，缓存只在空或有死对象时重扫，补货大概率永远看不到他。改为自己记住小明的商店：需要补货又没找到时随 2 秒同步 `FindObjectsOfType<StockShop>()` 按 `Merchant_Ming` 找，不需要补货又没找到过时直接返回；`ZhurongMingQuest.OnSceneLoaded` / `OnDestroy` 清引用。
+- 登记：`UnlockFormula` 前置改看 `TryUnlockFormula()` 返回值，写失败打 `Debug.LogWarning`（官方仍会收走蓝图，交过任务的由货架补回）。
+- Wiki：中英喷火器页（WikiContent 与 wiki-site）补「小明在基地建筑技术中心 / Tech Center，没建先建」（官方建筑 `Merchant_Ming`，前置官方任务 916）；临时目录跑 sync 与手改页逐字一致（只差行尾）。repowiki「祝融喷火器（Zhurong）」同步。
+- 核对无问题：官方给予者任务列表是惰性查询、投影每拍自同步，小明晚刷不影响接任务；带火 AK-47 的 `muzzleFxPfb = MuzzleFlash_Fire`（`Fire` / `Spark`）、`buff = 1121_Buff_Burn`（`BuffFx_Burn` / `Spark`），与 `ZhurongOfficialFire` 读取一致；蓝图克隆只改副本；黑市排除 `Formula` / `Formula_Blueprint`；买价 20,000、卖价 500。官方 `GetAllTypeIds` 含动态物品、蓝图必须保留两个蓝图标签，但官方按标签随机的掉落都不抽这两个标签：95 个关卡场景里的 5630 个 `LootBoxLoader` 与 388 个 `LootSpawner`、23 个预制体箱都不引用（离线读包，原始字节也搜过），黑市把两者列在排除里，蓝图不会从官方随机掉落里出来。`IsFormulaUnlocked` IL 42 字节、无强制内联标记，超过 Mono 默认内联上限，补丁被内联绕过的风险低（仍留 L3 ④）。
+- 守卫：`ZhurongWiringGuard` 新增补货不走共享缓存、按商人号现找、两处清引用、写失败警告、中英 Wiki「技术中心」；反向 7 处均转红并按 SHA-256 还原，上一轮 9 处仍转红。
+- 验证：全量守卫 802 条全过；全量执行回归 173 / 1，唯一红项 `TidegateExportOrigin` 与本次无关（夹具里的本地 HTTP 服务回 403 时连接被 Windows 中止，WinError 10053），随后经 runner 单跑 3 次、直跑 3 次均通过，判为偶发，合计 174 / 0；隔离与正式真编译均 `Build succeeded!`；Wiki `vitepress build` 通过、导航 80 条通过；正式构建已部署，游戏目录 `BossRush.dll` 与两份 WikiContent 喷火器页按 SHA-256 与仓库一致。L3 待 owner：交过任务后卖掉蓝图、重进基地，技术中心的小明货架上有一张 20,000 的蓝图（`M_EQ_ZHURONG_01` ③），不合格 = 货架上没有。

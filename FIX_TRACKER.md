@@ -2,6 +2,22 @@
 
 更早的完整记录见 `archive/`。
 
+## 2026-12-20 玩家反馈三条：岚潮外溢开关、Boss Rush 掉箱、宠物出战（COMPAT / SCHEMA+）
+
+- **宠物出战（根因已证，COMPAT）：** 血脉目录的官方血脉取自 Boss 池过滤后的 `GetFilteredEnemyPresets()`；玩家关掉某个 Boss 后，已有的这只崽 `TryGet` 失败，出战被 `lineage_unknown` 静默挡下。`PetNestLineageCatalog` 加后备表（未过滤池、只收过滤池里没有的），`TryGet` 认它；`IsBossLineage` / `IsKnownLineage` 改走只查资格表的 `TryGetEligible`，掉新蛋和凝练口径不变；`PetNestLostCubs.IsKnown`、`CountKnownEggs` 改用 `TryGet`。
+- **岚潮外溢开关（按设计加强，加玩家旋钮，SCHEMA+）：** 新 ModConfig 滑条 `StormSurgeOfficialStrength` 0–100、默认 100（旧配置文件没这个字段按 100）；新文件 `Config/StormSurgeStrengthConfig.cs`（已登记编译清单与热更新白名单）。只管七张原版图的官方杂兵和区域首领：`StormSurgeRules.Blend` 收回多出来的生命、枪伤（保险之后）、近战与经验；强度 0 时杂兵和官方 Boss 都不额外掉岚晶。百兽志岚染、巢穴主、风痕、Mod 图不受影响。宿主 partial 预算未抬（19653 / 19654）。
+- **Boss Rush 掉箱（玩家场景未复现，加固模板挑选，COMPAT）：** HEAD 上 DemoChallenge、岚潮后、宠物抢最后一击、零号区 Boss Rush 四种场景实机都有 Boss 尸体箱与通关奖励箱。实测到的缺陷：模板缓存清空后，`FindObjectsOfTypeAll` 把运行时现造的箱子排在前面，第二个奖励箱抄的是地上上一局那只。`GetLootBoxTemplateWithLoader` / `GetDifficultyRewardLootBoxTemplate` 先只认干净的官方预制体（不在场景、开着、带模型、不是宠物背包），没有才退回旧口径；外壳模板跳过场景里的箱子；抄出来关着的 `SetActive(true)`。玩家那边的确切原因仍待日志（无间炼狱本就不掉箱、Mode D、掩体开关、第三方 Mod 都可能）。
+- **守卫与夹具：** `StormSurgeGuard` 钉旋钮接线（7 条新反向，合计 42 条全红）；`ModConfigOptionChangeGuard` 钉滑条接线（删白名单一行转红、按字节还原）；夹具 `BestiaryRules` 加 Blend 断言、`PetNestLineageNames` 加 4 条（两次反向）、`ArenaHostRemainder` 加模板挑选 3 条（删场景判断转红、按字节还原）。
+- **验证：** 全量守卫 841/841；正式编译通过（仅编译，未部署）；全量回归 175 + 1（ArenaHostRemainder 补桩后过），另 3 项补 DLL / Harmony / TEMP 路径后过，EclipseBloomParticles、FieldAdventureVisuals 两项是 Unity 授权客户端签名校验失败、与本次无关。
+- **隔离副本（L3，Dev）：** 关掉 `Character_Orange` 后它的崽基地跟随（2.1 m）、零号区 `HasCompanion=True`；零号区拾荒者旋钮 100 / 50 / 0 → 生命 493 / 260 / 28（含副本难度 0.8）；零号区 Boss Rush 连打两局，模板都是资源里的 `LootBox_DeliverBox_883`，两局 Boss 箱（8 件）与奖励箱（3 件）都在，截图可见奖励箱外壳。
+- **百科：** `system__storm_surge`、`config__overview` 中英同步，三条与下面的降血写进新的 `changelog__v2_8_3`（v2.8.2 已上传工坊，owner：「应该是2.8.3了」；目录 `catalog.tsv` 与中英总览、站点页同步，`info.ini` 升 2.8.3 并拷进游戏目录）；知识库 `遗种巢系统.md`、`鸭科夫百兽志.md`、`标准 BossRush 模式.md` 已更新。
+- **岚潮外溢降血（owner 同日问「是不是太肉了」，看过方案后拍板「按方案改」，COMPAT）：** 定血量时参照的是「官方枪重铸到一半、爆发秒伤、全中」再乘专家 ×2，拿原版枪的玩家打零号区拾荒者（616）要 30 发 MCX Spear。改法只改数，伤害不动：
+  - 原版七图官方杂兵的门槛公式不乘专家 ×2：`StormSurgeRules.OfficialGruntExpert` = 1，`GruntBuff` 加专家系数参数（默认 `GruntExpert` = 2），只经新口 `StormSurgeBuff.TryBuffOfficialGrunt`（写入点与 `DrainPendingBuff` 两处调）传 1。225–308 血（零号区拾荒者 616 → 308，37 号雇佣兵 450 → 225）。百兽志本体与 Mod 图守备队仍 ×2。
+  - 官方 Boss `BossHealthFactor` 30 → 14，与 `MapBossRules.ModHeadHealthFactor` 相同（艾力克斯 24000 → 11200）。死亡亡魂原先借这个数，改成自己的 `DeathWraithHealthFactor` = 30，不变。
+  - 补的岚晶按最终生命算：隔离副本里 6 只官方 Boss 自身掉落 6700–25500，×30 时也只有 Killa 补 1 个，×14 后都是 0；口口口口这类血厚的会少几个。
+  - 守卫：`StormSurgeGuard` 钉 `TryBuffOfficialGrunt` 单行转发、只有两处调用、专家系数原样进公式，新增 6 条反向（合计 48 条全红）。夹具 `BestiaryRules` 加原版图十行一半与 225–308、Boss ×14 各值，反向两次（杂兵改回 ×2 红在「是一半: 616」、Boss 改回 ×30 红在「×14 在 25% 时是 ×4.25」），按字节还原。
+  - 验证：全量守卫 841/841；`BestiaryRules`、`BestiaryItems` 回归通过；正式编译并部署，DLL `03acfeab…` 与游戏目录一致；站点构建通过。隔离副本（L3，Dev，难度 0.8）：拾荒者（45 血）36 → 238、伊格尼 / 弗里兹 / 校霸 ×14.00；低配拾荒者旋钮 100 / 50 / 0 → 246 / 137 / 28。正式 DLL 没在游戏里跑过。
+
 ## 2026-12-16 望月川洪峰急流冲人上岸（CR-2026-12-16-MW30 已修、MW31 关闭、MW32 新开，COMPAT）
 
 - **问题：** 洪峰急流每秒扣 20% 最大生命，还固定往 −z 推 0.6 m。西沟口的人被洪峰空气墙和这股推力关在沟里，关无敌约 4.3 s 死亡；漫水桥东往西沿桥南浅坡被推下河床。原 MW30 是开着无敌测的，影响写轻了。
@@ -1028,16 +1044,6 @@ owner：「名字是弹弓啥的武器也应该是弹弓才对」。原来家族
   - [L3-REFORGE-PRICE-06] 拉满重铸一次后不关界面接着洗：滑块停在拉满、上限不变。不合格：滑块跳回最低或上限变了。
   - 11-27 一节的 [L3-REFORGE-PRICE-01]（幅度 50% 约 2 万、拉满约 91 万）与 [L3-REFORGE-PRICE-02]（每次投 10 倍价值）已被本节取代，不再适用。
 
-## 2026-11-28 祝融喷火器对照官方源码审核全修：小明货架自己找商店、登记写失败留警告、Wiki 补技术中心（COMPAT；L1/L2 + 正式真编译部署；L3 待 owner）
-
-- 依据：owner「请你结合鸭科夫源码文件夹全面审核一遍」，审完「全部修复」。
-- 货架（`ZhurongBlueprintShop`）：小明的商店挂在 `Building_Merchant_Ming/Func/Spawner_Ming` 异步刷出的他本人身上（离线读包：不按时段、`whenToSpawn=0`、不消失），比进基地时共享 `ObjectCache.GetStockShops()` 那一轮扫描（`InjectAchievementMedalIntoShops` 等）晚，缓存只在空或有死对象时重扫，补货大概率永远看不到他。改为自己记住小明的商店：需要补货又没找到时随 2 秒同步 `FindObjectsOfType<StockShop>()` 按 `Merchant_Ming` 找，不需要补货又没找到过时直接返回；`ZhurongMingQuest.OnSceneLoaded` / `OnDestroy` 清引用。
-- 登记：`UnlockFormula` 前置改看 `TryUnlockFormula()` 返回值，写失败打 `Debug.LogWarning`（官方仍会收走蓝图，交过任务的由货架补回）。
-- Wiki：中英喷火器页（WikiContent 与 wiki-site）补「小明在基地建筑技术中心 / Tech Center，没建先建」（官方建筑 `Merchant_Ming`，前置官方任务 916）；临时目录跑 sync 与手改页逐字一致（只差行尾）。repowiki「祝融喷火器（Zhurong）」同步。
-- 核对无问题：官方给予者任务列表是惰性查询、投影每拍自同步，小明晚刷不影响接任务；带火 AK-47 的 `muzzleFxPfb = MuzzleFlash_Fire`（`Fire` / `Spark`）、`buff = 1121_Buff_Burn`（`BuffFx_Burn` / `Spark`），与 `ZhurongOfficialFire` 读取一致；蓝图克隆只改副本；黑市排除 `Formula` / `Formula_Blueprint`；买价 20,000、卖价 500。官方 `GetAllTypeIds` 含动态物品、蓝图必须保留两个蓝图标签，但官方按标签随机的掉落都不抽这两个标签：95 个关卡场景里的 5630 个 `LootBoxLoader` 与 388 个 `LootSpawner`、23 个预制体箱都不引用（离线读包，原始字节也搜过），黑市把两者列在排除里，蓝图不会从官方随机掉落里出来。`IsFormulaUnlocked` IL 42 字节、无强制内联标记，超过 Mono 默认内联上限，补丁被内联绕过的风险低（仍留 L3 ④）。
-- 守卫：`ZhurongWiringGuard` 新增补货不走共享缓存、按商人号现找、两处清引用、写失败警告、中英 Wiki「技术中心」；反向 7 处均转红并按 SHA-256 还原，上一轮 9 处仍转红。
-- 验证：全量守卫 802 条全过；全量执行回归 173 / 1，唯一红项 `TidegateExportOrigin` 与本次无关（夹具里的本地 HTTP 服务回 403 时连接被 Windows 中止，WinError 10053），随后经 runner 单跑 3 次、直跑 3 次均通过，判为偶发，合计 174 / 0；隔离与正式真编译均 `Build succeeded!`；Wiki `vitepress build` 通过、导航 80 条通过；正式构建已部署，游戏目录 `BossRush.dll` 与两份 WikiContent 喷火器页按 SHA-256 与仓库一致。L3 待 owner：交过任务后卖掉蓝图、重进基地，技术中心的小明货架上有一张 20,000 的蓝图（`M_EQ_ZHURONG_01` ③），不合格 = 货架上没有。
-
 ## 2026-10-21 丧尸模式专项审查与修复（COMPAT，L1/L2，未部署）
 
 本轮修复五项新发现与一项既有问题：CR-2026-10-21-004 撤离工厂接受结算回执后才返程；005 现金到账先提交点数、异常时核对官方余额，通知故障不重复发钱；006 开波回收已销毁星点登记，即使实体掉落列表为空也执行；007 三种预警自然过期补结算，避免低帧率漏触发；008 骚扰弹按帧轨迹检测并停在原目标点；CR-2026-10-20-001 三叉/散射移除二次削伤，保留选卡代价。Mode F 未提供新回执时沿用既有工厂行为，新增字段为可选、无存档格式变化。
@@ -1071,6 +1077,7 @@ L3 验收：Z1，单弹枪选三叉/散射后对同种敌人比较全中伤害�
 
 ## 归档索引
 
+- 2026-11-28 祝融喷火器对照官方源码审核全修：小明货架自己找商店、登记写失败留警告、Wiki 补技术中心（COMPAT；L1/L2 + 正式真编译部署；L3 待 owner）（2026-12-20 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-30 守卫与回归提速：注释剥离换等价快路径、清理 Build/ 历史目录、运行器自动回收临时目录（SAFE，只动测试工具与本机产物；L2；未提交）（2026-12-16 按 §9 逐字归档已闭环的旧节：测试工具改动已随 `e4b735f5` 提交） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-29 v2.7.2 发版准备：中英更新日志、版本号、工坊简介（SAFE / OPERATIONAL；L2 + 正式真编译部署；未提交、未推送）（2026-12-16 按 §9 逐字归档已闭环的旧节：发版提交 `8a4476d7` 已推送） → `archive/FIX_TRACKER_2026-11.md`
 - 2026-11-28 性能审查：宿主 OnGUI 只进 Dev 构建、出征令属性刷新去重（COMPAT，不改存档与数值；L1/L2 + Dev 与正式真编译部署；L3 待 owner，性能未采样）（2026-12-16 台账超 1500 行时逐字归档） → `archive/FIX_TRACKER_2026-11.md`

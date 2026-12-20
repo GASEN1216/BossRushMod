@@ -5,6 +5,9 @@
 //
 // 资格口径（与 Mode G 普通官方 Boss 同源，owner 已批准）：
 //   ModBehaviour.GetFilteredEnemyPresets() 的过滤池 + 三个自定义 Boss 常量。
+//   Boss 池里关掉的官方 Boss 另记一张备用表：不再掉蛋、不凝蛋、不记遗魂，但玩家已有的崽和蛋照常认
+//   （2026-12-20 玩家反馈「只有基地里看得到的宝宝能跟着下图」：此前关掉一只 Boss，它的崽在出击、
+//   基地闲逛和窝里都查不到血脉，静默不出现）。资格判定走 IsKnownLineage / IsBossLineage，只看过滤池。
 //   **不经宿主单例**：owner 由运行时模块显式传入，避免给冻结的宿主单例
 //   引用分类基线增列（tests/ModBehaviourInstanceClassificationGuard.py）。
 //
@@ -88,6 +91,8 @@ namespace BossRush
 
         private static readonly object _lock = new object();
         private static Dictionary<string, PetNestLineageInfo> _byKey;
+        /// <summary>Boss 池里关掉的官方 Boss：只给已有的崽和蛋查身份，不进可产蛋目录。</summary>
+        private static Dictionary<string, PetNestLineageInfo> _reserveByKey;
         private static List<PetNestLineageInfo> _ordered;
         private static bool _built;
 
@@ -116,6 +121,8 @@ namespace BossRush
                 Dictionary<string, PetNestLineageInfo> byKey =
                     new Dictionary<string, PetNestLineageInfo>(StringComparer.Ordinal);
                 List<PetNestLineageInfo> ordered = new List<PetNestLineageInfo>(64);
+                Dictionary<string, PetNestLineageInfo> reserve =
+                    new Dictionary<string, PetNestLineageInfo>(StringComparer.Ordinal);
 
                 try
                 {
@@ -129,7 +136,17 @@ namespace BossRush
                     ModBehaviour.DevLog("[PetNest] 血脉目录构建失败，按无可用血脉降级: " + e.Message);
                 }
 
+                try
+                {
+                    AddReserveLineages(owner, byKey, reserve);
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog("[PetNest] 关掉的 Boss 血脉备用表构建失败: " + e.Message);
+                }
+
                 _byKey = byKey;
+                _reserveByKey = reserve;
                 _ordered = ordered;
                 _built = true;
                 ModBehaviour.DevLog("[PetNest] 血脉目录构建完成，条目数=" + ordered.Count);
@@ -150,6 +167,27 @@ namespace BossRush
                 ModBehaviour.DevLog("[PetNest] 读取 Boss 过滤池失败: " + e.Message);
                 return;
             }
+            AddOfficialEntries(pool, byKey, ordered, null);
+        }
+
+        /// <summary>
+        /// Boss 池里关掉的官方 Boss（未过滤的全池减去已进目录的）：已有的崽照常跟随、闲逛、住窝。
+        /// </summary>
+        private static void AddReserveLineages(
+            ModBehaviour owner,
+            Dictionary<string, PetNestLineageInfo> byKey,
+            Dictionary<string, PetNestLineageInfo> reserve)
+        {
+            if (owner == null) return;
+            AddOfficialEntries(owner.BossFilterEnemyPresets, reserve, null, byKey);
+        }
+
+        private static void AddOfficialEntries(
+            List<EnemyPresetInfo> pool,
+            Dictionary<string, PetNestLineageInfo> byKey,
+            List<PetNestLineageInfo> ordered,
+            Dictionary<string, PetNestLineageInfo> skip)
+        {
             if (pool == null) return;
 
             for (int i = 0; i < pool.Count; i++)
@@ -159,6 +197,7 @@ namespace BossRush
                 if (SandstormChampionPoolAdapter.IsPreset(info)) continue;
                 if (EclipseBloomPoolAdapter.IsPreset(info)) continue;
                 if (byKey.ContainsKey(info.name)) continue;
+                if (skip != null && skip.ContainsKey(info.name)) continue;
 
                 // fail-closed：nameKey 查不到官方 preset 就不进目录
                 CharacterRandomPreset preset = PetNestCompanionSpawner.ResolveSourcePreset(info.name);
@@ -172,7 +211,7 @@ namespace BossRush
                 entry.IsCustomBoss = false;
 
                 byKey[entry.LineageKey] = entry;
-                ordered.Add(entry);
+                if (ordered != null) ordered.Add(entry);
             }
         }
 
@@ -306,15 +345,29 @@ namespace BossRush
 
         #region 查询
 
-        /// <summary>按血脉 key 查目录。未构建或查不到返回 false（调用方一律 fail-closed）。</summary>
+        /// <summary>
+        /// 按血脉 key 查身份：可产蛋的血脉，加上 Boss 池里关掉的官方 Boss（已有的崽和蛋照常认）。
+        /// 未构建或查不到返回 false（调用方一律 fail-closed）。能不能掉蛋 / 凝蛋走 IsKnownLineage / IsBossLineage。
+        /// </summary>
         internal static bool TryGet(string lineageKey, out PetNestLineageInfo info)
         {
             info = null;
             if (string.IsNullOrEmpty(lineageKey)) return false;
             lock (_lock)
             {
-                if (_byKey == null) return false;
-                return _byKey.TryGetValue(lineageKey, out info);
+                if (_byKey != null && _byKey.TryGetValue(lineageKey, out info)) return true;
+                return _reserveByKey != null && _reserveByKey.TryGetValue(lineageKey, out info);
+            }
+        }
+
+        /// <summary>只查可产蛋的血脉（过滤池、三个自定义 Boss 与百兽）。</summary>
+        private static bool TryGetEligible(string lineageKey, out PetNestLineageInfo info)
+        {
+            info = null;
+            if (string.IsNullOrEmpty(lineageKey)) return false;
+            lock (_lock)
+            {
+                return _byKey != null && _byKey.TryGetValue(lineageKey, out info);
             }
         }
 
@@ -335,14 +388,14 @@ namespace BossRush
         internal static bool IsBossLineage(string lineageKey)
         {
             PetNestLineageInfo info;
-            return TryGet(lineageKey, out info) && !info.IsBeast;
+            return TryGetEligible(lineageKey, out info) && !info.IsBeast;
         }
 
-        /// <summary>该血脉是否可产蛋 / 可孵化。</summary>
+        /// <summary>该血脉是否可产蛋 / 可凝蛋（Boss 池里关掉的不算）。</summary>
         internal static bool IsKnownLineage(string lineageKey)
         {
             PetNestLineageInfo info;
-            return TryGet(lineageKey, out info);
+            return TryGetEligible(lineageKey, out info);
         }
 
         /// <summary>
@@ -406,6 +459,7 @@ namespace BossRush
             lock (_lock)
             {
                 _byKey = null;
+                _reserveByKey = null;
                 _ordered = null;
                 _built = false;
             }

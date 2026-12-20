@@ -221,6 +221,32 @@ def main() -> int:
         if "BestiaryDensity" in blob or "bestiaryDensity" in blob:
             return fail("Bestiary density option wiring came back in " + where)
 
+    # 岚潮外溢「原版地图敌人加强」滑条（2026-12-20 owner 转玩家反馈）：和已取消的百兽志密度滑条同一种接法，
+    # 由无宿主 partial 的独立配置类持有，逐条钉住字段、文件读、ModConfig 读、注册、白名单与热更新。
+    surge_path = CONFIG_DIR / "StormSurgeStrengthConfig.cs"
+    if not surge_path.is_file():
+        return fail("missing " + str(surge_path))
+    surge_config = surge_path.read_text(encoding="utf-8-sig")
+    for method, snippet in [
+        (text, "public int stormSurgeOfficialStrength = StormSurgeStrengthConfig.DefaultPercent;"),
+        (extract_method(text, "private void LoadConfigFromFile()"), "loaded.stormSurgeOfficialStrength = StormSurgeStrengthConfig.FromFile(json, loaded.stormSurgeOfficialStrength);"),
+        (extract_method(surge_config, "internal static int FromFile("), '"\\"stormSurgeOfficialStrength\\""'),
+        (extract_method(surge_config, "internal static int FromFile("), "return Apply(present ? loaded : DefaultPercent);"),
+        (extract_method(surge_config, "internal static void Load("), "value = Apply((int)result);"),
+        (extract_method(surge_config, "private static int Apply("), "Current = value * 0.01f;"),
+        (extract_method(text, "private void LoadConfigFromModConfig()"), "StormSurgeStrengthConfig.Load(ModName, intLoadMethod, ref config.stormSurgeOfficialStrength);"),
+        (extract_method(text, "private void SetupModConfig()"), "StormSurgeStrengthConfig.Register(ModName, addSliderMethod, config.stormSurgeOfficialStrength);"),
+        (handled, 'changedKey == ModName + "_" + StormSurgeStrengthConfig.Key'),
+        (loader, "return StormSurgeStrengthConfig.TryLoad(ModName, changedKey, loadMethod, ref config.stormSurgeOfficialStrength);"),
+        (surge_config, 'internal const string Key = "StormSurgeOfficialStrength";'),
+        (surge_config, "internal const int DefaultPercent = 100;"),
+        (extract_method(surge_config, "internal static void Register("), 'modName + "_" + Key, description, typeof(int), Normalize(value)'),
+        (extract_method(surge_config, "internal static bool TryLoad("), 'if (changedKey != modName + "_" + Key) return false;'),
+        (extract_method(surge_config, "internal static int Normalize("), "return Mathf.Clamp(percent, 0, 100);"),
+    ]:
+        if snippet not in method:
+            return fail("Storm Surge strength option wiring missing: " + snippet)
+
     delegated = scan_delegated_keys(text)
     scanned_keys = set(key for _, key, _, _ in delegated)
     missing_scan = EXPECTED_DELEGATED_KEYS - scanned_keys

@@ -6,7 +6,7 @@
 //   翻转      StormSurgeRuntime.OnCharacterDead（官方 CharacterMainControl.OnDead 前缀转进来）→ JudgeFlip → BestiaryLedger.TryFlipWorldStage
 //   岚染      BestiaryRaid.Spawn → StormSurgeVariants.Tune / OnCreated（比例、生命、伤害、经验、保险、词条）
 //   官方加强  StormSurgeBuff（新开的写入点：CharacterSpawnerRoot.AddCreatedCharacter 后置）→ GruntBuff；官方 Boss 由 P10 调 BossBuff
-// 「岚潮生命系数」只有 StormSurgeTuning.LifeFactor 一个数，只乘最后得出的生命（五处：岚染各槽、杂兵 ×2、巢穴主岚化 ×3、官方 Boss ×30、
+// 「岚潮生命系数」只有 StormSurgeTuning.LifeFactor 一个数，只乘最后得出的生命（五处：岚染各槽、杂兵公式最后的专家系数、巢穴主岚化 ×3、官方 Boss ×14、
 //   6.11 本 Mod Boss 表），不改门槛与保底（改门槛会让 m 跳档）。翻转前的巢穴主不乘。
 // 岚染词条池（雷爆遗骸 / 风刃 / 导电护壳 / 疾风步 / 招雷）是百兽志自己的招式表，不进共享变异系统（AGENTS.md §4.11）。
 // ============================================================================
@@ -15,7 +15,8 @@ using System;
 
 namespace BossRush
 {
-    /// <summary>岚潮整体只留的一个旋钮（计划 6.1「岚潮生命系数」）。不进 ModConfig：实机读击杀秒数后由开发者改这一个数。</summary>
+    /// <summary>岚潮整体只留的一个旋钮（计划 6.1「岚潮生命系数」）。不进 ModConfig：实机读击杀秒数后由开发者改这一个数。
+    /// 玩家侧另有一个只管原版七张图官方敌人的旋钮（StormSurgeStrengthConfig，经 StormSurgeRules.Blend 收回加强）。</summary>
     internal static class StormSurgeTuning
     {
         /// <summary>现在的数对应参考玩家重铸到一半、专家模式的击杀秒数；整体偏离一成以上再按比例调。</summary>
@@ -45,7 +46,7 @@ namespace BossRush
     {
         internal int M;
         internal bool Floored;
-        /// <summary>最终生命（含 ×2 与生命系数）；HealthFactor = 最终生命 ÷ 原生命。</summary>
+        /// <summary>最终生命（含专家系数与生命系数）；HealthFactor = 最终生命 ÷ 原生命。</summary>
         internal float Health, HealthFactor;
         /// <summary>乘在枪与近战两个伤害倍率上的系数（m ≤ 1 为 1，封顶 1.3）。</summary>
         internal float DamageFactor;
@@ -228,15 +229,21 @@ namespace BossRush
         // ---------------- 官方杂兵与百兽志本体（Q27） ----------------
 
         internal const float GruntThreshold = 250f, GruntFloor = 225f, GruntExpert = 2f;
+        /// <summary>
+        /// 原版七张图的官方杂兵不乘专家模式的 ×2，按泰拉经典模式（2026-12-20 owner 转玩家反馈「零号区绿皮鸭硬吃 20 发」后拍板）：
+        /// 225–308 血，约是岚染普通家族 900 的三成，伤害与经验照旧。百兽志本体与 Mod 图守备队仍用 GruntExpert。
+        /// </summary>
+        internal const float OfficialGruntExpert = 1f;
         internal const float GruntHealthPerM = 1.1f, GruntDamagePerM = 0.9f, GruntDamageCap = 1.3f, GruntExpPerM = 0.8f, GruntFloorExpRate = 0.73f;
         /// <summary>百兽志本体的精英：公式算完再乘 2（和岚染精英对岚染普通同一比例）。</summary>
         internal const float NativeEliteFactor = 2f;
 
         /// <summary>
         /// 门槛公式：强度 = 生命 × 伤害倍率（近战怪用近战倍率，没设按 1），m = ⌊250 ÷ 强度⌋；m ≥ 1 时生命 ×1.1m；不足 225 的补到 225；
-        /// 最后 ×2 × 生命系数。伤害 = 0.9m 封顶 1.3，m ≤ 1 不变。经验 ×0.8m，被保底补上来的按「生命涨的倍数 × 0.73」，不低于原值。护甲不动。
+        /// 最后 × 专家系数（expert，默认 GruntExpert = 2；原版图官方杂兵传 OfficialGruntExpert = 1）× 生命系数。
+        /// 伤害 = 0.9m 封顶 1.3，m ≤ 1 不变。经验 ×0.8m，被保底补上来的按「生命涨的倍数 × 0.73」，不低于原值；伤害与经验不看专家系数。护甲不动。
         /// </summary>
-        internal static StormGruntBuff GruntBuff(float health, float strengthMultiplier, float lifeFactor)
+        internal static StormGruntBuff GruntBuff(float health, float strengthMultiplier, float lifeFactor, float expert = GruntExpert)
         {
             var r = new StormGruntBuff { HealthFactor = 1f, DamageFactor = 1f, ExpFactor = 1f, Health = health };
             if (!(health > 0f) || float.IsInfinity(health)) return r;
@@ -249,7 +256,7 @@ namespace BossRush
             if (floored) h = GruntFloor;
             r.M = m;
             r.Floored = floored;
-            r.Health = (float)(h * GruntExpert * Factor(lifeFactor));
+            r.Health = (float)(h * (expert > 0f && !float.IsInfinity(expert) ? expert : GruntExpert) * Factor(lifeFactor));
             r.HealthFactor = r.Health / health;
             r.DamageFactor = m <= 1 ? 1f : Math.Min(GruntDamagePerM * m, GruntDamageCap);
             double exp = floored ? h / health * GruntFloorExpRate : (m >= 1 ? GruntExpPerM * m : 1.0);
@@ -257,11 +264,23 @@ namespace BossRush
             return r;
         }
 
+        /// <summary>
+        /// 玩家旋钮「岚潮外溢：原版地图敌人加强」（0–1）：只按比例收回加强多出来的那部分。1 = 设计值，0 = 原样（倍率 1），
+        /// 中间线性。旋钮超出 0–1 先夹回；倍率本身不合法时原样返回，由写入处的检查拦下。
+        /// </summary>
+        internal static float Blend(float factor, float strength)
+        {
+            if (!(factor > 0f) || float.IsInfinity(factor)) return factor;
+            float s = strength >= 1f ? 1f : (strength > 0f ? strength : 0f);
+            return 1f + (factor - 1f) * s;
+        }
+
         // ---------------- 官方 Boss（Q31、Q33；P10 调） ----------------
 
-        internal const float BossHealthFactor = 30f, BossDamageFactor = 1.3f, BossHeavyDamageFactor = 1.15f, BossHeavyThreshold = 2f, BossExpFactor = 2f;
+        /// <summary>官方 Boss 生命倍数：2026-12-20 owner 拍板 ×30 → ×14，和天空岛、望月川头目同一个倍数（MapBossRules.ModHeadHealthFactor）。</summary>
+        internal const float BossHealthFactor = 14f, BossDamageFactor = 1.3f, BossHeavyDamageFactor = 1.15f, BossHeavyThreshold = 2f, BossExpFactor = 2f;
 
-        /// <summary>生命 ×30 × 生命系数；伤害 ×1.3（套保险）；原倍率不低于 2 的（暴走街机、路障）×1.15、不套保险；经验 ×2。自身掉落不动。</summary>
+        /// <summary>生命 ×14 × 生命系数；伤害 ×1.3（套保险）；原倍率不低于 2 的（暴走街机、路障）×1.15、不套保险；经验 ×2。自身掉落不动。</summary>
         internal static StormBossBuff BossBuff(float health, float originalDamage, float lifeFactor)
         {
             var r = new StormBossBuff { Health = health, DamageTarget = originalDamage, ExpFactor = BossExpFactor };
