@@ -1,6 +1,19 @@
 # CODE_REVIEW_FINDINGS.md — 已确认问题库
 更早的完整记录见 `archive/`。
 
+## 2026-12-22 玩家反馈卡顿：重复计算（COMPAT）
+
+- CR-2026-12-22-PERF01 · P2 · 已修复 · L3。
+  - 问题：叮当好感 10 级、「危险试用品」委托没做、叮当不在基地（没结婚就不在）时，`DangerousPrototypeCommission.SyncOption` 每秒 `FindObjectsOfType` 一次，一直找不到就一直扫。
+  - 影响：只在基地，每秒卡一帧。隔离副本里每次扫描约 20 ms（当时 CPU 满载）。
+  - 修法：叮当在 `GoblinInteractable.EnsureGroupedInteractionOptions` 里报到，委托模块只查报到名单。
+  - 验证：同一套脚本改前 19.9 ms、改后 0.01 ms；选项挂上、重挂、摘除正确。
+- CR-2026-12-22-PERF02 · P3 · 已修复 · L3。
+  - 问题：怪件快递、危险试用品、每图险境每帧各跑一遍完整的出击判断。
+  - 修法：`FieldAdventureSupport.TryGetRaidThisFrame` 一帧只算一次，只给每帧的 `OnUpdate` 用。
+  - 验证：零号区每帧 3.0 → 1.1 次。
+- UNVERIFIED：反馈只有一句「突然变卡」，没有日志和场景，不能确定就是 PERF01。
+
 ## 2026-12-16 望月川洪峰急流困人、冲下河床（MW30 已修、MW31 关闭、MW32 待包，COMPAT）
 
 - CR-2026-12-16-MW30 · P1 · 必修（代码）· 已修复 · L3。

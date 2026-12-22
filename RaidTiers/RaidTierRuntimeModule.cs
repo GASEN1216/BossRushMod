@@ -67,7 +67,7 @@ namespace BossRush
             Scene scene = default(Scene);
             string modSceneId = null;
             bool inRaid = owner != null &&
-                          (FieldAdventureSupport.TryGetRaid(owner, out player, out scene) ||
+                          (FieldAdventureSupport.TryGetRaidThisFrame(owner, out player, out scene) ||
                            FieldAdventureSupport.TryGetModRaid(owner, out player, out scene, out modSceneId));
 
             if (!inRaid)

@@ -290,6 +290,8 @@ namespace BossRush
         public static bool FixedGround;
         public static bool TryGetRaid(ModBehaviour owner,out CharacterMainControl player,out UnityEngine.SceneManagement.Scene scene)
         { player=CharacterMainControl.Main; scene=new UnityEngine.SceneManagement.Scene {handle=SceneHandle,isLoaded=true}; return Raid; }
+        public static bool TryGetRaidThisFrame(ModBehaviour owner,out CharacterMainControl player,out UnityEngine.SceneManagement.Scene scene)
+        { return TryGetRaid(owner,out player,out scene); }
         public static bool TryFindGround(Vector3 origin,float min,float max,out Vector3 result)
         { result=FixedGround ? GroundPosition : origin + new Vector3(min>20 ? 40 : min>2.9f ? 3 : 1,0,0); return Ground; }
         public static bool TryFindGroundBands(Vector3 origin,float[] bands,out Vector3 result)

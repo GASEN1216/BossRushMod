@@ -48,8 +48,51 @@ internal static class Program
         Check(SceneLoader.Subscribers == 0, name + ": loading subscription released");
         Check(ModBehaviour.Errors.Count == 0, name + ": no swallowed runtime exception");
     }
+    private static void Tick(DangerousPrototypeCommission module) { Time.unscaledTime += 1.01f; module.OnUpdate(0f, 0f); }
+    /// <summary>叮当靠报到进来：不在场时怎么跑都不扫场景；来了、换了、走了都能正确挂上与重挂。</summary>
+    private static void HostRegistration()
+    {
+        SavesSystem.CurrentSlot = 2;
+        LevelManager.AfterInit = true;
+        LevelManager.Instance = new LevelManager { IsBaseLevel = true };
+        CharacterMainControl.Main = new CharacterMainControl { Health = new Health() };
+        SceneLoader.IsSceneLoading = false;
+        ModBehaviour.Errors.Clear();
+        DangerousPrototypeCommission.RegisterHost(new GoblinInteractable());
+        var module = new DangerousPrototypeCommission();
+        module.OnAwake(new ModBehaviour());
+        Check(module.CanAccept, "registration case starts eligible");
+        for (int i = 0; i < 120; i++) Tick(module);
+        Check(UnityEngine.Object.SceneScans == 0, "absent Dingdang never triggers a scene scan");
+        Check(Get<object>(module, "option") == null, "no option without a registered host");
+        var hidden = new GoblinInteractable(); hidden.gameObject.activeInHierarchy = false;
+        var first = new GoblinInteractable(); var second = new GoblinInteractable();
+        DangerousPrototypeCommission.RegisterHost(null);
+        DangerousPrototypeCommission.RegisterHost(hidden);
+        AffinityManager.Level = 9;
+        DangerousPrototypeCommission.RegisterHost(first); DangerousPrototypeCommission.RegisterHost(first);
+        Tick(module);
+        Check(first.Group.Count == 0, "registered host below the affinity gate gets no option");
+        AffinityManager.Level = 10;
+        Tick(module); Tick(module);
+        Check(hidden.Group.Count == 0 && first.Group.Count == 1, "late eligibility attaches once to the active registered host");
+        DangerousPrototypeCommission.RegisterHost(second);
+        Tick(module);
+        Check(second.Group.Count == 0, "a second host does not steal a live option");
+        UnityEngine.Object.Destroy(first); UnityEngine.Object.Destroy(first.gameObject);
+        Tick(module);
+        Check(second.Group.Count == 1, "destroyed host falls back to another registered one");
+        module.OnSceneLoaded(new SceneRuntimeContext());
+        Check(second.Group.Count == 0, "scene change removes the option");
+        Tick(module);
+        Check(second.Group.Count == 1, "surviving host is re-attached after a scene change without re-registering");
+        module.OnDestroy();
+        Check(second.Group.Count == 0 && UnityEngine.Object.SceneScans == 0, "shutdown detaches and no path ever scanned the scene");
+        Check(ModBehaviour.Errors.Count == 0, "registration path raised no swallowed exception");
+    }
     private static void Main()
     {
+        HostRegistration();
         DangerousPrototypeCommissionInteractable option;
         var module = Setup(out option);
         module.Accept(new DangerousPrototypeCommissionInteractable { Owner = module });

@@ -79,7 +79,7 @@ namespace BossRush
             }
             Scene scene;
             CharacterMainControl currentPlayer;
-            if (!FieldAdventureSupport.TryGetRaid(owner, out currentPlayer, out scene))
+            if (!FieldAdventureSupport.TryGetRaidThisFrame(owner, out currentPlayer, out scene))
             {
                 if (worldRoot != null || cancellation != null) ClearWorld();
                 return;

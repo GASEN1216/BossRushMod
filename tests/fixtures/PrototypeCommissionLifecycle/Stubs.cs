@@ -16,7 +16,9 @@ namespace UnityEngine
             GameObject go = value as GameObject;
             if (!ReferenceEquals(go, null)) foreach (Object child in go.Components) child.Destroyed = true;
         }
-        public static T[] FindObjectsOfType<T>() { return new T[0]; }
+        // 生产不许再扫场景（没结婚时叮当不在基地，会每秒扫一遍）；谁调了这里就记一次。
+        public static int SceneScans;
+        public static T[] FindObjectsOfType<T>() { SceneScans++; return new T[0]; }
         public static bool operator ==(Object a, Object b)
         {
             bool an = ReferenceEquals(a, null) || a.Destroyed;

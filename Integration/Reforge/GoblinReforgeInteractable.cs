@@ -276,6 +276,8 @@ namespace BossRush
 
             // 叮当的委托「龙火锻炉」：委托模块在基地给这一组挂官方任务入口（幂等）。
             NpcQuestRuntimeModule.RegisterGiverHost(NpcQuestCatalog.Dingdang, this, groupList);
+            // 叮当的委托「危险试用品」：报到后由委托模块在能接时挂选项（幂等）。
+            DangerousPrototypeCommission.RegisterHost(this);
         }
 
         /// <summary>

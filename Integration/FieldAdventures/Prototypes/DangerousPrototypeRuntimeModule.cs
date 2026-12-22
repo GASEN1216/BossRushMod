@@ -83,7 +83,7 @@ namespace BossRush
             CharacterMainControl player;
             Scene scene;
             // 场景未启用时只有一次轻量判定；装备专属资源仅借出且实际持枪才建立。
-            if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene))
+            if (!FieldAdventureSupport.TryGetRaidThisFrame(owner, out player, out scene))
             {
                 // 官方同一趟出击的子场景装卸会暂时关闭门；保留本趟额度与借用。
                 if (MultiSceneCore.Instance != null && MultiSceneCore.Instance.IsLoading) return;

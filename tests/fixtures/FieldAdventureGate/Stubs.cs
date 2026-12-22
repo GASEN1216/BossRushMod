@@ -24,6 +24,7 @@ namespace UnityEngine
         public static float Abs(float a) { return Math.Abs(a); }
     }
     public static class Random { public static float Range(float a, float b) { return a; } }
+    public static class Time { public static int frameCount; }
     public enum QueryTriggerInteraction { Ignore }
     public struct RaycastHit { public Vector3 point, normal; }
     public static class Physics
@@ -113,7 +114,8 @@ namespace BossRush
     internal static class BossRushMapSelectionHelper
     {
         public static BossRushPendingEntryKind Pending;
-        public static BossRushPendingEntryKind GetPendingEntryKind() { return Pending; }
+        public static int Reads;
+        public static BossRushPendingEntryKind GetPendingEntryKind() { Reads++; return Pending; }
     }
     internal static class SceneRuntimeGate
     {

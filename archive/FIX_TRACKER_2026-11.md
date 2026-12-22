@@ -1198,3 +1198,50 @@ owner 新 L3 日志 `20261107_170000_978` 已确认上一版码头/镇区 P95 38
 - 核对无问题：官方给予者任务列表是惰性查询、投影每拍自同步，小明晚刷不影响接任务；带火 AK-47 的 `muzzleFxPfb = MuzzleFlash_Fire`（`Fire` / `Spark`）、`buff = 1121_Buff_Burn`（`BuffFx_Burn` / `Spark`），与 `ZhurongOfficialFire` 读取一致；蓝图克隆只改副本；黑市排除 `Formula` / `Formula_Blueprint`；买价 20,000、卖价 500。官方 `GetAllTypeIds` 含动态物品、蓝图必须保留两个蓝图标签，但官方按标签随机的掉落都不抽这两个标签：95 个关卡场景里的 5630 个 `LootBoxLoader` 与 388 个 `LootSpawner`、23 个预制体箱都不引用（离线读包，原始字节也搜过），黑市把两者列在排除里，蓝图不会从官方随机掉落里出来。`IsFormulaUnlocked` IL 42 字节、无强制内联标记，超过 Mono 默认内联上限，补丁被内联绕过的风险低（仍留 L3 ④）。
 - 守卫：`ZhurongWiringGuard` 新增补货不走共享缓存、按商人号现找、两处清引用、写失败警告、中英 Wiki「技术中心」；反向 7 处均转红并按 SHA-256 还原，上一轮 9 处仍转红。
 - 验证：全量守卫 802 条全过；全量执行回归 173 / 1，唯一红项 `TidegateExportOrigin` 与本次无关（夹具里的本地 HTTP 服务回 403 时连接被 Windows 中止，WinError 10053），随后经 runner 单跑 3 次、直跑 3 次均通过，判为偶发，合计 174 / 0；隔离与正式真编译均 `Build succeeded!`；Wiki `vitepress build` 通过、导航 80 条通过；正式构建已部署，游戏目录 `BossRush.dll` 与两份 WikiContent 喷火器页按 SHA-256 与仓库一致。L3 待 owner：交过任务后卖掉蓝图、重进基地，技术中心的小明货架上有一张 20,000 的蓝图（`M_EQ_ZHURONG_01` ③），不合格 = 货架上没有。
+
+## 2026-11-29 祝融喷火器复核：配件全部生效、每股伤害 8 → 10 且整段射程不减半；「瞄准时开不了枪」本 Mod 代码里查无原因（COMPAT，改数值；L2 + 正式真编译部署；L3 待 owner）
+
+- 依据：owner「全面审核一下要求达到了没有，那些配件装上去是否有用？伤害是否平衡？并且核查为什么我现在右键瞄准时开不了枪（所有枪都是）」。
+- 瞄准开不了枪：按游戏 11-08 当前版本的 IL 逐个核了官方开火链（`CharacterInputControl` 输入 → `InputManager.SetTrigger` → `CharacterMainControl.Trigger` / `CanUseHand` → `ItemAgentHolder.SetTrigger` → `ItemAgent_Gun.UpdateStates` / `TransToFire` / `ShootOneBullet`），没有任何读瞄准状态的开火门槛；本 Mod 编译清单里全部 Harmony 补丁、`DisableInput` 租约、读右键的五个武器能力管理器（都只在手持自己的武器时动、只关瞄准不关扳机）、`Trigger(false)` 调用（全是 Boss / NPC）都排除了；另外 13 个已启用工坊 Mod 声明的补丁里没有碰开火或瞄准的。剩下没法静态排除的是三角鸭拓展包（TriangleDuckAttachmentExpansion 3.5.4，代码混淆、大量反射改枪的 `triggerMode` 等字段，自带开火模式与按键系统）。Player.log 两份都没有开火相关异常。未修改代码，排查步骤见本节 L3。
+- 配件：四个槽只要求官方类别标签（Scope / Grip / Stock / Magazine），步枪专用配件也插得上；祝融的判定与画面都读枪的实时属性，配件全部生效。按官方 Wiki 抽查：扩容弹匣 +50%、快速弹匣换弹 −20%、快速枪托与快速弹匣加快瞄准、垂直握把附带射速 +5%、红点暴击伤害 +0.1（准星压头时每股都暴击）、4 倍镜射程 +5% 都有用；减后坐几乎没用（祝融后坐 6 / 8，AK-47 49.5 / 54），腰射散布握把把扇面收窄、画面跟着收。
+- 伤害：原来每股 8、过半射程按官方默认减半，单个敌人只吃得到扇面里的一部分股，小能量弹腰射 3 米每秒约 72、5 米约 22，低于 AK-47 的 160（16 × 10）。改为 `ZhurongConfig.DamagePerStream = 10`、新增 `FarDamageFactor = 1` 写进官方 `DmgOverDistance`（面板显示）：小能量弹瞄准 3 / 5 米约 180 / 110，大型能量弹瞄准 3 / 5 / 7 米约 300 / 180 / 130，最贴脸全股命中 270 / 450；焚天龙铳 299（28 米）。能量弹自带穿甲 +3（离线读官方表：650 / 918 为 +3、1162 为 +4.5，伤害系数都是 1）。估算按目标宽 0.6 米、未计点燃与暴击，未实测。理由：好玩（喷火器贴脸要烧得过步枪）、改动小（两个常量）、可回退。
+- 文档：中英游戏内百科与在线 Wiki 祝融页改掉过期的「火用的是游戏里现成的火」，补每股 10 伤害整段不减半与配件怎么挑；repowiki 祝融页补平衡与配件复核；`GameplayCoverage.json` 的 `M_EQ_ZHURONG_02` / `04` 补伤害与配件判据。这四份 Wiki 文件里其它会话的未提交改动原样保留。
+- 守卫：`ZhurongWiringGuard` 改钉每股 10、`FarDamageFactor = 1`、枪属性写进 `DmgOverDistance`、中英 Wiki「**10 点**」/「**10 damage**」；反向验证 5 处人为破坏均转红、按 SHA 还原。
+- 图标返修（owner「图标你换了吗？怎么感觉画风不是很像？」）：上一版以旧 Tripo 渲染图为主参照、保留原配色，细碎鳞片铆钉、暗褐锈色和发光燃料罐都带了过来，和现有图标的厚实圆润、深红配金铜、不发光不一致。改以九个现有图标拼的画风样张为第一参照、旧图只给构图，造型用文字写死（深红漆枪身、黄铜箍、铜色圆筒燃料罐、小号铜龙头，和焚天龙铳大金龙头的短火铳从轮廓上区分），四张候选选 A1，主轴转到 45°、主体占比与焚天龙铳一致；重打 `production_icons`（`9d7a244b…`，UnityPy 抽回比对不透明像素色差 1.5）并部署到游戏目录，三处 SHA-256 一致；在线 Wiki 物品图同步重转。上一版图与图标包备份在 `Build/icons-zhurong-flame-20261129/gateway_v1_*`。ZR-ICON-1：物品格、详情页与工作台配方里的图标是新图，和焚天龙铳、星阙法杖并排色调一致。
+- **L3 待 owner**：ZR-BAL-1 详情面板伤害 10、超距离伤害系数 1，敌人站在射程后半段时伤害数字不减半；ZR-BAL-2 装扩容弹匣约 67 发、垂直握把射速约 9.45、快速枪托瞄准变快，读数与配件一致；ZR-BAL-3 瞄准 3～5 米对单个普通敌人，击杀速度不慢于 AK-47，贴脸腰射明显更快。ZR-ADS-1 进一局，手持任意官方枪按住右键再按左键：①有没有枪声、弹匣数有没有减少（区分「扳机没到枪」和「子弹出去了看不见」）；②在 Mod 管理里只关三角鸭拓展包重进再试，③只关 BossRush 再试；④游戏设置里看「开火」「瞄准」两个键位，恢复默认再试；⑤关掉鼠标驱动的宏或按键组合（如左右键同按的手势）再试。哪一步之后恢复，原因就在那一步；试完把 Player.log 留着。
+
+## 2026-11-29 祝融喷火器火流改版两轮：火全部换成 Mod 自己的程序化火、火头对齐判定、去枪感，图标按现有画风重画（COMPAT，只改表现、手感与图标；L2 + 正式真编译部署；L3 待 owner）
+
+- 依据：第一轮 owner「喷火器不应该是一连串的火吗？你现在射出来的有子弹又有不连续的火焰」→「按 1–6 改」「要最顶级的」；第二轮实机截图「火焰视觉看到了但是实际上没打到敌人」「不依赖游戏已有的火焰粒子特效，做的更像喷火器，我要最像的」；图标「和我们现有的风格一致，可以拿现有的去重新生成」「不要做的太像龙铳的图标」。
+- 没打到的根因：第一轮画面按「出口速度 + 阻力」走、按指数衰减反推寿命，但 Unity 限速模块关掉两个倍数后的阻力不是指数衰减，火实际飞出射程四成多；火团 1.5～2.9 米、往上飘、带噪声，看着比判定远一截、宽一截。
+- 改动：
+  - 新增 `ZhurongFlameTextures.cs`（已登记编译清单）：程序化火团 512²、烟团 256²，各 4×4 共 16 帧首尾相接；域扭曲 fBm 梯度噪声 + 温度色表，预乘 RGBA、sRGB 存色，与离线 numpy 原型逐式一致；拿在手上后每帧 3 毫秒按行生成，开喷 / 命中 / 溅火时没好就当帧补完；`NewWeaponRuntime` 卸载路径改调 `ZhurongFlameTextures.ResetStaticCaches` 销毁。
+  - `BossRushFxMaterials.cs`：新增 `BossRushFxBlend.Premultiplied`（One / OneMinusSrcAlpha，不开 `_ALPHAPREMULTIPLY_ON`），Alpha / Additive 行为不变；游戏 Unity 雾是关的，预乘粒子不会被雾染出方框。
+  - `ZhurongFlameFx.cs` 重写：删掉借官方火的 `ZhurongOfficialFire`、两条带状火芯与翻滚火团层；喷流 = 火身（每秒 320 颗、扇面 0.66 倍、走 0.9 倍射程）+ 火芯（280 颗、0.18 倍、0.5 倍）+ 余烟，全部贴程序化序列帧、预乘；速度由限速模块（dampen = 1）压在 S(τ) = 0.06 + 0.94(1 − τ)² 上，火身寿命 = 判定飞行时间 ÷ 0.634，判定子弹到射程那一刻火身中心在 0.81 倍射程；收墙按比例截寿命、最短 0.6 米；火身 / 火芯不加噪声、不受重力、不自转，竖直方向压扁成扇；燎火、开喷火球、残烟、引火苗也换成程序化火 / 烟，火星与火花用 Mod 的 GlowDot。
+  - 第一轮留下的：火星从火流后半段飘散（向前 ≤ 4.5 米 / 秒、拉伸 0.012）；`ZhurongRuntime` 绑定时把官方 `_recoilDistance` 置 0、开喷期间每 0.06 秒一次 0.02 的持续低震；`ZhurongPatches` 跳过出弹那一帧的后坐类镜头冲击，准星后坐不动。第一轮加的共享贴图 `FlameStream` 已退回（`BossRushParticleTextures.cs`、`PetNestAuraTextures.cs` 与 HEAD 一致）。
+  - 图标：以旧图标为底、配一张非龙铳的现有图标样张，经生图网关高保真参照重画、保留枪的原配色；`Assets/Items/zhurong_flamethrower.png` sha256 `4db503e1…`（旧 `892bc716…`），重打 `Assets/ui/production_icons`（`895b9ea8…`，上一版留在 `Build/icons-zhurong-flame-20261129/previous_production_icons`）；蓝图仍用官方蓝图图。
+- 不变：伤害、射程、扇面、股数、点燃、弹药、TypeID、存档、配置均未改。离线原型（同一套速度曲线、贴图与包络，俯视 55° 渲染）在 7 米腰射、14.5 米瞄准、来回扫射三种情况下火头都落在射程刻度上，图只在会话临时目录、未入库。
+- 守卫：`tests/ZhurongFlameStreamGuard.py` 按第二轮重写（不借官方火、预乘材质、贴图预算与当帧补完、sRGB 与噪声哈希、限速曲线 / 曲线面积 / FrontTau、火身中心 ≤ 0.85 倍射程、扇面窄于判定、无噪声无重力不自转、收墙截寿命、自带发射率与循环序列帧、火星、去枪感）；`ZhurongWiringGuard.py` 只改画面与清理两处，其它会话的未提交改动原样保留。反向验证 7 处人为破坏均转红，按 SHA 还原。`run_guards --changed-only` 396 PASS、0 新红；`ManualEquipmentRecovery` 回归 PASS。
+- 编译与部署：PowerShell 正式真编译成功（退出码 0，无 [DEV]），`Build/BossRush.dll` 与游戏 `Mods/BossRush/BossRush.dll` SHA-256 同为 `137a3123…de8ca8`；图标与图标包已部署、哈希一致。这份 DLL 同时带着其它会话未提交的改动。repowiki `祝融喷火器（Zhurong）.md` 与 `GameplayCoverage.json` 的 `EQ_ZHURONG` 已同步。
+- **L3 待 owner**（装上祝融，空地、靠墙、敌人刚好在火头处各喷一次）：ZR-FX-1 火流从喷口到火头连成一道扁扇，串珠或断档不合格；ZR-FX-2 喷口白黄、往前越来越红、尾端发暗成黑烟，整片纯白、方框硬边或尾端没烟不合格；ZR-FX-3（关键）敌人站在火刚好够到处会掉血并冒燎火，看着烧到却不掉血不合格；ZR-FX-4 火团纹理在翻动、相邻不同步，静止圆斑或整串同闪不合格；ZR-FX-5 拉长的火团顺着喷射方向，横着或斜着拉不合格；ZR-FX-6 火星向上飘、慢，像曳光弹不合格；ZR-FX-7 贴墙喷在墙面截住、顺墙溅开，穿墙不合格；ZR-FX-8 枪身不逐发后坐、镜头只有轻微持续震动；ZR-FX-9 拿到手一两秒后开火无卡顿，大型能量弹更亮更金。
+- 待 owner 定：会持续伤害的地面火池未做。
+
+## 2026-11-29 签到与好感照星露谷减负：漏签自动代签、每周两件礼、衰减每天 2 点不提示（玩家反馈「像网游上班」；COMPAT / SCHEMA+；L2 + 隔离正式与 Dev 真编译；L3 待 owner）
+
+- 依据：玩家「希望签到和好感优化一下，整得跟像网游似的上班一样挺累的」；owner「你按照星露谷来设计吧」。取星露谷两条：不来不罚、送礼按周不按天。
+- 签到（`DailyReportService`）：签过至少一次的存档，跨天时刚结束那天没签就由 `AutoSignMissedDay` 代签，签到墙不再清零；从没签过的新档仍走旧逻辑。代签与手动签到同一顺序（先冻结欠奖、满 30 格先翻期、推进计数、再冻结），`ResolveMilestoneSignDayIndex` 依赖的「本期连续签下来」照旧成立，欠奖身份不重不漏。代签只记账，奖励等下次打开报纸补发；每日小礼最多积 7 份（`DailyReportTuning.MaxMailboxDailyGifts`），里程碑每期 4 份不受限。状态行「连续 N 天」改为「累计签到 N 天」。
+- 好感：
+  - 送礼：同一位 NPC 同一天仍只收一件，另外每周最多 2 件（`AffinityConfig.GIFTS_PER_WEEK = 2`，周号 = `GameClock.Day / 7`），记账统一走 `AffinityManager.RecordGiftGiven`。`AffinityData` 追加 `giftWeekIndex`（缺省 -1）与 `giftsThisWeek`（缺省 0），旧档按 `lastGiftDay` 落在本周推断已送 1 件，`SetLastGiftDay(-1)` 与离婚一并清零。周额满了说新人设句 `gift_week_full`（叮当、羽织各一句，其余用通用句），今天送过的仍是原「明天再来」那批。钻石戒指不受周额限制，Lv.10 以上周额满时仍能打开选礼求婚。
+  - 衰减：`DAILY_DECAY_AMOUNT` 10 → 2，满级不掉，剧情里程碑下限与配偶 Lv.10 保护不变；撤掉「好久不见（N 天没来往，好感 -M）」提示与它的内存记账。
+  - 好感页签：列表行写「本周礼物 n/2」，红点不再亮；详情「今天」一节改名「来往」，满额时写几天后能再送。
+  - 节奏代价：天天送喜欢礼物的人原先一周 7 件、现在 2 件；只靠聊天 +30/天加每周两件 +80，Lv.1→Lv.10 约 43 个游戏日（原先每天送礼约 21 天）。经济面：代签让签过一次的玩家都拿到天天签的里程碑速率。
+- 回归：`ContentThirdReviewFixes/DailyReport` 原「断签清零」用例改为代签不清零，新增 `AutoSign`（新档不代签、无人值守 10 天按序记账、报箱封顶 7 + 1 份里程碑、打开报纸前不发、打开后补发并认领欠奖、清空报箱后再收、签满翻到第 2 期）；`NpcAuditFixes` 新增 `GiftAllowance`（跨周、存档往返、旧档推断、坏字段拒收、调试重置、克隆），`DecayFloor` 改每天 2 点并加满级不掉。反向：关代签、关报箱封顶、衰减改回 10、去满级下限、周计数卡住、关旧档推断，夹具六处均转红，按 SHA-256 还原。
+- F3 / 覆盖表：只读用例 `AFFINITY_DECAY_NOTICE_ACCUMULATE` 换成 `AFFINITY_DECAY_GENTLE`（300 点闲置 5 天扣 10、满级不扣）；`GameplayCoverage.json` 改 `M_RELATIONSHIP_01`、新增 `M_DAILY_03`。
+- 文档：中英 Wiki（日报、好感与婚姻、NPC 总览、新手第一步、总览，WikiContent 与 wiki-site 手改；在只含本次改动的隔离签出跑 sync，生成页与手改逐字一致，只差行尾）；repowiki 好感度框架核心、日报知识库各加 2026-11-29 一节；`docs/contracts.md` 记 `NPCAffinity` 两个新字段的 SCHEMA+ 与日报欠奖一句。更新日志没动，留给下一版。
+- 验证：全量守卫 802 条全过；全量执行回归 171 / 3，三项都是环境：`AuditCombatSeptember`、`SkyIslandCombatRuntime` 没设官方 DLL 环境变量（按 `tests/AGENTS.md` 设 `GAME_PATH` / `BOSSRUSH_GAME_MANAGED` / `BOSSRUSH_HARMONY_DLL` 后单跑通过），`FieldAdventureVisuals` 撞上另一会话同时开着同一个 Unity 工程（`HandleProjectAlreadyOpenInAnotherInstance` 与 Library 缓存搬移报错），等那个进程退出后单跑通过，合计 174 / 0。只含本次改动的隔离签出（HEAD `6e171748` + 本次 38 个文件，`GAME_PATH` 指 Managed 拷贝）正式真编译 0 错误 0 警告，产物含 `AutoSignMissedDay` / `RecordGiftGiven` / `BuildGiftLine`、不含 `TryConsumeDecayNotice` / `CanGiftToday`；Dev 真编译 0 错误，含 `AFFINITY_DECAY_GENTLE`。Wiki `vitepress build` 通过（共用工作区没跑整站同步）。本会话没有部署；09:43 另一会话从主工作区正式构建并部署过一次，游戏目录 DLL 因此已含本次与那个会话的未提交改动。
+- 实机清单（L3 待 owner）：
+  - [L3-STARDEW-01] 签过一次后，在基地或局内连着过一整个游戏日不开报箱，再打开：签到墙多签了一格、没有清零，漏的那天的签到小礼在报箱里。不合格：本期格子回到 0 或少一格。
+  - [L3-STARDEW-02] 连续很多天不开报箱再打开：报箱里每日小礼最多 7 份，碰到的里程碑格也在。不合格：小礼超过 7 份，或里程碑奖励丢了 / 重复发。
+  - [L3-STARDEW-03] 给叮当送一件喜欢的，隔天再送一件，第三天再送：第三次说「宝贝盒子都快合不上盖了」一类周满台词，好感页写「本周礼物 2/2，N 天后能再送」。不合格：第三件照收，或说的是「明天再来」。
+  - [L3-STARDEW-04] Lv.10 未婚、本周礼物已满时对叮当或羽织送钻石戒指：能打开选礼并求婚。不合格：被周额挡住。
+  - [L3-STARDEW-05] 不聊天过几天：好感只少几点，聊天时不弹「好久不见」；Lv.10 的 NPC 不掉。好感页列表不再亮红点。不合格：一天掉 10 点以上、仍弹提示、满级掉分或红点还亮。
