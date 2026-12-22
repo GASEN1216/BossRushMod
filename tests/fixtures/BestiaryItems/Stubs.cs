@@ -185,4 +185,23 @@ namespace BossRush
             return entries;
         }
     }
+
+    /// <summary>生产 DeagleSpinFormula.Entry() 的替身：配方号与告警原句同生产（DeagleSpinWiringGuard 核），只用来核注册表的条数、顺序与不重名；永远不可进表。</summary>
+    internal static class DeagleSpinFormula
+    {
+        internal const string FormulaId = "BossRush_DeagleSpin";
+
+        internal static CraftingRecipe Entry()
+        {
+            return new CraftingRecipe
+            {
+                Id = FormulaId,
+                LogPrefix = "[DeagleSpin] ",
+                Build = delegate { return new CraftingFormula { id = FormulaId }; },
+                ListMissingWarning = "官方配方表字段 list 不在了，转枪模组配方未登记",
+                IsAvailable = delegate { return false; },
+                BlueprintTypeId = 0,
+            };
+        }
+    }
 }

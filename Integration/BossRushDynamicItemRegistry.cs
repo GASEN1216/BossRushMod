@@ -584,6 +584,12 @@ namespace BossRush
                 FallbackLoader = delegate(int typeId) { return ZhurongBlueprint.EnsureRuntimeRegistration(); }
             }, BossRushItemIds.ZhurongBlueprint);
 
+            // 沙漠之鹰转枪模组：克隆官方「格力克三连发模组」，零新增 bundle；它会随存档插在沙漠之鹰的特殊槽里，漏登记时重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return DeagleSpinItem.EnsureRuntimeRegistration(); }
+            }, BossRushItemIds.DeagleSpinModule);
+
             // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图：克隆官方蓝图 286 / 配方 396 / 设计图 1511，零新增 bundle；
             // 漏登记时背包里还没录入的蓝图重启后会退化成官方 FallbackItem。
             Add(plans, new RegistrationPlan

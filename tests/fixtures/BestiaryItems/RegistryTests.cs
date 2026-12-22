@@ -25,10 +25,12 @@ internal static partial class Program
     private static void RegistryTable()
     {
         List<CraftingRecipe> all = CraftingRecipeRegistry.All;
-        Eq(133, all.Count, "祝融 1 + 百兽志 101 + NPC 委托 31");
+        Eq(134, all.Count, "祝融 1 + 百兽志 101 + NPC 委托 31 + 转枪模组 1");
         Eq(Zid, all[0].Id, "祝融是第一条");
         Eq("BossRush_NpcBlueprint_DragonHelm", all[102].Id, "NPC 委托的九条排在百兽志之后");
         Eq<CraftingRecipe>(all[110], CraftingRecipeRegistry.FindByBlueprint(500460), "按蓝图号找得到委托配方");
+        Eq("BossRush_DeagleSpin", all[133].Id, "转枪模组排在最后");
+        Eq<CraftingRecipe>(null, CraftingRecipeRegistry.FindByBlueprint(0), "没有蓝图的配方不占蓝图号");
         Check(ReferenceEquals(all[0], CraftingRecipeRegistry.Find(Zid)), "按号找得到祝融");
         Eq<CraftingRecipe>(null, CraftingRecipeRegistry.Find(null), "空号找不到");
         Eq<CraftingRecipe>(null, CraftingRecipeRegistry.Find("BossRush_Nope"), "未登记的号找不到（官方配方原样放行）");

@@ -1303,6 +1303,13 @@ echo(Integration\NewWeapons\Zhurong\ZhurongRuntime.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongBlueprint.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongAcquisitionPersistence.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongMingQuest.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinConfig.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinMotion.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinItem.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinAccessory.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinFx.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinPersistence.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinQuest.cs
 echo(Integration\NpcQuests\NpcQuestCatalog.cs
 echo(Integration\NpcQuests\NpcQuestPersistence.cs
 echo(Integration\NpcQuests\NpcBlueprints.cs

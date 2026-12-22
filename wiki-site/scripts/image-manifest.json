@@ -1227,6 +1227,12 @@
       "en": ""
     },
     {
+      "key": "it-deagle-spin-module",
+      "src": "/images/items/it-deagle-spin-module.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
       "key": "it-empty-magazine-mine",
       "src": "/images/items/it-empty-magazine-mine.webp",
       "zh": "",
@@ -2369,6 +2375,12 @@
       "src": "/images/scenes/sc-zhurong-flamethrower.webp",
       "zh": "祝融喷火器",
       "en": "Zhurong Flamethrower"
+    },
+    {
+      "key": "sc-deagle-spin-module",
+      "src": "/images/scenes/sc-deagle-spin-module.webp",
+      "zh": "孤鹰回旋",
+      "en": "Lone Eagle"
     },
     {
       "key": "sc-reload-metronome",

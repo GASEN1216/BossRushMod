@@ -270,5 +270,7 @@ namespace BossRush
         public const int MoonwatchCrewHardHat = 500518; // 合龙安全帽
         public const int MoonwatchCrewJacket = 500519; // 合龙帆布褂
         public const int MoonwatchCrewToolBag = 500520; // 合龙工具包
+        /// <summary>孤鹰回旋（沙漠之鹰转枪模组）：官方沙漠之鹰（785）特殊槽的配件（捐赠物品）。老吴任务 590370 的奖励，之后工作台能做。配置在 Integration/NewWeapons/DeagleSpin/。</summary>
+        public const int DeagleSpinModule = 500521;
     }
 }

@@ -2387,6 +2387,10 @@
       "maxSize": 256
     },
     {
+      "path": "Assets/Items/deagle_spin_module.png",
+      "maxSize": 512
+    },
+    {
       "path": "Assets/Items/bestiary_item_grass_down.png",
       "maxSize": 512
     },

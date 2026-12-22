@@ -38,6 +38,7 @@ namespace BossRush
                 case ZhurongConfig.TypeId: return "zhurong_flamethrower";
                 // 与官方蓝图同一张图（从官方 Blueprint 图标导出），一眼认得是蓝图
                 case BossRushItemIds.ZhurongBlueprint: return "zhurong_blueprint";
+                case BossRushItemIds.DeagleSpinModule: return "deagle_spin_module";
                 // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图：同一张官方蓝图图（原版的蓝图也共用一张）
                 case BossRushItemIds.BlueprintDragonHelm: return "zhurong_blueprint";
                 case BossRushItemIds.BlueprintDragonArmor: return "zhurong_blueprint";

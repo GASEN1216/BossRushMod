@@ -27,6 +27,7 @@ CONSTANT_SOURCES = {
     "BossRushItemIds.SilenceBell": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.ZhurongFlamethrower": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.ZhurongBlueprint": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.DeagleSpinModule": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.BlueprintDragonHelm": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.BlueprintDragonArmor": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.BlueprintDragonBreath": Path("Config/ConfigItemIds.cs"),

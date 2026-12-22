@@ -78,6 +78,7 @@ export const ENTRY_TO_PATH = {
   'equipment__reload_metronome': 'equipment/reload-metronome.md',
   'equipment__silence_bell': 'equipment/silence-bell.md',
   'equipment__zhurong_flamethrower': 'equipment/zhurong-flamethrower.md',
+  'equipment__deagle_spin_module': 'equipment/deagle-spin-module.md',
   'item__overview':             'items/index.md',
   'item__key_items':            'items/key-items.md',
   'item__npc_items':            'items/npc-items.md',

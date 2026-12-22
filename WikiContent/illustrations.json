@@ -706,6 +706,13 @@
       "zh": "祝融喷火器",
       "en": "Zhurong Flamethrower"
     },
+    "sc-deagle-spin-module": {
+      "asset": "Assets/Items/deagle_spin_module.png",
+      "webSrc": "/images/scenes/sc-deagle-spin-module.webp",
+      "maxSize": 256,
+      "zh": "孤鹰回旋",
+      "en": "Lone Eagle"
+    },
     "sc-reload-metronome": {
       "asset": "Assets/Items/reload_metronome.png",
       "webSrc": "/images/scenes/sc-reload-metronome.webp",
@@ -1937,6 +1944,9 @@
     ],
     "equipment__zhurong_flamethrower": [
       { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-zhurong-flamethrower", "boss_dragonking"] }
+    ],
+    "equipment__deagle_spin_module": [
+      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-deagle-spin-module"] }
     ],
     "equipment__summon_staff": [
       { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-summon-staff"] }

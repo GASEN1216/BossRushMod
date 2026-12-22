@@ -42,6 +42,7 @@
 - **Dragon's Breath** — Fire gun with burn DOT (Dragon Descendant)
 - **Skyburner Dragon Cannon** — 17 ammo types, each a different dragonfire barrage (Dragon Lord, 1%)
 - **Zhurong Flamethrower** — Donor item; after beating the Dragon Lord, Ming's quest trades a Reverse Scale for the gun and its blueprint
+- **Lone Eagle** — Desert Eagle module, donor item; visit Farm Town, then take Xavier's quest: one shot, one spin, 152 on a headshot
 - **Soulreaper's Requiem** — Spectral scythe (Phantom Witch, 50%)
 - **Frostmourne** — Ice greatsword, right-click undead summon ("???" Boss, 50%)
 

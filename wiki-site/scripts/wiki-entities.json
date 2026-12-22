@@ -6,6 +6,7 @@
     { "icon": "it-pass-the-bomb", "src": "Items/pass_the_bomb.png", "for": "/equipment/pass-the-bomb" },
     { "icon": "it-reload-metronome", "src": "Items/reload_metronome.png", "for": "/equipment/reload-metronome" },
     { "icon": "it-zhurong-flamethrower", "src": "Items/zhurong_flamethrower.png", "for": "/equipment/zhurong-flamethrower" },
+    { "icon": "it-deagle-spin-module", "src": "Items/deagle_spin_module.png", "for": "/equipment/deagle-spin-module" },
     { "icon": "it-empty-magazine-mine", "src": "Items/empty_magazine_mine_icon.png", "for": "/equipment/empty-magazine-mine" },
     { "icon": "it-residual-sun-shield", "src": "Items/residual_sun_shield_icon.png", "for": "/equipment/residual-sun-shield" }
   ],

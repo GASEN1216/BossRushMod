@@ -273,6 +273,25 @@ export const INFOBOX: Record<string, Infobox> = {
     ],
     links: ['/bosses/dragon-king'],
   },
+  '/equipment/deagle-spin-module': {
+    eyebrowZh: '配件 · 沙漠之鹰 · 捐赠物品',
+    eyebrowEn: 'Attachment · Desert Eagle · Donor Item',
+    rows: [
+      { zh: '品质', en: 'Rarity', vz: '红色', ve: 'Red' },
+      { zh: '献给', en: 'Dedicated to', vz: '「卢敖」', ve: '「卢敖」 (Lu Ao)' },
+      { zh: '爆头（没穿甲）', en: 'Headshot (no armor)', vz: '152' },
+      { zh: '伤害', en: 'Damage', vz: '28.5 → 40' },
+      { zh: '爆头倍率', en: 'Headshot multiplier', vz: '1.6 → 3.8' },
+      { zh: '弹匣', en: 'Magazine', vz: '固定 1 发', ve: 'Always 1' },
+      { zh: '换弹', en: 'Reload', vz: '3 → 1.2 秒', ve: '3 → 1.2 s' },
+      { zh: '射程', en: 'Range', vz: '25.2 → 33.2 米', ve: '25.2 → 33.2 m' },
+      { zh: '腰射散布', en: 'Hip-fire spread', vz: '-60%' },
+      { zh: '穿甲', en: 'Armor piercing', vz: '+1' },
+      { zh: '来源', en: 'Source', vz: '老吴的任务「掌心转一圈」（去过农场镇），之后工作台能做', ve: "Xavier's quest Once Round the Palm (after visiting Farm Town), then the Workbench" },
+      { zh: '物品 ID', en: 'Internal ID', vz: '500521' },
+    ],
+    links: ['/donor-items', '/equipment/zhurong-flamethrower'],
+  },
   '/equipment/zhurong-flamethrower': {
     eyebrowZh: '枪械 · 火焰 · 捐赠物品',
     eyebrowEn: 'Gun · Fire · Donor Item',
@@ -290,7 +309,7 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '来源', en: 'Source', vz: '小明的任务「龙鳞里的火」（击败过焚天龙皇，交 1 枚逆鳞）', ve: "Xiaoming's quest Fire in the Scale (beat the Skyburner Dragon Lord, hand in 1 Reverse Scale)" },
       { zh: '物品 ID', en: 'Internal ID', vz: '500221' },
     ],
-    links: ['/donor-items', '/equipment/dragon-breath', '/bosses/dragon-king'],
+    links: ['/donor-items', '/equipment/deagle-spin-module', '/equipment/dragon-breath', '/bosses/dragon-king'],
   },
 
   // ── 图腾 ────────────────────────────────────────────────
