@@ -239,19 +239,16 @@ namespace BossRush
         {
             try
             {
-                string modDir = ModBehaviour.GetModPath();
-                if (string.IsNullOrEmpty(modDir)) return string.Empty;
-
-                string cutsceneDir = Path.Combine(modDir, "Assets", "cutscenes");
-
+                // 结婚视频跟着基地伙伴包走（拆分版），逐个文件寻址；合集里与原来的 Assets/cutscenes/ 相同。
                 if (!string.IsNullOrEmpty(npcId))
                 {
-                    string npcSpecific = Path.Combine(cutsceneDir, "marriage_" + npcId + ".mp4");
+                    string npcSpecific = BossRushPacks.AssetPath("Assets", "cutscenes", "marriage_" + npcId + ".mp4");
+                    if (npcSpecific == null) return string.Empty;
                     if (File.Exists(npcSpecific)) return npcSpecific;
                 }
 
-                string common = Path.Combine(cutsceneDir, MARRIAGE_VIDEO_FILE);
-                return File.Exists(common) ? common : string.Empty;
+                string common = BossRushPacks.AssetPath("Assets", "cutscenes", MARRIAGE_VIDEO_FILE);
+                return common != null && File.Exists(common) ? common : string.Empty;
             }
             catch
             {

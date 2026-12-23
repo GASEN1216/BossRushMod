@@ -62,6 +62,8 @@ def main():
             # The decompiler emitted ref for Unity's output local; initialize it for C# definite assignment.
             text = once(text, "Vector2 vector3;", "Vector2 vector3 = default(Vector2);")
         generated[Path(path).name] = text
+    # 包标签：被测的 OddParcelRuntimeModule 带 [BossRushPack]，只要零依赖的标签文件。
+    generated["BossRushPackAttributes.cs"] = (ROOT / "Common/Packs/BossRushPackAttributes.cs").read_text(encoding="utf-8-sig")
     visual = texts[relative[3]]
     generated["Voice.cs"] = "using System; using UnityEngine; namespace BossRush { internal sealed partial class OddParcelVisual {\n" + "\n".join(
         member(visual, signature) for signature in (

@@ -171,7 +171,7 @@ namespace BossRush
 
         internal void Read(string name, bool readable, out Mesh mesh, out Texture2D texture, string folder = ChunkDir)
         {
-            string path = Path.Combine(ModBehaviour.GetModPath(), folder, name + ".brcm");
+            string path = BossRushPacks.AssetPath(folder, name + ".brcm");
             bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), "BeastHollow_" + name, out mesh, out texture, readable);
             if (mesh != null) owned.Add(mesh);
             if (texture != null) owned.Add(texture);

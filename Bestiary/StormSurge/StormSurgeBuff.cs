@@ -30,6 +30,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(CharacterSpawnerRoot), nameof(CharacterSpawnerRoot.AddCreatedCharacter))]
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal static class StormSurgeOfficialBuffPatch
     {
         [HarmonyPostfix]

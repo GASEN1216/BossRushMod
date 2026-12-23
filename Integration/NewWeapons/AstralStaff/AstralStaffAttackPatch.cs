@@ -14,6 +14,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(CA_Attack), "OnStart")]
+    [BossRushAlwaysOn("新武器的行为跟着物品走")]
     public static class AstralStaffAttackPatch
     {
         private static int comboStep;

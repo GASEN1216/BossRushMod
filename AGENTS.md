@@ -70,7 +70,7 @@ python tools/run_guards.py --filter OfficialCompileList
 
 ### 4.8 Config 三层归位
 
-1. 运行时可调参数：`Config/Config.cs` + `ModConfigApi`。新增 ModConfig 键要登记白名单，否则热更新静默失效（`ModConfigOptionChangeGuard`）。玩法系统总开关默认恒开，只暴露调参旋钮；鸭生无常例外：默认开启并允许玩家手动关闭。
+1. 运行时可调参数：`Config/Config.cs` + `ModConfigApi`。新增 ModConfig 键要登记白名单，否则热更新静默失效（`ModConfigOptionChangeGuard`）。玩法系统总开关默认恒开，只暴露调参旋钮；鸭生无常例外：默认开启并允许玩家手动关闭。创意工坊拆分版的内容取舍只经资源包，不另加总开关。
 2. 玩法强耦合常量：模块自己的 `XxxConfig.cs` / `XxxTuning.cs`。
 3. 大型数据表：`Assets/Data/*.json` + Registry + guard + 硬编码 fallback。嵌套 JSON 用 `Common/Data/BossRushJsonValue`，不再建第二套解析器；`JsonUtility` DTO 字段的 CS0649 是误报，定点 `#pragma warning disable 0649` 并写明原因。
 
@@ -121,7 +121,7 @@ python tools/run_guards.py --filter OfficialCompileList
 
 ### 4.16 新增内容：可以加，但要接得上
 
-- 新内容与 `SCHEMA+` 可以自主实现；每件内容要有获取途径、用途和系统接线。后续商品不再放入叮当商店，按背景分配给已有可结婚自定义 NPC；细则见 `Integration/AGENTS.md`「新增物品 / 装备要接的地方」与「原根规则 §4.16」。
+- 新内容与 `SCHEMA+` 可以自主实现；每件内容要有获取途径、用途和系统接线。后续商品不再放入叮当商店，按背景分配给已有可结婚自定义 NPC；细则见 `Integration/AGENTS.md`「新增物品 / 装备要接的地方」与「原根规则 §4.16」。新物品、任务、居民、委托链、百科页、成就与 ModConfig 键还要在 `architecture/packs.json` 的归属表里选包，新入口按包门控（`PackManifestGuard`、`PackEntryGateGuard`）。
 - 存档扩展保留旧档默认值、掩码与版本，复用 `BossRushSaveCoordinatorEngine` 和 `BossRushSlotJsonStore`。
 - 资源重打前核对作者工程，贴图导入和头盔校准按 `Integration/AGENTS.md` 执行；作者工程路径由 `tools/unity_project_path.py` 解析。 可见硬实物必须配合形实体，不能用 Trigger 或高度豁免替代；物理语义、空隙和验收见 `SkyIsland/AGENTS.md` §6.1。
 - 历史交付范围不是长期禁令；破坏性事项仍按 §10。

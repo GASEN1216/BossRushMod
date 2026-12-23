@@ -70,6 +70,7 @@ namespace BossRush
     class ModBehaviour
     {
         public static void DevLog(string text) {}
+        public static string GetModPath() { return null; }
         public UIAndSignsRuntimeModule Runtime;
         public object UIAndSignsSharedWait1s = new object();
         public Vector3 UIAndSignsBaseEntryPosition;

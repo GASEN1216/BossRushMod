@@ -1,5 +1,6 @@
 namespace BossRush
 {
+    [BossRushAlwaysOn("怪物 preset 缓存被核心刷怪、Mode E/G 与丧尸模式共用；入口在地图选择处门控")]
     internal sealed partial class ModeDRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

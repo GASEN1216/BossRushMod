@@ -47,6 +47,8 @@ namespace BossRush
         /// <summary>前提之一：在鸭王征程里打赢过一次冠军之影（终章已交付或待交付）。只读征程状态。</summary>
         internal static bool CampaignBeaten()
         {
+            // 拆分版：冠军之影归鸭王征程，征程包没生效时按没打赢算（钓不出它，也就不出星阙）
+            if (!BossRushPacks.IsOn(BossRushPackIds.Campaign)) return false;
 #if BOSSRUSH_DEV
             if (DevForceCampaignBeaten.HasValue) return DevForceCampaignBeaten.Value;
 #endif

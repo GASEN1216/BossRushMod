@@ -219,6 +219,10 @@ namespace BossRush
                     });
             }
 
+            // 拆分版：送礼、重铸、词缀锻造、婚后选项与委托是基地伙伴包的内容；伙伴包没生效时哥布林只会被
+            // 末日丧尸借去当补给商人，只留货架
+            if (!BossRushPacks.IsOn(BossRushPackIds.Companions)) return;
+
             if (giftInteractable == null)
             {
                 giftInteractable = NPCInteractionGroupHelper.AddSubInteractable<NPCGiftInteractable>(

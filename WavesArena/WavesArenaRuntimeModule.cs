@@ -2,6 +2,7 @@ using System.Collections.Generic;
 
 namespace BossRush
 {
+    [BossRushAlwaysOn("竞技场状态被核心刷怪、掉落与地图选择到处查询；入口在地图选择处门控")]
     internal sealed partial class WavesArenaRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

@@ -82,7 +82,7 @@ namespace BossRush
 
         internal static bool IsBundleDeployed(ModRaidProfile profile)
         {
-            try { return File.Exists(Path.Combine(ModBehaviour.GetModPath(), profile.BundleRelativePath)); }
+            try { return File.Exists(BossRushPacks.AssetPath(profile.BundleRelativePath)); }
             catch (Exception) { return false; }
         }
 
@@ -90,7 +90,7 @@ namespace BossRush
         {
             if (preparation != null) throw new InvalidOperationException("Raid preparation already started");
             int scene = SceneManager.GetActiveScene().handle;
-            preparation = ResourceBundleLoader.Prepare(Path.Combine(modDirectory, profile.BundleRelativePath), false,
+            preparation = ResourceBundleLoader.Prepare(BossRushPacks.AssetPathUnder(modDirectory, profile.BundleRelativePath), false,
                 () => releaseRequested || SceneManager.GetActiveScene().handle != scene,
                 () => Prepare(modDirectory, template), 120f);
         }
@@ -117,7 +117,7 @@ namespace BossRush
             if (profile.AdjustTimeOfDay != null) profile.AdjustTimeOfDay(timeOfDay);
             if (!ModRaidSceneBridge.Register(profile.Identity))
                 throw new InvalidOperationException("官方场景引用桥接尚未就绪：" + profile.Identity.SceneId);
-            string path = Path.Combine(modDirectory, profile.BundleRelativePath);
+            string path = BossRushPacks.AssetPathUnder(modDirectory, profile.BundleRelativePath);
             if (!File.Exists(path)) throw new FileNotFoundException("缺少独立出击场景包，请更新 Mod 资源", path);
             bundle = ResourceBundleLoader.LoadFromFile(path);
             if (bundle == null) throw new InvalidOperationException("独立场景包无法读取：" + profile.Identity.SceneId);

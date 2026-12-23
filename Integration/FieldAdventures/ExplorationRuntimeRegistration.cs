@@ -21,6 +21,8 @@ namespace BossRush
             host.Register(new ModMapTravelRuntimeModule());
             host.Register(new BirthdayRuntimeModule());
             host.Register(new BossRushCurtainRuntimeModule());
+            // 工坊包提示（核心框架，不属于探索内容；登记在这里免得占用宿主 partial 的行数预算）。
+            host.Register(new BossRushPacksRuntimeModule());
         }
     }
 }

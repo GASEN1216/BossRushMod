@@ -80,7 +80,7 @@ def main():
     args += ['/r:"' + str(framework / name) + '"' for name in ("mscorlib.dll", "System.dll", "System.Core.dll")]
     sources = [extracted, HERE / "Host.cs", HERE / "Program.cs", HERE / "OfficialContract.cs",
                ROOT / "SkyIsland/SkyIslandEnemyTier.cs", ROOT / "SkyIsland/SkyIslandExplosionObstaclePatch.cs",
-               ROOT / "SkyIsland/SkyIslandExplosionBufferPatch.cs"]
+               ROOT / "SkyIsland/SkyIslandExplosionBufferPatch.cs", ROOT / "Common/Packs/BossRushPackAttributes.cs"]
     args += ['"' + str(path) + '"' for path in sources]
     response = invocation / "compile.rsp"
     response.write_text("\n".join(args), encoding="utf-8-sig")

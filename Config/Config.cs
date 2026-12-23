@@ -743,7 +743,7 @@ namespace BossRush
                     
                     if (addBoolMethod != null)
                     {
-                        addBoolMethod.Invoke(null, new object[] { ModName, lootKey, lootLabel, config.enableRandomBossLoot });
+                        BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, lootKey, lootLabel, config.enableRandomBossLoot });
                         DevLog("[BossRush] 随机掉落配置项注册成功");
                     }
                 }
@@ -760,7 +760,7 @@ namespace BossRush
 
                     if (addBoolMethod != null)
                     {
-                        addBoolMethod.Invoke(null, new object[] { ModName, legacyLootKey, legacyLootLabel, config.useLegacyBossLootProbabilities });
+                        BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, legacyLootKey, legacyLootLabel, config.useLegacyBossLootProbabilities });
                         DevLog("[BossRush] 原版战利品概率配置项注册成功");
                     }
                 }
@@ -777,7 +777,7 @@ namespace BossRush
                     
                     if (addBoolMethod != null)
                     {
-                        addBoolMethod.Invoke(null, new object[] { ModName, coverKey, coverLabel, config.lootBoxBlocksBullets });
+                        BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, coverKey, coverLabel, config.lootBoxBlocksBullets });
                         DevLog("[BossRush] 掉落箱掩体配置项注册成功");
                     }
                 }
@@ -794,7 +794,7 @@ namespace BossRush
                     
                     if (addBoolMethod != null)
                     {
-                        addBoolMethod.Invoke(null, new object[] { ModName, interactKey, interactLabel, config.useInteractBetweenWaves });
+                        BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, interactKey, interactLabel, config.useInteractBetweenWaves });
                         DevLog("[BossRush] 波次交互配置项注册成功");
                     }
                 }
@@ -811,7 +811,7 @@ namespace BossRush
                     
                     if (addBoolMethod != null)
                     {
-                        addBoolMethod.Invoke(null, new object[] { ModName, dragonDashKey, dragonDashLabel, config.enableDragonDash });
+                        BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, dragonDashKey, dragonDashLabel, config.enableDragonDash });
                         DevLog("[BossRush] 龙套装冲刺配置项注册成功");
                     }
                 }
@@ -828,7 +828,7 @@ namespace BossRush
                     
                     if (addBoolMethod != null)
                     {
-                        addBoolMethod.Invoke(null, new object[] { ModName, wolfModelKey, wolfModelLabel, config.useWolfModelForWildHorn });
+                        BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, wolfModelKey, wolfModelLabel, config.useWolfModelForWildHorn });
                         DevLog("[BossRush] 荒野号角狼模型配置项注册成功");
                     }
                 }
@@ -845,7 +845,7 @@ namespace BossRush
 
                     if (addBoolMethod != null)
                     {
-                        addBoolMethod.Invoke(null, new object[] { ModName, deathWraithKey, deathWraithLabel, config.enableDeathWraithSystem });
+                        BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, deathWraithKey, deathWraithLabel, config.enableDeathWraithSystem });
                         DevLog("[BossRush] 死亡亡魂配置项注册成功");
                     }
                 }
@@ -862,7 +862,7 @@ namespace BossRush
 
                     if (addBoolMethod != null)
                     {
-                        addBoolMethod.Invoke(null, new object[] { ModName, mutatorsKey, mutatorsLabel, config.enableMutators });
+                        BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, mutatorsKey, mutatorsLabel, config.enableMutators });
                         DevLog("[BossRush] 变异词条配置项注册成功");
                     }
                 }
@@ -890,7 +890,7 @@ namespace BossRush
                     
                     if (addSliderMethod != null)
                     {
-                        addSliderMethod.Invoke(null, new object[] { ModName, waveKey, waveLabel, typeof(float), waveValue, new Vector2(2f, 60f) });
+                        BossRushPackOptions.Add(addSliderMethod, new object[] { ModName, waveKey, waveLabel, typeof(float), waveValue, new Vector2(2f, 60f) });
                         DevLog("[BossRush] 波次间隔配置项注册成功");
                     }
                 }
@@ -910,7 +910,7 @@ namespace BossRush
 
                     if (addSliderMethod != null)
                     {
-                        addSliderMethod.Invoke(null, new object[] { ModName, milestoneKey, milestoneLabel, typeof(float), milestoneValue, new Vector2(0f, 120f) });
+                        BossRushPackOptions.Add(addSliderMethod, new object[] { ModName, milestoneKey, milestoneLabel, typeof(float), milestoneValue, new Vector2(0f, 120f) });
                         DevLog("[BossRush] 每5波额外休息配置项注册成功");
                     }
                 }
@@ -930,7 +930,7 @@ namespace BossRush
                     
                     if (addSliderMethod != null)
                     {
-                        addSliderMethod.Invoke(null, new object[] { ModName, bossStatKey, bossStatLabel, typeof(float), bossStatValue, new Vector2(0.1f, 10f) });
+                        BossRushPackOptions.Add(addSliderMethod, new object[] { ModName, bossStatKey, bossStatLabel, typeof(float), bossStatValue, new Vector2(0.1f, 10f) });
                         DevLog("[BossRush] Boss数值倍率配置项注册成功");
                     }
                 }
@@ -943,7 +943,7 @@ namespace BossRush
                 {
                     config.bossHealthPercent = Mathf.Clamp(config.bossHealthPercent, 10, 200);
                     if (addSliderMethod != null)
-                        addSliderMethod.Invoke(null, new object[] { ModName, ModName + "_BossHealthPercent",
+                        BossRushPackOptions.Add(addSliderMethod, new object[] { ModName, ModName + "_BossHealthPercent",
                             L10n.T("Boss 生命比例（%，100 为原样，新生成生效）", "Boss HP (% of normal, 100 = unchanged; new spawns)"),
                             typeof(int), config.bossHealthPercent, new Vector2(10f, 200f) });
                 }
@@ -960,7 +960,7 @@ namespace BossRush
                     
                     if (addSliderMethod != null)
                     {
-                        addSliderMethod.Invoke(null, new object[] { ModName, hellKey, hellLabel, typeof(int), hellValue, new Vector2(1f, 10f) });
+                        BossRushPackOptions.Add(addSliderMethod, new object[] { ModName, hellKey, hellLabel, typeof(int), hellValue, new Vector2(1f, 10f) });
                         DevLog("[BossRush] 无间炼狱Boss数配置项注册成功");
                     }
                 }
@@ -980,7 +980,7 @@ namespace BossRush
                     
                     if (addSliderMethod != null)
                     {
-                        addSliderMethod.Invoke(null, new object[] { ModName, modeDKey, modeDLabel, typeof(int), modeDValue, new Vector2(1f, 10f) });
+                        BossRushPackOptions.Add(addSliderMethod, new object[] { ModName, modeDKey, modeDLabel, typeof(int), modeDValue, new Vector2(1f, 10f) });
                         DevLog("[BossRush] 白手起家敌人数配置项注册成功");
                     }
                 }
@@ -1000,7 +1000,7 @@ namespace BossRush
 
                     if (addSliderMethod != null)
                     {
-                        addSliderMethod.Invoke(null, new object[] { ModName, mutatorCountKey, mutatorCountLabel, typeof(int), mutatorCountValue, new Vector2(MutatorCountMin, MutatorCountMax) });
+                        BossRushPackOptions.Add(addSliderMethod, new object[] { ModName, mutatorCountKey, mutatorCountLabel, typeof(int), mutatorCountValue, new Vector2(MutatorCountMin, MutatorCountMax) });
                         DevLog("[BossRush] 变异词条数量配置项注册成功");
                     }
                 }
@@ -1038,7 +1038,7 @@ namespace BossRush
                         // 「禁用」存 0（KeyCode.None）：成就与宿命回响两处轮询都按 <= 0 早返，不退回默认键
                         hotkeyOptions.Add(L10n.T("禁用", "None"), (int)UnityEngine.KeyCode.None);
                         
-                        addDropdownMethod.Invoke(null, new object[] { ModName, hotkeyKey, hotkeyLabel, hotkeyOptions, typeof(int), config.achievementHotkey });
+                        BossRushPackOptions.Add(addDropdownMethod, new object[] { ModName, hotkeyKey, hotkeyLabel, hotkeyOptions, typeof(int), config.achievementHotkey });
                         DevLog("[BossRush] 成就界面快捷键配置项注册成功");
                         RegisterModeGAbandonHotkeyDropdown(addDropdownMethod, hotkeyOptions);
                     }
@@ -1152,7 +1152,7 @@ namespace BossRush
         {
             try
             {
-                return config != null && config.modeHEnabled;
+                return config != null && config.modeHEnabled && BossRushPacks.IsOn(BossRushPackIds.Challenge);
             }
             catch (Exception)
             {

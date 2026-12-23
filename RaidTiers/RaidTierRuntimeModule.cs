@@ -12,6 +12,7 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.RaidTiers)]
     internal sealed class RaidTierRuntimeModule : BossRushRuntimeModuleBase
     {
         public override string ModuleName { get { return "RaidTiers"; } }

@@ -574,3 +574,7 @@ owner：「最终是帮助agent更好工作以及省token同时又不降低任�
 ## 2026-12-04 AGENTS.md §10：考古学家百兽志任务
 
 owner 同意新增 5 条官方任务，§10 已授权例外追加 590219–590223；`docs/contracts.md` 补存档键与任务行，`Common/UI/AGENTS.md` 的授权范围同步。
+
+## 2026-12-21 AGENTS.md §4.8 / §4.16：创意工坊拆分包
+
+拆分版（核心 + 17 个内容包，方案在 `docs/design/workshop-split/README.md`）阶段 2 落地后补两句：§4.8 第 1 条末尾「内容取舍只经资源包，不另加总开关」；§4.16 第 1 条末尾「新物品、任务、居民、委托链、百科页、成就与 ModConfig 键在 `architecture/packs.json` 归属表里选包，新入口按包门控（`PackManifestGuard`、`PackEntryGateGuard`）」。根 AGENTS.md 仍是 180 行预算内，所以并进已有条目、不新开一条。知识库 `.qoder/repowiki/zh/content/配置与部署/创意工坊拆分包.md` 写做法。

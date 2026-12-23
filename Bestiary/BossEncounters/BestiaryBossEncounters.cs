@@ -99,6 +99,8 @@ namespace BossRush
             if (!Refresh() || site == null) return;
             armed = false;
             if (consumed || module == null || raid == null || player == null || !module.OfficialRaidNow()) return;
+            // 拆分版：龙裔、龙皇、幽灵女巫是竞技场的 Boss，竞技场包没生效时百兽志地图上不刷（交集：百兽志 + 竞技场）
+            if (!BossRushPacks.IsOn(BossRushPackIds.Arena)) return;
             Scene scene;
             if (!BossEncounterPlacement.TryGetSiteScene(site, out scene)) return;
             if (!rolled)

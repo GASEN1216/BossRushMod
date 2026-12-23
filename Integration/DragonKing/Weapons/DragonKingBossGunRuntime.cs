@@ -12,6 +12,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushAlwaysOn("龙皇武器的行为跟着物品走")]
     public static partial class DragonKingBossGunRuntime
     {
         private const int ShotMarkerBase = 1000000;

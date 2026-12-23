@@ -115,8 +115,7 @@ namespace BossRush
 
         private static string ModelPath(string key)
         {
-            string modPath = ModBehaviour.GetModPath();
-            return string.IsNullOrEmpty(modPath) || string.IsNullOrEmpty(key) ? null : Path.Combine(modPath, ModelFolder + key + ".brcm");
+            return string.IsNullOrEmpty(key) ? null : BossRushPacks.AssetPath(ModelFolder + key + ".brcm");
         }
 
         private static ItemGraphicInfo GetTemplate(CollectibleDefinition def, Item item, string extra)
@@ -159,7 +158,7 @@ namespace BossRush
 
         private static ItemGraphicInfo LoadModel(string key, Action<GameObject> attach, string folder = ModelFolder)
         {
-            string path = folder == ModelFolder ? ModelPath(key) : Path.Combine(ModBehaviour.GetModPath(), folder + key + ".brcm");
+            string path = folder == ModelFolder ? ModelPath(key) : BossRushPacks.AssetPath(folder + key + ".brcm");
             if (path == null || !File.Exists(path)) return null;
             if (!SystemInfo.SupportsTextureFormat(TextureFormat.DXT1)) return null;
             Mesh mesh = null;

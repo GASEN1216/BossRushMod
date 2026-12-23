@@ -7,6 +7,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>COMPAT：正式船点入口与地图快捷键的唯一 owner，独立于 F3 的开发开关。</summary>
+    [BossRushPack(BossRushPackIds.SkyIsland)]
     internal sealed class SkyIslandRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

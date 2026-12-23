@@ -43,6 +43,8 @@ namespace BossRush
         /// <summary>把能上擂台的家族加进池；战力先查实测表，没有再按调好的数值用公式估。</summary>
         internal static void AppendTo(List<ModeHGroupEntry> pool)
         {
+            // 拆分版：百兽志包没生效时擂台不上百兽家族（交集内容：挑战模式 + 百兽志）
+            if (!BossRushPacks.IsOn(BossRushPackIds.Bestiary)) return;
             BestiaryCatalogData catalog = BestiaryData.Catalog;
             if (pool == null || catalog == null) return;
             for (int i = 0; i < catalog.Families.Count; i++)

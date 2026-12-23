@@ -9,7 +9,9 @@ namespace BossRush
 {
     // 独立补丁类：InjectBeforeHealthLoss 在官方 IL 变化时抛出拒绝安装，逐类安装器只让本类失效，
     // 不牵连 BossRushHealthHurtContextPatch 的 Mode G 屏障、逆鳞无敌与 Boss 致死钳制。
+    // 拆分版不随丧尸包开关：残日盾片与止语钟罩的护盾吸收也走这个注入点，丧尸部分在模式没开时直接返回。
     [HarmonyPatch(typeof(Health), nameof(Health.Hurt))]
+    [BossRushAlwaysOn("残日盾片与止语钟罩的护盾吸收跟着物品走")]
     internal static class ZombieModeHealthHurtDamagePatch
     {
         [HarmonyTranspiler]

@@ -288,7 +288,7 @@ namespace Duckov.NoteIndexs
 }
 namespace BossRush
 {
-    public static class ModBehaviour { public static void DevLog(string text) { } }
+    public static class ModBehaviour { public static void DevLog(string text) { } public static string GetModPath() { return null; } }
     public static class L10n { public static string T(string zh, string en) { return en; } }
     public static class TidegateText
     {

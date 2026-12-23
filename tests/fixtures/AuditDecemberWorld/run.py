@@ -38,7 +38,7 @@ def main():
     generated += "static class ShotInit {" + members("Patches/Combat/ProjectileHalfObstaclePatch.cs", ["public static void Prefix(ref ProjectileContext _context)"]) + "}}"
     code = OUT / "Methods.cs"
     code.write_text(generated, encoding="utf-8")
-    files = [code, HERE / "World.cs", HERE / "Ecology.cs", HERE / "Courier.cs", ROOT / "UIAndSigns/BossRushInteractionScan.cs"]
+    files = [code, HERE / "World.cs", HERE / "Ecology.cs", HERE / "Courier.cs", ROOT / "UIAndSigns/BossRushInteractionScan.cs", ROOT / "Common/Packs/BossRushPacks.cs", ROOT / "Common/Packs/BossRushPackOwnership.cs", ROOT / "Common/Packs/BossRushPackAttributes.cs"]
     project = OUT / "World.csproj"
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType>'
         '<EnableDefaultCompileItems>false</EnableDefaultCompileItems><LangVersion>7.3</LangVersion><NoWarn>0649;0414</NoWarn></PropertyGroup><ItemGroup>'

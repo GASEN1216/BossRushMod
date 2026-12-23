@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>Jeff 官方任务页的花冠引导。Mod 分槽事实为权威，死亡即撤销本次接取。</summary>
+    [BossRushPack(BossRushPackIds.Arena)]
     internal sealed class EclipseBloomIntroduction : BossRushRuntimeModuleBase, IOfficialQuestClient
     {
         internal const int QuestId = 590215;

@@ -13,6 +13,9 @@
     <Compile Include="../../../Integration/NewWeapons/ReloadMetronome/ReloadMetronomeRules.cs" />
     <Compile Include="../../../Integration/NewWeapons/ReloadMetronome/ReloadMetronomeRuntime.cs" />
     <Compile Include="../../../Integration/NewWeapons/ReloadMetronome/ReloadMetronomePatches.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPackAttributes.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPacks.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPackOwnership.cs" />
     <Compile Include="../../../Integration/NewWeapons/ReloadMetronome/ReloadMetronomeShop.cs" />
     <Compile Include="../../../Config/ConfigItemIds.cs" />
     <Compile Include="../../../Integration/NewWeapons/Common/NewWeaponIds.cs" />

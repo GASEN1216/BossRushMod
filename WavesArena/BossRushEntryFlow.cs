@@ -28,6 +28,7 @@ namespace BossRush
         {
             try
             {
+                if (BossRushEntryPackGate.ChallengeOff(context)) return BossRushEntryMode.Normal;
                 // 显式 Mode H intent 先于全部自动判定（含裸装 Mode D 判定）
                 if (BossRushMapSelectionHelper.HasPendingModeHEntryIntent())
                 {

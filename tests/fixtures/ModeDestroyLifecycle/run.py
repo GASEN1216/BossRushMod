@@ -53,7 +53,7 @@ for owner, sources in groups.items():
     generated.append('}')
 generated.append('}')
 (OUT / 'Generated.cs').write_text('\n'.join(generated), encoding='utf-8')
-production = [ROOT / p for p in ['ModeD/ModeDRuntimeModule.cs', 'ModeF/ModeFModels.cs', 'Utilities/ModeEFEnemyRegistry.cs', 'Utilities/RunScopedRegistry.cs']]
+production = [ROOT / p for p in ['ModeD/ModeDRuntimeModule.cs', 'Common/Packs/BossRushPackAttributes.cs', 'ModeF/ModeFModels.cs', 'Utilities/ModeEFEnemyRegistry.cs', 'Utilities/RunScopedRegistry.cs']]
 sources = production + [HERE / 'Stubs.cs', HERE / 'Program.cs', OUT / 'Generated.cs']
 for path in production:
     hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()

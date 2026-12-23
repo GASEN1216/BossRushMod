@@ -18,6 +18,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(Action_FishingV2), "SpawnFish")]
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal static class BestiaryFishingSpawnPatch
     {
         private static bool warned;
@@ -45,6 +46,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(Action_FishingV2), "OnUpdateAction")]
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal static class BestiaryFishingWaitPatch
     {
         private static bool warned;

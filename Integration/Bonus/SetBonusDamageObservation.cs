@@ -11,6 +11,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(Health), nameof(Health.Hurt))]
+    [BossRushAlwaysOn("套装效果跟着装备物品走")]
     internal static class SetBonusDamageObservation
     {
         internal sealed class Observation

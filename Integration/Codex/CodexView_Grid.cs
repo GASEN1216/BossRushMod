@@ -678,6 +678,21 @@ namespace BossRush
                     locked ? "—" : FormatFirstSeen(entry.FirstKillTicks));
                 CreateDetailRow(surface.transform, rowTop + 136f, L10n.T("初见场景", "First seen at"),
                     locked ? "—" : FormatFirstScene(entry));
+                if (locked && !BossRushPacks.IsOn(info.Pack))
+                {
+                    TextMeshProUGUI requires = ZombieModeUIHelper.CreateText(
+                        "DetailRequiresPack",
+                        surface.transform,
+                        BossRushPackNotices.Requires(info.Pack),
+                        BodyFontSize,
+                        new Vector2(0f, 1f),
+                        new Vector2(1f, 1f),
+                        new Vector2(0f, -(rowTop + 176f)),
+                        new Vector2(-40f, 30f),
+                        TextAlignmentOptions.Center,
+                        BossRushUIColors.Accent);
+                    requires.raycastTarget = false;
+                }
 
                 Button closeButton = ZombieModeUIHelper.CreateButton(
                     "DetailClose",

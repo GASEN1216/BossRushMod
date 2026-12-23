@@ -22,6 +22,12 @@ namespace BossRush
         /// <summary>模块唯一标识（建议与 NPC ID 一致）</summary>
         string NpcId { get; }
 
+        /// <summary>
+        /// 所在创意工坊资源包（BossRushPackIds）。拆分版里包没生效时注册中心不生成它；
+        /// 一个模块管多个归属不同的 NPC（捏脸 NPC）时写 Core，在模块里按 NPC 逐个判包。
+        /// </summary>
+        string Pack { get; }
+
         /// <summary>生成顺序（越小越先生成）</summary>
         int SpawnOrder { get; }
 
@@ -148,7 +154,7 @@ namespace BossRush
             for (int i = 0; i < modules.Count; i++)
             {
                 INPCModule module = modules[i];
-                if (module == null) continue;
+                if (module == null || !BossRushPacks.IsOn(module.Pack)) continue;
 
                 bool shouldSpawn = false;
                 try
@@ -211,7 +217,7 @@ namespace BossRush
             for (int i = 0; i < modules.Count; i++)
             {
                 INPCModule module = modules[i];
-                if (module == null) continue;
+                if (module == null || !BossRushPacks.IsOn(module.Pack)) continue;
 
                 try
                 {
@@ -382,6 +388,7 @@ namespace BossRush
     internal sealed class CourierNPCModule : INPCModule
     {
         public string NpcId { get { return "courier_awen"; } }
+        public string Pack { get { return BossRushPackIds.Companions; } }
         public int SpawnOrder { get { return 10; } }
         public INPCAffinityConfig CreateAffinityConfig() { return null; }
 
@@ -420,6 +427,8 @@ namespace BossRush
     internal abstract class ArenaSupportNpcModuleBase : INPCModule
     {
         public abstract string NpcId { get; }
+        /// <summary>叮当、羽织：基地伙伴包（竞技场摊位是竞技场 + 基地伙伴的交集）。</summary>
+        public string Pack { get { return BossRushPackIds.Companions; } }
         public abstract int SpawnOrder { get; }
         public abstract INPCAffinityConfig CreateAffinityConfig();
         public abstract void Spawn(ModBehaviour mod);

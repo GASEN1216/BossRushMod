@@ -17,6 +17,7 @@ namespace BossRush
     /// 完成事实按存档槽保存；之后普通出击才会随机出现叮当的危险试验台（DangerousPrototypeRuntimeModule 读 IsUnlocked）。
     /// 不接官方 Quest：只有一句接下和一段对话，没有进行中状态，官方任务页反而多一层空壳。
     /// </summary>
+    [BossRushPack(BossRushPackIds.FieldAdventures)]
     internal sealed class DangerousPrototypeCommission : BossRushRuntimeModuleBase
     {
         internal const int RequiredAffinityLevel = 10;

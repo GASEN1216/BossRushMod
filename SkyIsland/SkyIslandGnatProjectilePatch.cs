@@ -13,6 +13,7 @@ namespace BossRush
     /// 目标方法有无参与带 `ProjectileContext` 两个重载，按参数类型点名。
     /// </summary>
     [HarmonyPatch(typeof(Projectile), "Init", new Type[] { typeof(ProjectileContext) })]
+    [BossRushPack(BossRushPackIds.SkyIsland)]
     internal static class SkyIslandGnatProjectilePatch
     {
         [HarmonyPostfix]

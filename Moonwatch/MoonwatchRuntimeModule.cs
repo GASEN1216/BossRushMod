@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Moonwatch)]
     internal sealed class MoonwatchRuntimeModule : BossRushRuntimeModuleBase
     {
         private const string BaseOutdoorScene = "Base_SceneV2";

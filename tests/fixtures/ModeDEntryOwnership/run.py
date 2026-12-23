@@ -59,7 +59,7 @@ def main():
     generated = OUT / "HostBridges.cs"
     generated.write_text("namespace BossRush { public partial class ModBehaviour {\n"
                          + "\n".join(member(source, s) for s in signatures) + "\n} }\n", encoding="utf-8")
-    production = [ROOT / "ModeD/ModeDRuntimeModule.cs", ROOT / "ModeD/ModeDRuntimeModule_Lifecycle.cs"]
+    production = [ROOT / "ModeD/ModeDRuntimeModule.cs", ROOT / "ModeD/ModeDRuntimeModule_Lifecycle.cs", ROOT / "Common/Packs/BossRushPackAttributes.cs"]
     paths = production + [generated, HERE / "Program.cs", HERE / "Stubs.cs"]
     project = OUT / "Regression.csproj"
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
@@ -77,7 +77,9 @@ def main():
         + "\n".join(member(source, s) for s in ("public bool IsPlayerNaked()", "private int GetBossRushTicketTypeId()"))
         + "\n" + "\n".join(member(entry, s) for s in ("private enum BossRushEntryMode", "private BossRushEntryMode DetermineBossRushEntryMode(string context)"))
         + "\n} }", encoding="utf-8")
-    inventory_paths = [ROOT / "Utilities/ModeEntryInventory.cs", ROOT / "ModeD/ModeDNakedEntryNotice.cs", ROOT / "Config/ConfigItemIds.cs", inventory_bridge, HERE / "InventoryEntryRegression.cs"]
+    inventory_paths = [ROOT / "Utilities/ModeEntryInventory.cs", ROOT / "ModeD/ModeDNakedEntryNotice.cs", ROOT / "Config/ConfigItemIds.cs",
+                       ROOT / "WavesArena/BossRushEntryPackGate.cs", ROOT / "Common/Packs/BossRushPacks.cs", ROOT / "Common/Packs/BossRushPackOwnership.cs", ROOT / "Common/Packs/BossRushPackAttributes.cs", ROOT / "Common/Packs/BossRushPackNotices.cs",
+                       inventory_bridge, HERE / "InventoryEntryRegression.cs"]
     inventory_project = OUT / "InventoryEntry.csproj"
     inventory_project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
         '<TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems>'
@@ -85,7 +87,8 @@ def main():
         + ''.join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in inventory_paths)
         + '</ItemGroup></Project>', encoding="utf-8")
     (OUT / "inventory-production-sha256.json").write_text(json.dumps({str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in [host, ROOT / "WavesArena/BossRushEntryFlow.cs", ROOT / "Utilities/ModeEntryInventory.cs", ROOT / "Config/ConfigItemIds.cs"]}, indent=2), encoding="utf-8")
+        for p in [host, ROOT / "WavesArena/BossRushEntryFlow.cs", ROOT / "Utilities/ModeEntryInventory.cs", ROOT / "Config/ConfigItemIds.cs",
+                  ROOT / "WavesArena/BossRushEntryPackGate.cs", ROOT / "Common/Packs/BossRushPacks.cs", ROOT / "Common/Packs/BossRushPackOwnership.cs", ROOT / "Common/Packs/BossRushPackNotices.cs"]}, indent=2), encoding="utf-8")
     inventory_result = subprocess.call(["dotnet", "run", "--project", str(inventory_project), "--configuration", "Release"], cwd=ROOT)
     return inventory_result or result
 

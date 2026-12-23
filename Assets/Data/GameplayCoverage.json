@@ -3379,6 +3379,64 @@
           "last": ""
         }
       ]
+    },
+    {
+      "id": "WORKSHOP_PACKS",
+      "title": "创意工坊拆分包（核心 + 内容包）",
+      "sources": [
+        "Common/Packs",
+        "Common/Lifecycle/BossRushRuntimeModuleHost.cs",
+        "Integration/NpcQuests/NpcQuestRuntimeModule.cs",
+        "Campaign/CampaignPackRewards.cs",
+        "WavesArena/BossRushEntryPackGate.cs",
+        "ModMapTravel/ModMapTravelCatalog.cs"
+      ],
+      "automatic": [],
+      "wiki": [],
+      "manual": [
+        {
+          "id": "M_WORKSHOP_PACKS_01",
+          "steps": "合集布局（Mods/BossRush 下没有 edition.json）冷启动进基地，逛一圈后进一趟竞技场和一张自研地图；看 Player.log 里「工坊布局」那一行。",
+          "expected": "日志写「合集（全部内容内置）」；全部内容照常出现，没有工坊包提示；与拆分前行为一致。",
+          "last": ""
+        },
+        {
+          "id": "M_WORKSHOP_PACKS_02",
+          "steps": "拆分版布局：核心目录放 edition.json（\"edition\": \"core\"），只订阅并勾选竞技场包与潮闸镇包，冷启动进基地；再在官方 Mod 列表里勾上挑战模式、去掉竞技场，不重启。",
+          "expected": "日志列出已生效的包 arena, tidegate；未勾选的包内容不出现、不报错；改勾选后进基地提示一次「资源包的勾选变了，重启游戏后生效」；挑战模式缺竞技场时提示要先订阅并勾选「异象 · 竞技场」。",
+          "last": ""
+        },
+        {
+          "id": "M_WORKSHOP_PACKS_03",
+          "steps": "拆分版布局：把某个包的 pack.json 改成 \"assetVersion\": 0 后冷启动；再同时订阅合集与核心。",
+          "expected": "版本落后的包按未装处理并提示一次「需要更新」；合集与核心同时在时提示一次只会加载其中一个。",
+          "last": ""
+        },
+        {
+          "id": "M_WORKSHOP_PACKS_04",
+          "steps": "拆分版布局只装核心（不勾任何内容包），冷启动进基地：看基地传送点、快速出发、手里放一张尸潮邀请函与潮闸镇来信各用一次、打开 ModConfig、百科、成就页、图鉴（Boss 页点一张竞技场 Boss 锁定卡、切百兽志页）与收藏册（切到潮闸镇系列）。",
+          "expected": "基地没有竞技场入口、没有伙伴 NPC 与天空岛 / 潮闸镇居民；快速出发不列任何目的地；两件入场物各提示一次「需要订阅『异象 · 末日丧尸』/『异象 · 潮闸镇』」且不消耗；ModConfig 只剩核心选项（成就热键、Boss 属性倍率、图鉴开关）；竞技场类百科页顶有订阅提示；竞技场成就锁定说明写所需包；图鉴锁定卡详情与百兽志页状态行、收藏册潮闸镇页脚写所需包；没有报错。",
+          "last": ""
+        },
+        {
+          "id": "M_WORKSHOP_PACKS_05",
+          "steps": "拆分版只装核心 + 竞技场：从基地进 Boss Rush 打两波；再背着一面阵营旗或血猎应答器从基地进竞技场。",
+          "expected": "普通 Boss Rush 正常开打，Boss 池里没有冠军之影；带着营旗 / 应答器到场时只提示一次「需要订阅『异象 · 挑战模式』」并按普通 Boss Rush 开局，物品不被消耗；基地没有百战留痕入口。",
+          "last": ""
+        },
+        {
+          "id": "M_WORKSHOP_PACKS_06",
+          "steps": "新档，拆分版只装核心 + 竞技场 + 鸭王征程：跟杰夫做征程，打完第一章；看任务页里能接哪些章节与引导，交付拿奖。之后补装挑战模式包重启再看。",
+          "expected": "第一章后直接能接终章，白手起家 / 划地为营 / 血猎 / 尸潮四章与挑战、丧尸、遗种巢等缺包引导都不出现；终章奖励里的遗种蛋、尸潮邀请函、便携安全区换成等价现金照常到账；补装挑战模式后第二到第四章出现、可以补做。",
+          "last": ""
+        },
+        {
+          "id": "M_WORKSHOP_PACKS_07",
+          "steps": "拆分版只装核心 + 末日丧尸（不装基地伙伴、挑战模式）：进一局尸潮打到补给节点，和哥布林、羽织交互，用开局送的工事包放工事。",
+          "expected": "哥布林只有货架、羽织只有治疗，没有送礼、重铸、词缀锻造与婚后选项；工事包照常能放、能修；没有报错。",
+          "last": ""
+        }
+      ]
     }
   ]
 }

@@ -553,6 +553,8 @@ namespace BossRush
                 {
                     continue;
                 }
+                // 拆分版：货架上来路所在包未生效的物品不上架
+                if (!BossRushPacks.IsItemOn(item.TypeID)) continue;
 
                 try
                 {

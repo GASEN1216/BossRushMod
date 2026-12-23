@@ -41,6 +41,7 @@ namespace BossRush
     // 原版笔记带可滚动的图片栏，但 SetupContent 对非空图片调用 SetActive(false)。
     // 只在打开已解锁的本图笔记时取对应插画；换回别的笔记时让原版决定显隐、恢复原来的布局。
     [HarmonyPatch(typeof(NoteIndexView_Inspector), "SetupContent")]
+    [BossRushAlwaysOn("潮闸镇信件的阅读行为跟着物品走")]
     internal static class TidegateJournalImagePatch
     {
         private static void Postfix(Note value, Image ___image)
@@ -113,6 +114,8 @@ namespace BossRush
                 // 只认主角色：别的角色（官方 AI 偶尔会试用背包里的东西）用了不开面板。
                 CharacterMainControl character = user as CharacterMainControl;
                 if (character != null && character != CharacterMainControl.Main) return;
+                // 拆分版：潮闸镇包没生效时不读信（读了也开不了航线），提示要订阅哪个包
+                if (BossRushPackNotices.BlockIfOff(BossRushPackIds.Tidegate)) return;
                 TidegateStory.ReadLetter();
             }
             catch (Exception e)

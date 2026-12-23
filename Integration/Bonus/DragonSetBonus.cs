@@ -32,6 +32,7 @@ namespace BossRush
     /// <summary>
     /// 龙套装效果管理器
     /// </summary>
+    [BossRushAlwaysOn("套装效果跟着装备物品走")]
     internal partial class SetBonusRuntimeModule : BossRushRuntimeModuleBase
     {
         #region 龙套装配置

@@ -32,6 +32,7 @@ namespace BossRush
     /// 性能：非焚皇断界戟时直接返回，避免影响其他武器
     /// </summary>
     [HarmonyPatch(typeof(CA_Attack), "OnStart")]
+    [BossRushAlwaysOn("断界戟的行为跟着物品走")]
     public static class FenHuangComboAttackPatch
     {
         private static FieldInfo _holdAgentField;
@@ -236,6 +237,7 @@ namespace BossRush
     /// 性能：非焚皇断界戟时直接返回，不影响其他近战武器
     /// </summary>
     [HarmonyPatch(typeof(ItemAgent_MeleeWeapon), "CheckAndDealDamage")]
+    [BossRushAlwaysOn("断界戟的行为跟着物品走")]
     public static class FenHuangComboDamagePatch
     {
         private static readonly Collider[] halberdHitBuffer = new Collider[6];

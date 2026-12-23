@@ -166,6 +166,12 @@ namespace BossRush
                 return false;
             }
 
+            // 拆分版：来路包没生效不掉（钟守节拍器归天空岛，其余归竞技场）
+            if (!BossRushPacks.IsItemOn(weaponId))
+            {
+                return false;
+            }
+
             typeId = weaponId;
             return true;
         }

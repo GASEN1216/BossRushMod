@@ -386,7 +386,9 @@ namespace BossRush
                 _progressText.text = recorded.ToString() + " / " + total.ToString();
             if (_statusText != null)
             {
-                _statusText.text = BestiaryLedger.HasWriteBarrier || BestiaryLedger.IsStoreFaulted
+                _statusText.text = !BossRushPacks.IsOn(BossRushPackIds.Bestiary)
+                    ? BossRushPackNotices.Requires(BossRushPackIds.Bestiary)
+                    : BestiaryLedger.HasWriteBarrier || BestiaryLedger.IsStoreFaulted
                     ? L10n.T("册页墨迹暂凝，重整行装后再试；旧录安好无损。",
                         "The ink won't set right now. Reopen later; your old entries are safe.")
                     : L10n.T("只记亲手打倒的 · 岚染另记一笔", "Only your own kills count · storm-touched noted apart");

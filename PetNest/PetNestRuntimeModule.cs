@@ -18,6 +18,7 @@ using System.Collections.Generic;
 namespace BossRush
 {
     /// <summary>遗种巢运行时模块。宿主六回调的唯一落点。</summary>
+    [BossRushPack(BossRushPackIds.PetNest)]
     internal sealed class PetNestRuntimeModule : BossRushRuntimeModuleBase
     {
         #region 状态

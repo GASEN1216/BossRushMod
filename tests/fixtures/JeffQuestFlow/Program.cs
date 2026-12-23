@@ -376,5 +376,29 @@ internal static class Program
         core.Dispose(); Check(GameplayDataSettings.QuestCollection.Count==1 && foreign!=null,"cleanup retains foreign template");
         Check(manager.ActiveQuests.Count==0 && manager.HistoryQuests.Count==0,"cleanup removes all owned projections");
     }
-    public static void Main(string[] args) { OfficialAssemblyContract.Run(args[0]); AllGuides(); GatedGuidesDoNotBlockChain(); AcceptFailureIsVisibleAndRetryable(); Chapters(); RewardsAndSubmissions(); UnavailableCampaignFactsDoNotEraseProjection(); FaultyProjectionKeepsQuestList(); SharedOwnership(); Console.WriteLine("JeffQuestFlow: PASS "+checks+" assertions"); }
+    // 2026-12-21 创意工坊拆分版：只装核心时，征程奖励里所在包没生效的入场物换成等价官方现金（堆叠数 = 金额），
+    // 其余奖励照发；合集版原样返回同一个数组。现金仍走投影的物品交付事务，所以这里只看替换结果。
+    static void SplitEditionRewards()
+    {
+        var items=new[]{new OfficialQuestItemStack(BossRushItemIds.RelicEgg,1),new OfficialQuestItemStack(BossRushItemIds.AffixForgeStone,2),
+                        new OfficialQuestItemStack(BossRushItemIds.ZombieTideInvitation,2),new OfficialQuestItemStack(BossRushItemIds.PortableSafeZoneDevice,1)};
+        Check(ReferenceEquals(CampaignPackRewards.Substitute(items),items) && CampaignPackRewards.Substitute(null)==null,"merged edition keeps the reward array untouched");
+        string split=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"bossrush-split-"+Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(split);
+        try
+        {
+            System.IO.File.WriteAllText(System.IO.Path.Combine(split,"edition.json"),"{\"edition\": \"core\"}");
+            ModBehaviour.ModPath=split; BossRushPacks.ResetStaticCaches();
+            Check(BossRushPacks.IsSplitEdition && !BossRushPacks.IsItemOn(BossRushItemIds.RelicEgg) && !BossRushPacks.IsItemOn(BossRushItemIds.ZombieTideInvitation),"core-only split edition reads pet nest and zombie items as off");
+            var result=CampaignPackRewards.Substitute(items);
+            Check(!ReferenceEquals(result,items) && items[0].TypeId==BossRushItemIds.RelicEgg && items[2].TypeId==BossRushItemIds.ZombieTideInvitation,"substitution leaves the shared reward table alone");
+            Check(result[0].TypeId==451 && result[0].Count==RelicEggConfig.VALUE,"relic egg becomes its value in cash");
+            Check(result[1].TypeId==BossRushItemIds.AffixForgeStone && result[1].Count==2,"non-entry rewards are still granted as items");
+            Check(result[2].TypeId==451 && result[2].Count==ZombieTideInvitationConfig.DEFAULT_PRICE*2,"zombie invitations become cash per piece");
+            Check(result[3].TypeId==451 && result[3].Count==PortableSafeZoneDeviceConfig.VALUE,"portable safe zone becomes its value in cash");
+        }
+        finally { ModBehaviour.ModPath=null; BossRushPacks.ResetStaticCaches(); System.IO.Directory.Delete(split,true); }
+        Check(!BossRushPacks.IsSplitEdition && ReferenceEquals(CampaignPackRewards.Substitute(items),items),"back to the merged layout nothing is substituted");
+    }
+    public static void Main(string[] args) { OfficialAssemblyContract.Run(args[0]); AllGuides(); GatedGuidesDoNotBlockChain(); AcceptFailureIsVisibleAndRetryable(); Chapters(); RewardsAndSubmissions(); UnavailableCampaignFactsDoNotEraseProjection(); FaultyProjectionKeepsQuestList(); SharedOwnership(); SplitEditionRewards(); Console.WriteLine("JeffQuestFlow: PASS "+checks+" assertions"); }
 }

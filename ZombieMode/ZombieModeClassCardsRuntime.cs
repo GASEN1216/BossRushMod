@@ -13,6 +13,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(Grenade), "Explode", new Type[0])]
+    [BossRushPack(BossRushPackIds.Zombie)]
     internal static class ZombieModeGrenadeExplosionPatch
     {
         [HarmonyTranspiler]

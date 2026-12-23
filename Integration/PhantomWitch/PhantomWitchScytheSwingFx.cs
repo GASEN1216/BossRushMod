@@ -15,6 +15,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(CA_Attack), "OnStart")]
+    [BossRushAlwaysOn("镰刀的行为跟着物品走")]
     public static class PhantomWitchScytheAttackFxPatch
     {
         [HarmonyPostfix]

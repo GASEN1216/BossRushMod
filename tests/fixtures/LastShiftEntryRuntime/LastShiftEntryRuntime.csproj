@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../LastShiftYard/LastShiftEntry.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPacks.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPackAttributes.cs" />
     <Compile Include="../../../LastShiftYard/LastShiftYuXiang.cs" />
     <Compile Include="../../../LastShiftYard/LastShiftRuntimeModule.cs" />
     <Compile Include="../../../LastShiftYard/LastShiftText.cs" />

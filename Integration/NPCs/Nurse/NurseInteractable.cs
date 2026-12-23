@@ -107,7 +107,9 @@ namespace BossRush
                 return;
             }
 
-            if (giftInteractable == null)
+            // 拆分版：送礼、婚后选项与委托是基地伙伴包的内容；伙伴包没生效时羽织只会被末日丧尸借去当医疗站，只留治疗
+            bool companions = BossRushPacks.IsOn(BossRushPackIds.Companions);
+            if (companions && giftInteractable == null)
             {
                 giftInteractable = NPCInteractionGroupHelper.AddSubInteractable(
                     transform,
@@ -123,6 +125,8 @@ namespace BossRush
                     "HealOption",
                     groupList);
             }
+
+            if (!companions) return;
 
             if (spouseFollowInteractable == null)
             {

@@ -32,7 +32,8 @@ if __name__ == "__main__":
     args = ["/nologo", "/target:exe", "/langversion:7.3", "/noconfig", "/nostdlib+",
             '/out:"' + str(exe) + '"', '/r:"' + str(harmony) + '"']
     args += ['/r:"' + str(framework / name) + '"' for name in ("mscorlib.dll", "System.dll", "System.Core.dll")]
-    args += ['"' + str(source) + '"', '"' + str(HERE / "Program.cs") + '"']
+    packs = ROOT / "Common/Packs/BossRushPacks.cs"
+    args += ['"' + str(source) + '"', '"' + str(packs) + '"', '"' + str(ROOT / "Common/Packs/BossRushPackAttributes.cs") + '"', '"' + str(HERE / "Program.cs") + '"']
     response = OUT / "compile.rsp"
     response.write_text("\n".join(args), encoding="utf-8-sig")
     (OUT / "source.sha256.txt").write_text(

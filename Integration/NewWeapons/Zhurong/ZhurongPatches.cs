@@ -29,6 +29,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushAlwaysOn("祝融喷火器的行为跟着物品走")]
     internal static class ZhurongPatches
     {
         private static readonly Dictionary<int, BulletTypeInfo> reusableBulletTypes = new Dictionary<int, BulletTypeInfo>();

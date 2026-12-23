@@ -351,7 +351,7 @@ namespace BossRush
                 for (int i = 0; i < all.Length; i++)
                 {
                     Definition def = all[i];
-                    if (!def.IsSeed || ShopHasEntry(shop, def.TypeId)) continue;
+                    if (!def.IsSeed || ShopHasEntry(shop, def.TypeId) || !BossRushPacks.IsItemOn(def.TypeId)) continue;
                     // 售货机按 TypeID 取 prefab 算价、实例化：没注册的号挂上去是空条目
                     if (!EnsureRuntimeRegistration(def.TypeId)) continue;
 

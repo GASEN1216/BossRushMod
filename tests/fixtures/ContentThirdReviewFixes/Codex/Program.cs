@@ -98,6 +98,7 @@ class Program
         CheckBossTimerIsolation();
         CheckSaveTransactions();
         CheckCatalogAndLanguage();
+        CheckChampionWhenCampaignOff();
         CheckDuplicateOfficialFaction();
         CheckCodec();
         CheckCapacityAndCleanup();
@@ -354,6 +355,32 @@ class Program
             ObjectCache.Presets = previousPresets;
             Reset();
         }
+    }
+
+    // 拆分版：冠军之影平时随征程模块进 Boss 池；征程包没生效时补一张带包名的锁定卡，生效时不多不少。
+    static void CheckChampionWhenCampaignOff()
+    {
+        int roster = CodexOfficialBossRegistry.OfficialBossKeys().Count;
+        CodexBossInfo champion;
+        Reset();
+        BossRushPacks.Off.Add(BossRushPackIds.Campaign);
+        CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+        Check(CodexBossCatalog.Count == 8 + roster + 1 && CodexBossCatalog.TryGet(SandstormChampionBoss.NameKey, out champion)
+            && champion.Pack == BossRushPackIds.Campaign && !champion.IsInCurrentPool && !champion.IsHistoricalOnly
+            && champion.Faction == CodexBossFaction.Wolf,
+            "campaign pack off: champion still has a locked card that names the campaign pack");
+        Reset();
+        BossRushPacks.Off.Clear();
+        CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+        Check(CodexBossCatalog.Count == 8 + roster && !CodexBossCatalog.TryGet(SandstormChampionBoss.NameKey, out champion),
+            "campaign pack on: no extra card before the campaign registers the champion (merged behaviour unchanged)");
+        Reset();
+        ModBehaviour.Instance.Pool.Add(new EnemyPresetInfo { name = SandstormChampionBoss.NameKey, displayName = "champion", team = (int)Teams.wolf });
+        CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+        Check(CodexBossCatalog.Count == 8 + roster + 1 && CodexBossCatalog.TryGet(SandstormChampionBoss.NameKey, out champion)
+            && champion.IsInCurrentPool && champion.Pack == null,
+            "campaign pack on: champion comes from the pool once, without a pack line");
+        Reset();
     }
 
     static void CheckCatalogAndLanguage()

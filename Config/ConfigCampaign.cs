@@ -38,7 +38,7 @@ namespace BossRush
         {
             try
             {
-                return config != null && config.campaignEnabled;
+                return config != null && config.campaignEnabled && BossRushPacks.IsOn(BossRushPackIds.Campaign);
             }
             catch (Exception)
             {

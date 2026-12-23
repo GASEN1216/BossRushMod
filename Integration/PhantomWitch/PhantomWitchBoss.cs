@@ -25,6 +25,7 @@ namespace BossRush
     /// <summary>
     /// 幽灵女巫Boss运行时模块。
     /// </summary>
+    [BossRushAlwaysOn("原创 Boss 也在挑战模式、征程与遗种巢里出场，装备与武器行为跟着物品走")]
     internal sealed partial class PhantomWitchRuntimeModule : BossRushRuntimeModuleBase
     {
         // ========== 幽灵女巫Boss实例引用 ==========

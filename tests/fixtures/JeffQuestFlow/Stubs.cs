@@ -355,6 +355,8 @@ namespace BossRush
     internal class ModBehaviour : UnityEngine.Object
     {
         internal static ModBehaviour Instance = new ModBehaviour();
+        internal static string ModPath;
+        internal static string GetModPath() { return ModPath; }
         internal ModeHRuntimeModule ModeHRuntime = new ModeHRuntimeModule();
         internal RandomEventsRuntimeModule RandomEventsRuntime = new RandomEventsRuntimeModule();
         internal string Mode;

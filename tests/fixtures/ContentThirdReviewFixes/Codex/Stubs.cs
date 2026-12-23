@@ -36,6 +36,9 @@ namespace BossRush {
  static class DragonDescendantConfig { internal const string BOSS_NAME_KEY="descendant",BOSS_NAME_CN="descendant",BOSS_NAME_EN="descendant"; }
  static class DragonKingConfig {internal const string BossNameKey="king",BossNameCN="king",BossNameEN="king";}
  static class PhantomWitchConfig {internal const string BossNameKey="witch",BossNameCN="witch",BossNameEN="witch",DefeatedMessageCN="defeated",DefeatedMessageEN="defeated";}
+ static class SandstormChampionBoss {internal const string NameKey="champion";}
+ // 拆分版包判定替身：默认全开（= 合集），用例往 Off 里放包 id 模拟没生效的包。
+ static class BossRushPacks {internal static readonly HashSet<string> Off=new HashSet<string>();internal static bool IsOn(string id){return string.IsNullOrEmpty(id) || !Off.Contains(id);}}
  enum PhantomWitchDeathPresentation { Standard, CampaignFinal }
  class PhantomWitchAbilityController {public void OnBossDeath(){}}
  class BossRushAudioManager {internal static BossRushAudioManager Instance;internal void StopBossBGM(string key,CharacterMainControl boss){}internal void PlayStinger(string key){}internal void ResetDragonKingBGMState(){}}

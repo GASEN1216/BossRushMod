@@ -28,6 +28,7 @@ namespace BossRush
     /// - 九波编排：Spawning 串行逐槽（每槽最多 2 次尝试）-> Fighting -> Last Stand /
     ///   WaveSettling -> Intermission -> 下一波；第 9 波清 -> DeathRouting.HandleVictory。
     /// </summary>
+    [BossRushPack(BossRushPackIds.Challenge)]
     internal sealed partial class ModeGRuntimeModule : BossRushRuntimeModuleBase, IDisposable
     {
         #region Module Identity

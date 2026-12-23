@@ -12,6 +12,7 @@ namespace BossRush
     /// Finalizer 在成功、异常和嵌套调用后都恢复原引用；不把扩容带到其他地图。
     /// </summary>
     [HarmonyPatch(typeof(ExplosionManager), "CreateExplosion")]
+    [BossRushAlwaysOn("四张自研出击图共用：潮闸镇、末班编组站、望月川也会 Arm")]
     internal static class SkyIslandExplosionBufferPatch
     {
         [HarmonyPrefix]

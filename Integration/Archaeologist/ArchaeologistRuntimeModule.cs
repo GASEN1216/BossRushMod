@@ -21,6 +21,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal sealed class ArchaeologistRuntimeModule : BossRushRuntimeModuleBase
     {
         internal const string BlueprintId = "bestiary_archaeologist";

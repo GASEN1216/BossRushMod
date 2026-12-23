@@ -58,7 +58,7 @@ namespace BossRush
             {
                 string file = folder + part + ".brcm";
                 if (part == "mw_flood_vest" && !System.IO.File.Exists(
-                    System.IO.Path.Combine(ModBehaviour.GetModPath(), file))) return null;
+                    BossRushPacks.AssetPath(file))) return null;
                 GameObject template = part == "mw_bear_trap_open" || part == "mw_bear_trap_closed"
                     ? BestiaryBodyAssets.AcquireColliderFile(file) : BestiaryBodyAssets.AcquireFile(file);
                 try

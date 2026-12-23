@@ -82,7 +82,8 @@ namespace BossRush
                 PruneInvalidHooks();
 
                 int typeId;
-                if (!TryRollSetPiece(boss, out typeId))
+                // 拆分版：掉的那件来路包没生效就不掉（原版图击杀不经黑名单，这里单独判）
+                if (!TryRollSetPiece(boss, out typeId) || !BossRushPacks.IsItemOn(typeId))
                 {
                     return;
                 }

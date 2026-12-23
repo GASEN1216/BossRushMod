@@ -17,6 +17,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(CharacterSpawnerRoot), nameof(CharacterSpawnerRoot.AddCreatedCharacter))]
+    [BossRushPack(BossRushPackIds.RaidTiers)]
     internal static class RaidTierOfficialBuffPatch
     {
         [HarmonyPostfix, HarmonyPriority(Priority.Low)]

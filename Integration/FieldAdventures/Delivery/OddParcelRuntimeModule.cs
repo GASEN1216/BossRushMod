@@ -13,6 +13,7 @@ namespace BossRush
     /// COMPAT：普通出击的自愿怪件快递。生命周期以 LevelManager 为整趟 owner：
     /// 子场景变化清理包裹和对话，但不刷新两单额度；不建官方任务、不读写存档。
     /// </summary>
+    [BossRushPack(BossRushPackIds.FieldAdventures)]
     internal sealed class OddParcelRuntimeModule : BossRushRuntimeModuleBase
     {
         private const int MaxOrders = 2;

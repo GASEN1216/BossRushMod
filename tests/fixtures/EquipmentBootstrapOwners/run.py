@@ -29,6 +29,7 @@ def main():
     linked = [
         ROOT / "Integration/ReverseScale/ReverseScaleFactory.cs",
         ROOT / "Integration/ReverseScale/ReverseScaleBootstrap.cs",
+        ROOT / "Common/Packs/BossRushPackAttributes.cs",
         materialize_host(ROOT, OUT / "ReverseHost.cs", "ReverseScaleRuntimeModuleHostBridge", "using UnityEngine; using UnityEngine.SceneManagement;"),
         ROOT / "Integration/ReverseScale/ReverseScaleConfig.cs",
         ROOT / "Common/Equipment/AbilitySystemHelper.cs",

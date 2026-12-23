@@ -453,7 +453,9 @@ namespace BossRush
                 seriesFill.enabled = ratio > 0f;
                 seriesFill.color = ratio >= 1f ? BossRushUIColors.Success : BossRushUIColors.Accent;
                 seriesRewardText.text = RewardLine(selected, data);
-                footerText.text = WhereLine(current);
+                // 拆分版：这一系列出在没生效的包里时，页脚写明要订阅哪个包（格子照常是未登记的剪影）
+                string seriesPack = PackOfSeries(selected);
+                footerText.text = BossRushPacks.IsOn(seriesPack) ? WhereLine(current) : BossRushPackNotices.Requires(seriesPack);
                 bool canRegister = module != null && module.CanRegisterNow;
                 renderedCanRegister = canRegister;
                 registerButton.gameObject.SetActive(canRegister);
@@ -482,6 +484,23 @@ namespace BossRush
                 + L10n.T("，", " cash, ") + (bonus != null ? bonus.Text : string.Empty);
             bool paid = data != null && data.PaidSeries.Contains((int)series);
             return paid ? reward + L10n.T("（已领取）", " (claimed)") : reward;
+        }
+
+        /// <summary>
+        /// 这一页要订哪个包才凑得齐：Mod 图的系列只在那张图出，跟图走；年礼随基地伙伴的生日礼包寄来。
+        /// 竞技场传说、伙伴旧物是全图系列（CollectibleSeriesInfo.Local = false），哪张图的箱子都能翻到，归核心，不提示订包。
+        /// </summary>
+        private static string PackOfSeries(CollectibleSeries series)
+        {
+            switch (series)
+            {
+                case CollectibleSeries.SkyIsland: return BossRushPackIds.SkyIsland;
+                case CollectibleSeries.Tidegate: return BossRushPackIds.Tidegate;
+                case CollectibleSeries.LastShift: return BossRushPackIds.LastShift;
+                case CollectibleSeries.Moonwatch: return BossRushPackIds.Moonwatch;
+                case CollectibleSeries.Keepsakes: return BossRushPackIds.Companions;
+                default: return BossRushPackIds.Core;
+            }
         }
 
         private static string WhereLine(CollectibleSeriesInfo info)

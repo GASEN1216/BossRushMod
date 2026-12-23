@@ -16,6 +16,7 @@ using ItemStatsSystem;
 namespace BossRush
 {
     /// <summary>霜之哀伤 bootstrap 入口的唯一运行时 owner。</summary>
+    [BossRushAlwaysOn("霜之哀伤的行为跟着物品走")]
     internal sealed class FrostmourneRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour _owner;
@@ -201,7 +202,7 @@ namespace BossRush
             {
                 PruneInvalidHooks();
 
-                if (!IsBlueBoss(boss))
+                if (!IsBlueBoss(boss) || !BossRushPacks.IsItemOn(FrostmourneIds.WeaponTypeId))
                 {
                     return;
                 }

@@ -411,6 +411,8 @@ namespace BossRush
                 {
                     return;
                 }
+                // 拆分版：生日活动归基地伙伴包；没生效时不送、也不记「已送」，这一季里装上包照常补送
+                if (!BossRushPacks.IsOn(BossRushPackIds.Companions)) return;
 
                 int year = BirthdayCalendar.CurrentYear;
                 string giftKey = BirthdayCalendar.GiftKey(year);
@@ -498,6 +500,8 @@ namespace BossRush
         {
             int researchTypeId, researchCount, keepsakeTypeId;
             BirthdayCalendar.TryGetYearGift(year, out researchTypeId, out researchCount, out keepsakeTypeId);
+            // 拆分版：年礼手稿是收集品，收藏册包没生效时不放（TypeID 0 由共用入口跳过）
+            if (!BossRushPacks.IsItemOn(keepsakeTypeId)) keepsakeTypeId = 0;
             // 未登记年份的附赠项 TypeID 为 0。共用奖励创建入口跳过空项，缺 prefab 时撤回整份。
             var gifts = new[]
             {

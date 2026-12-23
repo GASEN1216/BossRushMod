@@ -18,6 +18,7 @@ namespace BossRush
     /// 仍只执行 Harvest 原有的一次发货，原 Forget 是任务与发货异常的唯一消费者。
     /// </summary>
     [HarmonyPatch(typeof(Crop), nameof(Crop.Harvest), new Type[0])]
+    [BossRushPack(BossRushPackIds.Campaign)]
     internal static class GardenHarvestNoticePatch
     {
         [HarmonyPrefix]

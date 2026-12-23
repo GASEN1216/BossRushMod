@@ -136,6 +136,7 @@ namespace BossRush
     public class ModBehaviour : Object
     {
         public static ModBehaviour Instance;
+        public static string GetModPath() { return null; }
         public static bool ModeG, ModeH;
         public bool IsModeEActive, IsModeFActive, IsZombieModeActive;
         public bool HasArenaEnemyPresetCatalog = true;

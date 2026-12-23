@@ -20,6 +20,7 @@ namespace BossRush
     /// <summary>
     /// 龙王Boss运行时模块。
     /// </summary>
+    [BossRushAlwaysOn("原创 Boss 也在挑战模式、征程与遗种巢里出场，装备与武器行为跟着物品走")]
     internal sealed partial class DragonKingRuntimeModule : BossRushRuntimeModuleBase
     {
         // ========== 龙王Boss实例引用（多实例支持） ==========

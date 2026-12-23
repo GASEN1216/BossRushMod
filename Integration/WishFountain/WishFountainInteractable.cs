@@ -32,6 +32,8 @@ namespace BossRush
 
         protected override void OnInteractCompleted()
         {
+            // 拆分版：许愿台包没生效（老档里已建的许愿台照常留着）时提示要订阅，不开界面
+            if (BossRushPackNotices.BlockIfOff(BossRushPackIds.WishFountain)) return;
             // 打开许愿 UI
             if (ModBehaviour.Instance != null)
             {

@@ -14,6 +14,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     production = [
         ROOT / "Integration/FlightTotem/FlightTotemBootstrap.cs",
+        ROOT / "Common/Packs/BossRushPackAttributes.cs",
         ROOT / "Integration/FlightTotem/FlightTotemFactory.cs",
         ROOT / "Integration/FlightTotem/FlightConfig.cs",
         ROOT / "Common/Equipment/EquipmentAbilityConfig.cs",

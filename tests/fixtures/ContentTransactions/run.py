@@ -53,7 +53,7 @@ def main():
         "Campaign/CampaignProgressService.cs", "Campaign/CampaignModels.cs",
         "Campaign/CampaignPersistence.cs", "Campaign/CampaignSaveCoordinator.cs", "Campaign/CampaignGuideTable.cs",
         "Campaign/CampaignProgressDevReset.cs",
-        "Campaign/CampaignRuntimeModule.cs", "Campaign/CampaignFacilityUnlocks.cs",
+        "Campaign/CampaignRuntimeModule.cs", "Campaign/CampaignFacilityUnlocks.cs", "Common/Packs/BossRushPackAttributes.cs", "Common/Packs/BossRushPacks.cs", "Common/Packs/BossRushPackOwnership.cs",
         "Utilities/OfficialQuests/OfficialQuestBinding.cs", "Utilities/OfficialQuests/OfficialQuestItems.cs",
         "Utilities/OfficialQuests/OfficialQuestItemRules.cs", "SkyIsland/SkyIslandInventoryTransaction.cs",
         "Integration/DailyReport/DailyReportSaveCoordinator.cs",

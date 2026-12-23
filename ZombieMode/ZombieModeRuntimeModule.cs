@@ -11,6 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Zombie)]
     internal sealed partial class ZombieModeRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

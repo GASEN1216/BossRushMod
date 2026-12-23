@@ -12,10 +12,14 @@ namespace BossRush
         private static readonly HashSet<int> _blacklist = new HashSet<int>();
         private static bool _initialized = false;
 
+        /// <summary>
+        /// 不进随机奖池的物品。拆分版里来路所在包未生效的 Mod 物品也算在内，于是所有走这道判断的
+        /// 随机奖池（品质池、竞技场掉落、天空岛物资池、险境档位等）都不会出没装的包的东西；合集布局不受影响。
+        /// </summary>
         public static bool Contains(int itemId)
         {
             EnsureInitialized();
-            return _blacklist.Contains(itemId);
+            return _blacklist.Contains(itemId) || !BossRushPacks.IsItemOn(itemId);
         }
 
         public static void EnsureInitialized()

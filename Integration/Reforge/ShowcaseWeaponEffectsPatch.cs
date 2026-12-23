@@ -22,6 +22,7 @@ namespace BossRush
     ///   旧对象和新对象同时存在。需要延迟1帧，等旧对象真正销毁后再操作
     /// </summary>
     [HarmonyPatch(typeof(Duckov.Buildings.Showcase), "RefreshSlot")]
+    [BossRushAlwaysOn("重铸数据跟着物品走")]
     public static class ShowcaseRefreshSlotWeaponEffectsPatch
     {
         /// <summary>展示柜特效登记项：TypeID + 给展示模型挂特效的方法。</summary>

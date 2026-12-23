@@ -47,7 +47,7 @@ namespace BossRush
                         }
                     }
 
-                    if (exists) continue;
+                    if (exists || !BossRushPacks.IsItemOn(typeId)) continue;
 
                     StockShopDatabase.ItemEntry itemEntry = new StockShopDatabase.ItemEntry();
                     itemEntry.typeID = typeId;

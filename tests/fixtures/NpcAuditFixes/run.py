@@ -97,7 +97,7 @@ def main():
     mail = "\n".join(extract(courier + "CourierService_CloseAndCleanup.cs", sig) for sig in ["internal static bool CanBufferItemsSilently", "internal static int BufferItemsSilently"])
     generated += "\nnamespace BossRush {using UnityEngine; using ItemStatsSystem; public static partial class CourierService {" + mail + "}}"
     generated += "\nnamespace BossRush {using UnityEngine; using ItemStatsSystem; public static partial class NPCGiftContainerService {" + extract("Integration/Affinity/Services/NPCGiftContainerService.cs", "private static void DropItemOnGround") + "}}"
-    results["Transactions"] = build("Transactions", [courier + "DepositDataManager.cs", courier + "StorageDepositSingleRetrieve.cs"], generated)
+    results["Transactions"] = build("Transactions", [courier + "DepositDataManager.cs", courier + "StorageDepositSingleRetrieve.cs", "Common/Packs/BossRushPackAttributes.cs"], generated)
     if (HERE / "Reforge.cs").exists():
         generated = "using System; using UnityEngine; using Duckov.Economy; using Duckov.UI; using ItemStatsSystem; namespace BossRush { public static partial class ReforgeSystem {\n" + extract("Integration/Reforge/ReforgeSystem.cs", "public static bool CanExecuteReforge") + "\n} public sealed partial class ReforgeUIManager {\n" + extract("Integration/Reforge/ReforgeUIManager_Reforge.cs", "private int GetReforgePrice()") + "\n" + extract("Integration/Reforge/ReforgeUIManager_Reforge.cs", "private void OnReforgeButtonClick()") + "\n}}"
         results["Reforge"] = build("Reforge", [], generated)

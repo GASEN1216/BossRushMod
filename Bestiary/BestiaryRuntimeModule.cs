@@ -22,6 +22,7 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal sealed class BestiaryRuntimeModule : BossRushRuntimeModuleBase
     {
         internal static BestiaryRuntimeModule Current { get; private set; }

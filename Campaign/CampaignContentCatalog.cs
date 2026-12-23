@@ -37,6 +37,25 @@ namespace BossRush
         internal const string ModeZombie = "zombie";
         internal const string ModeFinal = "final";
 
+        /// <summary>
+        /// 这一章的玩法在哪个创意工坊资源包里：白手起家 / 划地为营 / 血猎追击在挑战模式包，尸潮在末日丧尸包，
+        /// 标准竞技场与终章在竞技场包（征程本身硬依赖竞技场）。纯函数，拆分版据此跳过缺包的章节。
+        /// </summary>
+        internal static string PackOfMode(string mode)
+        {
+            switch (mode)
+            {
+                case ModeModeD:
+                case ModeModeE:
+                case ModeModeF:
+                    return BossRushPackIds.Challenge;
+                case ModeZombie:
+                    return BossRushPackIds.Zombie;
+                default:
+                    return BossRushPackIds.Arena;
+            }
+        }
+
         #endregion
 
         #region 状态

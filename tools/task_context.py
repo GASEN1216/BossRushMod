@@ -11,11 +11,12 @@ from compile_list import read_compile_sources
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "architecture/modules.json"
+PACKS = ROOT / "architecture/packs.json"
 TABLE = ROOT / "MODULES.md"
 BEGIN = "<!-- BEGIN GENERATED MODULES -->"
 END = "<!-- END GENERATED MODULES -->"
 KINDS = {"host", "mode", "map", "system", "content", "shared", "devtools"}
-FIELDS = {"id", "title", "kind", "paths", "entry", "state_owner", "public_api",
+FIELDS = {"id", "title", "kind", "pack", "paths", "entry", "state_owner", "public_api",
           "data", "tests", "docs", "rules", "depends_on"}
 
 
@@ -51,8 +52,14 @@ def table_with_generated(text, modules):
     return before + generated_table(modules) + after
 
 
+def load_pack_ids():
+    data = json.loads(PACKS.read_text(encoding="utf-8"))
+    return {pack["id"] for pack in data.get("packs", [])}
+
+
 def check(modules):
     errors = []
+    pack_ids = load_pack_ids()
     ids = [module.get("id") for module in modules]
     if len(ids) != len(set(ids)):
         errors.append("模块 id 重复")
@@ -66,6 +73,8 @@ def check(modules):
             continue
         if module["kind"] not in KINDS:
             errors.append("{} kind 不合法".format(ident))
+        if module["pack"] not in pack_ids:
+            errors.append("{} 的 pack 不在 architecture/packs.json：{}".format(ident, module["pack"]))
         if not module["paths"]:
             errors.append("{} paths 为空".format(ident))
         for pattern in module["paths"]:
@@ -97,7 +106,7 @@ def check(modules):
 def show(module, task):
     if task:
         print("任务：" + task)
-    print("模块：{} — {}".format(module["id"], module["title"]))
+    print("模块：{} — {}（工坊包：{}）".format(module["id"], module["title"], module["pack"]))
     print("1. 根规则：AGENTS.md §4、§5、§8；兼容风险与许可见 §6、§10")
     print("2. 模块规则：" + "、".join(module["rules"]))
     print("3. 入口：" + module["entry"])

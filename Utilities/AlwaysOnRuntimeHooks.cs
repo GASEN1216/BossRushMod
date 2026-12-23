@@ -84,7 +84,7 @@ namespace BossRush
 
             foreach (var type in AccessTools.GetTypesFromAssembly(typeof(ModBehaviour).Assembly))
             {
-                if (!HasHarmonyPatchMetadata(type))
+                if (!HasHarmonyPatchMetadata(type) || !BossRushPacks.IsTypeEnabled(type))
                 {
                     continue;
                 }

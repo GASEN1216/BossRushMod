@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>37 号普通探索的单次遭遇。名额属于关卡 owner，代际令牌覆盖异步生成。</summary>
+    [BossRushAlwaysOn("原创 Boss 也在挑战模式、征程与遗种巢里出场，装备与武器行为跟着物品走")]
     internal sealed class EclipseBloomRuntimeModule : BossRushRuntimeModuleBase
     {
         internal static EclipseBloomRuntimeModule Current { get; private set; }

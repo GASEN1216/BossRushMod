@@ -140,6 +140,7 @@ namespace BossRush
     /// 挥砍拖尾触发点。参照 FrostmourneAttackFxPatch：CA_Attack.OnStart 返回 true 才算真正起手。
     /// </summary>
     [HarmonyPatch(typeof(CA_Attack), "OnStart")]
+    [BossRushAlwaysOn("新武器的行为跟着物品走")]
     public static class NewWeaponAttackFxPatch
     {
         // 匕首窄而快、长矛居中、法杖大开大合

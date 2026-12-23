@@ -502,7 +502,7 @@ execute('wave_ordering', [HERE/'WaveOrdering.cs'],
         'using System; using System.Collections.Generic; using System.Linq; using UnityEngine; namespace BossRush {'
         'partial class WavesArenaRuntimeModule {' + wave_ordering + '}'
         'partial class BossFilterRuntimeModule {' + filter_ordering + '}}')
-execute('wave_owner',[HERE/'WaveOwner.cs',ROOT/'WavesArena/WavesArenaRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule_WaveResolution.cs'], 'using System; namespace BossRush { internal sealed partial class ModeDRuntimeModule {'+mode_d_destroy+'}}')
+execute('wave_owner',[HERE/'WaveOwner.cs',ROOT/'Common/Packs/BossRushPackAttributes.cs',ROOT/'WavesArena/WavesArenaRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule_WaveResolution.cs'], 'using System; namespace BossRush { internal sealed partial class ModeDRuntimeModule {'+mode_d_destroy+'}}')
 execute('milestone',[HERE/'Milestone.cs',ROOT/'LootAndRewards/InfiniteHellMilestoneDelivery.cs'])
 f3=ROOT/'DebugAndTools/F3GameplayValidationAutotestStory.cs'
 snapshot_item_ids = member(f3, 'private static IEnumerable<int> AutotestSnapshotItemIds(')

@@ -488,6 +488,7 @@ namespace BossRush
 
                     foreach (int id in allIds)
                     {
+                        if (!BossRushPacks.IsItemOn(id)) continue;
                         try
                         {
                             StockShopDatabase.ItemEntry raw = new StockShopDatabase.ItemEntry();
@@ -557,6 +558,7 @@ namespace BossRush
                     int[] otherItemIds = modeEMerchantOtherItemIds;
                     foreach (int id in otherItemIds)
                     {
+                        if (!BossRushPacks.IsItemOn(id)) continue;
                         try
                         {
                             StockShopDatabase.ItemEntry raw = new StockShopDatabase.ItemEntry();

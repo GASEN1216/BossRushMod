@@ -84,7 +84,7 @@ namespace BossRush
                 if (addBoolMethod == null || config == null) return;
                 string key = ModName + CodexModConfigKeySuffix;
                 string label = ModConfigOptionLocalization.Label(key, "鸭皇图鉴：Boss 击杀收集图鉴", "Duckov Codex: boss kill collection");
-                addBoolMethod.Invoke(null, new object[] { ModName, key, label, config.codexEnabled });
+                BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, key, label, config.codexEnabled });
                 DevLog("[BossRush] 图鉴配置项注册成功");
             }
             catch (Exception ex)

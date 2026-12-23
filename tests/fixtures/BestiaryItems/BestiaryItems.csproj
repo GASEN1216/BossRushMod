@@ -40,6 +40,7 @@
     <Compile Include="../../../Bestiary/Events/BestiaryBeastTideHornUsage.cs" />
     <Compile Include="../../../Bestiary/Mechanics/BestiarySealingTapeUsage.cs" />
     <Compile Include="../../../Integration/BackMountain/RaidMealUsageBehavior.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPackAttributes.cs" />
     <Compile Include="../../../Bestiary/BestiaryAbilityRules.cs" />
     <Compile Include="../../../Bestiary/BestiaryMechanicRules.cs" />
     <Compile Include="../../../Bestiary/Mechanics/BestiaryMechanicJudge.cs" />

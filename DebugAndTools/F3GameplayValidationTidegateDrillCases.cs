@@ -82,7 +82,7 @@ namespace BossRush
                     if (!session.DevExtraction.DevHasCountdown(exit)) notes.Add("official_countdown_missing_" + exit + "(hud_fallback)");
             if (session.DevSounds != null)
                 foreach (string file in TidegateSounds.DevAllFiles())
-                    if (!File.Exists(Path.Combine(session.DevSounds.DevDirectory, file))) errors.Add("sfx_file_missing_" + file);
+                    if (!File.Exists(TidegateSounds.DevFilePath(file))) errors.Add("sfx_file_missing_" + file);
             notes.Add("loot_markers=" + world.LootMarkers.Count + ",spawn_markers=" + world.SpawnMarkers.Count + ",pois=" + world.Pois.Count
                 + ",walkable_nodes=" + walkable + ",boundary_walls=" + walls + ",phase=" + session.Tide.Phase + ",level=" + session.Tide.Level.ToString("F2"));
             RecordTidegateDrill(id, sw, errors, notes);

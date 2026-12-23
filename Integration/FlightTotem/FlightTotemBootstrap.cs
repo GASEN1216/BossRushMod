@@ -14,6 +14,7 @@ using BossRush.Common.Equipment;
 namespace BossRush
 {
     /// <summary>飞行图腾 bootstrap 入口的唯一运行时 owner。</summary>
+    [BossRushAlwaysOn("飞行图腾的行为跟着物品走")]
     internal sealed partial class FlightTotemRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour _owner;

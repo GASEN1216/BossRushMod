@@ -1031,6 +1031,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(HealthBar), "LateUpdate")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static partial class BossRushHealthBarNamePatch
     {
         private static ModBehaviour cachedInstance;

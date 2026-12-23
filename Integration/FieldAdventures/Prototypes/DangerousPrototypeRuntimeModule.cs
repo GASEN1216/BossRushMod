@@ -16,6 +16,7 @@ namespace BossRush
     /// 2026-10-24：只有接下过叮当的委托（DangerousPrototypeCommission）才会出现；每趟出击按概率决定试验台来不来、
     /// 什么时候来、放哪一件（每台只放一种），试验台随机落在玩家附近较远处并标在地图上。
     /// </summary>
+    [BossRushPack(BossRushPackIds.FieldAdventures)]
     internal sealed class DangerousPrototypeRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

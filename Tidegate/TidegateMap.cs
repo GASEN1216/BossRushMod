@@ -13,6 +13,7 @@ namespace BossRush
     /// 「为空才赋值」、从不清空，上一张图那份还活着时本图这份当不上 Instance；标记按 `mapWorldCenter` 换算，
     /// 与底图烘焙中心不一致时所有标记整体平移。按「谁身上带着本图底图」找到设置，0.5 秒节流校回中心与 Instance。
     /// </summary>
+    [BossRushPack(BossRushPackIds.Tidegate)]
     internal sealed partial class TidegateMap : IDisposable
     {
         internal const string SpriteName = "tidegate_minimap";

@@ -48,7 +48,6 @@ namespace BossRush
 
         private readonly List<Emitter> ambient = new List<Emitter>();
         private readonly List<GameObject> owned = new List<GameObject>();
-        private readonly string directory;
         private readonly GameObject follow, spot;
         private readonly System.Random random = new System.Random(20261105);
         private float nextDistanceCheck;
@@ -59,7 +58,6 @@ namespace BossRush
             if (world == null || world.Root == null) throw new ArgumentNullException("world");
             try
             {
-                directory = Path.Combine(ModBehaviour.GetModPath(), "Assets", "Sounds", "Tidegate");
                 follow = Own(world.Root.transform, "TidegateSound_Player");
                 spot = Own(world.Root.transform, "TidegateSound_Spot");
                 foreach (Transform poi in world.Pois)
@@ -135,7 +133,7 @@ namespace BossRush
             {
                 if (emitter == null) return false;
                 if (!BossRushOfficialAudio.HasPostCustomSfx || !BossRushOfficialAudio.HasStopAll) throw new InvalidOperationException("官方空间音效生命周期入口缺失");
-                string path = Path.Combine(directory, file);
+                string path = BossRushPacks.AssetPath("Assets", "Sounds", "Tidegate", file);
                 if (!File.Exists(path)) throw new FileNotFoundException("潮闸镇音效未部署", file);
                 object instance;
                 Exception error;

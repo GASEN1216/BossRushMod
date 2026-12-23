@@ -39,7 +39,7 @@ namespace BossRush
 
         internal static bool IsBundleDeployed()
         {
-            return File.Exists(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath));
+            return File.Exists(BossRushPacks.AssetPath(BundleRelativePath));
         }
 
         internal static GameObject Create(Scene scene, ModBehaviour owner, Action<RaidOfficialLighting> prepareLighting)
@@ -52,7 +52,7 @@ namespace BossRush
                 root.transform.position = TidegateEntryPoint.Position;
                 root.transform.rotation = Quaternion.Euler(0f, TidegateEntryPoint.Yaw, 0f);
                 var lease = root.AddComponent<TidegateEntryBundleLease>();
-                GameObject prefab = lease.Load(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath));
+                GameObject prefab = lease.Load(BossRushPacks.AssetPath(BundleRelativePath));
                 GameObject model = UnityEngine.Object.Instantiate(prefab, root.transform, false);
                 model.name = "Raft_Model";
                 CheckShaders(model);

@@ -949,6 +949,7 @@ namespace BossRush
     }
     // 建造资格每次由当前槽决定；资源注册仍保留，以恢复旧档中已经放置的教堂。
     [HarmonyLib.HarmonyPatch(typeof(Duckov.Buildings.BuildingInfo), "RequirementsSatisfied")]
+    [BossRushAlwaysOn("天空岛等包的居民也能结婚，婚礼系统共用")]
     internal static class WeddingBuildingRequirementsPatch
     {
         [HarmonyLib.HarmonyPostfix]

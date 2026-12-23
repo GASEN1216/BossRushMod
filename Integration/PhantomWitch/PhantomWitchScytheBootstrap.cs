@@ -194,7 +194,7 @@ namespace BossRush
             {
                 PruneInvalidHooks();
 
-                if (!IsPhantomWitchBoss(boss))
+                if (!IsPhantomWitchBoss(boss) || !BossRushPacks.IsItemOn(PhantomWitchScytheIds.WeaponTypeId))
                 {
                     return;
                 }

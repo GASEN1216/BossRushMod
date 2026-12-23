@@ -95,7 +95,7 @@ def main():
         "Campaign/CampaignRuntimeModuleHostBridge.cs",
         "ModeF/ModeFRuntimeModule_BountyLatch.cs",
         "Common/Data/BossRushJsonValue.cs", "Utilities/SimpleJsonHelper.cs",
-        "ModeH/ModeHCanonicalDigest.cs", "ModeH/ModeHSeedStream.cs",
+        "ModeH/ModeHCanonicalDigest.cs", "ModeH/ModeHSeedStream.cs", "Common/Packs/BossRushPackAttributes.cs",
     )] + [HERE / "Program.cs", HERE / "Stubs.cs", HERE / "FinalBossRegression.cs", HERE / "EntryRegression.cs", extracted, entry_extracted]
     production = [p for p in sources if p.is_relative_to(ROOT) and not p.is_relative_to(HERE) and p != extracted]
     production += [ROOT / "Campaign/CampaignFinalBoss.cs", ROOT / "Campaign/CampaignDialoguePlayer.cs", ROOT / "Campaign/CampaignRuntimeModule.cs"]

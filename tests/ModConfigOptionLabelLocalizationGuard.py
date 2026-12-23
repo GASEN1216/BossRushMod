@@ -26,7 +26,11 @@ from compile_list import read_compile_sources  # noqa: E402
 from cs_source_util import clean_source  # noqa: E402
 
 LABEL_CALL = "ModConfigOptionLocalization.Label("
-REGISTER_INVOKE = re.compile(r"\b(add\w*(?:Bool|Dropdown|Toggle)\w*)\s*\.\s*Invoke\s*\(", re.IGNORECASE)
+# 两种写法：addXxx.Invoke(null, new object[] {...})，以及拆分版按包注册的
+# BossRushPackOptions.Add(addXxx, new object[] {...})（Common/Packs/BossRushPackOptions.cs，内部再 Invoke）
+REGISTER_INVOKE = re.compile(
+    r"\b(?:(add\w*(?:Bool|Dropdown|Toggle)\w*)\s*\.\s*Invoke\s*\("
+    r"|BossRushPackOptions\s*\.\s*Add\s*\((?=\s*(add\w*(?:Bool|Dropdown|Toggle)\w*)\s*,))", re.IGNORECASE)
 
 failures = []
 
@@ -95,13 +99,14 @@ def body_of(source, signature):
 sites = 0
 for rel in read_compile_sources():
     raw = read(rel)
-    if raw is None or ".Invoke" not in raw:
+    if raw is None or (".Invoke" not in raw and "BossRushPackOptions.Add" not in raw):
         continue
     code = clean_source(raw)
     for match in REGISTER_INVOKE.finditer(code):
+        method = match.group(1) or match.group(2)
         args = balanced(code, match.end() - 1)
         if args is None:
-            failures.append("[注册点] %s 的 %s.Invoke 括号不配对" % (rel, match.group(1)))
+            failures.append("[注册点] %s 的 %s.Invoke 括号不配对" % (rel, method))
             continue
         array_open = args.find("{")
         if "newobject[]" not in compact(args) or array_open < 0:
@@ -120,7 +125,7 @@ for rel in read_compile_sources():
             if assigns and assigns[-1].group(1).strip().startswith(LABEL_CALL):
                 continue
         failures.append("[注册点] %s:%d 的 %s.Invoke 说明文字 `%s` 没经 ModConfigOptionLocalization.Label，"
-                        "官方下拉框切语言后会显示 *Options_<键>*" % (rel, line, match.group(1), label[:60]))
+                        "官方下拉框切语言后会显示 *Options_<键>*" % (rel, line, method, label[:60]))
 
 require(sites >= 12, "[注册点] 只找到 %d 个下拉项注册点，少于已知的 12 个，扫描规则可能失效" % sites)
 

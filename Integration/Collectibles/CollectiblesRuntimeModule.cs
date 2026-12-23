@@ -15,6 +15,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Collectibles)]
     internal sealed class CollectiblesRuntimeModule : BossRushRuntimeModuleBase
     {
         internal static CollectiblesRuntimeModule Current { get; private set; }

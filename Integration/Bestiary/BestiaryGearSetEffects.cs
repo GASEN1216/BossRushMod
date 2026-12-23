@@ -22,6 +22,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyLib.HarmonyPatch(typeof(ECM2.CharacterMovement), "Move", new[] { typeof(Vector3), typeof(float) })]
+    [BossRushAlwaysOn("百兽志套装效果跟着装备物品走")]
     internal sealed class BestiaryGearSetEffects
     {
         private readonly List<Stat> stats = new List<Stat>(4);

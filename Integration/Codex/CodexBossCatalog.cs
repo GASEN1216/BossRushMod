@@ -75,6 +75,12 @@ namespace BossRush
         /// 还没扫到），由第 1b 步补成锁定卡。目录总数不随筛选器变，变的是这个标记。
         /// </summary>
         internal bool IsInCurrentPool;
+
+        /// <summary>
+        /// 拆分版：这只 Boss 在哪个创意工坊资源包（null = 核心 / 官方）。包没生效时卡片照常锁着，
+        /// 详情页多一行「需要订阅『异象 · 某某』」（README §3.5：看的内容显示锁定并写明要哪个包）。
+        /// </summary>
+        internal string Pack;
     }
 
     /// <summary>图鉴 Boss 目录。惰性构建，Boss 池变化时由 Invalidate 作废重建。</summary>
@@ -154,6 +160,7 @@ namespace BossRush
                     _officialPoolAvailable = AddOfficialEntries(owner, byKey, ordered);
                     AddOfficialRosterEntries(byKey, ordered);
                     AddCustomEntries(byKey, ordered);
+                    AddChampionWhenCampaignOff(byKey, ordered);
                     if (MoonwatchRaidScene.Enabled)
                     {
                         // 16 位具名头目与合龙班三位：击倒前就有锁定卡。
@@ -314,10 +321,34 @@ namespace BossRush
                 entry.IsCustomBoss = true;
                 entry.IsZombieBoss = false;
                 entry.IsHistoricalOnly = false;
+                entry.Pack = BossRushPackIds.Arena;
 
                 byKey[entry.Key] = entry;
                 ordered.Add(entry);
             }
+        }
+
+        /// <summary>
+        /// 第 2b 步（拆分版）：冠军之影由征程模块登记进竞技场 Boss 池，平时随第 1 步进目录；
+        /// 征程包没生效时池里没有它，这里补一张锁定卡，详情页写「需要订阅『异象 · 征程』」。
+        /// 合集与征程包生效时什么都不做。
+        /// </summary>
+        private static void AddChampionWhenCampaignOff(
+            Dictionary<string, CodexBossInfo> byKey,
+            List<CodexBossInfo> ordered)
+        {
+            string key = SandstormChampionBoss.NameKey;
+            if (BossRushPacks.IsOn(BossRushPackIds.Campaign) || byKey.ContainsKey(key)) return;
+            CodexBossInfo entry = new CodexBossInfo();
+            entry.Key = key;
+            entry.DisplayName = L10n.T("冠军之影", "Shadow of the Champion");
+            entry.Faction = ResolveOfficialFaction(key, (int)Teams.wolf);
+            entry.IsCustomBoss = false;
+            entry.IsZombieBoss = false;
+            entry.IsHistoricalOnly = false;
+            entry.Pack = BossRushPackIds.Campaign;
+            byKey[entry.Key] = entry;
+            ordered.Add(entry);
         }
 
         /// <summary>第 3 步：五个丧尸模式 Boss 的合成条目。</summary>
@@ -338,6 +369,7 @@ namespace BossRush
                 entry.IsCustomBoss = false;
                 entry.IsZombieBoss = true;
                 entry.IsHistoricalOnly = false;
+                entry.Pack = BossRushPackIds.Zombie;
 
                 byKey[entry.Key] = entry;
                 ordered.Add(entry);
@@ -416,7 +448,7 @@ namespace BossRush
             {
                 if (byKey.ContainsKey(row.Key)) continue;
                 var entry = new CodexBossInfo { Key = row.Key, DisplayName = row.Name,
-                    IsCustomBoss = true, Faction = CodexBossFaction.Scav };
+                    IsCustomBoss = true, Faction = CodexBossFaction.Scav, Pack = BossRushPackIds.Moonwatch };
                 byKey.Add(row.Key, entry);
                 ordered.Add(entry);
             }

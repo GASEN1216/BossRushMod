@@ -111,6 +111,11 @@ namespace BossRush
         internal OfficialQuestItemStack[] RewardItems;
         /// <summary>可空：交付时收走的物品。</summary>
         internal OfficialQuestSubmission[] Submissions;
+        /// <summary>
+        /// 可空：这条任务要哪些工坊包都生效才登记（拆分版）。空 = 按任务号查归属（<c>BossRushPacks.PackOfQuest</c>）。
+        /// 交付物的来路包由核心另外核对；奖励物品不自动算进来，要按奖励门控的客户端（NPC 委托）自己写进这里。
+        /// </summary>
+        internal string[] Packs;
         internal IOfficialQuestClient Client;
     }
 }

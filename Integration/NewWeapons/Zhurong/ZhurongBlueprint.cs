@@ -174,6 +174,7 @@ namespace BossRush
     }
 
     /// <summary>打开小明货架时按本槽事实补一张蓝图，沿用官方库存刷新与商店 UI。</summary>
+    [BossRushAlwaysOn("祝融蓝图跟着物品走：交过任务、还没登记蓝图时补货")]
     internal static class ZhurongBlueprintShop
     {
         internal const string MingMerchantId = "Merchant_Ming";
@@ -191,7 +192,7 @@ namespace BossRush
             if (shop.entries == null) return;
 
             int index = shop.entries.FindIndex(e => e != null && e.ItemTypeID == ZhurongBlueprint.TypeId);
-            if (!ZhurongMingQuest.WantsBlueprintRestock)
+            if (!ZhurongMingQuest.WantsBlueprintRestock || !BossRushPacks.IsItemOn(ZhurongBlueprint.TypeId))
             {
                 if (index >= 0) shop.entries.RemoveAt(index);
                 return;
@@ -249,6 +250,7 @@ namespace BossRush
     /// （祝融是第一条，解锁事实在 ZhurongMingQuest；百兽志的在百兽志键），其余配方一次字典查询后原样放行。
     /// 补丁类由 AlwaysOnRuntimeHooks 逐类挂载。
     /// </summary>
+    [BossRushAlwaysOn("祝融蓝图与配方解锁跟着物品走")]
     internal static class ZhurongFormulaPatches
     {
         [HarmonyPatch(typeof(CraftingManager), "UnlockFormula")]

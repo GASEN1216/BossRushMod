@@ -19,6 +19,7 @@ using BossRush.Utils;
 
 namespace BossRush
 {
+    [BossRushAlwaysOn("竞技场与各模式里的补给 NPC")]
     internal sealed class CourierNpcRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

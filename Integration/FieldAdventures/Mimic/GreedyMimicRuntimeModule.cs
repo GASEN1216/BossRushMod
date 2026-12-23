@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.FieldAdventures)]
     internal sealed class GreedyMimicRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

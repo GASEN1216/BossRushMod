@@ -48,7 +48,7 @@ namespace BossRush
         {
             if (preparation != null) throw new InvalidOperationException("Raid preparation already started");
             int scene = SceneManager.GetActiveScene().handle;
-            preparation = ResourceBundleLoader.Prepare(Path.Combine(modDirectory, BundleRelativePath), false,
+            preparation = ResourceBundleLoader.Prepare(BossRushPacks.AssetPathUnder(modDirectory, BundleRelativePath), false,
                 () => releaseRequested || SceneManager.GetActiveScene().handle != scene,
                 () => Prepare(modDirectory, template), 120f);
         }
@@ -69,7 +69,7 @@ namespace BossRush
         /// </summary>
         internal static bool IsBundleDeployed()
         {
-            try { return File.Exists(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath)); }
+            try { return File.Exists(BossRushPacks.AssetPath(BundleRelativePath)); }
             catch (Exception) { return false; }
         }
 
@@ -94,7 +94,7 @@ namespace BossRush
             SkyIslandOutdoorDaylight.Apply(timeOfDay);
             if (!SkyIslandSceneReferenceBridge.EnsureRegistered())
                 throw new InvalidOperationException("天空岛官方场景引用桥接尚未就绪");
-            string path = Path.Combine(modDirectory, BundleRelativePath);
+            string path = BossRushPacks.AssetPathUnder(modDirectory, BundleRelativePath);
             if (!File.Exists(path)) throw new FileNotFoundException("缺少天空岛独立出击场景包，请更新 Mod 资源", path);
             bundle = ResourceBundleLoader.LoadFromFile(path);
             if (bundle == null) throw new InvalidOperationException("天空岛独立场景包无法读取");

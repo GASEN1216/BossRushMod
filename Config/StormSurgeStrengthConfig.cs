@@ -65,7 +65,7 @@ namespace BossRush
                 string description = L10n.T(
                     "岚潮外溢：原版地图敌人加强（%，100 为默认，0 为原版强度；新刷出的敌人生效）",
                     "Storm Surge: vanilla map enemy boost (%, 100 = default, 0 = vanilla strength; new spawns)");
-                addSliderMethod.Invoke(null, new object[] { modName, modName + "_" + Key, description, typeof(int), Normalize(value),
+                BossRushPackOptions.Add(addSliderMethod, new object[] { modName, modName + "_" + Key, description, typeof(int), Normalize(value),
                     new Vector2(0f, 100f) });
             }
             catch (Exception ex)

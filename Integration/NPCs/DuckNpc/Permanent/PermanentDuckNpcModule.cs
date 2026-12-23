@@ -39,6 +39,12 @@ namespace BossRush
             get { return "duck_npc_permanent"; }
         }
 
+        /// <summary>管着多位归属不同的常驻居民：模块本身归核心，逐位按 BossRushPacks.PackOfDuckNpc 判包。</summary>
+        public string Pack
+        {
+            get { return BossRushPackIds.Core; }
+        }
+
         /// <summary>
         /// 现有：快递员 10、哥布林 20、护士 30、一次性捏脸 40。这里取 50。
         /// 该值只决定遍历顺序，但必须与现有值互不相同（List.Sort 不稳定）。

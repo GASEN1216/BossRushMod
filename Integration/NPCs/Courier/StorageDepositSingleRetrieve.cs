@@ -12,6 +12,7 @@ using Cysharp.Threading.Tasks;
 namespace BossRush
 {
     [HarmonyLib.HarmonyPatch(typeof(StockShop), "Buy")]
+    [BossRushAlwaysOn("快递员寄存商店；快递员是竞技场补给 NPC")]
     internal static class StorageDepositBuyPatch
     {
         [HarmonyLib.HarmonyPrefix]

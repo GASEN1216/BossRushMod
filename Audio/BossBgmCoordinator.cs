@@ -276,10 +276,7 @@ namespace BossRush
             try
             {
                 if (string.IsNullOrEmpty(fileName)) return null;
-                string modPath = ModBehaviour.GetModPath();
-                if (string.IsNullOrEmpty(modPath)) return null;
-                return Path.Combine(
-                    modPath,
+                return BossRushPacks.AssetPath(
                     (fileName.StartsWith("Moonwatch/", StringComparison.Ordinal) ? "Assets/Sounds" : SoundRelativeDir)
                         .Replace('/', Path.DirectorySeparatorChar),
                     fileName.Replace('/', Path.DirectorySeparatorChar));

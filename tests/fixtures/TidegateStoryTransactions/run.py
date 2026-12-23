@@ -61,7 +61,8 @@ def main():
         "Common/Lifecycle/BossRushSaveFileThrottle.cs", "Common/Lifecycle/BossRushSaveCacheCheckpoint.cs",
         "Common/Data/BossRushJsonValue.cs",
         "Utilities/SimpleJsonHelper.cs", "Config/ConfigItemIds.cs",
-        "Integration/NewWeapons/Zhurong/ZhurongAcquisitionPersistence.cs")]
+        "Integration/NewWeapons/Zhurong/ZhurongAcquisitionPersistence.cs",
+        "Common/Packs/BossRushPacks.cs", "Common/Packs/BossRushPackOwnership.cs", "Common/Packs/BossRushPackAttributes.cs")]
     linked = paths + [generated, HERE / "Program.cs", HERE / "Stubs.cs", HERE / "ValveCases.cs", HERE / "ZhurongBlueprintCases.cs"]
     project = OUT / "TidegateStoryTransactions.csproj"
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'

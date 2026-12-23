@@ -11,6 +11,8 @@ namespace BossRush
         public static readonly List<string> Logs = new List<string>();
         public static void CriticalLog(string key, string message) { Logs.Add(message); }
         public static void DevLog(string message) { Logs.Add(message); }
+        // BossRushPacks 取不到 Mod 根目录时按合集处理：补丁类全部照常校验。
+        public static string GetModPath() { return null; }
     }
     public static class HostTarget
     {

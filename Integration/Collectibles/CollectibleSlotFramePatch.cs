@@ -17,6 +17,7 @@ using UnityEngine.UI;
 namespace BossRush
 {
     [HarmonyPatch(typeof(ItemDisplay), nameof(ItemDisplay.Setup), new Type[] { typeof(Item) })]
+    [BossRushAlwaysOn("收集品的格子边框跟着物品走")]
     internal static class CollectibleSlotFramePatch
     {
         [HarmonyPostfix]

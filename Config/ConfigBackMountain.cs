@@ -12,7 +12,7 @@ namespace BossRush
 
         internal bool IsBackMountainConfiguredEnabled()
         {
-            return config != null && config.backMountainEnabled;
+            return config != null && config.backMountainEnabled && BossRushPacks.IsOn(BossRushPackIds.Campaign);
         }
 
         internal bool IsBackMountainUnlockAllConfigured()

@@ -1156,6 +1156,7 @@ namespace BossRush
         }
     }
     [HarmonyPatch(typeof(Projectile), "UpdateMoveAndCheck")]
+    [BossRushAlwaysOn("龙皇武器的行为跟着物品走")]
     internal static class DragonKingBossGunProjectileMovePatch
     {
         [HarmonyPrefix]

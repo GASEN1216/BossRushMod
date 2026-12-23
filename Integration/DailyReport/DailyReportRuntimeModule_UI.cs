@@ -19,6 +19,8 @@ namespace BossRush
         {
             if (!configuredEnabled)
             {
+                // 拆分版：老档建过报箱、日报包没生效时，点报箱提示要订阅哪个包
+                BossRushPackNotices.BlockIfOff(BossRushPackIds.DailyReport);
                 ModBehaviour.DevLog(DailyReportTuning.LogPrefix + "开关已关闭，忽略打开请求");
                 return;
             }

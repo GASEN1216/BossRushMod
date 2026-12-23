@@ -7,6 +7,7 @@ using UnityEngine;
 namespace BossRush
 {
     /// <summary>局内设施按自己的边界和预警裁决；只有玩家本人在冲击发生的那一帧走官方死亡流程。</summary>
+    [BossRushPack(BossRushPackIds.Tidegate)]
     internal sealed class TidegateHazards : IDisposable
     {
         private TidegateSluiceDanger sluice;

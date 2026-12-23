@@ -58,8 +58,8 @@ namespace BossRush
             {
                 if (ProductionIconCache.Contains(key)) return true;
                 if (!ProductionIconCache.AllowRawFallback) return false;
-                string modPath = ModBehaviour.GetModPath();
-                return !string.IsNullOrEmpty(modPath) && File.Exists(Path.Combine(modPath, key));
+                string fullPath = BossRushPacks.AssetPath(key);
+                return fullPath != null && File.Exists(fullPath);
             }
             catch (Exception e)
             {
@@ -110,10 +110,8 @@ namespace BossRush
             bool retained = false;
             try
             {
-                string modPath = ModBehaviour.GetModPath();
-                if (string.IsNullOrEmpty(modPath)) return null;
-                string fullPath = Path.Combine(modPath, key);
-                if (!File.Exists(fullPath)) return null;
+                string fullPath = BossRushPacks.AssetPath(key);
+                if (fullPath == null || !File.Exists(fullPath)) return null;
 
                 byte[] bytes = File.ReadAllBytes(fullPath);
                 if (bytes == null || bytes.Length == 0) return null;

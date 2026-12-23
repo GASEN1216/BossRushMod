@@ -21,6 +21,7 @@ using BossRush.Utils;
 namespace BossRush
 {
     [HarmonyLib.HarmonyPatch(typeof(StockShop), "Sell")]
+    [BossRushAlwaysOn("快递员寄存商店；快递员是竞技场补给 NPC")]
     internal static class StorageDepositSellPatch
     {
         [HarmonyLib.HarmonyPrefix]

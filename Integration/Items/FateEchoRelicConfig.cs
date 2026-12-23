@@ -105,6 +105,7 @@ namespace BossRush
             {
                 if (entry != null && entry.ItemTypeID == TYPE_ID) return false;
             }
+            if (!BossRushPacks.IsItemOn(TYPE_ID)) return false;
 
             StockShopDatabase.ItemEntry itemEntry = new StockShopDatabase.ItemEntry();
             itemEntry.typeID = TYPE_ID;

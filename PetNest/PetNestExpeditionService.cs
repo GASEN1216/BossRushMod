@@ -113,7 +113,9 @@ namespace BossRush
         {
             // 河谷是独立的访客地点，不给任何谱系添元素。其余行程仍优先匹配原三处天灾。
             int disasters = Destinations.Length - 1;
-            if (MoonwatchRaidScene.Enabled && UnityEngine.Random.Range(0, Destinations.Length) == disasters)
+            // 拆分版：河谷是望月川，望月川包没生效时不去
+            if (MoonwatchRaidScene.Enabled && BossRushPacks.IsOn(BossRushPackIds.Moonwatch)
+                && UnityEngine.Random.Range(0, Destinations.Length) == disasters)
                 return PetNestTuning.DestinationMoonwatch;
             PetNestLineageInfo lineage;
             if (pet != null && PetNestLineageCatalog.TryGet(pet.lineageKey, out lineage) && lineage != null)
@@ -806,8 +808,10 @@ namespace BossRush
                 case PetNestTuning.DestinationFrozenWaste: return first ? 1351 : 368;
                 case PetNestTuning.DestinationMoonwatch:
                     // 仓库区的胶带卷、铜线和潮闸镇的潮苔各占三分之一。
+                    // 拆分版：这些是百兽志材料，百兽志包没生效时不带（0 = 这趟没捡到小玩意）
                     int souvenir = UnityEngine.Random.Range(0, 3);
-                    return souvenir < 2 ? BestiaryItemIds.Material(1, souvenir) : BestiaryItemIds.Material(4, 0);
+                    int material = souvenir < 2 ? BestiaryItemIds.Material(1, souvenir) : BestiaryItemIds.Material(4, 0);
+                    return BossRushPacks.IsItemOn(material) ? material : 0;
                 default: return 0;
             }
         }

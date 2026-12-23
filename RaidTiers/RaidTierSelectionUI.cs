@@ -711,6 +711,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(MapSelectionView), "OnOpen")]
+    [BossRushPack(BossRushPackIds.RaidTiers)]
     internal static class RaidTierMapSelectionOpenPatch
     {
         [HarmonyPostfix]
@@ -721,6 +722,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(MapSelectionView), "NotifyEntryClicked", new Type[] { typeof(MapSelectionEntry), typeof(PointerEventData) })]
+    [BossRushPack(BossRushPackIds.RaidTiers)]
     internal static class RaidTierMapSelectionClickPatch
     {
         [HarmonyPostfix]
@@ -731,6 +733,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(MapSelectionView), "OnClose")]
+    [BossRushPack(BossRushPackIds.RaidTiers)]
     internal static class RaidTierMapSelectionClosePatch
     {
         [HarmonyPostfix]

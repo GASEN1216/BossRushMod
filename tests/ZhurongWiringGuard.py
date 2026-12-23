@@ -420,7 +420,8 @@ def main():
             and "FindObjectsOfType<StockShop>" not in blueprint_compact and "FindMingShop(" not in blueprint_compact,
             "[来路] 只在官方打开小明商店时同步，无场景查询")
     sync = body_of(blueprint, "private static void SyncOpeningShop(StockShop shop)")
-    require(ordered(sync, ["if(!ZhurongMingQuest.WantsBlueprintRestock)", "shop.entries.RemoveAt(index);",
+    # 拆分版：蓝图来路包（基地伙伴）没生效时与「不需要补货」同样摘掉旧条目（docs/design/workshop-split/README.md §3.4）
+    require(ordered(sync, ["if(!ZhurongMingQuest.WantsBlueprintRestock||!BossRushPacks.IsItemOn(ZhurongBlueprint.TypeId))", "shop.entries.RemoveAt(index);",
                            "!ZhurongBlueprint.EnsureRuntimeRegistration()", "shop.entries.Insert(0,entry);"]),
             "[来路] 按本槽事实摘除旧条目或补充库存")
     reset = body_of(blueprint, "internal static void ResetStaticCaches()")

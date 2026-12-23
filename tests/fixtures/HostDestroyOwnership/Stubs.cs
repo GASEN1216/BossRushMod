@@ -85,6 +85,8 @@ namespace BossRush
         private void DontDestroyOnLoad(UnityEngine.Object value) { }
         internal static void DevLog(string value) { }
         internal static void CriticalLog(string key, string value) { throw new Exception(value); }
+        // 无 Mod 根目录：BossRushPacks 按合集处理，全部模块照常回调。
+        internal static string GetModPath() { return null; }
         private void RegisterRuntimeModules()
         {
             Probe.Add("modules.register");

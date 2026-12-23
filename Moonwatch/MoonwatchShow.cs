@@ -43,7 +43,7 @@ namespace BossRush
         {
             try
             {
-                string file = Path.Combine(ModBehaviour.GetModPath(), "Assets", "Moonwatch", name);
+                string file = BossRushPacks.AssetPath("Assets", "Moonwatch", name);
                 if (File.Exists(file)) return ResourceBundleLoader.LoadFromFile(file);
             }
             catch (Exception e) { Debug.LogWarning("[Moonwatch] " + name + " " + e.Message); }

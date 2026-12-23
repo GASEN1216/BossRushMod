@@ -11,6 +11,7 @@ namespace BossRush
     /// 读过闸伯的信（<see cref="TidegateStory.RouteUnlocked"/>）之后、且它所在的地堡下水道子场景已加载时才挂上，闸伯本人站在筏子旁；
     /// 场景身份在模块启动时登记到多图共用的 <see cref="ModRaidSceneBridge"/>。
     /// </summary>
+    [BossRushPack(BossRushPackIds.Tidegate)]
     internal sealed class TidegateRuntimeModule : BossRushRuntimeModuleBase
     {
         private const string BaseOutdoorScene = "Base_SceneV2";
@@ -239,6 +240,7 @@ namespace BossRush
     // 官方查询只含角色顶层、插槽和宠物，不遍历随身容器。仅对本模块的两项实物交付，
     // 需求栏与 StartInteract 共同使用和实际扣物相同的主角物品树；宠物和仓库不能替玩家交付。
     [HarmonyPatch(typeof(InteractableBase), nameof(InteractableBase.TryGetRequiredItem), new Type[] { typeof(CharacterMainControl) })]
+    [BossRushPack(BossRushPackIds.Tidegate)]
     internal static class TidegateRequiredItemPatch
     {
         private static bool Prefix(InteractableBase __instance, CharacterMainControl __0, ref ValueTuple<bool, Item> __result)

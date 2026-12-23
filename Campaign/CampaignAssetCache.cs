@@ -168,12 +168,8 @@ namespace BossRush
                     return true;
                 }
 
-                string modPath = ModBehaviour.GetModPath();
-                if (string.IsNullOrEmpty(modPath)) return false;
-
-                string bundlePath = Path.Combine(
-                    modPath, BundleRelativePath.Replace('/', Path.DirectorySeparatorChar));
-                if (!File.Exists(bundlePath)) return false;
+                string bundlePath = BossRushPacks.AssetPath(BundleRelativePath.Replace('/', Path.DirectorySeparatorChar));
+                if (string.IsNullOrEmpty(bundlePath) || !File.Exists(bundlePath)) return false;
 
                 _bundle = ResourceBundleLoader.LoadFromFile(bundlePath);
                 return _bundle != null;

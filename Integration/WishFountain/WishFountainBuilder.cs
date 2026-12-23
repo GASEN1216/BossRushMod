@@ -110,6 +110,14 @@ namespace BossRush
                     return;
                 }
 
+                // 拆分版 dormant：许愿台包没生效且没建过时不往建造菜单里塞；老档建过的照常注册 prefab，
+                // 否则官方 BuildingArea 会报缺 prefab（模型包在核心里，建筑照常显示）
+                if (!BossRushPacks.IsOn(BossRushPackIds.WishFountain) && !HasPendingStarwishBuildingsInManager())
+                {
+                    DevLog("[WishFountain] 许愿台包没生效且未建过，跳过建筑注入（dormant）");
+                    return;
+                }
+
                 // 注入本地化
                 LocalizationInjector.InjectWishFountainLocalization();
 

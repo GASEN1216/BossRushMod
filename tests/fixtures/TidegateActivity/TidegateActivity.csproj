@@ -3,5 +3,6 @@
   <ItemGroup>
     <Compile Include="../../../Tidegate/TidegateEnemyActivity.cs" />
     <Compile Include="../../../Tidegate/TidegateSwimDashPatch.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPackAttributes.cs" />
   </ItemGroup>
 </Project>

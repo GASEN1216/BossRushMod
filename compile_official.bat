@@ -139,6 +139,13 @@ echo(Localization\ZombieModeHordeLocalization.cs
 echo(Common\Lifecycle\IBossRushRuntimeModule.cs
 echo(Common\Lifecycle\SceneRuntimeContext.cs
 echo(Common\Lifecycle\BossRushRuntimeModuleHost.cs
+echo(Common\Packs\BossRushPackAttributes.cs
+echo(Common\Packs\BossRushPacks.cs
+echo(Common\Packs\BossRushPackOwnership.cs
+echo(Common\Packs\BossRushPackNotices.cs
+echo(Common\Packs\BossRushPackOptions.cs
+echo(Common\Packs\BossRushPacksScan.cs
+echo(Common\Packs\BossRushPacksRuntimeModule.cs
 echo(Common\Lifecycle\BossRushStartupGuard.cs
 echo(Common\Lifecycle\BossRushRuntimeModuleBase.cs
 echo(Common\Lifecycle\ArchitectureSentinelRuntimeModule.cs
@@ -788,6 +795,7 @@ echo(WavesArena\Trials\ArenaTrialsFireRingFx.cs
 echo(WavesArena\Trials\ArenaTrialsPatches.cs
 echo(WavesArena\Trials\ArenaTrialsFx.cs
 echo(WavesArena\BossRushEntryFlow.cs
+echo(WavesArena\BossRushEntryPackGate.cs
 echo(WavesArena\WavesArenaSpawnerControl.cs
 echo(LootAndRewards\LegacyBossLootProbabilityModel.cs
 echo(LootAndRewards\LootAndRewards.cs
@@ -1697,6 +1705,7 @@ echo(Campaign\CampaignQuestTable.cs
 echo(Campaign\CampaignBaseObjectives.cs
 echo(Campaign\CampaignOfficialQuestClient.cs
 echo(Campaign\CampaignRewardTable.cs
+echo(Campaign\CampaignPackRewards.cs
 echo(Campaign\CampaignObjectiveTracker.cs
 echo(Campaign\CampaignObjectiveCollector.cs
 echo(Campaign\CampaignProgressService.cs
@@ -2337,6 +2346,72 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo WARNING: Random event icon deploy failed.
             ) else (
                 echo Deployed random event icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\random_events
+            )
+        )
+        rem Loose files the mod reads at runtime that no block above copies: root sounds and icons,
+        rem wish fountain config, marriage cutscenes, map preview cards, buff and bounty icons.
+        rem A clean deploy, as tools/stage_workshop_items.py makes, must give the same layout as the shipped item.
+        if exist "Assets\*.png" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets"
+            xcopy /Y /I "Assets\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\" >nul
+            if errorlevel 1 (
+                echo WARNING: Assets root icons deploy failed.
+            ) else (
+                echo Deployed Assets root icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets
+            )
+        )
+        if exist "Assets\*.mp3" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets"
+            xcopy /Y /I "Assets\*.mp3" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\" >nul
+            if errorlevel 1 (
+                echo WARNING: Assets root sounds deploy failed.
+            ) else (
+                echo Deployed Assets root sounds to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets
+            )
+        )
+        if exist "Assets\config\*" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\config" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\config"
+            xcopy /Y /I "Assets\config\*" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\config\" >nul
+            if errorlevel 1 (
+                echo WARNING: wish fountain config deploy failed.
+            ) else (
+                echo Deployed wish fountain config to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\config
+            )
+        )
+        if exist "Assets\cutscenes\*" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\cutscenes" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\cutscenes"
+            xcopy /Y /I "Assets\cutscenes\*" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\cutscenes\" >nul
+            if errorlevel 1 (
+                echo WARNING: marriage cutscenes deploy failed.
+            ) else (
+                echo Deployed marriage cutscenes to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\cutscenes
+            )
+        )
+        if exist "Assets\preview\*.png" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\preview" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\preview"
+            xcopy /Y /I "Assets\preview\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\preview\" >nul
+            if errorlevel 1 (
+                echo WARNING: map preview cards deploy failed.
+            ) else (
+                echo Deployed map preview cards to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\preview
+            )
+        )
+        if exist "Assets\ui\Buffs\*.png" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Buffs" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Buffs"
+            xcopy /Y /I "Assets\ui\Buffs\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Buffs\" >nul
+            if errorlevel 1 (
+                echo WARNING: buff icons deploy failed.
+            ) else (
+                echo Deployed buff icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\Buffs
+            )
+        )
+        if exist "Assets\ui\*.png" (
+            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui"
+            xcopy /Y /I "Assets\ui\*.png" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui\" >nul
+            if errorlevel 1 (
+                echo WARNING: ui loose icons deploy failed.
+            ) else (
+                echo Deployed ui loose icons to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\ui
             )
         )
         if exist "Assets\Items\fate_echo_relic" (

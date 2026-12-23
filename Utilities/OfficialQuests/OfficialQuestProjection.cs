@@ -93,12 +93,44 @@ namespace BossRush
                     "[OfficialQuest] [ERROR] 任务定义不完整（缺客户端或委托），拒绝登记: " + binding.QuestId);
                 return;
             }
+            if (!PacksOn(binding))
+            {
+                ModBehaviour.DevLog(binding.Client.LogTag + " 所需工坊包未生效，不登记任务 " + binding.QuestId);
+                return;
+            }
             AppendSubmissionTasks(binding);
             var entry = new Entry { Binding = binding };
             entries.Add(entry);
             byId[binding.QuestId] = entry;
             if (FindClient(binding.Client) == null) clients.Add(new ClientState { Client = binding.Client });
             EnsureRegistered(entry);
+        }
+
+        /// <summary>
+        /// 拆分版：任务所需的包都生效，且每条交付物至少有一种拿得到，才登记。不登记的任务不进官方列表、
+        /// 不进快照过滤，Mod 自己的任务存档原样不动，装回包后照常重建。合集布局恒为真。
+        /// </summary>
+        internal static bool PacksOn(OfficialQuestBinding binding)
+        {
+            if (binding == null) return false;
+            if (!BossRushPacks.IsSplitEdition) return true;
+            if (binding.Packs != null && binding.Packs.Length > 0)
+            {
+                if (!BossRushPacks.AllOn(binding.Packs)) return false;
+            }
+            else if (!BossRushPacks.IsOn(BossRushPacks.PackOfQuest(binding.QuestId))) return false;
+            if (binding.RequiredItemId > 0 && !BossRushPacks.IsItemOn(binding.RequiredItemId)) return false;
+            if (binding.Submissions == null) return true;
+            for (int i = 0; i < binding.Submissions.Length; i++)
+            {
+                OfficialQuestSubmission submission = binding.Submissions[i];
+                if (submission == null || submission.TypeIds == null || submission.TypeIds.Length == 0) continue;
+                bool any = false;
+                for (int j = 0; j < submission.TypeIds.Length && !any; j++)
+                    any = BossRushPacks.IsItemOn(submission.TypeIds[j]);
+                if (!any) return false;
+            }
+            return true;
         }
 
         /// <summary>

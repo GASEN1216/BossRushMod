@@ -151,6 +151,8 @@ namespace BossRush
         internal static bool IsLegacyModeEntryAllowed() { return true; }
         internal static string ResolveLegacyBlockedMessageKey() { return "blocked"; }
     }
+    // 合集版挑战模式包恒生效；拆分版门控（BossRushEntryPackGate）的执行回归在 ModeDEntryOwnership 的 InventoryEntry 工程。
+    internal static class BossRushEntryPackGate { internal static bool ChallengeOff(string context) { return false; } }
     internal static class L10n
     {
         internal static string T(string value) { return value; }

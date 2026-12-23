@@ -27,6 +27,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushAlwaysOn("各包常驻 NPC 的委托共用；任务在数据层逐条按 PacksOk 门控（任务链 npcQuestChainOwners + 头目 / 剧情 / 物品的包）")]
     internal sealed class NpcQuestRuntimeModule : BossRushRuntimeModuleBase, IOfficialQuestClient
     {
         internal const string LogTag = "[NpcQuests]";
@@ -244,6 +245,7 @@ namespace BossRush
 
         private static bool Enabled(NpcQuestDef quest)
         {
+            if (!PacksOk(quest)) return false;
             if (quest.Chain >= NpcQuestCatalog.FirstMoonwatchChain) return MoonwatchRaidScene.Enabled;
             return quest.QuestId < 590263 || quest.QuestId > 590265 || MoonwatchRaidScene.Enabled;
         }
@@ -266,10 +268,57 @@ namespace BossRush
             return false;
         }
 
+        /// <summary>
+        /// 拆分版：这条委托涉及的包都生效才出现（交集按条目逐个 AllOn）：给予者所在的任务链、要打的头目、
+        /// 要推进的剧情、要交的东西、送的东西、蓝图做出来的成品。合集版恒 true。不分配，热路径也能调。
+        /// </summary>
+        private static bool PacksOk(NpcQuestDef q)
+        {
+            if (!BossRushPacks.IsSplitEdition) return true;
+            if (!BossRushPacks.IsOn(BossRushPacks.PackOfNpcQuestChain(q.Chain))) return false;
+            if (q.Boss != NpcQuestBoss.None
+                && !BossRushPacks.IsOn(q.Boss >= NpcQuestBoss.SkySickle ? BossRushPackIds.SkyIsland : BossRushPackIds.Arena)) return false;
+            for (int i = 0; i < q.Facts.Length; i++)
+                if (!BossRushPacks.IsOn(PackOfFact(q.Facts[i]))) return false;
+            for (int i = 0; i < q.SubmitIds.Length; i++)
+                if (!BossRushPacks.IsItemOn(q.SubmitIds[i])) return false;
+            if (q.GiftTypeId != 0 && !BossRushPacks.IsItemOn(q.GiftTypeId)) return false;
+            for (int i = 0; i < q.RewardItemIds.Length; i++)
+            {
+                if (!BossRushPacks.IsItemOn(q.RewardItemIds[i])) return false;
+                NpcBlueprintDef blueprint = NpcQuestCatalog.Blueprint(q.RewardItemIds[i]);
+                if (blueprint != null && !BossRushPacks.IsItemOn(blueprint.ResultTypeId)) return false;
+            }
+            return true;
+        }
+
+        private static string PackOfFact(NpcQuestFact fact)
+        {
+            switch (fact)
+            {
+                case NpcQuestFact.ZhaboLetterRead:
+                case NpcQuestFact.ZhaboPages:
+                case NpcQuestFact.ZhaboWatch:
+                    return BossRushPackIds.Tidegate;
+                case NpcQuestFact.YuXiangNotes:
+                case NpcQuestFact.YuXiangStub:
+                    return BossRushPackIds.LastShift;
+                case NpcQuestFact.MoonwatchGauge:
+                case NpcQuestFact.MoonwatchLever:
+                case NpcQuestFact.MoonwatchOutlet:
+                case NpcQuestFact.MoonwatchSide:
+                    return BossRushPackIds.Moonwatch;
+                default:
+                    return BossRushPackIds.Core;
+            }
+        }
+
         private OfficialQuestBinding Build(NpcQuestDef q)
         {
             var binding = new OfficialQuestBinding
             {
+                // 包已由 Enabled → PacksOk 逐条判过；这里写明任务链的包，免得投影按任务号把 5902xx 一律当成基地伙伴
+                Packs = new[] { BossRushPacks.PackOfNpcQuestChain(q.Chain) },
                 QuestId = q.QuestId, GiverId = NpcQuestCatalog.GiverIds[q.Chain], ObjectName = "BossRush_NpcQuest_" + q.QuestId,
                 NameKey = q.NameKey, DescriptionKey = q.BodyKey, Client = this,
                 RewardMoney = q.Money, RewardExp = q.Exp,
@@ -341,7 +390,16 @@ namespace BossRush
         private bool IsDelivered(NpcQuestDef q) { NpcQuestData d = Data; return d != null && d.IsDone(q.Chain, q.Index); }
         private int KillProgress(NpcQuestDef q) { NpcQuestData d = Data; return d != null && d.Accepted[q.Chain] == q.Index + 1 ? d.Kills[q.Chain] : 0; }
 
-        private static bool Unlocked(NpcQuestData d, NpcQuestDef q) { return q.Index == 0 || d.IsDone(q.Chain, q.Index - 1); }
+        /// <summary>
+        /// 前一条做完就解锁。拆分版里前一条因缺包不出现时跳过它（它自己的前一条做完即可），
+        /// 免得整串卡死；装回包后那一条照常能补做。
+        /// </summary>
+        private static bool Unlocked(NpcQuestData d, NpcQuestDef q)
+        {
+            if (q.Index == 0 || d.IsDone(q.Chain, q.Index - 1)) return true;
+            NpcQuestDef previous = NpcQuestCatalog.Quest(q.Chain, q.Index - 1);
+            return previous != null && !PacksOk(previous) && Unlocked(d, previous);
+        }
 
         private int Stamp(NpcQuestDef q)
         {

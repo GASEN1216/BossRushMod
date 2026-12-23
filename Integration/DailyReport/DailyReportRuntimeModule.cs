@@ -15,6 +15,7 @@ using System;
 namespace BossRush
 {
     /// <summary>日报运行时模块。宿主回调的唯一落点。</summary>
+    [BossRushPack(BossRushPackIds.DailyReport)]
     internal sealed partial class DailyReportRuntimeModule : BossRushRuntimeModuleBase
     {
         #region 状态

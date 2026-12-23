@@ -28,6 +28,7 @@ namespace BossRush
     /// <summary>
     /// Boss 池筛选模块
     /// </summary>
+    [BossRushAlwaysOn("Boss 池设置被挑战模式、丧尸模式与遗种巢共用")]
     internal sealed partial class BossFilterRuntimeModule : BossRushRuntimeModuleBase
     {
         private readonly ModBehaviour owner;

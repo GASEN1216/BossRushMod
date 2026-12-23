@@ -195,6 +195,7 @@ namespace BossRush
     internal class ModBehaviour
     {
         internal static ModBehaviour Instance;
+        internal static string GetModPath() { return null; }
         internal bool DeferLoot;
         internal bool ShouldDeferExtraBossDropToModPath(CharacterMainControl boss) { return DeferLoot; }
         internal static void DevLog(string message) { }
