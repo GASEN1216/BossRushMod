@@ -1,6 +1,7 @@
 """望月川 5.6 正式发布：入口放行、Dev 与正式摘要同值、四个包随构建部署并登记发布清单。换包时独立复核摘要和图层。"""
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -444,7 +445,9 @@ def check_crew_chiefs():
         assert 'new Identity("' in crew and '"' + ident + '"' in crew, "合龙班要有图鉴身份行：" + ident
         assert face in faces, "合龙班专属捏脸要在 DuckNpcs.json：" + face
         portrait = "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_" + ident.lower() + ".png"
-        assert (ROOT / portrait).is_file() and portrait in manifest, "新造的头目名字要配图鉴立绘并进生产图标包：" + portrait
+        # 图只在私有仓库，公开仓库的 CI（--source-only）里只核登记；本机完整模式照查文件。
+        present = os.environ.get("BOSSRUSH_GUARD_SOURCE_ONLY") == "1" or (ROOT / portrait).is_file()
+        assert present and portrait in manifest, "新造的头目名字要配图鉴立绘并进生产图标包：" + portrait
         assert "Make(BossRushItemIds." + item + "," in items, "合龙班的专属装备要在望月川物品表里：" + item
         assert slot in ("Helmat", "Armor", "Backpack"), token
     roster = body("Moonwatch/MoonwatchRoster.cs", "private async void CreateGuard(Post p)")

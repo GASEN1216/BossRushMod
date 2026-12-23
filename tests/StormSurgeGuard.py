@@ -46,6 +46,7 @@
 
 from pathlib import Path
 import json
+import os
 import re
 import sys
 
@@ -264,7 +265,8 @@ def check(texts, data_text):
     if "BestiaryBodyAssets.AcquireColliderFile(ModelFile)" not in cluster or "solid.sharedMesh = part.GetComponent<MeshFilter>().sharedMesh;" not in compact(cluster) \
             or "AddComponent<BestiaryPropLease>()" not in cluster:
         err("岚晶簇是看得见的硬实物：碰撞直接用模型网格、模板走租约（缺模型就不长，不换别的模型）")
-    if not (ROOT / "Assets/Bestiary/Bodies/deploy_storm_cluster/part_00.brcm").is_file():
+    # 模型只在私有仓库，公开仓库的 CI（--source-only）里没有；本机完整模式照查。
+    if os.environ.get("BOSSRUSH_GUARD_SOURCE_ONLY") != "1" and not (ROOT / "Assets/Bestiary/Bodies/deploy_storm_cluster/part_00.brcm").is_file():
         err("缺岚晶簇模型 Assets/Bestiary/Bodies/deploy_storm_cluster/part_00.brcm（tools/storm_cluster_mesh.py 生成）")
     is_guard = compact(body_after(buff, r"internal\s+static\s+bool\s+IsGuard\s*\(") or "")
     is_head = compact(body_after(buff, r"internal\s+static\s+bool\s+IsHead\s*\(") or "")
