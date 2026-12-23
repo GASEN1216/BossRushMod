@@ -1,6 +1,6 @@
 # Moonwatch Vale · Valley Districts
 
-Below the dam lie five interconnected districts—Cement Works in the west, Forest Farm in the southwest, Old Street in the south, Visitor Center & Museum in the southeast, and the Lunar Station in the east—along with their interior passages, twelve residents, and seventeen errands.
+Below the dam lie five interconnected districts—Cement Works in the west, Forest Farm in the southwest, Old Street in the south, Visitor Center & Museum in the southeast, and the Lunar Station in the east—along with their interior passages, twelve residents, and twenty errands.
 
 ## West · Cement Works & Ash Yard
 
@@ -36,6 +36,17 @@ Below the dam lie five interconnected districts—Cement Works in the west, Fore
 - **Night Laser & Antenna Array**: From 19:00 to 05:00, flipping the dome lever (3 s) sweeps the beam toward the gate over 6 s, freezing enemies within 4 m for 3 s and blinding **Tower Scope** for 20 s while calling 6 guards. Read the eastern antenna meters at night.
 - **Underground Observatory**: Four spiral-stair tiers below the main building lift shaft connect to the antenna shaft and back-hill drain. There is no **M** map underground; watch the tier signs. Data Room holds a grade 5–6 risk cabinet; Shaft Bottom holds the final sheet.
 
+## Fields & Farmsteads
+
+- **Things to pick**: orange trees, a vegetable patch, two cornfields and a millstone of dried chilies outside Old Street, plus a beehive by the Forest Farm. Each spot works once per run; taking the honeycomb gets you stung for a little health.
+- **Water**: three old wells and two big jars, one drink each per run, restoring 35 water. The well under a stone slab needs the slab moved first.
+- **Roadside shrines**: three outside Old Street and three on the east hills. Offer garlic, corn, chili, an orange or honey from the fields, and the next 3 containers you open each hold one extra item.
+- **Hiding in tall crops**: step into corn, tea rows or reeds and you're hidden after half a second; walking inside is fine. Enemies then spot you at only about a third of the usual distance. Running or leaving the crops gives you away, and so does firing, for 3 seconds. Low shrubs and wild grass don't hide you.
+- **Loose talk**: once you are hidden, unsuspecting enemies within 15 m start chatting.
+- **Tin-can wire**: one stretch on the east hills. Brush against it and enemies within about 32 m hear it.
+- **Stranded vehicles**: tour buses, cars, sightseeing carts and off-road wrecks, 11 in all, can be searched.
+- **Night lamps**: street lamps, lanterns and moon lamps come on after dark. The dam-top lamps need the power on, and the five moon lamps in the scenic area stay dark until someone twists them.
+
 ## Valley Residents & In-Run Services
 
 Residents take payment like the vanilla shops: your account balance first, then the cash you carry. The Racketeer's toll and the shoal ferry fare work the same way.
@@ -57,19 +68,19 @@ Residents take payment like the vanilla shops: your account balance first, then 
 Once the market shuts, Zhao Er, Granny Sun, the pawnshop and all street stalls stop trading for that run.
 :::
 
-## Resident Errands (17) & Market Fair
+## Resident Errands (20) & Market Fair
 
 First errands pay 1,500 and 800 EXP; follow-ups pay 3,000 and 1,500 EXP with small keepsake gifts. Finish **12 errands** and your next trip hosts a **one-time Market Fair** on Old Street—Auntie Bell hints before boarding, every resident sets up a stall, Xiaoye walks free, the Street Gang clears out, and the teahouse stages opera instead of collecting tolls:
 
-- **Grey Rat**: **Keep It Tied** (carry the knotted sack unopened to the Old Street pawnshop; untying it fails).
+- **Grey Rat**: **Keep It Tied** (carry the knotted sack unopened to the Old Street pawnshop; untying it fails) → **Eavesdropping** (hide in tall crops or reeds and overhear three scraps of enemy talk).
 - **Uncle Shi**: **An Apprentice's Lunch** (place in dorm locker 3) → **The Last Firing** (3 batch sheets from the lab and old control room).
 - **Xiaoye**: **Index Cards** (3 pen cards) → **Pen 6** (free the Pen 6 beast alive).
-- **Hill Peddler**: **The Medicine Bill** (carry the purse to Granny Sun).
+- **Hill Peddler**: **The Medicine Bill** (carry the purse to Granny Sun) → **Three Small Shrines** (offer something from the fields at three roadside shrines).
 - **Zhao Er**: **Restocking** (2 ammo crates from weighhouse or guard camp).
 - **Granny Sun**: **The Old Medicine Chest** (from vet clinic) → **The Old Prescription** (clinic notebook; doubles credit to 6,000).
 - **Young Postman**: **Unsent Letters** (post 3 letters by the settlers' memorial) → **Express Delivery** (parcel to Old Observer; earns one free mailing).
 - **Storyteller**: **Where We Left Off** (fetch storybook from Shopkeeper).
-- **Shopkeeper**: **Stamp Book** (5 trail stamps: overlook, stone bridge, rotary kiln, watchtower, observatory gate; earns the Moonwatch Dam Night Tour Magnet).
+- **Shopkeeper**: **Stamp Book** (5 trail stamps: overlook, stone bridge, rotary kiln, watchtower, observatory gate; earns the Moonwatch Dam Night Tour Magnet) → **Night Tour Lamps** (twist on the five moon lamps along the scenic flagstone path at night; they stay lit every night after).
 - **Old Guide**: **Tour Notes** (handwritten draft from museum restoration room).
 - **Old Observer**: **Cross-check** (3 antenna meters at night) → **The Last Page** (final sheet from Shaft Bottom).
 - **Old Sparks**: **Fuses** (heavy fuses from Uncle Shi; returns the component needed to silence the wall alarm).

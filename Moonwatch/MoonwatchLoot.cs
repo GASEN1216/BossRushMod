@@ -137,6 +137,15 @@ namespace BossRush
             "field-fill-478", "field-fill-486", "field-fill-510",
         };
 
+        // 设计里的小景车辆（Markers/POI）：大巴 43 / 123 / 279、私家车 67 / 126、越野车残骸 296 / 405 / 488、观光电瓶车 42 / 178 / 239。
+        private static readonly string[] Wrecks = { "field-fill-296", "field-fill-405", "field-fill-488" };
+        private static readonly string[] Carts = { "field-fill-42", "field-fill-178", "field-fill-239" };
+        private static readonly string[] Vehicles =
+        {
+            "field-fill-43", "field-fill-123", "field-fill-279", "field-fill-67", "field-fill-126",
+            "field-fill-296", "field-fill-405", "field-fill-488", "field-fill-42", "field-fill-178", "field-fill-239"
+        };
+
         private sealed class Cabinet
         {
             internal string Id;
@@ -248,6 +257,14 @@ namespace BossRush
             {
                 MoonCabinet("main:box:186,30", new Vector3(186, 2.5f, 30));
                 MoonCabinet("main:box:164,31", new Vector3(164, 2.5f, 31));
+            }
+            // 停在半路的车：大巴、私家车和越野车残骸当普通箱，观光电瓶车座底下按散件算。放在最后，不动前面那些箱子的随机序列。
+            foreach (string id in Vehicles)
+            {
+                Transform t = root.transform.Find("Markers/POI/" + id);
+                if (t) cabinets.Add(new Cabinet { Id = id, Marker = t, Position = t.position, Seed = stream.Next(),
+                    Kind = Array.IndexOf(Carts, id) >= 0 ? Kind.Pile : Array.IndexOf(Wrecks, id) >= 0 ? Kind.Tool : Kind.Outer });
+                else Debug.LogWarning("[Moonwatch] 缺少小景 " + id);
             }
             ModBehaviour.DevLog("[Moonwatch] loot markers=" + cabinets.Count);
         }
@@ -538,6 +555,7 @@ namespace BossRush
                     if (item) watchedGoods[item] = box;
             }
             if (region == "main") Expose(box.Position, true);
+            Safe("shrine", () => Bless(box, loot));
             // 每个展柜只摆一件，避免收藏品和难度加奖在首次开柜时再追加物品。
             if (box.Kind == Kind.Pile || box.ExhibitGrade > 0) return;
             if (box.Kind == Kind.Shards)

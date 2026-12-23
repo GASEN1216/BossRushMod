@@ -8,6 +8,8 @@ namespace BossRush
         internal sealed class Data
         {
             internal int Goals, Notes, Stamps, Debt, Findings, Pieces, MarketTalk;
+            /// <summary>供过的土地庙、听到的闲话、点亮的夜游灯（2026-12-22 加，旧档没有就是 0）。</summary>
+            internal int Shrines, Gossip, TourLamps;
             internal bool Market, FreeMailUsed;
             internal Data Copy() { return (Data)MemberwiseClone(); }
         }
@@ -34,7 +36,7 @@ namespace BossRush
                 Encode = d => new BossRushJsonWriter().BeginObject().Int("schemaVersion", 1)
                     .Int("findings", d.Findings).Int("pieces", d.Pieces)
                     .Int("goals", d.Goals).Int("notes", d.Notes).Int("stamps", d.Stamps).Int("debt", d.Debt)
-                    .Int("marketTalk", d.MarketTalk).Bool("market", d.Market).Bool("freeMailUsed", d.FreeMailUsed).EndObject().ToString(),
+                    .Int("marketTalk", d.MarketTalk).Int("shrines", d.Shrines).Int("gossip", d.Gossip).Int("tourLamps", d.TourLamps).Bool("market", d.Market).Bool("freeMailUsed", d.FreeMailUsed).EndObject().ToString(),
                 NotifySlotChanged = () => { pending = true; warned = false; saves.NotifySlotChanged(); },
                 BeforeCollectSaveData = () => !publishing && restore == null,
                 AfterPendingWriteFlushed = saves.NotifyPendingWriteFlushed
@@ -49,15 +51,23 @@ namespace BossRush
             if (r == null || r.GetInt("schemaVersion", -1) != 1 ||
                 !r.TryGetInt("findings", out d.Findings) || (d.Findings & ~0xfffff) != 0 ||
                 !r.TryGetInt("pieces", out d.Pieces) || (d.Pieces & ~0x3fff) != 0 ||
-                !r.TryGetInt("goals", out d.Goals) || (d.Goals & ~0x1ffff) != 0 ||
+                !r.TryGetInt("goals", out d.Goals) || (d.Goals & ~((1 << MoonwatchContracts.Count) - 1)) != 0 ||
                 !r.TryGetInt("stamps", out d.Stamps) || (d.Stamps & ~31) != 0 ||
                 !r.TryGetInt("notes", out d.Notes) || (d.Notes & ~63) != 0 ||
                 !r.TryGetInt("debt", out d.Debt) || d.Debt < 0 || d.Debt > 6000 ||
                 (r.GetProperty("marketTalk") != null && !r.TryGetInt("marketTalk", out d.MarketTalk)) ||
                 (d.MarketTalk & ~3) != 0 ||
+                !Later(r, "shrines", 63, out d.Shrines) || !Later(r, "gossip", 7, out d.Gossip) || !Later(r, "tourLamps", 31, out d.TourLamps) ||
                 !r.TryGetBool("market", out d.Market) || !r.TryGetBool("freeMailUsed", out d.FreeMailUsed)) return null;
             if (d.Notes != MoonwatchRules.Notebook(d.Findings)) return null;
             return d;
+        }
+
+        // 后来加的位段：旧档没有这一项算 0，有就要合法。
+        private static bool Later(BossRushJsonValue r, string name, int mask, out int value)
+        {
+            value = 0;
+            return r.GetProperty(name) == null || r.TryGetInt(name, out value) && (value & ~mask) == 0;
         }
 
         internal Data Current

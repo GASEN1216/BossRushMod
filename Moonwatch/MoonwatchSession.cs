@@ -404,6 +404,9 @@ namespace BossRush
             if (states == null) world.Apply(false, Wet, closedDoors);
             navigation.Apply(true, false, Wet, closedDoors);
             MarkLoad("tiles");
+            var dressing = DressGround();
+            while (dressing.MoveNext()) yield return dressing.Current;
+            MarkLoad("ground");
             show = new MoonwatchShow(root.transform);
             MarkLoad("show");
             BindMachinery();
@@ -411,6 +414,8 @@ namespace BossRush
             BindScenery();
             BindDistrict();
             Safe("lamps", delegate { lamps = new MoonwatchLamps(root.transform); });
+            Safe("night_lamps", LightStreets);
+            BindCountryside();
             BindClues();
             BindResidents();
             BindPens();
@@ -579,6 +584,8 @@ namespace BossRush
             catch (Exception e) { TickFault("map", e); }
             try { world.SetGallery(surface == "gallery"); world.Focus(player.transform.position, states?.Revision ?? 0, surface == "dome_ring"); }
             catch (Exception e) { TickFault("room", e); }
+            try { TickCountryside(advance); }
+            catch (Exception e) { TickFault("countryside", e); }
             try { SyncRecoveryLayer(); }
             catch (Exception e) { TickFault("recovery", e); }
             if (extraction != null && Time.unscaledTime > enteredAt + 1f)
@@ -727,8 +734,15 @@ namespace BossRush
             Safe("elevator", ReleaseElevator);
             Safe("crank", ReleaseCrank);
             Safe("projector", ReleaseProjection);
+            Safe("countryside", EndCountryside);
+            Safe("ground", delegate { if (skin != null) skin.Dispose(); });
+            skin = null;
+            Safe("surface", delegate { if (finish != null) finish.Dispose(); });
+            finish = null;
             Safe("lamps", delegate { if (lamps != null) lamps.Dispose(); });
             lamps = null;
+            Safe("night_lamps", delegate { if (nightLamps != null) nightLamps.Dispose(); });
+            nightLamps = null;
             Safe("show", () => show?.Dispose());
             show = null;
             Safe("audio", delegate { sounds?.Dispose(); });

@@ -365,6 +365,7 @@ echo(Moonwatch\MoonwatchZones.cs
 echo(Moonwatch\MoonwatchResidents.cs
 echo(Moonwatch\MoonwatchErrands.cs
 echo(Moonwatch\MoonwatchFindings.cs
+echo(Moonwatch\MoonwatchFolk.cs
 echo(Moonwatch\MoonwatchPens.cs
 echo(Moonwatch\MoonwatchConditions.cs
 echo(Moonwatch\MoonwatchTrade.cs
@@ -380,11 +381,19 @@ echo(Moonwatch\MoonwatchWatch.cs
 echo(Moonwatch\MoonwatchStage.cs
 echo(Moonwatch\MoonwatchLights.cs
 echo(Moonwatch\MoonwatchLampTable.cs
+echo(Moonwatch\MoonwatchNightLampTable.cs
+echo(Moonwatch\MoonwatchNightLamps.cs
+echo(Moonwatch\MoonwatchSkin.cs
+echo(Moonwatch\MoonwatchSurface.cs
 echo(Moonwatch\MoonwatchLamps.cs
 echo(Moonwatch\MoonwatchShow.cs
 echo(Moonwatch\MoonwatchPlant.cs
 echo(Moonwatch\MoonwatchValley.cs
 echo(Moonwatch\MoonwatchAttractions.cs
+echo(Moonwatch\MoonwatchGreens.cs
+echo(Moonwatch\MoonwatchGreensMesh.cs
+echo(Moonwatch\MoonwatchHide.cs
+echo(Moonwatch\MoonwatchCountryside.cs
 echo(Moonwatch\MoonwatchGround.cs
 echo(Moonwatch\MoonwatchMuseum.cs
 echo(Moonwatch\MoonwatchChiefs.cs
@@ -2116,7 +2125,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
             )
         )
-        for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade) do (
+        for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade moonwatch_surface moonwatch_greens.bytes) do (
             if exist "Assets\Moonwatch\%%F" (
                 if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch"
                 copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\%%F" >nul

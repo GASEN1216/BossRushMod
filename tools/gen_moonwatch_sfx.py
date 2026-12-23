@@ -160,6 +160,12 @@ GROUPS = {
         ("flare", 1.55, -22, "E 头目、定稿 另一支行动队 · FX-23b", "望舒照明弹飞行，行动队绿色信号弹升空复用。按出手帧触发"),
         ("flare_burn", 12, -27, "E 头目 · FX-23b", "望舒照明弹落地 0.02 秒燃起，持续 12 秒。绿色信号弹不用"),
     ],
+    "田里、井边和土地庙": [
+        ("leaves", .7, -30, "田野内容 2026-12-22 · 藏身与采摘", "拨开玉米、茶垄或芦苇，每走 1.5 m 一声，摘东西时共用"),
+        ("well_drink", 1.9, -27, "田野内容 2026-12-22 · 老井与水缸", "水瓢入水 0.05 秒，提起滴落，0.9 秒起咽两口"),
+        ("offering", 2.2, -30, "田野内容 2026-12-22 · 土地庙", "供品搁上石台 0.04 秒，香灰簌簌落，庙后草动"),
+        ("cans", 1.5, -23, "田野内容 2026-12-22 · 铁丝网", "铁丝一颤 0.01 秒，几只空罐头先后相撞"),
+    ],
     "坝顶溜索与地下摄影棚": [
         ("zip_latch", .48, -23, "定稿 坝顶溜索 · B-21", "挂上滑车金属扣响，读条完成时"),
         ("zip_ride", 4, -18, "定稿 坝顶溜索 · FX-28", "跟滑车 4 秒，启动前 0.3 秒咬缆，长尖啸，约 40 m"),
@@ -881,6 +887,37 @@ def forest(k, s):
     return True
 
 
+def country(k, s):
+    if k == "leaves":
+        for at in (.004, .13, .29, .41):
+            s.noise(at, s.r(.16, .26), 1650, 7600, s.r(.5, .9), .03, .09, pulse=s.r(19, 34))
+        s.noise(.02, .6, 480, 1900, .22, .08, .3)
+        s.grit(.03, .5, 13, 3900, .42)
+    elif k == "well_drink":
+        s.hit(.05, 148, .8, 24, 1900)
+        s.water(.06, .5, .7, 210)
+        s.grit(.5, .7, 11, 1180, .55, "water")
+        for at in (.93, 1.31):
+            s.tone(at, .15, [232, 351, 197], .8, (1, .34), .02, .06)
+            s.noise(at, .12, 380, 1500, .24, .02, .06)
+    elif k == "offering":
+        s.hit(.04, 236, .9, 27, 2600)
+        s.ring(.045, 512, 24, .34, (1, 2.3, 4.1))
+        s.noise(.38, .74, 2300, 7200, .13, .2, .4)
+        s.grit(.42, .6, 16, 2700, .2)
+        for at in (1.28, 1.52, 1.83):
+            s.noise(at, .2, 1500, 6900, .36, .04, .1, pulse=27)
+    elif k == "cans":
+        s.ring(.01, 214, 9, .5, (1, 1.52, 2.9, 4.4))
+        for at in (.03, .1, .21, .27, .44, .58, .83, 1.05):
+            s.ring(at, s.r(690, 1480), s.r(17, 29), .95 * (1 - at * .55), (1, 1.47, 2.61, 4.13))
+            s.noise(at, .03, 1900, 8200, .4 * (1 - at * .5), .0008, .008, 60)
+        s.distant()
+    else:
+        return False
+    return True
+
+
 def town(k, s):
     if k == "crackers":
         # 一千个独立爆点。间距逐段压紧，带巷道短反射和远处低响。
@@ -1064,7 +1101,7 @@ def east_and_studio(k, s):
 def generate(path):
     key, seconds, level = CUES[path.name]
     sound = Sound(key, seconds)
-    if not any(section(key, sound) for section in (public_address, dam, plant, west, forest, town, east_and_studio)):
+    if not any(section(key, sound) for section in (public_address, dam, plant, west, forest, country, town, east_and_studio)):
         raise KeyError(key)
     samples = sound.finish(level)
     with wave.open(str(path), "wb") as f:

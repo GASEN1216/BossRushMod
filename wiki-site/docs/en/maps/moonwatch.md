@@ -2,7 +2,7 @@
 
 An upstream concrete dam cuts across a mountain gorge, splitting the spillway below into West and East Banks around an island powerhouse and Central Control; beyond the dam stretch five valley districts—Cement Works to the west, Forest Farm to the southwest, Old Street to the south, Visitor Center & Museum to the southeast, and the Lunar Station on the east ridge.
 
-See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 17 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 17 unique items.
+See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 20 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 17 unique items.
 
 <div class="brs-figure">
 
@@ -222,3 +222,8 @@ All ten extractions and hold timers:
 ::: tip
 Wearing **Ash Treads** lets you cross the ash yard cleanly for No Tracks in the Snow; without them, hug ash-free eaves and stone walkways to reach the old control room.
 :::
+
+## After the Storm Surge
+
+- Beat all three Storm Envoys once and a column of wind rises from the water by the dam. Walk up to it and **the Stormlord** comes. See "The Stormlord".
+- Once you have won, ring a **Storm Bell** under open sky to call it back.

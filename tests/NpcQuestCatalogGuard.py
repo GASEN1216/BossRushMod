@@ -131,9 +131,9 @@ def main():
 
     side = clean_source((ROOT / "Moonwatch/MoonwatchContracts.cs").read_text(encoding="utf-8-sig"))
     side_ids = re.findall(r"Side\(entries, (\d+), (\d+), ", side)
-    owners = [0, 1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 8, 9, 10, 10, 11]
+    owners = [0, 1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 8, 9, 10, 10, 11, 3, 0, 8]
     if side_ids != [(str(590300+i), str(who)) for i, who in enumerate(owners)]:
-        return fail("外区 590300–590316 必须依次保留原给予者及串内下标")
+        return fail("外区 590300–590319 必须依次保留原给予者及串内下标")
     if n != 23 or giver_ids[11:] != list(range(5920, 5932)) or "FirstMoonwatchChain = 11;" not in src:
         return fail("外区给予者必须追加在原 11 串之后")
     if "MoonwatchContracts.Append(list);" not in quests or "MoonwatchSide + (id - Start)" not in side:
@@ -161,7 +161,7 @@ def main():
     if "captive.Weight = 0;" not in pens or "families[i].Weight > 0" not in pens:
         return fail("候补兽不能混进当天访客和过坝池")
     agents = AGENTS.read_text(encoding="utf-8")
-    if "590300–590349（现用 590300–590316" not in agents:
+    if "590300–590349（现用 590300–590319" not in agents:
         return fail("外区授权和在用段与表不一致")
     m = re.search(r"现用 590224–(\d+)", agents)
     if not m:
@@ -169,7 +169,7 @@ def main():
     if int(m.group(1)) != last_quest:
         return fail("AGENTS.md §10 写现用到 %s，表里最后一条是 %d" % (m.group(1), last_quest))
 
-    print(NAME + ": PASS（蓝图 %d 张 %d–%d，常驻任务 %d 条到 %d，外区 17 条，合计 %d 串）" % (len(order), first_id, last_id, len(calls), last_quest, n))
+    print(NAME + ": PASS（蓝图 %d 张 %d–%d，常驻任务 %d 条到 %d，外区 20 条，合计 %d 串）" % (len(order), first_id, last_id, len(calls), last_quest, n))
     return 0
 
 
