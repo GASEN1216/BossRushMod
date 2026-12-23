@@ -7,7 +7,8 @@ public static class GameClock { public static int Day=100; }
 namespace BossRush { public static class ModBehaviour { public static void DevLog(string s) {} } }
 namespace Saves {
  public static class SavesSystem {
-  public static event Action OnSetFile,OnCollectSaveData;
+  public static event Action OnSetFile,OnCollectSaveData,OnSaveDeleted;
+  public static int CurrentSlot=1;
   public static string Raw;
   public static bool FailLoad;
   private static bool saving;
@@ -20,7 +21,9 @@ namespace Saves {
   public static void Save<T>(string key,T data) { Raw=(string)(object)data;Writes++; }
   public static void SaveFile(bool flag) { PhysicalWrites++;saving=true;if(FailPhysical)throw new InvalidOperationException("controlled disk failure");saving=false; }
   public static void Collect() { if(OnCollectSaveData!=null)OnCollectSaveData(); }
-  public static void Reset(string raw,bool failLoad=false) { Raw=raw;FailLoad=failLoad;FailPhysical=saving=false;Writes=PhysicalWrites=0;OnSetFile=null;OnCollectSaveData=null;AffinityManager.ResetStaticCaches(); }
+  public static void SelectSlot(int slot,string raw,bool notify=true) { CurrentSlot=slot;Raw=raw;if(notify)OnSetFile?.Invoke(); }
+  public static void DeleteCurrent() { Raw=null;OnSaveDeleted?.Invoke(); }
+  public static void Reset(string raw,bool failLoad=false) { CurrentSlot=1;Raw=raw;FailLoad=failLoad;FailPhysical=saving=false;Writes=PhysicalWrites=0;OnSetFile=null;OnCollectSaveData=null;OnSaveDeleted=null;AffinityManager.ResetStaticCaches(); }
  }
 }
 class Program {
@@ -28,6 +31,7 @@ class Program {
  static void Check(bool ok,string name){checks++;if(!ok)throw new Exception(name);}
  static void Main(){
   const string legacy="{\"npcDataList\":[{\"npcId\":\"npc\",\"points\":2300,\"lastGiftDay\":99,\"lastChatDay\":99,\"isMarriedToPlayer\":true}]}";
+  SaveLifecycle(legacy);
   foreach(string raw in new[]{legacy,"{bad}","{\"npcDataList\":[{\"npcId\":\"npc\",\"points\":\"bad\"}]}"}){
    Saves.SavesSystem.Reset(raw,raw==legacy);AffinityManager.Initialize();
    AffinityManager.SetPoints("npc",10);AffinityManager.Save();Saves.SavesSystem.Collect();AffinityManager.Shutdown();
@@ -45,6 +49,58 @@ class Program {
   ShutdownSaveFailure();
   Console.WriteLine("Affinity "+checks+" PASS");
  }
+ static void SaveLifecycle(string legacy){
+  // 主菜单就退出，延迟初始化协程还没有进过游戏场景。
+  Saves.SavesSystem.Reset(legacy);
+  AffinityManager.Shutdown();
+  Check(Saves.SavesSystem.Raw==legacy && Saves.SavesSystem.Writes==0 && Saves.SavesSystem.PhysicalWrites==0,
+    "menu-only shutdown must not replace an unread save with an empty NPC list");
+  Saves.SavesSystem.Reset(legacy);
+  AffinityManager.CheckAndApplyDailyDecay("new");
+  AffinityManager.OnSceneUnload();
+  AffinityManager.Initialize();
+  Check(AffinityManager.IsMarriedToPlayer("npc") && AffinityManager.GetPoints("npc")==2300,
+    "a scene callback before deferred initialization must not erase a saved NPC");
+
+  // 当天交谈、赠礼后立即出击，验证等级、级内进度和两份交互记录一并往返。
+  AffinityManager.AddPoints("friend",125);
+  AffinityManager.SetLastChatDay("friend",100);
+  AffinityManager.RecordGiftGiven("friend",100);
+  Saves.SavesSystem.Collect();
+  AffinityManager.OnSceneUnload();
+  AffinityManager.Initialize();
+  Saves.SavesSystem.Collect();
+  Check(Saves.SavesSystem.Writes==1 && Saves.SavesSystem.PhysicalWrites==0,"repeated scene collection without changes does not rewrite the cache or force disk IO");
+  string snapshot=Saves.SavesSystem.Raw;
+  Saves.SavesSystem.SelectSlot(1,snapshot);
+  int progress,required;
+  AffinityManager.GetLevelProgressDetails("friend",out progress,out required);
+  Check(AffinityManager.GetLevel("friend")==2 && progress==75 && required==100 &&
+    AffinityManager.GetLastChatDay("friend")==100 && AffinityManager.GetGiftsThisWeek("friend",100)==1 &&
+    AffinityManager.IsMarriedToPlayer("npc"),"map transition preserves progress, gift, chat and spouse");
+
+  // 前一个 OnSetFile 订阅者抛错时，旧槽的脏表不能写进新槽。
+  AffinityManager.AddPoints("friend",10);
+  Saves.SavesSystem.SelectSlot(2,legacy,false);
+  AffinityManager.OnSceneUnload();
+  Saves.SavesSystem.Collect();
+  Check(Saves.SavesSystem.Raw==legacy && AffinityManager.GetPoints("friend")==0 &&
+    AffinityManager.GetPoints("npc")==2300,"silent slot change discards the old pending change and reads the new slot");
+  Saves.SavesSystem.SelectSlot(2,snapshot);
+  Check(AffinityManager.GetPoints("friend")==125,"a backup restored to the same slot must reload");
+  Saves.SavesSystem.DeleteCurrent();
+  Saves.SavesSystem.Collect();
+  AffinityManager.Shutdown();
+  Check(Saves.SavesSystem.Raw==null && AffinityManager.GetPoints("friend")==0 && Saves.SavesSystem.PhysicalWrites==0,"a deleted slot stays empty after shutdown");
+
+  Saves.SavesSystem.Reset(legacy);AffinityManager.Initialize();
+  AffinityManager.OnAffinityChanged+=(id,oldPoints,newPoints)=>{throw new InvalidOperationException("UI already closed");};
+  try { AffinityManager.AddPoints("friend",50); } catch(InvalidOperationException) {}
+  AffinityManager.OnSceneUnload();
+  AffinityManager.Shutdown();
+  Check(Saves.SavesSystem.PhysicalWrites==1 && Saves.SavesSystem.Raw.Contains("\"points\":50"),
+    "a failed notification does not drop the change and a cache-only scene flush still reaches disk on shutdown");
+ }
  static void ShutdownSaveFailure(){
   Saves.SavesSystem.Reset(null);AffinityManager.Initialize();AffinityManager.SetPoints("npc",50);
   Saves.SavesSystem.FailPhysical=true;AffinityManager.Shutdown();
@@ -53,7 +109,8 @@ class Program {
   Check(Saves.SavesSystem.Raw.Contains("\"points\":50"),"failed disk write keeps the collected affinity cache");
   Saves.SavesSystem.FailPhysical=false;Saves.SavesSystem.SaveFile(false);
   Check(!Saves.SavesSystem.IsSaving && Saves.SavesSystem.PhysicalWrites==2,"later official save can run after affinity failure");
-  Saves.SavesSystem.Reset(null);AffinityManager.Initialize();Saves.SavesSystem.BeginExternalSave();AffinityManager.Shutdown();
+  Saves.SavesSystem.Reset(null);AffinityManager.Initialize();AffinityManager.SetPoints("npc",50);Saves.SavesSystem.Collect();
+  Saves.SavesSystem.BeginExternalSave();AffinityManager.Shutdown();
   Check(Saves.SavesSystem.PhysicalWrites==0 && Saves.SavesSystem.IsSaving,"shutdown must not reenter or release an already running external save");
  }
  static string Npc(string id,int points,string extra){return "{\"npcId\":\""+id+"\",\"points\":"+points+",\"lastChatDay\":80,\"lastDecayCheckDay\":90"+extra+"}";}

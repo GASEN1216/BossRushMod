@@ -246,8 +246,7 @@ namespace BossRush
         {
             DamageInfo damage = new DamageInfo(attacker);
             damage.damageValue = target.Health.MaxHealth * 10f;
-            damage.ignoreArmor = true;
-            damage.isFromBuffOrEffect = true;
+            damage.damageType = DamageTypes.realDamage;
             damage.fromWeaponItemID = 0;
             damage.toDamageReceiver = target.mainDamageReceiver;
             damage.damagePoint = target.transform.position;

@@ -50,7 +50,6 @@ namespace BossRush
         internal const string MoonwatchBusdriver = "moonwatch_busdriver";
         internal const string MoonwatchTowerscope = "moonwatch_towerscope";
         internal const string MoonwatchSignalman = "moonwatch_signalman";
-        internal const string GreedyMimic = "greedy_mimic";
         internal const string DeathWraith = "death_wraith";
     }
 
@@ -127,13 +126,14 @@ namespace BossRush
             RequiresMapConfig = true,
         };
 
-        /// <summary>龙裔遗族：零号区洞口外。洞口 DoorToCave 在 (322.7, 0, 198.3)，圈心在它东边 34 m，净空约 15 m；备选 (367, 237)。岚潮后。</summary>
+        /// <summary>龙裔遗族：零号区洞口外。洞口 DoorToCave 在 (322.7, 0, 198.3)，圈心在它西边的草坡 (260, 240)，备选南边 (356, 124)。
+        /// 2026-12-22 按实机可走区重取：旧的两处在空气墙外、山体里，玩家到不了。岚潮后。</summary>
         internal static readonly BossEncounterSite DragonDescendant = new BossEncounterSite
         {
             BossId = MapBossIds.DragonDescendant,
             SceneName = "Level_GroundZero_1",
             MainSceneName = "Level_GroundZero_Main",
-            Anchors = new[] { 355f, 0f, 187f, 367f, 0f, 237f },
+            Anchors = new[] { 260f, 0f, 240f, 356f, 0f, 124f },
             SpiralCount = 24,
             SpiralRadius = 10f,
             Rings = new[]
@@ -149,13 +149,13 @@ namespace BossRush
             ProbeGround = true,
         };
 
-        /// <summary>焚天龙皇：风暴区地表开阔地，净空约 31 m；备选 (635, 244)、(557, 236)。岚潮后、本存档在地图里打倒过龙裔遗族之后；不挂天气。</summary>
+        /// <summary>焚天龙皇：风暴区地表开阔地 (640, 564)，备选 (460, 416)、(532, 412)（2026-12-22 按实机可走区重取，旧的三处都在可玩区外）。岚潮后、本存档在地图里打倒过龙裔遗族之后；不挂天气。</summary>
         internal static readonly BossEncounterSite DragonKing = new BossEncounterSite
         {
             BossId = MapBossIds.DragonKing,
             SceneName = "Level_StormZone_1",
             MainSceneName = "Level_StormZone_Main",
-            Anchors = new[] { 369f, 0f, 244f, 635f, 0f, 244f, 557f, 0f, 236f },
+            Anchors = new[] { 640f, 0f, 564f, 460f, 0f, 416f, 532f, 0f, 412f },
             SpiralCount = 24,
             SpiralRadius = 18f,
             Rings = new[]
@@ -172,13 +172,13 @@ namespace BossRush
             ProbeGround = true,
         };
 
-        /// <summary>幽灵女巫：农场镇麦田中间，净空约 24 m，40 m 内 25 块麦田；备选 (273, 723)。岚潮后、只在夜里（官方 22:00–6:00）。</summary>
+        /// <summary>幽灵女巫：农场镇西边麦田 (273, 723)，备选东边开阔地 (840, 680)（2026-12-22 按实机可走区重取，旧的 (245, 687) 在可玩区外）。岚潮后、只在夜里（官方 22:00–6:00）。</summary>
         internal static readonly BossEncounterSite PhantomWitch = new BossEncounterSite
         {
             BossId = MapBossIds.PhantomWitch,
             SceneName = "Level_Farm_01",
             MainSceneName = "Level_Farm_Main",
-            Anchors = new[] { 245f, 0f, 687f, 273f, 0f, 723f },
+            Anchors = new[] { 273f, 0f, 723f, 840f, 0f, 680f },
             SpiralCount = 24,
             SpiralRadius = 14f,
             Rings = new[]

@@ -6,10 +6,10 @@
 //   精英：普通 2 + 时令 1 必掉；赤月夜家族（没分裂的那只）：时令 1 必掉；斥候无人机：本图稀有 1，岚潮后另加岚晶 1；
 //   巢穴主：巢穴核 2（录入本群系巢穴蓝图后 3）+ 巢穴蓝图（第一次打倒必掉，没录入前每次 25%，录入后不掉）；
 //   岚化巢穴主：巢穴核 4 + 岚晶 15 + 岚化蓝图（第一次打倒岚化巢穴主必掉，没录入前 25%）；没录入巢穴蓝图时另掉巢穴蓝图（同样掉法）；
-//   岚染变种：本体那份照掉，另加本群系岚染材料 1 份 60% 与岚晶 1 个必掉；岚潮后的百兽志本体（没岚染）：另加岚晶 1 个必掉；
-//   翻转后的官方杂兵：30% 岚晶 1 个；风痕：岚晶 3 个；小动物：生肉 1 块，金色的另掉金毛团 1 个；兽潮打完：巢穴核 1 + 普通 10 + 时令 5。
+//   岚染变种：本体那份照掉，另加本群系岚染材料 1 份 60% 与岚晶 1 个必掉；没岚染的本体岚潮后也只掉本体那份（2026-12-22）；
+//   沾上岚染的原版敌人与守备队员：岚晶 1 个必掉，别的杂兵不掉；风痕：岚晶 3 个；小动物：生肉 1 块，金色的另掉金毛团 1 个；兽潮打完：巢穴核 1 + 普通 10 + 时令 5。
 //   爆头击杀多掉 1 份，只对普通材料和时令材料生效（份数为 0 的那一行不加；精英加在普通材料那一行，一只只多 1 份）。
-//   分裂、召唤、蛋里孵出来的不掉东西（调用方不调）。官方 Boss 的岚晶数 N 由 P5 的数据表给，这里只出公式 OfficialBossCrystals。
+//   分裂、召唤、蛋里孵出来的不掉东西（调用方不调）。岚化首领的岚晶数 N 按公式 StormedBossCrystals。
 // ============================================================================
 
 using System;
@@ -33,7 +33,7 @@ namespace BossRush
         StormLair,
         Windscar,
         Critter,
-        OfficialGrunt,
+        StormGuard,
         HordeReward,
     }
 
@@ -54,7 +54,7 @@ namespace BossRush
     internal struct BestiaryDropContext
     {
         internal BestiaryDropSource Source;
-        /// <summary>群系下标（BestiaryItemIds.BiomePrefixes）；风痕、官方杂兵可为 -1。</summary>
+        /// <summary>群系下标（BestiaryItemIds.BiomePrefixes）；风痕、沾岚染的原版敌人可为 -1。</summary>
         internal int Biome;
         /// <summary>这只是岚染变种（家族 id 带 _storm 的另一套；岚化巢穴主用 Source = StormLair 表示）。</summary>
         internal bool StormVariant;
@@ -69,6 +69,8 @@ namespace BossRush
         internal bool StormBlueprintRecorded;
         /// <summary>岚化巢穴主补掉巢穴蓝图用：本存档第一次打倒「岚化」巢穴主时必掉（与 FirstKill 同值；分开留着便于调用方核）。</summary>
         internal bool FirstStormLairKill;
+        /// <summary>岚化巢穴主：最后从哪一面打死的，按位标出那一面对应的装备槽（1 &lt;&lt; Gear*）；不知道是 0。</summary>
+        internal int FavoredGear;
     }
 
     internal static class BestiaryDropRules
@@ -79,7 +81,6 @@ namespace BossRush
         internal const float SeasonalChance = 0.7f;
         internal const float StormMaterialChance = 0.6f;
         internal const float BlueprintRepeatChance = 0.25f;
-        internal const float OfficialGruntCrystalChance = 0.3f;
         internal const int LairCores = 2, LairCoresRecorded = 3, StormLairCores = 4, StormLairCrystals = 15, WindscarCrystals = 3;
         internal const int EliteCommon = 2, EliteSeasonal = 1;
         internal const int HordeCores = 1, HordeCommon = 10, HordeSeasonal = 5;
@@ -175,8 +176,8 @@ namespace BossRush
                     Add(output, BestiaryItemIds.RawMeat, 1);
                     if (c.Golden) Add(output, BestiaryItemIds.GoldenFluff, 1);
                     return;
-                case BestiaryDropSource.OfficialGrunt:
-                    if (c.AfterFlip && roll() < OfficialGruntCrystalChance) Add(output, BestiaryItemIds.StormCrystal, 1);
+                case BestiaryDropSource.StormGuard:
+                    if (c.AfterFlip) Add(output, BestiaryItemIds.StormCrystal, 1);
                     return;
                 case BestiaryDropSource.HordeReward:
                     if (!hasBiome) return;
@@ -187,16 +188,18 @@ namespace BossRush
                 default:
                     return;
             }
-            // 百兽志家族（普通到巢穴主）的岚潮附加：岚染变种另加岚染材料 60% 与岚晶 1；岚潮后没岚染的本体另加岚晶 1。
+            // 百兽志家族（普通到巢穴主）的岚潮附加：岚染变种另加岚染材料 60% 与岚晶 1。没岚染的本体照原样。
             if (c.StormVariant)
             {
                 if (hasBiome && roll() < StormMaterialChance) Add(output, BestiaryItemIds.StormMaterial(b), 1);
                 Add(output, BestiaryItemIds.StormCrystal, 1);
             }
-            else if (c.AfterFlip)
-            {
-                Add(output, BestiaryItemIds.StormCrystal, 1);
-            }
+        }
+
+        /// <summary>岚化巢穴主打死后掉的那一件本图岚染装备：头盔、护甲、武器随机一件，最后打的那一面对应的机会大些。别的来源返回 0。</summary>
+        internal static int FinishGear(BestiaryDropContext c, float roll)
+        {
+            return c.Source == BestiaryDropSource.StormLair ? BestiaryItemIds.Gear(c.Biome, StormBossRules.PickPrize(3, c.FavoredGear, roll), true) : 0;
         }
 
         /// <summary>这只倒下要不要另掉弹弓（只看家族与一次 roll；分裂、召唤出来的调用方不调）。</summary>
@@ -213,18 +216,21 @@ namespace BossRush
             return roll() < BlueprintRepeatChance;
         }
 
-        /// <summary>官方 Boss 岚潮后补的岚晶数 N = max(0, ⌈(C − D) ÷ 800⌉)，C = 生命 × 0.638 × max(1, (身甲 + 1) ÷ 2)（计划 6.4 经济标尺）。</summary>
-        internal static int OfficialBossCrystals(float health, float bodyArmor, float nativeDropValue)
+        /// <summary>岚化首领补的岚晶：至少 5 颗（专程来打就有得拿），至多 20 颗（岚化巢穴主 15 颗上下）。</summary>
+        internal const int StormedBossCrystalsMin = 5, StormedBossCrystalsMax = 20;
+
+        /// <summary>N = ⌈(C − D) ÷ 800⌉，夹在上下限之间；C = 生命 × 0.638 × max(1, (身甲 + 1) ÷ 2)（计划 6.4 经济标尺），D 是它身上原本的掉落价值。</summary>
+        internal static int StormedBossCrystals(float health, float bodyArmor, float nativeDropValue)
         {
             float cost = health * 0.638f * Math.Max(1f, (bodyArmor + 1f) / 2f);
             double n = Math.Ceiling((cost - nativeDropValue) / CrystalValue);
-            return n <= 0 ? 0 : (int)n;
+            return (int)Math.Max(StormedBossCrystalsMin, Math.Min(StormedBossCrystalsMax, n));
         }
 
         /// <summary>同一 TypeID 合并数量；份数不大于 0 或 TypeID 为 0 的不加。</summary>
         /// <summary>
         /// 实际落地的掉落合不合这份上下文（F3 全自动打倒一只后核地上的东西）：每种物品的件数落在「掷骰全不中、不爆头」与
-        /// 「掷骰全中、爆头」两次结果之间，而且没有范围外的物品。合规返回 null，否则返回第一条问题。
+        /// 「掷骰全中、爆头」两次结果之间，而且没有范围外的物品；岚化巢穴主另有正好一件本图岚染装备。合规返回 null，否则返回第一条问题。
         /// </summary>
         internal static string CheckObserved(BestiaryDropContext c, IList<BestiaryDrop> observed)
         {
@@ -238,6 +244,14 @@ namespace BossRush
             Roll(high, delegate { return 0f; }, max);
             var seen = new List<BestiaryDrop>();
             for (int i = 0; observed != null && i < observed.Count; i++) Add(seen, observed[i].TypeId, observed[i].Count);
+            if (c.Source == BestiaryDropSource.StormLair)
+            {
+                int gear = 0;
+                for (int i = seen.Count - 1; i >= 0; i--)
+                    for (int slot = BestiaryItemIds.GearHead; slot <= BestiaryItemIds.GearWeapon; slot++)
+                        if (seen[i].TypeId == BestiaryItemIds.Gear(c.Biome, slot, true)) { gear += seen[i].Count; seen.RemoveAt(i); break; }
+                if (gear != 1) return "storm_gear=" + gear;
+            }
             for (int i = 0; i < seen.Count; i++)
             {
                 int most = CountIn(max, seen[i].TypeId);

@@ -295,6 +295,9 @@ namespace BossRush
             // 启动燃烧弹计时器
             grenadeTimerCoroutine = StartCoroutine(GrenadeTimerCoroutine());
 
+            // 复活前对主角的加压：子弹加成、偶尔冲一下
+            if (!signatureDisabled) StartCoroutine(EarlyPressureCoroutine());
+
             // 性能优化：预缓存预制体（只在首次初始化时执行）
             PreCachePrefabs();
 
@@ -424,6 +427,7 @@ namespace BossRush
             grenadeTimerCoroutine = null;
             chaseCoroutine = null;
             iceSlowdownCoroutine = null;
+            SetBulletBonus(false);
 
             // 清理其他引用，帮助GC
             bossCharacter = null;

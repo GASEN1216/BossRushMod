@@ -93,6 +93,42 @@ def validate(root=ROOT):
             "Scene? subScene = MultiSceneCore.ActiveSubScene;",
             "if (!IsRaidScene(scene) || !SceneRuntimeGate.CanRunGameplayRuntimeNow(scene.name)) return false;",
             "return player != null && player.Health != null && !player.Health.IsDead;")
+    # 每帧都问的模块共用一帧一次的结果。接单、开火、领奖和首次生成仍走实时判据。
+    require(support, "internal static bool TryGetRaidThisFrame(",
+            "int frame = Time.frameCount;",
+            "if (frame != raidFrame || !ReferenceEquals(owner, raidFrameOwner)) { "
+            "raidFrameResult = TryGetRaid(owner, out raidFramePlayer, out raidFrameScene); raidFrameOwner = owner; raidFrame = frame; }",
+            "player = raidFramePlayer; scene = raidFrameScene; return raidFrameResult;")
+    raid_tier = "RaidTiers/RaidTierRuntimeModule.cs"
+    per_frame = {delivery: "private void Tick(float deltaTime)", prototype: "public override void OnUpdate(",
+                 raid_tier: "public override void OnUpdate(", mimic: "public override void OnUpdate("}
+    for path in sorted(compiled):
+        if not path.startswith(("Integration/FieldAdventures/", "RaidTiers/")) or path == support:
+            continue
+        expected = 1 if path in per_frame else 0
+        check(source(path).count("FieldAdventureSupport.TryGetRaidThisFrame(") == expected,
+              path + ": 按帧共享的出击判断只给每帧调用点用，各一次")
+    for path, signature in per_frame.items():
+        value = body(path, signature)
+        if path == mimic:
+            active, marker, spawn = value.partition("nextCheck -= deltaTime;")
+            check(marker and spawn.count("FieldAdventureSupport.TryGetRaid(") == 1 and
+                  "FieldAdventureSupport.TryGetRaidThisFrame(" not in spawn,
+                  path + ": 低频生成检查应读取当时的出击状态")
+            value = active
+        check("FieldAdventureSupport.TryGetRaidThisFrame(owner, out " in value and "FieldAdventureSupport.TryGetRaid(" not in value,
+              path + ": 每帧路径必须走按帧共享的出击判断 " + signature)
+    # 同一次反馈：叮当没结婚时不在基地，委托模块不许扫场景找，只认叮当自己报到。
+    commission = PREFIX + "Prototypes/DangerousPrototypeCommission.cs"
+    check(not re.search(r"FindObjects?OfType|FindObjectsOfTypeAll|FindObjectsByType|Find(?:First|Any)ObjectByType|GameObject\s*\.\s*Find", source(commission)),
+          commission + ": 委托模块不许扫场景")
+    require(commission, "internal static void RegisterHost(GoblinInteractable goblin)",
+            "if (current == null || goblin == null) return;", "current.goblins.RemoveAll(x => x == null);",
+            "if (!current.goblins.Contains(goblin)) current.goblins.Add(goblin);")
+    require(commission, "private void SyncOption()", "for (int i = 0; i < goblins.Count; i++)")
+    require(commission, "public override void OnDestroy()", "goblins.Clear();")
+    require("Integration/Reforge/GoblinReforgeInteractable.cs", "private void EnsureGroupedInteractionOptions()",
+            "DangerousPrototypeCommission.RegisterHost(this);")
     require(support, "private static bool PassesRaidGate(",
             "if (owner == null || level == null || level.IsBaseLevel || !level.IsRaidMap || !LevelManager.AfterInit || SceneLoader.IsSceneLoading) return false;",
             "if (core != null && core.IsLoading) return false;",
@@ -104,7 +140,7 @@ def validate(root=ROOT):
             "if (!SpawnPositionHelper.TryResolveReachableFrom(candidate, origin, 1.5f, 0f, out resolved)) continue;")
 
     update = require(mimic, "public override void OnUpdate(",
-                     "if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene) || scene.handle != encounter.Scene.handle) { Cleanup(); return; }",
+                     "if (!FieldAdventureSupport.TryGetRaidThisFrame(owner, out player, out scene) || scene.handle != encounter.Scene.handle) { Cleanup(); return; }",
                      "encounter.SyncHudVisibility();",
                      "if (BossRushUI.IsGamePaused()) return;")
     ordered(update, mimic + ": HUD 必须先于暂停早返更新",
@@ -200,7 +236,7 @@ def validate(root=ROOT):
 
     tick = require(delivery, "private void Tick(float deltaTime)",
                    "if (!ReferenceEquals(level, raidOwner)) { ClearWorld(); raidOwner = level; acceptedOrders = 0; }",
-                   "if (!FieldAdventureSupport.TryGetRaid(owner, out currentPlayer, out scene)) { if (worldRoot != null || cancellation != null) ClearWorld(); return; }",
+                   "if (!FieldAdventureSupport.TryGetRaidThisFrame(owner, out currentPlayer, out scene)) { if (worldRoot != null || cancellation != null) ClearWorld(); return; }",
                    "if (BossRushUI.IsGamePaused() || deltaTime <= 0f) return;")
     ordered(tick, delivery + ": 暂停冻结包裹", "if (BossRushUI.IsGamePaused() || deltaTime <= 0f) return;",
             "parcelFx.Tick(deltaTime, condition.Pressure, carried);", "bool burst = condition.Step(sampleElapsed, speed, carried);")

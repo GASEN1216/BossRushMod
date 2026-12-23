@@ -161,10 +161,11 @@ namespace BossRush
         public float MaxHealth { get { return Item.GetStat("MaxHealth").BaseValue; } }
         public bool IsDead { get { return CurrentHealth <= 0f; } }
         public void SetHealth(float value) { CurrentHealth=value; }
-        public void Hurt(DamageInfo damage) { CurrentHealth-=damage.damageValue; }
+        /* 清场处决要写 realDamage，不然自定义 Boss 的最快时长会把它拦住 */ public void Hurt(DamageInfo damage) { if(damage.damageType==DamageTypes.realDamage) CurrentHealth-=damage.damageValue; }
     }
     public sealed class DamageInfo
-    { public float damageValue; public bool ignoreArmor; public DamageInfo(CharacterMainControl source) { } }
+    { public float damageValue; public bool ignoreArmor; public DamageTypes damageType; public DamageInfo(CharacterMainControl source) { } }
+    public enum DamageTypes { normal, realDamage }
     public sealed class DamageReceiver { public readonly Transform transform=new Transform(); }
     public class CharacterMainControl : MonoBehaviour
     {

@@ -107,11 +107,11 @@ namespace BossRush
             rumbling = false;
         }
 
-        internal static void SetupForScene()
+        internal static void SetupForScene(bool refresh = true)
         {
             Deactivate();
             NewWeaponEquipState.MarkDirty();
-            RefreshContext();
+            if (refresh) RefreshContext();
         }
 
         /// <summary>

@@ -444,7 +444,7 @@ namespace BossRush
                 if (lethal) health.SetInvincible(false);
                 DamageInfo info = new DamageInfo(main);
                 info.damageValue = lethal ? health.MaxHealth * 20f : BestiaryPC3HitDamage;
-                info.ignoreArmor = lethal;
+                info.damageType = lethal ? DamageTypes.realDamage : DamageTypes.normal;
                 info.fromWeaponItemID = weaponId;
                 info.damagePoint = victim.transform.position + Vector3.up * BestiaryAbilityFx.BodyLift;
                 Vector3 normal = victim.transform.position - main.transform.position;

@@ -363,6 +363,8 @@ namespace BossRush
                 bossCharacter.SetRunInput(true);
             }
 
+            PrepareSignature();
+
             // 启动二阶段行为循环协程
             chaseCoroutine = StartCoroutine(ChasePlayerCoroutine());
         }

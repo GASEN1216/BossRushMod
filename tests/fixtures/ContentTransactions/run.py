@@ -57,6 +57,7 @@ def main():
         "Utilities/OfficialQuests/OfficialQuestBinding.cs", "Utilities/OfficialQuests/OfficialQuestItems.cs",
         "Utilities/OfficialQuests/OfficialQuestItemRules.cs", "SkyIsland/SkyIslandInventoryTransaction.cs",
         "Integration/DailyReport/DailyReportSaveCoordinator.cs",
+        "Integration/NpcQuests/NpcQuestPersistence.cs",
         "Integration/BackMountain/RaidMealUsageBehavior.cs", "tests/fixtures/BackMountainUseFinishHostStubs.cs",
         "Integration/BackMountain/ShowcaseService.cs",
         "Integration/Bestiary/BestiaryItemIds.cs",

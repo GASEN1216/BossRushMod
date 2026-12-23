@@ -226,6 +226,8 @@ namespace BossRush
         internal static bool Allowed = true;
         internal static bool TryGetRaid(object owner, out CharacterMainControl player, out UnityEngine.SceneManagement.Scene scene)
         { player = Player; scene = new UnityEngine.SceneManagement.Scene(); return Allowed; }
+        internal static bool TryGetRaidThisFrame(object owner, out CharacterMainControl player, out UnityEngine.SceneManagement.Scene scene)
+        { return TryGetRaid(owner, out player, out scene); }
         internal static void Notify(string cn, string en) { }
     }
     internal static class BossRushUI { internal static bool Paused; internal static bool IsGamePaused() { return Paused; } }

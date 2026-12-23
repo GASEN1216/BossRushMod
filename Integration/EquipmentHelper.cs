@@ -308,7 +308,7 @@ namespace BossRush
             }
         }
 
-        private static void InvalidateSlotsDictionary(SlotCollection slots)
+        internal static void InvalidateSlotsDictionary(SlotCollection slots)
         {
             if (slots == null) return;
             try

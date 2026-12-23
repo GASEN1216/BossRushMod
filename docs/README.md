@@ -52,6 +52,7 @@
 - [收集品陈列模型制作与接入](guides/收集品陈列模型制作与接入.md)：Tripo GLB → Blender 规范化 → DXT1 `.brcm` → 游戏里按需挂到陈列柜 / 地上掉落；新增收集品怎么补模型
 - [鸭科夫官方资源离线探针](guides/duckov-probes/README.md)：UnityPy 读官方预制体层级、品质色、建造清单、展示位标签、标签引用，IL 引用扫描；动官方 UI / 建筑 / 标签前先用它读事实
 - [UI 特效离线原型](guides/ui-fx-kit/README.md)：按生产代码的形状与配色在本机出预览图（收集品边框）
+- [近战打击感 skill](guides/melee-hit-feel/SKILL.md)：做有打击感的近战武器时先读。节奏表、每一档的顿帧 / 震屏 / 声音 / 特效、本项目接线入口与验收清单；依据是参考视频逐帧实测、灾厄源码参数和市面几款游戏
 
 NPC：
 
@@ -76,6 +77,7 @@ NPC：
 验收与发布：
 
 - [游戏内验收覆盖维护](guides/游戏内验收覆盖维护.md)：F3 验收用例与覆盖表怎么维护
+- [创意工坊上传流程](guides/创意工坊上传流程.md)：命令行建条目、传内容、写中英简介、挂必需物品、核对；踩过的坑
 - [星愿许愿台本地发布与混淆流程](guides/星愿许愿台本地发布与混淆流程.md)
 - [Boss 宣传片制作流程](guides/Boss宣传片制作与B站投稿流程.md)：实录挑镜头、去 HUD、合成配乐、字卡、渲染、F3「录制视频」；脚本在 [guides/trailer-kit/](guides/trailer-kit)。地图宣传片见 [new-map/07](guides/new-map/07_宣传片制作.md)
 - [B 站投稿](guides/new-map/08_B站投稿.md)：内置浏览器上传、填表、合集、章节、互动弹幕与历次投稿记录（所有宣传片都按它投）
@@ -93,7 +95,7 @@ NPC：
 
 各模式与系统：[Mode D](design/bossrush模式D设计文档.md) · [Mode F 血猎追击](design/ModeF-血猎追击设计文档.md) · [Mode G 宿命回响](design/2026-08-10_ModeG宿命回响完整新模式方案.md) · [Mode H 百战留痕（斗蛐蛐脑暴）](design/2026-08-17_斗蛐蛐新模式创意脑暴.md) · [鸭王杯押钱 / 押物品](design/鸭王杯押钱_2026-09-24.md) · [遗种巢（养崽脑暴）](design/2026-08-28_养崽系统创意脑暴.md) · [遗种巢 UI 交互重排](design/遗种巢UI交互重排_2026-09-24.md) · [鸭科夫日报](design/P2-日报系统.md) · [变异词条](design/变异词条系统扩充方案_2026-07.md) · [成就](design/Achievements.md) · [星愿许愿台](design/星愿许愿台设计文档.md) · [天空岛大地图](design/天空岛大地图_场景设计与制作教程.md) · [玩家反馈保守优化复审](design/2026-08-03_玩家反馈保守优化方案复审.md)
 
-Boss、武器与 NPC：[焚天龙皇](design/龙王boss设计文档.md) · [焚天龙铳](design/焚天龙铳_现状与完善方案_2026-07-05.md) · [焚皇断界戟](design/龙皇专属近战武器从0到1制作方案.md) · [龙裔遗族专属武器](design/龙裔遗族专属武器设计方案.md) · [幽灵女巫](design/P0-新Boss-幽灵女巫.md) · [新武器](design/P0-新武器扩展.md) · [新套装](design/P1-新套装体系.md) · [护士羽织](design/NurseNPC_YuZhi_Design.md)
+Boss、武器与 NPC：[焚天龙皇](design/龙王boss设计文档.md) · [焚天龙铳](design/焚天龙铳_现状与完善方案_2026-07-05.md) · [焚皇断界戟](design/龙皇专属近战武器从0到1制作方案.md) · [折月（最终近战，未实现）](design/final-melee/折月-设计稿-2026-12-22.md) · [龙裔遗族专属武器](design/龙裔遗族专属武器设计方案.md) · [幽灵女巫](design/P0-新Boss-幽灵女巫.md) · [新武器](design/P0-新武器扩展.md) · [新套装](design/P1-新套装体系.md) · [护士羽织](design/NurseNPC_YuZhi_Design.md)
 
 末日丧尸模式：[目录](design/zombie-mode/README.md)（设计文档、状态机、NPC 价目表、选项扩展、体验对齐执行记录；专项规则 `ZombieMode/AGENTS.md`）
 

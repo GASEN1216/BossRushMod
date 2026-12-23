@@ -23,6 +23,7 @@ BINDING = CORE_DIR + "OfficialQuestBinding.cs"
 CORE = CORE_DIR + "OfficialQuestProjection.cs"
 COMPONENTS = CORE_DIR + "OfficialQuestComponents.cs"
 LOCATOR = CORE_DIR + "OfficialQuestGiverLocator.cs"
+INTERACT_START = "Patches/BaseHub/BaseHubBoatPatch.cs"
 MODULE = CORE_DIR + "OfficialQuestRuntimeModule.cs"
 ITEMS = CORE_DIR + "OfficialQuestItems.cs"
 ITEM_RULES = CORE_DIR + "OfficialQuestItemRules.cs"
@@ -36,7 +37,7 @@ CAMPAIGN_SAVE = "Campaign/CampaignSaveCoordinator.cs"
 CAMPAIGN_CLIENT = "Campaign/CampaignOfficialQuestClient.cs"
 SKY_SAVE = "SkyIsland/SkyIslandStoryService.cs"
 COMPILE = "compile_official.bat"
-PATHS = (BINDING, CORE, COMPONENTS, LOCATOR, MODULE, ITEMS, ITEM_RULES, REGISTRATION, SKY_BRIDGE, SKY_GIVERS, SKY_PRELUDE, SKY_TABLE, SKY_ITEM_RULES, CAMPAIGN_SAVE, CAMPAIGN_CLIENT, SKY_SAVE, COMPILE)
+PATHS = (BINDING, CORE, COMPONENTS, LOCATOR, INTERACT_START, MODULE, ITEMS, ITEM_RULES, REGISTRATION, SKY_BRIDGE, SKY_GIVERS, SKY_PRELUDE, SKY_TABLE, SKY_ITEM_RULES, CAMPAIGN_SAVE, CAMPAIGN_CLIENT, SKY_SAVE, COMPILE)
 
 HARMONY_TARGETS = (
     "HarmonyPatch(typeof(Quest), nameof(Quest.MeetsPrerequisit))",
@@ -130,6 +131,10 @@ def check(sources, tree):
     scanners = [rel for rel, text in tree.items() if "FindObjectsOfType<QuestGiver>" in text]
     require(scanners == [LOCATOR], "FindObjectsOfType<QuestGiver> 只能在 " + LOCATOR + "，实际: " + ", ".join(scanners))
     require(locator.count("FindObjectsOfType<QuestGiver>(true)") == 1, LOCATOR + " 全局扫描必须只有一处")
+    start_patch = clean_source(sources[INTERACT_START])
+    require('HarmonyPatch(typeof(InteractableBase), "Start")' in start_patch and
+            'OfficialQuestGiverLocator.Register(giver)' in start_patch,
+            INTERACT_START + " 必须登记晚于首次查询的任务给予者")
     refreshers = [rel for rel, text in tree.items() if '"RefreshInspectionIndicator"' in text]
     require(refreshers == [LOCATOR], "官方 RefreshInspectionIndicator 的反射只能在 " + LOCATOR + "，实际: " + ", ".join(refreshers))
     for token, why in (
@@ -164,7 +169,7 @@ def check(sources, tree):
         ("ReferenceEquals(entry.CleanedFreshManager, manager)", "空白槽的官方列表清理必须按任务管理器与槽位缓存"),
         ("entry.CleanedFreshSlot == slot", "空白槽的官方列表清理必须按任务管理器与槽位缓存"),
         ("bool slotChanged = slot != state.LastSlot", "换槽没有先按新槽整清再重建"),
-        ("if (slotChanged) { ClearProjection(entry, manager);", "换槽没有先按新槽整清再重建"),
+        ("if (slotChanged) { ClearProjection(entry, ref batch);", "换槽没有先按新槽整清再重建"),
         ("internal bool Blocked, CollisionReported, Delivering;", "ID 冲突 / 注册失败和交付重入必须按条目 fail-closed"),
         ("if (binding.IsDelivered()) return binding.Deliver(out reason);", "已交付的重试必须只补事实，不能再收物品或发奖"),
         ("if (!binding.CanDeliver())", "交付必须先验客户端的门"),
@@ -189,7 +194,7 @@ def check(sources, tree):
     require("registrationBlocked" not in core, CORE + " 回到了整核心级 fail-closed：一条 ID 冲突不该让整条主线消失")
     ordered(core, "owned[i] = Owns(entries[i]);", "disposed = true;", CORE + " 销毁核心时没有先冻结每条的所有权，会清掉冲突 Mod 的同 ID 任务")
     unregister_client = core.split("internal void UnregisterClient(", 1)[1].split("private ClientState FindClient(", 1)[0]
-    ordered(unregister_client, "flags.Add(Owns(entries[i]));", "Release(owned[i], flags[i]);",
+    ordered(unregister_client, "flags.Add(Owns(entries[i]));", "Release(owned[i], flags[i], ref batch);",
             CORE + " 撤销客户端时必须先冻结每条所有权再清")
     delivery = core.split("internal static bool TryCommitDelivery(", 1)[1].split("private static void ApplyRequiredItem(", 1)[0]
     # 交付的可回滚窗口必须先冻结客户端采集，实物就位后提交事实，最后统一采集资产。
@@ -293,6 +298,7 @@ def main():
         (REGISTRATION, "officialQuestRuntime = new OfficialQuestRuntimeModule();\n            runtimeModuleHost.Register(officialQuestRuntime);\n", ""),
         (LOCATOR, "int key = (int)candidate.ID;", "int key = candidate.name == \"Jeff\" ? 1 : 0;"),
         (LOCATOR, "if (scans >= ScanBudgetPerScene || Time.unscaledTime < nextScan) return false;", ""),
+        (INTERACT_START, "OfficialQuestGiverLocator.Register(giver)", "RegisterStub(giver)"),
         (SKY_PRELUDE, "OfficialQuestGiverLocator.TryFind(QuestGiverID.Jeff, out candidate)", "SkyIslandPreludeFlow.TryFindJeffStub(out candidate)"),
         (SKY_GIVERS, "OfficialQuestGiverLocator.RefreshMarker(giver)", "RefreshMarkerStub(giver)"),
         (SKY_BRIDGE, "owner.OfficialQuestRuntime.Projection", "new OfficialQuestProjection(owner)"),
@@ -311,7 +317,7 @@ def main():
         (CORE, "if (!OwnsRegisteredQuest(entry.Binding.QuestId)) continue;", ""),
         (CORE, "entry.Prefab.gameObject.name == entry.Binding.ObjectName", "true"),
         (CORE, "internal bool Blocked, CollisionReported, Delivering;", "internal bool CollisionReported, Delivering;"),
-        (CORE, "if (slotChanged) { ClearProjection(entry, manager);", "if (false) {"),
+        (CORE, "if (slotChanged) { ClearProjection(entry, ref batch);", "if (false) {"),
         (CORE, "if (!client.Ready) continue;\n                // 先按新槽整清", "// 先按新槽整清"),
         (CORE, "flags.Add(Owns(entries[i]));", "flags.Add(true);"),
         (CORE, "owned[i] = Owns(entries[i]);", "owned[i] = true;"),

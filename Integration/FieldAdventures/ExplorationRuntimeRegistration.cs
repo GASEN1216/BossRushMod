@@ -15,6 +15,7 @@ namespace BossRush
             host.Register(new BestiaryRuntimeModule());
             host.Register(new ArchaeologistRuntimeModule());
             host.Register(new ZhurongMingQuest());
+            host.Register(new DeagleSpinQuest());
             host.Register(new NpcQuestRuntimeModule());
             if (MoonwatchRaidScene.Enabled) host.Register(new MoonwatchRuntimeModule());
             host.Register(new RaidTierRuntimeModule());

@@ -17,7 +17,7 @@ namespace BossRush
     /// 1. 不建任何 Light 组件、不开阴影：GPU 成本只有望月川环境像素里的一段循环，CPU 不加每帧工作；
     /// 2. 同一层、同一驱动、相距 1.6 m 内的灯并成一格（机柜一排指示灯算一格），95 条并完任何一层都不超过 16 格；
     /// 3. 只在 ApplyRegionLighting 里刷新（换层当帧 + 守备轮询每 0.25 秒一次），按离玩家远近取最近的、一屏够得着的几格；
-    ///    主图、人防和没有亮灯的层 O(1) 早返。
+    ///    人防和没有亮灯的层 O(1) 早返。主图只在夜里点 MoonwatchNightLamps 立的那些灯，白天同样早返。
     /// 打开数组要同时打开 _MoonwatchLightingEnabled。太阳方向和光色照抄官方主光，环境光照抄着色器关闭自研光照时的固定值，
     /// 所以副图底色和现在一样，只多出灯池。人防归 SetTunnelLight（全黑 + 手电），这里不碰。
     /// 包里本来就自发光、但会随状态熄灭的灯体（电梯层灯等），绑定时按灯位找一次，熄灯时换成去掉自发光的材质副本。
@@ -50,6 +50,7 @@ namespace BossRush
             internal Vector3 At, Rgb, Seed;
             internal float Radius, Weight;
             internal readonly List<Vector4> Members = new List<Vector4>(4); // xyz 灯位，w 单灯半径
+            internal MoonwatchNightLamps.Lamp Street;
         }
 
         private sealed class Body
@@ -72,6 +73,17 @@ namespace BossRush
         private bool owned = true, disposed;
         private string lastRegion;
         private int lastCount;
+
+        private readonly List<Source> streets = new List<Source>();
+
+        /// <summary>主图夜灯。亮度由 <see cref="MoonwatchNightLamps.Refresh"/> 写在 Lamp.Glow 上。</summary>
+        internal void Join(MoonwatchNightLamps night)
+        {
+            streets.Clear();
+            foreach (var lamp in night.Lamps)
+                streets.Add(new Source { Driver = Driver.Always, At = lamp.Light, Radius = lamp.Radius,
+                    Rgb = new Vector3(lamp.Rgb.r, lamp.Rgb.g, lamp.Rgb.b), Street = lamp });
+        }
 
         internal MoonwatchLamps(Transform root)
         {
@@ -210,8 +222,8 @@ namespace BossRush
             // 人防的全局量由 SetTunnelLight 独占：区稿「全黑，只有你的手电亮」，原表 8 盏全灭。
             if (region == "air_raid") { owned = false; lastRegion = region; lastCount = 0; return; }
             if (bodies.Count > 0) ShowBodies(region, powered, tripped, unit);
-            List<Source> list;
-            int count = region != "main" && layers.TryGetValue(region, out list) ? Pick(list, at, powered, tripped, unit) : 0;
+            List<Source> list = streets;
+            int count = region == "main" || layers.TryGetValue(region, out list) ? Pick(list, at, powered, tripped, unit) : 0;
             Vector3 direction = Vector3.up;
             Color sun = Color.black, officialAmbient;
             // 读不到官方主光就不开自研光照：退回现在的样子，灯池不显示，不会把整层照黑。
@@ -229,7 +241,8 @@ namespace BossRush
                 {
                     Source s = picked[i];
                     positions[i] = new Vector4(s.At.x, s.At.y, s.At.z, s.Radius);
-                    colors[i] = new Vector4(s.Rgb.x, s.Rgb.y, s.Rgb.z, 1f);
+                    float glow = s.Street != null ? s.Street.Glow : 1f;
+                    colors[i] = new Vector4(s.Rgb.x * glow, s.Rgb.y * glow, s.Rgb.z * glow, 1f);
                 }
                 else
                 {
@@ -254,7 +267,7 @@ namespace BossRush
             int count = 0;
             foreach (var source in list)
             {
-                if (!Lit(source.Driver, source.Unit, powered, tripped, unit)) continue;
+                if (source.Street != null ? source.Street.Glow < .01f : !Lit(source.Driver, source.Unit, powered, tripped, unit)) continue;
                 float distance = (source.At - at).sqrMagnitude, reach = ViewReach + source.Radius;
                 if (distance > reach * reach) continue;
                 int slot = count < MaxSlots ? count++ : MaxSlots;

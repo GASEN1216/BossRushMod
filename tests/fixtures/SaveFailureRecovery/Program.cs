@@ -10,6 +10,130 @@ class Program
     const string BetKey = "BossRush_ModeHCashBet_v1";
     const string ItemKey = "Item/MainCharacterItemData";
     static int checks;
+    sealed class Progress : IBossRushSaveBatchSource
+    {
+        public readonly BossRushSaveCoordinatorEngine Engine;
+        public readonly BossRushSlotJsonStore<string> Store;
+        public int Confirmed;
+        public bool HasSnapshotObligation { get; set; }
+        public string LogPrefix { get { return "progress"; } }
+        public bool HasPendingWrite { get { return Store.HasPendingWrite; } }
+        public bool IsStoreFaulted { get { return Store.IsStoreFaulted; } }
+        public string LastError { get { return Store.LastError; } }
+        public Progress(string key)
+        {
+            Engine = new BossRushSaveCoordinatorEngine(this, true);
+            Store = new BossRushSlotJsonStore<string>(new BossRushSlotJsonStoreSpec<string>
+            {
+                StorageKey = key, SchemaVersion = 1, LogPrefix = key, DisplayName = key,
+                Encode = v => v, Decode = v => v, ReadSchemaVersion = v => 1, CreateDefault = () => "",
+                NotifySlotChanged = Engine.NotifySlotChanged, AfterPendingWriteFlushed = Engine.NotifyPendingWriteFlushed
+            });
+            Store.EnsureSubscribed();
+        }
+        public bool CollectSnapshot(out string error)
+        {
+            error = null;
+            if (HasSnapshotObligation) SavesSystem.Save("reward", "delivered");
+            return true;
+        }
+        public bool FlushPending() { return Store.FlushPending(); }
+        public void OnPhysicalSaveSucceeded() { Confirmed++; HasSnapshotObligation = false; }
+    }
+
+    static void ReturnToBase()
+    {
+        Reset();
+        LevelManager.Instance.IsBaseLevel = false;
+        var book = new Progress("book");
+        var quest = new Progress("quest");
+        var tier = new Progress("tier");
+        Check(book.Store.Store("kill") && quest.Store.Store("accepted") && tier.Store.Store("cleared"),
+            "three systems have independent raid progress");
+        SavesSystem.Collect();
+        for (int i = 0; i < 2000; i++) { book.Engine.Tick(); quest.Engine.Tick(); tier.Engine.Tick(); }
+        Check(SavesSystem.Attempts == 0 && tier.Engine.HasDeferredFlush, "no raid disk writes or lost retries");
+        LevelManager.Instance.IsBaseLevel = true;
+        SavesSystem.FailAt = 1;
+        book.Engine.Tick(); quest.Engine.Tick();
+        Check(book.Confirmed == 0 && quest.Confirmed == 0 && quest.Engine.HasDeferredFlush,
+            "failed whole-file write cannot acknowledge another system");
+        SavesSystem.FailAt = 0;
+        UnityEngine.Time.frameCount++;
+        book.Engine.Tick();
+        UnityEngine.Time.frameCount++;
+        quest.Engine.Tick(); tier.Engine.Tick();
+        Check(SavesSystem.Writes == 1 && (string)SavesSystem.Disk["book"] == "kill"
+            && (string)SavesSystem.Disk["quest"] == "accepted" && (string)SavesSystem.Disk["tier"] == "cleared"
+            && book.Confirmed == 1 && quest.Confirmed == 1 && tier.Confirmed == 1,
+            "one successful save persists all previously collected keys on return");
+
+        book.Store.Store("next"); quest.Store.Store("updated"); tier.Store.Store("earned");
+        SavesSystem.Collect();
+        book.Engine.Tick();
+        quest.Store.Store("newer");
+        tier.HasSnapshotObligation = true;
+        UnityEngine.Time.frameCount++;
+        quest.Engine.Tick();
+        Check((string)SavesSystem.Disk["quest"] == "newer", "changes after shared save require a new write");
+        UnityEngine.Time.frameCount++;
+        tier.Engine.Tick();
+        Check((string)SavesSystem.Disk["reward"] == "delivered" && !tier.HasSnapshotObligation,
+            "old progress acknowledgement cannot consume an outstanding reward");
+        book.Store.Store("previous slot"); SavesSystem.Collect(); SavesSystem.ChangeSlot(2);
+        UnityEngine.Time.frameCount++;
+        book.Engine.Tick();
+        Check(!book.Engine.HasDeferredFlush && !SavesSystem.Disk.ContainsKey("book"), "slot change drops old confirmations");
+        book.Store.ResetAll(); quest.Store.ResetAll(); tier.Store.ResetAll();
+    }
+    static void EvacuationSave()
+    {
+        Reset();
+        LevelManager.Instance.IsBaseLevel = false;
+        var journal = new Progress("journal");
+        var reward = new Progress("badge");
+        var late = new Progress("late");
+        journal.Store.Store("seen");
+        reward.Store.Store("earned");
+        reward.HasSnapshotObligation = true;
+        SavesSystem.Collect();
+        var boundary = BossRushSaveCoordinatorEngine.BeforeSave();
+        SavesSystem.SaveFile(true);
+        late.Store.Store("after evacuation");
+        SavesSystem.Collect();
+        BossRushSaveCoordinatorEngine.AfterSave(boundary, true);
+        LevelManager.Instance.IsBaseLevel = true;
+        journal.Engine.Tick();
+        Check(SavesSystem.Writes == 1 && journal.Confirmed == 1 && (string)SavesSystem.Disk["journal"] == "seen",
+            "official evacuation save already covered ordinary progress");
+        UnityEngine.Time.frameCount++;
+        late.Engine.Tick();
+        Check(SavesSystem.Writes == 2 && (string)SavesSystem.Disk["late"] == "after evacuation",
+            "official save cannot acknowledge progress collected after it began");
+        UnityEngine.Time.frameCount++;
+        reward.Engine.Tick();
+        Check(SavesSystem.Writes == 3 && (string)SavesSystem.Disk["reward"] == "delivered",
+            "official save cannot replace an uncollected inventory snapshot");
+        journal.Store.Store("retry");
+        SavesSystem.Collect();
+        BossRushSaveCoordinatorEngine.AfterSave(BossRushSaveCoordinatorEngine.BeforeSave(), false);
+        UnityEngine.Time.frameCount++;
+        journal.Engine.Tick();
+        Check(SavesSystem.Writes == 4 && (string)SavesSystem.Disk["journal"] == "retry",
+            "skipped native save must not suppress retry");
+        journal.Store.Store("same slot");
+        SavesSystem.Collect();
+        boundary = BossRushSaveCoordinatorEngine.BeforeSave();
+        SavesSystem.CurrentSlot = 2;
+        BossRushSaveCoordinatorEngine.AfterSave(boundary, true);
+        SavesSystem.CurrentSlot = 1;
+        UnityEngine.Time.frameCount++;
+        journal.Engine.Tick();
+        Check(SavesSystem.Writes == 5 && (string)SavesSystem.Disk["journal"] == "same slot",
+            "slot mismatch during native save is not an acknowledgement");
+        journal.Store.ResetAll(); reward.Store.ResetAll(); late.Store.ResetAll();
+    }
+
     static void InterruptedSlotNotification()
     {
         foreach (bool flush in new[] { true, false })
@@ -949,6 +1073,8 @@ class Program
             OfficialEconomyContract.Verify(args[0]);
             InterruptedSlotNotification();
             FirstStoreBindsSlot();
+            ReturnToBase();
+            EvacuationSave();
             DailyRollover(); WinAndRetries(); CrashBoundaries(); LossAndIdentity(); NestedStakeOwnership(); WarehouseNotifications(); CashRestoreReadiness(); CashBetSurvivesSpectatorExit(); StartedBetForfeit(); AbandonBetResolution(); BetSideAndSeasonNet(); CustomCashAmount(); LargeCashBets(); SmallBetsAndFrozenRecovery(); OfficialCashPrecheckOverflow(); Schema(); CashJournalFaultRecovery(); OfficialPayOverflowRecovery();
             Console.WriteLine("SaveFailureRecovery: PASS " + checks + " assertions (real services, stores and coordinators; in-memory host)");
             return 0;

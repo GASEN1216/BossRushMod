@@ -22,19 +22,24 @@ namespace BossRush
         private const float DetourSlack = 15f;
         // 扫掠用细胶囊：空气墙是薄面，细胶囊照样扫得到；用玩家原半径会在 A* 贴墙拐角处擦边误判。
         private const float SweepRadius = 0.15f;
+        /// <summary>官方门扇碰撞体所在的层。</summary>
+        private const string DoorLayer = "Door";
 
-        internal static bool IsWalkable(Vector3 from, Vector3 to)
+        /// <summary>
+        /// from 真走得到 to。throughDoors 为真时关着的门不算挡路（屋里的窝、隔着门的 Boss：玩家自己会开门）；墙与空气墙照挡。
+        /// </summary>
+        internal static bool IsWalkable(Vector3 from, Vector3 to, bool throughDoors = false)
         {
             try
             {
                 AstarPath astar = AstarPath.active;
-                if (astar != null) return !astar.isScanning && IsAstarRouteWalkable(from, to);
+                if (astar != null) return !astar.isScanning && IsAstarRouteWalkable(from, to, throughDoors);
 
                 // 场景没有 A* 时与 SpawnPositionHelper 同口径退到 Unity NavMesh 完整路径。
                 NavMeshPath navPath = new NavMeshPath();
                 if (!NavMesh.CalculatePath(from, to, NavMesh.AllAreas, navPath) || navPath.status != NavMeshPathStatus.PathComplete)
                     return false;
-                return IsRouteAcceptable(new List<Vector3>(navPath.corners), from, to);
+                return IsRouteAcceptable(new List<Vector3>(navPath.corners), from, to, throughDoors);
             }
             catch
             {
@@ -42,7 +47,7 @@ namespace BossRush
             }
         }
 
-        private static bool IsAstarRouteWalkable(Vector3 from, Vector3 to)
+        private static bool IsAstarRouteWalkable(Vector3 from, Vector3 to, bool throughDoors)
         {
             ABPath path = null;
             bool claimed = false;
@@ -66,7 +71,7 @@ namespace BossRush
                     else path.vectorPath.Insert(0, first); // 跨面时保留原路线，不用端点直连截掉墙角。
                     path.vectorPath.Add(last);
                 }
-                return IsRouteAcceptable(path.vectorPath, from, to);
+                return IsRouteAcceptable(path.vectorPath, from, to, throughDoors);
             }
             finally
             {
@@ -74,7 +79,7 @@ namespace BossRush
             }
         }
 
-        private static bool IsRouteAcceptable(List<Vector3> corners, Vector3 from, Vector3 to)
+        private static bool IsRouteAcceptable(List<Vector3> corners, Vector3 from, Vector3 to, bool throughDoors)
         {
             if (corners == null || corners.Count < 2) return false;
             Vector3 gap = corners[corners.Count - 1] - to;
@@ -85,10 +90,10 @@ namespace BossRush
             float length = 0f;
             for (int i = 1; i < corners.Count; i++) length += Vector3.Distance(corners[i - 1], corners[i]);
             if (length > Vector3.Distance(from, to) * DetourFactor + DetourSlack) return false;
-            return IsRouteClear(corners);
+            return IsRouteClear(corners, throughDoors);
         }
 
-        private static bool IsRouteClear(List<Vector3> corners)
+        private static bool IsRouteClear(List<Vector3> corners, bool throughDoors)
         {
             float height = 1f, step = 0.25f;
             int mask = GameplayDataSettings.Layers.wallLayerMask;
@@ -101,6 +106,7 @@ namespace BossRush
                 // 地面层不扫：路线贴着地形走，起伏处会擦到地面误判；挡路的是墙与空气墙。
                 mask = movement.collisionLayers & ~GameplayDataSettings.Layers.groundLayerMask;
             }
+            if (throughDoors) mask &= ~LayerMask.GetMask(DoorLayer);
             if (mask == 0) return true;
 
             // 胶囊底抬过跨步高度，避开台阶和小起伏；顶到角色头顶。

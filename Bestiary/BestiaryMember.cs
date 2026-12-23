@@ -52,6 +52,8 @@ namespace BossRush
         internal BestiaryLootDeath LootDeath;
         /// <summary>岚染 / 岚化变种（BestiaryRaid.Spawn 经 StormSurgeVariants 置位）：百兽志击杀合计进本体 id，另记一份岚染数与岚染的「第一次打倒」。</summary>
         internal bool Storm;
+        /// <summary>招式按岚潮后的装备算几成（0–1，刷出那一刻的「岚潮强度」；风痕恒为 1，别的怪 0）。</summary>
+        internal float StormMight;
         /// <summary>岚染词条（StormSurgeRules.Affixes 的下标，-1 表示没有）与它的冷却（游戏时间；0 表示还没起算）。只由 BestiaryEcology 的岚染词条分部读写。</summary>
         internal int StormAffix = -1;
         internal float StormAffixReadyAt;
@@ -125,6 +127,8 @@ namespace BossRush
         internal IBestiaryHitBody Body;
         /// <summary>货堆长虫：这一下算不算数（同一刀碰到几节只算一次）；别的都是 null。</summary>
         internal System.Func<DamageInfo, float> LairCut;
+        /// <summary>岚化巢穴主挨了一下（断招累计，StormBossPilot 挂上）；别的都是 null。</summary>
+        internal System.Action<DamageInfo> StormStruck;
         internal CharacterMainControl LairTarget;
         /// <summary>培养舱下一次能从地里冒出来的时刻。</summary>
         internal float SurgeReadyAt;

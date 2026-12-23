@@ -369,3 +369,19 @@ RUNTIME --> LIFE["主控制器生命周期"]
 - 二阶段第二段冲锋：落地后在起手开始时重新锁定方向，原地转向并亮 `DashSecondSegmentWindup`（0.3 s）倒计时光圈与蓄力声再冲。
 - `ApplyDamageToPlayer`、冲锋碰撞、撞击伤害遵守翻滚豁免；翻滚穿过的弹幕不消耗。岩浆仍为持续地面伤害。技能伤害按全局倍率放大，见《自定义 Boss 系统》同日小节。
 - 删去太阳舞五个未接线常量（光束由 `SunBeamGroupPrefab` 与 `SunBeamDamageTrigger` 决定）。
+
+## 2026-12-22 招牌打法（只对玩家）
+
+实现在 [DragonKingAbilityController_Signature.cs](file://Integration/DragonKing/DragonKingAbilityController_Signature.cs)，演出在 [KingSignatureFx.cs](file://Integration/BossSignature/KingSignatureFx.cs)。
+
+共用件在 `Integration/BossSignature/`：[BossSignatureRules.cs](file://Integration/BossSignature/BossSignatureRules.cs)（纯判据，夹具 `BestiaryRules` 直接编译）、[BossSignatureStrike.cs](file://Integration/BossSignature/BossSignatureStrike.cs)（落刀口）、[BossSignatureFx.cs](file://Integration/BossSignature/BossSignatureFx.cs)（火、烟、裂纹、笔刷冲击圈与「眼里朱砂光」预告）。
+
+- 新招和新伤害只对主角本人用；鸭王杯、阵营战里和别的 Boss 互打时一律走旧数值、旧顺序。血量、护甲、抗性不动。
+- 重招原始伤害 52：6 级头甲、40 血，竞技场每下 10.4（4 下），岚潮后地图版 ×2（2 下），地图版技能上限因此从旧值抬到 28。
+- 必杀不看护甲、难度、抗性，约 12 秒一次，放完停 1.5 秒，不在画面里不放，不能打断，翻滚能穿。
+- 判定几何与画面共用同一份函数，改半径或角度只改 `BossSignatureRules`。
+- 出招从 `signatureBag1 / 2` 抽，袋子由 `Phase1Sequence / Phase2Sequence` 生成：每轮招数不变，顺序不固定。
+- 冲锋、虚影枪、切屏剑阵按重招伤害算；同一波虚影枪 0.25 秒内对玩家只算一下。
+- 半血后冲锋多第三段，起手 0.62 秒；对玩家冲锋时身体接触只推开、不另算伤害（`MuteContact`）。
+- 万彩虹环收回的最后 0.8 秒亮圈，随后 4.5 米爆发，隔墙打不到。
+- 必杀「龙息横扫」（`FlameSweep`）：吸气 1.5 秒，前 0.9 秒跟着玩家转；0.7 秒内扫过 100°，射程 12 米，火速 42 米每秒，打中即倒；墙和半人高掩体都挡得住。冷却好了却够不着时先冲锋靠近。

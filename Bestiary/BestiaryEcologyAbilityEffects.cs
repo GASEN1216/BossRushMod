@@ -3,7 +3,7 @@
 // ============================================================================
 // 与 BestiaryEcologyAbilities.cs（放招、预警、抛物、区域、扑击、伏击、每帧）同属 BestiaryEcology 的 partial，
 //   2026-11-30 因单文件行数预算拆开，行为不变；文件头里的范围、公平性与还原约定见 BestiaryEcologyAbilities.cs。
-// 打到谁：Tick 交来的玩家与登记的成员，按官方 Team.IsEnemy 判敌我；伤害只经 BestiaryAbilityRules.DamageFor 算、只在 Hurt 里交给官方 Health.Hurt。
+// 打到谁：Tick 交来的玩家与登记的成员，按官方 Team.IsEnemy 判敌我；伤害只经 BestiaryAbilityRules 的 DamageToPlayer / DamageFor 算、只在 Hurt 里交给官方 Health.Hurt。
 // 减速与加成挂在受害者 / 成员自己的 CharacterItem 上（官方运行时修饰，不进存档），到点、注销与关闭时摘掉。
 // ============================================================================
 
@@ -18,24 +18,24 @@ namespace BossRush
         // ---------------- 结算 ----------------
 
         /// <summary>攻击范围内的玩家、登记成员、巢穴招式锁定的场景角色各结算一次。返回打到几个。</summary>
-        private int HitArea(BestiaryAbility a, Teams team, CharacterMainControl source, float familyDamage, Vector3 center, float radius,
+        private int HitArea(BestiaryAbility a, Teams team, CharacterMainControl source, BestiaryMight might, Vector3 center, float radius,
             bool dodgeable, float now, CharacterMainControl lairVictim = null)
         {
             float r2 = radius * radius;
             int hits = 0;
             CharacterMainControl p = player;
-            if (p != null && Hittable(p, team, center, r2) && HitOne(a, p, true, source, familyDamage, center, dodgeable, now)) hits++;
+            if (p != null && Hittable(p, team, center, r2) && HitOne(a, p, true, source, might, center, dodgeable, now)) hits++;
             for (int i = 0; i < members.Count; i++)
             {
                 BestiaryMember o = members[i];
                 if (o == null || o.Down || o.Dormant) continue;
                 CharacterMainControl c = o.Character;
                 if (c == null || ReferenceEquals(c, p) || ReferenceEquals(c, source) || !c.gameObject.activeInHierarchy) continue;
-                if (Hittable(c, team, center, r2) && HitOne(a, c, false, source, familyDamage, center, dodgeable, now)) hits++;
+                if (Hittable(c, team, center, r2) && HitOne(a, c, false, source, might, center, dodgeable, now)) hits++;
             }
             if (lairVictim != null && lairVictim != p && lairVictim != source && lairVictim.gameObject.activeInHierarchy
                 && MemberOf(lairVictim) == null && Hittable(lairVictim, team, center, r2)
-                && HitOne(a, lairVictim, false, source, familyDamage, center, dodgeable, now)) hits++;
+                && HitOne(a, lairVictim, false, source, might, center, dodgeable, now)) hits++;
             return hits;
         }
 
@@ -75,18 +75,21 @@ namespace BossRush
             return HorizontalD2(at, center) <= r2 && Mathf.Abs(at.y - center.y) <= VerticalReach;
         }
 
-        /// <summary>打一个人：伤害按 DamageFor（0 的只附带状态），减速按 MergeSlow；翻滚中的躲得过可躲的招。</summary>
-        private bool HitOne(BestiaryAbility a, CharacterMainControl victim, bool isPlayer, CharacterMainControl source, float familyDamage, Vector3 from,
+        /// <summary>这个成员出手有多疼：家族倍率，加上岚染按岚潮后装备算的成数。</summary>
+        private BestiaryMight MightOf(BestiaryMember m) { return new BestiaryMight(families[m.FamilyIndex].Damage, m.StormMight); }
+
+        /// <summary>打一个人：玩家按 DamageToPlayer（固定伤害、吃护甲），怪按 DamageFor；0 的只附带状态，减速按 MergeSlow；翻滚中的躲得过可躲的招。</summary>
+        private bool HitOne(BestiaryAbility a, CharacterMainControl victim, bool isPlayer, CharacterMainControl source, BestiaryMight might, Vector3 from,
             bool dodgeable, float now)
         {
             Health h = victim.Health;
             if (h == null || h.IsDead) return false;
             if (dodgeable && victim.Dashing) return false;
-            float damage = BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, familyDamage, isPlayer);
+            float damage = isPlayer ? BestiaryAbilityRules.DamageToPlayer(a, tier, might) : BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, might.Family, false);
             if (isPlayer) damage *= BestiaryBanners.TakenScale(source);
-            if (damage > 0f) Hurt(h, victim, damage, a, source, from);
+            if (damage > 0f) Hurt(h, victim, damage, isPlayer, a, source, from);
             else if (a.Buff != BestiaryAbilityBuff.None && UnityEngine.Random.value < a.BuffChance) AddBuff(victim, a.Buff, source);
-            if (isPlayer && damage > 0f) PlayerHitFeel(a, victim, source, damage, h.MaxHealth, from); // 6.14 打中主角那一下
+            if (isPlayer && damage > 0f) PlayerHitFeel(a, victim, source, damage * StormSurgeRules.ArmorFactor(h.BodyArmor, 0f), h.MaxHealth, from); // 6.14 打中主角那一下：轻重看过甲之后
             if (a.Slow > 0f) ApplySlow(victim, a.Slow, now + a.SlowSeconds, now);
             if (isPlayer && a.Pull != 0f) PullPlayer(a, victim, source, from);
             return true;
@@ -110,12 +113,15 @@ namespace BossRush
             BestiaryWeaponTraits.StartShove(p, dir * (travel / a.PullSeconds), now + a.PullSeconds);
         }
 
-        /// <summary>同 ArenaTrials.HurtNeutral 的写法：无视护甲、算难度、按元素结算、标成效果伤害（不触发挨打型招式的连锁）。</summary>
-        private static void Hurt(Health h, CharacterMainControl victim, float damage, BestiaryAbility a, CharacterMainControl source, Vector3 from)
+        /// <summary>
+        /// 算难度、按元素结算、标成效果伤害（不触发挨打型招式的连锁）。打玩家走官方护甲（穿得好就更肉，owner 2026-12-22）；
+        /// 打怪是按对方生命上限的比例算的，不再过一次护甲。
+        /// </summary>
+        private static void Hurt(Health h, CharacterMainControl victim, float damage, bool armored, BestiaryAbility a, CharacterMainControl source, Vector3 from)
         {
             DamageInfo info = new DamageInfo(source != null ? source : null);
             info.damageValue = damage;
-            info.ignoreArmor = true;
+            info.ignoreArmor = !armored;
             info.isFromBuffOrEffect = true;
             info.fromWeaponItemID = 0;
             if (a.Element != BestiaryAbilityElement.Physics && info.elementFactors != null) info.elementFactors.Add(new ElementFactor(ElementOf(a.Element), 1f));

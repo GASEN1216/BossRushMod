@@ -363,15 +363,18 @@ namespace BossRush
             float damage,
             bool applyCurse,
             float forwardOffset,
-            CharacterMainControl target)
+            CharacterMainControl target,
+            float playerDamage = BossSignatureRules.HeavyDamage)
         {
             if (bossCharacter == null)
             {
                 return 0;
             }
 
-            // 全局 Boss 倍率 / 决战倍率乘在近战 Stat 上，技能常量按同一比值放大
-            damage *= ResolveSkillDamageScale();
+            // 全局 Boss 倍率 / 决战倍率乘在近战 Stat 上，技能常量按同一比值放大；打主角按重招伤害算
+            float scale = ResolveSkillDamageScale();
+            damage *= scale;
+            playerDamage = BossSignatureRules.SkillDamage(damage, playerDamage * scale, true);
 
             Vector3 forward = ResolveAttackForward(target);
             Vector3 origin = bossCharacter.transform.position + forward * Mathf.Max(0f, forwardOffset);
@@ -440,7 +443,7 @@ namespace BossRush
 
                 DamageInfo damageInfo = new DamageInfo(bossCharacter);
                 damageInfo.damageType = DamageTypes.normal;
-                damageInfo.damageValue = damage;
+                damageInfo.damageValue = FightingPlayer(targetCharacter) ? playerDamage : damage;
                 damageInfo.damagePoint = receiver.transform.position;
                 damageInfo.damageNormal = -forward;
                 damageInfo.fromWeaponItemID = GetCurrentWeaponTypeId();

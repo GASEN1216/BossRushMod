@@ -326,7 +326,7 @@ namespace BossRush
                 retained = true;
                 SpawnedCount++;
                 BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);
-                // 百兽志 P10：岚潮后正常出击里加强（Boss 按加强表、守备队员按官方杂兵公式；翻转前 O(1) 返回）。
+                // 岚潮后把具名首领报进去，雨雪、暴风天可能被挑成岚化首领（StormSurgeField；翻转前 O(1) 返回）。
                 StormSurgeMapBuff.OnModGarrison(created, slot.Kind == "boss" ? MapBossIds.TidegateHead : null);
                 RaidTierEnemyScaling.OnModGarrison(created, slot.Kind == "boss" ? MapBossIds.TidegateHead : null);
                 Debug.Log(TidegateRaidScene.LogTag + " ENEMY_READY id=" + slot.Id + " preset=" + source.name + " role=" + slot.Role + " team=" + created.Team);

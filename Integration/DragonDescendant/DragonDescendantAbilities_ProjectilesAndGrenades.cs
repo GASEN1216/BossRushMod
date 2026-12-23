@@ -144,15 +144,13 @@ namespace BossRush
             while (true)
             {
                 // 根据状态选择间隔
-                float interval = isEnraged
-                    ? DragonDescendantConfig.EnragedGrenadeInterval
-                    : DragonDescendantConfig.NormalGrenadeInterval;
+                float interval = GrenadeInterval();
 
                 // [性能优化] 使用缓存的WaitForSeconds
                 yield return GetCachedWaitForSeconds(interval);
 
-                // 复活期间不投掷
-                if (isResurrecting) continue;
+                // 复活期间、放归烬时不投掷
+                if (isResurrecting || signatureHold) continue;
 
                 // 投掷燃烧弹
                 ThrowIncendiaryGrenade();

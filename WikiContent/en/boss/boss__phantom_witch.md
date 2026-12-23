@@ -13,30 +13,40 @@
 - Status immunities: Bleed, Poison, Electric Shock, Ignite, Disturbance, Pain
 
 ### Phase Thresholds
-- Phase 1: 100% ~ 60% HP (attack interval 1.2s)
-- Phase 2: 60% ~ 25% HP (attack interval 0.85s)
-- Phase 3: below 25% (attack interval 1.1s, last-stand summoning)
+- Phase 1: 100% ~ 60% HP (attack interval 1.0s)
+- Phase 2: 60% ~ 25% HP (attack interval 0.7s)
+- Phase 3: below 25% (attack interval 0.9s, last-stand summoning)
 
 ### Attack Skills
 
 #### Tracked Teleport
 - Her deadliest move: a violet marker appears about 2.2m from you and **follows you for 2 seconds**; when it locks, she blinks there and sweeps.
-- Sweep damage 18, range 3.1m, 170° arc.
+- Sweep damage 52, range 3.6m, 170° arc.
+- **She isn't done after that**: a quick cut follows 0.34s later (36), and in Phase 2 a heavy one after a 0.8s windup (52). Don't rush your counterattack.
 - Keep strafing until it locks, one step isn't enough; don't lead her onto your retreat path.
 
 #### Scythe Sweep (Standalone)
-- Windup 0.35s, damage 18, range 3.1m, 170° arc.
+- Windup 0.35s, damage 52, range 3.6m, 170° arc.
 
 #### Requiem Arc
-- Windup 0.55s, damage 16, 4.8m midrange sector.
+- Windup 0.47s, damage 52, 5.6m midrange sector.
 
 #### Wraith Trail
-- Windup 0.45s (~3m outline warning), two cones: ~3.2m, then **0.3s later** ~3.6m, 18 damage each.
+- Windup about 0.4s, two cones: ~3.7m (36), then **about 0.26s later** ~4.2m (52).
 - Dodging the first and turning back is how the second one gets you.
 
 #### Curse Realm
-- A 1.05s shrinking ring under you, then a damage zone: 15 ghost damage every 0.5s plus curse stacks.
-- Phases 1/2: 4.5m radius, lasts 4 seconds; Phase 3: 3.6m radius, lasts 3 seconds.
+- A 0.9s shrinking ring under you, then a damage zone: 15 ghost damage every 0.5s plus curse stacks.
+- Phases 1/2: 5.2m radius, lasts 4 seconds; Phase 3: 4.2m radius, lasts 3 seconds.
+
+#### Returning Scythe
+- About every 8 seconds she hurls her scythe 9m; it hangs for half a beat, then flies back to her hand. It can hit once each way, 52 damage a hit.
+- Step aside as it goes out. When it stops, the way back lights up on the ground, so step aside again.
+
+#### Curtain Call (ultimate, Phase 2 onward)
+- The light dims and three Witches close in around you. They follow you for 1s, stop, and 0.6s later all three scythes fall, taking 70% of your health through any armor.
+- Only the real one has red light in her eyes. Once they stop, walk out between two of them, or roll as the blades drop.
+- It comes about every 12 seconds and can't be interrupted; she then stands still for 1.5s, so go for the real one.
 
 #### Undead Summoning (Phase 3)
 - 1.0s windup, summons 2 ghost minions (max 2 alive), 150 HP each.
@@ -56,18 +66,18 @@
 ### Tactical Packages
 - Each phase has a fixed bag of moves, drawn at random with no back-to-back repeats, refilled when empty. Counts are fixed; the order isn't.
 
-#### Phase 1 (interval 1.2s)
+#### Phase 1 (interval 1.0s)
 - Tracked Teleport, Requiem Arc and Wraith Trail once each.
 
-#### Phase 2 (interval 0.85s)
+#### Phase 2 (interval 0.7s)
 - Tracked Teleport twice; Requiem + Trail Combo and Curse Realm once each.
 
-#### Phase 3 (interval 1.1s)
+#### Phase 3 (interval 0.9s)
 - Last Breath, Undead Summon, Curse Realm and Minion Retreat once each.
 - Last Breath: a Tracked Teleport, then a cone warning and a wide heavy slash.
 
 ### Openings After Attacks
-- After Tracked Teleport, Requiem Arc and Wraith Trail she stands still about 0.35–0.5s; after the Last Breath slash about 0.7s. Hit back then.
+- After the Tracked Teleport chain, Requiem Arc and Wraith Trail she stands still about 0.35–0.5s; after the Last Breath slash about 0.7s. Hit back then.
 - All of these can be rolled through; Curse Realm can't, walk out of the ring.
 
 ### Drops
@@ -90,7 +100,7 @@
 - Standard BossRush, Infinite Hell: not in the early exclusion list, can appear normally.
 - From Scratch: no Bosses in waves 1–5; eligible from wave 6.
 - Faction War, Blood Hunt: joins the normal draw.
-- Black Market Duck Cup: at most one per team, 930 power, health not scaled; phase 3 minions fight the other side too.
+- Black Market Duck Cup: at most one per team, 930 power, health not scaled; phase 3 minions fight the other side too. No Returning Scythe or Curtain Call, and her moves hit far softer.
 - No Witch-specific achievements; kills advance her Codex entry.
 
 ### Meeting It in Maps

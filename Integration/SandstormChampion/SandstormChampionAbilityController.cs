@@ -66,6 +66,8 @@ namespace BossRush
         private UnityEngine.SceneManagement.Scene _mapScene;
         private float _enrageRadius;
         private IEnumerator _fightRoutine;
+        /// <summary>流沙葬（Integration/BossSignature/Storm）：只有岚潮后的地图版有，征程那只为 null。</summary>
+        private StormChampionBurial _burial;
         private bool _reportedBubbleBreak;
         private bool _reportedSharkBreak;
         private float _nextHurtFxTime;
@@ -144,6 +146,7 @@ namespace BossRush
             _minions = new SandstormChampionMinions();
             _minions.Initialize(boss, this, owner);
             _body = SandstormChampionAssetManager.CreateBody(boss);
+            _burial = StormChampionBurial.For(this, boss, _body, enrageRadius > 0f);
             boss.Health.SetInvincible(true);
             if (!_subscribed)
             {
@@ -255,6 +258,15 @@ namespace BossRush
                     yield return Transition();
                 }
                 if (!IsFighting) break;
+                if (_burial != null && _burial.Due(ratio))
+                {
+                    StopMotion();
+                    CancelNavigation();
+                    yield return _burial.Cast();
+                    _blockedSeconds = 0f;
+                    _lastMotionPosition = _boss != null ? _boss.transform.position : _lastMotionPosition;
+                    continue;
+                }
                 SandstormChampionAttack attack = _attackPattern.Next();
                 ModBehaviour.DevLog(SandstormChampionConfig.LogPrefix + "招式: phase=" + _phase
                     + ", attack=" + attack.Kind + ", count=" + attack.Count + ", enraged=" + _enraged);
@@ -1034,6 +1046,9 @@ namespace BossRush
             float t = d.sqrMagnitude > 0.00001f ? Mathf.Clamp01(Vector3.Dot(p - a, d) / d.sqrMagnitude) : 0f;
             return Vector3.Distance(p, a + d * t);
         }
+
+        /// <summary>这么多秒里碰到它不扣血（流沙葬破沙以后站着喘气那段）。</summary>
+        internal void HoldContact(float seconds) { _nextDamageTime = Mathf.Max(_nextDamageTime, Time.time + seconds); }
 
         internal void HurtPlayer(float damage, Vector3 point)
         {

@@ -82,7 +82,7 @@ namespace BossRush
             new BossRushPackDefinition(BossRushPackIds.SkyIsland, "BossRushPack_SkyIsland", "异象 · 天空岛", "Anomaly · Sky Islands", 1),
             new BossRushPackDefinition(BossRushPackIds.Tidegate, "BossRushPack_Tidegate", "异象 · 潮闸镇", "Anomaly · Tidegate", 1),
             new BossRushPackDefinition(BossRushPackIds.LastShift, "BossRushPack_LastShift", "异象 · 末班编组站", "Anomaly · Last Shift Yard", 1),
-            new BossRushPackDefinition(BossRushPackIds.Moonwatch, "BossRushPack_Moonwatch", "异象 · 望月川", "Anomaly · Moonwatch Vale", 1),
+            new BossRushPackDefinition(BossRushPackIds.Moonwatch, "BossRushPack_Moonwatch", "异象 · 望月川", "Anomaly · Moonwatch Vale", 2),
         };
 
         private static readonly Regex EditionField = new Regex("\"edition\"\\s*:\\s*\"([A-Za-z-]+)\"");

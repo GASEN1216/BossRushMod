@@ -429,7 +429,7 @@ namespace BossRush
             {
                 DamageInfo damage = new DamageInfo(player);
                 damage.damageValue = health.CurrentHealth + health.MaxHealth;
-                damage.ignoreArmor = true;
+                damage.damageType = DamageTypes.realDamage;
                 damage.critRate = 1f;
                 damage.toDamageReceiver = m.Character.mainDamageReceiver;
                 damage.damagePoint = m.Character.transform.position + Vector3.up * 1.4f;

@@ -34,6 +34,7 @@ A smart goblin made by J-Lab. **Your gear-upgrade NPC**: reforging, affix forgin
 - **Shop** (Lv.2) — stock grows with affinity, including Diamond and Cold Quench Fluid; Affix Forge Stones at Lv.10; discounts with affinity
 - **Reforge** (from start) — rerolls the **numbers** on gear
 - **Affix Forging** (from start) — adds affixes that change **behavior**: kill explosions, hit lifesteal, armor thorns
+- **Moonfold** — own a Length of Dragon Spine and a sword-forging option appears when you walk up to him; see "Moonfold"
 - **Quests** (from start) — the Dragonfire Forge series; finish it for dragon-gear blueprints
 
 ::: tip

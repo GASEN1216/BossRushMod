@@ -181,6 +181,9 @@ PERSISTENT = (
 
 # 引用了 HUD 层级常量、但不是屏幕常驻 HUD 的文件。每一条都要写明理由。
 EXCLUDED = {
+    "Integration/NewWeapons/Zheyue/ZheyueScreenFx.cs":
+        "折月收剑到碎裂那几秒的四周暗角（ScreenAmbience）：不是常驻 HUD，看不见时画布关掉；"
+        "显示期间每帧仍跟随 IsOfficialHudHidden 与 IsGamePaused（LateUpdate）",
     "Integration/WishFountain/WishFountainUI.cs":
         "许愿台是玩家主动打开的界面，只借 HudOverlay 当宿主层（HOST_TOPMOST_SORTING_ORDER）",
     "SkyIsland/SkyIslandGates.cs":

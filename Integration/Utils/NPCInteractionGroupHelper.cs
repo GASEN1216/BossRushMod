@@ -13,6 +13,21 @@ namespace BossRush.Utils
     /// </summary>
     public static class NPCInteractionGroupHelper
     {
+        /// <summary>选菜单时认整组，按下交互键后认实际执行的选项。官方结束交互后仍保留上次的 InteractingTarget。</summary>
+        internal static bool HasInteractionFocus(MonoBehaviour movement)
+        {
+            if (!NPCPlayerLookupCache.TryGetPlayerCharacter(out CharacterMainControl player)) return false;
+            CA_Interact action = player.interactAction;
+            if (action == null) return false;
+
+            bool running = action.Running;
+            InteractableBase target = running ? action.InteractingTarget : action.MasterInteractableAround;
+            // 忽略路过时的单项提示（例如同用捏脸移动组件的宠物背包）。
+            if (target == null || (!running && !target.interactableGroup)) return false;
+            // 叮当等把交互组挂在本体，捏脸 NPC 则挂在子物体，任务选项还要再下一层。
+            return target.isActiveAndEnabled && target.transform.IsChildOf(movement.transform);
+        }
+
         /// <summary>
         /// Prepares grouped interaction internals before InteractableBase.Awake touches them.
         /// The game's GetInteractableList() crashes when interactableGroup is true but the private list is still null.

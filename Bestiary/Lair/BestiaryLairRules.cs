@@ -13,8 +13,8 @@
 
 namespace BossRush
 {
-    /// <summary>图钉样式（6.12）：头目朱砂、稀有鎏金、其余暖灰；淡色是没在家的巢穴的位置（画法在 BestiaryMapPins）。</summary>
-    internal enum BestiaryPinStyle { Head = 0, Rare, Other, Faded }
+    /// <summary>图钉样式（6.12）：头目朱砂、稀有鎏金、其余暖灰；淡色是没在家的巢穴的位置；灰青是岚潮占住的（岚眼、岚化首领）。画法在 BestiaryMapPins。</summary>
+    internal enum BestiaryPinStyle { Head = 0, Rare, Other, Faded, Storm }
 
     internal static class BestiaryLairRules
     {
@@ -25,8 +25,6 @@ namespace BossRush
         internal const float TriggerMin = 25f, TriggerMax = 75f;
         /// <summary>翻转前各档的巢穴主生命（档位 1–5；2026-12-18 owner 拍板由 6.2 原表整体下调）。</summary>
         internal static readonly float[] HealthByTier = { 1500f, 2000f, 2500f, 3000f, 4000f };
-        /// <summary>岚化倍数（跟「岚潮生命系数」一起乘）。</summary>
-        internal const float StormHealthFactor = 3f;
         /// <summary>拴绳余量：主角离巢穴超过半径加这么多米，巢穴主就丢下目标回巢。</summary>
         internal const float LeashSlack = 6f;
         internal const float TargetHeight = 3f;
@@ -70,17 +68,25 @@ namespace BossRush
             return distance >= TriggerMin && distance <= TriggerMax;
         }
 
+        // 刷新按玩家到巢心的水平距离判定。收回多留 5 米，避免巢穴主走动或高度差让两条线重叠。
+        internal const float RecallBuffer = 5f;
+        internal static bool NearHome(float dx, float dz)
+        {
+            const float limit = TriggerMax + RecallBuffer;
+            return dx * dx + dz * dz <= limit * limit;
+        }
+
         internal static bool Discovers(float distance)
         {
             return distance <= TriggerMax;
         }
 
-        /// <summary>巢穴主生命：档位 1–5 夹到表里；岚化乘 3 再乘岚潮生命系数（翻转前的不乘系数）。</summary>
+        /// <summary>巢穴主生命：档位 1–5 夹到表里；岚化的九张图一个数（StormBossRules.LairHealth）再乘岚潮生命系数（翻转前的不乘系数）。</summary>
         internal static float HealthOf(int tier, bool storm, float surgeFactor)
         {
             int i = tier < 1 ? 0 : tier > HealthByTier.Length ? HealthByTier.Length - 1 : tier - 1;
             float h = HealthByTier[i];
-            return storm ? h * StormHealthFactor * (surgeFactor > 0f ? surgeFactor : 1f) : h;
+            return storm ? System.Math.Max(h, StormBossRules.LairHealth) * (surgeFactor > 0f ? surgeFactor : 1f) : h;
         }
 
         /// <summary>锈泥团裂出来的小块：底模生命的几倍（第一代扛几枪，第二代一两下）。</summary>

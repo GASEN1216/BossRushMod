@@ -22,6 +22,12 @@ namespace BossRush
         internal static void ModifyFinalDamage(Health health, ref DamageInfo info) { }
     }
 
+    // 减伤算法由 BestiaryRules 跑，这里只核它插得进正式游戏的 Hurt。
+    internal static class BossKillPace
+    {
+        internal static float Shape(Health health, ref DamageInfo info, float damage) { return damage; }
+    }
+
     // IL 接线探针不创建宠物，身份查询保持未上膛；防御行为由 ZombieBossCases 实跑。
     internal static class PetNestCompanionAgent
     {
@@ -93,6 +99,12 @@ internal static class OfficialIlCheck
         int otherFactor, otherSum; string otherFailure;
         if (!SetBonusDamageObservation.TryFindObservationPoint(defenseFirst, out otherFactor, out otherSum, out otherFailure))
             throw new Exception("Zombie defense must coexist in either transpiler order: " + otherFailure);
+        var paced = BossKillPacePatch.Inject(instructions).ToList();
+        if (paced.Count != instructions.Count + 5 || BossKillPacePatch.Inject(defended).Count() != defended.Count + 5
+            || !SetBonusDamageObservation.TryFindObservationPoint(paced, out otherFactor, out otherSum, out otherFailure)
+            || ZombieModeDamageRuntime.InjectBeforeHealthLoss(paced).Count() != paced.Count + 3)
+            throw new Exception("Boss kill pace must inject once into installed IL and coexist in either order: " + otherFailure);
+        Console.WriteLine("PASS: installed official Health.Hurt boss kill pace before damage numbers");
         Console.WriteLine("PASS: installed official Health.Hurt zombie defense before health loss, both transpiler orders");
         File.WriteAllLines("installed-game-hurt-observed-il.txt", transformed.Select((c, i) => i + ": " + c));
         // 大额账户押注的宿主边界：Pay(Cost) 无视 cashAvailable，把现金加入首次预检。

@@ -64,8 +64,7 @@ namespace BossRush
         private readonly int mainScene;
         private readonly int aliveCap;
         private readonly int lootBudget;
-        /// <summary>岚染比例（数据表 stormVariant；P6 StormSurgeVariants.Roll 读）。</summary>
-        private readonly BestiaryStormRatios stormRatios;
+        private readonly StormSurgeField stormField;
         private readonly List<BestiaryFamily> families = new List<BestiaryFamily>();
         private readonly List<List<CharacterRandomPreset>> basesByFamily = new List<List<CharacterRandomPreset>>();
         private readonly int[] pickWeights;
@@ -114,6 +113,8 @@ namespace BossRush
         internal bool AtNightNow { get { return context.AtNight; } }
         internal BestiaryLairs Lairs { get { return lairs; } }
         internal BestiaryHabitats Habitats { get { return habitats; } }
+        /// <summary>岚潮这一趟的落点：岚眼、岚晶簇、沾岚染的原版敌人、岚化首领。</summary>
+        internal StormSurgeField StormField { get { return stormField; } }
 
         /// <summary>本趟有没有掷中的稀有家族。</summary>
         internal bool RareHere
@@ -136,7 +137,6 @@ namespace BossRush
             this.lootBudget = lootBudget;
             // 岚潮后（开图快照）各图 +2、风暴区 +3，仍不超过硬顶，也仍在 BestiaryCeiling 之下（P6）。
             aliveCap = StormSurgeRules.AliveCapOf(biome, StormSurgeState.AfterFlip);
-            stormRatios = catalog.StormRatios;
             int main = -1;
             try
             {
@@ -190,6 +190,7 @@ namespace BossRush
             lairs = new BestiaryLairs(biome, bossIndex >= 0 ? families[bossIndex] : null, bossIndex, seed, lairMemory, pins);
             habitats = new BestiaryHabitats(biome, seed, pins, HabitatBlocks(biome), roster.Points,
                 biome.Official ? (Func<Vector3, string, bool>)HabitatGround : null);
+            stormField = new StormSurgeField(this, habitats, roster, catalog.StormRatios, seed, now);
             OpenMimics();
         }
 
@@ -311,6 +312,7 @@ namespace BossRush
             ecology.Weather = context.Weather;
             ecology.Tick(player, now);
             lairs.Tick(player, playerScene);
+            if (!frozen) stormField.Tick(player, now);
             habitats.Tick();
             DismissOrphans();
             if (frozen)
@@ -453,7 +455,8 @@ namespace BossRush
                 }
                 CharacterMainControl c = member.Character;
                 float d2 = (c.transform.position - at).sqrMagnitude;
-                if (!IsMarchingVisitor(c) && BestiaryRules.FarNow(Biome, d2, FullHealth(c), SameScene(m.Scene, playerScene))) { if (m.FarSince < 0f) m.FarSince = now; }
+                bool nearLair = member.LairRadius > 0f && BestiaryLairRules.NearHome(at.x - member.LairCenter.x, at.z - member.LairCenter.z);
+                if (!IsMarchingVisitor(c) && BestiaryRules.FarNow(Biome, d2, FullHealth(c), SameScene(m.Scene, playerScene), nearLair)) { if (m.FarSince < 0f) m.FarSince = now; }
                 else m.FarSince = -1f;
                 if (BestiaryRules.RecallDue(m.FarSince, now))
                 {
@@ -609,6 +612,8 @@ namespace BossRush
                 return;
             }
             BestiaryNest nest = habitats.NestOf(den);
+            // 醒不醒不从玩家脚下算路：官方导航网铺到崖壁、空气墙外，最短路线常抄场外，会把走得到的窝判成走不到、地图上有标记却是空的
+            // （2026-12-22 零号区实测 14 条真实路线 6 条醒不了）。窝址在数据里逐个漫水核过，这里只核成员落点（TryNestPoint）。
             if (!nest.Woken && !WakeNest(den, nest, now)) return;
             Vector3 position;
             if (!TryNestPoint(center, at, out position)) { lastBlock = BestiarySpawnBlock.NoPoint; return; }
@@ -620,7 +625,7 @@ namespace BossRush
             Spawn(family, PickSource(family), position, habitats.SceneOf(den), Facing(at, position), leader ? null : habitats.LeaderOf(den), 0, habitat: den);
         }
 
-        /// <summary>附近有官方头目时窝隔多久再看一次。</summary>
+        /// <summary>附近有官方头目时，窝隔多久再看一次。</summary>
         private const float BossSnoozeSeconds = 10f;
 
         /// <summary>
@@ -672,6 +677,8 @@ namespace BossRush
                     continue;
                 }
                 if (Mathf.Abs(resolved.y - center.y) > NestHeightTolerance || (resolved - playerAt).sqrMagnitude < min || NearOfficial(resolved)) continue;
+                // 玩家停在窝里时，每秒四个落点都可能太近。只给通过间距检查的落点同步寻路、扫墙。
+                if (!FieldAdventureRoute.IsWalkable(center, resolved)) { unreachable++; continue; }
                 position = resolved;
                 return true;
             }
@@ -742,7 +749,7 @@ namespace BossRush
             packLeft = 0;
         }
 
-        /// <summary>手下刷点：领队身边散列取几个方向，吸到可走面并与领队连通，离玩家不近于官方 25 m（领队那一点已经真算过路）。</summary>
+        /// <summary>手下刷点：领队身边散列取几个方向，吸到可走面、从领队那里真走得到（不隔墙），离玩家不近于官方 25 m。</summary>
         private bool TryFollowerPoint(Vector3 leaderAt, Vector3 playerAt, out Vector3 position)
         {
             position = Vector3.zero;
@@ -752,7 +759,8 @@ namespace BossRush
                 float dx, dz;
                 BestiaryRules.FollowerOffset(Seed, attempts, k, out dx, out dz);
                 Vector3 resolved;
-                if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(leaderAt.x + dx, leaderAt.y, leaderAt.z + dz), leaderAt, 1.5f, 0f, out resolved))
+                if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(leaderAt.x + dx, leaderAt.y, leaderAt.z + dz), leaderAt, 1.5f, 0f, out resolved)
+                    || !FieldAdventureRoute.IsWalkable(leaderAt, resolved))
                 {
                     unreachable++;
                     continue;
@@ -944,8 +952,8 @@ namespace BossRush
                 lastBlock = SpawnBlockNow(habitat: habitat >= 0);
                 CharacterMainControl main;
                 if (lastBlock != BestiarySpawnBlock.None || !TrySpawnPlayer(scene, out main)) return;
-                // P6 岚潮：精英的手下跟着领队，代刷的不另掷。
-                bool storm = StormSurgeVariants.Roll(stormRatios, family, leader, brood.Kind != BestiaryBroodKind.None, Seed, 7919 + spawned * 31 + inFlight);
+                // P6 岚潮：岚眼里的窝整窝岚染，精英的手下跟着领队，代刷的不另算。
+                bool storm = StormSurgeVariants.Roll(family, leader, brood.Kind != BestiaryBroodKind.None, habitat >= 0, habitats.IsEye(habitat));
                 inFlight++;
                 reserved = true;
                 // 1–2. 克隆官方底模，在克隆上调参。名字里必须留着「(Clone)」：BossRush 的 Boss 池扫描靠它跳过运行时克隆（审查 B7）。
@@ -970,7 +978,7 @@ namespace BossRush
                 // 5–6. 定阵营与 §4.5 安全网、换装、体型、身份标记（BestiaryActors.Adopt）。
                 BestiaryMember member = BestiaryActors.Adopt(created, family);
                 if (member == null) return;
-                StormSurgeVariants.OnCreated(created, member, family, source, storm, leader == null, brood.Kind != BestiaryBroodKind.None, Seed, spawned);
+                StormSurgeVariants.OnCreated(created, member, family, source, clone, storm, Seed, spawned);
                 // 巢穴主：停官方 AI、装自制身体；缺资源硬失败，这只不刷（finally 里销毁）。
                 if (boss && !lairs.OnBossCreated(member, created.transform.position)) return;
                 if (!boss && !OnEventCreated(member, family, brood)) return;
@@ -1055,7 +1063,7 @@ namespace BossRush
                 + " garrisonSlots=" + roster.GarrisonSlots + " fromOfficial=" + sourceSpawned[(int)BestiaryPointSource.Official]
                 + " fromGarrison=" + sourceSpawned[(int)BestiaryPointSource.Garrison] + " fromRing=" + sourceSpawned[(int)BestiaryPointSource.Ring]
                 + " fromHaunt=" + sourceSpawned[(int)BestiaryPointSource.Haunt] + " fromHabitat=" + sourceSpawned[(int)BestiaryPointSource.Habitat]
-                + " first=" + firstSource + habitats.Summary() + " lastSpawnAgo=" + (Time.time - lastSpawnAt).ToString("0") + ecology.PlayerSideSummary();
+                + " first=" + firstSource + habitats.Summary() + stormField.Summary() + " lastSpawnAgo=" + (Time.time - lastSpawnAt).ToString("0") + ecology.PlayerSideSummary();
         }
 
         /// <summary>
@@ -1069,6 +1077,7 @@ namespace BossRush
             DisposeMimics();
             ecology.Dispose();
             lairs.Dispose();
+            stormField.Dispose();
             habitats.Dispose();
             DisposeEvents();
             pins.Dispose();

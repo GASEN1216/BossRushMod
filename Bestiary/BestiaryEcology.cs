@@ -235,6 +235,7 @@ namespace BossRush
                 if (!m.Alive) return;
                 ReactToHurt(m, info.fromCharacter, info.isFromBuffOrEffect, Time.time);
                 AbilityStruck(m, info, Time.time);
+                if (m.StormStruck != null) m.StormStruck(info);
                 // 自制身体（巢穴主）不是官方模型，官方受击闪对它不起作用：按「玩家打中普通怪」那一档自己闪、自己抖（6.14）。
                 if (m.Body != null)
                     BestiaryHitFeel.Play(BestiaryHitScene.PlayerHitsMinion, BestiaryHitTier.Light, info.damagePoint, -info.damageNormal,

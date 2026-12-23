@@ -36,6 +36,8 @@ namespace BossRush
         private float nextScan;
         private bool committing;
         private bool sceneLoadingSubscribed;
+        // 叮当自己报到，这里不扫场景：没结婚时叮当不在基地，每秒整场景找一遍就是每秒卡一帧（2026-12-22 玩家反馈）。
+        private readonly List<GoblinInteractable> goblins = new List<GoblinInteractable>();
 
         public override string ModuleName { get { return "DangerousPrototypeCommission"; } }
 
@@ -43,6 +45,20 @@ namespace BossRush
         internal static bool IsUnlocked
         {
             get { return current != null && current.EnsureData() && current.data.Completed; }
+        }
+
+        /// <summary>叮当整理交互组时报到（幂等）；能接委托时由 <see cref="SyncOption"/> 挂上选项。</summary>
+        internal static void RegisterHost(GoblinInteractable goblin)
+        {
+            if (current == null || goblin == null) return;
+            current.goblins.RemoveAll(x => x == null);
+            if (!current.goblins.Contains(goblin)) current.goblins.Add(goblin);
+        }
+
+        /// <summary>局内借测也从这里找叮当。由委托模块维护，使用时仍要检查实例和当前子场景。</summary>
+        internal static IReadOnlyList<GoblinInteractable> RegisteredGoblins
+        {
+            get { return current != null ? current.goblins : null; }
         }
 
         public override void OnAwake(ModBehaviour hostBehaviour)
@@ -102,8 +118,7 @@ namespace BossRush
                 return;
             }
             if (option != null && host != null) return;
-            GoblinInteractable[] goblins = UnityEngine.Object.FindObjectsOfType<GoblinInteractable>();
-            for (int i = 0; i < goblins.Length; i++)
+            for (int i = 0; i < goblins.Count; i++)
             {
                 GoblinInteractable goblin = goblins[i];
                 if (goblin == null || !goblin.gameObject.activeInHierarchy) continue;
@@ -259,6 +274,7 @@ namespace BossRush
             }
             CancelDialogue();
             DetachOption();
+            goblins.Clear();
             if (persistence != null) persistence.Dispose();
             persistence = null;
             data = null;

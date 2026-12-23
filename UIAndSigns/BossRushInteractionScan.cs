@@ -8,10 +8,16 @@ namespace BossRush
 {
     internal sealed partial class UIAndSignsRuntimeModule
     {
+        private readonly List<InteractableBase> baseHubBoats = new List<InteractableBase>();
+        private readonly List<Scene> checkedBoatScenes = new List<Scene>();
+
+        public override void OnSceneLoaded(SceneRuntimeContext context)
+        {
+            ForgetUnloadedBoats();
+        }
+
         /// <summary>
-        /// 查找并注入交互目标
-        /// scanTimes: 扫描次数，<=0 表示无限(不建议)
-        /// Bug #2 修复：成功注入后立即停止扫描
+        /// 在原有重试窗口内等待船点和交互组就绪，任一轮成功即停止。
         /// </summary>
         internal IEnumerator FindInteractionTargets(int scanTimes)
         {
@@ -70,72 +76,72 @@ namespace BossRush
                 return false;
             }
 
+            // 官方 Start 后缀也走这里。即使交互组还没准备好，两个入口下一次都可以再试。
+            if (!baseHubBoats.Contains(interactable)) baseHubBoats.Add(interactable);
             return InjectIntoInteractableBaseGroup_UIAndSigns(interactable);
+        }
+
+        private void ForgetUnloadedBoats()
+        {
+            for (int i = checkedBoatScenes.Count - 1; i >= 0; i--)
+                if (!checkedBoatScenes[i].IsValid() || !checkedBoatScenes[i].isLoaded)
+                    checkedBoatScenes.RemoveAt(i);
+            for (int i = baseHubBoats.Count - 1; i >= 0; i--)
+            {
+                InteractableBase boat = baseHubBoats[i];
+                if (boat == null || boat.gameObject == null || !boat.gameObject.scene.isLoaded)
+                    baseHubBoats.RemoveAt(i);
+            }
+        }
+
+        /// <summary>
+        /// BossRush 与天空岛共享 Start 登记。Mod 晚于官方 Start 加载时，按已加载的基地场景补查一次。
+        /// 空结果也记住，码头子场景后来加载会带来新的 Scene，迟到的交互仍由 Start 直接登记。
+        /// </summary>
+        internal List<InteractableBase> GetBaseHubBoatCandidates()
+        {
+            ForgetUnloadedBoats();
+            if (baseHubBoats.Count > 0) return baseHubBoats;
+
+            bool needsLookup = false;
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Scene scene = SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded || checkedBoatScenes.Contains(scene) ||
+                    !SceneRuntimeGate.IsBaseHubSceneName(scene.name)) continue;
+                checkedBoatScenes.Add(scene);
+                needsLookup = true;
+            }
+            if (!needsLookup) return baseHubBoats;
+
+            foreach (InteractableBase candidate in UnityEngine.Object.FindObjectsOfType<InteractableBase>(true))
+                if (IsBaseHubBoatInteractable(candidate) && candidate.gameObject.scene.isLoaded)
+                    baseHubBoats.Add(candidate);
+            return baseHubBoats;
         }
 
         private bool ScanAndInject()
         {
-            bool anyInjected = false;
             try
             {
-                var activeScene = SceneManager.GetActiveScene();
-                string sceneName = activeScene.name;
-
-                Vector3 targetPos;
-                bool isBaseScene = ModBehaviour.IsBaseHubSceneName(sceneName);
-                bool isArenaScene = sceneName == owner.GetArenaSceneName();
-
-                if (isBaseScene)
-                {
-                    targetPos = owner.UIAndSignsBaseEntryPosition;
-                }
-                else if (isArenaScene)
-                {
-                    return false;
-                }
-                else
-                {
-                    return false;
-                }
-
-                var allInteractables = UnityEngine.Object.FindObjectsOfType<InteractableBase>(true);
+                if (!ModBehaviour.IsBaseHubSceneName(SceneManager.GetActiveScene().name)) return false;
+                Vector3 targetPos = owner.UIAndSignsBaseEntryPosition;
                 InteractableBase boatInteract = null;
                 float boatDistSq = float.MaxValue;
-
-                if (allInteractables != null)
+                foreach (InteractableBase interact in GetBaseHubBoatCandidates())
                 {
-                    foreach (var interact in allInteractables)
-                    {
-                        if (interact == null || interact.gameObject == null) continue;
-                        if (interact is BossRushInteractable) continue;
-
-                        string goName = interact.gameObject.name;
-                        if ((goName != "Interact" && !interact.interactableGroup) || goName.Contains("_")) continue;
-                        float distSq = (interact.transform.position - targetPos).sqrMagnitude;
-
-                        if (distSq >= boatDistSq) continue;
-                        string path = GetGameObjectPath(interact.gameObject);
-                        if (path.IndexOf("Boat", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            boatDistSq = distSq;
-                            boatInteract = interact;
-                        }
-                    }
+                    float distSq = (interact.transform.position - targetPos).sqrMagnitude;
+                    if (distSq >= boatDistSq) continue;
+                    boatDistSq = distSq;
+                    boatInteract = interact;
                 }
-
-                if (boatInteract != null)
-                {
-                    if (owner.TryInjectBaseHubBoatInteractable(boatInteract))
-                    {
-                        anyInjected = true;
-                    }
-                }
+                return boatInteract != null && owner.TryInjectBaseHubBoatInteractable(boatInteract);
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[BossRush] 扫描出错: " + e.Message + "\n" + e.StackTrace);
+                return false;
             }
-            return anyInjected;
         }
 
         /// <summary>

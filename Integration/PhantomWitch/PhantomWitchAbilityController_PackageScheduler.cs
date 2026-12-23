@@ -63,8 +63,12 @@ namespace BossRush
                     continue;
                 }
 
-                currentPackageIndex = DrawNextPackageIndex(sequence);
-                PhantomWitchAttackPackageType packageType = sequence[currentPackageIndex];
+                PhantomWitchAttackPackageType packageType;
+                if (!PickSignature(target, out packageType))
+                {
+                    currentPackageIndex = DrawNextPackageIndex(sequence);
+                    packageType = sequence[currentPackageIndex];
+                }
                 currentTelemetryPackageType = packageType;
                 currentPackageStartedAt = Time.time;
                 currentPackageHadAttackLanded = false;
@@ -98,7 +102,7 @@ namespace BossRush
                     ResumeAI(target);
                 }
 
-                yield return GetCurrentPackageIntervalYield();
+                yield return FightingPlayer(target) ? PlayerIntervalYield() : GetCurrentPackageIntervalYield();
                 attackLoopLastTickTime = Time.time;
             }
 
@@ -146,6 +150,12 @@ namespace BossRush
                 case PhantomWitchAttackPackageType.MinionRetreat:
                     yield return ExecuteMinionRetreatPackage();
                     yield break;
+                case PhantomWitchAttackPackageType.ScytheReturn:
+                    yield return ExecuteScytheReturnPackage();
+                    yield break;
+                case PhantomWitchAttackPackageType.CurtainCall:
+                    yield return ExecuteCurtainCallPackage();
+                    yield break;
                 default:
                     yield return wait05s;
                     yield break;
@@ -177,17 +187,17 @@ namespace BossRush
             TrackEffect(PhantomWitchAssetManager.CreateChannelChargeEffect(
                 bossCharacter.transform.position,
                 1.2f,
-                PhantomWitchConfig.RequiemArcWindup,
+                PhantomWitchConfig.RequiemArcWindup * Haste(target),
                 false));
             // 审查 VB-07：安魂弧同样按判定值（RequiemArcRange / 28° / 前移 1.0）画扇形预警，跟随目标方向。
             TrackEffect(PhantomWitchAssetManager.CreateConeTelegraph(
                 bossCharacter.transform,
                 target != null ? target.transform : null,
-                PhantomWitchConfig.RequiemArcRange,
+                PhantomWitchConfig.RequiemArcRange * Reach(target),
                 28f,
                 1.0f,
-                PhantomWitchConfig.RequiemArcWindup));
-            yield return new WaitForSeconds(PhantomWitchConfig.RequiemArcWindup);
+                PhantomWitchConfig.RequiemArcWindup * Haste(target)));
+            yield return new WaitForSeconds(PhantomWitchConfig.RequiemArcWindup * Haste(target));
 
             if (!CanContinueAttacking())
             {
@@ -203,10 +213,10 @@ namespace BossRush
             TrackEffect(PhantomWitchAssetManager.CreateScytheSweepEffect(
                 origin,
                 forward,
-                PhantomWitchConfig.RequiemArcRange,
+                PhantomWitchConfig.RequiemArcRange * Reach(target),
                 28f));
             DealConeDamage(
-                PhantomWitchConfig.RequiemArcRange,
+                PhantomWitchConfig.RequiemArcRange * Reach(target),
                 28f,
                 PhantomWitchConfig.RequiemArcDamage,
                 true,
@@ -231,7 +241,7 @@ namespace BossRush
 
             PauseAI();
             SetStealthMode(PhantomWitchStealthMode.SemiStealthWindup);
-            float windupDuration = Mathf.Max(PhantomWitchConfig.WraithWindupDuration, PhantomWitchConfig.WraithWindupMinGate);
+            float windupDuration = Mathf.Max(PhantomWitchConfig.WraithWindupDuration * Haste(target), PhantomWitchConfig.WraithWindupMinGate);
             Vector3 lockedForward = ResolveAttackForward(target);
 
             GameObject windupOutline = PhantomWitchAssetManager.CreateWraithWindupOutlineEffect(
@@ -259,17 +269,17 @@ namespace BossRush
             TrackEffect(PhantomWitchAssetManager.CreateConeTelegraph(
                 bossCharacter.transform,
                 wraithTargetTransform,
-                3.2f,
+                3.2f * Reach(target),
                 48f,
                 1.15f,
                 windupDuration));
             TrackEffect(PhantomWitchAssetManager.CreateConeTelegraphOutline(
                 bossCharacter.transform,
                 wraithTargetTransform,
-                3.6f,
+                3.6f * Reach(target),
                 54f,
                 1.0f,
-                windupDuration + PhantomWitchConfig.WraithTrailDelay));
+                windupDuration + PhantomWitchConfig.WraithTrailDelay * Haste(target)));
 
             TrackEffect(PhantomWitchAssetManager.CreateChannelChargeEffect(
                 bossCharacter.transform.position,
@@ -291,17 +301,17 @@ namespace BossRush
             // 旧写法刀光仍按蓄力起点的 lockedForward 画，玩家横移后刀光扫向旧方向、伤害却照样打中。判定一字未改。
             Vector3 releaseForward = ResolveAttackForward(target);
             Vector3 origin = bossCharacter.transform.position + releaseForward * 1.15f;
-            TrackEffect(PhantomWitchAssetManager.CreateHeavySlashEffect(origin, releaseForward, 3.2f));
-            DealConeDamage(3.2f, 48f, PhantomWitchConfig.WraithTrailDamage, true, 1.15f, target);
-            yield return new WaitForSeconds(PhantomWitchConfig.WraithTrailDelay);
+            TrackEffect(PhantomWitchAssetManager.CreateHeavySlashEffect(origin, releaseForward, 3.2f * Reach(target)));
+            DealConeDamage(3.2f * Reach(target), 48f, PhantomWitchConfig.WraithTrailDamage, true, 1.15f, target, BossSignatureRules.QuickDamage);
+            yield return new WaitForSeconds(PhantomWitchConfig.WraithTrailDelay * Haste(target));
 
             if (CanContinueAttacking())
             {
                 ForceScytheAttackAnimation(target);
                 Vector3 secondForward = ResolveAttackForward(target);
                 Vector3 secondOrigin = bossCharacter.transform.position + secondForward * 1.0f;
-                TrackEffect(PhantomWitchAssetManager.CreateScytheSweepEffect(secondOrigin, secondForward, 3.6f, 54f));
-                DealConeDamage(3.6f, 54f, PhantomWitchConfig.WraithTrailDamage, false, 1.0f, target);
+                TrackEffect(PhantomWitchAssetManager.CreateScytheSweepEffect(secondOrigin, secondForward, 3.6f * Reach(target), 54f));
+                DealConeDamage(3.6f * Reach(target), 54f, PhantomWitchConfig.WraithTrailDamage, false, 1.0f, target);
             }
 
             // 两段斩收招硬直
@@ -373,7 +383,7 @@ namespace BossRush
             TrackEffect(PhantomWitchAssetManager.CreateConeTelegraph(
                 bossCharacter.transform,
                 target != null ? target.transform : null,
-                PhantomWitchConfig.HeavyScytheSlashRadius,
+                PhantomWitchConfig.HeavyScytheSlashRadius * Reach(target),
                 PhantomWitchConfig.HeavyScytheSlashHalfAngle,
                 PhantomWitchConfig.HeavyScytheSlashForwardOffset,
                 PhantomWitchConfig.HeavyScytheSlashWindup));
@@ -388,9 +398,9 @@ namespace BossRush
             ForceScytheAttackAnimation(target);
             Vector3 forward = ResolveAttackForward(target);
             Vector3 origin = bossCharacter.transform.position + forward * PhantomWitchConfig.HeavyScytheSlashForwardOffset;
-            TrackEffect(PhantomWitchAssetManager.CreateHeavySlashEffect(origin, forward, PhantomWitchConfig.HeavyScytheSlashRadius));
+            TrackEffect(PhantomWitchAssetManager.CreateHeavySlashEffect(origin, forward, PhantomWitchConfig.HeavyScytheSlashRadius * Reach(target)));
             DealConeDamage(
-                PhantomWitchConfig.HeavyScytheSlashRadius,
+                PhantomWitchConfig.HeavyScytheSlashRadius * Reach(target),
                 PhantomWitchConfig.HeavyScytheSlashHalfAngle,
                 PhantomWitchConfig.HeavyScytheSlashDamage,
                 true,

@@ -198,7 +198,7 @@
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 1
+      "assetVersion": 2
     }
   ],
   "fileOverrides": [
@@ -337,6 +337,30 @@
     {
       "glob": "Assets/entity/modef_fortifications",
       "reason": "Mode F 与丧尸模式工兵流派共用的工事模型；工事包（500037–500040）是物品，行为跟物品走"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_crane_chain.wav",
+      "reason": "岚使兵器的声音借用（StormArmsSound）；兵器归百兽志，物品行为跟着物品走"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_lasso_yank.wav",
+      "reason": "岚使兵器的声音借用（StormArmsSound）；兵器归百兽志，物品行为跟着物品走"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_trap_snap.wav",
+      "reason": "岚使兵器的声音借用（StormArmsSound）；兵器归百兽志，物品行为跟着物品走"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_zip_latch.wav",
+      "reason": "岚使兵器的声音借用（StormArmsSound）；兵器归百兽志，物品行为跟着物品走"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_pounce_land.wav",
+      "reason": "岚使兵器的声音借用（StormArmsSound）；兵器归百兽志，物品行为跟着物品走"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_leaves.wav",
+      "reason": "岚使兵器的声音借用（StormArmsSound）；兵器归百兽志，物品行为跟着物品走"
     }
   ],
   "assetOwners": [
@@ -652,6 +676,18 @@
       "to": 500520,
       "pack": "moonwatch",
       "note": "望月川物品"
+    },
+    {
+      "from": 500521,
+      "to": 500521,
+      "pack": "companions",
+      "note": "孤鹰回旋（老吴任务，捐赠物品）"
+    },
+    {
+      "from": 500522,
+      "to": 500533,
+      "pack": "bestiary",
+      "note": "折月、龙脊、望月、月岚套、召岚铃、岚使的信物与兵器"
     }
   ],
   "duckNpcOwners": [
@@ -799,6 +835,12 @@
       "to": 590349,
       "pack": "moonwatch",
       "note": "望月川外区支线"
+    },
+    {
+      "from": 590370,
+      "to": 590370,
+      "pack": "companions",
+      "note": "老吴任务：孤鹰回旋"
     }
   ],
   "npcQuestChainOwners": [
@@ -884,6 +926,8 @@
     "boss__dragon_king": "arena",
     "boss__phantom_witch": "arena",
     "boss__eclipse_bloom": "arena",
+    "boss__storm_envoys": "bestiary",
+    "boss__stormlord": "bestiary",
     "npc__overview": "core",
     "npc__goblin": "companions",
     "npc__nurse": "companions",
@@ -917,6 +961,10 @@
     "equipment__pass_the_bomb": "sky-island",
     "equipment__silence_bell": "sky-island",
     "equipment__zhurong_flamethrower": "companions",
+    "equipment__deagle_spin_module": "companions",
+    "equipment__storm_arms": "bestiary",
+    "equipment__moonsquall_set": "bestiary",
+    "equipment__moonfold": "bestiary",
     "item__overview": "core",
     "item__key_items": "core",
     "item__npc_items": "companions",
@@ -1072,6 +1120,28 @@
       "needle": "moonwatch_(?:anim|fx)"
     },
     {
+      "unit": "Assets/Moonwatch/moonwatch_surface",
+      "pack": "moonwatch",
+      "files": [
+        "Assets/Moonwatch/moonwatch_surface"
+      ],
+      "via": [
+        "Moonwatch/MoonwatchSurface.cs"
+      ],
+      "needle": "moonwatch_surface"
+    },
+    {
+      "unit": "Assets/Moonwatch/moonwatch_greens.bytes",
+      "pack": "moonwatch",
+      "files": [
+        "Assets/Moonwatch/moonwatch_greens.bytes"
+      ],
+      "via": [
+        "Moonwatch/MoonwatchGreens.cs"
+      ],
+      "needle": "moonwatch_greens"
+    },
+    {
       "unit": "Assets/Moonwatch/Models",
       "pack": "moonwatch",
       "files": [
@@ -1091,7 +1161,8 @@
       ],
       "via": [
         "Moonwatch/MoonwatchSounds.cs",
-        "Audio/BossBgmCoordinator.cs"
+        "Audio/BossBgmCoordinator.cs",
+        "Integration/NewWeapons/StormArms/StormArmsParts.cs"
       ],
       "needle": "\"Sounds\",\\s*\"Moonwatch\"|\"Moonwatch/\""
     },
@@ -1123,9 +1194,10 @@
         "Assets/Bestiary/Hollow"
       ],
       "via": [
-        "Integration/BeastHollow/BeastHollowScenery.cs"
+        "Integration/BeastHollow/BeastHollowScenery.cs",
+        "Integration/BeastHollow/BeastHollowExhibits.cs"
       ],
-      "needle": "Bestiary/Hollow"
+      "needle": "Bestiary/Hollow|BeastHollowScenery\\.ChunkDir"
     },
     {
       "unit": "Assets/arenas/tidegate_raid",

@@ -153,7 +153,7 @@ namespace BossRush
         {
             if (!p.Resting || !p.AI) return;
             if (p.Recalled || p.Siege || p.March != null) { Wake(p); return; }
-            if (region != "main" || distance > Mathf.Max(6, p.AI.sightDistance)) return;
+            if (region != "main" || distance > Mathf.Max(6, p.AI.sightDistance) * (hide != null ? hide.Factor : 1f)) return;
             Vector3 at = player.transform.position;
             var forward = p.Station == 7 ? stations[7].At - p.Home : p.Actor.transform.forward;
             bool clear = Vector3.Dot(forward.normalized, (at - p.Home).normalized) > .15f && Sees(p, at);

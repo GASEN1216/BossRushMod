@@ -64,6 +64,7 @@ namespace BossRush
             }
             PrepareMarket();
             BindErrands();
+            BindFolk();
             BindFindings();
         }
 

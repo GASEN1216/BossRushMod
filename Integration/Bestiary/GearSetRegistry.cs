@@ -18,6 +18,7 @@ namespace BossRush
 
         internal const string Frost = "frost";
         internal const string Thunder = "thunder";
+        internal const string Moonsquall = "moonsquall";
         internal const string Dragon = "dragon";
         internal const string DragonKing = "dragon_king";
 
@@ -27,10 +28,10 @@ namespace BossRush
         internal const string DragonKingHelmToken = "龙王之冕";
         internal const string DragonKingArmorToken = "龙王鳞铠";
 
-        /// <summary>按 TypeID 认的套装：id、头、甲（冰霜、雷霆；百兽志另由 BestiarySetOf 按段算）。</summary>
-        private static readonly string[] TypeIdSetIds = { Frost, Thunder };
-        private static readonly int[] TypeIdSetHelmets = { FrostThunderSetConfig.FROST_HELMET_ID, FrostThunderSetConfig.THUNDER_HELMET_ID };
-        private static readonly int[] TypeIdSetArmors = { FrostThunderSetConfig.FROST_ARMOR_ID, FrostThunderSetConfig.THUNDER_ARMOR_ID };
+        /// <summary>按 TypeID 认的套装：id、头、甲（冰霜、雷霆、月岚；百兽志另由 BestiarySetOf 按段算）。</summary>
+        private static readonly string[] TypeIdSetIds = { Frost, Thunder, Moonsquall };
+        private static readonly int[] TypeIdSetHelmets = { FrostThunderSetConfig.FROST_HELMET_ID, FrostThunderSetConfig.THUNDER_HELMET_ID, BossRushItemIds.MoonsquallHelm };
+        private static readonly int[] TypeIdSetArmors = { FrostThunderSetConfig.FROST_ARMOR_ID, FrostThunderSetConfig.THUNDER_ARMOR_ID, BossRushItemIds.MoonsquallArmor };
 
         /// <summary>按 TypeID 认的套装是否穿齐（原式：helmetId == 头 && armorId == 甲）。不认识的套装 id 返回 false。</summary>
         internal static bool IsWorn(string setId, int helmetId, int armorId)

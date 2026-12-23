@@ -6,8 +6,8 @@
 //             把主角或随从打出的伤害记进这一趟的内存（StormHurtMemory，按实例 id）；换关卡、模块销毁时退订并清空。不写存档，
 //             不新增全局订阅（计划 13.4）。
 //   倒下      官方 CharacterMainControl.OnDead 前缀（Patches/Combat/CharacterOnDeadPatch.cs）第一段之后一行转进 OnCharacterDead：
-//             名字键不对就只看一眼「这一趟是不是岚潮后」（翻转前 O(1) 返回；岚潮后的官方杂兵在白名单图里倒下掉岚晶 30%，
-//             名册 2.5 / 计划 6.4，谁打倒的都掉，材料照掉）；对上了先记开图快照（StormSurgeState.Observe，保证击杀那一趟仍按翻转前），再按纯判据
+//             先转给这一趟的 StormSurgeField.OnDown（沾岚染的原版敌人、岚化首领掉岚晶）；名字键不对就到此为止；
+//             对上了先记开图快照（StormSurgeState.Observe，保证击杀那一趟仍按翻转前），再按纯判据
 //             StormSurgeRules.JudgeFlip 判，成立就 BestiaryLedger.TryFlipWorldStage(主场景)（只 0 → 1，回基地经存档协调器落盘）。
 //             官方致命一击先发死亡、后发受伤，所以「这一下」由 dmgInfo 看，「之前」由打伤记录看。
 //   演出      翻转后几秒起，一次只演一件事（PC2，计划 6.1 / 13.5）：
@@ -19,8 +19,6 @@
 //   风痕      岚潮后、暴风天每趟一只（StormSurgeRules.WindscarDue，按这一趟实际刷成的计数；挡住了每秒再试）。缺模型就硬失败：
 //             不刷、记一次 [ERROR]、不换别的模型（计划 13.4）；模型在就交给 BestiaryRaid.TrySpawnWindscar（BestiaryRaidWindscar.cs），
 //             走百兽志同一个 Spawn（StormSurge/ 里不自己造角色）。
-//   补加强    官方刷怪根在关卡初始化时就开刷，早于出击状态建立：写入点那时记下的官方杂兵（DeferBuff），出击状态建立后的第一次 Tick
-//             按同一个门补上（DrainPendingBuff）；换关卡清空，不跨图。
 // ============================================================================
 
 using System;
@@ -55,12 +53,8 @@ namespace BossRush
             }
         }
 
-        /// <summary>出击状态建立前就造出来的官方杂兵，最多记这么多（一张官方图开局约 60–90 个角色）。</summary>
-        internal const int PendingBuffCap = 256;
-
         private readonly StormHurtMemory hurt = new StormHurtMemory();
         private readonly List<HurtWatch> watches = new List<HurtWatch>(2);
-        private readonly List<CharacterMainControl> pendingBuff = new List<CharacterMainControl>(64);
         private ModBehaviour owner;
         /// <summary>出击判据只有一个入口（P7 合并：`BestiaryModMapGuard` B 节），岚潮经模块的 `OfficialRaidNow` 问。</summary>
         private BestiaryRuntimeModule gate;
@@ -79,11 +73,6 @@ namespace BossRush
         /// <summary>这一趟风痕的门开过几次、最近一次的结果（missing_model，或 BestiaryRaid.TrySpawnWindscar 的结果；F3 读数）。</summary>
         internal int WindscarTried { get { return windscarTried; } }
         internal string WindscarResult;
-        /// <summary>这一趟补上的官方杂兵加强只数（F3 读数）。</summary>
-        internal int PendingBuffed;
-        /// <summary>这一趟岚潮后倒下的合格官方杂兵、掉出的岚晶叠数（F3 读数）。</summary>
-        internal int OfficialDowns, OfficialCrystals;
-
         internal void Attach(ModBehaviour host, BestiaryRuntimeModule module)
         {
             owner = host;
@@ -131,45 +120,17 @@ namespace BossRush
             hurt.Clear();
         }
 
-        /// <summary>换关卡就清这一趟的打伤记录、待补的加强与风痕计数（离开地图清空）。</summary>
+        /// <summary>换关卡就清这一趟的打伤记录与风痕计数（离开地图清空）。</summary>
         private void EnsureLevel()
         {
             LevelManager now = LevelManager.Instance;
             if (ReferenceEquals(now, level)) return;
             Unwatch();
-            pendingBuff.Clear();
             level = now;
             presentAt = thunderAt = bannerAt = -1f;
             windscarTried = 0;
             windscarModel = 0;
             WindscarResult = null;
-            PendingBuffed = 0;
-            OfficialDowns = 0;
-            OfficialCrystals = 0;
-        }
-
-        // ---------------- 补加强（出击状态建立前造出来的官方杂兵） ----------------
-
-        /// <summary>写入点在出击状态建立前收到的官方杂兵（世界已翻转、合格）：记下，等出击状态建立。</summary>
-        internal void DeferBuff(CharacterMainControl c)
-        {
-            EnsureLevel();
-            if (c != null && pendingBuff.Count < PendingBuffCap) pendingBuff.Add(c);
-        }
-
-        /// <summary>出击状态建立了就按同一个门（白名单图、世界阶段）一次补完；模式占了图就一直不补，换关卡清空。</summary>
-        private void DrainPendingBuff()
-        {
-            if (pendingBuff.Count == 0 || !NormalRaid()) return;
-            bool buff = StormSurgeRules.ShouldBuff(StormSurgeState.AfterFlip, true, MultiSceneCore.MainSceneID);
-            for (int i = 0; i < pendingBuff.Count; i++)
-            {
-                CharacterMainControl c = pendingBuff[i];
-                if (!buff || c == null || c.Health == null || c.Health.IsDead) continue;
-                try { if (StormSurgeBuff.TryBuffOfficialGrunt(c)) PendingBuffed++; }
-                catch (Exception e) { ModBehaviour.DevLog(BestiaryData.LogPrefix + "[岚潮] 补加强出错: " + e.Message); }
-            }
-            pendingBuff.Clear();
         }
 
         // ---------------- 倒下 ----------------
@@ -177,37 +138,19 @@ namespace BossRush
         /// <summary>官方 OnDead 前缀转进来（每个角色倒下都过一次）：名字键不对 O(1) 返回。</summary>
         internal static void OnCharacterDead(CharacterMainControl character, DamageInfo dmgInfo)
         {
+            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+            // 掉岚晶出错不许连累下面的翻转判据，两段各自兜住。
+            try { if (module != null && module.Raid != null) module.Raid.StormField.OnDown(character); }
+            catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "[岚潮] 沾岚染的倒下结算出错: " + e.Message); }
             try
             {
                 CharacterRandomPreset preset = character != null ? character.characterPreset : null;
-                if (preset != null && preset.isBoss) StormSurgeMapBuff.OnOfficialBossDead(character);
-                if (preset == null || !string.Equals(preset.nameKey, StormSurgeRules.FlipBossNameKey, StringComparison.Ordinal))
-                {
-                    if (preset != null && StormSurgeState.AfterFlip) OfficialGruntDown(character);
-                    return;
-                }
-                BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
+                if (preset == null || !string.Equals(preset.nameKey, StormSurgeRules.FlipBossNameKey, StringComparison.Ordinal)) return;
                 if (module != null) module.Surge.JudgeAndFlip(character, dmgInfo);
             }
             catch (Exception e)
             {
                 Debug.LogWarning(BestiaryData.LogPrefix + "[岚潮] 翻转判据出错（这次不翻）: " + e.Message);
-            }
-        }
-
-        /// <summary>岚潮后的官方杂兵倒下（同一个加强门：合格、正常出击、白名单图）：按掉落规则的 OfficialGrunt 掷一次岚晶。</summary>
-        private static void OfficialGruntDown(CharacterMainControl c)
-        {
-            if (!StormSurgeBuff.Eligible(c) || !StormSurgeBuff.InBuffRaid()) return;
-            // 玩家把原版地图敌人加强拉到 0：没有加强，也就没有这份额外的岚晶
-            if (!(StormSurgeBuff.OfficialStrength() > 0f)) return;
-            var context = new BestiaryDropContext { Source = BestiaryDropSource.OfficialGrunt, Biome = -1, AfterFlip = true };
-            int dropped = BestiaryDrops.Grant(context, c.transform.position);
-            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
-            if (module != null)
-            {
-                module.Surge.OfficialDowns++;
-                module.Surge.OfficialCrystals += dropped;
             }
         }
 
@@ -245,7 +188,6 @@ namespace BossRush
         internal void Tick(BestiaryRaid raid, float now)
         {
             EnsureLevel();
-            DrainPendingBuff();
             PresentStep(now);
             BestiaryFxSurgeCloud.Sync(raid != null && StormSurgeState.AfterFlip);
             if (raid != null && StormSurgeRules.WindscarDue(StormSurgeState.AfterFlip, StormSurgeVariants.CurrentWeather(),
@@ -326,7 +268,6 @@ namespace BossRush
         internal void Shutdown()
         {
             Unwatch();
-            pendingBuff.Clear();
             level = null;
             presentAt = thunderAt = bannerAt = -1f;
             windscarTried = 0;
@@ -338,7 +279,7 @@ namespace BossRush
         internal string Describe()
         {
             return "surge " + StormSurgeState.Describe() + " watches=" + watches.Count + " hurt=" + hurt.Count + " flips=" + Flips
-                + " pending=" + pendingBuff.Count + " buffed_late=" + PendingBuffed + " grunt_downs=" + OfficialDowns + "/" + OfficialCrystals + " windscar=" + windscarTried + "/" + (WindscarResult ?? "none")
+                + " windscar=" + windscarTried + "/" + (WindscarResult ?? "none")
                 + " present=" + Presented + "/" + Thunders + "/" + Banners
                 + " last=" + LastVerdict + (LastDetail != null ? " (" + LastDetail + ")" : string.Empty);
         }

@@ -241,6 +241,7 @@ namespace BossRush
     public static class FenHuangComboDamagePatch
     {
         private static readonly Collider[] halberdHitBuffer = new Collider[6];
+        private static readonly DamageReceiver[] halberdDone = new DamageReceiver[6];
 
         [HarmonyPrefix]
         public static bool Prefix(ItemAgent_MeleeWeapon __instance)
@@ -319,6 +320,7 @@ namespace BossRush
                 damageReceiverRadius = holder.characterModel.damageReceiverRadius;
             }
 
+            int done = 0;
             for (int i = 0; i < hitCount; i++)
             {
                 Collider collider = halberdHitBuffer[i];
@@ -343,7 +345,9 @@ namespace BossRush
                     }
                 }
 
-                Vector3 hitDirection = collider.transform.position - holder.transform.position;
+                // 长虫、岚君一个受击体挂着一串球：按球心判够不够得着，一挥只算一次
+                Vector3 contact = BestiaryLairAct.MeleeContactPosition(collider);
+                Vector3 hitDirection = contact - holder.transform.position;
                 hitDirection.y = 0f;
                 float hitDistance = hitDirection.magnitude;
                 if (hitDistance > 0.0001f)
@@ -362,6 +366,13 @@ namespace BossRush
                     continue;
                 }
 
+                if (System.Array.IndexOf(halberdDone, receiver, 0, done) >= 0)
+                {
+                    continue;
+                }
+
+                halberdDone[done++] = receiver;
+
                 DamageInfo damageInfo = new DamageInfo(holder);
                 damageInfo.damageValue = comboDamage * melee.CharacterDamageMultiplier;
                 damageInfo.armorPiercing = melee.ArmorPiercing;
@@ -369,7 +380,7 @@ namespace BossRush
                 damageInfo.critRate = melee.CritRate * (1f + melee.CharacterCritRateGain);
                 damageInfo.crit = -1;
                 damageInfo.damageNormal = -holder.modelRoot.right;
-                damageInfo.damagePoint = collider.transform.position - hitDirection * 0.2f;
+                damageInfo.damagePoint = contact - hitDirection * 0.2f;
                 damageInfo.damagePoint.y = melee.transform.position.y;
                 damageInfo.fromWeaponItemID = item.TypeID;
                 damageInfo.bleedChance = melee.BleedChance;

@@ -312,8 +312,7 @@ namespace BossRush
                 }
                 
                 string content = File.ReadAllText(contentPath, Encoding.UTF8);
-                if (entryId == "system__achievements_list" && !MoonwatchRaidScene.Enabled)
-                    content = PublishedAchievements(content);
+                if (entryId == "system__achievements_list" && !MoonwatchRaidScene.Enabled) content = PublishedAchievements(content);
                 // 拆分版：这页写的内容所在包没生效时，页顶标一行要订阅哪个包，页面照常能看
                 string pack = BossRushPacks.PackOfWikiEntry(entryId);
                 if (!BossRushPacks.IsOn(pack))

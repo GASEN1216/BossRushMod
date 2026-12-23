@@ -33,6 +33,7 @@
     <Compile Include="../../../Bestiary/BestiaryWeaponRules.cs" />
     <Compile Include="../../../Bestiary/Critters/BestiaryCritterCatalog.cs" />
     <Compile Include="../../../Bestiary/StormSurge/StormSurgeRules.cs" />
+    <Compile Include="../../../Integration/BossSignature/Storm/StormBossRules.cs" />
     <Compile Include="../../../Bestiary/BestiaryRules.cs" />
     <Compile Include="../../../Bestiary/BestiaryEcologyRules.cs" />
     <Compile Include="../../../Bestiary/Consumables/BestiaryConsumableRules.cs" />

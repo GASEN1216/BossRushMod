@@ -584,6 +584,12 @@ namespace BossRush
                 FallbackLoader = delegate(int typeId) { return ZhurongBlueprint.EnsureRuntimeRegistration(); }
             }, BossRushItemIds.ZhurongBlueprint);
 
+            // 沙漠之鹰转枪模组：克隆官方「格力克三连发模组」，零新增 bundle；它会随存档插在沙漠之鹰的特殊槽里，漏登记时重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return DeagleSpinItem.EnsureRuntimeRegistration(); }
+            }, BossRushItemIds.DeagleSpinModule);
+
             // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图：克隆官方蓝图 286 / 配方 396 / 设计图 1511，零新增 bundle；
             // 漏登记时背包里还没录入的蓝图重启后会退化成官方 FallbackItem。
             Add(plans, new RegistrationPlan
@@ -606,6 +612,23 @@ namespace BossRush
             {
                 FallbackLoader = delegate(int typeId) { return AstralStaffWeaponConfig.EnsureRuntimeRegistration(); }
             }, BossRushItemIds.AstralStaff);
+
+            // 折月与一截龙脊：没有 bundle，只走克隆兜底；漏登记时重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return ZheyueWeaponConfig.EnsureRuntimeRegistration(); }
+            }, BossRushItemIds.Zheyue);
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return ZheyueWeaponConfig.EnsureSpineRegistration(); }
+            }, BossRushItemIds.DragonSpine);
+
+            // 岚使三把武器、望月、月岚盔甲、三样信物、召岚铃：模型同在 bestiary_gear，先载包再克隆官方同类；漏登记时重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                EquipmentBundles = new string[] { BestiaryItems.GearBundleName },
+                FallbackLoader = StormArmsConfig.EnsureRegistered
+            }, StormArmsConfig.TypeIds());
 
             Add(plans, SplitWeaponPlan("viperdagger_melee_model", "viperdagger_item",
                 NewWeaponIds.ViperDaggerModelBaseName, true, EnsureNewWeaponPlaceholder), NewWeaponIds.ViperDaggerTypeId);

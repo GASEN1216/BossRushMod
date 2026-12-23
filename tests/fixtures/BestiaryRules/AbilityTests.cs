@@ -268,6 +268,44 @@ internal static partial class Program
             "上限为 0 或没有招式不打伤害");
         var over = new BestiaryAbility { Damage = 0.9f };
         Check(Near(BestiaryAbilityRules.DamageFor(over, 100f, 1, 1f, true), 100f * 0.2f * 0.8f), "比例超过上限也按 20% 算");
+        ArmoredDamage();
+    }
+
+    /// <summary>护甲生效（2026-12-23）：打玩家是固定伤害、过官方护甲公式。拿真实家族表逐个算。</summary>
+    private static void ArmoredDamage()
+    {
+        Check(BestiaryAbilityRules.GearArmor(1) == 2f && BestiaryAbilityRules.GearArmor(3) == 4f && BestiaryAbilityRules.GearArmor(5) == 6f
+            && BestiaryAbilityRules.GearHealth(1) == 40f && BestiaryAbilityRules.GearHealth(5) == 47f, "各档该有的护甲 2–6 级、生命 40–47");
+        BestiaryCatalogData data = BestiaryCatalog.BuiltIn();
+        int hitting = 0;
+        foreach (BestiaryFamily f in data.Families)
+        {
+            BestiaryAbility a = BestiaryAbilityRules.Find(f.Ability);
+            if (a == null || !(a.Damage > 0f)) continue;
+            hitting++;
+            foreach (BestiaryBiome biome in data.Biomes)
+            {
+                if (f.Biome != biome.Id && f.Slot != BestiarySlot.Event) continue;
+                int tier = biome.Tier;
+                float armor = BestiaryAbilityRules.GearArmor(tier), health = BestiaryAbilityRules.GearHealth(tier);
+                float raw = BestiaryAbilityRules.DamageToPlayer(a, tier, new BestiaryMight(f.Damage, 0f));
+                float storm = BestiaryAbilityRules.DamageToPlayer(a, tier, new BestiaryMight(f.Damage, 1f));
+                float before = BestiaryAbilityRules.DamageFor(a, health, tier, f.Damage, true);
+                float fit = raw * StormSurgeRules.ArmorFactor(armor, 0f);
+                Check(fit <= before + 1e-3f && fit > before - 1f, "穿到位的人挨这一下和改之前一样: " + f.Id);
+                Check(raw * StormSurgeRules.ArmorFactor(armor + 2f, 0f) < fit * 0.86f, "多两级甲至少少挨一成四: " + f.Id);
+                Check(raw < health && storm < 47f, "光着身子也没有一下倒的: " + f.Id);
+                Check(storm >= raw - 1e-3f, "岚染的只会更疼: " + f.Id);
+                Check(Near(storm * StormSurgeRules.ArmorFactor(6f, 0f), BestiaryAbilityRules.DamageFor(a, 47000f, tier, f.Damage, true) / 1000f),
+                    "岚染的一律按 6 级甲、47 血算: " + f.Id);
+            }
+        }
+        Check(hitting >= 40, "真算过一批会伤人的家族: " + hitting);
+        BestiaryAbility rod = BestiaryAbilityRules.Find("rod_lightning");
+        Check(Near(BestiaryAbilityRules.DamageToPlayer(rod, 5, new BestiaryMight(1f, 0f)), 0.144f * 47f * 4f), "风暴区落雷：六级甲掉 6.8、过甲前 27");
+        Check(BestiaryAbilityRules.DamageToPlayer(BestiaryAbilityRules.Find("frost_aura"), 4, new BestiaryMight(1f, 1f)) == 0f
+            && BestiaryAbilityRules.DamageToPlayer(null, 4, new BestiaryMight(1f, 0f)) == 0f, "不伤人的招还是不伤人");
+        Check(Near(BestiaryAbilityRules.Geared(0.16f, 3, 0f), 0.16f * 43.5f * 3f), "望月川头目：4 级甲掉一成六");
     }
 
     private static bool Near(float a, float b) { return Math.Abs(a - b) < 1e-3f; }

@@ -186,8 +186,10 @@ class PlayerStorage
 class PlayerStorageBuffer
 {
     public static PlayerStorageBuffer Instance = new PlayerStorageBuffer();
+    public static int Saves;
     public static void SaveBuffer()
     {
+        Saves++;
         SavesSystem.Save("Courier", 0);
         SavesSystem.Save("PlayerStorage_Buffer", new List<ItemStatsSystem.Data.ItemTreeData>(PlayerStorage.IncomingItemBuffer));
     }

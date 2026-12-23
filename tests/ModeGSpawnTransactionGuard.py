@@ -37,6 +37,9 @@ HURT_OWNERS = {
     # 死亡 / 受伤广播逐订阅者异常隔离的 transpiler（2026-11-06）：只把三处广播 Invoke 原地换成
     # 等栈形的隔离调用，不改准入 / 事务深度 / 伤害 / 返回值；契约由 DeathBroadcastIsolationGuard 钉住。
     "Patches/Combat/DeathBroadcastIsolationPatch.cs": "HealthDeathBroadcastIsolationPatch",
+    # 自定义 Boss 按预定击杀时长减伤的 transpiler（2026-12-23）：只在护甲之后、元素循环之前改那一个局部变量，
+    # 不改准入 / 事务深度 / 返回值；契约由 BossKillPaceGuard 钉住。
+    "Patches/Combat/BossKillPacePatch.cs": "BossKillPacePatch",
 }
 HURT_PATCH_RE = re.compile(
     r'\[HarmonyPatch\s*\(\s*typeof\s*\(\s*(?:global::)?Health\s*\)\s*,\s*'

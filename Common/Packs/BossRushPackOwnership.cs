@@ -76,6 +76,8 @@ namespace BossRush
             new IdRange(500467, 500470, BossRushPackIds.Companions),  // 阿稳设计图
             new IdRange(500471, 500482, BossRushPackIds.SkyIsland),  // 天空岛居民配方与蓝图
             new IdRange(500483, 500520, BossRushPackIds.Moonwatch),  // 望月川物品
+            new IdRange(500521, 500521, BossRushPackIds.Companions),  // 孤鹰回旋（老吴任务，捐赠物品）
+            new IdRange(500522, 500533, BossRushPackIds.Bestiary),  // 折月、龙脊、望月、月岚套、召岚铃、岚使的信物与兵器
         };
 
         private static readonly IdRange[] QuestOwners =
@@ -99,6 +101,7 @@ namespace BossRush
             new IdRange(590219, 590223, BossRushPackIds.Bestiary),  // 考古学家百兽志任务
             new IdRange(590224, 590299, BossRushPackIds.Companions),  // NPC 委托号段；实际归属按任务链给予者，见 npcQuestChainOwners
             new IdRange(590300, 590349, BossRushPackIds.Moonwatch),  // 望月川外区支线
+            new IdRange(590370, 590370, BossRushPackIds.Companions),  // 老吴任务：孤鹰回旋
         };
 
         private static readonly PrefixOwner[] DuckNpcOwners =
@@ -134,6 +137,8 @@ namespace BossRush
             new PrefixOwner("boss__dragon_king", BossRushPackIds.Arena),
             new PrefixOwner("boss__phantom_witch", BossRushPackIds.Arena),
             new PrefixOwner("boss__eclipse_bloom", BossRushPackIds.Arena),
+            new PrefixOwner("boss__storm_envoys", BossRushPackIds.Bestiary),
+            new PrefixOwner("boss__stormlord", BossRushPackIds.Bestiary),
             new PrefixOwner("npc__goblin", BossRushPackIds.Companions),
             new PrefixOwner("npc__nurse", BossRushPackIds.Companions),
             new PrefixOwner("npc__courier", BossRushPackIds.Companions),
@@ -165,6 +170,10 @@ namespace BossRush
             new PrefixOwner("equipment__pass_the_bomb", BossRushPackIds.SkyIsland),
             new PrefixOwner("equipment__silence_bell", BossRushPackIds.SkyIsland),
             new PrefixOwner("equipment__zhurong_flamethrower", BossRushPackIds.Companions),
+            new PrefixOwner("equipment__deagle_spin_module", BossRushPackIds.Companions),
+            new PrefixOwner("equipment__storm_arms", BossRushPackIds.Bestiary),
+            new PrefixOwner("equipment__moonsquall_set", BossRushPackIds.Bestiary),
+            new PrefixOwner("equipment__moonfold", BossRushPackIds.Bestiary),
             new PrefixOwner("item__npc_items", BossRushPackIds.Companions),
             new PrefixOwner("item__mode_f_items", BossRushPackIds.Challenge),
             new PrefixOwner("system__death_wraith", BossRushPackIds.DeathWraith),

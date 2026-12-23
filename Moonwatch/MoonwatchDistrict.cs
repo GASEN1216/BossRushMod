@@ -94,6 +94,14 @@ namespace BossRush
         private readonly List<Light> hopperLamps = new List<Light>();
         // 副图（导流洞、厂房内层、外区地下）灯位表的灯，走环境着色器灯数组；Session.Build 创建、Cleanup 释放。
         private MoonwatchLamps lamps;
+        private MoonwatchNightLamps nightLamps;
+        private float litTo = float.PositiveInfinity;
+
+        private void LightStreets()
+        {
+            nightLamps = new MoonwatchNightLamps(root.transform);
+            lamps.Join(nightLamps);
+        }
         internal bool HasTunnelChart { get; private set; }
 
         private void BindDistrict()
@@ -239,6 +247,8 @@ namespace BossRush
             }
             Transform pole = powerLine.Find("pole_" + (++nextPole).ToString("D2"));
             relayDue += .2f;
+            // 坝顶路灯跟着电杆一盏盏亮过去。
+            litTo = pole && nextPole < powerLine.childCount ? pole.position.x : float.NegativeInfinity;
             if (!pole)
             {
                 ModBehaviour.DevLog("[Moonwatch] 缺电杆 " + nextPole);
@@ -270,6 +280,7 @@ namespace BossRush
             {
                 if (outside || lightRegion == "main" || lightRegion == null) SetInteriorWeather(!outside);
                 lightRegion = region;
+                finish?.Show(region);
                 foreach (var lamp in hopperLamps) lamp.enabled = region == "conveyor";
                 var marker = root.transform.Find("Navigation/" + region + "/Map");
                 var dim = marker ? marker.Find("dim") : null;
@@ -277,6 +288,7 @@ namespace BossRush
                     ? 0 : marker && marker.Find("dark") ? .12f : 1;
             }
             SetDarkRoom(outOfPower || cinema || region == "air_raid" || region == "G" && tripped);
+            if (outside) nightLamps?.Refresh(MoonwatchNightLamps.Night((float)GameClock.TimeOfDay.TotalHours), Powered, powerLine ? litTo : float.NegativeInfinity, TourLit);
             // 必须排在 SetTunnelLight 之后：同一帧里后写的全局量为准，人防由 SetTunnelLight 独占（MoonwatchLampTableGuard）。
             lamps?.Apply(region, at, Powered, tripped, InspectionUnit);
         }

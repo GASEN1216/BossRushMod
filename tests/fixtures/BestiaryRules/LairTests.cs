@@ -49,7 +49,6 @@ internal static partial class Program
         float[] hp = BestiaryLairRules.HealthByTier;
         Check(hp.Length == 5 && hp[0] == 1500f && hp[1] == 2000f && hp[2] == 2500f && hp[3] == 3000f && hp[4] == 4000f,
             "巢穴主生命 1500 / 2000 / 2500 / 3000 / 4000（2026-12-18 owner 下调）");
-        Check(BestiaryLairRules.StormHealthFactor == 3f, "岚化 ×3");
     }
 
     private static void LairHomeRoll()
@@ -78,6 +77,23 @@ internal static partial class Program
         Check(!BestiaryLairRules.InTriggerBand(24.9f) && BestiaryLairRules.InTriggerBand(25f) && BestiaryLairRules.InTriggerBand(75f)
               && !BestiaryLairRules.InTriggerBand(75.1f), "刷怪带含两端");
         Check(BestiaryLairRules.Discovers(75f) && !BestiaryLairRules.Discovers(75.1f), "走到 75 m 内算发现");
+
+        // J-Lab 的 jl_nest_08 离培养舱 72.2 米，站着不动也曾每隔几秒销毁、重造一次巢穴主。
+        var catalog = BestiaryCatalog.BuiltIn();
+        var lab = catalog.BiomeForScene("Level_JLab_Main");
+        const float dx = 27.09f + 44.5f, dz = -38.58f + 29.05f;
+        float d2 = dx * dx + dz * dz;
+        Check(BestiaryLairRules.InTriggerBand((float)Math.Sqrt(d2)) && BestiaryRules.FarNow(lab, d2, true, true)
+            && !BestiaryRules.FarNow(lab, d2, true, true, BestiaryLairRules.NearHome(dx, dz)), "培养舱刷新带内保留巢穴主，普通成员仍按地图收回");
+        foreach (var biome in catalog.Biomes)
+        {
+            // 角色在巢外侧，离玩家比巢心再远 10 米。必须仍按巢心判缓冲。
+            Check(!BestiaryRules.FarNow(biome, 90f * 90f, true, true, BestiaryLairRules.NearHome(80f, 0f))
+                && BestiaryRules.FarNow(biome, 90f * 90f, true, true, BestiaryLairRules.NearHome(80.1f, 0f)),
+                biome.Id + " 巢穴主在触发圈外多留 5 米");
+            Check(BestiaryRules.FarNow(biome, 0f, true, false, true) && BestiaryRules.FarNow(biome, 101f * 101f, true, true, true),
+                biome.Id + " 缓冲不跨子场景或突破休眠上限");
+        }
         BestiaryPinStyle style;
         Check(BestiaryLairRules.PinOf(true, false, false, out style) && style == BestiaryPinStyle.Head, "在家不用先发现就标朱砂（Q35）");
         Check(BestiaryLairRules.PinOf(false, false, true, out style) && style == BestiaryPinStyle.Faded, "不在家、发现过：淡色");
@@ -97,8 +113,8 @@ internal static partial class Program
         Check(BestiaryLairRules.HealthOf(1, false, 1f) == 1500f && BestiaryLairRules.HealthOf(5, false, 1f) == 4000f, "按档位取表");
         Check(BestiaryLairRules.HealthOf(0, false, 1f) == 1500f && BestiaryLairRules.HealthOf(9, false, 1f) == 4000f, "档位夹到 1–5");
         Check(BestiaryLairRules.HealthOf(4, false, 1f) == 3000f, "档位 4（漂浮培养舱、冰层蠕虫）3000");
-        Check(BestiaryLairRules.HealthOf(5, true, 1f) == 12000f && BestiaryLairRules.HealthOf(1, true, 1f) == 4500f, "岚化 ×3：4500–12000");
-        Check(BestiaryLairRules.HealthOf(3, true, 0.5f) == 3750f && BestiaryLairRules.HealthOf(3, false, 0.5f) == 2500f, "岚潮生命系数只乘岚化的");
+        Check(BestiaryLairRules.HealthOf(5, true, 1f) == 10000f && BestiaryLairRules.HealthOf(1, true, 1f) == 10000f, "岚化的九只都是 10000（两匣半）");
+        Check(BestiaryLairRules.HealthOf(3, true, 0.5f) == 5000f && BestiaryLairRules.HealthOf(3, false, 0.5f) == 2500f, "岚潮生命系数只乘岚化的");
         Check(BestiaryLairRules.ExpOf(10, 500f, 6000f) == 120, "经验按生命倍率折算");
         Check(BestiaryLairRules.BreachArrived(0.4f * 0.4f, 0.2f)
             && !BestiaryLairRules.BreachArrived(1f, 0f) && !BestiaryLairRules.BreachArrived(0f, 1f),

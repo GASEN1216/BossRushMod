@@ -369,3 +369,7 @@ If the next step is unclear, open the map and follow the bridges you have opened
 ::: tip
 Several notes quietly point to side paths: the dock's waiting list, the contract stubs at the market, the notches on the boardwalk rail, the maintenance log at the workshop.
 :::
+
+## After the Storm Surge
+
+- Clear a Storm Eye and the envoy **Longsail** comes to the cloud valley lawn. See "The Three Storm Envoys".

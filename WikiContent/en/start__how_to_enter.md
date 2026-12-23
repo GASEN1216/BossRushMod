@@ -19,7 +19,7 @@
 - **Challenge Modes** — From Scratch, Faction War, Blood Hunt, Fate Echo, Black Market Duck Cup; needs Arena
 - **Zombie Mode** — Zombie Mode
 - **Duck King Campaign** — Jeff's six chapters, Arena Backyard, Sandstorm Champion; needs Arena, chapters 2–4 need Challenge Modes and chapter 5 needs Zombie Mode
-- **Base Companions** — Dingdang, Yu Zhi, Awen; affinity and marriage, reforging, affix forging, commissions and blueprints; some commissions and Affix Forge Stones need the Arena
+- **Base Companions** — Dingdang, Yu Zhi, Awen; affinity and marriage, reforging, affix forging, commissions and blueprints, plus the Zhurong Flamethrower and Lone Eagle donor items; some commissions and Affix Forge Stones need the Arena
 - **The Duckov Daily** — Newsbox, daily bounties, check-in wall
 - **StarWish Fountain** — the base wishing fountain
 - **Relic Nest** — hatch Boss and beast young; eggs come from Arena bosses or Bestiary beasts, so add at least one of those
@@ -27,7 +27,7 @@
 - **Field Adventures** — Greedy Mimic, Odd Parcel, Dangerous Prototype
 - **Death Wraith** — a wraith in your gear where you died
 - **Map Raid Tiers** — Tier 0–12 per map; mod-map tiers also need that map's pack
-- **Duckov Bestiary** — monster dens on raid maps, regional gear, Storm Surge; the Last Shift Yard, Tidegate and Sky Islands gear also needs that map's pack
+- **Duckov Bestiary** — monster dens on raid maps, regional gear, Storm Surge with its three envoys and the Stormlord; the gear and envoys of Last Shift Yard, Tidegate and the Sky Islands, and the Stormlord in Moonwatch Vale, also need that map's pack
 - **Sky Islands**, **Tidegate**, **Last Shift Yard**, **Moonwatch Vale** — four new raid maps, one pack each; the diamond ring for proposing to residents comes with Base Companions
 
 ### Confirm It's Working

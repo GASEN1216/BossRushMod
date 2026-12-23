@@ -64,6 +64,8 @@ namespace BossRush
     internal static class FieldAdventureSupport
     {
         internal static readonly List<string> Notices = new List<string>();
+        internal static bool TryGetRaidThisFrame(ModBehaviour owner, out CharacterMainControl player, out Scene scene)
+        { return TryGetRaid(owner, out player, out scene); }
         internal static bool TryGetRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene)
         { player = CharacterMainControl.Main; scene = SceneManager.GetActiveScene(); return player != null && player.Health != null && !player.Health.IsDead; }
         internal static void Notify(string cn, string en) { Notices.Add(en); }

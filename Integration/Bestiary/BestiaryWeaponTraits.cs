@@ -30,7 +30,7 @@ namespace BossRush
     internal static class BestiaryWeaponTraits
     {
         private const string ModifierContext = "Bestiary weapon trait";
-        private const int PendingSlots = 32, SlowSlots = 12, MarkSlots = 16, ShoveSlots = 8, RecentSlots = 16, ShockSlots = 16, OverlapSlots = 32;
+        private const int PendingSlots = 32, SlowSlots = 12, MarkSlots = 16, ShoveSlots = 24, RecentSlots = 16, ShockSlots = 16, OverlapSlots = 32;
         /// <summary>打中后这么久内倒下算这把武器的击杀（秒）。</summary>
         private const float KillWindow = 0.6f;
         /// <summary>开火反馈之间至少隔这么久（秒）：钉枪一秒 8 发也只出 8 次小枪口烟，不会糊成一团。</summary>
@@ -338,7 +338,7 @@ namespace BossRush
         }
 
         /// <summary>Boss：官方 isBoss、地图版 Boss、巢穴主（家族 slot = lair）。</summary>
-        private static bool IsBoss(CharacterMainControl c)
+        internal static bool IsBoss(CharacterMainControl c)
         {
             if (c.characterPreset != null && c.characterPreset.isBoss) return true;
             if (BestiaryMapBossLoot.Owns(c)) return true;

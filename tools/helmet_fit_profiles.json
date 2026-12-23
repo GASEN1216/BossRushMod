@@ -714,6 +714,48 @@
     1
    ],
    "note": "云丝头巾：一圈缠头、两条尾巴拖在脑后；环在包围盒前部（环深约 0.66、全长 1.02），后移 0.18 让环套在头上、落在额头高度。 2026-12-01 首版，未实机，待 owner 试戴。"
+  },
+  {
+   "baseName": "BestiaryMoonsquallHelm_Helmet",
+   "prefab": "Assets/BestiaryGear/Prefabs/BestiaryMoonsquallHelm_Helmet_Model.prefab",
+   "bundle": "bestiary_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0.02,
+    0.02
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    -0.0002202,
+    6.36e-05,
+    7.63e-05
+   ],
+   "meshSize": [
+    0.7803245,
+    0.888376,
+    0.7240913
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "月岚盔（岚君掉落 500525）：全罩龙鳞盔，宽 0.78 连两只角，盔壳约 0.72；角比盔顶高约 0.06，下巴尖垂到 -0.42。2026-12-22 首版。"
   }
  ]
 }

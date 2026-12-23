@@ -38,7 +38,11 @@ namespace BossRush
         private BeastHollowMap map;
         internal HollowAmbience Ambience { get; private set; }
         private GameCamera visitCamera;
-        private float homeFov;
+        private Camera visitLens;
+        private Transform visitPitchRoot;
+        private Vector3 homeFocusOffset, homeLensOffset;
+        private Quaternion homePitchRotation, homeLensRotation;
+        private float homeFov, homeLensFov;
         private Color homeBackground;
         private CameraClearFlags homeClear;
         private Action<bool> closing;
@@ -73,6 +77,7 @@ namespace BossRush
         {
             if (closed || !Ready || Leaving) return;
             Leaving = true;
+            exhibits.StopBuilding();
             StartCoroutine(Guarded(Depart()));
         }
 
@@ -112,21 +117,10 @@ namespace BossRush
             yield return null;
             IsolateRecoveryHistory();
             moved = true;
+            BeginCameraVisit();
             player.SetPosition(scenery.World(scenery.PlayerSpawn) + Vector3.up * 0.1f);
             if (recoveryManager != null) recoveryManager.BackupCurrentPos();
             guide.SetPosition(scenery.World(scenery.GuideSpawn) + Vector3.up * 0.1f);
-            visitCamera = GameCamera.Instance;
-            if (visitCamera != null)
-            {
-                homeFov = visitCamera.defaultFOV;
-                visitCamera.defaultFOV = 20f;
-                Camera lens = visitCamera.renderCamera;
-                homeBackground = lens.backgroundColor;
-                homeClear = lens.clearFlags;
-                lens.clearFlags = CameraClearFlags.SolidColor;
-                lens.backgroundColor = new Color32(16, 16, 20, 255);
-                GameCamera.OnCameraPosUpdate += FrameVisit;
-            }
             escort = new BeastHollowGuide(guide, player, scenery, exhibits);
             secrets = new BeastHollowSecrets(player, scenery);
             Ambience = new HollowAmbience(scenery, exhibits.Spots.Count > 0 && exhibits.KnownCount == exhibits.Spots.Count);
@@ -173,21 +167,60 @@ namespace BossRush
 
         private void SendHome()
         {
-            GameCamera.OnCameraPosUpdate -= FrameVisit;
-            if (visitCamera != null)
-            {
-                visitCamera.defaultFOV = homeFov;
-                visitCamera.UpdateFov(0f);
-                visitCamera.renderCamera.backgroundColor = homeBackground;
-                visitCamera.renderCamera.clearFlags = homeClear;
-                visitCamera = null;
-            }
-            if (!moved || !entryScene.isLoaded) return;
+            if (!moved) return;
             moved = false;
-            if (escort != null) escort.Dispose();
-            if (player != null) player.SetPosition(playerHome);
-            RestoreRecoveryHistory();
-            if (guide != null) guide.SetPosition(guideHome);
+            GameCamera.OnCameraPosUpdate -= FrameVisit;
+            Safe("guide", delegate { if (escort != null) escort.Dispose(); });
+            if (entryScene.isLoaded && player != null) Safe("player", () => player.SetPosition(playerHome));
+            // 先把人放回基地再同步跟随镜头。强制退出可能没有下一帧，也不经过黑屏等待。
+            Safe("camera", EndCameraVisit);
+            Safe("recovery", RestoreRecoveryHistory);
+            if (entryScene.isLoaded && guide != null) guide.SetPosition(guideHome);
+        }
+
+        private void BeginCameraVisit()
+        {
+            GameCamera camera = GameCamera.Instance;
+            if (camera == null || camera.renderCamera == null) return;
+            visitCamera = camera;
+            visitLens = camera.renderCamera;
+            visitPitchRoot = camera.mianCameraArm != null ? camera.mianCameraArm.pitchRoot : null;
+            if (visitPitchRoot != null) homePitchRotation = visitPitchRoot.localRotation;
+            homeFocusOffset = camera.transform.position - player.transform.position;
+            homeLensOffset = visitLens.transform.position - camera.transform.position;
+            homeLensRotation = visitLens.transform.rotation;
+            homeLensFov = visitLens.fieldOfView;
+            homeFov = camera.defaultFOV;
+            homeBackground = visitLens.backgroundColor;
+            homeClear = visitLens.clearFlags;
+            camera.defaultFOV = 20f;
+            visitLens.clearFlags = CameraClearFlags.SolidColor;
+            visitLens.backgroundColor = new Color32(16, 16, 20, 255);
+            GameCamera.OnCameraPosUpdate += FrameVisit;
+        }
+
+        private void EndCameraVisit()
+        {
+            if (visitPitchRoot != null) visitPitchRoot.localRotation = homePitchRotation;
+            if (visitLens != null)
+            {
+                visitLens.backgroundColor = homeBackground;
+                visitLens.clearFlags = homeClear;
+            }
+            GameCamera camera = visitCamera;
+            visitCamera = null;
+            if (camera == null) return;
+            camera.defaultFOV = homeFov;
+            if (!entryScene.isLoaded || player == null || camera != GameCamera.Instance || camera.target != player ||
+                visitLens == null || camera.renderCamera != visitLens) return;
+
+            // ForceSyncPos 会在相机冻结期间沿用原位置，先还原基地的跟随点和实际渲染镜头。
+            Vector3 focus = player.transform.position + homeFocusOffset;
+            camera.transform.position = focus;
+            visitLens.transform.SetPositionAndRotation(focus + homeLensOffset, homeLensRotation);
+            visitLens.fieldOfView = homeLensFov;
+            camera.UpdateFov(0f);
+            camera.ForceSyncPos();
         }
 
         private void IsolateRecoveryHistory()
@@ -215,13 +248,15 @@ namespace BossRush
         // 使用官方跟随相机。营地向头骨前看，沿颈椎离开时平滑交回玩家原有的瞄准偏移。
         private void FrameVisit(GameCamera camera, CharacterMainControl target)
         {
-            if (camera != visitCamera || target != player || !moved) return;
+            if (!moved || camera != visitCamera || target != player || player == null || visitPitchRoot == null ||
+                visitLens == null || camera.renderCamera != visitLens) return;
             float weight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(43f, 55f, -scenery.Local(player.transform.position).z));
             weight *= 1f - player.AdsValue;
             if (weight <= 0f) return;
             CameraArm arm = camera.mianCameraArm;
-            arm.pitchRoot.localRotation = Quaternion.Euler(arm.pitch, arm.yaw + 14f * weight, 0f);
-            float lead = 7.6f * Mathf.Min(1f, camera.renderCamera.aspect / 1.5f);
+            if (arm == null || arm.pitchRoot != visitPitchRoot) return;
+            visitPitchRoot.localRotation = Quaternion.Euler(arm.pitch, arm.yaw + 14f * weight, 0f);
+            float lead = 7.6f * Mathf.Min(1f, visitLens.aspect / 1.5f);
             Vector3 focus = player.transform.position + Vector3.up * 0.6f + scenery.Direction(Vector3.forward) * lead;
             camera.transform.position = Vector3.Lerp(camera.transform.position, focus, weight);
         }

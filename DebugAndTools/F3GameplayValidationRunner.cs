@@ -663,7 +663,7 @@ namespace BossRush
                 // elementFactors 会保持 null，官方 Health.Hurt 访问 Count 时抛异常。
                 DamageInfo damage = new DamageInfo(player);
                 damage.damageValue = boss.Health.MaxHealth * 20f;
-                damage.ignoreArmor = true;
+                damage.damageType = DamageTypes.realDamage;
                 damage.toDamageReceiver = boss.mainDamageReceiver;
                 damage.damagePoint = boss.transform.position;
                 boss.Health.Hurt(damage);

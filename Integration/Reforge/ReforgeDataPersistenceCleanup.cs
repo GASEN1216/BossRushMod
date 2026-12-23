@@ -69,7 +69,7 @@ namespace BossRush
                     continue;
                 }
 
-                if (ReforgeSystem.IsPropertySupportedForReforge(propertyKey, propertyType))
+                if (ReforgeSystem.IsItemSupportedForReforge(item) && ReforgeSystem.IsPropertySupportedForReforge(propertyKey, propertyType))
                 {
                     continue;
                 }

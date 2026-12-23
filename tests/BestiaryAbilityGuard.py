@@ -231,7 +231,7 @@ def main():
     )
     for m in re.finditer(r"\bnew\s+([\w.]+)", abil):
         line = abil[abil.rfind("\n", 0, m.start()) + 1:abil.find("\n", m.end())].strip()
-        if m.group(1) in ("Vector3", "BestiaryTriggerInput", "DamageInfo", "ElementFactor"):
+        if m.group(1) in ("Vector3", "BestiaryMight", "BestiaryTriggerInput", "DamageInfo", "ElementFactor"):
             continue
         if line in allowed_lines or re.match(r"private readonly \w+\[\] \w+ = NewPool<", line):
             continue
@@ -244,17 +244,18 @@ def main():
     if "bool near = hasPlayer && HorizontalD2(pos, at) <= BestiaryAbilityRules.ActiveRadius * BestiaryAbilityRules.ActiveRadius;" not in tick_ability \
             or "if (!near) return false;" not in tick_ability:
         errors.append("D 只有离玩家 ActiveRadius 内的成员放招")
-    if len(re.findall(r"BestiaryAbilityRules\.DamageFor\(", abil)) != 1 or \
-            "float damage = BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, familyDamage, isPlayer);" not in compact(method_body(abil, "private bool HitOne(")):
-        errors.append("D 伤害只在 HitOne 里经 BestiaryAbilityRules.DamageFor 算一次")
+    if len(re.findall(r"BestiaryAbilityRules\.(?:DamageFor|DamageToPlayer)\(", abil)) != 2 or \
+            "float damage = isPlayer ? BestiaryAbilityRules.DamageToPlayer(a, tier, might) : BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, might.Family, false);" \
+            not in compact(method_body(abil, "private bool HitOne(")):
+        errors.append("D 伤害只在 HitOne 里算一次：玩家按固定伤害（DamageToPlayer）、怪按生命上限比例（DamageFor）")
     hit_one = compact(method_body(abil, "private bool HitOne("))
     in_order(hit_one, ["if (h == null || h.IsDead) return false;", "if (dodgeable && victim.Dashing) return false;",
-                       "if (damage > 0f) Hurt(h, victim, damage, a, source, from);",
+                       "if (damage > 0f) Hurt(h, victim, damage, isPlayer, a, source, from);",
                        "if (a.Slow > 0f) ApplySlow(victim, a.Slow, now + a.SlowSeconds, now);"], "D HitOne（翻滚躲得过、伤害、减速）", errors)
     hurt = compact(method_body(abil, "private static void Hurt("))
-    in_order(hurt, ["info.damageValue = damage;", "info.ignoreArmor = true;", "info.isFromBuffOrEffect = true;",
+    in_order(hurt, ["info.damageValue = damage;", "info.ignoreArmor = !armored;", "info.isFromBuffOrEffect = true;",
                     "if (ReceiverDamageScaling.IsArmed) ReceiverDamageScaling.Apply(victim.mainDamageReceiver, ref info);", "h.Hurt(info);"],
-              "D Hurt（无视护甲、标成效果伤害、共用防护减伤、一次官方 Health.Hurt）", errors)
+              "D Hurt（打玩家吃护甲、标成效果伤害、共用防护减伤、一次官方 Health.Hurt）", errors)
     if len(re.findall(r"\bReceiverDamageScaling\.Apply\(", abil)) != 1:
         errors.append("D 主动招式只在官方 Health.Hurt 之前结算一次减伤")
     if len(re.findall(r"\.damageValue\s*=(?!=)", abil)) != 1 or len(re.findall(r"\.Hurt\(", abil)) != 1:

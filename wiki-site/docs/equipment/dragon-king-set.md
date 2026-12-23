@@ -8,11 +8,11 @@
 
 <div class="brs-gallery">
 
-![龙王之冕（头盔）](/images/scenes/sc-dragon-king-helm.webp)
-*龙王之冕（头盔）*
+![龙皇之冕（头盔）](/images/scenes/sc-dragon-king-helm.webp)
+*龙皇之冕（头盔）*
 
-![龙王鳞铠（护甲）](/images/scenes/sc-dragon-king-armor.webp)
-*龙王鳞铠（护甲）*
+![龙皇鳞铠（护甲）](/images/scenes/sc-dragon-king-armor.webp)
+*龙皇鳞铠（护甲）*
 
 </div>
 

@@ -78,14 +78,13 @@ namespace BossRush
             return true;
         }
 
-        internal bool BeginDelivery(Func<bool> collectAssets)
+        internal bool BeginDelivery(Func<bool> collectAssets, bool inboxOnly)
         {
             if (deliveryActive || collectAssets == null || SavesSystem.IsSaving || !Writable) return false;
-            // 局内交付的物理保存推迟到回基地，上一笔的采集还挂着时可以接着交：两笔在回基地那一批里一起采。
-            // 采集器都是「采当时的现状」，叠起来不会互相覆盖；这一笔没成就退回上一笔挂着的那个。
+            // OfficialQuestItems.AssetCollector 读取执行时的现状。两种采集都含待领取区，
+            // 基地交付还需背包和仓库。同槽留覆盖面最广的一份，避免每交一单就多序列化一次整个待领取区。
             collectorBeforeDelivery = assetCollector;
-            Func<bool> pending = assetCollector;
-            assetCollector = pending == null ? collectAssets : () => pending() && collectAssets();
+            if (assetCollector == null || !inboxOnly) assetCollector = collectAssets;
             deliveryActive = true;
             return true;
         }

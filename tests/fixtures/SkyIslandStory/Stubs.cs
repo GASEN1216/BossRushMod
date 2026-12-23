@@ -38,8 +38,10 @@ namespace UnityEngine
             MonoBehaviour behaviour = value as MonoBehaviour;
             if (!ReferenceEquals(behaviour, null)) behaviour.Raise("OnDestroy");
         }
+        internal static int SceneScans;
         public static T[] FindObjectsOfType<T>(bool includeInactive) where T : Object
         {
+            SceneScans++;
             var found = new List<T>();
             foreach (Object candidate in Live.ToArray()) { T typed = candidate as T; if (typed != null) found.Add(typed); }
             return found.ToArray();

@@ -53,6 +53,18 @@ namespace BossRush
                 "星阙",
                 null,
                 AstralStaffWeaponConfig.PrepareRuntimeHoldAgentVisual);
+            // 折月同样没有 bundle 模型：手持代理上挂烘好的剑
+            CustomItemRuntimeStateHelper.RegisterMeleeRuntimeConfiguredItem(
+                ZheyueConfig.TypeId,
+                item => ZheyueWeaponConfig.TryConfigure(item),
+                "折月",
+                null,
+                ZheyueHandVisual.Attach);
+            // 岚使三把武器与望月：读档补配走同一份 Configure
+            CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(BossRushItemIds.AnchorChainCannon, StormArmsConfig.Configure, "锚链炮");
+            CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(BossRushItemIds.SpikeRepeater, StormArmsConfig.Configure, "道钉连弩");
+            CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(BossRushItemIds.Moonwatcher, StormArmsConfig.Configure, "望月");
+            CustomItemRuntimeStateHelper.RegisterMeleeRuntimeConfiguredItem(BossRushItemIds.Sailblade, StormArmsConfig.Configure, "帆刃");
             // 祝融喷火器：补配后按已装的弹重算每发股数（重铸只改别的属性，股数不在重铸池里）
             CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(
                 ZhurongConfig.TypeId,
@@ -106,6 +118,8 @@ namespace BossRush
 
                 // 6. 星阙运行时（棍势豆 / 蓄势 / 重击）。没拿在手上时每帧 O(1) 早返
                 AstralStaffController.EnsureCreated();
+                ZheyueController.EnsureCreated();
+                StormArmsController.EnsureCreated();
 
                 ModBehaviour.DevLog("[NewWeapons] 系统初始化完成");
             }
@@ -137,7 +151,8 @@ namespace BossRush
                 }
 
                 // 延迟注册召唤法杖能力到玩家角色
-                if (owner != null && ModBehaviour.IsGameplaySceneName(scene.name))
+                bool gameplay = ModBehaviour.IsGameplaySceneName(scene.name);
+                if (owner != null && gameplay)
                 {
                     owner.StartCoroutine(DelayedSetupSummonStaffAbility());
                 }
@@ -151,11 +166,23 @@ namespace BossRush
                 // 重置雷电戒指状态
                 ThunderRingRuntime.ResetStaticCaches();
                 EmptyMagazineMineRuntime.ResetStaticCaches();
-                RollCallLedgerRuntime.SetupForScene();
-                PassTheBombRuntime.SetupForScene();
-                ResidualSunShieldRuntime.SetupForScene();
-                SilenceBellRuntime.SetupForScene();
-                ZhurongRuntime.SetupForScene();
+                // 无关卡的幕布只解绑旧装备。此时每次刷新装备都会经 Main 全场搜索。
+                if (gameplay || SceneRuntimeGate.HasLevelManagerThrottled(scene.name))
+                {
+                    RollCallLedgerRuntime.SetupForScene();
+                    PassTheBombRuntime.SetupForScene();
+                    ResidualSunShieldRuntime.SetupForScene();
+                    SilenceBellRuntime.SetupForScene();
+                    ZhurongRuntime.SetupForScene();
+                }
+                else
+                {
+                    RollCallLedgerRuntime.ResetStaticCaches();
+                    PassTheBombRuntime.ResetStaticCaches();
+                    ResidualSunShieldRuntime.ResetStaticCaches();
+                    SilenceBellRuntime.ResetStaticCaches();
+                    ZhurongRuntime.SetupForScene(refresh: false);
+                }
                 ReloadMetronomeRuntime.ResetStaticCaches();
 
                 // 重置冰霜长矛的命中特效去重表（键是上一张图敌人的 InstanceID，留着没意义）
@@ -164,6 +191,8 @@ namespace BossRush
                 // 星阙：过图后主角重建，豆数与蓄势清零
                 AstralStaffController astral = AstralStaffController.Instance;
                 if (astral != null) astral.OnSceneChanged();
+                if (ZheyueController.Instance != null) ZheyueController.Instance.OnSceneChanged();
+                if (StormArmsController.Instance != null) StormArmsController.Instance.OnSceneChanged();
             }
             catch (Exception e)
             {
@@ -286,6 +315,8 @@ namespace BossRush
                 ReloadMetronomeAssets.ResetStaticCaches();
                 FrostSpearRuntime.Unsubscribe();
                 AstralStaffController.DestroyInstance();
+                ZheyueController.DestroyInstance();
+                StormArmsController.DestroyInstance();
 
                 // 2) 清理召唤法杖（先收场上的灵魂战士，再销毁管理器）
                 SummonStaffAction.CleanupAllSummonedAllies();
@@ -320,6 +351,11 @@ namespace BossRush
                 ThunderRingWeaponConfig.ResetStaticCaches();
                 AstralStaffController.ResetStaticCaches();
                 AstralStaffWeaponConfig.ResetStaticCaches();
+                ZheyueController.ResetStaticCaches();
+                ZheyueCombat.ResetStaticCaches();
+                ZheyueSound.ResetStaticCaches();
+                ZheyueTextures.ResetStaticCaches();
+                StormArmsController.ResetStaticCaches();
                 AstralStaffAttackPatch.ResetStaticCaches();
                 AstralStaffSound.ResetStaticCaches();
                 AstralStaffFx.ResetScopedRoot();

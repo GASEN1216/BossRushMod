@@ -124,16 +124,17 @@ namespace BossRush
         public CharacterMainControl Character;public bool Down,Dormant,Alive=true;
     }
     class Fx {public void Cancel(){} public void Land(){} public void Fire(){} public void Pulse(){} public void SetPosition(Vector3 p){}}
+    struct BestiaryMight {}
     class BestiaryAbilityCast
     {
         public BestiaryAbility A; public bool FromDeath,TravelBreach;
         public BestiaryMember Owner; public CharacterMainControl Source,Target;
-        public Teams Team; public float FamilyDamage; public Vector3 To;
+        public Teams Team; public BestiaryMight Might; public Vector3 To;
         public Fx Lob,Telegraph;
     }
     class BestiaryAbilityArea
     {
-        public bool Live,Effects; public float NextTick,Until,Radius,FamilyDamage;
+        public bool Live,Effects; public float NextTick,Until,Radius; public BestiaryMight Might;
         public BestiaryMember Follow;public CharacterMainControl LairVictim,Source;public Teams Team;
         public Vector3 Center;public Fx Fx;public BestiaryAbility A;
     }
@@ -147,10 +148,10 @@ namespace BossRush
         private CharacterMainControl player=new CharacterMainControl();
         private List<BestiaryMember> members=new List<BestiaryMember>();
         private BestiaryAbilityArea[] areas=new BestiaryAbilityArea[1];
-        private BestiaryAbilityArea CreateArea(BestiaryAbility a,Teams team,CharacterMainControl src,float dmg,Vector3 p,float r,BestiaryMember follow,float until,bool quiet,float now)
+        private BestiaryAbilityArea CreateArea(BestiaryAbility a,Teams team,CharacterMainControl src,BestiaryMight dmg,Vector3 p,float r,BestiaryMember follow,float until,bool quiet,float now)
         { return areas[0]=new BestiaryAbilityArea{A=a,Source=src,Team=team,Center=p,Radius=r,Live=true,Effects=true,Until=until}; }
         private bool Hittable(CharacterMainControl c,Teams team,Vector3 p,float r2) {return (c.transform.position-p).sqrMagnitude<=r2;}
-        private bool HitOne(BestiaryAbility a,CharacterMainControl c,bool main,CharacterMainControl src,float dmg,Vector3 p,bool dodge,float now) {c.Hits++;return true;}
+        private bool HitOne(BestiaryAbility a,CharacterMainControl c,bool main,CharacterMainControl src,BestiaryMight dmg,Vector3 p,bool dodge,float now) {c.Hits++;return true;}
         private void RetireArea(BestiaryAbilityArea a,float fade) {a.Live=false;}
         private void BigBodyStrike(BestiaryAbilityCast c,bool impact,float now){}
         private void Rally(params object[] args){}

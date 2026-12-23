@@ -783,7 +783,7 @@ namespace BossRush
                 {
                     DamageInfo damage = new DamageInfo(player);
                     damage.damageValue = current - max * fraction + 1f;
-                    damage.ignoreArmor = true;
+                    damage.damageType = DamageTypes.realDamage;
                     damage.toDamageReceiver = boss.mainDamageReceiver;
                     damage.damagePoint = boss.transform.position;
                     boss.Health.Hurt(damage);

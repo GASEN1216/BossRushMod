@@ -6,7 +6,7 @@ Moonwatch Vale features 16 named chiefs (6 major and 10 minor) plus 30 turf chie
 
 - **Same strength as the Sky Islands**: every enemy here has ×1.5 health, damage and accuracy, reacts faster, aims steadier and sees farther. Guards carry tier 3–6 guns and chiefs tier 5–7; some even carry an official Boss's signature gun.
 - **Up to 16 enemies are active at once**, and a run holds over 40% more enemies than in v2.8.1.
-- Major chiefs trigger a signature move every 8 s, dropping to every 5 s below 50% HP; move damage scales with max HP and ignores armor.
+- Major chiefs trigger a signature move every 8 s, dropping to every 5 s below 50% HP; percentages below assume level 4 armor. Anything a chief lands by hand is reduced by armor, so better gear hurts less; rotors, water jets, fire and collapses ignore it.
 - Moves tagged "roll to dodge" miss cleanly if you dodge roll at impact.
 - **Old Greyhead**, **Golden Horn**, and **Wangshu** sense behind them within 2.5 m—avoid close backstabs.
 - Each major chief rolls a 10% signature drop (guaranteed on the 8th kill after 7 misses); minor chiefs roll a 10% chance at a grade 5 item.
@@ -81,7 +81,7 @@ Every patch of ground has a chief holding it, marked on the M map (only on its o
 - **Underground floors**: Goofy Goose in the Powerhouse (only when Captain Breaker is away), Warden in the Diversion Tunnel, Security Captain on the turbine floor, Killa in the civil defense tunnel, Snowman in the Dam Museum storeroom, Man of Light in the Lunar Station observatory, Hunter in the conveyor gallery, Rampaging Arcade in the studio basement
 - The **Closure Crew** are the old work gang that dammed the river; each foreman still holds an old work site. The rest are official Bosses. Patches already held by the 16 named chiefs get no extra turf chief.
 
-All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a ring fills in around them, then they slam and send a shockwave rolling along the ground. If it catches you, you lose 16% of your max HP and get knocked back a step. Dodge-rolling through it or standing a step above their feet (aggregate piles, stairs, platforms) avoids it. After the slam they're stuck for 1.6 s—that's your opening.
+All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a ring fills in around them, then they slam and send a shockwave rolling along the ground. If it catches you, you lose 16% HP (at level 4 armor) and get knocked back a step. Dodge-rolling through it or standing a step above their feet (aggregate piles, stairs, platforms) avoids it. After the slam they're stuck for 1.6 s—that's your opening.
 
 - **Closure Crew · Rammer** (Batching Plant): the slowest, widest wave, 11 m. Below half HP he rams twice. Once his hard hat is shot through, his wind-up gets slower.
 - **Closure Crew · Closer** (Workers' Village): the wave starts 9 m out and closes in on him, stopping 1.8 m away—hugging him is the safe spot. Below half HP he pushes a second wave back out right after. Once his coveralls are worn out, the safe circle grows to 3 m.

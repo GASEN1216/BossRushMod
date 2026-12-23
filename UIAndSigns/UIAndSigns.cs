@@ -823,8 +823,7 @@ namespace BossRush
         {
             try
             {
-                // 拆分版：竞技场包没生效时船上不加 Boss Rush 一组（挑战模式 D–H 依赖竞技场，一并不出现）；
-                // 返回 true 让兜底扫描停手
+                // 拆分版：竞技场包没生效时船上不加 Boss Rush 一组（挑战模式依赖它），返回 true 让兜底扫描停手
                 if (!BossRushPacks.IsOn(BossRushPackIds.Arena)) return true;
 
                 // 检查是否已经注入过

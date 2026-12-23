@@ -6,11 +6,12 @@
    BestiaryHitScene 枚举、SceneIds、SceneMeans 都是 16 项且同序；SceneIds 与登记表 id 同序；
    每个场合的手段位（MeanNames 的九个中文名）和登记表 means 是同一个集合。
 2. 巢穴规则钉成计划 6.2 的值：在家 40% / 翻转后 60%、风暴区必在、刷怪距离带 25–75 m、
-   各档生命 6000 / 7500 / 9000 / 11000 / 14000、岚化 ×3。
+   各档生命 1500 / 2000 / 2500 / 3000 / 4000，岚化的不低于 StormBossRules.LairHealth（10000，2026-12-22）。
 3. 巢穴主硬失败：BestiaryLairs.OnBossCreated 先停官方 AI（EclipseBloomBoss.StopVanillaAI）再装身体（BestiaryBody.Attach），
    身体为空时 return false；BestiaryRaid.Spawn 在 OnBossCreated 失败时 return（finally 里销毁这只），不退回鸭子外形。
    Bestiary/Body/ 不 CreatePrimitive（没有拿方块凑的替身）。
-4. 藏壳只有一处：CharacterShellVisuals.Hide( 在全仓库（定义文件除外）只出现一次，就在 BestiaryBody 的构造函数里。
+4. 藏壳只有两处：CharacterShellVisuals.Hide( 在全仓库（定义文件除外）只在两份自制身体的构造函数里各出现一次——
+   BestiaryBody（巢穴主）与 StormLordBody（岚君，2026-12-22 起，那条龙不是 BestiaryBody）。
 5. 移动只走官方：Bestiary/ 下 SetForceMoveVelocity 只在 Lair/BestiaryLairs.cs 与 BestiaryHitFeel.cs（击退）；
    BestiaryLairs 不 SetPosition / 不直接写 transform.position。
 6. 图钉只有一处：Bestiary/ 下 SimplePointOfInterest 只在 Lair/BestiaryMapPins.cs；场景归关卡主场景，巢穴按活句柄恢复。
@@ -49,6 +50,8 @@ BODY_DIR = DIR / "Body"
 RAID = DIR / "BestiaryRaid.cs"
 MODULE = DIR / "BestiaryRuntimeModule.cs"
 SHELL = ROOT / "Utilities" / "CharacterShellVisuals.cs"
+LORD_BODY = ROOT / "Integration" / "BossSignature" / "Storm" / "StormLordBody.cs"
+ENVOY_BODY = ROOT / "Integration" / "BossSignature" / "Storm" / "StormEnvoyBody.cs"
 MANIFEST = ROOT / "Assets" / "Data" / "BestiaryFxManifest.json"
 ASSETS = BODY_DIR / "BestiaryBodyAssets.cs"
 GAITS = BODY_DIR / "BestiaryBodyGaits.cs"
@@ -158,11 +161,13 @@ def num(src, name):
 
 def check_rules():
     src = read(RULES)
-    want = {"HomeChance": 0.4, "HomeChanceFlipped": 0.6, "TriggerMin": 25, "TriggerMax": 75, "StormHealthFactor": 3}
+    want = {"HomeChance": 0.4, "HomeChanceFlipped": 0.6, "TriggerMin": 25, "TriggerMax": 75}
     for k, v in want.items():
         got = num(src, k)
         if got is None or abs(got - v) > 1e-6:
             err("BestiaryLairRules.%s 应是 %s（计划 6.2），现在 %s" % (k, v, got))
+    if "Math.Max(h, StormBossRules.LairHealth) * (surgeFactor > 0f ? surgeFactor : 1f)" not in " ".join(src.split()):
+        err("BestiaryLairRules.HealthOf：岚化的不低于 StormBossRules.LairHealth，再乘岚潮生命系数")
     if not re.search(r'AlwaysHomeBiome\s*=\s*"StormZone"', src):
         err("BestiaryLairRules.AlwaysHomeBiome 应是 \"StormZone\"（风暴区巢穴主必在）")
     m = re.search(r"HealthByTier\s*=\s*\{([^}]*)\}", src)
@@ -300,12 +305,13 @@ def check_single_sites():
             n = len(re.findall(r"\bCharacterShellVisuals\.Hide\s*\(", read(p)))
             if n:
                 hide_hits.append((p, n))
-    if len(hide_hits) != 1 or hide_hits[0][0] != BODY or hide_hits[0][1] != 1:
-        err("CharacterShellVisuals.Hide( 只许在 BestiaryBody 的构造函数里调一次：%s" % [(p.relative_to(ROOT).as_posix(), n) for p, n in hide_hits])
+    if sorted(hide_hits) != sorted([(BODY, 1), (LORD_BODY, 1), (ENVOY_BODY, 1)]):
+        err("CharacterShellVisuals.Hide( 只许在 BestiaryBody、StormLordBody 与 StormEnvoyBody 的构造函数里各调一次：%s" % [(p.relative_to(ROOT).as_posix(), n) for p, n in hide_hits])
     else:
-        ctor = block_after(read(BODY), "private BestiaryBody(")
-        if ctor is None or "CharacterShellVisuals.Hide(" not in ctor:
-            err("CharacterShellVisuals.Hide( 要在 BestiaryBody 的构造函数里")
+        for path, signature in ((BODY, "private BestiaryBody("), (LORD_BODY, "private StormLordBody("), (ENVOY_BODY, "private StormEnvoyBody(")):
+            ctor = block_after(read(path), signature)
+            if ctor is None or "CharacterShellVisuals.Hide(" not in ctor:
+                err("CharacterShellVisuals.Hide( 要在 %s 的构造函数里" % path.stem)
     for p in sorted(DIR.rglob("*.cs")):
         s = read(p)
         rel = p.relative_to(ROOT).as_posix()
@@ -382,6 +388,16 @@ def brcm_texture_width(raw):
     return width
 
 
+def check_body_color():
+    """官方 SodaLit 列着 _Tint 却不用它（2026-12-22 隔离实机：写纯黑都没变化），真正的主颜色是 _MaskTint；受击那一下走 _EmissionColor。"""
+    for path in (BODY, DIR / "Critters" / "BestiaryCritters.cs"):
+        source = read(path)
+        if 'PropertyToID("_MaskTint")' not in source or 'PropertyToID("_Tint")' in source:
+            err("%s 给官方 SodaLit 换色要写 _MaskTint，不能写 _Tint（写了没有任何变化）" % path.relative_to(ROOT).as_posix())
+    if not re.search(r"SetColor\(EmissionId,", read(BODY)):
+        err("BestiaryBody 受击闪要写 _EmissionColor：主颜色是乘法，本来就是白的，提不亮")
+
+
 def check_body_assets():
     assets = read(ASSETS)
     if "CollectibleShowcaseModels.Parse(" not in assets or "CollectibleShowcaseModels.MaterialTemplate()" not in assets:
@@ -456,6 +472,7 @@ def main():
     check_single_sites()
     check_lifecycle()
     check_lair_memory()
+    check_body_color()
     files = check_body_assets()
     if errors:
         for e in errors:

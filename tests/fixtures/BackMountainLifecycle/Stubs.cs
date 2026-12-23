@@ -285,7 +285,7 @@ namespace Duckov.Economy
 }
 namespace BossRush
 {
-    internal struct SceneRuntimeContext { public string SceneName; }
+    internal struct SceneRuntimeContext { public string SceneName; public bool NoLevelManager; }
     internal abstract class BossRushRuntimeModuleBase
     {
         public abstract string ModuleName { get; }

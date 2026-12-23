@@ -6,10 +6,28 @@ using ItemStatsSystem;
 using ItemStatsSystem.Data;
 using Saves;
 
+namespace Duckov
+{
+    class EXPManager
+    {
+        public static EXPManager Instance = new EXPManager();
+        public long Experience;
+        public long GenerateSaveData() { return Experience; }
+    }
+}
+
 // Only the projection's lookup/Unity registration is adapted. TryCommitDelivery is extracted
 // verbatim by run.py; item reservation, placement and the Campaign persistence chain are linked.
 namespace BossRush
 {
+    // One three-stage quest line is enough to exercise the save codec and the delivery lifecycle.
+    internal static class NpcQuestCatalog
+    {
+        internal const int ChainCount = 1, FirstMoonwatchChain = 1, FirstBlueprintTypeId = 500452;
+        internal static readonly int[] Blueprints = new[] { FirstBlueprintTypeId };
+        internal static int ChainLength(int chain) { return 3; }
+    }
+
     internal static partial class OfficialQuestProjection
     {
         private sealed class Entry { internal OfficialQuestBinding Binding; internal bool Delivering; }
@@ -80,8 +98,91 @@ partial class Program
         return count;
     }
 
+    private static void NpcQuestSnapshots()
+    {
+        Reset();
+        LevelManager.Instance.IsBaseLevel = false;
+        Duckov.EXPManager.Instance.Experience = 0;
+        PlayerStorageBuffer.Saves = 0;
+        using (var persistence = new NpcQuestPersistence(null))
+        {
+            NpcQuestData data = persistence.Load();
+            for (int i = 0; i < 3; i++)
+            {
+                int bit = 1 << i;
+                OfficialQuestProjection.Bind(new OfficialQuestBinding
+                {
+                    QuestId = DeliveryQuestId, Client = new DeliveryClient(), CanDeliver = () => true,
+                    IsDelivered = () => (data.Done[0] & bit) != 0, RewardsToInbox = () => true,
+                    RewardItems = new[] { new OfficialQuestItemStack(RewardType, 1) },
+                    BeginDelivery = (Func<bool> collect, out string error) =>
+                    { error = null; return persistence.BeginDelivery(collect, true); },
+                    EndDelivery = persistence.EndDelivery,
+                    Deliver = (out string error) =>
+                    {
+                        error = null;
+                        data.Done[0] |= bit;
+                        EconomyManager.Money += 100;
+                        Duckov.EXPManager.Instance.Experience += 50;
+                        return persistence.Store(data);
+                    }
+                });
+                string reason;
+                Check(OfficialQuestProjection.TryCommitDelivery(DeliveryQuestId, out reason), "NPC raid delivery " + i + ": " + reason);
+            }
+            SavesSystem.Collect();
+            Check(SavesSystem.Writes == 0, "several NPC hand-ins leave physical saving to the return trip");
+            LevelManager.Instance.IsBaseLevel = true;
+            // An unsuccessful base hand-in must not add the player's backpack to the raid snapshot.
+            Check(persistence.BeginDelivery(OfficialQuestItems.AssetCollector(false), false), "base hand-in can follow raid rewards");
+            persistence.EndDelivery(false);
+            Check(PlayerStorageBuffer.Saves == 1, "three NPC deliveries must collect the final inbox once, got " + PlayerStorageBuffer.Saves);
+            Check(BufferedOnDisk(RewardType) == 3 && !SavesSystem.Disk.ContainsKey("MainCharacterItemData")
+                && DiskMoney == 100300 && (long)SavesSystem.Disk["EXP_Value"] == 150
+                && NpcQuestPersistence.Decode((string)SavesSystem.Disk[NpcQuestPersistence.StorageKey]).Done[0] == 7,
+                "NPC inbox-only save keeps all rewards, experience, money and completion bits");
+        }
+
+        Reset();
+        LevelManager.Instance.IsBaseLevel = false;
+        using (var persistence = new NpcQuestPersistence(null))
+        {
+            persistence.Load();
+            PlayerStorage.IncomingItemBuffer.Add(new ItemTreeData { RootTypeID = RewardType, Count = 1 });
+            Check(persistence.BeginDelivery(OfficialQuestItems.AssetCollector(true), true), "queue raid inbox");
+            persistence.EndDelivery(true);
+            LevelManager.Instance.IsBaseLevel = true;
+            CharacterMainControl.Main.CharacterItem.Inventory.AddAt(new Item { TypeID = InputType, StackCount = 2 }, 0);
+            Check(persistence.BeginDelivery(OfficialQuestItems.AssetCollector(false), false), "new full snapshot covers outstanding raid items");
+            SavesSystem.FailPhysical = 1;
+            persistence.EndDelivery(true);
+            Check(SavesSystem.Writes == 0, "failure leaves both scopes pending");
+            LevelManager.Instance.IsBaseLevel = false;
+            PlayerStorage.IncomingItemBuffer.Add(new ItemTreeData { RootTypeID = RewardType, Count = 2 });
+            Check(persistence.BeginDelivery(OfficialQuestItems.AssetCollector(true), true), "queue more mail without dropping the full snapshot");
+            persistence.EndDelivery(true);
+            LevelManager.Instance.IsBaseLevel = true;
+            CharacterMainControl.Main.CharacterItem.Inventory.AddAt(new Item { TypeID = InputType, StackCount = 1 }, 1);
+            PlayerStorageBuffer.Saves = 0;
+            UnityEngine.Time.frameCount++;
+            persistence.Tick();
+            Check(PlayerStorageBuffer.Saves == 1 && BufferedOnDisk(RewardType) == 3 && CountOnDisk("MainCharacterItemData", InputType) == 3
+                && SavesSystem.Disk.ContainsKey("PlayerStorage"), "retry restores backpack, storage and earlier inbox rewards");
+            LevelManager.Instance.IsBaseLevel = false;
+            Check(persistence.BeginDelivery(OfficialQuestItems.AssetCollector(true), true), "queue before slot switch");
+            persistence.EndDelivery(true);
+            SavesSystem.SetFile(1);
+            LevelManager.Instance.IsBaseLevel = true;
+            UnityEngine.Time.frameCount++;
+            persistence.Tick();
+            Check(!((IBossRushSaveBatchSource)persistence).HasSnapshotObligation && SavesSystem.Writes == 1,
+                "switching slots clears the outstanding NPC collector");
+        }
+    }
+
     private static void QuestDeliveryTransactions()
     {
+        NpcQuestSnapshots();
         string reason;
         PrepareDelivery();
         Check(OfficialQuestProjection.TryCommitDelivery(DeliveryQuestId, out reason), "official quest accepts complete item/cash/fact transaction");

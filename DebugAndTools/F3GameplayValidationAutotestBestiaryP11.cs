@@ -483,7 +483,7 @@ namespace BossRush
             {
                 DamageInfo damage = new DamageInfo(player);
                 damage.damageValue = Mathf.Max(1f, health.MaxHealth * fraction);
-                damage.ignoreArmor = true;
+                damage.damageType = DamageTypes.realDamage;
                 damage.toDamageReceiver = m.Character.mainDamageReceiver;
                 damage.damagePoint = m.Character.transform.position;
                 health.Hurt(damage);

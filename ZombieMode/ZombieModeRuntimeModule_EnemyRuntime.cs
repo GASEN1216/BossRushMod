@@ -106,6 +106,7 @@ namespace BossRush
                 : owner.CalculateZombieModeEnemyPurificationPointsForRuntimeModule(isBoss, enemyKind);
             marker.SuppressDrops = true;
             marker.IsBoss = isBoss;
+            if (isBoss) BossKillPace.Enroll(enemy, BossKillPaceRules.Horde);
             marker.DeathSettled = false;
             marker.RemovedFromRuntime = false;
             marker.CustomExploderSkillDetonated = false;

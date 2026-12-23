@@ -14,7 +14,7 @@ BestiaryItemIdsGuard 核号段本身；本守卫核 225 件「接得上」与配
    各归各表）；ModelBaseName = "Bestiary" + 本体键 + _Helmet / _Armor / _Melee / _Gun，岚染版取本体；ConfigureGear 头甲走
    TryBindLoadedEquipmentModel、草叉走 TryBindLoadedMeleeModel、枪走 TryBindLoadedGunModel（强制换掉克隆源的官方图形）；
    注册计划先载 GearBundleName；包登记在发布清单、物品包清单（27 个 _Model 加弹弓 BestiarySlingshot_Gun_Model、无 Item；弹弓 2026-12-02 进包，导入脚本 SLINGS 表只有它）；
-   头盔校准表恰好 9 条 bestiary_gear。
+   头盔校准表恰好 10 条 bestiary_gear（含月岚盔）；岚潮六件（StormArmsConfig.Pieces 带 Model 的）与它们同包。
 5. 迁移后不留第二份：
    - 配方：官方配方表的 list 字段只有 CraftingRecipeRegistry 反射（编译清单里别处不许 AccessTools.Field(typeof(CraftingFormulaCollection)）。
    - 冰霜 / 雷霆：SetBonusManager 不再有 FROST_/THUNDER_*_TYPE_ID 常量，成套只经 GearSetRegistry.IsWorn；GearSetRegistry 的号取
@@ -259,15 +259,21 @@ def main():
             return []
         return re.findall(r"^    '(\w+)':\s*\('[^']*',\s*'?([A-Za-z]*)", m.group(1), re.M)
 
+    # 岚潮六件（望月、月岚盔甲、三把岚使武器）和百兽志装备同包：键取自 StormArmsConfig.Pieces 的 Model
+    storm_models = re.findall(r'\bModel\s*=\s*"Bestiary(\w+)_(Helmet|Armor|Gun|Melee)"', read("Integration/NewWeapons/StormArms/StormArmsConfig.cs"))
+    storm = {kind: [k for k, t in storm_models if t == kind] for kind in ("Helmet", "Armor", "Gun", "Melee")}
+    if len(storm_models) != 6 or len(set(storm_models)) != 6:
+        err("StormArmsConfig.Pieces 要正好 6 件带模型的（Bestiary<键>_<类型>），解析到 %r" % storm_models)
+
     wearables = py_table("WEARABLES")
-    if sorted(k for k, slot in wearables if slot == "Helmat") != sorted(heads):
-        err("导入脚本 WEARABLES 的 Helmat 件要正好是 9 个头的键")
-    if sorted(k for k, slot in wearables if slot == "Armor") != sorted(armors):
-        err("导入脚本 WEARABLES 的 Armor 件要正好是 9 件甲的键")
-    if sorted(k for k, _ in py_table("GUNS")) != sorted(gun_keys):
-        err("导入脚本 GUNS 要正好是 8 把远程武器的键")
-    if sorted(k for k, _ in py_table("MELEE")) != sorted(melee_keys):
-        err("导入脚本 MELEE 要正好是近战群系（MeleeWeaponBiome）那一件")
+    if sorted(k for k, slot in wearables if slot == "Helmat") != sorted(heads + storm["Helmet"]):
+        err("导入脚本 WEARABLES 的 Helmat 件要正好是 9 个头的键加月岚盔")
+    if sorted(k for k, slot in wearables if slot == "Armor") != sorted(armors + storm["Armor"]):
+        err("导入脚本 WEARABLES 的 Armor 件要正好是 9 件甲的键加月岚甲")
+    if sorted(k for k, _ in py_table("GUNS") + py_table("AXIS_GUNS")) != sorted(gun_keys + storm["Gun"]):
+        err("导入脚本 GUNS、AXIS_GUNS 合起来要正好是 8 把远程武器的键加锚链炮、道钉连弩、望月")
+    if sorted(k for k, _ in py_table("MELEE") + py_table("AXIS_MELEE")) != sorted(melee_keys + storm["Melee"]):
+        err("导入脚本 MELEE、AXIS_MELEE 合起来要正好是近战群系（MeleeWeaponBiome）那一件加帆刃")
     # 弹弓 500448（号段外的单件）同进 bestiary_gear：导入脚本 SLINGS 只有它，基础名与 BestiarySlingshot.ModelBaseName 一致
     if [k for k, _ in py_table("SLINGS")] != ["Slingshot"]:
         err("导入脚本 SLINGS 要正好是 Slingshot 一件")
@@ -306,20 +312,20 @@ def main():
         err("发布清单解析失败：%s" % e)
     want_models = sorted(["Bestiary%s_Helmet_Model" % k for k in heads] + ["Bestiary%s_Armor_Model" % k for k in armors]
                          + ["Bestiary%s_Gun_Model" % k for k in gun_keys] + ["Bestiary%s_Melee_Model" % k for k in melee_keys]
-                         + ["BestiarySlingshot_Gun_Model"])
+                         + ["BestiarySlingshot_Gun_Model"] + ["Bestiary%s_%s_Model" % (k, t) for k, t in storm_models])
     try:
         entry = json.loads(read("tools/item_bundle_inventory.json") or "{}").get("bundles", {}).get(bundle_key)
         if entry is None:
             err("物品包清单 item_bundle_inventory.json 没登记 " + bundle_key)
         elif entry.get("items") != [] or entry.get("models") != want_models:
-            err("物品包清单里 %s 要无 Item、正好 27 个 Bestiary<键>_<类型>_Model 加弹弓 BestiarySlingshot_Gun_Model" % bundle_key)
+            err("物品包清单里 %s 要无 Item、正好 27 个 Bestiary<键>_<类型>_Model 加弹弓 BestiarySlingshot_Gun_Model 与岚潮六件" % bundle_key)
     except ValueError as e:
         err("物品包清单解析失败：%s" % e)
     try:
         profiles = json.loads(read("tools/helmet_fit_profiles.json") or "{}").get("profiles", [])
         ours = [x for x in profiles if x.get("bundle") == "bestiary_gear"]
-        if sorted(x.get("baseName") for x in ours) != sorted("Bestiary%s_Helmet" % k for k in heads):
-            err("头盔校准表里 bestiary_gear 要正好 9 条 Bestiary<头键>_Helmet")
+        if sorted(x.get("baseName") for x in ours) != sorted("Bestiary%s_Helmet" % k for k in heads + storm["Helmet"]):
+            err("头盔校准表里 bestiary_gear 要正好 10 条 Bestiary<头键>_Helmet（9 个头加月岚盔）")
         for x in ours:
             if x.get("referenceOnly") or x.get("prefab") != "Assets/BestiaryGear/Prefabs/%s_Model.prefab" % x.get("baseName"):
                 err("头盔校准表 %s 要 referenceOnly=false、prefab 在 Assets/BestiaryGear/Prefabs" % x.get("baseName"))

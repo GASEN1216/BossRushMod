@@ -161,9 +161,18 @@ namespace BossRush
             return texture != null ? BossRushFxKit.GetMaterial(blend, texture, gain) : null;
         }
 
+        private const float PuffDensity = 1.35f;
+
         /// <summary>一次性爆发改用这张图；取不到时把 Count 置 0（这一下不画）。</summary>
         internal static void Use(ref BossRushFxBurst burst, BestiaryFxTex tex)
         {
+            // 尘团是侧面画的、底边一刀平，几颗叠在一起全是横切口：成束放的改用圆的雾团（那张淡一些，颜色补浓）。
+            if (tex == BestiaryFxTex.DustCloud && burst.Count > 1)
+            {
+                tex = BestiaryFxTex.MistPuff;
+                burst.Core.a = Mathf.Min(1f, burst.Core.a * PuffDensity);
+                burst.Main.a = Mathf.Min(1f, burst.Main.a * PuffDensity);
+            }
             Texture texture = TextureOf(tex);
             burst.Texture = texture;
             burst.Tiles = TilesOf(tex);

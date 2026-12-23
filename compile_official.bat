@@ -372,6 +372,7 @@ echo(Moonwatch\MoonwatchZones.cs
 echo(Moonwatch\MoonwatchResidents.cs
 echo(Moonwatch\MoonwatchErrands.cs
 echo(Moonwatch\MoonwatchFindings.cs
+echo(Moonwatch\MoonwatchFolk.cs
 echo(Moonwatch\MoonwatchPens.cs
 echo(Moonwatch\MoonwatchConditions.cs
 echo(Moonwatch\MoonwatchTrade.cs
@@ -387,11 +388,19 @@ echo(Moonwatch\MoonwatchWatch.cs
 echo(Moonwatch\MoonwatchStage.cs
 echo(Moonwatch\MoonwatchLights.cs
 echo(Moonwatch\MoonwatchLampTable.cs
+echo(Moonwatch\MoonwatchNightLampTable.cs
+echo(Moonwatch\MoonwatchNightLamps.cs
+echo(Moonwatch\MoonwatchSkin.cs
+echo(Moonwatch\MoonwatchSurface.cs
 echo(Moonwatch\MoonwatchLamps.cs
 echo(Moonwatch\MoonwatchShow.cs
 echo(Moonwatch\MoonwatchPlant.cs
 echo(Moonwatch\MoonwatchValley.cs
 echo(Moonwatch\MoonwatchAttractions.cs
+echo(Moonwatch\MoonwatchGreens.cs
+echo(Moonwatch\MoonwatchGreensMesh.cs
+echo(Moonwatch\MoonwatchHide.cs
+echo(Moonwatch\MoonwatchCountryside.cs
 echo(Moonwatch\MoonwatchGround.cs
 echo(Moonwatch\MoonwatchMuseum.cs
 echo(Moonwatch\MoonwatchChiefs.cs
@@ -625,6 +634,7 @@ echo(Integration\DeathWraith\DeathWraithOriginalDeadBodyBridge.cs
 echo(Integration\DeathWraith\DeathWraithSpawnFlow.cs
 echo(Integration\DeathWraith\DeathWraithCombatLoadout.cs
 echo(Integration\DeathWraith\DeathWraithLifecycleAndPersistence.cs
+echo(Patches\Compatibility\SaveFileCompletionPatch.cs
 echo(Patches\BaseHub\BaseHubShopAwakePatch.cs
 echo(Patches\BaseHub\BaseHubBoatPatch.cs
 echo(Patches\BaseHub\BaseHubPatchGroup.cs
@@ -632,6 +642,7 @@ echo(Patches\Combat\CharacterOnDeadPatch.cs
 echo(Patches\Combat\ModeHFriendlyFireReceiverPatch.cs
 echo(Patches\Combat\BossLethalHealthProtectionPatch.cs
 echo(Patches\Combat\DeathBroadcastIsolationPatch.cs
+echo(Patches\Combat\BossKillPacePatch.cs
 echo(Patches\Combat\ProjectileHalfObstaclePatch.cs
 echo(Patches\Combat\MeleeColliderContactPatch.cs
 echo(Patches\Combat\CombatPatchGroup.cs
@@ -1085,6 +1096,14 @@ echo(MapSelection\BossRushMapSelectionHelper.cs
 echo(MapSelection\BossRushMapRuntime.cs
 echo(MapSelection\MapThumbnailCache.cs
 echo(MapSelection\BossRushInitialSpawn.cs
+echo(Integration\BossSignature\BossSignatureRules.cs
+echo(Integration\BossSignature\BossSignatureStrike.cs
+echo(Integration\BossSignature\BossKillPaceRules.cs
+echo(Integration\BossSignature\BossKillPace.cs
+echo(Integration\BossSignature\BossSignatureFx.cs
+echo(Integration\BossSignature\DescendantSignatureFx.cs
+echo(Integration\BossSignature\WitchSignatureFx.cs
+echo(Integration\BossSignature\KingSignatureFx.cs
 echo(Integration\DragonDescendant\DragonDescendantConfig.cs
 echo(Integration\DragonDescendant\DragonDescendantRocketMarker.cs
 echo(Integration\DragonDescendant\DragonDescendantAbilities.cs
@@ -1092,6 +1111,7 @@ echo(Integration\DragonDescendant\DragonDescendantAbilities_ProjectilesAndGrenad
 echo(Integration\DragonDescendant\DragonDescendantAbilities_ResurrectionAndPhase.cs
 echo(Integration\DragonDescendant\DragonDescendantAbilities_Phase2Combat.cs
 echo(Integration\DragonDescendant\DragonDescendantAbilities_CollisionAndIce.cs
+echo(Integration\DragonDescendant\DragonDescendantAbilities_Signature.cs
 echo(Integration\DragonDescendant\DragonDescendantBoss.cs
 echo(Integration\DragonDescendant\DragonDescendantRuntimeModuleHostBridge.cs
 echo(Integration\DragonDescendant\DragonDescendantBoss_RuntimeAndCleanup.cs
@@ -1111,6 +1131,7 @@ echo(Integration\DragonKing\DragonKingAbilityController_AttackFlow.cs
 echo(Integration\DragonKing\DragonKingAbilityController_ProjectileAndMovement.cs
 echo(Integration\DragonKing\DragonKingAbilityController_SpecialAttacks.cs
 echo(Integration\DragonKing\DragonKingAbilityController_ChildProtection.cs
+echo(Integration\DragonKing\DragonKingAbilityController_Signature.cs
 echo(Integration\DragonKing\DragonKingAbilityHelpers.cs
 echo(Integration\DragonKing\DragonKingShockwaveEffect.cs
 echo(Integration\DragonKing\DragonKingBoss.cs
@@ -1148,6 +1169,7 @@ echo(Integration\PhantomWitch\PhantomWitchAssetManager_RuntimeComponents.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_PackageScheduler.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_StealthAndAttacks.cs
+echo(Integration\PhantomWitch\PhantomWitchAbilityController_Signature.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_Minions.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_RuntimeTicks.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_PhaseAndLifecycle.cs
@@ -1311,6 +1333,39 @@ echo(Integration\NewWeapons\Zhurong\ZhurongRuntime.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongBlueprint.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongAcquisitionPersistence.cs
 echo(Integration\NewWeapons\Zhurong\ZhurongMingQuest.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinConfig.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinMotion.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinItem.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinAccessory.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinFx.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinPersistence.cs
+echo(Integration\NewWeapons\DeagleSpin\DeagleSpinQuest.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueConfig.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueRules.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueGround.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueCombat.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueRideAction.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueController.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueAttackPatch.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueFoldFx.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueDragonFx.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueScreenFx.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueHandVisual.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueSound.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueTextures.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueWeaponConfig.cs
+echo(Integration\NewWeapons\Zheyue\ZheyueForge.cs
+echo(Integration\NewWeapons\StormArms\StormArmsRules.cs
+echo(Integration\NewWeapons\StormArms\StormArmsCombat.cs
+echo(Integration\NewWeapons\StormArms\StormArmsParts.cs
+echo(Integration\NewWeapons\StormArms\StormArmsChain.cs
+echo(Integration\NewWeapons\StormArms\StormArmsRail.cs
+echo(Integration\NewWeapons\StormArms\StormArmsSail.cs
+echo(Integration\NewWeapons\StormArms\StormArmsEye.cs
+echo(Integration\NewWeapons\StormArms\StormArmsConfig.cs
+echo(Integration\NewWeapons\StormArms\StormArmsController.cs
+echo(Integration\NewWeapons\StormArms\StormBell.cs
+echo(Integration\NewWeapons\StormArms\MoonsquallSet.cs
 echo(Integration\NpcQuests\NpcQuestCatalog.cs
 echo(Integration\NpcQuests\NpcQuestPersistence.cs
 echo(Integration\NpcQuests\NpcBlueprints.cs
@@ -1870,6 +1925,37 @@ echo(Bestiary\StormSurge\StormSurgeRules.cs
 echo(Bestiary\StormSurge\StormSurgeState.cs
 echo(Bestiary\StormSurge\StormSurgeBuff.cs
 echo(Bestiary\StormSurge\StormSurgeVariants.cs
+echo(Bestiary\StormSurge\StormSurgeField.cs
+echo(Bestiary\StormSurge\StormSurgeCluster.cs
+echo(Integration\BossSignature\Storm\StormBossRules.cs
+echo(Integration\BossSignature\Storm\StormBossFx.cs
+echo(Integration\BossSignature\Storm\StormBossMove.cs
+echo(Integration\BossSignature\Storm\StormBossPilot.cs
+echo(Integration\BossSignature\Storm\StormLairMovesA.cs
+echo(Integration\BossSignature\Storm\StormLairMovesB.cs
+echo(Integration\BossSignature\Storm\StormLairMovesC.cs
+echo(Integration\BossSignature\Storm\StormHeadGale.cs
+echo(Integration\BossSignature\Storm\StormChampionBurial.cs
+echo(Integration\BossSignature\Storm\StormLordRules.cs
+echo(Integration\BossSignature\Storm\StormLordSpine.cs
+echo(Integration\BossSignature\Storm\StormLordBody.cs
+echo(Integration\BossSignature\Storm\StormLordArena.cs
+echo(Integration\BossSignature\Storm\StormLord.cs
+echo(Integration\BossSignature\Storm\StormLordFx.cs
+echo(Integration\BossSignature\Storm\StormLordMovesA.cs
+echo(Integration\BossSignature\Storm\StormLordMovesB.cs
+echo(Integration\BossSignature\Storm\StormLordMovesC.cs
+echo(Integration\BossSignature\Storm\StormLordMovesD.cs
+echo(Integration\BossSignature\Storm\StormLordHost.cs
+echo(Integration\BossSignature\Storm\StormShell.cs
+echo(Integration\BossSignature\Storm\StormEnvoyRules.cs
+echo(Integration\BossSignature\Storm\StormEnvoyBody.cs
+echo(Integration\BossSignature\Storm\StormEnvoy.cs
+echo(Integration\BossSignature\Storm\StormEnvoyAnchor.cs
+echo(Integration\BossSignature\Storm\StormEnvoyDerail.cs
+echo(Integration\BossSignature\Storm\StormEnvoyLongsail.cs
+echo(Integration\BossSignature\Storm\StormEnvoyHost.cs
+echo(Integration\BossSignature\Storm\StormSurgeCall.cs
 echo(Bestiary\StormSurge\StormSurgeRuntime.cs
 echo(Bestiary\StormSurge\BestiaryEcologyStormAffix.cs
 echo(Bestiary\Events\BestiaryEventRules.cs
@@ -1921,6 +2007,7 @@ echo(Bestiary\Fx\BestiaryFxThiefBundle.cs
 echo(Bestiary\Fx\BestiaryFxB2Counts.cs
 echo(Bestiary\Fx\BestiaryFxLairShots.cs
 echo(Bestiary\Fx\BestiaryFxStormAura.cs
+echo(Bestiary\Fx\BestiaryFxClusterGlow.cs
 echo(Bestiary\Fx\BestiaryFxLairPresence.cs
 echo(Bestiary\Fx\BestiaryFxEventShots.cs
 echo(Bestiary\Fx\BestiaryFxBossShots.cs
@@ -2117,7 +2204,7 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 echo Deployed collectible models to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Collectibles\Models
             )
         )
-        for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade) do (
+        for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade moonwatch_surface moonwatch_greens.bytes) do (
             if exist "Assets\Moonwatch\%%F" (
                 if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch"
                 copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\%%F" >nul

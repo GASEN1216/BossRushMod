@@ -36,6 +36,7 @@ namespace BossRush
             if (created.GetComponent<MoonwatchCrewChief>() != null) return true;
             SkyIslandBossProfile profile = crew.Boss;
             ApplyIdentity(created, crew);
+            BossKillPace.Enroll(created);
             // 捏脸、配装、掉落都是可失败的装饰：坏了这一位照常参战，只是少一样。
             try { SkyIslandResidents.ApplyBattleFace(created, profile.FaceId); }
             catch (Exception e) { Debug.LogWarning("[MoonwatchCrew] 专属捏脸失败（照常参战）：" + profile.Id + " " + e.Message); }
@@ -366,8 +367,9 @@ namespace BossRush
             Vector3 at = player.transform.position;
             target.Hurt(new DamageInfo(null)
             {
-                damageType = DamageTypes.realDamage, damageValue = target.MaxHealth * MoonwatchCrewRules.HitFraction,
-                ignoreArmor = true, ignoreDifficulty = true, damagePoint = at
+                damageType = DamageTypes.normal,
+                damageValue = BestiaryAbilityRules.Geared(MoonwatchCrewRules.HitFraction, MoonwatchCrewRules.GearTier, 0f),
+                ignoreDifficulty = true, damagePoint = at
             });
             push.y = 0f;
             if (push.sqrMagnitude > 0.0001f)

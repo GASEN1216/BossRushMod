@@ -397,7 +397,7 @@ namespace BossRush
             hordeRoomYields++;
         }
 
-        /// <summary>兽潮来向的落脚点：按种子取方向、刷怪环中间的距离，吸到导航面并与玩家连通；不行就用刷怪环的选点。图钉与扬尘跟着换。</summary>
+        /// <summary>兽潮来向的落脚点：按种子取方向、刷怪环中间的距离，吸到导航面、从玩家那里真走得到；不行就用刷怪环的选点。图钉与扬尘跟着换。</summary>
         private bool EnsureHordeAnchor(Vector3 at, int playerScene, float now)
         {
             if (hordeAnchored && BestiaryEventRules.ReuseHordeAnchor(SameScene(hordeScene, playerScene), (hordeAnchor - at).sqrMagnitude)) return true;
@@ -408,7 +408,8 @@ namespace BossRush
             Vector3 raw = at + new Vector3(Mathf.Sin(side), 0f, Mathf.Cos(side)) * r, p = Vector3.zero;
             int scene = playerScene;
             // 天空岛只认固定出没点（计划 6.7、6.9）：兽潮的来向也落在出没点上，不按环带方向取点。
-            bool onRing = haunts == null && SpawnPositionHelper.TryResolveReachableFrom(raw, at, HordeAnchorSnap, 0f, out p);
+            bool onRing = haunts == null && SpawnPositionHelper.TryResolveReachableFrom(raw, at, HordeAnchorSnap, 0f, out p)
+                && FieldAdventureRoute.IsWalkable(at, p);
             BestiaryPointSource ignored;
             if (!onRing && !TryPickPoint(at, playerScene, now, out p, out scene, out ignored))
                 return false;

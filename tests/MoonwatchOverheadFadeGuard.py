@@ -59,7 +59,7 @@ def check_wiring():
          WORLD + ": Dispose 须先还原屋顶（会撤剖切）再清开圈")
     bat = (ROOT / "compile_official.bat").read_text(encoding="utf-8", errors="ignore")
     need(len(re.findall(r"^echo\(Moonwatch\\MoonwatchOverheadFade\.cs\s*$", bat, re.M)) == 1, "compile_official.bat 须登记 MoonwatchOverheadFade.cs")
-    need(bat.count("for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade) do (") == 1, "compile_official.bat 须部署 moonwatch_fade")
+    need(bat.count("for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade moonwatch_surface moonwatch_greens.bytes) do (") == 1, "compile_official.bat 须部署 moonwatch_fade")
     manifest = json.loads((ROOT / "tools/resource_release_manifest.json").read_text(encoding="utf-8-sig"))
     need(manifest["bundles"].count("Assets/Moonwatch/moonwatch_fade") == 1, "tools/resource_release_manifest.json 须登记 Assets/Moonwatch/moonwatch_fade")
 

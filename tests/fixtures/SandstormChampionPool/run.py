@@ -19,6 +19,7 @@ PRODUCTION = (
     "Common/Packs/BossRushPacks.cs",
     "Common/Packs/BossRushPackOwnership.cs",
     "Common/Packs/BossRushPackAttributes.cs",
+    "Integration/BossSignature/BossKillPaceRules.cs",
 )
 
 

@@ -36,7 +36,8 @@ namespace BossRush
         internal BestiaryMember Owner;
         internal CharacterMainControl Source, Target;
         internal Teams Team;
-        internal float FamilyDamage, Start, End;
+        internal float Start, End;
+        internal BestiaryMight Might;
         internal Vector3 From, To;
         internal BestiaryFxTelegraph Telegraph;
         internal BestiaryFxLob Lob;
@@ -50,7 +51,8 @@ namespace BossRush
         internal BestiaryMember Follow;
         internal CharacterMainControl Source, LairVictim;
         internal Teams Team;
-        internal float FamilyDamage, Radius, Until, NextTick;
+        internal float Radius, Until, NextTick;
+        internal BestiaryMight Might;
         internal Vector3 Center;
         internal BestiaryFxField Fx;
     }
@@ -272,7 +274,7 @@ namespace BossRush
             switch (a.Kind)
             {
                 case BestiaryAbilityKind.Field:
-                    done = CreateArea(a, m.Team, c, families[m.FamilyIndex].Damage, pos, a.Radius, null, now + a.Duration, false, now) != null;
+                    done = CreateArea(a, m.Team, c, MightOf(m), pos, a.Radius, null, now + a.Duration, false, now) != null;
                     break;
                 case BestiaryAbilityKind.Aura:
                     done = EnsureAura(m, a, now);
@@ -407,7 +409,7 @@ namespace BossRush
             c.Source = fromDeath || m.Character == null ? null : m.Character;
             c.Target = target;
             c.Team = m.Team;
-            c.FamilyDamage = families[m.FamilyIndex].Damage;
+            c.Might = MightOf(m);
             c.Start = now;
             c.End = now + Mathf.Max(0.05f, warn);
             c.To = center;
@@ -442,7 +444,7 @@ namespace BossRush
             c.Source = m.Character;
             c.Target = target;
             c.Team = m.Team;
-            c.FamilyDamage = families[m.FamilyIndex].Damage;
+            c.Might = MightOf(m);
             c.Start = now;
             c.End = now + flight;
             c.From = from;
@@ -505,14 +507,14 @@ namespace BossRush
             if (a.Kind == BestiaryAbilityKind.Flare)
             {
                 if (c.Telegraph != null) c.Telegraph.Cancel();
-                CreateArea(a, c.Team, null, 0f, c.To, a.Radius, null, now + a.Duration, false, now);
+                CreateArea(a, c.Team, null, default(BestiaryMight), c.To, a.Radius, null, now + a.Duration, false, now);
                 if (c.Target != null) Rally(c.Owner, c.Team, c.To, BestiaryAbilityRules.FlareRally, c.Target);
             }
             else if (a.Kind == BestiaryAbilityKind.Field || a.Kind == BestiaryAbilityKind.Command || (a.Kind == BestiaryAbilityKind.Lob && a.Then == BestiaryLobThen.Field))
             {
                 // 号令附带的区域（开闸放水）也走这里：半径是 Area，不是叫手下的 Radius。
                 if (c.Telegraph != null) c.Telegraph.Cancel();
-                BestiaryAbilityArea field = CreateArea(a, c.Team, c.Source, c.FamilyDamage, c.To, BestiaryAbilityRules.CastRadius(a),
+                BestiaryAbilityArea field = CreateArea(a, c.Team, c.Source, c.Might, c.To, BestiaryAbilityRules.CastRadius(a),
                     null, now + a.Duration, false, now);
                 if (field != null) field.LairVictim = lairVictim;
                 BigBodyStrike(c, false, now);
@@ -522,7 +524,7 @@ namespace BossRush
                 if (c.Telegraph != null) c.Telegraph.Fire();
                 else BestiaryAbilityFx.Impact(c.To, a.Style, a.Radius);
                 BigBodyStrike(c, true, now);   // 先放落地冲击，命中主角的重招震屏在 0.15 秒内与它合并
-                HitArea(a, c.Team, c.Source, c.FamilyDamage, c.To, a.Radius, true, now, lairVictim);
+                HitArea(a, c.Team, c.Source, c.Might, c.To, a.Radius, true, now, lairVictim);
                 if (ReferenceEquals(a, BestiaryMechanicJudge.ExplodeStrike)) // 6.14「自爆」炸开那一瞬
                     BestiaryHitFeel.Play(BestiaryHitScene.SplitExplodeDeath, BestiaryHitTier.Medium, c.To + Vector3.up * 0.5f, Vector3.up,
                         BestiaryHitMaterial.Flesh, null, null, null);
@@ -549,7 +551,7 @@ namespace BossRush
         /// 放一块区域；follow 不为空时跟着那个成员走（光环 / 伏击痕迹）。effects 为 false 的只有表现（伏击痕迹、谷粒诱饵、照明弹）。
         /// 池子满了返回 null。
         /// </summary>
-        private BestiaryAbilityArea CreateArea(BestiaryAbility a, Teams team, CharacterMainControl source, float familyDamage, Vector3 center, float radius,
+        private BestiaryAbilityArea CreateArea(BestiaryAbility a, Teams team, CharacterMainControl source, BestiaryMight might, Vector3 center, float radius,
             BestiaryMember follow, float until, bool quiet, float now)
         {
             BestiaryAbilityArea s = null;
@@ -565,7 +567,7 @@ namespace BossRush
             s.A = a;
             s.Team = team;
             s.Source = source;
-            s.FamilyDamage = familyDamage;
+            s.Might = might;
             s.Center = center;
             s.Radius = radius;
             s.Follow = follow;
@@ -599,7 +601,7 @@ namespace BossRush
             if (s != null && s.Live && ReferenceEquals(s.Follow, m)) return true;
             float until = a.Trigger == BestiaryAbilityTrigger.Passive || !(a.Duration > 0f) ? float.MaxValue : now + a.Duration;
             CharacterMainControl c = m.Character;
-            m.Aura = CreateArea(a, m.Team, c, families[m.FamilyIndex].Damage, c.transform.position, a.Radius, m, until, false, now);
+            m.Aura = CreateArea(a, m.Team, c, MightOf(m), c.transform.position, a.Radius, m, until, false, now);
             return m.Aura != null;
         }
 
@@ -614,7 +616,7 @@ namespace BossRush
         private bool Spill(BestiaryMember m, BestiaryAbility a, Vector3 pos, float now)
         {
             BestiaryAbilityFx.Spill(pos);
-            CreateArea(a, m.Team, null, 0f, pos, a.Radius, null, now + a.Duration, false, now);
+            CreateArea(a, m.Team, null, default(BestiaryMight), pos, a.Radius, null, now + a.Duration, false, now);
             corpses.Add(pos.x, pos.y, pos.z, now);
             ApplyBoost(m, a.Speed, 0f, now + a.BoostSeconds);
             return true;
@@ -698,7 +700,7 @@ namespace BossRush
         {
             if (a.Style == BestiaryFxStyle.Flare) BestiaryAbilityFx.Beam(pos + Vector3.up * 1.4f, target.transform.position + Vector3.up, a.Style);
             else BestiaryAbilityFx.Whistle(pos, a.Radius > 0f ? a.Radius : BestiaryEcologyRules.CallRadius, a.Style);
-            if (a.Slow > 0f) HitArea(a, m.Team, m.Character, families[m.FamilyIndex].Damage, pos, a.Radius, false, now);
+            if (a.Slow > 0f) HitArea(a, m.Team, m.Character, MightOf(m), pos, a.Radius, false, now);
             Rally(m, m.Team, pos, BestiaryEcologyRules.CallRadius, target, a, now);
             return true;
         }
@@ -860,7 +862,7 @@ namespace BossRush
                 model.localPosition = new Vector3(0f, -SinkDepth, 0f);
                 m.SunkModel = model;
             }
-            m.Aura = CreateArea(a, m.Team, null, 0f, c.transform.position, TelltaleRadius, m, float.MaxValue, true, now);
+            m.Aura = CreateArea(a, m.Team, null, default(BestiaryMight), c.transform.position, TelltaleRadius, m, float.MaxValue, true, now);
         }
 
         /// <summary>潜伏中每秒：清目标、巡逻点钉回出生处、在走就停下、模型保持在地下（官方换模型时会写回原位）。</summary>
@@ -989,7 +991,7 @@ namespace BossRush
                     if (s.Effects && now >= s.NextTick)
                     {
                         s.NextTick = now + s.A.Tick;
-                        if (HitArea(s.A, s.Team, s.Source, s.FamilyDamage, s.Center, s.Radius, false, now, s.LairVictim) > 0 && s.Fx != null) s.Fx.Pulse();
+                        if (HitArea(s.A, s.Team, s.Source, s.Might, s.Center, s.Radius, false, now, s.LairVictim) > 0 && s.Fx != null) s.Fx.Pulse();
                     }
                 }
                 catch (Exception e)
@@ -1083,7 +1085,7 @@ namespace BossRush
                 && Mathf.Abs(pos.y - tp.y) <= VerticalReach && Team.IsEnemy(m.Team, target.Team))
             {
                 m.RushHit = true;
-                if (HitOne(a, target, ReferenceEquals(target, player), m.Character, families[m.FamilyIndex].Damage, pos, true, now))
+                if (HitOne(a, target, ReferenceEquals(target, player), m.Character, MightOf(m), pos, true, now))
                     BestiaryAbilityFx.HitPuff(tp + Vector3.up, a.Style);
             }
             if (now >= m.RushPhaseUntil)

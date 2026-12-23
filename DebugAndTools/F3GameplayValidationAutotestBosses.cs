@@ -242,7 +242,7 @@ namespace BossRush
             {
                 DamageInfo damage = new DamageInfo(player);
                 damage.damageValue = character.Health.MaxHealth * 20f;
-                damage.ignoreArmor = true;
+                damage.damageType = DamageTypes.realDamage;
                 damage.toDamageReceiver = character.mainDamageReceiver;
                 damage.damagePoint = character.transform.position;
                 character.Health.SetInvincible(false);

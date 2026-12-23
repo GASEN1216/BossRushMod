@@ -79,6 +79,13 @@ namespace BossRush
                     continue;
                 }
 
+                // 对手是主角本人：三连冲、直线、扇扫打乱着出，隔一阵放一次归烬（见 _Signature.cs）
+                if (FightingPlayer())
+                {
+                    yield return StartCoroutine(SignatureTurn());
+                    continue;
+                }
+
                 // ========== 阶段1：停止并射击10发直线子弹 ==========
                 ModBehaviour.DevLog("[DragonDescendant] 阶段1：停止射击");
                 SetMoveability(1f);

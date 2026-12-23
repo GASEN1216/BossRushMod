@@ -20,7 +20,7 @@ namespace BossRush
 
         /// <summary>
         /// 统一判定 BossRush 入场模式，优先级：
-        /// 显式 Mode H intent > Mode E > Mode F > Mode G > Mode D > Normal。
+        /// 显式 Mode H intent > Mode E > Mode F > Mode G > Mode D（裸装）> Normal。
         /// Mode H 只由 ModeHEntry/ModeHInteractable 写入的显式 typed intent 触发，
         /// 不按背包物品猜测；没有 H intent 时后续判定顺序逐字不变（设计提案 §17.1）。
         /// </summary>
@@ -29,7 +29,6 @@ namespace BossRush
             try
             {
                 if (BossRushEntryPackGate.ChallengeOff(context)) return BossRushEntryMode.Normal;
-                // 显式 Mode H intent 先于全部自动判定（含裸装 Mode D 判定）
                 if (BossRushMapSelectionHelper.HasPendingModeHEntryIntent())
                 {
                     return BossRushEntryMode.ModeH;
