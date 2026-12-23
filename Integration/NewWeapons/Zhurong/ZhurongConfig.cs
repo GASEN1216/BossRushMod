@@ -71,13 +71,20 @@ namespace BossRush
         /// 2026-11-30 owner 要求弹匣不动、秒伤和龙息（23 × 每秒 13 = 299）差不多或稍强，调到 7：
         /// 大型能量弹瞄准贴近 Boss（5 米内五股全中）每秒 5 × 7 × 9 = 315，小能量弹 189；距离拉远打中的股数变少，
         /// 普通敌人 5 / 7 米约 210 / 155。弹匣 45 发连喷 5 秒，算上换弹的持续秒伤（约 187）仍高于龙息，靠只有十来米射程抵。
+        /// 2026-12-22 owner 要求加强、近处要最疼：近处调到 9（贴近 Boss 每秒 405），后半段降到 9 × 0.6 = 5.4，比原来的 7 低。
         /// </summary>
-        public const float DamagePerStream = 7f;
+        public const float DamagePerStream = 9f;
         /// <summary>
         /// 超出一半射程后的伤害系数（官方 DmgOverDistance；枪上没有这条属性时官方按 0.5 结算）。
-        /// 火流本来就只有 7～15 米，再在一半处减半，画面上火最旺的后半段只剩一半伤害，所以整段都按完整伤害。
+        /// 这条能重铸，最多到基础值的 1.5 倍：基础值写 1 时洗满是 1.5，越远越疼（2026-12-22 owner 反馈）。
+        /// 0.6 洗满 0.9，远处始终低于近处；以前洗到 1.5 的旧枪读档时按同一上限夹回 0.9。
         /// </summary>
-        public const float FarDamageFactor = 1f;
+        public const float FarDamageFactor = 0.6f;
+        /// <summary>
+        /// 对丧尸的伤害倍率（官方 DamageFactorToZombie）。枪上没有这条属性时官方按 0 结算：2026-12-22 之前一直漏写，
+        /// 火打在丧尸身上直接伤害全是 0，只有点燃在掉血。不在面板上显示，也就不进重铸池。
+        /// </summary>
+        public const float ZombieDamageFactor = 1.5f;
         public const float ShotsPerSecond = 9f;
         public const int Capacity = 45;
         public const float ReloadSeconds = 3.4f;
@@ -100,8 +107,8 @@ namespace BossRush
         public const float AdsScatterBase = HipStreamJitter * 0.5f / AdsScatterFactor;
         /// <summary>火焰飞行速度（米/秒）。慢一些，火舌看得见在往前推。</summary>
         public const float FlameSpeed = 24f;
-        /// <summary>每股火最多再穿过几个敌人。</summary>
-        public const float Penetrate = 2f;
+        /// <summary>每股火最多再穿过几个敌人。2026-12-22 由 2 调到 4：尸群是一排排压过来的。</summary>
+        public const float Penetrate = 4f;
         /// <summary>命中点燃几率（官方 BuffChance，借官方燃烧弹的燃烧效果）。</summary>
         public const float IgniteChance = 0.35f;
 
@@ -129,7 +136,8 @@ namespace BossRush
                     " 股火、射程 " + SmallProfile.Range.ToString("0") + " 米；大型能量弹每发喷 " + LargeProfile.Streams + " 股、射程 " +
                     LargeProfile.Range.ToString("0") + " 米。每股火伤害相同，能再穿过 " + Penetrate.ToString("0") + " 个敌人。" +
                     "\n<color=#F0C27A>【收束】</color>腰射时火舌铺开，贴脸烧一片；瞄准时收成一道，射程远 " +
-                    ((AdsRangeMultiplier - 1f) * 100f).ToString("0") + "%。" +
+                    ((AdsRangeMultiplier - 1f) * 100f).ToString("0") + "%。离得越近烧得越疼，过了一半射程火就弱了。" +
+                    "\n<color=#E0705A>【焚尸】</color>对丧尸伤害高 " + ((ZombieDamageFactor - 1f) * 100f).ToString("0") + "%。" +
                     "\n<color=#D9785B>【余烬】</color>火属性，每股火有 " + (IgniteChance * 100f).ToString("0") + "% 几率点燃。" +
                     "\n<color=#BBBBBB>来源：击败龙皇后，小明的任务「龙鳞里的火」，交一枚逆鳞换枪和蓝图；蓝图在工作台登记后可以自己做。</color>");
             }
@@ -146,7 +154,8 @@ namespace BossRush
                     " streams out to " + LargeProfile.Range.ToString("0") + " m. Every stream deals the same damage and can pass through " +
                     Penetrate.ToString("0") + " more enemies." +
                     "\n<color=#F0C27A>[Focus]</color> From the hip the flames fan out and burn everything up close; aimed, they narrow into one jet that reaches " +
-                    ((AdsRangeMultiplier - 1f) * 100f).ToString("0") + "% farther." +
+                    ((AdsRangeMultiplier - 1f) * 100f).ToString("0") + "% farther. It burns hottest up close and weakens past half its range." +
+                    "\n<color=#E0705A>[Pyre]</color> Deals " + ((ZombieDamageFactor - 1f) * 100f).ToString("0") + "% more damage to zombies." +
                     "\n<color=#D9785B>[Embers]</color> Fire damage. Each stream has a " + (IgniteChance * 100f).ToString("0") + "% chance to set the target alight." +
                     "\n<color=#BBBBBB>Source: after you defeat the Dragon Lord, Xiaoming's quest \"Fire in the Scale\" trades a Reverse Scale " +
                     "for the gun and its blueprint. Register the blueprint at the workbench to build more.</color>");

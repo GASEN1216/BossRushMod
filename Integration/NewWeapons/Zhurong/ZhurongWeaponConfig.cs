@@ -24,6 +24,7 @@ namespace BossRush
         {
             { "Damage", ZhurongConfig.DamagePerStream },
             { "DmgOverDistance", ZhurongConfig.FarDamageFactor },
+            { "DamageFactorToZombie", ZhurongConfig.ZombieDamageFactor },   // 缺这条时官方按 0 结算，打丧尸没有直接伤害
             { "ShootSpeed", ZhurongConfig.ShotsPerSecond },
             { "ShootSpeedGainEachShoot", 0f },
             { "ShootSpeedGainByShootMax", 0f },

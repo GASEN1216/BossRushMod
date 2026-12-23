@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ZhurongWiringGuard — 祝融喷火器（500221，第一件捐赠物品）的接线不变式。
 
-1. 数值只在 ZhurongConfig：小能量弹 3 股 / 7 米、大型能量弹 5 股 / 10 米，瞄准射程 ×1.45，每股 7 伤害、每秒 9 发、
-   弹匣 45、换弹 3.4 秒、穿透 2、点燃 35%；超距离伤害系数 1（官方缺这条属性时过半射程按 0.5 结算，火流整段不减半），
-   由 ZhurongWeaponConfig 写进 DmgOverDistance。中英 Wiki 页写的数字与这里一致。
+1. 数值只在 ZhurongConfig：小能量弹 3 股 / 7 米、大型能量弹 5 股 / 10 米，瞄准射程 ×1.45，每股 9 伤害、每秒 9 发、
+   弹匣 45、换弹 3.4 秒、穿透 4、点燃 35%；过半射程 ×0.6，乘上重铸上限仍低于 1（近处始终最疼）；对丧尸 ×1.5，
+   官方缺这条属性时按 0 结算（2026-12-22 之前打丧尸没有直接伤害）。都由 ZhurongWeaponConfig 写进枪属性。中英 Wiki 页写的数字与这里一致。
 2. 结算：ApplyAmmoProfile 只改 ShotCount 基础值（射程不动基础值，重铸过的射程不被冲掉）；AdjustStream 里
    多出来的股数平分伤害（丧尸模式加弹不翻倍）、射程按弹种与瞄准缩放；650 / 918 都按官方小能量弹系数，1162 用它自己的；
    点燃几率统一按枪面板（官方 650 的 buffChanceMultiplier 只有 0.6），只往上补。
@@ -107,13 +107,14 @@ def main():
             ("internalstaticreadonlyZhurongAmmoProfileSmallProfile=newZhurongAmmoProfile(3,7f,false);", "小能量弹 3 股 / 7 米"),
             ("internalstaticreadonlyZhurongAmmoProfileLargeProfile=newZhurongAmmoProfile(5,10f,true);", "大型能量弹 5 股 / 10 米"),
             ("publicconstfloatAdsRangeMultiplier=1.45f;", "瞄准射程 ×1.45"),
-            ("publicconstfloatDamagePerStream=7f;", "每股 7 伤害"),
-            ("publicconstfloatFarDamageFactor=1f;", "超距离伤害系数 1（整段射程不减半）"),
+            ("publicconstfloatDamagePerStream=9f;", "每股 9 伤害"),
+            ("publicconstfloatFarDamageFactor=0.6f;", "超距离伤害系数 0.6（近处最疼）"),
+            ("publicconstfloatZombieDamageFactor=1.5f;", "对丧尸 ×1.5"),
             ("publicconstfloatShotsPerSecond=9f;", "每秒 9 发"),
             ("publicconstintCapacity=45;", "弹匣 45"),
             ("publicconstfloatReloadSeconds=3.4f;", "换弹 3.4 秒"),
             ("publicconstfloatHipSprayAngle=34f;", "腰射扇面 34°"),
-            ("publicconstfloatPenetrate=2f;", "穿透 2"),
+            ("publicconstfloatPenetrate=4f;", "穿透 4"),
             ("publicconstfloatIgniteChance=0.35f;", "点燃 35%"),
             ("publicconstfloatMaxDurability=200f;", "满耐久 200"),
             ("publicconstintSmallCellTypeId=650;", "小能量弹 650"),
@@ -138,6 +139,17 @@ def main():
         require(token in weapon, "[判定] " + message)
     require('{"Damage",ZhurongConfig.DamagePerStream}' in weapon and '{"DmgOverDistance",ZhurongConfig.FarDamageFactor}' in weapon,
             "[数值] 伤害与超距离伤害系数写进枪属性（缺 DmgOverDistance 时官方过半射程按 0.5 结算）")
+    require('{"DamageFactorToZombie",ZhurongConfig.ZombieDamageFactor}' in weapon,
+            "[数值] 对丧尸倍率写进枪属性（缺这条时官方按 0 结算，打丧尸没有直接伤害）")
+    display = weapon.partition("HashSet<string>DisplayStats")[2].partition("};")[0]
+    require(display and '"DamageFactorToZombie"' not in display, "[数值] 对丧尸倍率不上面板，不进重铸池")
+    # 近处最疼：重铸把超距离系数拉满也不能到 1（基础值 1 时洗满是 1.5，越远越疼）
+    far = re.search(r"publicconstfloatFarDamageFactor=([0-9.]+)f;", config)
+    offset = re.search(r"privateconstfloatMAX_VALUE_OFFSET_PERCENT=([0-9.]+)f;", compact(read("Integration/Reforge/ReforgeSystem.cs")))
+    require(far is not None and offset is not None and float(far.group(1)) * (1 + float(offset.group(1))) < 1,
+            "[数值] 超距离伤害系数重铸拉满后仍低于 1")
+    require("context.damageFactorToZombie=1f;" in compact(read("Integration/DragonKing/Weapons/DragonKingBossGunRuntime_ProjectilesAndPatches.cs")),
+            "[同类] 龙铳自己拼的弹体也写明对丧尸倍率（default 是 0，火箭弹分裂小弹走官方爆炸）")
     require(ordered(compact(files["ZhurongRuntime.cs"]),
                     ["floathalfAngle=(agent.ShotAngle+agent.CurrentScatter)*0.5f;",
                      "fx.Update(muzzle,aim,firing,profile.Molten,range,halfAngle,"]),
@@ -153,14 +165,14 @@ def main():
     # Wiki 写的数字与配置一致（中英页都钉）
     wiki = {
         "WikiContent/zh/equipment/equipment__zhurong_flamethrower.md": ["**3 股**", "**7 米**", "**5 股**", "**10 米**", "**45%**",
-                                                                        "**35%**", "**2 个**", "**9 发**", "**45**", "**3.4 秒**",
+                                                                        "**35%**", "**4 个**", "**60%**", "**50%**", "**9 发**", "**45**", "**3.4 秒**",
                                                                         "约 34°", "**龙鳞里的火**", "**1 枚逆鳞**", "**2 枚逆鳞**", "**10 个赤核碎片**",
-                                                                        "**10 个高级武器零件**", "**耐久 200**", "**20,000**", "**技术中心**", "**7 点**"],
+                                                                        "**10 个高级武器零件**", "**耐久 200**", "**20,000**", "**技术中心**", "**9 点**"],
         "WikiContent/en/equipment/equipment__zhurong_flamethrower.md": ["**3 streams**", "**7 m**", "**5 streams**", "**10 m**",
-                                                                        "**45%**", "**35%**", "**2**", "**9 shots**", "**45**",
+                                                                        "**45%**", "**35%**", "**4**", "**60%**", "**50%**", "**9 shots**", "**45**",
                                                                         "**3.4 s**", "about 34°", "**Fire in the Scale**",
                                                                         "**1 Reverse Scale**", "**2 Reverse Scales**", "**10 Crimson Core Fragments**",
-                                                                        "**10 Advanced Weapon Parts**", "**200 durability**", "**20,000**", "**Tech Center**", "**7 damage**"],
+                                                                        "**10 Advanced Weapon Parts**", "**200 durability**", "**20,000**", "**Tech Center**", "**9 damage**"],
     }
     for path, tokens in wiki.items():
         text = read(path)

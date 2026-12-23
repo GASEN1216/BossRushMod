@@ -642,6 +642,7 @@ namespace BossRush
             }
 
             context.dmgOverDistance = gun != null ? gun.DmgOverDistance : 0.5f;
+            context.damageFactorToZombie = 1f; // 火箭弹分裂小弹走官方爆炸，按它乘丧尸伤害；default 建的不写就是 0
             context.critDamageFactor = gun != null
                 ? (gun.CritDamageFactor + gun.BulletCritDamageFactorGain) * (1f + gun.CharacterGunCritDamageGain)
                 : 1.5f;
